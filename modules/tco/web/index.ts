@@ -9,6 +9,7 @@ import { BuchungssperreWaechter } from './platz/Buchungssperre';
 import { api } from '@core/api';
 import type { EinstellungsGruppe, TileKpi } from '@core/platform';
 import { H, TCO, eur } from './util';
+import { claudeKachel } from './claudeKachel';
 
 // Kapitel der Einstellungen, Abschnitte der Schnittstellen, öffentliche Seiten und weitere Seiten: ebenfalls erst bei Bedarf
 // (Geräte-Prüfung 08.12.2026 – sie hielten ihre ganze App im Startpaket fest)
@@ -581,6 +582,8 @@ const mod: WebModule = {
     { pfad: '/turnier-mein', component: TurnierMein },
     { pfad: '/turnier-platz', component: SpassPlatz },
   ],
+  // Kachel hinter „Einstellungen“: Claude-Guthaben in Euro und Reichweite (claudeKachel.ts)
+  startKacheln: [claudeKachel],
   tiles: [
     { text: 'Vereinsübersicht', subtitle: 'Kennzahlen Mitglieder, Clubhaus, Finanzen, Jugend, Halle, Instandhaltung', icon: 'business-objects-experience', path: '/tco/uebersicht', permission: 'tco.dashboard:display' },
     { text: 'Cockpits', subtitle: 'Eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen – mit Jahr als Filter', icon: 'kpi-managing-my-area', path: '/tco/cockpits', permission: 'tco.cockpit:display' },

@@ -21,7 +21,7 @@ import { kurz, periodeText, STUFEN, verdichten, verlaufZeitraum, ZEITRAEUME, zei
 interface Summen { input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number; kosten: number | null; ohnePreis: number }
 interface GuthabenEinstellung {
   startDatum: string | null; startBetrag: number | null; aufladungSchwelle: number | null; aufladungZiel: number | null;
-  saisonZuschlag: number | null; saisonVon: number | null; saisonBis: number | null;
+  saisonZuschlag: number | null; saisonVon: number | null; saisonBis: number | null; eurKurs: number | null;
 }
 interface Prognose {
   stand: string; datenTage: number; jeTag: number; saison: { jeWoche: number; von: number; bis: number } | null;
@@ -32,6 +32,8 @@ interface Antwort {
   zugang: { adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
   darfPflegen: boolean;
   von: string; bis: string;
+  /** wirksamer Kurs für die Anzeige in Euro (eigener Wert oder Vorgabe) */
+  eurKurs: number;
   schluessel: (Summen & { api_key_id: string; api_key_name: string | null })[];
   modelle: (Summen & { modell: string })[];
   tage: { tag: string; summe: number; kosten: number }[];
@@ -82,7 +84,7 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const [adminKey, setAdminKey] = useState('');
   const [apiKeys, setApiKeys] = useState('');
   const [busy, setBusy] = useState<'sichern' | 'abrufen' | 'guthaben' | null>(null);
-  const [g, setG] = useState({ startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '', saisonZuschlag: '', saisonVon: '', saisonBis: '' });
+  const [g, setG] = useState({ startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '', saisonZuschlag: '', saisonVon: '', saisonBis: '', eurKurs: '' });
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!l.data) return;
@@ -95,8 +97,9 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
     setG({
       startDatum: ge.startDatum ?? '', startBetrag: betragText(ge.startBetrag), aufladungSchwelle: betragText(ge.aufladungSchwelle), aufladungZiel: betragText(ge.aufladungZiel),
       saisonZuschlag: betragText(ge.saisonZuschlag), saisonVon: ge.saisonVon ? String(ge.saisonVon) : '', saisonBis: ge.saisonBis ? String(ge.saisonBis) : '',
+      eurKurs: betragText(ge.eurKurs),
     });
-  }, [ge?.startDatum, ge?.startBetrag, ge?.aufladungSchwelle, ge?.aufladungZiel, ge?.saisonZuschlag, ge?.saisonVon, ge?.saisonBis]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ge?.startDatum, ge?.startBetrag, ge?.aufladungSchwelle, ge?.aufladungZiel, ge?.saisonZuschlag, ge?.saisonVon, ge?.saisonBis, ge?.eurKurs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function guthabenSichern() {
     setBusy('guthaben'); setError(null);
@@ -105,6 +108,7 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
         startDatum: g.startDatum || null, startBetrag: betragWert(g.startBetrag),
         aufladungSchwelle: betragWert(g.aufladungSchwelle), aufladungZiel: betragWert(g.aufladungZiel),
         saisonZuschlag: betragWert(g.saisonZuschlag), saisonVon: g.saisonVon || null, saisonBis: g.saisonBis || null,
+        eurKurs: betragWert(g.eurKurs),
       });
       toast('Guthaben gesichert');
       await l.reload();
@@ -258,6 +262,8 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
                   </Select>
                 </FieldBox>
               ))}
+              <TextField label="Kachel auf der Startseite: 1 $ in €" value={g.eurKurs} onChange={(v) => setG({ ...g, eurKurs: v })}
+                         placeholder={`leer = ${(d?.eurKurs ?? 0.87).toLocaleString('de-DE')} (Vorgabe)`} />
             </FormGrid>
             <Text style={{ display: 'block', marginTop: '0.5rem', color: 'var(--sapContent_LabelColor)' }}>
               Anthropic liefert das Guthaben nicht über die API. Das Portal schätzt es: Startguthaben minus Kosten zu Listenpreisen,
@@ -266,7 +272,8 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
               (bis zur letzten vollen Minute beim Abruf); Anthropic meldet Verbrauch mit etwa 30 Minuten Verzögerung – für den
               aktuellen Stand „Jetzt abrufen“. Die Prognose rechnet mit jedem Abruf neu: Kosten seit dem Start ÷ Tage seit dem Start,
               in den Saison-Monaten zuzüglich Saisonzuschlag (z. B. Spielberichte im Sommer) – den Zuschlag leeren, sobald die
-              Datenbasis selbst eine Saison enthält.
+              Datenbasis selbst eine Saison enthält. Die Kachel „Claude-Verbrauch“ auf der Startseite zeigt die Beträge in Euro, umgerechnet mit
+              dem festen Kurs oben (Anthropic rechnet in Dollar ab).
             </Text>
             <FussLeiste style={{ marginTop: '1rem' }} endContent={
               <Button design="Emphasized" loading={busy === 'guthaben'} disabled={!!busy} onClick={guthabenSichern}>Guthaben sichern</Button>

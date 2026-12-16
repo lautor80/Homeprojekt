@@ -88,3 +88,35 @@ export function periodeText(k: string, lang = false): string {
   }
   return k;
 }
+
+// ------------------------------------------------------------------ Kachel „Claude-Verbrauch“ auf der Startseite
+
+/** Euro für die Kachel: unter 1.000 € mit Cent, sonst ganze Euro mit Tausenderpunkt */
+export function euro(n: number): string {
+  const d = Math.abs(n) < 1000 ? 2 : 0;
+  return `${n.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })} €`;
+}
+
+export interface KachelPrognose { leerAm: string | null; aufladungAm: string | null; tage: number | null; unsicher: boolean }
+/** reicht das Guthaben kürzer als so viele Tage, zeigt die Kachel den Termin als kritisch */
+export const KNAPP_TAGE = 30;
+
+/**
+ * Inhalt der Kachel: genutztes Guthaben seit dem Start in Euro (von Startguthaben plus Aufladungen), Anteil für den Balken
+ * und die Reichweite bis zum errechneten Termin (nächste automatische Aufladung bzw. Guthaben leer). null = kein Guthaben geführt.
+ */
+export function kachelInhalt(
+  g: { verbraucht: number; startBetrag: number; aufgeladen: number } | null, p: KachelPrognose | null, kurs: number,
+): { genutzt: string; vonGesamt: string; anteil: number; reichtBis: string | null; unsicher: boolean; knapp: boolean } | null {
+  if (!g) return null;
+  const gesamt = g.startBetrag + g.aufgeladen;
+  const termin = p?.aufladungAm ?? p?.leerAm ?? null;
+  return {
+    genutzt: euro(g.verbraucht * kurs),
+    vonGesamt: euro(gesamt * kurs),
+    anteil: gesamt > 0 ? Math.min(1, Math.max(0, g.verbraucht / gesamt)) : 0,
+    reichtBis: termin ? termin.split('-').reverse().join('.') : null,
+    unsicher: !!p?.unsicher,
+    knapp: p?.tage != null && p.tage < KNAPP_TAGE,
+  };
+}
