@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 80
 apps: /tco/kalender
 fuer: Mitglieder, Sportwart, Vorstand
-stand: 2026-12-15
+stand: 2026-12-16
 ---
 Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und Sitzungen. Du sagst zu oder ab, meldest Begleitpersonen an und trägst dich als Helfer ein.
 
@@ -18,12 +18,16 @@ Du findest die App im Menü unter **TC Oberthal → Vereinskalender**.
 
 | Element | Inhalt |
 | --- | --- |
-| Reiter **Kalender** | die Termine als **Liste** (die nächsten 12 Monate) oder als **Monat** |
+| Reiter **Kalender** | die Termine als **Liste** (die nächsten 12 Monate), als **Monat** oder als **Tag** |
 | Reiter **Tabelle**, **Gruppen / Mannschaften** | nur für Organisatoren, siehe unten |
 | **Ansicht & Filter** | blendet Zeitraum, Monatsansicht und Filter ein: Art (**Alle Arten**), Gruppe (**Alle Gruppen**, **Nur meine Gruppen**), **Vergangene anzeigen**, **Filter zurücksetzen**; **Einklappen** blendet sie wieder aus |
-| **Heute**, **zurück**, **weiter** | in der Monatsansicht blättern; **Die nächsten 12 Monate** führt zurück zur Liste |
+| **Heute**, **zurück**, **weiter** | in der Monats- bzw. Tagesansicht blättern (monats- bzw. tageweise); **Die nächsten 12 Monate** führt zurück zur Liste |
 
 In der Liste steht je Termin Datum, Uhrzeit, Titel, Ort und deine Rückmeldung. Mit den Symbolen **Zusage eintragen** (Haken) und **Absage eintragen** (Kreuz) meldest du dich direkt aus der Liste. Abgesagte Termine sind gekennzeichnet („Diese Veranstaltung ist abgesagt.“).
+
+Die **Tagesansicht** zeigt einen Tag als Stundenplan: oben ganztägige und mehrtägige Termine, darunter die übrigen nach Uhrzeit von 8 bis 22 Uhr (frühere oder spätere Termine verlängern das Raster). Termine, die sich überschneiden, stehen nebeneinander; eine rote Linie zeigt am heutigen Tag die aktuelle Uhrzeit. In der Monatsansicht öffnet ein Klick auf die Tageszahl direkt den Tag.
+
+![Tagesansicht: oben ein ganztägiger Termin, darunter die Termine des Tages im Stundenraster, überschneidende nebeneinander (Testdaten)](bilder/vereinskalender-tag.png)
 
 ## Eine Veranstaltung öffnen
 

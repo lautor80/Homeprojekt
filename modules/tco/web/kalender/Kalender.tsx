@@ -73,6 +73,9 @@ const gesamtText = (e: Ev) => (e.begleitpersonen ? ` (${e.zusagen} Zusage${e.zus
 const WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const tagIso = (d: Date) => d.toLocaleDateString('sv-SE');
+/** YYYY-MM-DD → lokales Datum (Mitternacht) */
+const ausIso = (iso: string) => { const [j, m, t] = iso.split('-').map(Number); return new Date(j, m - 1, t); };
+type Ansicht = 'LISTE' | 'MONAT' | 'TAG';
 const datum = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 const uhr = (iso: string) => new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const zeitText = (e: Ev) => {
@@ -93,7 +96,9 @@ export function Kalender() {
   const einfach = !can('tco.kalender:edit');
   const [kompakt, setKompakt] = useState(einfach);
   const [monat, setMonat] = useState({ j: heute.getFullYear(), m: heute.getMonth() });
-  const [ansicht, setAnsicht] = useState<'LISTE' | 'MONAT'>('LISTE');
+  const [ansicht, setAnsicht] = useState<Ansicht>('LISTE');
+  // Tagesansicht: gewählter Tag (YYYY-MM-DD)
+  const [tag, setTag] = useState(tagIso(heute));
   const [tab, setTab] = useState('kal');
   // zählt hoch, wenn Veranstaltungen geladen wurden – die Tabelle lädt dann ebenfalls neu
   const [version, setVersion] = useState(0);
@@ -119,9 +124,9 @@ export function Kalender() {
   // selbst Mitglied sind – Mitglieder ohne Pflegerecht sehen ohnehin nur Veranstaltungen ihrer Gruppen und die für alle.
   const [nurMeine, setNurMeine] = useState(true);
 
-  const von = kompakt ? tagIso(heute) : tagIso(new Date(monat.j, monat.m, 1));
+  const von = kompakt ? tagIso(heute) : ansicht === 'TAG' ? tag : tagIso(new Date(monat.j, monat.m, 1));
   const bis = kompakt ? tagIso(new Date(heute.getFullYear() + 1, heute.getMonth(), heute.getDate()))
-    : ansicht === 'MONAT' ? tagIso(new Date(monat.j, monat.m + 1, 0)) : tagIso(new Date(monat.j, monat.m + 3, 0));
+    : ansicht === 'TAG' ? tag : ansicht === 'MONAT' ? tagIso(new Date(monat.j, monat.m + 1, 0)) : tagIso(new Date(monat.j, monat.m + 3, 0));
   // Familiensicht: Veranstaltungen aller verknüpften Personen, Anmeldung je Person
   // Familientermine sind immer dabei (Personen, die über das Mitglied zahlen) – der Server liefert die Familiensicht
   const laden = () => api.get<Daten>(`${K}?von=${von}&bis=${bis}`).then((x) => { setD(x); setVersion((v) => v + 1); }).catch((e) => setError(e.message));
@@ -133,7 +138,19 @@ export function Kalender() {
   }
   const meldenFamilie = (e: Ev, dabei: string[]) => aktion(() => api.post(`${K}/${e.id}/rueckmeldung-familie`, { dabei }));
   const melden = (e: Ev, status: Status, begleitung = e.meine_begleitung) => aktion(() => api.post(`${K}/${e.id}/rueckmeldung`, { status, begleitung, kommentar: e.mein_kommentar }));
-  const schieben = (n: number) => setMonat(({ j, m }) => { const x = new Date(j, m + n, 1); return { j: x.getFullYear(), m: x.getMonth() }; });
+  const schieben = (n: number) => {
+    if (ansicht === 'TAG') { const x = ausIso(tag); x.setDate(x.getDate() + n); setTag(tagIso(x)); setMonat({ j: x.getFullYear(), m: x.getMonth() }); return; }
+    setMonat(({ j, m }) => { const x = new Date(j, m + n, 1); return { j: x.getFullYear(), m: x.getMonth() }; });
+  };
+  const zuHeute = () => { setMonat({ j: heute.getFullYear(), m: heute.getMonth() }); setTag(tagIso(heute)); };
+  /** aus der Monatsansicht: Klick auf die Tageszahl öffnet den Tag */
+  const tagOeffnen = (iso: string) => { setTag(iso); setAnsicht('TAG'); };
+  const ansichtWaehlen = (a: Ansicht) => {
+    // Wechsel zur Tagesansicht: heute, wenn er im gezeigten Monat liegt, sonst der Erste des Monats
+    if (a === 'TAG' && ansicht !== 'TAG') { const h = heute.getFullYear() === monat.j && heute.getMonth() === monat.m; setTag(h ? tagIso(heute) : tagIso(new Date(monat.j, monat.m, 1))); }
+    if (a !== 'TAG' && ansicht === 'TAG') { const x = ausIso(tag); setMonat({ j: x.getFullYear(), m: x.getMonth() }); }
+    setAnsicht(a);
+  };
 
   // Kopie als neue Veranstaltung: alle Angaben übernehmen, Termin wird im Dialog angepasst; Rückmeldungen werden nicht kopiert
   const kopieren = (e: Ev) => { detailZu(); setForm({ ...e, id: undefined, abgesagt: false }); };
@@ -161,13 +178,17 @@ export function Kalender() {
         </div>
       ) : <>
       <div className="portal-kal__leiste">
-        <Button icon="navigation-left-arrow" design="Transparent" tooltip="zurück" onClick={() => schieben(-1)} />
-        <Title level="H5" className="portal-kal__monat">{MONATE[monat.m]} {monat.j}{ansicht === 'LISTE' ? ` – ${MONATE[(monat.m + 2) % 12]}` : ''}</Title>
-        <Button icon="navigation-right-arrow" design="Transparent" tooltip="weiter" onClick={() => schieben(1)} />
-        <Button design="Transparent" onClick={() => setMonat({ j: heute.getFullYear(), m: heute.getMonth() })}>Heute</Button>
-        <SegmentedButton onSelectionChange={(e) => setAnsicht((e.detail.selectedItems[0] as HTMLElement).dataset.a as 'LISTE' | 'MONAT')}>
+        <Button icon="navigation-left-arrow" design="Transparent" tooltip={ansicht === 'TAG' ? 'Tag zurück' : 'zurück'} onClick={() => schieben(-1)} />
+        <Title level="H5" className="portal-kal__monat">
+          {ansicht === 'TAG' ? ausIso(tag).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+            : `${MONATE[monat.m]} ${monat.j}${ansicht === 'LISTE' ? ` – ${MONATE[(monat.m + 2) % 12]}` : ''}`}
+        </Title>
+        <Button icon="navigation-right-arrow" design="Transparent" tooltip={ansicht === 'TAG' ? 'Tag weiter' : 'weiter'} onClick={() => schieben(1)} />
+        <Button design="Transparent" onClick={zuHeute}>Heute</Button>
+        <SegmentedButton onSelectionChange={(e) => ansichtWaehlen((e.detail.selectedItems[0] as HTMLElement).dataset.a as Ansicht)}>
           <SegmentedButtonItem data-a="LISTE" icon="list" selected={ansicht === 'LISTE'}>Liste</SegmentedButtonItem>
           <SegmentedButtonItem data-a="MONAT" icon="appointment-2" selected={ansicht === 'MONAT'}>Monat</SegmentedButtonItem>
+          <SegmentedButtonItem data-a="TAG" icon="calendar" selected={ansicht === 'TAG'}>Tag</SegmentedButtonItem>
         </SegmentedButton>
         <span style={{ flex: 1 }} />
         {d?.pflege && <Button design="Transparent" icon="chain-link" tooltip="nuLiga-Vereine, deren Spieltermine automatisch übernommen werden (TC Oberthal, SG …)" onClick={() => setNuligaVereine(true)}>nuLiga-Vereine</Button>}
@@ -200,7 +221,8 @@ export function Kalender() {
                        leer={ausgeblendet ? `${ausgeblendet} vergangene Veranstaltung${ausgeblendet === 1 ? ' ist' : 'en sind'} ausgeblendet – „Vergangene anzeigen“ blendet sie ein.`
                          : fGruppe || fArt ? 'Keine Veranstaltung passt zu Gruppe und Art in diesem Zeitraum.'
                            : meine && d.events.length ? 'In diesem Zeitraum gibt es nur Veranstaltungen anderer Gruppen – „Nur meine Gruppen“ abwählen, um sie zu sehen.' : undefined} />
-              : <Monat d={gefiltert} j={monat.j} m={monat.m} onOeffnen={setDetail} />}
+              : ansicht === 'MONAT' ? <Monat d={gefiltert} j={monat.j} m={monat.m} onOeffnen={setDetail} onTag={tagOeffnen} />
+                : <Tag d={gefiltert} tag={tag} onOeffnen={setDetail} />}
           </div>
         </BusyIndicator>
       )}
@@ -354,7 +376,7 @@ function ListeMelden({ e, busy, onMelden }: { e: Ev; busy: boolean; onMelden: (e
   );
 }
 
-function Monat({ d, j, m, onOeffnen }: { d: Daten; j: number; m: number; onOeffnen: (id: number) => void }) {
+function Monat({ d, j, m, onOeffnen, onTag }: { d: Daten; j: number; m: number; onOeffnen: (id: number) => void; onTag: (iso: string) => void }) {
   const erster = new Date(j, m, 1);
   const tage: (Date | null)[] = Array((erster.getDay() + 6) % 7).fill(null);
   for (let t = 1; t <= new Date(j, m + 1, 0).getDate(); t++) tage.push(new Date(j, m, t));
@@ -369,7 +391,7 @@ function Monat({ d, j, m, onOeffnen }: { d: Daten; j: number; m: number; onOeffn
         const evs = d.events.filter((e) => tagIso(new Date(e.beginn)) <= iso && tagIso(new Date(e.ende ?? e.beginn)) >= iso);
         return (
           <div key={iso} className={`portal-kal__zelle${iso === h ? ' portal-kal__zelle--heute' : ''}`}>
-            <span className="portal-kal__zelle-nr">{t.getDate()}</span>
+            <button type="button" className="portal-kal__zelle-nr" title="Tagesansicht öffnen" onClick={() => onTag(iso)}>{t.getDate()}</button>
             {evs.map((e) => (
               <button key={e.id} type="button" className={`portal-kal__chip portal-kal__chip--art-${e.kategorie} portal-kal__chip--${e.mein_status ?? 'OFFEN'}${e.abgesagt ? ' portal-kal__chip--abgesagt' : ''}`}
                       onClick={() => onOeffnen(e.id)} title={`${e.titel} · ${zeitText(e)} · ${d.kategorien[e.kategorie] ?? e.kategorie}${e.mein_status ? ` · ${STATUS_TEXT[e.mein_status]}` : ''}`}>
@@ -380,13 +402,103 @@ function Monat({ d, j, m, onOeffnen }: { d: Daten; j: number; m: number; onOeffn
         );
       })}
     </div>
+    <Legende kategorien={d.kategorien} />
+    </>
+  );
+}
+
+function Legende({ kategorien }: { kategorien: Record<string, string> }) {
+  return (
     <div className="portal-kal__legende">
-      {Object.entries(d.kategorien).map(([k, t]) => <span key={k} className={`portal-kal__legende-art portal-kal__chip--art-${k}`}>{t}</span>)}
+      {Object.entries(kategorien).map(([k, t]) => <span key={k} className={`portal-kal__legende-art portal-kal__chip--art-${k}`}>{t}</span>)}
       <span><span className="portal-kal__legende-punkt" style={{ background: '#36a41d' }} />Zusage</span>
       <span><span className="portal-kal__legende-punkt" style={{ background: '#e76500' }} />Vielleicht</span>
       <span><span className="portal-kal__legende-punkt" style={{ background: '#d20a0a' }} />Absage</span>
     </div>
-    </>
+  );
+}
+
+/** Stundenraster der Tagesansicht: Standard 8–22 Uhr, erweitert um frühere bzw. spätere Termine */
+const TAG_VON = 8, TAG_BIS = 22;
+/** Höhe einer Stunde in rem (CSS: .portal-kal__tag-stunde) */
+const STUNDE_REM = 3.5;
+
+/**
+ * Tagesansicht: ganztägige und mehrtägige Termine oben, darunter ein Stundenraster mit den Terminen nach Uhrzeit.
+ * Überschneiden sich Termine, stehen sie nebeneinander. Ein Klick öffnet die Veranstaltung.
+ */
+function Tag({ d, tag, onOeffnen }: { d: Daten; tag: string; onOeffnen: (id: number) => void }) {
+  const start = ausIso(tag).getTime(), ende = start + 86_400_000;
+  const am = d.events.filter((e) => tagIso(new Date(e.beginn)) <= tag && tagIso(new Date(e.ende ?? e.beginn)) >= tag);
+  // ganztags oder über Mitternacht hinaus: oben als Band; sonst im Raster
+  const band = am.filter((e) => e.ganztags || tagIso(new Date(e.beginn)) !== tagIso(new Date(e.ende ?? e.beginn)));
+  const raster = am.filter((e) => !band.includes(e))
+    .map((e) => {
+      const b = new Date(e.beginn).getTime();
+      // ohne Ende: eine Stunde, mindestens aber eine halbe Stunde sichtbar
+      const en = Math.min(ende, Math.max(e.ende ? new Date(e.ende).getTime() : b + 3_600_000, b + 1_800_000));
+      return { e, von: (b - start) / 3_600_000, bis: (en - start) / 3_600_000 };
+    })
+    .sort((a, b) => a.von - b.von || b.bis - a.bis);
+  // Spalten für Überschneidungen: je Gruppe sich überlappender Termine eigene Spaltenzahl
+  const spalte = new Map<number, { s: number; n: number }>();
+  let gruppe: typeof raster = [], gruppeBis = -1, belegt: number[] = [];
+  const abschliessen = () => { const n = Math.max(1, belegt.length); for (const x of gruppe) spalte.get(x.e.id)!.n = n; gruppe = []; belegt = []; };
+  for (const x of raster) {
+    if (x.von >= gruppeBis) { abschliessen(); gruppeBis = -1; }
+    let s = belegt.findIndex((bis) => bis <= x.von);
+    if (s < 0) { s = belegt.length; belegt.push(x.bis); } else belegt[s] = x.bis;
+    spalte.set(x.e.id, { s, n: 1 });
+    gruppe.push(x); gruppeBis = Math.max(gruppeBis, x.bis);
+  }
+  abschliessen();
+  const vonH = Math.min(TAG_VON, ...raster.map((x) => Math.floor(x.von)));
+  const bisH = Math.max(TAG_BIS, ...raster.map((x) => Math.ceil(x.bis)));
+  const stunden = Array.from({ length: bisH - vonH }, (_, i) => vonH + i);
+  const jetzt = new Date();
+  const jetztH = tagIso(jetzt) === tag ? jetzt.getHours() + jetzt.getMinutes() / 60 : null;
+  const chip = (e: Ev, extra = '') => `portal-kal__chip portal-kal__chip--art-${e.kategorie} portal-kal__chip--${e.mein_status ?? 'OFFEN'}${e.abgesagt ? ' portal-kal__chip--abgesagt' : ''}${extra}`;
+  const titel = (e: Ev) => `${e.titel} · ${zeitText(e)} · ${d.kategorien[e.kategorie] ?? e.kategorie}${e.mein_status ? ` · ${STATUS_TEXT[e.mein_status]}` : ''}`;
+  return (
+    <div className="portal-kal__tagesansicht">
+      {band.length > 0 && (
+        <div className="portal-kal__tag-band">
+          <span className="portal-kal__tag-label">ganztags</span>
+          <div className="portal-kal__tag-bandliste">
+            {band.map((e) => (
+              <button key={e.id} type="button" className={chip(e)} onClick={() => onOeffnen(e.id)} title={titel(e)}>
+                {e.titel}{!e.ganztags && <span className="portal-kal__tag-zeit"> · {zeitText(e)}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {!am.length && <Text className="portal-muted" style={{ display: 'block', margin: '0.25rem 0 0.75rem' }}>An diesem Tag gibt es keine Veranstaltung.</Text>}
+      <div className="portal-kal__tag-raster" style={{ height: `${stunden.length * STUNDE_REM}rem` }}>
+        {stunden.map((h, i) => (
+          <div key={h} className="portal-kal__tag-stunde" style={{ top: `${i * STUNDE_REM}rem` }}>
+            <span className="portal-kal__tag-label">{String(h).padStart(2, '0')}:00</span>
+          </div>
+        ))}
+        {jetztH !== null && jetztH >= vonH && jetztH <= bisH && (
+          <div className="portal-kal__tag-jetzt" style={{ top: `${(jetztH - vonH) * STUNDE_REM}rem` }} title="jetzt" />
+        )}
+        <div className="portal-kal__tag-spalte">
+          {raster.map(({ e, von, bis }) => {
+            const p = spalte.get(e.id)!;
+            const hoch = (bis - von) * STUNDE_REM;
+            return (
+              <button key={e.id} type="button" className={chip(e, ' portal-kal__tag-termin')} onClick={() => onOeffnen(e.id)} title={titel(e)}
+                      style={{ top: `${(von - vonH) * STUNDE_REM}rem`, height: `${hoch}rem`, left: `${(p.s / p.n) * 100}%`, width: `calc(${100 / p.n}% - 0.25rem)` }}>
+                <b>{uhr(e.beginn)}{e.ende ? `–${uhr(e.ende)}` : ''}</b> {e.titel}
+                {hoch >= 2.5 && e.ort && <span className="portal-kal__tag-ort">{e.ort}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <Legende kategorien={d.kategorien} />
+    </div>
   );
 }
 

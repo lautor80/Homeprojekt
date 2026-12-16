@@ -27,7 +27,9 @@
 .portal-kal__kopf { text-align: center; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
 .portal-kal__zelle { min-height: 6rem; padding: 0.25rem; border: 1px solid var(--sapList_BorderColor); border-radius: 0.5rem; background: var(--sapGroup_ContentBackground, #fff); display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; color: var(--sapTextColor); }
 .portal-kal__zelle--heute { border-color: var(--sapButton_Emphasized_Background, #0070f2); border-width: 2px; }
-.portal-kal__zelle-nr { font-size: var(--sapFontSmallSize); font-weight: 700; }
+.portal-kal__zelle-nr { font-size: var(--sapFontSmallSize); font-weight: 700; align-self: flex-start; border: 0; background: none; color: inherit; font-family: inherit;
+  padding: 0 0.25rem; border-radius: 0.25rem; cursor: pointer; }
+.portal-kal__zelle-nr:hover { background: var(--sapList_Hover_Background, #eaecee); text-decoration: underline; }
 .portal-kal__chip {
   border: 0; border-left: 0.2rem solid var(--sapInformativeColor, #0070f2); border-radius: 0.25rem; padding: 0.125rem 0.25rem;
   background: var(--sapList_HeaderBackground, #f5f6f7); color: var(--sapTextColor); font: inherit; font-size: 0.75rem; text-align: left; cursor: pointer;
@@ -35,7 +37,7 @@
 }
 /* Monatsansicht: Farbmuster je Art (#16). Feste Farben, damit die Einträge in hellem und dunklem Design gleich aussehen.
    Rand und Hintergrund zeigen die Art, der Punkt vor dem Text die eigene Rückmeldung. */
-.portal-kal__monatsraster .portal-kal__chip, .portal-kal__legende-art {
+.portal-kal__monatsraster .portal-kal__chip, .portal-kal__tagesansicht .portal-kal__chip, .portal-kal__legende-art {
   border: 1px solid var(--kal-rand, #5b738b); background: var(--kal-flaeche, #eaecee); color: var(--kal-schrift, #1d2d3e);
 }
 /* Einträge je Tag etwas größer: größere Schrift, mehr Innenabstand, bis zu zwei Zeilen */
@@ -55,14 +57,14 @@
 .portal-kal__chip--art-ARBEITSEINSATZ { --kal-rand: #a34a00; --kal-flaeche: #ffb366; --kal-schrift: #1d2d3e; }
 .portal-kal__chip--art-SITZUNG { --kal-rand: #4b2a7a; --kal-flaeche: #6f42a8; --kal-schrift: #fff; }
 /* eigene Rückmeldung: Punkt vor dem Text (weiß umrandet, damit er auf jeder Fläche sichtbar ist) */
-.portal-kal__monatsraster .portal-kal__chip::before {
+.portal-kal__monatsraster .portal-kal__chip::before, .portal-kal__tagesansicht .portal-kal__chip::before {
   content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.25rem; border-radius: 50%;
   background: transparent; box-shadow: none; vertical-align: 0;
 }
-.portal-kal__monatsraster .portal-kal__chip--ZUSAGE::before { background: #36a41d; box-shadow: 0 0 0 1px #fff; }
-.portal-kal__monatsraster .portal-kal__chip--ABSAGE::before { background: #d20a0a; box-shadow: 0 0 0 1px #fff; }
-.portal-kal__monatsraster .portal-kal__chip--VIELLEICHT::before { background: #e76500; box-shadow: 0 0 0 1px #fff; }
-.portal-kal__monatsraster .portal-kal__chip--OFFEN::before { display: none; }
+.portal-kal__monatsraster .portal-kal__chip--ZUSAGE::before, .portal-kal__tagesansicht .portal-kal__chip--ZUSAGE::before { background: #36a41d; box-shadow: 0 0 0 1px #fff; }
+.portal-kal__monatsraster .portal-kal__chip--ABSAGE::before, .portal-kal__tagesansicht .portal-kal__chip--ABSAGE::before { background: #d20a0a; box-shadow: 0 0 0 1px #fff; }
+.portal-kal__monatsraster .portal-kal__chip--VIELLEICHT::before, .portal-kal__tagesansicht .portal-kal__chip--VIELLEICHT::before { background: #e76500; box-shadow: 0 0 0 1px #fff; }
+.portal-kal__monatsraster .portal-kal__chip--OFFEN::before, .portal-kal__tagesansicht .portal-kal__chip--OFFEN::before { display: none; }
 .portal-kal__legende { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; margin-top: 0.625rem; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
 .portal-kal__legende-art { border-radius: 0.25rem; padding: 0.0625rem 0.375rem; font-size: 0.75rem; }
 .portal-kal__legende-punkt { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.25rem; border-radius: 50%; }
@@ -101,3 +103,27 @@
 .portal-online__ico { color: var(--sapPositiveElementColor); width: 1.5rem; height: 1.5rem; }
 .portal-online__text { font-weight: bold; flex: 1 1 auto; }
 .portal-online__mini { color: var(--sapPositiveTextColor); font-weight: bold; }
+
+/* Tagesansicht: Band für ganztägige Termine, darunter Stundenraster */
+.portal-kal__tagesansicht { display: flex; flex-direction: column; gap: 0.5rem; }
+.portal-kal__tag-label { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); width: 3.5rem; flex: none; }
+.portal-kal__tag-band { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
+.portal-kal__tag-band .portal-kal__tag-label { padding-top: 0.3125rem; }
+.portal-kal__tag-bandliste { display: flex; flex-wrap: wrap; gap: 0.3125rem; flex: 1; min-width: 0; }
+.portal-kal__tagesansicht .portal-kal__chip { padding: 0.3125rem 0.4375rem; font-size: 0.875rem; line-height: 1.25; border-radius: 0.375rem; }
+.portal-kal__tagesansicht .portal-kal__chip:hover { filter: brightness(0.93); }
+.portal-kal__tag-zeit { font-weight: 400; }
+.portal-kal__tag-raster { position: relative; margin-top: 0.25rem; }
+.portal-kal__tag-stunde { position: absolute; left: 0; right: 0; height: 3.5rem; border-top: 1px solid var(--sapList_BorderColor); }
+.portal-kal__tag-stunde .portal-kal__tag-label { display: inline-block; transform: translateY(-0.6rem); background: var(--sapBackgroundColor, #f5f6f7); padding-right: 0.25rem; }
+.portal-kal__tag-spalte { position: absolute; top: 0; bottom: 0; left: 4rem; right: 0; }
+.portal-kal__tag-termin { position: absolute; display: flex !important; flex-direction: column; align-items: flex-start; white-space: normal !important;
+  overflow: hidden; min-height: 1.75rem; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.portal-kal__tag-ort { font-size: 0.75rem; font-weight: 400; opacity: 0.85; }
+.portal-kal__tag-jetzt { position: absolute; left: 3.75rem; right: 0; border-top: 2px solid var(--sapNegativeColor, #d20a0a); z-index: 1; pointer-events: none; }
+.portal-kal__tag-jetzt::before { content: ''; position: absolute; left: -0.3125rem; top: -0.3125rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--sapNegativeColor, #d20a0a); }
+@media (max-width: 700px) {
+  .portal-kal__tag-label { width: 2.75rem; }
+  .portal-kal__tag-spalte { left: 3.25rem; }
+  .portal-kal__tag-jetzt { left: 3rem; }
+}
