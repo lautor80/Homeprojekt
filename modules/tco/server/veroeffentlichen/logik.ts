@@ -1,26 +1,30 @@
 /**
  * Veröffentlichen – Datenzugriff und Ablauf: Beiträge, Bilder mit Bildrechten, Kanäle, Freigabe im Vier-Augen-Prinzip,
- * Übertragung zur Homepage (WordPress) und auf die Facebook-Seite, geplante Veröffentlichung (Job), tägliche Prüfung des
+ * Übertragung zur Homepage (WordPress), auf die Facebook-Seite und zu Instagram, geplante Veröffentlichung (Job), tägliche Prüfung des
  * Facebook-Zugangs, Vorlagen aus Termin und Spielbericht, Arbeitsvorrat.
- * Regeln ohne Datenbank in ./regeln.ts, die Schnittstellen in ./wordpress.ts und ./facebook.ts.
+ * Regeln ohne Datenbank in ./regeln.ts, die Schnittstellen in ./wordpress.ts, ./facebook.ts und ./instagram.ts.
  */
+import { randomBytes } from 'node:crypto';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { withChange, type ChangeContext } from '../../../../server/src/db.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
 import { heute } from '../format.js';
 import type { Db } from '../verein.js';
 import { textHtml } from '../rundschreiben/html.js';
 import { berichtWerten, type SbDaten } from '../sport/spielbericht-logik.js';
 import { eigenerVereinAus } from '../sport/spielbericht.js';
 import {
-  alterAm, ausSpielergebnis, ausTermin, bildrechtePruefen, BILDER_MAX, einreichenFehler, fbText, KANAELE, KANAELE_FERTIG, KANAL_TEXT, PUB_SEITE, vierAugen, wpInhalt,
+  alterAm, ausSpielergebnis, ausTermin, bildrechtePruefen, BILDER_MAX, einreichenFehler, fbText, igFehler, igText, KANAELE, KANAELE_FERTIG, KANAL_TEXT, PUB_SEITE, vierAugen, wpInhalt,
   type BildInfo, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
 } from './regeln.js';
 import { beitragSenden, beitragZuruecknehmen, medienHochladen, V_WORDPRESS, WpFehler } from './wordpress.js';
 import {
   fbBeitragAendern, fbBeitragAnlegen, fbBeitragLoeschen, fbBildHochladen, fbEingerichtet, FbFehler, fbPruefen, fbTokenStand, V_FACEBOOK,
 } from './facebook.js';
+import { igBeitragAnlegen, igBeitragLoeschen, IG_WARTEN, type IgWarten } from './instagram.js';
+import { BildFehler, fuerInstagram } from './instagram-bild.js';
 
 export interface Wer { name: string; id: string | null }
 
@@ -93,9 +97,12 @@ export async function beitragLesen(db: Db, id: number, stichtag = heute()): Prom
   const bilder = await bilderLesen(db, id, stichtag);
   const kanaele = await kanaeleLesen(db, id);
   const bildrechte = bildrechtePruefen(bilder, `${k.titel}\n${k.text}`);
-  // Facebook kennt keinen Entwurf und keine Warteschlange: ohne eingerichteten Zugang lässt sich der Kanal nicht wählen
-  const ohne: Kanal[] = kanaele.some((x) => x.kanal === 'FACEBOOK' && x.aktiv) && !(await facebookBereit()) ? ['FACEBOOK'] : [];
-  return { ...k, bilder, kanaele, bildrechte, fehlt: einreichenFehler({ titel: k.titel, text: k.text, kanaele }, bildrechte, ohne) };
+  // Facebook und Instagram kennen keinen Entwurf und keine Warteschlange: ohne eingerichteten Zugang lässt sich der Kanal nicht wählen
+  const meta = kanaele.filter((x) => (x.kanal === 'FACEBOOK' || x.kanal === 'INSTAGRAM') && x.aktiv).map((x) => x.kanal);
+  const ohne: Kanal[] = meta.length && !(await facebookBereit()) ? meta : [];
+  const ig = kanaele.find((x) => x.kanal === 'INSTAGRAM');
+  const igF = ig?.aktiv ? igFehler(igText(k, ig.text), bilder) : [];
+  return { ...k, bilder, kanaele, bildrechte, fehlt: einreichenFehler({ titel: k.titel, text: k.text, kanaele }, bildrechte, ohne, igF) };
 }
 
 export interface ListenZeile {
@@ -142,10 +149,13 @@ async function kanaeleSchreiben(tx: Db, id: number, kanaele: KanalEingabe[]) {
 
 export const facebookBereit = async (): Promise<boolean> => fbEingerichtet(await verbindungLesen(V_FACEBOOK));
 
-/** Vorgabe der Kanäle eines neuen Beitrags: die Homepage an, Facebook nur, wenn der Zugang eingerichtet ist */
+/**
+ * Vorgabe der Kanäle eines neuen Beitrags: die Homepage an, Facebook nur, wenn der Zugang eingerichtet ist. Instagram bleibt
+ * aus – nicht jeder Beitrag hat ein Bild, und ein Instagram-Beitrag lässt sich nicht nachträglich ändern.
+ */
 export const kanaeleVorgabe = async (): Promise<KanalEingabe[]> => {
   const fb = await facebookBereit();
-  return KANAELE.map((k) => ({ kanal: k, aktiv: k === 'FACEBOOK' ? fb : KANAELE_FERTIG.includes(k), text: null, kategorie: null }));
+  return KANAELE.map((k) => ({ kanal: k, aktiv: k === 'FACEBOOK' ? fb : k === 'INSTAGRAM' ? false : KANAELE_FERTIG.includes(k), text: null, kategorie: null }));
 };
 
 export async function anlegen(tx: Db, d: Eingabe & { herkunft?: string; herkunft_id?: number | null }, wer: Wer): Promise<number> {
@@ -168,7 +178,7 @@ export async function aendern(tx: Db, id: number, d: Eingabe, wer: Wer): Promise
 export async function loeschen(tx: Db, id: number): Promise<string> {
   const k = await entwurf(tx, id);
   const [l] = await tx`select count(*)::int as n from tco.pub_kanaele where beitrag_id = ${id} and status = 'OK' and extern_id is not null`;
-  if (l.n) throw new BusinessError('Der Beitrag steht noch auf der Homepage oder bei Facebook – bitte erst dort zurücknehmen.', 409);
+  if (l.n) throw new BusinessError('Der Beitrag steht noch auf der Homepage, bei Facebook oder Instagram – bitte erst dort zurücknehmen.', 409);
   await tx`delete from tco.pub_beitraege where id = ${id}`;
   return k.titel || `Beitrag ${id}`;
 }
@@ -382,6 +392,88 @@ async function facebookSenden(db: Db, id: number): Promise<Ergebnis> {
   }
 }
 
+/** Stand, mit dem der Beitrag auf Instagram steht – Instagram kennt kein Ändern, ein anderer Stand wird neu angelegt */
+interface IgStand { bilder: number[]; text: string }
+
+/** Wartezeiten beim Verarbeiten durch Instagram (Tests setzen sie kurz) */
+export const igWarten: IgWarten = { ...IG_WARTEN };
+
+/** Öffentliche Adresse eines für Instagram aufbereiteten Bildes (Pfad der Route in ./routes.ts) */
+export const IG_BILD_PFAD = '/api/m/tco/veroeffentlichen/ig-bild';
+
+/**
+ * Bilder für Instagram aufbereiten (JPEG, zugeschnitten, im Karussell alle im Seitenverhältnis des ersten) und unter je
+ * einem nicht erratbaren Schlüssel ablegen, damit Instagram sie über das Internet laden kann.
+ */
+async function igBilderBereitstellen(db: Db, id: number, bilder: { id: number }[], portal: string): Promise<string[]> {
+  await withChange(SYSTEM, (tx) => tx`delete from tco.pub_ig_bilder where beitrag_id = ${id} or gueltig_bis < now()`);
+  const urls: string[] = [];
+  let ziel: number | undefined;
+  for (const bild of bilder) {
+    const roh = await bildInhalt(db, id, bild.id);
+    if (!roh) continue;
+    const fertig = fuerInstagram(roh.inhalt, roh.mime, ziel);
+    ziel ??= fertig.verhaeltnis;
+    const schluessel = randomBytes(24).toString('hex');
+    await withChange(SYSTEM, (tx) => tx`insert into tco.pub_ig_bilder (schluessel, beitrag_id, bild_id, inhalt) values (${schluessel}, ${id}, ${bild.id}, ${fertig.inhalt})`);
+    urls.push(`${portal}${IG_BILD_PFAD}/${schluessel}.jpg`);
+  }
+  return urls;
+}
+
+/** Für Instagram aufbereitetes Bild – nur solange gültig und nur für freigegebene Beiträge */
+export async function igBildLesen(db: Db, schluessel: string): Promise<Buffer | null> {
+  const [r] = await db`select i.inhalt from tco.pub_ig_bilder i join tco.pub_beitraege b on b.id = i.beitrag_id
+                        where i.schluessel = ${schluessel} and i.gueltig_bis > now() and b.freigegeben_am is not null`;
+  return r ? Buffer.from(r.inhalt as Uint8Array) : null;
+}
+
+/**
+ * Instagram: neuer Beitrag (ein Bild oder Karussell) mit Bildunterschrift. Instagram lässt sich über die Schnittstelle
+ * nicht ändern – steht der Beitrag schon mit demselben Stand dort, passiert nichts; sonst wird er neu angelegt und der alte
+ * gelöscht (Likes und Kommentare gehen dabei verloren).
+ */
+async function instagramSenden(db: Db, id: number): Promise<Ergebnis> {
+  const v = await verbindungLesen(V_FACEBOOK);
+  const b = await beitragLesen(db, id);
+  const [kz] = await db`select extern_id, medien from tco.pub_kanaele where beitrag_id = ${id} and kanal = 'INSTAGRAM'`;
+  const k = b.kanaele.find((x) => x.kanal === 'INSTAGRAM')!;
+  const alt = (kz?.medien ?? {}) as Partial<IgStand>;
+  const text = igText(b, k.text);
+  const bilder = b.bilder.map((x) => x.id);
+  const externId = k.status === 'ZURUECKGENOMMEN' ? null : (kz?.extern_id as string | null) ?? null;
+  if (externId && k.status === 'OK' && JSON.stringify(alt.bilder ?? []) === JSON.stringify(bilder) && alt.text === text) {
+    return { kanal: 'INSTAGRAM', ok: true, text: 'auf Instagram unverändert', link: k.extern_link };
+  }
+  let rest: string | null = null;
+  try {
+    const portal = await portalUrl();
+    if (!portal || !/^https:\/\//i.test(portal)) {
+      throw new FbFehler('Instagram lädt die Bilder selbst aus dem Portal – dafür muss unter Administration → Einstellungen die Portal-Adresse (https://…, aus dem Internet erreichbar) eingetragen sein.');
+    }
+    const urls = await igBilderBereitstellen(db, id, b.bilder, portal);
+    const r = await igBeitragAnlegen(v, { text, bilder: urls }, igWarten);
+    if (externId) {
+      await igBeitragLoeschen(v, externId).catch(() => { rest = 'Der bisherige Beitrag ließ sich bei Instagram nicht löschen – bitte in der Instagram-App entfernen.'; });
+    }
+    const stand: IgStand = { bilder, text };
+    await withChange(SYSTEM, async (tx) => {
+      await tx`delete from tco.pub_ig_bilder where beitrag_id = ${id}`;
+      await tx`
+        update tco.pub_kanaele set status = 'OK', extern_id = ${r.id}, extern_link = ${r.link}, extern_status = 'publish',
+               medien = ${tx.json(stand as never)}, fehler = ${rest}, veroeffentlicht_am = coalesce(veroeffentlicht_am, now()), geaendert_am = now()
+         where beitrag_id = ${id} and kanal = 'INSTAGRAM'`;
+    });
+    return { kanal: 'INSTAGRAM', ok: true, text: `auf Instagram veröffentlicht${rest ? ` (${rest})` : ''}`, link: r.link };
+  } catch (e) {
+    const text2 = e instanceof FbFehler || e instanceof BildFehler ? e.message : `Unerwarteter Fehler: ${(e as Error).message}`;
+    await withChange(SYSTEM, (tx) => tx`
+      update tco.pub_kanaele set status = 'FEHLER', fehler = ${text2}, geaendert_am = now() where beitrag_id = ${id} and kanal = 'INSTAGRAM'`);
+    if (e instanceof FbFehler && e.token) await fbFehlerMerken(v, text2);
+    return { kanal: 'INSTAGRAM', ok: false, text: text2, link: null };
+  }
+}
+
 /** Job: prüft täglich, ob der Facebook-Zugang noch gilt – das Ergebnis steht im Arbeitsvorrat, bis es wieder stimmt */
 export async function facebookPruefen(): Promise<{ eingerichtet: boolean; ok: boolean; text: string }> {
   const v = await verbindungLesen(V_FACEBOOK);
@@ -403,19 +495,21 @@ export async function uebertragen(db: Db, id: number, wer: string): Promise<Erge
   for (const x of kanaele) {
     if (x.kanal === 'WORDPRESS') out.push(await wordpressSenden(db, id));
     if (x.kanal === 'FACEBOOK') out.push(await facebookSenden(db, id));
+    if (x.kanal === 'INSTAGRAM') out.push(await instagramSenden(db, id));
   }
   await withChange({ ...SYSTEM, username: wer }, (tx) => tx`
     update tco.pub_beitraege set status = 'VEROEFFENTLICHT', veroeffentlicht_am = coalesce(veroeffentlicht_am, now()) where id = ${id}`);
   return out;
 }
 
-/** Beitrag aus einem Kanal zurücknehmen (WordPress: Papierkorb, Facebook: gelöscht) */
+/** Beitrag aus einem Kanal zurücknehmen (WordPress: Papierkorb, Facebook und Instagram: gelöscht) */
 export async function zuruecknehmen(db: Db, id: number, kanal: Kanal, wer: string): Promise<void> {
   const [k] = await db`select extern_id, status from tco.pub_kanaele where beitrag_id = ${id} and kanal = ${kanal}`;
   if (!k?.extern_id || k.status === 'ZURUECKGENOMMEN') throw new BusinessError('Der Beitrag steht in diesem Kanal nicht (mehr).', 409);
   if (!KANAELE_FERTIG.includes(kanal)) throw new BusinessError(`${KANAL_TEXT[kanal]} ist noch nicht angebunden.`);
   try {
     if (kanal === 'FACEBOOK') await fbBeitragLoeschen(await verbindungLesen(V_FACEBOOK), k.extern_id as string);
+    else if (kanal === 'INSTAGRAM') await igBeitragLoeschen(await verbindungLesen(V_FACEBOOK), k.extern_id as string);
     else await beitragZuruecknehmen(await verbindungLesen(V_WORDPRESS), k.extern_id as string);
   } catch (e) {
     throw new BusinessError(e instanceof WpFehler || e instanceof FbFehler ? e.message : (e as Error).message, 502);
