@@ -34,7 +34,7 @@ const abfrage = z.object({
 
 async function eigeneAdrnr(req: FastifyRequest): Promise<string> {
   const [a] = req.user?.id ? await DB`select adrnr from tco.mitglied_benutzer where benutzer_id = ${req.user.id}` : [];
-  if (!a) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet – die Mannschaftsmeldung ist nur für Mitglieder möglich.', 403);
+  if (!a) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – die Mannschaftsmeldung ist nur für Mitglieder möglich.', 403);
   return a.adrnr as string;
 }
 

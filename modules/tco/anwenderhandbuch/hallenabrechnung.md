@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 20
 apps: /tco/halle, /tco/hallen-lastschrift
 fuer: Kassenwart, Hallenwart
-stand: 2026-12-15
+stand: 2026-12-16
 ---
 Aus den Platzbuchungen der Halle entstehen Hallenrechnungen. In der **Hallenabrechnung** ordnest du gespielte Buchungen den Rechnungen zu, ergänzt Positionen, druckst und versendest die Rechnungen und behältst offene Beträge im Blick. In der **Hallen-Lastschrift** ziehst du Rechnungen von Hallenbuchern mit SEPA-Mandat ein.
 

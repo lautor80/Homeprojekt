@@ -40,7 +40,7 @@ export async function meinTrainer(req: FastifyRequest): Promise<Trainer> {
   const id = req.user?.id;
   if (!id) throw new BusinessError('Bitte mit einem persönlichen Benutzer anmelden.', 403);
   const [a] = await DB`select a.adrnr from tco.mitglied_benutzer mb join tco.mitgliedera a on a.adrnr = mb.adrnr where mb.benutzer_id = ${id} and a.trainer`;
-  if (!a) throw new BusinessError('Ihr Benutzer ist keinem Trainer zugeordnet. Bitte bei der Jugendleitung melden (Zuordnung unter Abrechnung Jugendtraining → Entgelte).', 403);
+  if (!a) throw new BusinessError('Dein Benutzer ist keinem Trainer zugeordnet. Bitte bei der Jugendleitung melden (Zuordnung unter Abrechnung Jugendtraining → Entgelte).', 403);
   const t = (await trainerLesen(DB)).find((x) => x.adrnr === a.adrnr);
   if (!t) throw new BusinessError('Trainer nicht gefunden.', 403);
   return t;

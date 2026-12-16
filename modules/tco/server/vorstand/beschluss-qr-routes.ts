@@ -78,7 +78,7 @@ export async function beschlussQrRoutes(app: FastifyInstance) {
   app.post('/vorstand/beschluss/scan', angemeldet, async (req) => {
     const b = z.object({ c: code, stimme, kommentar }).parse(req.body);
     const i = await ich(req);
-    if (!i) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet – abstimmen können nur Mitglieder. Bitte bei der Sitzungsleitung melden.', 403);
+    if (!i) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – abstimmen können nur Mitglieder. Bitte bei der Sitzungsleitung melden.', 403);
     return { text: await change(req, (tx) => scanStimme(tx, b.c, i, b.stimme, b.kommentar), { action: 'VS_ABSTIMMUNG', reason: 'QR-Code' }) };
   });
 }

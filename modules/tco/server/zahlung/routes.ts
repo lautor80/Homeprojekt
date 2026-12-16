@@ -60,7 +60,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
     if (!can(req, RECHT_ZIEL[b.ziel])) throw new BusinessError('Keine Berechtigung.', 403);
     if (b.ziel !== 'GUTSCHEIN' && !b.bezug) throw new BusinessError('Bitte angeben, was bezahlt werden soll.');
     const ich = req.user?.id && !req.user.apiKey ? await ichLesen(DB, req.user.id) : null;
-    if (!ich) throw new BusinessError('Ihr Benutzer ist weder einem Mitglied noch einem Hallennutzer zugeordnet – online bezahlen geht nur für die eigene Person.', 403);
+    if (!ich) throw new BusinessError('Dein Benutzer ist weder einem Mitglied noch einem Hallennutzer zugeordnet – online bezahlen geht nur für die eigene Person.', 403);
     const r = await starten({ ziel: b.ziel, bezug: b.bezug ?? null, anbieter: b.anbieter, gutschein: b.gutschein ?? null }, ich);
     return { url: r.url };
   });

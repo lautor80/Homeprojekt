@@ -26,7 +26,7 @@ import { summenBilden } from './regeln.js';
  */
 export const P_AS = { display: 'tco.arbeitsstunden:display', edit: 'tco.arbeitsstunden:edit', abrechnen: 'tco.arbeitsstunden:abrechnen', melden: 'tco.arbeitsstunden:melden' };
 
-const KEIN_MITGLIED = 'Ihr Benutzer ist keinem Mitglied zugeordnet – Arbeitsstunden melden nur Mitglieder.';
+const KEIN_MITGLIED = 'Dein Benutzer ist keinem Mitglied zugeordnet – Arbeitsstunden melden nur Mitglieder.';
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 const pId = z.object({ id: z.coerce.number().int().positive() });
 const jahr = z.coerce.number().int().min(2000).max(2200);

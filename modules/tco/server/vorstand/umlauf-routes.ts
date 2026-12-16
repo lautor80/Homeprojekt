@@ -168,7 +168,7 @@ export async function umlaufRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const b = z.object({ stimme, kommentar: z.string().max(2000).nullish(), weg: z.enum(['PORTAL', 'HANDY']).default('PORTAL') }).parse(req.body);
     const m = await ich(req);
-    if (!m) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet – abstimmen können nur Mitglieder mit eigener Anmeldung.', 403);
+    if (!m) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – abstimmen können nur Mitglieder mit eigener Anmeldung.', 403);
     const r = await change(req, (tx) => umlaufAbstimmen(tx, id, m, b.stimme, b.kommentar ?? null, b.weg, heute()), { action: 'VS_UMLAUF', reason: b.stimme });
     const hinweise = await nachAbschluss(r.abschluss, { name: m.name, userId: m.userId }, req.log);
     return { text: r.text, abgeschlossen: !!r.abschluss, hinweise };

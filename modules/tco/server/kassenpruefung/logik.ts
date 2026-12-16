@@ -297,7 +297,7 @@ export async function pruefungLoeschen(tx: Db, id: number): Promise<string> {
  */
 export async function bestaetigen(tx: Db, id: number, ich: { adrnr: string; name: string } | null, weg: 'PORTAL' | 'QR', wer: string): Promise<string> {
   const p = await offen(tx, id);
-  if (!ich) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet – bestätigen können nur Kassenprüfer mit eigener Anmeldung.', 403);
+  if (!ich) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – bestätigen können nur Kassenprüfer mit eigener Anmeldung.', 403);
   if (!p.pruefer_adrnr.includes(ich.adrnr)) throw new BusinessError(`Sie sind für ${p.jahr} nicht als Kassenprüfer eingetragen.`, 403);
   const fehlt = pruefungOffen(await pruefungLesen(tx, id));
   if (fehlt) throw new BusinessError(`Noch nicht bereit zum Bestätigen: ${fehlt}`);
