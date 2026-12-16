@@ -25,7 +25,9 @@ export interface Zeile {
 }
 export interface Salden { art: 'bestand' | 'zeitraum'; jahresanfang: number; quelle: string; tag: Record<string, number>; aktuell: number; aktuellDatum: string | null }
 export interface OffeneRechnung { rgnr_txt: string; kunde: string; betrag: number; gezahlt: number; offen: number; status: string }
-export interface Liste { zeilen: Zeile[]; salden: Salden | null; rechnungen: OffeneRechnung[] }
+/** Zahlungsstand einer Hallenrechnung (gezahlt aus allen zugeordneten Zahlungen, offen < 0 = Überzahlung) */
+export interface RgStand { betrag: number; gezahlt: number; offen: number; zahlungen: number; status: string }
+export interface Liste { zeilen: Zeile[]; salden: Salden | null; rechnungen: OffeneRechnung[]; rgStand?: Record<string, RgStand> }
 
 export interface Beleg { id: number; titel: string; korrespondent: string; datum: string | null; betrag: number | null; zugeordnet?: string[] }
 

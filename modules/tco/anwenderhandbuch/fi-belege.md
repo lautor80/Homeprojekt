@@ -16,7 +16,7 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Teilzahlungen**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
+| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
 | Kopf links | Auswahl von **Buchungszeitraum** und **Konto**, Knopf **Go** |
 | Kopf ganz rechts | **Jahresanfang** und **Saldo aktuell** bei Geldkonten, sonst **Summe im Zeitraum** |
 | Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen**, Umschalter **Liste / T-Konten** |
@@ -195,7 +195,7 @@ Für die Kasse und Konten ohne Bankdatei (z. B. Sparkasse) und für Umbuchungen 
 
 ## Teilzahlungen
 
-**Teilzahlungen** zeigt alle Hallenrechnungen, die erst teilweise bezahlt sind: je Rechnung Kunde, Gesamtbetrag, gezahlt, offen (oder Überzahlung) und darunter jede einzelne Zahlung mit Beleg, Datum und Text. Ein Klick auf eine Rechnungsnummer in der Spalte **Rechnung** zeigt dasselbe für genau diese Rechnung. Hier wird nichts geändert; die Liste hilft beim Nachfassen offener Beträge. Siehe auch [Hallenabrechnung](kapitel:tco-hallenabrechnung).
+Teilzahlungen stehen direkt in der Zeile mit der zugeordneten Rechnung: In der Spalte **Rechnung** steht unter der Rechnungsnummer **Teilzahlung · offen …** (orange), **Überzahlung …** (blau) oder **bezahlt in n Zahlungen** (grün); eine Rechnung, die mit einer einzigen Zahlung bezahlt ist, bleibt ohne Zusatz. Der Mauszeiger auf der Nummer zeigt Gesamtbetrag, gezahlt und Anzahl der Zahlungen. Ein Klick auf die Rechnungsnummer öffnet **Zahlungen zu Rechnung …** mit Kunde, Gesamtbetrag, gezahlt, offen (oder Überzahlung) und jeder einzelnen Zahlung mit Beleg, Datum und Text. Im Dialog wird nichts geändert; er hilft beim Nachfassen offener Beträge. Siehe auch [Hallenabrechnung](kapitel:tco-hallenabrechnung).
 
 ![Teilzahlungen: eine Hallenrechnung mit fünf Zahlungen (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/fi-teilzahlungen.png)
 
@@ -254,7 +254,7 @@ In abgeschlossenen Monaten sind keine Buchungen, Stornos und Änderungen mehr m�
 Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **wer** sie darf und **was danach** passiert. Maßgeblich sind die Rechte der App *FI-Belege* unter **Administration → Rollen**; einzelne Funktionen (Bankimport, manuelle Buchung) lassen sich zusätzlich unter **Administration → Funktionen** abschalten. Eine Buchung, die jemand anders gerade bearbeitet, ist für dich gesperrt.
 
 ### Buchungen anzeigen, T-Konten, Teilzahlungen
-- **So geht es:** Zeitraum, Konto, **Go**; **Liste**/**T-Konten**; **T-Konten der Buchung**; **Teilzahlungen**.
+- **So geht es:** Zeitraum, Konto, **Go**; **Liste**/**T-Konten**; **T-Konten der Buchung**; Teilzahlungen in der Spalte **Rechnung** (Klick auf die Rechnungsnummer).
 - **Wer darf:** alle mit *FI-Belege anzeigen, Notizen erfassen* (Kassenwart, Kassenprüfer, Vorstand).
 - **Danach:** nur Anzeige.
 
