@@ -118,7 +118,8 @@ export function Kalender() {
   const [nuligaVereine, setNuligaVereine] = useState(false);
   // Filter der Liste: vergangene Veranstaltungen, Gruppe, Art (#33)
   const [vergangene, setVergangene] = useState(false);
-  const [fGruppe, setFGruppe] = useState('');
+  // Gruppen: Mehrfachauswahl per Checkbox; leer = alle Gruppen, „-“ = Veranstaltungen für alle Mitglieder (ohne Gruppe)
+  const [fGruppen, setFGruppen] = useState<string[]>([]);
   const [fArt, setFArt] = useState('');
   // „Nur meine Gruppen“: voreingestellt an, abschaltbar. Wirkt für Benutzer, die alle Veranstaltungen sehen (Pflege) und
   // selbst Mitglied sind – Mitglieder ohne Pflegerecht sehen ohnehin nur Veranstaltungen ihrer Gruppen und die für alle.
@@ -155,14 +156,18 @@ export function Kalender() {
   // Kopie als neue Veranstaltung: alle Angaben übernehmen, Termin wird im Dialog angepasst; Rückmeldungen werden nicht kopiert
   const kopieren = (e: Ev) => { detailZu(); setForm({ ...e, id: undefined, abgesagt: false }); };
 
-  // Gruppe: die gewählte Gruppe und ihre Untergruppen (Pfad „A › B“); „–“ = Veranstaltungen für alle Mitglieder
-  const gruppeGewaehlt = d?.gruppen.find((g) => String(g.id) === fGruppe);
-  const gruppenIds = gruppeGewaehlt ? new Set(d!.gruppen.filter((g) => g.id === gruppeGewaehlt.id || g.name.startsWith(`${gruppeGewaehlt.name} › `)).map((g) => g.id)) : null;
+  // Gruppen: jede gewählte Gruppe samt ihren Untergruppen (Pfad „A › B“), mehrere werden ODER-verknüpft;
+  // „-“ = Veranstaltungen für alle Mitglieder (ohne Gruppe)
+  const ohneGruppeGewaehlt = fGruppen.includes('-');
+  const gruppenGewaehlt = d ? d.gruppen.filter((g) => fGruppen.includes(String(g.id))) : [];
+  const gruppenIds = gruppenGewaehlt.length
+    ? new Set(d!.gruppen.filter((g) => gruppenGewaehlt.some((w) => g.id === w.id || g.name.startsWith(`${w.name} › `))).map((g) => g.id)) : null;
+  const gruppeFilter = ohneGruppeGewaehlt || !!gruppenIds;
   const meineWaehlbar = !!d?.pflege && !!d?.mitglied;
   const meine = meineWaehlbar && nurMeine ? new Set(d!.meineGruppen) : null;
   const passt = (e: Ev) => (!fArt || e.kategorie === fArt)
     && (!meine || !e.gruppen.length || e.gruppen.some((g) => meine.has(g)))
-    && (fGruppe === '-' ? !e.gruppen.length : !gruppenIds || e.gruppen.some((g) => gruppenIds.has(g)));
+    && (!gruppeFilter || (ohneGruppeGewaehlt && !e.gruppen.length) || (!!gruppenIds && e.gruppen.some((g) => gruppenIds.has(g))));
   const jetzt = Date.now();
   const gefiltert = d ? { ...d, events: d.events.filter(passt) } : null;
   const fuerListe = gefiltert ? { ...gefiltert, events: gefiltert.events.filter((e) => vergangene || new Date(e.ende ?? e.beginn).getTime() >= jetzt) } : null;
@@ -193,23 +198,23 @@ export function Kalender() {
         <span style={{ flex: 1 }} />
         {d?.pflege && <Button design="Transparent" icon="chain-link" tooltip="nuLiga-Vereine, deren Spieltermine automatisch übernommen werden (TC Oberthal, SG …)" onClick={() => setNuligaVereine(true)}>nuLiga-Vereine</Button>}
         {d?.pflege && <Button icon="paste" tooltip="Mehrere Veranstaltungen aus eingefügtem Text anlegen (z. B. Spielplan)" onClick={() => setMasse(true)}>Mehrere anlegen</Button>}
-        {einfach && <Button design="Transparent" icon="collapse-group" tooltip="Zurück zur Liste der nächsten 12 Monate" onClick={() => { setKompakt(true); setAnsicht('LISTE'); setFGruppe(''); setFArt(''); setVergangene(false); }}>Einklappen</Button>}
+        {einfach && <Button design="Transparent" icon="collapse-group" tooltip="Zurück zur Liste der nächsten 12 Monate" onClick={() => { setKompakt(true); setAnsicht('LISTE'); setFGruppen([]); setFArt(''); setVergangene(false); }}>Einklappen</Button>}
         {d?.pflege && <Button design="Emphasized" icon="add" onClick={() => setForm({ kategorie: 'VERANSTALTUNG', anmeldung: true, teilnehmer_sichtbar: true, gruppen: [], ganztags: false, begleitung: false })}>Neue Veranstaltung</Button>}
       </div>
       {d && (
         <div className="portal-kal__leiste">
-          <Select accessibleName="Gruppe" style={{ width: 'min(20rem, 100%)' }} onChange={(e) => setFGruppe((e.detail.selectedOption as HTMLElement).dataset.g ?? '')}>
-            <Option data-g="" selected={!fGruppe}>Alle Gruppen</Option>
-            <Option data-g="-" selected={fGruppe === '-'}>Ohne Gruppe (alle Mitglieder)</Option>
-            {d.gruppen.map((g) => <Option key={g.id} data-g={g.id} selected={String(g.id) === fGruppe}>{g.name}</Option>)}
-          </Select>
+          <MultiComboBox accessibleName="Gruppen" placeholder="Alle Gruppen" style={{ width: 'min(20rem, 100%)' }}
+                         onSelectionChange={(e) => setFGruppen(e.detail.items.map((i) => (i as HTMLElement).dataset.g ?? '').filter(Boolean))}>
+            <MultiComboBoxItem data-g="-" text="Ohne Gruppe (alle Mitglieder)" selected={ohneGruppeGewaehlt} />
+            {d.gruppen.map((g) => <MultiComboBoxItem key={g.id} data-g={g.id} text={g.name} selected={fGruppen.includes(String(g.id))} />)}
+          </MultiComboBox>
           <Select accessibleName="Art" style={{ width: 'min(14rem, 100%)' }} onChange={(e) => setFArt((e.detail.selectedOption as HTMLElement).dataset.k ?? '')}>
             <Option data-k="" selected={!fArt}>Alle Arten</Option>
             {Object.entries(d.kategorien).map(([k, t]) => <Option key={k} data-k={k} selected={k === fArt}>{t}</Option>)}
           </Select>
           {meineWaehlbar && <CheckBox text="Nur meine Gruppen" checked={nurMeine} onChange={(e) => setNurMeine(e.target.checked)} />}
           {ansicht === 'LISTE' && <CheckBox text="Vergangene anzeigen" checked={vergangene} onChange={(e) => setVergangene(e.target.checked)} />}
-          {(fGruppe || fArt) && <Button design="Transparent" icon="clear-filter" onClick={() => { setFGruppe(''); setFArt(''); }}>Filter zurücksetzen</Button>}
+          {(fGruppen.length > 0 || fArt) && <Button design="Transparent" icon="clear-filter" onClick={() => { setFGruppen([]); setFArt(''); }}>Filter zurücksetzen</Button>}
         </div>
       )}
       </>}
@@ -219,7 +224,7 @@ export function Kalender() {
             {ansicht === 'LISTE'
               ? <Liste d={fuerListe} onOeffnen={setDetail} onMelden={melden} onFamilie={meldenFamilie} onKopieren={kopieren} busy={busy}
                        leer={ausgeblendet ? `${ausgeblendet} vergangene Veranstaltung${ausgeblendet === 1 ? ' ist' : 'en sind'} ausgeblendet – „Vergangene anzeigen“ blendet sie ein.`
-                         : fGruppe || fArt ? 'Keine Veranstaltung passt zu Gruppe und Art in diesem Zeitraum.'
+                         : fGruppen.length || fArt ? 'Keine Veranstaltung passt zu Gruppe und Art in diesem Zeitraum.'
                            : meine && d.events.length ? 'In diesem Zeitraum gibt es nur Veranstaltungen anderer Gruppen – „Nur meine Gruppen“ abwählen, um sie zu sehen.' : undefined} />
               : ansicht === 'MONAT' ? <Monat d={gefiltert} j={monat.j} m={monat.m} onOeffnen={setDetail} onTag={tagOeffnen} />
                 : <Tag d={gefiltert} tag={tag} onOeffnen={setDetail} />}
@@ -230,7 +235,7 @@ export function Kalender() {
   );
 
   return (
-    <AppPage varianten={{ repid: 'tco.kalender', ansicht: { kompakt, ansicht, tab, vergangene, fGruppe, fArt, nurMeine }, onAnwenden: (a) => { setKompakt(feld(a, 'kompakt', kompakt)); setAnsicht(feld(a, 'ansicht', ansicht)); setTab(feld(a, 'tab', tab)); setVergangene(feld(a, 'vergangene', vergangene)); setFGruppe(feld(a, 'fGruppe', fGruppe)); setFArt(feld(a, 'fArt', fArt)); setNurMeine(feld(a, 'nurMeine', nurMeine)); } }} title="Vereinskalender" subtitle="Veranstaltungen, Termine und Mannschaften – mit An- und Abmeldung">
+    <AppPage varianten={{ repid: 'tco.kalender', ansicht: { kompakt, ansicht, tab, vergangene, fGruppen, fArt, nurMeine }, onAnwenden: (a) => { setKompakt(feld(a, 'kompakt', kompakt)); setAnsicht(feld(a, 'ansicht', ansicht)); setTab(feld(a, 'tab', tab)); setVergangene(feld(a, 'vergangene', vergangene)); setFGruppen(gruppenAusVariante(a, fGruppen)); setFArt(feld(a, 'fArt', fArt)); setNurMeine(feld(a, 'nurMeine', nurMeine)); } }} title="Vereinskalender" subtitle="Veranstaltungen, Termine und Mannschaften – mit An- und Abmeldung">
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
       {d && !d.mitglied && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Dein Benutzer ist keinem Mitglied zugeordnet – An- und Abmelden ist nur für Mitglieder möglich.</MessageStrip>}
       {einfach ? kalInhalt : (
@@ -724,4 +729,11 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
     </Dialog>,
     document.body,
   );
+}
+
+/** Gruppenfilter aus einer Variante: neu „fGruppen“ (Liste); ältere Varianten haben eine einzelne Gruppe in „fGruppe“ */
+function gruppenAusVariante(a: Record<string, unknown>, vorgabe: string[]): string[] {
+  if (Array.isArray(a.fGruppen)) return a.fGruppen.map(String).filter(Boolean);
+  if (typeof a.fGruppe === 'string') return a.fGruppe ? [a.fGruppe] : [];
+  return vorgabe;
 }

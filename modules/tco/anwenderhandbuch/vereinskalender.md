@@ -20,7 +20,7 @@ Du findest die App im Menü unter **TC Oberthal → Vereinskalender**.
 | --- | --- |
 | Reiter **Kalender** | die Termine als **Liste** (die nächsten 12 Monate), als **Monat** oder als **Tag** |
 | Reiter **Tabelle**, **Gruppen / Mannschaften** | nur für Organisatoren, siehe unten |
-| **Ansicht & Filter** | blendet Zeitraum, Monatsansicht und Filter ein: Art (**Alle Arten**), Gruppe (**Alle Gruppen**, **Nur meine Gruppen**), **Vergangene anzeigen**, **Filter zurücksetzen**; **Einklappen** blendet sie wieder aus |
+| **Ansicht & Filter** | blendet Zeitraum, Monatsansicht und Filter ein: Art (**Alle Arten**), Gruppen (Mehrfachauswahl per Häkchen, leer = **Alle Gruppen**; eine Gruppe schließt ihre Untergruppen ein, **Ohne Gruppe (alle Mitglieder)** zeigt Termine für alle; dazu **Nur meine Gruppen**), **Vergangene anzeigen**, **Filter zurücksetzen**; **Einklappen** blendet sie wieder aus |
 | **Heute**, **zurück**, **weiter** | in der Monats- bzw. Tagesansicht blättern (monats- bzw. tageweise); **Die nächsten 12 Monate** führt zurück zur Liste |
 
 In der Liste steht je Termin Datum, Uhrzeit, Titel, Ort und deine Rückmeldung. Mit den Symbolen **Zusage eintragen** (Haken) und **Absage eintragen** (Kreuz) meldest du dich direkt aus der Liste. Abgesagte Termine sind gekennzeichnet („Diese Veranstaltung ist abgesagt.“).
