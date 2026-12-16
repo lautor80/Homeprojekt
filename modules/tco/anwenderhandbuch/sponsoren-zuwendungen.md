@@ -138,6 +138,8 @@ Unter **Administration → Einstellungen → TC Oberthal → Finanzen → Zuwend
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Sponsoren ansehen …*, *Sponsoren und Verträge pflegen …* und *Rechnungen aus den Sponsorenverträgen erstellen …* unter **Administration → Rollen**. Änderungen stehen in der **Änderungshistorie**.
 
+![Dialog „Sponsor anlegen“: Name, Anschrift, Kontakt, Mitglied, Notiz und Anzeige auf der Vereinshomepage](bilder/sponsor-anlegen.png)
+
 ### Sponsor anlegen / ändern
 - **So geht es:** **Sponsor anlegen** bzw. Symbol **Sponsor ändern** → Angaben, ggf. Logo (**Entfernen** löscht es) → **Sichern**.
 - **Wer darf:** Kassenwart oder Vorstand mit dem Pflegerecht.
@@ -176,6 +178,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ## Funktionen im Einzelnen: Zuwendungsbestätigungen
 
 Ansehen braucht *Zuwendungsbestätigungen ansehen …*, alles andere *Zuwendungsbestätigungen ausstellen …*, die Einstellungen *Einstellungen der Zuwendungsbestätigungen pflegen …*.
+
+![Spenden eines Spenders: Spenden auswählen, Aufwandsverzicht, Vorschau und Einzel- oder Sammelbestätigung ausstellen (Beispiel mit erfundenen Namen)](bilder/zuwendung-spenden.png)
 
 ### Bestätigung ausstellen (Einzel / Sammel)
 - **So geht es:** Reiter **Vorschlag** → beim Spender **Spenden** → Spenden wählen → **Vorschau** → **Einzelbestätigung ausstellen** bzw. **Sammelbestätigung ausstellen (n)**.

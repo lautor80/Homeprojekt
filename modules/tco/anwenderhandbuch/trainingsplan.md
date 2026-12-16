@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mein Bereich → Trainingsplan**.
 
 ## Die Seite auf einen Blick
 
+![Kopf des Trainingsplans: Jahr wählen, PDF herunterladen, Ansehen und drucken, darunter die Legende](bilder/trainingsplan-kopf.png)
+
 | Bereich | Inhalt |
 | --- | --- |
 | **Jahr** (Auswahl oben) | anderes Jahr anzeigen; künftige Jahre erst, wenn ihre Ferien veröffentlicht sind |
@@ -25,6 +27,8 @@ Du findest die App im Menü unter **Mein Bereich → Trainingsplan**.
 | Hinweis | ein Hinweis des Jugendwarts unter dem Plan, z. B. „Hallentraining ab 01.10.“ |
 
 ## Die Farben im Kalender
+
+![Ausschnitt: Feiertage gelb, Ferien rot, Sonntage grau, alle anderen Tage mit Training](bilder/trainingsplan-farben.png)
 
 | Farbe | Bedeutung |
 | --- | --- |
@@ -38,6 +42,8 @@ Fährst du mit der Maus über einen Tag, zeigt ein Hinweis den Grund: Name der F
 
 ## So nutzt du den Plan
 
+![Jahr wählen: ist der Plan fürs nächste Jahr schon erstellt, steht es in der Auswahl](bilder/trainingsplan-jahr.png)
+
 1. Öffne **Trainingsplan**. Es erscheint der Plan des laufenden Jahres.
 2. Wähle oben bei Bedarf ein anderes **Jahr**.
 3. Lies im Kalender ab, an welchen Tagen Training ist, und unter dem Kalender die Sondertermine.
@@ -46,6 +52,8 @@ Fährst du mit der Maus über einen Tag, zeigt ein Hinweis den Grund: Name der F
 ## Funktionen im Einzelnen
 
 Mitglieder sehen den Plan nur an. **Wer darf** nennt die übliche Rolle; maßgeblich ist das Recht *Freigegebene Trainingspläne des Jugendtrainings ansehen …* unter **Administration → Rollen**. Erstellen, Sichern und Freigeben beschreibt [Jugendtraining und Trainingsplan](kapitel:tco-jugendtraining).
+
+![Ansehen und drucken: der Trainingsplan als PDF im Portal-Dialog mit Drucken, Teilen und Herunterladen](bilder/trainingsplan-pdf.png)
 
 ### Jahr wählen
 - **So geht es:** **Jahr** oben.

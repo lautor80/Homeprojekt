@@ -14,6 +14,8 @@ Du findest beide Apps im Menü unter **TC Oberthal**.
 
 ## Vereinsübersicht
 
+![Diagramme der Vereinsübersicht: Mitgliederentwicklung im Jahr und über zehn Jahre, oben rechts „Zur Folie“](bilder/uebersicht-diagramme.png)
+
 1. Wähle oben das Geschäftsjahr.
 2. Über die Sprungleiste springst du zu einem Bereich: Mitglieder, Finanzen, Clubhaus, Jugend, Halle, Instandhaltung und Portal-Benutzer. Du siehst nur Bereiche, für die du Rechte hast.
 3. Tippe eine Kennzahl an. Sie öffnet die App, aus der die Zahl stammt.
@@ -24,6 +26,8 @@ Bereiche lassen sich auf- und zuklappen. Offene Aufgaben stehen nicht hier, sond
 ## Cockpits
 
 Oben wählst du ein Cockpit und das Jahr; die Auswahl merkt sich das Portal, das Jahr gilt für alle Bausteine. Jeder Baustein ist eine Kachel (anklicken springt in die App), ein Diagramm oder eine Tabelle (auf dem Handy als Karten). Das Symbol **Als Excel (CSV)** lädt die Daten eines Bausteins herunter.
+
+![Das Standard-Cockpit: Kacheln und Diagramme der Vereinsübersicht, oben Abos und Alarme, Kopieren und Neues Cockpit](bilder/cockpit-standard.png)
 
 ### Aufschlüsseln
 
@@ -58,6 +62,8 @@ Bausteine sind die Kennzahlen und Diagramme der Vereinsübersicht, Finanzbericht
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Die Vereinsübersicht braucht *Vereinsübersicht anzeigen* und je Bereich *Vereinsübersicht, Bereich …*; Cockpits *Cockpits ansehen* bzw. zum Pflegen *Cockpits anlegen, ändern …*. Jeder Baustein zeigt nur, was du in seinem Bereich lesen darfst.
+
+![Neues Cockpit: Name, Beschreibung und Freigabe, links Bausteine (Kennzahlen, Diagramme, Tabellen) zum Anklicken oder Hineinziehen](bilder/cockpit-neu.png)
 
 ### Kennzahlen neu laden
 - **So geht es:** Vereinsübersicht → Symbol **Kennzahlen neu laden**.

@@ -14,6 +14,8 @@ Du findest beides im Menü unter **TC Oberthal**.
 
 ## Die Seite auf einen Blick
 
+![Kapitelauswahl des Vereinshandbuchs: Teil 1 Organisation, Teil 2 Abläufe, Teil 3 Notfälle, je Kapitel mit Stand](bilder/handbuch-kapitel.png)
+
 | Bereich | Inhalt |
 | --- | --- |
 | links | die Kapitel, gegliedert nach Teilen; auf dem Handy eine Auswahlliste „Teil n · Titel (Stand)“ |
@@ -26,6 +28,8 @@ Du findest beides im Menü unter **TC Oberthal**.
 Im Text sind Werte farbig: **blau** kommt automatisch aus den Zuständigkeiten und dem Mitgliederstamm (Namen, Telefonnummern, bei Abwesenheit die Vertretung), **orange** fehlt noch oder muss bestätigt werden.
 
 ## Im Vereinshandbuch lesen
+
+![Ein Kapitel lesen: blaue Angaben kommen aus Zuständigkeiten und Mitgliederstamm, orange fehlt noch; darunter der Stand des Kapitels (Beispiel mit erfundenen Namen)](bilder/handbuch-lesen.png)
 
 1. Öffne **Vereinshandbuch** und wähle links ein Kapitel.
 2. Lies den Text; Namen und Telefonnummern sind immer aktuell.
@@ -64,9 +68,13 @@ Portal: Nach Frist erneut prüfen
 
 **Fanshop** öffnet den Onlineshop des Vereins in einem neuen Tab. Bestellung und Bezahlung laufen dort, nicht im Portal.
 
+![Der Menüpunkt Fanshop: Hinweis mit Link auf den Onlineshop des Vereins](bilder/fanshop.png)
+
 ## Funktionen im Einzelnen
 
 Zwei Rechte steuern die App (Administration → Rollen): **Vereinshandbuch lesen und drucken** (Kapitel für Mitglieder und öffentliche; Kapitel „nur Vorstand“ zusätzlich mit *Vorstandssitzungen ansehen*) und **Vereinshandbuch pflegen**. Der Fanshop hat ein eigenes Recht **Fanshop**.
+
+![Dialog Kapitel bearbeiten mit Platzhaltern](bilder/vereinshandbuch-bearbeiten.png)
 
 ### Kapitel lesen
 - **So geht es:** Links (auf dem Handy in der Auswahlliste) ein Kapitel wählen.

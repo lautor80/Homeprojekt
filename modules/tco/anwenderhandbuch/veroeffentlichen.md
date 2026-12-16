@@ -62,6 +62,8 @@ Portal: Auf Homepage übertragen
 
 ## Status
 
+![Kennzahlen je Status: Alle, warten auf Freigabe, Entwürfe, geplant, veröffentlicht, Fehler bei der Übertragung – ein Klick filtert die Liste](bilder/veroeffentlichen-status.png)
+
 | Status | Bedeutung |
 | --- | --- |
 | Entwurf | wird geschrieben oder wurde zurückgegeben |
@@ -70,6 +72,8 @@ Portal: Auf Homepage übertragen
 | veröffentlicht | übertragen; je Kanal stehen Link und mögliche Fehler |
 
 ## Einstellungen und Homepage-Bausteine
+
+![Dialog „Homepage-Bausteine“: Termine, Mitmachen, Mannschaftsergebnisse und Sponsoren mit ihren Kurzbefehlen, dazu das WordPress-Plugin](bilder/veroeffentlichen-bausteine.png)
 
 - **Einstellungen**: wie neue Beiträge auf der Homepage erscheinen (z. B. sofort veröffentlicht oder als Entwurf in WordPress) und die Kategorie, wenn am Beitrag keine gewählt ist.
 - **Homepage-Bausteine**: was die Homepage zusätzlich aus dem Portal holt – Termine, Mitmachen, Ergebnisse, Sponsoren (Haken je Baustein). Dazu das WordPress-Plugin „TCO Portal“ mit **Plugin herunterladen**.
