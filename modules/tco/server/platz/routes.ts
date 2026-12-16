@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { can, change, requireAuth, sha256 } from '../../../../server/src/auth.js';
 import { Bremse } from '../../../../server/src/bremse.js';
+import { teilweise } from '../../../../server/src/teilweise.js';
 import { withChange } from '../../../../server/src/db.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { schnellwegPruefen } from '../mitglieder/einladung.js';
@@ -137,9 +138,9 @@ const registrierung = z.object({
   passwort: z.string().max(200).nullish(),
   ep3_konto: z.string().trim().max(120).nullish(),
   ep3_passwort: z.string().max(200).nullish(),
-  datenschutz: z.literal(true, { errorMap: () => ({ message: 'Bitte der Verarbeitung der Daten zustimmen.' }) }),
+  datenschutz: z.literal(true, { error: 'Bitte der Verarbeitung der Daten zustimmen.' }),
   art: z.enum(['EXTERN', 'MITGLIED']).default('EXTERN'),
-  anrede: z.enum(['Herr', 'Frau', 'Divers'], { errorMap: () => ({ message: 'Bitte die Anrede (Geschlecht) wählen.' }) }),
+  anrede: z.enum(['Herr', 'Frau', 'Divers'], { error: 'Bitte die Anrede (Geschlecht) wählen.' }),
   strasse: z.string().trim().min(3, 'Bitte Straße und Hausnummer angeben.').max(80).regex(/\d/, 'Bitte die Hausnummer angeben.'),
   plz: z.string().trim().regex(/^\d{4,5}$/, 'Bitte eine gültige Postleitzahl angeben.'),
   ort: z.string().trim().min(2, 'Bitte den Ort angeben.').max(60),
@@ -856,7 +857,7 @@ export async function platzRoutes(app: FastifyInstance) {
   app.put('/platz/admin/plaetze-massen', admin, async (req) => {
     const e = z.object({
       ids: z.array(z.coerce.number().int().positive()).min(1, 'Bitte mindestens einen Platz wählen.'),
-      felder: platz.omit({ name: true, aliase: true, sort: true }).partial(),
+      felder: teilweise(platz.omit({ name: true, aliase: true, sort: true })),
     }).parse(req.body);
     return { text: await change(req, (tx) => massenAendern(tx, e.ids, e.felder), { action: 'PLATZ_MASSEN', reason: Object.keys(e.felder).join(',') }) };
   });

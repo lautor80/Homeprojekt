@@ -28,8 +28,8 @@ const anlageSchema = z.object({
   bezeichnung: z.string().trim().min(1, 'Bitte eine Bezeichnung angeben.').max(60),
   anschdat: datum,
   anschwert: z.union([z.number(), z.string()]).transform(zahlLesen),
-  nutzdauer: z.coerce.number({ invalid_type_error: 'Die Nutzungsdauer muss zwischen 1 und 99 Jahren liegen.' }).int('Die Nutzungsdauer bitte in ganzen Jahren angeben.'),
-  monate_ej: z.coerce.number({ invalid_type_error: 'Die AfA-Monate im Anschaffungsjahr müssen zwischen 0 und 12 liegen.' }).int('Die AfA-Monate bitte als ganze Zahl angeben.'),
+  nutzdauer: z.coerce.number({ error: 'Die Nutzungsdauer muss zwischen 1 und 99 Jahren liegen.' }).int('Die Nutzungsdauer bitte in ganzen Jahren angeben.'),
+  monate_ej: z.coerce.number({ error: 'Die AfA-Monate im Anschaffungsjahr müssen zwischen 0 und 12 liegen.' }).int('Die AfA-Monate bitte als ganze Zahl angeben.'),
   notiz: z.string().max(255).nullish(),
 });
 

@@ -23,9 +23,9 @@ export const P_SCHNUPPER = { display: 'tco.schnupper:display', edit: 'tco.schnup
 const txt = (max: number) => z.string().trim().max(max);
 const anmeldungSchema = z.object({
   vorname: txt(60).min(1, 'Bitte den Vornamen angeben.'), nachname: txt(60).min(1, 'Bitte den Nachnamen angeben.'),
-  alter: z.coerce.number({ invalid_type_error: 'Bitte das Alter angeben.' }).int('Bitte das Alter in Jahren angeben.'),
+  alter: z.coerce.number({ error: 'Bitte das Alter angeben.' }).int('Bitte das Alter in Jahren angeben.'),
   gespielt: z.boolean(),
-  stufe: z.enum(Object.keys(STUFEN) as [Stufe, ...Stufe[]], { errorMap: () => ({ message: 'Bitte die Spielstärke wählen.' }) }),
+  stufe: z.enum(Object.keys(STUFEN) as [Stufe, ...Stufe[]], { error: 'Bitte die Spielstärke wählen.' }),
   email: txt(120).nullish(), mobil: txt(40).nullish(),
   termine: z.object({
     tage: z.array(z.enum(TAGE)).max(7).default([]),

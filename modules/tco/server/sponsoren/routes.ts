@@ -29,7 +29,7 @@ const jahrZ = z.coerce.number().int().min(2000).max(2200);
 const txt = (max: number) => z.string().trim().max(max).nullish().transform((v) => v ?? '');
 const tag = z.string().refine(istDatum, 'Bitte ein gültiges Datum angeben (JJJJ-MM-TT).');
 const tagOderLeer = z.union([tag, z.literal(''), z.null()]).optional().transform((v) => v || null);
-const begruendung = z.object({ reason: z.string({ required_error: 'Bitte eine Begründung angeben.' }).trim().min(1, 'Bitte eine Begründung angeben.').max(500) });
+const begruendung = z.object({ reason: z.string({ error: 'Bitte eine Begründung angeben.' }).trim().min(1, 'Bitte eine Begründung angeben.').max(500) });
 
 const sponsorSchema = z.object({
   name: z.string().trim().min(1, 'Bitte Name bzw. Firma angeben.').max(160),
@@ -39,7 +39,7 @@ const sponsorSchema = z.object({
   adrnr: z.string().trim().max(20).nullish().transform((v) => v || null),
 });
 const vertragSchema = z.object({
-  art: z.enum(ARTEN, { errorMap: () => ({ message: 'Bitte die Art des Vertrags wählen.' }) }),
+  art: z.enum(ARTEN, { error: 'Bitte die Art des Vertrags wählen.' }),
   bezeichnung: z.string().trim().min(1, 'Bitte den Vertrag bezeichnen (z. B. „Bande Platz 2, 3 m“).').max(200),
   betrag: z.coerce.number().min(0, 'Der Betrag darf nicht negativ sein.').max(9_999_999).transform((n) => Math.round(n * 100) / 100),
   beginn: tag, ende: tagOderLeer,

@@ -19,7 +19,7 @@ const filterSchema = z.object({
   sort_by: z.string().default('nachname'), sort_desc: z.boolean().default(false),
 });
 const sichtSchema = z.object({
-  filter: filterSchema.default({}), group_by: z.string().default(''), details: z.boolean().default(true), search: z.string().default(''),
+  filter: filterSchema.prefault({}), group_by: z.string().default(''), details: z.boolean().default(true), search: z.string().default(''),
   cols: z.array(z.string()).optional(),
 }).transform((s): Sicht => ({
   ...s, filter: { ...s.filter, sort_by: sortierfeld(s.filter.sort_by) }, cols: (s.cols ?? sichtStandard().cols).filter((c) => SPALTEN.some((x) => x.field === c)),

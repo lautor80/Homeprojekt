@@ -80,7 +80,7 @@ export async function lsvsRoutes(app: FastifyInstance) {
   app.post('/lsvs/laeufe', ausfuehren, async (req) => {
     const d = z.object({
       stichtag: datum, pruefsumme: z.string().min(1),
-      bestaetigt: z.literal(true, { errorMap: () => ({ message: 'Bitte zuerst die Übersicht prüfen und bestätigen.' }) }),
+      bestaetigt: z.literal(true, { error: 'Bitte zuerst die Übersicht prüfen und bestätigen.' }),
     }).parse(req.body);
     const b = await bestandLesen(DB, d.stichtag);
     if (b.pruefsumme !== d.pruefsumme) throw new BusinessError('Die Zahlen haben sich seit der angezeigten Übersicht geändert – bitte die Übersicht neu laden und erneut bestätigen.', 409);
