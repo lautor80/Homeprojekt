@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 39 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 54 | 1 | 2 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,11 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 15.12.2026 · KW 51 · 39 Änderungen
+14.12.2026 – 16.12.2026 · KW 51 · 54 Änderungen
 
-Schwerpunkte: TC Oberthal 34 · Portalbasis 5
+Schwerpunkte: TC Oberthal 43 · Euroflex 1 · Portalbasis 10
+
+**Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775))
 
 ### TC Oberthal
 
@@ -60,6 +62,21 @@ Schwerpunkte: TC Oberthal 34 · Portalbasis 5
 - 15.12.2026 [#761](https://github.com/lautor80/Homeprojekt/pull/761) Handbuch: Protokolle und System mit Funktionen im Einzelnen
 - 15.12.2026 [#762](https://github.com/lautor80/Homeprojekt/pull/762) Anwenderhandbuch: Bildschirmfotos für Dialoge und Reiter
 - 15.12.2026 [#764](https://github.com/lautor80/Homeprojekt/pull/764) Platzverwaltung: Serienbuchung als Dialog übernommen, eine App für Hallenwart und Sportwart
+- 15.12.2026 [#766](https://github.com/lautor80/Homeprojekt/pull/766) Vorstand: Anlagen des Umlaufbeschlusses als Anlagen des TOP, Umlauf und Thema aus dem Eintrag erreichbar
+- 15.12.2026 [#767](https://github.com/lautor80/Homeprojekt/pull/767) Vorstand: Abstimmung über Beschlüsse per QR-Code im Dialog „Neuer Beschluss“
+- 15.12.2026 [#769](https://github.com/lautor80/Homeprojekt/pull/769) E-Mail: verpasste Geburtstagsglückwünsche nachholen, Glückwunsch nach erneutem Senden festhalten, Tippfehler in Adressen abfangen
+- 15.12.2026 [#770](https://github.com/lautor80/Homeprojekt/pull/770) Handbuch: 12 Dialogbilder und 10 Bilder der abgeschalteten Apps
+- 15.12.2026 [#771](https://github.com/lautor80/Homeprojekt/pull/771) Hallenabrechnung: Einmalkunde mit Verein/Firma und Anschrift
+- 15.12.2026 [#772](https://github.com/lautor80/Homeprojekt/pull/772) Hallenrechnung: Dankessatz nur bei Hallenmiete
+- 15.12.2026 [#774](https://github.com/lautor80/Homeprojekt/pull/774) Platzverwaltung: Serie buchen für Mannschaft / Gruppe (ohne Rechnung, Gruppe am Termin)
+- 15.12.2026 [#778](https://github.com/lautor80/Homeprojekt/pull/778) Vereinsdrucke: weißes TCO-Logo im Kopfband, auch bei hinterlegtem BMP-Logo
+- 16.12.2026 [#776](https://github.com/lautor80/Homeprojekt/pull/776) FI-Belege: Teilzahlungen an der Rechnungszeile statt im App-Kopf
+
+### Euroflex
+
+**Neu und geändert**
+
+- 15.12.2026 [#768](https://github.com/lautor80/Homeprojekt/pull/768) feat(euroflex): Rechnung zeigt belieferten Markt mit GLN und Holzträger einzeln
 
 ### Portalbasis
 
@@ -70,6 +87,14 @@ Schwerpunkte: TC Oberthal 34 · Portalbasis 5
 - 15.12.2026 [#759](https://github.com/lautor80/Homeprojekt/pull/759) Statistik: Nutzung je Funktion und Person
 - 15.12.2026 [#763](https://github.com/lautor80/Homeprojekt/pull/763) feat(mail): Einzelheiten im E-Mail-Protokoll und automatische Wiederholung vorübergehender Fehler
 - 15.12.2026 [#765](https://github.com/lautor80/Homeprojekt/pull/765) docs(platzverwaltung): Serie buchen als Dialog der Platzverwaltung dokumentiert
+- 15.12.2026 [#773](https://github.com/lautor80/Homeprojekt/pull/773) Startseite: Rücksprung aus einer App zur zuletzt geöffneten Kachel
+- 15.12.2026 [#775](https://github.com/lautor80/Homeprojekt/pull/775) feat(start): Anzahlen auf weiteren Kacheln
+- 16.12.2026 [#779](https://github.com/lautor80/Homeprojekt/pull/779) useBreite: Element nach Neu-Einhängen wieder messen
+- 16.12.2026 [#780](https://github.com/lautor80/Homeprojekt/pull/780) Startseite: Kachel Claude-Verbrauch (genutztes Guthaben in Euro, Reichweite) hinter Einstellungen
+
+**Fehlerbehebung**
+
+- 15.12.2026 [#777](https://github.com/lautor80/Homeprojekt/pull/777) fix(jobs): Reiterleiste überdeckt Filter nicht mehr, nur die Läufe-Tabelle rollt, Filter wirken sofort
 
 ## Version 0.6
 

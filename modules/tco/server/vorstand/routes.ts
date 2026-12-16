@@ -38,6 +38,8 @@ import { folienRoutes } from './folien-routes.js';
 import { projekteZurWahl, topProjektSetzen } from './projekt.js';
 import { themenRoutes } from './themen-routes.js';
 import { signaturRoutes } from './signatur-routes.js';
+import { beschlussQrRoutes } from './beschluss-qr-routes.js';
+import { abschliessen } from './beschluss-qr.js';
 import { umlaufRoutes } from './umlauf-routes.js';
 import { ressortRoutes } from './ressort-routes.js';
 import { kapazitaetRoutes } from './kapazitaet-routes.js';
@@ -346,6 +348,8 @@ export async function vorstandRoutes(app: FastifyInstance) {
     folieRecht(req, b.art);
     return change(req, async (tx) => {
       const eid = await eintragAnlegen(tx, id, b, wer(req));
+      // Abstimmung per QR-Code aus dem Dialog: schließen, Stimmen übernehmen, Zahlen setzen
+      if (b.art === 'BESCHLUSS' && b.abstimmung) await abschliessen(tx, b.abstimmung, eid, b.ergebnis, wer(req));
       // „+ Aufgabe“ legt immer auch die vollwertige Aufgabe am Thema des Punkts an (protokoll-aufgabe.ts)
       return { id: eid, schritt_id: b.art === 'AUFGABE' ? await aufgabeZurZeile(tx, eid, zugriff(req), heute()) : null };
     }, { action: 'VS_EINTRAG' });
@@ -355,7 +359,11 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const b = eintragSchema.parse(req.body);
     folieRecht(req, b.art);
-    await change(req, async (tx) => { await eintragAendern(tx, id, b, wer(req)); if (b.art === 'AUFGABE') await aufgabeZurZeile(tx, id, zugriff(req), heute()); }, { action: 'VS_EINTRAG' });
+    await change(req, async (tx) => {
+      await eintragAendern(tx, id, b, wer(req));
+      if (b.art === 'AUFGABE') await aufgabeZurZeile(tx, id, zugriff(req), heute());
+      if (b.art === 'BESCHLUSS' && b.abstimmung) await abschliessen(tx, b.abstimmung, id, b.ergebnis, wer(req));
+    }, { action: 'VS_EINTRAG' });
     return { text: 'Gesichert.' };
   });
 
@@ -488,6 +496,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Checklistenschritte, Anmerkungen, Helfer, Link
   await schritteRoutes(app);
   await signaturRoutes(app);
+  await beschlussQrRoutes(app);
   await umlaufRoutes(app);
   await ressortRoutes(app);
   await kapazitaetRoutes(app);

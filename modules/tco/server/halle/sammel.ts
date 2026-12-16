@@ -40,6 +40,10 @@ export function abstand(a: string, b: string): number {
 }
 const gleich = (a: string, b: string) => a === b || (a.length >= 5 && b.length >= 5 && abstand(a, b) <= 1);
 
+/** Anzeigename eines Kunden: Vor- und Nachname, ohne beides die Firma (Einmalkunde nur mit Verein/Firma) */
+export const kundenName = (x: { vorname?: string | null; nachname?: string | null; firma?: string | null }) =>
+  condense(`${x.vorname ?? ''} ${x.nachname ?? ''}`) || condense(x.firma ?? '');
+
 /** Mitglieder (ohne lange Ausgetretene) und Kunden ohne Mitgliedschaft */
 export async function kandidaten(db: Db): Promise<Kandidat[]> {
   // abweichender Zahler (adrnrkih) wie bei der Platzbuchung (platz/logik.ts zahlerVon): an ihn geht die Rechnung
@@ -47,7 +51,7 @@ export async function kandidaten(db: Db): Promise<Kandidat[]> {
                        from tco.mitglieder m
                        left join tco.mitglieder z on z.adrnr = case when coalesce(trim(m.adrnrkih), '') ~ '^0*$' then null else trim(m.adrnrkih) end and z.adrnr <> m.adrnr
                       where m.austritt is null or m.austritt >= current_date - interval '2 years' order by m.nachname, m.vorname`;
-  const k = await db`select distinct on (zuid) zuid, vorname, nachname, wohnort, email from tco.kunden
+  const k = await db`select distinct on (zuid) zuid, vorname, nachname, firma, wohnort, email from tco.kunden
                       where zuid not in (select zuid from tco.mitgliedera where zuid is not null) and coalesce(status, '') not in ('deleted')
                       order by zuid, zalias`;
   const name = (v: string | null, n: string | null) => condense(`${v ?? ''} ${n ?? ''}`);
@@ -58,10 +62,10 @@ export async function kandidaten(db: Db): Promise<Kandidat[]> {
       info: `Mitglied${x.ort ? ` · ${x.ort}` : ''}${x.austritt ? ' · ausgetreten' : ''}`,
       zahler: x.z_adrnr ? `M:${x.z_adrnr}` : null, zahlerName: x.z_adrnr ? name(x.z_vorname, x.z_nachname) : null,
     })),
-    ...k.filter((x) => name(x.vorname, x.nachname)).map((x) => ({
-      key: `K:${x.zuid}`, art: 'K' as const, adrnr: adrnrAusZuid(x.zuid), name: name(x.vorname, x.nachname), kunde: name(x.vorname, x.nachname).toUpperCase(),
+    ...k.filter((x) => kundenName(x)).map((x) => ({
+      key: `K:${x.zuid}`, art: 'K' as const, adrnr: adrnrAusZuid(x.zuid), name: kundenName(x), kunde: kundenName(x).toUpperCase(),
       vorname: x.vorname ?? '', nachname: x.nachname ?? '',
-      info: `${Number(x.zuid) >= 90_000_000 ? 'Kunde (Portal)' : 'EP3-Kunde'}${x.wohnort ? ` · ${x.wohnort}` : x.email ? ` · ${x.email}` : ''}`,
+      info: `${Number(x.zuid) >= 90_000_000 ? 'Kunde (Portal)' : 'EP3-Kunde'}${x.firma?.trim() && name(x.vorname, x.nachname) ? ` · ${condense(x.firma)}` : ''}${x.wohnort ? ` · ${x.wohnort}` : x.email ? ` · ${x.email}` : ''}`,
     })),
   ];
 }
@@ -269,19 +273,48 @@ export async function belegVerwerfen(db: Db, v: Verein, id: number) {
   await pl.loeschen(id);
 }
 
-export interface Empfaenger { key?: string | null; neu?: { vorname: string; nachname: string; email?: string | null; strasse?: string | null; plz?: string | null; ort?: string | null } | null }
+export interface NeuerKunde {
+  firma?: string | null; vorname?: string | null; nachname?: string | null; email?: string | null; telefon?: string | null;
+  strasse?: string | null; plz?: string | null; ort?: string | null;
+}
+export interface Empfaenger { key?: string | null; neu?: NeuerKunde | null }
+
+/** Eingaben eines (Einmal-)Kunden bereinigen und prüfen: Nachname oder Firma ist Pflicht */
+export function kundeBereinigen(n: NeuerKunde) {
+  const t = (x: string | null | undefined) => condense(x ?? '') || null;
+  const d = { firma: t(n.firma), vorname: t(n.vorname), nachname: t(n.nachname), email: n.email?.trim() || null, telefon: t(n.telefon),
+              strasse: t(n.strasse), plz: t(n.plz), ort: t(n.ort) };
+  if (!d.nachname && !d.firma) throw new BusinessError('Für einen Kunden bitte mindestens den Nachnamen oder den Verein/die Firma angeben.');
+  return d;
+}
 
 /** Kunde im Portal anlegen (ohne Benutzer) – Nummernkreis wie bei Registrierungen (ab 90.000.000) */
-export async function kundeAnlegen(tx: Db, n: NonNullable<Empfaenger['neu']>): Promise<Kandidat> {
-  const vorname = condense(n.vorname), nachname = condense(n.nachname);
-  if (!nachname) throw new BusinessError('Für einen neuen Kunden bitte mindestens den Nachnamen angeben.');
+export async function kundeAnlegen(tx: Db, n: NeuerKunde): Promise<Kandidat> {
+  const d = kundeBereinigen(n);
   const [{ nr }] = await tx`select core.next_number('TCO_KUNDE', 0)::bigint as nr`;
   const zuid = String(90_000_000 + Number(nr));
-  await tx`insert into tco.kunden (zuid, zalias, status, email, vorname, nachname, strasse, plz, wohnort)
-           values (${zuid}, ${`portal-${zuid}`}, 'portal', ${n.email?.trim() || null}, ${vorname || null}, ${nachname},
-                   ${n.strasse?.trim() || null}, ${n.plz?.trim() || null}, ${n.ort?.trim() || null})`;
-  const name = condense(`${vorname} ${nachname}`);
-  return { key: `K:${zuid}`, art: 'K', adrnr: adrnrAusZuid(zuid), name, kunde: name.toUpperCase(), vorname, nachname, info: 'Kunde (Portal)' };
+  await tx`insert into tco.kunden (zuid, zalias, status, email, firma, vorname, nachname, strasse, plz, wohnort, telefonnummer)
+           values (${zuid}, ${`portal-${zuid}`}, 'portal', ${d.email}, ${d.firma}, ${d.vorname}, ${d.nachname},
+                   ${d.strasse}, ${d.plz}, ${d.ort}, ${d.telefon})`;
+  const name = kundenName(d);
+  return { key: `K:${zuid}`, art: 'K', adrnr: adrnrAusZuid(zuid), name, kunde: name.toUpperCase(), vorname: d.vorname ?? '', nachname: d.nachname ?? '', info: 'Kunde (Portal)' };
+}
+
+/**
+ * Anschrift eines im Portal angelegten Kunden (Nummernkreis ab 90.000.000, z. B. Einmalkunde) ändern – EP3-Kunden kommen aus
+ * dem Buchungssystem und Mitglieder aus der Mitgliederverwaltung, sie werden dort gepflegt. Der Name, unter dem die Person in
+ * der Hallenabrechnung geführt wird (Rechnungen), bleibt; Rechnungen lesen die Anschrift beim Druck.
+ */
+export async function kundeAendern(tx: Db, adrnr: string, n: NeuerKunde) {
+  if (!/^99\d{8}$/.test(adrnr) || Number(adrnr.slice(2)) < 90_000_000) {
+    throw new BusinessError('Die Anschrift lässt sich hier nur für Kunden ändern, die im Portal angelegt wurden. Mitglieder bitte in der Mitgliederverwaltung pflegen.');
+  }
+  const d = kundeBereinigen(n);
+  const zuid = String(Number(adrnr.slice(2)));
+  const r = await tx`update tco.kunden set firma = ${d.firma}, vorname = ${d.vorname}, nachname = ${d.nachname}, strasse = ${d.strasse}, plz = ${d.plz},
+                                           wohnort = ${d.ort}, email = ${d.email}, telefonnummer = ${d.telefon}
+                      where zuid = ${zuid} returning zuid`;
+  if (!r.length) throw new BusinessError(`Kunde ${zuid} nicht gefunden.`, 404);
 }
 
 export async function kandidatLesen(tx: Db, key: string): Promise<Kandidat> {
@@ -293,9 +326,9 @@ export async function kandidatLesen(tx: Db, key: string): Promise<Kandidat> {
     return { key, art: 'M', adrnr: m.adrnr, name, kunde: name.toUpperCase(), vorname: m.vorname ?? '', nachname: m.nachname ?? '', info: 'Mitglied' };
   }
   if (art === 'K') {
-    const [k] = await tx`select zuid, vorname, nachname from tco.kunden where zuid = ${id} order by zalias limit 1`;
+    const [k] = await tx`select zuid, vorname, nachname, firma from tco.kunden where zuid = ${id} order by zalias limit 1`;
     if (!k) throw new BusinessError(`Kunde ${id} nicht gefunden.`);
-    const name = condense(`${k.vorname ?? ''} ${k.nachname ?? ''}`);
+    const name = kundenName(k);
     return { key, art: 'K', adrnr: adrnrAusZuid(k.zuid), name, kunde: name.toUpperCase(), vorname: k.vorname ?? '', nachname: k.nachname ?? '', info: 'Kunde' };
   }
   throw new BusinessError(`Ungültige Auswahl ${key}.`);

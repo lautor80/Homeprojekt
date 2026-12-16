@@ -3,6 +3,7 @@ import path from 'node:path';
 import { sql, type Tx } from '../../../server/src/db.js';
 import { APP_ROOT } from '../../../server/src/config.js';
 import { Paperless, paperlessKonfiguriert } from '../../../server/src/lib/paperless.js';
+import { istDruckbaresBild } from '../../../server/src/lib/pdfdoc.js';
 import { authHeader, paperlessZugang, verbindungLesen } from '../../../server/src/lib/verbindungen.js';
 import { absenderListe, mailVerbindung } from '../../../server/src/lib/mail.js';
 
@@ -107,7 +108,10 @@ export function asset(name: string): Buffer {
   return b;
 }
 
-/** Logo für Ausdrucke: hinterlegtes Logo oder das Vereinslogo (weiß für das orange Kopfband) */
-export function logoWeiss(v: Verein): Buffer | string {
-  return v.logo || asset('logo_weiss.png');
+/**
+ * Logo für Ausdrucke: hinterlegtes Logo, sofern druckbar (PNG/JPEG), sonst das weiße TCO-Logo für das orange Kopfband.
+ * Ein aus SAP übernommenes BMP-Logo ließ der PDF-Baustein stillschweigend weg – die Drucke hatten dann gar kein Logo.
+ */
+export function logoWeiss(v: Pick<Verein, 'logo'>): Buffer | string {
+  return istDruckbaresBild(v.logo) ? v.logo : asset('logo_weiss.png');
 }

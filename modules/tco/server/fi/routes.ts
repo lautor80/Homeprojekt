@@ -10,7 +10,7 @@ import { DB, liste, paperless, plAktiv, vereinLesen, type Verein } from '../vere
 import { fiDokumentPruefen } from '../dokumentfreigabe.js';
 import { addTage, heute } from '../format.js';
 import {
-  buchungenLesen, gegenkontoHistorie, kontenLesen, kontostand, offeneRechnungen, RG_STATUS, salden, zahlungen,
+  buchungenLesen, gegenkontoHistorie, kontenLesen, kontostand, offeneRechnungen, rechnungsStand, RG_STATUS, salden, zahlungen,
 } from './daten.js';
 import {
   belegEntfernen, belegeZuordnen, eigeneFrischeZuordnung, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
@@ -115,10 +115,12 @@ export async function fiRoutes(app: FastifyInstance) {
     const q = z.object({ von: datum, bis: datum, konto: z.string().optional() }).parse(req.query);
     if (q.von > q.bis) throw new BusinessError('Der Zeitraum ist vertauscht (Von nach Bis)');
     const konto = q.konto || null;
+    const zeilen = await buchungenLesen(DB, q.von, q.bis, konto);
     return {
-      zeilen: await buchungenLesen(DB, q.von, q.bis, konto),
+      zeilen,
       salden: konto ? await salden(DB, konto, q.von, q.bis) : null,
       rechnungen: await offeneRechnungen(DB),
+      rgStand: await rechnungsStand(DB, zeilen.flatMap((x) => [x.rgnr_txt ?? '', ...x.rechnungen])),
     };
   });
 

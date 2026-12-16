@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { belegLesen, belegVerwerfen, bildLesen, kandidaten, namenAbgleichen, rechnungenZuPersonen, sammelRechnungen, sammelSpieltage, spieltagPersonen } from './sammel.js';
+import { belegLesen, belegVerwerfen, bildLesen, kandidaten, kundeAendern, namenAbgleichen, rechnungenZuPersonen, sammelRechnungen, sammelSpieltage, spieltagPersonen } from './sammel.js';
 import { winterKontrolle } from './winterkontrolle.js';
 import { winterkontrollePdf } from './winterkontrolle-pdf.js';
 import { z } from 'zod';
@@ -33,6 +33,12 @@ export const P_HALLE = {
   preise: 'tco.halle:preise',
 };
 
+/** Kunde der Hallenabrechnung (Neuanlage im Dialog „Rechnung ohne Buchung“, Anschrift bearbeiten) – Nachname oder Firma Pflicht */
+const kundeSchema = z.object({
+  firma: z.string().max(80).nullish(), vorname: z.string().max(60).nullish(), nachname: z.string().max(60).nullish(),
+  email: z.string().max(120).nullish(), telefon: z.string().max(40).nullish(),
+  strasse: z.string().max(80).nullish(), plz: z.string().max(10).nullish(), ort: z.string().max(60).nullish(),
+});
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const selSchema = z.object({
   status: z.string().optional().transform((s) => (s ? s.split(',').filter(Boolean) : [])),
@@ -284,7 +290,7 @@ export async function halleRoutes(app: FastifyInstance) {
         // aus Spielbericht: Schlüssel und Name des Spielers (Kontrolle Winterhallenrunde)
         spieler: z.string().max(120).nullish(), spielerName: z.string().max(120).nullish(),
         preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte den Betrag je Person als Zahl erfassen' }).nullish()),
-        neu: z.object({ vorname: z.string().max(60).default(''), nachname: z.string().max(60), email: z.string().max(120).nullish(), strasse: z.string().max(80).nullish(), plz: z.string().max(10).nullish(), ort: z.string().max(60).nullish() }).nullish(),
+        neu: kundeSchema.nullish(),
       })).min(1, 'Bitte mindestens eine Person auswählen.').max(300),
       position: z.object({
         prod_key: z.string().min(1, 'Bitte ein Produkt auswählen'), beschreibung: z.string().max(80).nullish(),
@@ -413,6 +419,14 @@ export async function halleRoutes(app: FastifyInstance) {
     return DB`select bid, min(datum)::text as datum, count(*)::int as termine, min(time_start)::text as time_start, min(time_ende)::text as time_ende,
                      max(status) as status
                 from tco.bookings where kunde = ${kunde} and assigned = 'X' group by bid order by 2 desc limit 50`;
+  });
+
+  // Anschrift eines im Portal angelegten Kunden (Einmalkunde) ändern
+  app.put('/halle/kunde/:adrnr', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
+    const { adrnr } = z.object({ adrnr: z.string().regex(/^\d{10}$/) }).parse(req.params);
+    const d = kundeSchema.parse(req.body);
+    await change(req, (tx) => kundeAendern(tx, adrnr, d));
+    return { text: 'Anschrift gespeichert – sie gilt für alle Rechnungen, die ab jetzt gedruckt werden.' };
   });
 
   app.post('/halle/kanal', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {

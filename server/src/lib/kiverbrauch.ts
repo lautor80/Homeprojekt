@@ -39,33 +39,35 @@ export async function zugangLesen(modul: string, db: Tx = sql as unknown as Tx):
   const [zeile] = await db`select modul, admin_secret, api_keys, abgerufen_am, abruf_fehler,
                               to_char(guthaben_start_datum, 'YYYY-MM-DD') as start_datum, guthaben_start_usd::float8 as start_betrag,
                               aufladung_schwelle_usd::float8 as schwelle, aufladung_ziel_usd::float8 as ziel,
-                              saison_zuschlag_usd::float8 as saison_zuschlag, saison_von, saison_bis
+                              saison_zuschlag_usd::float8 as saison_zuschlag, saison_von, saison_bis, eur_je_usd::float8 as eur_kurs
                        from core.ki_zugang where modul = ${modul}`;
   const r = zeile as Record<string, any> | undefined;  
   if (!r) {
     return { modul, admin_secret: null, api_keys: [], abgerufen_am: null, abruf_fehler: null,
-      guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null, saisonZuschlag: null, saisonVon: null, saisonBis: null } };
+      guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null, saisonZuschlag: null, saisonVon: null, saisonBis: null, eurKurs: null } };
   }
   return {
     modul, admin_secret: r.admin_secret, api_keys: r.api_keys, abgerufen_am: r.abgerufen_am, abruf_fehler: r.abruf_fehler,
     guthaben: {
       startDatum: r.start_datum ?? null, startBetrag: r.start_betrag ?? null, aufladungSchwelle: r.schwelle ?? null, aufladungZiel: r.ziel ?? null,
       saisonZuschlag: r.saison_zuschlag ?? null, saisonVon: r.saison_von ?? null, saisonBis: r.saison_bis ?? null,
+      eurKurs: r.eur_kurs ?? null,
     },
   };
 }
 
-/** Startguthaben, automatische Aufladung und Saisonzuschlag der Prognose sichern (alles leer = kein Guthaben führen) */
+/** Startguthaben, automatische Aufladung, Saisonzuschlag der Prognose und Euro-Kurs sichern (alles leer = kein Guthaben führen) */
 export async function guthabenSpeichern(tx: Tx, modul: string, g: GuthabenEinstellung, wer: string): Promise<void> {
   const f = guthabenFehler(g);
   if (f) throw new BusinessError(f);
   await tx`insert into core.ki_zugang (modul, guthaben_start_datum, guthaben_start_usd, aufladung_schwelle_usd, aufladung_ziel_usd,
-                                       saison_zuschlag_usd, saison_von, saison_bis, geaendert_am, geaendert_von)
+                                       saison_zuschlag_usd, saison_von, saison_bis, eur_je_usd, geaendert_am, geaendert_von)
            values (${modul}, ${g.startDatum}::date, ${g.startBetrag}, ${g.aufladungSchwelle}, ${g.aufladungZiel},
-                   ${g.saisonZuschlag ?? null}, ${g.saisonVon ?? null}, ${g.saisonBis ?? null}, now(), ${wer})
+                   ${g.saisonZuschlag ?? null}, ${g.saisonVon ?? null}, ${g.saisonBis ?? null}, ${g.eurKurs ?? null}, now(), ${wer})
            on conflict (modul) do update set guthaben_start_datum = excluded.guthaben_start_datum, guthaben_start_usd = excluded.guthaben_start_usd,
              aufladung_schwelle_usd = excluded.aufladung_schwelle_usd, aufladung_ziel_usd = excluded.aufladung_ziel_usd,
              saison_zuschlag_usd = excluded.saison_zuschlag_usd, saison_von = excluded.saison_von, saison_bis = excluded.saison_bis,
+             eur_je_usd = excluded.eur_je_usd,
              geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
 }
 

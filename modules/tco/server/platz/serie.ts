@@ -1,6 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { addTage, condense, dat } from '../format.js';
+import { gruppenLesen } from '../gruppen/logik.js';
 import { minuten, preiseLesen } from '../halle/preis.js';
 import {
   belegungLesen, hhmm, isoWochentag, jetzt, plaetzeLesen, preisVon, QUELLE, regelnPruefen, wochentagText, type Platz, type Preis,
@@ -12,6 +13,8 @@ import {
  * Vorab: Verfügbarkeit je Platz und Termin und Vorschläge für Platzkombinationen.
  * Wiederholte Buchungen werden als Abo (Status 3) angelegt – je Platz eine Serie (BID),
  * einmalige als Einzelbuchung (Status 1). Vereinsinterne Buchungen erhalten keine Rechnung.
+ * Gebucht wird für ein Mitglied, vereinsintern (freie Bezeichnung) oder für eine Mannschaft bzw. Mitgliedergruppe
+ * (`gruppe_id`, z. B. „Herren 40“) – die Mannschaftsbuchung trägt den Gruppennamen und läuft ohne Rechnung.
  */
 
 export type Rhythmus = 'EINMALIG' | 'WOECHENTLICH' | 'ZWEIWOECHENTLICH' | 'MONATLICH';
@@ -150,10 +153,27 @@ export function kombinationen(alle: PlatzVerfuegbarkeit[], anzahl: number, termi
   });
 }
 
+/** Auswahl „Mannschaft / Gruppe“: aktive Mitgliedergruppen; nuLiga-Mannschaften (Spielberichte → Mannschaften) zuerst */
+export interface SerienGruppe { id: number; name: string; pfad: string; mannschaft: string | null }
+const ROEMISCH = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+export async function serienGruppen(db: Db): Promise<SerienGruppe[]> {
+  const gruppen = (await gruppenLesen(db)).filter((g) => g.aktiv);
+  const mannschaften = new Map<number, string[]>();
+  for (const r of await db`select konkurrenz, nr, gruppe_id from tco.sb_mannschaften where gruppe_id is not null order by konkurrenz, nr`) {
+    const id = Number(r.gruppe_id);
+    mannschaften.set(id, [...(mannschaften.get(id) ?? []), `${r.konkurrenz} ${ROEMISCH[Number(r.nr)] ?? r.nr}`]);
+  }
+  return gruppen
+    .map((g) => ({ id: g.id, name: g.name, pfad: g.pfad, mannschaft: mannschaften.get(g.id)?.join(', ') ?? null }))
+    .sort((a, b) => Number(!a.mannschaft) - Number(!b.mannschaft) || a.pfad.localeCompare(b.pfad, 'de'));
+}
+
 export interface SerienBuchung extends SerienAnfrage {
   plaetze: number[];
   adrnr?: string | null;
   intern?: string | null;
+  /** Mannschaft bzw. Mitgliedergruppe (tco.kal_gruppen) – Buchung ohne Rechnung, Kunde = Gruppenname */
+  gruppe_id?: number | null;
   text?: string | null;
   ueberspringen: boolean;
 }
@@ -161,7 +181,9 @@ export interface SerienBuchung extends SerienAnfrage {
 /** Buchungen anlegen: je Platz eine BID (Abo-Serie bzw. Einzelbuchung) */
 export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: string[]; text: string }> {
   if (!e.plaetze.length) throw new BusinessError('Bitte mindestens einen Platz wählen.');
-  if (!e.adrnr && !e.intern?.trim()) throw new BusinessError('Bitte ein Mitglied wählen oder eine vereinsinterne Bezeichnung angeben.');
+  const ziele = [!!e.adrnr, !!e.intern?.trim(), e.gruppe_id != null].filter(Boolean).length;
+  if (!ziele) throw new BusinessError('Bitte ein Mitglied oder eine Mannschaft wählen oder eine vereinsinterne Bezeichnung angeben.');
+  if (ziele > 1) throw new BusinessError('Bitte nur für ein Mitglied, eine Mannschaft oder vereinsintern buchen.');
   await tx`select pg_advisory_xact_lock(hashtext('tco.platz.serie'))`;
   for (const id of e.plaetze) for (const d of termineBerechnen(e.ab, e.bis_datum, e.rhythmus)) {
     await tx`select pg_advisory_xact_lock(hashtext(${`tco.platz|${id}|${d}`}))`;
@@ -177,7 +199,14 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
 
   let kunde: string;
   let benutzerId: string | null = null;
-  if (e.adrnr) {
+  let gruppe: string | null = null;
+  if (e.gruppe_id != null) {
+    const [g] = await tx`select name, aktiv from tco.kal_gruppen where id = ${e.gruppe_id}`;
+    if (!g) throw new BusinessError('Mannschaft bzw. Gruppe nicht gefunden.');
+    if (!g.aktiv) throw new BusinessError(`Die Gruppe „${g.name}“ ist nicht aktiv.`);
+    gruppe = condense(String(g.name));
+    kunde = gruppe.toUpperCase();
+  } else if (e.adrnr) {
     const [m] = await tx`select m.vorname, m.nachname, (select a.benutzer_id::text from tco.mitglied_benutzer a where a.adrnr = m.adrnr order by a.angelegt_am, a.benutzer_id limit 1) as benutzer_id from tco.mitglieder m where m.adrnr = ${e.adrnr}`;
     if (!m) throw new BusinessError('Mitglied nicht gefunden.');
     kunde = condense(`${m.vorname ?? ''} ${m.nachname ?? ''}`).toUpperCase();
@@ -198,12 +227,14 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
     if (!freieTermine.length) continue;
     const [{ n }] = await tx`select core.next_number('TCO_PLATZ', 0)::bigint as n`;
     const bid = `9${String(n).padStart(9, '0')}`;
-    // vereinsintern oder kostenfreier Platz: ohne Rechnung
-    const assigned = e.intern || !p.abrechnen ? 'X' : '';
+    // vereinsintern, Mannschaft oder kostenfreier Platz: ohne Rechnung
+    const ohneRechnung = !!e.intern || gruppe !== null;
+    const assigned = ohneRechnung || !p.abrechnen ? 'X' : '';
     for (const t of freieTermine) {
-      await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle)
+      await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle, gruppe_id)
                values (${bid}, ${t.datum}, ${hhmm(von)}, ${hhmm(bis)}, ${kunde}, ${status}, ${`${dat(t.datum)} von ${hhmm(von)} bis ${hhmm(bis)} Uhr`},
-                       ${e.intern ? 0 : pv.preis.betrag}, ${heute}, ${assigned}, ${e.text?.trim() || null}, ${p.name}, ${benutzerId}, ${QUELLE})`;
+                       ${ohneRechnung ? 0 : pv.preis.betrag}, ${heute}, ${assigned}, ${e.text?.trim() || null}, ${p.name}, ${benutzerId}, ${QUELLE},
+                       ${e.gruppe_id ?? null})`;
       anzahl++;
     }
     bids.push(bid);
@@ -211,7 +242,7 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
   if (!anzahl) throw new BusinessError('Kein freier Termin – nichts gebucht.');
   return {
     bids,
-    text: `${anzahl} Buchung(en) für ${condense(e.adrnr ? kunde : e.intern!)} angelegt: ${gewaehlt.map((p) => p.name).join(', ')}, `
+    text: `${anzahl} Buchung(en) für ${gruppe ? `die Mannschaft ${gruppe}` : condense(e.adrnr ? kunde : e.intern!)} angelegt: ${gewaehlt.map((p) => p.name).join(', ')}, `
       + `${v.rhythmus} ${hhmm(von)}–${hhmm(bis)} Uhr${status === '3' ? ` (${bids.length} Abo-Serie(n))` : ''}`
       + (belegt.length ? `, ${belegt.length} belegte Termin(e) ausgelassen` : '') + '.',
   };

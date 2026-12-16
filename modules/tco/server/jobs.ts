@@ -60,6 +60,8 @@ export const belegJahre = (heute: string): number[] => {
 };
 const db = () => import('../../../server/src/db.js');
 const aenderung = (ctx: JobKontext, action: string, reason?: string) => ({ userId: ctx.von.id, username: ctx.von.name, action, reason });
+/** Geburtstags-Job: Glückwünsche, die an einer Störung des Versands scheiterten, so viele Tage lang nachholen */
+export const GRUSS_NACHHOLEN_TAGE = 3;
 const n = (z: number, eins: string, mehr: string) => `${z} ${z === 1 ? eins : mehr}`;
 
 /**
@@ -314,7 +316,8 @@ export const TCO_JOBS: JobDef[] = [
     beschreibung: 'Gratuliert allen Mitgliedern, die heute Geburtstag haben, per E-Mail – wie „Allen heute gratulieren“ in Mitglieder → Geburtstage '
       + 'und Jubiläen: Text je Anlass aus Einstellungen → E-Mail-Texte, Unterschrift und Bild aus Einstellungen → TC Oberthal → Geburtstage und '
       + 'Jubiläen. Ohne eingetragene Unterschrift sendet der Job nichts. Wer schon einen Glückwunsch bekommen hat, keinen möchte oder keine '
-      + 'E-Mail-Adresse hat, wird übersprungen (steht im Protokoll); ein zweiter Lauf am selben Tag sendet also nichts doppelt.',
+      + 'E-Mail-Adresse hat, wird übersprungen (steht im Protokoll); ein zweiter Lauf am selben Tag sendet also nichts doppelt. '
+      + `Ging ein Glückwunsch der letzten ${GRUSS_NACHHOLEN_TAGE} Tage wegen einer Störung des Versands (Netz, Mailserver) nicht hinaus, holt der Job ihn nach.`,
     bereich: 'Mitglieder → Geburtstage',
     standardPlan: { art: 'taeglich', uhrzeit: '09:00', wochentage: [] },
     standardEingeplant: false,
@@ -329,13 +332,14 @@ export const TCO_JOBS: JobDef[] = [
       const c = await jobCfgLesen(DB);
       const fehlt = geburtstagCfgFehler(c.job_absender);
       if (fehlt) { ctx.log(fehlt, 'warnung'); return fehlt; }
-      const e = await grussHeute(DB, await vereinLesen(), { name: ctx.von.name, email: null, unterschrift: c.job_absender }, heute(), c.job_motiv);
+      const e = await grussHeute(DB, await vereinLesen(), { name: ctx.von.name, email: null, unterschrift: c.job_absender }, heute(), c.job_motiv, GRUSS_NACHHOLEN_TAGE);
       for (const x of e.gesendet) ctx.log(`${x}: Glückwunsch gesendet`);
+      for (const x of e.nachgeholt) ctx.log(`${x}: Glückwunsch nachgeholt (Versand war gestört)`);
       for (const x of e.schon) ctx.log(`${x}: schon gratuliert`);
       for (const x of e.keinGruss) ctx.log(`${x}: möchte keinen Glückwunsch`);
       for (const x of e.ohneMail) ctx.log(`${x}: keine E-Mail-Adresse – bitte persönlich gratulieren`, 'warnung');
       for (const x of e.fehler) ctx.log(x, 'fehler');
-      if (!e.gesendet.length && !e.ohneMail.length && !e.fehler.length) return nichts(ctx, e.schon.length || e.keinGruss.length ? e.text : 'Heute hat kein Mitglied Geburtstag.');
+      if (!e.gesendet.length && !e.nachgeholt.length && !e.ohneMail.length && !e.fehler.length) return nichts(ctx, e.schon.length || e.keinGruss.length ? e.text : 'Heute hat kein Mitglied Geburtstag.');
       return e.text;
     },
   },

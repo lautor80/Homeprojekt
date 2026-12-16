@@ -6,7 +6,7 @@ import {
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
-import { H, RG_STATUS, dat, eur, type PaperlessInfo, type PersonDetail, type Position, type Rechnung } from './util';
+import { H, RG_STATUS, dat, eur, type Kontakt, type PaperlessInfo, type PersonDetail, type Position, type Rechnung } from './util';
 import { heute } from '@core/datum';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
@@ -442,3 +442,68 @@ export function VersionenDialog({ info, onClose }: { info: PaperlessInfo | null;
   );
 }
 
+
+/** Im Portal angelegter Kunde (Adressnummer 99 + Kundennummer ab 90.000.000) – nur dessen Anschrift ist hier änderbar */
+export const istPortalKunde = (adrnr: string | null | undefined) => !!adrnr && /^99\d{8}$/.test(adrnr) && Number(adrnr.slice(2)) >= 90_000_000;
+
+/**
+ * Anschrift eines im Portal angelegten Kunden (z. B. Einmalkunde) bearbeiten: Verein/Firma erscheint auf der Rechnung als
+ * erste Zeile, darunter der Ansprechpartner. Nachname oder Firma ist Pflicht.
+ */
+export function AnschriftDialog({ kontakt, onClose, onSaved }: { kontakt: Kontakt | null; onClose: () => void; onSaved: (t: string) => void }) {
+  const leer = { firma: '', vorname: '', nachname: '', strasse: '', plz: '', ort: '', email: '', telefon: '' };
+  const [f, setF] = useState(leer);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!kontakt) return;
+    setF({ firma: kontakt.firma ?? '', vorname: kontakt.vorname, nachname: kontakt.nachname, strasse: kontakt.strasse, plz: kontakt.plz,
+           ort: kontakt.ort, email: kontakt.email, telefon: kontakt.telefon });
+    setError(null);
+  }, [kontakt]);
+
+  const setze = (k: keyof typeof leer) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const ohneName = !f.nachname.trim() && !f.firma.trim();
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.put<{ text: string }>(`${H}/kunde/${kontakt!.adrnr}`, f);
+      onSaved(r.text);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return portal(
+    <Dialog open={!!kontakt} headerText="Anschrift bearbeiten" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" loading={busy} disabled={ohneName} onClick={save}>Sichern</Button>
+              <Button onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
+      <Feld label="Verein / Firma (erste Zeile auf der Rechnung)">
+        <Input value={f.firma} maxlength={80} onInput={setze('firma')} style={{ width: '100%' }} />
+      </Feld>
+      <FlexBox style={{ gap: '1rem' }}>
+        <Feld label="Vorname"><Input value={f.vorname} maxlength={60} onInput={setze('vorname')} style={{ width: '100%' }} /></Feld>
+        <Feld label={f.firma.trim() ? 'Nachname (Ansprechpartner)' : 'Nachname'} required={!f.firma.trim()}>
+          <Input value={f.nachname} maxlength={60} valueState={ohneName ? 'Negative' : 'None'} onInput={setze('nachname')} style={{ width: '100%' }} />
+        </Feld>
+      </FlexBox>
+      <Feld label="Straße und Hausnummer"><Input value={f.strasse} maxlength={80} onInput={setze('strasse')} style={{ width: '100%' }} /></Feld>
+      <FlexBox style={{ gap: '1rem' }}>
+        <Feld label="PLZ"><Input value={f.plz} maxlength={10} onInput={setze('plz')} style={{ width: '7rem' }} /></Feld>
+        <Feld label="Ort"><Input value={f.ort} maxlength={60} onInput={setze('ort')} style={{ width: '100%' }} /></Feld>
+      </FlexBox>
+      <FlexBox style={{ gap: '1rem' }}>
+        <Feld label="E-Mail"><Input value={f.email} maxlength={120} onInput={setze('email')} style={{ width: '100%' }} /></Feld>
+        <Feld label="Telefon / Mobil"><Input value={f.telefon} maxlength={40} onInput={setze('telefon')} style={{ width: '100%' }} /></Feld>
+      </FlexBox>
+    </Dialog>,
+  );
+}

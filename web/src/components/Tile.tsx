@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '@ui5/webcomponents-react';
-import type { HomeTile, TileKpi } from '../platform';
+import type { HomeTile, KachelInhalt, StartKachel, TileKpi } from '../platform';
 
 /**
  * Kachel der Startseite im Stil des Fiori Launchpad (Horizon):
@@ -9,18 +9,21 @@ import type { HomeTile, TileKpi } from '../platform';
 export interface TileStern { an: boolean; onUmschalten: () => void }
 
 /** `stern`: Stern oben rechts zum Anpinnen als Favorit (eigener Knopf neben der Kachel, nicht in ihr) */
-export function Tile({ tile, onOpen, stern, zusatz }: { tile: HomeTile; onOpen: () => void; stern?: TileStern; zusatz?: string }) {
+/** `anker`: Kennung für den Rücksprung auf der Startseite (startRuecksprung.ts) */
+export function Tile({ tile, onOpen, stern, zusatz, anker }: { tile: HomeTile; onOpen: () => void; stern?: TileStern; zusatz?: string; anker?: string }) {
   const [kpi, setKpi] = useState<TileKpi | null | undefined>(tile.kpi ? undefined : null);
 
+  // nur bei anderer Kennzahl-Funktion neu laden – die Startseite baut die Kachel-Objekte bei jedem Rendern neu
+  const laden = tile.kpi;
   useEffect(() => {
-    if (!tile.kpi) return;
+    if (!laden) return;
     let aktiv = true;
-    tile.kpi().then((k) => aktiv && setKpi(k)).catch(() => aktiv && setKpi(null));
+    laden().then((k) => aktiv && setKpi(k)).catch(() => aktiv && setKpi(null));
     return () => { aktiv = false; };
-  }, [tile]);
+  }, [laden]);
 
   const kachel = (
-    <button type="button" className="portal-tile" onClick={onOpen} aria-label={tile.text}>
+    <button type="button" className="portal-tile" onClick={onOpen} aria-label={tile.text} data-start-anker={stern ? undefined : anker}>
       <div>
         <div className="portal-tile__title">{tile.text}</div>
         {tile.subtitle && <div className="portal-tile__subtitle">{tile.subtitle}</div>}
@@ -40,10 +43,63 @@ export function Tile({ tile, onOpen, stern, zusatz }: { tile: HomeTile; onOpen: 
   );
   if (!stern) return kachel;
   return (
-    <div className="portal-tile-rahmen">
+    <div className="portal-tile-rahmen" data-start-anker={anker}>
       {kachel}
       <button type="button" className={`portal-tile__stern${stern.an ? ' portal-tile__stern--an' : ''}`} aria-pressed={stern.an} onClick={stern.onUmschalten}
               title={stern.an ? 'Aus den Favoriten lösen' : 'Als Favorit anpinnen'} aria-label={`${tile.text}: ${stern.an ? 'aus den Favoriten lösen' : 'als Favorit anpinnen'}`}>
+        <Icon name={stern.an ? 'favorite' : 'unfavorite'} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Zusatzkachel (StartKachel) im Format der übrigen Kacheln: Titel und Untertitel oben, unten links das Symbol, rechts die
+ * Kennzahl, darunter über die ganze Breite ein Balken (Anteil) und eine Zeile (z. B. Reichweite).
+ */
+export function ZusatzTile({ kachel, onOpen, stern, zusatz, anker }: { kachel: StartKachel; onOpen: () => void; stern?: TileStern; zusatz?: string; anker?: string }) {
+  const [v, setV] = useState<KachelInhalt | null | undefined>(undefined);
+  const laden = kachel.inhalt;
+  useEffect(() => {
+    let aktiv = true;
+    laden().then((x) => aktiv && setV(x)).catch(() => aktiv && setV(null));
+    return () => { aktiv = false; };
+  }, [laden]);
+
+  const kachelKnopf = (
+    <button type="button" className="portal-tile" onClick={onOpen} aria-label={kachel.text} data-start-anker={stern ? undefined : anker}>
+      <div>
+        <div className="portal-tile__title">{kachel.text}</div>
+        {kachel.subtitle && <div className="portal-tile__subtitle">{kachel.subtitle}</div>}
+        {zusatz && <div className="portal-tile__zusatz">{zusatz}</div>}
+      </div>
+      <div>
+        <div className="portal-tile__foot">
+          <Icon name={kachel.icon} className="portal-tile__icon" />
+          {v === undefined && <div className="portal-tile__kpi"><div className="portal-tile__kpi-skeleton" /></div>}
+          {v && (
+            <div className="portal-tile__kpi">
+              <div className={`portal-tile__kpi-value portal-tile__kpi-value--${v.kpi.state ?? 'None'}`}>{v.kpi.value}</div>
+              {v.kpi.label && <div className="portal-tile__kpi-label">{v.kpi.label}</div>}
+            </div>
+          )}
+        </div>
+        {v?.anteil != null && (
+          <div className="portal-tile__balken" role="img" aria-label={`${Math.round(v.anteil * 100)} %`}>
+            <div className={`portal-tile__balken-wert${v.zeileState === 'Critical' ? ' portal-tile__balken-wert--kritisch' : ''}`}
+                 style={{ width: `${Math.min(100, Math.max(v.anteil > 0 ? 2 : 0, v.anteil * 100))}%` }} />
+          </div>
+        )}
+        {v?.zeile && <div className={`portal-tile__zeile portal-tile__zeile--${v.zeileState ?? 'None'}`}>{v.zeile}</div>}
+      </div>
+    </button>
+  );
+  if (!stern) return kachelKnopf;
+  return (
+    <div className="portal-tile-rahmen" data-start-anker={anker}>
+      {kachelKnopf}
+      <button type="button" className={`portal-tile__stern${stern.an ? ' portal-tile__stern--an' : ''}`} aria-pressed={stern.an} onClick={stern.onUmschalten}
+              title={stern.an ? 'Aus den Favoriten lösen' : 'Als Favorit anpinnen'} aria-label={`${kachel.text}: ${stern.an ? 'aus den Favoriten lösen' : 'als Favorit anpinnen'}`}>
         <Icon name={stern.an ? 'favorite' : 'unfavorite'} />
       </button>
     </div>

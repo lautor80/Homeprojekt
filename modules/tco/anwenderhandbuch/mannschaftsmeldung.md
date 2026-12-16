@@ -10,6 +10,8 @@ Jedes Jahr fragt der Sportwart ab, wer in der nächsten Saison in welcher Mannsc
 
 Du findest die App im Menü unter **Mein Bereich → Mannschaftsmeldung**. Die App ist nur in einem Zeitraum des Jahres im Menü, in der Regel vom 1. November bis 12. Dezember. Ist dann noch keine Abfrage geöffnet, steht dort „Zurzeit gibt es keine offene Mannschaftsmeldung“.
 
+![Mannschaftsmeldung: je Mannschaft 1 · fest, 2 · Ersatz oder 3 · nicht, dazu eine Bemerkung (Beispiel mit erfundenen Namen)](bilder/mannschaftsmeldung.png)
+
 ## Die Seite auf einen Blick
 
 Je Abfrage gibt es einen Abschnitt mit Titel und Saison, z. B. „Mannschaftsmeldung · Sommer 2027“. Rechts steht der Status:

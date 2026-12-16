@@ -45,7 +45,7 @@ Klicke eine Person an, um rechts ihre Daten zu öffnen. Mit dem **X** oben recht
 
 ![Person im Detail mit Rechnung und Positionen (erfundene Daten)](bilder/halle-person.png)
 
-Im Kopf stehen **Anschrift**, **E-Mail** und **Telefon** (anklickbar), die Zahl der offenen Rechnungen und Buchungen, **Offene Buchungen**, **Offene Rechnungen** (mit bereits gezahltem Anteil) und der **Gesamtbetrag**. Unter **Bevorzugter Versand** legst du fest, ob die Person ihre Rechnungen per **E-Mail** oder **WhatsApp** bekommt; das ist nur wählbar, wenn E-Mail-Adresse bzw. Handynummer gepflegt sind. Probleme der Person stehen darunter als Hinweis.
+Im Kopf stehen **Anschrift** (bei einem Einmalkunden mit Verein/Firma als erste Zeile), **E-Mail** und **Telefon** (anklickbar), die Zahl der offenen Rechnungen und Buchungen, **Offene Buchungen**, **Offene Rechnungen** (mit bereits gezahltem Anteil) und der **Gesamtbetrag**. Unter **Bevorzugter Versand** legst du fest, ob die Person ihre Rechnungen per **E-Mail** oder **WhatsApp** bekommt; das ist nur wählbar, wenn E-Mail-Adresse bzw. Handynummer gepflegt sind. Probleme der Person stehen darunter als Hinweis. Bei Kunden, die im Portal angelegt wurden (Einmalkunden, Adressnummer ab 9990000000), öffnet **Anschrift bearbeiten** oben rechts einen Dialog für Verein/Firma, Vor- und Nachname, Straße, PLZ, Ort, E-Mail und Telefon; Nachname oder Verein/Firma ist Pflicht. Die Änderung gilt für jeden Druck ab jetzt – bereits gedruckte Rechnungen druckst du bei Bedarf neu. Mitglieder pflegst du in der Mitgliederverwaltung, EP3-Kunden im Buchungssystem.
 
 ### Rechnungen
 
@@ -101,6 +101,8 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 
 ### Offene Buchungen
 
+![Positionen der Rechnung und offene Buchungen mit den Knöpfen „Zuordnen“ und „Irrelevant“ (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/halle-offene-buchungen.png)
+
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
 | **Buchung** | Buchungsnummer und Art (Einzel oder Abo) | – |
@@ -147,11 +149,13 @@ Buchungen von heute sind mit „Heute – noch nicht gespielt“ markiert.
 
 ## Rechnung ohne Buchung
 
+![Dialog „Rechnungen ohne Hallenbuchung“: Position, Personen, Spielbericht und Paperless-Beleg](bilder/halle-rechnung-ohne-buchung.png)
+
 Für Rechnungen ohne Hallenbuchung, z. B. die Teilnahme an der Winterhallenrunde, Bälle für eine Mannschaft oder eine Umlage auf mehrere Personen.
 
 1. Klicke auf **Rechnung ohne Buchung**.
 2. **1 · Rechnungsposition**: Produkt wählen, Text für die Rechnung und Menge. Wähle **Betrag je Person** oder **Gesamtbetrag aufteilen** (dann den Gesamtbetrag eintragen).
-3. **2 · Personen**: Mitglied oder Kunde suchen und hinzufügen, mit **Neuer Kunde** jemanden ohne Eintrag erfassen. Für die Winterhallenrunde wählst du unter **Aus Spielbericht** den Spieltag und klickst **Spieler übernehmen** – der Gesamtbetrag wird anteilig nach Einsätzen verteilt. Alternativ fügst du eine Namensliste ein und klickst **Abgleichen**. Ein Beleg lässt sich über seine **Paperless-Beleg (DOKID)** verknüpfen und lesen.
+3. **2 · Personen**: Mitglied oder Kunde suchen und hinzufügen, mit **Neuer Kunde** jemanden ohne Eintrag erfassen (Einmalkunde): **Verein / Firma**, Vorname, Nachname, E-Mail, **Straße**, **PLZ**, **Ort** und Telefon. Nachname oder Verein/Firma ist Pflicht; die Anschrift ist für den Druck nötig (fehlt sie, erscheint später der Hinweis „Anschrift unvollständig“). Auf der Rechnung steht der Verein/die Firma fett in der ersten Zeile unter *Rechnung an*, darunter der Ansprechpartner ohne Anrede; in Paperless wird der Verein/die Firma Korrespondent. Enthält eine Rechnung keine Hallenmiete (keine Hallenbuchung und kein Hallenpreis-Produkt), entfällt der Satz „Vielen Dank für Ihre Buchung in unserer Tennishalle.“ Für die Winterhallenrunde wählst du unter **Aus Spielbericht** den Spieltag und klickst **Spieler übernehmen** – der Gesamtbetrag wird anteilig nach Einsätzen verteilt. Alternativ fügst du eine Namensliste ein und klickst **Abgleichen**. Ein Beleg lässt sich über seine **Paperless-Beleg (DOKID)** verknüpfen und lesen.
 4. **3 · Zuordnung prüfen**: je Zeile die gefundene Person, ggf. einen abweichenden Zahler, und ob an eine offene Rechnung angehängt oder eine neue angelegt wird. **Auslassen** nimmt jemanden heraus – mit Grund, der in der Kontrolle Winterhallenrunde erscheint.
 5. Klicke auf **… Position(en) auf Rechnungen buchen**.
 

@@ -80,6 +80,8 @@ export const eintragSchema = z.object({
   art: z.enum(['BESCHLUSS', 'AUFGABE', 'INFO', 'FOLIE']), folie: folieSchema.nullish(), text: z.string().trim().min(1, 'Bitte einen Text angeben.').max(20_000),
   ja: anzahl, nein: anzahl, enthaltung: anzahl, ergebnis: z.enum(['ANGENOMMEN', 'ABGELEHNT']).nullish(),
   verantwortlich: text(120), faellig: datum.nullish().or(z.literal('').transform(() => null)), erledigt: z.boolean().optional(),
+  /** Code der Abstimmung per QR-Code aus dem Dialog – beim Sichern schließen und die Stimmen übernehmen (beschluss-qr.ts) */
+  abstimmung: z.string().min(12).max(64).nullish(),
 });
 export const themaSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte das Thema benennen.').max(200), beschreibung: text(100_000),

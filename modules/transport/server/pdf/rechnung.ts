@@ -7,6 +7,7 @@ import { C, RECHNUNGSNUMMER, adressZeilen, anschrift, folgeKopf, fusszeilen, iba
 import { fakturaAuftraege, firmaLesen, kaeufer } from '../data.js';
 import { addTage, condense, dat, eur, heute, kategorie, netto, steuerGrund } from '../format.js';
 import { korrekturVermerk } from '../rechnung-korrektur.js';
+import { holztraegerZeilen, lieferort, lieferortZeile, type Lieferort, type RechnungsZeile } from '../rechnung-inhalt.js';
 
 export interface RechnungPdf {
   faktura: string;
@@ -39,9 +40,17 @@ interface Pos {
   kat: string;
   /** ohne USt: steuerfreier Transport in ein Drittland (#121) */
   drittland: boolean;
+  /** Holzträgerauftrag mit abweichendem Rechnungsempfänger: belieferter Markt (Kunde) */
+  markt: Lieferort | null;
+  /** Holzträgerauftrag: Holzträger einzeln mit Stückpreis */
+  zeilen: RechnungsZeile[] | null;
 }
 
 const ROW_H = 11.5;
+/** Zeilenabstand der Holzträger-Einzelzeilen in einer Position */
+const ZEILE_H = 3.8;
+/** rechter Rand der Einzelpreise in der Spalte „Route“ (vor der Spalte „Netto“) */
+const ZEILE_RECHTS = 165;
 /** linker Rand der Spalte „Lieferort“ in der Positionstabelle */
 const ROUTE_NACH = 118;
 
@@ -82,6 +91,8 @@ export async function rechnungPdf(faktura: string): Promise<RechnungPdf | null> 
       netto: 0,
       kat: kategorie(a.steuerrelevant, buyer?.land, a.steuerbefreiung),
       drittland: !a.steuerrelevant && a.steuerbefreiung === 'DRITTLAND',
+      markt: lieferort(a),
+      zeilen: null,
     };
     if (s2.plzort_e) {
       p.nach = condense(`${s2.land_e ?? ''}${s2.land_e ? '-' : ''}${s2.plzort_e}`);
@@ -93,6 +104,7 @@ export async function rechnungPdf(faktura: string): Promise<RechnungPdf | null> 
     if (/^[\s-]*$/.test(p.nach)) p.nach = '';
     p.info = a.traeger.filter((t) => t.menge >= 1).map((t) => `${t.menge} x ${t.prod_txt || t.produkt}`).join(', ');
     p.netto = netto(a.rgbetrag, p.kat, satz);
+    p.zeilen = holztraegerZeilen(a, p.netto);
     summeNetto += p.netto;
     if (p.kat === 'S') nettoS += p.netto;
 
@@ -128,13 +140,16 @@ export async function rechnungPdf(faktura: string): Promise<RechnungPdf | null> 
   // ---- Seite 1: Kopf ----
   p.newPage();
   kopf(p, firma);
-  anschrift(p, firma, adressZeilen(buyer));
+  // GLN des Rechnungsempfängers als letzte Anschriftzeile (nur wenn im Kontakt gepflegt)
+  const glnRe = condense(buyer?.gln).replace(/\s/g, '');
+  anschrift(p, firma, [...adressZeilen(buyer), glnRe ? `GLN ${glnRe}` : '']);
   const leistung = !von ? '' : von === bis ? dat(von) : `${von.slice(8, 10)}.${von.slice(5, 7)}.–${dat(bis)}`;
   infoBlock(p, [
     [RECHNUNGSNUMMER, faktura],
     ['Rechnungsdatum', dat(datum)],
     ['Leistung', leistung],
-    ['Ihre Referenz', multi ? `${pos.length} Bestellungen` : pos[0].ref],
+    // ohne Referenz entfällt die Zeile ganz
+    ...(multi || pos[0].ref ? [['Ihre Referenz', multi ? `${pos.length} Bestellungen` : pos[0].ref] as [string, string]] : []),
     ['Fällig am', dat(faellig)],
   ]);
   titel(p, titelText, `${pos.length} ${multi ? 'Transportaufträge' : 'Transportauftrag'}`.toUpperCase(), 'Transportrechnung · Freight Invoice', faktura);
@@ -162,17 +177,24 @@ export async function rechnungPdf(faktura: string): Promise<RechnungPdf | null> 
   };
   kopfzeile(y);
   y += 6;
+  // Holzträgerauftrag: oben „Lieferung an Markt“ (falls abweichender Rechnungsempfänger), darunter die Holzträger einzeln
+  const zeilenStart = (ps: Pos) => (ps.markt ? 13.3 : 9.3);
+  const hoehe = (ps: Pos) => {
+    const n = ps.zeilen?.length ?? (ps.markt && ps.info ? 1 : 0);
+    return n ? Math.max(ROW_H, zeilenStart(ps) + (n - 1) * ZEILE_H + 2.7) : ROW_H;
+  };
   pos.forEach((ps, idx) => {
     const i = idx + 1;
-    if (y + ROW_H > C.bottom) {
+    const rowH = hoehe(ps);
+    if (y + rowH > C.bottom) {
       p.newPage();
       folgeKopf(p, `${titelText} ${faktura}`);
       y = 20;
       kopfzeile(y);
       y += 6;
     }
-    if (i % 2 === 0) p.rect(C.left, y, C.right - C.left, ROW_H, { fill: C.soft });
-    p.line(C.left, y + ROW_H, C.right, y + ROW_H, C.line);
+    if (i % 2 === 0) p.rect(C.left, y, C.right - C.left, rowH, { fill: C.soft });
+    p.line(C.left, y + rowH, C.right, y + rowH, C.line);
     p.text(22, y + 4.8, String(i).padStart(2, '0'), { color: C.muted });
     p.text(31, y + 4.8, ps.nr, { bold: true });
     p.text(31, y + 8.8, ps.ref, { size: 8, color: C.muted });
@@ -183,11 +205,23 @@ export async function rechnungPdf(faktura: string): Promise<RechnungPdf | null> 
       p.text(ROUTE_NACH, y + 4.8, kuerzen(p, ps.nach, 168 - ROUTE_NACH));
       if (ps.datE) p.text(ROUTE_NACH, y + 8.8, `Lieferung ${dat(ps.datE)}`, { size: 7.5, color: C.muted });
     } else {
-      p.text(75, y + 4.8, 'Transportleistung');
-      p.text(75, y + 8.8, ps.info, { size: 7.5, color: C.muted });
+      const klein = { size: 7.5 };
+      if (ps.markt) {
+        p.text(75, y + 4.8, kuerzen(p, `Lieferung an ${ps.markt.name}`, 168 - 75));
+        p.text(75, y + 8.8, kuerzen(p, lieferortZeile(ps.markt), 168 - 75, 7.5), { ...klein, color: C.muted });
+      } else p.text(75, y + 4.8, 'Transportleistung');
+      const y0 = y + zeilenStart(ps);
+      if (ps.zeilen) {
+        ps.zeilen.forEach((z, k) => {
+          const preis = eur(z.netto);
+          const breite = ZEILE_RECHTS - 75 - p.textWidth(preis, klein) - 3;
+          p.text(75, y0 + k * ZEILE_H, kuerzen(p, `${z.menge} x ${z.text} à ${eur(z.preis)}`, breite, 7.5), klein);
+          p.text(ZEILE_RECHTS, y0 + k * ZEILE_H, preis, { ...klein, color: C.muted, align: 'R' });
+        });
+      } else p.text(75, ps.markt ? y0 : y + 8.8, ps.info, { size: 7.5, color: C.muted });
     }
     p.text(190, y + 4.8, eur(ps.netto), { bold: true, align: 'R' });
-    y += ROW_H;
+    y += rowH;
   });
 
   // ---- Summen, Zahlung, Hinweis (bleiben zusammen) ----

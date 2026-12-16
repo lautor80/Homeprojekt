@@ -25,7 +25,8 @@ test('Fanshop: Menüpunkt mit externer Adresse, Kachel, Seite und Recht', () => 
 
 test('Fanshop: externe Ziele öffnen in einem neuen Tab – Startseite und Seitenleiste', () => {
   assert.match(lesen('web/src/platform.ts'), /extern\?: string;/);
-  assert.ok(lesen('web/src/pages/HomePage.tsx').includes("e.extern ? window.open(e.extern, '_blank', 'noopener,noreferrer') : navigate(e.path!)"));
+  // Startseite: externes Ziel im neuen Tab, sonst Stelle für den Rücksprung merken und navigieren (startRuecksprung.ts)
+  assert.ok(lesen('web/src/pages/HomePage.tsx').includes("if (e.extern) { window.open(e.extern, '_blank', 'noopener,noreferrer'); return; }"));
   const shell = lesen('web/src/shell/Shell.tsx');
   assert.ok(shell.includes("if (e.extern) window.open(e.extern, '_blank', 'noopener,noreferrer'); else if (e.path) gehe(e.path);"));
   assert.equal(shell.match(/oeffne\(e\)/g)?.length, 2, 'beide Stufen der Seitenleiste');

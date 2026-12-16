@@ -106,20 +106,27 @@ export async function anwesend(db: Db, sitzungId: number, adrnr: string): Promis
   return a ? { name: (a.name as string) || adrnr } : null;
 }
 
-export interface StimmenEintrag { eintrag_id: number; ja: number; nein: number; enthaltung: number; abgegeben: number; veraltet: number; namen: { name: string; stimme: Stimme }[]; meine: Stimme | null }
+export interface StimmenEintrag { eintrag_id: number; ja: number; nein: number; enthaltung: number; abgegeben: number; veraltet: number; namen: { name: string; stimme: Stimme }[]; meine: Stimme | null;
+  /** Kommentare zu den gültigen Stimmen (Abstimmung per QR-Code, beschluss-qr.ts) */
+  kommentare: { name: string; stimme: Stimme; kommentar: string; zeit: string }[] }
 
 /** digitale Stimmen aller Beschlüsse einer Sitzung; `meine` = eigene gültige Stimme */
 export async function stimmenLesen(db: Db, sitzungId: number, adrnr?: string | null): Promise<StimmenEintrag[]> {
   const beschl = await db`select x.id, x.text from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id where t.sitzung_id = ${sitzungId} and x.art = 'BESCHLUSS'`;
   if (!beschl.length) return [];
-  const rows = await db`select id, eintrag_id, adrnr, name, stimme, text_hash, erstellt_am from tco.vs_stimmen where eintrag_id in ${db(beschl.map((b) => Number(b.id)))}`;
+  const rows = await db`select id, eintrag_id, adrnr, name, stimme, text_hash, kommentar, erstellt_am from tco.vs_stimmen where eintrag_id in ${db(beschl.map((b) => Number(b.id)))}`;
   return beschl.map((b) => {
     const h = beschlussHash(b.text as string);
     const z: StimmZeile[] = rows.filter((r) => Number(r.eintrag_id) === Number(b.id)).map((r) => ({ id: Number(r.id), adrnr: r.adrnr as string, name: r.name as string,
       stimme: r.stimme as Stimme, text_hash: r.text_hash as string, erstellt_am: zeit(r.erstellt_am) }));
     const c = stimmenZaehlen(z, h);
     const eigene = adrnr ? z.filter((x) => x.adrnr === adrnr).sort((a, c2) => c2.erstellt_am.localeCompare(a.erstellt_am) || c2.id - a.id)[0] : undefined;
-    return { eintrag_id: Number(b.id), ...c, meine: eigene && eigene.text_hash === h ? eigene.stimme : null };
+    // je Person die letzte Stimme; Kommentar nur, wenn sie zum aktuellen Wortlaut gehört
+    const letzte = new Map<string, { r: (typeof rows)[number]; z: StimmZeile }>();
+    for (const z2 of [...z].sort((a, c2) => a.erstellt_am.localeCompare(c2.erstellt_am) || a.id - c2.id)) letzte.set(z2.adrnr, { r: rows.find((r) => Number(r.id) === z2.id)!, z: z2 });
+    const kommentare = [...letzte.values()].filter((x) => x.z.text_hash === h && x.r.kommentar)
+      .map((x) => ({ name: x.z.name, stimme: x.z.stimme, kommentar: x.r.kommentar as string, zeit: x.z.erstellt_am }));
+    return { eintrag_id: Number(b.id), ...c, meine: eigene && eigene.text_hash === h ? eigene.stimme : null, kommentare };
   });
 }
 

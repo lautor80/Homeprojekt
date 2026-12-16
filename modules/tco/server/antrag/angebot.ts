@@ -6,6 +6,7 @@ import type { Db } from '../verein.js';
 import { addTage, condense, heute } from '../format.js';
 import { emailGueltig, normName, vertragsarten } from '../mitglieder/logik.js';
 import { alter, ALTER_JUGENDBEITRAG_BIS, ALTER_TRAINING_BIS, istFamilienbeitrag, istJugendbeitrag, kategorieVon, MAX_PERSONEN, MAX_TRAINING } from './logik.js';
+import { mailTippfehlerPruefen } from '../../../../server/src/lib/mailtippfehler.js';
 
 /**
  * Vertragsangebot (#12): Der Vorstand bereitet den Mitgliedsantrag vor – Personen aus dem Mitgliederstamm (ohne Mitgliedschaft,
@@ -194,6 +195,7 @@ async function angebotVorbereiten(tx: Db, e: AngebotEingabe, alt?: { id: number;
   if (vertragsaenderung && !personen.some((p) => p.training.length)) throw new BusinessError('Bitte mindestens einen Vertrag wählen (Mitgliedschaft oder Trainingseinheit).');
   const email = leer(e.email) || personen[0].email || '';
   if (!emailGueltig(email)) throw new BusinessError('Bitte eine gültige E-Mail-Adresse für den Link angeben.');
+  mailTippfehlerPruefen(email);
 
   // vom Vorstand erfasste Bankverbindung hat Vorrang vor dem Stamm
   if (leer(e.iban)) {

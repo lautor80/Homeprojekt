@@ -360,7 +360,7 @@ export async function personDetail(db: Db, v: Verein, kunde: string, sel: Selekt
   const rechnungen = await rechnungenLesen(db, sel, kunde);
   return {
     kunde,
-    name: kontakt ? condense(`${kontakt.vorname} ${kontakt.nachname}`) || nameSchoen(kunde) : nameSchoen(kunde),
+    name: kontakt ? condense(`${kontakt.vorname} ${kontakt.nachname}`) || kontakt.firma || nameSchoen(kunde) : nameSchoen(kunde),
     adrnr,
     kontakt,
     kanal: await kanalLesen(db, kontakt),

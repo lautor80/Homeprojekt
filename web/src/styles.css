@@ -87,6 +87,10 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   .portal-seite__inhalt:has(> ui5-tabcontainer) > ui5-tabcontainer .portal-section:has(> .portal-section__body > :is(.portal-tabrahmen, .hh-roll)) {
     overflow: visible; min-width: 100%; width: max-content; box-sizing: border-box;
   }
+  /* 3) Reiter nur als Leiste (Inhalt steht darunter statt im Reiter, z. B. Jobs): Die Leiste behält ihre Höhe – nach 2) schrumpfte
+        sie auf 0 und lag über den Filtern. Der Bereich darunter füllt den Rest und rollt bei Bedarf selbst, die Seite nie. */
+  .portal-seite__inhalt:has(> ui5-tabcontainer) > ui5-tabcontainer.portal-reiterleiste { flex: 0 0 auto; }
+  .portal-seite__inhalt:has(> ui5-tabcontainer) > .portal-reiterinhalt { flex: 1 1 auto; min-height: 0; overflow: auto; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -186,6 +190,13 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
 
 /* Kachel mit Stern (Favorit): der Stern ist ein eigener Knopf über der Kachel */
 .portal-tile-rahmen { position: relative; display: flex; min-width: 0; }
+/* Rücksprung auf der Startseite: die Kachel, von der man in die App ging, leuchtet kurz auf (startRuecksprung.ts) */
+.portal-tile--zurueck > .portal-tile, .portal-tile.portal-tile--zurueck { animation: portal-tile-zurueck 1.8s ease-out; }
+@keyframes portal-tile-zurueck {
+  0%, 40% { box-shadow: 0 0 0 3px var(--sapContent_FocusColor, #0064d9); }
+  100% { box-shadow: 0 0 0 3px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .portal-tile--zurueck > .portal-tile, .portal-tile.portal-tile--zurueck { animation: none; outline: 2px solid var(--sapContent_FocusColor, #0064d9); } }
 .portal-tile-rahmen > .portal-tile { flex: 1; min-width: 0; }
 .portal-tile-rahmen .portal-tile__title { padding-right: 1.25rem; }
 .portal-tile__stern {
@@ -269,6 +280,16 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   animation: portal-shimmer 1.2s infinite;
 }
 @keyframes portal-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Zusatzkachel (StartKachel, z. B. „Claude-Verbrauch“): Balken für den Anteil und eine Zeile unter der Kennzahl */
+.portal-tile__balken { height: 0.25rem; margin-top: 0.5rem; border-radius: 0.125rem; overflow: hidden; background: var(--sapContent_Placeholderloading_Background, #e5e5e5); }
+.portal-tile__balken-wert { height: 100%; background: var(--sapCriticalElementColor, #e76500); }
+.portal-tile__balken-wert--kritisch { background: var(--sapNegativeElementColor, #aa0808); }
+.portal-tile__zeile {
+  display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: var(--sapFontSmallSize, 0.75rem);
+  color: var(--sapTile_TextColor, var(--sapContent_LabelColor)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.portal-tile__zeile--Critical { color: var(--sapNegativeTextColor); font-weight: 700; }
 
 /* ---------------------------------------------------------------------------
    Abschnitt (weiße Karte mit Titelzeile) – ersetzt Panel + Toolbar

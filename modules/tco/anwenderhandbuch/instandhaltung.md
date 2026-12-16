@@ -10,6 +10,8 @@ In der **Instandhaltung** bearbeitest du die Schäden, die Mitglieder melden –
 
 Du findest beide Apps im Menü unter **Instandhaltung**.
 
+![Schadensmeldungen: offene Meldungen mit Priorität, Auswirkung, Status, Ort und Melder (Beispiel mit erfundenen Namen, Testdaten)](bilder/instandhaltung.png)
+
 ## Instandhaltung: die Seite auf einen Blick
 
 Zwei Reiter: **Meldungen** und **Stammdaten**.
@@ -64,6 +66,8 @@ Jeder Schritt steht im Protokoll der Meldung.
 | **Benachrichtigung, Fotos und Paperless** | E-Mail des Vorstands für Meldungen ohne Zuständigen, Aufbewahrung der Fotos, Paperless-Dokumenttypen und -Pfade |
 
 ## Inventar
+
+![Inventar: Gegenstände mit Kategorie, Standort, Anzahl, Zustand, Ausleihe und Prüfung (Testdaten)](bilder/inventar.png)
 
 Oben: **Gegenstand anlegen**, **CSV-Export**; Filter Kategorie, Standort, Status (**Im Bestand** oder **Alle (mit Ausgesonderten)**) und Suche.
 

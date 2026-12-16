@@ -543,6 +543,32 @@ test('Serienbuchung (Hallenwart): Verfügbarkeit, Kombinationen, Abo über mehre
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const [m] = await sql`select status, coalesce(assigned, '') as assigned, kunde from tco.bookings where bid = ${r.body.bids[0]}`;
   assert.deepEqual(m, { status: '1', assigned: 'X', kunde: 'MEDENSPIEL HERREN 40' });
+
+  // Mannschaft / Gruppe: Serie für eine Mitgliedergruppe – Buchung der Mannschaft, ohne Rechnung, Gruppe am Termin
+  const [{ id: gid }] = await sql`insert into tco.kal_gruppen (name) values ('Herren 40 Serie') returning id`;
+  await sql`insert into tco.sb_mannschaften (konkurrenz, nr, gruppe_id) values ('Herren 40', 1, ${gid}) on conflict (konkurrenz, nr) do update set gruppe_id = excluded.gruppe_id`;
+  const stamm = (await admin('GET', `${S}/stamm`)).body;
+  const sg = stamm.gruppen.find((g: { id: number }) => g.id === Number(gid));
+  assert.equal(sg.mannschaft, 'Herren 40 I');
+  assert.equal(stamm.gruppen[0].mannschaft !== null, true, 'nuLiga-Mannschaften stehen vorn');
+  const mann = { ab: tag(30), bis_datum: tag(44), von: '10:00', bis: '12:00', rhythmus: 'WOECHENTLICH', anzahl: 1, plaetze: [p2], ueberspringen: false };
+  r = await admin('POST', S, { ...mann, gruppe_id: gid, adrnr: ANNA });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /nur für ein Mitglied, eine Mannschaft/);
+  r = await admin('POST', S, { ...mann, gruppe_id: gid });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /für die Mannschaft Herren 40 Serie/);
+  const mr = await sql`select status, coalesce(assigned, '') as assigned, kunde, preis::float as preis, gruppe_id, benutzer_id from tco.bookings where bid = ${r.body.bids[0]}`;
+  assert.equal(mr.length, 3);
+  assert.ok(mr.every((x) => x.status === '3' && x.assigned === 'X' && x.kunde === 'HERREN 40 SERIE' && x.preis === 0 && x.gruppe_id === Number(gid) && x.benutzer_id === null));
+  // Abos kennen die Gruppe (für „Verlängern“)
+  const abo = (await admin('GET', `${A}/abos`)).body.find((a: { bid: string }) => a.bid === r.body.bids[0]);
+  assert.equal(abo.gruppe_id, Number(gid));
+  // inaktive Gruppe nicht buchbar
+  await sql`update tco.kal_gruppen set aktiv = false where id = ${gid}`;
+  r = await admin('POST', S, { ...mann, ab: tag(51), bis_datum: tag(51), gruppe_id: gid });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /nicht aktiv/);
 });
 
 test('Platzverwaltung: Massenänderung und Raster direkt', async () => {

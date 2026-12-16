@@ -3,11 +3,13 @@ titel: Mit dem Portal arbeiten
 teil: 1
 reihenfolge: 30
 fuer: alle
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Viele Apps des Portals funktionieren gleich. Dieses Kapitel erklärt die Bedienung einmal für alle: Tabellen, Ansichten, Dialoge, PDFs, Dateien und Benachrichtigungen.
 
 ## Tabellen filtern und sortieren
+
+![Menü im Spaltenkopf: aufsteigend oder absteigend sortieren und filtern](bilder/bedienung-spaltenkopf.png)
 
 Jede Tabelle lässt sich im Spaltenkopf filtern und sortieren.
 
@@ -18,6 +20,8 @@ Jede Tabelle lässt sich im Spaltenkopf filtern und sortieren.
 Der Kopf der Tabelle bleibt beim Rollen stehen. Auf dem Handy werden viele Tabellen zu Karten, eine Karte je Zeile.
 
 ## Ansichten speichern
+
+![Dialog „Variante sichern“ mit Name, Standard beim Öffnen und für alle Benutzer](bilder/bedienung-ansicht-sichern.png)
 
 In vielen Apps steht oben die Auswahl **Standardansicht**. Damit speicherst du, wie du die App am liebsten siehst: Filter, Suche, Sortierung, Zeitraum und Reiter.
 

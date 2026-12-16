@@ -174,7 +174,14 @@ export interface GuthabenEinstellung {
   /** Prognose: Saison von Monat bis Monat (1–12, einschließlich; von > bis = über den Jahreswechsel) */
   saisonVon?: number | null;
   saisonBis?: number | null;
+  /** Anzeige in Euro (Kachel auf der Startseite): 1 USD = … EUR – leer = EUR_JE_USD */
+  eurKurs?: number | null;
 }
+
+/** Vorgabe für die Umrechnung in Euro, solange in den Einstellungen kein eigener Kurs steht (Stand Dezember 2026) */
+export const EUR_JE_USD = 0.87;
+/** Kurs für die Anzeige in Euro: eigener Wert aus den Einstellungen, sonst die Vorgabe */
+export const eurKurs = (e: Pick<GuthabenEinstellung, 'eurKurs'>): number => (e.eurKurs != null && e.eurKurs > 0 ? e.eurKurs : EUR_JE_USD);
 
 export interface GuthabenStand {
   startDatum: string;
@@ -198,6 +205,7 @@ export function guthabenFehler(e: GuthabenEinstellung): string | null {
   if (saison.some((x) => x != null) && saison.some((x) => x == null)) return 'Für den Saisonzuschlag bitte Betrag je Woche sowie Monat von und bis angeben.';
   if (e.saisonZuschlag != null && e.saisonZuschlag < 0) return 'Der Saisonzuschlag darf nicht negativ sein.';
   if ([e.saisonVon, e.saisonBis].some((m) => m != null && (!Number.isInteger(m) || m < 1 || m > 12))) return 'Die Saison-Monate müssen zwischen 1 und 12 liegen.';
+  if (e.eurKurs != null && !(e.eurKurs > 0 && e.eurKurs < 10)) return 'Der Euro-Kurs muss größer als 0 und kleiner als 10 sein (1 $ = … €).';
   return null;
 }
 

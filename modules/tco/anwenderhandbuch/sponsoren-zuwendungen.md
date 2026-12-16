@@ -41,6 +41,8 @@ Name (Pflicht), Ansprechpartner, Anschrift, Telefon, E-Mail, optional ein **Mitg
 
 ### Vertrag anlegen oder ändern
 
+![Dialog „Vertrag ändern“ mit Art, Abrechnung, Abwicklung, Laufzeit, Verlängerung und Beträgen je Jahr (Beträge verfremdet)](bilder/sponsoren-vertrag.png)
+
 | Feld | Bedeutung |
 | --- | --- |
 | **Art** | Bandenwerbung, Trikot, Anzeige, Sachleistung, Sonstiges |
