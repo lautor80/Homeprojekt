@@ -158,7 +158,10 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
   const werte = d.heatmap.zellen.map((z) => z.map((c) => wertVon(c, art, hm, eurM)));
   const text = (v: number) => (hm === 'QUOTE' ? `${zahl(v, 0)}` : hm === 'VORLAUF' ? `${zahl(v, 0)} T` : eurM ? `${zahl(v, 0)}` : zahl(v, 0));
   const z = wahl ? d.heatmap.zellen[wahl[0]][wahl[1]] : null;
-  const vorlaufPunkte = d.vorlauf.tage.map((_, i) => ({ key: String(i), label: i === 15 ? '15+' : String(i), wert: d.vorlauf.tage[i] }));
+  // Buchungsvorlauf: angeklicktes Feld, sonst die ganze Saison
+  const feldText = wahl ? `${WT[wahl[0]]} ${d.heatmap.stunden[wahl[1]]}–${d.heatmap.stunden[wahl[1]] + 1} Uhr` : null;
+  const vl = z ? z.vorlaufVerteilung : d.vorlauf;
+  const vorlaufPunkte = vl.tage.map((_, i) => ({ key: String(i), label: i === 15 ? '15+' : String(i), wert: vl.tage[i] }));
   const massText = hm === 'QUOTE' ? 'Auslastung in %' : hm === 'VORLAUF' ? 'Ø Tage zwischen Buchen und Spielen (Einzel)' : eurM ? 'Betrag in Euro' : 'gebuchte Stunden';
   return (
     <div className="hb-zwei">
@@ -180,7 +183,7 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
         <Text className="portal-muted portal-small">Schraffiert = außerhalb der Buchungszeiten der Hallenplätze. Ein Klick zeigt die Einzelheiten.</Text>
       </Section>
       <div>
-        <Section title={wahl ? `${WT[wahl[0]]} ${d.heatmap.stunden[wahl[1]]}–${d.heatmap.stunden[wahl[1]] + 1} Uhr` : 'Einzelheiten'}>
+        <Section title={feldText ?? 'Einzelheiten'}>
           {z ? (
             <div className="hb-detail">
               <div><b>{z.quote === null ? 'außerhalb der Buchungszeiten' : `${zahl(z.quote)} % belegt`}</b> · {zahl(z.stunden)} Platzstunden · {eur(z.betrag)} EUR</div>
@@ -189,11 +192,11 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
             </div>
           ) : <Text className="portal-muted">Ein Feld der Heatmap anklicken.</Text>}
         </Section>
-        <Section title="Buchungsvorlauf (Einzel)">
-          {d.vorlauf.median === null ? <Text className="portal-muted">Keine Einzelbuchungen mit Buchungsdatum.</Text> : <>
+        <Section title={feldText ? `Buchungsvorlauf (Einzel) · ${feldText}` : 'Buchungsvorlauf (Einzel) · ganze Saison'}>
+          {vl.median === null ? <Text className="portal-muted">{feldText ? 'In diesem Feld keine Einzelbuchungen mit Buchungsdatum.' : 'Keine Einzelbuchungen mit Buchungsdatum.'}</Text> : <>
             <Saeulen titel="Buchungsvorlauf" punkte={vorlaufPunkte} farbe={2} achsenText={(v) => `${zahl(v, 0)} %`}
-                     tooltip={(i) => `${i === 15 ? '15 und mehr' : i} Tage vorher: ${zahl(d.vorlauf.tage[i])} % der Einzelbuchungen`} />
-            <Text className="portal-muted portal-small">{`Die Hälfte der Einzelbuchungen entsteht höchstens ${d.vorlauf.median} Tage vorher; ${d.vorlauf.siebenTage} % mindestens 7 Tage vorher. Grundlage der späteren Vorhersage.`}</Text>
+                     tooltip={(i) => `${i === 15 ? '15 und mehr' : i} Tage vorher: ${zahl(vl.tage[i])} % der Einzelbuchungen`} />
+            <Text className="portal-muted portal-small">{`${vl.anzahl} Einzelbuchung${vl.anzahl === 1 ? '' : 'en'}${feldText ? ` ${feldText}` : ''}: Die Hälfte entsteht höchstens ${vl.median} Tage vorher; ${vl.siebenTage} % mindestens 7 Tage vorher.${feldText ? ' Erneuter Klick auf das Feld zeigt wieder die ganze Saison.' : ' Grundlage der späteren Vorhersage.'}`}</Text>
           </>}
         </Section>
       </div>

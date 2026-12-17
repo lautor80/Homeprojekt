@@ -16,7 +16,7 @@ Du findest die App im Menü unter **Tennishalle**.
 | --- | --- |
 | Kopf rechts | **Saison** (01.09. bis 30.04.) und der Umschalter **Stunden** / **Euro** |
 | Überblick | Kennzahlen **Gebuchte Stunden bisher** (mit Vorjahr zum gleichen Stand), **Auslastung**, **Aktive Bucher**, **Storno-Quote Einzel**, **Schon gebucht**; Diagramm **Verlauf je Woche** mit Vorjahr; **Auffälligkeiten** |
-| Wann wird gebucht? | Heatmap Wochentag × Uhrzeit mit **Auslastung %**, **Stunden** (bzw. **Euro**) oder **Vorlauf**, gefiltert nach **Alle**, **Abo**, **Einzel**, **Jugendtraining**, **Training/Veranstaltung**; Einzelheiten zum angeklickten Feld; **Buchungsvorlauf (Einzel)** |
+| Wann wird gebucht? | Heatmap Wochentag × Uhrzeit mit **Auslastung %**, **Stunden** (bzw. **Euro**) oder **Vorlauf**, gefiltert nach **Alle**, **Abo**, **Einzel**, **Jugendtraining**, **Training/Veranstaltung**; Einzelheiten zum angeklickten Feld; **Buchungsvorlauf (Einzel)** – ohne Auswahl für die ganze Saison, nach Klick auf ein Feld nur für diesen Wochentag und diese Stunde (erneuter Klick hebt die Auswahl auf) |
 | Wer bucht? | **Häufigste Bucher**, **Wie verteilt sich die Halle?**, **Bucher nach Gruppe**, **Bewegung** |
 | Vorhersage | **Nächste 8 Wochen: gebucht und erwartet** mit Vorjahr, Tabelle **Je Woche** mit Spanne und Sicherheit, **So wird gerechnet** |
 

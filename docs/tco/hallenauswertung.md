@@ -15,7 +15,7 @@ Konzept 17.12.2026 (Mockup: Projektordner `Konzepte/hallenbuchung-auswertung/`),
 - Jugendtraining hat keinen Betrag, ist kein Bucher (nicht in Rangliste, aktiven Bucher, Neu/Fehlen, Konzentration, Storno-Quote) und erscheint als eigene Gruppe ohne Bucher.
 - Auslastung = belegte Platzminuten / buchbare Platzminuten (Wochentage und Buchungszeiten der aktiven Hallenplätze), je Wochentag und Stunde und gesamt.
 - Betrag = `bookings.preis`, sonst Summe aus `halle_preisteile`; Jugendtraining 0.
-- Vorlauf = Spieltag − Tag der Buchung (`erstellt_um` in Europe/Berlin, sonst `erstellt`), nur Einzel.
+- Vorlauf = Spieltag − Tag der Buchung (`erstellt_um` in Europe/Berlin, sonst `erstellt`), nur Einzel. Verteilung (`vorlaufVerteilung`) für die Saison und je Heatmap-Feld; das Diagramm folgt dem angeklickten Feld.
 - Namen nur mit `tco.werte:einzeln`, sonst „Bucher n“; Liste der 25 aktivsten. „Fehlen“ = Vorsaison ≥ 10 Std, diese Saison noch keine Buchung.
 - Hinweise aus festen Regeln (≥ 90 %, < 15 %, ±5 % zum Vorjahr, Storno +2 Punkte).
 - Oberfläche: `modules/tco/web/halle/HallenAuswertung.tsx` mit den Kernbausteinen `Heatmap`, `Saeulen`, `KpiTile`.

@@ -76,8 +76,12 @@ export interface HbZelle {
   arten: Partial<Record<HbArt, number>>;
   /** Ø Tage zwischen Buchen und Spielen (Einzel) */
   vorlauf: number | null;
+  /** Buchungsvorlauf (Einzel) nur dieses Felds – für das Diagramm, wenn das Feld angeklickt ist */
+  vorlaufVerteilung: HbVorlauf;
   vormerkungen: number;
 }
+/** Einzel: Anteil der Buchungen je Tage Vorlauf (0 … 14, Index 15 = mehr), Median, Anteil ≥ 7 Tage */
+export interface HbVorlauf { tage: number[]; median: number | null; siebenTage: number | null; anzahl: number }
 export interface HbWoche { key: string; label: string; von: string; zukunft: boolean; arten: Partial<Record<HbArt, number>>; stunden: number; betrag: number; vorjahr: HbWert }
 export interface HbBucher {
   rang: number; name: string; stunden: number; betrag: number; buchungen: number; storniert: number;
@@ -103,8 +107,7 @@ export interface HbAuswertung {
   bewegung: { neu: number; fehlen: number; fehlenNamen: string[] };
   /** Anteil der Stunden der aktivsten 10 % der Bucher (in %) */
   konzentration: { anteilBucher: number; anteilStunden: number } | null;
-  /** Einzel: Anteil der Buchungen je Tage Vorlauf (0 … 14, Index 15 = mehr) */
-  vorlauf: { tage: number[]; median: number | null; siebenTage: number | null };
+  vorlauf: HbVorlauf;
   hinweise: { art: 'voll' | 'leer' | 'trend' | 'info'; text: string }[];
 }
 
@@ -142,6 +145,19 @@ function summe(l: HbBuchung[]): HbWert {
   for (const x of l) if (BELEGT.includes(x.art)) { m += (x.bis - x.von) * (x.plaetze ?? 1); b += x.betrag; }
   return { stunden: r1(std(m)), betrag: r2(b) };
 }
+/** Verteilung des Buchungsvorlaufs aus den Tagen zwischen Buchen und Spielen */
+export function vorlaufVerteilung(tageListe: number[]): HbVorlauf {
+  const vl = [...tageListe].sort((a, b) => a - b);
+  const tage = Array<number>(16).fill(0);
+  for (const v of vl) tage[Math.min(15, v)] += 1;
+  return {
+    tage: tage.map((n) => (vl.length ? r1((n / vl.length) * 100) : 0)),
+    median: vl.length ? vl[Math.floor(vl.length / 2)] : null,
+    siebenTage: vl.length ? Math.round((vl.filter((v) => v >= 7).length / vl.length) * 100) : null,
+    anzahl: vl.length,
+  };
+}
+
 const stornoQuote = (l: HbBuchung[]) => {
   const e = l.filter((x) => !x.jugend && (x.art === 'EINZEL' || x.art === 'STORNO'));
   return e.length ? r1((e.filter((x) => x.art === 'STORNO').length / e.length) * 100) : null;
@@ -237,6 +253,7 @@ export function auswerten(e: HbEingabe): HbAuswertung {
     betrag: r2(betrag[w][h]),
     arten: Object.fromEntries(Object.entries(arten[w][h]).map(([k, v]) => [k, r1(v!)])),
     vorlauf: vorl[w][h].length ? r1(vorl[w][h].reduce((a, x) => a + x, 0) / vorl[w][h].length) : null,
+    vorlaufVerteilung: vorlaufVerteilung(vorl[w][h]),
     vormerkungen: merk[w][h],
   })));
   const kapGes = kap.flat().reduce((a, x) => a + x, 0);
@@ -325,14 +342,7 @@ export function auswerten(e: HbEingabe): HbAuswertung {
   }
 
   // Vorlauf Einzel
-  const vl = bisher.filter((x) => x.art === 'EINZEL' && x.gebucht).map((x) => Math.max(0, tageZwischen(x.gebucht!, x.datum))).sort((a, b) => a - b);
-  const tage = Array<number>(16).fill(0);
-  for (const v of vl) tage[Math.min(15, v)] += 1;
-  const vorlauf = {
-    tage: tage.map((n) => (vl.length ? r1((n / vl.length) * 100) : 0)),
-    median: vl.length ? vl[Math.floor(vl.length / 2)] : null,
-    siebenTage: vl.length ? Math.round((vl.filter((v) => v >= 7).length / vl.length) * 100) : null,
-  };
+  const vorlauf = vorlaufVerteilung(bisher.filter((x) => x.art === 'EINZEL' && x.gebucht).map((x) => Math.max(0, tageZwischen(x.gebucht!, x.datum))));
 
   const sm = summe(bisher), smVj = summe(vjBisher);
   const kennzahlen = {
