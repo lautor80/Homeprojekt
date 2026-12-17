@@ -10,6 +10,8 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { AUSWIRKUNG_STATE, FOTO_URL, STATUS_STATE, fotoVerkleinern, zeitpunkt, type Foto } from './foto';
 import { fehlerMelden } from '@core/fehler';
+import { useCan } from '@core/session';
+import { ZustandDialog } from './Ampel';
 
 /**
  * Schaden melden (#205): mobil in unter einer Minute – Ort (per QR-Code vorbelegt: /tco/schaden?anlage=<kürzel>), Kategorie,
@@ -31,6 +33,8 @@ interface Meine {
 const LEER = { anlage: 0, kategorie: 0, auswirkung: '', beschreibung: '' };
 
 export function SchadenMelden() {
+  const can = useCan();
+  const [zustand, setZustand] = useState(false);
   const [stamm, setStamm] = useState<Stamm | null>(null);
   const [f, setF] = useState(LEER);
   const [fotos, setFotos] = useState<Foto[]>([]);
@@ -93,7 +97,9 @@ export function SchadenMelden() {
   const kategorien = (stamm?.kategorien ?? []).filter((k) => !ort || ort.kategorien.includes(k.id));
 
   return (
-    <AppPage title="Schaden melden" subtitle="Etwas kaputt auf der Anlage? Kurz melden – der Platzwart bzw. Vorstand wird informiert.">
+    <AppPage title="Schaden melden" subtitle="Etwas kaputt auf der Anlage? Kurz melden – der Platzwart bzw. Vorstand wird informiert."
+             actions={<Button icon="weather-proofing" tooltip="Platz nass, gefroren o. Ä.: Ampel setzen" onClick={() => setZustand(true)}>Platzzustand melden</Button>}>
+      {zustand && <ZustandDialog darfSperren={can('tco.instandhaltung:edit')} onClose={(neu) => { setZustand(false); if (neu) setErfolg('Platzzustand gemeldet – die Ampel ist gesetzt.'); }} />}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {erfolg && <MessageStrip design="Positive" onClose={() => setErfolg(null)} style={{ marginBottom: '0.5rem' }}>{erfolg}</MessageStrip>}
       {!stamm ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (

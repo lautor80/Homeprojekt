@@ -171,6 +171,15 @@ const kpiHalle = async (): Promise<TileKpi> => {
   const l = await api.get<{ personen: unknown[]; gesamtOffen: number }>(`${H}/personen?status=1,2,3,5&buchungen=1`);
   return { value: eur(l.gesamtOffen), label: 'offen', state: l.gesamtOffen > 0 ? 'Critical' : 'Positive' };
 };
+// Platzampel (#805): wie viele Plätze bespielbar sind
+const kpiAmpel = async (): Promise<TileKpi> => {
+  const l = (await api.get<{ farbe: string; art: string }[]>(`${TCO}/platz-ampel`)).filter((p) => p.art === 'FREI');
+  if (!l.length) throw new Error('keine Freiplätze');
+  const rot = l.filter((p) => p.farbe === 'ROT').length;
+  const gelb = l.filter((p) => p.farbe === 'GELB').length;
+  return { value: `${l.length - rot} von ${l.length}`, label: rot ? `bespielbar · ${rot} gesperrt` : gelb ? `bespielbar · ${gelb} eingeschränkt` : 'Freiplätze bespielbar',
+    state: rot ? 'Negative' : gelb ? 'Critical' : 'Positive' };
+};
 // aktueller Saldo gegenüber der Wirtin (positiv = zugunsten des Vereins); der Server rechnet die Einzahlungen bei jedem Abruf neu aus FI
 const kpiClubhaus = async (): Promise<TileKpi> => {
   const s = await api.get<{ saldo: number; wirt: string }>(`${TCO}/clubhaus/saldo`);
@@ -631,7 +640,7 @@ const mod: WebModule = {
     { text: 'Meine Umfragen', subtitle: 'Umfragen des Vereins beantworten, Ergebnis nach dem Ende', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Hallenauswertung', subtitle: 'Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:auswertung' },
-    { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
+    { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit', kpi: kpiAmpel },
     { text: 'Meine Daten', subtitle: 'Kontakt, Bankverbindung, Verträge, Kündigung', icon: 'customer', path: '/tco/meine-daten', permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },
     { text: 'Platzverwaltung', subtitle: 'Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
     { text: 'Clubhausabrechnung', subtitle: 'Getränkerechnungen, Forderungsliste, Absatz', icon: 'meal', path: '/tco/clubhaus', permission: 'tco.clubhaus:display', kpi: kpiClubhaus },

@@ -11,8 +11,7 @@
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
-import { addTage, dat, heute } from '../format.js';
-import { festeLoeschen, festeSpeichern } from '../platz/belegungen.js';
+import { dat, heute } from '../format.js';
 import {
   ANLAGE_TYPEN, AUSWIRKUNG, aufgabeState, DOK_ARTEN, empfaenger, eskalationFaellig, feldAenderungen, fotoLesen, istOffen, kurz, meldungsNummer,
   PRIORITAET, prioritaetVorschlag, STATUS, STATUS_OFFEN, ueberfaellig, wechselFehler, zustaendigRang,
@@ -80,12 +79,13 @@ export async function matrixSichern(tx: Db, paare: [number, number][]): Promise<
   return `Matrix gesichert (${uniq.length} Kombination${uniq.length === 1 ? '' : 'en'}).`;
 }
 
-export interface Einstellungen { vorstand_email: string; foto_frist_monate: number; paperless_typen: string; paperless_pfade: string }
+export interface Einstellungen { vorstand_email: string; foto_frist_monate: number; paperless_typen: string; paperless_pfade: string; angebot_stunden: number; angebot_vorlauf: number }
 export async function einstellungenLesen(db: Db): Promise<Einstellungen> {
-  const [e] = await db`select vorstand_email, foto_frist_monate, paperless_typen, paperless_pfade from tco.ih_einstellungen where id = 1`;
+  const [e] = await db`select vorstand_email, foto_frist_monate, paperless_typen, paperless_pfade, angebot_stunden, angebot_vorlauf from tco.ih_einstellungen where id = 1`;
   return {
     vorstand_email: e?.vorstand_email ?? '', foto_frist_monate: Number(e?.foto_frist_monate ?? 24),
     paperless_typen: e?.paperless_typen ?? '', paperless_pfade: e?.paperless_pfade ?? '',
+    angebot_stunden: Number(e?.angebot_stunden ?? 24), angebot_vorlauf: Number(e?.angebot_vorlauf ?? 4),
   };
 }
 
@@ -199,14 +199,15 @@ export async function kategorieSichern(tx: Db, id: number | null, e: KategorieEi
  * Einstellungen sichern – nur die übergebenen Angaben ändern sich: Benachrichtigung und Fotos pflegt das Kapitel
  * „Instandhaltung“ der Einstellungen, die Paperless-Auswahl der Reiter „Paperless“ der Schnittstellen (#232).
  */
-export async function einstellungenSichern(tx: Db, e: { vorstand_email?: string; foto_frist_monate?: number; paperless_typen?: string; paperless_pfade?: string }): Promise<string> {
+export async function einstellungenSichern(tx: Db, e: { vorstand_email?: string; foto_frist_monate?: number; paperless_typen?: string; paperless_pfade?: string; angebot_stunden?: number; angebot_vorlauf?: number }): Promise<string> {
   const alt = await einstellungenLesen(tx);
   const mail = e.vorstand_email ?? alt.vorstand_email;
   const liste = mail.split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
   if (liste.some((x) => !empfaenger(x).length)) throw new BusinessError('Bitte gültige E-Mail-Adressen angeben (mehrere mit Komma trennen).');
   const norm = (x: string | undefined, a: string) => (x === undefined ? a : x.split(',').map((t) => t.trim()).filter(Boolean).join(', '));
   await tx`update tco.ih_einstellungen set vorstand_email = ${empfaenger(mail).join(', ')}, foto_frist_monate = ${e.foto_frist_monate ?? alt.foto_frist_monate},
-                  paperless_typen = ${norm(e.paperless_typen, alt.paperless_typen)}, paperless_pfade = ${norm(e.paperless_pfade, alt.paperless_pfade)} where id = 1`;
+                  paperless_typen = ${norm(e.paperless_typen, alt.paperless_typen)}, paperless_pfade = ${norm(e.paperless_pfade, alt.paperless_pfade)},
+                  angebot_stunden = ${e.angebot_stunden ?? alt.angebot_stunden}, angebot_vorlauf = ${e.angebot_vorlauf ?? alt.angebot_vorlauf} where id = 1`;
   return 'Einstellungen gesichert.';
 }
 
@@ -275,7 +276,7 @@ export async function meineLesen(db: Db, userId: string) {
 // ---------------------------------------------------------------- Bearbeiten
 
 const KOPF = (db: Db) => db`
-  select m.id, m.nummer, m.anlage_id, a.bezeichnung as anlage, a.gruppe, a.platz_id, p.name as platz, m.kategorie_id, k.bezeichnung as kategorie,
+  select m.id, m.nummer, m.art, m.anlage_id, a.bezeichnung as anlage, a.gruppe, a.platz_id, p.name as platz, m.kategorie_id, k.bezeichnung as kategorie,
          m.beschreibung, m.auswirkung, m.prioritaet, m.geplant_bis::text as geplant_bis, m.ende_ist::text as ende_ist,
          m.status, m.eingang, m.melder_id, m.melder_name, mu.email as melder_email,
          m.zustaendig, zu.display_name as zustaendig_name, zu.email as zustaendig_email,
@@ -283,7 +284,8 @@ const KOPF = (db: Db) => db`
          m.sperre_id, s.datum_von::text as sperre_von, s.datum_bis::text as sperre_bis,
          m.status_am, m.erinnert_am, m.erledigt_am, m.geaendert_am, m.geaendert_von, m.formular_doc_id, m.formular_am,
          (select count(*)::int from tco.ih_anhang x where x.meldung_id = m.id) as fotos,
-         (select count(*)::int from tco.ih_dokument x where x.meldung_id = m.id) as dokumente
+         (select count(*)::int from tco.ih_dokument x where x.meldung_id = m.id) as dokumente,
+         exists (select 1 from tco.platz_sperrvorschlag v where v.meldung_id = m.id and v.status = 'OFFEN') as sperre_beantragt
     from tco.ih_meldung m
     join tco.ih_anlage a on a.id = m.anlage_id
     join tco.ih_kategorie k on k.id = m.kategorie_id
@@ -497,36 +499,7 @@ export async function dokumentLoesen(tx: Db, id: number, docId: number, ich: Ich
   return `Verknüpfung zu Dokument ${docId} gelöst.`;
 }
 
-// ---------------------------------------------------------------- Platzsperre
-
-const SPERRE_TAGE = 365;
-
-/** Platz bis auf Weiteres sperren (feste Belegung „Gesperrt“ ab heute ganztägig) */
-export async function sperreSetzen(tx: Db, id: number, ich: Ich): Promise<string> {
-  const m = await kopfLesen(tx, id);
-  if (!m.platz_id) throw new BusinessError(`„${m.anlage}“ ist mit keinem Platz der Platzbuchung verknüpft (Instandhaltung → Stammdaten).`);
-  if (m.sperre_id) throw new BusinessError(`${m.platz} ist für diese Meldung bereits gesperrt.`);
-  const h = heute();
-  const s = await festeSpeichern(tx, null, {
-    bezeichnung: `Schaden: ${m.kategorie}`.slice(0, 80), art: 'SPERRE', plaetze: [m.platz_id as number], wochentage: '1234567',
-    datum_von: h, datum_bis: addTage(h, SPERRE_TAGE), zeit_von: '00:00', zeit_bis: '24:00', hinweis: `${m.nummer}: ${kurz(String(m.beschreibung), 200)}`, aktiv: true,
-  });
-  await tx`update tco.ih_meldung set sperre_id = ${s.id}, geaendert_am = now(), geaendert_von = ${ich.name} where id = ${id}`;
-  await protokoll(tx, id, ich, 'SPERRE', `${m.platz} in der Platzbuchung gesperrt (ab ${dat(h)}, bis auf Weiteres)`, { fuerMelder: true });
-  return `${m.platz} ist ab heute bis auf Weiteres gesperrt.`;
-}
-
-/** Sperre beenden: ab heute wieder buchbar (heute angelegte Sperre wird gelöscht) */
-export async function sperreAufheben(tx: Db, id: number, ich: Ich): Promise<string> {
-  const m = await kopfLesen(tx, id);
-  if (!m.sperre_id) throw new BusinessError('Für diese Meldung ist kein Platz gesperrt.');
-  const h = heute();
-  if (!m.sperre_von || m.sperre_von >= h) await festeLoeschen(tx, m.sperre_id as number);
-  else await tx`update tco.platzbelegungen set datum_bis = ${addTage(h, -1)} where id = ${m.sperre_id}`;
-  await tx`update tco.ih_meldung set sperre_id = null, geaendert_am = now(), geaendert_von = ${ich.name} where id = ${id}`;
-  await protokoll(tx, id, ich, 'SPERRE_AUF', `Sperre von ${m.platz} aufgehoben – ab heute wieder buchbar`, { fuerMelder: true });
-  return `${m.platz} ist ab heute wieder buchbar.`;
-}
+// Platzsperre: siehe ampel.ts (Sperre bis „geplant bis“ mit Absage der Termine, Issue #805)
 
 // ---------------------------------------------------------------- Benachrichtigungen
 
@@ -604,7 +577,7 @@ export async function aufgaben(db: Db) {
       key: `SCHADEN:${m.id}`, bereich: 'Instandhaltung',
       icon: m.auswirkung === 'SICHERHEIT' ? 'alert' : m.sperre_id ? 'locked' : 'technical-object',
       state: spaet && aufgabeState(String(m.auswirkung)) === 'Information' ? 'Critical' as const : aufgabeState(String(m.auswirkung)),
-      titel: `${m.auswirkung === 'SICHERHEIT' ? 'Sicherheitsrisiko' : 'Schaden'}: ${m.anlage} – ${m.kategorie}`,
+      titel: `${m.sperre_beantragt ? 'Sperre beantragt' : m.auswirkung === 'SICHERHEIT' ? 'Sicherheitsrisiko' : m.art === 'ZUSTAND' ? 'Platzzustand' : 'Schaden'}: ${m.anlage} – ${m.kategorie}`,
       text: teile.join(' · '),
       datum: new Date(m.eingang as string).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }),
       pfad: `/tco/instandhaltung?id=${m.id}`,

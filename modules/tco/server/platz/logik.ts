@@ -268,6 +268,17 @@ export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: 
                   saison_von: w.s_von, saison_bis: w.s_bis, angelegt: w.angelegt ?? null, angeboten_am: w.angeboten_am ?? null, vorjahr_bid: w.vorjahr_bid ?? null } });
     }
   }
+  // Platzsperre vorzeitig beendet (#805): wieder angebotene, abgesagte Termine sind für den Buchenden reserviert, bis er
+  // annimmt oder ablehnt bzw. das Angebot verfällt (tco.platz_absage)
+  const angebote = await db`
+    select x.platz_id, x.datum::text as datum, x.zeit_von, x.zeit_bis, x.bezeichnung
+      from tco.platz_absage x
+     where x.status = 'ANGEBOTEN' and x.angebot_bis > now() and x.platz_id = any(${plaetze.map((p) => p.id)}::int[]) and x.datum between ${von} and ${bis}`;
+  for (const a of angebote) {
+    const p = plaetze.find((x) => x.id === a.platz_id)!;
+    out.push({ bid: '', datum: a.datum, von: minuten(a.zeit_von), bis: a.zeit_bis === '24:00' ? 1440 : minuten(a.zeit_bis) || 1440, kunde: a.bezeichnung,
+      status: 'R', platz: p.name, platzId: p.id, benutzer_id: null, quelle: null, assigned: '', text: 'wieder angeboten', reserviert: true });
+  }
   return out;
 }
 
