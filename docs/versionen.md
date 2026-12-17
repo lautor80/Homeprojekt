@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 91 | 5 | 11 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 92 | 6 | 11 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 17.12.2026 · KW 51 · 91 Änderungen
+14.12.2026 – 17.12.2026 · KW 51 · 92 Änderungen
 
-Schwerpunkte: TC Oberthal 75 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 14
+Schwerpunkte: TC Oberthal 76 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 14
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801)) · Ideenbox (`/tco/ideen`, [#821](https://github.com/lautor80/Homeprojekt/pull/821)) · Fundsachen (`/tco/fundsachen`, [#823](https://github.com/lautor80/Homeprojekt/pull/823)) · Ausleihe (`/tco/ausleihe`, [#824](https://github.com/lautor80/Homeprojekt/pull/824)) · Dokumentensuche (`/tco/dokumentsuche`, [#825](https://github.com/lautor80/Homeprojekt/pull/825)) · Ankommen im Verein (`/tco/einarbeitung`, [#828](https://github.com/lautor80/Homeprojekt/pull/828))
 
@@ -106,6 +106,7 @@ Schwerpunkte: TC Oberthal 75 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbas
 
 - 16.12.2026 [#781](https://github.com/lautor80/Homeprojekt/pull/781) fix(vorstand): Markdown-Anlagen bleiben im Portal, kein täglicher Neuversuch bei abgelehntem Dateityp
 - 16.12.2026 [#783](https://github.com/lautor80/Homeprojekt/pull/783) fix(fi): Konto-Feld – Vorgabe beim Betreten markieren, Eingabe ersetzt alten Wert
+- 17.12.2026 [#831](https://github.com/lautor80/Homeprojekt/pull/831) fix(halle): Hallenauswertung zählt Jugendtraining nur einmal, ohne Betrag und nicht als Bucher
 
 ### Euroflex
 
