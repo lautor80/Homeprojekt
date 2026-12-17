@@ -1,3 +1,6 @@
+/** Vorkasse je Person (tco.vorkasse_person) – Auswahl in Mitgliederanzeige und Hallenabrechnung */
+export const VORKASSE_PERSON = [['STANDARD', 'Standard (laut Einstellung)'], ['IMMER', 'immer Vorkasse'], ['NIE', 'nie Vorkasse']] as const;
+
 export const TCO = '/api/m/tco';
 export const H = `${TCO}/halle`;
 
@@ -49,6 +52,8 @@ export interface Problem { art: 'KONTAKT' | 'ANSCHRIFT' | 'VERSAND' | 'PREIS'; s
 export const PROBLEM_ICON: Record<Problem['art'], string> = { KONTAKT: 'person-placeholder', ANSCHRIFT: 'addresses', VERSAND: 'email-read', PREIS: 'lead' };
 export interface PersonDetail {
   kunde: string; name: string; adrnr: string | null; kontakt: Kontakt | null; kanal: 'E' | 'W' | '';
+  /** Vorkasse bei eigenen Hallenbuchungen (Kennzeichen der Person) */
+  vorkasse?: 'STANDARD' | 'IMMER' | 'NIE';
   rechnungen: Rechnung[]; buchungen: Buchung[]; offeneRechnungen: number; gezahlt: number; offenRechnungen: number; betragBuchungen: number; probleme: Problem[];
 }
 export interface Position {

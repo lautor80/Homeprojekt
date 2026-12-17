@@ -129,6 +129,13 @@ test('Regeln: wer Vorkasse braucht und wann eine Reservierung verfällt', () => 
   assert.equal(vorkasseNoetig({ ...basis, betrag: null }), false, 'Preis unbekannt');
   assert.equal(vorkasseNoetig({ ...basis, bezahlteRechnung: true }), false, 'kein Erstkunde mehr');
   assert.equal(vorkasseNoetig({ ...basis, art: 'EXTERN', bezahlteRechnung: true }), true);
+  // Kennzeichen der Person geht vor
+  assert.equal(vorkasseNoetig({ ...basis, person: 'IMMER', mitglied: true }), true, 'immer: auch Mitglieder');
+  assert.equal(vorkasseNoetig({ ...basis, person: 'IMMER', art: 'AUS' }), true, 'immer: auch bei Einstellung aus');
+  assert.equal(vorkasseNoetig({ ...basis, person: 'IMMER', anbieterBereit: false }), false, 'immer: nicht ohne Anbieter');
+  assert.equal(vorkasseNoetig({ ...basis, person: 'IMMER', halle: false }), false);
+  assert.equal(vorkasseNoetig({ ...basis, person: 'NIE' }), false, 'nie: auch Erstkunden nicht');
+  assert.equal(vorkasseNoetig({ ...basis, person: 'STANDARD' }), true);
   const frist = new Date('2026-12-17T12:00:00Z');
   assert.equal(vorkasseVerfallen(frist, null, new Date('2026-12-17T11:59:00Z')), false);
   assert.equal(vorkasseVerfallen(frist, null, new Date('2026-12-17T12:00:00Z')), true);
@@ -272,4 +279,23 @@ test('Zahlungseingang von Hand bestätigen: Buchung gilt, wird normal abgerechne
   assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 0 });
   assert.deepEqual(await bookings(bid), { status: '1', assigned: '', storno_grund: null });
   assert.match((await paula('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' })).body.message, /bereits bezahlt/);
+});
+
+test('Kennzeichen je Person: immer (auch Mitglied), nie (auch Erstkunde), Standard; nur mit Recht, mit Änderungsbeleg', async () => {
+  const ERIK = `99${'501'.padStart(8, '0')}`;
+  assert.equal((await anna('POST', `/api/m/tco/halle/vorkasse`, { adrnr: ANNA, art: 'IMMER' })).status, 403);
+  let r = await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'IMMER' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /immer Vorkasse/);
+  assert.deepEqual((await anna('POST', `${P}/pruefen`, buchung(tag(8), '08:00', '09:00'))).body.vorkasse, { minuten: 30 }, 'Mitglied mit „immer“');
+  r = await admin('POST', `/api/m/tco/halle/vorkasse`, { adrnr: ERIK, art: 'NIE' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await sql`update tco.rgkopf set status = '1' where adrnr = ${ERIK}`; // wieder Erstkunde
+  assert.equal((await erik('POST', `${P}/pruefen`, buchung(tag(8), '10:00', '11:00'))).body.vorkasse, null, 'Hallenkunde mit „nie“');
+  assert.equal((await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'STANDARD' })).status, 200);
+  assert.equal((await anna('POST', `${P}/pruefen`, buchung(tag(8), '08:00', '09:00'))).body.vorkasse, null, 'Standard: Mitglied ohne Vorkasse');
+  assert.deepEqual([...await sql`select adrnr, art from tco.vorkasse_person`], [{ adrnr: ERIK, art: 'NIE' }]);
+  assert.equal((await admin('POST', `/api/m/tco/halle/vorkasse`, { adrnr: '9900009999', art: 'IMMER' })).status, 400, 'unbekannte Person');
+  const [a] = await sql`select count(*)::int as n from core.change_header where object_type = 'VORKASSE_PERSON'`;
+  assert.ok(a.n >= 3, 'Änderungsbelege');
 });

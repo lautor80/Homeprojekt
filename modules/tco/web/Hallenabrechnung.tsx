@@ -28,7 +28,7 @@ import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import {
-  H, PROBLEM_ICON, RG_STATE, RG_STATUS, dat, dateiLesen, eur, wtag, zeit,
+  H, PROBLEM_ICON, RG_STATE, RG_STATUS, VORKASSE_PERSON, dat, dateiLesen, eur, wtag, zeit,
   type Buchung, type PaperlessInfo, type Person, type PersonDetail, type Position, type Rechnung,
   bidText,
 } from './util';
@@ -714,6 +714,16 @@ function PersonPanel(props: {
                 <SegmentedButtonItem data-k="E" disabled={!k.email || !edit} selected={d.kanal === 'E'}>E-Mail</SegmentedButtonItem>
                 <SegmentedButtonItem data-k="W" disabled={!k.mobil || !edit} selected={d.kanal === 'W'}>WhatsApp</SegmentedButtonItem>
               </SegmentedButton>
+            )}
+          </Attribute>
+          <Attribute label="Vorkasse Hallenbuchung">
+            {k && (
+              <Select style={{ width: '14rem' }} disabled={!edit} onChange={(e) => {
+                const art = (e.detail.selectedOption as HTMLElement).dataset.k;
+                if (art && edit) tun(post(`${H}/vorkasse`, { adrnr: k.adrnr, art }));
+              }}>
+                {VORKASSE_PERSON.map(([a, t]) => <Option key={a} data-k={a} selected={(d.vorkasse ?? 'STANDARD') === a}>{t}</Option>)}
+              </Select>
             )}
           </Attribute>
           <Attribute label="Offene Buchungen">{d.buchungen.length} · {eur(d.betragBuchungen)}</Attribute>

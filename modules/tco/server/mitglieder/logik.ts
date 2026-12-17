@@ -6,6 +6,7 @@ import { austragenText, gekuendigteAustragen, mitgliedGruppen } from '../gruppen
 import { familienAdrnrs, verknuepfteAdrnrs } from './familie.js';
 import { emailUnzustellbar } from '../emailsperre.js';
 import { mailTippfehlerPruefen } from '../../../../server/src/lib/mailtippfehler.js';
+import { vorkassePersonLesen } from '../platz/vorkasse-person.js';
 
 /**
  * Port von Z2UI5_CL_TCO_MITGLIEDER / ZCL_TCO_MITGLIEDER: Mitgliederliste, Objektseite
@@ -256,7 +257,7 @@ export async function detailLesen(db: Db, adrnr: string, o: { verknuepfte?: bool
       zahler: z ? { adrnr: z.adrnr, name: condense(`${leer(z.nachname)}, ${leer(z.vorname)}`), austritt: z.austritt, iban: leer(z.iban1) } : null,
       mandatsref: await mandatsref(db, adrnr),
     },
-    trainer: !!a?.trainer, zuid: leer(a?.zuid), kanal: leer(k?.kanal),
+    trainer: !!a?.trainer, zuid: leer(a?.zuid), kanal: leer(k?.kanal), vorkasse: await vorkassePersonLesen(db, adrnr),
     /** Spielerdaten aus nuLiga (#162): ID-Nr. und Leistungsklasse */
     spieler: {
       id_nr: leer(a?.id_nr), lk: a?.lk == null ? null : Number(a.lk), lk_stand: (a?.lk_stand ?? null) as string | null,

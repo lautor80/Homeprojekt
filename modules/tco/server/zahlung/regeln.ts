@@ -56,20 +56,29 @@ export type VorkasseArt = 'AUS' | 'ERSTKUNDEN' | 'EXTERN';
 export const VORKASSE_TEXT: Record<VorkasseArt, string> = {
   AUS: 'aus', ERSTKUNDEN: 'nur Erstkunden (bis zur ersten bezahlten Hallenrechnung)', EXTERN: 'alle Hallennutzer ohne Mitgliedschaft',
 };
+/** Vorkasse je Person (tco.vorkasse_person): STANDARD = Einstellung gilt, IMMER = auch Mitglieder und Stammkunden, NIE = ausgenommen */
+export type VorkassePerson = 'STANDARD' | 'IMMER' | 'NIE';
+export const VORKASSE_PERSON_TEXT: Record<VorkassePerson, string> = {
+  STANDARD: 'Standard (laut Einstellung)', IMMER: 'immer Vorkasse', NIE: 'nie Vorkasse',
+};
 export type VorkasseStatus = 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT';
 export const VORKASSE_STATUS_TEXT: Record<VorkasseStatus, string> = {
   OFFEN: 'Zahlung offen', BEZAHLT: 'online bezahlt', BESTAETIGT: 'Zahlungseingang bestätigt', VERFALLEN: 'nicht bezahlt – freigegeben', STORNIERT: 'storniert',
 };
 
 /**
- * Braucht diese Buchung Vorkasse? Nur Hallenplätze mit Abrechnung und bekanntem Preis über 0 €, nur Hallennutzer ohne Mitgliedschaft
- * und nur, wenn heute ein Anbieter bereitsteht (sonst könnte niemand buchen). „Erstkunden“: noch keine bezahlte Hallenrechnung.
+ * Braucht diese Buchung Vorkasse? Nur Hallenplätze mit Abrechnung und bekanntem Preis über 0 € und nur, wenn ein Anbieter
+ * bereitsteht (sonst könnte niemand buchen). Das Kennzeichen der Person geht vor: IMMER (auch Mitglieder, auch bei Einstellung
+ * „aus“), NIE (ausgenommen). Sonst die Einstellung: nur Hallennutzer ohne Mitgliedschaft, „Erstkunden“ ohne bezahlte Hallenrechnung.
  */
 export function vorkasseNoetig(a: {
   art: VorkasseArt; anbieterBereit: boolean; halle: boolean; abrechnen: boolean; betrag: number | null; mitglied: boolean; bezahlteRechnung: boolean;
+  person?: VorkassePerson;
 }): boolean {
-  if (a.art === 'AUS' || !a.anbieterBereit || !a.halle || !a.abrechnen || a.mitglied) return false;
+  if (a.person === 'NIE' || !a.anbieterBereit || !a.halle || !a.abrechnen) return false;
   if (!(Number(a.betrag) > 0)) return false;
+  if (a.person === 'IMMER') return true;
+  if (a.art === 'AUS' || a.mitglied) return false;
   return a.art === 'EXTERN' || !a.bezahlteRechnung;
 }
 

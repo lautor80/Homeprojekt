@@ -39,7 +39,7 @@ export interface Sepa {
   status: string; manuell_aktiv: boolean; aktiv: boolean; austritt: string | null; eigen: boolean;
 }
 export interface Detail {
-  mitglied: Mitglied; titel: string; bank: Bank; trainer: boolean; zuid: string; kanal: string;
+  mitglied: Mitglied; titel: string; bank: Bank; trainer: boolean; zuid: string; kanal: string; vorkasse?: 'STANDARD' | 'IMMER' | 'NIE';
   /** E-Mail-Adresse als unzustellbar vermerkt (auch über ein anderes Mitglied mit derselben Adresse) – das Portal sendet nicht mehr dorthin */
   emailUnzustellbar?: EmailVermerk | null;
   /** Spielerdaten aus nuLiga (#162) */

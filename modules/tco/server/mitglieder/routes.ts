@@ -44,6 +44,7 @@ import { ablehnen, ablehnungMitteilen, abschliessen, bestaetigungPdf, bestaetigu
 import { emailUnzustellbarAufheben, emailUnzustellbarSetzen } from '../emailsperre.js';
 import * as aenderung from './aenderung.js';
 import { gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, manuellBestaetigen, mitgliedGruppen, personenDerGruppe, selbstSperre, zuordnenPruefen, zuordnenSperre, zuordnenText } from '../gruppen/logik.js';
+import { vorkassePersonSetzen } from '../platz/vorkasse-person.js';
 
 export const P_MG = { display: 'tco.mitglieder:display', edit: 'tco.mitglieder:edit' };
 
@@ -686,6 +687,13 @@ export async function mitgliederRoutes(app: FastifyInstance) {
     }
     const oben = await change(req, (tx) => gruppenMitgliedSetzen(tx, b.gruppe, a, b.rolle ?? null), { action: 'GRUPPE' });
     return { text: `Gruppenzuordnung gesichert.${oben ? ' Die Zuordnung zur übergeordneten Gruppe entfällt – das Mitglied gehört über die Untergruppe dazu.' : ''}` };
+  });
+
+  // Vorkasse bei eigenen Hallenbuchungen (platz/vorkasse.ts): Standard / immer / nie
+  app.post('/mitglieder/m/:adrnr/vorkasse', schreiben, async (req) => {
+    const { adrnr: a } = pAdr.parse(req.params);
+    const b = z.object({ art: z.enum(['STANDARD', 'IMMER', 'NIE']) }).parse(req.body);
+    return { text: await change(req, (tx) => vorkassePersonSetzen(tx, a, b.art, benutzer(req))) };
   });
 
   app.post('/mitglieder/m/:adrnr/kanal', schreiben, async (req) => {
