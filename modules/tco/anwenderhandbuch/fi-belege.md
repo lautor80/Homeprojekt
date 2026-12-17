@@ -174,7 +174,10 @@ Jeder neue Umsatz ist eine Karte mit Haken, Datum, Zahler und Verwendungszweck, 
 - **Hallenrechnung**: Steht die Rechnungsnummer im Verwendungszweck oder passt der Betrag genau zu einer offenen Rechnung, wird die Zahlung je Erlöskonto der Rechnung aufgeteilt und die Rechnung beim Buchen ausgeglichen. Das Rechnungs-PDF ist als Beleg vorgeschlagen (**Vorschlag …** am Belegknopf).
 - **Sollstellung**: Lastschrifteinzüge werden dem Lauf der Sollstellung zugeordnet und je Position auf die Erlöskonten verteilt. Passt die Summe nicht, steht dort „Rücklastschrift?“. Von Hand wählst du einen Lauf über **Sollstellung zuordnen …**. Siehe [Beiträge und Sollstellung](kapitel:tco-beitraege-sollstellung).
 - **Rücklastschrift**: Erlös und Bankgebühr werden zurückgebucht, die Rechnung ist danach wieder offen – bitte neu versenden.
-- **Frühere Buchungen**: Für bekannte Zahler schlägt das Portal Gegenkonto, Text und Beleg aus der letzten passenden Buchung vor.
+- **Zahler über die IBAN**: Gehört die IBAN des Zahlers einem Mitglied oder Hallennutzer, steht unter dem Umsatz „Zahler über IBAN erkannt: …“ mit seinen offenen Posten (Hallenrechnungen und Verzehr, auch die der Personen, für die er zahlt). Passt der Betrag zu einer offenen Hallenrechnung oder zur Summe mehrerer, schlägt das Portal sie vor – auch ohne Rechnungsnummer im Verwendungszweck. Bei mehreren Rechnungen gibt es je Rechnung eine Position.
+- **Frühere Buchungen**: Für bekannte Zahler schlägt das Portal Gegenkonto, Text und Beleg aus der letzten passenden Buchung vor – zuerst über die IBAN des Zahlers („Historie (IBAN)“), sonst über den Namen.
+
+Die IBAN des Zahlers wird an der Buchung gespeichert, damit spätere Importe sie wiedererkennen. Ohne die Berechtigung „Bankdaten im Klartext anzeigen“ siehst du sie nur maskiert; sie wird dann nicht gespeichert.
 
 Jede Zuordnung kannst du mit **Zuordnung aufheben** zurücknehmen.
 

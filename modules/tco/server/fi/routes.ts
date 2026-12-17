@@ -77,6 +77,8 @@ const umsatzSchema = z.object({
   notiz: z.string().max(255).nullish(),
   laufid: z.string().regex(/^\d+$/).nullish(),
   rueck: z.object({ laufid: z.string().regex(/^\d+$/), e2e: z.string().max(35) }).nullish(),
+  /** IBAN des Zahlungsbeteiligten aus der Bankdatei (#813); maskierte (ohne Bankdaten-Recht) werden nicht gespeichert */
+  zahlerIban: z.string().max(40).nullish(),
 });
 
 export async function fiRoutes(app: FastifyInstance) {
@@ -285,7 +287,8 @@ export async function fiRoutes(app: FastifyInstance) {
     const r = await bankAbgleich(DB, b.konto, buf, offen);
     // IBANs Dritter im Verwendungszweck nur mit Bankdaten-Berechtigung im Klartext (eigene Konto-IBAN bleibt)
     const sb = bankSchutz(req);
-    const umsaetze = sb.klar ? r.umsaetze : r.umsaetze.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText) }));
+    const umsaetze = sb.klar ? r.umsaetze
+      : r.umsaetze.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
     return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise] };
   });
 
@@ -315,6 +318,7 @@ export async function fiRoutes(app: FastifyInstance) {
       // Sollstellungs-Läufe gibt es nur aus der Bankdatei
       laufid: modus === 'bank' ? u.laufid : null,
       rueck: modus === 'bank' ? u.rueck : null,
+      zahlerIban: modus === 'bank' ? u.zahlerIban ?? null : null,
     }));
     const erg = await change(req, async (tx) => {
       const r = await umsaetzeBuchen(tx, umsaetze, benutzer(req));
