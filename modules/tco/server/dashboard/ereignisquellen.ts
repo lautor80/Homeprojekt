@@ -79,6 +79,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.checklisten.aufgaben': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
   'job:tco.handbuch.pruefung': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
   'job:tco.vorstand.umlauf': { aufgabe: ['VS_UMLAUF', 'VS_UMLAUF_UEBERTRAG'] },
+  'job:tco.einarbeitung.erinnerung': { ohne: 'Startplan der Neumitglieder: automatisch abhaken und erinnern – Fehler je Empfänger stehen im Protokoll des Jobs und im E-Mail-Protokoll, Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.umfragen.lauf': { ohne: 'Einladungen, Erinnerungen und Ende von Umfragen – Fehler je Empfänger stehen an der Teilnahme (App „Umfragen“, Reiter Teilnahme) und im E-Mail-Protokoll, Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.rundschreiben.wiederaufnahme': { ohne: 'setzt nur einen bereits ausgelösten Versand fort – Stand und Fehler je Empfänger stehen in der App „Rundschreiben“, ein angehaltener Versand mit Grund' },
   // TC Oberthal: Stapelfunktionen, bisher nur per Knopf (Vorgabe nicht eingeplant)

@@ -37,7 +37,7 @@ export async function ressortSicht(db: Db, id: number, userId: string | null, st
   const cl = await db`
     select c.id, c.titel, c.jaehrlich,
            (select min(coalesce((e.beginn at time zone 'Europe/Berlin')::date, b.termin)) from tco.cl_bezuege b left join tco.kal_events e on e.id = b.event_id
-             where b.checkliste_id = c.id and coalesce((e.beginn at time zone 'Europe/Berlin')::date, b.termin) >= ${stichtag}::date)::text as naechster
+             where b.checkliste_id = c.id and b.adrnr is null and coalesce((e.beginn at time zone 'Europe/Berlin')::date, b.termin) >= ${stichtag}::date)::text as naechster
       from tco.cl_checklisten c where c.ressort_id = ${id} order by lower(c.titel), c.id`;
   const projekte = pj.map((r) => ({ ...projektAus(r)!, status_text: STATUS_TEXT[r.pj_status as ProjektStatus] ?? (r.pj_status as string), themen: Number(r.themen) }));
   const checklisten = cl.map((r) => ({ id: Number(r.id), titel: r.titel as string, naechster: (r.naechster as string) ?? null, jaehrlich: (r.jaehrlich as string) ?? null }));

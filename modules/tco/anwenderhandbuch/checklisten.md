@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 20
 apps: /tco/checklisten
 fuer: Vorstand, Organisatoren
-stand: 2026-12-15
+stand: 2026-12-17
 ---
 Checklisten sorgen dafür, dass bei wiederkehrenden Veranstaltungen und Pflichtterminen nichts vergessen wird, etwa beim Sommerfest, bei der Saisoneröffnung oder bei den Fristen des Vorstands. Jeder Schritt hat einen Verantwortlichen und einen Termin; abgehakt wird je Veranstaltung.
 
@@ -193,6 +193,7 @@ Zwei Rechte steuern die App (Administration → Rollen): **Checklisten ansehen**
 - **Kopieren** übernimmt Kategorie, Schritte und Verantwortliche, aber nie den Stand. Mit **Veranstaltungen und Termine mitnehmen** beginnt der Stand dort neu.
 - Mit **PDF** bekommst du eine Liste zum Abhaken auf Papier.
 - Die Punkte einer Checkliste kannst du als Aufgaben übernehmen: im Thema des Vorstands, bei **Neue Aufgabe** und im Projekt (Reiter **Termine**, **Aufgaben aus Checkliste übernehmen**).
+- Die Checkliste „Ankommen im Verein (Vorlage)“ ist die Vorlage für den [Startplan](kapitel:tco-ankommen). Ihre Termine (je Neumitglied einer) stehen nicht hier, sondern unter Mitglieder → Ankommen im Verein. Löschen lässt sie sich erst, wenn dort eine andere Vorlage eingestellt ist.
 - Schau unter **Wird verwendet in** nach, bevor du eine Checkliste änderst. Schon übernommene Aufgaben ändern sich nicht mit.
 
 ## Wenn etwas nicht klappt
