@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { auswerten, kapazitaet, plusTage, saison, saisonVon, vollHinweise, volltippText, vorhersagen, VORHERSAGE_WOCHEN, wtIndex, type HbBuchung, type HbPlatz } from '../../modules/tco/server/halle/auswertung-regeln.js';
+import { auswerten, einmalZaehlen, kapazitaet, plusTage, saison, saisonVon, vollHinweise, volltippText, vorhersagen, VORHERSAGE_WOCHEN, wtIndex, type HbBuchung, type HbPlatz } from '../../modules/tco/server/halle/auswertung-regeln.js';
 
 const PLATZ: HbPlatz = { wochentage: '1234567', von: 8 * 60, bis: 22 * 60, gueltigBis: '9999-12-31' };
 const b = (datum: string, h: number, kunde: string, art: HbBuchung['art'] = 'EINZEL', x: Partial<HbBuchung> = {}): HbBuchung =>
@@ -111,4 +111,28 @@ test('Voll-Hinweise für Platz buchen: Zellen ab 85 % mit Vorlauf, Text fasst Na
   assert.equal(volltippText(h.filter((x) => x.wochentag === 0)), '18–20 Uhr meist 5 Tage vorher voll');
   assert.equal(volltippText([{ stunde: 9, tage: 1 }, { stunde: 20, tage: 3 }]), '9–10 Uhr meist 1 Tag vorher voll, 20–21 Uhr meist 3 Tage vorher voll');
   assert.equal(volltippText([]), null);
+});
+
+test('Jugendtraining: Platzstunde nur einmal (Buchung + feste Belegung), kein Bucher, eigene Gruppe, nicht in der Storno-Quote', () => {
+  const jug = (datum: string, h: number, x: Partial<HbBuchung> = {}) => b(datum, h, 'Jugendtraining', 'JUGEND', { betrag: 0, jugend: true, platz: 1, ...x });
+  const fest = (datum: string, von: number, bis: number, platz: number | null = 1): HbBuchung =>
+    ({ datum, von: von * 60, bis: bis * 60, kunde: '', art: 'TRAINING', betrag: 0, gebucht: null, platz });
+  // Mo 15–18 feste Belegung, darin 15–17 EP3-Buchung „Jugendtraining“ → 2 Std Jugend + 1 Std Training, nicht 5
+  const l = einmalZaehlen([jug('2026-09-07', 15), jug('2026-09-07', 16), fest('2026-09-07', 15, 18), fest('2026-09-08', 15, 16, 2), b('2026-09-08', 15, 'X', 'EINZEL', { platz: 1 })]);
+  const min = (art: HbBuchung['art']) => l.filter((x) => x.art === art).reduce((a, x) => a + x.bis - x.von, 0) / 60;
+  assert.equal(min('JUGEND'), 2);
+  assert.equal(min('TRAINING'), 2, 'Mo 17–18 Rest + Di auf Platz 2 (anderer Platz als die Einzelbuchung)');
+  assert.deepEqual(einmalZaehlen([fest('2026-09-07', 15, 17), fest('2026-09-07', 16, 18)]).map((x) => [x.von / 60, x.bis / 60]), [[15, 17], [17, 18]], 'zwei feste Belegungen überlappen');
+
+  const a = auswerten({
+    start: 2026, heute: '2026-09-30', plaetze: [PLATZ], vormerkungen: [], namen: true,
+    buchungen: [...l, b('2026-09-09', 10, 'Jugendtraining', 'STORNO', { jugend: true }), b('2026-09-10', 10, 'X')],
+    vorsaison: [jug('2025-09-08', 15), jug('2025-09-08', 16)],
+  });
+  assert.equal(a.kennzahlen.stunden, 6, '2 Jugend + 2 Training + 2 Einzel');
+  assert.equal(a.kennzahlen.vorjahr.stunden, 2);
+  assert.deepEqual(a.bucher.map((x) => x.name), ['X'], 'Jugendtraining ist kein Bucher');
+  assert.equal(a.kennzahlen.bucher, 1);
+  assert.equal(a.kennzahlen.storno, 0, 'stornierte Jugendtrainings zählen nicht in der Einzel-Storno-Quote');
+  assert.deepEqual(a.gruppen.find((g) => g.name === 'Jugendtraining'), { name: 'Jugendtraining', bucher: 0, stunden: 2, betrag: 0 });
 });

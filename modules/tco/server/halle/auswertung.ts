@@ -1,11 +1,13 @@
 /**
  * Hallenauswertung (Stufe 2): liest Buchungen, feste Belegungen, Hallenplätze und Vormerkungen einer Saison und der Vorsaison
  * und rechnet mit auswertung-regeln.ts. Hallenbuchungen sind alle Buchungen, die nicht auf einem Freiplatz liegen (wie die
- * Belegungsquote in dashboard/kpi.ts). Betrag = Preis der Buchung, sonst die Preisteile (Job „Hallenstunden je Preisklasse“).
+ * Belegungsquote in dashboard/kpi.ts). Betrag = Preis der Buchung, sonst die Preisteile (Job „Hallenstunden je Preisklasse“);
+ * Jugendtraining (EP3-Benutzer „Jugendtraining“) hat keinen Betrag. Feste Belegungen je Hallenplatz; jede Platzstunde zählt
+ * nur einmal (einmalZaehlen), auch wenn das Jugendtraining zugleich gebucht und als feste Belegung hinterlegt ist.
  */
 import type { Db } from '../verein.js';
 import { JUGEND_KUNDE } from '../dashboard/charts.js';
-import { auswerten, minutenVon, plusTage, saison, saisonVon, vollHinweise, vorhersagen, wtIndex, type HbArt, type HbAuswertung, type HbBuchung, type HbPlatz, type HbVorhersage } from './auswertung-regeln.js';
+import { auswerten, einmalZaehlen, minutenVon, plusTage, saison, saisonVon, vollHinweise, vorhersagen, wtIndex, type HbArt, type HbAuswertung, type HbBuchung, type HbPlatz, type HbVorhersage } from './auswertung-regeln.js';
 
 const ART: Record<string, HbArt> = { '1': 'EINZEL', '5': 'EINZEL', '3': 'ABO', '2': 'STORNO', '4': 'ENTFALLEN' };
 
@@ -17,8 +19,11 @@ async function freiNamen(db: Db): Promise<string[]> {
 /** Buchungen der Halle im Zeitraum (EP3 und Portal) samt festen Belegungen als „Training“ */
 export async function hallenBuchungen(db: Db, von: string, bis: string): Promise<HbBuchung[]> {
   const frei = await freiNamen(db);
+  const halle = await db`select id, name, aliase, gueltig_bis::text as gb from tco.plaetze where art = 'HALLE'`;
+  const platzId = new Map<string, number>();
+  for (const p of halle) for (const n of [p.name, ...String(p.aliase ?? '').split(',')]) if (String(n ?? '').trim()) platzId.set(String(n).trim().toUpperCase(), p.id);
   const rows = await db`
-    select b.datum::text as datum, to_char(b.time_start, 'HH24:MI') as s, to_char(b.time_ende, 'HH24:MI') as e, coalesce(b.kunde, '') as kunde,
+    select b.datum::text as datum, upper(trim(coalesce(b.platz, ''))) as platz, to_char(b.time_start, 'HH24:MI') as s, to_char(b.time_ende, 'HH24:MI') as e, coalesce(b.kunde, '') as kunde,
            coalesce(b.status, '') as status, upper(coalesce(b.kunde, '')) like ${JUGEND_KUNDE} as jugend, b.gruppe_id is not null as mannschaft,
            coalesce(nullif(b.preis, 0), pt.betrag, 0)::float8 as betrag,
            coalesce((b.erstellt_um at time zone 'Europe/Berlin')::date, b.erstellt)::text as gebucht
@@ -28,11 +33,14 @@ export async function hallenBuchungen(db: Db, von: string, bis: string): Promise
        and not (upper(trim(coalesce(b.platz, ''))) = any(${frei}))`;
   const out: HbBuchung[] = rows.map((r) => {
     const art: HbArt = ART[r.status] === 'STORNO' || ART[r.status] === 'ENTFALLEN' ? ART[r.status] : r.jugend ? 'JUGEND' : ART[r.status] ?? 'EINZEL';
-    return { datum: r.datum, von: minutenVon(r.s), bis: minutenVon(r.e, true), kunde: String(r.kunde).trim(), art, betrag: Number(r.betrag) || 0, gebucht: r.gebucht ?? null, mannschaft: !!r.mannschaft };
+    return {
+      datum: r.datum, von: minutenVon(r.s), bis: minutenVon(r.e, true), kunde: String(r.kunde).trim(), art,
+      betrag: r.jugend ? 0 : Number(r.betrag) || 0, gebucht: r.gebucht ?? null, mannschaft: !!r.mannschaft,
+      platz: platzId.get(r.platz) ?? null, jugend: !!r.jugend,
+    };
   }).filter((b) => b.bis > b.von);
 
   // feste Belegungen (Training, Schnuppertraining, Veranstaltung) auf Hallenplätzen; leere Platzliste = alle Hallenplätze
-  const halle = await db`select id, gueltig_bis::text as gb from tco.plaetze where art = 'HALLE'`;
   if (!halle.length) return out;
   const fest = await db`select id, quelle, ext_id, plaetze, wochentage, datum_von::text as dv, datum_bis::text as db,
                                to_char(zeit_von, 'HH24:MI') as von, to_char(zeit_bis, 'HH24:MI') as bis
@@ -47,11 +55,13 @@ export async function hallenBuchungen(db: Db, von: string, bis: string): Promise
     for (let d = f.dv > von ? f.dv : von; d <= (f.db < bis ? f.db : bis); d = plusTage(d, 1)) {
       // einmalige Belegung (von = bis) gilt an ihrem Tag unabhängig von den Wochentagen (#672)
       if (f.dv !== f.db && !String(f.wochentage).includes(String(wtIndex(d) + 1))) continue;
-      const n = ziel.filter((p) => !(p.gb && d > p.gb) && !ausfall.has(`${k}|${p.id}|${d}`)).length;
-      if (n) out.push({ datum: d, von: a, bis: e, kunde: '', art: 'TRAINING', betrag: 0, gebucht: null, plaetze: n });
+      for (const p of ziel) {
+        if ((p.gb && d > p.gb) || ausfall.has(`${k}|${p.id}|${d}`)) continue;
+        out.push({ datum: d, von: a, bis: e, kunde: '', art: 'TRAINING', betrag: 0, gebucht: null, platz: p.id });
+      }
     }
   }
-  return out;
+  return einmalZaehlen(out);
 }
 
 /** Saisons mit Hallenbuchungen (Startjahre, neueste zuerst) – mindestens die laufende */

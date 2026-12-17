@@ -11,8 +11,10 @@ Konzept 17.12.2026 (Mockup: Projektordner `Konzepte/hallenbuchung-auswertung/`),
 - Server: `modules/tco/server/halle/auswertung.ts` (lesen), `auswertung-regeln.ts` (rein, getestet in `server/test/tco_hallen_auswertung.test.ts`), Route `GET /halle/auswertung?saison=JJJJ`.
 - Saison 01.09.–30.04. wie die Belegungsquote (`dashboard/kpi.ts → hallenSaison`). „Vorjahr“ = Vorsaison bis zum gleichen Tag nach Saisonbeginn.
 - Hallenbuchungen = Buchungen, die nicht auf einem Freiplatz liegen. Arten wie die Hallendiagramme: Jugendtraining über den Kunden (`JUGEND_KUNDE`), Status 3 Abo, 1/5 Einzel, 2 storniert, 4 entfallen. Feste Belegungen (Training, Schnupper, Veranstaltung) zählen als „Training/Veranstaltung“, je belegtem Hallenplatz, ohne abgesagte Termine.
+- Jede Platzstunde zählt nur einmal (`einmalZaehlen`): Buchungen zählen voll, feste Belegungen nur für die Zeit, die auf ihrem Hallenplatz nicht schon gebucht ist. Hintergrund: Jugendtraining war bis 2025/26 als EP3-Buchung des Benutzers „Jugendtraining“ erfasst und ist heute zusätzlich als feste Belegung hinterlegt – sonst doppelt gezählt. Die Stunden bleiben dabei „Jugendtraining“, damit der Vorjahresvergleich passt.
+- Jugendtraining hat keinen Betrag, ist kein Bucher (nicht in Rangliste, aktiven Bucher, Neu/Fehlen, Konzentration, Storno-Quote) und erscheint als eigene Gruppe ohne Bucher.
 - Auslastung = belegte Platzminuten / buchbare Platzminuten (Wochentage und Buchungszeiten der aktiven Hallenplätze), je Wochentag und Stunde und gesamt.
-- Betrag = `bookings.preis`, sonst Summe aus `halle_preisteile`.
+- Betrag = `bookings.preis`, sonst Summe aus `halle_preisteile`; Jugendtraining 0.
 - Vorlauf = Spieltag − Tag der Buchung (`erstellt_um` in Europe/Berlin, sonst `erstellt`), nur Einzel.
 - Namen nur mit `tco.werte:einzeln`, sonst „Bucher n“; Liste der 25 aktivsten. „Fehlen“ = Vorsaison ≥ 10 Std, diese Saison noch keine Buchung.
 - Hinweise aus festen Regeln (≥ 90 %, < 15 %, ±5 % zum Vorjahr, Storno +2 Punkte).
