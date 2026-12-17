@@ -422,7 +422,7 @@ const mod: WebModule = {
           children: [
             { text: 'Hallenabrechnung', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display' },
             { text: 'Hallen-Lastschrift', icon: 'batch-payments', path: '/tco/hallen-lastschrift', permission: 'tco.halle:lastschrift' },
-            { text: 'Hallenauswertung', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:display' },
+            { text: 'Hallenauswertung', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:auswertung' },
             { text: 'Hallenschlüssel', icon: 'key', path: '/tco/hallenschluessel', permission: 'tco.schluessel:display' },
             { text: 'Gutscheine', icon: 'tags', path: '/tco/gutscheine', permission: 'tco.gutschein:display' },
             { text: 'Platzverwaltung', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
@@ -630,7 +630,7 @@ const mod: WebModule = {
     { text: 'Meine Turniere', subtitle: 'Eigene Spiele, Ergebnisse eintragen und bestätigen', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
     { text: 'Meine Umfragen', subtitle: 'Umfragen des Vereins beantworten, Ergebnis nach dem Ende', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
-    { text: 'Hallenauswertung', subtitle: 'Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:display' },
+    { text: 'Hallenauswertung', subtitle: 'Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:auswertung' },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
     { text: 'Meine Daten', subtitle: 'Kontakt, Bankverbindung, Verträge, Kündigung', icon: 'customer', path: '/tco/meine-daten', permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },
     { text: 'Platzverwaltung', subtitle: 'Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
