@@ -738,6 +738,26 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.kalender.fahrgemeinschaft',
+    text: 'Fahrgemeinschaften: Hinweise vor Auswärtsspielen',
+    beschreibung: 'Schickt Zugesagten, die bei einer Fahrgemeinschaft noch keine Mitfahrt haben, einmal einen Push-Hinweis (wenn noch Plätze frei sind), '
+      + 'und Fahrern und Mitfahrern vor der Abfahrt den Treffpunkt. Wann, steht im Vereinskalender unter „Fahrgemeinschaften“.',
+    bereich: 'Allgemein → Vereinskalender',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.kalender:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Vereinskalender'));
+      if (aus) return aus;
+      const { fahrtHinweiseLauf } = await import('./kalender/fahrt.js');
+      const { PUSH, pushAnMitglieder } = await import('./push.js');
+      const { withChange, sql } = await db();
+      const r = await withChange(aenderung(ctx, 'KAL_FAHRT'), (tx) => fahrtHinweiseLauf(tx));
+      if (!r.length) return nichts(ctx, 'Nichts fällig.');
+      for (const h of r) pushAnMitglieder(sql as never, [h.adrnr], PUSH.fahrt, { titel: h.titel, text: h.text, pfad: `/tco/kalender?veranstaltung=${h.event_id}` });
+      return `${n(r.length, 'Hinweis', 'Hinweise')} gesendet.`;
+    },
+  },
+  {
     id: 'tco.zahlung.pruefen',
     text: 'Online-Zahlungen prüfen',
     beschreibung: 'Fragt bei SumUp und PayPal den Stand aller Online-Zahlungen ab, die noch nicht abgeschlossen sind (z. B. weil der Käufer '

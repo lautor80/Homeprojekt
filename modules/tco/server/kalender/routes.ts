@@ -15,6 +15,7 @@ import { gebuehrenLesen, gebuehrenStellen, gebuehrSichern, gebuehrZuruecknehmen,
 import { P_SOLL } from '../soll/routes.js';
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
 import { PUSH, pushAnMitglieder } from '../push.js';
+import { fahrerSichern, fahrerZurueck, fahrtCfgLesen, fahrtCfgSichern, fahrtenLesen, fahrtSchalter, istMannschaftsfuehrer, mitfahren } from './fahrt.js';
 import { gruppeZurLiga, spielplanEvent, spielplanLesen } from './spielplan.js';
 import { nuligaVereine } from './nuliga-spielplan.js';
 import { berichtLesen } from '../sport/spielbericht.js';
@@ -352,6 +353,56 @@ export async function kalenderRoutes(app: FastifyInstance) {
     if (!fuer) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – eintragen können sich nur Mitglieder.', 403);
     const fremd = fuer !== adrnr;
     return { text: await change(req, (tx) => helferSetzen(tx, e, p.aid, fuer, b.dabei, wer(req), fremd), { action: 'KAL_HELFER', reason: fremd ? 'Pflege' : undefined }) };
+  });
+
+  // ---------------------------------------------------------------- Fahrgemeinschaften (Issue #807)
+  app.get('/kalender/:id/fahrten', lesen, async (req) => {
+    const { e, adrnr, alles } = await sichtbaresEvent(req, id.parse(req.params).id);
+    return fahrtenLesen(DB, e, { adrnr, alles });
+  });
+  const fahrerSchema = z.object({
+    plaetze: z.coerce.number().int().min(1, 'Bitte mindestens einen freien Platz angeben.').max(8),
+    abfahrt: z.string().trim().max(5).nullish().transform((x) => x || null),
+    treffpunkt: z.string().trim().max(120).default('Clubhaus'),
+    notiz: z.string().trim().max(300).nullish().transform((x) => x || null),
+  });
+  /** selbst als Fahrer anbieten bzw. die eigene Fahrt ändern */
+  app.put('/kalender/:id/fahrten/ich', lesen, async (req) => {
+    const b = fahrerSchema.parse(req.body);
+    const { e, adrnr } = await sichtbaresEvent(req, id.parse(req.params).id);
+    if (!adrnr) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – fahren können nur Mitglieder.', 403);
+    return { text: await change(req, (tx) => fahrerSichern(tx, e, adrnr, b, wer(req)), { action: 'KAL_FAHRT' }) };
+  });
+  app.delete('/kalender/:id/fahrten/:fid', lesen, async (req) => {
+    const p = z.object({ id: z.coerce.number().int().positive(), fid: z.coerce.number().int().positive() }).parse(req.params);
+    const { e, adrnr, alles } = await sichtbaresEvent(req, p.id);
+    const verwalten = alles || await istMannschaftsfuehrer(DB, adrnr, e.gruppen);
+    const r = await change(req, (tx) => fahrerZurueck(tx, e, p.fid, adrnr, verwalten), { action: 'KAL_FAHRT' });
+    pushAnMitglieder(DB, r.mitfahrer, PUSH.fahrt, { titel: `Fahrt abgesagt: ${e.titel}`, text: 'Deine Mitfahrt ist entfallen – bitte trag dich bei einem anderen Fahrer ein.', pfad: `/tco/kalender?veranstaltung=${e.id}` });
+    return { text: r.text };
+  });
+  /** mitfahren bzw. austragen; Mannschaftsführer und Pflege auch für andere (`adrnr`) */
+  app.post('/kalender/:id/fahrten/:fid', lesen, async (req) => {
+    const p = z.object({ id: z.coerce.number().int().positive(), fid: z.coerce.number().int().positive() }).parse(req.params);
+    const b = z.object({ dabei: z.boolean(), adrnr: z.string().min(1).max(20).nullish() }).parse(req.body);
+    const { e, adrnr, alles } = await sichtbaresEvent(req, p.id);
+    const fremd = !!b.adrnr && b.adrnr !== adrnr;
+    if (fremd && !alles && !(await istMannschaftsfuehrer(DB, adrnr, e.gruppen))) throw new BusinessError('Andere ordnen nur der Mannschaftsführer und die Pflege zu.', 403);
+    const fuer = b.adrnr ?? adrnr;
+    if (!fuer) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – mitfahren können nur Mitglieder.', 403);
+    return { text: await change(req, (tx) => mitfahren(tx, e, p.fid, fuer, b.dabei, wer(req), fremd), { action: 'KAL_FAHRT', reason: fremd ? 'Zuordnung' : undefined }) };
+  });
+  /** Schalter je Veranstaltung: true/false oder null = automatisch bei Auswärtsspielen */
+  app.put('/kalender/:id/fahrgemeinschaft', pflege, async (req) => {
+    const { id: eid } = id.parse(req.params);
+    const b = z.object({ an: z.boolean().nullable() }).parse(req.body);
+    await eventLesen(DB, eid);
+    return { text: await change(req, (tx) => fahrtSchalter(tx, eid, b.an), { action: 'KAL_FAHRT' }) };
+  });
+  app.get('/kalender/fahrgemeinschaft/cfg', pflege, async () => fahrtCfgLesen(DB));
+  app.put('/kalender/fahrgemeinschaft/cfg', pflege, async (req) => {
+    const b = z.object({ hinweis_stunden: z.coerce.number().int().min(1).max(336), erinnerung_minuten: z.coerce.number().int().min(15).max(1440) }).parse(req.body);
+    return { text: await change(req, (tx) => fahrtCfgSichern(tx, b), { action: 'KAL_FAHRT' }) };
   });
 
   // ---------------------------------------------------------------- Teilnahmegebühr
