@@ -449,6 +449,8 @@ const mod: WebModule = {
             { text: 'Clubhausabrechnung', icon: 'receipt', path: '/tco/clubhaus', permission: 'tco.clubhaus:display' },
             { text: 'Theke', icon: 'payment-approval', path: '/tco/theke', permission: 'tco.verzehr:theke' },
             { text: 'Verzehrbuch', icon: 'course-book', path: '/tco/verzehrbuch', permission: 'tco.verzehr:display' },
+            // Fundsachen verwalten (#808): dieselbe App, mit Ablageort und Bearbeitung
+            { text: 'Fundsachen verwalten', icon: 'inspection', path: '/tco/fundsachen', permission: 'tco.fundsachen:edit' },
           ],
         },
         {
