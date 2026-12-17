@@ -162,7 +162,7 @@ export async function aufgabenFaellig(db: Db, stichtag: string): Promise<Faellig
       from tco.cl_checklisten c
       join tco.cl_bezuege b on b.checkliste_id = c.id left join tco.kal_events e on e.id = b.event_id
       join tco.cl_schritte s on s.checkliste_id = c.id
-     where c.aufgaben_tage is not null and not coalesce(e.abgesagt, false)
+     where c.aufgaben_tage is not null and not coalesce(e.abgesagt, false) and b.adrnr is null
        and not exists (select 1 from tco.cl_schritte u where u.parent_id = s.id)
        and not exists (select 1 from tco.cl_erledigt x where x.bezug_id = b.id and x.schritt_id = s.id)
        and not exists (select 1 from tco.vs_schritte v where v.cl_bezug_id = b.id and v.cl_schritt_id = s.id)

@@ -13,6 +13,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Mein Bereich', app: 'Spielpartner finden', tabellen: ['sp_*'] },
   { bereich: 'Mein Bereich', app: 'Meine Aufgaben', tabellen: ['kal_helfer', 'kal_helfer_aufgaben'] },
   // Mitglieder
+  { bereich: 'Mitglieder', app: 'Einarbeitung', tabellen: ['ea_*'] },
   { bereich: 'Mitglieder', app: 'Mitglieder', tabellen: ['mitglieder', 'mitgliedera', 'mgnotiz', 'mg_aenderungen', 'mitglied_benutzer', 'kommpref', 'kuendigungen', 'einladungen',
     'vertraege', 'vertragsangebote', 'familienverknuepfungen', 'antrag_map', 'bankleitzahlen'] },
   { bereich: 'Mitglieder', app: 'Mitgliedsanträge', tabellen: ['mitgliedsantraege'] },

@@ -6,7 +6,7 @@ import { aktionenVorn } from '@core/components/ResponsiveTable';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppPage } from '@core/components/AppPage';
 import { Section } from '@core/components/Section';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -126,7 +126,9 @@ export function Checklisten() {
   const [busy, setBusy] = useState(false);
   const [offen, setOffen] = useState<number | null>(null);
   const [bezugId, setBezugId] = useState<number | null>(null);
-  const [filter, setFilter] = useState({ suche: '', schritte: true, nurOffen: false });
+  // ?suche=… vorbelegt (z. B. Absprung aus der Einarbeitung zur Vorlage)
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState({ suche: params.get('suche') ?? '', schritte: true, nurOffen: false });
   const [imp, setImp] = useState<{ text: string; antwort: ImportAntwort | null } | null>(null);
   const tabelle = useRef<Tabelle | null>(null);
   const gezogen = useRef<Gezogen | null>(null);

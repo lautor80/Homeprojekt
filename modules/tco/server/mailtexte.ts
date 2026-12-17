@@ -162,6 +162,18 @@ export const MAILTEXTE: MailtextDef[] = [
     }),
   },
   {
+    schluessel: 'einarbeitung.erinnerung', bereich: 'Mitgliedsantrag', name: 'Einarbeitungsplan: Erinnerung an offene Schritte',
+    wann: 'Job „Einarbeitungsplan: automatisch abhaken und erinnern“ (Standard 14 und 42 Tage nach dem Start)',
+    platzhalter: { Name: 'Name des Neumitglieds', Vorname: 'Vorname des Neumitglieds', Erledigt: 'Anzahl erledigter Schritte', Gesamt: 'Anzahl aller Schritte',
+      Offen: 'je offenem Schritt eine Zeile mit Ansprechpartner', Link: 'Link zum Plan im Portal (leer ohne Portaladresse)' },
+    standard: (v) => ({
+      betreff: `${v.name}: Wie läuft dein Start im Verein?`,
+      text: 'Hallo {Vorname},\n\nschön, dass du dabei bist! In deinem Einarbeitungsplan ({Name}) sind {Erledigt} von {Gesamt} Schritten erledigt. '
+        + 'Offen ist noch:\n\n{Offen}\n\nZu jedem Schritt steht im Plan, wen du ansprechen kannst – einfach melden.\n\n{Link}\n\n'
+        + `Viele Grüße\n${v.name}`,
+    }),
+  },
+  {
     schluessel: 'antrag.abgelehnt', bereich: 'Mitgliedsantrag', name: 'Antrag abgelehnt', wann: 'Mitgliedsanträge → Ablehnen (mit E-Mail)',
     platzhalter: { Name: 'Antragsteller', Nummer: 'Antragsnummer', Begruendung: 'Zeile „Begründung: …“ (leer ohne Begründung)' },
     standard: (v) => ({

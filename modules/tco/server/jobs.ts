@@ -462,6 +462,25 @@ export const TCO_JOBS: JobDef[] = [
       return `${n(r.eingeladen, 'Einladung', 'Einladungen')} und ${n(r.erinnert, 'Erinnerung', 'Erinnerungen')} gesendet, ${n(r.beendet, 'Umfrage', 'Umfragen')} beendet.`;
     },
   },
+  {
+    id: 'tco.einarbeitung.erinnerung',
+    text: 'Einarbeitungsplan: automatisch abhaken und erinnern',
+    beschreibung: 'Hakt in den Einarbeitungsplänen der Neumitglieder erfüllte Schritte ab (Portalzugang, Spielerprofil, erste Platzbuchung, '
+      + 'Teilnahme an einer Veranstaltung) und erinnert nach den eingestellten Tagen (Standard 14 und 42 Tage nach dem Start) freundlich an offene '
+      + 'Schritte – per E-Mail und Push an das Mitglied, bei Jugendlichen auch an die Eltern. Je Plan und Stufe höchstens eine Erinnerung.',
+    bereich: 'Mitglieder → Einarbeitung',
+    standardPlan: { art: 'taeglich', uhrzeit: '17:30', wochentage: [] },
+    recht: 'tco.einarbeitung:edit',
+    ausfuehren: async (ctx) => {
+      const { erinnerungLauf } = await import('./einarbeitung/versand.js');
+      const log = protokoll(ctx);
+      const r = await erinnerungLauf(ctx.von.name, log);
+      log.ende();
+      for (const h of r.hinweise) ctx.log(h, 'warnung');
+      if (!r.gesendet && !r.abgehakt && !r.hinweise.length) return nichts(ctx, 'Nichts zu tun: kein Schritt erfüllt, keine Erinnerung fällig.');
+      return `${n(r.abgehakt, 'Schritt', 'Schritte')} automatisch abgehakt, ${n(r.gesendet, 'Erinnerung', 'Erinnerungen')} gesendet.`;
+    },
+  },
   // ---------------------------------------------------------------- Stapelfunktionen, bisher nur per Knopf (Vorgabe: nicht eingeplant)
   {
     id: 'tco.jt.ferien',

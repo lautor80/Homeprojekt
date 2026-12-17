@@ -38,6 +38,8 @@ import { aufgaben as mahnAufgaben } from '../mahnung/lauf.js';
 import { P_MAHN } from '../mahnung/logik.js';
 import { aufgaben as vorstandAufgaben, P_VS } from '../vorstand/logik.js';
 import { aufgaben as ideenAufgaben } from '../ideen/logik.js';
+import { aufgaben as einarbeitungAufgaben, planeLesen as einarbeitungPlaene } from '../einarbeitung/logik.js';
+import { P_EA } from '../einarbeitung/regeln.js';
 import { aufgaben as schrittAufgaben } from '../vorstand/schritte.js';
 import { aufgaben as umlaufAufgaben } from '../vorstand/umlauf.js';
 import { aufgaben as sponsorenAufgaben, P_SPO } from '../sponsoren/logik.js';
@@ -101,6 +103,19 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   {
     const [ich] = req.user?.id ? await db`select adrnr from tco.mitglied_benutzer where benutzer_id = ${req.user.id}` : [];
     out.push(...await umlaufAufgaben(db, { adrnr: (ich?.adrnr as string) ?? null, pflege: can(req, P_VS.edit), heute: heute() }));
+  }
+  // Einarbeitungsplan (#811): eigener offener Plan bzw. der der eigenen Kinder; für den Vorstand Neumitglieder, die nach Wochen nichts erledigt bzw. nie gebucht haben
+  if (req.user?.id && !req.user.apiKey && can(req, P_EA.mein)) out.push(...await einarbeitungAufgaben(db, req.user.id));
+  if (can(req, P_EA.display)) {
+    const still = (await einarbeitungPlaene(db)).filter((p) => !p.ausgetreten && p.hinweise.length);
+    if (still.length) {
+      out.push({
+        key: 'EA_HINWEISE', bereich: 'Vorstand', icon: 'journey-arrive', state: 'Critical',
+        titel: `${still.length} Neumitglied${still.length === 1 ? '' : 'er'} ohne Fortschritt`,
+        text: still.slice(0, 5).map((p) => `${p.name}: ${p.hinweise.join(', ')}`).join('; ') + (still.length > 5 ? ' …' : '') + ' – vielleicht kurz anrufen?',
+        datum: still.map((p) => p.start).sort()[0], pfad: '/tco/einarbeitung',
+      });
+    }
   }
   // Sponsoren: auslaufende Verträge, ablaufende Kündigungsfristen (Vorstand) und fällige Abrechnungen (Kassenwart) – je Art ein Eintrag
   if (can(req, P_SPO.display)) out.push(...await sponsorenAufgaben(db, heute()));

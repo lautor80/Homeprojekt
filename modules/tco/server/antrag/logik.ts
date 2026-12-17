@@ -9,6 +9,7 @@ import { adrnrZumToken, alsMitgliedMarkieren, schnupperFuerPerson } from '../sch
 import { angebotAnnehmen, angebotDaten, bankAusStamm } from './angebot.js';
 import { altKey, beginnFuer, kategorieVon, umstellungPlan, type LaufVertrag } from './plan.js';
 import { mailTippfehlerPruefen } from '../../../../server/src/lib/mailtippfehler.js';
+import { planAnlegen } from '../einarbeitung/logik.js';
 
 export { altKey, beginnFuer, kategorieVon, umstellungPlan, type Kategorie, type LaufVertrag } from './plan.js';
 
@@ -356,6 +357,8 @@ export async function uebernehmen(tx: Db, v: Verein, id: number, wer: string, o:
     for (const b of r.angelegt) benutzer.push({ name: b.name, username: b.username, hinweis: b.hinweis, startkennwort: b.startkennwort });
     for (const u of r.uebersprungen) benutzer.push({ name: m.name, username: '', hinweis: u, startkennwort: null });
   }
+  // Einarbeitungsplan (#811) für jedes neue Mitglied – bestehende Mitglieder (Vertragsänderung) bekommen keinen
+  for (const m of angelegt) if (!m.bestand && await planAnlegen(tx, m.adrnr, { automatisch: true })) hinweise.push(`${m.name}: Einarbeitungsplan angelegt.`);
   const ergebnis = { mitglieder: angelegt, mandat, benutzer: benutzer.map(({ startkennwort: _s, ...b }) => b), schnupper: schnupperer.map((x) => x.nummer), hinweise };
   await tx`update tco.mitgliedsantraege set status = 'UEBERNOMMEN', bearbeitet_am = now(), bearbeitet_von = ${wer}, ergebnis = ${tx.json(ergebnis as never)}
            where id = ${id}`;
