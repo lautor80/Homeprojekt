@@ -251,7 +251,7 @@ flowchart LR
 | homepage | 12 |
 | immich-routes | 3 |
 | index | 6 |
-| instandhaltung | 32 |
+| instandhaltung | 39 |
 | inventar | 10 |
 | jt | 31 |
 | jubilaeen | 14 |
