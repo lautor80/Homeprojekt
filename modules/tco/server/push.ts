@@ -19,6 +19,7 @@ export const PUSH = {
   umlauf: 'tco:VS_UMLAUF',
   umfrage: 'tco:UMFRAGE',
   verleih: 'tco:VERLEIH', verleihVerwalter: 'tco:VERLEIH_UEBERFAELLIG',
+  fundsachen: 'tco:FUNDSACHEN', fundMein: 'tco:FUND_MEIN',
   platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE', platzFrei: 'tco:PLATZ_FREI',
 } as const;
 
@@ -31,6 +32,8 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   // Platz buchen (platz/benachrichtigung.ts): ob überhaupt Push geht, legt der Verein je Anlass fest – hier schaltet jeder für sich ab
   // Umfragen (umfragen/versand.ts): Einladung und Erinnerung an die Eingeladenen selbst
   { id: PUSH.verleih, gruppe: 'Mein Bereich', text: 'Ausleihe: Rückgabe überfällig', recht: 'tco.verleih:edit' },
+  { id: PUSH.fundMein, gruppe: 'Mein Bereich', text: 'Fundsachen: mein „Gehört mir“ bestätigt oder abgelehnt', recht: 'tco.fundsachen:melden' },
+  { id: PUSH.fundsachen, gruppe: 'Clubhaus', text: 'Fundsachen: neuer Fund, „Gehört mir“, Frist abgelaufen', recht: 'tco.fundsachen:edit' },
   { id: PUSH.umfrage, gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', recht: 'tco.umfragemein:edit' },
   { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },

@@ -41,6 +41,7 @@ import { signaturRoutes } from './signatur-routes.js';
 import { beschlussQrRoutes } from './beschluss-qr-routes.js';
 import { abschliessen } from './beschluss-qr.js';
 import { umlaufRoutes } from './umlauf-routes.js';
+import { wahlRoutes } from './wahl-routes.js';
 import { ressortRoutes } from './ressort-routes.js';
 import { kapazitaetRoutes } from './kapazitaet-routes.js';
 import { umlaufCfgLesen, umlaufCfgSpeichern, umlaufZaehler } from './umlauf.js';
@@ -498,6 +499,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
   await signaturRoutes(app);
   await beschlussQrRoutes(app);
   await umlaufRoutes(app);
+  await wahlRoutes(app);
   await ressortRoutes(app);
   await kapazitaetRoutes(app);
 

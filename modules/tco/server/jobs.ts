@@ -765,6 +765,30 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.fundsachen.lauf',
+    text: 'Fundsachen: Frist und Fotos',
+    beschreibung: 'Meldet Funde, deren Aufbewahrungsfrist abgelaufen ist, einmal per Push an alle, die Fundsachen verwalten (sie stehen bis zum Abschluss im Arbeitsvorrat), '
+      + 'und löscht die Fotos abgeschlossener Funde nach der Fotofrist. Fristen: App Fundsachen → Einstellungen.',
+    bereich: 'Clubhaus → Fundsachen',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:40', wochentage: [] },
+    recht: 'tco.fundsachen:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Fundsachen verwalten'));
+      if (aus) return aus;
+      const { lauf } = await import('./fundsachen/logik.js');
+      const { pushAnRecht } = await import('../../../server/src/lib/push.js');
+      const { PUSH } = await import('./push.js');
+      const r = await (await db()).withChange(aenderung(ctx, 'FUND_LAUF'), (tx) => lauf(tx));
+      if (!r.abgelaufen.length && !r.fotosGeloescht) return nichts(ctx, 'Nichts fällig.');
+      for (const f of r.abgelaufen) ctx.log(`${f.nummer}: Aufbewahrungsfrist abgelaufen`);
+      if (r.abgelaufen.length) {
+        await pushAnRecht('tco.fundsachen:edit', PUSH.fundsachen, { titel: `${n(r.abgelaufen.length, 'Fundsache', 'Fundsachen')}: Frist abgelaufen`,
+          text: r.abgelaufen.map((f) => `${f.nummer} ${f.beschreibung}`).join(', ').slice(0, 200), pfad: '/tco/fundsachen' }).catch(() => 0);
+      }
+      return `${n(r.abgelaufen.length, 'Fund', 'Funde')} mit abgelaufener Frist, ${n(r.fotosGeloescht, 'Foto', 'Fotos')} gelöscht.`;
+    },
+  },
+  {
     id: 'tco.zahlung.pruefen',
     text: 'Online-Zahlungen prüfen',
     beschreibung: 'Fragt bei SumUp und PayPal den Stand aller Online-Zahlungen ab, die noch nicht abgeschlossen sind (z. B. weil der Käufer '

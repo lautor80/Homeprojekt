@@ -66,6 +66,8 @@ import { eingangRoutes, P_EING } from './eingang/routes.js';
 import { instandhaltungRoutes, P_IH } from './instandhaltung/routes.js';
 import { verleihRoutes } from './verleih/routes.js';
 import { P_VERLEIH } from './verleih/regeln.js';
+import { fundsachenRoutes } from './fundsachen/routes.js';
+import { P_FUND } from './fundsachen/regeln.js';
 import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
 import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
@@ -255,6 +257,7 @@ async function routes(app: FastifyInstance) {
   await eingangRoutes(app);
   await instandhaltungRoutes(app);
   await verleihRoutes(app);
+  await fundsachenRoutes(app);
   await zaehlerRoutes(app);
   await inventarRoutes(app);
   await schluesselRoutes(app);
@@ -338,6 +341,7 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Meine Aufgaben', id: P_VS.helfer,
       text: 'Helfer für Vorstandsaufgaben: in „Meine Aufgaben“ nur die eigenen Aufgaben sehen (Titel und freigegebene Kurzinfo des Themas, mit Helfern geteilte Anmerkungen), Status setzen (in Arbeit, erledigt), Anmerkungen schreiben und Dateien anhängen – nur das dem Benutzer zugeordnete Mitglied. Vorstandsmitglieder mit „Vorstandssitzungen ansehen“ nutzen die App ohne dieses Recht' },
     { area: 'Mein Bereich', app: 'Schaden melden', id: P_IH.melden, text: 'Schäden an der Anlage melden (mit Fotos, auch per QR-Code an der Anlage) und den Stand der eigenen Meldungen sehen' },
+    { area: 'Mein Bereich', app: 'Fundsachen', id: P_FUND.melden, text: 'Fundsachen des Vereins ansehen (ohne Ablageort), einen Fund mit Foto melden und „Gehört mir“ melden; nach der Bestätigung den Ablageort sehen und die Abholung vermerken' },
     { area: 'Mein Bereich', app: 'Mannschaftsmeldung', id: P_MM.melden, text: 'An der Mannschaftsmeldung teilnehmen: je Mannschaft (Altersklasse) fest, Ersatz oder nicht angeben – für sich und die eigene Familie, solange die Abfrage offen ist' },
     { area: 'Mein Bereich', app: 'Trainingsplan', id: P_TP.display, text: 'Freigegebene Trainingspläne des Jugendtrainings ansehen und als PDF herunterladen: Jahreskalender mit Schulferien, Feiertagen und Sonderterminen' },
     { area: 'Mein Bereich', app: 'Ausleihe', id: P_VERLEIH.edit, text: 'Vereinsgegenstände wie Ballmaschine und Leihschläger reservieren, per QR-Code ausleihen und zurückgeben (nur Benutzer, die einem aktiven Mitglied zugeordnet sind); eine Gebühr kommt nach der Rückgabe auf die Hallenrechnung' },
@@ -438,6 +442,7 @@ const tco: ServerModule = {
     { area: 'Clubhaus', app: 'Verzehrbuch', id: P_VZ.display, text: 'Verzehrbuch anzeigen: alle Positionen, Belege, Kennzahlen, Monatsabschluss-Vorschau' },
     { area: 'Clubhaus', app: 'Verzehrbuch', id: P_VZ.admin, text: 'Verzehr verwalten: Preisliste Speisen/Sonstiges und Gästepreise, Stornos, Monatsabschluss (Sammelabrechnungen), Belege bezahlen/stornieren, Einstellungen', requires: [P_VZ.display] },
 
+    { area: 'Clubhaus', app: 'Fundsachen verwalten', id: P_FUND.edit, text: 'Fundsachen verwalten: Ablageort und Melder sehen, Fall übernehmen, „Gehört mir“ bestätigen oder ablehnen, umlagern, Übergabe vermerken, nach der Frist spenden, entsorgen oder in den Vereinsbestand übernehmen, Ablageorte und Fristen pflegen; Push bei neuen Funden und „Gehört mir“', requires: [P_FUND.melden] },
     { area: 'Instandhaltung', app: 'Schadensmeldungen', id: P_IH.display, text: 'Alle Schadensmeldungen ansehen (mit Melder und Fotos); offene Meldungen im Arbeitsvorrat (Startseite)' },
     { area: 'Instandhaltung', app: 'Schadensmeldungen', id: P_IH.edit, text: 'Schadensmeldungen bearbeiten: Status, Zuständiger, Kommentare, Fotos, Kosten, Platz in der Platzbuchung sperren und freigeben, Formular in Paperless ablegen – wer dieses Recht über eine Rolle hat, kann als Zuständiger eingetragen werden', requires: [P_IH.display] },
     { area: 'Instandhaltung', app: 'Schadensmeldungen', id: P_IH.admin, text: 'Stammdaten der Instandhaltung pflegen: Orte („Wo?“), Kategorien, Matrix Kategorie × Ort, Zuständigkeiten je Benutzer, E-Mail Vorstand, Löschfrist der Fotos, QR-Codes drucken', requires: [P_IH.display] },
@@ -636,6 +641,9 @@ const tco: ServerModule = {
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
     { type: 'VERLEIH', text: 'Verleih an Mitglieder (Reservierung, Ausleihe, Rückgabe)', permission: 'tco.inventar:display' },
+    { type: 'FUND', text: 'Fundsache', permission: P_FUND.edit },
+    { type: 'FUND_ABLAGEORT', text: 'Ablageort (Fundsachen)', permission: P_FUND.edit },
+    { type: 'FUND_CFG', text: 'Einstellungen Fundsachen', permission: P_FUND.edit },
     { type: 'IH_ANLAGE', text: 'Anlage (Instandhaltung)', permission: P_IH.display },
     { type: 'IH_KATEGORIE', text: 'Kategorie (Instandhaltung)', permission: P_IH.display },
     { type: 'IH_CFG', text: 'Einstellungen Instandhaltung', permission: P_IH.display },
