@@ -295,5 +295,5 @@ flowchart LR
 | vorstand | 156 |
 | werte | 15 |
 | zaehler | 16 |
-| zahlung | 15 |
+| zahlung | 16 |
 | zuwendung | 18 |
