@@ -18,6 +18,7 @@ export const PUSH = {
   spielpartner: 'tco:SPIELPARTNER', aufsperren: 'tco:HALLE_AUFSPERREN',
   umlauf: 'tco:VS_UMLAUF',
   umfrage: 'tco:UMFRAGE',
+  verleih: 'tco:VERLEIH', verleihVerwalter: 'tco:VERLEIH_UEBERFAELLIG',
   platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE', platzFrei: 'tco:PLATZ_FREI',
 } as const;
 
@@ -29,6 +30,7 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.spielpartner, gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', recht: 'tco.spielpartner:edit' },
   // Platz buchen (platz/benachrichtigung.ts): ob überhaupt Push geht, legt der Verein je Anlass fest – hier schaltet jeder für sich ab
   // Umfragen (umfragen/versand.ts): Einladung und Erinnerung an die Eingeladenen selbst
+  { id: PUSH.verleih, gruppe: 'Mein Bereich', text: 'Ausleihe: Rückgabe überfällig', recht: 'tco.verleih:edit' },
   { id: PUSH.umfrage, gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', recht: 'tco.umfragemein:edit' },
   { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
@@ -36,6 +38,7 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.platzFrei, gruppe: 'Platz buchen', text: 'Vorgemerkte Zeit ist frei geworden', recht: 'tco.platzbuchung:edit' },
   // Umlaufbeschluss (vorstand/umlauf-versand.ts): an die abstimmenden Vorstandsmitglieder selbst (ohne Familie)
   { id: PUSH.umlauf, gruppe: 'Vorstand', text: 'Umlaufbeschluss: neue Abstimmung, Erinnerung am letzten Tag, Ergebnis', recht: 'tco.vorstand:display' },
+  { id: PUSH.verleihVerwalter, gruppe: 'Instandhaltung', text: 'Verleih: ausgeliehener Gegenstand nicht zurückgegeben', recht: 'tco.inventar:edit' },
   { id: PUSH.antrag, gruppe: 'Mitglieder', text: 'Neuer Mitgliedsantrag oder Vertragswechsel', recht: 'tco.antraege:display' },
   { id: PUSH.kuendigung, gruppe: 'Mitglieder', text: 'Kündigung eingereicht', recht: 'tco.mitglieder:edit' },
   { id: PUSH.aenderung, gruppe: 'Mitglieder', text: 'Beitragswechsel oder Jugendtraining eingereicht (Freigabe)', recht: 'tco.mitglieder:edit' },

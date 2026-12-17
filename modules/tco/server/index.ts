@@ -64,6 +64,8 @@ import { mailGesperrt, mailUnzustellbar } from './emailsperre.js';
 import { P_PROD, produkteRoutes } from './produkte/routes.js';
 import { eingangRoutes, P_EING } from './eingang/routes.js';
 import { instandhaltungRoutes, P_IH } from './instandhaltung/routes.js';
+import { verleihRoutes } from './verleih/routes.js';
+import { P_VERLEIH } from './verleih/regeln.js';
 import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
 import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
@@ -252,6 +254,7 @@ async function routes(app: FastifyInstance) {
   await uploadRoutes(app);
   await eingangRoutes(app);
   await instandhaltungRoutes(app);
+  await verleihRoutes(app);
   await zaehlerRoutes(app);
   await inventarRoutes(app);
   await schluesselRoutes(app);
@@ -337,6 +340,7 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Schaden melden', id: P_IH.melden, text: 'Schäden an der Anlage melden (mit Fotos, auch per QR-Code an der Anlage) und den Stand der eigenen Meldungen sehen' },
     { area: 'Mein Bereich', app: 'Mannschaftsmeldung', id: P_MM.melden, text: 'An der Mannschaftsmeldung teilnehmen: je Mannschaft (Altersklasse) fest, Ersatz oder nicht angeben – für sich und die eigene Familie, solange die Abfrage offen ist' },
     { area: 'Mein Bereich', app: 'Trainingsplan', id: P_TP.display, text: 'Freigegebene Trainingspläne des Jugendtrainings ansehen und als PDF herunterladen: Jahreskalender mit Schulferien, Feiertagen und Sonderterminen' },
+    { area: 'Mein Bereich', app: 'Ausleihe', id: P_VERLEIH.edit, text: 'Vereinsgegenstände wie Ballmaschine und Leihschläger reservieren, per QR-Code ausleihen und zurückgeben (nur Benutzer, die einem aktiven Mitglied zugeordnet sind); eine Gebühr kommt nach der Rückgabe auf die Hallenrechnung' },
     { area: 'Mein Bereich', app: 'Meine Gutscheine', id: P_GS.einloesen, text: 'Eigene Gutscheine und Zehnerkarten: Guthaben und Verbrauch sehen, einen Gutschein mit dem Code einlösen – verrechnet wird automatisch mit den Hallenbuchungen' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.nutzen, text: 'Spielpartner finden: Gesuche aufgeben und darauf zusagen, eigenes Spielerprofil mit Wochenzeiten, Spieler anfragen – Halle für Mitglieder und Hallennutzer, Freiplatz nur Mitglieder untereinander' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.verwalten, requires: [P_SP.nutzen], text: 'Verwaltung in „Spielpartner finden“: unpassende Gesuche anderer entfernen' },
@@ -631,6 +635,7 @@ const tco: ServerModule = {
     { type: 'KEIN_GLUECKWUNSCH', text: 'Mitglied möchte keinen Geburtstagsglückwunsch', permission: P_MG.display },
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
+    { type: 'VERLEIH', text: 'Verleih an Mitglieder (Reservierung, Ausleihe, Rückgabe)', permission: 'tco.inventar:display' },
     { type: 'IH_ANLAGE', text: 'Anlage (Instandhaltung)', permission: P_IH.display },
     { type: 'IH_KATEGORIE', text: 'Kategorie (Instandhaltung)', permission: P_IH.display },
     { type: 'IH_CFG', text: 'Einstellungen Instandhaltung', permission: P_IH.display },
