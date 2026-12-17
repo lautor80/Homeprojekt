@@ -1,5 +1,5 @@
 /**
- * Einarbeitungsplan für Neumitglieder (Issue #811, docs/tco/einarbeitung.md).
+ * Startplan für Neumitglieder (Issue #811, docs/tco/einarbeitung.md).
  *
  * Die Vorlage ist eine Checkliste (App Checklisten), jeder Plan ein Bezug dieser Checkliste mit der Adressnummer des
  * Neumitglieds (tco.cl_bezuege.adrnr). Abhaken, Historie und Fälligkeit kommen aus den Checklisten. Hier dazu:
@@ -88,7 +88,7 @@ export async function vorlageLesen(db: Db, checkliste: number | null): Promise<V
 export async function regelSpeichern(tx: Db, schritt: number, e: { regel: Regel; ressort_id: number | null; auto: Auto | null }) {
   const c = await cfgLesen(tx);
   const [s] = await tx`select checkliste_id from tco.cl_schritte where id = ${schritt}`;
-  if (!s || Number(s.checkliste_id) !== c.checkliste_id) throw new BusinessError('Der Schritt gehört nicht zur Vorlage des Einarbeitungsplans.', 404);
+  if (!s || Number(s.checkliste_id) !== c.checkliste_id) throw new BusinessError('Der Schritt gehört nicht zur Vorlage des Startplans.', 404);
   if (e.regel === 'RESSORT' && !e.ressort_id) throw new BusinessError('Bitte das Amt (Ressort) wählen.');
   await tx`insert into tco.ea_schritt (schritt_id, regel, ressort_id, auto) values (${schritt}, ${e.regel}, ${e.regel === 'RESSORT' ? e.ressort_id : null}, ${e.auto})
            on conflict (schritt_id) do update set regel = excluded.regel, ressort_id = excluded.ressort_id, auto = excluded.auto`;
@@ -369,7 +369,7 @@ export async function aufgaben(db: Db, benutzerId: string | null) {
   const plaene = (await planeLesen(db, { adrnrs })).filter((p) => !p.ausgetreten && p.fortschritt.erledigt < p.fortschritt.gesamt);
   return plaene.map((p) => ({
     key: `EA_PLAN:${p.id}`, bereich: 'Meine Aufgaben', icon: 'journey-arrive', state: (p.fortschritt.ueberfaellig ? 'Critical' : 'Information') as 'Critical' | 'Information',
-    titel: plaene.length > 1 || adrnrs[0] !== p.adrnr ? `Einarbeitungsplan ${p.name}` : 'Dein Einarbeitungsplan',
+    titel: plaene.length > 1 || adrnrs[0] !== p.adrnr ? `Start im Verein: ${p.name}` : 'Dein Start im Verein',
     text: `${p.fortschritt.erledigt} von ${p.fortschritt.gesamt} Schritten erledigt – mit Ansprechpartnern zu jedem Schritt.`,
     datum: p.start, pfad: '/tco/mein-einarbeitungsplan',
   }));

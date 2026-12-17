@@ -1,9 +1,9 @@
--- Einarbeitungsplan für Neumitglieder (Issue #811, 17.12.2026, docs/tco/einarbeitung.md).
+-- Startplan für Neumitglieder (Issue #811, 17.12.2026, docs/tco/einarbeitung.md).
 --
 -- Wiederverwendung der Checklisten: Die Vorlage ist eine normale Checkliste (App Checklisten), jedes Neumitglied ist ein
 -- Bezug dieser Checkliste (tco.cl_bezuege mit adrnr, Termin = Start des Plans). Abgehakt wird wie bei jeder Checkliste in
 -- tco.cl_erledigt (mit Zeitpunkt und Person = Historie). Fälligkeit je Schritt: „tage_vor“ negativ = Tage nach dem Start.
--- Die Bezüge der Neumitglieder erscheinen nicht in der App Checklisten, nur in der Einarbeitung.
+-- Die Bezüge der Neumitglieder erscheinen nicht in der App Checklisten, nur in „Ankommen im Verein“.
 --
 -- Je Schritt eine Regel für den Ansprechpartner statt einer festen Person (tco.ea_schritt) – die Person wird bei jedem
 -- Aufruf aus den aktuellen Daten ermittelt (Zuständigkeiten des Vorstands mit Vertretung, Gruppenrollen, Vereinskalender).
@@ -41,7 +41,7 @@ create table if not exists tco.ea_erinnerung (
   primary key (bezug_id, stufe)
 );
 
--- Vorlage „Einarbeitungsplan Neumitglieder“ mit den Beispielschritten aus dem Issue
+-- Vorlage „Ankommen im Verein (Vorlage)“ mit den Beispielschritten aus dem Issue
 do $$
 declare
   c int;
@@ -51,9 +51,9 @@ declare
 begin
   if exists (select 1 from tco.ea_cfg) then return; end if;
   insert into tco.cl_checklisten (titel, beschreibung, erstellt_von, geaendert_von)
-  values ('Einarbeitungsplan Neumitglieder',
-          'Vorlage für den Einarbeitungsplan (App Einarbeitung): Jedes neue Mitglied bekommt diese Schritte. Fälligkeit = Tage nach dem Start. '
-          || 'Ansprechpartner und automatisches Abhaken je Schritt stellt man unter Mitglieder → Einarbeitung → Vorlage ein.',
+  values ('Ankommen im Verein (Vorlage)',
+          'Vorlage für den Startplan (App Ankommen im Verein): Jedes neue Mitglied bekommt diese Schritte. Fälligkeit = Tage nach dem Start. '
+          || 'Ansprechpartner und automatisches Abhaken je Schritt stellt man unter Mitglieder → Ankommen im Verein → Vorlage ein.',
           'System', 'System') returning id into c;
   insert into tco.ea_cfg (id, checkliste_id) values (1, c);
   select id into allg from tco.vs_ressorts where aktiv and (name ilike '%vorsitz%' or name ilike '%präsid%' or name ilike '%mitglied%' or name ilike '%verwaltung%')

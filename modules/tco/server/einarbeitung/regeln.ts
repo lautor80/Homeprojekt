@@ -1,5 +1,5 @@
 /**
- * Einarbeitungsplan für Neumitglieder (Issue #811) – reine Regeln ohne Datenbank: Altersklasse, Ansprechpartner je
+ * Startplan für Neumitglieder (Issue #811) – reine Regeln ohne Datenbank: Altersklasse, Ansprechpartner je
  * Schritt, Erinnerungen und Hinweise für den Vorstand.
  */
 import { addTage } from '../format.js';

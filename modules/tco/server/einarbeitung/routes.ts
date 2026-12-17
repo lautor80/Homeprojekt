@@ -10,7 +10,7 @@ import {
 import { AUTO, erinnerungTage, P_EA, REGELN, type Auto, type Regel } from './regeln.js';
 
 /**
- * Einarbeitungsplan für Neumitglieder (Issue #811).
+ * Startplan für Neumitglieder (Issue #811).
  *  - Mitglied (tco.meinedaten:edit): GET /einarbeitung/mein, POST /einarbeitung/mein/:id/schritte/:schritt (eigener Plan, Eltern: Plan der Kinder)
  *  - Vorstand (tco.einarbeitung:display): GET /einarbeitung, GET /einarbeitung/plaene/:id
  *  - Pflege (tco.einarbeitung:edit): Plan anlegen/löschen, für andere abhaken, Vorlage, Regeln und Einstellungen
@@ -57,7 +57,7 @@ export async function einarbeitungRoutes(app: FastifyInstance) {
   app.post('/einarbeitung/plaene', pflege, async (req) => {
     const b = z.object({ adrnr: z.string().min(1).max(20), start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }).parse(req.body);
     const id = await change(req, (tx) => planAnlegen(tx, b.adrnr, { start: b.start ?? undefined }), { action: 'EINARBEITUNG_ANLEGEN', reason: b.adrnr });
-    return { id, text: id ? 'Einarbeitungsplan angelegt.' : 'Für dieses Mitglied gibt es schon einen Plan (oder keine Vorlage).' };
+    return { id, text: id ? 'Startplan angelegt.' : 'Für dieses Mitglied gibt es schon einen Plan (oder keine Vorlage).' };
   });
   app.delete('/einarbeitung/plaene/:id', pflege, async (req) => {
     const { id } = pId.parse(req.params);

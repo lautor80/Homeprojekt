@@ -1,5 +1,5 @@
 /**
- * Einarbeitungsplan für Neumitglieder (Issue #811): Ansprechpartner je Schritt nach Altersklasse, Mannschaft und
+ * Startplan für Neumitglieder (Issue #811): Ansprechpartner je Schritt nach Altersklasse, Mannschaft und
  * Amtswechsel (inkl. Vertretung), Organisator der Veranstaltung, Sicht des Mitglieds und der Eltern, automatisches
  * Abhaken, Vorlage in den Checklisten (ohne die Pläne), Erinnerungen.
  */
@@ -111,7 +111,7 @@ const schritt = async (titel: string) => Number((await sql`select s.id from tco.
 
 test('Plan anlegen: Vorlage aus der Migration, je Mitglied einer, Kandidaten', async () => {
   const d = ok(await admin('GET', `${M}/einarbeitung/vorlage`));
-  assert.equal(d.cfg.checkliste, 'Einarbeitungsplan Neumitglieder');
+  assert.equal(d.cfg.checkliste, 'Ankommen im Verein (Vorlage)');
   assert.equal(d.schritte.length, 7);
   assert.deepEqual(d.cfg.erinnerung_tage, [14, 42]);
   const k = ok(await admin('GET', `${M}/einarbeitung/kandidaten`));
@@ -193,7 +193,7 @@ test('Mitglied: eigener Plan, Eltern sehen den Plan des Kindes, fremde Pläne ge
   // Startseite: Eintrag unter „Meine Aufgaben“
   const start = ok(await eltern('GET', '/api/arbeitsvorrat'));
   const alle = (start.gruppen ?? start).flatMap((g: any) => g.aufgaben ?? []);
-  assert.ok(alle.some((a: any) => a.key === `EA_PLAN:${planKid}` && a.titel === 'Einarbeitungsplan Kai Eltern'), JSON.stringify(alle.map((a: any) => a.key)));
+  assert.ok(alle.some((a: any) => a.key === `EA_PLAN:${planKid}` && a.titel === 'Start im Verein: Kai Eltern'), JSON.stringify(alle.map((a: any) => a.key)));
   // Platzbuchung und Spielerprofil haken sich ab
   const [u] = await sql`select id from core.users where username = 'ea-nina'`;
   await sql`insert into tco.bookings (bid, datum, status, benutzer_id) values ('EA1', ${H}, '1', ${u.id})`;

@@ -724,6 +724,14 @@ export const QUELLEN: Quelle[] = [
     hinweis: 'Nur die Teilnahme. Antworten namentlicher Umfragen stehen in der App „Umfragen“; anonyme Antworten sind keiner Person zugeordnet.',
   },
   {
+    id: 'startplan', gruppe: G.stamm, titel: 'Startplan (Ankommen im Verein)', tabelle: 'tco.cl_bezuege', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
+    felder: [
+      { spalte: 'termin', titel: 'Gestartet am', art: 'datum' },
+      { spalte: 'erledigt', titel: 'Erledigte Schritte', sql: "(select count(*)::text from tco.cl_erledigt x where x.bezug_id = t.id)" },
+    ],
+    hinweis: 'Checkliste für die ersten Wochen als neues Mitglied; abgehakte Schritte mit Zeitpunkt stehen im Plan (Mitglieder → Ankommen im Verein).',
+  },
+  {
     id: 'mailprotokoll', gruppe: G.komm, titel: 'E-Mail-Versandprotokoll', tabelle: 'core.mail_protokoll', bezug: 'an', art: 'email',
     bedingung: 'lower(btrim(t.an)) = any({ids})', sortierung: 't.zeit', nurVerwaltung: true,
     hinweis: 'Zugeordnet über die E-Mail-Adresse im Mitgliedsstammsatz. Nutzen mehrere Personen dieselbe Adresse (Familie), stehen hier auch deren E-Mails – vor der Herausgabe sichten.',

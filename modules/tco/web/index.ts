@@ -212,12 +212,12 @@ const kpiMeineAufgaben = async (): Promise<TileKpi> => {
   const n = d.schritte.filter((s) => s.status === 'OFFEN' || s.status === 'IN_ARBEIT').length;
   return anzahl(n, 'offene Aufgabe', 'offene Aufgaben', offenState(n));
 };
-// Einarbeitung: Neumitglieder mit offenem Plan, davon mit Hinweis (nach Wochen nichts erledigt, nie gebucht)
-const kpiEinarbeitung = async (): Promise<TileKpi> => {
+// Ankommen im Verein: Neumitglieder mit offenem Plan, davon mit Hinweis (nach Wochen nichts erledigt, nie gebucht)
+const kpiAnkommen = async (): Promise<TileKpi> => {
   const d = await api.get<{ plaene: { ausgetreten: boolean; hinweise: string[]; fortschritt: { erledigt: number; gesamt: number } }[] }>(`${TCO}/einarbeitung`);
   const offen = d.plaene.filter((p) => !p.ausgetreten && p.fortschritt.erledigt < p.fortschritt.gesamt);
   const still = offen.filter((p) => p.hinweise.length).length;
-  return still ? anzahl(still, 'ohne Fortschritt', 'ohne Fortschritt', 'Critical') : anzahl(offen.length, 'in Einarbeitung', 'in Einarbeitung', 'None');
+  return still ? anzahl(still, 'ohne Fortschritt', 'ohne Fortschritt', 'Critical') : anzahl(offen.length, 'kommt an', 'kommen an', 'None');
 };
 // Meine Gutscheine: eingelöste Gutscheine mit Restguthaben, die noch nicht abgelaufen sind
 const kpiMeineGutscheine = async (): Promise<TileKpi> => {
@@ -415,8 +415,8 @@ const mod: WebModule = {
             // Beiträge für Homepage (WordPress), später Facebook und Instagram – mit Bildrechte-Prüfung und Freigabe im Vier-Augen-Prinzip
             { text: 'Veröffentlichen', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
             { text: 'Mitgliedsanträge', icon: 'personnel-view', path: '/tco/mitgliedsantraege', permission: 'tco.antraege:display' },
-            // Einarbeitungsplan der Neumitglieder (#811): Fortschritt, Ansprechpartner je Schritt, Vorlage und Regeln
-            { text: 'Einarbeitung', icon: 'journey-arrive', path: '/tco/einarbeitung', permission: 'tco.einarbeitung:display' },
+            // Startplan der Neumitglieder (#811): Fortschritt, Ansprechpartner je Schritt, Vorlage und Regeln
+            { text: 'Ankommen im Verein', icon: 'journey-arrive', path: '/tco/einarbeitung', permission: 'tco.einarbeitung:display' },
             // Zugänge (#232, N3): Registrierungen von Mitgliedern und Hallennutzern, Zuordnung, EP3-Abgleich an einer Stelle
             { text: 'Zugänge', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin' },
             { text: 'Mitgliedsbeiträge', icon: 'money-bills', path: '/tco/beitraege', permission: 'tco.beitraege:display' },
@@ -656,7 +656,7 @@ const mod: WebModule = {
     { text: 'Umfragen', subtitle: 'Mitglieder oder Gruppen befragen, auf Wunsch anonym – Ergebnis als Diagramm', icon: 'horizontal-bar-chart', path: '/tco/umfragen', permission: 'tco.umfragen:display' },
     { text: 'Veröffentlichen', subtitle: 'Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
     { text: 'Mitgliedsanträge', subtitle: 'Aufnahmeanträge prüfen und übernehmen, Vertragsangebote', icon: 'personnel-view', path: '/tco/mitgliedsantraege', permission: 'tco.antraege:display', kpi: kpiAntraege },
-    { text: 'Einarbeitung', subtitle: 'Neumitglieder: Fortschritt im Einarbeitungsplan, Ansprechpartner, Vorlage', icon: 'journey-arrive', path: '/tco/einarbeitung', permission: 'tco.einarbeitung:display', kpi: kpiEinarbeitung },
+    { text: 'Ankommen im Verein', subtitle: 'Neumitglieder: Fortschritt im Startplan, Ansprechpartner, Vorlage', icon: 'journey-arrive', path: '/tco/einarbeitung', permission: 'tco.einarbeitung:display', kpi: kpiAnkommen },
     { text: 'Zugänge', subtitle: 'Registrierungen freigeben, Benutzer zuordnen, EP3-Kunden abgleichen', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin', kpi: kpiZugaenge },
     { text: 'Mitgliedsbeiträge', subtitle: 'Beitragsarten und Beträge je Zeitraum', icon: 'money-bills', path: '/tco/beitraege', permission: 'tco.beitraege:display' },
     { text: 'Mitglieder-Analyse', subtitle: 'Altersstruktur, Ein-/Austritte, Beiträge, Varianten', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },

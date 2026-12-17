@@ -16,7 +16,7 @@ import { dat } from '../util';
 import { EA, Fortschrittsbalken, PlanAnsicht, zeitpunkt, type Plan } from './PlanAnsicht';
 
 /**
- * App „Einarbeitung“ (Mitglieder → Einarbeitung, Issue #811): Übersicht der Neumitglieder mit Fortschritt und Hinweisen,
+ * App „Ankommen im Verein“ (Mitglieder → Ankommen im Verein, Issue #811): Übersicht der Neumitglieder mit Fortschritt und Hinweisen,
  * Plan je Neumitglied (abhaken, löschen), Vorlage mit Ansprechpartner-Regeln und Einstellungen. Die Schritte selbst
  * pflegt man in der App Checklisten (die Vorlage ist eine normale Checkliste).
  */
@@ -51,7 +51,7 @@ export function Einarbeitung() {
     { Header: 'Zuletzt erledigt', accessor: 'letzte', Cell: (c: Cell) => (plan(c).letzte ? zeitpunkt(plan(c).letzte!) : '–'), width: 160 },
   ];
   return (
-    <AppPage title="Einarbeitung" subtitle="Einarbeitungspläne der Neumitglieder: Fortschritt, Ansprechpartner je Schritt, Vorlage und Regeln."
+    <AppPage title="Ankommen im Verein" subtitle="Startpläne der Neumitglieder: Fortschritt, Ansprechpartner je Schritt, Vorlage und Regeln."
              actions={d?.pflege && reiter === 'plaene' ? <Button icon="add" design="Emphasized" onClick={() => setNeu(true)}>Plan anlegen</Button> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <TabContainer onTabSelect={(e) => setReiter((e.detail.tab as HTMLElement).dataset.key ?? 'plaene')}>
@@ -65,7 +65,7 @@ export function Einarbeitung() {
             <Switch checked={alle} accessibleName="auch erledigte und ausgetretene zeigen" onChange={(e) => setAlle(e.target.checked)} />
             <Label>auch erledigte Pläne und ausgetretene Mitglieder zeigen</Label>
           </div>
-          <ResponsiveTable columns={spalten} data={liste} visibleRows={Math.min(Math.max(liste.length, 1), 15)} noDataText="Keine offenen Einarbeitungspläne"
+          <ResponsiveTable columns={spalten} data={liste} visibleRows={Math.min(Math.max(liste.length, 1), 15)} noDataText="Keine offenen Startpläne"
                            onRowClick={(e) => setOffen((e.detail.row.original as Plan).id)} />
         </>
       )}
@@ -88,7 +88,7 @@ function PlanDialog({ id, pflege, onClose }: { id: number; pflege: boolean; onCl
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return createPortal(
-    <Dialog open headerText={p ? `Einarbeitungsplan ${p.name}` : 'Einarbeitungsplan'} onClose={() => onClose(geaendert)} style={{ width: DIALOG_BREITE.L }}
+    <Dialog open headerText={p ? `Start im Verein: ${p.name}` : 'Startplan'} onClose={() => onClose(geaendert)} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste startContent={pflege && p ? <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Plan löschen</Button> : undefined}
                                 endContent={<Button onClick={() => onClose(geaendert)}>Schließen</Button>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
@@ -121,7 +121,7 @@ function AnlegenDialog({ onClose }: { onClose: (id: number | null) => void }) {
     catch (e) { setError((e as Error).message); }
   };
   return createPortal(
-    <Dialog open headerText="Einarbeitungsplan anlegen" onClose={() => onClose(null)} style={{ width: DIALOG_BREITE.M }}
+    <Dialog open headerText="Startplan anlegen" onClose={() => onClose(null)} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!adrnr} onClick={anlegen}>Anlegen</Button><Button onClick={() => onClose(null)}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}

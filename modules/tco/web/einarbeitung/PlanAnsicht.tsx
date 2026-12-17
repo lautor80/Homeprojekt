@@ -2,8 +2,8 @@ import { Button, CheckBox, Icon, ObjectStatus, ProgressIndicator, Text } from '@
 import { dat } from '../util';
 
 /**
- * Einarbeitungsplan (Issue #811): Schritte eines Plans mit Stand, Fälligkeit, Historie und Ansprechpartnern (E-Mail,
- * WhatsApp). Gemeinsam für „Mein Einarbeitungsplan“ (Mitglied, Eltern) und die Übersicht des Vorstands.
+ * Startplan (Issue #811): Schritte eines Plans mit Stand, Fälligkeit, Historie und Ansprechpartnern (E-Mail,
+ * WhatsApp). Gemeinsam für „Dein Start im Verein“ (Mitglied, Eltern) und die Übersicht des Vorstands.
  */
 export const EA = '/api/m/tco/einarbeitung';
 

@@ -34,7 +34,7 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.spielpartner, gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', recht: 'tco.spielpartner:edit' },
   // Platz buchen (platz/benachrichtigung.ts): ob überhaupt Push geht, legt der Verein je Anlass fest – hier schaltet jeder für sich ab
   // Umfragen (umfragen/versand.ts): Einladung und Erinnerung an die Eingeladenen selbst
-  { id: PUSH.einarbeitung, gruppe: 'Mein Bereich', text: 'Einarbeitungsplan: Erinnerung an offene Schritte (auch für die eigenen Kinder)', recht: 'tco.meinedaten:edit' },
+  { id: PUSH.einarbeitung, gruppe: 'Mein Bereich', text: 'Startplan: Erinnerung an offene Schritte (auch für die eigenen Kinder)', recht: 'tco.meinedaten:edit' },
   { id: PUSH.ideeMein, gruppe: 'Mein Bereich', text: 'Ideenbox: Antwort oder neuer Stand meiner Idee', recht: 'tco.ideen:edit' },
   { id: PUSH.verleih, gruppe: 'Mein Bereich', text: 'Ausleihe: Rückgabe überfällig', recht: 'tco.verleih:edit' },
   { id: PUSH.fundMein, gruppe: 'Mein Bereich', text: 'Fundsachen: mein „Gehört mir“ bestätigt oder abgelehnt', recht: 'tco.fundsachen:melden' },

@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 50
 apps: /tco/mitgliedsantraege, /tco/zugaenge
 fuer: Kassenwart, Vorstand
-stand: 2026-12-15
+stand: 2026-12-17
 ---
 Neue Mitglieder stellen ihren Antrag online. In den **Mitgliedsanträgen** prüfst du die Anträge und übernimmst sie mit einem Klick in den Mitgliederstamm – mit Verträgen, SEPA-Mandat und Portalzugang. Mit einem **Vertragsangebot** bereitest du einen Antrag selbst vor, etwa nach dem Schnuppertraining. Unter **Zugänge** gibst du Registrierungen fürs Portal frei, ordnest Benutzer zu und gleichst die Kunden des Buchungssystems ab.
 
@@ -104,7 +104,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** wie oben unter „Antrag übernehmen“ (**Übernehmen…** → Dialog **Antrag … übernehmen** → **Übernehmen**).
 - **Wer darf:** Kassenwart bzw. Mitgliederverwaltung (Recht *Mitgliedsanträge bearbeiten*).
-- **Danach:** Mitglied(er), Verträge, SEPA-Mandat und Portalzugang sind angelegt; der Antrag gilt als erledigt. Mit E-Mail bekommt die Person Aufnahmebestätigung und Kennwort-Link, sonst zeigt das Portal die Startkennwörter einmalig. Mit Haken öffnet sich der Dialog **Mitgliederinformation drucken**: **Öffnen** je Person zeigt das PDF, **Fertig** schließt. Die Beiträge erscheinen ab dem nächsten Beitragslauf.
+- **Danach:** Mitglied(er), Verträge, SEPA-Mandat und Portalzugang sind angelegt; der Antrag gilt als erledigt. Mit E-Mail bekommt die Person Aufnahmebestätigung und Kennwort-Link, sonst zeigt das Portal die Startkennwörter einmalig. Mit Haken öffnet sich der Dialog **Mitgliederinformation drucken**: **Öffnen** je Person zeigt das PDF, **Fertig** schließt. Die Beiträge erscheinen ab dem nächsten Beitragslauf. Jedes neue Mitglied bekommt automatisch einen [Startplan](kapitel:tco-ankommen) (nicht bei reinen Vertragsänderungen).
 
 ### Antrag ablehnen
 

@@ -3,7 +3,7 @@ titel: Startseite, Menü und Suche
 teil: 1
 reihenfolge: 20
 fuer: alle
-stand: 2026-12-16
+stand: 2026-12-17
 ---
 Nach der Anmeldung landest du auf der Startseite. Von hier aus erreichst du alle Apps, die du nutzen darfst. Was du siehst, hängt von deinen Aufgaben im Verein ab: Ein Mitglied sieht andere Kacheln als der Kassenwart.
 
@@ -14,7 +14,7 @@ Nach der Anmeldung landest du auf der Startseite. Von hier aus erreichst du alle
 ![Oben auf der Startseite: Begrüßung mit Datum und das Band „Erklärvideos und Anleitungen“](bilder/startseite-begruessung.png)
 
 - **Hallo und dein Vorname** stehen oben.
-- Darunter steht der **Arbeitsvorrat**, wenn es für dich etwas zu tun gibt, zum Beispiel einen neuen Mitgliedsantrag oder eine offene Schadensmeldung. Die Einträge sind nach Zuständigkeit gruppiert. Der Pfeil rechts springt direkt in die passende App. Mitglieder ohne Aufgaben im Verein sehen keinen Arbeitsvorrat.
+- Darunter steht der **Arbeitsvorrat**, wenn es für dich etwas zu tun gibt, zum Beispiel einen neuen Mitgliedsantrag oder eine offene Schadensmeldung. Die Einträge sind nach Zuständigkeit gruppiert. Der Pfeil rechts springt direkt in die passende App. Mitglieder ohne Aufgaben im Verein sehen keinen Arbeitsvorrat. Neue Mitglieder finden hier unter **Meine Aufgaben** ihren Startplan, Eltern auch den ihrer Kinder (siehe [Startplan](kapitel:tco-ankommen)).
 - Das Band **Erklärvideos und Anleitungen** führt zur Hilfe.
 - Darüber stehen deine **Favoriten**, sobald es welche gibt.
 - Darunter folgen die **Kacheln**, nach Bereichen geordnet: Mein Bereich, Mitglieder, Sport, Jugend, Tennishalle und so weiter. Manche Kacheln zeigen eine Kennzahl, etwa die Zahl offener Rechnungen.

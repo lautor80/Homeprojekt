@@ -464,11 +464,11 @@ export const TCO_JOBS: JobDef[] = [
   },
   {
     id: 'tco.einarbeitung.erinnerung',
-    text: 'Einarbeitungsplan: automatisch abhaken und erinnern',
-    beschreibung: 'Hakt in den Einarbeitungsplänen der Neumitglieder erfüllte Schritte ab (Portalzugang, Spielerprofil, erste Platzbuchung, '
+    text: 'Startplan: automatisch abhaken und erinnern',
+    beschreibung: 'Hakt in den Startplänen der Neumitglieder erfüllte Schritte ab (Portalzugang, Spielerprofil, erste Platzbuchung, '
       + 'Teilnahme an einer Veranstaltung) und erinnert nach den eingestellten Tagen (Standard 14 und 42 Tage nach dem Start) freundlich an offene '
       + 'Schritte – per E-Mail und Push an das Mitglied, bei Jugendlichen auch an die Eltern. Je Plan und Stufe höchstens eine Erinnerung.',
-    bereich: 'Mitglieder → Einarbeitung',
+    bereich: 'Mitglieder → Ankommen im Verein',
     standardPlan: { art: 'taeglich', uhrzeit: '17:30', wochentage: [] },
     recht: 'tco.einarbeitung:edit',
     ausfuehren: async (ctx) => {

@@ -207,7 +207,7 @@ export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute(
            coalesce(e.titel, nullif(b.bezeichnung, ''), 'Termin') as titel,
            coalesce((e.beginn at time zone 'Europe/Berlin')::date, b.termin) as termin, e.ort, coalesce(e.abgesagt, false) as abgesagt
     from tco.cl_bezuege b left join tco.kal_events e on e.id = b.event_id
-    where b.checkliste_id = any(${cids}) and b.adrnr is null order by 5, b.id`; // Pläne der Neumitglieder (#811) stehen in der Einarbeitung
+    where b.checkliste_id = any(${cids}) and b.adrnr is null order by 5, b.id`; // Pläne der Neumitglieder (#811) stehen in „Ankommen im Verein“
   const bids = bezuege.map((b) => b.id);
   const erledigt = bids.length ? await db<{ bezug_id: number; schritt_id: number; erledigt_am: string; erledigt_von: string | null; notiz: string | null }[]>`
     select bezug_id, schritt_id, erledigt_am, erledigt_von, notiz from tco.cl_erledigt where bezug_id = any(${bids})` : [];
@@ -322,7 +322,7 @@ export async function einstellungenSpeichern(tx: Db, id: number, e: { aufgaben_t
 
 export async function checklisteLoeschen(tx: Db, id: number) {
   const [ea] = await tx`select 1 from tco.ea_cfg where checkliste_id = ${id}`;
-  if (ea) throw new BusinessError('Diese Checkliste ist die Vorlage des Einarbeitungsplans für Neumitglieder – bitte zuerst unter Mitglieder → Einarbeitung eine andere Vorlage wählen.');
+  if (ea) throw new BusinessError('Diese Checkliste ist die Vorlage des Startplans für Neumitglieder – bitte zuerst unter Mitglieder → Ankommen im Verein eine andere Vorlage wählen.');
   const r = await tx`delete from tco.cl_checklisten where id = ${id} returning id`;
   if (!r.length) throw new BusinessError('Checkliste nicht gefunden.', 404);
 }

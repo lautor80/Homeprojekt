@@ -6,7 +6,7 @@ import { dat } from '../util';
 import { EA, Fortschrittsbalken, PlanAnsicht, type Plan } from './PlanAnsicht';
 
 /**
- * Mein Einarbeitungsplan (Issue #811): der eigene Plan als neues Mitglied und – für Eltern – der Plan der eigenen Kinder.
+ * Dein Start im Verein (Issue #811): der eigene Plan als neues Mitglied und – für Eltern – der Plan der eigenen Kinder.
  * Erreichbar über den Eintrag auf der Startseite (Meine Aufgaben); kein eigener Menüpunkt, weil nur Neumitglieder einen Plan haben.
  */
 export function MeinEinarbeitungsplan() {
@@ -21,10 +21,10 @@ export function MeinEinarbeitungsplan() {
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <AppPage title="Mein Einarbeitungsplan" subtitle="Deine ersten Wochen im Verein: Schritt für Schritt, mit Ansprechpartner zu jedem Schritt.">
+    <AppPage title="Dein Start im Verein" subtitle="Deine ersten Wochen im Verein: Schritt für Schritt, mit Ansprechpartner zu jedem Schritt.">
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {!plaene ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : plaene.length === 0 ? (
-        <Text className="portal-muted">Für dich gibt es keinen Einarbeitungsplan. Den bekommen neue Mitglieder automatisch bei der Aufnahme.</Text>
+        <Text className="portal-muted">Für dich gibt es keinen Startplan. Den bekommen neue Mitglieder automatisch bei der Aufnahme.</Text>
       ) : plaene.map((p) => (
         <section key={p.id} style={{ marginBottom: '1.5rem' }}>
           <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.5rem' }}>

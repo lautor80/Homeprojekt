@@ -1,5 +1,5 @@
 /**
- * Einarbeitungsplan (Issue #811): freundliche Erinnerung an offene Schritte nach den eingestellten Tagen (Standard 14 und
+ * Startplan (Issue #811): freundliche Erinnerung an offene Schritte nach den eingestellten Tagen (Standard 14 und
  * 42 Tage nach dem Start). Je Plan und Stufe höchstens eine Erinnerung (tco.ea_erinnerung); eine verpasste ältere Stufe
  * wird nicht nachgeholt. Empfänger: das Mitglied, bei Jugendlichen zusätzlich die Erwachsenen der Familie. Dazu Push an
  * deren Portalzugänge (abschaltbar je Benutzer).
@@ -31,7 +31,7 @@ export async function empfaenger(db: Db, adrnr: string, jugend: boolean, jugendB
 export async function erinnerungLauf(von: string, log: Log, stichtag = heute()): Promise<{ gesendet: number; abgehakt: number; hinweise: string[] }> {
   const c = await cfgLesen(DB);
   const hinweise: string[] = [];
-  if (!c.checkliste_id) return { gesendet: 0, abgehakt: 0, hinweise: ['Keine Vorlage für den Einarbeitungsplan eingestellt.'] };
+  if (!c.checkliste_id) return { gesendet: 0, abgehakt: 0, hinweise: ['Keine Vorlage für den Startplan eingestellt.'] };
   const abgehakt = await autoAbhaken(DB);
   if (!c.erinnerung_tage.length) return { gesendet: 0, abgehakt, hinweise };
   const plaene = (await planeLesen(DB, { stichtag })).filter((p) => !p.ausgetreten && p.fortschritt.erledigt < p.fortschritt.gesamt);
@@ -64,18 +64,18 @@ export async function erinnerungLauf(von: string, log: Log, stichtag = heute()):
             Name: p.name, Vorname: p.name.split(' ')[0], Erledigt: String(p.fortschritt.erledigt), Gesamt: String(p.fortschritt.gesamt),
             Offen: liste, Link: portal ? `${portal}/tco/mein-einarbeitungsplan` : '',
           });
-          const r = await mailSenden(v, { modus: 'senden', anwendung: 'Einarbeitung', objekt: `EA_PLAN:${p.id}`, an: email, betreff: t.betreff, text: t.text, benutzer: von, anhaenge: [], persoenlich: false });
+          const r = await mailSenden(v, { modus: 'senden', anwendung: 'Ankommen im Verein', objekt: `EA_PLAN:${p.id}`, an: email, betreff: t.betreff, text: t.text, benutzer: von, anhaenge: [], persoenlich: false });
           if (r.status === 'gesendet') an.push(email);
           else hinweise.push(`${p.name} (${email}): ${r.fehler || r.hinweis || r.status}`);
         } catch (e) {
           hinweise.push(`${p.name} (${email}): ${(e as Error).message}`);
-          log.warn({ plan: p.id, err: (e as Error).message }, 'Einarbeitung: Erinnerung nicht gesendet');
+          log.warn({ plan: p.id, err: (e as Error).message }, 'Ankommen im Verein: Erinnerung nicht gesendet');
         }
       }
     }
     const benutzer = (await DB`select benutzer_id::text as id from tco.mitglied_benutzer where adrnr = any(${adrnrs})`).map((r) => r.id as string);
     pushStill(() => pushAnBenutzer(benutzer, PUSH.einarbeitung, {
-      titel: 'Einarbeitungsplan', text: `${p.name}: ${offen.length} Schritt${offen.length === 1 ? '' : 'e'} noch offen – schau mal rein.`, pfad: '/tco/mein-einarbeitungsplan',
+      titel: 'Startplan', text: `${p.name}: ${offen.length} Schritt${offen.length === 1 ? '' : 'e'} noch offen – schau mal rein.`, pfad: '/tco/mein-einarbeitungsplan',
     }));
     if (!an.length && !benutzer.length) hinweise.push(`${p.name}: weder E-Mail-Adresse noch Portalzugang – keine Erinnerung möglich.`);
     await DB`insert into tco.ea_erinnerung (bezug_id, stufe, an) values (${p.id}, ${stufe}, ${an.join(', ') || null}) on conflict do nothing`;

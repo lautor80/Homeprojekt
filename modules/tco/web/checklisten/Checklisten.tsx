@@ -126,7 +126,7 @@ export function Checklisten() {
   const [busy, setBusy] = useState(false);
   const [offen, setOffen] = useState<number | null>(null);
   const [bezugId, setBezugId] = useState<number | null>(null);
-  // ?suche=… vorbelegt (z. B. Absprung aus der Einarbeitung zur Vorlage)
+  // ?suche=… vorbelegt (z. B. Absprung aus „Ankommen im Verein“ zur Vorlage)
   const [params] = useSearchParams();
   const [filter, setFilter] = useState({ suche: params.get('suche') ?? '', schritte: true, nurOffen: false });
   const [imp, setImp] = useState<{ text: string; antwort: ImportAntwort | null } | null>(null);

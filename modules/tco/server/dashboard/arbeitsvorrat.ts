@@ -104,7 +104,7 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
     const [ich] = req.user?.id ? await db`select adrnr from tco.mitglied_benutzer where benutzer_id = ${req.user.id}` : [];
     out.push(...await umlaufAufgaben(db, { adrnr: (ich?.adrnr as string) ?? null, pflege: can(req, P_VS.edit), heute: heute() }));
   }
-  // Einarbeitungsplan (#811): eigener offener Plan bzw. der der eigenen Kinder; für den Vorstand Neumitglieder, die nach Wochen nichts erledigt bzw. nie gebucht haben
+  // Startplan (#811): eigener offener Plan bzw. der der eigenen Kinder; für den Vorstand Neumitglieder, die nach Wochen nichts erledigt bzw. nie gebucht haben
   if (req.user?.id && !req.user.apiKey && can(req, P_EA.mein)) out.push(...await einarbeitungAufgaben(db, req.user.id));
   if (can(req, P_EA.display)) {
     const still = (await einarbeitungPlaene(db)).filter((p) => !p.ausgetreten && p.hinweise.length);
