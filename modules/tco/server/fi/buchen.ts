@@ -4,6 +4,7 @@ import { dat, runden } from '../format.js';
 import { laufPositionen, laufVerbucht, laufZuruecksetzen } from '../soll/logik.js';
 import { rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { periodenPruefen } from './perioden.js';
+import { zahlerIban } from './zahler.js';
 import { RECHNUNGS_KONTEN, gutscheinKonten } from './daten.js';
 import { bestellungBezahlt, bestellungOffen } from '../gutschein/bestellung.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
@@ -34,6 +35,8 @@ export interface Umsatz {
   laufid?: string | null;
   /** Rücklastschrift einer Hallen-Lastschrift (Lauf und End-to-End-Referenz): Positionen kommen aus dem Lauf */
   rueck?: { laufid: string; e2e: string } | null;
+  /** IBAN des Zahlungsbeteiligten aus der Bankdatei (#813) – an der Kopfzeile gespeichert, nur gültige IBANs */
+  zahlerIban?: string | null;
 }
 
 export interface Gebucht { internenr: string; belnr: string; rechnungen: string[]; belege: number[]; laufid: string | null; rueck: string[] }
@@ -175,7 +178,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
     const zeilen: Record<string, unknown>[] = [{
       internenr, konto: u.konto, posnr: 0, jahr, monat, datum: u.datum, text: kurz(u.text.trim()),
       betrag: Math.abs(runden(u.betrag)), soll: u.betrag > 0 ? Math.abs(runden(u.betrag)) : 0, haben: u.betrag < 0 ? Math.abs(runden(u.betrag)) : 0,
-      belnr, gkonto: haupt.gkonto, erfasst_von: benutzer,
+      belnr, gkonto: haupt.gkonto, erfasst_von: benutzer, zahler_iban: zahlerIban(u.zahlerIban),
     }];
     const posnr = new Map<string, number>();
     for (const p of u.positionen) {
@@ -184,10 +187,10 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
       const b = Math.abs(runden(p.betrag));
       zeilen.push({
         internenr, konto: p.gkonto, posnr: n, jahr, monat, datum: u.datum, text: kurz((p.text || u.text).trim()),
-        betrag: b, soll: p.betrag < 0 ? b : 0, haben: p.betrag > 0 ? b : 0, belnr, gkonto: u.konto, erfasst_von: benutzer,
+        betrag: b, soll: p.betrag < 0 ? b : 0, haben: p.betrag > 0 ? b : 0, belnr, gkonto: u.konto, erfasst_von: benutzer, zahler_iban: null,
       });
     }
-    await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'erfasst_von')}`;
+    await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'erfasst_von', 'zahler_iban')}`;
 
     const rechnungen: string[] = [];
     const rgBelege: number[] = [];

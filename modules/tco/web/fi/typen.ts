@@ -39,6 +39,11 @@ export interface BankUmsatz {
   laufid: string | null;
   /** Rücklastschrift einer Hallen-Lastschrift: Positionen kommen beim Buchen aus dem Lauf */
   rueck: Rueck | null;
+  /** IBAN des Zahlungsbeteiligten (ohne Bankdaten-Recht maskiert) – wird an der Buchung gespeichert */
+  zahlerIban: string | null;
+  /** über die IBAN erkannter Zahler mit seinen offenen Posten */
+  zahler: { adrnr: string; name: string } | null;
+  zahlerText: string | null;
 }
 export interface Rueck { laufid: string; e2e: string; rechnungen: string[]; gebuehr: number; aufRechnung: number }
 export interface OffenerLauf { laufid: string; sollper: string; faellig: string | null; summe: number; anzahl: number; konto: string; text: string }

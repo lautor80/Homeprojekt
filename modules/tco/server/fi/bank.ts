@@ -8,7 +8,8 @@ import { laufZuZahlung, offeneLaeufe, type OffenerLauf } from '../soll/logik.js'
 import { abgleichen, namensTeile, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
 import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
-import { kontierungsVorschlag } from './vorbelegung.js';
+import { kontierungsVorschlag, vorbelegung } from './vorbelegung.js';
+import { offenePostenLesen, postenZumBetrag, zahlerIban, zahlerLesen, zahlerText } from './zahler.js';
 import { betragLesen as betrag } from '../../../../server/src/zahlen.js';
 
 /** Bankimport (BANK_FILE_READ, BANK_MATCH_EXISTING, BANK_PROPOSE_ACCOUNTS, BANK_PROPOSE_DOCS) */
@@ -33,6 +34,12 @@ export interface BankUmsatz {
   laufid: string | null;       // Sollstellung (Sammelgutschrift)
   /** Rücklastschrift einer Hallen-Lastschrift: Positionen kommen beim Buchen aus dem Lauf */
   rueck: { laufid: string; e2e: string; rechnungen: string[]; gebuehr: number; aufRechnung: number } | null;
+  /** IBAN des Zahlungsbeteiligten (normalisiert, nur gültige) – wird an der Buchung gespeichert (#813) */
+  zahlerIban: string | null;
+  /** über die IBAN erkannter Zahler (Mitglied bzw. Hallennutzer) */
+  zahler: { adrnr: string; name: string } | null;
+  /** Hinweis zum erkannten Zahler mit seinen offenen Posten */
+  zahlerText: string | null;
 }
 
 export interface BankDatei {
@@ -110,7 +117,7 @@ export function bankDateiLesen(buf: Buffer) {
     throw new BusinessError(`Keine Bankdatei: Spalten Buchungstag/Verwendungszweck/Betrag nicht gefunden. Erste Zeile: "${rows[0].join(';').slice(0, 120)}"`);
   }
   const f = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').replace(/\s*\n\s*/g, ' ').trim() : '');
-  const umsaetze: Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck'>[] = [];
+  const umsaetze: Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText'>[] = [];
   let id = 0;
   for (const r of rows.slice(1)) {
     const d = datum(f(r, c.tag));
@@ -119,6 +126,7 @@ export function bankDateiLesen(buf: Buffer) {
       id: ++id, datum: d, valuta: datum(f(r, c.valuta)), name: f(r, c.name), zweck: f(r, c.zweck),
       buchungstext: f(r, c.text).toUpperCase(), betrag: betragLesen(f(r, c.betrag)),
       saldo: c.saldo >= 0 && f(r, c.saldo) ? betragLesen(f(r, c.saldo)) : null,
+      zahlerIban: zahlerIban(f(r, c.iban)),
     });
   }
   if (!umsaetze.length) throw new BusinessError('In der Datei wurden keine Umsätze erkannt.');
@@ -163,7 +171,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
   const bis = datumListe[datumListe.length - 1];
   const u: BankUmsatz[] = d.umsaetze.map((x) => ({
     ...x, status: 'neu', statusText: 'neu', positionen: [], herkunft: '', art: 'keine', belegVorschlag: null,
-    buchungsText: kurzText(x.name, x.zweck), laufid: null, rueck: null,
+    buchungsText: kurzText(x.name, x.zweck), laufid: null, rueck: null, zahler: null, zahlerText: null,
   }));
 
   // ---- Abgleich: zuerst nach Zahler, dann nach Betrag/Datum, zuletzt Sammelpositionen (jede Buchung höchstens einmal).
@@ -189,7 +197,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
   /** erkannte Hallenrechnung je Umsatz (auch bereits abgeschlossene) – ihr PDF wird als Beleg vorgeschlagen */
   const rgZuUmsatz = new Map<BankUmsatz, string>();
   const historie = await db`
-    select internenr, upper(coalesce(text, '')) as text, gkonto, datum::text as datum,
+    select internenr, upper(coalesce(text, '')) as text, gkonto, datum::text as datum, zahler_iban,
            (coalesce(soll, 0) - coalesce(haben, 0))::float8 as betrag
       from tco.fibuchungen
      where konto = ${konto} and posnr = 0 and datum >= ${addTage(bis, -730)} and storno_zu is null
@@ -228,11 +236,39 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
     return true;
   };
 
+  /**
+   * Zahlung mehrerer Hallenrechnungen (über die IBAN erkannt, Summe passt): je Rechnung ihr offener Betrag, verteilt auf
+   * deren Erlöskonten – je Rechnung und Konto eine Position mit Rechnungsbezug.
+   */
+  const rgVorschlagMehrere = async (x: BankUmsatz, wahl: { nr: string; offen: number }[], herkunft: string): Promise<boolean> => {
+    if (wahl.length === 1) return rgVorschlag(x, wahl[0].nr, herkunft, true);
+    const pos: BankUmsatz['positionen'] = [];
+    for (const w of wahl) {
+      const ziel = zahlungAufteilen(w.offen, await rechnungAufteilung(db, w.nr));
+      const fehlt = ziel.filter((t) => !gk.has(t.konto)).map((t) => t.konto);
+      if (fehlt.length) { x.herkunft = `${herkunft} – Konto ${fehlt.join(', ')} ist ${jahr} nicht in Verwendung`; return false; }
+      const rp = (await positionenLesen(db, w.nr)).map((p) => ({ konto: p.konto, beschreibung: p.beschreibung, betrag: p.betrag }));
+      pos.push(...vorbelegung(w.nr, ziel, rp, ERLOES_STANDARD).map((p) => ({ gkonto: p.gkonto, betrag: p.betrag, text: p.text, rgnr: p.rgnr })));
+    }
+    x.positionen = pos;
+    x.herkunft = `${herkunft} · Aufteilung auf ${wahl.length} Rechnungen`;
+    x.art = 'regel';
+    return true;
+  };
+
+  // Zahler über die IBAN (#813): Mitglied bzw. Hallennutzer und die Personen, für die er zahlt
+  const zahler = await zahlerLesen(db, u.filter((y) => y.status === 'neu' && y.betrag > 0).map((y) => y.zahlerIban ?? ''));
   const laufVergeben = new Set<string>();
   const rueckOffen = await rueckKandidaten(db);
   const rueckGebuehr = (await lsKonfigLesen(db)).gebuehr;
   for (const x of u.filter((y) => y.status === 'neu')) {
     const nz = `${x.name} ${x.zweck}`;
+    const zx = x.betrag > 0 && x.zahlerIban ? zahler.get(x.zahlerIban) : undefined;
+    const zPosten = zx ? (await offenePostenLesen(db, zx.fuer)).filter((p) => !(p.art === 'halle' && rgVergeben.has(p.nr))) : [];
+    if (zx) {
+      x.zahler = { adrnr: zx.adrnr, name: zx.name };
+      x.zahlerText = zahlerText(zx, zPosten);
+    }
     // Rücklastschrift einer Hallen-Lastschrift (End-to-End-Referenz im Verwendungszweck)
     if (x.betrag < 0) {
       const rk = rueckZuUmsatz(rueckOffen, x);
@@ -272,6 +308,16 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
         rgZuUmsatz.set(x, m);
         continue;
       }
+      // Zahler über die IBAN erkannt: offene Hallenrechnung(en), deren offener Betrag (bzw. Summe) zur Gutschrift passt
+      if (zx) {
+        const wahl = postenZumBetrag(zPosten.filter((p) => p.art === 'halle' && !rgVergeben.has(p.nr)), x.betrag);
+        const nrn = wahl.map((w) => w.nr).join(', ');
+        if (wahl.length && await rgVorschlagMehrere(x, wahl, `Regel: IBAN von ${zx.name} – offene Hallenrechnung${wahl.length > 1 ? 'en' : ''} ${nrn}`)) {
+          for (const w of wahl) rgVergeben.add(w.nr);
+          rgZuUmsatz.set(x, wahl[0].nr);
+          continue;
+        }
+      }
       if (/sumup/i.test(nz)) {
         if (setze(x, '8005', 'Regel: SumUp-Auszahlung – Gebühren bitte eintragen', 'regel')) {
           // Gebühr wird positiv erfasst und abgezogen: Einzahlung = Clubheimerträge (8005) − Kosten des Geldverkehrs (4970)
@@ -298,9 +344,12 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       }
     }
 
+    // Historie: zuerst über die IBAN des Zahlers (#813), sonst über den Namen
     const key = musterSchluessel(x.name, x.zweck);
-    if (!key) continue;
-    const treffer = historie.filter((h) => h.text.startsWith(key) && Math.sign(h.betrag) === Math.sign(x.betrag) && h.gkonto);
+    const perIban = x.zahlerIban
+      ? historie.filter((h) => h.zahler_iban === x.zahlerIban && Math.sign(h.betrag) === Math.sign(x.betrag) && h.gkonto) : [];
+    const treffer = perIban.length ? perIban
+      : key ? historie.filter((h) => h.text.startsWith(key) && Math.sign(h.betrag) === Math.sign(x.betrag) && h.gkonto) : [];
     if (!treffer.length) continue;
     const anz = new Map<string, { n: number; zuletzt: string }>();
     for (const h of treffer) {
@@ -310,7 +359,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       anz.set(h.gkonto, a);
     }
     const [best] = [...anz].sort((a, b) => b[1].n - a[1].n || b[1].zuletzt.localeCompare(a[1].zuletzt));
-    setze(x, best[0], `Historie: ${best[1].n}× auf ${best[0]} gebucht`, 'historie');
+    setze(x, best[0], `Historie${perIban.length ? ' (IBAN)' : ''}: ${best[1].n}× auf ${best[0]} gebucht`, 'historie');
   }
 
   // ---- Belegvorschlag
