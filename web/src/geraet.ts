@@ -63,6 +63,7 @@ export const DIALOG_BREITE = {
  * darunter die Knöpfe. Die Bereiche liegen im Shadow DOM ohne „part“ – daher über die offizielle UI5-Schnittstelle addCustomCSS.
  */
 export function seitentitelAnpassen() {
+  reiterInhaltNichtRollen();
   addCustomCSS('ui5-dynamic-page-title', `
 @media (max-width: ${BREITE.handy}px) {
   .ui5-dynamic-page-title--wrapper { display: contents; }
@@ -71,5 +72,19 @@ export function seitentitelAnpassen() {
   .ui5-dynamic-page-title--content { order: 3; padding-left: 0; }
   .ui5-dynamic-page-title--actions { order: 4; min-width: 0 !important; margin-top: 0.25rem; }
   ::slotted([ui5-toolbar][slot="actionsBar"]) { padding-left: 0; }
+}`);
+}
+
+/**
+ * Reiter (TabContainer) auf Handy und Tablet hochkant (17.12.2026, „Scrollen im Vereinskalender hängt zeitweise“): UI5 gibt dem
+ * Inhalt eines Reiters `overflow: auto`. Dort rollt aber die ganze Seite (styles.css, „Nur ein Rollbereich“ greift erst ab 901 px
+ * Breite und 34,0625rem Höhe). Ragte der Inhalt nur ein paar Pixel über (Vereinskalender: 12 px durch einen Außenabstand), war der
+ * Reiter ein zweiter Rollbereich in der Seite. Auf dem iPhone fängt er dann das Wischen ab: Die Seite bleibt stehen, bis man neu
+ * ansetzt. Unterhalb der Grenze rollt der Reiterinhalt deshalb nie selbst, nur die Seite.
+ */
+function reiterInhaltNichtRollen() {
+  addCustomCSS('ui5-tabcontainer', `
+@media not all and (min-width: ${BREITE.tablet + 1}px) and (min-height: 34.0625rem) {
+  .ui5-tc__contentItem { overflow: visible; }
 }`);
 }
