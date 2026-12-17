@@ -10,7 +10,7 @@ Linkdialog der Anlagen. Anwenderhandbuch: `modules/tco/anwenderhandbuch/dokument
 | Suche, Rechte, Fundstelle, Zwischenspeicher | `modules/tco/server/dokumentsuche/logik.ts` |
 | Routen (`/dokumentsuche`, `/dokumentsuche/dokument/:id`, `/dokumentsuche/bereiche`) | `modules/tco/server/dokumentsuche/routes.ts` |
 | Volltext-Aufruf an Paperless | `Paperless.volltext()` in `server/src/lib/paperless.ts` |
-| Suchbereiche | Tabelle `tco.ds_bereich` (Migration 216) |
+| Suchbereiche | Tabelle `tco.ds_bereich` (Migration 217) |
 | App | `modules/tco/web/dokumentsuche/Dokumentensuche.tsx`, Suchfeld `PaperlessSuche.tsx` |
 | Linkdialog der Anlagen | `WebModule.anlagenLinkSuche` → `LinkSuche.tsx`, Knopf im `AnlagenRahmen` |
 | Test | `server/test/tco_dokumentsuche.test.ts` |
