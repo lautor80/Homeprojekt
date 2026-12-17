@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 75 | 3 | 6 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 76 | 3 | 6 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 17.12.2026 · KW 51 · 75 Änderungen
+14.12.2026 – 17.12.2026 · KW 51 · 76 Änderungen
 
-Schwerpunkte: TC Oberthal 62 · Euroflex 1 · Portalbasis 12
+Schwerpunkte: TC Oberthal 63 · Euroflex 1 · Portalbasis 12
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801))
 
@@ -88,6 +88,7 @@ Schwerpunkte: TC Oberthal 62 · Euroflex 1 · Portalbasis 12
 - 17.12.2026 [#799](https://github.com/lautor80/Homeprojekt/pull/799) Kontrolle Winterhallenrunde: noch offener Betrag je Spieler
 - 17.12.2026 [#800](https://github.com/lautor80/Homeprojekt/pull/800) Auswertungen: zweites Gruppenfeld und Heatmap, neue Felder der Hallenbuchungen (Hallenauswertung Stufe 1)
 - 17.12.2026 [#801](https://github.com/lautor80/Homeprojekt/pull/801) Hallenauswertung: Überblick, Wann, Wer, Vorhersage + Tipp in Platz buchen
+- 17.12.2026 [#802](https://github.com/lautor80/Homeprojekt/pull/802) Hallenauswertung: eigenes Recht tco.halle:auswertung, vorbelegt für Rollen mit Hallenabrechnung anzeigen
 
 **Fehlerbehebung**
 
