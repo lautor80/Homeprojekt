@@ -61,6 +61,16 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Kapitel „Portal“ mit *Systemeinstellungen ändern*; die Fachkapitel mit dem Pflegerecht der jeweiligen App (z. B. Hallenabrechnung, Mahnwesen).
 - **Danach:** Die Einstellung gilt sofort für alle; was sie bewirkt, steht im Kapitel selbst und im [Anhang Technik](kapitel:tco-anhang-technik). Die Änderung steht in den Änderungsbelegen.
 
+### Vorkasse für Hallenbuchungen einstellen
+- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **Vorkasse für Hallenbuchungen (Platz buchen)**: unter **Vorkasse verlangen von** *aus*, *nur Erstkunden (bis zur ersten bezahlten Hallenrechnung)* oder *alle Hallennutzer ohne Mitgliedschaft* wählen, **Zahlungsfrist (Minuten)** eintragen (10 bis 1440, Vorgabe 30) → **Sichern**.
+- **Wer darf:** wer *Online-Zahlung einrichten* darf (üblich: Kassenwart, Vorstand).
+- **Danach:** Betroffene Hallennutzer reservieren eine Hallenstunde nur vorläufig und bezahlen sie sofort per SumUp bzw. PayPal; erst dann gilt die Buchung. Das Portal legt dabei die Rechnung an und bucht die Zahlung in FI wie „Jetzt bezahlen“. Nicht bezahlte Stunden gibt der Job **Online-Zahlungen prüfen** nach der Frist wieder frei. Mitglieder und Buchungen durch Hallenwart oder Platzverwaltung sind ausgenommen. Ohne eingerichteten Anbieter gilt keine Vorkasse; das Kapitel warnt dann.
+
+### Zahlungseingang einer Vorkasse bestätigen
+- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Liste **Vorkasse Hallenbuchungen**: bei einer Buchung mit **Zahlung offen bis …** **Zahlungseingang bestätigen**, im Dialog eine Begründung eintragen (z. B. „bar beim Hallenwart“) → **Bestätigen**.
+- **Wer darf:** wer *Online-Zahlung einrichten* darf. Die Liste sehen alle mit *Online-Zahlungen ansehen*.
+- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben; abgerechnet wird sie wie jede andere über die Hallenabrechnung, eine Online-Zahlung ist nicht mehr möglich. Eine bezahlte und danach stornierte Buchung oder eine Zahlung nach Fristende erscheint als **Online-Zahlung klären** im Arbeitsvorrat: beim Anbieter erstatten oder als Guthaben verrechnen, dann **Geklärt**.
+
 ### E-Mail-Text anpassen
 - **So geht es:** Kapitel **E-Mail-Texte** → Text wählen → Betreff und Text mit Platzhaltern ändern → **Sichern**.
 - **Wer darf:** wie Einstellung ändern.

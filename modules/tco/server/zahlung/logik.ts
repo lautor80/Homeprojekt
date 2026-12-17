@@ -11,8 +11,10 @@ import { ausstellen, einstellungLesen as gsEinstellung, zehnerkarteVorgaben } fr
 import { ZEHNERKARTE_STUNDEN, artText } from '../gutschein/regeln.js';
 import { ANBIETER_TEXT, VERBINDUNG, adapter, type Abruf, type Anbieter } from './anbieter.js';
 import {
-  AUFGEBEN_STUNDEN, STATUS_TEXT, ZIEL_TEXT, buchungstext, cent, gutscheinWertFehler, referenz, sitzungLaeuft, standAuswerten, type Status, type Ziel,
+  AUFGEBEN_STUNDEN, STATUS_TEXT, ZIEL_TEXT, buchungstext, cent, gutscheinWertFehler, referenz, sitzungLaeuft, standAuswerten, vorkasseVerfallen,
+  type Status, type VorkasseArt, type Ziel,
 } from './regeln.js';
+import { nachZahlung, vorkasseFreigeben, vorkasseRechnung } from '../platz/vorkasse.js';
 
 /**
  * Online-Zahlung (Echtzeit) über SumUp und PayPal – Datenbank und Ablauf.
@@ -34,16 +36,19 @@ export interface Cfg {
   rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null;
   /** Gutschein-Kauf per Bestellung mit Überweisung (GiroCode) – unabhängig von SumUp/PayPal */
   gutschein_ueberweisung: boolean;
+  /** Vorkasse für Hallenbuchungen von Hallennutzern ohne Mitgliedschaft (platz/vorkasse.ts) und Zahlungsfrist in Minuten */
+  vorkasse: VorkasseArt; vorkasse_minuten: number;
 }
 export const ANBIETER: Anbieter[] = ['SUMUP', 'PAYPAL'];
 
 export async function cfgLesen(db: Db): Promise<Cfg> {
   const [c] = await db`select sumup_aktiv, paypal_aktiv, konto_sumup, konto_paypal, rechnung, gutschein, veranstaltung, gutschein_ueberweisung,
-                              gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
+                              vorkasse, vorkasse_minuten, gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
   return {
     sumup_aktiv: !!c?.sumup_aktiv, paypal_aktiv: !!c?.paypal_aktiv, konto_sumup: condense(c?.konto_sumup ?? '') || null, konto_paypal: condense(c?.konto_paypal ?? '') || null,
     rechnung: c?.rechnung ?? true, gutschein: c?.gutschein ?? false, veranstaltung: c?.veranstaltung ?? true, gutschein_ueberweisung: c?.gutschein_ueberweisung ?? true,
     gutschein_min: Number(c?.gutschein_min ?? 10), gutschein_max: Number(c?.gutschein_max ?? 300), hinweis: c?.hinweis ?? null,
+    vorkasse: (c?.vorkasse as VorkasseArt | undefined) ?? 'AUS', vorkasse_minuten: Number(c?.vorkasse_minuten ?? 30),
   };
 }
 
@@ -60,9 +65,14 @@ export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
   if (c.paypal_aktiv && !konto_paypal) throw new BusinessError('Bitte für PayPal das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
   if (konto_sumup && konto_sumup === konto_paypal) throw new BusinessError('SumUp und PayPal brauchen je ein eigenes Verrechnungskonto – die Auszahlungen kommen getrennt.');
   if (!(c.gutschein_min > 0) || c.gutschein_max < c.gutschein_min) throw new BusinessError('Bitte Mindest- und Höchstwert der Gutscheine prüfen.');
+  const vorkasse: VorkasseArt = c.vorkasse ?? 'AUS';
+  const minuten = Math.round(Number(c.vorkasse_minuten ?? 30));
+  if (!(minuten >= 10 && minuten <= 1440)) throw new BusinessError('Die Zahlungsfrist der Vorkasse muss zwischen 10 und 1440 Minuten liegen.');
+  if (vorkasse !== 'AUS' && !c.sumup_aktiv && !c.paypal_aktiv) throw new BusinessError('Vorkasse braucht einen eingeschalteten Anbieter (SumUp oder PayPal) – sonst kann niemand bezahlen.');
   await tx`update tco.oz_cfg set sumup_aktiv = ${c.sumup_aktiv}, paypal_aktiv = ${c.paypal_aktiv}, konto_sumup = ${konto_sumup}, konto_paypal = ${konto_paypal},
              rechnung = ${c.rechnung}, gutschein = ${c.gutschein}, veranstaltung = ${c.veranstaltung}, gutschein_ueberweisung = ${c.gutschein_ueberweisung},
-             gutschein_min = ${c.gutschein_min}, gutschein_max = ${c.gutschein_max}, hinweis = ${c.hinweis?.trim() || null} where id = 1`;
+             gutschein_min = ${c.gutschein_min}, gutschein_max = ${c.gutschein_max}, hinweis = ${c.hinweis?.trim() || null},
+             vorkasse = ${vorkasse}, vorkasse_minuten = ${minuten} where id = 1`;
 }
 
 export const kontoVon = (c: Cfg, a: Anbieter) => (a === 'SUMUP' ? c.konto_sumup : c.konto_paypal);
@@ -77,7 +87,7 @@ export async function bereiteAnbieter(c: Cfg): Promise<Anbieter[]> {
   for (const a of ANBIETER) if (aktivVon(c, a) && kontoVon(c, a) && zugangDa(a, await verbindungLesen(VERBINDUNG[a]))) out.push(a);
   return out;
 }
-const zielAn = (c: Cfg, z: Ziel) => (z === 'RECHNUNG' ? c.rechnung : z === 'VERANSTALTUNG' ? c.veranstaltung : c.gutschein);
+const zielAn = (c: Cfg, z: Ziel) => (z === 'RECHNUNG' ? c.rechnung : z === 'VERANSTALTUNG' ? c.veranstaltung : z === 'BUCHUNG' ? c.vorkasse !== 'AUS' : c.gutschein);
 /** Für die Oberfläche: Anbieter je Ziel (leer = kein „Jetzt bezahlen“) */
 export async function angebot(db: Db): Promise<Record<Ziel, Anbieter[]> & { hinweis: string | null; gutschein_min: number; gutschein_max: number; gutschein_ueberweisung: boolean }> {
   const c = await cfgLesen(db);
@@ -85,7 +95,7 @@ export async function angebot(db: Db): Promise<Record<Ziel, Anbieter[]> & { hinw
   // Bestellung mit Überweisung braucht die Bankverbindung des Vereins (GiroCode)
   const [v] = c.gutschein_ueberweisung ? await db`select nullif(trim(iban), '') as iban from tco.verein where id = 1` : [];
   return {
-    RECHNUNG: c.rechnung ? a : [], VERANSTALTUNG: c.veranstaltung ? a : [], GUTSCHEIN: c.gutschein ? a : [],
+    RECHNUNG: c.rechnung ? a : [], VERANSTALTUNG: c.veranstaltung ? a : [], GUTSCHEIN: c.gutschein ? a : [], BUCHUNG: c.vorkasse !== 'AUS' ? a : [],
     hinweis: c.hinweis, gutschein_min: c.gutschein_min, gutschein_max: c.gutschein_max, gutschein_ueberweisung: c.gutschein_ueberweisung && !!v?.iban,
   };
 }
@@ -118,6 +128,17 @@ async function vorhaben(db: Db, c: Cfg, ziel: Ziel, bezug: string | null, w: Gut
     if (k.laufid) throw new BusinessError(`Die Rechnung ${bezug} wird per Lastschrift eingezogen – bitte nicht zusätzlich online bezahlen.`);
     if (!(k.offen > 0)) throw new BusinessError(`Auf der Rechnung ${bezug} ist nichts offen.`);
     return { bezug, betrag: k.offen, text: `TC Oberthal – Hallenrechnung ${bezug}`, daten: {} };
+  }
+  if (ziel === 'BUCHUNG') {
+    // Vorkasse einer eigenen Hallenbuchung (platz/vorkasse.ts): offen und Frist noch nicht abgelaufen
+    const [v] = bezug ? await db`select v.status, v.frist, v.betrag::float8 as betrag, v.datum::text as datum, to_char(b.time_start, 'HH24:MI') as von, b.platz
+                                   from tco.platz_vorkasse v join tco.bookings b on b.bid = v.bid and b.datum = v.datum
+                                  where v.bid = ${bezug} and v.benutzer_id = ${p.benutzerId}` : [];
+    if (!v) throw new BusinessError('Buchung nicht gefunden.', 404);
+    if (v.status !== 'OFFEN') throw new BusinessError(v.status === 'BEZAHLT' || v.status === 'BESTAETIGT' ? 'Die Buchung ist bereits bezahlt.' : 'Die Reservierung ist abgelaufen oder storniert – bitte neu buchen.');
+    if (new Date(v.frist).getTime() <= Date.now()) throw new BusinessError('Die Zahlungsfrist ist abgelaufen – bitte neu buchen.');
+    const tag = `${String(v.datum).slice(8, 10)}.${String(v.datum).slice(5, 7)}.`;
+    return { bezug, betrag: cent(Number(v.betrag)), text: `TC Oberthal – ${v.platz ?? 'Halle'} ${tag} ${v.von ?? ''} Uhr`.trim().slice(0, 100), daten: {} };
   }
   if (ziel === 'VERANSTALTUNG') {
     const e = await eventLesen(db, Number(bezug));
@@ -251,9 +272,11 @@ export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf;
     if (status === 'OFFEN' && o.abbruch && !fehler) status = 'ABGEBROCHEN';
     if (status === 'OFFEN' && alt) status = 'ABGELAUFEN';
   }
-  return withChange({ userId: null, username: `Online-Zahlung ${ANBIETER_TEXT[z.anbieter]}`, action: 'OZ_PRUEFEN', reason: z.referenz }, async (tx) => {
+  let jetztBezahlt = false;
+  const neu = await withChange({ userId: null, username: `Online-Zahlung ${ANBIETER_TEXT[z.anbieter]}`, action: 'OZ_PRUEFEN', reason: z.referenz }, async (tx) => {
     const [r] = await tx`select status from tco.oz_zahlungen where id = ${id} for update`;
     if (r.status !== 'NEU' && r.status !== 'OFFEN') return (await zeileLesen(tx, { id }))!;
+    jetztBezahlt = status === 'BEZAHLT';
     await tx`update tco.oz_zahlungen set status = ${status}, fehler = ${fehler?.slice(0, 500) ?? null}, transaktion = coalesce(${transaktion}, transaktion), geprueft_am = now(),
                bezahlt_am = ${status === 'BEZAHLT' ? tx`now()` : null} where id = ${id}`;
     if (status === 'BEZAHLT') {
@@ -268,6 +291,11 @@ export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf;
     }
     return (await zeileLesen(tx, { id }))!;
   });
+  // Vorkasse bezahlt: jetzt ist die Hallenbuchung verbindlich – Bestätigung und ggf. „Halle aufsperren“ (nicht kritisch)
+  if (jetztBezahlt && neu.ziel === 'BUCHUNG' && !neu.klaerung && neu.bezug) {
+    nachZahlung(DB, neu.bezug).catch(() => {});
+  }
+  return neu;
 }
 
 /** Bezahlt: verbuchen und das Ziel erledigen (in einem Sicherungspunkt – wirft BusinessError, wenn es von Hand geklärt werden muss) */
@@ -288,6 +316,13 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
     const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: '8003', betrag: z.betrag, rgnr: z.bezug }], notiz }], wer);
     const [s] = await tx`select status from tco.rgkopf where rgnr_txt = ${z.bezug}`;
     return { internenr: g.internenr, ergebnis: `Rechnung ${z.bezug} ${s?.status === '4' ? 'bezahlt' : 'teilbezahlt'}` };
+  }
+
+  if (z.ziel === 'BUCHUNG') {
+    // Vorkasse: Rechnung mit genau dieser Buchung anlegen, dann wie „Jetzt bezahlen“ einer Hallenrechnung buchen
+    const r = await vorkasseRechnung(tx, z.bezug!, z.id, z.betrag);
+    const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: '8003', betrag: z.betrag, rgnr: r.rgnr }], notiz }], wer);
+    return { internenr: g.internenr, ergebnis: `Hallenbuchung ${r.datum.slice(8, 10)}.${r.datum.slice(5, 7)}. bezahlt (Rechnung ${r.rgnr})` };
   }
 
   if (z.ziel === 'VERANSTALTUNG') {
@@ -340,6 +375,31 @@ export async function offeneNachpruefen(o: { abruf?: Abruf; log?: (t: string) =>
     }
   }
   return { geprueft: ids.length, bezahlt, beendet };
+}
+
+/**
+ * Vorkasse (Job, nach offeneNachpruefen): offene Vorkassen nach Ablauf der Frist freigeben – laufende Zahlungen werden vorher
+ * beim Anbieter abgefragt (eine Zahlung kurz vor Fristende zählt), und solange die Bezahlseite noch gültig ist, bleibt die Stunde reserviert.
+ */
+export async function vorkasseNachpruefen(o: { abruf?: Abruf; log?: (t: string) => void; jetzt?: Date } = {}): Promise<{ freigegeben: number }> {
+  const jetzt = o.jetzt ?? new Date();
+  const faellig = await DB`select bid, frist from tco.platz_vorkasse where status = 'OFFEN' and frist <= ${jetzt}`;
+  const frei: string[] = [];
+  for (const v of faellig) {
+    const laufend = (await DB`select id, angelegt_am from tco.oz_zahlungen where ziel = 'BUCHUNG' and bezug = ${v.bid} and status in ('NEU', 'OFFEN') order by id desc`);
+    let seit: Date | null = null;
+    for (const z of laufend) {
+      try {
+        const n = await pruefen(Number(z.id), { abruf: o.abruf, jetzt });
+        if (n.status === 'NEU' || n.status === 'OFFEN') seit = seit ?? new Date(z.angelegt_am);
+      } catch (e) { o.log?.(`Vorkasse ${v.bid}: ${(e as Error).message}`); seit = seit ?? new Date(z.angelegt_am); }
+    }
+    if (vorkasseVerfallen(new Date(v.frist), seit, jetzt)) frei.push(v.bid as string);
+  }
+  if (!frei.length) return { freigegeben: 0 };
+  const r = await withChange({ userId: null, username: 'Vorkasse', action: 'PLATZ_VORKASSE_FREI' }, (tx) => vorkasseFreigeben(tx, { bids: frei, jetzt }));
+  for (const b of r) o.log?.(`Hallenbuchung ${b.bid} (${b.datum}) nicht bezahlt – wieder frei.`);
+  return { freigegeben: r.length };
 }
 
 // ---------------------------------------------------------------- Lesen

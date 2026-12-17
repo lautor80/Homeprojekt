@@ -1,0 +1,201 @@
+/**
+ * Vorkasse für Erstkunden in „Platz buchen“ (Issue #558).
+ *
+ * Bucht ein Hallennutzer ohne Mitgliedschaft eine Hallenstunde – je nach Einstellung nur bis zu seiner ersten bezahlten
+ * Hallenrechnung („Erstkunde“) oder immer –, gilt die Buchung erst nach der Zahlung:
+ *
+ *  1. Buchen: Die Buchung entsteht wie jede Einzelbuchung (der Platz ist damit für andere belegt), dazu eine Vorkasse OFFEN mit
+ *     Frist (Einstellung, Vorgabe 30 Minuten). Der Kunde wird direkt zur Bezahlseite geleitet (Online-Zahlung, Ziel BUCHUNG).
+ *  2. Bezahlt (Online-Zahlung bestätigt den Betrag beim Anbieter): In derselben Transaktion entsteht die Hallenrechnung mit
+ *     genau dieser Buchung (vor dem Spieltermin – Ausnahme von der Regel der Hallenabrechnung), sie wird wie „Jetzt bezahlen“
+ *     in FI gebucht und ist bezahlt. Die Hallenabrechnung rechnet die Stunde nicht noch einmal ab.
+ *  3. Nicht bezahlt: Nach der Frist storniert der Job „Online-Zahlungen prüfen“ die Buchung (Grund „Vorkasse nicht bezahlt“) –
+ *     erst nachdem er laufende Zahlungen beim Anbieter abgefragt hat und nie, solange die Bezahlseite noch gültig ist.
+ *     Ohne begonnene Zahlung gibt auch das Öffnen des Kalenders die Stunde sofort frei (vorkasseFreigeben, ohne Anbieter).
+ *  4. Zahlungseingang bestätigen (Kassenwart, z. B. bar bezahlt): Die Vorkasse ist erledigt, die Buchung gilt und wird wie jede
+ *     andere über die Hallenabrechnung abgerechnet.
+ *  5. Storno durch den Kunden: offen → Buchung storniert, nichts zu erstatten; bezahlt → Buchung storniert, die Zahlung wird zum
+ *     Klärungsfall „Online-Zahlung klären“ (Kassenwart erstattet beim Anbieter oder verrechnet als Guthaben).
+ *  Kommt eine Zahlung erst, nachdem die Stunde freigegeben oder storniert wurde, bleibt sie ebenfalls ein Klärungsfall.
+ */
+import { BusinessError } from '../../../../server/src/errors.js';
+import type { Db } from '../verein.js';
+import { dat, heute } from '../format.js';
+import { bereiteAnbieter, cfgLesen } from '../zahlung/logik.js';
+import { VORKASSE_STATUS_TEXT, cent, vorkasseNoetig, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
+import { rechnungAnlegen, zuordnen } from '../halle/daten.js';
+import { vereinLesen } from '../verein.js';
+import type { Ich } from './logik.js';
+
+export const STORNO_GRUND = 'Vorkasse nicht bezahlt';
+
+/** Uhrzeit (Berlin) für Meldungen: „14:35“ bzw. „17.12.2026 14:35“, wenn nicht heute */
+export function uhrzeit(d: Date): string {
+  const t = d.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  const tag = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  return tag === heute() ? t : `${dat(tag)} ${t}`;
+}
+
+/** Vorkasse-Einstellung und ob gerade ein Anbieter bereitsteht */
+export async function vorkasseEinstellung(db: Db): Promise<{ art: VorkasseArt; minuten: number; bereit: boolean }> {
+  const c = await cfgLesen(db);
+  return { art: c.vorkasse, minuten: c.vorkasse_minuten, bereit: c.vorkasse !== 'AUS' && (await bereiteAnbieter(c)).length > 0 };
+}
+
+/** Braucht eine Buchung des Benutzers auf diesem Platz zu diesem Preis Vorkasse? (null = nein, sonst Frist in Minuten) */
+export async function vorkassePflicht(db: Db, ich: Ich, platz: { art: string; abrechnen: boolean }, betrag: number | null): Promise<{ minuten: number } | null> {
+  const e = await vorkasseEinstellung(db);
+  if (e.art === 'AUS') return null;
+  const [m] = await db`select 1 from tco.mitglieder where adrnr = ${ich.adrnr}`;
+  const [r] = e.art === 'ERSTKUNDEN' && !m
+    ? await db`select 1 from tco.rgkopf where status = '4' and (adrnr = ${ich.adrnr} or (${ich.kunde} <> '' and upper(trim(kunde)) = ${ich.kunde})) limit 1`
+    : [];
+  const noetig = vorkasseNoetig({
+    art: e.art, anbieterBereit: e.bereit, halle: platz.art === 'HALLE', abrechnen: platz.abrechnen, betrag, mitglied: !!m, bezahlteRechnung: !!r,
+  });
+  return noetig ? { minuten: e.minuten } : null;
+}
+
+export interface VorkasseInfo { bid: string; betrag: number; status: VorkasseStatus; status_text: string; frist: string; bis: string }
+const info = (r: Record<string, any>): VorkasseInfo => ({
+  bid: r.bid, betrag: Number(r.betrag), status: r.status, status_text: VORKASSE_STATUS_TEXT[r.status as VorkasseStatus],
+  frist: new Date(r.frist).toISOString(), bis: uhrzeit(new Date(r.frist)),
+});
+
+/** Nach dem Anlegen einer Einzelbuchung (gleiche Transaktion): Vorkasse anlegen, wenn nötig. null = Buchung gilt sofort. */
+export async function vorkasseAnlegen(tx: Db, ich: Ich, bid: string): Promise<VorkasseInfo | null> {
+  const [b] = await tx`select b.bid, b.datum::text as datum, b.kunde, b.preis::float8 as preis, p.art, p.abrechnen
+                         from tco.bookings b join tco.plaetze p on upper(trim(p.name)) = upper(trim(b.platz)) where b.bid = ${bid} limit 1`;
+  if (!b) return null;
+  const p = await vorkassePflicht(tx, ich, { art: b.art, abrechnen: !!b.abrechnen }, b.preis == null ? null : Number(b.preis));
+  if (!p) return null;
+  const [r] = await tx`insert into tco.platz_vorkasse (bid, datum, adrnr, benutzer_id, kunde, betrag, frist)
+                       values (${bid}, ${b.datum}, ${ich.adrnr}, ${ich.benutzerId}, ${b.kunde}, ${cent(Number(b.preis))}, now() + make_interval(mins => ${p.minuten}))
+                       returning *`;
+  return info(r);
+}
+
+/** Vorkasse einer Buchung (oder null) */
+export async function vorkasseLesen(db: Db, bid: string): Promise<VorkasseInfo | null> {
+  const [r] = await db`select * from tco.platz_vorkasse where bid = ${bid}`;
+  return r ? info(r) : null;
+}
+/** Vorkassen mehrerer Buchungen (Meine Buchungen) */
+export async function vorkassenLesen(db: Db, bids: string[]): Promise<Map<string, VorkasseInfo>> {
+  if (!bids.length) return new Map();
+  const rows = await db`select * from tco.platz_vorkasse where bid = any(${bids}::text[])`;
+  return new Map(rows.map((r) => [r.bid as string, info(r)]));
+}
+
+/** Ändern einer Buchung mit Vorkasse: offen → erst bezahlen oder stornieren; bezahlt → nur stornieren (Preis ist bezahlt) */
+export async function aendernPruefen(db: Db, bid: string): Promise<void> {
+  const v = await vorkasseLesen(db, bid);
+  if (v?.status === 'OFFEN') throw new BusinessError(`Die Buchung ist erst nach der Zahlung verbindlich (bis ${v.bis} Uhr). Bitte erst bezahlen – oder stornieren und neu buchen.`);
+  if (v?.status === 'BEZAHLT') throw new BusinessError('Die Buchung ist bereits bezahlt und lässt sich nicht mehr ändern – stornieren und neu buchen ist möglich; den bezahlten Betrag erstattet der Verein.');
+}
+
+/**
+ * Storno einer eigenen Buchung (gleiche Transaktion wie das Storno): Vorkasse erledigt. War sie bezahlt, wird die Zahlung zum
+ * Klärungsfall (erstatten oder als Guthaben verrechnen). Liefert einen Zusatz für die Meldung.
+ */
+export async function vorkasseStorniert(tx: Db, bid: string, wer: string): Promise<string> {
+  const [v] = await tx`select status, oz_id, rgnr_txt, datum::text as datum, betrag::float8 as betrag from tco.platz_vorkasse where bid = ${bid} for update`;
+  if (!v || !['OFFEN', 'BEZAHLT'].includes(v.status)) return '';
+  await tx`update tco.platz_vorkasse set status = 'STORNIERT', erledigt_am = now(), erledigt_von = ${wer} where bid = ${bid}`;
+  if (v.status === 'OFFEN') return '';
+  const grund = `Bezahlte Hallenbuchung vom ${dat(v.datum)} storniert (Rechnung ${v.rgnr_txt ?? '–'}) – ${cent(v.betrag).toFixed(2).replace('.', ',')} € beim Anbieter erstatten oder als Guthaben verrechnen.`;
+  if (v.oz_id) await tx`update tco.oz_zahlungen set klaerung = ${grund}, geklaert_am = null, geklaert_von = null where id = ${v.oz_id}`;
+  return ' Der bezahlte Betrag wird vom Verein erstattet.';
+}
+
+/**
+ * Online-Zahlung für die Buchung bestätigt (aus der Online-Zahlung, Sicherungspunkt): Rechnung mit genau dieser Buchung anlegen
+ * und versenden – bezahlt wird sie anschließend über die FI-Buchung der Online-Zahlung. Wirft BusinessError → Klärungsfall.
+ */
+export async function vorkasseRechnung(tx: Db, bid: string, ozId: number, betrag: number): Promise<{ rgnr: string; datum: string; kunde: string }> {
+  const [v] = await tx`select bid, datum::text as datum, adrnr, kunde, status, betrag::float8 as betrag from tco.platz_vorkasse where bid = ${bid} for update`;
+  if (!v) throw new BusinessError(`Zur Buchung ${bid} gibt es keine Vorkasse – bitte von Hand buchen oder erstatten.`);
+  if (v.status !== 'OFFEN') {
+    throw new BusinessError(`Die Vorkasse der Hallenbuchung vom ${dat(v.datum)} war beim Zahlungseingang schon „${VORKASSE_STATUS_TEXT[v.status as VorkasseStatus]}“ – bitte erstatten oder als Guthaben verrechnen.`);
+  }
+  if (cent(Number(v.betrag)) !== cent(betrag)) throw new BusinessError(`Bezahlt wurden ${betrag.toFixed(2)} €, die Vorkasse beträgt ${Number(v.betrag).toFixed(2)} € – bitte von Hand klären.`);
+  const [b] = await tx`select status, coalesce(assigned, '') as assigned from tco.bookings where bid = ${bid} and datum = ${v.datum}`;
+  if (!b || b.status !== '1') throw new BusinessError(`Die Hallenbuchung vom ${dat(v.datum)} gibt es nicht mehr – bitte erstatten.`);
+  if (b.assigned !== '') throw new BusinessError(`Die Hallenbuchung vom ${dat(v.datum)} ist schon abgerechnet – bitte erstatten oder als Guthaben verrechnen.`);
+  const rgnr = await rechnungAnlegen(tx, v.kunde);
+  await tx`update tco.rgkopf set adrnr = ${v.adrnr} where rgnr_txt = ${rgnr}`;
+  const z = await zuordnen(tx, await vereinLesen(), rgnr, [{ bid, datum: v.datum }], { vorkasse: true });
+  if (z.anzahl !== 1) throw new BusinessError(`Die Hallenbuchung vom ${dat(v.datum)} ließ sich keiner Rechnung zuordnen – bitte von Hand buchen.`);
+  const [k] = await tx`select betrag::float8 as betrag from tco.rgkopf where rgnr_txt = ${rgnr}`;
+  if (cent(Number(k.betrag)) !== cent(betrag)) throw new BusinessError(`Die Rechnung ergibt ${Number(k.betrag).toFixed(2)} € statt bezahlter ${betrag.toFixed(2)} € (Preise geändert?) – bitte von Hand klären.`);
+  await tx`update tco.rgkopf set status = '3', versendet = ${heute()} where rgnr_txt = ${rgnr}`;
+  await tx`update tco.platz_vorkasse set status = 'BEZAHLT', erledigt_am = now(), erledigt_von = 'Online-Zahlung', oz_id = ${ozId}, rgnr_txt = ${rgnr} where bid = ${bid}`;
+  return { rgnr, datum: v.datum, kunde: v.kunde };
+}
+
+/**
+ * Offene Vorkassen nach Ablauf der Frist freigeben: Buchung storniert, Vorkasse VERFALLEN. `nurOhneZahlung`: nur solche, für die
+ * keine Zahlung läuft oder bezahlt ist (ohne Nachfrage beim Anbieter – geht beim Öffnen des Kalenders); sonst entscheidet `darf`
+ * je Buchung (der Job fragt vorher beim Anbieter nach). Liefert die freigegebenen Buchungen.
+ */
+export async function vorkasseFreigeben(tx: Db, o: { nurOhneZahlung?: boolean; bids?: string[]; jetzt?: Date } = {}): Promise<{ bid: string; datum: string }[]> {
+  const rows = await tx`
+    select v.bid, v.datum::text as datum from tco.platz_vorkasse v
+     where v.status = 'OFFEN' and v.frist <= ${o.jetzt ?? new Date()}
+       ${o.bids ? tx`and v.bid = any(${o.bids}::text[])` : tx``}
+       ${o.nurOhneZahlung ? tx`and not exists (select 1 from tco.oz_zahlungen z where z.ziel = 'BUCHUNG' and z.bezug = v.bid and z.status in ('NEU', 'OFFEN', 'BEZAHLT'))` : tx``}
+     order by v.frist for update of v skip locked`;
+  for (const r of rows) {
+    await tx`update tco.bookings set status = '2', geaendert = ${heute()}, storno_grund = ${STORNO_GRUND}, storno_portal = now()
+              where bid = ${r.bid} and datum = ${r.datum} and status = '1'`;
+    await tx`update tco.platz_vorkasse set status = 'VERFALLEN', erledigt_am = now(), erledigt_von = 'Portal' where bid = ${r.bid}`;
+  }
+  return rows.map((r) => ({ bid: r.bid as string, datum: r.datum as string }));
+}
+
+/** Kassenwart: Zahlungseingang einer offenen Vorkasse bestätigen (z. B. bar) – die Buchung gilt, abgerechnet wird wie üblich */
+export async function vorkasseBestaetigen(tx: Db, bid: string, wer: string, bemerkung: string | null): Promise<string> {
+  const [v] = await tx`select status, datum::text as datum, kunde from tco.platz_vorkasse where bid = ${bid} for update`;
+  if (!v) throw new BusinessError('Zu dieser Buchung gibt es keine Vorkasse.', 404);
+  if (v.status !== 'OFFEN') throw new BusinessError(`Die Vorkasse ist bereits „${VORKASSE_STATUS_TEXT[v.status as VorkasseStatus]}“.`);
+  const [b] = await tx`select status from tco.bookings where bid = ${bid} and datum = ${v.datum}`;
+  if (b?.status !== '1') throw new BusinessError('Die Buchung ist nicht mehr aktiv.');
+  await tx`update tco.platz_vorkasse set status = 'BESTAETIGT', erledigt_am = now(), erledigt_von = ${wer}, bemerkung = ${bemerkung?.trim() || null} where bid = ${bid}`;
+  return `Zahlungseingang für die Hallenbuchung vom ${dat(v.datum)} (${v.kunde}) bestätigt – die Buchung gilt und wird über die Hallenabrechnung abgerechnet.`;
+}
+
+export interface VorkasseZeile extends VorkasseInfo {
+  datum: string; von: string | null; bis_uhr: string | null; platz: string | null; kunde: string; angelegt_am: string; erledigt_am: string | null;
+  erledigt_von: string | null; rgnr: string | null; bemerkung: string | null; zahlung: string | null;
+}
+/** Übersicht für den Kassenwart (Einstellungen → Online-Zahlung): offene zuerst, dann die letzten 60 Tage */
+export async function vorkassenListe(db: Db): Promise<VorkasseZeile[]> {
+  const rows = await db`
+    select v.*, v.datum::text as datum_t, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis_uhr, b.platz,
+           (select z.referenz || ' (' || z.status || ')' from tco.oz_zahlungen z where z.ziel = 'BUCHUNG' and z.bezug = v.bid order by z.id desc limit 1) as zahlung
+      from tco.platz_vorkasse v left join tco.bookings b on b.bid = v.bid and b.datum = v.datum
+     where v.status = 'OFFEN' or v.angelegt_am > now() - interval '60 days'
+     order by (v.status = 'OFFEN') desc, v.angelegt_am desc limit 300`;
+  return rows.map((r) => ({
+    ...info(r), datum: r.datum_t, von: r.von ?? null, bis_uhr: r.bis_uhr ?? null, platz: r.platz ?? null, kunde: r.kunde,
+    angelegt_am: new Date(r.angelegt_am).toISOString(), erledigt_am: r.erledigt_am ? new Date(r.erledigt_am).toISOString() : null,
+    erledigt_von: r.erledigt_von ?? null, rgnr: r.rgnr_txt ?? null, bemerkung: r.bemerkung ?? null, zahlung: r.zahlung ?? null,
+  }));
+}
+
+/**
+ * Nach der bestätigten Zahlung (nicht kritisch, Fehler werden verschluckt): Jetzt ist die Buchung verbindlich – Buchungsbestätigung
+ * wie bei jeder neuen Buchung und, ohne Hallenschlüssel am Tag, die Push-Nachricht „Halle aufsperren“ an den Hallenwart.
+ */
+export async function nachZahlung(db: Db, bid: string): Promise<void> {
+  const [b] = await db`select v.datum::text as datum, v.adrnr, v.kunde, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis
+                         from tco.platz_vorkasse v join tco.bookings b on b.bid = v.bid and b.datum = v.datum where v.bid = ${bid}`;
+  if (!b) return;
+  const { bestaetigen } = await import('./benachrichtigung.js');
+  await bestaetigen(db, { bid, datum: b.datum }, 'neu').catch(() => null);
+  const { hatSchluessel, aufsperrenNachricht } = await import('./schluessel.js');
+  if (await hatSchluessel(db, b.adrnr, b.datum)) return;
+  const { pushAnRecht } = await import('../../../../server/src/lib/push.js');
+  const { PUSH } = await import('../push.js');
+  await pushAnRecht('tco.platzbuchung:verwalten', PUSH.aufsperren, aufsperrenNachricht(b.kunde, b.datum, b.von, b.bis === '00:00' ? '24:00' : b.bis)).catch(() => 0);
+}

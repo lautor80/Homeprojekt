@@ -94,7 +94,10 @@ interface Preis { betrag: number | null; kostenfrei: boolean; fehler: string | n
 interface Einzel {
   bid: string; datum: string; von: string; bis: string; platz: string; platz_id: number | null; art: string; status: string;
   preis: Preis; aenderbar: boolean; aenderbar_bis: string | null; quelle: string; text: string | null; abgerechnet: boolean;
+  /** Vorkasse (Erstkunden): Zahlung offen bis …, bezahlt, bestätigt, nicht bezahlt – null ohne Vorkasse */
+  vorkasse?: Vorkasse | null;
 }
+interface Vorkasse { bid: string; betrag: number; status: 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT'; status_text: string; bis: string }
 interface Abo {
   bid: string; platz: string; wochentag: string; von: string; bis: string; erster: string; letzter: string;
   termine: number; kommend: number; naechster: string | null; preis: Preis; text: string | null; quelle: string;
@@ -106,7 +109,7 @@ interface Abo {
 interface AboTermin { datum: string; von: string; bis: string; storniert: boolean; stornierbar: boolean; stornierbar_bis: string | null; abgerechnet: boolean }
 interface Meine { ich: { name: string }; einzel: Einzel[]; abos: Abo[] }
 interface Rechnung { rgnr: string; jahr: number; betrag: number; datum: string | null; bezahlt: string | null; status: string; dokument: boolean; aktuell: boolean; entwurf: boolean; online_offen?: number | null; baum?: { titel: string; summe: number; positionen: { text: string; menge: string; betrag: number; storno: boolean }[] }[] }
-interface Entwurf { bid?: string; platz_id: number; datum: string; von: string; dauer: number; text: string }
+interface Entwurf { bid?: string; platz_id: number; datum: string; von: string; dauer: number; text: string; vorkasse?: Vorkasse | null }
 
 export const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 export const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -239,8 +242,8 @@ export function PlatzBuchen() {
     );
   }
 
-  const bearbeiten = (b: { bid: string; datum: string; von: string; bis: string; text: string | null }, platzId: number) =>
-    setEntwurf({ bid: b.bid, platz_id: platzId, datum: b.datum, von: b.von, dauer: min(b.bis) - min(b.von), text: b.text ?? '' });
+  const bearbeiten = (b: { bid: string; datum: string; von: string; bis: string; text: string | null; vorkasse?: Vorkasse | null }, platzId: number) =>
+    setEntwurf({ bid: b.bid, platz_id: platzId, datum: b.datum, von: b.von, dauer: min(b.bis) - min(b.von), text: b.text ?? '', vorkasse: b.vorkasse ?? null });
 
   return (
     <AppPage title="Platz buchen" subtitle={tag ? `${tag.ich.name} · Freiplätze und Halle` : undefined}>
@@ -397,7 +400,12 @@ export function PlatzBuchen() {
                             {b.art && <span>{b.art}</span>}
                             {b.status === '2' && <ObjectStatus state="Negative">storniert</ObjectStatus>}
                             {b.quelle === 'EP3' && <ObjectStatus state="Information">aus EP3</ObjectStatus>}
-                            {b.abgerechnet && <ObjectStatus state="Positive">abgerechnet</ObjectStatus>}
+                            {b.vorkasse && b.status !== '2' && (
+                              <ObjectStatus state={b.vorkasse.status === 'OFFEN' ? 'Critical' : b.vorkasse.status === 'VERFALLEN' ? 'Negative' : 'Positive'}>
+                                {b.vorkasse.status === 'OFFEN' ? `Zahlung offen bis ${b.vorkasse.bis} Uhr` : b.vorkasse.status_text}
+                              </ObjectStatus>
+                            )}
+                            {b.abgerechnet && !(b.vorkasse?.status === 'BEZAHLT') && <ObjectStatus state="Positive">abgerechnet</ObjectStatus>}
                             {b.aenderbar_bis && <span>änderbar bis {b.aenderbar_bis}</span>}
                             {b.text && <span>„{b.text}“</span>}
                           </div>
@@ -758,6 +766,9 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onBelegt, onKopieren, 
 type Fuer = 'ICH' | 'MITGLIED' | FestArt;
 const FEST_VORGABE: Record<FestArt, string> = { TRAINING: 'Jugendtraining', SCHNUPPER: 'Schnuppertraining', SPERRE: 'Sperrzeit', VERANSTALTUNG: 'Veranstaltung' };
 
+/** Kennung: Buchung mit Vorkasse angelegt – der Dialog wechselt zum Bezahlen statt sich zu schließen */
+const ZAHLEN = Symbol('zahlen');
+
 function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Entwurf; verwalten?: boolean; onClose: () => void; onFertig: (text: string) => void }) {
   const [e, setE] = useState<Entwurf>(entwurf);
   // nur bei neuen Terminen: für mich (wie bisher), für ein Mitglied/vereinsintern oder als Training, Schnuppertraining, Sperrzeit, Veranstaltung
@@ -776,7 +787,12 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
     }
   }, [verwalten, fuer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tag, setTag] = useState<Tag | null>(null);
-  const [pruefung, setPruefung] = useState<{ fehler: string | null; preis: Preis } | null>(null);
+  const [pruefung, setPruefung] = useState<{ fehler: string | null; preis: Preis; vorkasse?: { minuten: number } | null } | null>(null);
+  // Vorkasse (Erstkunden): nach dem Reservieren direkt bezahlen – die Buchung gilt erst mit der Zahlung
+  const [zahlen, setZahlen] = useState<{ vorkasse: Vorkasse; text: string } | null>(null);
+  // bestehende Buchung mit Vorkasse: offen → bezahlen oder stornieren, bezahlt → nur stornieren
+  const vkStatus = entwurf.vorkasse?.status;
+  const nurStorno = !!e.bid && (vkStatus === 'OFFEN' || vkStatus === 'BEZAHLT');
   const [busy, setBusy] = useState(false);
   const [storno, setStorno] = useState(false);
   const [meldung, setMeldung] = useState<string | null>(null);
@@ -790,7 +806,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
     setPruefung(null);
     if (!p || !ich) return;
     const t = setTimeout(() => {
-      api.post<{ fehler: string | null; preis: Preis }>(`${PB}/pruefen`, { platz_id: e.platz_id, datum: e.datum, von: e.von, bis, bid: e.bid ?? null, fuer: person || null })
+      api.post<{ fehler: string | null; preis: Preis; vorkasse?: { minuten: number } | null }>(`${PB}/pruefen`, { platz_id: e.platz_id, datum: e.datum, von: e.von, bis, bid: e.bid ?? null, fuer: person || null })
         .then(setPruefung).catch((x) => setMeldung((x as Error).message));
     }, 200);
     return () => clearTimeout(t);
@@ -814,26 +830,59 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
 
   async function ausfuehren(fn: () => Promise<{ text: string; hinweis?: string }>) {
     setBusy(true); setMeldung(null);
-    try { const r = await fn(); onFertig(r.hinweis ? `${r.text} ${r.hinweis}` : r.text); } catch (x) { setMeldung((x as Error).message); } finally { setBusy(false); }
+    try { const r = await fn(); onFertig(r.hinweis ? `${r.text} ${r.hinweis}` : r.text); } catch (x) { if (x !== ZAHLEN) setMeldung((x as Error).message); } finally { setBusy(false); }
   }
   const body = { platz_id: e.platz_id, datum: e.datum, von: e.von, bis, text: e.text.trim() || null };
   const speichern = () => ausfuehren(() => {
     if (e.bid) return api.put<{ text: string }>(`${PB}/buchungen/${e.bid}`, body);
     if (fuer === 'MITGLIED') return api.post<{ text: string }>(`${PB}/verwalten/buchung`, { ...body, adrnr, intern: adrnr ? null : intern.trim() || null });
     if (festArt) return api.post<{ text: string }>(`${PB}/verwalten/belegung`, { ...body, art: festArt, bezeichnung: bezeichnung.trim() });
-    return api.post<{ text: string; hinweis?: string }>(`${PB}/buchungen`, { ...body, fuer: person || null });
+    return api.post<{ text: string; hinweis?: string; vorkasse?: Vorkasse | null }>(`${PB}/buchungen`, { ...body, fuer: person || null })
+      .then((r) => { if (r.vorkasse) { setZahlen({ vorkasse: r.vorkasse, text: r.text }); throw ZAHLEN; } return r; });
   });
   const bereit = ich ? !!pruefung && !pruefung.fehler : fuer === 'MITGLIED' ? !!adrnr || !!intern.trim() : !!bezeichnung.trim();
+  const vorkasse = ich && !e.bid ? pruefung?.vorkasse ?? null : null;
+
+  // Vorkasse: Reservierung angelegt – jetzt bezahlen (oder später unter „Meine Buchungen“, solange die Frist läuft)
+  if (zahlen) {
+    return createPortal(
+      <Dialog open stretch={istKlein()} headerText="Jetzt bezahlen" onClose={() => onFertig(zahlen.text)}
+              footer={<FussLeiste endContent={<Button onClick={() => onFertig(zahlen.text)}>Später bezahlen</Button>} />}>
+        <div className="portal-mz__form">
+          {meldung && <MessageStrip design="Negative" onClose={() => setMeldung(null)}>{meldung}</MessageStrip>}
+          <MessageStrip design="Critical" hideCloseButton>{zahlen.text}</MessageStrip>
+          <Text>Die Stunde ist für dich vorläufig reserviert. Verbindlich ist die Buchung erst, wenn die Zahlung bestätigt ist – dann bekommst du die Buchungsbestätigung.</Text>
+          <JetztBezahlen ziel="BUCHUNG" bezug={zahlen.vorkasse.bid} betrag={zahlen.vorkasse.betrag} onError={(t) => setMeldung(t)} />
+        </div>
+      </Dialog>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <Dialog open stretch={istKlein()} headerText={e.bid ? 'Buchung ändern' : festArt ? `${FEST_ARTEN[festArt]} eintragen` : 'Platz buchen'} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {e.bid && <Button design="Negative" icon="cancel" disabled={busy} onClick={() => setStorno(true)}>Stornieren</Button>}
-              <Button design="Emphasized" disabled={busy || !bereit || sperre.zustand !== 'eigen'} onClick={speichern}>{e.bid ? 'Speichern' : festArt ? 'Eintragen' : 'Verbindlich buchen'}</Button>
+              {!nurStorno && <Button design="Emphasized" disabled={busy || !bereit || sperre.zustand !== 'eigen'} onClick={speichern}>{e.bid ? 'Speichern' : festArt ? 'Eintragen' : vorkasse ? 'Reservieren und bezahlen' : 'Verbindlich buchen'}</Button>}
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       <div className="portal-mz__form">
         {meldung && <MessageStrip design="Negative" onClose={() => setMeldung(null)}>{meldung}</MessageStrip>}
+        {vkStatus === 'OFFEN' && e.bid && (
+          <MessageStrip design="Critical" hideCloseButton>
+            <b>Zahlung offen:</b> Die Buchung gilt erst nach der Zahlung – bitte bis {entwurf.vorkasse!.bis} Uhr bezahlen, sonst wird die Stunde wieder frei.
+            <div style={{ marginTop: '0.5rem' }}><JetztBezahlen ziel="BUCHUNG" bezug={e.bid} betrag={entwurf.vorkasse!.betrag} onError={(t) => setMeldung(t)} kompakt /></div>
+          </MessageStrip>
+        )}
+        {vkStatus === 'BEZAHLT' && (
+          <MessageStrip design="Information" hideCloseButton>Die Buchung ist bezahlt. Ändern geht nicht mehr – du kannst sie bis zur Stornofrist stornieren; den Betrag erstattet der Verein.</MessageStrip>
+        )}
+        {vorkasse && (
+          <MessageStrip design="Information" hideCloseButton>
+            <b>Vorkasse:</b> Als neuer Kunde bezahlst du die Hallenstunde gleich online. Die Stunde ist danach {vorkasse.minuten} Minuten für dich reserviert
+            und wird mit der Zahlung verbindlich – ohne Zahlung wird sie wieder frei.
+          </MessageStrip>
+        )}
         {ich && !e.bid && p?.art === 'HALLE' && tag?.buchungssperre && (
           <MessageStrip design="Negative" hideCloseButton><b>Buchungssperre Halle:</b> {tag.buchungssperre}</MessageStrip>
         )}
@@ -962,7 +1011,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
             {p.storno_frist ? ` Ändern und Stornieren bis ${p.storno_frist} Std. vor Beginn.` : ' Ändern und Stornieren bis zum Beginn.'}
           </Text>
         )}
-        {p?.abrechnen && (
+        {p?.abrechnen && !vorkasse && !vkStatus && (
           <Text className="portal-muted portal-small">
             Die Bezahlung erfolgt per Rechnung: Gebuchte Stunden werden gesammelt abgerechnet, die Rechnung erhältst du per E-Mail.
           </Text>

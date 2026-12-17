@@ -498,7 +498,10 @@ export async function rechnungAnlegen(tx: Db, kunde: string): Promise<string> {
  * Zukünftige Termine werden nie zugeordnet; ein Abo ergibt eine Position für die ganze Serie
  * und sperrt alle Termine der BID (auch später importierte, siehe Import).
  */
-export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: string; datum: string }[]) {
+export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: string; datum: string }[],
+  /** vorkasse: Rechnung zur Online-Zahlung einer Hallenbuchung vor dem Spieltermin (platz/vorkasse.ts) – ohne Termin-Prüfung
+   *  und ohne Verrechnung von Gutscheinen (bezahlt wird genau der Preis der Buchung) */
+  o: { vorkasse?: boolean } = {}) {
   const k = await kopfLesen(tx, rgnr);
   if (!rgAenderbar(k)) throw new BusinessError(`Rechnung ${rgnr} nimmt keine Positionen mehr auf`);
   const preise = await preiseLesen(tx);
@@ -515,7 +518,7 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
     if (!b || (b.assigned ?? '') !== '') continue;
     // Abgerechnet wird erst nach dem Spieltermin (Ende der Buchung erreicht) – auch in der automatischen Zuordnung und auch
     // am Tag selbst. Bei einem Abo zählt der erste offene Termin der Serie.
-    if (!vergangen(b.datum, b.time_ende)) { zukunft++; continue; }
+    if (!o.vorkasse && !vergangen(b.datum, b.time_ende)) { zukunft++; continue; }
     const status = b.status === '3' && b.status_abw === '1' ? '1' : b.status;
     const fest = status === '3' && b.festpreis != null;
     const pr = fest
@@ -536,7 +539,7 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
     anzahl++;
   }
   // Guthaben der Person (Gutscheine, Zehnerkarten) gegen die Buchungen der Rechnung verrechnen – setzt auch den Betrag neu
-  if (anzahl) await gutscheineVerrechnen(tx, rgnr);
+  if (anzahl) await (o.vorkasse ? betragNeu(tx, rgnr) : gutscheineVerrechnen(tx, rgnr));
   return { anzahl, preisfehler, zukunft };
 }
 

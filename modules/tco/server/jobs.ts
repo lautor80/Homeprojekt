@@ -736,15 +736,23 @@ export const TCO_JOBS: JobDef[] = [
     id: 'tco.zahlung.pruefen',
     text: 'Online-Zahlungen prüfen',
     beschreibung: 'Fragt bei SumUp und PayPal den Stand aller Online-Zahlungen ab, die noch nicht abgeschlossen sind (z. B. weil der Käufer '
-      + 'die Bezahlseite geschlossen hat, bevor er zurückkam) – bezahlte werden gebucht und erledigt, nach 48 Stunden gilt eine Zahlung als abgelaufen.',
+      + 'die Bezahlseite geschlossen hat, bevor er zurückkam) – bezahlte werden gebucht und erledigt, nach 48 Stunden gilt eine Zahlung als abgelaufen. '
+      + 'Gibt außerdem Hallenbuchungen mit Vorkasse wieder frei, die bis zum Ende der Zahlungsfrist nicht bezahlt wurden.',
     bereich: 'Einstellungen → Online-Zahlung',
     standardPlan: { art: 'intervall', minuten: 10 },
     recht: 'tco.onlinezahlung:display',
     ausfuehren: async (ctx) => {
-      const { offeneNachpruefen } = await import('./zahlung/logik.js');
+      const { offeneNachpruefen, vorkasseNachpruefen } = await import('./zahlung/logik.js');
       const r = await offeneNachpruefen({ log: (t) => ctx.log(t) });
-      if (!r.geprueft) return nichts(ctx, 'Keine offene Online-Zahlung.');
-      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.`;
+      // Vorkasse für Hallenbuchungen: nicht bezahlte Stunden nach Ablauf der Frist wieder freigeben (platz/vorkasse.ts)
+      const v = await vorkasseNachpruefen({ log: (t) => ctx.log(t) });
+      if (v.freigegeben) {
+        const { freiPruefen } = await import('./platz/frei.js');
+        const { DB } = await import('./verein.js');
+        await freiPruefen(DB).catch((e) => ctx.log(`Frei-Benachrichtigung: ${(e as Error).message}`));
+      }
+      if (!r.geprueft && !v.freigegeben) return nichts(ctx, 'Keine offene Online-Zahlung.');
+      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}`;
     },
   },
   {

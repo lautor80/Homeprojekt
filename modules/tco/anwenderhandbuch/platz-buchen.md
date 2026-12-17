@@ -41,6 +41,24 @@ Ist die Zeit inzwischen von jemand anderem reserviert, zeigt der Dialog einen Hi
 
 Du bekommst eine Bestätigung per E-Mail, mit dem Termin als Kalendereintrag im Anhang.
 
+### Neu beim Verein: Hallenstunde gleich bezahlen (Vorkasse)
+
+Hat der Verein die Vorkasse eingeschaltet, bezahlen Hallennutzer ohne Mitgliedschaft eine Hallenstunde sofort online, solange sie noch keine bezahlte Hallenrechnung haben (je nach Einstellung auch immer). Mitglieder sind nicht betroffen.
+
+1. Der Buchungsdialog zeigt den Hinweis **Vorkasse:** und statt **Verbindlich buchen** den Knopf **Reservieren und bezahlen**.
+2. Danach ist die Stunde für dich vorläufig reserviert, für andere also schon belegt. Der Dialog **Jetzt bezahlen** nennt die Frist, z. B. „Bitte bis 14:35 Uhr bezahlen“.
+3. Tippe auf **Karte (SumUp)** (bzw. **PayPal**). Du bezahlst auf der Seite des Anbieters und kommst danach ins Portal zurück.
+4. Sobald der Anbieter die Zahlung bestätigt, gilt die Buchung. Du bekommst die Buchungsbestätigung, und unter **Meine Buchungen → Rechnungen** steht die bezahlte Rechnung.
+
+Mit **Später bezahlen** schließt du den Dialog. Die Buchung steht dann unter **Meine Buchungen** mit **Zahlung offen bis …**; antippen und dort bezahlen. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei.
+
+```ablauf
+Hallennutzer: Reservieren und bezahlen
+Portal: Stunde vorläufig reserviert
+Hallennutzer: online bezahlen
+Portal: Buchung gilt, Rechnung bezahlt
+```
+
 ```ablauf
 Mitglied: Platz buchen
 Portal: Bestätigung und Erinnerung
@@ -87,11 +105,23 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - **Wer darf:** wer die Buchung angelegt hat (Recht *Platz buchen*, also jedes buchende Mitglied und jeder Hallennutzer), bis zur Stornofrist des Platzes.
 - **Danach:** Die Buchung gilt mit der neuen Zeit, der Preis wird neu berechnet. Du bekommst eine Bestätigung mit dem geänderten Kalendereintrag. Die alte Zeit ist sofort wieder frei; wer sie vorgemerkt hat, wird benachrichtigt.
 
+### Reservieren und bezahlen (Vorkasse)
+
+- **So geht es:** Freie Hallenzeit antippen, **Beginn** und **Dauer** wählen, **Reservieren und bezahlen**, dann im Dialog **Jetzt bezahlen** den Anbieter wählen. **Später bezahlen** schließt den Dialog, die Reservierung bleibt bis zur Frist.
+- **Wer darf:** Hallennutzer ohne Mitgliedschaft mit *Platz buchen*, wenn der Verein die Vorkasse eingeschaltet hat (Einstellung *nur Erstkunden* bis zur ersten bezahlten Hallenrechnung oder *alle Hallennutzer ohne Mitgliedschaft*).
+- **Danach:** Bezahlt: Die Buchung gilt, du bekommst die Bestätigung, die Rechnung steht als bezahlt unter **Rechnungen**. Nicht bezahlt bis zur Frist (Vorgabe 30 Minuten): Die Buchung wird mit „Vorkasse nicht bezahlt“ storniert und die Stunde ist wieder frei.
+
+### Offene Zahlung nachholen
+
+- **So geht es:** **Meine Buchungen → Einzelbuchungen**, die Buchung mit **Zahlung offen bis …** antippen und im Hinweis **Zahlung offen** den Anbieter wählen.
+- **Wer darf:** wer die Buchung angelegt hat, bis zum Ende der Frist.
+- **Danach:** wie bei *Reservieren und bezahlen*. Ändern geht erst nach der Zahlung; stornieren geht jederzeit, dann ist nichts zu bezahlen.
+
 ### Buchung stornieren
 
 - **So geht es:** Buchung öffnen wie beim Ändern, unten **Stornieren** wählen und die Rückfrage **Buchung stornieren** („… wirklich stornieren?“) mit **Stornieren** bestätigen. **Abbrechen** lässt die Buchung stehen.
 - **Wer darf:** wer die Buchung angelegt hat, bis zur Stornofrist des Platzes (steht im Buchungsdialog, z. B. „Ändern und Stornieren bis 24 Std. vor Beginn“). Danach, bei schon abgerechneten Buchungen und bei Abos storniert nur der Hallenwart oder Kassenwart in der [Platzverwaltung](kapitel:tco-platzverwaltung).
-- **Danach:** Die Stunde wird nicht berechnet und ist sofort frei. Du bekommst eine Stornobestätigung per E-Mail bzw. Push, je nach Einstellung (der Kalendereintrag wird abgesagt); wer die Zeit vorgemerkt hat, bekommt eine Nachricht. Rückgängig machen geht nicht, buche einfach neu.
+- **Danach:** Die Stunde wird nicht berechnet und ist sofort frei. Du bekommst eine Stornobestätigung per E-Mail bzw. Push, je nach Einstellung (der Kalendereintrag wird abgesagt); wer die Zeit vorgemerkt hat, bekommt eine Nachricht. Rückgängig machen geht nicht, buche einfach neu. War die Buchung schon per Vorkasse bezahlt, lässt sie sich nicht mehr ändern, aber bis zur Stornofrist stornieren; der Kassenwart erstattet dir den Betrag.
 
 ### Abo-Termin stornieren (nur Einzelabrechnung)
 
@@ -199,7 +229,8 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - Die Rechnung geht an die Person, für die gebucht wurde, bei Kindern an den Zahler.
 - Welche Nachrichten du aufs Handy bekommst, stellst du im Benutzermenü unter **Benachrichtigungen → Platz buchen** ein.
 - Sagt der Verein einen Termin ab, etwa wegen Regen, bekommst du eine Nachricht. Eine Erinnerung kommt standardmäßig 2 Stunden vor dem Termin.
-- Gutscheine und Zehnerkarten werden auf der Hallenrechnung automatisch verrechnet, siehe [Meine Gutscheine](kapitel:tco-meine-gutscheine).
+- Gutscheine und Zehnerkarten werden auf der Hallenrechnung automatisch verrechnet, siehe [Meine Gutscheine](kapitel:tco-meine-gutscheine). Bei der Vorkasse gilt das nicht: Bezahlt wird genau der Preis der Stunde.
+- Buchungen, die der Hallenwart oder die Platzverwaltung für dich anlegt, brauchen keine Vorkasse.
 
 ## Wenn etwas nicht klappt
 
@@ -207,5 +238,7 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 | --- | --- |
 | Die Zeit ist grau oder „Reserviert“. | Dort ist Training, eine Sperrzeit oder ein Abo-Wunsch für die Saison. Merke die Zeit vor oder such eine andere. |
 | Ich kann nicht so weit im Voraus buchen. | Jeder Platz hat einen Buchungsvorlauf. Später geht es. |
+| Meine Buchung ist storniert mit „Vorkasse nicht bezahlt“. | Die Zahlungsfrist war abgelaufen. Buche neu und bezahle gleich. Hast du trotzdem bezahlt, erstattet der Kassenwart den Betrag. |
+| Der Knopf **Speichern** fehlt. | Die Buchung wartet auf die Zahlung oder ist schon bezahlt. Bezahlen bzw. stornieren und neu buchen. |
 | Der Knopf zum Stornieren fehlt. | Die Stornofrist ist vorbei oder die Buchung ist schon abgerechnet. Sprich den Hallenwart an. |
 | Ich bekomme keine Push-Nachricht. | Push muss auf dem Gerät eingeschaltet sein, siehe [Startseite und Navigation](kapitel:tco-startseite). |

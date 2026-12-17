@@ -284,6 +284,13 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'platz_vorkasse', gruppe: G.rechnung, titel: 'Vorkasse für Hallenbuchungen', tabelle: 'tco.platz_vorkasse', bezug: 'adrnr', art: 'adrnr', sortierung: 't.angelegt_am',
+    felder: [
+      { spalte: 'datum', titel: 'Spieltag', art: 'datum' }, { spalte: 'betrag', titel: 'Betrag', art: 'zahl' }, { spalte: 'status', titel: 'Stand' },
+      { spalte: 'frist', titel: 'Zahlen bis', art: 'zeitpunkt' }, { spalte: 'erledigt_am', titel: 'Erledigt', art: 'zeitpunkt' }, { spalte: 'rgnr_txt', titel: 'Rechnung' },
+    ],
+  },
+  {
     id: 'gutscheine', gruppe: G.rechnung, titel: 'Gutscheine und Zehnerkarten (eingelöstes Guthaben)', tabelle: 'tco.gs_gutscheine', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
     hinweis: 'Der Einlösecode wird nicht ausgegeben. Der Verbrauch steht als eigene Position auf den Hallenrechnungen.',
     felder: [
