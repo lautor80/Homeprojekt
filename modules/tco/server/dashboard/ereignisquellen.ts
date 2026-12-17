@@ -90,6 +90,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
   // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)
+  'job:tco.fundsachen.lauf': { aufgabe: 'FUND:' },
   'job:tco.kalender.nuliga': { ohne: 'Ergebnis und Platzkonflikte je Spiel stehen im Laufprotokoll; scheitert der Abruf, meldet der Planer die Störung (Quelle JOB) – Buchungen werden nie storniert' },
 
   // ---------------------------------------------------------------- Eingänge ohne Anmeldung: Kern
