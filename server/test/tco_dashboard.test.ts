@@ -510,14 +510,15 @@ test('Dashboard/Halle: Jugendtraining als eigenes Segment – Buchungen auf „J
 
   const std = await halleStundenLesen(sql as never, '2012-01-01', '2012-12-31');
   const wert = (m: number, art: string) => std.find((s) => s.monat === m && s.art === art)?.stunden;
-  assert.equal(wert(3, 'JUGEND'), 7.5, '2 (Abo) + 1 (Einzel) + 3 × 1,5 (feste Belegung ohne Absage)');
+  // Mo 05.03. ist 16–18 schon als „Jugendtraining“ gebucht: von der Belegung 17–18:30 zählt nur 18–18:30 (keine Doppelzählung)
+  assert.equal(wert(3, 'JUGEND'), 6.5, '2 (Abo) + 1 (Einzel) + 0,5 + 2 × 1,5 (feste Belegung ohne Absage, ohne schon gebuchte Zeit)');
   assert.equal(wert(4, 'JUGEND'), 2);
   assert.equal(wert(3, 'EINZEL'), 1);
   assert.equal(wert(3, 'ABO'), undefined);
 
   const c = await chartHalle(sql as never, [2012], 2012);
-  assert.deepEqual(c.stacks.map((s) => s.text), ['Einzelbuchung (1 Std)', 'Jugendtraining (9,5 Std)']);
-  assert.equal(c.bars[0].text, '2012: 10,5 Std');
+  assert.deepEqual(c.stacks.map((s) => s.text), ['Einzelbuchung (1 Std)', 'Jugendtraining (8,5 Std)']);
+  assert.equal(c.bars[0].text, '2012: 9,5 Std');
 
   // Einzelbuchungen-Diagramm: Jugendtraining zählt nicht
   const r = await admin('GET', `${D}/halle-einzel?raster=JAHR&jahr=2012`);

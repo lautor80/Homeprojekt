@@ -259,6 +259,9 @@ const zeitMin = (t: string, ende: boolean) => { const [hh, mm] = t.split(':').ma
  * je Jahr und Monat in Stunden: je Termin und Hallenplatz die Dauer – leere Platzliste = alle Hallenplätze, Freiplätze
  * zählen nicht, abgesagte Termine (platzbelegung_ausfall) auch nicht. Einmalige Belegungen (von = bis) gelten an ihrem Tag
  * unabhängig von den Wochentagen (#672). Ein aufgegebener Hallenplatz (gültig bis) zählt danach nicht mehr.
+ * Jede Platzstunde zählt nur einmal: Zeit, die auf demselben Hallenplatz schon gebucht ist (Status 1/3/5, z. B. die
+ * EP3-Buchungen des Benutzers „Jugendtraining“), fällt aus der Belegung heraus – die Buchung zählt bereits in
+ * halleStundenLesen. Buchungen ohne bekannten Platz gelten für alle Hallenplätze, Buchungen auf Freiplätzen für keinen.
  */
 export async function festeTrainingStunden(db: Db, von: string, bis: string): Promise<{ jahr: number; monat: number; stunden: number }[]> {
   const halle = await db`select id, gueltig_bis::text as gb from tco.plaetze where art = 'HALLE'`;
@@ -267,6 +270,30 @@ export async function festeTrainingStunden(db: Db, von: string, bis: string): Pr
                                to_char(zeit_von, 'HH24:MI') as von, to_char(zeit_bis, 'HH24:MI') as bis
                           from tco.platzbelegungen where aktiv and art = 'TRAINING' and datum_bis >= ${von} and datum_von <= ${bis}`;
   if (!fest.length) return [];
+  // gebuchte Zeiten je Tag: Platz-ID (null = unbekannt → alle Hallenplätze); Freiplätze fallen weg
+  const platzId = new Map<string, number | 'FREI'>();
+  for (const p of await db`select id, art, name, aliase from tco.plaetze`) {
+    for (const n of [p.name, ...String(p.aliase ?? '').split(',')]) if (String(n ?? '').trim()) platzId.set(String(n).trim().toUpperCase(), p.art === 'HALLE' ? p.id : 'FREI');
+  }
+  const gebucht = new Map<string, { platz: number | null; von: number; bis: number }[]>();
+  for (const b of await db`select datum::text as datum, upper(trim(coalesce(platz, ''))) as platz,
+                                  to_char(time_start, 'HH24:MI') as von, to_char(time_ende, 'HH24:MI') as bis
+                             from tco.bookings where datum between ${von} and ${bis} and status in ('1', '3', '5')
+                              and time_start is not null and time_ende is not null`) {
+    const p = platzId.get(b.platz);
+    if (p === 'FREI') continue;
+    gebucht.set(b.datum, [...(gebucht.get(b.datum) ?? []), { platz: p ?? null, von: zeitMin(b.von, false), bis: zeitMin(b.bis, true) }]);
+  }
+  /** Minuten von [a, e) auf Platz p, die an Tag d nicht schon gebucht sind */
+  const frei = (d: string, p: number, a: number, e: number) => {
+    let st: [number, number][] = [[a, e]];
+    for (const g of gebucht.get(d) ?? []) {
+      if (g.platz !== null && g.platz !== p) continue;
+      st = st.flatMap(([x, y]): [number, number][] => (g.bis <= x || g.von >= y ? [[x, y]]
+        : [...(g.von > x ? [[x, g.von] as [number, number]] : []), ...(g.bis < y ? [[g.bis, y] as [number, number]] : [])]));
+    }
+    return st.reduce((m, [x, y]) => m + y - x, 0);
+  };
   const ausfall = new Set((await db`select schluessel, platz_id, datum::text as datum from tco.platzbelegung_ausfall where datum between ${von} and ${bis}`)
     .map((a) => `${a.schluessel}|${a.platz_id}|${a.datum}`));
   const summe = new Map<string, number>();
@@ -282,7 +309,10 @@ export async function festeTrainingStunden(db: Db, von: string, bis: string): Pr
       if (f.dv !== f.db && !String(f.wochentage).includes(String(((x.getUTCDay() + 6) % 7) + 1))) continue;
       for (const p of ziel) {
         if ((p.gb && d > p.gb) || ausfall.has(`${k}|${p.id}|${d}`)) continue;
-        summe.set(d.slice(0, 7), (summe.get(d.slice(0, 7)) ?? 0) + dauer);
+        const a = zeitMin(f.von, false), e = zeitMin(f.bis, true);
+        summe.set(d.slice(0, 7), (summe.get(d.slice(0, 7)) ?? 0) + frei(d, p.id, a, e));
+        // auch zwei feste Belegungen auf derselben Zeit zählen nur einmal
+        gebucht.set(d, [...(gebucht.get(d) ?? []), { platz: p.id, von: a, bis: e }]);
       }
     }
   }
