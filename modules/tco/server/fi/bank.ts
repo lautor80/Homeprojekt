@@ -9,6 +9,7 @@ import { abgleichen, namensTeile, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
 import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { kontierungsVorschlag, vorbelegung } from './vorbelegung.js';
+import { trefferAuffaellig, type Quelle } from './treffer.js';
 import { offenePostenLesen, postenZumBetrag, zahlerIban, zahlerLesen, zahlerText } from './zahler.js';
 import { betragLesen as betrag } from '../../../../server/src/zahlen.js';
 
@@ -40,6 +41,8 @@ export interface BankUmsatz {
   zahler: { adrnr: string; name: string } | null;
   /** Hinweis zum erkannten Zahler mit seinen offenen Posten */
   zahlerText: string | null;
+  /** Quelle des Kontierungsvorschlags (Schlüssel, siehe treffer.ts) – für die Trefferqualität (#815) */
+  quelle: Quelle | null;
 }
 
 export interface BankDatei {
@@ -117,7 +120,7 @@ export function bankDateiLesen(buf: Buffer) {
     throw new BusinessError(`Keine Bankdatei: Spalten Buchungstag/Verwendungszweck/Betrag nicht gefunden. Erste Zeile: "${rows[0].join(';').slice(0, 120)}"`);
   }
   const f = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').replace(/\s*\n\s*/g, ' ').trim() : '');
-  const umsaetze: Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText'>[] = [];
+  const umsaetze: Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle'>[] = [];
   let id = 0;
   for (const r of rows.slice(1)) {
     const d = datum(f(r, c.tag));
@@ -171,7 +174,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
   const bis = datumListe[datumListe.length - 1];
   const u: BankUmsatz[] = d.umsaetze.map((x) => ({
     ...x, status: 'neu', statusText: 'neu', positionen: [], herkunft: '', art: 'keine', belegVorschlag: null,
-    buchungsText: kurzText(x.name, x.zweck), laufid: null, rueck: null, zahler: null, zahlerText: null,
+    buchungsText: kurzText(x.name, x.zweck), laufid: null, rueck: null, zahler: null, zahlerText: null, quelle: null,
   }));
 
   // ---- Abgleich: zuerst nach Zahler, dann nach Betrag/Datum, zuletzt Sammelpositionen (jede Buchung höchstens einmal).
@@ -203,7 +206,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
      where konto = ${konto} and posnr = 0 and datum >= ${addTage(bis, -730)} and storno_zu is null
      order by datum desc`;
 
-  const setze = (x: BankUmsatz, gkonto: string, herkunft: string, art: 'regel' | 'historie', extra: Partial<Position> = {}) => {
+  const setze = (x: BankUmsatz, gkonto: string, herkunft: string, art: 'regel' | 'historie', quelle: Quelle, extra: Partial<Position> = {}) => {
     if (!gk.has(gkonto)) {
       x.herkunft = `${herkunft} – Konto ${gkonto} ist ${jahr} nicht in Verwendung`;
       return false;
@@ -211,6 +214,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
     x.positionen = [{ gkonto, betrag: x.betrag, text: null, rgnr: null, ...extra }];
     x.herkunft = herkunft;
     x.art = art;
+    x.quelle = quelle;
     return true;
   };
 
@@ -220,7 +224,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
    * nicht die Hallenmiete ist (Winterhallenrunde auf 8009 wurde auf 8003 vorgeschlagen). Teil- und Überzahlungen werden
    * anteilig auf die Erlöskonten verteilt. `verknuepfen = false`: Rechnung bereits abgeschlossen – Konten ohne Rechnungsbezug.
    */
-  const rgVorschlag = async (x: BankUmsatz, rgnr: string, herkunft: string, verknuepfen: boolean): Promise<boolean> => {
+  const rgVorschlag = async (x: BankUmsatz, rgnr: string, herkunft: string, verknuepfen: boolean, quelle: Quelle): Promise<boolean> => {
     const teile = await rechnungAufteilung(db, rgnr);
     const ziel = zahlungAufteilen(x.betrag, teile);
     const fehlt = ziel.filter((t) => !gk.has(t.konto)).map((t) => t.konto);
@@ -233,6 +237,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
     x.herkunft = herkunft + (ziel.length > 1 ? ' · Aufteilung aus den Rechnungspositionen'
       : ziel[0].konto !== ERLOES_STANDARD ? ` · Erlöskonto ${ziel[0].konto} aus den Rechnungspositionen` : '');
     x.art = 'regel';
+    x.quelle = quelle;
     return true;
   };
 
@@ -241,7 +246,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
    * deren Erlöskonten – je Rechnung und Konto eine Position mit Rechnungsbezug.
    */
   const rgVorschlagMehrere = async (x: BankUmsatz, wahl: { nr: string; offen: number }[], herkunft: string): Promise<boolean> => {
-    if (wahl.length === 1) return rgVorschlag(x, wahl[0].nr, herkunft, true);
+    if (wahl.length === 1) return rgVorschlag(x, wahl[0].nr, herkunft, true, 'RECHNUNG_IBAN');
     const pos: BankUmsatz['positionen'] = [];
     for (const w of wahl) {
       const ziel = zahlungAufteilen(w.offen, await rechnungAufteilung(db, w.nr));
@@ -253,6 +258,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
     x.positionen = pos;
     x.herkunft = `${herkunft} · Aufteilung auf ${wahl.length} Rechnungen`;
     x.art = 'regel';
+    x.quelle = 'RECHNUNG_IBAN';
     return true;
   };
 
@@ -279,6 +285,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
         x.positionen = r.positionen;
         x.rueck = { laufid: rk.laufid, e2e: rk.e2e, rechnungen: r.rechnungen, gebuehr: r.gebuehr, aufRechnung: auf };
         x.art = 'regel';
+        x.quelle = 'RUECKLASTSCHRIFT';
         x.herkunft = `Regel: Rücklastschrift Hallen-Lastschrift Lauf ${Number(rk.laufid)} (${rk.e2e}) – Hallenrechnung ${r.rechnungen.join(', ')} wird wieder offen`
           + (auf > 0 ? `, Gebühr ${auf.toFixed(2).replace('.', ',')} € kommt auf die Rechnung` : '');
         x.buchungsText = kurzText(`Rücklastschrift ${r.rechnungen.join(' ')}`, x.name);
@@ -288,7 +295,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
     // Sammelgutschrift einer Sollstellung (Summe passt, Fälligkeit ±14 Tage)
     if (x.betrag > 0) {
       const l = laufZuZahlung(laeufe.filter((y) => !laufVergeben.has(y.laufid)), x.betrag, x.datum);
-      if (l && setze(x, l.konto, `Regel: ${l.text} – wird je Position aufgeteilt`, 'regel')) {
+      if (l && setze(x, l.konto, `Regel: ${l.text} – wird je Position aufgeteilt`, 'regel', 'SOLLSTELLUNG')) {
         x.laufid = l.laufid;
         laufVergeben.add(l.laufid);
         x.buchungsText = `SEPA-Sammeleinzug ${l.sollper.slice(4, 6)}/${l.sollper.slice(0, 4)} Lauf ${Number(l.laufid)}`;
@@ -296,14 +303,14 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       }
     }
     const zweckU = x.zweck.toUpperCase();
-    if (konto === '654' && /teilzahlung darlehen/i.test(nz)) { setze(x, '1360', 'Regel: Teilzahlung Darlehen', 'regel'); continue; }
-    if (konto === '654' && /abschluss per/i.test(nz)) { setze(x, '2100', 'Regel: Darlehenszinsen', 'regel'); continue; }
+    if (konto === '654' && /teilzahlung darlehen/i.test(nz)) { setze(x, '1360', 'Regel: Teilzahlung Darlehen', 'regel', 'DARLEHEN_TILGUNG'); continue; }
+    if (konto === '654' && /abschluss per/i.test(nz)) { setze(x, '2100', 'Regel: Darlehenszinsen', 'regel', 'DARLEHEN_ZINS'); continue; }
     if (x.betrag > 0) {
       const m = [...nz.matchAll(/(?<!\d)(20\d{2})\D{0,4}(\d{3})(?!\d)/g)].map((y) => `${y[1]}_${y[2]}`).find((n) => rgnrDa.has(n));
       if (m) {
         const rg = rgnrDa.get(m)!;
         const offen = rg.status !== '4' && rg.status !== '6';
-        await rgVorschlag(x, m, `Regel: Hallenrechnung ${m} im Text${offen ? '' : ' (bereits abgeschlossen)'}`, offen);
+        await rgVorschlag(x, m, `Regel: Hallenrechnung ${m} im Text${offen ? '' : ' (bereits abgeschlossen)'}`, offen, 'RECHNUNG_TEXT');
         if (offen) rgVergeben.add(m);
         rgZuUmsatz.set(x, m);
         continue;
@@ -319,25 +326,25 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
         }
       }
       if (/sumup/i.test(nz)) {
-        if (setze(x, '8005', 'Regel: SumUp-Auszahlung – Gebühren bitte eintragen', 'regel')) {
+        if (setze(x, '8005', 'Regel: SumUp-Auszahlung – Gebühren bitte eintragen', 'regel', 'SUMUP')) {
           // Gebühr wird positiv erfasst und abgezogen: Einzahlung = Clubheimerträge (8005) − Kosten des Geldverkehrs (4970)
           x.positionen.push({ gkonto: '4970', betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true });
         }
         continue;
       }
     }
-    if (zweckU.startsWith('ABSCHLUSS PER') || x.buchungstext.includes('ABSCHLUSS')) { setze(x, '4970', 'Regel: Kontoabschluss', 'regel'); continue; }
+    if (zweckU.startsWith('ABSCHLUSS PER') || x.buchungstext.includes('ABSCHLUSS')) { setze(x, '4970', 'Regel: Kontoabschluss', 'regel', 'KONTOABSCHLUSS'); continue; }
     if (x.buchungstext.includes('EINR.-LASTSCHRIFT')) {
       const mon = Number(x.datum.slice(5, 7));
-      setze(x, mon === 1 || mon === 7 ? '8002' : '8006', 'Regel: Sammeleinzug (Lastschrift) – Sollstellung bereits verbucht?', 'regel');
+      setze(x, mon === 1 || mon === 7 ? '8002' : '8006', 'Regel: Sammeleinzug (Lastschrift) – Sollstellung bereits verbucht?', 'regel', 'SAMMELEINZUG');
       continue;
     }
-    if (x.buchungstext.includes('RETOURE') && zweckU.includes('JUGENDTR')) { setze(x, '8006', 'Regel: Rücklastschrift Jugendtraining', 'regel'); continue; }
+    if (x.buchungstext.includes('RETOURE') && zweckU.includes('JUGENDTR')) { setze(x, '8006', 'Regel: Rücklastschrift Jugendtraining', 'regel', 'RUECK_JUGEND'); continue; }
 
     // Hallenrechnung am Betrag: offener Betrag gleich der Gutschrift – bei mehreren entscheidet der Name des Zahlers
     if (x.betrag > 0) {
       const rg = rechnungAmBetrag(offeneRg.filter((r) => !rgVergeben.has(r.rgnr_txt)), x.betrag, x.name);
-      if (rg && await rgVorschlag(x, rg.rgnr_txt, `Vorschlag: offene Hallenrechnung ${rg.rgnr_txt} (${rg.kunde}) mit gleichem Betrag${rg.name ? ' und Namen' : ' – bitte prüfen'}`, true)) {
+      if (rg && await rgVorschlag(x, rg.rgnr_txt, `Vorschlag: offene Hallenrechnung ${rg.rgnr_txt} (${rg.kunde}) mit gleichem Betrag${rg.name ? ' und Namen' : ' – bitte prüfen'}`, true, 'RECHNUNG_BETRAG')) {
         rgVergeben.add(rg.rgnr_txt);
         rgZuUmsatz.set(x, rg.rgnr_txt);
         continue;
@@ -359,7 +366,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       anz.set(h.gkonto, a);
     }
     const [best] = [...anz].sort((a, b) => b[1].n - a[1].n || b[1].zuletzt.localeCompare(a[1].zuletzt));
-    setze(x, best[0], `Historie${perIban.length ? ' (IBAN)' : ''}: ${best[1].n}× auf ${best[0]} gebucht`, 'historie');
+    setze(x, best[0], `Historie${perIban.length ? ' (IBAN)' : ''}: ${best[1].n}× auf ${best[0]} gebucht`, 'historie', perIban.length ? 'HISTORIE_IBAN' : 'HISTORIE_NAME');
   }
 
   // ---- Belegvorschlag
@@ -392,6 +399,13 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       vergeben.add(passend[0].id);
       x.belegVorschlag = { doks: [passend[0].id], text: `Beleg-Vorschlag: offener Beleg ${passend[0].id} mit gleichem Betrag` };
     }
+  }
+
+  // Trefferqualität (#815): Vorschläge, die oft geändert werden, im Import kennzeichnen
+  const auffaellig = await trefferAuffaellig(db);
+  for (const x of u) {
+    const a = x.quelle ? auffaellig.get(x.quelle) : undefined;
+    if (a) x.herkunft += ` · wird oft geändert (${a.quote} % von ${a.n})`;
   }
 
   return {

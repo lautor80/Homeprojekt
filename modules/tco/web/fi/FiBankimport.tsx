@@ -37,6 +37,8 @@ interface Row {
   rueck: Rueck | null;       // Rücklastschrift einer Hallen-Lastschrift: Positionen kommen aus dem Lauf
   zahlerIban: string | null; // IBAN des Zahlungsbeteiligten (Bankdatei) – wird an der Buchung gespeichert
   zahlerText: string;        // über die IBAN erkannter Zahler mit offenen Posten
+  /** ursprünglicher Vorschlag des Imports – beim Buchen für die Trefferqualität mitgeschickt */
+  vorschlag: { quelle: string | null; konten: string[]; rechnungen: string[] } | null;
 }
 
 let uid = 1;
@@ -93,6 +95,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
         positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug)) : [pos()],
         summenmodus: false, belege: u.belegVorschlag?.doks ?? [], belegText: u.belegVorschlag?.text ?? '', notiz: '', laufid: u.laufid,
         rueck: u.rueck ?? null, zahlerIban: u.zahlerIban ?? null, zahlerText: u.zahlerText ?? '',
+        vorschlag: { quelle: u.quelle ?? null, konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
       })));
     } catch (e) {
       setError((e as Error).message);
@@ -105,9 +108,9 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
   const updPos = (u: number, i: number, p: Partial<Row['positionen'][number]>) =>
     upd(u, (r) => ({ ...r, art: 'hand', positionen: r.positionen.map((x, j) => (j === i ? { ...x, ...p } : x)) }));
   const leer = (): Row => ({ uid: uid++, sel: true, neu: true, datum: heute(), text: '', name: '', zweck: '', betrag: 0, betragEingabe: '', statusText: 'manuelle Buchung',
-    herkunft: '', art: 'hand', positionen: [pos()], summenmodus: false, belege: [], belegText: '', notiz: '', laufid: null, rueck: null, zahlerIban: null, zahlerText: '' });
+    herkunft: '', art: 'hand', positionen: [pos()], summenmodus: false, belege: [], belegText: '', notiz: '', laufid: null, rueck: null, zahlerIban: null, zahlerText: '', vorschlag: null });
   const neueZeile = (vorlage?: Row) => setRows((l) => [...l, vorlage
-    ? { ...vorlage, uid: uid++, belege: [], belegText: '', notiz: '', statusText: `Kopie von ${vorlage.text}`, laufid: null, rueck: null, zahlerIban: null, zahlerText: '' }
+    ? { ...vorlage, uid: uid++, belege: [], belegText: '', notiz: '', statusText: `Kopie von ${vorlage.text}`, laufid: null, rueck: null, zahlerIban: null, zahlerText: '', vorschlag: null }
     : leer()]);
 
   // leere, unberührte Erfasszeilen zählen nicht
@@ -125,7 +128,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
         umsaetze: ausgewaehlt.map((x) => {
           const b = berechnet(x);
           return { datum: x.datum, text: x.text, betrag: b.betrag, positionen: b.positionen, belege: x.belege, notiz: x.notiz || null, laufid: x.laufid,
-            rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban };
+            rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban, vorschlag: x.vorschlag };
         }),
       });
       onDone(datei?.endsaldo !== null && datei ? `${r.text} · Endsaldo Bank ${eur(datei.endsaldo)}` : r.text, r.warnungen);
