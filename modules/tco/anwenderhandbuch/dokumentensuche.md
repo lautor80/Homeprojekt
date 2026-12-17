@@ -56,7 +56,7 @@ Das Portal greift mit einem einzigen Zugang auf Paperless zu. Paperless weiß al
 - Ein Dokument ist für dich sichtbar, wenn es zu einem Bereich passt und du dessen Recht hast. Nennt der Bereich Typ und Speicherpfad, muss beides passen.
 - Dokumente, die in keinem Bereich liegen, findet nur, wer das Recht *Alle Paperless-Dokumente* hat.
 
-Vorbelegt sind **Mitgliederakte** (Speicherpfad *Mitglieder*, Recht Mitglieder ansehen) und **Vorstand: Anlagen und Protokolle** (Speicherpfad *Vorstandsprotokolle*, Recht Vorstandssitzungen ansehen).
+Vorbelegt sind **Mitgliederakte** (Speicherpfad *Mitglieder*, Recht Mitglieder ansehen), **Vorstand: Anlagen und Protokolle** (Speicherpfad *Vorstandsprotokolle*, Recht Vorstandssitzungen ansehen) und **Buchhaltung: Rechnungen und Belege** (Speicherpfad *Buchhaltung* mit Hallenrechnungen, Zeitnachweisen Jugendtraining, Lastschriftläufen, Verzehrbelegen und FI-Belegen, Recht FI-Belege ansehen).
 
 ![Suchbereiche in der Dokumentensuche](bilder/dokumentensuche-bereiche.png)
 

@@ -96,11 +96,11 @@ before(async () => {
   app = await buildApp({ logger: false });
   await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
   await sql`insert into core.verbindungen (id, url, auth_art, geheimnis) values ('paperless', ${`http://127.0.0.1:${port}`}, 'token', 'geheim')`;
-  // Vorstand: Suche + Vorstandssitzungen; Kassierer: Suche + FI (Bereich kommt im Test dazu); Mitglied: nichts davon
-  for (const [id, perms] of [['T_VORSTAND', ['tco.dokumentsuche:display', 'tco.vorstand:display']], ['T_KASSE', ['tco.dokumentsuche:display', 'tco.fi:display']]] as const) {
+  // Vorstand: Suche + Vorstandssitzungen; Kassierer: Suche + FI (Bereich Buchhaltung); Suche ohne Bereich; Mitglied: nichts davon
+  for (const [id, perms] of [['T_VORSTAND', ['tco.dokumentsuche:display', 'tco.vorstand:display']], ['T_KASSE', ['tco.dokumentsuche:display', 'tco.fi:display']], ['T_SUCHE', ['tco.dokumentsuche:display']]] as const) {
     assert.equal((await admin('POST', '/api/admin/roles', { id, name: id, permissions: perms })).status, 200);
   }
-  for (const [u, rollen] of [['vera', ['T_VORSTAND']], ['kai', ['T_KASSE']], ['mia', ['MITGLIED']]] as const) {
+  for (const [u, rollen] of [['vera', ['T_VORSTAND']], ['kai', ['T_KASSE']], ['sven', ['T_SUCHE']], ['mia', ['MITGLIED']]] as const) {
     assert.equal((await admin('POST', '/api/admin/users', { username: u, displayName: u, password: 'start-passwort', roles: rollen })).status, 200);
   }
 });
@@ -113,9 +113,17 @@ test('Fundstelle: HTML von Paperless wird zu Textstücken, Suchwort markiert', (
   assert.deepEqual(ds.auszugAus(null), []);
 });
 
-test('Vorbelegung: Bereiche Mitgliederakte und Vorstand, Suchrecht für Vorstandsrollen', async () => {
+test('Vorbelegung: Bereiche Mitgliederakte, Vorstand und Buchhaltung, Suchrecht für Vorstandsrollen', async () => {
   const b = await sql`select bezeichnung, speicherpfad, recht from tco.ds_bereich order by sort`;
-  assert.deepEqual(b.map((x) => x.speicherpfad), ['Mitglieder', 'Vorstandsprotokolle']);
+  assert.deepEqual(b.map((x) => x.speicherpfad), ['Mitglieder', 'Vorstandsprotokolle', 'Buchhaltung']);
+  assert.equal(b[2].recht, 'tco.fi:display');
+});
+
+test('Rechnungen: Bereich Buchhaltung mit FI-Recht', async () => {
+  const kai = await anmelden('kai');
+  const r = await kai('GET', `${T}/dokumentsuche?q=flutlicht`);
+  assert.deepEqual(r.body.treffer.map((x: { id: number }) => x.id), [3]);
+  assert.equal(r.body.treffer[0].bereich, 'Buchhaltung: Rechnungen und Belege');
 });
 
 test('Suche nur in den eigenen Bereichen, Mindestlänge, Fundstelle', async () => {
@@ -143,8 +151,8 @@ test('Suche nur in den eigenen Bereichen, Mindestlänge, Fundstelle', async () =
 });
 
 test('ohne Bereich: Hinweis statt Treffer; ohne Suchrecht: 403', async () => {
-  const kai = await anmelden('kai');
-  const r = await kai('GET', `${T}/dokumentsuche?q=rechnung`);
+  const sven = await anmelden('sven');
+  const r = await sven('GET', `${T}/dokumentsuche?q=rechnung`);
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.treffer, []);
   assert.match(r.body.hinweis, /kein Suchbereich/);
@@ -162,7 +170,7 @@ test('Bereiche pflegen: nur mit Recht, Typ + Pfad müssen beide passen', async (
   anfragen.length = 0;
   r = await kai('GET', `${T}/dokumentsuche?q=flutlicht`);
   assert.deepEqual(r.body.treffer.map((x: { id: number }) => x.id), [3]);
-  assert.ok(anfragen[0].includes('document_type__id=2') && anfragen[0].includes('storage_path__id=12'));
+  assert.ok(anfragen.some((a) => a.includes('document_type__id=2') && a.includes('storage_path__id=12')));
   const liste = await admin('GET', `${T}/dokumentsuche/bereiche`);
   assert.ok(liste.body.pflege && liste.body.typen.includes('Rechnung') && liste.body.rechte.some((x: { id: string }) => x.id === 'tco.fi:display'));
   assert.equal((await kai('GET', `${T}/dokumentsuche/bereiche`)).body.pflege, false);

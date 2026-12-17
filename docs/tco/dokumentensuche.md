@@ -10,7 +10,7 @@ Linkdialog der Anlagen. Anwenderhandbuch: `modules/tco/anwenderhandbuch/dokument
 | Suche, Rechte, Fundstelle, Zwischenspeicher | `modules/tco/server/dokumentsuche/logik.ts` |
 | Routen (`/dokumentsuche`, `/dokumentsuche/dokument/:id`, `/dokumentsuche/bereiche`) | `modules/tco/server/dokumentsuche/routes.ts` |
 | Volltext-Aufruf an Paperless | `Paperless.volltext()` in `server/src/lib/paperless.ts` |
-| Suchbereiche | Tabelle `tco.ds_bereich` (Migration 221) |
+| Suchbereiche | Tabelle `tco.ds_bereich` (Migration 221, Bereich Buchhaltung: 222) |
 | App | `modules/tco/web/dokumentsuche/Dokumentensuche.tsx`, Suchfeld `PaperlessSuche.tsx` |
 | Linkdialog der Anlagen | `WebModule.anlagenLinkSuche` → `LinkSuche.tsx`, Knopf im `AnlagenRahmen` |
 | Sitzung und TOP | `LinkDialog` in `vorstand/SitzungDialoge.tsx`: Suche unter Adresse/Bezeichnung (mit Suchrecht) |
@@ -24,7 +24,8 @@ Das Portal spricht mit Paperless über **ein** Dienstkonto, Paperless weiß nich
 - Recht `tco.dokumentsuche:display`: suchen (App und Linkdialog). Migration gibt es allen Rollen mit `tco.vorstand:display`.
 - **Suchbereich** = Dokumenttyp und/oder Speicherpfad (Namen wie in Paperless) + Portalrecht. Sichtbar ist ein Dokument, wenn
   ein Bereich passt (Typ und Pfad, soweit angegeben) und der Benutzer dessen Recht hat. Vorbelegt: Speicherpfad *Mitglieder* →
-  `tco.mitglieder:display`, Speicherpfad *Vorstandsprotokolle* → `tco.vorstand:display`.
+  `tco.mitglieder:display`, Speicherpfad *Vorstandsprotokolle* → `tco.vorstand:display`, Speicherpfad *Buchhaltung*
+  (Rechnungen und Belege, Migration 222) → `tco.fi:display`.
 - `tco.dokumentsuche:alle`: ohne Bereiche, ganz Paperless. `tco.dokumentsuche:admin`: Bereiche pflegen.
 - Öffnen (`/dokumentsuche/dokument/:id`) braucht nur die Anmeldung und den passenden Bereich, damit Links aus Anlagen auch
   ohne die App funktionieren. Dokumente außerhalb der eigenen Bereiche: 404 mit Hinweis.
