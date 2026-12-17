@@ -1110,7 +1110,7 @@ ui5-dialog { --portal-tabhoehe: calc(100vh - 20rem); }
 .portal-wca-verlauf__monat--zeitraum .portal-wca-verlauf__saeule > span { opacity: 1; }
 .portal-wca-verlauf__monat--zeitraum .portal-wca-verlauf__label { font-weight: bold; color: var(--sapTextColor); }
 .portal-wca-verlauf__label { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); text-align: center; }
-@media (max-width: 40rem) { .portal-wca-kachel--breit { grid-column: auto; } }
+@media (max-width: 600px) { .portal-wca-kachel--breit { grid-column: auto; } }
 
 .portal-wca-balken { display: inline-flex; width: 8rem; max-width: 100%; height: 0.6rem; border-radius: 0.3rem; overflow: hidden; background: var(--sapNeutralBackground); vertical-align: middle; }
 .portal-wca-kachel .portal-wca-balken { width: 100%; }
