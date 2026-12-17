@@ -143,7 +143,7 @@ export const TCO_JOBS: JobDef[] = [
   },
   {
     id: 'tco.instandhaltung.lauf',
-    text: 'Schadensmeldungen: Erinnerung bei Sicherheitsrisiko, Fotofrist',
+    text: 'Schadensmeldungen: Erinnerung bei Sicherheitsrisiko, Fotofrist, Platzampel',
     beschreibung: 'Erinnert Zuständige und Vorstand per E-Mail an Sicherheitsrisiken, die seit über 24 Stunden unverändert sind, und löscht Fotos '
       + 'erledigter Meldungen nach der Frist aus den Stammdaten. „Jetzt ausführen“ tut dasselbe sofort.',
     bereich: 'Instandhaltung → Schadensmeldungen',
@@ -155,7 +155,12 @@ export const TCO_JOBS: JobDef[] = [
       const { lauf } = await import('./instandhaltung/logik.js');
       const { mailsSenden } = await import('./instandhaltung/routes.js');
       const r = await (await db()).withChange(aenderung(ctx, 'IH_LAUF'), (tx) => lauf(tx));
-      if (!r.erinnert.length && !r.fotosGeloescht && !r.mails.length) return nichts(ctx, 'Nichts fällig.');
+      // Platzampel (#805): abgelaufene Angebote abgesagter Termine verfallen, abgelaufene Zustandsmeldungen schließen
+      const { ampelLauf } = await import('./instandhaltung/ampel.js');
+      const a = await (await db()).withChange(aenderung(ctx, 'IH_LAUF'), (tx) => ampelLauf(tx));
+      if (a.verfallen) ctx.log(`${n(a.verfallen, 'Angebot', 'Angebote')} abgesagter Termine verfallen – Zeit wieder frei`);
+      for (const nr of a.geschlossen) ctx.log(`Zustandsmeldung ${nr}: Zeitraum abgelaufen – erledigt`);
+      if (!r.erinnert.length && !r.fotosGeloescht && !r.mails.length && !a.verfallen && !a.geschlossen.length) return nichts(ctx, 'Nichts fällig.');
       for (const nr of r.erinnert) ctx.log(`Meldung ${nr}: Sicherheitsrisiko seit über 24 Stunden ohne Statuswechsel – Erinnerung`);
       if (r.fotosGeloescht) ctx.log(`${n(r.fotosGeloescht, 'Foto', 'Fotos')} nach Ablauf der Frist gelöscht`);
       const log = protokoll(ctx);
@@ -730,6 +735,57 @@ export const TCO_JOBS: JobDef[] = [
       const [v] = await sql`select nuliga_vereine from tco.verein where id = 1`;
       return nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'),
         nuligaVereine(v?.nuliga_vereine as string | null), sql as never);
+    },
+  },
+  {
+    id: 'tco.verleih.lauf',
+    text: 'Verleih: verfallene Reservierungen, überfällige Rückgaben',
+    beschreibung: 'Lässt Reservierungen des Verleihs verfallen, die bis zum Ende nicht abgeholt wurden, und erinnert bei ausgeliehenen Gegenständen nach dem Ende '
+      + 'der Reservierung höchstens einmal am Tag per Push das Mitglied und alle, die das Inventar pflegen (überfällige Rückgaben stehen auch im Arbeitsvorrat).',
+    bereich: 'Instandhaltung → Inventar',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.inventar:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Ausleihe'));
+      if (aus) return aus;
+      const { lauf } = await import('./verleih/logik.js');
+      const { pushAnBenutzer, pushAnRecht } = await import('../../../server/src/lib/push.js');
+      const { PUSH } = await import('./push.js');
+      const r = await (await db()).withChange(aenderung(ctx, 'VERLEIH_LAUF'), (tx) => lauf(tx));
+      if (!r.verfallen && !r.erinnern.length) return nichts(ctx, 'Nichts fällig.');
+      for (const e of r.erinnern) {
+        ctx.log(`${e.nummer}: Rückgabe überfällig – Erinnerung`);
+        if (e.benutzer) await pushAnBenutzer([e.benutzer], PUSH.verleih, { titel: 'Bitte zurückgeben', text: e.text, pfad: '/tco/ausleihe' }).catch(() => 0);
+      }
+      if (r.erinnern.length) {
+        await pushAnRecht('tco.inventar:edit', PUSH.verleihVerwalter, { titel: `Verleih: ${n(r.erinnern.length, 'Rückgabe', 'Rückgaben')} überfällig`,
+          text: r.erinnern.map((e) => e.nummer).join(', '), pfad: '/tco/ausleihe?verwaltung=1' }).catch(() => 0);
+      }
+      return `${n(r.verfallen, 'Reservierung', 'Reservierungen')} verfallen, ${n(r.erinnern.length, 'Erinnerung', 'Erinnerungen')}.`;
+    },
+  },
+  {
+    id: 'tco.fundsachen.lauf',
+    text: 'Fundsachen: Frist und Fotos',
+    beschreibung: 'Meldet Funde, deren Aufbewahrungsfrist abgelaufen ist, einmal per Push an alle, die Fundsachen verwalten (sie stehen bis zum Abschluss im Arbeitsvorrat), '
+      + 'und löscht die Fotos abgeschlossener Funde nach der Fotofrist. Fristen: App Fundsachen → Einstellungen.',
+    bereich: 'Clubhaus → Fundsachen',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:40', wochentage: [] },
+    recht: 'tco.fundsachen:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Fundsachen verwalten'));
+      if (aus) return aus;
+      const { lauf } = await import('./fundsachen/logik.js');
+      const { pushAnRecht } = await import('../../../server/src/lib/push.js');
+      const { PUSH } = await import('./push.js');
+      const r = await (await db()).withChange(aenderung(ctx, 'FUND_LAUF'), (tx) => lauf(tx));
+      if (!r.abgelaufen.length && !r.fotosGeloescht) return nichts(ctx, 'Nichts fällig.');
+      for (const f of r.abgelaufen) ctx.log(`${f.nummer}: Aufbewahrungsfrist abgelaufen`);
+      if (r.abgelaufen.length) {
+        await pushAnRecht('tco.fundsachen:edit', PUSH.fundsachen, { titel: `${n(r.abgelaufen.length, 'Fundsache', 'Fundsachen')}: Frist abgelaufen`,
+          text: r.abgelaufen.map((f) => `${f.nummer} ${f.beschreibung}`).join(', ').slice(0, 200), pfad: '/tco/fundsachen' }).catch(() => 0);
+      }
+      return `${n(r.abgelaufen.length, 'Fund', 'Funde')} mit abgelaufener Frist, ${n(r.fotosGeloescht, 'Foto', 'Fotos')} gelöscht.`;
     },
   },
   {

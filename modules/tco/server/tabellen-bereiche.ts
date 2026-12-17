@@ -52,6 +52,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   // Clubhaus
   { bereich: 'Clubhaus', app: 'Clubhausabrechnung', tabellen: ['ch_*', 'ford', 'forderungen', 'werg*'] },
   { bereich: 'Clubhaus', app: 'Verzehrbuch', tabellen: ['vz_*'] },
+  { bereich: 'Clubhaus', app: 'Fundsachen verwalten', tabellen: ['fund*'] },
   // Jugend
   { bereich: 'Jugend', app: 'Abrechnung Jugendtraining', tabellen: ['jrueckm', 'jt_*', 'trentgelt'] },
   { bereich: 'Jugend', app: 'Teilnehmer Jugendtraining', tabellen: ['tn_*'] },
@@ -65,6 +66,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   // Instandhaltung
   { bereich: 'Instandhaltung', app: 'Schadensmeldungen', tabellen: ['ih_*'] },
   { bereich: 'Instandhaltung', app: 'Inventar', tabellen: ['inv_*'] },
+  { bereich: 'Mein Bereich', app: 'Ausleihe', tabellen: ['verleih_*'] },
   { bereich: 'Instandhaltung', app: 'Zählerstände', tabellen: ['zaehler*'] },
   // Vorstand
   { bereich: 'Vorstand', app: 'Vorstandssitzungen', tabellen: ['vs_*'] },

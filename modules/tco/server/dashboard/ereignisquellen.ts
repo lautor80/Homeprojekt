@@ -90,6 +90,11 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
   // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)
+  'job:tco.verleih.lauf': { aufgabe: 'INVENTAR_RUECKGABE' },
+  // Verleih (#810): Storno und Rückgabe des Mitglieds – nichts zu tun; defekt legt eine Schadensmeldung an (SCHADEN), die Gebühr steht auf der Hallenrechnung
+  'selbst:tco DELETE /verleih/meine/:id': { ohne: 'Mitglied storniert die eigene Reservierung – nichts zu tun' },
+  'selbst:tco POST /verleih/meine/:id/zurueck': { aufgabe: 'SCHADEN' },
+  'job:tco.fundsachen.lauf': { aufgabe: 'FUND' },
   'job:tco.kalender.nuliga': { ohne: 'Ergebnis und Platzkonflikte je Spiel stehen im Laufprotokoll; scheitert der Abruf, meldet der Planer die Störung (Quelle JOB) – Buchungen werden nie storniert' },
 
   // ---------------------------------------------------------------- Eingänge ohne Anmeldung: Kern
@@ -135,6 +140,13 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
 
   // ---------------------------------------------------------------- Meldungen
   'meldung:tco POST /schaden': { aufgabe: 'SCHADEN' },
+  // Platzampel (#805): Zustandsmeldung je Platz – offene Meldungen (gelb/rot, Sperrvorschlag) stehen einzeln als Platzzustand bzw. „Sperre beantragt“
+  'meldung:tco POST /schaden/zustand': { aufgabe: 'SCHADEN' },
+  // Fundsachen (#808): zu tun ist etwas erst bei „Gehört mir“ und nach der Frist – beides FUND:<id>
+  'meldung:tco POST /fundsachen': { ohne: 'neuer Fund steht in der Fundliste, die Verwalter bekommen einen Push – im Arbeitsvorrat erst bei „Gehört mir“ oder abgelaufener Frist (FUND)' },
+  'meldung:tco POST /fundsachen/:id/meins': { aufgabe: 'FUND' },
+  'meldung:tco DELETE /fundsachen/:id/meins': { ohne: 'zieht den eigenen Anspruch zurück – der Eintrag FUND verschwindet damit' },
+  'meldung:tco POST /fundsachen/:id/abgeholt': { ohne: 'Besitzer vermerkt die Abholung – der Fund ist abgeschlossen, nichts mehr zu tun' },
   // Projektstunden (Mein Bereich → Meine Zeiten): der Planer bestätigt sie im Projekt
   'meldung:tco POST /projekte/meine-zeiten': { aufgabe: 'HHPROJEKTZEIT' },
   'meldung:tco POST /projekte/meine-zeiten/:id/loeschen': { ohne: 'das Mitglied zieht die eigene, noch nicht bestätigte Meldung zurück – der Eintrag im Arbeitsvorrat entfällt damit' },

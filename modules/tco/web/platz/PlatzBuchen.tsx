@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { MeineAngebote, PlatzAmpel } from '../instandhaltung/Ampel';
 import { volltippText } from '../../server/halle/auswertung-regeln';
 import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
@@ -155,6 +156,8 @@ export function PreisAufschluesselung({ preis, kompakt = false }: { preis: Preis
 const dauerText = (m: number) => (m % 60 ? `${Math.floor(m / 60) ? `${Math.floor(m / 60)} Std. ` : ''}${m % 60} Min.` : `${m / 60} Std.`);
 
 export function PlatzBuchen() {
+  const can = useCan();
+  const navigate = useNavigate();
   // ?ansicht=abo bzw. ?ansicht=meine&art=rechnung (Rückkehr von der Online-Zahlung)
   const [ansicht, setAnsicht] = useState<'kalender' | 'meine' | 'abo'>(() => { const a = new URLSearchParams(window.location.search).get('ansicht'); return a === 'abo' || a === 'meine' ? a : 'kalender'; });
   // Absprung aus dem Arbeitsvorrat: ?datum=JJJJ-MM-TT
@@ -257,6 +260,9 @@ export function PlatzBuchen() {
 
         {/* Aushang: Hinweise des Vereins (Platzverwaltung → Aushang), fällige öffnen sich beim Aufruf */}
         <AushangInPlatzBuchen />
+        {/* Platzampel je Platz (#805) und wieder angebotene, abgesagte Termine */}
+        <PlatzAmpel />
+        <MeineAngebote onChanged={() => { void neuLaden(); }} />
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
 
         {ansicht === 'kalender' && (
@@ -382,7 +388,10 @@ export function PlatzBuchen() {
             {art !== 'rechnung' && !meine && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
             {meine && art === 'einzel' && zeitraum === 'kommend' && <MeineVormerkungen />}
             {meine && art === 'einzel' && (
-              <Section title="Einzelbuchungen" count={meine.einzel.length} flush>
+              <Section title="Einzelbuchungen" count={meine.einzel.length} flush
+                       actions={can('tco.verleih:edit') && zeitraum === 'kommend' && meine.einzel.length > 0
+                         ? <Button design="Transparent" icon="add-equipment" tooltip="Ballmaschine oder Leihschläger zu einer Buchung reservieren" onClick={() => navigate('/tco/ausleihe?buchung=1')}>Ballmaschine dazu</Button>
+                         : undefined}>
                 {meine.einzel.length ? (
                   <div className="portal-mz__liste">
                     {meine.einzel.map((b) => (

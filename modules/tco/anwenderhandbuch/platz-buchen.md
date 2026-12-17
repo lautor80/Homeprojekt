@@ -74,6 +74,12 @@ Mitglied: Rechnung bezahlen
 - Ist deine Wunschzeit belegt, tippe sie an und merke sie vor. Wird sie frei, bekommst du eine Nachricht. Wer zuerst bucht, bekommt den Platz. Du kannst höchstens 5 Zeiten gleichzeitig vormerken.
 - Ist die Halle an diesem Wochentag zu manchen Stunden meist schon Tage vorher voll, steht über dem Kalender ein **Tipp**, z. B. „Montags ist die Halle 18–21 Uhr meist 5 Tage vorher voll“. Er kommt aus der Hallenauswertung der laufenden Saison (mindestens 85 % belegt) und wird einmal am Tag neu berechnet.
 
+## Platzampel
+
+Über dem Kalender zeigt die **Platzampel** je Platz, ob er bespielbar ist: **Grün** bespielbar, **Gelb** eingeschränkt (z. B. nass), **Rot** nicht bespielbar oder gesperrt. Ein Klick auf den Platz zeigt Grund und voraussichtliches Ende. Die Kachel **Platz buchen** auf der Startseite zählt die bespielbaren Freiplätze.
+
+Wurde dein Termin wegen einer Platzsperre abgesagt und ist der Platz früher wieder bespielbar, steht hier **Abgesagte Termine wieder möglich**: Die Zeit ist für dich reserviert – **Annehmen** stellt deine Buchung wieder her, **Ablehnen** gibt die Zeit frei. Ohne Antwort verfällt das Angebot zur angegebenen Zeit.
+
 ## Meine Buchungen
 
 ![Reiter Meine Buchungen: Einzelbuchung, Abo oder Rechnungen, kommend oder vergangen, mit Preis je Buchung (Beträge verfremdet)](bilder/platz-buchen-meine.png)
@@ -88,6 +94,10 @@ Mitglied: Rechnung bezahlen
 | **Meine Hallensaison** | deine gespielten Hallenstunden der laufenden Saison, Zahl der Buchungen und deine häufigste Zeit. Nur du siehst deine Zahlen. |
 
 Für die nächste Saison bewirbst du dich im Reiter **Abo-Bewerbung** um einen festen Termin, solange der Verein die Bewerbung geöffnet hat.
+
+### Ballmaschine dazu reservieren
+
+In **Meine Buchungen** führt **Ballmaschine dazu** zur [Ausleihe](kapitel:tco-ausleihe). Dort wählst du beim Reservieren **Zu meiner Platzbuchung** – Zeit und Dauer werden übernommen.
 
 ## Für Hallenwarte
 

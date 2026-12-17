@@ -251,7 +251,7 @@ flowchart LR
 | homepage | 12 |
 | immich-routes | 3 |
 | index | 6 |
-| instandhaltung | 32 |
+| instandhaltung | 39 |
 | inventar | 10 |
 | jt | 31 |
 | jubilaeen | 14 |
@@ -281,7 +281,7 @@ flowchart LR
 | upload | 2 |
 | veroeffentlichen | 22 |
 | verzehr | 29 |
-| vorstand | 148 |
+| vorstand | 156 |
 | werte | 15 |
 | zaehler | 16 |
 | zahlung | 15 |

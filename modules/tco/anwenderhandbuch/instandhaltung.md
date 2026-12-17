@@ -100,9 +100,25 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Ein neuer Zuständiger bekommt eine E-Mail mit Link. Bei **Erledigt**, **Abgelehnt** oder **Duplikat** bekommt der Melder eine E-Mail mit dem Text aus **Erledigung / Grund**. Offene Meldungen stehen im Arbeitsvorrat.
 
 ### Platz sperren / Sperre aufheben
-- **So geht es:** Meldung → **Platzbuchung** → **Platz sperren (bis auf Weiteres)** bzw. **Sperre aufheben**.
+- **So geht es:** Meldung → **Platzbuchung** → **Platz sperren bis … und Termine absagen** bzw. **Sperre aufheben**.
 - **Wer darf:** wie oben; nur, wenn der Ort mit einem Platz verknüpft ist (Stammdaten).
-- **Danach:** Im Platzkalender steht ab heute ganztägig eine Sperre „Schaden: …“; neue Buchungen sind dort nicht möglich. Schon bestehende Buchungen bleiben, informiere die Betroffenen bei Bedarf. Aufheben beendet die Sperre zum Vortag bzw. löscht sie.
+- **Danach:** Der Platz ist ab heute bis zum **Geplanten Ende** gesperrt (ohne Datum bis auf Weiteres). Alle Termine darin werden abgesagt – Buchungen, Abo-Termine und Termine von Training, Medenspiel und Veranstaltungen. Die Buchenden bekommen die Nachricht „Absage durch den Verein“; über abgesagtes Training und Medenspiele werden die Zuständigen und der Vorstand per E-Mail informiert. Änderst du das **Geplante Ende**, folgt die Sperre; schließt du die Meldung ab, endet die Sperre.
+
+### Platzzustand melden und Platzampel
+- **So geht es:** **Platzzustand melden** (oben rechts, auch in „Schaden melden“): Plätze wählen, **Gelb: eingeschränkt** oder **Rot: nicht bespielbar**, kurz **Warum?** und **Geplant bis**, dann **Melden**.
+- **Wer darf:** jedes Mitglied, das Schäden melden darf. Sofort sperren kann nur, wer Schadensmeldungen bearbeiten darf (z. B. Platzwart) – mit **Platz sofort sperren und alle Termine bis dahin absagen**. Alle anderen beantragen die Sperre beim Vorstand.
+- **Danach:** Je Platz entsteht eine Zustandsmeldung (Nummer ZM-…), die Platzampel auf der Startseite (Kachel **Platz buchen**), in „Platz buchen“ und hier zeigt Gelb bzw. Rot. Nach dem Datum **Geplant bis** schließt sich die Meldung von selbst und die Ampel springt auf Grün.
+- Die Ampel je Platz ergibt sich aus allen offenen Meldungen: **Rot** bei Sicherheitsrisiko, „unbespielbar“ oder Sperre, **Gelb** bei „eingeschränkt nutzbar“, sonst **Grün**.
+
+### Sperrvorschlag annehmen oder ablehnen
+- **So geht es:** Meldung mit **Sperre beantragt** öffnen → **Annehmen und sperren** oder **Ablehnen …** mit Begründung und **danach Gelb** bzw. **danach Grün**.
+- **Wer darf:** wer Schadensmeldungen bearbeiten darf (Vorstand, Platzwart). Neue Anträge kommen per E-Mail und stehen im Arbeitsvorrat als „Sperre beantragt“.
+- **Danach:** Annehmen sperrt wie oben. Ablehnen lässt alle Termine bestehen; „danach Grün“ schließt die Meldung, „danach Gelb“ stellt sie auf „eingeschränkt nutzbar“.
+
+### Abgesagte Termine wieder anbieten
+- **So geht es:** Meldung → **Abgesagte Termine**: Termine wählen (oder **Alle wählbaren**) → **Wieder anbieten**.
+- **Wer darf:** wer Schadensmeldungen bearbeiten darf. Wählbar sind nur kommende Termine, deren Platz an dem Tag nicht mehr gesperrt und deren Zeit noch frei ist; zu kurzfristige sind gekennzeichnet.
+- **Danach:** Die Zeit ist für den Buchenden reserviert. Er bekommt eine Nachricht und nimmt in „Platz buchen“ an oder lehnt ab. Das Angebot gilt einstellbar lange (Standard 24 Stunden), höchstens bis 4 Stunden vor Beginn – danach ist die Zeit wieder frei. Training und Medenspiel nimmst du hier mit ✓ bzw. ✗ an oder ab. Fristen: Einstellungen → Instandhaltung.
 
 ### Dokumente verknüpfen / lösen
 - **So geht es:** **Dokumente verknüpfen …** → **Suchen** oder **Per ID hinzufügen** → anhaken → **Verknüpfen**; Symbol **Verknüpfung lösen**.
@@ -164,6 +180,12 @@ Ansehen und Export braucht *Inventar ansehen …*, alles andere *Inventar pflege
 - **So geht es:** Gegenstand → **Ausgeben** → Person oder Dritter, Anzahl → bestätigen; unter **Ausleihen** **Rückgabe** → Zustand → bestätigen.
 - **Wer darf:** wie oben.
 - **Danach:** Status und **Ausgeliehen an** zeigen den Stand; der Verlauf bleibt am Gegenstand.
+
+### Verleih an Mitglieder
+
+- **So geht es:** Gegenstand öffnen, Abschnitt **Verleih an Mitglieder**: **für Mitglieder ausleihbar**, **Produkt** (Preis je Ausleihe aus Produkte und Preise, 0 = kostenlos, zeitabhängig), **Standarddauer der Reservierung** (Ballmaschine: 60 Minuten), **Ablageort**, **Verleih sichern**. **QR-Code drucken** erzeugt das Schild zum Aufkleben.
+- **Danach:** Mitglieder reservieren und leihen in der App [Ausleihe](kapitel:tco-ausleihe) selbst aus; die Ausleihe steht hier unter **Ausleihen**. Solche Ausleihen nimmst du in der Ausleihe → Verwaltung zurück, nicht hier.
+- **Defekt zurückgegeben:** Es entsteht eine Schadensmeldung, der Gegenstand ist für den Verleih gesperrt, bis sie erledigt ist (oder **Sperre aufheben**).
 
 ### Aussondern / Wieder aufnehmen
 - **So geht es:** Gegenstand → **Aussondern** → Datum, Grund; **Wieder aufnehmen**.

@@ -489,6 +489,15 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'verleih', gruppe: G.verein, titel: 'Verleih: Reservierungen und Ausleihen (Ballmaschine, Leihschläger …)', tabelle: 'tco.verleih_reservierung', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.inv_gegenstand g on g.id = t.gegenstand_id', sortierung: 't.von',
+    felder: [
+      { spalte: 'gegenstand', titel: 'Gegenstand', sql: 'g.bezeichnung' }, { spalte: 'menge', titel: 'Menge' },
+      { spalte: 'von', titel: 'Von', art: 'zeitpunkt' }, { spalte: 'bis', titel: 'Bis', art: 'zeitpunkt' }, { spalte: 'status', titel: 'Stand' },
+      { spalte: 'zustand', titel: 'Zustand bei Rückgabe' }, { spalte: 'rgnr_txt', titel: 'Rechnung' },
+    ],
+  },
+  {
     id: 'kalender_helfer', gruppe: G.verein, titel: 'Vereinskalender: Einträge im Helferplan', tabelle: 'tco.kal_helfer', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.kal_helfer_aufgaben ha on ha.id = t.aufgabe_id left join tco.kal_events e on e.id = ha.event_id', sortierung: 'e.beginn',
     felder: [
@@ -517,6 +526,15 @@ export const QUELLEN: Quelle[] = [
     felder: [
       { spalte: 'sitzung', titel: 'Sitzung', sql: 'vs.titel' }, { spalte: 'votum', titel: 'Meinung' }, { spalte: 'kommentar', titel: 'Kommentar' },
       { spalte: 'weg', titel: 'Abgegeben über' }, { spalte: 'erstellt_am', titel: 'Zeitpunkt', art: 'zeitpunkt' },
+    ],
+  },
+  {
+    id: 'vorstand_wahl', gruppe: G.verein, titel: 'Generalversammlung: Kandidatur bei der Vorstandswahl', tabelle: 'tco.vs_wahl_amt', bezug: 'adrnr', art: 'adrnr',
+    join: 'join tco.vs_wahl w on w.id = t.wahl_id left join tco.vs_sitzungen vs on vs.id = w.sitzung_id', sortierung: 'vs.datum',
+    felder: [
+      { spalte: 'datum', titel: 'Versammlung', sql: 'vs.datum', art: 'datum' }, { spalte: 'amt', titel: 'Amt' },
+      { spalte: 'einzel', titel: 'Einzelwahl', sql: "case when t.einzel then 'ja' else 'nein' end" },
+      { spalte: 'angenommen', titel: 'Wahl angenommen', sql: "case when t.angenommen then 'ja' else 'nein' end" },
     ],
   },
   {
@@ -780,6 +798,7 @@ export const QUELLEN: Quelle[] = [
  * (Spalten, die schon als Feld einer Quelle derselben Tabelle ausgegeben werden, stehen hier ebenfalls.)
  */
 export const AUSNAHMEN: Record<string, string> = {
+  'tco.vs_wahl_amt.bisher_adrnr': 'nur Vorbelegung der Vorstandswahl mit dem bisherigen Amtsinhaber – das Amt selbst steht in den Gruppenrollen (Quelle Mitgliedergruppen)',
   'tco.familienverknuepfungen.adrnr_b': 'von der Quelle „Familienverknüpfungen“ über die Bedingung (adrnr_a oder adrnr_b) erfasst',
   'tco.da_protokoll.adrnr': 'Protokoll der Datenauskünfte selbst – erscheint in der App „Datenauskunft“ (Reiter Protokoll), nicht in der Auskunft',
   'tco.halle_preisteile.adrnr': 'abgeleitete Auswertungstabelle (#656), täglich aus Hallenbuchungen und Hallenrechnungen neu aufgebaut – die Buchungen und Rechnungen selbst stehen in der Auskunft',
