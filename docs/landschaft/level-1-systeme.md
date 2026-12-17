@@ -18,7 +18,7 @@ flowchart LR
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
-      B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
+      B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenauswertung<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
       B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
@@ -119,6 +119,7 @@ flowchart LR
 | Jugend | Altersklassen Folgejahr | `/tco/altersklassen` | `tco.altersklassen:display` | Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter |
 | Tennishalle | Hallenabrechnung | `/tco/halle` | `tco.halle:display` | EP3-Buchungen abrechnen |
 | Tennishalle | Hallen-Lastschrift | `/tco/hallen-lastschrift` | `tco.halle:lastschrift` |  |
+| Tennishalle | Hallenauswertung | `/tco/hallenauswertung` | `tco.halle:display` | Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf |
 | Tennishalle | Hallenschlüssel | `/tco/hallenschluessel` | `tco.schluessel:display` |  |
 | Tennishalle | Gutscheine | `/tco/gutscheine` | `tco.gutschein:display` | Gutscheine und Zehnerkarten für die Halle ausstellen |
 | Tennishalle | Platzverwaltung | `/tco/platzverwaltung` | `tco.platz:admin` | Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln |
@@ -244,7 +245,7 @@ flowchart LR
 | forecast | 1 |
 | gruppen | 13 |
 | gutschein | 14 |
-| halle | 60 |
+| halle | 61 |
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |
@@ -261,7 +262,7 @@ flowchart LR
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
 | mitglieder | 84 |
-| platz | 96 |
+| platz | 97 |
 | praesentation | 12 |
 | produkte | 6 |
 | projekte | 27 |
