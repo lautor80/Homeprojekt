@@ -220,13 +220,13 @@ function Wer({ d, mass, darfNamen }: { d: Daten; mass: Mass; darfNamen: boolean 
             </Section>
           )}
           <Section title="Bucher nach Gruppe">
-            <table className="portal-ew__tabelle">
+            <div className="portal-tabrahmen"><table className="portal-ew__tabelle">
               <thead><tr><th>Gruppe</th><th className="portal-ew__zahl">Bucher</th><th className="portal-ew__zahl">{eurM ? 'Euro' : 'Std'}</th><th className="portal-ew__zahl">Ø je Bucher</th></tr></thead>
               <tbody>{d.gruppen.map((g) => {
                 const v = eurM ? g.betrag : g.stunden;
                 return <tr key={g.name}><td>{g.name}</td><td className="portal-ew__zahl">{g.bucher || ''}</td><td className="portal-ew__zahl">{eurM ? eur(v) : zahl(v)}</td><td className="portal-ew__zahl">{g.bucher ? (eurM ? eur(v / g.bucher) : zahl(v / g.bucher)) : ''}</td></tr>;
               })}</tbody>
-            </table>
+            </table></div>
           </Section>
           <Section title="Bewegung">
             <Text>{`${d.bewegung.neu} neu (letzte Saison nicht gebucht) · ${d.bewegung.fehlen} fehlen (letzte Saison mindestens 10 Stunden, diese Saison noch nicht).`}</Text>

@@ -85,6 +85,9 @@ const MODULE: Modul[] = [
     // und den Abschnitt „Übernahme aus SAP“ der Schnittstellen – die Rechte bleiben in der Rollenpflege stehen
     // Hallenpreise: Pflege ist eine Sicht von „Produkte und Preise“ (N4) – das Recht „Hallenpreise pflegen“ bleibt in der Rollenpflege
     nurKatalogApps: ['Stammdaten', 'Hallenpreise'],
+    ohneKatalogApp: {
+      Hallenauswertung: 'Auswertung der Hallenbuchungen: nutzt das Recht „Hallenabrechnung anzeigen“ (tco.halle:display), kein eigenes Recht',
+    },
   },
   {
     name: 'Euroflex', menue: menue('modules/transport/web/index.ts', 'nav: ['), katalog: katalog('modules/transport/server/index.ts'),
