@@ -29,7 +29,7 @@ export const ROLLE_MITGLIED_RECHTE = ['tco.kalender:anmelden', 'tco.meinedaten:e
 /** vom Portal vergebene Rollen mit ihren Vorgabe-Berechtigungen (nur beim ersten Anlegen; danach pflegt sie ein Administrator) */
 export const SYSTEMROLLEN: Record<string, { name: string; text: string; rechte: string[] }> = {
   [ROLLE]: { name: 'Hallennutzer', text: 'Selbst registrierte Hallennutzer: nur eigene Einzelbuchungen (Platz buchen) und eigene Kontaktdaten (Meine Daten). Wird bei Registrierung bzw. Benutzeranlage automatisch vergeben; ändern kann sie nur ein Administrator.', rechte: ROLLE_RECHTE },
-  [ROLLE_MITGLIED]: { name: 'Mitglied', text: 'Vereinsmitglieder: eigene Mitgliedsdaten sehen, ändern und kündigen („Meine Mitgliedschaft“), eigene Einzelbuchungen und eigener Clubhaus-Verzehr („Mein Verzehr“), An-/Abmeldung im Vereinskalender, Schäden und Fundsachen melden. Wird bei Registrierung bzw. Benutzeranlage automatisch vergeben; ändern kann sie nur ein Administrator.', rechte: ROLLE_MITGLIED_RECHTE },
+  [ROLLE_MITGLIED]: { name: 'Mitglied', text: 'Vereinsmitglieder: eigene Mitgliedsdaten sehen, ändern und kündigen („Meine Mitgliedschaft“), eigene Einzelbuchungen und eigener Clubhaus-Verzehr („Mein Verzehr“), An-/Abmeldung im Vereinskalender, Schäden und Fundsachen melden, Vereinsgegenstände ausleihen. Wird bei Registrierung bzw. Benutzeranlage automatisch vergeben; ändern kann sie nur ein Administrator.', rechte: ROLLE_MITGLIED_RECHTE },
 };
 const GESPERRT = ['blocked', 'deleted', 'disabled'];
 
