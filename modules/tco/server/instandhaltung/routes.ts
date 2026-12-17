@@ -15,11 +15,16 @@ import { mailtextFuellen } from '../mailtexte.js';
 import {
   anlageSichern, anlagenLesen, bearbeiten, bearbeiterLesen, detailLesen, einstellungenLesen, einstellungenSichern, fotoLesenDb, fotoLoeschen,
   fotosAnhaengen, fotosMitDaten, kategorieSichern, kategorienLesen, kommentieren, kopfLesen, lauf, listeLesen, mailsNeu, matrixLesen, matrixSichern,
-  meineLesen, meldungAnlegen, offeneZurAnlage, P_IH, protokoll, protokollLesen, sperreAufheben, sperreSetzen, zustaendigkeitAnlegen,
+  meineLesen, meldungAnlegen, offeneZurAnlage, P_IH, protokoll, protokollLesen, zustaendigeFuer, zustaendigkeitAnlegen,
   zustaendigkeitenLesen, zustaendigkeitLoeschen, dokumenteLesen, dokumenteVerknuepfen, dokumentLoesen, dokumentVerknuepft,
   type DokumentInfo, type Einstellungen, type Ich, type Mail,
 } from './logik.js';
 import { formularAblegen, formularPdf, type FormularAngaben, type FormularDaten } from './formular.js';
+import {
+  absagenLesen, ampelLesen, anbieten, antworten, meineAngebote, sperreAnpassen, sperreAufheben, sperren, vorschlagEntscheiden, zustandMelden,
+  type SperrErgebnis,
+} from './ampel.js';
+import { absageMelden, empfaengerVon, senden, still } from '../platz/benachrichtigung.js';
 import {
   ANLAGE_TYPEN, ANLASS, AUSWIRKUNG, DOK_ARTEN, PRIORITAET, STATUS, type AnlageTyp, type Anlass, type Auswirkung, type DokArt, type Prioritaet, type Status,
 } from './regeln.js';
@@ -106,6 +111,41 @@ async function dokumentImBereich(v: Verein, cfg: Einstellungen, id: number): Pro
   return { doc_id: id, titel: String(d.title ?? ''), korrespondent: await pl.korrespondentName(d.correspondent), datum: String(d.created_date ?? d.created ?? '').slice(0, 10) || null };
 }
 
+/**
+ * Nach einer Sperre: Buchende über die Absage benachrichtigen (Platz buchen → Absage durch den Verein), Zuständige und Vorstand
+ * über abgesagte Termine fester Belegungen (Training, Medenspiel) und über beantragte Sperren informieren.
+ */
+async function sperreMelden(ids: number[], r: SperrErgebnis, wer: Ich, log: Pick<FastifyBaseLogger, 'warn'>) {
+  if (r.storniert.length) still(() => absageMelden(DB, r.storniert, { grund: 'Platz nicht bespielbar (Platzsperre)' }));
+  const cfg = await einstellungenLesen(DB);
+  const mails: Mail[] = [];
+  for (const id of ids) {
+    const m = await kopfLesen(DB, id);
+    const [v] = await DB`select von, grund from tco.platz_sperrvorschlag where meldung_id = ${id} and status = 'OFFEN'`;
+    if (!v && !r.fest.length) continue;
+    const zust = (await zustaendigeFuer(DB, m.anlage_id as number, m.kategorie_id as number)).map((z) => z.email);
+    const an = [...new Set([...zust, ...cfg.vorstand_email.split(',')].map((x) => (x ?? '').trim()).filter(Boolean))];
+    if (!an.length) continue;
+    mails.push(v ? {
+      an: an.join(', '), objekt: String(m.nummer), meldung_id: id, betreff: `Sperre beantragt: ${m.platz} – ${m.nummer}`,
+      text: `${v.von} beantragt, ${m.platz} zu sperren (${m.auswirkung_txt}${m.geplant_bis ? ` bis ${String(m.geplant_bis).split('-').reverse().join('.')}` : ''}).
+
+`
+        + `${m.beschreibung}
+
+Bitte in der Instandhaltung annehmen oder mit Begründung ablehnen: {portal}/tco/instandhaltung?id=${id}`,
+    } : {
+      an: an.join(', '), objekt: String(m.nummer), meldung_id: id, betreff: `Platzsperre ${m.platz}: Training/Medenspiel abgesagt`,
+      text: `Wegen der Sperre von ${m.platz} (${m.nummer}) sind diese Termine abgesagt:
+${r.fest.map((f) => `• ${f}`).join('\n')}
+
+`
+        + `Bitte Trainer bzw. Mannschaftsführer informieren. Zur Meldung: {portal}/tco/instandhaltung?id=${id}`,
+    });
+  }
+  if (mails.length) await mailsSenden(mails, wer, log);
+}
+
 export async function instandhaltungRoutes(app: FastifyInstance) {
   // Erinnerung bei Sicherheitsrisiko und Fotos nach Frist löschen: stündlich als Job „tco.instandhaltung.lauf“ (../jobs.ts)
 
@@ -144,6 +184,33 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
     req.log.info({ schaden: r.nummer }, 'Schadensmeldung eingegangen');
     await mailsSenden(await mailsNeu(DB, r.id), wer, req.log);
     return r;
+  });
+
+  /** Zustandsmeldung (#805): je Platz eine Meldung; unbespielbar = sperren (Platzwart) bzw. Sperre beantragen */
+  app.post('/schaden/zustand', melden, async (req) => {
+    const b = z.object({
+      anlagen: z.array(z.coerce.number().int().positive()).min(1, 'Bitte mindestens einen Platz wählen.').max(30),
+      auswirkung: z.enum(['UNBESPIELBAR', 'EINGESCHRAENKT']),
+      beschreibung: txt(1000).min(3, 'Bitte kurz beschreiben, warum (z. B. „nass nach Regen“).'),
+      geplant_bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte „geplant bis“ angeben.'),
+      sperren: z.boolean().default(true),
+    }).parse(req.body);
+    const wer = ich(req);
+    const r = await change(req, (tx) => zustandMelden(tx, b, wer, can(req, P_IH.edit)), { action: 'SCHADEN_ZUSTAND' });
+    await sperreMelden(r.ids, r, wer, req.log);
+    return { text: r.text, ids: r.ids };
+  });
+
+  /** Platzampel je Platz – für alle Angemeldeten (Startseite, Platz buchen) */
+  app.get('/platz-ampel', { preHandler: requireAuth() }, async () => ampelLesen(DB));
+
+  /** offene Angebote abgesagter Termine an mich („Meine Buchungen“) und Antwort darauf */
+  app.get('/platz-angebote', { preHandler: requireAuth() }, async (req) => (req.user?.id && !req.user.apiKey ? meineAngebote(DB, req.user.id) : []));
+  app.post('/platz-angebote/:id', { preHandler: requireAuth() }, async (req) => {
+    const { id } = pId.parse(req.params);
+    const { annehmen } = z.object({ annehmen: z.boolean() }).parse(req.body);
+    const darf = can(req, P_IH.edit) || can(req, 'tco.platz:admin');
+    return { text: await change(req, (tx) => antworten(tx, id, ich(req), annehmen, darf), { action: 'PLATZ_ANGEBOT_ANTWORT', reason: String(id) }) };
   });
 
   app.get('/schaden/meine', melden, async (req) => {
@@ -203,9 +270,18 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
       kommentar: txt(2000).nullish().transform((v) => v ?? null), fuer_melder: z.boolean().default(false),
     }).parse(req.body);
     const wer = ich(req);
-    const r = await change(req, (tx) => bearbeiten(tx, id, b, wer), { action: 'SCHADEN_BEARBEITEN', reason: String(id) });
+    // Sperre folgt der Meldung (#805): abgeschlossen = aufheben, „geplant bis“ geändert = Sperre anpassen
+    const r = await change(req, async (tx) => {
+      const e = await bearbeiten(tx, id, b, wer);
+      const m = await kopfLesen(tx, id);
+      let sperre: SperrErgebnis | null = null;
+      if (m.sperre_id && !m.offen) sperre = { text: await sperreAufheben(tx, id, wer), storniert: [], fest: [] };
+      else if (m.sperre_id) sperre = await sperreAnpassen(tx, id, wer);
+      return { ...e, sperre };
+    }, { action: 'SCHADEN_BEARBEITEN', reason: String(id) });
     await mailsSenden(r.mails, wer, req.log);
-    return { text: r.text };
+    if (r.sperre) await sperreMelden([id], r.sperre, wer, req.log);
+    return { text: r.sperre ? `${r.text} ${r.sperre.text}` : r.text };
   });
 
   app.post('/instandhaltung/:id/kommentar', schreiben, async (req) => {
@@ -225,10 +301,49 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
     return { text: await change(req, (tx) => fotoLoeschen(tx, id, ich(req)), { action: 'SCHADEN_FOTO_LOESCHEN', reason: String(id) }) };
   });
 
-  /** Platz in der Platzbuchung sperren bzw. Sperre aufheben (feste Belegung „Gesperrt“) */
+  /** Platz in der Platzbuchung sperren (bis „geplant bis“, alle Termine absagen) bzw. Sperre aufheben (#805) */
   app.post('/instandhaltung/:id/sperre', schreiben, async (req) => {
     const { id } = pId.parse(req.params);
-    return { text: await change(req, (tx) => sperreSetzen(tx, id, ich(req)), { action: 'SCHADEN_SPERRE', reason: String(id) }) };
+    const wer = ich(req);
+    const r = await change(req, (tx) => sperren(tx, id, wer), { action: 'SCHADEN_SPERRE', reason: String(id) });
+    await sperreMelden([id], r, wer, req.log);
+    return { text: r.text };
+  });
+  /** Sperrvorschlag entscheiden (Vorstand): annehmen = sperren; ablehnen mit Begründung, danach Gelb oder Grün */
+  app.post('/instandhaltung/:id/sperrvorschlag', schreiben, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ annehmen: z.boolean(), begruendung: txt(1000).nullish(), danach: z.enum(['GELB', 'GRUEN']).optional() }).parse(req.body);
+    const wer = ich(req);
+    const r = await change(req, (tx) => vorschlagEntscheiden(tx, id, wer, b), { action: 'SCHADEN_SPERRVORSCHLAG', reason: String(id) });
+    await sperreMelden([id], r, wer, req.log);
+    return { text: r.text };
+  });
+  /** abgesagte Termine der Meldung (Wiedereinplanen) */
+  app.get('/instandhaltung/:id/absagen', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    return absagenLesen(DB, id);
+  });
+  app.post('/instandhaltung/:id/absagen/anbieten', schreiben, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ ids: z.array(z.number().int().positive()).min(1).max(500) }).parse(req.body);
+    const r = await change(req, (tx) => anbieten(tx, id, b.ids, ich(req)), { action: 'PLATZ_ANGEBOT', reason: String(id) });
+    // Nachricht an die Buchenden: Termin wieder möglich – annehmen oder ablehnen unter „Meine Buchungen“
+    still(async () => {
+      for (const a of r.angeboten) {
+        if (!a.benutzer_id) continue;
+        const an = await empfaengerVon(DB, { benutzer_id: a.benutzer_id, kunde: a.bezeichnung });
+        if (!an) continue;
+        const frist = new Date(a.bis).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        await senden(DB, 'absage', an, {
+          betreff: `Dein Termin ist wieder möglich: ${a.platz} ${a.datum.split('-').reverse().join('.')} ${a.zeit_von} Uhr`,
+          text: `Der Platz ist früher wieder bespielbar. Dein abgesagter Termin (${a.platz}, ${a.datum.split('-').reverse().join('.')}, ${a.zeit_von} Uhr) ist für dich reserviert.
+`
+            + `Bitte bis ${frist} Uhr unter „Platz buchen“ → „Meine Buchungen“ annehmen oder ablehnen – danach wird die Zeit wieder frei.`,
+          pfad: '/tco/platz-buchen?ansicht=meine',
+        });
+      }
+    });
+    return { text: r.text };
   });
   app.delete('/instandhaltung/:id/sperre', schreiben, async (req) => {
     const { id } = pId.parse(req.params);
@@ -371,6 +486,7 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
     const b = z.object({
       vorstand_email: txt(500).optional(), foto_frist_monate: z.coerce.number().int().min(1).max(120).optional(),
       paperless_typen: txt(500).optional(), paperless_pfade: txt(500).optional(),
+      angebot_stunden: z.coerce.number().int().min(1).max(168).optional(), angebot_vorlauf: z.coerce.number().int().min(0).max(72).optional(),
     }).parse(req.body);
     return { text: await change(req, (tx) => einstellungenSichern(tx, b), { action: 'IH_CFG' }) };
   });

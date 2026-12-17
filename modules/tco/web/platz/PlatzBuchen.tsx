@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { MeineAngebote, PlatzAmpel } from '../instandhaltung/Ampel';
 import { volltippText } from '../../server/halle/auswertung-regeln';
 import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
@@ -257,6 +258,9 @@ export function PlatzBuchen() {
 
         {/* Aushang: Hinweise des Vereins (Platzverwaltung → Aushang), fällige öffnen sich beim Aufruf */}
         <AushangInPlatzBuchen />
+        {/* Platzampel je Platz (#805) und wieder angebotene, abgesagte Termine */}
+        <PlatzAmpel />
+        <MeineAngebote onChanged={() => { void neuLaden(); }} />
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
 
         {ansicht === 'kalender' && (

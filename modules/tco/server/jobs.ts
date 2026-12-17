@@ -143,7 +143,7 @@ export const TCO_JOBS: JobDef[] = [
   },
   {
     id: 'tco.instandhaltung.lauf',
-    text: 'Schadensmeldungen: Erinnerung bei Sicherheitsrisiko, Fotofrist',
+    text: 'Schadensmeldungen: Erinnerung bei Sicherheitsrisiko, Fotofrist, Platzampel',
     beschreibung: 'Erinnert Zuständige und Vorstand per E-Mail an Sicherheitsrisiken, die seit über 24 Stunden unverändert sind, und löscht Fotos '
       + 'erledigter Meldungen nach der Frist aus den Stammdaten. „Jetzt ausführen“ tut dasselbe sofort.',
     bereich: 'Instandhaltung → Schadensmeldungen',
@@ -155,7 +155,12 @@ export const TCO_JOBS: JobDef[] = [
       const { lauf } = await import('./instandhaltung/logik.js');
       const { mailsSenden } = await import('./instandhaltung/routes.js');
       const r = await (await db()).withChange(aenderung(ctx, 'IH_LAUF'), (tx) => lauf(tx));
-      if (!r.erinnert.length && !r.fotosGeloescht && !r.mails.length) return nichts(ctx, 'Nichts fällig.');
+      // Platzampel (#805): abgelaufene Angebote abgesagter Termine verfallen, abgelaufene Zustandsmeldungen schließen
+      const { ampelLauf } = await import('./instandhaltung/ampel.js');
+      const a = await (await db()).withChange(aenderung(ctx, 'IH_LAUF'), (tx) => ampelLauf(tx));
+      if (a.verfallen) ctx.log(`${n(a.verfallen, 'Angebot', 'Angebote')} abgesagter Termine verfallen – Zeit wieder frei`);
+      for (const nr of a.geschlossen) ctx.log(`Zustandsmeldung ${nr}: Zeitraum abgelaufen – erledigt`);
+      if (!r.erinnert.length && !r.fotosGeloescht && !r.mails.length && !a.verfallen && !a.geschlossen.length) return nichts(ctx, 'Nichts fällig.');
       for (const nr of r.erinnert) ctx.log(`Meldung ${nr}: Sicherheitsrisiko seit über 24 Stunden ohne Statuswechsel – Erinnerung`);
       if (r.fotosGeloescht) ctx.log(`${n(r.fotosGeloescht, 'Foto', 'Fotos')} nach Ablauf der Frist gelöscht`);
       const log = protokoll(ctx);

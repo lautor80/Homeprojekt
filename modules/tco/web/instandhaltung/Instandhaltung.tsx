@@ -18,6 +18,7 @@ import { TCO, dat, eur } from '../util';
 import { LEER, ansichtAus, type Ansicht } from '../listenAnsicht';
 import { AUSWIRKUNG_STATE, FOTO_URL, STATUS_STATE, fotoVerkleinern, zeitpunkt, type Foto } from './foto';
 import './instandhaltung.css';
+import { AbgesagteTermine, PlatzAmpel, SperrvorschlagLeiste, ZustandDialog } from './Ampel';
 import { zahlLesen } from '@core/zahlen';
 import { DIALOG_BREITE } from '@core/geraet';
 
@@ -36,6 +37,7 @@ interface Zeile {
   erledigung: string | null; kosten: number | null; firma: string | null; paperless: string | null; stunden: number | null;
   sperre_id: number | null; sperre_von: string | null; fotos: number; formular_doc_id: number | null; formular_am: string | null;
   prioritaet: string; prioritaet_txt: string; geplant_bis: string | null; ende_ist: string | null; ueberfaellig: boolean; dokumente: number;
+  art: 'SCHADEN' | 'ZUSTAND'; sperre_bis: string | null; sperre_beantragt: boolean;
 }
 interface Detail extends Omit<Zeile, 'fotos' | 'dokumente'> {
   fotos: { id: number; art: string; name: string; am: string; von: string }[];
@@ -56,11 +58,16 @@ export function Instandhaltung() {
   const [error, setError] = useState<string | null>(null);
   // Ansicht der Meldungsliste – gehört der Seite, damit die Varianten im Titel sie sichern und laden können
   const [ansicht, setAnsicht] = useState<Ansicht>(LEER);
-  const liste = <Meldungen onError={setError} ansicht={ansicht} setAnsicht={setAnsicht} />;
+  const [zustand, setZustand] = useState(false);
+  const [version, setVersion] = useState(0);
+  const liste = <Meldungen key={version} onError={setError} ansicht={ansicht} setAnsicht={setAnsicht} />;
   return (
     <AppPage title="Schadensmeldungen" subtitle="Meldungen bearbeiten, Plätze sperren – offene Meldungen stehen auch im Arbeitsvorrat auf der Startseite"
+             actions={<Button icon="weather-proofing" tooltip="Platz nass, gefroren o. Ä.: Ampel setzen, bei Rot sperren" onClick={() => setZustand(true)}>Platzzustand melden</Button>}
              varianten={{ repid: 'tco.instandhaltung', ansicht, onAnwenden: (a) => setAnsicht(ansichtAus(a)), leer: LEER }}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      <PlatzAmpel version={version} />
+      {zustand && <ZustandDialog darfSperren={can('tco.instandhaltung:edit')} onClose={(neu) => { setZustand(false); if (neu) setVersion((v) => v + 1); }} />}
       {can('tco.instandhaltung:admin') ? (
         <TabContainer contentBackgroundDesign="Transparent">
           <Tab text="Meldungen" selected>{liste}</Tab>
@@ -207,6 +214,7 @@ function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Date
   const [error, setError] = useState<string | null>(null);
   const [geaendert, setGeaendert] = useState(false);
   const [formular, setFormular] = useState(false);
+  const [absVersion, setAbsVersion] = useState(0);
   const datei = useRef<HTMLInputElement>(null);
   const laden = () => api.get<Detail>(`${I}/${id}`).then((x) => {
     setD(x);
@@ -221,7 +229,7 @@ function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Date
   const zahl = (s: string) => (s.trim() ? (zahlLesen(s) ?? 0) : null);
   async function aktion(fn: () => Promise<{ text: string }>) {
     setBusy(true); setError(null);
-    try { const r = await fn(); toast(r.text, 5000); setGeaendert(true); await laden(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { const r = await fn(); toast(r.text, 5000); setGeaendert(true); await laden(); setAbsVersion((v) => v + 1); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const sichern = () => aktion(() => api.put<{ text: string }>(`${I}/${id}`, {
     status: f.status, prioritaet: f.prioritaet, geplant_bis: f.geplant_bis || null, ende_ist: ende ? f.ende_ist || null : null, zustaendig: f.zustaendig || null, duplikat_von: f.duplikat_von ? Number(f.duplikat_von) : null, erledigung: f.erledigung || null,
@@ -289,21 +297,25 @@ function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Date
           {d.platz_id && (
             <Section title={`Platzbuchung: ${d.platz}`} plain>
               {d.sperre_id
-                ? <MessageStrip design="Critical" hideCloseButton>{d.platz} ist seit {dat(d.sperre_von)} wegen dieses Schadens gesperrt (Sperrzeit in der Platzbuchung).</MessageStrip>
+                ? <MessageStrip design="Critical" hideCloseButton>{d.platz} ist seit {dat(d.sperre_von)} gesperrt{d.sperre_bis ? ` bis ${dat(d.sperre_bis)}` : ''} – die Sperre folgt „Geplantes Ende“ und endet mit dem Abschluss der Meldung.</MessageStrip>
                 : <Text className="portal-muted">Nicht gesperrt.</Text>}
-              {d.buchungen.length > 0 && (
+              {!d.sperre_id && d.sperre_beantragt && edit && d.offen && <SperrvorschlagLeiste id={id} busy={busy} aktion={aktion} />}
+              {!d.sperre_id && d.buchungen.length > 0 && (
                 <Text style={{ display: 'block', marginTop: '0.35rem' }}>
-                  <b>Kommende Buchungen auf {d.platz}</b> (werden nicht automatisch storniert):<br />
+                  <b>Kommende Buchungen auf {d.platz}</b> (beim Sperren werden alle Termine bis „Geplantes Ende“ abgesagt):<br />
                   {d.buchungen.slice(0, 10).map((b) => `${dat(b.datum)} ${b.von}–${b.bis} ${b.kunde}`).join(' · ')}{d.buchungen.length > 10 ? ` · … (${d.buchungen.length})` : ''}
                 </Text>
               )}
-              {edit && (
+              {edit && d.offen && (
                 <div className="portal-row" style={{ marginTop: '0.35rem' }}>
                   {d.sperre_id
                     ? <Button icon="unlocked" disabled={busy} onClick={() => aktion(() => api.del<{ text: string }>(`${I}/${id}/sperre`))}>Sperre aufheben</Button>
-                    : <Button icon="locked" disabled={busy} onClick={() => aktion(() => api.post<{ text: string }>(`${I}/${id}/sperre`))}>Platz sperren (bis auf Weiteres)</Button>}
+                    : <Button icon="locked" disabled={busy} onClick={() => aktion(() => api.post<{ text: string }>(`${I}/${id}/sperre`))}>
+                        Platz sperren {d.geplant_bis ? `bis ${dat(d.geplant_bis)}` : '(bis auf Weiteres)'} und Termine absagen
+                      </Button>}
                 </div>
               )}
+              <AbgesagteTermine id={id} version={absVersion} edit={edit} onChanged={() => setGeaendert(true)} />
             </Section>
           )}
 
@@ -797,7 +809,7 @@ function ZustaendigDialog({ s, onClose }: { s: StammDaten; onClose: (neu: boolea
 }
 
 // ---------------------------------------------------------------- Einstellungen (#232): Kapitel und Abschnitt „Paperless“
-interface IhEinstellungen { vorstand_email: string; foto_frist_monate: number; paperless_typen: string; paperless_pfade: string }
+interface IhEinstellungen { vorstand_email: string; foto_frist_monate: number; paperless_typen: string; paperless_pfade: string; angebot_stunden: number; angebot_vorlauf: number }
 
 /** lädt die Einstellungen und sichert nur die Felder des jeweiligen Formulars – die übrigen bleiben, wie sie sind */
 function useIhEinstellungen() {
@@ -827,9 +839,14 @@ export function InstandhaltungKapitel() {
       <Text className="portal-muted portal-small">Erhält jedes Sicherheitsrisiko (und nach 24 h ohne Reaktion eine Erinnerung) sowie Meldungen ohne passende Zuständigkeit.</Text>
       <Label showColon>Fotos erledigter Meldungen löschen nach (Monaten)</Label>
       <Input type="Number" value={String(e.foto_frist_monate)} onInput={(x) => setE({ ...e, foto_frist_monate: Number(x.target.value) || 0 })} />
+      <Label showColon>Wieder angebotene Termine: Angebot gilt (Stunden)</Label>
+      <Input type="Number" value={String(e.angebot_stunden)} onInput={(x) => setE({ ...e, angebot_stunden: Number(x.target.value) || 0 })} />
+      <Label showColon>… höchstens bis so viele Stunden vor Beginn</Label>
+      <Input type="Number" value={String(e.angebot_vorlauf)} onInput={(x) => setE({ ...e, angebot_vorlauf: Number(x.target.value) || 0 })} />
+      <Text className="portal-muted portal-small">Endet eine Platzsperre früher, lassen sich abgesagte Termine wieder anbieten; bis zur Antwort ist die Zeit für den Buchenden reserviert.</Text>
       <Text className="portal-muted portal-small">Orte, Kategorien und Zuständigkeiten bleiben Stammdaten der App „Schadensmeldungen“.</Text>
       <div className="portal-row">
-        <Button design="Emphasized" icon="save" disabled={busy} onClick={() => sichern({ vorstand_email: e.vorstand_email, foto_frist_monate: e.foto_frist_monate })}>Sichern</Button>
+        <Button design="Emphasized" icon="save" disabled={busy} onClick={() => sichern({ vorstand_email: e.vorstand_email, foto_frist_monate: e.foto_frist_monate, angebot_stunden: e.angebot_stunden, angebot_vorlauf: e.angebot_vorlauf })}>Sichern</Button>
       </div>
     </div>
   );

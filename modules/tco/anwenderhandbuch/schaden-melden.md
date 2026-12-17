@@ -34,6 +34,10 @@ Der Abschnitt **Neue Meldung** hat diese Felder:
 
 Nach dem Melden erscheint oben eine grüne Bestätigung mit der Nummer der Meldung.
 
+## Platzzustand melden
+
+Ist ein Platz nass, gefroren oder aus anderem Grund nicht (gut) bespielbar, ohne dass etwas kaputt ist, nimm **Platzzustand melden**: Plätze wählen, **Gelb: eingeschränkt** oder **Rot: nicht bespielbar**, kurz begründen und **Geplant bis** angeben. Die Platzampel zeigt den Zustand sofort. Bei Rot wird die Sperre beim Vorstand beantragt; bis zur Entscheidung bleiben alle Termine bestehen.
+
 ## Meine Meldungen
 
 Unter der Eingabe stehen alle deine Meldungen:
