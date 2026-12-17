@@ -94,7 +94,7 @@ test('Einstellungen: nur angemeldet; Schlüssel bleibt gleich; Arten je nach Rec
   assert.equal(ids(a).at(-1), 'core:HINWEIS');
   assert.ok(a.body.arten.every((x: { an: boolean }) => x.an), 'ohne Abwahl ist alles eingeschaltet');
   // Mitglied: nur die Arten des Vereinskalenders, „Spielpartner finden“ und „Platz buchen“ – nichts aus Verwaltung und Arbeitsvorrat
-  assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE', 'tco:KAL_NACHGERUECKT', 'tco:SPIELPARTNER', 'tco:UMFRAGE',
+  assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE', 'tco:KAL_NACHGERUECKT', 'tco:SPIELPARTNER', 'tco:FUND_MEIN', 'tco:UMFRAGE',
     'tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE', 'tco:PLATZ_FREI']);
   assert.deepEqual(ids(await leser('GET', '/api/push')), []);
 });
@@ -161,6 +161,7 @@ test('Abwahl je Art: abgeschaltete Arten kommen nicht an; nur eigene, sichtbare 
     { id: 'tco:KAL_ABSAGE', gruppe: 'Vereinskalender', text: 'Veranstaltung abgesagt', an: false },
     { id: 'tco:KAL_NACHGERUECKT', gruppe: 'Vereinskalender', text: 'Von der Warteliste nachgerückt', an: true },
     { id: 'tco:SPIELPARTNER', gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', an: true },
+    { id: 'tco:FUND_MEIN', gruppe: 'Mein Bereich', text: 'Fundsachen: mein „Gehört mir“ bestätigt oder abgelehnt', an: true },
     { id: 'tco:UMFRAGE', gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', an: true },
     { id: 'tco:PLATZ_BUCHUNG', gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', an: true },
     { id: 'tco:PLATZ_ERINNERUNG', gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', an: true },
