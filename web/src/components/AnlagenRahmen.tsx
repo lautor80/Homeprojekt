@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { Suspense, useContext, useState, type ReactNode } from 'react';
 import { Button, Icon, Input, Link, MessageStrip } from '@ui5/webcomponents-react';
 import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
 import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
+import { enabledModules } from '@core/modules';
+import { checkPermission, SessionContext } from '@core/session';
 import './anlagen.css';
 
 /**
@@ -14,6 +16,9 @@ import './anlagen.css';
  * Der Rahmen kennt keine Routen: Laden, Ablegen, Verknüpfen und Entfernen gibt die Anwendung als Funktionen mit. Ohne
  * `hochladen` ist der Rahmen nur Anzeige (z. B. abgeschlossen, keine Rechte, nur referenzierte Anlagen).
  * Regeln für neue Anwendungen: docs/portal/anlagen.md.
+ *
+ * Neben „Link verknüpfen“ kann ein Modul eine eingebettete Suche anbieten (WebModule.anlagenLinkSuche, z. B. „Paperless-Dokument
+ * verknüpfen“ der Dokumentensuche). Was dort gewählt wird, verknüpft der Rahmen über `verknuepfen` wie einen Link.
  */
 export interface RahmenAnlage {
   key: string | number;
@@ -62,6 +67,11 @@ export function AnlagenRahmen({
   actions?: ReactNode;
 }) {
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
+  const [suche, setSuche] = useState(false);
+  const sitzung = useContext(SessionContext);
+  // eingebettete Suche eines Moduls (nur angemeldet, mit dem Recht des Moduls)
+  const linkSuche = sitzung ? enabledModules(sitzung.me.modules).map((m) => m.anlagenLinkSuche)
+    .find((x) => x && checkPermission(sitzung.me.permissions, x.permission, sitzung.me.aus?.rechte)) ?? null : null;
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
@@ -96,6 +106,17 @@ export function AnlagenRahmen({
         {!anlagen.length && !vorne && !hinten && !ziel && <span className="portal-muted">{leer}</span>}
       </div>
       {ziel && <AblageFlaeche ziel={ziel} kompakt text="Dateien hierher ziehen, klicken oder Strg+V" />}
+      {verknuepfen && linkSuche && (suche ? (
+        <div className="portal-anl__suche">
+          <span className="portal-anl__suchkopf">
+            <strong>{linkSuche.knopf}</strong>
+            <Button design="Transparent" icon="decline" tooltip="Suche schließen" onClick={() => setSuche(false)} />
+          </span>
+          <Suspense fallback={<span className="portal-muted">lädt …</span>}>
+            <linkSuche.component waehlen={async (url, bezeichnung) => { if (await tun(() => verknuepfen(url, bezeichnung))) setSuche(false); }} />
+          </Suspense>
+        </div>
+      ) : null)}
       {verknuepfen && (link ? (
         <span className="portal-anl__link">
           <Input placeholder="https://…" value={link.url} accessibleName="Adresse der Verknüpfung" onInput={(e) => setLink({ ...link, url: e.target.value })} style={{ flex: '1 1 100%' }} />
@@ -103,7 +124,12 @@ export function AnlagenRahmen({
           <Button icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
           <Button design="Transparent" icon="decline" tooltip="abbrechen" onClick={() => setLink(null)} />
         </span>
-      ) : <Button design="Transparent" icon="chain-link" disabled={busy} className="portal-anl__linkknopf" onClick={() => setLink({ url: '', bezeichnung: '' })}>Link verknüpfen</Button>)}
+      ) : (
+        <span className="portal-anl__knoepfe">
+          <Button design="Transparent" icon="chain-link" disabled={busy} className="portal-anl__linkknopf" onClick={() => setLink({ url: '', bezeichnung: '' })}>Link verknüpfen</Button>
+          {linkSuche && !suche && <Button design="Transparent" icon={linkSuche.icon ?? 'search'} disabled={busy} className="portal-anl__linkknopf" onClick={() => setSuche(true)}>{linkSuche.knopf}</Button>}
+        </span>
+      ))}
       {(ziel || verknuepfen) && hinweis && <span className="portal-muted portal-small">{hinweis}</span>}
     </Section>
   );

@@ -128,7 +128,7 @@ export class Paperless {
     return { Authorization: `Token ${this.token}`, Accept: 'application/json; version=9', ...extra };
   }
 
-  private async request(method: string, pfad: string, body?: unknown, raw = false): Promise<Response> {
+  private async request(method: string, pfad: string, body?: unknown, raw = false, opt: { timeoutMs?: number; still?: boolean } = {}): Promise<Response> {
     const base = await this.baseUrl();
     const isForm = body instanceof FormData;
     let res: Response;
@@ -137,11 +137,11 @@ export class Paperless {
         method,
         headers: this.headers(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
         body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
-        signal: AbortSignal.timeout(this.timeout),
+        signal: AbortSignal.timeout(opt.timeoutMs ?? this.timeout),
       });
     } catch (e) {
       const f = new PaperlessError(`Paperless nicht erreichbar: ${(e as Error).message}`);
-      await melder?.stoerung(this.wo(), f.message);
+      if (!opt.still) await melder?.stoerung(this.wo(), f.message);
       throw f;
     }
     if (raw) return res;
@@ -320,6 +320,20 @@ export class Paperless {
   async dokumenteErsteSeite(filter: Record<string, string>, anzahl = 50): Promise<Record<string, any>[]> {
     const q = new URLSearchParams({ ...filter, page_size: String(anzahl) }).toString();
     const r = await this.json<{ results?: Record<string, any>[] } | null>('GET', `api/documents/?${q}`);
+    return r?.results ?? [];
+  }
+
+  /**
+   * Volltextsuche über den Suchindex von Paperless (Parameter `query`, Whoosh) – für die Livesuche des Portals.
+   * Eigenes, kurzes Zeitlimit und keine Störungsmeldung: Eine langsame Suche ist kein Ausfall der Schnittstelle.
+   * Treffer tragen `__search_hit__` (score, rank, highlights mit <span class="match">). Weitere Filter (Dokumenttyp,
+   * Speicherpfad) schränken die Suche ein.
+   */
+  async volltext(query: string, filter: Record<string, string> = {}, anzahl = 25, timeoutMs = 4000): Promise<Record<string, any>[]> {
+    const q = new URLSearchParams({ query, ...filter, page_size: String(anzahl) }).toString();
+    const res = await this.request('GET', `api/documents/?${q}`, undefined, true, { timeoutMs, still: true });
+    if (!res.ok) throw new PaperlessError(`Paperless-Suche gescheitert (HTTP ${res.status}).`, res.status);
+    const r = await res.json() as { results?: Record<string, any>[] } | null;
     return r?.results ?? [];
   }
 

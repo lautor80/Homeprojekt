@@ -45,6 +45,7 @@ import { sportRoutes, P_SPORT, P_NA } from './sport/routes.js';
 import { analyseRoutes, P_AN } from './analyse/routes.js';
 import { P_TN, teilnehmerRoutes } from './teilnehmer/routes.js';
 import { P_UP, uploadRoutes } from './upload/routes.js';
+import { dokumentsucheRoutes, P_DS } from './dokumentsuche/routes.js';
 import { BANK_FELDER, P_BANK } from './bankdaten.js';
 import { meineZeitenRoutes, P_JTM } from './jt/meine.js';
 import { platzRoutes, P_MEINKONTO, P_PLATZ, P_REG } from './platz/routes.js';
@@ -257,6 +258,7 @@ async function routes(app: FastifyInstance) {
   await zuwendungRoutes(app);
   await teilnehmerRoutes(app);
   await uploadRoutes(app);
+  await dokumentsucheRoutes(app);
   await eingangRoutes(app);
   await instandhaltungRoutes(app);
   await verleihRoutes(app);
@@ -495,6 +497,9 @@ const tco: ServerModule = {
     { area: 'Dokumente', app: 'Dokumenteneingang', id: P_EING.edit, text: 'Regelwerk und Korrespondenten des Dokumenteneingangs pflegen, Prüfliste bearbeiten: Mailtext und Anhänge offener Vorgänge ansehen, ablegen oder ignorieren', requires: [P_EING.display] },
     { area: 'Dokumente', app: 'Dokumenteneingang', id: P_EING.melden, text: 'Schnittstelle für n8n (API-Schlüssel): eingegangene E-Mails samt Anhängen an das Portal liefern und deren Behandlung abholen' },
     { area: 'Dokumente', app: 'Dokumenten-Upload', id: P_UP.execute, text: 'Belege gesammelt nach Paperless übertragen' },
+    { area: 'Dokumente', app: 'Dokumentensuche', id: P_DS.display, text: 'In Paperless suchen (Volltext, auch im Linkdialog der Anlagen) und gefundene Dokumente im Portal öffnen – nur in den Suchbereichen, deren Portalrecht man hat' },
+    { area: 'Dokumente', app: 'Dokumentensuche', id: P_DS.alle, text: 'Alle Paperless-Dokumente finden und öffnen, ohne Einschränkung durch Suchbereiche (auch Mitgliederakten und Belege)', requires: [P_DS.display] },
+    { area: 'Dokumente', app: 'Dokumentensuche', id: P_DS.admin, text: 'Suchbereiche pflegen: welche Dokumenttypen und Speicherpfade aus Paperless mit welchem Portalrecht gefunden werden', requires: [P_DS.display] },
 
     { area: 'Datenschutz', app: 'Bankdaten von Personen', id: P_BANK.display,
       text: 'IBAN, BIC und abweichenden Kontoinhaber im Klartext sehen (sonst maskiert) – auch in Unterlagen, Änderungsbelegen und der SEPA-Datei' },

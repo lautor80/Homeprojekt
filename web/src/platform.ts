@@ -171,6 +171,11 @@ export interface WebModule {
   schnittstellen?: SchnittstellenAbschnitt[];
   /** Arbeitsvorrat der Startseite: Zusatz des Moduls am Eintrag (z. B. Knopf „Zahlungsdaten“), siehe components/Arbeitsvorrat.tsx */
   arbeitsvorratZusatz?: import('./components/Arbeitsvorrat').AufgabenZusatz;
+  /**
+   * Suche im Linkdialog der Anlagen (AnlagenRahmen): zweiter Knopf neben „Link verknüpfen“, der eine eingebettete Suche öffnet –
+   * z. B. „Paperless-Dokument verknüpfen“. Die Suche ruft `waehlen` mit Adresse und Bezeichnung; das verknüpft wie ein Link.
+   */
+  anlagenLinkSuche?: { knopf: string; icon?: string; permission?: string; component: ComponentType<{ waehlen: (url: string, bezeichnung: string) => Promise<void> }> };
 }
 
 export interface OeffentlichProps { orgName: string; logo?: string; onFertig: () => void }

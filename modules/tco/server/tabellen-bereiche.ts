@@ -76,6 +76,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   // Dokumente
   { bereich: 'Dokumente', app: 'Dokumenteneingang', tabellen: ['eing_*'] },
   { bereich: 'Dokumente', app: 'Dokumenten-Upload', tabellen: ['upload_folge'] },
+  { bereich: 'Dokumente', app: 'Dokumentensuche', tabellen: ['ds_bereich'] },
   // Einstellungen
   { bereich: 'Einstellungen', app: 'Stammdaten', tabellen: ['verein', 'mailtexte'] },
   { bereich: 'Einstellungen', app: 'Online-Zahlung', tabellen: ['oz_*'] },

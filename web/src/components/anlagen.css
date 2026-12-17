@@ -5,3 +5,6 @@
 .portal-anl__eintrag { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; max-width: 100%; overflow-wrap: anywhere; }
 .portal-anl__link { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .portal-anl__linkknopf { align-self: flex-start; }
+.portal-anl__knoepfe { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
+.portal-anl__suche { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem; border: 1px solid var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius, 0.5rem); }
+.portal-anl__suchkopf { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
