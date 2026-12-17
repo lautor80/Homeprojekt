@@ -68,6 +68,16 @@ test.describe('Handy (360 px)', () => {
     const suche = page.locator('ui5-input:visible').first();
     expect((await suche.boundingBox())!.x, 'Suchfeld klebt am Rand').toBeGreaterThanOrEqual(12);
   });
+
+  test('Reiterinhalt rollt nicht selbst (nur die Seite)', async ({ page }) => {
+    // Vereinskalender 17.12.2026: Ein Reiter mit eigenem Rollbereich fing auf dem iPhone das Wischen ab – die Seite hing.
+    await oeffnen(page, '/tco/kalender');
+    const reiter = page.locator('ui5-tabcontainer').first();
+    await expect(reiter).toBeVisible();
+    const ueberlauf = await reiter.evaluate((tc) => [...tc.shadowRoot!.querySelectorAll('.ui5-tc__contentItem')].map((e) => getComputedStyle(e).overflowY));
+    expect(ueberlauf.length).toBeGreaterThan(0);
+    for (const o of ueberlauf) expect(o, 'Reiterinhalt als eigener Rollbereich').toBe('visible');
+  });
 });
 
 test('Rechner (1440 px): Kennzahl-Kacheln in einer Reihe', async ({ page }) => {
