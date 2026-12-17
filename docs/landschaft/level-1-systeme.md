@@ -15,7 +15,7 @@ flowchart LR
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Vereinshandbuch<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Auswertungen<br/>Checklisten"]
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Ideenbox<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Fundsachen<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Ausleihe<br/>Meine Gutscheine<br/>Spielpartner finden"]
-      B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
+      B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Ankommen im Verein<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenauswertung<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
@@ -104,6 +104,7 @@ flowchart LR
 | Mitglieder | Umfragen | `/tco/umfragen` | `tco.umfragen:display` | Mitglieder oder Gruppen befragen, auf Wunsch anonym – Ergebnis als Diagramm |
 | Mitglieder | Veröffentlichen | `/tco/veroeffentlichen` | `tco.veroeffentlichen:display` | Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben |
 | Mitglieder | Mitgliedsanträge | `/tco/mitgliedsantraege` | `tco.antraege:display` | Aufnahmeanträge prüfen und übernehmen, Vertragsangebote |
+| Mitglieder | Ankommen im Verein | `/tco/einarbeitung` | `tco.einarbeitung:display` | Neumitglieder: Fortschritt im Startplan, Ansprechpartner, Vorlage |
 | Mitglieder | Zugänge | `/tco/zugaenge` | `tco.registrierung:mitglied\|tco.platz:admin` | Registrierungen freigeben, Benutzer zuordnen, EP3-Kunden abgleichen |
 | Mitglieder | Mitgliedsbeiträge | `/tco/beitraege` | `tco.beitraege:display` | Beitragsarten und Beträge je Zeitraum |
 | Mitglieder | Arbeitsstunden | `/tco/arbeitsstunden` | `tco.arbeitsstunden:display` | Pflichtstunden je Jahr: Soll, Ist, Fehlstunden, Befreiungen, CSV |
@@ -244,6 +245,7 @@ flowchart LR
 | dashboard | 15 |
 | datenauskunft | 12 |
 | dokumentsuche | 6 |
+| einarbeitung | 11 |
 | eingang | 30 |
 | fi | 35 |
 | finanz | 3 |
@@ -259,7 +261,7 @@ flowchart LR
 | ideen | 9 |
 | immich-routes | 3 |
 | index | 6 |
-| instandhaltung | 39 |
+| instandhaltung | 40 |
 | inventar | 10 |
 | jt | 31 |
 | jubilaeen | 14 |
