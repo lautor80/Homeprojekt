@@ -94,3 +94,9 @@ Oberfläche `modules/tco/web/WinterKontrolle.tsx`, Filter und Summen (gemeinsam 
 - **Grüner Haken:** Vor dem Namen steht ein grüner Haken, wenn alle Rechnungen des Spielers bezahlt sind (mindestens eine
   Rechnung, keine unbezahlte darunter). Im Ausdruck ist dann der Betrag unter *bezahlt* grün, in Excel gibt es die Spalte
   *alles bezahlt*.
+
+## Noch offener Betrag je Spieler (16.12.2026)
+
+- Neue Spalte **noch offen** (Anzeige, Excel, Ausdruck „OFFEN €“) und Kennzahl oben: je Spieler, was insgesamt noch zu zahlen ist –
+  unbezahlte Rechnungen (*Betrag* − *bezahlt*) plus Preis laut Hallenpreis für Einsätze, die noch nicht abgerechnet sind (Stand *offen*).
+  Ausgelassene Einsätze und „keine Rechnung gefunden“ zählen nicht. Summe in der Gesamtzeile. Berechnung in `winterkontrolle-sicht.ts`.

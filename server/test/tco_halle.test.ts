@@ -855,10 +855,13 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
     assert.equal(a0.richt, 32, 'Summe je Spieler nur aus Einsätzen ohne Rechnung');
     assert.equal(a0.betrag, 16, 'Preis ohne Rechnung zählt nicht zum Betrag');
     assert.equal(a0.allesBezahlt, false, 'offene Rechnungen: kein Haken');
+    assert.equal(a0.offenBetrag, 48, 'noch offen: unbezahlte Rechnungen (16) plus Preis des nicht abgerechneten Einsatzes (32)');
     // alle Rechnungen bezahlt → Haken
     await sql`update tco.rgkopf set status = '4' where rgnr_txt in (select distinct rgnr from (select unnest(${a0.rg}::text[]) as rgnr) x)`;
     const r2 = await call('GET', `${H}/winterkontrolle`);
     assert.equal(ws0(r2.body).spieler.find((s) => s.name === 'Anton Eins')!.allesBezahlt, true);
+    assert.equal(ws0(r2.body).spieler.find((s) => s.name === 'Anton Eins')!.offenBetrag, 32, 'bezahlte Rechnungen zählen nicht mehr zu noch offen');
+    assert.equal(ws0(r2.body).spieler.find((s) => s.name === 'Gast Spieler')!.offenBetrag, 16, 'ausgelassener Einsatz zählt nicht zu noch offen');
     assert.equal(ws0(r2.body).spieler.find((s) => s.name === 'Gast Spieler')!.allesBezahlt, false, 'ohne Rechnung kein Haken');
     await sql`update tco.rgkopf set status = '1' where rgnr_txt = any(${a0.rg})`;
   }

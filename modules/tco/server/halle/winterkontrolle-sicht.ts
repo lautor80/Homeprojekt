@@ -24,12 +24,16 @@ export interface SichtSpieler extends KontrollSpieler {
   rg: string[];
   /** alle Rechnungen des Spielers sind bezahlt (mindestens eine, keine offene darunter) – grüner Haken */
   allesBezahlt: boolean;
+  /** noch offener Betrag: unbezahlte Rechnungen (Betrag − bezahlt) plus Preis der noch nicht abgerechneten Einsätze (Stand offen) */
+  offenBetrag: number;
 }
 export interface SichtSumme {
   spieler: number; einzel: number; doppel: number; einsaetze: number; spieltage: number;
   abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number;
   /** Summe der Preise ohne Rechnung */
   richt: number;
+  /** Summe der noch offenen Beträge */
+  offenBetrag: number;
 }
 export interface Sicht {
   spieltage: KontrollSpieltag[]; spieler: SichtSpieler[]; summe: SichtSumme; mitglied: Map<string, boolean>;
@@ -85,12 +89,14 @@ export function winterSicht(d: Pick<Winterkontrolle, 'spieltage' | 'spieler' | '
     const abg = es.filter((e) => e.stand === 'ABGERECHNET');
     const rg = [...new Set(abg.map((e) => e.rgnr!))];
     const zahler = [...new Set(abg.filter((e) => e.hauptzahler).map((e) => e.an!))];
+    const betrag = runden(abg.reduce((x, e) => x + (e.betrag ?? 0), 0));
+    const bezahlt = runden(abg.filter((e) => e.rgStatus === '4').reduce((x, e) => x + (e.betrag ?? 0), 0));
+    const nochNichtAbgerechnet = es.filter((e) => e.stand === 'OFFEN').reduce((x, e) => x + (e.richtpreis ?? 0), 0);
     return {
       ...s, spieltage: es.length, einzel: es.reduce((x, e) => x + e.einzel, 0), doppel: es.reduce((x, e) => x + e.doppel, 0),
       abgerechnet: abg.length, offen: es.filter((e) => e.stand === 'OFFEN').length, ausgelassen: es.filter((e) => e.stand === 'AUSGELASSEN').length,
       unklar: es.filter((e) => e.stand === 'UNKLAR').length,
-      betrag: runden(abg.reduce((x, e) => x + (e.betrag ?? 0), 0)),
-      bezahlt: runden(abg.filter((e) => e.rgStatus === '4').reduce((x, e) => x + (e.betrag ?? 0), 0)),
+      betrag, bezahlt, offenBetrag: runden(betrag - bezahlt + nochNichtAbgerechnet),
       richt: runden(es.reduce((x, e) => x + (e.richtpreis ?? 0), 0)),
       allesBezahlt: abg.length > 0 && abg.every((e) => e.rgStatus === '4'),
       rechnungen: abg.filter((e, i) => abg.findIndex((x) => x.rgnr === e.rgnr) === i), zahler, rg,
@@ -104,6 +110,7 @@ export function winterSicht(d: Pick<Winterkontrolle, 'spieltage' | 'spieler' | '
     ausgelassen: alle.filter((e) => e.stand === 'AUSGELASSEN').length, unklar: alle.filter((e) => e.stand === 'UNKLAR').length,
     betrag: runden(spieler.reduce((x, s) => x + s.betrag, 0)), bezahlt: runden(spieler.reduce((x, s) => x + s.bezahlt, 0)),
     richt: runden(spieler.reduce((x, s) => x + s.richt, 0)),
+    offenBetrag: runden(spieler.reduce((x, s) => x + s.offenBetrag, 0)),
   };
   const ohneBericht = d.ohneBericht.filter((o) => mannschaftPasst(o.mannschaft));
   return { spieltage, spieler, summe, mitglied, ohneBericht };
