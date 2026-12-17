@@ -53,6 +53,11 @@ test('Auswertung: Heatmap, Kennzahlen mit Vorjahr gleicher Stand, Bucher anonym,
   // Bewegung: ALT hatte ≥ 10 Std und fehlt – ohne Recht ohne Namen
   assert.deepEqual(a.bewegung, { neu: 1, fehlen: 1, fehlenNamen: [] });
   assert.equal(a.vorlauf.median, 7);
+  // Vorlauf je Feld: Di 10 Uhr hat die eine Einzelbuchung mit 7 Tagen, Mo 19 Uhr (nur Abo) keine
+  assert.deepEqual(a.heatmap.zellen[1][a.heatmap.stunden.indexOf(10)].vorlaufVerteilung.median, 7);
+  assert.equal(a.heatmap.zellen[1][a.heatmap.stunden.indexOf(10)].vorlaufVerteilung.tage[7], 100);
+  assert.equal(a.heatmap.zellen[0][i19].vorlaufVerteilung.anzahl, 0);
+  assert.equal(a.heatmap.zellen[0][i19].vorlaufVerteilung.median, null);
   // Wochen: Saisonbeginn Di 01.09. → erste Woche ab Mo 31.08.
   assert.equal(a.wochen[0].key, '2026-08-31');
   assert.equal(a.wochen.find((w) => w.key === '2026-12-28')!.zukunft, true);
