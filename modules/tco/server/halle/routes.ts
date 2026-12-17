@@ -33,6 +33,8 @@ export const P_HALLE = {
   edit: 'tco.halle:edit',
   versand: 'tco.halle:versand',
   preise: 'tco.halle:preise',
+  /** Hallenauswertung (wer bucht wann, Vorhersage) – eigenes Recht seit 17.12.2026 */
+  auswertung: 'tco.halle:auswertung',
 };
 
 /** Kunde der Hallenabrechnung (Neuanlage im Dialog „Rechnung ohne Buchung“, Anschrift bearbeiten) – Nachname oder Firma Pflicht */
@@ -59,7 +61,7 @@ const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.use
 
 export async function halleRoutes(app: FastifyInstance) {
   // Hallenauswertung (Konzept 17.12.2026): wer bucht wann – Namen nur mit „Einzelwerte sehen“, sonst „Bucher 1, 2 …“
-  app.get('/halle/auswertung', { preHandler: requireAuth(P_HALLE.display) }, async (req) => {
+  app.get('/halle/auswertung', { preHandler: requireAuth(P_HALLE.auswertung) }, async (req) => {
     const q = z.object({ saison: z.coerce.number().int().min(2000).max(2100).optional() }).parse(req.query);
     const h = heute();
     return hallenAuswertung(DB, { start: q.saison ?? saisonVon(h), heute: h, namen: can(req, 'tco.werte:einzeln') });

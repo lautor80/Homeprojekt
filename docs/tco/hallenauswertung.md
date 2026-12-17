@@ -3,7 +3,7 @@
 Konzept 17.12.2026 (Mockup: Projektordner `Konzepte/hallenbuchung-auswertung/`), Variante B in Stufen:
 
 1. **Stufe 1** – Auswertungs-Designer: zweites Gruppenfeld + Heatmap, neue Felder der Hallenbuchungen (siehe [auswertungen.md](auswertungen.md)).
-2. **Stufe 2** – App **Hallenauswertung** (`/tco/hallenauswertung`, Recht `tco.halle:display`): Überblick, Wann, Wer; Stunden/Euro.
+2. **Stufe 2** – App **Hallenauswertung** (`/tco/hallenauswertung`, eigenes Recht `tco.halle:auswertung` seit Migration 211, vorbelegt für alle Rollen mit `tco.halle:display`): Überblick, Wann, Wer; Stunden/Euro.
 3. **Stufe 3** – Vorhersage „schon gebucht + Nachlauf“, Hinweis in Platz buchen, „Meine Hallensaison“.
 
 ## Rechnen (Stufe 2)

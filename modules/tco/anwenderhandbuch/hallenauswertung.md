@@ -23,7 +23,7 @@ Du findest die App im Menü unter **Tennishalle**.
 ## Saison und Maß wählen
 
 - **So geht es:** Oben rechts unter **Saison** die Saison wählen; mit **Stunden** / **Euro** umschalten.
-- **Wer darf:** alle mit dem Recht *Hallenabrechnung ansehen*.
+- **Wer darf:** alle mit dem Recht *Hallenauswertung ansehen* (ein Administrator vergibt es in der Rollenpflege unter Tennishalle).
 - **Danach:** Alle Reiter rechnen für diese Saison. In der laufenden Saison zählt alles bis heute; was danach schon im Kalender steht, zeigt **Schon gebucht** und im Verlauf die blassen Säulen.
 
 ## Volle und leere Zeiten finden
@@ -35,13 +35,13 @@ Du findest die App im Menü unter **Tennishalle**.
 ## Häufigste Bucher ansehen
 
 - **So geht es:** Reiter **Wer bucht?**.
-- **Wer darf:** alle mit *Hallenabrechnung ansehen*. Namen sieht nur, wer zusätzlich *Einzelwerte sehen* hat; alle anderen sehen „Bucher 1, 2, 3 …“.
+- **Wer darf:** alle mit *Hallenauswertung ansehen*. Namen sieht nur, wer zusätzlich *Einzelwerte sehen* hat; alle anderen sehen „Bucher 1, 2, 3 …“.
 - **Danach:** Die Liste zeigt die 25 aktivsten Bucher mit Art, Anteil, häufigster Zeit und Vorjahr. **Bewegung** zählt neue Bucher und solche, die letzte Saison mindestens 10 Stunden gespielt und diese Saison noch nicht gebucht haben.
 
 ## Vorhersage lesen
 
 - **So geht es:** Reiter **Vorhersage** in der laufenden Saison.
-- **Wer darf:** alle mit *Hallenabrechnung ansehen*.
+- **Wer darf:** alle mit *Hallenauswertung ansehen*.
 - **Danach:** Die kräftige Säule ist, was schon gebucht ist (Abos, Jugendtraining, feste Belegungen, Einzelbuchungen bis heute). Die blasse Säule darüber kommt erfahrungsgemäß noch an Einzelbuchungen dazu. Die gestrichelte Linie zeigt die gleiche Woche im Vorjahr. **Spanne (80 %)** heißt: In 8 von 10 Fällen landet die Woche in diesem Bereich. **Sicherheit** sinkt, je weiter die Woche weg ist.
 - Die Vorhersage rechnet nur in Stunden, auch wenn oben **Euro** gewählt ist.
 - Gibt es noch keine Einzelbuchungen aus mindestens zwei früheren Hallensaisons, steht dort **Zu wenig Daten** und du siehst nur, was schon gebucht ist.
@@ -61,6 +61,7 @@ Du findest die App im Menü unter **Tennishalle**.
 
 | Problem | Lösung |
 | --- | --- |
+| Die App fehlt im Menü | Das Recht *Hallenauswertung ansehen* fehlt. Rollen, die die Hallenabrechnung sehen, haben es von Anfang an; andere bekommen es in der Rollenpflege. |
 | Auslastung zeigt „–“ | In der Platzverwaltung bei den Hallenplätzen Wochentage und Buchungszeiten pflegen. |
 | Nur „Bucher 1, 2 …“ statt Namen | Das Recht *Einzelwerte sehen* fehlt – ein Administrator kann es der Rolle geben. |
 | Vorhersage zeigt „Zu wenig Daten“ | Es fehlen Einzelbuchungen aus zwei früheren Saisons. Das löst sich mit der Zeit von selbst. |
