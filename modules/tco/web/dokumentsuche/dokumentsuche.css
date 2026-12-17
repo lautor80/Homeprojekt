@@ -1,0 +1,8 @@
+.tco-ds { display: flex; flex-direction: column; gap: 0.5rem; }
+.tco-ds__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.tco-ds__treffer { padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--sapList_BorderColor); display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.tco-ds__kopf { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
+.tco-ds__kopf ui5-link { overflow-wrap: anywhere; }
+.tco-ds__auszug { color: var(--sapContent_LabelColor); overflow-wrap: anywhere; }
+.tco-ds__auszug mark { background: color-mix(in srgb, var(--sapCriticalColor) 28%, transparent); color: inherit; padding: 0 0.1em; border-radius: 0.15em; }
+.tco-ds--kompakt .tco-ds__liste { max-height: 22rem; overflow: auto; }

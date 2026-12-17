@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 60
 apps: /tco/haushalt, /tco/projekte
 fuer: Kassenwart, Vorstand
-stand: 2026-12-15
+stand: 2026-12-17
 ---
 Im **Haushaltsplan** plant der Vorstand Einnahmen und Ausgaben für das Geschäftsjahr, verfolgt Soll und Ist und sieht, wie sich der Geldbestand über das Jahr entwickelt. Größere Vorhaben wie eine neue Flutlichtanlage werden als **Projekte** geplant: mit Kosten und Finanzierung, Terminplan, Arbeitseinsatz, Material, Förderung und Genehmigung.
 
@@ -259,7 +259,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - Hat der Vorstand zu einem beantragten Projekt beschlossen (in der Sitzung oder im Umlauf), zeigt das Projekt oben einen gelben Hinweis. Mit **Projekt entscheiden** genehmigst du es, lehnst es ab oder stellst es zurück. Der Beschluss steht dann als Grund im Verlauf der Genehmigung. Das Portal ändert den Status nie von selbst.
 - Aus einem Thema im Themenparkplatz wird mit **Projekt anlegen** direkt ein Projekt. Die Aufgaben des Themas werden Vorgänge. Die Anlagen bleiben beim Thema und stehen im Projekt unter **Anlagen** mit dem Zusatz „aus Thema …“.
-- Unter **Anlagen** (Reiter Übersicht) ziehst du Dateien auf die Seite oder fügst einen Screenshot mit Strg+V ein; **Link verknüpfen** hängt eine Web-Adresse an. Entfernen kannst du hier nur, was direkt am Projekt hängt.
+- Unter **Anlagen** (Reiter Übersicht) ziehst du Dateien auf die Seite oder fügst einen Screenshot mit Strg+V ein; **Link verknüpfen** hängt eine Web-Adresse an, **Paperless-Dokument verknüpfen** ein vorhandenes Dokument aus Paperless. Entfernen kannst du hier nur, was direkt am Projekt hängt.
 - Zahlungen erscheinen im Projekt, wenn du den Beleg in den [FI-Belegen](kapitel:tco-fi-belege) mit **Mit Projekt verknüpfen** zuordnest.
 - Der Reiter **Kapazität** zeigt je eingeplanter Person und Monat **Belastung / Angebot** in Stunden, mit „hier“ für den Anteil dieses Projekts. Das Säulendiagramm darüber trennt je Monat dieses Projekt, andere Arbeit und Vorgemerktes, gestrichelt das Angebot. Rot heißt mehr Arbeit als Zeit. Wie die Rechnung geht, steht bei den [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) unter Kapazität.
 

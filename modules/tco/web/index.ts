@@ -95,6 +95,9 @@ const Mitglieder = nachSeite(() => import('./mitglieder/Mitglieder'), 'Mitgliede
 const Gruppen = nachSeite(() => import('./gruppen/Gruppen'), 'Gruppen');
 const Altersklassen = nachSeite(() => import('./gruppen/Altersklassen'), 'Altersklassen');
 const Rundschreiben = nachSeite(() => import('./rundschreiben/Rundschreiben'), 'Rundschreiben');
+const Dokumentensuche = nachSeite(() => import('./dokumentsuche/Dokumentensuche'), 'Dokumentensuche');
+// eingebettete Paperless-Suche im Linkdialog der Anlagen (AnlagenRahmen) – erst beim Öffnen geladen
+const LinkSuche = nachSeite(() => import('./dokumentsuche/LinkSuche'), 'LinkSuche');
 const Umfragen = nachSeite(() => import('./umfragen/Umfragen'), 'Umfragen');
 const MeineUmfragen = nachSeite(() => import('./umfragen/MeineUmfragen'), 'MeineUmfragen');
 const Veroeffentlichen = nachSeite(() => import('./veroeffentlichen/Veroeffentlichen'), 'Veroeffentlichen');
@@ -272,6 +275,7 @@ const mod: WebModule = {
   icon: 'badge',
   // Ablagefeld unten in der Navigation: Dateien hineinziehen → Paperless (mit Voreinstellung)
   sideWidgets: [{ component: Ablage, permission: 'tco.upload:execute' }],
+  anlagenLinkSuche: { knopf: 'Paperless-Dokument verknüpfen', icon: 'search', permission: 'tco.dokumentsuche:display', component: LinkSuche },
   // Buchungssperre aus dem Mahnwesen: Hinweis nach der Anmeldung, der bestätigt werden muss
   waechter: [
     { component: BuchungssperreWaechter, permission: 'tco.platzbuchung:edit' },
@@ -479,6 +483,8 @@ const mod: WebModule = {
           children: [
             { text: 'Dokumenteneingang', icon: 'inbox', path: '/tco/dokumenteneingang', permission: 'tco.eingang:display' },
             { text: 'Dokumenten-Upload', icon: 'upload-to-cloud', path: '/tco/upload', permission: 'tco.upload:execute' },
+            // Volltextsuche in Paperless, nur in den Suchbereichen mit eigenem Portalrecht
+            { text: 'Dokumentensuche', icon: 'search', path: '/tco/dokumentsuche', permission: 'tco.dokumentsuche:display', stichworte: 'Paperless Suche Volltext Dokument finden' },
           ],
         },
       ],
@@ -491,6 +497,7 @@ const mod: WebModule = {
     { path: '/tco/gruppen', component: Gruppen, permission: 'tco.gruppen:display' },
     { path: '/tco/altersklassen', component: Altersklassen, permission: 'tco.altersklassen:display' },
     { path: '/tco/rundschreiben', component: Rundschreiben, permission: 'tco.rundschreiben:display' },
+    { path: '/tco/dokumentsuche', component: Dokumentensuche, permission: 'tco.dokumentsuche:display' },
     { path: '/tco/umfragen', component: Umfragen, permission: 'tco.umfragen:display' },
     { path: '/tco/meine-umfragen', component: MeineUmfragen, permission: 'tco.umfragemein:edit' },
     { path: '/tco/veroeffentlichen', component: Veroeffentlichen, permission: 'tco.veroeffentlichen:display' },
@@ -679,6 +686,7 @@ const mod: WebModule = {
     { text: 'Zuwendungsbestätigungen', subtitle: 'Spendenbescheinigungen: Einzel, Sammel, Jahreslauf', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display', kpi: kpiZuwendung },
     { text: 'Sponsoren', subtitle: 'Bandenwerbung und Sponsorenverträge: Laufzeit, Kündigungstermin, Abrechnung', icon: 'customer-financial-fact-sheet', path: '/tco/sponsoren', permission: 'tco.sponsoren:display', kpi: kpiSponsoren },
     { text: 'Dokumenten-Upload', subtitle: 'Belege gesammelt nach Paperless', icon: 'upload-to-cloud', path: '/tco/upload', permission: 'tco.upload:execute' },
+    { text: 'Dokumentensuche', subtitle: 'Volltextsuche in Paperless', icon: 'search', path: '/tco/dokumentsuche', permission: 'tco.dokumentsuche:display' },
     { text: 'Dokumenteneingang', subtitle: 'E-Mails und Anhänge nach Regeln ablegen, Prüfliste', icon: 'inbox', path: '/tco/dokumenteneingang', permission: 'tco.eingang:display', kpi: kpiEingang },
   ],
 };

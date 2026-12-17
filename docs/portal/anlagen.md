@@ -17,6 +17,10 @@ Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahm
    - Entfernen (X), nur wenn die Anlage hier entfernt werden darf.
 3. **Ablagefläche** „Dateien hierher ziehen, klicken oder Strg+V“ (`AblageFlaeche` aus `@core/ablage`, kompakt).
 4. **„Link verknüpfen“**: zwei Felder (Adresse, Bezeichnung), *Hinzufügen*.
+   Daneben **„Paperless-Dokument verknüpfen“** (17.12.2026): eingebettete Livesuche der Dokumentensuche
+   (`WebModule.anlagenLinkSuche`, im TCO-Modul `dokumentsuche/LinkSuche.tsx`). Der gewählte Treffer geht über dasselbe
+   `verknuepfen` als Link auf `/api/m/tco/dokumentsuche/dokument/<id>` – keine Kopie, Öffnen mit Rechteprüfung der Suchbereiche.
+   Sichtbar nur mit dem Recht des Moduls (`tco.dokumentsuche:display`); jede Anwendung mit `verknuepfen` bekommt ihn ohne Änderung.
 5. **Hinweis**, grau: „Dateien gehen nach Paperless, das Portal speichert nur die Verknüpfung.“ (`ANLAGEN_HINWEIS`), bei Bedarf
    mit einem Satz zum Bezug („Die Anlagen gehören zum Thema.“).
 
