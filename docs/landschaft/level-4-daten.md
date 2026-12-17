@@ -89,10 +89,11 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.mitglieder` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  | ● | ● |
 | `tco.mitgliedera` | ● |  | ● | ● |  |  | ● |  |  | ● | ● |  | ● | ● |
 | `tco.mitgliedsantraege` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
-| `tco.oz_zahlungen` |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  |
+| `tco.oz_zahlungen` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.plaetze` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.platz_cfg` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platz_erinnerung` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
+| `tco.platz_vorkasse` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platz_vormerkung` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platzbelegung_ausfall` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.platzbelegungen` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
