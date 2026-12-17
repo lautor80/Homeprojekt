@@ -138,7 +138,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Einträge an einem Punkt: Beschluss, Aufgabe, Info, Folie, Anlage, Link
 
-- **So geht es:** Am Punkt **Beschluss**, **Aufgabe**, **Info**, **Folie**, **Anlage** (Datei) oder **Link**. **Thema** öffnet das Thema mit Aufgaben und Anmerkungen.
+- **So geht es:** Am Punkt **Beschluss**, **Aufgabe**, **Info**, **Folie**, **Anlage** (Datei) oder **Link**. Im Dialog **Link hinzufügen** kannst du statt einer Adresse auch ein Paperless-Dokument suchen und mit **Verknüpfen** anhängen. **Thema** öffnet das Thema mit Aufgaben und Anmerkungen.
 - **Wer darf:** pflegen; **Folie** mit dem Recht *Folien*.
 - **Danach:** Beschlüsse erscheinen im Reiter **Beschlüsse** (Beschlussregister). Eine Aufgabe steht im Protokoll und zugleich als Aufgabe am Thema (siehe Aufgaben). Folien landen in der PowerPoint der Sitzung. Anlagen werden in Paperless abgelegt.
 

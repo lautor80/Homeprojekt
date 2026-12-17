@@ -13,6 +13,8 @@ Linkdialog der Anlagen. Anwenderhandbuch: `modules/tco/anwenderhandbuch/dokument
 | Suchbereiche | Tabelle `tco.ds_bereich` (Migration 221) |
 | App | `modules/tco/web/dokumentsuche/Dokumentensuche.tsx`, Suchfeld `PaperlessSuche.tsx` |
 | Linkdialog der Anlagen | `WebModule.anlagenLinkSuche` → `LinkSuche.tsx`, Knopf im `AnlagenRahmen` |
+| Sitzung und TOP | `LinkDialog` in `vorstand/SitzungDialoge.tsx`: Suche unter Adresse/Bezeichnung (mit Suchrecht) |
+| Schadensmeldung | `DokumenteDialog` in `instandhaltung/Instandhaltung.tsx`: `PaperlessSuche` mit `quelle`, `auswahl`, `leerZeigen`; Route `/instandhaltung/paperless/suche` nutzt `volltextSuchen` mit dem Bereich der Instandhaltung (Typen/Pfade der Stammdaten + FI), Vorschau `/instandhaltung/paperless/:id/vorschau` |
 | Test | `server/test/tco_dokumentsuche.test.ts` |
 
 ## Rechte
@@ -43,4 +45,5 @@ Das Portal spricht mit Paperless über **ein** Dienstkonto, Paperless weiß nich
 
 - Paperless findet ganze Wörter und Wortanfänge, keine beliebigen Wortteile; neue Dokumente erst nach der Texterkennung.
 - Nicht in der Suche der Startseite (Entscheidung 17.12.2026).
+- Nicht in Mitglieder-Dokumenten, Transport, Miete, FI-Belegen: dort wird abgelegt, nicht auf andere Dokumente verwiesen.
 - Ein Link aus einer Anlage zeigt das Dokument nur Personen mit Recht auf dessen Bereich.

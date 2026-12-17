@@ -8,6 +8,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { AnDenVorstandDialog } from '../vorstand/AnDenVorstand';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
+import { PaperlessSuche } from '../dokumentsuche/PaperlessSuche';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { Section } from '@core/components/Section';
 import { useCan } from '@core/session';
@@ -436,30 +437,16 @@ function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Date
   );
 }
 
-/** Paperless-Dokumente wählen: Suche (Instandhaltung und FI-Belege), Mehrfachauswahl, Paperless-ID direkt angeben */
+/**
+ * Paperless-Dokumente wählen: Livesuche im Volltext wie die Dokumentensuche (PaperlessSuche), aber im Bereich der Instandhaltung
+ * und der FI-Belege; ohne Begriff die neuesten Dokumente, eine Nummer sucht die Paperless-ID. Mehrfachauswahl, Art je Verknüpfung.
+ */
 function DokumenteDialog({ id, arten, vorhanden, onClose }: { id: number; arten: Texte; vorhanden: number[]; onClose: (neu: boolean) => void }) {
-  interface Treffer { id: number; titel: string; korrespondent: string; datum: string | null }
-  const [q, setQ] = useState('');
-  const [liste, setListe] = useState<Treffer[] | null>(null);
-  const [sel, setSel] = useState<Map<number, Treffer>>(new Map());
-  const [idEingabe, setIdEingabe] = useState('');
+  const [sel, setSel] = useState<Map<number, string>>(new Map());
   const [art, setArt] = useState('RECHNUNG');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const suchen = (text: string) => api.get<Treffer[]>(`${I}/paperless/suche?q=${encodeURIComponent(text)}`).then(setListe).catch((e) => { setError(e.message); setListe([]); });
-  useEffect(() => { suchen(''); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const umschalten = (t: Treffer) => { const m = new Map(sel); if (m.has(t.id)) m.delete(t.id); else m.set(t.id, t); setSel(m); };
-  async function perId() {
-    const n = Number(idEingabe.replace(/\D/g, ''));
-    if (!n) { setError('Bitte eine Paperless-ID eingeben.'); return; }
-    setError(null);
-    try {
-      const d = await api.get<{ doc_id: number; titel: string; korrespondent: string; datum: string | null }>(`${I}/paperless/${n}`);
-      const t = { id: d.doc_id, titel: d.titel, korrespondent: d.korrespondent, datum: d.datum };
-      setListe((l) => (l?.some((x) => x.id === t.id) ? l : [t, ...(l ?? [])]));
-      setSel((m) => new Map(m).set(t.id, t)); setIdEingabe('');
-    } catch (e) { setError((e as Error).message); }
-  }
+  const umschalten = (t: { id: number; titel: string }) => { const m = new Map(sel); if (m.has(t.id)) m.delete(t.id); else m.set(t.id, t.titel); setSel(m); };
   async function verknuepfen() {
     setBusy(true); setError(null);
     try {
@@ -478,28 +465,8 @@ function DokumenteDialog({ id, arten, vorhanden, onClose }: { id: number; arten:
             </>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
-        <div className="portal-row">
-          <Input placeholder="Titel oder Inhalt suchen …" value={q} style={{ width: '18rem' }} onInput={(e) => setQ(e.target.value)} onChange={() => suchen(q)} />
-          <Button icon="search" onClick={() => suchen(q)}>Suchen</Button>
-          <Input placeholder="Paperless-ID" value={idEingabe} style={{ width: '9rem' }} onInput={(e) => setIdEingabe(e.target.value)} onChange={() => idEingabe && perId()} />
-          <Button icon="add" onClick={perId}>Per ID hinzufügen</Button>
-        </div>
-        {!liste ? <BusyIndicator active /> : (
-          <div className="portal-ih__rahmen" style={{ maxHeight: '45vh', overflowY: 'auto' }}><table className="portal-ih__tabelle">
-            <thead><tr><th /><th>ID</th><th>Titel</th><th>Korrespondent</th><th>Datum</th></tr></thead>
-            <tbody>
-              {liste.map((t) => (
-                <tr key={t.id} className="portal-ih__zeile" onClick={() => !vorhanden.includes(t.id) && umschalten(t)}>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <CheckBox checked={sel.has(t.id) || vorhanden.includes(t.id)} disabled={vorhanden.includes(t.id)} accessibleName={`Dokument ${t.id} wählen`} onChange={() => umschalten(t)} />
-                  </td>
-                  <td>{String(t.id).padStart(6, '0')}</td><td>{t.titel || '–'}</td><td>{t.korrespondent || '–'}</td><td>{t.datum ? dat(t.datum) : '–'}</td>
-                </tr>
-              ))}
-              {!liste.length && <tr><td colSpan={5} className="portal-muted">Keine Dokumente gefunden – Suchbegriff ändern oder die Paperless-ID angeben.</td></tr>}
-            </tbody>
-          </table></div>
-        )}
+        <PaperlessSuche autoFocus leerZeigen kompakt quelle={`${I}/paperless/suche`} ansehen={(d) => `${I}/paperless/${d}/vorschau`}
+                        auswahl={{ gewaehlt: (d) => sel.has(d), gesperrt: (d) => vorhanden.includes(d), umschalten }} />
         <Text className="portal-muted portal-small">
           Zur Auswahl stehen Dokumente der Instandhaltung (Dokumenttypen/Speicherpfade in den Stammdaten) und FI-Belege. Ist eine Rechnung zugleich einem FI-Beleg zugeordnet,
           zeigt der FI-Beleg die Schadensmeldung als verknüpftes Objekt – und die Meldung den FI-Beleg.

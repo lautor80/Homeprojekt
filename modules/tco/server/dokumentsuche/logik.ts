@@ -128,16 +128,21 @@ async function bereichVon(pl: Paperless, d: Record<string, any>, sichtbar: Berei
 }
 
 /**
- * Volltextsuche für einen Benutzer. Eine Nummer sucht zusätzlich das Dokument mit dieser Paperless-ID.
- * Ergebnis nach Rang von Paperless, höchstens TREFFER_MAX.
+ * Volltextsuche mit festen Paperless-Filtern (eine Anfrage je Filter, parallel), Ergebnis nach Rang, höchstens TREFFER_MAX.
+ * Eine Nummer sucht zusätzlich das Dokument mit dieser Paperless-ID, wenn `nummerErlaubt` es zulässt.
+ * Gemeinsamer Kern der Dokumentensuche und anderer Auswahldialoge (z. B. Schadensmeldung → Paperless-Dokumente).
  */
-export async function suchen(pl: Paperless, sichtbar: Bereich[] | null, begriff: string): Promise<Treffer[]> {
+export async function volltextSuchen(pl: Paperless, filter: Record<string, string>[], begriff: string, opt: {
+  /** Schlüssel für den Zwischenspeicher (z. B. Bereiche des Benutzers) */
+  key: string;
+  /** Bereichsname am Treffer; undefined = Dokument nicht zeigen (nur für die Suche per Nummer genutzt) */
+  bereich?: (d: Record<string, any>) => Promise<string | undefined>;
+}): Promise<Treffer[]> {
   const q = begriff.trim();
-  const key = `${sichtbar === null ? '*' : sichtbar.map((b) => b.id).join(',')}|${q.toLowerCase()}`;
+  const key = `${opt.key}|${q.toLowerCase()}`;
   const c = treffer.get(key);
   if (c && c.bis > Date.now()) return c.daten;
 
-  const filter = await filterFuer(pl, sichtbar);
   const listen = await Promise.all(filter.map((f) => pl.volltext(q, f, TREFFER_MAX, ZEITLIMIT_MS)));
   const gesehen = new Map<number, { d: Record<string, any>; rang: number }>();
   for (const l of listen) {
@@ -148,17 +153,39 @@ export async function suchen(pl: Paperless, sichtbar: Bereich[] | null, begriff:
     });
   }
   // Paperless-ID eingegeben: dieses Dokument zuerst (wenn sichtbar)
-  if (/^\d{1,8}$/.test(q) && !gesehen.has(Number(q))) {
+  if (/^\d{1,8}$/.test(q) && !gesehen.has(Number(q)) && opt.bereich) {
     const d = await pl.dokument(Number(q)).catch(() => null);
-    if (d && (await bereichVon(pl, d, sichtbar)) !== undefined) gesehen.set(Number(q), { d, rang: Number.MAX_SAFE_INTEGER });
+    if (d && (await opt.bereich(d)) !== undefined) gesehen.set(Number(q), { d, rang: Number.MAX_SAFE_INTEGER });
   }
   const sortiert = [...gesehen.values()].sort((a, b) => b.rang - a.rang).slice(0, TREFFER_MAX);
   const daten: Treffer[] = [];
-  for (const { d } of sortiert) daten.push(await inTreffer(pl, d, (await bereichVon(pl, d, sichtbar))?.bezeichnung ?? ''));
+  for (const { d } of sortiert) daten.push(await inTreffer(pl, d, (await opt.bereich?.(d)) ?? ''));
 
   if (treffer.size > 300) treffer.clear();
   treffer.set(key, { bis: Date.now() + ZWISCHENSPEICHER_MS, daten });
   return daten;
+}
+
+/** Volltextsuche für einen Benutzer – nur in seinen Suchbereichen (`null` = alle) */
+export async function suchen(pl: Paperless, sichtbar: Bereich[] | null, begriff: string): Promise<Treffer[]> {
+  return volltextSuchen(pl, await filterFuer(pl, sichtbar), begriff, {
+    key: sichtbar === null ? '*' : sichtbar.map((b) => b.id).join(','),
+    bereich: async (d) => { const b = await bereichVon(pl, d, sichtbar); return b === undefined ? undefined : b?.bezeichnung ?? ''; },
+  });
+}
+
+/** zu kurzer Begriff? (Dokumentnummer schon ab einer Ziffer) */
+export const zuKurz = (q: string) => q.trim().length < MIN_ZEICHEN && !/^\d{1,8}$/.test(q.trim());
+
+/** Suche ausführen; ein langsames oder gestörtes Paperless wird zum Hinweis statt zum Fehler */
+export async function sicherSuchen(lauf: () => Promise<Treffer[]>, log: { warn: (o: object, m: string) => void }): Promise<{ treffer: Treffer[]; hinweis: string | null }> {
+  try {
+    return { treffer: await lauf(), hinweis: null };
+  } catch (e) {
+    log.warn({ err: e }, 'Paperless-Suche: keine Antwort');
+    const zeit = /timeout|abort/i.test((e as Error).message);
+    return { treffer: [], hinweis: zeit ? `Paperless hat nicht innerhalb von ${ZEITLIMIT_MS / 1000} Sekunden geantwortet. Bitte gleich noch einmal versuchen.` : (e as Error).message };
+  }
 }
 
 /** darf der Benutzer dieses Dokument öffnen? Rückgabe: Titel; wirft, wenn nicht */
