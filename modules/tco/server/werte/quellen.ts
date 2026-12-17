@@ -23,6 +23,12 @@ export interface QuelleVorgabe {
   virtuell?: { name: string; typ: FeldTyp; text: string; sql: string }[];
 }
 
+/** Saison einer Hallenbuchung: Winter ab Oktober, z. B. „2026/27“ */
+const SAISON_SQL = "(case when extract(month from $A.\"datum\") >= 10 then extract(year from $A.\"datum\")::int || '/' || right((extract(year from $A.\"datum\")::int + 1)::text, 2) else (extract(year from $A.\"datum\")::int - 1) || '/' || right(extract(year from $A.\"datum\")::int::text, 2) end)";
+/** Buchungsart wie in den Hallendiagrammen der Vereinsübersicht (dashboard/charts.ts): Jugendtraining über den Kunden, sonst der Status */
+const BUCHUNGSART_SQL = `(case when coalesce($A."status", '') = '2' then 'storniert' when coalesce($A."status", '') = '4' then 'entfallen'
+  when upper(coalesce($A."kunde", '')) like '%JUGENDTRAINING%' then 'Jugendtraining' when $A."status" = '3' then 'Abo' else 'Einzel' end)`;
+
 /** Anfangs freigegeben (Entscheidung des Vorstands) – Migration 134 legt die Freigaben an */
 export const ANFANGS_FREI = ['mitglieder', 'bookings', 'fibuchungen', 'forderungen', 'vz_posten', 'jrueckm'] as const;
 
@@ -52,6 +58,12 @@ export const BEKANNT: Record<string, QuelleVorgabe> = {
     virtuell: [
       { name: 'stunden', typ: 'ZAHL', text: 'Stunden', sql: 'round((extract(epoch from ($A."time_ende" - $A."time_start")) / 3600)::numeric, 2)' },
       { name: 'wochentag', typ: 'TEXT', text: 'Wochentag', sql: "(extract(isodow from $A.\"datum\")::int || ' ' || (array['Mo','Di','Mi','Do','Fr','Sa','So'])[extract(isodow from $A.\"datum\")::int])" },
+      // Hallenauswertung (2026-12): Uhrzeit, Saison, Vorlauf, Buchungsart, storniert – für Heatmap und Vorhersage
+      { name: 'uhrzeit', typ: 'ZAHL', text: 'Uhrzeit (Stunde des Beginns)', sql: 'extract(hour from $A."time_start")::int' },
+      { name: 'saison', typ: 'TEXT', text: 'Saison (Winter ab Oktober)', sql: SAISON_SQL },
+      { name: 'vorlauf', typ: 'ZAHL', text: 'Vorlauf (Tage zwischen Buchen und Spielen)', sql: `greatest(0, $A."datum" - coalesce(($A."erstellt_um" at time zone 'Europe/Berlin')::date, $A."erstellt"))` },
+      { name: 'buchungsart', typ: 'TEXT', text: 'Buchungsart (Abo, Einzel, Jugendtraining, storniert, entfallen)', sql: BUCHUNGSART_SQL },
+      { name: 'storniert', typ: 'JANEIN', text: 'Storniert', sql: `(coalesce($A."status", '') = '2')` },
     ],
   },
   fibuchungen: {
@@ -122,7 +134,7 @@ export const BEKANNT: Record<string, QuelleVorgabe> = {
     },
     virtuell: [
       { name: 'wochentag', typ: 'TEXT', text: 'Wochentag', sql: "(extract(isodow from $A.\"datum\")::int || ' ' || (array['Mo','Di','Mi','Do','Fr','Sa','So'])[extract(isodow from $A.\"datum\")::int])" },
-      { name: 'saison', typ: 'TEXT', text: 'Saison (Winter ab Oktober)', sql: "(case when extract(month from $A.\"datum\") >= 10 then extract(year from $A.\"datum\")::int || '/' || right((extract(year from $A.\"datum\")::int + 1)::text, 2) else (extract(year from $A.\"datum\")::int - 1) || '/' || right(extract(year from $A.\"datum\")::int::text, 2) end)" },
+      { name: 'saison', typ: 'TEXT', text: 'Saison (Winter ab Oktober)', sql: SAISON_SQL },
     ],
   },
 };

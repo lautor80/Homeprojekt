@@ -9,6 +9,7 @@ import { csvHerunterladen } from '@core/csv';
 import { AppPage } from '@core/components/AppPage';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FussLeiste } from '@core/components/DialogFuss';
+import { Heatmap } from '@core/components/Heatmap';
 import { Section } from '@core/components/Section';
 import { useBreite } from '@core/components/useBreite';
 import { BREITE, DIALOG_BREITE, istKlein, useKlein } from '@core/geraet';
@@ -435,6 +436,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   // Vorschau des gewählten Ergebnisses (#704, E1): gerechnet wird einmal, dargestellt je Ergebnis
   const ewW = ewV && ergW ? ewV.weitere?.find((x) => x.id === ergW) : undefined;
   const ewS = ewV && ergW && ewW ? { ...ewV, ...ewW } : ewV;
+  // Heatmap statt Tabelle (zwei Gruppenfelder, „Als Heatmap“); die Tabelle gibt es dann über „Werte als Tabelle“
+  const hmZeigen = !!(ewS?.heatmap && dS && !mitExtras && dS.ausgabe.art === 'TABELLE' && dS.ausgabe.heatmap);
   const ewDiagramm = ewS?.diagramm;
   const breite = Math.max(320, Math.min(vBreite || 640, 960));
   const hoehe = breite < 520 ? 280 : 360;
@@ -725,8 +728,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
               <Ablage titel="Gruppen" leer="Datum oder Merkmal hierher – ohne Gruppe entsteht eine Kachel" onDrop={(z) => ablegen(z, 'GRUPPE')}>
                 {d.gruppierung.art !== 'KEINE' && (
                   <Pille id="aw-gruppe" art="gruppe" titel="Gruppierung" offen={pop === 'g'} onOeffnen={() => setPop('g')} onSchliessen={() => setPop(null)}
-                         text={d.gruppierung.art === 'ZEIT' ? `je ${EINHEIT_TEXT[d.gruppierung.einheit]}${d.gruppierung.feld ? ` · ${kurz(feldText(d.gruppierung.feld), 18)}` : ''}` : feldText(d.gruppierung.feld)}
-                         onWeg={extras ? undefined : () => { const x = { ...d, gruppierung: { ...d.gruppierung, art: 'KEINE' as const, feld: null } }; aendern(zW ? x : darstellungSetzen(x, 'KACHEL')); }}>
+                         text={d.gruppierung.art === 'ZEIT' ? `je ${EINHEIT_TEXT[d.gruppierung.einheit]}${d.gruppierung.feld ? ` · ${kurz(feldText(d.gruppierung.feld), 18)}` : ''}`
+                           : d.gruppierung.feld2 ? `${kurz(feldText(d.gruppierung.feld), 16)} × ${kurz(feldText(d.gruppierung.feld2), 16)}` : feldText(d.gruppierung.feld)}
+                         onWeg={extras ? undefined : () => { const x = { ...d, gruppierung: { ...d.gruppierung, art: 'KEINE' as const, feld: null, feld2: null } }; aendern(zW ? x : darstellungSetzen(x, 'KACHEL')); }}>
                     {d.gruppierung.art === 'ZEIT' ? (
                       <>
                         <Label>Raster</Label>
@@ -742,6 +746,13 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                       <>
                         <Label>Gruppieren nach</Label>
                         <FeldWahl felder={felder} wert={d.gruppierung.feld} leer="Feld wählen" onWahl={(ref) => aendern({ ...d, gruppierung: { ...d.gruppierung, feld: ref } })} />
+                        {/* zweites Feld (Hallenauswertung 2026-12): Gruppen = Paare, Darstellung als Heatmap (Zeilen × Spalten) */}
+                        <Label>und nach (Spalten der Heatmap)</Label>
+                        <FeldWahl felder={felder} wert={d.gruppierung.feld2} leer="kein zweites Feld"
+                                  onWahl={(ref) => {
+                                    const x = { ...d, gruppierung: { ...d.gruppierung, feld2: ref } };
+                                    aendern(zW ? x : { ...x, ausgabe: ref ? { ...x.ausgabe, art: 'TABELLE' as const, heatmap: true } : { ...x.ausgabe, heatmap: false } });
+                                  }} />
                       </>
                     )}
                   </Pille>
@@ -899,12 +910,17 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
               {ewS && dS && !mitExtras && dS.ausgabe.art === 'KACHEL' && <div className="portal-ew__kacheln">{ewS.kacheln.map((k) => <KpiTile key={k.key} kpi={k} />)}</div>}
               {ewDiagramm && dS && !mitExtras && dS.ausgabe.art === 'DIAGRAMM' && <FolienDiagramm d={ewDiagramm} breite={breite} hoehe={hoehe} />}
               {bkV && bkV.diagramm.serien.length > 0 && <FolienDiagramm d={bkV.diagramm} breite={breite} hoehe={hoehe} />}
-              {((ewS && dS && !mitExtras && (dS.ausgabe.art === 'TABELLE' || dS.ausgabe.art === 'LISTE')) || (tabelle && (ewS || bkV))) && (
+              {hmZeigen && ewS?.heatmap && (
+                <Heatmap titel={`${ewS.heatmap.kennzahl} je ${ewS.tabelle.kopf[0] ?? 'Gruppe'}`} zeilen={ewS.heatmap.zeilen} spalten={ewS.heatmap.spalten} werte={ewS.heatmap.werte}
+                         min={Math.min(0, ewS.heatmap.min)} max={ewS.heatmap.max}
+                         text={(v) => `${v.toLocaleString('de-DE', { maximumFractionDigits: ewS.heatmap!.stellen })}${ewS.heatmap!.einheit ? ` ${ewS.heatmap!.einheit}` : ''}`} />
+              )}
+              {((ewS && dS && !mitExtras && !hmZeigen && (dS.ausgabe.art === 'TABELLE' || dS.ausgabe.art === 'LISTE')) || (tabelle && (ewS || bkV))) && (
                 <WerteTabelle t={bkV ? bkV.tabelle : ewS!.tabelle} />
               )}
               {ewV && <Text className="portal-muted portal-small">{ewV.ergebnis.zeitraumText}</Text>}
               <div className="portal-ew__zeile">
-                {(bkV || (ewS && dS?.ausgabe.art === 'DIAGRAMM')) && (
+                {(bkV || (ewS && dS?.ausgabe.art === 'DIAGRAMM') || hmZeigen) && (
                   <Button design="Transparent" icon="table-view" onClick={() => setTabelle(!tabelle)}>{tabelle ? 'Tabelle ausblenden' : 'Werte als Tabelle'}</Button>
                 )}
                 {/* Export (BI B2): Werte der Vorschau als CSV für Excel */}
@@ -943,6 +959,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             <div className="portal-ew__optionen">
               <CheckBox text="Anteil je Kennzahl" checked={dS.ausgabe.anteil} onChange={(e) => aendernS({ ...dS, ausgabe: { ...dS.ausgabe, anteil: e.target.checked } })} />
               <CheckBox text="Gesamtzeile" checked={dS.ausgabe.summe} onChange={(e) => aendernS({ ...dS, ausgabe: { ...dS.ausgabe, summe: e.target.checked } })} />
+              {dS.gruppierung.art === 'FELD' && dS.gruppierung.feld2 && (
+                <CheckBox text="Als Heatmap (Zeilen × Spalten)" checked={!!dS.ausgabe.heatmap} onChange={(e) => aendernS({ ...dS, ausgabe: { ...dS.ausgabe, heatmap: e.target.checked } })} />
+              )}
             </div>
           )}
 

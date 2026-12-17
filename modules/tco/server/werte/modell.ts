@@ -64,7 +64,13 @@ export interface Zeitraum {
   stichtag: 'JAHRESENDE' | 'HEUTE' | 'DATUM';
   datum?: string | null;
 }
-export interface Gruppierung { art: 'KEINE' | 'ZEIT' | 'FELD'; feld?: FeldRef | null; einheit: ZeitEinheit }
+/**
+ * Gruppierung. Bei FELD optional ein zweites Feld (`feld2`, Hallenauswertung 2026-12): Gruppen sind dann die Paare beider Werte
+ * („Do | 19“, Trenner GRUPPEN_TRENNER) – Grundlage der Heatmap (Zeilen = Feld 1, Spalten = Feld 2). Mindestgruppe gilt je Paar.
+ */
+export interface Gruppierung { art: 'KEINE' | 'ZEIT' | 'FELD'; feld?: FeldRef | null; feld2?: FeldRef | null; einheit: ZeitEinheit }
+/** Trenner der beiden Werte einer Gruppe mit zwei Feldern */
+export const GRUPPEN_TRENNER = ' | ';
 export interface Ampel { kennzahl: string; gut: number; schlecht: number }
 export interface Ausgabe {
   art: AusgabeArt;
@@ -79,6 +85,11 @@ export interface Ausgabe {
   /** Liste (#704, Stufe L3): Spalten (Feldbezüge) und Sortierung; die Kennzahlen zählen bei einer Liste nicht */
   spalten?: FeldRef[];
   sortierung?: { feld: FeldRef; absteigend: boolean } | null;
+  /**
+   * Tabelle als Heatmap (Hallenauswertung 2026-12): nur mit zwei Gruppenfeldern – Zeilen = Feld 1, Spalten = Feld 2, Farbe = Wert der
+   * ersten gezeigten Kennzahl. Wer die Heatmap nicht kennt (Folie, Cockpit), zeigt die normale Tabelle.
+   */
+  heatmap?: boolean;
 }
 /**
  * Weiteres Ergebnis (#704, Stufe E1): dieselbe Berechnung in einer eigenen Darstellung mit eigener Auswahl der Kennzahlen

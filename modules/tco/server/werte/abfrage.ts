@@ -9,7 +9,7 @@
  *   - Operatoren, Funktionen und Zeiteinheiten aus festen Listen; berechnete Spalten sind fest im Code (quellen.ts).
  * Ausgeführt wird in rechnen.ts in einer lesenden Transaktion mit Zeitlimit.
  */
-import { FUNKTION_TEXT as FUNKTION_NAME, MAX_EBENEN, MAX_GRUPPEN, MAX_LISTE, MAX_VERBLEIB_JAHRE, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
+import { FUNKTION_TEXT as FUNKTION_NAME, GRUPPEN_TRENNER, MAX_EBENEN, MAX_GRUPPEN, MAX_LISTE, MAX_VERBLEIB_JAHRE, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
 import { zahlLesen as zahl } from '../../../../server/src/zahlen.js';
 
 export class AbfrageFehler extends Error {}
@@ -397,9 +397,14 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
     if (zr.von && zr.bis) periodenListe = perioden(zr.von, zr.bis, d.gruppierung.einheit);
   } else if (d.gruppierung.art === 'FELD') {
     if (!d.gruppierung.feld) throw new AbfrageFehler('Für die Gruppierung bitte ein Feld wählen.');
-    const g = feld(d.gruppierung.feld);
-    gexpr = g.typ === 'JANEIN' ? `case when ${g.sql} then 'Ja' when not ${g.sql} then 'Nein' else '' end`
-      : g.typ === 'DATUM' ? `coalesce(to_char(${g.sql}, 'YYYY-MM-DD'), '')` : `coalesce(${g.sql}::text, '')`;
+    const alsText = (ref: string) => {
+      const g = feld(ref);
+      return g.typ === 'JANEIN' ? `case when ${g.sql} then 'Ja' when not ${g.sql} then 'Nein' else '' end`
+        : g.typ === 'DATUM' ? `coalesce(to_char(${g.sql}, 'YYYY-MM-DD'), '')` : `coalesce(${g.sql}::text, '')`;
+    };
+    gexpr = alsText(d.gruppierung.feld);
+    // zweites Feld (Heatmap): Paar „Wert 1 | Wert 2“
+    if (d.gruppierung.feld2) gexpr = `(${gexpr} || '${GRUPPEN_TRENNER}' || ${alsText(d.gruppierung.feld2)})`;
   }
 
   // ---------------------------------------------------------------- Personenbezug (Mindestgruppe)

@@ -40,6 +40,7 @@ const kennzahlSchema = z.object({
 const gruppierungSchema = z.object({
   art: z.enum(['KEINE', 'ZEIT', 'FELD']),
   feld: feldRef.nullish().or(z.literal('').transform(() => null)),
+  feld2: feldRef.nullish().or(z.literal('').transform(() => null)),
   einheit: z.enum(['MONAT', 'QUARTAL', 'JAHR']).default('MONAT'),
 });
 
@@ -54,6 +55,7 @@ const ausgabeSchema = z.object({
   ampel: z.array(z.object({ kennzahl: z.string().max(5), gut: z.coerce.number(), schlecht: z.coerce.number() })).max(96).default([]),
   spalten: z.array(feldRef).max(MAX_LISTE_SPALTEN, `Höchstens ${MAX_LISTE_SPALTEN} Spalten`).optional(),
   sortierung: z.object({ feld: feldRef, absteigend: z.boolean().default(false) }).nullish(),
+  heatmap: z.boolean().optional(),
 });
 
 export const definitionSchema: z.ZodType<Definition, unknown> = z.object({

@@ -74,3 +74,11 @@ Gruppierung nach *Anmeldung am* (Jahr), Verbleib mit Ende *Mitglieder › Austri
 nicht leer* (= Mitglied geworden). Hinweis: Für die Schnupperer 2026 gibt es Werte „nach 7 Jahren“ erst 2033; bis dahin zeigt der
 Verbleib nach Eintrittsjahr aus dem Mitgliederbestand, was zu erwarten ist. Bewusst ein Klick und nicht
 automatisch: neue Tabellen erscheinen erst nach einer Entscheidung in Auswertungen.
+
+## Heatmap und zweites Gruppenfeld (Hallenauswertung, Stufe 1, 2026-12-17)
+
+- `Gruppierung.feld2` (nur bei `art: 'FELD'`): gruppiert nach dem Paar beider Werte, Schlüssel `„Wert 1 | Wert 2“` (`GRUPPEN_TRENNER` in `werte/modell.ts`, als fester Text im SQL). Mindestgruppe gilt je Paar; Paare werden „natürlich“ sortiert (Zahlen der Größe nach).
+- `Ausgabe.heatmap` (nur Tabelle): `ergebnis.ts → heatmap()` baut daraus die Matrix Zeilen × Spalten mit der ersten gezeigten Kennzahl; `routes.ts` liefert sie als `heatmap` neben `tabelle`. Zusammengefasste Kleingruppen gehören zu keiner Zelle (nur in der Tabelle). Folien und Cockpits zeigen die normale Tabelle.
+- Anzeige: Kernbaustein `web/src/components/Heatmap.tsx` (auch für die Hallenauswertung), Farbe per `color-mix` aus Listenhintergrund und Akzentfarbe.
+- Neue berechnete Felder der Quelle `bookings`: `uhrzeit`, `saison` (gemeinsam mit `halle_preisteile`), `vorlauf` (Datum minus `erstellt_um` in Europe/Berlin, sonst `erstellt`), `buchungsart` (wie die Hallendiagramme: Jugendtraining über den Kunden), `storniert`.
+- Ablauf: das zweite Feld hängt am Gruppen-Knoten; Entfernen eines Felds im Ablauf lässt das andere stehen.

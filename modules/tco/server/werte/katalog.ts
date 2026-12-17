@@ -15,7 +15,7 @@ import { F_WERTE_PRAES } from '../funktionen.js';
 import { titelMerken } from '../praesentation/titel.js';
 import type { Diagramm, Tabelle } from '../praesentation/pptx.js';
 import { diagramm, kacheln, tabelle, type Kachel } from './ergebnis.js';
-import { ergebnisSicht, spaltenVon, type Definition, type DiagrammArt, type Quelle } from './modell.js';
+import { ergebnisSicht, GRUPPEN_TRENNER, spaltenVon, type Definition, type DiagrammArt, type Quelle } from './modell.js';
 import { berechnen, darfBetrachter, KeinRecht, pruefen } from './rechnen.js';
 import { ohneRecht, verzeichnisLaden } from './verzeichnis.js';
 
@@ -54,12 +54,15 @@ export const ewErgebnisKey = (id: number, erg: string) => `EW_${id}_E${erg.slice
 /** Text der Spalte „Gruppe“ einer Tabelle */
 export function gruppeText(quellen: Map<string, Quelle>, d: Definition): string {
   if (d.gruppierung.art === 'ZEIT') return d.gruppierung.einheit === 'JAHR' ? 'Jahr' : d.gruppierung.einheit === 'QUARTAL' ? 'Quartal' : 'Monat';
-  const ref = d.gruppierung.feld ?? '';
-  const teile = ref.split('.');
-  const name = teile.pop()!;
-  let ziel = quellen.get(d.quelle);
-  for (const h of teile) ziel = quellen.get(ziel?.verknuepfungen.find((v) => v.feld === h)?.tabelle ?? '');
-  return ziel?.spalten.find((s) => s.name === name)?.text ?? 'Gruppe';
+  const text = (ref: string) => {
+    const teile = ref.split('.');
+    const name = teile.pop()!;
+    let ziel = quellen.get(d.quelle);
+    for (const h of teile) ziel = quellen.get(ziel?.verknuepfungen.find((v) => v.feld === h)?.tabelle ?? '');
+    return ziel?.spalten.find((s) => s.name === name)?.text ?? 'Gruppe';
+  };
+  const t = text(d.gruppierung.feld ?? '');
+  return d.gruppierung.feld2 ? `${t}${GRUPPEN_TRENNER}${text(d.gruppierung.feld2)}` : t;
 }
 
 const kachelTitel = (z: DefZeile, name: string, anzahl: number) => (anzahl === 1 ? z.name : `${z.name}: ${name}`);

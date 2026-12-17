@@ -23,7 +23,7 @@ import { DB } from '../verein.js';
 import { heute } from '../format.js';
 import { stilVorgabe } from '../praesentation/stil.js';
 import { AbfrageFehler } from './abfrage.js';
-import { diagramm, kacheln, tabelle, type Ergebnis } from './ergebnis.js';
+import { diagramm, heatmap, kacheln, tabelle, type Ergebnis } from './ergebnis.js';
 import { ewAktiv, gruppeText, P_WERTE } from './katalog.js';
 import { ergebnisSicht, MAX_EBENEN, type Definition, type Quelle } from './modell.js';
 import { KeinRecht, pruefen, rechner, type Darf } from './rechnen.js';
@@ -116,6 +116,7 @@ function darstellung(quellen: Map<string, Quelle>, d: Definition, e: Ergebnis, t
       serien: dia.serien.map((s, i) => { const st = stilVorgabe(d.ausgabe.diagramm, i, typen); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] }; }),
     },
     tabelle: tabelle(d, e, gruppeText(quellen, d)),
+    heatmap: heatmap(d, e),
   };
 }
 

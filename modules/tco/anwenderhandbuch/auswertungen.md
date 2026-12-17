@@ -4,7 +4,7 @@ teil: 6
 reihenfolge: 30
 apps: /tco/auswertungen
 fuer: Vorstand
-stand: 2026-12-15
+stand: 2026-12-17
 ---
 Mit Auswertungen baust du eigene Kennzahlen, Tabellen und Diagramme aus den Daten des Portals, ohne Programmierkenntnisse. Sie lassen sich in Cockpits und Präsentationen verwenden.
 
@@ -82,6 +82,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** wie Sichern.
 - **Danach:** Ein Zweig rechnet eine zweite Sicht auf dieselbe Quelle (z. B. aktive und passive Mitglieder getrennt); ein weiteres Ergebnis zeigt sie in eigener Darstellung, z. B. als Tabelle neben einem Diagramm.
 
+### Heatmap: zwei Merkmale gegeneinander
+
+- **So geht es:** In der Pille unter **Gruppieren nach** zusätzlich **und nach (Spalten der Heatmap)** ein zweites Feld wählen, z. B. bei **Hallenbuchungen** **Wochentag** und **Uhrzeit (Stunde des Beginns)**. Die Darstellung springt auf **Tabelle** mit **Als Heatmap (Zeilen × Spalten)**. Ohne Haken zeigt die Tabelle die Paare zeilenweise („4 Do | 19“). **Werte als Tabelle** blendet die Zahlen unter der Heatmap ein.
+- **Wer darf:** wie Sichern.
+- **Danach:** Jede Zelle zeigt den ersten gezeigten Wert, je dunkler, desto höher. Schraffierte Zellen haben keine Daten oder weniger als 3 Personen (Mindestgruppe). Auf Folien und in Cockpits erscheint die normale Tabelle.
+
 ### Diagramm-Extras
 
 - **So geht es:** Unter **Darstellung → Diagramm-Extras** z. B. **Ziellinie**, weitere Reihen und Achse (**linke Achse**/**rechte Achse**); **Extras entfernen** setzt alles zurück.
@@ -122,6 +128,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - Datenquellen können verknüpfte Tabellen über mehrere Stufen nutzen, etwa Mitglied, Vertrag und Beitrag.
 - Personenbezogene Quellen zeigen nur Gruppen mit mindestens 3 Personen, nie einzelne Zeilen. **Einzelwerte zeigen (ohne Mindestgruppe)** wirkt nur für Benutzer mit dem Recht „Einzelwerte sehen“.
+- **Hallenbuchungen** haben fertige Felder für Auswertungen: **Wochentag**, **Uhrzeit (Stunde des Beginns)**, **Stunden**, **Saison (Winter ab Oktober)**, **Vorlauf** (Tage zwischen Buchen und Spielen), **Buchungsart** (Abo, Einzel, Jugendtraining, storniert, entfallen) und **Storniert**; **Preis** liefert die Beträge.
 - Mehrstufige Wege (z. B. Hallenrechnung › Mitglied) sicherst du als **Datenmodell** und wählst sie später wieder.
 - Welche Datenquellen es gibt, pflegt ein Administrator in den Einstellungen unter Eigene Werte.
 
