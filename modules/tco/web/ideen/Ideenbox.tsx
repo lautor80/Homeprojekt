@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import {
-  BusyIndicator, Button, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Switch, Tab, TabContainer, Text, TextArea,
+  BusyIndicator, Button, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, Select, Switch, Tab, TabContainer, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -42,7 +42,7 @@ export function IdeeKarte({ i, onStimme, kinder }: { i: Idee; onStimme?: (an: bo
         {onStimme
           ? <Button design={i.ich_gestimmt ? 'Emphasized' : 'Default'} icon="thumb-up" tooltip={i.ich_gestimmt ? 'Zustimmung zurücknehmen' : 'Daumen hoch'}
                     accessibleName="Daumen hoch" onClick={() => onStimme(!i.ich_gestimmt)}>{i.stimmen}</Button>
-          : <ObjectStatus icon="thumb-up">{i.stimmen}</ObjectStatus>}
+          : <ObjectStatus icon={<Icon name="thumb-up" />}>{i.stimmen}</ObjectStatus>}
       </div>
       <Text style={{ whiteSpace: 'pre-wrap' }}>{i.text}</Text>
       {i.foto && <a href={IDEE_FOTO(i.id)} target="_blank" rel="noreferrer"><img src={IDEE_FOTO(i.id)} alt={`Foto zu ${i.titel}`} style={{ maxWidth: '10rem', maxHeight: '7rem', objectFit: 'cover', borderRadius: '0.35rem' }} /></a>}
