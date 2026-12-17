@@ -25,6 +25,8 @@ import { gruppenRoutes, P_GR } from './gruppen/routes.js';
 import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { umfragenRoutes } from './umfragen/routes.js';
+import { ideenRoutes } from './ideen/routes.js';
+import { P_IDEE } from './ideen/regeln.js';
 import { P_UF } from './umfragen/daten.js';
 import { P_PUB, veroeffentlichenRoutes } from './veroeffentlichen/routes.js';
 import { homepageRoutes } from './homepage/routes.js';
@@ -227,6 +229,7 @@ async function routes(app: FastifyInstance) {
   await gruppenRoutes(app);
   await rundschreibenRoutes(app);
   await umfragenRoutes(app);
+  await ideenRoutes(app);
   await veroeffentlichenRoutes(app);
   await homepageRoutes(app);
   await handbuchRoutes(app);
@@ -336,6 +339,8 @@ const tco: ServerModule = {
       text: 'Eigene Turniermeldungen: Spiele sehen, Ergebnisse eintragen, Ergebnisse des Gegners bestätigen oder widersprechen, sich abmelden (nur Meldungen des dem Benutzer zugeordneten Mitglieds)' },
     { area: 'Mein Bereich', app: 'Meine Umfragen', id: P_UF.mein,
       text: 'Umfragen des Vereins beantworten, zu denen man eingeladen ist (auch für die eigenen Kinder), und nach dem Ende das Ergebnis sehen (nur das dem Benutzer zugeordnete Mitglied bzw. der eigene Benutzer)' },
+    { area: 'Mein Bereich', app: 'Ideenbox', id: P_IDEE.edit,
+      text: 'Ideen, Wünsche und Kritik einreichen (auf Wunsch anonym – dann sieht niemand, auch nicht der Vorstand, von wem), alle Ideen mit Stand und Antworten sehen und mit „Daumen hoch“ zustimmen. Gesichtet werden sie in den Vorstandssitzungen (Reiter „Ideen“)' },
     { area: 'Mein Bereich', app: 'Meine Arbeitsstunden', id: P_AS.melden,
       text: 'Eigene Pflicht-Arbeitsstunden: Stand des Jahres sehen (Soll, geleistet, Fehlstunden, voraussichtlicher Betrag), eigene Stunden melden und unbestätigte Meldungen zurückziehen (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Mein Bereich', app: 'Meine Aufgaben', id: P_VS.helfer,
@@ -640,6 +645,7 @@ const tco: ServerModule = {
     { type: 'KEIN_GLUECKWUNSCH', text: 'Mitglied möchte keinen Geburtstagsglückwunsch', permission: P_MG.display },
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
+    { type: 'IDEE', text: 'Idee (Ideenbox)', permission: 'tco.vorstand:display' },
     { type: 'VERLEIH', text: 'Verleih an Mitglieder (Reservierung, Ausleihe, Rückgabe)', permission: 'tco.inventar:display' },
     { type: 'FUND', text: 'Fundsache', permission: P_FUND.edit },
     { type: 'FUND_ABLAGEORT', text: 'Ablageort (Fundsachen)', permission: P_FUND.edit },
