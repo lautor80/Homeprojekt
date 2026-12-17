@@ -129,6 +129,7 @@ function verwendungenZweig(d: Definition, zid: string): { knoten: string; ref: s
     return out;
   }
   dazu(gruppeKnoten(zid), d.gruppierung.art !== 'KEINE' ? d.gruppierung.feld : null);
+  dazu(gruppeKnoten(zid), d.gruppierung.art === 'FELD' ? d.gruppierung.feld2 : null);
   for (const k of d.kennzahlen) {
     if (k.ueber) continue; // Felder „hat viele“ gehören zur Tabelle „hat viele“
     dazu(wertKnoten(k.id), k.feld);
@@ -353,7 +354,9 @@ function feldEntfernenZweig(d: Definition, ref: string): Definition {
     ...d,
     kennzahlen,
     filter: ohne(d.filter),
-    gruppierung: d.gruppierung.feld === ref ? { ...d.gruppierung, art: 'KEINE', feld: null } : d.gruppierung,
+    // zweites Gruppenfeld (Heatmap) entfällt allein; fällt das erste weg, rückt das zweite nach
+    gruppierung: d.gruppierung.feld === ref ? (d.gruppierung.feld2 && d.gruppierung.art === 'FELD' ? { ...d.gruppierung, feld: d.gruppierung.feld2, feld2: null } : { ...d.gruppierung, art: 'KEINE', feld: null, feld2: null })
+      : d.gruppierung.feld2 === ref ? { ...d.gruppierung, feld2: null } : d.gruppierung,
     zeitraum: {
       ...d.zeitraum,
       feld: d.zeitraum.feld === ref ? null : d.zeitraum.feld,

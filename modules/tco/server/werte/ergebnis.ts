@@ -6,7 +6,7 @@
 import { AbfrageFehler, type Abfrage, periodenLabel } from './abfrage.js';
 import { brauchtVorjahr, FormelFehler, namensAufloesung, parsen, rechnen, referenzen, type Kontext, type Reihe } from './formel.js';
 import { gesamtErlaubt, KLEIN_KEY, kleinLabel, mindestgruppe } from './mindestgruppe.js';
-import { alleAusgaben, alleKennzahlen, AUSWAHL_OPERATOREN, MAX_AUSWAHL_BEDINGUNGEN, MAX_GRUPPEN, MAX_LISTE, spaltenVon, zweigVon, type Definition } from './modell.js';
+import { alleAusgaben, alleKennzahlen, AUSWAHL_OPERATOREN, GRUPPEN_TRENNER, MAX_AUSWAHL_BEDINGUNGEN, MAX_GRUPPEN, MAX_LISTE, spaltenVon, zweigVon, type Definition } from './modell.js';
 
 /** Zeile der Datenbank: g = Gruppe, gesamt = Gesamtzeile, w_<id> = Kennzahl, personen = Personen (personenbezogen) */
 export type Zeile = Record<string, unknown>;
@@ -100,7 +100,9 @@ export function ergebnisBauen(d: Definition, a: Abfrage, zeilen: Zeile[], sammel
   else {
     const keys = [...nachKey.keys()];
     const numerisch = keys.length > 0 && keys.every((k) => k !== '' && Number.isFinite(Number(k)));
-    keys.sort(numerisch ? (x, y) => Number(x) - Number(y) : (x, y) => x.localeCompare(y, 'de'));
+    // zwei Gruppenfelder (Heatmap): Zahlen in den Paaren der Größe nach („Do | 9“ vor „Do | 10“)
+    const paar = d.gruppierung.art === 'FELD' && !!d.gruppierung.feld2;
+    keys.sort(numerisch ? (x, y) => Number(x) - Number(y) : (x, y) => x.localeCompare(y, 'de', paar ? { numeric: true } : undefined));
     const mehrere = new Set(keys.map((k) => k.slice(0, 4))).size > 1;
     gruppen = keys.map((k) => ({ key: k, label: zeit ? periodenLabel(k, mehrere) : k === '' ? '(leer)' : k }));
   }
@@ -300,6 +302,42 @@ export function tabelle(d: Definition, e: Ergebnis, gruppeText = 'Gruppe'): { ko
   return { kopf, zeilen };
 }
 
+// ---------------------------------------------------------------- Heatmap (Hallenauswertung 2026-12)
+
+export interface Heatmap {
+  zeilen: string[]; spalten: string[];
+  /** werte[zeile][spalte]; null = keine Daten oder ausgeblendet (Mindestgruppe) */
+  werte: (number | null)[][];
+  kennzahl: string; einheit: string; stellen: number; min: number; max: number;
+}
+
+/**
+ * Heatmap: Gruppen mit zwei Feldern („Wert 1 | Wert 2“) als Matrix – Zeilen = Feld 1, Spalten = Feld 2 (je in der Reihenfolge der Gruppen,
+ * Zahlen der Größe nach), Wert = erste gezeigte Kennzahl. null, wenn die Ausgabe keine Heatmap ist oder nichts zu zeigen ist.
+ * Zusammengefasste Kleingruppen (Mindestgruppe) gehören zu keiner Zelle und fehlen hier – sie stehen weiter in der Tabelle.
+ */
+export function heatmap(d: Definition, e: Ergebnis): Heatmap | null {
+  if (!d.ausgabe.heatmap || d.ausgabe.art !== 'TABELLE' || d.gruppierung.art !== 'FELD' || !d.gruppierung.feld2 || e.liste) return null;
+  const s = gezeigt(d, e)[0];
+  if (!s) return null;
+  const sortiert = (l: string[]) => {
+    const u = [...new Set(l)];
+    const num = u.every((x) => x !== '' && Number.isFinite(Number(x)));
+    return u.sort(num ? (x, y) => Number(x) - Number(y) : (x, y) => x.localeCompare(y, 'de', { numeric: true }));
+  };
+  const paare = e.gruppen.filter((g) => !g.sammel && !g.verborgen && g.key.includes(GRUPPEN_TRENNER)).map((g) => {
+    const t = g.key.indexOf(GRUPPEN_TRENNER);
+    return { z: g.key.slice(0, t) || '(leer)', s: g.key.slice(t + GRUPPEN_TRENNER.length) || '(leer)', i: e.gruppen.indexOf(g) };
+  });
+  if (!paare.length) return null;
+  const zeilen = sortiert(paare.map((x) => x.z));
+  const spalten = sortiert(paare.map((x) => x.s));
+  const werte = zeilen.map(() => spalten.map((): number | null => null));
+  for (const x of paare) werte[zeilen.indexOf(x.z)][spalten.indexOf(x.s)] = e.werte[s.id][x.i] ?? null;
+  const alle = werte.flat().filter((v): v is number => v !== null);
+  return { zeilen, spalten, werte, kennzahl: s.name, einheit: s.einheit, stellen: s.stellen, min: alle.length ? Math.min(...alle) : 0, max: alle.length ? Math.max(...alle) : 0 };
+}
+
 // ---------------------------------------------------------------- Zweige zusammenführen (#704, Stufe Z1)
 
 /** Ergebnis eines Zweigs (eigene Abfrage) samt Vorjahr – Grundlage für das Zusammenführen */
@@ -325,7 +363,7 @@ export function benoetigt(d: Definition, alle = false): Set<string> {
   return out;
 }
 
-const gruppenSchluessel = (g: Definition['gruppierung']) => (g.art === 'KEINE' ? 'KEINE' : `${g.art}|${g.feld ?? ''}|${g.art === 'ZEIT' ? g.einheit : ''}`);
+const gruppenSchluessel = (g: Definition['gruppierung']) => (g.art === 'KEINE' ? 'KEINE' : `${g.art}|${g.feld ?? ''}|${g.art === 'ZEIT' ? g.einheit : g.feld2 ?? ''}`);
 
 /** Gruppen und Werte mehrerer Zweig-Ergebnisse nebeneinander: Gruppen vereinigt (Reihenfolge des ersten Zweigs), fehlende Werte leer */
 function nebeneinander(liste: Ergebnis[], gruppiert: boolean): Pick<Ergebnis, 'gruppen' | 'werte' | 'gesamt'> {

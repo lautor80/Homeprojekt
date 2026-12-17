@@ -29,6 +29,8 @@ export interface Ausgabe {
   anteil: boolean; summe: boolean; ampel: { kennzahl: string; gut: number; schlecht: number }[];
   /** Liste (#704, L3): Spalten und Sortierung */
   spalten?: string[]; sortierung?: { feld: string; absteigend: boolean } | null;
+  /** Tabelle als Heatmap – nur mit zwei Gruppenfeldern (Hallenauswertung 2026-12) */
+  heatmap?: boolean;
 }
 /** weiteres Ergebnis (#704, E1): eigene Darstellung derselben Berechnung; Ergebnis 1 ist `ausgabe` (keine Liste) */
 export interface WeiteresErgebnis extends Ausgabe { id: string; name: string }
@@ -44,7 +46,7 @@ export interface Definition {
   kennzahlen: Kennzahl[];
   filter: Filter[];
   zeitraum: { art: 'ALLE' | 'JAHR' | 'LETZTE12' | 'STICHTAG'; feld?: string | null; bisFeld?: string | null; stichtag: 'JAHRESENDE' | 'HEUTE' | 'DATUM'; datum?: string | null };
-  gruppierung: { art: 'KEINE' | 'ZEIT' | 'FELD'; feld?: string | null; einheit: 'MONAT' | 'QUARTAL' | 'JAHR' };
+  gruppierung: { art: 'KEINE' | 'ZEIT' | 'FELD'; feld?: string | null; feld2?: string | null; einheit: 'MONAT' | 'QUARTAL' | 'JAHR' };
   berechnet: Berechnet[];
   ausgabe: Ausgabe;
   /** weitere Ergebnisse (#704, E1) */
@@ -68,7 +70,10 @@ export interface VorschauAusgabe {
   kacheln: (Kpi & { wert: number | null; vorjahr: number | null })[];
   diagramm: VorschauDiagramm;
   tabelle: { kopf: string[]; zeilen: string[][] };
+  /** Heatmap (nur Tabelle mit zwei Gruppenfeldern und „als Heatmap“) */
+  heatmap?: HeatmapDaten | null;
 }
+export interface HeatmapDaten { zeilen: string[]; spalten: string[]; werte: (number | null)[][]; kennzahl: string; einheit: string; stellen: number; min: number; max: number }
 export interface Vorschau extends VorschauAusgabe {
   ergebnis: { hinweise: string[]; zeitraumText: string; personenbezogen: boolean; gekuerzt: boolean; gruppen: { key: string; label: string }[] };
   /** weitere Ergebnisse (#704, E1): dieselbe Berechnung je Ergebnis dargestellt */
@@ -135,7 +140,7 @@ export function pfadText(quellen: QuelleInfo[], start: QuelleInfo | undefined, p
 /** Pfade (Verknüpfungen) aller Feldbezüge einer Definition, mit allen Zwischenstufen */
 export function pfadeVon(d: Definition | null): string[] {
   if (!d) return [];
-  const refs = [d.gruppierung.feld, d.zeitraum.feld, d.zeitraum.bisFeld, ...d.filter.map((f) => f.feld),
+  const refs = [d.gruppierung.feld, d.gruppierung.feld2, d.zeitraum.feld, d.zeitraum.bisFeld, ...d.filter.map((f) => f.feld),
     ...d.kennzahlen.flatMap((k) => [k.feld, ...k.filter.map((f) => f.feld)])];
   const out = new Set<string>();
   for (const r of refs) {
