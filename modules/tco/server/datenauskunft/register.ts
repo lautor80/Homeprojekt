@@ -111,6 +111,10 @@ export const QUELLEN: Quelle[] = [
     felder: [{ spalte: 'kanal', titel: 'Versandweg' }],
   },
   {
+    id: 'vorkasse_person', gruppe: G.stamm, titel: 'Vorkasse bei Hallenbuchungen', tabelle: 'tco.vorkasse_person', bezug: 'adrnr', art: 'adrnr',
+    felder: [{ spalte: 'art', titel: 'Vorkasse' }, { spalte: 'geaendert_am', titel: 'geändert am', art: 'zeitpunkt' }],
+  },
+  {
     id: 'familie', gruppe: G.stamm, titel: 'Familienverknüpfungen', tabelle: 'tco.familienverknuepfungen', bezug: 'adrnr_a', art: 'adrnr',
     bedingung: '(t.adrnr_a = any({ids}) or t.adrnr_b = any({ids}))', sortierung: 't.erstellt_am',
     hinweis: 'Genannt ist nur die Adressnummer der verknüpften Person.',

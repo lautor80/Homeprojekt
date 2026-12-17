@@ -8,6 +8,7 @@ import {
   positionAufteilen, preisBerechnen, preiseLesen, type PositionsTeil, type Preise,
 } from './preis.js';
 import { verrechnen as gutscheinPlan } from '../gutschein/regeln.js';
+import { vorkassePersonLesen } from '../platz/vorkasse-person.js';
 
 // ---------------------------------------------------------------------------
 // Typen
@@ -364,6 +365,7 @@ export async function personDetail(db: Db, v: Verein, kunde: string, sel: Selekt
     adrnr,
     kontakt,
     kanal: await kanalLesen(db, kontakt),
+    vorkasse: await vorkassePersonLesen(db, adrnr),
     rechnungen,
     buchungen,
     offeneRechnungen: rechnungen.filter((r) => !['4', '6'].includes(r.status)).length,
