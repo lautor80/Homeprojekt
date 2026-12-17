@@ -22,7 +22,7 @@ flowchart LR
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch<br/>Fundsachen verwalten"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
       B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
-      B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload"]
+      B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload<br/>Dokumentensuche"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
     ANB["2 · Anbindungen<br/>Homepage (WordPress)<br/>Facebook-Seite und Instagram<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-Qualifizierung (n8n)<br/>SumUp (Online-Zahlung)<br/>PayPal (Online-Zahlung)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
@@ -148,6 +148,7 @@ flowchart LR
 | Finanzen | Kontenstamm | `/tco/konten` | `tco.konten:display` | Konten, Verwendung je Jahr, Anfangsbestände |
 | Dokumente | Dokumenteneingang | `/tco/dokumenteneingang` | `tco.eingang:display` | E-Mails und Anhänge nach Regeln ablegen, Prüfliste |
 | Dokumente | Dokumenten-Upload | `/tco/upload` | `tco.upload:execute` | Belege gesammelt nach Paperless |
+| Dokumente | Dokumentensuche | `/tco/dokumentsuche` | `tco.dokumentsuche:display` | Volltextsuche in Paperless |
 
 **Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/aufgabe`, `/notfall`, `/turnier`, `/turnier-live`, `/umfrage`, `/turnier-mein`, `/turnier-platz`
 
@@ -242,6 +243,7 @@ flowchart LR
 | core:zweifaktor | 6 |
 | dashboard | 15 |
 | datenauskunft | 12 |
+| dokumentsuche | 6 |
 | eingang | 30 |
 | fi | 35 |
 | finanz | 3 |
