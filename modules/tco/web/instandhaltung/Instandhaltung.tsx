@@ -67,7 +67,7 @@ export function Instandhaltung() {
              actions={<Button icon="weather-proofing" tooltip="Platz nass, gefroren o. Ä.: Ampel setzen, bei Rot sperren" onClick={() => setZustand(true)}>Platzzustand melden</Button>}
              varianten={{ repid: 'tco.instandhaltung', ansicht, onAnwenden: (a) => setAnsicht(ansichtAus(a)), leer: LEER }}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
-      <PlatzAmpel version={version} />
+      <PlatzAmpel alle version={version} />
       {zustand && <ZustandDialog darfSperren={can('tco.instandhaltung:edit')} onClose={(neu) => { setZustand(false); if (neu) setVersion((v) => v + 1); }} />}
       {can('tco.instandhaltung:admin') ? (
         <TabContainer contentBackgroundDesign="Transparent">

@@ -108,7 +108,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** **Platzzustand melden** (oben rechts, auch in „Schaden melden“): Plätze wählen, **Gelb: eingeschränkt** oder **Rot: nicht bespielbar**, kurz **Warum?** und **Geplant bis**, dann **Melden**.
 - **Wer darf:** jedes Mitglied, das Schäden melden darf. Sofort sperren kann nur, wer Schadensmeldungen bearbeiten darf (z. B. Platzwart) – mit **Platz sofort sperren und alle Termine bis dahin absagen**. Alle anderen beantragen die Sperre beim Vorstand.
 - **Danach:** Je Platz entsteht eine Zustandsmeldung (Nummer ZM-…), die Platzampel auf der Startseite (Kachel **Platz buchen**), in „Platz buchen“ und hier zeigt Gelb bzw. Rot. Nach dem Datum **Geplant bis** schließt sich die Meldung von selbst und die Ampel springt auf Grün.
-- Die Ampel je Platz ergibt sich aus allen offenen Meldungen: **Rot** bei Sicherheitsrisiko, „unbespielbar“ oder Sperre, **Gelb** bei „eingeschränkt nutzbar“, sonst **Grün**.
+- Die Ampel je Platz ergibt sich aus allen offenen Meldungen: **Rot** bei Sicherheitsrisiko, „unbespielbar“ oder Sperre, **Gelb** bei „eingeschränkt nutzbar“, sonst **Grün**. Hier in den Schadensmeldungen stehen auch Plätze, die heute laut Verfügbarkeit geschlossen sind (Zusatz „geschlossen“); in „Platz buchen“ und auf der Startseite fehlen sie.
 
 ### Sperrvorschlag annehmen oder ablehnen
 - **So geht es:** Meldung mit **Sperre beantragt** öffnen → **Annehmen und sperren** oder **Ablehnen …** mit Begründung und **danach Gelb** bzw. **danach Grün**.

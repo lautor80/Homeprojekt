@@ -76,7 +76,7 @@ Mitglied: Rechnung bezahlen
 
 ## Platzampel
 
-Über dem Kalender zeigt die **Platzampel** je Platz, ob er bespielbar ist: **Grün** bespielbar, **Gelb** eingeschränkt (z. B. nass), **Rot** nicht bespielbar oder gesperrt. Ein Klick auf den Platz zeigt Grund und voraussichtliches Ende. Die Kachel **Platz buchen** auf der Startseite zählt die bespielbaren Freiplätze.
+Über dem Kalender zeigt die **Platzampel** je Platz, ob er bespielbar ist: **Grün** bespielbar, **Gelb** eingeschränkt (z. B. nass), **Rot** nicht bespielbar oder gesperrt. Ein Klick auf den Platz zeigt Grund und voraussichtliches Ende. Die Kachel **Platz buchen** auf der Startseite zählt die bespielbaren Freiplätze. Plätze, die heute laut ihrer Verfügbarkeit in der Platzverwaltung nicht geöffnet sind (z. B. Freiplätze außerhalb der Saison oder an geschlossenen Wochentagen), stehen weder in der Ampel noch in der Kachel.
 
 Wurde dein Termin wegen einer Platzsperre abgesagt und ist der Platz früher wieder bespielbar, steht hier **Abgesagte Termine wieder möglich**: Die Zeit ist für dich reserviert – **Annehmen** stellt deine Buchung wieder her, **Ablehnen** gibt die Zeit frei. Ohne Antwort verfällt das Angebot zur angegebenen Zeit.
 

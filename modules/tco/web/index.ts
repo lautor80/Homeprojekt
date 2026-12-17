@@ -177,9 +177,9 @@ const kpiHalle = async (): Promise<TileKpi> => {
   const l = await api.get<{ personen: unknown[]; gesamtOffen: number }>(`${H}/personen?status=1,2,3,5&buchungen=1`);
   return { value: eur(l.gesamtOffen), label: 'offen', state: l.gesamtOffen > 0 ? 'Critical' : 'Positive' };
 };
-// Platzampel (#805): wie viele Plätze bespielbar sind
+// Platzampel (#805): wie viele Plätze bespielbar sind – nur Freiplätze, die heute laut Verfügbarkeit geöffnet sind
 const kpiAmpel = async (): Promise<TileKpi> => {
-  const l = (await api.get<{ farbe: string; art: string }[]>(`${TCO}/platz-ampel`)).filter((p) => p.art === 'FREI');
+  const l = (await api.get<{ farbe: string; art: string; geschlossen: string | null }[]>(`${TCO}/platz-ampel`)).filter((p) => p.art === 'FREI' && !p.geschlossen);
   if (!l.length) throw new Error('keine Freiplätze');
   const rot = l.filter((p) => p.farbe === 'ROT').length;
   const gelb = l.filter((p) => p.farbe === 'GELB').length;

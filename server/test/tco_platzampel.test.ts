@@ -155,4 +155,11 @@ test('Zustand unbespielbar: Sperre bis „geplant bis“, alle Termine abgesagt,
   assert.equal(lauf.geschlossen.length, 1);
   r = await call('GET', `${T}/platz-ampel`);
   assert.equal(r.body[1].farbe, 'GRUEN');
+  assert.deepEqual(r.body.map((x: any) => x.geschlossen), [null, null]);
+
+  // Verfügbarkeit: Platz 2 heute nicht geöffnet (Saison vorbei) → Begründung, damit Platz buchen und Kachel ihn weglassen
+  await sql`update tco.plaetze set gueltig_bis = ${tag(-1)} where id = ${p2.id}`;
+  r = await call('GET', `${T}/platz-ampel`);
+  assert.equal(r.body[0].geschlossen, null);
+  assert.match(r.body[1].geschlossen, /^buchbar bis /);
 });
