@@ -40,6 +40,8 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.einladungen` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.familienverknuepfungen` | ● | ● |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.ferien` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
+| `tco.fi_treffer` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
+| `tco.fi_treffer_cfg` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fibankab` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |
 | `tco.fibankiban` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fibuchungen` |  | ● | ● |  | ● | ● |  | ● | ● | ● |  |  |  | ● |

@@ -239,7 +239,7 @@ flowchart LR
 | dashboard | 15 |
 | datenauskunft | 12 |
 | eingang | 30 |
-| fi | 32 |
+| fi | 35 |
 | finanz | 3 |
 | foerderung | 17 |
 | forecast | 1 |
