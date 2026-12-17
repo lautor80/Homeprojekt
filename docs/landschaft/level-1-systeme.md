@@ -254,7 +254,7 @@ flowchart LR
 | fundsachen | 17 |
 | gruppen | 13 |
 | gutschein | 14 |
-| halle | 61 |
+| halle | 62 |
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |
@@ -271,7 +271,7 @@ flowchart LR
 | lsvs | 9 |
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
-| mitglieder | 84 |
+| mitglieder | 85 |
 | platz | 97 |
 | praesentation | 12 |
 | produkte | 6 |
