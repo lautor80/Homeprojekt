@@ -433,6 +433,18 @@ test('AMS-Ticket (WCMS): Ticketnummer gilt als ID – keine zusätzliche CALM-ID
   assert.equal(funde(ohne, 'R2').length, 1);
 });
 
+test('Billable-Verlauf: Stunden je Person und Monat im Jahr des Stichtags, unabhängig vom Zeitraum, bis Stichtag', () => {
+  const a = lauf([
+    bill({ tage: [['2026-10-05', 6], ['2026-10-06', 2]] }),
+    bill({ tage: [['2026-11-02', 4], ['2026-11-10', 8]] }), // 10.11. liegt nach dem Stichtag 06.11.
+    bill({ tage: [['2025-12-01', 5]] }), // Vorjahr
+    e({ tage: [['2026-11-03', 3]] }),
+  ]);
+  const v = a.verlauf.filter((x) => x.person === 'Erika Beispiel');
+  assert.deepEqual(v.map((x) => [x.monat, x.B, x.I]), [['2026-10', 8, 0], ['2026-11', 4, 3]]);
+  assert.equal(a.zeitraum.id, '2026-11', 'Zeitraum bleibt November, Verlauf enthält trotzdem Oktober');
+});
+
 test('Regel R2: lockere ID-Schreibweisen', () => {
   const rest = 'Lieferavis Schnittstelle Mapping angepasst und getestet';
   for (const kopf of ['ALPHA-5: ', 'ALPHA-5 ', '<ALPHA-5> ', '<ALPHA-5>: ', '<<ALPHA-5>> ', '[ALPHA-5] – ', '(ALPHA-5) ', 'ALPHA-5 - ', 'ALPHA-5 | ', 'ALPHA-5, ALPHA-6: ', 'INC123456 ']) {

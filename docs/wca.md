@@ -163,6 +163,13 @@ Reihenfolge der Textregeln: T1, T2, T3b/T3 und T9 schließen einander aus (die e
 nur Texte, die keine dieser Regeln (außer T3b) getroffen hat. Wortlisten: kommagetrennt, `*` am Ende = Wortanfang,
 Präfix `re:` = regulärer Ausdruck, sonst ganzes Wort (Groß-/Kleinschreibung egal).
 
+### Billable-Verlauf (Übersicht)
+
+Kachel „Billable-Verlauf <Jahr>“: Billable-Stunden je Monat im Jahr des Stichtags bis zum Stichtag, unabhängig vom gewählten
+Zeitraum (Server liefert `verlauf` je Person und Monat aus allen importierten Tagen). Team-, Standort- und Personenfilter wirken
+mit; Monate des gewählten Zeitraums sind hervorgehoben. Wert = Summe Billable im Jahr, dazu die Billable-Quote B / (B + P + I);
+Tooltip je Monat mit Stunden und Quote.
+
 ### Drilldown je Person
 
 Im Personendetail (Übersicht, Zeile aufklappen) zeigt ein Baum die Buchungen im Zeitraum: **Kategorie** (Typ Billable,

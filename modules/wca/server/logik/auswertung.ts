@@ -7,7 +7,7 @@
  */
 import type {
   Auswertung, AuswEintrag, Einstellungen, Feiertag, FreigabeSchluessel, Fund, FundGruppe, Kategorie, PersonAuswertung, PersonVorgabe,
-  RegelInfo, RohEintrag, TagStatus, Typ, Zeitraum,
+  RegelInfo, RohEintrag, TagStatus, Typ, VerlaufMonat, Zeitraum,
 } from '../typen.js';
 import {
   MONATE, OFFEN, arbeitstageZwischen, datumDe, ddmm, isoWocheId, monatsEnde, plusTage, r2, tagKurz, tageVonBis,
@@ -545,6 +545,23 @@ export function auswerten(ein: AuswertungEingabe): Auswertung {
     };
   });
 
+  // Billable-Verlauf: Stunden je Person und Monat im Jahr des Stichtags bis zum Stichtag (unabhängig vom gewählten Zeitraum)
+  const jahr = stichtag.slice(0, 4);
+  const verlaufMap = new Map<string, VerlaufMonat>();
+  for (const [person, tage] of personTage) {
+    for (const [t, pt] of tage) {
+      if (t.slice(0, 4) !== jahr || t > stichtag) continue;
+      const monat = t.slice(0, 7);
+      const k = `${person}|${monat}`;
+      let v = verlaufMap.get(k);
+      if (!v) verlaufMap.set(k, (v = { person, monat, B: 0, P: 0, I: 0, A: 0 }));
+      v.B += pt.B; v.P += pt.P; v.I += pt.I; v.A += pt.A;
+    }
+  }
+  const verlauf = [...verlaufMap.values()]
+    .map((v) => ({ ...v, B: r2(v.B), P: r2(v.P), I: r2(v.I), A: r2(v.A) }))
+    .sort((x, y) => x.monat.localeCompare(y.monat) || x.person.localeCompare(y.person));
+
   return {
     stand: { minTag, maxTag, dateien: ein.dateien, personen: pers.size },
     stichtag,
@@ -558,6 +575,7 @@ export function auswerten(ein: AuswertungEingabe): Auswertung {
     feiertage,
     regeln,
     freigegeben,
+    verlauf,
   };
 }
 
