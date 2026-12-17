@@ -23,6 +23,8 @@ import type { Db } from '../verein.js';
 import { monatsname } from '../jt/logik.js';
 import { ADRNR_ZU_BENUTZER, HALLENWART } from '../platz/schluessel.js';
 import { aufgaben as ihAufgaben, P_IH } from '../instandhaltung/logik.js';
+import { aufgaben as fundAufgaben } from '../fundsachen/logik.js';
+import { P_FUND } from '../fundsachen/regeln.js';
 import { aufgaben as zaehlerAufgaben, P_ZAEHLER } from '../zaehler/daten.js';
 import { aufgaben as inventarAufgaben, P_INV } from '../inventar/logik.js';
 import { heute } from '../format.js';
@@ -35,6 +37,7 @@ import { funktionAktiv } from '../../../../server/src/funktionsschalter.js';
 import { aufgaben as mahnAufgaben } from '../mahnung/lauf.js';
 import { P_MAHN } from '../mahnung/logik.js';
 import { aufgaben as vorstandAufgaben, P_VS } from '../vorstand/logik.js';
+import { aufgaben as ideenAufgaben } from '../ideen/logik.js';
 import { aufgaben as schrittAufgaben } from '../vorstand/schritte.js';
 import { aufgaben as umlaufAufgaben } from '../vorstand/umlauf.js';
 import { aufgaben as sponsorenAufgaben, P_SPO } from '../sponsoren/logik.js';
@@ -59,6 +62,8 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
 
   // Instandhaltung (#205): jede offene Schadensmeldung sofort und einzeln – Sicherheitsrisiko rot, unbespielbar orange
   if (can(req, P_IH.display)) out.push(...await ihAufgaben(db));
+  // Fundsachen (#808): „Gehört mir“ zu entscheiden, abgelaufene Frist – je Fund
+  if (can(req, P_FUND.edit)) out.push(...await fundAufgaben(db));
   // Spielberichte: eingereichte prüfen, geprüfte nach nuLiga (Sportwart); zurückgegebene (Mannschaftsführer)
   out.push(...await spielberichtAufgaben(db, req));
   // nuLiga-Austritte (Sportwart, 1.1.–15.3.): ausgetretene Mitglieder gesammelt in nuLiga entfernen
@@ -85,6 +90,8 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   if (can(req, P_MAHN.display)) out.push(...await mahnAufgaben(db));
   // Vorstandssitzungen: fällige und überfällige Aufgaben aus den Protokollen, Protokolle im Entwurf für die Freigabe
   if (can(req, P_VS.edit) || can(req, P_VS.approve)) out.push(...await vorstandAufgaben(db, { aufgaben: can(req, P_VS.edit), freigabe: can(req, P_VS.approve) }));
+  // Ideenbox (#809): neue Ideen, die der Vorstand noch nicht gesichtet hat – je Idee
+  if (can(req, P_VS.edit)) out.push(...await ideenAufgaben(db));
   // Themenparkplatz: überfällige und bald fällige Checklistenschritte (Pflege) bzw. die eigenen (Helfer und Vorstand, „Meine Aufgaben“)
   if (can(req, P_VS.edit) || can(req, P_VS.helfer) || can(req, P_VS.display)) {
     const [ich] = req.user?.id ? await db`select adrnr from tco.mitglied_benutzer where benutzer_id = ${req.user.id}` : [];

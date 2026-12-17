@@ -25,6 +25,8 @@ import { gruppenRoutes, P_GR } from './gruppen/routes.js';
 import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { umfragenRoutes } from './umfragen/routes.js';
+import { ideenRoutes } from './ideen/routes.js';
+import { P_IDEE } from './ideen/regeln.js';
 import { P_UF } from './umfragen/daten.js';
 import { P_PUB, veroeffentlichenRoutes } from './veroeffentlichen/routes.js';
 import { homepageRoutes } from './homepage/routes.js';
@@ -65,6 +67,10 @@ import { mailGesperrt, mailUnzustellbar } from './emailsperre.js';
 import { P_PROD, produkteRoutes } from './produkte/routes.js';
 import { eingangRoutes, P_EING } from './eingang/routes.js';
 import { instandhaltungRoutes, P_IH } from './instandhaltung/routes.js';
+import { verleihRoutes } from './verleih/routes.js';
+import { P_VERLEIH } from './verleih/regeln.js';
+import { fundsachenRoutes } from './fundsachen/routes.js';
+import { P_FUND } from './fundsachen/regeln.js';
 import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
 import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
@@ -224,6 +230,7 @@ async function routes(app: FastifyInstance) {
   await gruppenRoutes(app);
   await rundschreibenRoutes(app);
   await umfragenRoutes(app);
+  await ideenRoutes(app);
   await veroeffentlichenRoutes(app);
   await homepageRoutes(app);
   await handbuchRoutes(app);
@@ -254,6 +261,8 @@ async function routes(app: FastifyInstance) {
   await dokumentsucheRoutes(app);
   await eingangRoutes(app);
   await instandhaltungRoutes(app);
+  await verleihRoutes(app);
+  await fundsachenRoutes(app);
   await zaehlerRoutes(app);
   await inventarRoutes(app);
   await schluesselRoutes(app);
@@ -332,13 +341,17 @@ const tco: ServerModule = {
       text: 'Eigene Turniermeldungen: Spiele sehen, Ergebnisse eintragen, Ergebnisse des Gegners bestätigen oder widersprechen, sich abmelden (nur Meldungen des dem Benutzer zugeordneten Mitglieds)' },
     { area: 'Mein Bereich', app: 'Meine Umfragen', id: P_UF.mein,
       text: 'Umfragen des Vereins beantworten, zu denen man eingeladen ist (auch für die eigenen Kinder), und nach dem Ende das Ergebnis sehen (nur das dem Benutzer zugeordnete Mitglied bzw. der eigene Benutzer)' },
+    { area: 'Mein Bereich', app: 'Ideenbox', id: P_IDEE.edit,
+      text: 'Ideen, Wünsche und Kritik einreichen (auf Wunsch anonym – dann sieht niemand, auch nicht der Vorstand, von wem), alle Ideen mit Stand und Antworten sehen und mit „Daumen hoch“ zustimmen. Gesichtet werden sie in den Vorstandssitzungen (Reiter „Ideen“)' },
     { area: 'Mein Bereich', app: 'Meine Arbeitsstunden', id: P_AS.melden,
       text: 'Eigene Pflicht-Arbeitsstunden: Stand des Jahres sehen (Soll, geleistet, Fehlstunden, voraussichtlicher Betrag), eigene Stunden melden und unbestätigte Meldungen zurückziehen (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Mein Bereich', app: 'Meine Aufgaben', id: P_VS.helfer,
       text: 'Helfer für Vorstandsaufgaben: in „Meine Aufgaben“ nur die eigenen Aufgaben sehen (Titel und freigegebene Kurzinfo des Themas, mit Helfern geteilte Anmerkungen), Status setzen (in Arbeit, erledigt), Anmerkungen schreiben und Dateien anhängen – nur das dem Benutzer zugeordnete Mitglied. Vorstandsmitglieder mit „Vorstandssitzungen ansehen“ nutzen die App ohne dieses Recht' },
     { area: 'Mein Bereich', app: 'Schaden melden', id: P_IH.melden, text: 'Schäden an der Anlage melden (mit Fotos, auch per QR-Code an der Anlage) und den Stand der eigenen Meldungen sehen' },
+    { area: 'Mein Bereich', app: 'Fundsachen', id: P_FUND.melden, text: 'Fundsachen des Vereins ansehen (ohne Ablageort), einen Fund mit Foto melden und „Gehört mir“ melden; nach der Bestätigung den Ablageort sehen und die Abholung vermerken' },
     { area: 'Mein Bereich', app: 'Mannschaftsmeldung', id: P_MM.melden, text: 'An der Mannschaftsmeldung teilnehmen: je Mannschaft (Altersklasse) fest, Ersatz oder nicht angeben – für sich und die eigene Familie, solange die Abfrage offen ist' },
     { area: 'Mein Bereich', app: 'Trainingsplan', id: P_TP.display, text: 'Freigegebene Trainingspläne des Jugendtrainings ansehen und als PDF herunterladen: Jahreskalender mit Schulferien, Feiertagen und Sonderterminen' },
+    { area: 'Mein Bereich', app: 'Ausleihe', id: P_VERLEIH.edit, text: 'Vereinsgegenstände wie Ballmaschine und Leihschläger reservieren, per QR-Code ausleihen und zurückgeben (nur Benutzer, die einem aktiven Mitglied zugeordnet sind); eine Gebühr kommt nach der Rückgabe auf die Hallenrechnung' },
     { area: 'Mein Bereich', app: 'Meine Gutscheine', id: P_GS.einloesen, text: 'Eigene Gutscheine und Zehnerkarten: Guthaben und Verbrauch sehen, einen Gutschein mit dem Code einlösen – verrechnet wird automatisch mit den Hallenbuchungen' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.nutzen, text: 'Spielpartner finden: Gesuche aufgeben und darauf zusagen, eigenes Spielerprofil mit Wochenzeiten, Spieler anfragen – Halle für Mitglieder und Hallennutzer, Freiplatz nur Mitglieder untereinander' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.verwalten, requires: [P_SP.nutzen], text: 'Verwaltung in „Spielpartner finden“: unpassende Gesuche anderer entfernen' },
@@ -436,6 +449,7 @@ const tco: ServerModule = {
     { area: 'Clubhaus', app: 'Verzehrbuch', id: P_VZ.display, text: 'Verzehrbuch anzeigen: alle Positionen, Belege, Kennzahlen, Monatsabschluss-Vorschau' },
     { area: 'Clubhaus', app: 'Verzehrbuch', id: P_VZ.admin, text: 'Verzehr verwalten: Preisliste Speisen/Sonstiges und Gästepreise, Stornos, Monatsabschluss (Sammelabrechnungen), Belege bezahlen/stornieren, Einstellungen', requires: [P_VZ.display] },
 
+    { area: 'Clubhaus', app: 'Fundsachen verwalten', id: P_FUND.edit, text: 'Fundsachen verwalten: Ablageort und Melder sehen, Fall übernehmen, „Gehört mir“ bestätigen oder ablehnen, umlagern, Übergabe vermerken, nach der Frist spenden, entsorgen oder in den Vereinsbestand übernehmen, Ablageorte und Fristen pflegen; Push bei neuen Funden und „Gehört mir“', requires: [P_FUND.melden] },
     { area: 'Instandhaltung', app: 'Schadensmeldungen', id: P_IH.display, text: 'Alle Schadensmeldungen ansehen (mit Melder und Fotos); offene Meldungen im Arbeitsvorrat (Startseite)' },
     { area: 'Instandhaltung', app: 'Schadensmeldungen', id: P_IH.edit, text: 'Schadensmeldungen bearbeiten: Status, Zuständiger, Kommentare, Fotos, Kosten, Platz in der Platzbuchung sperren und freigeben, Formular in Paperless ablegen – wer dieses Recht über eine Rolle hat, kann als Zuständiger eingetragen werden', requires: [P_IH.display] },
     { area: 'Instandhaltung', app: 'Schadensmeldungen', id: P_IH.admin, text: 'Stammdaten der Instandhaltung pflegen: Orte („Wo?“), Kategorien, Matrix Kategorie × Ort, Zuständigkeiten je Benutzer, E-Mail Vorstand, Löschfrist der Fotos, QR-Codes drucken', requires: [P_IH.display] },
@@ -636,6 +650,11 @@ const tco: ServerModule = {
     { type: 'KEIN_GLUECKWUNSCH', text: 'Mitglied möchte keinen Geburtstagsglückwunsch', permission: P_MG.display },
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
+    { type: 'IDEE', text: 'Idee (Ideenbox)', permission: 'tco.vorstand:display' },
+    { type: 'VERLEIH', text: 'Verleih an Mitglieder (Reservierung, Ausleihe, Rückgabe)', permission: 'tco.inventar:display' },
+    { type: 'FUND', text: 'Fundsache', permission: P_FUND.edit },
+    { type: 'FUND_ABLAGEORT', text: 'Ablageort (Fundsachen)', permission: P_FUND.edit },
+    { type: 'FUND_CFG', text: 'Einstellungen Fundsachen', permission: P_FUND.edit },
     { type: 'IH_ANLAGE', text: 'Anlage (Instandhaltung)', permission: P_IH.display },
     { type: 'IH_KATEGORIE', text: 'Kategorie (Instandhaltung)', permission: P_IH.display },
     { type: 'IH_CFG', text: 'Einstellungen Instandhaltung', permission: P_IH.display },

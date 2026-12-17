@@ -31,13 +31,14 @@ import { MasterDetail } from '@core/components/MasterDetail';
 import { AufgabeDialog, AufgabePanel } from './AufgabeDetail';
 import { SchrittDialog } from './ThemaAufgaben';
 import { KapazitaetSicht } from './Kapazitaet';
+import { IdeenVorstand } from '../ideen/IdeenVorstand';
 
 /**
  * Vorstandssitzungen: Übersicht der Sitzungen (Protokolle), Themenparkplatz, Beschlussregister und Aufgaben aus allen Sitzungen.
  * Neue Sitzung mit Veranstaltung im Vereinskalender, Einstellungen (Administration → Einstellungen), alte Protokolle aus Markdown importieren.
  * Die Sitzung selbst (Teilnehmer, Tagesordnung, Beschlüsse, Anlagen, Freigabe) steht in Sitzung.tsx (/tco/vorstand/:id).
  */
-type Reiter = 'sitzungen' | 'themen' | 'umlauf' | 'ressorts' | 'kapazitaet' | 'beschluesse' | 'aufgaben';
+type Reiter = 'sitzungen' | 'themen' | 'ideen' | 'umlauf' | 'ressorts' | 'kapazitaet' | 'beschluesse' | 'aufgaben';
 /** Mitglied des angemeldeten Benutzers (GET /vorstand/aufgaben → ich) */
 interface Ich { adrnr: string; name: string; anzeige: string }
 /** Aufgabe aus einem Protokoll gehört mir: einer der Verantwortlichen („Vorname Nachname“, mehrere mit Komma) bin ich */
@@ -230,6 +231,10 @@ export function Vorstand() {
             </Tab>
             <Tab data-key="themen" text={`Themenparkplatz (${d.themen.geparkt})`} icon="bookmark" selected={tab === 'themen'}>
               {tab === 'themen' && <ThemenParkplatz onFehler={setError} />}
+            </Tab>
+            {/* Ideenbox (#809): eigener Reiter, getrennt vom Themenparkplatz */}
+            <Tab data-key="ideen" text="Ideen" icon="lightbulb" selected={tab === 'ideen'}>
+              {tab === 'ideen' && <IdeenVorstand onFehler={setError} onThema={setThema} />}
             </Tab>
             <Tab data-key="umlauf" text={`Umlaufbeschlüsse (${d.umlauf.offen} laufend)`} icon="approvals" selected={tab === 'umlauf'}
                  additionalText={d.umlauf.meine ? `${d.umlauf.meine} für Sie` : undefined} design={d.umlauf.meine ? 'Critical' : 'Default'}>

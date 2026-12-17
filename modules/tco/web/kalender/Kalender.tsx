@@ -24,6 +24,7 @@ import { OnlineLeiste, OnlineSymbol } from './OnlineTeilnahme';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
+import { Fahrgemeinschaft } from './Fahrgemeinschaft';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 import './kalender.css';
 import { eur as euro, zahlLesen } from '@core/zahlen';
@@ -644,6 +645,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
           </section>
         )}
         <Helferplan id={id} onError={onError} />
+        <Fahrgemeinschaft id={id} pflege={pflege} onError={onError} />
         {pflege && e.gebuehr ? <Gebuehren id={id} onError={onError} /> : null}
       </div>
     </Dialog>,

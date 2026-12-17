@@ -489,11 +489,36 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'verleih', gruppe: G.verein, titel: 'Verleih: Reservierungen und Ausleihen (Ballmaschine, Leihschläger …)', tabelle: 'tco.verleih_reservierung', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.inv_gegenstand g on g.id = t.gegenstand_id', sortierung: 't.von',
+    felder: [
+      { spalte: 'gegenstand', titel: 'Gegenstand', sql: 'g.bezeichnung' }, { spalte: 'menge', titel: 'Menge' },
+      { spalte: 'von', titel: 'Von', art: 'zeitpunkt' }, { spalte: 'bis', titel: 'Bis', art: 'zeitpunkt' }, { spalte: 'status', titel: 'Stand' },
+      { spalte: 'zustand', titel: 'Zustand bei Rückgabe' }, { spalte: 'rgnr_txt', titel: 'Rechnung' },
+    ],
+  },
+  {
     id: 'kalender_helfer', gruppe: G.verein, titel: 'Vereinskalender: Einträge im Helferplan', tabelle: 'tco.kal_helfer', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.kal_helfer_aufgaben ha on ha.id = t.aufgabe_id left join tco.kal_events e on e.id = ha.event_id', sortierung: 'e.beginn',
     felder: [
       { spalte: 'veranstaltung', titel: 'Veranstaltung', sql: 'e.titel' }, { spalte: 'beginn', titel: 'Beginn', art: 'zeitpunkt', sql: 'e.beginn' },
       { spalte: 'aufgabe', titel: 'Aufgabe', sql: 'ha.titel' }, { spalte: 'eingetragen_am', titel: 'Eingetragen am', art: 'zeitpunkt' }, { spalte: 'eingetragen_von', titel: 'Eingetragen von' },
+    ],
+  },
+  {
+    id: 'kalender_fahrer', gruppe: G.verein, titel: 'Vereinskalender: angebotene Fahrten (Fahrgemeinschaft)', tabelle: 'tco.kal_fahrt', bezug: 'fahrer_adrnr', art: 'adrnr',
+    join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 'e.beginn',
+    felder: [
+      { spalte: 'veranstaltung', titel: 'Veranstaltung', sql: 'e.titel' }, { spalte: 'beginn', titel: 'Beginn', art: 'zeitpunkt', sql: 'e.beginn' },
+      { spalte: 'plaetze', titel: 'Freie Plätze' }, { spalte: 'abfahrt', titel: 'Abfahrt' }, { spalte: 'treffpunkt', titel: 'Treffpunkt' }, { spalte: 'notiz', titel: 'Notiz' },
+    ],
+  },
+  {
+    id: 'kalender_mitfahrt', gruppe: G.verein, titel: 'Vereinskalender: Mitfahrten (Fahrgemeinschaft)', tabelle: 'tco.kal_mitfahrt', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.kal_events e on e.id = t.event_id left join tco.kal_fahrt f on f.id = t.fahrt_id left join tco.mitglieder fm on fm.adrnr = f.fahrer_adrnr', sortierung: 'e.beginn',
+    felder: [
+      { spalte: 'veranstaltung', titel: 'Veranstaltung', sql: 'e.titel' }, { spalte: 'beginn', titel: 'Beginn', art: 'zeitpunkt', sql: 'e.beginn' },
+      { spalte: 'fahrer', titel: 'Fahrer', sql: "concat_ws(' ', fm.vorname, fm.nachname)" }, { spalte: 'am', titel: 'Eingetragen am', art: 'zeitpunkt' },
     ],
   },
   {
@@ -790,6 +815,7 @@ export const QUELLEN: Quelle[] = [
  */
 export const AUSNAHMEN: Record<string, string> = {
   'tco.vs_wahl_amt.bisher_adrnr': 'nur Vorbelegung der Vorstandswahl mit dem bisherigen Amtsinhaber – das Amt selbst steht in den Gruppenrollen (Quelle Mitgliedergruppen)',
+  'tco.kal_fahrt_hinweis.adrnr': 'nur Merker, dass ein Push-Hinweis zur Fahrgemeinschaft schon verschickt wurde – Fahrten und Mitfahrten selbst stehen in der Auskunft',
   'tco.familienverknuepfungen.adrnr_b': 'von der Quelle „Familienverknüpfungen“ über die Bedingung (adrnr_a oder adrnr_b) erfasst',
   'tco.da_protokoll.adrnr': 'Protokoll der Datenauskünfte selbst – erscheint in der App „Datenauskunft“ (Reiter Protokoll), nicht in der Auskunft',
   'tco.halle_preisteile.adrnr': 'abgeleitete Auswertungstabelle (#656), täglich aus Hallenbuchungen und Hallenrechnungen neu aufgebaut – die Buchungen und Rechnungen selbst stehen in der Auskunft',

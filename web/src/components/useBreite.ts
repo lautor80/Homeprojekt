@@ -23,3 +23,16 @@ export function useBreite<T extends HTMLElement = HTMLDivElement>() {
   }, [el]);
   return [setEl, breite] as const;
 }
+
+/**
+ * `wert < grenze` mit Hysterese (± spanne/2): erst deutlich unter der Grenze auf „schmal“, erst deutlich darüber zurück.
+ * Für Diagramme, deren Höhe an einer Breitengrenze springt (z. B. 220 ↔ 260 px). Ohne Hysterese flackerte die Seite, wenn die
+ * Breite genau an der Grenze lag: höher → Rollbalken erscheint → ~15 px schmaler → niedriger → Rollbalken weg → breiter → …
+ * (Hallenauswertung „Wann wird gebucht?“, Buchungsvorlauf im Vollbild, 17.12.2026). Die Spanne muss breiter als ein Rollbalken sein.
+ */
+export function useUnterGrenze(wert: number, grenze: number, spanne = 48): boolean {
+  const [unten, setUnten] = useState(() => wert < grenze);
+  const neu = unten ? wert < grenze + spanne / 2 : wert < grenze - spanne / 2;
+  if (neu !== unten) setUnten(neu);
+  return neu;
+}

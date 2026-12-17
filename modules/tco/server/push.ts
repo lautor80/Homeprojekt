@@ -14,10 +14,13 @@ import { pushAnBenutzer, pushStill, type PushArt, type PushNachricht } from '../
 import type { Db } from './verein.js';
 
 export const PUSH = {
-  einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', nachgerueckt: 'tco:KAL_NACHGERUECKT', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
+  einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', fahrt: 'tco:KAL_FAHRT', nachgerueckt: 'tco:KAL_NACHGERUECKT', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
   spielpartner: 'tco:SPIELPARTNER', aufsperren: 'tco:HALLE_AUFSPERREN',
   umlauf: 'tco:VS_UMLAUF',
   umfrage: 'tco:UMFRAGE',
+  ideeNeu: 'tco:IDEE_NEU', ideeMein: 'tco:IDEE_MEIN',
+  verleih: 'tco:VERLEIH', verleihVerwalter: 'tco:VERLEIH_UEBERFAELLIG',
+  fundsachen: 'tco:FUNDSACHEN', fundMein: 'tco:FUND_MEIN',
   platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE', platzFrei: 'tco:PLATZ_FREI',
 } as const;
 
@@ -26,16 +29,23 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.einladung, gruppe: 'Vereinskalender', text: 'Einladung zu einer Veranstaltung', recht: KAL },
   { id: PUSH.absage, gruppe: 'Vereinskalender', text: 'Veranstaltung abgesagt', recht: KAL },
   { id: PUSH.nachgerueckt, gruppe: 'Vereinskalender', text: 'Von der Warteliste nachgerückt', recht: KAL },
+  { id: PUSH.fahrt, gruppe: 'Vereinskalender', text: 'Fahrgemeinschaft: noch keine Mitfahrt, Treffpunkt vor der Abfahrt, Fahrt abgesagt', recht: KAL },
   { id: PUSH.spielpartner, gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', recht: 'tco.spielpartner:edit' },
   // Platz buchen (platz/benachrichtigung.ts): ob überhaupt Push geht, legt der Verein je Anlass fest – hier schaltet jeder für sich ab
   // Umfragen (umfragen/versand.ts): Einladung und Erinnerung an die Eingeladenen selbst
+  { id: PUSH.ideeMein, gruppe: 'Mein Bereich', text: 'Ideenbox: Antwort oder neuer Stand meiner Idee', recht: 'tco.ideen:edit' },
+  { id: PUSH.verleih, gruppe: 'Mein Bereich', text: 'Ausleihe: Rückgabe überfällig', recht: 'tco.verleih:edit' },
+  { id: PUSH.fundMein, gruppe: 'Mein Bereich', text: 'Fundsachen: mein „Gehört mir“ bestätigt oder abgelehnt', recht: 'tco.fundsachen:melden' },
+  { id: PUSH.fundsachen, gruppe: 'Clubhaus', text: 'Fundsachen: neuer Fund, „Gehört mir“, Frist abgelaufen', recht: 'tco.fundsachen:edit' },
   { id: PUSH.umfrage, gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', recht: 'tco.umfragemein:edit' },
   { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzAbsage, gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzFrei, gruppe: 'Platz buchen', text: 'Vorgemerkte Zeit ist frei geworden', recht: 'tco.platzbuchung:edit' },
   // Umlaufbeschluss (vorstand/umlauf-versand.ts): an die abstimmenden Vorstandsmitglieder selbst (ohne Familie)
+  { id: PUSH.ideeNeu, gruppe: 'Vorstand', text: 'Ideenbox: neue Idee eines Mitglieds', recht: 'tco.vorstand:display' },
   { id: PUSH.umlauf, gruppe: 'Vorstand', text: 'Umlaufbeschluss: neue Abstimmung, Erinnerung am letzten Tag, Ergebnis', recht: 'tco.vorstand:display' },
+  { id: PUSH.verleihVerwalter, gruppe: 'Instandhaltung', text: 'Verleih: ausgeliehener Gegenstand nicht zurückgegeben', recht: 'tco.inventar:edit' },
   { id: PUSH.antrag, gruppe: 'Mitglieder', text: 'Neuer Mitgliedsantrag oder Vertragswechsel', recht: 'tco.antraege:display' },
   { id: PUSH.kuendigung, gruppe: 'Mitglieder', text: 'Kündigung eingereicht', recht: 'tco.mitglieder:edit' },
   { id: PUSH.aenderung, gruppe: 'Mitglieder', text: 'Beitragswechsel oder Jugendtraining eingereicht (Freigabe)', recht: 'tco.mitglieder:edit' },

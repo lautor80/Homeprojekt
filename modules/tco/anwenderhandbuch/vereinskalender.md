@@ -43,6 +43,7 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 | **Wer ist dabei?** | statt „Meine Rückmeldung“, wenn auch Personen deiner Familie teilnehmen können: Ausgewählte sagen zu, alle anderen ab |
 | Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt) |
 | **Helferplan** | **Gesuchte Helfer** je Aufgabe und Zeit; **Ich helfe** trägt dich ein, **Austragen** nimmt dich heraus |
+| **Fahrgemeinschaft** | bei Auswärtsspielen: Fahrer mit Abfahrt, Treffpunkt und freien Plätzen; **Ich fahre** bietet Plätze an, **Mitfahren** trägt dich ein |
 | **Meldelisten** | bei Medenspielen aus nuLiga die Meldelisten beider Mannschaften als PDF |
 
 ## So meldest du dich an
@@ -117,6 +118,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** jedes Mitglied, solange Plätze frei sind.
 - **Danach:** Du stehst im Helferplan; der Organisator sieht dich. Arbeitsstunden meldest du danach in [Meine Arbeitsstunden](kapitel:tco-meine-arbeitsstunden).
 
+### Fahrgemeinschaft: fahren oder mitfahren
+
+- **So geht es:** In der Veranstaltung unter **Fahrgemeinschaft** **Ich fahre**, **Freie Plätze**, **Abfahrt** (HH:MM), **Treffpunkt** (Standard Clubhaus) und optional **Notiz**, **Sichern** – oder bei einem Fahrer **Mitfahren** bzw. **Austragen**. Die eigene Fahrt änderst du mit **Ändern** oder nimmst sie mit **Zurückziehen** zurück.
+- **Wer darf:** Mitglieder der Mannschaft bzw. der Gruppen der Veranstaltung, bis zum Termin. Wer selbst fährt, fährt nicht woanders mit; je Veranstaltung gibt es eine Mitfahrt.
+- **Danach:** Fahrer und Mitfahrer sehen sich gegenseitig. Kurz vor der Abfahrt kommt ein Push mit dem Treffpunkt; hast du zugesagt, aber noch keine Mitfahrt und ist noch Platz frei, kommt vorher einmal ein Hinweis. Zieht ein Fahrer zurück, werden seine Mitfahrer benachrichtigt.
+- **Mannschaftsführer:** sehen zusätzlich **Zugesagt, noch ohne Mitfahrt** und ordnen dort einen Fahrer zu (bzw. setzen um); sie können auch eine Fahrt zurückziehen.
+
 ### Meldelisten ansehen
 
 - **So geht es:** Bei Medenspielen aus nuLiga **Meldelisten**.
@@ -164,6 +172,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Unter **Helferplan** **Aufgabe** hinzufügen (Titel, Zeit, Anzahl), Papierkorb **Aufgabe entfernen (samt Einträgen)**, **Helferplan sichern**.
 - **Wer darf:** *Veranstaltungen pflegen*.
 - **Danach:** Mitglieder sehen die gesuchten Helfer und tragen sich ein. Eine entfernte Aufgabe löscht auch die Einträge dazu.
+
+### Fahrgemeinschaft ein- und ausschalten
+
+- **So geht es:** Bei Auswärtsspielen (Titel „… (auswärts) …“ aus nuLiga) ist die Fahrgemeinschaft automatisch da; **Fahrgemeinschaft ausschalten** blendet sie aus. Bei anderen Veranstaltungen **Fahrgemeinschaft anbieten**; **Automatisch (nur Auswärtsspiele)** stellt den Ausgangszustand wieder her.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Die Hinweise verschickt der Job „Fahrgemeinschaften: Hinweise vor Auswärtsspielen“ (stündlich): standardmäßig 48 Stunden vor Beginn an Zugesagte ohne Mitfahrt, 2 Stunden vor der Abfahrt an Fahrer und Mitfahrer. Ohne Abfahrtszeit gilt der Beginn.
 
 ### Teilnahmegebühren stellen und zurücknehmen
 
