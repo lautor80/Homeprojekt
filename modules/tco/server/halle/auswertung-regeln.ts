@@ -6,6 +6,8 @@
  * Saison wie die Belegungsquote der Vereinsübersicht (dashboard/kpi.ts → hallenSaison): 01.09.–30.04.
  * Buchungsarten wie die Hallendiagramme (dashboard/charts.ts): Jugendtraining über den Kunden, sonst Status (3 Abo, 1/5 Einzel).
  * Feste Belegungen der Platzverwaltung (Training, Schnupper, Veranstaltung) zählen als „Training“ in Auslastung und Verlauf.
+ * Jede Platzstunde zählt nur einmal (einmalZaehlen): liegt eine Buchung (z. B. EP3-Benutzer „Jugendtraining“) in einer festen
+ * Belegung, zählt sie als Buchung und die Belegung nur für den Rest. Jugendtraining ist kein Bucher und hat keinen Betrag.
  */
 
 export type HbArt = 'ABO' | 'EINZEL' | 'JUGEND' | 'TRAINING' | 'STORNO' | 'ENTFALLEN';
@@ -29,6 +31,10 @@ export interface HbBuchung {
   mannschaft?: boolean;
   /** belegte Plätze (feste Belegung über mehrere Plätze) – sonst 1 */
   plaetze?: number;
+  /** Hallenplatz (ID); null/fehlt = unbekannt, gilt dann für alle Plätze */
+  platz?: number | null;
+  /** Buchung des Kunden „Jugendtraining“ (auch storniert) – zählt nicht als Bucher und nicht in der Storno-Quote */
+  jugend?: boolean;
 }
 export interface HbPlatz { wochentage: string; von: number; bis: number; gueltigBis: string }
 export interface HbVormerkung { datum: string; von: number }
@@ -75,7 +81,7 @@ export interface HbZelle {
 export interface HbWoche { key: string; label: string; von: string; zukunft: boolean; arten: Partial<Record<HbArt, number>>; stunden: number; betrag: number; vorjahr: HbWert }
 export interface HbBucher {
   rang: number; name: string; stunden: number; betrag: number; buchungen: number; storniert: number;
-  /** Abo, Einzel, Abo+Einzel, Jugendtraining, Mannschaft */
+  /** Abo, Einzel, Abo+Einzel, Mannschaft (Jugendtraining ist kein Bucher, sondern eine eigene Gruppe) */
   art: string; lieblingszeit: string | null;
   /** Stunden in der Vorsaison bis zum gleichen Tag; null = hat da nicht gebucht */
   vorjahr: number | null;
@@ -137,9 +143,44 @@ function summe(l: HbBuchung[]): HbWert {
   return { stunden: r1(std(m)), betrag: r2(b) };
 }
 const stornoQuote = (l: HbBuchung[]) => {
-  const e = l.filter((x) => x.art === 'EINZEL' || x.art === 'STORNO');
+  const e = l.filter((x) => !x.jugend && (x.art === 'EINZEL' || x.art === 'STORNO'));
   return e.length ? r1((e.filter((x) => x.art === 'STORNO').length / e.length) * 100) : null;
 };
+
+/**
+ * Jede Platzstunde nur einmal: Buchungen zählen voll; feste Belegungen (TRAINING) nur, soweit Platz und Zeit nicht schon von
+ * einer Buchung oder einer früheren festen Belegung belegt sind. Früher wurde Jugendtraining als EP3-Buchung des Benutzers
+ * „Jugendtraining“ erfasst, heute (auch) als feste Belegung – ohne diese Regel zählten dieselben Stunden doppelt.
+ * Feste Belegungen kommen je Hallenplatz (platz); eine ohne Platz über mehrere Plätze (plaetze > 1) wird nur gegen platzlose Buchungen gekürzt.
+ */
+export function einmalZaehlen(l: HbBuchung[]): HbBuchung[] {
+  type Iv = { von: number; bis: number; platz: number | null };
+  const belegt = new Map<string, Iv[]>();
+  const merke = (datum: string, iv: Iv) => belegt.set(datum, [...(belegt.get(datum) ?? []), iv]);
+  const out = l.filter((b) => b.art !== 'TRAINING');
+  for (const b of out) if (BELEGT.includes(b.art)) merke(b.datum, { von: b.von, bis: b.bis, platz: b.platz ?? null });
+  for (const f of l) {
+    if (f.art !== 'TRAINING') continue;
+    const mehrere = f.platz == null && (f.plaetze ?? 1) > 1;
+    let stuecke: [number, number][] = [[f.von, f.bis]];
+    for (const iv of belegt.get(f.datum) ?? []) {
+      // gleicher Platz – oder einer von beiden ohne Platz (bei Belegung über mehrere Plätze nur platzlose Buchungen)
+      if (mehrere ? iv.platz !== null : iv.platz !== null && f.platz != null && iv.platz !== f.platz) continue;
+      stuecke = stuecke.flatMap(([x, y]): [number, number][] => {
+        if (iv.bis <= x || iv.von >= y) return [[x, y]];
+        const r: [number, number][] = [];
+        if (iv.von > x) r.push([x, iv.von]);
+        if (iv.bis < y) r.push([iv.bis, y]);
+        return r;
+      });
+    }
+    for (const [x, y] of stuecke) {
+      out.push({ ...f, von: x, bis: y });
+      merke(f.datum, { von: x, bis: y, platz: f.platz ?? null });
+    }
+  }
+  return out;
+}
 
 export interface HbEingabe {
   start: number;
@@ -234,7 +275,7 @@ export function auswerten(e: HbEingabe): HbAuswertung {
   // ---- Bucher (ohne feste Belegungen)
   const jeKunde = (l: HbBuchung[]) => {
     const m = new Map<string, HbBuchung[]>();
-    for (const b of l) if (b.kunde) m.set(b.kunde, [...(m.get(b.kunde) ?? []), b]);
+    for (const b of l) if (b.kunde && !b.jugend && b.art !== 'JUGEND') m.set(b.kunde, [...(m.get(b.kunde) ?? []), b]);
     return m;
   };
   const jetzt = jeKunde(bisher);
@@ -243,7 +284,7 @@ export function auswerten(e: HbEingabe): HbAuswertung {
   const liste = [...jetzt].map(([kunde, l]) => {
     const sm = summe(l);
     const hat = (a: HbArt) => l.some((x) => x.art === a);
-    const art = l.some((x) => x.mannschaft) ? 'Mannschaft' : hat('JUGEND') ? 'Jugendtraining' : hat('ABO') && hat('EINZEL') ? 'Abo+Einzel' : hat('ABO') ? 'Abo' : 'Einzel';
+    const art = l.some((x) => x.mannschaft) ? 'Mannschaft' : hat('ABO') && hat('EINZEL') ? 'Abo+Einzel' : hat('ABO') ? 'Abo' : 'Einzel';
     const zeit = new Map<string, number>();
     for (const b of l) if (BELEGT.includes(b.art)) { const k = `${WT[wtIndex(b.datum)]} ${Math.floor(b.von / 60)}`; zeit.set(k, (zeit.get(k) ?? 0) + (b.bis - b.von)); }
     const lieb = [...zeit].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
@@ -267,9 +308,11 @@ export function auswerten(e: HbEingabe): HbAuswertung {
     return { name, bucher: l.length, stunden: r1(l.reduce((a, x) => a + x.stunden, 0)), betrag: r2(l.reduce((a, x) => a + x.betrag, 0)) };
   };
   const fest = summe(bisher.filter((x) => x.art === 'TRAINING'));
+  const jugend = summe(bisher.filter((x) => x.art === 'JUGEND'));
   const gruppen = [
     gruppe('mit Abo', (a) => a.startsWith('Abo')), gruppe('nur Einzel', (a) => a === 'Einzel'),
-    gruppe('Mannschaften', (a) => a === 'Mannschaft'), gruppe('Jugendtraining', (a) => a === 'Jugendtraining'),
+    gruppe('Mannschaften', (a) => a === 'Mannschaft'),
+    ...(jugend.stunden ? [{ name: 'Jugendtraining', bucher: 0, stunden: jugend.stunden, betrag: jugend.betrag }] : []),
     ...(fest.stunden ? [{ name: 'Training/Veranstaltung (feste Belegung)', bucher: 0, stunden: fest.stunden, betrag: fest.betrag }] : []),
   ].filter((g) => g.stunden > 0);
 
