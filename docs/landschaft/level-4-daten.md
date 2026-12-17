@@ -74,12 +74,16 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.kal_einladungen` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_event_regeln` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_events` | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.kal_fahrt` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.kal_fahrt_cfg` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.kal_fahrt_hinweis` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_gruppe_ausschluesse` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.kal_gruppe_mitglieder` | ● |  |  |  |  |  | ● |  |  |  |  |  | ● |  |
 | `tco.kal_gruppen` | ● |  | ● |  |  |  | ● |  |  |  | ● |  |  | ● |
 | `tco.kal_gruppen_regeln` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.kal_helfer` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_helfer_aufgaben` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.kal_mitfahrt` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kommpref` | ● |  | ● |  |  |  |  |  |  |  |  |  | ● | ● |
 | `tco.kuendigungen` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.kunden` | ● |  | ● |  |  |  |  |  |  | ● | ● |  | ● | ● |
