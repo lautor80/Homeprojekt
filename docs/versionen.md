@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 88 | 4 | 10 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 89 | 5 | 10 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 17.12.2026 · KW 51 · 88 Änderungen
+14.12.2026 – 17.12.2026 · KW 51 · 89 Änderungen
 
-Schwerpunkte: TC Oberthal 73 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 13
+Schwerpunkte: TC Oberthal 73 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 14
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801)) · Ideenbox (`/tco/ideen`, [#821](https://github.com/lautor80/Homeprojekt/pull/821)) · Fundsachen (`/tco/fundsachen`, [#823](https://github.com/lautor80/Homeprojekt/pull/823)) · Ausleihe (`/tco/ausleihe`, [#824](https://github.com/lautor80/Homeprojekt/pull/824)) · Dokumentensuche (`/tco/dokumentsuche`, [#825](https://github.com/lautor80/Homeprojekt/pull/825))
 
@@ -137,6 +137,7 @@ Schwerpunkte: TC Oberthal 73 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbas
 
 - 15.12.2026 [#777](https://github.com/lautor80/Homeprojekt/pull/777) fix(jobs): Reiterleiste überdeckt Filter nicht mehr, nur die Läufe-Tabelle rollt, Filter wirken sofort
 - 17.12.2026 [#822](https://github.com/lautor80/Homeprojekt/pull/822) fix(diagramme): kein Flackern an der Breitengrenze 500 px (Hallenauswertung im Vollbild)
+- 17.12.2026 [#826](https://github.com/lautor80/Homeprojekt/pull/826) fix(darstellung): Reiterinhalt rollt auf Handy/Tablet nicht selbst – Scrollen im Vereinskalender hing am iPhone
 
 ## Version 0.6
 
