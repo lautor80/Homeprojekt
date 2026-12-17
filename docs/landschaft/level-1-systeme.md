@@ -14,7 +14,7 @@ flowchart LR
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Vereinshandbuch<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Auswertungen<br/>Checklisten"]
-      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Fundsachen<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Ausleihe<br/>Meine Gutscheine<br/>Spielpartner finden"]
+      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Ideenbox<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Fundsachen<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Ausleihe<br/>Meine Gutscheine<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
@@ -88,6 +88,7 @@ flowchart LR
 | Mein Bereich | Meine Zeiten | `/tco/meine-zeiten` | `tco.jtmeine:edit\|tco.projektzeiten:edit` | Trainingszeiten und Projektstunden zurückmelden |
 | Mein Bereich | Meine Turniere | `/tco/meine-turniere` | `tco.turniermeine:edit` | Eigene Spiele, Ergebnisse eintragen und bestätigen |
 | Mein Bereich | Meine Umfragen | `/tco/meine-umfragen` | `tco.umfragemein:edit` | Umfragen des Vereins beantworten, Ergebnis nach dem Ende |
+| Mein Bereich | Ideenbox | `/tco/ideen` | `tco.ideen:edit` | Ideen und Wünsche einreichen, zustimmen, Antworten des Vorstands |
 | Mein Bereich | Meine Arbeitsstunden | `/tco/meine-arbeitsstunden` | `tco.arbeitsstunden:melden` | Stand des Jahres sehen und geleistete Stunden melden |
 | Mein Bereich | Meine Aufgaben | `/tco/meine-aufgaben` | `tco.vorstand:helfer\|tco.vorstand:display` | Aufgaben für den Vorstand: Stand melden, Anmerkungen und Dateien |
 | Mein Bereich | Schaden melden | `/tco/schaden` | `tco.schaden:melden` | Etwas kaputt auf der Anlage? Mit Foto melden |
@@ -253,6 +254,7 @@ flowchart LR
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |
+| ideen | 9 |
 | immich-routes | 3 |
 | index | 6 |
 | instandhaltung | 39 |
