@@ -1085,6 +1085,9 @@ ui5-dialog { --portal-tabhoehe: calc(100vh - 20rem); }
 .portal-wca-baum__text { overflow-wrap: anywhere; }
 .portal-wca-baum__zahl { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .portal-wca-baum__blatt { width: 0.5rem; height: 0.5rem; justify-self: center; color: var(--sapContent_LabelColor); }
+.portal-wca-baum__regeln { display: block; font-weight: normal; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
+.portal-wca-baum__meldungen { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.25rem 0 0.5rem; border-bottom: 1px solid var(--sapList_BorderColor); font-size: var(--sapFontSmallSize); }
+.portal-wca-baum__meldung { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; font-weight: normal; }
 .portal-wca-gruppierung { margin: 0.25rem 0 0.5rem; }
 .portal-wca-gruppierung__feld { display: inline-flex; align-items: center; border: 1px solid var(--sapList_BorderColor); border-radius: 1rem; padding: 0 0.125rem 0 0.25rem; background: var(--sapList_Background); }
 .portal-wca-person { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
@@ -1097,6 +1100,17 @@ ui5-dialog { --portal-tabhoehe: calc(100vh - 20rem); }
 .portal-wca-kachel--klick { cursor: pointer; }
 .portal-wca-kachel--klick:hover { box-shadow: var(--sapContent_Shadow1); }
 .portal-wca-kachel__titel { font-size: var(--sapFontSize); color: var(--sapTile_TitleTextColor); font-weight: bold; }
+.portal-wca-kachel--breit { grid-column: span 2; display: flex; min-width: 0; }
+.portal-wca-kachel--breit > .portal-wca-kachel { flex: 1; }
+.portal-wca-verlauf { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.25rem; align-items: end; height: 6.5rem; margin-top: 0.25rem; }
+.portal-wca-verlauf__monat { display: flex; flex-direction: column; align-items: stretch; height: 100%; min-width: 0; }
+.portal-wca-verlauf__wert { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); text-align: center; font-variant-numeric: tabular-nums; min-height: 1rem; white-space: nowrap; }
+.portal-wca-verlauf__saeule { flex: 1; display: flex; align-items: flex-end; border-bottom: 1px solid var(--sapList_BorderColor); }
+.portal-wca-verlauf__saeule > span { display: block; width: 100%; background: var(--sapChart_OrderedColor_1); opacity: 0.45; border-radius: 0.125rem 0.125rem 0 0; }
+.portal-wca-verlauf__monat--zeitraum .portal-wca-verlauf__saeule > span { opacity: 1; }
+.portal-wca-verlauf__monat--zeitraum .portal-wca-verlauf__label { font-weight: bold; color: var(--sapTextColor); }
+.portal-wca-verlauf__label { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); text-align: center; }
+@media (max-width: 600px) { .portal-wca-kachel--breit { grid-column: auto; } }
 
 .portal-wca-balken { display: inline-flex; width: 8rem; max-width: 100%; height: 0.6rem; border-radius: 0.3rem; overflow: hidden; background: var(--sapNeutralBackground); vertical-align: middle; }
 .portal-wca-kachel .portal-wca-balken { width: 100%; }

@@ -218,11 +218,13 @@ export function pruefen(k: PruefKontext): RohFund[] {
     const T = (regel: string, art: Art, stufe: number, meldung: string) =>
       add({ ...base, regel, kategorie: 'T', art, stufe: Math.max(1, Math.min(3, stufe)) as Stufe, meldung });
     const bump = bill ? 1 : 0;
+    // AMS-Tickets (z. B. WCMS-1810): die Ticketnummer ist bereits die ID – keine zusätzliche (CALM-)ID im Text nötig
+    const amsTicket = !!ohneIdRe && !!x.key && (ohneIdRe.test(x.pre) || ohneIdRe.test(x.berKey));
     const maxDay = Math.max(...tz.map(([, v]) => v));
     let nsHit = false;
     if (!s || PH_RE.test(s)) { T('T1', 'ns', 2 + bump, s ? `Platzhalter „${s}“.` : 'Kein Text.'); nsHit = true; }
     else if (an.words === 0) { T('T2', 'ns', 2 + bump, 'Nur IDs oder Kürzel, keine Tätigkeit beschrieben.'); nsHit = true; }
-    else if (an.spec === 0 && an.names === 0 && (an.ids || an.codes > 0)) T('T3b', 'ns', 1, 'ID vorhanden, Tätigkeit nur allgemein beschrieben.');
+    else if (an.spec === 0 && an.names === 0 && (an.ids || amsTicket || an.codes > 0)) T('T3b', 'ns', 1, 'ID vorhanden, Tätigkeit nur allgemein beschrieben.');
     else if (an.spec === 0 && an.names === 0) { T('T3', 'ns', 1 + bump + (maxDay >= einst.duennH ? 1 : 0), 'Nur Allgemeinbegriffe, kein konkreter Gegenstand.'); nsHit = true; }
     else if (an.spec === 0 && an.names > 0 && an.words <= 4) { T('T9', 'ns', 1 + bump, 'Nur Personenname(n), kein Thema.'); nsHit = true; }
 
@@ -263,7 +265,6 @@ export function pruefen(k: PruefKontext): RohFund[] {
       const R = (regel: string, stufe: Stufe, meldung: string) =>
         add({ ...base, regel, kategorie: 'R', art: 're', stufe, meldung, ab: einst.regelwerkAb });
       if (rw.wc < einst.regelwerkMinWoerter) R('R1', bill ? 2 : 1, `${rw.wc} ${rw.wc === 1 ? 'Wort' : 'Worte'} (mindestens ${einst.regelwerkMinWoerter}).`);
-      const amsTicket = !!ohneIdRe && !!x.key && (ohneIdRe.test(x.pre) || ohneIdRe.test(x.berKey));
       if (einst.regelwerkIdBillable && bill && !rw.lead && !amsTicket) R('R2', 2, 'Text beginnt nicht mit „<ID>: “.');
     }
   }

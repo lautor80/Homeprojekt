@@ -11,6 +11,54 @@ import {
   VerteilungLegende, wtm, zahl,
 } from './util';
 
+const MONAT_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+/**
+ * Kachel „Billable-Verlauf“: Billable-Stunden je Monat im Jahr des Stichtags (bis Stichtag) für die sichtbaren Personen
+ * (Team-, Standort- und Personenfilter wirken mit). Monate des gewählten Zeitraums sind hervorgehoben.
+ */
+export function BillableVerlauf({ sicht }: { sicht: Sicht }) {
+  const { a, personen } = sicht;
+  const jahr = a.stichtag.slice(0, 4);
+  const monate = useMemo(() => {
+    const sichtbar = new Set(personen.map((p) => p.person));
+    const m = MONAT_KURZ.map((kurz, i) => ({ kurz, monat: `${jahr}-${String(i + 1).padStart(2, '0')}`, B: 0, P: 0, I: 0 }));
+    for (const v of a.verlauf ?? []) {
+      if (!sichtbar.has(v.person) || v.monat.slice(0, 4) !== jahr) continue;
+      const z = m[Number(v.monat.slice(5, 7)) - 1];
+      z.B += v.B; z.P += v.P; z.I += v.I;
+    }
+    return m;
+  }, [a.verlauf, personen, jahr]);
+  const max = Math.max(...monate.map((m) => m.B), 1);
+  const B = monate.reduce((n, m) => n + m.B, 0);
+  const rest = monate.reduce((n, m) => n + m.P + m.I, 0);
+  const stMonat = a.stichtag.slice(0, 7);
+  const imZeitraum = (monat: string) => {
+    const bereiche = a.zeitraum.teile ?? [{ von: a.zeitraum.von, bis: a.zeitraum.bis }];
+    return bereiche.some((b) => b.von.slice(0, 7) <= monat && monat <= b.bis.slice(0, 7));
+  };
+  return (
+    <div className="portal-wca-kachel--breit">
+      <Kachel titel={`Billable-Verlauf ${jahr}`} wert={std(B)} text={`Quote ${proz(quote(B, rest))} · bis Stichtag ${dat(a.stichtag)}`}>
+        <div className="portal-wca-verlauf" role="img" aria-label={`Billable-Stunden je Monat ${jahr}`}>
+          {monate.map((m) => {
+            const zukunft = m.monat > stMonat;
+            return (
+              <div key={m.monat} className={`portal-wca-verlauf__monat${imZeitraum(m.monat) ? ' portal-wca-verlauf__monat--zeitraum' : ''}`}
+                   title={zukunft ? `${m.kurz} ${jahr}: noch offen` : `${m.kurz} ${jahr}: ${std(m.B)} Billable · Quote ${proz(quote(m.B, m.P + m.I))}`}>
+                <span className="portal-wca-verlauf__wert">{!zukunft && m.B > 0 ? Math.round(m.B).toLocaleString('de-DE') : ''}</span>
+                <span className="portal-wca-verlauf__saeule"><span style={{ height: `${(m.B / max) * 100}%` }} /></span>
+                <span className="portal-wca-verlauf__label">{m.kurz}</span>
+              </div>
+            );
+          })}
+        </div>
+      </Kachel>
+    </div>
+  );
+}
+
 interface TeamZeile extends ReturnType<typeof summen> { team: string; personen: number }
 
 const offenStatus = (offen: number, ok: boolean) => <ObjectStatus state={ok ? 'Positive' : 'Critical'}>{ok ? 'ok' : zahl(offen)}</ObjectStatus>;
@@ -97,6 +145,7 @@ export function ReiterUebersicht({ sicht, setFilter }: { sicht: Sicht; setFilter
           <Verteilung {...s} />
           <VerteilungLegende />
         </Kachel>
+        <BillableVerlauf sicht={sicht} />
         <Kachel titel="Utilization (Billable + PreSales)" wert={proz(quote(s.B + s.P, s.I))}
                 text={`${zahl(s.B + s.P)} h von ${zahl(s.B + s.P + s.I)} h Arbeitszeit · Billable ${zahl(s.B)} h · PreSales ${zahl(s.P)} h · Intern ${zahl(s.I)} h`} />
         <Kachel titel={`Fehlerhafte Rückmeldungen ab ${stufeText(f.stufe)}`} wert={`${fehlerhaft.length} / ${s.ent}`} state={fehlerhaft.length ? 'Critical' : 'Positive'}

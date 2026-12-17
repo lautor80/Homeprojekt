@@ -266,6 +266,17 @@ export interface Auswertung {
   feiertage: Feiertag[]; // im Zeitraum
   regeln: RegelInfo[];
   freigegeben: number; // Funde im Zeitraum, die wegen einer Freigabe nicht gemeldet werden
+  /** Stunden je Person und Monat im Jahr des Stichtags (bis Stichtag) – unabhängig vom Zeitraum, für den Billable-Verlauf */
+  verlauf: VerlaufMonat[];
+}
+
+export interface VerlaufMonat {
+  person: string;
+  monat: string; // 'YYYY-MM'
+  B: number;
+  P: number;
+  I: number;
+  A: number;
 }
 
 export interface RegelInfo {
