@@ -60,7 +60,7 @@ const server = http.createServer((req, res) => {
       const q = new URLSearchParams(u.split('?')[1]);
       const typen = (q.get('document_type__id__in') ?? '').split(',').filter(Boolean).map(Number);
       const pfade = (q.get('storage_path__id__in') ?? '').split(',').filter(Boolean).map(Number);
-      const t = (q.get('title_content') ?? '').toLowerCase();
+      const t = (q.get('query') ?? q.get('title_content') ?? '').toLowerCase();
       const results = [...mock.docs.entries()].filter(([, d]) => d.title && ((d.typ && typen.includes(d.typ)) || (d.pfad && pfade.includes(d.pfad))) && d.title.toLowerCase().includes(t))
         .map(([id, d]) => ({ id, title: d.title, document_type: d.typ, created: '2026-11-10', custom_fields: [] }));
       return send(200, { results, next: null });
@@ -327,7 +327,9 @@ test('Priorität, geplantes Ende (überfällig), Paperless-Dokumente mit FI-Verk
   // Auswahldialog: nur Dokumente der Instandhaltung und FI-Belege
   r = await admin('GET', `${T}/instandhaltung/paperless/suche?q=netzbau`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.map((d: { id: number }) => d.id).sort(), [501, 503]);
+  assert.deepEqual(r.body.treffer.map((d: { id: number }) => d.id).sort(), [501, 503]);
+  r = await admin('GET', `${T}/instandhaltung/paperless/suche`);
+  assert.deepEqual(r.body.treffer.map((d: { id: number }) => d.id).sort(), [501, 503], 'ohne Begriff: neueste Dokumente des Bereichs');
   assert.equal((await admin('GET', `${T}/instandhaltung/paperless/502`)).status, 404, 'Aufnahmeantrag gehört nicht dazu');
   assert.equal((await admin('POST', `${P}/dokumente`, { doc_ids: [502] })).status, 404);
   assert.equal((await mia('GET', `${T}/instandhaltung/paperless/suche`)).status, 403);

@@ -38,7 +38,7 @@ Du: Dokument im Portal öffnen
 
 ## Paperless-Dokument an eine Anlage hängen
 
-In jedem Anlagen-Rahmen (Thema, Aufgabe, Umlaufbeschluss, Checkliste, Projekt) gibt es neben **Link verknüpfen** den Knopf **Paperless-Dokument verknüpfen**.
+In jedem Anlagen-Rahmen (Thema, Aufgabe, Umlaufbeschluss, Checkliste, Projekt) gibt es neben **Link verknüpfen** den Knopf **Paperless-Dokument verknüpfen**. In der Sitzung und am Tagesordnungspunkt steckt dieselbe Suche im Dialog **Link hinzufügen**. Die Schadensmeldung nutzt sie in **Dokumente verknüpfen …**, dort mit dem Bereich der Instandhaltung und mit Mehrfachauswahl.
 
 1. Klicke **Paperless-Dokument verknüpfen**. Ein Suchfeld öffnet sich direkt im Rahmen.
 2. Suche wie oben. Mit einem Klick auf den Titel siehst du das Dokument vorher an.

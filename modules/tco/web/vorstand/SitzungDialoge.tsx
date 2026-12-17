@@ -12,6 +12,9 @@ import { NamenFeld } from './NamenFeld';
 import { DIALOG_BREITE } from '@core/geraet';
 import { qrMoeglich, QrAbstimmungBereich, useQrAbstimmung } from './BeschlussQr';
 import { FormatText } from './FormatText';
+import { useCan } from '@core/session';
+import { PaperlessSuche } from '../dokumentsuche/PaperlessSuche';
+import { dokumentUrl, P_DS_SUCHEN } from '../dokumentsuche/api';
 
 /** Bearbeitungsdialoge einer Vorstandssitzung (Kopfdaten, Tagesordnungspunkt, Beschluss/Aufgabe/Info, Gast, Link, Veranstaltung) */
 export type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string; online_link: string };
@@ -164,6 +167,7 @@ export function GastDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps
 }
 
 export function LinkDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<LinkForm>) {
+  const can = useCan();
   return (
     <Dialog open headerText={`Link hinzufügen${f.top_id ? ` – TOP ${s.tops.find((t) => t.id === f.top_id)?.nr ?? ''}` : ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.url.trim() || busy} onClick={async () => {
@@ -174,6 +178,16 @@ export function LinkDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps
         <FieldBox label="Adresse (URL)" required wide><Input value={f.url} placeholder="https://…" onInput={(e) => setzen({ ...f, url: e.target.value })} /></FieldBox>
         <FieldBox label="Bezeichnung" wide><Input value={f.bezeichnung} maxlength={200} placeholder="leer = Name der Website" onInput={(e) => setzen({ ...f, bezeichnung: e.target.value })} /></FieldBox>
       </FormGrid>
+      {/* wie im Anlagen-Rahmen: vorhandenes Paperless-Dokument suchen und als Link verknüpfen (Dokumentensuche, Rechte der Suchbereiche) */}
+      {can(P_DS_SUCHEN) && (
+        <div style={{ marginTop: '1rem' }}>
+          <Label showColon style={{ display: 'block', marginBottom: '0.25rem' }}>oder Paperless-Dokument verknüpfen</Label>
+          <PaperlessSuche kompakt waehlen={async (t) => {
+            const ok = await sichern(() => api.post(`${VS}/sitzungen/${s.id}/links`, { top_id: f.top_id, url: dokumentUrl(t.id), bezeichnung: t.titel || `Paperless-Dokument ${t.id}` }));
+            if (ok) onClose();
+          }} />
+        </div>
+      )}
     </Dialog>
   );
 }
