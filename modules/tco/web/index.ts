@@ -495,7 +495,7 @@ const mod: WebModule = {
             { text: 'Dokumenteneingang', icon: 'inbox', path: '/tco/dokumenteneingang', permission: 'tco.eingang:display' },
             { text: 'Dokumenten-Upload', icon: 'upload-to-cloud', path: '/tco/upload', permission: 'tco.upload:execute' },
             // Volltextsuche in Paperless, nur in den Suchbereichen mit eigenem Portalrecht
-            { text: 'Dokumentensuche', icon: 'search', path: '/tco/dokumentsuche', permission: 'tco.dokumentsuche:display', stichworte: 'Paperless Suche Volltext Dokument finden' },
+            { text: 'Dokumentensuche', icon: 'sys-find', path: '/tco/dokumentsuche', permission: 'tco.dokumentsuche:display', stichworte: 'Paperless Suche Volltext Dokument finden' },
           ],
         },
       ],
@@ -703,7 +703,7 @@ const mod: WebModule = {
     { text: 'Zuwendungsbestätigungen', subtitle: 'Spendenbescheinigungen: Einzel, Sammel, Jahreslauf', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display', kpi: kpiZuwendung },
     { text: 'Sponsoren', subtitle: 'Bandenwerbung und Sponsorenverträge: Laufzeit, Kündigungstermin, Abrechnung', icon: 'customer-financial-fact-sheet', path: '/tco/sponsoren', permission: 'tco.sponsoren:display', kpi: kpiSponsoren },
     { text: 'Dokumenten-Upload', subtitle: 'Belege gesammelt nach Paperless', icon: 'upload-to-cloud', path: '/tco/upload', permission: 'tco.upload:execute' },
-    { text: 'Dokumentensuche', subtitle: 'Volltextsuche in Paperless', icon: 'search', path: '/tco/dokumentsuche', permission: 'tco.dokumentsuche:display' },
+    { text: 'Dokumentensuche', subtitle: 'Volltextsuche in Paperless', icon: 'sys-find', path: '/tco/dokumentsuche', permission: 'tco.dokumentsuche:display' },
     { text: 'Dokumenteneingang', subtitle: 'E-Mails und Anhänge nach Regeln ablegen, Prüfliste', icon: 'inbox', path: '/tco/dokumenteneingang', permission: 'tco.eingang:display', kpi: kpiEingang },
   ],
 };
