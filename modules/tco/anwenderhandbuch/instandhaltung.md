@@ -181,6 +181,12 @@ Ansehen und Export braucht *Inventar ansehen …*, alles andere *Inventar pflege
 - **Wer darf:** wie oben.
 - **Danach:** Status und **Ausgeliehen an** zeigen den Stand; der Verlauf bleibt am Gegenstand.
 
+### Verleih an Mitglieder
+
+- **So geht es:** Gegenstand öffnen, Abschnitt **Verleih an Mitglieder**: **für Mitglieder ausleihbar**, **Produkt** (Preis je Ausleihe aus Produkte und Preise, 0 = kostenlos, zeitabhängig), **Standarddauer der Reservierung** (Ballmaschine: 60 Minuten), **Ablageort**, **Verleih sichern**. **QR-Code drucken** erzeugt das Schild zum Aufkleben.
+- **Danach:** Mitglieder reservieren und leihen in der App [Ausleihe](kapitel:tco-ausleihe) selbst aus; die Ausleihe steht hier unter **Ausleihen**. Solche Ausleihen nimmst du in der Ausleihe → Verwaltung zurück, nicht hier.
+- **Defekt zurückgegeben:** Es entsteht eine Schadensmeldung, der Gegenstand ist für den Verleih gesperrt, bis sie erledigt ist (oder **Sperre aufheben**).
+
 ### Aussondern / Wieder aufnehmen
 - **So geht es:** Gegenstand → **Aussondern** → Datum, Grund; **Wieder aufnehmen**.
 - **Wer darf:** wie oben; Aussondern erst, wenn alles zurückgegeben ist.

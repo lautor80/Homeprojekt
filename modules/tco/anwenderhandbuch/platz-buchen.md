@@ -95,6 +95,10 @@ Wurde dein Termin wegen einer Platzsperre abgesagt und ist der Platz früher wie
 
 Für die nächste Saison bewirbst du dich im Reiter **Abo-Bewerbung** um einen festen Termin, solange der Verein die Bewerbung geöffnet hat.
 
+### Ballmaschine dazu reservieren
+
+In **Meine Buchungen** führt **Ballmaschine dazu** zur [Ausleihe](kapitel:tco-ausleihe). Dort wählst du beim Reservieren **Zu meiner Platzbuchung** – Zeit und Dauer werden übernommen.
+
 ## Für Hallenwarte
 
 ![Dialog „Plätze sperren“: Zeitraum, Grund und die Buchungen, die abgesagt werden (Beispiel mit erfundenen Namen)](bilder/platz-buchen-sperren.png)

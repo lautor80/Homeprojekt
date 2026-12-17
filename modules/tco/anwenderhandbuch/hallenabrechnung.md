@@ -128,7 +128,7 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 
 1. Neue Buchungen kommen aus dem Buchungssystem. Das Portal gleicht automatisch ab; das Symbol mit den zwei Pfeilen startet den Abgleich von Hand. **EP3 abgeglichen** (grün) heißt: alles da. Fehlen Buchungen, nennt ein Hinweis sie, und du lädst sie mit **Importieren** (Standard: letzte 18 Monate, oder **Ab Datum nachladen**) oder mit **CSV-Datei** aus einem Export nach.
 2. Ordne die gespielten Buchungen zu – je Person über **Zuordnen zu** oder für alle über **Automatisch zuordnen**.
-3. Ergänze weitere Positionen wie Bälle oder Schlüssel. Gutscheine und Zehnerkarten werden automatisch als Minusposition verrechnet.
+3. Ergänze weitere Positionen wie Bälle oder Schlüssel. Gutscheine und Zehnerkarten werden automatisch als Minusposition verrechnet. Gebühren aus der [Ausleihe](kapitel:tco-ausleihe) (z. B. Ballmaschine) kommen nach der Rückgabe von selbst als Position auf die noch nicht versendete Rechnung des Mitglieds.
 4. Drucke und versende die Rechnung, einzeln oder im **Sammelversand**.
 5. Die Zahlung kommt über den Bankimport der [FI-Belege](kapitel:tco-fi-belege) und setzt die Rechnung auf **Bezahlt** bzw. **Teilbezahlt**.
 

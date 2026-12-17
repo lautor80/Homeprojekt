@@ -1,5 +1,5 @@
 import { achse, DUNKEL, FARBE, GRID, TEXT, beschriftungsSchritt, legende, zeichenBreite } from './diagramm';
-import { useBreite } from './useBreite';
+import { useBreite, useUnterGrenze } from './useBreite';
 
 /** Teil einer gestapelten Säule: Name (Legende), Farbe (Nummer 1…11 der Palette oder CSS-Farbe), Wert je Säule; blass = nur angedeutet */
 export interface SaeulenStapel { name: string; farbe: number | string; werte: number[]; blass?: boolean }
@@ -31,10 +31,11 @@ export function Saeulen({ titel, punkte, achsenText, tooltip, farbe = 1, stapel,
   gewaehlt?: number | null;
 }) {
   const [ref, breite] = useBreite();
+  const schmal = useUnterGrenze(zeichenBreite(breite, 960), 500);
   if (!punkte.length) return null;
   const teile: SaeulenStapel[] = stapel ?? [{ name: titel, farbe, werte: punkte.map((p) => p.wert ?? 0) }];
   const summe = (i: number) => teile.reduce((s, t) => s + Math.max(0, t.werte[i] ?? 0), 0);
-  const W = zeichenBreite(breite, 960), schmal = W < 500;
+  const W = zeichenBreite(breite, 960);
   const L = schmal ? 52 : 64, R = 10, T = 12, B = 30;
   const namen = [...(stapel ? teile.map((t) => t.name) : []), ...(linie ? [linie.name] : [])];
   const leg = namen.length ? legende(namen, L, W - R, 0) : null;

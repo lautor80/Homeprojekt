@@ -22,6 +22,7 @@ Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 | Beschlüsse | Das Beschlussregister über alle Sitzungen und Umläufe. |
 | Aufgaben | Alle Aufgaben in einer Liste, gruppiert nach Thema. Die Spalte **Herkunft** zeigt, woher eine Aufgabe kommt: Sitzung, Thema, Projekt, Checkliste oder ohne Thema. |
 | Themenparkplatz | Themen, die noch auf eine Sitzung warten. |
+| Ideen | Ideen der Mitglieder aus der [Ideenbox](kapitel:tco-ideenbox) – getrennt vom Themenparkplatz: in ein Thema umwandeln, antworten, Stand setzen, ausblenden. |
 | Umlaufbeschlüsse | Online-Abstimmungen zwischen den Sitzungen. |
 | Zuständigkeiten | Ressorts mit zuständiger Person, Vertretung und Betragsgrenze. |
 | Kapazität | Belastung jedes Vorstandsmitglieds je Monat gegen die Zeit, die es hat. |
@@ -228,6 +229,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Reiter **Aufgaben**, Bereich **Nur im Protokoll**: Aufgaben-Symbol an der Zeile oder **Alle offenen als Aufgaben übernehmen**.
 - **Wer darf:** pflegen.
 - **Danach:** Die Zeilen werden vollwertige Aufgaben mit Verlauf, Dateien und Erinnerung. Das Protokoll bleibt unverändert.
+
+## Funktionen im Einzelnen: Ideen
+
+- **So geht es:** Reiter **Ideen**: **In Thema umwandeln**, **Antworten**, **Umgesetzt** bzw. **Abgelehnt** (Begründung Pflicht), **Ausblenden** mit Begründung. Einzelheiten im Kapitel [Ideenbox](kapitel:tco-ideenbox).
+- **Wer darf:** ansehen *Vorstandssitzungen ansehen*, ändern *Vorstandssitzungen pflegen*.
+- **Danach:** Der Einreicher bekommt bei Antwort und Standwechsel einen Push – auch bei anonymen Ideen, ohne dass der Vorstand erfährt, wer es ist.
 
 ## Funktionen im Einzelnen: Themenparkplatz
 

@@ -11,7 +11,8 @@ import { AuswahlBox } from '@core/components/AuswahlBox';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { FieldBox, FormGrid, TextField } from '@core/components/FormFields';
-import { download } from '@core/components/PdfDialog';
+import { download, PdfDialog } from '@core/components/PdfDialog';
+import { VerleihEinstellung } from '../verleih/Ausleihe';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
 import { feld } from '@core/components/Varianten';
@@ -173,6 +174,7 @@ function DetailDialog({ id, daten, onClose }: { id: number; daten: Daten; onClos
   const [geaendert, setGeaendert] = useState(false);
   const [dlg, setDlg] = useState<null | 'aendern' | 'ausgabe' | 'aussondern'>(null);
   const [rueck, setRueck] = useState<Ausleihe | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
   const edit = daten.darf.edit;
   const laden = () => api.get<Detail>(`${I}/${id}`).then(setD).catch((e) => setError((e as Error).message));
   useEffect(() => { laden(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -214,6 +216,8 @@ function DetailDialog({ id, daten, onClose }: { id: number; daten: Daten; onClos
             {d.ausgesondert_am && <Attribute label="Grund der Aussonderung" wide>{d.aussonderung_grund}</Attribute>}
             <Attribute label="Notiz" wide>{d.notiz ? <span style={{ whiteSpace: 'pre-wrap' }}>{d.notiz}</span> : null}</Attribute>
           </Attributes>
+          {/* Verleih an Mitglieder (#810): ausleihbar, Produkt, Standarddauer, Ablageort, QR-Code */}
+          {aktiv && <VerleihEinstellung id={id} edit={edit} onQr={setQr} />}
           <Section title="Ausleihen" count={d.ausleihen.length} flush>
             {!d.ausleihen.length ? <Empty>Noch nie ausgeliehen.</Empty> : (
               <div className="portal-tabrahmen">
@@ -256,6 +260,7 @@ function DetailDialog({ id, daten, onClose }: { id: number; daten: Daten; onClos
     {d && dlg === 'ausgabe' && <AusgabeDialog g={d} onClose={fertig} />}
     {d && dlg === 'aussondern' && <AussondernDialog g={d} onClose={fertig} />}
     {d && rueck && <RueckgabeDialog g={d} ausleihe={rueck} onClose={fertig} />}
+    <PdfDialog url={qr} title="QR-Code Verleih" filename="qr-verleih.pdf" onClose={() => setQr(null)} />
     </>
   );
 }
