@@ -104,6 +104,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** pflegen.
 - **Danach:** Die Sitzung steht im Stand **Geplant** in der Liste und als Veranstaltung im Vereinskalender; die Vorstandsmitglieder sind Teilnehmer.
 
+### Neuwahlen in der Generalversammlung (Blockwahl)
+- **So geht es:** In einer Generalversammlung mit dem Punkt **Neuwahlen** → Bereich **Neuwahlen (Blockwahl)** → **Wahlvorschlag anlegen**. Der Vorschlag enthält je Amt die bisherigen Amtsinhaber aus der Vorstandsgruppe. In der Versammlung passt du Personen und Ämter an (**Amt hinzufügen**, Person suchen, leer = unbesetzt), trägst den **Wahlleiter** ein und klickst **Wahlvorschlag sichern**. Verlangt jemand für ein Amt die Einzelwahl, setze **einzeln wählen**.
+- **Abstimmen:** **Abstimmung vorbereiten** legt am Punkt „Neuwahlen“ einen Beschluss für den ganzen Vorstand (Blockwahl) und je Einzelwahl einen weiteren an. Das Ergebnis trägst du per Handzeichen mit **Ergebnis eintragen** ein – oder lässt über den Beschluss per QR-Code abstimmen. Gewählt ist bei mehr Ja- als Nein-Stimmen; stimmberechtigt sind die Anwesenden.
+- **Annahme:** Je gewählter Person **nimmt die Wahl an** ankreuzen (auch bei schriftlicher Erklärung von Abwesenden).
+- **Übernehmen:** Die Vorschau zeigt, wer neu in den Vorstand kommt, wer ein anderes Amt erhält und wer ausscheidet. **Wahlergebnis übernehmen** trägt das in die Vorstandsgruppe ein (Amt = Rolle) und setzt das Jahr der letzten Wahl in den Einstellungen. **Abstimmung zurücksetzen** löscht die Beschlüsse der Wahl, solange noch nicht übernommen ist.
+- **Wer darf:** wer Vorstandssitzungen pflegen darf; bei freigegebenem Protokoll ist nichts mehr änderbar.
+
 ### Kopfdaten ändern und Online-Teilnahme hinterlegen
 
 - **So geht es:** In der Sitzung **Kopfdaten** (Dialog **Kopfdaten**) oder **Link zur Online-Teilnahme (Teams) hinterlegen**.
