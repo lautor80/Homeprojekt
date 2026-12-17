@@ -14,16 +14,16 @@ Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 
 ## Die Reiter
 
-![Kopf der App mit Kennzahlen und den Reitern von Sitzungen bis Aufgaben](bilder/vorstand-reiter.png)
+![Kopf der App mit Kennzahlen und den Reitern von Sitzungen bis Kapazität](bilder/vorstand-reiter.png)
 
 | Reiter | Inhalt |
 | --- | --- |
 | Sitzungen | Alle Sitzungen mit Suche über Tagesordnung, Text und Beschlüsse. |
-| Beschlüsse | Das Beschlussregister über alle Sitzungen und Umläufe. |
-| Aufgaben | Alle Aufgaben in einer Liste, gruppiert nach Thema. Die Spalte **Herkunft** zeigt, woher eine Aufgabe kommt: Sitzung, Thema, Projekt, Checkliste oder ohne Thema. |
 | Themenparkplatz | Themen, die noch auf eine Sitzung warten. |
-| Ideen | Ideen der Mitglieder aus der [Ideenbox](kapitel:tco-ideenbox) – getrennt vom Themenparkplatz: in ein Thema umwandeln, antworten, Stand setzen, ausblenden. |
 | Umlaufbeschlüsse | Online-Abstimmungen zwischen den Sitzungen. |
+| Aufgaben | Alle Aufgaben in einer Liste, gruppiert nach Thema. Die Spalte **Herkunft** zeigt, woher eine Aufgabe kommt: Sitzung, Thema, Projekt, Checkliste oder ohne Thema. |
+| Beschlüsse | Das Beschlussregister über alle Sitzungen und Umläufe. |
+| Ideen | Ideen der Mitglieder aus der [Ideenbox](kapitel:tco-ideenbox) – getrennt vom Themenparkplatz: in ein Thema umwandeln, antworten, Stand setzen, ausblenden. |
 | Zuständigkeiten | Ressorts mit zuständiger Person, Vertretung und Betragsgrenze. |
 | Kapazität | Belastung jedes Vorstandsmitglieds je Monat gegen die Zeit, die es hat. |
 
@@ -55,7 +55,7 @@ Es gibt nur eine Art von Aufgabe, egal wo du sie anlegst: in der Sitzung am Tage
 
 - In der Sitzung legst du mit **Aufgabe** die Zeile im Protokoll an. Das Portal legt dazu die Aufgabe am Thema des Punkts an. Das Aufgaben-Symbol an der Zeile öffnet sie.
 - Hakst du die Zeile im Protokoll ab, ist auch die Aufgabe erledigt, und umgekehrt. Das geht auch nach der Freigabe des Protokolls.
-- Im Reiter **Aufgaben** schaltest du zwischen **Meine** und **Alle** um. Gruppieren, filtern und sortieren kannst du über die Spaltenköpfe, zum Beispiel nach Herkunft, Ressort oder Fälligkeit. Die Ansicht merkt sich das Portal.
+- Im Reiter **Aufgaben** schaltest du oben über der Tabelle zwischen **Meine** und **Alle** um und blendest mit **nur offene** erledigte Aufgaben aus. Gruppieren, filtern und sortieren kannst du über die Spaltenköpfe, zum Beispiel nach Herkunft, Ressort oder Fälligkeit. Die Ansicht merkt sich das Portal.
 - Unter **Nur im Protokoll** stehen Aufgaben aus älteren oder importierten Protokollen. Mit dem Aufgaben-Symbol oder **Alle offenen als Aufgaben übernehmen** werden sie vollwertige Aufgaben. Das Protokoll selbst ändert sich dabei nicht.
 - Aufgaben mit Verantwortlich „Präsentation“ sind Anweisungen für eine Folie. Sie bleiben reine Protokollzeilen.
 - Im Feld **Aufwand** schätzt du, wie viele Stunden die Aufgabe braucht. Die Zahl fließt in die Kapazität ein. Lässt du das Feld leer, zählt die Aufgabe mit einer Pauschale.
