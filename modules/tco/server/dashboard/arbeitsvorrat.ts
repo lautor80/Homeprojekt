@@ -23,6 +23,8 @@ import type { Db } from '../verein.js';
 import { monatsname } from '../jt/logik.js';
 import { ADRNR_ZU_BENUTZER, HALLENWART } from '../platz/schluessel.js';
 import { aufgaben as ihAufgaben, P_IH } from '../instandhaltung/logik.js';
+import { aufgaben as fundAufgaben } from '../fundsachen/logik.js';
+import { P_FUND } from '../fundsachen/regeln.js';
 import { aufgaben as zaehlerAufgaben, P_ZAEHLER } from '../zaehler/daten.js';
 import { aufgaben as inventarAufgaben, P_INV } from '../inventar/logik.js';
 import { heute } from '../format.js';
@@ -59,6 +61,8 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
 
   // Instandhaltung (#205): jede offene Schadensmeldung sofort und einzeln – Sicherheitsrisiko rot, unbespielbar orange
   if (can(req, P_IH.display)) out.push(...await ihAufgaben(db));
+  // Fundsachen (#808): „Gehört mir“ zu entscheiden, abgelaufene Frist – je Fund
+  if (can(req, P_FUND.edit)) out.push(...await fundAufgaben(db));
   // Spielberichte: eingereichte prüfen, geprüfte nach nuLiga (Sportwart); zurückgegebene (Mannschaftsführer)
   out.push(...await spielberichtAufgaben(db, req));
   // nuLiga-Austritte (Sportwart, 1.1.–15.3.): ausgetretene Mitglieder gesammelt in nuLiga entfernen
