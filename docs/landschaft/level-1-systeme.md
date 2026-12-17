@@ -119,7 +119,7 @@ flowchart LR
 | Jugend | Altersklassen Folgejahr | `/tco/altersklassen` | `tco.altersklassen:display` | Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter |
 | Tennishalle | Hallenabrechnung | `/tco/halle` | `tco.halle:display` | EP3-Buchungen abrechnen |
 | Tennishalle | Hallen-Lastschrift | `/tco/hallen-lastschrift` | `tco.halle:lastschrift` |  |
-| Tennishalle | Hallenauswertung | `/tco/hallenauswertung` | `tco.halle:display` | Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf |
+| Tennishalle | Hallenauswertung | `/tco/hallenauswertung` | `tco.halle:auswertung` | Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf |
 | Tennishalle | Hallenschlüssel | `/tco/hallenschluessel` | `tco.schluessel:display` |  |
 | Tennishalle | Gutscheine | `/tco/gutscheine` | `tco.gutschein:display` | Gutscheine und Zehnerkarten für die Halle ausstellen |
 | Tennishalle | Platzverwaltung | `/tco/platzverwaltung` | `tco.platz:admin` | Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln |
