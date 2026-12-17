@@ -18,7 +18,7 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
+| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Trefferqualität**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
 | Kopf links | Auswahl von **Buchungszeitraum** und **Konto**, Knopf **Go** |
 | Kopf ganz rechts | **Jahresanfang** und **Saldo aktuell** bei Geldkonten, sonst **Summe im Zeitraum** |
 | Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen**, Umschalter **Liste / T-Konten** |
@@ -246,6 +246,15 @@ Für den seltenen Fall, dass Buchungen auf dem falschen Geldkonto gelandet sind 
 4. Klicke auf **… Beleg(e) auf Konto … umkontieren**.
 
 > Das ist die einzige Änderung an gebuchten Belegen ohne Storno und ohne Änderungsbeleg. Betrag, Datum, Text und Gegenkonto bleiben, die Bestände beider Konten ändern sich. Belege in abgeschlossenen Perioden lassen sich nicht markieren.
+
+## Trefferqualität der Vorschläge
+
+**Trefferqualität** zeigt, wie gut die Kontierungsvorschläge des Bankimports treffen. Für jede Quelle eines Vorschlags (z. B. „Hallenrechnung im Verwendungszweck“, „Regel: SumUp-Auszahlung“, „Historie über den Namen“) siehst du, wie oft er unverändert gebucht und wie oft er geändert wurde.
+
+- **Geändert** heißt: anderes Gegenkonto oder andere Hallenrechnung. Geänderte Beträge, etwa die SumUp-Gebühr oder eine Aufteilung, zählen nicht.
+- **Von / Bis** wählt den Zeitraum nach Buchungsdatum. Darunter steht, wie viele Umsätze ohne Vorschlag gebucht wurden.
+- Ein Klick auf eine Quelle zeigt die einzelnen Buchungen mit Vorschlag und tatsächlich gebuchten Konten; **Zurück** führt zur Übersicht.
+- **Auffällig ab Änderungen (%)** und **bei mindestens Vorschlägen** legen fest, wann eine Quelle als „wird oft geändert“ gilt (mit Recht zum Buchen änderbar, **Speichern**). Solche Vorschläge tragen im Bankimport den Hinweis „wird oft geändert (… % von …)“ – hier lohnt sich ein genauer Blick oder eine bessere Regel.
 
 ## Perioden abschließen
 

@@ -22,6 +22,7 @@ import {
 } from './FiDialoge';
 import { BankimportDialog } from './FiBankimport';
 import { PeriodenDialog } from './FiPerioden';
+import { TrefferDialog } from './FiTreffer';
 import { UeberweisungDialog } from './FiUeberweisung';
 import { GeldkontoDialog } from './FiGeldkonto';
 import { TKontenDialog, TKontenSicht } from './FiTKonten';
@@ -137,6 +138,7 @@ export function FiBelege() {
   const [bank, setBank] = useState<false | 'bank' | 'manuell'>(false);
   const [ok, setOk] = useState<string | null>(null);
   const [perioden, setPerioden] = useState(false);
+  const [treffer, setTreffer] = useState(false);
   const [ueberweisung, setUeberweisung] = useState(false);
   const [geldkonto, setGeldkonto] = useState(false);
   /** #3: Datum liegt in einer abgeschlossenen Periode */
@@ -372,6 +374,7 @@ export function FiBelege() {
     {init?.paperless && <Button icon="qr-code" tooltip="Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“: Vorschau und QR-Code zur Überweisung" onClick={() => setUeberweisung(true)}>Überweisung an Einreicher</Button>}
     {can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
     <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>
+    {an('tco.fi.bankimport') && <Button icon="target-group" tooltip="Wie oft die Kontierungsvorschläge des Bankimports übernommen oder geändert wurden" onClick={() => setTreffer(true)}>Trefferqualität</Button>}
     <ChangeHistoryButton objectType="FIBELEG" objectKey={stornoZ?.internenr ?? belege ?? ''} />
   </>;
 
@@ -439,6 +442,7 @@ export function FiBelege() {
       <NotizenDialog zeile={notizZ} onClose={() => setNotizZ(null)} onChanged={neuLaden} />
       <FiProjektDialog zeile={projektZ} projekte={init?.projekte ?? []} onClose={() => setProjektZ(null)} onDone={(t) => { toast(t); neuLaden(); }} />
       <GegenkontoDialog zeile={gkZ} onClose={() => setGkZ(null)} onDone={neuLaden} />
+      <TrefferDialog open={treffer} edit={buchen} onClose={() => setTreffer(false)} />
       <PeriodenDialog open={perioden} jahr={Number(bis.slice(0, 4)) || new Date().getFullYear()} edit={can('tco.fi:periode')}
                       onClose={() => setPerioden(false)}
                       onChanged={(bis2) => setInit((i) => (i ? { ...i, abgeschlossenBis: bis2 } : i))} />

@@ -16,6 +16,7 @@ import {
   belegEntfernen, belegeZuordnen, eigeneFrischeZuordnung, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';
 import { bankAbgleich } from './bank.js';
+import { trefferDetails, trefferLesen, trefferSpeichern } from './treffer.js';
 import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
 import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './perioden.js';
 import { P_BANK, bankSchutz } from '../bankdaten.js';
@@ -79,6 +80,10 @@ const umsatzSchema = z.object({
   rueck: z.object({ laufid: z.string().regex(/^\d+$/), e2e: z.string().max(35) }).nullish(),
   /** IBAN des Zahlungsbeteiligten aus der Bankdatei (#813); maskierte (ohne Bankdaten-Recht) werden nicht gespeichert */
   zahlerIban: z.string().max(40).nullish(),
+  /** Bankimport: ursprünglicher Kontierungsvorschlag (Quelle, Gegenkonten, Rechnungen) für die Trefferqualität (#815) */
+  vorschlag: z.object({
+    quelle: z.string().max(40).nullable(), konten: z.array(z.string().max(20)).max(50), rechnungen: z.array(z.string().max(20)).max(50),
+  }).nullish(),
 });
 
 export async function fiRoutes(app: FastifyInstance) {
@@ -111,6 +116,23 @@ export async function fiRoutes(app: FastifyInstance) {
   app.post('/fi/perioden/oeffnen', { preHandler: requireAuth(P_FI.periode) }, async (req) => {
     const p = periode.extend({ grund: z.string().trim().min(1, 'Bitte einen Grund angeben').max(200) }).parse(req.body);
     return { text: await change(req, (tx) => oeffnen(tx, p.jahr, p.monat), { action: 'PERIODE_OEFFNEN', reason: p.grund }) };
+  });
+
+  // ---------------------------------------------------------------- Trefferqualität der Kontierungsvorschläge (#815)
+  const zeitraum = z.object({ von: datum, bis: datum });
+  app.get('/fi/treffer', { preHandler: requireAuth(P_FI.display) }, async (req) => {
+    const q = zeitraum.parse(req.query);
+    return trefferLesen(DB, q.von, q.bis);
+  });
+  app.get('/fi/treffer/details', { preHandler: requireAuth(P_FI.display) }, async (req) => {
+    const q = zeitraum.extend({ quelle: z.string().max(40) }).parse(req.query);
+    return { zeilen: await trefferDetails(DB, q.quelle, q.von, q.bis) };
+  });
+  app.put('/fi/treffer/cfg', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const c = z.object({ schwelle: z.coerce.number().int().min(1).max(100), mindest: z.coerce.number().int().min(1).max(1000) }).parse(req.body);
+    await change(req, (tx) => tx`update tco.fi_treffer_cfg set schwelle = ${c.schwelle}, mindest = ${c.mindest},
+                                  geaendert_am = now(), geaendert_von = ${benutzer(req)} where id = 1`, { action: 'FI_TREFFER_CFG' });
+    return { text: `Gespeichert: auffällig ab ${c.schwelle} % Änderungen bei mindestens ${c.mindest} Vorschlägen.` };
   });
 
   app.get('/fi/buchungen', { preHandler: requireAuth(P_FI.display) }, async (req) => {
@@ -320,8 +342,20 @@ export async function fiRoutes(app: FastifyInstance) {
       rueck: modus === 'bank' ? u.rueck : null,
       zahlerIban: modus === 'bank' ? u.zahlerIban ?? null : null,
     }));
+    // Reihenfolge der Ergebnisse wie in umsaetzeBuchen (stabil nach Datum sortiert) – für die Trefferqualität
+    // Vergleich mit den erfassten Positionen (vor der Aufteilung durch das Buchen bzw. die Positionen eines Laufs)
+    const reihenfolge = [...umsaetze].map((u, i) => ({
+      u, v: b.umsaetze[i].vorschlag ?? null,
+      gebucht: { konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
+    })).sort((a, c) => a.u.datum.localeCompare(c.u.datum));
     const erg = await change(req, async (tx) => {
       const r = await umsaetzeBuchen(tx, umsaetze, benutzer(req));
+      if (modus === 'bank') {
+        await trefferSpeichern(tx, r.map((g, i) => {
+          const { u, v, gebucht } = reihenfolge[i];
+          return { internenr: g.internenr, konto: b.konto, datum: u.datum, quelle: v?.quelle ?? null, vorschlag: v, gebucht };
+        }), benutzer(req));
+      }
       if (b.iban) {
         await tx`insert into tco.fibankiban (konto, iban) values (${b.konto}, ${b.iban.replace(/\s/g, '').toUpperCase()})
                  on conflict (konto) do nothing`;
