@@ -1,6 +1,8 @@
 import { TCO } from '../util';
 
 export const DS = `${TCO}/dokumentsuche`;
+/** Recht „In Paperless suchen“ (P_DS.display im Server) */
+export const P_DS_SUCHEN = 'tco.dokumentsuche:display';
 /** wie MIN_ZEICHEN und die Wartezeit in dokumentsuche/logik.ts bzw. der Oberfläche */
 export const MIN_ZEICHEN = 3;
 export const WARTEN_MS = 400;

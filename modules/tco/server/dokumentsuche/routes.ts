@@ -6,7 +6,7 @@ import { corePermissions } from '../../../../server/src/permissions.js';
 import { activeModules } from '../../../../server/src/modules.js';
 import { DB, plAktiv, vereinLesen } from '../verein.js';
 import {
-  bereicheLesen, dokumentPruefen, MIN_ZEICHEN, P_DS, sichtbareBereiche, suchen, suchZugang, suchZwischenspeicherLeeren, ZEITLIMIT_MS,
+  bereicheLesen, dokumentPruefen, P_DS, sichtbareBereiche, sicherSuchen, suchen, suchZugang, suchZwischenspeicherLeeren, zuKurz,
 } from './logik.js';
 
 export { P_DS } from './logik.js';
@@ -29,14 +29,8 @@ export async function dokumentsucheRoutes(app: FastifyInstance) {
     if (!plAktiv(v)) return { treffer: [], hinweis: 'Paperless ist nicht eingerichtet (Administration → Schnittstellen).' };
     const sichtbar = await sichtbarFuer(req);
     if (sichtbar && !sichtbar.length) return { treffer: [], hinweis: 'Für dich ist noch kein Suchbereich freigegeben. Der Administrator legt die Bereiche in der Dokumentensuche fest.' };
-    if (q.trim().length < MIN_ZEICHEN && !/^\d{1,8}$/.test(q.trim())) return { treffer: [], hinweis: null };
-    try {
-      return { treffer: await suchen(suchZugang(v), sichtbar, q), hinweis: null };
-    } catch (e) {
-      req.log.warn({ err: e }, 'Dokumentensuche: Paperless antwortet nicht');
-      const zeit = /timeout|abort/i.test((e as Error).message);
-      return { treffer: [], hinweis: zeit ? `Paperless hat nicht innerhalb von ${ZEITLIMIT_MS / 1000} Sekunden geantwortet. Bitte gleich noch einmal versuchen.` : (e as Error).message };
-    }
+    if (zuKurz(q)) return { treffer: [], hinweis: null };
+    return sicherSuchen(() => suchen(suchZugang(v), sichtbar, q), req.log);
   });
 
   /**

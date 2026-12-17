@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 180
 apps: /tco/instandhaltung, /tco/inventar
 fuer: Platzwart, Vorstand
-stand: 2026-12-15
+stand: 2026-12-17
 ---
 In der **Instandhaltung** bearbeitest du die Schäden, die Mitglieder melden – vom Sichten über die Reparatur bis zum Abschluss mit Kosten und Formular. Im **Inventar** führst du die Gegenstände des Vereins mit Standort, Wert, Prüftermin und Ausleihen.
 
@@ -42,7 +42,7 @@ Ein Klick öffnet die Meldung.
 2. Setze **Status**, **Priorität** und **Zuständig**. Ablehnen braucht einen Grund, ein Duplikat **Duplikat von** (die ursprüngliche Meldung).
 3. Trage **Geplantes Enddatum** ein und schreib Kommentare – wahlweise sieht sie auch der Melder.
 4. **Platzbuchung**: Ist ein Platz unbespielbar, **Platz sperren (bis auf Weiteres)**; nach der Reparatur **Sperre aufheben**.
-5. **Paperless-Dokumente**: Angebote und Rechnungen mit **Dokumente verknüpfen …** zuordnen (suchen oder **Per ID hinzufügen**).
+5. **Paperless-Dokumente**: Angebote und Rechnungen mit **Dokumente verknüpfen …** zuordnen. Die Suche läuft beim Tippen im ganzen Text (ab 3 Zeichen, die Paperless-Nummer schon ab einer Ziffer); ohne Suchbegriff stehen die neuesten Dokumente da.
 6. Zum Abschluss: **Erledigung / Grund (geht an den Melder)**, **Tatsächliches Enddatum**, **Istkosten (€)** und **Foto nach der Reparatur hinzufügen**. **Sichern**.
 7. **Formular …** (unten links): Anlass wählen (Meldung, Abschluss), **Drucken / Vorschau** oder **In Paperless ablegen**.
 
@@ -121,7 +121,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Die Zeit ist für den Buchenden reserviert. Er bekommt eine Nachricht und nimmt in „Platz buchen“ an oder lehnt ab. Das Angebot gilt einstellbar lange (Standard 24 Stunden), höchstens bis 4 Stunden vor Beginn – danach ist die Zeit wieder frei. Training und Medenspiel nimmst du hier mit ✓ bzw. ✗ an oder ab. Fristen: Einstellungen → Instandhaltung.
 
 ### Dokumente verknüpfen / lösen
-- **So geht es:** **Dokumente verknüpfen …** → **Suchen** oder **Per ID hinzufügen** → anhaken → **Verknüpfen**; Symbol **Verknüpfung lösen**.
+- **So geht es:** **Dokumente verknüpfen …** → Suchbegriff oder Paperless-Nummer tippen (Treffer mit markierter Fundstelle, Titel anklicken zeigt das Dokument) → anhaken → Art wählen → **Verknüpfen**; Symbol **Verknüpfung lösen**. Gefunden werden nur Dokumente der Instandhaltung und FI-Belege, wie in der [Dokumentensuche](kapitel:tco-dokumentensuche).
 - **Wer darf:** wie oben.
 - **Danach:** Angebote und Rechnungen aus Paperless hängen an der Meldung; in Paperless ändert sich nichts.
 

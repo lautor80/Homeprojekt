@@ -7,6 +7,7 @@ import { portalUrl } from '../../../../server/src/kennwort.js';
 import { mailVerfuegbar } from '../../../../server/src/lib/mail.js';
 import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { DB, liste, paperless, vereinLesen, type Verein } from '../verein.js';
+import { sicherSuchen, volltextSuchen, zuKurz } from '../dokumentsuche/logik.js';
 import { mailSenden } from '../kommunikation.js';
 import { P_VS } from '../vorstand/logik.js';
 import { heute } from '../format.js';
@@ -377,26 +378,48 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
   });
 
   // ------------------------------------------------------------------ Paperless-Dokumente (Auswahldialog, per ID, Anzeige)
-  /** Suche für den Auswahldialog: erste Treffer je Dokumenttyp/Speicherpfad der Instandhaltung und der FI-Belege */
+  /**
+   * Suche für den Auswahldialog: Dokumenttypen/Speicherpfade der Instandhaltung und der FI-Belege. Ohne Begriff die neuesten
+   * Dokumente; mit Begriff Livesuche im Volltext wie die Dokumentensuche (ab 3 Zeichen, Nummer ab 1 Ziffer, Fundstelle,
+   * Zeitlimit, Zwischenspeicher) – nur der Bereich ist hier der der Instandhaltung, nicht die Suchbereiche des Benutzers.
+   */
   app.get('/instandhaltung/paperless/suche', schreiben, async (req) => {
     const { q } = z.object({ q: txt(100).default('') }).parse(req.query);
     const v = await vereinLesen();
-    const { pl, typen, pfade } = await bereich(v, await einstellungenLesen(DB));
-    const basis: Record<string, string> = { ordering: '-created', ...(q ? { title_content: q } : {}) };
-    const treffer = new Map<number, Record<string, any>>();
-    if (typen.length) for (const d of await pl.dokumenteErsteSeite({ ...basis, document_type__id__in: typen.join(',') })) treffer.set(Number(d.id), d);
-    if (pfade.length) for (const d of await pl.dokumenteErsteSeite({ ...basis, storage_path__id__in: pfade.join(',') })) treffer.set(Number(d.id), d);
-    const out = [];
-    for (const d of treffer.values()) {
-      out.push({ id: Number(d.id), titel: String(d.title ?? ''), korrespondent: await pl.korrespondentName(d.correspondent), datum: String(d.created_date ?? d.created ?? '').slice(0, 10) || null });
+    const cfg = await einstellungenLesen(DB);
+    const { pl, typen, pfade } = await bereich(v, cfg);
+    const filter: Record<string, string>[] = [...(typen.length ? [{ document_type__id__in: typen.join(',') }] : []), ...(pfade.length ? [{ storage_path__id__in: pfade.join(',') }] : [])];
+    if (!filter.length) return { treffer: [], hinweis: 'In den Stammdaten der Instandhaltung sind keine Dokumenttypen oder Speicherpfade für Paperless eingetragen.' };
+    if (!q.trim()) {
+      const treffer = new Map<number, Record<string, any>>();
+      for (const f of filter) for (const d of await pl.dokumenteErsteSeite({ ...f, ordering: '-created' }, 30)) treffer.set(Number(d.id), d);
+      const out = [];
+      for (const d of treffer.values()) {
+        out.push({ id: Number(d.id), titel: String(d.title ?? ''), korrespondent: await pl.korrespondentName(d.correspondent), typ: '', pfad: '',
+          datum: String(d.created_date ?? d.created ?? '').slice(0, 10) || null, auszug: [], bereich: '' });
+      }
+      return { treffer: out.sort((a, b) => (b.datum ?? '').localeCompare(a.datum ?? '') || b.id - a.id).slice(0, 30), hinweis: null };
     }
-    return out.sort((a, b) => (b.datum ?? '').localeCompare(a.datum ?? '') || b.id - a.id).slice(0, 80);
+    if (zuKurz(q)) return { treffer: [], hinweis: null };
+    return sicherSuchen(() => volltextSuchen(pl, filter, q, {
+      key: `ih:${typen.join(',')}:${pfade.join(',')}`,
+      bereich: async (d) => { try { await dokumentImBereich(v, cfg, Number(d.id)); return ''; } catch { return undefined; } },
+    }), req.log);
   });
 
   /** Ein Dokument per Paperless-ID prüfen (für den Dialog) */
   app.get('/instandhaltung/paperless/:id', schreiben, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive().max(99_999_999) }).parse(req.params);
     return dokumentImBereich(await vereinLesen(), await einstellungenLesen(DB), id);
+  });
+
+  /** Vorschau eines Dokuments im Bereich der Instandhaltung (Auswahldialog: vor dem Verknüpfen ansehen) */
+  app.get('/instandhaltung/paperless/:id/vorschau', schreiben, async (req, reply) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive().max(99_999_999) }).parse(req.params);
+    const v = await vereinLesen();
+    await dokumentImBereich(v, await einstellungenLesen(DB), id);
+    const d = await paperless(v).vorschau(id);
+    return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
   });
 
   /** mehrere Dokumente mit der Meldung verknüpfen (Auswahldialog oder Paperless-ID) */
