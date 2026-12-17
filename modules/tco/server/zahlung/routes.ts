@@ -11,7 +11,7 @@ import { P_PLATZ } from '../platz/routes.js';
 import { P_KAL } from '../kalender/routes.js';
 import { P_GS } from '../gutschein/routes.js';
 import { addTage, heute } from '../format.js';
-import { ANBIETER_TEXT, PAYPAL_LIVE, VERBINDUNG, adapter, type Anbieter } from './anbieter.js';
+import { ANBIETER_TEXT, PAYPAL_LIVE, VERBINDUNG, adapter, sumupTransaktionen, type Anbieter } from './anbieter.js';
 import {
   ANBIETER, angebot, ausgabe, cfgLesen, cfgSichern, klaerenVermerken, liste, meineLesen, pruefen, starten, zeileLesen, zugangDa, type Cfg,
 } from './logik.js';
@@ -27,7 +27,8 @@ import { vorkasseBestaetigen, vorkassenListe } from '../platz/vorkasse.js';
  *  - Öffentlich: GET /zahlung/zurueck/:token (Rücksprung vom Anbieter → Stand abfragen → Ergebnisseite /zahlung-ergebnis),
  *    GET /zahlung/ergebnis/:token (Stand für die Ergebnisseite, ohne persönliche Daten), POST /zahlung/webhook/sumup|paypal
  *    (nur Anstoß zur Abfrage beim Anbieter – der Inhalt zählt nicht).
- *  - Verwaltung (tco.onlinezahlung:display/admin): Übersicht, Stand jetzt prüfen, Klärung vermerken, Einstellungen.
+ *  - Verwaltung (tco.onlinezahlung:display/admin): Übersicht, Stand jetzt prüfen, Klärung vermerken, Einstellungen,
+ *    GET /zahlung/sumup/transaktionen (alle Zahlungen des SumUp-Kontos live beim Anbieter, mit Zuordnung zu Online-Zahlungen des Portals).
  */
 export const P_OZ = { display: 'tco.onlinezahlung:display', admin: 'tco.onlinezahlung:admin' };
 const RECHT_ZIEL: Record<Ziel, string> = { RECHNUNG: P_PLATZ.buchen, VERANSTALTUNG: P_KAL.anmelden, GUTSCHEIN: P_GS.einloesen, BUCHUNG: P_PLATZ.buchen };
@@ -126,6 +127,29 @@ export async function zahlungRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
     const a = ausgabe(await pruefen(id));
     return { zahlung: a, text: `${a.referenz}: ${a.status_text}${a.ergebnis ? ` – ${a.ergebnis}` : ''}${a.klaerung ? ` – zu klären: ${a.klaerung}` : ''}` };
+  });
+  /** Alle Transaktionen des SumUp-Kontos (auch Kartenterminal, Zahlungslinks) im Zeitraum – live abgefragt, nichts wird gespeichert */
+  app.get('/zahlung/sumup/transaktionen', lesen, async (req) => {
+    const q = z.object({ von: datum.optional(), bis: datum.optional() }).parse(req.query);
+    const bis = q.bis ?? heute(), von = q.von ?? addTage(bis, -90);
+    if (von > bis) throw new BusinessError('„Von“ liegt nach „Bis“.');
+    if (addTage(von, 366) < bis) throw new BusinessError('Bitte höchstens ein Jahr auf einmal abrufen.');
+    // Zeitraum großzügig beim Anbieter abfragen (UTC), dann nach Kalendertag in Deutschland filtern
+    const r = await sumupTransaktionen(await verbindungLesen(VERBINDUNG.SUMUP), { von: `${addTage(von, -1)}T00:00:00Z`, bis: `${addTage(bis, 1)}T23:59:59Z` });
+    const tag = (ts: string | null) => (ts ? new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) : null);
+    const liste = r.transaktionen.filter((t) => { const d = tag(t.zeitpunkt); return !d || (d >= von && d <= bis); });
+    const codes = liste.map((t) => t.code).filter((c): c is string => !!c);
+    const portal = codes.length
+      ? await DB`select referenz, ziel, bezug, ergebnis, transaktion from tco.oz_zahlungen where anbieter = 'SUMUP' and transaktion = any(${codes}::text[])`
+      : [];
+    const zuordnung = new Map(portal.map((p) => [p.transaktion as string, p]));
+    const transaktionen = liste.map((t) => {
+      const p = t.code ? zuordnung.get(t.code) : undefined;
+      return { ...t, portal: p ? { referenz: p.referenz as string, text: (p.ergebnis as string | null) ?? `${ZIEL_TEXT[p.ziel as Ziel] ?? p.ziel}${p.bezug ? ` ${p.bezug}` : ''}` } : null };
+    });
+    const ok = transaktionen.filter((t) => t.status === 'SUCCESSFUL');
+    const summe = (art: string) => Math.round(ok.filter((t) => t.art === art).reduce((s, t) => s + t.betrag, 0) * 100) / 100;
+    return { von, bis, haendler: r.haendler, mehr: r.mehr, transaktionen, summen: { zahlungen: summe('PAYMENT'), erstattungen: summe('REFUND'), rueckbuchungen: summe('CHARGE_BACK') } };
   });
   // Vorkasse für Hallenbuchungen (platz/vorkasse.ts): Übersicht und Zahlungseingang von Hand bestätigen (z. B. bar bezahlt)
   app.get('/zahlung/vorkasse', lesen, async (req) => ({ liste: await vorkassenListe(DB), admin: can(req, P_OZ.admin) }));

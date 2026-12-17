@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, CheckBox, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { Button, CheckBox, DatePicker, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FieldBox, FormGrid, TextField } from '@core/components/FormFields';
 import { Empty, Section } from '@core/components/Section';
@@ -14,7 +14,8 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 /**
  * Kapitel „Online-Zahlung“ (Administration → Einstellungen → TC Oberthal): SumUp und PayPal ein- und ausschalten, je Anbieter
  * das Verrechnungskonto (FI), wofür online bezahlt werden kann, Grenzen für Gutscheine. Die Zugangsdaten stehen unter
- * Administration → Schnittstellen → Online-Zahlung. Darunter die Übersicht aller Zahlversuche mit Klärungsfällen.
+ * Administration → Schnittstellen → Online-Zahlung. Darunter die Übersicht aller Zahlversuche mit Klärungsfällen und auf Knopfdruck
+ * alle Transaktionen des SumUp-Kontos (live beim Anbieter abgefragt, auch Kartenterminal und Zahlungslinks).
  */
 interface Cfg {
   sumup_aktiv: boolean; paypal_aktiv: boolean; konto_sumup: string | null; konto_paypal: string | null;
@@ -39,6 +40,17 @@ interface Zahlung {
   status: string; status_text: string; angelegt_am: string; bezahlt_am: string | null; internenr: string | null; ergebnis: string | null;
   klaerung: string | null; geklaert: boolean; fehler: string | null; transaktion: string | null;
 }
+/** Transaktion aus der Historie des SumUp-Kontos */
+interface SuTx {
+  id: string; code: string | null; zeitpunkt: string | null; betrag: number; waehrung: string; status: string; status_text: string;
+  art: string; art_text: string; weg_text: string; karte: string | null; benutzer: string | null; beschreibung: string | null;
+  portal: { referenz: string; text: string } | null;
+}
+interface SuListe { von: string; bis: string; haendler: string; mehr: boolean; transaktionen: SuTx[]; summen: { zahlungen: number; erstattungen: number; rueckbuchungen: number } }
+const SU_STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = { SUCCESSFUL: 'Positive', FAILED: 'Negative', CANCELLED: 'None', PENDING: 'Information' };
+const isoTag = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+const zeitpunktText = (ts: string | null) => (ts ? new Date(ts).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }) : '–');
+
 const STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
   NEU: 'None', OFFEN: 'Information', BEZAHLT: 'Positive', FEHLGESCHLAGEN: 'Negative', ABGELAUFEN: 'None', ABGEBROCHEN: 'None',
 };
@@ -52,6 +64,9 @@ export function OnlineZahlungKapitel() {
   const [vorkassen, setVorkassen] = useState<Vorkasse[] | null>(null);
   const [bestaetigen, setBestaetigen] = useState<Vorkasse | null>(null);
   const [filter, setFilter] = useState('');
+  const [su, setSu] = useState<SuListe | null>(null);
+  const [suZeit, setSuZeit] = useState(() => ({ von: isoTag(new Date(Date.now() - 90 * 86_400_000)), bis: isoTag(new Date()) }));
+  const [suBusy, setSuBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,6 +88,10 @@ export function OnlineZahlungKapitel() {
     setS(r); setC(r.cfg);
     return r;
   });
+  const sumupAbrufen = async () => {
+    setSuBusy(true); setError(null);
+    try { setSu(await api.get<SuListe>(`${OZ}/sumup/transaktionen?von=${suZeit.von}&bis=${suZeit.bis}`)); } catch (e) { setError((e as Error).message); } finally { setSuBusy(false); }
+  };
   const klaeren = (liste?.zahlungen ?? []).filter((z) => z.klaerung && !z.geklaert);
 
   return (
@@ -229,6 +248,44 @@ export function OnlineZahlungKapitel() {
               </tbody>
             </table>
           </div>
+        )}
+      </Section>
+      <Section title="Alle Zahlungen bei SumUp" count={su ? su.transaktionen.length : undefined} flush>
+        <div className="hh-leiste" style={{ alignItems: 'flex-end', padding: '0 1rem' }}>
+          <label className="hh-feld"><span>Von</span><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={suZeit.von} onChange={(e) => setSuZeit({ ...suZeit, von: e.detail.value })} /></label>
+          <label className="hh-feld"><span>Bis</span><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={suZeit.bis} onChange={(e) => setSuZeit({ ...suZeit, bis: e.detail.value })} /></label>
+          <Button design="Emphasized" icon="download-from-cloud" disabled={suBusy} onClick={sumupAbrufen}>{suBusy ? 'Wird abgerufen …' : 'Von SumUp abrufen'}</Button>
+        </div>
+        <Text className="portal-muted portal-small" style={{ display: 'block', padding: '0.25rem 1rem 0.5rem' }}>
+          Alle Transaktionen des SumUp-Kontos – auch Kartenterminal und Zahlungslinks, nicht nur „Jetzt bezahlen“ im Portal. Die Liste wird bei jedem Abruf
+          live bei SumUp abgefragt und nicht gespeichert; höchstens ein Jahr auf einmal. Zahlungen aus dem Portal zeigen ihre Referenz.
+        </Text>
+        {su && su.mehr && <MessageStrip design="Critical" hideCloseButton style={{ margin: '0 1rem 0.5rem' }}>Es gibt mehr Transaktionen, als auf einmal abgerufen werden – bitte den Zeitraum verkleinern.</MessageStrip>}
+        {!su ? <Empty>Noch nicht abgerufen.</Empty> : su.transaktionen.length === 0 ? <Empty>Keine Transaktion bei SumUp in diesem Zeitraum (Händler {su.haendler}).</Empty> : (
+          <>
+            <Text className="portal-small" style={{ display: 'block', padding: '0 1rem 0.5rem' }}>
+              Händler {su.haendler} · erfolgreich eingenommen <b>{eur(su.summen.zahlungen)}</b>
+              {su.summen.erstattungen ? <> · erstattet {eur(su.summen.erstattungen)}</> : null}
+              {su.summen.rueckbuchungen ? <> · Rückbuchungen {eur(su.summen.rueckbuchungen)}</> : null}
+            </Text>
+            <div className="hh-roll">
+              <table className="hh-tab">
+                <thead><tr><th>Zeitpunkt</th><th>Art</th><th className="z">Betrag</th><th>Stand</th><th>Transaktion</th><th>Im Portal</th></tr></thead>
+                <tbody>
+                  {su.transaktionen.map((t) => (
+                    <tr key={t.id || t.code || `${t.zeitpunkt}-${t.betrag}`}>
+                      <td>{zeitpunktText(t.zeitpunkt)}</td>
+                      <td className="name">{t.art_text}<small>{[t.weg_text, t.karte, t.beschreibung].filter(Boolean).join(' · ')}</small></td>
+                      <td className="z">{t.art === 'PAYMENT' ? '' : '−'}{eur(t.betrag)}{t.waehrung !== 'EUR' ? ` ${t.waehrung}` : ''}</td>
+                      <td><ObjectStatus state={SU_STATE[t.status] ?? 'None'}>{t.status_text}</ObjectStatus></td>
+                      <td className="name">{t.code ?? '–'}{t.benutzer && <small>{t.benutzer}</small>}</td>
+                      <td className="name">{t.portal ? <><b>{t.portal.referenz}</b><small>{t.portal.text}</small></> : <span className="portal-muted">–</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Section>
       {!admin && <Text className="portal-muted portal-small">Einstellungen pflegt, wer „Online-Zahlung einrichten“ darf.</Text>}
