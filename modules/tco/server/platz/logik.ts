@@ -17,6 +17,8 @@ import { mitgliedBenutzerVerknuepfen } from './registrierung.js';
  * die mit EP3-Nummern nicht kollidiert. Kostenfreie Plätze werden mit ASSIGNED = 'X' (ohne Rechnung) angelegt.
  */
 
+import { vorkassenLesen, vorkasseStorniert, type VorkasseInfo } from './vorkasse.js';
+
 export const QUELLE = 'PORTAL';
 export const ARTEN = { HALLE: 'Halle', FREI: 'Freiplatz' } as const;
 
@@ -466,8 +468,8 @@ export async function einzelAnlegen(tx: Db, ich: Ich, e: BuchungEingabe): Promis
   return { bid, text: `${s.platz.name} am ${beschreibung(s)} gebucht${zusatz}.` };
 }
 
-/** eigene Portal-Einzelbuchung lesen und Änderbarkeit prüfen */
-async function eigeneEinzel(tx: Db, ich: Ich, bid: string) {
+/** eigene Portal-Einzelbuchung lesen und Änderbarkeit prüfen; storno: eine per Vorkasse bezahlte (schon abgerechnete) Buchung darf storniert werden */
+async function eigeneEinzel(tx: Db, ich: Ich, bid: string, storno = false) {
   const [b] = await tx`select bid, datum::text, to_char(time_start, 'HH24:MI') as von, to_char(time_ende, 'HH24:MI') as bis, status, platz,
                               coalesce(assigned, '') as assigned, spieler
                          from tco.bookings where bid = ${bid} and benutzer_id = ${ich.benutzerId} and quelle = ${QUELLE}`;
@@ -475,7 +477,9 @@ async function eigeneEinzel(tx: Db, ich: Ich, bid: string) {
   if (!b) throw new BusinessError('Buchung nicht gefunden.', 404);
   if (b.status === '3') throw new BusinessError('Abos werden über die Platzverwaltung geändert.');
   if (b.status !== '1') throw new BusinessError('Die Buchung ist bereits storniert.');
-  if (b.assigned === 'Y') throw new BusinessError('Die Buchung ist bereits abgerechnet.');
+  if (b.assigned === 'Y' && !(storno && (await tx`select 1 from tco.platz_vorkasse where bid = ${bid} and status = 'BEZAHLT'`).length)) {
+    throw new BusinessError('Die Buchung ist bereits abgerechnet.');
+  }
   const platz = (await plaetzeLesen(tx)).find((p) => p.name === b.platz);
   const frist = (platz?.storno_frist ?? 0) * 60;
   if (minutenBis(b.datum, minuten(b.von)) < frist) {
@@ -500,9 +504,11 @@ export async function einzelAendern(tx: Db, ich: Ich, bid: string, e: BuchungEin
 }
 
 export async function einzelStornieren(tx: Db, ich: Ich, bid: string): Promise<string> {
-  const b = await eigeneEinzel(tx, ich, bid);
+  const b = await eigeneEinzel(tx, ich, bid, true);
   await tx`update tco.bookings set status = '2', geaendert = ${jetzt().datum} where bid = ${bid} and datum = ${b.datum}`;
-  return `Buchung am ${dat(b.datum)} von ${b.von} bis ${b.bis} Uhr storniert.`;
+  // Vorkasse (#558): offen → erledigt; bezahlt → Klärungsfall für den Kassenwart (erstatten)
+  const zusatz = await vorkasseStorniert(tx, bid, ich.name);
+  return `Buchung am ${dat(b.datum)} von ${b.von} bis ${b.bis} Uhr storniert.${zusatz}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -570,6 +576,8 @@ export async function tagLesen(db: Db, datum: string, sicht: Ich | 'admin', sitz
 export interface MeineEinzel {
   bid: string; datum: string; von: string; bis: string; platz: string; platz_id: number | null; art: string; status: string;
   preis: Preis; aenderbar: boolean; aenderbar_bis: string | null; quelle: string; text: string | null; abgerechnet: boolean;
+  /** Vorkasse (#558): Zahlung offen bis …, bezahlt, bestätigt, verfallen – null ohne Vorkasse */
+  vorkasse: VorkasseInfo | null;
 }
 export interface MeinAbo {
   bid: string; platz: string; wochentag: string; von: string; bis: string; erster: string; letzter: string;
@@ -607,6 +615,7 @@ export async function meineLesen(db: Db, ich: Ich, zeitraum: 'kommend' | 'vergan
        and b.datum between ${addTage(j.datum, -400)} and ${addTage(j.datum, 400)}
      order by b.datum, b.time_start`;
   const preise = await preiseLesen(db);
+  const vorkassen = await vorkassenLesen(db, rows.filter((r) => r.status !== '3').map((r) => r.bid as string));
   const istKommend = (r: Record<string, unknown>) => minutenBis(String(r.datum), minuten(String(r.bis)), j) > 0;
 
   const einzel: MeineEinzel[] = [];
@@ -623,14 +632,16 @@ export async function meineLesen(db: Db, ich: Ich, zeitraum: 'kommend' | 'vergan
     const p = zuPlatz(r.platz);
     const von = minuten(r.von);
     const frist = (p?.storno_frist ?? 0) * 60;
-    const aenderbar = r.status === '1' && r.quelle === QUELLE && r.assigned !== 'Y' && minutenBis(r.datum, von, j) >= frist;
+    const vk = vorkassen.get(r.bid) ?? null;
+    // per Vorkasse bezahlt (schon abgerechnet): nur noch stornierbar (Erstattung durch den Verein)
+    const aenderbar = r.status === '1' && r.quelle === QUELLE && (r.assigned !== 'Y' || vk?.status === 'BEZAHLT') && minutenBis(r.datum, von, j) >= frist;
     const fristEnde = new Date(Date.parse(`${r.datum}T00:00:00Z`) + (von - frist) * 60_000);
     einzel.push({
       bid: r.bid, datum: r.datum, von: r.von, bis: r.bis, platz: r.platz ?? '–', platz_id: p?.id ?? null,
       art: p ? ARTEN[p.art] : '', status: r.status,
       preis: r.status === '2' ? { betrag: 0, kostenfrei: false, fehler: null, text: 'storniert', teile: [] } : preisVon(p, r.datum, von, minuten(r.bis), '1', preise),
       aenderbar, aenderbar_bis: aenderbar && frist ? `${dat(fristEnde.toISOString().slice(0, 10))} ${fristEnde.toISOString().slice(11, 16)} Uhr` : null,
-      quelle: r.quelle === QUELLE ? 'Portal' : 'EP3', text: r.text, abgerechnet: r.assigned === 'Y',
+      quelle: r.quelle === QUELLE ? 'Portal' : 'EP3', text: r.text, abgerechnet: r.assigned === 'Y', vorkasse: vk,
     });
   }
   if (zeitraum === 'vergangen') einzel.reverse();

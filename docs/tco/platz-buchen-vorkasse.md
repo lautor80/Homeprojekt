@@ -1,0 +1,47 @@
+# Platz buchen: Vorkasse für Erstkunden (Issue #558)
+
+fertig (Einstellung **Administration → Einstellungen → Finanzen → Online-Zahlung → Vorkasse für Hallenbuchungen**; Migration `212_platz_vorkasse.sql`,
+Code `modules/tco/server/platz/vorkasse.ts`, Ziel `BUCHUNG` in `modules/tco/server/zahlung`; Änderungsbelege unter *PLATZ_VORKASSE*; baut auf der
+[Online-Zahlung](online-zahlung.md) auf).
+
+**Wofür:** Neue Hallennutzer ohne Mitgliedschaft sollen eine Hallenstunde erst verbindlich bekommen, wenn sie bezahlt ist – per SumUp (bzw. PayPal)
+oder nachdem der Kassenwart den Zahlungseingang bestätigt hat.
+
+## Annahmen (17.12.2026, von Torsten nicht anders entschieden)
+
+| Frage | Annahme |
+| --- | --- |
+| Wer ist Erstkunde? | Hallennutzer **ohne Mitgliedschaft** (Benutzer ohne Zuordnung zu `tco.mitglieder`), der noch **keine bezahlte Hallenrechnung** hat (`rgkopf.status = '4'` mit seiner Adressnummer oder seinem Namen). Einstellung *nur Erstkunden*; alternativ *alle Hallennutzer ohne Mitgliedschaft* oder *aus* (Vorgabe). Mitglieder zahlen immer per Rechnung/Lastschrift. |
+| Welche Buchungen? | Nur eigene **Einzelbuchungen in „Platz buchen“** auf **Hallenplätzen mit Abrechnung** und bekanntem Preis > 0 €. Nicht: Freiplätze, Abos/Abo-Bewerbung, Buchungen durch Hallenwart/Platzverwaltung (Serienbuchung, „Buchung für ein Mitglied“). |
+| Reservierungsfrist | Einstellbar 10–1440 Minuten, Vorgabe **30** (so lange gilt eine SumUp-Bezahlseite). |
+| Nichtzahlung | Nach der Frist storniert das Portal die Buchung (Grund „Vorkasse nicht bezahlt“), Vormerkungen werden benachrichtigt. Ohne begonnene Zahlung sofort beim nächsten Öffnen des Kalenders bzw. Buchen; mit begonnener Zahlung erst der Job **Online-Zahlungen prüfen** (alle 10 Min.), nachdem er beim Anbieter nachgefragt hat und erst, wenn die Bezahlseite abgelaufen ist. |
+| Späte Zahlung | Kommt die Zahlung nach der Freigabe, bleibt sie *bezahlt* und wird Klärungsfall **Online-Zahlung klären** (`OZ_KLAEREN`): erstatten oder als Guthaben verrechnen. |
+| Manuelle Bestätigung | Kassenwart (`tco.onlinezahlung:admin`) bestätigt den Zahlungseingang einer offenen Vorkasse mit Begründung (z. B. bar). Die Buchung gilt dann und wird **normal über die Hallenabrechnung** abgerechnet (das Geld läuft nicht über das Portal). |
+| Storno | Offen: normal stornieren, nichts zu erstatten. Bezahlt: Ändern gesperrt, Stornieren bis zur Stornofrist erlaubt – die Zahlung wird Klärungsfall „erstatten oder als Guthaben“. Erstattung löst der Kassenwart beim Anbieter aus (wie bisher). |
+| Kein Anbieter bereit | Dann gilt **keine** Vorkasse (sonst könnte niemand buchen); das Einstellungskapitel warnt. Sichern mit Vorkasse ohne eingeschalteten Anbieter wird abgewiesen. |
+| Gutscheine | Bei Vorkasse wird kein Guthaben verrechnet – bezahlt wird genau der Preis der Buchung. |
+
+## Ablauf
+
+```
+Buchen (POST /platz/buchungen) ── Einzelbuchung status 1 + tco.platz_vorkasse OFFEN (frist = jetzt + Minuten)
+   │                                 → Dialog „Jetzt bezahlen“ (Ziel BUCHUNG, bezug = BID)
+   ├─ Anbieter bestätigt Betrag ── Rechnung anlegen (zuordnen mit vorkasse: ohne Spieltermin-Prüfung, ohne Gutscheine),
+   │                                 Status 3 → FI-Buchung Verrechnungskonto an 8003 mit Rechnungsbezug → Rechnung 4,
+   │                                 Buchung assigned = 'Y', Vorkasse BEZAHLT; danach Bestätigung + ggf. „Halle aufsperren“
+   ├─ Frist abgelaufen ─────────── Buchung status 2 „Vorkasse nicht bezahlt“, Vorkasse VERFALLEN
+   ├─ Kassenwart bestätigt ─────── Vorkasse BESTAETIGT, Abrechnung über die Hallenabrechnung
+   └─ Kunde storniert ──────────── Vorkasse STORNIERT (bezahlt → Klärungsfall an der Online-Zahlung)
+```
+
+Die Buchungsbestätigung (E-Mail/Push) und die Nachricht „Halle aufsperren“ an den Hallenwart gehen erst nach der Zahlung hinaus.
+
+## Schnittstellen
+
+- `POST /platz/pruefen` liefert zusätzlich `vorkasse: { minuten } | null`; `POST /platz/buchungen` liefert `vorkasse` (Stand, Betrag, Frist).
+- `GET /platz/meine`: je Einzelbuchung `vorkasse`.
+- `POST /zahlung/start` mit `ziel: 'BUCHUNG'`, `bezug: <BID>` (nur eigene, offene, Frist nicht abgelaufen).
+- `GET /zahlung/vorkasse` (`tco.onlinezahlung:display`), `POST /zahlung/vorkasse/:bid/bestaetigen` (`tco.onlinezahlung:admin`).
+- Datenauskunft: Abschnitt *Vorkasse für Hallenbuchungen* (`tco.platz_vorkasse`).
+
+Tests: `server/test/tco_platz_vorkasse.test.ts`.

@@ -1,0 +1,275 @@
+/**
+ * Vorkasse für Erstkunden in „Platz buchen“ (Issue #558): Hallennutzer ohne Mitgliedschaft reservieren eine Hallenstunde vorläufig
+ * und bezahlen sie online (SumUp-Attrappe, kein Netz). Bezahlt → Rechnung mit genau dieser Buchung, FI-Buchung, Buchung abgerechnet;
+ * nicht bezahlt → Stunde nach der Frist wieder frei (sofort ohne Zahlung, mit laufender Zahlung erst nach der Bezahlseite);
+ * späte Zahlung → Klärungsfall; Storno einer bezahlten Buchung → Klärungsfall; Zahlungseingang von Hand bestätigen; Mitglieder ausgenommen.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
+const { abrufUmleiten } = await import('../../modules/tco/server/zahlung/anbieter.js');
+const { vorkasseNachpruefen } = await import('../../modules/tco/server/zahlung/logik.js');
+const { vorkasseNoetig, vorkasseVerfallen } = await import('../../modules/tco/server/zahlung/regeln.js');
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+function client() {
+  let cookie = '';
+  return async (method: string, path: string, payload?: unknown, o: { ohneKopf?: boolean } = {}) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: o.ohneKopf ? {} : { cookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    const ct = String(res.headers['content-type'] ?? '');
+    return { status: res.statusCode, body: ct.includes('json') ? JSON.parse(res.body) : res.body };
+  };
+}
+type Client = ReturnType<typeof client>;
+const admin = client();
+const fremd = client();
+let anna: Client, erik: Client, paula: Client;
+const P = '/api/m/tco/platz';
+const Z = '/api/m/tco/zahlung';
+const ANNA = '0000000711';
+let halleId = 0;
+
+/** heute in Oberthal + n Tage */
+function tag(n: number) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + n, 12)).toISOString().slice(0, 10);
+}
+
+// ---- SumUp-Attrappe
+const sumup = new Map<string, { status: string; amount: number }>();
+let nr = 0;
+const antwort = (json: unknown, status = 200) => ({ status, text: async () => JSON.stringify(json) });
+abrufUmleiten(async (u, init) => {
+  const body = init.body?.startsWith('{') ? JSON.parse(init.body) : null;
+  if (u === 'https://api.sumup.com/v0.1/checkouts' && init.method === 'POST') {
+    const id = `vk-${++nr}`;
+    sumup.set(id, { status: 'PENDING', amount: body.amount });
+    return antwort({ id, status: 'PENDING', hosted_checkout_url: `https://checkout.sumup.com/pay/${id}` });
+  }
+  const m = /\/v0\.1\/checkouts\/([^/]+)$/.exec(u);
+  if (m) {
+    const c = sumup.get(m[1]);
+    return c ? antwort({ id: m[1], status: c.status, amount: c.amount, currency: 'EUR', transactions: c.status === 'PAID' ? [{ status: 'SUCCESSFUL', transaction_code: `TX-${m[1]}` }] : [] }) : antwort({ message: 'not found' }, 404);
+  }
+  throw new Error(`unerwarteter Aufruf ${init.method} ${u}`);
+});
+
+async function anmelden(name: string) {
+  const c = client();
+  assert.equal((await c('POST', '/api/auth/login', { username: name, password: 'start-passwort' })).status, 200);
+  assert.equal((await c('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+  return c;
+}
+/** externer Hallennutzer (Kunde 99…, Rolle Hallennutzer) */
+async function hallennutzer(name: string, zuid: string, vorname: string, nachname: string) {
+  assert.equal((await admin('POST', '/api/admin/users', { username: name, displayName: name, password: 'start-passwort', roles: ['HALLENNUTZER'] })).status, 200);
+  await sql`insert into tco.kunden (zuid, zalias, status, vorname, nachname, benutzer_id)
+            select ${zuid}, ${name}, 'enabled', ${vorname}, ${nachname}, id from core.users where username = ${name}`;
+  return anmelden(name);
+}
+const buchung = (datum: string, von: string, bis: string) => ({ platz_id: halleId, datum, von, bis, text: null });
+const vorkasse = async (bid: string) => (await sql`select * from tco.platz_vorkasse where bid = ${bid}`)[0];
+const bookings = async (bid: string) => (await sql`select status, coalesce(assigned, '') as assigned, storno_grund from tco.bookings where bid = ${bid}`)[0];
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  await sql`insert into core.settings (key, value) values ('portal.url', ${sql.json('https://portal.test')}) on conflict (key) do update set value = excluded.value`;
+  // Hallenpreise: Einzel 20 €/Std., täglich 07–23 Uhr
+  await sql`insert into tco.produkte (prod_key, valid_from, valid_to, text, preis, typ) values ('005', '2020-01-01', '9999-12-31', 'Einzel', 20, '2') on conflict do nothing`;
+  await sql`update tco.produkte set preis = 20 where prod_key = '005'`;
+  for (const t of ['MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG', 'SONNTAG']) {
+    await sql`insert into tco.prmatrix (prod_key, valid_from, valid_to, tag, zeit_von, zeit_bis) values ('005', '2020-01-01', '9999-12-31', ${t}, '07:00', '23:00')`;
+  }
+  const r = await admin('POST', `${P}/admin/plaetze`, {
+    name: 'Halle', art: 'HALLE', aliase: '', sort: 1, gueltig_von: '2026-01-01', gueltig_bis: '9999-12-31', wochentage: '1234567',
+    zeit_von: '08:00', zeit_bis: '22:00', raster: 60, dauer_min: 60, dauer_max: 120, vorlauf_min: 1, vorlauf_max: 14, storno_frist: 24,
+    max_offen: 0, abrechnen: true, aktiv: true, hinweis: null,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  halleId = (await sql`select id from tco.plaetze where name = 'Halle'`)[0].id;
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1361', 'SumUp online', 'BK'), ('8003', 'Hallenmiete', null) on conflict do nothing`;
+  await sql`insert into core.verbindungen (id, url, auth_art, auth_user, header_name, geheimnis, einstellungen) values
+              ('tco.sumup', '', 'header', null, 'Authorization', 'sup_sk_test', ${sql.json({ merchant_code: 'MC1' })})`;
+  verbindungenCacheLeeren();
+  // Mitglied Anna, externe Hallennutzer Erik und Paula
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values (${ANNA}, 'Anna', 'Mitglied', '2020-01-01')`;
+  await sql`insert into tco.mitgliedera (adrnr) values (${ANNA}) on conflict do nothing`;
+  assert.equal((await admin('POST', '/api/admin/users', { username: 'vk-anna', displayName: 'vk-anna', password: 'start-passwort', roles: ['MITGLIED'] })).status, 200);
+  await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, ${ANNA} from core.users where username = 'vk-anna'`;
+  anna = await anmelden('vk-anna');
+  erik = await hallennutzer('vk-erik', '501', 'Erik', 'Erst');
+  paula = await hallennutzer('vk-paula', '502', 'Paula', 'Neu');
+});
+after(async () => { abrufUmleiten(null); await app?.close(); await sql.end(); });
+
+test('Regeln: wer Vorkasse braucht und wann eine Reservierung verfällt', () => {
+  const basis = { art: 'ERSTKUNDEN' as const, anbieterBereit: true, halle: true, abrechnen: true, betrag: 20, mitglied: false, bezahlteRechnung: false };
+  assert.equal(vorkasseNoetig(basis), true);
+  assert.equal(vorkasseNoetig({ ...basis, art: 'AUS' }), false);
+  assert.equal(vorkasseNoetig({ ...basis, anbieterBereit: false }), false, 'ohne Anbieter keine Vorkasse – sonst bucht niemand');
+  assert.equal(vorkasseNoetig({ ...basis, mitglied: true }), false);
+  assert.equal(vorkasseNoetig({ ...basis, halle: false }), false);
+  assert.equal(vorkasseNoetig({ ...basis, betrag: null }), false, 'Preis unbekannt');
+  assert.equal(vorkasseNoetig({ ...basis, bezahlteRechnung: true }), false, 'kein Erstkunde mehr');
+  assert.equal(vorkasseNoetig({ ...basis, art: 'EXTERN', bezahlteRechnung: true }), true);
+  const frist = new Date('2026-12-17T12:00:00Z');
+  assert.equal(vorkasseVerfallen(frist, null, new Date('2026-12-17T11:59:00Z')), false);
+  assert.equal(vorkasseVerfallen(frist, null, new Date('2026-12-17T12:00:00Z')), true);
+  assert.equal(vorkasseVerfallen(frist, new Date('2026-12-17T11:50:00Z'), new Date('2026-12-17T12:05:00Z')), false, 'Bezahlseite noch gültig');
+  assert.equal(vorkasseVerfallen(frist, new Date('2026-12-17T11:20:00Z'), new Date('2026-12-17T12:05:00Z')), true);
+});
+
+test('Einstellung: Vorkasse braucht einen Anbieter; Vorgabe aus', async () => {
+  const cfg = { sumup_aktiv: false, paypal_aktiv: false, konto_sumup: '1361', konto_paypal: null, rechnung: true, gutschein: false, veranstaltung: true,
+    gutschein_min: 10, gutschein_max: 300, vorkasse: 'ERSTKUNDEN', vorkasse_minuten: 30 };
+  assert.equal((await erik('POST', `${P}/pruefen`, buchung(tag(3), '10:00', '11:00'))).body.vorkasse, null, 'Vorgabe: aus');
+  assert.match((await admin('PUT', `${Z}/einstellungen`, cfg)).body.message, /braucht einen eingeschalteten Anbieter/);
+  assert.equal((await admin('PUT', `${Z}/einstellungen`, { ...cfg, sumup_aktiv: true, vorkasse_minuten: 5 })).status, 400, 'Frist mindestens 10 Minuten');
+  const r = await admin('PUT', `${Z}/einstellungen`, { ...cfg, sumup_aktiv: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.cfg.vorkasse, r.body.cfg.vorkasse_minuten], ['ERSTKUNDEN', 30]);
+  assert.deepEqual((await erik('GET', `${Z}/angebot`)).body.BUCHUNG, ['SUMUP']);
+});
+
+test('Mitglied bucht wie bisher ohne Vorkasse', async () => {
+  const r = await anna('POST', `${P}/pruefen`, buchung(tag(3), '08:00', '09:00'));
+  assert.deepEqual([r.body.fehler, r.body.vorkasse], [null, null]);
+  const b = await anna('POST', `${P}/buchungen`, buchung(tag(3), '08:00', '09:00'));
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.equal(b.body.vorkasse, null);
+  assert.equal(await vorkasse(b.body.bid), undefined);
+});
+
+let erikBid = '';
+test('Erstkunde: vorläufig reserviert, belegt für andere, Ändern erst nach Zahlung; Zahlung → Rechnung bezahlt, FI-Buchung, abgerechnet', async () => {
+  let r = await erik('POST', `${P}/pruefen`, buchung(tag(3), '10:00', '11:00'));
+  assert.deepEqual([r.body.fehler, r.body.preis.betrag, r.body.vorkasse], [null, 20, { minuten: 30 }]);
+  r = await erik('POST', `${P}/buchungen`, buchung(tag(3), '10:00', '11:00'));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  erikBid = r.body.bid;
+  assert.match(r.body.text, /vorläufig reserviert\. Bitte bis \d\d:\d\d Uhr bezahlen/);
+  assert.deepEqual([r.body.vorkasse.status, r.body.vorkasse.betrag], ['OFFEN', 20]);
+  // für andere belegt
+  assert.match((await anna('POST', `${P}/pruefen`, buchung(tag(3), '10:00', '11:00'))).body.fehler, /bereits belegt/);
+  // Ändern geht erst nach der Zahlung
+  assert.match((await erik('PUT', `${P}/buchungen/${erikBid}`, buchung(tag(3), '11:00', '12:00'))).body.message, /erst nach der Zahlung verbindlich/);
+  // Meine Buchungen zeigt die offene Zahlung
+  const m = (await erik('GET', `${P}/meine`)).body.einzel.find((x: any) => x.bid === erikBid);
+  assert.deepEqual([m.vorkasse.status, m.aenderbar], ['OFFEN', true]);
+  // fremde Buchung nicht bezahlbar
+  assert.equal((await paula('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: erikBid, anbieter: 'SUMUP' })).status, 404);
+
+  r = await erik('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: erikBid, anbieter: 'SUMUP' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.url.split('/').pop();
+  assert.equal(sumup.get(id)!.amount, 20);
+  sumup.set(id, { status: 'PAID', amount: 20 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  const [z] = await sql`select * from tco.oz_zahlungen where extern_id = ${id}`;
+  assert.deepEqual([z.status, z.ziel, z.klaerung], ['BEZAHLT', 'BUCHUNG', null]);
+  const v = await vorkasse(erikBid);
+  assert.equal(v.status, 'BEZAHLT');
+  assert.match(z.ergebnis, new RegExp(`Hallenbuchung .* bezahlt \\(Rechnung ${v.rgnr_txt}\\)`));
+  const [k] = await sql`select status, adrnr, kunde, betrag::float8 as betrag from tco.rgkopf where rgnr_txt = ${v.rgnr_txt}`;
+  assert.deepEqual([k.status, k.adrnr, k.kunde, k.betrag], ['4', '9900000501', 'ERIK ERST', 20]);
+  assert.deepEqual((await sql`select bid from tco.rgpos where rgnr_txt = ${v.rgnr_txt}`).map((x) => x.bid), [erikBid]);
+  assert.equal((await bookings(erikBid)).assigned, 'Y', 'die Hallenabrechnung rechnet sie nicht noch einmal ab');
+  const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr = ${z.internenr} order by konto`;
+  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1361', 20, 0], ['8003', 0, 20]]);
+  // nach der ersten bezahlten Rechnung kein Erstkunde mehr
+  assert.equal((await erik('POST', `${P}/pruefen`, buchung(tag(4), '10:00', '11:00'))).body.vorkasse, null);
+  // bezahlt: Ändern nein, Stornieren ja (in „Meine Buchungen“ weiter auswählbar)
+  const m2 = (await erik('GET', `${P}/meine`)).body.einzel.find((x: any) => x.bid === erikBid);
+  assert.deepEqual([m2.vorkasse.status, m2.aenderbar], ['BEZAHLT', true]);
+  assert.match((await erik('PUT', `${P}/buchungen/${erikBid}`, buchung(tag(3), '11:00', '12:00'))).body.message, /bereits bezahlt/);
+});
+
+test('Storno einer bezahlten Buchung: Stunde frei, Zahlung wird Klärungsfall (erstatten)', async () => {
+  const r = await erik('DELETE', `${P}/buchungen/${erikBid}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /storniert\. Der bezahlte Betrag wird vom Verein erstattet\./);
+  assert.equal((await bookings(erikBid)).status, '2');
+  assert.equal((await vorkasse(erikBid)).status, 'STORNIERT');
+  const [z] = await sql`select klaerung, geklaert_am from tco.oz_zahlungen where ziel = 'BUCHUNG' and bezug = ${erikBid}`;
+  assert.match(z.klaerung, /storniert .* erstatten oder als Guthaben/);
+  assert.deepEqual((await admin('GET', `${Z}/liste?status=KLAEREN`)).body.zahlungen.length, 1);
+});
+
+test('Nicht bezahlt: ohne Zahlung sofort frei nach der Frist; mit laufender Zahlung erst, wenn die Bezahlseite abgelaufen ist; späte Zahlung → Klärungsfall', async () => {
+  // ohne begonnene Zahlung: Öffnen des Kalenders gibt die Stunde nach der Frist frei
+  let r = await paula('POST', `${P}/buchungen`, buchung(tag(5), '12:00', '13:00'));
+  const bid1 = r.body.bid;
+  await sql`update tco.platz_vorkasse set frist = now() - interval '1 minute' where bid = ${bid1}`;
+  await anna('GET', `${P}/tag?datum=${tag(5)}`);
+  assert.deepEqual(await bookings(bid1), { status: '2', assigned: '', storno_grund: 'Vorkasse nicht bezahlt' });
+  assert.equal((await vorkasse(bid1)).status, 'VERFALLEN');
+  assert.match((await paula('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid1, anbieter: 'SUMUP' })).body.message, /abgelaufen oder storniert/);
+
+  // mit laufender Zahlung: der Kalender lässt sie stehen, der Job fragt erst beim Anbieter nach
+  r = await paula('POST', `${P}/buchungen`, buchung(tag(5), '14:00', '15:00'));
+  const bid2 = r.body.bid;
+  const id = (await paula('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid2, anbieter: 'SUMUP' })).body.url.split('/').pop();
+  await sql`update tco.platz_vorkasse set frist = now() - interval '1 minute' where bid = ${bid2}`;
+  await anna('GET', `${P}/tag?datum=${tag(5)}`);
+  assert.equal((await vorkasse(bid2)).status, 'OFFEN', 'Zahlung läuft – nicht ohne Nachfrage freigeben');
+  assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 0 }, 'Bezahlseite noch gültig');
+  await sql`update tco.oz_zahlungen set angelegt_am = now() - interval '40 minutes' where extern_id = ${id}`;
+  assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 1 });
+  assert.equal((await bookings(bid2)).status, '2');
+  // … und zahlt danach doch noch: Klärungsfall, keine Rechnung
+  sumup.set(id, { status: 'PAID', amount: 20 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  const [z] = await sql`select status, internenr, klaerung from tco.oz_zahlungen where extern_id = ${id}`;
+  assert.equal(z.status, 'BEZAHLT');
+  assert.equal(z.internenr, null);
+  assert.match(z.klaerung, /schon „nicht bezahlt – freigegeben“ – bitte erstatten/);
+  assert.equal((await vorkasse(bid2)).rgnr_txt, null);
+
+  // Zahlung kurz vor Fristende: der Job fragt nach, die Zahlung zählt
+  r = await paula('POST', `${P}/buchungen`, buchung(tag(6), '14:00', '15:00'));
+  const bid3 = r.body.bid;
+  const id3 = (await paula('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid3, anbieter: 'SUMUP' })).body.url.split('/').pop();
+  sumup.set(id3, { status: 'PAID', amount: 20 });
+  await sql`update tco.platz_vorkasse set frist = now() - interval '1 minute' where bid = ${bid3}`;
+  await sql`update tco.oz_zahlungen set angelegt_am = now() - interval '40 minutes' where extern_id = ${id3}`;
+  assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 0 });
+  assert.deepEqual([(await vorkasse(bid3)).status, (await bookings(bid3)).status], ['BEZAHLT', '1']);
+});
+
+test('Zahlungseingang von Hand bestätigen: Buchung gilt, wird normal abgerechnet; nur mit Recht', async () => {
+  await admin('PUT', `${Z}/einstellungen`, { sumup_aktiv: true, paypal_aktiv: false, konto_sumup: '1361', konto_paypal: null, rechnung: true, gutschein: false, veranstaltung: true,
+    gutschein_min: 10, gutschein_max: 300, vorkasse: 'EXTERN', vorkasse_minuten: 30 });
+  // „alle Hallennutzer ohne Mitgliedschaft“: auch Paula mit bezahlter Rechnung
+  const r = await paula('POST', `${P}/buchungen`, buchung(tag(7), '16:00', '17:00'));
+  assert.equal(r.body.vorkasse.status, 'OFFEN');
+  const bid = r.body.bid;
+  const l = (await admin('GET', `${Z}/vorkasse`)).body;
+  assert.equal(l.liste[0].bid, bid, 'offene zuerst');
+  assert.equal((await anna('POST', `${Z}/vorkasse/${bid}/bestaetigen`, { bemerkung: 'bar' })).status, 403);
+  const b = await admin('POST', `${Z}/vorkasse/${bid}/bestaetigen`, { bemerkung: 'bar beim Hallenwart' });
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.match(b.body.text, /bestätigt – die Buchung gilt/);
+  const v = await vorkasse(bid);
+  assert.deepEqual([v.status, v.bemerkung], ['BESTAETIGT', 'bar beim Hallenwart']);
+  await sql`update tco.platz_vorkasse set frist = now() - interval '1 hour' where bid = ${bid}`;
+  assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 0 });
+  assert.deepEqual(await bookings(bid), { status: '1', assigned: '', storno_grund: null });
+  assert.match((await paula('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' })).body.message, /bereits bezahlt/);
+});

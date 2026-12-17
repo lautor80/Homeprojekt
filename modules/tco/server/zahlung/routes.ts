@@ -15,7 +15,8 @@ import { ANBIETER_TEXT, PAYPAL_LIVE, VERBINDUNG, adapter, type Anbieter } from '
 import {
   ANBIETER, angebot, ausgabe, cfgLesen, cfgSichern, klaerenVermerken, liste, meineLesen, pruefen, starten, zeileLesen, zugangDa, type Cfg,
 } from './logik.js';
-import { ZIEL_TEXT, type Ziel } from './regeln.js';
+import { VORKASSE_TEXT, ZIEL_TEXT, type Ziel } from './regeln.js';
+import { vorkasseBestaetigen, vorkassenListe } from '../platz/vorkasse.js';
 
 /**
  * Online-Zahlung (Echtzeit) über SumUp und PayPal.
@@ -29,7 +30,7 @@ import { ZIEL_TEXT, type Ziel } from './regeln.js';
  *  - Verwaltung (tco.onlinezahlung:display/admin): Übersicht, Stand jetzt prüfen, Klärung vermerken, Einstellungen.
  */
 export const P_OZ = { display: 'tco.onlinezahlung:display', admin: 'tco.onlinezahlung:admin' };
-const RECHT_ZIEL: Record<Ziel, string> = { RECHNUNG: P_PLATZ.buchen, VERANSTALTUNG: P_KAL.anmelden, GUTSCHEIN: P_GS.einloesen };
+const RECHT_ZIEL: Record<Ziel, string> = { RECHNUNG: P_PLATZ.buchen, VERANSTALTUNG: P_KAL.anmelden, GUTSCHEIN: P_GS.einloesen, BUCHUNG: P_PLATZ.buchen };
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const anbieterZ = z.enum(['SUMUP', 'PAYPAL']);
@@ -39,7 +40,7 @@ const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username
 const bremse = new Bremse({ fensterMs: 10 * 60_000 });
 
 /** Pfad der Seite, auf die die Ergebnisseite zurückführt */
-const zurueckZu = (ziel: Ziel) => (ziel === 'RECHNUNG' ? '/tco/platz-buchen?ansicht=meine&art=rechnung' : ziel === 'VERANSTALTUNG' ? '/tco/kalender' : '/tco/meine-gutscheine');
+const zurueckZu = (ziel: Ziel) => (ziel === 'RECHNUNG' ? '/tco/platz-buchen?ansicht=meine&art=rechnung' : ziel === 'BUCHUNG' ? '/tco/platz-buchen?ansicht=meine' : ziel === 'VERANSTALTUNG' ? '/tco/kalender' : '/tco/meine-gutscheine');
 
 export async function zahlungRoutes(app: FastifyInstance) {
   const angemeldet = { preHandler: requireAuth() };
@@ -51,7 +52,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
 
   app.post('/zahlung/start', angemeldet, async (req) => {
     const b = z.object({
-      ziel: z.enum(['RECHNUNG', 'VERANSTALTUNG', 'GUTSCHEIN']), bezug: z.string().trim().max(40).nullish(), anbieter: anbieterZ,
+      ziel: z.enum(['RECHNUNG', 'VERANSTALTUNG', 'GUTSCHEIN', 'BUCHUNG']), bezug: z.string().trim().max(40).nullish(), anbieter: anbieterZ,
       gutschein: z.object({
         art: z.enum(['WERT', 'STUNDEN']), wert: z.coerce.number().nullish(), fuer: z.string().max(120).nullish(), von: z.string().max(120).nullish(),
         widmung: z.string().max(400).nullish(), fuer_mich: z.boolean().default(false),
@@ -126,6 +127,13 @@ export async function zahlungRoutes(app: FastifyInstance) {
     const a = ausgabe(await pruefen(id));
     return { zahlung: a, text: `${a.referenz}: ${a.status_text}${a.ergebnis ? ` – ${a.ergebnis}` : ''}${a.klaerung ? ` – zu klären: ${a.klaerung}` : ''}` };
   });
+  // Vorkasse für Hallenbuchungen (platz/vorkasse.ts): Übersicht und Zahlungseingang von Hand bestätigen (z. B. bar bezahlt)
+  app.get('/zahlung/vorkasse', lesen, async (req) => ({ liste: await vorkassenListe(DB), admin: can(req, P_OZ.admin) }));
+  app.post('/zahlung/vorkasse/:bid/bestaetigen', admin, async (req) => {
+    const { bid } = z.object({ bid: z.string().min(1).max(20) }).parse(req.params);
+    const { bemerkung } = z.object({ bemerkung: z.string().max(200).nullish() }).parse(req.body ?? {});
+    return { text: await change(req, (tx) => vorkasseBestaetigen(tx, bid, wer(req), bemerkung ?? null), { action: 'PLATZ_VORKASSE_BESTAETIGT', reason: bid }) };
+  });
   app.post('/zahlung/:id/geklaert', admin, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
     return { text: await change(req, (tx) => klaerenVermerken(tx, id, wer(req)), { action: 'OZ_GEKLAERT' }) };
@@ -143,7 +151,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
         webhook: basis ? `${basis}/api/m/tco/zahlung/webhook/${a.toLowerCase()}` : null,
       });
     }
-    return { cfg: c, anbieter, portal_url: basis, ziele: ZIEL_TEXT };
+    return { cfg: c, anbieter, portal_url: basis, ziele: ZIEL_TEXT, vorkasse_arten: VORKASSE_TEXT };
   };
   app.get('/zahlung/einstellungen', admin, async () => stand());
   app.put('/zahlung/einstellungen', admin, async (req) => {
@@ -152,6 +160,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
       sumup_aktiv: ja, paypal_aktiv: ja, konto_sumup: z.string().trim().max(20).nullish(), konto_paypal: z.string().trim().max(20).nullish(),
       rechnung: ja, gutschein: ja, veranstaltung: ja, gutschein_ueberweisung: ja.default(true), gutschein_min: z.coerce.number().positive().max(5000), gutschein_max: z.coerce.number().positive().max(5000),
       hinweis: z.string().max(500).nullish(),
+      vorkasse: z.enum(['AUS', 'ERSTKUNDEN', 'EXTERN']).default('AUS'), vorkasse_minuten: z.coerce.number().int().min(10).max(1440).default(30),
     }).parse(req.body);
     await change(req, (tx) => cfgSichern(tx, { ...c, konto_sumup: c.konto_sumup ?? null, konto_paypal: c.konto_paypal ?? null, hinweis: c.hinweis ?? null } as Cfg), { action: 'OZ_EINSTELLUNG' });
     return { ...(await stand()), text: 'Einstellungen der Online-Zahlung gesichert.' };

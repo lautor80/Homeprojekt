@@ -54,6 +54,18 @@ import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
 import { meineHallensaison, platzHinweise } from '../halle/auswertung.js';
 import { wtIndex } from '../halle/auswertung-regeln.js';
 import { mailTippfehler } from '../../../../server/src/lib/mailtippfehler.js';
+import { aendernPruefen, vorkasseAnlegen, vorkasseFreigeben, vorkassePflicht } from './vorkasse.js';
+
+/**
+ * Vorkasse (#558): abgelaufene Reservierungen ohne laufende Zahlung sofort freigeben (ohne Nachfrage beim Anbieter) – damit
+ * der Kalender sie nicht bis zum nächsten Job als belegt zeigt. Mit laufender Zahlung entscheidet der Job „Online-Zahlungen prüfen“.
+ */
+async function vorkasseAufraeumen(): Promise<void> {
+  const [f] = await DB`select 1 from tco.platz_vorkasse where status = 'OFFEN' and frist <= now() limit 1`;
+  if (!f) return;
+  const frei = await withChange({ userId: null, username: 'Vorkasse', action: 'PLATZ_VORKASSE_FREI' }, (tx) => vorkasseFreigeben(tx, { nurOhneZahlung: true }));
+  if (frei.length) still(() => freiPruefen(DB));
+}
 
 export const P_PLATZ = { buchen: 'tco.platzbuchung:edit', admin: 'tco.platz:admin', abotermine: 'tco.platz:abotermine', serie: 'tco.platz:serie', verwalten: 'tco.platzbuchung:verwalten' };
 
@@ -501,6 +513,7 @@ export async function platzRoutes(app: FastifyInstance) {
   app.get('/platz/tag', buchen, async (req) => {
     const i = await ich(req);
     const q = z.object({ datum }).parse(req.query);
+    await vorkasseAufraeumen().catch((e) => req.log.warn({ err: e }, 'Vorkasse: Freigabe'));
     const j = jetzt();
     const verwalten = can(req, P_PLATZ.verwalten);
     return {
@@ -696,7 +709,10 @@ export async function platzRoutes(app: FastifyInstance) {
       const b = (await belegungLesen(DB, [p], e.datum, e.datum, req.sitzung)).find((x) => (x.reserviert || x.bid !== e.bid) && x.von < bis && x.bis > von);
       if (b) fehler = b.fest ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr: ${b.fest.bezeichnung}.` : b.abo ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr für ein Abo reserviert.` : b.reserviert ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr wird gerade von jemand anderem gebucht.` : `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr bereits belegt.`;
     }
-    return { fehler, preis: preisVon(p, e.datum, von, bis, '1', await preiseLesen(DB)) };
+    const preis = preisVon(p, e.datum, von, bis, '1', await preiseLesen(DB));
+    // Vorkasse (#558): nur für eine neue Buchung für mich selbst – Mitglieder (auch für ihre Familie) zahlen per Rechnung
+    const vorkasse = !e.bid && (!e.fuer || e.fuer === i.adrnr) ? await vorkassePflicht(DB, i, p, preis.betrag) : null;
+    return { fehler, preis, vorkasse };
   });
 
   app.post('/platz/buchungen', buchen, async (req) => {
@@ -704,7 +720,17 @@ export async function platzRoutes(app: FastifyInstance) {
     // fuer: Adressnummer eines Familienmitglieds – die Rechnung geht an diese Person bzw. ihren abweichenden Zahler
     const e = buchung.extend({ fuer: z.string().min(1).max(20).nullish() }).parse(req.body);
     await hallenSperrePruefen(i, e.platz_id, e.fuer);
-    const r = await change(req, (tx) => einzelAnlegen(tx, i, e), { action: 'PLATZ_BUCHEN', reason: `${e.datum} ${e.von}–${e.bis}${e.fuer && e.fuer !== i.adrnr ? ` für ${e.fuer}` : ''}` });
+    await vorkasseAufraeumen().catch((x) => req.log.warn({ err: x }, 'Vorkasse: Freigabe'));
+    const r = await change(req, async (tx) => {
+      const b = await einzelAnlegen(tx, i, e);
+      // Vorkasse (#558): Erstkunden – die Stunde ist vorläufig reserviert, verbindlich erst mit der Zahlung
+      const vorkasse = await vorkasseAnlegen(tx, i, b.bid);
+      return vorkasse
+        ? { ...b, vorkasse, text: `${b.text.replace(/ gebucht/, ' vorläufig reserviert')} Bitte bis ${vorkasse.bis} Uhr bezahlen – sonst wird die Stunde wieder frei.` }
+        : { ...b, vorkasse: null };
+    }, { action: 'PLATZ_BUCHEN', reason: `${e.datum} ${e.von}–${e.bis}${e.fuer && e.fuer !== i.adrnr ? ` für ${e.fuer}` : ''}` });
+    // erst nach der Zahlung verbindlich: Bestätigung, Hallenwart-Nachricht und Schlüssel-Hinweis folgen nicht jetzt
+    if (r.vorkasse) return r;
     // Halle verschlossen (#11): ohne Hallenschlüssel am Tag den Hinweis an die Bestätigung hängen
     const [pl] = await DB`select art from tco.plaetze where id = ${e.platz_id}`;
     if (pl?.art === 'HALLE' && !(await hatSchluessel(DB, i.adrnr, e.datum))) {
@@ -721,6 +747,7 @@ export async function platzRoutes(app: FastifyInstance) {
     const i = await ich(req);
     const { bid } = z.object({ bid: z.string().min(1) }).parse(req.params);
     const e = buchung.parse(req.body);
+    await aendernPruefen(DB, bid);
     const text = await change(req, (tx) => einzelAendern(tx, i, bid, e), { action: 'PLATZ_AENDERN', reason: bid });
     still(() => buchungBestaetigen(DB, { bid, datum: e.datum }, 'geaendert'));
     return { text };

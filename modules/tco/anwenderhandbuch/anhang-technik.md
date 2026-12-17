@@ -60,7 +60,7 @@ n8n: Sendet E-Mail
 | nuLiga (öffentliche Seiten) | Medenspiele in den Kalender, Meldelisten, Spielberichte der Auswärtsspiele. Ohne Zugangsdaten. | Medenspiele müssen von Hand angelegt werden. |
 | Immich | Bilder in Folien und Beiträgen. | Bilder bleiben im Portal. Der Knopf „Aus Immich“ fehlt. |
 | WordPress, Facebook und Instagram | Beiträge aus „Veröffentlichen“. Die Homepage holt außerdem Termine, Ergebnisse und Sponsoren über das Plugin „TCO Portal“. | Beiträge bleiben im Portal. |
-| SumUp und PayPal | Sofort bezahlen. | Bezahlt wird per Überweisung oder Lastschrift. |
+| SumUp und PayPal | Sofort bezahlen, auch die Vorkasse neuer Hallennutzer. | Bezahlt wird per Überweisung oder Lastschrift; Vorkasse gilt dann nicht, neue Hallennutzer buchen auf Rechnung. |
 | Web-Push | Nachrichten aufs Handy. Die Schlüssel erzeugt das Portal selbst. | Es kommen nur E-Mails. |
 | KI (optional) | Liest Fotos von Spielberichtsbögen vor. Nur wenn auf dem Server ein Schlüssel hinterlegt ist. | Spielberichte werden von Hand erfasst. |
 

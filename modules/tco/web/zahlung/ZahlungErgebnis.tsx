@@ -43,7 +43,7 @@ export function ZahlungErgebnis({ orgName, logo, onFertig }: OeffentlichProps) {
               : <MessageStrip design="Critical" hideCloseButton>Die Zahlung ist {e.status_text} – es wurde nichts abgebucht. Sie können es noch einmal versuchen.</MessageStrip>}
         </div>
       )}
-      <Button design="Emphasized" style={{ width: '100%', marginTop: '1rem' }} onClick={weiter}>{e ? `Zurück zu ${e.ziel === 'RECHNUNG' ? 'meinen Rechnungen' : e.ziel === 'VERANSTALTUNG' ? 'den Veranstaltungen' : 'meinen Gutscheinen'}` : 'Zum Vereinsportal'}</Button>
+      <Button design="Emphasized" style={{ width: '100%', marginTop: '1rem' }} onClick={weiter}>{e ? `Zurück zu ${e.ziel === 'RECHNUNG' ? 'meinen Rechnungen' : e.ziel === 'BUCHUNG' ? 'meinen Buchungen' : e.ziel === 'VERANSTALTUNG' ? 'den Veranstaltungen' : 'meinen Gutscheinen'}` : 'Zum Vereinsportal'}</Button>
     </CenterCard>
   );
 }

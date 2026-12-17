@@ -9,6 +9,7 @@ import { dat, eur } from '../util';
 import { OZ, type Anbieter } from './JetztBezahlen';
 import '../haushalt/haushalt.css';
 import { zahlLesen } from '@core/zahlen';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
 
 /**
  * Kapitel „Online-Zahlung“ (Administration → Einstellungen → TC Oberthal): SumUp und PayPal ein- und ausschalten, je Anbieter
@@ -18,8 +19,21 @@ import { zahlLesen } from '@core/zahlen';
 interface Cfg {
   sumup_aktiv: boolean; paypal_aktiv: boolean; konto_sumup: string | null; konto_paypal: string | null;
   rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null; gutschein_ueberweisung: boolean;
+  /** Vorkasse für Hallenbuchungen (Erstkunden) und Zahlungsfrist in Minuten */
+  vorkasse: 'AUS' | 'ERSTKUNDEN' | 'EXTERN'; vorkasse_minuten: number;
 }
-interface Stand { cfg: Cfg; anbieter: { anbieter: Anbieter; text: string; zugang: boolean; modus: string; webhook: string | null }[]; portal_url: string | null }
+interface Stand {
+  cfg: Cfg; anbieter: { anbieter: Anbieter; text: string; zugang: boolean; modus: string; webhook: string | null }[]; portal_url: string | null;
+  vorkasse_arten: Record<Cfg['vorkasse'], string>;
+}
+/** Vorkasse einer Hallenbuchung (Übersicht für den Kassenwart) */
+interface Vorkasse {
+  bid: string; betrag: number; status: 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT'; status_text: string; bis: string; datum: string;
+  von: string | null; bis_uhr: string | null; platz: string | null; kunde: string; erledigt_von: string | null; rgnr: string | null; bemerkung: string | null; zahlung: string | null;
+}
+const VK_STATE: Record<Vorkasse['status'], 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
+  OFFEN: 'Critical', BEZAHLT: 'Positive', BESTAETIGT: 'Positive', VERFALLEN: 'None', STORNIERT: 'None',
+};
 interface Zahlung {
   id: number; referenz: string; anbieter_text: string; ziel_text: string; bezug: string | null; name: string | null; betrag: number; text: string;
   status: string; status_text: string; angelegt_am: string; bezahlt_am: string | null; internenr: string | null; ergebnis: string | null;
@@ -35,22 +49,26 @@ export function OnlineZahlungKapitel() {
   const [s, setS] = useState<Stand | null>(null);
   const [c, setC] = useState<Cfg | null>(null);
   const [liste, setListe] = useState<{ zahlungen: Zahlung[]; von: string; bis: string } | null>(null);
+  const [vorkassen, setVorkassen] = useState<Vorkasse[] | null>(null);
+  const [bestaetigen, setBestaetigen] = useState<Vorkasse | null>(null);
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const ladenStand = () => (admin ? api.get<Stand>(`${OZ}/einstellungen`).then((x) => { setS(x); setC(x.cfg); }) : Promise.resolve()).catch((e) => setError((e as Error).message));
   const ladenListe = (f = filter) => api.get<{ zahlungen: Zahlung[]; von: string; bis: string }>(`${OZ}/liste${f ? `?status=${f}` : ''}`).then(setListe).catch((e) => setError((e as Error).message));
-  useEffect(() => { ladenStand(); ladenListe(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const ladenVorkasse = () => api.get<{ liste: Vorkasse[] }>(`${OZ}/vorkasse`).then((x) => setVorkassen(x.liste)).catch((e) => setError((e as Error).message));
+  useEffect(() => { ladenStand(); ladenListe(); ladenVorkasse(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const setz = <K extends keyof Cfg>(k: K) => (v: Cfg[K]) => c && setC({ ...c, [k]: v });
 
   async function lauf<T extends { text?: string }>(fn: () => Promise<T>) {
     setBusy(true); setError(null);
-    try { const r = await fn(); if (r?.text) toast(r.text, 7000); await ladenListe(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { const r = await fn(); if (r?.text) toast(r.text, 7000); await Promise.all([ladenListe(), ladenVorkasse()]); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const sichern = () => c && lauf(async () => {
     const r = await api.put<Stand & { text: string }>(`${OZ}/einstellungen`, {
       ...c, gutschein_min: String(zahlLesen(c.gutschein_min) ?? ''), gutschein_max: String(zahlLesen(c.gutschein_max) ?? ''),
+      vorkasse_minuten: String(zahlLesen(c.vorkasse_minuten) ?? ''),
     });
     setS(r); setC(r.cfg);
     return r;
@@ -102,6 +120,28 @@ export function OnlineZahlungKapitel() {
             </FormGrid>
           </Section>
 
+          <Section title="Vorkasse für Hallenbuchungen (Platz buchen)">
+            <FormGrid>
+              <FieldBox label="Vorkasse verlangen von">
+                <Select onChange={(e) => setz('vorkasse')((e.detail.selectedOption as HTMLElement).dataset.v as Cfg['vorkasse'])}>
+                  {(Object.keys(s.vorkasse_arten) as Cfg['vorkasse'][]).map((k) => <Option key={k} data-v={k} selected={c.vorkasse === k}>{s.vorkasse_arten[k]}</Option>)}
+                </Select>
+              </FieldBox>
+              <TextField label="Zahlungsfrist (Minuten)" value={String(c.vorkasse_minuten)} onChange={(v) => setz('vorkasse_minuten')(v as unknown as number)} />
+            </FormGrid>
+            <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.25rem' }}>
+              Hallennutzer ohne Mitgliedschaft – bei „nur Erstkunden“ nur, solange sie noch keine bezahlte Hallenrechnung haben – buchen eine Hallenstunde
+              zunächst vorläufig und bezahlen sie sofort online. Erst mit der bestätigten Zahlung gilt die Buchung; das Portal legt dann die Rechnung an und
+              bucht sie wie „Jetzt bezahlen“. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei (Job „Online-Zahlungen prüfen“).
+              Mitglieder und Buchungen durch Platzverwaltung oder Hallenwart sind ausgenommen. Ohne bereiten Anbieter gilt keine Vorkasse.
+            </Text>
+            {c.vorkasse !== 'AUS' && !s.anbieter.some((a) => a.zugang && (a.anbieter === 'SUMUP' ? c.sumup_aktiv && c.konto_sumup : c.paypal_aktiv && c.konto_paypal)) && (
+              <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.5rem' }}>
+                Kein Anbieter ist vollständig eingerichtet (eingeschaltet, Verrechnungskonto, Zugangsdaten) – solange gilt keine Vorkasse und Erstkunden buchen wie bisher auf Rechnung.
+              </MessageStrip>
+            )}
+          </Section>
+
           <Section title="Gutschein-Kauf in „Meine Gutscheine“">
             <FormGrid>
               <FieldBox label="Angebotene Wege" wide>
@@ -120,6 +160,38 @@ export function OnlineZahlungKapitel() {
             <Button design="Emphasized" disabled={busy} onClick={sichern} style={{ marginTop: '0.5rem' }}>Sichern</Button>
           </Section>
         </>
+      )}
+
+      {vorkassen && (vorkassen.length > 0 || (c && c.vorkasse !== 'AUS')) && (
+        <Section title="Vorkasse Hallenbuchungen" count={vorkassen.filter((v) => v.status === 'OFFEN').length || undefined} flush>
+          {vorkassen.length === 0 ? <Empty>Noch keine Hallenbuchung mit Vorkasse.</Empty> : (
+            <div className="hh-roll">
+              <table className="hh-tab">
+                <thead><tr><th>Termin</th><th>Wer</th><th className="z">Betrag</th><th>Stand</th><th>Rechnung / Zahlung</th><th /></tr></thead>
+                <tbody>
+                  {vorkassen.map((v) => (
+                    <tr key={v.bid}>
+                      <td className="name"><b>{dat(v.datum)} {v.von ?? ''}{v.bis_uhr ? `–${v.bis_uhr}` : ''}</b><small>{v.platz ?? ''} · Buchung {v.bid}</small></td>
+                      <td>{v.kunde}</td>
+                      <td className="z">{eur(v.betrag)}</td>
+                      <td><ObjectStatus state={VK_STATE[v.status]}>{v.status === 'OFFEN' ? `${v.status_text} bis ${v.bis} Uhr` : v.status_text}</ObjectStatus>
+                        {v.erledigt_von && v.status === 'BESTAETIGT' && <small style={{ display: 'block' }} className="portal-muted">von {v.erledigt_von}{v.bemerkung ? ` – ${v.bemerkung}` : ''}</small>}</td>
+                      <td className="name">{v.rgnr ? `Rechnung ${v.rgnr}` : ''}{v.zahlung && <small>{v.zahlung}</small>}</td>
+                      <td>
+                        {admin && v.status === 'OFFEN' && (
+                          <Button design="Transparent" icon="accept" disabled={busy}
+                                  onClick={() => setBestaetigen(v)}>
+                            Zahlungseingang bestätigen
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
       )}
 
       <Section title="Online-Zahlungen" count={liste ? liste.zahlungen.length : undefined} flush>
@@ -160,6 +232,10 @@ export function OnlineZahlungKapitel() {
         )}
       </Section>
       {!admin && <Text className="portal-muted portal-small">Einstellungen pflegt, wer „Online-Zahlung einrichten“ darf.</Text>}
+      <ConfirmDialog open={!!bestaetigen} title="Zahlungseingang bestätigen" askReason confirmText="Bestätigen"
+                     text={bestaetigen ? `Hallenbuchung ${dat(bestaetigen.datum)} ${bestaetigen.von ?? ''} Uhr von ${bestaetigen.kunde} über ${eur(bestaetigen.betrag)}: Die Buchung gilt damit und wird wie jede andere über die Hallenabrechnung abgerechnet – eine Online-Zahlung ist dann nicht mehr möglich.\n\nBitte angeben, wie bezahlt wurde (z. B. „bar beim Hallenwart“).` : ''}
+                     onCancel={() => setBestaetigen(null)}
+                     onConfirm={(grund) => { const v = bestaetigen!; setBestaetigen(null); lauf(() => api.post<{ text: string }>(`${OZ}/vorkasse/${v.bid}/bestaetigen`, { bemerkung: grund })); }} />
     </div>
   );
 }

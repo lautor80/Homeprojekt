@@ -3,8 +3,8 @@
  */
 import type { Anbieter, Stand } from './anbieter.js';
 
-export type Ziel = 'RECHNUNG' | 'VERANSTALTUNG' | 'GUTSCHEIN';
-export const ZIEL_TEXT: Record<Ziel, string> = { RECHNUNG: 'Hallenrechnung', VERANSTALTUNG: 'Teilnahmegebühr', GUTSCHEIN: 'Gutschein-Kauf' };
+export type Ziel = 'RECHNUNG' | 'VERANSTALTUNG' | 'GUTSCHEIN' | 'BUCHUNG';
+export const ZIEL_TEXT: Record<Ziel, string> = { RECHNUNG: 'Hallenrechnung', VERANSTALTUNG: 'Teilnahmegebühr', GUTSCHEIN: 'Gutschein-Kauf', BUCHUNG: 'Hallenbuchung (Vorkasse)' };
 export type Status = 'NEU' | 'OFFEN' | 'BEZAHLT' | 'FEHLGESCHLAGEN' | 'ABGELAUFEN' | 'ABGEBROCHEN';
 export const STATUS_TEXT: Record<Status, string> = {
   NEU: 'angelegt', OFFEN: 'wartet auf Zahlung', BEZAHLT: 'bezahlt', FEHLGESCHLAGEN: 'fehlgeschlagen', ABGELAUFEN: 'abgelaufen', ABGEBROCHEN: 'abgebrochen',
@@ -37,7 +37,7 @@ export const sitzungLaeuft = (angelegt: Date, jetzt = new Date()) => jetzt.getTi
 /** Buchungstext in FI (höchstens 60 Zeichen) */
 export function buchungstext(anbieter: Anbieter, ziel: Ziel, bezug: string | null, name: string | null): string {
   const a = anbieter === 'SUMUP' ? 'SumUp' : 'PayPal';
-  const was = ziel === 'RECHNUNG' ? `Rechnung ${bezug}` : ziel === 'VERANSTALTUNG' ? 'Teilnahmegebühr' : 'Gutschein-Kauf';
+  const was = ziel === 'RECHNUNG' ? `Rechnung ${bezug}` : ziel === 'VERANSTALTUNG' ? 'Teilnahmegebühr' : ziel === 'BUCHUNG' ? 'Vorkasse Halle' : 'Gutschein-Kauf';
   return `Online ${a}: ${was}${name ? ` ${name}` : ''}`.slice(0, 60);
 }
 
@@ -47,4 +47,37 @@ export function gutscheinWertFehler(wert: number, min: number, max: number): str
   if (wert % 1 !== 0) return 'Bitte einen Wert in ganzen Euro angeben.';
   if (wert < min || wert > max) return `Online gibt es Gutscheine von ${min.toLocaleString('de-DE')} bis ${max.toLocaleString('de-DE')} €.`;
   return null;
+}
+
+// ---------------------------------------------------------------- Vorkasse für Hallenbuchungen (#558)
+
+/** Vorkasse: aus, nur Erstkunden (Hallennutzer ohne Mitgliedschaft bis zur ersten bezahlten Hallenrechnung) oder alle Hallennutzer ohne Mitgliedschaft */
+export type VorkasseArt = 'AUS' | 'ERSTKUNDEN' | 'EXTERN';
+export const VORKASSE_TEXT: Record<VorkasseArt, string> = {
+  AUS: 'aus', ERSTKUNDEN: 'nur Erstkunden (bis zur ersten bezahlten Hallenrechnung)', EXTERN: 'alle Hallennutzer ohne Mitgliedschaft',
+};
+export type VorkasseStatus = 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT';
+export const VORKASSE_STATUS_TEXT: Record<VorkasseStatus, string> = {
+  OFFEN: 'Zahlung offen', BEZAHLT: 'online bezahlt', BESTAETIGT: 'Zahlungseingang bestätigt', VERFALLEN: 'nicht bezahlt – freigegeben', STORNIERT: 'storniert',
+};
+
+/**
+ * Braucht diese Buchung Vorkasse? Nur Hallenplätze mit Abrechnung und bekanntem Preis über 0 €, nur Hallennutzer ohne Mitgliedschaft
+ * und nur, wenn heute ein Anbieter bereitsteht (sonst könnte niemand buchen). „Erstkunden“: noch keine bezahlte Hallenrechnung.
+ */
+export function vorkasseNoetig(a: {
+  art: VorkasseArt; anbieterBereit: boolean; halle: boolean; abrechnen: boolean; betrag: number | null; mitglied: boolean; bezahlteRechnung: boolean;
+}): boolean {
+  if (a.art === 'AUS' || !a.anbieterBereit || !a.halle || !a.abrechnen || a.mitglied) return false;
+  if (!(Number(a.betrag) > 0)) return false;
+  return a.art === 'EXTERN' || !a.bezahlteRechnung;
+}
+
+/**
+ * Darf der Job eine offene Vorkasse freigeben? Erst nach der Frist – und solange der Kunde gerade auf der Bezahlseite ist
+ * (laufende Zahlung, Bezahlseite noch gültig), noch nicht.
+ */
+export function vorkasseVerfallen(frist: Date, laufendeZahlungSeit: Date | null, jetzt = new Date()): boolean {
+  if (jetzt.getTime() < frist.getTime()) return false;
+  return !(laufendeZahlungSeit && sitzungLaeuft(laufendeZahlungSeit, jetzt));
 }
