@@ -14,12 +14,12 @@ flowchart LR
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Vereinshandbuch<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Auswertungen<br/>Checklisten"]
-      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Meine Gutscheine<br/>Spielpartner finden"]
+      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Ideenbox<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Fundsachen<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Ausleihe<br/>Meine Gutscheine<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenauswertung<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
-      B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch"]
+      B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch<br/>Fundsachen verwalten"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
       B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload"]
@@ -88,11 +88,14 @@ flowchart LR
 | Mein Bereich | Meine Zeiten | `/tco/meine-zeiten` | `tco.jtmeine:edit\|tco.projektzeiten:edit` | Trainingszeiten und Projektstunden zurückmelden |
 | Mein Bereich | Meine Turniere | `/tco/meine-turniere` | `tco.turniermeine:edit` | Eigene Spiele, Ergebnisse eintragen und bestätigen |
 | Mein Bereich | Meine Umfragen | `/tco/meine-umfragen` | `tco.umfragemein:edit` | Umfragen des Vereins beantworten, Ergebnis nach dem Ende |
+| Mein Bereich | Ideenbox | `/tco/ideen` | `tco.ideen:edit` | Ideen und Wünsche einreichen, zustimmen, Antworten des Vorstands |
 | Mein Bereich | Meine Arbeitsstunden | `/tco/meine-arbeitsstunden` | `tco.arbeitsstunden:melden` | Stand des Jahres sehen und geleistete Stunden melden |
 | Mein Bereich | Meine Aufgaben | `/tco/meine-aufgaben` | `tco.vorstand:helfer\|tco.vorstand:display` | Aufgaben für den Vorstand: Stand melden, Anmerkungen und Dateien |
 | Mein Bereich | Schaden melden | `/tco/schaden` | `tco.schaden:melden` | Etwas kaputt auf der Anlage? Mit Foto melden |
+| Mein Bereich | Fundsachen | `/tco/fundsachen` | `tco.fundsachen:melden` | Etwas verloren oder gefunden? Fundliste mit Fotos, „Gehört mir“ |
 | Mein Bereich | Mannschaftsmeldung | `/tco/mannschaftsmeldung` | `tco.mannschaftsmeldung:melden` | Für die nächste Saison angeben, in welchen Mannschaften du spielst |
 | Mein Bereich | Trainingsplan | `/tco/mein-trainingsplan` | `tco.trainingsplan:display` | Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF |
+| Mein Bereich | Ausleihe | `/tco/ausleihe` | `tco.verleih:edit` | Ballmaschine und Leihschläger reservieren, per QR-Code ausleihen |
 | Mein Bereich | Meine Gutscheine | `/tco/meine-gutscheine` | `tco.gutschein:einloesen` | Guthaben sehen und Gutscheine einlösen |
 | Mein Bereich | Spielpartner finden | `/tco/spielpartner` | `tco.spielpartner:edit` | Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden |
 | Mitglieder | Mitglieder | `/tco/mitglieder` | `tco.mitglieder:display` | Stammdaten, Verträge, SEPA, Unterlagen |
@@ -127,6 +130,7 @@ flowchart LR
 | Clubhaus | Clubhausabrechnung | `/tco/clubhaus` | `tco.clubhaus:display` | Getränkerechnungen, Forderungsliste, Absatz |
 | Clubhaus | Theke | `/tco/theke` | `tco.verzehr:theke` | Gäste kassieren, Belege senden, Mitglieder anschreiben |
 | Clubhaus | Verzehrbuch | `/tco/verzehrbuch` | `tco.verzehr:display` | Alle Positionen, Belege, Monatsabschluss, Preisliste |
+| Clubhaus | Fundsachen verwalten | `/tco/fundsachen` | `tco.fundsachen:edit` | Etwas verloren oder gefunden? Fundliste mit Fotos, „Gehört mir“ |
 | Instandhaltung | Schadensmeldungen | `/tco/instandhaltung` | `tco.instandhaltung:display` | Meldungen bearbeiten, Plätze sperren |
 | Instandhaltung | Zählerstände | `/tco/zaehler` | `tco.zaehler:display` | Strom, Gas, Wasser erfassen und auswerten |
 | Instandhaltung | Inventar | `/tco/inventar` | `tco.inventar:display` | Geräte und Material: Standort, Zustand, Ausleihe, Prüfungen |
@@ -243,19 +247,21 @@ flowchart LR
 | finanz | 3 |
 | foerderung | 17 |
 | forecast | 1 |
+| fundsachen | 17 |
 | gruppen | 13 |
 | gutschein | 14 |
 | halle | 61 |
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |
+| ideen | 9 |
 | immich-routes | 3 |
 | index | 6 |
 | instandhaltung | 39 |
 | inventar | 10 |
 | jt | 31 |
 | jubilaeen | 14 |
-| kalender | 32 |
+| kalender | 39 |
 | kassenpruefung | 21 |
 | konten | 5 |
 | lsvs | 9 |
@@ -279,6 +285,7 @@ flowchart LR
 | turnier | 45 |
 | umfragen | 13 |
 | upload | 2 |
+| verleih | 13 |
 | veroeffentlichen | 22 |
 | verzehr | 29 |
 | vorstand | 156 |
