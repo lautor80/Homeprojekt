@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 90 | 5 | 10 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 91 | 5 | 11 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,11 +18,11 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 17.12.2026 · KW 51 · 90 Änderungen
+14.12.2026 – 17.12.2026 · KW 51 · 91 Änderungen
 
-Schwerpunkte: TC Oberthal 74 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 14
+Schwerpunkte: TC Oberthal 75 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 14
 
-**Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801)) · Ideenbox (`/tco/ideen`, [#821](https://github.com/lautor80/Homeprojekt/pull/821)) · Fundsachen (`/tco/fundsachen`, [#823](https://github.com/lautor80/Homeprojekt/pull/823)) · Ausleihe (`/tco/ausleihe`, [#824](https://github.com/lautor80/Homeprojekt/pull/824)) · Dokumentensuche (`/tco/dokumentsuche`, [#825](https://github.com/lautor80/Homeprojekt/pull/825))
+**Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801)) · Ideenbox (`/tco/ideen`, [#821](https://github.com/lautor80/Homeprojekt/pull/821)) · Fundsachen (`/tco/fundsachen`, [#823](https://github.com/lautor80/Homeprojekt/pull/823)) · Ausleihe (`/tco/ausleihe`, [#824](https://github.com/lautor80/Homeprojekt/pull/824)) · Dokumentensuche (`/tco/dokumentsuche`, [#825](https://github.com/lautor80/Homeprojekt/pull/825)) · Ankommen im Verein (`/tco/einarbeitung`, [#828](https://github.com/lautor80/Homeprojekt/pull/828))
 
 ### TC Oberthal
 
@@ -100,6 +100,7 @@ Schwerpunkte: TC Oberthal 74 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbas
 - 17.12.2026 [#824](https://github.com/lautor80/Homeprojekt/pull/824) Verleih an Mitglieder (Ballmaschine, Leihschläger) mit QR-Code
 - 17.12.2026 [#825](https://github.com/lautor80/Homeprojekt/pull/825) Dokumentensuche: Livesuche in Paperless als App und im Linkdialog der Anlagen
 - 17.12.2026 [#827](https://github.com/lautor80/Homeprojekt/pull/827) feat(dokumentsuche): Paperless-Suche im Linkdialog der Sitzung und in der Schadensmeldung
+- 17.12.2026 [#828](https://github.com/lautor80/Homeprojekt/pull/828) Ankommen im Verein: Startplan für Neumitglieder mit Ansprechpartnern je Schritt
 
 **Fehlerbehebung**
 
