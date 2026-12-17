@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 20
 apps: /tco/platz-buchen
 fuer: Mitglieder, Hallennutzer, Hallenwart
-stand: 2026-12-15
+stand: 2026-12-17
 ---
 Hier buchst du Plätze in der Halle und auf der Freianlage, siehst deine Buchungen und Rechnungen und lässt dich benachrichtigen, wenn eine belegte Zeit frei wird.
 
@@ -54,6 +54,7 @@ Mitglied: Rechnung bezahlen
 
 - **Freie Zeit suchen** im Kalender: Zeitraum, Wochentage, Uhrzeit und Dauer wählen, die Liste zeigt passende freie Zeiten. Antippen öffnet gleich die Buchung.
 - Ist deine Wunschzeit belegt, tippe sie an und merke sie vor. Wird sie frei, bekommst du eine Nachricht. Wer zuerst bucht, bekommt den Platz. Du kannst höchstens 5 Zeiten gleichzeitig vormerken.
+- Ist die Halle an diesem Wochentag zu manchen Stunden meist schon Tage vorher voll, steht über dem Kalender ein **Tipp**, z. B. „Montags ist die Halle 18–21 Uhr meist 5 Tage vorher voll“. Er kommt aus der Hallenauswertung der laufenden Saison (mindestens 85 % belegt) und wird einmal am Tag neu berechnet.
 
 ## Meine Buchungen
 
@@ -66,6 +67,7 @@ Mitglied: Rechnung bezahlen
 | **Aktuelle Rechnung** | die laufende Rechnung mit allen Positionen; ist sie gestellt, öffnet **Rechnung öffnen** das PDF, und bei eingeschalteter Online-Zahlung bezahlst du sie gleich per SumUp bzw. PayPal |
 | **Frühere Rechnungen** | nach Jahren |
 | **In Kalender übernehmen** | lädt alle kommenden Termine als Datei für den Kalender des Handys oder Outlook |
+| **Meine Hallensaison** | deine gespielten Hallenstunden der laufenden Saison, Zahl der Buchungen und deine häufigste Zeit. Nur du siehst deine Zahlen. |
 
 Für die nächste Saison bewirbst du dich im Reiter **Abo-Bewerbung** um einen festen Termin, solange der Verein die Bewerbung geöffnet hat.
 

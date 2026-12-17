@@ -1,0 +1,26 @@
+# Hallenauswertung
+
+Konzept 17.12.2026 (Mockup: Projektordner `Konzepte/hallenbuchung-auswertung/`), Variante B in Stufen:
+
+1. **Stufe 1** – Auswertungs-Designer: zweites Gruppenfeld + Heatmap, neue Felder der Hallenbuchungen (siehe [auswertungen.md](auswertungen.md)).
+2. **Stufe 2** – App **Hallenauswertung** (`/tco/hallenauswertung`, Recht `tco.halle:display`): Überblick, Wann, Wer; Stunden/Euro.
+3. **Stufe 3** – Vorhersage „schon gebucht + Nachlauf“, Hinweis in Platz buchen, „Meine Hallensaison“.
+
+## Rechnen (Stufe 2)
+
+- Server: `modules/tco/server/halle/auswertung.ts` (lesen), `auswertung-regeln.ts` (rein, getestet in `server/test/tco_hallen_auswertung.test.ts`), Route `GET /halle/auswertung?saison=JJJJ`.
+- Saison 01.09.–30.04. wie die Belegungsquote (`dashboard/kpi.ts → hallenSaison`). „Vorjahr“ = Vorsaison bis zum gleichen Tag nach Saisonbeginn.
+- Hallenbuchungen = Buchungen, die nicht auf einem Freiplatz liegen. Arten wie die Hallendiagramme: Jugendtraining über den Kunden (`JUGEND_KUNDE`), Status 3 Abo, 1/5 Einzel, 2 storniert, 4 entfallen. Feste Belegungen (Training, Schnupper, Veranstaltung) zählen als „Training/Veranstaltung“, je belegtem Hallenplatz, ohne abgesagte Termine.
+- Auslastung = belegte Platzminuten / buchbare Platzminuten (Wochentage und Buchungszeiten der aktiven Hallenplätze), je Wochentag und Stunde und gesamt.
+- Betrag = `bookings.preis`, sonst Summe aus `halle_preisteile`.
+- Vorlauf = Spieltag − Tag der Buchung (`erstellt_um` in Europe/Berlin, sonst `erstellt`), nur Einzel.
+- Namen nur mit `tco.werte:einzeln`, sonst „Bucher n“; Liste der 25 aktivsten. „Fehlen“ = Vorsaison ≥ 10 Std, diese Saison noch keine Buchung.
+- Hinweise aus festen Regeln (≥ 90 %, < 15 %, ±5 % zum Vorjahr, Storno +2 Punkte).
+- Oberfläche: `modules/tco/web/halle/HallenAuswertung.tsx` mit den Kernbausteinen `Heatmap`, `Saeulen`, `KpiTile`.
+
+## Vorhersage und Hinweise (Stufe 3)
+
+- `vorhersagen()` in `auswertung-regeln.ts`: für die nächsten 8 Wochen (nur bis Saisonende) je Woche „schon gebucht“ (alles außer Einzel, Einzel nur mit Buchungstag ≤ heute) + Nachlauf. Nachlauf je Vorsaison = Einzelstunden der gleichen Saisonwoche, die weniger als `tage` Tage vor deren Montag gebucht wurden (ohne Buchungstag = spät). Erwartet = gebucht + Mittel; Spanne ±1,28 σ (ab 3 Vorsaisons), bei 2 Vorsaisons deren Bereich +20 %. Sicherheit: hoch (≤ 7 Tage und ≥ 3 Vorsaisons), mittel (≤ 21 Tage), sonst gering.
+- Mindestens 2 Vorsaisons mit Einzelbuchungen (`MIN_VORSAISONS`), sonst `zuWenig` und nur „schon gebucht“ + Vorjahr. Gelesen werden bis zu 3 Vorsaisons. Nur in der laufenden Saison; nur Stunden (kein Euro).
+- Platz buchen: `GET /platz/tag` liefert `volltipps` – Zellen der Heatmap der laufenden Saison mit Auslastung ≥ 85 % und bekanntem Vorlauf (`vollHinweise`), gefiltert auf den Wochentag, nur für heute und später; einmal am Tag gerechnet (`platzHinweise`, Cache im Prozess). Text über `volltippText` (Nachbarstunden zusammengefasst).
+- `GET /platz/hallensaison` (`meineHallensaison`): eigene Stunden, Buchungen, häufigste Zeit der laufenden Saison – nur Buchungen des angemeldeten Mitglieds (Benutzer oder EP3-Kundenname).

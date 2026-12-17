@@ -73,6 +73,7 @@ const Datenquellen = nachSeite(() => import('./werte/Datenquellen'), 'Datenquell
 // Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
 const Hallenabrechnung = nachSeite(() => import('./Hallenabrechnung'), 'Hallenabrechnung');
 const HallenLastschrift = nachSeite(() => import('./halle/HallenLastschrift'), 'HallenLastschrift');
+const HallenAuswertung = nachSeite(() => import('./halle/HallenAuswertung'), 'HallenAuswertung');
 const FiBelege = nachSeite(() => import('./fi/FiBelege'), 'FiBelege');
 const Jugendtraining = nachSeite(() => import('./jt/Jugendtraining'), 'Jugendtraining');
 const MeinVerzehr = nachSeite(() => import('./verzehr/MeinVerzehr'), 'MeinVerzehr');
@@ -421,6 +422,7 @@ const mod: WebModule = {
           children: [
             { text: 'Hallenabrechnung', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display' },
             { text: 'Hallen-Lastschrift', icon: 'batch-payments', path: '/tco/hallen-lastschrift', permission: 'tco.halle:lastschrift' },
+            { text: 'Hallenauswertung', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:display' },
             { text: 'Hallenschlüssel', icon: 'key', path: '/tco/hallenschluessel', permission: 'tco.schluessel:display' },
             { text: 'Gutscheine', icon: 'tags', path: '/tco/gutscheine', permission: 'tco.gutschein:display' },
             { text: 'Platzverwaltung', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
@@ -486,6 +488,7 @@ const mod: WebModule = {
     { path: '/tco/veroeffentlichen/:id', component: Veroeffentlichen, permission: 'tco.veroeffentlichen:display' },
     { path: '/tco/halle', component: Hallenabrechnung, permission: 'tco.halle:display' },
     { path: '/tco/hallen-lastschrift', component: HallenLastschrift, permission: 'tco.halle:lastschrift' },
+    { path: '/tco/hallenauswertung', component: HallenAuswertung, permission: 'tco.halle:display' },
     // bisherige App „Hallenpreise“: jetzt die Sicht „Hallenpreise (Wochenplan)“ von „Produkte und Preise“ – alte Adresse bleibt gültig
     { path: '/tco/hallenpreise', component: ZuHallenpreisen, permission: 'tco.halle:display' },
     { path: '/tco/platz-buchen', component: PlatzBuchen, permission: 'tco.platzbuchung:edit' },
@@ -627,6 +630,7 @@ const mod: WebModule = {
     { text: 'Meine Turniere', subtitle: 'Eigene Spiele, Ergebnisse eintragen und bestätigen', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
     { text: 'Meine Umfragen', subtitle: 'Umfragen des Vereins beantworten, Ergebnis nach dem Ende', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
+    { text: 'Hallenauswertung', subtitle: 'Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:display' },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
     { text: 'Meine Daten', subtitle: 'Kontakt, Bankverbindung, Verträge, Kündigung', icon: 'customer', path: '/tco/meine-daten', permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },
     { text: 'Platzverwaltung', subtitle: 'Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },

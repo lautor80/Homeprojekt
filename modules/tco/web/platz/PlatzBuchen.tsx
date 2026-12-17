@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { volltippText } from '../../server/halle/auswertung-regeln';
 import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -74,7 +75,12 @@ interface Tag {
   rechte?: { verwalten: boolean };
   /** belegte Zeit vormerken („Sag mir, wenn frei wird“) – false, wenn der Verein die Nachricht abgeschaltet hat */
   vormerken?: boolean;
+  /** Hallenauswertung: Stunden dieses Wochentags, die meist schon `tage` Tage vorher voll sind */
+  volltipps?: { wochentag: number; stunde: number; tage: number }[];
 }
+/** „Meine Hallensaison“: nur die eigenen Zahlen */
+interface Hallensaison { saison: string; stunden: number; buchungen: number; meist: string | null }
+
 
 /** Preisklassen für die Legende: je Preis einmal, in der Reihenfolge und mit den Farben der Hallenpreise */
 export function preisklassen(zonen: Preiszone[]): Pick<Preiszone, 'prodKey' | 'text' | 'stundenpreis' | 'farbe'>[] {
@@ -207,6 +213,8 @@ export function PlatzBuchen() {
   const [sperre, setSperre] = useState(false);
   const [suche, setSuche] = useState(false);
   const [vormerk, setVormerk] = useState<{ p: TagPlatz; b: Belegt } | null>(null);
+  const [hs, setHs] = useState<Hallensaison | null>(null);
+  useEffect(() => { if (ansicht === 'meine') api.get<Hallensaison>(`${PB}/hallensaison`).then(setHs).catch(() => setHs(null)); }, [ansicht]);
 
   const fehler = (e: unknown) => { const x = e as { status?: number; message: string }; if (x.status === 403) setKein(x.message); else setError(x.message); };
   const tagLaden = (d = datum) => api.get<Tag>(`${PB}/tag?datum=${d}`).then(setTag).catch(fehler);
@@ -283,6 +291,11 @@ export function PlatzBuchen() {
                 <b>Halle verschlossen:</b> {tag.hallenhinweis}
               </MessageStrip>
             )}
+            {!!tag?.volltipps?.length && plaetze.some((p) => p.art === 'HALLE') && (
+              <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+                <b>Tipp:</b> {['Montags', 'Dienstags', 'Mittwochs', 'Donnerstags', 'Freitags', 'Samstags', 'Sonntags'][tag.volltipps[0].wochentag]} ist die Halle {volltippText(tag.volltipps)}. Lieber früh buchen.
+              </MessageStrip>
+            )}
             <div className="portal-pb__legende">
               <span><i className="portal-pb__punkt portal-pb__punkt--frei" />frei – antippen zum Buchen{verwalten ? ' oder Training eintragen' : ''}</span>
               <span><i className="portal-pb__punkt portal-pb__punkt--eigen" />meine Buchung</span>
@@ -335,6 +348,12 @@ export function PlatzBuchen() {
               {art !== 'rechnung' && <Button design="Transparent" icon="appointment-2" onClick={() => { window.location.href = `${PB}/kalender.ics`; }}
                                              tooltip="Alle kommenden Buchungen in den Kalender des Handys oder in Outlook übernehmen">In Kalender übernehmen</Button>}
             </div>
+            {/* Meine Hallensaison: nur die eigenen Zahlen der laufenden Hallensaison */}
+            {art !== 'rechnung' && hs && hs.buchungen > 0 && (
+              <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+                <b>Meine Hallensaison {hs.saison}:</b> {hs.stunden.toLocaleString('de-DE')} Std. in {hs.buchungen === 1 ? '1 Buchung' : `${hs.buchungen} Buchungen`}{hs.meist ? `, meist ${hs.meist}` : ''}.
+              </MessageStrip>
+            )}
             {art === 'rechnung' && (!rechnungen ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
               <>
                 <Section title="Aktuelle Rechnung" flush>
