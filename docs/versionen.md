@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 81 | 3 | 6 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 17.12.2026 | KW 51 | 82 | 3 | 6 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 17.12.2026 · KW 51 · 81 Änderungen
+14.12.2026 – 17.12.2026 · KW 51 · 82 Änderungen
 
-Schwerpunkte: TC Oberthal 67 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 12
+Schwerpunkte: TC Oberthal 68 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 12
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801))
 
@@ -93,6 +93,7 @@ Schwerpunkte: TC Oberthal 67 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbas
 - 17.12.2026 [#816](https://github.com/lautor80/Homeprojekt/pull/816) FI Bankimport: Zahler über die IBAN erkennen (Issue #813)
 - 17.12.2026 [#817](https://github.com/lautor80/Homeprojekt/pull/817) FI Bankimport: Trefferqualität der Kontierungsvorschläge (Issue #815)
 - 17.12.2026 [#818](https://github.com/lautor80/Homeprojekt/pull/818) Platzampel, Zustandsmeldung, Sperre bis „geplant bis“ und Wiedereinplanen (#805)
+- 17.12.2026 [#819](https://github.com/lautor80/Homeprojekt/pull/819) Generalversammlung: Blockwahl des Vorstands (#806)
 
 **Fehlerbehebung**
 
