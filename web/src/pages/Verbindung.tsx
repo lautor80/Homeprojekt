@@ -29,14 +29,16 @@ interface Test { ok: boolean; text: string; dauer_ms?: number }
 
 const AUTH_TEXT: Record<AuthArt, string> = { keine: 'keine Anmeldung', token: 'API-Token (Authorization: Token …)', header: 'Schlüssel im eigenen Header', basic: 'Benutzer und Passwort (Basic Auth)' };
 
-export function Verbindung({ def }: { def: Def }) {
+/** onGesichert: die Seite lädt die Anbindungen neu – sonst zeigt ein Reiterwechsel wieder den Stand vom ersten Laden */
+export function Verbindung({ def, onGesichert }: { def: Def; onGesichert?: () => void }) {
   const [w, setW] = useState<Werte>(def.werte);
   const [geaendert, setGeaendert] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [test, setTest] = useState<Test | null>(null);
   const sperre = useSperre('VERBINDUNG', def.id, geaendert, { bezeichnung: def.text });
-  useEffect(() => { setW(def.werte); }, [def.werte]);
+  // neu geladene Werte übernehmen – nicht über eine laufende Eingabe hinweg
+  useEffect(() => { if (!geaendert) setW(def.werte); }, [def.werte]); // eslint-disable-line react-hooks/exhaustive-deps
   const ro = geaendert && !sperre.eigen;
   const set = (k: keyof Werte) => (v: string | null) => { setW({ ...w, [k]: v ?? '' }); setGeaendert(true); };
   const f = def.felder ?? {};
@@ -48,6 +50,7 @@ export function Verbindung({ def }: { def: Def }) {
       const r = await api.put<Werte>(`/api/verbindungen/${encodeURIComponent(def.id)}`, w);
       setW(r); setGeaendert(false);
       toast(`${def.text} gesichert`);
+      onGesichert?.();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function pruefen() {

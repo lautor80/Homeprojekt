@@ -186,7 +186,7 @@ export const TCO_VERBINDUNGEN: VerbindungDef[] = [
     id: 'tco.sumup', text: 'SumUp (Online-Zahlung)', reiter: 'Online-Zahlung',
     beschreibung: 'SumUp Hosted Checkout: Karte, Apple Pay, Google Pay auf der Bezahlseite von SumUp. API-Schlüssel (sup_sk_…) aus dem SumUp-Konto → '
       + 'Entwickler → API-Schlüssel; für Tests den Schlüssel eines Test-Händlerkontos verwenden. Adresse leer lassen (https://api.sumup.com).',
-    auth: ['header'], header_name: 'Authorization',
+    auth: ['header'], header_name: 'Authorization', standardUrl: 'https://api.sumup.com',
     felder: { url: 'Adresse der API (leer = https://api.sumup.com)', geheimnis: 'API-Schlüssel (sup_sk_…)', header_name: 'Header (Authorization)' },
     zusatz: [{ key: 'merchant_code', text: 'Händlercode (Merchant Code)', platzhalter: 'z. B. MC1234AB' }],
     pruefen: async (v) => {

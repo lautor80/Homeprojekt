@@ -15,7 +15,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { verbindungenCacheLeeren, paperlessFuer, paperlessAlle, paperlessDef, uebernehmen, authHeader } = await import('../src/lib/verbindungen.js');
+const { verbindungenCacheLeeren, paperlessFuer, paperlessAlle, paperlessDef, uebernehmen, authHeader, eingerichtetLaut } = await import('../src/lib/verbindungen.js');
 const PAPERLESS_DEF = paperlessDef('tco', 'TC Oberthal');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -261,4 +261,12 @@ test('Nextcloud: ein Zugang (#232, S2) – die Migration übernimmt den der Sich
   await migrate(activeModules(), () => {});
   assert.equal((await sql`select auth_user from core.verbindungen where id = 'nextcloud'`)[0].auth_user, 'gepflegt');
   await sql`update core.backup_export set url = '', benutzer = '', passwort = '' where id = 1`;
+});
+
+test('Stand „eingerichtet“: mit Adresse – mit Standardadresse der Definition (SumUp) schon mit Schlüssel', () => {
+  const v = { id: 'x', url: '', auth_art: 'header' as const, auth_user: null, header_name: 'Authorization', geheimnis: 'sup_sk_1', einstellungen: {} };
+  assert.equal(eingerichtetLaut({}, v), false, 'ohne Standardadresse zählt nur die Adresse');
+  assert.equal(eingerichtetLaut({ standardUrl: 'https://api.sumup.com' }, v), true);
+  assert.equal(eingerichtetLaut({ standardUrl: 'https://api.sumup.com' }, { ...v, geheimnis: null }), false);
+  assert.equal(eingerichtetLaut({}, { ...v, url: 'https://x.example' }), true);
 });

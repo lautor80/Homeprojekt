@@ -45,6 +45,11 @@ export interface VerbindungDef {
   zusatz?: { key: string; text: string; platzhalter?: string }[];
   /** zusätzliche Einstellungen prüfen und bereinigen (wirft BusinessError); ohne Angabe werden sie unverändert übernommen */
   einstellungen?: (e: Record<string, unknown>) => Record<string, unknown>;
+  /**
+   * Adresse, die der Aufrufer ohne Eintrag verwendet (z. B. SumUp: https://api.sumup.com). Dann gilt die Anbindung schon mit
+   * hinterlegtem Schlüssel als eingerichtet (Stand in Administration → Schnittstellen), nicht erst mit einer Adresse.
+   */
+  standardUrl?: string;
 }
 
 export interface VerbindungGruppe { modul: string; name: string; verbindungen: VerbindungDef[] }
@@ -72,6 +77,8 @@ export async function verbindungLesen(id: string, db: Tx = sql as unknown as Tx)
 }
 
 export const eingerichtet = (v: Verbindung) => !!v.url.trim();
+/** eingerichtet laut Definition: mit Adresse – oder, wenn die Definition eine Standardadresse hat, mit Schlüssel */
+export const eingerichtetLaut = (def: Pick<VerbindungDef, 'standardUrl'>, v: Verbindung) => eingerichtet(v) || (!!def.standardUrl && !!v.geheimnis);
 
 /** HTTP-Header für die Anmeldung an der Verbindung */
 export function authHeader(v: Verbindung): Record<string, string> {

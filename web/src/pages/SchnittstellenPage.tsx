@@ -66,7 +66,7 @@ export function SchnittstellenPage() {
             <div key={b.modul}>
               {/* je Bereich ein Block: erst der Zugang, dann die Abschnitte des Moduls (Importe, Regeln, Felder) */}
               <div className="portal-schnitt__bereich">{b.name}</div>
-              {b.zugaenge.map((d) => <Verbindung key={d.id} def={d} />)}
+              {b.zugaenge.map((d) => <Verbindung key={d.id} def={d} onGesichert={() => void loaded.reload()} />)}
               {b.abschnitte.map((a) => { const A = a.component; return <Section key={a.id} title={a.text}><Nachladen><A /></Nachladen></Section>; })}
             </div>
           ))}
