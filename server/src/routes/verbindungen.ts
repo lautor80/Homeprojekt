@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { change, requireAuth } from '../auth.js';
 import { BusinessError } from '../errors.js';
 import { verbindungDef, verbindungsGruppen } from '../modules.js';
-import { eingerichtet, istPaperlessId, maskieren, paperlessEindeutig, uebernehmen, verbindungLesen, verbindungSpeichern, type AuthArt } from '../lib/verbindungen.js';
+import { eingerichtetLaut, istPaperlessId, maskieren, paperlessEindeutig, uebernehmen, verbindungLesen, verbindungSpeichern, type AuthArt } from '../lib/verbindungen.js';
 import { offeneStoerungen, stoerungSchluessel } from '../lib/hinweise.js';
 
 /** Rechnername der ersten Adresse – so benennt der Paperless-Client seinen Zugang in Störungsmeldungen (lib/paperless.ts, wo()) */
@@ -38,12 +38,12 @@ export async function verbindungenRoutes(app: FastifyInstance) {
         const { pruefen, ...def } = d;
         // Paperless meldet je Zugang (Rechnername der ersten Adresse), der E-Mail-Versand des Portals jede nicht gesendete E-Mail,
         // alle anderen Anbindungen der Module melden mit ihrer Id (tcoSchnittstelle)
-        const s = !eingerichtet(roh) ? null
+        const s = !eingerichtetLaut(d, roh) ? null
           : istPaperlessId(d.id) ? stoerungen.get(stoerungSchluessel('core', 'PAPERLESS', rechner(roh.url)))
             : d.id === 'mail' ? stoerungen.get(stoerungSchluessel('core', 'MAIL_FEHLER'))
               // überwachte Aufrufe melden mit der Id der Anbindung – gleich aus welchem Modul (die Nextcloud des Portals nutzt der Verein)
               : [...stoerungen].find(([k]) => k.endsWith(`\nSCHNITTSTELLE\n${d.id}`))?.[1];
-        const stand = !eingerichtet(roh) ? { eingerichtet: false, gestoert: false, text: 'nicht eingerichtet', seit: null, anzahl: 0 }
+        const stand = !eingerichtetLaut(d, roh) ? { eingerichtet: false, gestoert: false, text: 'nicht eingerichtet', seit: null, anzahl: 0 }
           : s ? { eingerichtet: true, gestoert: true, ...s } : { eingerichtet: true, gestoert: false, text: 'keine Störung gemeldet', seit: null, anzahl: 0 };
         verbindungen.push({ ...def, pruefbar: !!pruefen, stand, werte: { ...v, auth_art: v.url || v.geheimnis ? v.auth_art : (d.auth[0] as AuthArt) } });
       }
