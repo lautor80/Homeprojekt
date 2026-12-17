@@ -12,6 +12,7 @@ import { dat } from '../util';
 import { VS, type GvDaten, type SitzungDetail } from './typen';
 import { heute } from '@core/datum';
 import { DIALOG_BREITE } from '@core/geraet';
+import { WahlSection } from './Wahl';
 
 /**
  * Zusatzbereiche einer Sitzung: Einladung per E-Mail (alle Sitzungsarten; als Rundschreiben, sofort oder terminiert),
@@ -111,6 +112,9 @@ export function SitzungZusatz({ s, onGeaendert }: { s: SitzungDetail; onGeaender
           )}
         </Section>
       )}
+
+      {/* ---- Neuwahlen als Blockwahl (Generalversammlung, Issue #806) */}
+      {g.gv && <WahlSection s={s} onGeaendert={onGeaendert} />}
 
       {/* ---- Ehrungen (Generalversammlung) */}
       {g.ehrungen && (

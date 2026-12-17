@@ -520,6 +520,15 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'vorstand_wahl', gruppe: G.verein, titel: 'Generalversammlung: Kandidatur bei der Vorstandswahl', tabelle: 'tco.vs_wahl_amt', bezug: 'adrnr', art: 'adrnr',
+    join: 'join tco.vs_wahl w on w.id = t.wahl_id left join tco.vs_sitzungen vs on vs.id = w.sitzung_id', sortierung: 'vs.datum',
+    felder: [
+      { spalte: 'datum', titel: 'Versammlung', sql: 'vs.datum', art: 'datum' }, { spalte: 'amt', titel: 'Amt' },
+      { spalte: 'einzel', titel: 'Einzelwahl', sql: "case when t.einzel then 'ja' else 'nein' end" },
+      { spalte: 'angenommen', titel: 'Wahl angenommen', sql: "case when t.angenommen then 'ja' else 'nein' end" },
+    ],
+  },
+  {
     id: 'vorstand_stimmen', gruppe: G.verein, titel: 'Sitzungen: digitale Stimmen zu Beschlüssen', tabelle: 'tco.vs_stimmen', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.vs_eintraege x on x.id = t.eintrag_id', sortierung: 't.erstellt_am',
     felder: [
@@ -780,6 +789,7 @@ export const QUELLEN: Quelle[] = [
  * (Spalten, die schon als Feld einer Quelle derselben Tabelle ausgegeben werden, stehen hier ebenfalls.)
  */
 export const AUSNAHMEN: Record<string, string> = {
+  'tco.vs_wahl_amt.bisher_adrnr': 'nur Vorbelegung der Vorstandswahl mit dem bisherigen Amtsinhaber – das Amt selbst steht in den Gruppenrollen (Quelle Mitgliedergruppen)',
   'tco.familienverknuepfungen.adrnr_b': 'von der Quelle „Familienverknüpfungen“ über die Bedingung (adrnr_a oder adrnr_b) erfasst',
   'tco.da_protokoll.adrnr': 'Protokoll der Datenauskünfte selbst – erscheint in der App „Datenauskunft“ (Reiter Protokoll), nicht in der Auskunft',
   'tco.halle_preisteile.adrnr': 'abgeleitete Auswertungstabelle (#656), täglich aus Hallenbuchungen und Hallenrechnungen neu aufgebaut – die Buchungen und Rechnungen selbst stehen in der Auskunft',
