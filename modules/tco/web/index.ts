@@ -138,6 +138,7 @@ const Platzverwaltung = nachSeite(() => import('./platz/Platzverwaltung'), 'Plat
 const Serienbuchung = nachSeite(() => import('./platz/Serienbuchung'), 'Serienbuchung');
 const Dokumenteneingang = nachSeite(() => import('./eingang/Dokumenteneingang'), 'Dokumenteneingang');
 const SchadenMelden = nachSeite(() => import('./instandhaltung/SchadenMelden'), 'SchadenMelden');
+const Ausleihe = nachSeite(() => import('./verleih/Ausleihe'), 'Ausleihe');
 const Fundsachen = nachSeite(() => import('./fundsachen/Fundsachen'), 'Fundsachen');
 const Zaehlerstaende = nachSeite(() => import('./zaehler/Zaehlerstaende'), 'Zaehlerstaende');
 const ZaehlerDetail = nachSeite(() => import('./zaehler/ZaehlerDetail'), 'ZaehlerDetail');
@@ -382,6 +383,8 @@ const mod: WebModule = {
             { text: 'Fundsachen', icon: 'search', path: '/tco/fundsachen', permission: 'tco.fundsachen:melden' },
             { text: 'Mannschaftsmeldung', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
             { text: 'Trainingsplan', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
+            // Ausleihe (#810): Ballmaschine, Leihschläger … reservieren, per QR-Code abholen und zurückgeben
+            { text: 'Ausleihe', icon: 'tools-opportunity', path: '/tco/ausleihe', permission: 'tco.verleih:edit' },
             { text: 'Meine Gutscheine', icon: 'wallet', path: '/tco/meine-gutscheine', permission: 'tco.gutschein:einloesen' },
             { text: 'Spielpartner finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
           ],
@@ -578,6 +581,7 @@ const mod: WebModule = {
     { path: '/tco/meine-turniere', component: MeineTurniere, permission: 'tco.turniermeine:edit' },
     { path: '/tco/dokumenteneingang', component: Dokumenteneingang, permission: 'tco.eingang:display' },
     { path: '/tco/schaden', component: SchadenMelden, permission: 'tco.schaden:melden' },
+    { path: '/tco/ausleihe', component: Ausleihe, permission: 'tco.verleih:edit' },
     { path: '/tco/fundsachen', component: Fundsachen, permission: 'tco.fundsachen:melden' },
     { path: '/tco/instandhaltung', component: Instandhaltung, permission: 'tco.instandhaltung:display' },
     { path: '/tco/zaehler', component: Zaehlerstaende, permission: 'tco.zaehler:display' },
@@ -595,7 +599,7 @@ const mod: WebModule = {
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
   // QR-Code am Zähler (/tco/zaehler/erfassen?zaehler=…): nach der Anmeldung direkt zur Erfassung
-  nachAnmeldung: ['/tco/schaden', '/tco/fundsachen', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/protokoll-signieren', '/tco/beschluss', '/tco/umlauf', '/tco/meine-gutscheine', '/tco/meine-aufgaben', '/tco/meine-umfragen'],
+  nachAnmeldung: ['/tco/schaden', '/tco/fundsachen', '/tco/ausleihe', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/protokoll-signieren', '/tco/beschluss', '/tco/umlauf', '/tco/meine-gutscheine', '/tco/meine-aufgaben', '/tco/meine-umfragen'],
   oeffentlich: [
     { pfad: '/beitritt', component: Beitritt },
     { pfad: '/schnuppertraining', component: Schnuppertraining },
@@ -664,6 +668,7 @@ const mod: WebModule = {
     { text: 'Fundsachen', subtitle: 'Etwas verloren oder gefunden? Fundliste mit Fotos, „Gehört mir“', icon: 'search', path: '/tco/fundsachen', permission: 'tco.fundsachen:melden' },
     { text: 'Mannschaftsmeldung', subtitle: 'Für die nächste Saison angeben, in welchen Mannschaften du spielst', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
     { text: 'Trainingsplan', subtitle: 'Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
+    { text: 'Ausleihe', subtitle: 'Ballmaschine und Leihschläger reservieren, per QR-Code ausleihen', icon: 'tools-opportunity', path: '/tco/ausleihe', permission: 'tco.verleih:edit' },
     { text: 'Spielpartner finden', subtitle: 'Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
     { text: 'Geburtstage und Jubiläen', subtitle: 'Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
     { text: 'Meine Arbeitsstunden', subtitle: 'Stand des Jahres sehen und geleistete Stunden melden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },

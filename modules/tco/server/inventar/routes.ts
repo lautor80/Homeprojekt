@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { heute } from '../format.js';
 import { DB } from '../verein.js';
+import { BusinessError } from '../../../../server/src/errors.js';
 import {
   aussondern, ausgeben, detailLesen, exportCsv, gegenstandAendern, gegenstandAnlegen, kategorienLesen, listeLesen, orteLesen, P_INV, personenLesen,
   wiederAufnehmen, zuruecknehmen, type Ich,
@@ -107,6 +108,9 @@ export async function inventarRoutes(app: FastifyInstance) {
   app.post('/inventar/ausleihe/:id/rueckgabe', schreiben, async (req) => {
     const { id } = pId.parse(req.params);
     const b = z.object({ datum, zustand, notiz: optTxt(500) }).parse(req.body);
+    // Ausleihen aus dem Verleih (#810) gehen über den Verleih zurück – dort folgen Schadensmeldung und Gebühr
+    const [v] = await DB`select 1 from tco.verleih_reservierung where ausleihe_id = ${id}`;
+    if (v) throw new BusinessError('Diese Ausleihe stammt aus dem Verleih an Mitglieder – bitte unter „Ausleihe“ → Verwaltung zurücknehmen (dort folgen Schadensmeldung und Gebühr).');
     return change(req, (tx) => zuruecknehmen(tx, id, b, ich(req), heute()), { action: 'INVENTAR_RUECKGABE', reason: String(id) });
   });
 }

@@ -90,6 +90,10 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
   // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)
+  'job:tco.verleih.lauf': { aufgabe: 'INVENTAR_RUECKGABE' },
+  // Verleih (#810): Storno und Rückgabe des Mitglieds – nichts zu tun; defekt legt eine Schadensmeldung an (SCHADEN), die Gebühr steht auf der Hallenrechnung
+  'selbst:tco DELETE /verleih/meine/:id': { ohne: 'Mitglied storniert die eigene Reservierung – nichts zu tun' },
+  'selbst:tco POST /verleih/meine/:id/zurueck': { aufgabe: 'SCHADEN' },
   'job:tco.fundsachen.lauf': { aufgabe: 'FUND' },
   'job:tco.kalender.nuliga': { ohne: 'Ergebnis und Platzkonflikte je Spiel stehen im Laufprotokoll; scheitert der Abruf, meldet der Planer die Störung (Quelle JOB) – Buchungen werden nie storniert' },
 

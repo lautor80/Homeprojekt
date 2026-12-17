@@ -489,6 +489,15 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'verleih', gruppe: G.verein, titel: 'Verleih: Reservierungen und Ausleihen (Ballmaschine, Leihschläger …)', tabelle: 'tco.verleih_reservierung', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.inv_gegenstand g on g.id = t.gegenstand_id', sortierung: 't.von',
+    felder: [
+      { spalte: 'gegenstand', titel: 'Gegenstand', sql: 'g.bezeichnung' }, { spalte: 'menge', titel: 'Menge' },
+      { spalte: 'von', titel: 'Von', art: 'zeitpunkt' }, { spalte: 'bis', titel: 'Bis', art: 'zeitpunkt' }, { spalte: 'status', titel: 'Stand' },
+      { spalte: 'zustand', titel: 'Zustand bei Rückgabe' }, { spalte: 'rgnr_txt', titel: 'Rechnung' },
+    ],
+  },
+  {
     id: 'kalender_helfer', gruppe: G.verein, titel: 'Vereinskalender: Einträge im Helferplan', tabelle: 'tco.kal_helfer', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.kal_helfer_aufgaben ha on ha.id = t.aufgabe_id left join tco.kal_events e on e.id = ha.event_id', sortierung: 'e.beginn',
     felder: [

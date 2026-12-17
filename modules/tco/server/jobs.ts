@@ -738,6 +738,33 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.verleih.lauf',
+    text: 'Verleih: verfallene Reservierungen, überfällige Rückgaben',
+    beschreibung: 'Lässt Reservierungen des Verleihs verfallen, die bis zum Ende nicht abgeholt wurden, und erinnert bei ausgeliehenen Gegenständen nach dem Ende '
+      + 'der Reservierung höchstens einmal am Tag per Push das Mitglied und alle, die das Inventar pflegen (überfällige Rückgaben stehen auch im Arbeitsvorrat).',
+    bereich: 'Instandhaltung → Inventar',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.inventar:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Ausleihe'));
+      if (aus) return aus;
+      const { lauf } = await import('./verleih/logik.js');
+      const { pushAnBenutzer, pushAnRecht } = await import('../../../server/src/lib/push.js');
+      const { PUSH } = await import('./push.js');
+      const r = await (await db()).withChange(aenderung(ctx, 'VERLEIH_LAUF'), (tx) => lauf(tx));
+      if (!r.verfallen && !r.erinnern.length) return nichts(ctx, 'Nichts fällig.');
+      for (const e of r.erinnern) {
+        ctx.log(`${e.nummer}: Rückgabe überfällig – Erinnerung`);
+        if (e.benutzer) await pushAnBenutzer([e.benutzer], PUSH.verleih, { titel: 'Bitte zurückgeben', text: e.text, pfad: '/tco/ausleihe' }).catch(() => 0);
+      }
+      if (r.erinnern.length) {
+        await pushAnRecht('tco.inventar:edit', PUSH.verleihVerwalter, { titel: `Verleih: ${n(r.erinnern.length, 'Rückgabe', 'Rückgaben')} überfällig`,
+          text: r.erinnern.map((e) => e.nummer).join(', '), pfad: '/tco/ausleihe?verwaltung=1' }).catch(() => 0);
+      }
+      return `${n(r.verfallen, 'Reservierung', 'Reservierungen')} verfallen, ${n(r.erinnern.length, 'Erinnerung', 'Erinnerungen')}.`;
+    },
+  },
+  {
     id: 'tco.fundsachen.lauf',
     text: 'Fundsachen: Frist und Fotos',
     beschreibung: 'Meldet Funde, deren Aufbewahrungsfrist abgelaufen ist, einmal per Push an alle, die Fundsachen verwalten (sie stehen bis zum Abschluss im Arbeitsvorrat), '
