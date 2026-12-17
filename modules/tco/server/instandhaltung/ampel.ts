@@ -17,7 +17,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { addTage, dat, heute } from '../format.js';
 import { festeAbsagen, festeSpeichern, festeLoeschen } from '../platz/belegungen.js';
-import { belegungLesen, jetzt, plaetzeLesen, verwaltungStornieren } from '../platz/logik.js';
+import { belegungLesen, geschlossen, jetzt, plaetzeLesen, verwaltungStornieren } from '../platz/logik.js';
 import { minuten } from '../halle/preis.js';
 import { einstellungenLesen, kopfLesen, protokoll, type Ich } from './logik.js';
 import { AUSWIRKUNG, STATUS_OFFEN, kurz, type Auswirkung } from './regeln.js';
@@ -46,6 +46,8 @@ const hhmm = (min: number) => (min >= 1440 ? '24:00' : `${String(Math.floor(min 
 export interface AmpelPlatz {
   platzId: number; platz: string; art: string; farbe: Farbe; grund: string | null; bis: string | null;
   meldungId: number | null; nummer: string | null; gesperrt: boolean; vorschlag: boolean; zustand: boolean;
+  /** heute nicht geöffnet: Begründung aus der Verfügbarkeit des Platzes (z. B. „buchbar ab 01.04.2027“), sonst null */
+  geschlossen: string | null;
 }
 
 export async function ampelLesen(db: Db): Promise<AmpelPlatz[]> {
@@ -69,6 +71,8 @@ export async function ampelLesen(db: Db): Promise<AmpelPlatz[]> {
       platzId: p.id, platz: p.name, art: p.art, farbe: farbeAus(ms as never), grund: top ? kurz(String(top.beschreibung), 160) : null,
       bis: top?.geplant_bis ?? null, meldungId: top?.id ?? null, nummer: top?.nummer ?? null,
       gesperrt: ms.some((m) => m.gesperrt), vorschlag: ms.some((m) => m.vorschlag), zustand: top?.art === 'ZUSTAND',
+      // heute nicht geöffnet (Verfügbarkeit der Platzverwaltung: Gültigkeit, Wochentage) – Platz buchen und Kachel lassen ihn weg
+      geschlossen: geschlossen(p, h),
     };
   });
 }

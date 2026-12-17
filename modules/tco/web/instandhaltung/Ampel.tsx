@@ -17,6 +17,8 @@ import { TCO, dat } from '../util';
 export interface AmpelPlatz {
   platzId: number; platz: string; art: string; farbe: 'GRUEN' | 'GELB' | 'ROT'; grund: string | null; bis: string | null;
   meldungId: number | null; nummer: string | null; gesperrt: boolean; vorschlag: boolean; zustand: boolean;
+  /** heute nicht geöffnet (Verfügbarkeit des Platzes) */
+  geschlossen: string | null;
 }
 
 const FARBE = { GRUEN: 'var(--sapPositiveColor)', GELB: 'var(--sapCriticalColor)', ROT: 'var(--sapNegativeColor)' } as const;
@@ -24,12 +26,15 @@ const TEXT = { GRUEN: 'bespielbar', GELB: 'eingeschränkt', ROT: 'nicht bespielb
 
 export const ampelLaden = () => api.get<AmpelPlatz[]>(`${TCO}/platz-ampel`);
 
-/** Zeile mit einer Ampel je Platz; Klick zeigt Grund und „bis“ */
-export function PlatzAmpel({ nurFrei = false, version = 0 }: { nurFrei?: boolean; version?: number }) {
+/**
+ * Zeile mit einer Ampel je Platz; Klick zeigt Grund und „bis“.
+ * Plätze, die heute laut Verfügbarkeit nicht geöffnet sind (z. B. Freiplätze im Winter), stehen nur mit `alle` (Instandhaltung) in der Zeile.
+ */
+export function PlatzAmpel({ nurFrei = false, alle = false, version = 0 }: { nurFrei?: boolean; alle?: boolean; version?: number }) {
   const [liste, setListe] = useState<AmpelPlatz[] | null>(null);
   const [offen, setOffen] = useState<number | null>(null);
   useEffect(() => { ampelLaden().then(setListe).catch(() => setListe([])); }, [version]);
-  const zeigen = (liste ?? []).filter((p) => !nurFrei || p.art === 'FREI');
+  const zeigen = (liste ?? []).filter((p) => (!nurFrei || p.art === 'FREI') && (alle || !p.geschlossen));
   if (!zeigen.length) return null;
   const sel = zeigen.find((p) => p.platzId === offen);
   return (
@@ -43,6 +48,7 @@ export function PlatzAmpel({ nurFrei = false, version = 0 }: { nurFrei?: boolean
                     color: 'var(--sapTextColor)', font: 'inherit', cursor: 'pointer' }}>
             <span aria-hidden="true" style={{ width: '0.8rem', height: '0.8rem', borderRadius: '50%', background: FARBE[p.farbe], flex: 'none' }} />
             <span>{p.platz}</span>
+            {p.geschlossen && <span className="portal-muted portal-small">geschlossen</span>}
           </button>
         ))}
       </div>
@@ -52,6 +58,7 @@ export function PlatzAmpel({ nurFrei = false, version = 0 }: { nurFrei?: boolean
           {sel.gesperrt ? ' · gesperrt' : sel.vorschlag ? ' · Sperre beantragt' : ''}
           {sel.bis ? ` · voraussichtlich bis ${dat(sel.bis)}` : ''}
           {sel.grund ? ` – ${sel.grund}` : ''}
+          {sel.geschlossen ? ` · heute geschlossen (${sel.geschlossen})` : ''}
         </MessageStrip>
       )}
     </div>
