@@ -12,7 +12,7 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { DUNKEL, FARBE, GRID as KERN_GRID, GUT, HINTERGRUND, SCHLECHT, SCHRIFT, TEXT, beschriftungsSchritt, legende, titelZeilen, zeichenBreite } from '@core/components/diagramm';
-import { useBreite } from '@core/components/useBreite';
+import { useBreite, useUnterGrenze } from '@core/components/useBreite';
 import { betrag } from '../util';
 import { FOLIEN_FARBE, FolienEcke, REIHEN_FARBEN, festwerte, folieInfo, type FestReihe, type ZurFolieInfo } from '../folien/ZurFolie';
 import { kurz, std, type Combo, type Point, type Stacked, type Verlauf } from './typen';
@@ -289,7 +289,7 @@ export function StackedBarChart(p: StackedProps) {
 }
 function Gestapelt({ groups, bars, stacks, values, mainBar, title, unit, emptyText, zurFolie, W }: StackedProps & { W: number }) {
   const pid = useMemo(() => `h${Math.random().toString(36).slice(2, 8)}`, []);
-  const ML = 56, MR = 20, PH = W < 500 ? 200 : 260;
+  const ML = 56, MR = 20, PH = useUnterGrenze(W, 500) ? 200 : 260;
   const ng = groups.length, nb = bars.length;
   const th = titelHoehe(title, W - ML - 40);
   // Summen je Balken und Skala
