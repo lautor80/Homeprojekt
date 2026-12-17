@@ -94,6 +94,61 @@ export function sumup(v: Verbindung, abruf: Abruf = standardAbruf): Adapter {
   };
 }
 
+/** Eine Transaktion aus der Historie des SumUp-Kontos (Terminal, Online, Zahlungslink …), auf unsere Sicht gebracht */
+export interface SumupTransaktion {
+  id: string; code: string | null; zeitpunkt: string | null; betrag: number; waehrung: string;
+  status: string; status_text: string; art: string; art_text: string; weg: string; weg_text: string;
+  karte: string | null; benutzer: string | null; beschreibung: string | null;
+}
+const SU_STATUS: Record<string, string> = { SUCCESSFUL: 'erfolgreich', FAILED: 'fehlgeschlagen', CANCELLED: 'storniert', PENDING: 'ausstehend' };
+const SU_ART: Record<string, string> = { PAYMENT: 'Zahlung', REFUND: 'Erstattung', CHARGE_BACK: 'Rückbuchung' };
+const SU_WEG: Record<string, string> = { POS: 'Kartenterminal', ECOM: 'Online', CASH: 'bar', RECURRING: 'wiederkehrend', BALANCE: 'Guthaben', APM: 'alternative Zahlart', MOTO: 'Telefon/Post' };
+/** höchstens so viele Seiten à 100 Einträge je Abruf – schützt vor endlosen Schleifen */
+export const SUMUP_MAX_SEITEN = 20;
+
+/**
+ * Transaktionshistorie des SumUp-Kontos: GET /v2.1/merchants/{merchant_code}/transactions/history (Recht transactions.history),
+ * seitenweise über links[rel=next]. Ohne eingetragenen Händlercode wird er über GET /v0.1/me ermittelt.
+ * `von`/`bis` sind Zeitpunkte (ISO); `mehr` = es gäbe noch weitere Seiten (Zeitraum verkleinern).
+ */
+export async function sumupTransaktionen(v: Verbindung, z: { von: string; bis: string }, abruf: Abruf = standardAbruf): Promise<{ haendler: string; transaktionen: SumupTransaktion[]; mehr: boolean }> {
+  const basis = (v.url || SUMUP_URL).replace(/\/+$/, '');
+  const k = sumupKey(v);
+  if (!k) throw new BusinessError('SumUp: Der API-Schlüssel fehlt (Administration → Schnittstellen → Online-Zahlung).');
+  const kopf = { Authorization: `Bearer ${k}`, Accept: 'application/json' };
+  let haendler = String(v.einstellungen?.merchant_code ?? '').trim();
+  if (!haendler) {
+    const me = await json(await abruf(`${basis}/v0.1/me`, { method: 'GET', headers: kopf }), 'SumUp: Händler ermitteln');
+    haendler = String(me.daten?.merchant_profile?.merchant_code ?? me.daten?.merchant_code ?? '').trim();
+    if (!haendler) throw new BusinessError('SumUp: Der Händlercode ist nicht eingetragen und lässt sich nicht ermitteln.', 502);
+  }
+  const pfad = `${basis}/v2.1/merchants/${encodeURIComponent(haendler)}/transactions/history`;
+  const q = new URLSearchParams({ limit: '100', order: 'descending', oldest_time: z.von, newest_time: z.bis });
+  let url: string | null = `${pfad}?${q}`;
+  const liste: SumupTransaktion[] = [];
+  let seiten = 0;
+  while (url && seiten < SUMUP_MAX_SEITEN) {
+    seiten++;
+    const r = await json(await abruf(url, { method: 'GET', headers: kopf }), 'SumUp: Transaktionen abrufen');
+    const items: any[] = Array.isArray(r.daten?.items) ? r.daten.items : Array.isArray(r.daten) ? r.daten : [];
+    for (const t of items) {
+      const status = String(t?.status ?? ''), art = String(t?.type ?? 'PAYMENT'), weg = String(t?.payment_type ?? '');
+      liste.push({
+        id: String(t?.id ?? t?.transaction_id ?? t?.transaction_code ?? ''), code: t?.transaction_code ?? null, zeitpunkt: t?.timestamp ?? null,
+        betrag: Number(t?.amount ?? 0), waehrung: String(t?.currency ?? 'EUR'),
+        status, status_text: SU_STATUS[status] ?? (status.toLowerCase() || '–'), art, art_text: SU_ART[art] ?? art, weg, weg_text: SU_WEG[weg] ?? (weg || '–'),
+        karte: t?.card_type ?? null, benutzer: t?.user ?? null, beschreibung: t?.product_summary ?? null,
+      });
+    }
+    const next = (Array.isArray(r.daten?.links) ? r.daten.links : []).find((l: any) => l?.rel === 'next')?.href as string | undefined;
+    // absolute Adressen nur beim selben Anbieter – der Schlüssel geht nie an einen fremden Rechner
+    url = !next || !items.length ? null
+      : /^https?:\/\//.test(next) ? (next.startsWith(`${basis}/`) ? next : null)
+        : next.startsWith('/') ? `${basis}${next}` : `${pfad}${next.startsWith('?') ? '' : '?'}${next}`;
+  }
+  return { haendler, transaktionen: liste, mehr: !!url };
+}
+
 // ---------------------------------------------------------------- PayPal
 
 export const PAYPAL_SANDBOX = 'https://api-m.sandbox.paypal.com';

@@ -2,7 +2,8 @@
  * Integrationstest „Online-Zahlung“ (SumUp, PayPal) mit aufgezeichneten Antworten der Anbieter (kein Netz):
  * Hallenrechnung bezahlen (Webhook als Anstoß, Betragsprüfung, FI-Buchung, Rechnung „bezahlt“), Teilnahmegebühr über PayPal
  * (Rücksprung, Einziehen, Forderung „bezahlt“ ohne vorheriges Stellen), Zehnerkarte kaufen und verschenken (Code und PDF für
- * den Käufer, Buchung auf das Erlöskonto des Produkts), Abbruch, Klärungsfall bei doppelter Zahlung, Einstellungen und Rechte.
+ * den Käufer, Buchung auf das Erlöskonto des Produkts), Abbruch, Klärungsfall bei doppelter Zahlung, Einstellungen und Rechte,
+ * Transaktionshistorie des SumUp-Kontos (seitenweise, Zuordnung zu Portal-Zahlungen, Schlüssel nie an fremde Adressen).
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,6 +45,8 @@ const RG = `${J}_951`, RG2 = `${J}_952`;
 const sumup = new Map<string, { status: string; amount: number }>();
 const paypal = new Map<string, { status: string; value: string; capture?: string }>();
 let nr = 0;
+/** Transaktionshistorie des SumUp-Kontos (zwei Seiten); `fremdeSeite` = nächste Seite zeigt auf einen fremden Rechner */
+let historie: { seite1: unknown[]; seite2: unknown[]; fremdeSeite?: boolean; aufrufe: string[] } = { seite1: [], seite2: [], aufrufe: [] };
 const antwort = (json: unknown, status = 200) => ({ status, text: async () => JSON.stringify(json) });
 abrufUmleiten(async (u, init) => {
   const body = init.body?.startsWith('{') ? JSON.parse(init.body) : null;
@@ -51,6 +54,14 @@ abrufUmleiten(async (u, init) => {
     const id = `chk-${++nr}`;
     sumup.set(id, { status: 'PENDING', amount: body.amount });
     return antwort({ id, status: 'PENDING', hosted_checkout_url: `https://checkout.sumup.com/pay/${id}` });
+  }
+  if (u.startsWith('https://api.sumup.com/v2.1/merchants/MC1/transactions/history')) {
+    historie.aufrufe.push(u);
+    if (!u.includes('oldest_ref=')) {
+      const next = historie.fremdeSeite ? 'https://boese.example/v2.1/x?oldest_ref=2' : '?limit=100&order=descending&oldest_ref=2';
+      return antwort({ items: historie.seite1, links: [{ rel: 'next', href: next }] });
+    }
+    return antwort({ items: historie.seite2, links: [] });
   }
   let m = /\/v0\.1\/checkouts\/([^/]+)$/.exec(u);
   if (m) {
@@ -255,4 +266,42 @@ test('Zehnerkarte kaufen und verschenken: Preis aus dem Produkt, ausgestellt nac
   const [g2] = await sql`select art, wert::float8 as wert, konto, status, adrnr from tco.gs_gutscheine where id = ${z2.daten.gutschein_id}`;
   assert.deepEqual([g2.art, g2.wert, g2.konto, g2.status, g2.adrnr], ['WERT', 25, '8011', 'EINGELOEST', GUSTAV]);
   assert.ok((await gustav('GET', '/api/m/tco/gutscheine/meine')).body.gutscheine.some((x: any) => x.art === 'WERT' && x.rest === 25));
+});
+
+test('Alle Zahlungen bei SumUp: Historie seitenweise, Zeitraum in deutscher Zeit, Zuordnung zur Portal-Zahlung, Summen', async () => {
+  const [bezahlt] = await sql`select referenz, transaktion from tco.oz_zahlungen where anbieter = 'SUMUP' and status = 'BEZAHLT' and transaktion is not null order by id limit 1`;
+  assert.ok(bezahlt, 'aus den Tests davor gibt es eine bezahlte SumUp-Zahlung');
+  historie = {
+    seite1: [
+      { id: 'a', transaction_code: bezahlt.transaktion, amount: 50, currency: 'EUR', timestamp: '2026-03-10T09:00:00Z', status: 'SUCCESSFUL', type: 'PAYMENT', payment_type: 'ECOM', card_type: 'VISA' },
+      { id: 'b', transaction_code: 'TERM-1', amount: 12.5, currency: 'EUR', timestamp: '2026-03-09T23:30:00Z', status: 'SUCCESSFUL', type: 'PAYMENT', payment_type: 'POS', user: 'kasse@tc' },
+    ],
+    seite2: [
+      { id: 'c', transaction_code: 'TERM-2', amount: 5, currency: 'EUR', timestamp: '2026-03-08T10:00:00Z', status: 'SUCCESSFUL', type: 'REFUND', payment_type: 'POS' },
+      { id: 'd', transaction_code: 'TERM-3', amount: 7, currency: 'EUR', timestamp: '2026-03-08T11:00:00Z', status: 'FAILED', type: 'PAYMENT', payment_type: 'POS' },
+      { id: 'e', transaction_code: 'ALT', amount: 99, currency: 'EUR', timestamp: '2026-03-01T22:30:00Z', status: 'SUCCESSFUL', type: 'PAYMENT', payment_type: 'POS' },
+    ],
+    aufrufe: [],
+  };
+  assert.equal((await gustav('GET', `${Z}/sumup/transaktionen`)).status, 403, 'nur mit Recht „Online-Zahlungen ansehen“');
+  assert.match((await admin('GET', `${Z}/sumup/transaktionen?von=2026-03-10&bis=2026-03-01`)).body.message, /nach „Bis“/);
+  assert.match((await admin('GET', `${Z}/sumup/transaktionen?von=2024-01-01&bis=2026-03-01`)).body.message, /ein Jahr/);
+
+  const r = await admin('GET', `${Z}/sumup/transaktionen?von=2026-03-02&bis=2026-03-10`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(historie.aufrufe.length, 2, 'zweite Seite über links[rel=next]');
+  assert.match(historie.aufrufe[0], /oldest_time=2026-03-01T00%3A00%3A00Z/);
+  // 22:30 UTC am 01.03. ist in Deutschland schon der 01.03. 23:30 → außerhalb; 23:30 UTC am 09.03. ist der 10.03. → innerhalb
+  assert.deepEqual(r.body.transaktionen.map((t: any) => t.code), [bezahlt.transaktion, 'TERM-1', 'TERM-2', 'TERM-3']);
+  const [a, b, c, d] = r.body.transaktionen;
+  assert.equal(a.portal.referenz, bezahlt.referenz);
+  assert.equal(b.portal, null);
+  assert.deepEqual([b.weg_text, b.status_text, c.art_text, d.status_text], ['Kartenterminal', 'erfolgreich', 'Erstattung', 'fehlgeschlagen']);
+  assert.deepEqual([r.body.haendler, r.body.mehr, r.body.summen], ['MC1', false, { zahlungen: 62.5, erstattungen: 5, rueckbuchungen: 0 }]);
+
+  // nächste Seite auf fremdem Rechner: nicht abrufen (der Schlüssel bleibt bei SumUp)
+  historie = { ...historie, fremdeSeite: true, aufrufe: [] };
+  await admin('GET', `${Z}/sumup/transaktionen?von=2026-03-02&bis=2026-03-10`);
+  assert.equal(historie.aufrufe.length, 1);
+  assert.ok(historie.aufrufe.every((u) => u.startsWith('https://api.sumup.com/')));
 });
