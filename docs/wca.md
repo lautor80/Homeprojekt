@@ -143,7 +143,7 @@ Katalog im Quelltext: `REGELN` in `modules/wca/server/logik/standard.ts`.
 | T1 | Leer oder Platzhalter | Kein Text oder nur ein Platzhalter wie „x“, „tbd“, „siehe oben“, „dito“. | 2, B 3 | Jede Buchung braucht eine eigene Beschreibung. |
 | T2 | Nur Kürzel oder Ticketnummer | Der Text besteht nur aus IDs, Ticketnummern oder Kürzeln. | 2, B 3 | Hinter die ID schreiben, was getan wurde. |
 | T3 | Nur Allgemeinbegriffe | Der Text enthält nur Allgemeinbegriffe wie Meeting, Abstimmung, Support, Analyse, ohne konkreten Gegenstand. | 1, +1 bei B, +1 ab 4 h an einem Tag | Gegenstand und Ergebnis ergänzen. |
-| T3b | ID, aber Tätigkeit allgemein | Neben einer ID oder einem Kürzel stehen nur Allgemeinbegriffe. | 1 | Nach der ID die konkrete Tätigkeit nennen. |
+| T3b | ID, aber Tätigkeit allgemein | Neben einer ID oder einem Kürzel stehen nur Allgemeinbegriffe; bei AMS-Tickets (Muster „ohne ID“, z. B. WCMS) gilt die Ticketnummer als ID. | 1 | Nach der ID die konkrete Tätigkeit nennen. |
 | T9 | Nur Personenname | Der Text nennt nur Vornamen von Kolleginnen und Kollegen, aber kein Thema. | 1, B 2 | Thema der Absprache nennen. |
 | T4 | Kalender- oder Mailtext kopiert | Der Text enthält typische Teile von Einladungen oder Mails (Hallo zusammen, Von:, Teams-Besprechung …). | 2, B 3 | Nur den Termin-Titel plus Ergebnis; Einladungstexte gehören nicht auf die Rechnung. |
 | T5 | Kurzer Text für lange Buchung | Sehr wenige Wörter für viele Stunden an einem Tag (Standard: höchstens 3 Wörter ab 4 h, höchstens 2 Wörter ab 2 h). | 2, B 3 (ab 4 h); 1 (ab 2 h) | Bei langen Blöcken die Teilschritte nennen, ab 4 h mindestens zwei konkrete Punkte. |
@@ -168,7 +168,8 @@ Präfix `re:` = regulärer Ausdruck, sonst ganzes Wort (Groß-/Kleinschreibung e
 Im Personendetail (Übersicht, Zeile aufklappen) zeigt ein Baum die Buchungen im Zeitraum: **Kategorie** (Typ Billable,
 PreSales, Intern, Abwesenheit) → **Projekt** (Account mit Kunde und Bereich; ohne Account der Bereich) → **Tätigkeit**
 (Buchungstext; gleiche Texte – Groß-/Kleinschreibung und Leerzeichen egal – zusammengefasst, Tickets aufgezählt). Je
-Knoten: Stunden, Anteil an der Person, Anzahl Buchungstage und die höchste Fundstufe ab dem Stufenfilter. Ebenen auf-
+Knoten: Stunden, Anteil an der Person, Anzahl Buchungstage, die höchste Fundstufe ab dem Stufenfilter und darunter die
+verletzten Regeln (ID, Name, Anzahl). Am untersten Knoten stehen die Meldungen selbst mit Stufe, Tipp und „Freigeben“. Ebenen auf-
 und zuklappbar, „Alle aufklappen“/„Alle zuklappen“. Rein in der Oberfläche berechnet (`baum` in `modules/wca/web/ansicht.ts`).
 
 ### Freigaben

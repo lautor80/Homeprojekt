@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Icon, Option, Select } from '@ui5/webcomponents-react';
-import type { PersonAuswertung, Stufe } from '../server/typen';
+import type { Fund, PersonAuswertung, Stufe } from '../server/typen';
 import { BAUM_FELDER, BAUM_STANDARD, baum, baumFelderLesen, type BaumFeld, type Knoten, type Sicht } from './ansicht';
-import { proz, StufeStatus, zahl } from './util';
+import { FreigabeKnopf } from './FundListe';
+import { fundSort, proz, StufeStatus, zahl } from './util';
 
 const SPEICHER = 'wca.baum.felder';
 
@@ -40,7 +41,7 @@ function Gruppierung({ felder, onChange }: { felder: BaumFeld[]; onChange: (f: B
   );
 }
 
-/** Drilldown je Person: Buchungen gruppiert nach frei wählbaren Feldern mit Stunden, Anteil, Buchungstagen und höchster Fundstufe */
+/** Drilldown je Person: Buchungen gruppiert nach frei wählbaren Feldern mit Stunden, Anteil, Buchungstagen, höchster Fundstufe und den verletzten Regeln (am Blatt mit Meldung) */
 export function Drilldown({ sicht, p }: { sicht: Sicht; p: PersonAuswertung }) {
   const [felder, setFelderRoh] = useState<BaumFeld[]>(felderLaden);
   const setFelder = (f: BaumFeld[]) => {
@@ -49,16 +50,17 @@ export function Drilldown({ sicht, p }: { sicht: Sicht; p: PersonAuswertung }) {
   };
   const knoten = useMemo(() => baum(sicht.eintraege.filter(({ e }) => e.person === p.person), felder), [sicht.eintraege, p.person, felder]);
   const gesamt = knoten.reduce((s, k) => s + k.stunden, 0);
-  // höchste Fundstufe je Eintrag (über alle Kategorien, ab der gewählten Stufe)
-  const stufeJe = useMemo(() => {
-    const m = new Map<number, Stufe>();
+  // Funde je Eintrag (über alle Kategorien, ab der gewählten Stufe) – liefern Stufe, Regeln und Meldungen im Baum
+  const fundeJe = useMemo(() => {
+    const m = new Map<number, Fund[]>();
     for (const g of sicht.gruppen) {
       if (g.person !== p.person || g.eintrag === null) continue;
-      const s = g.funde.filter((f) => f.stufe >= sicht.f.stufe).reduce((x, f) => Math.max(x, f.stufe), 0);
-      if (s) m.set(g.eintrag, s as Stufe);
+      const fs = g.funde.filter((f) => f.stufe >= sicht.f.stufe);
+      if (fs.length) m.set(g.eintrag, [...(m.get(g.eintrag) ?? []), ...fs]);
     }
     return m;
   }, [sicht.gruppen, sicht.f.stufe, p.person]);
+  const regelName = useMemo(() => new Map(sicht.a.regeln.map((r) => [r.id, r.name])), [sicht.a.regeln]);
   const [offen, setOffen] = useState<Set<string>>(() => new Set(knoten.map((k) => k.id)));
   useEffect(() => { setOffen(new Set(knoten.map((k) => k.id))); }, [felder]); // eslint-disable-line react-hooks/exhaustive-deps
   const umschalten = (id: string) => setOffen((alt) => { const n = new Set(alt); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -66,7 +68,14 @@ export function Drilldown({ sicht, p }: { sicht: Sicht; p: PersonAuswertung }) {
 
   function zeile(k: Knoten, ebene: number): ReactNode {
     const auf = offen.has(k.id);
-    const stufe = k.eintraege.reduce((x, i) => Math.max(x, stufeJe.get(i) ?? 0), 0) as Stufe | 0;
+    const funde = k.eintraege.flatMap((i) => fundeJe.get(i) ?? []);
+    const stufe = funde.reduce((x: number, f) => Math.max(x, f.stufe), 0) as Stufe | 0;
+    // Regeln mit Anzahl, höchste Stufe zuerst – zeigt, WAS an „Hoch“/„Mittel“ das Problem ist
+    const regeln = new Map<string, { n: number; stufe: number }>();
+    for (const f of funde) { const r = regeln.get(f.regel); regeln.set(f.regel, { n: (r?.n ?? 0) + 1, stufe: Math.max(r?.stufe ?? 0, f.stufe) }); }
+    const regelListe = [...regeln].sort(([a, x], [b, y]) => y.stufe - x.stufe || a.localeCompare(b, 'de', { numeric: true }));
+    // am untersten Knoten (eine Rückmeldung bzw. ein Text) die Meldungen selbst zeigen
+    const blatt = !k.kinder.length && funde.length > 0;
     return (
       <div key={k.id}>
         <div className={`portal-wca-baum__zeile portal-wca-baum__e${ebene}`} style={{ paddingLeft: `${ebene * 1.25}rem` }}>
@@ -77,11 +86,28 @@ export function Drilldown({ sicht, p }: { sicht: Sicht; p: PersonAuswertung }) {
             {k.feld === 'taetigkeit' && k.text !== '(kein Text)' ? `„${k.text}“` : k.text}
             {k.zusatz && <span className="portal-muted portal-small"> · {k.zusatz}</span>}
             {stufe ? <> <StufeStatus stufe={stufe} /></> : null}
+            {regelListe.length > 0 && (
+              <span className="portal-wca-baum__regeln" title={regelListe.map(([id, r]) => `${id} ${regelName.get(id) ?? ''} (${r.n}×)`).join('\n')}>
+                {regelListe.map(([id, r]) => `${id} ${regelName.get(id) ?? ''}${r.n > 1 ? ` ×${r.n}` : ''}`).join(' · ')}
+              </span>
+            )}
           </span>
           <span className="portal-wca-baum__zahl">{zahl(k.stunden)} h</span>
           <span className="portal-wca-baum__zahl portal-muted">{proz(gesamt ? k.stunden / gesamt : null)}</span>
           <span className="portal-wca-baum__zahl portal-muted">{k.tage} {k.tage === 1 ? 'Tag' : 'Tage'}</span>
         </div>
+        {blatt && (
+          <div className="portal-wca-baum__meldungen" style={{ paddingLeft: `${ebene * 1.25 + 2.5}rem` }}>
+            {[...funde].sort(fundSort).map((f, i) => (
+              <div key={i} className="portal-wca-baum__meldung">
+                <StufeStatus stufe={f.stufe} />
+                <span><b>{f.regel}</b> {regelName.get(f.regel) ?? ''}: {f.meldung}
+                  {f.tipp && <span className="portal-muted"> – {f.tipp}</span>}</span>
+                <FreigabeKnopf sicht={sicht} e={f.eintrag === null ? null : sicht.a.eintraege[f.eintrag]} x={f} />
+              </div>
+            ))}
+          </div>
+        )}
         {auf && k.kinder.map((c) => zeile(c, ebene + 1))}
       </div>
     );

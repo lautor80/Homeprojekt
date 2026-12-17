@@ -384,7 +384,7 @@ test('Regel T1: Platzhalter und leerer Text', () => {
 
 test('Regel T2/T3/T9: nur IDs, nur Allgemeinbegriffe, nur Personenname', () => {
   assert.equal(funde(lauf([e({ text: 'WCMS-17' })]), 'T2').length, 1);
-  const t3 = funde(lauf([bill({ text: 'Meeting und Abstimmung', tage: [['2026-11-02', 4]] })]), 'T3');
+  const t3 = funde(lauf([bill({ key: 'ALPHA-5', text: 'Meeting und Abstimmung', tage: [['2026-11-02', 4]] })]), 'T3');
   assert.equal(t3[0].stufe, 3, 'abrechenbar + ≥ 4 h');
   assert.equal(funde(lauf([e({ text: 'Abstimmung Ole' })]), 'T9').length, 1);
 });
@@ -417,6 +417,20 @@ test('Regel R2 und abgeschaltete Regel', () => {
   assert.equal(funde(aus, 'R2').length, 0);
   assert.equal(aus.regeln.find((r) => r.id === 'R2')!.aktiv, false);
   assert.equal(funde(lauf([ohneId], { einst: { regelwerkAb: '2026-12-01' } }), 'R2').length, 0, 'vor Gültigkeit');
+});
+
+test('AMS-Ticket (WCMS): Ticketnummer gilt als ID – keine zusätzliche CALM-ID nötig (R2 entfällt, T3 wird T3b)', () => {
+  const allgemein = 'Abstimmung und Support sowie Analyse im Meeting';
+  const ams = lauf([bill({ key: 'WCMS-1810', text: allgemein })]);
+  assert.equal(funde(ams, 'R2').length, 0);
+  assert.equal(funde(ams, 'T3').length, 0);
+  const t3b = funde(ams, 'T3b');
+  assert.equal(t3b.length, 1);
+  assert.equal(t3b[0].stufe, 1);
+  // ohne AMS-Muster bleibt es bei T3 (abrechenbar: Mittel) und R2
+  const ohne = lauf([bill({ key: 'WCMS-1810', text: allgemein })], { einst: { regelwerkOhneIdMuster: '' } });
+  assert.equal(funde(ohne, 'T3').length, 1);
+  assert.equal(funde(ohne, 'R2').length, 1);
 });
 
 test('Regel R2: lockere ID-Schreibweisen', () => {

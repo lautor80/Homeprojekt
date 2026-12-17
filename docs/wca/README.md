@@ -18,8 +18,8 @@ Arbeitstage, im Team von/bis, ausblenden).
 **Freigeben:** an jedem Fund zu einer Rückmeldung (Übersicht/Personendetail,
 Reiter Kontierung und Texte) akzeptiert *Freigeben* den Text für diese Regel und diesen Account – er wird danach bei
 allen Personen und Tagen nicht mehr bemängelt; Liste und *Zurücknehmen* unter Prüfregeln → *Freigegebene Texte*.
-**Drilldown je Person** (Personendetail in der Übersicht): Baum der Buchungen mit Stunden, Anteil, Buchungstagen und
-höchster Fundstufe, standardmäßig Kategorie (Billable, PreSales, Intern, Abwesenheit) → Projekt (Account, ohne Account der
+**Drilldown je Person** (Personendetail in der Übersicht): Baum der Buchungen mit Stunden, Anteil, Buchungstagen,
+höchster Fundstufe und den verletzten Regeln (am untersten Knoten mit Meldung und Tipp), standardmäßig Kategorie (Billable, PreSales, Intern, Abwesenheit) → Projekt (Account, ohne Account der
 Bereich) → Tätigkeit (gleicher Text zusammengefasst). Über die **Gruppierung** lassen sich die Ebenen frei wählen – Kategorie,
 Projekt, Kunde, Bereich, Ticket, Tätigkeit, Monat, Kalenderwoche, Tag –, mit ◀/▶ umsortieren (die Reihenfolge bestimmt die
 Gruppierung), entfernen oder über *+ Ebene hinzufügen* ergänzen; *Standard* stellt die Ausgangsform her. Zeitfelder teilen
