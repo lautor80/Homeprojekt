@@ -497,6 +497,22 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'kalender_fahrer', gruppe: G.verein, titel: 'Vereinskalender: angebotene Fahrten (Fahrgemeinschaft)', tabelle: 'tco.kal_fahrt', bezug: 'fahrer_adrnr', art: 'adrnr',
+    join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 'e.beginn',
+    felder: [
+      { spalte: 'veranstaltung', titel: 'Veranstaltung', sql: 'e.titel' }, { spalte: 'beginn', titel: 'Beginn', art: 'zeitpunkt', sql: 'e.beginn' },
+      { spalte: 'plaetze', titel: 'Freie Plätze' }, { spalte: 'abfahrt', titel: 'Abfahrt' }, { spalte: 'treffpunkt', titel: 'Treffpunkt' }, { spalte: 'notiz', titel: 'Notiz' },
+    ],
+  },
+  {
+    id: 'kalender_mitfahrt', gruppe: G.verein, titel: 'Vereinskalender: Mitfahrten (Fahrgemeinschaft)', tabelle: 'tco.kal_mitfahrt', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.kal_events e on e.id = t.event_id left join tco.kal_fahrt f on f.id = t.fahrt_id left join tco.mitglieder fm on fm.adrnr = f.fahrer_adrnr', sortierung: 'e.beginn',
+    felder: [
+      { spalte: 'veranstaltung', titel: 'Veranstaltung', sql: 'e.titel' }, { spalte: 'beginn', titel: 'Beginn', art: 'zeitpunkt', sql: 'e.beginn' },
+      { spalte: 'fahrer', titel: 'Fahrer', sql: "concat_ws(' ', fm.vorname, fm.nachname)" }, { spalte: 'am', titel: 'Eingetragen am', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'vorstand', gruppe: G.verein, titel: 'Vorstandssitzungen: Teilnahme', tabelle: 'tco.vs_teilnehmer', bezug: 'adrnr', art: 'adrnr', sortierung: 't.sitzung_id',
     felder: [
       { spalte: 'sitzung_id', titel: 'Sitzung', art: 'zahl' }, { spalte: 'name', titel: 'Name' }, { spalte: 'rolle', titel: 'Rolle' }, { spalte: 'art', titel: 'Art' },
@@ -790,6 +806,7 @@ export const QUELLEN: Quelle[] = [
  */
 export const AUSNAHMEN: Record<string, string> = {
   'tco.vs_wahl_amt.bisher_adrnr': 'nur Vorbelegung der Vorstandswahl mit dem bisherigen Amtsinhaber – das Amt selbst steht in den Gruppenrollen (Quelle Mitgliedergruppen)',
+  'tco.kal_fahrt_hinweis.adrnr': 'nur Merker, dass ein Push-Hinweis zur Fahrgemeinschaft schon verschickt wurde – Fahrten und Mitfahrten selbst stehen in der Auskunft',
   'tco.familienverknuepfungen.adrnr_b': 'von der Quelle „Familienverknüpfungen“ über die Bedingung (adrnr_a oder adrnr_b) erfasst',
   'tco.da_protokoll.adrnr': 'Protokoll der Datenauskünfte selbst – erscheint in der App „Datenauskunft“ (Reiter Protokoll), nicht in der Auskunft',
   'tco.halle_preisteile.adrnr': 'abgeleitete Auswertungstabelle (#656), täglich aus Hallenbuchungen und Hallenrechnungen neu aufgebaut – die Buchungen und Rechnungen selbst stehen in der Auskunft',
