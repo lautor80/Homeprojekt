@@ -3,7 +3,9 @@ import { belegLesen, belegVerwerfen, bildLesen, kandidaten, kundeAendern, namenA
 import { winterKontrolle } from './winterkontrolle.js';
 import { winterkontrollePdf } from './winterkontrolle-pdf.js';
 import { z } from 'zod';
-import { change, requireAuth } from '../../../../server/src/auth.js';
+import { can, change, requireAuth } from '../../../../server/src/auth.js';
+import { hallenAuswertung } from './auswertung.js';
+import { saisonVon } from './auswertung-regeln.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, paperless, plAktiv, vereinLesen } from '../verein.js';
 import { halleDokumentPruefen } from '../dokumentfreigabe.js';
@@ -56,6 +58,12 @@ const w = (req: FastifyRequest): Schreiber => (fn) => change(req, fn);
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 
 export async function halleRoutes(app: FastifyInstance) {
+  // Hallenauswertung (Konzept 17.12.2026): wer bucht wann – Namen nur mit „Einzelwerte sehen“, sonst „Bucher 1, 2 …“
+  app.get('/halle/auswertung', { preHandler: requireAuth(P_HALLE.display) }, async (req) => {
+    const q = z.object({ saison: z.coerce.number().int().min(2000).max(2100).optional() }).parse(req.query);
+    const h = heute();
+    return hallenAuswertung(DB, { start: q.saison ?? saisonVon(h), heute: h, namen: can(req, 'tco.werte:einzeln') });
+  });
   // ---------------------------------------------------------------- Lesen
   app.get('/halle/personen', { preHandler: requireAuth(P_HALLE.display) }, async (req) => {
     return personenLesen(DB, await vereinLesen(), sel(req.query));

@@ -51,6 +51,8 @@ import { sperren as platzSperren, sperreVorschau } from './sperre.js';
 import { freieZeiten, freiPruefen, vormerken, vormerkungenLesen, vormerkungLoeschen } from './frei.js';
 import { buchungssperreLesen } from '../mahnung/lauf.js';
 import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
+import { meineHallensaison, platzHinweise } from '../halle/auswertung.js';
+import { wtIndex } from '../halle/auswertung-regeln.js';
 import { mailTippfehler } from '../../../../server/src/lib/mailtippfehler.js';
 
 export const P_PLATZ = { buchen: 'tco.platzbuchung:edit', admin: 'tco.platz:admin', abotermine: 'tco.platz:abotermine', serie: 'tco.platz:serie', verwalten: 'tco.platzbuchung:verwalten' };
@@ -514,7 +516,15 @@ export async function platzRoutes(app: FastifyInstance) {
       hallenhinweis: (await hatSchluessel(DB, i.adrnr, q.datum)) ? null : HALLE_HINWEIS,
       // Preisklassen einer Einzelbuchung im Tagesverlauf (farbiger Strich neben der Uhrzeit)
       preiszonen: preiszonen(q.datum, await preiseLesen(DB)),
+      // Hallenauswertung: Stunden dieses Wochentags, die meist schon Tage vorher voll sind (nur für kommende Tage)
+      volltipps: q.datum >= j.datum ? (await platzHinweise(DB, j.datum).catch(() => [])).filter((h) => h.wochentag === wtIndex(q.datum)) : [],
     };
+  });
+
+  // „Meine Hallensaison“: nur die eigenen Zahlen der laufenden Hallensaison
+  app.get('/platz/hallensaison', buchen, async (req) => {
+    const i = await ich(req);
+    return meineHallensaison(DB, jetzt().datum, i);
   });
 
   /**
