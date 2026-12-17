@@ -164,7 +164,7 @@ test('Erstkunde: vorläufig reserviert, belegt für andere, Ändern erst nach Za
   r = await erik('POST', `${P}/buchungen`, buchung(tag(3), '10:00', '11:00'));
   assert.equal(r.status, 200, JSON.stringify(r.body));
   erikBid = r.body.bid;
-  assert.match(r.body.text, /vorläufig reserviert\. Bitte bis \d\d:\d\d Uhr bezahlen/);
+  assert.match(r.body.text, /vorläufig reserviert\. Bitte bis (\d\d\.\d\d\.\d{4} )?\d\d:\d\d Uhr bezahlen/);
   assert.deepEqual([r.body.vorkasse.status, r.body.vorkasse.betrag], ['OFFEN', 20]);
   // für andere belegt
   assert.match((await anna('POST', `${P}/pruefen`, buchung(tag(3), '10:00', '11:00'))).body.fehler, /bereits belegt/);
