@@ -55,7 +55,7 @@ export function SpielorteDialog({ onClose, onMeldung }: { onClose: () => void; o
   const aktive = (d?.spielorte ?? []).filter((o) => o.aktiv);
 
   return createPortal(
-    <Dialog open headerText="Spielorte" onClose={onClose} style={{ width: 'min(64rem, 96vw)' }}
+    <Dialog open headerText="Spielorte" onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste startContent={<Button icon="add" onClick={() => setBearbeiten({ art: 'HALLE', aktiv: true, aliase: [] })}>Neuer Spielort</Button>}
                                 endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {bearbeiten && <SpielortForm o={bearbeiten} onClose={() => setBearbeiten(null)} onGespeichert={(t) => { setBearbeiten(null); onMeldung(t); laden(); }} />}
