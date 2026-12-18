@@ -18,6 +18,7 @@ import {
 import { VORKASSE_TEXT, ZIEL_TEXT, type Ziel } from './regeln.js';
 import { vorkasseBestaetigen, vorkassenListe } from '../platz/vorkasse.js';
 import { csvSchreiben, sumupAbholen, uebersichtLesen } from './uebersicht.js';
+import { MAX_JAHRE, auswertungLesen, bestandLesen } from './auswertung.js';
 
 /**
  * Online-Zahlung (Echtzeit) über SumUp und PayPal.
@@ -32,8 +33,10 @@ import { csvSchreiben, sumupAbholen, uebersichtLesen } from './uebersicht.js';
  *  - App „Zahlungen“ (tco.onlinezahlung:display): GET /zahlung/alle und /zahlung/alle.csv – gespeicherte SumUp-Transaktionen,
  *    Online-Zahlungen und Thekenbelege mit Karte/PayPal in einer Tabelle, abgeglichen; POST /zahlung/alle/abholen holt den
  *    Zeitraum jetzt von SumUp (zahlung/uebersicht.ts).
+ *  - App „Zahlungsauswertung“ (tco.onlinezahlung:auswertung): GET /zahlung/auswertung?von&bis&quelle – dieselben Daten über mehrere
+ *    Jahre (nur Gespeichertes, kein Abruf bei SumUp; zahlung/auswertung.ts).
  */
-export const P_OZ = { display: 'tco.onlinezahlung:display', admin: 'tco.onlinezahlung:admin' };
+export const P_OZ = { display: 'tco.onlinezahlung:display', admin: 'tco.onlinezahlung:admin', auswertung: 'tco.onlinezahlung:auswertung' };
 const RECHT_ZIEL: Record<Ziel, string> = { RECHNUNG: P_PLATZ.buchen, VERANSTALTUNG: P_KAL.anmelden, GUTSCHEIN: P_GS.einloesen, BUCHUNG: P_PLATZ.buchen };
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -50,6 +53,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
   const angemeldet = { preHandler: requireAuth() };
   const lesen = { preHandler: requireAuth(P_OZ.display) };
   const admin = { preHandler: requireAuth(P_OZ.admin) };
+  const auswertung = { preHandler: requireAuth(P_OZ.auswertung) };
 
   // ---------------------------------------------------------------- Mein Bereich
   app.get('/zahlung/angebot', angemeldet, async () => angebot(DB));
@@ -143,6 +147,16 @@ export async function zahlungRoutes(app: FastifyInstance) {
   app.get('/zahlung/alle.csv', lesen, async (req, reply) => {
     const r = await uebersichtLesen(DB, zeitraum(req.query));
     return reply.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="zahlungen_${r.von}_${r.bis}.csv"`).send(csvSchreiben(r.zeilen));
+  });
+  /** App „Zahlungsauswertung“: Jahre von–bis (höchstens MAX_JAHRE), wahlweise nur eine Quelle; Vorgabe die letzten fünf Jahre mit Daten */
+  app.get('/zahlung/auswertung', auswertung, async (req) => {
+    const akt = Number(heute().slice(0, 4));
+    const jahr = z.coerce.number().int().min(2000).max(akt);
+    const q = z.object({ von: jahr.optional(), bis: jahr.optional(), quelle: z.enum(['SUMUP', 'PAYPAL', 'THEKE']).optional().or(z.literal('')) }).parse(req.query);
+    const bis = q.bis ?? akt, von = q.von ?? Math.max(bis - 4, Math.min(bis, ...(await bestandLesen(DB)).jahre));
+    if (von > bis) throw new BusinessError('„Von“ liegt nach „Bis“.');
+    if (bis - von + 1 > MAX_JAHRE) throw new BusinessError(`Bitte höchstens ${MAX_JAHRE} Jahre auf einmal auswerten.`);
+    return auswertungLesen(DB, { von, bis, quelle: q.quelle || null });
   });
   /** Transaktionen des SumUp-Kontos im Zeitraum jetzt abholen und speichern (sonst stündlich der Job tco.sumup.abholen) */
   app.post('/zahlung/alle/abholen', lesen, async (req) => {

@@ -333,3 +333,25 @@ test('App Zahlungen: SumUp seitenweise abholen und speichern, Zeitraum in deutsc
   assert.equal(historie.aufrufe.length, 1);
   assert.ok(historie.aufrufe.every((u) => u.startsWith('https://api.sumup.com/')));
 });
+
+test('App Zahlungsauswertung: mehrere Jahre aus den gespeicherten Daten, ohne SumUp-Abruf, Rechte und Grenzen', async () => {
+  historie = { ...historie, fremdeSeite: false, aufrufe: [] };
+  assert.equal((await gustav('GET', `${Z}/auswertung`)).status, 403, 'nur mit Recht „Online-Zahlungen ansehen“');
+  assert.match((await admin('GET', `${Z}/auswertung?von=2026&bis=2025`)).body.message, /nach „Bis“/);
+  assert.match((await admin('GET', `${Z}/auswertung?von=2005&bis=2026`)).body.message, /höchstens 15 Jahre/);
+
+  const a = await admin('GET', `${Z}/auswertung?von=2025&bis=2026`);
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.equal(historie.aufrufe.length, 0, 'die Auswertung fragt SumUp nicht');
+  assert.deepEqual(a.body.jahre.map((j: any) => j.jahr), [2025, 2026]);
+  assert.ok(a.body.verfuegbar.includes(2026));
+  assert.equal(a.body.sumupAb, '2026-03-01', 'erste gespeicherte Transaktion (22:30 UTC = 23:30 in Deutschland)');
+  assert.deepEqual(a.body.jahre.map((j: any) => j.sumup), ['KEINE', 'TEIL']);
+  const theke = a.body.zwecke.find((z: any) => z.key === 'THEKE');
+  assert.ok(theke.jahre['2026'].netto >= 20.5, 'Thekenbeleg zugeordnet (12,50 über SumUp) und einer nur im Portal (8,00)');
+  assert.ok(a.body.jahre[1].offen >= 1, 'VZG-T-2 ist ein Klärfall');
+  assert.equal(a.body.monate.length, 24);
+
+  const t = await admin('GET', `${Z}/auswertung?von=2026&bis=2026&quelle=THEKE`);
+  assert.ok(t.body.jahre[0].quellen.SUMUP === 0 && t.body.jahre[0].quellen.PAYPAL === 0, 'nur die Quelle Theke');
+});
