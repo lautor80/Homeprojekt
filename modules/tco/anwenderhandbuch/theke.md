@@ -67,6 +67,19 @@ Thekendienst: Kassieren
 Gast: Beleg per E-Mail oder WhatsApp
 ```
 
+## Mit Karte am SumUp-Leser bezahlen
+
+Ist ein SumUp-Kartenleser gekoppelt, geht der Betrag direkt an das Gerät – du tippst nichts am Leser ein.
+
+![Dialog „… kassieren“ mit Karte: der Betrag geht an den Kartenleser „Theke“ (Testdaten)](bilder/theke-karte.png)
+
+1. Im Dialog **… kassieren** unter **Bezahlt per** **Karte** wählen (bei Bedarf vorher den Gutschein einlösen – dann geht nur der Rest an den Leser).
+2. **An Kartenleser senden**. Der Leser zeigt den Betrag.
+3. Der Gast hält Karte oder Handy an den Leser. Sobald SumUp die Zahlung meldet, ist der Beleg kassiert und öffnet sich.
+4. Klappt es nicht, bleibt der Beleg offen – nochmal versuchen oder anders kassieren. **Zahlung abbrechen** bricht am Leser ab, solange er noch auf die Karte wartet.
+
+Schließt du den Wartedialog mit **Im Hintergrund weiter**, steht beim Beleg unter **Offene Gastbelege** „Kartenzahlung läuft“ und **Kartenzahlung prüfen**. Hat der Gast schon anders mit Karte bezahlt (Leser ausgefallen), nimm **Ohne Kartenleser vermerken**.
+
 ## Mit Gutschein bezahlen
 
 ![Dialog „… kassieren“ mit geprüftem Gutschein-Code: Guthaben, Abzug auf den Beleg und Rest für später (Testdaten)](bilder/theke-gutschein.png)
@@ -152,6 +165,11 @@ Die App braucht das Recht **Thekendienst** (Administration → Rollen). **Beleg 
 - **Wer darf:** Recht *Thekendienst*.
 - **Danach:** Der Beleg ist mit Zahlart und heutigem Datum bezahlt („kassiert von …“), steht unter **Heute kassiert** und der Beleg-Dialog öffnet sich. Bar bezahlte Belege zählen unter **Barkasse** mit.
 
+### An Kartenleser senden
+- **So geht es:** Im Dialog **… kassieren** **Karte** wählen → **An Kartenleser senden**; im Wartedialog **Zahlung abbrechen** oder **Im Hintergrund weiter**; später **Kartenzahlung prüfen** am offenen Beleg.
+- **Wer darf:** Recht *Thekendienst*; nur mit gekoppeltem Kartenleser.
+- **Danach:** Der Betrag (Beleg minus Gutschein) liegt am Leser. Meldet SumUp „bezahlt“, ist der Beleg mit Zahlart Karte kassiert, die SumUp-Transaktionsnummer steht im Beleg. Fehlgeschlagen oder abgebrochen: Der Beleg bleibt offen.
+
 ### Gutschein einlösen
 - **So geht es:** Im Dialog **… kassieren** → **Gutschein einlösen** → Code → **Prüfen** → für einen Rest die Zahlart → **Kassiert – Beleg erstellen**.
 - **Wer darf:** Recht *Thekendienst*; nur wenn Gutscheine an der Theke eingeschaltet sind.
@@ -194,5 +212,7 @@ Die App braucht das Recht **Thekendienst** (Administration → Rollen). **Beleg 
 | Ein Mitglied ist nicht zu finden. | Ausgetretene Mitglieder stehen nicht mehr in der Liste. Kassiere als Gast. |
 | Ein Artikel fehlt. | Sag dem Kassenwart Bescheid, er ergänzt die Preisliste. |
 | „Gutscheine gelten an der Theke noch nicht“. | Der Kassenwart schaltet es unter Gutscheine → **Einstellungen** ein. |
+| „Es ist kein SumUp-Kartenleser gekoppelt“. | Der Kassenwart koppelt ihn im Verzehrbuch unter **Preisliste** → **Einstellungen Verzehr**, siehe [Clubhausabrechnung und Verzehrbuch](kapitel:tco-clubhaus). |
+| Der Kartenleser reagiert nicht. | Leser einschalten und mit dem WLAN verbinden (er braucht Internet). Sonst am Leser von Hand kassieren und **Ohne Kartenleser vermerken**. |
 | Die Kasse weicht ab. | Grund unter **Bemerkung** eintragen (z. B. „Wechselgeld falsch gezählt“); der Kassenwart sieht die Differenz im Kassenbericht. |
 | E-Mail oder WhatsApp ist ausgegraut. | Der Versand ist nicht eingerichtet. Zeig das PDF auf dem Gerät oder drucke es. |
