@@ -37,13 +37,21 @@ export interface Event {
   online_link?: string | null;
   /** „Auf der Homepage zeigen“ (Issue 640) – öffentlich über die Homepage-Bausteine; fehlt das Feld beim Speichern, bleibt es unverändert */
   homepage?: boolean;
+  /** gepflegter Spielort (Vereinskalender → Spielorte) mit Adresse und Koordinaten; fehlt das Feld beim Speichern, bleibt er unverändert */
+  spielort_id?: number | null;
+  /** nur lesend: Spielort, Prüfergebnis des nuLiga-Jobs und Begründung */
+  spielort?: { id: number; name: string; strasse: string | null; plz: string | null; ort: string | null; lat: number | null; lng: number | null; eigen: boolean; hinweis: string | null } | null;
+  spielort_status?: 'OK' | 'ABWEICHUNG' | 'UNGEKLAERT' | null;
+  spielort_grund?: string | null;
 }
-export interface EventDaten extends Omit<Event, 'id' | 'erstellt_von' | 'gebuehr' | 'gebuehr_konto'> { }
+export interface EventDaten extends Omit<Event, 'id' | 'erstellt_von' | 'gebuehr' | 'gebuehr_konto' | 'spielort' | 'spielort_status' | 'spielort_grund'> { }
 
 const EVENT_FELDER = (db: Db) => db`
   e.id, e.titel, e.beschreibung, e.ort, e.kategorie, e.beginn, e.ende, e.ganztags, e.anmeldung, e.anmeldeschluss, e.max_teilnehmer,
   e.begleitung, e.teilnehmer_sichtbar, e.gruppen, e.abgesagt, e.erstellt_von, (e.nuliga_id is not null) as medenspiel,
-  e.gebuehr::float8 as gebuehr, e.gebuehr_konto, e.online_link, e.homepage`;
+  e.gebuehr::float8 as gebuehr, e.gebuehr_konto, e.online_link, e.homepage, e.spielort_id, e.spielort_status, e.spielort_grund,
+  (select json_build_object('id', s.id, 'name', s.name, 'strasse', s.strasse, 'plz', s.plz, 'ort', s.ort, 'lat', s.lat::float8, 'lng', s.lng::float8,
+                            'eigen', s.eigen, 'hinweis', s.hinweis) from tco.spielorte s where s.id = e.spielort_id) as spielort`;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const eventAus = (r: Record<string, unknown>): Event => ({
   ...(r as unknown as Event), beginn: iso(r.beginn)!, ende: iso(r.ende), anmeldeschluss: iso(r.anmeldeschluss), gruppen: (r.gruppen as number[]) ?? [],
@@ -317,7 +325,13 @@ export async function eventSpeichern(tx: Db, id: number | null, d: EventDaten, w
     // nicht mitgeschickt (Massenanlage, nuLiga-Abgleich): Link bleibt unverändert
     ...(d.online_link !== undefined ? { online_link: onlineLinkPruefen(d.online_link) } : {}),
     ...(d.homepage !== undefined ? { homepage: d.homepage } : {}),
+    // von Hand gewählter Spielort: gilt als geklärt (der nuLiga-Job setzt ihn bei Medenspielen beim nächsten Lauf neu)
+    ...(d.spielort_id !== undefined ? { spielort_id: d.spielort_id, spielort_status: d.spielort_id ? 'OK' : null, spielort_grund: d.spielort_id ? 'von Hand gewählt' : null } : {}),
   };
+  if (d.spielort_id) {
+    const [o] = await tx`select aktiv from tco.spielorte where id = ${d.spielort_id}`;
+    if (!o) throw new BusinessError('Unbekannter Spielort ausgewählt.');
+  }
   if (id) {
     const r = await tx`update tco.kal_events set ${tx(werte as never)} where id = ${id}`;
     if (!r.count) throw new BusinessError('Veranstaltung nicht gefunden.', 404);

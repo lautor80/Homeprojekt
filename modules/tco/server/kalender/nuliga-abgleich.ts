@@ -29,6 +29,8 @@ import {
   NULIGA_BASIS, mannschaftenZuRang, meldungLesen, meldungUrl, portraitLesen, portraitUrl, type NuPortrait, type NuSpieler, type NuTeamLink, NULIGA_CLUB, bedarf, begegnungSchluessel, begegnungenLesen, deDatum, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte,
   plaetzeZuordnen, platzText, sperrEnde, suchzeitraum, type NuBegegnung, type NuMannschaft,
 } from './nuliga-spielplan.js';
+import { gastgeberName, routenLink, spielortErmitteln, spielortSchluessel } from './spielorte.js';
+import { spielorteLesen } from './spielorte-db.js';
 
 export const QUELLE_NULIGA = 'NULIGA';
 
@@ -352,6 +354,9 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
   const spiele = [...stand.spiele].sort((a, b) => `${a.b.datum}${a.b.uhrzeit}`.localeCompare(`${b.b.datum}${b.b.uhrzeit}`));
   const [stamm] = await tx`select name from tco.verein where id = 1`;
   const vereine = vereineJeClub(stand.spiele, (stamm?.name ?? null) as string | null);
+  // Spielorte (Vereinskalender → Spielorte): Halle bzw. Anlage mit Koordinaten; ungeklärte Texte gesammelt fürs Protokoll
+  const orte = await spielorteLesen(tx);
+  const ungeklaert = new Map<string, { text: string; n: number; grund: string }>();
 
   // Spielberichte: Spieltage und Spieler (Meldelisten) aller beteiligten Mannschaften – vor dem Lernen der Gruppen
   if (stand.portraits?.size) {
@@ -415,8 +420,22 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
       if (heim && b.datum >= heute && imSommer(b.datum) && aufEigenerAnlage(x) && !b.uhrzeit) r.warnungen.push(`${tag}: keine Uhrzeit in nuLiga – Plätze nicht gesperrt.`);
     }
 
+    // Spielort: Winter Halle aus dem Spielplan, Sommer Heimspiel beim TCO, auswärts Spielplan bzw. Anlage des Gastgebers
+    const so = spielortErmitteln(b, heim, clubVon(x) === NULIGA_CLUB, orte);
+    const soText = so.nuliga || (so.status === 'UNGEKLAERT' ? (heim && clubVon(x) === NULIGA_CLUB ? 'TC Oberthal' : gastgeberName(b.heim)) : '');
+    const [vorher] = await tx`select spielort_bestaetigt from tco.kal_events where nuliga_id = ${key}`;
+    const soStatus = so.status === 'ABWEICHUNG' && so.spielort && Number(vorher?.spielort_bestaetigt) === so.spielort.id ? 'OK' : so.status;
+    if (b.datum >= heute && soStatus === 'UNGEKLAERT') {
+      const k = spielortSchluessel(soText);
+      const u = ungeklaert.get(k) ?? { text: soText, n: 0, grund: so.grund };
+      u.n++;
+      ungeklaert.set(k, u);
+    }
+    if (b.datum >= heute && soStatus === 'ABWEICHUNG') r.warnungen.push(`${tag}: ${so.grund} („${so.nuliga}“) – unter Vereinskalender → Spielorte bestätigen.`);
+
     // Kalendereintrag
-    const t = medenTexte(b, m, sperre ? platzText(zuordnung, frei) : '', sperre, heim);
+    const t = medenTexte(b, m, sperre ? platzText(zuordnung, frei) : '', sperre, heim,
+      so.spielort ? { name: so.spielort.name, route: routenLink(so.spielort), eigen: so.spielort.eigen } : null);
     const em = eigeneMannschaft(stand, m, b, verein);
     const gruppeId = gelernt.zuordnung.get(mKey(em.konkurrenz, em.nr)) ?? null;
     const zeit = b.uhrzeit ?? '00:00';
@@ -432,6 +451,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     const werte = (s: Db) => s`
       titel = ${t.titel}, ort = ${t.ort}, beschreibung = ${t.beschreibung}, ganztags = ${!b.uhrzeit}, abgesagt = false,
       nuliga_konkurrenz = ${condense(em.konkurrenz)}, nuliga_nr = ${em.nr}, nuliga_verein = ${verein}, nuliga_saison = ${saisonZu(b.datum)},
+      spielort_id = ${so.spielort?.id ?? null}, spielort_text = ${soText || null}, spielort_status = ${soStatus}, spielort_grund = ${so.grund},
       beginn = (${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin',
       ende = case when ${ende}::int > 0 then ((${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin') + make_interval(mins => ${ende}::int) end`;
     if (ev) {
@@ -445,14 +465,20 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     } else {
       const gruppe = gruppeId != null ? { id: gruppeId } : gruppeZurLiga(m.name, gruppen) ?? gruppeZurLiga(m.altersklasse, gruppen);
       await tx`insert into tco.kal_events (titel, ort, beschreibung, kategorie, beginn, ende, ganztags, anmeldung, gruppen, erstellt_von, nuliga_id,
-                                           nuliga_konkurrenz, nuliga_nr, nuliga_verein, nuliga_saison, homepage)
+                                           nuliga_konkurrenz, nuliga_nr, nuliga_verein, nuliga_saison, homepage,
+                                           spielort_id, spielort_text, spielort_status, spielort_grund)
                values (${t.titel}, ${t.ort}, ${t.beschreibung}, 'MANNSCHAFT', (${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin',
                        case when ${ende}::int > 0 then ((${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin') + make_interval(mins => ${ende}::int) end,
                        ${!b.uhrzeit}, true, ${gruppe ? [gruppe.id] : []}::int[], ${wer}, ${key},
-                       ${condense(em.konkurrenz)}, ${em.nr}, ${verein}, ${saisonZu(b.datum)}, ${heim})`;   // Heimspiele: „Auf der Homepage zeigen“ vorbelegt (#640)
+                       ${condense(em.konkurrenz)}, ${em.nr}, ${verein}, ${saisonZu(b.datum)}, ${heim},
+                       ${so.spielort?.id ?? null}, ${soText || null}, ${soStatus}, ${so.grund})`;   // Heimspiele: „Auf der Homepage zeigen“ vorbelegt (#640)
       r.neu++;
       r.protokoll.push(`${tag}: angelegt${t.ort ? ` (${t.ort})` : ''}`);
     }
+  }
+
+  for (const u of ungeklaert.values()) {
+    r.warnungen.push(`Spielort ungeklärt: „${u.text}“ (${u.n} Termin${u.n === 1 ? '' : 'e'}; ${u.grund}) – unter Vereinskalender → Spielorte zuordnen.`);
   }
 
   // nicht mehr im Spielplan (nur wenn alle Mannschaften gelesen wurden): künftige Einträge absagen, Sperren lösen

@@ -19,6 +19,8 @@ import { useCan } from '@core/session';
 import { TCO } from '../util';
 import { MassenanlageDialog } from './Massenanlage';
 import { NuligaVereineDialog } from './NuligaVereine';
+import { KartenLinks, SpielorteDialog } from './Spielorte';
+import { adresseText } from '../../server/kalender/spielorte';
 import { EventTabelle } from './EventTabelle';
 import { OnlineLeiste, OnlineSymbol } from './OnlineTeilnahme';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
@@ -57,6 +59,11 @@ interface Ev {
   warteliste?: number; mein_platz?: number;
   /** Teilnahmegebühr je Person und ihr Erlöskonto */
   gebuehr?: number | null; gebuehr_konto?: string | null;
+  /** gepflegter Spielort (Vereinskalender → Spielorte) mit Adresse und Koordinaten, Prüfergebnis des nuLiga-Jobs */
+  spielort_id?: number | null;
+  spielort?: { id: number; name: string; strasse: string | null; plz: string | null; ort: string | null; lat: number | null; lng: number | null; eigen: boolean; hinweis: string | null } | null;
+  spielort_status?: 'OK' | 'ABWEICHUNG' | 'UNGEKLAERT' | null;
+  spielort_grund?: string | null;
 }
 interface FamPerson { adrnr: string; name: string; status?: Status | null }
 interface Daten { familie?: FamPerson[]; familiensicht?: boolean; events: Ev[]; kategorien: Record<string, string>; mitglied: boolean; pflege: boolean; /** eigene Gruppen samt den Gruppen darüber */ meineGruppen: number[]; gruppen: { id: number; name: string; aktiv: boolean }[] }
@@ -117,6 +124,7 @@ export function Kalender() {
   const [form, setForm] = useState<Partial<Ev> | null>(null);
   const [masse, setMasse] = useState(false);
   const [nuligaVereine, setNuligaVereine] = useState(false);
+  const [spielorte, setSpielorte] = useState(false);
   // Filter der Liste: vergangene Veranstaltungen, Gruppe, Art (#33)
   const [vergangene, setVergangene] = useState(false);
   // Gruppen: Mehrfachauswahl per Checkbox; leer = alle Gruppen, „-“ = Veranstaltungen für alle Mitglieder (ohne Gruppe)
@@ -198,6 +206,11 @@ export function Kalender() {
         </SegmentedButton>
         <span style={{ flex: 1 }} />
         {d?.pflege && <Button design="Transparent" icon="chain-link" tooltip="nuLiga-Vereine, deren Spieltermine automatisch übernommen werden (TC Oberthal, SG …)" onClick={() => setNuligaVereine(true)}>nuLiga-Vereine</Button>}
+        {d?.pflege && (() => {
+          const offen = d.events.filter((e) => !e.abgesagt && (e.spielort_status === 'UNGEKLAERT' || e.spielort_status === 'ABWEICHUNG')).length;
+          return <Button design={offen ? 'Attention' : 'Transparent'} icon="map" tooltip="Hallen und Anlagen mit Adresse und Geokoordinaten (Google Maps) – Spielorte aus nuLiga klären"
+                         onClick={() => setSpielorte(true)}>Spielorte{offen ? ` (${offen} offen)` : ''}</Button>;
+        })()}
         {d?.pflege && <Button icon="paste" tooltip="Mehrere Veranstaltungen aus eingefügtem Text anlegen (z. B. Spielplan)" onClick={() => setMasse(true)}>Mehrere anlegen</Button>}
         {einfach && <Button design="Transparent" icon="collapse-group" tooltip="Zurück zur Liste der nächsten 12 Monate" onClick={() => { setKompakt(true); setAnsicht('LISTE'); setFGruppen([]); setFArt(''); setVergangene(false); }}>Einklappen</Button>}
         {d?.pflege && <Button design="Emphasized" icon="add" onClick={() => setForm({ kategorie: 'VERANSTALTUNG', anmeldung: true, teilnehmer_sichtbar: true, gruppen: [], ganztags: false, begleitung: false })}>Neue Veranstaltung</Button>}
@@ -261,6 +274,7 @@ export function Kalender() {
                                              onBearbeiten={(e) => { detailZu(); setForm(e); }} onKopieren={kopieren} onError={setError} />}
       {masse && d && <MassenanlageDialog kategorien={d.kategorien} gruppen={d.gruppen} onClose={() => setMasse(false)}
                                          onDone={(t) => { setMasse(false); if (t) toast(t, 5000); laden(); }} />}
+      {spielorte && <SpielorteDialog onClose={() => { setSpielorte(false); laden(); }} onMeldung={(t) => toast(t, 6000)} />}
       {nuligaVereine && <NuligaVereineDialog onClose={() => setNuligaVereine(false)} onGespeichert={(t) => { setNuligaVereine(false); toast(t, 6000); }} />}
       {form && d && <EventDialog e={form} d={d} onClose={() => setForm(null)} onGespeichert={(t) => { setForm(null); toast(t, 5000); laden(); }} />}
     </AppPage>
@@ -297,7 +311,8 @@ function Liste({ d, onOeffnen, onMelden, onFamilie, onKopieren, busy, leer }: {
                     <span className="portal-kal__titel">{e.titel}{e.abgesagt && <ObjectStatus state="Negative" inverted style={{ marginLeft: '0.5rem' }}>abgesagt</ObjectStatus>}</span>
                     <span className="portal-kal__info">
                       <span>{e.ganztags ? 'ganztags' : `${uhr(e.beginn)}${e.ende ? `–${uhr(e.ende)}` : ''} Uhr`}</span>
-                      {e.ort && <span><Icon name="map" className="portal-kal__ico" />{e.ort}</span>}
+                      {e.ort && <span><Icon name="map" className="portal-kal__ico" />{e.ort}{d.pflege && !e.abgesagt && (e.spielort_status === 'UNGEKLAERT' || e.spielort_status === 'ABWEICHUNG')
+                        && <Icon name="alert" className="portal-kal__ico portal-kal__so-warn" showTooltip accessibleName={`Spielort prüfen: ${e.spielort_grund ?? ''}`} />}</span>}
                       {e.online_link && <OnlineSymbol />}
                       <span>{d.kategorien[e.kategorie] ?? e.kategorie}</span>
                       {e.gruppen_namen.length > 0 && <span><Icon name="group" className="portal-kal__ico" />{e.gruppen_namen.join(', ')}</span>}
@@ -556,6 +571,19 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
           {e.gruppen_namen.length > 0 && <span><Icon name="group" className="portal-kal__ico" />nur für {e.gruppen_namen.join(', ')}</span>}
           {e.anmeldeschluss && <span><Icon name="lateness" className="portal-kal__ico" />Anmeldeschluss {datum(e.anmeldeschluss)} {uhr(e.anmeldeschluss)}</span>}
         </div>
+        {e.spielort && !e.spielort.eigen && (
+          <div className="portal-kal__so-detail">
+            <Icon name="map" className="portal-kal__ico" />
+            <span><strong>{e.spielort.name}</strong>{adresseText(e.spielort) ? ` · ${adresseText(e.spielort)}` : ''}</span>
+            <KartenLinks o={e.spielort} />
+            {e.spielort.hinweis && <div className="portal-muted portal-small" style={{ flexBasis: '100%' }}>{e.spielort.hinweis}</div>}
+          </div>
+        )}
+        {pflege && !e.abgesagt && (e.spielort_status === 'UNGEKLAERT' || e.spielort_status === 'ABWEICHUNG') && (
+          <MessageStrip design="Critical" hideCloseButton>
+            Spielort {e.spielort_status === 'UNGEKLAERT' ? 'ungeklärt' : 'prüfen'}: {e.spielort_grund} – unter „Spielorte“ klären.
+          </MessageStrip>
+        )}
         {e.online_link && !e.abgesagt && <OnlineLeiste link={e.online_link} />}
         {e.beschreibung && <div className="portal-kal__beschreibung"><LinkText text={e.beschreibung} /></div>}
         {/* im Inhalt statt in der Fußleiste: dort ist auf dem Handy kein Platz für einen weiteren Knopf */}
@@ -662,7 +690,11 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
     gebuehr: e.gebuehr ? String(e.gebuehr).replace('.', ',') : '', konto: e.gebuehr_konto ?? '', online: e.online_link ?? '',
     // neu: vorbelegt bei Veranstaltung und Turnier (#640); beim Ändern gilt, was gespeichert ist
     homepage: e.homepage ?? (!e.id && ['VERANSTALTUNG', 'TURNIER'].includes(e.kategorie ?? 'VERANSTALTUNG')),
+    spielort: e.spielort_id ?? null,
   });
+  // Spielorte (Hallen, Anlagen) zur Auswahl – wählt man einen, wird der Ort vorbelegt
+  const [orte, setOrte] = useState<{ id: number; name: string; aktiv: boolean; eigen: boolean }[]>([]);
+  useEffect(() => { if (d.pflege) api.get<{ spielorte: { id: number; name: string; aktiv: boolean; eigen: boolean }[] }>(`${K}/spielorte`).then((r) => setOrte(r.spielorte)).catch(() => setOrte([])); }, [d.pflege]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function speichern() {
@@ -673,7 +705,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
         ganztags: f.ganztags, anmeldung: f.anmeldung, anmeldeschluss: f.anmeldung ? ausLokal(f.anmeldeschluss) : null, max_teilnehmer: f.max ? Number(f.max) : null,
         begleitung: f.begleitung, teilnehmer_sichtbar: f.sichtbar, gruppen: f.gruppen, abgesagt: f.abgesagt,
         gebuehr: f.anmeldung && f.gebuehr.trim() ? (zahlLesen(f.gebuehr.trim()) ?? 0) : null, gebuehr_konto: f.anmeldung && f.gebuehr.trim() ? f.konto.trim() || null : null,
-        online_link: f.online.trim() || null, homepage: f.homepage,
+        online_link: f.online.trim() || null, homepage: f.homepage, spielort_id: f.spielort,
       };
       const r = e.id ? await api.put<{ text: string }>(`${K}/${e.id}`, body) : await api.post<{ text: string }>(K, body);
       onGespeichert(r.text);
@@ -694,6 +726,22 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
           </div>
           <div><Label>Ort</Label><Input value={f.ort} onInput={(x) => setF({ ...f, ort: x.target.value })} style={{ width: '100%' }} placeholder="z. B. Clubhaus" /></div>
         </div>
+        {orte.length > 0 && (
+          <>
+            <Label>Spielort (Adresse und Route für Google Maps)</Label>
+            <Select style={{ width: '100%' }} onChange={(x) => {
+              const sid = Number((x.detail.selectedOption as HTMLElement).dataset.s) || null;
+              const alt = orte.find((o) => o.id === f.spielort), neu = orte.find((o) => o.id === sid);
+              const ortName = (o?: { name: string; eigen: boolean }) => (o ? (o.eigen ? 'TC Oberthal' : o.name) : '');
+              // Ort mitziehen, solange er leer ist oder dem bisherigen Spielort entspricht
+              const mit = !f.ort.trim() || (alt && f.ort.startsWith(ortName(alt)));
+              setF({ ...f, spielort: sid, ...(mit && neu ? { ort: ortName(neu) + (alt ? f.ort.slice(ortName(alt).length) : '') } : {}) });
+            }}>
+              <Option data-s="" selected={!f.spielort}>kein Spielort</Option>
+              {orte.filter((o) => o.aktiv || o.id === f.spielort).map((o) => <Option key={o.id} data-s={o.id} selected={f.spielort === o.id}>{o.name}</Option>)}
+            </Select>
+          </>
+        )}
         <div className="portal-kal__zwei">
           <div><Label required>Beginn</Label><DateTimePicker value={f.beginn} valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="dd.MM.yyyy HH:mm" style={{ width: '100%' }} onChange={(x) => setF({ ...f, beginn: x.detail.value })} /></div>
           <div><Label>Ende</Label><DateTimePicker value={f.ende} valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="dd.MM.yyyy HH:mm" style={{ width: '100%' }} onChange={(x) => setF({ ...f, ende: x.detail.value })} /></div>
