@@ -281,6 +281,7 @@ function Stammdaten({ d, edit, onEdit, onAktion }: { d: Detail; edit: boolean; o
           <Select style={{ width: '14rem' }} disabled={!edit} onChange={(e) => onAktion(() => api.post(`${MG}/m/${m.adrnr}/vorkasse`, { art: (e.detail.selectedOption as HTMLElement).dataset.k }))}>
             {VORKASSE_PERSON.map(([k, t]) => <Option key={k} data-k={k} selected={(d.vorkasse ?? 'STANDARD') === k}>{t}</Option>)}
           </Select>
+          {d.vorkasse_mahnung && <Text className="portal-small" style={{ display: 'block', color: 'var(--sapCriticalTextColor)' }}>{d.vorkasse_mahnung}</Text>}
         </Feld>
         <Feld label="EP3-Kundennummer">{t(d.zuid)}</Feld>
       </Raster>

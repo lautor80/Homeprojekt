@@ -725,6 +725,7 @@ function PersonPanel(props: {
                 {VORKASSE_PERSON.map(([a, t]) => <Option key={a} data-k={a} selected={(d.vorkasse ?? 'STANDARD') === a}>{t}</Option>)}
               </Select>
             )}
+            {d.vorkasse_mahnung && <Text className="portal-small" style={{ display: 'block', color: 'var(--sapCriticalTextColor)' }}>{d.vorkasse_mahnung}</Text>}
           </Attribute>
           <Attribute label="Offene Buchungen">{d.buchungen.length} · {eur(d.betragBuchungen)}</Attribute>
           <Attribute label="Offene Rechnungen">{eur(d.offenRechnungen)}{d.gezahlt ? ` (bereits gezahlt ${eur(d.gezahlt)})` : ''}</Attribute>

@@ -114,7 +114,7 @@ Unter **Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwe
 
 - **Automatischer Lauf im Hintergrund**: an/aus, Modus **nur Vorschlag – Kassenwart gibt frei** oder **automatisch senden**, Wochentage und **Uhrzeit**.
 - **Fälligkeit und Posten**: welche Posten gemahnt werden (Hallenrechnungen, auch nur gedruckte; Verzehrabrechnungen zur Überweisung), Mindestbetrag, Obergrenze je Lauf.
-- **Stufen**: Name, Tage bis zur nächsten Stufe, **Mahngebühr (€)** und **Buchungssperre** je Stufe; **Stufe hinzufügen**.
+- **Stufen**: Name, Tage bis zur nächsten Stufe, **Mahngebühr (€)** und **Folge für Hallenbuchungen** je Stufe: *keine*, *Vorkasse (mit Begleichen der Rechnung)* oder *Buchungssperre*; **Stufe hinzufügen**.
 - **E-Mail**: **Absender-Name**, Texte und ob die Rechnung als PDF mit GiroCode beiliegt.
 
 ## Funktionen im Einzelnen
@@ -189,6 +189,7 @@ Drei Rechte steuern die App (Administration → Rollen): **Mahnwesen ansehen** (
 - Die höchste Stufe aller Posten eines Schuldners bestimmt den Text der E-Mail.
 - Unter dem Mindestbetrag je Schuldner wird nicht gemahnt.
 - Ab einer Stufe mit Buchungssperre kann der Schuldner bis zur Zahlung keine neuen Hallenstunden buchen, auch nicht über einen abweichenden Zahler.
+- Ab einer Stufe mit der Folge **Vorkasse** bucht der Schuldner neue Hallenstunden nur noch mit Online-Zahlung (SumUp/PayPal). Dabei bezahlt er die angemahnten Hallenrechnungen in derselben Zahlung mit; danach bucht er wieder auf Rechnung. Er kann die angemahnte Rechnung auch einzeln unter **Meine Rechnungen** online bezahlen, selbst wenn „Hallenrechnungen online bezahlen“ ausgeschaltet ist. Nichts wird am Mitglied gespeichert: Mit der Zahlung endet die Vorkasse von selbst, eine Mahnsperre (z. B. Ratenzahlung) hebt sie auf. Das Kennzeichen **Vorkasse Hallenbuchung** am Mitglied bzw. Hallenkunden schlägt die Mahnung: *nie Vorkasse* schaltet sie ab, *immer Vorkasse* gilt auch ohne Mahnung. Eine Buchungssperre einer höheren Stufe geht vor.
 - Die Mahnstufe erscheint auch in der [Hallenabrechnung](kapitel:tco-hallenabrechnung) bei der Rechnung.
 
 ## Wenn etwas nicht klappt

@@ -87,15 +87,18 @@ export async function bereiteAnbieter(c: Cfg): Promise<Anbieter[]> {
   for (const a of ANBIETER) if (aktivVon(c, a) && kontoVon(c, a) && zugangDa(a, await verbindungLesen(VERBINDUNG[a]))) out.push(a);
   return out;
 }
-const zielAn = (c: Cfg, z: Ziel) => (z === 'RECHNUNG' ? c.rechnung : z === 'VERANSTALTUNG' ? c.veranstaltung : z === 'BUCHUNG' ? c.vorkasse !== 'AUS' : c.gutschein);
+// BUCHUNG: eine offene Vorkasse ist immer bezahlbar – sie entsteht auch bei Einstellung „aus“ (Kennzeichen „immer“, Mahnung)
+const zielAn = (c: Cfg, z: Ziel) => (z === 'RECHNUNG' ? c.rechnung : z === 'VERANSTALTUNG' ? c.veranstaltung : z === 'BUCHUNG' ? true : c.gutschein);
 /** Für die Oberfläche: Anbieter je Ziel (leer = kein „Jetzt bezahlen“) */
-export async function angebot(db: Db): Promise<Record<Ziel, Anbieter[]> & { hinweis: string | null; gutschein_min: number; gutschein_max: number; gutschein_ueberweisung: boolean }> {
+export async function angebot(db: Db): Promise<Record<Ziel, Anbieter[]> & { bereit: Anbieter[]; hinweis: string | null; gutschein_min: number; gutschein_max: number; gutschein_ueberweisung: boolean }> {
   const c = await cfgLesen(db);
   const a = await bereiteAnbieter(c);
   // Bestellung mit Überweisung braucht die Bankverbindung des Vereins (GiroCode)
   const [v] = c.gutschein_ueberweisung ? await db`select nullif(trim(iban), '') as iban from tco.verein where id = 1` : [];
   return {
-    RECHNUNG: c.rechnung ? a : [], VERANSTALTUNG: c.veranstaltung ? a : [], GUTSCHEIN: c.gutschein ? a : [], BUCHUNG: c.vorkasse !== 'AUS' ? a : [],
+    RECHNUNG: c.rechnung ? a : [], VERANSTALTUNG: c.veranstaltung ? a : [], GUTSCHEIN: c.gutschein ? a : [],
+    // Vorkasse gilt auch bei „aus“ (Kennzeichen „immer“, Mahnung) – bezahlbar ist sie, sobald ein Anbieter bereitsteht
+    BUCHUNG: a, bereit: a,
     hinweis: c.hinweis, gutschein_min: c.gutschein_min, gutschein_max: c.gutschein_max, gutschein_ueberweisung: c.gutschein_ueberweisung && !!v?.iban,
   };
 }
@@ -131,14 +134,23 @@ async function vorhaben(db: Db, c: Cfg, ziel: Ziel, bezug: string | null, w: Gut
   }
   if (ziel === 'BUCHUNG') {
     // Vorkasse einer eigenen Hallenbuchung (platz/vorkasse.ts): offen und Frist noch nicht abgelaufen
-    const [v] = bezug ? await db`select v.status, v.frist, v.betrag::float8 as betrag, v.datum::text as datum, to_char(b.time_start, 'HH24:MI') as von, b.platz
+    const [v] = bezug ? await db`select v.status, v.frist, v.betrag::float8 as betrag, v.datum::text as datum, to_char(b.time_start, 'HH24:MI') as von, b.platz, v.mahn
                                    from tco.platz_vorkasse v join tco.bookings b on b.bid = v.bid and b.datum = v.datum
                                   where v.bid = ${bezug} and v.benutzer_id = ${p.benutzerId}` : [];
     if (!v) throw new BusinessError('Buchung nicht gefunden.', 404);
     if (v.status !== 'OFFEN') throw new BusinessError(v.status === 'BEZAHLT' || v.status === 'BESTAETIGT' ? 'Die Buchung ist bereits bezahlt.' : 'Die Reservierung ist abgelaufen oder storniert – bitte neu buchen.');
     if (new Date(v.frist).getTime() <= Date.now()) throw new BusinessError('Die Zahlungsfrist ist abgelaufen – bitte neu buchen.');
     const tag = `${String(v.datum).slice(8, 10)}.${String(v.datum).slice(5, 7)}.`;
-    return { bezug, betrag: cent(Number(v.betrag)), text: `TC Oberthal – ${v.platz ?? 'Halle'} ${tag} ${v.von ?? ''} Uhr`.trim().slice(0, 100), daten: {} };
+    // Vorkasse wegen Mahnung: die angemahnten Hallenrechnungen werden mitbezahlt – mit dem heute noch offenen Betrag; inzwischen
+    // bezahlte, abgeschlossene oder im Lastschrifteinzug stehende fallen heraus
+    const rechnungen: { rgnr: string; betrag: number }[] = [];
+    for (const m of (Array.isArray(v.mahn) ? v.mahn : []) as { nr: string }[]) {
+      const k = await rechnungOffen(db, m.nr);
+      if (k && !['1', '4', '6'].includes(k.status) && !k.laufid && k.offen > 0) rechnungen.push({ rgnr: m.nr, betrag: k.offen });
+    }
+    const summe = cent(Number(v.betrag) + rechnungen.reduce((s, r) => s + r.betrag, 0));
+    const zusatz = rechnungen.length ? ` + Rechnung ${rechnungen.map((r) => r.rgnr).join(', ')}` : '';
+    return { bezug, betrag: summe, text: `TC Oberthal – ${v.platz ?? 'Halle'} ${tag} ${v.von ?? ''} Uhr${zusatz}`.trim().slice(0, 100), daten: { stunde: cent(Number(v.betrag)), rechnungen } };
   }
   if (ziel === 'VERANSTALTUNG') {
     const e = await eventLesen(db, Number(bezug));
@@ -181,6 +193,13 @@ async function vorhaben(db: Db, c: Cfg, ziel: Ziel, bezug: string | null, w: Gut
 
 // ---------------------------------------------------------------- Starten
 
+/** Ist die Rechnung der Person angemahnt mit Folge „Vorkasse“ (Mahnwesen)? Dann darf sie immer online bezahlt werden. */
+export async function rechnungGemahnt(adrnr: string, rgnr: string): Promise<boolean> {
+  if (!adrnr) return false;
+  const { mahnVorkasseLesen } = await import('../mahnung/lauf.js');
+  return (await mahnVorkasseLesen(DB, [adrnr])).some((p) => p.nr === rgnr);
+}
+
 export interface Zeile {
   id: number; token: string; referenz: string; anbieter: Anbieter; ziel: Ziel; bezug: string | null; adrnr: string | null; benutzer_id: string | null; name: string | null;
   betrag: number; text: string; daten: Record<string, any>; status: Status; extern_id: string | null; url: string | null; transaktion: string | null;
@@ -202,7 +221,10 @@ async function basisUrl(): Promise<string> {
  */
 export async function starten(e: { ziel: Ziel; bezug: string | null; anbieter: Anbieter; gutschein?: GutscheinWunsch | null }, p: Person, o: { abruf?: Abruf } = {}): Promise<{ url: string; id: number }> {
   const c = await cfgLesen(DB);
-  if (!zielAn(c, e.ziel)) throw new BusinessError(`Online bezahlen ist für ${ZIEL_TEXT[e.ziel]} nicht eingeschaltet.`);
+  // angemahnte Hallenrechnung mit Folge „Vorkasse“: online bezahlbar, auch wenn „Hallenrechnungen“ ausgeschaltet ist
+  if (!zielAn(c, e.ziel) && !(e.ziel === 'RECHNUNG' && e.bezug && await rechnungGemahnt(p.adrnr, e.bezug))) {
+    throw new BusinessError(`Online bezahlen ist für ${ZIEL_TEXT[e.ziel]} nicht eingeschaltet.`);
+  }
   if (!(await bereiteAnbieter(c)).includes(e.anbieter)) throw new BusinessError(`${ANBIETER_TEXT[e.anbieter]} steht gerade nicht zur Verfügung.`);
   const basis = await basisUrl();
   const neu = await withChange({ userId: p.benutzerId, username: p.name || 'Online-Zahlung', action: 'OZ_START' }, async (tx) => {
@@ -324,9 +346,20 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
 
   if (z.ziel === 'BUCHUNG') {
     // Vorkasse: Rechnung mit genau dieser Buchung anlegen, dann wie „Jetzt bezahlen“ einer Hallenrechnung buchen
-    const r = await vorkasseRechnung(tx, z.bezug!, z.id, z.betrag);
-    const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: '8003', betrag: z.betrag, rgnr: r.rgnr }], notiz }], wer);
-    return { internenr: g.internenr, ergebnis: `Hallenbuchung ${r.datum.slice(8, 10)}.${r.datum.slice(5, 7)}. bezahlt (Rechnung ${r.rgnr})` };
+    // Vorkasse wegen Mahnung: zusätzlich die angemahnten Rechnungen (je eine Position mit Rechnungsbezug → bezahlt)
+    const mit = (Array.isArray(z.daten?.rechnungen) ? z.daten.rechnungen : []) as { rgnr: string; betrag: number }[];
+    for (const m of mit) {
+      const k = await rechnungOffen(tx, m.rgnr);
+      if (!k || ['4', '6'].includes(k.status) || k.laufid || cent(k.offen) !== cent(m.betrag)) {
+        throw new BusinessError(`Die mitbezahlte Rechnung ${m.rgnr} war beim Zahlungseingang nicht mehr mit ${m.betrag.toFixed(2)} € offen – bitte von Hand verbuchen bzw. erstatten.`);
+      }
+    }
+    const stunde = cent(z.betrag - mit.reduce((s, m) => s + m.betrag, 0));
+    const r = await vorkasseRechnung(tx, z.bezug!, z.id, stunde);
+    const positionen = [{ gkonto: '8003', betrag: stunde, rgnr: r.rgnr }, ...mit.map((m) => ({ gkonto: '8003', betrag: cent(m.betrag), rgnr: m.rgnr }))];
+    const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen, notiz }], wer);
+    const zusatz = mit.length ? `, angemahnte Rechnung${mit.length === 1 ? '' : 'en'} ${mit.map((m) => m.rgnr).join(', ')} bezahlt` : '';
+    return { internenr: g.internenr, ergebnis: `Hallenbuchung ${r.datum.slice(8, 10)}.${r.datum.slice(5, 7)}. bezahlt (Rechnung ${r.rgnr})${zusatz}` };
   }
 
   if (z.ziel === 'VERANSTALTUNG') {
@@ -363,6 +396,34 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
   const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: gs.konto as string, betrag: z.betrag, text: `Verkauf ${gs.nummer}` }], notiz }], wer);
   await tx`update tco.oz_zahlungen set daten = daten || ${tx.json({ gutschein_id: id } as never)} where id = ${z.id}`;
   return { internenr: g.internenr, ergebnis: `${artText(d.art, d.wert)} ${gs.nummer} ausgestellt` };
+}
+
+/**
+ * Storno einer Hallenbuchung mit offener Vorkasse: laufende Bezahlseiten sofort beenden. Erst beim Anbieter nachfragen – wer genau jetzt
+ * bezahlt hat, wird wie eine späte Zahlung zum Klärungsfall (erstatten) –, sonst „abgebrochen“ und bei SumUp den Checkout deaktivieren,
+ * damit niemand mehr für eine stornierte Stunde zahlt. Nicht kritisch: Fehler landen nur im Ergebnis.
+ */
+export async function buchungZahlungAbbrechen(bid: string, o: { abruf?: Abruf } = {}): Promise<{ abgebrochen: number; bezahlt: number; fehler: string[] }> {
+  const ids = (await DB`select id from tco.oz_zahlungen where ziel = 'BUCHUNG' and bezug = ${bid} and status in ('NEU', 'OFFEN') order by id`).map((r) => Number(r.id));
+  const out = { abgebrochen: 0, bezahlt: 0, fehler: [] as string[] };
+  for (const id of ids) {
+    try {
+      const z = await pruefen(id, { abbruch: true, abruf: o.abruf });
+      if (z.status === 'BEZAHLT') { out.bezahlt++; continue; }
+      if (z.status === 'OFFEN' || z.status === 'NEU') {
+        // Anbieter nicht erreichbar: trotzdem als abgebrochen führen – kommt doch noch eine Zahlung, wird sie Klärungsfall
+        await DB`update tco.oz_zahlungen set status = 'ABGEBROCHEN', geprueft_am = now() where id = ${id} and status in ('NEU', 'OFFEN')`;
+      }
+      out.abgebrochen++;
+      if (z.extern_id) {
+        const a = adapter(z.anbieter, await verbindungLesen(VERBINDUNG[z.anbieter]), o.abruf);
+        await a.abbrechen?.(z.extern_id).catch((e: Error) => { out.fehler.push(e.message); });
+      }
+    } catch (e) {
+      out.fehler.push((e as Error).message);
+    }
+  }
+  return out;
 }
 
 /** Offene Zahlungen nachprüfen (Job): alles, was älter als zwei Minuten und noch nicht abgeschlossen ist */

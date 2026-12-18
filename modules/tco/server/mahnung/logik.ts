@@ -25,8 +25,11 @@ export type PostenArt = 'HALLE' | 'VERZEHR';
 export const ART_TEXT: Record<PostenArt, string> = { HALLE: 'Hallenrechnung', VERZEHR: 'Verzehrabrechnung' };
 export const MAX_STUFEN = 4;
 
-/** buchungssperre: ab dieser Stufe (zugestellt) darf der Schuldner bis zur Zahlung keine neuen Hallenstunden buchen */
-export interface Stufe { name: string; tage: number; gebuehr: number; buchungssperre?: boolean }
+/**
+ * Folge einer Stufe (zugestellt, bis zur Zahlung): `buchungssperre` = keine neuen Hallenstunden; `vorkasse` = neue Hallenstunden
+ * nur mit Vorkasse, wobei die angemahnten Hallenrechnungen gleich mitbezahlt werden (platz/vorkasse.ts). Sperre geht vor.
+ */
+export interface Stufe { name: string; tage: number; gebuehr: number; buchungssperre?: boolean; vorkasse?: boolean }
 export interface MahnCfg {
   aktiv: boolean; modus: 'VORSCHLAG' | 'SENDEN'; wochentage: string; uhrzeit: string;
   /** null = Zahlungsziel des Vereins */
@@ -36,8 +39,9 @@ export interface MahnCfg {
 }
 
 export const STANDARD_STUFEN: Stufe[] = [
-  { name: 'Zahlungserinnerung', tage: 7, gebuehr: 0, buchungssperre: false }, { name: '1. Mahnung', tage: 14, gebuehr: 0, buchungssperre: false },
-  { name: '2. Mahnung', tage: 14, gebuehr: 0, buchungssperre: false },
+  { name: 'Zahlungserinnerung', tage: 7, gebuehr: 0, buchungssperre: false, vorkasse: false },
+  { name: '1. Mahnung', tage: 14, gebuehr: 0, buchungssperre: false, vorkasse: false },
+  { name: '2. Mahnung', tage: 14, gebuehr: 0, buchungssperre: false, vorkasse: false },
 ];
 
 const mail = z.string().trim().max(200).refine((x) => !x || /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(x), 'Bitte eine gültige E-Mail-Adresse angeben');
@@ -55,6 +59,7 @@ export const CFG_SCHEMA = z.object({
     tage: z.coerce.number().int().min(0).max(365),
     gebuehr: z.coerce.number().min(0).max(50, 'Mahngebühr höchstens 50 €').transform(runden),
     buchungssperre: z.boolean().default(false),
+    vorkasse: z.boolean().default(false),
   })).min(1, 'Mindestens eine Stufe').max(MAX_STUFEN, `Höchstens ${MAX_STUFEN} Stufen`),
   mindestbetrag: z.coerce.number().min(0).max(1000).transform(runden),
   max_je_lauf: z.coerce.number().int().min(1).max(500),
@@ -406,6 +411,12 @@ export const sperrStufe = (cfg: Pick<MahnCfg, 'stufen'>): number | null => {
   return i < 0 ? null : i + 1;
 };
 
+/** Erste Stufe (1-basiert) mit der Folge „Vorkasse“ – null, wenn keine Stufe sie trägt. Gilt ebenfalls „ab dieser Stufe“. */
+export const vorkasseStufe = (cfg: Pick<MahnCfg, 'stufen'>): number | null => {
+  const i = cfg.stufen.findIndex((s) => !!s.vorkasse);
+  return i < 0 ? null : i + 1;
+};
+
 export interface SperrPosten { art: PostenArt; nr: string; schuldner: string; name: string; betrag: number; faellig: string; stufe_name: string; gemahnt_am: string | null }
 
 /**
@@ -417,6 +428,19 @@ export function sperrPosten(stand: PostenStand[], cfg: Pick<MahnCfg, 'stufen'>):
   const ab = sperrStufe(cfg);
   if (ab === null) return [];
   return stand.filter((p) => p.stufe >= ab && !p.sperre && p.betrag > 0)
+    .map((p) => ({ art: p.art, nr: p.nr, schuldner: p.schuldner, name: p.name, betrag: p.betrag, faellig: p.faellig, stufe_name: p.stufe_name, gemahnt_am: p.gemahnt_am }))
+    .sort((a, b) => a.faellig.localeCompare(b.faellig) || a.nr.localeCompare(b.nr));
+}
+
+/**
+ * Angemahnte Hallenrechnungen, die Vorkasse auslösen (Folge „Vorkasse“, Wunsch Torsten 18.12.2026): offen, zugestellte Stufe mindestens
+ * die Vorkasse-Stufe, keine aktive Mahnsperre (vereinbarte Ratenzahlung hebt auch die Vorkasse auf). Nur Hallenrechnungen – sie werden
+ * bei der Vorkasse gleich mitbezahlt. Ist alles bezahlt, endet die Vorkasse ohne weiteres Zutun.
+ */
+export function vorkassePosten(stand: PostenStand[], cfg: Pick<MahnCfg, 'stufen'>): SperrPosten[] {
+  const ab = vorkasseStufe(cfg);
+  if (ab === null) return [];
+  return stand.filter((p) => p.art === 'HALLE' && p.stufe >= ab && !p.sperre && p.betrag > 0)
     .map((p) => ({ art: p.art, nr: p.nr, schuldner: p.schuldner, name: p.name, betrag: p.betrag, faellig: p.faellig, stufe_name: p.stufe_name, gemahnt_am: p.gemahnt_am }))
     .sort((a, b) => a.faellig.localeCompare(b.faellig) || a.nr.localeCompare(b.nr));
 }

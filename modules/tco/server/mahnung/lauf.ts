@@ -25,7 +25,7 @@ import { adrnrErmitteln } from '../halle/daten.js';
 import { paperlessNotiz, rechnungPdfErzeugen } from '../halle/versand.js';
 import { belegErzeugen } from '../verzehr/beleg.js';
 import {
-  ART_TEXT, artenListe, automatikFaellig, F_MAHN_AUTOMATIK, F_MAHN_PAPERLESS, faelligkeit, lokal, mailtextSchluessel, mailWerte, notizText, planen, sperreFuer, sperrPosten, sperrStufe, standErmitteln, STANDARD_STUFEN, vorschlagAbgleichen,
+  ART_TEXT, artenListe, automatikFaellig, F_MAHN_AUTOMATIK, F_MAHN_PAPERLESS, faelligkeit, lokal, mailtextSchluessel, mailWerte, notizText, planen, sperreFuer, sperrPosten, sperrStufe, vorkassePosten, vorkasseStufe, standErmitteln, STANDARD_STUFEN, vorschlagAbgleichen,
   type HistorieZeile, type MahnCfg, type MahnMail, type OffenerPosten, type Plan, type PostenArt, type PostenStand, type SperreZeile, type SperrPosten, type Stufe, type VorschlagZeile,
 } from './logik.js';
 
@@ -42,7 +42,7 @@ export async function cfgLesen(db: Db = DB): Promise<MahnCfg> {
   const [c] = await db`select aktiv, modus, wochentage, uhrzeit, zahlungsziel_tage, frist_tage, stufen, mindestbetrag::float8 as mindestbetrag, max_je_lauf, arten,
                               halle_gedruckt, anhang, absender, absender_name, antwort_an, kopie_an, letzter_lauf
                          from tco.mahn_cfg where id = 1`;
-  const stufen = (Array.isArray(c?.stufen) ? c.stufen as Stufe[] : STANDARD_STUFEN).map((s) => ({ name: String(s.name), tage: Number(s.tage), gebuehr: Number(s.gebuehr) || 0, buchungssperre: s.buchungssperre === true }));
+  const stufen = (Array.isArray(c?.stufen) ? c.stufen as Stufe[] : STANDARD_STUFEN).map((s) => ({ name: String(s.name), tage: Number(s.tage), gebuehr: Number(s.gebuehr) || 0, buchungssperre: s.buchungssperre === true, vorkasse: s.vorkasse === true }));
   return {
     aktiv: !!c?.aktiv, modus: c?.modus === 'SENDEN' ? 'SENDEN' : 'VORSCHLAG', wochentage: c?.wochentage ?? '1', uhrzeit: c?.uhrzeit ?? '08:00',
     zahlungsziel_tage: c?.zahlungsziel_tage ?? null, frist_tage: c?.frist_tage ?? 10, stufen: stufen.length ? stufen : STANDARD_STUFEN,
@@ -180,6 +180,22 @@ export async function buchungssperreLesen(db: Db, schuldner: string[], heute = h
   if (!posten.length) return [];
   const [historie, sperren] = [await historieLesen(db), await sperrenLesen(db, true, heute)];
   return sperrPosten(standErmitteln(posten, historie, sperren, cfg, heute), cfg);
+}
+
+/**
+ * Angemahnte Hallenrechnungen der Schuldner, die bei einer neuen Hallenbuchung Vorkasse auslösen (Folge „Vorkasse“, logik.ts vorkassePosten).
+ * Leer = keine Vorkasse wegen Mahnung. Frisch aus dem Zahlungsstand – ist alles bezahlt, endet die Vorkasse ohne weiteres Zutun.
+ */
+export async function mahnVorkasseLesen(db: Db, schuldner: string[], heute = heuteIso()): Promise<SperrPosten[]> {
+  const wer = [...new Set(schuldner.filter(Boolean))];
+  if (!wer.length) return [];
+  const cfg = await cfgLesen(db);
+  if (vorkasseStufe(cfg) === null) return [];
+  const [verein] = await db`select zahlungsziel_tage from tco.verein where id = 1`;
+  const posten = (await offenePostenLesen(db, { zahlungsziel_tage: verein?.zahlungsziel_tage ?? 14 }, cfg)).filter((p) => p.art === 'HALLE' && wer.includes(p.schuldner));
+  if (!posten.length) return [];
+  const [historie, sperren] = [await historieLesen(db), await sperrenLesen(db, true, heute)];
+  return vorkassePosten(standErmitteln(posten, historie, sperren, cfg, heute), cfg);
 }
 
 // ---------------------------------------------------------------------------

@@ -28,3 +28,18 @@ export async function vorkassePersonSetzen(tx: Db, adrnr: string, art: VorkasseP
                 on conflict (adrnr) do update set art = excluded.art, geaendert_am = excluded.geaendert_am, geaendert_von = excluded.geaendert_von`;
   return `Vorkasse: ${VORKASSE_PERSON_TEXT[art]}.`;
 }
+
+/**
+ * Infohinweis für Mitglieder- und Kundenstamm: Folge aus dem Mahnwesen (wird live aus den angemahnten Rechnungen ermittelt, nicht
+ * gespeichert). null, wenn keine. Das Kennzeichen an der Person schlägt die Vorkasse wegen Mahnung; eine Buchungssperre gilt unabhängig davon.
+ */
+export async function mahnFolgeText(db: Db, adrnr: string | null | undefined): Promise<string | null> {
+  if (!adrnr) return null;
+  const { buchungssperreLesen, mahnVorkasseLesen } = await import('../mahnung/lauf.js');
+  const sperre = await buchungssperreLesen(db, [adrnr]);
+  if (sperre.length) return `Buchungssperre wegen Mahnung (${sperre.map((p) => p.nr).join(', ')}) – bis zur Zahlung keine neuen Hallenstunden.`;
+  const vk = await mahnVorkasseLesen(db, [adrnr]);
+  if (!vk.length) return null;
+  const nie = (await vorkassePersonLesen(db, adrnr)) === 'NIE';
+  return `Vorkasse wegen Mahnung (${vk.map((p) => p.nr).join(', ')})${nie ? ' – hier nicht wirksam, weil „nie Vorkasse“ eingetragen ist' : ' – endet automatisch mit der Zahlung'}.`;
+}
