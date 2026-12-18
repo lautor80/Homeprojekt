@@ -81,7 +81,7 @@ function dateien(dir: string, out: string[] = []): string[] {
 test('Sperrklinke: Zahlen aus Eingaben über zahlLesen/betragLesen – keine neuen eigenen Umwandlungen', () => {
   // Stellen mit eigener, begründeter Regel: SAP- und Bankimporte (Minus hinten, Währungskürzel), Texterkennung, Excel,
   // Zählerstände (ein Punkt ist immer Dezimalzeichen), Stunden mit Einheit, LK-Werte, Formel-Zerlegung, Einstellungen
-  // in Dollar. Neue Stellen: bitte zahlLesen/betragLesen aus server/src/zahlen.ts bzw. @core/zahlen verwenden.
+  // in Dollar, Geokoordinaten (Punkt ist immer Dezimalzeichen, deutsches Komma nur als Alternative). Neue Stellen: bitte zahlLesen/betragLesen aus server/src/zahlen.ts bzw. @core/zahlen verwenden.
   const ausnahmen = new Set([
     'server/src/zahlen.ts', 'server/src/lib/sapcsv.ts', 'server/src/lib/paperless.ts',
     'modules/tco/server/clubhaus/logik.ts', 'modules/tco/server/fi/belege.ts', 'modules/tco/server/jt/logik.ts',
@@ -90,7 +90,7 @@ test('Sperrklinke: Zahlen aus Eingaben über zahlLesen/betragLesen – keine neu
     'modules/tco/web/zaehler/format.ts', 'modules/tco/web/baukasten/ExcelDialog.tsx', 'modules/wca/server/logik/csv.ts',
     'modules/transport/server/index.ts', 'modules/transport/server/mailversand.ts', 'modules/transport/server/importer.ts',
     'modules/transport/server/beleg/erkennung-helfer.ts', 'modules/transport/web/beleg/uebernahme.ts',
-    'web/src/pages/einstellungen/ClaudeVerbrauch.tsx',
+    'web/src/pages/einstellungen/ClaudeVerbrauch.tsx', 'modules/tco/server/kalender/spielorte.ts',
   ]);
   const treffer = ['server/src', 'web/src', 'modules'].flatMap((d) => dateien(path.join(ROOT, d)))
     .map((p) => path.relative(ROOT, p).split(path.sep).join('/'))

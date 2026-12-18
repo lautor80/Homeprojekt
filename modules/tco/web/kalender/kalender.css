@@ -127,3 +127,23 @@
   .portal-kal__tag-spalte { left: 3.25rem; }
   .portal-kal__tag-jetzt { left: 3rem; }
 }
+
+/* Spielorte: Hallen und Anlagen mit Koordinaten, Klärungsliste, Anzeige am Termin */
+.portal-kal__so-links { display: inline-flex; gap: 0.75rem; align-items: center; white-space: nowrap; }
+.portal-kal__so-tab { width: 100%; border-collapse: collapse; }
+.portal-kal__so-tab th, .portal-kal__so-tab td { text-align: left; vertical-align: top; padding: 0.5rem; border-bottom: 1px solid var(--sapList_BorderColor); }
+.portal-kal__so-tab th { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); background: var(--sapList_HeaderBackground, #f5f6f7); }
+.portal-kal__so-aktion { white-space: nowrap; text-align: right; }
+.portal-kal__so--inaktiv { opacity: 0.6; }
+.portal-kal__so-offen { display: flex; flex-direction: column; gap: 0.5rem; }
+.portal-kal__so-karte { border: 1px solid var(--sapCriticalElementColor, #e76500); border-left-width: 0.25rem; border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+.portal-kal__so-karte .portal-kal__leiste { margin: 0.25rem 0 0; }
+.portal-kal__so-termine { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.portal-kal__so-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.portal-kal__so-warn { color: var(--sapCriticalElementColor, #e76500); margin-left: 0.25rem; }
+@media (max-width: 700px) {
+  .portal-kal__so-tab thead { display: none; }
+  .portal-kal__so-tab tr { display: grid; grid-template-columns: 1fr; border-bottom: 1px solid var(--sapList_BorderColor); }
+  .portal-kal__so-tab td { border: 0; padding: 0.25rem 0.5rem; }
+  .portal-kal__so-aktion { text-align: left; }
+}

@@ -18,6 +18,7 @@ import { PUSH, pushAnMitglieder } from '../push.js';
 import { fahrerSichern, fahrerZurueck, fahrtCfgLesen, fahrtCfgSichern, fahrtenLesen, fahrtSchalter, istMannschaftsfuehrer, mitfahren } from './fahrt.js';
 import { gruppeZurLiga, spielplanEvent, spielplanLesen } from './spielplan.js';
 import { nuligaVereine } from './nuliga-spielplan.js';
+import { abweichungBestaetigen, geokodieren, offeneLesen, spielortLoeschen, spielorteLesen, spielortSpeichern, textZuordnen } from './spielorte-db.js';
 import { berichtLesen } from '../sport/spielbericht.js';
 import { meldelistenPdf, meldelistenTitel } from '../sport/meldelisten-pdf.js';
 import { eventRegelnAnwenden, eventRegelnLesen, eventRegelnSpeichern, eventsMasseAendern, gruppeNachRegeln, REGEL_FELDER, type RegelFeld } from './zuordnung.js';
@@ -62,6 +63,8 @@ const eventSchema = z.object({
   online_link: z.string().max(2000).nullish(),
   /** „Auf der Homepage zeigen“; fehlt das Feld, bleibt es unverändert */
   homepage: z.boolean().optional(),
+  /** Spielort aus Vereinskalender → Spielorte; fehlt das Feld, bleibt er unverändert */
+  spielort_id: z.coerce.number().int().positive().nullable().optional(),
 });
 
 /** Nachgerückte per Push aufs Handy benachrichtigen (sie und ihre Familien) */
@@ -96,6 +99,47 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const text = vereine.join(', ');
     await change(req, (tx) => tx`update tco.verein set nuliga_vereine = ${text}, updated_at = now() where id = 1`);
     return { text, vereine };
+  });
+
+  // Spielorte: Hallen und Anlagen mit Adresse und Koordinaten (Google Maps), Klärungsliste ungeklärter nuLiga-Spielorte
+  const spielortSchema = z.object({
+    name: z.string().trim().min(1, 'Bitte einen Namen angeben.').max(120), art: z.enum(['HALLE', 'ANLAGE', 'SONSTIGES']),
+    strasse: z.string().max(120).nullish(), plz: z.string().max(10).nullish(), ort: z.string().max(80).nullish(),
+    lat: z.coerce.number().min(-90).max(90).nullish(), lng: z.coerce.number().min(-180).max(180).nullish(),
+    verein: z.string().max(120).nullish(), aliase: z.array(z.string().max(120)).max(50).default([]), eigen: z.boolean().default(false),
+    hinweis: z.string().max(1000).nullish(), geprueft: z.boolean().default(false), aktiv: z.boolean().default(true),
+  });
+  app.get('/kalender/spielorte', pflege, async () => ({ spielorte: await spielorteLesen(DB), offen: await offeneLesen(DB) }));
+  app.post('/kalender/spielorte', pflege, async (req) => {
+    const d = spielortSchema.parse(req.body);
+    const neu = await change(req, (tx) => spielortSpeichern(tx, null, d, wer(req)));
+    return { id: neu, text: `Spielort „${d.name}“ angelegt.` };
+  });
+  app.put('/kalender/spielorte/:id', pflege, async (req) => {
+    const { id: sid } = id.parse(req.params);
+    const d = spielortSchema.parse(req.body);
+    await change(req, (tx) => spielortSpeichern(tx, sid, d, wer(req)));
+    return { id: sid, text: `Spielort „${d.name}“ gespeichert.` };
+  });
+  app.delete('/kalender/spielorte/:id', pflege, async (req) => {
+    const { id: sid } = id.parse(req.params);
+    await change(req, (tx) => spielortLoeschen(tx, sid));
+    return { text: 'Spielort gelöscht.' };
+  });
+  app.post('/kalender/spielorte/:id/zuordnen', pflege, async (req) => {
+    const { id: sid } = id.parse(req.params);
+    const d = z.object({ text: z.string().trim().min(1).max(200) }).parse(req.body);
+    const r = await change(req, (tx) => textZuordnen(tx, d.text, sid));
+    return { ...r, text: `„${d.text}“ → ${r.spielort}: ${r.termine} Termin(e) zugeordnet, künftig automatisch erkannt.` };
+  });
+  app.post('/kalender/:id/spielort-bestaetigen', pflege, async (req) => {
+    const { id: eid } = id.parse(req.params);
+    await change(req, (tx) => abweichungBestaetigen(tx, eid));
+    return { text: 'Spielort bestätigt.' };
+  });
+  app.get('/kalender/spielorte/geokodieren', pflege, async (req) => {
+    const q = z.object({ q: z.string().max(200) }).parse(req.query);
+    return { treffer: await geokodieren(q.q) };
   });
 
   app.get('/kalender', lesen, async (req) => {

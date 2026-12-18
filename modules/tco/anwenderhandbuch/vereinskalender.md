@@ -37,6 +37,7 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 
 | Bereich | Inhalt |
 | --- | --- |
+| Spielort | bei Spielen in fremden Hallen oder auf fremden Anlagen: Name und Adresse mit den Links **Karte** und **Route** (Google Maps, punktgenau über die Geokoordinaten) und Hinweisen wie Parken oder Eingang |
 | Online-Leiste | Link zum Beitreten bei Online-Terminen (z. B. Teams) |
 | **Teilnahmegebühr:** | Betrag je Person und ob deine bezahlt ist; nach der Zusage kannst du sie meist gleich online bezahlen |
 | **Meine Rückmeldung** | **Zusage**, **Vielleicht** oder **Absage**, ein **Kommentar (optional)** und **Weitere Personen, die ich mitbringe** |
@@ -59,7 +60,7 @@ Ist die Veranstaltung ausgebucht, kommst du mit einer Zusage auf die **Wartelist
 
 ## Für Organisatoren
 
-Mit dem Recht zum Pflegen gibt es oben **Neue Veranstaltung** und **Mehrere anlegen** (Veranstaltungen aus eingefügtem Text, z. B. einem Spielplan) sowie das Symbol für die **nuLiga-Vereine**, deren Spieltermine automatisch übernommen werden.
+Mit dem Recht zum Pflegen gibt es oben **Neue Veranstaltung** und **Mehrere anlegen** (Veranstaltungen aus eingefügtem Text, z. B. einem Spielplan) sowie das Symbol für die **nuLiga-Vereine**, deren Spieltermine automatisch übernommen werden, und **Spielorte** (Hallen und Anlagen mit Adresse und Geokoordinaten). Gibt es Spielorte zu klären, ist der Knopf hervorgehoben und zeigt die Anzahl („Spielorte (2 offen)“); in der Liste steht dann ein Warnsymbol hinter dem Ort.
 
 ![Dialog „Neue Veranstaltung“: Titel, Art, Ort, Zeit, Online-Link, Gruppen, Anmeldung, Teilnahmegebühr und Anzeige auf der Homepage](bilder/kalender-neu.png)
 
@@ -68,6 +69,7 @@ Mit dem Recht zum Pflegen gibt es oben **Neue Veranstaltung** und **Mehrere anle
 | Feld | Inhalt |
 | --- | --- |
 | **Titel**, **Art**, **Ort** | z. B. „Saisoneröffnung“, Fest, „Clubhaus“ |
+| **Spielort (Adresse und Route für Google Maps)** | einer der gepflegten Spielorte; füllt den Ort vor und zeigt im Termin Adresse, **Karte** und **Route** |
 | **Beginn**, **Ende**, **ganztägig** | Zeit |
 | **Beschreibung** | Ablauf, Kosten, Mitbringen, Ansprechpartner |
 | **Online-Teilnahme (Link, z. B. Teams-Meeting)** | erscheint als Leiste zum Beitreten |
@@ -197,6 +199,31 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** *Veranstaltungen pflegen*.
 - **Danach:** Die Spieltermine dieser Vereine werden automatisch als Medenspiele übernommen; nicht mehr im Spielplan stehende Spiele werden als abgesagt markiert.
 
+### Spielorte pflegen
+
+- **So geht es:** Knopf **Spielorte** (Dialog **Spielorte**): Die Tabelle zeigt je Spielort Name und Art, **Adresse**, **Koordinaten** (mit *geprüft*, *ungeprüft* oder *fehlen* und der Luftlinie zur eigenen Anlage), **Verein / Schreibweisen** sowie **Karte**, **Route** und den Stift zum Bearbeiten. **Suchen** filtert nach Name, Verein, Ort und Schreibweise, **inaktive zeigen** blendet deaktivierte ein. **Neuer Spielort** legt einen an.
+- **Felder im Dialog Spielort:** **Name** (so steht er im Kalender), **Art** (*Halle*, *Anlage (Freiplätze)*, *Sonstiger Ort*), **Straße**, **PLZ**, **Ort**, **Geokoordinaten**, **Heimanlage von Verein** (nur Anlagen: Vereinsname wie in nuLiga ohne Mannschaftsnummer, z. B. „TV 1886 Bexbach, Abt. Tennis“), **Weitere Schreibweisen aus nuLiga** (eine je Zeile, z. B. „Tennishalle Ommersheim“), **Hinweis** (Parken, Eingang, Hallenschuhe …), **Eigene Anlage des TCO** (nur einmal vergeben) und **aktiv**. **Löschen** geht nur, solange kein Termin den Spielort nutzt – sonst deaktivieren.
+- **Koordinaten eintragen:** In Google Maps mit der rechten Maustaste auf den Halleneingang klicken, die oberste Zeile (Koordinaten) anklicken und ins Feld **Geokoordinaten** einfügen. Es geht auch ein langer Google-Maps-Link, die deutsche Schreibweise „49,512; 7,084“ oder Grad/Minuten/Sekunden; Kurzlinks (maps.app.goo.gl) enthalten keine Koordinaten. Unter dem Feld steht, was erkannt wurde, mit **Karte** und **Route** zum Gegenprüfen. **Aus Adresse** schlägt Koordinaten aus der Adresse vor (OpenStreetMap) – **Übernehmen** setzt einen Treffer ein. Stimmt die Markierung, **Koordinaten geprüft** ankreuzen; wer geprüft hat, steht in der Tabelle. Geänderte Koordinaten heben die Prüfung auf.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Medenspiele an diesem Spielort zeigen Name, Adresse und Route; der Job *Medenspiele aus nuLiga übernehmen* schreibt beim nächsten Lauf Ort und Anfahrtslink (mit Koordinaten) in die Termine.
+
+### So findet der Kalender den Spielort eines Medenspiels
+
+| Fall | Spielort |
+| --- | --- |
+| Winterhallenrunde (Oktober bis April) | immer die **Halle aus dem Spielplan des STB** – egal, ob wir Heim- oder Gastmannschaft sind; die Adresse je Halle bleibt gleich |
+| Sommer, Heimspiel | die **eigene Anlage** |
+| Sommer, Auswärtsspiel | die **Anlage des Gastgebers** (Spielort mit passendem *Heimanlage von Verein*) |
+| Der Spielplan nennt einen Spielort | **dieser gilt** – erkannt über Name oder eine der Schreibweisen; nennt er einen Verein, zählt dessen Anlage |
+
+Widerspricht der Spielplan der Regel (Heimspiel im Sommer nicht beim TCO, Winterspiel auf der eigenen Anlage), gilt der Termin als **Abweichung**. Lässt sich ein Text keinem Spielort zuordnen, ist der Spielort **ungeklärt**. Beides steht im Laufprotokoll des Jobs und im Dialog **Spielorte** unter **Zu klären**.
+
+### Spielorte klären
+
+- **So geht es:** Dialog **Spielorte**, Bereich **Zu klären**. *ungeklärt*: Der Text aus nuLiga steht mit allen betroffenen Terminen da. Einen vorhandenen Spielort wählen (**Spielort wählen …**) und **Zuordnen** – oder **Neu anlegen** (Name und Art sind aus dem Text vorbelegt). *Abweichung*: Stimmt der Spielort laut Spielplan, **Spielort bestätigen**; sonst den Spielort korrigieren.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Der Text wird als Schreibweise des Spielorts gespeichert und künftig automatisch erkannt; alle Termine mit diesem Text haben sofort den Spielort. Eine bestätigte Abweichung meldet der Job nicht mehr, solange der Spielort gleich bleibt.
+
 ### Gruppen per Regelwerk zuordnen und Tabelle massenhaft ändern
 
 - **So geht es:** Reiter **Tabelle**: Zeilen wählen, Werte setzen, **Auf Auswahl anwenden**. **Regelwerk** (Dialog **Regelwerk: Gruppe aus Text ableiten**): Regeln pflegen, **Regeln sichern**; das Symbol **Gruppe nach dem Regelwerk zuordnen** wendet sie an (Ergebnis im Dialog **Regelwerk angewendet**).
@@ -214,3 +241,5 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | --- | --- |
 | Ich kann nicht zusagen. | Der Anmeldeschluss ist vorbei oder die Veranstaltung gilt nicht für deine Gruppe. |
 | Ein Termin fehlt. | Frag den Organisator. Medenspiele trägt der Sportwart ein. |
+| Die Route führt zum falschen Ort. | Im Dialog **Spielorte** die Koordinaten des Spielorts prüfen (rechte Maustaste auf den Eingang in Google Maps) und **Koordinaten geprüft** setzen. |
+| Ein Medenspiel zeigt keinen Spielort. | Im Dialog **Spielorte** unter **Zu klären** den Text aus nuLiga einem Spielort zuordnen; der Ort im Termin wird sofort angepasst, der Anfahrtslink beim nächsten Lauf des Jobs. |

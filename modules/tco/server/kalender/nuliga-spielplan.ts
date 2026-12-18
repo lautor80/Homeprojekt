@@ -326,22 +326,32 @@ export const platzText = (ids: number[], plaetze: { id: number; name: string }[]
 
 export interface MedenEvent { titel: string; ort: string; beschreibung: string; bezeichnung: string; hinweis: string }
 
-/** Texte für Kalendereintrag und Sperre */
+/** gepflegter Spielort für die Texte (Vereinskalender → Spielorte, spielorte.ts) */
+export interface SpielortText { name: string; /** Google-Maps-Route (mit Koordinaten punktgenau) */ route: string; eigen: boolean }
+
+/** Texte für Kalendereintrag und Sperre; mit gepflegtem Spielort stehen dessen Name und Route (Koordinaten) im Eintrag */
 export function medenTexte(b: NuBegegnung, m: Pick<NuMannschaft, 'altersklasse' | 'name' | 'groesse'>, plaetze: string, sperre: { von: string; bis: string } | null,
-  heim = true): MedenEvent {
+  heim = true, spielort: SpielortText | null = null): MedenEvent {
   const begegnung = `${b.heim} – ${b.gast}`;
   const platzZeile = plaetze ? `Plätze: ${plaetze}${sperre ? ` (gesperrt ${sperre.von}–${sperre.bis} Uhr)` : ''}` : '';
   // Auswärts: Spielort aus nuLiga, sonst die Anlage des Gastgebers; dazu ein Link zur Karte
   const gastgeber = b.heim.replace(/\s+(\d{1,2}|[IVX]{1,4})\.?$/i, '').trim();
   const auswaertsOrt = b.ort || gastgeber;
+  const hallenPlaetze = b.platz ? ` | Plätze ${b.platz}` : '';
+  // Anfahrt: immer, wenn nicht auf der eigenen Anlage gespielt wird (auch Heimspiele der Winterhallenrunde in fremder Halle)
+  const anfahrt = spielort
+    ? (spielort.eigen ? '' : `${heim ? 'Spielort' : `Auswärtsspiel bei ${gastgeber}`}: ${spielort.name} – Anfahrt: ${spielort.route}`)
+    : (heim ? '' : `Auswärtsspiel bei ${gastgeber} – Anfahrt: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(auswaertsOrt)}`);
   return {
     titel: `Medenspiel ${m.altersklasse}${heim ? '' : ' (auswärts)'}: ${begegnung}`.slice(0, 120),
-    ort: (heim
-      ? (plaetze ? `TC Oberthal | ${plaetze}` : `${b.ort || 'TC Oberthal'}${b.platz ? ` | Plätze ${b.platz}` : ''}`)
-      : `${auswaertsOrt}${b.platz ? ` | Plätze ${b.platz}` : ''}`).slice(0, 120),
+    ort: (plaetze && heim
+      ? `TC Oberthal | ${plaetze}`
+      : spielort
+        ? `${spielort.eigen ? 'TC Oberthal' : spielort.name}${hallenPlaetze}`
+        : heim ? `${b.ort || 'TC Oberthal'}${hallenPlaetze}` : `${auswaertsOrt}${hallenPlaetze}`).slice(0, 120),
     beschreibung: [
       platzZeile, `${m.name} (${m.groesse}er) · ${b.liga} · Spiel-Nr. ${b.nr}`, b.bemerkung ? `nuLiga: ${b.bemerkung}` : '',
-      heim ? '' : `Auswärtsspiel bei ${gastgeber} – Anfahrt: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(auswaertsOrt)}`,
+      anfahrt,
       'Automatisch aus nuLiga übernommen.',
     ].filter(Boolean).join('\n'),
     bezeichnung: `Medenspiel ${m.altersklasse}`.slice(0, 80),
