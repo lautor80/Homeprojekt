@@ -8,7 +8,7 @@ import { addTage, heute, runden } from '../format.js';
 import { eigeneAdrnr } from '../mitglieder/selbst.js';
 import {
   abschlussErzeugen, abschlussPosten, abschlussVorschau, belegBezahlt, belegeLesen, belegLesen, belegPosten, belegStornieren, cfgLesen, cfgSpeichern, gastBuchen,
-  gastKassieren, kennzahlen, mitgliedBuchen, mitgliederAuswahl, monatsgrenzen, monatsname, monatVon, offenePosten, postenStornieren,
+  gastKassieren, haeufigeProdukte, kassenberichteLesen, kassenberichtSpeichern, kassenstand, kennzahlen, THEKE_ZAHLARTEN, thekenGutschein, mitgliedBuchen, mitgliederAuswahl, monatsgrenzen, monatsname, monatVon, offenePosten, postenStornieren,
   preislisteLesen, produktBeenden, produktSpeichern, RUBRIKEN, verzehrbuch, ZAHLART_TEXT, ZAHLARTEN, type Erfasser,
 } from './logik.js';
 import { belegAblegen, belegErzeugen, belegMailen, belegWhatsapp, empfaenger, vorschauPdf } from './beleg.js';
@@ -59,6 +59,7 @@ export async function verzehrRoutes(app: FastifyInstance) {
       rubriken: RUBRIKEN, zahlarten: ZAHLART_TEXT,
       produkte: liste.map((p) => (gast ? p : { ...p, preis_gast: null })),
       paperless: plAktiv(await vereinLesen()),
+      haeufig: await haeufigeProdukte(DB),
     };
   });
 
@@ -139,17 +140,40 @@ export async function verzehrRoutes(app: FastifyInstance) {
     return { ...r, text: `${r.anzahl} Position(en) über ${r.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € angeschrieben.` };
   });
 
+  /** Gutschein-Code an der Theke prüfen: Rest und was davon auf diesen Beleg ginge */
+  app.post('/verzehr/theke/gutschein', theke, async (req) => {
+    const b = z.object({ code: z.string().trim().min(4).max(30), rgnr: rgnr.nullish() }).parse(req.body);
+    const g = await thekenGutschein(DB, b.code);
+    const beleg = b.rgnr ? await belegLesen(DB, b.rgnr) : null;
+    const abzug = beleg ? runden(Math.min(g.rest, beleg.betrag)) : null;
+    return { nummer: g.nummer, rest: g.rest, gueltig_bis: g.gueltig_bis, abzug };
+  });
+
   app.post('/verzehr/theke/kassieren', theke, async (req) => {
-    const b = z.object({ rgnr, zahlart }).parse(req.body);
-    const betrag = await change(req, (tx) => gastKassieren(tx, b.rgnr, b.zahlart, wer(req)), { action: 'VZ_KASSIERT' });
+    const b = z.object({ rgnr, zahlart: z.enum(THEKE_ZAHLARTEN), gutschein: z.string().trim().max(30).nullish() }).parse(req.body);
+    const r = await change(req, (tx) => gastKassieren(tx, b.rgnr, b.zahlart, wer(req), b.gutschein || null), { action: 'VZ_KASSIERT' });
     const v = await vereinLesen();
     let warnungen: string[] = [];
     if (plAktiv(v)) {
       try { warnungen = (await belegAblegen(DB, v, b.rgnr, wer(req).name, (fn) => change(req, fn, { action: 'VZ_BELEG' }), { neuVersion: true })).warnungen; }
       catch (e) { warnungen.push(`Ablage in Paperless: ${(e as Error).message}`); }
     }
-    return { text: `${betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € ${ZAHLART_TEXT[b.zahlart].toLowerCase()} kassiert (${b.rgnr}).`, warnungen, beleg: await belegLesen(DB, b.rgnr) };
+    const e = (x: number) => x.toLocaleString('de-DE', { minimumFractionDigits: 2 });
+    const text = r.gutschein > 0
+      ? `${e(r.betrag)} € kassiert (${b.rgnr}): ${e(r.gutschein)} € mit Gutschein ${r.nummer}${r.rest > 0 ? `, ${e(r.rest)} € ${ZAHLART_TEXT[r.zahlart].toLowerCase()}` : ''}.`
+      : `${e(r.betrag)} € ${ZAHLART_TEXT[r.zahlart].toLowerCase()} kassiert (${b.rgnr}).`;
+    return { text, warnungen, beleg: await belegLesen(DB, b.rgnr) };
   });
+
+  /** Kassenbericht der offenen Ladenkasse: Stand seit dem letzten Abschluss und die letzten Berichte */
+  app.get('/verzehr/theke/kasse', theke, async () => ({ stand: await kassenstand(DB), berichte: await kassenberichteLesen(DB, 10) }));
+  app.post('/verzehr/theke/kasse', theke, async (req) => {
+    const b = z.object({ anfang: z.coerce.number().min(0).max(10000), gezaehlt: z.coerce.number().min(0).max(10000), abgabe: z.coerce.number().min(0).max(10000).default(0), bemerkung: z.string().max(300).nullish() }).parse(req.body);
+    const r = await change(req, (tx) => kassenberichtSpeichern(tx, b, wer(req)), { action: 'VZ_KASSE' });
+    const e = (x: number) => x.toLocaleString('de-DE', { minimumFractionDigits: 2 });
+    return { ...r, text: Math.abs(r.differenz) < 0.01 ? 'Kasse stimmt – Kassenbericht gesichert.' : `Kassenbericht gesichert, Differenz ${r.differenz > 0 ? '+' : ''}${e(r.differenz)} €.` };
+  });
+  app.get('/verzehr/kassenberichte', display, async () => kassenberichteLesen(DB, 200));
 
   app.post('/verzehr/theke/storno', theke, async (req) => {
     const b = z.object({ id: z.coerce.number().int(), grund: z.string().max(200).default('') }).parse(req.body);
@@ -259,7 +283,7 @@ export async function verzehrRoutes(app: FastifyInstance) {
       const b = {
         rgnr: `VZM-${q.monat.slice(0, 4)}-${q.monat.slice(4, 6)}-????`, art: 'SAMMEL' as const, adrnr: z.adrnr, gast_name: null, gast_gruppe: null, email: z.email, mobil: null,
         datum: heute(), monat: q.monat, status: 'GESTELLT' as const, betrag: z.betrag, zahlart: z.zahlart, faellig: addTage(heute(), cfg.zahlungsziel_tage),
-        bezahlt_am: null, doc_id: null, versand_am: null, versand_art: null, laufid: null, erstellt_von: null, bemerkung: null,
+        bezahlt_am: null, doc_id: null, versand_am: null, versand_art: null, laufid: null, erstellt_von: null, bemerkung: null, gutschein_betrag: 0,
       };
       teile.push({ beleg: b, empfaenger: await empfaenger(DB, b), pos: await abschlussPosten(DB, z.adrnr, q.monat) });
     }

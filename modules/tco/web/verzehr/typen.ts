@@ -4,9 +4,9 @@ import { heute as isoHeute } from '@core/datum';
 export const VZ = `${TCO}/verzehr`;
 
 export type Rubrik = 'G' | 'S' | 'X';
-export type Zahlart = 'BAR' | 'KARTE' | 'PAYPAL' | 'UEBERWEISUNG' | 'LASTSCHRIFT';
+export type Zahlart = 'BAR' | 'KARTE' | 'PAYPAL' | 'UEBERWEISUNG' | 'LASTSCHRIFT' | 'GUTSCHEIN';
 export interface Produkt { prod_key: string; rubrik: Rubrik; text: string; preis: number; preis_gast: number | null; valid_from: string; valid_to: string }
-export interface Preisliste { rubriken: Record<Rubrik, string>; zahlarten: Record<Zahlart, string>; produkte: Produkt[]; paperless: boolean }
+export interface Preisliste { rubriken: Record<Rubrik, string>; zahlarten: Record<Zahlart, string>; produkte: Produkt[]; paperless: boolean; haeufig?: string[] }
 export interface Posten {
   id: number; datum: string; zeit: string; adrnr: string | null; rgnr: string | null; prod_key: string; text: string; anzahl: number; preis: number; betrag: number;
   selbst: boolean; erfasst_von: string | null; erfasst_am: string; storniert_am: string | null; storniert_von: string | null; storno_grund: string | null;
@@ -14,13 +14,13 @@ export interface Posten {
 export interface Beleg {
   rgnr: string; art: 'GAST' | 'SAMMEL'; adrnr: string | null; gast_name: string | null; gast_gruppe: string | null; email?: string | null; mobil?: string | null;
   datum: string; monat: string | null; status: 'OFFEN' | 'GESTELLT' | 'BEZAHLT' | 'STORNIERT'; betrag: number; zahlart: Zahlart | null; faellig: string | null;
-  bezahlt_am: string | null; doc_id: number | null; versand_am: string | null; versand_art: string | null; laufid: string | null; person?: string; posten?: number; mitglied_email?: string;
+  bezahlt_am: string | null; doc_id: number | null; versand_am: string | null; versand_art: string | null; laufid: string | null; gutschein_betrag?: number; person?: string; posten?: number; mitglied_email?: string;
 }
 export type Mengen = Record<string, number>;
 
 export const STATUS_TEXT: Record<string, string> = { OFFEN: 'offen', GESTELLT: 'abgerechnet', ABGERECHNET: 'abgerechnet', BEZAHLT: 'bezahlt', STORNIERT: 'storniert' };
 export const STATUS_STATE: Record<string, 'None' | 'Information' | 'Positive' | 'Critical' | 'Negative'> = { OFFEN: 'Critical', GESTELLT: 'Information', ABGERECHNET: 'Information', BEZAHLT: 'Positive', STORNIERT: 'None' };
-export const ZAHLART_TEXT: Record<Zahlart, string> = { BAR: 'Bar', KARTE: 'Karte', PAYPAL: 'PayPal', UEBERWEISUNG: 'Überweisung', LASTSCHRIFT: 'Lastschrift' };
+export const ZAHLART_TEXT: Record<Zahlart, string> = { BAR: 'Bar', KARTE: 'Karte', PAYPAL: 'PayPal', UEBERWEISUNG: 'Überweisung', LASTSCHRIFT: 'Lastschrift', GUTSCHEIN: 'Gutschein' };
 
 export { isoHeute };
 export const aktMonat = () => isoHeute().slice(0, 7).replace('-', '');

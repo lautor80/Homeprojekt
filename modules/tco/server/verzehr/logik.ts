@@ -1,6 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { addTage, condense, heute, runden } from '../format.js';
+import { codeNormal } from '../gutschein/regeln.js';
 
 /**
  * Clubhaus-Verzehr: Mitglieder schreiben ihren Verzehr auf das eigene Konto an und zahlen gesammelt
@@ -16,9 +17,11 @@ import { addTage, condense, heute, runden } from '../format.js';
 export const RUBRIKEN = { G: 'Getränke', S: 'Speisen', X: 'Sonstiges' } as const;
 export type Rubrik = keyof typeof RUBRIKEN;
 const BEREICH: Record<Rubrik, [number, number]> = { G: [100, 199], S: [200, 299], X: [300, 399] };
-export const ZAHLARTEN = ['BAR', 'KARTE', 'PAYPAL', 'UEBERWEISUNG', 'LASTSCHRIFT'] as const;
+export const ZAHLARTEN = ['BAR', 'KARTE', 'PAYPAL', 'UEBERWEISUNG', 'LASTSCHRIFT', 'GUTSCHEIN'] as const;
 export type Zahlart = (typeof ZAHLARTEN)[number];
-export const ZAHLART_TEXT: Record<Zahlart, string> = { BAR: 'Bar', KARTE: 'Karte', PAYPAL: 'PayPal', UEBERWEISUNG: 'Überweisung', LASTSCHRIFT: 'Lastschrift' };
+export const ZAHLART_TEXT: Record<Zahlart, string> = { BAR: 'Bar', KARTE: 'Karte', PAYPAL: 'PayPal', UEBERWEISUNG: 'Überweisung', LASTSCHRIFT: 'Lastschrift', GUTSCHEIN: 'Gutschein' };
+/** an der Theke wählbar (GUTSCHEIN ergibt sich, wenn ein Gutschein den ganzen Beleg deckt) */
+export const THEKE_ZAHLARTEN = ['BAR', 'KARTE', 'PAYPAL'] as const;
 
 export interface Produkt { prod_key: string; rubrik: Rubrik; text: string; preis: number; preis_gast: number | null; valid_from: string; valid_to: string }
 export interface Cfg { mindestbetrag: number; zahlungsziel_tage: number; storno_stunden: number; erloeskonto: string; forderungskonto: string; info_text: string }
@@ -32,6 +35,8 @@ export interface Beleg {
   datum: string; monat: string | null; status: 'OFFEN' | 'GESTELLT' | 'BEZAHLT' | 'STORNIERT'; betrag: number; zahlart: Zahlart | null;
   faellig: string | null; bezahlt_am: string | null; doc_id: number | null; versand_am: string | null; versand_art: string | null;
   laufid: string | null; erstellt_von: string | null; bemerkung: string | null;
+  /** an der Theke mit Gutschein bezahlter Teil (der Rest ist mit `zahlart` bezahlt) */
+  gutschein_betrag: number;
 }
 
 const rubrikVon = (key: string): Rubrik | null => {
@@ -185,16 +190,90 @@ export async function belegSummeSetzen(tx: Db, rgnr: string) {
   await tx`update tco.vz_belege b set betrag = coalesce((select sum(betrag) from tco.vz_posten where rgnr = b.rgnr and storniert_am is null), 0) where rgnr = ${rgnr}`;
 }
 
-/** Gastbeleg kassieren: Zahlart, bezahlt heute */
-export async function gastKassieren(tx: Db, rgnr: string, zahlart: Zahlart, wer: Erfasser) {
-  const [b] = await tx`select status, betrag::float8 as betrag from tco.vz_belege where rgnr = ${rgnr} and art = 'GAST'`;
+/** Gutschein für die Theke prüfen: gültiger Wertgutschein mit Rest (Code steht auf dem Gutschein) */
+export async function thekenGutschein(tx: Db, code: string, sperren = false) {
+  const [cfg] = await tx`select theke from tco.gs_cfg where id = 1`;
+  if (!cfg?.theke) throw new BusinessError('Gutscheine gelten an der Theke noch nicht – einschalten unter Tennishalle → Gutscheine → Einstellungen.');
+  const c = codeNormal(code);
+  const [g] = c.length === 14
+    ? (sperren
+      ? await tx`select id, nummer, art, status, gueltig_bis::text as gueltig_bis, wert::float8 as wert from tco.gs_gutscheine where code = ${c} for update`
+      : await tx`select id, nummer, art, status, gueltig_bis::text as gueltig_bis, wert::float8 as wert from tco.gs_gutscheine where code = ${c}`)
+    : [];
+  if (!g) throw new BusinessError('Diesen Gutschein-Code gibt es nicht. Der Code hat drei Gruppen mit je vier Zeichen.', 404);
+  if (g.art !== 'WERT') throw new BusinessError(`${g.nummer} ist eine Zehnerkarte – sie gilt nur für Hallenstunden.`);
+  if (g.status === 'STORNIERT') throw new BusinessError(`Der Gutschein ${g.nummer} ist storniert.`);
+  if (g.status === 'BESTELLT') throw new BusinessError(`Der Gutschein ${g.nummer} ist noch nicht bezahlt.`);
+  if (g.gueltig_bis < heute()) throw new BusinessError(`Der Gutschein ${g.nummer} ist seit dem ${g.gueltig_bis.split('-').reverse().join('.')} abgelaufen.`);
+  const [v] = await tx`select coalesce(sum(menge), 0)::float8 as v from tco.gs_bewegungen where gutschein_id = ${g.id}`;
+  const rest = runden(Number(g.wert) - Number(v.v));
+  if (!(rest > 0)) throw new BusinessError(`Der Gutschein ${g.nummer} ist aufgebraucht.`);
+  return { id: Number(g.id), nummer: g.nummer as string, rest, gueltig_bis: g.gueltig_bis as string };
+}
+
+/** Gastbeleg kassieren: Zahlart, bezahlt heute; optional zuerst ein Gutschein (Rest mit der Zahlart) */
+export async function gastKassieren(tx: Db, rgnr: string, zahlart: Zahlart, wer: Erfasser, gutscheinCode?: string | null) {
+  const [b] = await tx`select status, betrag::float8 as betrag from tco.vz_belege where rgnr = ${rgnr} and art = 'GAST' for update`;
   if (!b) throw new BusinessError('Gastbeleg nicht gefunden.');
   if (b.status !== 'OFFEN') throw new BusinessError('Dieser Gastbeleg ist bereits kassiert.');
   await belegSummeSetzen(tx, rgnr);
   const [s] = await tx`select betrag::float8 as betrag from tco.vz_belege where rgnr = ${rgnr}`;
-  if (!(Number(s.betrag) > 0)) throw new BusinessError('Der Beleg hat keine Positionen.');
-  await tx`update tco.vz_belege set status = 'BEZAHLT', zahlart = ${zahlart}, bezahlt_am = ${heute()}, bemerkung = ${`kassiert von ${wer.name}`} where rgnr = ${rgnr}`;
-  return Number(s.betrag);
+  const betrag = Number(s.betrag);
+  if (!(betrag > 0)) throw new BusinessError('Der Beleg hat keine Positionen.');
+  let gutschein = 0, nummer: string | null = null;
+  if (gutscheinCode) {
+    const g = await thekenGutschein(tx, gutscheinCode, true);
+    gutschein = runden(Math.min(g.rest, betrag));
+    nummer = g.nummer;
+    await tx`insert into tco.gs_bewegungen (gutschein_id, vz_rgnr, menge, betrag) values (${g.id}, ${rgnr}, ${gutschein}, ${gutschein})`;
+  } else if (zahlart === 'GUTSCHEIN') throw new BusinessError('Bitte den Gutschein-Code angeben.');
+  const zart: Zahlart = gutschein >= betrag ? 'GUTSCHEIN' : zahlart === 'GUTSCHEIN' ? 'BAR' : zahlart;
+  await tx`update tco.vz_belege set status = 'BEZAHLT', zahlart = ${zart}, bezahlt_am = ${heute()}, gutschein_betrag = ${gutschein},
+                                    bemerkung = ${`kassiert von ${wer.name}${nummer ? ` · Gutschein ${nummer}` : ''}`} where rgnr = ${rgnr}`;
+  return { betrag, gutschein, rest: runden(betrag - gutschein), zahlart: zart, nummer };
+}
+
+/** Produkte, die an der Theke zuletzt am häufigsten gebucht wurden (für „Häufig“ oben in der Preisliste) */
+export async function haeufigeProdukte(db: Db, tage = 60, anzahl = 8): Promise<string[]> {
+  const rows = await db`select prod_key from tco.vz_posten where datum >= ${addTage(heute(), -tage)} and storniert_am is null
+                         group by prod_key order by sum(anzahl) desc, prod_key limit ${anzahl}`;
+  return rows.map((r) => r.prod_key as string);
+}
+
+// ---------------------------------------------------------------- Kassenbericht (offene Ladenkasse)
+
+export interface Kassenbericht { id: number; datum: string; anfang: number; einnahmen: number; gezaehlt: number; abgabe: number; differenz: number; bemerkung: string | null; belege: string[]; erfasst_von: string | null; erfasst_am: string }
+
+/** Stand seit dem letzten Abschluss: Wechselgeld (was nach dem letzten Abschluss in der Kasse blieb) und Bareinnahmen der Gastbelege */
+export async function kassenstand(db: Db) {
+  const [l] = await db`select id, (gezaehlt - abgabe)::float8 as bestand, erfasst_am, belege from tco.vz_kassenbericht order by id desc limit 1`;
+  const rows = await db`select rgnr, coalesce(gast_name, gast_gruppe, '') as gast, (betrag - gutschein_betrag)::float8 as bar
+                          from tco.vz_belege b where art = 'GAST' and status = 'BEZAHLT' and zahlart = 'BAR'
+                           and not exists (select 1 from tco.vz_kassenbericht k where b.rgnr = any(k.belege))
+                           and bezahlt_am >= ${addTage(heute(), -31)}
+                         order by rgnr`;
+  const belege = rows.map((r) => ({ rgnr: r.rgnr as string, gast: r.gast as string, bar: Number(r.bar) }));
+  return { anfang: l ? Number(l.bestand) : 0, einnahmen: runden(belege.reduce((s, b) => s + b.bar, 0)), belege, letzter: l ? new Date(l.erfasst_am as string).toISOString() : null };
+}
+
+export async function kassenberichtSpeichern(tx: Db, d: { anfang: number; gezaehlt: number; abgabe: number; bemerkung?: string | null }, wer: Erfasser) {
+  if (d.gezaehlt < 0 || d.anfang < 0 || d.abgabe < 0) throw new BusinessError('Beträge dürfen nicht negativ sein.');
+  if (d.abgabe > d.gezaehlt) throw new BusinessError('Es kann nicht mehr abgegeben werden, als in der Kasse ist.');
+  const st = await kassenstand(tx);
+  const differenz = runden(d.gezaehlt - (d.anfang + st.einnahmen));
+  if (Math.abs(differenz) >= 0.01 && !condense(d.bemerkung ?? '')) throw new BusinessError(`Die Kasse weicht um ${differenz.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € ab – bitte kurz den Grund eintragen.`);
+  const [r] = await tx`insert into tco.vz_kassenbericht (datum, anfang, einnahmen, gezaehlt, abgabe, differenz, bemerkung, belege, erfasst_von)
+                       values (${heute()}, ${d.anfang}, ${st.einnahmen}, ${d.gezaehlt}, ${d.abgabe}, ${differenz}, ${condense(d.bemerkung ?? '') || null}, ${st.belege.map((b) => b.rgnr)}, ${wer.name})
+                       returning id`;
+  return { id: Number(r.id), differenz, einnahmen: st.einnahmen };
+}
+
+export async function kassenberichteLesen(db: Db, anzahl = 30): Promise<Kassenbericht[]> {
+  const rows = await db`select id, to_char(datum, 'YYYY-MM-DD') as datum, anfang::float8 as anfang, einnahmen::float8 as einnahmen, gezaehlt::float8 as gezaehlt,
+                               abgabe::float8 as abgabe, differenz::float8 as differenz, bemerkung, belege, erfasst_von,
+                               to_char(erfasst_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as erfasst_am
+                          from tco.vz_kassenbericht order by id desc limit ${anzahl}`;
+  return rows.map((r) => ({ ...(r as unknown as Kassenbericht), id: Number(r.id), anfang: Number(r.anfang), einnahmen: Number(r.einnahmen), gezaehlt: Number(r.gezaehlt), abgabe: Number(r.abgabe), differenz: Number(r.differenz) }));
 }
 
 // ---------------------------------------------------------------- Storno
@@ -241,9 +320,9 @@ export async function belegPosten(db: Db, rgnr: string): Promise<Posten[]> {
 export async function belegLesen(db: Db, rgnr: string): Promise<Beleg | null> {
   const [b] = await db`select rgnr, art, adrnr, gast_name, gast_gruppe, email, mobil, to_char(datum, 'YYYY-MM-DD') as datum, monat, status,
                               betrag::float8 as betrag, zahlart, to_char(faellig, 'YYYY-MM-DD') as faellig, to_char(bezahlt_am, 'YYYY-MM-DD') as bezahlt_am, doc_id,
-                              to_char(versand_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as versand_am, versand_art, laufid, erstellt_von, bemerkung
+                              gutschein_betrag::float8 as gutschein_betrag, to_char(versand_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as versand_am, versand_art, laufid, erstellt_von, bemerkung
                          from tco.vz_belege where rgnr = ${rgnr}`;
-  return b ? { ...(b as unknown as Beleg), betrag: Number(b.betrag) } : null;
+  return b ? { ...(b as unknown as Beleg), betrag: Number(b.betrag), gutschein_betrag: Number(b.gutschein_betrag) } : null;
 }
 
 export interface Filter { von: string; bis: string; adrnr?: string; rgnr?: string; art?: 'MITGLIED' | 'GAST'; status?: 'OFFEN' | 'ABGERECHNET' | 'BEZAHLT' | 'STORNIERT'; suche?: string }
@@ -308,7 +387,7 @@ export async function belegeLesen(db: Db, f: { von?: string; bis?: string; art?:
   const rows = await db`
     select b.rgnr, b.art, b.adrnr, b.gast_name, b.gast_gruppe, b.email, b.mobil, to_char(b.datum, 'YYYY-MM-DD') as datum, b.monat, b.status,
            b.betrag::float8 as betrag, b.zahlart, to_char(b.faellig, 'YYYY-MM-DD') as faellig, to_char(b.bezahlt_am, 'YYYY-MM-DD') as bezahlt_am, b.doc_id,
-           to_char(b.versand_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as versand_am, b.versand_art, b.laufid, b.erstellt_von, b.bemerkung,
+           b.gutschein_betrag::float8 as gutschein_betrag, to_char(b.versand_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as versand_am, b.versand_art, b.laufid, b.erstellt_von, b.bemerkung,
            coalesce(nullif(trim(concat_ws(' ', m.vorname, m.nachname)), ''), b.gast_name, b.gast_gruppe) as person,
            coalesce(m.email, '') as mitglied_email,
            (select count(*) from tco.vz_posten p where p.rgnr = b.rgnr and p.storniert_am is null)::int as posten
@@ -317,7 +396,7 @@ export async function belegeLesen(db: Db, f: { von?: string; bis?: string; art?:
        ${f.von ? db`and b.datum >= ${f.von}` : db``} ${f.bis ? db`and b.datum <= ${f.bis}` : db``}
        ${f.art ? db`and b.art = ${f.art}` : db``} ${f.status ? db`and b.status = ${f.status}` : db``} ${f.monat ? db`and b.monat = ${f.monat}` : db``}
      order by b.datum desc, b.rgnr desc`;
-  return rows.map((r) => ({ ...(r as unknown as BelegZeile), betrag: Number(r.betrag) }));
+  return rows.map((r) => ({ ...(r as unknown as BelegZeile), betrag: Number(r.betrag), gutschein_betrag: Number(r.gutschein_betrag) }));
 }
 
 // ---------------------------------------------------------------- Monatsabschluss
@@ -382,6 +461,8 @@ export async function belegStornieren(tx: Db, rgnr: string, wer: Erfasser, grund
   if (b.laufid) throw new BusinessError(`Der Beleg ist im Lastschriftlauf ${Number(b.laufid)} enthalten – bitte zuerst den Lauf stornieren.`);
   if (b.art === 'SAMMEL') await tx`update tco.vz_posten set rgnr = null where rgnr = ${rgnr}`;
   else await tx`update tco.vz_posten set storniert_am = now(), storniert_von = ${wer.name}, storno_grund = ${condense(grund) || 'Beleg storniert'} where rgnr = ${rgnr} and storniert_am is null`;
+  // an der Theke eingelöster Gutschein: Guthaben kommt zurück
+  await tx`delete from tco.gs_bewegungen where vz_rgnr = ${rgnr}`;
   await tx`update tco.vz_belege set status = 'STORNIERT', bemerkung = ${`storniert von ${wer.name}: ${condense(grund)}`} where rgnr = ${rgnr}`;
 }
 

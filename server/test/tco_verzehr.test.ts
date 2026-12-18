@@ -387,3 +387,69 @@ test('Verzehrbuch, Arbeitsvorrat, Monatsabschluss mit Sammelabrechnungen und Las
   const [{ n }] = await sql`select count(*)::int as n from core.change_header where action in ('VZ_BUCHUNG', 'VZ_KASSIERT', 'VZ_ABSCHLUSS', 'VZ_STORNO')`;
   assert.ok(n >= 8);
 });
+
+test('Theke als Kasse: Häufig, Laufkundschaft, Gutschein einlösen, Storno gibt Guthaben zurück, Kassenbericht', async () => {
+  // eigener Thekendienst (theo hat sein Passwort schon geändert)
+  assert.equal((await admin('POST', '/api/admin/users', { username: 'tina', displayName: 'Tina', password: 'start-passwort', roles: ['THEKE'] })).status, 200);
+  const tina = await anmelden('tina');
+  let r = await tina('GET', `${V}/preisliste`);
+  assert.ok(Array.isArray(r.body.haeufig) && r.body.haeufig.length > 0, 'häufig gebuchte Produkte');
+
+  // Laufkundschaft: Beleg ohne Gastnamen, gleich bar kassiert
+  r = await tina('POST', `${V}/theke/gast`, { gast_name: 'Laufkundschaft', positionen: [{ prod_key: '101', anzahl: 2 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const lauf = r.body.rgnr as string;
+  r = await tina('POST', `${V}/theke/kassieren`, { rgnr: lauf, zahlart: 'BAR' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  // Zahlart GUTSCHEIN wählt man nicht von Hand
+  assert.equal((await tina('POST', `${V}/theke/kassieren`, { rgnr: lauf, zahlart: 'GUTSCHEIN' })).status, 400);
+
+  // Gutschein über 5 €: an der Theke erst nach dem Einschalten
+  await sql`insert into tco.gs_gutscheine (nummer, art, wert, preis, code, gueltig_bis, konto, status) values ('G-2026-901', 'WERT', 5, 5, 'ABCD-EFGH-JKMN', '2099-12-31', '8400', 'AUSGESTELLT')`;
+  r = await tina('POST', `${V}/theke/gast`, { gast_name: 'Gast mit Gutschein', positionen: [{ prod_key: '100', anzahl: 3 }] });
+  const gb = r.body.rgnr as string; // 3 × 2,50 = 7,50
+  assert.equal((await tina('POST', `${V}/theke/gutschein`, { code: 'ABCD-EFGH-JKMN', rgnr: gb })).status, 400, 'Theke noch nicht eingeschaltet');
+  await sql`update tco.gs_cfg set theke = true where id = 1`;
+  r = await tina('POST', `${V}/theke/gutschein`, { code: 'abcd efgh jkmn', rgnr: gb });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.nummer, r.body.rest, r.body.abzug], ['G-2026-901', 5, 5]);
+  assert.equal((await tina('POST', `${V}/theke/gutschein`, { code: 'XXXX-XXXX-XXXX', rgnr: gb })).status, 404);
+  r = await tina('POST', `${V}/theke/kassieren`, { rgnr: gb, zahlart: 'BAR', gutschein: 'ABCD-EFGH-JKMN' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /5,00 € mit Gutschein G-2026-901, 2,50 € bar/);
+  assert.equal(r.body.beleg.gutschein_betrag, 5);
+  assert.equal(r.body.beleg.zahlart, 'BAR');
+  // aufgebraucht
+  r = await tina('POST', `${V}/theke/gast`, { gast_name: 'Noch ein Gast', positionen: [{ prod_key: '101', anzahl: 1 }] });
+  const gb2 = r.body.rgnr as string;
+  assert.equal((await tina('POST', `${V}/theke/gutschein`, { code: 'ABCD-EFGH-JKMN', rgnr: gb2 })).status, 400);
+  // Beleg stornieren (Verwaltung): Guthaben ist wieder da, der zweite Gast zahlt komplett mit Gutschein
+  assert.equal((await admin('POST', `${V}/belege/${gb}/storno`, { grund: 'Test' })).status, 200);
+  r = await tina('POST', `${V}/theke/kassieren`, { rgnr: gb2, zahlart: 'BAR', gutschein: 'ABCD-EFGH-JKMN' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.beleg.zahlart, 'GUTSCHEIN');
+  const [{ v }] = await sql`select sum(menge)::float8 as v from tco.gs_bewegungen where vz_rgnr is not null`;
+  assert.equal(v, 1.5);
+  r = await admin('GET', `/api/m/tco/gutscheine`);
+  const g = r.body.gutscheine.find((x: any) => x.nummer === 'G-2026-901');
+  assert.equal(g.rest, 3.5);
+
+  // Kassenbericht: Wechselgeld 50 €, bar kassiert heute (Laufkundschaft 3 € + Familie Schneider aus dem ersten Thekentest nicht – Karte)
+  r = await tina('GET', `${V}/theke/kasse`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const einnahmen = r.body.stand.einnahmen as number;
+  assert.ok(r.body.stand.belege.some((b: any) => b.rgnr === lauf));
+  assert.ok(!r.body.stand.belege.some((b: any) => b.rgnr === gb2), 'mit Gutschein bezahlt ist kein Bargeld');
+  // Differenz ohne Grund wird abgewiesen
+  assert.equal((await tina('POST', `${V}/theke/kasse`, { anfang: 50, gezaehlt: 50 + einnahmen - 1 })).status, 400);
+  r = await tina('POST', `${V}/theke/kasse`, { anfang: 50, gezaehlt: 50 + einnahmen, abgabe: einnahmen });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.differenz, 0);
+  // danach: Wechselgeld 50 €, keine offenen Bareinnahmen mehr
+  r = await tina('GET', `${V}/theke/kasse`);
+  assert.equal(r.body.stand.anfang, 50);
+  assert.equal(r.body.stand.einnahmen, 0);
+  assert.equal(r.body.berichte.length, 1);
+  assert.equal((await tina('GET', `${V}/kassenberichte`)).status, 403);
+  assert.equal((await admin('GET', `${V}/kassenberichte`)).body.length, 1);
+});
