@@ -4,7 +4,8 @@ import { paperless, plAktiv, type Db, type Verein } from '../verein.js';
 import { condense, dat, heute, eur } from '../format.js';
 import { kontaktLesen, mailSenden, whatsappLink, type Kontakt, type MailAbsender, type MailAnhang } from '../kommunikation.js';
 import { adrnrErmitteln, positionenLesen, statusSetzen } from './daten.js';
-import { rechnungPdf } from './pdf.js';
+import { rechnungPdf, type RechnungBezahlt } from './pdf.js';
+import { ANBIETER_TEXT, type Anbieter } from '../zahlung/anbieter.js';
 import { rechnungZahlart } from './lastschrift.js';
 import { kontextAktualisieren, uploadMeta, zuordnen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
@@ -49,6 +50,22 @@ async function kopf(db: Db, rgnr: string) {
     zahlart: string | null; einzug_ab: string | null; laufid: string | null };
 }
 
+/**
+ * Ist die Rechnung mit einer einzigen Online-Zahlung vollständig bezahlt? Vorkasse (Ziel BUCHUNG, Rechnung aus der Zahlung) oder
+ * „Jetzt bezahlen“ über den ganzen Betrag; Klärungsfälle und Teilzahlungen zählen nicht.
+ */
+export async function onlineBezahlt(db: Db, rgnr: string): Promise<RechnungBezahlt | null> {
+  const [z] = await db`
+    select z.referenz, z.anbieter, (z.bezahlt_am at time zone 'Europe/Berlin')::date::text as datum
+      from tco.oz_zahlungen z join tco.rgkopf k on k.rgnr_txt = ${rgnr}
+     where z.status = 'BEZAHLT' and z.klaerung is null and k.status in ('4', '6') and round(z.betrag * 100) = round(k.betrag * 100)
+       and ((z.ziel = 'RECHNUNG' and z.bezug = ${rgnr})
+         or (z.ziel = 'BUCHUNG' and exists (select 1 from tco.platz_vorkasse v where v.oz_id = z.id and v.rgnr_txt = ${rgnr})))
+     order by z.id desc limit 1`;
+  if (!z) return null;
+  return { datum: z.datum ?? heute(), weg: ANBIETER_TEXT[z.anbieter as Anbieter] ?? String(z.anbieter), referenz: z.referenz };
+}
+
 /** PDF erzeugen (ohne Ablage) */
 export async function rechnungPdfErzeugen(db: Db, v: Verein, rgnr: string, w?: Schreiber) {
   const k = await kopf(db, rgnr);
@@ -65,8 +82,10 @@ export async function rechnungPdfErzeugen(db: Db, v: Verein, rgnr: string, w?: S
   if (!pos.length) throw new BusinessError(`Rechnung ${rgnr} hat keine Positionen`);
   pos.forEach((p, i) => { p.rgpos = i + 1; });
   // Lastschrift: Zahlart und angekündigter Einzug werden beim Druck festgeschrieben (Vorschau schreibt nichts)
-  const ls = await rechnungZahlart(db, v, { ...k, adrnr }, w);
-  const pdf = await rechnungPdf(v, k, kontakt, pos, ls);
+  // online voll bezahlt (Vorkasse, „Jetzt bezahlen“): „bezahlt“ statt Zahlungsziel – und keine Zahlart festschreiben
+  const bezahlt = await onlineBezahlt(db, rgnr);
+  const ls = bezahlt ? null : await rechnungZahlart(db, v, { ...k, adrnr }, w);
+  const pdf = await rechnungPdf(v, k, kontakt, pos, ls, bezahlt);
   return { pdf, kopf: { ...k, adrnr }, kontakt, lastschrift: ls };
 }
 

@@ -55,6 +55,7 @@ import { meineHallensaison, platzHinweise } from '../halle/auswertung.js';
 import { wtIndex } from '../halle/auswertung-regeln.js';
 import { mailTippfehler } from '../../../../server/src/lib/mailtippfehler.js';
 import { aendernPruefen, vorkasseAnlegen, vorkasseFreigeben, vorkassePflicht } from './vorkasse.js';
+import { reserviertMelden, verfallenMelden } from './vorkasse-mail.js';
 
 /**
  * Vorkasse (#558): abgelaufene Reservierungen ohne laufende Zahlung sofort freigeben (ohne Nachfrage beim Anbieter) – damit
@@ -64,6 +65,7 @@ async function vorkasseAufraeumen(): Promise<void> {
   const [f] = await DB`select 1 from tco.platz_vorkasse where status = 'OFFEN' and frist <= now() limit 1`;
   if (!f) return;
   const frei = await withChange({ userId: null, username: 'Vorkasse', action: 'PLATZ_VORKASSE_FREI' }, (tx) => vorkasseFreigeben(tx, { nurOhneZahlung: true }));
+  if (frei.length) still(() => verfallenMelden(DB, frei));
   if (frei.length) still(() => freiPruefen(DB));
 }
 
@@ -730,7 +732,11 @@ export async function platzRoutes(app: FastifyInstance) {
         : { ...b, vorkasse: null };
     }, { action: 'PLATZ_BUCHEN', reason: `${e.datum} ${e.von}–${e.bis}${e.fuer && e.fuer !== i.adrnr ? ` für ${e.fuer}` : ''}` });
     // erst nach der Zahlung verbindlich: Bestätigung, Hallenwart-Nachricht und Schlüssel-Hinweis folgen nicht jetzt
-    if (r.vorkasse) return r;
+    if (r.vorkasse) {
+      // Nachricht „vorläufig reserviert – bitte bis … bezahlen“ (falls die Bezahlseite geschlossen wird)
+      still(() => reserviertMelden(DB, r.bid));
+      return r;
+    }
     // Halle verschlossen (#11): ohne Hallenschlüssel am Tag den Hinweis an die Bestätigung hängen
     const [pl] = await DB`select art from tco.plaetze where id = ${e.platz_id}`;
     if (pl?.art === 'HALLE' && !(await hatSchluessel(DB, i.adrnr, e.datum))) {

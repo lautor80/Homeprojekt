@@ -295,6 +295,10 @@ export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf;
   if (jetztBezahlt && neu.ziel === 'BUCHUNG' && !neu.klaerung && neu.bezug) {
     nachZahlung(DB, neu.bezug).catch(() => {});
   }
+  // Vorkasse bezahlt, aber nicht zuzuordnen (z. B. schon verfallen): der Kunde erfährt, dass nicht gebucht ist und erstattet wird
+  if (jetztBezahlt && neu.ziel === 'BUCHUNG' && neu.klaerung) {
+    import('../platz/vorkasse-mail.js').then((m) => m.zuSpaetMelden(DB, neu.id)).catch(() => {});
+  }
   return neu;
 }
 
@@ -399,6 +403,8 @@ export async function vorkasseNachpruefen(o: { abruf?: Abruf; log?: (t: string) 
   if (!frei.length) return { freigegeben: 0 };
   const r = await withChange({ userId: null, username: 'Vorkasse', action: 'PLATZ_VORKASSE_FREI' }, (tx) => vorkasseFreigeben(tx, { bids: frei, jetzt }));
   for (const b of r) o.log?.(`Hallenbuchung ${b.bid} (${b.datum}) nicht bezahlt – wieder frei.`);
+  const { verfallenMelden } = await import('../platz/vorkasse-mail.js');
+  await verfallenMelden(DB, r).catch(() => 0);
   return { freigegeben: r.length };
 }
 

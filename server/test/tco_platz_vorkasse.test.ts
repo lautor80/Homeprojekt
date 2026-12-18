@@ -6,6 +6,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
@@ -19,7 +20,14 @@ const { buildApp } = await import('../src/app.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 const { abrufUmleiten } = await import('../../modules/tco/server/zahlung/anbieter.js');
 const { vorkasseNachpruefen } = await import('../../modules/tco/server/zahlung/logik.js');
-const { vorkasseNoetig, vorkasseVerfallen } = await import('../../modules/tco/server/zahlung/regeln.js');
+const { fristBis, vorkasseNoetig, vorkasseVerfallen } = await import('../../modules/tco/server/zahlung/regeln.js');
+const { onlineBezahlt } = await import('../../modules/tco/server/halle/versand.js');
+
+// E-Mails an einen Test-Webhook (Vorkasse-Nachrichten)
+let mails: { an: string; betreff: string; text: string; anhaenge: { dateiname: string; inhalt_base64: string }[] }[] = [];
+let server: http.Server;
+const warten = async (bis: () => boolean, ms = 4000) => { const ende = Date.now() + ms; while (!bis() && Date.now() < ende) await new Promise((x) => setTimeout(x, 20)); };
+const mailAn = async (an: string, betreff: RegExp) => { await warten(() => mails.some((m) => m.an === an && betreff.test(m.betreff))); return mails.find((m) => m.an === an && betreff.test(m.betreff)); };
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 function client() {
@@ -116,8 +124,23 @@ before(async () => {
   anna = await anmelden('vk-anna');
   erik = await hallennutzer('vk-erik', '501', 'Erik', 'Erst');
   paula = await hallennutzer('vk-paula', '502', 'Paula', 'Neu');
+  await sql`update core.users set email = username || '@example.org' where username like 'vk-%'`;
+  server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      mails.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ status: 'gesendet', message_id: `m${mails.length}` }));
+    });
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', () => ok()));
+  const port = (server.address() as { port: number }).port;
+  await sql`insert into core.verbindungen (id, url, auth_art, header_name, geheimnis) values ('mail', ${`http://127.0.0.1:${port}/webhook/mail`}, 'header', 'X-TCO-Key', 'k')
+            on conflict (id) do update set url = excluded.url, auth_art = excluded.auth_art, header_name = excluded.header_name, geheimnis = excluded.geheimnis`;
+  verbindungenCacheLeeren();
 });
-after(async () => { abrufUmleiten(null); await app?.close(); await sql.end(); });
+after(async () => { abrufUmleiten(null); server?.close(); await app?.close(); await sql.end(); });
 
 test('Regeln: wer Vorkasse braucht und wann eine Reservierung verfällt', () => {
   const basis = { art: 'ERSTKUNDEN' as const, anbieterBereit: true, halle: true, abrechnen: true, betrag: 20, mitglied: false, bezahlteRechnung: false };
@@ -141,6 +164,13 @@ test('Regeln: wer Vorkasse braucht und wann eine Reservierung verfällt', () => 
   assert.equal(vorkasseVerfallen(frist, null, new Date('2026-12-17T12:00:00Z')), true);
   assert.equal(vorkasseVerfallen(frist, new Date('2026-12-17T11:50:00Z'), new Date('2026-12-17T12:05:00Z')), false, 'Bezahlseite noch gültig');
   assert.equal(vorkasseVerfallen(frist, new Date('2026-12-17T11:20:00Z'), new Date('2026-12-17T12:05:00Z')), true);
+  // Frist: eingestellte Minuten, spätestens Spielbeginn, mindestens 10 Minuten zum Bezahlen
+  const j = new Date('2026-12-17T17:30:00Z');
+  const min = (d: Date) => (d.getTime() - j.getTime()) / 60_000;
+  assert.equal(min(fristBis(j, 60, new Date('2026-12-20T18:00:00Z'))), 60, 'Termin in drei Tagen');
+  assert.equal(min(fristBis(j, 60, new Date('2026-12-17T18:00:00Z'))), 30, 'Termin in 30 Minuten: bis Spielbeginn');
+  assert.equal(min(fristBis(j, 60, new Date('2026-12-17T17:35:00Z'))), 10, 'Termin gleich: mindestens 10 Minuten');
+  assert.equal(min(fristBis(j, 60, null)), 60);
 });
 
 test('Einstellung: Vorkasse braucht einen Anbieter; Vorgabe aus', async () => {
@@ -174,6 +204,13 @@ test('Erstkunde: vorläufig reserviert, belegt für andere, Ändern erst nach Za
   // Frist über Mitternacht (Lauf kurz vor 24 Uhr): dann mit Datum, z. B. „bis 18.12.2026 00:10 Uhr“
   assert.match(r.body.text, /vorläufig reserviert\. Bitte bis (\d\d\.\d\d\.\d{4} )?\d\d:\d\d Uhr bezahlen/);
   assert.deepEqual([r.body.vorkasse.status, r.body.vorkasse.betrag], ['OFFEN', 20]);
+  const res = await mailAn('vk-erik@example.org', /^Platz reserviert – bitte bis /);
+  assert.ok(res, 'Mail „reserviert“');
+  assert.match(res!.text, /vorläufig reserviert: Halle, .*10:00–11:00 Uhr/);
+  assert.match(res!.text, /Betrag: 20,00\s€/);
+  assert.match(res!.text, /„Jetzt bezahlen“/);
+  assert.equal(res!.anhaenge.length, 0);
+  assert.ok(!mails.some((m) => m.an === 'vk-erik@example.org' && /^Platz gebucht/.test(m.betreff)), 'keine normale Bestätigung vor der Zahlung');
   // für andere belegt
   assert.match((await anna('POST', `${P}/pruefen`, buchung(tag(3), '10:00', '11:00'))).body.fehler, /bereits belegt/);
   // Ändern geht erst nach der Zahlung
@@ -201,6 +238,15 @@ test('Erstkunde: vorläufig reserviert, belegt für andere, Ändern erst nach Za
   assert.equal((await bookings(erikBid)).assigned, 'Y', 'die Hallenabrechnung rechnet sie nicht noch einmal ab');
   const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr = ${z.internenr} order by konto`;
   assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1361', 20, 0], ['8003', 0, 20]]);
+  // eine Mail „Zahlung erhalten – Platz gebucht“ mit Kalendereintrag und Rechnung (bezahlt) statt der normalen Bestätigung
+  const bez = await mailAn('vk-erik@example.org', /^Zahlung erhalten – Platz gebucht: Halle/);
+  assert.ok(bez, 'Mail „bezahlt“');
+  assert.match(bez!.text, new RegExp(`Bezahlt: 20,00\\s€ über SumUp \\(Referenz ${z.referenz}\\)`));
+  assert.match(bez!.text, new RegExp(`Rechnung: ${v.rgnr_txt}`));
+  assert.deepEqual(bez!.anhaenge.map((a) => a.dateiname), ['Termin.ics', `Rechnung-${v.rgnr_txt}.pdf`]);
+  assert.equal(Buffer.from(bez!.anhaenge[1].inhalt_base64, 'base64').subarray(0, 4).toString(), '%PDF');
+  assert.ok(!mails.some((m) => m.an === 'vk-erik@example.org' && /^Platz gebucht/.test(m.betreff)), 'keine zweite Bestätigung');
+  assert.deepEqual(await onlineBezahlt(sql as never, v.rgnr_txt), { datum: tag(0), weg: 'SumUp', referenz: z.referenz });
   // nach der ersten bezahlten Rechnung kein Erstkunde mehr
   assert.equal((await erik('POST', `${P}/pruefen`, buchung(tag(4), '10:00', '11:00'))).body.vorkasse, null);
   // bezahlt: Ändern nein, Stornieren ja (in „Meine Buchungen“ weiter auswählbar)
@@ -228,6 +274,9 @@ test('Nicht bezahlt: ohne Zahlung sofort frei nach der Frist; mit laufender Zahl
   await anna('GET', `${P}/tag?datum=${tag(5)}`);
   assert.deepEqual(await bookings(bid1), { status: '2', assigned: '', storno_grund: 'Vorkasse nicht bezahlt' });
   assert.equal((await vorkasse(bid1)).status, 'VERFALLEN');
+  const verf = await mailAn('vk-paula@example.org', /^Reservierung verfallen: Halle, .*12:00–13:00 Uhr$/);
+  assert.ok(verf, 'Mail „verfallen“ (Kalender)');
+  assert.match(Buffer.from(verf!.anhaenge[0].inhalt_base64, 'base64').toString('utf8'), /METHOD:CANCEL/);
   assert.match((await paula('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid1, anbieter: 'SUMUP' })).body.message, /abgelaufen oder storniert/);
 
   // mit laufender Zahlung: der Kalender lässt sie stehen, der Job fragt erst beim Anbieter nach
@@ -241,6 +290,7 @@ test('Nicht bezahlt: ohne Zahlung sofort frei nach der Frist; mit laufender Zahl
   await sql`update tco.oz_zahlungen set angelegt_am = now() - interval '40 minutes' where extern_id = ${id}`;
   assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 1 });
   assert.equal((await bookings(bid2)).status, '2');
+  assert.ok(await mailAn('vk-paula@example.org', /^Reservierung verfallen: Halle, .*14:00–15:00 Uhr$/), 'Mail „verfallen“ (Job)');
   // … und zahlt danach doch noch: Klärungsfall, keine Rechnung
   sumup.set(id, { status: 'PAID', amount: 20 });
   await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
@@ -249,6 +299,10 @@ test('Nicht bezahlt: ohne Zahlung sofort frei nach der Frist; mit laufender Zahl
   assert.equal(z.internenr, null);
   assert.match(z.klaerung, /schon „nicht bezahlt – freigegeben“ – bitte erstatten/);
   assert.equal((await vorkasse(bid2)).rgnr_txt, null);
+  const spaet = await mailAn('vk-paula@example.org', /^Zahlung erhalten – deine Reservierung war schon verfallen$/);
+  assert.ok(spaet, 'Mail „zu spät“');
+  assert.match(spaet!.text, /20,00\s€ \(SumUp, Referenz .*\) ist eingegangen – leider erst, nachdem die Reservierung verfallen war/);
+  assert.match(spaet!.text, /erstattet/);
 
   // Zahlung kurz vor Fristende: der Job fragt nach, die Zahlung zählt
   r = await paula('POST', `${P}/buchungen`, buchung(tag(6), '14:00', '15:00'));

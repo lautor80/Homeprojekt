@@ -14,7 +14,7 @@ oder nachdem der Kassenwart den Zahlungseingang bestätigt hat.
 | Wer ist Erstkunde? | Hallennutzer **ohne Mitgliedschaft** (Benutzer ohne Zuordnung zu `tco.mitglieder`), der noch **keine bezahlte Hallenrechnung** hat (`rgkopf.status = '4'` mit seiner Adressnummer oder seinem Namen). Einstellung *nur Erstkunden*; alternativ *alle Hallennutzer ohne Mitgliedschaft* oder *aus* (Vorgabe). Mitglieder zahlen immer per Rechnung/Lastschrift. |
 | Kennzeichen je Person (17.12.2026) | In der Mitgliederanzeige (Feld *Vorkasse Hallenbuchung*) und im Personendetail der Hallenabrechnung: **Standard** (Einstellung gilt), **immer** (Vorkasse bei jeder eigenen Hallenbuchung – auch Mitglieder, auch bei Einstellung *aus*), **nie** (ausgenommen, auch als Erstkunde). Tabelle `tco.vorkasse_person` (Migration 223, Änderungsbelege *VORKASSE_PERSON*), Code `platz/vorkasse-person.ts`, Regel `vorkasseNoetig`. Auch „immer“ gilt nur, wenn ein Anbieter bereitsteht. Buchungen eines Mitglieds für Familienangehörige bleiben ohne Vorkasse. |
 | Welche Buchungen? | Nur eigene **Einzelbuchungen in „Platz buchen“** auf **Hallenplätzen mit Abrechnung** und bekanntem Preis > 0 €. Nicht: Freiplätze, Abos/Abo-Bewerbung, Buchungen durch Hallenwart/Platzverwaltung (Serienbuchung, „Buchung für ein Mitglied“). |
-| Reservierungsfrist | Einstellbar 10–1440 Minuten, Vorgabe **30** (so lange gilt eine SumUp-Bezahlseite). |
+| Reservierungsfrist | Einstellbar 10–1440 Minuten, Vorgabe **30** (so lange gilt eine SumUp-Bezahlseite; Torsten will 60). Seit 18.12.2026 **spätestens bis Spielbeginn** (kurzfristige Buchung), aber mindestens 10 Minuten (`fristBis` in `zahlung/regeln.ts`). |
 | Nichtzahlung | Nach der Frist storniert das Portal die Buchung (Grund „Vorkasse nicht bezahlt“), Vormerkungen werden benachrichtigt. Ohne begonnene Zahlung sofort beim nächsten Öffnen des Kalenders bzw. Buchen; mit begonnener Zahlung erst der Job **Online-Zahlungen prüfen** (alle 10 Min.), nachdem er beim Anbieter nachgefragt hat und erst, wenn die Bezahlseite abgelaufen ist. |
 | Späte Zahlung | Kommt die Zahlung nach der Freigabe, bleibt sie *bezahlt* und wird Klärungsfall **Online-Zahlung klären** (`OZ_KLAEREN`): erstatten oder als Guthaben verrechnen. |
 | Manuelle Bestätigung | Kassenwart (`tco.onlinezahlung:admin`) bestätigt den Zahlungseingang einer offenen Vorkasse mit Begründung (z. B. bar). Die Buchung gilt dann und wird **normal über die Hallenabrechnung** abgerechnet (das Geld läuft nicht über das Portal). |
@@ -35,7 +35,23 @@ Buchen (POST /platz/buchungen) ── Einzelbuchung status 1 + tco.platz_vorkass
    └─ Kunde storniert ──────────── Vorkasse STORNIERT (bezahlt → Klärungsfall an der Online-Zahlung)
 ```
 
-Die Buchungsbestätigung (E-Mail/Push) und die Nachricht „Halle aufsperren“ an den Hallenwart gehen erst nach der Zahlung hinaus.
+Die Nachricht „Halle aufsperren“ an den Hallenwart geht erst nach der Zahlung hinaus.
+
+## Nachrichten an den Buchenden (18.12.2026, Mockup `Konzepte/vorkasse-sumup/`)
+
+Code `modules/tco/server/platz/vorkasse-mail.ts`; Weg je Einstellung **Platzbuchung: Benachrichtigungen → Vorkasse: reserviert, bezahlt, verfallen**
+(Vorgabe E-Mail, siehe [Benachrichtigungen](platz-buchen-benachrichtigungen.md)); Rahmen `platz.nachricht`. Nicht kritisch: Fehler stehen im E-Mail-Protokoll.
+
+| Wann | Betreff | Inhalt |
+| --- | --- | --- |
+| direkt nach dem Buchen | Platz reserviert – bitte bis HH:MM Uhr bezahlen | Termin, Betrag, Frist, Weg zum Bezahlen (*Meine Buchungen → Jetzt bezahlen*) |
+| Zahlung bestätigt | Zahlung erhalten – Platz gebucht: … | Betrag, Anbieter, Referenz, Rechnungsnummer; Anhänge `Termin.ics` und `Rechnung-<Nr>.pdf` (Vermerk „bezahlt“); Hinweis, wenn die Halle verschlossen ist. **Ersetzt** die normale Buchungsbestätigung. |
+| Frist abgelaufen (Kalender oder Job) | Reservierung verfallen: … | Stunde wieder frei, Kalendereintrag als Absage |
+| Zahlung als Klärungsfall | Zahlung erhalten – deine Reservierung war schon verfallen (sonst: … wir müssen sie klären) | nicht gebucht, Kassenwart erstattet bzw. meldet sich |
+
+**Rechnung „bezahlt“:** `onlineBezahlt` (`halle/versand.ts`) erkennt eine Rechnung, die mit einer einzigen Online-Zahlung voll bezahlt ist (Vorkasse oder
+„Jetzt bezahlen“ über den ganzen Betrag, ohne Klärungsfall). Das PDF zeigt dann *Bezahlt am*, Zahlungsweg und Referenz statt Zahlungsziel/GiroCode bzw.
+Lastschrift-Ankündigung – auch beim späteren Drucken in der Hallenabrechnung.
 
 ## Schnittstellen
 

@@ -43,14 +43,14 @@ Du bekommst eine Bestätigung per E-Mail, mit dem Termin als Kalendereintrag im 
 
 ### Neu beim Verein: Hallenstunde gleich bezahlen (Vorkasse)
 
-Hat der Verein die Vorkasse eingeschaltet, bezahlen Hallennutzer ohne Mitgliedschaft eine Hallenstunde sofort online, solange sie noch keine bezahlte Hallenrechnung haben (je nach Einstellung auch immer). Mitglieder sind nicht betroffen.
+Hat der Verein die Vorkasse eingeschaltet, bezahlen Hallennutzer ohne Mitgliedschaft eine Hallenstunde sofort online, solange sie noch keine bezahlte Hallenrechnung haben (je nach Einstellung auch immer). Mitglieder sind nur betroffen, wenn der Verein bei ihnen „Vorkasse: immer“ eingetragen hat.
 
 1. Der Buchungsdialog zeigt den Hinweis **Vorkasse:** und statt **Verbindlich buchen** den Knopf **Reservieren und bezahlen**.
-2. Danach ist die Stunde für dich vorläufig reserviert, für andere also schon belegt. Der Dialog **Jetzt bezahlen** nennt die Frist, z. B. „Bitte bis 14:35 Uhr bezahlen“.
+2. Danach ist die Stunde für dich vorläufig reserviert, für andere also schon belegt. Der Dialog **Jetzt bezahlen** nennt die Frist, z. B. „Bitte bis 14:35 Uhr bezahlen“. Die Frist endet spätestens mit Spielbeginn. Zusätzlich bekommst du die E-Mail **Platz reserviert – bitte bis … bezahlen** mit Termin, Betrag und Frist.
 3. Tippe auf **Karte (SumUp)** (bzw. **PayPal**). Du bezahlst auf der Seite des Anbieters und kommst danach ins Portal zurück.
-4. Sobald der Anbieter die Zahlung bestätigt, gilt die Buchung. Du bekommst die Buchungsbestätigung, und unter **Meine Buchungen → Rechnungen** steht die bezahlte Rechnung.
+4. Sobald der Anbieter die Zahlung bestätigt, gilt die Buchung. Du bekommst die E-Mail **Zahlung erhalten – Platz gebucht** mit dem Termin für deinen Kalender und der Rechnung (Vermerk „bezahlt“) im Anhang. Unter **Meine Buchungen → Rechnungen** steht die bezahlte Rechnung.
 
-Mit **Später bezahlen** schließt du den Dialog. Die Buchung steht dann unter **Meine Buchungen** mit **Zahlung offen bis …**; antippen und dort bezahlen. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei.
+Mit **Später bezahlen** schließt du den Dialog. Die Buchung steht dann unter **Meine Buchungen** mit **Zahlung offen bis …**; antippen und dort bezahlen. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei, und du bekommst die E-Mail **Reservierung verfallen**. Kommt deine Zahlung erst danach an, bekommst du die E-Mail **Zahlung erhalten – deine Reservierung war schon verfallen**; der Kassenwart erstattet den Betrag.
 
 ```ablauf
 Hallennutzer: Reservieren und bezahlen
@@ -118,8 +118,8 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 ### Reservieren und bezahlen (Vorkasse)
 
 - **So geht es:** Freie Hallenzeit antippen, **Beginn** und **Dauer** wählen, **Reservieren und bezahlen**, dann im Dialog **Jetzt bezahlen** den Anbieter wählen. **Später bezahlen** schließt den Dialog, die Reservierung bleibt bis zur Frist.
-- **Wer darf:** Hallennutzer ohne Mitgliedschaft mit *Platz buchen*, wenn der Verein die Vorkasse eingeschaltet hat (Einstellung *nur Erstkunden* bis zur ersten bezahlten Hallenrechnung oder *alle Hallennutzer ohne Mitgliedschaft*).
-- **Danach:** Bezahlt: Die Buchung gilt, du bekommst die Bestätigung, die Rechnung steht als bezahlt unter **Rechnungen**. Nicht bezahlt bis zur Frist (Vorgabe 30 Minuten): Die Buchung wird mit „Vorkasse nicht bezahlt“ storniert und die Stunde ist wieder frei.
+- **Wer darf:** Hallennutzer ohne Mitgliedschaft mit *Platz buchen*, wenn der Verein die Vorkasse eingeschaltet hat (Einstellung *nur Erstkunden* bis zur ersten bezahlten Hallenrechnung oder *alle Hallennutzer ohne Mitgliedschaft*), sowie Personen mit dem Kennzeichen *Vorkasse: immer*.
+- **Danach:** Sofort kommt die E-Mail „Platz reserviert – bitte bis … bezahlen“. Bezahlt: Die Buchung gilt, du bekommst eine E-Mail mit Kalendereintrag und Rechnung (bezahlt), die Rechnung steht als bezahlt unter **Rechnungen**. Nicht bezahlt bis zur Frist (Vorgabe 30 Minuten, spätestens Spielbeginn): Die Buchung wird mit „Vorkasse nicht bezahlt“ storniert, die Stunde ist wieder frei, und du bekommst die E-Mail „Reservierung verfallen“.
 
 ### Offene Zahlung nachholen
 
