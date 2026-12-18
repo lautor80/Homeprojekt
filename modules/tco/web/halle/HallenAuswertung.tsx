@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BusyIndicator, Label, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
+import { FARBE as DFARBE } from '@core/components/diagramm';
 import { Heatmap } from '@core/components/Heatmap';
 import { Saeulen, type SaeulenStapel } from '@core/components/Saeulen';
 import { Section } from '@core/components/Section';
@@ -27,7 +28,15 @@ type HmArt = 'ALLE' | HbArt;
 
 const zahl = (v: number, s = 1) => v.toLocaleString('de-DE', { maximumFractionDigits: s });
 const ARTEN: HbArt[] = ['ABO', 'EINZEL', 'JUGEND', 'TRAINING'];
+/** feste Farben je Art – wie das Diagramm „Hallenbuchungen je Monat“ der Vereinsübersicht (Abo blau, Einzel orange, Jugendtraining grün) */
 const FARBE: Record<string, number> = { ABO: 1, EINZEL: 2, JUGEND: 3, TRAINING: 4 };
+const NEUTRAL = 'var(--sapNeutralColor, #788fa6)';
+const artFarbe = (a: string) => (FARBE[a] ? DFARBE(FARBE[a]) : NEUTRAL);
+/** Farbe eines Buchers nach seiner Art (Abo, Einzel, Abo+Einzel, Mannschaft) */
+const bucherFarbe = (art: string) => (art.startsWith('Abo') ? artFarbe('ABO') : art === 'Einzel' ? artFarbe('EINZEL') : NEUTRAL);
+/** Farbe einer Gruppe unter „Wer bucht?“ */
+const gruppeFarbe = (name: string) => artFarbe(name.startsWith('mit Abo') ? 'ABO' : name.startsWith('nur Einzel') ? 'EINZEL' : name.startsWith('Jugend') ? 'JUGEND' : name.startsWith('Training') ? 'TRAINING' : '');
+const Punkt = ({ farbe }: { farbe: string }) => <span className="hb-punkt" style={{ background: farbe }} aria-hidden="true" />;
 
 function delta(jetzt: number, vor: number): { text: string; trend: Kpi['trend']; state: Kpi['state'] } {
   if (!vor) return { text: '', trend: 'None', state: 'None' };
@@ -162,9 +171,11 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
   const feldText = wahl ? `${WT[wahl[0]]} ${d.heatmap.stunden[wahl[1]]}–${d.heatmap.stunden[wahl[1]] + 1} Uhr` : null;
   const vl = z ? z.vorlaufVerteilung : d.vorlauf;
   const vorlaufPunkte = vl.tage.map((_, i) => ({ key: String(i), label: i === 15 ? '15+' : String(i), wert: vl.tage[i] }));
+  // Heatmap in der Farbe der gewählten Art; „Vorlauf“ betrifft nur Einzelbuchungen
+  const hmFarbe = hm === 'VORLAUF' ? artFarbe('EINZEL') : artFarbe(art);
   const massText = hm === 'QUOTE' ? 'Auslastung in %' : hm === 'VORLAUF' ? 'Ø Tage zwischen Buchen und Spielen (Einzel)' : eurM ? 'Betrag in Euro' : 'gebuchte Stunden';
   return (
-    <div className="hb-zwei">
+    <div className="hb-zwei" style={{ ['--hb-farbe' as string]: hmFarbe }}>
       <Section title={`${massText} je Wochentag und Uhrzeit`}>
         <div className="hb-leiste">
           <SegmentedButton accessibleName="Art" onSelectionChange={(e) => setArt((e.detail.selectedItems[0] as HTMLElement).dataset.a as HmArt)}>
@@ -176,7 +187,7 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
             <SegmentedButtonItem data-m="VORLAUF" selected={hm === 'VORLAUF'}>Vorlauf</SegmentedButtonItem>
           </SegmentedButton>
         </div>
-        <Heatmap titel={massText} zeilen={WT} spalten={d.heatmap.stunden.map(String)} werte={werte} text={text}
+        <Heatmap titel={massText} zeilen={WT} spalten={d.heatmap.stunden.map(String)} werte={werte} text={text} farbe={hmFarbe}
                  min={0} max={hm === 'QUOTE' ? 100 : undefined} skala={hm === 'QUOTE' ? ['0 %', '100 %'] : undefined}
                  gewaehlt={wahl} onKlick={(i, j) => setWahl(wahl && wahl[0] === i && wahl[1] === j ? null : [i, j])}
                  tooltip={(i, j, v) => `${WT[i]} ${d.heatmap.stunden[j]}–${d.heatmap.stunden[j] + 1} Uhr: ${v === null ? 'außerhalb der Buchungszeiten' : text(v)}`} />
@@ -187,7 +198,9 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
           {z ? (
             <div className="hb-detail">
               <div><b>{z.quote === null ? 'außerhalb der Buchungszeiten' : `${zahl(z.quote)} % belegt`}</b> · {zahl(z.stunden)} Platzstunden · {eur(z.betrag)} EUR</div>
-              <div>{ARTEN.filter((a) => z.arten[a]).map((a) => `${HB_ART_TEXT[a]} ${zahl(z.arten[a]!)} Std`).join(' · ') || 'keine Buchungen'}</div>
+              <div className="hb-arten">{ARTEN.some((a) => z.arten[a])
+                ? ARTEN.filter((a) => z.arten[a]).map((a) => <span key={a}><Punkt farbe={artFarbe(a)} />{`${HB_ART_TEXT[a]} ${zahl(z.arten[a]!)} Std`}</span>)
+                : 'keine Buchungen'}</div>
               <div>{z.vorlauf === null ? 'Vorlauf unbekannt' : `Einzelbuchungen im Schnitt ${zahl(z.vorlauf)} Tage im Voraus`}{z.vormerkungen ? ` · ${z.vormerkungen} Vormerkung${z.vormerkungen === 1 ? '' : 'en'} „Bescheid geben, wenn frei“` : ''}</div>
             </div>
           ) : <Text className="portal-muted">Ein Feld der Heatmap anklicken.</Text>}
@@ -227,7 +240,7 @@ function Wer({ d, mass, darfNamen }: { d: Daten; mass: Mass; darfNamen: boolean 
               <thead><tr><th>Gruppe</th><th className="portal-ew__zahl">Bucher</th><th className="portal-ew__zahl">{eurM ? 'Euro' : 'Std'}</th><th className="portal-ew__zahl">Ø je Bucher</th></tr></thead>
               <tbody>{d.gruppen.map((g) => {
                 const v = eurM ? g.betrag : g.stunden;
-                return <tr key={g.name}><td>{g.name}</td><td className="portal-ew__zahl">{g.bucher || ''}</td><td className="portal-ew__zahl">{eurM ? eur(v) : zahl(v)}</td><td className="portal-ew__zahl">{g.bucher ? (eurM ? eur(v / g.bucher) : zahl(v / g.bucher)) : ''}</td></tr>;
+                return <tr key={g.name}><td><Punkt farbe={gruppeFarbe(g.name)} />{g.name}</td><td className="portal-ew__zahl">{g.bucher || ''}</td><td className="portal-ew__zahl">{eurM ? eur(v) : zahl(v)}</td><td className="portal-ew__zahl">{g.bucher ? (eurM ? eur(v / g.bucher) : zahl(v / g.bucher)) : ''}</td></tr>;
               })}</tbody>
             </table></div>
           </Section>
@@ -243,9 +256,9 @@ function Wer({ d, mass, darfNamen }: { d: Daten; mass: Mass; darfNamen: boolean 
               const v = eurM ? b.betrag : b.stunden;
               return (
                 <tr key={b.rang}>
-                  <td>{b.rang}</td><td>{b.name}</td><td>{b.art}</td>
+                  <td>{b.rang}</td><td>{b.name}</td><td><Punkt farbe={bucherFarbe(b.art)} />{b.art}</td>
                   <td className="portal-ew__zahl">{eurM ? eur(v) : zahl(v)}</td>
-                  <td><span className="hb-balken"><i style={{ width: `${(v / max) * 100}%` }} /></span>{ges ? `${zahl((v / ges) * 100)} %` : ''}</td>
+                  <td><span className="hb-balken"><i style={{ width: `${(v / max) * 100}%`, background: bucherFarbe(b.art) }} /></span>{ges ? `${zahl((v / ges) * 100)} %` : ''}</td>
                   <td>{b.lieblingszeit ?? ''}</td>
                   <td className="portal-ew__zahl">{b.vorjahr === null ? 'neu' : zahl(b.vorjahr)}</td>
                 </tr>
