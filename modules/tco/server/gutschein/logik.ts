@@ -69,9 +69,11 @@ async function kontoPruefen(tx: Db, konto: string): Promise<string> {
   if (!da) throw new BusinessError(`Das Erlöskonto ${k} gibt es im Kontenstamm nicht.`);
   return k;
 }
-export async function einstellungSichern(tx: Db, konto: string): Promise<void> {
+export async function einstellungSichern(tx: Db, konto: string, theke?: boolean): Promise<void> {
   const k = await kontoPruefen(tx, konto);
   await tx`update tco.gs_cfg set konto = ${k} where id = 1`;
+  // Wertgutscheine auch an der Theke (Gastbelege im Clubhaus) einlösbar
+  if (theke !== undefined) await tx`update tco.gs_cfg set theke = ${theke} where id = 1`;
   // Zehnerkarte: ihr Erlöskonto steht am Produkt – hat es noch keines, gilt dasselbe wie für Gutscheine
   await tx`update tco.produkte set erloeskonto = ${k} where prod_key = (select zehnerkarte_prod_key from tco.gs_cfg where id = 1) and coalesce(trim(erloeskonto), '') = ''`;
 }
@@ -82,9 +84,12 @@ export async function gutscheineLesen(db: Db): Promise<Gutschein[]> {
 export async function gutscheinLesen(db: Db, id: number): Promise<Gutschein & { code: string; bewegungen: { rgnr: string; menge: number; betrag: number; am: string; rg_status: string }[] }> {
   const [r] = await db`select ${SQL(db)}, g.code from tco.gs_gutscheine g where g.id = ${id}`;
   if (!r) throw new BusinessError('Gutschein nicht gefunden.', 404);
-  const bewegungen = (await db`select b.rgnr_txt, b.menge::float8 as menge, b.betrag::float8 as betrag, b.am, k.status from tco.gs_bewegungen b join tco.rgkopf k on k.rgnr_txt = b.rgnr_txt
+  // Hallenrechnungen (rgkopf) und Thekenbelege (vz_belege; Status „T“ = an der Theke eingelöst)
+  const bewegungen = (await db`select coalesce(b.rgnr_txt, b.vz_rgnr) as rgnr, b.menge::float8 as menge, b.betrag::float8 as betrag, b.am,
+                                      case when b.vz_rgnr is not null then 'T' else k.status end as status
+                                 from tco.gs_bewegungen b left join tco.rgkopf k on k.rgnr_txt = b.rgnr_txt
                                 where b.gutschein_id = ${id} order by b.id`)
-    .map((b) => ({ rgnr: b.rgnr_txt as string, menge: Number(b.menge), betrag: Number(b.betrag), am: new Date(b.am as string).toISOString(), rg_status: b.status as string }));
+    .map((b) => ({ rgnr: b.rgnr as string, menge: Number(b.menge), betrag: Number(b.betrag), am: new Date(b.am as string).toISOString(), rg_status: b.status as string }));
   return { ...aus(r), code: r.code as string, bewegungen };
 }
 

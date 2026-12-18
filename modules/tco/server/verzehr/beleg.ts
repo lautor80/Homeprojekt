@@ -100,13 +100,21 @@ function belegZeichnen(p: Pdf, v: Verein, b: Beleg, e: Empfaenger, pos: Posten[]
   y += 1.5;
   p.text(23, y, 'Gesamtbetrag', { size: 11, bold: true, color: C.ink });
   p.text(187, y, betragText(b.betrag), { size: 11, bold: true, color: C.ink, align: 'R' });
+  const gs = Number(b.gutschein_betrag ?? 0);
+  if (gs > 0) {
+    y += 6;
+    p.text(23, y, 'davon mit Gutschein bezahlt', { size: 9, color: C.ink });
+    p.text(187, y, betragText(gs), { size: 9, color: C.ink, align: 'R' });
+  }
   const h = y + 5 - top;
   p.rect(LEFT, top, 174, h, { stroke: C.rand, lw: 0.3, radius: 3 });
 
   y = top + h + 9;
   if (y + 66 > 278) { p.newPage(); y = 18; }
   const absaetze = bezahlt
-    ? [`Vielen Dank für deinen Besuch im Clubhaus. Der Betrag wurde am ${dat(b.bezahlt_am)} ${b.zahlart ? `per ${ZAHLART_TEXT[b.zahlart]} ` : ''}bezahlt.`, 'Dieser Beleg dient als Quittung.']
+    ? [gs > 0 && gs < b.betrag
+      ? `Vielen Dank für deinen Besuch im Clubhaus. Der Betrag wurde am ${dat(b.bezahlt_am)} bezahlt: ${betragText(gs)} mit Gutschein, ${betragText(b.betrag - gs)} ${b.zahlart ? `per ${ZAHLART_TEXT[b.zahlart]}` : ''}.`
+      : `Vielen Dank für deinen Besuch im Clubhaus. Der Betrag wurde am ${dat(b.bezahlt_am)} ${b.zahlart ? `per ${ZAHLART_TEXT[b.zahlart]} ` : ''}bezahlt.`, 'Dieser Beleg dient als Quittung.']
     : b.zahlart === 'LASTSCHRIFT'
       ? [`Deine Verzehrpositionen aus dem ${monatsname(b.monat ?? '')} im Überblick.`, 'Der Betrag wird mit der nächsten Lastschrift von deinem Konto eingezogen – du musst nichts weiter tun.']
       : [`Deine Verzehrpositionen aus dem ${monatsname(b.monat ?? '')} im Überblick.`, `Wir bitten um Überweisung bis zum ${dat(b.faellig)} – am einfachsten mit dem QR-Code rechts.`, 'Bitte gib bei der Überweisung die Belegnummer an.'];

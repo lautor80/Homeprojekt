@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
-import { BusyIndicator, Button, Dialog, Input, Label, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, ToggleButton } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Dialog, Input, Label, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, TextArea, ToggleButton } from '@ui5/webcomponents-react';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
+import { betragLesen, runden } from '@core/zahlen';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -16,8 +18,9 @@ import { pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type
 import './verzehr.css';
 
 /**
- * Theke: Gastbelege anlegen, erweitern und kassieren (Bar/Karte/PayPal), Beleg als PDF, E-Mail oder WhatsApp;
- * Verzehr für Mitglieder ohne Handy anschreiben; heutige Positionen stornieren.
+ * Theke: Gastbelege anlegen, erweitern und kassieren (Bar/Karte/PayPal, Gutschein, Rückgeld), Beleg als PDF, E-Mail oder WhatsApp;
+ * „Sofort kassieren“ ohne Namen (Laufkundschaft); Verzehr für Mitglieder ohne Handy anschreiben; heutige Positionen stornieren
+ * (mit Rückfrage); Kassenbericht der Barkasse (Wechselgeld, Bareinnahmen, gezählt, Abgabe, Differenz).
  */
 interface Init { offen: Beleg[]; heute: Beleg[]; mitglieder: { adrnr: string; name: string }[]; paperless: boolean; mail: boolean }
 type Modus = 'GAST' | 'MITGLIED';
@@ -38,6 +41,12 @@ export function Theke() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<{ url: string; titel: string } | null>(null);
+  const [stornoPos, setStornoPos] = useState<HeutePosten | null>(null);
+  const [stornoBeleg, setStornoBeleg] = useState<Beleg | null>(null);
+  const [kassenbericht, setKassenbericht] = useState(false);
+  const [kasseStand, setKasseStand] = useState<KasseStand | null>(null);
+  const kasseLaden = () => api.get<KasseStand>(`${VZ}/theke/kasse`).then(setKasseStand).catch(() => setKasseStand(null));
+  useEffect(() => { kasseLaden(); }, []);
 
   const laden = () => Promise.all([api.get<Preisliste>(`${VZ}/preisliste`), api.get<Init>(`${VZ}/theke`), api.get<HeutePosten[]>(`${VZ}/theke/heute`)])
     .then(([l, i, h]) => { setListe(l); setInit(i); setHeute(h); })
@@ -46,7 +55,7 @@ export function Theke() {
 
   async function aktion(fn: () => Promise<unknown>, meldung?: string) {
     setBusy(true); setError(null);
-    try { await fn(); if (meldung) toast(meldung, 5000); await laden(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
+    try { await fn(); if (meldung) toast(meldung, 5000); await laden(); kasseLaden(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
   const pdfZeigen = (rgnr: string) => (istKlein() ? pdfOeffnen(`${VZ}/belege/${rgnr}/pdf`, setError) : setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel: `Beleg ${rgnr}` }));
   const belegOeffnen = (rgnr: string) => api.get<{ beleg: Beleg; posten: Posten[] }>(`${VZ}/belege/${rgnr}`).then(setDetail).catch((e) => setError(e.message));
@@ -65,6 +74,15 @@ export function Theke() {
       const ok = await aktion(async () => { text = (await api.post<{ text: string }>(`${VZ}/theke/mitglied`, { adrnr, positionen: wuensche(mengen) })).text; });
       if (ok) { setMengen({}); toast(text, 5000); }
     }
+  }
+  /** Laufkundschaft: Beleg anlegen und gleich kassieren – ohne Namen heißt der Gast „Laufkundschaft“ */
+  async function sofortKassieren() {
+    let neu: Beleg | null = null;
+    const ok = await aktion(async () => {
+      const r = await api.post<{ rgnr: string; beleg: Beleg }>(`${VZ}/theke/gast`, { rgnr: null, gast_name: gast.gast_name || (gast.gast_gruppe ? '' : 'Laufkundschaft'), gast_gruppe: gast.gast_gruppe || null, email: gast.email || null, mobil: gast.mobil || null, positionen: wuensche(mengen) });
+      neu = r.beleg;
+    });
+    if (ok && neu) { const b = neu as Beleg; setMengen({}); gastWaehlen(b); setKasse(b); }
   }
   const gastWaehlen = (b: Beleg | null) => setGast(b ? { rgnr: b.rgnr, gast_name: b.gast_name ?? '', gast_gruppe: b.gast_gruppe ?? '', email: b.email ?? '', mobil: b.mobil ?? '' } : { rgnr: '', gast_name: '', gast_gruppe: '', email: '', mobil: '' });
   const offenerBeleg = init?.offen.find((b) => b.rgnr === gast.rgnr) ?? null;
@@ -97,12 +115,13 @@ export function Theke() {
                     </div>
                   )}
                   <div className="portal-vz__aktionen" style={{ marginBottom: '0.75rem' }}>
-                    <div className="portal-vz__feld"><Label required={!gast.gast_gruppe}>Name des Gastes</Label><Input value={gast.gast_name} onInput={(e) => setGast({ ...gast, gast_name: e.target.value })} style={{ width: '100%' }} /></div>
+                    <div className="portal-vz__feld"><Label>Name des Gastes</Label><Input value={gast.gast_name} onInput={(e) => setGast({ ...gast, gast_name: e.target.value })} style={{ width: '100%' }} placeholder={offenerBeleg ? '' : 'für „Sofort kassieren“ nicht nötig'} /></div>
                     <div className="portal-vz__feld"><Label>Gruppe / Verein</Label><Input value={gast.gast_gruppe} onInput={(e) => setGast({ ...gast, gast_gruppe: e.target.value })} style={{ width: '100%' }} placeholder="z. B. Gastverein Medenspiel" /></div>
                     <div className="portal-vz__feld"><Label>E-Mail (für den Beleg)</Label><Input type="Email" value={gast.email} onInput={(e) => setGast({ ...gast, email: e.target.value })} style={{ width: '100%' }} /></div>
                     <div className="portal-vz__feld"><Label>Mobil (WhatsApp)</Label><Input type="Tel" value={gast.mobil} onInput={(e) => setGast({ ...gast, mobil: e.target.value })} style={{ width: '100%' }} /></div>
                   </div>
                   <Preiswahl liste={liste} mengen={mengen} setMengen={setMengen} gast busy={busy} aktion={buchen} aktionText={offenerBeleg ? 'Hinzufügen' : 'Beleg anlegen'}
+                             zweiteAktion={!offenerBeleg && <Button icon="payment-approval" disabled={!wuensche(mengen).length || busy} onClick={sofortKassieren} tooltip="Beleg anlegen und gleich bezahlen lassen – ohne Namen als Laufkundschaft">Sofort kassieren</Button>}
                              zusatz={offenerBeleg && (
                                <div className="portal-vz__zeile" style={{ alignItems: 'center' }}>
                                  <span>Bisher auf dem Beleg: <strong>{eur(offenerBeleg.betrag)}</strong></span>
@@ -156,8 +175,7 @@ export function Theke() {
                         <div className="portal-vz__eintrag-rechts">
                           <span>{eur(p.betrag)}</span>
                           {p.status === 'OFFEN' && (
-                            <Button icon="delete" design="Transparent" tooltip="Stornieren" disabled={busy}
-                                    onClick={() => aktion(() => api.post(`${VZ}/theke/storno`, { id: p.id, grund: 'Theke' }), 'Position storniert.')} />
+                            <Button icon="delete" design="Transparent" tooltip="Stornieren" disabled={busy} onClick={() => setStornoPos(p)} />
                           )}
                         </div>
                       </div>
@@ -180,14 +198,35 @@ export function Theke() {
                   </div>
                 </Section>
               )}
+              {kasseStand && (
+                <Section title="Barkasse" actions={<Button icon="money-bills" onClick={() => setKassenbericht(true)} disabled={busy}>Kasse zählen</Button>} flush>
+                  <div className="portal-vz__liste">
+                    <div className="portal-vz__eintrag"><span>Wechselgeld (nach dem letzten Zählen)</span><span>{eur(kasseStand.stand.anfang)}</span></div>
+                    <div className="portal-vz__eintrag"><span>Bar kassiert seitdem ({kasseStand.stand.belege.length} {kasseStand.stand.belege.length === 1 ? 'Beleg' : 'Belege'})</span><span>{eur(kasseStand.stand.einnahmen)}</span></div>
+                    <div className="portal-vz__eintrag"><strong>Soll in der Kasse</strong><strong>{eur(kasseStand.stand.anfang + kasseStand.stand.einnahmen)}</strong></div>
+                    {kasseStand.berichte.slice(0, 5).map((k) => (
+                      <div key={k.id} className="portal-vz__eintrag">
+                        <div style={{ minWidth: 0 }}>
+                          <div className="portal-vz__eintrag-titel">Gezählt {k.erfasst_am.slice(8, 10)}.{k.erfasst_am.slice(5, 7)}. {k.erfasst_am.slice(11)} · {k.erfasst_von}</div>
+                          <div className="portal-vz__eintrag-info"><span>bar {eur(k.einnahmen)}</span>{k.abgabe > 0 && <span>abgegeben {eur(k.abgabe)}</span>}{k.bemerkung && <span>{k.bemerkung}</span>}</div>
+                        </div>
+                        <div className="portal-vz__eintrag-rechts">
+                          <span>{eur(k.gezaehlt)}</span>
+                          <ObjectStatus state={Math.abs(k.differenz) < 0.01 ? 'Positive' : 'Critical'}>{Math.abs(k.differenz) < 0.01 ? 'stimmt' : `${k.differenz > 0 ? '+' : ''}${eur(k.differenz)}`}</ObjectStatus>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              )}
             </div>
           </BusyIndicator>
         )}
       </div>
 
-      {kasse && <KasseDialog beleg={kasse} busy={busy} onClose={() => setKasse(null)} onKassieren={async (zahlart) => {
+      {kasse && <KasseDialog beleg={kasse} busy={busy} onClose={() => setKasse(null)} onKassieren={async (zahlart, gutschein) => {
         let erg: { text: string; warnungen: string[]; beleg: Beleg } | null = null;
-        const ok = await aktion(async () => { erg = await api.post(`${VZ}/theke/kassieren`, { rgnr: kasse.rgnr, zahlart }); });
+        const ok = await aktion(async () => { erg = await api.post(`${VZ}/theke/kassieren`, { rgnr: kasse.rgnr, zahlart, gutschein: gutschein || null }); });
         setKasse(null);
         if (ok && erg) { const e = erg as { text: string; warnungen: string[]; beleg: Beleg }; toast(e.text, 5000); warnen(e.warnungen); gastWaehlen(null); setDetail({ beleg: e.beleg, posten: await api.get<{ posten: Posten[] }>(`${VZ}/belege/${kasse.rgnr}`).then((r) => r.posten) }); }
       }} />}
@@ -199,28 +238,119 @@ export function Theke() {
                                 try { const r = await api.post<{ url: string }>(`${VZ}/belege/${detail.beleg.rgnr}/whatsapp`, { mobil: mobil || null }); if (win) win.location.href = r.url; else window.open(r.url, '_blank'); laden(); }
                                 catch (e) { win?.close(); setError((e as Error).message); }
                               }}
-                              onStorno={async () => { if (await aktion(() => api.post(`${VZ}/belege/${detail.beleg.rgnr}/storno`, { grund: 'Theke' }), 'Beleg storniert.')) setDetail(null); }} />}
+                              onStorno={() => setStornoBeleg(detail.beleg)} />}
+      <ConfirmDialog open={!!stornoPos} title="Position stornieren" confirmText="Stornieren" danger
+                     text={stornoPos ? `${stornoPos.anzahl} × ${stornoPos.text} (${eur(stornoPos.betrag)}) von ${stornoPos.person} stornieren? Sie zählt danach nicht mehr.` : ''}
+                     onCancel={() => setStornoPos(null)}
+                     onConfirm={() => { const p = stornoPos!; setStornoPos(null); aktion(() => api.post(`${VZ}/theke/storno`, { id: p.id, grund: 'Theke' }), 'Position storniert.'); }} />
+      <ConfirmDialog open={!!stornoBeleg} title="Beleg stornieren" confirmText="Beleg stornieren" danger askReason
+                     text={stornoBeleg ? `Beleg ${stornoBeleg.rgnr} über ${eur(stornoBeleg.betrag)} mit allen Positionen stornieren?${stornoBeleg.gutschein_betrag ? ` Der eingelöste Gutschein (${eur(stornoBeleg.gutschein_betrag)}) bekommt sein Guthaben zurück.` : ''}` : ''}
+                     onCancel={() => setStornoBeleg(null)}
+                     onConfirm={async (grund) => { const b = stornoBeleg!; setStornoBeleg(null); if (await aktion(() => api.post(`${VZ}/belege/${b.rgnr}/storno`, { grund: grund || 'Theke' }), 'Beleg storniert.')) setDetail(null); }} />
+      {kassenbericht && kasseStand && <KassenberichtDialog stand={kasseStand.stand} busy={busy} onClose={() => setKassenbericht(false)}
+                                                           onSichern={async (d) => { let t = ''; if (await aktion(async () => { t = (await api.post<{ text: string }>(`${VZ}/theke/kasse`, d)).text; })) { toast(t, 6000); setKassenbericht(false); } }} />}
       {pdf && <PdfDialog url={pdf.url} title={pdf.titel} filename={`${pdf.titel.replace(/[^\wäöüÄÖÜß-]+/g, '_')}.pdf`} onClose={() => setPdf(null)} />}
     </AppPage>
   );
 }
 
-function KasseDialog({ beleg, busy, onClose, onKassieren }: { beleg: Beleg; busy: boolean; onClose: () => void; onKassieren: (z: Zahlart) => void }) {
+/** Betrag aus der Eingabe (gemeinsame Umwandlung, deutsches Komma); leer oder ungültig = NaN */
+const betrag = (t: string) => betragLesen(t) ?? NaN;
+const r2 = runden;
+
+function KasseDialog({ beleg, busy, onClose, onKassieren }: { beleg: Beleg; busy: boolean; onClose: () => void; onKassieren: (z: Zahlart, gutschein: string | null) => void }) {
   const [zahlart, setZahlart] = useState<Zahlart>('BAR');
+  const [gegeben, setGegeben] = useState('');
+  const [code, setCode] = useState('');
+  const [gs, setGs] = useState<{ nummer: string; rest: number; abzug: number } | null>(null);
+  const [gsFehler, setGsFehler] = useState<string | null>(null);
+  const [gsOffen, setGsOffen] = useState(false);
+  const zuZahlen = r2(beleg.betrag - (gs?.abzug ?? 0));
+  const geg = betrag(gegeben);
+  const rueckgeld = gegeben && Number.isFinite(geg) ? r2(geg - zuZahlen) : null;
+  // Schnellknöpfe: passend und die nächsten Scheine darüber
+  const scheine = [...new Set([zuZahlen, ...[5, 10, 20, 50, 100].filter((x) => x > zuZahlen)].slice(0, 4))];
+  async function pruefen() {
+    setGsFehler(null); setGs(null);
+    try { const r = await api.post<{ nummer: string; rest: number; abzug: number }>(`${VZ}/theke/gutschein`, { code, rgnr: beleg.rgnr }); setGs(r); }
+    catch (e) { setGsFehler((e as Error).message); }
+  }
   return createPortal(
-    <Dialog open headerText={`${eur(beleg.betrag)} kassieren`} onClose={onClose}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" icon="payment-approval" disabled={busy} onClick={() => onKassieren(zahlart)}>Kassiert – Beleg erstellen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
-      <div className="portal-vz__form" style={{ maxWidth: '24rem' }}>
+    <Dialog open stretch={istKlein()} headerText={`${eur(beleg.betrag)} kassieren`} onClose={onClose}
+            footer={<FussLeiste endContent={<><Button design="Emphasized" icon="payment-approval" disabled={busy || (!!code && !gs)} onClick={() => onKassieren(zahlart, gs ? code : null)}>Kassiert – Beleg erstellen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+      <div className="portal-vz__form" style={{ maxWidth: '26rem' }}>
         <Text>{beleg.gast_name || beleg.gast_gruppe}{beleg.gast_name && beleg.gast_gruppe ? ` · ${beleg.gast_gruppe}` : ''} · {beleg.rgnr}</Text>
-        <div className="portal-vz__feld">
-          <Label>Bezahlt per</Label>
-          <div className="portal-vz__aktionen portal-vz__aktionen--3">
-            {(['BAR', 'KARTE', 'PAYPAL'] as Zahlart[]).map((z) => (
-              <ToggleButton key={z} pressed={zahlart === z} design={zahlart === z ? 'Emphasized' : 'Default'} onClick={() => setZahlart(z)}>{ZAHLART_TEXT[z]}</ToggleButton>
-            ))}
+        {!gsOffen && !gs ? (
+          <Button design="Transparent" icon="credit-card" onClick={() => setGsOffen(true)} style={{ alignSelf: 'flex-start' }}>Gutschein einlösen</Button>
+        ) : (
+          <div className="portal-vz__feld">
+            <Label>Gutschein-Code</Label>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <Input value={code} placeholder="XXXX-XXXX-XXXX" style={{ flex: 1 }} onInput={(e) => { setCode(e.target.value); setGs(null); setGsFehler(null); }} />
+              <Button disabled={busy || code.replace(/[^A-Za-z0-9]/g, '').length < 12} onClick={pruefen}>Prüfen</Button>
+            </div>
+            {gs && <MessageStrip design="Positive" hideCloseButton>{gs.nummer}: Guthaben {eur(gs.rest)} – davon {eur(gs.abzug)} auf diesen Beleg{gs.rest > gs.abzug ? `, ${eur(r2(gs.rest - gs.abzug))} bleiben für später` : ''}.</MessageStrip>}
+            {gsFehler && <MessageStrip design="Negative" hideCloseButton>{gsFehler}</MessageStrip>}
           </div>
-        </div>
+        )}
+        {zuZahlen > 0 ? (
+          <>
+            <div className="portal-vz__feld">
+              <Label>{gs ? `Rest ${eur(zuZahlen)} bezahlt per` : 'Bezahlt per'}</Label>
+              <div className="portal-vz__aktionen portal-vz__aktionen--3">
+                {(['BAR', 'KARTE', 'PAYPAL'] as Zahlart[]).map((z) => (
+                  <ToggleButton key={z} pressed={zahlart === z} design={zahlart === z ? 'Emphasized' : 'Default'} onClick={() => setZahlart(z)}>{ZAHLART_TEXT[z]}</ToggleButton>
+                ))}
+              </div>
+            </div>
+            {zahlart === 'BAR' && (
+              <div className="portal-vz__feld">
+                <Label>Gegeben</Label>
+                <div className="portal-vz__schnell">
+                  {scheine.map((x) => <Button key={x} design={geg === x ? 'Emphasized' : 'Default'} onClick={() => setGegeben(String(x).replace('.', ','))}>{x === zuZahlen ? 'passend' : `${x} €`}</Button>)}
+                  <Input value={gegeben} placeholder="Betrag" type="Text" inputMode="decimal" style={{ width: '7rem' }} onInput={(e) => setGegeben(e.target.value)} />
+                </div>
+                {rueckgeld !== null && (rueckgeld >= 0
+                  ? <div className="portal-vz__zeile"><span>Rückgeld</span><span className="portal-vz__rueckgeld">{eur(rueckgeld)}</span></div>
+                  : <MessageStrip design="Critical" hideCloseButton>Es fehlen noch {eur(-rueckgeld)}.</MessageStrip>)}
+              </div>
+            )}
+          </>
+        ) : <MessageStrip design="Positive" hideCloseButton>Der Gutschein deckt den ganzen Beleg.</MessageStrip>}
         <Text className="portal-muted portal-small">Nach dem Kassieren kannst du den Beleg als PDF zeigen oder per E-Mail/WhatsApp senden.</Text>
+      </div>
+    </Dialog>,
+    document.body,
+  );
+}
+
+interface Kassenbericht { id: number; datum: string; anfang: number; einnahmen: number; gezaehlt: number; abgabe: number; differenz: number; bemerkung: string | null; erfasst_von: string | null; erfasst_am: string }
+interface KasseStand { stand: { anfang: number; einnahmen: number; belege: { rgnr: string; gast: string; bar: number }[]; letzter: string | null }; berichte: Kassenbericht[] }
+
+/** Kasse zählen: Wechselgeld + Bareinnahmen = Soll; gezählt, Abgabe an den Kassenwart, Differenz mit Grund */
+function KassenberichtDialog({ stand, busy, onClose, onSichern }: { stand: KasseStand['stand']; busy: boolean; onClose: () => void; onSichern: (d: { anfang: number; gezaehlt: number; abgabe: number; bemerkung: string | null }) => void }) {
+  const [anfang, setAnfang] = useState(String(stand.anfang).replace('.', ','));
+  const [gezaehlt, setGezaehlt] = useState('');
+  const [abgabe, setAbgabe] = useState('');
+  const [bemerkung, setBemerkung] = useState('');
+  const a = betrag(anfang), g = betrag(gezaehlt), ab = abgabe ? betrag(abgabe) : 0;
+  const soll = r2((Number.isFinite(a) ? a : 0) + stand.einnahmen);
+  const diff = gezaehlt && Number.isFinite(g) ? r2(g - soll) : null;
+  const ok = Number.isFinite(a) && a >= 0 && gezaehlt !== '' && Number.isFinite(g) && g >= 0 && Number.isFinite(ab) && ab >= 0 && ab <= g && (diff === null || Math.abs(diff) < 0.01 || !!bemerkung.trim());
+  return createPortal(
+    <Dialog open stretch={istKlein()} headerText="Kasse zählen" onClose={onClose}
+            footer={<FussLeiste endContent={<><Button design="Emphasized" icon="save" disabled={busy || !ok} onClick={() => onSichern({ anfang: a, gezaehlt: g, abgabe: ab, bemerkung: bemerkung.trim() || null })}>Kassenbericht sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+      <div className="portal-vz__form" style={{ maxWidth: '26rem' }}>
+        <div className="portal-vz__feld"><Label>Wechselgeld zu Beginn</Label><Input value={anfang} inputMode="decimal" onInput={(e) => setAnfang(e.target.value)} style={{ width: '100%' }} /></div>
+        <div className="portal-vz__zeile"><span>Bar kassiert laut Belegen ({stand.belege.length})</span><span>{eur(stand.einnahmen)}</span></div>
+        <div className="portal-vz__zeile portal-vz__zeile--summe"><span>Soll in der Kasse</span><span>{eur(soll)}</span></div>
+        <div className="portal-vz__feld"><Label required>Gezählt</Label><Input value={gezaehlt} inputMode="decimal" placeholder="Bargeld in der Kasse" onInput={(e) => setGezaehlt(e.target.value)} style={{ width: '100%' }} /></div>
+        {diff !== null && (Math.abs(diff) < 0.01
+          ? <MessageStrip design="Positive" hideCloseButton>Die Kasse stimmt.</MessageStrip>
+          : <MessageStrip design="Critical" hideCloseButton>Differenz {diff > 0 ? '+' : ''}{eur(diff)} – bitte unten kurz den Grund eintragen.</MessageStrip>)}
+        <div className="portal-vz__feld"><Label>An den Kassenwart abgegeben</Label><Input value={abgabe} inputMode="decimal" placeholder="0,00" onInput={(e) => setAbgabe(e.target.value)} style={{ width: '100%' }} /></div>
+        <div className="portal-vz__feld"><Label required={diff !== null && Math.abs(diff) >= 0.01}>Bemerkung</Label><TextArea value={bemerkung} rows={2} onInput={(e) => setBemerkung(e.target.value)} /></div>
+        <Text className="portal-muted portal-small">Was nach der Abgabe in der Kasse bleibt, ist beim nächsten Zählen das Wechselgeld.</Text>
       </div>
     </Dialog>,
     document.body,
@@ -245,6 +375,7 @@ function BelegDialog({ d, busy, mail, paperless, admin, onClose, onPdf, onMail, 
             <div key={p.id} className="portal-vz__eintrag"><span>{p.anzahl} × {p.text}</span><span>{eur(p.betrag)}</span></div>
           ))}
           <div className="portal-vz__eintrag"><strong>Gesamt</strong><strong>{eur(b.betrag)}</strong></div>
+          {!!b.gutschein_betrag && <div className="portal-vz__eintrag"><span>davon mit Gutschein</span><span>{eur(b.gutschein_betrag)}</span></div>}
         </div>
         <div className="portal-vz__aktionen portal-vz__aktionen--3">
           <Button icon="pdf-attachment" onClick={onPdf}>PDF</Button>

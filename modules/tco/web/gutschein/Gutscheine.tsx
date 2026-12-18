@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BusyIndicator, Button, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -36,6 +36,7 @@ export function Gutscheine() {
   const [pdf, setPdf] = useState<{ id: number; titel: string } | null>(null);
   const [storno, setStorno] = useState<Gutschein | null>(null);
   const [konto, setKonto] = useState<string | null>(null);
+  const [theke, setTheke] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +66,7 @@ export function Gutscheine() {
              actions={d?.pflege ? <>
                <Button design="Emphasized" icon="add" onClick={() => neuOeffnen('WERT')}>Gutschein</Button>
                <Button icon="add" onClick={() => neuOeffnen('STUNDEN')}>Zehnerkarte</Button>
-               <Button design="Transparent" icon="settings" tooltip="Erlöskonto der Wertgutscheine (die Zehnerkarte hat ihres am Produkt)" onClick={() => setKonto(d.einstellung.konto ?? '')}>Erlöskonto</Button>
+               <Button design="Transparent" icon="settings" tooltip="Erlöskonto der Wertgutscheine und Einlösen an der Theke" onClick={() => { setKonto(d.einstellung.konto ?? ''); setTheke(d.einstellung.theke); }}>Einstellungen</Button>
              </> : undefined}
              header={d ? (
                <Filters>
@@ -82,7 +83,7 @@ export function Gutscheine() {
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {!d ? (error ? null : <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
         <>
-          {d.pflege && !d.einstellung.konto && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Es ist noch kein Erlöskonto für Gutscheine festgelegt – bitte über „Erlöskonto“ eintragen.</MessageStrip>}
+          {d.pflege && !d.einstellung.konto && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Es ist noch kein Erlöskonto für Gutscheine festgelegt – bitte über „Einstellungen“ eintragen.</MessageStrip>}
           <Section title="Gutscheine und Zehnerkarten" count={liste.length === d.gutscheine.length ? liste.length : `${liste.length} von ${d.gutscheine.length}`} flush>
             {liste.length === 0 ? <Empty>{d.gutscheine.length ? 'Kein Gutschein zu dieser Suche.' : 'Noch kein Gutschein ausgestellt.'}</Empty> : (
               <div className="hh-roll">
@@ -190,7 +191,7 @@ export function Gutscheine() {
                   <tbody>
                     {offen.bewegungen.map((b) => (
                       <tr key={b.rgnr}><td>{b.rgnr}</td><td className="z">{menge(offen.art, b.menge)}</td><td className="z">{eur(b.betrag)}</td>
-                        <td>{b.rg_status === '1' ? 'in Bearbeitung – ändert sich noch mit der Rechnung' : 'fest'}</td></tr>
+                        <td>{b.rg_status === 'T' ? 'an der Theke eingelöst' : b.rg_status === '1' ? 'in Bearbeitung – ändert sich noch mit der Rechnung' : 'fest'}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -201,14 +202,16 @@ export function Gutscheine() {
       )}
 
       {konto !== null && (
-        <Dialog open headerText="Erlöskonto für Gutscheine" onClose={() => setKonto(null)} style={{ width: DIALOG_BREITE.S }}
+        <Dialog open headerText="Einstellungen Gutscheine" onClose={() => setKonto(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
-                  <Button design="Emphasized" disabled={busy || !konto.trim()} onClick={() => lauf(() => api.put<{ text: string }>(`${GS}/einstellung`, { konto }), () => setKonto(null))}>Sichern</Button>
+                  <Button design="Emphasized" disabled={busy || !konto.trim()} onClick={() => lauf(() => api.put<{ text: string }>(`${GS}/einstellung`, { konto, theke }), () => setKonto(null))}>Sichern</Button>
                   <Button design="Transparent" onClick={() => setKonto(null)}>Abbrechen</Button>
                 </>} />}>
           <label className="hh-feld"><span>Konto aus dem Kontenstamm</span><Input style={{ width: '100%' }} value={konto} maxlength={20} onInput={(x) => setKonto(x.target.value)} /></label>
           <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>Der Verkauf ist die Einnahme auf diesem Konto; die Einlösung steht als Minuszeile auf demselben Konto. So wird nichts doppelt als Erlös gezählt.
             Die Zehnerkarte hat ihr Erlöskonto am Produkt (Produkte und Preise) – ist dort keines eingetragen, wird dieses übernommen.</Text>
+          <CheckBox style={{ marginTop: '0.5rem' }} checked={theke} text="Wertgutscheine auch an der Theke einlösbar" onChange={(x) => setTheke(x.target.checked)} />
+          <Text className="portal-muted portal-small" style={{ display: 'block' }}>Der Thekendienst gibt beim Kassieren eines Gastbelegs den Code ein; der Rest des Gutscheins bleibt für später. Zehnerkarten gelten nur für Hallenstunden.</Text>
         </Dialog>
       )}
       <ConfirmDialog open={!!storno} title="Gutschein stornieren" askReason confirmText="Stornieren" danger

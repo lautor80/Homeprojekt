@@ -107,9 +107,9 @@ export async function gutscheinRoutes(app: FastifyInstance) {
   /** Erlöskonten (Kontenfindung): Wertgutscheine und das Produkt der Zehnerkarte */
   app.get('/gutscheine/einstellung', lesen, async () => einstellungLesen(DB));
   app.put('/gutscheine/einstellung', pflege, async (req) => {
-    const b = z.object({ konto: z.string().trim().min(1, 'Bitte das Erlöskonto angeben.').max(20) }).parse(req.body);
-    await change(req, (tx) => einstellungSichern(tx, b.konto), { action: 'GS_EINSTELLUNG' });
-    return { text: `Erlöskonto ${b.konto} für Gutscheine gesichert.` };
+    const b = z.object({ konto: z.string().trim().min(1, 'Bitte das Erlöskonto angeben.').max(20), theke: z.boolean().optional() }).parse(req.body);
+    await change(req, (tx) => einstellungSichern(tx, b.konto, b.theke), { action: 'GS_EINSTELLUNG' });
+    return { text: `Einstellungen für Gutscheine gesichert (Erlöskonto ${b.konto}${b.theke === undefined ? '' : b.theke ? ', an der Theke einlösbar' : ', nicht an der Theke'}).` };
   });
   app.post('/gutscheine', pflege, async (req) => {
     // Zehnerkarte: Stunden (10), Preis und Erlöskonto setzt der Server aus dem Produkt – die Angaben hier zählen nur für Gutscheine

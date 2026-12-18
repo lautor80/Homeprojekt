@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 160
 apps: /tco/hallenschluessel, /tco/gutscheine
 fuer: Hallenwart, Kassenwart
-stand: 2026-12-15
+stand: 2026-12-18
 ---
 Hier verwaltest du, wer einen **Hallenschlüssel** hat – jede Ausgabe und Rückgabe mit Pfand, Quittung und Beleg –, und stellst **Gutscheine** und **Zehnerkarten** aus, die auf der Hallenrechnung verrechnet werden.
 
@@ -56,7 +56,7 @@ Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink 
 
 ## Gutscheine und Zehnerkarten
 
-Oben: **Gutschein**, **Zehnerkarte**, Einstellung **Erlöskonto** der Wertgutscheine; Suche nach Nummer, Inhaber, für, von. Kennzahlen zeigen das offene Guthaben und die offenen Stunden – das, was der Verein noch einlösen muss.
+Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgutscheine, Einlösen an der Theke); Suche nach Nummer, Inhaber, für, von. Kennzahlen zeigen das offene Guthaben und die offenen Stunden – das, was der Verein noch einlösen muss.
 
 ![Dialog „Gutschein ausstellen“: Wert, Verkaufspreis, für und von, Widmung, Gültigkeit, Erlöskonto, Zahlung und Person](bilder/gutschein-ausstellen.png)
 
@@ -172,10 +172,10 @@ Ansehen braucht *Gutscheine und Zehnerkarten ansehen*, alles andere *Gutscheine 
 - **Wer darf:** wie Ausstellen.
 - **Danach:** Der Gutschein gilt nicht mehr. Bei einer noch unbezahlten Online-Bestellung wird die Rechnung dazu ausgebucht (keine Mahnung). Sonst werden die offenen Rechnungen der Person neu verrechnet.
 
-### Erlöskonto für Gutscheine
-- **So geht es:** Zahnrad → Konto → **Sichern**.
+### Einstellungen: Erlöskonto und Theke
+- **So geht es:** **Einstellungen** → Konto, Haken **Wertgutscheine auch an der Theke einlösbar** → **Sichern**.
 - **Wer darf:** wie Ausstellen.
-- **Danach:** Neue Wertgutscheine buchen auf dieses Konto. Die Zehnerkarte hat ihr Konto am Produkt.
+- **Danach:** Neue Wertgutscheine buchen auf dieses Konto. Die Zehnerkarte hat ihr Konto am Produkt. Mit dem Haken kann der Thekendienst Wertgutscheine beim Kassieren eines Gastbelegs mit dem Code einlösen, siehe [Theke](kapitel:tco-theke); der Rest bleibt für später. Im Gutschein steht der Verbrauch dann mit „an der Theke eingelöst“. Zehnerkarten gelten nur für Hallenstunden.
 
 ## Gut zu wissen
 
@@ -189,5 +189,5 @@ Ansehen braucht *Gutscheine und Zehnerkarten ansehen*, alles andere *Gutscheine 
 | Problem | Lösung |
 | --- | --- |
 | Ein Gutschein lässt sich nicht umhängen. | Er ist schon auf einer versendeten Rechnung verrechnet. |
-| Hinweis „kein Erlöskonto“. | Über das Zahnrad das Erlöskonto für Gutscheine festlegen. |
+| Hinweis „kein Erlöskonto“. | Über **Einstellungen** das Erlöskonto für Gutscheine festlegen. |
 | Die Quittung bleibt aus. | **Quittungslink erneut senden**; nach Frist steht „Quittung überfällig“. |
