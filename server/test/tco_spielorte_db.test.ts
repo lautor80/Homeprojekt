@@ -30,6 +30,12 @@ before(async () => {
   await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
                     drop table if exists public.schema_migrations;`);
   await migrate(activeModules(), () => {});
+  // Migration 229 legt die Anlagen aller STB-Vereine an (u. a. „Anlage TC Gersheim“, Spalte verein = nuLiga-Schreibweise);
+  // die Tests unten bauen ihre Spielorte selbst auf und starten deshalb nur mit der eigenen Anlage
+  const [vereine] = await sql`select count(*)::int as n from tco.spielorte
+                               where art = 'ANLAGE' and not eigen and verein is not null and name = 'Anlage ' || verein`;
+  assert.ok(vereine.n >= 140, `Migration legt die Vereinsanlagen an (${vereine.n})`);
+  await sql`delete from tco.spielorte where not eigen`;
   app = await buildApp({ logger: false });
   await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
 });
