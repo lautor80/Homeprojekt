@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 80
 apps: /tco/rundschreiben
 fuer: Vorstand
-stand: 2026-12-15
+stand: 2026-12-18
 ---
 Mit Rundschreiben schickst du E-Mails an alle Mitglieder, an einzelne Gruppen oder an Benutzerrollen wie die Hallennutzer – direkt aus dem Portal, sofort oder zu einem Termin, und mit Protokoll, wer sie bekommen hat.
 
@@ -43,11 +43,21 @@ Klicke **Neues Rundschreiben**. Oben im Entwurf: **Sichern**, **Testmail an mich
 
 Hast du eine fertige E-Mail aus einem Newsletter-Werkzeug, nimmst du sie mit **Eigenes HTML hochladen** als ganze E-Mail; Platzhalter werden auch dort ersetzt. **Eigenes HTML entfernen** führt zurück zum Editor.
 
-### 3. Anhänge
+### 3. Veranstaltungen verlinken
+
+Lädst du zu etwas ein, verlinkst du hier die Veranstaltung aus dem Vereinskalender (bis zu 5 je Rundschreiben). Im Suchfeld Titel, Datum oder Ort tippen und die Veranstaltung wählen. Die Pfeile ändern die Reihenfolge, das X nimmt sie wieder heraus, **im Kalender ansehen** öffnet sie zur Kontrolle.
+
+In der E-Mail stehen die Veranstaltungen unter dem Text, je mit Titel, Termin, Ort und dem Knopf **Im Vereinskalender ansehen** (mit An-/Abmeldung: **Im Vereinskalender ansehen und anmelden**). Der Knopf führt das Mitglied direkt zur Veranstaltung im Portal; wer nicht angemeldet ist, kommt nach der Anmeldung genau dorthin und kann sich gleich an- oder abmelden.
+
+- Termin und Ort liest das Portal beim Senden frisch aus dem Kalender. Wird die Veranstaltung verschoben, stimmt die E-Mail trotzdem.
+- **nur für …**: Die Veranstaltung gilt nur für bestimmte Gruppen. Andere Empfänger sehen sie im Kalender nicht; wähle dann passende Empfänger.
+- **abgesagt**: Die E-Mail zeigt sie als abgesagt, ohne Knopf.
+
+### 4. Anhänge
 
 **Datei anhängen**: PDF oder Bilder, zusammen höchstens 5 MB. Ein Bild kannst du mit dem Bildsymbol auch in den Text setzen statt anhängen; das X entfernt einen Anhang.
 
-### 4. Empfänger prüfen und senden
+### 5. Empfänger prüfen und senden
 
 1. Klicke **Empfänger prüfen**. Die Zahlen zeigen, wie viele Personen erreicht werden, wie viele E-Mails hinausgehen und wer keine gültige Adresse hat.
 2. Die Liste zeigt **Empfänger**, **E-Mail-Adresse**, **Anrede** und **Hinweis** (z. B. unzustellbar, gemeinsame Adresse). **Vorschau** zeigt die fertige E-Mail für diese Person; darunter eine Vorschau für ein Beispiel.
@@ -78,6 +88,8 @@ Kopf: Betreff, Nummer, wer gesendet hat. Knöpfe:
 | **In Paperless ablegen** | archiviert das Rundschreiben |
 | **Kopieren** | als Vorlage für ein neues Rundschreiben |
 
+Hatte das Rundschreiben Veranstaltungen verlinkt, stehen sie unter **Verlinkte Veranstaltungen**.
+
 Das **Versandprotokoll** zeigt je Empfänger **E-Mail-Adresse**, **Status** (offen, wird gesendet, gesendet, Fehler, ohne E-Mail-Adresse), **Grund**, **Gesendet** und **Versuche**; filtern nach Alle, Gesendet, Fehler, Ohne E-Mail-Adresse, Offen. Darunter die **Nachricht** mit Anhängen.
 
 ## Funktionen im Einzelnen
@@ -105,6 +117,11 @@ Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen
 - **So geht es:** **Eigenes HTML hochladen** und die fertige E-Mail (HTML-Datei) wählen; **Eigenes HTML entfernen** führt zurück zum Editor.
 - **Wer darf:** Recht *Rundschreiben verfassen*.
 - **Danach:** Das HTML wird als ganze E-Mail verwendet, Platzhalter darin werden ersetzt. Ein HTML ohne sichtbaren Inhalt lehnt das Portal ab.
+
+### Veranstaltung verlinken, verschieben und entfernen
+- **So geht es:** Im Abschnitt **3. Veranstaltungen verlinken** die Veranstaltung suchen und wählen; mit den Pfeilen nach oben oder unten schieben, mit dem X entfernen. Dann **Sichern**.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Die E-Mail zeigt die Veranstaltungen in dieser Reihenfolge unter dem Text, je mit Knopf in den Vereinskalender. Vorschau und Testmail zeigen das schon vor dem Senden. Wählbar sind Veranstaltungen ab heute, höchstens 5. Ohne eingerichtete Portal-Adresse erscheinen sie ohne Knopf.
 
 ### Datei anhängen und Anhang entfernen
 - **So geht es:** **Datei anhängen** (PDF, JPG, PNG); das X am Anhang entfernt ihn.
@@ -134,7 +151,7 @@ Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen
 ### Kopieren
 - **So geht es:** **Kopieren** im Entwurf oder beim gesendeten Rundschreiben.
 - **Wer darf:** Recht *Rundschreiben verfassen*.
-- **Danach:** Ein neuer Entwurf mit Betreff, Text, Antwortadresse, Empfängerauswahl und Anhängen entsteht. Das Original bleibt unverändert.
+- **Danach:** Ein neuer Entwurf mit Betreff, Text, Antwortadresse, Empfängerauswahl, verlinkten Veranstaltungen und Anhängen entsteht. Das Original bleibt unverändert.
 
 ### Entwurf löschen
 - **So geht es:** **Entwurf löschen** und bestätigen.
@@ -183,5 +200,7 @@ Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen
 | Problem | Lösung |
 | --- | --- |
 | Ein Mitglied fehlt in der Empfängerliste. | Es hat keine E-Mail-Adresse oder sie ist als unzustellbar vermerkt. |
+| Der Knopf zur Veranstaltung fehlt in der E-Mail. | Die Veranstaltung ist abgesagt, oder die Portal-Adresse ist nicht eingerichtet (Administration → Einstellungen). |
+| Ein Mitglied sieht die verlinkte Veranstaltung nicht. | Sie gilt nur für bestimmte Gruppen, und das Mitglied gehört nicht dazu. |
 | **Senden** ist grau. | Betreff oder Text fehlen, es gibt keine Empfänger, der Mailversand ist nicht eingerichtet oder dir fehlt das Recht. |
 | Der Versand meldet Fehler. | Sieh im E-Mail-Protokoll nach. Meist ist der Mailversand in den Schnittstellen nicht eingerichtet, siehe [Technik: Einstellungen und Schnittstellen](kapitel:tco-anhang-technik). |

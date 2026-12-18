@@ -14,7 +14,9 @@ import {
 import { rundschreibenAblegen, rundschreibenPdf } from './pdf.js';
 import { mailInhalt, mailTeileLesen } from './versand.js';
 import { HTML_MAX, htmlBereinigen, htmlEinsetzen, htmlText } from './eigenes-html.js';
-import { rundschreibenHtml } from './html.js';
+import { rundschreibenHtml, veranstaltungenAnhaengen } from './html.js';
+import { idsAus, kartenLesen, VERANSTALTUNGEN_MAX, waehlbarLesen } from './veranstaltungen.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
 
 /**
  * App „Rundschreiben“: E-Mails an alle Mitglieder, an Mitgliedergruppen und/oder an die Benutzer gewählter Rollen
@@ -51,6 +53,8 @@ const entwurfSchema = z.object({
     alle: z.boolean(), gruppen: z.array(z.number().int().positive()).max(200), alter: z.enum(ALTER), arten: z.array(z.string().max(20)).max(50),
     dazu: z.array(adrnr).max(2000), ohne: z.array(adrnr).max(2000), rollen: z.array(z.string().trim().min(1).max(60)).max(50).default([]),
   }),
+  /** verlinkte Veranstaltungen aus dem Vereinskalender (Reihenfolge wie in der Mail); fehlt das Feld, bleibt die Auswahl */
+  veranstaltungen: z.array(z.number().int().positive()).max(VERANSTALTUNGEN_MAX, `Höchstens ${VERANSTALTUNGEN_MAX} Veranstaltungen je Rundschreiben.`).optional(),
 });
 
 /** angemeldet und mindestens eine der Berechtigungen */
@@ -71,10 +75,11 @@ async function kopfLesen(db: Db, id: number) {
   const [k] = await db`
     select id, betreff, text, html, antwort_an, auswahl, status, hinweis, kopie_von, erstellt_am::text as erstellt_am, erstellt_von,
            geaendert_am::text as geaendert_am, geaendert_von, gesendet_am::text as gesendet_am, gesendet_von, absender,
-           fertig_am::text as fertig_am, paperless_id, paperless_am::text as paperless_am, geplant_am::text as geplant_am, geplant_von, termin_aus
+           fertig_am::text as fertig_am, paperless_id, paperless_am::text as paperless_am, geplant_am::text as geplant_am, geplant_von, termin_aus,
+           veranstaltungen
       from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
-  return { ...k, id: Number(k.id), auswahl: auswahlAus(k.auswahl) } as Record<string, unknown> & { id: number; status: string; betreff: string; text: string; html: string | null; antwort_an: string | null; auswahl: Auswahl };
+  return { ...k, id: Number(k.id), auswahl: auswahlAus(k.auswahl), veranstaltungen: idsAus(k.veranstaltungen) } as Record<string, unknown> & { id: number; status: string; betreff: string; text: string; html: string | null; antwort_an: string | null; auswahl: Auswahl; veranstaltungen: number[] };
 }
 async function entwurfLesen(db: Db, id: number) {
   const k = await kopfLesen(db, id);
@@ -110,7 +115,11 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
   /** Was sich im Entwurf wählen lässt: Gruppenbaum, Beitragsarten, Personen zum Hinzufügen/Ausschließen, Platzhalter */
   app.get('/rundschreiben/auswahl', pflegen, async () => {
     const gruppen = (await gruppenLesen(DB)).filter((g) => g.aktiv).map((g) => ({ id: g.id, name: g.name, pfad: g.pfad, ebene: g.ebene, gesamt: g.gesamt }));
-    return { gruppen, ...(await auswahlWerte(DB)), platzhalter: PLATZHALTER, anhang_max: ANHANG_MAX, anhang_anzahl: ANHANG_ANZAHL };
+    return {
+      gruppen, ...(await auswahlWerte(DB)), platzhalter: PLATZHALTER, anhang_max: ANHANG_MAX, anhang_anzahl: ANHANG_ANZAHL,
+      // Veranstaltungen zum Verlinken; ohne Portal-Adresse gibt es keinen Link (nur die Angaben)
+      veranstaltungen: await waehlbarLesen(DB), veranstaltungen_max: VERANSTALTUNGEN_MAX, portal: !!(await portalUrl()),
+    };
   });
 
   app.post('/rundschreiben', pflegen, async (req) => {
@@ -132,6 +141,7 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     return {
       ...k, anhaenge: await anhaengeLesen(DB, id), zaehler: (await zaehlerLesen(DB, [id])).get(id) ?? ZAEHLER_LEER,
       termine: await termineLesen(DB, id), termin_kopien: gesendet.map((g) => ({ ...g, id: Number(g.id) })),
+      veranstaltung_karten: await kartenLesen(DB, k.veranstaltungen, await portalUrl()),
     };
   });
 
@@ -142,6 +152,7 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
       await tx`select id from tco.rundschreiben where id = ${id} for update`;
       await entwurfLesen(tx, id);
       await tx`update tco.rundschreiben set betreff = ${d.betreff}, text = ${d.text}, antwort_an = ${d.antwort_an}, auswahl = ${tx.json(auswahlAus(d.auswahl) as never)},
+                      veranstaltungen = ${d.veranstaltungen ? idsAus(d.veranstaltungen) : tx`veranstaltungen`}::int[],
                       geaendert_am = now(), geaendert_von = ${benutzer(req)} where id = ${id}`;
     });
     return { ok: true };
@@ -249,8 +260,8 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const bsp = erg.empfaenger.find((e) => e.email.toLowerCase() === (fuer ?? '').toLowerCase()) ?? erg.empfaenger[0] ?? null;
     // Vorschau der fertigen Mail: Bilder über den relativen Pfad, damit sie auch ohne eingerichtete Portal-Adresse erscheinen
     const teile = await mailTeileLesen(DB, id, k.html ? '' : k.text);
-    const vorschau = (betreff: string, text: string) => (k.html ? htmlEinsetzen(k.html, bsp!, v.name) : vorschauLayout(betreff, text));
-    const vorschauLayout = (betreff: string, text: string) => rundschreibenHtml(betreff, text, { verein: v.name, portal: teile.portal, bilder: teile.bilder, relativ: true });
+    const vorschau = (betreff: string, text: string) => (k.html ? veranstaltungenAnhaengen(htmlEinsetzen(k.html, bsp!, v.name), teile.veranstaltungen) : vorschauLayout(betreff, text));
+    const vorschauLayout = (betreff: string, text: string) => rundschreibenHtml(betreff, text, { verein: v.name, portal: teile.portal, bilder: teile.bilder, relativ: true, veranstaltungen: teile.veranstaltungen });
     const ohnePortal = !teile.portal && teile.bilder.size > 0;
     return {
       empfaenger: erg.empfaenger.map((e) => ({ email: e.email, namen: e.namen, anrede: e.anrede, personen: e.adrnrs.length + e.benutzer.length, rolle: e.adrnrs.length === 0, weg: e.weg, weg_text: WEG_TEXT[e.weg], unzustellbar: gesperrt(e.email) })),

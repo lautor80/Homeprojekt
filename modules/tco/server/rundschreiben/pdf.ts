@@ -9,6 +9,8 @@ import { formatiertDrucken } from '../pdf/formatiert.js';
 import { bildMasse } from '../praesentation/pptx.js';
 import { BILD_ANTEIL, bildIds, bildTeile } from '../vorstand/format.js';
 import { htmlText } from './eigenes-html.js';
+import { idsAus, kartenLesen, type Karte } from './veranstaltungen.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
 import { nichtErreichtLesen, zaehlerLesen, ZAEHLER_LEER, type NichtErreicht, type Zaehler } from './versand.js';
 
 /**
@@ -88,7 +90,7 @@ class Druck {
   }
 }
 
-export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: string[], zeilen: Zeile[], nicht: NichtErreicht[], bilder = new Map<number, Buffer>()): Promise<Buffer> {
+export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: string[], zeilen: Zeile[], nicht: NichtErreicht[], bilder = new Map<number, Buffer>(), karten: Karte[] = []): Promise<Buffer> {
   const d = new Druck(v, rundschreibenTitel(k));
   d.p.rect(0, 0, 210, 46, { fill: C.orange });
   d.p.text(LEFT, 31, 'Rundschreiben', { size: 24, color: 'FFFFFF' });
@@ -111,6 +113,18 @@ export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: s
   d.feld('Anhänge', anhaenge.length ? anhaenge.join(', ') : 'keine');
   d.y += 2;
   d.text(k.text, bilder);
+
+  if (karten.length) {
+    d.abschnitt(`Verlinkte Veranstaltungen (${karten.length})`);
+    for (const e of karten) {
+      d.platz(11);
+      d.txt(LEFT + 2, kuerzen(d.p, `${e.abgesagt ? 'Abgesagt: ' : ''}${e.titel}`, 8, 170), { bold: true });
+      d.y += 4.2;
+      d.txt(LEFT + 2, kuerzen(d.p, [e.termin, e.ort].filter(Boolean).join(' · '), 8, 120), { color: C.grau });
+      if (e.link) d.txt(RIGHT, kuerzen(d.p, e.link, 7, 55), { color: C.grau, size: 7, align: 'R' });
+      d.y += 5.6;
+    }
+  }
 
   if (nicht.length) {
     d.abschnitt(`Nicht per E-Mail erreicht (${nicht.length}) – für Brief oder Aushang`);
@@ -139,7 +153,7 @@ export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: s
 
 /** Ausdruck eines Rundschreibens aus der Datenbank */
 export async function rundschreibenPdf(db: Db, id: number): Promise<{ pdf: Buffer; titel: string; kopf: Kopf; zaehler: Zaehler }> {
-  const [k] = await db`select id, betreff, text, html, antwort_an, status, gesendet_am::text as gesendet_am, gesendet_von, absender, fertig_am::text as fertig_am
+  const [k] = await db`select id, betreff, text, html, antwort_an, status, veranstaltungen, gesendet_am::text as gesendet_am, gesendet_von, absender, fertig_am::text as fertig_am
                          from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   // eigenes HTML: im Ausdruck dessen Text (ohne Gestaltung)
@@ -152,7 +166,8 @@ export async function rundschreibenPdf(db: Db, id: number): Promise<{ pdf: Buffe
   const anhaenge = alle.filter((a) => !bilder.has(Number(a.id))).map((a) => a.dateiname as string);
   const zeilen = await db`select namen, email, status, fehler, gesendet_am::text as gesendet_am from tco.rundschreiben_empfaenger
                            where rundschreiben_id = ${id} and status <> 'OHNE_MAIL' order by lower(namen), id`;
-  const pdf = await rundschreibenDrucken(await vereinLesen(db), kopf, zaehler, anhaenge, zeilen as unknown as Zeile[], await nichtErreichtLesen(db, id), bilder);
+  const pdf = await rundschreibenDrucken(await vereinLesen(db), kopf, zaehler, anhaenge, zeilen as unknown as Zeile[], await nichtErreichtLesen(db, id), bilder,
+    await kartenLesen(db, idsAus(k.veranstaltungen), await portalUrl()));
   return { pdf, titel: rundschreibenTitel(kopf), kopf, zaehler };
 }
 

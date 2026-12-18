@@ -487,6 +487,71 @@ test('Eigenes HTML: bereinigt gespeichert, ist die ganze Mail, Platzhalter maski
   mails.length = 0;
 });
 
+test('Veranstaltungen verlinken: Karten mit Link in den Vereinskalender, frisch gelesen, abgesagt ohne Knopf, Kopie, höchstens 5', async () => {
+  const [e1] = await sql`insert into tco.kal_events (titel, ort, beginn, anmeldung) values ('Saisoneröffnung <2027>', 'Clubhaus', now() + interval '20 days', true) returning id`;
+  const [e2] = await sql`insert into tco.kal_events (titel, beginn, anmeldung) values ('Arbeitseinsatz Plätze', now() + interval '30 days', false) returning id`;
+  const [weg] = await sql`insert into tco.kal_events (titel, beginn) values ('Wird gelöscht', now() + interval '40 days') returning id`;
+  const ids = [Number(e1.id), Number(e2.id), Number(weg.id)];
+  let r = await admin('POST', R);
+  const id = r.body.id as number;
+  // wählbar: kommende Veranstaltungen
+  r = await admin('GET', `${R}/auswahl`);
+  assert.ok(r.body.veranstaltungen.some((x: { id: number }) => x.id === ids[0]));
+  assert.equal(r.body.veranstaltungen_max, 5);
+  // höchstens 5
+  assert.equal((await admin('PUT', `${R}/${id}`, { betreff: 'Saison', text: '{Anrede},\n\nbald geht es los.', antwort_an: null, auswahl: { ...ALLE, alle: false, gruppen: [gSpiel] }, veranstaltungen: [1, 2, 3, 4, 5, 6] })).status, 400);
+  assert.equal((await admin('PUT', `${R}/${id}`, { betreff: 'Saison', text: '{Anrede},\n\nbald geht es los.', antwort_an: null, auswahl: { ...ALLE, alle: false, gruppen: [gSpiel] }, veranstaltungen: [ids[1], ids[0], ids[2]] })).status, 200);
+  // ohne das Feld bleibt die Verlinkung
+  assert.equal((await admin('PUT', `${R}/${id}`, { betreff: 'Saison', text: '{Anrede},\n\nbald geht es los.', antwort_an: null, auswahl: { ...ALLE, alle: false, gruppen: [gSpiel] } })).status, 200);
+  await sql`delete from tco.kal_events where id = ${ids[2]}`;
+  r = await admin('GET', `${R}/${id}`);
+  assert.deepEqual(r.body.veranstaltungen, [ids[1], ids[0], ids[2]]);
+  assert.deepEqual(r.body.veranstaltung_karten.map((k: { id: number }) => k.id), [ids[1], ids[0]], 'gelöschte fällt still heraus, Reihenfolge bleibt');
+
+  // Mail: Karten unter dem Text, Link direkt zur Veranstaltung, Titel maskiert
+  assert.equal((await admin('PUT', '/api/settings', { 'portal.url': 'https://portal.tc-test.example' })).status, 200);
+  mails.length = 0;
+  r = await admin('POST', `${R}/${id}/test`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  let html = mails[0].text;
+  assert.ok(html.includes('Veranstaltungen im Vereinskalender'));
+  assert.ok(html.includes('Saisoneröffnung &lt;2027&gt;'));
+  assert.ok(html.includes(`href="https://portal.tc-test.example/tco/kalender?veranstaltung=${ids[0]}"`));
+  assert.ok(html.includes('Im Vereinskalender ansehen und anmelden'), 'mit Anmeldung');
+  assert.ok(html.indexOf('Arbeitseinsatz Plätze') < html.indexOf('Saisoneröffnung'), 'Reihenfolge wie gewählt');
+  assert.ok(html.indexOf('bald geht es los') < html.indexOf('Veranstaltungen im Vereinskalender'), 'unter dem Text');
+
+  // frisch gelesen: verschoben und abgesagt
+  await sql`update tco.kal_events set abgesagt = true where id = ${ids[0]}`;
+  mails.length = 0;
+  await admin('POST', `${R}/${id}/test`);
+  html = mails[0].text;
+  assert.ok(html.includes('Abgesagt: </span>Saisoneröffnung'));
+  assert.ok(!html.includes(`veranstaltung=${ids[0]}`), 'abgesagt ohne Knopf');
+  assert.ok(html.includes(`veranstaltung=${ids[1]}`));
+
+  // Vorschau und Ausdruck
+  const v = await vorschau(id);
+  assert.ok(v.beispiel!.html.includes('Arbeitseinsatz Plätze'));
+  assert.equal((await admin('GET', `${R}/${id}/pdf`)).status, 200);
+
+  // Kopie übernimmt die Verlinkung
+  r = await admin('POST', `${R}/${id}/kopieren`);
+  assert.deepEqual((await admin('GET', `${R}/${r.body.id}`)).body.veranstaltungen, [ids[1], ids[0], ids[2]]);
+  await admin('DELETE', `${R}/${r.body.id}`);
+
+  // eigenes HTML: Block vor </body>
+  await admin('PUT', `${R}/${id}/html`, { html: '<!doctype html><html><body><p>{Anrede}</p></body></html>' });
+  mails.length = 0;
+  await admin('POST', `${R}/${id}/test`);
+  assert.match(mails[0].text, /<p>Hallo [^<]+<\/p><table[\s\S]*Arbeitseinsatz Plätze[\s\S]*<\/table><\/body><\/html>$/);
+
+  await admin('DELETE', `${R}/${id}`);
+  await sql`delete from tco.kal_events where id = any(${ids}::int[])`;
+  assert.equal((await admin('PUT', '/api/settings', { 'portal.url': '' })).status, 200);
+  mails.length = 0;
+});
+
 test('Sendedatum: planen (nur mit Senderecht, nicht in der Vergangenheit), aufheben, Job sendet zum Zeitpunkt', async () => {
   let r = await admin('POST', R);
   const id = r.body.id as number;
