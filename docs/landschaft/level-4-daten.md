@@ -129,6 +129,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.soll_forderungen` |  | ● |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.soll_kopf` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.soll_pos` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
+| `tco.spielorte` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.trentgelt` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | `tco.upload_folge` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |
 | `tco.verein` |  |  | ● |  | ● |  | ● | ● | ● |  |  |  |  | ● |
