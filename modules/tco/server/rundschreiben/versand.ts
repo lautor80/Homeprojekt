@@ -22,7 +22,8 @@ import { mailSenden, type MailAnhang } from '../kommunikation.js';
 import { adressenLesen, auswahlAus, benutzerAdressenLesen, einsetzen, empfaengerLesen, type Empfaenger } from './empfaenger.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { bildIds, bildIdsErsetzen } from '../vorstand/format.js';
-import { rundschreibenHtml, type Bild } from './html.js';
+import { rundschreibenHtml, veranstaltungenAnhaengen, type Bild } from './html.js';
+import { idsAus, kartenLesen, type Karte } from './veranstaltungen.js';
 import { htmlEinsetzen } from './eigenes-html.js';
 
 // ---------------------------------------------------------------- Inhalt der Mail
@@ -31,7 +32,7 @@ import { htmlEinsetzen } from './eigenes-html.js';
  * ihrer Stelle (verlinkt über die Portal-Adresse) und gehen nicht zusätzlich als Anhang mit. Ist keine Portal-Adresse
  * eingerichtet, kann der Mailclient sie nicht laden – dann gehen sie doch als Anhang mit.
  */
-export interface MailTeile { anhaenge: MailAnhang[]; bilder: Map<number, Bild>; portal: string | null }
+export interface MailTeile { anhaenge: MailAnhang[]; bilder: Map<number, Bild>; portal: string | null; veranstaltungen: Karte[] }
 export async function mailTeileLesen(db: Db, id: number, text: string): Promise<MailTeile> {
   const imText = new Set(bildIds(text));
   const portal = await portalUrl();
@@ -43,17 +44,21 @@ export async function mailTeileLesen(db: Db, id: number, text: string): Promise<
     if (bild) bilder.set(Number(a.id), { schluessel: a.schluessel as string, dateiname: a.dateiname as string });
     if (!bild || !portal) anhaenge.push({ dateiname: a.dateiname as string, mime: a.mime as string, inhalt: Buffer.from(a.inhalt as Uint8Array), objekt: `RS-${id}` });
   }
-  return { anhaenge, bilder, portal };
+  // verlinkte Veranstaltungen frisch aus dem Kalender (Termin verschoben → die Mail stimmt trotzdem)
+  const [rs] = await db`select veranstaltungen from tco.rundschreiben where id = ${id}`;
+  const veranstaltungen = await kartenLesen(db, idsAus(rs?.veranstaltungen), portal);
+  return { anhaenge, bilder, portal, veranstaltungen };
 }
 /** HTML-Mail für einen Empfänger (Platzhalter eingesetzt) */
 export const mailHtml = (betreff: string, text: string, t: MailTeile, verein: string) =>
-  rundschreibenHtml(betreff, text, { verein, portal: t.portal, bilder: t.bilder });
+  rundschreibenHtml(betreff, text, { verein, portal: t.portal, bilder: t.bilder, veranstaltungen: t.veranstaltungen });
 /**
  * Inhalt der Mail für einen Empfänger: eigenes HTML (nur Platzhalter ersetzt) oder der Editor-Text im Vereinslayout.
- * Beim eigenen HTML gibt es keine Bilder im Text – alle Anhänge gehen als Anhang mit (mailTeileLesen mit leerem Text).
+ * Beim eigenen HTML gibt es keine Bilder im Text – alle Anhänge gehen als Anhang mit (mailTeileLesen mit leerem Text);
+ * verlinkte Veranstaltungen kommen als eigener Block vor das Ende des HTML.
  */
 export function mailInhalt(rs: { betreff: string; text: string; html: string | null }, werte: Pick<Empfaenger, 'anrede' | 'vorname' | 'nachname'>, t: MailTeile, verein: string, betreff = einsetzen(rs.betreff, werte, verein)): string {
-  return rs.html ? htmlEinsetzen(rs.html, werte, verein) : mailHtml(betreff, einsetzen(rs.text, werte, verein), t, verein);
+  return rs.html ? veranstaltungenAnhaengen(htmlEinsetzen(rs.html, werte, verein), t.veranstaltungen) : mailHtml(betreff, einsetzen(rs.text, werte, verein), t, verein);
 }
 
 export const F_VERSAND = 'tco.rundschreiben.versand';
@@ -222,16 +227,17 @@ async function naechsterTerminSetzen(tx: Db, id: number): Promise<void> {
 }
 
 /**
- * Rundschreiben als Entwurf kopieren: Betreff, Text bzw. eigenes HTML, Antwortadresse, Empfängerauswahl und Anhänge.
+ * Rundschreiben als Entwurf kopieren: Betreff, Text bzw. eigenes HTML, Antwortadresse, Empfängerauswahl, verlinkte
+ * Veranstaltungen und Anhänge.
  * Bilder im Text verweisen danach auf die kopierten Anhänge (neue Id, neuer Schlüssel).
  * `terminAus`: Kopie für einen Sendetermin dieses Entwurfs (sonst eine von Hand angelegte Vorlage, kopie_von).
  */
 export async function rundschreibenKopieren(tx: Db, id: number, wer: string, o: { terminAus?: boolean } = {}): Promise<number> {
-  const [k] = await tx`select betreff, text, html, antwort_an, auswahl from tco.rundschreiben where id = ${id}`;
+  const [k] = await tx`select betreff, text, html, antwort_an, auswahl, veranstaltungen from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
-  const [r] = await tx`insert into tco.rundschreiben (betreff, text, html, antwort_an, auswahl, kopie_von, termin_aus, erstellt_von, geaendert_von)
+  const [r] = await tx`insert into tco.rundschreiben (betreff, text, html, antwort_an, auswahl, veranstaltungen, kopie_von, termin_aus, erstellt_von, geaendert_von)
                        values (${k.betreff as string}, ${k.text as string}, ${(k.html as string | null) ?? null}, ${(k.antwort_an as string | null) ?? null},
-                               ${tx.json(auswahlAus(k.auswahl) as never)}, ${o.terminAus ? null : id}, ${o.terminAus ? id : null}, ${wer}, ${wer}) returning id`;
+                               ${tx.json(auswahlAus(k.auswahl) as never)}, ${idsAus(k.veranstaltungen)}::int[], ${o.terminAus ? null : id}, ${o.terminAus ? id : null}, ${wer}, ${wer}) returning id`;
   const neueIds = new Map<number, number>();
   for (const a of await tx`select id from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`) {
     const [n] = await tx`insert into tco.rundschreiben_anhaenge (rundschreiben_id, dateiname, mime, groesse, inhalt)

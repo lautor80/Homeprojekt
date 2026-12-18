@@ -23,6 +23,7 @@ import { FormatEditor, FormatText, type EditorSteuerung } from '../vorstand/Form
 import { fotoVerkleinern } from '../instandhaltung/foto';
 import { bildEntfernen, bildIds } from '../../server/vorstand/format';
 import { EmpfaengerAuswahl, type Auswahl, type AuswahlWerte } from './EmpfaengerAuswahl';
+import { VeranstaltungenAuswahl, type Karte } from './VeranstaltungenAuswahl';
 import '../vorstand/vorstand.css';
 
 /**
@@ -51,9 +52,14 @@ interface Kopf {
   termin_kopien?: { id: number; status: Status; gesendet_am: string | null; gesendet_von: string | null }[];
   /** gesendet von einem Termin dieses Rundschreibens */
   termin_aus?: number | null;
+  /** verlinkte Veranstaltungen aus dem Vereinskalender (Ids in Mail-Reihenfolge) und ihre Angaben */
+  veranstaltungen?: number[]; veranstaltung_karten?: Karte[];
 }
 interface Termin { id: number; zeitpunkt: string; geplant_von: string | null }
-interface Werte extends AuswahlWerte { platzhalter: Record<string, string>; anhang_max: number; anhang_anzahl: number }
+interface Werte extends AuswahlWerte {
+  platzhalter: Record<string, string>; anhang_max: number; anhang_anzahl: number;
+  veranstaltungen?: Karte[]; veranstaltungen_max?: number; portal?: boolean;
+}
 interface Pruefung {
   empfaenger: { email: string; namen: string; anrede: string; personen: number; rolle: boolean; weg: string; weg_text: string; unzustellbar: string | null }[];
   ohne_mail: { adrnr: string; name: string; grund: string }[];
@@ -174,7 +180,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
     if (!k) return false;
     if (!edit || !geaendert) return true;
     try {
-      await api.put(`${RS}/${id}`, { betreff: k.betreff, text: k.text, antwort_an: k.antwort_an, auswahl: k.auswahl });
+      await api.put(`${RS}/${id}`, { betreff: k.betreff, text: k.text, antwort_an: k.antwort_an, auswahl: k.auswahl, veranstaltungen: k.veranstaltungen ?? [] });
       setGeaendert(false);
       onGeaendert();
       if (!still) toast('Entwurf gesichert');
@@ -362,7 +368,12 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
         )}
       </Section>
 
-      <Section title="3. Anhänge" count={k.anhaenge.length}
+      <Section title="3. Veranstaltungen verlinken" count={(k.veranstaltungen ?? []).length}>
+        <VeranstaltungenAuswahl ids={k.veranstaltungen ?? []} karten={k.veranstaltung_karten ?? []} waehlbar={w?.veranstaltungen ?? null}
+                                max={w?.veranstaltungen_max ?? 5} portal={w?.portal ?? true} edit={edit} onChange={(ids) => setze({ veranstaltungen: ids })} />
+      </Section>
+
+      <Section title="4. Anhänge" count={k.anhaenge.length}
                actions={edit ? <Button icon="attachment" disabled={busy} onClick={() => datei.current?.click()}>Datei anhängen</Button> : undefined}>
         <input ref={datei} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style={{ display: 'none' }} onChange={(e) => hochladen(e.target.files)} />
         {k.anhaenge.length === 0 ? <Empty>Keine Anhänge</Empty> : k.anhaenge.map((a) => (
@@ -381,7 +392,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
         </Text>
       </Section>
 
-      <Section title="4. Empfänger prüfen und senden"
+      <Section title="5. Empfänger prüfen und senden"
                actions={<Button icon="group" disabled={busy} onClick={() => pruefen()}>{p ? 'Neu prüfen' : 'Empfänger prüfen'}</Button>}>
         {!p && <Empty>Vor dem Senden die Empfängerliste prüfen: Anzahl, Personen ohne E-Mail-Adresse, gemeinsame Adressen und die Vorschau mit echten Werten.</Empty>}
         {p && (
@@ -584,6 +595,12 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
           <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.25rem' }}>
             Die Seite kann geschlossen werden – der Versand läuft weiter, auch nach einem Neustart des Portals.
           </Text>
+        </Section>
+      )}
+
+      {(k.veranstaltung_karten ?? []).length > 0 && (
+        <Section title="Verlinkte Veranstaltungen" count={(k.veranstaltung_karten ?? []).length}>
+          <VeranstaltungenAuswahl ids={k.veranstaltungen ?? []} karten={k.veranstaltung_karten ?? []} waehlbar={null} max={5} portal edit={false} onChange={() => undefined} />
         </Section>
       )}
 

@@ -9,6 +9,7 @@
  */
 import { BILD_ANTEIL, bildTeile, EDITOR_FARBE, EDITOR_MARKIERT, listenBaum, textLesen, type BildMarke, type Liste, type Stueck } from '../vorstand/format.js';
 import { bildUrl, esc, ORANGE } from '../jubilaeen/grusskarte.js';
+import type { Karte } from './veranstaltungen.js';
 
 /** Breite der Textspalte in Pixeln (600 breite Mail, 32 px Rand je Seite) */
 const BREITE = 536;
@@ -26,6 +27,8 @@ export interface MailOpts {
   bilder: Map<number, Bild>;
   /** Vorschau im Portal: Bilder über den relativen Pfad (auch ohne eingerichtete Portal-Adresse) */
   relativ?: boolean;
+  /** verlinkte Veranstaltungen aus dem Vereinskalender – erscheinen unter dem Text */
+  veranstaltungen?: Karte[];
 }
 
 const bildQuelle = (o: MailOpts, b: Bild) => `${o.relativ ? '' : (o.portal ?? '').replace(/\/+$/, '')}${BILD_PFAD}/${b.schluessel}`;
@@ -86,6 +89,48 @@ export function inhaltHtml(text: string, o: MailOpts): string {
   return bildTeile(text).map((t) => (t.art === 'bild' ? bildHtml(o, t.bild) : textHtml(t.text))).join('\n');
 }
 
+/** Knopf als Tabelle – sieht so auch in Outlook wie ein Knopf aus */
+const knopf = (href: string, text: string) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:10px 0 0"><tr><td style="background:${ORANGE};border-radius:4px">`
+  + `<a href="${esc(href)}" target="_blank" style="display:inline-block;padding:9px 18px;font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif">${esc(text)}</a>`
+  + '</td></tr></table>';
+
+/**
+ * Verlinkte Veranstaltungen: je Veranstaltung eine Karte mit Titel, Termin, Ort und dem Knopf in den Vereinskalender.
+ * Ohne Portal-Adresse gibt es keinen Link – dann stehen nur die Angaben da. Leer, wenn keine verlinkt ist.
+ */
+export function veranstaltungenHtml(karten: Karte[]): string {
+  if (!karten.length) return '';
+  const kopf = `<p style="margin:8px 0 10px;font-size:16px;font-weight:bold;color:${TEXT}">${karten.length === 1 ? 'Veranstaltung' : 'Veranstaltungen'} im Vereinskalender</p>`;
+  const karte = (k: Karte) => {
+    const zeilen = [
+      `<div style="font-size:15px;font-weight:bold;color:${TEXT}">${k.abgesagt ? '<span style="color:#bb0000">Abgesagt: </span>' : ''}${esc(k.titel)}</div>`,
+      `<div style="font-size:14px;color:${TEXT};margin-top:2px">${esc(k.termin)}</div>`,
+      k.ort ? `<div style="font-size:14px;color:#6a6d70;margin-top:2px">${esc(k.ort)}</div>` : '',
+      k.link && !k.abgesagt ? knopf(k.link, k.anmeldung && !k.vorbei ? 'Im Vereinskalender ansehen und anmelden' : 'Im Vereinskalender ansehen') : '',
+    ].join('');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 10px"><tr>`
+      + `<td style="border-left:4px solid ${ORANGE};background:#fbf3ec;padding:12px 16px;font-family:Arial,Helvetica,sans-serif">${zeilen}</td></tr></table>`;
+  };
+  const hinweis = karten.some((k) => k.link && !k.abgesagt)
+    ? '<p style="margin:4px 0 14px;font-size:12px;line-height:1.5;color:#6a6d70">Der Knopf öffnet die Veranstaltung im Vereinsportal – falls nötig, meldest du dich zuerst an.</p>' : '';
+  return `${kopf}${karten.map(karte).join('')}${hinweis}`;
+}
+
+/**
+ * Veranstaltungen in eigenes HTML setzen: als eigener, 600 px breiter Block vor dem Ende des body (sonst ans Ende) –
+ * das hochgeladene HTML selbst bleibt unverändert.
+ */
+export function veranstaltungenAnhaengen(html: string, karten: Karte[]): string {
+  const inhalt = veranstaltungenHtml(karten);
+  if (!inhalt) return html;
+  const block = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:12px">'
+    + '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;font-family:Arial,Helvetica,sans-serif">'
+    + `<tr><td style="padding:16px 32px">${inhalt}</td></tr></table></td></tr></table>`;
+  const i = html.toLowerCase().lastIndexOf('</body>');
+  return i >= 0 ? `${html.slice(0, i)}${block}${html.slice(i)}` : `${html}${block}`;
+}
+
 /** vollständige HTML-Mail; text = mit eingesetzten Platzhaltern */
 export function rundschreibenHtml(betreff: string, text: string, o: MailOpts): string {
   const portal = (o.portal ?? '').replace(/\/+$/, '');
@@ -103,6 +148,7 @@ export function rundschreibenHtml(betreff: string, text: string, o: MailOpts): s
 <tr><td style="background:${ORANGE};padding:20px 32px">${logo}</td></tr>
 <tr><td style="padding:28px 32px 18px;font-family:Arial,Helvetica,sans-serif">
 ${inhaltHtml(text, o)}
+${veranstaltungenHtml(o.veranstaltungen ?? [])}
 </td></tr>
 <tr><td style="background:${ORANGE};padding:14px 32px;color:#ffffff;font-size:12px;font-family:Arial,Helvetica,sans-serif">
 <b>${esc(o.verein)}</b>${host && !o.relativ ? ` · <a href="${esc(portal)}" style="color:#ffffff">${esc(host)}</a>` : ''}
