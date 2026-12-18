@@ -82,7 +82,12 @@ export interface HbZelle {
 }
 /** Einzel: Anteil der Buchungen je Tage Vorlauf (0 … 14, Index 15 = mehr), Median, Anteil ≥ 7 Tage */
 export interface HbVorlauf { tage: number[]; median: number | null; siebenTage: number | null; anzahl: number }
-export interface HbWoche { key: string; label: string; von: string; zukunft: boolean; arten: Partial<Record<HbArt, number>>; stunden: number; betrag: number; vorjahr: HbWert }
+/** Woche im Verlauf; `arten`/`betragArten` je Art auch für künftige Wochen (Abo, Jugendtraining, feste Belegungen stehen vorher fest) */
+export interface HbWoche {
+  key: string; label: string; von: string; zukunft: boolean;
+  arten: Partial<Record<HbArt, number>>; betragArten: Partial<Record<HbArt, number>>;
+  stunden: number; betrag: number; vorjahr: HbWert;
+}
 export interface HbBucher {
   rang: number; name: string; stunden: number; betrag: number; buchungen: number; storniert: number;
   /** Abo, Einzel, Abo+Einzel, Mannschaft (Jugendtraining ist kein Bucher, sondern eine eigene Gruppe) */
@@ -265,7 +270,7 @@ export function auswerten(e: HbEingabe): HbAuswertung {
   const montag = plusTage(s.von, -wtIndex(s.von));
   const wochen: HbWoche[] = [];
   for (let d = montag; d <= s.bis; d = plusTage(d, 7)) {
-    wochen.push({ key: d, label: `KW${kw(d)}`, von: d, zukunft: d > stand, arten: {}, stunden: 0, betrag: 0, vorjahr: { stunden: 0, betrag: 0 } });
+    wochen.push({ key: d, label: `KW${kw(d)}`, von: d, zukunft: d > stand, arten: {}, betragArten: {}, stunden: 0, betrag: 0, vorjahr: { stunden: 0, betrag: 0 } });
   }
   const wocheVon = (d: string, basis: string) => Math.floor(tageZwischen(basis, d) / 7);
   for (const b of e.buchungen) {
@@ -274,6 +279,7 @@ export function auswerten(e: HbEingabe): HbAuswertung {
     if (!w) continue;
     const h = std((b.bis - b.von) * (b.plaetze ?? 1));
     w.arten[b.art] = (w.arten[b.art] ?? 0) + h;
+    w.betragArten[b.art] = (w.betragArten[b.art] ?? 0) + b.betrag;
     w.stunden += h; w.betrag += b.betrag;
   }
   // Vorjahr: gleiche Woche nach Saisonbeginn (Montag der Vorsaison)
@@ -287,6 +293,7 @@ export function auswerten(e: HbEingabe): HbAuswertung {
   for (const w of wochen) {
     w.stunden = r1(w.stunden); w.betrag = r2(w.betrag); w.vorjahr = { stunden: r1(w.vorjahr.stunden), betrag: r2(w.vorjahr.betrag) };
     for (const k of Object.keys(w.arten) as HbArt[]) w.arten[k] = r1(w.arten[k]!);
+    for (const k of Object.keys(w.betragArten) as HbArt[]) w.betragArten[k] = r2(w.betragArten[k]!);
   }
 
   // ---- Bucher (ohne feste Belegungen)

@@ -141,3 +141,16 @@ test('Jugendtraining: Platzstunde nur einmal (Buchung + feste Belegung), kein Bu
   assert.equal(a.kennzahlen.storno, 0, 'stornierte Jugendtrainings zählen nicht in der Einzel-Storno-Quote');
   assert.deepEqual(a.gruppen.find((g) => g.name === 'Jugendtraining'), { name: 'Jugendtraining', bucher: 0, stunden: 2, betrag: 0 });
 });
+
+test('Verlauf: künftige Wochen je Art (Abo, Jugendtraining, feste Belegung bekannt, Einzel getrennt)', () => {
+  const buchungen: HbBuchung[] = [
+    b('2027-01-11', 19, 'MEIER', 'ABO'), b('2027-01-12', 17, '', 'JUGEND', { betrag: 0, jugend: true }),
+    b('2027-01-13', 15, '', 'TRAINING', { betrag: 0 }), b('2027-01-14', 10, 'SCHMIDT', 'EINZEL', { betrag: 18 }),
+  ];
+  const a = auswerten({ start: 2026, heute: '2026-12-18', buchungen, vorsaison: [], plaetze: [PLATZ], vormerkungen: [], namen: false });
+  const w = a.wochen.find((x) => x.key === '2027-01-11')!;
+  assert.equal(w.zukunft, true);
+  assert.deepEqual(w.arten, { ABO: 1, JUGEND: 1, TRAINING: 1, EINZEL: 1 });
+  assert.deepEqual(w.betragArten, { ABO: 20, JUGEND: 0, TRAINING: 0, EINZEL: 18 });
+  assert.equal(w.betrag, 38);
+});
