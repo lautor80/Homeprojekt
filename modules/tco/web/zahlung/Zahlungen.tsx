@@ -162,9 +162,14 @@ export function Zahlungen() {
       {data?.hinweis && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{data.hinweis}</MessageStrip>}
       {!data ? (!ladeFehler && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
         <Section title="Zahlungen" count={zeilen.length === data.zeilen.length ? zeilen.length : `${zeilen.length} von ${data.zeilen.length}`} flush
+                 className="portal-section--fuellt"
                  actions={<span className="portal-small">Summe der angezeigten: <b>{eur(summe)}</b></span>}>
-          <ResponsiveTable columns={columns} data={zeilen} titelSpalten={2} visibleRows={Math.min(Math.max(zeilen.length, 1), 25)}
-                           noDataText={data.zeilen.length ? 'Keine Zahlung passt zur Auswahl.' : 'Keine Zahlung in diesem Zeitraum.'} />
+          {/* Nur ein Rollbalken (18.12.2026): Die Tabelle füllt den Rest der Seite (styles.css, portal-section--fuellt) und rollt
+              allein – vorher zeigte sie fest 25 Zeilen, war höher als der freie Platz, und die ganze Seite rollte zusätzlich. */}
+          <div className="portal-tabelle-fuellt">
+            <ResponsiveTable columns={columns} data={zeilen} titelSpalten={2} visibleRowCountMode="Auto"
+                             noDataText={data.zeilen.length ? 'Keine Zahlung passt zur Auswahl.' : 'Keine Zahlung in diesem Zeitraum.'} />
+          </div>
           <div className="portal-muted portal-small" style={{ padding: '0.5rem 1rem' }}>
             {data.abholung ? <>Zuletzt von SumUp abgeholt: {new Date(data.abholung.am).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' })}{data.abholung.von ? ` (${data.abholung.von})` : ''}. Der Job holt stündlich nach. </> : null}
             <b>Zugeordnet</b>: zur Zahlung gibt es den Beleg im Portal. <b>Nur bei SumUp</b>: bei SumUp bezahlt, im Portal kein Beleg (z. B. am Kartenleser
