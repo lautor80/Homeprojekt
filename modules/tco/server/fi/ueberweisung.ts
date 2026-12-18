@@ -8,7 +8,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db, Verein } from '../verein.js';
 import { paperless } from '../verein.js';
-import { FOLGEAKTION_FELD, istUeberweisungEinreicher } from '../upload/logik.js';
+import { FOLGEAKTION_FELD, istUeberweisungEinreicher, type Ueberwiesen } from '../upload/logik.js';
 import { zahlungBauen, type ZahlungDaten } from '../upload/zahlung.js';
 import { belegAus, type OffenerBeleg } from './belege.js';
 
@@ -39,11 +39,13 @@ export async function statusGezahltSetzen(v: Verein, id: number): Promise<string
  * Überweisung bestätigen: Status des Belegs in Paperless = „gezahlt“ (er verschwindet damit aus der Liste) und der Eintrag
  * im Arbeitsvorrat des Kassenwarts gilt als überwiesen.
  */
-export async function ueberweisungBestaetigen(v: Verein, tx: Db, id: number, wer: string): Promise<{ text: string; hinweise: string[] }> {
+export async function ueberweisungBestaetigen(v: Verein, tx: Db, id: number, wer: string): Promise<{ text: string; hinweise: string[]; erledigt: Ueberwiesen[] }> {
   await ueberweisungDokument(v, id);
   const hinweise = await statusGezahltSetzen(v, id);
-  await tx`update tco.upload_folge set erledigt_am = now(), erledigt_von = ${wer} where dok_id = ${id} and erledigt_am is null`;
-  return { text: `Überweisung zu Beleg ${id} bestätigt – Status „${STATUS_GEZAHLT}“.`, hinweise };
+  const r = await tx`update tco.upload_folge set erledigt_am = now(), erledigt_von = ${wer} where dok_id = ${id} and erledigt_am is null
+                      returning benutzer_id::text as benutzer_id, titel`;
+  const erledigt = r.map((x) => ({ benutzer_id: x.benutzer_id as string | null, titel: x.titel as string }));
+  return { text: `Überweisung zu Beleg ${id} bestätigt – Status „${STATUS_GEZAHLT}“.`, hinweise, erledigt };
 }
 
 /** Custom Field in Paperless mit dem Einreicher des Belegs */

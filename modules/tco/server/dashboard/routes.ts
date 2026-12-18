@@ -174,11 +174,12 @@ export async function dashboardRoutes(app: FastifyInstance) {
   /** Kassenwart: Überweisung an den Einreicher eines hochgeladenen Dokuments erledigt (id leer = alle) */
   app.post('/dashboard/arbeitsvorrat/upload-erledigt', { preHandler: requireAuth('tco.fi:buchen') }, async (req) => {
     const b = z.object({ id: z.coerce.number().int().positive().nullish() }).parse(req.body ?? {});
-    const { uploadErledigen } = await import('../upload/logik.js');
+    const { uploadErledigen, ueberweisungMelden } = await import('../upload/logik.js');
     // dieselben Belege in Paperless: Status „gezahlt“ (wie die Bestätigung in den FI-Belegen); Fehler dort halten das Abhaken nicht auf
     const doks = (await DB`select dok_id from tco.upload_folge where erledigt_am is null and dok_id is not null
                             and folgeaktion ~* 'überweisung[[:space:]]+an[[:space:]]+einreicher' and (${b.id ?? null}::int is null or id = ${b.id ?? null}::int)`).map((r) => Number(r.dok_id));
-    const text = await change(req, (tx) => uploadErledigen(tx, b.id ?? null, req.user!.displayName), { action: 'UPLOAD_ERLEDIGT', reason: b.id ? String(b.id) : 'alle' });
+    const { text, erledigt } = await change(req, (tx) => uploadErledigen(tx, b.id ?? null, req.user!.displayName), { action: 'UPLOAD_ERLEDIGT', reason: b.id ? String(b.id) : 'alle' });
+    ueberweisungMelden(erledigt);
     const hinweise: string[] = [];
     if (doks.length) {
       const v = await vereinLesen();

@@ -24,7 +24,7 @@ import { belegLesen, offeneBelege, zuordnungLoesen, zuordnungMelden, type Offene
 import { geldkontoTauschen, tauschKandidaten } from './geldkonto.js';
 import { projekteZuBelegen, projektWahl, projektZuordnen } from './projekt.js';
 import { ueberweisungBestaetigen, ueberweisungDokument, ueberweisungZahlung, ueberweisungsBelege } from './ueberweisung.js';
-import { dateiPruefen, dekodieren } from '../upload/logik.js';
+import { dateiPruefen, dekodieren, ueberweisungMelden } from '../upload/logik.js';
 import { PaperlessError } from '../../../../server/src/lib/paperless.js';
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
@@ -257,7 +257,9 @@ export async function fiRoutes(app: FastifyInstance) {
   app.post('/fi/ueberweisungen/:id/gezahlt', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
     const v = await vereinLesen();
-    return change(req, (tx) => ueberweisungBestaetigen(v, tx, id, req.user!.displayName), { action: 'UPLOAD_ERLEDIGT', reason: String(id) });
+    const { erledigt, ...r } = await change(req, (tx) => ueberweisungBestaetigen(v, tx, id, req.user!.displayName), { action: 'UPLOAD_ERLEDIGT', reason: String(id) });
+    ueberweisungMelden(erledigt); // Push an den Einreicher erst nach dem Speichern
+    return r;
   });
   /** Live-Suche für die Auswahl des Empfängers: Mitglieder nach Name oder Mitgliedsnummer */
   app.get('/fi/ueberweisungen/mitglieder', { preHandler: requireAuth(P_FI.display) }, async (req) => {

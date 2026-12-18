@@ -5,6 +5,7 @@
  *  - Mitglieder: Einladung zu einer Veranstaltung, abgesagte Veranstaltung – an die Betroffenen und ihre Familie
  *    (mitglieder/familie.ts), damit Eltern von den Terminen ihrer Kinder erfahren.
  *  - Spielpartner finden: Zusage auf das eigene Gesuch, Annahme/Ablehnung/Absage, Anfrage aus der Spielerliste – an den Benutzer selbst.
+ *  - Dokumenten-Upload „Überweisung an Einreicher“: Kassenwart hat überwiesen – an den Einreicher selbst (upload/logik.ts).
  *  - Platz buchen: Bestätigung, Erinnerung, Absage durch den Verein – an den Buchenden (platz/benachrichtigung.ts).
  *  - Hallenwart (tco.platzbuchung:verwalten): Hallen-Einzelbuchung einer Person ohne Hallenschlüssel – sofort beim Buchen.
  *  - Vorstand, Kassenwart, Administration: neue Mitgliedsanträge und Kündigungen sowie die Hinweise im Arbeitsvorrat
@@ -22,6 +23,7 @@ export const PUSH = {
   einarbeitung: 'tco:EINARBEITUNG',
   verleih: 'tco:VERLEIH', verleihVerwalter: 'tco:VERLEIH_UEBERFAELLIG',
   fundsachen: 'tco:FUNDSACHEN', fundMein: 'tco:FUND_MEIN',
+  ueberwiesen: 'tco:UEBERWIESEN',
   platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE', platzFrei: 'tco:PLATZ_FREI',
 } as const;
 
@@ -39,6 +41,7 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.verleih, gruppe: 'Mein Bereich', text: 'Ausleihe: Rückgabe überfällig', recht: 'tco.verleih:edit' },
   { id: PUSH.fundMein, gruppe: 'Mein Bereich', text: 'Fundsachen: mein „Gehört mir“ bestätigt oder abgelehnt', recht: 'tco.fundsachen:melden' },
   { id: PUSH.fundsachen, gruppe: 'Clubhaus', text: 'Fundsachen: neuer Fund, „Gehört mir“, Frist abgelaufen', recht: 'tco.fundsachen:edit' },
+  { id: PUSH.ueberwiesen, gruppe: 'Mein Bereich', text: 'Upload „Überweisung an Einreicher“: der Verein hat das Geld überwiesen', recht: 'tco.upload:execute' },
   { id: PUSH.umfrage, gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', recht: 'tco.umfragemein:edit' },
   { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
