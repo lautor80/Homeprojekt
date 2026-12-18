@@ -60,6 +60,9 @@ test('Gruppen: Standardgruppen je Rubrik, eigene Gruppe mit Symbol, Produkt zuor
   const r = await admin('POST', `${V}/gruppen`, { name: 'Bier', symbol: '🍺' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal((await admin('POST', `${V}/gruppen`, { name: 'bier', symbol: '' })).status, 400, 'doppelt');
+  const ohne = await admin('POST', `${V}/gruppen`, { name: 'Wein', symbol: '' });
+  assert.equal(ohne.status, 400, 'Symbol ist Pflicht');
+  assert.match(ohne.body.message, /Symbol/);
   assert.equal((await admin('PUT', `${V}/artikel/100`, { gruppe_id: r.body.id, reihenfolge: 1 })).status, 200);
   l = (await tina('GET', `${V}/preisliste`)).body;
   assert.equal(l.produkte.find((p: { prod_key: string }) => p.prod_key === '100').gruppe_id, r.body.id);

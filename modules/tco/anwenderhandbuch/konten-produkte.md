@@ -102,7 +102,7 @@ Die Tabelle **Sortiment (aktuell gültig)** zeigt je Produkt das **Bild**, die *
 - **Beilagen und Extras**: welche Auswahl sich beim Antippen öffnet.
 - **An der Theke zeigen**, **In „Mein Verzehr“ zeigen**, **Ausverkauft**.
 
-**Gruppen**: Symbol (ein Emoji wie 🍺) und Name, mit den Pfeilen sortieren, neue Gruppe **Hinzufügen**. Die Standardgruppen der Rubriken lassen sich umbenennen, aber nicht löschen; löschst du eine eigene Gruppe, fallen ihre Produkte in die Standardgruppe zurück.
+**Gruppen**: Symbol (Pflicht – ein Emoji wie 🍺, antippen aus der Auswahl oder eintippen) und Name, mit den Pfeilen sortieren, neue Gruppe **Hinzufügen**. Die Standardgruppen der Rubriken lassen sich umbenennen, aber nicht löschen; löschst du eine eigene Gruppe, fallen ihre Produkte in die Standardgruppe zurück.
 
 ![Beilagen und Extras: je Auswahl wie viele gewählt werden dürfen und die Optionen mit Aufpreis (Testdaten)](bilder/beilagen-extras.png)
 
