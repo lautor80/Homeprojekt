@@ -84,7 +84,7 @@
 @media (max-width: 900px) { .portal-vz__wahl--seite { display: block; } .portal-vz__wahl--seite .portal-vz__warenkorb--seite { position: sticky; bottom: 0; top: auto; margin-top: 0.75rem; } }
 .portal-vz__aktionen--stapel { grid-template-columns: 1fr; }
 .portal-vz__kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.625rem; }
-@media (max-width: 420px) { .portal-vz__kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .portal-vz__kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .portal-vz__kachel {
   all: unset; box-sizing: border-box; display: flex; flex-direction: column; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
   border-radius: var(--portal-radius, 0.75rem); background: var(--sapGroup_ContentBackground, #fff); border: 2px solid var(--sapList_BorderColor); overflow: hidden;
@@ -125,7 +125,7 @@
 
 /* Kassensturz: links zählen, rechts Soll/Ist je Zahlart */
 .portal-vz__sturz { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; max-width: 60rem; }
-@media (max-width: 760px) { .portal-vz__sturz { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .portal-vz__sturz { grid-template-columns: 1fr; } }
 .portal-vz__sturz .portal-vz__form { min-width: 0; }
 .portal-vz__zaehl { display: flex; flex-direction: column; gap: 0.25rem; }
 .portal-vz__zaehlzeile { display: grid; grid-template-columns: minmax(0, 1fr) auto 5.5rem; align-items: center; gap: 0.75rem; color: var(--sapTextColor); }
