@@ -100,9 +100,9 @@ export interface SumupTransaktion {
   status: string; status_text: string; art: string; art_text: string; weg: string; weg_text: string;
   karte: string | null; benutzer: string | null; beschreibung: string | null;
 }
-const SU_STATUS: Record<string, string> = { SUCCESSFUL: 'erfolgreich', FAILED: 'fehlgeschlagen', CANCELLED: 'storniert', PENDING: 'ausstehend' };
-const SU_ART: Record<string, string> = { PAYMENT: 'Zahlung', REFUND: 'Erstattung', CHARGE_BACK: 'Rückbuchung' };
-const SU_WEG: Record<string, string> = { POS: 'Kartenterminal', ECOM: 'Online', CASH: 'bar', RECURRING: 'wiederkehrend', BALANCE: 'Guthaben', APM: 'alternative Zahlart', MOTO: 'Telefon/Post' };
+export const SU_STATUS: Record<string, string> = { SUCCESSFUL: 'erfolgreich', FAILED: 'fehlgeschlagen', CANCELLED: 'storniert', PENDING: 'ausstehend' };
+export const SU_ART: Record<string, string> = { PAYMENT: 'Zahlung', REFUND: 'Erstattung', CHARGE_BACK: 'Rückbuchung' };
+export const SU_WEG: Record<string, string> = { POS: 'Kartenterminal', ECOM: 'Online', CASH: 'bar', RECURRING: 'wiederkehrend', BALANCE: 'Guthaben', APM: 'alternative Zahlart', MOTO: 'Telefon/Post' };
 /** höchstens so viele Seiten à 100 Einträge je Abruf – schützt vor endlosen Schleifen */
 export const SUMUP_MAX_SEITEN = 20;
 

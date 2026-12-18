@@ -1,5 +1,5 @@
 /**
- * Jobs-Seite (web/src/pages/jobsKategorien.ts): Gliederung nach Kategorie – Finanzen (Mahnwesen, Hallenabrechnung),
+ * Jobs-Seite (web/src/pages/jobsKategorien.ts): Gliederung nach Kategorie – Finanzen (Mahnwesen, Hallenabrechnung, Zahlungen),
  * Mitglieder (Ausgetretene Mitglieder, Rundschreiben, Zugänge), System (Jobs, Sicherung, Claude-Verbrauch).
  */
 import { test } from 'node:test';
@@ -30,7 +30,7 @@ test('nachKategorie: je Kategorie, sortiert nach Unterbereich und Name', () => {
 test('Portal-Jobs liegen in den Kategorien Finanzen, Mitglieder und System', () => {
   const alle = [...KERN_JOBS, ...TCO_JOBS].map((j) => ({ bereich: j.bereich, text: j.text }));
   const g = new Map(nachKategorie(alle).map(([k, l]) => [k, new Set(l.map((j) => bereichTeile(j.bereich).unterbereich))]));
-  assert.deepEqual([...(g.get('Finanzen') ?? [])].sort(), ['Hallenabrechnung', 'Mahnwesen']);
+  assert.deepEqual([...(g.get('Finanzen') ?? [])].sort(), ['Hallenabrechnung', 'Mahnwesen', 'Zahlungen']);
   assert.deepEqual([...(g.get('Mitglieder') ?? [])].sort(), ['Ankommen im Verein', 'Ausgetretene Mitglieder', 'Geburtstage', 'Rundschreiben', 'Umfragen', 'Veröffentlichen', 'Zugänge']);
   assert.deepEqual([...(g.get('System') ?? [])].sort(), ['Claude-Verbrauch', 'E-Mail', 'Jobs', 'Sicherung']);
 });

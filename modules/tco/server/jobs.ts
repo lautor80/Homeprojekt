@@ -851,6 +851,22 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.sumup.abholen',
+    text: 'SumUp-Zahlungen abholen',
+    beschreibung: 'Holt die Transaktionen des SumUp-Kontos (Kartenleser an der Theke, „Jetzt bezahlen“, Zahlungslinks) und speichert sie '
+      + 'für die App „Zahlungen“ – neue kommen dazu, bekannte bekommen ihren neuen Stand (z. B. erstattet). Abgeholt wird ab der jüngsten '
+      + 'gespeicherten Transaktion mit drei Tagen Überlappung, beim ersten Lauf die letzten 90 Tage. Ohne SumUp-Zugang tut der Job nichts.',
+    bereich: 'Finanzen → Zahlungen',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.onlinezahlung:display',
+    ausfuehren: async (ctx) => {
+      const { sumupAbholenJob } = await import('./zahlung/uebersicht.js');
+      const { DB } = await import('./verein.js');
+      const t = await sumupAbholenJob(DB);
+      return t ?? nichts(ctx, 'SumUp ist nicht eingerichtet.');
+    },
+  },
+  {
     id: 'tco.cockpit.abos',
     text: 'Cockpit-Abos und Alarme prüfen',
     beschreibung: 'Schickt abonnierte Cockpits als persönliche Meldung unter die Glocke „Was ist neu“ (wöchentlich montags oder monatlich am 1.) '

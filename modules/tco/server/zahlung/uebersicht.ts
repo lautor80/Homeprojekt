@@ -1,0 +1,233 @@
+import type { Db } from '../verein.js';
+import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
+import { BusinessError } from '../../../../server/src/errors.js';
+import { addTage } from '../format.js';
+import { ANBIETER_TEXT, SU_ART, SU_STATUS, SU_WEG, VERBINDUNG, sumupTransaktionen, type SumupTransaktion } from './anbieter.js';
+import { ZIEL_TEXT, type Ziel } from './regeln.js';
+
+/**
+ * App „Zahlungen“ (Finanzen → Zahlungen): alle Kartenzahlungen und Online-Zahlungen des Vereins in einer Tabelle, abgeglichen
+ * mit den Belegen im Portal.
+ *
+ *  - SumUp: die Transaktionshistorie des SumUp-Kontos (Kartenleser an der Theke, „Jetzt bezahlen“, Zahlungslinks), gespeichert in
+ *    tco.su_transaktionen. Abgeholt vom Job „SumUp-Zahlungen abholen“ (stündlich, die letzten Tage) und über „Von SumUp abholen“
+ *    in der App (gewählter Zeitraum); bekannte Transaktionen bekommen dabei ihren neuen Stand.
+ *  - Portal: bezahlte Online-Zahlungen (tco.oz_zahlungen, SumUp und PayPal) und an der Theke mit Karte oder PayPal kassierte
+ *    Belege (tco.vz_belege).
+ *
+ * Abgleich (rein, ohne Datenbank – Tests: server/test/tco_zahlung_uebersicht.test.ts):
+ *  1. SumUp-Transaktion mit dem Transaktionscode einer Online-Zahlung des Portals → zugeordnet.
+ *  2. Übrige erfolgreiche Kartenzahlung am Terminal → Thekenbeleg „Karte“ mit gleichem Betrag am selben Tag (je Beleg höchstens
+ *     einmal, frühester zuerst) → zugeordnet.
+ *  3. Übrige erfolgreiche Zahlungen → „nur bei SumUp“ (im Portal kein Beleg); Thekenbelege „Karte“ ohne Gegenstück →
+ *     „nur im Portal“ (an der Theke als Karte kassiert, bei SumUp nicht gefunden).
+ *  PayPal wird nicht beim Anbieter abgefragt: Online-Zahlungen über PayPal hat PayPal beim Bezahlen bestätigt.
+ */
+
+export type Quelle = 'SUMUP' | 'PAYPAL' | 'THEKE';
+export type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE';
+export const ABGLEICH_TEXT: Record<Abgleich, string> = {
+  ZUGEORDNET: 'zugeordnet', NUR_SUMUP: 'nur bei SumUp', NUR_PORTAL: 'nur im Portal', BESTAETIGT: 'vom Anbieter bestätigt',
+  UNGEPRUEFT: 'nicht geprüft', OHNE: '–',
+};
+const QUELLE_TEXT: Record<Quelle, string> = { SUMUP: 'SumUp', PAYPAL: 'PayPal', THEKE: 'Theke' };
+
+/** bezahlte Online-Zahlung des Portals */
+export interface PortalZahlung {
+  referenz: string; anbieter: 'SUMUP' | 'PAYPAL'; ziel: string; bezug: string | null; name: string | null; betrag: number;
+  bezahlt_am: string | null; transaktion: string | null; ergebnis: string | null; internenr: string | null;
+}
+/** an der Theke mit Karte oder PayPal kassierter Beleg; `betrag` = der so bezahlte Teil (ohne Gutschein) */
+export interface ThekeBeleg { rgnr: string; name: string | null; tag: string; betrag: number; zahlart: 'KARTE' | 'PAYPAL' }
+
+export interface Zeile {
+  id: string; quelle: Quelle; quelle_text: string; zeitpunkt: string | null; tag: string | null;
+  art_text: string; weg_text: string; karte: string | null; benutzer: string | null;
+  /** Zahlungen positiv, Erstattungen und Rückbuchungen negativ */
+  betrag: number; status: string; status_text: string; code: string | null;
+  wofuer: string | null; beleg: string | null; fi: string | null; abgleich: Abgleich; abgleich_text: string; hinweis: string | null;
+}
+
+/** Kalendertag in Deutschland zu einem Zeitpunkt (ISO) */
+export const tagBerlin = (ts: string | null) => (ts ? new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) : null);
+const cent = (b: number) => Math.round(b * 100);
+const zielText = (p: PortalZahlung) => p.ergebnis ?? `${ZIEL_TEXT[p.ziel as Ziel] ?? p.ziel}${p.bezug ? ` ${p.bezug}` : ''}`;
+
+export function abgleichen(su: SumupTransaktion[] | null, portal: PortalZahlung[], theke: ThekeBeleg[]): Zeile[] {
+  const zeilen: Zeile[] = [];
+  const nachCode = new Map(portal.filter((p) => p.anbieter === 'SUMUP' && p.transaktion).map((p) => [p.transaktion as string, p]));
+  const benutztPortal = new Set<string>();
+  const benutztTheke = new Set<string>();
+
+  // frühere zuerst, damit der früheste Thekenbeleg zur frühesten Kartenzahlung des Tages kommt
+  const sortiert = [...(su ?? [])].sort((a, b) => String(a.zeitpunkt ?? '').localeCompare(String(b.zeitpunkt ?? '')));
+  for (const t of sortiert) {
+    const ok = t.status === 'SUCCESSFUL';
+    const tag = tagBerlin(t.zeitpunkt);
+    const z: Zeile = {
+      id: `su-${t.id || t.code}`, quelle: 'SUMUP', quelle_text: QUELLE_TEXT.SUMUP, zeitpunkt: t.zeitpunkt, tag,
+      art_text: t.art_text, weg_text: t.weg_text, karte: t.karte, benutzer: t.benutzer,
+      betrag: t.art === 'PAYMENT' ? t.betrag : -t.betrag, status: t.status, status_text: t.status_text, code: t.code,
+      wofuer: t.beschreibung, beleg: null, fi: null, abgleich: 'OHNE', abgleich_text: ABGLEICH_TEXT.OHNE, hinweis: null,
+    };
+    const p = t.code ? nachCode.get(t.code) : undefined;
+    if (p) {
+      benutztPortal.add(p.referenz);
+      Object.assign(z, { wofuer: zielText(p), beleg: p.referenz, fi: p.internenr, abgleich: 'ZUGEORDNET' as Abgleich });
+      if (p.name) z.wofuer = `${z.wofuer} · ${p.name}`;
+    } else if (ok && t.art === 'PAYMENT') {
+      const b = t.weg === 'POS' || t.weg === '' ? theke.find((x) => x.zahlart === 'KARTE' && !benutztTheke.has(x.rgnr) && x.tag === tag && cent(x.betrag) === cent(t.betrag)) : undefined;
+      if (b) {
+        benutztTheke.add(b.rgnr);
+        Object.assign(z, { wofuer: `Theke${b.name ? ` · ${b.name}` : ''}`, beleg: b.rgnr, abgleich: 'ZUGEORDNET' as Abgleich });
+      } else {
+        Object.assign(z, { abgleich: 'NUR_SUMUP' as Abgleich, hinweis: t.weg === 'POS' ? 'Kartenzahlung ohne Thekenbeleg gleichen Betrags an diesem Tag' : 'Zahlung ohne Beleg im Portal' });
+      }
+    } else if (ok) {
+      Object.assign(z, { abgleich: 'NUR_SUMUP' as Abgleich, hinweis: `${t.art_text} – im Portal von Hand erfassen` });
+    }
+    z.abgleich_text = ABGLEICH_TEXT[z.abgleich];
+    zeilen.push(z);
+  }
+
+  for (const p of portal) {
+    if (benutztPortal.has(p.referenz)) continue;
+    const sumupDa = su !== null;
+    const abgleich: Abgleich = p.anbieter === 'PAYPAL' ? 'BESTAETIGT' : sumupDa ? 'NUR_PORTAL' : 'UNGEPRUEFT';
+    zeilen.push({
+      id: `oz-${p.referenz}`, quelle: p.anbieter, quelle_text: QUELLE_TEXT[p.anbieter], zeitpunkt: p.bezahlt_am, tag: tagBerlin(p.bezahlt_am),
+      art_text: 'Zahlung', weg_text: 'Online (Jetzt bezahlen)', karte: null, benutzer: null,
+      betrag: p.betrag, status: 'SUCCESSFUL', status_text: 'erfolgreich', code: p.transaktion,
+      wofuer: `${zielText(p)}${p.name ? ` · ${p.name}` : ''}`, beleg: p.referenz, fi: p.internenr, abgleich, abgleich_text: ABGLEICH_TEXT[abgleich],
+      hinweis: abgleich === 'NUR_PORTAL' ? 'Im Portal als von SumUp bezahlt gebucht, in der SumUp-Liste nicht gefunden' : null,
+    });
+  }
+
+  for (const b of theke) {
+    if (benutztTheke.has(b.rgnr)) continue;
+    const abgleich: Abgleich = b.zahlart === 'KARTE' && su !== null ? 'NUR_PORTAL' : 'UNGEPRUEFT';
+    zeilen.push({
+      id: `vz-${b.rgnr}`, quelle: 'THEKE', quelle_text: QUELLE_TEXT.THEKE, zeitpunkt: null, tag: b.tag,
+      art_text: 'Zahlung', weg_text: b.zahlart === 'KARTE' ? 'Karte (Theke)' : 'PayPal (Theke)', karte: null, benutzer: null,
+      betrag: b.betrag, status: 'SUCCESSFUL', status_text: 'kassiert', code: null,
+      wofuer: `Theke${b.name ? ` · ${b.name}` : ''}`, beleg: b.rgnr, fi: null, abgleich, abgleich_text: ABGLEICH_TEXT[abgleich],
+      hinweis: abgleich === 'NUR_PORTAL' ? 'An der Theke als Karte kassiert, bei SumUp keine Zahlung gleichen Betrags an diesem Tag' : null,
+    });
+  }
+
+  // neueste zuerst; Thekenbelege ohne Uhrzeit ans Ende ihres Tages
+  const schluessel = (z: Zeile) => z.zeitpunkt ? `${tagBerlin(z.zeitpunkt)}|${z.zeitpunkt}` : `${z.tag ?? ''}|~`;
+  return zeilen.sort((a, b) => schluessel(b).localeCompare(schluessel(a)));
+}
+
+export interface Summen { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number }
+export function summen(zeilen: Zeile[]): Summen {
+  const ok = zeilen.filter((z) => z.status === 'SUCCESSFUL');
+  const r = (n: number) => Math.round(n * 100) / 100;
+  const eingang = r(ok.filter((z) => z.betrag > 0).reduce((s, z) => s + z.betrag, 0));
+  const erstattet = r(-ok.filter((z) => z.betrag < 0).reduce((s, z) => s + z.betrag, 0));
+  return {
+    eingang, erstattet, netto: r(eingang - erstattet),
+    zugeordnet: zeilen.filter((z) => z.abgleich === 'ZUGEORDNET').length,
+    offen: zeilen.filter((z) => z.abgleich === 'NUR_SUMUP' || z.abgleich === 'NUR_PORTAL').length,
+  };
+}
+
+/** Transaktionen des SumUp-Kontos im Zeitraum (ISO-Zeitpunkte) abholen und speichern – neue einfügen, bekannte aktualisieren */
+export async function sumupAbholen(db: Db, z: { von: string; bis: string }, wer: string): Promise<{ text: string; neu: number; geaendert: number; mehr: boolean }> {
+  const v = await verbindungLesen(VERBINDUNG.SUMUP);
+  if (!v.geheimnis?.trim()) throw new BusinessError('SumUp ist nicht eingerichtet (Administration → Schnittstellen → Online-Zahlung).');
+  const r = await sumupTransaktionen(v, z);
+  let neu = 0, geaendert = 0;
+  for (const t of r.transaktionen) {
+    if (!t.id) continue;
+    const [x] = await db`
+      insert into tco.su_transaktionen (id, code, zeitpunkt, betrag, waehrung, status, art, weg, karte, benutzer, beschreibung, haendler)
+      values (${t.id}, ${t.code}, ${t.zeitpunkt}, ${t.betrag}, ${t.waehrung}, ${t.status}, ${t.art}, ${t.weg}, ${t.karte}, ${t.benutzer}, ${t.beschreibung}, ${r.haendler})
+      on conflict (id) do update set code = excluded.code, zeitpunkt = excluded.zeitpunkt, betrag = excluded.betrag, waehrung = excluded.waehrung,
+        status = excluded.status, art = excluded.art, weg = excluded.weg, karte = excluded.karte, benutzer = excluded.benutzer,
+        beschreibung = excluded.beschreibung, haendler = excluded.haendler, geaendert_am = now()
+      where (tco.su_transaktionen.status, tco.su_transaktionen.betrag, tco.su_transaktionen.art) is distinct from (excluded.status, excluded.betrag, excluded.art)
+      returning (xmax = 0) as eingefuegt`;
+    if (x?.eingefuegt) neu++; else if (x) geaendert++;
+  }
+  const text = `SumUp: ${r.transaktionen.length} Transaktionen abgeholt, ${neu} neu, ${geaendert} mit neuem Stand.${r.mehr ? ' Es gibt noch mehr – bitte einen kürzeren Zeitraum abholen.' : ''}`;
+  await db`update tco.su_abholung set zuletzt_am = now(), zuletzt_von = ${wer}, ergebnis = ${text} where id = 1`;
+  return { text, neu, geaendert, mehr: r.mehr };
+}
+
+/** für den Job: ab der jüngsten gespeicherten Transaktion (3 Tage Überlappung für geänderte Stände), beim ersten Mal 90 Tage */
+export async function sumupAbholenJob(db: Db): Promise<string | null> {
+  const v = await verbindungLesen(VERBINDUNG.SUMUP);
+  if (!v.geheimnis?.trim()) return null;
+  const [m] = await db`select to_char(max(zeitpunkt) at time zone 'UTC', 'YYYY-MM-DD') as tag from tco.su_transaktionen`;
+  const heuteIso = new Date().toISOString().slice(0, 10);
+  const von = m?.tag ? addTage(m.tag as string, -3) : addTage(heuteIso, -90);
+  return (await sumupAbholen(db, { von: `${von}T00:00:00Z`, bis: new Date().toISOString().replace(/\.\d+Z$/, 'Z') }, 'Job')).text;
+}
+
+const alsSumup = (r: Record<string, any>): SumupTransaktion => ({
+  id: r.id, code: r.code, zeitpunkt: r.zeitpunkt, betrag: Number(r.betrag), waehrung: r.waehrung,
+  status: r.status, status_text: SU_STATUS[r.status] ?? (String(r.status).toLowerCase() || '–'),
+  art: r.art, art_text: SU_ART[r.art] ?? r.art, weg: r.weg, weg_text: SU_WEG[r.weg] ?? (r.weg || '–'),
+  karte: r.karte, benutzer: r.benutzer, beschreibung: r.beschreibung,
+});
+
+/** Alles für die App: gespeicherte SumUp-Transaktionen, Portal-Zahlungen und Thekenbelege im Zeitraum (Kalendertage in Deutschland) */
+export async function uebersichtLesen(db: Db, z: { von: string; bis: string }) {
+  const v = await verbindungLesen(VERBINDUNG.SUMUP);
+  const [ab] = await db`select to_char(zuletzt_am at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as zuletzt_am, zuletzt_von, ergebnis from tco.su_abholung where id = 1`;
+  const gespeichert = (await db`
+    select id, code, to_char(zeitpunkt at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as zeitpunkt, betrag::float8 as betrag, waehrung, status, art, weg,
+           karte, benutzer, beschreibung
+      from tco.su_transaktionen
+     where (zeitpunkt at time zone 'Europe/Berlin')::date between ${z.von} and ${z.bis}
+     order by zeitpunkt`).map(alsSumup);
+  const eingerichtet = !!v.geheimnis?.trim();
+  // ohne SumUp-Zugang und ohne gespeicherte Daten kein Abgleich gegen SumUp
+  const su = eingerichtet || gespeichert.length ? gespeichert : null;
+  const hinweis = !eingerichtet && !gespeichert.length ? 'SumUp ist nicht eingerichtet (Administration → Schnittstellen → Online-Zahlung) – es stehen nur die Zahlungen aus dem Portal da.'
+    : eingerichtet && !ab?.zuletzt_am ? 'Noch nichts von SumUp abgeholt – „Von SumUp abholen“ wählen oder auf den Job warten (stündlich).' : null;
+  const portal = (await db`
+    select referenz, anbieter, ziel, bezug, name, betrag::float8 as betrag, to_char(bezahlt_am at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as bezahlt_am,
+           transaktion, ergebnis, internenr
+      from tco.oz_zahlungen
+     where status = 'BEZAHLT' and (bezahlt_am at time zone 'Europe/Berlin')::date between ${z.von} and ${z.bis}
+     order by bezahlt_am`) as unknown as PortalZahlung[];
+  // SumUp-Zahlungen des Portals, die knapp außerhalb des Zeitraums als bezahlt vermerkt sind, aber im Zeitraum bei SumUp stehen
+  const codes = (su ?? []).map((t) => t.code).filter((c): c is string => !!c && !portal.some((p) => p.transaktion === c));
+  if (codes.length) {
+    portal.push(...(await db`
+      select referenz, anbieter, ziel, bezug, name, betrag::float8 as betrag, to_char(bezahlt_am at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as bezahlt_am,
+             transaktion, ergebnis, internenr
+        from tco.oz_zahlungen where anbieter = 'SUMUP' and transaktion = any(${codes}::text[])`) as unknown as PortalZahlung[]);
+  }
+  const theke = (await db`
+    select b.rgnr, coalesce(nullif(b.gast_name, ''), nullif(trim(concat_ws(' ', m.vorname, m.nachname)), '')) as name,
+           to_char(b.bezahlt_am, 'YYYY-MM-DD') as tag, (b.betrag - coalesce(b.gutschein_betrag, 0))::float8 as betrag, b.zahlart
+      from tco.vz_belege b left join tco.mitglieder m on m.adrnr = b.adrnr
+     where b.status = 'BEZAHLT' and b.zahlart in ('KARTE', 'PAYPAL') and b.bezahlt_am between ${z.von} and ${z.bis}
+       and b.betrag - coalesce(b.gutschein_betrag, 0) > 0
+     order by b.bezahlt_am, b.rgnr`) as unknown as ThekeBeleg[];
+  const zeilen = abgleichen(su, portal, theke);
+  return {
+    von: z.von, bis: z.bis, sumup: su !== null, eingerichtet, hinweis, zeilen, summen: summen(zeilen), anbieter: ANBIETER_TEXT,
+    abholung: ab?.zuletzt_am ? { am: ab.zuletzt_am as string, von: ab.zuletzt_von as string | null, ergebnis: ab.ergebnis as string | null } : null,
+  };
+}
+
+const csvFeld = (v: string) => {
+  const t = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[";\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+/** CSV für Excel: Semikolon, deutsches Zahlenformat, UTF-8 mit BOM */
+export function csvSchreiben(zeilen: Zeile[]): string {
+  const kopf = ['Tag', 'Uhrzeit', 'Quelle', 'Art', 'Weg', 'Karte', 'Betrag', 'Stand', 'Transaktion', 'Wofür', 'Beleg im Portal', 'FI-Beleg', 'Abgleich', 'Hinweis'];
+  const de = (iso: string | null) => (iso ? iso.split('-').reverse().join('.') : '');
+  const uhr = (ts: string | null) => (ts ? new Date(ts).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) : '');
+  const daten = zeilen.map((z) => [
+    de(z.tag), uhr(z.zeitpunkt), z.quelle_text, z.art_text, z.weg_text, z.karte ?? '', z.betrag.toFixed(2).replace('.', ','), z.status_text, z.code ?? '',
+    z.wofuer ?? '', z.beleg ?? '', z.fi ? String(Number(z.fi)) : '', z.abgleich_text, z.hinweis ?? '',
+  ].map((x, i) => (i === 6 ? x : csvFeld(x))).join(';'));
+  return `\uFEFF${[kopf.join(';'), ...daten].join('\r\n')}\r\n`;
+}

@@ -32,6 +32,8 @@ Solange eine Online-Zahlung für eine Rechnung läuft, lässt der Vorschlag der 
 
 **Klärungsfälle:** Lässt sich eine bestätigte Zahlung nicht automatisch verbuchen (Rechnung inzwischen anders bezahlt, Forderung schon im Lastschriftlauf, Periode abgeschlossen …), bleibt sie *bezahlt* mit Grund und steht als **„Online-Zahlung klären“** (`OZ_KLAEREN`) im Arbeitsvorrat des Kassenwarts – von Hand buchen oder erstatten, dann im Kapitel *Geklärt*. Die Übersicht im Kapitel zeigt alle Zahlversuche der letzten 90 Tage mit Stand, FI-Beleg und Kennung beim Anbieter; *Prüfen* fragt offene sofort nach.
 
+**Alle Zahlungen:** Die Transaktionen des SumUp-Kontos (auch Kartenleser, Zahlungslinks) speichert das Portal und gleicht sie in der App **Finanzen → Zahlungen** ab – siehe [Zahlungen](zahlungen.md).
+
 **Kontenfindung:** Die Verrechnungskonten stehen dort als *Online-Zahlung SumUp/PayPal: Verrechnungskonto*.
 
 Tests: `server/test/tco_zahlung_regeln.test.ts` (Regeln, Adapter gegen aufgezeichnete Antworten), `server/test/tco_zahlung.test.ts` (Datenbank: Rechnung, Teilnahmegebühr, Gutschein-Kauf, Abbruch, Klärungsfall, Rechte).
