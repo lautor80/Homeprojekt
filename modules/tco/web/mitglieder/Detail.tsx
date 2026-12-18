@@ -13,7 +13,7 @@ import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { Attribute, Attributes } from '@core/components/Attributes';
 import { ObjectHeader } from '@core/components/ObjectHeader';
-import { TCO, dat } from '../util';
+import { TCO, VORKASSE_PERSON, dat } from '../util';
 import { EMAIL_QUELLE, MG, type Auswahl, type Detail, type Vertrag } from './typen';
 import { BankDialog, KommDialog, KopfDialog, VertragDialog, vertragPersonen } from './Dialoge';
 import { VertragsBaum } from './VertragsBaum';
@@ -275,6 +275,11 @@ function Stammdaten({ d, edit, onEdit, onAktion }: { d: Detail; edit: boolean; o
         <Feld label="Bevorzugter Versandweg">
           <Select style={{ width: '11rem' }} disabled={!edit} onChange={(e) => onAktion(() => api.post(`${MG}/m/${m.adrnr}/kanal`, { kanal: (e.detail.selectedOption as HTMLElement).dataset.k }))}>
             {[['', 'automatisch'], ['E', 'E-Mail'], ['W', 'WhatsApp']].map(([k, t]) => <Option key={k} data-k={k} selected={d.kanal === k}>{t}</Option>)}
+          </Select>
+        </Feld>
+        <Feld label="Vorkasse Hallenbuchung">
+          <Select style={{ width: '14rem' }} disabled={!edit} onChange={(e) => onAktion(() => api.post(`${MG}/m/${m.adrnr}/vorkasse`, { art: (e.detail.selectedOption as HTMLElement).dataset.k }))}>
+            {VORKASSE_PERSON.map(([k, t]) => <Option key={k} data-k={k} selected={(d.vorkasse ?? 'STANDARD') === k}>{t}</Option>)}
           </Select>
         </Feld>
         <Feld label="EP3-Kundennummer">{t(d.zuid)}</Feld>

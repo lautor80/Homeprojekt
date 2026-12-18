@@ -27,6 +27,7 @@ import {
   fensterZusammenfassen, gueltigBis, preisePruefen, PREISGRUPPEN, type PflegeFenster, type PflegeProdukt,
 } from './preis.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
+import { vorkassePersonSetzen } from '../platz/vorkasse-person.js';
 
 export const P_HALLE = {
   display: 'tco.halle:display',
@@ -437,6 +438,12 @@ export async function halleRoutes(app: FastifyInstance) {
     const d = kundeSchema.parse(req.body);
     await change(req, (tx) => kundeAendern(tx, adrnr, d));
     return { text: 'Anschrift gespeichert – sie gilt für alle Rechnungen, die ab jetzt gedruckt werden.' };
+  });
+
+  // Vorkasse bei eigenen Hallenbuchungen (platz/vorkasse.ts) – für Mitglieder und Hallenkunden
+  app.post('/halle/vorkasse', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
+    const { adrnr, art } = z.object({ adrnr: z.string(), art: z.enum(['STANDARD', 'IMMER', 'NIE']) }).parse(req.body);
+    return { text: await change(req, (tx) => vorkassePersonSetzen(tx, adrnr, art, benutzer(req))) };
   });
 
   app.post('/halle/kanal', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {

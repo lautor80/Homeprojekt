@@ -164,7 +164,8 @@ export function Vorstand() {
       }}>{row.original.erledigt_am ? 'Öffnen' : 'Erledigt'}</Button>) } as AnalyticalTableColumnDefinition] : []),
   ];
 
-  // Kopfbereich wie in den übrigen Apps: Filter des Reiters links, Kennzahlen (unabhängig vom Filter) rechts
+  // Kopfbereich wie in den übrigen Apps: Filter des Reiters links, Kennzahlen (unabhängig vom Filter) rechts.
+  // Der Aufgaben-Filter (Meine/Alle, nur offene) steht im Kopf der Tabelle im Reiter, nicht im Seitenkopf.
   const offeneAufgaben = d ? d.kennzahlen.aufgaben_offen + d.schritte.offen : 0;
   const kopf = d ? (
     <Filters>
@@ -179,17 +180,6 @@ export function Vorstand() {
           </Select>
         </Filter>
       </>)}
-      {tab === 'aufgaben' && <Filter label="Aufgaben">
-        <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
-          {/* Vorgabe „Meine“, umschaltbar auf „Alle“ (gespeichert in der Variante); ohne zugeordnetes Mitglied nur „Alle“ */}
-          <SegmentedButton accessibleName="Aufgaben von" onSelectionChange={(e) => setNurMeine((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.w === 'meine')}>
-            <SegmentedButtonItem data-w="meine" selected={meineFilter} disabled={!!schritte && !ich}
-                                 tooltip={schritte && !ich ? 'Dein Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die Sie verantwortlich sind'}>Meine</SegmentedButtonItem>
-            <SegmentedButtonItem data-w="alle" selected={!meineFilter}>Alle</SegmentedButtonItem>
-          </SegmentedButton>
-          <CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
-        </span>
-      </Filter>}
       <HeaderKpi label="Nächste Sitzung" value={naechste
         ? <Link onClick={() => navigate(`/tco/vorstand/${naechste.id}`)} tooltip={[naechste.titel, naechste.beginn && `${naechste.beginn} Uhr`, naechste.ort].filter(Boolean).join(' · ')}>{dat(naechste.datum)}</Link>
         : '–'} />
@@ -232,29 +222,26 @@ export function Vorstand() {
             <Tab data-key="themen" text={`Themenparkplatz (${d.themen.geparkt})`} icon="bookmark" selected={tab === 'themen'}>
               {tab === 'themen' && <ThemenParkplatz onFehler={setError} />}
             </Tab>
-            {/* Ideenbox (#809): eigener Reiter, getrennt vom Themenparkplatz */}
-            <Tab data-key="ideen" text="Ideen" icon="lightbulb" selected={tab === 'ideen'}>
-              {tab === 'ideen' && <IdeenVorstand onFehler={setError} onThema={setThema} />}
-            </Tab>
             <Tab data-key="umlauf" text={`Umlaufbeschlüsse (${d.umlauf.offen} laufend)`} icon="approvals" selected={tab === 'umlauf'}
                  additionalText={d.umlauf.meine ? `${d.umlauf.meine} für Sie` : undefined} design={d.umlauf.meine ? 'Critical' : 'Default'}>
               {tab === 'umlauf' && <UmlaufReiter onFehler={setError} onThema={setThema} onGeaendert={laden} />}
             </Tab>
-            <Tab data-key="ressorts" text="Zuständigkeiten" icon="org-chart" selected={tab === 'ressorts'}>
-              {tab === 'ressorts' && <RessortReiter onFehler={setError} />}
-            </Tab>
-            <Tab data-key="kapazitaet" text="Kapazität" icon="capital-projects" selected={tab === 'kapazitaet'}>
-              {tab === 'kapazitaet' && <KapazitaetSicht />}
-            </Tab>
-            <Tab data-key="beschluesse" text={`Beschlüsse (${beschluesse?.length ?? d.kennzahlen.beschluesse})`} icon="decision" selected={tab === 'beschluesse'}>
-              <Section flush plain>
-                {!beschluesse ? <BusyIndicator active /> : <ResponsiveTable columns={bSpalten} data={beschluesse} noDataText="Keine Beschlüsse gefunden." visibleRows={Math.min(Math.max(beschluesse.length, 3), 25)} />}
-              </Section>
-            </Tab>
             <Tab data-key="aufgaben" text={`Aufgaben (${offeneAufgaben} offen)`} icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
-                                {/* Aufgabe ohne Thema: liegt an einem eigenen, nicht im Themenparkplatz sichtbaren Thema – anlegen darf jeder im Vorstand */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.5rem' }}><Button icon="add" design="Emphasized" onClick={() => setFreiNeu(true)}>Neue Aufgabe</Button></div>
+                {/* Kopf der Tabelle: links der Filter (Meine/Alle, nur offene), rechts „Neue Aufgabe“ */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.5rem' }}>
+                  <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+                    {/* Vorgabe „Meine“, umschaltbar auf „Alle“ (gespeichert in der Variante); ohne zugeordnetes Mitglied nur „Alle“ */}
+                    <SegmentedButton accessibleName="Aufgaben von" onSelectionChange={(e) => setNurMeine((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.w === 'meine')}>
+                      <SegmentedButtonItem data-w="meine" selected={meineFilter} disabled={!!schritte && !ich}
+                                           tooltip={schritte && !ich ? 'Dein Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die Sie verantwortlich sind'}>Meine</SegmentedButtonItem>
+                      <SegmentedButtonItem data-w="alle" selected={!meineFilter}>Alle</SegmentedButtonItem>
+                    </SegmentedButton>
+                    <CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
+                  </span>
+                  {/* Aufgabe ohne Thema: liegt an einem eigenen, nicht im Themenparkplatz sichtbaren Thema – anlegen darf jeder im Vorstand */}
+                  <Button icon="add" design="Emphasized" onClick={() => setFreiNeu(true)}>Neue Aufgabe</Button>
+                </div>
                 {/* Eine Aufgabenliste (14.12.2026): alle Aufgaben in einer Tabelle – Herkunft und Ressort als Spalten, gruppierbar über den Spaltenkopf */}
                 {(() => {
                   const liste = meineSchritte;
@@ -283,6 +270,21 @@ export function Vorstand() {
                 {!meineAufgaben ? <BusyIndicator active /> : !!meineAufgaben.length && <ResponsiveTable columns={aSpalten} data={meineAufgaben} noDataText={meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'}
                                                                          groupable visibleRows={Math.min(Math.max(meineAufgaben.length, 3), 25)} />}
               </Section>
+            </Tab>
+            <Tab data-key="beschluesse" text={`Beschlüsse (${beschluesse?.length ?? d.kennzahlen.beschluesse})`} icon="decision" selected={tab === 'beschluesse'}>
+              <Section flush plain>
+                {!beschluesse ? <BusyIndicator active /> : <ResponsiveTable columns={bSpalten} data={beschluesse} noDataText="Keine Beschlüsse gefunden." visibleRows={Math.min(Math.max(beschluesse.length, 3), 25)} />}
+              </Section>
+            </Tab>
+            {/* Ideenbox (#809): eigener Reiter, getrennt vom Themenparkplatz */}
+            <Tab data-key="ideen" text="Ideen" icon="lightbulb" selected={tab === 'ideen'}>
+              {tab === 'ideen' && <IdeenVorstand onFehler={setError} onThema={setThema} />}
+            </Tab>
+            <Tab data-key="ressorts" text="Zuständigkeiten" icon="org-chart" selected={tab === 'ressorts'}>
+              {tab === 'ressorts' && <RessortReiter onFehler={setError} />}
+            </Tab>
+            <Tab data-key="kapazitaet" text="Kapazität" icon="capital-projects" selected={tab === 'kapazitaet'}>
+              {tab === 'kapazitaet' && <KapazitaetSicht />}
             </Tab>
           </TabContainer>
         </>

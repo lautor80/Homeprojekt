@@ -25,6 +25,7 @@ import { bereiteAnbieter, cfgLesen } from '../zahlung/logik.js';
 import { VORKASSE_STATUS_TEXT, cent, vorkasseNoetig, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
 import { rechnungAnlegen, zuordnen } from '../halle/daten.js';
 import { vereinLesen } from '../verein.js';
+import { vorkassePersonLesen } from './vorkasse-person.js';
 import type { Ich } from './logik.js';
 
 export const STORNO_GRUND = 'Vorkasse nicht bezahlt';
@@ -36,22 +37,23 @@ export function uhrzeit(d: Date): string {
   return tag === heute() ? t : `${dat(tag)} ${t}`;
 }
 
-/** Vorkasse-Einstellung und ob gerade ein Anbieter bereitsteht */
+/** Vorkasse-Einstellung und ob gerade ein Anbieter bereitsteht (unabhängig von der Einstellung – „immer“ je Person gilt auch bei „aus“) */
 export async function vorkasseEinstellung(db: Db): Promise<{ art: VorkasseArt; minuten: number; bereit: boolean }> {
   const c = await cfgLesen(db);
-  return { art: c.vorkasse, minuten: c.vorkasse_minuten, bereit: c.vorkasse !== 'AUS' && (await bereiteAnbieter(c)).length > 0 };
+  return { art: c.vorkasse, minuten: c.vorkasse_minuten, bereit: (await bereiteAnbieter(c)).length > 0 };
 }
 
 /** Braucht eine Buchung des Benutzers auf diesem Platz zu diesem Preis Vorkasse? (null = nein, sonst Frist in Minuten) */
 export async function vorkassePflicht(db: Db, ich: Ich, platz: { art: string; abrechnen: boolean }, betrag: number | null): Promise<{ minuten: number } | null> {
   const e = await vorkasseEinstellung(db);
-  if (e.art === 'AUS') return null;
+  const person = await vorkassePersonLesen(db, ich.adrnr);
+  if (person === 'NIE' || (e.art === 'AUS' && person !== 'IMMER')) return null;
   const [m] = await db`select 1 from tco.mitglieder where adrnr = ${ich.adrnr}`;
   const [r] = e.art === 'ERSTKUNDEN' && !m
     ? await db`select 1 from tco.rgkopf where status = '4' and (adrnr = ${ich.adrnr} or (${ich.kunde} <> '' and upper(trim(kunde)) = ${ich.kunde})) limit 1`
     : [];
   const noetig = vorkasseNoetig({
-    art: e.art, anbieterBereit: e.bereit, halle: platz.art === 'HALLE', abrechnen: platz.abrechnen, betrag, mitglied: !!m, bezahlteRechnung: !!r,
+    art: e.art, anbieterBereit: e.bereit, halle: platz.art === 'HALLE', abrechnen: platz.abrechnen, betrag, mitglied: !!m, bezahlteRechnung: !!r, person,
   });
   return noetig ? { minuten: e.minuten } : null;
 }
