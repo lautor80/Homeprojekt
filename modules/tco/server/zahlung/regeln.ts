@@ -86,6 +86,18 @@ export function vorkasseNoetig(a: {
  * Darf der Job eine offene Vorkasse freigeben? Erst nach der Frist – und solange der Kunde gerade auf der Bezahlseite ist
  * (laufende Zahlung, Bezahlseite noch gültig), noch nicht.
  */
+/** kürzeste Zeit zum Bezahlen, auch wenn der Termin gleich beginnt */
+export const VORKASSE_MIN_MINUTEN = 10;
+/**
+ * Frist einer Vorkasse: jetzt + eingestellte Minuten, spätestens aber der Spielbeginn (kurzfristige Buchung) –
+ * mindestens jedoch VORKASSE_MIN_MINUTEN, damit das Bezahlen noch möglich ist.
+ */
+export function fristBis(jetzt: Date, minuten: number, beginn: Date | null): Date {
+  const regel = jetzt.getTime() + minuten * 60_000;
+  const mindest = jetzt.getTime() + VORKASSE_MIN_MINUTEN * 60_000;
+  return new Date(beginn ? Math.max(Math.min(regel, beginn.getTime()), Math.min(mindest, regel)) : regel);
+}
+
 export function vorkasseVerfallen(frist: Date, laufendeZahlungSeit: Date | null, jetzt = new Date()): boolean {
   if (jetzt.getTime() < frist.getTime()) return false;
   return !(laufendeZahlungSeit && sitzungLaeuft(laufendeZahlungSeit, jetzt));

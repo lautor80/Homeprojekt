@@ -888,8 +888,8 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
         )}
         {vorkasse && (
           <MessageStrip design="Information" hideCloseButton>
-            <b>Vorkasse:</b> Als neuer Kunde bezahlst du die Hallenstunde gleich online. Die Stunde ist danach {vorkasse.minuten} Minuten für dich reserviert
-            und wird mit der Zahlung verbindlich – ohne Zahlung wird sie wieder frei.
+            <b>Vorkasse:</b> Diese Hallenstunde bezahlst du gleich online. Die Stunde ist danach {vorkasse.minuten} Minuten (höchstens bis Spielbeginn) für dich
+            reserviert und wird mit der Zahlung verbindlich – ohne Zahlung wird sie wieder frei. Du bekommst dazu eine E-Mail mit allen Angaben.
           </MessageStrip>
         )}
         {ich && !e.bid && p?.art === 'HALLE' && tag?.buchungssperre && (

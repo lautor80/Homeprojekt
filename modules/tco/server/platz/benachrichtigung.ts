@@ -5,7 +5,7 @@ import { icsKalender, type IcsTermin } from '../../../../server/src/lib/ics.js';
 import { pushAnBenutzer, pushStill } from '../../../../server/src/lib/push.js';
 import { dat } from '../format.js';
 import { minuten } from '../halle/preis.js';
-import { mailSenden } from '../kommunikation.js';
+import { mailSenden, type MailAnhang } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import { PUSH } from '../push.js';
 import { DB, vereinLesen, type Db, type Verein } from '../verein.js';
@@ -40,11 +40,13 @@ export const benachrichtigungSchema = z.object({
   absage: kanal,
   /** vorgemerkte Zeit ist frei geworden („Sag mir, wenn frei wird“, frei.ts); aus = kein Vormerken */
   frei: kanal,
+  /** Vorkasse (#558): reserviert – bitte bezahlen, bezahlt und gebucht, verfallen, Zahlung zu spät (vorkasse-mail.ts) */
+  vorkasse: kanal,
 });
 export type Benachrichtigung = z.infer<typeof benachrichtigungSchema>;
 
 export const VORGABE: Benachrichtigung = {
-  bestaetigung: 'mail', aenderung: 'mail', erinnerung: 'push', erinnerung_stunden: 2, erinnerung_abo: false, absage: 'beide', frei: 'push_mail',
+  bestaetigung: 'mail', aenderung: 'mail', erinnerung: 'push', erinnerung_stunden: 2, erinnerung_abo: false, absage: 'beide', frei: 'push_mail', vorkasse: 'mail',
 };
 
 export async function cfgLesen(db: Db = DB): Promise<Benachrichtigung> {
@@ -107,7 +109,7 @@ export async function empfaengerVon(db: Db, t: Pick<Termin, 'benutzer_id' | 'kun
   return { benutzerId: r.benutzer_id as string, email: (r.email as string | null) ?? null, name: (r.display_name as string) || '' };
 }
 
-const kurz = (t: Pick<Termin, 'datum' | 'von' | 'bis' | 'platz'>) => `${t.platz}, ${wochentagText(t.datum).slice(0, 2)} ${dat(t.datum)}, ${t.von}–${t.bis} Uhr`;
+export const kurz = (t: Pick<Termin, 'datum' | 'von' | 'bis' | 'platz'>) => `${t.platz}, ${wochentagText(t.datum).slice(0, 2)} ${dat(t.datum)}, ${t.von}–${t.bis} Uhr`;
 
 /** Kalendereintrag eines Termins (gleiche uid für Bestätigung, Änderung und Absage – der Kalender ersetzt den Eintrag) */
 export function terminIcs(v: Pick<Verein, 'name' | 'strasse' | 'plz_ort'>, t: Termin, o: { abgesagt?: boolean; url?: string | null } = {}): IcsTermin {
@@ -125,9 +127,10 @@ export function terminIcs(v: Pick<Verein, 'name' | 'strasse' | 'plz_ort'>, t: Te
 // Versand
 // ---------------------------------------------------------------------------
 
-type Anlass = 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage' | 'frei';
+export type Anlass = 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage' | 'frei' | 'vorkasse';
 const PUSH_ART: Record<Anlass, string> = {
   bestaetigung: PUSH.platzBuchung, aenderung: PUSH.platzBuchung, erinnerung: PUSH.platzErinnerung, absage: PUSH.platzAbsage, frei: PUSH.platzFrei,
+  vorkasse: PUSH.platzBuchung,
 };
 
 async function hatPushGeraet(db: Db, benutzerId: string): Promise<boolean> {
@@ -135,7 +138,7 @@ async function hatPushGeraet(db: Db, benutzerId: string): Promise<boolean> {
   return !!r?.ja;
 }
 
-export interface Nachricht { betreff: string; text: string; ics?: string | null; pfad?: string }
+export interface Nachricht { betreff: string; text: string; ics?: string | null; pfad?: string; anhaenge?: MailAnhang[] }
 
 /**
  * Nachricht zu einem Anlass an einen Empfänger – auf dem Weg, den der Verein für den Anlass eingestellt hat.
@@ -162,7 +165,7 @@ export async function senden(db: Db, anlass: Anlass, an: Empfaenger, n: Nachrich
       const r = await mailSenden(v, {
         modus: 'senden', anwendung: 'Platz buchen', objekt: anlass.toUpperCase(), an: an.email, benutzer: 'system', persoenlich: false,
         betreff: t.betreff, text: t.text,
-        anhaenge: n.ics ? [{ dateiname: 'Termin.ics', mime: 'text/calendar; charset=utf-8', inhalt: Buffer.from(n.ics, 'utf8') }] : [],
+        anhaenge: [...(n.ics ? [{ dateiname: 'Termin.ics', mime: 'text/calendar; charset=utf-8', inhalt: Buffer.from(n.ics, 'utf8') }] : []), ...(n.anhaenge ?? [])],
       });
       out.mail = r.status !== 'fehler';
     } catch { /* steht im E-Mail-Protokoll; die Buchung selbst ist davon unberührt */ }

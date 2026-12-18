@@ -22,7 +22,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { dat, heute } from '../format.js';
 import { bereiteAnbieter, cfgLesen } from '../zahlung/logik.js';
-import { VORKASSE_STATUS_TEXT, cent, vorkasseNoetig, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
+import { VORKASSE_STATUS_TEXT, cent, fristBis, vorkasseNoetig, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
 import { rechnungAnlegen, zuordnen } from '../halle/daten.js';
 import { vereinLesen } from '../verein.js';
 import { vorkassePersonLesen } from './vorkasse-person.js';
@@ -66,13 +66,15 @@ const info = (r: Record<string, any>): VorkasseInfo => ({
 
 /** Nach dem Anlegen einer Einzelbuchung (gleiche Transaktion): Vorkasse anlegen, wenn nötig. null = Buchung gilt sofort. */
 export async function vorkasseAnlegen(tx: Db, ich: Ich, bid: string): Promise<VorkasseInfo | null> {
-  const [b] = await tx`select b.bid, b.datum::text as datum, b.kunde, b.preis::float8 as preis, p.art, p.abrechnen
+  const [b] = await tx`select b.bid, b.datum::text as datum, b.kunde, b.preis::float8 as preis, p.art, p.abrechnen,
+                              ((b.datum + b.time_start) at time zone 'Europe/Berlin') as beginn
                          from tco.bookings b join tco.plaetze p on upper(trim(p.name)) = upper(trim(b.platz)) where b.bid = ${bid} limit 1`;
   if (!b) return null;
   const p = await vorkassePflicht(tx, ich, { art: b.art, abrechnen: !!b.abrechnen }, b.preis == null ? null : Number(b.preis));
   if (!p) return null;
   const [r] = await tx`insert into tco.platz_vorkasse (bid, datum, adrnr, benutzer_id, kunde, betrag, frist)
-                       values (${bid}, ${b.datum}, ${ich.adrnr}, ${ich.benutzerId}, ${b.kunde}, ${cent(Number(b.preis))}, now() + make_interval(mins => ${p.minuten}))
+                       values (${bid}, ${b.datum}, ${ich.adrnr}, ${ich.benutzerId}, ${b.kunde}, ${cent(Number(b.preis))},
+                               ${fristBis(new Date(), p.minuten, b.beginn ? new Date(b.beginn) : null)})
                        returning *`;
   return info(r);
 }
@@ -186,17 +188,20 @@ export async function vorkassenListe(db: Db): Promise<VorkasseZeile[]> {
 }
 
 /**
- * Nach der bestätigten Zahlung (nicht kritisch, Fehler werden verschluckt): Jetzt ist die Buchung verbindlich – Buchungsbestätigung
- * wie bei jeder neuen Buchung und, ohne Hallenschlüssel am Tag, die Push-Nachricht „Halle aufsperren“ an den Hallenwart.
+ * Nach der bestätigten Zahlung (nicht kritisch, Fehler werden verschluckt): Jetzt ist die Buchung verbindlich – eine Nachricht
+ * „Zahlung erhalten – Platz gebucht“ mit Kalendereintrag und Rechnung (statt der normalen Buchungsbestätigung) und, ohne
+ * Hallenschlüssel am Tag, die Push-Nachricht „Halle aufsperren“ an den Hallenwart.
  */
 export async function nachZahlung(db: Db, bid: string): Promise<void> {
-  const [b] = await db`select v.datum::text as datum, v.adrnr, v.kunde, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis
-                         from tco.platz_vorkasse v join tco.bookings b on b.bid = v.bid and b.datum = v.datum where v.bid = ${bid}`;
+  const [b] = await db`select v.datum::text as datum, v.adrnr, v.kunde, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis, p.art
+                         from tco.platz_vorkasse v join tco.bookings b on b.bid = v.bid and b.datum = v.datum
+                         left join tco.plaetze p on upper(trim(p.name)) = upper(trim(b.platz)) where v.bid = ${bid}`;
   if (!b) return;
-  const { bestaetigen } = await import('./benachrichtigung.js');
-  await bestaetigen(db, { bid, datum: b.datum }, 'neu').catch(() => null);
   const { hatSchluessel, aufsperrenNachricht } = await import('./schluessel.js');
-  if (await hatSchluessel(db, b.adrnr, b.datum)) return;
+  const halleZu = b.art === 'HALLE' && !(await hatSchluessel(db, b.adrnr, b.datum).catch(() => true));
+  const { bezahltMelden } = await import('./vorkasse-mail.js');
+  await bezahltMelden(db, bid, { halleZu }).catch(() => null);
+  if (!halleZu) return;
   const { pushAnRecht } = await import('../../../../server/src/lib/push.js');
   const { PUSH } = await import('../push.js');
   await pushAnRecht('tco.platzbuchung:verwalten', PUSH.aufsperren, aufsperrenNachricht(b.kunde, b.datum, b.von, b.bis === '00:00' ? '24:00' : b.bis)).catch(() => 0);

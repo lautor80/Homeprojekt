@@ -5,6 +5,9 @@ import type { Kontakt } from '../kommunikation.js';
 import { alleFusszeilen, betragText, C, girocode, kuerzen, LEFT, umbruch } from '../pdf/layout.js';
 import type { DruckPosition } from './daten.js';
 import { ibanMaske, type RechnungLastschrift } from './lastschrift.js';
+
+/** Rechnung online bezahlt (Online-Zahlung, vollständig): erscheint statt Zahlungsziel und GiroCode */
+export interface RechnungBezahlt { datum: string; weg: string; referenz: string }
 import { heute } from '../../../../server/src/datum.js';
 import { zahlText } from '../../../../server/src/zahlen.js';
 import { KEY_ABO, KEY_EINZEL } from './preis.js';
@@ -33,7 +36,9 @@ export function anschriftZeilen(kunde: Kontakt, nameMitAnrede: string): string[]
 }
 
 export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am: string | null; betrag: number }, kunde: Kontakt, pos: DruckPosition[],
-  ls: RechnungLastschrift | null = null): Promise<Buffer> {
+  ls: RechnungLastschrift | null = null, bezahlt: RechnungBezahlt | null = null): Promise<Buffer> {
+  // online bezahlt (Vorkasse, „Jetzt bezahlen“): Zahlungsdatum, Weg und Referenz statt Zahlungsziel/GiroCode bzw. Lastschrift
+  if (bezahlt) ls = null;
   const p = new Pdf({ title: `Rechnung ${k.rgnr_txt}`, author: v.name, creator: 'TCO Vereinsportal' });
   p.newPage();
   const datum = k.angelegt_am ?? heute();
@@ -53,15 +58,15 @@ export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am:
   const grau = { size: 7, color: C.grau };
   const fett = { size: 9.5, bold: true, color: C.ink };
   p.text(LEFT, 58, 'RECHNUNG AN', grau);
-  p.text(66, 58, ls ? 'EINZUG AB' : 'ZAHLUNGSZIEL', grau);
+  p.text(66, 58, bezahlt ? 'BEZAHLT AM' : ls ? 'EINZUG AB' : 'ZAHLUNGSZIEL', grau);
   p.text(104, 58, 'ANSPRECHPARTNER', grau);
   p.text(144, 58, 'STEUERNUMMER', grau);
   // Anschrift: mit Verein/Firma (Einmalkunde) eine Zeile mehr – Firma fett, darunter der Ansprechpartner ohne Anrede
   const zeilen = anschriftZeilen(kunde, name);
   zeilen.forEach((z, i) => p.text(LEFT, 63 + i * 4.5, kuerzen(p, z, i === 0 ? 9.5 : 9, 46), i === 0 ? fett : { size: 9, color: C.ink }));
-  p.text(66, 63, dat(ls ? ls.einzugAb : ziel), fett);
+  p.text(66, 63, dat(bezahlt ? bezahlt.datum : ls ? ls.einzugAb : ziel), fett);
   p.text(66, 69.5, 'ZAHLUNGSART', grau);
-  p.text(66, 74, ls ? 'SEPA-Lastschrift' : 'Rechnung', fett);
+  p.text(66, 74, bezahlt ? `${bezahlt.weg} (online)` : ls ? 'SEPA-Lastschrift' : 'Rechnung', fett);
   p.text(104, 63, v.ansprechpartner ?? '', fett);
   p.text(144, 63, v.steuernr ?? '', fett);
 
@@ -116,7 +121,10 @@ export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am:
   }
   // Dank für die Hallenbuchung nur, wenn die Rechnung Hallenmiete enthält (nicht z. B. bei einem Geräteverkauf an einen Einmalkunden)
   const dank = hatHallenmiete(pos) ? ['Vielen Dank für Ihre Buchung in unserer Tennishalle.'] : [];
-  const absaetze = ls ? [
+  const absaetze = bezahlt ? [
+    ...dank,
+    `Der Rechnungsbetrag wurde am ${dat(bezahlt.datum)} über ${bezahlt.weg} bezahlt (Referenz ${bezahlt.referenz}). Sie müssen nichts weiter tun.`,
+  ] : ls ? [
     ...dank,
     `Den Rechnungsbetrag ziehen wir frühestens am ${dat(ls.einzugAb)} per SEPA-Lastschrift von Ihrem Konto ${ibanMaske(ls.iban)} ein `
       + `(Mandatsreferenz ${ls.mandatsref}, Gläubiger-ID ${ls.glaeubigerId}). Sie müssen nichts weiter tun.`,
@@ -142,8 +150,18 @@ export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am:
   p.rect(104, y, 88, 13, { fill: C.orangeSoft, radius: 3 });
   p.rect(104, y + 7, 88, 6, { fill: C.orangeSoft });
   p.rect(104, y, 88, 64, { stroke: C.orange, lw: 0.45, radius: 3 });
-  p.text(109, y + 8.6, ls ? 'WIRD EINGEZOGEN' : 'ZU ZAHLEN', { size: 8, bold: true, color: C.orangeDk });
+  p.text(109, y + 8.6, bezahlt ? 'BEZAHLT' : ls ? 'WIRD EINGEZOGEN' : 'ZU ZAHLEN', { size: 8, bold: true, color: C.orangeDk });
   p.text(187, y + 9.3, betragText(k.betrag), { size: 15, bold: true, color: C.orangeDk, align: 'R' });
+  if (bezahlt) {
+    const zeilen: [string, string][] = [[dat(bezahlt.datum), 'Bezahlt am'], [`${bezahlt.weg} (online)`, 'Zahlungsweg'], [bezahlt.referenz, 'Referenz']];
+    zeilen.forEach(([w, l], i) => {
+      p.text(109, y + 21 + i * 8.2, w, { size: 9, bold: true, color: C.ink });
+      p.text(109, y + 24.6 + i * 8.2, l, { size: 7.5, color: C.grau });
+    });
+    p.text(109, y + 52, 'BEZAHLT – Sie müssen nichts weiter tun.', { size: 9, bold: true, color: C.orangeDk });
+    alleFusszeilen(p, v);
+    return p.render();
+  }
   if (ls) {
     const zeilen: [string, string][] = [
       [kuerzen(p, ls.kontoinhaber, 9, 78), 'Kontoinhaber'], [ibanMaske(ls.iban), 'IBAN'], [dat(ls.einzugAb), 'Einzug frühestens am'],
