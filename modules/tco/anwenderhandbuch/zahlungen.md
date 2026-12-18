@@ -10,6 +10,8 @@ In **Zahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins in eine
 
 Du findest die App im Menü unter **Finanzen → Zahlungen**.
 
+Für Auswertungen über mehrere Jahre gibt es die [Zahlungsauswertung](kapitel:tco-zahlungsauswertung) (Knopf **Auswertung**).
+
 Die Transaktionen des SumUp-Kontos werden **im Portal gespeichert**. Der Job **SumUp-Zahlungen abholen** holt sie jede Stunde; mit **Von SumUp abholen** holst du einen Zeitraum sofort. Bargeld und Banküberweisungen stehen nicht hier, sondern in **Kasse zählen** (Theke) und in den **FI-Belegen**.
 
 ## Die Seite auf einen Blick
@@ -23,7 +25,7 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 
 | Bereich | Inhalt |
 | --- | --- |
-| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, **Erstattet** und die Zahl der Zahlungen **Zu klären** |
+| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, **Erstattet** und die Zahl der Zahlungen **Zu klären**; Knöpfe **Anzeigen**, **Von SumUp abholen**, **CSV-Export**, **Auswertung** |
 | **Zahlungen** | die Tabelle; über jeden Spaltenkopf sortieren und filtern; unten, wann zuletzt von SumUp abgeholt wurde |
 
 | Spalte | Inhalt |
@@ -43,7 +45,7 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 - **nur bei SumUp** – bei SumUp bezahlt, im Portal kein Beleg, z. B. am Kartenleser kassiert, aber in der Theke nicht erfasst, oder eine Erstattung. Der Mauszeiger zeigt den Grund.
 - **nur im Portal** – an der Theke als *Karte* kassiert, bei SumUp aber keine Zahlung gleichen Betrags an diesem Tag (z. B. falsche Zahlart gewählt).
 - **vom Anbieter bestätigt** – PayPal-Zahlung aus „Jetzt bezahlen“; PayPal hat sie beim Bezahlen bestätigt.
-- **nicht geprüft** – Theke mit PayPal oder SumUp nicht eingerichtet.
+- **nicht geprüft** – Theke mit PayPal, SumUp nicht eingerichtet, oder die Zahlung liegt vor dem ersten Tag, ab dem SumUp-Transaktionen im Portal gespeichert sind (dann steht oben ein Hinweis mit diesem Tag).
 
 ## Funktionen im Einzelnen
 
@@ -61,6 +63,11 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 - **So geht es:** Oben **Quelle**, **Abgleich** (z. B. **Zu klären** = nur bei SumUp oder nur im Portal) und **Stand** (Vorgabe: nur erfolgreiche) wählen; dazu Filter und Sortierung im Spaltenkopf. Die Auswahl als Variante sichern, z. B. „Theke zu klären“.
 - **Wer darf:** alle mit *Online-Zahlungen ansehen*; Varianten für alle nur mit *Einstellungen bearbeiten*.
 - **Danach:** Die Tabelle und die **Summe der angezeigten** passen sich an.
+
+### Auswertung über mehrere Jahre
+- **So geht es:** **Auswertung**.
+- **Wer darf:** alle mit *Zahlungsauswertung ansehen* (sonst fehlt der Knopf).
+- **Danach:** Die [Zahlungsauswertung](kapitel:tco-zahlungsauswertung) öffnet sich mit Kacheln und Diagrammen über die letzten Jahre. Ein Klick dort auf ein Jahr, einen Monat oder **Zu klären** führt mit Zeitraum und Filter hierher zurück.
 
 ### CSV-Export
 - **So geht es:** **CSV-Export**.

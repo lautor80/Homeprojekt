@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BusyIndicator, Button, DatePicker, Link, MessageStrip, ObjectStatus, Option, Select } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
@@ -21,6 +22,7 @@ import { OZ } from './JetztBezahlen';
  * „Von SumUp abholen“), PayPal-Zahlungen aus dem Portal und an der Theke mit Karte
  * kassierte Belege – mit Abgleich gegen die Belege im Portal (Server: zahlung/uebersicht.ts). Filter, Sortierung und
  * Varianten über die Tabelle (ResponsiveTable), CSV für Excel. Recht: Online-Zahlungen ansehen.
+ * Aufruf mit ?von&bis&quelle&abgleich (z. B. aus der Zahlungsauswertung) setzt Zeitraum und Filter vor.
  */
 type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE';
 interface Zeile {
@@ -47,11 +49,21 @@ const zeitText = (z: Zeile) => {
 };
 const OFFENE: Abgleich[] = ['NUR_SUMUP', 'NUR_PORTAL'];
 
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
 export function Zahlungen() {
   const can = useCan();
-  const [zeit, setZeit] = useState(() => ({ von: isoTag(new Date(Date.now() - 30 * 86_400_000)), bis: isoTag(new Date()) }));
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [zeit, setZeit] = useState(() => {
+    const von = params.get('von') ?? '', bis = params.get('bis') ?? '';
+    return ISO.test(von) && ISO.test(bis) ? { von, bis } : { von: isoTag(new Date(Date.now() - 30 * 86_400_000)), bis: isoTag(new Date()) };
+  });
   const [abruf, setAbruf] = useState(zeit);
-  const [a, setAuswahl] = useState<Auswahl>(LEER);
+  const [a, setAuswahl] = useState<Auswahl>(() => {
+    const quelle = params.get('quelle') ?? '', abgleich = params.get('abgleich') ?? '';
+    return { ...LEER, quelle: ['SUMUP', 'PAYPAL', 'THEKE'].includes(quelle) ? quelle : '', abgleich: ['OFFEN', 'ZUGEORDNET', 'NUR_SUMUP', 'NUR_PORTAL'].includes(abgleich) ? abgleich : '' };
+  });
   const setA = (x: Partial<Auswahl>) => setAuswahl((v) => ({ ...v, ...x }));
   const [error, setError] = useState<string | null>(null);
   const [holt, setHolt] = useState(false);
@@ -108,6 +120,7 @@ export function Zahlungen() {
                <Button design="Emphasized" icon="refresh" disabled={loading || holt} onClick={anzeigen}>Anzeigen</Button>
                {data?.eingerichtet && <Button icon="download-from-cloud" disabled={loading || holt} tooltip="Transaktionen des gewählten Zeitraums jetzt bei SumUp abholen und speichern" onClick={abholen}>{holt ? 'Wird abgeholt …' : 'Von SumUp abholen'}</Button>}
                <Button icon="excel-attachment" disabled={!data || loading} tooltip="Alle Zahlungen des Zeitraums als CSV-Datei (Excel)" onClick={exportieren}>CSV-Export</Button>
+               {can('tco.onlinezahlung:auswertung') && <Button icon="vertical-stacked-chart" tooltip="Auswertung über mehrere Jahre mit Kacheln und Diagrammen" onClick={() => navigate('/tco/zahlungsauswertung')}>Auswertung</Button>}
              </>}
              header={
                <Filters>
