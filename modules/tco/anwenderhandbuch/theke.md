@@ -10,7 +10,7 @@ Mit der App **Theke** kassierst du Gäste und schreibst Verzehr von Mitgliedern 
 
 Du findest die App im Menü unter **Clubhaus → Theke**.
 
-![Theke: Gast oder Mitglied, offene Gastbelege zum Fortsetzen und die Preisliste mit Reiter Häufig und Gästepreisen (Beispiel mit erfundenen Namen, Testdaten)](bilder/theke.png)
+![Theke am Tablet: Gruppen mit Symbol (Häufig, Bier, Alkoholfrei …), Kacheln mit Bild und Anzahl, rechts der Warenkorb mit Beilage und Aufpreis (Testdaten, Bilder sind Platzhalter)](bilder/theke.png)
 
 ## Die Seite auf einen Blick
 
@@ -25,9 +25,26 @@ Oben wählst du den Modus **Gast** oder **Mitglied**. Daneben stehen die **Offen
 | **Offene Gastbelege** | Belege, die noch nicht bezahlt sind |
 | **Heute** | alle Positionen des Tages |
 | **Heute kassiert** | heute bezahlte Gastbelege mit Zahlart |
-| **Barkasse** | Wechselgeld, bar kassiert seit dem letzten Zählen, Soll in der Kasse und die letzten Kassenberichte; **Kasse zählen** |
+| **Barkasse** | Wechselgeld, bar kassiert seit dem letzten Abschluss, Soll in der Kasse und die letzten Kassenstürze; **Kassensturz** |
 
-Die Preisliste funktioniert in beiden Modi gleich: Rubrik wählen, ein Tipp auf das Produkt (oder **+**) zählt eins mehr, **–** eins weniger; darunter die gewählten Positionen mit **Summe** und **Leeren**. Vorne steht **Häufig** mit den Produkten, die in den letzten zwei Monaten am meisten gebucht wurden – meist findest du dort alles für den Abend. Für Gäste gelten die Gästepreise, wo welche hinterlegt sind („(Gästepreis)“).
+Die Preisliste funktioniert in beiden Modi gleich wie in einem Kassensystem: oben die **Gruppen** mit Symbol (z. B. Bier, Alkoholfrei, Warme Speisen), darunter die Produkte als **Kacheln** mit Bild. Ein Tipp auf die Kachel zählt eins mehr, die Zahl oben rechts zeigt, wie viele schon gewählt sind. Der **Warenkorb** steht am Tablet rechts daneben, am Handy darunter: jede Zeile mit **–** und **+**, dazu **Summe** und **Leeren**. Vorne steht **Häufig** mit den Produkten, die in den letzten zwei Monaten am meisten gebucht wurden – meist findest du dort alles für den Abend. Für Gäste gelten die Gästepreise, wo welche hinterlegt sind („· Gast“). Ausverkaufte Produkte sind blass und lassen sich nicht antippen.
+
+Gruppen, Bilder und Reihenfolge legt der Kassenwart fest, siehe [Konten und Produkte](kapitel:tco-konten-produkte).
+
+## Speisen mit Beilage und Extras
+
+Steht an einer Kachel **+ Auswahl**, öffnet ein Tipp erst die Auswahl:
+
+![Auswahl bei der Bratwurst: Beilage (genau eine, Pommes +1,50 €) und Extras (beliebig viele), unten Hinzufügen mit dem Preis (Testdaten)](bilder/theke-extras.png)
+
+1. Wähle unter **Beilage** genau eine Option, unter **Extras** beliebig viele.
+2. Tippe **Hinzufügen · …**. Der Preis enthält die Aufpreise.
+
+Im Warenkorb steht jede Variante als eigene Zeile („mit Pommes (+1,50 €)“); auf dem Beleg steht z. B. „Bratwurst (Pommes, Ketchup)“.
+
+## Ausverkauft markieren
+
+Ist ein Kuchen weg, tippe über den Kacheln **Ausverkauft markieren** und dann die Kachel an. Ein zweiter Tipp macht sie wieder verfügbar. Mit **Fertig – Ausverkauft markieren beenden** geht es normal weiter.
 
 ## Für ein Mitglied anschreiben
 
@@ -91,22 +108,28 @@ Schließt du den Wartedialog mit **Im Hintergrund weiter**, steht beim Beleg unt
 
 Das geht nur, wenn in den Gutschein-Einstellungen **an der Theke einlösbar** eingeschaltet ist, siehe [Hallenschlüssel und Gutscheine](kapitel:tco-schluessel-gutscheine). Zehnerkarten gelten nur für Hallenstunden.
 
-## Kasse zählen (Kassenbericht)
+## Kassensturz (Zwischensturz und Abschluss)
 
 Am Ende des Abends oder bei der Übergabe an den nächsten Thekendienst:
 
-![Dialog „Kasse zählen“: Wechselgeld, bar kassiert laut Belegen, Soll, gezählt und Abgabe an den Kassenwart (Testdaten)](bilder/theke-kasse.png)
+![Dialog „Kassensturz“: links Bargeld nach Scheinen und Münzen gezählt, rechts Soll und Ist je Zahlart, Grund der Differenz und Abgabe an den Kassenwart (Testdaten)](bilder/theke-kasse.png)
 
-1. Tippe unter **Barkasse** auf **Kasse zählen**.
-2. **Wechselgeld zu Beginn** ist vorbelegt mit dem, was nach dem letzten Zählen in der Kasse blieb. Darunter stehen die Bareinnahmen laut Belegen und das **Soll in der Kasse**.
-3. Zähle das Bargeld und trag es unter **Gezählt** ein. Weicht es ab, steht die Differenz da – trag dann unter **Bemerkung** kurz den Grund ein.
-4. Gibst du Geld an den Kassenwart ab, trag es unter **An den Kassenwart abgegeben** ein. Der Rest ist beim nächsten Mal das Wechselgeld.
-5. **Kassenbericht sichern**.
+1. Tippe unter **Barkasse** auf **Kassensturz**.
+2. **Wechselgeld zu Beginn** ist vorbelegt mit dem, was nach dem letzten Abschluss in der Kasse blieb.
+3. Zähle das Bargeld: trag je Schein und Münze die **Anzahl** ein, das Kleingeld (50 ct bis 1 ct) als Betrag. **Gezählt** rechnet sich selbst. Mit **Nur Summe eingeben** trägst du stattdessen nur den Betrag ein.
+4. Rechts unter **Soll und Ist je Zahlart** siehst du Bar (Soll aus den Belegen gegen dein gezähltes Ist) und die anderen Zahlarten seit dem letzten Abschluss: **Karte am SumUp-Leser** ist von SumUp bestätigt, **Karte ohne Leser vermerkt** und **PayPal** prüft der Kassenwart später im SumUp- bzw. PayPal-Konto.
+5. Weicht Bar ab, trag unter **Grund / Bemerkung** kurz den Grund ein.
+6. Wähle:
+   - **Zwischensturz** – nur zählen und festhalten, z. B. bei der Übergabe an den nächsten Thekendienst. Es wird nichts abgegeben, der Abend läuft weiter.
+   - **Abschluss – Kassenbericht** – am Ende: trag unter **Beim Abschluss an den Kassenwart abgegeben** den Betrag ein (vorgeschlagen ist alles über dem Wechselgeld). Was bleibt, ist beim nächsten Mal das Wechselgeld.
+
+Der Kassenwart sieht alle Kassenstürze im Verzehrbuch unter **Kassenberichte** und bestätigt dort, dass er die Abgabe erhalten hat.
 
 ```ablauf
 Thekendienst: Gäste kassieren
-Thekendienst: Kasse zählen
-Kassenwart: Abgabe übernehmen
+Thekendienst: Zwischensturz bei der Übergabe
+Thekendienst: Abschluss mit Abgabe
+Kassenwart: Abgabe erhalten bestätigen
 ```
 
 ## Offene Gastbelege
@@ -135,10 +158,20 @@ Die App braucht das Recht **Thekendienst** (Administration → Rollen). **Beleg 
 
 ![Offenen Gastbeleg fortsetzen: Bisher auf dem Beleg, Hinzufügen, Kassieren und Neuer Gast (Testdaten)](bilder/theke-fortsetzen.png)
 
-### Produkt antippen, + und –, Leeren
-- **So geht es:** Rubrik wählen (oder **Häufig**), Produkt antippen oder **+** (eins mehr), **–** (eins weniger); **Leeren** setzt die Auswahl zurück.
+### Kachel antippen, + und –, Leeren
+- **So geht es:** Gruppe wählen (oder **Häufig**), Kachel antippen (eins mehr); im Warenkorb **+** und **–** je Zeile; **Leeren** setzt die Auswahl zurück.
 - **Wer darf:** Recht *Thekendienst*.
 - **Danach:** Nur die Auswahl auf dem Gerät ändert sich; gebucht wird erst mit dem nächsten Knopf.
+
+### Beilage und Extras wählen
+- **So geht es:** Kachel mit **+ Auswahl** antippen, Optionen wählen, **Hinzufügen · …**.
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** Eine Warenkorbzeile mit den gewählten Optionen und dem Preis inklusive Aufpreis; nur die Auswahl auf dem Gerät ändert sich.
+
+### Ausverkauft markieren
+- **So geht es:** **Ausverkauft markieren** → Kachel antippen (noch einmal = wieder verfügbar) → **Fertig – Ausverkauft markieren beenden**.
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** Das Produkt ist an allen Geräten blass mit „ausverkauft“ und lässt sich nicht antippen, bis es wieder verfügbar ist.
 
 ### Auf Konto anschreiben
 - **So geht es:** Modus **Mitglied**, Mitglied suchen und wählen, Produkte wählen, **Auf Konto anschreiben**.
@@ -175,10 +208,10 @@ Die App braucht das Recht **Thekendienst** (Administration → Rollen). **Beleg 
 - **Wer darf:** Recht *Thekendienst*; nur wenn Gutscheine an der Theke eingeschaltet sind.
 - **Danach:** Der Gutschein wird um den Betrag des Belegs (höchstens sein Guthaben) gekürzt. Deckt er alles, steht als Zahlart „Gutschein“.
 
-### Kasse zählen
-- **So geht es:** **Barkasse** → **Kasse zählen** → Wechselgeld prüfen, **Gezählt**, ggf. Abgabe und Bemerkung → **Kassenbericht sichern**.
-- **Wer darf:** Recht *Thekendienst*. Alle Kassenberichte sieht, wer das Verzehrbuch ansehen darf.
-- **Danach:** Ein Kassenbericht mit Wechselgeld, Bareinnahmen, gezähltem Betrag, Abgabe und Differenz ist gesichert. Die bis dahin bar kassierten Belege zählen nicht mehr zur offenen Barkasse.
+### Kassensturz
+- **So geht es:** **Barkasse** → **Kassensturz** → Wechselgeld prüfen, Scheine und Münzen zählen (oder **Nur Summe eingeben**), bei Differenz den Grund → **Zwischensturz** oder **Abschluss – Kassenbericht** (mit Abgabe).
+- **Wer darf:** Recht *Thekendienst*. Alle Kassenberichte sieht, wer das Verzehrbuch ansehen darf; die Abgabe bestätigt, wer *Verzehr verwalten* hat.
+- **Danach:** Ein Zwischensturz hält Zählliste, gezählten Betrag und Differenz fest, ändert aber nichts an der offenen Barkasse. Ein Abschluss sichert dazu Abgabe und Soll je Zahlart; die bis dahin kassierten Belege zählen nicht mehr zur offenen Kasse, und das Verbleibende ist das neue Wechselgeld.
 
 ### Positionen und Beleg
 - **So geht es:** Listen-Symbol **Positionen** bei einem offenen Beleg bzw. PDF-Symbol **Beleg** unter **Heute kassiert**.
@@ -210,7 +243,8 @@ Die App braucht das Recht **Thekendienst** (Administration → Rollen). **Beleg 
 | Problem | Lösung |
 | --- | --- |
 | Ein Mitglied ist nicht zu finden. | Ausgetretene Mitglieder stehen nicht mehr in der Liste. Kassiere als Gast. |
-| Ein Artikel fehlt. | Sag dem Kassenwart Bescheid, er ergänzt die Preisliste. |
+| Ein Artikel fehlt. | Sag dem Kassenwart Bescheid, er ergänzt die Preisliste. Steht er nur in einer anderen Gruppe, schau unter **Häufig** oder in den anderen Reitern. |
+| Eine Kachel ist blass mit „ausverkauft“. | Ist doch wieder etwas da: **Ausverkauft markieren** → Kachel antippen. |
 | „Gutscheine gelten an der Theke noch nicht“. | Der Kassenwart schaltet es unter Gutscheine → **Einstellungen** ein. |
 | „Es ist kein SumUp-Kartenleser gekoppelt“. | Der Kassenwart koppelt ihn im Verzehrbuch unter **Preisliste** → **Einstellungen Verzehr**, siehe [Clubhausabrechnung und Verzehrbuch](kapitel:tco-clubhaus). |
 | Der Kartenleser reagiert nicht. | Leser einschalten und mit dem WLAN verbinden (er braucht Internet). Sonst am Leser von Hand kassieren und **Ohne Kartenleser vermerken**. |

@@ -24,6 +24,21 @@ Kassenbericht: Wechselgeld = gezählt minus Abgabe des letzten Berichts (änderb
 - Koppeln/Entkoppeln: Verzehrbuch → Preisliste → Einstellungen Verzehr (`/verzehr/leser`, Recht Verzehr verwalten).
 - Nicht gegen echtes SumUp getestet (Attrappe in `server/test/tco_theke_karte.test.ts`).
 
+## Theke wie ein Kassensystem (18.12.2026, Mockup `Konzepte/theke-produkte/`)
+
+Torsten wollte Bilder zu Produkten, Speisen verkaufen und Gruppierungen „wie in einem etablierten System“ sowie einen Kassensturz.
+
+- Migration 226: `tco.vz_gruppe` (Anzeigegruppen mit Symbol/Reihenfolge; je Rubrik eine Standardgruppe `rubrik` G/S/X, nicht löschbar), `tco.vz_artikel` (je Produktschlüssel: Gruppe, Reihenfolge, ausverkauft, theke, mein_verzehr – unabhängig von der Preisversion in `tco.produkte`), `tco.vz_artikel_bild` (Vorschau-Bild, ohne Audit), `tco.vz_auswahl`/`vz_auswahl_option`/`vz_artikel_auswahl` (Beilage/Extras mit Regel pflicht/mehrfach und Aufpreis), `vz_posten.zusatz`, `vz_kassenbericht.art` (ABSCHLUSS/ZWISCHEN), `stueckelung`, `zahlarten`, `bestaetigt_von/_am`.
+- Gruppen sind nur Anzeige; die Rubrik (Schlüsselbereich 100/200/300) bleibt die Grundlage für Buchhaltung und Abrechnung.
+- Optionen: `verzehr/artikel.ts` `optionenPruefen` (Pflicht, höchstens eine, fremde Optionen abgelehnt). Position: `text` = Produkt, `zusatz` = Optionen, Preis inkl. Aufpreis; Anzeigen lesen `text (zusatz)`, Kennzahlen gruppieren nach dem Produkttext.
+- Warenkorb im Browser: Schlüssel `Produkt|Option,Option` (typen.ts `korbSchluessel`), je Variante eine Zeile.
+- Bilder: Browser verkleinert auf 400 px (JPEG) und schickt eine data-URL (`PUT /verzehr/artikel/:key/bild`, max. 400 kB); aus Immich holt der Server die Miniatur (`POST …/bild/immich`) und speichert sie, die ID bleibt vermerkt. Abruf `GET /verzehr/bild/:key?v=<stand>` (Cache 7 Tage). Die Immich-Auswahl ist jetzt auch mit *Verzehr verwalten* offen.
+- Ausverkauft darf der Thekendienst umschalten (`POST /verzehr/artikel/:key/ausverkauft`), sonstige Pflege nur *Verzehr verwalten*.
+- Kassensturz: Zwischensturz zählt nur (keine Abgabe, Belege bleiben offen, Wechselgeld unverändert); Abschluss nimmt alle bis dahin bezahlten Gastbelege (alle Zahlarten) in `belege`, das Soll je Zahlart (`bar`, `karte_leser` = mit bestätigter `vz_kartenzahlung`, `karte_vermerkt`, `paypal`, `gutschein`) wird gespeichert. Zählliste muss zur Summe passen. Der Kassenwart bestätigt die Abgabe (`POST /verzehr/kassenberichte/:id/bestaetigen`), Verzehrbuch-Reiter **Kassenberichte** mit CSV.
+- Pflege-Oberfläche: `web/verzehr/Sortiment.tsx` (Sicht „Speisen und Gästepreise“ in Produkte und Preise), Kacheln `Preiswahl.tsx`, Kassensturz in `Theke.tsx`, `Kassenberichte.tsx`.
+- Test: `server/test/tco_theke_produkte.test.ts`.
+
 ## Offen
 - **Kassensicherungsverordnung**: Bei Barverkäufen an Gäste kann die Theke als elektronisches Aufzeichnungssystem gelten (TSE-Pflicht). Empfehlung: mit dem Steuerberater klären; bei ~50 € bar im Monat ggf. Bargeld nur über die offene Ladenkasse mit Kassenbericht. Nicht gebaut.
-- Kassenberichte im Verzehrbuch anzeigen (Route vorhanden, Oberfläche nicht).
+- Küchenbon (Speisen als Bon an die Küche) – bewusst nicht gebaut (Torsten 18.12.: „Alles außer Küchenbon“).
+- Buchung der Abgabe in der FI (Kasse an Bank) – nicht gebaut, Bestätigung nur als Haken im Kassenbericht.

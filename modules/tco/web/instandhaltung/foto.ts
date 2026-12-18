@@ -5,14 +5,14 @@ export interface Foto { name: string; data: string }
 
 const MAX = 1600;
 
-export function fotoVerkleinern(f: File): Promise<Foto> {
+export function fotoVerkleinern(f: File, max = MAX): Promise<Foto> {
   return new Promise((ok, err) => {
     if (!f.type.startsWith('image/')) { err(new Error(`„${f.name}“ ist kein Foto.`)); return; }
     const url = URL.createObjectURL(f);
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
-      const faktor = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      const faktor = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.naturalWidth * faktor));
       c.height = Math.max(1, Math.round(img.naturalHeight * faktor));

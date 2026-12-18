@@ -1,7 +1,7 @@
 /**
  * Fotos aus Immich auswählen (Folien der Vorstandssitzungen, Veröffentlichen): Alben, Fotos eines Albums und Miniaturen
  * über die Schnittstelle „Immich“ des Vereins. Der Browser spricht nie selbst mit Immich – der API-Schlüssel bleibt im Portal.
- * Zugriff: wer Folien pflegen (tco.vorstand:folie) oder Beiträge bearbeiten (tco.veroeffentlichen:edit) darf.
+ * Zugriff: wer Folien pflegen (tco.vorstand:folie), Beiträge bearbeiten (tco.veroeffentlichen:edit) oder die Verzehr-Preisliste pflegen (tco.verzehr:admin) darf.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -12,7 +12,7 @@ import { hasPermission } from '../../../server/src/permissions.js';
 import { immichLesen } from './immich.js';
 
 /** Rechte, mit denen die Auswahl offen ist (eines genügt) */
-export const IMMICH_AUSWAHL_RECHTE = ['tco.vorstand:folie', 'tco.veroeffentlichen:edit'];
+export const IMMICH_AUSWAHL_RECHTE = ['tco.vorstand:folie', 'tco.veroeffentlichen:edit', 'tco.verzehr:admin'];
 /** höchstens so viele Fotos je Album in der Auswahl (neueste zuerst) */
 export const IMMICH_AUSWAHL_MAX = 200;
 const kennung = z.string().uuid('Das ist keine Kennung eines Immich-Fotos.');

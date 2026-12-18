@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 90
 apps: /tco/konten, /tco/produkte
 fuer: Kassenwart, Hallenwart, Clubhaus
-stand: 2026-12-15
+stand: 2026-12-18
 ---
 Die Stammdaten der Finanzen: Der **Kontenstamm** enthält alle Konten der Buchhaltung, legt fest, welche Konten in welchem Jahr verwendet werden, und hält die Anfangsbestände der Geldkonten. **Produkte und Preise** enthält alle Preise des Vereins an einer Stelle – Hallenstunden, Getränke, Speisen und Sonstiges, jeweils ab einem Stichtag.
 
@@ -88,6 +88,26 @@ Die Preise der Halle hängen von Wochentag und Uhrzeit ab.
 
 Der Knopf **Hallenpreise** in der [Hallenabrechnung](kapitel:tco-hallenabrechnung) führt direkt hierher.
 
+### Speisen und Gästepreise (Sortiment der Theke)
+
+Hier pflegst du, wie die Produkte an der [Theke](kapitel:tco-theke) und in [Mein Verzehr](kapitel:tco-mein-verzehr) erscheinen: Speisen und Sonstiges mit Preisen, Gästepreise für alle Produkte und für jedes Produkt (auch Getränke) Bild, Gruppe und Reihenfolge.
+
+Die Tabelle **Sortiment (aktuell gültig)** zeigt je Produkt das **Bild**, die **Gruppe**, das **Produkt** (mit Hinweisen wie „ausverkauft“ oder „mit Auswahl“), **Preis Mitglied**, **Preis Gast**, **Gültig ab** und **Schlüssel**. Oben rechts: **Gruppen**, **Beilagen und Extras** und **Speise / Sonstiges anlegen**.
+
+![Produkt bearbeiten: Bild mit Foto hochladen und Aus Immich wählen, Preise, Gruppe an der Theke, Reihenfolge, Beilagen und Extras, An der Theke / In Mein Verzehr zeigen, Ausverkauft (Testdaten, Bild ist ein Platzhalter)](bilder/produkt-theke.png)
+
+- **Bild**: **Foto hochladen** (am Handy auch direkt mit der Kamera) oder **Aus Immich wählen**. Das Portal speichert nur eine kleine Vorschau; ein Foto aus Immich bleibt dort im Original. Ohne Bild zeigt die Kachel das Symbol der Gruppe. Ein Bild geht erst, wenn das Produkt angelegt ist.
+- **Gruppe an der Theke**: die Gruppe, unter der die Kachel steht. Ohne eigene Gruppe steht ein Produkt in der Standardgruppe seiner Rubrik (Getränke, Speisen, Sonstiges). Die Gruppen sind nur für die Anzeige; gebucht wird weiter nach Rubrik.
+- **Reihenfolge in der Gruppe**: kleine Zahl zuerst, 0 = nach Name.
+- **Beilagen und Extras**: welche Auswahl sich beim Antippen öffnet.
+- **An der Theke zeigen**, **In „Mein Verzehr“ zeigen**, **Ausverkauft**.
+
+**Gruppen**: Symbol (ein Emoji wie 🍺) und Name, mit den Pfeilen sortieren, neue Gruppe **Hinzufügen**. Die Standardgruppen der Rubriken lassen sich umbenennen, aber nicht löschen; löschst du eine eigene Gruppe, fallen ihre Produkte in die Standardgruppe zurück.
+
+![Beilagen und Extras: je Auswahl wie viele gewählt werden dürfen und die Optionen mit Aufpreis (Testdaten)](bilder/beilagen-extras.png)
+
+**Beilagen und Extras**: Eine Auswahl hat einen Namen (z. B. „Beilage“), eine Regel (**genau eine**, **höchstens eine**, **beliebig viele**, **mindestens eine**) und Optionen mit **Aufpreis**. Zugeordnet wird sie im Produkt.
+
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Kontenstamm und Hallenpreise kann immer nur eine Person gleichzeitig bearbeiten; wer zweiter ist, sieht die Seite nur zum Lesen.
@@ -133,6 +153,16 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Symbol **Produkt beenden** → **Nicht mehr gültig ab** → **Beenden**.
 - **Wer darf:** wie Produkt anlegen.
 - **Danach:** Das Produkt gilt bis zum Vortag und ist danach nicht mehr wählbar; spätere Zeiträume entfallen.
+
+### Bild, Gruppe und Auswahl eines Produkts
+- **So geht es:** Sicht **Speisen und Gästepreise** → Stift am Produkt → Bild (**Foto hochladen**, **Aus Immich wählen**, **Entfernen**), **Gruppe an der Theke**, Reihenfolge, Beilagen und Extras, Haken → **Speichern**.
+- **Wer darf:** Recht *Verzehr verwalten*. **Aus Immich wählen** braucht die eingerichtete Schnittstelle Immich.
+- **Danach:** Theke und Mein Verzehr zeigen die Kachel sofort mit Bild in der Gruppe. Das Bild wird gleich beim Hochladen gespeichert; Preise ändern sich nur, wenn du sie änderst.
+
+### Gruppen und Beilagen/Extras verwalten
+- **So geht es:** Sicht **Speisen und Gästepreise** → **Gruppen** bzw. **Beilagen und Extras** → anlegen, ändern, sortieren, löschen.
+- **Wer darf:** Recht *Verzehr verwalten*.
+- **Danach:** Die Reiter und Auswahlen an der Theke ändern sich sofort. Bereits gebuchte Positionen behalten ihren Text und Preis.
 
 ### Erlöskonto je Bereich
 - **So geht es:** **Erlöskonto je Bereich** → je Bereich **unverändert**, **Standard** oder ein Konto → bei Bedarf **nur Produkte ohne eigenes Erlöskonto** → **Übernehmen**.

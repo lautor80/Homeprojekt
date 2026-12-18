@@ -2,6 +2,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { addTage, condense, heute, runden } from '../format.js';
 import { codeNormal } from '../gutschein/regeln.js';
+import { artikelLesen, auswahlenLesen, optionenPruefen } from './artikel.js';
 
 /**
  * Clubhaus-Verzehr: Mitglieder schreiben ihren Verzehr auf das eigene Konto an und zahlen gesammelt
@@ -123,16 +124,20 @@ export async function produktBeenden(tx: Db, prodKey: string, ab: string) {
 
 // ---------------------------------------------------------------- Buchen
 
-export interface Wunsch { prod_key: string; anzahl: number }
+export interface Wunsch { prod_key: string; anzahl: number; optionen?: number[] }
 
-function positionenBerechnen(liste: Produkt[], wuensche: Wunsch[], gast: boolean) {
-  const out: { prod_key: string; text: string; anzahl: number; preis: number; betrag: number }[] = [];
+async function positionenBerechnen(db: Db, liste: Produkt[], wuensche: Wunsch[], gast: boolean) {
+  const out: { prod_key: string; text: string; zusatz: string | null; anzahl: number; preis: number; betrag: number }[] = [];
+  const brauchtOptionen = wuensche.length > 0;
+  const artikel = brauchtOptionen ? await artikelLesen(db) : new Map();
+  const auswahlen = brauchtOptionen ? await auswahlenLesen(db) : [];
   for (const w of wuensche) {
     if (!(w.anzahl > 0) || w.anzahl > 99) continue;
     const p = liste.find((x) => x.prod_key === w.prod_key);
     if (!p) throw new BusinessError(`Produkt ${w.prod_key} ist nicht in der Preisliste.`);
-    const preis = gast && p.preis_gast != null ? p.preis_gast : p.preis;
-    out.push({ prod_key: p.prod_key, text: p.text, anzahl: w.anzahl, preis, betrag: runden(w.anzahl * preis) });
+    const { zusatz, aufpreis } = optionenPruefen(p.text, artikel.get(p.prod_key)?.auswahlen ?? [], auswahlen, w.optionen ?? []);
+    const preis = runden((gast && p.preis_gast != null ? p.preis_gast : p.preis) + aufpreis);
+    out.push({ prod_key: p.prod_key, text: p.text, zusatz, anzahl: w.anzahl, preis, betrag: runden(w.anzahl * preis) });
   }
   if (!out.length) throw new BusinessError('Bitte mindestens eine Position mit Anzahl angeben.');
   return out;
@@ -147,10 +152,10 @@ export async function mitgliedBuchen(tx: Db, adrnr: string, datum: string, wuens
   if (!m) throw new BusinessError('Mitglied nicht gefunden.');
   const [abg] = await tx`select rgnr from tco.vz_belege where art = 'SAMMEL' and adrnr = ${adrnr} and monat = ${monatVon(datum)} and status <> 'STORNIERT'`;
   if (abg) throw new BusinessError(`Der ${monatsname(monatVon(datum))} ist bereits abgerechnet (${abg.rgnr}) – bitte das Datum prüfen.`);
-  const pos = positionenBerechnen(await preislisteLesen(tx, datum), wuensche, false);
+  const pos = await positionenBerechnen(tx, await preislisteLesen(tx, datum), wuensche, false);
   for (const p of pos) {
-    await tx`insert into tco.vz_posten (datum, adrnr, prod_key, text, anzahl, preis, betrag, selbst, erfasst_von, erfasst_benutzer)
-             values (${datum}, ${adrnr}, ${p.prod_key}, ${p.text}, ${p.anzahl}, ${p.preis}, ${p.betrag}, ${selbst}, ${wer.name}, ${wer.benutzerId})`;
+    await tx`insert into tco.vz_posten (datum, adrnr, prod_key, text, zusatz, anzahl, preis, betrag, selbst, erfasst_von, erfasst_benutzer)
+             values (${datum}, ${adrnr}, ${p.prod_key}, ${p.text}, ${p.zusatz}, ${p.anzahl}, ${p.preis}, ${p.betrag}, ${selbst}, ${wer.name}, ${wer.benutzerId})`;
   }
   return { anzahl: pos.length, betrag: runden(pos.reduce((s, p) => s + p.betrag, 0)) };
 }
@@ -177,10 +182,10 @@ export async function gastBuchen(tx: Db, d: { rgnr?: string | null; gast_name: s
     await tx`insert into tco.vz_belege (rgnr, art, gast_name, gast_gruppe, email, mobil, datum, status, erstellt_von)
              values (${rgnr}, 'GAST', ${name || null}, ${condense(d.gast_gruppe ?? '') || null}, ${condense(d.email ?? '') || null}, ${condense(d.mobil ?? '') || null}, ${heute()}, 'OFFEN', ${wer.name})`;
   }
-  const pos = positionenBerechnen(await preislisteLesen(tx), d.wuensche, true);
+  const pos = await positionenBerechnen(tx, await preislisteLesen(tx), d.wuensche, true);
   for (const p of pos) {
-    await tx`insert into tco.vz_posten (datum, rgnr, prod_key, text, anzahl, preis, betrag, selbst, erfasst_von, erfasst_benutzer)
-             values (${heute()}, ${rgnr}, ${p.prod_key}, ${p.text}, ${p.anzahl}, ${p.preis}, ${p.betrag}, false, ${wer.name}, ${wer.benutzerId})`;
+    await tx`insert into tco.vz_posten (datum, rgnr, prod_key, text, zusatz, anzahl, preis, betrag, selbst, erfasst_von, erfasst_benutzer)
+             values (${heute()}, ${rgnr}, ${p.prod_key}, ${p.text}, ${p.zusatz}, ${p.anzahl}, ${p.preis}, ${p.betrag}, false, ${wer.name}, ${wer.benutzerId})`;
   }
   await belegSummeSetzen(tx, rgnr);
   return rgnr;
@@ -242,36 +247,81 @@ export async function haeufigeProdukte(db: Db, tage = 60, anzahl = 8): Promise<s
 
 // ---------------------------------------------------------------- Kassenbericht (offene Ladenkasse)
 
-export interface Kassenbericht { id: number; datum: string; anfang: number; einnahmen: number; gezaehlt: number; abgabe: number; differenz: number; bemerkung: string | null; belege: string[]; erfasst_von: string | null; erfasst_am: string }
+/** Stückelung beim Zählen: Scheine und Münzen in Euro, Kleingeld (50 ct … 1 ct) als Summe */
+export const STUECKE = [100, 50, 20, 10, 5, 2, 1] as const;
+export type Stueckelung = Partial<Record<'100' | '50' | '20' | '10' | '5' | '2' | '1', number>> & { kleingeld?: number };
+export const stueckelungSumme = (s: Stueckelung) => runden(STUECKE.reduce((x, w) => x + w * (s[String(w) as '1'] ?? 0), 0) + (s.kleingeld ?? 0));
 
-/** Stand seit dem letzten Abschluss: Wechselgeld (was nach dem letzten Abschluss in der Kasse blieb) und Bareinnahmen der Gastbelege */
-export async function kassenstand(db: Db) {
-  const [l] = await db`select id, (gezaehlt - abgabe)::float8 as bestand, erfasst_am, belege from tco.vz_kassenbericht order by id desc limit 1`;
-  const rows = await db`select rgnr, coalesce(gast_name, gast_gruppe, '') as gast, (betrag - gutschein_betrag)::float8 as bar
-                          from tco.vz_belege b where art = 'GAST' and status = 'BEZAHLT' and zahlart = 'BAR'
-                           and not exists (select 1 from tco.vz_kassenbericht k where b.rgnr = any(k.belege))
-                           and bezahlt_am >= ${addTage(heute(), -31)}
-                         order by rgnr`;
-  const belege = rows.map((r) => ({ rgnr: r.rgnr as string, gast: r.gast as string, bar: Number(r.bar) }));
-  return { anfang: l ? Number(l.bestand) : 0, einnahmen: runden(belege.reduce((s, b) => s + b.bar, 0)), belege, letzter: l ? new Date(l.erfasst_am as string).toISOString() : null };
+/** Soll je Zahlart seit dem letzten Abschluss (Gastbelege der Theke) */
+export interface ZahlartenSoll { bar: number; karte_leser: number; karte_vermerkt: number; paypal: number; gutschein: number }
+
+export interface Kassenbericht {
+  id: number; art: 'ABSCHLUSS' | 'ZWISCHEN'; datum: string; anfang: number; einnahmen: number; gezaehlt: number; abgabe: number; differenz: number; bemerkung: string | null;
+  belege: string[]; erfasst_von: string | null; erfasst_am: string; stueckelung: Stueckelung | null; zahlarten: ZahlartenSoll | null;
+  bestaetigt_von: string | null; bestaetigt_am: string | null;
 }
 
-export async function kassenberichtSpeichern(tx: Db, d: { anfang: number; gezaehlt: number; abgabe: number; bemerkung?: string | null }, wer: Erfasser) {
+/**
+ * Stand seit dem letzten Abschluss: Wechselgeld (was nach dem letzten Abschluss in der Kasse blieb), Bareinnahmen und
+ * das Soll der übrigen Zahlarten. Ein Zwischensturz ändert daran nichts (er hält nur fest, was bei der Übergabe in der Kasse war).
+ */
+export async function kassenstand(db: Db) {
+  const [l] = await db`select id, (gezaehlt - abgabe)::float8 as bestand, erfasst_am from tco.vz_kassenbericht where art = 'ABSCHLUSS' order by id desc limit 1`;
+  const rows = await db`select rgnr, coalesce(gast_name, gast_gruppe, '') as gast, zahlart, betrag::float8 as betrag, gutschein_betrag::float8 as gutschein,
+                               exists (select 1 from tco.vz_kartenzahlung k where k.rgnr = b.rgnr and k.status = 'BEZAHLT') as leser
+                          from tco.vz_belege b where art = 'GAST' and status = 'BEZAHLT'
+                           and not exists (select 1 from tco.vz_kassenbericht k where k.art = 'ABSCHLUSS' and b.rgnr = any(k.belege))
+                           and bezahlt_am >= ${addTage(heute(), -31)}
+                         order by rgnr`;
+  const alle = rows.map((r) => ({ rgnr: r.rgnr as string, gast: r.gast as string, zahlart: r.zahlart as Zahlart, rest: runden(Number(r.betrag) - Number(r.gutschein)), gutschein: Number(r.gutschein), leser: !!r.leser }));
+  const summe = (f: (x: (typeof alle)[number]) => boolean) => runden(alle.filter(f).reduce((s, x) => s + x.rest, 0));
+  const zahlarten: ZahlartenSoll = {
+    bar: summe((x) => x.zahlart === 'BAR'),
+    karte_leser: summe((x) => x.zahlart === 'KARTE' && x.leser),
+    karte_vermerkt: summe((x) => x.zahlart === 'KARTE' && !x.leser),
+    paypal: summe((x) => x.zahlart === 'PAYPAL'),
+    gutschein: runden(alle.reduce((s, x) => s + x.gutschein, 0)),
+  };
+  const belege = alle.filter((x) => x.zahlart === 'BAR').map((x) => ({ rgnr: x.rgnr, gast: x.gast, bar: x.rest }));
+  return {
+    anfang: l ? Number(l.bestand) : 0, einnahmen: zahlarten.bar, belege, zahlarten, alleBelege: alle.map((x) => x.rgnr),
+    letzter: l ? new Date(l.erfasst_am as string).toISOString() : null,
+  };
+}
+
+export async function kassenberichtSpeichern(tx: Db, d: { art?: 'ABSCHLUSS' | 'ZWISCHEN'; anfang: number; gezaehlt: number; abgabe: number; bemerkung?: string | null; stueckelung?: Stueckelung | null }, wer: Erfasser) {
+  const art = d.art ?? 'ABSCHLUSS';
+  if (d.stueckelung) {
+    if (Object.values(d.stueckelung).some((n) => typeof n !== 'number' || n < 0 || !Number.isFinite(n))) throw new BusinessError('Bitte bei den Scheinen und Münzen nur Anzahlen eingeben.');
+    if (Math.abs(stueckelungSumme(d.stueckelung) - d.gezaehlt) >= 0.01) throw new BusinessError('Die Zählliste ergibt eine andere Summe als „Gezählt“.');
+  }
   if (d.gezaehlt < 0 || d.anfang < 0 || d.abgabe < 0) throw new BusinessError('Beträge dürfen nicht negativ sein.');
   if (d.abgabe > d.gezaehlt) throw new BusinessError('Es kann nicht mehr abgegeben werden, als in der Kasse ist.');
+  if (art === 'ZWISCHEN' && d.abgabe > 0) throw new BusinessError('Beim Zwischensturz wird nichts abgegeben – für die Abgabe bitte „Abschluss“ wählen.');
   const st = await kassenstand(tx);
   const differenz = runden(d.gezaehlt - (d.anfang + st.einnahmen));
   if (Math.abs(differenz) >= 0.01 && !condense(d.bemerkung ?? '')) throw new BusinessError(`Die Kasse weicht um ${differenz.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € ab – bitte kurz den Grund eintragen.`);
-  const [r] = await tx`insert into tco.vz_kassenbericht (datum, anfang, einnahmen, gezaehlt, abgabe, differenz, bemerkung, belege, erfasst_von)
-                       values (${heute()}, ${d.anfang}, ${st.einnahmen}, ${d.gezaehlt}, ${d.abgabe}, ${differenz}, ${condense(d.bemerkung ?? '') || null}, ${st.belege.map((b) => b.rgnr)}, ${wer.name})
+  const [r] = await tx`insert into tco.vz_kassenbericht (art, datum, anfang, einnahmen, gezaehlt, abgabe, differenz, bemerkung, belege, erfasst_von, stueckelung, zahlarten)
+                       values (${art}, ${heute()}, ${d.anfang}, ${st.einnahmen}, ${d.gezaehlt}, ${d.abgabe}, ${differenz}, ${condense(d.bemerkung ?? '') || null},
+                               ${art === 'ABSCHLUSS' ? st.alleBelege : []}, ${wer.name}, ${d.stueckelung ? tx.json(d.stueckelung as never) : null}, ${tx.json(st.zahlarten as never)})
                        returning id`;
-  return { id: Number(r.id), differenz, einnahmen: st.einnahmen };
+  return { id: Number(r.id), differenz, einnahmen: st.einnahmen, art };
+}
+
+/** Kassenwart bestätigt, dass er die Abgabe eines Abschlusses erhalten hat */
+export async function abgabeBestaetigen(tx: Db, id: number, wer: Erfasser) {
+  const [k] = await tx`select art, abgabe::float8 as abgabe, bestaetigt_am from tco.vz_kassenbericht where id = ${id}`;
+  if (!k) throw new BusinessError('Kassenbericht nicht gefunden.', 404);
+  if (k.art !== 'ABSCHLUSS' || !(Number(k.abgabe) > 0)) throw new BusinessError('Zu diesem Kassenbericht gibt es keine Abgabe.');
+  if (k.bestaetigt_am) throw new BusinessError('Die Abgabe ist bereits bestätigt.');
+  await tx`update tco.vz_kassenbericht set bestaetigt_von = ${wer.name}, bestaetigt_am = now() where id = ${id}`;
 }
 
 export async function kassenberichteLesen(db: Db, anzahl = 30): Promise<Kassenbericht[]> {
-  const rows = await db`select id, to_char(datum, 'YYYY-MM-DD') as datum, anfang::float8 as anfang, einnahmen::float8 as einnahmen, gezaehlt::float8 as gezaehlt,
-                               abgabe::float8 as abgabe, differenz::float8 as differenz, bemerkung, belege, erfasst_von,
-                               to_char(erfasst_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as erfasst_am
+  const rows = await db`select id, art, to_char(datum, 'YYYY-MM-DD') as datum, anfang::float8 as anfang, einnahmen::float8 as einnahmen, gezaehlt::float8 as gezaehlt,
+                               abgabe::float8 as abgabe, differenz::float8 as differenz, bemerkung, belege, erfasst_von, stueckelung, zahlarten, bestaetigt_von,
+                               to_char(erfasst_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as erfasst_am,
+                               to_char(bestaetigt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as bestaetigt_am
                           from tco.vz_kassenbericht order by id desc limit ${anzahl}`;
   return rows.map((r) => ({ ...(r as unknown as Kassenbericht), id: Number(r.id), anfang: Number(r.anfang), einnahmen: Number(r.einnahmen), gezaehlt: Number(r.gezaehlt), abgabe: Number(r.abgabe), differenz: Number(r.differenz) }));
 }
@@ -299,7 +349,8 @@ export async function postenStornieren(tx: Db, id: number, wer: Erfasser, grund:
 
 // ---------------------------------------------------------------- Lesen
 
-const POSTEN = (db: Db) => db`select id, to_char(datum, 'YYYY-MM-DD') as datum, to_char(zeit, 'HH24:MI') as zeit, adrnr, rgnr, prod_key, text,
+/** Text einer Position mit gewählten Optionen, z. B. „Bratwurst (Pommes, Ketchup)“ */
+const POSTEN = (db: Db) => db`select id, to_char(datum, 'YYYY-MM-DD') as datum, to_char(zeit, 'HH24:MI') as zeit, adrnr, rgnr, prod_key, text || coalesce(' (' || zusatz || ')', '') as text,
                                     anzahl::float8 as anzahl, preis::float8 as preis, betrag::float8 as betrag, selbst, erfasst_von,
                                     to_char(erfasst_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as erfasst_am,
                                     to_char(storniert_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as storniert_am, storniert_von, storno_grund
@@ -330,7 +381,7 @@ export interface Filter { von: string; bis: string; adrnr?: string; rgnr?: strin
 /** Verzehrbuch: alle Positionen im Zeitraum mit Name der Person bzw. des Gastes */
 export async function verzehrbuch(db: Db, f: Filter) {
   const rows = await db`
-    select p.id, to_char(p.datum, 'YYYY-MM-DD') as datum, to_char(p.zeit, 'HH24:MI') as zeit, p.adrnr, p.rgnr, p.prod_key, p.text,
+    select p.id, to_char(p.datum, 'YYYY-MM-DD') as datum, to_char(p.zeit, 'HH24:MI') as zeit, p.adrnr, p.rgnr, p.prod_key, p.text || coalesce(' (' || p.zusatz || ')', '') as text,
            p.anzahl::float8 as anzahl, p.preis::float8 as preis, p.betrag::float8 as betrag, p.selbst, p.erfasst_von,
            to_char(p.storniert_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as storniert_am, p.storno_grund,
            coalesce(nullif(trim(concat_ws(' ', m.vorname, m.nachname)), ''), b.gast_name, b.gast_gruppe, p.adrnr) as person,

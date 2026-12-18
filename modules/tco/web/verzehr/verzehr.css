@@ -74,3 +74,62 @@
 .portal-vz__schnell { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .portal-vz__schnell ui5-button { min-width: 3.5rem; height: 2.5rem; }
 .portal-vz__rueckgeld { font-size: 1.375rem; font-weight: 700; color: var(--sapPositiveTextColor, #256f3a); }
+
+/* Theke wie ein Kassensystem: Gruppen-Reiter, Kacheln mit Bild, Warenkorb rechts (Tablet quer) */
+.portal-vz__gruppen { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; margin-bottom: 0.75rem; scrollbar-width: thin; }
+.portal-vz__gruppen ui5-toggle-button { flex: 0 0 auto; height: 2.75rem; }
+.portal-vz__wahl { display: block; }
+.portal-vz__wahl--seite { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); gap: 1rem; align-items: start; }
+.portal-vz__wahl--seite .portal-vz__warenkorb--seite { position: sticky; top: 0.75rem; bottom: auto; margin-top: 0; }
+@media (max-width: 900px) { .portal-vz__wahl--seite { display: block; } .portal-vz__wahl--seite .portal-vz__warenkorb--seite { position: sticky; bottom: 0; top: auto; margin-top: 0.75rem; } }
+.portal-vz__aktionen--stapel { grid-template-columns: 1fr; }
+.portal-vz__kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.625rem; }
+@media (max-width: 480px) { .portal-vz__kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.portal-vz__kachel {
+  all: unset; box-sizing: border-box; display: flex; flex-direction: column; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+  border-radius: var(--portal-radius, 0.75rem); background: var(--sapGroup_ContentBackground, #fff); border: 2px solid var(--sapList_BorderColor); overflow: hidden;
+}
+.portal-vz__kachel:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0064d9); outline-offset: 2px; }
+.portal-vz__kachel:active { transform: scale(0.98); }
+.portal-vz__kachel--aktiv { border-color: var(--sapButton_Emphasized_BorderColor, #0064d9); }
+.portal-vz__kachel--aus { opacity: 0.5; cursor: default; }
+.portal-vz__kachel--markieren { cursor: pointer; opacity: 1; border-style: dashed; }
+.portal-vz__kachel-bild { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; background: var(--sapNeutralBackgroundColor, #eff1f2); }
+.portal-vz__kachel-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.portal-vz__kachel-symbol { font-size: 2.5rem; line-height: 1; }
+.portal-vz__kachel-zahl {
+  position: absolute; top: 0.375rem; right: 0.375rem; min-width: 1.75rem; height: 1.75rem; padding: 0 0.25rem; border-radius: 1rem;
+  display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; background: var(--sapButton_Emphasized_Background, #0064d9); box-shadow: 0 0 0 2px #fff;
+}
+.portal-vz__kachel-aus {
+  position: absolute; inset: auto 0 0 0; padding: 0.125rem 0; text-align: center; font-size: var(--sapFontSmallSize); font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: #fff; background: var(--sapNegativeColor, #aa0808);
+}
+.portal-vz__kachel-text { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.375rem 0.625rem 0.5rem; }
+.portal-vz__kachel-extras { color: var(--sapLinkColor, #0064d9); font-weight: 600; }
+.portal-vz__korbzeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.25rem 0.5rem; align-items: center; color: var(--sapTextColor); }
+.portal-vz__korbzusatz { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
+.portal-vz__korbmenge { display: inline-flex; }
+.portal-vz__korbbetrag { min-width: 4.5rem; text-align: right; }
+.portal-vz__optionen { display: flex; flex-direction: column; }
+/* Theke: Kacheln und Warenkorb nutzen die Breite des Tablets, die Listen darunter bleiben lesbar schmal */
+.portal-vz--theke { max-width: 72rem; }
+.portal-vz__mini { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2rem; border-radius: 0.375rem; object-fit: cover; vertical-align: middle; }
+.portal-vz__mini--leer { background: var(--sapNeutralBackgroundColor, #eff1f2); font-size: 1.125rem; }
+.portal-vz__produktform { max-width: 36rem; }
+.portal-vz__bildfeld { display: flex; gap: 1rem; align-items: flex-start; }
+.portal-vz__bildvorschau { flex: 0 0 7.5rem; aspect-ratio: 4 / 3; border-radius: 0.5rem; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; background: var(--sapNeutralBackgroundColor, #eff1f2); }
+.portal-vz__bildvorschau img { width: 100%; height: 100%; object-fit: cover; }
+.portal-vz__gruppenzeile { display: flex; align-items: center; gap: 0.5rem; }
+@media (max-width: 600px) { .portal-vz__bildfeld { flex-direction: column; } }
+
+/* Kassensturz: links zählen, rechts Soll/Ist je Zahlart */
+.portal-vz__sturz { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; max-width: 60rem; }
+@media (max-width: 700px) { .portal-vz__sturz { grid-template-columns: 1fr; } }
+.portal-vz__sturz .portal-vz__form { min-width: 0; }
+.portal-vz__zaehl { display: flex; flex-direction: column; gap: 0.25rem; }
+.portal-vz__zaehlzeile { display: grid; grid-template-columns: minmax(0, 1fr) auto 5.5rem; align-items: center; gap: 0.75rem; color: var(--sapTextColor); }
+.portal-vz__zaehlbetrag { text-align: right; }
+.portal-vz__sollist { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.375rem 0.75rem; align-items: center; color: var(--sapTextColor); }
+.portal-vz__sollist > span:nth-child(3n+2) { text-align: right; }
+.portal-vz__sollist-kopf { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); border-bottom: 1px solid var(--sapList_BorderColor); padding-bottom: 0.25rem; }

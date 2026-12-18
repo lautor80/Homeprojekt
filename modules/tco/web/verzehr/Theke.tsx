@@ -14,7 +14,7 @@ import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { dat, eur } from '../util';
 import { Preiswahl } from './Preiswahl';
-import { pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste, type Zahlart } from './typen';
+import { pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste, type Produkt, type Zahlart, type KasseStand, type Stueckelung, STUECKE } from './typen';
 import './verzehr.css';
 
 /**
@@ -104,12 +104,14 @@ export function Theke() {
     else if (k.status === 'OFFEN') toast('Die Kartenzahlung läuft weiter – unter Offene Gastbelege mit „Kartenzahlung prüfen“ nachsehen.', 6000);
     else toast('Kartenzahlung abgebrochen – der Beleg ist weiter offen.', 5000);
   }
+  /** Thekendienst: Produkt ausverkauft bzw. wieder verfügbar */
+  const ausverkauft = (p: Produkt, wert: boolean) => aktion(() => api.post(`${VZ}/artikel/${p.prod_key}/ausverkauft`, { ausverkauft: wert }), wert ? `${p.text}: ausverkauft.` : `${p.text}: wieder verfügbar.`);
   const gastWaehlen = (b: Beleg | null) => setGast(b ? { rgnr: b.rgnr, gast_name: b.gast_name ?? '', gast_gruppe: b.gast_gruppe ?? '', email: b.email ?? '', mobil: b.mobil ?? '' } : { rgnr: '', gast_name: '', gast_gruppe: '', email: '', mobil: '' });
   const offenerBeleg = init?.offen.find((b) => b.rgnr === gast.rgnr) ?? null;
 
   return (
     <AppPage title="Theke" subtitle="Gäste kassieren, Verzehr für Mitglieder anschreiben">
-      <div className="portal-vz">
+      <div className="portal-vz portal-vz--theke">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
         {!liste || !init ? (!error && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
           <BusyIndicator active={busy} delay={300} style={{ display: 'block', width: '100%' }}>
@@ -140,7 +142,7 @@ export function Theke() {
                     <div className="portal-vz__feld"><Label>E-Mail (für den Beleg)</Label><Input type="Email" value={gast.email} onInput={(e) => setGast({ ...gast, email: e.target.value })} style={{ width: '100%' }} /></div>
                     <div className="portal-vz__feld"><Label>Mobil (WhatsApp)</Label><Input type="Tel" value={gast.mobil} onInput={(e) => setGast({ ...gast, mobil: e.target.value })} style={{ width: '100%' }} /></div>
                   </div>
-                  <Preiswahl liste={liste} mengen={mengen} setMengen={setMengen} gast busy={busy} aktion={buchen} aktionText={offenerBeleg ? 'Hinzufügen' : 'Beleg anlegen'}
+                  <Preiswahl liste={liste} mengen={mengen} setMengen={setMengen} gast busy={busy} aktion={buchen} aktionText={offenerBeleg ? 'Hinzufügen' : 'Beleg anlegen'} seitlich onAusverkauft={ausverkauft}
                              zweiteAktion={!offenerBeleg && <Button icon="payment-approval" disabled={!wuensche(mengen).length || busy} onClick={sofortKassieren} tooltip="Beleg anlegen und gleich bezahlen lassen – ohne Namen als Laufkundschaft">Sofort kassieren</Button>}
                              zusatz={offenerBeleg && (
                                <div className="portal-vz__zeile" style={{ alignItems: 'center' }}>
@@ -155,7 +157,7 @@ export function Theke() {
                     <Label required>Mitglied</Label>
                     <AuswahlBox eintraege={init.mitglieder.map((x) => ({ key: x.adrnr, text: x.name }))} wert={adrnr} onWaehle={(k) => setAdrnr(k ?? '')} placeholder="Name eingeben …" style={{ width: '100%' }} />
                   </div>
-                  <Preiswahl liste={liste} mengen={mengen} setMengen={setMengen} gast={false} busy={busy || !adrnr} aktion={buchen} aktionText="Auf Konto anschreiben" />
+                  <Preiswahl liste={liste} mengen={mengen} setMengen={setMengen} gast={false} busy={busy || !adrnr} aktion={buchen} aktionText="Auf Konto anschreiben" seitlich onAusverkauft={ausverkauft} />
                 </Section>
               )}
 
@@ -222,16 +224,16 @@ export function Theke() {
                 </Section>
               )}
               {kasseStand && (
-                <Section title="Barkasse" actions={<Button icon="money-bills" onClick={() => setKassenbericht(true)} disabled={busy}>Kasse zählen</Button>} flush>
+                <Section title="Barkasse" actions={<Button icon="money-bills" onClick={() => setKassenbericht(true)} disabled={busy}>Kassensturz</Button>} flush>
                   <div className="portal-vz__liste">
-                    <div className="portal-vz__eintrag"><span>Wechselgeld (nach dem letzten Zählen)</span><span>{eur(kasseStand.stand.anfang)}</span></div>
+                    <div className="portal-vz__eintrag"><span>Wechselgeld (nach dem letzten Abschluss)</span><span>{eur(kasseStand.stand.anfang)}</span></div>
                     <div className="portal-vz__eintrag"><span>Bar kassiert seitdem ({kasseStand.stand.belege.length} {kasseStand.stand.belege.length === 1 ? 'Beleg' : 'Belege'})</span><span>{eur(kasseStand.stand.einnahmen)}</span></div>
                     <div className="portal-vz__eintrag"><strong>Soll in der Kasse</strong><strong>{eur(kasseStand.stand.anfang + kasseStand.stand.einnahmen)}</strong></div>
                     {kasseStand.berichte.slice(0, 5).map((k) => (
                       <div key={k.id} className="portal-vz__eintrag">
                         <div style={{ minWidth: 0 }}>
-                          <div className="portal-vz__eintrag-titel">Gezählt {k.erfasst_am.slice(8, 10)}.{k.erfasst_am.slice(5, 7)}. {k.erfasst_am.slice(11)} · {k.erfasst_von}</div>
-                          <div className="portal-vz__eintrag-info"><span>bar {eur(k.einnahmen)}</span>{k.abgabe > 0 && <span>abgegeben {eur(k.abgabe)}</span>}{k.bemerkung && <span>{k.bemerkung}</span>}</div>
+                          <div className="portal-vz__eintrag-titel">{k.art === 'ZWISCHEN' ? 'Zwischensturz' : 'Abschluss'} {k.erfasst_am.slice(8, 10)}.{k.erfasst_am.slice(5, 7)}. {k.erfasst_am.slice(11)} · {k.erfasst_von}</div>
+                          <div className="portal-vz__eintrag-info"><span>bar {eur(k.einnahmen)}</span>{k.abgabe > 0 && <span>abgegeben {eur(k.abgabe)}{k.bestaetigt_am ? ' (Kassenwart hat bestätigt)' : ''}</span>}{k.bemerkung && <span>{k.bemerkung}</span>}</div>
                         </div>
                         <div className="portal-vz__eintrag-rechts">
                           <span>{eur(k.gezaehlt)}</span>
@@ -395,33 +397,97 @@ function KarteDialog({ karte, onFertig }: { karte: Karte; onFertig: (k: Karte) =
   );
 }
 
-interface Kassenbericht { id: number; datum: string; anfang: number; einnahmen: number; gezaehlt: number; abgabe: number; differenz: number; bemerkung: string | null; erfasst_von: string | null; erfasst_am: string }
-interface KasseStand { stand: { anfang: number; einnahmen: number; belege: { rgnr: string; gast: string; bar: number }[]; letzter: string | null }; berichte: Kassenbericht[] }
 
-/** Kasse zählen: Wechselgeld + Bareinnahmen = Soll; gezählt, Abgabe an den Kassenwart, Differenz mit Grund */
-function KassenberichtDialog({ stand, busy, onClose, onSichern }: { stand: KasseStand['stand']; busy: boolean; onClose: () => void; onSichern: (d: { anfang: number; gezaehlt: number; abgabe: number; bemerkung: string | null }) => void }) {
+export type KasseDaten = { art: 'ABSCHLUSS' | 'ZWISCHEN'; anfang: number; gezaehlt: number; abgabe: number; bemerkung: string | null; stueckelung: Stueckelung | null };
+
+/**
+ * Kassensturz: Bargeld nach Scheinen und Münzen zählen (oder nur die Summe), Soll und Ist je Zahlart (Karte am SumUp-Leser ist
+ * von SumUp bestätigt, ohne Leser vermerkte Karte bitte in SumUp prüfen), Differenz mit Grund. Zwischensturz = nur zählen und
+ * festhalten (Übergabe an den nächsten Thekendienst), Abschluss = Kassenbericht mit Abgabe an den Kassenwart.
+ */
+function KassenberichtDialog({ stand, busy, onClose, onSichern }: { stand: KasseStand['stand']; busy: boolean; onClose: () => void; onSichern: (d: KasseDaten) => void }) {
   const [anfang, setAnfang] = useState(String(stand.anfang).replace('.', ','));
-  const [gezaehlt, setGezaehlt] = useState('');
-  const [abgabe, setAbgabe] = useState('');
+  const [zaehlliste, setZaehlliste] = useState(!istKlein());
+  const [stueck, setStueck] = useState<Record<string, string>>({});
+  const [gezaehltText, setGezaehltText] = useState('');
+  const [abgabe, setAbgabe] = useState<string | null>(null);
   const [bemerkung, setBemerkung] = useState('');
-  const a = betrag(anfang), g = betrag(gezaehlt), ab = abgabe ? betrag(abgabe) : 0;
+  const anzahl = (w: string) => { const x = Number((stueck[w] ?? '').trim() || 0); return Number.isInteger(x) && x >= 0 ? x : NaN; };
+  const klein = stueck.kleingeld?.trim() ? betrag(stueck.kleingeld) : 0;
+  const listeSumme = r2(STUECKE.reduce((s, w) => s + w * anzahl(String(w)), 0) + klein);
+  const listeOk = STUECKE.every((w) => Number.isFinite(anzahl(String(w)))) && Number.isFinite(klein) && klein >= 0;
+  const hatListe = zaehlliste && (STUECKE.some((w) => (stueck[String(w)] ?? '').trim()) || !!stueck.kleingeld?.trim());
+  const g = zaehlliste ? (hatListe && listeOk ? listeSumme : NaN) : betrag(gezaehltText);
+  const a = betrag(anfang);
   const soll = r2((Number.isFinite(a) ? a : 0) + stand.einnahmen);
-  const diff = gezaehlt && Number.isFinite(g) ? r2(g - soll) : null;
-  const ok = Number.isFinite(a) && a >= 0 && gezaehlt !== '' && Number.isFinite(g) && g >= 0 && Number.isFinite(ab) && ab >= 0 && ab <= g && (diff === null || Math.abs(diff) < 0.01 || !!bemerkung.trim());
+  const diff = Number.isFinite(g) ? r2(g - soll) : null;
+  // Vorschlag: alles über dem Wechselgeld geht an den Kassenwart
+  const abgabeVorschlag = Number.isFinite(g) && Number.isFinite(a) ? Math.max(0, r2(g - a)) : 0;
+  const ab = abgabe === null ? abgabeVorschlag : abgabe.trim() ? betrag(abgabe) : 0;
+  const grundFehlt = diff !== null && Math.abs(diff) >= 0.01 && !bemerkung.trim();
+  const basisOk = Number.isFinite(a) && a >= 0 && Number.isFinite(g) && g >= 0 && !grundFehlt;
+  const abschlussOk = basisOk && Number.isFinite(ab) && ab >= 0 && ab <= g;
+  const z = stand.zahlarten;
+  const daten = (art: 'ABSCHLUSS' | 'ZWISCHEN'): KasseDaten => ({
+    art, anfang: a, gezaehlt: g, abgabe: art === 'ABSCHLUSS' ? ab : 0, bemerkung: bemerkung.trim() || null,
+    stueckelung: hatListe ? { ...Object.fromEntries(STUECKE.filter((w) => anzahl(String(w)) > 0).map((w) => [String(w), anzahl(String(w))])), ...(klein ? { kleingeld: klein } : {}) } : null,
+  });
   return createPortal(
-    <Dialog open stretch={istKlein()} headerText="Kasse zählen" onClose={onClose}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" icon="save" disabled={busy || !ok} onClick={() => onSichern({ anfang: a, gezaehlt: g, abgabe: ab, bemerkung: bemerkung.trim() || null })}>Kassenbericht sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
-      <div className="portal-vz__form" style={{ maxWidth: '26rem' }}>
-        <div className="portal-vz__feld"><Label>Wechselgeld zu Beginn</Label><Input value={anfang} inputMode="decimal" onInput={(e) => setAnfang(e.target.value)} style={{ width: '100%' }} /></div>
-        <div className="portal-vz__zeile"><span>Bar kassiert laut Belegen ({stand.belege.length})</span><span>{eur(stand.einnahmen)}</span></div>
-        <div className="portal-vz__zeile portal-vz__zeile--summe"><span>Soll in der Kasse</span><span>{eur(soll)}</span></div>
-        <div className="portal-vz__feld"><Label required>Gezählt</Label><Input value={gezaehlt} inputMode="decimal" placeholder="Bargeld in der Kasse" onInput={(e) => setGezaehlt(e.target.value)} style={{ width: '100%' }} /></div>
-        {diff !== null && (Math.abs(diff) < 0.01
-          ? <MessageStrip design="Positive" hideCloseButton>Die Kasse stimmt.</MessageStrip>
-          : <MessageStrip design="Critical" hideCloseButton>Differenz {diff > 0 ? '+' : ''}{eur(diff)} – bitte unten kurz den Grund eintragen.</MessageStrip>)}
-        <div className="portal-vz__feld"><Label>An den Kassenwart abgegeben</Label><Input value={abgabe} inputMode="decimal" placeholder="0,00" onInput={(e) => setAbgabe(e.target.value)} style={{ width: '100%' }} /></div>
-        <div className="portal-vz__feld"><Label required={diff !== null && Math.abs(diff) >= 0.01}>Bemerkung</Label><TextArea value={bemerkung} rows={2} onInput={(e) => setBemerkung(e.target.value)} /></div>
-        <Text className="portal-muted portal-small">Was nach der Abgabe in der Kasse bleibt, ist beim nächsten Zählen das Wechselgeld.</Text>
+    <Dialog open stretch={istKlein()} headerText="Kassensturz" onClose={onClose}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" icon="save" disabled={busy || !abschlussOk} onClick={() => onSichern(daten('ABSCHLUSS'))}>Abschluss – Kassenbericht</Button>
+              <Button icon="history" disabled={busy || !basisOk} onClick={() => onSichern(daten('ZWISCHEN'))} tooltip="Nur zählen und festhalten, z. B. bei der Übergabe an den nächsten Thekendienst – ohne Abgabe">Zwischensturz</Button>
+              <Button onClick={onClose}>Abbrechen</Button></>} />}>
+      <div className="portal-vz__sturz">
+        <div className="portal-vz__form">
+          <div className="portal-vz__feld"><Label>Wechselgeld zu Beginn</Label><Input value={anfang} inputMode="decimal" onInput={(e) => setAnfang(e.target.value)} style={{ width: '100%' }} /></div>
+          <div className="portal-vz__feld">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Label required>Bargeld zählen</Label>
+              <Button design="Transparent" onClick={() => setZaehlliste(!zaehlliste)}>{zaehlliste ? 'Nur Summe eingeben' : 'Nach Scheinen und Münzen'}</Button>
+            </div>
+            {zaehlliste ? (
+              <div className="portal-vz__zaehl">
+                {STUECKE.map((w) => (
+                  <div key={w} className="portal-vz__zaehlzeile">
+                    <span>{w} €</span>
+                    <Input value={stueck[String(w)] ?? ''} inputMode="numeric" placeholder="0" accessibleName={`Anzahl ${w} €`} style={{ width: '5rem' }}
+                           valueState={Number.isFinite(anzahl(String(w))) ? 'None' : 'Negative'} onInput={(e) => setStueck({ ...stueck, [String(w)]: e.target.value })} />
+                    <span className="portal-vz__zaehlbetrag">{Number.isFinite(anzahl(String(w))) && anzahl(String(w)) ? eur(w * anzahl(String(w))) : ''}</span>
+                  </div>
+                ))}
+                <div className="portal-vz__zaehlzeile">
+                  <span>Kleingeld (50 ct … 1 ct)</span>
+                  <Input value={stueck.kleingeld ?? ''} inputMode="decimal" placeholder="0,00 €" accessibleName="Kleingeld in Euro" style={{ width: '5rem' }} onInput={(e) => setStueck({ ...stueck, kleingeld: e.target.value })} />
+                  <span />
+                </div>
+                <div className="portal-vz__zaehlzeile portal-vz__zeile--summe"><span>Gezählt</span><span /><span className="portal-vz__zaehlbetrag">{hatListe && listeOk ? eur(listeSumme) : '–'}</span></div>
+              </div>
+            ) : <Input value={gezaehltText} inputMode="decimal" placeholder="Bargeld in der Kasse" onInput={(e) => setGezaehltText(e.target.value)} style={{ width: '100%' }} />}
+          </div>
+        </div>
+        <div className="portal-vz__form">
+          <div className="portal-vz__feld">
+            <Label>Soll und Ist je Zahlart (seit dem letzten Abschluss)</Label>
+            <div className="portal-vz__sollist">
+              <span className="portal-vz__sollist-kopf">Zahlart</span><span className="portal-vz__sollist-kopf">Soll</span><span className="portal-vz__sollist-kopf">Ist</span>
+              <span>Bar (Wechselgeld + {eur(stand.einnahmen)})</span><span>{eur(soll)}</span>
+              <span>{Number.isFinite(g) ? eur(g) : '–'}{diff !== null && <ObjectStatus state={Math.abs(diff) < 0.01 ? 'Positive' : 'Critical'} style={{ marginLeft: '0.375rem' }}>{Math.abs(diff) < 0.01 ? 'stimmt' : `${diff > 0 ? '+' : ''}${eur(diff)}`}</ObjectStatus>}</span>
+              {z.karte_leser > 0 && <><span>Karte am SumUp-Leser</span><span>{eur(z.karte_leser)}</span><span><ObjectStatus state="Positive">von SumUp bestätigt</ObjectStatus></span></>}
+              {z.karte_vermerkt > 0 && <><span>Karte ohne Leser vermerkt</span><span>{eur(z.karte_vermerkt)}</span><span><ObjectStatus state="Critical">in SumUp prüfen</ObjectStatus></span></>}
+              {z.paypal > 0 && <><span>PayPal</span><span>{eur(z.paypal)}</span><span><ObjectStatus state="Critical">in PayPal prüfen</ObjectStatus></span></>}
+              {z.gutschein > 0 && <><span>Gutschein</span><span>{eur(z.gutschein)}</span><span className="portal-muted">–</span></>}
+            </div>
+          </div>
+          {diff !== null && Math.abs(diff) >= 0.01 && <MessageStrip design="Critical" hideCloseButton>Differenz {diff > 0 ? '+' : ''}{eur(diff)} – bitte unten kurz den Grund eintragen.</MessageStrip>}
+          <div className="portal-vz__feld"><Label required={diff !== null && Math.abs(diff) >= 0.01}>Grund / Bemerkung</Label><TextArea value={bemerkung} rows={2} onInput={(e) => setBemerkung(e.target.value)} /></div>
+          <div className="portal-vz__feld">
+            <Label>Beim Abschluss an den Kassenwart abgegeben</Label>
+            <Input value={abgabe ?? (abgabeVorschlag ? String(abgabeVorschlag).replace('.', ',') : '')} inputMode="decimal" placeholder="0,00" onInput={(e) => setAbgabe(e.target.value)} style={{ width: '100%' }} />
+            {Number.isFinite(g) && Number.isFinite(ab) && <Text className="portal-muted portal-small">Bleibt als Wechselgeld in der Kasse: {eur(Math.max(0, r2(g - ab)))}</Text>}
+          </div>
+          <Text className="portal-muted portal-small">Zwischensturz: nur zählen und festhalten (z. B. Übergabe an den nächsten Thekendienst), ohne Abgabe. Abschluss: Kassenbericht mit Abgabe; der Kassenwart bestätigt den Empfang im Verzehrbuch.</Text>
+        </div>
       </div>
     </Dialog>,
     document.body,

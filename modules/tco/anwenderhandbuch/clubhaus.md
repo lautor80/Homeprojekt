@@ -47,7 +47,8 @@ Die gemerkten Zuordnungen (**Wörter im Belegtext** → **abrechnen als**, **Fla
 | **Positionen** | alles, was angeschrieben wurde; dazu **Top-Produkte** und **Umsatz je Tag** |
 | **Belege** | Gastbelege und Sammelabrechnungen der Mitglieder |
 | **Monatsabschluss** | fasst den Monat je Mitglied zusammen |
-| **Preisliste** | Preise für die Theke |
+| **Kassenberichte** | Kassenstürze der Theke, Abgabe bestätigen |
+| **Preisliste** | Preise und Sortiment der Theke (nur Anzeige) |
 
 ### Positionen
 
@@ -82,9 +83,15 @@ Kassenwart: Abrechnungen per E-Mail
 Kassenwart: Lastschrift einziehen
 ```
 
+### Kassenberichte
+
+Alle Kassenstürze der [Theke](kapitel:tco-theke): **Gezählt am**, **Art** (Zwischensturz oder Abschluss), **Thekendienst**, **Wechselgeld**, **Bar laut Belegen**, **Gezählt**, **Differenz**, **Abgabe** (offen oder erhalten) und das Soll von **Karte · PayPal · Gutschein**. Oben **Abgaben noch nicht bestätigt** und die Summe der Differenzen. **Details** zeigt die Zählliste nach Scheinen und Münzen und das Soll je Zahlart; **Erhalten** bestätigt, dass die Abgabe beim Kassenwart angekommen ist. **Als CSV** lädt die Liste für die Buchhaltung.
+
+Prüfe beim Bestätigen auch die Kartenzahlungen: „Karte am SumUp-Leser“ ist von SumUp bestätigt, „Karte ohne Leser vermerkt“ und PayPal gleichst du mit dem SumUp- bzw. PayPal-Konto ab (App Zahlungen).
+
 ### Preisliste
 
-**Preisliste (aktuell gültig)** mit **Rubrik**, **Produkt**, **Preis Mitglied**, **Preis Gast**, **Gültig ab** und **Schlüssel**. **Produkt anlegen** bzw. je Produkt **Preis ändern** (neuer Preis ab Datum). Darunter die **Einstellungen Verzehr**, dort auch **SumUp-Kartenleser für die Theke**: Am SumUp Solo unter Verbindungen → API → Verbinden einen Code anzeigen lassen, hier mit Namen eintragen und **Koppeln** (der Code gilt 5 Minuten; die Schnittstelle SumUp muss eingerichtet sein). Danach geht „Karte“ an der [Theke](kapitel:tco-theke) direkt an den Leser. **Entkoppeln** löst ihn wieder.
+**Sortiment (aktuell gültig)** mit Bild, **Gruppe**, **Produkt**, **Preis Mitglied**, **Preis Gast**, **Gültig ab** und **Schlüssel**. Gepflegt werden Preise, Bilder, Gruppen und Beilagen/Extras in [Produkte und Preise](kapitel:tco-konten-produkte) unter **Speisen und Gästepreise**. Darunter die **Einstellungen Verzehr**, dort auch **SumUp-Kartenleser für die Theke**: Am SumUp Solo unter Verbindungen → API → Verbinden einen Code anzeigen lassen, hier mit Namen eintragen und **Koppeln** (der Code gilt 5 Minuten; die Schnittstelle SumUp muss eingerichtet sein). Danach geht „Karte“ an der [Theke](kapitel:tco-theke) direkt an den Leser. **Entkoppeln** löst ihn wieder.
 
 ## Funktionen im Einzelnen: Clubhausabrechnung
 
@@ -163,8 +170,13 @@ Ansehen braucht *Verzehrbuch anzeigen*, alles Ändern *Verzehr verwalten …*.
 - **Wer darf:** wie oben; erst nach Monatsende.
 - **Danach:** Je Mitglied entsteht eine Sammelabrechnung mit PDF, per E-Mail oder zum Ausdruck. Lastschriftzahler zieht die Sollstellung ein, Überweiser landen bei Nichtzahlung im Mahnwesen.
 
+### Abgabe bestätigen (Kassenberichte)
+- **So geht es:** Reiter **Kassenberichte** → **Erhalten** am Abschluss (oder **Details** → **Abgabe erhalten**).
+- **Wer darf:** Recht *Verzehr verwalten* (Kassenwart).
+- **Danach:** Der Abschluss steht auf „erhalten“ mit deinem Namen und der Uhrzeit, an der Theke steht „Kassenwart hat bestätigt“. Rückgängig machen geht nicht.
+
 ### Produkt anlegen / Preis ändern / beenden
-- **So geht es:** Reiter **Preisliste** → **Produkt anlegen** oder **Preis ändern** → Preise und Gültig ab → sichern; **Produkt beenden (ab heute)**.
+- **So geht es:** Produkte und Preise → **Speisen und Gästepreise** → **Speise / Sonstiges anlegen** oder Stift am Produkt → Preise und Gültig ab → **Speichern**; **Produkt beenden (ab heute)**.
 - **Wer darf:** wie oben. Getränke beendest du nicht hier, sondern in **Produkte und Preise**.
 - **Danach:** Die Theke rechnet ab dem Datum mit dem neuen Preis; beendete Produkte sind nicht mehr wählbar.
 
