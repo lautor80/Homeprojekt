@@ -78,7 +78,7 @@ export function HallenAuswertung() {
       {!d && !fehler && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
       {d && (
         <TabContainer tabLayout="Inline" onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key!)}>
-          <Tab data-key="ueb" text="Überblick" icon="overview-chart" selected={tab === 'ueb'}>{tab === 'ueb' && <Ueberblick d={d} mass={mass} />}</Tab>
+          <Tab data-key="ueb" text="Überblick" icon="overview-chart" selected={tab === 'ueb'}>{tab === 'ueb' && <Ueberblick key={d.saison.start} d={d} mass={mass} />}</Tab>
           <Tab data-key="wann" text="Wann wird gebucht?" icon="heatmap-chart" selected={tab === 'wann'}>{tab === 'wann' && <Wann d={d} mass={mass} />}</Tab>
           <Tab data-key="wer" text="Wer bucht?" icon="group" selected={tab === 'wer'}>{tab === 'wer' && <Wer d={d} mass={mass} darfNamen={can('tco.werte:einzeln')} />}</Tab>
           <Tab data-key="vor" text="Vorhersage" icon="trend-up" selected={tab === 'vor'}>{tab === 'vor' && <Vorhersage d={d} mass={mass} />}</Tab>
@@ -89,6 +89,15 @@ export function HallenAuswertung() {
 }
 
 // ---------------------------------------------------------------- Überblick
+/** Schnellwahl für den Zeitraum des Wochenverlaufs (Indizes in d.wochen, `heute` = erste künftige Woche bzw. Anzahl) */
+function zeitraumVorschlaege(n: number, heute: number): { key: string; text: string; von: number; bis: number }[] {
+  const z = [{ key: 'SAISON', text: 'Ganze Saison', von: 0, bis: n - 1 }];
+  if (heute > 0 && heute < n) z.push({ key: 'BISHER', text: 'Bisher', von: 0, bis: heute - 1 });
+  if (heute > 8) z.push({ key: 'LETZTE8', text: 'Letzte 8 Wochen', von: heute - 8, bis: heute - 1 });
+  if (heute > 0 && heute < n) z.push({ key: 'KOMMEND', text: 'Ab jetzt', von: heute, bis: n - 1 });
+  return z;
+}
+
 function Ueberblick({ d, mass }: { d: Daten; mass: Mass }) {
   const k = d.kennzahlen;
   const eurM = mass === 'EUR';
@@ -113,23 +122,52 @@ function Ueberblick({ d, mass }: { d: Daten; mass: Mass }) {
       details: 'Abos und Einzelbuchungen, die schon im Kalender stehen', icon: 'future',
     }),
   ];
-  const punkte = d.wochen.map((w) => ({ key: w.key, label: w.label }));
+  // Zeitraum des Wochenverlaufs: Schnellwahl oder freie Wochen von–bis (nur innerhalb der gewählten Saison)
+  const n = d.wochen.length;
+  const heute = (() => { const i = d.wochen.findIndex((w) => w.zukunft); return i < 0 ? n : i; })();
+  const zeitraeume = zeitraumVorschlaege(n, heute);
+  const [bereich, setBereich] = useState<[number, number]>([0, Math.max(0, n - 1)]);
+  const [von, bis] = [Math.min(bereich[0], n - 1), Math.min(bereich[1], n - 1)];
+  const vorschlag = zeitraeume.find((z) => z.von === von && z.bis === bis)?.key;
+  const wochen = d.wochen.slice(von, bis + 1);
+  const punkte = wochen.map((w) => ({ key: w.key, label: w.label }));
   const stapel: SaeulenStapel[] = eurM
-    ? [{ name: 'Betrag', farbe: 2, werte: d.wochen.map((w) => (w.zukunft ? 0 : w.betrag)) }, { name: 'schon gebucht (künftig)', farbe: 2, blass: true, werte: d.wochen.map((w) => (w.zukunft ? w.betrag : 0)) }]
+    ? [{ name: 'Betrag', farbe: 2, werte: wochen.map((w) => (w.zukunft ? 0 : w.betrag)) }, { name: 'schon gebucht (künftig)', farbe: 2, blass: true, werte: wochen.map((w) => (w.zukunft ? w.betrag : 0)) }]
     : [
-      ...ARTEN.filter((a) => d.wochen.some((w) => !w.zukunft && w.arten[a])).map((a) => ({ name: HB_ART_TEXT[a], farbe: FARBE[a], werte: d.wochen.map((w) => (w.zukunft ? 0 : w.arten[a] ?? 0)) })),
-      { name: 'schon gebucht (künftig)', farbe: 1, blass: true, werte: d.wochen.map((w) => (w.zukunft ? w.stunden : 0)) },
+      ...ARTEN.filter((a) => wochen.some((w) => !w.zukunft && w.arten[a])).map((a) => ({ name: HB_ART_TEXT[a], farbe: FARBE[a], werte: wochen.map((w) => (w.zukunft ? 0 : w.arten[a] ?? 0)) })),
+      ...(wochen.some((w) => w.zukunft) ? [{ name: 'schon gebucht (künftig)', farbe: 1, blass: true, werte: wochen.map((w) => (w.zukunft ? w.stunden : 0)) }] : []),
     ];
+  const wocheText = (i: number) => `${d.wochen[i].label} (ab ${dat(d.wochen[i].von)})`;
   return (
     <>
       <div className="hb-kpis">{kpis.map((x) => <KpiTile key={x.key} kpi={x} />)}</div>
       <div className="hb-zwei">
         <Section title={`Verlauf je Woche: ${eurM ? 'Betrag' : 'gebuchte Stunden'}, Vorjahr`}>
+          <div className="hb-leiste">
+            <SegmentedButton accessibleName="Zeitraum" onSelectionChange={(e) => {
+              const z = zeitraeume.find((x) => x.key === (e.detail.selectedItems[0] as HTMLElement).dataset.z);
+              if (z) setBereich([z.von, z.bis]);
+            }}>
+              {zeitraeume.map((z) => <SegmentedButtonItem key={z.key} data-z={z.key} selected={vorschlag === z.key}>{z.text}</SegmentedButtonItem>)}
+            </SegmentedButton>
+            <div className="hb-zeitraum">
+              <Label for="hb-von">von</Label>
+              <Select id="hb-von" accessibleName="Zeitraum von Woche" style={{ width: '11rem' }}
+                      onChange={(e) => { const i = Number((e.detail.selectedOption as HTMLElement).dataset.i); setBereich([i, Math.max(i, bis)]); }}>
+                {d.wochen.map((w, i) => <Option key={w.key} data-i={i} selected={i === von}>{wocheText(i)}</Option>)}
+              </Select>
+              <Label for="hb-bis">bis</Label>
+              <Select id="hb-bis" accessibleName="Zeitraum bis Woche" style={{ width: '11rem' }}
+                      onChange={(e) => { const i = Number((e.detail.selectedOption as HTMLElement).dataset.i); setBereich([Math.min(von, i), i]); }}>
+                {d.wochen.map((w, i) => <Option key={w.key} data-i={i} selected={i === bis}>{wocheText(i)}</Option>)}
+              </Select>
+            </div>
+          </div>
           <Saeulen titel="Verlauf je Woche" punkte={punkte} stapel={stapel}
-                   linie={{ name: 'Vorjahr (gleiche Saisonwoche)', werte: d.wochen.map((w) => (eurM ? w.vorjahr.betrag : w.vorjahr.stunden)) }}
+                   linie={{ name: 'Vorjahr (gleiche Saisonwoche)', werte: wochen.map((w) => (eurM ? w.vorjahr.betrag : w.vorjahr.stunden)) }}
                    achsenText={(v) => (eurM ? `${zahl(v, 0)} €` : zahl(v, 0))}
                    tooltip={(i) => {
-                     const w = d.wochen[i];
+                     const w = wochen[i];
                      return `${w.label} (ab ${dat(w.von)}): ${eurM ? `${eur(w.betrag)} EUR` : `${zahl(w.stunden)} Std`}${w.zukunft ? ' schon gebucht' : ''} · Vorjahr ${eurM ? `${eur(w.vorjahr.betrag)} EUR` : `${zahl(w.vorjahr.stunden)} Std`}`;
                    }} />
           <Text className="portal-muted portal-small">Gleiche Arten wie das Diagramm „Hallenbuchungen je Monat“ der Vereinsübersicht, dazu feste Belegungen (Training, Veranstaltung) aus der Platzverwaltung.</Text>

@@ -1,5 +1,7 @@
 /* Hallenauswertung (halle/HallenAuswertung.tsx) */
-.hb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
+/* Abstand oben als Innenabstand: ein oberer Außenabstand ragte im Reiter 12 px über den Inhalt hinaus und erzeugte einen
+   unnötigen Rollbalken (18.12.2026) */
+.hb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin: 0 0 0.75rem; padding-top: 0.75rem; }
 .hb-kpis .portal-kpitile { width: 100%; }
 .hb-zwei { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0.75rem; align-items: start; }
 @media (max-width: 1100px) { .hb-zwei { grid-template-columns: minmax(0, 1fr); } }
@@ -16,3 +18,4 @@
 .hb-drei > * { min-width: 0; }
 .hb-punkt { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 50%; margin-right: 0.375rem; vertical-align: baseline; }
 .hb-arten { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+.hb-zeitraum { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }

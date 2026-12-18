@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 155
 apps: /tco/hallenauswertung
 fuer: Hallenwart, Vorstand, Kassenwart
-stand: 2026-12-17
+stand: 2026-12-18
 ---
 Die **Hallenauswertung** zeigt, wer wann die Halle bucht: wie voll sie ist, zu welchen Zeiten, wer am meisten spielt und wie sich die Saison im Vergleich zum Vorjahr entwickelt. Alle Zahlen gibt es wahlweise in Stunden oder in Euro. Dazu kommt eine kleine **Vorhersage** für die nächsten Wochen.
 
@@ -15,7 +15,7 @@ Du findest die App im Menü unter **Tennishalle**.
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Saison** (01.09. bis 30.04.) und der Umschalter **Stunden** / **Euro** |
-| Überblick | Kennzahlen **Gebuchte Stunden bisher** (mit Vorjahr zum gleichen Stand), **Auslastung**, **Aktive Bucher**, **Storno-Quote Einzel**, **Schon gebucht**; Diagramm **Verlauf je Woche** mit Vorjahr; **Auffälligkeiten** |
+| Überblick | Kennzahlen **Gebuchte Stunden bisher** (mit Vorjahr zum gleichen Stand), **Auslastung**, **Aktive Bucher**, **Storno-Quote Einzel**, **Schon gebucht**; Diagramm **Verlauf je Woche** mit Vorjahr und Wahl des Zeitraums; **Auffälligkeiten** |
 | Wann wird gebucht? | Heatmap Wochentag × Uhrzeit mit **Auslastung %**, **Stunden** (bzw. **Euro**) oder **Vorlauf**, gefiltert nach **Alle**, **Abo**, **Einzel**, **Jugendtraining**, **Training/Veranstaltung** – jede Art in ihrer festen Farbe (Abo blau, Einzel orange, Jugendtraining grün, Training/Veranstaltung rosa; bei **Alle** zeigt jedes Feld die Farben der gebuchten Arten, gemischte Felder als Streifen im Verhältnis der Stunden; Vorlauf immer in der Einzel-Farbe), dieselben Farben wie im Wochenverlauf, unter „Wer bucht?“ und im Diagramm der Vereinsübersicht; Einzelheiten zum angeklickten Feld; **Buchungsvorlauf (Einzel)** – ohne Auswahl für die ganze Saison, nach Klick auf ein Feld nur für diesen Wochentag und diese Stunde (erneuter Klick hebt die Auswahl auf) |
 | Wer bucht? | **Häufigste Bucher**, **Wie verteilt sich die Halle?**, **Bucher nach Gruppe**, **Bewegung** |
 | Vorhersage | **Nächste 8 Wochen: gebucht und erwartet** mit Vorjahr, Tabelle **Je Woche** mit Spanne und Sicherheit, **So wird gerechnet** |
@@ -25,6 +25,12 @@ Du findest die App im Menü unter **Tennishalle**.
 - **So geht es:** Oben rechts unter **Saison** die Saison wählen; mit **Stunden** / **Euro** umschalten.
 - **Wer darf:** alle mit dem Recht *Hallenauswertung ansehen* (ein Administrator vergibt es in der Rollenpflege unter Tennishalle).
 - **Danach:** Alle Reiter rechnen für diese Saison. In der laufenden Saison zählt alles bis heute; was danach schon im Kalender steht, zeigt **Schon gebucht** und im Verlauf die blassen Säulen.
+
+## Zeitraum im Wochenverlauf wählen
+
+- **So geht es:** Reiter **Überblick**, über dem Diagramm **Verlauf je Woche**: Schnellwahl **Ganze Saison**, **Bisher** (bis zur laufenden Woche), **Letzte 8 Wochen** oder **Ab jetzt** (was schon im Kalender steht). Oder unter **von** und **bis** frei eine Kalenderwoche der Saison wählen; liegt **bis** vor **von**, rückt die andere Grenze mit.
+- **Wer darf:** alle mit *Hallenauswertung ansehen*.
+- **Danach:** Das Diagramm zeigt nur die gewählten Wochen, mit breiteren Säulen. Die Kennzahlen darüber bleiben bei der ganzen Saison. Beim Wechsel der Saison gilt wieder **Ganze Saison**. Für Wochen anderer Saisons oben die **Saison** wechseln.
 
 ## Volle und leere Zeiten finden
 
