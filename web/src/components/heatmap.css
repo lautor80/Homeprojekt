@@ -12,3 +12,5 @@ button.portal-heatmap__zelle:hover, .portal-heatmap__zelle--gewaehlt { outline: 
 .portal-heatmap__skala { display: flex; align-items: center; gap: 0.375rem; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); margin-top: 0.5rem; flex-wrap: wrap; }
 .portal-heatmap__verlauf { width: 10rem; height: 0.625rem; border-radius: 0.3125rem;
   background: linear-gradient(90deg, var(--sapList_AlternatingBackground, #f2f4f6), var(--portal-heatmap-farbe, #e2701f)); }
+.portal-heatmap__legende { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.5rem; }
+.portal-heatmap__legende i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; }

@@ -171,8 +171,12 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
   const feldText = wahl ? `${WT[wahl[0]]} ${d.heatmap.stunden[wahl[1]]}–${d.heatmap.stunden[wahl[1]] + 1} Uhr` : null;
   const vl = z ? z.vorlaufVerteilung : d.vorlauf;
   const vorlaufPunkte = vl.tage.map((_, i) => ({ key: String(i), label: i === 15 ? '15+' : String(i), wert: vl.tage[i] }));
-  // Heatmap in der Farbe der gewählten Art; „Vorlauf“ betrifft nur Einzelbuchungen
+  // Heatmap in der Farbe der gewählten Art; „Vorlauf“ betrifft nur Einzelbuchungen. Bei „Alle“ zeigt jedes Feld die Arten
+  // als farbige Streifen im Verhältnis ihrer Stunden – so sieht man ohne Filtern, welche Stunde welche Art hat.
   const hmFarbe = hm === 'VORLAUF' ? artFarbe('EINZEL') : artFarbe(art);
+  const jeArt = art === 'ALLE' && hm !== 'VORLAUF';
+  const anteile = jeArt ? (i: number, j: number) => ARTEN.map((a) => ({ farbe: artFarbe(a), anteil: d.heatmap.zellen[i][j].arten[a] ?? 0 })) : undefined;
+  const legende = jeArt ? ARTEN.filter((a) => d.heatmap.zellen.some((r) => r.some((c) => c.arten[a]))).map((a) => ({ text: HB_ART_TEXT[a], farbe: artFarbe(a) })) : undefined;
   const massText = hm === 'QUOTE' ? 'Auslastung in %' : hm === 'VORLAUF' ? 'Ø Tage zwischen Buchen und Spielen (Einzel)' : eurM ? 'Betrag in Euro' : 'gebuchte Stunden';
   return (
     <div className="hb-zwei" style={{ ['--hb-farbe' as string]: hmFarbe }}>
@@ -187,11 +191,11 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
             <SegmentedButtonItem data-m="VORLAUF" selected={hm === 'VORLAUF'}>Vorlauf</SegmentedButtonItem>
           </SegmentedButton>
         </div>
-        <Heatmap titel={massText} zeilen={WT} spalten={d.heatmap.stunden.map(String)} werte={werte} text={text} farbe={hmFarbe}
+        <Heatmap titel={massText} zeilen={WT} spalten={d.heatmap.stunden.map(String)} werte={werte} text={text} farbe={hmFarbe} anteile={anteile} legende={legende}
                  min={0} max={hm === 'QUOTE' ? 100 : undefined} skala={hm === 'QUOTE' ? ['0 %', '100 %'] : undefined}
                  gewaehlt={wahl} onKlick={(i, j) => setWahl(wahl && wahl[0] === i && wahl[1] === j ? null : [i, j])}
                  tooltip={(i, j, v) => `${WT[i]} ${d.heatmap.stunden[j]}–${d.heatmap.stunden[j] + 1} Uhr: ${v === null ? 'außerhalb der Buchungszeiten' : text(v)}`} />
-        <Text className="portal-muted portal-small">Schraffiert = außerhalb der Buchungszeiten der Hallenplätze. Ein Klick zeigt die Einzelheiten.</Text>
+        <Text className="portal-muted portal-small">{`${jeArt ? 'Farbe = Art (gemischte Felder als Streifen im Verhältnis der Stunden), Intensität = Wert. ' : ''}Schraffiert = außerhalb der Buchungszeiten der Hallenplätze. Ein Klick zeigt die Einzelheiten.`}</Text>
       </Section>
       <div>
         <Section title={feldText ?? 'Einzelheiten'}>
