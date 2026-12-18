@@ -3,7 +3,7 @@
  * Hallenrechnung bezahlen (Webhook als Anstoß, Betragsprüfung, FI-Buchung, Rechnung „bezahlt“), Teilnahmegebühr über PayPal
  * (Rücksprung, Einziehen, Forderung „bezahlt“ ohne vorheriges Stellen), Zehnerkarte kaufen und verschenken (Code und PDF für
  * den Käufer, Buchung auf das Erlöskonto des Produkts), Abbruch, Klärungsfall bei doppelter Zahlung, Einstellungen und Rechte,
- * Transaktionshistorie des SumUp-Kontos (seitenweise, Zuordnung zu Portal-Zahlungen, Schlüssel nie an fremde Adressen).
+ * App „Zahlungen“ (SumUp-Historie seitenweise abholen und speichern, Abgleich mit Portal-Zahlungen und Thekenbelegen, Schlüssel nie an fremde Adressen).
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -268,7 +268,7 @@ test('Zehnerkarte kaufen und verschenken: Preis aus dem Produkt, ausgestellt nac
   assert.ok((await gustav('GET', '/api/m/tco/gutscheine/meine')).body.gutscheine.some((x: any) => x.art === 'WERT' && x.rest === 25));
 });
 
-test('Alle Zahlungen bei SumUp: Historie seitenweise, Zeitraum in deutscher Zeit, Zuordnung zur Portal-Zahlung, Summen', async () => {
+test('App Zahlungen: SumUp seitenweise abholen und speichern, Zeitraum in deutscher Zeit, Abgleich mit Portal-Zahlung und Thekenbeleg, CSV', async () => {
   const [bezahlt] = await sql`select referenz, transaktion from tco.oz_zahlungen where anbieter = 'SUMUP' and status = 'BEZAHLT' and transaktion is not null order by id limit 1`;
   assert.ok(bezahlt, 'aus den Tests davor gibt es eine bezahlte SumUp-Zahlung');
   historie = {
@@ -283,25 +283,53 @@ test('Alle Zahlungen bei SumUp: Historie seitenweise, Zeitraum in deutscher Zeit
     ],
     aufrufe: [],
   };
-  assert.equal((await gustav('GET', `${Z}/sumup/transaktionen`)).status, 403, 'nur mit Recht „Online-Zahlungen ansehen“');
-  assert.match((await admin('GET', `${Z}/sumup/transaktionen?von=2026-03-10&bis=2026-03-01`)).body.message, /nach „Bis“/);
-  assert.match((await admin('GET', `${Z}/sumup/transaktionen?von=2024-01-01&bis=2026-03-01`)).body.message, /ein Jahr/);
+  assert.equal((await gustav('GET', `${Z}/alle`)).status, 403, 'nur mit Recht „Online-Zahlungen ansehen“');
+  assert.equal((await gustav('POST', `${Z}/alle/abholen`, { von: '2026-03-02', bis: '2026-03-10' })).status, 403);
+  assert.match((await admin('GET', `${Z}/alle?von=2026-03-10&bis=2026-03-01`)).body.message, /nach „Bis“/);
+  assert.match((await admin('POST', `${Z}/alle/abholen`, { von: '2024-01-01', bis: '2026-03-01' })).body.message, /ein Jahr/);
 
-  const r = await admin('GET', `${Z}/sumup/transaktionen?von=2026-03-02&bis=2026-03-10`);
+  // Thekenbeleg „Karte“ über 12,50 € am 10.03. (passt zur Terminalzahlung TERM-1) und einer ohne Gegenstück
+  await sql`insert into tco.vz_belege (rgnr, art, gast_name, datum, status, betrag, zahlart, bezahlt_am) values
+              ('VZG-T-1', 'GAST', 'Gast Karte', '2026-03-10', 'BEZAHLT', 12.5, 'KARTE', '2026-03-10'),
+              ('VZG-T-2', 'GAST', 'Gast Fehlt', '2026-03-09', 'BEZAHLT', 8, 'KARTE', '2026-03-09')`;
+
+  const r = await admin('POST', `${Z}/alle/abholen`, { von: '2026-03-02', bis: '2026-03-10' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(historie.aufrufe.length, 2, 'zweite Seite über links[rel=next]');
   assert.match(historie.aufrufe[0], /oldest_time=2026-03-01T00%3A00%3A00Z/);
-  // 22:30 UTC am 01.03. ist in Deutschland schon der 01.03. 23:30 → außerhalb; 23:30 UTC am 09.03. ist der 10.03. → innerhalb
-  assert.deepEqual(r.body.transaktionen.map((t: any) => t.code), [bezahlt.transaktion, 'TERM-1', 'TERM-2', 'TERM-3']);
-  const [a, b, c, d] = r.body.transaktionen;
-  assert.equal(a.portal.referenz, bezahlt.referenz);
-  assert.equal(b.portal, null);
-  assert.deepEqual([b.weg_text, b.status_text, c.art_text, d.status_text], ['Kartenterminal', 'erfolgreich', 'Erstattung', 'fehlgeschlagen']);
-  assert.deepEqual([r.body.haendler, r.body.mehr, r.body.summen], ['MC1', false, { zahlungen: 62.5, erstattungen: 5, rueckbuchungen: 0 }]);
+  assert.match(r.body.text, /5 Transaktionen abgeholt, 5 neu/);
+  assert.equal((await sql`select count(*)::int as n from tco.su_transaktionen`)[0].n, 5, 'gespeichert');
+
+  // gespeichert: ohne neuen Abruf bei SumUp lesbar; 22:30 UTC am 01.03. ist in Deutschland noch der 01.03. → außerhalb
+  historie.aufrufe = [];
+  const l = await admin('GET', `${Z}/alle?von=2026-03-02&bis=2026-03-10`);
+  assert.equal(historie.aufrufe.length, 0, 'Anzeige fragt SumUp nicht');
+  const su = l.body.zeilen.filter((t: any) => t.quelle === 'SUMUP');
+  assert.deepEqual(su.map((t: any) => t.code), [bezahlt.transaktion, 'TERM-1', 'TERM-3', 'TERM-2']);
+  const nach = (c: string) => su.find((t: any) => t.code === c);
+  assert.deepEqual([nach(bezahlt.transaktion).beleg, nach(bezahlt.transaktion).abgleich], [bezahlt.referenz, 'ZUGEORDNET']);
+  assert.deepEqual([nach('TERM-1').beleg, nach('TERM-1').abgleich, nach('TERM-1').weg_text], ['VZG-T-1', 'ZUGEORDNET', 'Kartenterminal']);
+  assert.deepEqual([nach('TERM-2').betrag, nach('TERM-2').art_text, nach('TERM-2').abgleich], [-5, 'Erstattung', 'NUR_SUMUP']);
+  assert.deepEqual([nach('TERM-3').status_text, nach('TERM-3').abgleich], ['fehlgeschlagen', 'OHNE']);
+  const fehlt = l.body.zeilen.find((t: any) => t.beleg === 'VZG-T-2');
+  assert.deepEqual([fehlt.quelle, fehlt.abgleich], ['THEKE', 'NUR_PORTAL']);
+  assert.equal(l.body.summen.erstattet, 5);
+  assert.ok(l.body.abholung?.am, 'Zeitpunkt der letzten Abholung');
+
+  // erneut abholen: Erstattung jetzt fehlgeschlagen → nur der Stand ändert sich, nichts doppelt
+  (historie.seite2[0] as any).status = 'FAILED';
+  const r2 = await admin('POST', `${Z}/alle/abholen`, { von: '2026-03-02', bis: '2026-03-10' });
+  assert.match(r2.body.text, /0 neu, 1 mit neuem Stand/);
+  assert.equal((await sql`select status from tco.su_transaktionen where code = 'TERM-2'`)[0].status, 'FAILED');
+
+  const csv = await admin('GET', `${Z}/alle.csv?von=2026-03-02&bis=2026-03-10`);
+  assert.match(String(csv.headers['content-type']), /text\/csv/);
+  assert.match(csv.body, /VZG-T-1/);
+  assert.match(csv.body, /12,50/);
 
   // nächste Seite auf fremdem Rechner: nicht abrufen (der Schlüssel bleibt bei SumUp)
   historie = { ...historie, fremdeSeite: true, aufrufe: [] };
-  await admin('GET', `${Z}/sumup/transaktionen?von=2026-03-02&bis=2026-03-10`);
+  await admin('POST', `${Z}/alle/abholen`, { von: '2026-03-02', bis: '2026-03-10' });
   assert.equal(historie.aufrufe.length, 1);
   assert.ok(historie.aufrufe.every((u) => u.startsWith('https://api.sumup.com/')));
 });

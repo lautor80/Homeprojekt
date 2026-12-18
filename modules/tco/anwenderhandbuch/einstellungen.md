@@ -4,7 +4,7 @@ teil: 7
 reihenfolge: 20
 apps: /admin/einstellungen, /admin/funktionen, /admin/hilfe
 fuer: Administratoren, Vorstand
-stand: 2026-12-15
+stand: 2026-12-18
 ---
 In den Einstellungen steht alles, was der Verein selbst festlegt: Vereinsdaten, Bank, Preise der Abrechnung, Texte der E-Mails und vieles mehr. Unter **Funktionen** schaltest du ganze Apps ein oder aus. Unter **Hilfe und Neuigkeiten** pflegst du Erklärvideos und Meldungen.
 
@@ -72,9 +72,9 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Die Buchung gilt und wird nicht mehr freigegeben; abgerechnet wird sie wie jede andere über die Hallenabrechnung, eine Online-Zahlung ist nicht mehr möglich. Eine bezahlte und danach stornierte Buchung oder eine Zahlung nach Fristende erscheint als **Online-Zahlung klären** im Arbeitsvorrat: beim Anbieter erstatten oder als Guthaben verrechnen, dann **Geklärt**.
 
 ### Alle Zahlungen bei SumUp ansehen
-- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **Alle Zahlungen bei SumUp**: **Von** und **Bis** wählen (Vorgabe: die letzten 90 Tage, höchstens ein Jahr auf einmal) → **Von SumUp abrufen**.
-- **Wer darf:** alle mit *Online-Zahlungen ansehen* (üblich: Kassenwart, Vorstand). Voraussetzung sind die Zugangsdaten unter **Administration → Schnittstellen → Online-Zahlung**; der API-Schlüssel muss bei SumUp Transaktionen lesen dürfen, sonst meldet SumUp einen Berechtigungsfehler.
-- **Danach:** Die Liste zeigt alle Transaktionen des SumUp-Kontos – auch Zahlungen am Kartenterminal und über Zahlungslinks – mit Zeitpunkt, Art (Zahlung, Erstattung, Rückbuchung), Weg und Karte, Betrag, Stand und Transaktionscode. Stammt eine Zahlung aus „Jetzt bezahlen“ im Portal, steht in **Im Portal** ihre Referenz (TCO-OZ-…) und wofür sie war. Über der Tabelle stehen die Summen der erfolgreichen Zahlungen, Erstattungen und Rückbuchungen. Die Daten werden bei jedem Abruf live bei SumUp abgefragt und nicht im Portal gespeichert; gebucht wird dabei nichts. Bei sehr vielen Transaktionen weist ein Hinweis darauf hin, den Zeitraum zu verkleinern.
+- **So geht es:** Das Kapitel **Online-Zahlung** verweist auf die App **Finanzen → Zahlungen**; dort stehen alle Zahlungen des SumUp-Kontos (auch Kartenleser an der Theke und Zahlungslinks), PayPal und Kartenzahlungen der Theke mit Abgleich (siehe Kapitel *Zahlungen*).
+- **Wer darf:** alle mit *Online-Zahlungen ansehen*.
+- **Danach:** Die App öffnet sich.
 
 ### E-Mail-Text anpassen
 - **So geht es:** Kapitel **E-Mail-Texte** → Text wählen → Betreff und Text mit Platzhaltern ändern → **Sichern**.

@@ -89,6 +89,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.halle.autozuordnung': { ohne: 'ordnet nur offene, bereits gespielte Buchungen zu – je Kunde und Ziel im Laufprotokoll, Ergebnis in der Hallenabrechnung; Übersprungenes steht als Warnung im Lauf' },
   'job:tco.clubhaus.belege': { aufgabe: 'CH_RG_PRUEFEN' },
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
+  'job:tco.sumup.abholen': { ohne: 'speichert nur die Transaktionen des SumUp-Kontos – Abweichungen zeigt die App „Zahlungen“ (Abgleich „zu klären“), Ergebnis und Fehler stehen im Laufprotokoll, Störungen meldet der Planer (Quelle JOB)' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
   // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)
   'job:tco.kalender.fahrgemeinschaft': { ohne: 'verschickt nur Push-Hinweise an Mitglieder (Mitfahrt, Treffpunkt); Anzahl steht im Laufprotokoll' },

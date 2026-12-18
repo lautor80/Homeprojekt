@@ -1,0 +1,75 @@
+---
+titel: Zahlungen (SumUp, PayPal, Theke)
+teil: 5
+reihenfolge: 35
+apps: /tco/zahlungen
+fuer: Kassenwart, Vorstand
+stand: 2026-12-18
+---
+In **Zahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins in einer Tabelle: was am **SumUp-Kartenleser** an der Theke kassiert wurde, was Mitglieder und Hallennutzer mit **Jetzt bezahlen** über SumUp oder PayPal bezahlt haben, und was der Thekendienst als **Karte** kassiert hat. Zu jeder Zahlung steht, ob es im Portal den passenden Beleg gibt.
+
+Du findest die App im Menü unter **Finanzen → Zahlungen**.
+
+Die Transaktionen des SumUp-Kontos werden **im Portal gespeichert**. Der Job **SumUp-Zahlungen abholen** holt sie jede Stunde; mit **Von SumUp abholen** holst du einen Zeitraum sofort. Bargeld und Banküberweisungen stehen nicht hier, sondern in **Kasse zählen** (Theke) und in den **FI-Belegen**.
+
+## Die Seite auf einen Blick
+
+```ablauf
+SumUp: Zahlung am Kartenleser oder online
+Portal: stündlich abholen und speichern
+Portal: mit Online-Zahlungen und Thekenbelegen abgleichen
+Kassenwart: „Zu klären“ ansehen und nacherfassen
+```
+
+| Bereich | Inhalt |
+| --- | --- |
+| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, **Erstattet** und die Zahl der Zahlungen **Zu klären** |
+| **Zahlungen** | die Tabelle; über jeden Spaltenkopf sortieren und filtern; unten, wann zuletzt von SumUp abgeholt wurde |
+
+| Spalte | Inhalt |
+| --- | --- |
+| **Zeitpunkt** | Datum und Uhrzeit der Zahlung (Thekenbelege nur mit Datum) |
+| **Betrag** | Erstattungen und Rückbuchungen mit Minus |
+| **Quelle** | SumUp, PayPal oder Theke |
+| **Weg** | Kartenterminal, Online (Jetzt bezahlen), Karte (Theke) …, mit Kartentyp |
+| **Wofür** | Rechnung, Gebühr, Gutschein oder Theke mit Namen |
+| **Beleg im Portal** | TCO-OZ-… (Online-Zahlung) oder VZG-… (Thekenbeleg); der Mauszeiger zeigt den FI-Beleg |
+| **Abgleich** | siehe unten |
+| **Art**, **Stand**, **Transaktion**, **Kassiert von** | wie bei SumUp: Zahlung/Erstattung, erfolgreich/fehlgeschlagen, Transaktionscode vom Kartenbeleg, SumUp-Benutzer |
+
+**Abgleich** bedeutet:
+
+- **zugeordnet** – zur Zahlung gibt es den Beleg im Portal. Eine Kartenzahlung am Terminal gilt als zugeordnet, wenn an der Theke am selben Tag ein Beleg mit Zahlart *Karte* über genau denselben Betrag kassiert wurde.
+- **nur bei SumUp** – bei SumUp bezahlt, im Portal kein Beleg, z. B. am Kartenleser kassiert, aber in der Theke nicht erfasst, oder eine Erstattung. Der Mauszeiger zeigt den Grund.
+- **nur im Portal** – an der Theke als *Karte* kassiert, bei SumUp aber keine Zahlung gleichen Betrags an diesem Tag (z. B. falsche Zahlart gewählt).
+- **vom Anbieter bestätigt** – PayPal-Zahlung aus „Jetzt bezahlen“; PayPal hat sie beim Bezahlen bestätigt.
+- **nicht geprüft** – Theke mit PayPal oder SumUp nicht eingerichtet.
+
+## Funktionen im Einzelnen
+
+### Zeitraum anzeigen
+- **So geht es:** **Von** und **Bis** wählen (Vorgabe: die letzten 30 Tage, höchstens ein Jahr auf einmal) → **Anzeigen**.
+- **Wer darf:** alle mit *Online-Zahlungen ansehen* (üblich: Kassenwart, Vorstand, FI, Sollstellung).
+- **Danach:** Die Tabelle zeigt die gespeicherten SumUp-Transaktionen und die Belege des Portals im Zeitraum. SumUp wird dabei nicht gefragt.
+
+### Von SumUp abholen
+- **So geht es:** Zeitraum wählen → **Von SumUp abholen**. Der Knopf erscheint nur, wenn SumUp unter **Administration → Schnittstellen → Online-Zahlung** eingerichtet ist.
+- **Wer darf:** alle mit *Online-Zahlungen ansehen*. Der API-Schlüssel muss bei SumUp Transaktionen lesen dürfen, sonst meldet SumUp einen Berechtigungsfehler.
+- **Danach:** Neue Transaktionen werden gespeichert, bekannte bekommen ihren neuen Stand (z. B. fehlgeschlagen oder erstattet). Die Meldung sagt, wie viele neu sind. Gebucht wird nichts. Bei sehr vielen Transaktionen bittet die Meldung, einen kürzeren Zeitraum abzuholen.
+
+### Filtern und Varianten
+- **So geht es:** Oben **Quelle**, **Abgleich** (z. B. **Zu klären** = nur bei SumUp oder nur im Portal) und **Stand** (Vorgabe: nur erfolgreiche) wählen; dazu Filter und Sortierung im Spaltenkopf. Die Auswahl als Variante sichern, z. B. „Theke zu klären“.
+- **Wer darf:** alle mit *Online-Zahlungen ansehen*; Varianten für alle nur mit *Einstellungen bearbeiten*.
+- **Danach:** Die Tabelle und die **Summe der angezeigten** passen sich an.
+
+### CSV-Export
+- **So geht es:** **CSV-Export**.
+- **Wer darf:** alle mit *Online-Zahlungen ansehen*.
+- **Danach:** Du bekommst alle Zahlungen des Zeitraums als CSV-Datei für Excel (Semikolon, Komma als Dezimalzeichen), mit Abgleich und Hinweis.
+
+## Gut zu wissen
+
+- Eine Zahlung **nur bei SumUp** an der Theke erfasst der Thekendienst nach (Sofort kassieren, Zahlart *Karte*); beim nächsten Anzeigen ist sie zugeordnet.
+- Die Auszahlung von SumUp auf das Vereinskonto bucht der **Bankimport** in den FI-Belegen, die Gebühr auf *Kosten des Geldverkehrs*.
+- Gespeichert werden keine Kartennummern, nur Kartentyp, Betrag, Stand, Transaktionscode und der SumUp-Benutzer, der kassiert hat.
+- Der Job **SumUp-Zahlungen abholen** steht unter **Administration → Jobs**. Er holt ab der jüngsten gespeicherten Transaktion mit drei Tagen Überlappung, beim ersten Lauf die letzten 90 Tage.
