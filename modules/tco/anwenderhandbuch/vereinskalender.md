@@ -216,7 +216,16 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Sommer, Auswärtsspiel | die **Anlage des Gastgebers** (Spielort mit passendem *Heimanlage von Verein*) |
 | Der Spielplan nennt einen Spielort | **dieser gilt** – erkannt über Name oder eine der Schreibweisen; nennt er einen Verein, zählt dessen Anlage |
 
-Widerspricht der Spielplan der Regel (Heimspiel im Sommer nicht beim TCO, Winterspiel auf der eigenen Anlage), gilt der Termin als **Abweichung**. Lässt sich ein Text keinem Spielort zuordnen, ist der Spielort **ungeklärt**. Beides steht im Laufprotokoll des Jobs und im Dialog **Spielorte** unter **Zu klären**.
+**Fehlt der Spielort, legt der Job ihn selbst an** – mit der Adresse aus nuLiga:
+
+| Fall | Adresse kommt aus |
+| --- | --- |
+| Sommer, Anlage des Gastgebers | dem Link **Routenplan** an der Heimmannschaft im Spielplan (das ist die *Platzadresse* des Vereins in nuLiga), sonst der Platzadresse auf der nuLiga-Vereinsseite |
+| Winterhalle | der *Hallenadresse* eines Vereins auf dessen nuLiga-Vereinsseite: zuerst ein Verein, dessen Name in der Halle steht („Tennisclub TuS 1860 Neunkirchen“), sonst ein Verein, dessen Hallenort im Namen steht („Halle Nonnweiler“) – nur wenn das eindeutig ist |
+
+Der neue Spielort bekommt Koordinaten aus OpenStreetMap und steht in der Tabelle als *ungeprüft* mit dem Hinweis „Automatisch aus nuLiga angelegt … – Adresse und Koordinaten bitte prüfen“. Die Termine zeigen sofort Name, Adresse und Route; mit den Koordinaten punktgenau ab dem nächsten Lauf. Bitte die Markierung einmal in **Karte** prüfen und **Koordinaten geprüft** ankreuzen. Nennt nuLiga keine passende Adresse (z. B. „Halle Homburg“, wenn zwei Homburger Vereine verschiedene Hallen haben), rät der Job nicht – der Spielort bleibt ungeklärt.
+
+Widerspricht der Spielplan der Regel (Heimspiel im Sommer nicht beim TCO, Winterspiel auf der eigenen Anlage), gilt der Termin als **Abweichung**. Lässt sich ein Text weder zuordnen noch mit Adresse anlegen, ist der Spielort **ungeklärt**. Beides steht im Laufprotokoll des Jobs und im Dialog **Spielorte** unter **Zu klären**. Bestehende Termine zieht der nächste Lauf des Jobs nach (er geht alle künftigen Spiele durch).
 
 ### Spielorte klären
 

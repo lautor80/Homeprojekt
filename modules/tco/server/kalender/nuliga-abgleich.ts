@@ -27,10 +27,10 @@ import { ligaMitKonkurrenz } from '../sport/meldeliste.js';
 import { eigenerVerein, gruppeFuerKonkurrenz, istHeimspiel, mannschaftsfuehrerLesen, mitgliedZumNamen, type NuFuehrer } from './nuliga-mannschaften.js';
 import {
   NULIGA_BASIS, mannschaftenZuRang, meldungLesen, meldungUrl, portraitLesen, portraitUrl, type NuPortrait, type NuSpieler, type NuTeamLink, NULIGA_CLUB, bedarf, begegnungSchluessel, begegnungenLesen, deDatum, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte,
-  plaetzeZuordnen, platzText, sperrEnde, suchzeitraum, type NuBegegnung, type NuMannschaft,
+  plaetzeZuordnen, platzText, sperrEnde, suchzeitraum, type NuBegegnung, type NuMannschaft, vereinsAdressenLesen, vereinsSeiteUrl,
 } from './nuliga-spielplan.js';
-import { gastgeberName, routenLink, spielortErmitteln, spielortSchluessel } from './spielorte.js';
-import { spielorteLesen } from './spielorte-db.js';
+import { adresseText, gastgeberName, routenLink, spielortErmitteln, spielortFinden, spielortSchluessel, spielortVorschlag, type Spielort, type VereinsAdressen } from './spielorte.js';
+import { geokodieren, spielortSpeichern, spielorteLesen } from './spielorte-db.js';
 
 export const QUELLE_NULIGA = 'NULIGA';
 
@@ -56,6 +56,8 @@ export interface NuligaStand {
   meldungen?: Map<string, NuSpieler[]>;
   /** Mannschaftsführer von der Vereinsseite „Mannschaften“ (laufende Runde) */
   fuehrer?: (NuFuehrer & { club?: string })[];
+  /** Platz- und Hallenadressen der beteiligten Vereine (nuLiga-Vereinsseite) – nur gelesen, wenn Spielorte fehlen */
+  vereinsAdressen?: VereinsAdressen[];
 }
 
 const clubVon = (x: { club?: string }) => x.club ?? NULIGA_CLUB;
@@ -165,6 +167,8 @@ export interface AbgleichErgebnis {
   spieltage?: number; meldelisten?: number;
   /** Spiele nach Heim und auswärts */
   heim?: number; auswaerts?: number;
+  /** in diesem Lauf automatisch angelegte Spielorte (Ids) – bekommen danach Koordinaten aus OpenStreetMap */
+  neueSpielorte?: number[];
 }
 
 /**
@@ -344,6 +348,31 @@ export async function mannschaftenLernen(tx: Db, stand: NuligaStand, vereine: st
   return { zuordnung, protokoll, warnungen };
 }
 
+/**
+ * Platz- und Hallenadressen der beteiligten Vereine von deren nuLiga-Seite lesen – nur wenn eine Halle der Winterhallenrunde
+ * noch keinem Spielort zugeordnet ist oder im Sommer eine Begegnung ohne Routenplan-Adresse des Gastgebers dabei ist
+ * (Spielorte fehlen dann womöglich). Vereine aus den Mannschaftsportraits (Link zur Vereinsseite).
+ */
+export async function vereinsAdressenAbrufen(stand: NuligaStand, orte: Spielort[], heute: string, log: (t: string) => void = () => {}): Promise<void> {
+  const fehlt = stand.spiele.some(({ b }) => relevant(b, heute) && (imSommer(b.datum)
+    ? !b.ort.trim() && !b.heimAdresse
+    : !!b.ort.trim() && !b.ortAdresse && !spielortFinden(b.ort, orte)));
+  if (!fehlt || !stand.portraits?.size) return;
+  const clubs = new Map<string, string>();
+  for (const p of stand.portraits.values()) if (p.club && !clubs.has(p.club)) clubs.set(p.club, p.verein);
+  stand.vereinsAdressen = [];
+  for (const [club, verein] of [...clubs].slice(0, 80)) {
+    try {
+      const a = vereinsAdressenLesen(await holen(undefined, vereinsSeiteUrl(club)));
+      if (a.platz || a.halle) stand.vereinsAdressen.push({ verein, ...a });
+    } catch (e) {
+      stand.fehler.push(`Vereinsseite ${verein}: ${(e as Error).message}`);
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  log(`Adressen von ${stand.vereinsAdressen.length} Verein(en) gelesen (für fehlende Spielorte)`);
+}
+
 /** Begegnungen in Kalender und Platzverwaltung übernehmen */
 export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: string, wer: string, ab = heute): Promise<AbgleichErgebnis> {
   const r: AbgleichErgebnis = { neu: 0, geaendert: 0, unveraendert: 0, abgesagt: 0, gesperrt: 0, ohneSperre: 0, warnungen: [], protokoll: [] };
@@ -355,7 +384,9 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
   const [stamm] = await tx`select name from tco.verein where id = 1`;
   const vereine = vereineJeClub(stand.spiele, (stamm?.name ?? null) as string | null);
   // Spielorte (Vereinskalender → Spielorte): Halle bzw. Anlage mit Koordinaten; ungeklärte Texte gesammelt fürs Protokoll
-  const orte = await spielorteLesen(tx);
+  let orte = await spielorteLesen(tx);
+  const neueSpielorte: number[] = [];
+  r.neueSpielorte = neueSpielorte;
   const ungeklaert = new Map<string, { text: string; n: number; grund: string }>();
 
   // Spielberichte: Spieltage und Spieler (Meldelisten) aller beteiligten Mannschaften – vor dem Lernen der Gruppen
@@ -421,7 +452,22 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     }
 
     // Spielort: Winter Halle aus dem Spielplan, Sommer Heimspiel beim TCO, auswärts Spielplan bzw. Anlage des Gastgebers
-    const so = spielortErmitteln(b, heim, clubVon(x) === NULIGA_CLUB, orte);
+    let so = spielortErmitteln(b, heim, clubVon(x) === NULIGA_CLUB, orte);
+    // fehlt der Spielort, legt der Lauf ihn mit der Adresse aus nuLiga an (Routenplan bzw. Vereinsseite); ohne Adresse bleibt er ungeklärt
+    if (so.status === 'UNGEKLAERT' && b.datum >= ab) {
+      const v = spielortVorschlag(b, heim, clubVon(x) === NULIGA_CLUB, orte, stand.vereinsAdressen ?? []);
+      if (v && !orte.some((o) => o.name.toLowerCase() === v.name.toLowerCase())) {
+        try {
+          const id = await tx.savepoint((sp) => spielortSpeichern(sp as unknown as Db, null, { ...v, aktiv: true }, wer));
+          neueSpielorte.push(id);
+          r.protokoll.push(`Spielort „${v.name}“ (${adresseText(v)}) automatisch angelegt – ${v.hinweis.replace(/^Automatisch aus nuLiga angelegt /, '')}`);
+          orte = await spielorteLesen(tx);
+          so = spielortErmitteln(b, heim, clubVon(x) === NULIGA_CLUB, orte);
+        } catch (e) {
+          r.warnungen.push(`Spielort „${v.name}“ konnte nicht angelegt werden: ${(e as Error).message}`);
+        }
+      }
+    }
     const soText = so.nuliga || (so.status === 'UNGEKLAERT' ? (heim && clubVon(x) === NULIGA_CLUB ? 'TC Oberthal' : gastgeberName(b.heim)) : '');
     const [vorher] = await tx`select spielort_bestaetigt from tco.kal_events where nuliga_id = ${key}`;
     const soStatus = so.status === 'ABWEICHUNG' && so.spielort && Number(vorher?.spielort_bestaetigt) === so.spielort.id ? 'OK' : so.status;
@@ -517,11 +563,31 @@ export async function nuligaLauf(
   if (!stand.mannschaften.length) throw new Error(`In nuLiga wurden keine Mannschaften gefunden (Vereine ${clubs.join(', ')}; Seite geändert?). ${stand.fehler.join(' ')}`.trim());
   const vollstaendig = stand.vollstaendig;
   await portraitsAbrufen(stand, z.von, (t) => log(t));
+  try {
+    await vereinsAdressenAbrufen(stand, await imTx((tx) => spielorteLesen(tx)), z.von, (t) => log(t));
+  } catch (e) {
+    log(`Adressen der Vereine nicht gelesen – ${(e as Error).message}`, 'warnung');
+  }
   stand.vollstaendig = vollstaendig;   // fehlende Spielerlisten sagen keine Spiele ab
   for (const f of stand.fehler) log(`Abruf fehlgeschlagen – ${f}`, 'warnung');
   const r = await imTx((tx) => medenspieleAbgleichen(tx, stand, heute, wer, z.von));
   for (const p of r.protokoll) log(p);
   for (const w of r.warnungen) log(w, 'warnung');
+  // neue Spielorte: Koordinaten aus der Adresse (OpenStreetMap) – ungeprüft; Ort und Route im Termin zieht der nächste Lauf nach
+  for (const id of r.neueSpielorte ?? []) {
+    try {
+      const o = (await imTx((tx) => spielorteLesen(tx))).find((x) => x.id === id);
+      if (!o || o.lat != null || !adresseText(o)) continue;
+      const [t] = await geokodieren(`${adresseText(o)}`);
+      if (t) {
+        await imTx((tx) => tx`update tco.spielorte set lat = ${t.lat}, lng = ${t.lng}, updated_at = now() where id = ${id} and lat is null`);
+        log(`Spielort „${o.name}“: Koordinaten aus OpenStreetMap ${t.lat}, ${t.lng} (ungeprüft)`);
+      } else log(`Spielort „${o.name}“: keine Koordinaten zur Adresse gefunden – Karte sucht nach Adresse`, 'warnung');
+    } catch (e) {
+      log(`Koordinaten für neuen Spielort nicht ermittelt – ${(e as Error).message}`, 'warnung');
+    }
+    await new Promise((res) => setTimeout(res, 1100));   // Nominatim: höchstens eine Anfrage je Sekunde
+  }
   // Auswärtsspiele: Spielbericht aus nuLiga übernehmen (neue Ergebnisse und Korrekturen der letzten zwei Wochen)
   let auswaerts = '';
   if (db) {

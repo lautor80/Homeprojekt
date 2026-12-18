@@ -6,9 +6,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aliasKonflikt, aliaseBereinigen, entfernungKm, gastgeberName, koordinatenLesen, mapsLink, routenLink, spielortErmitteln, spielortFinden, spielortSchluessel,
-  vereinsAnlage, type Spielort,
+  vereinsAnlage, hallenAdresse, spielortVorschlag, type Spielort, type VereinsAdressen,
 } from '../../modules/tco/server/kalender/spielorte.js';
-import { medenTexte, type NuBegegnung } from '../../modules/tco/server/kalender/nuliga-spielplan.js';
+import {
+  adresseZerlegen, begegnungenLesen, medenTexte, routenplanAdresse, vereinsAdressenLesen, vereinsLink, type NuBegegnung,
+} from '../../modules/tco/server/kalender/nuliga-spielplan.js';
 
 const ort = (o: Partial<Spielort> & Pick<Spielort, 'id' | 'name'>): Spielort => ({
   art: 'HALLE', strasse: null, plz: null, ort: null, lat: null, lng: null, verein: null, aliase: [], eigen: false, hinweis: null,
@@ -109,4 +111,75 @@ test('Sommer: nennt der Spielplan den Verein, zählt dessen Anlage', () => {
   const r = spielortErmitteln(b('2027-06-12', 'TV 1886 Bexbach, Abt. Tennis', 'TV 1886 Bexbach, Abt. Tennis 1'), false, true, ORTE);
   assert.deepEqual([r.status, r.spielort?.id], ['OK', 4]);
   assert.equal(spielortErmitteln(b('2027-01-12', 'TV 1886 Bexbach, Abt. Tennis'), false, true, ORTE).status, 'UNGEKLAERT', 'im Winter nur Hallen über den Text');
+});
+
+// ------------------------------------------------------------------------------- Spielort automatisch aus nuLiga anlegen
+
+test('nuLiga: Zieladresse aus dem Link „Routenplan“ an der Heimmannschaft', () => {
+  const html = `<table class="result-set"><tr><th colspan="3">Datum</th><th>Nr.</th><th>Spielort</th><th>Liga</th><th>Heimmannschaft</th><th>Gastmannschaft</th><th>Matches</th></tr>
+<tr><td>So</td><td>16.05.2027 10:00</td><td></td><td>12</td><td></td><td>H40 VL</td>
+<td><a href="/teamPortrait?team=1&amp;championship=STB">TC Limbach 1</a> <a href="https://route.web.de/?fromcity=Oberthal&amp;fromcountry=DEU&amp;fromplz=66649&amp;fromstreet=Osenbachstrasse 86a&amp;tocity=Limbach&amp;tocountry=DEU&amp;toplz=66459&amp;tostreet=Gartenstra&szlig;e 30" target="_blank">[Routenplan]</a></td>
+<td>TC Oberthal 1</td><td></td></tr></table>`;
+  const [x] = begegnungenLesen(html);
+  assert.equal(x.heim, 'TC Limbach 1');
+  assert.deepEqual(x.heimAdresse, { strasse: 'Gartenstraße 30', plz: '66459', ort: 'Limbach' });
+  assert.equal(x.ortAdresse, undefined);
+  assert.deepEqual(routenplanAdresse('<a href="https://route.web.de/?tocity=St.%20Wendel&toplz=66606&tostreet=Sportzentrum+Wiesenstr.">R</a>'),
+    { strasse: 'Sportzentrum Wiesenstr.', plz: '66606', ort: 'St. Wendel' });
+  assert.equal(routenplanAdresse('<a href="https://route.web.de/?tocountry=DEU">R</a>'), null, 'ohne Ort und PLZ keine Adresse');
+});
+
+test('nuLiga-Vereinsseite: Platz- und Hallenadresse', () => {
+  const html = `<h2>Adressen</h2><table><tr><td>Platzadresse:</td><td>Osenbachstraße 86a<br>66649 Oberthal, Deutschland (Clubhaus - bewirtschaftet)</td></tr>
+<tr><td>Hallenadresse:</td><td>Am Hallenbad 3, 66538 Neunkirchen, Deutschland <a href="http://www.tus.de">http://www.tus.de</a></td></tr>
+<tr><td>Postadresse:</td><td>Max Muster, 66424 Homburg</td></tr><tr><td>Routenplaner:</td><td>- Platzadresse Hallenadresse</td></tr></table><h2>Plätze</h2>`;
+  assert.deepEqual(vereinsAdressenLesen(html), {
+    platz: { strasse: 'Osenbachstraße 86a', plz: '66649', ort: 'Oberthal' },
+    halle: { strasse: 'Am Hallenbad 3', plz: '66538', ort: 'Neunkirchen' },
+  });
+  assert.deepEqual(vereinsAdressenLesen('<td>Platzadresse:</td><td>Gartenstraße 30, 66459 Limbach</td><td>Hallenadresse:</td><td></td><td>Postadresse:</td><td>X, 66424 Homburg</td>'),
+    { platz: { strasse: 'Gartenstraße 30', plz: '66459', ort: 'Limbach' }, halle: null });
+  assert.deepEqual(adresseZerlegen('66606 St. Wendel'), { strasse: null, plz: '66606', ort: 'St. Wendel' });
+  assert.equal(adresseZerlegen('irgendwo'), null);
+  assert.equal(vereinsLink('<a href="/wa/clubInfoDisplay?federation=STB&amp;club=4516&amp;tab=4">Verein</a>'), '4516');
+});
+
+const VEREINE: VereinsAdressen[] = [
+  { verein: 'TuS 1860 Neunkirchen', platz: null, halle: { strasse: 'Am Hallenbad 3', plz: '66538', ort: 'Neunkirchen' } },
+  { verein: 'HTC Nonnweiler', platz: { strasse: 'Unter der Fels', plz: '66620', ort: 'Nonnweiler' }, halle: { strasse: 'Hallenweg 2', plz: '66620', ort: 'Nonnweiler' } },
+  { verein: 'TC Homburg', platz: null, halle: { strasse: 'A 1', plz: '66424', ort: 'Homburg' } },
+  { verein: 'TC Saarpfalz Homburg-Einöd', platz: null, halle: { strasse: 'B 2', plz: '66424', ort: 'Homburg' } },
+  { verein: 'TC Gersheim', platz: { strasse: 'Am Sportplatz 1', plz: '66453', ort: 'Gersheim' }, halle: null },
+];
+
+test('Halle über die Hallenadressen der Vereine: Vereinsname vor Ort, nur eindeutig', () => {
+  assert.equal(hallenAdresse('Tennisclub TuS 1860 Neunkirchen', VEREINE)?.adresse.strasse, 'Am Hallenbad 3');
+  assert.equal(hallenAdresse('Halle Nonnweiler', VEREINE)?.verein, 'HTC Nonnweiler');
+  assert.equal(hallenAdresse('Halle Homburg', VEREINE), null, 'zwei Homburger Hallen – nicht raten');
+  assert.equal(hallenAdresse('Halle Illingen', VEREINE), null);
+});
+
+test('Vorschlag für fehlende Spielorte: Sommer Anlage des Gastgebers, Winter Halle – nie ohne Adresse', () => {
+  const limbach = { strasse: 'Gartenstraße 30', plz: '66459', ort: 'Limbach' };
+  // Sommer auswärts, kein Spielort genannt: Routenplan zum Gastgeber
+  const s = spielortVorschlag({ datum: '2027-05-16', ort: '', heim: 'TC Limbach 1', heimAdresse: limbach }, false, true, ORTE);
+  assert.deepEqual({ ...s, hinweis: undefined }, { name: 'Anlage TC Limbach', art: 'ANLAGE', ...limbach, verein: 'TC Limbach', aliase: [], hinweis: undefined });
+  assert.match(s!.hinweis, /Routenplan zum Gastgeber/);
+  // ohne Routenplan: Platzadresse von der Vereinsseite
+  assert.equal(spielortVorschlag({ datum: '2027-06-01', ort: '', heim: 'TC Gersheim 2' }, false, true, ORTE, VEREINE)?.strasse, 'Am Sportplatz 1');
+  // Anlage schon gepflegt oder Heimspiel: nichts anlegen
+  assert.equal(spielortVorschlag({ datum: '2027-05-16', ort: '', heim: 'TV 1886 Bexbach, Abt. Tennis 1', heimAdresse: limbach }, false, true, ORTE), null);
+  assert.equal(spielortVorschlag({ datum: '2027-05-16', ort: '', heim: 'TC Oberthal 1' }, true, true, ORTE), null);
+  // Sommer, Spielplan nennt den Gastgeber: dessen Anlage mit dem Text als Schreibweise
+  const g = spielortVorschlag({ datum: '2027-05-16', ort: 'Tennisanlage Limbach', heim: 'TC Limbach 1', heimAdresse: limbach }, false, true, ORTE);
+  assert.equal(g?.name, 'Anlage TC Limbach');
+  assert.deepEqual(g?.aliase, ['Tennisanlage Limbach']);
+  // Sommer, unbekannter Ort ohne Bezug zum Gastgeber: ungeklärt lassen
+  assert.equal(spielortVorschlag({ datum: '2027-05-16', ort: 'Sportpark Irgendwo', heim: 'TC Limbach 1', heimAdresse: limbach }, false, true, ORTE), null);
+  // Winter: Halle über Hallenadresse, nie die Platzadresse des Gastgebers
+  const w = spielortVorschlag({ datum: '2027-01-02', ort: 'Halle Nonnweiler', heim: 'HTC Nonnweiler 1', heimAdresse: limbach }, false, true, ORTE, VEREINE);
+  assert.equal(w?.art, 'HALLE');
+  assert.equal(w?.strasse, 'Hallenweg 2');
+  assert.equal(spielortVorschlag({ datum: '2026-12-19', ort: 'Halle Illingen', heim: 'TC Rotenbühl 2', heimAdresse: limbach }, false, true, ORTE, VEREINE), null);
+  assert.equal(spielortVorschlag({ datum: '2027-01-16', ort: 'Halle Ommersheim', heim: 'X 1' }, false, true, ORTE, VEREINE), null, 'bekannte Halle');
 });

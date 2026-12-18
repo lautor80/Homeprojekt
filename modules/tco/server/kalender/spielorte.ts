@@ -11,7 +11,7 @@
  *  - Was sich nicht zuordnen lässt, bleibt UNGEKLAERT und steht in der Klärungsliste – einmal zugeordnet, wird der nuLiga-Text
  *    als Alias gemerkt und künftig erkannt.
  */
-import { imSommer, type NuBegegnung } from './nuliga-spielplan.js';
+import { imSommer, type NuAdresse, type NuBegegnung } from './nuliga-spielplan.js';
 
 export type SpielortArt = 'HALLE' | 'ANLAGE' | 'SONSTIGES';
 export type SpielortStatus = 'OK' | 'ABWEICHUNG' | 'UNGEKLAERT';
@@ -90,6 +90,85 @@ export function spielortErmitteln(b: Pick<NuBegegnung, 'datum' | 'ort' | 'heim'>
   return anlage
     ? { spielort: anlage, status: 'OK', nuliga, grund: `Anlage des Gastgebers ${gastgeber}` }
     : { spielort: null, status: 'UNGEKLAERT', nuliga, grund: `Anlage von ${gastgeber} ist noch nicht als Spielort gepflegt` };
+}
+
+// ------------------------------------------------------------------------------------------- Spielort automatisch aus nuLiga anlegen
+
+/** Adressen eines Vereins von seiner nuLiga-Seite (Reiter „Adressen“) */
+export interface VereinsAdressen { verein: string; platz: NuAdresse | null; halle: NuAdresse | null }
+
+/** neu anzulegender Spielort (Daten für spielortSpeichern) */
+export interface NeuerSpielort {
+  name: string; art: SpielortArt; strasse: string | null; plz: string | null; ort: string | null;
+  verein: string | null; aliase: string[]; hinweis: string;
+}
+
+const brauchbar = (a: NuAdresse | null | undefined): a is NuAdresse => !!a && !!(a.ort || a.plz);
+const enthaelt = (text: string, teil: string) => !!teil && ` ${text} `.includes(` ${teil} `);
+const adressKey = (a: NuAdresse) => spielortSchluessel(`${a.strasse ?? ''} ${a.plz ?? ''} ${a.ort ?? ''}`);
+
+/**
+ * Halle zu einem Hallennamen aus dem Spielplan über die Hallenadressen der Vereine finden: zuerst ein Verein, dessen Name
+ * im Hallennamen steht („Tennisclub TuS 1860 Neunkirchen“ → TuS 1860 Neunkirchen), sonst ein Verein, dessen Hallenort im
+ * Namen steht („Halle Nonnweiler“ → Halle in Nonnweiler). Nur wenn alle Treffer dieselbe Adresse haben – sonst null.
+ */
+export function hallenAdresse(halle: string, vereine: VereinsAdressen[]): { adresse: NuAdresse; verein: string } | null {
+  const k = spielortSchluessel(halle);
+  const mitHalle = vereine.filter((v): v is VereinsAdressen & { halle: NuAdresse } => brauchbar(v.halle));
+  const eindeutig = (treffer: typeof mitHalle) => {
+    const adressen = new Set(treffer.map((v) => adressKey(v.halle)));
+    return treffer.length && adressen.size === 1 ? { adresse: treffer[0].halle, verein: treffer[0].verein } : null;
+  };
+  const nachName = mitHalle.filter((v) => enthaelt(k, spielortSchluessel(v.verein)) || enthaelt(k, spielortSchluessel(gastgeberName(v.verein))));
+  if (nachName.length) return eindeutig(nachName);
+  return eindeutig(mitHalle.filter((v) => enthaelt(k, spielortSchluessel(v.halle.ort))));
+}
+
+/**
+ * Vorschlag für einen fehlenden Spielort einer Begegnung – nur wenn nuLiga eine Adresse liefert, sonst null (bleibt
+ * ungeklärt). Quellen:
+ *  - Sommer, Anlage des Gastgebers: Ziel des Links „Routenplan“ an der Heimmannschaft (= Platzadresse des Vereins in
+ *    nuLiga), sonst die Platzadresse von der Vereinsseite.
+ *  - Spielort/Halle mit eigenem Routenplan-Link: dessen Adresse.
+ *  - Winterhalle: Hallenadresse eines Vereins (hallenAdresse). Der Routenplan der Heimmannschaft führt im Winter zur
+ *    Freiluftanlage, nicht zur Halle – er zählt dort nicht.
+ */
+export function spielortVorschlag(
+  b: Pick<NuBegegnung, 'datum' | 'ort' | 'heim' | 'heimAdresse' | 'ortAdresse'>, heim: boolean, tcoClub: boolean, orte: Spielort[], vereine: VereinsAdressen[] = [],
+): NeuerSpielort | null {
+  const nuliga = b.ort.replace(/\[?Routenplan\]?/gi, '').replace(/\s+/g, ' ').trim();
+  const gastgeber = gastgeberName(b.heim);
+  const hinweis = (quelle: string) => `Automatisch aus nuLiga angelegt (${quelle}) – Adresse und Koordinaten bitte prüfen.`;
+  const neu = (name: string, art: SpielortArt, a: NuAdresse, verein: string | null, aliase: string[], quelle: string): NeuerSpielort | null => {
+    const n = name.replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!n || spielortFinden(n, orte)) return null;
+    const al = aliaseBereinigen(n, aliase);
+    if (al.some((x) => spielortFinden(x, orte))) return null;
+    return { name: n, art, strasse: a.strasse, plz: a.plz, ort: a.ort, verein, aliase: al, hinweis: hinweis(quelle) };
+  };
+  if (!imSommer(b.datum)) {
+    if (!nuliga || spielortFinden(nuliga, orte)) return null;
+    if (brauchbar(b.ortAdresse)) return neu(nuliga, 'HALLE', b.ortAdresse, null, [], 'Routenplan der Halle');
+    const h = hallenAdresse(nuliga, vereine);
+    return h ? neu(nuliga, 'HALLE', h.adresse, null, [], `Hallenadresse von ${h.verein}`) : null;
+  }
+  if (nuliga) {
+    if (spielortFinden(nuliga, orte) || vereinsAnlage(nuliga, orte)) return null;
+    if (brauchbar(b.ortAdresse)) return neu(nuliga, /halle/i.test(nuliga) ? 'HALLE' : 'ANLAGE', b.ortAdresse, null, [], 'Routenplan des Spielorts');
+    if (heim && tcoClub) return null;
+    // nennt der Spielplan den Gastgeber (oder seinen Ort), ist es dessen Anlage
+    const k = spielortSchluessel(nuliga), g = spielortSchluessel(gastgeber);
+    const adr = brauchbar(b.heimAdresse) ? b.heimAdresse : vereine.find((v) => spielortSchluessel(v.verein) === g)?.platz;
+    const passt = enthaelt(k, g) || enthaelt(g, k) || (brauchbar(adr) && enthaelt(k, spielortSchluessel(adr.ort)));
+    if (!passt || !brauchbar(adr) || vereinsAnlage(gastgeber, orte)) return null;
+    return neu(`Anlage ${gastgeber}`, 'ANLAGE', adr, gastgeber, [nuliga], 'Platzadresse des Gastgebers');
+  }
+  if (heim && tcoClub) return null;
+  if (vereinsAnlage(gastgeber, orte)) return null;
+  const g = spielortSchluessel(gastgeber);
+  if (brauchbar(b.heimAdresse)) return neu(`Anlage ${gastgeber}`, 'ANLAGE', b.heimAdresse, gastgeber, [], 'Routenplan zum Gastgeber');
+  const v = vereine.find((x) => spielortSchluessel(x.verein) === g || spielortSchluessel(gastgeberName(x.verein)) === g);
+  return brauchbar(v?.platz) ? neu(`Anlage ${gastgeber}`, 'ANLAGE', v.platz, gastgeber, [], 'Platzadresse von der Vereinsseite') : null;
 }
 
 // ------------------------------------------------------------------------------------------------------------ Adresse und Karte
