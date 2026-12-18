@@ -7,10 +7,16 @@ import { DB, plAktiv, vereinLesen } from '../verein.js';
 import { addTage, heute, runden } from '../format.js';
 import { eigeneAdrnr } from '../mitglieder/selbst.js';
 import {
-  abschlussErzeugen, abschlussPosten, abschlussVorschau, belegBezahlt, belegeLesen, belegLesen, belegPosten, belegStornieren, cfgLesen, cfgSpeichern, gastBuchen,
+  abgabeBestaetigen, abschlussErzeugen, abschlussPosten, abschlussVorschau, belegBezahlt, belegeLesen, belegLesen, belegPosten, belegStornieren, cfgLesen, cfgSpeichern, gastBuchen,
   gastKassieren, haeufigeProdukte, kassenberichteLesen, kassenberichtSpeichern, kassenstand, kennzahlen, THEKE_ZAHLARTEN, thekenGutschein, mitgliedBuchen, mitgliederAuswahl, monatsgrenzen, monatsname, monatVon, offenePosten, postenStornieren,
   preislisteLesen, produktBeenden, produktSpeichern, RUBRIKEN, verzehrbuch, ZAHLART_TEXT, ZAHLARTEN, type Erfasser,
 } from './logik.js';
+import {
+  artikelLesen, artikelSpeichern, ARTIKEL_STANDARD, auswahlenLesen, auswahlLoeschen, auswahlSpeichern, ausverkauftSetzen, bildLesen, bildLoeschen, bildSpeichern,
+  dataUrlLesen, gruppeLoeschen, gruppenLesen, gruppenReihenfolge, gruppeSpeichern,
+} from './artikel.js';
+import { immichLesen } from '../immich.js';
+import { ImmichError } from '../../../../server/src/lib/immich.js';
 import { karteAbbrechen, karteStand, karteStarten, leserCfg, leserEntkoppeln, leserKoppeln, offeneKartenzahlungen } from './karte.js';
 import { belegAblegen, belegErzeugen, belegMailen, belegWhatsapp, empfaenger, vorschauPdf } from './beleg.js';
 
@@ -25,7 +31,7 @@ export const P_VZ = { edit: 'tco.verzehr:edit', theke: 'tco.verzehr:theke', disp
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
 const monat = z.string().regex(/^\d{4}(0[1-9]|1[0-2])$/, 'Bitte einen Monat wählen.');
-const wuensche = z.array(z.object({ prod_key: z.string().regex(/^\d{3}$/), anzahl: z.coerce.number().positive().max(99) })).min(1, 'Bitte mindestens eine Position angeben.');
+const wuensche = z.array(z.object({ prod_key: z.string().regex(/^\d{3}$/), anzahl: z.coerce.number().positive().max(99), optionen: z.array(z.coerce.number().int()).max(20).optional() })).min(1, 'Bitte mindestens eine Position angeben.');
 const rgnr = z.string().regex(/^VZ[GM]-[\d-]+$/, 'Ungültige Belegnummer.');
 const zahlart = z.enum(ZAHLARTEN);
 
@@ -56,12 +62,22 @@ export async function verzehrRoutes(app: FastifyInstance) {
     const q = z.object({ stichtag: datum.optional() }).parse(req.query);
     const liste = await preislisteLesen(DB, q.stichtag ?? heute());
     const gast = can(req, P_VZ.theke) || can(req, P_VZ.admin);
+    const artikel = await artikelLesen(DB);
     return {
       rubriken: RUBRIKEN, zahlarten: ZAHLART_TEXT,
-      produkte: liste.map((p) => (gast ? p : { ...p, preis_gast: null })),
+      produkte: liste.map((p) => ({ ...(gast ? p : { ...p, preis_gast: null }), ...(artikel.get(p.prod_key) ?? { ...ARTIKEL_STANDARD, prod_key: p.prod_key }) })),
+      gruppen: await gruppenLesen(DB), auswahlen: await auswahlenLesen(DB),
       paperless: plAktiv(await vereinLesen()),
       haeufig: await haeufigeProdukte(DB),
     };
+  });
+
+  /** Produktbild (kleine Vorschau) – die Adresse trägt den Stand, daher darf der Browser lange zwischenspeichern */
+  app.get('/verzehr/bild/:prod_key', alle, async (req, reply) => {
+    const { prod_key } = z.object({ prod_key: z.string().regex(/^\d{3}$/) }).parse(req.params);
+    const b = await bildLesen(DB, prod_key);
+    if (!b) throw new BusinessError('Kein Bild hinterlegt.', 404);
+    return reply.header('Content-Type', b.mime).header('Cache-Control', 'private, max-age=604800').header('X-Content-Type-Options', 'nosniff').send(b.inhalt);
   });
 
   // ---------------------------------------------------------------- Mein Verzehr (nur eigenes Konto)
@@ -199,12 +215,23 @@ export async function verzehrRoutes(app: FastifyInstance) {
   /** Kassenbericht der offenen Ladenkasse: Stand seit dem letzten Abschluss und die letzten Berichte */
   app.get('/verzehr/theke/kasse', theke, async () => ({ stand: await kassenstand(DB), berichte: await kassenberichteLesen(DB, 10) }));
   app.post('/verzehr/theke/kasse', theke, async (req) => {
-    const b = z.object({ anfang: z.coerce.number().min(0).max(10000), gezaehlt: z.coerce.number().min(0).max(10000), abgabe: z.coerce.number().min(0).max(10000).default(0), bemerkung: z.string().max(300).nullish() }).parse(req.body);
-    const r = await change(req, (tx) => kassenberichtSpeichern(tx, b, wer(req)), { action: 'VZ_KASSE' });
+    const anzahl = z.coerce.number().int().min(0).max(9999).optional();
+    const b = z.object({
+      art: z.enum(['ABSCHLUSS', 'ZWISCHEN']).default('ABSCHLUSS'),
+      anfang: z.coerce.number().min(0).max(10000), gezaehlt: z.coerce.number().min(0).max(10000), abgabe: z.coerce.number().min(0).max(10000).default(0), bemerkung: z.string().max(300).nullish(),
+      stueckelung: z.object({ 100: anzahl, 50: anzahl, 20: anzahl, 10: anzahl, 5: anzahl, 2: anzahl, 1: anzahl, kleingeld: z.coerce.number().min(0).max(1000).optional() }).nullish(),
+    }).parse(req.body);
+    const r = await change(req, (tx) => kassenberichtSpeichern(tx, { ...b, stueckelung: b.stueckelung ?? null }, wer(req)), { action: 'VZ_KASSE' });
     const e = (x: number) => x.toLocaleString('de-DE', { minimumFractionDigits: 2 });
-    return { ...r, text: Math.abs(r.differenz) < 0.01 ? 'Kasse stimmt – Kassenbericht gesichert.' : `Kassenbericht gesichert, Differenz ${r.differenz > 0 ? '+' : ''}${e(r.differenz)} €.` };
+    const was = r.art === 'ZWISCHEN' ? 'Zwischensturz' : 'Kassenbericht';
+    return { ...r, text: Math.abs(r.differenz) < 0.01 ? `Kasse stimmt – ${was} gesichert.` : `${was} gesichert, Differenz ${r.differenz > 0 ? '+' : ''}${e(r.differenz)} €.` };
   });
-  app.get('/verzehr/kassenberichte', display, async () => kassenberichteLesen(DB, 200));
+  app.get('/verzehr/kassenberichte', display, async () => kassenberichteLesen(DB, 500));
+  app.post('/verzehr/kassenberichte/:id/bestaetigen', admin, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int() }).parse(req.params);
+    await change(req, (tx) => abgabeBestaetigen(tx, id, wer(req)), { action: 'VZ_KASSE', reason: 'Abgabe erhalten' });
+    return { text: 'Abgabe bestätigt.' };
+  });
 
   app.post('/verzehr/theke/storno', theke, async (req) => {
     const b = z.object({ id: z.coerce.number().int(), grund: z.string().max(200).default('') }).parse(req.body);
@@ -289,6 +316,80 @@ export async function verzehrRoutes(app: FastifyInstance) {
     const b = z.object({ prod_key: z.string().regex(/^\d{3}$/), ab: datum.default(heute()) }).parse(req.body);
     await change(req, (tx) => produktBeenden(tx, b.prod_key, b.ab), { action: 'VZ_PREIS' });
     return { text: 'Produkt beendet.' };
+  });
+
+  // ---------------------------------------------------------------- Theke wie ein Kassensystem: Gruppen, Bilder, Auswahlen
+  const key = z.object({ prod_key: z.string().regex(/^\d{3}$/) });
+  app.put('/verzehr/artikel/:prod_key', admin, async (req) => {
+    const { prod_key } = key.parse(req.params);
+    const b = z.object({
+      gruppe_id: z.coerce.number().int().nullish(), reihenfolge: z.coerce.number().int().min(0).max(9999).default(0), ausverkauft: z.boolean().default(false),
+      theke: z.boolean().default(true), mein_verzehr: z.boolean().default(true), auswahlen: z.array(z.coerce.number().int()).max(10).default([]),
+    }).parse(req.body);
+    await change(req, (tx) => artikelSpeichern(tx, prod_key, { ...b, gruppe_id: b.gruppe_id ?? null }), { action: 'VZ_ARTIKEL' });
+    return { text: 'Produkt gespeichert.' };
+  });
+  /** Ausverkauft umschalten – auch der Thekendienst */
+  app.post('/verzehr/artikel/:prod_key/ausverkauft', theke, async (req) => {
+    const { prod_key } = key.parse(req.params);
+    const b = z.object({ ausverkauft: z.boolean() }).parse(req.body);
+    await change(req, (tx) => ausverkauftSetzen(tx, prod_key, b.ausverkauft), { action: 'VZ_ARTIKEL', reason: 'Theke' });
+    return { text: b.ausverkauft ? 'Als ausverkauft markiert.' : 'Wieder verfügbar.' };
+  });
+  app.put('/verzehr/artikel/:prod_key/bild', admin, async (req) => {
+    const { prod_key } = key.parse(req.params);
+    const b = z.object({ data: z.string().max(600_000) }).parse(req.body);
+    const bild = dataUrlLesen(b.data);
+    await change(req, (tx) => bildSpeichern(tx, prod_key, bild.inhalt, bild.mime), { action: 'VZ_ARTIKEL', reason: 'Bild' });
+    return { text: 'Bild gespeichert.' };
+  });
+  /** Bild aus Immich: das Portal holt die Miniatur und speichert sie als Vorschau (Original bleibt in Immich) */
+  app.post('/verzehr/artikel/:prod_key/bild/immich', admin, async (req) => {
+    const { prod_key } = key.parse(req.params);
+    const b = z.object({ id: z.string().uuid('Das ist keine Kennung eines Immich-Fotos.') }).parse(req.body);
+    const i = await immichLesen();
+    if (!i) throw new BusinessError('Immich ist nicht eingerichtet (Administration → Schnittstellen → Immich).');
+    let m: { inhalt: Buffer; mime: string };
+    try { m = await i.immich.miniatur(b.id); } catch (e) {
+      if (e instanceof ImmichError) throw new BusinessError(e.message, 502);
+      throw e;
+    }
+    await change(req, (tx) => bildSpeichern(tx, prod_key, m.inhalt, m.mime, b.id), { action: 'VZ_ARTIKEL', reason: 'Bild aus Immich' });
+    return { text: 'Bild aus Immich übernommen.' };
+  });
+  app.delete('/verzehr/artikel/:prod_key/bild', admin, async (req) => {
+    const { prod_key } = key.parse(req.params);
+    await change(req, (tx) => bildLoeschen(tx, prod_key), { action: 'VZ_ARTIKEL', reason: 'Bild entfernt' });
+    return { text: 'Bild entfernt.' };
+  });
+
+  app.post('/verzehr/gruppen', admin, async (req) => {
+    const b = z.object({ id: z.coerce.number().int().nullish(), name: z.string().max(40), symbol: z.string().max(16).default('') }).parse(req.body);
+    const id = await change(req, (tx) => gruppeSpeichern(tx, b), { action: 'VZ_GRUPPE' });
+    return { id, text: 'Gruppe gespeichert.' };
+  });
+  app.post('/verzehr/gruppen/reihenfolge', admin, async (req) => {
+    const b = z.object({ ids: z.array(z.coerce.number().int()).max(100) }).parse(req.body);
+    await change(req, (tx) => gruppenReihenfolge(tx, b.ids), { action: 'VZ_GRUPPE' });
+    return { text: 'Reihenfolge gespeichert.' };
+  });
+  app.delete('/verzehr/gruppen/:id', admin, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int() }).parse(req.params);
+    await change(req, (tx) => gruppeLoeschen(tx, id), { action: 'VZ_GRUPPE' });
+    return { text: 'Gruppe gelöscht.' };
+  });
+  app.post('/verzehr/auswahlen', admin, async (req) => {
+    const b = z.object({
+      id: z.coerce.number().int().nullish(), name: z.string().max(40), pflicht: z.boolean().default(false), mehrfach: z.boolean().default(false),
+      optionen: z.array(z.object({ id: z.coerce.number().int().nullish(), text: z.string().max(40), aufpreis: z.coerce.number().min(0).max(100).default(0) })).max(30),
+    }).parse(req.body);
+    const id = await change(req, (tx) => auswahlSpeichern(tx, b), { action: 'VZ_AUSWAHL' });
+    return { id, text: 'Auswahl gespeichert.' };
+  });
+  app.delete('/verzehr/auswahlen/:id', admin, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int() }).parse(req.params);
+    await change(req, (tx) => auswahlLoeschen(tx, id), { action: 'VZ_AUSWAHL' });
+    return { text: 'Auswahl gelöscht.' };
   });
 
   app.post('/verzehr/storno', admin, async (req) => {

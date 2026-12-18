@@ -18,8 +18,10 @@ import { einstellungLink } from '@core/einstellungen';
 import { useCan } from '@core/session';
 import { dat, eur } from '../util';
 import {
-  aktMonat, isoHeute, monatsname, monatVerschieben, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, ZAHLART_TEXT, type Beleg, type Posten, type Preisliste, type Produkt, type Rubrik, type Zahlart,
+  aktMonat, isoHeute, monatsname, monatVerschieben, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, ZAHLART_TEXT, type Beleg, type Posten, type Zahlart,
 } from './typen';
+import { Preise } from './Sortiment';
+import { Kassenberichte } from './Kassenberichte';
 import './verzehr.css';
 import { zahlLesen } from '@core/zahlen';
 
@@ -60,7 +62,7 @@ export function Verzehrbuch() {
 
   return (
     <AppPage actions={admin ? <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Clubhaus und Verzehr → Verzehr)" onClick={() => { window.location.assign(einstellungLink('tco', 'verzehr')); }} /> : undefined}
-             varianten={{ repid: 'tco.verzehrbuch', ansicht: { tab }, onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); } }} title="Verzehrbuch" subtitle="Clubhaus-Verzehr: Positionen, Belege, Monatsabschluss, Preisliste">
+             varianten={{ repid: 'tco.verzehrbuch', ansicht: { tab }, onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); } }} title="Verzehrbuch" subtitle="Clubhaus-Verzehr: Positionen, Belege, Monatsabschluss, Kassenberichte, Preisliste">
       <div className="portal-vz portal-vz--breit">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
         <TabContainer tabLayout="Inline" onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key!)}>
@@ -72,6 +74,9 @@ export function Verzehrbuch() {
           </Tab>
           <Tab data-key="abschluss" text="Monatsabschluss" icon="sales-order" selected={tab === 'abschluss'}>
             <Monatsabschluss admin={admin} busy={busy} neu={neu} aktion={aktion} onPdf={pdfZeigen} onVorschau={pdfUrl} />
+          </Tab>
+          <Tab data-key="kasse" text="Kassenberichte" icon="money-bills" selected={tab === 'kasse'}>
+            <Kassenberichte admin={admin} busy={busy} neu={neu} aktion={aktion} />
           </Tab>
           <Tab data-key="preise" text="Preisliste" icon="tags" selected={tab === 'preise'}>
             {admin && (
@@ -405,67 +410,6 @@ export function VerzehrPreisePflege() {
     <>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-wrap' }}>{error}</MessageStrip>}
       <Preise admin={can('tco.verzehr:admin')} busy={busy} neu={neu} aktion={aktion} />
-    </>
-  );
-}
-
-function Preise({ admin, busy, neu, aktion }: { admin: boolean; busy: boolean; neu: number; aktion: Aktion }) {
-  const [liste, setListe] = useState<Preisliste | null>(null);
-  const [f, setF] = useState<{ prod_key: string | null; rubrik: Rubrik; text: string; preis: string; preis_gast: string; ab: string } | null>(null);
-  useEffect(() => { api.get<Preisliste>(`${VZ}/preisliste`).then(setListe).catch(() => setListe(null)); }, [neu]);
-  const columns: AnalyticalTableColumnDefinition[] = [
-    { Header: 'Rubrik', accessor: 'rubrik', width: 110, Cell: ({ value }: Cell) => liste?.rubriken[value as Rubrik] ?? value },
-    { Header: 'Produkt', accessor: 'text', minWidth: 180 },
-    { Header: 'Preis Mitglied', accessor: 'preis', width: 130, hAlign: 'End', Cell: ({ value }: Cell) => eur(value) },
-    { Header: 'Preis Gast', accessor: 'preis_gast', width: 130, hAlign: 'End', Cell: ({ row }: Cell) => (row.original.preis_gast != null ? eur(row.original.preis_gast) : <span className="portal-muted">wie Mitglied</span>) },
-    { Header: 'Gültig ab', accessor: 'valid_from', width: 110, Cell: ({ value }: Cell) => dat(value) },
-    { Header: 'Schlüssel', accessor: 'prod_key', width: 90 },
-    ...(admin ? [{
-      Header: '', id: 'akt', width: 110, disableSortBy: true,
-      Cell: ({ row }: Cell) => {
-        const p: Produkt = row.original;
-        return (
-          <span style={{ display: 'inline-flex', gap: '0.25rem' }}>
-            <Button icon="edit" design="Transparent" tooltip="Preis ändern" disabled={busy} onClick={() => setF({ prod_key: p.prod_key, rubrik: p.rubrik, text: p.text, preis: String(p.preis).replace('.', ','), preis_gast: p.preis_gast != null ? String(p.preis_gast).replace('.', ',') : '', ab: isoHeute() })} />
-            {p.rubrik !== 'G' && <Button icon="delete" design="Transparent" tooltip="Produkt beenden (ab heute)" disabled={busy} onClick={() => aktion(() => api.post(`${VZ}/produkte/beenden`, { prod_key: p.prod_key, ab: isoHeute() }), 'Produkt beendet.')} />}
-          </span>
-        );
-      },
-    } as AnalyticalTableColumnDefinition] : []),
-  ];
-  const n = (s: string) => (zahlLesen(s) ?? 0);
-  return (
-    <>
-      <MessageStrip design="Information" hideCloseButton style={{ margin: '0.75rem 0' }}>
-        Getränke und ihre Mitgliederpreise stehen in der Sicht „Getränke“ von „Produkte und Preise“. Hier: Speisen und Sonstiges sowie Gästepreise für alle Produkte.
-      </MessageStrip>
-      {!liste ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
-        <Section title="Preisliste (aktuell gültig)" count={liste.produkte.length} flush actions={admin && <Button icon="add" design="Emphasized" onClick={() => setF({ prod_key: null, rubrik: 'S', text: '', preis: '', preis_gast: '', ab: isoHeute() })}>Speise / Sonstiges anlegen</Button>}>
-          <ResponsiveTable columns={columns} data={liste.produkte} visibleRows={Math.min(Math.max(liste.produkte.length, 1), 30)} noDataText="Keine Produkte" />
-        </Section>
-      )}
-      {f && createPortal(
-        <Dialog open headerText={f.prod_key ? `${f.text} – Preis ändern` : 'Produkt anlegen'} onClose={() => setF(null)}
-                footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy || !f.text.trim() || !(n(f.preis) > 0)} onClick={async () => {
-                  if (await aktion(() => api.put(`${VZ}/produkte`, { prod_key: f.prod_key, rubrik: f.rubrik, text: f.text, preis: n(f.preis), preis_gast: f.preis_gast.trim() ? n(f.preis_gast) : null, ab: f.ab }), 'Preis gespeichert.')) setF(null);
-                }}>Speichern</Button><Button onClick={() => setF(null)}>Abbrechen</Button></>} />}>
-          <div className="portal-vz__form">
-            {!f.prod_key && (
-              <div className="portal-vz__feld"><Label>Rubrik</Label>
-                <Select style={{ width: '100%' }} onChange={(e) => setF({ ...f, rubrik: (e.detail.selectedOption as HTMLElement).dataset.v as Rubrik })}>
-                  <Option data-v="S" selected={f.rubrik === 'S'}>Speisen</Option><Option data-v="X" selected={f.rubrik === 'X'}>Sonstiges</Option>
-                </Select>
-              </div>
-            )}
-            <div className="portal-vz__feld"><Label required>Bezeichnung</Label><Input value={f.text} disabled={f.rubrik === 'G'} onInput={(e) => setF({ ...f, text: e.target.value })} style={{ width: '100%' }} /></div>
-            <div className="portal-vz__aktionen">
-              <div className="portal-vz__feld"><Label required>Preis Mitglied €</Label><Input value={f.preis} disabled={f.rubrik === 'G'} onInput={(e) => setF({ ...f, preis: e.target.value })} style={{ width: '100%' }} /></div>
-              <div className="portal-vz__feld"><Label>Preis Gast € (leer = wie Mitglied)</Label><Input value={f.preis_gast} onInput={(e) => setF({ ...f, preis_gast: e.target.value })} style={{ width: '100%' }} /></div>
-            </div>
-            <div className="portal-vz__feld"><Label>Gültig ab</Label><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.ab} minDate={isoHeute()} onChange={(e) => e.detail.value && setF({ ...f, ab: e.detail.value })} style={{ width: '100%' }} /></div>
-            {f.rubrik === 'G' && <Text className="portal-muted portal-small">Bei Getränken kann hier nur der Gästepreis gesetzt werden; Bezeichnung und Mitgliederpreis in der Clubhausabrechnung.</Text>}
-          </div>
-        </Dialog>, document.body)}
     </>
   );
 }

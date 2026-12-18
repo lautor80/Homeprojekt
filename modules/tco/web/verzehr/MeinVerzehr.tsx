@@ -81,7 +81,7 @@ export function MeinVerzehr() {
                 <DatePicker formatPattern="EEE, dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={datum} maxDate={m.heute} style={{ width: '12rem' }}
                             onChange={(e) => e.detail.value && setDatum(e.detail.value)} />
               }>
-                <Preiswahl liste={liste} mengen={mengen} setMengen={setMengen} gast={false} busy={busy}
+                <Preiswahl liste={liste} mengen={mengen} setMengen={setMengen} gast={false} busy={busy} ort="MEIN"
                            aktion={() => setBestaetigen(true)} aktionText="Auf mein Konto" />
               </Section>
 
