@@ -136,8 +136,14 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.vertragsangebote` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.vs_ressorts` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
 | `tco.vs_themen` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
+| `tco.vz_artikel` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.vz_artikel_auswahl` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.vz_artikel_bild` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.vz_auswahl` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.vz_auswahl_option` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.vz_belege` |  | ● |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 | `tco.vz_cfg` |  | ● |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.vz_gruppe` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.vz_kartenzahlung` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.vz_kassenbericht` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.vz_posten` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
