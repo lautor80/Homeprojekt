@@ -26,6 +26,7 @@ type Mass = 'STD' | 'EUR';
 type HmMass = 'QUOTE' | 'WERT' | 'VORLAUF';
 type HmArt = 'ALLE' | HbArt;
 
+const r2 = (v: number) => Math.round(v * 100) / 100;
 const zahl = (v: number, s = 1) => v.toLocaleString('de-DE', { maximumFractionDigits: s });
 const ARTEN: HbArt[] = ['ABO', 'EINZEL', 'JUGEND', 'TRAINING'];
 /** feste Farben je Art – wie das Diagramm „Hallenbuchungen je Monat“ der Vereinsübersicht (Abo blau, Einzel orange, Jugendtraining grün) */
@@ -119,7 +120,7 @@ function Ueberblick({ d, mass }: { d: Daten; mass: Mass }) {
     }),
     kpi({
       key: 'z', title: 'Schon gebucht', subtitle: 'nach heute bis Saisonende', value: eurM ? eur(k.zukunft.betrag) : zahl(k.zukunft.stunden), unit: eurM ? 'EUR' : 'Std',
-      details: 'Abos und Einzelbuchungen, die schon im Kalender stehen', icon: 'future',
+      details: 'Abos, Jugendtraining, feste Belegungen und Einzelbuchungen, die schon im Kalender stehen', icon: 'future',
     }),
   ];
   // Zeitraum des Wochenverlaufs: Schnellwahl oder freie Wochen von–bis (nur innerhalb der gewählten Saison)
@@ -131,11 +132,18 @@ function Ueberblick({ d, mass }: { d: Daten; mass: Mass }) {
   const vorschlag = zeitraeume.find((z) => z.von === von && z.bis === bis)?.key;
   const wochen = d.wochen.slice(von, bis + 1);
   const punkte = wochen.map((w) => ({ key: w.key, label: w.label }));
+  // Abo, Jugendtraining und feste Belegungen stehen auch für künftige Wochen fest und erscheinen in ihrer Farbe; nur Einzelbuchungen
+  // sind ungewiss – was davon schon im Kalender steht, zeigt die blasse Säule „Einzel schon gebucht (künftig)“
+  const einzelEur = (w: Daten['wochen'][number]) => w.betragArten?.EINZEL ?? 0;
   const stapel: SaeulenStapel[] = eurM
-    ? [{ name: 'Betrag', farbe: 2, werte: wochen.map((w) => (w.zukunft ? 0 : w.betrag)) }, { name: 'schon gebucht (künftig)', farbe: 2, blass: true, werte: wochen.map((w) => (w.zukunft ? w.betrag : 0)) }]
+    ? [
+      { name: 'Betrag', farbe: 2, werte: wochen.map((w) => (w.zukunft ? r2(w.betrag - einzelEur(w)) : w.betrag)) },
+      ...(wochen.some((w) => w.zukunft && einzelEur(w)) ? [{ name: 'Einzel schon gebucht (künftig)', farbe: 2, blass: true, werte: wochen.map((w) => (w.zukunft ? einzelEur(w) : 0)) }] : []),
+    ]
     : [
-      ...ARTEN.filter((a) => wochen.some((w) => !w.zukunft && w.arten[a])).map((a) => ({ name: HB_ART_TEXT[a], farbe: FARBE[a], werte: wochen.map((w) => (w.zukunft ? 0 : w.arten[a] ?? 0)) })),
-      ...(wochen.some((w) => w.zukunft) ? [{ name: 'schon gebucht (künftig)', farbe: 1, blass: true, werte: wochen.map((w) => (w.zukunft ? w.stunden : 0)) }] : []),
+      ...ARTEN.filter((a) => wochen.some((w) => (a !== 'EINZEL' || !w.zukunft) && w.arten[a]))
+        .map((a) => ({ name: HB_ART_TEXT[a], farbe: FARBE[a], werte: wochen.map((w) => (a === 'EINZEL' && w.zukunft ? 0 : w.arten[a] ?? 0)) })),
+      ...(wochen.some((w) => w.zukunft && w.arten.EINZEL) ? [{ name: 'Einzel schon gebucht (künftig)', farbe: FARBE.EINZEL, blass: true, werte: wochen.map((w) => (w.zukunft ? w.arten.EINZEL ?? 0 : 0)) }] : []),
     ];
   const wocheText = (i: number) => `${d.wochen[i].label} (ab ${dat(d.wochen[i].von)})`;
   return (
@@ -168,9 +176,10 @@ function Ueberblick({ d, mass }: { d: Daten; mass: Mass }) {
                    achsenText={(v) => (eurM ? `${zahl(v, 0)} €` : zahl(v, 0))}
                    tooltip={(i) => {
                      const w = wochen[i];
-                     return `${w.label} (ab ${dat(w.von)}): ${eurM ? `${eur(w.betrag)} EUR` : `${zahl(w.stunden)} Std`}${w.zukunft ? ' schon gebucht' : ''} · Vorjahr ${eurM ? `${eur(w.vorjahr.betrag)} EUR` : `${zahl(w.vorjahr.stunden)} Std`}`;
+                     const teile = w.zukunft && !eurM ? ` (${ARTEN.filter((a) => w.arten[a]).map((a) => `${HB_ART_TEXT[a]}${a === 'EINZEL' ? ' bisher' : ''} ${zahl(w.arten[a]!)}`).join(', ')})` : '';
+                     return `${w.label} (ab ${dat(w.von)}): ${eurM ? `${eur(w.betrag)} EUR` : `${zahl(w.stunden)} Std`}${w.zukunft ? ` schon gebucht${teile}` : ''} · Vorjahr ${eurM ? `${eur(w.vorjahr.betrag)} EUR` : `${zahl(w.vorjahr.stunden)} Std`}`;
                    }} />
-          <Text className="portal-muted portal-small">Gleiche Arten wie das Diagramm „Hallenbuchungen je Monat“ der Vereinsübersicht, dazu feste Belegungen (Training, Veranstaltung) aus der Platzverwaltung.</Text>
+          <Text className="portal-muted portal-small">Gleiche Arten wie das Diagramm „Hallenbuchungen je Monat“ der Vereinsübersicht, dazu feste Belegungen (Training, Veranstaltung) aus der Platzverwaltung. Künftige Wochen zeigen Abo, Jugendtraining und feste Belegungen schon in ihrer Farbe; nur Einzelbuchungen sind blass, weil bis zum Spieltag noch welche dazukommen.</Text>
         </Section>
         <Section title="Auffälligkeiten">
           {d.hinweise.length ? d.hinweise.map((h, i) => (

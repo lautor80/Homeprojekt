@@ -24,7 +24,7 @@ Du findest die App im Menü unter **Tennishalle**.
 
 - **So geht es:** Oben rechts unter **Saison** die Saison wählen; mit **Stunden** / **Euro** umschalten.
 - **Wer darf:** alle mit dem Recht *Hallenauswertung ansehen* (ein Administrator vergibt es in der Rollenpflege unter Tennishalle).
-- **Danach:** Alle Reiter rechnen für diese Saison. In der laufenden Saison zählt alles bis heute; was danach schon im Kalender steht, zeigt **Schon gebucht** und im Verlauf die blassen Säulen.
+- **Danach:** Alle Reiter rechnen für diese Saison. In der laufenden Saison zählt alles bis heute; was danach schon im Kalender steht, zeigt **Schon gebucht**. Im Verlauf erscheinen künftige Wochen mit Abo, Jugendtraining und Training/Veranstaltung schon in ihren Farben, weil sie vorher feststehen; nur die bereits gebuchten Einzelstunden sind blass (**Einzel schon gebucht (künftig)**), da bis zum Spieltag noch Einzelbuchungen dazukommen.
 
 ## Zeitraum im Wochenverlauf wählen
 
