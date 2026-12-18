@@ -30,7 +30,7 @@ Du findest die App im Menü unter **Tennishalle**.
 
 - **So geht es:** Reiter **Überblick**, über dem Diagramm **Verlauf je Woche**: Schnellwahl **Ganze Saison**, **Bisher** (bis zur laufenden Woche), **Letzte 8 Wochen** oder **Ab jetzt** (was schon im Kalender steht). Oder unter **von** und **bis** frei eine Kalenderwoche der Saison wählen; liegt **bis** vor **von**, rückt die andere Grenze mit.
 - **Wer darf:** alle mit *Hallenauswertung ansehen*.
-- **Danach:** Das Diagramm zeigt nur die gewählten Wochen, breiter und mit allen Wochen beschriftet. Die Kennzahlen darüber bleiben bei der ganzen Saison. Beim Wechsel der Saison gilt wieder **Ganze Saison**. Für Wochen anderer Saisons oben die **Saison** wechseln.
+- **Danach:** Das Diagramm zeigt nur die gewählten Wochen, mit breiteren Säulen. Die Kennzahlen darüber bleiben bei der ganzen Saison. Beim Wechsel der Saison gilt wieder **Ganze Saison**. Für Wochen anderer Saisons oben die **Saison** wechseln.
 
 ## Volle und leere Zeiten finden
 
