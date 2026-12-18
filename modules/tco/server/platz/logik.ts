@@ -353,7 +353,10 @@ interface Slot { platz: Platz; datum: string; von: number; bis: number }
 /** Regeln eines Termins; admin = Verwaltung (ohne Dauer-/Vorlaufgrenzen) */
 export function regelnPruefen(s: Slot, admin: boolean, j = jetzt()): string | null {
   const { platz: p, datum, von, bis } = s;
-  const zu = geschlossen(p, datum);
+  // Kassen- und Hallenwart (Serie, Abo anlegen) dürfen alles buchen, was für Mitglieder gilt, ist für sie egal (18.12.2026):
+  // Gültigkeitszeitraum und Wochentage des Platzes gelten nur für Mitglieder – vorher scheiterte z. B. ein Hallen-Abo in 2028
+  // an „buchbar bis 31.12.2027“. Ein inaktiver Platz bleibt gesperrt.
+  const zu = admin ? (p.aktiv ? null : 'Platz ist nicht aktiv') : geschlossen(p, datum);
   if (zu) return `${p.name}: ${zu}`;
   const auf = minuten(p.zeit_von);
   const ende = minuten(p.zeit_bis);
