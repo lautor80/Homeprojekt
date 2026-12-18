@@ -1,7 +1,7 @@
 import type { Db } from '../verein.js';
 import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { BusinessError } from '../../../../server/src/errors.js';
-import { addTage } from '../format.js';
+import { addTage, heute } from '../format.js';
 import { ANBIETER_TEXT, SU_ART, SU_STATUS, SU_WEG, VERBINDUNG, sumupTransaktionen, type SumupTransaktion } from './anbieter.js';
 import { ZIEL_TEXT, type Ziel } from './regeln.js';
 
@@ -161,8 +161,7 @@ export async function sumupAbholenJob(db: Db): Promise<string | null> {
   const v = await verbindungLesen(VERBINDUNG.SUMUP);
   if (!v.geheimnis?.trim()) return null;
   const [m] = await db`select to_char(max(zeitpunkt) at time zone 'UTC', 'YYYY-MM-DD') as tag from tco.su_transaktionen`;
-  const heuteIso = new Date().toISOString().slice(0, 10);
-  const von = m?.tag ? addTage(m.tag as string, -3) : addTage(heuteIso, -90);
+  const von = m?.tag ? addTage(m.tag as string, -3) : addTage(heute(), -90);
   return (await sumupAbholen(db, { von: `${von}T00:00:00Z`, bis: new Date().toISOString().replace(/\.\d+Z$/, 'Z') }, 'Job')).text;
 }
 
