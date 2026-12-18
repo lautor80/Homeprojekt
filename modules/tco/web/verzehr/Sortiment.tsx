@@ -211,10 +211,17 @@ function GruppenDialog({ gruppen, busy, aktion, onClose, onNeu }: { gruppen: Gru
           </div>
         ))}
         <div className="portal-vz__gruppenzeile">
-          <Input value={neu.symbol} placeholder="🍺" style={{ width: '4rem' }} accessibleName="Symbol der neuen Gruppe" onInput={(e) => setNeu({ ...neu, symbol: e.target.value })} />
+          <Input value={neu.symbol} placeholder="Emoji" style={{ width: '4rem' }} accessibleName="Symbol der neuen Gruppe" onInput={(e) => setNeu({ ...neu, symbol: e.target.value })} />
           <Input value={neu.name} placeholder="Neue Gruppe, z. B. Bier" style={{ flex: 1 }} accessibleName="Name der neuen Gruppe" onInput={(e) => setNeu({ ...neu, name: e.target.value })} />
-          <Button icon="add" disabled={busy || !neu.name.trim()} onClick={async () => { await sichern(neu); setNeu({ name: '', symbol: '' }); }}>Hinzufügen</Button>
+          <Button icon="add" disabled={busy || !neu.name.trim() || !neu.symbol.trim()} tooltip={neu.symbol.trim() ? undefined : 'Erst ein Symbol (Emoji) eintragen'}
+                  onClick={async () => { await sichern(neu); setNeu({ name: '', symbol: '' }); }}>Hinzufügen</Button>
         </div>
+        <div className="portal-vz__gruppenzeile" aria-label="Symbol übernehmen">
+          {['🍺', '🍻', '🍷', '🥂', '🥤', '🧃', '☕', '🍽️', '🍟', '🌭', '🍦', '🎾'].map((e) => (
+            <Button key={e} design="Transparent" tooltip={`${e} als Symbol der neuen Gruppe`} onClick={() => setNeu({ ...neu, symbol: e })}>{e}</Button>
+          ))}
+        </div>
+        <Text className="portal-muted portal-small">Symbol ist Pflicht: antippen oder ein Emoji eintippen (Windows: Win + Punkt, Mac: Ctrl + Cmd + Leertaste).</Text>
       </div>
     </Dialog>,
     document.body,

@@ -70,14 +70,17 @@ export function optionenPruefen(text: string, zugeordnet: number[], auswahlen: A
 export async function gruppeSpeichern(tx: Db, d: { id?: number | null; name: string; symbol: string }) {
   const name = condense(d.name);
   if (!name) throw new BusinessError('Bitte einen Namen für die Gruppe angeben.');
-  const symbol = condense(d.symbol).slice(0, 8);
+  const symbol = condense(d.symbol ?? '').slice(0, 8);
+  const ohneSymbol = () => new BusinessError('Bitte ein Symbol (Emoji) für die Gruppe angeben – es steht auf dem Reiter und auf Kacheln ohne Bild.');
   if (d.id) {
+    if (!symbol) throw ohneSymbol();
     const r = await tx`update tco.vz_gruppe set name = ${name}, symbol = ${symbol} where id = ${d.id} and aktiv`;
     if (!r.count) throw new BusinessError('Gruppe nicht gefunden.', 404);
     return d.id;
   }
   const [dup] = await tx`select 1 from tco.vz_gruppe where aktiv and upper(name) = ${name.toUpperCase()}`;
   if (dup) throw new BusinessError(`Die Gruppe „${name}“ gibt es bereits.`);
+  if (!symbol) throw ohneSymbol();
   const [r] = await tx`insert into tco.vz_gruppe (name, symbol, reihenfolge) values (${name}, ${symbol}, (select coalesce(max(reihenfolge), 0) + 10 from tco.vz_gruppe)) returning id`;
   return Number(r.id);
 }
