@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 18.12.2026 | KW 51 | 99 | 9 | 11 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 18.12.2026 | KW 51 | 100 | 9 | 11 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 18.12.2026 · KW 51 · 99 Änderungen
+14.12.2026 – 18.12.2026 · KW 51 · 100 Änderungen
 
-Schwerpunkte: TC Oberthal 82 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 15
+Schwerpunkte: TC Oberthal 83 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbasis 15
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801)) · Ideenbox (`/tco/ideen`, [#821](https://github.com/lautor80/Homeprojekt/pull/821)) · Fundsachen (`/tco/fundsachen`, [#823](https://github.com/lautor80/Homeprojekt/pull/823)) · Ausleihe (`/tco/ausleihe`, [#824](https://github.com/lautor80/Homeprojekt/pull/824)) · Dokumentensuche (`/tco/dokumentsuche`, [#825](https://github.com/lautor80/Homeprojekt/pull/825)) · Ankommen im Verein (`/tco/einarbeitung`, [#828](https://github.com/lautor80/Homeprojekt/pull/828))
 
@@ -105,6 +105,7 @@ Schwerpunkte: TC Oberthal 82 · Euroflex 1 · WCA Zeitenkontrolle 1 · Portalbas
 - 17.12.2026 [#833](https://github.com/lautor80/Homeprojekt/pull/833) feat(halle): Buchungsvorlauf folgt dem angeklickten Heatmap-Feld
 - 17.12.2026 [#835](https://github.com/lautor80/Homeprojekt/pull/835) feat(online-zahlung): alle Zahlungen des SumUp-Kontos abrufen
 - 18.12.2026 [#836](https://github.com/lautor80/Homeprojekt/pull/836) Vorstand: Reiter neu angeordnet, Aufgaben-Filter im Tabellenkopf
+- 18.12.2026 [#837](https://github.com/lautor80/Homeprojekt/pull/837) Vereinsübersicht: Hallendiagramm zählt Jugendtraining nur einmal
 
 **Fehlerbehebung**
 
