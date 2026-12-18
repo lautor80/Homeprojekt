@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 170
 apps: /tco/clubhaus, /tco/verzehrbuch
 fuer: Clubhauswart, Kassenwart
-stand: 2026-12-15
+stand: 2026-12-18
 ---
 Die **Clubhausabrechnung** erfasst die Getränkeeinkäufe des Clubhauswirts, rechnet Absatz, Provision und Forderung je Monat ab und zeigt die Entwicklung. Im **Verzehrbuch** rechnest du am Monatsende ab, was Mitglieder an der Theke angeschrieben haben.
 
@@ -84,7 +84,7 @@ Kassenwart: Lastschrift einziehen
 
 ### Preisliste
 
-**Preisliste (aktuell gültig)** mit **Rubrik**, **Produkt**, **Preis Mitglied**, **Preis Gast**, **Gültig ab** und **Schlüssel**. **Produkt anlegen** bzw. je Produkt **Preis ändern** (neuer Preis ab Datum). Darunter die **Einstellungen Verzehr**.
+**Preisliste (aktuell gültig)** mit **Rubrik**, **Produkt**, **Preis Mitglied**, **Preis Gast**, **Gültig ab** und **Schlüssel**. **Produkt anlegen** bzw. je Produkt **Preis ändern** (neuer Preis ab Datum). Darunter die **Einstellungen Verzehr**, dort auch **SumUp-Kartenleser für die Theke**: Am SumUp Solo unter Verbindungen → API → Verbinden einen Code anzeigen lassen, hier mit Namen eintragen und **Koppeln** (der Code gilt 5 Minuten; die Schnittstelle SumUp muss eingerichtet sein). Danach geht „Karte“ an der [Theke](kapitel:tco-theke) direkt an den Leser. **Entkoppeln** löst ihn wieder.
 
 ## Funktionen im Einzelnen: Clubhausabrechnung
 

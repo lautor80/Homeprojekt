@@ -11,6 +11,7 @@ import {
   gastKassieren, haeufigeProdukte, kassenberichteLesen, kassenberichtSpeichern, kassenstand, kennzahlen, THEKE_ZAHLARTEN, thekenGutschein, mitgliedBuchen, mitgliederAuswahl, monatsgrenzen, monatsname, monatVon, offenePosten, postenStornieren,
   preislisteLesen, produktBeenden, produktSpeichern, RUBRIKEN, verzehrbuch, ZAHLART_TEXT, ZAHLARTEN, type Erfasser,
 } from './logik.js';
+import { karteAbbrechen, karteStand, karteStarten, leserCfg, leserEntkoppeln, leserKoppeln, offeneKartenzahlungen } from './karte.js';
 import { belegAblegen, belegErzeugen, belegMailen, belegWhatsapp, empfaenger, vorschauPdf } from './beleg.js';
 
 /**
@@ -120,6 +121,8 @@ export async function verzehrRoutes(app: FastifyInstance) {
     heute: (await belegeLesen(DB, { von: heute(), bis: heute() })).filter((b) => b.art === 'GAST'),
     mitglieder: await mitgliederAuswahl(DB),
     paperless: plAktiv(await vereinLesen()), mail: !!(await vereinLesen()).n8n_mail_url,
+    leser: (await leserCfg(DB)).name ?? ((await leserCfg(DB)).id ? 'SumUp' : null),
+    karten: await offeneKartenzahlungen(DB),
   }));
 
   /** heutige Positionen (Mitglieder und Gäste) für den Thekendienst – Mitglieder nur mit Namen */
@@ -163,6 +166,34 @@ export async function verzehrRoutes(app: FastifyInstance) {
       ? `${e(r.betrag)} € kassiert (${b.rgnr}): ${e(r.gutschein)} € mit Gutschein ${r.nummer}${r.rest > 0 ? `, ${e(r.rest)} € ${ZAHLART_TEXT[r.zahlart].toLowerCase()}` : ''}.`
       : `${e(r.betrag)} € ${ZAHLART_TEXT[r.zahlart].toLowerCase()} kassiert (${b.rgnr}).`;
     return { text, warnungen, beleg: await belegLesen(DB, b.rgnr) };
+  });
+
+  // ---------------------------------------------------------------- Kartenzahlung am SumUp-Kartenleser (Solo)
+  const schreib = (req: FastifyRequest, action: string) => <T>(fn: (tx: typeof DB) => Promise<T>) => change(req, fn, { action });
+  app.post('/verzehr/theke/karte', theke, async (req) => {
+    const b = z.object({ rgnr, gutschein: z.string().trim().max(30).nullish() }).parse(req.body);
+    return karteStarten(DB, schreib(req, 'VZ_KARTE'), b.rgnr, b.gutschein || null, wer(req));
+  });
+  app.get('/verzehr/theke/karte/:id', theke, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int() }).parse(req.params);
+    const k = await karteStand(DB, schreib(req, 'VZ_KASSIERT'), id, wer(req));
+    return { ...k, beleg: k.status === 'BEZAHLT' ? await belegLesen(DB, k.rgnr) : null };
+  });
+  app.post('/verzehr/theke/karte/:id/abbrechen', theke, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int() }).parse(req.params);
+    const k = await karteAbbrechen(DB, schreib(req, 'VZ_KARTE'), id, wer(req));
+    return { ...k, beleg: k.status === 'BEZAHLT' ? await belegLesen(DB, k.rgnr) : null };
+  });
+  /** Kartenleser koppeln (Code vom Solo) bzw. entkoppeln – Verwaltung */
+  app.get('/verzehr/leser', display, async () => leserCfg(DB));
+  app.post('/verzehr/leser', admin, async (req) => {
+    const b = z.object({ code: z.string().trim().min(1, 'Bitte den Code vom Kartenleser eingeben.').max(12), name: z.string().trim().max(60).default('Theke') }).parse(req.body);
+    const l = await leserKoppeln(DB, schreib(req, 'VZ_LESER'), b.code, b.name);
+    return { text: `Kartenleser „${l.name}“ gekoppelt${l.status === 'paired' ? '' : ' – bitte am Gerät bestätigen'}.`, leser: l };
+  });
+  app.delete('/verzehr/leser', admin, async (req) => {
+    await leserEntkoppeln(DB, schreib(req, 'VZ_LESER'));
+    return { text: 'Kartenleser entkoppelt.' };
   });
 
   /** Kassenbericht der offenen Ladenkasse: Stand seit dem letzten Abschluss und die letzten Berichte */

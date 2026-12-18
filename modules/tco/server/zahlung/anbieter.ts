@@ -94,6 +94,73 @@ export function sumup(v: Verbindung, abruf: Abruf = standardAbruf): Adapter {
   };
 }
 
+// ---------------------------------------------------------------- SumUp Kartenleser (Solo, Cloud API)
+
+/** Stand einer Zahlung am Kartenleser, auf unsere Sicht gebracht */
+export type LeserStand = 'OFFEN' | 'BEZAHLT' | 'FEHLGESCHLAGEN';
+export interface Leser { id: string; name: string; status: string; modell: string | null; seriennummer: string | null }
+
+/**
+ * SumUp Solo über die Cloud API (Terminal-Zahlung aus dem Portal, z. B. Theke):
+ *  - koppeln:   POST /v0.1/merchants/{code}/readers { pairing_code, name } – der Code steht am Solo unter Verbindungen → API
+ *  - kassieren: POST /v0.1/merchants/{code}/readers/{id}/checkout { total_amount: { value (Cent), currency } } → data.client_transaction_id
+ *  - Stand:     GET  /v2.1/merchants/{code}/transactions?client_transaction_id=… (404 = noch keine Transaktion)
+ *  - abbrechen: POST /v0.1/merchants/{code}/readers/{id}/terminate (nur solange der Leser auf die Karte wartet)
+ * Der Händlercode kommt aus der Verbindung tco.sumup oder aus GET /v0.1/me.
+ */
+export function sumupLeser(v: Verbindung, abruf: Abruf = standardAbruf) {
+  const basis = (v.url || SUMUP_URL).replace(/\/+$/, '');
+  const kopf = () => {
+    const k = sumupKey(v);
+    if (!k) throw new BusinessError('SumUp: Der API-Schlüssel fehlt (Administration → Schnittstellen → Online-Zahlung).');
+    return { Authorization: `Bearer ${k}`, 'Content-Type': 'application/json', Accept: 'application/json' };
+  };
+  let code = String(v.einstellungen?.merchant_code ?? '').trim();
+  async function haendler() {
+    if (code) return code;
+    const me = await json(await abruf(`${basis}/v0.1/me`, { method: 'GET', headers: kopf() }), 'SumUp: Händler ermitteln');
+    code = String(me.daten?.merchant_profile?.merchant_code ?? me.daten?.merchant_code ?? '').trim();
+    if (!code) throw new BusinessError('SumUp: Der Händlercode ist nicht eingetragen und lässt sich nicht ermitteln.', 502);
+    return code;
+  }
+  const pfad = async (rest: string) => `${basis}/v0.1/merchants/${encodeURIComponent(await haendler())}/readers${rest}`;
+  const leser = (d: any): Leser => ({ id: String(d?.id ?? ''), name: String(d?.name ?? ''), status: String(d?.status ?? 'unknown'), modell: d?.device?.model ?? null, seriennummer: d?.device?.identifier ?? null });
+  return {
+    async koppeln(pairing: string, name: string): Promise<Leser> {
+      const r = await json(await abruf(await pfad(''), { method: 'POST', headers: kopf(), body: JSON.stringify({ pairing_code: pairing.trim().toUpperCase(), name: kurz(name, 100) }) }), 'SumUp: Kartenleser koppeln');
+      if (!r.daten?.id) throw new BusinessError('SumUp: Die Antwort enthält keinen Kartenleser.', 502);
+      return leser(r.daten);
+    },
+    async lesen(id: string): Promise<Leser> {
+      return leser((await json(await abruf(await pfad(`/${encodeURIComponent(id)}`), { method: 'GET', headers: kopf() }), 'SumUp: Kartenleser lesen')).daten);
+    },
+    async entfernen(id: string): Promise<void> {
+      await json(await abruf(await pfad(`/${encodeURIComponent(id)}`), { method: 'DELETE', headers: kopf() }), 'SumUp: Kartenleser entkoppeln');
+    },
+    async kassieren(id: string, betrag: number, text: string): Promise<string> {
+      const r = await json(await abruf(await pfad(`/${encodeURIComponent(id)}/checkout`), {
+        method: 'POST', headers: kopf(),
+        body: JSON.stringify({ total_amount: { value: Math.round(betrag * 100), currency: 'EUR' }, description: kurz(text, 100) }),
+      }), 'SumUp: Zahlung an den Kartenleser senden');
+      const tx = r.daten?.data?.client_transaction_id ?? r.daten?.client_transaction_id;
+      if (!tx) throw new BusinessError('SumUp: Die Antwort enthält keine Transaktionsnummer (client_transaction_id).', 502);
+      return String(tx);
+    },
+    async abbrechen(id: string): Promise<void> {
+      await json(await abruf(await pfad(`/${encodeURIComponent(id)}/terminate`), { method: 'POST', headers: kopf() }), 'SumUp: Zahlung am Kartenleser abbrechen');
+    },
+    async stand(clientTx: string): Promise<{ stand: LeserStand; betrag: number | null; code: string | null }> {
+      const url = `${basis}/v2.1/merchants/${encodeURIComponent(await haendler())}/transactions?client_transaction_id=${encodeURIComponent(clientTx)}`;
+      const r0 = await abruf(url, { method: 'GET', headers: kopf() });
+      if (r0.status === 404) return { stand: 'OFFEN', betrag: null, code: null };
+      const d = (await json(r0, 'SumUp: Stand abfragen')).daten ?? {};
+      const st = String(d.status ?? d.simple_status ?? '').toUpperCase();
+      const stand: LeserStand = st === 'SUCCESSFUL' || st === 'PAID' ? 'BEZAHLT' : ['FAILED', 'CANCELLED', 'CANCEL_FAILED', 'NON_COLLECTION'].includes(st) ? 'FEHLGESCHLAGEN' : 'OFFEN';
+      return { stand, betrag: d.amount == null ? null : Number(d.amount), code: d.transaction_code ?? null };
+    },
+  };
+}
+
 /** Eine Transaktion aus der Historie des SumUp-Kontos (Terminal, Online, Zahlungslink …), auf unsere Sicht gebracht */
 export interface SumupTransaktion {
   id: string; code: string | null; zeitpunkt: string | null; betrag: number; waehrung: string;

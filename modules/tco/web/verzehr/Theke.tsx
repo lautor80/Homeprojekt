@@ -22,7 +22,8 @@ import './verzehr.css';
  * „Sofort kassieren“ ohne Namen (Laufkundschaft); Verzehr für Mitglieder ohne Handy anschreiben; heutige Positionen stornieren
  * (mit Rückfrage); Kassenbericht der Barkasse (Wechselgeld, Bareinnahmen, gezählt, Abgabe, Differenz).
  */
-interface Init { offen: Beleg[]; heute: Beleg[]; mitglieder: { adrnr: string; name: string }[]; paperless: boolean; mail: boolean }
+interface Karte { id: number; rgnr: string; betrag: number; status: 'OFFEN' | 'BEZAHLT' | 'FEHLGESCHLAGEN' | 'ABGEBROCHEN'; transaktion: string | null; hinweis: string | null; beleg?: Beleg | null }
+interface Init { offen: Beleg[]; heute: Beleg[]; mitglieder: { adrnr: string; name: string }[]; paperless: boolean; mail: boolean; leser: string | null; karten: Karte[] }
 type Modus = 'GAST' | 'MITGLIED';
 interface HeutePosten extends Posten { person: string; status: string; gast: boolean; beleg_rgnr: string | null }
 
@@ -44,6 +45,7 @@ export function Theke() {
   const [stornoPos, setStornoPos] = useState<HeutePosten | null>(null);
   const [stornoBeleg, setStornoBeleg] = useState<Beleg | null>(null);
   const [kassenbericht, setKassenbericht] = useState(false);
+  const [karte, setKarte] = useState<Karte | null>(null);
   const [kasseStand, setKasseStand] = useState<KasseStand | null>(null);
   const kasseLaden = () => api.get<KasseStand>(`${VZ}/theke/kasse`).then(setKasseStand).catch(() => setKasseStand(null));
   useEffect(() => { kasseLaden(); }, []);
@@ -83,6 +85,24 @@ export function Theke() {
       neu = r.beleg;
     });
     if (ok && neu) { const b = neu as Beleg; setMengen({}); gastWaehlen(b); setKasse(b); }
+  }
+  /** Kartenzahlung am SumUp-Leser starten: der Kassieren-Dialog schließt, der Wartedialog fragt den Stand ab */
+  async function karteSenden(b: Beleg, gutschein: string | null) {
+    let k: Karte | null = null;
+    const ok = await aktion(async () => { k = await api.post<Karte>(`${VZ}/theke/karte`, { rgnr: b.rgnr, gutschein }); });
+    if (ok && k) { setKasse(null); setKarte(k); }
+  }
+  async function karteFertig(k: Karte) {
+    setKarte(null);
+    await laden(); kasseLaden();
+    if (k.status === 'BEZAHLT') {
+      toast(`${eur(k.betrag)} per Karte bezahlt (${k.rgnr}).`, 5000);
+      if (k.hinweis) setError(k.hinweis);
+      gastWaehlen(null);
+      belegOeffnen(k.rgnr);
+    } else if (k.status === 'FEHLGESCHLAGEN') setError(`Die Kartenzahlung für ${k.rgnr} ist nicht durchgegangen – der Beleg ist weiter offen. Nochmal versuchen oder anders kassieren.`);
+    else if (k.status === 'OFFEN') toast('Die Kartenzahlung läuft weiter – unter Offene Gastbelege mit „Kartenzahlung prüfen“ nachsehen.', 6000);
+    else toast('Kartenzahlung abgebrochen – der Beleg ist weiter offen.', 5000);
   }
   const gastWaehlen = (b: Beleg | null) => setGast(b ? { rgnr: b.rgnr, gast_name: b.gast_name ?? '', gast_gruppe: b.gast_gruppe ?? '', email: b.email ?? '', mobil: b.mobil ?? '' } : { rgnr: '', gast_name: '', gast_gruppe: '', email: '', mobil: '' });
   const offenerBeleg = init?.offen.find((b) => b.rgnr === gast.rgnr) ?? null;
@@ -146,12 +166,15 @@ export function Theke() {
                       <div key={b.rgnr} className="portal-vz__eintrag">
                         <div style={{ minWidth: 0 }}>
                           <div className="portal-vz__eintrag-titel">{b.gast_name || b.gast_gruppe}{b.gast_name && b.gast_gruppe ? ` · ${b.gast_gruppe}` : ''}</div>
-                          <div className="portal-vz__eintrag-info"><span>{b.rgnr}</span><span>{dat(b.datum)}</span><span>{b.posten} Pos.</span>{b.datum < new Date().toLocaleDateString('sv-SE') && <ObjectStatus state="Critical">von einem früheren Abend</ObjectStatus>}</div>
+                          <div className="portal-vz__eintrag-info"><span>{b.rgnr}</span><span>{dat(b.datum)}</span><span>{b.posten} Pos.</span>{b.datum < new Date().toLocaleDateString('sv-SE') && <ObjectStatus state="Critical">von einem früheren Abend</ObjectStatus>}
+                            {init.karten.some((k) => k.rgnr === b.rgnr) && <ObjectStatus state="Information">Kartenzahlung läuft</ObjectStatus>}</div>
                         </div>
                         <div className="portal-vz__eintrag-rechts">
                           <span>{eur(b.betrag)}</span>
                           <Button icon="detail-view" design="Transparent" tooltip="Positionen" onClick={() => belegOeffnen(b.rgnr)} />
-                          <Button icon="payment-approval" design="Emphasized" disabled={busy || !b.betrag} onClick={() => setKasse(b)}>Kassieren</Button>
+                          {init.karten.find((k) => k.rgnr === b.rgnr)
+                            ? <Button icon="synchronize" design="Emphasized" disabled={busy} onClick={() => setKarte(init.karten.find((k) => k.rgnr === b.rgnr)!)}>Kartenzahlung prüfen</Button>
+                            : <Button icon="payment-approval" design="Emphasized" disabled={busy || !b.betrag} onClick={() => setKasse(b)}>Kassieren</Button>}
                         </div>
                       </div>
                     ))}
@@ -224,7 +247,8 @@ export function Theke() {
         )}
       </div>
 
-      {kasse && <KasseDialog beleg={kasse} busy={busy} onClose={() => setKasse(null)} onKassieren={async (zahlart, gutschein) => {
+      {karte && <KarteDialog karte={karte} onFertig={karteFertig} />}
+      {kasse && <KasseDialog beleg={kasse} busy={busy} leser={init?.leser ?? null} onKarte={(code) => karteSenden(kasse, code)} onClose={() => setKasse(null)} onKassieren={async (zahlart, gutschein) => {
         let erg: { text: string; warnungen: string[]; beleg: Beleg } | null = null;
         const ok = await aktion(async () => { erg = await api.post(`${VZ}/theke/kassieren`, { rgnr: kasse.rgnr, zahlart, gutschein: gutschein || null }); });
         setKasse(null);
@@ -258,7 +282,9 @@ export function Theke() {
 const betrag = (t: string) => betragLesen(t) ?? NaN;
 const r2 = runden;
 
-function KasseDialog({ beleg, busy, onClose, onKassieren }: { beleg: Beleg; busy: boolean; onClose: () => void; onKassieren: (z: Zahlart, gutschein: string | null) => void }) {
+function KasseDialog({ beleg, busy, leser, onKarte, onClose, onKassieren }: {
+  beleg: Beleg; busy: boolean; leser: string | null; onKarte: (gutschein: string | null) => void; onClose: () => void; onKassieren: (z: Zahlart, gutschein: string | null) => void;
+}) {
   const [zahlart, setZahlart] = useState<Zahlart>('BAR');
   const [gegeben, setGegeben] = useState('');
   const [code, setCode] = useState('');
@@ -266,6 +292,8 @@ function KasseDialog({ beleg, busy, onClose, onKassieren }: { beleg: Beleg; busy
   const [gsFehler, setGsFehler] = useState<string | null>(null);
   const [gsOffen, setGsOffen] = useState(false);
   const zuZahlen = r2(beleg.betrag - (gs?.abzug ?? 0));
+  const [ohneLeser, setOhneLeser] = useState(false);
+  const leserNutzen = !!leser && zahlart === 'KARTE' && zuZahlen > 0 && !ohneLeser;
   const geg = betrag(gegeben);
   const rueckgeld = gegeben && Number.isFinite(geg) ? r2(geg - zuZahlen) : null;
   // Schnellknöpfe: passend und die nächsten Scheine darüber
@@ -277,7 +305,11 @@ function KasseDialog({ beleg, busy, onClose, onKassieren }: { beleg: Beleg; busy
   }
   return createPortal(
     <Dialog open stretch={istKlein()} headerText={`${eur(beleg.betrag)} kassieren`} onClose={onClose}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" icon="payment-approval" disabled={busy || (!!code && !gs)} onClick={() => onKassieren(zahlart, gs ? code : null)}>Kassiert – Beleg erstellen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+            footer={<FussLeiste endContent={<>
+              {leserNutzen
+                ? <Button design="Emphasized" icon="credit-card" disabled={busy || (!!code && !gs)} onClick={() => onKarte(gs ? code : null)}>An Kartenleser senden</Button>
+                : <Button design="Emphasized" icon="payment-approval" disabled={busy || (!!code && !gs)} onClick={() => onKassieren(zahlart, gs ? code : null)}>Kassiert – Beleg erstellen</Button>}
+              <Button onClick={onClose}>Abbrechen</Button></>} />}>
       <div className="portal-vz__form" style={{ maxWidth: '26rem' }}>
         <Text>{beleg.gast_name || beleg.gast_gruppe}{beleg.gast_name && beleg.gast_gruppe ? ` · ${beleg.gast_gruppe}` : ''} · {beleg.rgnr}</Text>
         {!gsOffen && !gs ? (
@@ -303,6 +335,12 @@ function KasseDialog({ beleg, busy, onClose, onKassieren }: { beleg: Beleg; busy
                 ))}
               </div>
             </div>
+            {zahlart === 'KARTE' && leser && (
+              <div className="portal-vz__feld">
+                <Text>{ohneLeser ? 'Die Karte wurde schon anders bezahlt – nur als Karte vermerken.' : `${eur(zuZahlen)} gehen an den Kartenleser „${leser}“. Der Gast hält die Karte an den Leser; der Beleg wird kassiert, sobald SumUp die Zahlung meldet.`}</Text>
+                <Button design="Transparent" style={{ alignSelf: 'flex-start' }} onClick={() => setOhneLeser(!ohneLeser)}>{ohneLeser ? 'Doch über den Kartenleser' : 'Ohne Kartenleser vermerken'}</Button>
+              </div>
+            )}
             {zahlart === 'BAR' && (
               <div className="portal-vz__feld">
                 <Label>Gegeben</Label>
@@ -318,6 +356,39 @@ function KasseDialog({ beleg, busy, onClose, onKassieren }: { beleg: Beleg; busy
           </>
         ) : <MessageStrip design="Positive" hideCloseButton>Der Gutschein deckt den ganzen Beleg.</MessageStrip>}
         <Text className="portal-muted portal-small">Nach dem Kassieren kannst du den Beleg als PDF zeigen oder per E-Mail/WhatsApp senden.</Text>
+      </div>
+    </Dialog>,
+    document.body,
+  );
+}
+
+/** Warten auf den Kartenleser: fragt alle 2 Sekunden den Stand ab; Abbrechen am Leser, solange er auf die Karte wartet */
+function KarteDialog({ karte, onFertig }: { karte: Karte; onFertig: (k: Karte) => void }) {
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [laeuft, setLaeuft] = useState(false);
+  useEffect(() => {
+    let aus = false;
+    const t = setInterval(async () => {
+      if (aus) return;
+      try { const k = await api.get<Karte>(`${VZ}/theke/karte/${karte.id}`); if (k.status !== 'OFFEN' && !aus) { aus = true; onFertig(k); } setFehler(null); }
+      catch (e) { setFehler((e as Error).message); }
+    }, 2000);
+    return () => { aus = true; clearInterval(t); };
+  }, [karte.id]);
+  async function abbrechen() {
+    setLaeuft(true);
+    try { onFertig(await api.post<Karte>(`${VZ}/theke/karte/${karte.id}/abbrechen`, {})); } catch (e) { setFehler((e as Error).message); setLaeuft(false); }
+  }
+  return createPortal(
+    <Dialog open headerText={`${eur(karte.betrag)} am Kartenleser`} onClose={() => onFertig({ ...karte, status: 'OFFEN' })}
+            footer={<FussLeiste endContent={<>
+              <Button design="Negative" disabled={laeuft} onClick={abbrechen}>Zahlung abbrechen</Button>
+              <Button onClick={() => onFertig({ ...karte, status: 'OFFEN' })}>Im Hintergrund weiter</Button></>} />}>
+      <div className="portal-vz__form" style={{ maxWidth: '24rem', alignItems: 'center', textAlign: 'center' }}>
+        <BusyIndicator active size="L" />
+        <Text>Bitte die Karte oder das Handy an den Kartenleser halten.</Text>
+        <Text className="portal-muted portal-small">Beleg {karte.rgnr}. Sobald SumUp die Zahlung meldet, ist der Beleg kassiert – auch wenn du diesen Dialog schließt.</Text>
+        {fehler && <MessageStrip design="Critical" hideCloseButton>{fehler}</MessageStrip>}
       </div>
     </Dialog>,
     document.body,

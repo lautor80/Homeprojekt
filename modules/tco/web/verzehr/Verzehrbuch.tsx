@@ -488,6 +488,34 @@ export function VerzehrKapitel() {
   );
 }
 
+/** SumUp-Kartenleser (Solo) für die Theke koppeln: Code am Gerät unter Verbindungen → API → Verbinden */
+function Kartenleser({ admin, busy, aktion }: { admin: boolean; busy: boolean; aktion: Aktion }) {
+  const [l, setL] = useState<{ id: string | null; name: string | null } | null>(null);
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('Theke');
+  const laden = () => api.get<{ id: string | null; name: string | null }>(`${VZ}/leser`).then(setL).catch(() => setL(null));
+  useEffect(() => { laden(); }, []);
+  if (!l) return null;
+  return (
+    <div className="portal-vz__feld" style={{ gridColumn: '1 / -1' }}>
+      <Label>SumUp-Kartenleser für die Theke</Label>
+      {l.id ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+          <Text>Gekoppelt: <strong>{l.name ?? l.id}</strong> – an der Theke geht „Karte“ direkt an diesen Leser.</Text>
+          {admin && <Button design="Transparent" icon="disconnected" disabled={busy} onClick={async () => { await aktion(() => api.del(`${VZ}/leser`), 'Kartenleser entkoppelt.'); laden(); }}>Entkoppeln</Button>}
+        </div>
+      ) : admin ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+          <Input value={code} placeholder="Code vom Solo" maxlength={9} style={{ width: '10rem' }} onInput={(e) => setCode(e.target.value)} />
+          <Input value={name} placeholder="Name" maxlength={60} style={{ width: '10rem' }} onInput={(e) => setName(e.target.value)} />
+          <Button icon="connected" disabled={busy || code.trim().length < 8} onClick={async () => { await aktion(() => api.post(`${VZ}/leser`, { code, name }), 'Kartenleser gekoppelt.'); setCode(''); laden(); }}>Koppeln</Button>
+          <Text className="portal-muted portal-small" style={{ flexBasis: '100%' }}>Am SumUp Solo: Verbindungen → API → Verbinden; der Code gilt 5 Minuten. Braucht die Schnittstelle SumUp (Administration → Schnittstellen → Online-Zahlung).</Text>
+        </div>
+      ) : <Text className="portal-muted">Kein Kartenleser gekoppelt.</Text>}
+    </div>
+  );
+}
+
 function Einstellungen({ admin, busy, aktion }: { admin: boolean; busy: boolean; aktion: Aktion }) {
   const [c, setC] = useState<Cfg | null>(null);
   useEffect(() => { api.get<Cfg>(`${VZ}/cfg`).then(setC).catch(() => setC(null)); }, []);
@@ -501,6 +529,7 @@ function Einstellungen({ admin, busy, aktion }: { admin: boolean; busy: boolean;
         <div className="portal-vz__feld"><Label>Storno-Frist für Mitglieder (Stunden)</Label><Input type="Number" value={String(c.storno_stunden)} readonly={!admin} onInput={(e) => setC({ ...c, storno_stunden: Number(e.target.value) || 0 })} /></div>
         <div className="portal-vz__feld"><Label>Erlöskonto (Lastschrift / FI)</Label><Input value={c.erloeskonto} readonly={!admin} onInput={(e) => setC({ ...c, erloeskonto: e.target.value })} placeholder="z. B. 8400" /></div>
         <div className="portal-vz__feld"><Label>Forderungskonto</Label><Input value={c.forderungskonto} readonly={!admin} onInput={(e) => setC({ ...c, forderungskonto: e.target.value })} placeholder="z. B. 1400" /></div>
+        <Kartenleser admin={admin} busy={busy} aktion={aktion} />
         <div className="portal-vz__feld" style={{ gridColumn: '1 / -1' }}><Label>Hinweis in „Mein Verzehr“</Label><TextArea value={c.info_text} readonly={!admin} rows={2} onInput={(e) => setC({ ...c, info_text: e.target.value })} placeholder="z. B. Bitte Verzehr noch am selben Abend eintragen." /></div>
       </div>
     </Section>
