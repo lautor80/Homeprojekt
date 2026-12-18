@@ -5,7 +5,7 @@
 @media (max-width: 1100px) { .hb-zwei { grid-template-columns: minmax(0, 1fr); } }
 .hb-hinweis { margin-bottom: 0.5rem; }
 .hb-leiste { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
-.hb-detail { display: grid; gap: 0.25rem; border-left: 3px solid var(--sapChart_OrderedColor_2, #e2701f); padding: 0.25rem 0.75rem; }
+.hb-detail { display: grid; gap: 0.25rem; border-left: 3px solid var(--hb-farbe, var(--sapChart_OrderedColor_2, #e2701f)); padding: 0.25rem 0.75rem; }
 .hb-balken { display: inline-block; width: 5rem; height: 0.5rem; border-radius: 0.25rem; background: var(--sapList_AlternatingBackground, #eaecee);
   overflow: hidden; vertical-align: middle; margin-right: 0.375rem; }
 .hb-balken i { display: block; height: 100%; background: var(--sapChart_OrderedColor_2, #e2701f); }
@@ -14,3 +14,5 @@
 .hb-zwei .portal-tabrahmen { overflow-x: auto; }
 .hb-drei { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0.75rem; align-items: start; margin-bottom: 0.75rem; }
 .hb-drei > * { min-width: 0; }
+.hb-punkt { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 50%; margin-right: 0.375rem; vertical-align: baseline; }
+.hb-arten { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
