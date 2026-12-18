@@ -490,6 +490,27 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   .portal-seite__inhalt .portal-md--gleich .portal-md__master,
   .portal-seite__inhalt .portal-md--gleich .portal-md__detail { height: auto; min-height: 0; }
 }
+/* Tabelle füllt den Rest der Seite (18.12.2026, z. B. Zahlungen): Eine Tabelle mit fester Zeilenzahl war höher als der Platz unter
+   Titel und Filterleiste – es rollten Tabelle und Seite (zwei Scrollbars). Mit className="portal-section--fuellt" an der Section und
+   der Tabelle (visibleRowCountMode="Auto") in einer .portal-tabelle-fuellt reicht die Karte bis zum unteren Rand, nur die Tabelle
+   rollt, Kopfzeile und Filter bleiben stehen. Die Hülle ist position: relative – die Tabelle zieht dann Leisten über ihr von der
+   Höhe ab. Text unter der Tabelle (Hinweise) bleibt in voller Höhe stehen. Schmal oder sehr niedrig: wie bisher mit der Seite rollen. */
+.portal-tabelle-fuellt { position: relative; }
+@media (min-width: 901px) and (min-height: 34.0625rem) {
+  .portal-seite__inhalt:has(> .portal-section--fuellt) {
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+  .portal-seite__inhalt:has(> .portal-section--fuellt) > * { flex-shrink: 0; }
+  .portal-seite__inhalt > .portal-section--fuellt { flex: 1 1 0; min-height: 12rem; display: flex; flex-direction: column; }
+  .portal-section--fuellt > * { flex-shrink: 0; }
+  .portal-section--fuellt > .portal-section__body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .portal-section--fuellt > .portal-section__body > * { flex-shrink: 0; }
+  .portal-section--fuellt > .portal-section__body > .portal-tabelle-fuellt { flex: 1 1 0; min-height: 0; overflow: hidden; }
+}
+
 @media (max-width: 1024px) {
   .portal-md { grid-template-columns: minmax(0, 1fr); }
   .portal-md__master { position: static; max-height: none; }
