@@ -52,9 +52,9 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.fiperioden` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.forderungen` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 | `tco.gruppen_rollen` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `tco.gs_bewegungen` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
-| `tco.gs_cfg` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
-| `tco.gs_gutscheine` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  | ● |
+| `tco.gs_bewegungen` |  |  | ● |  | ● |  |  |  |  |  |  |  |  | ● |
+| `tco.gs_cfg` |  | ● | ● |  | ● | ● |  | ● |  |  |  |  |  |  |
+| `tco.gs_gutscheine` |  | ● | ● |  | ● | ● |  | ● |  |  |  |  |  | ● |
 | `tco.halle_geklaert` |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  |
 | `tco.halle_preisteile` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
 | `tco.halle_versand_sperre` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
@@ -138,6 +138,8 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.vs_themen` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
 | `tco.vz_belege` |  | ● |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 | `tco.vz_cfg` |  | ● |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.vz_kartenzahlung` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.vz_kassenbericht` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.vz_posten` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 | `tco.werg` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 | `tco.werg_beleg` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |

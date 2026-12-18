@@ -291,7 +291,7 @@ flowchart LR
 | upload | 2 |
 | verleih | 13 |
 | veroeffentlichen | 22 |
-| verzehr | 29 |
+| verzehr | 39 |
 | vorstand | 156 |
 | werte | 15 |
 | zaehler | 16 |
