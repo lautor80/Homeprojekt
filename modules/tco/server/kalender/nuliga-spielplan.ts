@@ -61,6 +61,38 @@ export interface NuBegegnung {
   gastTeam?: NuTeamLink | null;
   /** nuLiga-Nummer des Spielberichts (Link „anzeigen“ in der Spalte „Spielbericht“) – nur wenn schon ein Ergebnis eingetragen ist */
   meeting?: string;
+  /** Platzadresse des Gastgebers aus dem Link „Routenplan“ in der Zelle der Heimmannschaft (Ziel der Route) */
+  heimAdresse?: NuAdresse | null;
+  /** Adresse aus einem Link „Routenplan“ in der Zelle Spielort/Halle (falls nuLiga dort einen setzt) */
+  ortAdresse?: NuAdresse | null;
+}
+
+/** Adresse aus nuLiga (Routenplan-Link oder Vereinsseite) */
+export interface NuAdresse { strasse: string | null; plz: string | null; ort: string | null }
+
+/** Wert eines Parameters aus einem (oft unsauber kodierten) Link: Leerzeichen und Umlaute stehen roh oder %-kodiert */
+function linkParameter(href: string, name: string): string | null {
+  const q = htmlText(href);   // Entitäten (&amp;, &szlig; …) auflösen
+  const m = new RegExp(`[?&]${name}=([^&]*)`, 'i').exec(q);
+  if (!m) return null;
+  let v = m[1].replace(/\+/g, ' ');
+  try { v = decodeURIComponent(v); } catch { /* roh lassen */ }
+  return v.trim() || null;
+}
+
+/**
+ * Zieladresse aus dem Link „Routenplan“ einer Zelle (route.web.de/?…&tocity=…&toplz=…&tostreet=…). nuLiga baut die Route
+ * vom eigenen Verein zur Platzadresse des anderen Vereins. Ohne Ort und PLZ: null.
+ */
+export function routenplanAdresse(html: string): NuAdresse | null {
+  for (const a of html.matchAll(/href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const href = a[1] ?? a[2] ?? '';
+    if (!/tocity=|toplz=/i.test(href)) continue;
+    const ort = linkParameter(href, 'tocity'), plz = linkParameter(href, 'toplz'), strasse = linkParameter(href, 'tostreet');
+    if (!ort && !plz) continue;
+    return { strasse, plz: plz && /^\d{5}$/.test(plz) ? plz : null, ort };
+  }
+  return null;
 }
 
 export interface NuTeamLink { team: string; championship: string }
@@ -138,9 +170,16 @@ export function begegnungenLesen(html: string): NuBegegnung[] {
       bemerkung: w('bemerkung'), entfaellt: /zurückgezogen|abgesetzt|annulliert|ausgefallen/i.test(ganz),
       heimTeam: link('heim'), gastTeam: link('gast'),
       ...(meetingNr(z.map((c) => c.html).join(' ')) ? { meeting: meetingNr(z.map((c) => c.html).join(' '))! } : {}),
+      ...adressen(pos.has('heim') ? z[pos.get('heim')!]?.html : '', pos.has('ort') ? z[pos.get('ort')!]?.html : ''),
     });
   }
   return out;
+}
+
+/** Routenplan-Adressen einer Zeile (nur vorhandene) */
+function adressen(heimHtml = '', ortHtml = ''): Pick<NuBegegnung, 'heimAdresse' | 'ortAdresse'> {
+  const heimAdresse = routenplanAdresse(heimHtml), ortAdresse = routenplanAdresse(ortHtml);
+  return { ...(heimAdresse ? { heimAdresse } : {}), ...(ortAdresse ? { ortAdresse } : {}) };
 }
 
 /** nuLiga-Nummer des Spielberichts aus dem Link „meetingReport?…meeting=…“ einer Zeile */
@@ -186,6 +225,39 @@ export interface NuPortrait {
   spieler: NuSpieler[];
   /** Vereinsmeldeliste dieser Konkurrenz (Link „Namentliche Mannschaftsmeldung“ im Portrait) – alle Spieler des Vereins */
   meldung: NuMeldungLink | null;
+  /** interne nuLiga-Nummer des Vereins (Link „clubInfoDisplay?…club=…“) – für dessen Adressen (Platz, Halle) */
+  club?: string | null;
+}
+
+/** interne nuLiga-Vereinsnummer aus dem Link zur Vereinsseite (clubInfoDisplay) */
+export function vereinsLink(html: string): string | null {
+  for (const a of html.matchAll(/href="([^"]*clubInfoDisplay[^"]*)"/gi)) {
+    const nr = /[?&](?:amp;)?club=(\d{1,9})/i.exec(a[1])?.[1];
+    if (nr) return nr;
+  }
+  return null;
+}
+
+/** Adresse der Vereinsseite (Adressen) – selbst gebaut */
+export const vereinsSeiteUrl = (club: string) =>
+  `${NULIGA_BASIS.replace(/clubMeetings$/, 'clubInfoDisplay')}?federation=STB&region=DE.SW.STB&targetFed=STB&club=${encodeURIComponent(club)}&tab=4`;
+
+/** Adresse „Straße 1, 66649 Ort, Deutschland (Clubhaus …)“ zerlegen; ohne PLZ und Ort: null */
+export function adresseZerlegen(text: string): NuAdresse | null {
+  const t = text.replace(/https?:\/\/\S+|www\.\S+/gi, ' ').replace(/\(.*?\)/g, ' ').replace(/,?\s*Deutschland\b.*$/i, '').replace(/\s+/g, ' ').trim();
+  const m = /^(?:(.*?)[,\s]\s*)?(\d{5})\s+([^,]+?)\s*(?:,.*)?$/.exec(t);
+  if (!m) return null;
+  return { strasse: m[1]?.trim() || null, plz: m[2], ort: m[3].trim() };
+}
+
+/** Platz- und Hallenadresse von der Vereinsseite (Reiter „Adressen“); fehlende Angaben: null */
+export function vereinsAdressenLesen(html: string): { platz: NuAdresse | null; halle: NuAdresse | null } {
+  const t = htmlText(html);
+  const feld = (label: string) => {
+    const m = new RegExp(`${label}\\s*:?\\s*(.*?)(?=Platzadresse|Hallenadresse|Anlagenadresse|Postadresse|Postanschrift|Routenplaner|Plätze|Kontakt|$)`, 'i').exec(t);
+    return m ? adresseZerlegen(m[1]) : null;
+  };
+  return { platz: feld('Platzadresse') ?? feld('Anlagenadresse'), halle: feld('Hallenadresse') };
 }
 
 /** nuLiga-Vereinsnummer (intern), Saison und Konkurrenz der namentlichen Mannschaftsmeldung eines Vereins */
@@ -267,7 +339,7 @@ export function portraitLesen(html: string): NuPortrait | null {
   if (!t) return null;
   const ligaZelle = /<t[hd][^>]*>\s*(?:<[^>]+>\s*)*Liga\s*(?:<\/[^>]+>\s*)*<\/t[hd]>\s*<td[^>]*>([\s\S]*?)<\/td>/i.exec(html);
   const spieler = spielerTabelle(html);
-  return { verein: t[1].trim(), konkurrenz: t[2].trim(), nr: Number(t[3]), saison: t[4].trim(), liga: ligaZelle ? htmlText(ligaZelle[1]) : '', spieler, meldung: meldungLink(html) };
+  return { verein: t[1].trim(), konkurrenz: t[2].trim(), nr: Number(t[3]), saison: t[4].trim(), liga: ligaZelle ? htmlText(ligaZelle[1]) : '', spieler, meldung: meldungLink(html), club: vereinsLink(html) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- Planung
