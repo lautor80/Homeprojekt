@@ -4,6 +4,8 @@ import { heute } from '../format.js';
 import { paperless, plAktiv, type Db, type Verein } from '../verein.js';
 import { nachtragen, zuordnen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
+import { pushAnBenutzer, pushStill } from '../../../../server/src/lib/push.js';
+import { PUSH } from '../push.js';
 
 /**
  * Dokumenten-Upload – Port von Z2UI5_CL_TCO_UPLOAD_MULTI / Z2UI5_CL_TCO_FILEUPLOAD.
@@ -163,9 +165,29 @@ export async function uploadMerken(tx: Db, e: { dok_id: number | null; titel: st
   await tx`insert into tco.upload_folge (dok_id, titel, datei, folgeaktion, einreicher, benutzer_id) values (${e.dok_id}, ${e.titel.trim() || e.datei}, ${e.datei}, ${e.folgeaktion.trim()}, ${e.einreicher}, ${e.benutzer_id || null})`;
 }
 
-export async function uploadErledigen(tx: Db, id: number | null, wer: string): Promise<string> {
+/** als überwiesen gekennzeichneter Upload – für die Push-Nachricht an den Einreicher */
+export interface Ueberwiesen { benutzer_id: string | null; titel: string }
+
+export async function uploadErledigen(tx: Db, id: number | null, wer: string): Promise<{ text: string; erledigt: Ueberwiesen[] }> {
   const r = await tx`update tco.upload_folge set erledigt_am = now(), erledigt_von = ${wer}
-                      where erledigt_am is null and folgeaktion ~* 'überweisung[[:space:]]+an[[:space:]]+einreicher' and (${id}::int is null or id = ${id}::int) returning id`;
+                      where erledigt_am is null and folgeaktion ~* 'überweisung[[:space:]]+an[[:space:]]+einreicher' and (${id}::int is null or id = ${id}::int)
+                      returning id, benutzer_id::text as benutzer_id, titel`;
   if (!r.length) throw new BusinessError('Der Eintrag ist bereits erledigt – bitte die Übersicht aktualisieren.', 404);
-  return r.length === 1 ? 'Überweisung als erledigt gekennzeichnet.' : `${r.length} Überweisungen als erledigt gekennzeichnet.`;
+  return {
+    text: r.length === 1 ? 'Überweisung als erledigt gekennzeichnet.' : `${r.length} Überweisungen als erledigt gekennzeichnet.`,
+    erledigt: r.map((x) => ({ benutzer_id: x.benutzer_id as string | null, titel: x.titel as string })),
+  };
+}
+
+/**
+ * Push an den Einreicher, sobald der Kassenwart die Überweisung abgehakt hat (18.12.2026) – erst nach dem Speichern aufrufen.
+ * Je Benutzer eine Nachricht (mehrere Belege zusammengefasst); Uploads ohne Benutzer (alte Einträge) gehen leer aus.
+ */
+export function ueberweisungMelden(erledigt: Ueberwiesen[]): void {
+  const je = new Map<string, string[]>();
+  for (const e of erledigt) if (e.benutzer_id) je.set(e.benutzer_id, [...(je.get(e.benutzer_id) ?? []), e.titel]);
+  for (const [benutzer, titel] of je) {
+    const text = titel.length === 1 ? `Der Verein hat dir den Betrag zu „${titel[0]}“ überwiesen.` : `Der Verein hat dir die Beträge zu ${titel.length} eingereichten Belegen überwiesen.`;
+    pushStill(() => pushAnBenutzer([benutzer], PUSH.ueberwiesen, { titel: 'Überweisung erfolgt', text, pfad: '/tco/upload' }));
+  }
 }
