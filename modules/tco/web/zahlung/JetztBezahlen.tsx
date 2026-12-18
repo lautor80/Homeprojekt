@@ -12,7 +12,7 @@ import { fehlerMelden } from '@core/fehler';
 export const OZ = `${TCO}/zahlung`;
 export type Ziel = 'RECHNUNG' | 'VERANSTALTUNG' | 'GUTSCHEIN' | 'BUCHUNG';
 export type Anbieter = 'SUMUP' | 'PAYPAL';
-export interface Angebot { RECHNUNG: Anbieter[]; VERANSTALTUNG: Anbieter[]; GUTSCHEIN: Anbieter[]; BUCHUNG: Anbieter[]; hinweis: string | null; gutschein_min: number; gutschein_max: number; gutschein_ueberweisung: boolean }
+export interface Angebot { bereit?: Anbieter[]; RECHNUNG: Anbieter[]; VERANSTALTUNG: Anbieter[]; GUTSCHEIN: Anbieter[]; BUCHUNG: Anbieter[]; hinweis: string | null; gutschein_min: number; gutschein_max: number; gutschein_ueberweisung: boolean }
 export interface GutscheinWunsch { art: 'WERT' | 'STUNDEN'; wert?: number | null; fuer?: string | null; von?: string | null; widmung?: string | null; fuer_mich?: boolean }
 const TEXT: Record<Anbieter, string> = { SUMUP: 'Karte (SumUp)', PAYPAL: 'PayPal' };
 const ICON: Record<Anbieter, string> = { SUMUP: 'credit-card', PAYPAL: 'payment-approval' };
@@ -35,12 +35,14 @@ export async function bezahlen(ziel: Ziel, anbieter: Anbieter, bezug: string | n
   window.location.assign(r.url);
 }
 
-export function JetztBezahlen({ ziel, bezug, betrag, gutschein, onError, kompakt, disabled }: {
+export function JetztBezahlen({ ziel, bezug, betrag, gutschein, onError, kompakt, disabled, immer }: {
   ziel: Ziel; bezug: string | null; betrag?: number | null; gutschein?: GutscheinWunsch; onError: (t: string) => void; kompakt?: boolean; disabled?: boolean;
+  /** auch wenn das Ziel ausgeschaltet ist, mit jedem bereiten Anbieter (angemahnte Rechnung mit Folge „Vorkasse“) */
+  immer?: boolean;
 }) {
   const a = useAngebot();
   const [busy, setBusy] = useState(false);
-  const liste = a?.[ziel] ?? [];
+  const liste = (immer ? a?.bereit : null) ?? a?.[ziel] ?? [];
   if (!liste.length) return null;
   const los = async (x: Anbieter) => {
     setBusy(true);

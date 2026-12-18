@@ -5,7 +5,7 @@ import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  BusyIndicator, Button, DatePicker, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, SegmentedButton,
+  BusyIndicator, Button, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
   SegmentedButtonItem, Select, Tab, TabContainer, Text, ToggleButton,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -98,7 +98,29 @@ interface Einzel {
   /** Vorkasse (Erstkunden): Zahlung offen bis …, bezahlt, bestätigt, nicht bezahlt – null ohne Vorkasse */
   vorkasse?: Vorkasse | null;
 }
-interface Vorkasse { bid: string; betrag: number; status: 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT'; status_text: string; bis: string }
+interface Vorkasse {
+  bid: string; betrag: number; status: 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT'; status_text: string; bis: string;
+  /** Vorkasse wegen Mahnung: mitbezahlte Rechnungen, Gesamtbetrag, gemahnter abweichender Zahler */
+  mahn?: { nr: string; betrag: number }[]; gesamt?: number; mahn_zahler?: string | null;
+}
+/** Hinweis bei der Buchung: überfällige Rechnungen lösen die Vorkasse aus (Mahnwesen, Folge „Vorkasse“) */
+interface MahnHinweis { rechnungen: { nr: string; betrag: number }[]; summe: number; zahler: string | null }
+
+/** Text zu überfälligen Rechnungen – jede Rechnungsnummer öffnet das PDF */
+function MahnText({ m, stunde, onRechnung }: { m: MahnHinweis; stunde: number | null; onRechnung: (nr: string) => void }) {
+  if (m.zahler) return <>Beim Rechnungsempfänger {m.zahler} sind überfällige Rechnungen offen – deshalb bezahlst du diese Stunde gleich online.</>;
+  const eine = m.rechnungen.length === 1;
+  return (
+    <>
+      {eine ? 'Es ist eine überfällige Rechnung offen: ' : 'Es sind überfällige Rechnungen offen: '}
+      {m.rechnungen.map((r, i) => (
+        <span key={r.nr}>{i > 0 && ', '}<Link onClick={() => onRechnung(r.nr)}>{r.nr}</Link> ({eur(r.betrag)})</span>
+      ))}
+      . Deshalb bezahlst du diese Stunde gleich online und begleichst dabei {eine ? 'die Rechnung' : 'die Rechnungen'} mit
+      {stunde != null ? `: Stunde ${eur(stunde)} + ${eur(m.summe)} = ${eur(Math.round((stunde + m.summe) * 100) / 100)}` : ''}. Danach buchst du wieder auf Rechnung.
+    </>
+  );
+}
 interface Abo {
   bid: string; platz: string; wochentag: string; von: string; bis: string; erster: string; letzter: string;
   termine: number; kommend: number; naechster: string | null; preis: Preis; text: string | null; quelle: string;
@@ -109,7 +131,7 @@ interface Abo {
 }
 interface AboTermin { datum: string; von: string; bis: string; storniert: boolean; stornierbar: boolean; stornierbar_bis: string | null; abgerechnet: boolean }
 interface Meine { ich: { name: string }; einzel: Einzel[]; abos: Abo[] }
-interface Rechnung { rgnr: string; jahr: number; betrag: number; datum: string | null; bezahlt: string | null; status: string; dokument: boolean; aktuell: boolean; entwurf: boolean; online_offen?: number | null; baum?: { titel: string; summe: number; positionen: { text: string; menge: string; betrag: number; storno: boolean }[] }[] }
+interface Rechnung { rgnr: string; jahr: number; betrag: number; datum: string | null; bezahlt: string | null; status: string; dokument: boolean; aktuell: boolean; entwurf: boolean; online_offen?: number | null; gemahnt?: boolean; baum?: { titel: string; summe: number; positionen: { text: string; menge: string; betrag: number; storno: boolean }[] }[] }
 interface Entwurf { bid?: string; platz_id: number; datum: string; von: string; dauer: number; text: string; vorkasse?: Vorkasse | null }
 
 export const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -189,7 +211,12 @@ export function PlatzBuchen() {
       <div className="portal-mz__dauer"><div className="portal-mz__dauer-min">{eur(r.betrag)}</div></div>
     </div>
     {/* Online-Zahlung: offene, gestellte Rechnung sofort über SumUp bzw. PayPal bezahlen */}
-    {r.online_offen ? <div style={{ padding: '0.25rem 1rem 0.5rem' }}><JetztBezahlen ziel="RECHNUNG" bezug={r.rgnr} betrag={r.online_offen} onError={(t) => setError(t)} /></div> : null}
+    {r.online_offen ? (
+      <div style={{ padding: '0.25rem 1rem 0.5rem' }}>
+        {r.gemahnt && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.25rem' }}>Diese Rechnung ist überfällig. Bis sie bezahlt ist, bezahlst du neue Hallenstunden gleich online.</MessageStrip>}
+        <JetztBezahlen ziel="RECHNUNG" bezug={r.rgnr} betrag={r.online_offen} onError={(t) => setError(t)} immer={r.gemahnt} />
+      </div>
+    ) : null}
     {/* aktuelle Rechnung: alle Positionen als Baum – Gruppe mit Anzahl und Summe, darunter die Positionen */}
     {r.baum && (r.baum.length ? (
       <div className="portal-pb__rgbaum">
@@ -796,7 +823,8 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
     }
   }, [verwalten, fuer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tag, setTag] = useState<Tag | null>(null);
-  const [pruefung, setPruefung] = useState<{ fehler: string | null; preis: Preis; vorkasse?: { minuten: number } | null } | null>(null);
+  const [pruefung, setPruefung] = useState<{ fehler: string | null; preis: Preis; vorkasse?: { minuten: number; mahnung?: MahnHinweis | null } | null } | null>(null);
+  const [rgNr, setRgNr] = useState<string | null>(null);
   // Vorkasse (Erstkunden): nach dem Reservieren direkt bezahlen – die Buchung gilt erst mit der Zahlung
   const [zahlen, setZahlen] = useState<{ vorkasse: Vorkasse; text: string } | null>(null);
   // bestehende Buchung mit Vorkasse: offen → bezahlen oder stornieren, bezahlt → nur stornieren
@@ -815,7 +843,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
     setPruefung(null);
     if (!p || !ich) return;
     const t = setTimeout(() => {
-      api.post<{ fehler: string | null; preis: Preis; vorkasse?: { minuten: number } | null }>(`${PB}/pruefen`, { platz_id: e.platz_id, datum: e.datum, von: e.von, bis, bid: e.bid ?? null, fuer: person || null })
+      api.post<{ fehler: string | null; preis: Preis; vorkasse?: { minuten: number; mahnung?: MahnHinweis | null } | null }>(`${PB}/pruefen`, { platz_id: e.platz_id, datum: e.datum, von: e.von, bis, bid: e.bid ?? null, fuer: person || null })
         .then(setPruefung).catch((x) => setMeldung((x as Error).message));
     }, 200);
     return () => clearTimeout(t);
@@ -861,7 +889,10 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
           {meldung && <MessageStrip design="Negative" onClose={() => setMeldung(null)}>{meldung}</MessageStrip>}
           <MessageStrip design="Critical" hideCloseButton>{zahlen.text}</MessageStrip>
           <Text>Die Stunde ist für dich vorläufig reserviert. Verbindlich ist die Buchung erst, wenn die Zahlung bestätigt ist – dann bekommst du die Buchungsbestätigung.</Text>
-          <JetztBezahlen ziel="BUCHUNG" bezug={zahlen.vorkasse.bid} betrag={zahlen.vorkasse.betrag} onError={(t) => setMeldung(t)} />
+          {!!zahlen.vorkasse.mahn?.length && (
+            <Text>Mitbezahlt werden die überfälligen Rechnungen {zahlen.vorkasse.mahn.map((r) => `${r.nr} (${eur(r.betrag)})`).join(', ')} – danach buchst du wieder auf Rechnung.</Text>
+          )}
+          <JetztBezahlen ziel="BUCHUNG" bezug={zahlen.vorkasse.bid} betrag={zahlen.vorkasse.gesamt ?? zahlen.vorkasse.betrag} onError={(t) => setMeldung(t)} />
         </div>
       </Dialog>,
       document.body,
@@ -880,7 +911,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
         {vkStatus === 'OFFEN' && e.bid && (
           <MessageStrip design="Critical" hideCloseButton>
             <b>Zahlung offen:</b> Die Buchung gilt erst nach der Zahlung – bitte bis {entwurf.vorkasse!.bis} Uhr bezahlen, sonst wird die Stunde wieder frei.
-            <div style={{ marginTop: '0.5rem' }}><JetztBezahlen ziel="BUCHUNG" bezug={e.bid} betrag={entwurf.vorkasse!.betrag} onError={(t) => setMeldung(t)} kompakt /></div>
+            <div style={{ marginTop: '0.5rem' }}><JetztBezahlen ziel="BUCHUNG" bezug={e.bid} betrag={entwurf.vorkasse!.gesamt ?? entwurf.vorkasse!.betrag} onError={(t) => setMeldung(t)} kompakt /></div>
           </MessageStrip>
         )}
         {vkStatus === 'BEZAHLT' && (
@@ -892,6 +923,12 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
             reserviert und wird mit der Zahlung verbindlich – ohne Zahlung wird sie wieder frei. Du bekommst dazu eine E-Mail mit allen Angaben.
           </MessageStrip>
         )}
+        {vorkasse?.mahnung && (
+          <MessageStrip design="Critical" hideCloseButton>
+            <b>Überfällige Rechnung:</b> <MahnText m={vorkasse.mahnung} stunde={pruefung?.preis?.betrag ?? null} onRechnung={setRgNr} />
+          </MessageStrip>
+        )}
+        {rgNr && <PdfDialog url={`${PB}/rechnungen/${encodeURIComponent(rgNr)}/pdf`} title={`Rechnung ${rgNr}`} filename={`Rechnung_${rgNr}.pdf`} onClose={() => setRgNr(null)} />}
         {ich && !e.bid && p?.art === 'HALLE' && tag?.buchungssperre && (
           <MessageStrip design="Negative" hideCloseButton><b>Buchungssperre Halle:</b> {tag.buchungssperre}</MessageStrip>
         )}

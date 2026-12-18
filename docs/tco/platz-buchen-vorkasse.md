@@ -37,6 +37,21 @@ Buchen (POST /platz/buchungen) ── Einzelbuchung status 1 + tco.platz_vorkass
 
 Die Nachricht „Halle aufsperren“ an den Hallenwart geht erst nach der Zahlung hinaus.
 
+## Vorkasse für säumige Zahler (18.12.2026, Wunsch Torsten)
+
+- **Auslöser:** Mahnstufe mit Folge *Vorkasse* (siehe [Mahnwesen](mahnwesen.md)) und eine zugestellte Mahnung ab dieser Stufe auf eine offene **Hallenrechnung**. Gilt auch für Mitglieder und bei Einstellung *aus*. Reihenfolge: Kennzeichen an der Person (*nie* → keine Vorkasse, *immer* → Vorkasse) schlägt alles, dann Mahnung, dann Einstellung. Buchungssperre einer Stufe geht vor (gar keine Buchung).
+- **Abweichender Zahler gemahnt:** Vorkasse nur für die Stunde, Hinweis ohne Rechnungsnummern (`mahn_zahler`).
+- **Gespeichert** wird nur an der Vorkasse (Migration `230_vorkasse_mahnung.sql`: `mahn` = Rechnungen mit Betrag, `mahn_zahler`). Kein Kennzeichen an der Person, deshalb kein Zurücksetzen nötig.
+- **Eine Zahlung:** `vorhaben` BUCHUNG = Stunde + heute noch offene Beträge der gemerkten Rechnungen (inzwischen bezahlte/Lastschrift fallen heraus), `daten.rechnungen`. Beim Abschluss eine FI-Buchung mit je einer Position 8003 und Rechnungsbezug → alle Rechnungen bezahlt. Ist eine Rechnung beim Zahlungseingang nicht mehr mit dem Betrag offen → Klärungsfall.
+- **Hinweis:** `POST /platz/pruefen` liefert `vorkasse.mahnung` (Rechnungen, Summe, Zahler); Buchungsdialog zeigt Rechnungsnummern als Link auf das PDF (`/platz/rechnungen/:rgnr/pdf`, ohne Paperless frisch erzeugt). Mail „reserviert“ nennt Rechnungen und Gesamtbetrag, Mail „bezahlt“ hängt alle bezahlten Rechnungen an.
+- **Einzeln bezahlen:** `GET /platz/rechnungen` → `gemahnt`; Start mit Ziel RECHNUNG ist für angemahnte Rechnungen auch bei ausgeschalteten Hallenrechnungen erlaubt (`rechnungGemahnt`), `angebot.bereit` liefert die Anbieter.
+- **Stammdaten:** Mitglieder-Detail und Personendetail der Hallenabrechnung zeigen `vorkasse_mahnung` (`mahnFolgeText`).
+- **Nebenbei behoben:** Vorkasse war bei Einstellung *aus* trotz Kennzeichen *immer* nicht bezahlbar (Ziel BUCHUNG hing an der Einstellung).
+
+## Storno mit laufender Bezahlseite
+
+`buchungZahlungAbbrechen` (nach `DELETE /platz/buchungen/:bid`): fragt laufende Zahlungen beim Anbieter ab; bezahlt → wie späte Zahlung (Klärungsfall, Mail „zu spät“); sonst ABGEBROCHEN und bei SumUp `DELETE /v0.1/checkouts/{id}` (Bezahlseite deaktiviert). PayPal braucht das nicht, weil ohne Einziehen durch das Portal kein Geld fließt.
+
 ## Nachrichten an den Buchenden (18.12.2026, Mockup `Konzepte/vorkasse-sumup/`)
 
 Code `modules/tco/server/platz/vorkasse-mail.ts`; Weg je Einstellung **Platzbuchung: Benachrichtigungen → Vorkasse: reserviert, bezahlt, verfallen**

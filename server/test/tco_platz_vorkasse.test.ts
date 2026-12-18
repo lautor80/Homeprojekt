@@ -68,6 +68,11 @@ abrufUmleiten(async (u, init) => {
     return antwort({ id, status: 'PENDING', hosted_checkout_url: `https://checkout.sumup.com/pay/${id}` });
   }
   const m = /\/v0\.1\/checkouts\/([^/]+)$/.exec(u);
+  if (m && init.method === 'DELETE') {
+    const c = sumup.get(m[1]);
+    if (c) c.status = 'DELETED';
+    return antwort({ id: m[1], status: 'INACTIVE' });
+  }
   if (m) {
     const c = sumup.get(m[1]);
     return c ? antwort({ id: m[1], status: c.status, amount: c.amount, currency: 'EUR', transactions: c.status === 'PAID' ? [{ status: 'SUCCESSFUL', transaction_code: `TX-${m[1]}` }] : [] }) : antwort({ message: 'not found' }, 404);
@@ -197,7 +202,7 @@ test('Mitglied bucht wie bisher ohne Vorkasse', async () => {
 let erikBid = '';
 test('Erstkunde: vorläufig reserviert, belegt für andere, Ändern erst nach Zahlung; Zahlung → Rechnung bezahlt, FI-Buchung, abgerechnet', async () => {
   let r = await erik('POST', `${P}/pruefen`, buchung(tag(3), '10:00', '11:00'));
-  assert.deepEqual([r.body.fehler, r.body.preis.betrag, r.body.vorkasse], [null, 20, { minuten: 30 }]);
+  assert.deepEqual([r.body.fehler, r.body.preis.betrag, r.body.vorkasse], [null, 20, { minuten: 30, mahnung: null }]);
   r = await erik('POST', `${P}/buchungen`, buchung(tag(3), '10:00', '11:00'));
   assert.equal(r.status, 200, JSON.stringify(r.body));
   erikBid = r.body.bid;
@@ -342,7 +347,7 @@ test('Kennzeichen je Person: immer (auch Mitglied), nie (auch Erstkunde), Standa
   let r = await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'IMMER' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, /immer Vorkasse/);
-  assert.deepEqual((await anna('POST', `${P}/pruefen`, buchung(tag(8), '08:00', '09:00'))).body.vorkasse, { minuten: 30 }, 'Mitglied mit „immer“');
+  assert.deepEqual((await anna('POST', `${P}/pruefen`, buchung(tag(8), '08:00', '09:00'))).body.vorkasse, { minuten: 30, mahnung: null }, 'Mitglied mit „immer“');
   r = await admin('POST', `/api/m/tco/halle/vorkasse`, { adrnr: ERIK, art: 'NIE' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await sql`update tco.rgkopf set status = '1' where adrnr = ${ERIK}`; // wieder Erstkunde
@@ -353,4 +358,84 @@ test('Kennzeichen je Person: immer (auch Mitglied), nie (auch Erstkunde), Standa
   assert.equal((await admin('POST', `/api/m/tco/halle/vorkasse`, { adrnr: '9900009999', art: 'IMMER' })).status, 400, 'unbekannte Person');
   const [a] = await sql`select count(*)::int as n from core.change_header where object_type = 'VORKASSE_PERSON'`;
   assert.ok(a.n >= 3, 'Änderungsbelege');
+});
+
+test('Säumige Zahler (Mahnstufe mit Folge „Vorkasse“): Hinweis mit Rechnung, eine Zahlung für Stunde + Rechnung, danach wieder auf Rechnung; Kennzeichen schlägt alles', async () => {
+  const RG = '2026_7101';
+  const vor = (n: number) => tag(-n);
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, adrnr, betrag, status, angelegt_am, gedruckt, versendet) values
+    (${RG}, 2026, 7101, 'ANNA MITGLIED', ${ANNA}, 45, '3', ${vor(45)}, ${vor(40)}, ${vor(40)})`;
+  await sql`insert into tco.rgpos (rgnr_txt, rgpos, prod_key, preis, dauer, description) values (${RG}, 1, '005', 45, '135', 'Hallenmiete Oktober')`;
+  const [l] = await sql`insert into tco.mahn_lauf (art, modus, status, stichtag, gestartet_von) values ('MANUELL', 'SENDEN', 'FERTIG', ${tag(0)}, 'test') returning id`;
+  await sql`insert into tco.mahn_posten (lauf_id, art, nr, schuldner, name, betrag, faellig, stufe, stufe_name, status, weg, erledigt_am, frist)
+            values (${l.id}, 'HALLE', ${RG}, ${ANNA}, 'Anna Mitglied', 45, ${vor(26)}, 1, 'Zahlungserinnerung', 'GESENDET', 'MAIL', now() - interval '10 days', ${vor(1)})`;
+  // ohne Folge an der Stufe: Mitglied bucht auf Rechnung
+  assert.equal((await anna('POST', `${P}/pruefen`, buchung(tag(9), '08:00', '09:00'))).body.vorkasse, null);
+  // Folge „Vorkasse“ ab der 1. Stufe
+  const c = (await admin('GET', '/api/m/tco/mahnung/einstellungen')).body;
+  const e = await admin('PUT', '/api/m/tco/mahnung/einstellungen', {
+    ...c, zahlungsziel_tage: c.zahlungsziel_tage ?? '', stufen: c.stufen.map((s: Record<string, unknown>, i: number) => ({ ...s, vorkasse: i === 0, buchungssperre: false })),
+  });
+  assert.equal(e.status, 200, JSON.stringify(e.body));
+  let r = await anna('POST', `${P}/pruefen`, buchung(tag(9), '08:00', '09:00'));
+  assert.deepEqual(r.body.vorkasse, { minuten: 30, mahnung: { rechnungen: [{ nr: RG, betrag: 45 }], summe: 45, zahler: null } });
+  // Kennzeichen „nie“ an der Person schlägt die Mahnung (Torsten 18.12.2026)
+  assert.equal((await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'NIE' })).status, 200);
+  assert.equal((await anna('POST', `${P}/pruefen`, buchung(tag(9), '08:00', '09:00'))).body.vorkasse, null);
+  assert.match((await admin('GET', `/api/m/tco/mitglieder/m/${ANNA}`)).body.vorkasse_mahnung ?? '', /Vorkasse wegen Mahnung \(2026_7101\) – hier nicht wirksam/);
+  assert.equal((await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'STANDARD' })).status, 200);
+  // „Meine Rechnungen“: angemahnt → Hinweis und online bezahlbar, obwohl Hallenrechnungen online aus sind
+  await admin('PUT', `${Z}/einstellungen`, { sumup_aktiv: true, paypal_aktiv: false, konto_sumup: '1361', konto_paypal: null, rechnung: false, gutschein: false, veranstaltung: true,
+    gutschein_min: 10, gutschein_max: 300, vorkasse: 'AUS', vorkasse_minuten: 30 });
+  const rg = (await anna('GET', `${P}/rechnungen`)).body.rechnungen.find((x: any) => x.rgnr === RG);
+  assert.deepEqual([rg.gemahnt, rg.online_offen], [true, 45]);
+  assert.equal((await anna('GET', `${P}/rechnungen/${RG}/pdf`)).status, 200, 'Rechnung ohne Paperless frisch erzeugt');
+  assert.deepEqual((await anna('GET', `${Z}/angebot`)).body.bereit, ['SUMUP']);
+
+  // Buchen (Einstellung „aus“, Mitglied): Vorkasse wegen Mahnung, Mail nennt die Rechnung und den Gesamtbetrag
+  r = await anna('POST', `${P}/buchungen`, buchung(tag(9), '08:00', '09:00'));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const bid = r.body.bid;
+  assert.deepEqual([r.body.vorkasse.betrag, r.body.vorkasse.gesamt, r.body.vorkasse.mahn], [20, 65, [{ nr: RG, betrag: 45 }]]);
+  const res = await mailAn('vk-anna@example.org', /^Platz reserviert/);
+  assert.match(res!.text, /überfällige Rechnung offen: 2026_7101 \(45,00\s€\)/);
+  assert.match(res!.text, /Betrag: 65,00\s€ \(Stunde 20,00\s€ \+ überfällige Rechnungen 45,00\s€\)/);
+  // eine Zahlung über 65 €
+  r = await anna('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.url.split('/').pop();
+  assert.equal(sumup.get(id)!.amount, 65);
+  sumup.set(id, { status: 'PAID', amount: 65 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  const [z] = await sql`select status, klaerung, ergebnis, internenr from tco.oz_zahlungen where extern_id = ${id}`;
+  assert.deepEqual([z.status, z.klaerung], ['BEZAHLT', null]);
+  assert.match(z.ergebnis, /angemahnte Rechnung 2026_7101 bezahlt/);
+  assert.equal((await sql`select status from tco.rgkopf where rgnr_txt = ${RG}`)[0].status, '4');
+  const v = await vorkasse(bid);
+  assert.equal(v.status, 'BEZAHLT');
+  const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr = ${z.internenr} order by konto, haben`;
+  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1361', 65, 0], ['8003', 0, 20], ['8003', 0, 45]]);
+  const bez = await mailAn('vk-anna@example.org', /^Zahlung erhalten – Platz gebucht/);
+  assert.match(bez!.text, /Mitbezahlt und damit erledigt: 2026_7101 \(45,00\s€\)/);
+  assert.deepEqual(bez!.anhaenge.map((a) => a.dateiname), ['Termin.ics', `Rechnung-${v.rgnr_txt}.pdf`, `Rechnung-${RG}.pdf`]);
+  assert.equal((await onlineBezahlt(sql as never, RG))?.weg, 'SumUp');
+  // danach wieder auf Rechnung
+  assert.equal((await anna('POST', `${P}/pruefen`, buchung(tag(10), '08:00', '09:00'))).body.vorkasse, null);
+  assert.equal((await admin('GET', `/api/m/tco/mitglieder/m/${ANNA}`)).body.vorkasse_mahnung, null);
+});
+
+test('Storno einer offenen Vorkasse beendet die Bezahlseite sofort (SumUp-Checkout deaktiviert)', async () => {
+  await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'IMMER' });
+  const r = await anna('POST', `${P}/buchungen`, buchung(tag(11), '08:00', '09:00'));
+  assert.equal(r.body.vorkasse.status, 'OFFEN');
+  const bid = r.body.bid;
+  const id = (await anna('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' })).body.url.split('/').pop();
+  const del = await anna('DELETE', `${P}/buchungen/${bid}`);
+  assert.equal(del.status, 200, JSON.stringify(del.body));
+  assert.equal(sumup.get(id)!.status, 'DELETED', 'Checkout bei SumUp deaktiviert');
+  const [z] = await sql`select status from tco.oz_zahlungen where extern_id = ${id}`;
+  assert.equal(z.status, 'ABGEBROCHEN');
+  assert.equal((await vorkasse(bid)).status, 'STORNIERT');
+  assert.match((await anna('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' })).body.message, /abgelaufen oder storniert/);
+  await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'STANDARD' });
 });

@@ -50,7 +50,7 @@ Hat der Verein die Vorkasse eingeschaltet, bezahlen Hallennutzer ohne Mitgliedsc
 3. Tippe auf **Karte (SumUp)** (bzw. **PayPal**). Du bezahlst auf der Seite des Anbieters und kommst danach ins Portal zurück.
 4. Sobald der Anbieter die Zahlung bestätigt, gilt die Buchung. Du bekommst die E-Mail **Zahlung erhalten – Platz gebucht** mit dem Termin für deinen Kalender und der Rechnung (Vermerk „bezahlt“) im Anhang. Unter **Meine Buchungen → Rechnungen** steht die bezahlte Rechnung.
 
-Mit **Später bezahlen** schließt du den Dialog. Die Buchung steht dann unter **Meine Buchungen** mit **Zahlung offen bis …**; antippen und dort bezahlen. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei, und du bekommst die E-Mail **Reservierung verfallen**. Kommt deine Zahlung erst danach an, bekommst du die E-Mail **Zahlung erhalten – deine Reservierung war schon verfallen**; der Kassenwart erstattet den Betrag.
+Stornierst du eine Buchung mit offener Zahlung, wird auch die Bezahlseite sofort ungültig. Mit **Später bezahlen** schließt du den Dialog. Die Buchung steht dann unter **Meine Buchungen** mit **Zahlung offen bis …**; antippen und dort bezahlen. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei, und du bekommst die E-Mail **Reservierung verfallen**. Kommt deine Zahlung erst danach an, bekommst du die E-Mail **Zahlung erhalten – deine Reservierung war schon verfallen**; der Kassenwart erstattet den Betrag.
 
 ```ablauf
 Hallennutzer: Reservieren und bezahlen
@@ -214,6 +214,12 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - **So geht es:** Beim Öffnen von **Platz buchen** erscheinen fällige Hinweise des Vereins (z. B. zur Hallenverschmutzung) nacheinander. Verlangt der Hinweis eine Bestätigung, schließt du ihn nur mit **Zur Kenntnis genommen**, sonst mit **Schließen**. Ein Bild öffnest du durch Antippen groß. Der Streifen oben führt zu allen geltenden Hinweisen.
 - **Wer darf:** alle; welche Hinweise du siehst, legt der Verein je Rolle fest.
 - **Danach:** Der Hinweis erscheint nicht mehr von selbst. Der Hallenwart sieht in der Platzverwaltung, wer ihn gesehen bzw. bestätigt hat.
+
+### Vorkasse wegen überfälliger Rechnungen
+
+- **So geht es:** Hat der Verein für eine Mahnstufe die Folge *Vorkasse* eingestellt und ist dir diese Mahnung zugestellt, zeigt der Buchungsdialog den Hinweis **Überfällige Rechnung:** mit Rechnungsnummer und Betrag. Ein Klick auf die Rechnungsnummer öffnet die Rechnung. Mit **Reservieren und bezahlen** bezahlst du die Stunde und die überfälligen Rechnungen in einer Zahlung (z. B. „Stunde 20,00 € + 45,00 € = 65,00 €“).
+- **Wer darf:** betrifft dich als Rechnungsempfänger. Ist dein abweichender Zahler (z. B. Eltern) gemahnt, zahlst du nur die eigene Stunde online; Rechnungsnummern siehst du dann nicht.
+- **Danach:** Mit der Zahlung sind die Rechnungen beglichen und du buchst wieder auf Rechnung. Die Bestätigungsmail enthält alle bezahlten Rechnungen als PDF. Unter **Meine Buchungen → Rechnungen** steht bei der überfälligen Rechnung ein Hinweis, dort kannst du sie auch einzeln online bezahlen.
 
 ### Buchungssperre wegen offener Rechnungen
 

@@ -53,7 +53,7 @@ export const PROBLEM_ICON: Record<Problem['art'], string> = { KONTAKT: 'person-p
 export interface PersonDetail {
   kunde: string; name: string; adrnr: string | null; kontakt: Kontakt | null; kanal: 'E' | 'W' | '';
   /** Vorkasse bei eigenen Hallenbuchungen (Kennzeichen der Person) */
-  vorkasse?: 'STANDARD' | 'IMMER' | 'NIE';
+  vorkasse?: 'STANDARD' | 'IMMER' | 'NIE'; vorkasse_mahnung?: string | null;
   rechnungen: Rechnung[]; buchungen: Buchung[]; offeneRechnungen: number; gezahlt: number; offenRechnungen: number; betragBuchungen: number; probleme: Problem[];
 }
 export interface Position {

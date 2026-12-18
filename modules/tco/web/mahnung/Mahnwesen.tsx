@@ -515,7 +515,7 @@ function ZustellungDialog({ posten, onClose }: { posten: Posten; onClose: (ok: b
 
 interface Cfg {
   aktiv: boolean; modus: 'VORSCHLAG' | 'SENDEN'; wochentage: number[]; uhrzeit: string; zahlungsziel_tage: number | null | ''; frist_tage: number | string;
-  stufen: { name: string; tage: number | string; gebuehr: number | string; buchungssperre?: boolean }[]; mindestbetrag: number | string; max_je_lauf: number | string; arten: string[];
+  stufen: { name: string; tage: number | string; gebuehr: number | string; buchungssperre?: boolean; vorkasse?: boolean }[]; mindestbetrag: number | string; max_je_lauf: number | string; arten: string[];
   halle_gedruckt: boolean; anhang: boolean; absender: string; absender_name: string; antwort_an: string; kopie_an: string;
   verein_zahlungsziel: number; verein_email: string; max_stufen: number; funktion: boolean; naechster: string | null; mail: boolean; letzter_lauf: string | null;
 }
@@ -535,7 +535,7 @@ export function MahnKapitel() {
     try {
       const r = await api.put<{ text: string }>(`${M}/einstellungen`, {
         aktiv: c.aktiv, modus: c.modus, wochentage: c.wochentage, uhrzeit: c.uhrzeit, zahlungsziel_tage: c.zahlungsziel_tage === null ? '' : c.zahlungsziel_tage,
-        frist_tage: c.frist_tage, stufen: c.stufen.map((x) => ({ name: x.name, tage: x.tage, gebuehr: zahl(x.gebuehr), buchungssperre: !!x.buchungssperre })), mindestbetrag: zahl(c.mindestbetrag),
+        frist_tage: c.frist_tage, stufen: c.stufen.map((x) => ({ name: x.name, tage: x.tage, gebuehr: zahl(x.gebuehr), buchungssperre: !!x.buchungssperre, vorkasse: !x.buchungssperre && !!x.vorkasse })), mindestbetrag: zahl(c.mindestbetrag),
         max_je_lauf: c.max_je_lauf, arten: c.arten, halle_gedruckt: c.halle_gedruckt, anhang: c.anhang,
         absender: c.absender, absender_name: c.absender_name, antwort_an: c.antwort_an, kopie_an: c.kopie_an,
       });
@@ -604,8 +604,18 @@ export function MahnKapitel() {
                 <div style={{ flex: '2 1 12rem' }}><Label showColon>Stufe {i + 1}</Label><Input style={{ width: '100%' }} value={x.name} onInput={(e) => stufe(i, 'name', e.target.value)} /></div>
                 <div style={{ flex: '1 1 9rem' }}><Label showColon>{i === 0 ? 'Tage nach Fälligkeit' : 'Tage nach vorheriger Stufe'}</Label><Input style={{ width: '100%' }} type="Number" value={String(x.tage)} onInput={(e) => stufe(i, 'tage', e.target.value)} /></div>
                 <div style={{ flex: '1 1 7rem' }}><Label showColon>Mahngebühr (€)</Label><Input style={{ width: '100%' }} value={String(x.gebuehr)} onInput={(e) => stufe(i, 'gebuehr', e.target.value)} /></div>
-                <CheckBox text="Buchungssperre" checked={!!x.buchungssperre} title="Ab dieser Stufe (zugestellt) bis zur Zahlung keine neuen Hallenstunden"
-                          onChange={(e) => c && setC({ ...c, stufen: c.stufen.map((y, j) => (j === i ? { ...y, buchungssperre: e.target.checked } : y)) })} />
+                <div style={{ flex: '1 1 12rem' }}>
+                  <Label showColon>Folge für Hallenbuchungen</Label>
+                  <Select style={{ width: '100%' }} accessibleName={`Folge Stufe ${i + 1}`}
+                          onChange={(e) => {
+                            const f = (e.detail.selectedOption as HTMLElement).dataset.f;
+                            if (c) setC({ ...c, stufen: c.stufen.map((y, j) => (j === i ? { ...y, buchungssperre: f === 'sperre', vorkasse: f === 'vorkasse' } : y)) });
+                          }}>
+                    <Option data-f="keine" selected={!x.buchungssperre && !x.vorkasse}>keine</Option>
+                    <Option data-f="vorkasse" selected={!x.buchungssperre && !!x.vorkasse}>Vorkasse (mit Begleichen der Rechnung)</Option>
+                    <Option data-f="sperre" selected={!!x.buchungssperre}>Buchungssperre</Option>
+                  </Select>
+                </div>
                 <Button icon="delete" design="Transparent" tooltip="Stufe entfernen" disabled={c.stufen.length <= 1 || i < c.stufen.length - 1} onClick={() => s('stufen')(c.stufen.slice(0, -1))} />
               </FlexBox>
             ))}
@@ -614,6 +624,9 @@ export function MahnKapitel() {
               Die Texte je Stufe stehen im Kapitel „E-Mail-Texte“ (Bereich Mahnwesen). Die Mahngebühr der höchsten Stufe wird je E-Mail einmal ausgewiesen.
               „Buchungssperre“: Ab der ersten so gekennzeichneten Stufe kann das Mitglied keine neuen Hallenstunden buchen, bis alle so angemahnten Posten bezahlt sind –
               nach der Anmeldung erscheint ein Hinweis, den es bestätigen muss. Mit dem Zahlungseingang ist die Sperre automatisch aufgehoben; eine Mahnsperre hebt sie ebenfalls auf.
+              „Vorkasse“: Ab der ersten so gekennzeichneten Stufe bucht der Schuldner neue Hallenstunden nur noch mit Vorkasse (SumUp/PayPal) und bezahlt dabei die so
+              angemahnten Hallenrechnungen gleich mit – danach bucht er wieder auf Rechnung. Das gilt auch bei „Vorkasse: nie“ an der Person; eine Mahnsperre hebt es auf.
+              Ohne bereiten Online-Anbieter gilt keine Vorkasse. Eine spätere Stufe mit „Buchungssperre“ geht vor.
             </Text>
           </Section>
 

@@ -33,6 +33,8 @@ export interface Adapter {
   anlegen(a: Auftrag): Promise<Angelegt>;
   /** Stand abfragen; `einziehen` = bei PayPal eine freigegebene Bestellung jetzt einziehen */
   abfragen(externId: string, o: { einziehen: boolean; referenz: string }): Promise<Abfrage>;
+  /** Bezahlseite ungültig machen (SumUp: Checkout deaktivieren); PayPal braucht das nicht – ohne unser Einziehen fließt kein Geld */
+  abbrechen?(externId: string): Promise<void>;
   pruefen(): Promise<string>;
 }
 
@@ -84,6 +86,9 @@ export function sumup(v: Verbindung, abruf: Abruf = standardAbruf): Adapter {
       const d = r.daten ?? {};
       const t = Array.isArray(d.transactions) ? d.transactions.find((x: any) => x?.status === 'SUCCESSFUL') ?? d.transactions[0] : null;
       return { stand: stand(d.status), betrag: d.amount == null ? null : Number(d.amount), waehrung: d.currency ?? null, transaktion: t?.transaction_code ?? t?.id ?? d.transaction_code ?? null, roh: r.roh };
+    },
+    async abbrechen(id) {
+      await json(await abruf(`${basis}/v0.1/checkouts/${encodeURIComponent(id)}`, { method: 'DELETE', headers: kopf() }), 'SumUp: Bezahlseite deaktivieren');
     },
     async pruefen() {
       const r = await json(await abruf(`${basis}/v0.1/me`, { method: 'GET', headers: kopf() }), 'SumUp: Verbindung');

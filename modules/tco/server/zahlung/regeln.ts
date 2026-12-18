@@ -68,24 +68,24 @@ export const VORKASSE_STATUS_TEXT: Record<VorkasseStatus, string> = {
 
 /**
  * Braucht diese Buchung Vorkasse? Nur Hallenplätze mit Abrechnung und bekanntem Preis über 0 € und nur, wenn ein Anbieter
- * bereitsteht (sonst könnte niemand buchen). Das Kennzeichen der Person geht vor: IMMER (auch Mitglieder, auch bei Einstellung
+ * bereitsteht (sonst könnte niemand buchen). Das Kennzeichen der Person schlägt alles (Torsten 18.12.2026), danach angemahnte Rechnungen
+ * (Mahnstufe mit Folge „Vorkasse“, auch für Mitglieder und bei „aus“). Kennzeichen: IMMER (auch Mitglieder, auch bei Einstellung
  * „aus“), NIE (ausgenommen). Sonst die Einstellung: nur Hallennutzer ohne Mitgliedschaft, „Erstkunden“ ohne bezahlte Hallenrechnung.
  */
 export function vorkasseNoetig(a: {
   art: VorkasseArt; anbieterBereit: boolean; halle: boolean; abrechnen: boolean; betrag: number | null; mitglied: boolean; bezahlteRechnung: boolean;
   person?: VorkassePerson;
+  /** angemahnte Hallenrechnungen mit der Folge „Vorkasse“ (Mahnwesen) – gilt auch bei „aus“ und für Mitglieder, nicht bei „nie“ */
+  mahnung?: boolean;
 }): boolean {
   if (a.person === 'NIE' || !a.anbieterBereit || !a.halle || !a.abrechnen) return false;
   if (!(Number(a.betrag) > 0)) return false;
+  if (a.mahnung) return true;
   if (a.person === 'IMMER') return true;
   if (a.art === 'AUS' || a.mitglied) return false;
   return a.art === 'EXTERN' || !a.bezahlteRechnung;
 }
 
-/**
- * Darf der Job eine offene Vorkasse freigeben? Erst nach der Frist – und solange der Kunde gerade auf der Bezahlseite ist
- * (laufende Zahlung, Bezahlseite noch gültig), noch nicht.
- */
 /** kürzeste Zeit zum Bezahlen, auch wenn der Termin gleich beginnt */
 export const VORKASSE_MIN_MINUTEN = 10;
 /**
@@ -98,6 +98,10 @@ export function fristBis(jetzt: Date, minuten: number, beginn: Date | null): Dat
   return new Date(beginn ? Math.max(Math.min(regel, beginn.getTime()), Math.min(mindest, regel)) : regel);
 }
 
+/**
+ * Darf der Job eine offene Vorkasse freigeben? Erst nach der Frist – und solange der Kunde gerade auf der Bezahlseite ist
+ * (laufende Zahlung, Bezahlseite noch gültig), noch nicht.
+ */
 export function vorkasseVerfallen(frist: Date, laufendeZahlungSeit: Date | null, jetzt = new Date()): boolean {
   if (jetzt.getTime() < frist.getTime()) return false;
   return !(laufendeZahlungSeit && sitzungLaeuft(laufendeZahlungSeit, jetzt));

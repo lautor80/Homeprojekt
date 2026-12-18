@@ -49,7 +49,9 @@ import { buchungDetails } from './details.js';
 import { absageMelden, benachrichtigungSchema, bestaetigen as buchungBestaetigen, cfgLesen as benachrichtigungLesen, cfgSichern as benachrichtigungSichern, KANAELE, meineIcs, still } from './benachrichtigung.js';
 import { sperren as platzSperren, sperreVorschau } from './sperre.js';
 import { freieZeiten, freiPruefen, vormerken, vormerkungenLesen, vormerkungLoeschen } from './frei.js';
-import { buchungssperreLesen } from '../mahnung/lauf.js';
+import { buchungssperreLesen, mahnVorkasseLesen } from '../mahnung/lauf.js';
+import { buchungZahlungAbbrechen } from '../zahlung/logik.js';
+import { rechnungPdfErzeugen } from '../halle/versand.js';
 import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
 import { meineHallensaison, platzHinweise } from '../halle/auswertung.js';
 import { wtIndex } from '../halle/auswertung-regeln.js';
@@ -622,7 +624,10 @@ export async function platzRoutes(app: FastifyInstance) {
   app.get('/platz/rechnungen', buchen, async (req) => {
     const i = await ich(req);
     const v = await vereinLesen();
+    // angemahnt mit Folge „Vorkasse“: Hinweis und immer online bezahlbar
+    const gemahnt = new Set((await mahnVorkasseLesen(DB, [i.adrnr])).map((p) => p.nr));
     const liste = (await meineRechnungen(i, undefined, true)).map((r) => ({
+      gemahnt: gemahnt.has(r.rgnr as string),
       rgnr: r.rgnr as string, jahr: Number(r.jahr), betrag: Number(r.betrag), datum: r.datum as string | null, bezahlt: r.bezahlt as string | null,
       status: RG_STATUS[r.status as string] ?? 'offen', dokument: r.status !== '1' && !!r.doknr && plAktiv(v),
       aktuell: !['4', '6'].includes(r.status as string), entwurf: r.status === '1',
@@ -640,7 +645,12 @@ export async function platzRoutes(app: FastifyInstance) {
     const [r] = await meineRechnungen(await ich(req), rgnr);
     if (!r) throw new BusinessError('Rechnung nicht gefunden.', 404);
     const v = await vereinLesen();
-    if (!r.doknr || !plAktiv(v)) throw new BusinessError('Zu dieser Rechnung ist kein Dokument abgelegt.', 404);
+    if (!r.doknr || !plAktiv(v)) {
+      // ohne abgelegtes Dokument (z. B. Hinweis „überfällige Rechnung“ bei der Vorkasse): gestellte Rechnung frisch erzeugen
+      if (r.status === '1') throw new BusinessError('Die Rechnung ist noch nicht gestellt – das Dokument folgt mit dem Versand.', 404);
+      const { pdf } = await rechnungPdfErzeugen(DB, v, rgnr);
+      return reply.type('application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`Rechnung_${rgnr}.pdf`)}`).send(pdf);
+    }
     const pl = paperless(v);
     const d = await pl.download(await pl.neuesteVersion(Number(r.doknr)));
     return reply.type(d.contentType).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`Rechnung_${rgnr}.pdf`)}`).send(d.data);
@@ -763,6 +773,8 @@ export async function platzRoutes(app: FastifyInstance) {
     const i = await ich(req);
     const { bid } = z.object({ bid: z.string().min(1) }).parse(req.params);
     const text = await change(req, (tx) => einzelStornieren(tx, i, bid), { action: 'PLATZ_STORNO', reason: bid });
+    // offene Vorkasse: laufende Bezahlseite sofort ungültig machen (sonst zahlt jemand für eine stornierte Stunde)
+    await buchungZahlungAbbrechen(bid).catch((e) => req.log.warn({ err: e }, 'Vorkasse: Bezahlseite beenden'));
     still(() => buchungBestaetigen(DB, { bid }, 'storniert'));
     return { text };
   });

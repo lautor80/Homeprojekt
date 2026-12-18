@@ -51,16 +51,19 @@ async function kopf(db: Db, rgnr: string) {
 }
 
 /**
- * Ist die Rechnung mit einer einzigen Online-Zahlung vollständig bezahlt? Vorkasse (Ziel BUCHUNG, Rechnung aus der Zahlung) oder
- * „Jetzt bezahlen“ über den ganzen Betrag; Klärungsfälle und Teilzahlungen zählen nicht.
+ * Ist die Rechnung mit einer einzigen Online-Zahlung vollständig bezahlt? Vorkasse (Ziel BUCHUNG, Rechnung aus der Zahlung, oder bei einer
+ * Vorkasse wegen Mahnung mitbezahlt) oder „Jetzt bezahlen“ über den ganzen Betrag; Klärungsfälle und Teilzahlungen zählen nicht.
  */
 export async function onlineBezahlt(db: Db, rgnr: string): Promise<RechnungBezahlt | null> {
   const [z] = await db`
     select z.referenz, z.anbieter, (z.bezahlt_am at time zone 'Europe/Berlin')::date::text as datum
       from tco.oz_zahlungen z join tco.rgkopf k on k.rgnr_txt = ${rgnr}
-     where z.status = 'BEZAHLT' and z.klaerung is null and k.status in ('4', '6') and round(z.betrag * 100) = round(k.betrag * 100)
-       and ((z.ziel = 'RECHNUNG' and z.bezug = ${rgnr})
-         or (z.ziel = 'BUCHUNG' and exists (select 1 from tco.platz_vorkasse v where v.oz_id = z.id and v.rgnr_txt = ${rgnr})))
+     where z.status = 'BEZAHLT' and z.klaerung is null and k.status in ('4', '6')
+       and ((z.ziel = 'RECHNUNG' and z.bezug = ${rgnr} and round(z.betrag * 100) = round(k.betrag * 100))
+         or (z.ziel = 'BUCHUNG' and exists (select 1 from tco.platz_vorkasse v where v.oz_id = z.id and v.rgnr_txt = ${rgnr}))
+         -- bei einer Vorkasse wegen Mahnung mitbezahlt (ganzer Rechnungsbetrag)
+         or (z.ziel = 'BUCHUNG' and exists (select 1 from jsonb_array_elements(coalesce(z.daten -> 'rechnungen', '[]')) e
+                                             where e ->> 'rgnr' = ${rgnr} and round((e ->> 'betrag')::numeric * 100) = round(k.betrag * 100))))
      order by z.id desc limit 1`;
   if (!z) return null;
   return { datum: z.datum ?? heute(), weg: ANBIETER_TEXT[z.anbieter as Anbieter] ?? String(z.anbieter), referenz: z.referenz };

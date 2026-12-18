@@ -20,7 +20,7 @@
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
-import { dat, heute } from '../format.js';
+import { dat, eur, heute } from '../format.js';
 import { bereiteAnbieter, cfgLesen } from '../zahlung/logik.js';
 import { VORKASSE_STATUS_TEXT, cent, fristBis, vorkasseNoetig, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
 import { rechnungAnlegen, zuordnen } from '../halle/daten.js';
@@ -43,26 +43,65 @@ export async function vorkasseEinstellung(db: Db): Promise<{ art: VorkasseArt; m
   return { art: c.vorkasse, minuten: c.vorkasse_minuten, bereit: (await bereiteAnbieter(c)).length > 0 };
 }
 
-/** Braucht eine Buchung des Benutzers auf diesem Platz zu diesem Preis Vorkasse? (null = nein, sonst Frist in Minuten) */
-export async function vorkassePflicht(db: Db, ich: Ich, platz: { art: string; abrechnen: boolean }, betrag: number | null): Promise<{ minuten: number } | null> {
+/** Vorkasse wegen angemahnter Rechnungen: eigene (werden mitbezahlt) oder die des abweichenden Zahlers (nur Hinweis) */
+export interface MahnHinweis { rechnungen: { nr: string; betrag: number }[]; summe: number; zahler: string | null }
+
+/** Angemahnte Hallenrechnungen mit Folge „Vorkasse“ (Mahnwesen): eigene, sonst die des abweichenden Zahlers – null, wenn keine */
+export async function mahnHinweis(db: Db, adrnr: string): Promise<MahnHinweis | null> {
+  if (!adrnr) return null;
+  const { mahnVorkasseLesen } = await import('../mahnung/lauf.js');
+  const eigen = await mahnVorkasseLesen(db, [adrnr]);
+  if (eigen.length) {
+    const rechnungen = eigen.map((p) => ({ nr: p.nr, betrag: cent(p.betrag) }));
+    return { rechnungen, summe: cent(rechnungen.reduce((s, r) => s + r.betrag, 0)), zahler: null };
+  }
+  const { zahlerVon } = await import('./logik.js');
+  const z = await zahlerVon(db, adrnr);
+  if (z && (await mahnVorkasseLesen(db, [z.adrnr])).length) return { rechnungen: [], summe: 0, zahler: z.name };
+  return null;
+}
+
+/** Text des Hinweises (Buchungsdialog, Mail „reserviert“) */
+export function mahnText(m: MahnHinweis, stunde: number): string {
+  if (m.zahler) return `Beim Rechnungsempfänger ${m.zahler} sind überfällige Rechnungen offen – deshalb bezahlst du diese Stunde gleich online.`;
+  const liste = m.rechnungen.map((r) => `${r.nr} (${eur(r.betrag)})`).join(', ');
+  return `Es ${m.rechnungen.length === 1 ? 'ist eine überfällige Rechnung' : 'sind überfällige Rechnungen'} offen: ${liste}. Deshalb bezahlst du diese Stunde `
+    + `gleich online und begleichst dabei die ${m.rechnungen.length === 1 ? 'Rechnung' : 'Rechnungen'} mit: Stunde ${eur(stunde)} + ${eur(m.summe)} = ${eur(cent(stunde + m.summe))}. `
+    + 'Danach buchst du wieder auf Rechnung.';
+}
+
+/** Braucht eine Buchung des Benutzers auf diesem Platz zu diesem Preis Vorkasse? (null = nein, sonst Frist in Minuten und ggf. Mahnung) */
+export async function vorkassePflicht(db: Db, ich: Ich, platz: { art: string; abrechnen: boolean }, betrag: number | null): Promise<{ minuten: number; mahnung: MahnHinweis | null } | null> {
   const e = await vorkasseEinstellung(db);
+  if (!e.bereit || platz.art !== 'HALLE' || !platz.abrechnen || !(Number(betrag) > 0)) return null;
+  // Kennzeichen an der Person schlägt alles: „nie“ auch bei Mahnung; „immer“ auch ohne – angemahnte Rechnungen werden dann mitbezahlt
   const person = await vorkassePersonLesen(db, ich.adrnr);
-  if (person === 'NIE' || (e.art === 'AUS' && person !== 'IMMER')) return null;
+  if (person === 'NIE') return null;
+  const mahnung = await mahnHinweis(db, ich.adrnr);
+  if (!mahnung && e.art === 'AUS' && person !== 'IMMER') return null;
   const [m] = await db`select 1 from tco.mitglieder where adrnr = ${ich.adrnr}`;
   const [r] = e.art === 'ERSTKUNDEN' && !m
     ? await db`select 1 from tco.rgkopf where status = '4' and (adrnr = ${ich.adrnr} or (${ich.kunde} <> '' and upper(trim(kunde)) = ${ich.kunde})) limit 1`
     : [];
   const noetig = vorkasseNoetig({
-    art: e.art, anbieterBereit: e.bereit, halle: platz.art === 'HALLE', abrechnen: platz.abrechnen, betrag, mitglied: !!m, bezahlteRechnung: !!r, person,
+    art: e.art, anbieterBereit: e.bereit, halle: platz.art === 'HALLE', abrechnen: platz.abrechnen, betrag, mitglied: !!m, bezahlteRechnung: !!r, person, mahnung: !!mahnung,
   });
-  return noetig ? { minuten: e.minuten } : null;
+  return noetig ? { minuten: e.minuten, mahnung } : null;
 }
 
-export interface VorkasseInfo { bid: string; betrag: number; status: VorkasseStatus; status_text: string; frist: string; bis: string }
-const info = (r: Record<string, any>): VorkasseInfo => ({
-  bid: r.bid, betrag: Number(r.betrag), status: r.status, status_text: VORKASSE_STATUS_TEXT[r.status as VorkasseStatus],
-  frist: new Date(r.frist).toISOString(), bis: uhrzeit(new Date(r.frist)),
-});
+export interface VorkasseInfo {
+  bid: string; betrag: number; status: VorkasseStatus; status_text: string; frist: string; bis: string;
+  /** angemahnte Rechnungen, die mitbezahlt werden; gesamt = Stunde + Rechnungen; mahn_zahler = gemahnter abweichender Zahler */
+  mahn: { nr: string; betrag: number }[]; gesamt: number; mahn_zahler: string | null;
+}
+const info = (r: Record<string, any>): VorkasseInfo => {
+  const mahn = (Array.isArray(r.mahn) ? r.mahn : []).map((x: any) => ({ nr: String(x.nr), betrag: Number(x.betrag) }));
+  return {
+    bid: r.bid, betrag: Number(r.betrag), status: r.status, status_text: VORKASSE_STATUS_TEXT[r.status as VorkasseStatus],
+    frist: new Date(r.frist).toISOString(), bis: uhrzeit(new Date(r.frist)),
+    mahn, gesamt: cent(Number(r.betrag) + mahn.reduce((s: number, x: { betrag: number }) => s + x.betrag, 0)), mahn_zahler: r.mahn_zahler ?? null,
+  };
+};
 
 /** Nach dem Anlegen einer Einzelbuchung (gleiche Transaktion): Vorkasse anlegen, wenn nötig. null = Buchung gilt sofort. */
 export async function vorkasseAnlegen(tx: Db, ich: Ich, bid: string): Promise<VorkasseInfo | null> {
@@ -72,9 +111,10 @@ export async function vorkasseAnlegen(tx: Db, ich: Ich, bid: string): Promise<Vo
   if (!b) return null;
   const p = await vorkassePflicht(tx, ich, { art: b.art, abrechnen: !!b.abrechnen }, b.preis == null ? null : Number(b.preis));
   if (!p) return null;
-  const [r] = await tx`insert into tco.platz_vorkasse (bid, datum, adrnr, benutzer_id, kunde, betrag, frist)
+  const [r] = await tx`insert into tco.platz_vorkasse (bid, datum, adrnr, benutzer_id, kunde, betrag, frist, mahn, mahn_zahler)
                        values (${bid}, ${b.datum}, ${ich.adrnr}, ${ich.benutzerId}, ${b.kunde}, ${cent(Number(b.preis))},
-                               ${fristBis(new Date(), p.minuten, b.beginn ? new Date(b.beginn) : null)})
+                               ${fristBis(new Date(), p.minuten, b.beginn ? new Date(b.beginn) : null)},
+                               ${tx.json((p.mahnung?.rechnungen ?? []) as never)}, ${p.mahnung?.zahler ?? null})
                        returning *`;
   return info(r);
 }
