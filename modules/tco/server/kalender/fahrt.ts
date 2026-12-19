@@ -31,9 +31,11 @@ export interface Fahrt {
 }
 export interface FahrtDaten {
   aktiv: boolean; automatisch: boolean; fahrten: Fahrt[];
-  /** zugesagt, aber weder Fahrer noch Mitfahrer (nur für Mannschaftsführer und Pflege) */
+  /** zugesagt, aber weder Fahrer noch Mitfahrer noch „komme selbst“ (für alle, wenn die Teilnehmerliste sichtbar ist) */
   ohne: { adrnr: string; name: string }[];
-  ich: { adrnr: string | null; fahrer: boolean; mitfahrt: number | null };
+  /** zugesagt und reist selbst an („Komme selbst“) */
+  selbst: { adrnr: string; name: string }[];
+  ich: { adrnr: string | null; fahrer: boolean; mitfahrt: number | null; selbst: boolean };
   /** Mannschaftsführer bzw. Pflege: darf zuordnen und umsetzen */
   verwalten: boolean;
 }
@@ -69,12 +71,18 @@ export async function fahrtenLesen(db: Db, e: Event, o: { adrnr: string | null; 
     };
   });
   const dabei = new Set([...fahrten.map((x) => x.fahrer_adrnr), ...mit.map((x) => x.adrnr as string)]);
-  const ohne = verwalten ? (await db`
+  const selbstSet = new Set((await db`select adrnr from tco.kal_fahrt_selbst where event_id = ${e.id}`).map((r) => r.adrnr as string));
+  // Namen der Zugesagten sieht jeder, der die Teilnehmerliste sehen darf – also auch, wer noch ohne Fahrt ist
+  const zugesagt = verwalten || e.teilnehmer_sichtbar ? (await db`
     select a.adrnr, m.vorname, m.nachname from tco.kal_anmeldungen a left join tco.mitglieder m on m.adrnr = a.adrnr
      where a.event_id = ${e.id} and a.status = 'ZUSAGE' order by m.nachname, m.vorname`).filter((r) => !dabei.has(r.adrnr)).map((r) => ({ adrnr: r.adrnr as string, name: name(r) })) : [];
   return {
-    aktiv: fahrtAktiv(f), automatisch: f.fahrgemeinschaft === null, fahrten, ohne, verwalten,
-    ich: { adrnr: o.adrnr, fahrer: fahrten.some((x) => x.eigen), mitfahrt: o.adrnr ? fahrten.find((x) => x.mitfahrer.some((m) => m.adrnr === o.adrnr))?.id ?? null : null },
+    aktiv: fahrtAktiv(f), automatisch: f.fahrgemeinschaft === null, fahrten, verwalten,
+    ohne: zugesagt.filter((x) => !selbstSet.has(x.adrnr)), selbst: zugesagt.filter((x) => selbstSet.has(x.adrnr)),
+    ich: {
+      adrnr: o.adrnr, fahrer: fahrten.some((x) => x.eigen), selbst: !!o.adrnr && selbstSet.has(o.adrnr),
+      mitfahrt: o.adrnr ? fahrten.find((x) => x.mitfahrer.some((m) => m.adrnr === o.adrnr))?.id ?? null : null,
+    },
   };
 }
 
@@ -100,8 +108,9 @@ export async function fahrerSichern(tx: Db, e: Event, adrnr: string, d: { plaetz
     await tx`update tco.kal_fahrt set plaetze = ${d.plaetze}, abfahrt = ${d.abfahrt}, treffpunkt = ${treffpunkt}, notiz = ${condense(d.notiz ?? '') || null} where id = ${alt.id}`;
     return 'Fahrt geändert.';
   }
-  // wer fährt, fährt nicht woanders mit
+  // wer fährt, fährt nicht woanders mit und kommt nicht „selbst“
   await tx`delete from tco.kal_mitfahrt where event_id = ${e.id} and adrnr = ${adrnr}`;
+  await tx`delete from tco.kal_fahrt_selbst where event_id = ${e.id} and adrnr = ${adrnr}`;
   await tx`insert into tco.kal_fahrt (event_id, fahrer_adrnr, plaetze, abfahrt, treffpunkt, notiz, angelegt_von)
            values (${e.id}, ${adrnr}, ${d.plaetze}, ${d.abfahrt}, ${treffpunkt}, ${condense(d.notiz ?? '') || null}, ${wer})`;
   return `Danke! Du fährst mit ${d.plaetze} freien Plätzen${d.abfahrt ? ` um ${d.abfahrt} Uhr` : ''} ab ${treffpunkt}.`;
@@ -138,7 +147,25 @@ export async function mitfahren(tx: Db, e: Event, fahrtId: number, adrnr: string
   // höchstens eine Mitfahrt je Veranstaltung: umsetzen
   await tx`delete from tco.kal_mitfahrt where event_id = ${e.id} and adrnr = ${adrnr} and fahrt_id <> ${fahrtId}`;
   await tx`insert into tco.kal_mitfahrt (fahrt_id, event_id, adrnr, von) values (${fahrtId}, ${e.id}, ${adrnr}, ${wer}) on conflict do nothing`;
+  await tx`delete from tco.kal_fahrt_selbst where event_id = ${e.id} and adrnr = ${adrnr}`;
   return `Bei ${fahrer} eingetragen${fremd ? '' : ' – gute Fahrt!'}`;
+}
+
+/** „Komme selbst“ setzen bzw. zurücknehmen; eine Mitfahrt entfällt dabei. Mannschaftsführer/Pflege auch für andere. */
+export async function selbstAnreise(tx: Db, e: Event, adrnr: string, an: boolean, wer: string, fremd: boolean): Promise<string> {
+  if (!fahrtAktiv(await eventFahrtLesen(tx, e.id))) throw new BusinessError('Für diese Veranstaltung gibt es keine Fahrgemeinschaft.');
+  if (!an) {
+    await tx`delete from tco.kal_fahrt_selbst where event_id = ${e.id} and adrnr = ${adrnr}`;
+    return 'Wieder offen – du kannst fahren oder mitfahren.';
+  }
+  if (!fremd) await darfTeilnehmen(tx, e, adrnr);
+  const [ist] = await tx`select 1 from tco.kal_fahrt where event_id = ${e.id} and fahrer_adrnr = ${adrnr}`;
+  if (ist) throw new BusinessError('Wer Plätze anbietet, fährt schon selbst – bitte zuerst die eigene Fahrt zurückziehen.');
+  const [m] = await tx`select 1 from tco.mitglieder where adrnr = ${adrnr}`;
+  if (!m) throw new BusinessError('Mitglied nicht gefunden.');
+  await tx`delete from tco.kal_mitfahrt where event_id = ${e.id} and adrnr = ${adrnr}`;
+  await tx`insert into tco.kal_fahrt_selbst (event_id, adrnr, von) values (${e.id}, ${adrnr}, ${wer}) on conflict do nothing`;
+  return fremd ? 'Als „kommt selbst“ eingetragen.' : 'Eingetragen: du kommst selbst.';
 }
 
 /** Schalter je Veranstaltung: an, aus oder automatisch (null) */
@@ -181,6 +208,7 @@ export async function fahrtHinweiseLauf(tx: Db, jetzt = new Date()): Promise<Fah
          where a.event_id = ${e.id} and a.status = 'ZUSAGE'
            and not exists (select 1 from tco.kal_fahrt f where f.event_id = a.event_id and f.fahrer_adrnr = a.adrnr)
            and not exists (select 1 from tco.kal_mitfahrt x where x.event_id = a.event_id and x.adrnr = a.adrnr)
+           and not exists (select 1 from tco.kal_fahrt_selbst s where s.event_id = a.event_id and s.adrnr = a.adrnr)
            and not exists (select 1 from tco.kal_fahrt_hinweis h where h.event_id = a.event_id and h.art = 'OHNE' and h.adrnr = a.adrnr)`;
       for (const o of ohne) {
         await tx`insert into tco.kal_fahrt_hinweis (event_id, art, adrnr) values (${e.id}, 'OHNE', ${o.adrnr}) on conflict do nothing`;

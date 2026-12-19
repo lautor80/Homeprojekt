@@ -42,9 +42,9 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 | **Teilnahmegebühr:** | Betrag je Person und ob deine bezahlt ist; nach der Zusage kannst du sie meist gleich online bezahlen |
 | **Meine Rückmeldung** | **Zusage**, **Vielleicht** oder **Absage**, ein **Kommentar (optional)** und **Weitere Personen, die ich mitbringe** |
 | **Wer ist dabei?** | statt „Meine Rückmeldung“, wenn auch Personen deiner Familie teilnehmen können: Ausgewählte sagen zu, alle anderen ab |
-| Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt) |
+| **Wie kommst du hin?** | gelber Hinweis bei Fahrgemeinschaften, solange du zugesagt und noch keine Fahrt hast: **Ich fahre**, **Ich fahre mit …** oder **Komme selbst** |
+| Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt); mit Fahrgemeinschaft nach Autos gruppiert: je Auto eine Karte mit dem Fahrer (blau, Auto), den Mitfahrern (grün, Person), freien Plätzen (gestrichelt, **+ Mitfahren**), Abfahrt und Treffpunkt; darunter **Noch ohne Fahrt** (orange) und **Kommt selbst** (grau) |
 | **Helferplan** | **Gesuchte Helfer** je Aufgabe und Zeit; **Ich helfe** trägt dich ein, **Austragen** nimmt dich heraus |
-| **Fahrgemeinschaft** | bei Auswärtsspielen: Fahrer mit Abfahrt, Treffpunkt und freien Plätzen; **Ich fahre** bietet Plätze an, **Mitfahren** trägt dich ein |
 | **Meldelisten** | bei Medenspielen aus nuLiga die Meldelisten beider Mannschaften als PDF |
 
 ## So meldest du dich an
@@ -122,10 +122,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Fahrgemeinschaft: fahren oder mitfahren
 
-- **So geht es:** In der Veranstaltung unter **Fahrgemeinschaft** **Ich fahre**, **Freie Plätze**, **Abfahrt** (HH:MM), **Treffpunkt** (Standard Clubhaus) und optional **Notiz**, **Sichern** – oder bei einem Fahrer **Mitfahren** bzw. **Austragen**. Die eigene Fahrt änderst du mit **Ändern** oder nimmst sie mit **Zurückziehen** zurück.
-- **Wer darf:** Mitglieder der Mannschaft bzw. der Gruppen der Veranstaltung, bis zum Termin. Wer selbst fährt, fährt nicht woanders mit; je Veranstaltung gibt es eine Mitfahrt.
-- **Danach:** Fahrer und Mitfahrer sehen sich gegenseitig. Kurz vor der Abfahrt kommt ein Push mit dem Treffpunkt; hast du zugesagt, aber noch keine Mitfahrt und ist noch Platz frei, kommt vorher einmal ein Hinweis. Zieht ein Fahrer zurück, werden seine Mitfahrer benachrichtigt.
-- **Mannschaftsführer:** sehen zusätzlich **Zugesagt, noch ohne Mitfahrt** und ordnen dort einen Fahrer zu (bzw. setzen um); sie können auch eine Fahrt zurückziehen.
+- **So geht es:** Nach deiner **Zusage** fragt der gelbe Hinweis **Wie kommst du hin?**:
+  - **Ich fahre** (oder die gestrichelte Karte **Ich fahre – Plätze anbieten**): **Freie Plätze**, **Abfahrt** (HH:MM), **Treffpunkt** (Standard Clubhaus), optional **Notiz**, **Sichern**. In deiner Auto-Karte änderst du mit **Ändern** oder nimmst die Fahrt mit **Zurückziehen** zurück.
+  - **Ich fahre mit …** wählt ein Auto mit freiem Platz – oder du tippst in einer Auto-Karte direkt auf **+ Mitfahren**. Austragen: auf deinen grünen Namen im Auto tippen (✕).
+  - **Komme selbst**, wenn du direkt hinfährst; **Doch fahren oder mitfahren** nimmt das zurück.
+- **Wer darf:** Mitglieder der Mannschaft bzw. der Gruppen der Veranstaltung, bis zum Termin. Wer selbst fährt, fährt nicht woanders mit; je Veranstaltung gibt es eine Mitfahrt. Mitfahren oder Fahren hebt „Komme selbst“ auf und umgekehrt.
+- **Danach:** Alle mit Einblick in die Teilnehmerliste sehen auf einen Blick, wer fährt, wer mitfährt, wer selbst kommt und wer noch ohne Fahrt ist. Kurz vor der Abfahrt kommt ein Push mit dem Treffpunkt; hast du zugesagt, noch keine Fahrt, nicht „Komme selbst“ gewählt und ist noch Platz frei, kommt vorher einmal ein Hinweis. Zieht ein Fahrer zurück, werden seine Mitfahrer benachrichtigt.
+- **Mannschaftsführer:** tippen unter **Noch ohne Fahrt** einen orangen Namen an und wählen ein Auto oder **kommt selbst**; einen grünen Namen im Auto bzw. einen grauen unter **Kommt selbst** antippen nimmt ihn wieder heraus. Sie können auch eine Fahrt zurückziehen.
 
 ### Meldelisten ansehen
 
@@ -179,7 +182,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** Bei Auswärtsspielen (Titel „… (auswärts) …“ aus nuLiga) ist die Fahrgemeinschaft automatisch da; **Fahrgemeinschaft ausschalten** blendet sie aus. Bei anderen Veranstaltungen **Fahrgemeinschaft anbieten**; **Automatisch (nur Auswärtsspiele)** stellt den Ausgangszustand wieder her.
 - **Wer darf:** *Veranstaltungen pflegen*.
-- **Danach:** Die Hinweise verschickt der Job „Fahrgemeinschaften: Hinweise vor Auswärtsspielen“ (stündlich): standardmäßig 48 Stunden vor Beginn an Zugesagte ohne Mitfahrt, 2 Stunden vor der Abfahrt an Fahrer und Mitfahrer. Ohne Abfahrtszeit gilt der Beginn.
+- **Danach:** Die Hinweise verschickt der Job „Fahrgemeinschaften: Hinweise vor Auswärtsspielen“ (stündlich): standardmäßig 48 Stunden vor Beginn an Zugesagte ohne Fahrt (nicht an „Komme selbst“), 2 Stunden vor der Abfahrt an Fahrer und Mitfahrer. Ohne Abfahrtszeit gilt der Beginn.
 
 ### Teilnahmegebühren stellen und zurücknehmen
 
