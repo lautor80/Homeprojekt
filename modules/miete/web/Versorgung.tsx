@@ -7,6 +7,7 @@ import { ANLAGEN_HINWEIS, AnlagenRahmen, type RahmenAnlage } from '@core/compone
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { dateiLesen } from '@core/datei';
+import { fehlerMelden } from '@core/fehler';
 import { CheckField, FormGrid, TextField } from '@core/components/FormFields';
 import { Empty, Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
@@ -353,7 +354,7 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose }: {
         hinweis={`${ANLAGEN_HINWEIS} PDFs (Auftrags-/Vertragsbestätigung, Preisänderung) werden dabei ausgelesen.`}
         hochladen={edit ? async (files) => {
           const pdf = files.find(istPdf);
-          if (pdf) api.post<Auslesen>(`${V}/auslesen`, { name: pdf.name, data: await dateiLesen(pdf) }).then((r) => setErkannt(r.erkannt?.belege.length ? r : null)).catch(() => undefined);
+          if (pdf) api.post<Auslesen>(`${V}/auslesen`, { name: pdf.name, data: await dateiLesen(pdf) }).then((r) => setErkannt(r.erkannt?.belege.length ? r : null)).catch(fehlerMelden('Vertragsangaben aus dem PDF'));
           const r = await api.post<{ text: string }>(`${V}/${v.id}/anlagen`, { dateien: await dateienLesen(files) });
           onGeaendert();
           return r.text;

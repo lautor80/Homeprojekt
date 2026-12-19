@@ -4,6 +4,7 @@
  * (lokal, ohne KI), hier nur reine Mustererkennung. Erkannt wird, was eindeutig dasteht; alles andere bleibt leer.
  * Beträge sind brutto. Ein Grundpreis „pro Jahr“ wird in €/Monat umgerechnet.
  */
+import { zahlOder0 } from '../../../server/src/zahlen.js';
 import { plusTage } from './logik.js';
 import { plusMonate, type FristEinheit } from './versorgung.js';
 
@@ -34,7 +35,7 @@ export interface Erkannt {
   hinweise: string[];
 }
 
-const zahl = (s: string) => Number(s.replace(/\./g, '').replace(',', '.'));
+const zahl = (s: string) => zahlOder0(s);
 const de = (x: number, nk = 2) => x.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk });
 const isoAus = (d: string) => `${d.slice(6, 10)}-${d.slice(3, 5)}-${d.slice(0, 2)}`;
 /** Wert einer Zeile „Label: Wert“ (Rest der Zeile, Mehrfachleerzeichen = Spaltenende) */
