@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Button, ComboBox, ComboBoxItem, FlexBox, Link, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
+import { useMemo, useState } from 'react';
+import { Button, FlexBox, Link, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
+import { AuswahlBox } from '@core/components/AuswahlBox';
 import { Empty } from '@core/components/Section';
 
 /**
@@ -17,6 +18,22 @@ const KATEGORIE: Record<string, string> = {
 };
 /** Adresse im eigenen Portal (neuer Tab) – wie veranstaltungLink() im Server und VERANSTALTUNG_PARAM im Kalender */
 const imKalender = (id: number) => `/tco/kalender?veranstaltung=${id}`;
+/** höchstens so viele Treffer in der Liste */
+const TREFFER_MAX = 40;
+
+/** Suchtext einer Veranstaltung: Titel, Termin (auch ohne führende Nullen, z. B. „7.3.“), Ort, Gruppen, Kategorie */
+export function suchText(k: Pick<Karte, 'titel' | 'termin' | 'ort' | 'gruppen' | 'kategorie'>): string {
+  const ohneNullen = k.termin.replace(/\b0(\d)/g, '$1');
+  return [k.titel, k.termin, ohneNullen, k.ort ?? '', ...k.gruppen, KATEGORIE[k.kategorie] ?? ''].join(' ').toLowerCase();
+}
+/** passt, wenn jedes eingegebene Wort irgendwo vorkommt („sommerfest juni“, „training 12.1“, „halle“) */
+export function veranstaltungPasst(k: Pick<Karte, 'titel' | 'termin' | 'ort' | 'gruppen' | 'kategorie'>, suche: string): boolean {
+  // nur Wörter mit Buchstaben oder Ziffern (Trennzeichen wie „–“ oder „·“ aus dem angezeigten Text zählen nicht)
+  const worte = suche.toLowerCase().split(/[\s,]+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  if (!worte.length) return true;
+  const h = suchText(k);
+  return worte.every((w) => h.includes(w));
+}
 
 export function VeranstaltungenAuswahl({ ids, karten, waehlbar, max, portal, edit, onChange }: {
   /** gewählte Veranstaltungen in Mail-Reihenfolge */
@@ -29,12 +46,18 @@ export function VeranstaltungenAuswahl({ ids, karten, waehlbar, max, portal, edi
   onChange: (ids: number[]) => void;
 }) {
   const [suche, setSuche] = useState('');
+  // nach jeder Auswahl ein frisches, leeres Suchfeld
+  const [runde, setRunde] = useState(0);
   const info = new Map<number, Karte>([...(waehlbar ?? []), ...karten].map((k) => [k.id, k]));
   const gewaehlt = ids.map((id) => info.get(id)).filter((k): k is Karte => !!k);
   const frei = (waehlbar ?? []).filter((k) => !ids.includes(k.id));
   const voll = ids.length >= max;
 
-  const hinzu = (id: number) => { if (id && !ids.includes(id) && !voll) onChange([...ids, id]); setSuche(''); };
+  const hinzu = (id: number) => { if (id && !ids.includes(id) && !voll) onChange([...ids, id]); setSuche(''); setRunde((r) => r + 1); };
+  // gesucht wird hier (alle Wörter in Titel, Termin, Ort oder Gruppe) – die ComboBox zeigt nur die Treffer
+  const treffer = useMemo(() => frei.filter((k) => veranstaltungPasst(k, suche)).slice(0, TREFFER_MAX)
+    .map((k) => ({ key: String(k.id), text: `${k.titel} – ${k.termin}${k.ort ? ` · ${k.ort}` : ''}`, zusatz: k.gruppen.length ? k.gruppen.join(', ') : KATEGORIE[k.kategorie] ?? '' })),
+  [frei, suche]);
   const schieben = (i: number, n: number) => {
     const neu = [...ids];
     const [x] = neu.splice(i, 1);
@@ -46,15 +69,12 @@ export function VeranstaltungenAuswahl({ ids, karten, waehlbar, max, portal, edi
     <>
       {edit && (
         <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.5rem', marginBottom: '0.5rem' }}>
-          <ComboBox style={{ flex: '1 1 22rem', maxWidth: '40rem' }} value={suche} disabled={voll || !waehlbar}
-                    placeholder={voll ? `Höchstens ${max} Veranstaltungen` : 'Veranstaltung suchen (Titel, Datum, Ort)'}
-                    accessibleName="Veranstaltung hinzufügen" filter="Contains"
-                    onInput={(e) => setSuche(e.target.value)}
-                    onSelectionChange={(e) => hinzu(Number((e.detail.item as HTMLElement | null)?.dataset.id ?? 0))}>
-            {frei.map((k) => (
-              <ComboBoxItem key={k.id} data-id={k.id} text={`${k.titel} – ${k.termin}`} additionalText={k.gruppen.length ? k.gruppen.join(', ') : KATEGORIE[k.kategorie] ?? ''} />
-            ))}
-          </ComboBox>
+          {/* AuswahlBox: übernimmt erst beim Anklicken bzw. Enter – kein Autovervollständigen, das nach einem Buchstaben die erste Veranstaltung verlinkt */}
+          <AuswahlBox key={runde} eintraege={treffer} wert="" filter="None" disabled={voll || !waehlbar}
+                      style={{ flex: '1 1 22rem', maxWidth: '40rem' }}
+                      placeholder={voll ? `Höchstens ${max} Veranstaltungen` : 'Veranstaltung suchen (Titel, Datum, Ort, Gruppe)'}
+                      onSuche={setSuche} onWaehle={(key) => { if (key) hinzu(Number(key)); }} />
+          {edit && !voll && waehlbar && suche.trim() && !treffer.length && <Text className="portal-muted portal-small">keine passende Veranstaltung</Text>}
           <Text className="portal-muted portal-small">{ids.length} von {max}</Text>
         </FlexBox>
       )}

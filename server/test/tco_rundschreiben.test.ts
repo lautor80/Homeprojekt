@@ -19,7 +19,7 @@ const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 const { empfaengerErmitteln, einsetzen, AUSWAHL_LEER } = await import('../../modules/tco/server/rundschreiben/empfaenger.js');
-const { geplanteAusloesen, versandAusloesen, versandLauf, versandWarten, versandWiederaufnehmen, ABBRUCH_NACH, UNTERBROCHEN } = await import('../../modules/tco/server/rundschreiben/versand.js');
+const { geplanteAusloesen, pushEmpfaenger, versandAusloesen, versandLauf, versandWarten, versandWiederaufnehmen, ABBRUCH_NACH, UNTERBROCHEN } = await import('../../modules/tco/server/rundschreiben/versand.js');
 type Person = import('../../modules/tco/server/rundschreiben/empfaenger.js').Person;
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -36,7 +36,7 @@ function client() {
 const admin = client();
 const R = '/api/m/tco/rundschreiben';
 const ANNA = '0000000801', BEN = '0000000802', CARL = '0000000803', DORA = '0000000804', EMIL = '0000000805', KIM = '0000000806', PAUL = '0000000807',
-  LIA = '0000000808', KAI = '0000000809', EX = '0000000810', SCHNUPPI = '0000000811', GUS = '0000000812', FRIDA = '0000000813';
+  LIA = '0000000808', KAI = '0000000809', EX = '0000000810', SCHNUPPI = '0000000811', GUS = '0000000812', FRIDA = '0000000813', GERD = '0000000814';
 const tag = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const KIND = `${new Date().getFullYear() - 10}-01-15`;
 
@@ -134,7 +134,8 @@ before(async () => {
     (${EX}, 'Ex', 'Mitglied', 'ex@rs.example', null, null, '1970-01-01', '2010-01-01', ${tag(-30)}, null, null, null),
     (${SCHNUPPI}, 'Susi', 'Schnupper', 'schnupper@rs.example', null, null, '1990-01-01', null, null, null, null, null),
     (${GUS}, 'Gus', 'Kaputt', 'kaputt', null, null, '1960-01-01', '2020-01-01', null, 'Netzweg 3', '66649', 'Oberthal'),
-    (${FRIDA}, 'Frida', 'Bald-Weg', 'frida@rs.example', null, null, '1965-01-01', '2015-01-01', ${tag(60)}, null, null, null)`;
+    (${FRIDA}, 'Frida', 'Bald-Weg', 'frida@rs.example', null, null, '1965-01-01', '2015-01-01', null, null, null, null),
+    (${GERD}, 'Gerd', 'Gekuendigt', 'gerd@rs.example', null, null, '1966-01-01', '2015-01-01', ${tag(60)}, null, null, null)`;
   await sql`insert into tco.schnupper (adrnr, nummer, status) values (${SCHNUPPI}, 'ST-2026-0801', 'NEU')`;
   await sql`insert into tco.familienverknuepfungen (adrnr_a, adrnr_b) values (${ANNA}, ${KAI})`;
   await sql`insert into tco.vertraege (adrnr, vertragnr, art, artname, vertragbegin) values (${ANNA}, '1', '10', 'Erwachsene', '2020-01-01'), (${BEN}, '1', '20', 'Passiv', '2020-01-01')`;
@@ -186,9 +187,13 @@ test('Empfängerermittlung (Rechenteil): Anrede, Platzhalter, Minderjährige, Du
   assert.equal(r.dubletten, 2, 'drei Personen, eine Adresse: zwei E-Mails weniger');
   const familie = r.empfaenger.find((e) => e.adrnrs.length === 3)!;
   assert.equal(einsetzen('{Anrede}, {Vorname} {Nachname} – {Verein} {Unbekannt}', familie, 'TC Test'), 'Hallo Max, Mia und Tom, Max, Mia und Tom Muster – TC Test {Unbekannt}');
-  // am Tag des Austritts noch Mitglied, danach nicht mehr
-  const tagGenau = empfaengerErmitteln({ personen, auswahl: { ...AUSWAHL_LEER, alle: true }, inGruppen: new Set(), arten: new Map(), verknuepfungen: [], heute: '2026-01-01' });
-  assert.ok(tagGenau.empfaenger.some((e) => e.email === 'alt@x.example'));
+  // „alle aktiven“ wie die Mitgliederliste: wer gekündigt hat, ist auch vor dem Austrittstag nicht dabei …
+  const vorher = empfaengerErmitteln({ personen, auswahl: { ...AUSWAHL_LEER, alle: true }, inGruppen: new Set(), arten: new Map(), verknuepfungen: [], heute: '2025-12-01' });
+  assert.ok(!vorher.empfaenger.some((e) => e.email === 'alt@x.example'));
+  // … einzeln hinzufügen geht bis einschließlich Austrittstag, danach nicht mehr
+  const einzeln = (heute: string) => empfaengerErmitteln({ personen, auswahl: { ...AUSWAHL_LEER, dazu: ['8'] }, inGruppen: new Set(), arten: new Map(), verknuepfungen: [], heute });
+  assert.ok(einzeln('2026-01-01').empfaenger.some((e) => e.email === 'alt@x.example'));
+  assert.ok(!einzeln('2026-01-02').empfaenger.some((e) => e.email === 'alt@x.example'));
 });
 
 // ---------------------------------------------------------------- Berechtigungen
@@ -236,26 +241,27 @@ test('Empfänger: alle aktiven Mitglieder – je Adresse eine E-Mail, Minderjäh
     ['anna@rs.example', 'Hallo Anna und Kai', 'FAMILIE'],      // Kai (minderjährig, ohne Adresse, Familienverknüpfung) über Anna
     ['ben@rs.example', 'Hallo Ben', 'EIGEN'],
     ['familie@rs.example', 'Hallo Dora und Emil', 'EIGEN'],    // gleiche Adresse in anderer Schreibweise
-    ['frida@rs.example', 'Hallo Frida', 'EIGEN'],              // Austritt erst in der Zukunft
+    ['frida@rs.example', 'Hallo Frida', 'EIGEN'],
     ['mama@rs.example', 'Liebe Eltern von Lia', 'KONTOINHABER'],
     ['papa@rs.example', 'Liebe Eltern von Kim', 'ZAHLER'],     // nicht an kim@…, sondern an den Zahler
   ]);
   assert.deepEqual(v.ohne_mail.map((o) => [o.name, o.grund]), [['Gus Kaputt', 'E-Mail-Adresse ungültig (kaputt)'], ['Carl Linie', 'keine E-Mail-Adresse']]);
   assert.deepEqual(v.anzahl, { personen: 10, mails: 6, ohne_mail: 2, dubletten: 2, ausgeschlossen: 0, unzustellbar: 0 });
   const alleAdressen = JSON.stringify(v);
-  for (const nie of ['ex@rs.example', 'schnupper@rs.example', 'kim@rs.example']) assert.ok(!alleAdressen.includes(nie), nie);
+  // nie Ausgetretene, Schnupper-Kontakte, Minderjährige an die eigene Adresse – und keine Gekündigten (Austritt erst in der Zukunft)
+  for (const nie of ['ex@rs.example', 'schnupper@rs.example', 'kim@rs.example', 'gerd@rs.example']) assert.ok(!alleAdressen.includes(nie), nie);
   // Vorschau mit echten Werten: erster Empfänger bzw. der gewählte
   assert.equal(v.beispiel!.text, `${v.empfaenger[0].anrede},\n\nes gibt Neues im TC Test.\n\nViele Grüße`);
   const fuer = (await admin('GET', `${R}/${id}/empfaenger?fuer=papa@rs.example`)).body.beispiel;
   assert.equal(fuer.an, 'papa@rs.example');
   assert.match(fuer.text, /^Liebe Eltern von Kim,/);
 
-  // Ausschlüsse gehen vor; einzeln hinzufügen: Zahler eines Mitglieds ja, Ausgetretene und Schnupper-Kontakte nie
-  let r = await admin('PUT', `${R}/${id}`, { betreff: 'x', text: 'y', antwort_an: null, auswahl: { ...ALLE, ohne: [BEN, KAI, CARL], dazu: [PAUL, EX, SCHNUPPI, BEN] } });
+  // Ausschlüsse gehen vor; einzeln hinzufügen: Zahler eines Mitglieds und Gekündigte bis zum Austritt ja, Ausgetretene und Schnupper-Kontakte nie
+  let r = await admin('PUT', `${R}/${id}`, { betreff: 'x', text: 'y', antwort_an: null, auswahl: { ...ALLE, ohne: [BEN, KAI, CARL], dazu: [PAUL, EX, SCHNUPPI, BEN, GERD] } });
   assert.equal(r.status, 200);
   const a = await vorschau(id);
   assert.deepEqual(a.empfaenger.map((e) => [e.email.toLowerCase(), e.anrede]).sort(), [
-    ['anna@rs.example', 'Hallo Anna'], ['familie@rs.example', 'Hallo Dora und Emil'], ['frida@rs.example', 'Hallo Frida'],
+    ['anna@rs.example', 'Hallo Anna'], ['familie@rs.example', 'Hallo Dora und Emil'], ['frida@rs.example', 'Hallo Frida'], ['gerd@rs.example', 'Hallo Gerd'],
     ['mama@rs.example', 'Liebe Eltern von Lia'], ['papa@rs.example', 'Hallo Paul und Kim'],
   ]);
   assert.deepEqual(a.ohne_mail.map((o) => o.name), ['Gus Kaputt']);
@@ -277,7 +283,7 @@ test('Empfänger: alle aktiven Mitglieder – je Adresse eine E-Mail, Minderjäh
   assert.deepEqual(r.body.gruppen.map((g: { pfad: string; gesamt: number }) => [g.pfad, g.gesamt]), [['RS Spielbetrieb', 4], ['RS Spielbetrieb › RS Herren', 3], ['RS Spielbetrieb › RS Herren › RS Herren 40', 2]]);
   assert.deepEqual(r.body.arten.map((x: { art: string; anzahl: number }) => [x.art, x.anzahl]), [['10', 1], ['20', 1]]);
   const wahl = r.body.personen.map((x: { adrnr: string }) => x.adrnr);
-  assert.ok(wahl.includes(PAUL) && wahl.includes(ANNA));
+  assert.ok(wahl.includes(PAUL) && wahl.includes(ANNA) && wahl.includes(GERD));
   assert.ok(!wahl.includes(EX) && !wahl.includes(SCHNUPPI));
   assert.equal((await admin('DELETE', `${R}/${id}`)).status, 200);
 });
@@ -982,5 +988,38 @@ test('Rollen: Rundschreiben an Hallennutzer ohne Mitgliedschaft – Kundenstamm,
   assert.equal(mails.length, 3);
   const p = await protokoll(id);
   assert.deepEqual(p.zaehler, { gesamt: 3, offen: 0, gesendet: 3, fehler: 0, ohne_mail: 0 });
+  mails.length = 0;
+});
+
+// ---------------------------------------------------------------- Push
+test('Push nach dem Versand: erreichte Mitglieder mit Zugang, bei Kindern der Zahler; Schalter am Rundschreiben', async () => {
+  await mailEinrichten();
+  mails.length = 0;
+  for (const [u, adrnr] of [['rs-ben', BEN], ['rs-paul', PAUL], ['rs-ex', EX]] as const) {
+    assert.equal((await admin('POST', '/api/admin/users', { username: u, displayName: u, password: 'start-passwort', roles: ['RSLESER'] })).status, 200);
+    await sql`insert into tco.mitgliedera (adrnr) values (${adrnr}) on conflict do nothing`;
+    await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, ${adrnr} from core.users where username = ${u}`;
+  }
+  // Ben selbst, Kim (minderjährig) über den Zahler Paul; Ex ist ausgetreten und nicht dabei
+  const id = await entwurf({ alle: false, dazu: [BEN, KIM] }, 'Push für {Vorname}');
+  assert.equal((await admin('GET', `${R}/${id}`)).body.push, true, 'neu: Push eingeschaltet');
+  const v = await vorschau(id);
+  assert.equal((await admin('POST', `${R}/${id}/senden`, { mails: v.anzahl.mails })).status, 200);
+  await versandWarten(id);
+  assert.equal(await status(id), 'FERTIG');
+  const ids = await pushEmpfaenger(sql as never, id);
+  const namen = (await sql`select username from core.users where id = any(${ids}::uuid[]) order by username`).map((r) => r.username);
+  assert.deepEqual(namen, ['rs-ben', 'rs-paul']);
+
+  // abschalten wird gesichert und beim Kopieren übernommen
+  const id2 = await entwurf({}, 'Ohne Push');
+  assert.equal((await admin('PUT', `${R}/${id2}`, { betreff: 'Ohne Push', text: 'x', antwort_an: null, auswahl: ALLE, push: false })).status, 200);
+  assert.equal((await admin('GET', `${R}/${id2}`)).body.push, false);
+  // ohne Feld bleibt die Einstellung
+  assert.equal((await admin('PUT', `${R}/${id2}`, { betreff: 'Ohne Push', text: 'y', antwort_an: null, auswahl: ALLE })).status, 200);
+  assert.equal((await admin('GET', `${R}/${id2}`)).body.push, false);
+  const kopie = (await admin('POST', `${R}/${id2}/kopieren`)).body.id as number;
+  assert.equal((await admin('GET', `${R}/${kopie}`)).body.push, false);
+  for (const x of [id2, kopie]) assert.equal((await admin('DELETE', `${R}/${x}`)).status, 200);
   mails.length = 0;
 });

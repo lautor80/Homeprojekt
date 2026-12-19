@@ -2,7 +2,8 @@
  * Rundschreiben: Empfänger ermitteln.
  *
  * Rundschreiben sind Vereinsinformation an Mitglieder – keine Werbung an Dritte. Empfänger sind deshalb nur aktive
- * Mitglieder (Eintritt gesetzt, Austritt leer oder noch nicht erreicht): alle oder die Mitglieder gewählter Gruppen
+ * Mitglieder (Eintritt gesetzt, kein Austritt – wie „Aktiv“ in der Mitgliederliste; wer gekündigt hat, ist auch vor dem
+ * Austrittstag nicht mehr dabei): alle oder die Mitglieder gewählter Gruppen
  * samt Untergruppen, eingegrenzt nach Altersgruppe und Beitragsart. Einzeln hinzufügen lassen sich aktive Mitglieder
  * und Personen, die für ein aktives Mitglied zahlen (Eltern ohne eigene Mitgliedschaft). Ausgetretene und reine
  * Schnupper-Kontakte sind nie dabei – ihre Kontaktdaten sind nicht für Vereinspost bestimmt.
@@ -112,7 +113,10 @@ const sauber = (s: unknown) => (s == null ? '' : String(s).trim());
 /** Adressverweis (Zahler): leer oder Initialwert „0000000000“ = kein Verweis */
 const verweis = (s: unknown) => (/^0*$/.test(sauber(s)) ? '' : sauber(s));
 
-export const istAktiv = (p: Pick<Person, 'eintritt' | 'austritt'>, heute: string) => !!p.eintritt && (!p.austritt || p.austritt >= heute);
+/** aktiv wie in der Mitgliederliste (mitglieder/logik.ts): Eintritt gesetzt und kein Austritt – auch keiner in der Zukunft */
+export const istAktiv = (p: Pick<Person, 'eintritt' | 'austritt'>, _heute?: string) => !!p.eintritt && !p.austritt;
+/** noch Mitglied bis einschließlich Austrittstag – einzeln hinzufügen geht bis dahin, die Auswahl „alle“/Gruppen nimmt nur aktive */
+const nochMitglied = (p: Pick<Person, 'eintritt' | 'austritt'>, heute: string) => !!p.eintritt && (!p.austritt || p.austritt >= heute);
 export const istMinderjaehrig = (p: Pick<Person, 'geburtsdatum'>, heute: string) => !!p.geburtsdatum && alterAm(p.geburtsdatum, heute) < 18;
 export const personName = (p: Pick<Person, 'adrnr' | 'vorname' | 'nachname'>) => condense(`${p.vorname} ${p.nachname}`) || p.adrnr;
 
@@ -182,7 +186,7 @@ export function empfaengerErmitteln(d: {
   const rollen = a.rollen ?? [];
   const alle = new Map(d.personen.map((p) => [p.adrnr, p]));
   const konten = new Map((d.benutzer ?? []).map((b) => [b.id, b]));
-  const zahltFuerAktive = new Set(d.personen.filter((p) => p.zahler && istAktiv(p, heute)).map((p) => p.zahler));
+  const zahltFuerAktive = new Set(d.personen.filter((p) => p.zahler && nochMitglied(p, heute)).map((p) => p.zahler));
 
   // 1. Auswahl: alle bzw. Gruppen, eingegrenzt nach Altersgruppe und Beitragsart
   const gewaehlt = new Set<string>();
@@ -271,9 +275,9 @@ export function empfaengerErmitteln(d: {
   return { empfaenger, ohneMail, personen: mitAdresse + ohneMail.length, dubletten: mitAdresse - empfaenger.length, ausgeschlossen };
 }
 
-/** darf die Person einzeln hinzugefügt werden? Aktives Mitglied oder Zahler eines aktiven Mitglieds – nie ausgetreten, nie Schnupper-Kontakt */
+/** darf die Person einzeln hinzugefügt werden? Mitglied (bis einschließlich Austrittstag) oder Zahler eines solchen – nie ausgetreten, nie Schnupper-Kontakt */
 function einzelnErlaubt(p: Person, zahltFuerAktive: Set<string>, heute: string): boolean {
-  if (istAktiv(p, heute)) return true;
+  if (nochMitglied(p, heute)) return true;
   if (p.schnupper || (p.austritt && p.austritt < heute)) return false;
   return zahltFuerAktive.has(p.adrnr);
 }
@@ -363,9 +367,9 @@ export async function benutzerAdressenLesen(db: Db, ids: string[]): Promise<Map<
 /** Was sich im Entwurf wählen lässt: Gruppen, Beitragsarten, Rollen und die Personen bzw. Benutzer zum Hinzufügen oder Ausschließen */
 export async function auswahlWerte(db: Db) {
   const b = await bestandLesen(db);
-  const zahltFuerAktive = new Set(b.personen.filter((p) => p.zahler && istAktiv(p, b.heute)).map((p) => p.zahler));
+  const zahltFuerAktive = new Set(b.personen.filter((p) => p.zahler && nochMitglied(p, b.heute)).map((p) => p.zahler));
   const personen = b.personen.filter((p) => einzelnErlaubt(p, zahltFuerAktive, b.heute))
-    .map((p) => ({ adrnr: p.adrnr, name: condense(`${p.nachname}, ${p.vorname}`).replace(/^, |, $/g, '') || p.adrnr, mitglied: istAktiv(p, b.heute) }))
+    .map((p) => ({ adrnr: p.adrnr, name: condense(`${p.nachname}, ${p.vorname}`).replace(/^, |, $/g, '') || p.adrnr, mitglied: nochMitglied(p, b.heute) }))
     .sort((x, y) => x.name.localeCompare(y.name, 'de'));
   // Benutzer ohne (wählbares) Mitglied, z. B. externe Hallennutzer – einzeln hinzufügen bzw. ausschließen
   const mitglieder = new Set(personen.map((p) => p.adrnr));
@@ -380,7 +384,7 @@ export async function auswahlWerte(db: Db) {
     select v.art, coalesce(nullif(trim(max(bt.bezeichnung)), ''), nullif(trim(max(v.artname)), ''), v.art) as text, count(distinct v.adrnr)::int as anzahl
       from tco.vertraege v join tco.mitglieder m on m.adrnr = v.adrnr left join tco.beitrag bt on bt.art = v.art
      where coalesce(v.art, '') <> '' and (v.vertragbegin is null or v.vertragbegin <= current_date) and (v.vertragende is null or v.vertragende >= current_date)
-       and m.eintritt is not null and (m.austritt is null or m.austritt >= current_date)
+       and m.eintritt is not null and m.austritt is null
      group by v.art order by 2`;
   return { personen, benutzer, rollen, arten: arten.map((r) => ({ art: sauber(r.art), text: r.text as string, anzahl: Number(r.anzahl) })) };
 }
