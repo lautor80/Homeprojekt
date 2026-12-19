@@ -83,6 +83,14 @@ test('Versorgungsverträge: anlegen, wechseln, auswerten und direkt in die Neben
   const pos = abr.verteilung.positionen.find((p: any) => p.kostenart_id === heiz.id);
   assert.equal(pos.gesamt, Math.round((999 * 181 / 365 + v.kosten.summe) * 100) / 100);
 
+  // Laufende Kosten: Vertrag je Monat (Juli–Dezember), Versorger-Jahresrechnung zählt nur noch für Januar–Juni
+  const lk = ok(await admin('GET', `${M}/kosten/versorgung?jahr=2025`));
+  assert.deepEqual(lk.zeilen.map((x: any) => x.monat), ['2025-07-01', '2025-08-01', '2025-09-01', '2025-10-01', '2025-11-01', '2025-12-01']);
+  assert.equal(Math.round(lk.zeilen.reduce((s2: number, x: any) => s2 + x.betrag, 0) * 100) / 100, v.kosten.summe);
+  assert.ok(lk.zeilen.every((x: any) => !x.geschaetzt && x.kostenart === 'Heizstrom'));
+  const beleg = ok(await admin('GET', `${M}/kosten?jahr=2025`)).find((x: any) => x.betrag === 999);
+  assert.equal(lk.ersetzt[beleg.id].rest, Math.round(999 * 181 / 365 * 100) / 100);
+
   // ein Vertrag je Zähler: überschneidender Vertrag wird abgelehnt …
   const neu = { zaehler_id: wp, anbieter: 'EnBW', tarif: 'EnBW Strom Wärmepumpe M', beginn: '2027-02-01', mindestlaufzeit_monate: 12, frist_wert: 4, frist_einheit: 'wochen', bonus: 196.66,
     preis: { arbeitspreis: 26.08, grundpreis: 8.03, abschlag: 130 } };

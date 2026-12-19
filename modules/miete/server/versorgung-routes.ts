@@ -8,10 +8,10 @@ import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
 import { pdfScanText, pdfText } from '../../../server/src/lib/texterkennung.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
-import { kostenartenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
-import { plusTage, r2, verbrauch } from './logik.js';
+import { kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
+import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
 import { K, paperless } from './paperless.js';
-import { fristen, hochrechnung, jahresKosten, liefernd, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
+import { fristen, hochrechnung, jahresKosten, liefernd, monatsKosten, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
 
 /**
@@ -124,6 +124,38 @@ export async function versorgungAufgaben(req: FastifyRequest): Promise<Aufgabe[]
 }
 
 export function versorgungRoutes(app: App) {
+  /**
+   * Laufende Kosten: Kosten der Versorgungsverträge je Monat (berechnet, nicht änderbar) und welche Belege sie ersetzen –
+   * rest = Teil des Belegs außerhalb der Vertragszeiträume (zählt weiter), 0 = ganz ersetzt.
+   */
+  app.get('/kosten/versorgung', { preHandler: requireAuth('miete.kosten:display') }, async (req) => {
+    const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
+    const [vertraege, zaehler, arten, belege] = await Promise.all([versorgungLesen(), zaehlerLesen(), kostenartenLesen(), kostenLesen(`${jahr}-01-01`, `${jahr}-12-31`)]);
+    const zeilen = vertraege.filter(liefernd).flatMap((v) => {
+      const ka = arten.find((a) => a.id === v.kostenart_id);
+      return monatsKosten(v, zaehler.find((x) => x.id === v.zaehler_id)?.ablesungen ?? [], jahr).map((m) => ({
+        ...m, versorgung_id: v.id, anbieter: v.anbieter, tarif: v.tarif, zaehler: v.zaehler, kostenart_id: v.kostenart_id, kostenart: ka?.bezeichnung ?? null,
+        umlagefaehig: ka?.umlagefaehig ?? false,
+      }));
+    });
+    const ersetzt: Record<number, { rest: number; text: string }> = {};
+    for (const b of belege) {
+      const vs = vertraege.filter((v) => liefernd(v) && v.kostenart_id === b.kostenart_id);
+      if (!vs.length) continue;
+      if (!b.von || !b.bis) {
+        const v = vs.find((x) => b.datum >= x.beginn && (!x.ende || b.datum <= x.ende));
+        if (v) ersetzt[b.id as number] = { rest: 0, text: `ersetzt durch Vertrag ${v.anbieter}` };
+        continue;
+      }
+      const gedeckt = vs.reduce((s, v) => s + (ueberlappung(v.beginn, v.ende, b.von!, b.bis!)?.tage ?? 0), 0);
+      if (!gedeckt) continue;
+      const t = tage(b.von, b.bis);
+      const rest = r2(Number(b.betrag) * Math.max(0, t - gedeckt) / t);
+      ersetzt[b.id as number] = { rest, text: rest ? `${gedeckt} von ${t} Tagen durch Vertrag ${vs.map((v) => v.anbieter).join(', ')} ersetzt` : `ersetzt durch Vertrag ${vs.map((v) => v.anbieter).join(', ')}` };
+    }
+    return { zeilen, ersetzt };
+  });
+
   app.get('/versorgung', { preHandler: requireAuth(PV.display) }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
     return auswertung(jahr);

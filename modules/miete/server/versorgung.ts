@@ -106,7 +106,10 @@ export interface VersorgungKosten {
   abschlaege: number;
   /** Kosten je kWh inkl. Grundpreis und Bonus */
   effektivpreis: number | null;
+  /** Verbrauch ganz aus Ablesungen */
   vollstaendig: boolean;
+  /** Teile ohne eingrenzende Ablesungen mit dem Tagesdurchschnitt der letzten zwölf Monate geschätzt */
+  geschaetzt?: boolean;
   teile: KostenTeil[];
 }
 
@@ -139,9 +142,37 @@ export function kostenMit(v: Versorgung, von: string, bis: string, vfn: Verbrauc
   };
 }
 
-/** Kosten eines Vertrags im Zeitraum aus den Ablesungen des Zählers */
-export const versorgungKosten = (v: Versorgung, ablesungen: Ablesung[], von: string, bis: string) =>
-  kostenMit(v, von, bis, (a, b) => verbrauch(ablesungen, a, b));
+/**
+ * Kosten eines Vertrags im Zeitraum aus den Ablesungen des Zählers. Wo keine Ablesungen den Zeitraum eingrenzen (laufender
+ * Monat, Jahresende vor der Ablesung), wird der Verbrauch mit dem Tagesdurchschnitt der letzten zwölf Monate geschätzt.
+ */
+export function versorgungKosten(v: Versorgung, ablesungen: Ablesung[], von: string, bis: string): VersorgungKosten | null {
+  let v12: Verbrauch12 | null | undefined;
+  let geschaetzt = false;
+  const k = kostenMit(v, von, bis, (a, b) => {
+    const m = verbrauch(ablesungen, a, b);
+    if (m !== null) return m;
+    if (v12 === undefined) v12 = verbrauchLetzte12(ablesungen, '9999-12-31');
+    if (!v12) return null;
+    geschaetzt = true;
+    return v12.rate * tage(a, b);
+  });
+  return k && { ...k, vollstaendig: k.vollstaendig && !geschaetzt, geschaetzt };
+}
+
+export interface MonatsKosten { monat: string; von: string; bis: string; verbrauch: number | null; arbeit: number; grund: number; bonus: number; betrag: number; abschlag: number; geschaetzt: boolean }
+
+/** Kosten eines Vertrags je Monat eines Jahres (Laufende Kosten) */
+export function monatsKosten(v: Versorgung, ablesungen: Ablesung[], jahr: number): MonatsKosten[] {
+  const out: MonatsKosten[] = [];
+  for (const m of monateImZeitraum(`${jahr}-01-01`, `${jahr}-12-31`)) {
+    const k = versorgungKosten(v, ablesungen, m, monatsLetzter(m));
+    if (!k) continue;
+    out.push({ monat: m, von: k.von, bis: k.bis, verbrauch: k.verbrauch, arbeit: k.arbeit, grund: k.grund, bonus: k.bonus, betrag: k.summe, abschlag: k.abschlaege,
+      geschaetzt: !!k.geschaetzt || !k.vollstaendig });
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------- Verbrauch und Hochrechnung
 export interface Verbrauch12 {
@@ -402,7 +433,8 @@ export function kostenMitVersorgung<T extends Kosten>(kosten: T[], vertraege: Ve
     const z = zaehler.find((x) => x.id === v.zaehler_id);
     const k = versorgungKosten(v, z?.ablesungen ?? [], von, bis);
     if (!k) { hinweise.push(`Versorgungsvertrag ${name(v)}: keine Preise hinterlegt – keine Kosten übernommen.`); continue; }
-    if (!k.vollstaendig) hinweise.push(`Versorgungsvertrag ${name(v)}${z ? ` (${z.bezeichnung})` : ''}: Verbrauch ${de(k.von)} – ${de(k.bis)} nicht ermittelbar (Ablesungen fehlen) – nur Grundpreis übernommen.`);
+    if (k.verbrauch === null) hinweise.push(`Versorgungsvertrag ${name(v)}${z ? ` (${z.bezeichnung})` : ''}: Verbrauch ${de(k.von)} – ${de(k.bis)} nicht ermittelbar (Ablesungen fehlen) – nur Grundpreis übernommen.`);
+    else if (k.geschaetzt) hinweise.push(`Versorgungsvertrag ${name(v)}${z ? ` (${z.bezeichnung})` : ''}: Verbrauch ${de(k.von)} – ${de(k.bis)} teilweise geschätzt (Durchschnitt der letzten 12 Monate) – Ablesung zu Beginn und Ende des Zeitraums erfassen.`);
     out.push({ kostenart_id: v.kostenart_id!, datum: k.bis, von: k.von, bis: k.bis, betrag: k.summe, einheit_id: z?.einheit_id ?? null });
   }
   return { kosten: out, hinweise };
