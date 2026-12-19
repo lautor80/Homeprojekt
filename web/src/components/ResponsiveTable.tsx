@@ -29,6 +29,8 @@ type TabellenProps = ComponentProps<typeof AnalyticalTable> & {
 type Props = TabellenProps & {
   /** wie viele führende Spalten auf dem Handy die Überschrift einer Karte bilden (Standard 1) */
   titelSpalten?: number;
+  /** Handy: Aktionen (Spalten ohne Überschrift, z. B. Papierkorb) rechts in der Titelzeile statt in einer eigenen Fußzeile */
+  aktionenImTitel?: boolean;
   /** Zeile hervorheben (z. B. Summenzeile) */
   hervorheben?: (r: Record<string, any>) => boolean;
 };
@@ -45,6 +47,19 @@ const BEDIENBAR = 'ui5-button, ui5-checkbox, ui5-switch, ui5-input, ui5-select, 
 /** so viele Karten auf einmal; weitere über „Weitere anzeigen“ (die Tabelle am Rechner blendet Zeilen selbst ein und aus) */
 const SEITE = 100;
 
+/**
+ * Zeilenstatus der Tabelle (withRowHighlight + highlightField) auch in der Karte: farbiger Rand links wie am Rechner.
+ * Gibt die CSS-Klasse der Karte zurück, leer bei „None“ oder ohne Zeilenstatus.
+ */
+function kartenStatus(rest: Record<string, unknown>): (r: Record<string, any>) => string {
+  const feld = rest.highlightField as string | ((r: Record<string, any>) => unknown) | undefined;
+  if (!rest.withRowHighlight || !feld) return () => '';
+  return (r) => {
+    const s = typeof feld === 'function' ? feld(r) : r[feld];
+    return typeof s === 'string' && s !== 'None' ? ` portal-rt__karte--status portal-rt__karte--${s}` : '';
+  };
+}
+
 /** Überschrift einer Spalte als Beschriftung in der Karte; leer = Spalte ohne Überschrift (Aktionen, Auswahl) */
 function beschriftung(c: AnalyticalTableColumnDefinition): ReactNode {
   const h = c.Header as unknown;
@@ -59,7 +74,7 @@ function beschriftung(c: AnalyticalTableColumnDefinition): ReactNode {
  * früher fielen sie weg, die Funktion fehlte auf dem Telefon; stehen sie ganz vorn (Auswahl), bleiben sie neben dem Titel.
  * `onRowClick` wirkt auch auf die Karte. Sortieren, Filtern und Gruppieren im Spaltenkopf gibt es in der Kartenansicht nicht.
  */
-export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, noDataText, ansicht, ansichtId, ...rest }: Props) {
+export function ResponsiveTable({ columns, data, titelSpalten = 1, aktionenImTitel, hervorheben, noDataText, ansicht, ansichtId, ...rest }: Props) {
   const klein = useKlein(KARTEN_BIS);
   const [anzahl, setAnzahl] = useState(SEITE);
   const auto = useTabellenAutomatik(columns, rest, ansicht !== false && !klein, ansichtId);
@@ -75,24 +90,33 @@ export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, 
   // Spalten ohne Überschrift mit eigener Zelle: Aktionen, Auswahl – in der Karte als eigene Zeile
   const aktionen = mitText.slice(ende).filter((x) => !x.text && typeof x.c.Cell === 'function');
   const klick = (rest as { onRowClick?: (e: never) => void }).onRowClick;
+  const status = kartenStatus(rest);
   return (
     <div className="portal-rt">
       {data.slice(0, anzahl).map((r, i) => (
-        <div key={i} className={`portal-rt__karte${hervorheben?.(r) ? ' portal-rt__karte--hervor' : ''}${klick ? ' portal-rt__karte--klick' : ''}`}
+        <div key={i} className={`portal-rt__karte${hervorheben?.(r) ? ' portal-rt__karte--hervor' : ''}${klick ? ' portal-rt__karte--klick' : ''}${status(r)}`}
              onClick={klick ? (e) => {
                if ((e.target as HTMLElement).closest?.(BEDIENBAR)) return;
                klick({ detail: { row: { original: r, values: r, index: i } } } as never);
              } : undefined}>
-          <div className="portal-rt__titel">{kopf.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}</div>
-          <div className="portal-rt__felder">
-            {felder.map((x, j) => (
-              <div key={j} className="portal-rt__feld">
-                <span className="portal-rt__label">{x.text}</span>
-                <span className="portal-rt__wert">{zelle(x.c, r)}</span>
-              </div>
-            ))}
+          <div className="portal-rt__titel">
+            {kopf.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}
+            {aktionenImTitel && aktionen.length > 0 && <span className="portal-rt__titel-aktionen">{aktionen.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}</span>}
           </div>
-          {aktionen.length > 0 && <div className="portal-rt__aktionen">{aktionen.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}</div>}
+          <div className="portal-rt__felder">
+            {felder.map((x, j) => {
+              const w = zelle(x.c, r);
+              // leere Zelle (z. B. „kein Feiertag“): keine Beschriftung ohne Wert – die Karte bleibt kurz (iPhone-Prüfung 19.12.2026)
+              if (w == null || w === '' || w === false) return null;
+              return (
+                <div key={j} className="portal-rt__feld">
+                  <span className="portal-rt__label">{x.text}</span>
+                  <span className="portal-rt__wert">{w}</span>
+                </div>
+              );
+            })}
+          </div>
+          {!aktionenImTitel && aktionen.length > 0 && <div className="portal-rt__aktionen">{aktionen.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}</div>}
         </div>
       ))}
       {data.length > anzahl && (

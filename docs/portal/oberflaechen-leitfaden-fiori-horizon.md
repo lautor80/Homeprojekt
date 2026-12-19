@@ -30,6 +30,10 @@ Zentrale Regeln in `web/src/styles.css`, Abschnitt „Geräte“ – in den Apps
   (Liste/Objekt untereinander). In CSS nur diese Stufen; in TypeScript `istKlein(px)` bzw. `useKlein(px)` aus `@core/geraet`
   statt eigener `matchMedia`-/`innerWidth`-Abfragen. Ausnahmen nur für Raster mit fester Mindestbreite (Baukasten 1100,
   Eigene Werte 1400, Posteingang 1100).
+- **Tabellen als Karten** (`ResponsiveTable`, bis 900 px): Felder, deren Zelle leer ist (`''`/`null`), fallen in der Karte weg;
+  Zeilenstatus (`withRowHighlight` + `highlightField`) erscheint als farbiger Rand links; Eingaben werden nie breiter als die
+  Karte, Auswahllisten/Textfelder bekommen eine volle Zeile. Feste Breiten an Eingaben in Spalten sind daher unbedenklich.
+  `aktionenImTitel` setzt Aktionen (z. B. Papierkorb) rechts in die Titelzeile statt in eine eigene Fußzeile.
 - **Seitentitel** (AppPage) auf dem Handy eine Stufe kleiner und mit Silbentrennung. Bis 600 px steht er über die volle
   Breite, darunter der Untertitel und erst dann die Knöpfe (12.12.2026, `seitentitelAnpassen()` in `web/src/geraet.ts` über
   UI5 `addCustomCSS`) – vorher drückten die Knöpfe, die nie ins „…“-Menü wandern, den Titel auf einen Buchstaben je Zeile zusammen.
