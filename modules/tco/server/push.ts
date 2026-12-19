@@ -46,8 +46,8 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.fundsachen, gruppe: 'Clubhaus', text: 'Fundsachen: neuer Fund, „Gehört mir“, Frist abgelaufen', recht: 'tco.fundsachen:edit' },
   { id: PUSH.ueberwiesen, gruppe: 'Mein Bereich', text: 'Upload „Überweisung an Einreicher“: der Verein hat das Geld überwiesen', recht: 'tco.upload:execute' },
   { id: PUSH.umfrage, gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', recht: 'tco.umfragemein:edit' },
-  // Rundschreiben gehen auch an Benutzer ohne Mitgliedschaft (Rollen, z. B. Hallennutzer) – daher ohne Recht: jeder kann abschalten
-  { id: PUSH.rundschreiben, gruppe: 'Mein Bereich', text: 'Neues Rundschreiben des Vereins (die E-Mail ist unterwegs)' },
+  // Rundschreiben (rundschreiben/versand.ts): an Mitglieder und an Hallennutzer ohne Mitgliedschaft – beide pflegen „Meine Daten“
+  { id: PUSH.rundschreiben, gruppe: 'Mein Bereich', text: 'Neues Rundschreiben des Vereins (die E-Mail ist unterwegs)', recht: 'tco.meinedaten:edit' },
   { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzAbsage, gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', recht: 'tco.platzbuchung:edit' },
