@@ -55,6 +55,8 @@ const entwurfSchema = z.object({
   }),
   /** verlinkte Veranstaltungen aus dem Vereinskalender (Reihenfolge wie in der Mail); fehlt das Feld, bleibt die Auswahl */
   veranstaltungen: z.array(z.number().int().positive()).max(VERANSTALTUNGEN_MAX, `Höchstens ${VERANSTALTUNGEN_MAX} Veranstaltungen je Rundschreiben.`).optional(),
+  /** nach dem Versand zusätzlich Push-Nachricht an die Empfänger mit Portal-Zugang; fehlt das Feld, bleibt die Einstellung */
+  push: z.boolean().optional(),
 });
 
 /** angemeldet und mindestens eine der Berechtigungen */
@@ -76,7 +78,7 @@ async function kopfLesen(db: Db, id: number) {
     select id, betreff, text, html, antwort_an, auswahl, status, hinweis, kopie_von, erstellt_am::text as erstellt_am, erstellt_von,
            geaendert_am::text as geaendert_am, geaendert_von, gesendet_am::text as gesendet_am, gesendet_von, absender,
            fertig_am::text as fertig_am, paperless_id, paperless_am::text as paperless_am, geplant_am::text as geplant_am, geplant_von, termin_aus,
-           veranstaltungen
+           veranstaltungen, push
       from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   return { ...k, id: Number(k.id), auswahl: auswahlAus(k.auswahl), veranstaltungen: idsAus(k.veranstaltungen) } as Record<string, unknown> & { id: number; status: string; betreff: string; text: string; html: string | null; antwort_an: string | null; auswahl: Auswahl; veranstaltungen: number[] };
@@ -153,6 +155,7 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
       await entwurfLesen(tx, id);
       await tx`update tco.rundschreiben set betreff = ${d.betreff}, text = ${d.text}, antwort_an = ${d.antwort_an}, auswahl = ${tx.json(auswahlAus(d.auswahl) as never)},
                       veranstaltungen = ${d.veranstaltungen ? idsAus(d.veranstaltungen) : tx`veranstaltungen`}::int[],
+                      push = ${d.push ?? tx`push`},
                       geaendert_am = now(), geaendert_von = ${benutzer(req)} where id = ${id}`;
     });
     return { ok: true };
