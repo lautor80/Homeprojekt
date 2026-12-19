@@ -29,6 +29,8 @@ type TabellenProps = ComponentProps<typeof AnalyticalTable> & {
 type Props = TabellenProps & {
   /** wie viele führende Spalten auf dem Handy die Überschrift einer Karte bilden (Standard 1) */
   titelSpalten?: number;
+  /** Handy: Aktionen (Spalten ohne Überschrift, z. B. Papierkorb) rechts in der Titelzeile statt in einer eigenen Fußzeile */
+  aktionenImTitel?: boolean;
   /** Zeile hervorheben (z. B. Summenzeile) */
   hervorheben?: (r: Record<string, any>) => boolean;
 };
@@ -72,7 +74,7 @@ function beschriftung(c: AnalyticalTableColumnDefinition): ReactNode {
  * früher fielen sie weg, die Funktion fehlte auf dem Telefon; stehen sie ganz vorn (Auswahl), bleiben sie neben dem Titel.
  * `onRowClick` wirkt auch auf die Karte. Sortieren, Filtern und Gruppieren im Spaltenkopf gibt es in der Kartenansicht nicht.
  */
-export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, noDataText, ansicht, ansichtId, ...rest }: Props) {
+export function ResponsiveTable({ columns, data, titelSpalten = 1, aktionenImTitel, hervorheben, noDataText, ansicht, ansichtId, ...rest }: Props) {
   const klein = useKlein(KARTEN_BIS);
   const [anzahl, setAnzahl] = useState(SEITE);
   const auto = useTabellenAutomatik(columns, rest, ansicht !== false && !klein, ansichtId);
@@ -97,7 +99,10 @@ export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, 
                if ((e.target as HTMLElement).closest?.(BEDIENBAR)) return;
                klick({ detail: { row: { original: r, values: r, index: i } } } as never);
              } : undefined}>
-          <div className="portal-rt__titel">{kopf.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}</div>
+          <div className="portal-rt__titel">
+            {kopf.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}
+            {aktionenImTitel && aktionen.length > 0 && <span className="portal-rt__titel-aktionen">{aktionen.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}</span>}
+          </div>
           <div className="portal-rt__felder">
             {felder.map((x, j) => {
               const w = zelle(x.c, r);
@@ -111,7 +116,7 @@ export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, 
               );
             })}
           </div>
-          {aktionen.length > 0 && <div className="portal-rt__aktionen">{aktionen.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}</div>}
+          {!aktionenImTitel && aktionen.length > 0 && <div className="portal-rt__aktionen">{aktionen.map((x, j) => <span key={j}>{zelle(x.c, r)}</span>)}</div>}
         </div>
       ))}
       {data.length > anzahl && (

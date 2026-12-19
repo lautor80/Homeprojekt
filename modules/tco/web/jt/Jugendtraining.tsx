@@ -284,7 +284,7 @@ function Zeiten({ m, zeiten, ferien, sel, edit, onSetzen, onLoeschen, onNeu }: {
         <ToolbarSpacer />
         {edit && <Button icon="add" design="Transparent" onClick={onNeu}>Neue Position{sel ? ` (${dat(sel)})` : ''}</Button>}
       </Toolbar>
-      <ResponsiveTable minRows={1} columns={columns} data={zeiten} visibleRows={Math.max(zeiten.length, 1)} noDataText="Keine Trainingszeiten im Monat – im Kalender einen Tag wählen oder importieren"
+      <ResponsiveTable minRows={1} columns={columns} data={zeiten} aktionenImTitel visibleRows={Math.max(zeiten.length, 1)} noDataText="Keine Trainingszeiten im Monat – im Kalender einen Tag wählen oder importieren"
                        withRowHighlight highlightField={(r: Record<string, any>) => (r.datum === sel ? 'Information' : r.anzahl ? 'None' : 'Critical')} />
     </>
   );
