@@ -6,6 +6,8 @@ import { AppPage } from '@core/components/AppPage';
 import { ANLAGEN_HINWEIS, AnlagenRahmen, type RahmenAnlage } from '@core/components/AnlagenRahmen';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
+import { useAblageZiel } from '@core/ablage';
+import { AblageZiel } from './AblageZiel';
 import { dateiLesen } from '@core/datei';
 import { fehlerMelden } from '@core/fehler';
 import { CheckField, FormGrid, TextField } from '@core/components/FormFields';
@@ -86,38 +88,71 @@ export function VersorgungSeite() {
   const ka = useLoad(() => api.get<Kostenart[]>(`${M}/kostenarten`).catch(() => [] as Kostenart[]), []);
   const [dialog, setDialog] = useState<{ v: Partial<Vertrag>; dateien?: File[]; erkannt?: Auslesen | null } | null>(null);
   const [detail, setDetail] = useState<number | null>(null);
+  const [detailErkannt, setDetailErkannt] = useState<Auslesen | null>(null);
   const [mitVorkasse, setMitVorkasse] = useState(false);
   const daten = d.data;
   const vertraege = daten?.vertraege ?? [];
+  const neuStart = (zaehler_id: number | null): Partial<Vertrag> => ({ zaehler_id: zaehler_id ?? undefined, status: 'aktiv', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 });
+
+  /**
+   * Dokumente auf Seite oder Zählerkarte: PDF auslesen. Gehört es zum laufenden Vertrag des Zählers (gleicher Anbieter, z. B.
+   * Preisänderung), wird es dort nach Paperless abgelegt und das Detail mit den erkannten Werten geöffnet; sonst öffnet
+   * „Vertrag anlegen“ vorbelegt, die Dateien sind vorgemerkt und gehen mit dem Sichern nach Paperless.
+   */
+  async function dokumenteAblegen(files: File[], zaehlerId: number | null): Promise<string> {
+    const pdf = files.find(istPdf);
+    const r = pdf ? await api.post<Auslesen>(`${V}/auslesen`, { name: pdf.name, data: await dateiLesen(pdf) }) : null;
+    const zid = zaehlerId ?? r?.zaehler_id ?? null;
+    const kurz = (x: string) => x.toLowerCase().split(/\s+/)[0] ?? '';
+    const gleich = r?.laufend && r.erkannt?.anbieter && r.zaehler_id === zid
+      && (kurz(r.laufend.anbieter).includes(kurz(r.erkannt.anbieter)) || kurz(r.erkannt.anbieter).includes(kurz(r.laufend.anbieter)));
+    if (gleich && r?.laufend) {
+      const a = await api.post<{ text: string }>(`${V}/${r.laufend.id}/anlagen`, { dateien: await dateienLesen(files) });
+      await d.reload();
+      setDetailErkannt(r);
+      setDetail(r.laufend.id);
+      return `Zum Vertrag ${r.laufend.anbieter}: ${a.text}`;
+    }
+    setDialog({ v: neuStart(zid), dateien: files, erkannt: r?.erkannt ? r : null });
+    return r?.erkannt ? `${r.text} Neuer Vertrag vorbelegt – bitte prüfen und sichern.` : `${files.length} Datei${files.length === 1 ? '' : 'en'} für einen neuen Vertrag vorgemerkt.`;
+  }
+  // die ganze Seite nimmt Dokumente an (Drag & Drop, Strg+V); offene Dialoge haben ihr eigenes Ziel
+  useAblageZiel(can(EDIT) && !dialog && !detail ? { titel: 'Versorgungsverträge', annehmen: (files) => dokumenteAblegen(files, null) } : null);
 
   return (
     <AppPage title="Versorgungsverträge" subtitle={`${vertraege.filter((v) => v.status !== 'angebot').length} Verträge, ${vertraege.filter((v) => v.status === 'angebot').length} Angebote`}
       actions={<>
         <JahrAuswahl jahr={jahr} onChange={setJahr} />
-        {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ v: { status: 'aktiv', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 } })}>Vertrag anlegen</Button>}
+        {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ v: neuStart(null) })}>Vertrag anlegen</Button>}
       </>}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
       <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
         Je Zähler ein Vertrag. Die Kosten rechnet das Portal aus Verbrauch (Ablesungen) × Arbeitspreis plus Grundpreis, der Bonus wird auf das erste Vertragsjahr verteilt.
         Mit Kostenart gehen sie direkt in Übersicht und Nebenkostenabrechnung und ersetzen dort die Belege dieser Kostenart im Vertragszeitraum.
-        Eine Auftrags- oder Vertragsbestätigung (PDF) einfach in „Vertrag anlegen“ ziehen – erkannte Angaben werden vorbelegt.
+        Dokumente (Auftrags-/Vertragsbestätigung, Preisänderung) einfach auf die Seite oder die Karte des Zählers ziehen oder mit Strg+V einfügen:
+        Sie gehen nach Paperless (Vermietung), erkannte Angaben werden vorbelegt – passend zum laufenden Vertrag landen sie dort, sonst als neuer Vertrag.
       </MessageStrip>
       {daten && !daten.zaehler.length && <Empty>Noch keine Zähler – zuerst unter „Zähler“ anlegen.</Empty>}
       {daten?.zaehler.map((z) => (
         <ZaehlerKarte key={z.id} z={z} jahr={jahr} heuteTag={daten.heute} vertraege={vertraege.filter((v) => v.zaehler_id === z.id)} mitVorkasse={mitVorkasse} setMitVorkasse={setMitVorkasse}
-          onVertrag={(id) => setDetail(id)} onNeu={can(EDIT) ? () => setDialog({ v: { zaehler_id: z.id, status: 'aktiv', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 } }) : null}
+          onVertrag={(id) => { setDetailErkannt(null); setDetail(id); }} onNeu={can(EDIT) ? () => setDialog({ v: neuStart(z.id) }) : null}
+          onDateien={can(EDIT) ? (files) => dokumenteAblegen(files, z.id) : null}
           onAngebot={can(EDIT) ? () => setDialog({ v: { zaehler_id: z.id, status: 'angebot', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 } }) : null} />
       ))}
       {dialog && <VertragDialog start={dialog.v} dateienStart={dialog.dateien} erkanntStart={dialog.erkannt ?? null} alle={vertraege} zaehler={zs.data ?? []} kostenarten={ka.data ?? []}
-        onClose={(neu) => { setDialog(null); if (neu) { d.reload(); if (typeof neu === 'number') setDetail(neu); } }} />}
-      {detail && vertraege.find((v) => v.id === detail) && <DetailDialog v={vertraege.find((v) => v.id === detail)!} jahr={jahr} edit={can(EDIT)} onGeaendert={d.reload}
+        onClose={(neu) => { setDialog(null); if (neu) { d.reload(); if (typeof neu === 'number') { setDetailErkannt(null); setDetail(neu); } } }} />}
+      {detail && vertraege.find((v) => v.id === detail) && <DetailDialog v={vertraege.find((v) => v.id === detail)!} jahr={jahr} edit={can(EDIT)} onGeaendert={d.reload} erkanntStart={detailErkannt}
         onAendern={(v, erkannt) => { setDetail(null); setDialog({ v, erkannt }); }} onClose={() => setDetail(null)} />}
     </AppPage>
   );
 }
 
 // ------------------------------------------------------------------ Karte je Zähler
-function ZaehlerKarte({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkasse, onVertrag, onNeu, onAngebot }: {
+function ZaehlerKarte({ onDateien, ...p }: Parameters<typeof ZaehlerInhalt>[0] & { onDateien: ((files: File[]) => Promise<string>) | null }) {
+  return <AblageZiel titel={`Zähler „${p.z.bezeichnung}“`} annehmen={onDateien}><ZaehlerInhalt {...p} /></AblageZiel>;
+}
+
+function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkasse, onVertrag, onNeu, onAngebot }: {
   z: ZaehlerAuswertung; jahr: number; heuteTag: string; vertraege: Vertrag[]; mitVorkasse: boolean; setMitVorkasse: (b: boolean) => void;
   onVertrag: (id: number) => void; onNeu: (() => void) | null; onAngebot: (() => void) | null;
 }) {
@@ -259,13 +294,14 @@ function VerbrauchMonate({ z, jahr }: { z: ZaehlerAuswertung; jahr: number }) {
 }
 
 // ------------------------------------------------------------------ Detail: Preise, Kosten, Hochrechnung, Anlagen
-function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose }: {
+function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntStart }: {
   v: Vertrag; jahr: number; edit: boolean; onGeaendert: () => void; onAendern: (v: Partial<Vertrag>, erkannt: Auslesen | null) => void; onClose: () => void;
+  erkanntStart?: Auslesen | null;
 }) {
   const letzter = [...v.preise].sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab)).at(-1);
   const [p, setP] = useState({ gueltig_ab: heute(), arbeitspreis: preisText(letzter?.arbeitspreis), grundpreis: zahlDe(letzter?.grundpreis), abschlag: zahlDe(letzter?.abschlag) });
   const [fehler, setFehler] = useState<string | null>(null);
-  const [erkannt, setErkannt] = useState<Auslesen | null>(null);
+  const [erkannt, setErkannt] = useState<Auslesen | null>(erkanntStart?.erkannt?.belege.length ? erkanntStart : null);
   const [loeschen, setLoeschen] = useState(false);
   const h = v.hochrechnung, k = v.kosten;
 

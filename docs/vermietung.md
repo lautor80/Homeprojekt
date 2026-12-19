@@ -77,8 +77,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 - **Ein Vertrag je Zähler**: Überschneidungen liefernder Verträge werden abgelehnt. Beim Anlegen des Nachfolgers kann der
   laufende Vertrag zum Vortag beendet werden (*gekündigt* bzw. *beendet*). Angebote dürfen sich überschneiden.
 - **Kosten** = Verbrauch aus den Ablesungen (Grenzen wie in der Abrechnung, sonst linear) × Arbeitspreis je Preisperiode +
-  Grundpreis (monatsgenau anteilig) − Bonus (auf die ersten 12 Monate verteilt). Fehlt der Verbrauch, zählt nur der Grundpreis
-  (Hinweis in der Abrechnung).
+  Grundpreis (monatsgenau anteilig) − Bonus (auf die ersten 12 Monate verteilt). Ohne eingrenzende Ablesung geschätzt (s. u.);
+  gibt es nicht einmal zwei Ablesungen, zählt nur der Grundpreis (Hinweis in der Abrechnung).
 - **In die Nebenkosten**: Mit Kostenart (vorgeschlagen: die Kostenart, deren Hauptzähler der Zähler ist) wird der Vertrag in
   Übersicht und Nebenkostenabrechnung zur Kostenposition dieser Kostenart. **Belege derselben Kostenart werden im
   Vertragszeitraum ersetzt** (mit Leistungszeitraum anteilig für die nicht abgedeckten Tage, ohne ganz) – Abschläge und
@@ -102,6 +102,15 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   „Versorgungsvertrag {zaehler} – {anbieter} {tarif}“, Korrespondent = Anbieter, Tags „Versorgungsvertrag, {objekt}“); das Portal
   speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich.
 - **Zähler**: Die Zählerkarte zeigt den laufenden Vertrag mit *kündbar bis* und Ampel, Knopf *Verträge*.
+- **Dokumente per Drag & Drop** (auch Strg+V) auf die ganze Seite oder auf die Karte eines Zählers: Ablage im Paperless der
+  Vermietung (dieselbe Anbindung wie Kostenbelege und Nebenkostenabrechnungen). PDFs werden ausgelesen; passt der Anbieter zum
+  laufenden Vertrag des Zählers (z. B. Preisänderung), landet das Dokument dort und das Detail zeigt *Erkannte Werte übernehmen*,
+  sonst öffnet *Vertrag anlegen* vorbelegt mit vorgemerkten Dateien.
+- **Laufende Kosten**: eigener Abschnitt *Versorgungsverträge (monatlich berechnet)* je Vertrag und Monat (Verbrauch, Arbeit,
+  Grundpreis, Bonus, Betrag, Abschlag; *abgelesen* oder *geschätzt*), in den Kennzahlen enthalten. Belege derselben Kostenart
+  sind durchgestrichen bzw. mit dem Anteil markiert, der außerhalb des Vertrags weiter zählt (`GET /api/m/miete/kosten/versorgung`).
+- **Schätzung**: Wo keine Ablesung den Zeitraum eingrenzt (laufender Monat, Jahresende vor der Ablesung), rechnet das Portal den
+  Verbrauch mit dem Tagesdurchschnitt der letzten 12 Monate – in Übersicht, laufenden Kosten und Abrechnung (dort mit Hinweis).
 
 ## Arbeitsvorrat (Startseite, Block „Vermietung“)
 
@@ -138,7 +147,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/versorgung.ts` | Rechenlogik Versorgungsverträge: Kosten, Fristen, letzte 12 Monate, Hochrechnung, Tarifvergleich, Prüfungen, Übernahme in die Nebenkosten |
 | `modules/miete/server/versorgung-erkennung.ts` | Vorbelegung aus Auftrags-/Vertragsbestätigung (Mustererkennung, ohne KI) |
 | `modules/miete/server/versorgung-routes.ts` | Routen `/api/m/miete/versorgung…`, Arbeitsvorrat |
-| `modules/miete/web/Versorgung.tsx` | App *Versorgungsverträge* |
+| `modules/miete/web/Versorgung.tsx`, `AblageZiel.tsx` | App *Versorgungsverträge*; Zählerkarte als Ablageziel |
 | `server/test/miete_versorgung.test.ts`, `miete_versorgung_db.test.ts` | Logik und Erkennung; Durchlauf mit Datenbank (Wechsel, Übernahme in die Abrechnung) |
 | `server/test/miete_abrechnungszeitraum.test.ts` | Abrechnungszeitraum: Prüfregeln, Verbrauch ab Einzugsablesung, erstes Jahr ab Einzug mit Wärmepumpe zu gleichen Teilen |
 

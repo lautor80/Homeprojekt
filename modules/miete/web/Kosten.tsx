@@ -17,10 +17,16 @@ import { jahrAufMonat, jahrAufZeitraum, monate, monatZeitraum, type JahreswertMo
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, summe, Tabelle, zahl, zahlText, ZahlFeld, type Einheit, type Kostenart } from './util';
 import { DIALOG_BREITE } from '@core/geraet';
 import { dateiLesen } from '@core/datei';
+import { useNavigate } from 'react-router-dom';
 
 interface Kosten {
   id: number; kostenart_id: number; kostenart: string; umlagefaehig: boolean; datum: string; von: string | null; bis: string | null; betrag: number;
   lieferant: string | null; belegnr: string | null; einheit_id: number | null; paperless_id: number | null; notiz: string | null;
+}
+/** Kosten der Versorgungsverträge je Monat (berechnet: Verbrauch × Arbeitspreis + Grundpreis − Bonus) */
+interface VertragsMonat {
+  monat: string; von: string; bis: string; verbrauch: number | null; arbeit: number; grund: number; bonus: number; betrag: number; abschlag: number; geschaetzt: boolean;
+  versorgung_id: number; anbieter: string; tarif: string | null; zaehler: string; kostenart_id: number | null; kostenart: string | null; umlagefaehig: boolean;
 }
 interface PlDok { id: number; titel: string; datum: string; korrespondent: string; dateiname: string }
 
@@ -35,6 +41,13 @@ export function LaufendeKosten() {
   const arten = useLoad(() => api.get<Kostenart[]>(`${M}/kostenarten`), []);
   const einheiten = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
   const pl = useLoad(() => api.get<{ eingerichtet: boolean; tag: string }>(`${M}/paperless/status`), []);
+  const vers = useLoad(() => api.get<{ zeilen: VertragsMonat[]; ersetzt: Record<number, { rest: number; text: string }> }>(`${M}/kosten/versorgung?jahr=${jahr}`)
+    .catch(() => ({ zeilen: [] as VertragsMonat[], ersetzt: {} as Record<number, { rest: number; text: string }> })), [jahr]);
+  const navigate = useNavigate();
+  const vz = vers.data?.zeilen ?? [];
+  const ersetzt = vers.data?.ersetzt ?? {};
+  /** was vom Beleg zählt: ganz, anteilig (Rest außerhalb des Vertrags) oder nichts (ersetzt) */
+  const zaehlt = (x: Kosten) => ersetzt[x.id]?.rest ?? x.betrag;
   const [dialog, setDialog] = useState<Partial<Kosten> | null>(null);
   const [loeschen, setLoeschen] = useState<Kosten | null>(null);
   const [eingang, setEingang] = useState(false);
@@ -54,8 +67,9 @@ export function LaufendeKosten() {
       </>}
       header={<Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
-        <HeaderKpi label="Umlagefähig" value={eur(k.filter((x) => x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />
-        <HeaderKpi label="Nicht umlagefähig" value={eur(k.filter((x) => !x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />
+        <HeaderKpi label="Umlagefähig" value={eur(k.filter((x) => x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />
+        <HeaderKpi label="Nicht umlagefähig" value={eur(k.filter((x) => !x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => !x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />
+        {vz.length > 0 && <HeaderKpi label="davon Versorgungsverträge" value={eur(vz.reduce((s, x) => s + x.betrag, 0))} />}
         <HeaderKpi label="Ohne Beleg" value={String(k.filter((x) => !x.paperless_id).length)} state={k.some((x) => !x.paperless_id) ? 'Critical' : 'None'} />
       </Filters>}>
       {liste.error && <MessageStrip design="Negative" hideCloseButton>{liste.error}</MessageStrip>}
@@ -68,13 +82,37 @@ export function LaufendeKosten() {
           { titel: 'Kostenart', wert: (x) => <>{x.kostenart}{!x.umlagefaehig && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>nicht umlagefähig</div>}</> },
           { titel: 'Leistungszeitraum', fest: true, wert: (x) => (x.von ? `${dat(x.von)} – ${dat(x.bis)}` : '') },
           { titel: 'Lieferant', wert: (x) => x.lieferant ?? '' },
-          { titel: 'Betrag', rechts: true, wert: (x) => eur(x.betrag), summe: summe((x) => x.betrag) },
+          { titel: 'Betrag', rechts: true, wert: (x) => (ersetzt[x.id]
+            ? <><span style={{ textDecoration: ersetzt[x.id].rest ? undefined : 'line-through' }}>{eur(x.betrag)}</span>
+              <div className="portal-muted" style={{ fontSize: '0.75rem', whiteSpace: 'normal' }}>{ersetzt[x.id].text}{ersetzt[x.id].rest ? ` – zählt ${eur(ersetzt[x.id].rest)}` : ''}</div></>
+            : eur(x.betrag)), summe: summe((x) => zaehlt(x)) },
           { titel: 'Beleg', wert: (x) => (x.paperless_id
             ? <Link onClick={(e) => { e.stopPropagation(); oeffnen(x.paperless_id!); }}>Paperless {x.paperless_id}</Link>
             : <ObjectStatus state="Critical">fehlt</ObjectStatus>) },
           ...(can(EDIT) ? [{ titel: '', wert: (x: Kosten) => <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={(e) => { e.stopPropagation(); setLoeschen(x); }} /> }] : []),
         ]} />
       </Section>
+      {vz.length > 0 && <Section title="Versorgungsverträge (monatlich berechnet)" count={vz.length} flush
+        actions={<Button design="Transparent" icon="document-text" onClick={() => navigate('/miete/versorgung')}>Verträge</Button>}>
+        <div className="portal-muted" style={{ padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}>
+          Verbrauch aus den Ablesungen × Arbeitspreis + Grundpreis − Bonus (auf das erste Vertragsjahr verteilt). Monate ohne eingrenzende
+          Ablesung sind mit dem Durchschnitt der letzten 12 Monate geschätzt. Mit Kostenart gehen diese Beträge in Übersicht und Abrechnung
+          und ersetzen dort die Belege derselben Kostenart (oben durchgestrichen bzw. anteilig). Ändern unter Vermietung → Versorgungsverträge.
+        </div>
+        <Tabelle<VertragsMonat> schluessel={(x) => `${x.versorgung_id}-${x.monat}`} zeilen={[...vz].sort((a, b) => b.monat.localeCompare(a.monat) || a.zaehler.localeCompare(b.zaehler))}
+          onZeile={() => navigate('/miete/versorgung')} spalten={[
+            { titel: 'Monat', fest: true, wert: (x) => `${x.monat.slice(5, 7)}/${x.monat.slice(0, 4)}`, summe: () => 'Summe' },
+            { titel: 'Kostenart', wert: (x) => x.kostenart ?? <span className="portal-muted">nur Auswertung</span> },
+            { titel: 'Vertrag', wert: (x) => <>{x.anbieter}{x.tarif ? ` · ${x.tarif}` : ''}<div className="portal-muted" style={{ fontSize: '0.75rem' }}>{x.zaehler}</div></> },
+            { titel: 'Verbrauch', rechts: true, wert: (x) => (x.verbrauch == null ? '–' : `${Math.round(x.verbrauch).toLocaleString('de-DE')} kWh`) },
+            { titel: 'Arbeit', rechts: true, wert: (x) => eur(x.arbeit) },
+            { titel: 'Grundpreis', rechts: true, wert: (x) => eur(x.grund) },
+            { titel: 'Bonus', rechts: true, wert: (x) => (x.bonus ? `−${eur(x.bonus)}` : '') },
+            { titel: 'Betrag', rechts: true, wert: (x) => eur(x.betrag), summe: summe((x) => x.betrag) },
+            { titel: 'Abschlag', rechts: true, wert: (x) => (x.abschlag ? eur(x.abschlag) : ''), summe: summe((x) => x.abschlag) },
+            { titel: '', wert: (x) => (x.geschaetzt ? <ObjectStatus state="Information">geschätzt</ObjectStatus> : <ObjectStatus state="Positive">abgelesen</ObjectStatus>) },
+          ]} />
+      </Section>}
       {dialog && <KostenDialog k={dialog} arten={(arten.data ?? []).filter((a) => a.aktiv || a.id === dialog.kostenart_id)} einheiten={einheiten.data ?? []}
         paperless={!!pl.data?.eingerichtet} onClose={(neu) => { setDialog(null); if (neu) liste.reload(); }} />}
       {eingang && <EingangDialog onClose={() => setEingang(false)} onUebernehmen={(d) => { setEingang(false); setDialog({ datum: d.datum || heute(), lieferant: d.korrespondent || null, paperless_id: d.id, notiz: d.titel }); }} />}

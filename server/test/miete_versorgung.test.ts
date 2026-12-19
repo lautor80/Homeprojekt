@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  fristen, hochrechnung, jahresKosten, kostenMitVersorgung, kuendigungsTermin, monatsAnteil, plusMonate, pruefen, ueberschneidung,
+  fristen, hochrechnung, jahresKosten, monatsKosten, kostenMitVersorgung, kuendigungsTermin, monatsAnteil, plusMonate, pruefen, ueberschneidung,
   verbrauchLetzte12, versorgungKosten, type Versorgung,
 } from '../../modules/miete/server/versorgung.js';
 import { vertragErkennen } from '../../modules/miete/server/versorgung-erkennung.js';
@@ -39,11 +39,25 @@ test('Kosten eines Jahres: Verbrauch × Arbeitspreis je Preisperiode, Grundpreis
   assert.equal(k.summe, Math.round((k.arbeit + k.grund - 120) * 100) / 100);
   assert.ok(k.vollstaendig);
   assert.equal(k.teile.length, 2);
-  // Folgejahr ohne Bonus, Verbrauch bis 30.06. abgelesen, danach nicht eingegrenzt → unvollständig
+  // Folgejahr ohne Bonus; das Jahresende ist nicht abgelesen → mit dem Durchschnitt der letzten 12 Monate geschätzt
   const k26 = versorgungKosten(v, ABL, '2026-01-01', '2026-12-31')!;
   assert.equal(k26.bonus, 0);
   assert.equal(k26.vollstaendig, false);
+  assert.equal(k26.geschaetzt, true);
+  assert.equal(Math.round(k26.verbrauch!), 3650);
+  // ohne zwei Ablesungen bleibt der Verbrauch unbekannt (nur Grundpreis)
+  assert.equal(versorgungKosten(v, [ABL[0]], '2025-01-01', '2025-12-31')!.verbrauch, null);
   assert.equal(versorgungKosten(vertrag({ beginn: '2027-01-01' }), ABL, '2025-01-01', '2025-12-31'), null, 'Vertrag außerhalb');
+});
+
+test('Laufende Kosten: je Monat berechnet, abgelesene und geschätzte Monate', () => {
+  const m = monatsKosten(vertrag(), ABL, 2026);
+  assert.equal(m.length, 12);
+  assert.deepEqual([m[0].monat, m[0].geschaetzt, Math.round(m[0].verbrauch!)], ['2026-01-01', false, 310]);
+  assert.equal(m[0].betrag, Math.round((310 * 0.3 + 10) * 100) / 100);
+  assert.equal(m[0].abschlag, 120);
+  assert.deepEqual([m[11].geschaetzt, Math.round(m[11].verbrauch!)], [true, 310], 'Dezember geschätzt');
+  assert.equal(monatsKosten(vertrag({ beginn: '2026-07-15' }), ABL, 2026).length, 6, 'erst ab Vertragsbeginn');
 });
 
 test('Verbrauch der letzten zwölf Monate bis zur letzten Ablesung, sonst hochgerechnet', () => {
