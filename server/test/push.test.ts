@@ -94,7 +94,7 @@ test('Einstellungen: nur angemeldet; Schlüssel bleibt gleich; Arten je nach Rec
   assert.equal(ids(a).at(-1), 'core:HINWEIS');
   assert.ok(a.body.arten.every((x: { an: boolean }) => x.an), 'ohne Abwahl ist alles eingeschaltet');
   // Mitglied: nur die Arten des Vereinskalenders, „Spielpartner finden“ und „Platz buchen“ – nichts aus Verwaltung und Arbeitsvorrat
-  assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE', 'tco:KAL_NACHGERUECKT', 'tco:KAL_FAHRT', 'tco:SPIELPARTNER', 'tco:EINARBEITUNG', 'tco:IDEE_MEIN', 'tco:VERLEIH', 'tco:FUND_MEIN', 'tco:UMFRAGE',
+  assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE', 'tco:KAL_NACHGERUECKT', 'tco:KAL_FAHRT', 'tco:SPIELPARTNER', 'tco:EINARBEITUNG', 'tco:GLUECKWUNSCH', 'tco:IDEE_MEIN', 'tco:VERLEIH', 'tco:FUND_MEIN', 'tco:UMFRAGE',
     'tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE', 'tco:PLATZ_FREI']);
   assert.deepEqual(ids(await leser('GET', '/api/push')), []);
 });
@@ -163,6 +163,7 @@ test('Abwahl je Art: abgeschaltete Arten kommen nicht an; nur eigene, sichtbare 
     { id: 'tco:KAL_FAHRT', gruppe: 'Vereinskalender', text: 'Fahrgemeinschaft: noch keine Mitfahrt, Treffpunkt vor der Abfahrt, Fahrt abgesagt', an: true },
     { id: 'tco:SPIELPARTNER', gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', an: true },
     { id: 'tco:EINARBEITUNG', gruppe: 'Mein Bereich', text: 'Startplan: Erinnerung an offene Schritte (auch für die eigenen Kinder)', an: true },
+    { id: 'tco:GLUECKWUNSCH', gruppe: 'Mein Bereich', text: 'Glückwunsch des Vereins zum Geburtstag oder Vereinsjubiläum', an: true },
     { id: 'tco:IDEE_MEIN', gruppe: 'Mein Bereich', text: 'Ideenbox: Antwort oder neuer Stand meiner Idee', an: true },
     { id: 'tco:VERLEIH', gruppe: 'Mein Bereich', text: 'Ausleihe: Rückgabe überfällig', an: true },
     { id: 'tco:FUND_MEIN', gruppe: 'Mein Bereich', text: 'Fundsachen: mein „Gehört mir“ bestätigt oder abgelehnt', an: true },
@@ -236,4 +237,48 @@ test('Geräte: abmelden, Wechsel des Benutzers am selben Gerät, vom Push-Dienst
   assert.equal((await leser('POST', '/api/push/test')).status, 400);
   assert.deepEqual((await leser('GET', '/api/push')).body.geraete, []);
   antwort = 201;
+});
+
+test('Geburtstag: Glückwunsch des Vereins per Push – ohne E-Mail-Adresse nur Push, zählt als gratuliert; nicht erwünscht = kein Push', async () => {
+  const MIA = '0000000701';
+  const { DB, vereinLesen } = await import('../../modules/tco/server/verein.js');
+  const { heute } = await import('../../modules/tco/server/format.js');
+  const { grussHeute, PER_PUSH } = await import('../../modules/tco/server/jubilaeen/gruss.js');
+  const H = heute();
+  const alter = 40;
+  await sql`update tco.mitglieder set geburtsdatum = ${`${Number(H.slice(0, 4)) - alter}${H.slice(4)}`} where adrnr = ${MIA}`;
+  await sql`update tco.mitglieder set geburtsdatum = '2014-03-03' where adrnr <> ${MIA}`;
+  const wer = { name: 'Testlauf', email: null, unterschrift: 'Der Vorstand' };
+  const v = await vereinLesen();
+
+  // nicht erwünscht: kein Push, kein Eintrag
+  await sql`insert into tco.kein_glueckwunsch (adrnr) values (${MIA})`;
+  post = [];
+  let e = await grussHeute(DB, v, wer, H, 'sandplatz');
+  await ruhe();
+  assert.equal(post.length, 0);
+  assert.deepEqual(e.keinGruss, ['Mia Matchball']);
+  await sql`delete from tco.kein_glueckwunsch where adrnr = ${MIA}`;
+
+  // Push abgewählt: ohne E-Mail-Adresse bleibt es bei „Ohne E-Mail-Adresse“
+  assert.equal((await mia('PUT', '/api/push/arten', { aus: ['tco:GLUECKWUNSCH'] })).status, 200);
+  e = await grussHeute(DB, v, wer, H, 'sandplatz');
+  assert.deepEqual([e.perPush, e.ohneMail], [[], ['Mia Matchball']]);
+  assert.equal(post.length, 0);
+  assert.equal((await mia('PUT', '/api/push/arten', { aus: [] })).status, 200);
+
+  // eingeschaltet: Push an Mias Handy, festgehalten als Glückwunsch „an Push-Nachricht“
+  e = await grussHeute(DB, v, wer, H, 'sandplatz');
+  assert.deepEqual([e.perPush, e.ohneMail, e.gesendet], [['Mia Matchball'], [], []]);
+  assert.match(e.text, /per Push-Nachricht gratuliert: Mia Matchball/);
+  assert.deepEqual(post.map((p) => [p.an, p.inhalt.art, p.inhalt.titel]), [['mia-handy', 'tco:GLUECKWUNSCH', `Alles Gute zum ${alter}. Geburtstag, Mia!`]]);
+  assert.doesNotMatch(post[0].inhalt.text, /E-Mail/);
+  const g = await sql`select an, art, zahl, protokoll from tco.glueckwuensche where adrnr = ${MIA}`;
+  assert.deepEqual(g.map((x) => [x.an, x.art, x.zahl, x.protokoll]), [[PER_PUSH, 'GEBURTSTAG', alter, null]]);
+
+  // zweiter Lauf am selben Tag: nichts doppelt
+  post = [];
+  e = await grussHeute(DB, v, wer, H, 'sandplatz');
+  assert.deepEqual([e.schon, e.perPush], [['Mia Matchball'], []]);
+  assert.equal(post.length, 0);
 });

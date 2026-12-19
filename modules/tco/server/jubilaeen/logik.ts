@@ -51,7 +51,7 @@ export async function cfgLesen(db: Db): Promise<Stufen> {
   return { geburtstage: (c.geburtstage as number[]).map(Number), ab_jaehrlich: c.ab_jaehrlich == null ? null : Number(c.ab_jaehrlich), jubilaeen: (c.jubilaeen as number[]).map(Number) };
 }
 
-/** Job „Geburtstagsglückwünsche per E-Mail“: Unterschrift ({Absender}) und Bild; ohne Unterschrift sendet der Job nichts */
+/** Job „Geburtstagsglückwünsche per E-Mail und Push“: Unterschrift ({Absender}) und Bild; ohne Unterschrift sendet der Job nichts */
 export interface JobCfg { job_absender: string; job_motiv: string }
 export const JOB_VORGABE: JobCfg = { job_absender: '', job_motiv: 'konfetti' };
 

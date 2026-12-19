@@ -6,6 +6,8 @@
  *    (mitglieder/familie.ts), damit Eltern von den Terminen ihrer Kinder erfahren.
  *  - Spielpartner finden: Zusage auf das eigene Gesuch, Annahme/Ablehnung/Absage, Anfrage aus der Spielerliste – an den Benutzer selbst.
  *  - Dokumenten-Upload „Überweisung an Einreicher“: Kassenwart hat überwiesen – an den Einreicher selbst (upload/logik.ts).
+ *  - Geburtstage und Jubiläen: der Glückwunsch des Vereins – an das Mitglied selbst, zusätzlich zur E-Mail bzw. statt ihrer,
+ *    wenn keine E-Mail-Adresse hinterlegt ist (jubilaeen/gruss.ts).
  *  - Platz buchen: Bestätigung, Erinnerung, Absage durch den Verein – an den Buchenden (platz/benachrichtigung.ts).
  *  - Hallenwart (tco.platzbuchung:verwalten): Hallen-Einzelbuchung einer Person ohne Hallenschlüssel – sofort beim Buchen.
  *  - Vorstand, Kassenwart, Administration: neue Mitgliedsanträge und Kündigungen sowie die Hinweise im Arbeitsvorrat
@@ -21,6 +23,7 @@ export const PUSH = {
   umfrage: 'tco:UMFRAGE',
   ideeNeu: 'tco:IDEE_NEU', ideeMein: 'tco:IDEE_MEIN',
   einarbeitung: 'tco:EINARBEITUNG',
+  glueckwunsch: 'tco:GLUECKWUNSCH',
   verleih: 'tco:VERLEIH', verleihVerwalter: 'tco:VERLEIH_UEBERFAELLIG',
   fundsachen: 'tco:FUNDSACHEN', fundMein: 'tco:FUND_MEIN',
   ueberwiesen: 'tco:UEBERWIESEN',
@@ -37,6 +40,7 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   // Platz buchen (platz/benachrichtigung.ts): ob überhaupt Push geht, legt der Verein je Anlass fest – hier schaltet jeder für sich ab
   // Umfragen (umfragen/versand.ts): Einladung und Erinnerung an die Eingeladenen selbst
   { id: PUSH.einarbeitung, gruppe: 'Mein Bereich', text: 'Startplan: Erinnerung an offene Schritte (auch für die eigenen Kinder)', recht: 'tco.meinedaten:edit' },
+  { id: PUSH.glueckwunsch, gruppe: 'Mein Bereich', text: 'Glückwunsch des Vereins zum Geburtstag oder Vereinsjubiläum', recht: 'tco.meinedaten:edit' },
   { id: PUSH.ideeMein, gruppe: 'Mein Bereich', text: 'Ideenbox: Antwort oder neuer Stand meiner Idee', recht: 'tco.ideen:edit' },
   { id: PUSH.verleih, gruppe: 'Mein Bereich', text: 'Ausleihe: Rückgabe überfällig', recht: 'tco.verleih:edit' },
   { id: PUSH.fundMein, gruppe: 'Mein Bereich', text: 'Fundsachen: mein „Gehört mir“ bestätigt oder abgelehnt', recht: 'tco.fundsachen:melden' },
@@ -93,4 +97,14 @@ export async function familienBenutzer(db: Db, adrnrs: string[]): Promise<string
 /** Push an Mitglieder und ihre Familien – wartet nicht und scheitert still */
 export function pushAnMitglieder(db: Db, adrnrs: string[], art: string, n: PushNachricht): void {
   pushStill(async () => pushAnBenutzer(await familienBenutzer(db, adrnrs), art, n));
+}
+
+/** Benutzer genau dieser Personen (ohne Familie), nur solange sie Mitglied sind */
+export async function eigeneBenutzer(db: Db, adrnrs: string[]): Promise<string[]> {
+  if (!adrnrs.length) return [];
+  const rows = await db`
+    select distinct a.benutzer_id
+      from tco.mitglied_benutzer a join tco.mitglieder m on m.adrnr = a.adrnr
+     where a.adrnr = any(${adrnrs}::text[]) and (m.austritt is null or m.austritt >= current_date)`;
+  return rows.map((r) => r.benutzer_id as string);
 }
