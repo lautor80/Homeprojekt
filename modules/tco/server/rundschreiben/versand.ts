@@ -11,6 +11,9 @@
  * wiederholt – lieber eine E-Mail zu wenig (sichtbar im Protokoll) als eine doppelt. Alle noch offenen Zeilen gehen
  * nach einem Neustart von selbst weiter.
  *
+ * Push: Ist am Rundschreiben „push“ gesetzt, bekommen nach dem Abschluss alle erreichten Empfänger mit Portal-Zugang einen
+ * kurzen Hinweis aufs Handy (pushNachVersand) – ergänzend, die E-Mail bleibt der verlässliche Kanal.
+ *
  * Jedes Ergebnis des zentralen Versands, das nicht „gesendet“ lautet (auch eine abgelehnte, als unzustellbar vermerkte
  * Adresse), gilt als „nicht erreicht“ – mit dem gelieferten Grund.
  */
@@ -25,6 +28,9 @@ import { bildIds, bildIdsErsetzen } from '../vorstand/format.js';
 import { rundschreibenHtml, veranstaltungenAnhaengen, type Bild } from './html.js';
 import { idsAus, kartenLesen, type Karte } from './veranstaltungen.js';
 import { htmlEinsetzen } from './eigenes-html.js';
+import { pushAnBenutzer, pushStill } from '../../../../server/src/lib/push.js';
+import { condense } from '../format.js';
+import { PUSH } from '../push.js';
 
 // ---------------------------------------------------------------- Inhalt der Mail
 /**
@@ -167,13 +173,52 @@ async function abschliessen(id: number): Promise<void> {
     update tco.rundschreiben set status = 'FERTIG', hinweis = null, fertig_am = now(), geaendert_am = now()
      where id = ${id} and status = 'VERSAND'
        and not exists (select 1 from tco.rundschreiben_empfaenger e where e.rundschreiben_id = ${id} and e.status in ('OFFEN', 'SENDET'))
-    returning id, paperless_id, gesendet_von`);
-  if (!fertig.length || fertig[0].paperless_id) return;
+    returning id, paperless_id, gesendet_von, push`);
+  if (!fertig.length) return;
+  if (fertig[0].push) pushStill(() => pushNachVersand(id));
+  if (fertig[0].paperless_id) return;
   try {
     if (!plAktiv(await vereinLesen())) return;
     const { rundschreibenAblegen } = await import('./pdf.js');
     await rundschreibenAblegen(id, (fertig[0].gesendet_von as string | null) ?? 'system');
   } catch { /* Ablage lässt sich in der App nachholen („In Paperless ablegen“) */ }
+}
+
+/**
+ * Benutzer, die ein abgeschlossenes Rundschreiben per E-Mail erreicht hat: Benutzer der erreichten Mitglieder, bei
+ * Minderjährigen auch die des Zahlers (die E-Mail ging an die Eltern), und die per Rolle gewählten Benutzer. Aktive
+ * Benutzer, jeder nur einmal.
+ */
+export async function pushEmpfaenger(db: Db, id: number): Promise<string[]> {
+  const rows = await db`
+    with erreicht as (
+      select unnest(adrnrs) as adrnr, null::uuid as benutzer from tco.rundschreiben_empfaenger where rundschreiben_id = ${id} and status = 'GESENDET'
+      union all
+      select null, unnest(benutzer_ids) from tco.rundschreiben_empfaenger where rundschreiben_id = ${id} and status = 'GESENDET'
+    ), personen as (
+      select e.adrnr from erreicht e where e.adrnr is not null
+      union
+      select m.adrnrkih from erreicht e join tco.mitglieder m on m.adrnr = e.adrnr
+       where m.geburtsdatum > current_date - interval '18 years' and ltrim(trim(coalesce(m.adrnrkih, '')), '0') <> '' and m.adrnrkih <> m.adrnr
+    )
+    select distinct u.id::text as id from core.users u
+     where u.active and (u.id in (select mb.benutzer_id from tco.mitglied_benutzer mb join personen p on p.adrnr = mb.adrnr)
+                         or u.id in (select benutzer from erreicht where benutzer is not null))`;
+  return rows.map((r) => r.id as string);
+}
+
+/** kurzer Hinweis aufs Handy nach dem Versand: Betreff ohne Platzhalter; mit verlinkter Veranstaltung öffnet das Antippen sie im Kalender */
+export async function pushNachVersand(id: number): Promise<number> {
+  const [rs] = await DB`select betreff, veranstaltungen from tco.rundschreiben where id = ${id}`;
+  if (!rs) return 0;
+  const v = await vereinLesen();
+  const betreff = condense(einsetzen(rs.betreff as string, { anrede: '', vorname: '', nachname: '' }, v.name).replace(/^[\s,–-]+|[\s,–-]+$/g, ''));
+  const erste = idsAus(rs.veranstaltungen)[0];
+  return pushAnBenutzer(await pushEmpfaenger(DB, id), PUSH.rundschreiben, {
+    titel: `Rundschreiben: ${betreff || v.name}`,
+    text: `Neue Information vom ${v.name} – die E-Mail ist in deinem Postfach.`,
+    pfad: erste ? `/tco/kalender?veranstaltung=${erste}` : '/',
+  });
 }
 
 /**
@@ -228,16 +273,16 @@ async function naechsterTerminSetzen(tx: Db, id: number): Promise<void> {
 
 /**
  * Rundschreiben als Entwurf kopieren: Betreff, Text bzw. eigenes HTML, Antwortadresse, Empfängerauswahl, verlinkte
- * Veranstaltungen und Anhänge.
+ * Veranstaltungen, Push-Schalter und Anhänge.
  * Bilder im Text verweisen danach auf die kopierten Anhänge (neue Id, neuer Schlüssel).
  * `terminAus`: Kopie für einen Sendetermin dieses Entwurfs (sonst eine von Hand angelegte Vorlage, kopie_von).
  */
 export async function rundschreibenKopieren(tx: Db, id: number, wer: string, o: { terminAus?: boolean } = {}): Promise<number> {
-  const [k] = await tx`select betreff, text, html, antwort_an, auswahl, veranstaltungen from tco.rundschreiben where id = ${id}`;
+  const [k] = await tx`select betreff, text, html, antwort_an, auswahl, veranstaltungen, push from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
-  const [r] = await tx`insert into tco.rundschreiben (betreff, text, html, antwort_an, auswahl, veranstaltungen, kopie_von, termin_aus, erstellt_von, geaendert_von)
+  const [r] = await tx`insert into tco.rundschreiben (betreff, text, html, antwort_an, auswahl, veranstaltungen, push, kopie_von, termin_aus, erstellt_von, geaendert_von)
                        values (${k.betreff as string}, ${k.text as string}, ${(k.html as string | null) ?? null}, ${(k.antwort_an as string | null) ?? null},
-                               ${tx.json(auswahlAus(k.auswahl) as never)}, ${idsAus(k.veranstaltungen)}::int[], ${o.terminAus ? null : id}, ${o.terminAus ? id : null}, ${wer}, ${wer}) returning id`;
+                               ${tx.json(auswahlAus(k.auswahl) as never)}, ${idsAus(k.veranstaltungen)}::int[], ${k.push !== false}, ${o.terminAus ? null : id}, ${o.terminAus ? id : null}, ${wer}, ${wer}) returning id`;
   const neueIds = new Map<number, number>();
   for (const a of await tx`select id from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`) {
     const [n] = await tx`insert into tco.rundschreiben_anhaenge (rundschreiben_id, dateiname, mime, groesse, inhalt)

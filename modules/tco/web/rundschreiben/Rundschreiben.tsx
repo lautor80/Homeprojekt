@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Button, DateTimePicker, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, ObjectStatus, Option, ProgressIndicator,
+  Button, CheckBox, DateTimePicker, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, ObjectStatus, Option, ProgressIndicator,
   Select, Text,
 } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -54,6 +54,8 @@ interface Kopf {
   termin_aus?: number | null;
   /** verlinkte Veranstaltungen aus dem Vereinskalender (Ids in Mail-Reihenfolge) und ihre Angaben */
   veranstaltungen?: number[]; veranstaltung_karten?: Karte[];
+  /** nach dem Versand zusätzlich Push-Nachricht an die Empfänger mit Portal-Zugang */
+  push?: boolean;
 }
 interface Termin { id: number; zeitpunkt: string; geplant_von: string | null }
 interface Werte extends AuswahlWerte {
@@ -180,7 +182,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
     if (!k) return false;
     if (!edit || !geaendert) return true;
     try {
-      await api.put(`${RS}/${id}`, { betreff: k.betreff, text: k.text, antwort_an: k.antwort_an, auswahl: k.auswahl, veranstaltungen: k.veranstaltungen ?? [] });
+      await api.put(`${RS}/${id}`, { betreff: k.betreff, text: k.text, antwort_an: k.antwort_an, auswahl: k.auswahl, veranstaltungen: k.veranstaltungen ?? [], push: k.push !== false });
       setGeaendert(false);
       onGeaendert();
       if (!still) toast('Entwurf gesichert');
@@ -308,8 +310,10 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
 
       <Section title="1. Empfänger wählen">
         <EmpfaengerAuswahl auswahl={k.auswahl} werte={w} edit={edit} onChange={wahl} />
+        <CheckBox wrappingType="Normal" disabled={!edit} checked={k.push !== false} onChange={(e) => setze({ push: e.target.checked })}
+                  text="Zusätzlich als Push-Nachricht aufs Handy – nach dem Versand an alle erreichten Empfänger mit Portal-Zugang (bei Kindern auch an die Eltern); jeder kann das unter „Benachrichtigungen“ abschalten" />
         <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
-          Empfänger sind aktive Mitglieder – Ausgetretene und Schnupper-Kontakte nie. Bei Minderjährigen geht die E-Mail an die Eltern
+          Empfänger sind aktive Mitglieder wie in der Mitgliederliste – Gekündigte (auch vor dem Austrittstag), Ausgetretene und Schnupper-Kontakte nie. Bei Minderjährigen geht die E-Mail an die Eltern
           (Zahler bzw. Kontoinhaber). Über Rollen kommen aktive Benutzer dazu, z. B. externe Hallennutzer: Ist ein Benutzer einem Mitglied
           zugeordnet, zählt er als Mitglied, sonst gilt die Adresse aus seinem Kundenstamm bzw. Benutzerkonto; gesperrte Benutzer nie.
           Rollen sind für Informationen zum Hallen- und Vereinsbetrieb gedacht, nicht für Werbung. Teilen sich mehrere Personen eine Adresse, kommt dort nur eine E-Mail an.
@@ -571,6 +575,7 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
           <Attribute label="Ohne E-Mail-Adresse">{z.ohne_mail ? <ObjectStatus state="Critical">{z.ohne_mail}</ObjectStatus> : '0'}</Attribute>
           <Attribute label="Absender">{k.absender ?? 'Absender der Anwendung'}</Attribute>
           <Attribute label="Antworten an">{k.antwort_an ?? k.absender ?? ''}</Attribute>
+          <Attribute label="Push-Nachricht">{k.push === false ? 'nein' : 'ja'}</Attribute>
           <Attribute label="Paperless">{k.paperless_id ? `DOKID ${String(k.paperless_id).padStart(6, '0')}` : ''}</Attribute>
         </Attributes>
       </ObjectHeader>

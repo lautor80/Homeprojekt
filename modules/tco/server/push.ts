@@ -8,6 +8,8 @@
  *  - Dokumenten-Upload „Überweisung an Einreicher“: Kassenwart hat überwiesen – an den Einreicher selbst (upload/logik.ts).
  *  - Platz buchen: Bestätigung, Erinnerung, Absage durch den Verein – an den Buchenden (platz/benachrichtigung.ts).
  *  - Hallenwart (tco.platzbuchung:verwalten): Hallen-Einzelbuchung einer Person ohne Hallenschlüssel – sofort beim Buchen.
+ *  - Rundschreiben (rundschreiben/versand.ts): nach dem Versand ein kurzer Hinweis an die erreichten Empfänger mit Portal-Zugang
+ *    (bei Kindern auch an den Zahler), sofern am Rundschreiben „auch als Push“ gesetzt ist.
  *  - Vorstand, Kassenwart, Administration: neue Mitgliedsanträge und Kündigungen sowie die Hinweise im Arbeitsvorrat
  *    (hinweise.ts) – Art „tco:<Quelle des Hinweises>“.
  */
@@ -19,6 +21,7 @@ export const PUSH = {
   spielpartner: 'tco:SPIELPARTNER', aufsperren: 'tco:HALLE_AUFSPERREN',
   umlauf: 'tco:VS_UMLAUF',
   umfrage: 'tco:UMFRAGE',
+  rundschreiben: 'tco:RUNDSCHREIBEN',
   ideeNeu: 'tco:IDEE_NEU', ideeMein: 'tco:IDEE_MEIN',
   einarbeitung: 'tco:EINARBEITUNG',
   verleih: 'tco:VERLEIH', verleihVerwalter: 'tco:VERLEIH_UEBERFAELLIG',
@@ -43,6 +46,8 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.fundsachen, gruppe: 'Clubhaus', text: 'Fundsachen: neuer Fund, „Gehört mir“, Frist abgelaufen', recht: 'tco.fundsachen:edit' },
   { id: PUSH.ueberwiesen, gruppe: 'Mein Bereich', text: 'Upload „Überweisung an Einreicher“: der Verein hat das Geld überwiesen', recht: 'tco.upload:execute' },
   { id: PUSH.umfrage, gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', recht: 'tco.umfragemein:edit' },
+  // Rundschreiben gehen auch an Benutzer ohne Mitgliedschaft (Rollen, z. B. Hallennutzer) – daher ohne Recht: jeder kann abschalten
+  { id: PUSH.rundschreiben, gruppe: 'Mein Bereich', text: 'Neues Rundschreiben des Vereins (die E-Mail ist unterwegs)' },
   { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzAbsage, gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', recht: 'tco.platzbuchung:edit' },
