@@ -283,3 +283,36 @@ test('Geburtstag: Glückwunsch des Vereins per Push – ohne E-Mail-Adresse nur 
   assert.deepEqual([e.schon, e.perPush], [['Mia Matchball'], []]);
   assert.equal(post.length, 0);
 });
+
+test('Geburtstag von Hand „Nur Push“: Vorbelegung, eigener Text, Liste zeigt Push-Empfang, ohne Empfang abgelehnt', async () => {
+  const MIA = '0000000701', JB = '/api/m/tco/jubilaeen';
+  const { heute } = await import('../../modules/tco/server/format.js');
+  const H = heute();
+  const alter = 40;
+  await sql`delete from tco.glueckwuensche where adrnr = ${MIA}`;
+  let r = await admin('GET', `${JB}/gruss?adrnr=${MIA}&art=GEBURTSTAG&zahl=${alter}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.push, true);
+  assert.equal(r.body.pushTitel, `Alles Gute zum ${alter}. Geburtstag, Mia!`);
+  r = await admin('GET', `${JB}?jahr=${H.slice(0, 4)}`);
+  assert.equal(r.body.alle.find((z: { adrnr: string }) => z.adrnr === MIA)?.push, true);
+
+  post = [];
+  r = await admin('POST', `${JB}/gruss/push`, { adrnr: MIA, art: 'GEBURTSTAG', zahl: alter, titel: 'Happy Birthday, Mia!', text: 'Feier schön – dein Vorstand' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /per Push-Nachricht gesendet/);
+  assert.deepEqual(post.map((p) => [p.an, p.inhalt.art, p.inhalt.titel, p.inhalt.text]), [['mia-handy', 'tco:GLUECKWUNSCH', 'Happy Birthday, Mia!', 'Feier schön – dein Vorstand']]);
+  const g = await sql`select an, betreff, gesendet_von from tco.glueckwuensche where adrnr = ${MIA}`;
+  assert.deepEqual(g.map((x) => [x.an, x.betreff]), [['Push-Nachricht', 'Happy Birthday, Mia!']]);
+
+  // ohne Überschrift nicht; abgewählt: kein Empfang, Liste und Dialog zeigen es, Senden wird abgelehnt
+  assert.equal((await admin('POST', `${JB}/gruss/push`, { adrnr: MIA, art: 'GEBURTSTAG', zahl: alter, titel: ' ', text: '' })).status, 400);
+  assert.equal((await mia('PUT', '/api/push/arten', { aus: ['tco:GLUECKWUNSCH'] })).status, 200);
+  assert.equal((await admin('GET', `${JB}/gruss?adrnr=${MIA}&art=GEBURTSTAG&zahl=${alter}`)).body.push, false);
+  r = await admin('POST', `${JB}/gruss/push`, { adrnr: MIA, art: 'GEBURTSTAG', zahl: alter, titel: 'Noch einmal', text: '' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /kann keine Push-Nachricht empfangen/);
+  assert.equal((await mia('PUT', '/api/push/arten', { aus: [] })).status, 200);
+  // Mitglied ohne Gratulieren-Recht darf nicht
+  assert.equal((await mia('POST', `${JB}/gruss/push`, { adrnr: MIA, art: 'GEBURTSTAG', zahl: alter, titel: 'x', text: '' })).status, 403);
+});

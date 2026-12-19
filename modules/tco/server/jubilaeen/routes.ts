@@ -4,7 +4,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { heute } from '../format.js';
 import { asset, DB, vereinLesen } from '../verein.js';
-import { grussHeute, grussSenden, grussVorbereiten } from './gruss.js';
+import { grussHeute, grussPushMoeglich, grussPushSenden, grussPushText, grussSenden, grussVorbereiten } from './gruss.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { MOTIVE } from './grusskarte.js';
 import { cfgLesen, cfgSichern, jobCfgLesen, ehrungAendern, ehrungAnlegen, gruesseLesen, grussWunschSetzen, ehrungLoeschen, LISTEN, listeCsv, listeWaehlen, mitgliederAuswahl, uebersicht } from './logik.js';
@@ -128,7 +128,29 @@ export async function jubilaeenRoutes(app: FastifyInstance) {
     const g = (await gruesseLesen(DB)).get(`${q.adrnr}|${q.art}|${q.zahl}`) ?? null;
     const [e] = await DB`select id from tco.ehrungen where adrnr = ${q.adrnr} and art = ${q.art} and zahl = ${q.zahl}`;
     // portal: ohne Portal-Adresse gehen keine Bilder mit (der Mailclient braucht eine öffentliche Adresse)
-    return { ...a, gruss: g, motive: MOTIVE, ich: req.user?.email ?? null, verein: v.name, portal: await portalUrl(), ehrungMoeglich: can(req, P_JUB.edit) && a.rund && !e };
+    // push: kann den Glückwunsch per Push empfangen; pushTitel/pushText: Vorbelegung für „Nur Push“
+    const p = grussPushText(v.name, a.art, a.zahl, a.vorname, false);
+    return { ...a, gruss: g, motive: MOTIVE, ich: req.user?.email ?? null, verein: v.name, portal: await portalUrl(), ehrungMoeglich: can(req, P_JUB.edit) && a.rund && !e,
+      push: await grussPushMoeglich(DB, q.adrnr), pushTitel: p.titel, pushText: p.text };
+  });
+
+  /** von Hand nur per Push gratulieren; auf Wunsch zugleich die Ehrung festhalten */
+  app.post('/jubilaeen/gruss/push', gratulieren, async (req) => {
+    const b = z.object({
+      adrnr: z.string().trim().min(1).max(20), art: grussArt, zahl: stufe, titel: z.string().max(120), text: z.string().max(300).default(''), ehrung: z.boolean().default(false),
+    }).parse(req.body);
+    if (b.ehrung && !can(req, P_JUB.edit)) throw new BusinessError('Ehrungen festhalten dürfen nur Benutzer mit dem Recht „Ehrungen pflegen“.', 403);
+    const h = heute();
+    const r = await grussPushSenden(DB, await vereinLesen(), b, absender(req), h);
+    let text = r.text;
+    if (b.ehrung) {
+      const [da] = await DB`select id from tco.ehrungen where adrnr = ${b.adrnr} and art = ${b.art} and zahl = ${b.zahl}`;
+      if (!da) {
+        const e = await change(req, (tx) => ehrungAnlegen(tx, { adrnr: b.adrnr, art: b.art, zahl: b.zahl, anlass: '', geehrt_am: h, geehrt_von: wer(req), notiz: 'Glückwunsch per Push-Nachricht' }, wer(req), h, true), { action: 'EHRUNG' });
+        text = `${text} ${e.text}`;
+      }
+    }
+    return { text };
   });
 
   /** senden (bzw. Testmail an sich selbst); auf Wunsch zugleich die Ehrung festhalten (Recht „Ehrungen pflegen“) */

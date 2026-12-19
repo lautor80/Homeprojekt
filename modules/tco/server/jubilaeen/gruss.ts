@@ -4,7 +4,7 @@ import { portalUrl } from '../../../../server/src/kennwort.js';
 import { condense } from '../format.js';
 import { kontaktLesen, mailSenden } from '../kommunikation.js';
 import { mailtextVorlage } from '../mailtexte.js';
-import { eigeneBenutzer, PUSH } from '../push.js';
+import { eigeneBenutzer, PUSH, pushErreichbar } from '../push.js';
 import { pushAnBenutzer } from '../../../../server/src/lib/push.js';
 import type { Db, Verein } from '../verein.js';
 import { anredeText, einsetzen, grussHtml, motivGueltig, seitSatz, VORLAGE_SCHLUESSEL, vorlageArt, type GrussArt, type VorlageArt } from './grusskarte.js';
@@ -76,13 +76,17 @@ export function grussPushText(verein: string, art: GrussArt, zahl: number, vorna
 }
 
 /** Glückwunsch als Push an die eigenen Portalzugänge des Mitglieds (nicht an die Familie) – Ergebnis: angenommene Nachrichten, scheitert nie */
-export async function grussPush(db: Db, v: Verein, a: { adrnr: string; art: GrussArt; zahl: number; vorname: string }, mitMail: boolean): Promise<number> {
+export async function grussPush(db: Db, v: Verein, a: { adrnr: string; art: GrussArt; zahl: number; vorname: string }, mitMail: boolean,
+  eigen?: { titel: string; text: string }): Promise<number> {
   try {
     const benutzer = await eigeneBenutzer(db, [a.adrnr]);
     if (!benutzer.length) return 0;
-    return await pushAnBenutzer(benutzer, PUSH.glueckwunsch, { ...grussPushText(v.name, a.art, a.zahl, a.vorname, mitMail), pfad: '/' });
+    return await pushAnBenutzer(benutzer, PUSH.glueckwunsch, { ...(eigen ?? grussPushText(v.name, a.art, a.zahl, a.vorname, mitMail)), pfad: '/' });
   } catch { return 0; }
 }
+
+/** kann das Mitglied den Push-Glückwunsch empfangen (Zugang mit Gerät, Art nicht abgewählt)? */
+export const grussPushMoeglich = async (db: Db, adrnr: string): Promise<boolean> => (await pushErreichbar(db, PUSH.glueckwunsch, [adrnr])).has(adrnr);
 
 export interface GrussEingabe { adrnr: string; art: GrussArt; zahl: number; an: string; betreff: string; text: string; motiv: string; test: boolean }
 
@@ -138,10 +142,10 @@ export async function grussSenden(db: Db, v: Verein, b: GrussEingabe, wer: Absen
 }
 
 /** Glückwunsch ohne E-Mail-Adresse: nur per Push; kam die Nachricht beim Push-Dienst an, wird er wie ein Glückwunsch festgehalten */
-export async function grussNurPush(db: Db, v: Verein, a: GrussAnlass, wer: Absender): Promise<boolean> {
-  const n = await grussPush(db, v, a, false);
+export async function grussNurPush(db: Db, v: Verein, a: GrussAnlass, wer: Absender, eigen?: { titel: string; text: string }): Promise<boolean> {
+  const t = eigen ?? grussPushText(v.name, a.art, a.zahl, a.vorname, false);
+  const n = await grussPush(db, v, a, false, t);
   if (!n) return false;
-  const t = grussPushText(v.name, a.art, a.zahl, a.vorname, false);
   await db`insert into tco.glueckwuensche (adrnr, art, zahl, jahr, an, betreff, motiv, gesendet_von, protokoll)
            values (${a.adrnr}, ${a.art}, ${a.zahl}, ${Number(a.datum.slice(0, 4))}, ${PER_PUSH}, ${t.titel}, '', ${wer.name}, null)`;
   return true;
@@ -214,4 +218,21 @@ export async function grussHeute(db: Db, v: Verein, wer: Absender, heute: string
     e.fehler.length ? `Nicht gesendet: ${e.fehler.join('; ')}` : '',
   ].filter(Boolean).join(' ');
   return e;
+}
+
+export interface PushEingabe { adrnr: string; art: GrussArt; zahl: number; titel: string; text: string }
+
+/** von Hand nur per Push gratulieren (Dialog „Gratulieren“, Versandart „Nur Push“) – wirft, wenn die Nachricht nicht ankam */
+export async function grussPushSenden(db: Db, v: Verein, b: PushEingabe, wer: Absender, heute: string): Promise<{ text: string; name: string }> {
+  const titel = b.titel.trim(), text = b.text.trim();
+  if (!titel) throw new BusinessError('Bitte eine Überschrift angeben.');
+  const a = await grussVorbereiten(db, v, b.adrnr, b.art, b.zahl, unterschrift(wer), heute);
+  if (a.keinGruss) throw new BusinessError(`${a.name} möchte keinen Geburtstagsglückwunsch. Wenn sich das geändert hat, in der Liste „Glückwunsch erwünscht“ wieder einschalten.`);
+  if (!await grussPushMoeglich(db, b.adrnr)) {
+    throw new BusinessError(`${a.name} kann keine Push-Nachricht empfangen: kein Portalzugang mit eingeschalteten Benachrichtigungen, oder der Glückwunsch ist dort abgeschaltet.`);
+  }
+  if (!await grussNurPush(db, v, a, wer, { titel, text })) {
+    throw new BusinessError(`Die Push-Nachricht an ${a.name} kam beim Push-Dienst nicht an. Bitte später noch einmal versuchen oder per E-Mail gratulieren.`, 502);
+  }
+  return { name: a.name, text: `Glückwunsch an ${a.name} per Push-Nachricht gesendet.` };
 }
