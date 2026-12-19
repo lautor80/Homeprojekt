@@ -266,7 +266,7 @@ flowchart LR
 | instandhaltung | 40 |
 | inventar | 10 |
 | jt | 31 |
-| jubilaeen | 14 |
+| jubilaeen | 15 |
 | kalender | 46 |
 | kassenpruefung | 21 |
 | konten | 5 |
