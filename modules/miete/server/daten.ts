@@ -4,6 +4,7 @@ import {
   type Abrechnung, type Einheit, type Kosten, type Kostenart, type Verteilung, type Vertrag, type Zaehler, type Zeitraum,
 } from './logik.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
+import { kostenMitVersorgung, type Versorgung } from './versorgung.js';
 
 /** Lesezugriffe der Vermietung – Zahlen als number, Datum als JJJJ-MM-TT */
 
@@ -50,10 +51,36 @@ export async function kostenLesen(von: string, bis: string): Promise<(Kosten & R
      order by k.datum desc, k.id desc`) as any;
 }
 
+export interface VersorgungZeile extends Versorgung {
+  vertragsnummer: string | null; kundennummer: string | null; marktlokation: string | null; notiz: string | null;
+  zaehler: string; zaehlernummer: string | null; kostenart: string | null;
+}
+
+/** Versorgungsverträge mit Preisen (Strom, Wärmepumpe) – je Zähler ein liefernder Vertrag zur Zeit */
+export async function versorgungLesen(): Promise<VersorgungZeile[]> {
+  const vs = (await sql`select v.id, v.zaehler_id, z.bezeichnung as zaehler, z.nummer as zaehlernummer, v.kostenart_id, k.bezeichnung as kostenart,
+                               v.status, v.anbieter, v.tarif, v.vertragsnummer, v.kundennummer, v.marktlokation,
+                               v.beginn::text as beginn, v.ende::text as ende, v.mindestlaufzeit_monate, v.frist_wert, v.frist_einheit,
+                               v.verlaengerung_monate, v.preisgarantie_bis::text as preisgarantie_bis, v.bonus::float8 as bonus, v.vorkasse, v.notiz
+                          from miete.versorgung v join miete.zaehler z on z.id = v.zaehler_id left join miete.kostenarten k on k.id = v.kostenart_id
+                         order by z.bezeichnung, v.beginn desc`) as any as VersorgungZeile[];
+  const ps = await sql`select id, versorgung_id, gueltig_ab::text as gueltig_ab, arbeitspreis::float8 as arbeitspreis, grundpreis::float8 as grundpreis,
+                              abschlag::float8 as abschlag from miete.versorgung_preise order by gueltig_ab`;
+  for (const v of vs) v.preise = ps.filter((p) => p.versorgung_id === v.id) as any;
+  return vs;
+}
+
+/** Kosten eines Zeitraums samt der aus den Versorgungsverträgen berechneten (ersetzen Belege derselben Kostenart) */
+export function kostenMitVertraegen(kosten: Kosten[], versorgung: Versorgung[], zaehler: Zaehler[], von: string, bis: string) {
+  return kostenMitVersorgung(kosten, versorgung, zaehler, von, bis);
+}
+
 /** Verteilung aller Kosten eines Zeitraums auf Einheiten und Mieter */
 export async function verteilungFuer(von: string, bis: string): Promise<Verteilung> {
-  const [einheiten, vertraege, kostenarten, kosten, zaehler] = await Promise.all([einheitenLesen(), vertraegeLesen(), kostenartenLesen(), kostenLesen(von, bis), zaehlerLesen()]);
-  return verteilen({ von, bis, einheiten, vertraege, kostenarten, kosten, zaehler });
+  const [einheiten, vertraege, kostenarten, belege, zaehler, versorgung] = await Promise.all([einheitenLesen(), vertraegeLesen(), kostenartenLesen(), kostenLesen(von, bis), zaehlerLesen(), versorgungLesen()]);
+  const { kosten, hinweise } = kostenMitVertraegen(belege, versorgung, zaehler, von, bis);
+  const v = verteilen({ von, bis, einheiten, vertraege, kostenarten, kosten, zaehler });
+  return hinweise.length ? { ...v, hinweise: [...hinweise, ...v.hinweise] } : v;
 }
 
 /** geleistete Nebenkosten-Abschläge je Mietverhältnis (Leistungsmonat im Zeitraum) */
@@ -95,12 +122,14 @@ export async function abrechnungJahr(jahr: number): Promise<{ zeitraum: Zeitraum
 /** Monatsübersicht: Soll/Ist je Monat, Kosten (zeitanteilig) und der auf die Mieter entfallende Teil */
 export async function uebersicht(jahr: number) {
   const von = `${jahr}-01-01`, bis = `${jahr}-12-31`;
-  const [vertraege, einheiten, kostenarten, kosten, zaehler] = await Promise.all([vertraegeLesen(), einheitenLesen(), kostenartenLesen(), kostenLesen(von, bis), zaehlerLesen()]);
+  const [vertraege, einheiten, kostenarten, belege, zaehler, versorgung] = await Promise.all([vertraegeLesen(), einheitenLesen(), kostenartenLesen(), kostenLesen(von, bis), zaehlerLesen(), versorgungLesen()]);
   const ist = await sql`select vertrag_id, monat::text as monat, sum(anteil_miete)::float8 as miete, sum(anteil_nk)::float8 as nk, sum(betrag)::float8 as betrag
                           from miete.zahlungen where monat between ${von} and ${bis} group by vertrag_id, monat`;
   const heute = tagHeute();
   const monate = monateDesJahres(jahr).map((m) => {
     const mBis = monatsLetzter(m);
+    // Versorgungsverträge je Monat: Verbrauch des Monats × Preis (Belege derselben Kostenart werden ersetzt)
+    const { kosten } = kostenMitVertraegen(belege, versorgung, zaehler, m, mBis);
     const v = verteilen({ von: m, bis: mBis, einheiten, vertraege, kostenarten, kosten, zaehler });
     const soll = vertraege.map((x) => sollMonat(x, m));
     const im = ist.filter((x) => x.monat === m);

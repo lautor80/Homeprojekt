@@ -35,6 +35,19 @@ export const K = {
     ],
     standard: { titel: 'Nebenkostenabrechnung {jahr} – {mieter} ({einheit})', korrespondent: '{mieter}', datum: '{heute}', tags: 'Nebenkostenabrechnung, {objekt}' },
   },
+  vertrag: {
+    id: 'versorgung.vertrag', text: 'Versorgungsvertrag (Strom, Wärmepumpe)',
+    beschreibung: 'Vertrags- und Auftragsbestätigungen, Preisänderungen und Kündigungen, die in „Versorgungsverträge“ zu einem Vertrag abgelegt werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
+    platzhalter: [
+      { name: 'anbieter', text: 'Anbieter (Korrespondent)', beispiel: 'EnBW' },
+      { name: 'tarif', text: 'Tarif', beispiel: 'EnBW Strom Wärmepumpe M' },
+      { name: 'zaehler', text: 'Zähler', beispiel: 'Wärmepumpe' },
+      { name: 'beginn', text: 'Vertragsbeginn', beispiel: '2027-02-01' },
+      { name: 'objekt', text: 'Haus', beispiel: 'Mein Haus' },
+      PH.datei, PH.heute, PH.benutzer, PH_DOKID,
+    ],
+    standard: { titel: 'Versorgungsvertrag {zaehler} – {anbieter} {tarif}', korrespondent: '{anbieter}', datum: '{heute}', tags: 'Versorgungsvertrag, {objekt}' },
+  },
 } satisfies Record<string, KontextDef>;
 
 export const MIETE_KONTEXTE: KontextDef[] = Object.values(K);

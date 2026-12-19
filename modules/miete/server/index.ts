@@ -17,6 +17,7 @@ import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat,
 import { K, MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
 import { abrechnungHtml, aufteilungHtml, type AbrechnungDruck, type AufteilungDruck } from './pdf.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
+import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js';
 
 /**
  * Vermietung: Mieteinnahmen je Monat in Kaltmiete und Nebenkosten-Abschlag aufteilen, mit den laufenden Kosten
@@ -35,6 +36,8 @@ export const P = {
   abrechnungEdit: 'miete.abrechnung:edit',
   stammDisplay: 'miete.stammdaten:display',
   stammEdit: 'miete.stammdaten:edit',
+  versorgungDisplay: PV.display,
+  versorgungEdit: PV.edit,
 };
 
 const A = 'Vermietung';
@@ -63,6 +66,7 @@ const mod: ServerModule = {
     { bereich: 'Vermietung', app: 'Mieteinnahmen', tabellen: ['zahlungen'] },
     { bereich: 'Vermietung', app: 'Nebenkostenabrechnung', tabellen: ['abrechnung*'] },
     { bereich: 'Vermietung', app: 'Zähler', tabellen: ['zaehler', 'ablesungen'] },
+    { bereich: 'Vermietung', app: 'Versorgungsverträge', tabellen: ['versorgung*'] },
   ],
   paperlessKontexte: MIETE_KONTEXTE,
   verbindungen: [MIETE_PAPERLESS],
@@ -76,6 +80,8 @@ const mod: ServerModule = {
     { area: 'Vermietung', app: 'Laufende Kosten', id: P.kostenEdit, text: 'Kosten erfassen und ändern, Belege mit Paperless verknüpfen und hochladen', requires: [P.kostenDisplay] },
     { area: 'Vermietung', app: 'Zähler', id: P.zaehlerDisplay, text: 'Zähler und Ablesungen anzeigen' },
     { area: 'Vermietung', app: 'Zähler', id: P.zaehlerEdit, text: 'Zähler anlegen und Zählerstände erfassen', requires: [P.zaehlerDisplay] },
+    { area: 'Vermietung', app: 'Versorgungsverträge', id: P.versorgungDisplay, text: 'Versorgungsverträge (Strom, Wärmepumpe) anzeigen: Fristen, Kosten je Jahr, Verbrauch der letzten zwölf Monate, Hochrechnung und Tarifvergleich' },
+    { area: 'Vermietung', app: 'Versorgungsverträge', id: P.versorgungEdit, text: 'Versorgungsverträge und Preise pflegen, aus Auftragsbestätigungen vorbelegen, Anlagen in Paperless ablegen und verknüpfen', requires: [P.versorgungDisplay] },
     { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungDisplay, text: 'Nebenkostenabrechnung berechnen und ansehen (Verteilung auf die Parteien)' },
     { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungEdit, text: 'Abrechnungszeitraum (Start- und Enddatum) festlegen, Abrechnung festschreiben, wieder öffnen, als PDF erzeugen und in Paperless ablegen', requires: [P.abrechnungDisplay] },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammDisplay, text: 'Haus, Wohnungen, Mietverhältnisse und Kostenarten anzeigen' },
@@ -101,6 +107,7 @@ const mod: ServerModule = {
     { type: 'ZAEHLER', text: 'Zähler', permission: P.zaehlerDisplay },
     { type: 'NKABRECHNUNG', text: 'Nebenkostenabrechnung', permission: P.abrechnungDisplay },
     { type: 'NKZEITRAUM', text: 'Abrechnungszeitraum (Nebenkosten)', permission: P.abrechnungDisplay },
+    { type: 'VERSORGUNG', text: 'Versorgungsvertrag', permission: P.versorgungDisplay },
   ],
 
   // Arbeitsvorrat: offene Mieten, fällige Abrechnung, fehlende Ablesung zum Jahreswechsel
@@ -148,10 +155,12 @@ const mod: ServerModule = {
         }
       }
     }
+    out.push(...await versorgungAufgaben(req));
     return out;
   },
 
   routes(app) {
+    versorgungRoutes(app);
     // ------------------------------------------------------------------ Haus und Mieter
     app.get('/objekt', { preHandler: requireAuth(P.stammDisplay) }, async () => {
       const [o] = await sql`select bezeichnung, strasse, plz, ort, vermieter, vermieter_anschrift, iban, paperless_tag from miete.objekt where id = 1`;

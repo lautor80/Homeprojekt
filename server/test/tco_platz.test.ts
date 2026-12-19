@@ -1277,10 +1277,11 @@ test('Meine Rechnungen: nur eigene – jüngste zuerst, aktuelle und frühere; P
       ['2025_007', 2025, 40, 'bezahlt', '2025-03-02', false, false, false]], 'ohne fremde');
   assert.equal((await anna('GET', `${P}/rechnungen/2026_012/pdf`)).status, 404, 'fremde Rechnung');
   assert.equal((await anna('GET', `${P}/rechnungen/2026_011/pdf`)).status, 404, 'Entwurf');
-  // ohne abgelegtes Dokument wird die gestellte Rechnung frisch erzeugt (seit der Vorkasse, #857) – diese hat keine Positionen
+  // gestellt, aber kein Dokument abgelegt: seit der Vorkasse für säumige Zahler (f031f36) erzeugt das Portal die Rechnung frisch –
+  // hier ohne Positionen, also mit Meldung statt PDF
   r = await anna('GET', `${P}/rechnungen/2026_003/pdf`);
   assert.equal(r.status, 400);
-  assert.match(r.body.message, /keine Positionen/);
+  assert.match(r.body.message, /hat keine Positionen/);
   await sql`delete from tco.rgkopf where rgnr_txt in ('2025_007', '2026_003', '2026_011', '2026_012')`;
 });
 

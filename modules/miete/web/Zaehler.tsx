@@ -11,6 +11,10 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { AuswahlFeld, dat, DatumFeld, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
 import { DIALOG_BREITE } from '@core/geraet';
+import { useNavigate } from 'react-router-dom';
+
+/** laufender Versorgungsvertrag je Zähler (Kurzform aus /versorgung) */
+interface VertragKurz { id: number; zaehler_id: number; status: string; anbieter: string; tarif: string | null; beginn: string; ende: string | null; fristen: { ampel: 'gruen' | 'gelb' | 'rot' | null; kuendigenBis: string | null; naechstesEnde: string | null } }
 
 const EDIT = 'miete.zaehler:edit';
 const ARTEN = [{ key: 'strom', text: 'Strom' }, { key: 'waerme', text: 'Wärme' }, { key: 'wasser', text: 'Wasser' }, { key: 'gas', text: 'Gas' }, { key: 'sonstig', text: 'Sonstiges' }];
@@ -38,6 +42,13 @@ export function ZaehlerSeite() {
   const can = useCan();
   const zs = useLoad(() => api.get<Zaehler[]>(`${M}/zaehler`), []);
   const einheiten = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
+  const navigate = useNavigate();
+  const versorgung = useLoad(() => (can('miete.versorgung:display')
+    ? api.get<{ heute: string; vertraege: VertragKurz[] }>(`${M}/versorgung`).catch(() => null) : Promise.resolve(null)), []);
+  const vertragFuer = (id: number) => {
+    const h = versorgung.data?.heute ?? heute();
+    return versorgung.data?.vertraege.find((v) => v.zaehler_id === id && v.status !== 'angebot' && v.beginn <= h && (!v.ende || v.ende >= h)) ?? null;
+  };
   const [dialog, setDialog] = useState<Partial<Zaehler> | null>(null);
   const [ablesen, setAblesen] = useState<Zaehler | null>(null);
   const alle = zs.data ?? [];
@@ -68,6 +79,18 @@ export function ZaehlerSeite() {
         <div className="portal-muted" style={{ padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}>
           {[z.nummer && `Nr. ${z.nummer}`, ARTEN.find((a) => a.key === z.art)?.text, letzte && `zuletzt ${stand(letzte.stand)} ${z.masseinheit} am ${dat(letzte.datum)}`].filter(Boolean).join(' · ')}
         </div>
+        {versorgung.data && (() => {
+          const v = vertragFuer(z.id);
+          return (
+            <div style={{ padding: '0 0.75rem 0.25rem', fontSize: '0.85rem', display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              {v ? <>
+                <span>Vertrag: <b>{v.anbieter}</b>{v.tarif ? ` · ${v.tarif}` : ''} · seit {dat(v.beginn)}{v.ende ? ` · endet ${dat(v.ende)}` : v.fristen.kuendigenBis ? ` · kündbar bis ${dat(v.fristen.kuendigenBis)}` : ''}</span>
+                {v.fristen.ampel && v.fristen.ampel !== 'gruen' && <ObjectStatus state={v.fristen.ampel === 'rot' ? 'Negative' : 'Critical'} showDefaultIcon>{v.fristen.ampel === 'rot' ? 'Handeln' : 'Frist naht'}</ObjectStatus>}
+              </> : <span className="portal-muted">kein Versorgungsvertrag</span>}
+              <Button design="Transparent" icon="document-text" onClick={() => navigate('/miete/versorgung')}>Verträge</Button>
+            </div>
+          );
+        })()}
         <Tabelle<Ablesung & { verbrauch: number | null }> schluessel={(a) => a.id} leer="Noch keine Ablesung"
           zeilen={[...z.ablesungen].reverse().map((a, i, l) => ({ ...a, verbrauch: l[i + 1] ? a.stand - l[i + 1].stand : null }))} spalten={[
             { titel: 'Datum', wert: (a) => dat(a.datum) },

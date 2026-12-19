@@ -7,6 +7,7 @@ const Uebersicht = nachSeite(() => import('./Uebersicht'), 'Uebersicht');
 const Einnahmen = nachSeite(() => import('./Einnahmen'), 'Einnahmen');
 const LaufendeKosten = nachSeite(() => import('./Kosten'), 'LaufendeKosten');
 const ZaehlerSeite = nachSeite(() => import('./Zaehler'), 'ZaehlerSeite');
+const VersorgungSeite = nachSeite(() => import('./Versorgung'), 'VersorgungSeite');
 const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
 const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter');
 
@@ -23,6 +24,7 @@ const mod: WebModule = {
         { text: 'Mieteinnahmen', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display' },
         { text: 'Laufende Kosten', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },
         { text: 'Zähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display' },
+        { text: 'Versorgungsverträge', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display' },
         { text: 'Nebenkostenabrechnung', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
         { text: 'Haus und Mieter', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
       ],
@@ -37,6 +39,7 @@ const mod: WebModule = {
     { path: '/miete/einnahmen', component: Einnahmen, permission: 'miete.zahlungen:display' },
     { path: '/miete/kosten', component: LaufendeKosten, permission: 'miete.kosten:display' },
     { path: '/miete/zaehler', component: ZaehlerSeite, permission: 'miete.zaehler:display' },
+    { path: '/miete/versorgung', component: VersorgungSeite, permission: 'miete.versorgung:display' },
     { path: '/miete/abrechnung', component: Abrechnung, permission: 'miete.abrechnung:display' },
     { path: '/miete/haus', component: HausUndMieter, permission: 'miete.stammdaten:display' },
   ],
@@ -45,6 +48,7 @@ const mod: WebModule = {
     { text: 'Mieteinnahmen', subtitle: 'Kaltmiete und Nebenkosten-Abschlag', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display' },
     { text: 'Laufende Kosten', subtitle: 'Rechnungen und Belege (Paperless)', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },
     { text: 'Zähler', subtitle: 'Heizstrom, Hausstrom, Unterzähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display' },
+    { text: 'Versorgungsverträge', subtitle: 'Strom, Wärmepumpe: Fristen, Kosten, Tarifvergleich', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display' },
     { text: 'Nebenkostenabrechnung', subtitle: 'Jährlich je Mietverhältnis', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
     { text: 'Haus und Mieter', subtitle: 'Wohnungen, Mietverhältnisse, Kostenarten', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
   ],

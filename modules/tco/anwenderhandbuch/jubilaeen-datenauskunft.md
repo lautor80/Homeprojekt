@@ -87,12 +87,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Glückwunsch per E-Mail
 - **So geht es:** Briefumschlag beim Mitglied → An, Bild, Betreff, Text → ggf. Testmail (Knopf links) → **Glückwunsch senden**.
 - **Wer darf:** mit dem Recht zum Gratulieren; nur mit Adresse und wenn **erwünscht** angehakt ist.
-- **Danach:** Die HTML-E-Mail mit Vereinslogo geht hinaus und steht im E-Mail-Protokoll; in der Liste steht „gratuliert …“. Mit **Zugleich als Ehrung … festhalten** auch die Ehrung.
+- **Danach:** Die HTML-E-Mail mit Vereinslogo geht hinaus und steht im E-Mail-Protokoll; in der Liste steht „gratuliert …“. Mit **Zugleich als Ehrung … festhalten** auch die Ehrung. Hat das Mitglied einen Portalzugang mit eingeschalteten Push-Nachrichten, bekommt es zusätzlich einen kurzen Glückwunsch aufs Handy (die Meldung nach dem Senden sagt es dir).
 
 ### Allen heute gratulieren
 - **So geht es:** Hinweis oben → **Allen heute gratulieren …** → **Glückwünsche senden**.
 - **Wer darf:** wie oben.
-- **Danach:** Jedes Geburtstagskind von heute mit Adresse und Wunsch bekommt die Vorlage seines Anlasses.
+- **Danach:** Jedes Geburtstagskind von heute mit Adresse und Wunsch bekommt die Vorlage seines Anlasses, mit Push-Nachrichten im Portal zusätzlich einen kurzen Glückwunsch aufs Handy. Wer keine E-Mail-Adresse hat, aber Push-Nachrichten eingeschaltet hat, bekommt nur den Push – das zählt als „gratuliert“ (in der Liste „an Push-Nachricht“). Ohne beides bitte persönlich gratulieren.
 
 ### Glückwunsch erwünscht / nicht erwünscht
 - **So geht es:** Haken **erwünscht** in der Zeile.
@@ -138,8 +138,9 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - Es erscheinen nur aktive Mitglieder, die am Tag des Anlasses Mitglied sind. Am 29.02. Geborene stehen in Nicht-Schaltjahren am 01.03.
 - Geburtsdaten und Glückwünsche sieht nur, wer Mitglieder ansehen darf.
 - Wünscht jemand keinen Glückwunsch, geht nur noch die Testmail.
-- Scheitert ein Glückwunsch an einer Störung des Versands (Internet oder Mailserver kurz weg), sendet das Portal ihn nach 5, 15 und 60 Minuten noch einmal. Klappt das nicht, holt der Job *Geburtstagsglückwünsche per E-Mail* ihn an einem der nächsten drei Tage nach. Wer keinen gescheiterten Versuch hatte, bekommt nie nachträglich einen Glückwunsch.
-- Geht ein Glückwunsch erst beim erneuten Senden aus dem E-Mail-Protokoll hinaus, steht er danach auch hier als „gratuliert“.
+- Scheitert ein Glückwunsch an einer Störung des Versands (Internet oder Mailserver kurz weg), sendet das Portal ihn nach 5, 15 und 60 Minuten noch einmal. Klappt das nicht, holt der Job *Geburtstagsglückwünsche per E-Mail und Push* ihn an einem der nächsten drei Tage nach. Wer keinen gescheiterten Versuch hatte, bekommt nie nachträglich einen Glückwunsch.
+- Geht ein Glückwunsch erst beim erneuten Senden aus dem E-Mail-Protokoll hinaus, steht er danach auch hier als „gratuliert“ (dann ohne Push-Nachricht).
+- Mitglieder schalten den Push-Glückwunsch selbst ab: Benutzermenü → **Benachrichtigungen** → *Mein Bereich* → **Glückwunsch des Vereins zum Geburtstag oder Vereinsjubiläum**. Wer „Glückwunsch nicht erwünscht“ hat, bekommt auch keinen Push.
 
 ## Wenn etwas nicht klappt
 

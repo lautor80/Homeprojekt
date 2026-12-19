@@ -132,15 +132,15 @@ function HeuteDialog({ zeilen, onClose, onDone }: { zeilen: Zeile[]; onClose: ()
   return (
     <Dialog open headerText="Allen heute gratulieren" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<>
-              <Button design="Emphasized" icon="paper-plane" disabled={busy || !offen.some((z) => z.email)} onClick={los}>Glückwünsche senden</Button>
+              <Button design="Emphasized" icon="paper-plane" disabled={busy || !offen.length} onClick={los}>Glückwünsche senden</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
             </>} />}>
       <div className="portal-jub__felder">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
-        <Text>Jeder bekommt den Text seiner Vorlage (passend zum Alter) mit dir als Absender – außer wer keinen Glückwunsch möchte. Für eigene Worte einzeln gratulieren.</Text>
+        <Text>Jeder bekommt den Text seiner Vorlage (passend zum Alter) mit dir als Absender – außer wer keinen Glückwunsch möchte. Wer im Portal Push-Nachrichten eingeschaltet hat, bekommt zusätzlich einen kurzen Glückwunsch aufs Handy, ohne E-Mail-Adresse nur diesen. Für eigene Worte einzeln gratulieren.</Text>
         <ul className="portal-jub__liste">
           {zeilen.map((z) => (
-            <li key={z.adrnr}><b>{z.name}</b> ({z.zahl}) – {z.keinGruss ? 'möchte keinen Glückwunsch' : z.gruss ? `schon gratuliert (${z.gruss.gesendet_von})` : z.email || 'keine E-Mail-Adresse'}</li>
+            <li key={z.adrnr}><b>{z.name}</b> ({z.zahl}) – {z.keinGruss ? 'möchte keinen Glückwunsch' : z.gruss ? `schon gratuliert (${z.gruss.gesendet_von})` : z.email || 'keine E-Mail-Adresse – nur Push, falls eingeschaltet'}</li>
           ))}
         </ul>
         <Label showColon>Bild</Label>
@@ -475,7 +475,7 @@ export function JubilaeenKapitel() {
   interface Cfg extends Stufen { vorgabe: Stufen; max: number; job_absender: string; job_motiv: string }
   const [c, setC] = useState<Cfg | null>(null);
   const [f, setF] = useState({ geburtstage: '', jaehrlich: true, ab: '', jubilaeen: '' });
-  // Job „Geburtstagsglückwünsche per E-Mail“ (Administration → System → Jobs)
+  // Job „Geburtstagsglückwünsche per E-Mail und Push“ (Administration → System → Jobs)
   const [job, setJob] = useState({ absender: '', motiv: 'konfetti' });
   const [error, setError] = useState<string | null>(null);
   const can = useCan();
@@ -516,7 +516,7 @@ export function JubilaeenKapitel() {
             Vorgabe: Geburtstage {stufenText(c.vorgabe.geburtstage, c.vorgabe.ab_jaehrlich)} · Jubiläen {stufenText(c.vorgabe.jubilaeen)} Jahre.
           </Text>
           <MessageStrip design="Information" hideCloseButton style={{ marginTop: '1rem' }}>
-            Automatische Geburtstagsglückwünsche: Job „Geburtstagsglückwünsche per E-Mail“ (Administration → System → Jobs, Bereich Mitglieder). Er sendet erst, wenn hier eine Unterschrift eingetragen und der Job eingeplant ist. Der Text je Anlass kommt aus Einstellungen → E-Mail-Texte.
+            Automatische Geburtstagsglückwünsche: Job „Geburtstagsglückwünsche per E-Mail und Push“ (Administration → System → Jobs, Bereich Mitglieder). Er sendet erst, wenn hier eine Unterschrift eingetragen und der Job eingeplant ist. Der Text je Anlass kommt aus Einstellungen → E-Mail-Texte.
           </MessageStrip>
           <Label for="jub-cfg-absender" showColon>Unterschrift (Platzhalter {'{Absender}'})</Label>
           <Input id="jub-cfg-absender" value={job.absender} maxlength={200} placeholder="z. B. Torsten Laub" onInput={(e) => setJob({ ...job, absender: e.target.value })} />
