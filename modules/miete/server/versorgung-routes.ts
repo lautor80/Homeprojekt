@@ -1,0 +1,288 @@
+import { z } from 'zod';
+import type { FastifyRequest } from 'fastify';
+import type { ServerModule } from '../../../server/src/module.js';
+import { sql } from '../../../server/src/db.js';
+import { can, change, requireAuth } from '../../../server/src/auth.js';
+import { BusinessError } from '../../../server/src/errors.js';
+import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
+import { pdfScanText, pdfText } from '../../../server/src/lib/texterkennung.js';
+import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
+import { heute as tagHeute } from '../../../server/src/datum.js';
+import { kostenartenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
+import { plusTage, r2, verbrauch } from './logik.js';
+import { K, paperless } from './paperless.js';
+import { fristen, hochrechnung, jahresKosten, liefernd, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
+import { vertragErkennen } from './versorgung-erkennung.js';
+
+/**
+ * Versorgungsverträge der Vermietung (19.12.2026): je Zähler ein Liefervertrag mit Preisen ab Stichtag, Fristen,
+ * Auswertung (Kosten je Jahr, Verbrauch der letzten zwölf Monate, Hochrechnung, Tarifvergleich), Anlagen in Paperless und
+ * Vorbelegung aus einer Auftrags-/Vertragsbestätigung (Text lokal per pdftotext, ohne KI).
+ */
+export const PV = { display: 'miete.versorgung:display', edit: 'miete.versorgung:edit' };
+
+type App = Parameters<NonNullable<ServerModule['routes']>>[0];
+const A = 'Vermietung';
+const opt = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum JJJJ-MM-TT');
+const datumOpt = datum.nullish().or(z.literal('')).transform((v) => v || null);
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'Portal';
+const de = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const datei = z.object({ name: z.string().trim().min(1).max(200), data: z.string().regex(/^data:[^;]*;base64,/, 'Datei fehlt') });
+const inhalt = (d: string) => Buffer.from(d.slice(d.indexOf(',') + 1), 'base64');
+
+const vertragBody = z.object({
+  zaehler_id: z.coerce.number().int().positive(),
+  kostenart_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
+  status: z.enum(['angebot', 'aktiv', 'gekuendigt', 'beendet']).default('aktiv'),
+  anbieter: z.string().trim().min(1, 'Anbieter fehlt').max(200), tarif: opt(200),
+  vertragsnummer: opt(100), kundennummer: opt(100), marktlokation: opt(50),
+  beginn: datum, ende: datumOpt,
+  mindestlaufzeit_monate: z.coerce.number().int().min(0).max(120).default(0),
+  frist_wert: z.coerce.number().int().min(0).max(365).default(1),
+  frist_einheit: z.enum(['tage', 'wochen', 'monate']).default('monate'),
+  verlaengerung_monate: z.coerce.number().int().min(0).max(60).default(0),
+  preisgarantie_bis: datumOpt,
+  bonus: z.coerce.number().min(0).default(0).transform(r2),
+  vorkasse: z.boolean().default(false),
+  notiz: opt(5000),
+}).refine((v) => !v.ende || v.ende >= v.beginn, { message: 'Das Ende liegt vor dem Beginn.', path: ['ende'] });
+const preisBody = z.object({
+  gueltig_ab: datum,
+  arbeitspreis: z.coerce.number().min(0).max(1000),
+  grundpreis: z.coerce.number().min(0).default(0).transform(r2),
+  abschlag: z.coerce.number().min(0).nullish().transform((v) => (v == null ? null : r2(v))),
+});
+
+/** Auswertung je Vertrag für ein Jahr: Fristen, Kosten aus Ablesungen, Hochrechnung */
+async function auswertung(jahr: number) {
+  const heute = tagHeute();
+  const [vertraege, zaehler, anlagen] = await Promise.all([
+    versorgungLesen(), zaehlerLesen(),
+    sql`select id, versorgung_id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von,
+               to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen order by id`,
+  ]);
+  const ablesungen = (id: number) => zaehler.find((z) => z.id === id)?.ablesungen ?? [];
+  const mitVertrag = new Set(vertraege.map((v) => v.zaehler_id));
+  const zs = zaehler.filter((z) => z.aktiv || mitVertrag.has(z.id)).map((z) => {
+    const eigene = vertraege.filter((v) => v.zaehler_id === z.id);
+    const v12 = verbrauchLetzte12(z.ablesungen, heute);
+    // Verbrauch je Monat im Jahr und im Vorjahr (linear zwischen den Ablesungen; null = nicht eingegrenzt)
+    const monate = Array.from({ length: 12 }, (_, i) => {
+      const m = String(i + 1).padStart(2, '0');
+      const ende = (j: number) => plusTage(`${i === 11 ? j + 1 : j}-${i === 11 ? '01' : String(i + 2).padStart(2, '0')}-01`, -1);
+      return { monat: i + 1, jahr: verbrauch(z.ablesungen, `${jahr}-${m}-01`, ende(jahr)), vorjahr: verbrauch(z.ablesungen, `${jahr - 1}-${m}-01`, ende(jahr - 1)) };
+    });
+    const aktuell = eigene.find((v) => liefernd(v) && v.beginn <= heute && (!v.ende || v.ende >= heute))
+      ?? eigene.filter(liefernd).sort((a, b) => b.beginn.localeCompare(a.beginn))[0] ?? null;
+    // Tarifvergleich mit dem Verbrauch der letzten zwölf Monate: laufender Vertrag (jüngster Preis, auch angekündigt) gegen Angebote
+    const vergleich = v12 ? eigene.filter((v) => v.status === 'angebot' || v.id === aktuell?.id).map((v) => ({
+      id: v.id, anbieter: v.anbieter, tarif: v.tarif, status: v.status, vorkasse: v.vorkasse,
+      ...jahresKosten(v, v12.verbrauch, v.status === 'angebot'),
+    })).filter((x) => x.folgejahr !== undefined) : [];
+    return {
+      id: z.id, bezeichnung: z.bezeichnung, nummer: z.nummer, einheit_id: z.einheit_id, masseinheit: z.masseinheit, aktiv: z.aktiv,
+      letzteAblesung: z.ablesungen.at(-1) ?? null, verbrauch12: v12, monate, aktuell_id: aktuell?.id ?? null,
+      pruefungen: pruefen(eigene, z.ablesungen, heute), vergleich,
+    };
+  });
+  return {
+    heute, jahr, zaehler: zs,
+    vertraege: vertraege.map((v) => ({
+      ...v,
+      fristen: fristen(v, heute),
+      kosten: liefernd(v) ? versorgungKosten(v, ablesungen(v.zaehler_id), `${jahr}-01-01`, `${jahr}-12-31`) : null,
+      kostenVorjahr: liefernd(v) ? versorgungKosten(v, ablesungen(v.zaehler_id), `${jahr - 1}-01-01`, `${jahr - 1}-12-31`) : null,
+      hochrechnung: liefernd(v) ? hochrechnung(v, ablesungen(v.zaehler_id), jahr, heute) : null,
+      anlagen: anlagen.filter((a) => a.versorgung_id === v.id),
+    })),
+  };
+}
+
+/** Arbeitsvorrat: Kündigungsfristen, Preiserhöhungen, Lücken und fehlende Ablesungen zum Wechselstichtag */
+export async function versorgungAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
+  if (!can(req, PV.display)) return [];
+  const heute = tagHeute();
+  const [vertraege, zaehler] = await Promise.all([versorgungLesen(), zaehlerLesen()]);
+  const out: Aufgabe[] = [];
+  for (const v of vertraege) {
+    const f = fristen(v, heute);
+    if (f.ampel !== 'gelb' && f.ampel !== 'rot') continue;
+    out.push({ key: `MIETE_VERSORGUNG:${v.id}`, bereich: A, icon: 'document-text', state: f.ampel === 'rot' ? 'Negative' : 'Critical',
+      titel: `${v.zaehler}: ${v.anbieter}${v.tarif ? ` (${v.tarif})` : ''}`, text: f.texte.join(' '), datum: f.sonderkuendigung?.bis ?? f.kuendigenBis ?? heute,
+      pfad: '/miete/versorgung', stand: f.texte.join('|') });
+  }
+  for (const z of zaehler) {
+    for (const p of pruefen(vertraege.filter((v) => v.zaehler_id === z.id), z.ablesungen, heute)) {
+      out.push({ key: `MIETE_VERSORGUNG_${p.art.toUpperCase()}:${z.id}:${p.datum}`, bereich: A, icon: p.art === 'ablesung' ? 'measure' : 'document-text',
+        state: p.art === 'ablesung' ? 'Information' : 'Critical', titel: `${z.bezeichnung}: ${p.art === 'ablesung' ? 'Ablesung zum Vertragswechsel' : 'Versorgungsvertrag fehlt'}`,
+        text: p.text, datum: p.datum, pfad: p.art === 'ablesung' ? '/miete/zaehler' : '/miete/versorgung' });
+    }
+  }
+  return out;
+}
+
+export function versorgungRoutes(app: App) {
+  app.get('/versorgung', { preHandler: requireAuth(PV.display) }, async (req) => {
+    const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
+    return auswertung(jahr);
+  });
+
+  /** Kostenart des Zählers vorschlagen: die Kostenart, deren Hauptzähler er ist */
+  async function kostenartFuer(zaehlerId: number): Promise<number | null> {
+    const k = (await kostenartenLesen(true)).find((x) => x.zaehler_id === zaehlerId);
+    return k?.id ?? null;
+  }
+
+  /** neuer Vertrag beendet den laufenden Vertrag desselben Zählers zum Vortag (auf Wunsch) */
+  async function pruefenUndVorgaenger(b: z.infer<typeof vertragBody>, id: number | null, vorgaengerBeenden: boolean) {
+    const alle = await versorgungLesen();
+    const vorgaenger = vorgaengerBeenden && liefernd(b)
+      ? alle.find((v) => v.id !== id && v.zaehler_id === b.zaehler_id && liefernd(v) && v.beginn < b.beginn && (!v.ende || v.ende >= b.beginn)) ?? null
+      : null;
+    const pruefliste = vorgaenger ? alle.map((v) => (v.id === vorgaenger.id ? { ...v, ende: plusTage(b.beginn, -1) } : v)) : alle;
+    const fehler = ueberschneidung({ ...b, id: id ?? 0 }, pruefliste);
+    if (fehler) throw new BusinessError(fehler);
+    return vorgaenger;
+  }
+  const vorgaengerSetzen = async (tx: Parameters<Parameters<typeof change>[1]>[0], v: VersorgungZeile, beginn: string) => {
+    const ende = plusTage(beginn, -1);
+    await tx`update miete.versorgung set ende = ${ende}, status = ${ende < tagHeute() ? 'beendet' : 'gekuendigt'} where id = ${v.id}`;
+  };
+
+  app.post('/versorgung', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { preis, vorgaengerBeenden, ...rest } = z.object({
+      preis: preisBody.omit({ gueltig_ab: true }).nullish(), vorgaengerBeenden: z.boolean().default(false),
+    }).passthrough().parse(req.body);
+    const b = vertragBody.parse(rest);
+    if (!b.kostenart_id && b.status !== 'angebot' && (req.body as { kostenart_id?: unknown })?.kostenart_id === undefined) b.kostenart_id = await kostenartFuer(b.zaehler_id);
+    const vorgaenger = await pruefenUndVorgaenger(b, null, vorgaengerBeenden);
+    return change(req, async (tx) => {
+      if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
+      const [v] = await tx`insert into miete.versorgung ${tx(b)} returning id`;
+      if (preis) await tx`insert into miete.versorgung_preise ${tx({ ...preis, versorgung_id: v.id, gueltig_ab: b.beginn })}`;
+      return { id: v.id as number, vorgaenger: vorgaenger ? `${vorgaenger.anbieter} endet zum ${de(plusTage(b.beginn, -1))}.` : null };
+    });
+  });
+  app.put('/versorgung/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const { vorgaengerBeenden, ...rest } = z.object({ vorgaengerBeenden: z.boolean().default(false) }).passthrough().parse(req.body);
+    const b = vertragBody.parse(rest);
+    const vorgaenger = await pruefenUndVorgaenger(b, id, vorgaengerBeenden);
+    await change(req, async (tx) => {
+      if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
+      const r = await tx`update miete.versorgung set ${tx(b)} where id = ${id}`;
+      if (r.count === 0) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
+    });
+    return { ok: true, vorgaenger: vorgaenger ? `${vorgaenger.anbieter} endet zum ${de(plusTage(b.beginn, -1))}.` : null };
+  });
+  app.delete('/versorgung/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const { reason } = z.object({ reason: z.string().trim().min(1, 'Begründung ist Pflicht') }).parse(req.body ?? {});
+    await change(req, (tx) => tx`delete from miete.versorgung where id = ${id}`, { action: 'LOESCHEN', reason });
+    return { ok: true };
+  });
+
+  // Preise ab Stichtag (Preisänderung = neue Zeile, gleicher Stichtag = ändern)
+  app.post('/versorgung/:id/preise', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const b = preisBody.parse(req.body);
+    await change(req, (tx) => tx`insert into miete.versorgung_preise (versorgung_id, gueltig_ab, arbeitspreis, grundpreis, abschlag)
+                                 values (${id}, ${b.gueltig_ab}, ${b.arbeitspreis}, ${b.grundpreis}, ${b.abschlag})
+                                 on conflict (versorgung_id, gueltig_ab) do update set arbeitspreis = excluded.arbeitspreis, grundpreis = excluded.grundpreis, abschlag = excluded.abschlag`);
+    return { ok: true };
+  });
+  app.delete('/versorgung/preise/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    await change(req, async (tx) => {
+      const [p] = await tx`select versorgung_id from miete.versorgung_preise where id = ${id}`;
+      if (!p) throw new BusinessError('Preis nicht gefunden.', 404);
+      const [{ n }] = await tx`select count(*)::int as n from miete.versorgung_preise where versorgung_id = ${p.versorgung_id}`;
+      if (n <= 1) throw new BusinessError('Der letzte Preis eines Vertrags bleibt stehen – ändern statt löschen.');
+      await tx`delete from miete.versorgung_preise where id = ${id}`;
+    }, { action: 'LOESCHEN' });
+    return { ok: true };
+  });
+
+  // Vorbelegung aus einer Auftrags-/Vertragsbestätigung: Text lokal lesen (pdftotext, gescannt: tesseract), Muster erkennen
+  app.post('/versorgung/auslesen', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const d = datei.parse(req.body);
+    const pdf = inhalt(d.data);
+    if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') return { erkannt: null, text: 'Nur PDFs werden ausgelesen – die Datei wird trotzdem abgelegt.' };
+    let text = await pdfText(pdf, 6);
+    if (text.replace(/\s/g, '').length < 50) text = await pdfScanText(pdf, 3);
+    if (!text.trim()) return { erkannt: null, text: 'Im PDF wurde kein Text erkannt.' };
+    const e = vertragErkennen(text);
+    const zaehler = await zaehlerLesen();
+    const norm = (s: string | null | undefined) => (s ?? '').replace(/[\s-]/g, '').toUpperCase();
+    // Zähler: über die erkannte Zählernummer, sonst eine im Text vorkommende Zählernummer des Hauses
+    const z = (e.zaehlernummer ? zaehler.find((x) => x.nummer && norm(x.nummer) === norm(e.zaehlernummer)) : undefined)
+      ?? zaehler.find((x) => x.nummer && norm(x.nummer).length >= 6 && norm(text).includes(norm(x.nummer))) ?? null;
+    if (z) e.belege.push(`→ Zähler „${z.bezeichnung}“`);
+    else if (e.zaehlernummer) e.hinweise.push(`Zählernummer ${e.zaehlernummer} ist keinem Zähler zugeordnet – Zähler wählen.`);
+    const laufend = z ? (await versorgungLesen()).find((v) => v.zaehler_id === z.id && liefernd(v) && (!v.ende || v.ende >= tagHeute())) ?? null : null;
+    return {
+      erkannt: e, zaehler_id: z?.id ?? null, kostenart_id: z ? await kostenartFuer(z.id) : null,
+      laufend: laufend ? { id: laufend.id, anbieter: laufend.anbieter, tarif: laufend.tarif } : null,
+      text: e.belege.length ? `Erkannt: ${e.belege.length} Angabe${e.belege.length === 1 ? '' : 'n'}.` : 'Keine Vertragsangaben erkannt.',
+    };
+  });
+
+  // ------------------------------------------------------------------ Anlagen (Paperless, Links)
+  const vertragKopf = async (id: number) => {
+    const v = (await versorgungLesen()).find((x) => x.id === id);
+    if (!v) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
+    return v;
+  };
+  app.post('/versorgung/:id/anlagen', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const { dateien } = z.object({ dateien: z.array(datei).min(1).max(20) }).parse(req.body);
+    const v = await vertragKopf(id);
+    const pl = await paperless();
+    const [o] = await sql`select bezeichnung from miete.objekt where id = 1`;
+    let ok = 0;
+    const warnungen: string[] = [];
+    for (const d of dateien) {
+      const daten = inhalt(d.data);
+      const mime = d.data.slice(5, d.data.indexOf(';')) || 'application/octet-stream';
+      const [row] = await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, groesse, erstellt_von, ablage_fehler)
+                                                  values (${id}, ${d.name}, ${daten.length}, ${benutzer(req)}, 'Paperless verarbeitet die Datei noch') returning id`);
+      const e = await kontextAblegen(pl, K.vertrag, 'miete', {
+        anbieter: v.anbieter, tarif: v.tarif ?? '', zaehler: v.zaehler, beginn: v.beginn, objekt: o?.bezeichnung ?? '',
+        datei: d.name, heute: tagHeute(), benutzer: benutzer(req),
+      }, daten, d.name, {
+        mime, benutzer: benutzer(req),
+        nachlauf: {
+          fertig: async (r) => { await sql`update miete.versorgung_anlagen set paperless_id = ${r.id}, ablage_fehler = null where id = ${row.id}`; },
+          fehler: (f) => { void sql`update miete.versorgung_anlagen set ablage_fehler = ${String((f as Error)?.message ?? f).slice(0, 500)} where id = ${row.id}`; },
+        },
+      });
+      warnungen.push(...e.warnungen);
+      if (e.id) { await sql`update miete.versorgung_anlagen set paperless_id = ${e.id}, ablage_fehler = null where id = ${row.id}`; ok++; }
+    }
+    const rest = dateien.length - ok;
+    return { text: `${ok ? `${ok} Datei${ok === 1 ? '' : 'en'} in Paperless abgelegt.` : ''}${rest ? ` ${rest} Datei${rest === 1 ? '' : 'en'} an Paperless übergeben – die Verknüpfung folgt nach der Verarbeitung.` : ''}`.trim(), warnungen };
+  });
+  app.post('/versorgung/:id/links', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const b = z.object({ url: z.string().trim().url('Adresse ungültig').max(2000), bezeichnung: opt(200) }).parse(req.body);
+    await vertragKopf(id);
+    await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, url, erstellt_von) values (${id}, ${b.bezeichnung ?? b.url}, ${b.url}, ${benutzer(req)})`);
+    return { text: 'Link verknüpft.' };
+  });
+  app.delete('/versorgung/anlagen/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    await change(req, (tx) => tx`delete from miete.versorgung_anlagen where id = ${id}`, { action: 'LOESCHEN' });
+    return { text: 'Verknüpfung entfernt – das Dokument bleibt in Paperless.' };
+  });
+  app.get('/versorgung/anlagen/:id', { preHandler: requireAuth(PV.display) }, async (req, reply) => {
+    const { id } = idParam.parse(req.params);
+    const [a] = await sql`select url, paperless_id from miete.versorgung_anlagen where id = ${id}`;
+    if (!a) throw new BusinessError('Anlage nicht gefunden.', 404);
+    if (a.url) return reply.redirect(a.url);
+    if (!a.paperless_id) throw new BusinessError('Die Datei ist noch nicht in Paperless – bitte später öffnen.', 404);
+    const d = await (await paperless()).download(a.paperless_id);
+    return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
+  });
+}
