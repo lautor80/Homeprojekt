@@ -864,6 +864,17 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-rt__aktionen { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 0.5rem; margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--sapList_BorderColor, #e5e5e5); min-width: 0; }
 .portal-rt__aktionen > span { display: inline-flex; flex-wrap: wrap; align-items: center; min-width: 0; max-width: 100%; }
 .portal-rt__karte--klick { cursor: pointer; }
+/* Zeilenstatus (highlightField) als farbiger Rand links – wie die Markierung der Tabellenzeile am Rechner */
+.portal-rt__karte--status { border-left-width: 0.25rem; }
+.portal-rt__karte--Information { border-left-color: var(--sapInformativeElementColor, #0064d9); }
+.portal-rt__karte--Critical { border-left-color: var(--sapCriticalElementColor, #e76500); }
+.portal-rt__karte--Negative { border-left-color: var(--sapNegativeElementColor, #aa0808); }
+.portal-rt__karte--Positive { border-left-color: var(--sapPositiveElementColor, #256f3a); }
+/* Eingaben in der Karte: nie breiter als die Karte (feste Breiten aus der Tabelle, z. B. 12rem, ragten am iPhone über den Rand);
+   Auswahllisten und Textfelder bekommen eine eigene, volle Zeile */
+.portal-rt__wert > :is(ui5-input, ui5-select, ui5-combobox, ui5-multi-combobox, ui5-date-picker, ui5-step-input, ui5-textarea) { max-width: 100%; }
+.portal-rt__feld:has(> .portal-rt__wert > :is(ui5-select, ui5-combobox, ui5-multi-combobox, ui5-textarea)) { grid-column: 1 / -1; }
+.portal-rt__feld:has(> .portal-rt__wert > :is(ui5-select, ui5-combobox, ui5-multi-combobox, ui5-textarea)) .portal-rt__wert > * { width: 100% !important; }
 .portal-rt__mehr { grid-column: 1 / -1; font: inherit; padding: 0.625rem; border: 1px dashed var(--sapList_BorderColor, #e5e5e5); border-radius: var(--portal-radius, 0.75rem); background: transparent; color: var(--sapLinkColor, #0064d9); cursor: pointer; }
 .portal-rt__karte--klick:active { background: var(--sapList_Active_Background, var(--sapList_Hover_Background)); }
 

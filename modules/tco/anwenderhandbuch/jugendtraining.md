@@ -42,6 +42,8 @@ Oben wählst du **Monat** (Pfeile für Vor- und Folgemonat) und **Trainer**. Der
 
 Klicke einen Tag im Kalender an und **Neue Position**. Die Tabelle zeigt **Datum**, **Wochentag**, **Schulferien**, **Feiertag**, **Trainingsart**, **Dauer (Std.)**, **Betrag** und **€/Std.** („fehlt“ = kein Entgelt). Der Papierkorb entfernt eine Zeile.
 
+Auf dem Handy erscheint jede Zeile als Karte: oben Wochentag und Datum (z. B. „Di, 08.12.2026“), darunter nur die Felder mit Inhalt – Schulferien und Feiertag also nur, wenn der Tag betroffen ist. Die Trainingsart hat eine eigene, volle Zeile. Ein farbiger Rand links zeigt wie am Rechner: blau = im Kalender gewählter Tag, orange = erfasst, aber ohne Dauer.
+
 ### Wochenraster
 
 Je Kalenderwoche eine Zeile je Trainingsart und Tag; trage die Dauer direkt ein. Ferientage sind hervorgehoben. Über **Wochentage** wählst du, welche Tage angezeigt werden.

@@ -4,7 +4,8 @@ import {
   Button, DatePicker, FlexBox, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem,
   ObjectStatus, Option, Select, Tab, TabContainer, Text, Title, Toolbar, ToolbarSpacer,
 } from '@ui5/webcomponents-react';
-import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { KARTEN_BIS, ResponsiveTable } from '@core/components/ResponsiveTable';
+import { useKlein } from '@core/geraet';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -246,9 +247,11 @@ function Zeiten({ m, zeiten, ferien, sel, edit, onSetzen, onLoeschen, onNeu }: {
 }) {
   const nFer = zeiten.filter((z) => ferien.get(z.datum)?.ferien).length;
   const nFtg = zeiten.filter((z) => ferien.get(z.datum)?.feiertag).length;
+  // Handy/Tablet hochkant: Karten – Wochentag steht im Kartentitel („Di, 08.12.2026“) statt als eigenes Feld
+  const klein = useKlein(KARTEN_BIS);
   const columns: AnalyticalTableColumnDefinition[] = [
-    { Header: 'Datum', accessor: 'datum', width: 130, Cell: ({ value }: Cell) => <Text style={{ fontWeight: value === sel ? 'bold' : undefined }}>{dat(value)}</Text> },
-    { Header: 'Wochentag', id: 'wt', width: 110, accessor: (z: Record<string, any>) => WT_LANG[wtIdx(z.datum)] },
+    { Header: 'Datum', accessor: 'datum', width: 130, Cell: ({ value }: Cell) => <Text style={{ fontWeight: value === sel ? 'bold' : undefined }}>{klein ? `${WT[wtIdx(value)]}, ${dat(value)}` : dat(value)}</Text> },
+    ...(klein ? [] : [{ Header: 'Wochentag', id: 'wt', width: 110, accessor: (z: Record<string, any>) => WT_LANG[wtIdx(z.datum)] }]),
     { Header: 'Schulferien', id: 'fer', width: 150, accessor: (z: Record<string, any>) => ferien.get(z.datum)?.ferien ?? '', Cell: ({ value }: Cell) => (value ? <ObjectStatus state="Critical">{value}</ObjectStatus> : '') },
     { Header: 'Feiertag', id: 'ftg', width: 190, accessor: (z: Record<string, any>) => ferien.get(z.datum)?.feiertag ?? '', Cell: ({ value }: Cell) => (value ? <ObjectStatus state="Negative">{value}</ObjectStatus> : '') },
     {
