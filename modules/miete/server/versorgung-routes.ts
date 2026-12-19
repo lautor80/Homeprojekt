@@ -47,7 +47,14 @@ const vertragBody = z.object({
   bonus: z.coerce.number().min(0).default(0).transform(r2),
   vorkasse: z.boolean().default(false),
   notiz: opt(5000),
+  // Online-Zugang zum Kundenportal des Versorgers; ohne Schema wird https:// ergänzt
+  zugang_url: opt(1000).transform((v) => (v && !/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? `https://${v}` : v))
+    .refine((v) => { if (!v) return true; try { return /^https?:$/.test(new URL(v).protocol); } catch { return false; } }, 'Adresse des Kundenportals ungültig'),
+  zugang_benutzer: opt(200),
 }).refine((v) => !v.ende || v.ende >= v.beginn, { message: 'Das Ende liegt vor dem Beginn.', path: ['ende'] });
+/** Passwort des Online-Zugangs: fehlt = unverändert, leer/null = löschen (getrennt vom Vertrag, nie in Listen ausgeliefert) */
+const passwortBody = z.object({ zugang_passwort: z.string().max(500).nullish() });
+const passwortWert = (p: string | null | undefined) => (p === undefined ? undefined : p ? p : null);
 const preisBody = z.object({
   gueltig_ab: datum,
   arbeitspreis: z.coerce.number().min(0).max(1000),
@@ -188,11 +195,12 @@ export function versorgungRoutes(app: App) {
       preis: preisBody.omit({ gueltig_ab: true }).nullish(), vorgaengerBeenden: z.boolean().default(false),
     }).passthrough().parse(req.body);
     const b = vertragBody.parse(rest);
+    const pw = passwortWert(passwortBody.parse(rest).zugang_passwort);
     if (!b.kostenart_id && b.status !== 'angebot' && (req.body as { kostenart_id?: unknown })?.kostenart_id === undefined) b.kostenart_id = await kostenartFuer(b.zaehler_id);
     const vorgaenger = await pruefenUndVorgaenger(b, null, vorgaengerBeenden);
     return change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
-      const [v] = await tx`insert into miete.versorgung ${tx(b)} returning id`;
+      const [v] = await tx`insert into miete.versorgung ${tx({ ...b, zugang_passwort: pw ?? null })} returning id`;
       if (preis) await tx`insert into miete.versorgung_preise ${tx({ ...preis, versorgung_id: v.id, gueltig_ab: b.beginn })}`;
       return { id: v.id as number, vorgaenger: vorgaenger ? `${vorgaenger.anbieter} endet zum ${de(plusTage(b.beginn, -1))}.` : null };
     });
@@ -201,10 +209,11 @@ export function versorgungRoutes(app: App) {
     const { id } = idParam.parse(req.params);
     const { vorgaengerBeenden, ...rest } = z.object({ vorgaengerBeenden: z.boolean().default(false) }).passthrough().parse(req.body);
     const b = vertragBody.parse(rest);
+    const pw = passwortWert(passwortBody.parse(rest).zugang_passwort);
     const vorgaenger = await pruefenUndVorgaenger(b, id, vorgaengerBeenden);
     await change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
-      const r = await tx`update miete.versorgung set ${tx(b)} where id = ${id}`;
+      const r = await tx`update miete.versorgung set ${tx(pw === undefined ? b : { ...b, zugang_passwort: pw })} where id = ${id}`;
       if (r.count === 0) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
     });
     return { ok: true, vorgaenger: vorgaenger ? `${vorgaenger.anbieter} endet zum ${de(plusTage(b.beginn, -1))}.` : null };
@@ -214,6 +223,14 @@ export function versorgungRoutes(app: App) {
     const { reason } = z.object({ reason: z.string().trim().min(1, 'Begründung ist Pflicht') }).parse(req.body ?? {});
     await change(req, (tx) => tx`delete from miete.versorgung where id = ${id}`, { action: 'LOESCHEN', reason });
     return { ok: true };
+  });
+
+  /** Passwort des Online-Zugangs auf Abruf (Anzeigen/Kopieren im Detail) – nur mit Pflegerecht, nie in der Liste */
+  app.get('/versorgung/:id/zugang', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const [v] = await sql`select zugang_url, zugang_benutzer, zugang_passwort from miete.versorgung where id = ${id}`;
+    if (!v) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
+    return { url: v.zugang_url as string | null, benutzer: v.zugang_benutzer as string | null, passwort: v.zugang_passwort as string | null };
   });
 
   // Preise ab Stichtag (Preisänderung = neue Zeile, gleicher Stichtag = ändern)

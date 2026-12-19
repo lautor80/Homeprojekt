@@ -53,6 +53,8 @@ export async function kostenLesen(von: string, bis: string): Promise<(Kosten & R
 
 export interface VersorgungZeile extends Versorgung {
   vertragsnummer: string | null; kundennummer: string | null; marktlokation: string | null; notiz: string | null;
+  /** Online-Zugang zum Kundenportal; das Passwort selbst nur über GET /versorgung/:id/zugang (Pflegerecht) */
+  zugang_url: string | null; zugang_benutzer: string | null; zugang_passwort_gesetzt: boolean;
   zaehler: string; zaehlernummer: string | null; kostenart: string | null;
 }
 
@@ -61,7 +63,8 @@ export async function versorgungLesen(): Promise<VersorgungZeile[]> {
   const vs = (await sql`select v.id, v.zaehler_id, z.bezeichnung as zaehler, z.nummer as zaehlernummer, v.kostenart_id, k.bezeichnung as kostenart,
                                v.status, v.anbieter, v.tarif, v.vertragsnummer, v.kundennummer, v.marktlokation,
                                v.beginn::text as beginn, v.ende::text as ende, v.mindestlaufzeit_monate, v.frist_wert, v.frist_einheit,
-                               v.verlaengerung_monate, v.preisgarantie_bis::text as preisgarantie_bis, v.bonus::float8 as bonus, v.vorkasse, v.notiz
+                               v.verlaengerung_monate, v.preisgarantie_bis::text as preisgarantie_bis, v.bonus::float8 as bonus, v.vorkasse, v.notiz,
+                               v.zugang_url, v.zugang_benutzer, (v.zugang_passwort is not null) as zugang_passwort_gesetzt
                           from miete.versorgung v join miete.zaehler z on z.id = v.zaehler_id left join miete.kostenarten k on k.id = v.kostenart_id
                          order by z.bezeichnung, v.beginn desc`) as any as VersorgungZeile[];
   const ps = await sql`select id, versorgung_id, gueltig_ab::text as gueltig_ab, arbeitspreis::float8 as arbeitspreis, grundpreis::float8 as grundpreis,

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Dialog, Icon, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
@@ -23,7 +23,8 @@ import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, Tabelle, zahl,
  * Auswertung – Kosten je Jahr aus den Ablesungen, Verbrauch der letzten zwölf Monate, Hochrechnung je Vertrag, Tarifvergleich
  * mit Angeboten (Vorkasse standardmäßig ausgeblendet). Mit Kostenart gehen die Vertragskosten direkt in Übersicht und
  * Nebenkostenabrechnung und ersetzen dort die Belege dieser Kostenart. Auftrags- und Vertragsbestätigungen (PDF) werden beim
- * Ablegen ausgelesen und füllen den Vertrag vor; die Datei geht nach Paperless.
+ * Ablegen ausgelesen und füllen den Vertrag vor; die Datei geht nach Paperless. Je Vertrag lässt sich der Online-Zugang zum
+ * Kundenportal des Versorgers hinterlegen (Adresse, Benutzer, Passwort – das Passwort nur auf Abruf und nur mit Pflegerecht).
  */
 const EDIT = 'miete.versorgung:edit';
 const V = `${M}/versorgung`;
@@ -47,6 +48,7 @@ interface Vertrag {
   anbieter: string; tarif: string | null; vertragsnummer: string | null; kundennummer: string | null; marktlokation: string | null;
   beginn: string; ende: string | null; mindestlaufzeit_monate: number; frist_wert: number; frist_einheit: FristEinheit; verlaengerung_monate: number;
   preisgarantie_bis: string | null; bonus: number; vorkasse: boolean; notiz: string | null; preise: Preis[];
+  zugang_url: string | null; zugang_benutzer: string | null; zugang_passwort_gesetzt: boolean;
   fristen: Fristen; kosten: Kosten | null; kostenVorjahr: Kosten | null; hochrechnung: Hochrechnung | null; anlagen: Anlage[];
 }
 interface Verbrauch12 { von: string; bis: string; verbrauch: number; rate: number; hochgerechnet: boolean; basisTage: number }
@@ -352,6 +354,7 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
         ['Nebenkosten', v.kostenart ?? 'nur Auswertung'],
         ...(v.notiz ? [['Notiz', v.notiz] as [string, string]] : []),
       ]} />
+      <OnlineZugang v={v} edit={edit} />
       {v.fristen.texte.map((t) => <MessageStrip key={t} hideCloseButton design={v.fristen.ampel === 'rot' ? 'Negative' : v.fristen.ampel === 'gelb' ? 'Critical' : 'Information'} style={{ marginTop: '0.4rem' }}>{t}</MessageStrip>)}
 
       {v.status !== 'angebot' && <>
@@ -404,6 +407,41 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
   );
 }
 
+const kopieren = (text: string, was: string) => {
+  navigator.clipboard?.writeText(text).then(() => toast(`${was} kopiert`)).catch(() => toast(`${was} konnte nicht kopiert werden`));
+};
+
+/** Online-Zugang zum Kundenportal: Adresse öffnen, Benutzer kopieren, Passwort anzeigen/kopieren (auf Abruf, nur mit Pflegerecht) */
+function OnlineZugang({ v, edit }: { v: Vertrag; edit: boolean }) {
+  const [passwort, setPasswort] = useState<string | null>(null);
+  const [sichtbar, setSichtbar] = useState(false);
+  useEffect(() => { setPasswort(null); setSichtbar(false); }, [v.id]);
+  if (!v.zugang_url && !v.zugang_benutzer && !v.zugang_passwort_gesetzt) return null;
+  const laden = async () => {
+    if (passwort != null) return passwort;
+    const r = await api.get<{ passwort: string | null }>(`${V}/${v.id}/zugang`);
+    setPasswort(r.passwort ?? '');
+    return r.passwort ?? '';
+  };
+  const knopf = { design: 'Transparent' as const, style: { minWidth: 0 } };
+  return (
+    <>
+      <h4 style={{ margin: '1rem 0 0.4rem' }}>Online-Zugang</h4>
+      <Felder zeilen={[
+        ...(v.zugang_url ? [['Kundenportal', <a key="u" href={v.zugang_url} target="_blank" rel="noopener noreferrer" style={{ wordBreak: 'break-all' }}>{v.zugang_url}</a>] as [string, ReactNode]] : []),
+        ...(v.zugang_benutzer ? [['Benutzername', <span key="b">{v.zugang_benutzer}
+          <Button {...knopf} icon="copy" tooltip="Benutzername kopieren" accessibleName="Benutzername kopieren" onClick={() => kopieren(v.zugang_benutzer!, 'Benutzername')} /></span>] as [string, ReactNode]] : []),
+        ...(v.zugang_passwort_gesetzt ? [['Passwort', edit ? <span key="p" style={{ fontFamily: sichtbar ? 'monospace' : undefined }}>{sichtbar && passwort != null ? passwort : '••••••••'}
+          <Button {...knopf} icon={sichtbar ? 'hide' : 'show'} tooltip={sichtbar ? 'Passwort verbergen' : 'Passwort anzeigen'} accessibleName={sichtbar ? 'Passwort verbergen' : 'Passwort anzeigen'}
+            onClick={() => (sichtbar ? setSichtbar(false) : laden().then(() => setSichtbar(true)).catch(fehlerMelden('Zugangsdaten')))} />
+          <Button {...knopf} icon="copy" tooltip="Passwort kopieren" accessibleName="Passwort kopieren"
+            onClick={() => laden().then((p) => kopieren(p, 'Passwort')).catch(fehlerMelden('Zugangsdaten'))} /></span>
+          : 'hinterlegt (nur mit Pflegerecht sichtbar)'] as [string, ReactNode]] : []),
+      ]} />
+    </>
+  );
+}
+
 function Felder({ zeilen }: { zeilen: [string, ReactNode][] }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(9rem, max-content) 1fr', gap: '0.25rem 1rem', fontSize: '0.9rem' }}>
@@ -424,7 +462,7 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
     marktlokation: start.marktlokation ?? '', beginn: start.beginn ?? heute(), ende: start.ende ?? '', mindestlaufzeit_monate: String(start.mindestlaufzeit_monate ?? 0),
     frist_wert: String(start.frist_wert ?? 1), frist_einheit: (start.frist_einheit ?? 'monate') as FristEinheit, verlaengerung_monate: String(start.verlaengerung_monate ?? 0),
     preisgarantie_bis: start.preisgarantie_bis ?? '', preisgarantie_monate: '', bonus: zahlDe(start.bonus ?? 0), vorkasse: start.vorkasse ?? false, notiz: start.notiz ?? '',
-    arbeitspreis: '', grundpreis: '', abschlag: '',
+    arbeitspreis: '', grundpreis: '', abschlag: '', zugang_url: start.zugang_url ?? '', zugang_benutzer: start.zugang_benutzer ?? '',
   };
   const [f, setF] = useState(() => (erkanntStart ? uebernehmen(leer, erkanntStart, !!start.id) : leer));
   const [dateien, setDateien] = useState<File[]>(dateienStart ?? []);
@@ -433,6 +471,12 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
   const [busy, setBusy] = useState(false);
   const laufend = alle.find((v) => v.id !== start.id && v.zaehler_id === f.zaehler_id && v.status !== 'angebot' && v.beginn < f.beginn && (!v.ende || v.ende >= f.beginn));
   const [vorgaenger, setVorgaenger] = useState(true);
+  // Passwort: beim Ändern auf Abruf geladen; undefined = nicht geladen und nicht angefasst → bleibt beim Sichern unverändert
+  const [passwort, setPasswort] = useState<string | undefined>(start.id ? undefined : '');
+  useEffect(() => {
+    if (!start.id || !start.zugang_passwort_gesetzt) { setPasswort(''); return; }
+    api.get<{ passwort: string | null }>(`${V}/${start.id}/zugang`).then((r) => setPasswort((p) => p ?? r.passwort ?? '')).catch(fehlerMelden('Zugangsdaten'));
+  }, [start.id, start.zugang_passwort_gesetzt]);
 
   function uebernehmen(x: typeof leer, r: Auslesen, ueberschreiben: boolean): typeof leer {
     const e = r.erkannt;
@@ -473,6 +517,7 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
         zaehler_id: f.zaehler_id, kostenart_id: f.kostenart_id, status: f.status, anbieter: f.anbieter, tarif: f.tarif, vertragsnummer: f.vertragsnummer, kundennummer: f.kundennummer,
         marktlokation: f.marktlokation, beginn: f.beginn, ende: f.ende || null, mindestlaufzeit_monate: zahl(f.mindestlaufzeit_monate), frist_wert: zahl(f.frist_wert), frist_einheit: f.frist_einheit,
         verlaengerung_monate: zahl(f.verlaengerung_monate), preisgarantie_bis: f.preisgarantie_bis || null, bonus: zahl(f.bonus), vorkasse: f.vorkasse, notiz: f.notiz,
+        zugang_url: f.zugang_url, zugang_benutzer: f.zugang_benutzer, ...(passwort !== undefined ? { zugang_passwort: passwort } : {}),
         vorgaengerBeenden: !!laufend && vorgaenger,
       };
       let id = start.id ?? null;
@@ -537,6 +582,9 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
         <TextField label="Marktlokation (MaLo-ID)" value={f.marktlokation} onChange={(x) => setF({ ...f, marktlokation: x })} />
         <CheckField label="Vorkasse (Zahlung im Voraus)" checked={f.vorkasse} onChange={(x) => setF({ ...f, vorkasse: x })} />
         <TextField label="Notiz" wide multiline value={f.notiz} onChange={(x) => setF({ ...f, notiz: x })} />
+        <TextField label="Kundenportal (Adresse)" wide value={f.zugang_url} onChange={(x) => setF({ ...f, zugang_url: x })} placeholder="z. B. www.enbw.com/kundenportal" />
+        <TextField label="Benutzername" value={f.zugang_benutzer} onChange={(x) => setF({ ...f, zugang_benutzer: x })} />
+        <TextField label="Passwort" type="Password" value={passwort ?? ''} onChange={setPasswort} placeholder={passwort === undefined ? 'wird geladen …' : undefined} />
       </FormGrid>
       {f.kostenart_id && f.status !== 'angebot' && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>
         Die berechneten Kosten ersetzen in Übersicht und Nebenkostenabrechnung die Belege der Kostenart „{kostenarten.find((k) => k.id === f.kostenart_id)?.bezeichnung}“ im Vertragszeitraum.
