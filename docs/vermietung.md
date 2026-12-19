@@ -30,6 +30,7 @@ Zugang – nie dieselbe Adresse wie ein anderer Bereich).
 | **Mieteinnahmen** | `miete.zahlungen:display` / `:edit` | Eingang erfassen mit Leistungsmonat; Aufteilung wird aus dem Soll vorgeschlagen (Teilzahlung im Verhältnis, Überzahlung zur Miete) und lässt sich ändern. **Monat buchen**: für alle Mietverhältnisse den Eingang in Höhe des Solls erfassen (Dauerauftrag). **In den Folgemonat kopieren** (Kopiersymbol je Zeile): Leistungsmonat und Eingangsdatum +1 Monat, Betrag, Aufteilung und Notiz vorbelegt; ändert sich der Betrag, bleibt die Kaltmiete gleich und die Abweichung geht in den Nebenkosten-Abschlag. |
 | **Laufende Kosten** | `miete.kosten:display` / `:edit` | Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
 | **Zähler** | `miete.zaehler:display` / `:edit` | Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
+| **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
 | **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG, Vorschlag neuer Abschlag. **Festschreiben** (nur abgeschlossene Zeiträume; Stand wird gespeichert), **PDF**, **In Paperless ablegen** (Regel *Nebenkostenabrechnung*), **Versendet** vermerken, **Wieder öffnen** mit Begründung. |
 | **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort). |
 
@@ -65,11 +66,50 @@ eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche und zeigt einen
 **Heizkostenverordnung:** In einem Zweifamilienhaus, in dem der Vermieter eine Wohnung selbst bewohnt, gilt sie nicht zwingend
 (§ 2 HeizkostenV) – Schlüssel frei vereinbar. Bei anderen Häusern: 50–70 % nach Verbrauch (Grundkosten 30–50 %).
 
+## Versorgungsverträge
+
+Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die Nebenkosten, Strom und Wärmepumpe reichen.
+
+- **Vertrag**: Zähler, Status (*aktiv*, *gekündigt*, *beendet*, *Angebot*), Anbieter, Tarif, Vertrags-/Kundennummer, Marktlokation,
+  Lieferbeginn/Ende, Mindestlaufzeit, Kündigungsfrist (Tage/Wochen/Monate), Verlängerung danach (0 = jederzeit kündbar),
+  Preisgarantie bis, Bonus gesamt, Vorkasse, Kostenart (leer = nur Auswertung).
+- **Preise ab Stichtag** (brutto): Arbeitspreis ct/kWh, Grundpreis €/Monat, Abschlag €/Monat. Preisänderung = neue Zeile.
+- **Ein Vertrag je Zähler**: Überschneidungen liefernder Verträge werden abgelehnt. Beim Anlegen des Nachfolgers kann der
+  laufende Vertrag zum Vortag beendet werden (*gekündigt* bzw. *beendet*). Angebote dürfen sich überschneiden.
+- **Kosten** = Verbrauch aus den Ablesungen (Grenzen wie in der Abrechnung, sonst linear) × Arbeitspreis je Preisperiode +
+  Grundpreis (monatsgenau anteilig) − Bonus (auf die ersten 12 Monate verteilt). Fehlt der Verbrauch, zählt nur der Grundpreis
+  (Hinweis in der Abrechnung).
+- **In die Nebenkosten**: Mit Kostenart (vorgeschlagen: die Kostenart, deren Hauptzähler der Zähler ist) wird der Vertrag in
+  Übersicht und Nebenkostenabrechnung zur Kostenposition dieser Kostenart. **Belege derselben Kostenart werden im
+  Vertragszeitraum ersetzt** (mit Leistungszeitraum anteilig für die nicht abgedeckten Tage, ohne ganz) – Abschläge und
+  Jahresrechnung des Versorgers zählen also nicht doppelt. Verteilt wird wie bisher nach dem Schlüssel der Kostenart.
+- **Verbrauch der letzten 12 Monate**: bis zur letzten Ablesung; mit kürzerer Historie aus der Rate zwischen erster und letzter
+  Ablesung hochgerechnet (gekennzeichnet). Grundlage für Tarifvergleich und Hochrechnung.
+- **Hochrechnung je Vertrag und Jahr**: bis zur letzten Ablesung gemessen, danach Tagesdurchschnitt der letzten 12 Monate
+  (gleichmäßiger Verbrauch angenommen) – Kosten, Abschläge laut Vertrag, Nachzahlung/Guthaben, kostendeckender Abschlag.
+- **Fristen**: nächstes mögliches Ende (Mindestlaufzeit, danach Verlängerung bzw. jederzeit mit Frist), *kündbar bis*
+  (Eingang beim Anbieter), Ampel gelb ab acht Wochen vor Frist bzw. Ende der Preisgarantie, rot bei angekündigter
+  **Preiserhöhung** (Sonderkündigung bis zum Vortag des Wirksamwerdens) oder abgelaufenem Ende bei Status *aktiv*.
+- **Tarifvergleich**: aktueller Tarif mit dem jüngsten (auch angekündigten) Preis gegen Angebote, je 1. Jahr (mit Bonus) und
+  Folgejahre, Differenz zum aktuellen Tarif. Angebote mit **Vorkasse** sind ausgeblendet und lassen sich zuschalten.
+- **Vorbelegung aus Dokument**: PDF (Auftrags-/Vertragsbestätigung, Preisblatt, z. B. CHECK24/EnBW) in *Vertrag anlegen*
+  ziehen → Text lokal mit pdftotext (gescannt: tesseract), **keine KI**; erkannt werden Anbieter, Tarif, Vertrags-/Auftrags-/
+  Kundennummer, Marktlokation, Zählernummer (→ Zähler und Kostenart), Lieferbeginn, Arbeitspreis (ct oder €/kWh), Grundpreis
+  (€/Jahr → €/Monat), Abschlag, Boni (Sofort-, Neukunden-, Wechselbonus … je Art einmal), Preisgarantie (Monate oder Datum),
+  Mindestlaufzeit, Kündigungsfrist, Verlängerung, Vorkasse. Die Datei geht mit dem Sichern nach Paperless. Im Detail eines
+  bestehenden Vertrags: abgelegtes PDF wird ebenfalls ausgelesen → *Erkannte Werte übernehmen* bzw. *als neuen Preis vormerken*.
+- **Anlagen**: Anlagen-Rahmen (`AnlagenRahmen`), Ablagekontext *Versorgungsvertrag* (`versorgung.vertrag`: Titel
+  „Versorgungsvertrag {zaehler} – {anbieter} {tarif}“, Korrespondent = Anbieter, Tags „Versorgungsvertrag, {objekt}“); das Portal
+  speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich.
+- **Zähler**: Die Zählerkarte zeigt den laufenden Vertrag mit *kündbar bis* und Ampel, Knopf *Verträge*.
+
 ## Arbeitsvorrat (Startseite, Block „Vermietung“)
 
 - **Miete offen** je Mietverhältnis (Soll seit Jahresbeginn − Eingänge; der laufende Monat zählt ab dem 6.).
 - **Nebenkostenabrechnung <Vorjahr> erstellen** – solange ein Mietverhältnis des Vorjahres nicht festgeschrieben ist; ab Oktober rot (Frist § 556 Abs. 3 BGB: 12 Monate nach Ende des Abrechnungszeitraums).
 - **Zählerstand zum Jahreswechsel** – im Januar/Februar je Zähler ohne Ablesung um den 31.12.
+- **Versorgungsvertrag** – Kündigungsfrist in den nächsten acht Wochen, Ende der Preisgarantie, Preiserhöhung (Sonderkündigung),
+  Lücke ohne Vertrag und **Ablesung zum Vertragswechsel** (ab 14 Tage vor dem Stichtag, solange am Vortag/Stichtag keine Ablesung vorliegt).
 - Störungen des Paperless-Zugangs meldet der Kern (Administration).
 
 ## Paperless
@@ -94,13 +134,19 @@ eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche und zeigt einen
 | `modules/miete/server/migrations/003_hausstrom_personen.sql` | Haushaltsstrom (gemeinsam) auf *nach Personen* |
 | `modules/miete/server/migrations/004_kostenart_telefon.sql` | Kostenart *Telefon/Internet* (zu gleichen Teilen, umlagefähig) |
 | `modules/miete/server/migrations/005_abrechnungszeitraum.sql` | Tabelle `abrechnungszeitraeume` (Jahr, von, bis; ohne Eintrag Kalenderjahr); 2026 ab 01.02., wenn ein Mietverhältnis an diesem Tag beginnt |
+| `modules/miete/server/migrations/006_versorgungsvertraege.sql` | Tabellen `versorgung`, `versorgung_preise`, `versorgung_anlagen`; Rechte aus dem Zählerrecht vorbelegt |
+| `modules/miete/server/versorgung.ts` | Rechenlogik Versorgungsverträge: Kosten, Fristen, letzte 12 Monate, Hochrechnung, Tarifvergleich, Prüfungen, Übernahme in die Nebenkosten |
+| `modules/miete/server/versorgung-erkennung.ts` | Vorbelegung aus Auftrags-/Vertragsbestätigung (Mustererkennung, ohne KI) |
+| `modules/miete/server/versorgung-routes.ts` | Routen `/api/m/miete/versorgung…`, Arbeitsvorrat |
+| `modules/miete/web/Versorgung.tsx` | App *Versorgungsverträge* |
+| `server/test/miete_versorgung.test.ts`, `miete_versorgung_db.test.ts` | Logik und Erkennung; Durchlauf mit Datenbank (Wechsel, Übernahme in die Abrechnung) |
 | `server/test/miete_abrechnungszeitraum.test.ts` | Abrechnungszeitraum: Prüfregeln, Verbrauch ab Einzugsablesung, erstes Jahr ab Einzug mit Wärmepumpe zu gleichen Teilen |
 
 ## Nächste Ausbaustufen (nicht umgesetzt)
 
 1. **Bankimport** (CSV/CAMT) mit Zuordnung der Mieteingänge über Verwendungszweck/IBAN – Baustein wie *Bankimport* im Verein.
 2. **Versand der Abrechnung** per E-Mail (n8n) mit Freigabelink aus Paperless; Mieterportal (Selbstbedienung) mit Zugang zur eigenen Abrechnung.
-3. **Wiederkehrende Kosten** (Abschläge an Versorger automatisch je Monat anlegen) und Abgleich mit der Jahresendabrechnung des Versorgers.
+3. **Wiederkehrende Kosten** (Abschläge an Versorger automatisch je Monat anlegen) und Abgleich mit der Jahresendabrechnung des Versorgers – für Strom/Wärmepumpe mit Versorgungsvertrag erledigt (Kosten aus Vertrag), Abgleich mit der Versorgerrechnung offen.
 4. **Anlage V / Steuer**: Einnahmen-/Werbungskostenübersicht je Jahr (Kaltmiete, umgelegte Nebenkosten, Abschreibung, Zinsen).
 5. **Mehrere Häuser** (heute ein Objekt je Installation).
 6. Abgeschaltete Funktionen über den Funktionsschalter (z. B. „Monat buchen“).

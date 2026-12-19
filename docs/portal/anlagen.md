@@ -49,6 +49,7 @@ Zeigt eine Seite zwei Rahmen, hat nur der eigentliche Ablageort `seitenZiel`. Ei
 | Aufgabe (Vorstand, Meine Aufgaben) | `modules/tco/web/vorstand/AufgabeDetail.tsx` | zweiter Rahmen „zum Thema“ nur Anzeige |
 | Projekt | `modules/tco/web/projekte/Projektplanung.tsx` | eigene Anlagen am Projektthema; Anlagen der Themen und Vorgänge als Referenz |
 | Checkliste | `modules/tco/web/checklisten/ChecklistenZusatz.tsx` | Checkliste und Punkt |
+| Versorgungsvertrag (Vermietung) | `modules/miete/web/Versorgung.tsx` | beim neuen Vertrag vorgemerkt; abgelegte PDFs werden ausgelesen und belegen den Vertrag vor |
 
 Noch mit eigener Darstellung (umstellen, wenn die Anwendung angefasst wird):
 

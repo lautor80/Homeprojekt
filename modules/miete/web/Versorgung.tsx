@@ -1,0 +1,512 @@
+import { useState, type ReactNode } from 'react';
+import { Button, Dialog, Icon, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { api } from '@core/api';
+import { AppPage } from '@core/components/AppPage';
+import { ANLAGEN_HINWEIS, AnlagenRahmen, type RahmenAnlage } from '@core/components/AnlagenRahmen';
+import { ChangeHistoryButton } from '@core/components/ChangeHistory';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
+import { dateiLesen } from '@core/datei';
+import { fehlerMelden } from '@core/fehler';
+import { CheckField, FormGrid, TextField } from '@core/components/FormFields';
+import { Empty, Section } from '@core/components/Section';
+import { useLoad } from '@core/components/useLoad';
+import { useCan } from '@core/session';
+import { toast } from '@core/toast';
+import { DIALOG_BREITE } from '@core/geraet';
+import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, Tabelle, zahl, ZahlFeld, type Kostenart, type Zaehler } from './util';
+
+/**
+ * Versorgungsverträge (19.12.2026): je Zähler ein Liefervertrag (Strom, Wärmepumpe) mit Preisen ab Stichtag, Fristen und
+ * Auswertung – Kosten je Jahr aus den Ablesungen, Verbrauch der letzten zwölf Monate, Hochrechnung je Vertrag, Tarifvergleich
+ * mit Angeboten (Vorkasse standardmäßig ausgeblendet). Mit Kostenart gehen die Vertragskosten direkt in Übersicht und
+ * Nebenkostenabrechnung und ersetzen dort die Belege dieser Kostenart. Auftrags- und Vertragsbestätigungen (PDF) werden beim
+ * Ablegen ausgelesen und füllen den Vertrag vor; die Datei geht nach Paperless.
+ */
+const EDIT = 'miete.versorgung:edit';
+const V = `${M}/versorgung`;
+
+type Status = 'angebot' | 'aktiv' | 'gekuendigt' | 'beendet';
+type FristEinheit = 'tage' | 'wochen' | 'monate';
+const STATUS: { key: Status; text: string }[] = [{ key: 'aktiv', text: 'aktiv' }, { key: 'gekuendigt', text: 'gekündigt' }, { key: 'beendet', text: 'beendet' }, { key: 'angebot', text: 'Angebot' }];
+const STATUS_STATE: Record<Status, 'Positive' | 'Critical' | 'None' | 'Information'> = { aktiv: 'Positive', gekuendigt: 'Critical', beendet: 'None', angebot: 'Information' };
+const EINHEITEN: { key: FristEinheit; text: string }[] = [{ key: 'tage', text: 'Tage' }, { key: 'wochen', text: 'Wochen' }, { key: 'monate', text: 'Monate' }];
+const AMPEL: Record<'gruen' | 'gelb' | 'rot', { state: 'Positive' | 'Critical' | 'Negative'; text: string }> = {
+  gruen: { state: 'Positive', text: 'Fristen ok' }, gelb: { state: 'Critical', text: 'Frist naht' }, rot: { state: 'Negative', text: 'Handeln' },
+};
+
+interface Preis { id: number; gueltig_ab: string; arbeitspreis: number; grundpreis: number; abschlag: number | null }
+interface Anlage { id: number; dateiname: string; url: string | null; groesse: number | null; paperless_id: number | null; ablage_fehler: string | null; erstellt_von: string | null; erstellt_am: string }
+interface Kosten { von: string; bis: string; tage: number; verbrauch: number | null; arbeit: number; grund: number; bonus: number; summe: number; abschlaege: number; effektivpreis: number | null; vollstaendig: boolean }
+interface Hochrechnung { von: string; bis: string; abgelesenBis: string | null; verbrauch: number | null; kosten: number; abschlaege: number; differenz: number; abschlagEmpfohlen: number | null; effektivpreis: number | null }
+interface Fristen { naechstesEnde: string | null; kuendigenBis: string | null; sonderkuendigung: { ab: string; bis: string; text: string } | null; ampel: 'gruen' | 'gelb' | 'rot' | null; texte: string[] }
+interface Vertrag {
+  id: number; zaehler_id: number; zaehler: string; zaehlernummer: string | null; kostenart_id: number | null; kostenart: string | null; status: Status;
+  anbieter: string; tarif: string | null; vertragsnummer: string | null; kundennummer: string | null; marktlokation: string | null;
+  beginn: string; ende: string | null; mindestlaufzeit_monate: number; frist_wert: number; frist_einheit: FristEinheit; verlaengerung_monate: number;
+  preisgarantie_bis: string | null; bonus: number; vorkasse: boolean; notiz: string | null; preise: Preis[];
+  fristen: Fristen; kosten: Kosten | null; kostenVorjahr: Kosten | null; hochrechnung: Hochrechnung | null; anlagen: Anlage[];
+}
+interface Verbrauch12 { von: string; bis: string; verbrauch: number; rate: number; hochgerechnet: boolean; basisTage: number }
+interface Vergleich { id: number; anbieter: string; tarif: string | null; status: Status; vorkasse: boolean; ersteJahr: number; folgejahr: number; arbeitspreis: number; grundpreis: number; bonus: number }
+interface ZaehlerAuswertung {
+  id: number; bezeichnung: string; nummer: string | null; masseinheit: string; aktiv: boolean; letzteAblesung: { datum: string; stand: number } | null;
+  verbrauch12: Verbrauch12 | null; monate: { monat: number; jahr: number | null; vorjahr: number | null }[]; aktuell_id: number | null;
+  pruefungen: { art: string; datum: string; text: string }[]; vergleich: Vergleich[];
+}
+interface Daten { heute: string; jahr: number; zaehler: ZaehlerAuswertung[]; vertraege: Vertrag[] }
+interface Erkannt {
+  anbieter?: string; tarif?: string; vertragsnummer?: string; kundennummer?: string; marktlokation?: string; zaehlernummer?: string; beginn?: string;
+  arbeitspreis?: number; grundpreis?: number; abschlag?: number; bonus?: number; preisgarantie_monate?: number; preisgarantie_bis?: string;
+  mindestlaufzeit_monate?: number; frist_wert?: number; frist_einheit?: FristEinheit; verlaengerung_monate?: number; vorkasse?: boolean;
+  bisheriger_anbieter?: string; belege: string[]; hinweise: string[];
+}
+interface Auslesen { erkannt: Erkannt | null; zaehler_id: number | null; kostenart_id: number | null; laufend: { id: number; anbieter: string; tarif: string | null } | null; text: string }
+
+const zahlDe = (x: number | null | undefined, nk = 2) => (x == null ? '' : x.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk }));
+const kwh = (x: number | null | undefined) => (x == null ? '–' : `${x.toLocaleString('de-DE', { maximumFractionDigits: 0 })} kWh`);
+const ct = (x: number | null | undefined) => (x == null ? '–' : `${zahlDe(x)} ct/kWh`);
+const preisText = (x: number | null | undefined) => (x == null ? '' : x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 }));
+const name = (v: Pick<Vertrag, 'anbieter' | 'tarif'>) => `${v.anbieter}${v.tarif ? ` · ${v.tarif}` : ''}`;
+const aktuellerPreis = (v: Vertrag, d = heute()) => [...v.preise].sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab)).filter((p, i) => i === 0 || p.gueltig_ab <= d).at(-1) ?? null;
+const plusMonate = (d: string, n: number) => {
+  const m0 = +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1 + n, y = Math.floor(m0 / 12), m = m0 - y * 12 + 1;
+  const letzter = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, '0')}-${String(Math.min(+d.slice(8, 10), letzter)).padStart(2, '0')}`;
+};
+const vortag = (d: string) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) - 1)).toISOString().slice(0, 10);
+const dateienLesen = (files: File[]) => Promise.all(files.map(async (f) => ({ name: f.name, data: await dateiLesen(f) })));
+const istPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
+export function VersorgungSeite() {
+  const can = useCan();
+  const [jahr, setJahr] = useState(new Date().getFullYear());
+  const d = useLoad(() => api.get<Daten>(`${V}?jahr=${jahr}`), [jahr]);
+  const zs = useLoad(() => api.get<Zaehler[]>(`${M}/zaehler`), []);
+  const ka = useLoad(() => api.get<Kostenart[]>(`${M}/kostenarten`).catch(() => [] as Kostenart[]), []);
+  const [dialog, setDialog] = useState<{ v: Partial<Vertrag>; dateien?: File[]; erkannt?: Auslesen | null } | null>(null);
+  const [detail, setDetail] = useState<number | null>(null);
+  const [mitVorkasse, setMitVorkasse] = useState(false);
+  const daten = d.data;
+  const vertraege = daten?.vertraege ?? [];
+
+  return (
+    <AppPage title="Versorgungsverträge" subtitle={`${vertraege.filter((v) => v.status !== 'angebot').length} Verträge, ${vertraege.filter((v) => v.status === 'angebot').length} Angebote`}
+      actions={<>
+        <JahrAuswahl jahr={jahr} onChange={setJahr} />
+        {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ v: { status: 'aktiv', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 } })}>Vertrag anlegen</Button>}
+      </>}>
+      {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
+      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        Je Zähler ein Vertrag. Die Kosten rechnet das Portal aus Verbrauch (Ablesungen) × Arbeitspreis plus Grundpreis, der Bonus wird auf das erste Vertragsjahr verteilt.
+        Mit Kostenart gehen sie direkt in Übersicht und Nebenkostenabrechnung und ersetzen dort die Belege dieser Kostenart im Vertragszeitraum.
+        Eine Auftrags- oder Vertragsbestätigung (PDF) einfach in „Vertrag anlegen“ ziehen – erkannte Angaben werden vorbelegt.
+      </MessageStrip>
+      {daten && !daten.zaehler.length && <Empty>Noch keine Zähler – zuerst unter „Zähler“ anlegen.</Empty>}
+      {daten?.zaehler.map((z) => (
+        <ZaehlerKarte key={z.id} z={z} jahr={jahr} heuteTag={daten.heute} vertraege={vertraege.filter((v) => v.zaehler_id === z.id)} mitVorkasse={mitVorkasse} setMitVorkasse={setMitVorkasse}
+          onVertrag={(id) => setDetail(id)} onNeu={can(EDIT) ? () => setDialog({ v: { zaehler_id: z.id, status: 'aktiv', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 } }) : null}
+          onAngebot={can(EDIT) ? () => setDialog({ v: { zaehler_id: z.id, status: 'angebot', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 } }) : null} />
+      ))}
+      {dialog && <VertragDialog start={dialog.v} dateienStart={dialog.dateien} erkanntStart={dialog.erkannt ?? null} alle={vertraege} zaehler={zs.data ?? []} kostenarten={ka.data ?? []}
+        onClose={(neu) => { setDialog(null); if (neu) { d.reload(); if (typeof neu === 'number') setDetail(neu); } }} />}
+      {detail && vertraege.find((v) => v.id === detail) && <DetailDialog v={vertraege.find((v) => v.id === detail)!} jahr={jahr} edit={can(EDIT)} onGeaendert={d.reload}
+        onAendern={(v, erkannt) => { setDetail(null); setDialog({ v, erkannt }); }} onClose={() => setDetail(null)} />}
+    </AppPage>
+  );
+}
+
+// ------------------------------------------------------------------ Karte je Zähler
+function ZaehlerKarte({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkasse, onVertrag, onNeu, onAngebot }: {
+  z: ZaehlerAuswertung; jahr: number; heuteTag: string; vertraege: Vertrag[]; mitVorkasse: boolean; setMitVorkasse: (b: boolean) => void;
+  onVertrag: (id: number) => void; onNeu: (() => void) | null; onAngebot: (() => void) | null;
+}) {
+  const aktuell = vertraege.find((v) => v.id === z.aktuell_id) ?? null;
+  const liefernd = vertraege.filter((v) => v.status !== 'angebot');
+  const angebote = vertraege.filter((v) => v.status === 'angebot');
+  const ampel = aktuell?.fristen.ampel ? AMPEL[aktuell.fristen.ampel] : null;
+  const vergleich = z.vergleich.filter((x) => mitVorkasse || !x.vorkasse);
+  const ausgeblendet = z.vergleich.length - vergleich.length;
+  const basis = z.vergleich.find((x) => x.id === aktuell?.id);
+  return (
+    <Section title={z.bezeichnung} count={liefernd.length}
+      status={<>{aktuell ? <ObjectStatus state={STATUS_STATE[aktuell.status]}>{name(aktuell)}</ObjectStatus> : <ObjectStatus state="Critical">kein Vertrag</ObjectStatus>}
+        {ampel && <ObjectStatus state={ampel.state} showDefaultIcon>{ampel.text}</ObjectStatus>}</>}
+      actions={<>{onNeu && <Button icon="add" onClick={onNeu}>Vertrag</Button>}{onAngebot && <Button design="Transparent" icon="compare" onClick={onAngebot}>Angebot</Button>}</>}>
+      <div className="portal-muted" style={{ fontSize: '0.85rem', marginBottom: '0.5rem' }}>
+        {[z.nummer && `Zähler ${z.nummer}`, z.letzteAblesung && `zuletzt abgelesen am ${dat(z.letzteAblesung.datum)}`].filter(Boolean).join(' · ')}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+        <Kachel titel="Verbrauch letzte 12 Monate" wert={z.verbrauch12 ? kwh(z.verbrauch12.verbrauch) : '–'}
+          info={z.verbrauch12 ? `${dat(z.verbrauch12.von)} – ${dat(z.verbrauch12.bis)}${z.verbrauch12.hochgerechnet ? ` · hochgerechnet aus ${z.verbrauch12.basisTage} Tagen` : ''}` : 'mindestens zwei Ablesungen nötig'} />
+        {aktuell && <Kachel titel="Aktueller Preis" wert={aktuellerPreis(aktuell, heuteTag) ? ct(aktuellerPreis(aktuell, heuteTag)!.arbeitspreis) : '–'}
+          info={aktuellerPreis(aktuell, heuteTag) ? `Grundpreis ${eur(aktuellerPreis(aktuell, heuteTag)!.grundpreis)}/Monat${aktuellerPreis(aktuell, heuteTag)!.abschlag != null ? ` · Abschlag ${eur(aktuellerPreis(aktuell, heuteTag)!.abschlag)}` : ''}` : 'kein Preis hinterlegt'} />}
+        {aktuell?.hochrechnung && <Kachel titel={`Hochrechnung ${jahr}`} wert={eur(aktuell.hochrechnung.kosten)}
+          info={`${aktuell.hochrechnung.differenz > 0 ? 'Nachzahlung' : 'Guthaben'} ca. ${eur(Math.abs(aktuell.hochrechnung.differenz))} · Abschläge ${eur(aktuell.hochrechnung.abschlaege)}`}
+          state={aktuell.hochrechnung.differenz > 0 ? 'Critical' : 'Positive'} />}
+        {aktuell?.fristen.kuendigenBis && <Kachel titel="Kündbar bis" wert={dat(aktuell.fristen.kuendigenBis)} info={`zum ${dat(aktuell.fristen.naechstesEnde)}`} />}
+      </div>
+      {aktuell?.fristen.texte.filter((t) => aktuell.fristen.ampel !== 'gruen' || !t.startsWith('Kündbar')).map((t) => (
+        <MessageStrip key={t} hideCloseButton design={aktuell.fristen.ampel === 'rot' ? 'Negative' : aktuell.fristen.ampel === 'gelb' ? 'Critical' : 'Information'} style={{ marginBottom: '0.4rem' }}>{t}</MessageStrip>
+      ))}
+      {z.pruefungen.map((p) => (
+        <MessageStrip key={p.text} hideCloseButton design={p.art === 'ablesung' ? 'Information' : 'Critical'} style={{ marginBottom: '0.4rem' }}>{p.text}</MessageStrip>
+      ))}
+      <Zeitstrahl vertraege={liefernd} jahr={jahr} heuteTag={heuteTag} onVertrag={onVertrag} />
+      <Tabelle<Vertrag> schluessel={(v) => v.id} leer="Noch kein Vertrag – „Vertrag“ anlegen oder eine Auftragsbestätigung hineinziehen." zeilen={liefernd} onZeile={(v) => onVertrag(v.id)} spalten={[
+        { titel: 'Status', wert: (v) => <ObjectStatus state={STATUS_STATE[v.status]}>{STATUS.find((s) => s.key === v.status)?.text}</ObjectStatus> },
+        { titel: 'Anbieter / Tarif', wert: (v) => <><b>{v.anbieter}</b>{v.tarif && <div className="portal-muted">{v.tarif}</div>}</> },
+        { titel: 'Zeitraum', fest: true, wert: (v) => `${dat(v.beginn)} – ${v.ende ? dat(v.ende) : 'offen'}` },
+        { titel: 'Arbeitspreis', rechts: true, wert: (v) => ct(aktuellerPreis(v, heuteTag)?.arbeitspreis) },
+        { titel: `Verbrauch ${jahr}`, rechts: true, wert: (v) => (v.kosten ? `${kwh(v.kosten.verbrauch)}${v.kosten.vollstaendig ? '' : ' *'}` : '') },
+        { titel: `Kosten ${jahr}`, rechts: true, wert: (v) => (v.kosten ? eur(v.kosten.summe) : ''), summe: (l) => eur(l.reduce((s, v) => s + (v.kosten?.summe ?? 0), 0)) },
+        { titel: 'effektiv', rechts: true, wert: (v) => (v.kosten?.effektivpreis ? ct(v.kosten.effektivpreis) : '') },
+        { titel: `Vorjahr`, rechts: true, wert: (v) => (v.kostenVorjahr ? eur(v.kostenVorjahr.summe) : '') },
+        { titel: 'Nebenkosten', wert: (v) => v.kostenart ?? <span className="portal-muted">nur Auswertung</span> },
+        { titel: '', wert: (v) => (v.anlagen.length ? <span title={`${v.anlagen.length} Anlage(n)`}><Icon name="attachment" /> {v.anlagen.length}</span> : '') },
+      ]} />
+      {liefernd.some((v) => v.kosten && !v.kosten.vollstaendig) && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>* Verbrauch nicht vollständig ermittelbar (Ablesungen fehlen) – nur Grundpreis gerechnet.</p>}
+
+      {z.verbrauch12 && (vergleich.length > 1 || angebote.length > 0) && <>
+        <h4 style={{ margin: '1rem 0 0.4rem' }}>Tarifvergleich bei {kwh(z.verbrauch12.verbrauch)} im Jahr</h4>
+        <Tabelle<Vergleich> schluessel={(x) => x.id} zeilen={[...vergleich].sort((a, b) => a.folgejahr - b.folgejahr)} onZeile={(x) => onVertrag(x.id)} spalten={[
+          { titel: 'Tarif', wert: (x) => <>{x.id === basis?.id ? <ObjectStatus state="Positive">aktuell</ObjectStatus> : <ObjectStatus state="Information">Angebot</ObjectStatus>} <b>{x.anbieter}</b>{x.tarif ? ` · ${x.tarif}` : ''}{x.vorkasse ? <ObjectStatus state="Negative"> Vorkasse</ObjectStatus> : null}</> },
+          { titel: 'Arbeitspreis', rechts: true, wert: (x) => ct(x.arbeitspreis) },
+          { titel: 'Grundpreis', rechts: true, wert: (x) => `${eur(x.grundpreis)}/Monat` },
+          { titel: 'Bonus', rechts: true, wert: (x) => (x.bonus ? eur(x.bonus) : '') },
+          { titel: '1. Jahr', rechts: true, wert: (x) => eur(x.ersteJahr) },
+          { titel: 'Folgejahre', rechts: true, wert: (x) => eur(x.folgejahr) },
+          { titel: 'gegenüber aktuell', rechts: true, wert: (x) => (basis && x.id !== basis.id ? <Delta wert={x.folgejahr - basis.folgejahr} /> : '') },
+        ]} />
+        <div style={{ marginTop: '0.25rem' }}>
+          <CheckField label={`Angebote mit Vorkasse zeigen${ausgeblendet ? ` (${ausgeblendet} ausgeblendet)` : ''}`} checked={mitVorkasse} onChange={setMitVorkasse} />
+        </div>
+        <p className="portal-muted" style={{ fontSize: '0.8rem' }}>Aktueller Tarif mit dem jüngsten, auch angekündigten Preis. Folgejahre ohne Bonus.</p>
+      </>}
+
+      <VerbrauchMonate z={z} jahr={jahr} />
+    </Section>
+  );
+}
+
+function Kachel({ titel, wert, info, state }: { titel: string; wert: ReactNode; info?: ReactNode; state?: 'Critical' | 'Positive' }) {
+  const farbe = state === 'Critical' ? 'var(--sapCriticalTextColor)' : state === 'Positive' ? 'var(--sapPositiveTextColor)' : undefined;
+  return (
+    <div style={{ border: '1px solid var(--sapList_BorderColor)', borderRadius: '0.5rem', padding: '0.5rem 0.75rem', minWidth: '11rem', flex: '1 1 11rem' }}>
+      <div className="portal-muted" style={{ fontSize: '0.8rem' }}>{titel}</div>
+      <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: farbe }}>{wert}</div>
+      {info && <div className="portal-muted" style={{ fontSize: '0.8rem' }}>{info}</div>}
+    </div>
+  );
+}
+
+const Delta = ({ wert }: { wert: number }) => (
+  <span style={{ color: wert < 0 ? 'var(--sapPositiveTextColor)' : wert > 0 ? 'var(--sapNegativeTextColor)' : undefined, fontWeight: 'bold' }}>{wert > 0 ? '+' : ''}{eur(wert)}</span>
+);
+
+/** Zeitstrahl: Vorjahre bis Folgejahr, je Vertrag ein Balken, Preiswechsel als Strich, heute als Linie */
+function Zeitstrahl({ vertraege, jahr, heuteTag, onVertrag }: { vertraege: Vertrag[]; jahr: number; heuteTag: string; onVertrag: (id: number) => void }) {
+  if (!vertraege.length) return null;
+  const von = `${jahr - 2}-01-01`, bis = `${jahr + 1}-12-31`;
+  const t = (d: string) => Date.parse(d);
+  const pos = (d: string) => Math.max(0, Math.min(100, (t(d) - t(von)) / (t(bis) - t(von)) * 100));
+  const farbe: Record<Status, string> = { aktiv: 'var(--sapPositiveColor)', gekuendigt: 'var(--sapCriticalColor)', beendet: 'var(--sapNeutralColor)', angebot: 'var(--sapInformativeColor)' };
+  return (
+    <div style={{ position: 'relative', margin: '0.5rem 0 1rem', paddingTop: '1.1rem' }}>
+      {[jahr - 2, jahr - 1, jahr, jahr + 1].map((j) => (
+        <div key={j} className="portal-muted" style={{ position: 'absolute', top: 0, left: `${pos(`${j}-01-01`)}%`, fontSize: '0.75rem', borderLeft: '1px solid var(--sapList_BorderColor)', paddingLeft: 3, height: `${1.1 + vertraege.length * 1.6}rem` }}>{j}</div>
+      ))}
+      {vertraege.map((v) => {
+        const a = pos(v.beginn), e = pos(v.ende ?? bis);
+        return (
+          <div key={v.id} style={{ position: 'relative', height: '1.6rem' }}>
+            <div title={`${name(v)}: ${dat(v.beginn)} – ${v.ende ? dat(v.ende) : 'offen'}`} onClick={() => onVertrag(v.id)}
+              style={{ position: 'absolute', left: `${a}%`, width: `${Math.max(0.5, e - a)}%`, top: 3, height: '1.2rem', borderRadius: 4, background: farbe[v.status], opacity: 0.85, cursor: 'pointer',
+                color: 'white', fontSize: '0.75rem', overflow: 'hidden', whiteSpace: 'nowrap', paddingLeft: 4, lineHeight: '1.2rem' }}>
+              {v.anbieter}
+              {v.preise.slice(1).map((p) => <span key={p.id} style={{ position: 'absolute', left: `${(pos(p.gueltig_ab) - a) / Math.max(0.5, e - a) * 100}%`, top: 0, bottom: 0, borderLeft: '2px dashed white' }} />)}
+            </div>
+          </div>
+        );
+      })}
+      {heuteTag >= von && heuteTag <= bis && <div style={{ position: 'absolute', top: '1rem', bottom: 0, left: `${pos(heuteTag)}%`, borderLeft: '2px solid var(--sapNegativeColor)' }} title={`heute ${dat(heuteTag)}`} />}
+    </div>
+  );
+}
+
+const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+/** Verbrauch je Monat im gewählten Jahr gegen das Vorjahr (linear zwischen den Ablesungen) */
+function VerbrauchMonate({ z, jahr }: { z: ZaehlerAuswertung; jahr: number }) {
+  if (!z.monate.some((m) => m.jahr != null || m.vorjahr != null)) return null;
+  const max = Math.max(1, ...z.monate.flatMap((m) => [m.jahr ?? 0, m.vorjahr ?? 0]));
+  return (
+    <>
+      <h4 style={{ margin: '1rem 0 0.4rem' }}>Verbrauch je Monat ({z.masseinheit}) – <span style={{ color: 'var(--sapChart_OrderedColor_5)' }}>■</span> {jahr} <span style={{ color: 'var(--sapNeutralColor)' }}>■</span> {jahr - 1}</h4>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: '0.25rem', alignItems: 'end', height: '7rem' }}>
+        {z.monate.map((m) => (
+          <div key={m.monat} style={{ display: 'flex', gap: 2, alignItems: 'end', height: '100%' }}
+            title={`${MONATE[m.monat - 1]}: ${m.jahr == null ? '–' : kwh(m.jahr)} (${jahr}), ${m.vorjahr == null ? '–' : kwh(m.vorjahr)} (${jahr - 1})`}>
+            <div style={{ flex: 1, height: `${(m.vorjahr ?? 0) / max * 100}%`, background: 'var(--sapNeutralColor)', opacity: 0.5, borderRadius: '2px 2px 0 0' }} />
+            <div style={{ flex: 1, height: `${(m.jahr ?? 0) / max * 100}%`, background: 'var(--sapChart_OrderedColor_5)', borderRadius: '2px 2px 0 0' }} />
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: '0.25rem', fontSize: '0.75rem', textAlign: 'center' }} className="portal-muted">
+        {z.monate.map((m) => <div key={m.monat}>{MONATE[m.monat - 1]}<br />{m.jahr == null ? '–' : Math.round(m.jahr).toLocaleString('de-DE')}</div>)}
+      </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Detail: Preise, Kosten, Hochrechnung, Anlagen
+function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose }: {
+  v: Vertrag; jahr: number; edit: boolean; onGeaendert: () => void; onAendern: (v: Partial<Vertrag>, erkannt: Auslesen | null) => void; onClose: () => void;
+}) {
+  const letzter = [...v.preise].sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab)).at(-1);
+  const [p, setP] = useState({ gueltig_ab: heute(), arbeitspreis: preisText(letzter?.arbeitspreis), grundpreis: zahlDe(letzter?.grundpreis), abschlag: zahlDe(letzter?.abschlag) });
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [erkannt, setErkannt] = useState<Auslesen | null>(null);
+  const [loeschen, setLoeschen] = useState(false);
+  const h = v.hochrechnung, k = v.kosten;
+
+  async function preisSichern() {
+    try {
+      await api.post(`${V}/${v.id}/preise`, { gueltig_ab: p.gueltig_ab, arbeitspreis: zahl(p.arbeitspreis), grundpreis: zahl(p.grundpreis), abschlag: p.abschlag.trim() ? zahl(p.abschlag) : null });
+      toast('Preis gesichert'); onGeaendert();
+    } catch (e) { setFehler((e as Error).message); }
+  }
+  async function preisWeg(id: number) {
+    try { await api.del(`${V}/preise/${id}`); onGeaendert(); } catch (e) { setFehler((e as Error).message); }
+  }
+  async function entfernen(reason: string) {
+    setLoeschen(false);
+    try { await api.del(`${V}/${v.id}`, { reason }); toast('Vertrag gelöscht'); onGeaendert(); onClose(); } catch (e) { setFehler((e as Error).message); }
+  }
+  const anlagen: RahmenAnlage[] = v.anlagen.map((a) => ({
+    key: a.id, name: a.dateiname, href: a.url ?? `${V}/anlagen/${a.id}`, link: !!a.url, groesse: a.groesse,
+    symbol: !a.url && a.paperless_id ? <Icon name="documents" accessibleName={`In Paperless abgelegt (Dokument ${String(a.paperless_id).padStart(6, '0')})`} showTooltip />
+      : !a.url && a.ablage_fehler ? <Icon name="alert" design="Critical" accessibleName={a.ablage_fehler} showTooltip /> : null,
+    info: [a.erstellt_von, dat(a.erstellt_am)].filter(Boolean).join(', '),
+    entfernen: edit ? async () => { const r = await api.del<{ text: string }>(`${V}/anlagen/${a.id}`); onGeaendert(); return r.text; } : null,
+  }));
+
+  return (
+    <Dialog open headerText={`${v.zaehler}: ${name(v)}`} style={{ width: DIALOG_BREITE.L }} onClose={onClose}
+      footer={<FussLeiste startContent={edit ? <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button> : undefined}
+        endContent={<>{edit && <Button icon="edit" onClick={() => onAendern(v, null)}>Ändern</Button>}<Button onClick={onClose}>Schließen</Button></>} />}>
+      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
+      {erkannt?.erkannt && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        Im Dokument erkannt: {erkannt.erkannt.belege.join(' · ')}.{' '}
+        <Button design="Emphasized" onClick={() => onAendern(v, erkannt)}>Erkannte Werte übernehmen</Button>
+        {erkannt.erkannt.arbeitspreis != null && <Button design="Transparent" onClick={() => setP({ gueltig_ab: erkannt.erkannt!.beginn ?? p.gueltig_ab, arbeitspreis: preisText(erkannt.erkannt!.arbeitspreis), grundpreis: zahlDe(erkannt.erkannt!.grundpreis ?? zahl(p.grundpreis)), abschlag: zahlDe(erkannt.erkannt!.abschlag ?? (p.abschlag ? zahl(p.abschlag) : null)) })}>als neuen Preis vormerken</Button>}
+      </MessageStrip>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+        <ObjectStatus state={STATUS_STATE[v.status]}>{STATUS.find((s) => s.key === v.status)?.text}</ObjectStatus>
+        {v.fristen.ampel && <ObjectStatus state={AMPEL[v.fristen.ampel].state} showDefaultIcon>{AMPEL[v.fristen.ampel].text}</ObjectStatus>}
+        {v.vorkasse && <ObjectStatus state="Negative">Vorkasse</ObjectStatus>}
+      </div>
+      <Felder zeilen={[
+        ['Zeitraum', `${dat(v.beginn)} – ${v.ende ? dat(v.ende) : 'offen'}`],
+        ['Mindestlaufzeit', v.mindestlaufzeit_monate ? `${v.mindestlaufzeit_monate} Monate` : '–'],
+        ['Kündigungsfrist', `${v.frist_wert} ${EINHEITEN.find((e) => e.key === v.frist_einheit)?.text}${v.verlaengerung_monate ? `, Verlängerung um ${v.verlaengerung_monate} Monate` : ', danach jederzeit'}`],
+        ['Preisgarantie bis', v.preisgarantie_bis ? dat(v.preisgarantie_bis) : '–'],
+        ['Bonus', v.bonus ? `${eur(v.bonus)} (auf die ersten 12 Monate verteilt)` : '–'],
+        ['Vertrags-/Kundennr.', [v.vertragsnummer, v.kundennummer].filter(Boolean).join(' / ') || '–'],
+        ['Marktlokation', v.marktlokation ?? '–'],
+        ['Nebenkosten', v.kostenart ?? 'nur Auswertung'],
+        ...(v.notiz ? [['Notiz', v.notiz] as [string, string]] : []),
+      ]} />
+      {v.fristen.texte.map((t) => <MessageStrip key={t} hideCloseButton design={v.fristen.ampel === 'rot' ? 'Negative' : v.fristen.ampel === 'gelb' ? 'Critical' : 'Information'} style={{ marginTop: '0.4rem' }}>{t}</MessageStrip>)}
+
+      {v.status !== 'angebot' && <>
+        <h4 style={{ margin: '1rem 0 0.4rem' }}>Kosten {jahr}</h4>
+        <Felder zeilen={[
+          ['Verbrauch', k ? `${kwh(k.verbrauch)}${k.vollstaendig ? '' : ' (unvollständig – Ablesungen fehlen)'} · ${dat(k.von)} – ${dat(k.bis)}` : '–'],
+          ['Arbeit + Grund − Bonus', k ? `${eur(k.arbeit)} + ${eur(k.grund)} − ${eur(k.bonus)} = ${eur(k.summe)}` : '–'],
+          ['effektiv', k?.effektivpreis ? ct(k.effektivpreis) : '–'],
+          ['Hochrechnung', h ? `${eur(h.kosten)} bei ${kwh(h.verbrauch)}${h.abgelesenBis ? ` (abgelesen bis ${dat(h.abgelesenBis)}, danach Durchschnitt der letzten 12 Monate)` : ' (Durchschnitt der letzten 12 Monate)'}` : '–'],
+          ['Abschläge laut Vertrag', h ? eur(h.abschlaege) : '–'],
+          ['Ergebnis', h ? <>{h.differenz > 0 ? 'Nachzahlung' : 'Guthaben'} ca. <Delta wert={h.differenz} />{h.abschlagEmpfohlen ? ` · kostendeckender Abschlag ${eur(h.abschlagEmpfohlen)}/Monat` : ''}</> : '–'],
+        ]} />
+      </>}
+
+      <h4 style={{ margin: '1rem 0 0.4rem' }}>Preise (brutto)</h4>
+      <Tabelle<Preis> schluessel={(x) => x.id} zeilen={[...v.preise].reverse()} leer="Noch kein Preis" spalten={[
+        { titel: 'Gültig ab', wert: (x) => dat(x.gueltig_ab) },
+        { titel: 'Arbeitspreis', rechts: true, wert: (x) => `${preisText(x.arbeitspreis)} ct/kWh` },
+        { titel: 'Grundpreis', rechts: true, wert: (x) => `${eur(x.grundpreis)}/Monat` },
+        { titel: 'Abschlag', rechts: true, wert: (x) => (x.abschlag == null ? '' : `${eur(x.abschlag)}/Monat`) },
+        ...(edit ? [{ titel: '', wert: (x: Preis) => <Button design="Transparent" icon="delete" tooltip="Löschen" disabled={v.preise.length <= 1} onClick={() => preisWeg(x.id)} /> }] : []),
+      ]} />
+      {edit && <>
+        <h4 style={{ margin: '1rem 0 0.4rem' }}>Neuer Preis ab Stichtag (Preisänderung)</h4>
+        <FormGrid>
+          <DatumFeld label="Gültig ab" required value={p.gueltig_ab} onChange={(x) => setP({ ...p, gueltig_ab: x })} />
+          <ZahlFeld label="Arbeitspreis" einheit="ct/kWh" required value={p.arbeitspreis} onChange={(x) => setP({ ...p, arbeitspreis: x })} />
+          <ZahlFeld label="Grundpreis" einheit="€/Monat" value={p.grundpreis} onChange={(x) => setP({ ...p, grundpreis: x })} />
+          <ZahlFeld label="Abschlag" einheit="€/Monat" value={p.abschlag} onChange={(x) => setP({ ...p, abschlag: x })} />
+        </FormGrid>
+        <Button style={{ marginTop: '0.5rem' }} icon="add" disabled={!p.gueltig_ab || !p.arbeitspreis.trim()} onClick={preisSichern}>Preis sichern</Button>
+        <p className="portal-muted" style={{ fontSize: '0.8rem' }}>Eine Preiserhöhung mit Stichtag in der Zukunft zeigt das Sonderkündigungsrecht bis zum Vortag an.</p>
+      </>}
+
+      <AnlagenRahmen ablageTitel={`Vertrag „${name(v)}“`} anlagen={anlagen}
+        hinweis={`${ANLAGEN_HINWEIS} PDFs (Auftrags-/Vertragsbestätigung, Preisänderung) werden dabei ausgelesen.`}
+        hochladen={edit ? async (files) => {
+          const pdf = files.find(istPdf);
+          if (pdf) api.post<Auslesen>(`${V}/auslesen`, { name: pdf.name, data: await dateiLesen(pdf) }).then((r) => setErkannt(r.erkannt?.belege.length ? r : null)).catch(fehlerMelden('Vertragsangaben aus dem PDF'));
+          const r = await api.post<{ text: string }>(`${V}/${v.id}/anlagen`, { dateien: await dateienLesen(files) });
+          onGeaendert();
+          return r.text;
+        } : null}
+        verknuepfen={edit ? async (url, bezeichnung) => { const r = await api.post<{ text: string }>(`${V}/${v.id}/links`, { url, bezeichnung }); onGeaendert(); return r.text; } : null} />
+      <div style={{ marginTop: '0.75rem' }}><ChangeHistoryButton objectType="VERSORGUNG" objectKey={String(v.id)} /></div>
+      <ConfirmDialog open={loeschen} danger askReason title="Versorgungsvertrag löschen" confirmText="Löschen"
+        text="Der Vertrag, seine Preise und die Verknüpfungen werden gelöscht (die Dokumente bleiben in Paperless). Ein beendeter Vertrag sollte stattdessen ein Ende bekommen."
+        onConfirm={entfernen} onCancel={() => setLoeschen(false)} />
+    </Dialog>
+  );
+}
+
+function Felder({ zeilen }: { zeilen: [string, ReactNode][] }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(9rem, max-content) 1fr', gap: '0.25rem 1rem', fontSize: '0.9rem' }}>
+      {zeilen.map(([l, w]) => <div key={l} style={{ display: 'contents' }}><span className="portal-muted">{l}</span><span>{w}</span></div>)}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Anlegen / Ändern (mit Vorbelegung aus einem Dokument)
+function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, kostenarten, onClose }: {
+  start: Partial<Vertrag>; dateienStart?: File[]; erkanntStart: Auslesen | null; alle: Vertrag[]; zaehler: Zaehler[]; kostenarten: Kostenart[];
+  onClose: (neu: boolean | number) => void;
+}) {
+  const kaFuer = (zid: number | null) => kostenarten.find((k) => k.zaehler_id === zid && k.aktiv)?.id ?? null;
+  const leer = {
+    zaehler_id: start.zaehler_id ?? null as number | null, kostenart_id: start.id ? start.kostenart_id ?? null : (start.status === 'angebot' ? null : kaFuer(start.zaehler_id ?? null)) as number | null,
+    status: (start.status ?? 'aktiv') as Status, anbieter: start.anbieter ?? '', tarif: start.tarif ?? '', vertragsnummer: start.vertragsnummer ?? '', kundennummer: start.kundennummer ?? '',
+    marktlokation: start.marktlokation ?? '', beginn: start.beginn ?? heute(), ende: start.ende ?? '', mindestlaufzeit_monate: String(start.mindestlaufzeit_monate ?? 0),
+    frist_wert: String(start.frist_wert ?? 1), frist_einheit: (start.frist_einheit ?? 'monate') as FristEinheit, verlaengerung_monate: String(start.verlaengerung_monate ?? 0),
+    preisgarantie_bis: start.preisgarantie_bis ?? '', preisgarantie_monate: '', bonus: zahlDe(start.bonus ?? 0), vorkasse: start.vorkasse ?? false, notiz: start.notiz ?? '',
+    arbeitspreis: '', grundpreis: '', abschlag: '',
+  };
+  const [f, setF] = useState(() => (erkanntStart ? uebernehmen(leer, erkanntStart, !!start.id) : leer));
+  const [dateien, setDateien] = useState<File[]>(dateienStart ?? []);
+  const [erkannt, setErkannt] = useState<Auslesen | null>(erkanntStart);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const laufend = alle.find((v) => v.id !== start.id && v.zaehler_id === f.zaehler_id && v.status !== 'angebot' && v.beginn < f.beginn && (!v.ende || v.ende >= f.beginn));
+  const [vorgaenger, setVorgaenger] = useState(true);
+
+  function uebernehmen(x: typeof leer, r: Auslesen, ueberschreiben: boolean): typeof leer {
+    const e = r.erkannt;
+    if (!e) return x;
+    const s = <K extends keyof typeof leer>(k: K, w: (typeof leer)[K] | undefined) => (w !== undefined && w !== '' && (ueberschreiben || !x[k] || x[k] === leer[k]) ? w : x[k]);
+    const zid = x.zaehler_id ?? r.zaehler_id;
+    const beginn = e.beginn ?? x.beginn;
+    return {
+      ...x,
+      zaehler_id: zid, kostenart_id: x.kostenart_id ?? (x.status === 'angebot' ? null : r.kostenart_id ?? kaFuer(zid)),
+      anbieter: s('anbieter', e.anbieter), tarif: s('tarif', e.tarif), vertragsnummer: s('vertragsnummer', e.vertragsnummer), kundennummer: s('kundennummer', e.kundennummer),
+      marktlokation: s('marktlokation', e.marktlokation), beginn,
+      mindestlaufzeit_monate: e.mindestlaufzeit_monate != null ? String(e.mindestlaufzeit_monate) : x.mindestlaufzeit_monate,
+      frist_wert: e.frist_wert != null ? String(e.frist_wert) : x.frist_wert, frist_einheit: e.frist_einheit ?? x.frist_einheit,
+      verlaengerung_monate: e.verlaengerung_monate != null ? String(e.verlaengerung_monate) : x.verlaengerung_monate,
+      preisgarantie_monate: e.preisgarantie_monate ? String(e.preisgarantie_monate) : x.preisgarantie_monate,
+      preisgarantie_bis: e.preisgarantie_bis ?? (e.preisgarantie_monate ? vortag(plusMonate(beginn, e.preisgarantie_monate)) : x.preisgarantie_bis),
+      bonus: e.bonus != null ? zahlDe(e.bonus) : x.bonus, vorkasse: e.vorkasse ?? x.vorkasse,
+      arbeitspreis: e.arbeitspreis != null ? preisText(e.arbeitspreis) : x.arbeitspreis, grundpreis: e.grundpreis != null ? zahlDe(e.grundpreis) : x.grundpreis,
+      abschlag: e.abschlag != null ? zahlDe(e.abschlag) : x.abschlag,
+    };
+  }
+
+  async function ablegen(files: File[]) {
+    setDateien((d) => [...d, ...files]);
+    const pdf = files.find(istPdf);
+    if (!pdf) return `${files.length} Datei${files.length === 1 ? '' : 'en'} vorgemerkt – ${files.length === 1 ? 'sie wird' : 'sie werden'} mit dem Sichern in Paperless abgelegt.`;
+    const r = await api.post<Auslesen>(`${V}/auslesen`, { name: pdf.name, data: await dateiLesen(pdf) });
+    setErkannt(r);
+    if (r.erkannt) setF((x) => uebernehmen(x, r, !!start.id));
+    return `${r.text} Die Datei wird mit dem Sichern in Paperless abgelegt.`;
+  }
+
+  async function sichern() {
+    setBusy(true); setFehler(null);
+    try {
+      const body = {
+        zaehler_id: f.zaehler_id, kostenart_id: f.kostenart_id, status: f.status, anbieter: f.anbieter, tarif: f.tarif, vertragsnummer: f.vertragsnummer, kundennummer: f.kundennummer,
+        marktlokation: f.marktlokation, beginn: f.beginn, ende: f.ende || null, mindestlaufzeit_monate: zahl(f.mindestlaufzeit_monate), frist_wert: zahl(f.frist_wert), frist_einheit: f.frist_einheit,
+        verlaengerung_monate: zahl(f.verlaengerung_monate), preisgarantie_bis: f.preisgarantie_bis || null, bonus: zahl(f.bonus), vorkasse: f.vorkasse, notiz: f.notiz,
+        vorgaengerBeenden: !!laufend && vorgaenger,
+      };
+      let id = start.id ?? null;
+      let meldung: string | null = null;
+      if (id) {
+        const r = await api.put<{ vorgaenger: string | null }>(`${V}/${id}`, body);
+        meldung = r.vorgaenger;
+      } else {
+        const r = await api.post<{ id: number; vorgaenger: string | null }>(V, { ...body, preis: f.arbeitspreis.trim() ? { arbeitspreis: zahl(f.arbeitspreis), grundpreis: zahl(f.grundpreis), abschlag: f.abschlag.trim() ? zahl(f.abschlag) : null } : null });
+        id = r.id; meldung = r.vorgaenger;
+      }
+      // geänderte Preise aus dem Dokument bei bestehendem Vertrag: als Preis ab Beginn bzw. ab erkanntem Lieferbeginn
+      if (start.id && erkannt?.erkannt?.arbeitspreis != null && f.arbeitspreis.trim()) {
+        await api.post(`${V}/${id}/preise`, { gueltig_ab: f.beginn, arbeitspreis: zahl(f.arbeitspreis), grundpreis: zahl(f.grundpreis), abschlag: f.abschlag.trim() ? zahl(f.abschlag) : null });
+      }
+      if (dateien.length) {
+        try {
+          const r = await api.post<{ text: string }>(`${V}/${id}/anlagen`, { dateien: await dateienLesen(dateien) });
+          meldung = [meldung, r.text].filter(Boolean).join(' ');
+        } catch (e) { meldung = [meldung, `Vertrag gesichert, Ablage in Paperless fehlgeschlagen: ${(e as Error).message}`].filter(Boolean).join(' '); }
+      }
+      toast(meldung ? `Vertrag gesichert. ${meldung}` : 'Vertrag gesichert');
+      onClose(start.id ? true : id!);
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
+
+  const vorgemerkt: RahmenAnlage[] = dateien.map((d, i) => ({ key: `d${i}`, name: d.name, groesse: d.size, info: 'vorgemerkt', entfernen: () => setDateien(dateien.filter((_, j) => j !== i)) }));
+  const e = erkannt?.erkannt;
+  return (
+    <Dialog open headerText={start.id ? `Vertrag ändern – ${name(start as Vertrag)}` : f.status === 'angebot' ? 'Angebot erfassen' : 'Versorgungsvertrag anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
+      footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy || !f.anbieter.trim() || !f.zaehler_id || !f.beginn || (!start.id && !f.arbeitspreis.trim())} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
+      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
+      {e && <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.5rem' }}>Aus dem Dokument übernommen: {e.belege.join(' · ')}. Bitte prüfen.</MessageStrip>}
+      {e?.hinweise.map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
+      {laufend && <div style={{ marginBottom: '0.5rem' }}>
+        <CheckField label={`Laufenden Vertrag ${name(laufend)} zum ${dat(vortag(f.beginn))} beenden`} checked={vorgaenger} onChange={setVorgaenger} />
+      </div>}
+      <FormGrid>
+        <AuswahlFeld label="Zähler" required value={f.zaehler_id} onChange={(x) => setF({ ...f, zaehler_id: x, kostenart_id: f.status === 'angebot' ? null : kaFuer(x) ?? f.kostenart_id })}
+          optionen={zaehler.map((z) => ({ key: z.id, text: `${z.bezeichnung}${z.nummer ? ` (${z.nummer})` : ''}` }))} />
+        <AuswahlFeld label="Status" value={f.status} optionen={STATUS} onChange={(x) => setF({ ...f, status: x ?? 'aktiv', kostenart_id: x === 'angebot' ? null : f.kostenart_id ?? kaFuer(f.zaehler_id) })} />
+        <TextField label="Anbieter" required value={f.anbieter} onChange={(x) => setF({ ...f, anbieter: x })} placeholder="z. B. EnBW" />
+        <TextField label="Tarif" value={f.tarif} onChange={(x) => setF({ ...f, tarif: x })} placeholder="z. B. Strom Wärmepumpe M" />
+        <DatumFeld label={f.status === 'angebot' ? 'Möglicher Beginn' : 'Lieferbeginn'} required value={f.beginn}
+          onChange={(x) => setF({ ...f, beginn: x, preisgarantie_bis: f.preisgarantie_monate ? vortag(plusMonate(x, +f.preisgarantie_monate)) : f.preisgarantie_bis })} />
+        <DatumFeld label="Ende (leer = läuft)" value={f.ende} onChange={(x) => setF({ ...f, ende: x })} />
+        {!start.id || (e?.arbeitspreis != null) ? <>
+          <ZahlFeld label={start.id ? `Arbeitspreis ab ${dat(f.beginn)}` : 'Arbeitspreis'} einheit="ct/kWh" required value={f.arbeitspreis} onChange={(x) => setF({ ...f, arbeitspreis: x })} />
+          <ZahlFeld label="Grundpreis" einheit="€/Monat" value={f.grundpreis} onChange={(x) => setF({ ...f, grundpreis: x })} />
+          <ZahlFeld label="Abschlag" einheit="€/Monat" value={f.abschlag} onChange={(x) => setF({ ...f, abschlag: x })} />
+        </> : null}
+        <ZahlFeld label="Bonus gesamt" value={f.bonus} onChange={(x) => setF({ ...f, bonus: x })} />
+        <ZahlFeld label="Mindestlaufzeit" einheit="Monate" value={f.mindestlaufzeit_monate} onChange={(x) => setF({ ...f, mindestlaufzeit_monate: x })} />
+        <ZahlFeld label="Verlängerung danach (0 = jederzeit kündbar)" einheit="Monate" value={f.verlaengerung_monate} onChange={(x) => setF({ ...f, verlaengerung_monate: x })} />
+        <ZahlFeld label="Kündigungsfrist" einheit="" value={f.frist_wert} onChange={(x) => setF({ ...f, frist_wert: x })} />
+        <AuswahlFeld label="Frist in" value={f.frist_einheit} optionen={EINHEITEN} onChange={(x) => setF({ ...f, frist_einheit: x ?? 'monate' })} />
+        <DatumFeld label="Preisgarantie bis" value={f.preisgarantie_bis} onChange={(x) => setF({ ...f, preisgarantie_bis: x, preisgarantie_monate: '' })} />
+        <AuswahlFeld label="In die Nebenkosten als Kostenart" value={f.kostenart_id} leer="(keine – nur Auswertung)" onChange={(x) => setF({ ...f, kostenart_id: x })}
+          optionen={kostenarten.filter((k) => k.aktiv || k.id === f.kostenart_id).map((k) => ({ key: k.id, text: k.bezeichnung }))} />
+        <TextField label="Vertrags-/Auftragsnummer" value={f.vertragsnummer} onChange={(x) => setF({ ...f, vertragsnummer: x })} />
+        <TextField label="Kundennummer" value={f.kundennummer} onChange={(x) => setF({ ...f, kundennummer: x })} />
+        <TextField label="Marktlokation (MaLo-ID)" value={f.marktlokation} onChange={(x) => setF({ ...f, marktlokation: x })} />
+        <CheckField label="Vorkasse (Zahlung im Voraus)" checked={f.vorkasse} onChange={(x) => setF({ ...f, vorkasse: x })} />
+        <TextField label="Notiz" wide multiline value={f.notiz} onChange={(x) => setF({ ...f, notiz: x })} />
+      </FormGrid>
+      {f.kostenart_id && f.status !== 'angebot' && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>
+        Die berechneten Kosten ersetzen in Übersicht und Nebenkostenabrechnung die Belege der Kostenart „{kostenarten.find((k) => k.id === f.kostenart_id)?.bezeichnung}“ im Vertragszeitraum.
+      </p>}
+      <AnlagenRahmen ablageTitel={start.id ? `Vertrag „${name(start as Vertrag)}“` : 'den neuen Vertrag'} anlagen={vorgemerkt} hochladen={ablegen}
+        hinweis={`${ANLAGEN_HINWEIS} Auftrags- oder Vertragsbestätigung (PDF) hineinziehen – erkannte Angaben werden vorbelegt.`} />
+    </Dialog>
+  );
+}
