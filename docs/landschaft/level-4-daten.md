@@ -77,6 +77,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.kal_fahrt` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_fahrt_cfg` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_fahrt_hinweis` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.kal_fahrt_selbst` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_gruppe_ausschluesse` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.kal_gruppe_mitglieder` | ● |  |  |  |  |  | ● |  |  |  |  |  | ● |  |
 | `tco.kal_gruppen` | ● |  | ● |  |  |  | ● |  |  |  | ● |  |  | ● |
