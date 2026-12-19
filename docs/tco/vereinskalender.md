@@ -17,3 +17,20 @@ Das Regelwerk schlägt auch bei „Mehrere anlegen“ die Gruppe vor. Monatsrast
 **Teilnahmegebühr:** Je Veranstaltung ein **Betrag je Person** (Begleitpersonen zählen mit) und ein **Erlöskonto** aus dem Kontenstamm; die Gebühr steht in Liste und Dialog. Nach der Veranstaltung **stellt** der Kassenwart (Recht `tco.soll:edit`) die Gebühren im Dialog: je Zusage entsteht eine sonstige Forderung (`tco.soll_forderungen`, Quelle `VERANSTALTUNG`), die der nächste Lauf unter *Finanzen → Sollstellungen* (Haken *Sonstige Forderungen*) als Position „Teilnahme <Titel>“ einzieht – siehe [Sollstellung](sollstellung.md). Solange die Anmeldung läuft, geht das nur mit ausdrücklicher Bestätigung. Sagt jemand nach dem Stellen ab oder ändert die Begleitung, zeigt der Dialog die Abweichung; die Forderung lässt sich **zurücknehmen**, solange sie in keinem Lauf steht. Hier wird nichts gebucht – gebucht wird mit der Verbuchung des Laufs in FI.
 
 Tests: `server/test/tco_kalender_regeln.test.ts` (Nachrücken, Gebührenplan), `server/test/tco_kalender.test.ts` (Warteliste, Helferplan, Teilnahmegebühr).
+
+## Fahrgemeinschaft in der Teilnehmerliste (19.12.2026)
+
+Die Fahrgemeinschaft (Issue #807, Migration 217) stand bisher als Textliste ganz unten im Termin. Jetzt steht sie in der
+Teilnehmerliste direkt unter „Meine Rückmeldung“ (`web/kalender/Fahrgemeinschaft.tsx`, eingebunden in `Kalender.tsx`):
+
+- je Auto eine Karte: Fahrer blau mit Auto-Symbol, Mitfahrer grün mit Person, freie Plätze gestrichelt („+ Mitfahren“),
+  Abfahrt, Treffpunkt und Notiz; darunter „Noch ohne Fahrt“ (orange) und „Kommt selbst“ (grau). Die Kopfzeile der
+  Teilnehmerliste nennt Autos, freie Plätze und wie viele noch ohne Fahrt sind.
+- Hinweis „Wie kommst du hin?“ für Zugesagte ohne Fahrt: **Ich fahre**, **Ich fahre mit …**, **Komme selbst**.
+- **Komme selbst** (Migration 232, `tco.kal_fahrt_selbst`, Quelle `kalender_selbst` in der Datenauskunft): schließt
+  vom Job-Hinweis „noch keine Mitfahrt“ aus; Fahren oder Mitfahren hebt es auf und umgekehrt.
+  `POST /kalender/:id/fahrten/selbst { an, adrnr? }` – andere nur Mannschaftsführer/Pflege.
+- `GET /kalender/:id/fahrten` liefert `ohne` und `selbst` jetzt allen, die die Teilnehmerliste sehen dürfen
+  (`teilnehmer_sichtbar` oder Mannschaftsführer/Pflege), damit alle sehen, wer noch eine Fahrt braucht.
+- Mannschaftsführer und Pflege tippen einen orangen Namen an und wählen im Popover ein Auto oder „kommt selbst“.
+- Ohne Anmeldung (keine Teilnehmerliste) steht die Fahrgemeinschaft als eigener Abschnitt unter der Rückmeldung.

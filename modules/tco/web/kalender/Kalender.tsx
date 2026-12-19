@@ -26,7 +26,7 @@ import { OnlineLeiste, OnlineSymbol } from './OnlineTeilnahme';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
-import { Fahrgemeinschaft } from './Fahrgemeinschaft';
+import { Fahrgemeinschaft, fahrtKurz, useFahrten } from './Fahrgemeinschaft';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 import './kalender.css';
 import { eur as euro, zahlLesen } from '@core/zahlen';
@@ -539,8 +539,12 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
     setBusy(true);
     try { const t = await fn(); if (t?.text) toast(t.text, 4000); await laden(); } catch (e) { onError((e as Error).message); } finally { setBusy(false); }
   }
+  // Fahrgemeinschaft: lädt mit jeder neu geladenen Veranstaltung (z. B. nach einer Zusage) neu
+  const fahrt = useFahrten(id, x);
   if (!x) return null;
   const e = x.event;
+  const fahrtAktiv = !!fahrt.d?.aktiv && !e.abgesagt;
+  const fahrtTeil = <Fahrgemeinschaft id={id} d={fahrt.d} laden={fahrt.laden} pflege={pflege} zugesagt={e.mein_status === 'ZUSAGE'} onError={onError} />;
   const familieMelden = (e.familie ?? []).some((f) => f.adrnr !== x.ich);
   const setzeFuer = (adrnr: string, status: Status | null) => lauf(() => api.post(`${K}/${id}/teilnehmer`, { adrnr, status }));
   return createPortal(
@@ -638,9 +642,11 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
         {e.anmeldung && (
           <section>
             <Label showColon>
-              {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{e.warteliste ? ` · ${e.warteliste} auf der Warteliste` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht` : ''}
+              {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{e.warteliste ? ` · ${e.warteliste} auf der Warteliste` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht` : ''}{fahrtAktiv ? fahrtKurz(fahrt.d) : ''}
             </Label>
-            {!pflege && (x.teilnehmer.zusagen.length
+            {/* Fahrgemeinschaft direkt in der Teilnehmerliste: je Auto eine Karte, darunter wer noch ohne Fahrt ist */}
+            {fahrtAktiv && fahrtTeil}
+            {!pflege && !(fahrtAktiv && e.teilnehmer_sichtbar) && (x.teilnehmer.zusagen.length
               ? <div className="portal-kal__namen">{x.teilnehmer.zusagen.map((z) => <span key={z.name}>{z.name}{z.begleitung ? ` +${z.begleitung}` : ''}{lkText(z.lk)}</span>)}</div>
               : <Text className="portal-muted portal-small">{e.teilnehmer_sichtbar ? 'Noch keine Zusagen.' : 'Die Teilnehmerliste ist nur für die Organisatoren sichtbar.'}</Text>)}
             {pflege && (
@@ -672,8 +678,14 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
             )}
           </section>
         )}
+        {/* ohne Anmeldung keine Teilnehmerliste: Fahrgemeinschaft dann für sich; ausgeschaltet zeigt die Pflege hier „anbieten“ */}
+        {!e.abgesagt && (!e.anmeldung || !fahrtAktiv) && (fahrtAktiv || pflege) && (
+          <section>
+            {fahrtAktiv && <Label showColon>Fahrgemeinschaft{fahrtKurz(fahrt.d)}</Label>}
+            {fahrtTeil}
+          </section>
+        )}
         <Helferplan id={id} onError={onError} />
-        <Fahrgemeinschaft id={id} pflege={pflege} onError={onError} />
         {pflege && e.gebuehr ? <Gebuehren id={id} onError={onError} /> : null}
       </div>
     </Dialog>,

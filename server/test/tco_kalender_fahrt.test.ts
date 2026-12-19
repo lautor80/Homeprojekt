@@ -89,7 +89,9 @@ test('Fahrgemeinschaft: anbieten, mitfahren, Mannschaftsführer, Hinweise', asyn
   assert.equal(r.status, 200, JSON.stringify(r.body));
   r = await anna('GET', `${K}/${aus}/fahrten`);
   const fahrt = r.body.fahrten[0].id;
-  assert.deepEqual([r.body.aktiv, r.body.automatisch, r.body.ich.fahrer, r.body.verwalten, r.body.ohne], [true, true, true, false, []]);
+  assert.deepEqual([r.body.aktiv, r.body.automatisch, r.body.ich.fahrer, r.body.verwalten], [true, true, true, false]);
+  // wer noch ohne Fahrt ist, sehen alle, die die Teilnehmerliste sehen (nach Nachname)
+  assert.deepEqual(r.body.ohne.map((x: any) => x.adrnr), [CARL, BEN]);
 
   // Carl fährt mit, Ben findet keinen Platz mehr
   assert.equal((await carl('POST', `${K}/${aus}/fahrten/${fahrt}`, { dabei: true })).status, 200);
@@ -133,4 +135,42 @@ test('Fahrgemeinschaft: anbieten, mitfahren, Mannschaftsführer, Hinweise', asyn
   assert.equal((await ben('DELETE', `${K}/${aus}/fahrten/${benFahrt}`)).status, 200);
   assert.equal((await sql`select count(*)::int as n from tco.kal_mitfahrt where event_id = ${aus}`)[0].n, 0);
   void tag;
+});
+
+test('Fahrgemeinschaft: „Komme selbst“ – kein Hinweis, Mannschaftsführer setzt, Fahren hebt es auf', async () => {
+  const [g] = await sql`select id from tco.kal_gruppen where name = 'Herren 40'`;
+  const r0 = await admin('POST', K, { titel: 'Medenspiel Herren 40 (auswärts): TC Y – TC Oberthal', kategorie: 'MANNSCHAFT', beginn: tage(1), gruppen: [g.id] });
+  assert.equal(r0.status, 200, JSON.stringify(r0.body));
+  const ev = r0.body.id;
+  const [anna, ben, carl] = [client(), client(), client()];
+  for (const [c, u] of [[anna, 'anna'], [ben, 'ben'], [carl, 'carl']] as const) assert.equal((await c('POST', '/api/auth/login', { username: u, password: 'neues-passwort' })).status, 200);
+  for (const c of [anna, ben, carl]) assert.equal((await c('POST', `${K}/${ev}/rueckmeldung`, { status: 'ZUSAGE' })).status, 200);
+  assert.equal((await anna('PUT', `${K}/${ev}/fahrten/ich`, { plaetze: 3 })).status, 200);
+
+  // Carl kommt selbst: nicht mehr „ohne“, sondern „selbst“
+  let r = await carl('POST', `${K}/${ev}/fahrten/selbst`, { an: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await carl('GET', `${K}/${ev}/fahrten`);
+  assert.equal(r.body.ich.selbst, true);
+  assert.deepEqual(r.body.selbst.map((x: any) => x.adrnr), [CARL]);
+  assert.deepEqual(r.body.ohne.map((x: any) => x.adrnr), [BEN]);
+  // Hinweis „noch keine Mitfahrt“ nur an Ben
+  const { fahrtHinweiseLauf } = await import('../../modules/tco/server/kalender/fahrt.js');
+  assert.deepEqual((await fahrtHinweiseLauf(sql as never)).filter((x) => x.event_id === ev).map((x) => x.adrnr), [BEN]);
+
+  // Fahrer kann nicht „selbst“; andere setzen nur Mannschaftsführer/Pflege
+  assert.equal((await anna('POST', `${K}/${ev}/fahrten/selbst`, { an: true })).status, 400);
+  assert.equal((await anna('POST', `${K}/${ev}/fahrten/selbst`, { an: true, adrnr: BEN })).status, 403);
+  assert.equal((await ben('POST', `${K}/${ev}/fahrten/selbst`, { an: true, adrnr: BEN })).status, 200);
+  // Mitfahren hebt „selbst“ auf
+  const fahrt = (await ben('GET', `${K}/${ev}/fahrten`)).body.fahrten[0].id;
+  assert.equal((await carl('POST', `${K}/${ev}/fahrten/${fahrt}`, { dabei: true })).status, 200);
+  r = await carl('GET', `${K}/${ev}/fahrten`);
+  assert.deepEqual([r.body.ich.selbst, r.body.ich.mitfahrt], [false, fahrt]);
+  // „selbst“ hebt die Mitfahrt auf; zurücknehmen macht wieder offen
+  assert.equal((await carl('POST', `${K}/${ev}/fahrten/selbst`, { an: true })).status, 200);
+  assert.equal((await sql`select count(*)::int as n from tco.kal_mitfahrt where event_id = ${ev}`)[0].n, 0);
+  assert.equal((await carl('POST', `${K}/${ev}/fahrten/selbst`, { an: false })).status, 200);
+  r = await carl('GET', `${K}/${ev}/fahrten`);
+  assert.deepEqual(r.body.ohne.map((x: any) => x.adrnr), [CARL]);
 });

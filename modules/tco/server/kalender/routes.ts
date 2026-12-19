@@ -15,7 +15,7 @@ import { gebuehrenLesen, gebuehrenStellen, gebuehrSichern, gebuehrZuruecknehmen,
 import { P_SOLL } from '../soll/routes.js';
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
 import { PUSH, pushAnMitglieder } from '../push.js';
-import { fahrerSichern, fahrerZurueck, fahrtCfgLesen, fahrtCfgSichern, fahrtenLesen, fahrtSchalter, istMannschaftsfuehrer, mitfahren } from './fahrt.js';
+import { fahrerSichern, fahrerZurueck, fahrtCfgLesen, fahrtCfgSichern, fahrtenLesen, fahrtSchalter, istMannschaftsfuehrer, mitfahren, selbstAnreise } from './fahrt.js';
 import { gruppeZurLiga, spielplanEvent, spielplanLesen } from './spielplan.js';
 import { nuligaVereine } from './nuliga-spielplan.js';
 import { abweichungBestaetigen, geokodieren, offeneLesen, spielortLoeschen, spielorteLesen, spielortSpeichern, textZuordnen } from './spielorte-db.js';
@@ -424,6 +424,17 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const r = await change(req, (tx) => fahrerZurueck(tx, e, p.fid, adrnr, verwalten), { action: 'KAL_FAHRT' });
     pushAnMitglieder(DB, r.mitfahrer, PUSH.fahrt, { titel: `Fahrt abgesagt: ${e.titel}`, text: 'Deine Mitfahrt ist entfallen – bitte trag dich bei einem anderen Fahrer ein.', pfad: `/tco/kalender?veranstaltung=${e.id}` });
     return { text: r.text };
+  });
+  /** „Komme selbst“ an/aus; Mannschaftsführer und Pflege auch für andere (`adrnr`) – vor `/:fid`, damit „selbst“ keine Fahrt-Nr. ist */
+  app.post('/kalender/:id/fahrten/selbst', lesen, async (req) => {
+    const p = id.parse(req.params);
+    const b = z.object({ an: z.boolean(), adrnr: z.string().min(1).max(20).nullish() }).parse(req.body);
+    const { e, adrnr, alles } = await sichtbaresEvent(req, p.id);
+    const fremd = !!b.adrnr && b.adrnr !== adrnr;
+    if (fremd && !alles && !(await istMannschaftsfuehrer(DB, adrnr, e.gruppen))) throw new BusinessError('Andere trägt nur der Mannschaftsführer bzw. die Pflege ein.', 403);
+    const fuer = b.adrnr ?? adrnr;
+    if (!fuer) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet.', 403);
+    return { text: await change(req, (tx) => selbstAnreise(tx, e, fuer, b.an, wer(req), fremd), { action: 'KAL_FAHRT', reason: fremd ? 'Zuordnung' : undefined }) };
   });
   /** mitfahren bzw. austragen; Mannschaftsführer und Pflege auch für andere (`adrnr`) */
   app.post('/kalender/:id/fahrten/:fid', lesen, async (req) => {
