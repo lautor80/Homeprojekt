@@ -1,6 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { condense, dat } from '../format.js';
 import type { Db } from '../verein.js';
+import { PUSH, pushErreichbar } from '../push.js';
 import { motivGueltig } from './grusskarte.js';
 import {
   alleGeburtstage, anlassJahr, anlassSchluessel, anlassText, filtern, geburtstageDemnaechst, gueltigesDatum, MAX_STUFE, rundeGeburtstage, stufenText, vereinsjubilaeen, VORGABE,
@@ -28,7 +29,9 @@ export interface GrussKurz { id: number; gesendet_am: string; gesendet_von: stri
  * ehrung: festgehaltene Ehrung; gruss: letzter Glückwunsch per E-Mail; email: Adresse im Mitgliederstamm (nur mit Geburtsdaten-Recht);
  * keinGruss: das Mitglied möchte keinen Geburtstagsglückwunsch (tco.kein_glueckwunsch, nur bei Geburtstagen)
  */
-export type Zeile = Anlass & { ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string; keinGruss: boolean };
+export type Zeile = Anlass & { ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string; keinGruss: boolean;
+  /** das Mitglied kann den Glückwunsch per Push empfangen (nur mit Geburtsdaten-Recht) */
+  push: boolean };
 export interface Uebersicht {
   jahr: number; heute: string; stufen: Stufen; tage: number;
   /** false = Geburtsdaten ausgeblendet (Recht „Mitglieder anzeigen“ fehlt) */
@@ -134,6 +137,7 @@ async function glueckwuenscheLesen(db: Db, jahr: number): Promise<Glueckwunsch[]
 }
 
 export async function uebersicht(db: Db, jahr: number, heute: string, mitGeburtsdatum: boolean): Promise<Uebersicht> {
+  const push = mitGeburtsdatum ? await pushErreichbar(db, PUSH.glueckwunsch) : new Set<string>();
   const [stufen, personen, ehrungen, gruesse, ohne] = [await cfgLesen(db), await personenLesen(db), await ehrungenLesen(db), await gruesseLesen(db), await keinGrussLesen(db)];
   const zu = new Map(ehrungen.map((e) => [anlassSchluessel(e.adrnr, e.art, e.zahl), e]));
   const mail = new Map(personen.map((p) => [p.adrnr, p.email ?? '']));
@@ -141,7 +145,7 @@ export async function uebersicht(db: Db, jahr: number, heute: string, mitGeburts
     const k = anlassSchluessel(a.adrnr, a.art, a.zahl);
     const e = zu.get(k);
     return { ...a, ehrung: e ? { id: e.id, geehrt_am: e.geehrt_am, geehrt_von: e.geehrt_von, notiz: e.notiz } : null,
-      gruss: gruesse.get(k) ?? null, email: mitGeburtsdatum ? mail.get(a.adrnr) ?? '' : '', keinGruss: a.art === 'GEBURTSTAG' && ohne.has(a.adrnr) };
+      gruss: gruesse.get(k) ?? null, email: mitGeburtsdatum ? mail.get(a.adrnr) ?? '' : '', keinGruss: a.art === 'GEBURTSTAG' && ohne.has(a.adrnr), push: push.has(a.adrnr) };
   });
   return {
     jahr, heute, stufen, tage: TAGE_DEMNAECHST, geburtsdatum: mitGeburtsdatum,

@@ -30,3 +30,8 @@
   .portal-jub__breit { display: none; }
   .portal-jub__zusatz { display: block; }
 }
+
+/* Vorschau „Nur Push“: angedeutete Benachrichtigung auf dem Handy */
+.portal-jub__push { display: flex; flex-direction: column; gap: .25rem; max-width: 22rem; padding: .75rem 1rem; border-radius: 1rem;
+  background: var(--sapGroup_ContentBackground); box-shadow: var(--sapContent_Shadow1); overflow-wrap: anywhere; }
+.portal-jub__push small { color: var(--sapContent_LabelColor); }

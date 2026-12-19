@@ -34,15 +34,17 @@ Haben heute Mitglieder Geburtstag, steht oben ein Hinweis mit Namen und **Allen 
 | **Geboren** bzw. **Eintritt** | Datum | – |
 | **E-Mail** | Adresse für den Glückwunsch | – |
 | **Ehrung** | „geehrt am …“ (Mauszeiger: durch wen, Notiz) | – |
-| **Glückwunsch** | „gratuliert …“ und Haken **erwünscht** (abwählen, wenn jemand keinen Glückwunsch möchte) | Haken |
+| **Glückwunsch** | „gratuliert …“, „offen“, „offen – nur Push“ (keine E-Mail-Adresse, aber Push-Nachrichten eingeschaltet) und Haken **erwünscht** (abwählen, wenn jemand keinen Glückwunsch möchte) | Haken |
 | (Knöpfe) | **Glückwunsch per E-Mail** bzw. **Erneut gratulieren**; **Ehrung festhalten** bzw. **Ehrung ändern oder zurücknehmen** | Knöpfe |
 
 ### Gratulieren
 
-1. Klicke beim Mitglied den Briefumschlag.
-2. Prüfe **An**, wähle ein **Bild**, passe **Betreff** und **Text** an. Die **Vorschau** zeigt die E-Mail.
-3. Optional **Zugleich als Ehrung … festhalten**.
-4. **Glückwunsch senden**. Mit dem Knopf links schickst du dir zuerst eine Testmail.
+1. Klicke beim Mitglied den Briefumschlag (bei Mitgliedern nur mit Push: das Handy).
+2. Wähle oben die **Versandart**: **E-Mail** (mit Push, wenn das Mitglied Push-Nachrichten eingeschaltet hat) oder **Nur Push**. Ohne E-Mail-Adresse ist **Nur Push** schon gewählt.
+3. Bei **E-Mail**: Prüfe **An**, wähle ein **Bild**, passe **Betreff** und **Text** an. Die **Vorschau** zeigt die E-Mail.
+   Bei **Nur Push**: Passe **Überschrift** und **Text** an (kurz halten, der Sperrbildschirm zeigt nur wenige Zeilen). Die **Vorschau** zeigt die Nachricht.
+4. Optional **Zugleich als Ehrung … festhalten**.
+5. **Glückwunsch senden**. Bei E-Mail schickst du dir mit dem Knopf links zuerst eine Testmail.
 
 Die Vorlagen je Anlass stehen unter **Administration → Einstellungen → TC Oberthal → E-Mail-Texte (Glückwünsche)**. **Allen heute gratulieren …** schickt jedem den Text seiner Vorlage mit dir als Absender – außer wer keinen Glückwunsch möchte.
 
@@ -88,6 +90,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Briefumschlag beim Mitglied → An, Bild, Betreff, Text → ggf. Testmail (Knopf links) → **Glückwunsch senden**.
 - **Wer darf:** mit dem Recht zum Gratulieren; nur mit Adresse und wenn **erwünscht** angehakt ist.
 - **Danach:** Die HTML-E-Mail mit Vereinslogo geht hinaus und steht im E-Mail-Protokoll; in der Liste steht „gratuliert …“. Mit **Zugleich als Ehrung … festhalten** auch die Ehrung. Hat das Mitglied einen Portalzugang mit eingeschalteten Push-Nachrichten, bekommt es zusätzlich einen kurzen Glückwunsch aufs Handy (die Meldung nach dem Senden sagt es dir).
+
+### Nur per Push gratulieren
+- **So geht es:** Briefumschlag bzw. Handy beim Mitglied → Versandart **Nur Push** → Überschrift, Text → **Glückwunsch senden**.
+- **Wer darf:** mit dem Recht zum Gratulieren; nur wenn **erwünscht** angehakt ist und das Mitglied Push empfangen kann (Portalzugang mit eingeschalteten Benachrichtigungen, Glückwunsch dort nicht abgeschaltet). Sonst sagt dir der Dialog, warum es nicht geht.
+- **Danach:** Die Nachricht erscheint auf dem Handy des Mitglieds; in der Liste steht „gratuliert …“ (an „Push-Nachricht“), im Reiter **Glückwünsche** mit der Überschrift als Betreff. Kein Eintrag im E-Mail-Protokoll.
 
 ### Allen heute gratulieren
 - **So geht es:** Hinweis oben → **Allen heute gratulieren …** → **Glückwünsche senden**.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text, TextArea } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text, TextArea } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -26,13 +26,14 @@ import { DIALOG_BREITE } from '@core/geraet';
  * Reiter „Alle Geburtstage“ (Monat oder ganzes Jahr) und „Glückwünsche“; mit dem Recht „Gratulieren“ je Zeile der Dialog
  * „Gratulieren“ (HTML-E-Mail mit Vereinslogo, Motiv, änderbarem Text, Vorschau, Testmail) und „Allen heute gratulieren“;
  * in der Spalte „Glückwunsch“ je Mitglied „erwünscht“ (abwählen, wenn jemand keinen Geburtstagsglückwunsch möchte).
+ * Versandart im Dialog „Gratulieren“: E-Mail (mit Push, wenn eingeschaltet) oder „Nur Push“ mit eigener Überschrift und eigenem Text.
  */
 type Liste = 'alle' | 'geburtstage' | 'jubilaeen' | 'demnaechst';
 type Reiter = Liste | 'ehrungen' | 'gruesse';
 interface GrussKurz { id: number; gesendet_am: string; gesendet_von: string; an: string }
 interface Glueckwunsch { id: number; adrnr: string; name: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; an: string; betreff: string; gesendet_am: string; gesendet_von: string }
 interface EhrungKurz { id: number; geehrt_am: string; geehrt_von: string; notiz: string }
-interface Zeile { adrnr: string; name: string; mitglnrn: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; datum: string; basis: string; tage: number; rund: boolean; ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string; keinGruss: boolean }
+interface Zeile { adrnr: string; name: string; mitglnrn: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; datum: string; basis: string; tage: number; rund: boolean; ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string; keinGruss: boolean; push: boolean }
 interface Ehrung extends EhrungKurz { adrnr: string; name: string; art: Art; zahl: number | null; jahr: number; anlass: string; text: string; erfasst_von: string }
 interface Daten {
   jahr: number; heute: string; stufen: Stufen; tage: number; geburtsdatum: boolean; pflege: boolean; gratulieren: boolean;
@@ -49,17 +50,20 @@ interface GrussZiel { adrnr: string; name: string; art: 'GEBURTSTAG' | 'JUBILAEU
 interface GrussVorlage {
   adrnr: string; name: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; datum: string; tage: number; rund: boolean; an: string; betreff: string; text: string;
   gruss: GrussKurz | null; ich: string | null; verein: string; portal: string | null; ehrungMoeglich: boolean; keinGruss: boolean;
+  /** kann per Push empfangen; Vorbelegung für „Nur Push“ */
+  push: boolean; pushTitel: string; pushText: string;
 }
 
 /** Gratulieren: Adresse, Bild, Betreff und Text (vorbelegt, änderbar), Vorschau der E-Mail, Testmail an sich selbst */
 function GrussDialog({ ziel, onClose, onDone }: { ziel: GrussZiel; onClose: () => void; onDone: () => void }) {
   const [v, setV] = useState<GrussVorlage | null>(null);
-  const [f, setF] = useState({ an: '', betreff: '', text: '', motiv: 'sandplatz', ehrung: false });
+  const [f, setF] = useState({ an: '', betreff: '', text: '', motiv: 'sandplatz', ehrung: false, titel: '', pushText: '' });
+  const [modus, setModus] = useState<'mail' | 'push'>('mail');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api.get<GrussVorlage>(`${J}/gruss${qs({ adrnr: ziel.adrnr, art: ziel.art, zahl: ziel.zahl })}`)
-      .then((x) => { setV(x); setF((a) => ({ ...a, an: x.an, betreff: x.betreff, text: x.text, ehrung: x.ehrungMoeglich })); })
+      .then((x) => { setV(x); setF((a) => ({ ...a, an: x.an, betreff: x.betreff, text: x.text, ehrung: x.ehrungMoeglich, titel: x.pushTitel, pushText: x.pushText })); if (!x.an && x.push) setModus('push'); })
       .catch((e) => setError((e as Error).message));
   }, []);
   // Vorschau: dieselbe Funktion wie beim Versand; Bilder relativ zum Portal (ohne Portal-Adresse gehen sie nicht mit)
@@ -68,16 +72,19 @@ function GrussDialog({ ziel, onClose, onDone }: { ziel: GrussZiel; onClose: () =
   async function senden(test: boolean) {
     setBusy(true); setError(null);
     try {
-      const r = await api.post<{ text: string }>(`${J}/gruss`, { adrnr: ziel.adrnr, art: ziel.art, zahl: ziel.zahl, an: f.an, betreff: f.betreff, text: f.text, motiv: f.motiv, test, ehrung: !test && f.ehrung });
+      const r = modus === 'push'
+        ? await api.post<{ text: string }>(`${J}/gruss/push`, { adrnr: ziel.adrnr, art: ziel.art, zahl: ziel.zahl, titel: f.titel, text: f.pushText, ehrung: f.ehrung })
+        : await api.post<{ text: string }>(`${J}/gruss`, { adrnr: ziel.adrnr, art: ziel.art, zahl: ziel.zahl, an: f.an, betreff: f.betreff, text: f.text, motiv: f.motiv, test, ehrung: !test && f.ehrung });
       toast(r.text, 6000);
       if (!test) onDone();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const bereit = !!v && !v.keinGruss && !!f.an.trim() && !!f.betreff.trim() && !!f.text.trim();
+  const nurPush = modus === 'push';
+  const bereit = !!v && !v.keinGruss && (nurPush ? v.push && !!f.titel.trim() : !!f.an.trim() && !!f.betreff.trim() && !!f.text.trim());
 
   return (
     <Dialog open headerText={`Gratulieren: ${ziel.name}`} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
-            footer={<FussLeiste startContent={<Button design="Transparent" icon="email" disabled={busy || !v?.ich || !f.text.trim()} tooltip={v?.ich ? `Testmail an ${v.ich}` : 'Zu deinem Benutzer ist keine E-Mail-Adresse hinterlegt'} onClick={() => senden(true)}>Testmail an mich</Button>}
+            footer={<FussLeiste startContent={nurPush ? undefined : <Button design="Transparent" icon="email" disabled={busy || !v?.ich || !f.text.trim()} tooltip={v?.ich ? `Testmail an ${v.ich}` : 'Zu deinem Benutzer ist keine E-Mail-Adresse hinterlegt'} onClick={() => senden(true)}>Testmail an mich</Button>}
               endContent={<>
                 <Button design="Emphasized" icon="paper-plane" disabled={busy || !bereit} onClick={() => senden(false)}>Glückwunsch senden</Button>
                 <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
@@ -89,6 +96,19 @@ function GrussDialog({ ziel, onClose, onDone }: { ziel: GrussZiel; onClose: () =
             {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
             {v.keinGruss && <MessageStrip design="Critical" hideCloseButton>{v.name} möchte keinen Geburtstagsglückwunsch – senden geht nicht (Testmail schon). Umstellen in der Liste unter „Glückwunsch“.</MessageStrip>}
             {v.gruss && <MessageStrip design="Information" hideCloseButton>Bereits gratuliert am {zeitpunkt(v.gruss.gesendet_am)} von {v.gruss.gesendet_von} ({v.gruss.an}).</MessageStrip>}
+            <SegmentedButton accessibleName="Versandart" onSelectionChange={(e) => setModus(((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.m as 'mail' | 'push') ?? 'mail')}>
+              <SegmentedButtonItem data-m="mail" icon="email" selected={!nurPush}>E-Mail{v.push ? ' (mit Push)' : ''}</SegmentedButtonItem>
+              <SegmentedButtonItem data-m="push" icon="iphone" selected={nurPush}>Nur Push</SegmentedButtonItem>
+            </SegmentedButton>
+            {nurPush && !v.push && <MessageStrip design="Critical" hideCloseButton>{v.name} kann keine Push-Nachricht empfangen: kein Portalzugang mit eingeschalteten Benachrichtigungen, oder der Glückwunsch ist dort abgeschaltet.</MessageStrip>}
+            {!nurPush && v.push && <Text className="portal-muted portal-small">{v.name} bekommt zusätzlich einen kurzen Glückwunsch als Push-Nachricht aufs Handy.</Text>}
+            {nurPush ? <>
+              <Label for="gruss-titel" showColon required>Überschrift</Label>
+              <Input id="gruss-titel" value={f.titel} maxlength={120} onInput={(e) => setF({ ...f, titel: e.target.value })} />
+              <Label for="gruss-pushtext" showColon>Text</Label>
+              <TextArea id="gruss-pushtext" rows={3} value={f.pushText} maxlength={300} onInput={(e) => setF({ ...f, pushText: e.target.value })} />
+              <Text className="portal-muted portal-small">Auf dem Sperrbildschirm stehen nur wenige Zeilen – kurz halten. Nach dem Antippen öffnet sich das Portal.</Text>
+            </> : <>
             {!v.portal && <MessageStrip design="Critical" hideCloseButton>Die Portal-Adresse ist nicht eingerichtet (Administration → Einstellungen) – die E-Mail geht ohne Logo und Bild.</MessageStrip>}
             <Label for="gruss-an" showColon required>An</Label>
             <Input id="gruss-an" value={f.an} maxlength={300} placeholder={v.an ? '' : 'keine E-Mail-Adresse hinterlegt'} onInput={(e) => setF({ ...f, an: e.target.value })} />
@@ -106,11 +126,14 @@ function GrussDialog({ ziel, onClose, onDone }: { ziel: GrussZiel; onClose: () =
             <Label for="gruss-text" showColon required>Text</Label>
             <TextArea id="gruss-text" rows={12} value={f.text} maxlength={5000} onInput={(e) => setF({ ...f, text: e.target.value })} />
             <Text className="portal-muted portal-small">Vorlage je Anlass unter Administration → Einstellungen → TC Oberthal → E-Mail-Texte (Glückwünsche). Die erste Zeile erscheint groß als Anrede.</Text>
+            </>}
             {v.ehrungMoeglich && <CheckBox text={`Zugleich als Ehrung „${anlassText(v.art, v.zahl)}“ festhalten`} checked={f.ehrung} onChange={(e) => setF({ ...f, ehrung: e.target.checked })} />}
           </div>
           <div className="portal-jub__vorschau">
             <Label showColon>Vorschau</Label>
-            <iframe title="Vorschau der E-Mail" srcDoc={vorschau} sandbox="" />
+            {nurPush
+              ? <div className="portal-jub__push" aria-label="Vorschau der Push-Nachricht"><small>{v.verein}</small><b>{f.titel}</b><span>{f.pushText}</span></div>
+              : <iframe title="Vorschau der E-Mail" srcDoc={vorschau} sandbox="" />}
           </div>
         </div>
       )}
@@ -132,7 +155,7 @@ function HeuteDialog({ zeilen, onClose, onDone }: { zeilen: Zeile[]; onClose: ()
   return (
     <Dialog open headerText="Allen heute gratulieren" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<>
-              <Button design="Emphasized" icon="paper-plane" disabled={busy || !offen.length} onClick={los}>Glückwünsche senden</Button>
+              <Button design="Emphasized" icon="paper-plane" disabled={busy || !offen.some((z) => z.email || z.push)} onClick={los}>Glückwünsche senden</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
             </>} />}>
       <div className="portal-jub__felder">
@@ -140,7 +163,7 @@ function HeuteDialog({ zeilen, onClose, onDone }: { zeilen: Zeile[]; onClose: ()
         <Text>Jeder bekommt den Text seiner Vorlage (passend zum Alter) mit dir als Absender – außer wer keinen Glückwunsch möchte. Wer im Portal Push-Nachrichten eingeschaltet hat, bekommt zusätzlich einen kurzen Glückwunsch aufs Handy, ohne E-Mail-Adresse nur diesen. Für eigene Worte einzeln gratulieren.</Text>
         <ul className="portal-jub__liste">
           {zeilen.map((z) => (
-            <li key={z.adrnr}><b>{z.name}</b> ({z.zahl}) – {z.keinGruss ? 'möchte keinen Glückwunsch' : z.gruss ? `schon gratuliert (${z.gruss.gesendet_von})` : z.email || 'keine E-Mail-Adresse – nur Push, falls eingeschaltet'}</li>
+            <li key={z.adrnr}><b>{z.name}</b> ({z.zahl}) – {z.keinGruss ? 'möchte keinen Glückwunsch' : z.gruss ? `schon gratuliert (${z.gruss.gesendet_von})` : z.email ? `${z.email}${z.push ? ' + Push' : ''}` : z.push ? 'keine E-Mail-Adresse – nur Push' : 'keine E-Mail-Adresse, kein Push – bitte persönlich gratulieren'}</li>
           ))}
         </ul>
         <Label showColon>Bild</Label>
@@ -261,7 +284,7 @@ export function Jubilaeen() {
     ? <ObjectStatus state="Positive" title={`an ${z.gruss.an}`}>gratuliert {dat(z.gruss.gesendet_am)}</ObjectStatus>
     : z.keinGruss
       ? <ObjectStatus state="Information">nicht erwünscht</ObjectStatus>
-      : <ObjectStatus state={z.tage === 0 ? 'Critical' : 'None'}>{z.email ? 'offen' : 'keine E-Mail'}</ObjectStatus>);
+      : <ObjectStatus state={z.tage === 0 ? 'Critical' : 'None'}>{z.email ? 'offen' : z.push ? 'offen – nur Push' : 'keine E-Mail'}</ObjectStatus>);
   /** je Mitglied: Geburtstagsglückwunsch erwünscht oder nicht – direkt in der Liste */
   async function wunschSetzen(z: Zeile, gratulieren: boolean) {
     setWunschBusy(z.adrnr); setError(null);
@@ -320,7 +343,7 @@ export function Jubilaeen() {
                 )}
                 <td className="portal-jub__aktion">
                   {d.gratulieren && !z.keinGruss && (
-                    <Button design={z.gruss || !z.email ? 'Transparent' : 'Default'} icon="email" tooltip={z.gruss ? 'Erneut gratulieren' : 'Glückwunsch per E-Mail'}
+                    <Button design={z.gruss || !(z.email || z.push) ? 'Transparent' : 'Default'} icon={!z.email && z.push ? 'iphone' : 'email'} tooltip={z.gruss ? 'Erneut gratulieren' : z.push ? 'Glückwunsch per E-Mail oder Push' : 'Glückwunsch per E-Mail'}
                             accessibleName={`${z.name} gratulieren`} onClick={() => setGruss({ adrnr: z.adrnr, name: z.name, art: z.art, zahl: z.zahl })}>{z.gruss ? '' : 'Gratulieren'}</Button>
                   )}
                   {d.pflege && l !== 'alle' && (z.ehrung

@@ -113,3 +113,15 @@ export async function eigeneBenutzer(db: Db, adrnrs: string[]): Promise<string[]
      where a.adrnr = any(${adrnrs}::text[]) and (m.austritt is null or m.austritt >= current_date)`;
   return rows.map((r) => r.benutzer_id as string);
 }
+
+/** Personen (adrnr), die eine Push-Art empfangen könnten: eigener Zugang mit angemeldetem Gerät, Art nicht abgewählt */
+export async function pushErreichbar(db: Db, art: string, adrnrs?: string[]): Promise<Set<string>> {
+  const rows = await db`
+    select distinct a.adrnr
+      from tco.mitglied_benutzer a
+      join core.users u on u.id = a.benutzer_id and u.active
+      join core.push_geraete g on g.user_id = a.benutzer_id
+     where ${adrnrs ? db`a.adrnr = any(${adrnrs}::text[])` : db`true`}
+       and not exists (select 1 from core.push_abwahl w where w.user_id = a.benutzer_id and w.art = ${art})`;
+  return new Set(rows.map((r) => r.adrnr as string));
+}
