@@ -119,6 +119,26 @@ test('Versorgungsverträge: anlegen, wechseln, auswerten und direkt in die Neben
   d = ok(await admin('GET', `${M}/versorgung?jahr=2027`));
   assert.equal(d.vertraege.find((x: any) => x.id === e.id).anlagen.length, 1);
 
+  // Online-Zugang: Adresse (ohne Schema → https://), Benutzer, Passwort nur auf Abruf, nie in der Liste, im Änderungsbeleg maskiert
+  const mitZugang = { ...neu, anbieter: 'EnBW', beginn: '2027-02-01', zugang_url: 'www.enbw.com/kundenportal', zugang_benutzer: 'kunde@example.org', zugang_passwort: 'Geheim!42' };
+  delete (mitZugang as any).preis;
+  ok(await admin('PUT', `${M}/versorgung/${e.id}`, mitZugang));
+  d = ok(await admin('GET', `${M}/versorgung?jahr=2027`));
+  let ez = d.vertraege.find((x: any) => x.id === e.id);
+  assert.deepEqual([ez.zugang_url, ez.zugang_benutzer, ez.zugang_passwort_gesetzt], ['https://www.enbw.com/kundenportal', 'kunde@example.org', true]);
+  assert.ok(!JSON.stringify(d).includes('Geheim!42'), 'Passwort nie in der Liste');
+  assert.equal(ok(await admin('GET', `${M}/versorgung/${e.id}/zugang`)).passwort, 'Geheim!42');
+  const belege = await sql`select * from core.change_item`;
+  assert.ok(!JSON.stringify(belege).includes('Geheim!42'), 'Passwort im Änderungsbeleg maskiert');
+  // ohne Passwort im Body bleibt es unverändert, leer löscht es
+  const { zugang_passwort: _pw, ...ohnePasswort } = mitZugang;
+  ok(await admin('PUT', `${M}/versorgung/${e.id}`, ohnePasswort));
+  assert.equal(ok(await admin('GET', `${M}/versorgung/${e.id}/zugang`)).passwort, 'Geheim!42');
+  ok(await admin('PUT', `${M}/versorgung/${e.id}`, { ...mitZugang, zugang_passwort: '' }));
+  ez = ok(await admin('GET', `${M}/versorgung?jahr=2027`)).vertraege.find((x: any) => x.id === e.id);
+  assert.equal(ez.zugang_passwort_gesetzt, false);
+  assert.equal((await admin('PUT', `${M}/versorgung/${e.id}`, { ...mitZugang, zugang_url: 'ftp://x' })).status, 400);
+
   // Arbeitsvorrat läuft mit den Prüfungen der Versorgungsverträge durch
   ok(await admin('GET', '/api/arbeitsvorrat'));
 
