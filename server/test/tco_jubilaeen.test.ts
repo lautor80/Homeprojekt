@@ -459,7 +459,7 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
     assert.deepEqual([r.body.gesendet, r.body.schon.sort()], [[], ['Hanna Heute', 'Theo Heute']]);
     assert.equal((await pflege('POST', `${J}/gruss/heute`, { motiv: 'netz' })).status, 403);
 
-    // Job „Geburtstagsglückwünsche per E-Mail“ (Administration → System → Jobs, Mitglieder → Geburtstage)
+    // Job „Geburtstagsglückwünsche per E-Mail und Push“ (Administration → System → Jobs, Mitglieder → Geburtstage)
     const { TCO_JOBS } = await import('../../modules/tco/server/jobs.js');
     const job = TCO_JOBS.find((x) => x.id === 'tco.jubilaeen.geburtstag')!;
     const lauf = async () => {

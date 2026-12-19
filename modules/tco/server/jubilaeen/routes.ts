@@ -55,7 +55,7 @@ const ehrung = z.object({
 const aenderung = ehrung.pick({ anlass: true, geehrt_am: true, geehrt_von: true, notiz: true });
 const stufen = z.object({
   geburtstage: z.array(stufe).max(60), ab_jaehrlich: stufe.nullable(), jubilaeen: z.array(stufe).max(60),
-  // Job „Geburtstagsglückwünsche per E-Mail“ (fehlt = unverändert)
+  // Job „Geburtstagsglückwünsche per E-Mail und Push“ (fehlt = unverändert)
   job_absender: z.string().max(200).optional(), job_motiv: motiv.optional(),
 });
 
