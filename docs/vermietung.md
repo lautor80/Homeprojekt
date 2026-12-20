@@ -92,6 +92,16 @@ Stand 20.12.2026 (Torsten). Recht `miete.zaehler:edit`, auf beiden Seiten *Zähl
   ältere zugeklappt. Die Jahreszeile zeigt Anzahl, **Verbrauch** (Summe *seit Vorablesung*, also ab der letzten Ablesung des
   Vorjahres) und den Zeitraum dazu.
 
+## Gaszähler: m³ in kWh umrechnen
+
+Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im Dialog *Zähler ändern* erscheinen bei Art *Gas*
+(oder Einheit m³) die Felder **Brennwert** (kWh/m³) und **Zustandszahl** – beide von der Gasrechnung, typisch etwa 11,2 und 0,95.
+- **kWh = m³ × Brennwert × Zustandszahl.** Damit rechnen Versorgungsvertrag (Kosten, Hochrechnung, Monatskosten), Tarifvergleich und
+  die Übernahme in Übersicht/Nebenkosten. Die Versorgungskarte zeigt den Verbrauch in kWh und nennt den Faktor.
+- Die **Ablesungen** bleiben in m³; auf der Seite *Zähler* zeigt die Jahreszeile zusätzlich „≈ … kWh“.
+- Fehlen die Werte bei einem Gaszähler mit Vertrag oder Angebot, warnt die Versorgungskarte.
+- Die Werte gelten je Zähler für alle Jahre (sie schwanken jährlich nur leicht); für die Dokumentation und den Tarifvergleich reicht das.
+
 ## Apps und Funktionen
 
 | App | Recht | Funktionen |
@@ -178,6 +188,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 - **Anlagen**: Anlagen-Rahmen (`AnlagenRahmen`), Ablagekontext *Versorgungsvertrag* (`versorgung.vertrag`: Titel
   „Versorgungsvertrag {zaehler} – {anbieter} {tarif}“, Korrespondent = Anbieter, Tags „Versorgungsvertrag, {objekt}“); das Portal
   speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich.
+- **Seit Vertragsbeginn** (20.12.2026, Torsten): Die Vertragsliste zeigt je Vertrag Verbrauch und Kosten ab Vertragsbeginn bis zur
+  letzten Ablesung im Vertrag (bzw. Vertragsende), ohne Schätzung darüber hinaus; „*“ = Teil geschätzt (Ablesung zum Beginn fehlt).
 - **Zähler**: Die Zählerkarte zeigt den laufenden Vertrag mit *kündbar bis* und Ampel, Knopf *Verträge*.
 - **Dokumente per Drag & Drop** (auch Strg+V) auf die ganze Seite oder auf die Karte eines Zählers: Ablage im Paperless der
   Vermietung (dieselbe Anbindung wie Kostenbelege und Nebenkostenabrechnungen). PDFs werden ausgelesen; passt der Anbieter zum
@@ -226,6 +238,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/versorgung-erkennung.ts` | Vorbelegung aus Auftrags-/Vertragsbestätigung (Mustererkennung, ohne KI) |
 | `modules/miete/server/versorgung-routes.ts` | Routen `/api/m/miete/versorgung…`, Arbeitsvorrat |
 | `modules/miete/web/Versorgung.tsx`, `AblageZiel.tsx` | App *Versorgungsverträge*; Zählerkarte als Ablageziel |
+| `modules/miete/server/migrations/009_gas_umrechnung.sql` | `zaehler.brennwert`, `zaehler.zustandszahl`; Umrechnung `kwhFaktor`/`preisStaende` in `versorgung.ts` |
 | `modules/miete/web/ZaehlerAktionen.tsx` | Zähler ausblenden/einblenden, löschen und Schalter *Ausgeblendete anzeigen* – gemeinsam für *Zähler* und *Versorgungsverträge*; Routen `POST /zaehler/:id/aktiv`, `DELETE /zaehler/:id` |
 | `server/test/miete_versorgung.test.ts`, `miete_versorgung_db.test.ts` | Logik und Erkennung; Durchlauf mit Datenbank (Wechsel, Übernahme in die Abrechnung) |
 | `modules/miete/server/migrations/008_mehrere_haeuser.sql` | Mehrere Häuser: `objekt.nutzung` (vermietet/eigen), `objekt.sort`; `objekt_id` an Wohnungen, Zählern, Kostenarten, Kosten, Abrechnungszeiträumen; Bestand = Haus 1 |

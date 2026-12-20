@@ -11,7 +11,7 @@ import { heute as tagHeute } from '../../../server/src/datum.js';
 import { kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
 import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
 import { K, paperless } from './paperless.js';
-import { fristen, hochrechnung, jahresKosten, liefernd, monatsKosten, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
+import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten, preisStaende, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { hausId, hausVon, imHaus } from './haus.js';
 
@@ -70,16 +70,19 @@ async function auswertung(o: number, jahr: number) {
   const anlagen = await sql`select id, versorgung_id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von,
                to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen
          where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;
-  const ablesungen = (id: number) => zaehler.find((z) => z.id === id)?.ablesungen ?? [];
+  // Kosten, Verbrauch und Vergleich in der Preiseinheit (Gas m³ → kWh)
+  const ablesungen = (id: number) => { const z = zaehler.find((x) => x.id === id); return z ? preisStaende(z) : []; };
   // alle Zähler – ausgeblendete (aktiv = false) blendet die Seite nur auf Wunsch ein
   const zs = zaehler.map((z) => {
     const eigene = vertraege.filter((v) => v.zaehler_id === z.id);
-    const v12 = verbrauchLetzte12(z.ablesungen, heute);
+    const staende = preisStaende(z);
+    const faktor = kwhFaktor(z);
+    const v12 = verbrauchLetzte12(staende, heute);
     // Verbrauch je Monat im Jahr und im Vorjahr (linear zwischen den Ablesungen; null = nicht eingegrenzt)
     const monate = Array.from({ length: 12 }, (_, i) => {
       const m = String(i + 1).padStart(2, '0');
       const ende = (j: number) => plusTage(`${i === 11 ? j + 1 : j}-${i === 11 ? '01' : String(i + 2).padStart(2, '0')}-01`, -1);
-      return { monat: i + 1, jahr: verbrauch(z.ablesungen, `${jahr}-${m}-01`, ende(jahr)), vorjahr: verbrauch(z.ablesungen, `${jahr - 1}-${m}-01`, ende(jahr - 1)) };
+      return { monat: i + 1, jahr: verbrauch(staende, `${jahr}-${m}-01`, ende(jahr)), vorjahr: verbrauch(staende, `${jahr - 1}-${m}-01`, ende(jahr - 1)) };
     });
     const aktuell = eigene.find((v) => liefernd(v) && v.beginn <= heute && (!v.ende || v.ende >= heute))
       ?? eigene.filter(liefernd).sort((a, b) => b.beginn.localeCompare(a.beginn))[0] ?? null;
@@ -89,11 +92,24 @@ async function auswertung(o: number, jahr: number) {
       ...jahresKosten(v, v12.verbrauch, v.status === 'angebot'),
     })).filter((x) => x.folgejahr !== undefined) : [];
     return {
-      id: z.id, bezeichnung: z.bezeichnung, nummer: z.nummer, einheit_id: z.einheit_id, masseinheit: z.masseinheit, aktiv: z.aktiv,
+      id: z.id, bezeichnung: z.bezeichnung, nummer: z.nummer, einheit_id: z.einheit_id, masseinheit: faktor ? 'kWh' : z.masseinheit, aktiv: z.aktiv,
+      // umgerechnet: Zählereinheit und Faktor für den Hinweis; art für den Hinweis „Brennwert fehlt“
+      art: z.art, umrechnung: faktor ? { faktor, einheit: z.masseinheit } : null,
       letzteAblesung: z.ablesungen.at(-1) ?? null, verbrauch12: v12, monate, aktuell_id: aktuell?.id ?? null,
       pruefungen: pruefen(eigene, z.ablesungen, heute), vergleich,
     };
   });
+  /**
+   * Verbrauch und Kosten ab Vertragsbeginn (20.12.2026, Torsten) bis zur letzten Ablesung im Vertrag bzw. Vertragsende –
+   * ohne Schätzung über die letzte Ablesung hinaus.
+   */
+  const seitBeginn = (v: (typeof vertraege)[number]) => {
+    if (!liefernd(v)) return null;
+    const st = ablesungen(v.zaehler_id);
+    const letzte = st.filter((a) => a.datum >= v.beginn && (!v.ende || a.datum <= v.ende)).at(-1)?.datum;
+    if (!letzte || letzte <= v.beginn) return null;
+    return versorgungKosten(v, st, v.beginn, letzte);
+  };
   return {
     heute, jahr, zaehler: zs,
     vertraege: vertraege.map((v) => ({
@@ -102,6 +118,7 @@ async function auswertung(o: number, jahr: number) {
       kosten: liefernd(v) ? versorgungKosten(v, ablesungen(v.zaehler_id), `${jahr}-01-01`, `${jahr}-12-31`) : null,
       kostenVorjahr: liefernd(v) ? versorgungKosten(v, ablesungen(v.zaehler_id), `${jahr - 1}-01-01`, `${jahr - 1}-12-31`) : null,
       hochrechnung: liefernd(v) ? hochrechnung(v, ablesungen(v.zaehler_id), jahr, heute) : null,
+      seitBeginn: seitBeginn(v),
       anlagen: anlagen.filter((a) => a.versorgung_id === v.id),
     })),
   };
@@ -142,7 +159,7 @@ export function versorgungRoutes(app: App) {
     const [vertraege, zaehler, arten, belege] = await Promise.all([versorgungLesen(o), zaehlerLesen(o), kostenartenLesen(o), kostenLesen(o, `${jahr}-01-01`, `${jahr}-12-31`)]);
     const zeilen = vertraege.filter(liefernd).flatMap((v) => {
       const ka = arten.find((a) => a.id === v.kostenart_id);
-      return monatsKosten(v, zaehler.find((x) => x.id === v.zaehler_id)?.ablesungen ?? [], jahr).map((m) => ({
+      return monatsKosten(v, (() => { const x = zaehler.find((y) => y.id === v.zaehler_id); return x ? preisStaende(x) : []; })(), jahr).map((m) => ({
         ...m, versorgung_id: v.id, anbieter: v.anbieter, tarif: v.tarif, zaehler: v.zaehler, kostenart_id: v.kostenart_id, kostenart: ka?.bezeichnung ?? null,
         umlagefaehig: ka?.umlagefaehig ?? false,
       }));

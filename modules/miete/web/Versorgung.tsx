@@ -42,7 +42,7 @@ const AMPEL: Record<'gruen' | 'gelb' | 'rot', { state: 'Positive' | 'Critical' |
 
 interface Preis { id: number; gueltig_ab: string; arbeitspreis: number; grundpreis: number; abschlag: number | null }
 interface Anlage { id: number; dateiname: string; url: string | null; groesse: number | null; paperless_id: number | null; ablage_fehler: string | null; erstellt_von: string | null; erstellt_am: string }
-interface Kosten { von: string; bis: string; tage: number; verbrauch: number | null; arbeit: number; grund: number; bonus: number; summe: number; abschlaege: number; effektivpreis: number | null; vollstaendig: boolean }
+interface Kosten { von: string; bis: string; tage: number; verbrauch: number | null; arbeit: number; grund: number; bonus: number; summe: number; abschlaege: number; effektivpreis: number | null; vollstaendig: boolean; geschaetzt?: boolean }
 interface Hochrechnung { von: string; bis: string; abgelesenBis: string | null; verbrauch: number | null; kosten: number; abschlaege: number; differenz: number; abschlagEmpfohlen: number | null; effektivpreis: number | null }
 interface Fristen { naechstesEnde: string | null; kuendigenBis: string | null; sonderkuendigung: { ab: string; bis: string; text: string } | null; ampel: 'gruen' | 'gelb' | 'rot' | null; texte: string[] }
 interface Vertrag {
@@ -51,12 +51,14 @@ interface Vertrag {
   beginn: string; ende: string | null; mindestlaufzeit_monate: number; frist_wert: number; frist_einheit: FristEinheit; verlaengerung_monate: number;
   preisgarantie_bis: string | null; bonus: number; vorkasse: boolean; notiz: string | null; preise: Preis[];
   zugang_url: string | null; zugang_benutzer: string | null; zugang_passwort_gesetzt: boolean;
-  fristen: Fristen; kosten: Kosten | null; kostenVorjahr: Kosten | null; hochrechnung: Hochrechnung | null; anlagen: Anlage[];
+  fristen: Fristen; kosten: Kosten | null; kostenVorjahr: Kosten | null; seitBeginn: Kosten | null; hochrechnung: Hochrechnung | null; anlagen: Anlage[];
 }
 interface Verbrauch12 { von: string; bis: string; verbrauch: number; rate: number; hochgerechnet: boolean; basisTage: number }
 interface Vergleich { id: number; anbieter: string; tarif: string | null; status: Status; vorkasse: boolean; ersteJahr: number; folgejahr: number; arbeitspreis: number; grundpreis: number; bonus: number }
 interface ZaehlerAuswertung {
-  id: number; bezeichnung: string; nummer: string | null; masseinheit: string; aktiv: boolean; letzteAblesung: { datum: string; stand: number } | null;
+  id: number; bezeichnung: string; nummer: string | null; masseinheit: string; aktiv: boolean; art: string;
+  /** Gas: Verbrauch in kWh umgerechnet aus der Zählereinheit (m³) */
+  umrechnung: { faktor: number; einheit: string } | null; letzteAblesung: { datum: string; stand: number } | null;
   verbrauch12: Verbrauch12 | null; monate: { monat: number; jahr: number | null; vorjahr: number | null }[]; aktuell_id: number | null;
   pruefungen: { art: string; datum: string; text: string }[]; vergleich: Vergleich[];
 }
@@ -185,8 +187,14 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
         {!z.aktiv && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}</>}
       actions={<>{onNeu && <Button icon="add" onClick={onNeu}>Vertrag</Button>}{onAngebot && <Button design="Transparent" icon="compare" onClick={onAngebot}>Angebot</Button>}{aktionen}</>}>
       <div className="portal-muted" style={{ fontSize: '0.85rem', marginBottom: '0.5rem' }}>
-        {[z.nummer && `Zähler ${z.nummer}`, z.letzteAblesung && `zuletzt abgelesen am ${dat(z.letzteAblesung.datum)}`].filter(Boolean).join(' · ')}
+        {[z.nummer && `Zähler ${z.nummer}`, z.letzteAblesung && `zuletzt abgelesen am ${dat(z.letzteAblesung.datum)}`,
+          z.umrechnung && `Verbrauch in kWh: ${z.umrechnung.einheit} × ${z.umrechnung.faktor.toLocaleString('de-DE', { maximumFractionDigits: 3 })} (Brennwert × Zustandszahl)`].filter(Boolean).join(' · ')}
       </div>
+      {!z.umrechnung && z.masseinheit !== 'kWh' && (z.art === 'gas' || /m³|m3/i.test(z.masseinheit)) && liefernd.length + angebote.length > 0 && (
+        <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+          Der Zähler zählt {z.masseinheit}, die Preise gelten je kWh – unter „Zähler“ → Zähler ändern Brennwert und Zustandszahl von der Gasrechnung eintragen, sonst stimmen Kosten und Vergleich nicht.
+        </MessageStrip>
+      )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
         <Kachel titel="Verbrauch letzte 12 Monate" wert={z.verbrauch12 ? kwh(z.verbrauch12.verbrauch, z.masseinheit) : '–'}
           info={z.verbrauch12 ? `${dat(z.verbrauch12.von)} – ${dat(z.verbrauch12.bis)}${z.verbrauch12.hochgerechnet ? ` · hochgerechnet aus ${z.verbrauch12.basisTage} Tagen` : ''}` : 'mindestens zwei Ablesungen nötig'} />
@@ -213,6 +221,9 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
         { titel: `Kosten ${jahr}`, rechts: true, wert: (v) => (v.kosten ? eur(v.kosten.summe) : ''), summe: (l) => eur(l.reduce((s, v) => s + (v.kosten?.summe ?? 0), 0)) },
         { titel: 'effektiv', rechts: true, wert: (v) => (v.kosten?.effektivpreis ? ct(v.kosten.effektivpreis) : '') },
         { titel: `Vorjahr`, rechts: true, wert: (v) => (v.kostenVorjahr ? eur(v.kostenVorjahr.summe) : '') },
+        { titel: 'Seit Vertragsbeginn', rechts: true, wert: (v) => (v.seitBeginn
+          ? <><b>{kwh(v.seitBeginn.verbrauch)}{v.seitBeginn.verbrauch === null || v.seitBeginn.geschaetzt ? ' *' : ''}</b><div className="portal-muted">{eur(v.seitBeginn.summe)} · bis {dat(v.seitBeginn.bis)}</div></>
+          : <span className="portal-muted">–</span>) },
         { titel: 'Nebenkosten', wert: (v) => v.kostenart ?? <span className="portal-muted">nur Auswertung</span> },
         { titel: '', wert: (v) => (v.anlagen.length ? <span title={`${v.anlagen.length} Anlage(n)`}><Icon name="attachment" /> {v.anlagen.length}</span> : '') },
       ]} />

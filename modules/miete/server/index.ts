@@ -522,6 +522,9 @@ const mod: ServerModule = {
       bezeichnung: z.string().trim().min(1).max(200), nummer: opt(100), art: z.enum(['strom', 'waerme', 'wasser', 'gas', 'sonstig']), masseinheit: z.string().trim().min(1).max(20).default('kWh'),
       einheit_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null), haupt_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
       aktiv: z.boolean().default(true),
+      // Gas: kWh = m³ × Brennwert × Zustandszahl (beide von der Gasrechnung)
+      brennwert: z.coerce.number().positive().max(20).nullish().transform((v) => v ?? null),
+      zustandszahl: z.coerce.number().positive().max(2).nullish().transform((v) => v ?? null),
     });
     app.get('/zaehler', { preHandler: requireAuth() }, async (req) => {
       if (![P.zaehlerDisplay, P.stammDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);

@@ -88,6 +88,8 @@ test('Eigenes Wohnhaus neben dem vermieteten Haus: getrennte Daten, keine Mieter
   assert.deepEqual(vers.zaehler.map((z: any) => z.bezeichnung), ['Wärmepumpe Wohnhaus']);
   // 4.000 kWh × 25 ct + 12 × 10 € Grundpreis
   assert.equal(vers.vertraege[0].kosten.summe, 1120);
+  // seit Vertragsbeginn bis zur letzten Ablesung
+  assert.deepEqual([vers.vertraege[0].seitBeginn.verbrauch, vers.vertraege[0].seitBeginn.bis], [4000, '2025-12-31']);
   assert.deepEqual(ok(await admin('GET', `${M}/versorgung?jahr=2025`)).vertraege, [], 'Mietshaus sieht den Vertrag nicht');
   const gv = arten2.find((a: any) => a.bezeichnung === 'Gebäudeversicherung');
   ok(await admin('POST', `${M}/kosten`, { kostenart_id: gv.id, datum: '2025-01-15', von: '2025-01-01', bis: '2025-12-31', betrag: 480, lieferant: 'Versicherung' }, h2));
@@ -161,6 +163,29 @@ test('Eigenes Wohnhaus neben dem vermieteten Haus: getrennte Daten, keine Mieter
   assert.deepEqual(ok(await admin('GET', `${M}/zaehler`, undefined, h2)).map((x: any) => x.bezeichnung), ['Gas']);
   assert.deepEqual(ok(await admin('GET', `${M}/versorgung?jahr=2025`, undefined, h2)).vertraege, []);
   assert.equal((await sql`select count(*)::int as n from miete.ablesungen where zaehler_id = ${zWohn}`)[0].n, 0);
+
+  // Gas: Zähler in m³, Preis je kWh – Umrechnung mit Brennwert × Zustandszahl
+  const gasZ = zs2.find((x: any) => x.bezeichnung === 'Gas');
+  ok(await admin('PUT', `${M}/zaehler/${gasZ.id}`, { bezeichnung: 'Gas', art: 'gas', masseinheit: 'm³', aktiv: true, brennwert: 11.2, zustandszahl: 0.95 }, h2));
+  const gz = ok(await admin('GET', `${M}/zaehler`, undefined, h2)).find((x: any) => x.id === gasZ.id);
+  assert.deepEqual([gz.brennwert, gz.zustandszahl], [11.2, 0.95]);
+  ok(await admin('POST', `${M}/versorgung`, { zaehler_id: gasZ.id, anbieter: 'Gaswerk', beginn: '2026-01-01', preis: { arbeitspreis: 10, grundpreis: 0 } }, h2));
+  const vg = ok(await admin('GET', `${M}/versorgung?jahr=2026`, undefined, h2));
+  const gk = vg.zaehler.find((x: any) => x.id === gasZ.id);
+  assert.equal(gk.masseinheit, 'kWh');
+  assert.equal(Math.round(gk.umrechnung.faktor * 1000), 10640);
+  assert.equal(gk.umrechnung.einheit, 'm³');
+  // Verbrauch und Kosten in kWh = m³ × 10,64 (ohne Brennwert/Zustandszahl: Zählerstand direkt)
+  const gv2 = vg.vertraege.find((x: any) => x.zaehler_id === gasZ.id);
+  ok(await admin('PUT', `${M}/zaehler/${gasZ.id}`, { bezeichnung: 'Gas', art: 'gas', masseinheit: 'm³', aktiv: true }, h2));
+  const ohne = ok(await admin('GET', `${M}/versorgung?jahr=2026`, undefined, h2));
+  assert.equal(ohne.zaehler.find((x: any) => x.id === gasZ.id).umrechnung, null);
+  const gv0 = ohne.vertraege.find((x: any) => x.zaehler_id === gasZ.id);
+  assert.ok(Math.abs(gv2.kosten.verbrauch / gv0.kosten.verbrauch - 10.64) < 0.001, `${gv2.kosten.verbrauch} / ${gv0.kosten.verbrauch}`);
+  assert.ok(Math.abs(gv2.kosten.summe - gv2.kosten.verbrauch * 0.1) < 0.02);
+  // seit Vertragsbeginn (01.01.2026) bis zur letzten Ablesung 08.02.2026, mit Umrechnung: Anteil ab 01.01. geschätzt, also nur Plausibilität
+  assert.equal(gv2.seitBeginn.bis, '2026-02-08');
+  assert.ok(Math.abs(gv0.seitBeginn.verbrauch * 10.64 - gv2.seitBeginn.verbrauch) < 0.01);
 
   // unbekanntes Haus: Fehler statt stiller Wechsel
   fehler(await admin('GET', `${M}/zaehler`, undefined, 999), /gibt es nicht mehr/);

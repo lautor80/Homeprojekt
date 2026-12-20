@@ -133,11 +133,15 @@ function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<
   const [loeschen, setLoeschen] = useState(false);
   const unter = z.id ? alle.filter((x) => x.haupt_id === z.id) : [];
   const [f, setF] = useState({ bezeichnung: z.bezeichnung ?? '', nummer: z.nummer ?? '', art: z.art ?? 'strom', masseinheit: z.masseinheit ?? 'kWh',
-    einheit_id: z.einheit_id ?? null as number | null, haupt_id: z.haupt_id ?? null as number | null, aktiv: z.aktiv ?? true });
+    einheit_id: z.einheit_id ?? null as number | null, haupt_id: z.haupt_id ?? null as number | null, aktiv: z.aktiv ?? true,
+    brennwert: z.brennwert != null ? String(z.brennwert).replace('.', ',') : '', zustandszahl: z.zustandszahl != null ? String(z.zustandszahl).replace('.', ',') : '' });
+  const gas = f.art === 'gas' || /m³|m3/i.test(f.masseinheit);
+  const faktor = gas && f.brennwert && f.zustandszahl ? zahl(f.brennwert) * zahl(f.zustandszahl) : null;
   const [fehler, setFehler] = useState<string | null>(null);
   async function sichern() {
     try {
-      if (z.id) await api.put(`${M}/zaehler/${z.id}`, f); else await api.post(`${M}/zaehler`, f);
+      const b = { ...f, brennwert: gas && f.brennwert ? zahl(f.brennwert) : null, zustandszahl: gas && f.zustandszahl ? zahl(f.zustandszahl) : null };
+      if (z.id) await api.put(`${M}/zaehler/${z.id}`, b); else await api.post(`${M}/zaehler`, b);
       toast('Zähler gesichert'); onClose(true);
     } catch (e) { setFehler((e as Error).message); }
   }
@@ -157,7 +161,13 @@ function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<
         <AuswahlFeld label="Liegt hinter Zähler" value={f.haupt_id} leer="(keinem – Hauptzähler)" onChange={(v) => setF({ ...f, haupt_id: v })}
           optionen={alle.filter((x) => !z.id || !zaehlerKreis(alle, z.id, x.id)).map((x) => ({ key: x.id, text: x.haupt_id ? `↳ ${x.bezeichnung}` : x.bezeichnung }))} />
         <CheckField label="Eingeblendet" checked={f.aktiv} onChange={(v) => setF({ ...f, aktiv: v })} />
+        {gas && <ZahlFeld label="Brennwert" einheit="kWh/m³" value={f.brennwert} onChange={(v) => setF({ ...f, brennwert: v })} />}
+        {gas && <ZahlFeld label="Zustandszahl" einheit="" value={f.zustandszahl} onChange={(v) => setF({ ...f, zustandszahl: v })} />}
       </FormGrid>
+      {gas && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
+        Gaspreise gelten je kWh, der Zähler zählt m³. Brennwert und Zustandszahl stehen auf der Gasrechnung (typisch etwa 11,2 und 0,95).
+        {faktor ? ` Umrechnung: 1 m³ = ${stand(Math.round(faktor * 1000) / 1000)} kWh – damit rechnen Versorgungsvertrag, Hochrechnung und Tarifvergleich.` : ' Ohne beide Werte rechnen die Verträge mit dem Zählerstand.'}
+      </MessageStrip>}
       {f.haupt_id && !f.einheit_id && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
         Gemeinschaftszähler: Sein Verbrauch wird vom Zähler, hinter dem er liegt, abgezogen und als gemeinsamer Verbrauch geteilt –
         nach Fläche, Personen oder zu gleichen Teilen, wie bei der Kostenart eingestellt.
@@ -199,6 +209,7 @@ function AblesungDialog({ z, onClose }: { z: Zaehler; onClose: (neu: boolean) =>
 function AblesungenJeJahr({ z, onLoeschen }: { z: Zaehler; onLoeschen: ((a: Ablesung) => void) | null }) {
   const zeilen = [...z.ablesungen].reverse().map((a, i, l) => ({ ...a, verbrauch: l[i + 1] ? a.stand - l[i + 1].stand : null }));
   if (!zeilen.length) return <Empty>Noch keine Ablesung</Empty>;
+  const faktor = z.brennwert && z.zustandszahl ? z.brennwert * z.zustandszahl : null;
   const jahre = [...new Set(zeilen.map((a) => a.datum.slice(0, 4)))];
   return (
     <div style={{ padding: '0 0.75rem 0.5rem' }}>
@@ -209,7 +220,7 @@ function AblesungenJeJahr({ z, onLoeschen }: { z: Zaehler; onLoeschen: ((a: Able
         const vor = zeilen[zeilen.indexOf(imJahr[imJahr.length - 1]) + 1] ?? imJahr[imJahr.length - 1];
         return (
           <Section key={j} plain einklappbar anfangsOffen={i === 0} title={j} count={imJahr.length}
-            status={<span className="portal-muted" style={{ fontSize: '0.85rem' }}>Verbrauch {stand(summe)} {z.masseinheit} · {dat(vor.datum)} – {dat(imJahr[0].datum)}</span>}>
+            status={<span className="portal-muted" style={{ fontSize: '0.85rem' }}>Verbrauch {stand(summe)} {z.masseinheit}{faktor ? ` ≈ ${stand(Math.round(summe * faktor))} kWh` : ''} · {dat(vor.datum)} – {dat(imJahr[0].datum)}</span>}>
             <Tabelle<Ablesung & { verbrauch: number | null }> schluessel={(a) => a.id} zeilen={imJahr} spalten={[
               { titel: 'Datum', wert: (a) => dat(a.datum) },
               { titel: `Stand (${z.masseinheit})`, rechts: true, wert: (a) => stand(a.stand) },
