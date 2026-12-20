@@ -798,6 +798,10 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-ablagebox--illu ui5-illustrated-message { width: 100%; pointer-events: none; }
 .portal-ablagebox--illu.portal-ablagebox--ueber ui5-illustrated-message { transform: scale(1.02); transition: transform 0.15s; }
 .portal-ablagebox--aus { opacity: 0.5; cursor: default; }
+/* Ablagefläche mit Knopf „Scannen“ daneben (AblageFlaeche scannen) */
+.portal-ablagezeile { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: stretch; }
+.portal-ablagezeile > .portal-ablagebox { flex: 1 1 14rem; min-width: 0; }
+.portal-ablagezeile > ui5-button { align-self: center; }
 .portal-ablage-meldung {
   position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 1000; max-width: min(40rem, 94vw);
   display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 1rem;

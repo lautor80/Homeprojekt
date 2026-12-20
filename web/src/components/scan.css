@@ -1,0 +1,15 @@
+/* Scannen mit der Kamera (ScanDialog.tsx) */
+.portal-scan__inhalt { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.25rem 0; }
+.portal-scan__knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.portal-scan__seiten { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.75rem; }
+.portal-scan__seite { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.portal-scan__bildrahmen { aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 1px solid var(--sapList_BorderColor); border-radius: 0.5rem; background: var(--sapBackgroundColor, #f5f6f7); }
+.portal-scan__bild { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.15s; }
+.portal-scan__bild--dok { filter: grayscale(1) contrast(1.35) brightness(1.08); }
+.portal-scan__seite figcaption { display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+.portal-scan__nr { font-weight: 700; margin-right: 0.25rem; min-width: 1.25rem; text-align: center; }
+.portal-scan__optionen { display: flex; flex-direction: column; gap: 0.4rem; }
+.portal-scan__wahl { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.portal-scan__busy, .portal-scan__fehler { display: flex; align-items: center; gap: 0.5rem; }
+.portal-scan__fehler { color: var(--sapNegativeTextColor, #aa0808); }

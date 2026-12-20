@@ -305,7 +305,7 @@ function KontaktDokumente({ adrnr, titel, edit, tabellen }: { adrnr: number; tit
       )}
       <TabellenKopf t={tDok} />
       <ResponsiveTable columns={tDok.spalten} {...tDok.tabelle} reactTableOptions={tDok.optionen} data={d.dokumente} visibleRows={Math.min(Math.max(d.dokumente.length, 1), 12)} minRows={1} noDataText="Keine Dokumente in Paperless" />
-      {edit && <AblageFlaeche ziel={ziel} text="Dokumente zum Kontakt hierher ziehen (z. B. Vertrag, Preisabsprache, Versicherungsnachweis), klicken zum Auswählen oder Screenshot mit Strg+V einfügen" />}
+      {edit && <AblageFlaeche ziel={ziel} scannen text="Dokumente zum Kontakt hierher ziehen (z. B. Vertrag, Preisabsprache, Versicherungsnachweis), klicken zum Auswählen oder Screenshot mit Strg+V einfügen" />}
       {pdf && <PdfDialog url={`${T}/kontakte/${adrnr}/dokumente/${pdf.id}/datei`} title={pdf.titel} filename={pdf.datei || `${pdf.titel}.pdf`} onClose={() => setPdf(null)} />}
     </div>
   );

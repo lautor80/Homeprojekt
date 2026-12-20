@@ -57,6 +57,24 @@ Wo das Portal Dateien annimmt, kannst du sie anklicken und auswählen oder einfa
 
 ![Ablagefeld für Dateien: hineinziehen, klicken oder Bildschirmfoto mit Strg+V einfügen](bilder/aufgabe-dateien.png)
 
+### Dokumente mit der Kamera scannen
+
+Neben dem Ablagefeld steht der Knopf **Scannen**, überall dort, wo Dateien nach Paperless gehen: bei allen Anlagen
+(Aufgaben, Themen, Projekte, Checklisten, Umlaufbeschlüsse, Versorgungsverträge), im **Dokumenten-Upload**, bei den
+**Dokumenten des Mitglieds** und im Transport bei Auftrag und Kontakt. Aus einem oder mehreren Fotos wird **ein PDF**.
+
+![Scannen: drei fotografierte Seiten, Name, „Ein PDF“ oder „Einzelne Bilder“, Dokument-Optimierung](bilder/scannen.png)
+
+1. Tippe **Scannen**. Auf dem Handy öffnet sich sofort die Kamera; fotografiere die erste Seite.
+2. Mit **Nächste Seite fotografieren** nimmst du weitere Seiten auf. **Bilder auswählen** übernimmt vorhandene Fotos (am PC der einzige Weg).
+3. Je Seite: **‹** und **›** ändern die Reihenfolge, **drehen** dreht um 90°, der Papierkorb löscht die Seite.
+4. Prüfe den **Namen** (Vorschlag „Scan Datum Uhrzeit“). Er wird der Dateiname und der Titel in Paperless.
+5. Wähle **Ein PDF** (Standard, für Rechnungen, Lieferscheine, Verträge) oder **Einzelne Bilder**, wenn es Fotos bleiben sollen, z. B. ein Schaden.
+6. **Dokument-Optimierung** (Standard an) macht das Papier weiß und die Schrift dunkel: besser lesbar, kleinere Datei, bessere Texterkennung. Bei Farbfotos ausschalten.
+7. **Als PDF ablegen**: Das PDF geht denselben Weg wie eine hineingezogene Datei, also nach Paperless.
+
+Tipp: Leg das Blatt auf einen dunklen Untergrund und fotografiere gerade von oben. Ränder schneidet das Portal nicht automatisch ab.
+
 ## Push-Nachrichten aufs Handy
 
 Das Portal kann dir wichtige Dinge als Nachricht aufs Handy schicken, zum Beispiel eine Einladung zu einer Veranstaltung oder, für den Vorstand, einen neuen Mitgliedsantrag.
