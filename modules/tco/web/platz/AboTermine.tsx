@@ -6,8 +6,10 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { TCO, dat } from '../util';
 import { kommentarNoetig, stornierbar, stornoBereit, terminStatus, termineTitel, termineZeigen, type AboTermin } from './aboTermine';
 import { DIALOG_BREITE } from '@core/geraet';
+import { useCan } from '@core/session';
+import { AbrechnungFeld } from './AboAbrechnung';
 
-interface AboTermine { bid: string; kunde: string; platz: string; einzelabrechnung: boolean; quelle: 'Portal' | 'EP3'; termine: AboTermin[] }
+interface AboTermine { bid: string; kunde: string; platz: string; einzelabrechnung: boolean; abrechnung_sperre: string | null; quelle: 'Portal' | 'EP3'; termine: AboTermin[] }
 
 /**
  * Platzverwaltung → Abos → „Termine“ (Recht tco.platz:abotermine, Funktion tco.platz.abotermine): die Termine einer Abo-Serie
@@ -42,6 +44,15 @@ export function AboTermineDialog({ bid, datum, onClose, onGeaendert }: {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  const admin = useCan()('tco.platz:admin');
+  async function abrechnung(einzel: boolean) {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.put<{ text: string }>(`${TCO}/platz/admin/abos/${encodeURIComponent(bid)}/abrechnung`, { einzel });
+      setMeldung(r.text); await laden(); onGeaendert(r.text);
+    } catch (e) { setError((e as Error).message); await laden(); } finally { setBusy(false); }
+  }
+
   const liste = d ? termineZeigen(d.termine, vergangene, datum) : [];
   return createPortal(
     <Dialog open headerText={`Abo ${bid}${d ? ` · ${d.kunde}` : ''}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
@@ -53,8 +64,9 @@ export function AboTermineDialog({ bid, datum, onClose, onGeaendert }: {
         {d && (
           <>
             <Text className="portal-muted">
-              {d.platz} · {termineTitel(d.termine)} · {d.einzelabrechnung ? 'Abrechnung je Termin (Einzelabrechnung)' : 'Abrechnung als Serie'} · Herkunft {d.quelle}
+              {d.platz} · {termineTitel(d.termine)}{admin ? '' : ` · ${d.einzelabrechnung ? 'Abrechnung je Termin (Einzelabrechnung)' : 'Abrechnung als Serie'}`} · Herkunft {d.quelle}
             </Text>
+            {admin && <AbrechnungFeld einzel={d.einzelabrechnung} sperre={d.abrechnung_sperre} disabled={busy} onWahl={(x) => { if (x !== d.einzelabrechnung) abrechnung(x); }} />}
             <Text className="portal-muted portal-small">
               Stornieren betrifft nur den gewählten Termin – das Abo läuft weiter. Die Zeit ist danach frei und zählt weder in den Statistiken noch in der Abrechnung.
             </Text>

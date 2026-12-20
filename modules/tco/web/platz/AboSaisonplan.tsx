@@ -12,6 +12,8 @@ import { TCO, dat, eur } from '../util';
 import { AboRaster, SaisonUmschalter, WT_LANG, hm, type SaisonInfo, type ZellAnsicht } from './AboRaster';
 import { REIHENFOLGE, STATUS } from './AboBewerbung';
 import type { SerienVorgabe } from './Serienbuchung';
+import { AboTermineDialog } from './AboTermine';
+import { AbrechnungFeld } from './AboAbrechnung';
 
 /**
  * Saisonplan (Platzverwaltung → Abos, 20.12.2026): das Wochenraster der Abo-Bewerbung für Kassenwart und Hallenwart – mit Namen,
@@ -21,18 +23,29 @@ import type { SerienVorgabe } from './Serienbuchung';
  */
 const PB = `${TCO}/platz`;
 
-interface Warte { id: number; name: string; mitglied: boolean; umsatz: number; angelegt: string; text: string; position: number }
-interface PlanWunsch { id: number; art: string; status: string; text: string; von: number; bis: number; mitglied: boolean; adrnr: string | null; grund: string | null; verein_von: string | null; angeboten_am: string | null; annehmen_bis: string | null }
+interface Warte { id: number; name: string; mitglied: boolean; umsatz: number; angelegt: string; text: string; position: number; sperre: boolean }
+interface PlanWunsch { id: number; art: string; status: string; text: string; von: number; bis: number; mitglied: boolean; adrnr: string | null; grund: string | null; verein_von: string | null; angeboten_am: string | null; annehmen_bis: string | null; einzel: boolean }
 export interface PlanFeld {
   platz_id: number; wochentag: number; von: number; bis: number; status: string; name: string | null; wunsch: PlanWunsch | null; abo_bid: string | null;
   hinweis: string | null; warteliste: Warte[]; preis: number | null; einheiten: number; gesamt: number;
+  /** gebuchtes Abo dieser Stunde (Abo-Nr., erster und letzter Termin) */
+  abo: { bid: string; seit: string; bis: string } | null;
+  /** Notiz der Abo-Buchung (Kommentar) */
+  notiz: string | null;
+  /** Inhaber hat angemahnte offene Rechnungen (Buchungssperre) */
+  sperre: boolean;
+  /** Feld „Abrechnung“ (nur Verein): null bei vereinsinterner Vormerkung */
+  abrechnung: { einzel: boolean; sperre: string | null; ziel: { art: 'wunsch'; id: number } | { art: 'abo' | 'folge'; bid: string } } | null;
 }
+interface Verlauf { wann: string; wer: string; was: string }
+const zeit = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 interface Plan { saison: (SaisonInfo & { start_am: string | null; gestartet_am: string | null }) | null; saisonen: SaisonInfo[]; unterjaehrig: boolean; plaetze: { id: number; name: string }[]; felder: PlanFeld[]; umsatzJahre: number }
 
 const FARBE: Record<string, { klasse: string; text: string }> = {
   frei: { klasse: 'frei', text: 'frei' }, warte: { klasse: 'bewerbung', text: 'frei' }, offen: { klasse: 'offen', text: 'Bestätigung offen' },
   bestaetigt: { klasse: 'mein', text: 'bestätigt – freigeben' }, angenommen: { klasse: 'mein', text: 'angenommen – freigeben' }, angebot: { klasse: 'offen', text: 'Angebot offen' },
   abo: { klasse: 'mein', text: 'Abo' }, verein: { klasse: 'verein', text: 'vom Verein vorgemerkt' }, bisher: { klasse: 'bisher', text: 'Abo – Verlängerung offen' },
+  reserviert: { klasse: 'reserviert', text: 'reserviert – bestätigen' },
   gesperrt: { klasse: 'gesperrt', text: '' },
 };
 
@@ -43,8 +56,23 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
   const [wahl, setWahl] = useState<PlanFeld | null>(null);
   const [reservieren, setReservieren] = useState<{ feld: PlanFeld | null } | null>(null);
   const [anbieten, setAnbieten] = useState<{ w: Warte; grund: string; mail: boolean } | null>(null);
+  const [entscheiden, setEntscheiden] = useState<{ ja: boolean; mail: boolean } | null>(null);
+  const [verlauf, setVerlauf] = useState<Verlauf[] | null>(null);
+  const [termine, setTermine] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+
+  // Verlauf der gewählten Stunde (Einträge der Abo-Saison und Abrechnung des Abos) – erst beim Öffnen laden
+  const wahlSchluessel = wahl ? `${wahl.platz_id}-${wahl.wochentag}-${wahl.von}-${wahl.wunsch?.id ?? ''}-${wahl.status}` : '';
+  useEffect(() => {
+    setVerlauf(null); setEntscheiden(null);
+    if (!wahl) return;
+    const ids = [wahl.wunsch?.id, ...wahl.warteliste.map((x) => x.id)].filter((x): x is number => !!x);
+    const bids = [wahl.abo?.bid, wahl.abrechnung && wahl.abrechnung.ziel.art !== 'wunsch' ? wahl.abrechnung.ziel.bid : undefined].filter((x): x is string => !!x);
+    if (!ids.length && !bids.length) { setVerlauf([]); return; }
+    api.get<{ verlauf: Verlauf[] }>(`${PB}/admin/aboplan/verlauf?ids=${ids.join(',')}&bids=${encodeURIComponent([...new Set(bids)].join(','))}`)
+      .then((r) => setVerlauf(r.verlauf)).catch(() => setVerlauf([]));
+  }, [wahlSchluessel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const laden = async (id = saisonId) => {
     try {
@@ -100,11 +128,12 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
           <div className="portal-abo__kpi"><b>{zaehl(['bestaetigt', 'angenommen'])}</b>bereit zur Freigabe</div>
           <div className="portal-abo__kpi"><b>{zaehl(['angebot'])}</b>Angebote offen</div>
           <div className="portal-abo__kpi"><b>{zaehl(['verein'])}</b>vom Verein vorgemerkt</div>
+          {zaehl(['reserviert']) > 0 && <div className="portal-abo__kpi"><b>{zaehl(['reserviert'])}</b>reserviert (ohne Frist)</div>}
           <div className="portal-abo__kpi"><b>{zaehl(['frei', 'warte'])}</b>Stunden frei · {bewerbungen} Bewerbung{bewerbungen === 1 ? '' : 'en'}</div>
         </div>
         <div className="portal-abo__legende">
           <span><i className="portal-abo__f--mein" />Abo / bestätigt</span><span><i className="portal-abo__f--bisher" />Abo – Verlängerung offen</span>
-          <span><i className="portal-abo__f--offen" />Bestätigung/Angebot offen</span><span><i className="portal-abo__f--verein" />vom Verein vorgemerkt</span>
+          <span><i className="portal-abo__f--offen" />Bestätigung/Angebot offen</span><span><i className="portal-abo__f--verein" />vom Verein vorgemerkt</span><span><i className="portal-abo__f--reserviert" />reserviert (ohne Frist)</span>
           <span><i className="portal-abo__f--bewerbung" />frei mit Bewerbern</span><span><i className="portal-abo__f--frei" />frei</span><span><i className="portal-abo__f--gesperrt" />Training/Sperre</span>
         </div>
         <AboRaster felder={felder} ansicht={ansicht} onWaehle={(f) => setWahl(f)}
@@ -119,25 +148,81 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                 style={{ width: DIALOG_BREITE.L }} onClose={() => setWahl(null)}
                 footer={<FussLeiste endContent={<Button onClick={() => setWahl(null)}>Schließen</Button>} />}>
           <div className="portal-abo__wahl">
-            <Label>Stand</Label>
-            {wahl.status === 'gesperrt' ? <Text>Fest belegt ({wahl.hinweis}) – steht nicht für Abos zur Verfügung. Ändern: Reiter „Training &amp; Sperrzeiten“.</Text>
-              : w ? (
-                <span style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <b>{wahl.name}</b>
-                  <ObjectStatus state={['BESTAETIGT', 'ANGENOMMEN'].includes(w.status) ? 'Critical' : w.status === 'FREIGEGEBEN' ? 'Positive' : 'None'}>{STATUS[w.status] ?? w.status}</ObjectStatus>
-                  {w.art === 'BESTAETIGUNG' && <span className="portal-muted">Abo des Vorjahres</span>}
-                  {w.annehmen_bis && <span className="portal-muted">annehmen bis {dat(w.annehmen_bis)}</span>}
-                  {w.verein_von && <span className="portal-muted">vom Verein ({w.verein_von}){w.grund ? `: ${w.grund}` : ''}</span>}
-                </span>
-              ) : wahl.status === 'abo' ? <Text><b>{wahl.name}</b> – gebuchtes Abo dieser Saison (Abo {wahl.abo_bid}). Termine und Ende: Ansicht „Abo-Liste“.</Text>
-                : wahl.status === 'bisher' ? <Text><b>{wahl.name}</b> hat die Stunde im Abo der laufenden Saison und kann ab Beginn der Bestätigungsphase{s.start_am ? ` (${dat(s.start_am)})` : ''} verlängern.</Text>
-                  : <Text>frei{wahl.preis ? (p.unterjaehrig ? ` – ${wahl.einheiten} Einheiten × ${eur(wahl.preis)} = ${eur(wahl.gesamt)} (Einzelpreis, Festbetrag in einer Rechnung)` : ` – Abo-Preis ${eur(wahl.gesamt)} für die ganze Saison (${wahl.einheiten} Termine)`) : ''}</Text>}
+            <div className="portal-abo__box portal-abo__box--stand">
+              <span className="portal-abo__boxtitel">Stand</span>
+              {wahl.status === 'gesperrt' ? <Text>Fest belegt ({wahl.hinweis}) – steht nicht für Abos zur Verfügung. Ändern: Reiter „Training &amp; Sperrzeiten“.</Text>
+                : w ? (
+                  <span style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <b>{wahl.name}</b>
+                    <ObjectStatus state={['BESTAETIGT', 'ANGENOMMEN', 'RESERVIERT'].includes(w.status) ? 'Critical' : w.status === 'FREIGEGEBEN' ? 'Positive' : 'None'}>{STATUS[w.status] ?? w.status}</ObjectStatus>
+                    {w.art === 'BESTAETIGUNG' && <span className="portal-muted">Abo des Vorjahres</span>}
+                    {w.annehmen_bis && <span className="portal-muted">annehmen bis {dat(w.annehmen_bis)}</span>}
+                    {w.verein_von && <span className="portal-muted">vom Verein ({w.verein_von})</span>}
+                    {w.status === 'RESERVIERT' && <Text className="portal-muted portal-small" style={{ flexBasis: '100%' }}>Das Mitglied hat noch keine Nachricht bekommen. Mit „Bestätigen“ wird das Abo angelegt, mit „Ablehnen“ wird die Stunde wieder frei – beides auf Wunsch mit E-Mail.</Text>}
+                  </span>
+                ) : wahl.status === 'abo' ? <Text><b>{wahl.name}</b> – gebuchtes Abo dieser Saison.</Text>
+                  : wahl.status === 'bisher' ? <Text><b>{wahl.name}</b> hat die Stunde im Abo der laufenden Saison und kann ab Beginn der Bestätigungsphase{s.start_am ? ` (${dat(s.start_am)})` : ''} verlängern.</Text>
+                    : <Text>frei{wahl.preis ? (p.unterjaehrig ? ` – ${wahl.einheiten} Einheiten × ${eur(wahl.preis)} = ${eur(wahl.gesamt)} (Einzelpreis, Festbetrag in einer Rechnung)` : ` – Abo-Preis ${eur(wahl.gesamt)} für die ganze Saison (${wahl.einheiten} Termine)`) : ''}</Text>}
+            </div>
             {w && (
               <span style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 {['BESTAETIGT', 'ANGENOMMEN'].includes(w.status) && <Button design="Emphasized" disabled={busy} onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/freigeben`, { id: w.id }))}>Freigeben – Abo anlegen</Button>}
-                {!['FREIGEGEBEN', 'UEBERNOMMEN'].includes(w.status) && (
+                {w.status === 'RESERVIERT' && !entscheiden && <>
+                  <Button design="Emphasized" icon="accept" disabled={busy} onClick={() => setEntscheiden({ ja: true, mail: true })}>Reservierung bestätigen …</Button>
+                  <Button icon="decline" disabled={busy} onClick={() => setEntscheiden({ ja: false, mail: true })}>Reservierung ablehnen …</Button>
+                </>}
+                {!['FREIGEGEBEN', 'UEBERNOMMEN', 'RESERVIERT'].includes(w.status) && (
                   <Button disabled={busy} tooltip="Aus dem Verfahren nehmen: Die Stunde wird frei bzw. die Warteliste rückt auf. Gebucht oder storniert wird nichts."
                           onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/abweisen`, { id: w.id }))}>{w.status === 'VORGEMERKT' ? 'Vormerkung aufheben' : 'Ablehnen'}</Button>
+                )}
+              </span>
+            )}
+            {w && entscheiden && (
+              <div className="portal-abo__box portal-abo__box--stand">
+                <Text>{entscheiden.ja
+                  ? `${wahl.name} bekommt die Stunde fest: Das Abo wird sofort angelegt (wie bei der Freigabe).`
+                  : `Die Reservierung für ${wahl.name} wird aufgehoben, die Stunde ist wieder frei.`}</Text>
+                <CheckBox text={`${wahl.name} per E-Mail informieren`} checked={entscheiden.mail} onChange={(e) => setEntscheiden({ ...entscheiden, mail: e.target.checked })} />
+                <span style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <Button design={entscheiden.ja ? 'Emphasized' : 'Negative'} disabled={busy}
+                          onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/${w.id}/reservierung`, entscheiden), () => setEntscheiden(null))}>
+                    {entscheiden.ja ? 'Bestätigen – Abo anlegen' : 'Ablehnen – Stunde freigeben'}
+                  </Button>
+                  <Button design="Transparent" disabled={busy} onClick={() => setEntscheiden(null)}>Abbrechen</Button>
+                </span>
+              </div>
+            )}
+
+            {(wahl.notiz || w?.grund) && (
+              <div className="portal-abo__box portal-abo__box--kommentar">
+                <span className="portal-abo__boxtitel">Kommentare</span>
+                {wahl.notiz && <div><b>Notiz zum Abo</b><br /><q>{wahl.notiz}</q></div>}
+                {w?.grund && <div><b>{w.status === 'VORGEMERKT' ? 'Grund der Vormerkung' : w.status === 'RESERVIERT' ? 'Grund der Reservierung' : 'Grund'}{w.verein_von ? ` (${w.verein_von})` : ''}</b><br /><q>{w.grund}</q></div>}
+              </div>
+            )}
+
+            {(wahl.sperre || wahl.warteliste.some((x) => x.sperre)) && (
+              <div className="portal-abo__box portal-abo__box--warnung">
+                <Text>
+                  ⚠ {[wahl.sperre ? wahl.name : null, ...wahl.warteliste.filter((x) => x.sperre).map((x) => `${x.name} (Warteliste)`)].filter(Boolean).join(', ')}
+                  {' '}hat angemahnte offene Rechnungen (Buchungssperre). Bitte vor Freigabe oder Angebot klären.
+                </Text>
+              </div>
+            )}
+
+            {(wahl.abrechnung || wahl.abo) && (
+              <span style={{ display: 'flex', gap: '1rem 2rem', flexWrap: 'wrap', alignItems: 'flex-start', marginTop: '0.25rem' }}>
+                {wahl.abrechnung && (
+                  <AbrechnungFeld einzel={wahl.abrechnung.einzel} sperre={wahl.abrechnung.sperre} disabled={busy}
+                                  titel={wahl.abrechnung.ziel.art === 'folge' ? `Abrechnung der Verlängerung (Saison ${s.name})` : `Abrechnung in der Saison ${s.name}`}
+                                  onWahl={(einzel) => { if (einzel !== wahl.abrechnung!.einzel) tun(() => api.put(`${PB}/admin/aboplan/abrechnung`, { ziel: wahl.abrechnung!.ziel, einzel })); }} />
+                )}
+                {wahl.abo && (
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                    <Label>Abo</Label>
+                    <Text>Nr. {wahl.abo.bid} · {dat(wahl.abo.seit)} bis {dat(wahl.abo.bis)}</Text>
+                    <Button design="Transparent" icon="appointment-2" style={{ alignSelf: 'flex-start' }} onClick={() => setTermine(wahl.abo!.bid)}>Termine des Abos öffnen</Button>
+                  </span>
                 )}
               </span>
             )}
@@ -149,7 +234,7 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                 <tbody>
                   {wahl.warteliste.map((x) => (
                     <tr key={x.id}>
-                      <td>{x.position}</td><td>{x.name}</td><td>{x.mitglied ? 'ja' : 'nein'}</td><td>{eur(x.umsatz)}</td><td>{dat(x.angelegt)}</td><td>{x.text}</td>
+                      <td>{x.position}</td><td>{x.name}{x.sperre && <span className="portal-abo__sperrmarke" title="Buchungssperre: angemahnte offene Rechnungen"> ⚠</span>}</td><td>{x.mitglied ? 'ja' : 'nein'}</td><td>{eur(x.umsatz)}</td><td>{dat(x.angelegt)}</td><td>{x.text}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
                         {istFrei && <Button design="Transparent" disabled={busy} onClick={() => setAnbieten({ w: x, grund: '', mail: true })}>Anbieten</Button>}
                         <Button design="Transparent" disabled={busy} onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/abweisen`, { id: x.id }))}>Ablehnen</Button>
@@ -175,9 +260,20 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                 </span>
               </>
             )}
+
+            <Label style={{ marginTop: '0.5rem' }}>Verlauf</Label>
+            {verlauf === null ? <BusyIndicator active size="S" />
+              : verlauf.length ? (
+                <div className="portal-tabrahmen"><table className="portal-abo__liste">
+                  <thead><tr><th>Wann</th><th>Wer</th><th>Was</th></tr></thead>
+                  <tbody>{verlauf.map((v, i) => <tr key={i}><td style={{ whiteSpace: 'nowrap' }}>{zeit(v.wann)}</td><td>{v.wer}</td><td>{v.was}</td></tr>)}</tbody>
+                </table></div>
+              ) : <Text className="portal-muted">Noch keine Änderungen zu dieser Stunde.</Text>}
           </div>
         </Dialog>
       )}
+
+      {termine && <AboTermineDialog bid={termine} onClose={() => setTermine(null)} onGeaendert={() => laden()} />}
 
       {anbieten && (
         <Dialog open headerText={`Anbieten: ${anbieten.w.name}`} style={{ width: DIALOG_BREITE.S }} onClose={() => setAnbieten(null)}
@@ -210,7 +306,7 @@ export function ReservierenDialog({ saison, plaetze, feld, onClose, onFertig }: 
   const [mitglieder, setMitglieder] = useState<Mitglied[]>([]);
   const [f, setF] = useState({
     platz_id: feld?.platz_id ?? plaetze[0]?.id ?? 0, wochentag: feld?.wochentag ?? 1, von: feld ? hm(feld.von) : '18:00', bis: feld ? hm(feld.bis) : '19:00',
-    art: 'ANGEBOT' as 'ANGEBOT' | 'ZUSAGE' | 'VORMERKEN', adrnr: '', bezeichnung: '', grund: '', mail: true,
+    art: 'ANGEBOT' as 'ANGEBOT' | 'ZUSAGE' | 'RESERVIEREN' | 'VORMERKEN', adrnr: '', bezeichnung: '', grund: '', mail: true, einzel: false,
   });
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -221,7 +317,7 @@ export function ReservierenDialog({ saison, plaetze, feld, onClose, onFertig }: 
   async function speichern() {
     setBusy(true); setFehler(null);
     try {
-      const r = await api.post<{ text: string }>(`${PB}/admin/abowunsch/reservieren`, { ...f, saison_id: saison.id, adrnr: f.adrnr || null, bezeichnung: f.bezeichnung || null, grund: f.grund.trim() || null });
+      const r = await api.post<{ text: string }>(`${PB}/admin/abowunsch/reservieren`, { ...f, einzel: saison.art === 'FOLGE' && f.art !== 'VORMERKEN' && f.einzel, saison_id: saison.id, adrnr: f.adrnr || null, bezeichnung: f.bezeichnung || null, grund: f.grund.trim() || null });
       toast(r.text, 8000); onFertig();
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
@@ -232,7 +328,7 @@ export function ReservierenDialog({ saison, plaetze, feld, onClose, onFertig }: 
   return (
     <Dialog open headerText={`Für Mitglied reservieren · Saison ${saison.name}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
-              <Button design="Emphasized" disabled={busy || !ok} onClick={speichern}>{f.art === 'VORMERKEN' ? 'Vormerken' : f.art === 'ANGEBOT' ? 'Reservieren und anbieten' : 'Fest zusagen'}</Button>
+              <Button design="Emphasized" disabled={busy || !ok} onClick={speichern}>{f.art === 'VORMERKEN' ? 'Vormerken' : f.art === 'ANGEBOT' ? 'Reservieren und anbieten' : f.art === 'RESERVIEREN' ? 'Reservieren' : 'Fest zusagen'}</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
             </>} />}>
       <div className="portal-abo__wahl">
@@ -260,6 +356,7 @@ export function ReservierenDialog({ saison, plaetze, feld, onClose, onFertig }: 
         <Label>Art der Reservierung</Label>
         {art('ANGEBOT', 'Angebot – das Mitglied nimmt selbst an', `E-Mail mit Link; annehmen innerhalb von ${saison.annahme_tage} Tagen, sonst wird die Stunde wieder frei. Danach Freigabe.`)}
         {art('ZUSAGE', 'Fest zusagen', 'Gilt als angenommen (z. B. Telefonzusage, Mitglied ohne Portal); das Abo entsteht mit der Freigabe.')}
+        {art('RESERVIEREN', 'Reservieren (ohne Frist, ohne Nachricht)', 'Wie ein Angebot, aber ohne Ablauf und ohne E-Mail. Später im Saisonplan bestätigen (Abo wird angelegt) oder ablehnen – dann geht eine E-Mail raus.')}
         {art('VORMERKEN', 'Nur vormerken (vereinsintern)', 'Ohne Person und ohne Rechnung, z. B. Medenspiele – die Stunde ist für Bewerbungen gesperrt.')}
         {f.art === 'VORMERKEN'
           ? <><Label>Bezeichnung</Label><Input value={f.bezeichnung} maxlength={60} placeholder="z. B. Medenspiele Herren 40" onInput={(e) => setF({ ...f, bezeichnung: e.target.value })} /></>
@@ -269,7 +366,8 @@ export function ReservierenDialog({ saison, plaetze, feld, onClose, onFertig }: 
         {wartende > 0 && <MessageStrip design="Critical" hideCloseButton>Auf diese Stunde warten {wartende} Bewerber ({feld!.warteliste.map((x) => x.name).join(', ')}). Du überspringst die Warteliste – bitte einen Grund angeben; er steht im Verlauf.</MessageStrip>}
         <Label>Grund{wartende > 0 ? ' (Pflicht, weil die Warteliste übersprungen wird)' : ' (freiwillig)'}</Label>
         <Input value={f.grund} maxlength={300} style={{ width: '100%' }} placeholder="z. B. Vorstandsbeschluss vom …" onInput={(e) => setF({ ...f, grund: e.target.value })} />
-        {f.art !== 'VORMERKEN' && <CheckBox text="Mitglied per E-Mail informieren" checked={f.mail} onChange={(e) => setF({ ...f, mail: e.target.checked })} />}
+        {saison.art === 'FOLGE' && f.art !== 'VORMERKEN' && <AbrechnungFeld einzel={f.einzel} onWahl={(einzel) => setF({ ...f, einzel })} />}
+        {!['VORMERKEN', 'RESERVIEREN'].includes(f.art) && <CheckBox text="Mitglied per E-Mail informieren" checked={f.mail} onChange={(e) => setF({ ...f, mail: e.target.checked })} />}
         <Text className="portal-muted portal-small">
           {saison.art === 'LAUFEND' ? 'Laufende Saison: berechnet werden die verbleibenden Termine bis zum Saisonende zum Einzelpreis – fester Betrag, eine Rechnung, keine Einzelabrechnung.' : 'Folgesaison: ganze Saison zum Abo-Preis.'}
         </Text>

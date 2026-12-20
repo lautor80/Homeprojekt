@@ -14,6 +14,7 @@ import { TCO, dat, eur } from '../util';
 import { hhmm, min, tagPlus } from './PlatzBuchen';
 import './platz.css';
 import { AuswahlBox } from '@core/components/AuswahlBox';
+import { AbrechnungFeld } from './AboAbrechnung';
 
 /**
  * Serienbuchung: mehrere Plätze über mehrere Stunden, einmalig oder wiederholt (wöchentlich, zweiwöchentlich, monatlich) –
@@ -72,6 +73,8 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
   const [von, setVon] = useState('18:00');
   const [bis, setBis] = useState('20:00');
   const [rhythmus, setRhythmus] = useState<Rhythmus>('WOECHENTLICH');
+  /** Feld „Abrechnung“ (20.12.2026): Abo der Folgesaison je Termin abrechnen – in der laufenden Saison lehnt der Server ab */
+  const [einzel, setEinzel] = useState(false);
   const [text, setText] = useState('');
   const [pruefung, setPruefung] = useState<Pruefung | null>(null);
   const [auswahl, setAuswahl] = useState<number[]>([]);
@@ -125,7 +128,7 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
       const r = await api.post<{ text: string }>(S, {
         ...anfrage(), plaetze: auswahl, adrnr: fuer === 'MITGLIED' ? adrnr : null, intern: fuer === 'INTERN' ? intern : null,
         gruppe_id: fuer === 'MANNSCHAFT' ? Number(gruppeId) : null,
-        text: text.trim() || null, ueberspringen,
+        text: text.trim() || null, ueberspringen, einzel: rhythmus !== 'EINMALIG' && fuer === 'MITGLIED' && einzel,
       });
       onFertig(r.text);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -314,6 +317,12 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
               <div><Label>Buchungen</Label><Text>{anzahlBuchungen}{belegt ? ` (+ ${belegt} belegt)` : ''}</Text></div>
               <div><Label>{rhythmus === 'EINMALIG' ? 'Preis gesamt' : 'Abo-Preis je Serie (Summe)'}</Label><Text>{ohneRechnung ? 'ohne Rechnung' : eur(summe)}</Text></div>
             </div>
+            {rhythmus !== 'EINMALIG' && fuer === 'MITGLIED' && (
+              <div style={{ margin: '0.5rem 0' }}>
+                <AbrechnungFeld einzel={einzel} onWahl={setEinzel} hinweis={false} />
+                <Text className="portal-muted portal-small">Je Termin gibt es nur für ein Abo der Folgesaison – in der laufenden Saison gilt der feste Betrag in einer Rechnung. Mitglieder sehen dieses Feld nicht.</Text>
+              </div>
+            )}
             {belegt > 0 && (
               <CheckBox text={`${belegt} belegte Termin(e) auslassen und die übrigen buchen`} checked={ueberspringen} onChange={(e) => setUeberspringen(e.target.checked)} />
             )}

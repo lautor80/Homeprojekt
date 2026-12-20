@@ -121,7 +121,7 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 | **Dauer** | Minuten | – |
 | **Betrag** | erwarteter Preis; rot darunter ein Preisfehler | – |
 | **Zuordnen zu** | Auswahl **Rechnung wählen …** mit allen änderbaren Rechnungen und **+ Neue Rechnung anlegen**; hat die Person einen Hauptzahler, zusätzlich **Rechnung an <Zahler>: …** und **+ Neue Rechnung an <Zahler> (Hauptzahler)**. Vor dem Termin steht dort „erst nach dem Termin“, bei offener Vorkasse „kommt per Vorkasse … Frist …“ | Auswahl |
-| **Aktionen** | **Zahlungseingang bestätigen** (nur bei offener Vorkasse), **Abo als Einzelbuchungen abrechnen**, **Wieder als Abo-Serie abrechnen**, **Buchung irrelevant setzen** | Symbole |
+| **Aktionen** | **Zahlungseingang bestätigen** (nur bei offener Vorkasse), **Wieder als Abo-Serie abrechnen**, **Buchung irrelevant setzen** | Symbole |
 
 Über der Tabelle ordnet **Vergangene zu …** bzw. **Vergangene auf neue Rechnung** alle schon gespielten Buchungen auf einmal zu.
 
@@ -289,8 +289,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Abo als Einzelbuchungen abrechnen
 
-- **So geht es:** Unter **Offene Buchungen** bei einem Abo in **Aktionen** das Symbol **Abo als Einzelbuchungen abrechnen**.
-- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*). Nicht möglich bei Abos aus der Abo-Saison mit festem Betrag für den Rest der Saison.
+- **So geht es:** Seit 20.12.2026 direkt am Abo: Feld **Abrechnung** → **je Termin (Einzelabrechnung)** – siehe [Platzverwaltung: Abrechnung eines Abos wählen](kapitel:tco-platzverwaltung). Das frühere Symbol in **Offene Buchungen → Aktionen** ist ausgeblendet (nicht entfernt).
+- **Wer darf:** Kassenwart, Hallenwart (*Platzverwaltung*). Nur für Abos der Folgesaison und nur, solange nichts davon abgerechnet ist.
 - **Danach:** Das Abo wird nicht mehr als eine Serie mit allen Terminen abgerechnet, sondern jeder Termin einzeln, sobald er gespielt ist. Der Abonnent sieht bei seinem Abo in [Platz buchen](kapitel:tco-platz-buchen) den Hinweis **Einzelabrechnung** und kann einzelne kommende Termine selbst stornieren; stornierte Termine werden nicht berechnet. Gedacht z. B. für Abonnenten, die nicht jede Woche spielen.
 
 ### Wieder als Abo-Serie abrechnen
