@@ -7,6 +7,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { toast } from '@core/toast';
 import { DIALOG_BREITE } from '@core/geraet';
+import { heute } from '@core/datum';
 import { TCO, dat, eur } from '../util';
 import { AboRaster, SaisonUmschalter, WT_LANG, hm, type SaisonInfo, type ZellAnsicht } from './AboRaster';
 import { REIHENFOLGE, STATUS } from './AboBewerbung';
@@ -143,7 +144,7 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
 
             <Label style={{ marginTop: '0.5rem' }}>Warteliste ({wahl.warteliste.length})</Label>
             {wahl.warteliste.length ? (
-              <table className="portal-abo__liste">
+              <div className="portal-tabrahmen"><table className="portal-abo__liste">
                 <thead><tr><th>Pos.</th><th>Bewerber</th><th>Mitglied</th><th>Hallenumsatz {p.umsatzJahre} J.</th><th>Beworben am</th><th>Wunschzeit</th><th /></tr></thead>
                 <tbody>
                   {wahl.warteliste.map((x) => (
@@ -156,7 +157,7 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             ) : <Text className="portal-muted">Niemand wartet auf diese Stunde.</Text>}
 
             {istFrei && (
@@ -167,7 +168,7 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                   <Button icon="add-employee" disabled={busy} onClick={() => setReservieren({ feld: wahl })}>Für Mitglied reservieren …</Button>
                   {onSerie && (
                     <Button icon="repost" design="Transparent" tooltip="Abo sofort buchen (Serie buchen, vorbelegt) – ohne Abo-Saison, ohne Warteliste"
-                            onClick={() => { onSerie({ plaetze: [wahl.platz_id], ab: s.von > new Date().toISOString().slice(0, 10) ? s.von : undefined, von: hm(wahl.von), bis: hm(wahl.bis), rhythmus: 'WOECHENTLICH' }); setWahl(null); }}>
+                            onClick={() => { onSerie({ plaetze: [wahl.platz_id], ab: s.von > heute() ? s.von : undefined, von: hm(wahl.von), bis: hm(wahl.bis), rhythmus: 'WOECHENTLICH' }); setWahl(null); }}>
                       Abo sofort anlegen (Serie buchen)
                     </Button>
                   )}

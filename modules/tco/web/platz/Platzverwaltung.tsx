@@ -684,7 +684,7 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
           <Zeile l="Vorjahres-Abo">{w.vorjahr_bid ?? ''}</Zeile>
           <Text className="portal-muted" style={{ gridColumn: '1 / -1', marginTop: '0.5rem' }}>
             Die Stunde ist für dieses Abo reserviert, bis es freigegeben (dann entsteht das Abo) oder abgelehnt ist. Einzelbuchungen sind so lange nicht möglich.
-            Freigeben oder ablehnen geht unter „Platzverwaltung → Abo-Saison“.
+            Freigeben oder ablehnen geht unter „Platzverwaltung → Abos → Saison & Fristen“.
           </Text>
         </div>
       )}
