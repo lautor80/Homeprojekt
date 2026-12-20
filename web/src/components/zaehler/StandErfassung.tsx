@@ -173,11 +173,30 @@ export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE,
 }
 export type StandErfassung = ReturnType<typeof useStandErfassung>;
 
+/** Rollbereich der Seite (oder das Dokument) ganz nach oben – scrollIntoView ließe die Meldung unter dem festen Seitenkopf */
+function nachOben(el: HTMLElement | null) {
+  // auch durch Shadow DOM: der Rollbereich der Seite liegt im UI5-Seitenrahmen (Slot → Elternteil → Host)
+  const hoch = (e: Element): Element | null => e.assignedSlot ?? e.parentElement ?? ((e.getRootNode() as ShadowRoot).host ?? null);
+  for (let p = el ? hoch(el) : null; p; p = hoch(p)) {
+    if (p.scrollTop > 0 && /auto|scroll/.test(getComputedStyle(p).overflowY)) { p.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 const nachOrt = (a: ErfassZaehler, b: ErfassZaehler) => (a.ort ?? '').localeCompare(b.ort ?? '', 'de') || a.titel.localeCompare(b.titel, 'de');
 
 /** Die Eingabefelder (ohne Knöpfe) – Zähler wählbar, wenn kein fester Zähler vorgegeben ist */
 export function StandFelder({ s, zaehlerWaehlbar = true, reihenfolge }: { s: StandErfassung; zaehlerWaehlbar?: boolean; reihenfolge?: (a: ErfassZaehler, b: ErfassZaehler) => number }) {
   const datei = useRef<HTMLInputElement>(null);
+  // Handy: Zahlentastatur mit Komma statt voller Tastatur. UI5 kennt kein inputmode; type="Number" nähme kein Komma an.
+  const standFeld = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = standFeld.current;
+    const setzen = () => el?.shadowRoot?.querySelector('input')?.setAttribute('inputmode', 'decimal');
+    setzen();
+    const t = setTimeout(setzen, 300); // falls das innere Feld erst nach dem ersten Zeichnen entsteht
+    return () => clearTimeout(t);
+  }, []);
   const z = s.z;
   const einheit = z?.einheit ?? '';
   const ve = z ? vEinheit(z) : '';
@@ -211,7 +230,7 @@ export function StandFelder({ s, zaehlerWaehlbar = true, reihenfolge }: { s: Sta
                     onChange={(e) => s.setDatum(e.detail.value)} />
       </FieldBox>
       <FieldBox label={`Zählerstand${einheit ? ` (${einheit})` : ''}`} required>
-        <Input style={{ width: '100%' }} value={s.stand} placeholder="z. B. 12345,6" data-kein-autofill
+        <Input ref={standFeld as never} style={{ width: '100%' }} value={s.stand} placeholder="z. B. 12345,6" data-kein-autofill
                valueState={s.stand.trim() && s.wert === null ? 'Negative' : 'None'}
                onInput={(e) => s.setStand(e.target.value)}
                onKeyDown={(e) => { if (e.key === 'Enter' && !s.gesperrt) s.speichern(); }}>
@@ -305,13 +324,15 @@ export function ZaehlerRundgang({ titelSeite, zaehler, laden, error, adressen, a
       });
       s.zuruecksetzen();
       laden();
+      // Meldung und „Weiter“ oben zeigen – am Handy steht der Knopf „Sichern“ unten
+      setTimeout(() => nachOben(oben.current), 50);
     },
   });
+  const oben = useRef<HTMLDivElement>(null);
 
+  const naechsterNach = (ab: number) => folge[(folge.findIndex((z) => z.id === ab) + 1) % Math.max(1, folge.length)];
   function naechster() {
-    const ab = erfolg?.zaehlerId ?? s.zid;
-    const i = folge.findIndex((z) => z.id === ab);
-    const n = folge[(i + 1) % Math.max(1, folge.length)];
+    const n = naechsterNach(erfolg?.zaehlerId ?? s.zid);
     setErfolg(null);
     if (!n) return;
     s.zuruecksetzen(n.id);
@@ -324,8 +345,14 @@ export function ZaehlerRundgang({ titelSeite, zaehler, laden, error, adressen, a
     <AppPage title={titelSeite ?? 'Zählerstand erfassen'} subtitle={z ? `${z.titel}${z.ort ? ` · ${z.ort}` : ''}` : 'Zähler wählen und Stand eintragen'} actions={aktionen}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {kopf}
+      <div ref={oben} />
       {erfolg && (
-        <MessageStrip design="Positive" onClose={() => setErfolg(null)} style={{ marginBottom: '0.5rem' }}>{erfolg.text}</MessageStrip>
+        <MessageStrip design="Positive" onClose={() => setErfolg(null)} style={{ marginBottom: '0.5rem' }}>
+          {erfolg.text}
+          {folge.length > 1 && <div style={{ marginTop: '0.5rem' }}>
+            <Button design="Emphasized" icon="navigation-right-arrow" onClick={naechster}>{`Weiter: ${naechsterNach(erfolg.zaehlerId)?.titel ?? 'nächster Zähler'}`}</Button>
+          </div>}
+        </MessageStrip>
       )}
       {!zaehler ? (!error && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
         <Section>

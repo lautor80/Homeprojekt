@@ -59,17 +59,20 @@ test('Zählerstände: Diagramme als SVG mit den geordneten Theme-Farben, Tooltip
 });
 
 test('Zählerstände: Foto mit Kamera, im Browser auf höchstens 1600 px als JPEG verkleinert', () => {
-  const s = lesen(`${W}/StandErfassen.tsx`);
+  // Erfassung ist ein Kernbaustein (auch Vermietung → Zähler); die App gibt nur Adressen und Zähler hinein
+  const s = lesen('web/src/components/zaehler/StandErfassung.tsx');
+  assert.match(lesen(`${W}/StandErfassen.tsx`), /from '@core\/components\/zaehler\/StandErfassung'/, 'gemeinsamer Baustein');
+  assert.match(lesen(`${W}/StandErfassen.tsx`), /staende\/pruefen/);
   assert.ok(s.includes('type="file" accept="image/*" capture="environment"'), 'Kamera');
-  assert.match(s, /import \{ fotoVerkleinern \} from '\.\.\/instandhaltung\/foto'/, 'gemeinsamer Helfer');
-  const f = lesen('modules/tco/web/instandhaltung/foto.ts');
+  assert.match(s, /import \{ fotoVerkleinern \} from '@core\/foto'/, 'gemeinsamer Helfer');
+  assert.match(s, /setAttribute\('inputmode', 'decimal'\)/, 'Zahlentastatur am Handy');
+  const f = lesen('web/src/foto.ts');
   assert.match(f, /const MAX = 1600;/);
   assert.match(f, /toDataURL\('image\/jpeg'/);
   assert.match(f, /createElement\('canvas'\)/);
   // Warnung ohne Bestätigung → 409 → erneut mit bestaetigt: true
   assert.match(s, /e\.status === 409/);
   assert.match(s, /bestaetigt: true/);
-  assert.match(s, /staende\/pruefen/);
 });
 
 test('Zählerstände: Reiter mit Stammdaten zuletzt (nur Admin), Import über Funktionsschalter, Kernbausteine', () => {
@@ -81,5 +84,6 @@ test('Zählerstände: Reiter mit Stammdaten zuletzt (nur Admin), Import über Fu
   for (const b of ['AppPage', 'Filters', 'HeaderKpi', 'ImportDialog', 'ImportKnopf', 'PdfDialog', 'ConfirmDialog', 'askReason']) assert.ok(s.includes(b), b);
   const detail = lesen(`${W}/ZaehlerDetail.tsx`);
   for (const b of ['ObjectHeader', 'Attributes', 'ChangeHistoryButton objectType="ZAEHLER"', 'askReason']) assert.ok(detail.includes(b), b);
-  assert.ok(lesen(`${W}/QrCode.tsx`).includes('QR-Code am Zähler anbringen'));
+  assert.match(lesen(`${W}/QrCode.tsx`), /from '@core\/components\/zaehler\/StandErfassung'/);
+  assert.ok(lesen('web/src/components/zaehler/StandErfassung.tsx').includes('QR-Code am Zähler anbringen'));
 });
