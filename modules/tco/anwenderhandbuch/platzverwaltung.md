@@ -329,7 +329,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Abrechnung eines Abos wählen
 
-![Feld Abrechnung im Dialog „Abo …“ der Abo-Liste: als Serie oder je Termin, gesperrt mit Grund, sobald abgerechnet ist (Testdaten)](bilder/platzverwaltung-abo-abrechnung.png)
+![Stunde mit gebuchtem Abo: Notiz zum Abo im Kommentar-Kasten, Feld Abrechnung (als Serie oder je Termin), Abo-Nr. mit „Termine des Abos öffnen“ und Verlauf (Testdaten)](bilder/platzverwaltung-abo-abrechnung.png)
 
 - **So geht es:** Feld **Abrechnung** mit **als Serie (Abo-Preis, eine Rechnung)** oder **je Termin (Einzelabrechnung)** – im Saisonplan beim Klick auf die Stunde, in **Abos → Abo-Liste** über **Einzelne Termine der Serie stornieren** (Dialog **Abo …**), in **Serie buchen** unter **5 · Buchen** (nur Abo für ein Mitglied) und in **Für Mitglied reservieren** (nur Folgesaison). Die Änderung gilt sofort.
 - **Wer darf:** *Platzverwaltung* (Kassenwart, Hallenwart). **Mitglieder sehen das Feld nie** – auch nicht bei der Abo-Bewerbung.

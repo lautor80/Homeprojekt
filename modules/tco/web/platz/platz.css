@@ -311,7 +311,7 @@
 .portal-abo__box--stand { background: var(--sapInformationBackground, #f5faff); border-left: 4px solid var(--sapInformationBorderColor, #0070f2); }
 .portal-abo__box--kommentar { background: #fff8d6; border-left: 4px solid #c9a400; }
 .portal-abo__box--kommentar q { font-style: italic; quotes: '„' '“'; }
-.portal-abo__box--warnung { background: var(--sapWarningBackground, #fef7f1); border-left: 4px solid var(--sapWarningBorderColor, #e76500); }
+.portal-abo__box--warnung { background: #ffe8d1; color: #8a3b00; border-left: 4px solid var(--sapWarningBorderColor, #e76500); }
 .portal-abo__boxtitel { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sapContent_LabelColor); }
 .portal-abo__sperrmarke { color: var(--sapCriticalTextColor, #e76500); font-weight: 700; }
 .portal-abo__wahl { display: flex; flex-direction: column; gap: 0.4rem; }
