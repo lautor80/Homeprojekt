@@ -317,6 +317,7 @@ export function Spielberichte() {
                         <td className="portal-small">{z.listeHeim ? 'Heim ✓' : 'Heim –'} · {z.listeGast ? 'Gast ✓' : 'Gast –'}</td>
                         <td><ObjectStatus state={st.state}>{st.text}</ObjectStatus>{z.status === 'entwurf' && <div className="portal-muted portal-small">{z.freigaben ? `${z.freigaben} Freigabe${z.freigaben === 1 ? '' : 'n'}` : 'noch keine Freigabe'}</div>}
                           {z.quelle === 'nuliga' && z.nuliga_hinweis && <div className="portal-small" style={{ color: 'var(--sapCriticalTextColor)' }}>mit Hinweisen</div>}
+                          {z.abgerechnet && <div className="portal-small" style={{ color: 'var(--sapPositiveTextColor)' }} title="In der Hallenabrechnung in Rechnungen übernommen">abgerechnet</div>}
                           {z.status === 'entwurf' && z.rueckgabe && <div className="portal-small" style={{ color: 'var(--sapCriticalTextColor)' }}>zurückgegeben: {z.rueckgabe}</div>}</td>
                         <td><b>{ergebnis(z)}</b></td>
                         <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>

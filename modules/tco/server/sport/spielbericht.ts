@@ -88,7 +88,8 @@ function listeZu<T extends ListeKopf>(listen: T[], saison: string, team: string,
 export async function spieltageLesen(db: Db) {
   const rows = await db`
     select s.id, s.saison, s.datum::text as datum, s.uhrzeit, s.nr, s.halle, s.platz, s.liga, s.heim, s.gast,
-           b.status, b.daten, b.heim_name, b.gast_name, b.rueckgabe_text, b.nuliga_hinweis, b.eingereicht_am::text, b.eingereicht_von, b.quelle
+           b.status, b.daten, b.heim_name, b.gast_name, b.rueckgabe_text, b.nuliga_hinweis, b.eingereicht_am::text, b.eingereicht_von, b.quelle,
+           s.verrechnet_am::text as verrechnet_am
       from tco.sb_spieltage s left join tco.sb_berichte b on b.spieltag_id = s.id
      order by s.datum desc, s.uhrzeit nulls last, s.id`;
   const listen = await listenLesen(db);
@@ -109,6 +110,8 @@ export async function spieltageLesen(db: Db) {
         /** Bericht aus nuLiga übernommen (Auswärtsspiel) */
         quelle: (r.quelle ?? null) as 'portal' | 'nuliga' | null,
         auswaerts: istAuswaerts(r as never, verein),
+        /** in der Hallenabrechnung abgerechnet (Datum) */
+        abgerechnet: (r.verrechnet_am ?? null) as string | null,
       };
     }),
   };
@@ -195,6 +198,7 @@ export async function berichtLesen(db: Db, id: number) {
                               rueckgabe_text, rueckgabe_am::text, rueckgabe_von,
                               gegner_email, versand_am::text, versand_an, versand_von, versand_fehler, quelle, nuliga_meeting
                          from tco.sb_berichte where spieltag_id = ${id}`;
+  const [v] = await db`select verrechnet_am::text as am, verrechnet_von as von, verrechnet_rgnr as rgnr from tco.sb_spieltage where id = ${id}`;
   const listen = await listenLesen(db);
   const teams = await db`select heim, gast from tco.sb_spieltage`;
   const verein = eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string]));
@@ -235,6 +239,8 @@ export async function berichtLesen(db: Db, id: number) {
     geprueft: b?.geprueft_am ? { am: b.geprueft_am as string, von: b.geprueft_von as string } : null,
     nuliga: b?.nuliga_am || b?.nuliga_hinweis ? { am: (b.nuliga_am ?? null) as string | null, von: (b.nuliga_von ?? null) as string | null, hinweis: (b.nuliga_hinweis ?? null) as string | null } : null,
     rueckgabe: b?.rueckgabe_text ? { text: b.rueckgabe_text as string, am: b.rueckgabe_am as string, von: b.rueckgabe_von as string } : null,
+    /** in der Hallenabrechnung abgerechnet (Übernahme in Rechnungen) – mit Rechnungsnummern */
+    abgerechnet: v?.am ? { am: v.am as string, von: (v.von ?? null) as string | null, rechnungen: (v.rgnr ?? []) as string[] } : null,
   };
 }
 

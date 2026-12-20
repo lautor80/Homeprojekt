@@ -430,7 +430,8 @@ export async function sammelRechnungen(tx: Db, d: {
     }
   }
   if (d.spieltagId && ergebnis.length) {
-    const [ok] = await tx`update tco.sb_spieltage set verrechnet_am = now(), verrechnet_von = ${d.benutzer ?? null}
+    const rgnr = [...new Set(ergebnis.map((e) => e.rgnr))].sort();
+    const [ok] = await tx`update tco.sb_spieltage set verrechnet_am = now(), verrechnet_von = ${d.benutzer ?? null}, verrechnet_rgnr = ${rgnr}
                            where id = ${d.spieltagId} and verrechnet_am is null returning id`;
     if (!ok) throw new BusinessError('Dieser Spieltag ist bereits verrechnet – bitte den Dialog neu öffnen.');
   }
