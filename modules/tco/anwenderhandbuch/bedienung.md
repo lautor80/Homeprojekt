@@ -63,6 +63,10 @@ Neben dem Ablagefeld steht der Knopf **Scannen**, überall dort, wo Dateien nach
 (Aufgaben, Themen, Projekte, Checklisten, Umlaufbeschlüsse, Versorgungsverträge), im **Dokumenten-Upload**, bei den
 **Dokumenten des Mitglieds** und im Transport bei Auftrag und Kontakt. Aus einem oder mehreren Fotos wird **ein PDF**.
 
+**Scannen** steht außerdem unter der **Ablagebox in der Navigation** (neben **Voreinstellung**) und gilt damit auf jeder
+Seite: Ist ein Objekt offen (z. B. ein Mitglied), landet der Scan dort wie eine hineingezogene Datei; sonst geht er mit der
+Voreinstellung nach Paperless. Am Handy öffnest du dazu das Menü (☰).
+
 ![Scannen: drei fotografierte Seiten, gerade gezogen, Name, „Ein PDF“ oder „Einzelne Bilder“, Optionen](bilder/scannen.png)
 
 1. Tippe **Scannen**. Auf dem Handy öffnet sich sofort die Kamera; fotografiere die erste Seite.

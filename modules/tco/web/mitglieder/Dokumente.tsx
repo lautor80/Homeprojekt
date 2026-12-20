@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Button, CheckBox, Icon, Input, Label, Link, MessageStrip, Option, Select, Text, TextArea, Title, Toolbar, ToolbarSpacer,
+  Button, CheckBox, Icon, Input, Label, Link, MessageStrip, Option, Select, Text, TextArea, Title,
 } from '@ui5/webcomponents-react';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -10,6 +10,7 @@ import { download, PdfDialog } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import { AblageFlaeche } from '@core/ablage';
 import { dat, dateiLesen } from '../util';
+import './dokumente.css';
 import { MG, type Dok } from './typen';
 import { Auswahlfeld, Dlg } from './Dialoge';
 
@@ -79,24 +80,37 @@ export function Dokumente({ adrnr, edit, sel, onSel, onError, onKomm, eingang = 
   if (!d.paperless) return <MessageStrip hideCloseButton design="Critical">Paperless ist nicht eingerichtet (Administration → Schnittstellen).</MessageStrip>;
   return (
     <>
-      <Toolbar design="Transparent">
-        <Title level="H5">Dokumente ({gefiltert ? `${rows.length} von ${alle.length}` : alle.length})</Title>
-        <Label>Jahr</Label>
-        <Select style={{ width: '7rem' }} onChange={(e) => setJahr((e.detail.selectedOption as HTMLElement).dataset.j ?? '')}>
-          <Option data-j="" selected={!jahr}>alle</Option>
-          {jahre.map((j) => <Option key={j} data-j={j} selected={j === jahr}>{j}</Option>)}
-        </Select>
-        <Label>Dokumentart</Label>
-        <Select style={{ width: '12rem' }} onChange={(e) => setTyp((e.detail.selectedOption as HTMLElement).dataset.t ?? '')}>
-          <Option data-t="" selected={!typ}>alle</Option>
-          {typen.map((t) => <Option key={t} data-t={t} selected={t === typ}>{t}</Option>)}
-        </Select>
-        <Input value={suche} placeholder="Titel, Dok-Nr., Datum …" showClearIcon style={{ width: '14rem' }} data-kein-autofill
-               icon={<Icon name="search" />} onInput={(e) => setSuche(e.target.value)} />
-        <ToolbarSpacer />
-        <Button icon="refresh" design="Transparent" onClick={laden}>Aktualisieren</Button>
-        <Button icon="email" disabled={!sel.length} onClick={onKomm}>{sel.length ? `${sel.length} markierte senden` : 'Markierte senden'}</Button>
-      </Toolbar>
+      {/* Kopf mit Filtern: bricht auf dem Handy um (früher UI5-Toolbar mit festen Breiten – hoch und quer abgeschnitten, 20.12.2026) */}
+      <div className="portal-dok">
+        <div className="portal-dok__titel">
+          <Title level="H5">Dokumente ({gefiltert ? `${rows.length} von ${alle.length}` : alle.length})</Title>
+          <span className="portal-dok__knoepfe">
+            <Button icon="refresh" design="Transparent" tooltip="Aktualisieren" onClick={laden} />
+            <Button icon="email" disabled={!sel.length} onClick={onKomm}>{sel.length ? `${sel.length} markierte senden` : 'Markierte senden'}</Button>
+          </span>
+        </div>
+        <div className="portal-dok__filter">
+          <span className="portal-dok__feld portal-dok__feld--jahr">
+            <Label for="portal-dok-jahr">Jahr</Label>
+            <Select id="portal-dok-jahr" onChange={(e) => setJahr((e.detail.selectedOption as HTMLElement).dataset.j ?? '')}>
+              <Option data-j="" selected={!jahr}>alle</Option>
+              {jahre.map((j) => <Option key={j} data-j={j} selected={j === jahr}>{j}</Option>)}
+            </Select>
+          </span>
+          <span className="portal-dok__feld">
+            <Label for="portal-dok-art">Dokumentart</Label>
+            <Select id="portal-dok-art" onChange={(e) => setTyp((e.detail.selectedOption as HTMLElement).dataset.t ?? '')}>
+              <Option data-t="" selected={!typ}>alle</Option>
+              {typen.map((t) => <Option key={t} data-t={t} selected={t === typ}>{t}</Option>)}
+            </Select>
+          </span>
+          <span className="portal-dok__feld portal-dok__feld--suche">
+            <Label for="portal-dok-suche">Suche</Label>
+            <Input id="portal-dok-suche" value={suche} placeholder="Titel, Dok-Nr., Datum …" showClearIcon data-kein-autofill
+                   icon={<Icon name="search" />} onInput={(e) => setSuche(e.target.value)} />
+          </span>
+        </div>
+      </div>
       {!d.korrespondent && <MessageStrip hideCloseButton style={{ marginBottom: '0.5rem' }}>In Paperless gibt es noch keinen Korrespondenten „{d.soll}“ – er wird beim ersten Ablegen angelegt.</MessageStrip>}
       {edit && onEingang && (
         <div style={{ marginBottom: '0.5rem' }}>

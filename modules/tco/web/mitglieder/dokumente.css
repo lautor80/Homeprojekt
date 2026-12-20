@@ -1,0 +1,13 @@
+/* Mitglieder → Dokumente: Kopf mit Filtern, bricht auf dem Handy um (20.12.2026) */
+.portal-dok { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.5rem; min-width: 0; }
+.portal-dok__titel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; }
+.portal-dok__knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.portal-dok__filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; }
+.portal-dok__feld { display: flex; flex-direction: column; gap: 0.125rem; flex: 1 1 12rem; min-width: 0; max-width: 16rem; }
+.portal-dok__feld--jahr { flex: 0 1 7rem; }
+.portal-dok__feld--suche { max-width: 22rem; }
+.portal-dok__feld > :is(ui5-select, ui5-input) { width: 100%; min-width: 0; }
+@media (max-width: 600px) {
+  .portal-dok__feld { max-width: none; }
+  .portal-dok__feld--suche { flex-basis: 100%; }
+}
