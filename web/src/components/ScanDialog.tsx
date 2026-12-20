@@ -83,7 +83,7 @@ function EckenEditor({ url, ecken, onFertig, onAbbrechen, onAuto }: {
 export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
   /** wohin abgelegt wird, z. B. „Thema „Flutlicht““ */
   titel: string;
-  /** bereits fotografierte Seiten (der Knopf öffnet die Kamera sofort) */
+  /** fotografierte Seiten – auch nachgereicht, solange der Dialog offen ist (Kamera am Provider) */
   ersteSeiten: File[];
   onAblegen: (files: File[]) => void;
   onClose: () => void;
@@ -104,6 +104,14 @@ export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
   aktuell.current = seiten;
 
   const dazu = (files: File[]) => { const n = neueSeiten(files); if (n.length) setSeiten((l) => [...l, ...n]); };
+  // Fotos, die nach dem Öffnen kommen (Kamera am Provider, ScanKnopf): je Datei einmal übernehmen
+  const uebernommen = useRef(new WeakSet<File>(ersteSeiten));
+  useEffect(() => {
+    const neu = ersteSeiten.filter((f) => !uebernommen.current.has(f));
+    if (!neu.length) return;
+    neu.forEach((f) => uebernommen.current.add(f));
+    dazu(neu);
+  }, [ersteSeiten]); // eslint-disable-line react-hooks/exhaustive-deps
   const setzen = (id: number, teil: Partial<Seite>) => setSeiten((l) => l.map((s) => (s.id === id ? { ...s, ...teil } : s)));
 
   // neue Seiten: Foto laden und Blatt erkennen (einmal je Seite)

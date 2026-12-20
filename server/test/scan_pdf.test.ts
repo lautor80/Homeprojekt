@@ -62,6 +62,14 @@ test('Scannen steht im Anlagen-Rahmen und in den Paperless-Ablagen, nicht in Imp
   for (const f of ['modules/transport/web/Datenimport.tsx', 'modules/wca/web/WcaImport.tsx']) assert.doesNotMatch(lesen(f), /scannen/, f);
   // Ablagebox der Navigation: Scannen auf jeder Seite, über denselben Baustein
   assert.match(lesen('modules/tco/web/upload/Ablage.tsx'), /<ScanKnopf [^>]*onAblegen=\{annehmen\}/);
+  // Dialog und Kamera hängen am AblageProvider, nicht am Knopf: klappt am Handy nach dem Foto die Navigation zu,
+  // verschwand sonst der Dialog mit dem Knopf und es blieb beim bloßen Foto (Torsten 20.12.2026)
+  const ablage = lesen('web/src/ablage.tsx');
+  const provider = ablage.slice(ablage.indexOf('export function AblageProvider'), ablage.indexOf('export function useAblage'));
+  assert.match(provider, /<ScanDialog /);
+  assert.match(provider, /capture="environment"/);
+  const knopf = ablage.slice(ablage.indexOf('export function ScanKnopf'), ablage.indexOf('/** Dialog mit Ablagefeld'));
+  assert.doesNotMatch(knopf, /<ScanDialog|<input/);
   // pdf-lib nur nachladen, nicht in den Startcode
   assert.match(lesen('web/src/components/ScanDialog.tsx'), /nachgeladen\(\(\) => import\('\.\.\/scan-pdf'\)\)/);
   assert.match(lesen('web/src/ablage.tsx'), /nachSeite\(\(\) => import\('\.\/components\/ScanDialog'\), 'ScanDialog'\)/);

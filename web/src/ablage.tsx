@@ -35,6 +35,8 @@ interface Ctx {
   laeuft: boolean;
   ablegen: (files: File[], ziel?: AblageZiel | null) => Promise<void>;
   anmelden: (e: Eintrag, ersatz: boolean) => () => void;
+  /** Scannen starten (ScanKnopf): Dialog öffnen, am Handy gleich die Kamera */
+  scannen: (titel: string, onAblegen: (files: File[]) => void) => void;
 }
 const AblageCtx = createContext<Ctx | null>(null);
 
@@ -55,6 +57,15 @@ export function AblageProvider({ children }: { children: ReactNode }) {
   const [laeuft, setLaeuft] = useState(false);
   const [meldung, setMeldung] = useState<(AblageErgebnis & { fehler?: boolean }) | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  // Scannen (20.12.2026): Dialog und Kamera-Eingabe hängen hier am Provider, nicht am Knopf. Am Handy klappt nach dem Foto
+  // z. B. die Navigation zu (Ablagebox) oder die Seite zeichnet neu – lag der Dialog am Knopf, verschwand er mit ihm und
+  // es blieb beim bloßen Foto (Rückmeldung Torsten). Der Dialog öffnet sofort, die Kamera kommt am Handy gleich dazu.
+  const [scan, setScan] = useState<{ titel: string; onAblegen: (files: File[]) => void; fotos: File[] } | null>(null);
+  const kamera = useRef<HTMLInputElement>(null);
+  const scannen = useCallback((titel: string, onAblegen: (files: File[]) => void) => {
+    setScan({ titel, onAblegen, fotos: [] });
+    if (window.matchMedia?.('(pointer: coarse)').matches) kamera.current?.click();
+  }, []);
 
   const anmelden = useCallback((e: Eintrag, istErsatz: boolean) => {
     const l = istErsatz ? ersatz : seiten;
@@ -103,10 +114,18 @@ export function AblageProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('paste', paste);
   }, [ablegen]);
 
-  const wert = useMemo<Ctx>(() => ({ ziel, seitenZiel, laeuft, ablegen, anmelden }), [ziel, seitenZiel, laeuft, ablegen, anmelden]);
+  const wert = useMemo<Ctx>(() => ({ ziel, seitenZiel, laeuft, ablegen, anmelden, scannen }), [ziel, seitenZiel, laeuft, ablegen, anmelden, scannen]);
   return (
     <AblageCtx.Provider value={wert}>
       {children}
+      <input ref={kamera} type="file" accept="image/*" capture="environment" hidden
+             onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) setScan((s) => (s ? { ...s, fotos: [...s.fotos, ...f] } : s)); }} />
+      {scan && (
+        <Suspense fallback={null}>
+          <ScanDialog titel={scan.titel} ersteSeiten={scan.fotos} onClose={() => setScan(null)}
+                      onAblegen={(files) => { const f = scan.onAblegen; setScan(null); f(files); }} />
+        </Suspense>
+      )}
       {(meldung || laeuft) && (
         <div className={`portal-ablage-meldung${meldung?.fehler ? ' portal-ablage-meldung--fehler' : ''}`} role="status">
           {laeuft ? <BusyIndicator active size="S" /> : <Icon name={meldung?.fehler ? 'error' : 'accept'} />}
@@ -236,25 +255,9 @@ export function ScanKnopf({ titel, onAblegen, disabled, design, text = 'Scannen'
   design?: 'Default' | 'Transparent' | 'Emphasized';
   text?: string;
 }) {
-  const kamera = useRef<HTMLInputElement>(null);
-  const [scan, setScan] = useState<File[] | null>(null);
-  const starten = () => {
-    if (window.matchMedia?.('(pointer: coarse)').matches) kamera.current?.click();
-    else setScan([]);
-  };
-  return (
-    <>
-      <input ref={kamera} type="file" accept="image/*" capture="environment" hidden
-             onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) setScan(f); }} />
-      <Button icon="camera" design={design} disabled={disabled} onClick={starten} tooltip="Seiten mit der Kamera fotografieren und als ein PDF ablegen">{text}</Button>
-      {scan && (
-        <Suspense fallback={null}>
-          <ScanDialog titel={titel} ersteSeiten={scan} onClose={() => setScan(null)}
-                      onAblegen={(files) => { setScan(null); onAblegen(files); }} />
-        </Suspense>
-      )}
-    </>
-  );
+  const { scannen } = useAblage();
+  return <Button icon="camera" design={design} disabled={disabled} onClick={() => scannen(titel, onAblegen)}
+                 tooltip="Seiten mit der Kamera fotografieren, gerade ziehen und als ein PDF ablegen">{text}</Button>;
 }
 
 /** Dialog mit Ablagefeld (z. B. für Importe aus der Kopfzeile): Dateien hineinziehen oder auswählen, danach schließt er sich */
