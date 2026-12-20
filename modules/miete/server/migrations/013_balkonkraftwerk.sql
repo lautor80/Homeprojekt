@@ -19,3 +19,11 @@ create table miete.pv_tage (
   erfasst_am         timestamptz not null default now(),
   primary key (objekt_id, datum)
 );
+
+-- Rechte: wer Zähler sieht bzw. pflegt, sieht bzw. importiert auch das Balkonkraftwerk (einschränkbar in der Rollenpflege)
+insert into core.role_permissions (role_id, permission)
+select distinct role_id, 'miete.pv:display' from core.role_permissions where permission = 'miete.zaehler:display'
+on conflict do nothing;
+insert into core.role_permissions (role_id, permission)
+select distinct role_id, 'miete.pv:edit' from core.role_permissions where permission = 'miete.zaehler:edit'
+on conflict do nothing;

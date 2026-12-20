@@ -51,6 +51,8 @@ export const P = {
   stammEdit: 'miete.stammdaten:edit',
   versorgungDisplay: PV.display,
   versorgungEdit: PV.edit,
+  pvDisplay: 'miete.pv:display',
+  pvEdit: 'miete.pv:edit',
 };
 
 const A = 'Vermietung';
@@ -101,6 +103,8 @@ const mod: ServerModule = {
     { area: 'Vermietung', app: 'Zähler', id: P.ablesungEdit, text: 'Nur Zählerstände erfassen (am Handy per QR-Code oder über die Kachel „Zählerstand erfassen“), z. B. für einen Hausmeister: sieht je Zähler nur den letzten Stand, kann nichts ändern oder löschen und sieht keine Verträge oder Kosten' },
     { area: 'Vermietung', app: 'Versorgungsverträge', id: P.versorgungDisplay, text: 'Versorgungsverträge (Strom, Wärmepumpe) anzeigen: Fristen, Kosten je Jahr, Verbrauch der letzten zwölf Monate, Hochrechnung und Tarifvergleich' },
     { area: 'Vermietung', app: 'Versorgungsverträge', id: P.versorgungEdit, text: 'Versorgungsverträge und Preise pflegen, aus Auftragsbestätigungen vorbelegen, Anlagen in Paperless ablegen und verknüpfen', requires: [P.versorgungDisplay] },
+    { area: 'Vermietung', app: 'Balkonkraftwerk', id: P.pvDisplay, text: 'Balkonkraftwerk anzeigen: Erzeugung, Eigenverbrauch, Deckung, Ersparnis je Jahr, Monat und Tag' },
+    { area: 'Vermietung', app: 'Balkonkraftwerk', id: P.pvEdit, text: 'Tageswerte der Anker-App (Energiedetails, CSV/ZIP) importieren', requires: [P.pvDisplay] },
     { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungDisplay, text: 'Nebenkostenabrechnung berechnen und ansehen (Verteilung auf die Parteien)' },
     { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungEdit, text: 'Abrechnungszeitraum (Start- und Enddatum) festlegen, Abrechnung festschreiben, wieder öffnen, als PDF erzeugen und in Paperless ablegen', requires: [P.abrechnungDisplay] },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammDisplay, text: 'Haus, Wohnungen, Mietverhältnisse und Kostenarten anzeigen' },

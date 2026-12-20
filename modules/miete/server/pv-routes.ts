@@ -10,10 +10,10 @@ import { PV_FELDER, preisAm, pvZusammenfuehren, type StromPreis } from './pv.js'
 
 /**
  * Balkonkraftwerk (20.12.2026, Torsten): Tageswerte der Anker-App je Haus importieren und über mehrere Jahre auswerten.
- * Rechte wie die Zähler (anzeigen/pflegen) – kein eigenes Recht, die Anlage ist ein Erzeuger am Hausanschluss.
+ * Eigene Rechte miete.pv:display/edit (vorbelegt aus den Zählerrechten, Migration 013).
  */
 type App = Parameters<NonNullable<ServerModule['routes']>>[0];
-const R = { display: 'miete.zaehler:display', edit: 'miete.zaehler:edit' };
+const R = { display: 'miete.pv:display', edit: 'miete.pv:edit' };
 const importDatei = z.object({ name: z.string().trim().min(1).max(300), data: z.string().regex(/^data:[^;]*;base64,/, 'Datei fehlt') });
 const dateienBody = z.object({ dateien: z.array(importDatei).min(1).max(50) });
 

@@ -21,10 +21,10 @@ import { anteil, jahresSummen, monatsReihe, monatsSummen, spitze, vorjahrVerglei
  * Balkonkraftwerk (20.12.2026, Torsten): Leistung der Anlage über mehrere Jahre – Tageswerte aus dem Export „Energiedetails“
  * der Anker-App (Solarbank), je Haus. Kennzahlen des gewählten Jahres, Erzeugung je Monat aller Jahre im Vergleich, Reiter
  * Jahre / Monate / Tage (nur der Reiter rollt, die Seite nicht). Die Ersparnis rechnet mit dem Arbeitspreis des Stromvertrags
- * (Versorgungsverträge) am jeweiligen Tag. Rechte wie die Zähler.
+ * (Versorgungsverträge) am jeweiligen Tag. Eigene Rechte (vorbelegt aus den Zählerrechten).
  */
 const P = `${M}/pv`;
-const EDIT = 'miete.zaehler:edit';
+const EDIT = 'miete.pv:edit';
 interface Daten { tage: PvTagW[]; geraet: string | null; strompreis: boolean; preisGeschaetzt: number }
 
 const kwh = (v: number | null | undefined, stellen = 0) => (v === null || v === undefined ? '–' : `${v.toLocaleString('de-DE', { maximumFractionDigits: stellen, minimumFractionDigits: stellen })} kWh`);
