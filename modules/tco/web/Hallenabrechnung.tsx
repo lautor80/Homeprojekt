@@ -921,7 +921,7 @@ function VorkasseTag({ v }: { v: BuchungVorkasse }) {
   const offen = v.status === 'OFFEN';
   const title = offen
     ? `Vorkasse: Zahlung ${v.anbieter ? `per ${v.anbieter} ` : ''}offen bis ${v.bis} Uhr. Mit der Zahlung entsteht die Rechnung automatisch (bezahlt). Ohne Zahlung wird die Stunde wieder frei.`
-    : `Vorkasse: Zahlungseingang bestätigt${v.erledigt_von ? ` von ${v.erledigt_von}` : ''}${v.bemerkung ? ` – ${v.bemerkung}` : ''}. Die Rechnung entsteht wie üblich – bitte als bezahlt markieren.`;
+    : `Vorkasse: Zahlungseingang bestätigt${v.erledigt_von ? ` von ${v.erledigt_von}` : ''}${v.bemerkung ? ` – ${v.bemerkung}` : ''}. Die Rechnung entsteht wie üblich und wird mit der Buchung auf dem Kassenkonto (FI-Belege) ausgeglichen.`;
   return <Tag design={offen ? 'Critical' : 'Positive'} hideStateIcon title={title} style={{ width: 'fit-content', marginTop: '0.25rem' }}>{offen ? 'Vorkasse offen' : 'Vorkasse bestätigt'}</Tag>;
 }
 

@@ -121,7 +121,7 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 
 Über der Tabelle ordnet **Vergangene zu …** bzw. **Vergangene auf neue Rechnung** alle schon gespielten Buchungen auf einmal zu.
 
-**Vorkasse:** Bucht jemand mit Vorkasse in „Platz buchen“, steht die Stunde hier zunächst mit **Vorkasse offen**. Du ordnest sie nicht zu – auch **Vergangene zu …** und **Automatisch zuordnen** lassen sie aus. Sobald die Zahlung bei SumUp oder PayPal eingeht, legt das Portal die Rechnung selbst an, sie ist sofort bezahlt und trägt in der Rechnungstabelle **Vorkasse · SumUp**. Kommt keine Zahlung, wird die Stunde nach der Frist wieder frei und verschwindet hier. Hat jemand bar bezahlt, bestätigst du das mit **Zahlungseingang bestätigen** (Recht *Online-Zahlung verwalten*); die Buchung trägt dann **Vorkasse bestätigt** und wird wie jede andere abgerechnet – die Rechnung markierst du danach als **Gezahlt**.
+**Vorkasse:** Bucht jemand mit Vorkasse in „Platz buchen“, steht die Stunde hier zunächst mit **Vorkasse offen**. Du ordnest sie nicht zu – auch **Vergangene zu …** und **Automatisch zuordnen** lassen sie aus. Sobald die Zahlung bei SumUp oder PayPal eingeht, legt das Portal die Rechnung selbst an, sie ist sofort bezahlt und trägt in der Rechnungstabelle **Vorkasse · SumUp**. Kommt keine Zahlung, wird die Stunde nach der Frist wieder frei und verschwindet hier. Hat jemand bar bezahlt, bestätigst du das mit **Zahlungseingang bestätigen** (Recht *Online-Zahlung verwalten*); die Buchung trägt dann **Vorkasse bestätigt** und wird wie jede andere abgerechnet. Ausgeglichen und abgeschlossen wird die Rechnung mit der Buchung der Bareinnahme auf dem Kassenkonto in den [FI-Belegen](kapitel:tco-fi-belege).
 
 **Irrelevant gesetzte Buchungen** (zum Aufklappen) zeigt Buchungen, die nicht abgerechnet werden sollen, z. B. Trainingszeiten des Vereins. **Wieder offen** holt eine davon zurück.
 
@@ -250,7 +250,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** Person öffnen, unter **Offene Buchungen** bei der Buchung mit **Vorkasse offen** das Symbol **Zahlungseingang bestätigen** wählen und vermerken, wie bezahlt wurde (z. B. „bar an der Theke“).
 - **Wer darf:** Kassenwart (Recht *Online-Zahlung verwalten*).
-- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben. Sie wird wie jede andere nach dem Termin einer Rechnung zugeordnet; die Rechnung schließt du mit **Gezahlt** ab. Dasselbe geht unter **Einstellungen → Online-Zahlung**.
+- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben. Sie wird wie jede andere nach dem Termin einer Rechnung zugeordnet. Die Rechnung wird mit der Buchung der Bareinnahme auf dem Kassenkonto in den [FI-Belegen](kapitel:tco-fi-belege) ausgeglichen und abgeschlossen. Dasselbe geht unter **Einstellungen → Online-Zahlung**.
 
 ### Buchung einer Rechnung zuordnen
 
