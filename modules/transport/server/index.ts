@@ -20,7 +20,8 @@ import { dokumentPdf } from './pdf/erzeugen.js';
 import { xrechnungErzeugen } from './xrechnung.js';
 import { FX_DATEI, pdfPruefen, zugferdXml } from './zugferd.js';
 import { belegAblegen, belegeImHintergrund, versendeteBelege } from './archiv.js';
-import { DATEITYPEN, dokumentAblegen, endung, mimeTyp, paperlessFirma } from './dokumente.js';
+import { DATEITYPEN, dokumentAblegen, dubletteUebernehmen, endung, mimeTyp, paperlessFirma } from './dokumente.js';
+import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../../../server/src/lib/paperless-volltext.js';
 import { adressenPruefen, euroflexMailSenden, mailInfo, TRANSPORT_VERBINDUNGEN, versandBereit, type VersandDatei } from './mailversand.js';
 import { TRANSPORT_FUNKTIONEN } from './funktionen.js';
 import { mailworkflowRoutes, P_MW, versandRegeln } from './mailworkflows.js';
@@ -782,6 +783,40 @@ async function routes(app: FastifyInstance) {
     await change(req, (tx) => tx`insert into transport.auftrag_dokumente (auftragsnr, doc_id, titel, datei, erstellt_von)
                                 values (${nr}, ${d.id}, ${d.titel}, ${d.datei}, ${benutzer}) on conflict do nothing`, { action: 'DOKUMENT_ABLEGEN' });
     return { id: d.id, text: `„${d.datei}“ in Paperless abgelegt (Dokument ${d.id}) und Auftrag ${nr} zugeordnet${d.warnungen.length ? ` – ${d.warnungen.join('; ')}` : ''}` };
+  });
+
+  /**
+   * Paperless-Suche im Kontext (20.12.2026, Torsten: „Verwende in Abhängigkeit der Anwendung die voreingestellten Systeme“):
+   * Livesuche nur im Paperless von Euroflex (Anbindung „Paperless-ngx Euroflex“), nie im Paperless des Vereins. Antwort
+   * { treffer, hinweis } wie Dokumentensuche und Vermietung (Kern server/src/lib/paperless-volltext.ts). Ohne Begriff: neueste Dokumente.
+   */
+  app.get('/paperless/suche', { preHandler: requireAuth(P.edit) }, async (req) => {
+    const { q } = z.object({ q: z.string().trim().max(100).default('') }).parse(req.query);
+    const pl = paperlessFirma(await firmaLesen());
+    if (!q) return sicherSuchen(() => neuesteDokumente(pl, [{}]), req.log);
+    if (zuKurz(q)) return { treffer: [], hinweis: null };
+    return sicherSuchen(() => volltextSuchen(pl, [{}], q, { key: 'transport', bereich: async () => '' }), req.log);
+  });
+  /** Vorschau eines Treffers der Suche (vor dem Verknüpfen ansehen) */
+  app.get('/paperless/:id/vorschau', { preHandler: requireAuth(P.edit) }, async (req, reply) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive().max(99_999_999) }).parse(req.params);
+    const d = await paperlessFirma(await firmaLesen()).vorschau(id);
+    return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
+  });
+  /** vorhandenes Paperless-Dokument dem Auftrag zuordnen: Feld „Auftrag“ ergänzen (wie beim Ablegen) und im Portal verknüpfen */
+  app.post('/auftraege/:nr/dokumente/verknuepfen', { preHandler: requireAuth(P.edit) }, async (req) => {
+    const { nr } = z.object({ nr: z.string() }).parse(req.params);
+    const { id } = z.object({ id: z.coerce.number().int().positive().max(99_999_999) }).parse(req.body);
+    await auftragLesen(nr);
+    const d = await dubletteUebernehmen(await firmaLesen(), id, nr, '');
+    if (!d) throw new BusinessError(`Dokument ${id} gibt es im Paperless von Euroflex nicht.`, 404);
+    const titel = d.titel || `Paperless-Dokument ${id}`;
+    const [da] = await sql`select 1 from transport.auftrag_dokumente where auftragsnr = ${nr} and doc_id = ${id}`;
+    if (!da) {
+      await change(req, (tx) => tx`insert into transport.auftrag_dokumente (auftragsnr, doc_id, titel, datei, erstellt_von)
+                                  values (${nr}, ${id}, ${titel}, ${null}, ${benutzerName(req)}) on conflict do nothing`, { action: 'DOKUMENT_VERKNUEPFEN' });
+    }
+    return { id, text: `„${titel}“ (Paperless ${id}) dem Auftrag ${nr} zugeordnet${d.warnungen.length ? ` – ${d.warnungen.join('; ')}` : ''}` };
   });
 
   /** nur die Verknüpfung lösen – das Dokument bleibt in Paperless */
