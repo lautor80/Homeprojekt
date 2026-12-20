@@ -359,9 +359,11 @@ async function zellen(db: Db, s: Saison, laufende: Saison | null, plaetze: Platz
         const hier = alle.filter((w) => trifft(w, f));
         // Preis je Einheit: vor der Saison der Abo-Preis, unterjährig der Einzelpreis der Stunde
         const preis = preisVon(p, ersterTermin(s, wt), von, von + 60, unterj ? '1' : '3', preise);
-        // Gesamtwert: Einheiten bis zum Saisonende × Preis der jeweiligen Stunde
+        // Gesamtwert: unterjährig Einheiten bis zum Saisonende × Einzelpreis der jeweiligen Stunde (Festbetrag);
+        // vor Saisonbeginn gilt der Abo-Preis einmal für die ganze Saison – so rechnet die Hallenabrechnung ein Abo ab (eine Position)
         let einheiten = 0, gesamt = 0;
-        for (let d = beginn(s, f, einzel).ab; d <= s.bis; d = addTage(d, 7)) { einheiten++; gesamt += preisVon(p, d, von, von + 60, unterj ? '1' : '3', preise).betrag ?? 0; }
+        for (let d = beginn(s, f, einzel).ab; d <= s.bis; d = addTage(d, 7)) { einheiten++; if (unterj) gesamt += preisVon(p, d, von, von + 60, '1', preise).betrag ?? 0; }
+        if (!unterj) gesamt = preis.kostenfrei ? 0 : preis.betrag ?? 0;
         out.push({
           ...f, wunsch: hier.find((w) => BELEGT.includes(w.status)) ?? null, abo: abos.find((a) => trifft(a, f)) ?? null, bisher: bisher.find((a) => trifft(a, f)) ?? null,
           sperre: istGeblockt(block, f), warten: hier.filter((w) => w.status === 'WARTET'),
