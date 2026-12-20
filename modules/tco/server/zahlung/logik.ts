@@ -6,6 +6,7 @@ import { verbindungLesen, type Verbindung } from '../../../../server/src/lib/ver
 import { DB, type Db } from '../verein.js';
 import { condense, heute } from '../format.js';
 import { umsaetzeBuchen } from '../fi/buchen.js';
+import { teilnahmeKonto } from '../fi/kontenfindung-werte.js';
 import { eventLesen } from '../kalender/logik.js';
 import { ausstellen, einstellungLesen as gsEinstellung, zehnerkarteVorgaben } from '../gutschein/logik.js';
 import { ZEHNERKARTE_STUNDEN, artText } from '../gutschein/regeln.js';
@@ -155,7 +156,8 @@ async function vorhaben(db: Db, c: Cfg, ziel: Ziel, bezug: string | null, w: Gut
   if (ziel === 'VERANSTALTUNG') {
     const e = await eventLesen(db, Number(bezug));
     if (e.abgesagt) throw new BusinessError('Die Veranstaltung ist abgesagt.');
-    if (!e.gebuehr || !e.gebuehr_konto) throw new BusinessError('Für diese Veranstaltung gibt es keine Teilnahmegebühr, die online bezahlt werden kann.');
+    const konto = await teilnahmeKonto(db, e.gebuehr_konto);
+    if (!e.gebuehr || !konto) throw new BusinessError('Für diese Veranstaltung gibt es keine Teilnahmegebühr, die online bezahlt werden kann.');
     const [f] = await db`select id, betrag::float8 as betrag, status, laufid from tco.soll_forderungen
                           where quelle = 'VERANSTALTUNG' and bezug = ${String(e.id)} and adrnr = ${p.adrnr} and status <> 'STORNIERT'`;
     if (f?.status === 'BEZAHLT') throw new BusinessError('Die Teilnahmegebühr ist bereits bezahlt.');
@@ -167,7 +169,7 @@ async function vorhaben(db: Db, c: Cfg, ziel: Ziel, bezug: string | null, w: Gut
       if (!a) throw new BusinessError('Bitte zuerst zusagen – bezahlt wird die Teilnahme.');
       betrag = cent(Number(e.gebuehr) * (1 + Math.max(0, Number(a.begleitung ?? 0))));
     }
-    return { bezug: String(e.id), betrag, text: `TC Oberthal – Teilnahme ${e.titel}`.slice(0, 100), daten: { titel: e.titel, konto: e.gebuehr_konto } };
+    return { bezug: String(e.id), betrag, text: `TC Oberthal – Teilnahme ${e.titel}`.slice(0, 100), daten: { titel: e.titel, konto } };
   }
   // Gutschein-Kauf: Wert frei (ganze Euro in den Grenzen der Einstellungen) oder Zehnerkarte zum Produktpreis
   if (!w) throw new BusinessError('Bitte angeben, welcher Gutschein gekauft wird.');
@@ -365,7 +367,7 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
   if (z.ziel === 'VERANSTALTUNG') {
     const eventId = Number(z.bezug);
     const e = await eventLesen(tx, eventId);
-    const gk = condense(e.gebuehr_konto ?? String(z.daten.konto ?? '')) || null;
+    const gk = condense(e.gebuehr_konto ?? String(z.daten.konto ?? '')) || (await teilnahmeKonto(tx, null));
     if (!gk) throw new BusinessError('Die Veranstaltung hat kein Erlöskonto mehr – bitte von Hand buchen.');
     await tx`select pg_advisory_xact_lock(hashtext('tco.soll_forderungen'))`;
     const [f] = await tx`select id, status, laufid, betrag::float8 as betrag from tco.soll_forderungen

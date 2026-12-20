@@ -221,6 +221,42 @@ export async function sumupTransaktionen(v: Verbindung, z: { von: string; bis: s
   return { haendler, transaktionen: liste, mehr: !!url };
 }
 
+/** Ein Eintrag der SumUp-Auszahlungen: je Transaktion Betrag und Gebühr und der Tag, an dem SumUp aufs Bankkonto überwiesen hat */
+export interface SumupAuszahlung {
+  id: string; typ: string; code: string | null; datum: string; betrag: number; gebuehr: number; waehrung: string; status: string; referenz: string | null;
+}
+export const SU_AUSZAHLUNG_TYP: Record<string, string> = {
+  PAYOUT: 'Auszahlung', REFUND_DEDUCTION: 'Abzug Erstattung', CHARGE_BACK_DEDUCTION: 'Abzug Rückbuchung',
+  DD_RETURN_DEDUCTION: 'Abzug Lastschriftrückgabe', BALANCE_DEDUCTION: 'Abzug Kontoausgleich',
+};
+
+/**
+ * Auszahlungen des SumUp-Kontos: GET /v1.0/merchants/{merchant_code}/payouts?start_date&end_date&format=json (Recht payouts.read
+ * bzw. user.profile_readonly). Je Transaktion ein Eintrag mit Betrag, Gebühr, Auszahlungstag und Transaktionscode; Abzüge
+ * (Erstattung, Rückbuchung …) als eigene Einträge. `von`/`bis` sind Kalendertage (JJJJ-MM-TT, einschließlich).
+ */
+export async function sumupAuszahlungen(v: Verbindung, z: { von: string; bis: string }, abruf: Abruf = standardAbruf): Promise<SumupAuszahlung[]> {
+  const basis = (v.url || SUMUP_URL).replace(/\/+$/, '');
+  const k = sumupKey(v);
+  if (!k) throw new BusinessError('SumUp: Der API-Schlüssel fehlt (Administration → Schnittstellen → Online-Zahlung).');
+  const kopf = { Authorization: `Bearer ${k}`, Accept: 'application/json' };
+  let haendler = String(v.einstellungen?.merchant_code ?? '').trim();
+  if (!haendler) {
+    const me = await json(await abruf(`${basis}/v0.1/me`, { method: 'GET', headers: kopf }), 'SumUp: Händler ermitteln');
+    haendler = String(me.daten?.merchant_profile?.merchant_code ?? me.daten?.merchant_code ?? '').trim();
+    if (!haendler) throw new BusinessError('SumUp: Der Händlercode ist nicht eingetragen und lässt sich nicht ermitteln.', 502);
+  }
+  const q = new URLSearchParams({ start_date: z.von, end_date: z.bis, format: 'json', order: 'asc', limit: '9999' });
+  const r = await json(await abruf(`${basis}/v1.0/merchants/${encodeURIComponent(haendler)}/payouts?${q}`, { method: 'GET', headers: kopf }), 'SumUp: Auszahlungen abrufen');
+  const items: any[] = Array.isArray(r.daten) ? r.daten : Array.isArray(r.daten?.items) ? r.daten.items : [];
+  return items.filter((x) => x && x.date).map((x) => ({
+    id: String(x.id ?? `${x.date}|${x.transaction_code ?? ''}|${x.type ?? ''}|${x.amount ?? ''}`), typ: String(x.type ?? 'PAYOUT'),
+    code: x.transaction_code ? String(x.transaction_code) : null, datum: String(x.date).slice(0, 10),
+    betrag: Number(x.amount ?? 0), gebuehr: Number(x.fee ?? 0), waehrung: String(x.currency ?? 'EUR'), status: String(x.status ?? ''),
+    referenz: x.reference ? String(x.reference) : null,
+  }));
+}
+
 // ---------------------------------------------------------------- PayPal
 
 export const PAYPAL_SANDBOX = 'https://api-m.sandbox.paypal.com';

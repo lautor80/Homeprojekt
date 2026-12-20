@@ -29,11 +29,13 @@ interface Zeile {
   id: string; quelle: 'SUMUP' | 'PAYPAL' | 'THEKE'; quelle_text: string; zeitpunkt: string | null; tag: string | null;
   art_text: string; weg_text: string; karte: string | null; benutzer: string | null; betrag: number; status: string; status_text: string;
   code: string | null; wofuer: string | null; beleg: string | null; fi: string | null; abgleich: Abgleich; abgleich_text: string; hinweis: string | null;
+  /** SumUp-Gebühr und Tag der Auszahlung aufs Bankkonto – leer, solange SumUp nicht ausgezahlt hat */
+  gebuehr: number | null; ausgezahlt: string | null;
 }
 interface Daten {
   von: string; bis: string; sumup: boolean; eingerichtet: boolean; hinweis: string | null; zeilen: Zeile[];
   abholung: { am: string; von: string | null; ergebnis: string | null } | null;
-  summen: { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number };
+  summen: { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number; gebuehren: number };
 }
 interface Auswahl extends Record<string, unknown> { quelle: string; abgleich: string; nurErfolgreich: boolean }
 const LEER: Auswahl = { quelle: '', abgleich: '', nurErfolgreich: true };
@@ -90,6 +92,10 @@ export function Zahlungen() {
   const columns = useMemo<AnalyticalTableColumnDefinition[]>(() => [
     { Header: 'Zeitpunkt', id: 'zeitpunkt', accessor: (r: Record<string, any>) => `${r.tag ?? ''} ${r.zeitpunkt ?? ''}`, width: 150, Cell: ({ row }: Cell) => zeitText(row.original as Zeile) },
     { Header: 'Betrag', accessor: 'betrag', width: 110, hAlign: 'End', Cell: ({ value }: Cell) => eur(value as number) },
+    { Header: 'Gebühr', accessor: 'gebuehr', width: 90, hAlign: 'End', Cell: ({ value }: Cell) => (value == null ? '–' : eur(value as number)) },
+    { Header: 'Netto', id: 'netto', accessor: (r: Record<string, any>) => (r.gebuehr == null ? null : Math.round((r.betrag - r.gebuehr) * 100) / 100), width: 100, hAlign: 'End',
+      Cell: ({ value }: Cell) => (value == null ? '–' : eur(value as number)) },
+    { Header: 'Ausgezahlt', accessor: 'ausgezahlt', width: 110, Cell: ({ value }: Cell) => (value ? (value as string).split('-').reverse().join('.') : '–') },
     { Header: 'Quelle', accessor: 'quelle_text', width: 90 },
     { Header: 'Weg', id: 'weg', accessor: (r: Record<string, any>) => [r.weg_text, r.karte].filter(Boolean).join(' · '), minWidth: 140 },
     { Header: 'Wofür', accessor: 'wofuer', minWidth: 220, Cell: ({ value }: Cell) => value || '–' },
@@ -155,6 +161,7 @@ export function Zahlungen() {
                  </Filter>
                  <HeaderKpi label="Eingang (Zeitraum)" value={data ? eur(data.summen.eingang) : '–'} state="Positive" />
                  <HeaderKpi label="Erstattet" value={data ? eur(data.summen.erstattet) : '–'} />
+                 <HeaderKpi label="SumUp-Gebühren" value={data ? eur(data.summen.gebuehren) : '–'} />
                  <HeaderKpi label="Zu klären" value={data ? String(data.summen.offen) : '–'} state={data?.summen.offen ? 'Critical' : 'None'} />
                </Filters>
              }>
@@ -174,6 +181,7 @@ export function Zahlungen() {
             {data.abholung ? <>Zuletzt von SumUp abgeholt: {new Date(data.abholung.am).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' })}{data.abholung.von ? ` (${data.abholung.von})` : ''}. Der Job holt stündlich nach. </> : null}
             <b>Zugeordnet</b>: zur Zahlung gibt es den Beleg im Portal. <b>Nur bei SumUp</b>: bei SumUp bezahlt, im Portal kein Beleg (z. B. am Kartenleser
             kassiert, aber nicht in der Theke erfasst). <b>Nur im Portal</b>: im Portal als Karte kassiert, bei SumUp keine Zahlung gleichen Betrags am selben Tag.
+            <b>Gebühr</b> und <b>Ausgezahlt</b> kommen aus den SumUp-Auszahlungen, sobald SumUp die Zahlung aufs Bankkonto überwiesen hat.
             {can('tco.onlinezahlung:admin') && <> Einrichten: <Link onClick={() => window.location.assign(einstellungLink('tco', 'onlinezahlung'))}>Einstellungen → Online-Zahlung</Link>.</>}
           </div>
         </Section>

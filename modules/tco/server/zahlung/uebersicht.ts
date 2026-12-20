@@ -2,7 +2,7 @@ import type { Db } from '../verein.js';
 import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, dat, heute } from '../format.js';
-import { ANBIETER_TEXT, SU_ART, SU_STATUS, SU_WEG, VERBINDUNG, sumupTransaktionen, type SumupTransaktion } from './anbieter.js';
+import { ANBIETER_TEXT, SU_ART, SU_STATUS, SU_WEG, VERBINDUNG, sumupAuszahlungen, sumupTransaktionen, type SumupTransaktion } from './anbieter.js';
 import { ZIEL_TEXT, type Ziel } from './regeln.js';
 
 /**
@@ -51,6 +51,8 @@ export interface Zeile {
   /** Zahlungen positiv, Erstattungen und Rückbuchungen negativ */
   betrag: number; status: string; status_text: string; code: string | null;
   wofuer: string | null; beleg: string | null; fi: string | null; abgleich: Abgleich; abgleich_text: string; hinweis: string | null;
+  /** SumUp-Gebühr und Tag der Auszahlung aufs Bankkonto (Payouts-API, tco.su_auszahlungen) – null, solange nicht ausgezahlt */
+  gebuehr?: number | null; ausgezahlt?: string | null;
 }
 
 /** Kalendertag in Deutschland zu einem Zeitpunkt (ISO) */
@@ -147,14 +149,14 @@ export async function sumupAbLesen(db: Db): Promise<string | null> {
   return (r?.ab as string | null) ?? null;
 }
 
-export interface Summen { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number }
+export interface Summen { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number; gebuehren: number }
 export function summen(zeilen: Zeile[]): Summen {
   const ok = zeilen.filter((z) => z.status === 'SUCCESSFUL');
   const r = (n: number) => Math.round(n * 100) / 100;
   const eingang = r(ok.filter((z) => z.betrag > 0).reduce((s, z) => s + z.betrag, 0));
   const erstattet = r(-ok.filter((z) => z.betrag < 0).reduce((s, z) => s + z.betrag, 0));
   return {
-    eingang, erstattet, netto: r(eingang - erstattet),
+    eingang, erstattet, netto: r(eingang - erstattet), gebuehren: r(zeilen.reduce((x, z) => x + (z.gebuehr ?? 0), 0)),
     zugeordnet: zeilen.filter((z) => z.abgleich === 'ZUGEORDNET').length,
     offen: zeilen.filter((z) => z.abgleich === 'NUR_SUMUP' || z.abgleich === 'NUR_PORTAL').length,
   };
@@ -178,7 +180,21 @@ export async function sumupAbholen(db: Db, z: { von: string; bis: string }, wer:
       returning (xmax = 0) as eingefuegt`;
     if (x?.eingefuegt) neu++; else if (x) geaendert++;
   }
-  const text = `SumUp: ${r.transaktionen.length} Transaktionen abgeholt, ${neu} neu, ${geaendert} mit neuem Stand.${r.mehr ? ' Es gibt noch mehr – bitte einen kürzeren Zeitraum abholen.' : ''}`;
+  // Auszahlungen mit Gebühren: vom ersten Tag bis heute (SumUp zahlt einige Tage nach der Zahlung aus)
+  let auszahlung: string;
+  try {
+    const a = await sumupAuszahlungen(v, { von: z.von.slice(0, 10), bis: heute() });
+    for (const x of a) {
+      await db`insert into tco.su_auszahlungen (id, typ, code, datum, betrag, gebuehr, waehrung, status, referenz)
+               values (${x.id}, ${x.typ}, ${x.code}, ${x.datum}, ${x.betrag}, ${x.gebuehr}, ${x.waehrung}, ${x.status}, ${x.referenz})
+               on conflict (id) do update set typ = excluded.typ, code = excluded.code, datum = excluded.datum, betrag = excluded.betrag,
+                 gebuehr = excluded.gebuehr, status = excluded.status, referenz = excluded.referenz, abgeholt_am = now()`;
+    }
+    auszahlung = ` ${a.length} Auszahlungseinträge mit Gebühren.`;
+  } catch (e) {
+    auszahlung = ` Auszahlungen nicht abgeholt: ${(e as Error).message} (der API-Schlüssel braucht das Recht für Auszahlungen, payouts.read).`;
+  }
+  const text = `SumUp: ${r.transaktionen.length} Transaktionen abgeholt, ${neu} neu, ${geaendert} mit neuem Stand.${r.mehr ? ' Es gibt noch mehr – bitte einen kürzeren Zeitraum abholen.' : ''}${auszahlung}`;
   await db`update tco.su_abholung set zuletzt_am = now(), zuletzt_von = ${wer}, ergebnis = ${text} where id = 1`;
   return { text, neu, geaendert, mehr: r.mehr };
 }
@@ -231,6 +247,19 @@ export async function quellenLesen(db: Db, z: { von: string; bis: string }): Pro
   return { su, portal, theke };
 }
 
+/** Gebühr und Auszahlungstag je SumUp-Zahlung aus den gespeicherten Auszahlungen (über den Transaktionscode) */
+export async function gebuehrenErgaenzen(db: Db, zeilen: Zeile[]): Promise<Zeile[]> {
+  const codes = [...new Set(zeilen.map((z) => z.code).filter((c): c is string => !!c))];
+  if (!codes.length) return zeilen.map((z) => ({ ...z, gebuehr: null, ausgezahlt: null }));
+  const a = await db`select code, sum(gebuehr)::float8 as gebuehr, to_char(max(datum), 'YYYY-MM-DD') as datum
+                       from tco.su_auszahlungen where code = any(${codes}::text[]) and typ = 'PAYOUT' group by code`;
+  const m = new Map(a.map((x) => [x.code as string, { gebuehr: Number(x.gebuehr), datum: x.datum as string }]));
+  return zeilen.map((z) => {
+    const x = z.code && (z.quelle === 'SUMUP' || z.quelle === 'THEKE' || z.quelle === 'PAYPAL') ? m.get(z.code) : undefined;
+    return { ...z, gebuehr: x ? x.gebuehr : null, ausgezahlt: x ? x.datum : null };
+  });
+}
+
 /** Alles für die App: gespeicherte SumUp-Transaktionen, Portal-Zahlungen und Thekenbelege im Zeitraum (Kalendertage in Deutschland) */
 export async function uebersichtLesen(db: Db, z: { von: string; bis: string }) {
   const v = await verbindungLesen(VERBINDUNG.SUMUP);
@@ -243,7 +272,7 @@ export async function uebersichtLesen(db: Db, z: { von: string; bis: string }) {
   const hinweis = !eingerichtet && !gespeichert.length && !sumupAb ? 'SumUp ist nicht eingerichtet (Administration → Schnittstellen → Online-Zahlung) – es stehen nur die Zahlungen aus dem Portal da.'
     : eingerichtet && !ab?.zuletzt_am ? 'Noch nichts von SumUp abgeholt – „Von SumUp abholen“ wählen oder auf den Job warten (stündlich).'
       : sumupAb && z.von < sumupAb ? `SumUp-Transaktionen sind erst ab ${dat(sumupAb)} gespeichert – davor wird nicht gegen SumUp abgeglichen („nicht geprüft“). Ältere Zeiträume mit „Von SumUp abholen“ nachholen (je höchstens ein Jahr).` : null;
-  const zeilen = abgleichenAb(su, portal, theke, sumupAb);
+  const zeilen = await gebuehrenErgaenzen(db, abgleichenAb(su, portal, theke, sumupAb));
   return {
     von: z.von, bis: z.bis, sumup: su !== null, sumupAb, eingerichtet, hinweis, zeilen, summen: summen(zeilen), anbieter: ANBIETER_TEXT,
     abholung: ab?.zuletzt_am ? { am: ab.zuletzt_am as string, von: ab.zuletzt_von as string | null, ergebnis: ab.ergebnis as string | null } : null,
@@ -256,12 +285,13 @@ const csvFeld = (v: string) => {
 };
 /** CSV für Excel: Semikolon, deutsches Zahlenformat, UTF-8 mit BOM */
 export function csvSchreiben(zeilen: Zeile[]): string {
-  const kopf = ['Tag', 'Uhrzeit', 'Quelle', 'Art', 'Weg', 'Karte', 'Betrag', 'Stand', 'Transaktion', 'Wofür', 'Beleg im Portal', 'FI-Beleg', 'Abgleich', 'Hinweis'];
+  const kopf = ['Tag', 'Uhrzeit', 'Quelle', 'Art', 'Weg', 'Karte', 'Betrag', 'Gebühr', 'Ausgezahlt am', 'Stand', 'Transaktion', 'Wofür', 'Beleg im Portal', 'FI-Beleg', 'Abgleich', 'Hinweis'];
   const de = (iso: string | null) => (iso ? iso.split('-').reverse().join('.') : '');
   const uhr = (ts: string | null) => (ts ? new Date(ts).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) : '');
   const daten = zeilen.map((z) => [
-    de(z.tag), uhr(z.zeitpunkt), z.quelle_text, z.art_text, z.weg_text, z.karte ?? '', z.betrag.toFixed(2).replace('.', ','), z.status_text, z.code ?? '',
+    de(z.tag), uhr(z.zeitpunkt), z.quelle_text, z.art_text, z.weg_text, z.karte ?? '', z.betrag.toFixed(2).replace('.', ','),
+    z.gebuehr == null ? '' : z.gebuehr.toFixed(2).replace('.', ','), de(z.ausgezahlt ?? null), z.status_text, z.code ?? '',
     z.wofuer ?? '', z.beleg ?? '', z.fi ? String(Number(z.fi)) : '', z.abgleich_text, z.hinweis ?? '',
-  ].map((x, i) => (i === 6 ? x : csvFeld(x))).join(';'));
+  ].map((x, i) => (i === 6 || i === 7 ? x : csvFeld(x))).join(';'));
   return `\uFEFF${[kopf.join(';'), ...daten].join('\r\n')}\r\n`;
 }

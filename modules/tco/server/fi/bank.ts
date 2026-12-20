@@ -9,6 +9,8 @@ import { abgleichen, namensTeile, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
 import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { kontierungsVorschlag, vorbelegung } from './vorbelegung.js';
+import { sumupVorbelegung } from './sumup-auszahlung.js';
+import { kfKonto } from './kontenfindung-werte.js';
 import { trefferAuffaellig, type Quelle } from './treffer.js';
 import { offenePostenLesen, postenZumBetrag, zahlerIban, zahlerLesen, zahlerText } from './zahler.js';
 import { betragLesen as betrag } from '../../../../server/src/zahlen.js';
@@ -326,9 +328,24 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
         }
       }
       if (/sumup/i.test(nz)) {
-        if (setze(x, '8005', 'Regel: SumUp-Auszahlung – Gebühren bitte eintragen', 'regel', 'SUMUP')) {
-          // Gebühr wird positiv erfasst und abgezogen: Einzahlung = Clubheimerträge (8005) − Kosten des Geldverkehrs (4970)
-          x.positionen.push({ gkonto: '4970', betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true });
+        // Sammelgutschrift von SumUp: mit den gespeicherten Auszahlungen (Payouts-API) in Theke, online und Gebühren aufteilen
+        const [oz] = await db`select nullif(trim(konto_sumup), '') as k from tco.oz_cfg where id = 1`;
+        const a = await sumupVorbelegung(db, x.datum, x.betrag, (oz?.k as string | null) ?? null);
+        const fehlt = a ? a.positionen.map((p) => p.gkonto).filter((k) => !gk.has(k)) : [];
+        if (a && !fehlt.length) {
+          x.positionen = a.positionen;
+          x.herkunft = a.herkunft;
+          x.art = 'regel';
+          x.quelle = 'SUMUP';
+          continue;
+        }
+        // ohne passende Auszahlung: alles auf den Theke-Erlös, Gebühr von Hand
+        // Gebühr wird positiv erfasst und abgezogen: Einzahlung = Erlös Theke (8005) − Kosten des Geldverkehrs (4970)
+        const theke = (await kfKonto(db, 'THEKE_KARTE')) ?? '8005';
+        const hinweis = fehlt.length ? ` (Konto ${fehlt.join(', ')} ist ${jahr} nicht in Verwendung)`
+          : ' – Auszahlung nicht gefunden: in Finanzen → Zahlungen „Von SumUp abholen“, Gebühren sonst bitte eintragen';
+        if (setze(x, theke, `Regel: SumUp-Auszahlung${hinweis}`, 'regel', 'SUMUP')) {
+          x.positionen.push({ gkonto: (await kfKonto(db, 'SUMUP_GEBUEHR')) ?? '4970', betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true });
         }
         continue;
       }
