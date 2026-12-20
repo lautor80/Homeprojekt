@@ -1,4 +1,5 @@
 import { inflateRawSync } from 'node:zlib';
+import { zahlLesen } from '../../../server/src/zahlen.js';
 
 /**
  * Import von Zählerständen (20.12.2026): CSV-Dateien – einzeln oder in ZIP-Archiven – z. B. aus dem Export der
@@ -77,11 +78,11 @@ export function artRaten(name: string): { art: ImportZaehler['art']; masseinheit
   return { art: 'sonstig', masseinheit: 'kWh' };
 }
 
+/** Zählerstand: mit Komma deutsch (zahlLesen, „1.234,5“), ohne Komma ist ein Punkt immer Dezimalzeichen („8298.993“) */
 const zahl = (s: string) => {
   const t = s.trim().replace(/\s/g, '');
-  // 1.234,5 oder 1234,5 oder 1234.5
-  const x = /,/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t;
-  return x === '' ? NaN : Number(x);
+  if (t.includes(',')) return zahlLesen(t) ?? NaN;
+  return t === '' || !/^-?\d+(\.\d+)?$/.test(t) ? NaN : Number(t);
 };
 
 /** Zeilen einer CSV: Datum (JJJJ-MM-TT oder TT.MM.JJJJ, Uhrzeit optional), Stand, Beschreibung */
