@@ -1643,6 +1643,9 @@ test('Abo-Saison mit Folgesaison (20.12.2026): jederzeit bewerben, Reihenfolge M
   assert.deepEqual([w(false, 900, '2026-01-01', 1), w(true, 0, '2026-01-01', 2), w(true, 500, '2026-06-01', 3), w(true, 500, '2026-05-01', 4)].sort(ab.reihenfolge).map((x) => x.id), [4, 3, 2, 1]);
 
   const annaId = await userId('anna');
+  // Abos früherer Tests liegen relativ zu heute (z. B. „Abos nur über die Platzverwaltung“ am Wochentag von heute + 7) und träfen
+  // je nach Wochentag die Stunden dieses Tests – bis zum Ende des folgenden Tests beiseitelegen (CI lief am Montag rot)
+  await sql`update tco.bookings set status = '2', description = 'GEPARKT ' || coalesce(description, '') where status = '3'`;
   const wt = (d: string) => ((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
   // laufende Saison (Nachrücken vorbei): Anna hat donnerstags 18–20 Uhr ein Abo
   const L = { name: 'Test 2026/27', von: tag(-60), bis: tag(120), bestaetigen_bis: tag(-90), nachruecken_ab: tag(-80), annahme_tage: 7 };
@@ -1854,6 +1857,7 @@ test('Abo-Abrechnung je Termin wählen (nur Folgesaison, nur Verein) und stille 
   await sql`delete from tco.bookings_ch where bid in ('9774000001', ${fw.abo_bid}, ${sbid})`;
   await sql`delete from tco.bookings where bid in ('9774000001', ${fw.abo_bid}, ${sbid})`;
   await sql`delete from tco.abo_saison`;
+  await sql`update tco.bookings set status = '3', description = substr(description, 9) where status = '2' and description like 'GEPARKT %'`;
 });
 
 test('Arbeitsvorrat Kassenwart: Upload mit Folgeaktion „Überweisung an Einreicher“ – Gruppe mit Dokumenten, erledigen', async () => {
