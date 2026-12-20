@@ -18,7 +18,9 @@ Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahm
 3. **Ablagefläche** „Dateien hierher ziehen, klicken oder Strg+V“ (`AblageFlaeche` aus `@core/ablage`, kompakt).
    Daneben **„Scannen“** (20.12.2026, `scannen`, im Rahmen Standard an): Seiten mit der Kamera fotografieren, ordnen, drehen
    und als **ein mehrseitiges PDF** ablegen (`web/src/components/ScanDialog.tsx`, PDF aus `web/src/scan-pdf.ts` mit pdf-lib,
-   nachgeladen). Wahlweise „Einzelne Bilder“ (JPEG je Seite). Das Ergebnis geht über dasselbe Ziel wie eine hineingezogene
+   nachgeladen). Blattränder gerade ziehen (Standard an): Ecken automatisch finden und perspektivisch entzerren
+   (`web/src/scan-ecken.ts`, reines JS: Otsu-Schwelle, größte helle Fläche, konvexe Hülle, größtes Viereck, Homographie;
+   Canvas-Teil `web/src/scan-bild.ts`), Ecken je Seite von Hand nachziehbar. Wahlweise „Einzelne Bilder“ (JPEG je Seite). Das Ergebnis geht über dasselbe Ziel wie eine hineingezogene
    Datei, also nach Paperless. Am Handy öffnet der Knopf sofort die Rückkamera (`capture="environment"`), am PC den Dialog.
    `AblageFlaeche scannen` nur bei Ablagen setzen, die Dokumente annehmen (nicht bei CSV-Importen, Logos). Außerhalb des
    Rahmens gesetzt bei: Dokumenten-Upload (wenn PDF erlaubt), Mitglieder-Dokumente, Transport-Auftrag und -Kontakt.

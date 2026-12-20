@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { BusyIndicator, Button, CheckBox, Dialog, Icon, Input, Label, RadioButton } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
 import { DIALOG_BREITE } from '../geraet';
 import { nachgeladen } from '../nachladen';
-import { dateiName, dokumentFilter, scanName } from '../scan';
+import { dateiName, scanName } from '../scan';
+import type { Ecken } from '../scan-ecken';
+import { blattErkennen, fotoLaden, seiteJpeg, vorschau } from '../scan-bild';
 import './scan.css';
 
 /**
@@ -11,36 +13,71 @@ import './scan.css';
  * drehen, löschen und als **ein PDF** ablegen – mehrseitig. Abgelegt wird über dasselbe Ziel wie beim Hineinziehen
  * (AblageFlaeche → Paperless). Wahlweise bleiben die Fotos Bilder (z. B. Schadensfotos), dann je Seite eine JPEG-Datei.
  *
- * Aufbereitung im Browser: verkleinern auf höchstens 2000 px, drehen, optional Dokument-Optimierung (Graustufen, Kontrast),
- * JPEG. pdf-lib wird erst beim Ablegen nachgeladen.
+ * Blattränder gerade ziehen (Standard an): Das Portal sucht die vier Ecken des Blatts (scan-ecken.ts) und entzerrt das
+ * Foto zu einem geraden Blatt. Liegt die Erkennung daneben, zieht man die Ecken je Seite von Hand nach („Ecken“).
+ *
+ * Aufbereitung im Browser (scan-bild.ts): entzerren, verkleinern auf höchstens 2000 px, drehen, optional
+ * Dokument-Optimierung (Graustufen, Kontrast), JPEG. pdf-lib wird erst beim Ablegen nachgeladen.
  */
-interface Seite { id: number; datei: File; url: string; drehung: 0 | 90 | 180 | 270 }
+interface Seite {
+  id: number; datei: File; url: string; drehung: 0 | 90 | 180 | 270;
+  bild?: ImageBitmap;
+  /** automatisch gefundene Ecken (null = kein Blatt erkannt) */
+  auto?: Ecken | null;
+  /** von Hand gesetzte Ecken (null = ganzes Foto), undefined = automatische nehmen */
+  hand?: Ecken | null;
+  vorschau?: string;
+  fehler?: string;
+}
 
-const MAX_PX = 2000;
 let naechste = 1;
+const VOLL: Ecken = [{ x: 0.04, y: 0.04 }, { x: 0.96, y: 0.04 }, { x: 0.96, y: 0.96 }, { x: 0.04, y: 0.96 }];
 
-/** Foto laden, drehen, verkleinern, optional Dokument-Optimierung – Ergebnis JPEG */
-async function aufbereiten(s: Seite, optimieren: boolean): Promise<Uint8Array> {
-  const bild = await createImageBitmap(s.datei, { imageOrientation: 'from-image' });
-  const f = Math.min(1, MAX_PX / Math.max(bild.width, bild.height));
-  const b = Math.round(bild.width * f), h = Math.round(bild.height * f);
-  const quer = s.drehung === 90 || s.drehung === 270;
-  const c = document.createElement('canvas');
-  c.width = quer ? h : b; c.height = quer ? b : h;
-  const ctx = c.getContext('2d')!;
-  ctx.translate(c.width / 2, c.height / 2);
-  ctx.rotate((s.drehung * Math.PI) / 180);
-  ctx.drawImage(bild, -b / 2, -h / 2, b, h);
-  bild.close();
-  if (optimieren) {
-    const d = ctx.getImageData(0, 0, c.width, c.height);
-    dokumentFilter(d.data);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.putImageData(d, 0, 0);
-  }
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', optimieren ? 0.75 : 0.85));
-  if (!blob) throw new Error('Bild konnte nicht aufbereitet werden');
-  return new Uint8Array(await blob.arrayBuffer());
+/** welche Ecken gelten für die Seite */
+const eckenVon = (s: Seite, gerade: boolean): Ecken | null => (s.hand !== undefined ? s.hand : gerade ? s.auto ?? null : null);
+
+/** Ecken von Hand nachziehen: Foto mit Viereck und vier Griffen */
+function EckenEditor({ url, ecken, onFertig, onAbbrechen, onAuto }: {
+  url: string; ecken: Ecken; onFertig: (e: Ecken | null) => void; onAbbrechen: () => void; onAuto: () => Ecken | null;
+}) {
+  const [e, setE] = useState<Ecken>(ecken);
+  const rahmen = useRef<HTMLDivElement>(null);
+  const zieht = useRef<number | null>(null);
+  const bewegen = (ev: RPointerEvent) => {
+    if (zieht.current === null || !rahmen.current) return;
+    const r = rahmen.current.getBoundingClientRect();
+    const p = { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) };
+    setE((alt) => alt.map((q, i) => (i === zieht.current ? p : q)) as Ecken);
+  };
+  return (
+    <div className="portal-scan__editor">
+      <span className="portal-muted portal-small">Zieh die vier Punkte auf die Ecken des Blatts. Das Viereck wird zum geraden Blatt.</span>
+      <div className="portal-scan__editorbild" ref={rahmen} onPointerMove={bewegen} onPointerUp={() => { zieht.current = null; }}>
+        <img src={url} alt="Foto der Seite" draggable={false} />
+        <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+          <polygon points={e.map((p) => `${p.x},${p.y}`).join(' ')} />
+        </svg>
+        {e.map((p, i) => (
+          <span key={i} className="portal-scan__griff" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
+                role="slider" aria-label={['Ecke oben links', 'Ecke oben rechts', 'Ecke unten rechts', 'Ecke unten links'][i]}
+                aria-valuetext={`${Math.round(p.x * 100)} %, ${Math.round(p.y * 100)} %`} tabIndex={0}
+                onPointerDown={(ev) => { ev.preventDefault(); (ev.target as HTMLElement).setPointerCapture?.(ev.pointerId); zieht.current = i; }}
+                onPointerMove={bewegen} onPointerUp={() => { zieht.current = null; }}
+                onKeyDown={(ev) => {
+                  const d = ({ ArrowLeft: [-0.01, 0], ArrowRight: [0.01, 0], ArrowUp: [0, -0.01], ArrowDown: [0, 0.01] } as Record<string, number[]>)[ev.key];
+                  if (!d) return; ev.preventDefault();
+                  setE((alt) => alt.map((q, j) => (j === i ? { x: Math.min(1, Math.max(0, q.x + d[0])), y: Math.min(1, Math.max(0, q.y + d[1])) } : q)) as Ecken);
+                }} />
+        ))}
+      </div>
+      <div className="portal-scan__knoepfe">
+        <Button design="Emphasized" icon="accept" onClick={() => onFertig(e)}>Übernehmen</Button>
+        <Button icon="synchronize" onClick={() => { const a = onAuto(); setE(a ?? VOLL); }}>Automatisch erkennen</Button>
+        <Button icon="full-screen" onClick={() => onFertig(null)}>Ganzes Foto</Button>
+        <Button design="Transparent" onClick={onAbbrechen}>Abbrechen</Button>
+      </div>
+    </div>
+  );
 }
 
 export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
@@ -56,28 +93,70 @@ export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
   const [seiten, setSeiten] = useState<Seite[]>(() => neueSeiten(ersteSeiten));
   const [alsPdf, setAlsPdf] = useState(true);
   const [optimieren, setOptimieren] = useState(true);
+  const [gerade, setGerade] = useState(true);
+  const [bearbeiten, setBearbeiten] = useState<number | null>(null);
   const [name, setName] = useState(() => scanName().replace(/\.pdf$/, ''));
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const kamera = useRef<HTMLInputElement>(null);
   const auswahl = useRef<HTMLInputElement>(null);
+  const aktuell = useRef(seiten);
+  aktuell.current = seiten;
 
   const dazu = (files: File[]) => { const n = neueSeiten(files); if (n.length) setSeiten((l) => [...l, ...n]); };
+  const setzen = (id: number, teil: Partial<Seite>) => setSeiten((l) => l.map((s) => (s.id === id ? { ...s, ...teil } : s)));
+
+  // neue Seiten: Foto laden und Blatt erkennen (einmal je Seite)
+  const inArbeit = useRef(new Set<number>());
+  useEffect(() => {
+    for (const s of seiten) {
+      if (s.bild || s.fehler || inArbeit.current.has(s.id)) continue;
+      inArbeit.current.add(s.id);
+      (async () => {
+        try {
+          const bild = await fotoLaden(s.datei);
+          let auto: Ecken | null = null;
+          try { auto = blattErkennen(bild); } catch { auto = null; }
+          setzen(s.id, { bild, auto });
+        } catch (e) { setzen(s.id, { fehler: (e as Error).message || 'Foto nicht lesbar' }); }
+      })();
+    }
+  }, [seiten]);
+  // Vorschau des (entzerrten) Blatts, wenn sich die Ecken ändern
+  const vorschauFuer = useRef(new Map<number, string>());
+  useEffect(() => {
+    for (const s of seiten) {
+      if (!s.bild) continue;
+      const e = eckenVon(s, gerade);
+      const schluessel = JSON.stringify(e);
+      if (vorschauFuer.current.get(s.id) === schluessel) continue;
+      vorschauFuer.current.set(s.id, schluessel);
+      vorschau(s.bild, e).then((url) => setSeiten((l) => l.map((x) => {
+        if (x.id !== s.id) { return x; }
+        if (x.vorschau) URL.revokeObjectURL(x.vorschau);
+        return { ...x, vorschau: url };
+      }))).catch(() => undefined);
+    }
+  }, [seiten, gerade]);
+
+  const freigeben = (s: Seite) => { URL.revokeObjectURL(s.url); if (s.vorschau) URL.revokeObjectURL(s.vorschau); s.bild?.close(); };
   // Vorschaubilder freigeben, wenn der Dialog endet
-  const schliessen = () => { seiten.forEach((s) => URL.revokeObjectURL(s.url)); onClose(); };
+  const schliessen = () => { aktuell.current.forEach(freigeben); onClose(); };
 
   const aendern = (id: number, fn: (s: Seite) => Seite | null) =>
-    setSeiten((l) => l.flatMap((s) => { if (s.id !== id) return [s]; const n = fn(s); if (!n) URL.revokeObjectURL(s.url); return n ? [n] : []; }));
+    setSeiten((l) => l.flatMap((s) => { if (s.id !== id) return [s]; const n = fn(s); if (!n) freigeben(s); return n ? [n] : []; }));
   const schieben = (i: number, um: number) => setSeiten((l) => {
     const j = i + um; if (j < 0 || j >= l.length) return l;
     const n = [...l]; [n[i], n[j]] = [n[j], n[i]]; return n;
   });
 
+  const bereit = seiten.length > 0 && seiten.every((s) => s.bild || s.fehler);
   async function ablegen() {
     setBusy(true); setFehler(null);
     try {
       const jpegs: Uint8Array[] = [];
-      for (const s of seiten) jpegs.push(await aufbereiten(s, optimieren));
+      for (const s of seiten) if (s.bild) jpegs.push(await seiteJpeg(s.bild, eckenVon(s, gerade), s.drehung, optimieren));
+      if (!jpegs.length) throw new Error('Keine lesbare Seite');
       let files: File[];
       if (alsPdf) {
         const { seitenZuPdf } = await nachgeladen(() => import('../scan-pdf'));
@@ -87,7 +166,7 @@ export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
         const basis = dateiName(name, 'jpg').replace(/\.jpg$/, '');
         files = jpegs.map((j, i) => new File([j as BlobPart], `${basis}${jpegs.length > 1 ? ` (${i + 1})` : ''}.jpg`, { type: 'image/jpeg' }));
       }
-      seiten.forEach((s) => URL.revokeObjectURL(s.url));
+      seiten.forEach(freigeben);
       onAblegen(files);
     } catch (e) {
       setFehler((e as Error).message);
@@ -100,17 +179,24 @@ export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
     <input ref={ref} type="file" accept="image/*" hidden multiple={!capture} {...(capture ? { capture: 'environment' } : {})}
            onChange={(e) => { dazu(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
   );
+  const inBearbeitung = seiten.find((s) => s.id === bearbeiten);
 
   return (
     <Dialog open headerText={`Scannen – ${titel}`} style={{ width: DIALOG_BREITE.L }} onClose={schliessen} className="portal-scan"
             footer={<FussLeiste endContent={<>
-              <Button design="Emphasized" icon="upload-to-cloud" disabled={!seiten.length || busy} onClick={ablegen}>
+              <Button design="Emphasized" icon="upload-to-cloud" disabled={!bereit || busy || !!inBearbeitung} onClick={ablegen}>
                 {alsPdf ? `Als PDF ablegen (${seiten.length} ${seiten.length === 1 ? 'Seite' : 'Seiten'})` : `${seiten.length} ${seiten.length === 1 ? 'Bild' : 'Bilder'} ablegen`}
               </Button>
               <Button design="Transparent" onClick={schliessen}>Abbrechen</Button>
             </>} />}>
       {eingabe(kamera, true)}
       {eingabe(auswahl, false)}
+      {inBearbeitung ? (
+        <EckenEditor url={inBearbeitung.url} ecken={eckenVon(inBearbeitung, true) ?? VOLL}
+                     onAuto={() => inBearbeitung.auto ?? null}
+                     onAbbrechen={() => setBearbeiten(null)}
+                     onFertig={(e) => { setzen(inBearbeitung.id, { hand: e }); setBearbeiten(null); }} />
+      ) : (
       <div className="portal-scan__inhalt">
         <div className="portal-scan__knoepfe">
           <Button design="Emphasized" icon="camera" disabled={busy} onClick={() => kamera.current?.click()}>
@@ -120,22 +206,31 @@ export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
         </div>
         {!seiten.length && <span className="portal-muted">Noch keine Seite. Fotografiere die erste Seite oder wähle Bilder aus; mehrere Seiten werden zu einem PDF.</span>}
         <div className="portal-scan__seiten">
-          {seiten.map((s, i) => (
-            <figure key={s.id} className="portal-scan__seite">
-              <div className="portal-scan__bildrahmen">
-                <img src={s.url} alt={`Seite ${i + 1}`} style={{ transform: `rotate(${s.drehung}deg)` }}
-                     className={optimieren ? 'portal-scan__bild portal-scan__bild--dok' : 'portal-scan__bild'} />
-              </div>
-              <figcaption>
-                <span className="portal-scan__nr">{i + 1}</span>
-                <Button design="Transparent" icon="navigation-left-arrow" tooltip="nach vorne" disabled={!i || busy} onClick={() => schieben(i, -1)} />
-                <Button design="Transparent" icon="navigation-right-arrow" tooltip="nach hinten" disabled={i === seiten.length - 1 || busy} onClick={() => schieben(i, 1)} />
-                <Button design="Transparent" icon="refresh" tooltip="drehen" disabled={busy}
-                        onClick={() => aendern(s.id, (x) => ({ ...x, drehung: ((x.drehung + 90) % 360) as Seite['drehung'] }))} />
-                <Button design="Transparent" icon="delete" tooltip="Seite löschen" disabled={busy} onClick={() => aendern(s.id, () => null)} />
-              </figcaption>
-            </figure>
-          ))}
+          {seiten.map((s, i) => {
+            const e = eckenVon(s, gerade);
+            return (
+              <figure key={s.id} className="portal-scan__seite">
+                <div className="portal-scan__bildrahmen">
+                  {s.fehler ? <span className="portal-scan__fehler"><Icon name="error" /> {s.fehler}</span>
+                    : s.vorschau ? <img src={s.vorschau} alt={`Seite ${i + 1}`} style={{ transform: `rotate(${s.drehung}deg)` }}
+                                        className={optimieren ? 'portal-scan__bild portal-scan__bild--dok' : 'portal-scan__bild'} />
+                      : <BusyIndicator active size="S" />}
+                </div>
+                <span className="portal-muted portal-small portal-scan__stand">
+                  {!s.bild ? (s.fehler ? '' : 'wird erkannt …') : e ? (s.hand ? 'Ecken von Hand' : 'Blatt erkannt, gerade gezogen') : gerade && s.hand === undefined ? 'kein Blatt erkannt – ganzes Foto' : 'ganzes Foto'}
+                </span>
+                <figcaption>
+                  <span className="portal-scan__nr">{i + 1}</span>
+                  <Button design="Transparent" icon="navigation-left-arrow" tooltip="nach vorne" disabled={!i || busy} onClick={() => schieben(i, -1)} />
+                  <Button design="Transparent" icon="navigation-right-arrow" tooltip="nach hinten" disabled={i === seiten.length - 1 || busy} onClick={() => schieben(i, 1)} />
+                  <Button design="Transparent" icon="refresh" tooltip="drehen" disabled={busy}
+                          onClick={() => aendern(s.id, (x) => ({ ...x, drehung: ((x.drehung + 90) % 360) as Seite['drehung'] }))} />
+                  <Button design="Transparent" icon="crop" tooltip="Ecken anpassen" disabled={busy || !s.bild} onClick={() => setBearbeiten(s.id)} />
+                  <Button design="Transparent" icon="delete" tooltip="Seite löschen" disabled={busy} onClick={() => aendern(s.id, () => null)} />
+                </figcaption>
+              </figure>
+            );
+          })}
         </div>
         <div className="portal-scan__optionen">
           <Label for="portal-scan-name">Name</Label>
@@ -144,12 +239,14 @@ export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
             <RadioButton name="portal-scan-art" text="Ein PDF (Dokument, mehrere Seiten)" checked={alsPdf} onChange={() => setAlsPdf(true)} />
             <RadioButton name="portal-scan-art" text="Einzelne Bilder (z. B. Schadensfoto)" checked={!alsPdf} onChange={() => setAlsPdf(false)} />
           </span>
+          <CheckBox text="Blattränder gerade ziehen (Blatt erkennen und entzerren)" checked={gerade} onChange={(e) => setGerade(e.target.checked)} />
           <CheckBox text="Dokument-Optimierung (Graustufen, mehr Kontrast – besser lesbar, kleinere Datei)" checked={optimieren}
                     onChange={(e) => setOptimieren(e.target.checked)} />
         </div>
         {busy && <span className="portal-scan__busy"><BusyIndicator active size="S" /> Seiten werden aufbereitet …</span>}
         {fehler && <span className="portal-scan__fehler"><Icon name="error" /> {fehler}</span>}
       </div>
+      )}
     </Dialog>
   );
 }

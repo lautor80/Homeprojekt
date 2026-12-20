@@ -1,7 +1,7 @@
 /* Scannen mit der Kamera (ScanDialog.tsx) */
 .portal-scan__inhalt { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.25rem 0; }
 .portal-scan__knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.portal-scan__seiten { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.75rem; }
+.portal-scan__seiten { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.75rem; }
 .portal-scan__seite { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .portal-scan__bildrahmen { aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; overflow: hidden;
   border: 1px solid var(--sapList_BorderColor); border-radius: 0.5rem; background: var(--sapBackgroundColor, #f5f6f7); }
@@ -13,3 +13,12 @@
 .portal-scan__wahl { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .portal-scan__busy, .portal-scan__fehler { display: flex; align-items: center; gap: 0.5rem; }
 .portal-scan__fehler { color: var(--sapNegativeTextColor, #aa0808); }
+.portal-scan__stand { min-height: 1em; }
+.portal-scan__editor { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
+.portal-scan__editorbild { position: relative; display: inline-block; max-width: 100%; touch-action: none; user-select: none; align-self: center; }
+.portal-scan__editorbild img { display: block; max-width: 100%; max-height: 62vh; }
+.portal-scan__editorbild svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.portal-scan__editorbild polygon { fill: rgba(0, 112, 242, 0.08); stroke: var(--sapButton_Emphasized_Background, #0070f2); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.portal-scan__griff { position: absolute; width: 2rem; height: 2rem; margin: -1rem 0 0 -1rem; border-radius: 50%; cursor: grab; touch-action: none;
+  background: rgba(255, 255, 255, 0.6); border: 3px solid var(--sapButton_Emphasized_Background, #0070f2); box-sizing: border-box; }
+.portal-scan__griff:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0070f2); outline-offset: 2px; }
