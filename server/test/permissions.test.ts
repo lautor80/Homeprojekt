@@ -56,6 +56,11 @@ test('Katalog: jede Berechtigung genau einmal, mit Bereich/App, Voraussetzungen 
   assert.deepEqual(halle.permissions.find((p) => p.id === 'tco.halle:versand')!.requires, ['tco.halle:display']);
   const preise = tco.areas.find((a) => a.name === 'Tennishalle')!.apps.find((a) => a.name === 'Hallenpreise')!;
   assert.deepEqual(preise.permissions[0].requires, ['tco.halle:display']);
+  // Selbstbedienung (Mein Bereich) setzt kein Verwaltungsrecht voraus – sonst meldet die Rollenprüfung
+  // bei Mitglied/Hallennutzer „Voraussetzung fehlt“ (20.12.2026: Meine Gutscheine ↔ Gutscheine ansehen)
+  const bereich = new Map(tco.areas.flatMap((a) => a.apps.flatMap((x) => x.permissions.map((p) => [p.id, a.name] as const))));
+  const mein = tco.areas.find((a) => a.name === 'Mein Bereich')!.apps.flatMap((x) => x.permissions);
+  for (const p of mein) for (const r of p.requires) assert.equal(bereich.get(r), 'Mein Bereich', `${p.id} setzt ${r} aus ${bereich.get(r)} voraus`);
 });
 
 test('Navigation: jede Berechtigung aus Menü/Routen/Kacheln steht im Katalog', () => {
