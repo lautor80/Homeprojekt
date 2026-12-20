@@ -15,7 +15,8 @@ import { KF_VORGABE, kfKonto, kfSichern, kontoPruefen, type KfSchluessel } from 
  * Kontenfindung (Einstellungen → Kontenfindung): welcher Vorgang welches FI-Konto bebucht – als eine Pflegestelle (20.12.2026).
  * Jede Zeile liest und schreibt die Einstellung, in der ihr Konto steht (Verzehr, Gutscheine, Online-Zahlung …), ohne Kopie;
  * Konten ohne eigene Einstellung stehen in tco.fi_kontenfindung (kontenfindung-werte.ts). Lesen darf man eine Zeile mit einem
- * ihrer Leserechte, ändern mit einem ihrer Pflegerechte – wie im Fachkapitel. Listen (Bankkonten) und Konten am Produkt
+ * ihrer Leserechte, ändern mit einem ihrer Pflegerechte – wie im Fachkapitel. Leserechte sind Rechte der Verwaltung, nie die bloße
+ * Ansicht einer App (Gutscheine: Pflegerecht – „Gutscheine ansehen“ hatten auch Mitgliederrollen, 20.12.2026). Listen (Bankkonten) und Konten am Produkt
  * (Zehnerkarte, Pfand, Hallenprodukte) bleiben an ihrer Stelle; die Zeile zeigt sie und führt dorthin.
  */
 export interface KfZeile {
@@ -35,7 +36,7 @@ interface Eintrag {
 
 const R = {
   stamm: 'tco.stammdaten:edit', fiBuchen: 'tco.fi:buchen', soll: 'tco.soll:glaeubiger', chDisplay: 'tco.clubhaus:display', chEdit: 'tco.clubhaus:edit',
-  vzDisplay: 'tco.verzehr:display', vzAdmin: 'tco.verzehr:admin', schl: 'tco.schluessel:admin', gsDisplay: 'tco.gutschein:display', gsEdit: 'tco.gutschein:edit',
+  vzDisplay: 'tco.verzehr:display', vzAdmin: 'tco.verzehr:admin', schl: 'tco.schluessel:admin', gsEdit: 'tco.gutschein:edit',
   oz: 'tco.onlinezahlung:admin', ls: 'tco.halle:lastschrift',
 };
 
@@ -131,13 +132,13 @@ const EINTRAEGE: Eintrag[] = [
   // ---- Gutscheine und Veranstaltungen
   {
     id: 'GS_ERLOES', gruppe: 'Gutscheine und Veranstaltungen', vorgang: 'Gutscheine: Verkauf und Einlösung', wo: 'Gutscheine', ziel: 'gutscheine', pflicht: true,
-    lesen: [R.gsDisplay], pflegen: [R.gsEdit],
+    lesen: [R.gsEdit], pflegen: [R.gsEdit],
     wert: async (db) => (await gsLesen(db)).konto,
     sichern: async (tx, k) => gsSichern(tx, k as string),
   },
   {
     id: 'GS_ZEHNER', gruppe: 'Gutscheine und Veranstaltungen', vorgang: 'Zehnerkarte: Verkauf und Einlösung', wo: 'Produkte und Preise', ziel: 'produkte', pflicht: false,
-    hinweis: 'Steht am Produkt der Zehnerkarte.', lesen: [R.gsDisplay], pflegen: [],
+    hinweis: 'Steht am Produkt der Zehnerkarte.', lesen: [R.gsEdit], pflegen: [],
     wert: async (db) => (await gsLesen(db)).zehnerkarte.konto,
   },
   eigen('TEILNAHME', {

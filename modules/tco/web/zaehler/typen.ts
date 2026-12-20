@@ -2,10 +2,11 @@
  * Zählerstände (TC Oberthal → Instandhaltung → Zählerstände): Typen der Schnittstelle /api/m/tco/zaehler…
  * Der Server (modules/tco/server/zaehler) liefert genau diese Formen; Datumswerte als 'YYYY-MM-DD', Perioden als 'YYYY-MM' bzw. 'YYYY'.
  */
+import type { StandArt } from '../../../../server/src/zaehlerstand';
+/** Art und Prüfung eines Stands gelten für alle Zähler-Apps (server/src/zaehlerstand.ts) */
+export type { Pruefung, StandArt } from '../../../../server/src/zaehlerstand';
 
 export type Medium = 'STROM' | 'GAS' | 'WASSER' | 'WAERME' | 'PV' | 'OEL' | 'SONSTIGES';
-/** ABLESUNG = abgelesen, SCHAETZUNG = geschätzt, AUSBAU = Endstand des alten Zählers, EINBAU = Anfangsstand des neuen Zählers (Zählerwechsel) */
-export type StandArt = 'ABLESUNG' | 'SCHAETZUNG' | 'AUSBAU' | 'EINBAU';
 
 export const MEDIEN: { key: Medium; text: string; einheit: string }[] = [
   { key: 'STROM', text: 'Strom', einheit: 'kWh' },
@@ -102,17 +103,6 @@ export interface ZaehlerDetail {
   /** neueste zuerst */
   staende: Zaehlerstand[];
   kennzahlen: Kennzahlen;
-}
-
-/** POST /zaehler/:id/staende/pruefen und Antwort-Teil von POST /zaehler/:id/staende */
-export interface Pruefung {
-  /** verhindert das Speichern (z. B. Stand kleiner als der vorige, Datum in der Zukunft) */
-  fehler: string | null;
-  /** Speichern erst mit bestaetigt: true (z. B. Verbrauch dreimal so hoch wie üblich) */
-  warnung: string | null;
-  verbrauch: number | null;
-  tagesverbrauch: number | null;
-  vorher: { datum: string; stand: number } | null;
 }
 
 /** Body von POST /zaehler/:id/staende und PUT /zaehler/staende/:sid */

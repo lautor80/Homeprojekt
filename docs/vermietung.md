@@ -265,3 +265,42 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 4. **Anlage V / Steuer**: Einnahmen-/Werbungskostenübersicht je Jahr (Kaltmiete, umgelegte Nebenkosten, Abschreibung, Zinsen).
 5. ~~Mehrere Häuser~~ – umgesetzt 20.12.2026 (vermietet oder selbst bewohnt). Offen: Rechte je Haus, Versorgungsverträge für Gas/Wasser/Internet.
 6. Abgeschaltete Funktionen über den Funktionsschalter (z. B. „Monat buchen“).
+
+## Zählerstände erfassen wie beim TC Oberthal
+
+Stand 20.12.2026 (Torsten: „Übernimm die Zählerfunktionalitäten aus dem TCO-Instandhaltungskapitel“). Die Vermietung nutzt
+denselben Baustein wie *TC Oberthal → Instandhaltung → Zählerstände* – Dialog, Handy-Seite, QR-Code und Prüfregeln gibt es nur
+einmal im Kern (Wiederverwendung statt Kopie):
+
+| Teil | Datei |
+| --- | --- |
+| Prüfregeln (Verbrauch, Überlauf, Ø je Tag, Plausibilität) | `server/src/zaehlerstand.ts` |
+| Eingabe, Foto lesen, Warnung durchsetzen (409) | `server/src/lib/zaehlerstand.ts` |
+| Dialog, Handy-Rundgang, QR-Dialog | `web/src/components/zaehler/StandErfassung.tsx` |
+| Foto im Browser verkleinern | `web/src/foto.ts` |
+
+**Was neu ist** (Recht `miete.zaehler:edit`, Seite *Zähler*):
+- **Ablesung** öffnet den gemeinsamen Dialog *Zählerstand erfassen*: Datum (nicht in der Zukunft), Stand mit Komma,
+  **Art** *Ablesung* oder *Schätzung*, Notiz und **Foto vom Zählwerk** (Kamera am Handy, vor dem Hochladen verkleinert).
+- **Prüfung schon beim Tippen**: „Verbrauch seit … (Ø … je Tag)“. **Gesperrt** sind ein Stand kleiner als der vorige („Wurde der
+  Zähler getauscht? Dann einen neuen Zähler anlegen und den alten ausblenden.“), größer als der folgende, ein Datum in der
+  Zukunft und ein zweiter Stand am selben Tag (bisher wurde der alte still überschrieben). **Warnung** mit *Trotzdem sichern* bei
+  mehr als dreimal so hohem Verbrauch wie üblich (ab drei bisherigen Abschnitten) oder über 60 Tagen ohne Verbrauch.
+- Tabelle je Jahr: Schätzungen gelb markiert, neue Spalten **Erfasst von** und **Foto** (Kamera-Symbol öffnet das Foto), je Zeile
+  **Ändern** (Stift, gleicher Dialog, Foto ersetzen oder entfernen) und **Löschen** (mit Begründung im Änderungsprotokoll).
+- **QR-Code** im Kartenkopf (neben *Ablesung*): zum Ausdrucken und Aufkleben; er öffnet am Handy
+  `/miete/zaehler/erfassen?haus=<Haus>&zaehler=<Zähler>` – das Haus steckt im Code, auch bei mehreren Häusern.
+- **Am Handy erfassen** (Kopfzeile, am Handy im Menü „…“): Rundgang durch alle eingeblendeten Zähler des Hauses in der Reihenfolge
+  der Seite (Hauptzähler, dahinter seine Unterzähler). Nach *Zählerstand sichern* steht oben die Bestätigung mit
+  **Weiter: <nächster Zähler>**. Ausgeblendete Zähler fallen aus dem Rundgang.
+- Bewusst **nicht** übernommen (Vorschlag 20.12.): Ableseintervall/Fälligkeit (die Vermietung erinnert zum Jahreswechsel und vor
+  Vertragswechseln), Prognose/Kosten/Diagramme (stehen in den Versorgungsverträgen), Zählerwechsel *Ausbau/Einbau* (hier: neuer
+  Zähler, alter ausblenden; die Tabelle erlaubt ohnehin nur einen Stand je Tag), Überlauf (keine Stellenzahl hinterlegt).
+  Als nächster Schritt angeboten: **Ablesebogen als PDF** für die Jahresablesung.
+- Datenbank: Migration `miete/011_ablesung_foto.sql` (Spalten `art`, `foto`, `foto_typ`, `erfasst_von`; Foto wird im
+  Änderungsprotokoll maskiert). Schnittstellen: `POST …/zaehler/:id/ablesungen/pruefen`, `POST …/zaehler/:id/ablesungen`,
+  `PUT …/ablesungen/:id`, `DELETE …/ablesungen/:id` (Begründung), `GET …/ablesungen/:id/foto`, `GET …/zaehler/:id/qr`
+  (braucht die Portal-Adresse unter Administration → Einstellungen). Alle prüfen, dass der Zähler zum gewählten Haus gehört.
+- Am Handy geprüft (360 px und iPhone 13): kein seitliches Überlaufen, Zahlentastatur mit Komma im Feld *Zählerstand*
+  (gilt auch für den TC Oberthal), Aktionen der Ablesetabelle bleiben rechts fest stehen.
+- Test: `server/test/miete_ablesungen.test.ts`.
