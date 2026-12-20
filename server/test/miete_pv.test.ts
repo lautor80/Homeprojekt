@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { preisAm, pvCsvLesen, pvZusammenfuehren } from '../../modules/miete/server/pv.js';
-import { jahresSummen, monatsReihe, monatsSummen, vorjahrVergleich, type PvTagW } from '../../modules/miete/web/pvAuswertung.js';
+import { eigenbedarf, mittel7, netzMonate, jahresSummen, monatsReihe, monatsSummen, vorjahrVergleich, type PvTagW } from '../../modules/miete/web/pvAuswertung.js';
 
 const KOPF = '\uFEFF"Definition: Netzimport = Netzstrom zu Haushalt + Netzstrom zu Speicher; CO₂\u2011Reduktion = Gesamte Solarstromerzeugung × 0,363"\n'
   + 'Datum,Eigenverbrauch (kWh),Verbrauch über Smart Plug (kWh),Netzimport (kWh),Netzstrom zu Haushalt (kWh),Solarstrom zu Haushalt (kWh),'
@@ -77,4 +77,20 @@ test('Auswertung: Jahre, Monate, Monatsreihe, Vorjahresvergleich nur über gemei
   // 03.01.2026 hat keinen Vorjahrestag → zählt nicht
   assert.deepEqual(vorjahrVergleich(tage, 2026), { bis: '2026-01-03', tage: 2, jahr: 6, vorjahr: 5 });
   assert.equal(vorjahrVergleich(tage, 2025), null);
+});
+
+test('Netzbezug: Eigenbedarf der Anlage = Erzeugung − selbst genutzt − Einspeisung, je Monat summiert', () => {
+  // Kopf wie im Export der Solarbank 3 (mit „Netzstrom zu Speicher“); Tag 22.04.2026 aus Torstens Datei
+  const kopf = 'Datum,Eigenverbrauch (kWh),Netzimport (kWh),Netzstrom zu Haushalt (kWh),Netzstrom zu Speicher (kWh),Genutzte Solarenergie (kWh),Gesamte Solarstromerzeugung (kWh),Solarstrom‑Einspeisung (kWh)\n';
+  const r = pvCsvLesen(kopf + '22/04/2026,9.53,2.09,2.05,0.04,7.44,9.56,0.06\n23/04/2026,9.00,1.49,1.49,0.00,7.51,8.53,0.05\n01/05/2026,12.62,3.59,3.59,0.00,9.03,9.71,0.07\n');
+  assert.equal(r.fehler, null);
+  assert.equal(r.tage[0].netz_speicher, 0.04);
+  const tage = r.tage.map((t) => ({ ...t, ersparnis: null })) as unknown as PvTagW[];
+  assert.ok(Math.abs(eigenbedarf(tage[0]) - 2.06) < 1e-9);
+  const m = netzMonate(tage, 2026);
+  assert.equal(m[0], null);
+  assert.ok(Math.abs(m[3]!.netz - 3.58) < 1e-9 && Math.abs(m[3]!.eigenbedarf - 3.03) < 1e-9 && Math.abs(m[3]!.netzSpeicher - 0.04) < 1e-9 && m[3]!.tage === 2);
+  assert.ok(Math.abs(m[4]!.einspeisung - 0.07) < 1e-9);
+  assert.ok(Math.abs(jahresSummen(tage)[0].eigenbedarf - 3.64) < 1e-9);
+  assert.deepEqual(mittel7([7, 7, 7, 7, 0, 0, 0, 0]).map((v) => Math.round(v * 100) / 100), [7, 5.6, 4.67, 4, 3, 2.33, 1.4, 0]);
 });

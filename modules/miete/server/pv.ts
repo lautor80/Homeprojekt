@@ -7,7 +7,7 @@ import { zahlLesen } from '../../../server/src/zahlen.js';
  * Mehrere Dateien dürfen sich überschneiden – je Tag zählt die zuletzt gelesene Datei, Abweichungen werden gemeldet.
  */
 export const PV_FELDER = ['erzeugung', 'genutzt', 'eigenverbrauch', 'netzimport', 'einspeisung', 'smartplug', 'solar_haushalt', 'solar_speicher',
-  'speicher_laden', 'speicher_entladen', 'pv1', 'pv2', 'pv3', 'pv4', 'co2'] as const;
+  'speicher_laden', 'speicher_entladen', 'netz_speicher', 'pv1', 'pv2', 'pv3', 'pv4', 'co2'] as const;
 export type PvFeld = (typeof PV_FELDER)[number];
 export type PvTag = { datum: string } & Record<PvFeld, number | null>;
 
@@ -23,6 +23,7 @@ const SPALTEN: [RegExp, PvFeld][] = [
   [/^solarstrom zu speicher/, 'solar_speicher'],
   [/^speicherladung/, 'speicher_laden'],
   [/^speicherentladung/, 'speicher_entladen'],
+  [/^netzstrom zu speicher/, 'netz_speicher'],
   [/pv1-erzeugung/, 'pv1'], [/pv2-erzeugung/, 'pv2'], [/pv3-erzeugung/, 'pv3'], [/pv4-erzeugung/, 'pv4'],
   [/^co2-reduktion|^co₂-reduktion/, 'co2'],
 ];
