@@ -63,7 +63,7 @@ Im Kopf stehen **Anschrift** (bei einem Einmalkunden mit Verein/Firma als erste 
 | **Betrag** | Rechnungsbetrag, darunter „offen …“, „überzahlt …“ oder „vollständig gezahlt“ | – |
 | **Erstellt**, **Gedruckt**, **Versendet** | Datum des jeweiligen Schritts | – |
 | **Paperless** | Dokumentnummer in Paperless | Nummer: PDF öffnen; bei mehreren Fassungen erst die Liste der Fassungen |
-| **Status** | In Bearbeitung, Gedruckt, Versendet, Bezahlt, Teilbezahlt oder Forderung ausgefallen; dahinter rot die Mahnstufe, wenn gemahnt wurde, und blau **Vorkasse · SumUp** bzw. **online · PayPal**, wenn online bezahlt wurde (Mauszeiger: Tag und Referenz; orange = Klärungsfall in *Online-Zahlung*) | – |
+| **Status** | In Bearbeitung, Gedruckt, Versendet, Bezahlt, Teilbezahlt, Forderung ausgefallen oder **Zusammengefasst in …**; bei einer Rechnung, die andere aufgenommen hat, steht darunter „enthält …“; dahinter rot die Mahnstufe, wenn gemahnt wurde, und blau **Vorkasse · SumUp** bzw. **online · PayPal**, wenn online bezahlt wurde (Mauszeiger: Tag und Referenz; orange = Klärungsfall in *Online-Zahlung*) | – |
 | **Aktionen** | Symbole, Beschreibung beim Darüberfahren | siehe unten |
 
 Über der Tabelle: **Anlegen** legt eine leere Rechnung an, **Alle offenen per E-Mail** schickt alle noch nicht bezahlten Rechnungen der Person in einer E-Mail.
@@ -80,6 +80,10 @@ Die **Aktionen** einer Rechnung:
 | **Als versendet markieren** | für Rechnungen, die du auf anderem Weg übergeben hast |
 | **Gezahlt** | schließt die Rechnung als vollständig bezahlt ab, z. B. bei Barzahlung. Sind laut FI-Belegen noch Beträge offen, sagt der Dialog das |
 | **Wieder eröffnen** | macht eine versendete Rechnung wieder änderbar – nur mit Begründung, die als Notiz am Paperless-Dokument landet |
+| **Rechnungen zusammenfassen …** | fasst Rechnungen einer Familie in eine zusammen, z. B. die der Kinder in die der Eltern (siehe unten) |
+| **… wieder herauslösen** bzw. **Zusammenfassung zurücknehmen** | holt eine zusammengefasste Rechnung wieder heraus, solange die aufnehmende noch nicht versendet ist |
+
+**Hinweis Familie:** Hat die Person laut Mitgliederstamm einen abweichenden Zahler (Hauptzahler) oder gibt es in der Familie offene Rechnungen, steht oben ein blauer Hinweis mit **Rechnungen zusammenfassen …**.
 
 ### Positionen
 
@@ -116,7 +120,7 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 | **Termin** | Wochentag, Datum, Uhrzeit, darunter der Buchungstext | – |
 | **Dauer** | Minuten | – |
 | **Betrag** | erwarteter Preis; rot darunter ein Preisfehler | – |
-| **Zuordnen zu** | Auswahl **Rechnung wählen …** mit allen änderbaren Rechnungen und **+ Neue Rechnung anlegen**. Vor dem Termin steht dort „erst nach dem Termin“, bei offener Vorkasse „kommt per Vorkasse … Frist …“ | Auswahl |
+| **Zuordnen zu** | Auswahl **Rechnung wählen …** mit allen änderbaren Rechnungen und **+ Neue Rechnung anlegen**; hat die Person einen Hauptzahler, zusätzlich **Rechnung an <Zahler>: …** und **+ Neue Rechnung an <Zahler> (Hauptzahler)**. Vor dem Termin steht dort „erst nach dem Termin“, bei offener Vorkasse „kommt per Vorkasse … Frist …“ | Auswahl |
 | **Aktionen** | **Zahlungseingang bestätigen** (nur bei offener Vorkasse), **Abo als Einzelbuchungen abrechnen**, **Wieder als Abo-Serie abrechnen**, **Buchung irrelevant setzen** | Symbole |
 
 Über der Tabelle ordnet **Vergangene zu …** bzw. **Vergangene auf neue Rechnung** alle schon gespielten Buchungen auf einmal zu.
@@ -153,10 +157,35 @@ Ordnet die Buchungen aller Personen in einem Schritt zu.
 
 1. Klicke auf **Automatisch zuordnen**. Oben stehen **Ausgewählt**, **Summe**, **Rechnungen** (neu und ergänzt) und **Preisfehler**.
 2. Wähle **Bis heute** oder **Inkl. Zukunft** und filtere nach **Alle**, **Einzel**, **Abo** oder **Fehler**; mit **Kunde suchen** findest du eine Person.
-3. **Vorschlag** wählt alle schon gespielten Buchungen ohne Preisfehler, **Alle** und **Keine** setzen bzw. entfernen alle Haken. Je Person kannst du aufklappen und einzelne Buchungen ab- oder anwählen und das Ziel ändern (bestehende Rechnung oder **Neue Rechnung**).
+3. **Vorschlag** wählt alle schon gespielten Buchungen ohne Preisfehler, **Alle** und **Keine** setzen bzw. entfernen alle Haken. Je Person kannst du aufklappen und einzelne Buchungen ab- oder anwählen und das Ziel ändern (bestehende Rechnung oder **Neue Rechnung**). Hat die Person einen Hauptzahler, ist seine offene Rechnung vorgeschlagen („an <Zahler>: …“), sonst **Neue Rechnung an <Zahler> (Hauptzahler)**. Mehrere Kinder desselben Zahlers kommen dabei auf eine Rechnung. Der Job „Hallenbuchungen automatisch zuordnen“ macht es genauso.
 4. Klicke auf **Zuordnen und buchen**.
 
 Buchungen von heute sind mit „Heute – noch nicht gespielt“ markiert.
+
+## Rechnungen zusammenfassen
+
+Zahlen Eltern für ihre Kinder oder Geschwister gemeinsam, fasst du deren Rechnungen in **eine** Rechnung zusammen. Auf ihr steht dann bei jeder Position, für wen sie ist: „für Adriano Lermen – So 20.12.2026, 11:00 - 12:00 Uhr“.
+
+1. Person öffnen und bei einer ihrer Rechnungen in **Aktionen** **Rechnungen zusammenfassen …** wählen (oder im blauen Familien-Hinweis oben).
+2. Unter **Zusammenfassen in (Rechnung an)** die Rechnung wählen, die alles aufnimmt. Vorgeschlagen ist die Rechnung des Hauptzahlers, sonst die gewählte Rechnung.
+3. Unter **Diese Rechnungen kommen dazu** die Rechnungen anhaken. Zuerst stehen die der Familie; andere findest du über die Suche oder **Alle offenen Rechnungen zeigen**.
+4. Der Dialog zeigt das Ergebnis (Rechnung, Betrag, Empfänger). **Zusammenfassen** führt es aus.
+
+```ablauf
+Kassenwart: Rechnungen der Familie zusammenfassen
+Kassenwart: Zusammengefasste Rechnung drucken und versenden
+Zahler: Eine Rechnung überweisen
+```
+
+Was mit den Rechnungen passiert:
+
+| Rechnung | Ergebnis |
+| --- | --- |
+| **In Bearbeitung** | Positionen wandern auf die aufnehmende Rechnung. Die abgebende behält ihre Nummer mit 0 € und dem Status **Zusammengefasst in …** – so entsteht keine Lücke im Nummernkreis. |
+| **Gedruckt** (noch nicht versendet) | wie oben; das Dokument in Paperless bekommt die Notiz „Ungültig: … zusammengefasst in …“. Die aufnehmende Rechnung danach neu drucken. |
+| **Versendet, bezahlt, teilbezahlt, in der FI gebucht, im Lastschriftlauf, online bezahlt** | bleibt, wie sie ist – im Dialog grau mit Grund. Muss eine versendete Rechnung trotzdem hinein, zuerst **Wieder eröffnen**. |
+
+Gutscheine und Zehnerkarten der abgebenden Person werden auf ihrer Rechnung zurückgenommen und bleiben ihr Guthaben; auf der aufnehmenden Rechnung gilt das Guthaben des Zahlers. Eine Überweisung mit der alten Rechnungsnummer schlägt der Bankimport für die aufnehmende Rechnung vor.
 
 ## Rechnung ohne Buchung
 
@@ -330,6 +359,24 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*); nur bei versendeten Rechnungen oder bei Rechnungen, die durch Guthaben auf 0 € kamen.
 - **Danach:** Die Rechnung ist wieder **In Bearbeitung** und änderbar. Die Begründung steht als Notiz am Paperless-Dokument. Nach der Korrektur neu drucken und versenden.
 
+### Rechnungen zusammenfassen
+
+- **So geht es:** In **Aktionen** **Rechnungen zusammenfassen …**, Zielrechnung wählen, die Rechnungen anhaken, die dazukommen, **Zusammenfassen**.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*); nur Rechnungen, die noch nicht versendet sind und zu denen kein Geld geflossen ist.
+- **Danach:** Die aufnehmende Rechnung enthält alle Positionen mit „für <Name> – …“ und hat den neuen Betrag; die Person der aufnehmenden Rechnung wird geöffnet. Die abgebenden stehen mit 0 € auf **Zusammengefasst in …** (im Statusfilter **7 – Zusammengefasst**), lassen sich nicht drucken, versenden oder bezahlen und erscheinen in „Platz buchen → Meine Rechnungen“ nicht mehr. Gedruckte bekommen eine Paperless-Notiz.
+
+### Zusammenfassung zurücknehmen
+
+- **So geht es:** Bei der aufnehmenden Rechnung in **Aktionen** **<Nummer> wieder herauslösen** (oder bei der zusammengefassten Rechnung **Zusammenfassung zurücknehmen**) und bestätigen.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*); nur solange die aufnehmende Rechnung nicht versendet ist und kein Geld geflossen ist.
+- **Danach:** Die Positionen stehen wieder auf der ursprünglichen Rechnung (Status In Bearbeitung bzw. Gedruckt), beide Beträge sind neu gerechnet. Gedruckte Rechnungen neu drucken.
+
+### Rechnung an den Hauptzahler
+
+- **So geht es:** Unter **Offene Buchungen** in **Zuordnen zu** **Rechnung an <Zahler>: …** oder **+ Neue Rechnung an <Zahler> (Hauptzahler)** wählen. Der Hauptzahler ist der abweichende Zahler im Mitgliederstamm.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*).
+- **Danach:** Die Buchung steht mit „für <Name> – …“ auf der Rechnung des Zahlers; die Person selbst bekommt keine Rechnung.
+
 ### Buchungen importieren und abgleichen
 
 - **So geht es:** Das Symbol mit den zwei Pfeilen gleicht mit dem Buchungssystem ab. Fehlen Buchungen, erscheinen **Importieren** (Dialog **Importieren: EP3-Buchungen (n8n)**: Standard 18 Monate oder **Ab Datum nachladen**) und **CSV-Datei** (Datei aus einem Export hochladen).
@@ -359,6 +406,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - Abgerechnet wird erst nach dem Spieltermin. Ausnahme: Vorkasse aus „Platz buchen“ – dort entsteht die Rechnung schon mit der Online-Zahlung.
 - Den Preis findet das Portal je Buchungsminute aus den Hallenpreisen; über mehrere Preisklassen wird anteilig gerechnet.
 - Eine Rechnung, die durch Guthaben auf 0 € kommt, gilt mit dem Versand als bezahlt.
+- Damit Familien gar nicht erst getrennte Rechnungen bekommen, pflege den abweichenden Zahler im Mitgliederstamm. Achtung: Über ihn läuft auch der Mitgliedsbeitrag (Lastschrift).
 - Jeder Druck legt eine neue Fassung desselben Paperless-Dokuments an; per E-Mail und WhatsApp geht immer die neueste.
 - Mahnungen zu offenen Rechnungen erstellst du im [Mahnwesen](kapitel:tco-mahnwesen).
 
@@ -370,4 +418,5 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Bei der Person steht ein Preisfehler. | Für Zeitraum, Wochentag oder Uhrzeit gibt es keinen Hallenpreis. Preis unter **Hallenpreise** ergänzen. |
 | **Per E-Mail senden** ist grau. | Für die Person ist keine E-Mail-Adresse gepflegt. |
 | Positionen lassen sich nicht ändern. | Die Rechnung ist versendet oder bezahlt. Mit **Wieder eröffnen** wird eine versendete Rechnung änderbar. |
+| **Rechnungen zusammenfassen** bietet eine Rechnung nur grau an. | Sie ist versendet, (teil)bezahlt, in der FI gebucht, steht im Lastschriftlauf oder wurde online bezahlt – der Grund steht dahinter. |
 | Eine Rechnung fehlt in **Neuer Lauf**. | Sie ist noch nicht gedruckt, die Person hat kein aktives Mandat oder der angekündigte Einzug liegt nach der Fälligkeit. Der Grund steht in der Tabelle der ausgeschlossenen Rechnungen. |

@@ -196,7 +196,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
   // ---- Vorbelegung Gegenkonto
   const jahr = Number(bis.slice(0, 4));
   const gk = new Set((await kontenLesen(db, jahr)).filter((k) => k.aktiv && k.konto !== konto).map((k) => k.konto));
-  const rgnrDa = new Map((await db`select rgnr_txt, status, betrag::float8 as betrag, doknr from tco.rgkopf`).map((r) => [r.rgnr_txt as string, r]));
+  const rgnrDa = new Map((await db`select rgnr_txt, status, betrag::float8 as betrag, doknr, zusammengefasst_in from tco.rgkopf`).map((r) => [r.rgnr_txt as string, r]));
   const offeneRg = (await offeneRechnungen(db) as unknown as { rgnr_txt: string; kunde: string; offen: number }[]).filter((r) => r.offen > 0);
   const rgVergeben = new Set<string>();
   /** erkannte Hallenrechnung je Umsatz (auch bereits abgeschlossene) – ihr PDF wird als Beleg vorgeschlagen */
@@ -310,10 +310,13 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
     if (x.betrag > 0) {
       const m = [...nz.matchAll(/(?<!\d)(20\d{2})\D{0,4}(\d{3})(?!\d)/g)].map((y) => `${y[1]}_${y[2]}`).find((n) => rgnrDa.has(n));
       if (m) {
-        const rg = rgnrDa.get(m)!;
-        const offen = rg.status !== '4' && rg.status !== '6';
-        await rgVorschlag(x, m, `Regel: Hallenrechnung ${m} im Text${offen ? '' : ' (bereits abgeschlossen)'}`, offen, 'RECHNUNG_TEXT');
-        if (offen) rgVergeben.add(m);
+        // zusammengefasste Rechnung (Status 7): gezahlt wird auf die Rechnung, die sie aufgenommen hat
+        const zs = rgnrDa.get(m)!.status === '7' && rgnrDa.has(rgnrDa.get(m)!.zusammengefasst_in) ? rgnrDa.get(m)!.zusammengefasst_in as string : null;
+        const nr = zs ?? m;
+        const rg = rgnrDa.get(nr)!;
+        const offen = !['4', '6', '7'].includes(rg.status);
+        await rgVorschlag(x, nr, `Regel: Hallenrechnung ${m} im Text${zs ? ` (zusammengefasst in ${zs})` : ''}${offen ? '' : ' (bereits abgeschlossen)'}`, offen, 'RECHNUNG_TEXT');
+        if (offen) rgVergeben.add(nr);
         rgZuUmsatz.set(x, m);
         continue;
       }

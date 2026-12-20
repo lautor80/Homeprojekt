@@ -28,7 +28,7 @@ import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import {
-  H, PROBLEM_ICON, RG_STATE, RG_STATUS, TCO, VORKASSE_PERSON, dat, dateiLesen, eur, wtag, zeit,
+  H, PROBLEM_ICON, RG_STATE, RG_STATUS, TCO, VORKASSE_PERSON, dat, dateiLesen, eur, rgErledigt, wtag, zeit,
   type Buchung, type BuchungVorkasse, type OnlineZahlweg, type PaperlessInfo, type Person, type PersonDetail, type Position, type Rechnung,
   bidText,
 } from './util';
@@ -36,6 +36,7 @@ import { AutoDialog } from './AutoZuordnung';
 import { SammelDialog } from './SammelRechnung';
 import { WinterKontrolleDialog } from './WinterKontrolle';
 import { SammelVersandDialog } from './SammelVersand';
+import { ZusammenfassenDialog } from './ZusammenfassenDialog';
 import './halle.css';
 import { AnschriftDialog, istPortalKunde, MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -60,10 +61,11 @@ const RG_SYMBOL: Record<string, { icon: string; klasse: string }> = {
   '5': { icon: 'money-bills', klasse: 'teil' },
   '4': { icon: 'paid-leave', klasse: 'bezahlt' },
   '6': { icon: 'decline', klasse: 'ausgefallen' },
+  '7': { icon: 'combine', klasse: 'bezahlt' },  // in eine andere Rechnung zusammengefasst
 };
 
 /** Farbe der Führungslinie je Statusgruppe der Personenliste (erste Ziffer der Gruppe, wie RG_SYMBOL) */
-const GRUPPE_KLASSE: Record<string, string> = { '0': 'ohne', '1': 'offen', '2': 'offen', '3': 'versendet', '4': 'bezahlt', '5': 'teil', '6': 'ausgefallen' };
+const GRUPPE_KLASSE: Record<string, string> = { '0': 'ohne', '1': 'offen', '2': 'offen', '3': 'versendet', '4': 'bezahlt', '5': 'teil', '6': 'ausgefallen', '7': 'bezahlt' };
 const ZU_SCHLUESSEL = 'tco.halle.gruppenZu';
 
 export function Hallenabrechnung() {
@@ -116,6 +118,8 @@ export function Hallenabrechnung() {
   const [auto, setAuto] = useState(false);
   const [sammel, setSammel] = useState(false);
   const [sammelVersand, setSammelVersand] = useState(false);
+  /** Dialog „Rechnungen zusammenfassen“: Ausgangsrechnung */
+  const [zusammen, setZusammen] = useState<string | null>(null);
   const [winter, setWinter] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [protokoll, setProtokoll] = useState<Protokoll | null>(null);
@@ -374,7 +378,7 @@ export function Hallenabrechnung() {
                               </span>
                               <span className="portal-hp__betrag">
                                 {r.status === '5' ? <>{eur(r.offen)} <span className="portal-muted">von {eur(r.betrag)}</span></>
-                                  : ['4', '6'].includes(r.status) ? eur(r.betrag) : eur(r.offen)}
+                                  : rgErledigt(r.status) ? eur(r.betrag) : eur(r.offen)}
                               </span>
                             </div>
                           );
@@ -408,6 +412,7 @@ export function Hallenabrechnung() {
               onSchliessen={() => { setKunde(null); setRgnr(null); }}
               onPdf={(nr) => setPdf(nr)} onPosition={() => setPosDlg(true)} onMail={(nrs) => setMail(nrs)} onWa={(nrs) => setWa(nrs)}
               onMailtext={(nr) => setMailtext(nr)} onZahlungen={setZahlungen} onVersionen={setVersionen} onConfirm={setConfirm}
+              onZusammenfassen={setZusammen}
             />
           ) : null}
         />
@@ -435,6 +440,8 @@ export function Hallenabrechnung() {
       <AutoDialog open={auto} onClose={() => setAuto(false)} onDone={(t) => { setAuto(false); toast(t, 6000); neuLaden(); }} />
       <SammelDialog open={sammel} onClose={() => setSammel(false)} onDone={(t) => { setSammel(false); toast(t, 6000); neuLaden(); }} />
       <WinterKontrolleDialog open={winter} onClose={() => setWinter(false)} onAbrechnen={edit && an('tco.halle.sammelrechnung') ? () => { setWinter(false); setSammel(true); } : undefined} />
+      <ZusammenfassenDialog rgnr={zusammen} onClose={() => setZusammen(null)}
+                            onDone={(t, ziel, kunde, w) => { setZusammen(null); toast(t, 6000); if (w.length) setError(w.join(' · ')); setKunde(kunde); setRgnr(ziel); neuLaden(); }} />
       <SammelVersandDialog open={sammelVersand} onClose={() => setSammelVersand(false)} onDone={(t) => { setSammelVersand(false); toast(t, 6000); neuLaden(); }} />
       <ConfirmDialog open={!!confirm} title={confirm?.titel ?? ''} text={confirm?.text ?? ''} askReason={confirm?.grund}
                      danger={confirm?.danger} confirmText={confirm?.ok}
@@ -453,12 +460,15 @@ function PersonPanel(props: {
   tun: (fn: () => Promise<{ text?: string; warnungen?: string[] } | void>) => Promise<void>;
   onSchliessen: () => void; onPdf: (nr: string) => void; onPosition: () => void; onMail: (nrs: string[]) => void; onWa: (nrs: string[]) => void;
   onMailtext: (nr: string) => void; onZahlungen: (r: Rechnung) => void; onVersionen: (i: PaperlessInfo) => void; onConfirm: (c: Confirm) => void;
+  /** Dialog „Rechnungen zusammenfassen“ zu dieser Ausgangsrechnung öffnen */
+  onZusammenfassen: (rgnr: string) => void;
 }) {
   const { d, rgnr, setRgnr, rechnung, edit, versand, tun } = props;
   /** Funktionsschalter (#232, F1): der Versand per WhatsApp lässt sich abschalten */
   const waAn = useFunktion()('tco.halle.whatsapp');
   const k = d.kontakt;
   const aenderbar = d.rechnungen.filter((r) => r.aenderbar);
+  const hz = d.hauptzahler ?? null;
   // offene Vorkasse: Die Rechnung entsteht mit der Online-Zahlung, nicht hier
   const vergangene = d.buchungen.filter((b) => b.vergangen && b.vorkasse?.status !== 'OFFEN');
   const ozAdmin = useCan()('tco.onlinezahlung:admin');
@@ -490,14 +500,24 @@ function PersonPanel(props: {
   });
 
   const rgMenu = (r: Rechnung) => [
-    { text: 'Druckvoransicht', icon: 'show', onClick: () => props.onPdf(r.rgnr_txt) },
-    { text: 'Drucken und in Paperless ablegen', icon: 'print', hidden: !versand, onClick: () => tun(post(`${rgUrl(r.rgnr_txt)}/drucken`)) },
-    { text: `Per E-Mail senden${d.kanal === 'E' ? ' (bevorzugt)' : ''}`, icon: 'email', hidden: !versand, disabled: !k?.email, onClick: () => props.onMail([r.rgnr_txt]) },
-    { text: `Per WhatsApp senden${d.kanal === 'W' ? ' (bevorzugt)' : ''}`, icon: 'discussion', hidden: !versand || !waAn, disabled: !k?.mobil, onClick: () => props.onWa([r.rgnr_txt]) },
-    { text: 'E-Mail-Text anzeigen', icon: 'document-text', onClick: () => props.onMailtext(r.rgnr_txt) },
-    { text: 'Als versendet markieren', icon: 'paper-plane', hidden: !edit, disabled: ['3', '4', '6'].includes(r.status), onClick: () => tun(post(`${rgUrl(r.rgnr_txt)}/status`, { aktion: 'versendet' })) },
+    { text: 'Druckvoransicht', icon: 'show', hidden: r.status === '7', onClick: () => props.onPdf(r.rgnr_txt) },
+    { text: 'Drucken und in Paperless ablegen', icon: 'print', hidden: !versand || r.status === '7', onClick: () => tun(post(`${rgUrl(r.rgnr_txt)}/drucken`)) },
+    { text: `Per E-Mail senden${d.kanal === 'E' ? ' (bevorzugt)' : ''}`, icon: 'email', hidden: !versand || r.status === '7', disabled: !k?.email, onClick: () => props.onMail([r.rgnr_txt]) },
+    { text: `Per WhatsApp senden${d.kanal === 'W' ? ' (bevorzugt)' : ''}`, icon: 'discussion', hidden: !versand || !waAn || r.status === '7', disabled: !k?.mobil, onClick: () => props.onWa([r.rgnr_txt]) },
+    { text: 'E-Mail-Text anzeigen', icon: 'document-text', hidden: r.status === '7', onClick: () => props.onMailtext(r.rgnr_txt) },
+    // Familie: Rechnungen in eine fassen (Ausgangsrechnung gibt ab oder nimmt auf)
+    { text: 'Rechnungen zusammenfassen …', icon: 'combine', hidden: !edit || !r.aenderbar, onClick: () => props.onZusammenfassen(r.rgnr_txt) },
+    ...(r.status === '7' ? [r.rgnr_txt] : (r.aufgenommen ?? []).map((q) => q.rgnr)).map((q) => ({
+      text: r.status === '7' ? 'Zusammenfassung zurücknehmen' : `${q} wieder herauslösen`, icon: 'undo', hidden: !edit,
+      onClick: () => props.onConfirm({
+        titel: `Zusammenfassung zurücknehmen`, ok: 'Zurücknehmen',
+        text: `Die Positionen von ${q} gehen aus ${r.status === '7' ? r.zusammengefasst_in : r.rgnr_txt} zurück auf ${q}. Gedruckte Rechnungen bitte danach neu drucken.`,
+        run: async () => { const x = await api.post<{ text: string; warnungen?: string[] }>(`${rgUrl(q)}/zuruecknehmen`); toast(x.text, 6000); },
+      }),
+    })),
+    { text: 'Als versendet markieren', icon: 'paper-plane', hidden: !edit || r.status === '7', disabled: ['3', '4', '6'].includes(r.status), onClick: () => tun(post(`${rgUrl(r.rgnr_txt)}/status`, { aktion: 'versendet' })) },
     {
-      text: 'Gezahlt', icon: 'paid-leave', hidden: !edit, disabled: ['4', '6'].includes(r.status),
+      text: 'Gezahlt', icon: 'paid-leave', hidden: !edit || r.status === '7', disabled: ['4', '6'].includes(r.status),
       onClick: () => props.onConfirm({
         titel: 'Rechnung als gezahlt abschließen', ok: 'Gezahlt',
         text: `Rechnung ${r.rgnr_txt} über ${eur(r.betrag)} als vollständig bezahlt abschließen?${r.offen > 0 && r.gezahlt > 0 ? ` Laut FI-Belegen sind noch ${eur(r.offen)} offen.` : ''}`,
@@ -555,8 +575,13 @@ function PersonPanel(props: {
       Cell: ({ row }: Cell) => (
         <span>
           <ObjectStatus state={RG_STATE[row.original.status]}>
-            {RG_STATUS[row.original.status]}{row.original.wiedereroeffnet ? ' (wieder eröffnet)' : ''}
+            {RG_STATUS[row.original.status]}{row.original.status === '7' && row.original.zusammengefasst_in ? ` in ${row.original.zusammengefasst_in}` : ''}{row.original.wiedereroeffnet ? ' (wieder eröffnet)' : ''}
           </ObjectStatus>
+          {(row.original.aufgenommen ?? []).length > 0 && (
+            <Text className="portal-small" style={{ display: 'block', color: 'var(--sapContent_LabelColor)' }}>
+              enthält {(row.original.aufgenommen as { rgnr: string; name: string }[]).map((q) => `${q.rgnr} (${q.name})`).join(', ')}
+            </Text>
+          )}
           {/* Mahnwesen: zuletzt zugestellte Stufe, solange die Rechnung offen ist */}
           {row.original.mahnstufe && row.original.offen > 0 && (
             <ObjectStatus state="Negative" title={`${row.original.mahnstufe} zugestellt am ${dat(row.original.gemahnt_am)} (App „Mahnwesen“)`} style={{ marginLeft: '0.5rem' }}>
@@ -692,7 +717,10 @@ function PersonPanel(props: {
           }}>
             <Option data-ziel="" selected>Rechnung wählen …</Option>
             {aenderbar.map((r) => <Option key={r.rgnr_txt} data-ziel={r.rgnr_txt}>{r.rgnr_txt} ({RG_STATUS[r.status]})</Option>)}
+            {/* Hauptzahler (abweichender Zahler laut Mitgliederstamm): Position mit „für <Name>“ auf dessen Rechnung */}
+            {hz?.rechnungen.map((r) => <Option key={r.rgnr} data-ziel={r.rgnr}>Rechnung an {hz.name}: {r.rgnr} ({RG_STATUS[r.status]})</Option>)}
             <Option data-ziel="NEU">+ Neue Rechnung anlegen</Option>
+            {hz && <Option data-ziel="ZAHLER">+ Neue Rechnung an {hz.name} (Hauptzahler)</Option>}
           </Select>
         );
       },
@@ -778,6 +806,14 @@ function PersonPanel(props: {
         {(d.probleme ?? []).map((x) => (
           <MessageStrip key={x.art} design={x.schwere} hideCloseButton style={{ marginTop: '0.75rem' }}>{x.text}</MessageStrip>
         ))}
+        {/* Familie: eigene Rechnung lässt sich in die des Hauptzahlers bzw. eines Familienmitglieds zusammenfassen */}
+        {edit && (d.abgebbar ?? []).length > 0 && (hz || (d.familie ?? []).length > 0) && (
+          <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
+            {hz ? `Laut Mitgliederstamm zahlt ${hz.name}${hz.rechnungen.length ? ` (offen: ${hz.rechnungen.map((r) => `${r.rgnr} · ${eur(r.betrag)}`).join(', ')})` : ''}.`
+              : `In der Familie gibt es offene Rechnungen: ${(d.familie ?? []).map((f) => `${f.rgnr} (${f.name}, ${eur(f.betrag)})`).join(', ')}.`}
+            {' '}<Link onClick={() => props.onZusammenfassen(d.abgebbar![0])}>Rechnungen zusammenfassen …</Link>
+          </MessageStrip>
+        )}
       </ObjectHeader>
 
       <AnschriftDialog kontakt={anschrift ? k : null} onClose={() => setAnschrift(false)}
@@ -786,9 +822,9 @@ function PersonPanel(props: {
       {/* Rechnungen */}
       <Section title="Rechnungen" count={d.rechnungen.length} flush
                actions={<>
-                 {versand && d.rechnungen.filter((r) => !['4', '6'].includes(r.status)).length > 1 && (
+                 {versand && d.rechnungen.filter((r) => !rgErledigt(r.status)).length > 1 && (
                    <Button icon="email" design="Transparent" disabled={!k?.email}
-                           onClick={() => props.onMail(d.rechnungen.filter((r) => !['4', '6'].includes(r.status)).map((r) => r.rgnr_txt))}>Alle offenen per E-Mail</Button>
+                           onClick={() => props.onMail(d.rechnungen.filter((r) => !rgErledigt(r.status)).map((r) => r.rgnr_txt))}>Alle offenen per E-Mail</Button>
                  )}
                  {edit && <Button icon="add" design="Transparent" onClick={() => tun(async () => {
                    const r = await api.post<{ rgnr_txt: string }>(`${H}/rechnungen`, { kunde: d.kunde });

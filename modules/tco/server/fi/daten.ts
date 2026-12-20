@@ -208,12 +208,12 @@ function sammelpositionen(z: Zeile[]): Zeile[] {
     .sort((a, b) => b.datum.localeCompare(a.datum) || (b.internenr ?? '').localeCompare(a.internenr ?? ''));
 }
 
-/** Offene Hallenrechnungen für die Zuordnung (Status ≠ 4/6) mit gezahltem Betrag */
+/** Offene Hallenrechnungen für die Zuordnung (Status ≠ 4/6/7) mit gezahltem Betrag */
 export async function offeneRechnungen(db: Db) {
   const rows = await db`
     select r.rgnr_txt, r.kunde, r.betrag::float8 as betrag, r.status,
            coalesce((select sum(t.betrag) from tco.rgtz t where t.rgnr_txt = r.rgnr_txt), 0)::float8 as gezahlt
-      from tco.rgkopf r where r.status not in ('4', '6') order by r.rgnr_txt desc`;
+      from tco.rgkopf r where r.status not in ('4', '6', '7') order by r.rgnr_txt desc`;
   return rows.map((r) => ({ ...r, offen: runden(Math.max(r.betrag - r.gezahlt, 0)) }));
 }
 

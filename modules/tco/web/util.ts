@@ -17,10 +17,12 @@ const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 export const wtag = (iso: string) => TAGE[new Date(`${iso}T12:00:00`).getDay()];
 
 export const RG_STATUS: Record<string, string> = {
-  '1': 'In Bearbeitung', '2': 'Gedruckt', '3': 'Versendet', '4': 'Bezahlt', '5': 'Teilbezahlt', '6': 'Forderung ausgefallen',
+  '1': 'In Bearbeitung', '2': 'Gedruckt', '3': 'Versendet', '4': 'Bezahlt', '5': 'Teilbezahlt', '6': 'Forderung ausgefallen', '7': 'Zusammengefasst',
 };
+/** abgeschlossen: bezahlt, ausgefallen oder in eine andere Rechnung zusammengefasst */
+export const rgErledigt = (status: string) => ['4', '6', '7'].includes(status);
 export const RG_STATE: Record<string, 'None' | 'Information' | 'Positive' | 'Critical' | 'Negative'> = {
-  '1': 'Information', '2': 'None', '3': 'Critical', '4': 'Positive', '5': 'Critical', '6': 'Negative',
+  '1': 'Information', '2': 'None', '3': 'Critical', '4': 'Positive', '5': 'Critical', '6': 'Negative', '7': 'None',
 };
 
 /** Datei als Data-URL – aus dem Kern (@core/datei) */
@@ -38,6 +40,10 @@ export interface Rechnung {
   mahnstufe?: string | null; gemahnt_am?: string | null;
   /** online bezahlt: per Vorkasse (Platz buchen), bei einer Vorkasse wegen Mahnung mitbezahlt oder „Jetzt bezahlen“ */
   online?: OnlineZahlweg | null;
+  /** Status 7: in diese Rechnung zusammengefasst */
+  zusammengefasst_in?: string | null;
+  /** in diese Rechnung zusammengefasste Rechnungen – lassen sich zurücknehmen */
+  aufgenommen?: { rgnr: string; name: string }[];
 }
 export interface OnlineZahlweg { art: 'VORKASSE' | 'MAHNUNG' | 'JETZT'; anbieter: string; am: string | null; referenz: string; klaerung: string | null }
 /** Vorkasse einer offenen Buchung: offen = Zahlung läuft (Rechnung entsteht mit der Zahlung), bestätigt = Kassenwart hat den Eingang bestätigt */
@@ -60,6 +66,12 @@ export interface PersonDetail {
   /** Vorkasse bei eigenen Hallenbuchungen (Kennzeichen der Person) */
   vorkasse?: 'STANDARD' | 'IMMER' | 'NIE'; vorkasse_mahnung?: string | null;
   rechnungen: Rechnung[]; buchungen: Buchung[]; offeneRechnungen: number; gezahlt: number; offenRechnungen: number; betragBuchungen: number; probleme: Problem[];
+  /** abweichender Zahler laut Mitgliederstamm mit seinen Rechnungen, die noch Positionen aufnehmen („Rechnung an …“) */
+  hauptzahler?: { name: string; rechnungen: { rgnr: string; status: string; betrag: number; positionen: number }[] } | null;
+  /** offene Rechnungen der Familie, in die sich eigene Rechnungen zusammenfassen ließen */
+  familie?: { rgnr: string; name: string; betrag: number }[];
+  /** eigene Rechnungen, die sich zusammenfassen lassen (nicht versendet, kein Geld geflossen) */
+  abgebbar?: string[];
 }
 export interface Position {
   rgpos: number; bid: string | null; datum: string | null; time_start: string | null; time_ende: string | null; prod_key: string | null;

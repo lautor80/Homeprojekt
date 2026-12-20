@@ -46,6 +46,7 @@ async function kopf(db: Db, rgnr: string) {
   const [k] = await db`select rgnr_txt, kunde, adrnr, status, betrag::float8 as betrag, angelegt_am::text, doknr, zahlart, einzug_ab::text as einzug_ab, laufid
                          from tco.rgkopf where rgnr_txt = ${rgnr}`;
   if (!k) throw new BusinessError(`Rechnung ${rgnr} nicht gefunden`);
+  if (k.status === '7') throw new BusinessError(`Rechnung ${rgnr} ist in eine andere Rechnung zusammengefasst – bitte diese drucken bzw. senden.`);
   return k as unknown as { rgnr_txt: string; kunde: string; adrnr: string | null; status: string; betrag: number; angelegt_am: string | null; doknr: string | null;
     zahlart: string | null; einzug_ab: string | null; laufid: string | null };
 }
