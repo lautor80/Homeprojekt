@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
 import { useBreite } from '@core/components/useBreite';
-import { FARBE, GRID, GUT, TEXT, achse, zeichenBreite } from '@core/components/diagramm';
+import { DIAGRAMM_RAHMEN, FARBE, GRID, GUT, TEXT, achse, monatsNamen, zeichenBreite } from '@core/components/diagramm';
 
 /**
  * Trend eines Jahres (20.12.2026, Torsten) – gemeinsam für Versorgungsverträge (Verbrauch je Zähler) und Balkonkraftwerk (Ertrag):
@@ -33,7 +33,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
   const [modus, setModus] = useState<'monat' | 'summe'>('monat');
   const fertig = t.bis === `${t.jahr}-12-31`;
   if (t.prognose === null && !t.monate.some((m) => m.ist)) return null;
-  const w = zeichenBreite(breite, 1400, 320);
+  const w = zeichenBreite(breite, 1400, 260);
   const links = 48, rechts = w - 8, oben = 10, hoehe = 150, unten = oben + hoehe;
   const feld = (rechts - links) / 12;
   const pv = t.pv ?? null;
@@ -74,7 +74,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
           {t.plan !== null && ` · Plan ${zahl(t.plan)} ${einheit}`}
         </span>
       </div>
-      <div ref={ref} style={{ overflowX: 'auto' }}>
+      <div ref={ref} style={DIAGRAMM_RAHMEN}>
         <svg width={w} height={unten + 24} role="img" aria-label={`Trend ${t.jahr}`} style={{ display: 'block', fontSize: 11 }}>
           <defs>
             <pattern id={`${id}-p`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={3} height={6} fill={farbe} opacity={0.45} /></pattern>
@@ -84,7 +84,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
             <line x1={links} x2={rechts} y1={y(v)} y2={y(v)} stroke={GRID} />
             <text x={links - 6} y={y(v) + 4} textAnchor="end" fill={TEXT}>{v.toLocaleString('de-DE')}</text>
           </g>)}
-          {MON.map((m, i) => <text key={m} x={mitte(i)} y={unten + 16} textAnchor="middle" fill={TEXT}>{m}</text>)}
+          {monatsNamen(feld).map((m, i) => <text key={MON[i]} x={mitte(i)} y={unten + 16} textAnchor="middle" fill={TEXT}>{m}</text>)}
           {modus === 'monat' ? <>
             {t.monate.map((m, i) => {
               const ist = m.ist ?? 0, prog = m.prognose ?? 0, sonne = pv?.[i] ?? 0, x = mitte(i) - sb / 2;

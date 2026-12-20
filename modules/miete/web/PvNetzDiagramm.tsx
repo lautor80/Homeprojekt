@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
 import { useBreite } from '@core/components/useBreite';
-import { FARBE, GRID, GUT, SCHLECHT, TEXT, achse, legende, zeichenBreite } from '@core/components/diagramm';
+import { DIAGRAMM_RAHMEN, FARBE, GRID, GUT, SCHLECHT, TEXT, achse, legende, monatsNamen, zeichenBreite } from '@core/components/diagramm';
 import { mittel7, netzMonate, type PvTagW } from './pvAuswertung';
 
 /**
@@ -19,7 +19,7 @@ const tagText = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 export function PvNetzDiagramm({ tage, jahr }: { tage: PvTagW[]; jahr: number }) {
   const [ref, breite] = useBreite();
   const [modus, setModus] = useState<'monat' | 'tag'>('monat');
-  const w = zeichenBreite(breite, 1400, 320);
+  const w = zeichenBreite(breite, 1400, 260);
   const links = 44, rechts = w - 8, oben = 10, hoehe = 190, unten = oben + hoehe;
   const texte = ['Netzbezug', 'Solarstrom selbst genutzt', 'Eigenbedarf und Verluste der Anlage', 'Einspeisung'];
   const farben = [NETZ, SOLAR, EIGEN, EINSP];
@@ -38,6 +38,9 @@ export function PvNetzDiagramm({ tage, jahr }: { tage: PvTagW[]; jahr: number })
     const y = (v: number) => unten - (v / a.hi) * hoehe;
     const feld = (rechts - links) / 12;
     const sb = Math.min(36, feld * 0.36);
+    const namen = monatsNamen(feld);
+    // Summen über den Säulen nur, wenn zwei Zahlen nebeneinander Platz haben (nicht auf dem Handy – dort der Tooltip bzw. der Reiter Monate)
+    const mitSumme = feld >= 46;
     const stapel = (x: number, teile: [number, string, string][]) => {
       let s = 0;
       return teile.map(([v, farbe, text]) => {
@@ -64,9 +67,9 @@ export function PvNetzDiagramm({ tage, jahr }: { tage: PvTagW[]; jahr: number })
             [m.eigenbedarf, EIGEN, `${MON[i]} ${jahr} – Eigenbedarf und Verluste der Anlage: ${k1(m.eigenbedarf)} kWh${m.netzSpeicher > 0.005 ? `, davon ${k1(m.netzSpeicher)} kWh aus dem Netz in den Speicher` : ''}`],
             [m.einspeisung, EINSP, `${MON[i]} ${jahr} – Einspeisung: ${k1(m.einspeisung)} kWh`],
           ])}
-          {m && <text x={x + sb / 2} y={y(m.netz + m.genutzt) - 4} textAnchor="middle" fill={TEXT}>{k0(m.netz + m.genutzt)}</text>}
-          {m && <text x={x + sb + 3 + sb / 2} y={y(Math.max(0, m.eigenbedarf) + m.einspeisung) - 4} textAnchor="middle" fill={TEXT}>{k0(m.eigenbedarf + m.einspeisung)}</text>}
-          <text x={links + i * feld + feld / 2} y={unten + 16} textAnchor="middle" fill={TEXT}>{MON[i]}</text>
+          {m && mitSumme && <text x={x + sb / 2} y={y(m.netz + m.genutzt) - 4} textAnchor="middle" fill={TEXT}>{k0(m.netz + m.genutzt)}</text>}
+          {m && mitSumme && <text x={x + sb + 3 + sb / 2} y={y(Math.max(0, m.eigenbedarf) + m.einspeisung) - 4} textAnchor="middle" fill={TEXT}>{k0(m.eigenbedarf + m.einspeisung)}</text>}
+          <text x={links + i * feld + feld / 2} y={unten + 16} textAnchor="middle" fill={TEXT}>{namen[i]}</text>
         </g>;
       })}
       {texte.map((t, k) => <g key={t} transform={`translate(${leg.pos[k].x},${leg.pos[k].y - 10})`}>
@@ -88,7 +91,7 @@ export function PvNetzDiagramm({ tage, jahr }: { tage: PvTagW[]; jahr: number })
       {imJahr.map((t, i) => <g key={t.datum}>
         {t.datum.endsWith('-01') && <>
           <line x1={links + i * dw} x2={links + i * dw} y1={oben} y2={unten + 5} stroke={GRID} />
-          <text x={links + i * dw + 3} y={unten + 16} fill={TEXT}>{MON[+t.datum.slice(5, 7) - 1]}</text>
+          <text x={links + i * dw + 3} y={unten + 16} fill={TEXT}>{monatsNamen(dw * 30)[+t.datum.slice(5, 7) - 1]}</text>
         </>}
         <rect x={links + i * dw} y={y(t.netzimport)} width={Math.max(1, dw * 0.8)} height={unten - y(t.netzimport)} fill={NETZ} opacity={0.4}>
           <title>{`${tagText(t.datum)}${jahr}: ${k1(t.netzimport)} kWh aus dem Netz`}</title>
@@ -103,14 +106,14 @@ export function PvNetzDiagramm({ tage, jahr }: { tage: PvTagW[]; jahr: number })
 
   const spitzeTag = imJahr.reduce<PvTagW | null>((a, t) => (!a || t.netzimport > a.netzimport ? t : a), null);
   return (
-    <div ref={ref}>
+    <div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.25rem' }}>
         <SegmentedButton onSelectionChange={(e) => setModus(((e.detail.selectedItems[0] as HTMLElement).dataset.m as 'monat' | 'tag') ?? 'monat')}>
           <SegmentedButtonItem data-m="monat" selected={modus === 'monat'}>je Monat</SegmentedButtonItem>
           <SegmentedButtonItem data-m="tag" selected={modus === 'tag'}>je Tag</SegmentedButtonItem>
         </SegmentedButton>
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div ref={ref} style={DIAGRAMM_RAHMEN}>
         <svg width={w} height={unten + 30 + leg.hoehe} role="img" aria-label={`Netzbezug ${jahr}`} style={{ display: 'block', fontSize: 11 }}>{inhalt}</svg>
       </div>
       <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>

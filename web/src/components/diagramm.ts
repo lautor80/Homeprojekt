@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 /**
  * Gemeinsame Hilfen der SVG-Diagramme ohne Zusatzbibliothek (Kern und Module) – reine Logik ohne Importe:
  * Farben ausschließlich aus den Theme-Variablen `--sapChart_OrderedColor_1…11` (hell/dunkel) und eine „schöne“ Werteachse.
@@ -27,6 +28,18 @@ export const SCHRIFT = 'var(--sapFontFamily, "72", Arial, sans-serif)';
 
 /** Gezeichnete Breite eines Diagramms: gemessene Breite, nicht schmaler als `min` (darunter rollt der Rahmen) und nicht breiter als `max` */
 export const zeichenBreite = (gemessen: number, max: number, min = 300) => Math.max(min, Math.min(max, gemessen || max));
+
+/**
+ * Rahmen um ein Diagramm, dessen Breite mit `useBreite` gemessen wird: rollt quer, wenn das Diagramm breiter ist als der Platz,
+ * und zählt mit seinem Inhalt nicht zur Breite der Umgebung (`contain: inline-size`). Ohne das schaukelte sich die Breite auf
+ * dem Handy in einem Reiter auf: Der Reiter ist dort ein Flex-Element und wächst mit seinem Inhalt – das zuerst in voller
+ * Breite gezeichnete Diagramm machte ihn 1400 px breit, die Messung meldete 1400 px, und dabei blieb es (21.12.2026).
+ */
+export const DIAGRAMM_RAHMEN: CSSProperties = { overflowX: 'auto', contain: 'inline-size' };
+
+const MONATE_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+/** Beschriftung der zwölf Monate für ein Feld von `feld` Pixeln Breite: „Jan“ …, auf dem Handy nur der Anfangsbuchstabe */
+export const monatsNamen = (feld: number): string[] => (feld >= 26 ? MONATE_KURZ : MONATE_KURZ.map((m) => m[0]));
 
 /** Jede wievielte Beschriftung der x-Achse, damit Texte von etwa `zeichen` Zeichen sich nicht überlappen (10 px Schrift ≈ 6 px je Zeichen) */
 export const beschriftungsSchritt = (anzahl: number, flaeche: number, zeichen: number) =>
