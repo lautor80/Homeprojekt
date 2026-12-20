@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 20.12.2026 | KW 51 | 135 | 10 | 14 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 20.12.2026 | KW 51 | 136 | 10 | 14 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 20.12.2026 · KW 51 · 135 Änderungen
+14.12.2026 – 20.12.2026 · KW 51 · 136 Änderungen
 
-Schwerpunkte: TC Oberthal 111 · Euroflex 1 · Vermietung 7 · WCA Zeitenkontrolle 1 · Portalbasis 15
+Schwerpunkte: TC Oberthal 111 · Euroflex 1 · Vermietung 8 · WCA Zeitenkontrolle 1 · Portalbasis 15
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801)) · Ideenbox (`/tco/ideen`, [#821](https://github.com/lautor80/Homeprojekt/pull/821)) · Fundsachen (`/tco/fundsachen`, [#823](https://github.com/lautor80/Homeprojekt/pull/823)) · Ausleihe (`/tco/ausleihe`, [#824](https://github.com/lautor80/Homeprojekt/pull/824)) · Dokumentensuche (`/tco/dokumentsuche`, [#825](https://github.com/lautor80/Homeprojekt/pull/825)) · Ankommen im Verein (`/tco/einarbeitung`, [#828](https://github.com/lautor80/Homeprojekt/pull/828)) · Zahlungen (`/tco/zahlungen`, [#839](https://github.com/lautor80/Homeprojekt/pull/839)) · Zahlungsauswertung (`/tco/zahlungsauswertung`, [#844](https://github.com/lautor80/Homeprojekt/pull/844)) · Versorgungsverträge (`/miete/versorgung`, [#861](https://github.com/lautor80/Homeprojekt/pull/861))
 
@@ -159,6 +159,7 @@ Schwerpunkte: TC Oberthal 111 · Euroflex 1 · Vermietung 7 · WCA Zeitenkontrol
 - 20.12.2026 [#869](https://github.com/lautor80/Homeprojekt/pull/869) Vermietung: mehrere Häuser (eigenes Wohnhaus) und Import von Zählerständen
 - 20.12.2026 [#870](https://github.com/lautor80/Homeprojekt/pull/870) feat(miete): Zähler ausblenden und löschen, Verträge löschen, Zählerstände je Jahr
 - 20.12.2026 [#871](https://github.com/lautor80/Homeprojekt/pull/871) Vermietung: Gas m³ → kWh, Verbrauch seit Vertragsbeginn
+- 20.12.2026 [#872](https://github.com/lautor80/Homeprojekt/pull/872) Versorgung: Gültig ab änderbar, erster Preis folgt Lieferbeginn, Links beim neuen Vertrag
 - 20.12.2026 [#873](https://github.com/lautor80/Homeprojekt/pull/873) feat(miete): Folgevertrag und geplanter Jahresverbrauch je Versorgungsvertrag
 
 ### WCA Zeitenkontrolle
