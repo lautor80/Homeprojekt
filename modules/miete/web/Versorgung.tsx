@@ -17,6 +17,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, Tabelle, zahl, ZahlFeld, type Kostenart, type Zaehler } from './util';
+import { HausAuswahl, mitHaus } from './haus';
 
 /**
  * Versorgungsverträge (19.12.2026): je Zähler ein Liefervertrag (Strom, Wärmepumpe) mit Preisen ab Stichtag, Fristen und
@@ -82,7 +83,9 @@ const vortag = (d: string) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) -
 const dateienLesen = (files: File[]) => Promise.all(files.map(async (f) => ({ name: f.name, data: await dateiLesen(f) })));
 const istPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
-export function VersorgungSeite() {
+export const VersorgungSeite = mitHaus(VersorgungInhalt);
+
+function VersorgungInhalt() {
   const can = useCan();
   const [jahr, setJahr] = useState(new Date().getFullYear());
   const d = useLoad(() => api.get<Daten>(`${V}?jahr=${jahr}`), [jahr]);
@@ -124,6 +127,7 @@ export function VersorgungSeite() {
   return (
     <AppPage title="Versorgungsverträge" subtitle={`${vertraege.filter((v) => v.status !== 'angebot').length} Verträge, ${vertraege.filter((v) => v.status === 'angebot').length} Angebote`}
       actions={<>
+        <HausAuswahl />
         <JahrAuswahl jahr={jahr} onChange={setJahr} />
         {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ v: neuStart(null) })}>Vertrag anlegen</Button>}
       </>}>

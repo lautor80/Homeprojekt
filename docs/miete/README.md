@@ -12,4 +12,6 @@ vorgeschlagener Aufteilung, *Monat buchen*, je Zeile *In den Folgemonat kopieren
 Mietverhältnis, Festschreiben, PDF, Ablage in Paperless, § 35a EStG, Vorschlag neuer Abschlag), **Haus und Mieter**
 (Mietverhältnisse mit Miete/Abschlag ab Stichtag, Wohnungen, Kostenarten mit Verteilerschlüssel, Haus).
 Arbeitsvorrat: offene Miete, fällige Abrechnung (Frist § 556 Abs. 3 BGB), fehlende Ablesung zum Jahreswechsel.
+**Mehrere Häuser** (20.12.2026): weitere Häuser *vermietet* oder *selbst bewohnt* (eigenes Wohnhaus nur zur Dokumentation von
+Zählern, Versorgungsverträgen und Kosten – ohne Mieter und Abrechnung); Hausauswahl oben in jeder App, sobald es mehr als ein Haus gibt.
 Entwurf, Rechenregeln und Ausbaustufen: [docs/vermietung.md](../vermietung.md).

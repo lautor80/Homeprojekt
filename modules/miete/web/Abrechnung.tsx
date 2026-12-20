@@ -12,6 +12,7 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, DatumFeld, eur, JahrAuswahl, M, SCHLUESSEL, summe, Tabelle, type Einheit, type Schluessel } from './util';
+import { HausAuswahl, hausParam, mitHaus } from './haus';
 import { heute } from '@core/datum';
 import { DIALOG_BREITE } from '@core/geraet';
 
@@ -33,7 +34,9 @@ const ergebnisStatus = (v: number) => <ObjectStatus state={v > 0.005 ? 'Critical
  * Einzug): Verteilung aller Kosten auf die Wohnungen, je Mietverhältnis die Abrechnung
  * gegen die geleisteten Abschläge. Festschreiben speichert den Stand; danach PDF und Ablage in Paperless.
  */
-export function Abrechnung() {
+export const Abrechnung = mitHaus(AbrechnungSeite, { titel: 'Nebenkostenabrechnung', text: 'Eine Nebenkostenabrechnung gibt es nur für vermietete Häuser.' });
+
+function AbrechnungSeite() {
   const can = useCan();
   const [jahr, setJahr] = useState(new Date().getFullYear() - 1);
   const d = useLoad(() => api.get<Daten>(`${M}/abrechnung?jahr=${jahr}`), [jahr]);
@@ -61,7 +64,7 @@ export function Abrechnung() {
   const einheiten = x?.einheiten ?? [];
   return (
     <AppPage title="Nebenkostenabrechnung" subtitle={x ? `Abrechnungszeitraum ${dat(von)} – ${dat(bis)} · Frist ${dat(x.frist)}` : undefined}
-      actions={can(EDIT) && x && <Button icon="date-time" disabled={fest} tooltip={fest ? 'Zum Ändern erst die festgeschriebenen Abrechnungen wieder öffnen' : 'Start- und Enddatum der Abrechnung'} onClick={() => setZeitraum(true)}>Zeitraum</Button>}
+      actions={<><HausAuswahl />{can(EDIT) && x && <Button icon="date-time" disabled={fest} tooltip={fest ? 'Zum Ändern erst die festgeschriebenen Abrechnungen wieder öffnen' : 'Start- und Enddatum der Abrechnung'} onClick={() => setZeitraum(true)}>Zeitraum</Button>}</>}
       header={<Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
         <HeaderKpi label="Kosten umlagefähig" value={eur((x?.verteilung.positionen ?? []).filter((p) => p.umlagefaehig).reduce((s, p) => s + p.gesamt, 0))} />
@@ -73,7 +76,7 @@ export function Abrechnung() {
       {(x?.verteilung.hinweise ?? []).map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
 
       <Section title="Verteilung auf die Wohnungen" flush
-        actions={<Button icon="print" disabled={!x?.verteilung.positionen.length} onClick={() => window.open(`${M}/abrechnung/aufteilung/pdf?jahr=${jahr}`, '_blank')}>Kostenaufteilung drucken</Button>}>
+        actions={<Button icon="print" disabled={!x?.verteilung.positionen.length} onClick={() => window.open(`${M}/abrechnung/aufteilung/pdf?jahr=${jahr}&${hausParam()}`, '_blank')}>Kostenaufteilung drucken</Button>}>
         <Tabelle<Position> schluessel={(p) => p.kostenart_id} zeilen={x?.verteilung.positionen ?? []} leer="Keine Kosten in diesem Jahr" spalten={[
           { titel: 'Kostenart', wert: (p) => <>{p.bezeichnung}{!p.umlagefaehig && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>nicht umlagefähig</div>}</>, summe: () => 'Summe' },
           { titel: 'Schlüssel', wert: (p) => schluesselText(p.schluessel) },

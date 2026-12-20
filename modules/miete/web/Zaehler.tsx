@@ -10,6 +10,7 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { AuswahlFeld, dat, DatumFeld, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
+import { HausAuswahl, mitHaus } from './haus';
 import { DIALOG_BREITE } from '@core/geraet';
 import { useNavigate } from 'react-router-dom';
 
@@ -38,7 +39,9 @@ const stand = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 
  * hinter dem Zähler einer Partei, wird ihr Verbrauch dort abgezogen. Gemeinsamer Verbrauch wird je Kostenart nach Fläche,
  * Personen oder zu gleichen Teilen geteilt.
  */
-export function ZaehlerSeite() {
+export const ZaehlerSeite = mitHaus(ZaehlerInhalt);
+
+function ZaehlerInhalt() {
   const can = useCan();
   const zs = useLoad(() => api.get<Zaehler[]>(`${M}/zaehler`), []);
   const einheiten = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
@@ -105,7 +108,7 @@ export function ZaehlerSeite() {
 
   return (
     <AppPage title="Zähler" subtitle={`${alle.length} Zähler`}
-      actions={can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}>
+      actions={<><HausAuswahl />{can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}</>}>
       {zs.error && <MessageStrip design="Negative" hideCloseButton>{zs.error}</MessageStrip>}
       <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
         Zu Beginn und Ende jedes Abrechnungszeitraums (in der Regel zum Jahreswechsel am 31.12.) und bei jedem Mieterwechsel alle Zähler ablesen. Fehlen Stände, werden Zwischenstände linear geschätzt; ohne eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche.

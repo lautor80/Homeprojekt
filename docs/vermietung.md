@@ -22,6 +22,36 @@ danach `./update.sh`. Anschließend in der Rollenpflege (Bereich *Vermietung*) d
 *Administration → Schnittstellen → Paperless* den Zugang **Paperless-ngx Vermietung** eintragen (eigenes Paperless oder eigener
 Zugang – nie dieselbe Adresse wie ein anderer Bereich).
 
+## Mehrere Häuser – vermietet oder selbst bewohnt
+
+Stand 20.12.2026 (Torsten): Neben dem vermieteten Haus lassen sich weitere Häuser anlegen, z. B. das **eigene Wohnhaus**, in
+dem keine Mieter wohnen. Es dient nur der **Dokumentation der aktuellen Verträge und Verbräuche** (und der laufenden Kosten).
+
+- **Haus anlegen**: *Haus und Mieter* → Reiter *Haus* → **Weiteres Haus**: Bezeichnung, **Nutzung**, Anschrift. Das neue Haus
+  bekommt die Kostenarten des ersten Hauses als Vorlage (ohne Zähler, Anteile und Wohnungsbezug; Schlüssel *Verbrauch*,
+  *Fester Anteil* und *Direkt* werden zu *Wohnfläche*). Paperless-Schlagwort = Bezeichnung, änderbar.
+- **Nutzung** *vermietet*: alles wie bisher. *selbst bewohnt* (nur Dokumentation): **Zähler** mit Ablesungen,
+  **Versorgungsverträge** (Fristen, Kündbar bis, Hochrechnung, Tarifvergleich, Online-Zugang, Anlagen), **Laufende Kosten**
+  mit Belegen in Paperless und eine **Übersicht** nur mit den Kosten je Monat. Es gibt keine Mietverhältnisse, keine
+  Mieteinnahmen und keine Nebenkostenabrechnung – diese Apps zeigen beim Wohnhaus einen Hinweis; der Reiter
+  *Mietverhältnisse* entfällt, die App heißt dann *Haus*. Kostenarten ohne Verteilerschlüssel und Umlage (§ 35a bleibt –
+  für die eigene Steuererklärung). Ein Haus mit Mietverhältnissen lässt sich nicht auf *selbst bewohnt* stellen.
+- **Hausauswahl**: Sobald es mehr als ein Haus gibt, steht in **jeder App der Vermietung** oben rechts die Auswahl des Hauses
+  (Wohnhaus mit Zusatz *(selbst bewohnt)*). Die Wahl gilt für den Browser-Tab und ist die Vorgabe für neue Tabs; bei nur einem
+  Haus ist sie unsichtbar. Reihenfolge in der Auswahl: Feld *Reihenfolge in der Hausauswahl* im Reiter *Haus*.
+- **Getrennt je Haus**: Wohnungen, Zähler, Kostenarten, laufende Kosten, Abrechnungszeiträume; Mietverhältnisse, Mieteingänge,
+  Abrechnungen und Versorgungsverträge hängen über Wohnung bzw. Zähler am Haus. Verknüpfungen über Hausgrenzen (z. B. Kosten
+  eines Hauses mit der Kostenart eines anderen, Unterzähler hinter dem Zähler eines anderen Hauses) lehnt der Server ab.
+- **Arbeitsvorrat**: je Haus; bei mehreren Häusern steht der Name im Titel und der Eintrag öffnet die App mit diesem Haus.
+  Für ein selbst bewohntes Haus nur Versorgungsverträge (Fristen, Preiserhöhung, Lücke, Ablesung zum Wechsel) und
+  *Zählerstand zum Jahreswechsel* („für den Jahresverbrauch“), nie *Miete offen* oder *Nebenkostenabrechnung erstellen*.
+- **Löschen**: Reiter *Haus* → *Haus löschen* (mit Begründung), nur solange das Haus keine Wohnungen, Zähler und Kosten hat;
+  das letzte Haus bleibt.
+- **Rechte**: wie bisher je App, nicht je Haus – wer die Vermietung sieht, sieht alle Häuser.
+- Technik: Die Oberfläche schickt das gewählte Haus im Kopf `x-miete-haus` (Links in einem neuen Tab als `?haus=`); ohne
+  Angabe gilt das erste Haus. Ein nicht mehr vorhandenes Haus ist ein Fehler („bitte die Seite neu laden“), damit nichts im
+  falschen Haus landet.
+
 ## Apps und Funktionen
 
 | App | Recht | Funktionen |
@@ -32,7 +62,7 @@ Zugang – nie dieselbe Adresse wie ein anderer Bereich).
 | **Zähler** | `miete.zaehler:display` / `:edit` | Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
 | **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
 | **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG, Vorschlag neuer Abschlag. **Festschreiben** (nur abgeschlossene Zeiträume; Stand wird gespeichert), **PDF**, **In Paperless ablegen** (Regel *Nebenkostenabrechnung*), **Versendet** vermerken, **Wieder öffnen** mit Begründung. |
-| **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort). |
+| **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Bezeichnung, **Nutzung** vermietet/selbst bewohnt, Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort; **Weiteres Haus**, **Haus löschen**). |
 
 ## Verteilerschlüssel
 
@@ -157,6 +187,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/versorgung-routes.ts` | Routen `/api/m/miete/versorgung…`, Arbeitsvorrat |
 | `modules/miete/web/Versorgung.tsx`, `AblageZiel.tsx` | App *Versorgungsverträge*; Zählerkarte als Ablageziel |
 | `server/test/miete_versorgung.test.ts`, `miete_versorgung_db.test.ts` | Logik und Erkennung; Durchlauf mit Datenbank (Wechsel, Übernahme in die Abrechnung) |
+| `modules/miete/server/migrations/008_mehrere_haeuser.sql` | Mehrere Häuser: `objekt.nutzung` (vermietet/eigen), `objekt.sort`; `objekt_id` an Wohnungen, Zählern, Kostenarten, Kosten, Abrechnungszeiträumen; Bestand = Haus 1 |
+| `modules/miete/server/haus.ts`, `modules/miete/web/haus.tsx` | Gewähltes Haus je Anfrage (`x-miete-haus`), Prüfung „gleiches Haus“; Hausauswahl, `mitHaus()` je App |
+| `server/test/miete_haeuser.test.ts` | Wohnhaus neben dem Mietshaus: getrennte Daten, Versorgungsvertrag und Kosten, keine Mieter/Abrechnung, Hausgrenzen, Löschen |
 | `server/test/miete_abrechnungszeitraum.test.ts` | Abrechnungszeitraum: Prüfregeln, Verbrauch ab Einzugsablesung, erstes Jahr ab Einzug mit Wärmepumpe zu gleichen Teilen |
 
 ## Nächste Ausbaustufen (nicht umgesetzt)
@@ -165,5 +198,5 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 2. **Versand der Abrechnung** per E-Mail (n8n) mit Freigabelink aus Paperless; Mieterportal (Selbstbedienung) mit Zugang zur eigenen Abrechnung.
 3. **Wiederkehrende Kosten** (Abschläge an Versorger automatisch je Monat anlegen) und Abgleich mit der Jahresendabrechnung des Versorgers – für Strom/Wärmepumpe mit Versorgungsvertrag erledigt (Kosten aus Vertrag), Abgleich mit der Versorgerrechnung offen.
 4. **Anlage V / Steuer**: Einnahmen-/Werbungskostenübersicht je Jahr (Kaltmiete, umgelegte Nebenkosten, Abschreibung, Zinsen).
-5. **Mehrere Häuser** (heute ein Objekt je Installation).
+5. ~~Mehrere Häuser~~ – umgesetzt 20.12.2026 (vermietet oder selbst bewohnt). Offen: Rechte je Haus, Versorgungsverträge für Gas/Wasser/Internet.
 6. Abgeschaltete Funktionen über den Funktionsschalter (z. B. „Monat buchen“).

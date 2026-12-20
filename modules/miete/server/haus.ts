@@ -1,0 +1,49 @@
+import type { FastifyRequest } from 'fastify';
+import { sql } from '../../../server/src/db.js';
+import { BusinessError } from '../../../server/src/errors.js';
+import { haeuserLesen, type Haus } from './daten.js';
+
+/**
+ * Gewähltes Haus einer Anfrage (20.12.2026): Die Oberfläche schickt es je Browser-Tab im Kopf `x-miete-haus` mit
+ * (Links zum Öffnen in neuem Tab als `?haus=`). Ohne Angabe gilt das erste Haus – so bleibt alles wie bisher, solange es
+ * nur ein Haus gibt. Ein angegebenes, nicht (mehr) vorhandenes Haus ist ein Fehler statt eines stillen Wechsels, damit nichts
+ * im falschen Haus landet.
+ */
+export const HAUS_KOPF = 'x-miete-haus';
+
+export async function hausVon(req: FastifyRequest): Promise<Haus> {
+  const kopf = req.headers[HAUS_KOPF];
+  const roh = (Array.isArray(kopf) ? kopf[0] : kopf) ?? (req.query as Record<string, unknown> | undefined)?.haus;
+  const hs = await haeuserLesen();
+  if (!hs.length) throw new BusinessError('Es ist noch kein Haus angelegt.');
+  if (roh === undefined || roh === null || roh === '') return hs[0];
+  const h = hs.find((x) => x.id === Number(roh));
+  if (!h) throw new BusinessError('Das gewählte Haus gibt es nicht mehr – bitte die Seite neu laden.', 404);
+  return h;
+}
+
+/** id des gewählten Hauses */
+export const hausId = async (req: FastifyRequest) => (await hausVon(req)).id;
+
+type Tabelle = 'einheiten' | 'zaehler' | 'kostenarten';
+const TEXT: Record<Tabelle, string> = { einheiten: 'Die Wohnung', zaehler: 'Der Zähler', kostenarten: 'Die Kostenart' };
+
+/** Verweise (Wohnung, Zähler, Kostenart) müssen zum selben Haus gehören – nie über Hausgrenzen verknüpfen */
+export async function imHaus(tabelle: Tabelle, id: number | null | undefined, o: number): Promise<void> {
+  if (id == null) return;
+  const [r] = await sql`select objekt_id from ${sql('miete.' + tabelle)} where id = ${id}`;
+  if (!r) throw new BusinessError(`${TEXT[tabelle]} wurde nicht gefunden.`, 404);
+  if (r.objekt_id !== o) throw new BusinessError(`${TEXT[tabelle]} gehört zu einem anderen Haus.`);
+}
+
+/** Mietverhältnis im gewählten Haus (über die Wohnung) */
+export async function vertragImHaus(id: number, o: number): Promise<void> {
+  const [r] = await sql`select e.objekt_id from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id where v.id = ${id}`;
+  if (!r) throw new BusinessError('Mietverhältnis nicht gefunden.', 404);
+  if (r.objekt_id !== o) throw new BusinessError('Das Mietverhältnis gehört zu einem anderen Haus.');
+}
+
+/** Ein selbst bewohntes Haus hat keine Mieter, Mieteingänge und Nebenkostenabrechnung */
+export function nurVermietet(h: Haus, was: string): void {
+  if (h.nutzung !== 'vermietet') throw new BusinessError(`„${h.bezeichnung}“ ist selbst bewohnt – ${was} gibt es nur für vermietete Häuser.`);
+}

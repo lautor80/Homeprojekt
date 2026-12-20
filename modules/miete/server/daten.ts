@@ -8,46 +8,63 @@ import { kostenMitVersorgung, type Versorgung } from './versorgung.js';
 
 /** Lesezugriffe der Vermietung – Zahlen als number, Datum als JJJJ-MM-TT */
 
-export async function einheitenLesen(): Promise<(Einheit & { bezeichnung: string; sort: number })[]> {
+export interface Haus {
+  id: number; bezeichnung: string; nutzung: 'vermietet' | 'eigen'; strasse: string | null; plz: string | null; ort: string | null;
+  vermieter: string | null; vermieter_anschrift: string | null; iban: string | null; paperless_tag: string; sort: number;
+}
+
+/** alle Häuser (vermietet oder selbst bewohnt) */
+export async function haeuserLesen(): Promise<Haus[]> {
+  return (await sql`select id, bezeichnung, nutzung, strasse, plz, ort, vermieter, vermieter_anschrift, iban, paperless_tag, sort
+                      from miete.objekt order by sort, id`) as any;
+}
+
+export async function hausLesen(o: number): Promise<Haus | null> {
+  return ((await haeuserLesen()).find((h) => h.id === o)) ?? null;
+}
+
+export async function einheitenLesen(o: number): Promise<(Einheit & { bezeichnung: string; sort: number })[]> {
   return (await sql`select id, kuerzel, bezeichnung, flaeche::float8 as flaeche, personen::float8 as personen, eigennutzung, sort
-                      from miete.einheiten order by sort, kuerzel`) as any;
+                      from miete.einheiten where objekt_id = ${o} order by sort, kuerzel`) as any;
 }
 
 export interface VertragZeile extends Vertrag {
   nummer: string; email: string | null; telefon: string | null; anschrift: string | null; notiz: string | null; einheit: string;
 }
 
-export async function vertraegeLesen(): Promise<VertragZeile[]> {
+export async function vertraegeLesen(o: number): Promise<VertragZeile[]> {
   const vs = (await sql`select v.id, v.nummer, v.einheit_id, e.kuerzel as einheit, v.name, v.email, v.telefon, v.anschrift, v.notiz,
                                v.beginn::text as beginn, v.ende::text as ende, v.personen::float8 as personen
                           from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id
+                         where e.objekt_id = ${o}
                          order by v.beginn desc, v.nummer`) as any as VertragZeile[];
   const ks = await sql`select id, vertrag_id, gueltig_ab::text as gueltig_ab, kaltmiete::float8 as kaltmiete, nk_abschlag::float8 as nk_abschlag
-                         from miete.konditionen order by gueltig_ab`;
+                         from miete.konditionen where vertrag_id = any(${vs.map((v) => v.id)}::int[]) order by gueltig_ab`;
   for (const v of vs) v.konditionen = ks.filter((k) => k.vertrag_id === v.id) as any;
   return vs;
 }
 
-export async function kostenartenLesen(nurAktive = false): Promise<(Kostenart & { sort: number; aktiv: boolean })[]> {
+export async function kostenartenLesen(o: number, nurAktive = false): Promise<(Kostenart & { sort: number; aktiv: boolean })[]> {
   const rows = await sql`select id, bezeichnung, umlagefaehig, schluessel, zaehler_id, grundanteil::float8 as grundanteil, rest_einheit_id, gemeinsam_schluessel, anteile, p35a, sort, aktiv
-                           from miete.kostenarten ${nurAktive ? sql`where aktiv` : sql``} order by sort, bezeichnung`;
+                           from miete.kostenarten where objekt_id = ${o} ${nurAktive ? sql`and aktiv` : sql``} order by sort, bezeichnung`;
   return rows.map((r) => ({ ...r, anteile: Object.fromEntries(Object.entries(r.anteile ?? {}).map(([k, v]) => [Number(k), Number(v)])) })) as any;
 }
 
-export async function zaehlerLesen(): Promise<(Zaehler & { nummer: string | null; art: string; masseinheit: string; aktiv: boolean })[]> {
-  const zs = (await sql`select id, bezeichnung, nummer, art, masseinheit, einheit_id, haupt_id, aktiv from miete.zaehler order by haupt_id nulls first, bezeichnung`) as any[];
-  const as = await sql`select id, zaehler_id, datum::text as datum, stand::float8 as stand, notiz from miete.ablesungen order by datum`;
+export async function zaehlerLesen(o: number): Promise<(Zaehler & { nummer: string | null; art: string; masseinheit: string; aktiv: boolean })[]> {
+  const zs = (await sql`select id, bezeichnung, nummer, art, masseinheit, einheit_id, haupt_id, aktiv from miete.zaehler where objekt_id = ${o} order by haupt_id nulls first, bezeichnung`) as any[];
+  const as = await sql`select id, zaehler_id, datum::text as datum, stand::float8 as stand, notiz from miete.ablesungen where zaehler_id = any(${zs.map((z) => z.id)}::int[]) order by datum`;
   for (const z of zs) z.ablesungen = as.filter((a) => a.zaehler_id === z.id);
   return zs;
 }
 
 /** Kosten, die einen Zeitraum berühren (Belegdatum oder Leistungszeitraum) */
-export async function kostenLesen(von: string, bis: string): Promise<(Kosten & Record<string, unknown>)[]> {
+export async function kostenLesen(o: number, von: string, bis: string): Promise<(Kosten & Record<string, unknown>)[]> {
   return (await sql`
     select k.id, k.kostenart_id, a.bezeichnung as kostenart, a.umlagefaehig, k.datum::text as datum, k.von::text as von, k.bis::text as bis,
            k.betrag::float8 as betrag, k.lieferant, k.belegnr, k.einheit_id, k.paperless_id, k.notiz
       from miete.kosten k join miete.kostenarten a on a.id = k.kostenart_id
-     where (k.von is null and k.datum between ${von} and ${bis}) or (k.von is not null and k.von <= ${bis} and k.bis >= ${von})
+     where k.objekt_id = ${o}
+       and ((k.von is null and k.datum between ${von} and ${bis}) or (k.von is not null and k.von <= ${bis} and k.bis >= ${von}))
      order by k.datum desc, k.id desc`) as any;
 }
 
@@ -59,16 +76,17 @@ export interface VersorgungZeile extends Versorgung {
 }
 
 /** Versorgungsverträge mit Preisen (Strom, Wärmepumpe) – je Zähler ein liefernder Vertrag zur Zeit */
-export async function versorgungLesen(): Promise<VersorgungZeile[]> {
+export async function versorgungLesen(o: number): Promise<VersorgungZeile[]> {
   const vs = (await sql`select v.id, v.zaehler_id, z.bezeichnung as zaehler, z.nummer as zaehlernummer, v.kostenart_id, k.bezeichnung as kostenart,
                                v.status, v.anbieter, v.tarif, v.vertragsnummer, v.kundennummer, v.marktlokation,
                                v.beginn::text as beginn, v.ende::text as ende, v.mindestlaufzeit_monate, v.frist_wert, v.frist_einheit,
                                v.verlaengerung_monate, v.preisgarantie_bis::text as preisgarantie_bis, v.bonus::float8 as bonus, v.vorkasse, v.notiz,
                                v.zugang_url, v.zugang_benutzer, (v.zugang_passwort is not null) as zugang_passwort_gesetzt
                           from miete.versorgung v join miete.zaehler z on z.id = v.zaehler_id left join miete.kostenarten k on k.id = v.kostenart_id
+                         where z.objekt_id = ${o}
                          order by z.bezeichnung, v.beginn desc`) as any as VersorgungZeile[];
   const ps = await sql`select id, versorgung_id, gueltig_ab::text as gueltig_ab, arbeitspreis::float8 as arbeitspreis, grundpreis::float8 as grundpreis,
-                              abschlag::float8 as abschlag from miete.versorgung_preise order by gueltig_ab`;
+                              abschlag::float8 as abschlag from miete.versorgung_preise where versorgung_id = any(${vs.map((v) => v.id)}::int[]) order by gueltig_ab`;
   for (const v of vs) v.preise = ps.filter((p) => p.versorgung_id === v.id) as any;
   return vs;
 }
@@ -79,39 +97,41 @@ export function kostenMitVertraegen(kosten: Kosten[], versorgung: Versorgung[], 
 }
 
 /** Verteilung aller Kosten eines Zeitraums auf Einheiten und Mieter */
-export async function verteilungFuer(von: string, bis: string): Promise<Verteilung> {
-  const [einheiten, vertraege, kostenarten, belege, zaehler, versorgung] = await Promise.all([einheitenLesen(), vertraegeLesen(), kostenartenLesen(), kostenLesen(von, bis), zaehlerLesen(), versorgungLesen()]);
+export async function verteilungFuer(o: number, von: string, bis: string): Promise<Verteilung> {
+  const [einheiten, vertraege, kostenarten, belege, zaehler, versorgung] = await Promise.all([einheitenLesen(o), vertraegeLesen(o), kostenartenLesen(o), kostenLesen(o, von, bis), zaehlerLesen(o), versorgungLesen(o)]);
   const { kosten, hinweise } = kostenMitVertraegen(belege, versorgung, zaehler, von, bis);
   const v = verteilen({ von, bis, einheiten, vertraege, kostenarten, kosten, zaehler });
   return hinweise.length ? { ...v, hinweise: [...hinweise, ...v.hinweise] } : v;
 }
 
 /** geleistete Nebenkosten-Abschläge je Mietverhältnis (Leistungsmonat im Zeitraum) */
-export async function vorauszahlungen(von: string, bis: string): Promise<Map<number, number>> {
-  const rows = await sql`select vertrag_id, sum(anteil_nk)::float8 as nk from miete.zahlungen where monat between ${von} and ${bis} group by vertrag_id`;
+export async function vorauszahlungen(o: number, von: string, bis: string): Promise<Map<number, number>> {
+  const rows = await sql`select z.vertrag_id, sum(z.anteil_nk)::float8 as nk
+                           from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
+                          where e.objekt_id = ${o} and z.monat between ${von} and ${bis} group by z.vertrag_id`;
   return new Map(rows.map((r) => [r.vertrag_id as number, r.nk as number]));
 }
 
 export interface AbrechnungVorschau extends Abrechnung { nummer: string; name: string; einheit: string; sollNk: number }
 
 /** hinterlegte Abrechnungszeiträume (Jahre ohne Eintrag = Kalenderjahr) */
-export async function zeitraeumeLesen(): Promise<Zeitraum[]> {
-  return (await sql`select jahr, von::text as von, bis::text as bis from miete.abrechnungszeitraeume order by jahr`) as any;
+export async function zeitraeumeLesen(o: number): Promise<Zeitraum[]> {
+  return (await sql`select jahr, von::text as von, bis::text as bis from miete.abrechnungszeitraeume where objekt_id = ${o} order by jahr`) as any;
 }
 
 /** Abrechnungszeitraum eines Jahres: hinterlegtes Start- und Enddatum, sonst 01.01.–31.12. */
-export async function zeitraumLesen(jahr: number): Promise<Zeitraum> {
-  return zeitraumFuer(jahr, await zeitraeumeLesen());
+export async function zeitraumLesen(o: number, jahr: number): Promise<Zeitraum> {
+  return zeitraumFuer(jahr, await zeitraeumeLesen(o));
 }
 
 /**
  * Nebenkostenabrechnung eines Jahres für alle Mietverhältnisse, die den Abrechnungszeitraum berühren (berechnet, nicht
  * gespeichert). Kosten, Zählerverbrauch und Vorauszahlungen zählen nur innerhalb des Zeitraums.
  */
-export async function abrechnungJahr(jahr: number): Promise<{ zeitraum: Zeitraum; verteilung: Verteilung; abrechnungen: AbrechnungVorschau[] }> {
-  const zeitraum = await zeitraumLesen(jahr);
+export async function abrechnungJahr(o: number, jahr: number): Promise<{ zeitraum: Zeitraum; verteilung: Verteilung; abrechnungen: AbrechnungVorschau[] }> {
+  const zeitraum = await zeitraumLesen(o, jahr);
   const { von, bis } = zeitraum;
-  const [verteilung, vertraege, vz] = await Promise.all([verteilungFuer(von, bis), vertraegeLesen(), vorauszahlungen(monatsErster(von), bis)]);
+  const [verteilung, vertraege, vz] = await Promise.all([verteilungFuer(o, von, bis), vertraegeLesen(o), vorauszahlungen(o, monatsErster(von), bis)]);
   const monate = monateImZeitraum(von, bis);
   const abrechnungen = vertraege
     .filter((v) => v.beginn <= bis && (!v.ende || v.ende >= von))
@@ -123,11 +143,12 @@ export async function abrechnungJahr(jahr: number): Promise<{ zeitraum: Zeitraum
 }
 
 /** Monatsübersicht: Soll/Ist je Monat, Kosten (zeitanteilig) und der auf die Mieter entfallende Teil */
-export async function uebersicht(jahr: number) {
+export async function uebersicht(o: number, jahr: number) {
   const von = `${jahr}-01-01`, bis = `${jahr}-12-31`;
-  const [vertraege, einheiten, kostenarten, belege, zaehler, versorgung] = await Promise.all([vertraegeLesen(), einheitenLesen(), kostenartenLesen(), kostenLesen(von, bis), zaehlerLesen(), versorgungLesen()]);
-  const ist = await sql`select vertrag_id, monat::text as monat, sum(anteil_miete)::float8 as miete, sum(anteil_nk)::float8 as nk, sum(betrag)::float8 as betrag
-                          from miete.zahlungen where monat between ${von} and ${bis} group by vertrag_id, monat`;
+  const [vertraege, einheiten, kostenarten, belege, zaehler, versorgung] = await Promise.all([vertraegeLesen(o), einheitenLesen(o), kostenartenLesen(o), kostenLesen(o, von, bis), zaehlerLesen(o), versorgungLesen(o)]);
+  const ist = await sql`select z.vertrag_id, z.monat::text as monat, sum(z.anteil_miete)::float8 as miete, sum(z.anteil_nk)::float8 as nk, sum(z.betrag)::float8 as betrag
+                          from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
+                         where e.objekt_id = ${o} and z.monat between ${von} and ${bis} group by z.vertrag_id, z.monat`;
   const heute = tagHeute();
   const monate = monateDesJahres(jahr).map((m) => {
     const mBis = monatsLetzter(m);

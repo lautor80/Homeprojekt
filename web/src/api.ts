@@ -7,11 +7,24 @@ export class ApiError extends Error {
 /** Ereignis: Sitzung und Berechtigungen neu vom Server holen (Seitenleiste, Seiten, Buttons) */
 export const SITZUNG_PRUEFEN = 'portal:sitzung-pruefen';
 
+/**
+ * Zusätzliche Kopfzeilen je Adressbereich – z. B. das im Browser-Tab gewählte Haus der Vermietung (`x-miete-haus`).
+ * Ein Modul meldet sich einmal an; jede Anfrage an eine Adresse mit diesem Anfang trägt dann die Kopfzeilen.
+ */
+const zusatzKoepfe: { praefix: string; koepfe: () => Record<string, string> }[] = [];
+export function apiKoepfe(praefix: string, koepfe: () => Record<string, string>): void {
+  const i = zusatzKoepfe.findIndex((z) => z.praefix === praefix);
+  if (i >= 0) zusatzKoepfe.splice(i, 1);
+  zusatzKoepfe.push({ praefix, koepfe });
+}
+
 async function request<T>(method: string, url: string, body?: unknown, datei?: File): Promise<T> {
+  const zusatz = Object.assign({}, ...zusatzKoepfe.filter((z) => url.startsWith(z.praefix)).map((z) => z.koepfe())) as Record<string, string>;
   const res = await fetch(url, {
     method,
     credentials: 'same-origin',
     headers: {
+      ...zusatz,
       'x-portal-request': '1',
       // Datei als Rumpf (Binärdaten, ohne Base64): Typ und Name im Kopf
       ...(datei ? { 'content-type': datei.type || 'application/octet-stream', 'x-dateiname': encodeURIComponent(datei.name) }

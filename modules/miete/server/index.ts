@@ -12,7 +12,8 @@ import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
 import { paperlessFuer } from '../../../server/src/lib/verbindungen.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
-import { abrechnungJahr, einheitenLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
+import { abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
+import { hausId, hausVon, imHaus, nurVermietet, vertragImHaus } from './haus.js';
 import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
 import { K, MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
 import { abrechnungHtml, aufteilungHtml, type AbrechnungDruck, type AufteilungDruck } from './pdf.js';
@@ -115,63 +116,112 @@ const mod: ServerModule = {
     const out: Aufgabe[] = await hinweisAufgaben(req, 'miete');
     const heute = tagHeute();
     const jahr = +heute.slice(0, 4);
-    if (can(req, P.zahlungenDisplay)) {
+    // je Haus; bei mehreren Häusern steht der Name im Titel, der Pfad wählt das Haus (?haus=)
+    const haeuser = await haeuserLesen();
+    for (const h of haeuser) {
+    const name = haeuser.length > 1 ? ` – ${h.bezeichnung}` : '';
+    const q = haeuser.length > 1 ? `?haus=${h.id}` : '';
+    const o = h.id;
+    if (h.nutzung === 'vermietet' && can(req, P.zahlungenDisplay)) {
       // Monat gilt nach dem 5. Werktag als fällig – vereinfacht: ab dem 6. des Monats
-      const [{ offen }, vertraege] = await Promise.all([uebersicht(jahr), vertraegeLesen()]);
+      const [{ offen }, vertraege] = await Promise.all([uebersicht(o, jahr), vertraegeLesen(o)]);
       for (const o of offen) {
         const s = sollMonat(vertraege.find((v) => v.id === o.vertrag_id)!, monatsErster(heute));
         // der laufende Monat zählt erst ab dem 6. als fällig
         const faellig = heute.slice(8) >= '06' ? o.offen : o.offen - s.miete - s.nk;
         if (faellig > 0.005) {
           out.push({ key: `MIETE_OFFEN:${o.vertrag_id}`, bereich: A, icon: 'lead', state: 'Critical', titel: `Miete offen: ${o.name} (${o.einheit})`,
-            text: `Seit Jahresbeginn sind ${r2(faellig).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € offen.`, datum: heute, pfad: '/miete/einnahmen', betrag: r2(faellig),
+            text: `Seit Jahresbeginn sind ${r2(faellig).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € offen.`, datum: heute, pfad: `/miete/einnahmen${q}`, betrag: r2(faellig),
             // Datum ist „heute“ – neu ist der Eintrag erst, wenn sich der offene Betrag ändert (#646)
             stand: String(r2(faellig)) });
         }
       }
     }
-    if (can(req, P.abrechnungDisplay)) {
+    if (h.nutzung === 'vermietet' && can(req, P.abrechnungDisplay)) {
       const vorjahr = jahr - 1;
-      const zr = await zeitraumLesen(vorjahr);
+      const zr = await zeitraumLesen(o, vorjahr);
       const [{ n }] = await sql`select count(*)::int as n from miete.vertraege v
                                   where v.beginn <= ${zr.bis} and (v.ende is null or v.ende >= ${zr.von})
+                                    and exists (select 1 from miete.einheiten e where e.id = v.einheit_id and e.objekt_id = ${o})
                                     and not exists (select 1 from miete.einheiten e where e.id = v.einheit_id and e.eigennutzung)
                                     and not exists (select 1 from miete.abrechnungen a where a.jahr = ${vorjahr} and a.vertrag_id = v.id)`;
       if (n > 0) {
         const frist = abrechnungsFrist(zr.bis);
         const knapp = heute >= `${jahr}-10-01`;
-        out.push({ key: `MIETE_ABRECHNUNG:${vorjahr}`, bereich: A, icon: 'receipt', state: knapp ? 'Negative' : 'Information',
-          titel: `Nebenkostenabrechnung ${vorjahr} erstellen`, text: `${n} Mietverhältnis(se) noch nicht abgerechnet – Frist bis ${frist.slice(8)}.${frist.slice(5, 7)}.${frist.slice(0, 4)} (§ 556 Abs. 3 BGB).`,
-          datum: `${jahr}-01-01`, pfad: '/miete/abrechnung' });
+        out.push({ key: o === 1 ? `MIETE_ABRECHNUNG:${vorjahr}` : `MIETE_ABRECHNUNG:${o}:${vorjahr}`, bereich: A, icon: 'receipt', state: knapp ? 'Negative' : 'Information',
+          titel: `Nebenkostenabrechnung ${vorjahr} erstellen${name}`, text: `${n} Mietverhältnis(se) noch nicht abgerechnet – Frist bis ${frist.slice(8)}.${frist.slice(5, 7)}.${frist.slice(0, 4)} (§ 556 Abs. 3 BGB).`,
+          datum: `${jahr}-01-01`, pfad: `/miete/abrechnung${q}` });
       }
     }
     if (can(req, P.zaehlerDisplay) && heute <= `${jahr}-02-28`) {
       // Zum Jahreswechsel braucht die Abrechnung eine Ablesung je Zähler (bis zwei Wochen um den 31.12.)
-      for (const z of (await zaehlerLesen()).filter((x) => x.aktiv)) {
+      for (const z of (await zaehlerLesen(o)).filter((x) => x.aktiv)) {
         const nah = z.ablesungen.some((a) => a.datum >= `${jahr - 1}-12-17` && a.datum <= `${jahr}-01-14`);
         if (!nah && standAm(z.ablesungen, `${jahr - 1}-12-31`) === null) {
-          out.push({ key: `MIETE_ABLESUNG:${z.id}`, bereich: A, icon: 'measure', state: 'Information', titel: `Zählerstand zum Jahreswechsel: ${z.bezeichnung}`,
-            text: 'Für die Abrechnung fehlt eine Ablesung um den 31.12.', datum: `${jahr}-01-01`, pfad: '/miete/zaehler' });
+          out.push({ key: `MIETE_ABLESUNG:${z.id}`, bereich: A, icon: 'measure', state: 'Information', titel: `Zählerstand zum Jahreswechsel: ${z.bezeichnung}${name}`,
+            text: h.nutzung === 'vermietet' ? 'Für die Abrechnung fehlt eine Ablesung um den 31.12.' : 'Für den Jahresverbrauch fehlt eine Ablesung um den 31.12.',
+            datum: `${jahr}-01-01`, pfad: `/miete/zaehler${q}` });
         }
       }
     }
-    out.push(...await versorgungAufgaben(req));
+    out.push(...await versorgungAufgaben(req, o, name, q));
+    }
     return out;
   },
 
   routes(app) {
     versorgungRoutes(app);
     // ------------------------------------------------------------------ Haus und Mieter
-    app.get('/objekt', { preHandler: requireAuth(P.stammDisplay) }, async () => {
-      const [o] = await sql`select bezeichnung, strasse, plz, ort, vermieter, vermieter_anschrift, iban, paperless_tag from miete.objekt where id = 1`;
-      return o;
+    // Häuser (20.12.2026): vermietet oder selbst bewohnt (nur Dokumentation von Verträgen und Verbräuchen)
+    const hausBody = z.object({
+      bezeichnung: z.string().trim().min(1).max(200), nutzung: z.enum(['vermietet', 'eigen']).default('vermietet'),
+      strasse: opt(200), plz: opt(10), ort: opt(100), vermieter: opt(200),
+      vermieter_anschrift: opt(500), iban: opt(40), paperless_tag: z.string().trim().max(100).default(''), sort: z.coerce.number().int().default(0),
     });
+    app.get('/haeuser', { preHandler: requireAuth() }, async (req) => {
+      if (!Object.values(P).some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
+      const hs = await haeuserLesen();
+      // Bankverbindung und Anschrift des Vermieters nur für die Stammdaten
+      return can(req, P.stammDisplay) ? hs : hs.map((h) => ({ id: h.id, bezeichnung: h.bezeichnung, nutzung: h.nutzung, sort: h.sort }));
+    });
+    app.post('/haeuser', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
+      const b = hausBody.parse(req.body);
+      const vorlage = (await haeuserLesen())[0]?.id ?? null;
+      return change(req, async (tx) => {
+        const [h] = await tx`insert into miete.objekt ${tx({ ...b, paperless_tag: b.paperless_tag || b.bezeichnung })} returning id`;
+        // Kostenarten des ersten Hauses als Vorlage (ohne Zähler, Anteile und Wohnungsbezug – die gehören zum Haus)
+        if (vorlage) {
+          await tx`insert into miete.kostenarten (objekt_id, bezeichnung, umlagefaehig, schluessel, grundanteil, gemeinsam_schluessel, p35a, sort, aktiv)
+                   select ${h.id}, bezeichnung, umlagefaehig, case when schluessel in ('verbrauch', 'anteil', 'direkt') then 'flaeche' else schluessel end,
+                          0, gemeinsam_schluessel, p35a, sort, aktiv
+                     from miete.kostenarten where objekt_id = ${vorlage}`;
+        }
+        return { id: h.id as number };
+      });
+    });
+    app.delete('/haeuser/:id', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
+      const { id } = idParam.parse(req.params);
+      const { reason } = grund.parse(req.body ?? {});
+      if ((await haeuserLesen()).length <= 1) throw new BusinessError('Das letzte Haus bleibt stehen.');
+      await nichtVerwendet(sql`select (select count(*) from miete.einheiten where objekt_id = ${id}) + (select count(*) from miete.zaehler where objekt_id = ${id})
+                                      + (select count(*) from miete.kosten where objekt_id = ${id}) as n` as any,
+      'Zum Haus gibt es Wohnungen, Zähler oder Kosten – es kann nicht gelöscht werden.');
+      await change(req, async (tx) => {
+        await tx`delete from miete.kostenarten where objekt_id = ${id}`;
+        await tx`delete from miete.abrechnungszeitraeume where objekt_id = ${id}`;
+        await tx`delete from miete.objekt where id = ${id}`;
+      }, { action: 'LOESCHEN', reason });
+      return { ok: true };
+    });
+    app.get('/objekt', { preHandler: requireAuth(P.stammDisplay) }, async (req) => hausVon(req));
     app.put('/objekt', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
-      const b = z.object({
-        bezeichnung: z.string().trim().min(1).max(200), strasse: opt(200), plz: opt(10), ort: opt(100), vermieter: opt(200),
-        vermieter_anschrift: opt(500), iban: opt(40), paperless_tag: z.string().trim().max(100).default(''),
-      }).parse(req.body);
-      await change(req, (tx) => tx`update miete.objekt set ${tx(b)} where id = 1`);
+      const o = await hausId(req);
+      const b = hausBody.parse(req.body);
+      if (b.nutzung === 'eigen') {
+        await nichtVerwendet(sql`select count(*)::int as n from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id where e.objekt_id = ${o}` as any,
+          'Das Haus hat Mietverhältnisse – es kann nicht auf „selbst bewohnt“ gestellt werden.');
+      }
+      await change(req, (tx) => tx`update miete.objekt set ${tx(b)} where id = ${o}`);
       return { ok: true };
     });
 
@@ -181,15 +231,17 @@ const mod: ServerModule = {
     });
     app.get('/einheiten', { preHandler: requireAuth() }, async (req) => {
       if (![P.stammDisplay, P.zahlungenDisplay, P.kostenDisplay, P.zaehlerDisplay, P.abrechnungDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
-      return einheitenLesen();
+      return einheitenLesen(await hausId(req));
     });
     app.post('/einheiten', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const b = einheitBody.parse(req.body);
-      return change(req, async (tx) => (await tx`insert into miete.einheiten ${tx(b)} returning id`)[0]);
+      const o = await hausId(req);
+      return change(req, async (tx) => (await tx`insert into miete.einheiten ${tx({ ...b, objekt_id: o })} returning id`)[0]);
     });
     app.put('/einheiten/:id', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = einheitBody.parse(req.body);
+      await imHaus('einheiten', id, await hausId(req));
       await change(req, (tx) => tx`update miete.einheiten set ${tx(b)} where id = ${id}`);
       return { ok: true };
     });
@@ -211,11 +263,14 @@ const mod: ServerModule = {
 
     app.get('/vertraege', { preHandler: requireAuth() }, async (req) => {
       if (![P.stammDisplay, P.zahlungenDisplay, P.abrechnungDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
-      return vertraegeLesen();
+      return vertraegeLesen(await hausId(req));
     });
     app.post('/vertraege', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const { kondition, ...rest } = z.object({ kondition: konditionBody.omit({ gueltig_ab: true }) }).passthrough().parse(req.body);
       const b = vertragBody.parse(rest);
+      const h = await hausVon(req);
+      nurVermietet(h, 'Mietverhältnisse');
+      await imHaus('einheiten', b.einheit_id, h.id);
       return change(req, async (tx) => {
         const [{ n }] = await tx`select core.next_number('MIETVERTRAG') as n`;
         const nummer = 'MV' + String(n).padStart(4, '0');
@@ -227,6 +282,7 @@ const mod: ServerModule = {
     app.put('/vertraege/:id', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = vertragBody.parse(req.body);
+      await imHaus('einheiten', b.einheit_id, await hausId(req));
       await change(req, async (tx) => {
         const r = await tx`update miete.vertraege set ${tx(b)} where id = ${id}`;
         if (r.count === 0) throw new BusinessError('Mietverhältnis nicht gefunden.', 404);
@@ -270,15 +326,24 @@ const mod: ServerModule = {
     }).refine((k) => k.schluessel !== 'verbrauch' || k.zaehler_id, { message: 'Für „Verbrauch“ den Hauptzähler wählen.', path: ['zaehler_id'] });
     app.get('/kostenarten', { preHandler: requireAuth() }, async (req) => {
       if (![P.stammDisplay, P.kostenDisplay, P.abrechnungDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
-      return kostenartenLesen();
+      return kostenartenLesen(await hausId(req));
     });
+    const kostenartPruefen = async (b: z.infer<typeof kostenartBody>, o: number) => {
+      await imHaus('zaehler', b.zaehler_id, o);
+      await imHaus('einheiten', b.rest_einheit_id, o);
+    };
     app.post('/kostenarten', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const b = kostenartBody.parse(req.body);
-      return change(req, async (tx) => (await tx`insert into miete.kostenarten ${tx({ ...b, anteile: tx.json(b.anteile) } as any)} returning id`)[0]);
+      const o = await hausId(req);
+      await kostenartPruefen(b, o);
+      return change(req, async (tx) => (await tx`insert into miete.kostenarten ${tx({ ...b, objekt_id: o, anteile: tx.json(b.anteile) } as any)} returning id`)[0]);
     });
     app.put('/kostenarten/:id', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = kostenartBody.parse(req.body);
+      const o = await hausId(req);
+      await imHaus('kostenarten', id, o);
+      await kostenartPruefen(b, o);
       await change(req, (tx) => tx`update miete.kostenarten set ${tx({ ...b, anteile: tx.json(b.anteile) } as any)} where id = ${id}`);
       return { ok: true };
     });
@@ -286,16 +351,17 @@ const mod: ServerModule = {
     // ------------------------------------------------------------------ Mieteinnahmen
     app.get('/zahlungen', { preHandler: requireAuth(P.zahlungenDisplay) }, async (req) => {
       const { jahr } = jahrQuery.parse(req.query);
+      const o = await hausId(req);
       return sql`select z.id, z.vertrag_id, v.nummer, v.name, e.kuerzel as einheit, z.datum::text as datum, z.monat::text as monat,
                         z.betrag::float8 as betrag, z.anteil_miete::float8 as anteil_miete, z.anteil_nk::float8 as anteil_nk, z.notiz
                    from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
-                  where extract(year from z.monat) = ${jahr} order by z.monat desc, z.datum desc, z.id desc`;
+                  where e.objekt_id = ${o} and extract(year from z.monat) = ${jahr} order by z.monat desc, z.datum desc, z.id desc`;
     });
     /** Soll und bereits Gezahltes je Mietverhältnis für einen Monat – Vorbelegung der Erfassung */
     app.get('/soll', { preHandler: requireAuth(P.zahlungenDisplay) }, async (req) => {
       const { monat } = z.object({ monat: datum.transform(monatsErster) }).parse(req.query);
       const ist = await sql`select vertrag_id, sum(betrag)::float8 as betrag from miete.zahlungen where monat = ${monat} group by vertrag_id`;
-      return (await vertraegeLesen()).map((v) => ({ vertrag_id: v.id, nummer: v.nummer, name: v.name, einheit: v.einheit, ...sollMonat(v, monat), bezahlt: ist.find((x) => x.vertrag_id === v.id)?.betrag ?? 0 }))
+      return (await vertraegeLesen(await hausId(req))).map((v) => ({ vertrag_id: v.id, nummer: v.nummer, name: v.name, einheit: v.einheit, ...sollMonat(v, monat), bezahlt: ist.find((x) => x.vertrag_id === v.id)?.betrag ?? 0 }))
         .filter((x) => x.miete + x.nk > 0);
     });
     const zahlungBody = z.object({
@@ -303,12 +369,13 @@ const mod: ServerModule = {
       anteil_miete: betrag.nullish(), anteil_nk: betrag.nullish(), notiz: opt(500),
     });
     /** Anteile: angegeben (Summe muss stimmen) oder nach Soll des Monats vorgeschlagen */
-    async function anteile(b: z.infer<typeof zahlungBody>) {
+    async function anteile(b: z.infer<typeof zahlungBody>, o: number) {
+      await vertragImHaus(b.vertrag_id, o);
       if (b.anteil_miete != null && b.anteil_nk != null) {
         if (Math.abs(b.anteil_miete + b.anteil_nk - b.betrag) > 0.001) throw new BusinessError('Kaltmiete und Nebenkosten ergeben zusammen nicht den Betrag.');
         return { anteil_miete: b.anteil_miete, anteil_nk: b.anteil_nk };
       }
-      const v = (await vertraegeLesen()).find((x) => x.id === b.vertrag_id);
+      const v = (await vertraegeLesen(o)).find((x) => x.id === b.vertrag_id);
       if (!v) throw new BusinessError('Mietverhältnis nicht gefunden.', 404);
       const s = sollMonat(v, b.monat);
       const t = aufteilen(b.betrag, s.miete, s.nk);
@@ -316,14 +383,14 @@ const mod: ServerModule = {
     }
     app.post('/zahlungen', { preHandler: requireAuth(P.zahlungenEdit) }, async (req) => {
       const b = zahlungBody.parse(req.body);
-      const a = await anteile(b);
+      const a = await anteile(b, await hausId(req));
       return change(req, async (tx) => (await tx`insert into miete.zahlungen (vertrag_id, datum, monat, betrag, anteil_miete, anteil_nk, notiz)
                                                  values (${b.vertrag_id}, ${b.datum}, ${b.monat}, ${b.betrag}, ${a.anteil_miete}, ${a.anteil_nk}, ${b.notiz}) returning id`)[0]);
     });
     /** Monatslauf: für alle gewählten Mietverhältnisse den Eingang in Höhe des Solls erfassen (bereits erfasste bleiben unberührt) */
     app.post('/zahlungen/monat', { preHandler: requireAuth(P.zahlungenEdit) }, async (req) => {
       const b = z.object({ monat: datum.transform(monatsErster), datum, vertrag_ids: z.array(z.coerce.number().int().positive()).min(1) }).parse(req.body);
-      const vs = (await vertraegeLesen()).filter((v) => b.vertrag_ids.includes(v.id));
+      const vs = (await vertraegeLesen(await hausId(req))).filter((v) => b.vertrag_ids.includes(v.id));
       return change(req, async (tx) => {
         let n = 0;
         for (const v of vs) {
@@ -340,7 +407,7 @@ const mod: ServerModule = {
     app.put('/zahlungen/:id', { preHandler: requireAuth(P.zahlungenEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = zahlungBody.parse(req.body);
-      const a = await anteile(b);
+      const a = await anteile(b, await hausId(req));
       await change(req, async (tx) => {
         const r = await tx`update miete.zahlungen set vertrag_id = ${b.vertrag_id}, datum = ${b.datum}, monat = ${b.monat}, betrag = ${b.betrag},
                              anteil_miete = ${a.anteil_miete}, anteil_nk = ${a.anteil_nk}, notiz = ${b.notiz} where id = ${id}`;
@@ -364,17 +431,25 @@ const mod: ServerModule = {
       .refine((k) => !k.von || !k.bis || k.bis >= k.von, { message: 'Das Ende des Leistungszeitraums liegt vor dem Beginn.', path: ['bis'] });
     app.get('/kosten', { preHandler: requireAuth(P.kostenDisplay) }, async (req) => {
       const { jahr } = jahrQuery.parse(req.query);
-      return kostenLesen(`${jahr}-01-01`, `${jahr}-12-31`);
+      return kostenLesen(await hausId(req), `${jahr}-01-01`, `${jahr}-12-31`);
     });
+    const kostenPruefen = async (b: z.infer<typeof kostenBody>, o: number) => {
+      await imHaus('kostenarten', b.kostenart_id, o);
+      await imHaus('einheiten', b.einheit_id, o);
+    };
     app.post('/kosten', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
       const b = kostenBody.parse(req.body);
-      return change(req, async (tx) => (await tx`insert into miete.kosten ${tx(b)} returning id`)[0]);
+      const o = await hausId(req);
+      await kostenPruefen(b, o);
+      return change(req, async (tx) => (await tx`insert into miete.kosten ${tx({ ...b, objekt_id: o })} returning id`)[0]);
     });
     app.put('/kosten/:id', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = kostenBody.parse(req.body);
+      const o = await hausId(req);
+      await kostenPruefen(b, o);
       await change(req, async (tx) => {
-        const r = await tx`update miete.kosten set ${tx(b)} where id = ${id}`;
+        const r = await tx`update miete.kosten set ${tx(b)} where id = ${id} and objekt_id = ${o}`;
         if (r.count === 0) throw new BusinessError('Kostenposition nicht gefunden.', 404);
       });
       return { ok: true };
@@ -389,10 +464,10 @@ const mod: ServerModule = {
     app.post('/kosten/:id/beleg', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = z.object({ datei: z.string().trim().min(1).max(200), inhalt: z.string().regex(/^data:[^;]+;base64,/, 'Datei fehlt') }).parse(req.body);
-      const [k] = await sql`select k.datum::text as datum, k.von::text as von, k.bis::text as bis, k.betrag::float8 as betrag, k.lieferant, a.bezeichnung as kostenart
+      const [k] = await sql`select k.datum::text as datum, k.von::text as von, k.bis::text as bis, k.betrag::float8 as betrag, k.lieferant, a.bezeichnung as kostenart, k.objekt_id
                               from miete.kosten k join miete.kostenarten a on a.id = k.kostenart_id where k.id = ${id}`;
       if (!k) throw new BusinessError('Kostenposition nicht gefunden.', 404);
-      const [o] = await sql`select bezeichnung from miete.objekt where id = 1`;
+      const [o] = await sql`select bezeichnung from miete.objekt where id = ${k.objekt_id}`;
       const mime = b.inhalt.slice(5, b.inhalt.indexOf(';'));
       const daten = Buffer.from(b.inhalt.slice(b.inhalt.indexOf(',') + 1), 'base64');
       const d = (x: string) => `${x.slice(8, 10)}.${x.slice(5, 7)}.${x.slice(0, 4)}`;
@@ -410,7 +485,7 @@ const mod: ServerModule = {
     };
     app.get('/paperless/status', { preHandler: requireAuth() }, async (req) => {
       plRecht(req);
-      const [o] = await sql`select paperless_tag from miete.objekt where id = 1`;
+      const o = await hausVon(req);
       return { eingerichtet: !!(await paperlessFuer('miete')), tag: o?.paperless_tag ?? '' };
     });
     app.get('/paperless/suche', { preHandler: requireAuth(P.kostenDisplay) }, async (req) => {
@@ -420,8 +495,8 @@ const mod: ServerModule = {
       return Promise.all(docs.map((d) => dokumentKurz(pl, d)));
     });
     /** Belege in Paperless mit dem Schlagwort des Hauses, die noch keiner Kostenposition zugeordnet sind */
-    app.get('/paperless/eingang', { preHandler: requireAuth(P.kostenDisplay) }, async () => {
-      const [o] = await sql`select paperless_tag from miete.objekt where id = 1`;
+    app.get('/paperless/eingang', { preHandler: requireAuth(P.kostenDisplay) }, async (req) => {
+      const o = await hausVon(req);
       if (!o?.paperless_tag) return { tag: '', dokumente: [] };
       const pl = await paperless();
       const tag = await pl.tag(o.paperless_tag, false);
@@ -449,15 +524,24 @@ const mod: ServerModule = {
     });
     app.get('/zaehler', { preHandler: requireAuth() }, async (req) => {
       if (![P.zaehlerDisplay, P.stammDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
-      return zaehlerLesen();
+      return zaehlerLesen(await hausId(req));
     });
+    const zaehlerPruefen = async (b: z.infer<typeof zaehlerBody>, o: number) => {
+      await imHaus('einheiten', b.einheit_id, o);
+      await imHaus('zaehler', b.haupt_id, o);
+    };
     app.post('/zaehler', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
       const b = zaehlerBody.parse(req.body);
-      return change(req, async (tx) => (await tx`insert into miete.zaehler ${tx(b)} returning id`)[0]);
+      const o = await hausId(req);
+      await zaehlerPruefen(b, o);
+      return change(req, async (tx) => (await tx`insert into miete.zaehler ${tx({ ...b, objekt_id: o })} returning id`)[0]);
     });
     app.put('/zaehler/:id', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = zaehlerBody.parse(req.body);
+      const o = await hausId(req);
+      await imHaus('zaehler', id, o);
+      await zaehlerPruefen(b, o);
       if (b.haupt_id === id) throw new BusinessError('Ein Zähler kann nicht sein eigener Hauptzähler sein.');
       const baum = await sql`select id, haupt_id from miete.zaehler`;
       if (zaehlerKreis(baum as any, id, b.haupt_id)) throw new BusinessError('Ein Zähler kann nicht hinter einem seiner eigenen Unterzähler liegen.');
@@ -480,17 +564,22 @@ const mod: ServerModule = {
     // ------------------------------------------------------------------ Übersicht
     app.get('/uebersicht', { preHandler: requireAuth(P.uebersicht) }, async (req) => {
       const { jahr } = jahrQuery.parse(req.query);
-      return uebersicht(jahr);
+      const h = await hausVon(req);
+      return { ...await uebersicht(h.id, jahr), nutzung: h.nutzung };
     });
 
     // ------------------------------------------------------------------ Nebenkostenabrechnung
     app.get('/abrechnung', { preHandler: requireAuth(P.abrechnungDisplay) }, async (req) => {
       const { jahr } = jahrQuery.parse(req.query);
+      const h = await hausVon(req);
+      nurVermietet(h, 'die Nebenkostenabrechnung');
+      const o = h.id;
       const [{ zeitraum, verteilung, abrechnungen }, einheiten, fest] = await Promise.all([
-        abrechnungJahr(jahr), einheitenLesen(),
-        sql`select id, vertrag_id, kosten::float8 as kosten, vorauszahlungen::float8 as vorauszahlungen, ergebnis::float8 as ergebnis,
-                   erstellt_von, to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am, versendet_am::text as versendet_am, paperless_id
-              from miete.abrechnungen where jahr = ${jahr}`,
+        abrechnungJahr(o, jahr), einheitenLesen(o),
+        sql`select a.id, a.vertrag_id, a.kosten::float8 as kosten, a.vorauszahlungen::float8 as vorauszahlungen, a.ergebnis::float8 as ergebnis,
+                   a.erstellt_von, to_char(a.erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am, a.versendet_am::text as versendet_am, a.paperless_id
+              from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id
+             where a.jahr = ${jahr} and e.objekt_id = ${o}`,
       ]);
       const eigen = new Set(einheiten.filter((e) => e.eigennutzung).map((e) => e.id));
       return {
@@ -503,20 +592,26 @@ const mod: ServerModule = {
     // Abrechnungszeitraum des Jahres (Start- und Enddatum); 01.01.–31.12. = Voreinstellung, dann ohne Eintrag
     app.put('/abrechnung/zeitraum', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
       const b = z.object({ jahr: z.coerce.number().int().min(2000).max(2100), von: datum, bis: datum }).parse(req.body);
-      const fehler = zeitraumPruefen(b, await zeitraeumeLesen());
+      const h = await hausVon(req);
+      nurVermietet(h, 'die Nebenkostenabrechnung');
+      const o = h.id;
+      const fehler = zeitraumPruefen(b, await zeitraeumeLesen(o));
       if (fehler) throw new BusinessError(fehler);
-      await nichtVerwendet(sql`select count(*)::int as n from miete.abrechnungen where jahr = ${b.jahr}` as any,
+      await nichtVerwendet(sql`select count(*)::int as n from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id
+                                where a.jahr = ${b.jahr} and e.objekt_id = ${o}` as any,
         `Für ${b.jahr} ist bereits eine Abrechnung festgeschrieben – zum Ändern des Zeitraums erst wieder öffnen.`);
       const k = kalenderjahr(b.jahr);
       await change(req, (tx) => (b.von === k.von && b.bis === k.bis
-        ? tx`delete from miete.abrechnungszeitraeume where jahr = ${b.jahr}`
-        : tx`insert into miete.abrechnungszeitraeume (jahr, von, bis) values (${b.jahr}, ${b.von}, ${b.bis})
-             on conflict (jahr) do update set von = excluded.von, bis = excluded.bis`));
+        ? tx`delete from miete.abrechnungszeitraeume where objekt_id = ${o} and jahr = ${b.jahr}`
+        : tx`insert into miete.abrechnungszeitraeume (objekt_id, jahr, von, bis) values (${o}, ${b.jahr}, ${b.von}, ${b.bis})
+             on conflict (objekt_id, jahr) do update set von = excluded.von, bis = excluded.bis`));
       return { jahr: b.jahr, von: b.von, bis: b.bis };
     });
     app.post('/abrechnung/festschreiben', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
       const b = z.object({ jahr: z.coerce.number().int(), vertrag_id: z.coerce.number().int().positive() }).parse(req.body);
-      const { zeitraum, verteilung, abrechnungen } = await abrechnungJahr(b.jahr);
+      const o = await hausId(req);
+      await vertragImHaus(b.vertrag_id, o);
+      const { zeitraum, verteilung, abrechnungen } = await abrechnungJahr(o, b.jahr);
       const a = abrechnungen.find((x) => x.vertrag_id === b.vertrag_id);
       if (!a) throw new BusinessError('Das Mietverhältnis liegt nicht im Abrechnungszeitraum.');
       if (zeitraum.bis >= tagHeute()) throw new BusinessError(`Der Abrechnungszeitraum ${b.jahr} ist noch nicht abgeschlossen.`);
@@ -545,10 +640,12 @@ const mod: ServerModule = {
     // Kostenaufteilung des Jahres auf alle Wohnungen als PDF im Querformat
     app.get('/abrechnung/aufteilung/pdf', { preHandler: requireAuth(P.abrechnungDisplay) }, async (req, reply) => {
       const { jahr } = jahrQuery.parse(req.query);
-      const [{ zeitraum: { von, bis }, verteilung, abrechnungen }, einheiten, vertraege, arten, [o], s] = await Promise.all([
-        abrechnungJahr(jahr), einheitenLesen(), vertraegeLesen(), kostenartenLesen(),
-        sql`select bezeichnung, strasse, plz, ort, vermieter from miete.objekt where id = 1`, getPublicSettings(),
+      const h = await hausVon(req);
+      nurVermietet(h, 'die Nebenkostenabrechnung');
+      const [{ zeitraum: { von, bis }, verteilung, abrechnungen }, einheiten, vertraege, arten, s] = await Promise.all([
+        abrechnungJahr(h.id, jahr), einheitenLesen(h.id), vertraegeLesen(h.id), kostenartenLesen(h.id), getPublicSettings(),
       ]);
+      const o = { bezeichnung: h.bezeichnung, strasse: h.strasse, plz: h.plz, ort: h.ort, vermieter: h.vermieter };
       const im = vertraege.filter((v) => v.beginn <= bis && (!v.ende || v.ende >= von)).sort((a, b) => a.beginn.localeCompare(b.beginn));
       const d: AufteilungDruck = {
         jahr, von, bis, objekt: (o ?? { bezeichnung: '', strasse: null, plz: null, ort: null, vermieter: null }) as any,
@@ -568,10 +665,10 @@ const mod: ServerModule = {
 
     async function druck(id: number): Promise<{ html: string; d: AbrechnungDruck; datei: string }> {
       const [r] = await sql`select a.jahr, a.daten, a.vertrag_id, to_char(a.erstellt_am at time zone 'Europe/Berlin', 'DD.MM.YYYY') as erstellt,
-                                   v.name, v.anschrift, e.kuerzel as einheit
+                                   v.name, v.anschrift, e.kuerzel as einheit, e.objekt_id
                               from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id where a.id = ${id}`;
       if (!r) throw new BusinessError('Abrechnung nicht gefunden.', 404);
-      const [o] = await sql`select bezeichnung, strasse, plz, ort, vermieter, vermieter_anschrift, iban from miete.objekt where id = 1`;
+      const [o] = await sql`select bezeichnung, strasse, plz, ort, vermieter, vermieter_anschrift, iban from miete.objekt where id = ${r.objekt_id}`;
       const x = r.daten.abrechnung;
       const d: AbrechnungDruck = { ...x, jahr: r.jahr, zeitraum: r.daten.zeitraum ?? kalenderjahr(r.jahr), objekt: o as any, mieter: { name: r.name, anschrift: r.anschrift, einheit: r.einheit }, erstellt: `${o?.ort ?? ''}${o?.ort ? ', ' : ''}${r.erstellt}` };
       const s = await getPublicSettings();
