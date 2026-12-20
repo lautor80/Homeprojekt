@@ -875,6 +875,9 @@ async function schluesselFortschreiben(tx: Db, adrnr: string, key: string, rgnr:
 export async function aboEinzeln(tx: Db, bid: string) {
   const [f] = await tx`select 1 from tco.bookings_ch where bid = ${bid} and festpreis is not null`;
   if (f) throw new BusinessError('Dieses Abo gilt zum festen Betrag für den Rest der Saison und wird einmalig abgerechnet – eine Einzelabrechnung ist nicht möglich');
+  // als Serie schon abgerechnet: je Termin abzurechnen würde doppelt berechnen
+  const [z] = await tx`select 1 from tco.bookings where bid = ${bid} and status = '3' and assigned = 'Y' limit 1`;
+  if (z) throw new BusinessError('Dieses Abo ist als Serie schon abgerechnet – Umstellen auf Einzelabrechnung nicht möglich');
   await tx`insert into tco.bookings_ch (bid, status_abw) values (${bid}, '1')
            on conflict (bid) do update set status_abw = '1'`;
 }
