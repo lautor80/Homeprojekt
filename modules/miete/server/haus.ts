@@ -2,6 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import { sql } from '../../../server/src/db.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import { haeuserLesen, type Haus } from './daten.js';
+import { bereichVon } from './zugriff.js';
 
 /**
  * Gewähltes Haus einer Anfrage (20.12.2026): Die Oberfläche schickt es je Browser-Tab im Kopf `x-miete-haus` mit
@@ -14,12 +15,18 @@ export const HAUS_KOPF = 'x-miete-haus';
 export async function hausVon(req: FastifyRequest): Promise<Haus> {
   const kopf = req.headers[HAUS_KOPF];
   const roh = (Array.isArray(kopf) ? kopf[0] : kopf) ?? (req.query as Record<string, unknown> | undefined)?.haus;
-  const hs = await haeuserLesen();
+  const hs = await haeuserFuer(req);
   if (!hs.length) throw new BusinessError('Es ist noch kein Haus angelegt.');
   if (roh === undefined || roh === null || roh === '') return hs[0];
   const h = hs.find((x) => x.id === Number(roh));
   if (!h) throw new BusinessError('Das gewählte Haus gibt es nicht mehr – bitte die Seite neu laden.', 404);
   return h;
+}
+
+/** Häuser, auf die der Benutzer zugreifen darf (miete.zugriff; ohne Eintrag alle) */
+export async function haeuserFuer(req: FastifyRequest): Promise<Haus[]> {
+  const [hs, b] = await Promise.all([haeuserLesen(), bereichVon(req)]);
+  return b ? hs.filter((h) => b.has(h.id)) : hs;
 }
 
 /** id des gewählten Hauses */
