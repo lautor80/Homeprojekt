@@ -1,9 +1,13 @@
 /**
  * Vereinskalender, Anfahrt (20.12.2026): Route vom Clubhaus (eigener Spielort) zum Spielort eines Termins.
  *
- * - Strecke und Fahrzeit von OpenRouteService (Anbindung „tco.routen“, kostenloser Schlüssel von openrouteservice.org),
- *   gespeichert je Start/Ziel in tco.spielort_route (180 Tage gültig). Fehlen Koordinaten, sucht ORS die Adresse
- *   (tco.spielort_geocode). Ohne Schlüssel oder bei einem Fehler: Schätzung aus der Luftlinie (× 1,3, 60 km/h), als „ca.“.
+ * - Strecke und Fahrzeit vom freien OSRM-Routenserver der FOSSGIS (routing.openstreetmap.de, gemeinnützig, ohne Konto und
+ *   ohne Schlüssel; Anbindung „tco.routen“ nur, um eine andere OSRM-Adresse einzutragen). Gespeichert je Start/Ziel in
+ *   tco.spielort_route (180 Tage) – pro Spielort fällt also höchstens ein Abruf im halben Jahr an (Nutzungsregeln: geringe
+ *   Last, Quellenangabe, eigener User-Agent). Fehlen Koordinaten, sucht Nominatim (OpenStreetMap) die Adresse
+ *   (tco.spielort_geocode). Bei einem Fehler: Schätzung aus der Luftlinie (× 1,3, 60 km/h), als „ca.“.
+ *   Zuerst war OpenRouteService geplant – dessen Adresse api.openrouteservice.org wird Ende 2026 abgeschaltet, der Nachfolger
+ *   braucht ein Konto mit Tarif; deshalb OSRM (Torsten 20.12.2026: keine Lösung, die nach Probezeit kostet).
  * - Zeiten: „Da sein“ = Beginn − Vorlauf (kal_fahrt_cfg.vorlauf_minuten, Standard 30), „Losfahren“ = Da sein − Fahrzeit.
  * - Kartenkacheln von OpenStreetMap lädt der Server (tco.karten_kacheln, 30 Tage) – der Browser bleibt bei 'self'.
  */
@@ -14,30 +18,34 @@ import { adresseText, entfernungKm, routenLink, type Spielort } from './spielort
 import type { Event } from './logik.js';
 
 export const V_ROUTEN = 'tco.routen';
-export const ORS_URL = 'https://api.openrouteservice.org';
+/** freier OSRM-Server der FOSSGIS e. V. (Profil Auto) */
+export const OSRM_URL = 'https://routing.openstreetmap.de/routed-car';
+const NOMINATIM_URL = 'https://nominatim.openstreetmap.org';
 const UA = 'TC-Oberthal-Vereinsportal (Anfahrt)';
 const GUELTIG_TAGE = 180;
 
 export const ROUTEN_VERBINDUNG: VerbindungDef = {
-  id: V_ROUTEN, text: 'OpenRouteService (Route zum Spielort)', reiter: 'Route',
-  beschreibung: 'Berechnet im Vereinskalender Strecke und Fahrzeit vom Clubhaus zum Spielort (Seitenleiste „Anfahrt“). Kostenlosen '
-    + 'Schlüssel auf openrouteservice.org anlegen (Dashboard → Tokens) und hier eintragen; Adresse leer lassen. Übertragen werden nur '
-    + 'Koordinaten bzw. Adressen der Spielorte, keine Personendaten. Ohne Schlüssel schätzt das Portal die Fahrzeit.',
-  auth: ['header'], header_name: 'Authorization', standardUrl: ORS_URL,
-  felder: { url: 'Adresse der API (leer = https://api.openrouteservice.org)', geheimnis: 'API-Schlüssel', header_name: 'Header (Authorization)' },
+  id: V_ROUTEN, text: 'Routenserver (Route zum Spielort)', reiter: 'Route',
+  beschreibung: 'Berechnet im Vereinskalender Strecke und Fahrzeit vom Clubhaus zum Spielort (Seitenleiste „Anfahrt“). Ohne Eintrag '
+    + 'nutzt das Portal den kostenlosen Routenserver der FOSSGIS (routing.openstreetmap.de, OpenStreetMap-Daten) – kein Konto, kein '
+    + 'Schlüssel. Nur eintragen, wenn ein eigener OSRM-Server genutzt werden soll. Übertragen werden nur Koordinaten der Spielorte, '
+    + 'keine Personendaten. Ist der Server nicht erreichbar, schätzt das Portal die Fahrzeit.',
+  auth: ['keine', 'header'], header_name: 'Authorization', standardUrl: OSRM_URL,
+  felder: { url: `Adresse des OSRM-Servers (leer = ${OSRM_URL})`, geheimnis: 'Header-Wert (nur bei eigenem Server mit Anmeldung)', header_name: 'Header' },
   pruefen: async (v) => {
     try {
-      const r = await orsRoute(v, { lat: 49.5103, lng: 7.0896 }, { lat: 49.4806, lng: 7.0383 });
+      const r = await osrmRoute(v, { lat: 49.5103, lng: 7.0896 }, { lat: 49.4806, lng: 7.0383 });
       return { ok: true, text: `Verbindung in Ordnung (Testroute ${r.km} km, ${r.minuten} Min.).` };
     } catch (e) { return { ok: false, text: (e as Error).message }; }
   },
 };
 
+export type RoutenQuelle = 'OSRM' | 'SCHAETZUNG';
 export interface Punkt { lat: number; lng: number }
 export interface RouteDaten {
   start: { name: string; adresse: string } & Punkt;
   ziel: { name: string; adresse: string; hinweis: string | null } & Punkt;
-  km: number; minuten: number; quelle: 'ORS' | 'SCHAETZUNG';
+  km: number; minuten: number; quelle: RoutenQuelle;
   /** [[lat, lng], …] */
   linie: [number, number][];
   /** HH:MM (Europe/Berlin) */
@@ -58,65 +66,61 @@ export function ausduennen(p: [number, number][], max = 150): [number, number][]
   return Array.from({ length: max }, (_, i) => p[Math.round(i * schritt)]);
 }
 
-const basis = (v: Verbindung) => (v.url.trim() || ORS_URL).replace(/\/+$/, '');
-async function orsAbruf(v: Verbindung, pfad: string, init?: RequestInit): Promise<unknown> {
-  if (!v.geheimnis) throw new BusinessError('Für OpenRouteService ist kein Schlüssel hinterlegt.');
-  const res = await fetch(`${basis(v)}${pfad}`, {
-    ...init, headers: { Authorization: v.geheimnis, 'User-Agent': UA, Accept: 'application/json, application/geo+json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}) },
-    signal: AbortSignal.timeout(10_000),
+const basis = (v: Verbindung | null) => ((v?.url ?? '').trim() || OSRM_URL).replace(/\/+$/, '');
+const kopf = (v: Verbindung | null): Record<string, string> => ({
+  'User-Agent': UA, Accept: 'application/json',
+  ...(v?.auth_art === 'header' && v.geheimnis ? { [v.header_name || 'Authorization']: v.geheimnis } : {}),
+});
+
+/** Autoroute von a nach b (OSRM-API v1) */
+export async function osrmRoute(v: Verbindung | null, a: Punkt, b: Punkt): Promise<{ km: number; minuten: number; linie: [number, number][] }> {
+  const res = await fetch(`${basis(v)}/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=simplified&geometries=geojson`, {
+    headers: kopf(v), signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) {
-    const t = await res.text().catch(() => '');
-    throw new BusinessError(res.status === 401 || res.status === 403 ? 'OpenRouteService lehnt den Schlüssel ab.' : `OpenRouteService antwortet mit ${res.status}${t ? `: ${t.slice(0, 200)}` : ''}`);
-  }
-  return res.json();
+  if (!res.ok) throw new BusinessError(`Routenserver antwortet mit ${res.status}.`);
+  const j = await res.json() as { code?: string; routes?: { distance?: number; duration?: number; geometry?: { coordinates?: [number, number][] } }[] };
+  const r = j.routes?.[0];
+  if (j.code !== 'Ok' || r?.distance == null || r?.duration == null) throw new BusinessError('Routenserver hat keine Route gefunden.');
+  const linie = ausduennen((r.geometry?.coordinates ?? []).map(([lng, lat]) => [Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6] as [number, number]));
+  return { km: Math.round((r.distance / 1000) * 10) / 10, minuten: Math.max(1, Math.round(r.duration / 60)), linie };
 }
 
-/** Autoroute von a nach b */
-export async function orsRoute(v: Verbindung, a: Punkt, b: Punkt): Promise<{ km: number; minuten: number; linie: [number, number][] }> {
-  const j = await orsAbruf(v, '/v2/directions/driving-car/geojson', { method: 'POST', body: JSON.stringify({ coordinates: [[a.lng, a.lat], [b.lng, b.lat]] }) }) as {
-    features?: { properties?: { summary?: { distance?: number; duration?: number } }; geometry?: { coordinates?: [number, number][] } }[];
-  };
-  const f = j.features?.[0];
-  const s = f?.properties?.summary;
-  if (!f || s?.distance == null || s?.duration == null) throw new BusinessError('OpenRouteService hat keine Route gefunden.');
-  const linie = ausduennen((f.geometry?.coordinates ?? []).map(([lng, lat]) => [Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6] as [number, number]));
-  return { km: Math.round((s.distance / 1000) * 10) / 10, minuten: Math.max(1, Math.round(s.duration / 60)), linie };
-}
-
-/** Adresse suchen (nur Deutschland); null = nicht gefunden */
-async function orsSuche(v: Verbindung, text: string): Promise<Punkt | null> {
-  const j = await orsAbruf(v, `/geocode/search?text=${encodeURIComponent(text)}&boundary.country=DE&size=1`) as { features?: { geometry?: { coordinates?: [number, number] } }[] };
-  const c = j.features?.[0]?.geometry?.coordinates;
-  return c ? { lat: c[1], lng: c[0] } : null;
+/** Adresse über Nominatim suchen (nur Deutschland); null = nicht gefunden */
+async function adresseSuchen(text: string): Promise<Punkt | null> {
+  const res = await fetch(`${NOMINATIM_URL}/search?format=jsonv2&limit=1&countrycodes=de&q=${encodeURIComponent(text)}`, {
+    headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new BusinessError(`OpenStreetMap-Suche antwortet mit ${res.status}.`);
+  const [d] = await res.json() as { lat?: string; lon?: string }[];
+  const p = d ? { lat: Number(d.lat), lng: Number(d.lon) } : null;
+  return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? p : null;
 }
 
 type Ort = Pick<Spielort, 'name' | 'strasse' | 'plz' | 'ort' | 'lat' | 'lng'>;
-/** Koordinaten eines Spielorts – gepflegt oder (gespeichert) über ORS gesucht */
-async function koordinaten(db: Db, v: Verbindung | null, o: Ort): Promise<Punkt | null> {
+/** Koordinaten eines Spielorts – gepflegt oder (gespeichert) über Nominatim gesucht */
+async function koordinaten(db: Db, o: Ort): Promise<Punkt | null> {
   if (o.lat != null && o.lng != null) return { lat: Number(o.lat), lng: Number(o.lng) };
   const adresse = adresseText(o);
-  if (!adresse || !v?.geheimnis) return null;
+  if (!adresse) return null;
   const [c] = await db`select lat, lng from tco.spielort_geocode where adresse = ${adresse}`;
   if (c) return c.lat == null ? null : { lat: Number(c.lat), lng: Number(c.lng) };
   let p: Punkt | null = null;
-  try { p = await orsSuche(v, adresse); } catch { return null; }
+  try { p = await adresseSuchen(adresse); } catch { return null; }
   await db`insert into tco.spielort_geocode (adresse, lat, lng) values (${adresse}, ${p?.lat ?? null}, ${p?.lng ?? null}) on conflict (adresse) do update set lat = excluded.lat, lng = excluded.lng, gesucht_am = now()`;
   return p;
 }
 
 const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
-/** Strecke und Fahrzeit zwischen zwei Punkten – gespeichert, sonst ORS, sonst Schätzung */
-export async function strecke(db: Db, v: Verbindung | null, a: Punkt, b: Punkt): Promise<{ km: number; minuten: number; linie: [number, number][]; quelle: 'ORS' | 'SCHAETZUNG' }> {
-  const [s] = await db`select km, minuten, linie, quelle from tco.spielort_route
+/** Strecke und Fahrzeit zwischen zwei Punkten – gespeichert, sonst Routenserver, sonst Schätzung */
+export async function strecke(db: Db, v: Verbindung | null, a: Punkt, b: Punkt): Promise<{ km: number; minuten: number; linie: [number, number][]; quelle: RoutenQuelle }> {
+  const [s] = await db`select km, minuten, linie, quelle, berechnet_am > now() - interval '1 day' as frisch from tco.spielort_route
                         where start_lat = ${r6(a.lat)} and start_lng = ${r6(a.lng)} and ziel_lat = ${r6(b.lat)} and ziel_lng = ${r6(b.lng)}
                           and berechnet_am > now() - make_interval(days => ${GUELTIG_TAGE})`;
-  // eine gespeicherte Schätzung gilt nur, solange kein Schlüssel da ist
-  if (s && (s.quelle === 'ORS' || !v?.geheimnis)) return { km: Number(s.km), minuten: Number(s.minuten), linie: s.linie as [number, number][], quelle: s.quelle };
-  let r: { km: number; minuten: number; linie: [number, number][]; quelle: 'ORS' | 'SCHAETZUNG' };
+  // eine gespeicherte Schätzung gilt nur einen Tag – danach fragt das Portal den Routenserver erneut
+  if (s && (s.quelle === 'OSRM' || s.frisch)) return { km: Number(s.km), minuten: Number(s.minuten), linie: s.linie as [number, number][], quelle: s.quelle };
+  let r: { km: number; minuten: number; linie: [number, number][]; quelle: RoutenQuelle };
   try {
-    if (!v?.geheimnis) throw new Error('kein Schlüssel');
-    r = { ...(await orsRoute(v, a, b)), quelle: 'ORS' };
+    r = { ...(await osrmRoute(v, a, b)), quelle: 'OSRM' };
   } catch {
     r = { ...schaetzen(a, b), linie: [[a.lat, a.lng], [b.lat, b.lng]], quelle: 'SCHAETZUNG' };
   }
@@ -135,10 +139,9 @@ export async function routeLesen(db: Db, e: Pick<Event, 'beginn' | 'spielort'>):
   if (!ziel || ziel.eigen) return null;
   const [start] = await db`select name, strasse, plz, ort, lat, lng from tco.spielorte where eigen limit 1`;
   if (!start) return null;
-  const v0 = await verbindungLesen(V_ROUTEN, db as never).catch(() => null);
-  const v = v0?.geheimnis ? v0 : null;
-  const a = await koordinaten(db, v, start as Ort);
-  const b = await koordinaten(db, v, ziel);
+  const v = await verbindungLesen(V_ROUTEN, db as never).catch(() => null);
+  const a = await koordinaten(db, start as Ort);
+  const b = await koordinaten(db, ziel);
   if (!a || !b) return null;
   const s = await strecke(db, v, a, b);
   const [c] = await db`select vorlauf_minuten from tco.kal_fahrt_cfg where id = 1`;

@@ -178,11 +178,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** *Veranstaltungen pflegen*.
 - **Danach:** Mitglieder sehen die gesuchten Helfer und tragen sich ein. Eine entfernte Aufgabe löscht auch die Einträge dazu.
 
-### Route zum Spielort einrichten (OpenRouteService)
+### Route zum Spielort (ohne Einrichtung)
 
-- **So geht es:** Auf openrouteservice.org kostenlos registrieren, unter **Dashboard → Tokens** einen Schlüssel anlegen. Im Portal unter **Administration → Schnittstellen → Route** bei **OpenRouteService (Route zum Spielort)** den **API-Schlüssel** eintragen (Adresse leer lassen), **Prüfen**, **Sichern**.
-- **Wer darf:** wer die Schnittstellen pflegt (Administration).
-- **Danach:** Die Anfahrt zeigt die echte Fahrzeit und die Strecke auf der Karte; jede Strecke wird einmal berechnet und ein halbes Jahr gespeichert. Ohne Schlüssel schätzt das Portal die Fahrzeit aus der Luftlinie (Anzeige „ca.“, gestrichelte Linie). Start ist der eigene Spielort (Vereinsanlage, Koordinaten unter **Spielorte**). Übertragen werden nur Koordinaten bzw. Adressen der Spielorte; die Kartenbilder von OpenStreetMap lädt der Server, nicht der Browser der Mitglieder.
+- **So geht es:** Nichts einzurichten. Das Portal fragt Strecke und Fahrzeit beim kostenlosen Routenserver der FOSSGIS ab (routing.openstreetmap.de, OpenStreetMap-Daten, ohne Konto und ohne Schlüssel). Wichtig ist nur, dass der eigene Spielort (Vereinsanlage) unter **Spielorte** Koordinaten hat. Wer einen eigenen OSRM-Server betreibt, trägt dessen Adresse unter **Administration → Schnittstellen → Route** ein.
+- **Wer darf:** wer die Schnittstellen pflegt (Administration), nur für eine andere Serveradresse.
+- **Danach:** Die Anfahrt zeigt die echte Fahrzeit und die Strecke auf der Karte; jede Strecke wird einmal berechnet und ein halbes Jahr gespeichert. Ist der Routenserver nicht erreichbar, schätzt das Portal die Fahrzeit aus der Luftlinie (Anzeige „ca.“, gestrichelte Linie) und versucht es am nächsten Tag erneut. Übertragen werden nur Koordinaten bzw. Adressen der Spielorte; die Kartenbilder von OpenStreetMap lädt der Server, nicht der Browser der Mitglieder.
 
 ### Fahrgemeinschaft ein- und ausschalten
 

@@ -1,6 +1,6 @@
 -- Vereinskalender, Anfahrt (20.12.2026): Route vom Clubhaus (eigener Spielort) zum Spielort eines Termins.
--- Fahrzeit und Strecke kommen von OpenRouteService (Administration → Schnittstellen → Route, kostenloser Schlüssel) und werden
--- je Start/Ziel gespeichert; ohne Schlüssel oder bei einem Fehler schätzt das Portal (Luftlinie × 1,3, 60 km/h) und zeigt „ca.“.
+-- Fahrzeit und Strecke kommen vom freien OSRM-Routenserver der FOSSGIS (routing.openstreetmap.de, ohne Konto/Schlüssel) und werden
+-- je Start/Ziel gespeichert; ist er nicht erreichbar, schätzt das Portal (Luftlinie × 1,3, 60 km/h) und zeigt „ca.“.
 create table if not exists tco.spielort_route (
   start_lat    numeric(9, 6) not null,
   start_lng    numeric(9, 6) not null,
@@ -9,12 +9,12 @@ create table if not exists tco.spielort_route (
   km           numeric(7, 1) not null,
   minuten      int  not null,
   linie        jsonb not null default '[]',          -- [[lat, lng], …], ausgedünnt
-  quelle       text not null check (quelle in ('ORS', 'SCHAETZUNG')),
+  quelle       text not null check (quelle in ('OSRM', 'SCHAETZUNG')),
   berechnet_am timestamptz not null default now(),
   primary key (start_lat, start_lng, ziel_lat, ziel_lng)
 );
 
--- Adressen ohne Koordinaten, die OpenRouteService gefunden hat (Spielorte selbst bleiben unverändert)
+-- Adressen ohne Koordinaten, die Nominatim (OpenStreetMap) gefunden hat (Spielorte selbst bleiben unverändert)
 create table if not exists tco.spielort_geocode (
   adresse      text primary key,
   lat          numeric(9, 6),

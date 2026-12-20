@@ -22,7 +22,7 @@ export function useRoute(id: number, an: boolean) {
   return r;
 }
 
-const ca = (r: RouteDaten) => (r.quelle === 'ORS' ? '' : 'ca. ');
+const ca = (r: RouteDaten) => (r.quelle === 'OSRM' ? '' : 'ca. ');
 export const routeKurz = (r: RouteDaten) => `${ca(r)}${r.minuten} Min. · losfahren ${r.losfahren}`;
 
 // Web-Mercator: Pixel auf Zoomstufe z
@@ -56,11 +56,11 @@ export function RoutenKarte({ r, breite = 360, hoehe = 170 }: { r: RouteDaten; b
                  onError={(ev) => { (ev.currentTarget as SVGImageElement).style.display = 'none'; }} />
         ))}
         <polyline points={linie} fill="none" stroke="#fff" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />
-        <polyline points={linie} fill="none" stroke="#0a6ed1" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={r.quelle === 'ORS' ? undefined : '6 5'} />
+        <polyline points={linie} fill="none" stroke="#0a6ed1" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={r.quelle === 'OSRM' ? undefined : '6 5'} />
         <circle cx={sx} cy={sy} r={6} fill="#fff" stroke="#0854a0" strokeWidth={3} />
         <circle cx={zx} cy={zy} r={7} fill="#d20a0a" stroke="#fff" strokeWidth={2} />
       </svg>
-      <span className="portal-rt__osm">© OpenStreetMap</span>
+      <span className="portal-rt__osm">{r.quelle === 'OSRM' ? '© OpenStreetMap · Route: OSRM/FOSSGIS' : '© OpenStreetMap'}</span>
     </a>
   );
 }
@@ -86,7 +86,7 @@ export function RouteBlock({ r, titel }: { r: RouteDaten; titel: string }) {
           <span>Da sein</span><strong>{r.da_sein} <span className="portal-muted portal-small">({r.vorlauf_minuten} Min. vorher)</span></strong>
           <span>Losfahren</span><strong>spätestens {r.losfahren}</strong>
         </div>
-        {r.quelle !== 'ORS' && <span className="portal-muted portal-small">Fahrzeit geschätzt (Luftlinie).</span>}
+        {r.quelle !== 'OSRM' && <span className="portal-muted portal-small">Fahrzeit geschätzt (Luftlinie).</span>}
         {r.ziel.hinweis && <span className="portal-muted portal-small">Hinweis: {r.ziel.hinweis}</span>}
         <div className="portal-fg__knoepfe">
           <Button design="Emphasized" icon="journey-depart" onClick={() => window.open(r.links.ab_clubhaus, '_blank', 'noopener')}>Route ab {r.start.name}</Button>

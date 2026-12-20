@@ -243,7 +243,7 @@ async function fahrzeitText(tx: Db, spielortId: number | null, beginn: unknown):
     if (!o) return '';
     const { routeLesen } = await import('./route.js');
     const r = await routeLesen(tx, { beginn: new Date(beginn as string).toISOString(), spielort: o as never });
-    return r ? ` Ziel: ${r.ziel.name}, ${r.quelle === 'ORS' ? '' : 'ca. '}${r.minuten} Min. Fahrt.` : '';
+    return r ? ` Ziel: ${r.ziel.name}, ${r.quelle === 'OSRM' ? '' : 'ca. '}${r.minuten} Min. Fahrt.` : '';
   } catch { return ''; }
 }
 

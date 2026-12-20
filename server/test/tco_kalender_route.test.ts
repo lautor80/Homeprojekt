@@ -1,5 +1,5 @@
 /**
- * Vereinskalender, Anfahrt: Route vom Clubhaus zum Spielort (OpenRouteService, gespeichert, Schätzung als Rückfall),
+ * Vereinskalender, Anfahrt: Route vom Clubhaus zum Spielort (OSRM der FOSSGIS, gespeichert, Schätzung als Rückfall),
  * Zeiten „Da sein“/„Losfahren“, Kartenkacheln über das Portal und Push mit Fahrzeit vor der Abfahrt.
  */
 import { test, before, after } from 'node:test';
@@ -27,20 +27,21 @@ async function admin(method: string, path: string, payload?: unknown) {
 }
 const K = '/api/m/tco/kalender';
 
-// fetch: OpenRouteService und OpenStreetMap werden nachgestellt
+// fetch: Routenserver (OSRM), Nominatim und OpenStreetMap werden nachgestellt
 const echt = globalThis.fetch;
 const aufrufe: string[] = [];
-let orsFehler = false;
+let osrmFehler = false;
 before(async () => {
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const u = String(input instanceof Request ? input.url : input);
-    if (u.includes('openrouteservice')) {
+    if (u.includes('routing.openstreetmap.de') || u.includes('osrm.example')) {
       aufrufe.push(u);
-      if (orsFehler) return new Response('kaputt', { status: 500 });
-      assert.equal((init?.headers as Record<string, string>).Authorization, 'geheim-ors');
-      return Response.json({ features: [{ properties: { summary: { distance: 18_400, duration: 1_310 } },
-        geometry: { coordinates: [[7.08, 49.51], [7.06, 49.50], [7.04, 49.48]] } }] });
+      if (osrmFehler) return new Response('kaputt', { status: 500 });
+      assert.match((init?.headers as Record<string, string>)['User-Agent'], /TC-Oberthal/);
+      return Response.json({ code: 'Ok', routes: [{ distance: 18_400, duration: 1_310,
+        geometry: { type: 'LineString', coordinates: [[7.08, 49.51], [7.06, 49.50], [7.04, 49.48]] } }] });
     }
+    if (u.includes('nominatim.openstreetmap.org')) { aufrufe.push(u); return Response.json([{ lat: '49.4651', lon: '7.0123' }]); }
     if (u.includes('tile.openstreetmap.org')) { aufrufe.push(u); return new Response(Buffer.from('PNGDATA'), { status: 200 }); }
     return echt(input as never, init);
   }) as typeof fetch;
@@ -60,39 +61,49 @@ test('Anfahrt: Route, Zeiten, Schätzung, Kacheln, Push', async () => {
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const ev = r.body.id;
 
-  // ohne Schlüssel: Schätzung, gespeichert, keine Anfrage an ORS
+  // ohne Einrichtung: freier OSRM-Server, danach aus dem Speicher
   r = await admin('GET', `${K}/${ev}/route`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const s = r.body.route;
-  assert.equal(s.quelle, 'SCHAETZUNG');
   assert.equal(s.start.name, 'Clubhaus');
   assert.equal(s.ziel.hinweis, 'Parkplatz hinter der Halle');
-  assert.ok(s.minuten >= 5 && s.km > 4);
-  assert.deepEqual([s.beginn, s.da_sein], ['13:00', '12:30']);
+  assert.deepEqual([s.quelle, s.km, s.minuten, s.linie.length], ['OSRM', 18.4, 22, 3]);
+  assert.deepEqual([s.beginn, s.da_sein, s.losfahren], ['13:00', '12:30', '12:08']);
+  assert.deepEqual(s.linie[0], [49.51, 7.08]);
   assert.match(s.links.ab_clubhaus, /origin=49\.510300,7\.089600&destination=49\.480000,7\.040000/);
-  assert.equal(aufrufe.length, 0);
-
-  // mit Schlüssel: ORS ersetzt die gespeicherte Schätzung; danach aus dem Speicher
-  await sql`insert into core.verbindungen (id, url, auth_art, header_name, geheimnis) values ('tco.routen', '', 'header', 'Authorization', 'geheim-ors')`;
-  verbindungenCacheLeeren();
-  r = await admin('GET', `${K}/${ev}/route`);
-  assert.deepEqual([r.body.route.quelle, r.body.route.km, r.body.route.minuten, r.body.route.linie.length], ['ORS', 18.4, 22, 3]);
-  assert.deepEqual([r.body.route.da_sein, r.body.route.losfahren], ['12:30', '12:08']);
-  assert.deepEqual(r.body.route.linie[0], [49.51, 7.08]);
+  assert.match(aufrufe[0], /^https:\/\/routing\.openstreetmap\.de\/routed-car\/route\/v1\/driving\/7\.0896,49\.5103;7\.04,49\.48\?/);
   await admin('GET', `${K}/${ev}/route`);
-  assert.equal(aufrufe.filter((u) => u.includes('directions')).length, 1, 'einmal berechnet, dann gespeichert');
+  assert.equal(aufrufe.filter((u) => u.includes('/route/v1/')).length, 1, 'einmal berechnet, dann gespeichert');
 
   // Vorlauf änderbar
   assert.equal((await admin('PUT', `${K}/fahrgemeinschaft/cfg`, { hinweis_stunden: 48, erinnerung_minuten: 60, vorlauf_minuten: 45 })).status, 200);
   r = await admin('GET', `${K}/${ev}/route`);
   assert.deepEqual([r.body.route.da_sein, r.body.route.losfahren], ['12:15', '11:53']);
 
-  // ORS gestört und nichts gespeichert: Schätzung statt Fehler
-  orsFehler = true;
+  // Routenserver gestört und nichts gespeichert: Schätzung statt Fehler; die Schätzung gilt nur einen Tag
+  osrmFehler = true;
   await sql`delete from tco.spielort_route`;
   r = await admin('GET', `${K}/${ev}/route`);
   assert.equal(r.body.route.quelle, 'SCHAETZUNG');
-  orsFehler = false;
+  assert.ok(r.body.route.minuten >= 5 && r.body.route.km > 4);
+  osrmFehler = false;
+  await sql`update tco.spielort_route set berechnet_am = now() - interval '2 days'`;
+  r = await admin('GET', `${K}/${ev}/route`);
+  assert.equal(r.body.route.quelle, 'OSRM', 'alte Schätzung wird ersetzt');
+
+  // eigener OSRM-Server in der Anbindung
+  await sql`insert into core.verbindungen (id, url, auth_art) values ('tco.routen', 'https://osrm.example/', 'keine')`;
+  verbindungenCacheLeeren();
+  await sql`delete from tco.spielort_route`;
+  await admin('GET', `${K}/${ev}/route`);
+  assert.match(aufrufe.at(-1)!, /^https:\/\/osrm\.example\/route\/v1\/driving\//);
+
+  // Spielort ohne Koordinaten: Adresse über Nominatim, gespeichert
+  const [o2] = await sql`insert into tco.spielorte (name, art, strasse, plz, ort) values ('TC Y', 'ANLAGE', 'Waldweg 1', '66640', 'Namborn') returning id`;
+  r = await admin('POST', K, { titel: 'Damen (auswärts): TC Y – TC Oberthal', kategorie: 'MANNSCHAFT', beginn: beginn.toISOString(), spielort_id: o2.id });
+  assert.deepEqual([(await admin('GET', `${K}/${r.body.id}/route`)).body.route.ziel.lat], [49.4651]);
+  await admin('GET', `${K}/${r.body.id}/route`);
+  assert.equal(aufrufe.filter((u) => u.includes('nominatim')).length, 1);
 
   // Heimspiel (eigener Spielort) hat keine Route
   const [eigen] = await sql`select id from tco.spielorte where eigen`;
