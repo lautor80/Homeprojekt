@@ -341,6 +341,7 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
   erkanntStart?: Auslesen | null;
 }) {
   const letzter = [...v.preise].sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab)).at(-1);
+  const [preisId, setPreisId] = useState<number | null>(null);
   const [p, setP] = useState({ gueltig_ab: heute(), arbeitspreis: preisText(letzter?.arbeitspreis), grundpreis: zahlDe(letzter?.grundpreis), abschlag: zahlDe(letzter?.abschlag) });
   const [fehler, setFehler] = useState<string | null>(null);
   const [erkannt, setErkannt] = useState<Auslesen | null>(erkanntStart?.erkannt?.belege.length ? erkanntStart : null);
@@ -349,8 +350,10 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
 
   async function preisSichern() {
     try {
-      await api.post(`${V}/${v.id}/preise`, { gueltig_ab: p.gueltig_ab, arbeitspreis: zahl(p.arbeitspreis), grundpreis: zahl(p.grundpreis), abschlag: p.abschlag.trim() ? zahl(p.abschlag) : null });
-      toast('Preis gesichert'); onGeaendert();
+      const body = { gueltig_ab: p.gueltig_ab, arbeitspreis: zahl(p.arbeitspreis), grundpreis: zahl(p.grundpreis), abschlag: p.abschlag.trim() ? zahl(p.abschlag) : null };
+      if (preisId) await api.put(`${V}/preise/${preisId}`, body);
+      else await api.post(`${V}/${v.id}/preise`, body);
+      toast('Preis gesichert'); setPreisId(null); onGeaendert();
     } catch (e) { setFehler((e as Error).message); }
   }
   async function preisWeg(id: number) {
@@ -411,10 +414,13 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
         { titel: 'Arbeitspreis', rechts: true, wert: (x) => `${preisText(x.arbeitspreis)} ct/kWh` },
         { titel: 'Grundpreis', rechts: true, wert: (x) => `${eur(x.grundpreis)}/Monat` },
         { titel: 'Abschlag', rechts: true, wert: (x) => (x.abschlag == null ? '' : `${eur(x.abschlag)}/Monat`) },
-        ...(edit ? [{ titel: '', wert: (x: Preis) => <Button design="Transparent" icon="delete" tooltip="Löschen" disabled={v.preise.length <= 1} onClick={() => preisWeg(x.id)} /> }] : []),
+        ...(edit ? [{ titel: '', wert: (x: Preis) => <>
+          <Button design="Transparent" icon="edit" tooltip="Ändern (auch Gültig ab)" onClick={() => { setPreisId(x.id); setP({ gueltig_ab: x.gueltig_ab, arbeitspreis: preisText(x.arbeitspreis), grundpreis: zahlDe(x.grundpreis), abschlag: zahlDe(x.abschlag) }); }} />
+          <Button design="Transparent" icon="delete" tooltip="Löschen" disabled={v.preise.length <= 1} onClick={() => preisWeg(x.id)} />
+        </> }] : []),
       ]} />
       {edit && <>
-        <h4 style={{ margin: '1rem 0 0.4rem' }}>Neuer Preis ab Stichtag (Preisänderung)</h4>
+        <h4 style={{ margin: '1rem 0 0.4rem' }}>{preisId ? `Preis ab ${dat(v.preise.find((x) => x.id === preisId)?.gueltig_ab ?? p.gueltig_ab)} ändern` : 'Neuer Preis ab Stichtag (Preisänderung)'}</h4>
         <FormGrid>
           <DatumFeld label="Gültig ab" required value={p.gueltig_ab} onChange={(x) => setP({ ...p, gueltig_ab: x })} />
           <ZahlFeld label="Arbeitspreis" einheit="ct/kWh" required value={p.arbeitspreis} onChange={(x) => setP({ ...p, arbeitspreis: x })} />
@@ -422,6 +428,7 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
           <ZahlFeld label="Abschlag" einheit="€/Monat" value={p.abschlag} onChange={(x) => setP({ ...p, abschlag: x })} />
         </FormGrid>
         <Button style={{ marginTop: '0.5rem' }} icon="add" disabled={!p.gueltig_ab || !p.arbeitspreis.trim()} onClick={preisSichern}>Preis sichern</Button>
+        {preisId && <Button style={{ marginTop: '0.5rem' }} design="Transparent" onClick={() => setPreisId(null)}>Abbrechen</Button>}
         <p className="portal-muted" style={{ fontSize: '0.8rem' }}>Eine Preiserhöhung mit Stichtag in der Zukunft zeigt das Sonderkündigungsrecht bis zum Vortag an.</p>
       </>}
 
@@ -500,6 +507,8 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
   };
   const [f, setF] = useState(() => (erkanntStart ? uebernehmen(leer, erkanntStart, !!start.id) : leer));
   const [dateien, setDateien] = useState<File[]>(dateienStart ?? []);
+  // Links (z. B. vorhandenes Paperless-Dokument) – vorgemerkt, mit dem Sichern verknüpft
+  const [links, setLinks] = useState<{ url: string; bezeichnung: string | null }[]>([]);
   const [erkannt, setErkannt] = useState<Auslesen | null>(erkanntStart);
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -574,12 +583,19 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
           meldung = [meldung, r.text].filter(Boolean).join(' ');
         } catch (e) { meldung = [meldung, `Vertrag gesichert, Ablage in Paperless fehlgeschlagen: ${(e as Error).message}`].filter(Boolean).join(' '); }
       }
+      for (const l of links) {
+        try { await api.post(`${V}/${id}/links`, l); } catch (e) { meldung = [meldung, `Link „${l.bezeichnung ?? l.url}“ nicht verknüpft: ${(e as Error).message}`].filter(Boolean).join(' '); }
+      }
+      if (links.length) meldung = [meldung, `${links.length} Link${links.length === 1 ? '' : 's'} verknüpft.`].filter(Boolean).join(' ');
       toast(meldung ? `Vertrag gesichert. ${meldung}` : 'Vertrag gesichert');
       onClose(start.id ? true : id!);
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
 
-  const vorgemerkt: RahmenAnlage[] = dateien.map((d, i) => ({ key: `d${i}`, name: d.name, groesse: d.size, info: 'vorgemerkt', entfernen: () => setDateien(dateien.filter((_, j) => j !== i)) }));
+  const vorgemerkt: RahmenAnlage[] = [
+    ...dateien.map((d, i) => ({ key: `d${i}`, name: d.name, groesse: d.size, info: 'vorgemerkt', entfernen: () => setDateien(dateien.filter((_, j) => j !== i)) })),
+    ...links.map((l, i) => ({ key: `l${i}`, name: l.bezeichnung ?? l.url, href: l.url, link: true, info: 'vorgemerkt', entfernen: () => setLinks(links.filter((_, j) => j !== i)) })),
+  ];
   const e = erkannt?.erkannt;
   return (
     <Dialog open headerText={start.id ? `Vertrag ändern – ${name(start as Vertrag)}` : f.status === 'angebot' ? 'Angebot erfassen' : 'Versorgungsvertrag anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
@@ -627,6 +643,7 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
         Die berechneten Kosten ersetzen in Übersicht und Nebenkostenabrechnung die Belege der Kostenart „{kostenarten.find((k) => k.id === f.kostenart_id)?.bezeichnung}“ im Vertragszeitraum.
       </p>}
       <AnlagenRahmen ablageTitel={start.id ? `Vertrag „${name(start as Vertrag)}“` : 'den neuen Vertrag'} anlagen={vorgemerkt} hochladen={ablegen}
+        verknuepfen={async (url, bezeichnung) => { setLinks((l) => [...l, { url, bezeichnung }]); return 'Link vorgemerkt – er wird mit dem Sichern verknüpft.'; }}
         hinweis={`${ANLAGEN_HINWEIS} Auftrags- oder Vertragsbestätigung (PDF) hineinziehen – erkannte Angaben werden vorbelegt.`} />
     </Dialog>
   );

@@ -161,6 +161,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   ist es in der Datenbank im Klartext (wie die übrigen Zugangsdaten des Portals, z. B. Verbindungen) – Sicherungen daher
   verschlüsselt anlegen. Passwort leeren und sichern = löschen.
 - **Preise ab Stichtag** (brutto): Arbeitspreis ct/kWh, Grundpreis €/Monat, Abschlag €/Monat. Preisänderung = neue Zeile.
+  Jede Zeile lässt sich ändern (Stift), auch *Gültig ab*. Wird der Lieferbeginn im Vertrag verschoben, wandert der erste
+  Preis mit, wenn er ab dem alten Beginn galt oder erst nach dem neuen beginnt (z. B. Grundversorgung rückwirkend ab Wechsel).
 - **Ein Vertrag je Zähler**: Überschneidungen liefernder Verträge werden abgelehnt. Beim Anlegen des Nachfolgers kann der
   laufende Vertrag zum Vortag beendet werden (*gekündigt* bzw. *beendet*). Angebote dürfen sich überschneiden.
 - **Kosten** = Verbrauch aus den Ablesungen (Grenzen wie in der Abrechnung, sonst linear) × Arbeitspreis je Preisperiode +
@@ -187,7 +189,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   bestehenden Vertrags: abgelegtes PDF wird ebenfalls ausgelesen → *Erkannte Werte übernehmen* bzw. *als neuen Preis vormerken*.
 - **Anlagen**: Anlagen-Rahmen (`AnlagenRahmen`), Ablagekontext *Versorgungsvertrag* (`versorgung.vertrag`: Titel
   „Versorgungsvertrag {zaehler} – {anbieter} {tarif}“, Korrespondent = Anbieter, Tags „Versorgungsvertrag, {objekt}“); das Portal
-  speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich.
+  speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich – auch schon beim neuen Vertrag
+  (*Link verknüpfen* bzw. die Paperless-Suche des Rahmens; vorgemerkt, mit dem Sichern verknüpft).
 - **Seit Vertragsbeginn** (20.12.2026, Torsten): Die Vertragsliste zeigt je Vertrag Verbrauch und Kosten ab Vertragsbeginn bis zur
   letzten Ablesung im Vertrag (bzw. Vertragsende), ohne Schätzung darüber hinaus; „*“ = Teil geschätzt (Ablesung zum Beginn fehlt).
 - **Zähler**: Die Zählerkarte zeigt den laufenden Vertrag mit *kündbar bis* und Ampel, Knopf *Verträge*.
