@@ -145,8 +145,36 @@ Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im 
 | **Laufende Kosten** | `miete.kosten:display` / `:edit` | Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
 | **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
 | **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
+| **Balkonkraftwerk** | `miete.zaehler:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Erzeugung je Monat aller Jahre, Reiter *Jahre / Monate / Tage*, **Anker-Export importieren**. Kachel auf der Startseite mit der Erzeugung des laufenden Jahres gegen das Vorjahr. |
 | **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG, Vorschlag neuer Abschlag. **Festschreiben** (nur abgeschlossene Zeiträume; Stand wird gespeichert), **PDF**, **In Paperless ablegen** (Regel *Nebenkostenabrechnung*), **Versendet** vermerken, **Wieder öffnen** mit Begründung. |
 | **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Bezeichnung, **Nutzung** vermietet/selbst bewohnt, Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort; **Weiteres Haus**, **Haus löschen**). |
+
+## Balkonkraftwerk
+
+Stand 20.12.2026 (Torsten, Mockup `Konzepte/balkonkraftwerk/` abgenommen). Für das Haus Saarlouis (Anker Solarbank 2 E1600 Pro,
+4 Module); funktioniert je Haus, Rechte wie die Zähler (`miete.zaehler:display` ansehen, `miete.zaehler:edit` importieren).
+
+- **Daten**: Tageswerte aus der Anker-App, *Energie → Exportieren → Energiedetails* (CSV, Komma, Datum TT/MM/JJJJ). Spalten werden über
+  den Kopf erkannt (Reihenfolge egal; Anker schreibt „‑“ als U+2011): Gesamte Solarstromerzeugung, Genutzte Solarenergie, Eigenverbrauch
+  (= Hausverbrauch über die Solarbank), Netzimport, Einspeisung, Smart Plug, Solarstrom zu Haushalt/Speicher, Speicherladung/-entladung,
+  PV1–PV4, CO₂. Auch Semikolon-Export mit Dezimalkomma. Gespeichert in `miete.pv_tage` (ein Tag je Haus).
+- **Import** (Knopf *Anker-Export importieren*): mehrere CSV oder ZIPs auf einmal, Überschneidungen werden zusammengeführt (bei
+  abweichenden Werten zählt die spätere Datei), Vorschau mit neu / schon vorhanden / Lücken. **Vorhandene Tage werden nie
+  überschrieben** (wie bei den Zählerständen). Die Anlage wurde in der App einmal umbenannt („LUX“ → „Home“) – es ist dieselbe.
+- **Kennzahlen** (Kopf, gewähltes Jahr): Erzeugung, selbst genutzt (Anteil an der Erzeugung), **Deckung Hausverbrauch** = selbst genutzt /
+  Eigenverbrauch, **Ersparnis** = selbst genutzt × Arbeitspreis des Stromvertrags am Tag (Versorgungsverträge des Hauses, Strom, ohne
+  Einspeisezähler, Haushaltsstrom vor Heizstrom; vor dem ersten bzw. zwischen Verträgen der nächstgelegene Preis, im Hinweis gezählt),
+  **Vergleich mit dem Vorjahr** nur über Tage, die in beiden Jahren Daten haben (eine Datenlücke sieht sonst wie ein Einbruch aus),
+  CO₂ gesamt.
+- **Diagramm** *Erzeugung je Monat*: eine Säule je Jahr (die letzten fünf Jahre), gewähltes Jahr kräftig; Klick auf die Legende blendet
+  ein Jahr aus. Einklappbar, damit die Reiter mehr Platz haben.
+- **Reiter** *Jahre* (Klick → Tage des Jahres), *Monate*, *Tage <Jahr>*; unvollständige Zeiträume mit „n von m Tagen“. Nur der Reiter
+  rollt, die Seite nicht (Regel in `web/src/styles.css`).
+- **Kachel** auf der Startseite: Erzeugung im Jahr der letzten Daten und Abweichung zum Vorjahr (gleiche Tage); Haus = gewähltes Haus,
+  sonst das erste mit Daten.
+- Zugriff je Wohnung (Mieter) sieht das Balkonkraftwerk nicht – es gehört dem ganzen Haus.
+- Stand der Daten von Torsten: 19.08.2024–31.03.2026 (541 Tage), Lücken 14.11.–26.12.2024, 05.–09.01.2026, 09.02.2026. Neuere Werte
+  einfach wieder exportieren und importieren.
 
 ## Verteilerschlüssel
 
@@ -297,6 +325,10 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/migrations/008_mehrere_haeuser.sql` | Mehrere Häuser: `objekt.nutzung` (vermietet/eigen), `objekt.sort`; `objekt_id` an Wohnungen, Zählern, Kostenarten, Kosten, Abrechnungszeiträumen; Bestand = Haus 1 |
 | `modules/miete/server/haus.ts`, `modules/miete/web/haus.tsx` | Gewähltes Haus je Anfrage (`x-miete-haus`), Prüfung „gleiches Haus“; Hausauswahl, `mitHaus()` je App |
 | `server/test/miete_haeuser.test.ts` | Wohnhaus neben dem Mietshaus: getrennte Daten, Versorgungsvertrag und Kosten, keine Mieter/Abrechnung, Hausgrenzen, Löschen |
+| `modules/miete/server/migrations/013_balkonkraftwerk.sql` | Tabelle `pv_tage` (Tageswerte der Anker-App je Haus) |
+| `modules/miete/server/pv.ts`, `pv-routes.ts` | Anker-CSV lesen und zusammenführen, Strompreis am Tag; Routen `GET /pv`, `POST /pv/import/vorschau`, `POST /pv/import`, `GET /pv/kpi` |
+| `modules/miete/web/Balkonkraftwerk.tsx`, `pvAuswertung.ts` | App *Balkonkraftwerk* (Kennzahlen, Monatsdiagramm, Reiter, Import); Summen je Jahr/Monat, Vorjahresvergleich |
+| `server/test/miete_pv.test.ts`, `miete_pv_db.test.ts` | Parser, Zusammenführen, Preis am Tag, Auswertung; Import je Haus ohne Überschreiben, Ersparnis, Kachel |
 | `modules/miete/server/migrations/011_zugriff.sql`, `zugriff.ts` | Zugriff je Haus bzw. Wohnung (`miete.zugriff`), zentrale Prüfung aller Routen |
 | `modules/miete/server/ablese-erinnerung.ts` | Job und Push-Art der monatlichen Erinnerung an die Zählerstände |
 | `server/test/miete_zugriff_db.test.ts` | Mieter auf seine Wohnung beschränkt: Sichtbarkeit, Ablesungen, Abrechnungsanteil, ganzes Haus, Pflege, Erinnerung |

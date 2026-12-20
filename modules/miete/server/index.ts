@@ -28,6 +28,7 @@ import { portalUrl } from '../../../server/src/kennwort.js';
 import { pruefen, type PruefOptionen, type Stand, type StandArt } from '../../../server/src/zaehlerstand.js';
 import { FOTO_LIMIT, fotoLesen, pruefungDurchsetzen, standSchema } from '../../../server/src/lib/zaehlerstand.js';
 import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js';
+import { pvRoutes } from './pv-routes.js';
 
 /**
  * Vermietung: Mieteinnahmen je Monat in Kaltmiete und Nebenkosten-Abschlag aufteilen, mit den laufenden Kosten
@@ -196,6 +197,7 @@ const mod: ServerModule = {
     // Zugriff je Haus bzw. Wohnung (miete.zugriff) – vor allen Routen, auch denen der Versorgungsverträge
     app.addHook('preHandler', zugriffPruefen(hausVon));
     versorgungRoutes(app);
+    pvRoutes(app);
     // ------------------------------------------------------------------ Haus und Mieter
     // Häuser (20.12.2026): vermietet oder selbst bewohnt (nur Dokumentation von Verträgen und Verbräuchen)
     const hausBody = z.object({
