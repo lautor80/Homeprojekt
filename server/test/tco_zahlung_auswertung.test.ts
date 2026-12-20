@@ -128,3 +128,13 @@ test('Abgleich mit Datenstand: vor der ersten SumUp-Transaktion „nicht geprüf
   // ohne Datenstand: alles „nicht geprüft“
   assert.ok(abgleichenAb([], [], theke, null).every((x) => x.abgleich === 'UNGEPRUEFT'));
 });
+
+test('Kartenterminal Clubheim: vor dem ersten Thekenbeleg „Karte“ ist eine Terminalzahlung ohne Beleg Theke-Erlös, nichts zu klären', () => {
+  const tx = [su('t1', '2026-11-27T18:51:00Z', 6), su('t2', '2026-12-17T19:32:00Z', 13), su('t3', '2026-12-18T10:00:00Z', 9, { weg: 'ECOM', weg_text: 'Online' })];
+  const z = abgleichen(tx, [], [], '2026-12-17');
+  const nach = (id: string) => z.find((x) => x.id === `su-${id}`)!;
+  assert.deepEqual([nach('t1').abgleich, nach('t1').zweck], ['TERMINAL', 'THEKE']);
+  assert.equal(nach('t2').abgleich, 'NUR_SUMUP', 'ab dem ersten Thekenbeleg braucht jede Terminalzahlung einen Beleg');
+  assert.equal(nach('t3').abgleich, 'NUR_SUMUP', 'Online-Zahlung ohne Portal-Beleg bleibt zu klären');
+  assert.equal(abgleichen(tx, [], [], null).filter((x) => x.abgleich === 'TERMINAL').length, 0);
+});
