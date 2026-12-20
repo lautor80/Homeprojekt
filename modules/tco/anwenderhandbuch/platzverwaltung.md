@@ -85,6 +85,8 @@ Mitglieder bewerben sich in **Platz buchen → Abo-Bewerbung** um eine Stunde. B
 - **Übernahme abschließen**: Sind die Abos der Saison schon gebucht, schließt du die Vorjahres-Abos ohne Bestätigung und ohne E-Mail ab; **Abschluss zurücknehmen** macht das rückgängig.
 - **Abos des Vorjahres** und **Warteliste**: je Stunde die Bewerbungen, filterbar; das Gruppensymbol zeigt die Warteliste zu einer Stunde.
 - Bei bestätigten bzw. angenommenen Bewerbungen legt die Freigabe das Abo an.
+- Solange die Saison noch nicht begonnen hat, hält eine offene Bestätigung die Stunde für den bisherigen Abonnenten frei. Ab Saisonbeginn sperrt sie nichts mehr, denn die Abos sind dann gebucht. Bewerbungen und Angebote aus der Warteliste halten ihre Stunde weiter frei.
+- Saisons über den Jahreswechsel (z. B. 2027/28) werden vollständig vorgemerkt und freigegeben. Das **Gültig bis** eines Platzes gilt nur für Buchungen von Mitgliedern, nicht für Abos, Serien und Einträge der Platzverwaltung.
 
 ```ablauf
 Mitglied: Abo-Bewerbung abgeben
