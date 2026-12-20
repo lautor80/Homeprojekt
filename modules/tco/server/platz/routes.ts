@@ -25,7 +25,7 @@ import { BELEGUNG_ARTEN, festeAbsagen, festeLesen, festeLoeschen, festeSpeichern
 import { mailProtokoll, mailSenden } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import { tcoHinweis } from '../hinweise.js';
-import { mailFehlerErledigen, abweisen, aboLauf, aktion, bewerben, freigeben, rasterLesen, saisonAendern, saisonEroeffnen, uebernahmeAbschliessen, uebernahmeZuruecknehmen, verwaltungLesen } from './abowunsch.js';
+import { mailFehlerErledigen, abweisen, aboLauf, aktion, anbieten, bestaetigungStarten, bewerben, folgeSicherstellen, freigeben, planLesen, rasterLesen, saisonAendern, saisonenLesen, saisonEroeffnen, uebernahmeAbschliessen, uebernahmeZuruecknehmen, vereinReservieren, verwaltungLesen } from './abowunsch.js';
 
 /**
  * Platzbuchung (Freiplätze und Halle).
@@ -656,27 +656,46 @@ export async function platzRoutes(app: FastifyInstance) {
     return reply.type(d.contentType).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`Rechnung_${rgnr}.pdf`)}`).send(d.data);
   });
 
-  // ---- Abo-Bewerbung (#11): Bestätigung, Warteliste, Angebot – ändert nie eine Buchung; das Abo entsteht erst mit der Freigabe
-  app.get('/platz/abowunsch', buchen, async (req) => rasterLesen(DB, await ich(req)));
+  // ---- Abo-Bewerbung (#11): Bestätigung, Warteliste, Angebot – ändert nie eine Buchung; das Abo entsteht erst mit der Freigabe.
+  // Seit 20.12.2026: laufende Saison und Folgesaison parallel; die Folgesaison legt das Portal selbst an (einmal, mit Änderungsprotokoll).
+  const folgeAnlegen = async (req: FastifyRequest) => {
+    const { laufende, folge } = await saisonenLesen(DB);
+    if (laufende && !folge) await change(req, (tx) => folgeSicherstellen(tx), { action: 'ABO_FOLGESAISON' });
+  };
+  const saisonQuery = z.object({ saison: z.coerce.number().int().positive().nullish() });
+  app.get('/platz/abowunsch', buchen, async (req) => {
+    await folgeAnlegen(req);
+    return rasterLesen(DB, await ich(req), saisonQuery.parse(req.query ?? {}).saison);
+  });
   app.post('/platz/abowunsch', buchen, async (req) => {
     const i = await ich(req);
-    const e = z.object({ platz_id: z.coerce.number().int().positive(), wochentag: z.coerce.number().int().min(1).max(7), von: uhr, bis: uhr }).parse(req.body);
+    const e = z.object({ platz_id: z.coerce.number().int().positive(), wochentag: z.coerce.number().int().min(1).max(7), von: uhr, bis: uhr, saison_id: z.coerce.number().int().positive().nullish() }).parse(req.body);
     await hallenSperrePruefen(i, e.platz_id);
     return { text: await change(req, (tx) => bewerben(tx, i, e), { action: 'ABO_BEWERBUNG', reason: `${e.wochentag} ${e.von}–${e.bis}` }) };
   });
   app.post('/platz/abowunsch/:id/:aktion', buchen, async (req) => {
     const i = await ich(req);
-    const p = z.object({ id: z.coerce.number().int().positive(), aktion: z.enum(['bestaetigen', 'abgeben', 'zurueckziehen', 'annehmen', 'ablehnen']) }).parse(req.params);
+    const p = z.object({ id: z.coerce.number().int().positive(), aktion: z.enum(['bestaetigen', 'abgeben', 'zurueckziehen', 'annehmen', 'ablehnen', 'teilen']) }).parse(req.params);
+    const teil = p.aktion === 'teilen' ? z.object({ von: uhr, bis: uhr }).parse(req.body) : undefined;
     // Abo bestätigen bzw. ein Angebot annehmen bucht Hallenstunden für die Saison – Abgeben und Zurückziehen bleiben möglich
-    if (p.aktion === 'bestaetigen' || p.aktion === 'annehmen') await hallenSperrePruefen(i, null);
-    return { text: await change(req, (tx) => aktion(tx, i, p.id, p.aktion), { action: `ABO_${p.aktion.toUpperCase()}`, reason: String(p.id) }) };
+    if (p.aktion === 'bestaetigen' || p.aktion === 'annehmen' || p.aktion === 'teilen') await hallenSperrePruefen(i, null);
+    return { text: await change(req, (tx) => aktion(tx, i, p.id, p.aktion, teil), { action: `ABO_${p.aktion.toUpperCase()}`, reason: String(p.id) }) };
   });
   const saison = z.object({
     name: z.string().trim().min(1, 'Bitte einen Namen für die Saison angeben.').max(60), von: datum, bis: datum, bestaetigen_bis: datum, nachruecken_ab: datum,
     annahme_tage: z.coerce.number().int().min(1).max(60).default(7),
     mail_pause_bis: datum.nullish().or(z.literal('').transform(() => null)),
+    start_am: datum.nullish().or(z.literal('').transform(() => null)),
   });
-  app.get('/platz/admin/abosaison', admin, async () => verwaltungLesen(DB));
+  app.get('/platz/admin/abosaison', admin, async (req) => {
+    await folgeAnlegen(req);
+    return verwaltungLesen(DB, saisonQuery.parse(req.query ?? {}).saison);
+  });
+  /** Saisonplan: Wochenraster mit Namen, Stand und Warteliste je Stunde */
+  app.get('/platz/admin/aboplan', admin, async (req) => {
+    await folgeAnlegen(req);
+    return planLesen(DB, saisonQuery.parse(req.query ?? {}).saison);
+  });
   app.post('/platz/admin/abosaison', admin, async (req) => {
     const e = saison.extend({ vorjahr_von: datum.nullish(), vorjahr_bis: datum.nullish(), mail: z.boolean().default(false) }).parse(req.body);
     return { text: await change(req, (tx) => saisonEroeffnen(tx, e), { action: 'ABO_SAISON', reason: e.name }) };
@@ -686,16 +705,22 @@ export async function platzRoutes(app: FastifyInstance) {
     const e = saison.parse(req.body);
     return { text: await change(req, (tx) => saisonAendern(tx, id, e), { action: 'ABO_SAISON', reason: e.name }) };
   });
+  /** Bestätigungsphase der Folgesaison sofort starten (sonst automatisch am eingestellten Tag) */
+  app.post('/platz/admin/abosaison/:id/starten', admin, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const { mail } = z.object({ mail: z.boolean().default(false) }).parse(req.body ?? {});
+    return { text: await change(req, (tx) => bestaetigungStarten(tx, id, mail), { action: 'ABO_SAISON_START', reason: String(id) }) };
+  });
   /** fällige Schritte sofort ausführen (läuft sonst stündlich als Job „tco.platz.abolauf“, ../jobs.ts) */
   app.post('/platz/admin/abosaison/lauf', admin, async (req) => {
     const o = z.object({ mail: z.boolean().default(false) }).parse(req.body ?? {});
     const r = await change(req, (tx) => aboLauf(tx, undefined, { mail: o.mail, manuell: true }), { action: 'ABO_LAUF' });
-    return { ...r, text: `${r.erinnert} erinnert, ${r.verfallen} verfallen, ${r.angeboten} angeboten${o.mail ? '' : ' – ohne E-Mail'}.` };
+    return { ...r, text: `${r.gestartet ? `Bestätigungsphase gestartet, ` : ''}${r.erinnert} erinnert, ${r.verfallen} verfallen, ${r.angeboten} angeboten${o.mail ? '' : ' – ohne E-Mail'}.` };
   });
   /** Übernahme der Vorjahres-Abos abschließen bzw. zurücknehmen – nur Stände, keine Buchung, kein Storno, keine E-Mail */
   app.post('/platz/admin/abosaison/uebernahme', admin, async (req) => {
-    const { aktion } = z.object({ aktion: z.enum(['abschliessen', 'zuruecknehmen']) }).parse(req.body ?? {});
-    return { text: await change(req, (tx) => (aktion === 'abschliessen' ? uebernahmeAbschliessen(tx) : uebernahmeZuruecknehmen(tx)),
+    const { aktion, saison_id } = z.object({ aktion: z.enum(['abschliessen', 'zuruecknehmen']), saison_id: z.coerce.number().int().positive().nullish() }).parse(req.body ?? {});
+    return { text: await change(req, (tx) => (aktion === 'abschliessen' ? uebernahmeAbschliessen(tx, saison_id) : uebernahmeZuruecknehmen(tx, saison_id)),
       { action: aktion === 'abschliessen' ? 'ABO_UEBERNAHME_ABSCHLUSS' : 'ABO_UEBERNAHME_ZURUECK' }) };
   });
   app.post('/platz/admin/abowunsch/freigeben', admin, async (req) => {
@@ -705,6 +730,22 @@ export async function platzRoutes(app: FastifyInstance) {
   app.post('/platz/admin/abowunsch/abweisen', admin, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.body);
     return { text: await change(req, (tx) => abweisen(tx, id), { action: 'ABO_ABGELEHNT', reason: String(id) }) };
+  });
+  /** aus der Warteliste anbieten – auch an einen Späteren (Verein überspringt die Reihenfolge, Grund Pflicht) */
+  app.post('/platz/admin/abowunsch/anbieten', admin, async (req) => {
+    const e = z.object({ id: z.coerce.number().int().positive(), grund: z.string().trim().max(300).nullish(), mail: z.boolean().default(true) }).parse(req.body);
+    const wer = req.user!.displayName || req.user!.username;
+    return { text: await change(req, (tx) => anbieten(tx, wer, e.id, e.grund ?? null, e.mail), { action: 'ABO_ANGEBOT_VEREIN', reason: e.grund ?? String(e.id) }) };
+  });
+  /** für ein Mitglied reservieren bzw. vereinsintern vormerken */
+  app.post('/platz/admin/abowunsch/reservieren', admin, async (req) => {
+    const e = z.object({
+      saison_id: z.coerce.number().int().positive(), platz_id: z.coerce.number().int().positive(), wochentag: z.coerce.number().int().min(1).max(7), von: uhr, bis: uhr,
+      art: z.enum(['ANGEBOT', 'ZUSAGE', 'VORMERKEN']), adrnr: z.string().trim().max(20).nullish(), bezeichnung: z.string().trim().max(60).nullish(),
+      grund: z.string().trim().max(300).nullish(), mail: z.boolean().default(true),
+    }).parse(req.body);
+    const wer = req.user!.displayName || req.user!.username;
+    return { text: await change(req, (tx) => vereinReservieren(tx, wer, e), { action: 'ABO_RESERVIERUNG', reason: `${e.art} ${e.wochentag} ${e.von}–${e.bis}${e.grund ? ` · ${e.grund}` : ''}` }) };
   });
   app.post('/platz/admin/abowunsch/mail-erledigt', admin, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive().nullish() }).parse(req.body ?? {});

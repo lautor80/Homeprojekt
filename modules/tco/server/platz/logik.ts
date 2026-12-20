@@ -241,7 +241,7 @@ export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: 
            to_char(w.angelegt at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as angelegt, s.name as saison,
            w.platz_id, w.wochentag, w.von, w.bis, w.name, s.von::text as s_von, s.bis::text as s_bis
       from tco.abo_wunsch w join tco.abo_saison s on s.id = w.saison_id and s.aktiv
-     where w.status in ('OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'WARTET') and w.platz_id = any(${plaetze.map((p) => p.id)}::int[])
+     where w.status in ('OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'WARTET', 'VORGEMERKT') and w.platz_id = any(${plaetze.map((p) => p.id)}::int[])
        -- laufende Saison: offene bzw. bestätigte Vorjahres-Abos sperren nichts mehr – die Abos sind gebucht, die Bestätigung ist nur noch Formsache
        and not (w.art = 'BESTAETIGUNG' and s.von <= ${heute}::date)
        and s.bis >= ${von}::date and s.von <= ${bis}::date`;

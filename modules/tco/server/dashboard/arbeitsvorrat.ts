@@ -365,7 +365,7 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
     const WT = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
     const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     const zeit = (r: Record<string, any>) => `${WT[r.wochentag]} ${hm(r.von)}–${hm(r.bis)} Uhr ${r.platz}`.trim();
-    const pfad = '/tco/platzverwaltung?tab=abosaison'; // Abo-Saison verwalten steht in der Platzverwaltung, Reiter „Abo-Saison“
+    const pfad = '/tco/platzverwaltung?tab=abos&ansicht=saison'; // Abo-Saison verwalten: Platzverwaltung, Reiter „Abos“ → Saison & Fristen
     const mails: Aufgabe[] = [];
     for (const r of rows) {
       if (r.mail_fehler && ['OFFEN', 'ANGEBOTEN'].includes(r.status)) {
@@ -396,19 +396,37 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
         erledigen: { text: 'alle erledigt – nicht mehr anzeigen', url: '/platz/admin/abowunsch/mail-erledigt', body: {} },
       });
     }
-    // neue Bewerbungen um ein Hallenabo (Warteliste) – zur Kenntnis, je Bewerbung mit Position
-    const warten = await db`
-      select w.id, w.name, w.mitglied, w.wochentag, w.von, w.bis, coalesce(p.name, '') as platz, s.name as saison,
-             to_char(w.angelegt at time zone 'Europe/Berlin', 'YYYY-MM-DD') as am,
-             (select count(*)::int from tco.abo_wunsch x where x.saison_id = w.saison_id and x.status = 'WARTET' and x.platz_id = w.platz_id and x.wochentag = w.wochentag
-                 and x.von < w.bis and x.bis > w.von and (x.mitglied::int, -extract(epoch from x.angelegt), -x.id) > (w.mitglied::int, -extract(epoch from w.angelegt), -w.id)) + 1 as position
-        from tco.abo_wunsch w join tco.abo_saison s on s.id = w.saison_id and s.aktiv left join tco.plaetze p on p.id = w.platz_id
-       where w.status = 'WARTET' order by w.wochentag, w.von, w.id`;
+    // neue Bewerbungen um ein Hallenabo (Warteliste) – zur Kenntnis, je Bewerbung mit Position (Mitglied, Hallenumsatz, Eingang)
+    const { saisonenLesen, wuensche } = await import('../platz/abowunsch.js');
+    const { laufende, folge } = await saisonenLesen(db);
+    const hallen = new Map((await db`select id, name from tco.plaetze`).map((p) => [p.id as number, p.name as string]));
+    const warten: Record<string, any>[] = [];
+    for (const s of [laufende, folge]) {
+      if (!s) continue;
+      const alle = await wuensche(db, s.id);
+      for (const w of alle.filter((x) => x.status === 'WARTET')) {
+        const l = alle.filter((x) => x.status === 'WARTET' && x.platz_id === w.platz_id && x.wochentag === w.wochentag && x.von < w.bis && x.bis > w.von);
+        warten.push({ ...w, platz: hallen.get(w.platz_id) ?? '', saison: s.name, am: w.angelegt.slice(0, 10), position: l.indexOf(w) + 1 });
+      }
+    }
+    warten.sort((a, b) => a.wochentag - b.wochentag || a.von - b.von || a.id - b.id);
+    // Folgesaison: Hinweis eine Woche vor dem automatischen Start der Bestätigungsphase (danach gehen E-Mails an die Abonnenten)
+    if (folge && !folge.gestartet_am && folge.start_am) {
+      const tage = Math.round((Date.parse(`${folge.start_am}T12:00:00Z`) - Date.parse(`${heute()}T12:00:00Z`)) / 86_400_000);
+      if (tage >= 0 && tage <= 7) {
+        out.push({
+          key: `ABO_START:${folge.id}`, bereich: 'Kassenwart', icon: 'appointment', state: 'Critical',
+          titel: `Hallenabo ${folge.name}: Bestätigungsphase startet ${tage === 0 ? 'heute' : `am ${folge.start_am.slice(8, 10)}.${folge.start_am.slice(5, 7)}.`}`,
+          text: `Die Abonnenten der laufenden Saison werden dann per E-Mail gebeten, ihr Abo bis ${folge.bestaetigen_bis.slice(8, 10)}.${folge.bestaetigen_bis.slice(5, 7)}. zu bestätigen. Verschieben: Startdatum oder E-Mail-Pause in Platzverwaltung → Abos → Saison & Fristen.`,
+          datum: folge.start_am, pfad,
+        });
+      }
+    }
     if (warten.length) {
       out.push({
         key: 'ABO_BEWERBUNG', bereich: 'Kassenwart', icon: 'waiver', state: 'Information',
         titel: `${warten.length} Bewerbung${warten.length === 1 ? '' : 'en'} um ein Hallenabo ${warten[0].saison}`,
-        text: 'Warteliste – freie Stunden werden ab dem Nachrück-Termin angeboten; gebucht wird erst mit der Freigabe.',
+        text: 'Warteliste (Mitglied vor Nichtmitglied, dann Hallenumsatz, dann Eingang) – freie Stunden werden ab dem Nachrück-Termin angeboten; gebucht wird erst mit der Freigabe.',
         datum: warten.map((r) => r.am as string).sort().pop() ?? null, pfad,
         kinder: warten.map((r) => ({
           key: `ABO_BEWERBUNG:${r.id}`, bereich: 'Kassenwart', icon: 'waiver', state: 'Information' as const,
