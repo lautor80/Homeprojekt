@@ -60,6 +60,8 @@ test('Scannen steht im Anlagen-Rahmen und in den Paperless-Ablagen, nicht in Imp
   for (const f of ['modules/tco/web/upload/Upload.tsx', 'modules/tco/web/mitglieder/Dokumente.tsx',
     'modules/transport/web/AuftragDokumente.tsx', 'modules/transport/web/Kontakte.tsx']) assert.match(lesen(f), /scannen/, f);
   for (const f of ['modules/transport/web/Datenimport.tsx', 'modules/wca/web/WcaImport.tsx']) assert.doesNotMatch(lesen(f), /scannen/, f);
+  // Ablagebox der Navigation: Scannen auf jeder Seite, über denselben Baustein
+  assert.match(lesen('modules/tco/web/upload/Ablage.tsx'), /<ScanKnopf [^>]*onAblegen=\{annehmen\}/);
   // pdf-lib nur nachladen, nicht in den Startcode
   assert.match(lesen('web/src/components/ScanDialog.tsx'), /nachgeladen\(\(\) => import\('\.\.\/scan-pdf'\)\)/);
   assert.match(lesen('web/src/ablage.tsx'), /nachSeite\(\(\) => import\('\.\/components\/ScanDialog'\), 'ScanDialog'\)/);

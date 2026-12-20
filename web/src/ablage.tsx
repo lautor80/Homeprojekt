@@ -176,8 +176,6 @@ export function AblageFlaeche({ ziel, text, titel, children, kompakt, deaktivier
   const { ablegen, laeuft } = useAblage();
   const [ueber, setUeber] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const kamera = useRef<HTMLInputElement>(null);
-  const [scan, setScan] = useState<File[] | null>(null);
   const tiefe = useRef(0);
   const uebergeben = (alle: File[]) => {
     let files = alle.filter((f) => dateiPasst(f, accept));
@@ -199,24 +197,7 @@ export function AblageFlaeche({ ziel, text, titel, children, kompakt, deaktivier
     return <div className={`portal-ablageziel${ueber ? ' portal-ablageziel--ueber' : ''}`} data-ziel={ueber ? `Ablegen bei ${ziel.titel}` : undefined} {...props}>{children}</div>;
   }
   const standardText = `${multiple ? 'Dateien' : 'Datei'} hierher ziehen, klicken zum Auswählen oder Screenshot mit Strg+V einfügen`;
-  // Scannen: am Handy (grober Zeiger) gleich die Kamera öffnen, am PC den Dialog (dort Bilder auswählen oder Webcam-Datei)
-  const scanStarten = () => {
-    if (window.matchMedia?.('(pointer: coarse)').matches) kamera.current?.click();
-    else setScan([]);
-  };
-  const scanKnopf = scannen && !deaktiviert ? (
-    <>
-      <input ref={kamera} type="file" accept="image/*" capture="environment" hidden
-             onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) setScan(f); }} />
-      <Button icon="camera" disabled={laeuft} onClick={scanStarten} tooltip="Seiten mit der Kamera fotografieren und als ein PDF ablegen">Scannen</Button>
-      {scan && (
-        <Suspense fallback={null}>
-          <ScanDialog titel={ziel.titel} ersteSeiten={scan} onClose={() => setScan(null)}
-                      onAblegen={(files) => { setScan(null); ablegen(files, ziel); }} />
-        </Suspense>
-      )}
-    </>
-  ) : null;
+  const scanKnopf = scannen && !deaktiviert ? <ScanKnopf titel={ziel.titel} disabled={laeuft} onAblegen={(files) => ablegen(files, ziel)} /> : null;
   const box = (
     <>
       <input ref={input} type="file" multiple={multiple} accept={accept} hidden
@@ -240,6 +221,40 @@ export function AblageFlaeche({ ziel, text, titel, children, kompakt, deaktivier
     </>
   );
   return scanKnopf ? <div className="portal-ablagezeile">{box}{scanKnopf}</div> : box;
+}
+
+/**
+ * Knopf „Scannen“ (20.12.2026): Seiten mit der Kamera fotografieren und als ein PDF ablegen (ScanDialog, nachgeladen).
+ * Am Handy (grober Zeiger) öffnet er sofort die Rückkamera, am PC den Dialog (dort Bilder auswählen).
+ * Genutzt neben der AblageFlaeche (scannen) und in der Ablagebox der Navigation – überall derselbe Weg.
+ */
+export function ScanKnopf({ titel, onAblegen, disabled, design, text = 'Scannen' }: {
+  /** wohin abgelegt wird – Überschrift des Dialogs */
+  titel: string;
+  onAblegen: (files: File[]) => void;
+  disabled?: boolean;
+  design?: 'Default' | 'Transparent' | 'Emphasized';
+  text?: string;
+}) {
+  const kamera = useRef<HTMLInputElement>(null);
+  const [scan, setScan] = useState<File[] | null>(null);
+  const starten = () => {
+    if (window.matchMedia?.('(pointer: coarse)').matches) kamera.current?.click();
+    else setScan([]);
+  };
+  return (
+    <>
+      <input ref={kamera} type="file" accept="image/*" capture="environment" hidden
+             onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) setScan(f); }} />
+      <Button icon="camera" design={design} disabled={disabled} onClick={starten} tooltip="Seiten mit der Kamera fotografieren und als ein PDF ablegen">{text}</Button>
+      {scan && (
+        <Suspense fallback={null}>
+          <ScanDialog titel={titel} ersteSeiten={scan} onClose={() => setScan(null)}
+                      onAblegen={(files) => { setScan(null); onAblegen(files); }} />
+        </Suspense>
+      )}
+    </>
+  );
 }
 
 /** Dialog mit Ablagefeld (z. B. für Importe aus der Kopfzeile): Dateien hineinziehen oder auswählen, danach schließt er sich */
