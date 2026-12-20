@@ -63,7 +63,7 @@ Die Liste zeigt **Rolle**, **Bezeichnung**, **Beschreibung**, **Berechtigungen**
 | Bereich | Inhalt |
 | --- | --- |
 | **Rollen-ID (GROSS, z. B. KASSENWART)**, **Bezeichnung**, **Beschreibung** | Stammdaten |
-| **Berechtigungen** | nach Bereich und App; eine Berechtigung ist Objekt + Aktivität, z. B. „Kontakte anzeigen“; Voraussetzungen werden mitgesetzt |
+| **Berechtigungen** | nach Bereich und App; eine Berechtigung ist Objekt + Aktivität, z. B. „Kontakte anzeigen“; Voraussetzungen werden mitgesetzt. Rechte unter **Mein Bereich** (z. B. Meine Gutscheine, Mein Verzehr) brauchen kein Recht der zugehörigen Verwaltungs-App |
 | **Benutzer** | wer die Rolle hat; **Entziehen** nimmt sie einem Benutzer weg (braucht „Benutzer anlegen und ändern“) |
 | **Deaktivierung** | **Inaktiv von**, **Inaktiv bis (leer = unbefristet)**, **Grund (optional, z. B. „Winterpause“)**; **Zeitraum entfernen** hebt sie auf |
 
