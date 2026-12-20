@@ -50,10 +50,11 @@ const selSchema = z.object({
   von: z.string().optional(),
   bis: z.string().optional(),
   buchungen: z.string().optional().transform((s) => s !== '0'),
+  zahlweg: z.enum(['VORKASSE', 'ONLINE']).optional().or(z.literal('')),
 });
 const sel = (q: unknown): Selektion => {
   const s = selSchema.parse(q);
-  return { status: s.status, druckVon: s.von || null, druckBis: s.bis || null, buchungen: s.buchungen };
+  return { status: s.status, druckVon: s.von || null, druckBis: s.bis || null, buchungen: s.buchungen, zahlweg: s.zahlweg || null };
 };
 /** „1,5“ → 1.5; leer → undefined */
 const dezimal = (v: unknown) => (typeof v === 'string' ? (zahlLesen(v) ?? undefined) : v);
@@ -343,6 +344,7 @@ export async function halleRoutes(app: FastifyInstance) {
       const teile: string[] = [];
       if (e.anzahl) teile.push(`${e.anzahl} Buchung(en) Rechnung ${rgnr} zugeordnet${e.preisfehler ? `, davon ${e.preisfehler} mit Preisfehler (0 €)` : ''}`);
       if (e.zukunft) teile.push(`${e.zukunft} noch nicht gespielte Buchung(en) nicht zugeordnet – erst nach dem Spieltermin möglich`);
+      if (e.vorkasseOffen) teile.push(`${e.vorkasseOffen} Buchung(en) mit offener Vorkasse nicht zugeordnet – die Rechnung entsteht mit der Online-Zahlung`);
       if (!teile.length) teile.push('Keine Buchung zugeordnet');
       return { rgnr_txt: rgnr, ...e, text: teile.join('. ') };
     });

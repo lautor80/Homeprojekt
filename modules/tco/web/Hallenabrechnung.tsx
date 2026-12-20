@@ -28,8 +28,8 @@ import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import {
-  H, PROBLEM_ICON, RG_STATE, RG_STATUS, VORKASSE_PERSON, dat, dateiLesen, eur, wtag, zeit,
-  type Buchung, type PaperlessInfo, type Person, type PersonDetail, type Position, type Rechnung,
+  H, PROBLEM_ICON, RG_STATE, RG_STATUS, TCO, VORKASSE_PERSON, dat, dateiLesen, eur, wtag, zeit,
+  type Buchung, type BuchungVorkasse, type OnlineZahlweg, type PaperlessInfo, type Person, type PersonDetail, type Position, type Rechnung,
   bidText,
 } from './util';
 import { AutoDialog } from './AutoZuordnung';
@@ -44,7 +44,11 @@ import { DIALOG_BREITE } from '@core/geraet';
 const merk = {
   status: ['1', '2', '3', '5'],
   von: '', bis: '', buchungen: true, suche: '', sort: 'buchungen' as 'buchungen' | 'name' | 'betrag', kunde: null as string | null,
+  zahlweg: '' as Zahlweg,
 };
+/** Filter „Zahlweg“: Vorkasse (Platz buchen) bzw. alle online bezahlten Rechnungen – im Nachgang gezielt suchen */
+type Zahlweg = '' | 'VORKASSE' | 'ONLINE';
+const ZAHLWEG_TEXT: Record<Zahlweg, string> = { '': 'alle', VORKASSE: 'Vorkasse (offen und bezahlt)', ONLINE: 'online bezahlt (Vorkasse, „Jetzt bezahlen“)' };
 
 type Confirm = { titel: string; text: string; grund?: boolean; danger?: boolean; ok: string; run: (grund: string) => Promise<void> } | null;
 
@@ -69,7 +73,7 @@ export function Hallenabrechnung() {
   const [params] = useSearchParams();
   const ziel = useState(() => {
     const k = params.get('kunde');
-    if (k) Object.assign(merk, { kunde: k, status: ['1', '2', '3', '4', '5', '6'], suche: '' });
+    if (k) Object.assign(merk, { kunde: k, status: ['1', '2', '3', '4', '5', '6'], suche: '', zahlweg: '' });
     return params.get('rgnr');
   })[0];
   const edit = can('tco.halle:edit');
@@ -80,6 +84,7 @@ export function Hallenabrechnung() {
   const [mitBuchungen, setMitBuchungen] = useState(merk.buchungen);
   const [suche, setSuche] = useState(merk.suche);
   const [sort, setSort] = useState(merk.sort);
+  const [zahlweg, setZahlweg] = useState<Zahlweg>(merk.zahlweg);
   const [kunde, setKunde] = useState<string | null>(merk.kunde);
   const [liste, setListe] = useState<{ personen: Person[]; gesamtOffen: number } | null>(null);
   const [detail, setDetail] = useState<PersonDetail | null>(null);
@@ -115,8 +120,8 @@ export function Hallenabrechnung() {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [protokoll, setProtokoll] = useState<Protokoll | null>(null);
 
-  Object.assign(merk, { status, von, bis, buchungen: mitBuchungen, suche, sort, kunde });
-  const selQs = qs({ status: status.join(','), von, bis, buchungen: mitBuchungen ? '1' : '0' });
+  Object.assign(merk, { status, von, bis, buchungen: mitBuchungen, suche, sort, kunde, zahlweg });
+  const selQs = qs({ status: status.join(','), von, bis, buchungen: mitBuchungen ? '1' : '0', zahlweg });
 
   const ladeListe = useCallback(async () => {
     try {
@@ -245,6 +250,16 @@ export function Hallenabrechnung() {
       <Filter label="Person / Rechnung" width="14rem">
         <Input style={{ width: '100%' }} icon={<span />} placeholder="Name oder Nummer" value={suche} showClearIcon onInput={(e) => setSuche(e.target.value)} />
       </Filter>
+      <Filter label="Zahlweg" width="17rem">
+        <Select style={{ width: '100%' }} onChange={(e) => {
+          const z = ((e.detail.selectedOption as HTMLElement).dataset.key ?? '') as Zahlweg;
+          setZahlweg(z);
+          // Vorkasse-Rechnungen sind meist schon bezahlt – „Bezahlt“ beim Wechsel auf einen Zahlweg mit anzeigen
+          if (z && !status.includes('4')) setStatus([...status, '4']);
+        }}>
+          {(Object.keys(ZAHLWEG_TEXT) as Zahlweg[]).map((z) => <Option key={z || 'alle'} data-key={z} selected={zahlweg === z}>{ZAHLWEG_TEXT[z]}</Option>)}
+        </Select>
+      </Filter>
       <Filter label="Offene Buchungen">
         <Switch checked={mitBuchungen} onChange={(e) => setMitBuchungen(e.target.checked)} />
       </Filter>
@@ -253,7 +268,7 @@ export function Hallenabrechnung() {
   );
 
   return (
-    <AppPage varianten={{ repid: 'tco.halle', ansicht: { status, von, bis, mitBuchungen, suche, sort }, onAnwenden: (a) => { setStatus(feld(a, 'status', status)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setMitBuchungen(feld(a, 'mitBuchungen', mitBuchungen)); setSuche(feld(a, 'suche', suche)); setSort(feld(a, 'sort', sort)); } }}
+    <AppPage varianten={{ repid: 'tco.halle', ansicht: { status, von, bis, mitBuchungen, suche, sort, zahlweg }, onAnwenden: (a) => { setStatus(feld(a, 'status', status)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setMitBuchungen(feld(a, 'mitBuchungen', mitBuchungen)); setSuche(feld(a, 'suche', suche)); setSort(feld(a, 'sort', sort)); setZahlweg(feld(a, 'zahlweg', '' as Zahlweg)); } }}
       title="Hallenabrechnung"
       header={header}
       actions={<>
@@ -353,7 +368,10 @@ export function Hallenabrechnung() {
                                 <Button design="Transparent" icon={st.icon} className="portal-hp__knopf" tooltip={`Teilbezahlt – Zahlungen anzeigen`}
                                         onClick={(e) => { e.stopPropagation(); setZahlungen({ rgnr_txt: r.rgnr_txt, betrag: r.betrag, gezahlt: r.betrag - r.offen } as Rechnung); }} />
                               ) : <Icon name={st.icon} className="portal-hp__symbol" />}
-                              <span className="portal-hp__nr">{r.rgnr_txt}</span>
+                              <span className="portal-hp__nr">
+                                {r.rgnr_txt}
+                                {r.online && <Icon name="credit-card" className="portal-hp__online" accessibleName={onlineText(r.online)} title={onlineText(r.online)} />}
+                              </span>
                               <span className="portal-hp__betrag">
                                 {r.status === '5' ? <>{eur(r.offen)} <span className="portal-muted">von {eur(r.betrag)}</span></>
                                   : ['4', '6'].includes(r.status) ? eur(r.betrag) : eur(r.offen)}
@@ -367,6 +385,13 @@ export function Hallenabrechnung() {
                             <Icon name="collections-insight" className="portal-hp__symbol" />
                             <span className="portal-hp__nr portal-muted">{p.offeneBuchungen}×</span>
                             <span className="portal-hp__betrag">{eur(p.betragBuchungen)}</span>
+                          </div>
+                        )}
+                        {/* Vorkasse läuft: Die Rechnung entsteht erst mit der Online-Zahlung */}
+                        {(p.vorkasseOffen ?? 0) > 0 && (
+                          <div className="portal-hp__problem portal-hp__problem--Information" title="Vorkasse offen – die Zahlung per SumUp/PayPal läuft, die Rechnung entsteht mit der Zahlung">
+                            <Icon name="credit-card" className="portal-hp__symbol" />
+                            <span>{p.vorkasseOffen}× Vorkasse offen – Zahlung läuft</span>
                           </div>
                         )}
                       </div>
@@ -434,7 +459,9 @@ function PersonPanel(props: {
   const waAn = useFunktion()('tco.halle.whatsapp');
   const k = d.kontakt;
   const aenderbar = d.rechnungen.filter((r) => r.aenderbar);
-  const vergangene = d.buchungen.filter((b) => b.vergangen);
+  // offene Vorkasse: Die Rechnung entsteht mit der Online-Zahlung, nicht hier
+  const vergangene = d.buchungen.filter((b) => b.vergangen && b.vorkasse?.status !== 'OFFEN');
+  const ozAdmin = useCan()('tco.onlinezahlung:admin');
   const [pos, setPos] = useState<Position[] | null>(null);
   const [pl, setPl] = useState<PaperlessInfo | null>(null);
   const [posText, setPosText] = useState<Position | null>(null);
@@ -536,6 +563,7 @@ function PersonPanel(props: {
               {row.original.mahnstufe}
             </ObjectStatus>
           )}
+          {row.original.online && <OnlineTag z={row.original.online} />}
         </span>
       ),
     },
@@ -618,6 +646,7 @@ function PersonPanel(props: {
         <FlexBox direction="Column">
           <Text>{bidText(row.original.bid)}</Text>
           <BuchungsartLabel b={row.original as Buchung} />
+          {row.original.vorkasse && <VorkasseTag v={row.original.vorkasse} />}
         </FlexBox>
       ),
     },
@@ -647,6 +676,13 @@ function PersonPanel(props: {
       Header: 'Zuordnen zu', id: 'ziel', width: 210, disableSortBy: true,
       Cell: ({ row }: Cell) => {
         const b = row.original as Buchung;
+        if (b.vorkasse?.status === 'OFFEN') {
+          return (
+            <Text style={{ color: 'var(--sapContent_LabelColor)', whiteSpace: 'normal' }}>
+              kommt per Vorkasse{b.vorkasse.anbieter ? ` (${b.vorkasse.anbieter})` : ''} – Rechnung entsteht mit der Zahlung, Frist {b.vorkasse.bis} Uhr
+            </Text>
+          );
+        }
         if (!edit) return null;
         if (!b.vergangen) return <Text style={{ color: 'var(--sapContent_LabelColor)' }}>erst nach dem Termin</Text>;
         return (
@@ -668,6 +704,14 @@ function PersonPanel(props: {
         const aktion = (a: string) => tun(post(`${H}/buchungen/aktion`, { bid: b.bid, datum: b.datum, aktion: a }));
         return edit ? (
           <IconAktionen items={[
+            {
+              text: 'Zahlungseingang bestätigen (Vorkasse, z. B. bar bezahlt)', icon: 'paid-leave', hidden: b.vorkasse?.status !== 'OFFEN' || !ozAdmin,
+              onClick: () => props.onConfirm({
+                titel: 'Zahlungseingang bestätigen', ok: 'Bestätigen', grund: true,
+                text: `Die Vorkasse der Buchung ${bidText(b.bid)} vom ${dat(b.datum)} (${eur(b.betrag)}) ist bezahlt, z. B. bar. Die Buchung gilt dann und wird wie üblich über die Hallenabrechnung abgerechnet. Bitte kurz vermerken, wie bezahlt wurde.`,
+                run: async (grund) => { const x = await api.post<{ text: string }>(`${TCO}/zahlung/vorkasse/${encodeURIComponent(b.bid)}/bestaetigen`, { bemerkung: grund }); toast(x.text, 5000); },
+              }),
+            },
             { text: 'Abo als Einzelbuchungen abrechnen', icon: 'split', hidden: b.art !== 'Abo', onClick: () => aktion('einzel') },
             { text: 'Wieder als Abo-Serie abrechnen', icon: 'combine', hidden: b.art !== 'Einzel' || b.status !== '1', onClick: () => aktion('serie') },
             {
@@ -763,6 +807,7 @@ function PersonPanel(props: {
                  status={<>
                    <ObjectStatus state={RG_STATE[rechnung.status]} inverted>{RG_STATUS[rechnung.status]}</ObjectStatus>
                    {rechnung.mahnstufe && rechnung.offen > 0 && <ObjectStatus state="Negative" inverted style={{ marginLeft: '0.5rem' }}>{rechnung.mahnstufe} · {dat(rechnung.gemahnt_am)}</ObjectStatus>}
+                   {rechnung.online && <OnlineTag z={rechnung.online} />}
                  </>}
                  actions={<>
                    {rgEdit && rechnung.aenderbar && <Button icon="add" design="Transparent" onClick={props.onPosition}>Position hinzufügen</Button>}
@@ -857,6 +902,27 @@ function ProtokollDialog({ p, onClose }: { p: Protokoll | null; onClose: () => v
       </div>
     </Dialog>
   );
+}
+
+/** Online bezahlt: Weg (Vorkasse, „Jetzt bezahlen“), Anbieter und Tag */
+function onlineText(z: OnlineZahlweg): string {
+  const art = z.art === 'VORKASSE' ? 'per Vorkasse' : z.art === 'MAHNUNG' ? 'mit einer Vorkasse (Mahnung)' : 'über „Jetzt bezahlen“';
+  return `Online ${art} bezahlt – ${z.anbieter}${z.am ? ` am ${dat(z.am)}` : ''}, Referenz ${z.referenz}${z.klaerung ? `. Klärungsfall: ${z.klaerung}` : ''}`;
+}
+function OnlineTag({ z }: { z: OnlineZahlweg }) {
+  return (
+    <Tag design={z.klaerung ? 'Critical' : 'Information'} hideStateIcon title={onlineText(z)} style={{ marginLeft: '0.5rem' }}>
+      {z.art === 'JETZT' ? 'online' : 'Vorkasse'} · {z.anbieter}
+    </Tag>
+  );
+}
+/** Vorkasse einer offenen Buchung: offen (Zahlung läuft) oder vom Kassenwart bestätigt */
+function VorkasseTag({ v }: { v: BuchungVorkasse }) {
+  const offen = v.status === 'OFFEN';
+  const title = offen
+    ? `Vorkasse: Zahlung ${v.anbieter ? `per ${v.anbieter} ` : ''}offen bis ${v.bis} Uhr. Mit der Zahlung entsteht die Rechnung automatisch (bezahlt). Ohne Zahlung wird die Stunde wieder frei.`
+    : `Vorkasse: Zahlungseingang bestätigt${v.erledigt_von ? ` von ${v.erledigt_von}` : ''}${v.bemerkung ? ` – ${v.bemerkung}` : ''}. Die Rechnung entsteht wie üblich – bitte als bezahlt markieren.`;
+  return <Tag design={offen ? 'Critical' : 'Positive'} hideStateIcon title={title} style={{ width: 'fit-content', marginTop: '0.25rem' }}>{offen ? 'Vorkasse offen' : 'Vorkasse bestätigt'}</Tag>;
 }
 
 /** Art als farbiges Label: Abo blau, Einzel grün, Manuell grau, sonst neutral */
