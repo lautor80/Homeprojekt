@@ -135,7 +135,7 @@ export function ScanDialog({ titel, ersteSeiten, onAblegen, onClose }: {
         if (x.id !== s.id) { return x; }
         if (x.vorschau) URL.revokeObjectURL(x.vorschau);
         return { ...x, vorschau: url };
-      }))).catch(() => undefined);
+      }))).catch((e: Error) => setzen(s.id, { fehler: `Vorschau nicht möglich: ${e.message}` }));
     }
   }, [seiten, gerade]);
 
