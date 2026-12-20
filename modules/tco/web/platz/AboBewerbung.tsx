@@ -147,7 +147,7 @@ export function AboBewerbung() {
               </div>
             )}
             <div className="portal-abo__legende">
-              <span><i className="portal-abo__f--mein" />Mein Abo</span><span><i className="portal-abo__f--offen" />Bestätigung/Angebot offen</span>
+              <span><i className="portal-abo__f--mein" />Mein Abo</span>{r.felder.some((f) => f.status === 'bisher') && <span><i className="portal-abo__f--bisher" />Mein Abo – verlängern ab Start</span>}<span><i className="portal-abo__f--offen" />Bestätigung/Angebot offen</span>
               <span><i className="portal-abo__f--bewerbung" />Meine Bewerbung</span><span><i className="portal-abo__f--vergeben" />Vergeben</span><span><i className="portal-abo__f--frei" />Frei</span>
               <span>Betrag je Stunde: Gesamtwert bis {dat(s.bis)} = Anzahl Einheiten × {r.unterjaehrig ? 'Einzelpreis' : 'Abo-Preis'}</span>
             </div>

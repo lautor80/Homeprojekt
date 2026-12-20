@@ -94,8 +94,8 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
           </Text>
         </div>
         <div className="portal-abo__kpis">
-          <div className="portal-abo__kpi"><b>{zaehl(['abo', 'bestaetigt', 'angenommen'])}</b>Stunden vergeben</div>
-          <div className="portal-abo__kpi"><b>{zaehl(['offen', 'bisher'])}</b>Bestätigung offen</div>
+          <div className="portal-abo__kpi"><b>{zaehl(['abo', 'bestaetigt', 'angenommen'])}</b>{zaehl(['abo', 'bestaetigt', 'angenommen']) === 1 ? 'Stunde' : 'Stunden'} vergeben</div>
+          <div className="portal-abo__kpi"><b>{zaehl(['offen', 'bisher'])}</b>{s.art === 'FOLGE' && !s.gestartet ? 'Verlängerung offen' : 'Bestätigung offen'}</div>
           <div className="portal-abo__kpi"><b>{zaehl(['bestaetigt', 'angenommen'])}</b>bereit zur Freigabe</div>
           <div className="portal-abo__kpi"><b>{zaehl(['angebot'])}</b>Angebote offen</div>
           <div className="portal-abo__kpi"><b>{zaehl(['verein'])}</b>vom Verein vorgemerkt</div>
@@ -267,7 +267,7 @@ export function ReservierenDialog({ saison, plaetze, feld, onClose, onFertig }: 
                           eintraege={mitglieder.map((m) => ({ key: m.adrnr, text: m.name, zusatz: m.adrnr }))} onWaehle={(k) => setF({ ...f, adrnr: k ?? '' })} /></>}
         {wartende > 0 && <MessageStrip design="Critical" hideCloseButton>Auf diese Stunde warten {wartende} Bewerber ({feld!.warteliste.map((x) => x.name).join(', ')}). Du überspringst die Warteliste – bitte einen Grund angeben; er steht im Verlauf.</MessageStrip>}
         <Label>Grund{wartende > 0 ? ' (Pflicht, weil die Warteliste übersprungen wird)' : ' (freiwillig)'}</Label>
-        <Input value={f.grund} maxlength={300} placeholder="z. B. Vorstandsbeschluss vom …" onInput={(e) => setF({ ...f, grund: e.target.value })} />
+        <Input value={f.grund} maxlength={300} style={{ width: '100%' }} placeholder="z. B. Vorstandsbeschluss vom …" onInput={(e) => setF({ ...f, grund: e.target.value })} />
         {f.art !== 'VORMERKEN' && <CheckBox text="Mitglied per E-Mail informieren" checked={f.mail} onChange={(e) => setF({ ...f, mail: e.target.checked })} />}
         <Text className="portal-muted portal-small">
           {saison.art === 'LAUFEND' ? 'Laufende Saison: berechnet werden die verbleibenden Termine bis zum Saisonende zum Einzelpreis – fester Betrag, eine Rechnung, keine Einzelabrechnung.' : 'Folgesaison: ganze Saison zum Abo-Preis.'}

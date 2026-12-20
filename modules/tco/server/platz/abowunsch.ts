@@ -406,7 +406,7 @@ export async function rasterLesen(db: Db, ich: Ich, saisonId?: number | null) {
         kosten: ['WARTET', 'ANGEBOTEN', 'ANGENOMMEN'].includes(w.status) ? kostenText(unterjaehrig(ss, w, plaetze.find((p) => p.id === w.platz_id), preise, undefined, einzel)) : null });
     }
   }
-  return { saison: s, saisonen, unterjaehrig: unterj, plaetze: plaetze.map((p) => ({ id: p.id, name: p.name })), felder, meine, maxBewerbungen: MAX_BEWERBUNGEN };
+  return { saison: { ...s, ...saisonen.find((x) => x.id === s.id) }, saisonen, unterjaehrig: unterj, plaetze: plaetze.map((p) => ({ id: p.id, name: p.name })), felder, meine, maxBewerbungen: MAX_BEWERBUNGEN };
 }
 
 /**
@@ -433,7 +433,7 @@ export async function planLesen(db: Db, saisonId?: number | null) {
       preis: c.preis, einheiten: c.einheiten, gesamt: c.gesamt,
     };
   });
-  return { saison: s, saisonen, unterjaehrig: unterj, plaetze: plaetze.map((p) => ({ id: p.id, name: p.name })), felder, umsatzJahre: UMSATZ_JAHRE };
+  return { saison: { ...s, ...saisonen.find((x) => x.id === s.id) }, saisonen, unterjaehrig: unterj, plaetze: plaetze.map((p) => ({ id: p.id, name: p.name })), felder, umsatzJahre: UMSATZ_JAHRE };
 }
 
 /** Saison für eine Bewerbung: laufende (Rest der Saison) oder Folgesaison – weiter in die Zukunft nicht */

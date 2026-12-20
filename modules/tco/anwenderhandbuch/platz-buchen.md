@@ -4,11 +4,11 @@ teil: 2
 reihenfolge: 20
 apps: /tco/platz-buchen
 fuer: Mitglieder, Hallennutzer, Hallenwart
-stand: 2026-12-17
+stand: 2026-12-20
 ---
 Hier buchst du Plätze in der Halle und auf der Freianlage, siehst deine Buchungen und Rechnungen und lässt dich benachrichtigen, wenn eine belegte Zeit frei wird.
 
-Du findest die App im Menü unter **Mein Bereich → Platz buchen**. Sie hat die Reiter **Kalender**, **Meine Buchungen** und – solange geöffnet – **Abo-Bewerbung**.
+Du findest die App im Menü unter **Mein Bereich → Platz buchen**. Sie hat die Reiter **Kalender**, **Meine Buchungen** und **Abo-Bewerbung**.
 
 ![Platz buchen: Tageskalender der Halle mit Preisen je Stunde und Hinweis zum Aufsperren (Beispiel mit erfundenen Namen)](bilder/platz-buchen-kalender.png)
 
@@ -93,11 +93,30 @@ Wurde dein Termin wegen einer Platzsperre abgesagt und ist der Platz früher wie
 | **In Kalender übernehmen** | lädt alle kommenden Termine als Datei für den Kalender des Handys oder Outlook |
 | **Meine Hallensaison** | deine gespielten Hallenstunden der laufenden Saison, Zahl der Buchungen und deine häufigste Zeit. Nur du siehst deine Zahlen. |
 
-Für die nächste Saison bewirbst du dich im Reiter **Abo-Bewerbung** um einen festen Termin, solange der Verein die Bewerbung geöffnet hat.
+Um einen festen Hallentermin (Abo) bewirbst du dich im Reiter **Abo-Bewerbung** – jederzeit, entweder für den **Rest der laufenden Saison** oder für die **Folgesaison**. Weiter voraus geht nicht.
 
 ### Ballmaschine dazu reservieren
 
 In **Meine Buchungen** führt **Ballmaschine dazu** zur [Ausleihe](kapitel:tco-ausleihe). Dort wählst du beim Reservieren **Zu meiner Platzbuchung** – Zeit und Dauer werden übernommen.
+
+## Abo-Bewerbung
+
+![Reiter Abo-Bewerbung, Folgesaison gewählt: eigene Abos (gestrichelt grün, „Verlängern ab …“), freie Stunden mit Betrag und Stunden mit Wartenden (Testdaten)](bilder/platz-buchen-abo-bewerbung.png)
+
+Oben wählst du die Saison:
+
+| Schalter | Was gilt |
+|---|---|
+| **Laufende Saison … (Rest)** | Bewerbung für die restlichen Wochen der laufenden Saison. Berechnet werden die verbleibenden Termine bis Saisonende zum Einzelpreis – **ein fester Betrag, eine Rechnung, keine Einzelabrechnung**. Einzelne Termine lassen sich danach nicht stornieren. |
+| **Folgesaison …** | Bewerbung für die ganze nächste Saison zum Abo-Preis. Die Folgesaison legt das Portal selbst an. |
+
+Der blaue Hinweis nennt die Fristen der gewählten Saison: ab wann die bisherigen Abonnenten bestätigen, bis wann und ab wann freie Stunden der Warteliste angeboten werden.
+
+**Farben im Raster:** *Mein Abo* (grün), *Mein Abo – verlängern ab Start* (grün gestrichelt, Folgesaison vor dem Start der Bestätigungsphase), *Bestätigung/Angebot offen* (gelb), *Meine Bewerbung* (blau), *Vergeben* (grau), *Frei* (weiß, mit Betrag und „bewerben“ oder „n wartet“).
+
+**Reihenfolge der Warteliste:** 1. Mitglieder vor Nichtmitgliedern, 2. höherer Hallenumsatz der letzten drei Jahre, 3. früherer Eingang der Bewerbung. Der Verein darf in begründeten Fällen eingreifen; der Grund wird festgehalten. Jedes Mitglied kann sich jederzeit bewerben.
+
+Ein Tipp auf eine Stunde öffnet einen Dialog mit allem, was du dort tun kannst – bewerben, bestätigen, einen Teil behalten, nicht verlängern, zurückziehen oder ein Angebot annehmen.
 
 ## Für Hallenwarte
 
@@ -179,21 +198,29 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 
 ### Für ein Abo bewerben oder auf die Warteliste setzen
 
-![Reiter Abo-Bewerbung: eigene Abos und freie Hallenstunden](bilder/platz-buchen-abo-bewerbung.png)
+![Dialog zu einer freien Stunde der Folgesaison: Hinweis auf Wartende, Wahl „bis“ und „Für diese Zeit bewerben“ (Testdaten)](bilder/platz-buchen-abo-bewerben.png)
 
-- **So geht es:** Reiter **Abo-Bewerbung** (nur sichtbar, solange der Verein eine Abo-Saison geöffnet hat). Platz wählen, im Wochenraster auf eine Stunde tippen, bei Bedarf **bis** (mehrere Stunden am Stück) wählen und **Für diese Zeit bewerben** bzw. bei einer vergebenen Stunde **Auf die Warteliste setzen**.
-- **Wer darf:** alle mit *Platz buchen*, nur Hallenplätze, höchstens so viele offene Bewerbungen, wie der Verein zulässt. Bei einer Buchungssperre wegen offener Rechnungen geht es nicht.
-- **Danach:** Die Bewerbung ist unverbindlich und bucht nichts. Du siehst deine **Position … von …** auf der Warteliste. Wird die Stunde frei, bekommst du ab dem Nachrück-Termin ein Angebot per E-Mail (Mitglieder zuerst, sonst nach Eingang).
+- **So geht es:** Reiter **Abo-Bewerbung**, oben **Laufende Saison (Rest)** oder **Folgesaison** wählen, im Wochenraster auf eine Stunde tippen, im Dialog bei Bedarf **bis** (mehrere Stunden am Stück) wählen und **Für diese Zeit bewerben** bzw. bei einer vergebenen Stunde **Auf die Warteliste setzen**.
+- **Wer darf:** alle mit *Platz buchen*, jederzeit, nur Hallenplätze, höchstens drei offene Bewerbungen je Saison. Bei einer Buchungssperre wegen offener Rechnungen geht es nicht.
+- **Danach:** Die Bewerbung ist unverbindlich und bucht nichts. Du siehst deine vorläufige **Position … von …** auf der Warteliste (sie kann sich ändern, wenn sich ein Mitglied oder jemand mit mehr Hallenumsatz bewirbt). Wird die Stunde frei, bekommst du ab dem Nachrück-Termin ein Angebot per E-Mail; in der laufenden Saison sofort.
 
 ### Abo bestätigen
 
-- **So geht es:** Unter **Meine Abos und Bewerbungen** beim Abo des Vorjahres (Stand **Bestätigung offen**) **Abo bestätigen**.
-- **Wer darf:** der bisherige Abonnent, bis zur Bestätigungsfrist der Saison.
+![Dialog zum eigenen Abo im Raster: bestätigen, nur einen Teil behalten (von/bis) oder nicht verlängern (Testdaten)](bilder/platz-buchen-abo-bestaetigen.png)
+
+- **So geht es:** Im Raster auf dein Abo tippen (gelb, **Bestätigung offen**), im Dialog **Abo für … bestätigen** wählen und bestätigen. Alternativ unter **Meine Abos und Bewerbungen** **Abo bestätigen**.
+- **Wer darf:** der bisherige Abonnent, ab dem Start der Bestätigungsphase (der Verein legt ihn fest, das Portal startet ihn an diesem Tag selbst und schickt dir eine E-Mail) bis zur Bestätigungsfrist.
 - **Danach:** Stand **bestätigt – wartet auf Freigabe**. Das Abo entsteht erst, wenn der Kassenwart die Saison freigibt. Ohne Bestätigung kommt nach der Frist eine Erinnerung; am Nachrück-Termin verfällt die Stunde und geht an die Warteliste.
+
+### Nur einen Teil des Abos behalten
+
+- **So geht es:** Im Raster auf dein Abo über mehrere Stunden tippen, **Nur einen Teil behalten** wählen, **von** und **bis** einstellen und **Diesen Teil behalten**.
+- **Wer darf:** der bisherige Abonnent, solange die Bestätigung offen ist.
+- **Danach:** Der gewählte Teil ist **bestätigt – wartet auf Freigabe**; die übrigen Stunden sind **abgegeben** und gehen ab dem Nachrück-Termin an die Warteliste.
 
 ### Abo nicht verlängern
 
-- **So geht es:** Beim Abo des Vorjahres **Abo nicht verlängern**.
+- **So geht es:** Im Raster auf dein Abo tippen und **Abo nicht verlängern** wählen, oder unter **Meine Abos und Bewerbungen** **Abo nicht verlängern**.
 - **Wer darf:** der bisherige Abonnent, solange das Abo noch nicht freigegeben ist.
 - **Danach:** Stand **abgegeben**. Die Stunde wird ab dem Nachrück-Termin dem Ersten der Warteliste angeboten. Zurücknehmen geht nicht; bewirb dich dann neu.
 
@@ -207,7 +234,7 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 
 - **So geht es:** Bekommst du eine Stunde angeboten (Stand **angeboten**, mit **annehmen bis …**), wähle **Angebot annehmen** oder **Ablehnen**.
 - **Wer darf:** der Bewerber, bis zum angegebenen Datum. Annehmen geht nicht bei einer Buchungssperre wegen offener Rechnungen.
-- **Danach:** Angenommen: Stand **angenommen – wartet auf Freigabe**; mit der Freigabe durch den Kassenwart wird das Abo angelegt. Läuft die Saison schon, gilt ein fester Betrag für den Rest der Saison, einmalig per Rechnung, und einzelne Termine lassen sich nicht stornieren. Abgelehnt oder nicht rechtzeitig angenommen: Die Stunde geht an den Nächsten der Warteliste.
+- **Danach:** Angenommen: Stand **angenommen – wartet auf Freigabe**; mit der Freigabe durch den Kassenwart wird das Abo angelegt. Läuft die Saison schon, gilt ein fester Betrag für die verbleibenden Termine bis Saisonende, einmalig per Rechnung (keine Einzelabrechnung), und einzelne Termine lassen sich nicht stornieren. Der Verein kann dir eine Stunde auch selbst anbieten; dann steht sie genauso hier. Abgelehnt oder nicht rechtzeitig angenommen: Die Stunde geht an den Nächsten der Warteliste.
 
 ### Aushang lesen und bestätigen
 
