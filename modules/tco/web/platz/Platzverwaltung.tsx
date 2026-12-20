@@ -34,6 +34,7 @@ import { datumLesen, passtZuTagen } from './belegungDatum';
 import { PlatzSperreDialog } from './PlatzSperre';
 import { DIALOG_BREITE } from '@core/geraet';
 import { useRestHoehe, zeilenImRest } from '@core/components/restHoehe';
+import { RestRahmen } from '@core/components/RestRahmen';
 
 /**
  * Platzverwaltung: Plätze (Freiplätze/Halle) mit Gültigkeit, Öffnungszeiten, Zeitraster, Buchungsdauern,
@@ -479,6 +480,8 @@ function Belegung({ neu, onSerie }: { neu: number; onSerie?: (v: SerienVorgabe) 
         </Text>
       </div>
       {spalten && spalten.plaetze.length > 0 && (
+        // Kalender nur so hoch wie der Platz im Reiter: sonst rollen Reiter und Kalender (doppelter Scrollbalken)
+        <RestRahmen deps={[spalten.plaetze.length, tage]}>
         <Kalender admin tag={{ datum }} plaetze={spalten.plaetze}
                   onFrei={(p, von) => { const z = spalten.zuDatum.get(p.id)!; setEintrag({ p: z.p, datum: z.datum, von }); }}
                   onEigen={(p, b) => { const z = spalten.zuDatum.get(p.id)!; setTermin({ p: z.p, b, datum: z.datum, modus: 'AENDERN' }); }}
@@ -488,6 +491,7 @@ function Belegung({ neu, onSerie }: { neu: number; onSerie?: (v: SerienVorgabe) 
                     // Training & Co.: der Termin-Dialog zeigt alles; Buchungen und Abo-Reservierungen: Details
                     if (b.fest) setTermin({ p: z.p, b, datum: z.datum, modus: 'AENDERN' }); else setDetails({ p: z.p, b, datum: z.datum });
                   }} />
+        </RestRahmen>
       )}
       {!spalten && <Text className="portal-muted">Belegung wird geladen …</Text>}
       {spalten && !spalten.plaetze.length && <MessageStrip hideCloseButton>Keine aktiven Plätze.</MessageStrip>}

@@ -14,6 +14,7 @@ import { SaisonUmschalter, type SaisonInfo } from './AboRaster';
 import { ReservierenDialog } from './AboSaisonplan';
 import { eur } from '../util';
 import { DIALOG_BREITE } from '@core/geraet';
+import { RestRahmen } from '@core/components/RestRahmen';
 
 /**
  * Abo-Saison verwalten (Kassenwart, #11) – in der Platzverwaltung im eigenen Reiter „Abo-Saison“ (bis dahin unter „Platz buchen → Abo-Bewerbung“).
@@ -26,9 +27,9 @@ interface Verwaltung { saison: (Saison & { gestartet_am: string | null }) | null
 
 function Tabelle({ kopf, children }: { kopf: string[]; children: ReactNode }) {
   return (
-    <div className="portal-tabrahmen">
+    <RestRahmen className="portal-tabrahmen">
       <table className="portal-sd__tabelle"><thead><tr>{kopf.map((k, i) => <th key={i}>{k}</th>)}</tr></thead><tbody>{children}</tbody></table>
-    </div>
+    </RestRahmen>
   );
 }
 
@@ -227,7 +228,8 @@ function AboVerwaltung({ v, busy, tun, onSaison }: { v: Verwaltung; busy: boolea
             {zeilen.length !== basis.length && <Text className="portal-muted">{zeilen.length} von {basis.length}</Text>}
           </span>
           {basis.length ? (
-            <div className="portal-tabrahmen">
+            // Rahmen nur so hoch wie der Rest des Reiters – sonst rollen Reiter und Tabelle (doppelter Scrollbalken)
+            <RestRahmen className="portal-tabrahmen" deps={[zeilen.length]}>
               <table className="portal-sd__tabelle">
                 <thead>
                   <tr>
@@ -256,7 +258,7 @@ function AboVerwaltung({ v, busy, tun, onSaison }: { v: Verwaltung; busy: boolea
                 </tbody>
               </table>
               {!zeilen.length && <Text className="portal-muted" style={{ display: 'block', padding: '0.75rem' }}>Kein Eintrag passt zum Filter.</Text>}
-            </div>
+            </RestRahmen>
           ) : <Text className="portal-muted">{istWarte ? 'Noch keine Bewerbungen.' : 'Keine Abos zur Bestätigung vorgemerkt.'}</Text>}
         </div>
       )}
