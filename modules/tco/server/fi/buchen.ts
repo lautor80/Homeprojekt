@@ -242,6 +242,7 @@ export async function rechnungVerknuepfen(tx: Db, z: {
   if (!rg) throw new BusinessError(`Rechnung ${z.rgnr} nicht gefunden`);
   // bezahlt über SumUp und für die Auszahlung vorgemerkt (fi/vormerkung.ts): die Sammelgutschrift bucht die Zahlung jetzt nach
   const vorgemerkt = rg.status === '4' && await rechnungVorgemerkt(tx, z.rgnr);
+  if (rg.status === '7') throw new BusinessError(`Rechnung ${z.rgnr} ist in eine andere Rechnung zusammengefasst – bitte die Zahlung dieser zuordnen`);
   if ((rg.status === '4' && !vorgemerkt) || rg.status === '6') throw new BusinessError(`Rechnung ${z.rgnr} ist bereits abgeschlossen (${rg.status === '4' ? 'bezahlt' : 'ausgefallen'})`);
   const [b] = await tx`select datum::text as datum, betrag::float8 as betrag, rgnr_txt from tco.fibuchungen
                         where internenr = ${z.internenr} and konto = ${z.konto} and posnr = ${z.posnr}`;

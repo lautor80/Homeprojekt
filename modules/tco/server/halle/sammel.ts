@@ -349,7 +349,7 @@ export async function rechnungenZuPersonen(db: Db, keys: string[]): Promise<Reco
     const rows = await db`select rgnr_txt, status, betrag::float8 as betrag, angelegt_am::text as angelegt_am, versendet::text as versendet
                             from tco.rgkopf
                            where (adrnr = ${k.adrnr} or (adrnr is null and upper(trim(kunde)) = ${k.kunde}))
-                             and status not in ('4', '6')
+                             and status not in ('4', '6', '7')
                            order by rgnr_txt desc limit 20`;
     out[key] = rows.map((r) => ({
       rgnr: r.rgnr_txt as string, status: r.status as string, betrag: Number(r.betrag), angelegt_am: r.angelegt_am as string | null,

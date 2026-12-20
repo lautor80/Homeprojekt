@@ -590,7 +590,7 @@ export async function platzRoutes(app: FastifyInstance) {
            bezahlt::text as bezahlt, doknr, laufid,
            (betrag - case when status = '5' then coalesce((select sum(t.betrag) from tco.rgtz t where t.rgnr_txt = tco.rgkopf.rgnr_txt), 0) else 0 end)::float8 as offen
       from tco.rgkopf
-     where (${entwurf} or status <> '1') and (adrnr = ${i.adrnr} or (${i.kunde} <> '' and upper(trim(kunde)) = ${i.kunde}))
+     where (${entwurf} or status <> '1') and status <> '7' and (adrnr = ${i.adrnr} or (${i.kunde} <> '' and upper(trim(kunde)) = ${i.kunde}))
        ${rgnr ? DB`and rgnr_txt = ${rgnr}` : DB``}
      order by jahr desc, rgnr desc`;
   // ------------------------------------------------------------------ Vormerken und freie Zeit suchen (frei.ts)
