@@ -20,6 +20,14 @@ import { hausId, hausVon, imHaus } from './haus.js';
  * Auswertung (Kosten je Jahr, Verbrauch der letzten zwölf Monate, Hochrechnung, Tarifvergleich), Anlagen in Paperless und
  * Vorbelegung aus einer Auftrags-/Vertragsbestätigung (Text lokal per pdftotext, ohne KI).
  */
+/** Portal-Adresse eines Dokuments im Paperless der Vermietung (…/api/m/miete/paperless/<id>/datei) → Paperless-ID, sonst null */
+export function paperlessIdAusLink(url: string): number | null {
+  let pfad: string;
+  try { pfad = new URL(url, 'http://x').pathname; } catch { return null; }
+  const m = /^\/api\/m\/miete\/paperless\/(\d{1,8})\/datei$/.exec(pfad);
+  return m ? Number(m[1]) : null;
+}
+
 export const PV = { display: 'miete.versorgung:display', edit: 'miete.versorgung:edit' };
 
 type App = Parameters<NonNullable<ServerModule['routes']>>[0];
@@ -367,6 +375,13 @@ export function versorgungRoutes(app: App) {
     const { id } = idParam.parse(req.params);
     const b = z.object({ url: z.string().trim().url('Adresse ungültig').max(2000), bezeichnung: opt(200) }).parse(req.body);
     await vertragKopf(req, id);
+    // Treffer der Paperless-Suche der Vermietung („Paperless-Dokument verknüpfen“): als Paperless-Dokument verknüpfen, nicht als Link
+    const plId = paperlessIdAusLink(b.url);
+    if (plId) {
+      await (await paperless()).dokument(plId).catch(() => { throw new BusinessError(`Dokument ${plId} gibt es im Paperless der Vermietung nicht.`, 404); });
+      await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, paperless_id, erstellt_von) values (${id}, ${b.bezeichnung ?? `Paperless-Dokument ${plId}`}, ${plId}, ${benutzer(req)})`);
+      return { text: 'Paperless-Dokument verknüpft.' };
+    }
     await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, url, erstellt_von) values (${id}, ${b.bezeichnung ?? b.url}, ${b.url}, ${benutzer(req)})`);
     return { text: 'Link verknüpft.' };
   });

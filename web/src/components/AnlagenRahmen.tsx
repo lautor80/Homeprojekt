@@ -3,7 +3,8 @@ import { Button, Icon, Input, Link, MessageStrip } from '@ui5/webcomponents-reac
 import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
 import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
-import { enabledModules } from '@core/modules';
+import { useLocation } from 'react-router-dom';
+import { enabledModules, modulVonPfad } from '@core/modules';
 import { checkPermission, SessionContext } from '@core/session';
 import './anlagen.css';
 
@@ -18,7 +19,9 @@ import './anlagen.css';
  * Regeln für neue Anwendungen: docs/portal/anlagen.md.
  *
  * Neben „Link verknüpfen“ kann ein Modul eine eingebettete Suche anbieten (WebModule.anlagenLinkSuche, z. B. „Paperless-Dokument
- * verknüpfen“ der Dokumentensuche). Was dort gewählt wird, verknüpft der Rahmen über `verknuepfen` wie einen Link.
+ * verknüpfen“). Was dort gewählt wird, verknüpft der Rahmen über `verknuepfen` wie einen Link. Es gilt immer die Suche des
+ * Moduls, zu dem die Seite gehört (bzw. `modul`) – nie die eines anderen: in der Vermietung das Paperless der Vermietung,
+ * im TCO das des Vereins. Hat das Modul keine Suche, gibt es den Knopf nicht.
  */
 export interface RahmenAnlage {
   key: string | number;
@@ -45,7 +48,7 @@ export const ANLAGEN_HINWEIS = 'Dateien gehen nach Paperless, das Portal speiche
 
 export function AnlagenRahmen({
   titel = 'Anlagen', ablageTitel, anlagen, hochladen, verknuepfen, hinweis = ANLAGEN_HINWEIS, leer = 'keine', seitenZiel = true,
-  vorne, hinten, className, actions,
+  vorne, hinten, className, actions, modul,
 }: {
   /** Überschrift des Rahmens */
   titel?: string;
@@ -65,13 +68,17 @@ export function AnlagenRahmen({
   vorne?: ReactNode; hinten?: ReactNode;
   className?: string;
   actions?: ReactNode;
+  /** Modul, dessen Suche „Paperless-Dokument verknüpfen“ gilt – Standard: das Modul der Seite (erster Pfadteil) */
+  modul?: string;
 }) {
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
   const [suche, setSuche] = useState(false);
   const sitzung = useContext(SessionContext);
-  // eingebettete Suche eines Moduls (nur angemeldet, mit dem Recht des Moduls)
-  const linkSuche = sitzung ? enabledModules(sitzung.me.modules).map((m) => m.anlagenLinkSuche)
-    .find((x) => x && checkPermission(sitzung.me.permissions, x.permission, sitzung.me.aus?.rechte)) ?? null : null;
+  const { pathname } = useLocation();
+  // eingebettete Suche des Moduls dieser Seite (nur angemeldet, mit dem Recht des Moduls) – nie die eines anderen Moduls
+  const kontext = modul ?? modulVonPfad(pathname);
+  const eigene = sitzung && kontext ? enabledModules(sitzung.me.modules).find((m) => m.id === kontext)?.anlagenLinkSuche : undefined;
+  const linkSuche = eigene && checkPermission(sitzung!.me.permissions, eigene.permission, sitzung!.me.aus?.rechte) ? eigene : null;
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 

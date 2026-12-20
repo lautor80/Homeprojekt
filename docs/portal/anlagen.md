@@ -17,10 +17,19 @@ Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahm
    - Entfernen (X), nur wenn die Anlage hier entfernt werden darf.
 3. **Ablagefläche** „Dateien hierher ziehen, klicken oder Strg+V“ (`AblageFlaeche` aus `@core/ablage`, kompakt).
 4. **„Link verknüpfen“**: zwei Felder (Adresse, Bezeichnung), *Hinzufügen*.
-   Daneben **„Paperless-Dokument verknüpfen“** (17.12.2026): eingebettete Livesuche der Dokumentensuche
-   (`WebModule.anlagenLinkSuche`, im TCO-Modul `dokumentsuche/LinkSuche.tsx`). Der gewählte Treffer geht über dasselbe
-   `verknuepfen` als Link auf `/api/m/tco/dokumentsuche/dokument/<id>` – keine Kopie, Öffnen mit Rechteprüfung der Suchbereiche.
-   Sichtbar nur mit dem Recht des Moduls (`tco.dokumentsuche:display`); jede Anwendung mit `verknuepfen` bekommt ihn ohne Änderung.
+   Daneben **„Paperless-Dokument verknüpfen“** (17.12.2026): eingebettete Livesuche (`WebModule.anlagenLinkSuche`). Der gewählte
+   Treffer geht über dasselbe `verknuepfen` wie ein Link – keine Kopie.
+   **Im Kontext der App** (20.12.2026, Torsten): Es gilt nur die Suche des Moduls, zu dem die Seite gehört (erster Pfadteil,
+   `modulVonPfad` in `web/src/modules.ts`, oder Eigenschaft `modul`) – nie die eines anderen Moduls. Jedes Modul sucht in
+   seinem eigenen Paperless:
+   - **TCO**: `dokumentsuche/LinkSuche.tsx`, Link auf `/api/m/tco/dokumentsuche/dokument/<id>`, Öffnen mit Rechteprüfung der
+     Suchbereiche, Recht `tco.dokumentsuche:display`.
+   - **Vermietung**: `modules/miete/web/PaperlessSuche.tsx` (privates Paperless, Anbindung `miete.paperless`), Adresse
+     `/api/m/miete/paperless/<id>/datei`; der Server erkennt sie (`paperlessIdAusLink`) und legt ein Paperless-Dokument an, keinen
+     Link. Recht `miete.versorgung:display` oder `miete.kosten:display`.
+   - Ein Modul ohne `anlagenLinkSuche` (z. B. Transport) zeigt den Knopf nicht.
+   Neue Module: eigene Such-Route mit Antwort `{ treffer, hinweis }` (Kern `server/src/lib/paperless-volltext.ts`) und die
+   Oberfläche `@core/components/PaperlessSuche` mit `quelle`/`ansehen`.
 5. **Hinweis**, grau: „Dateien gehen nach Paperless, das Portal speichert nur die Verknüpfung.“ (`ANLAGEN_HINWEIS`), bei Bedarf
    mit einem Satz zum Bezug („Die Anlagen gehören zum Thema.“).
 
