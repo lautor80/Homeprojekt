@@ -201,10 +201,12 @@ Lieferbeginn: 01.02.2027
 Arbeitspreis: 0,2790 €/kWh
 Grundpreis: 9,50 €/Monat
 Abschlag: 140,00 €/Monat
+Ihr angegebener Jahresverbrauch: 4.200 kWh
 Preisgarantie bis 31.07.2028
 Der Vertrag verlängert sich danach jeweils um 12 Monate, Kündigungsfrist 1 Monat.
 Zahlung per Vorkasse.`);
   assert.deepEqual([e.anbieter, e.tarif, e.vertragsnummer, e.kundennummer, e.beginn], ['Stadtwerke Muster', 'Wärmestrom Fix', '4711-0815', 'K123456', '2027-02-01']);
   assert.deepEqual([e.arbeitspreis, e.grundpreis, e.abschlag, e.preisgarantie_bis, e.verlaengerung_monate], [27.9, 9.5, 140, '2028-07-31', 12]);
   assert.deepEqual([e.frist_wert, e.frist_einheit, e.vorkasse], [1, 'monate', true]);
+  assert.equal(e.verbrauch_plan, 4200);
 });
