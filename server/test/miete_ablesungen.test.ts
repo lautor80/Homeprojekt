@@ -106,3 +106,36 @@ test('Ablesungen der Vermietung: Prüfung, Warnung, Foto, Ändern, Löschen mit 
   fehler(await admin('PUT', `${M}/ablesungen/${erste.id}`, { datum: erste.datum, stand: erste.stand }, h2), 400, /anderen Haus/);
   fehler(await admin('POST', `${M}/zaehler/${z}/ablesungen/pruefen`, { datum: '2025-06-01', stand: 1500 }, h2), 400, /anderen Haus/);
 });
+
+test('Recht „Nur Zählerstände erfassen“ (Hausmeister): erfassen ja, ändern/löschen/Zähler pflegen nein, nur letzter Stand', async () => {
+  const admin = client();
+  assert.equal((await admin('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' })).status, 200);
+  const M = '/api/m/miete';
+  assert.equal((await admin('POST', '/api/admin/roles', { id: 'HAUSMEISTER', name: 'Hausmeister', permissions: ['miete.ablesung:edit'] })).status, 200);
+  const nutzer = await admin('POST', '/api/admin/users', { username: 'hausmeister', displayName: 'Hans Hausmeister', password: 'start-passwort', roles: ['HAUSMEISTER'] });
+  assert.equal(nutzer.status, 200, JSON.stringify(nutzer.body));
+  const hm = client();
+  assert.equal((await hm('POST', '/api/auth/login', { username: 'hausmeister', password: 'start-passwort' })).status, 200);
+  assert.equal((await hm('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+
+  // Häuser (für den QR-Link) und Zähler mit nur dem letzten Stand
+  assert.equal((await hm('GET', `${M}/haeuser`)).status, 200);
+  const zs = (await hm('GET', `${M}/zaehler`)).body;
+  const z = zs.find((x: any) => x.bezeichnung === 'Heizstrom');
+  assert.equal(z.ablesungen.length, 1, 'nur der letzte Stand');
+  const voll = (await admin('GET', `${M}/zaehler`)).body.find((x: any) => x.bezeichnung === 'Heizstrom');
+  assert.ok(voll.ablesungen.length > 1);
+  // erfassen (mit Live-Prüfung) geht – gegen alle Stände geprüft, nicht nur gegen den sichtbaren
+  assert.equal((await hm('POST', `${M}/zaehler/${z.id}/ablesungen/pruefen`, { datum: '2025-07-01', stand: 1600 })).body.fehler, null);
+  const r = await hm('POST', `${M}/zaehler/${z.id}/ablesungen`, { datum: '2025-07-01', stand: 1600 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  // ändern, löschen, Zähler pflegen, Wohnungen und Verträge: nicht erlaubt
+  assert.equal((await hm('PUT', `${M}/ablesungen/${r.body.id}`, { datum: '2025-07-01', stand: 1700 })).status, 403);
+  assert.equal((await hm('DELETE', `${M}/ablesungen/${r.body.id}`, { reason: 'x' })).status, 403);
+  assert.equal((await hm('POST', `${M}/zaehler`, { bezeichnung: 'X', art: 'strom' })).status, 403);
+  assert.equal((await hm('GET', `${M}/einheiten`)).status, 403);
+  assert.equal((await hm('GET', `${M}/versorgung`)).status, 403);
+  // wer Zähler pflegen darf, bekam das Erfassen-Recht mit (Voraussetzung im Rechtekatalog)
+  const katalog = JSON.stringify((await admin('GET', '/api/admin/permissions')).body);
+  assert.match(katalog, /miete\.ablesung:edit/);
+});

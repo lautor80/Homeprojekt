@@ -42,6 +42,8 @@ export const P = {
   kostenEdit: 'miete.kosten:edit',
   zaehlerDisplay: 'miete.zaehler:display',
   zaehlerEdit: 'miete.zaehler:edit',
+  /** nur Zählerstände erfassen (Handy/QR-Code), z. B. Hausmeister – eigenes Objekt, damit es nicht „Zähler anzeigen“ voraussetzt */
+  ablesungEdit: 'miete.ablesung:edit',
   abrechnungDisplay: 'miete.abrechnung:display',
   abrechnungEdit: 'miete.abrechnung:edit',
   stammDisplay: 'miete.stammdaten:display',
@@ -94,7 +96,8 @@ const mod: ServerModule = {
     { area: 'Vermietung', app: 'Laufende Kosten', id: P.kostenDisplay, text: 'Laufende Kosten und Belege (Paperless) anzeigen' },
     { area: 'Vermietung', app: 'Laufende Kosten', id: P.kostenEdit, text: 'Kosten erfassen und ändern, Belege mit Paperless verknüpfen und hochladen', requires: [P.kostenDisplay] },
     { area: 'Vermietung', app: 'Zähler', id: P.zaehlerDisplay, text: 'Zähler und Ablesungen anzeigen' },
-    { area: 'Vermietung', app: 'Zähler', id: P.zaehlerEdit, text: 'Zähler anlegen und Zählerstände erfassen', requires: [P.zaehlerDisplay] },
+    { area: 'Vermietung', app: 'Zähler', id: P.zaehlerEdit, text: 'Zähler anlegen, ändern und löschen; Zählerstände erfassen, ändern, löschen und importieren', requires: [P.zaehlerDisplay, P.ablesungEdit] },
+    { area: 'Vermietung', app: 'Zähler', id: P.ablesungEdit, text: 'Nur Zählerstände erfassen (am Handy per QR-Code oder über die Kachel „Zählerstand erfassen“), z. B. für einen Hausmeister: sieht je Zähler nur den letzten Stand, kann nichts ändern oder löschen und sieht keine Verträge oder Kosten' },
     { area: 'Vermietung', app: 'Versorgungsverträge', id: P.versorgungDisplay, text: 'Versorgungsverträge (Strom, Wärmepumpe) anzeigen: Fristen, Kosten je Jahr, Verbrauch der letzten zwölf Monate, Hochrechnung und Tarifvergleich' },
     { area: 'Vermietung', app: 'Versorgungsverträge', id: P.versorgungEdit, text: 'Versorgungsverträge und Preise pflegen, aus Auftragsbestätigungen vorbelegen, Anlagen in Paperless ablegen und verknüpfen', requires: [P.versorgungDisplay] },
     { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungDisplay, text: 'Nebenkostenabrechnung berechnen und ansehen (Verteilung auf die Parteien)' },
@@ -613,10 +616,13 @@ const mod: ServerModule = {
       zustandszahl: z.coerce.number().positive().max(2).nullish().transform((v) => v ?? null),
     });
     app.get('/zaehler', { preHandler: requireAuth() }, async (req) => {
-      if (![P.zaehlerDisplay, P.stammDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
+      if (![P.zaehlerDisplay, P.stammDisplay, P.ablesungEdit].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
       const o = await hausId(req);
       const w = await wohnungen(req, o);
-      return (await zaehlerLesen(o)).filter((z) => zaehlerSichtbar(w, z.einheit_id));
+      const zs = (await zaehlerLesen(o)).filter((z) => zaehlerSichtbar(w, z.einheit_id));
+      // Nur-Erfassen (Hausmeister): je Zähler nur der letzte Stand – genug für Rundgang und Prüfung, keine Verbrauchshistorie
+      if (![P.zaehlerDisplay, P.stammDisplay].some((p) => can(req, p))) for (const z of zs) z.ablesungen = z.ablesungen.slice(-1);
+      return zs;
     });
     const zaehlerPruefen = async (b: z.infer<typeof zaehlerBody>, o: number) => {
       await imHaus('einheiten', b.einheit_id, o);
@@ -685,14 +691,20 @@ const mod: ServerModule = {
       await imHaus('zaehler', a.zaehler_id as number, o);
       return a as unknown as { zaehler_id: number; datum: string };
     };
+    /** Erfassen dürfen Pfleger (Zähler pflegen) und „Nur Zählerstände erfassen“ */
+    const darfErfassen = (req: FastifyRequest) => {
+      if (![P.zaehlerEdit, P.ablesungEdit].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung (Zählerstände erfassen).', 403);
+    };
     const ich = (req: FastifyRequest) => (req.user?.apiKey ? null : req.user?.id ?? null);
-    app.post('/zaehler/:id/ablesungen/pruefen', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
+    app.post('/zaehler/:id/ablesungen/pruefen', { preHandler: requireAuth() }, async (req) => {
+      darfErfassen(req);
       const { id } = idParam.parse(req.params);
       const b = ablesungBody.omit({ foto: true }).parse(req.body);
       await imHaus('zaehler', id, await hausId(req));
       return ablesungPruefen(sql, id, b);
     });
-    app.post('/zaehler/:id/ablesungen', { preHandler: requireAuth(P.zaehlerEdit), bodyLimit: FOTO_LIMIT }, async (req) => {
+    app.post('/zaehler/:id/ablesungen', { preHandler: requireAuth(), bodyLimit: FOTO_LIMIT }, async (req) => {
+      darfErfassen(req);
       const { id } = idParam.parse(req.params);
       const b = ablesungBody.parse(req.body);
       await imHaus('zaehler', id, await hausId(req));

@@ -338,11 +338,18 @@ einmal im Kern (Wiederverwendung statt Kopie):
 - Bewusst **nicht** übernommen (Vorschlag 20.12.): Ableseintervall/Fälligkeit (die Vermietung erinnert zum Jahreswechsel und vor
   Vertragswechseln), Prognose/Kosten/Diagramme (stehen in den Versorgungsverträgen), Zählerwechsel *Ausbau/Einbau* (hier: neuer
   Zähler, alter ausblenden; die Tabelle erlaubt ohnehin nur einen Stand je Tag), Überlauf (keine Stellenzahl hinterlegt).
-  Als nächster Schritt angeboten: **Ablesebogen als PDF** für die Jahresablesung.
+  Den **Ablesebogen als PDF** braucht Torsten nicht (20.12.2026).
 - Datenbank: Migration `miete/011_ablesung_foto.sql` (Spalten `art`, `foto`, `foto_typ`, `erfasst_von`; Foto wird im
   Änderungsprotokoll maskiert). Schnittstellen: `POST …/zaehler/:id/ablesungen/pruefen`, `POST …/zaehler/:id/ablesungen`,
   `PUT …/ablesungen/:id`, `DELETE …/ablesungen/:id` (Begründung), `GET …/ablesungen/:id/foto`, `GET …/zaehler/:id/qr`
   (braucht die Portal-Adresse unter Administration → Einstellungen). Alle prüfen, dass der Zähler zum gewählten Haus gehört.
 - Am Handy geprüft (360 px und iPhone 13): kein seitliches Überlaufen, Zahlentastatur mit Komma im Feld *Zählerstand*
   (gilt auch für den TC Oberthal), Aktionen der Ablesetabelle bleiben rechts fest stehen.
+- **Recht „Nur Zählerstände erfassen“** (`miete.ablesung:edit`, Torsten 20.12.2026: „eigenes Recht bauen“), z. B. für einen
+  Hausmeister: Administration → Rollen → Vermietung → Zähler. Damit darf man Stände **erfassen** (Handy-Seite per QR-Code oder über die
+  vorhandene Kachel **Zähler**, die ihn direkt zur Erfassung führt – bewusst keine zweite Kachel, Torsten 20.12.2026; mit Foto und Prüfung) und sieht je Zähler nur den **letzten Stand** – kein Ändern, Löschen, Import, keine
+  Zählerpflege, keine Wohnungen, Verträge oder Kosten. *Erfasst von* zeigt den angemeldeten Benutzer; einen festen
+  Erfassungsbenutzer gibt es nicht. *Zähler pflegen* (`miete.zaehler:edit`) setzt das neue Recht voraus; Migration
+  `miete/012_recht_ablesung.sql` gibt es allen Rollen, die bisher Zähler pflegen durften. Wer zusätzlich *Zähler anzeigen* hat, sieht
+  auf der Seite *Zähler* die Knöpfe *Ablesung* und *Am Handy erfassen*, aber nicht *Ändern*/*Löschen*.
 - Test: `server/test/miete_ablesungen.test.ts`.
