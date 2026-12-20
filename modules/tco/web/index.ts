@@ -343,7 +343,7 @@ const mod: WebModule = {
     { id: 'foerderung', text: 'Förderung', icon: 'lead', permission: 'tco.projekte:edit', component: FoerderungKapitel },
     // Übersichten über alle Kapitel – dieselben Daten wie in den Fachkapiteln, keine Doppelpflege:
     // welcher Vorgang bebucht welches Konto (#232, E4) und alle E-Mail-Texte
-    { id: 'kontenfindung', text: 'Kontenfindung', icon: 'accounting-document-verification', permission: 'tco.stammdaten:edit|tco.fi:buchen|tco.soll:glaeubiger|tco.halle:lastschrift|tco.clubhaus:display|tco.verzehr:display|tco.schluessel:admin|tco.gutschein:display|tco.onlinezahlung:admin', component: Kontenfindung },
+    { id: 'kontenfindung', text: 'Kontenfindung', icon: 'accounting-document-verification', permission: 'tco.stammdaten:edit|tco.fi:buchen|tco.soll:glaeubiger|tco.halle:lastschrift|tco.clubhaus:display|tco.verzehr:display|tco.schluessel:admin|tco.gutschein:edit|tco.onlinezahlung:admin', component: Kontenfindung },
     { id: 'mailtexte', text: 'E-Mail-Texte', icon: 'email', permission: 'tco.stammdaten:edit', component: MailtexteKapitel },
     // Eigene Werte: Tabellen freigeben/sperren, Leserecht, Felder sperren, Feldtexte
     { id: 'werte', text: 'Eigene Werte: Datenquellen', icon: 'database', permission: 'tco.werte:admin', component: Datenquellen },
