@@ -41,22 +41,22 @@ insert into tco.kal_rm_cfg (id) values (1) on conflict do nothing;
 select core.enable_audit('tco.kal_rm_cfg', 'KAL_RM_CFG', 'id');
 
 -- Rechte: App öffnen (Mannschaftsführer sehen damit ihre eigenen Mannschaften), alle Mannschaften (Sport- und Jugendwart),
--- Jugend (Jugendwart), alles (Vorstand)
+-- Jugend (Jugendwart), alles (Vorstand). Vorstand nur bei genauem Namen, sonst träfe es z. B. „Helfer (Vorstandsaufgaben)“.
 insert into core.role_permissions (role_id, permission)
 select distinct r.id, x.p
   from core.roles r, (values ('tco.rueckmeldungen:display')) as x(p)
  where r.id in ('MANNSCHAFTSFUEHRER', 'SPORTWART', 'JUGENDWART', 'VORSTAND')
-    or lower(r.name) similar to '%(sportwart|jugendwart|vorstand)%'
+    or lower(r.name) similar to '%(sportwart|jugendwart)%' or lower(trim(r.name)) = 'vorstand'
 on conflict do nothing;
 insert into core.role_permissions (role_id, permission)
 select distinct r.id, 'tco.rueckmeldungen:mannschaften' from core.roles r
- where r.id in ('SPORTWART', 'JUGENDWART', 'VORSTAND') or lower(r.name) similar to '%(sportwart|jugendwart|vorstand)%'
+ where r.id in ('SPORTWART', 'JUGENDWART', 'VORSTAND') or lower(r.name) similar to '%(sportwart|jugendwart)%' or lower(trim(r.name)) = 'vorstand'
 on conflict do nothing;
 insert into core.role_permissions (role_id, permission)
 select distinct r.id, 'tco.rueckmeldungen:jugend' from core.roles r
- where r.id in ('JUGENDWART', 'VORSTAND') or lower(r.name) similar to '%(jugendwart|vorstand)%'
+ where r.id in ('JUGENDWART', 'VORSTAND') or lower(r.name) like '%jugendwart%' or lower(trim(r.name)) = 'vorstand'
 on conflict do nothing;
 insert into core.role_permissions (role_id, permission)
 select distinct r.id, 'tco.rueckmeldungen:alle' from core.roles r
- where r.id = 'VORSTAND' or lower(r.name) like '%vorstand%'
+ where r.id = 'VORSTAND' or lower(trim(r.name)) = 'vorstand'
 on conflict do nothing;

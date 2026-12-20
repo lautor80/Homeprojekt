@@ -360,6 +360,6 @@ test('Spielbericht an den Gegner: E-Mail eintragen, Vorschlag beim nächsten Spi
 test('Rechte: Sportwart bekommt alle Rechte der App, Mannschaftsführer ansehen und eigene', async () => {
   const [r] = await sql`select count(*)::int as n from core.role_permissions where role_id = 'SPORTWART' and permission like 'tco.spielbericht:%'`;
   assert.equal(r.n, 4);
-  const mf = await sql`select permission from core.role_permissions where role_id = 'MANNSCHAFTSFUEHRER' order by permission`;
+  const mf = await sql`select permission from core.role_permissions where role_id = 'MANNSCHAFTSFUEHRER' and permission like 'tco.spielbericht:%' order by permission`;
   assert.deepEqual(mf.map((x) => x.permission), ['tco.spielbericht:display', 'tco.spielbericht:eigene']);
 });
