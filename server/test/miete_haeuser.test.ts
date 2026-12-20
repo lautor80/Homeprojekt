@@ -118,6 +118,28 @@ test('Eigenes Wohnhaus neben dem vermieteten Haus: getrennte Daten, keine Mieter
   const aufgaben = av.gruppen.find((g: any) => g.modul === 'miete')?.aufgaben ?? [];
   assert.ok(!aufgaben.some((x: any) => /Miete offen|Nebenkostenabrechnung/.test(x.titel) && /Unser Wohnhaus/.test(x.titel)), JSON.stringify(aufgaben));
 
+  // Import von Zählerständen ins Wohnhaus: vorhandener Zähler per Name erkannt, neuer Zähler angelegt, nichts überschrieben
+  const csv = (t: string) => `data:text/csv;base64,${Buffer.from(t).toString('base64')}`;
+  const v = ok(await admin('POST', `${M}/zaehler/import/vorschau`, { dateien: [
+    { name: 'Wärmepumpe Wohnhaus - Zählerstände.csv', data: csv('Datum;Zählerstand;Beschreibung\n2025-12-31 08:00:00;4999;\n2026-01-31 08:00:00;5400;\n') },
+    { name: 'gas sls - Zählerstände.csv', data: csv('Datum;Zählerstand;Beschreibung\n2026-01-24 14:24:05;7774,281;\n2026-02-08 14:39:01;7881,3;\n') },
+  ] }, h2));
+  const wp = v.importe.find((i: any) => i.name === 'Wärmepumpe Wohnhaus');
+  assert.equal(wp.vorschlag, zWohn);
+  assert.equal(wp.vorhanden[zWohn]['2025-12-31'], 5000);
+  const gasImp = v.importe.find((i: any) => i.name === 'gas sls');
+  assert.equal(gasImp.vorschlag, null);
+  assert.deepEqual([gasImp.art, gasImp.masseinheit], ['gas', 'm³']);
+  const imp = ok(await admin('POST', `${M}/zaehler/import`, { zaehler: [
+    { zaehler_id: zWohn, bezeichnung: 'Wärmepumpe Wohnhaus', art: 'strom', masseinheit: 'kWh', ablesungen: wp.ablesungen },
+    { zaehler_id: null, bezeichnung: 'Gas', art: 'gas', masseinheit: 'm³', ablesungen: gasImp.ablesungen },
+  ] }, h2));
+  assert.deepEqual(imp.ergebnis.map((e: any) => [e.bezeichnung, e.neu, e.uebernommen, e.vorhanden]), [['Wärmepumpe Wohnhaus', false, 1, 1], ['Gas', true, 2, 0]]);
+  const zs2 = ok(await admin('GET', `${M}/zaehler`, undefined, h2));
+  assert.equal(zs2.find((x: any) => x.id === zWohn).ablesungen.find((a: any) => a.datum === '2025-12-31').stand, 5000, 'nicht überschrieben');
+  assert.equal(zs2.find((x: any) => x.bezeichnung === 'Gas').ablesungen.length, 2);
+  fehler(await admin('POST', `${M}/zaehler/import`, { zaehler: [{ zaehler_id: zMiet, bezeichnung: 'x', art: 'strom', masseinheit: 'kWh', ablesungen: [{ datum: '2026-01-01', stand: 1 }] }] }, h2), /anderen Haus/);
+
   // unbekanntes Haus: Fehler statt stiller Wechsel
   fehler(await admin('GET', `${M}/zaehler`, undefined, 999), /gibt es nicht mehr/);
 

@@ -14,6 +14,7 @@ import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
 import { hausId, hausVon, imHaus, nurVermietet, vertragImHaus } from './haus.js';
+import { zaehlerAusDateien } from './zaehler-import.js';
 import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
 import { K, MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
 import { abrechnungHtml, aufteilungHtml, type AbrechnungDruck, type AufteilungDruck } from './pdf.js';
@@ -554,6 +555,50 @@ const mod: ServerModule = {
       await change(req, (tx) => tx`insert into miete.ablesungen (zaehler_id, datum, stand, notiz) values (${id}, ${b.datum}, ${b.stand}, ${b.notiz})
                                    on conflict (zaehler_id, datum) do update set stand = excluded.stand, notiz = excluded.notiz`);
       return { ok: true };
+    });
+    // Import von Zählerständen (CSV einzeln oder in ZIPs, z. B. Energy-Tracker-App): erst Vorschau, dann Übernahme ins gewählte Haus
+    const importDatei = z.object({ name: z.string().trim().min(1).max(300), data: z.string().regex(/^data:[^;]*;base64,/, 'Datei fehlt') });
+    app.post('/zaehler/import/vorschau', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
+      const { dateien } = z.object({ dateien: z.array(importDatei).min(1).max(50) }).parse(req.body);
+      const o = await hausId(req);
+      let gelesen;
+      try {
+        gelesen = zaehlerAusDateien(dateien.map((d) => ({ name: d.name, daten: Buffer.from(d.data.slice(d.data.indexOf(',') + 1), 'base64') })));
+      } catch (e) { throw new BusinessError((e as Error).message); }
+      if (!gelesen.length) throw new BusinessError('Keine CSV-Datei mit Zählerständen gefunden.');
+      const vorhanden = await zaehlerLesen(o);
+      const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+      return {
+        zaehler: vorhanden.map((x) => ({ id: x.id, bezeichnung: x.bezeichnung, art: x.art, masseinheit: x.masseinheit })),
+        importe: gelesen.map((g) => {
+          const treffer = vorhanden.find((x) => norm(x.bezeichnung) === norm(g.name) || (x.nummer && norm(x.nummer) === norm(g.name)));
+          return { ...g, vorschlag: treffer?.id ?? null, vorhanden: Object.fromEntries(vorhanden.map((x) => [x.id, Object.fromEntries(x.ablesungen.map((a) => [a.datum, a.stand]))])) };
+        }),
+      };
+    });
+    app.post('/zaehler/import', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
+      const b = z.object({ zaehler: z.array(z.object({
+        zaehler_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
+        bezeichnung: z.string().trim().min(1).max(200), art: z.enum(['strom', 'waerme', 'wasser', 'gas', 'sonstig']), masseinheit: z.string().trim().min(1).max(20),
+        ablesungen: z.array(z.object({ datum, stand: z.coerce.number().finite(), notiz: opt(500) })).min(1).max(20000),
+      })).min(1).max(50) }).parse(req.body);
+      const o = await hausId(req);
+      for (const x of b.zaehler) await imHaus('zaehler', x.zaehler_id, o);
+      return change(req, async (tx) => {
+        const ergebnis: { bezeichnung: string; zaehler_id: number; neu: boolean; uebernommen: number; vorhanden: number }[] = [];
+        for (const x of b.zaehler) {
+          const id = x.zaehler_id ?? (await tx`insert into miete.zaehler (objekt_id, bezeichnung, art, masseinheit) values (${o}, ${x.bezeichnung}, ${x.art}, ${x.masseinheit}) returning id`)[0].id as number;
+          let n = 0;
+          for (const a of x.ablesungen) {
+            // vorhandene Ablesung am selben Tag bleibt (nichts wird überschrieben)
+            const r = await tx`insert into miete.ablesungen (zaehler_id, datum, stand, notiz) values (${id}, ${a.datum}, ${a.stand}, ${a.notiz ?? 'Import'})
+                               on conflict (zaehler_id, datum) do nothing`;
+            n += r.count;
+          }
+          ergebnis.push({ bezeichnung: x.bezeichnung, zaehler_id: id, neu: !x.zaehler_id, uebernommen: n, vorhanden: x.ablesungen.length - n });
+        }
+        return { ergebnis };
+      });
     });
     app.delete('/ablesungen/:id', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);

@@ -52,6 +52,30 @@ dem keine Mieter wohnen. Es dient nur der **Dokumentation der aktuellen Verträg
   Angabe gilt das erste Haus. Ein nicht mehr vorhandenes Haus ist ein Fehler („bitte die Seite neu laden“), damit nichts im
   falschen Haus landet.
 
+## Zählerstände importieren
+
+Stand 20.12.2026 (Torsten): App *Zähler* → **Zählerstände importieren** (Pflegerecht `miete.zaehler:edit`). Ziel ist das oben
+gewählte Haus.
+
+- **Dateien**: CSV einzeln oder in **ZIP-Archiven**, mehrere auf einmal, z. B. der Export der **Energy-Tracker-App**
+  (je Zähler eine Datei „<Zähler> - Zählerstände.csv“ mit `Datum;Zählerstand;Beschreibung`, Datum `JJJJ-MM-TT hh:mm:ss`,
+  Dezimalkomma). Auch `TT.MM.JJJJ`, Trennzeichen `;`, Tab oder `,`. Ordner und Mac-Reste (`__MACOSX`) im ZIP werden übergangen.
+- **Je Datei ein Zähler**, Name aus dem Dateinamen (ohne „ - Zählerstände“). Gleichnamige Dateien aus mehreren ZIPs (z. B. ein
+  Export je Jahr) werden **zu einem Zähler zusammengeführt**.
+- **Vorschau je Zähler**: Anzahl, Zeitraum, letzter Stand; Zuordnung zu einem **vorhandenen Zähler** (vorgeschlagen bei gleichem
+  Namen oder gleicher Zählernummer) oder **neuen Zähler anlegen** (Bezeichnung, Art und Einheit vorgeschlagen: „gas“ → Gas m³,
+  „strom“/„Einspeisung“ → Strom kWh, „wasser“ → m³); je Zähler abwählbar.
+- **Regeln**: Das Portal hat eine Ablesung je Zähler und Tag – bei **mehreren Werten am selben Tag zählt der spätere** (die
+  Vorschau nennt die Tage). Identische Zeilen werden übersprungen. **Vorhandene Ablesungen werden nie überschrieben** (Vorschau:
+  „schon vorhanden“, „mit anderem Stand – bleibt“). **Fallende Stände** werden gemeldet (Zählerwechsel? Dann neuen Zähler).
+  Importierte Ablesungen tragen die Notiz der CSV, sonst „Import“; alles steht in den Änderungsbelegen.
+- Danach rechnen Verbrauch je Monat, letzte 12 Monate, Hochrechnung und Versorgungsverträge sofort mit den Ständen.
+- Hinweis Gas: Gaszähler zählen m³; Versorgungsverträge rechnen mit ct/kWh (Umrechnung über Brennwert × Zustandszahl ist
+  noch offen).
+- Technik: `modules/miete/server/zaehler-import.ts` (ZIP lesen ohne Zusatzpaket, CSV, Zusammenführen),
+  `POST /api/m/miete/zaehler/import/vorschau` und `POST /api/m/miete/zaehler/import`, Oberfläche `ZaehlerImport.tsx`,
+  Tests `server/test/miete_zaehler_import.test.ts` und `miete_haeuser.test.ts`.
+
 ## Apps und Funktionen
 
 | App | Recht | Funktionen |
@@ -59,7 +83,7 @@ dem keine Mieter wohnen. Es dient nur der **Dokumentation der aktuellen Verträg
 | **Übersicht** | `miete.uebersicht:display` | Je Monat: Kaltmiete Soll/Ist, NK-Abschlag Soll/Ist, umlagefähige Kosten, davon Anteil der Mieter, **NK-Deckung** (Abschläge − Kostenanteil der Mieter), nicht umlagefähige Kosten, Ergebnis. Mietkonto je Mietverhältnis (Soll bis heute, gezahlt, offen). |
 | **Mieteinnahmen** | `miete.zahlungen:display` / `:edit` | Eingang erfassen mit Leistungsmonat; Aufteilung wird aus dem Soll vorgeschlagen (Teilzahlung im Verhältnis, Überzahlung zur Miete) und lässt sich ändern. **Monat buchen**: für alle Mietverhältnisse den Eingang in Höhe des Solls erfassen (Dauerauftrag). **In den Folgemonat kopieren** (Kopiersymbol je Zeile): Leistungsmonat und Eingangsdatum +1 Monat, Betrag, Aufteilung und Notiz vorbelegt; ändert sich der Betrag, bleibt die Kaltmiete gleich und die Abweichung geht in den Nebenkosten-Abschlag. |
 | **Laufende Kosten** | `miete.kosten:display` / `:edit` | Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
-| **Zähler** | `miete.zaehler:display` / `:edit` | Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
+| **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
 | **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
 | **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG, Vorschlag neuer Abschlag. **Festschreiben** (nur abgeschlossene Zeiträume; Stand wird gespeichert), **PDF**, **In Paperless ablegen** (Regel *Nebenkostenabrechnung*), **Versendet** vermerken, **Wieder öffnen** mit Begründung. |
 | **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Bezeichnung, **Nutzung** vermietet/selbst bewohnt, Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort; **Weiteres Haus**, **Haus löschen**). |
