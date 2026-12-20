@@ -25,13 +25,15 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 
 | Bereich | Inhalt |
 | --- | --- |
-| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, **Erstattet** und die Zahl der Zahlungen **Zu klären**; Knöpfe **Anzeigen**, **Von SumUp abholen**, **CSV-Export**, **Auswertung** |
+| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, **Erstattet**, **SumUp-Gebühren** und die Zahl der Zahlungen **Zu klären**; Knöpfe **Anzeigen**, **Von SumUp abholen**, **CSV-Export**, **Auswertung** |
 | **Zahlungen** | die Tabelle; über jeden Spaltenkopf sortieren und filtern; unten, wann zuletzt von SumUp abgeholt wurde |
 
 | Spalte | Inhalt |
 | --- | --- |
 | **Zeitpunkt** | Datum und Uhrzeit der Zahlung (Thekenbelege nur mit Datum) |
 | **Betrag** | Erstattungen und Rückbuchungen mit Minus |
+| **Gebühr**, **Netto** | SumUp-Gebühr der Zahlung und Betrag nach Gebühr; leer, solange SumUp noch nicht ausgezahlt hat |
+| **Ausgezahlt** | Tag, an dem SumUp die Zahlung mit der Sammelgutschrift aufs Vereinskonto überwiesen hat |
 | **Quelle** | SumUp, PayPal oder Theke |
 | **Weg** | Kartenterminal, Online (Jetzt bezahlen), Karte (Theke) …, mit Kartentyp |
 | **Wofür** | Rechnung, Gebühr, Gutschein oder Theke mit Namen |
@@ -56,8 +58,8 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 
 ### Von SumUp abholen
 - **So geht es:** Zeitraum wählen → **Von SumUp abholen**. Der Knopf erscheint nur, wenn SumUp unter **Administration → Schnittstellen → Online-Zahlung** eingerichtet ist.
-- **Wer darf:** alle mit *Online-Zahlungen ansehen*. Der API-Schlüssel muss bei SumUp Transaktionen lesen dürfen, sonst meldet SumUp einen Berechtigungsfehler.
-- **Danach:** Neue Transaktionen werden gespeichert, bekannte bekommen ihren neuen Stand (z. B. fehlgeschlagen oder erstattet). Die Meldung sagt, wie viele neu sind. Gebucht wird nichts. Bei sehr vielen Transaktionen bittet die Meldung, einen kürzeren Zeitraum abzuholen.
+- **Wer darf:** alle mit *Online-Zahlungen ansehen*. Der API-Schlüssel muss bei SumUp Transaktionen lesen dürfen, sonst meldet SumUp einen Berechtigungsfehler. Für Gebühren und Auszahlungstag braucht er zusätzlich das Recht für Auszahlungen (*payouts.read*); fehlt es, holt das Portal trotzdem die Transaktionen und nennt den Grund in der Meldung.
+- **Danach:** Neue Transaktionen werden gespeichert, bekannte bekommen ihren neuen Stand (z. B. fehlgeschlagen oder erstattet). Dazu kommen die Auszahlungen mit Gebühr je Zahlung. Die Meldung sagt, wie viele neu sind. Gebucht wird nichts. Bei sehr vielen Transaktionen bittet die Meldung, einen kürzeren Zeitraum abzuholen.
 
 ### Filtern und Varianten
 - **So geht es:** Oben **Quelle**, **Abgleich** (z. B. **Zu klären** = nur bei SumUp oder nur im Portal) und **Stand** (Vorgabe: nur erfolgreiche) wählen; dazu Filter und Sortierung im Spaltenkopf. Die Auswahl als Variante sichern, z. B. „Theke zu klären“.
@@ -77,6 +79,6 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 ## Gut zu wissen
 
 - Eine Zahlung **nur bei SumUp** an der Theke erfasst der Thekendienst nach (Sofort kassieren, Zahlart *Karte*); beim nächsten Anzeigen ist sie zugeordnet.
-- Die Auszahlung von SumUp auf das Vereinskonto bucht der **Bankimport** in den FI-Belegen, die Gebühr auf *Kosten des Geldverkehrs*.
+- Die Auszahlung von SumUp auf das Vereinskonto (Sammelgutschrift, meist wöchentlich) bucht der **Bankimport** in den FI-Belegen. Er teilt sie mit den abgeholten Auszahlungen automatisch auf: Kartenzahlungen der Theke, Online-Zahlungen und Gebühren. Die Konten stehen in **Einstellungen → Kontenfindung**.
 - Gespeichert werden keine Kartennummern, nur Kartentyp, Betrag, Stand, Transaktionscode und der SumUp-Benutzer, der kassiert hat.
 - Der Job **SumUp-Zahlungen abholen** steht unter **Administration → Jobs**. Er holt ab der jüngsten gespeicherten Transaktion mit drei Tagen Überlappung, beim ersten Lauf die letzten 90 Tage.

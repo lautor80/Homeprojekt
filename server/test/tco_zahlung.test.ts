@@ -355,3 +355,56 @@ test('App Zahlungsauswertung: mehrere Jahre aus den gespeicherten Daten, ohne Su
   const t = await admin('GET', `${Z}/auswertung?von=2026&bis=2026&quelle=THEKE`);
   assert.ok(t.body.jahre[0].quellen.SUMUP === 0 && t.body.jahre[0].quellen.PAYPAL === 0, 'nur die Quelle Theke');
 });
+
+test('SumUp erst mit der Auszahlung buchen: Rechnung sofort bezahlt, FI mit der Sammelgutschrift, Storno lässt sie bezahlt', async () => {
+  const RG3 = `${J}_953`;
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, betrag, waers, status, angelegt_am, versendet, adrnr)
+            values (${RG3}, ${J}, 953, 'GUSTAV ONLINE', 30, 'EUR', '3', current_date, current_date, ${GUSTAV})`;
+  await sql`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis) values (${RG3}, 1, 'OZ3', ${`${J - 1}-11-12`}, '18:00', '19:00', '60', '005', 30)`;
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1200', 'Giro', 'BA'), ('4970', 'Geldverkehr', null), ('8005', 'Theke', null) on conflict do nothing`;
+  await sql`update tco.verein set fi_bankkonten = '1200' where id = 1`;
+  await sql`update tco.oz_cfg set sumup_buchung = 'AUSZAHLUNG' where id = 1`;
+
+  let r = await gustav('POST', `${Z}/start`, { ziel: 'RECHNUNG', bezug: RG3, anbieter: 'SUMUP' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.url.split('/').pop();
+  sumup.set(id, { status: 'PAID', amount: 30 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  let z = await zahlung(id);
+  assert.deepEqual([z.status, z.internenr, z.klaerung, z.ergebnis], ['BEZAHLT', null, null, `Rechnung ${RG3} bezahlt – Verbuchung mit der SumUp-Auszahlung`]);
+  assert.equal((await sql`select status from tco.rgkopf where rgnr_txt = ${RG3}`)[0].status, '4', 'Posten sofort ausgeglichen');
+  assert.equal((await sql`select count(*)::int as n from tco.fibuchungen where rgnr_txt = ${RG3}`)[0].n, 0, 'noch keine FI-Buchung');
+  assert.match((await gustav('POST', `${Z}/start`, { ziel: 'RECHNUNG', bezug: RG3, anbieter: 'SUMUP' })).body.message, /bereits bezahlt/);
+
+  // Auszahlung: Online 30 + Theke 20, Gebühren 0,75 → Bank 49,25
+  const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  await sql`insert into tco.su_auszahlungen (id, typ, code, datum, betrag, gebuehr) values
+            ('p1', 'PAYOUT', ${`TX-${id}`}, ${heute}, 30, 0.45), ('p2', 'PAYOUT', 'THEKE1', ${heute}, 20, 0.3)`;
+  const tag = heute.split('-').reverse().join('.');
+  const csv = 'Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;Buchungstext;Verwendungszweck;Betrag;Saldo nach Buchung\n'
+    + `${tag};${tag};SumUp Payments;;Gutschrift;Auszahlung;49,25;\n`;
+  r = await admin('POST', '/api/m/tco/fi/bank/lesen', { konto: '1200', data: Buffer.from(csv).toString('base64') });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const u = r.body.umsaetze[0];
+  assert.deepEqual(u.positionen.map((p: any) => [p.gkonto, p.betrag, p.rgnr ?? null, !!p.abzug]), [['8005', 20, null, false], ['8003', 30, RG3, false], ['4970', 0.75, null, true]]);
+  assert.match(u.positionen[1].text, /^TCO-OZ-\d{6} /);
+  assert.match(u.herkunft, /1 Online-Zahlung jetzt verbucht/);
+  r = await admin('POST', '/api/m/tco/fi/buchen', { konto: '1200', umsaetze: [{ datum: u.datum, text: u.buchungsText, betrag: 49.25, positionen: [
+    { gkonto: '8005', betrag: 20, text: u.positionen[0].text }, { gkonto: '8003', betrag: 30, text: u.positionen[1].text, rgnr: RG3 }, { gkonto: '4970', betrag: -0.75, text: 'SumUp Gebühren' },
+  ] }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  z = await zahlung(id);
+  assert.ok(z.internenr, 'Online-Zahlung kennt jetzt ihren FI-Beleg');
+  assert.equal((await sql`select count(*)::int as n from tco.oz_vormerkung where oz_id = ${z.id} and internenr is null`)[0].n, 0);
+  const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben, rgnr_txt from tco.fibuchungen where internenr = ${z.internenr} order by konto`;
+  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1200', 49.25, 0], ['4970', 0.75, 0], ['8003', 0, 30], ['8005', 0, 20]]);
+  assert.ok(fi.some((x) => x.konto === '8003' && x.rgnr_txt === RG3));
+  assert.equal((await sql`select status from tco.rgkopf where rgnr_txt = ${RG3}`)[0].status, '4');
+
+  // Storno: Vormerkung wartet wieder auf die Auszahlung, die Rechnung bleibt bezahlt
+  r = await admin('POST', '/api/m/tco/fi/storno', { internenr: z.internenr, grund: 'Test' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await zahlung(id)).internenr, null);
+  assert.equal((await sql`select status from tco.rgkopf where rgnr_txt = ${RG3}`)[0].status, '4');
+  await sql`update tco.oz_cfg set sumup_buchung = 'SOFORT' where id = 1`;
+});

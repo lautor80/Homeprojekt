@@ -8,6 +8,7 @@ import { zahlerIban } from './zahler.js';
 import { RECHNUNGS_KONTEN, gutscheinKonten } from './daten.js';
 import { bestellungBezahlt, bestellungOffen } from '../gutschein/bestellung.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
+import { rechnungVorgemerkt, vormerkungVerbucht, vormerkungZurueck } from './vormerkung.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
 
@@ -216,6 +217,8 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
       rechnungen.push(g.rgnr);
       if (r.beleg) rgBelege.push(r.beleg);
     }
+    // SumUp-Zahlungen, die für die Auszahlung vorgemerkt waren, sind jetzt gebucht
+    await vormerkungVerbucht(tx, internenr, u.positionen.map((p) => p.text));
     // Rechnungs-PDFs (über die Rechnungsnummer verknüpft) gehören mit in die Meldung an Paperless (Belegnummer, SAP = X)
     const belege = [...new Set([...rgBelege, ...(u.belege?.length ? await belegeZuordnen(tx, internenr, u.belege) : [])])];
     if (u.notiz?.trim()) await notizAnlegen(tx, internenr, u.notiz, benutzer);
@@ -237,7 +240,9 @@ export async function rechnungVerknuepfen(tx: Db, z: {
 }) {
   const [rg] = await tx`select rgnr_txt, betrag::float8 as betrag, status, doknr, kunde from tco.rgkopf where rgnr_txt = ${z.rgnr} for update`;
   if (!rg) throw new BusinessError(`Rechnung ${z.rgnr} nicht gefunden`);
-  if (rg.status === '4' || rg.status === '6') throw new BusinessError(`Rechnung ${z.rgnr} ist bereits abgeschlossen (${rg.status === '4' ? 'bezahlt' : 'ausgefallen'})`);
+  // bezahlt über SumUp und für die Auszahlung vorgemerkt (fi/vormerkung.ts): die Sammelgutschrift bucht die Zahlung jetzt nach
+  const vorgemerkt = rg.status === '4' && await rechnungVorgemerkt(tx, z.rgnr);
+  if ((rg.status === '4' && !vorgemerkt) || rg.status === '6') throw new BusinessError(`Rechnung ${z.rgnr} ist bereits abgeschlossen (${rg.status === '4' ? 'bezahlt' : 'ausgefallen'})`);
   const [b] = await tx`select datum::text as datum, betrag::float8 as betrag, rgnr_txt from tco.fibuchungen
                         where internenr = ${z.internenr} and konto = ${z.konto} and posnr = ${z.posnr}`;
   if (!b) throw new BusinessError(`Buchung ${z.internenr} nicht gefunden`);
@@ -258,7 +263,8 @@ export async function rechnungVerknuepfen(tx: Db, z: {
     gezahlt = b.betrag;
   }
   const status = gezahlt >= rg.betrag - 0.004 ? '4' : '5';
-  await tx`update tco.rgkopf set status = ${status}, bezahlt = ${b.datum} where rgnr_txt = ${z.rgnr}`;
+  // vorgemerkt: bleibt bezahlt mit dem Tag der SumUp-Zahlung
+  if (!vorgemerkt) await tx`update tco.rgkopf set status = ${status}, bezahlt = ${b.datum} where rgnr_txt = ${z.rgnr}`;
   // Gutschein-Bestellung (Rechnung im Hintergrund): mit der vollen Zahlung wird der Gutschein gültig
   const gutschein = status === '4' ? await bestellungBezahlt(tx, z.rgnr, b.datum) : null;
   if (z.zeilen?.length) {
@@ -350,6 +356,14 @@ export async function stornieren(tx: Db, internenr: string, grund: string, benut
 
   const rechnungen = [...new Set(rows.map((r) => r.rgnr_txt).filter(Boolean))] as string[];
   for (const rg of rechnungen) await rechnungLoesen(tx, internenr, rg);
+  // gebuchte SumUp-Vormerkungen warten wieder auf die Auszahlung; ihre Rechnungen bleiben bezahlt (SumUp hat bezahlt)
+  const vorgemerkt = await vormerkungZurueck(tx, internenr);
+  for (const rg of vorgemerkt) {
+    const [d] = await tx`select coalesce(max((z.bezahlt_am at time zone 'Europe/Berlin')::date), current_date)::text as tag
+                           from tco.oz_vormerkung v join tco.oz_zahlungen z on z.id = v.oz_id where v.rgnr = ${rg}`;
+    await tx`update tco.rgkopf set status = '4', bezahlt = ${d.tag} where rgnr_txt = ${rg}`;
+    await bestellungBezahlt(tx, rg, d.tag);
+  }
   const lauf = await laufZuruecksetzen(tx, internenr);
   const rueck = await rueckZuruecksetzen(tx, internenr);
   await notizAnlegen(tx, neu, `Stornogrund (Storno zu ${internenr}): ${grund.trim()}`, benutzer);

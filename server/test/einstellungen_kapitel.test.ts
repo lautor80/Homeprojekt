@@ -125,16 +125,21 @@ test('Logos: alle an einer Stelle – Module melden ihr Logo an, das Kapitel „
   }
 });
 
-test('Kontenfindung: ein Kapitel zeigt alle Kontenangaben und führt zur jeweiligen Pflegestelle (#232, E4)', () => {
+test('Kontenfindung: ein Kapitel zeigt und pflegt alle Kontenangaben an ihrer einen Stelle (#232 E4, 20.12.2026)', () => {
   const k = lesen('modules/tco/web/einstellungen/Kontenfindung.tsx');
-  const quellen = [...k.matchAll(/recht: '([a-z.]+:[a-z]+)',/g)].map((m) => m[1]);
-  assert.deepEqual(quellen, ['tco.stammdaten:edit', 'tco.soll:glaeubiger', 'tco.clubhaus:display', 'tco.verzehr:display', 'tco.schluessel:admin', 'tco.gutschein:display', 'tco.onlinezahlung:admin']);
-  for (const r of quellen) assert.ok(RECHTE.has(r), `Recht ${r} gibt es im Server nicht`);
+  const s = lesen('modules/tco/server/fi/kontenfindung.ts');
+  // Rechte der Zeilen (Server): wer mindestens eines davon hat, sieht das Kapitel
+  const block = s.slice(s.indexOf('const R = {'), s.indexOf('};', s.indexOf('const R = {')));
+  const rechte = [...block.matchAll(/'([a-z.]+:[a-z_]+)'/g)].map((m) => m[1]);
+  assert.ok(rechte.length >= 10);
+  for (const r of rechte) assert.ok(RECHTE.has(r), `Recht ${r} gibt es im Server nicht`);
   const kap = KAPITEL.tco.find((x) => x.id === 'kontenfindung');
   assert.ok(kap, 'Kapitel angemeldet');
-  assert.deepEqual(kap!.permission.split('|').sort(), [...quellen].sort(), 'das Kapitel sieht, wer mindestens eine Quelle lesen darf');
-  // das Kapitel pflegt nichts selbst – keine zweite Pflegestelle
-  assert.ok(!/api\.(put|post|del)\b/.test(k), 'Kontenfindung speichert nichts');
+  const lesend = new Set([...s.matchAll(/lesen: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/R\.(\w+)/g)].map((x) => x[1])));
+  const objekt = Object.fromEntries([...block.matchAll(/(\w+): '([a-z.]+:[a-z_]+)'/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(kap!.permission.split('|').sort(), [...lesend].map((x) => objekt[x]).sort(), 'das Kapitel sieht, wer mindestens eine Zeile lesen darf');
+  // gespeichert wird über den Server der Kontenfindung, der in die Fachkapitel schreibt – keine zweite Ablage im Web
+  assert.ok(/api\.put<Antwort>\(`\$\{TCO\}\/fi\/kontenfindung\//.test(k), 'Kontenfindung speichert über /fi/kontenfindung');
   for (const ziel of ['finanzen', 'beitragseinzug', 'clubhaus', 'verzehr', 'hallenschluessel', 'onlinezahlung']) assert.ok(k.includes(`einstellungLink('tco', '${ziel}')`), `Absprung nach „${ziel}“`);
 });
 

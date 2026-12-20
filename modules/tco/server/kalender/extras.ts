@@ -1,6 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { condense, zahl } from '../format.js';
+import { teilnahmeKonto } from '../fi/kontenfindung-werte.js';
 import { anmeldungOffen, meineGruppen, type Event } from './logik.js';
 import { GEBUEHR_TEXT, gebuehrPlanen, type GebuehrForderung } from './regeln.js';
 
@@ -63,7 +64,9 @@ export async function gebuehrenLesen(db: Db, e: Event) {
  */
 export async function gebuehrenStellen(tx: Db, e: Event, bestaetigt: boolean, benutzer: string): Promise<{ anzahl: number; summe: number; text: string }> {
   if (!e.gebuehr) throw new BusinessError('Für diese Veranstaltung ist keine Teilnahmegebühr festgelegt.');
-  if (!e.gebuehr_konto) throw new BusinessError('Bitte zuerst in der Veranstaltung das Erlöskonto der Teilnahmegebühr festlegen.');
+  // ohne eigenes Erlöskonto gilt das Standardkonto der Kontenfindung
+  const konto = await teilnahmeKonto(tx, e.gebuehr_konto);
+  if (!konto) throw new BusinessError('Bitte zuerst in der Veranstaltung das Erlöskonto der Teilnahmegebühr festlegen (oder das Standardkonto in Einstellungen → Kontenfindung).');
   if (e.abgesagt) throw new BusinessError('Die Veranstaltung ist abgesagt – es wird keine Gebühr gestellt.');
   if (anmeldungOffen(e) === null && !bestaetigt) throw new BusinessError('Die Anmeldung läuft noch – es können sich noch Personen an- oder abmelden. Bitte ausdrücklich bestätigen, dass trotzdem gestellt werden soll.');
   await tx`select pg_advisory_xact_lock(hashtext('tco.soll_forderungen'))`;
@@ -72,7 +75,7 @@ export async function gebuehrenStellen(tx: Db, e: Event, bestaetigt: boolean, be
   const text = `Teilnahme ${e.titel}`.slice(0, 60);
   for (const z of neu) {
     await tx`insert into tco.soll_forderungen (adrnr, quelle, bezug, text, betrag, konto, erfasst_von)
-             values (${z.adrnr}, ${QUELLE}, ${String(e.id)}, ${text}, ${z.betrag}, ${e.gebuehr_konto}, ${benutzer})`;
+             values (${z.adrnr}, ${QUELLE}, ${String(e.id)}, ${text}, ${z.betrag}, ${konto}, ${benutzer})`;
   }
   const summe = Math.round(neu.reduce((s, z) => s + z.betrag, 0) * 100) / 100;
   return { anzahl: neu.length, summe, text: `${neu.length} Teilnahmegebühr${neu.length === 1 ? '' : 'en'} über zusammen ${zahl(summe)} € gestellt – sie stehen im Vorschlag der nächsten Sollstellung („Sonstige Forderungen“).` };

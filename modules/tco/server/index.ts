@@ -13,6 +13,7 @@ import { BusinessError } from '../../../server/src/errors.js';
 import { halleRoutes, P_HALLE } from './halle/routes.js';
 import { halleLastschriftRoutes, P_HALLE_LS } from './halle/lastschrift-routes.js';
 import { fiRoutes, P_FI } from './fi/routes.js';
+import { kontenfindungRoutes } from './fi/kontenfindung.js';
 import { P_SOLL, sollRoutes } from './soll/routes.js';
 import { jtRoutes, P_JT } from './jt/routes.js';
 import { TCO_VERBINDUNGEN } from './verbindung.js';
@@ -216,6 +217,7 @@ async function routes(app: FastifyInstance) {
   await platzRoutes(app);
   await aushangRoutes(app);
   await fiRoutes(app);
+  await kontenfindungRoutes(app);
   await sollRoutes(app);
   await jtRoutes(app);
   await meineZeitenRoutes(app);

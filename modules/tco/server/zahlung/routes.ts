@@ -198,6 +198,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
       rechnung: ja, gutschein: ja, veranstaltung: ja, gutschein_ueberweisung: ja.default(true), gutschein_min: z.coerce.number().positive().max(5000), gutschein_max: z.coerce.number().positive().max(5000),
       hinweis: z.string().max(500).nullish(),
       vorkasse: z.enum(['AUS', 'ERSTKUNDEN', 'EXTERN']).default('AUS'), vorkasse_minuten: z.coerce.number().int().min(10).max(1440).default(30),
+      sumup_buchung: z.enum(['SOFORT', 'AUSZAHLUNG']).default('SOFORT'),
     }).parse(req.body);
     await change(req, (tx) => cfgSichern(tx, { ...c, konto_sumup: c.konto_sumup ?? null, konto_paypal: c.konto_paypal ?? null, hinweis: c.hinweis ?? null } as Cfg), { action: 'OZ_EINSTELLUNG' });
     return { ...(await stand()), text: 'Einstellungen der Online-Zahlung gesichert.' };
