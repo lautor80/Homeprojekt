@@ -42,7 +42,7 @@ const mod: WebModule = {
     // „Nur Zählerstände erfassen“ kommt über dieselbe Kachel direkt zur Handy-Erfassung (keine eigene Kachel, Torsten 20.12.2026)
     { path: '/miete/zaehler', component: ZaehlerSeite, permission: 'miete.zaehler:display|miete.ablesung:edit' },
     // Handy-Erfassung am Zähler (QR-Code, Rundgang) – wie /tco/zaehler/erfassen
-    { path: '/miete/zaehler/erfassen', component: ZaehlerErfassenSeite, permission: 'miete.ablesung:edit' },
+    { path: '/miete/zaehler/erfassen', component: ZaehlerErfassenSeite, permission: 'miete.ablesung:edit|miete.zaehler:edit' },
     { path: '/miete/versorgung', component: VersorgungSeite, permission: 'miete.versorgung:display' },
     { path: '/miete/abrechnung', component: Abrechnung, permission: 'miete.abrechnung:display' },
     { path: '/miete/haus', component: HausUndMieter, permission: 'miete.stammdaten:display' },

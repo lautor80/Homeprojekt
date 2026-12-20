@@ -85,6 +85,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.kal_helfer` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_helfer_aufgaben` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_mitfahrt` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.karten_kacheln` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kommpref` | ● |  | ● |  |  |  |  |  |  |  |  |  | ● | ● |
 | `tco.kuendigungen` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.kunden` | ● |  | ● |  |  |  |  |  |  | ● | ● |  | ● | ● |
@@ -132,6 +133,8 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.soll_forderungen` |  | ● |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.soll_kopf` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.soll_pos` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
+| `tco.spielort_geocode` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.spielort_route` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.spielorte` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.trentgelt` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | `tco.upload_folge` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |

@@ -26,6 +26,7 @@ import { OnlineLeiste, OnlineSymbol } from './OnlineTeilnahme';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
+import { RouteBlock, routeKurz, useRoute } from './Route';
 import { Anfahrt, AnfahrtZeile, FAHRT_TEXT, fahrtArt, fahrtKurz, useFahrten } from './Fahrgemeinschaft';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 import './kalender.css';
@@ -544,10 +545,15 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
   // Anfahrt als Seitenleiste rechts; schmaler als ein Tablet: Zeile „Anfahrt“, die ein eigenes Fenster öffnet
   const schmal = useKlein(BREITE.tablet);
   const [anfahrtOffen, setAnfahrtOffen] = useState(false);
+  // Route vom Clubhaus zum (fremden) Spielort – nur mit Fahrgemeinschaft, dort steht sie oben in der Anfahrt
+  const route = useRoute(id, !!fahrt.d?.aktiv && !!x?.event.spielort && !x.event.spielort.eigen && !x.event.abgesagt);
   if (!x) return null;
   const e = x.event;
   const fahrtAktiv = !!fahrt.d?.aktiv && !e.abgesagt;
-  const fahrtTeil = <Anfahrt id={id} d={fahrt.d} laden={fahrt.laden} pflege={pflege} zugesagt={e.mein_status === 'ZUSAGE'} onError={onError} />;
+  const fahrtTeil = <>
+    {route && <RouteBlock r={route} titel={e.titel} />}
+    <Anfahrt id={id} d={fahrt.d} laden={fahrt.laden} pflege={pflege} zugesagt={e.mein_status === 'ZUSAGE'} vorschlagAbfahrt={route?.losfahren} onError={onError} />
+  </>;
   const seite = fahrtAktiv && !schmal;
   /** Name in der Teilnehmerliste: Farbe zeigt, wie die Person hinkommt */
   const fahrtKlasse = (p: { adrnr?: string; name: string }) => { const a = fahrtArt(fahrtAktiv ? fahrt.d : null, p); return a ? ` portal-fg__chip portal-fg__chip--${a}` : ''; };
@@ -654,7 +660,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
         )}
 
         {/* schmal: eine Zeile „Anfahrt“ statt der Seitenleiste */}
-        {fahrtAktiv && schmal && fahrt.d && <AnfahrtZeile d={fahrt.d} onOeffnen={() => setAnfahrtOffen(true)} />}
+        {fahrtAktiv && schmal && fahrt.d && <AnfahrtZeile d={fahrt.d} route={route ? routeKurz(route) : undefined} onOeffnen={() => setAnfahrtOffen(true)} />}
         {e.anmeldung && (
           <section>
             <Label showColon>
@@ -693,7 +699,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
           </section>
         )}
         {/* ausgeschaltet: die Pflege bietet hier eine Fahrgemeinschaft an */}
-        {!e.abgesagt && !fahrtAktiv && pflege && fahrtTeil}
+        {!e.abgesagt && !fahrtAktiv && pflege && <Anfahrt id={id} d={fahrt.d} laden={fahrt.laden} pflege zugesagt={false} onError={onError} />}
         <Helferplan id={id} onError={onError} />
         {pflege && e.gebuehr ? <Gebuehren id={id} onError={onError} /> : null}
       </div>

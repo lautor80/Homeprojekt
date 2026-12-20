@@ -69,8 +69,10 @@ function Chip({ art, icon, text, ich, onClick, id, titel, children }: {
     : <span id={id} className={cls} title={titel}>{inhalt}</span>;
 }
 
-export function Anfahrt({ id, d, laden, pflege, zugesagt, onError }: {
-  id: number; d: FahrtDaten | null; laden: () => Promise<unknown>; pflege: boolean; zugesagt: boolean; onError: (t: string) => void;
+export function Anfahrt({ id, d, laden, pflege, zugesagt, vorschlagAbfahrt, onError }: {
+  id: number; d: FahrtDaten | null; laden: () => Promise<unknown>; pflege: boolean; zugesagt: boolean;
+  /** „Losfahren spätestens“ aus der Route – Vorschlag für die Abfahrt einer neuen Fahrt */
+  vorschlagAbfahrt?: string; onError: (t: string) => void;
 }) {
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,7 +92,7 @@ export function Anfahrt({ id, d, laden, pflege, zugesagt, onError }: {
   const eigene = d.fahrten.find((f) => f.eigen);
   const oeffnen = () => setForm(eigene
     ? { plaetze: String(eigene.plaetze), abfahrt: eigene.abfahrt ?? '', treffpunkt: eigene.treffpunkt, notiz: eigene.notiz ?? '' }
-    : { plaetze: '3', abfahrt: '', treffpunkt: 'Clubhaus', notiz: '' });
+    : { plaetze: '3', abfahrt: vorschlagAbfahrt ?? '', treffpunkt: 'Clubhaus', notiz: '' });
   const sichern = () => form && lauf(() => api.put<{ text: string }>(`${K}/${id}/fahrten/ich`, {
     plaetze: Number(form.plaetze) || 1, abfahrt: form.abfahrt || null, treffpunkt: form.treffpunkt, notiz: form.notiz || null,
   }), () => setForm(null));
@@ -110,7 +112,7 @@ export function Anfahrt({ id, d, laden, pflege, zugesagt, onError }: {
         <div className="portal-fg__frage">
           <strong>Wie kommst du hin?</strong>
           <div className="portal-fg__knoepfe">
-            <Button icon="car-rental" disabled={busy} onClick={oeffnen}>Ich fahre</Button>
+            <Button icon="car-rental" disabled={busy} tooltip={vorschlagAbfahrt ? `Abfahrt ${vorschlagAbfahrt} vorgeschlagen` : undefined} onClick={oeffnen}>Ich fahre</Button>
             <Button id={`fg-ich-${id}`} icon="person-placeholder" disabled={busy || !mitFrei.length} tooltip={mitFrei.length ? 'Bei einem Auto mitfahren' : 'Noch kein Fahrer mit freien Plätzen'}
                     onClick={() => setMenue({ adrnr: null, name: 'Du', opener: `fg-ich-${id}` })}>Mitfahren …</Button>
             <Button design="Transparent" disabled={busy} tooltip="Ich komme selbst hin" onClick={() => selbst(true)}>Selbst</Button>
@@ -238,13 +240,13 @@ export function Anfahrt({ id, d, laden, pflege, zugesagt, onError }: {
 }
 
 /** Handy/schmal: eine Zeile „Anfahrt · 3 frei · du: noch offen“, öffnet die Anfahrt in einem eigenen Fenster */
-export function AnfahrtZeile({ d, onOeffnen }: { d: FahrtDaten; onOeffnen: () => void }) {
+export function AnfahrtZeile({ d, route, onOeffnen }: { d: FahrtDaten; route?: string; onOeffnen: () => void }) {
   const ich = d.ich.fahrer ? { t: 'du fährst', k: 'mit' } : d.ich.mitfahrt ? { t: 'du fährst mit', k: 'mit' } : d.ich.selbst ? { t: 'du kommst selbst', k: 'selbst' }
     : d.ohne.some((o) => o.adrnr === d.ich.adrnr) ? { t: 'du: noch offen', k: 'ohne' } : null;
   return (
     <button type="button" className="portal-fg__zeile" onClick={onOeffnen}>
       <Icon name="car-rental" className="portal-fg__ico portal-fg__ico--auto" />
-      <span className="portal-fg__zeile-text"><strong>Anfahrt</strong> · {fahrtKurz(d)}</span>
+      <span className="portal-fg__zeile-text"><strong>Anfahrt</strong> · {route ?? fahrtKurz(d)}</span>
       {ich && <span className={`portal-fg__chip portal-fg__chip--${ich.k}`}>{ich.t}</span>}
       <Icon name="slim-arrow-right" className="portal-fg__ico" />
     </button>
