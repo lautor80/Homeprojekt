@@ -7,6 +7,7 @@ fertig (App **Finanzen → Zahlungen**, `/tco/zahlungen`; Migration `225_sumup_t
 **Daten:**
 - `tco.su_transaktionen` – Transaktionen des SumUp-Kontos (GET `/v2.1/merchants/{code}/transactions/history`, seitenweise, höchstens 20 Seiten à 100 je Abruf). Upsert über die SumUp-Kennung; Stand, Betrag oder Art geändert → `geaendert_am`. Keine Kartennummern.
 - `tco.su_abholung` – letzte Abholung (Zeit, wer, Ergebnis).
+- `tco.su_auszahlungen` – Auszahlungen mit Gebühr je Transaktion (Payouts-API, Migration 234), mit den Transaktionen abgeholt; die App zeigt je Zahlung **Gebühr**, **Netto**, **Ausgezahlt** und oben die Summe **SumUp-Gebühren** (`gebuehrenErgaenzen`). Fehlt dem Schlüssel `payouts.read`, nennt die Meldung den Grund.
 - Job **SumUp-Zahlungen abholen** (`tco.sumup.abholen`, stündlich): ab der jüngsten gespeicherten Transaktion minus 3 Tage, beim ersten Lauf 90 Tage; ohne SumUp-Zugang nichts.
 - Knopf **Von SumUp abholen** (POST `/zahlung/alle/abholen`): gewählter Zeitraum (±1 Tag UTC).
 

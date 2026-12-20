@@ -7,6 +7,7 @@ import { DB, type Db } from '../verein.js';
 import { condense, heute } from '../format.js';
 import { umsaetzeBuchen } from '../fi/buchen.js';
 import { teilnahmeKonto } from '../fi/kontenfindung-werte.js';
+import { vormerken } from '../fi/vormerkung.js';
 import { eventLesen } from '../kalender/logik.js';
 import { ausstellen, einstellungLesen as gsEinstellung, zehnerkarteVorgaben } from '../gutschein/logik.js';
 import { ZEHNERKARTE_STUNDEN, artText } from '../gutschein/regeln.js';
@@ -39,17 +40,21 @@ export interface Cfg {
   gutschein_ueberweisung: boolean;
   /** Vorkasse für Hallenbuchungen von Hallennutzern ohne Mitgliedschaft (platz/vorkasse.ts) und Zahlungsfrist in Minuten */
   vorkasse: VorkasseArt; vorkasse_minuten: number;
+  /** SumUp-Zahlungen in FI: SOFORT aufs Verrechnungskonto oder erst mit der Auszahlung (Sammelgutschrift im Bankimport) */
+  sumup_buchung: SumupBuchung;
 }
+export type SumupBuchung = 'SOFORT' | 'AUSZAHLUNG';
 export const ANBIETER: Anbieter[] = ['SUMUP', 'PAYPAL'];
 
 export async function cfgLesen(db: Db): Promise<Cfg> {
   const [c] = await db`select sumup_aktiv, paypal_aktiv, konto_sumup, konto_paypal, rechnung, gutschein, veranstaltung, gutschein_ueberweisung,
-                              vorkasse, vorkasse_minuten, gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
+                              vorkasse, vorkasse_minuten, sumup_buchung, gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
   return {
     sumup_aktiv: !!c?.sumup_aktiv, paypal_aktiv: !!c?.paypal_aktiv, konto_sumup: condense(c?.konto_sumup ?? '') || null, konto_paypal: condense(c?.konto_paypal ?? '') || null,
     rechnung: c?.rechnung ?? true, gutschein: c?.gutschein ?? false, veranstaltung: c?.veranstaltung ?? true, gutschein_ueberweisung: c?.gutschein_ueberweisung ?? true,
     gutschein_min: Number(c?.gutschein_min ?? 10), gutschein_max: Number(c?.gutschein_max ?? 300), hinweis: c?.hinweis ?? null,
     vorkasse: (c?.vorkasse as VorkasseArt | undefined) ?? 'AUS', vorkasse_minuten: Number(c?.vorkasse_minuten ?? 30),
+    sumup_buchung: c?.sumup_buchung === 'AUSZAHLUNG' ? 'AUSZAHLUNG' : 'SOFORT',
   };
 }
 
@@ -62,7 +67,8 @@ const kontoDa = async (tx: Db, k: string | null, was: string) => {
 export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
   const konto_sumup = condense(c.konto_sumup ?? '') || null, konto_paypal = condense(c.konto_paypal ?? '') || null;
   await kontoDa(tx, konto_sumup, 'SumUp'); await kontoDa(tx, konto_paypal, 'PayPal');
-  if (c.sumup_aktiv && !konto_sumup) throw new BusinessError('Bitte für SumUp das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
+  const sumupBuchung: SumupBuchung = c.sumup_buchung === 'AUSZAHLUNG' ? 'AUSZAHLUNG' : 'SOFORT';
+  if (c.sumup_aktiv && !konto_sumup && sumupBuchung === 'SOFORT') throw new BusinessError('Bitte für SumUp das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
   if (c.paypal_aktiv && !konto_paypal) throw new BusinessError('Bitte für PayPal das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
   if (konto_sumup && konto_sumup === konto_paypal) throw new BusinessError('SumUp und PayPal brauchen je ein eigenes Verrechnungskonto – die Auszahlungen kommen getrennt.');
   if (!(c.gutschein_min > 0) || c.gutschein_max < c.gutschein_min) throw new BusinessError('Bitte Mindest- und Höchstwert der Gutscheine prüfen.');
@@ -73,10 +79,12 @@ export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
   await tx`update tco.oz_cfg set sumup_aktiv = ${c.sumup_aktiv}, paypal_aktiv = ${c.paypal_aktiv}, konto_sumup = ${konto_sumup}, konto_paypal = ${konto_paypal},
              rechnung = ${c.rechnung}, gutschein = ${c.gutschein}, veranstaltung = ${c.veranstaltung}, gutschein_ueberweisung = ${c.gutschein_ueberweisung},
              gutschein_min = ${c.gutschein_min}, gutschein_max = ${c.gutschein_max}, hinweis = ${c.hinweis?.trim() || null},
-             vorkasse = ${vorkasse}, vorkasse_minuten = ${minuten} where id = 1`;
+             vorkasse = ${vorkasse}, vorkasse_minuten = ${minuten}, sumup_buchung = ${sumupBuchung} where id = 1`;
 }
 
 export const kontoVon = (c: Cfg, a: Anbieter) => (a === 'SUMUP' ? c.konto_sumup : c.konto_paypal);
+/** SumUp-Zahlung erst mit der Auszahlung in FI buchen (PayPal immer sofort – PayPal-Auszahlungen kennt das Portal nicht) */
+export const nachAuszahlung = (c: Cfg, a: Anbieter) => a === 'SUMUP' && c.sumup_buchung === 'AUSZAHLUNG';
 const aktivVon = (c: Cfg, a: Anbieter) => (a === 'SUMUP' ? c.sumup_aktiv : c.paypal_aktiv);
 /** Zugangsdaten vollständig? (SumUp: Schlüssel und Händlercode, PayPal: Client-ID und Secret) */
 export const zugangDa = (a: Anbieter, v: Verbindung) =>
@@ -85,7 +93,7 @@ export const zugangDa = (a: Anbieter, v: Verbindung) =>
 /** Anbieter, mit denen heute bezahlt werden kann: eingeschaltet, mit Verrechnungskonto und Zugangsdaten */
 export async function bereiteAnbieter(c: Cfg): Promise<Anbieter[]> {
   const out: Anbieter[] = [];
-  for (const a of ANBIETER) if (aktivVon(c, a) && kontoVon(c, a) && zugangDa(a, await verbindungLesen(VERBINDUNG[a]))) out.push(a);
+  for (const a of ANBIETER) if (aktivVon(c, a) && (kontoVon(c, a) || nachAuszahlung(c, a)) && zugangDa(a, await verbindungLesen(VERBINDUNG[a]))) out.push(a);
   return out;
 }
 // BUCHUNG: eine offene Vorkasse ist immer bezahlbar – sie entsteht auch bei Einstellung „aus“ (Kennzeichen „immer“, Mahnung)
@@ -329,21 +337,29 @@ export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf;
 /** Bezahlt: verbuchen und das Ziel erledigen (in einem Sicherungspunkt – wirft BusinessError, wenn es von Hand geklärt werden muss) */
 async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | null; ergebnis: string }> {
   const c = await cfgLesen(tx);
+  const spaeter = nachAuszahlung(c, z.anbieter);
   const konto = kontoVon(c, z.anbieter);
-  if (!konto) throw new BusinessError(`Kein Verrechnungskonto für ${ANBIETER_TEXT[z.anbieter]} – bitte von Hand buchen.`);
+  if (!konto && !spaeter) throw new BusinessError(`Kein Verrechnungskonto für ${ANBIETER_TEXT[z.anbieter]} – bitte von Hand buchen.`);
   const datum = heute();
   const text = buchungstext(z.anbieter, z.ziel, z.bezug, z.name);
   const notiz = `${ANBIETER_TEXT[z.anbieter]} ${z.referenz}${z.transaktion ? `, Transaktion ${z.transaktion}` : ''}`;
   const wer = `Online-Zahlung ${ANBIETER_TEXT[z.anbieter]}`;
+  const folgt = spaeter ? ' – Verbuchung mit der SumUp-Auszahlung' : '';
+  /** sofort aufs Verrechnungskonto buchen oder für die SumUp-Auszahlung vormerken (Rechnungen gelten dann schon als bezahlt) */
+  const fi = async (positionen: { gkonto: string; betrag: number; rgnr?: string | null; text?: string | null }[]): Promise<{ internenr: string | null }> => {
+    if (!spaeter) return (await umsaetzeBuchen(tx, [{ konto: konto as string, datum, text, betrag: z.betrag, positionen, notiz }], wer))[0];
+    await vormerken(tx, z, datum, positionen.map((p) => ({ ...p, text: p.text ?? text })));
+    return { internenr: null };
+  };
 
   if (z.ziel === 'RECHNUNG') {
     const k = await rechnungOffen(tx, z.bezug!);
     if (!k) throw new BusinessError(`Rechnung ${z.bezug} gibt es nicht mehr – bitte von Hand buchen oder erstatten.`);
     if (k.status === '4' || k.status === '6') throw new BusinessError(`Rechnung ${z.bezug} war beim Zahlungseingang schon ${k.status === '4' ? 'bezahlt' : 'abgeschlossen'} – doppelt bezahlt, bitte erstatten oder als Guthaben verwenden.`);
     // eine Position auf Hallenmiete mit Rechnungsbezug: das Buchen teilt nach den Erlöskonten der Rechnung auf und setzt die Rechnung auf bezahlt
-    const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: '8003', betrag: z.betrag, rgnr: z.bezug }], notiz }], wer);
+    const g = await fi([{ gkonto: '8003', betrag: z.betrag, rgnr: z.bezug }]);
     const [s] = await tx`select status from tco.rgkopf where rgnr_txt = ${z.bezug}`;
-    return { internenr: g.internenr, ergebnis: `Rechnung ${z.bezug} ${s?.status === '4' ? 'bezahlt' : 'teilbezahlt'}` };
+    return { internenr: g.internenr, ergebnis: `Rechnung ${z.bezug} ${s?.status === '4' ? 'bezahlt' : 'teilbezahlt'}${folgt}` };
   }
 
   if (z.ziel === 'BUCHUNG') {
@@ -359,9 +375,9 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
     const stunde = cent(z.betrag - mit.reduce((s, m) => s + m.betrag, 0));
     const r = await vorkasseRechnung(tx, z.bezug!, z.id, stunde);
     const positionen = [{ gkonto: '8003', betrag: stunde, rgnr: r.rgnr }, ...mit.map((m) => ({ gkonto: '8003', betrag: cent(m.betrag), rgnr: m.rgnr }))];
-    const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen, notiz }], wer);
+    const g = await fi(positionen);
     const zusatz = mit.length ? `, angemahnte Rechnung${mit.length === 1 ? '' : 'en'} ${mit.map((m) => m.rgnr).join(', ')} bezahlt` : '';
-    return { internenr: g.internenr, ergebnis: `Hallenbuchung ${r.datum.slice(8, 10)}.${r.datum.slice(5, 7)}. bezahlt (Rechnung ${r.rgnr})${zusatz}` };
+    return { internenr: g.internenr, ergebnis: `Hallenbuchung ${r.datum.slice(8, 10)}.${r.datum.slice(5, 7)}. bezahlt (Rechnung ${r.rgnr})${zusatz}${folgt}` };
   }
 
   if (z.ziel === 'VERANSTALTUNG') {
@@ -374,14 +390,14 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
                           where quelle = 'VERANSTALTUNG' and bezug = ${String(eventId)} and adrnr = ${z.adrnr} and status <> 'STORNIERT' for update`;
     if (f?.status === 'BEZAHLT') throw new BusinessError('Die Teilnahmegebühr war schon bezahlt – doppelt bezahlt, bitte erstatten.');
     if (f?.laufid) throw new BusinessError(`Die Teilnahmegebühr steht im Lastschriftlauf ${Number(f.laufid)} – bitte den Einzug zurücknehmen oder erstatten.`);
-    const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: gk, betrag: z.betrag, text: `Teilnahme ${e.titel}`.slice(0, 60) }], notiz }], wer);
+    const g = await fi([{ gkonto: gk, betrag: z.betrag, text: `Teilnahme ${e.titel}`.slice(0, 60) }]);
     if (f) {
       await tx`update tco.soll_forderungen set status = 'BEZAHLT', zahlweg = 'ONLINE', bezahlt_am = ${datum}, betrag = ${z.betrag}, geaendert_am = now() where id = ${f.id}`;
     } else {
       await tx`insert into tco.soll_forderungen (adrnr, quelle, bezug, text, betrag, konto, status, bezahlt_am, zahlweg, erfasst_von)
                values (${z.adrnr}, 'VERANSTALTUNG', ${String(eventId)}, ${`Teilnahme ${e.titel}`.slice(0, 60)}, ${z.betrag}, ${gk}, 'BEZAHLT', ${datum}, 'ONLINE', ${wer})`;
     }
-    return { internenr: g.internenr, ergebnis: `Teilnahmegebühr „${e.titel}“ bezahlt` };
+    return { internenr: g.internenr, ergebnis: `Teilnahmegebühr „${e.titel}“ bezahlt${folgt}` };
   }
 
   // Gutschein-Kauf: ausstellen, dann den Verkauf auf das Erlöskonto des Gutscheins buchen
@@ -395,9 +411,9 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
     // Preis der Zehnerkarte hat sich zwischen Start und Zahlung geändert: es gilt, was bezahlt wurde
     await tx`update tco.gs_gutscheine set preis = ${z.betrag} where id = ${id}`;
   }
-  const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: gs.konto as string, betrag: z.betrag, text: `Verkauf ${gs.nummer}` }], notiz }], wer);
+  const g = await fi([{ gkonto: gs.konto as string, betrag: z.betrag, text: `Verkauf ${gs.nummer}` }]);
   await tx`update tco.oz_zahlungen set daten = daten || ${tx.json({ gutschein_id: id } as never)} where id = ${z.id}`;
-  return { internenr: g.internenr, ergebnis: `${artText(d.art, d.wert)} ${gs.nummer} ausgestellt` };
+  return { internenr: g.internenr, ergebnis: `${artText(d.art, d.wert)} ${gs.nummer} ausgestellt${folgt}` };
 }
 
 /**

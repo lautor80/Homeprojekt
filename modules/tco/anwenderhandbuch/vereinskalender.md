@@ -77,7 +77,7 @@ Mit dem Recht zum Pflegen gibt es oben **Neue Veranstaltung** und **Mehrere anle
 | **An- und Abmeldung** | Anmeldung einschalten, mit **Anmeldeschluss** und **Max. Teilnehmer** (leer = unbegrenzt) |
 | **Weitere Personen anmeldbar (Begleitpersonen)** | erlaubt das Feld „Weitere Personen“ |
 | **Mitglieder sehen, wer zugesagt hat** | Teilnehmerliste für alle sichtbar |
-| **Teilnahmegebühr je Person (€)**, **Erlöskonto der Gebühr** | Gebühr und Konto aus dem Kontenstamm |
+| **Teilnahmegebühr je Person (€)**, **Erlöskonto der Gebühr** | Gebühr und Konto aus dem Kontenstamm; leer = Standardkonto aus **Einstellungen → Kontenfindung** |
 | **Auf der Vereinshomepage zeigen** | öffentlich mit Titel, Zeit, Ort, Beschreibung |
 | **Veranstaltung abgesagt** | bleibt sichtbar, aber als abgesagt |
 
@@ -85,7 +85,7 @@ Im Dialog einer Veranstaltung: **Bearbeiten**, **Kopieren** (als neue Veranstalt
 
 Im **Helferplan** legst du Aufgaben an („Aufgabe, z. B. Grill“, „Zeit, z. B. 14–16 Uhr“), entfernst sie mit dem Papierkorb und klickst **Helferplan sichern**.
 
-Gebühren stellst du mit **n Gebühren stellen** als Forderungen; läuft die Anmeldung noch, musst du **Die Anmeldung läuft noch – trotzdem jetzt stellen** ankreuzen. Ohne Erlöskonto geht das nicht.
+Gebühren stellst du mit **n Gebühren stellen** als Forderungen; läuft die Anmeldung noch, musst du **Die Anmeldung läuft noch – trotzdem jetzt stellen** ankreuzen. Ohne Erlöskonto an der Veranstaltung gilt das Standardkonto der Kontenfindung; fehlt auch das, geht es nicht.
 
 ### Tabelle
 
@@ -187,7 +187,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Teilnahmegebühren stellen und zurücknehmen
 
 - **So geht es:** In der Veranstaltung **n Gebühren stellen** (läuft die Anmeldung noch: **Die Anmeldung läuft noch – trotzdem jetzt stellen**); eine einzelne mit **Zurücknehmen**.
-- **Wer darf:** Kassenwart (Recht, Forderungen in der Sollstellung zu bearbeiten); nur mit Erlöskonto.
+- **Wer darf:** Kassenwart (Recht, Forderungen in der Sollstellung zu bearbeiten); nur mit Erlöskonto (an der Veranstaltung oder als Standardkonto in der Kontenfindung).
 - **Danach:** Je Teilnehmer mit Zusage entsteht eine Forderung „Teilnahme …“ in der [Sollstellung](kapitel:tco-beitraege-sollstellung) und wird dort mit dem nächsten Lauf abgerechnet. Zurückgenommen: Die Forderung entfällt, solange sie nicht abgerechnet ist.
 
 ### Mehrere Veranstaltungen anlegen

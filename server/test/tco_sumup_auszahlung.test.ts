@@ -4,8 +4,14 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { aufteilen } from '../../modules/tco/server/fi/sumup-auszahlung.js';
-import { sumupAuszahlungen, type Abruf } from '../../modules/tco/server/zahlung/anbieter.js';
+import type { Abruf } from '../../modules/tco/server/zahlung/anbieter.js';
+
+// Umgebung vor dem Laden der Module setzen (die Datenbankverbindung entsteht beim Import)
+const url = process.env.TEST_DATABASE_URL;
+const mitDb = !!url && /test/i.test(url.split('/').pop() ?? '');
+if (mitDb) { process.env.DATABASE_URL = url; process.env.PORTAL_MODULES = 'tco'; }
+const { aufteilen } = await import('../../modules/tco/server/fi/sumup-auszahlung.js');
+const { sumupAuszahlungen } = await import('../../modules/tco/server/zahlung/anbieter.js');
 
 const e = (code: string | null, betrag: number, gebuehr: number, typ = 'PAYOUT') => ({ typ, code, datum: '2026-12-15', betrag, gebuehr });
 
@@ -13,7 +19,7 @@ test('Aufteilung: amount brutto – Bank = Summe minus Gebühren, online-Anteil 
   const a = aufteilen([e('T1', 20, 0.3), e('T2', 30, 0.45), e('ON1', 50, 0.75)], 98.5, new Set(['ON1']));
   assert.ok(a);
   assert.deepEqual([a!.brutto, a!.gebuehr, a!.online, a!.theke, a!.anzahl], [100, 1.5, 50, 50, 3]);
-  assert.deepEqual(a!.onlineCodes, ['ON1']);
+  assert.deepEqual(a!.onlineJe, [{ code: 'ON1', brutto: 50 }]);
 });
 
 test('Aufteilung: amount schon netto – Bank = Summe der Beträge, brutto = Betrag + Gebühr', () => {
@@ -42,9 +48,6 @@ test('Payouts-API: Pfad, Zeitraum und Felder', async () => {
   assert.deepEqual(l.map((x) => [x.id, x.typ, x.code, x.datum, x.betrag, x.gebuehr]), [['11', 'PAYOUT', 'T1', '2026-12-15', 20, 0.3], ['12', 'REFUND_DEDUCTION', 'T2', '2026-12-15', -5, 0]]);
 });
 
-const url = process.env.TEST_DATABASE_URL;
-const mitDb = !!url && /test/i.test(url.split('/').pop() ?? '');
-if (mitDb) { process.env.DATABASE_URL = url; process.env.PORTAL_MODULES = 'tco'; }
 const db = mitDb ? await import('../src/db.js') : null;
 let app: Awaited<ReturnType<(typeof import('../src/app.js'))['buildApp']>> | undefined;
 let cookie = '';

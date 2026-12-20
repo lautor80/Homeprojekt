@@ -22,6 +22,7 @@ interface Cfg {
   rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null; gutschein_ueberweisung: boolean;
   /** Vorkasse für Hallenbuchungen (Erstkunden) und Zahlungsfrist in Minuten */
   vorkasse: 'AUS' | 'ERSTKUNDEN' | 'EXTERN'; vorkasse_minuten: number;
+  sumup_buchung: 'SOFORT' | 'AUSZAHLUNG';
 }
 interface Stand {
   cfg: Cfg; anbieter: { anbieter: Anbieter; text: string; zugang: boolean; modus: string; webhook: string | null }[]; portal_url: string | null;
@@ -84,8 +85,8 @@ export function OnlineZahlungKapitel() {
           <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
             Mitglieder und Hallennutzer bezahlen Hallenrechnungen, Teilnahmegebühren und Gutscheine sofort über die Bezahlseite von SumUp bzw. PayPal.
             Bezahlt ist eine Zahlung erst, wenn der Anbieter sie bestätigt – dann bucht das Portal sie in FI auf das Verrechnungskonto des Anbieters
-            (Gegenkonto: Erlöskonto der Rechnung, der Veranstaltung bzw. des Gutscheins). Die Auszahlung des Anbieters auf das Vereinskonto bucht der
-            Bankimport gegen dieses Verrechnungskonto, die Gebühr auf „Kosten des Geldverkehrs“. Zugangsdaten: <Link onClick={() => window.location.assign('/admin/schnittstellen')}>Administration → Schnittstellen → Online-Zahlung</Link>.
+            (Gegenkonto: Erlöskonto der Rechnung, der Veranstaltung bzw. des Gutscheins) oder, bei SumUp wahlweise, erst mit der Auszahlung. Die Auszahlung
+            des Anbieters auf das Vereinskonto teilt der Bankimport auf (Theke, online, Gebühren; Konten in der Kontenfindung). Zugangsdaten: <Link onClick={() => window.location.assign('/admin/schnittstellen')}>Administration → Schnittstellen → Online-Zahlung</Link>.
           </MessageStrip>
           {!s.portal_url && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Die Adresse des Portals ist nicht eingetragen – ohne sie findet der Anbieter nicht zurück.</MessageStrip>}
 
@@ -110,6 +111,19 @@ export function OnlineZahlungKapitel() {
                 </div>
               );
             })}
+            <FormGrid>
+              <FieldBox label="SumUp-Zahlungen in FI buchen" wide>
+                <Select onChange={(e) => setz('sumup_buchung')((e.detail.selectedOption as HTMLElement).dataset.v as Cfg['sumup_buchung'])}>
+                  <Option data-v="SOFORT" selected={c.sumup_buchung !== 'AUSZAHLUNG'}>sofort bei der Zahlung (Verrechnungskonto)</Option>
+                  <Option data-v="AUSZAHLUNG" selected={c.sumup_buchung === 'AUSZAHLUNG'}>erst mit der SumUp-Auszahlung (Sammelgutschrift im Bankimport)</Option>
+                </Select>
+              </FieldBox>
+            </FormGrid>
+            <Text className="portal-muted portal-small" style={{ display: 'block' }}>
+              „Erst mit der Auszahlung“: Rechnung, Gutschein oder Teilnahmegebühr sind sofort bezahlt, in FI bucht der Bankimport die Zahlung mit der
+              wöchentlichen Sammelgutschrift von SumUp – zusammen mit den Kartenzahlungen der Theke und den Gebühren. Ein Verrechnungskonto braucht
+              SumUp dann nicht. PayPal bucht immer sofort.
+            </Text>
           </Section>
 
           <Section title="Wofür online bezahlt werden kann">

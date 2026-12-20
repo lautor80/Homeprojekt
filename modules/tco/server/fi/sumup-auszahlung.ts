@@ -2,6 +2,7 @@ import type { Db } from '../verein.js';
 import { addTage, dat } from '../format.js';
 import { kfKonto } from './kontenfindung-werte.js';
 import type { Position } from './buchen.js';
+import { vormerkungenZuCodes } from './vormerkung.js';
 
 /**
  * SumUp-Sammelgutschrift im Bankimport aufteilen (20.12.2026).
@@ -18,8 +19,8 @@ import type { Position } from './buchen.js';
 export interface SuEintrag { typ: string; code: string | null; datum: string; betrag: number; gebuehr: number }
 export interface Aufteilung {
   datum: string; anzahl: number; brutto: number; gebuehr: number; online: number; theke: number; abzuege: number;
-  /** Codes der Zahlungen, die das Portal als Online-Zahlung kennt */
-  onlineCodes: string[];
+  /** Zahlungen, die das Portal als Online-Zahlung kennt, mit Bruttobetrag */
+  onlineJe: { code: string; brutto: number }[];
 }
 
 const cent = (b: number) => Math.round(b * 100);
@@ -41,7 +42,7 @@ export function aufteilen(eintraege: SuEintrag[], bankBetrag: number, online: Se
     const onlBrutto = r2(summe(onl, (e) => Math.abs(e.betrag) + (netto ? Math.abs(e.gebuehr) : 0)));
     return {
       datum: eintraege[0].datum, anzahl: zahlungen.length, brutto, gebuehr, online: onlBrutto, theke: r2(brutto - onlBrutto - abzuege), abzuege,
-      onlineCodes: onl.map((e) => e.code as string),
+      onlineJe: onl.map((e) => ({ code: e.code as string, brutto: r2(Math.abs(e.betrag) + (netto ? Math.abs(e.gebuehr) : 0)) })),
     };
   }
   return null;
@@ -67,10 +68,21 @@ export async function sumupVorbelegung(db: Db, datum: string, betrag: number, ko
     const theke = (await kfKonto(db, 'THEKE_KARTE')) ?? '8005';
     const gebuehrKonto = (await kfKonto(db, 'SUMUP_GEBUEHR')) ?? '4970';
     const positionen: Position[] = [{ gkonto: theke, betrag: a.theke, text: 'SumUp Kartenzahlungen Theke', rgnr: null }];
-    if (a.online) positionen.push({ gkonto: kontoSumup ?? theke, betrag: a.online, text: 'SumUp Online-Zahlungen (Ausgleich Verrechnungskonto)', rgnr: null });
+    // Online-Zahlungen: vorgemerkte (Buchung mit der Auszahlung) mit ihren Erlöspositionen, sofort gebuchte gegen das Verrechnungskonto
+    const vorgemerkt = await vormerkungenZuCodes(db, a.onlineJe.map((x) => x.code));
+    let verrechnung = 0, nachgebucht = 0;
+    for (const o of a.onlineJe) {
+      const v = vorgemerkt.get(o.code);
+      if (!v) { verrechnung += o.brutto; continue; }
+      for (const p of v) positionen.push({ gkonto: p.gkonto, betrag: p.betrag, text: p.text, rgnr: p.rgnr ?? null });
+      nachgebucht++;
+    }
+    verrechnung = Math.round(verrechnung * 100) / 100;
+    if (verrechnung) positionen.push({ gkonto: kontoSumup ?? theke, betrag: verrechnung, text: 'SumUp Online-Zahlungen (Ausgleich Verrechnungskonto)', rgnr: null });
     if (a.gebuehr) positionen.push({ gkonto: gebuehrKonto, betrag: a.gebuehr, text: 'SumUp Gebühren', rgnr: null, abzug: true });
     const teile = [`Theke ${eur(a.theke)}`, a.online ? `online ${eur(a.online)}` : '', `Gebühren ${eur(a.gebuehr)}`, a.abzuege ? `Abzüge ${eur(a.abzuege)} – bitte prüfen` : ''].filter(Boolean);
-    const ohneKonto = a.online && !kontoSumup ? ' – Verrechnungskonto SumUp fehlt (Kontenfindung), online-Anteil bitte umbuchen' : '';
+    if (nachgebucht) teile.push(`davon ${nachgebucht} Online-Zahlung${nachgebucht === 1 ? '' : 'en'} jetzt verbucht`);
+    const ohneKonto = verrechnung && !kontoSumup ? ' – Verrechnungskonto SumUp fehlt (Kontenfindung), online-Anteil bitte umbuchen' : '';
     return { positionen, herkunft: `Regel: SumUp-Auszahlung vom ${dat(a.datum)} (${a.anzahl} Zahlungen): ${teile.join(', ')}${ohneKonto}` };
   }
   return null;

@@ -27,7 +27,7 @@ Links stehen die Kapitel, gegliedert nach Fachbereich. Du siehst nur Kapitel, f�
 | Clubhaus und Verzehr | Zuordnungen der Getränkebelege, Verzehr. |
 | Mitglieder | Geburtstage und Jubiläen, LSVS-Bestandsmeldung, Datenauskunft. |
 | Weitere | Vorstandssitzungen, Instandhaltung, Förderung. |
-| Kontenfindung | Welcher Vorgang welches Konto bebucht, als Übersicht. |
+| Kontenfindung | Welcher Vorgang welches Konto bebucht; die Konten pflegst du hier. |
 | E-Mail-Texte | Alle Texte der E-Mails des Portals an einer Stelle. |
 
 Was die wichtigsten Einstellungen technisch bewirken, steht im Anhang unter [Technik: Einstellungen und Schnittstellen](kapitel:tco-anhang-technik).
@@ -70,6 +70,16 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Liste **Vorkasse Hallenbuchungen**: bei einer Buchung mit **Zahlung offen bis …** **Zahlungseingang bestätigen**, im Dialog eine Begründung eintragen (z. B. „bar beim Hallenwart“) → **Bestätigen**.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf. Die Liste sehen alle mit *Online-Zahlungen ansehen*.
 - **Danach:** Die Buchung gilt und wird nicht mehr freigegeben; abgerechnet wird sie wie jede andere über die Hallenabrechnung, eine Online-Zahlung ist nicht mehr möglich. Eine bezahlte und danach stornierte Buchung oder eine Zahlung nach Fristende erscheint als **Online-Zahlung klären** im Arbeitsvorrat: beim Anbieter erstatten oder als Guthaben verrechnen, dann **Geklärt**.
+
+### Konten in der Kontenfindung pflegen
+- **So geht es:** **Einstellungen → Kontenfindung**: in der Zeile des Vorgangs ein Konto aus dem Kontenstamm wählen. Gespeichert wird sofort, die Meldung oben bestätigt es. Die Zeilen sind gruppiert (Finanzen, Online-Zahlung und SumUp, Halle und Platz, Clubhaus und Theke, Gutscheine und Veranstaltungen). Neu hier und nur hier gepflegt: **SumUp-Auszahlung: Kartenzahlungen der Theke** (Vorgabe 8005), **SumUp-Auszahlung: Gebühren** (Vorgabe 4970) und **Teilnahmegebühren: Standardkonto** (gilt, wenn eine Veranstaltung kein eigenes Erlöskonto hat).
+- **Wer darf:** je Zeile, wer sie im Fachkapitel ändern dürfte (z. B. Verzehr: *Verzehr verwalten*, Online-Zahlung: *Online-Zahlung einrichten*). Die neuen Zeilen: *Stammdaten pflegen* oder *Online-Zahlung einrichten*. Zeilen ohne Recht siehst du nur oder gar nicht.
+- **Danach:** Das Konto steht in der Einstellung des Fachkapitels (keine Kopie), dort siehst du denselben Wert. Listen (Konten mit Bankdatei) und Konten am Produkt (Hallenprodukte, Zehnerkarte, Pfand) pflegst du weiter an ihrer Stelle; die Spalte **Pflege** führt dorthin. Hallenrechnungen buchen fest auf 8003, ein abweichendes Konto steht am Hallenprodukt.
+
+### SumUp-Zahlungen erst mit der Auszahlung buchen
+- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **Anbieter und Verrechnungskonten**: **SumUp-Zahlungen in FI buchen** auf *erst mit der SumUp-Auszahlung* stellen → **Sichern**.
+- **Wer darf:** wer *Online-Zahlung einrichten* darf.
+- **Danach:** Bezahlt jemand über SumUp, ist die Rechnung sofort bezahlt (keine Mahnung, kein Lastschrifteinzug), der Gutschein gilt, die Teilnahmegebühr ist bezahlt. In FI bucht das Portal aber noch nichts: Die Zahlung steht mit „Verbuchung mit der SumUp-Auszahlung“ in der Übersicht und kommt mit der nächsten Sammelgutschrift in den Bankimport (siehe Kapitel *FI-Belege*). Ein Verrechnungskonto braucht SumUp dann nicht. PayPal bucht immer sofort. Vorgabe ist *sofort bei der Zahlung*.
 
 ### Alle Zahlungen bei SumUp ansehen
 - **So geht es:** Das Kapitel **Online-Zahlung** verweist auf die App **Finanzen → Zahlungen**; dort stehen alle Zahlungen des SumUp-Kontos (auch Kartenleser an der Theke und Zahlungslinks), PayPal und Kartenzahlungen der Theke mit Abgleich (siehe Kapitel *Zahlungen*).

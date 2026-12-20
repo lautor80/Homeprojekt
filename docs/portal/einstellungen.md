@@ -24,7 +24,7 @@ Kapitel des TC Oberthal (`modules/tco/web/index.ts`):
 | **Clubhaus und Verzehr** | Clubhaus · Verzehr |
 | **Mitglieder** | Geburtstage und Jubiläen · LSVS-Bestandsmeldung · Datenauskunft |
 | Vorstandssitzungen, Instandhaltung, Förderung | – |
-| Kontenfindung, E-Mail-Texte | Übersichten über alle Kapitel – dieselben Daten wie in den Fachkapiteln, keine Doppelpflege |
+| Kontenfindung, E-Mail-Texte | Pflege an einer Stelle über alle Kapitel – geschrieben wird in die Fachkapitel (Kontenfindung: `fi/kontenfindung.ts`, eigene Konten in `tco.fi_kontenfindung`), keine Doppelpflege |
 | Eigene Werte: Datenquellen, Claude-Verbrauch | – |
 
 Geprüft in `server/test/einstellungen_kapitel.test.ts` (Abschnitte je Gruppe, Rechte unverändert, Absprünge treffen ein Kapitel).

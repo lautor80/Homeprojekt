@@ -780,7 +780,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
               : <CheckBox text="Weitere Personen anmeldbar (Begleitpersonen)" checked={f.begleitung} onChange={(x) => setF({ ...f, begleitung: x.target.checked })} />}
             <div className="portal-kal__zwei">
               <div><Label>Teilnahmegebühr je Person (€)</Label><Input value={f.gebuehr} onInput={(x) => setF({ ...f, gebuehr: x.target.value })} style={{ width: '100%' }} placeholder="keine" /></div>
-              <div><Label>Erlöskonto der Gebühr</Label><Input value={f.konto} maxlength={20} disabled={!f.gebuehr.trim()} onInput={(x) => setF({ ...f, konto: x.target.value })} style={{ width: '100%' }} placeholder="aus dem Kontenstamm" /></div>
+              <div><Label>Erlöskonto der Gebühr</Label><Input value={f.konto} maxlength={20} disabled={!f.gebuehr.trim()} onInput={(x) => setF({ ...f, konto: x.target.value })} style={{ width: '100%' }} placeholder="leer = Standardkonto der Kontenfindung" /></div>
             </div>
             <CheckBox text="Mitglieder sehen, wer zugesagt hat" checked={f.sichtbar} onChange={(x) => setF({ ...f, sichtbar: x.target.checked })} />
           </>
