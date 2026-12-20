@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 20.12.2026 | KW 51 | 142 | 12 | 14 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 20.12.2026 | KW 51 | 143 | 12 | 14 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 20.12.2026 · KW 51 · 142 Änderungen
+14.12.2026 – 20.12.2026 · KW 51 · 143 Änderungen
 
-Schwerpunkte: TC Oberthal 116 · Euroflex 1 · Vermietung 9 · WCA Zeitenkontrolle 1 · Portalbasis 15
+Schwerpunkte: TC Oberthal 116 · Euroflex 1 · Vermietung 9 · WCA Zeitenkontrolle 1 · Portalbasis 16
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801)) · Ideenbox (`/tco/ideen`, [#821](https://github.com/lautor80/Homeprojekt/pull/821)) · Fundsachen (`/tco/fundsachen`, [#823](https://github.com/lautor80/Homeprojekt/pull/823)) · Ausleihe (`/tco/ausleihe`, [#824](https://github.com/lautor80/Homeprojekt/pull/824)) · Dokumentensuche (`/tco/dokumentsuche`, [#825](https://github.com/lautor80/Homeprojekt/pull/825)) · Ankommen im Verein (`/tco/einarbeitung`, [#828](https://github.com/lautor80/Homeprojekt/pull/828)) · Zahlungen (`/tco/zahlungen`, [#839](https://github.com/lautor80/Homeprojekt/pull/839)) · Zahlungsauswertung (`/tco/zahlungsauswertung`, [#844](https://github.com/lautor80/Homeprojekt/pull/844)) · Versorgungsverträge (`/miete/versorgung`, [#861](https://github.com/lautor80/Homeprojekt/pull/861))
 
@@ -189,6 +189,7 @@ Schwerpunkte: TC Oberthal 116 · Euroflex 1 · Vermietung 9 · WCA Zeitenkontrol
 - 16.12.2026 [#780](https://github.com/lautor80/Homeprojekt/pull/780) Startseite: Kachel Claude-Verbrauch (genutztes Guthaben in Euro, Reichweite) hinter Einstellungen
 - 16.12.2026 [#787](https://github.com/lautor80/Homeprojekt/pull/787) Startseite: Kacheln selbst anordnen – ziehen, Ordner, ausblenden
 - 16.12.2026 [#791](https://github.com/lautor80/Homeprojekt/pull/791) build(deps): bump the klein group with 4 updates
+- 20.12.2026 [#879](https://github.com/lautor80/Homeprojekt/pull/879) Scannen mit der Kamera: Blatt gerade ziehen, mehrere Seiten als ein PDF nach Paperless
 
 **Fehlerbehebung**
 
