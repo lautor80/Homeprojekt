@@ -42,7 +42,7 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 | **Teilnahmegebühr:** | Betrag je Person und ob deine bezahlt ist; nach der Zusage kannst du sie meist gleich online bezahlen |
 | **Meine Rückmeldung** | **Zusage**, **Vielleicht** oder **Absage**, ein **Kommentar (optional)** und **Weitere Personen, die ich mitbringe** |
 | **Wer ist dabei?** | statt „Meine Rückmeldung“, wenn auch Personen deiner Familie teilnehmen können: Ausgewählte sagen zu, alle anderen ab |
-| **Anfahrt** | bei Fahrgemeinschaften am PC eine Seitenleiste rechts im Termin, auf dem Handy die Zeile **Anfahrt** (öffnet ein eigenes Fenster): **Wie kommst du hin?** mit **Ich fahre**, **Mitfahren …** und **Selbst**; je Auto Fahrer, Abfahrt, Treffpunkt und je Sitz ein Kreis – grün mit Kürzel (Mitfahrer), **+** (mitfahren), gestrichelt (frei); darunter **Noch ohne Fahrt** und **Kommt selbst** |
+| **Anfahrt** | bei Fahrgemeinschaften am PC eine Seitenleiste rechts im Termin, auf dem Handy die Zeile **Anfahrt** (öffnet ein eigenes Fenster). Oben bei fremden Spielorten die **Route**: Karte vom Clubhaus zum Spielort, Kilometer und Fahrzeit, **Da sein** (Standard 30 Minuten vor Beginn) und **Losfahren spätestens**, Hinweis zum Spielort, **Route ab Clubhaus**, **Ab meinem Standort** (Google Maps) und **Teilen**. Darunter **Wie kommst du hin?** mit **Ich fahre**, **Mitfahren …** und **Selbst**; je Auto Fahrer, Abfahrt, Treffpunkt und je Sitz ein Kreis – grün mit Kürzel (Mitfahrer), **+** (mitfahren), gestrichelt (frei); darunter **Noch ohne Fahrt** und **Kommt selbst** |
 | Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt); mit Fahrgemeinschaft zeigt die Farbe, wie jemand hinkommt: blau fährt, grün fährt mit, orange noch ohne Fahrt, grau kommt selbst |
 | **Helferplan** | **Gesuchte Helfer** je Aufgabe und Zeit; **Ich helfe** trägt dich ein, **Austragen** nimmt dich heraus |
 | **Meldelisten** | bei Medenspielen aus nuLiga die Meldelisten beider Mannschaften als PDF |
@@ -123,11 +123,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Fahrgemeinschaft: fahren oder mitfahren
 
 - **So geht es:** Nach deiner **Zusage** fragt **Anfahrt** (am PC rechts im Termin, auf dem Handy über die Zeile **Anfahrt**) **Wie kommst du hin?**:
-  - **Ich fahre** (oder **Ich fahre – Plätze anbieten**): **Freie Plätze**, **Abfahrt** (HH:MM), **Treffpunkt** (Standard Clubhaus), optional **Notiz**, **Sichern**. In deinem Auto änderst du mit **Ändern** oder nimmst die Fahrt mit **Zurückziehen** zurück.
+  - **Ich fahre** (oder **Ich fahre – Plätze anbieten**): **Freie Plätze**, **Abfahrt** (HH:MM, vorgeschlagen ist „Losfahren spätestens“ aus der Route), **Treffpunkt** (Standard Clubhaus), optional **Notiz**, **Sichern**. In deinem Auto änderst du mit **Ändern** oder nimmst die Fahrt mit **Zurückziehen** zurück.
   - **Mitfahren …** wählt ein Auto mit freiem Platz – oder du tippst im Auto auf den Kreis **+**. Austragen: auf deinen grünen Kreis im Auto tippen.
   - **Selbst**, wenn du direkt hinfährst; **Ändern** nimmt das zurück.
 - **Wer darf:** Mitglieder der Mannschaft bzw. der Gruppen der Veranstaltung, bis zum Termin. Wer selbst fährt, fährt nicht woanders mit; je Veranstaltung gibt es eine Mitfahrt. Mitfahren oder Fahren hebt „Komme selbst“ auf und umgekehrt.
-- **Danach:** Alle mit Einblick in die Teilnehmerliste sehen auf einen Blick, wer fährt, wer mitfährt, wer selbst kommt und wer noch ohne Fahrt ist. Kurz vor der Abfahrt kommt ein Push mit dem Treffpunkt; hast du zugesagt, noch keine Fahrt, nicht „Komme selbst“ gewählt und ist noch Platz frei, kommt vorher einmal ein Hinweis. Zieht ein Fahrer zurück, werden seine Mitfahrer benachrichtigt.
+- **Danach:** Alle mit Einblick in die Teilnehmerliste sehen auf einen Blick, wer fährt, wer mitfährt, wer selbst kommt und wer noch ohne Fahrt ist. Eine Stunde vor der Abfahrt kommt ein Push mit Treffpunkt, Ziel und Fahrzeit; hast du zugesagt, noch keine Fahrt, nicht „Komme selbst“ gewählt und ist noch Platz frei, kommt vorher einmal ein Hinweis. Zieht ein Fahrer zurück, werden seine Mitfahrer benachrichtigt.
 - **Mannschaftsführer:** tippen unter **Noch ohne Fahrt** einen orangen Namen an und wählen ein Auto oder **kommt selbst**; einen grünen Kreis im Auto bzw. einen grauen unter **Kommt selbst** antippen nimmt ihn wieder heraus. Sie können auch eine Fahrt zurückziehen.
 
 ### Meldelisten ansehen
@@ -178,11 +178,17 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** *Veranstaltungen pflegen*.
 - **Danach:** Mitglieder sehen die gesuchten Helfer und tragen sich ein. Eine entfernte Aufgabe löscht auch die Einträge dazu.
 
+### Route zum Spielort (ohne Einrichtung)
+
+- **So geht es:** Nichts einzurichten. Das Portal fragt Strecke und Fahrzeit beim kostenlosen Routenserver der FOSSGIS ab (routing.openstreetmap.de, OpenStreetMap-Daten, ohne Konto und ohne Schlüssel). Wichtig ist nur, dass der eigene Spielort (Vereinsanlage) unter **Spielorte** Koordinaten hat. Wer einen eigenen OSRM-Server betreibt, trägt dessen Adresse unter **Administration → Schnittstellen → Route** ein.
+- **Wer darf:** wer die Schnittstellen pflegt (Administration), nur für eine andere Serveradresse.
+- **Danach:** Die Anfahrt zeigt die echte Fahrzeit und die Strecke auf der Karte; jede Strecke wird einmal berechnet und ein halbes Jahr gespeichert. Ist der Routenserver nicht erreichbar, schätzt das Portal die Fahrzeit aus der Luftlinie (Anzeige „ca.“, gestrichelte Linie) und versucht es am nächsten Tag erneut. Übertragen werden nur Koordinaten bzw. Adressen der Spielorte; die Kartenbilder von OpenStreetMap lädt der Server, nicht der Browser der Mitglieder.
+
 ### Fahrgemeinschaft ein- und ausschalten
 
 - **So geht es:** Bei Auswärtsspielen (Titel „… (auswärts) …“ aus nuLiga) ist die Fahrgemeinschaft automatisch da; **Fahrgemeinschaft ausschalten** blendet sie aus. Bei anderen Veranstaltungen **Fahrgemeinschaft anbieten**; **Automatisch (nur Auswärtsspiele)** stellt den Ausgangszustand wieder her.
 - **Wer darf:** *Veranstaltungen pflegen*.
-- **Danach:** Die Hinweise verschickt der Job „Fahrgemeinschaften: Hinweise vor Auswärtsspielen“ (stündlich): standardmäßig 48 Stunden vor Beginn an Zugesagte ohne Fahrt (nicht an „Komme selbst“), 2 Stunden vor der Abfahrt an Fahrer und Mitfahrer. Ohne Abfahrtszeit gilt der Beginn.
+- **Danach:** Die Hinweise verschickt der Job „Fahrgemeinschaften: Hinweise vor Auswärtsspielen“ (stündlich): standardmäßig 48 Stunden vor Beginn an Zugesagte ohne Fahrt (nicht an „Komme selbst“), 1 Stunde vor der Abfahrt an Fahrer und Mitfahrer (mit Ziel und Fahrzeit). Ohne Abfahrtszeit gilt der Beginn.
 
 ### Teilnahmegebühren stellen und zurücknehmen
 
