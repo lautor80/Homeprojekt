@@ -1542,6 +1542,56 @@ test('Abo-Bewerbung (#11): Bestätigung, Warteliste mit Position, Erinnerung, Na
   await sql`delete from tco.abo_saison`;
 });
 
+test('Abo-Saison: Übernahme abschließen und zurücknehmen – ohne E-Mail, die laufenden Abos bleiben gebucht', async () => {
+  const annaId = await userId('anna');
+  // Vorjahr: Anna dienstags und donnerstags 18–19 Uhr; in der neuen Saison läuft nur das Dienstags-Abo als Buchung weiter
+  await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, platz, benutzer_id, quelle) values
+    ('9771000001', '2026-01-06', '18:00', '19:00', 'ANNA SPIELERIN', '3', 'Abo', 18, '2025-09-01', '', 'Halle', ${annaId}, 'PORTAL'),
+    ('9771000002', '2026-01-08', '18:00', '19:00', 'ANNA SPIELERIN', '3', 'Abo', 18, '2025-09-01', '', 'Halle', ${annaId}, 'PORTAL')`;
+  const wt = (d: string) => ((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  const ab = tag(30 + [...Array(7).keys()].find((i) => wt(tag(30 + i)) === 2)!);
+  await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, platz, benutzer_id, quelle)
+            select '9771000003', d::date, '18:00', '19:00', 'ANNA SPIELERIN', '3', 'Abo', 18, '2026-01-01', '', 'Halle', ${annaId}::uuid, 'PORTAL'
+              from generate_series(${ab}::date, ${tag(80)}::date, interval '7 days') d`;
+  const gebucht = async () => (await sql`select count(*)::int as n from tco.bookings where status = '3' and kunde = 'ANNA SPIELERIN'`)[0].n as number;
+  const saison = { name: 'Test Übernahme', von: tag(30), bis: tag(90), bestaetigen_bis: tag(10), nachruecken_ab: tag(20), annahme_tage: 7 };
+  let r = await admin('POST', `${P}/admin/abosaison`, { ...saison, vorjahr_von: '2026-01-05', vorjahr_bis: '2026-01-20', mail: true });
+  assert.match(r.body.text, /2 Abos des Vorjahres/);
+  assert.equal((await sql`select count(*)::int as n from tco.abo_wunsch where mail_fehler is not null`)[0].n, 2, 'Anna ohne E-Mail-Adresse');
+  const vorher = await gebucht();
+  const mails = (await sql`select count(*)::int as n from core.mail_protokoll`)[0].n;
+
+  assert.equal((await anna('POST', `${P}/admin/abosaison/uebernahme`, { aktion: 'abschliessen' })).status, 403);
+  r = await admin('POST', `${P}/admin/abosaison/uebernahme`, { aktion: 'abschliessen' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /2 Abos des Vorjahres übernommen/);
+  assert.match(r.body.text, /Ohne laufendes Abo in dieser Saison: Anna Spielerin \(Donnerstag 18:00–19:00 Uhr\)/);
+  assert.doesNotMatch(r.body.text, /Dienstag/);
+  assert.equal(await gebucht(), vorher, 'nichts gebucht, nichts storniert');
+  assert.equal((await sql`select count(*)::int as n from core.mail_protokoll`)[0].n, mails, 'keine E-Mail');
+  r = await admin('GET', `${P}/admin/abosaison`);
+  assert.ok(r.body.saison.uebernahme_abgeschlossen);
+  assert.deepEqual(r.body.wuensche.map((w: any) => [w.status, w.mail_fehler, !!w.kosten]), [['UEBERNOMMEN', null, false], ['UEBERNOMMEN', null, true]]);
+  // Arbeitsvorrat: keine Ausnahme „nicht per E-Mail erreichbar“ mehr; der Lauf lässt nichts verfallen
+  assert.ok(!JSON.stringify((await admin('GET', '/api/m/tco/dashboard/arbeitsvorrat')).body).includes('ABO_MAIL'));
+  const { withChange } = await import('../src/db.js');
+  const { aboLauf } = await import('../../modules/tco/server/platz/abowunsch.js');
+  assert.deepEqual(await withChange({ userId: null, username: 'test', action: 'ABO_LAUF' }, (tx) => aboLauf(tx, tag(20))), { erinnert: 0, verfallen: 0, angeboten: 0 });
+  // Anna sieht ihr Abo weiter als vergeben bzw. übernommen
+  r = await anna('GET', `${P}/abowunsch`);
+  assert.deepEqual(r.body.meine.map((m: any) => m.status), ['UEBERNOMMEN', 'UEBERNOMMEN']);
+
+  r = await admin('POST', `${P}/admin/abosaison/uebernahme`, { aktion: 'zuruecknehmen' });
+  assert.match(r.body.text, /2 Abos des Vorjahres wieder in Bestätigung/);
+  r = await admin('GET', `${P}/admin/abosaison`);
+  assert.equal(r.body.saison.uebernahme_abgeschlossen, null);
+  assert.deepEqual(r.body.wuensche.map((w: any) => w.status), ['OFFEN', 'OFFEN']);
+  assert.equal(await gebucht(), vorher);
+  assert.equal((await admin('POST', `${P}/admin/abosaison/uebernahme`, { aktion: 'falsch' })).status, 400);
+  await sql`delete from tco.bookings where bid in ('9771000001', '9771000002', '9771000003')`;
+  await sql`delete from tco.abo_saison`;
+});
+
 test('Arbeitsvorrat Kassenwart: Upload mit Folgeaktion „Überweisung an Einreicher“ – Gruppe mit Dokumenten, erledigen', async () => {
   const { withChange } = await import('../src/db.js');
   const { uploadMerken, istUeberweisungEinreicher } = await import('../../modules/tco/server/upload/logik.js');

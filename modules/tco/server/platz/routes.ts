@@ -25,7 +25,7 @@ import { BELEGUNG_ARTEN, festeAbsagen, festeLesen, festeLoeschen, festeSpeichern
 import { mailProtokoll, mailSenden } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import { tcoHinweis } from '../hinweise.js';
-import { mailFehlerErledigen, abweisen, aboLauf, aktion, bewerben, freigeben, rasterLesen, saisonAendern, saisonEroeffnen, verwaltungLesen } from './abowunsch.js';
+import { mailFehlerErledigen, abweisen, aboLauf, aktion, bewerben, freigeben, rasterLesen, saisonAendern, saisonEroeffnen, uebernahmeAbschliessen, uebernahmeZuruecknehmen, verwaltungLesen } from './abowunsch.js';
 
 /**
  * Platzbuchung (Freiplätze und Halle).
@@ -691,6 +691,12 @@ export async function platzRoutes(app: FastifyInstance) {
     const o = z.object({ mail: z.boolean().default(false) }).parse(req.body ?? {});
     const r = await change(req, (tx) => aboLauf(tx, undefined, { mail: o.mail, manuell: true }), { action: 'ABO_LAUF' });
     return { ...r, text: `${r.erinnert} erinnert, ${r.verfallen} verfallen, ${r.angeboten} angeboten${o.mail ? '' : ' – ohne E-Mail'}.` };
+  });
+  /** Übernahme der Vorjahres-Abos abschließen bzw. zurücknehmen – nur Stände, keine Buchung, kein Storno, keine E-Mail */
+  app.post('/platz/admin/abosaison/uebernahme', admin, async (req) => {
+    const { aktion } = z.object({ aktion: z.enum(['abschliessen', 'zuruecknehmen']) }).parse(req.body ?? {});
+    return { text: await change(req, (tx) => (aktion === 'abschliessen' ? uebernahmeAbschliessen(tx) : uebernahmeZuruecknehmen(tx)),
+      { action: aktion === 'abschliessen' ? 'ABO_UEBERNAHME_ABSCHLUSS' : 'ABO_UEBERNAHME_ZURUECK' }) };
   });
   app.post('/platz/admin/abowunsch/freigeben', admin, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.body);

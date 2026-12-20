@@ -82,6 +82,7 @@ Mitglieder bewerben sich in **Platz buchen → Abo-Bewerbung** um eine Stunde. B
 ![Reiter Abo-Saison: Fristen der Saison und die Abos des Vorjahres mit Stand der Bestätigung (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-abo-saison.png)
 
 - **Abo-Saison verwalten**: Saison mit Fristen anlegen und **Saison eröffnen**; später **Fristen speichern** und **Fällige Schritte jetzt ausführen** (mit oder ohne E-Mail).
+- **Übernahme abschließen**: Sind die Abos der Saison schon gebucht, schließt du die Vorjahres-Abos ohne Bestätigung und ohne E-Mail ab; **Abschluss zurücknehmen** macht das rückgängig.
 - **Abos des Vorjahres** und **Warteliste**: je Stunde die Bewerbungen, filterbar; das Gruppensymbol zeigt die Warteliste zu einer Stunde.
 - Bei bestätigten bzw. angenommenen Bewerbungen legt die Freigabe das Abo an.
 
@@ -200,6 +201,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** In **Abos des Vorjahres** bzw. **Warteliste** bei einem Eintrag im Stand **bestätigt** oder **angenommen** **Freigeben**.
 - **Wer darf:** *Platzverwaltung* (Kassenwart).
 - **Danach:** Das Abo wird für die ganze Saison angelegt (bei laufender Saison zum festen Betrag für den Rest, einmalig abgerechnet). Liegen auf der Zeit noch Einzelbuchungen, beginnt das Abo in der Woche danach; die Meldung sagt das. Der Abonnent sieht das Abo unter **Meine Buchungen → Abos**.
+
+### Übernahme abschließen bzw. zurücknehmen
+
+- **So geht es:** Reiter **Abo-Saison** → **Übernahme abschließen** (erscheint, solange Vorjahres-Abos im Stand **Bestätigung offen** oder **bestätigt** stehen), dann **Abschließen**. Rückgängig über **Abschluss zurücknehmen** im grünen Hinweis.
+- **Wer darf:** *Platzverwaltung* (Kassenwart).
+- **Danach:** Alle offenen und bestätigten Vorjahres-Abos stehen auf **übernommen – Abo läuft weiter**. Die gebuchten Abos der Saison bleiben unverändert: Es wird nichts gebucht, nichts storniert und keine E-Mail versendet. Die Hinweise „nicht per E-Mail erreichbar“ verschwinden aus dem Arbeitsvorrat, und der tägliche Lauf lässt nichts mehr verfallen. Findet das Portal zu einem Eintrag kein laufendes Abo in der Saison, nennt die Meldung den Namen und die Spalte **Hinweis** zeigt es an. Lege das Abo dann im Reiter **Abos** an. **Abschluss zurücknehmen** setzt die Einträge auf ihren vorherigen Stand zurück, ebenfalls ohne E-Mail.
 
 ### Bewerbung ablehnen bzw. Abo nicht verlängern
 
