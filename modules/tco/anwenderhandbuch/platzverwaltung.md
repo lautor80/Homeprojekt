@@ -48,6 +48,8 @@ Oben: Pfeile für Vortag/Folgetag (bzw. so viele Tage, wie angezeigt), **Heute**
 
 ![Reiter Belegung: Wochenansicht der Halle mit Abos, Einzelbuchungen und Training, freie Zeiten zum Eintragen (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-belegung.png)
 
+Am Rechner rollt nur der Kalender: Die Zeile mit den Platznamen bleibt beim Blättern oben stehen, die Leiste darüber ebenfalls. Am Handy rollt der Kalender mit der Seite.
+
 - Klick in eine freie Zeit: **Buchung für ein Mitglied / eine Person** (Mitglied suchen) oder eine feste Belegung (Text, z. B. „Medenspiel Herren 40“) eintragen und **Buchen** bzw. **Eintragen**. **Als Serie buchen…** übernimmt Platz, Tag, Uhrzeit und Buchende in den Dialog **Serie buchen**.
 - Klick auf eine Buchung: Details mit Benutzer, gebucht, geändert; **Bearbeiten** (Termin verlegen: Platz, Tag mit **+1 Tag** usw., Uhrzeit), **Kopieren…**, stornieren bzw. absagen. Bei Abos **Andere Termine des Abos…**; bei Abo-Reservierungen **Zur Abo-Saison**.
 
