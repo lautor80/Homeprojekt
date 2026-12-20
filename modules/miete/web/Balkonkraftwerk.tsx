@@ -91,7 +91,8 @@ function BalkonkraftwerkInhalt() {
       </MessageStrip>}
       {daten && !tage.length && <Empty>
         Noch keine Daten für dieses Haus. In der Anker-App unter Energie → Exportieren die „Energiedetails“ als CSV erzeugen und hier
-        importieren – mehrere Dateien und Überschneidungen sind kein Problem.{importKnopf && <div style={{ marginTop: '0.75rem' }}>{importKnopf}</div>}
+        importieren – mehrere Dateien und Überschneidungen sind kein Problem.{importKnopf ? <div style={{ marginTop: '0.75rem' }}>{importKnopf}</div>
+          : <div style={{ marginTop: '0.75rem' }}>Zum Importieren fehlt dir das Recht zum Import beim Balkonkraftwerk (miete.pv:edit) – unter Administration → Rollen vergeben.</div>}
       </Empty>}
       {tage.length > 0 && <>
         <Section title="Erzeugung je Monat (kWh)" einklappbar anfangsOffen>
