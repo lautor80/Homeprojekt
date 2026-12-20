@@ -84,10 +84,11 @@ export const TCO_JOBS: JobDef[] = [
   // ---------------------------------------------------------------- bisher setInterval/setTimeout in den Routen
   {
     id: 'tco.platz.abolauf',
-    text: 'Abo-Bewerbungen: Erinnerung, Verfall, Angebote',
-    beschreibung: 'Fällige Schritte der Abo-Saison: Erinnerung nach der Bestätigungsfrist, unbestätigte Stunden verfallen lassen, freie Stunden '
-      + 'der Warteliste anbieten – mit E-Mail, die E-Mail-Pause der Saison gilt. „Jetzt ausführen“ wirkt wie der Lauf nach Plan; '
-      + 'ohne E-Mail bzw. trotz Pause: Platzverwaltung → Abo-Saison.',
+    text: 'Abo-Bewerbungen: Folgesaison, Start der Bestätigung, Erinnerung, Verfall, Angebote',
+    beschreibung: 'Fällige Schritte der laufenden Abo-Saison und der Folgesaison: Folgesaison ein Jahr später anlegen, Bestätigungsphase am '
+      + 'eingestellten Tag starten (Abonnenten anschreiben), Erinnerung nach der Bestätigungsfrist, unbestätigte Stunden verfallen lassen, freie '
+      + 'Stunden der Warteliste anbieten – mit E-Mail, die E-Mail-Pause der Saison gilt. „Jetzt ausführen“ wirkt wie der Lauf nach Plan; '
+      + 'ohne E-Mail bzw. trotz Pause: Platzverwaltung → Abos → Saison & Fristen.',
     bereich: 'Tennishalle → Platzverwaltung',
     standardPlan: { art: 'intervall', minuten: 60 },
     recht: 'tco.platz:admin',
@@ -96,8 +97,8 @@ export const TCO_JOBS: JobDef[] = [
       if (aus) return aus;
       const { aboLauf } = await import('./platz/abowunsch.js');
       const r = await (await db()).withChange(aenderung(ctx, 'ABO_LAUF'), (tx) => aboLauf(tx));
-      if (!r.erinnert && !r.verfallen && !r.angeboten) return nichts(ctx, 'Nichts fällig (keine laufende Abo-Saison, E-Mail-Pause oder keine fälligen Schritte).');
-      const t = `${r.erinnert} erinnert, ${r.verfallen} verfallen, ${r.angeboten} angeboten.`;
+      if (!r.erinnert && !r.verfallen && !r.angeboten && !r.gestartet) return nichts(ctx, 'Nichts fällig (keine laufende Abo-Saison, E-Mail-Pause oder keine fälligen Schritte).');
+      const t = `${r.gestartet ? 'Bestätigungsphase gestartet, ' : ''}${r.erinnert} erinnert, ${r.verfallen} verfallen, ${r.angeboten} angeboten.`;
       ctx.log(t);
       return t;
     },

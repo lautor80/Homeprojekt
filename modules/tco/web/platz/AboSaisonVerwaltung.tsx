@@ -9,7 +9,10 @@ import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { uhrzeitOrdnung, uhrzeitText, wochentagText } from './abospalten';
-import { STATUS, type Saison } from './AboBewerbung';
+import { REIHENFOLGE, STATUS, type Saison } from './AboBewerbung';
+import { SaisonUmschalter, type SaisonInfo } from './AboRaster';
+import { ReservierenDialog } from './AboSaisonplan';
+import { eur } from '../util';
 import { DIALOG_BREITE } from '@core/geraet';
 
 /**
@@ -18,8 +21,8 @@ import { DIALOG_BREITE } from '@core/geraet';
  */
 const PB = `${TCO}/platz`;
 
-interface VWunsch { id: number; art: string; name: string; mitglied: boolean; platz: string; text: string; status: string; angelegt: string; mail_fehler: string | null; wartende: number; position: number | null; wochentag: number; von: string; bis: string; kosten: string | null }
-interface Verwaltung { saison: Saison | null; wuensche: VWunsch[] }
+interface VWunsch { id: number; art: string; name: string; mitglied: boolean; umsatz: number; platz: string; text: string; status: string; angelegt: string; mail_fehler: string | null; wartende: number; position: number | null; wochentag: number; von: string; bis: string; kosten: string | null; grund: string | null; verein_von: string | null }
+interface Verwaltung { saison: (Saison & { gestartet_am: string | null }) | null; saisonen: SaisonInfo[]; wuensche: VWunsch[]; umsatzJahre: number; vorjahrAbos: number; plaetze: { id: number; name: string }[] }
 
 function Tabelle({ kopf, children }: { kopf: string[]; children: ReactNode }) {
   return (
@@ -31,13 +34,14 @@ function Tabelle({ kopf, children }: { kopf: string[]; children: ReactNode }) {
 
 export function AboSaisonVerwaltung() {
   const [v, setV] = useState<Verwaltung | null>(null);
+  const [saisonId, setSaisonId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
-  const laden = async () => {
-    try { setV(await api.get<Verwaltung>(`${PB}/admin/abosaison`)); } catch (e) { setFehler((e as Error).message); }
+  const laden = async (id = saisonId) => {
+    try { const x = await api.get<Verwaltung>(`${PB}/admin/abosaison${id ? `?saison=${id}` : ''}`); setV(x); setSaisonId(x.saison?.id ?? null); } catch (e) { setFehler((e as Error).message); }
   };
-  useEffect(() => { laden(); }, []);  
+  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tun = async (fn: () => Promise<{ text?: string }>) => {
     setBusy(true); setFehler(null);
@@ -48,7 +52,7 @@ export function AboSaisonVerwaltung() {
   return (
     <>
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
-      {v ? <AboVerwaltung v={v} busy={busy} tun={tun} /> : !fehler && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
+      {v ? <AboVerwaltung key={v.saison?.id ?? 0} v={v} busy={busy} tun={tun} onSaison={(id) => laden(id)} /> : !fehler && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
     </>
   );
 }
@@ -57,15 +61,18 @@ export function AboSaisonVerwaltung() {
  * Kassenwart: Saison eröffnen (immer aktuelles Jahr / Folgejahr), Fristen und E-Mail-Pause einstellen, Übersicht als Tabellen:
  * Abos des Vorjahres (Bestätigung) und Warteliste in ihrer Reihenfolge – jeweils mit Freigabe.
  */
-function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (fn: () => Promise<{ text?: string }>) => Promise<void> }) {
+function AboVerwaltung({ v, busy, tun, onSaison }: { v: Verwaltung; busy: boolean; tun: (fn: () => Promise<{ text?: string }>) => Promise<void>; onSaison: (id: number) => void }) {
   const j = new Date().getFullYear();
   const s = v.saison;
-  const NEU = { name: `${j}/${j + 1}`, von: `${j}-09-15`, bis: `${j + 1}-04-30`, bestaetigen_bis: `${j}-07-30`, nachruecken_ab: `${j}-08-15`, annahme_tage: '7', mail_pause_bis: '' };
+  const NEU = { name: `${j}/${j + 1}`, von: `${j}-09-15`, bis: `${j + 1}-04-30`, bestaetigen_bis: `${j}-07-30`, nachruecken_ab: `${j}-08-15`, annahme_tage: '7', mail_pause_bis: '', start_am: '' };
   const [neu, setNeu] = useState(!s);
-  const [f, setF] = useState(() => (s ? { name: s.name, von: s.von, bis: s.bis, bestaetigen_bis: s.bestaetigen_bis, nachruecken_ab: s.nachruecken_ab, annahme_tage: String(s.annahme_tage), mail_pause_bis: s.mail_pause_bis ?? '' } : NEU));
+  const aus = (x: NonNullable<typeof s>) => ({ name: x.name, von: x.von, bis: x.bis, bestaetigen_bis: x.bestaetigen_bis, nachruecken_ab: x.nachruecken_ab, annahme_tage: String(x.annahme_tage), mail_pause_bis: x.mail_pause_bis ?? '', start_am: x.start_am ?? '' });
+  const [f, setF] = useState(() => (s ? aus(s) : { ...NEU, start_am: '' }));
+  const vorStart = !!s && !s.gestartet_am;
+  const [reservieren, setReservieren] = useState(false);
   const [vj, setVj] = useState({ von: `${j - 1}-09-15`, bis: `${j}-04-30` });
   // vor jedem Schritt, der E-Mails auslöst: nachfragen
-  const [frage, setFrage] = useState<null | 'eroeffnen' | 'lauf' | 'abschliessen'>(null);
+  const [frage, setFrage] = useState<null | 'eroeffnen' | 'lauf' | 'abschliessen' | 'starten'>(null);
   const feld = (k: keyof typeof f, label: string, breite = '9.5rem', fest = false) => (
     <span style={{ display: 'inline-flex', flexDirection: 'column' }}>
       <Label>{label}</Label>
@@ -81,12 +88,13 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
                   onChange={(e) => e.detail.valid && e.detail.value && setVj({ ...vj, [k]: e.detail.value })} /></span>
   );
   /** Übernahme der Vorjahres-Abos abschließen bzw. zurücknehmen – ohne E-Mail, ohne Buchung oder Storno */
-  const uebernahme = (aktion: 'abschliessen' | 'zuruecknehmen') => { setFrage(null); return tun(() => api.post<{ text?: string }>(`${PB}/admin/abosaison/uebernahme`, { aktion })); };
-  const daten = { ...f, annahme_tage: Number(f.annahme_tage) || 7, mail_pause_bis: f.mail_pause_bis || null };
+  const uebernahme = (aktion: 'abschliessen' | 'zuruecknehmen') => { setFrage(null); return tun(() => api.post<{ text?: string }>(`${PB}/admin/abosaison/uebernahme`, { aktion, saison_id: s?.id })); };
+  const daten = { ...f, annahme_tage: Number(f.annahme_tage) || 7, mail_pause_bis: f.mail_pause_bis || null, start_am: f.start_am || null };
   const ausfuehren = (mail: boolean) => {
     const was = frage;
     setFrage(null);
     if (was === 'eroeffnen') return tun(async () => { const x = await api.post<{ text: string }>(`${PB}/admin/abosaison`, { ...daten, vorjahr_von: vj.von, vorjahr_bis: vj.bis, mail }); setNeu(false); return x; });
+    if (was === 'starten') return tun(() => api.post<{ text?: string }>(`${PB}/admin/abosaison/${s!.id}/starten`, { mail }));
     return tun(() => api.post<{ text?: string }>(`${PB}/admin/abosaison/lauf`, { mail }));
   };
   const lebt = (w: VWunsch) => !['ZURUECKGEZOGEN', 'ABGELEHNT', 'VERFALLEN', 'ABGEGEBEN'].includes(w.status);
@@ -119,7 +127,7 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
       ? { k: 'angelegt', titel: 'Beworben am', text: (w) => dat(w.angelegt), ordnung: (w) => w.angelegt }
       : { k: 'warteliste', titel: 'Warteliste', text: (w) => String(wartelisteZu(w).length), ordnung: (w) => wartelisteZu(w).length,
         zelle: (w) => { const n = wartelisteZu(w).length; return n ? <Button design="Transparent" icon="group" tooltip="Warteliste zu dieser Stunde anzeigen" onClick={() => setListe(w)}>{n}</Button> : '–'; } },
-    { k: 'hinweis', titel: 'Hinweis', text: (w) => [w.kosten, w.mail_fehler].filter(Boolean).join(' · ') || '–' },
+    { k: 'hinweis', titel: 'Hinweis', text: (w) => [w.verein_von ? `vom Verein (${w.verein_von})${w.grund ? `: ${w.grund}` : ''}` : null, w.kosten, w.mail_fehler].filter(Boolean).join(' · ') || '–' },
   ];
   const basis = istWarte ? warte : abos;
   // Filter je Spalte: Auswahlliste mit den in der Tabelle vorkommenden Werten (in der Reihenfolge der Spalte)
@@ -147,11 +155,16 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
     </td>
   );
   return (
-    <Section title="Abo-Saison verwalten (Kassenwart)" flush actions={s && !neu ? <Button design="Transparent" onClick={() => { setF(NEU); setNeu(true); }}>Neue Saison eröffnen</Button> : undefined}>
+    <Section title="Abo-Saison verwalten (Kassenwart)" flush actions={s && !neu ? <>
+      <Button icon="add-employee" onClick={() => setReservieren(true)}>Für Mitglied reservieren</Button>
+      <Button design="Transparent" onClick={() => { setF(NEU); setNeu(true); }}>Neue Saison eröffnen</Button>
+    </> : undefined}>
+      {!neu && v.saisonen.length > 1 && <div className="portal-abo__kopfzeile"><SaisonUmschalter saisonen={v.saisonen} id={s?.id ?? null} onWahl={onSaison} /></div>}
       <div className="portal-abo__detail">
         <span style={{ display: 'inline-flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
           {feld('name', 'Saison', '8rem', true)}{feld('von', 'Beginn')}{feld('bis', 'Ende')}{feld('bestaetigen_bis', 'Bestätigen bis')}{feld('nachruecken_ab', 'Nachrücken ab')}{feld('annahme_tage', 'Annahmefrist (Tage)', '8rem')}
           {feld('mail_pause_bis', 'E-Mail-Pause bis')}
+          {(neu || vorStart) && feld('start_am', 'Bestätigung startet am')}
           {neu && (
             <>
               {vjFeld('von', 'Abos des Vorjahres von')}{vjFeld('bis', 'bis')}
@@ -161,12 +174,19 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
             ? <Button design="Emphasized" disabled={busy} onClick={() => setFrage('eroeffnen')}>Saison eröffnen</Button>
             : <Button disabled={busy} onClick={() => tun(() => api.put<{ text?: string }>(`${PB}/admin/abosaison/${s!.id}`, daten))}>Fristen speichern</Button>}
           {s && !neu && <Button design="Transparent" disabled={busy} onClick={() => setFrage('lauf')}>Fällige Schritte jetzt ausführen</Button>}
+          {s && !neu && vorStart && <Button design="Transparent" icon="paper-plane" disabled={busy} onClick={() => setFrage('starten')}>Bestätigungsphase jetzt starten</Button>}
           {s && !neu && offeneUebernahme > 0 && (
             <Button design="Transparent" icon="complete" disabled={busy} tooltip="Offene Vorjahres-Abos als übernommen abschließen – die Abos laufen weiter, keine E-Mail"
                     onClick={() => setFrage('abschliessen')}>Übernahme abschließen</Button>
           )}
-          {neu && s && <Button design="Transparent" onClick={() => { setF({ name: s.name, von: s.von, bis: s.bis, bestaetigen_bis: s.bestaetigen_bis, nachruecken_ab: s.nachruecken_ab, annahme_tage: String(s.annahme_tage), mail_pause_bis: s.mail_pause_bis ?? '' }); setNeu(false); }}>Abbrechen</Button>}
+          {neu && s && <Button design="Transparent" onClick={() => { setF(aus(s)); setNeu(false); }}>Abbrechen</Button>}
         </span>
+        {s && !neu && vorStart && (
+          <MessageStrip design="Information" hideCloseButton>
+            Folgesaison {s.name}: Bewerbungen sind jederzeit möglich. {f.start_am ? `Am ${dat(f.start_am)} startet die Bestätigungsphase automatisch` : 'Die Bestätigungsphase startet nur von Hand'} –
+            dann werden {v.vorjahrAbos} Abo{v.vorjahrAbos === 1 ? '' : 's'} der laufenden Saison zur Bestätigung vorgemerkt und die Abonnenten per E-Mail angeschrieben (außer während der E-Mail-Pause). Eine Woche vorher erscheint ein Hinweis im Arbeitsvorrat.
+          </MessageStrip>
+        )}
         {frage === 'abschliessen' && (
           <MessageStrip design="Information" hideCloseButton>
             {offeneUebernahme} Abo{offeneUebernahme === 1 ? '' : 's'} des Vorjahres als übernommen abschließen? Die gebuchten Abos laufen unverändert weiter – es wird nichts gebucht oder storniert und keine E-Mail versendet. Rückgängig über „Abschluss zurücknehmen“.{' '}
@@ -182,7 +202,7 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
         )}
         {frage && frage !== 'abschliessen' && (
           <MessageStrip design="Critical" hideCloseButton>
-            {frage === 'eroeffnen' ? 'Sollen die bisherigen Abonnenten per E-Mail gebeten werden, ihr Abo zu bestätigen?' : 'Sollen die Betroffenen (Erinnerung, Angebote aus der Warteliste) per E-Mail informiert werden?'}{' '}
+            {frage === 'eroeffnen' || frage === 'starten' ? 'Sollen die bisherigen Abonnenten per E-Mail gebeten werden, ihr Abo zu bestätigen?' : 'Sollen die Betroffenen (Erinnerung, Angebote aus der Warteliste) per E-Mail informiert werden?'}{' '}
             <Button design="Emphasized" disabled={busy} onClick={() => ausfuehren(true)}>Ja, E-Mails senden</Button>{' '}
             <Button disabled={busy} onClick={() => ausfuehren(false)}>Ohne E-Mail ausführen</Button>{' '}
             <Button design="Transparent" onClick={() => setFrage(null)}>Abbrechen</Button>
@@ -191,7 +211,8 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
         <Text className="portal-muted portal-small">
           {neu ? 'Beim Eröffnen werden die Hallenabos des Vorjahres zur Bestätigung vorgemerkt – es wird nichts gebucht. Training wird nicht abgefragt; es wird über die festen Belegungen der Platzverwaltung geblockt. Ist der Nachrück-Termin schon vorbei (laufende Saison), entfällt die Vormerkung; freie Stunden können dann sofort beworben werden. '
             : ''}
-          E-Mail-Pause: Bis einschließlich dieses Datums ruht der automatische Lauf (keine Erinnerung, kein Verfall, keine Angebote, keine E-Mails). „Ablehnen“ nimmt einen Eintrag aus dem Verfahren – die Stunde wird frei bzw. die Warteliste rückt auf; gebucht oder storniert wird dabei nichts.
+          Die Folgesaison legt das Portal selbst an (ein Jahr nach der laufenden, gleiche Fristen); „Bestätigung startet am“ ist standardmäßig acht Wochen vor der Bestätigungsfrist.
+          E-Mail-Pause: Bis einschließlich dieses Datums ruht der automatische Lauf (kein Start, keine Erinnerung, kein Verfall, keine Angebote, keine E-Mails). „Ablehnen“ nimmt einen Eintrag aus dem Verfahren – die Stunde wird frei bzw. die Warteliste rückt auf; gebucht oder storniert wird dabei nichts.
         </Text>
       </div>
       {s && (
@@ -242,12 +263,14 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
       {liste && (
         <Dialog open headerText={`Warteliste: ${liste.text} · ${liste.platz}`} onClose={() => setListe(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste endContent={<Button onClick={() => setListe(null)}>Schließen</Button>} />}>
-          <Text style={{ display: 'block', marginBottom: '0.5rem' }}>Abo von {liste.name} ({STATUS[liste.status] ?? liste.status}). Reihenfolge: Mitglieder zuerst, sonst nach Eingang.</Text>
-          <Tabelle kopf={['Position', 'Interessent', '', 'Gewünschte Zeit', 'Beworben am']}>
-            {wartelisteZu(liste).map((x) => <tr key={x.id}><td>{x.position ?? '–'}</td><td>{x.name}</td><td>{x.mitglied ? 'Mitglied' : 'kein Mitglied'}</td><td>{x.text}</td><td>{dat(x.angelegt)}</td></tr>)}
+          <Text style={{ display: 'block', marginBottom: '0.5rem' }}>Abo von {liste.name} ({STATUS[liste.status] ?? liste.status}). Reihenfolge: {REIHENFOLGE}.</Text>
+          <Tabelle kopf={['Position', 'Interessent', '', `Hallenumsatz ${v.umsatzJahre} J.`, 'Gewünschte Zeit', 'Beworben am']}>
+            {wartelisteZu(liste).map((x) => <tr key={x.id}><td>{x.position ?? '–'}</td><td>{x.name}</td><td>{x.mitglied ? 'Mitglied' : 'kein Mitglied'}</td><td>{eur(x.umsatz)}</td><td>{x.text}</td><td>{dat(x.angelegt)}</td></tr>)}
           </Tabelle>
         </Dialog>
       )}
+      {reservieren && s && <ReservierenDialog saison={v.saisonen.find((x) => x.id === s.id) ?? { ...s, art: 'LAUFEND', gestartet: !!s.gestartet_am, uebernahme_abgeschlossen: s.uebernahme_abgeschlossen ?? null }}
+                                             plaetze={v.plaetze} onClose={() => setReservieren(false)} onFertig={() => { setReservieren(false); onSaison(s.id); }} />}
     </Section>
   );
 }

@@ -296,3 +296,17 @@
 .portal-pb__rgbetrag { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
 .portal-pb__rgpos .portal-pb__rgbetrag { font-weight: 400; }
 .portal-pb__rgpos--storno .portal-pb__rgtext { text-decoration: line-through; color: var(--sapContent_LabelColor); }
+/* Abo-Raster für Mitglied und Saisonplan (20.12.2026) */
+.portal-abo__feld { position: relative; }
+.portal-abo__anzahl { position: absolute; top: 0.2rem; right: 0.25rem; min-width: 1.1rem; padding: 0 0.3rem; border-radius: 0.6rem; background: var(--sapButton_Emphasized_Background, #0064d9); color: var(--sapButton_Emphasized_TextColor, #fff); font-size: 0.7rem; text-align: center; line-height: 1.1rem; }
+.portal-abo__f--verein { background: #f3e9ff; border-color: #9b6fd6; }
+.portal-abo__f--bisher { background: var(--sapSuccessBackground, #f1fdf6); border-color: var(--sapSuccessBorderColor, #36a41d); border-style: dashed; }
+.portal-abo__kpis { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 0.75rem 0; }
+.portal-abo__kpi { background: var(--sapNeutralBackground, #f4f4f4); border-radius: 0.375rem; padding: 0.35rem 0.75rem; font-size: 0.8rem; color: var(--sapContent_LabelColor); }
+.portal-abo__kpi b { display: block; font-size: 1.1rem; color: var(--sapTextColor); }
+.portal-abo__kopfzeile { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 0.5rem 0.75rem 0; }
+.portal-abo__wahl { display: flex; flex-direction: column; gap: 0.4rem; }
+.portal-abo__wahl label { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.5rem 0.6rem; border: 1px solid var(--sapList_BorderColor); border-radius: 0.375rem; cursor: pointer; }
+.portal-abo__wahl label.an { border-color: var(--sapContent_FocusColor, #0064d9); background: var(--sapInformationBackground, #f5faff); }
+.portal-abo__liste { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.portal-abo__liste td, .portal-abo__liste th { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--sapList_BorderColor); text-align: left; }
