@@ -267,7 +267,7 @@ flowchart LR
 | inventar | 10 |
 | jt | 31 |
 | jubilaeen | 15 |
-| kalender | 47 |
+| kalender | 49 |
 | kassenpruefung | 21 |
 | konten | 5 |
 | lsvs | 9 |
