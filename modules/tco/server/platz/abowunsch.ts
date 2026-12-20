@@ -570,8 +570,9 @@ export async function aboLauf(db: Db, heute = jetzt().datum, o: { mail?: boolean
 /** Übersicht für den Kassenwart (Bestätigungen und Warteliste einer Saison) */
 export async function verwaltungLesen(db: Db, saisonId?: number | null) {
   const { saisonen, s } = await saisonWahl(db, saisonId);
-  if (!s) return { saison: null, saisonen, wuensche: [], umsatzJahre: UMSATZ_JAHRE, vorjahrAbos: 0 };
+  if (!s) return { saison: null, saisonen, wuensche: [], umsatzJahre: UMSATZ_JAHRE, vorjahrAbos: 0, plaetze: [] };
   const plaetze = await plaetzeLesen(db);
+  const hallen = plaetze.filter((p) => p.art === 'HALLE' && p.aktiv).map((p) => ({ id: p.id, name: p.name }));
   const alle = await wuensche(db, s.id);
   const preise = await preiseLesen(db);
   const einzel = await einzelLesen(db, s);
@@ -580,7 +581,7 @@ export async function verwaltungLesen(db: Db, saisonId?: number | null) {
   const [vj] = !s.gestartet_am ? await db`select count(distinct b.bid)::int as n from tco.bookings b join tco.plaetze p on upper(trim(p.name)) = upper(trim(b.platz)) and p.art = 'HALLE'
                                             where b.status = '3' and b.datum between ${minusJahr(s.von)}::date and ${minusJahr(s.bis)}::date and upper(coalesce(b.kunde, '')) not like '%TRAINING%'` : [];
   return {
-    saison: s, saisonen, umsatzJahre: UMSATZ_JAHRE, vorjahrAbos: (vj?.n as number | undefined) ?? 0,
+    saison: s, saisonen, umsatzJahre: UMSATZ_JAHRE, vorjahrAbos: (vj?.n as number | undefined) ?? 0, plaetze: hallen,
     wuensche: alle.map((w) => {
       const warten = alle.filter((x) => x.status === 'WARTET' && trifft(x, w));
       return { id: w.id, art: w.art, name: w.name, mitglied: w.mitglied, umsatz: w.umsatz, platz: plaetze.find((p) => p.id === w.platz_id)?.name ?? '', wochentag: w.wochentag, von: hhmm(w.von), bis: hhmm(w.bis),

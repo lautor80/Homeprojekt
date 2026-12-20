@@ -4,9 +4,9 @@ teil: 4
 reihenfolge: 150
 apps: /tco/platzverwaltung
 fuer: Hallenwart, Sportwart, Kassenwart
-stand: 2026-12-15
+stand: 2026-12-20
 ---
-In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Belegung, Serien und Abos, feste Belegungen wie Training und Sperrzeiten, die Plätze selbst mit ihren Buchungsregeln, die Abo-Saison und Aushänge. Mit **Serie buchen** buchst du viele Termine auf einmal – vor allem für den Spielbetrieb im Sommer auf den Freiplätzen 1 bis 5, etwa für Medenspiele oder das Mannschaftstraining.
+In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Belegung, Serien und Abos, feste Belegungen wie Training und Sperrzeiten, die Plätze selbst mit ihren Buchungsregeln, die Abo-Saison mit dem Saisonplan der Halle und Aushänge. Mit **Serie buchen** buchst du viele Termine auf einmal – vor allem für den Spielbetrieb im Sommer auf den Freiplätzen 1 bis 5, etwa für Medenspiele oder das Mannschaftstraining.
 
 Du findest die App im Menü unter **Tennishalle**. Hallenwart und Sportwart arbeiten in derselben App. Die frühere eigene App **Serienbuchung** gibt es nicht mehr; ein gespeicherter Link darauf öffnet die Platzverwaltung mit dem Dialog **Serie buchen**.
 
@@ -14,15 +14,14 @@ Du findest die App im Menü unter **Tennishalle**. Hallenwart und Sportwart arbe
 
 ## Die Reiter der Platzverwaltung
 
-![Kopf der Platzverwaltung mit Serie buchen und den Reitern Plätze, Belegung, Training & Sperrzeiten, Abos, Abo-Saison und Aushang](bilder/platzverwaltung-reiter.png)
+![Kopf der Platzverwaltung mit Serie buchen und den Reitern Plätze, Belegung, Training & Sperrzeiten, Abos und Aushang](bilder/platzverwaltung-reiter.png)
 
 | Reiter | Wofür |
 | --- | --- |
 | **Plätze** | Öffnungszeiten, Raster, Dauer, Vorlauf, Stornofrist und Preis je Platz |
 | **Belegung** | Kalender aller Plätze mit Namen, 1 bis 7 Tage nebeneinander |
 | **Training & Sperrzeiten** | feste Belegungen wie Jugendtraining, Veranstaltungen und Sperrzeiten |
-| **Abos** | alle Abos mit Filter; **Abo anlegen** und **Verlängern** |
-| **Abo-Saison** | Bewerbungen um feste Termine der nächsten Saison |
+| **Abos** | drei Ansichten: **Saisonplan Halle** (Wochenraster mit Namen, Warteliste und Reservieren), **Abo-Liste** (alle gebuchten Abos, auch Freiplätze; **Abo anlegen**, **Verlängern**) und **Saison & Fristen** (Abo-Saison mit Bestätigungen und Warteliste als Tabelle) |
 | **Aushang** | Hinweise, die beim Öffnen von „Platz buchen“ erscheinen |
 
 ## Plätze
@@ -62,7 +61,77 @@ Feste Belegungen blockieren Buchungen: **Bezeichnung**, **Art** (Training, Schnu
 
 ## Abos
 
-![Reiter Abos (erfundene Namen)](bilder/platzverwaltung-abos.png)
+Der Reiter **Abos** bündelt alles zu festen Wochenterminen. Oben wählst du die Ansicht; das Portal merkt sich deine letzte Wahl. Frühere Links auf den Reiter **Abo-Saison** öffnen **Abos → Saison & Fristen**.
+
+| Ansicht | Wofür |
+| --- | --- |
+| **Saisonplan Halle** | die Woche der Halle als Raster: wer welche Stunde hat, was offen ist, wer wartet – mit allen Aktionen per Klick auf die Stunde |
+| **Abo-Liste** | alle gebuchten Abos (Halle und Freiplätze) als Tabelle mit Filter, Terminen und Ende |
+| **Saison & Fristen** | Fristen der Abo-Saison, Bestätigungen des Vorjahres und Warteliste als Tabelle |
+
+### Laufende Saison und Folgesaison
+
+Es gibt immer höchstens zwei Abo-Saisons: die **laufende** (sie hat begonnen) und die **Folgesaison**. Läuft eine Saison, legt das Portal die Folgesaison selbst an: ein Jahr später, mit denselben Fristen. Ab dann können sich Mitglieder **jederzeit** bewerben – auf den Rest der laufenden Saison oder auf die Folgesaison, weiter in die Zukunft nicht. Mit dem Umschalter über dem Raster bzw. der Tabelle wechselst du zwischen beiden.
+
+- **Laufende Saison (Rest):** freie Stunden werden der Warteliste sofort angeboten. Berechnet werden die verbleibenden Termine bis Saisonende zum Einzelpreis der Stunde – ein **fester Betrag in einer Rechnung, keine Einzelabrechnung**; einzelne Termine lassen sich danach nicht stornieren.
+- **Folgesaison:** zuerst werden nur Bewerbungen gesammelt. Am Tag **Bestätigung startet am** (Standard: acht Wochen vor der Bestätigungsfrist) startet die **Bestätigungsphase automatisch**: Die Abos der laufenden Saison werden zur Bestätigung vorgemerkt und die Abonnenten per E-Mail angeschrieben. Eine Woche vorher erscheint ein Hinweis im Arbeitsvorrat. Die Fristen bleiben fest: bis **Bestätigen bis** bestätigen, ab **Nachrücken ab** bekommt die Warteliste freie Stunden angeboten (ganze Saison zum Abo-Preis).
+
+**Reihenfolge der Warteliste:** Mitglieder vor Nichtmitgliedern, dann der höhere **Hallenumsatz** der letzten drei Jahre (abgerechnete Hallenbuchungen laut Rechnungen, ausgefallene Forderungen zählen nicht), dann der frühere Eingang der Bewerbung. Mitglieder sehen ihre Position deshalb als „vorläufig“. Der Verein darf eingreifen und die Reihenfolge überspringen – dann mit Grund, der im Verlauf steht.
+
+```ablauf
+Portal: Folgesaison anlegen
+Mitglied: jederzeit bewerben
+Portal: Bestätigungsphase starten
+Mitglied: Abo bestätigen oder Teil behalten
+Kassenwart: anbieten, reservieren, freigeben
+Mitglied: Abo in Meine Buchungen
+```
+
+### Saisonplan Halle
+
+![Abos → Saisonplan Halle: Wochenraster der Folgesaison mit Abonnenten, offenen Bestätigungen, Vormerkungen des Vereins und Warteliste je Stunde (Testdaten)](bilder/platzverwaltung-saisonplan.png)
+
+Je Stunde siehst du den Namen und den Stand; die Zahl oben rechts ist die Länge der Warteliste. Die Farben:
+
+| Farbe | Bedeutung |
+| --- | --- |
+| grün | Abo bzw. bestätigt oder angenommen (wartet auf **Freigeben**) |
+| grün gestrichelt | Abo der laufenden Saison – der Abonnent kann ab Start der Bestätigungsphase verlängern |
+| orange | Bestätigung oder Angebot offen |
+| lila | vom Verein vorgemerkt (z. B. Medenspiele) |
+| blau | frei, aber mit Bewerbern |
+| weiß | frei |
+| grau schraffiert | Training oder Sperrzeit aus **Training & Sperrzeiten** |
+
+Darüber zählen Kacheln die Stunden: vergeben, Bestätigung offen, bereit zur Freigabe, Angebote offen, vom Verein vorgemerkt und frei mit der Zahl der Bewerbungen. **Für Mitglied reservieren** im Kopf öffnet den Reservierungsdialog ohne vorher eine Stunde zu wählen.
+
+### Eine Stunde im Saisonplan
+
+![Klick auf eine Stunde: Stand, Warteliste mit Hallenumsatz und die Aktionen Anbieten, Für Mitglied reservieren und Abo sofort anlegen (Testdaten)](bilder/platzverwaltung-saisonplan-stunde.png)
+
+Der Dialog zeigt alles zu dieser Stunde an einer Stelle:
+
+- **Stand:** wer die Stunde hat und in welchem Stand, bei Reservierungen des Vereins mit Name und Grund. **Freigeben – Abo anlegen** bei bestätigten bzw. angenommenen Einträgen, **Ablehnen** bzw. **Vormerkung aufheben**.
+- **Warteliste:** Position, Bewerber, Mitglied, **Hallenumsatz 3 J.**, beworben am und Wunschzeit; je Zeile **Anbieten** (nur bei freier Stunde) und **Ablehnen**.
+- **Aktionen** bei freier Stunde: **Ersten der Warteliste anbieten**, **Für Mitglied reservieren …** und **Abo sofort anlegen (Serie buchen)** – Letzteres bucht direkt, ohne Abo-Saison und ohne Warteliste.
+
+### Für Mitglied reservieren
+
+![Dialog „Für Mitglied reservieren“: Zeit, Art der Reservierung, Mitglied, Grund und E-Mail (Testdaten)](bilder/platzverwaltung-reservieren.png)
+
+Kassenwart und Hallenwart können künftige Hallenstunden für ein Mitglied reservieren. Die Reservierung bleibt im Ablauf der Abo-Saison, damit Warteliste, Fristen und Rechnung stimmen:
+
+| Art | Was passiert |
+| --- | --- |
+| **Angebot – das Mitglied nimmt selbst an** | Das Mitglied bekommt eine E-Mail und nimmt innerhalb der Annahmefrist an; danach **Freigeben**. Ohne Annahme wird die Stunde wieder frei. |
+| **Fest zusagen** | Gilt als angenommen (z. B. Telefonzusage, Mitglied ohne Portal); das Abo entsteht mit **Freigeben**. |
+| **Nur vormerken (vereinsintern)** | Ohne Person und ohne Rechnung, z. B. „Medenspiele Herren 40“ – die Stunde ist für Bewerbungen gesperrt. |
+
+Warten andere auf die Stunde, überspringst du die Warteliste – dann ist ein **Grund** Pflicht. Eine vergebene Stunde lässt sich nicht reservieren: erst dort **Ablehnen**. Hat jemand die Stunde im Abo der laufenden Saison, darf er sie zuerst verlängern.
+
+### Abo-Liste
+
+![Abos → Abo-Liste: alle gebuchten Abos mit Filter (erfundene Namen)](bilder/platzverwaltung-abos.png)
 
 | Spalte | Inhalt |
 | --- | --- |
@@ -75,25 +144,20 @@ Feste Belegungen blockieren Buchungen: **Bezeichnung**, **Art** (Training, Schnu
 
 Filter: Suche (Mitglied, Abo-Nr., Notiz), **Status**, **Herkunft**, **Platz**, **Abrechnung**; **Filter zurücksetzen**. Beim Beenden ist ein Kommentar Pflicht, wenn Termine schon abgerechnet sind.
 
-## Abo-Saison: feste Termine vergeben
+### Saison & Fristen
 
-Mitglieder bewerben sich in **Platz buchen → Abo-Bewerbung** um eine Stunde. Bewerbungen buchen nie selbst; erst deine Freigabe legt das Abo für die ganze Saison an.
+Mitglieder bewerben sich in **Platz buchen → Abo-Bewerbung** um eine Stunde. Bewerbungen buchen nie selbst; erst deine Freigabe legt das Abo an.
 
-![Reiter Abo-Saison: Fristen der Saison und die Abos des Vorjahres mit Stand der Bestätigung (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-abo-saison.png)
+![Abos → Saison & Fristen: Folgesaison mit „Bestätigung startet am“, Hinweis zum automatischen Start und die Warteliste mit Hallenumsatz (Testdaten)](bilder/platzverwaltung-abo-saison.png)
 
-- **Abo-Saison verwalten**: Saison mit Fristen anlegen und **Saison eröffnen**; später **Fristen speichern** und **Fällige Schritte jetzt ausführen** (mit oder ohne E-Mail).
+- **Umschalter** laufende Saison / Folgesaison (wenn es beide gibt).
+- **Fristen:** Beginn, Ende, **Bestätigen bis**, **Nachrücken ab**, Annahmefrist, **E-Mail-Pause bis** und – solange die Bestätigungsphase der Folgesaison nicht läuft – **Bestätigung startet am**; **Fristen speichern**. **Bestätigungsphase jetzt starten** startet sie sofort (mit oder ohne E-Mail).
+- **Neue Saison eröffnen**: nur nötig für die allererste Saison oder einen Sonderfall; sie ersetzt eine aktive Saison im selben Zeitraum und startet die Bestätigung sofort.
 - **Übernahme abschließen**: Sind die Abos der Saison schon gebucht, schließt du die Vorjahres-Abos ohne Bestätigung und ohne E-Mail ab; **Abschluss zurücknehmen** macht das rückgängig.
-- **Abos des Vorjahres** und **Warteliste**: je Stunde die Bewerbungen, filterbar; das Gruppensymbol zeigt die Warteliste zu einer Stunde.
+- **Abos des Vorjahres** und **Warteliste**: je Stunde die Bewerbungen, filterbar; die Warteliste mit **Hallenumsatz 3 J.**; das Gruppensymbol zeigt die Warteliste zu einer Stunde. **Für Mitglied reservieren** im Kopf.
 - Bei bestätigten bzw. angenommenen Bewerbungen legt die Freigabe das Abo an.
-- Solange die Saison noch nicht begonnen hat, hält eine offene Bestätigung die Stunde für den bisherigen Abonnenten frei. Ab Saisonbeginn sperrt sie nichts mehr, denn die Abos sind dann gebucht. Bewerbungen und Angebote aus der Warteliste halten ihre Stunde weiter frei.
+- Solange die Saison noch nicht begonnen hat, hält eine offene Bestätigung die Stunde für den bisherigen Abonnenten frei. Ab Saisonbeginn sperrt sie nichts mehr, denn die Abos sind dann gebucht. Bewerbungen, Angebote und Vormerkungen des Vereins halten ihre Stunde weiter frei.
 - Saisons über den Jahreswechsel (z. B. 2027/28) werden vollständig vorgemerkt und freigegeben. Das **Gültig bis** eines Platzes gilt nur für Buchungen von Mitgliedern, nicht für Abos, Serien und Einträge der Platzverwaltung.
-
-```ablauf
-Mitglied: Abo-Bewerbung abgeben
-Kassenwart: Bewerbungen sichten
-Kassenwart: Abo freigeben
-Mitglied: Abo in Meine Buchungen
-```
 
 ## Aushang
 
@@ -164,13 +228,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Abo anlegen
 
-- **So geht es:** Reiter **Abos** → **Abo anlegen** (oder **Serie buchen** im Kopf), weiter wie unter **Serie buchen**.
+- **So geht es:** Reiter **Abos → Abo-Liste** → **Abo anlegen** (oder **Serie buchen** im Kopf, oder im Saisonplan bei einer freien Stunde **Abo sofort anlegen (Serie buchen)** – dann sind Platz, Uhrzeit und Saisonbeginn vorbelegt), weiter wie unter **Serie buchen**.
 - **Wer darf:** Recht *Serie buchen*.
 - **Danach:** siehe Serie buchen.
 
 ### Abo verlängern
 
-- **So geht es:** Reiter **Abos**, beim Abo **Verlängern**. Der Dialog **Serie buchen** ist vorbelegt mit Platz, Uhrzeit, Buchendem und Notiz; der erste Termin liegt eine Woche nach dem letzten. **Letzter Termin spätestens** anpassen, **Verfügbarkeit prüfen**, buchen.
+- **So geht es:** Reiter **Abos → Abo-Liste**, beim Abo **Verlängern**. Der Dialog **Serie buchen** ist vorbelegt mit Platz, Uhrzeit, Buchendem und Notiz; der erste Termin liegt eine Woche nach dem letzten. **Letzter Termin spätestens** anpassen, **Verfügbarkeit prüfen**, buchen.
 - **Wer darf:** Recht *Serie buchen*.
 - **Danach:** Es entsteht eine neue Abo-Serie im Anschluss an die alte; die alte bleibt unverändert.
 
@@ -186,11 +250,23 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** *Platzverwaltung*.
 - **Danach:** Betroffene Buchungen werden abgesagt und nicht berechnet, die Buchenden benachrichtigt.
 
+### Saison wechseln (laufende Saison / Folgesaison)
+
+- **So geht es:** Reiter **Abos → Saisonplan Halle** oder **Saison & Fristen**, Umschalter **Laufende Saison … (Rest)** bzw. **Folgesaison …**.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** nur Anzeige. Ohne Wahl zeigt das Portal die laufende Saison, während der Bestätigungsphase die Folgesaison.
+
 ### Abo-Saison eröffnen und Fristen ändern
 
-- **So geht es:** Reiter **Abo-Saison** → **Neue Saison eröffnen**: Name, Zeitraum, **Bestätigen bis**, **Nachrücken ab**, Annahmefrist in Tagen und ggf. eine E-Mail-Pause. **Saison eröffnen** fragt, ob die bisherigen Abonnenten per E-Mail informiert werden (**Ja, E-Mails senden** oder **Ohne E-Mail ausführen**). Später ändert **Fristen speichern** die Daten.
+- **So geht es:** Die Folgesaison legt das Portal selbst an. **Fristen speichern** in **Abos → Saison & Fristen** ändert Zeitraum, **Bestätigen bis**, **Nachrücken ab**, Annahmefrist, E-Mail-Pause und **Bestätigung startet am**. Nur für die allererste Saison oder einen Sonderfall: **Neue Saison eröffnen** mit Name, Zeitraum, Fristen und dem Zeitraum der Abos des Vorjahres; **Saison eröffnen** fragt, ob die bisherigen Abonnenten per E-Mail informiert werden (**Ja, E-Mails senden** oder **Ohne E-Mail ausführen**).
 - **Wer darf:** *Platzverwaltung* (Kassenwart).
-- **Danach:** Die Abos des Vorjahres stehen als **Bestätigung offen** bei den Abonnenten, der Reiter **Abo-Bewerbung** erscheint in Platz buchen. Ein täglicher Lauf erinnert nach der Bestätigungsfrist, lässt am Nachrück-Termin Unbestätigtes verfallen und bietet freie Stunden der Warteliste an.
+- **Danach:** Die Abos des Vorjahres stehen als **Bestätigung offen** bei den Abonnenten. Ein stündlicher Lauf legt die nächste Folgesaison an, startet die Bestätigungsphase am eingestellten Tag, erinnert nach der Bestätigungsfrist, lässt am Nachrück-Termin Unbestätigtes verfallen und bietet freie Stunden der Warteliste an. Eine neu eröffnete Saison ersetzt nur eine aktive Saison im selben Zeitraum; die laufende Saison bleibt daneben bestehen.
+
+### Bestätigungsphase jetzt starten
+
+- **So geht es:** **Abos → Saison & Fristen**, Folgesaison wählen, **Bestätigungsphase jetzt starten**, dann **Ja, E-Mails senden** oder **Ohne E-Mail ausführen**. Ohne Klick startet sie automatisch am Tag **Bestätigung startet am** (leer = nur von Hand); die **E-Mail-Pause** schiebt den automatischen Start.
+- **Wer darf:** *Platzverwaltung* (Kassenwart).
+- **Danach:** Die Abos der laufenden Saison stehen in der Folgesaison als **Bestätigung offen**, die Abonnenten bekommen eine E-Mail. Bereits gesammelte Bewerbungen bleiben auf der Warteliste.
 
 ### Fällige Schritte jetzt ausführen
 
@@ -200,27 +276,39 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Abo freigeben
 
-- **So geht es:** In **Abos des Vorjahres** bzw. **Warteliste** bei einem Eintrag im Stand **bestätigt** oder **angenommen** **Freigeben**.
+- **So geht es:** Im Saisonplan auf die grüne Stunde klicken und **Freigeben – Abo anlegen**, oder in **Saison & Fristen** (**Abos des Vorjahres** bzw. **Warteliste**) bei einem Eintrag im Stand **bestätigt** oder **angenommen** **Freigeben**. Auch im Arbeitsvorrat.
 - **Wer darf:** *Platzverwaltung* (Kassenwart).
-- **Danach:** Das Abo wird für die ganze Saison angelegt (bei laufender Saison zum festen Betrag für den Rest, einmalig abgerechnet). Liegen auf der Zeit noch Einzelbuchungen, beginnt das Abo in der Woche danach; die Meldung sagt das. Der Abonnent sieht das Abo unter **Meine Buchungen → Abos**.
+- **Danach:** Das Abo wird für die ganze Saison angelegt (bei laufender Saison zum festen Betrag für die verbleibenden Termine, einmalig in einer Rechnung – keine Einzelabrechnung). Liegen auf der Zeit noch Einzelbuchungen, beginnt das Abo in der Woche danach; die Meldung sagt das. Der Abonnent sieht das Abo unter **Meine Buchungen → Abos**.
 
 ### Übernahme abschließen bzw. zurücknehmen
 
-- **So geht es:** Reiter **Abo-Saison** → **Übernahme abschließen** (erscheint, solange Vorjahres-Abos im Stand **Bestätigung offen** oder **bestätigt** stehen), dann **Abschließen**. Rückgängig über **Abschluss zurücknehmen** im grünen Hinweis.
+- **So geht es:** **Abos → Saison & Fristen** → **Übernahme abschließen** (erscheint, solange Vorjahres-Abos im Stand **Bestätigung offen** oder **bestätigt** stehen), dann **Abschließen**. Rückgängig über **Abschluss zurücknehmen** im grünen Hinweis.
 - **Wer darf:** *Platzverwaltung* (Kassenwart).
-- **Danach:** Alle offenen und bestätigten Vorjahres-Abos stehen auf **übernommen – Abo läuft weiter**. Die gebuchten Abos der Saison bleiben unverändert: Es wird nichts gebucht, nichts storniert und keine E-Mail versendet. Die Hinweise „nicht per E-Mail erreichbar“ verschwinden aus dem Arbeitsvorrat, und der tägliche Lauf lässt nichts mehr verfallen. Findet das Portal zu einem Eintrag kein laufendes Abo in der Saison, nennt die Meldung den Namen und die Spalte **Hinweis** zeigt es an. Lege das Abo dann im Reiter **Abos** an. **Abschluss zurücknehmen** setzt die Einträge auf ihren vorherigen Stand zurück, ebenfalls ohne E-Mail.
+- **Danach:** Alle offenen und bestätigten Vorjahres-Abos stehen auf **übernommen – Abo läuft weiter**. Die gebuchten Abos der Saison bleiben unverändert: Es wird nichts gebucht, nichts storniert und keine E-Mail versendet. Die Hinweise „nicht per E-Mail erreichbar“ verschwinden aus dem Arbeitsvorrat, und der tägliche Lauf lässt nichts mehr verfallen. Findet das Portal zu einem Eintrag kein laufendes Abo in der Saison, nennt die Meldung den Namen und die Spalte **Hinweis** zeigt es an. Lege das Abo dann in **Abos → Abo-Liste** an. **Abschluss zurücknehmen** setzt die Einträge auf ihren vorherigen Stand zurück, ebenfalls ohne E-Mail.
 
-### Bewerbung ablehnen bzw. Abo nicht verlängern
+### Bewerbung ablehnen, Abo nicht verlängern, Vormerkung aufheben
 
-- **So geht es:** Beim Eintrag **Ablehnen**.
+- **So geht es:** Beim Eintrag **Ablehnen** (Saisonplan: Stunde anklicken; Saison & Fristen: in der Zeile), bei einer Vormerkung des Vereins **Vormerkung aufheben**.
 - **Wer darf:** *Platzverwaltung*.
-- **Danach:** Eine Bewerbung verlässt die Warteliste, die Nächsten rücken auf. Ein Vorjahres-Abo wird für diese Saison nicht verlängert, die Stunde geht an die Warteliste. Gebucht oder storniert wird dabei nichts.
+- **Danach:** Eine Bewerbung verlässt die Warteliste, die Nächsten rücken auf. Ein Vorjahres-Abo wird für diese Saison nicht verlängert, die Stunde geht an die Warteliste. Eine Vormerkung gibt die Stunde wieder frei. Gebucht oder storniert wird dabei nichts.
 
 ### Warteliste ansehen
 
-- **So geht es:** In der Spalte **Warteliste** das Gruppen-Symbol (**Warteliste zu dieser Stunde anzeigen**). **Filter und Sortierung zurücksetzen** hebt Filter auf.
+- **So geht es:** Im Saisonplan auf die Stunde klicken (Warteliste mit Position, Mitglied, **Hallenumsatz 3 J.**, beworben am), oder in **Saison & Fristen** in der Spalte **Warteliste** das Gruppen-Symbol (**Warteliste zu dieser Stunde anzeigen**). **Filter und Sortierung zurücksetzen** hebt Filter auf.
 - **Wer darf:** *Platzverwaltung*.
-- **Danach:** nur Anzeige: wer in welcher Reihenfolge wartet, Mitglied oder nicht.
+- **Danach:** nur Anzeige: wer in welcher Reihenfolge wartet – Mitglied vor Nichtmitglied, dann Hallenumsatz der letzten drei Jahre, dann Eingang.
+
+### Aus der Warteliste anbieten (auch Reihenfolge überspringen)
+
+- **So geht es:** Im Saisonplan eine freie Stunde anklicken, **Ersten der Warteliste anbieten** oder in der Warteliste bei einem Bewerber **Anbieten**. Im Dialog **Anbieten** einen Grund eintragen – Pflicht, wenn jemand vor dem Bewerber steht – und **Per E-Mail informieren** wählen.
+- **Wer darf:** *Platzverwaltung* (Kassenwart, Hallenwart).
+- **Danach:** Stand **Angebot offen**; der Bewerber nimmt innerhalb der Annahmefrist in **Platz buchen → Abo-Bewerbung** an, danach **Freigeben**. Wer angeboten hat und der Grund stehen beim Eintrag und im Verlauf.
+
+### Für Mitglied reservieren
+
+- **So geht es:** **Für Mitglied reservieren** im Kopf des Saisonplans bzw. von **Saison & Fristen**, oder bei einer freien Stunde **Für Mitglied reservieren …**. Zeit wählen, **Art der Reservierung** (**Angebot**, **Fest zusagen**, **Nur vormerken (vereinsintern)**), Mitglied suchen bzw. Bezeichnung, **Grund** (Pflicht, wenn die Warteliste übersprungen wird), **Mitglied per E-Mail informieren**; **Reservieren und anbieten**, **Fest zusagen** bzw. **Vormerken**.
+- **Wer darf:** *Platzverwaltung* (Kassenwart, Hallenwart).
+- **Danach:** Angebot: Stand **Angebot offen**, das Mitglied nimmt an, dann **Freigeben**. Fest zusagen: Stand **angenommen**, das Abo entsteht mit **Freigeben** (Arbeitsvorrat). Vormerken: lila im Saisonplan, für Bewerbungen und Einzelbuchungen gesperrt, ohne Rechnung. Hat das Mitglied sich schon auf die Zeit beworben, wird diese Bewerbung übernommen.
 
 ### Aushang anlegen, ändern, löschen
 
@@ -257,5 +345,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Problem | Lösung |
 | --- | --- |
 | Ein Platz ist nicht buchbar. | Prüfe Gültigkeit, Öffnung und Vorlauf im Reiter **Plätze** und ob eine feste Belegung die Zeit blockiert. |
-| Ein Mitglied findet seine Abo-Bewerbung nicht. | Die Abo-Saison ist nicht eröffnet oder die Bewerbungsfrist abgelaufen. |
+| Ein Mitglied findet seine Abo-Bewerbung nicht. | Es ist noch keine Abo-Saison eröffnet. Sonst: Umschalter laufende Saison / Folgesaison prüfen. |
+| Die Folgesaison fehlt. | Sie entsteht, sobald eine Saison läuft – beim Öffnen von **Abos** oder mit dem nächsten stündlichen Lauf. |
+| **Reservieren** meldet „bereits vergeben“. | Die Stunde hat einen Inhaber. Im Saisonplan die Stunde öffnen und zuerst **Ablehnen** bzw. **Vormerkung aufheben**. |
+| Die Bestätigungsphase ist nicht gestartet. | **Bestätigung startet am** leer oder E-Mail-Pause aktiv – Datum setzen oder **Bestätigungsphase jetzt starten**. |
 | **Serie buchen** bucht weniger Plätze. | Einige Termine sind belegt. Die Übersicht zeigt, welche. |

@@ -26,6 +26,7 @@ import { DialogFuss, FussLeiste } from '@core/components/DialogFuss';
 import { LEERER_STAND, standLesen, useTabellenAnsicht, type TabellenStand } from '@core/components/TabellenAnsicht';
 import { LEERER_ABO_FILTER, aboFilterAktiv, aboFilterLesen, aboPlaetze, aboTitel, abosFiltern, type AboFilter } from './aboFilter';
 import { AboSaisonVerwaltung } from './AboSaisonVerwaltung';
+import { AboSaisonplan } from './AboSaisonplan';
 import { AushangVerwaltung } from './AushangVerwaltung';
 import { AboTermineDialog } from './AboTermine';
 import { SerienbuchungDialog, type SerienVorgabe } from './Serienbuchung';
@@ -65,7 +66,9 @@ const std = (m: number) => (m % 60 ? `${m} Min.` : `${m / 60} Std.`);
 
 export function Platzverwaltung() {
   // Absprung aus dem Arbeitsvorrat: ?tab=belegung&datum=JJJJ-MM-TT
-  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'plaetze');
+  // „Abo-Saison“ ist seit 20.12.2026 eine Ansicht im Reiter „Abos“ – alte Adressen (?tab=abosaison) führen dorthin
+  const reiter = (t: string | null) => (t === 'abosaison' ? 'abos' : t);
+  const [tab, setTab] = useState(() => reiter(new URLSearchParams(window.location.search).get('tab')) || 'plaetze');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const can = useCan();
@@ -77,7 +80,7 @@ export function Platzverwaltung() {
   const onSerie = darfSerie ? (v: SerienVorgabe) => setSerie(v) : undefined;
   // Sprung innerhalb der Seite (z. B. Termin-Details → „Zur Abo-Saison“, ?tab=abosaison): Reiter aus der neuen Adresse übernehmen
   const ort = useLocation();
-  useEffect(() => { const t = new URLSearchParams(ort.search).get('tab'); if (t) setTab(t); }, [ort.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = reiter(new URLSearchParams(ort.search).get('tab')); if (t) setTab(t); }, [ort.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function aktion(fn: () => Promise<{ text?: string } | unknown>, nachher?: () => unknown) {
     setBusy(true); setError(null);
@@ -93,7 +96,7 @@ export function Platzverwaltung() {
   // Zugänge und Zuordnung stehen in der App „Zugänge“ (#232, N3) – alte Adressen und gespeicherte Ansichten führen dorthin
   if (tab === 'benutzer' || tab === 'zugaenge') return <Navigate to={`/tco/zugaenge?tab=${tab === 'benutzer' ? 'zuordnung' : 'registrierungen&art=halle'}`} replace />;
   return (
-    <AppPage varianten={{ repid: 'tco.platzverwaltung', ansicht: { tab }, onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); } }} title="Platzverwaltung" subtitle="Freiplätze und Halle: Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln, Abo-Saison, Aushang"
+    <AppPage varianten={{ repid: 'tco.platzverwaltung', ansicht: { tab }, onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); } }} title="Platzverwaltung" subtitle="Freiplätze und Halle: Belegung, Serienbuchung, Abos mit Saisonplan und Abo-Saison, Plätze und Buchungsregeln, Aushang"
              actions={<>
                {darfSerie && <Button icon="repost" design="Emphasized" onClick={() => setSerie({})}
                                      tooltip="Mehrere Plätze und Termine auf einmal buchen – einmalig oder als Abo (z. B. Spielbetrieb im Sommer)">Serie buchen</Button>}
@@ -111,10 +114,7 @@ export function Platzverwaltung() {
           {tab === 'feste' && <FesteTab aktion={aktion} />}
         </Tab>
         <Tab data-key="abos" text="Abos" icon="repost" selected={tab === 'abos'}>
-          {tab === 'abos' && <Abos aktion={aktion} busy={busy} neu={neu} onSerie={onSerie} />}
-        </Tab>
-        <Tab data-key="abosaison" text="Abo-Saison" icon="appointment" selected={tab === 'abosaison'}>
-          {tab === 'abosaison' && <AboSaisonVerwaltung />}
+          {tab === 'abos' && <AbosReiter aktion={aktion} busy={busy} neu={neu} onSerie={onSerie} />}
         </Tab>
         {darfAushang && (
           <Tab data-key="aushang" text="Aushang" icon="message-popup" selected={tab === 'aushang'}>
@@ -129,6 +129,31 @@ export function Platzverwaltung() {
 }
 
 type Aktion = (fn: () => Promise<unknown>, nachher?: () => unknown) => Promise<boolean>;
+
+/**
+ * Reiter „Abos“ (20.12.2026): Saisonplan der Halle (Wochenraster mit Namen), Abo-Liste (alle gebuchten Abos, auch Freiplätze) und
+ * Saison & Fristen (Bestätigungen und Warteliste als Tabelle) – vorher die Reiter „Abos“ und „Abo-Saison“.
+ */
+type AboAnsicht = 'plan' | 'liste' | 'saison';
+function AbosReiter({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; neu: number; onSerie?: (v: SerienVorgabe) => void }) {
+  const ort = useLocation();
+  const ausUrl = () => { const a = new URLSearchParams(window.location.search).get('ansicht'); return a === 'plan' || a === 'liste' || a === 'saison' ? a : null; };
+  const [ansicht, setAnsicht] = useState<AboAnsicht>(() => ausUrl() ?? ((localStorage.getItem('tco.platz.abos.ansicht') as AboAnsicht | null) || 'plan'));
+  useEffect(() => { const a = ausUrl(); if (a) setAnsicht(a); }, [ort.key]);
+  useEffect(() => { try { localStorage.setItem('tco.platz.abos.ansicht', ansicht); } catch { /* egal */ } }, [ansicht]);
+  return (
+    <>
+      <SegmentedButton accessibleName="Ansicht" style={{ marginBottom: '0.75rem' }} onSelectionChange={(e) => setAnsicht((e.detail.selectedItems[0] as HTMLElement).dataset.k as AboAnsicht)}>
+        <SegmentedButtonItem data-k="plan" icon="calendar" selected={ansicht === 'plan'}>Saisonplan Halle</SegmentedButtonItem>
+        <SegmentedButtonItem data-k="liste" icon="list" selected={ansicht === 'liste'}>Abo-Liste</SegmentedButtonItem>
+        <SegmentedButtonItem data-k="saison" icon="appointment" selected={ansicht === 'saison'}>Saison &amp; Fristen</SegmentedButtonItem>
+      </SegmentedButton>
+      {ansicht === 'plan' && <AboSaisonplan onSerie={onSerie} />}
+      {ansicht === 'liste' && <Abos aktion={aktion} busy={busy} neu={neu} onSerie={onSerie} />}
+      {ansicht === 'saison' && <AboSaisonVerwaltung />}
+    </>
+  );
+}
 
 function FesteTab({ aktion }: { aktion: Aktion }) {
   const [plaetze, setPlaetze] = useState<{ id: number; name: string }[]>([]);
@@ -643,7 +668,7 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
             footer={<DialogFuss>
               {b.bid && <Button icon="edit" design="Emphasized" onClick={() => onAendern('AENDERN')}>Bearbeiten</Button>}
               {b.bid && <Button icon="copy" onClick={() => onAendern('KOPIEREN')}>Kopieren…</Button>}
-              {w && <Button icon="repost" design="Emphasized" onClick={() => navigate('/tco/platzverwaltung?tab=abosaison')}>Zur Abo-Saison</Button>}
+              {w && <Button icon="repost" design="Emphasized" onClick={() => navigate('/tco/platzverwaltung?tab=abos&ansicht=saison')}>Zur Abo-Saison</Button>}
               <Button onClick={onClose}>Schließen</Button>
             </DialogFuss>}>
       {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}

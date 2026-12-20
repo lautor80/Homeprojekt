@@ -1,0 +1,278 @@
+import { useEffect, useState } from 'react';
+import { BusyIndicator, Button, CheckBox, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import './platz.css';
+import { api } from '@core/api';
+import { Empty, Section } from '@core/components/Section';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { AuswahlBox } from '@core/components/AuswahlBox';
+import { toast } from '@core/toast';
+import { DIALOG_BREITE } from '@core/geraet';
+import { TCO, dat, eur } from '../util';
+import { AboRaster, SaisonUmschalter, WT_LANG, hm, type SaisonInfo, type ZellAnsicht } from './AboRaster';
+import { REIHENFOLGE, STATUS } from './AboBewerbung';
+import type { SerienVorgabe } from './Serienbuchung';
+
+/**
+ * Saisonplan (Platzverwaltung → Abos, 20.12.2026): das Wochenraster der Abo-Bewerbung für Kassenwart und Hallenwart – mit Namen,
+ * Stand und Warteliste je Stunde. Klick auf eine Stunde: Inhaber, Warteliste (Reihenfolge Mitglied → Hallenumsatz → Eingang) und alle
+ * Aktionen an einer Stelle: freigeben, ablehnen, anbieten (auch an einen Späteren, mit Grund), für ein Mitglied reservieren,
+ * vereinsintern vormerken, Abo sofort als Serie buchen.
+ */
+const PB = `${TCO}/platz`;
+
+interface Warte { id: number; name: string; mitglied: boolean; umsatz: number; angelegt: string; text: string; position: number }
+interface PlanWunsch { id: number; art: string; status: string; text: string; von: number; bis: number; mitglied: boolean; adrnr: string | null; grund: string | null; verein_von: string | null; angeboten_am: string | null; annehmen_bis: string | null }
+export interface PlanFeld {
+  platz_id: number; wochentag: number; von: number; bis: number; status: string; name: string | null; wunsch: PlanWunsch | null; abo_bid: string | null;
+  hinweis: string | null; warteliste: Warte[]; preis: number | null; einheiten: number; gesamt: number;
+}
+interface Plan { saison: (SaisonInfo & { start_am: string | null; gestartet_am: string | null }) | null; saisonen: SaisonInfo[]; unterjaehrig: boolean; plaetze: { id: number; name: string }[]; felder: PlanFeld[]; umsatzJahre: number }
+
+const FARBE: Record<string, { klasse: string; text: string }> = {
+  frei: { klasse: 'frei', text: 'frei' }, warte: { klasse: 'bewerbung', text: 'frei' }, offen: { klasse: 'offen', text: 'Bestätigung offen' },
+  bestaetigt: { klasse: 'mein', text: 'bestätigt – freigeben' }, angenommen: { klasse: 'mein', text: 'angenommen – freigeben' }, angebot: { klasse: 'offen', text: 'Angebot offen' },
+  abo: { klasse: 'mein', text: 'Abo' }, verein: { klasse: 'verein', text: 'vom Verein vorgemerkt' }, bisher: { klasse: 'bisher', text: 'Abo – Verlängerung offen' },
+  gesperrt: { klasse: 'gesperrt', text: '' },
+};
+
+export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => void }) {
+  const [p, setP] = useState<Plan | null>(null);
+  const [saisonId, setSaisonId] = useState<number | null>(null);
+  const [platz, setPlatz] = useState<number | null>(null);
+  const [wahl, setWahl] = useState<PlanFeld | null>(null);
+  const [reservieren, setReservieren] = useState<{ feld: PlanFeld | null } | null>(null);
+  const [anbieten, setAnbieten] = useState<{ w: Warte; grund: string; mail: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+
+  const laden = async (id = saisonId) => {
+    try {
+      const x = await api.get<Plan>(`${PB}/admin/aboplan${id ? `?saison=${id}` : ''}`);
+      setP(x); setSaisonId(x.saison?.id ?? null); setPlatz((v) => v ?? x.plaetze[0]?.id ?? null);
+      setWahl((w) => (w ? x.felder.find((f) => f.platz_id === w.platz_id && f.wochentag === w.wochentag && f.von === w.von) ?? null : null));
+    } catch (e) { setFehler((e as Error).message); }
+  };
+  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const tun = async (fn: () => Promise<{ text?: string }>, danach?: () => void) => {
+    setBusy(true); setFehler(null);
+    try { const x = await fn(); toast(x.text ?? 'Gespeichert.', 8000); danach?.(); await laden(); }
+    catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  };
+
+  if (!p) return fehler ? <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip> : <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />;
+  const s = p.saison;
+  if (!s) return <Section title="Saisonplan Halle" flush><Empty>Es ist keine Abo-Saison eröffnet – bitte unter „Saison &amp; Fristen“ die erste Saison eröffnen.</Empty></Section>;
+  const felder = p.felder.filter((f) => f.platz_id === platz);
+  const zaehl = (st: string[]) => p.felder.filter((f) => st.includes(f.status)).length;
+  const bewerbungen = new Set(p.felder.flatMap((f) => f.warteliste.map((w) => w.id))).size;
+  const ansicht = (f: PlanFeld): ZellAnsicht => {
+    const a = FARBE[f.status] ?? FARBE.frei;
+    if (f.status === 'gesperrt') return { klasse: a.klasse, titel: f.hinweis ?? 'Belegt', gesperrt: false };
+    const zeilen = [f.name ? a.text : f.warteliste.length ? `${f.warteliste.length} Bewerber` : ''];
+    return { klasse: a.klasse, titel: f.name ?? 'frei', zeilen: zeilen.filter(Boolean), anzahl: f.name ? f.warteliste.length : 0 };
+  };
+  const platzName = (id: number) => p.plaetze.find((x) => x.id === id)?.name ?? '';
+  const w = wahl?.wunsch ?? null;
+  const istFrei = !!wahl && ['frei', 'warte'].includes(wahl.status);
+
+  return (
+    <>
+      {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
+      <Section title="Saisonplan Halle" flush actions={<>
+        {p.plaetze.length > 1 && (
+          <Select style={{ width: '10rem' }} onChange={(e) => { setPlatz(Number((e.detail.selectedOption as HTMLElement).dataset.id)); setWahl(null); }}>
+            {p.plaetze.map((x) => <Option key={x.id} data-id={x.id} selected={x.id === platz}>{x.name}</Option>)}
+          </Select>
+        )}
+        <Button icon="add-employee" onClick={() => setReservieren({ feld: null })}>Für Mitglied reservieren</Button>
+      </>}>
+        <div className="portal-abo__kopfzeile">
+          <SaisonUmschalter saisonen={p.saisonen} id={s.id} onWahl={(id) => { setWahl(null); laden(id); }} />
+          <Text className="portal-muted">
+            Saison {s.name}: {dat(s.von)} bis {dat(s.bis)}
+            {s.art === 'FOLGE' && !s.gestartet ? ` · Bestätigungsphase startet ${s.start_am ? `am ${dat(s.start_am)}` : 'von Hand'}` : ` · bestätigen bis ${dat(s.bestaetigen_bis)}, nachrücken ab ${dat(s.nachruecken_ab)}`}
+          </Text>
+        </div>
+        <div className="portal-abo__kpis">
+          <div className="portal-abo__kpi"><b>{zaehl(['abo', 'bestaetigt', 'angenommen'])}</b>Stunden vergeben</div>
+          <div className="portal-abo__kpi"><b>{zaehl(['offen', 'bisher'])}</b>Bestätigung offen</div>
+          <div className="portal-abo__kpi"><b>{zaehl(['bestaetigt', 'angenommen'])}</b>bereit zur Freigabe</div>
+          <div className="portal-abo__kpi"><b>{zaehl(['angebot'])}</b>Angebote offen</div>
+          <div className="portal-abo__kpi"><b>{zaehl(['verein'])}</b>vom Verein vorgemerkt</div>
+          <div className="portal-abo__kpi"><b>{zaehl(['frei', 'warte'])}</b>Stunden frei · {bewerbungen} Bewerbung{bewerbungen === 1 ? '' : 'en'}</div>
+        </div>
+        <div className="portal-abo__legende">
+          <span><i className="portal-abo__f--mein" />Abo / bestätigt</span><span><i className="portal-abo__f--bisher" />Abo – Verlängerung offen</span>
+          <span><i className="portal-abo__f--offen" />Bestätigung/Angebot offen</span><span><i className="portal-abo__f--verein" />vom Verein vorgemerkt</span>
+          <span><i className="portal-abo__f--bewerbung" />frei mit Bewerbern</span><span><i className="portal-abo__f--frei" />frei</span><span><i className="portal-abo__f--gesperrt" />Training/Sperre</span>
+        </div>
+        <AboRaster felder={felder} ansicht={ansicht} onWaehle={(f) => setWahl(f)}
+                   gewaehlt={(f) => !!wahl && (wahl.wunsch && f.wunsch ? wahl.wunsch.id === f.wunsch.id : wahl.wochentag === f.wochentag && wahl.von === f.von)} />
+        <Text className="portal-muted portal-small" style={{ display: 'block', padding: '0 0.75rem 0.75rem' }}>
+          Klick auf eine Stunde zeigt Inhaber, Warteliste und alle Aktionen. Reihenfolge der Warteliste: {REIHENFOLGE}. Der Verein darf eingreifen – wer die Reihenfolge überspringt, gibt einen Grund an; er steht im Verlauf.
+        </Text>
+      </Section>
+
+      {wahl && (
+        <Dialog open headerText={`${WT_LANG[wahl.wochentag]} ${w ? `${hm(w.von)}–${hm(w.bis)}` : `${hm(wahl.von)}–${hm(wahl.bis)}`} Uhr · ${platzName(wahl.platz_id)} · Saison ${s.name}`}
+                style={{ width: DIALOG_BREITE.L }} onClose={() => setWahl(null)}
+                footer={<FussLeiste endContent={<Button onClick={() => setWahl(null)}>Schließen</Button>} />}>
+          <div className="portal-abo__wahl">
+            <Label>Stand</Label>
+            {wahl.status === 'gesperrt' ? <Text>Fest belegt ({wahl.hinweis}) – steht nicht für Abos zur Verfügung. Ändern: Reiter „Training &amp; Sperrzeiten“.</Text>
+              : w ? (
+                <span style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <b>{wahl.name}</b>
+                  <ObjectStatus state={['BESTAETIGT', 'ANGENOMMEN'].includes(w.status) ? 'Critical' : w.status === 'FREIGEGEBEN' ? 'Positive' : 'None'}>{STATUS[w.status] ?? w.status}</ObjectStatus>
+                  {w.art === 'BESTAETIGUNG' && <span className="portal-muted">Abo des Vorjahres</span>}
+                  {w.annehmen_bis && <span className="portal-muted">annehmen bis {dat(w.annehmen_bis)}</span>}
+                  {w.verein_von && <span className="portal-muted">vom Verein ({w.verein_von}){w.grund ? `: ${w.grund}` : ''}</span>}
+                </span>
+              ) : wahl.status === 'abo' ? <Text><b>{wahl.name}</b> – gebuchtes Abo dieser Saison (Abo {wahl.abo_bid}). Termine und Ende: Ansicht „Abo-Liste“.</Text>
+                : wahl.status === 'bisher' ? <Text><b>{wahl.name}</b> hat die Stunde im Abo der laufenden Saison und kann ab Beginn der Bestätigungsphase{s.start_am ? ` (${dat(s.start_am)})` : ''} verlängern.</Text>
+                  : <Text>frei{wahl.preis ? ` – ${wahl.einheiten} Einheiten × ${eur(wahl.preis)} = ${eur(wahl.gesamt)} (${p.unterjaehrig ? 'Einzelpreis, Festbetrag in einer Rechnung' : 'Abo-Preis'})` : ''}</Text>}
+            {w && (
+              <span style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {['BESTAETIGT', 'ANGENOMMEN'].includes(w.status) && <Button design="Emphasized" disabled={busy} onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/freigeben`, { id: w.id }))}>Freigeben – Abo anlegen</Button>}
+                {!['FREIGEGEBEN', 'UEBERNOMMEN'].includes(w.status) && (
+                  <Button disabled={busy} tooltip="Aus dem Verfahren nehmen: Die Stunde wird frei bzw. die Warteliste rückt auf. Gebucht oder storniert wird nichts."
+                          onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/abweisen`, { id: w.id }))}>{w.status === 'VORGEMERKT' ? 'Vormerkung aufheben' : 'Ablehnen'}</Button>
+                )}
+              </span>
+            )}
+
+            <Label style={{ marginTop: '0.5rem' }}>Warteliste ({wahl.warteliste.length})</Label>
+            {wahl.warteliste.length ? (
+              <table className="portal-abo__liste">
+                <thead><tr><th>Pos.</th><th>Bewerber</th><th>Mitglied</th><th>Hallenumsatz {p.umsatzJahre} J.</th><th>Beworben am</th><th>Wunschzeit</th><th /></tr></thead>
+                <tbody>
+                  {wahl.warteliste.map((x) => (
+                    <tr key={x.id}>
+                      <td>{x.position}</td><td>{x.name}</td><td>{x.mitglied ? 'ja' : 'nein'}</td><td>{eur(x.umsatz)}</td><td>{dat(x.angelegt)}</td><td>{x.text}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {istFrei && <Button design="Transparent" disabled={busy} onClick={() => setAnbieten({ w: x, grund: '', mail: true })}>Anbieten</Button>}
+                        <Button design="Transparent" disabled={busy} onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/abweisen`, { id: x.id }))}>Ablehnen</Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <Text className="portal-muted">Niemand wartet auf diese Stunde.</Text>}
+
+            {istFrei && (
+              <>
+                <Label style={{ marginTop: '0.5rem' }}>Aktionen</Label>
+                <span style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {wahl.warteliste[0] && <Button design="Emphasized" disabled={busy} onClick={() => setAnbieten({ w: wahl.warteliste[0], grund: '', mail: true })}>Ersten der Warteliste anbieten ({wahl.warteliste[0].name})</Button>}
+                  <Button icon="add-employee" disabled={busy} onClick={() => setReservieren({ feld: wahl })}>Für Mitglied reservieren …</Button>
+                  {onSerie && (
+                    <Button icon="repost" design="Transparent" tooltip="Abo sofort buchen (Serie buchen, vorbelegt) – ohne Abo-Saison, ohne Warteliste"
+                            onClick={() => { onSerie({ plaetze: [wahl.platz_id], ab: s.von > new Date().toISOString().slice(0, 10) ? s.von : undefined, von: hm(wahl.von), bis: hm(wahl.bis), rhythmus: 'WOECHENTLICH' }); setWahl(null); }}>
+                      Abo sofort anlegen (Serie buchen)
+                    </Button>
+                  )}
+                </span>
+              </>
+            )}
+          </div>
+        </Dialog>
+      )}
+
+      {anbieten && (
+        <Dialog open headerText={`Anbieten: ${anbieten.w.name}`} style={{ width: DIALOG_BREITE.S }} onClose={() => setAnbieten(null)}
+                footer={<FussLeiste endContent={<>
+                  <Button design="Emphasized" disabled={busy || (anbieten.w.position > 1 && !anbieten.grund.trim())}
+                          onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/anbieten`, { id: anbieten.w.id, grund: anbieten.grund.trim() || null, mail: anbieten.mail }), () => setAnbieten(null))}>Anbieten</Button>
+                  <Button design="Transparent" onClick={() => setAnbieten(null)}>Abbrechen</Button>
+                </>} />}>
+          <div className="portal-abo__wahl">
+            <Text>{anbieten.w.text} wird {anbieten.w.name} als Abo der Saison {s.name} angeboten – annehmen innerhalb von {s.annahme_tage} Tagen, danach Freigabe.</Text>
+            {anbieten.w.position > 1 && <MessageStrip design="Critical" hideCloseButton>Vor {anbieten.w.name} stehen {anbieten.w.position - 1} auf der Warteliste – du überspringst die Reihenfolge. Bitte einen Grund angeben; er steht im Verlauf.</MessageStrip>}
+            <Label>Grund{anbieten.w.position > 1 ? ' (Pflicht)' : ' (freiwillig)'}</Label>
+            <Input value={anbieten.grund} maxlength={300} onInput={(e) => setAnbieten({ ...anbieten, grund: e.target.value })} />
+            <CheckBox text="Per E-Mail informieren" checked={anbieten.mail} onChange={(e) => setAnbieten({ ...anbieten, mail: e.target.checked })} />
+          </div>
+        </Dialog>
+      )}
+
+      {reservieren && <ReservierenDialog saison={s} plaetze={p.plaetze} feld={reservieren.feld ?? undefined} onClose={() => setReservieren(null)}
+                                         onFertig={() => { setReservieren(null); setWahl(null); laden(); }} />}
+    </>
+  );
+}
+
+interface Mitglied { adrnr: string; name: string }
+/** Für ein Mitglied reservieren / vereinsintern vormerken – bleibt im Ablauf der Abo-Saison (Angebot → Freigabe → Abo) */
+export function ReservierenDialog({ saison, plaetze, feld, onClose, onFertig }: {
+  saison: SaisonInfo; plaetze: { id: number; name: string }[]; feld?: PlanFeld; onClose: () => void; onFertig: () => void;
+}) {
+  const [mitglieder, setMitglieder] = useState<Mitglied[]>([]);
+  const [f, setF] = useState({
+    platz_id: feld?.platz_id ?? plaetze[0]?.id ?? 0, wochentag: feld?.wochentag ?? 1, von: feld ? hm(feld.von) : '18:00', bis: feld ? hm(feld.bis) : '19:00',
+    art: 'ANGEBOT' as 'ANGEBOT' | 'ZUSAGE' | 'VORMERKEN', adrnr: '', bezeichnung: '', grund: '', mail: true,
+  });
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  useEffect(() => { api.get<{ mitglieder: Mitglied[] }>(`${PB}/admin/benutzer`).then((r) => setMitglieder(r.mitglieder)).catch((e) => setFehler(e.message)); }, []);
+  const wartende = feld?.warteliste.length ?? 0;
+  const stunden = Array.from({ length: 17 }, (_, i) => hm((7 + i) * 60));
+  const ok = (f.art === 'VORMERKEN' ? !!f.bezeichnung.trim() : !!f.adrnr) && f.bis > f.von;
+  async function speichern() {
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.post<{ text: string }>(`${PB}/admin/abowunsch/reservieren`, { ...f, saison_id: saison.id, adrnr: f.adrnr || null, bezeichnung: f.bezeichnung || null, grund: f.grund.trim() || null });
+      toast(r.text, 8000); onFertig();
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
+  const art = (k: typeof f.art, titel: string, text: string) => (
+    <label className={f.art === k ? 'an' : ''}><input type="radio" name="res-art" checked={f.art === k} onChange={() => setF({ ...f, art: k })} />
+      <span><b>{titel}</b><br /><span className="portal-muted">{text}</span></span></label>
+  );
+  return (
+    <Dialog open headerText={`Für Mitglied reservieren · Saison ${saison.name}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" disabled={busy || !ok} onClick={speichern}>{f.art === 'VORMERKEN' ? 'Vormerken' : f.art === 'ANGEBOT' ? 'Reservieren und anbieten' : 'Fest zusagen'}</Button>
+              <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      <div className="portal-abo__wahl">
+        {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
+        <span style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          {plaetze.length > 1 && (
+            <span style={{ display: 'inline-flex', flexDirection: 'column' }}><Label>Platz</Label>
+              <Select style={{ width: '9rem' }} onChange={(e) => setF({ ...f, platz_id: Number((e.detail.selectedOption as HTMLElement).dataset.id) })}>
+                {plaetze.map((x) => <Option key={x.id} data-id={x.id} selected={x.id === f.platz_id}>{x.name}</Option>)}
+              </Select></span>
+          )}
+          <span style={{ display: 'inline-flex', flexDirection: 'column' }}><Label>Wochentag</Label>
+            <Select style={{ width: '9rem' }} onChange={(e) => setF({ ...f, wochentag: Number((e.detail.selectedOption as HTMLElement).dataset.t) })}>
+              {[1, 2, 3, 4, 5, 6, 7].map((t) => <Option key={t} data-t={t} selected={t === f.wochentag}>{WT_LANG[t]}</Option>)}
+            </Select></span>
+          <span style={{ display: 'inline-flex', flexDirection: 'column' }}><Label>von</Label>
+            <Select style={{ width: '6.5rem' }} onChange={(e) => setF({ ...f, von: String((e.detail.selectedOption as HTMLElement).dataset.z) })}>
+              {stunden.slice(0, -1).map((z) => <Option key={z} data-z={z} selected={z === f.von}>{z}</Option>)}
+            </Select></span>
+          <span style={{ display: 'inline-flex', flexDirection: 'column' }}><Label>bis</Label>
+            <Select style={{ width: '6.5rem' }} onChange={(e) => setF({ ...f, bis: String((e.detail.selectedOption as HTMLElement).dataset.z) })}>
+              {stunden.filter((z) => z > f.von).map((z) => <Option key={z} data-z={z} selected={z === f.bis}>{z}</Option>)}
+            </Select></span>
+        </span>
+        <Label>Art der Reservierung</Label>
+        {art('ANGEBOT', 'Angebot – das Mitglied nimmt selbst an', `E-Mail mit Link; annehmen innerhalb von ${saison.annahme_tage} Tagen, sonst wird die Stunde wieder frei. Danach Freigabe.`)}
+        {art('ZUSAGE', 'Fest zusagen', 'Gilt als angenommen (z. B. Telefonzusage, Mitglied ohne Portal); das Abo entsteht mit der Freigabe.')}
+        {art('VORMERKEN', 'Nur vormerken (vereinsintern)', 'Ohne Person und ohne Rechnung, z. B. Medenspiele – die Stunde ist für Bewerbungen gesperrt.')}
+        {f.art === 'VORMERKEN'
+          ? <><Label>Bezeichnung</Label><Input value={f.bezeichnung} maxlength={60} placeholder="z. B. Medenspiele Herren 40" onInput={(e) => setF({ ...f, bezeichnung: e.target.value })} /></>
+          : <><Label>Mitglied</Label>
+              <AuswahlBox wert={f.adrnr} placeholder="Mitglied suchen" max={50} style={{ width: '100%' }}
+                          eintraege={mitglieder.map((m) => ({ key: m.adrnr, text: m.name, zusatz: m.adrnr }))} onWaehle={(k) => setF({ ...f, adrnr: k ?? '' })} /></>}
+        {wartende > 0 && <MessageStrip design="Critical" hideCloseButton>Auf diese Stunde warten {wartende} Bewerber ({feld!.warteliste.map((x) => x.name).join(', ')}). Du überspringst die Warteliste – bitte einen Grund angeben; er steht im Verlauf.</MessageStrip>}
+        <Label>Grund{wartende > 0 ? ' (Pflicht, weil die Warteliste übersprungen wird)' : ' (freiwillig)'}</Label>
+        <Input value={f.grund} maxlength={300} placeholder="z. B. Vorstandsbeschluss vom …" onInput={(e) => setF({ ...f, grund: e.target.value })} />
+        {f.art !== 'VORMERKEN' && <CheckBox text="Mitglied per E-Mail informieren" checked={f.mail} onChange={(e) => setF({ ...f, mail: e.target.checked })} />}
+        <Text className="portal-muted portal-small">
+          {saison.art === 'LAUFEND' ? 'Laufende Saison: berechnet werden die verbleibenden Termine bis zum Saisonende zum Einzelpreis – fester Betrag, eine Rechnung, keine Einzelabrechnung.' : 'Folgesaison: ganze Saison zum Abo-Preis.'}
+        </Text>
+      </div>
+    </Dialog>
+  );
+}
