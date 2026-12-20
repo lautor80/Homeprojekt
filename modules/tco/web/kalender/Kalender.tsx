@@ -39,10 +39,14 @@ import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
  * Gruppen (Mannschaften) schränken Veranstaltungen ein und zeigen offene Rückmeldungen (Mannschaftsplanung).
  */
 const K = `${TCO}/kalender`;
-type Status = 'ZUSAGE' | 'ABSAGE' | 'VIELLEICHT' | 'WARTELISTE';
+type Status = 'ZUSAGE' | 'ABSAGE' | 'VIELLEICHT' | 'WARTELISTE' | 'ERSATZ';
 interface Ev {
   id: number; titel: string; beschreibung: string | null; ort: string | null; kategorie: string; beginn: string; ende: string | null; ganztags: boolean;
   anmeldung: boolean; anmeldeschluss: string | null; max_teilnehmer: number | null; begleitung: boolean; teilnehmer_sichtbar: boolean;
+  /** Ziel Teilnehmer (Maßstab der App Rückmeldungen, keine Grenze) */
+  ziel_teilnehmer?: number | null;
+  /** „Als Ersatz“ als Antwort (Medenspiel, Mannschaft) */
+  ersatz_moeglich?: boolean; ersatz?: number;
   gruppen: number[]; gruppen_namen: string[]; abgesagt: boolean; erstellt_von: string | null;
   /** Medenspiel aus nuLiga: Meldelisten beider Mannschaften als PDF */
   medenspiel?: boolean;
@@ -73,8 +77,10 @@ interface Tn { adrnr: string; name: string; status: Status; begleitung: number; 
 const lkText = (lk?: number | null) => (lk == null ? null : <span className="portal-muted"> · LK {lk.toFixed(1).replace('.', ',')}</span>);
 interface Detail { /** Adressnummer des angemeldeten Mitglieds – Familienauswahl, sobald die Veranstaltung für weitere Personen gilt */ ich?: string | null; event: Ev; teilnehmer: { zusagen: { name: string; begleitung: number; lk?: number | null }[]; liste: Tn[]; offen: { adrnr: string; name: string; lk?: number | null }[] } }
 
-const STATUS_TEXT: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht', WARTELISTE: 'Warteliste' };
-const STATUS_STATE: Record<Status, 'Positive' | 'Negative' | 'Critical' | 'Information'> = { ZUSAGE: 'Positive', ABSAGE: 'Negative', VIELLEICHT: 'Critical', WARTELISTE: 'Information' };
+const STATUS_TEXT: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht', WARTELISTE: 'Warteliste', ERSATZ: 'Als Ersatz' };
+const STATUS_STATE: Record<Status, 'Positive' | 'Negative' | 'Critical' | 'Information'> = { ZUSAGE: 'Positive', ABSAGE: 'Negative', VIELLEICHT: 'Critical', WARTELISTE: 'Information', ERSATZ: 'Information' };
+/** Antworten zur Auswahl – „Als Ersatz“ (nur wenn gebraucht) bei Medenspielen und Mannschaftsterminen */
+const antworten = (e: Ev): Status[] => (e.ersatz_moeglich ? ['ZUSAGE', 'ERSATZ', 'VIELLEICHT', 'ABSAGE'] : ['ZUSAGE', 'VIELLEICHT', 'ABSAGE']);
 /** muss zu BEGLEITUNG_IMMER im Server passen */
 const BEGLEITUNG_IMMER = ['VERANSTALTUNG', 'ARBEITSEINSATZ'];
 /** Teilnehmer gesamt: Zusagen plus mitgebrachte weitere Personen */
@@ -640,7 +646,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
             {e.offen ? <Text className="portal-muted">{e.offen}{e.mein_status ? ` Deine Rückmeldung: ${STATUS_TEXT[e.mein_status]}.` : ''}</Text> : (
               <>
                 <SegmentedButton onSelectionChange={(ev) => setR({ ...r, status: (ev.detail.selectedItems[0] as HTMLElement).dataset.s as Status })}>
-                  {(['ZUSAGE', 'VIELLEICHT', 'ABSAGE'] as Status[]).map((s) => <SegmentedButtonItem key={s} data-s={s} selected={r.status === s}>{STATUS_TEXT[s]}</SegmentedButtonItem>)}
+                  {antworten(e).map((s) => <SegmentedButtonItem key={s} data-s={s} selected={r.status === s}>{STATUS_TEXT[s]}</SegmentedButtonItem>)}
                 </SegmentedButton>
                 <div className="portal-kal__rm-felder">
                   {e.begleitung_moeglich && r.status !== 'ABSAGE' && (
@@ -664,7 +670,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
         {e.anmeldung && (
           <section>
             <Label showColon>
-              {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{e.warteliste ? ` · ${e.warteliste} auf der Warteliste` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht` : ''}
+              {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{e.warteliste ? ` · ${e.warteliste} auf der Warteliste` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht${e.ersatz ? ` · ${e.ersatz} als Ersatz` : ''}` : ''}
             </Label>
             {!pflege && (x.teilnehmer.zusagen.length
               ? <div className="portal-kal__namen">{x.teilnehmer.zusagen.map((z) => <span key={z.name} className={fahrtKlasse(z).trim() || undefined} title={fahrtTitel(z)}>{z.name}{z.begleitung ? ` +${z.begleitung}` : ''}{lkText(z.lk)}</span>)}</div>
@@ -675,7 +681,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
                   <div key={t.adrnr} className="portal-kal__tn">
                     <span>{t.status === 'ZUSAGE' && fahrtTitel(t) && <span className={fahrtKlasse(t).trim()} style={{ marginRight: '0.375rem' }}>{fahrtTitel(t)}</span>}{t.name}{t.begleitung ? ` +${t.begleitung}` : ''}{lkText(t.lk)}{t.kommentar && <span className="portal-muted"> – {t.kommentar}</span>}</span>
                     <Select style={{ width: '9rem' }} disabled={busy} onChange={(ev) => { const s = (ev.detail.selectedOption as HTMLElement).dataset.s; setzeFuer(t.adrnr, s === 'X' ? null : s as Status); }}>
-                      {(['ZUSAGE', 'VIELLEICHT', 'ABSAGE', 'WARTELISTE'] as Status[]).map((s) => <Option key={s} data-s={s} selected={t.status === s}>{STATUS_TEXT[s]}</Option>)}
+                      {[...antworten(e), 'WARTELISTE' as Status].map((s) => <Option key={s} data-s={s} selected={t.status === s}>{STATUS_TEXT[s]}</Option>)}
                       <Option data-s="X">entfernen</Option>
                     </Select>
                   </div>
@@ -720,7 +726,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
   const [f, setF] = useState({
     titel: e.titel ?? '', beschreibung: e.beschreibung ?? '', ort: e.ort ?? '', kategorie: e.kategorie ?? 'VERANSTALTUNG',
     beginn: lokal(e.beginn ?? null), ende: lokal(e.ende ?? null), ganztags: !!e.ganztags, anmeldung: e.anmeldung ?? true,
-    anmeldeschluss: lokal(e.anmeldeschluss ?? null), max: e.max_teilnehmer ? String(e.max_teilnehmer) : '', begleitung: !!e.begleitung,
+    anmeldeschluss: lokal(e.anmeldeschluss ?? null), max: e.max_teilnehmer ? String(e.max_teilnehmer) : '', ziel: e.ziel_teilnehmer ? String(e.ziel_teilnehmer) : '', begleitung: !!e.begleitung,
     sichtbar: e.teilnehmer_sichtbar ?? true, gruppen: e.gruppen ?? [], abgesagt: !!e.abgesagt,
     gebuehr: e.gebuehr ? String(e.gebuehr).replace('.', ',') : '', konto: e.gebuehr_konto ?? '', online: e.online_link ?? '',
     // neu: vorbelegt bei Veranstaltung und Turnier (#640); beim Ändern gilt, was gespeichert ist
@@ -737,7 +743,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
     try {
       const body = {
         titel: f.titel, beschreibung: f.beschreibung || null, ort: f.ort || null, kategorie: f.kategorie, beginn: ausLokal(f.beginn), ende: ausLokal(f.ende),
-        ganztags: f.ganztags, anmeldung: f.anmeldung, anmeldeschluss: f.anmeldung ? ausLokal(f.anmeldeschluss) : null, max_teilnehmer: f.max ? Number(f.max) : null,
+        ganztags: f.ganztags, anmeldung: f.anmeldung, anmeldeschluss: f.anmeldung ? ausLokal(f.anmeldeschluss) : null, max_teilnehmer: f.max ? Number(f.max) : null, ziel_teilnehmer: f.anmeldung && f.ziel ? Number(f.ziel) : null,
         begleitung: f.begleitung, teilnehmer_sichtbar: f.sichtbar, gruppen: f.gruppen, abgesagt: f.abgesagt,
         gebuehr: f.anmeldung && f.gebuehr.trim() ? (zahlLesen(f.gebuehr.trim()) ?? 0) : null, gebuehr_konto: f.anmeldung && f.gebuehr.trim() ? f.konto.trim() || null : null,
         online_link: f.online.trim() || null, homepage: f.homepage, spielort_id: f.spielort,
@@ -797,6 +803,11 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
             <div className="portal-kal__zwei">
               <div><Label>Anmeldeschluss</Label><DateTimePicker value={f.anmeldeschluss} valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="dd.MM.yyyy HH:mm" style={{ width: '100%' }} onChange={(x) => setF({ ...f, anmeldeschluss: x.detail.value })} /></div>
               <div><Label>Max. Teilnehmer</Label><Input type="Number" value={f.max} onInput={(x) => setF({ ...f, max: x.target.value })} style={{ width: '100%' }} placeholder="unbegrenzt" /></div>
+            </div>
+            <div className="portal-kal__zwei">
+              <div><Label>Ziel Teilnehmer</Label><Input type="Number" value={f.ziel} onInput={(x) => setF({ ...f, ziel: x.target.value })} style={{ width: '100%' }} placeholder="z. B. 15 Helfer"
+                                                       accessibleName="Ziel Teilnehmer: so viele sollen kommen (keine Grenze) – die App Rückmeldungen warnt, wenn es weniger sind" /></div>
+              <div><Text className="portal-muted portal-small">Ziel: so viele sollen kommen – keine Grenze. Die App „Rückmeldungen“ warnt, wenn weniger zugesagt haben.</Text></div>
             </div>
             {BEGLEITUNG_IMMER.includes(f.kategorie)
               ? <CheckBox text="Weitere Personen anmeldbar (bei dieser Art immer)" checked disabled />

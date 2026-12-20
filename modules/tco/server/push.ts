@@ -19,7 +19,7 @@ import { pushAnBenutzer, pushStill, type PushArt, type PushNachricht } from '../
 import type { Db } from './verein.js';
 
 export const PUSH = {
-  einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', fahrt: 'tco:KAL_FAHRT', nachgerueckt: 'tco:KAL_NACHGERUECKT', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
+  einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', fahrt: 'tco:KAL_FAHRT', nachgerueckt: 'tco:KAL_NACHGERUECKT', erinnerung: 'tco:KAL_ERINNERUNG', ersatz: 'tco:KAL_ERSATZ', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
   spielpartner: 'tco:SPIELPARTNER', aufsperren: 'tco:HALLE_AUFSPERREN',
   umlauf: 'tco:VS_UMLAUF',
   umfrage: 'tco:UMFRAGE',
@@ -38,6 +38,8 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.einladung, gruppe: 'Vereinskalender', text: 'Einladung zu einer Veranstaltung', recht: KAL },
   { id: PUSH.absage, gruppe: 'Vereinskalender', text: 'Veranstaltung abgesagt', recht: KAL },
   { id: PUSH.nachgerueckt, gruppe: 'Vereinskalender', text: 'Von der Warteliste nachgerückt', recht: KAL },
+  { id: PUSH.erinnerung, gruppe: 'Vereinskalender', text: 'Erinnerung: bitte zu einem Termin zurückmelden (Mannschaft, Training, Veranstaltung)', recht: KAL },
+  { id: PUSH.ersatz, gruppe: 'Vereinskalender', text: 'Anfrage als Ersatz für ein Mannschaftsspiel', recht: KAL },
   { id: PUSH.fahrt, gruppe: 'Vereinskalender', text: 'Fahrgemeinschaft: noch keine Mitfahrt, Treffpunkt vor der Abfahrt, Fahrt abgesagt', recht: KAL },
   { id: PUSH.spielpartner, gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', recht: 'tco.spielpartner:edit' },
   // Platz buchen (platz/benachrichtigung.ts): ob überhaupt Push geht, legt der Verein je Anlass fest – hier schaltet jeder für sich ab

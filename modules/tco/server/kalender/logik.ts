@@ -23,7 +23,9 @@ export type Kategorie = keyof typeof KATEGORIEN;
  *  bei den übrigen Arten nur mit dem Schalter „Begleitpersonen erfassen“ (#16) */
 export const BEGLEITUNG_IMMER: readonly Kategorie[] = ['VERANSTALTUNG', 'ARBEITSEINSATZ'];
 export const begleitungMoeglich = (e: Pick<Event, 'begleitung' | 'kategorie'>) => e.begleitung || BEGLEITUNG_IMMER.includes(e.kategorie);
-export type Status = 'ZUSAGE' | 'ABSAGE' | 'VIELLEICHT' | 'WARTELISTE';
+export type Status = 'ZUSAGE' | 'ABSAGE' | 'VIELLEICHT' | 'WARTELISTE' | 'ERSATZ';
+/** „Als Ersatz“ (nur wenn die Mannschaft jemanden braucht) gibt es bei Medenspielen und Mannschaftsterminen – App Rückmeldungen, 20.12.2026 */
+export const ersatzMoeglich = (e: Pick<Event, 'kategorie' | 'medenspiel'>) => e.kategorie === 'MANNSCHAFT' || !!e.medenspiel;
 
 export interface Event {
   id: number; titel: string; beschreibung: string | null; ort: string | null; kategorie: Kategorie; beginn: string; ende: string | null; ganztags: boolean;
@@ -31,6 +33,8 @@ export interface Event {
   gruppen: number[]; abgesagt: boolean; erstellt_von: string | null;
   /** Medenspiel aus nuLiga (Meldelisten als PDF abrufbar) */
   medenspiel?: boolean;
+  /** Ziel Teilnehmer (z. B. 15 Helfer) – Maßstab der App Rückmeldungen, keine Grenze; fehlt das Feld beim Speichern, bleibt es unverändert */
+  ziel_teilnehmer?: number | null;
   /** Teilnahmegebühr je Person (Begleitpersonen zählen mit) und ihr Erlöskonto – gepflegt über gebuehrSichern (extras.ts) */
   gebuehr?: number | null; gebuehr_konto?: string | null;
   /** Link zur Online-Teilnahme (z. B. Teams-Meeting) – sehen alle, die die Veranstaltung sehen */
@@ -47,7 +51,7 @@ export interface Event {
 export interface EventDaten extends Omit<Event, 'id' | 'erstellt_von' | 'gebuehr' | 'gebuehr_konto' | 'spielort' | 'spielort_status' | 'spielort_grund'> { }
 
 const EVENT_FELDER = (db: Db) => db`
-  e.id, e.titel, e.beschreibung, e.ort, e.kategorie, e.beginn, e.ende, e.ganztags, e.anmeldung, e.anmeldeschluss, e.max_teilnehmer,
+  e.id, e.titel, e.beschreibung, e.ort, e.kategorie, e.beginn, e.ende, e.ganztags, e.anmeldung, e.anmeldeschluss, e.max_teilnehmer, e.ziel_teilnehmer,
   e.begleitung, e.teilnehmer_sichtbar, e.gruppen, e.abgesagt, e.erstellt_von, (e.nuliga_id is not null) as medenspiel,
   e.gebuehr::float8 as gebuehr, e.gebuehr_konto, e.online_link, e.homepage, e.spielort_id, e.spielort_status, e.spielort_grund,
   (select json_build_object('id', s.id, 'name', s.name, 'strasse', s.strasse, 'plz', s.plz, 'ort', s.ort, 'lat', s.lat::float8, 'lng', s.lng::float8,
@@ -64,6 +68,16 @@ export async function meineGruppen(db: Db, adrnr: string | null): Promise<number
 }
 
 const sichtbar = (e: Event, gruppen: number[], alles: boolean) => alles || !e.gruppen.length || e.gruppen.some((g) => gruppen.includes(g));
+
+/** als Ersatz angefragt (App Rückmeldungen): die Person gehört für diesen Termin dazu, auch ohne Gruppe */
+export async function ersatzAngefragt(db: Db, eventId: number, adrnr: string): Promise<boolean> {
+  return (await db`select 1 from tco.kal_ersatz where event_id = ${eventId} and adrnr = ${adrnr}`).length > 0;
+}
+/** gehört die Person zu den Gruppen der Veranstaltung (oder ist als Ersatz angefragt)? Ohne Gruppen immer */
+export async function gehoertDazu(db: Db, e: Pick<Event, 'id' | 'gruppen'>, adrnr: string): Promise<boolean> {
+  if (!e.gruppen.length) return true;
+  return (await meineGruppen(db, adrnr)).some((g) => e.gruppen.includes(g)) || ersatzAngefragt(db, e.id, adrnr);
+}
 
 /** offene Anmeldung? (nicht abgesagt, nicht vorbei, vor Anmeldeschluss) */
 export function anmeldungOffen(e: Event, jetzt = new Date()): string | null {
@@ -131,7 +145,7 @@ export async function familieRueckmelden(tx: Db, e: Event, familie: FamilienPers
       if (dabei.includes(f.adrnr)) throw new BusinessError(`${f.name} ist in nuLiga nicht namentlich gemeldet.`);
       continue;
     }
-    if (e.gruppen.length && !(await meineGruppen(tx, f.adrnr)).some((g) => e.gruppen.includes(g))) {
+    if (!(await gehoertDazu(tx, e, f.adrnr))) {
       if (dabei.includes(f.adrnr)) throw new BusinessError(`${f.name} gehört nicht zu den Gruppen dieser Veranstaltung.`);
       continue;
     }
@@ -156,6 +170,7 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
            (select coalesce(sum(a.begleitung), 0) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'ZUSAGE')::int as begleitpersonen,
            (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'ABSAGE')::int as absagen,
            (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'VIELLEICHT')::int as vielleicht,
+           (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'ERSATZ')::int as ersatz,
            (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'WARTELISTE')::int as warteliste,
            (select count(*) from tco.kal_anmeldungen b where b.event_id = e.id and b.status = 'WARTELISTE'
                and b.wartet_seit <= (select a.wartet_seit from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''} and a.status = 'WARTELISTE'))::int as mein_platz,
@@ -171,20 +186,28 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
   const fam = o.familie?.length
     ? await db`select event_id, adrnr, status from tco.kal_anmeldungen where adrnr = any(${o.familie.map((f) => f.adrnr)}) and event_id = any(${rows.map((r) => Number(r.id))}::int[])`
     : [];
-  const liste = rows.map((r) => ({ e: eventAus(r), r })).filter(({ e }) => sichtbar(e, gruppen, o.alles));
+  // als Ersatz angefragt (App Rückmeldungen): diese Termine sieht die Person (bzw. ihre Familie) auch ohne Gruppe
+  const angefragtVon = [...new Set([o.adrnr, ...(o.familie ?? []).map((f) => f.adrnr)].filter((a): a is string => !!a))];
+  const ersatz = angefragtVon.length
+    ? await db`select event_id, adrnr from tco.kal_ersatz where adrnr = any(${angefragtVon}::text[]) and event_id = any(${rows.map((r) => Number(r.id))}::int[])`
+    : [];
+  const angefragt = (eid: number, adrnr?: string) => ersatz.some((x) => Number(x.event_id) === eid && (!adrnr || x.adrnr === adrnr));
+  const liste = rows.map((r) => ({ e: eventAus(r), r })).filter(({ e }) => sichtbar(e, gruppen, o.alles) || angefragt(e.id));
   // Medenspiele: nur die für die Mannschaft gemeldeten Spieler melden sich an
   const gemeldet = new Map<number, Map<string, number | null> | null>();
   for (const { e } of liste) if (e.medenspiel) gemeldet.set(e.id, await medenSpieler(db, e.id));
   return liste.map(({ e, r }) => {
     const ms = gemeldet.get(e.id) ?? null;
     // je Person der Familie, für die die Veranstaltung gilt: ihre Rückmeldung
-    const familie = (o.familie ?? []).filter((f) => (!e.gruppen.length || e.gruppen.some((g) => jeGruppen.get(f.adrnr)!.includes(g))) && (!ms || ms.has(f.adrnr)));
+    const familie = (o.familie ?? []).filter((f) => (!e.gruppen.length || e.gruppen.some((g) => jeGruppen.get(f.adrnr)!.includes(g)) || angefragt(e.id, f.adrnr)) && (!ms || ms.has(f.adrnr)));
     const darf = !ms || (o.familie?.length ? familie.length > 0 : !!o.adrnr && ms.has(o.adrnr));
     return {
     ...e,
     familie: familie
       .map((f) => ({ ...f, status: (fam.find((a) => Number(a.event_id) === e.id && a.adrnr === f.adrnr)?.status as Status | undefined) ?? null })), gruppen_namen: e.gruppen.map((g) => namen.get(g) ?? `Gruppe ${g}`), begleitung_moeglich: begleitungMoeglich(e),
-    zusagen: Number(r.zusagen), begleitpersonen: Number(r.begleitpersonen), absagen: Number(r.absagen), vielleicht: Number(r.vielleicht),
+    zusagen: Number(r.zusagen), begleitpersonen: Number(r.begleitpersonen), absagen: Number(r.absagen), vielleicht: Number(r.vielleicht), ersatz: Number(r.ersatz),
+    /** „Als Ersatz“ als Antwort anbieten (Medenspiel, Mannschaft) */
+    ersatz_moeglich: ersatzMoeglich(e),
     /** Personen auf der Warteliste und – wenn ich selbst warte – mein Platz darauf (1 = als Nächste/r) */
     warteliste: Number(r.warteliste), mein_platz: Number(r.mein_platz ?? 0),
     mein_status: (r.mein_status as Status | null) ?? null, meine_begleitung: Number(r.meine_begleitung ?? 0), mein_kommentar: (r.mein_kommentar as string | null) ?? null,
@@ -265,12 +288,13 @@ export async function rueckmelden(tx: Db, e: Event, adrnr: string, d: { status: 
   if (!pflege) {
     const grund = anmeldungOffen(e);
     if (grund) throw new BusinessError(grund);
-    if (e.gruppen.length && !(await meineGruppen(tx, adrnr)).some((g) => e.gruppen.includes(g))) {
+    if (!(await gehoertDazu(tx, e, adrnr))) {
       throw new BusinessError('Diese Veranstaltung ist nur für Mitglieder bestimmter Gruppen.', 403);
     }
   }
+  if (d.status === 'ERSATZ' && !ersatzMoeglich(e)) throw new BusinessError('„Als Ersatz“ gibt es nur bei Medenspielen und Mannschaftsterminen.');
   // auch Organisatoren tragen Rückmeldungen nur für Mitglieder der Gruppen der Veranstaltung ein
-  if (pflege && e.gruppen.length && !(await meineGruppen(tx, adrnr)).some((g) => e.gruppen.includes(g))) {
+  if (pflege && !(await gehoertDazu(tx, e, adrnr))) {
     throw new BusinessError('Dieses Mitglied gehört nicht zu den Gruppen der Veranstaltung – eine Rückmeldung ist nur für deren Mitglieder möglich.');
   }
   const gemeldet = await medenSpieler(tx, e.id);
@@ -321,7 +345,7 @@ export async function eventSpeichern(tx: Db, id: number | null, d: EventDaten, w
   const werte = {
     titel: condense(d.titel), beschreibung: d.beschreibung?.trim() || null, ort: condense(d.ort ?? '') || null, kategorie: d.kategorie,
     beginn: d.beginn, ende: d.ende || null, ganztags: d.ganztags, anmeldung: d.anmeldung, anmeldeschluss: d.anmeldeschluss || null,
-    max_teilnehmer: d.max_teilnehmer || null, begleitung: d.begleitung, teilnehmer_sichtbar: d.teilnehmer_sichtbar, gruppen: [...new Set(d.gruppen)], abgesagt: d.abgesagt,
+    max_teilnehmer: d.max_teilnehmer || null, ...(d.ziel_teilnehmer !== undefined ? { ziel_teilnehmer: d.ziel_teilnehmer || null } : {}), begleitung: d.begleitung, teilnehmer_sichtbar: d.teilnehmer_sichtbar, gruppen: [...new Set(d.gruppen)], abgesagt: d.abgesagt,
     // nicht mitgeschickt (Massenanlage, nuLiga-Abgleich): Link bleibt unverändert
     ...(d.online_link !== undefined ? { online_link: onlineLinkPruefen(d.online_link) } : {}),
     ...(d.homepage !== undefined ? { homepage: d.homepage } : {}),
@@ -363,7 +387,7 @@ export async function mitgliederAuswahl(db: Db, gruppen: number[] = [], nur: Map
 /** Teilnehmerliste als CSV (Excel, Semikolon) */
 export function teilnehmerCsv(e: Event, liste: { name: string; status: Status; begleitung: number; kommentar: string | null }[], offen: { name: string }[]) {
   const q = (s: string | number | null) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-  const T: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht', WARTELISTE: 'Warteliste' };
+  const T: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht', WARTELISTE: 'Warteliste', ERSATZ: 'Als Ersatz' };
   const zeilen = [['Name', 'Rückmeldung', 'Begleitpersonen', 'Kommentar'].map(q).join(';'),
     ...liste.map((x) => [x.name, T[x.status], x.begleitung, x.kommentar].map(q).join(';')),
     ...offen.map((x) => [x.name, 'keine Rückmeldung', '', ''].map(q).join(';'))];

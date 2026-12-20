@@ -9,7 +9,7 @@ import { DB, vereinLesen, type Db } from '../verein.js';
 import { addTage } from '../format.js';
 import {
   eventLesen, eventSpeichern, eventsLesen, familieLesen, familieRueckmelden, gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, gruppeSpeichern,
-  KATEGORIEN, meineGruppen, medenSpieler, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
+  KATEGORIEN, ersatzAngefragt, meineGruppen, medenSpieler, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
 } from './logik.js';
 import { gebuehrenLesen, gebuehrenStellen, gebuehrSichern, gebuehrZuruecknehmen, helferAufgabenSichern, helferLesen, helferSetzen } from './extras.js';
 import { P_SOLL } from '../soll/routes.js';
@@ -57,6 +57,8 @@ const eventSchema = z.object({
   kategorie: z.enum(Object.keys(KATEGORIEN) as [Kategorie, ...Kategorie[]]).default('VERANSTALTUNG'),
   beginn: zeitpunkt, ende: zeitpunkt.nullish(), ganztags: z.boolean().default(false),
   anmeldung: z.boolean().default(true), anmeldeschluss: zeitpunkt.nullish(), max_teilnehmer: z.coerce.number().int().positive().nullish(),
+  /** Ziel Teilnehmer (App Rückmeldungen); fehlt das Feld, bleibt es unverändert */
+  ziel_teilnehmer: z.coerce.number().int().positive().max(9999).nullable().optional(),
   begleitung: z.boolean().default(false), teilnehmer_sichtbar: z.boolean().default(true), gruppen: z.array(z.number().int()).default([]), abgesagt: z.boolean().default(false),
   /** Teilnahmegebühr je Person und ihr Erlöskonto; fehlt das Feld ganz (Massenanlage, ältere Aufrufe), bleibt die Gebühr unverändert */
   gebuehr: z.coerce.number().positive('Bitte die Teilnahmegebühr als Betrag angeben.').max(10000).nullish(), gebuehr_konto: z.string().trim().max(20).nullish(),
@@ -197,7 +199,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
   /** eigene Rückmeldung (nur für das dem Benutzer zugeordnete Mitglied) */
   app.post('/kalender/:id/rueckmeldung', lesen, async (req) => {
     const { id: eid } = id.parse(req.params);
-    const b = z.object({ status: z.enum(['ZUSAGE', 'ABSAGE', 'VIELLEICHT']), begleitung: z.coerce.number().int().min(0).max(20).default(0), kommentar: z.string().max(300).nullish() }).parse(req.body);
+    const b = z.object({ status: z.enum(['ZUSAGE', 'ABSAGE', 'VIELLEICHT', 'ERSATZ']), begleitung: z.coerce.number().int().min(0).max(20).default(0), kommentar: z.string().max(300).nullish() }).parse(req.body);
     const adrnr = await eigeneAdrnr(req);
     if (!adrnr) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – An- und Abmelden ist nur für Mitglieder möglich.', 403);
     const e = await eventLesen(DB, eid);
@@ -279,7 +281,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
 
   /** Massenlöschung: alle gewählten Veranstaltungen samt Rückmeldungen löschen */
   /** angemeldet = Zusage oder „vielleicht“; Absagen zählen nicht */
-  const ANGEMELDET = (tx: Db) => tx`exists (select 1 from tco.kal_anmeldungen a where a.event_id = e.id and a.status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE'))`;
+  const ANGEMELDET = (tx: Db) => tx`exists (select 1 from tco.kal_anmeldungen a where a.event_id = e.id and a.status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE', 'ERSATZ'))`;
   app.post('/kalender/masse/loeschen', pflege, async (req) => {
     const { ids } = z.object({
       ids: z.array(z.number().int().positive()).min(1, 'Bitte mindestens eine Veranstaltung auswählen.').max(2000),
@@ -330,7 +332,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
     nachgeruecktMelden({ ...vorher, titel: b.titel }, rein);
     // gerade abgesagt: Push aufs Handy an alle, die zugesagt haben (oder „vielleicht“), und ihre Familien
     if (b.abgesagt && !vorher.abgesagt) {
-      const dabei = await DB`select adrnr from tco.kal_anmeldungen where event_id = ${eid} and status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE')`;
+      const dabei = await DB`select adrnr from tco.kal_anmeldungen where event_id = ${eid} and status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE', 'ERSATZ')`;
       pushAnMitglieder(DB, dabei.map((a) => a.adrnr as string), PUSH.absage, { titel: `Abgesagt: ${b.titel}`, text: terminText(vorher), pfad: `/tco/kalender?veranstaltung=${eid}` });
     }
     return { id: eid, text: b.abgesagt ? `„${b.titel}“ ist abgesagt.` : `„${b.titel}“ gespeichert.` };
@@ -340,7 +342,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const { id: eid } = id.parse(req.params);
     const e = await eventLesen(DB, eid);
     await change(req, async (tx) => {
-      const [a] = await tx`select count(*)::int as n from tco.kal_anmeldungen where event_id = ${eid} and status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE')`;
+      const [a] = await tx`select count(*)::int as n from tco.kal_anmeldungen where event_id = ${eid} and status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE', 'ERSATZ')`;
       if (a.n) throw new BusinessError(`„${e.titel}“ kann nicht gelöscht werden: ${a.n} Anmeldung${a.n === 1 ? '' : 'en'} (Zusage oder „vielleicht“). Bitte die Veranstaltung absagen oder die Anmeldungen zuerst entfernen.`);
       await tx`delete from tco.kal_events where id = ${eid}`;
     }, { action: 'KAL_EVENT', reason: 'gelöscht' });
@@ -351,7 +353,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
   app.post('/kalender/:id/teilnehmer', pflege, async (req) => {
     const { id: eid } = id.parse(req.params);
     const b = z.object({
-      adrnr: z.string().min(1), status: z.enum(['ZUSAGE', 'ABSAGE', 'VIELLEICHT', 'WARTELISTE']).nullable(),
+      adrnr: z.string().min(1), status: z.enum(['ZUSAGE', 'ABSAGE', 'VIELLEICHT', 'WARTELISTE', 'ERSATZ']).nullable(),
       begleitung: z.coerce.number().int().min(0).max(20).default(0), kommentar: z.string().max(300).nullish(),
     }).parse(req.body);
     const e = await eventLesen(DB, eid);
@@ -371,7 +373,8 @@ export async function kalenderRoutes(app: FastifyInstance) {
     if (!alles && e.gruppen.length) {
       const familie = await familieLesen(DB, adrnr);
       const gruppen = new Set((await Promise.all((familie.length ? familie.map((f) => f.adrnr) : [adrnr]).map((a) => meineGruppen(DB, a)))).flat());
-      if (!e.gruppen.some((g) => gruppen.has(g))) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
+      const ersatz = await Promise.all((familie.length ? familie.map((f) => f.adrnr) : [adrnr]).filter((a): a is string => !!a).map((a) => ersatzAngefragt(DB, eid, a)));
+      if (!e.gruppen.some((g) => gruppen.has(g)) && !ersatz.some(Boolean)) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
     }
     return { e, adrnr, alles };
   };

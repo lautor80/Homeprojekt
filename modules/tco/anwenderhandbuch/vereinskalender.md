@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 80
 apps: /tco/kalender
 fuer: Mitglieder, Sportwart, Vorstand
-stand: 2026-12-16
+stand: 2026-12-20
 ---
 Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und Sitzungen. Du sagst zu oder ab, meldest Begleitpersonen an und trägst dich als Helfer ein.
 
@@ -40,7 +40,7 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 | Spielort | bei Spielen in fremden Hallen oder auf fremden Anlagen: Name und Adresse mit den Links **Karte** und **Route** (Google Maps, punktgenau über die Geokoordinaten) und Hinweisen wie Parken oder Eingang |
 | Online-Leiste | Link zum Beitreten bei Online-Terminen (z. B. Teams) |
 | **Teilnahmegebühr:** | Betrag je Person und ob deine bezahlt ist; nach der Zusage kannst du sie meist gleich online bezahlen |
-| **Meine Rückmeldung** | **Zusage**, **Vielleicht** oder **Absage**, ein **Kommentar (optional)** und **Weitere Personen, die ich mitbringe** |
+| **Meine Rückmeldung** | **Zusage**, **Vielleicht** oder **Absage**, bei Medenspielen und Mannschaftsterminen zusätzlich **Als Ersatz** (du spielst nur, wenn die Mannschaft jemanden braucht), ein **Kommentar (optional)** und **Weitere Personen, die ich mitbringe** |
 | **Wer ist dabei?** | statt „Meine Rückmeldung“, wenn auch Personen deiner Familie teilnehmen können: Ausgewählte sagen zu, alle anderen ab |
 | **Anfahrt** | bei Fahrgemeinschaften am PC eine Seitenleiste rechts im Termin, auf dem Handy die Zeile **Anfahrt** (öffnet ein eigenes Fenster). Oben bei fremden Spielorten die **Route**: Karte vom Clubhaus zum Spielort, Kilometer und Fahrzeit, **Da sein** (Standard 30 Minuten vor Beginn) und **Losfahren spätestens**, Hinweis zum Spielort, **Route ab Clubhaus**, **Ab meinem Standort** (Google Maps) und **Teilen**. Darunter **Wie kommst du hin?** mit **Ich fahre**, **Mitfahren …** und **Selbst**; je Auto Fahrer, Abfahrt, Treffpunkt und je Sitz ein Kreis – grün mit Kürzel (Mitfahrer), **+** (mitfahren), gestrichelt (frei); darunter **Noch ohne Fahrt** und **Kommt selbst** |
 | Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt); mit Fahrgemeinschaft zeigt die Farbe, wie jemand hinkommt: blau fährt, grün fährt mit, orange noch ohne Fahrt, grau kommt selbst |
@@ -52,7 +52,7 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 ![An- und Abmeldung direkt in der Liste: bei „Wer ist dabei?“ dich selbst oder Familienmitglieder wählen (Beispiel mit erfundenem Namen)](bilder/kalender-anmelden.png)
 
 1. Öffne die Veranstaltung in der Liste oder im Monat.
-2. Wähle unter **Meine Rückmeldung** **Zusage**, **Vielleicht** oder **Absage**.
+2. Wähle unter **Meine Rückmeldung** **Zusage**, **Vielleicht** oder **Absage** – bei Mannschaftsterminen auch **Als Ersatz**, wenn du nur einspringst, falls jemand fehlt.
 3. Bringst du jemanden mit, trag die Zahl unter **Weitere Personen, die ich mitbringe** ein.
 4. Klicke **Speichern**.
 
@@ -75,6 +75,7 @@ Mit dem Recht zum Pflegen gibt es oben **Neue Veranstaltung** und **Mehrere anle
 | **Online-Teilnahme (Link, z. B. Teams-Meeting)** | erscheint als Leiste zum Beitreten |
 | **Nur für Gruppen (leer = alle Mitglieder)** | Mannschaften oder Gruppen, für die der Termin gilt |
 | **An- und Abmeldung** | Anmeldung einschalten, mit **Anmeldeschluss** und **Max. Teilnehmer** (leer = unbegrenzt) |
+| **Ziel Teilnehmer** | so viele sollen kommen, z. B. 15 Helfer – keine Grenze; die App [Rückmeldungen](kapitel:tco-rueckmeldungen) warnt, wenn weniger zugesagt haben |
 | **Weitere Personen anmeldbar (Begleitpersonen)** | erlaubt das Feld „Weitere Personen“ |
 | **Mitglieder sehen, wer zugesagt hat** | Teilnehmerliste für alle sichtbar |
 | **Teilnahmegebühr je Person (€)**, **Erlöskonto der Gebühr** | Gebühr und Konto aus dem Kontenstamm; leer = Standardkonto aus **Einstellungen → Kontenfindung** |
@@ -108,10 +109,10 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ![Reiter Gruppen / Mannschaften: Gruppenbaum mit Regeln, Mitgliederzahl und Aktionen je Gruppe](bilder/kalender-gruppen.png)
 
-### Zusagen, vielleicht, absagen
+### Zusagen, vielleicht, als Ersatz, absagen
 
-- **So geht es:** In der Liste das Haken- bzw. Kreuz-Symbol, oder Veranstaltung öffnen, unter **Meine Rückmeldung** **Zusage**, **Vielleicht** oder **Absage** (bzw. **Nicht dabei**), optional Kommentar und **Weitere Personen, die ich mitbringe**, **Speichern**. Bei Familien unter **Wer ist dabei?** die Personen anhaken.
-- **Wer darf:** jedes Mitglied für sich und seine Familie, bis zum Anmeldeschluss und nur bei Veranstaltungen seiner Gruppen.
+- **So geht es:** In der Liste das Haken- bzw. Kreuz-Symbol, oder Veranstaltung öffnen, unter **Meine Rückmeldung** **Zusage**, **Vielleicht**, **Als Ersatz** (nur Medenspiele und Mannschaftstermine) oder **Absage** (bzw. **Nicht dabei**), optional Kommentar und **Weitere Personen, die ich mitbringe**, **Speichern**. Bei Familien unter **Wer ist dabei?** die Personen anhaken.
+- **Wer darf:** jedes Mitglied für sich und seine Familie, bis zum Anmeldeschluss und nur bei Veranstaltungen seiner Gruppen – oder wenn du für ein Spiel als Ersatz angefragt wurdest (Push „Kannst du einspringen?“); dann siehst du das Spiel auch ohne die Mannschaftsgruppe.
 - **Danach:** Die Rückmeldung zählt sofort in der Teilnehmerzahl. Ist die Veranstaltung voll, kommst du auf die Warteliste und rückst bei einer Absage automatisch nach (mit Nachricht). Gibt es eine Teilnahmegebühr, kannst du nach der Zusage online bezahlen; sonst stellt der Kassenwart sie später als Forderung.
 
 ### Als Helfer eintragen oder austragen
@@ -250,7 +251,8 @@ Widerspricht der Spielplan der Regel (Heimspiel im Sommer nicht beim TCO, Winter
 
 ## Gut zu wissen
 
-- Gilt eine Veranstaltung nur für bestimmte Gruppen, sehen und melden sich nur deren Mitglieder an.
+- Gilt eine Veranstaltung nur für bestimmte Gruppen, sehen und melden sich nur deren Mitglieder an – und wer als Ersatz angefragt wurde.
+- **Als Ersatz** zählt nicht als Zusage. Wer wie geantwortet hat, werten Mannschaftsführer, Sport- und Jugendwart und Vorstand in der App [Rückmeldungen](kapitel:tco-rueckmeldungen) aus; dort erinnern sie auch alle ohne Rückmeldung.
 - Arbeitseinsätze aus dem Kalender wählst du beim Melden deiner Arbeitsstunden aus, siehe [Meine Arbeitsstunden](kapitel:tco-meine-arbeitsstunden).
 
 ## Wenn etwas nicht klappt

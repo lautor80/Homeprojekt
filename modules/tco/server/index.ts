@@ -79,6 +79,7 @@ import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
 import { gutscheinRoutes, P_GS } from './gutschein/routes.js';
 import { P_OZ, zahlungRoutes } from './zahlung/routes.js';
+import { P_RM, rueckmeldungenRoutes } from './rueckmeldungen/routes.js';
 import { lsvsRoutes, P_LSVS } from './lsvs/routes.js';
 import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
 import { P_SB, spielberichtRoutes } from './sport/spielbericht-routes.js';
@@ -254,6 +255,7 @@ async function routes(app: FastifyInstance) {
   await sportRoutes(app);
   await spielberichtRoutes(app);
   await mannschaftsmeldungRoutes(app);
+  await rueckmeldungenRoutes(app);
   await spielpartnerRoutes(app);
   await arbeitsstundenRoutes(app);
   await analyseRoutes(app);
@@ -411,6 +413,10 @@ const tco: ServerModule = {
     { area: 'Sport', app: 'Spielberichte', id: P_SB.import, text: 'Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU importieren (eingefügte Tabelle), Spieltage ohne Bericht und Meldelisten löschen', requires: [P_SB.display] },
     { area: 'Sport', app: 'Anmeldematrix', id: P_MM.display, text: 'Anmeldematrix ansehen: Angaben aller Mitglieder je Mannschaft (fest, Ersatz, nicht), Summen, CSV' },
     { area: 'Sport', app: 'Anmeldematrix', id: P_MM.edit, text: 'Abfragen der Mannschaftsmeldung anlegen, Mannschaften wählen, öffnen und schließen, löschen; Angaben für Mitglieder eintragen', requires: [P_MM.display] },
+    { area: 'Sport', app: 'Rückmeldungen', id: P_RM.display, text: 'Rückmeldungen ansehen: wer zu Medenspielen und Mannschaftsterminen zu- oder abgesagt hat – Mannschaftsführer sehen ihre eigenen Mannschaften (Rolle „Mannschaftsführer“ in der Mitgliedergruppe); offene erinnern, Ersatz anfragen' },
+    { area: 'Sport', app: 'Rückmeldungen', id: P_RM.mannschaften, text: 'Rückmeldungen aller Mannschaften (Sportwart, Jugendwart): Medenspiele und Mannschaftstermine der Erwachsenen und der Jugend, Ansicht je Person, automatische Erinnerung einstellen', requires: [P_RM.display] },
+    { area: 'Sport', app: 'Rückmeldungen', id: P_RM.jugend, text: 'Rückmeldungen zu Jugendtraining und Jugend-Events (Jugendwart)', requires: [P_RM.display] },
+    { area: 'Sport', app: 'Rückmeldungen', id: P_RM.alle, text: 'Rückmeldungen zu allen Terminen des Vereinskalenders (Vorstand): auch Veranstaltungen, Arbeitseinsätze und Sitzungen, automatische Erinnerung einstellen', requires: [P_RM.display] },
 
     { area: 'Jugend', app: 'Teilnehmer Jugendtraining', id: P_TN.display, text: 'Teilnehmer Jugendtraining anzeigen' },
     { area: 'Jugend', app: 'Teilnehmer Jugendtraining', id: P_TN.edit, text: 'Trainingszeiten der Teilnehmer je Saison (Sommer/Winter) pflegen: Wochentage Mo–So mit Uhrzeit, Zeiten aus einer anderen Saison übernehmen', requires: [P_TN.display] },
@@ -632,6 +638,8 @@ const tco: ServerModule = {
     { type: 'KAL_EVENT', text: 'Veranstaltung (Vereinskalender)', permission: P_KAL.edit },
     { type: 'KAL_ANMELDUNG', text: 'An-/Abmeldung Veranstaltung', permission: P_KAL.edit },
     { type: 'KAL_GRUPPE', text: 'Mitgliedergruppe / Mannschaft', permission: P_KAL.edit },
+    { type: 'KAL_ERSATZ', text: 'Als Ersatz angefragt (Rückmeldungen)', permission: P_RM.display },
+    { type: 'KAL_RM_CFG', text: 'Einstellung automatische Erinnerung (Rückmeldungen)', permission: P_RM.display },
     { type: 'HB_KAPITEL', text: 'Vereinshandbuch (Kapitel)', permission: P_HB.edit },
     { type: 'CL_CHECKLISTE', text: 'Checkliste (Kopf, Schritte, Veranstaltungen, Stand)', permission: P_CL.display },
     { type: 'VS_SITZUNG', text: 'Vorstandssitzung (Kopf, Teilnehmer, Tagesordnung, Beschlüsse, Aufgaben)', permission: P_VS.display },
