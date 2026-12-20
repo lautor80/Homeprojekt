@@ -150,7 +150,8 @@ test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine
   // Erinnerung am Monatsersten: Stichtag 25. des Vormonats; Nils nur für seine Zähler, Admin für alle offenen
   assert.equal(stichtag('2027-01-01'), '2026-12-25');
   assert.equal(stichtag('2026-07-01'), '2026-06-25');
-  ok(await nils('POST', `${M}/zaehler/${zEg}/ablesungen`, { datum: '2026-12-28', stand: 120 }));
+  // Ablesung nach dem Stichtag: direkt in die Tabelle – über die Oberfläche ließe die Prüfung kein Datum in der Zukunft zu
+  await sql`insert into miete.ablesungen (zaehler_id, datum, stand) values (${zEg}, '2026-12-28', 120)`;
   const e = await erinnerungen('2027-01-01');
   const fuerNils = e.find((x) => x.userId === nilsId);
   assert.deepEqual(fuerNils?.zaehler.map((z) => z.bezeichnung), ['Allgemeinstrom']);
