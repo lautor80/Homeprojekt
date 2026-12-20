@@ -228,10 +228,17 @@ export function Spielbericht() {
               : <>Noch nicht aus nuLiga übernommen – der nächtliche Abgleich holt ihn, sobald der Gastgeber das Ergebnis eingetragen hat.</>}
           </div>
           {r.quelle === 'nuliga' && r.nuliga?.hinweis && <div style={{ marginTop: '0.25rem' }}><b>Hinweise:</b> {r.nuliga.hinweis}</div>}
-          {(r.darf || r.pruefen) && (r.quelle === 'nuliga' || !r.gespeichert || r.status === 'entwurf') && (
+          {(r.darf || r.pruefen) && !r.abgerechnet && (r.quelle === 'nuliga' || !r.gespeichert || r.status === 'entwurf') && (
             <Button icon="download-from-cloud" disabled={busy} onClick={nuligaLaden} style={{ marginTop: '0.4rem' }}
                     tooltip="Spielbericht sofort aus nuLiga holen (öffentliche Seite, ohne Anmeldung)">Jetzt aus nuLiga laden</Button>
           )}
+        </MessageStrip>
+      )}
+      {r.abgerechnet && (
+        <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          <b>Abgerechnet:</b> In der Hallenabrechnung in Rechnungen übernommen am {zeitpunkt(r.abgerechnet.am)}{r.abgerechnet.von ? ` (${r.abgerechnet.von})` : ''}
+          {r.abgerechnet.rechnungen.length ? <> · Rechnung{r.abgerechnet.rechnungen.length > 1 ? 'en' : ''} {r.abgerechnet.rechnungen.join(', ')}</> : null}.
+          {' '}Der Spieltag wird unter „Rechnung ohne Buchung“ nicht mehr angeboten.
         </MessageStrip>
       )}
       {r.rueckgabe && r.status === 'entwurf' && (
