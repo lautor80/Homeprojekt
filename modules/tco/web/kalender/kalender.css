@@ -153,6 +153,8 @@
 .portal-kal__mit-seite { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1rem; align-items: start; }
 .portal-fg-seite { position: sticky; top: 0; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border-radius: 0.5rem;
   background: var(--sapList_HeaderBackground, #f7f9fb); border: 1px solid var(--sapList_BorderColor, #e5e5e5); color: var(--sapTextColor); }
+.portal-fg-handy { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem; border-radius: 0.5rem;
+  background: var(--sapList_HeaderBackground, #f7f9fb); border: 1px solid var(--sapList_BorderColor, #e5e5e5); }
 .portal-fg-seite__kopf { display: flex; align-items: center; gap: 0.375rem; font-size: var(--sapFontLargeSize, 1rem); }
 .portal-fg { display: flex; flex-direction: column; gap: 0.5rem; }
 .portal-fg__chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.125rem 0.625rem 0.125rem 0.5rem; border-radius: 1rem; border: 1px solid transparent;

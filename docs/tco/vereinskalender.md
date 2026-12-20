@@ -22,8 +22,10 @@ Tests: `server/test/tco_kalender_regeln.test.ts` (Nachrücken, Gebührenplan), `
 
 Seit 20.12.2026 steht die Fahrgemeinschaft nicht mehr in der Teilnehmerliste, sondern als Seitenleiste **Anfahrt** rechts im
 Termin (`Anfahrt` in `Fahrgemeinschaft.tsx`, Dialog dann `DIALOG_BREITE.XL`, Raster `.portal-kal__mit-seite`). Unter
-Tablet-Breite (`useKlein(BREITE.tablet)`) zeigt der Termin stattdessen die Zeile `AnfahrtZeile`, die die Anfahrt in einem
-eigenen Dialog öffnet. Autos sind kompakt: je Sitz ein Kreis (Kürzel, „+“ zum Mitfahren, gestrichelt frei). Die Namen der
+Tablet-Breite (`useKlein(BREITE.tablet)`) steht die Fahrgemeinschaft direkt im Termin über der Teilnehmerliste (`.portal-fg-handy`);
+die Route ist dort eine Zeile, die Karte und Zeiten in einem eigenen Dialog öffnet. (Bis 20.12. nachmittags war es eine Zeile
+„Anfahrt“ mit eigenem Dialog – Torsten fand die Fahrgemeinschaft auf dem Handy nicht mehr, zumal die Zeile seit der Route nur noch
+die Fahrzeit nannte.) Autos sind kompakt: je Sitz ein Kreis (Kürzel, „+“ zum Mitfahren, gestrichelt frei). Die Namen der
 Teilnehmerliste sind nach `fahrtArt` eingefärbt (Mitglieder: nach Name, Pflege: nach Adressnummer mit Kennzeichen je Zeile).
 Ursprünglich (19.12.):
 
