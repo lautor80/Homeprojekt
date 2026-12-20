@@ -28,7 +28,9 @@ export const ERFASSEN_PFAD = (id: number, haus: number | null | undefined) => `/
 /** Wohnung bzw. Rolle des Zählers als Ort (Untertitel, Rundgang) */
 export function zaehlerOrt(z: Zaehler, einheiten: Einheit[]): string {
   const e = einheiten.find((x) => x.id === z.einheit_id);
-  return e ? `${e.kuerzel} – ${e.bezeichnung}` : z.haupt_id ? 'Gemeinschaftszähler' : 'Hauptzähler';
+  if (e) return `${e.kuerzel} – ${e.bezeichnung}`;
+  // ohne Leserecht auf die Wohnungen (Nur-Erfassen) bleibt es bei „Wohnung“
+  return z.einheit_id ? 'Wohnung' : z.haupt_id ? 'Gemeinschaftszähler' : 'Hauptzähler';
 }
 
 export const erfassZaehler = (z: Zaehler, einheiten: Einheit[]): ErfassZaehler => {

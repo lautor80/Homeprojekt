@@ -14,7 +14,7 @@ import { HausAuswahl, mitHaus, useEigen, useHaus } from './haus';
 import { ZaehlerImportDialog } from './ZaehlerImport';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AusgeblendeteSchalter, ZaehlerAktionen, ZaehlerLoeschen } from './ZaehlerAktionen';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { QrDialog, StandErfassenDialog } from '@core/components/zaehler/StandErfassung';
 import { ADRESSEN, ARTEN as STAND_ARTEN, ERFASSEN_PFAD, QR_URL, erfassZaehler } from './ZaehlerErfassen';
@@ -23,6 +23,8 @@ import { ADRESSEN, ARTEN as STAND_ARTEN, ERFASSEN_PFAD, QR_URL, erfassZaehler } 
 interface VertragKurz { id: number; zaehler_id: number; status: string; anbieter: string; tarif: string | null; beginn: string; ende: string | null; fristen: { ampel: 'gruen' | 'gelb' | 'rot' | null; kuendigenBis: string | null; naechstesEnde: string | null } }
 
 const EDIT = 'miete.zaehler:edit';
+/** nur Zählerstände erfassen (Hausmeister) – Pfleger haben es immer mit */
+const ABLESEN = 'miete.ablesung:edit';
 const ARTEN = [{ key: 'strom', text: 'Strom' }, { key: 'waerme', text: 'Wärme' }, { key: 'wasser', text: 'Wasser' }, { key: 'gas', text: 'Gas' }, { key: 'sonstig', text: 'Sonstiges' }];
 /** Würde der Zähler hinter „hauptId“ einen Kreis bilden (hinter sich selbst oder einem eigenen Unterzähler)? Wie zaehlerKreis im Server. */
 function zaehlerKreis(alle: Pick<Zaehler, 'id' | 'haupt_id'>[], id: number, hauptId: number | null): boolean {
@@ -44,7 +46,13 @@ const stand = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 
  * hinter dem Zähler einer Partei, wird ihr Verbrauch dort abgezogen. Gemeinsamer Verbrauch wird je Kostenart nach Fläche,
  * Personen oder zu gleichen Teilen geteilt.
  */
-export const ZaehlerSeite = mitHaus(ZaehlerInhalt);
+const ZaehlerMitHaus = mitHaus(ZaehlerInhalt);
+/** Wer nur Zählerstände erfassen darf (Hausmeister), landet über dieselbe Kachel direkt auf der Handy-Erfassung */
+export function ZaehlerSeite() {
+  const can = useCan();
+  if (!can('miete.zaehler:display')) return <Navigate to="/miete/zaehler/erfassen" replace />;
+  return <ZaehlerMitHaus />;
+}
 
 function ZaehlerInhalt() {
   const can = useCan();
@@ -93,12 +101,12 @@ function ZaehlerInhalt() {
       <Section key={z.id} title={`${tiefe ? `${'\u00a0\u00a0'.repeat(tiefe - 1)}↳ ` : ''}${z.bezeichnung}`} count={z.ablesungen.length}
         status={<>{z.einheit_id ? <ObjectStatus state="Information">{einheit(z.einheit_id)}</ObjectStatus> : z.haupt_id ? <ObjectStatus state="Indication05">Gemeinschaft</ObjectStatus> : <ObjectStatus>Hauptzähler</ObjectStatus>}
           {!z.aktiv && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}</>}
-        actions={can(EDIT) && <>
+        actions={(can(EDIT) || can(ABLESEN)) && <>
           <Button icon="add" onClick={() => setAblesen({ z })}>Ablesung</Button>
           <Button design="Transparent" icon="qr-code" tooltip="QR-Code für den Zähler – öffnet am Handy die Erfassung" onClick={() => setQr(z)} />
-          <Button design="Transparent" icon="edit" tooltip="Zähler ändern" onClick={() => setDialog(z)} />
+          {can(EDIT) && <><Button design="Transparent" icon="edit" tooltip="Zähler ändern" onClick={() => setDialog(z)} />
           <ZaehlerAktionen nurSymbol z={z} ablesungen={z.ablesungen.length} vertraege={vertraegeVon(z.id)}
-            unter={alle.filter((u) => u.haupt_id === z.id).map((u) => u.bezeichnung)} onGeaendert={() => { zs.reload(); versorgung.reload(); }} />
+            unter={alle.filter((u) => u.haupt_id === z.id).map((u) => u.bezeichnung)} onGeaendert={() => { zs.reload(); versorgung.reload(); }} /></>}
         </>} flush>
         <div className="portal-muted" style={{ padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}>
           {[z.nummer && `Nr. ${z.nummer}`, ARTEN.find((a) => a.key === z.art)?.text, letzte && `zuletzt ${stand(letzte.stand)} ${z.masseinheit} am ${dat(letzte.datum)}`].filter(Boolean).join(' · ')}
@@ -123,7 +131,7 @@ function ZaehlerInhalt() {
   return (
     <AppPage title="Zähler" subtitle={`${alle.length} Zähler`}
       actions={<><HausAuswahl /><AusgeblendeteSchalter anzahl={nAus} an={mitAusgeblendeten} onChange={setMitAusgeblendeten} />{can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}
-        {can(EDIT) && <Button icon="iphone" tooltip="Rundgang am Handy: Zähler für Zähler erfassen, mit Foto" onClick={() => navigate(ERFASSEN_PFAD(alle.find((z) => z.aktiv)?.id ?? 0, haus?.id).replace(/&?zaehler=0$/, ''))}>Am Handy erfassen</Button>}
+        {(can(EDIT) || can(ABLESEN)) && <Button icon="iphone" tooltip="Rundgang am Handy: Zähler für Zähler erfassen, mit Foto" onClick={() => navigate(ERFASSEN_PFAD(alle.find((z) => z.aktiv)?.id ?? 0, haus?.id).replace(/&?zaehler=0$/, ''))}>Am Handy erfassen</Button>}
         {can(EDIT) && <Button icon="upload" onClick={() => setImportieren(true)}>Zählerstände importieren</Button>}</>}>
       {zs.error && <MessageStrip design="Negative" hideCloseButton>{zs.error}</MessageStrip>}
       {!eigen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
