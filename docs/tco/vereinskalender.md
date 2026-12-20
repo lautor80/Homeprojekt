@@ -18,7 +18,14 @@ Das Regelwerk schlägt auch bei „Mehrere anlegen“ die Gruppe vor. Monatsrast
 
 Tests: `server/test/tco_kalender_regeln.test.ts` (Nachrücken, Gebührenplan), `server/test/tco_kalender.test.ts` (Warteliste, Helferplan, Teilnahmegebühr).
 
-## Fahrgemeinschaft in der Teilnehmerliste (19.12.2026)
+## Fahrgemeinschaft in der Teilnehmerliste (19.12.2026) → Seitenleiste „Anfahrt“ (20.12.2026)
+
+Seit 20.12.2026 steht die Fahrgemeinschaft nicht mehr in der Teilnehmerliste, sondern als Seitenleiste **Anfahrt** rechts im
+Termin (`Anfahrt` in `Fahrgemeinschaft.tsx`, Dialog dann `DIALOG_BREITE.XL`, Raster `.portal-kal__mit-seite`). Unter
+Tablet-Breite (`useKlein(BREITE.tablet)`) zeigt der Termin stattdessen die Zeile `AnfahrtZeile`, die die Anfahrt in einem
+eigenen Dialog öffnet. Autos sind kompakt: je Sitz ein Kreis (Kürzel, „+“ zum Mitfahren, gestrichelt frei). Die Namen der
+Teilnehmerliste sind nach `fahrtArt` eingefärbt (Mitglieder: nach Name, Pflege: nach Adressnummer mit Kennzeichen je Zeile).
+Ursprünglich (19.12.):
 
 Die Fahrgemeinschaft (Issue #807, Migration 217) stand bisher als Textliste ganz unten im Termin. Jetzt steht sie in der
 Teilnehmerliste direkt unter „Meine Rückmeldung“ (`web/kalender/Fahrgemeinschaft.tsx`, eingebunden in `Kalender.tsx`):

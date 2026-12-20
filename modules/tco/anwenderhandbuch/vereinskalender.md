@@ -42,8 +42,8 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 | **Teilnahmegebühr:** | Betrag je Person und ob deine bezahlt ist; nach der Zusage kannst du sie meist gleich online bezahlen |
 | **Meine Rückmeldung** | **Zusage**, **Vielleicht** oder **Absage**, ein **Kommentar (optional)** und **Weitere Personen, die ich mitbringe** |
 | **Wer ist dabei?** | statt „Meine Rückmeldung“, wenn auch Personen deiner Familie teilnehmen können: Ausgewählte sagen zu, alle anderen ab |
-| **Wie kommst du hin?** | gelber Hinweis bei Fahrgemeinschaften, solange du zugesagt und noch keine Fahrt hast: **Ich fahre**, **Ich fahre mit …** oder **Komme selbst** |
-| Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt); mit Fahrgemeinschaft nach Autos gruppiert: je Auto eine Karte mit dem Fahrer (blau, Auto), den Mitfahrern (grün, Person), freien Plätzen (gestrichelt, **+ Mitfahren**), Abfahrt und Treffpunkt; darunter **Noch ohne Fahrt** (orange) und **Kommt selbst** (grau) |
+| **Anfahrt** | bei Fahrgemeinschaften am PC eine Seitenleiste rechts im Termin, auf dem Handy die Zeile **Anfahrt** (öffnet ein eigenes Fenster): **Wie kommst du hin?** mit **Ich fahre**, **Mitfahren …** und **Selbst**; je Auto Fahrer, Abfahrt, Treffpunkt und je Sitz ein Kreis – grün mit Kürzel (Mitfahrer), **+** (mitfahren), gestrichelt (frei); darunter **Noch ohne Fahrt** und **Kommt selbst** |
+| Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt); mit Fahrgemeinschaft zeigt die Farbe, wie jemand hinkommt: blau fährt, grün fährt mit, orange noch ohne Fahrt, grau kommt selbst |
 | **Helferplan** | **Gesuchte Helfer** je Aufgabe und Zeit; **Ich helfe** trägt dich ein, **Austragen** nimmt dich heraus |
 | **Meldelisten** | bei Medenspielen aus nuLiga die Meldelisten beider Mannschaften als PDF |
 
@@ -122,13 +122,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Fahrgemeinschaft: fahren oder mitfahren
 
-- **So geht es:** Nach deiner **Zusage** fragt der gelbe Hinweis **Wie kommst du hin?**:
-  - **Ich fahre** (oder die gestrichelte Karte **Ich fahre – Plätze anbieten**): **Freie Plätze**, **Abfahrt** (HH:MM), **Treffpunkt** (Standard Clubhaus), optional **Notiz**, **Sichern**. In deiner Auto-Karte änderst du mit **Ändern** oder nimmst die Fahrt mit **Zurückziehen** zurück.
-  - **Ich fahre mit …** wählt ein Auto mit freiem Platz – oder du tippst in einer Auto-Karte direkt auf **+ Mitfahren**. Austragen: auf deinen grünen Namen im Auto tippen (✕).
-  - **Komme selbst**, wenn du direkt hinfährst; **Doch fahren oder mitfahren** nimmt das zurück.
+- **So geht es:** Nach deiner **Zusage** fragt **Anfahrt** (am PC rechts im Termin, auf dem Handy über die Zeile **Anfahrt**) **Wie kommst du hin?**:
+  - **Ich fahre** (oder **Ich fahre – Plätze anbieten**): **Freie Plätze**, **Abfahrt** (HH:MM), **Treffpunkt** (Standard Clubhaus), optional **Notiz**, **Sichern**. In deinem Auto änderst du mit **Ändern** oder nimmst die Fahrt mit **Zurückziehen** zurück.
+  - **Mitfahren …** wählt ein Auto mit freiem Platz – oder du tippst im Auto auf den Kreis **+**. Austragen: auf deinen grünen Kreis im Auto tippen.
+  - **Selbst**, wenn du direkt hinfährst; **Ändern** nimmt das zurück.
 - **Wer darf:** Mitglieder der Mannschaft bzw. der Gruppen der Veranstaltung, bis zum Termin. Wer selbst fährt, fährt nicht woanders mit; je Veranstaltung gibt es eine Mitfahrt. Mitfahren oder Fahren hebt „Komme selbst“ auf und umgekehrt.
 - **Danach:** Alle mit Einblick in die Teilnehmerliste sehen auf einen Blick, wer fährt, wer mitfährt, wer selbst kommt und wer noch ohne Fahrt ist. Kurz vor der Abfahrt kommt ein Push mit dem Treffpunkt; hast du zugesagt, noch keine Fahrt, nicht „Komme selbst“ gewählt und ist noch Platz frei, kommt vorher einmal ein Hinweis. Zieht ein Fahrer zurück, werden seine Mitfahrer benachrichtigt.
-- **Mannschaftsführer:** tippen unter **Noch ohne Fahrt** einen orangen Namen an und wählen ein Auto oder **kommt selbst**; einen grünen Namen im Auto bzw. einen grauen unter **Kommt selbst** antippen nimmt ihn wieder heraus. Sie können auch eine Fahrt zurückziehen.
+- **Mannschaftsführer:** tippen unter **Noch ohne Fahrt** einen orangen Namen an und wählen ein Auto oder **kommt selbst**; einen grünen Kreis im Auto bzw. einen grauen unter **Kommt selbst** antippen nimmt ihn wieder heraus. Sie können auch eine Fahrt zurückziehen.
 
 ### Meldelisten ansehen
 
