@@ -161,6 +161,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   ist es in der Datenbank im Klartext (wie die übrigen Zugangsdaten des Portals, z. B. Verbindungen) – Sicherungen daher
   verschlüsselt anlegen. Passwort leeren und sichern = löschen.
 - **Preise ab Stichtag** (brutto): Arbeitspreis ct/kWh, Grundpreis €/Monat, Abschlag €/Monat. Preisänderung = neue Zeile.
+  Jede Zeile lässt sich ändern (Stift), auch *Gültig ab*. Wird der Lieferbeginn im Vertrag verschoben, wandert der erste
+  Preis mit, wenn er ab dem alten Beginn galt oder erst nach dem neuen beginnt (z. B. Grundversorgung rückwirkend ab Wechsel).
 - **Ein Vertrag je Zähler**: Überschneidungen liefernder Verträge werden abgelehnt. Beim Anlegen des Nachfolgers kann der
   laufende Vertrag zum Vortag beendet werden (*gekündigt* bzw. *beendet*). Angebote dürfen sich überschneiden.
 - **Kosten** = Verbrauch aus den Ablesungen (Grenzen wie in der Abrechnung, sonst linear) × Arbeitspreis je Preisperiode +
@@ -187,9 +189,18 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   bestehenden Vertrags: abgelegtes PDF wird ebenfalls ausgelesen → *Erkannte Werte übernehmen* bzw. *als neuen Preis vormerken*.
 - **Anlagen**: Anlagen-Rahmen (`AnlagenRahmen`), Ablagekontext *Versorgungsvertrag* (`versorgung.vertrag`: Titel
   „Versorgungsvertrag {zaehler} – {anbieter} {tarif}“, Korrespondent = Anbieter, Tags „Versorgungsvertrag, {objekt}“); das Portal
-  speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich.
+  speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich – auch schon beim neuen Vertrag
+  (*Link verknüpfen* bzw. die Paperless-Suche des Rahmens; vorgemerkt, mit dem Sichern verknüpft).
 - **Seit Vertragsbeginn** (20.12.2026, Torsten): Die Vertragsliste zeigt je Vertrag Verbrauch und Kosten ab Vertragsbeginn bis zur
   letzten Ablesung im Vertrag (bzw. Vertragsende), ohne Schätzung darüber hinaus; „*“ = Teil geschätzt (Ablesung zum Beginn fehlt).
+- **Folgevertrag** (20.12.2026, Torsten): abgeschlossener Vertrag mit Lieferbeginn in der Zukunft. Kein eigener gespeicherter
+  Status – solange der Beginn in der Zukunft liegt, zeigt das Portal „Folgevertrag ab …“, am Startdatum wird er von selbst der
+  laufende Vertrag (kein Job nötig). Anlegen über **Folgevertrag** auf der Zählerkarte (Beginn vorbelegt: Tag nach dem Ende bzw.
+  nächstmöglichen Ende des laufenden Vertrags, der laufende Vertrag endet am Vortag) oder im Angebot **Als Folgevertrag
+  abschließen**. Die Karte zeigt den Wechseltag; meist kündigt der neue Anbieter, sonst gilt *kündbar bis* am alten Vertrag.
+- **Geplanter Jahresverbrauch** (kWh/Jahr, Angabe beim Abschluss, Grundlage des Abschlags): Feld je Vertrag, aus der
+  Auftragsbestätigung erkannt („Jahresverbrauch“, „voraussichtlicher Verbrauch“ …). Spalte *Plan / Jahr*, Kachel **Verbrauch
+  gegen Plan** (Ist der letzten 12 Monate und Hochrechnung gegen Plan); mehr als 10 % darüber → Warnung mit kostendeckendem Abschlag.
 - **Zähler**: Die Zählerkarte zeigt den laufenden Vertrag mit *kündbar bis* und Ampel, Knopf *Verträge*.
 - **Dokumente per Drag & Drop** (auch Strg+V) auf die ganze Seite oder auf die Karte eines Zählers: Ablage im Paperless der
   Vermietung (dieselbe Anbindung wie Kostenbelege und Nebenkostenabrechnungen). PDFs werden ausgelesen; passt der Anbieter zum

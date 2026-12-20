@@ -38,6 +38,8 @@ export interface Versorgung {
   preisgarantie_bis: string | null;
   bonus: number;
   vorkasse: boolean;
+  /** geplanter Jahresverbrauch laut Vertrag (kWh) */
+  verbrauch_plan?: number | null;
   preise: VersorgungPreis[];
 }
 
@@ -300,6 +302,8 @@ export function fristen(v: Versorgung, heute: string): Fristen {
     }
   }
   if (sonder && v.status === 'aktiv') { texte.push(sonder.text); hebe('rot'); }
+  // Folgevertrag: abgeschlossen, Lieferbeginn in der Zukunft – wird am Startdatum von selbst der laufende Vertrag
+  if (v.beginn > heute) texte.push(`Folgevertrag – Lieferbeginn am ${de(v.beginn)}.`);
 
   if (v.ende) {
     if (v.ende < heute && v.status === 'aktiv') { texte.push(`Das Vertragsende (${de(v.ende)}) ist vorbei – Status auf „beendet“ setzen oder Ende korrigieren.`); hebe('rot'); }
