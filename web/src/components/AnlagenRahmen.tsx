@@ -81,9 +81,12 @@ export function AnlagenRahmen({
   const sitzung = useContext(SessionContext);
   const { pathname } = useLocation();
   // eingebettete Suche des Moduls dieser Seite (nur angemeldet, mit dem Recht des Moduls) – nie die eines anderen Moduls
+  // Auf allgemeinen Seiten (z. B. Aufgabe aus dem Arbeitsvorrat der Startseite) gibt es kein Modul der Seite – dann wie bisher
+  // die erste Suche, die der Benutzer nutzen darf
   const kontext = modul ?? modulVonPfad(pathname);
-  const eigene = sitzung && kontext ? enabledModules(sitzung.me.modules).find((m) => m.id === kontext)?.anlagenLinkSuche : undefined;
-  const linkSuche = eigene && checkPermission(sitzung!.me.permissions, eigene.permission, sitzung!.me.aus?.rechte) ? eigene : null;
+  const darf = (x?: { permission?: string }) => !!x && !!sitzung && checkPermission(sitzung.me.permissions, x.permission, sitzung.me.aus?.rechte);
+  const module = sitzung ? enabledModules(sitzung.me.modules) : [];
+  const linkSuche = (kontext ? [module.find((m) => m.id === kontext)?.anlagenLinkSuche] : module.map((m) => m.anlagenLinkSuche)).find(darf) ?? null;
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 

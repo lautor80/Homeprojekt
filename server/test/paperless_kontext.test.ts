@@ -36,7 +36,7 @@ test('Treffer der Vermietungs-Suche werden als Paperless-Dokument erkannt, ander
 test('Anlagen-Rahmen nimmt nur die Suche des eigenen Moduls; die Vermietung hat ihre eigene', () => {
   const rahmen = fs.readFileSync(path.join(ROOT, 'web/src/components/AnlagenRahmen.tsx'), 'utf8');
   assert.match(rahmen, /modulVonPfad\(pathname\)/);
-  assert.doesNotMatch(rahmen, /map\(\(m\) => m\.anlagenLinkSuche\)/, 'nicht mehr die erste Suche irgendeines Moduls');
+  assert.match(rahmen, /kontext \? \[module\.find\(\(m\) => m\.id === kontext\)\?\.anlagenLinkSuche\]/, 'auf Seiten eines Moduls nur dessen Suche');
   const miete = fs.readFileSync(path.join(ROOT, 'modules/miete/web/index.ts'), 'utf8');
   assert.match(miete, /anlagenLinkSuche: \{[^}]*component: LinkSuche/);
   const suche = fs.readFileSync(path.join(ROOT, 'modules/miete/web/PaperlessSuche.tsx'), 'utf8');

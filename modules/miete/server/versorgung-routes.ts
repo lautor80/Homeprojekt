@@ -14,7 +14,7 @@ import { K, paperless } from './paperless.js';
 import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten, preisStaende, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { hausId, hausVon, imHaus } from './haus.js';
-import { wohnungen, zaehlerSichtbar } from './zugriff.js';
+import { paperlessFreiPruefen, wohnungen, zaehlerSichtbar } from './zugriff.js';
 
 /**
  * Versorgungsverträge der Vermietung (19.12.2026): je Zähler ein Liefervertrag mit Preisen ab Stichtag, Fristen,
@@ -385,6 +385,7 @@ export function versorgungRoutes(app: App) {
     // Treffer der Paperless-Suche der Vermietung („Paperless-Dokument verknüpfen“): als Paperless-Dokument verknüpfen, nicht als Link
     const plId = paperlessIdAusLink(b.url);
     if (plId) {
+      await paperlessFreiPruefen(req);
       await (await paperless()).dokument(plId).catch(() => { throw new BusinessError(`Dokument ${plId} gibt es im Paperless der Vermietung nicht.`, 404); });
       await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, paperless_id, erstellt_von) values (${id}, ${b.bezeichnung ?? `Paperless-Dokument ${plId}`}, ${plId}, ${benutzer(req)})`);
       return { text: 'Paperless-Dokument verknüpft.' };

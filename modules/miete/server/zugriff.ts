@@ -100,6 +100,14 @@ for (const p of ['/abrechnungen/:id/versendet', '/abrechnungen/:id/pdf', '/abrec
 
 const verboten = (text: string) => new BusinessError(text, 403);
 
+/**
+ * Das private Paperless der Vermietung hält die Dokumente aller Häuser (auch des selbst bewohnten). Frei darin suchen, beliebige
+ * Dokumente öffnen und per Nummer verknüpfen darf deshalb nur, wer auf keine Häuser oder Wohnungen beschränkt ist (20.12.2026).
+ */
+export async function paperlessFreiPruefen(req: FastifyRequest): Promise<void> {
+  if (await bereichVon(req)) throw verboten('Die Suche im Paperless der Vermietung gibt es nur mit Zugriff auf alle Häuser – du bist auf einzelne Häuser oder Wohnungen beschränkt.');
+}
+
 function ortPruefen(b: Map<number, Set<number> | null>, ort: Ort, schluessel: string) {
   if (!b.has(ort.objekt_id)) throw verboten('Kein Zugriff auf dieses Haus.');
   const w = b.get(ort.objekt_id)!;

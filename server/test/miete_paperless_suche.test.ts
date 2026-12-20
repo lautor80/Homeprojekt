@@ -104,3 +104,18 @@ test('gewählter Treffer hängt als Paperless-Dokument am Versorgungsvertrag', a
   assert.match(datei.ct, /pdf/);
   assert.equal(verein.anfragen.length, 0);
 });
+
+test('wer auf Häuser oder Wohnungen beschränkt ist, sucht nicht frei im privaten Paperless', async () => {
+  const [{ id: adminId }] = await sql`select id::text as id from core.users where username = 'admin'`;
+  const [{ id: haus }] = await sql`select id from miete.objekt order by id limit 1`;
+  await sql`insert into miete.zugriff (user_id, objekt_id) values (${adminId}, ${haus})`;
+  try {
+    const r = await admin('GET', `${M}/paperless/suche?q=strom`);
+    assert.equal(r.status, 403);
+    assert.match(r.body.message, /nur mit Zugriff auf alle Häuser/);
+    assert.equal((await admin('GET', `${M}/paperless/8/datei`)).status, 403, 'nicht verknüpftes Dokument nicht per Nummer öffnen');
+    assert.equal((await admin('GET', `${M}/paperless/7/datei`)).status, 200, 'verknüpftes Dokument weiter');
+  } finally {
+    await sql`delete from miete.zugriff where user_id = ${adminId}`;
+  }
+});

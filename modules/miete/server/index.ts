@@ -17,7 +17,7 @@ import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
 import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragImHaus } from './haus.js';
-import { bereichVon, wohnungen, zaehlerSichtbar, zugriffPruefen } from './zugriff.js';
+import { bereichVon, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
 import { zaehlerAusDateien } from './zaehler-import.js';
 import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
@@ -576,6 +576,7 @@ const mod: ServerModule = {
      */
     app.get('/paperless/suche', { preHandler: requireAuth() }, async (req) => {
       plRecht(req);
+      await paperlessFreiPruefen(req);
       const { q } = z.object({ q: z.string().trim().max(100).default('') }).parse(req.query);
       const pl = await paperless();
       if (!q) return sicherSuchen(() => neuesteDokumente(pl, [{}]), req.log);
@@ -601,7 +602,10 @@ const mod: ServerModule = {
       const [{ n }] = await sql`select (select count(*) from miete.kosten where paperless_id = ${id}) + (select count(*) from miete.abrechnungen where paperless_id = ${id})
                                      + (select count(*) from miete.versorgung_anlagen where paperless_id = ${id}) as n`;
       // nicht verknüpft: nur, wer im Paperless der Vermietung suchen darf (Vorschau in der Suche)
-      if (!Number(n) && !can(req, P.kostenDisplay) && !can(req, P.versorgungDisplay)) throw new BusinessError('Dokument ist nicht verknüpft.', 404);
+      if (!Number(n)) {
+        if (!can(req, P.kostenDisplay) && !can(req, P.versorgungDisplay)) throw new BusinessError('Dokument ist nicht verknüpft.', 404);
+        await paperlessFreiPruefen(req);
+      }
       const d = await (await paperless()).download(id);
       return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
     });

@@ -28,7 +28,8 @@ Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahm
    Daneben **„Paperless-Dokument verknüpfen“** (17.12.2026): eingebettete Livesuche (`WebModule.anlagenLinkSuche`). Der gewählte
    Treffer geht über dasselbe `verknuepfen` wie ein Link – keine Kopie.
    **Im Kontext der App** (20.12.2026, Torsten): Es gilt nur die Suche des Moduls, zu dem die Seite gehört (erster Pfadteil,
-   `modulVonPfad` in `web/src/modules.ts`, oder Eigenschaft `modul`) – nie die eines anderen Moduls. Jedes Modul sucht in
+   `modulVonPfad` in `web/src/modules.ts`, oder Eigenschaft `modul`) – nie die eines anderen Moduls. Auf allgemeinen Seiten
+   (Startseite, z. B. Aufgabe aus dem Arbeitsvorrat) gilt wie bisher die erste Suche, die der Benutzer nutzen darf. Jedes Modul sucht in
    seinem eigenen Paperless:
    - **TCO**: `dokumentsuche/LinkSuche.tsx`, Link auf `/api/m/tco/dokumentsuche/dokument/<id>`, Öffnen mit Rechteprüfung der
      Suchbereiche, Recht `tco.dokumentsuche:display`.
