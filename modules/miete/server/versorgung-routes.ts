@@ -213,6 +213,14 @@ export function versorgungRoutes(app: App) {
     await tx`update miete.versorgung set ende = ${ende}, status = ${ende < tagHeute() ? 'beendet' : 'gekuendigt'} where id = ${v.id}`;
   };
 
+  /** erster Preis folgt dem Lieferbeginn, wenn er ab dem alten Beginn galt oder erst nach dem neuen beginnt */
+  const ersterPreisAbBeginn = async (tx: Parameters<Parameters<typeof change>[1]>[0], id: number, altBeginn: string, neuBeginn: string) => {
+    const [erster] = await tx`select id, gueltig_ab::text as gueltig_ab from miete.versorgung_preise where versorgung_id = ${id} order by gueltig_ab limit 1`;
+    if (!erster || erster.gueltig_ab === neuBeginn) return;
+    if (erster.gueltig_ab !== altBeginn && erster.gueltig_ab < neuBeginn) return;
+    const [belegt] = await tx`select 1 from miete.versorgung_preise where versorgung_id = ${id} and gueltig_ab = ${neuBeginn}`;
+    if (!belegt) await tx`update miete.versorgung_preise set gueltig_ab = ${neuBeginn} where id = ${erster.id}`;
+  };
   app.post('/versorgung', { preHandler: requireAuth(PV.edit) }, async (req) => {
     const { preis, vorgaengerBeenden, ...rest } = z.object({
       preis: preisBody.omit({ gueltig_ab: true }).nullish(), vorgaengerBeenden: z.boolean().default(false),
@@ -237,8 +245,11 @@ export function versorgungRoutes(app: App) {
     const vorgaenger = await pruefenUndVorgaenger(await hausId(req), b, id, vorgaengerBeenden);
     await change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
+      const [alt] = await tx`select beginn::text as beginn from miete.versorgung where id = ${id}`;
       const r = await tx`update miete.versorgung set ${tx(pw === undefined ? b : { ...b, zugang_passwort: pw })} where id = ${id}`;
       if (r.count === 0) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
+      // Lieferbeginn verschoben: der erste Preis wandert mit (galt ab dem alten Beginn oder erst nach dem neuen)
+      if (alt && alt.beginn !== b.beginn) await ersterPreisAbBeginn(tx, id, alt.beginn as string, b.beginn);
     });
     return { ok: true, vorgaenger: vorgaenger ? `${vorgaenger.anbieter} endet zum ${de(plusTage(b.beginn, -1))}.` : null };
   });
@@ -265,6 +276,19 @@ export function versorgungRoutes(app: App) {
     await change(req, (tx) => tx`insert into miete.versorgung_preise (versorgung_id, gueltig_ab, arbeitspreis, grundpreis, abschlag)
                                  values (${id}, ${b.gueltig_ab}, ${b.arbeitspreis}, ${b.grundpreis}, ${b.abschlag})
                                  on conflict (versorgung_id, gueltig_ab) do update set arbeitspreis = excluded.arbeitspreis, grundpreis = excluded.grundpreis, abschlag = excluded.abschlag`);
+    return { ok: true };
+  });
+  /** Preis ändern – auch den Stichtag „Gültig ab“ (z. B. Vertrag rückwirkend ab Lieferbeginn) */
+  app.put('/versorgung/preise/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const b = preisBody.parse(req.body);
+    await change(req, async (tx) => {
+      const [p] = await tx`select versorgung_id from miete.versorgung_preise where id = ${id}`;
+      if (!p) throw new BusinessError('Preis nicht gefunden.', 404);
+      const [doppelt] = await tx`select 1 from miete.versorgung_preise where versorgung_id = ${p.versorgung_id} and gueltig_ab = ${b.gueltig_ab} and id <> ${id}`;
+      if (doppelt) throw new BusinessError(`Ab ${de(b.gueltig_ab)} gibt es schon einen Preis – den ändern oder löschen.`);
+      await tx`update miete.versorgung_preise set gueltig_ab = ${b.gueltig_ab}, arbeitspreis = ${b.arbeitspreis}, grundpreis = ${b.grundpreis}, abschlag = ${b.abschlag} where id = ${id}`;
+    });
     return { ok: true };
   });
   app.delete('/versorgung/preise/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
