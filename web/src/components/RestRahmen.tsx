@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useRestHoehe } from './restHoehe';
-import { BREITE } from '../geraet';
+import { useKlein } from '../geraet';
 
 /**
  * Setzt --portal-tabhoehe für den Inhalt auf die Höhe vom eigenen oberen Rand bis zum unteren Fensterrand.
@@ -11,7 +11,9 @@ import { BREITE } from '../geraet';
  */
 export function RestRahmen({ children, unten = 40, className, deps = [] }: { children: ReactNode; unten?: number; className?: string; deps?: unknown[] }) {
   const { ref, hoehe } = useRestHoehe(deps, { unten, min: 240 });
-  const ohne = typeof window !== 'undefined' && window.matchMedia(`(max-width: ${BREITE.klein}px), (max-height: 34rem)`).matches;
+  // wie styles.css: schmal (useKlein) oder niedriger als 34rem – Höhe ändert sich mit `hoehe`, das rendert neu
+  const klein = useKlein();
+  const ohne = klein || (typeof window !== 'undefined' && window.innerHeight <= 34 * 16);
   const style = ohne ? undefined : ({ '--portal-tabhoehe': `${hoehe}px` } as CSSProperties);
   return <div ref={ref} className={className} style={style}>{children}</div>;
 }
