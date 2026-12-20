@@ -439,3 +439,56 @@ test('Storno einer offenen Vorkasse beendet die Bezahlseite sofort (SumUp-Checko
   assert.match((await anna('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' })).body.message, /abgelaufen oder storniert/);
   await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'STANDARD' });
 });
+
+test('Hallenabrechnung zeigt die Vorkasse: offene Buchung „kommt per Vorkasse“ (nicht zuordenbar), Rechnung „Vorkasse · SumUp“, Filter Zahlweg', async () => {
+  const H = '/api/m/tco/halle';
+  await admin('PUT', `${Z}/einstellungen`, { sumup_aktiv: true, paypal_aktiv: false, konto_sumup: '1361', konto_paypal: null, rechnung: true, gutschein: false, veranstaltung: true,
+    gutschein_min: 10, gutschein_max: 300, vorkasse: 'EXTERN', vorkasse_minuten: 30 });
+  const hanna = await hallennutzer('vk-hanna', '503', 'Hanna', 'Halle');
+  const r = await hanna('POST', `${P}/buchungen`, buchung(tag(5), '18:00', '19:00'));
+  assert.equal(r.body.vorkasse?.status, 'OFFEN', JSON.stringify(r.body));
+  const bid = r.body.bid;
+  const [{ kunde }] = await sql`select kunde from tco.bookings where bid = ${bid}`;
+  const person = async (q = '') => (await admin('GET', `${H}/person?kunde=${encodeURIComponent(kunde)}&status=1,2,3,4,5,6${q}`)).body;
+  let b = (await person()).buchungen.find((x: any) => x.bid === bid);
+  assert.deepEqual([b.vorkasse.status, b.vorkasse.anbieter, b.vorkasse.text], ['OFFEN', null, 'Zahlung offen']);
+  assert.match(b.vorkasse.bis, /^\d\d\.\d\d\. \d\d:\d\d$/);
+  const id = (await hanna('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' })).body.url.split('/').pop();
+  b = (await person()).buchungen.find((x: any) => x.bid === bid);
+  assert.equal(b.vorkasse.anbieter, 'SumUp', 'Anbieter der begonnenen Zahlung');
+
+  // Personenliste: Zeile „Vorkasse offen“, Filter Zahlweg
+  let l = (await admin('GET', `${H}/personen?status=1,2,3,4,5,6&zahlweg=VORKASSE`)).body;
+  assert.equal(l.personen.find((p: any) => p.kunde === kunde)?.vorkasseOffen, 1);
+  assert.ok(l.personen.every((p: any) => p.rechnungen.every((x: any) => ['VORKASSE', 'MAHNUNG'].includes(x.online?.art))), 'nur Vorkasse-Rechnungen im Filter');
+
+  // nach dem Termin, aber Zahlung noch offen: von Hand nicht zuordenbar (die Rechnung entsteht mit der Zahlung)
+  await sql`update tco.bookings set datum = ${tag(-1)} where bid = ${bid}`;
+  await sql`update tco.platz_vorkasse set datum = ${tag(-1)} where bid = ${bid}`;
+  const zu = await admin('POST', `${H}/zuordnen`, { rgnr: 'NEU', kunde, buchungen: [{ bid, datum: tag(-1) }] });
+  assert.equal(zu.status, 200, JSON.stringify(zu.body));
+  assert.deepEqual([zu.body.anzahl, zu.body.vorkasseOffen], [0, 1]);
+  assert.match(zu.body.text, /offener Vorkasse nicht zugeordnet/);
+  assert.equal((await bookings(bid)).assigned, '');
+  const ab = (await admin('GET', `${H}/auto`)).body.find((k: any) => k.kunde === kunde).buchungen.find((x: any) => x.bid === bid);
+  assert.deepEqual([ab.auswahl, /Vorkasse offen/.test(ab.hinweis)], [false, true]);
+
+  // bezahlt: Rechnung trägt „Vorkasse · SumUp“ und ist über den Filter auffindbar
+  sumup.set(id, { status: 'PAID', amount: 20 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  const v = await vorkasse(bid);
+  assert.equal(v.status, 'BEZAHLT');
+  const d = await person('&zahlweg=VORKASSE');
+  assert.deepEqual(d.rechnungen.map((x: any) => x.rgnr_txt), [v.rgnr_txt], 'nur die Vorkasse-Rechnung, nicht die leere');
+  assert.deepEqual([d.rechnungen[0].online.art, d.rechnungen[0].online.anbieter, d.rechnungen[0].online.am, d.rechnungen[0].online.klaerung], ['VORKASSE', 'SumUp', tag(0), null]);
+  assert.ok(!d.buchungen.some((x: any) => x.bid === bid), 'abgerechnet – keine offene Buchung mehr');
+  l = (await admin('GET', `${H}/personen?status=4&zahlweg=ONLINE`)).body;
+  const p = l.personen.find((x: any) => x.kunde === kunde);
+  assert.deepEqual(p.rechnungen.map((x: any) => [x.rgnr_txt, x.online?.art]), [[v.rgnr_txt, 'VORKASSE']]);
+  assert.equal(p.vorkasseOffen, 0);
+  // ohne Filter: alle Rechnungen, die leere ohne Kennzeichen
+  const alle = await person();
+  assert.equal(alle.rechnungen.length, 2);
+  assert.equal(alle.rechnungen.find((x: any) => x.rgnr_txt !== v.rgnr_txt).online, null);
+  assert.equal((await admin('GET', `${H}/personen?zahlweg=FALSCH`)).status, 400);
+});

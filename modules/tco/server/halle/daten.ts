@@ -9,6 +9,8 @@ import {
 } from './preis.js';
 import { verrechnen as gutscheinPlan } from '../gutschein/regeln.js';
 import { mahnFolgeText, vorkassePersonLesen } from '../platz/vorkasse-person.js';
+import { VORKASSE_STATUS_TEXT, type VorkasseStatus } from '../zahlung/regeln.js';
+import { ANBIETER_TEXT, type Anbieter } from '../zahlung/anbieter.js';
 
 // ---------------------------------------------------------------------------
 // Typen
@@ -37,6 +39,33 @@ export interface Rechnung {
   /** Mahnwesen: Name der zuletzt zugestellten Stufe (z. B. „1. Mahnung“) und Tag der Zustellung – null, wenn nie gemahnt */
   mahnstufe: string | null;
   gemahnt_am: string | null;
+  /** online bezahlt (Online-Zahlung): per Vorkasse einer Hallenbuchung, bei einer Vorkasse wegen Mahnung mitbezahlt oder „Jetzt bezahlen“ */
+  online: OnlineZahlweg | null;
+}
+
+/** Wie ist eine Rechnung online bezahlt worden? (Hallenabrechnung: Kennzeichen und Filter „Zahlweg“) */
+export interface OnlineZahlweg {
+  art: 'VORKASSE' | 'MAHNUNG' | 'JETZT';
+  anbieter: string;            // SumUp, PayPal
+  am: string | null;           // Tag der Zahlung (Berlin)
+  referenz: string;
+  /** bezahlt, aber nicht automatisch verbucht – Kassenwart klärt (Einstellungen → Online-Zahlung) */
+  klaerung: string | null;
+}
+export const ZAHLWEG_ART_TEXT: Record<OnlineZahlweg['art'], string> = {
+  VORKASSE: 'Vorkasse', MAHNUNG: 'mit Vorkasse bezahlt (Mahnung)', JETZT: '„Jetzt bezahlen“',
+};
+
+/** Vorkasse einer offenen Einzelbuchung (Platz buchen, platz/vorkasse.ts): offen = Zahlung läuft, bestätigt = Kassenwart */
+export interface BuchungVorkasse {
+  status: 'OFFEN' | 'BESTAETIGT';
+  text: string;
+  /** Frist (Berlin, „20.12. 06:12“) – bis dahin muss bezahlt sein, sonst wird die Stunde frei */
+  bis: string;
+  /** Anbieter der zuletzt begonnenen Zahlung (SumUp, PayPal) – null, solange keine begonnen ist */
+  anbieter: string | null;
+  bemerkung: string | null;
+  erledigt_von: string | null;
 }
 
 export interface Buchung {
@@ -58,6 +87,8 @@ export interface Buchung {
   /** Abo zum festen Betrag (Rest der Saison): eine Position für die ganze Serie */
   fest?: boolean;
   platz?: string | null;
+  /** Vorkasse (offen oder bestätigt) – null ohne Vorkasse */
+  vorkasse?: BuchungVorkasse | null;
 }
 
 export interface Person {
@@ -65,12 +96,14 @@ export interface Person {
   name: string;
   offeneBuchungen: number;
   betragBuchungen: number;
-  rechnungen: { rgnr_txt: string; status: string; betrag: number; offen: number; versendet: string | null }[];
+  rechnungen: { rgnr_txt: string; status: string; betrag: number; offen: number; versendet: string | null; online: OnlineZahlweg | null }[];
   offenRechnungen: number;
   betrag: number;
   gruppe: string;
   /** Hinweise, die Rechnung oder Versand behindern */
   probleme: Problem[];
+  /** offene Buchungen mit noch offener Vorkasse (Zahlung läuft) */
+  vorkasseOffen: number;
 }
 
 export interface Selektion {
@@ -78,7 +111,13 @@ export interface Selektion {
   druckVon?: string | null;
   druckBis?: string | null;
   buchungen: boolean;
+  /** Zahlweg: VORKASSE = Rechnungen aus einer Vorkasse und Buchungen mit Vorkasse; ONLINE = alle online bezahlten Rechnungen */
+  zahlweg?: Zahlweg | null;
 }
+export type Zahlweg = 'VORKASSE' | 'ONLINE';
+/** Passt eine Rechnung bzw. Buchung zum Filter „Zahlweg“? */
+export const zahlwegPasst = (z: Zahlweg | null | undefined, x: { online?: OnlineZahlweg | null; vorkasse?: BuchungVorkasse | null }) =>
+  !z || (z === 'VORKASSE' ? !!x.vorkasse || ['VORKASSE', 'MAHNUNG'].includes(x.online?.art ?? '') : !!x.online);
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -220,10 +259,15 @@ export async function offeneBuchungen(db: Db, v: Verein, preise?: Preise, kunde?
   const ausschluss = v.halle_ausschluss.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
   const rows = await db`
     select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.kunde, b.status, b.platz,
-           coalesce(t.text, b.text) as text, c.status_abw, c.festpreis::float8 as festpreis
+           coalesce(t.text, b.text) as text, c.status_abw, c.festpreis::float8 as festpreis,
+           v.status as vk_status, to_char(v.frist at time zone 'Europe/Berlin', 'DD.MM. HH24:MI') as vk_bis, v.bemerkung as vk_bemerkung,
+           v.erledigt_von as vk_von,
+           case when v.bid is not null then (select z.anbieter from tco.oz_zahlungen z where z.ziel = 'BUCHUNG' and z.bezug = v.bid
+                                                order by z.id desc limit 1) end as vk_anbieter
       from tco.bookings b
       left join tco.bookingstxt t on t.bid = b.bid
       left join tco.bookings_ch c on c.bid = b.bid
+      left join tco.platz_vorkasse v on v.bid = b.bid and v.datum = b.datum and v.status in ('OFFEN', 'BESTAETIGT')
      where coalesce(b.assigned, '') = ''
        and b.datum > ${v.halle_stichtag}
        and coalesce(b.status, '') not in ('2', '4')
@@ -248,6 +292,11 @@ export async function offeneBuchungen(db: Db, v: Verein, preise?: Preise, kunde?
       betrag: pr.betrag, dauer: pr.dauer, prodKey: pr.prodKey, fehler: pr.fehler,
       vergangen: vergangen(r.datum, r.time_ende), zukunft: r.datum > heute(), platz: r.platz ?? null,
       ...(status === '3' && r.festpreis != null ? { fest: true } : {}),
+      vorkasse: r.vk_status ? {
+        status: r.vk_status, text: VORKASSE_STATUS_TEXT[r.vk_status as VorkasseStatus], bis: r.vk_bis,
+        anbieter: r.vk_anbieter ? (ANBIETER_TEXT[r.vk_anbieter as Anbieter] ?? r.vk_anbieter) : null,
+        bemerkung: r.vk_bemerkung ?? null, erledigt_von: r.vk_von ?? null,
+      } : null,
     };
     if (status === '3') abo.set(r.bid, b);
     out.push(b);
@@ -264,25 +313,43 @@ export async function rechnungenLesen(db: Db, sel: Selektion | null, kunde?: str
            k.versendet::text, k.bezahlt::text, k.doknr,
            (select count(*)::int from tco.rgpos p where p.rgnr_txt = k.rgnr_txt) as anzahl,
            coalesce((select sum(z.betrag)::float8 from tco.rgtz z where z.rgnr_txt = k.rgnr_txt), 0) as gezahlt,
-           mp.stufe_name as mahnstufe, to_char(mp.erledigt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as gemahnt_am
+           mp.stufe_name as mahnstufe, to_char(mp.erledigt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as gemahnt_am,
+           oz.anbieter as oz_anbieter, oz.art as oz_art, oz.am as oz_am, oz.referenz as oz_referenz, oz.klaerung as oz_klaerung
       from tco.rgkopf k
       left join lateral (select p.stufe_name, p.erledigt_am from tco.mahn_posten p
                           where p.art = 'HALLE' and p.nr = k.rgnr_txt and p.status = 'GESENDET' order by p.stufe desc, p.id desc limit 1) mp on true
+      -- online bezahlt (wie halle/versand.ts onlineBezahlt): Vorkasse, bei einer Vorkasse wegen Mahnung mitbezahlt, „Jetzt bezahlen“
+      left join lateral (
+        select z.anbieter, z.referenz, z.klaerung, (z.bezahlt_am at time zone 'Europe/Berlin')::date::text as am,
+               case when z.ziel = 'RECHNUNG' then 'JETZT'
+                    when exists (select 1 from tco.platz_vorkasse v where v.oz_id = z.id and v.rgnr_txt = k.rgnr_txt) then 'VORKASSE'
+                    else 'MAHNUNG' end as art
+          from tco.oz_zahlungen z
+         where z.status = 'BEZAHLT'
+           and ((z.ziel = 'RECHNUNG' and z.bezug = k.rgnr_txt)
+             or (z.ziel = 'BUCHUNG' and (exists (select 1 from tco.platz_vorkasse v where v.oz_id = z.id and v.rgnr_txt = k.rgnr_txt)
+                                        or exists (select 1 from jsonb_array_elements(coalesce(z.daten -> 'rechnungen', '[]')) e where e ->> 'rgnr' = k.rgnr_txt))))
+         order by z.id desc limit 1) oz on true
      where true
        ${rgnr ? db`and k.rgnr_txt = ${rgnr}` : db``}
        ${kunde ? db`and k.kunde = ${kunde}` : db``}
        ${status && !rgnr ? db`and k.status = any(${status})` : db``}
        ${von && !rgnr ? db`and (k.gedruckt is null or k.gedruckt between ${von} and ${bis})` : db``}
      order by k.rgnr_txt desc`;
-  return rows.map((r) => {
+  const liste = rows.map((r) => {
     const offen = ['4', '6'].includes(r.status) ? 0 : Math.max(0, runden(r.betrag - r.gezahlt));
+    const { oz_anbieter, oz_art, oz_am, oz_referenz, oz_klaerung, ...rest } = r;
     return {
-      ...(r as unknown as Rechnung),
+      ...(rest as unknown as Rechnung),
+      online: oz_anbieter ? {
+        art: oz_art, anbieter: ANBIETER_TEXT[oz_anbieter as Anbieter] ?? oz_anbieter, am: oz_am ?? null, referenz: oz_referenz, klaerung: oz_klaerung ?? null,
+      } as OnlineZahlweg : null,
       offen,
       aenderbar: rgAenderbar(r as unknown as Rechnung),
       wiedereroeffnet: !!r.versendet && ['1', '2'].includes(r.status),
     };
   });
+  return rgnr ? liste : liste.filter((r) => zahlwegPasst(sel?.zahlweg, r));
 }
 
 /** Hinweis, der die Rechnungserstellung bzw. den Versand behindert (Personenliste und Detail) */
@@ -308,13 +375,13 @@ export function problemeErmitteln(kunde: string, kontakt: Kontakt | null, buchun
 
 export async function personenLesen(db: Db, v: Verein, sel: Selektion) {
   const preise = await preiseLesen(db);
-  const buchungen = sel.buchungen ? await offeneBuchungen(db, v, preise) : [];
+  const buchungen = sel.buchungen ? (await offeneBuchungen(db, v, preise)).filter((b) => zahlwegPasst(sel.zahlweg, b)) : [];
   const rechnungen = await rechnungenLesen(db, sel);
   const map = new Map<string, Person>();
   const get = (kunde: string) => {
     let p = map.get(kunde);
     if (!p) {
-      p = { kunde, name: nameSchoen(kunde), offeneBuchungen: 0, betragBuchungen: 0, rechnungen: [], offenRechnungen: 0, betrag: 0, gruppe: '', probleme: [] };
+      p = { kunde, name: nameSchoen(kunde), offeneBuchungen: 0, betragBuchungen: 0, rechnungen: [], offenRechnungen: 0, betrag: 0, gruppe: '', probleme: [], vorkasseOffen: 0 };
       map.set(kunde, p);
     }
     return p;
@@ -323,10 +390,11 @@ export async function personenLesen(db: Db, v: Verein, sel: Selektion) {
     const p = get(b.kunde);
     p.offeneBuchungen++;
     p.betragBuchungen = runden(p.betragBuchungen + b.betrag);
+    if (b.vorkasse?.status === 'OFFEN') p.vorkasseOffen++;
   }
   for (const r of rechnungen) {
     const p = get(r.kunde ?? '');
-    p.rechnungen.push({ rgnr_txt: r.rgnr_txt, status: r.status, betrag: r.betrag, offen: r.offen, versendet: r.versendet });
+    p.rechnungen.push({ rgnr_txt: r.rgnr_txt, status: r.status, betrag: r.betrag, offen: r.offen, versendet: r.versendet, online: r.online });
     if (!['4', '6'].includes(r.status)) p.offenRechnungen++;
     p.betrag = runden(p.betrag + r.offen);
   }
@@ -510,6 +578,7 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
   let anzahl = 0;
   let preisfehler = 0;
   let zukunft = 0;
+  let vorkasseOffen = 0;
   let pos = await naechstePos(tx, rgnr);
   for (const { bid, datum } of liste) {
     const [b] = await tx`
@@ -518,6 +587,11 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
         from tco.bookings b left join tco.bookings_ch c on c.bid = b.bid
        where b.bid = ${bid} and b.datum = ${datum} for update of b`;
     if (!b || (b.assigned ?? '') !== '') continue;
+    // Offene Vorkasse: Die Rechnung entsteht mit der Online-Zahlung (platz/vorkasse.ts) – sonst würde die Stunde doppelt abgerechnet
+    if (!o.vorkasse) {
+      const [vk] = await tx`select 1 from tco.platz_vorkasse where bid = ${bid} and datum = ${datum} and status = 'OFFEN'`;
+      if (vk) { vorkasseOffen++; continue; }
+    }
     // Abgerechnet wird erst nach dem Spieltermin (Ende der Buchung erreicht) – auch in der automatischen Zuordnung und auch
     // am Tag selbst. Bei einem Abo zählt der erste offene Termin der Serie.
     if (!o.vorkasse && !vergangen(b.datum, b.time_ende)) { zukunft++; continue; }
@@ -542,7 +616,7 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
   }
   // Guthaben der Person (Gutscheine, Zehnerkarten) gegen die Buchungen der Rechnung verrechnen – setzt auch den Betrag neu
   if (anzahl) await (o.vorkasse ? betragNeu(tx, rgnr) : gutscheineVerrechnen(tx, rgnr));
-  return { anzahl, preisfehler, zukunft };
+  return { anzahl, preisfehler, zukunft, vorkasseOffen };
 }
 
 /**
@@ -873,8 +947,9 @@ export async function autoVorschau(db: Db, v: Verein) {
       buchungen: buchungen.filter((b) => b.kunde === k).map((b) => ({
         ...b,
         // vorgeschlagen wird nur, was sich abrechnen lässt: der Spieltermin ist vorbei (bei Abos der erste offene Termin)
-        auswahl: b.vergangen && !b.fehler,
-        hinweis: b.fehler ? `Preisfehler: ${b.fehler}`
+        auswahl: b.vergangen && !b.fehler && b.vorkasse?.status !== 'OFFEN',
+        hinweis: b.vorkasse?.status === 'OFFEN' ? `Vorkasse offen – die Rechnung entsteht mit der Zahlung${b.vorkasse.anbieter ? ` (${b.vorkasse.anbieter})` : ''}`
+          : b.fehler ? `Preisfehler: ${b.fehler}`
           : b.art === 'Abo' ? `Abo – gesamte Serie (${b.termine} Termine)${b.fest ? ', fester Betrag für den Rest der Saison' : ''}`
           : !b.vergangen && !b.zukunft ? 'Heute – abrechenbar erst nach dem Spieltermin' : '',
       })),

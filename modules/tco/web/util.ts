@@ -36,16 +36,21 @@ export interface Rechnung {
   gezahlt: number; offen: number; aenderbar: boolean; wiedereroeffnet: boolean;
   /** Mahnwesen: zuletzt zugestellte Stufe und Tag der Zustellung */
   mahnstufe?: string | null; gemahnt_am?: string | null;
+  /** online bezahlt: per Vorkasse (Platz buchen), bei einer Vorkasse wegen Mahnung mitbezahlt oder „Jetzt bezahlen“ */
+  online?: OnlineZahlweg | null;
 }
+export interface OnlineZahlweg { art: 'VORKASSE' | 'MAHNUNG' | 'JETZT'; anbieter: string; am: string | null; referenz: string; klaerung: string | null }
+/** Vorkasse einer offenen Buchung: offen = Zahlung läuft (Rechnung entsteht mit der Zahlung), bestätigt = Kassenwart hat den Eingang bestätigt */
+export interface BuchungVorkasse { status: 'OFFEN' | 'BESTAETIGT'; text: string; bis: string; anbieter: string | null; bemerkung: string | null; erledigt_von: string | null }
 export interface Buchung {
   bid: string; datum: string; time_start: string; time_ende: string; kunde: string; status: string; art: 'Abo' | 'Einzel';
   text: string | null; termine: number; betrag: number; dauer: number; prodKey: string | null; fehler: string | null;
-  vergangen: boolean; zukunft: boolean;
+  vergangen: boolean; zukunft: boolean; vorkasse?: BuchungVorkasse | null;
 }
 export interface Person {
   kunde: string; name: string; offeneBuchungen: number; betragBuchungen: number;
-  rechnungen: { rgnr_txt: string; status: string; betrag: number; offen: number; versendet: string | null }[]; offenRechnungen: number; betrag: number; gruppe: string;
-  probleme: Problem[];
+  rechnungen: { rgnr_txt: string; status: string; betrag: number; offen: number; versendet: string | null; online?: OnlineZahlweg | null }[]; offenRechnungen: number; betrag: number; gruppe: string;
+  probleme: Problem[]; vorkasseOffen?: number;
 }
 /** Hinweis, der Rechnung oder Versand behindert */
 export interface Problem { art: 'KONTAKT' | 'ANSCHRIFT' | 'VERSAND' | 'PREIS'; schwere: 'Negative' | 'Critical'; text: string }

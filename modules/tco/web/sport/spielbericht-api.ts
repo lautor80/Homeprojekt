@@ -28,6 +28,8 @@ export interface SpieltagZeile {
   quelle?: 'portal' | 'nuliga' | null;
   /** Auswärtsspiel – der Bericht kommt aus nuLiga und wird im Portal nicht gepflegt */
   auswaerts?: boolean;
+  /** in der Hallenabrechnung abgerechnet (Zeitpunkt); null = offen */
+  abgerechnet?: string | null;
 }
 export interface Spieltage { saisons: string[]; zeilen: SpieltagZeile[]; mannschaftsfuehrer: boolean }
 export interface Mannschaften {
@@ -69,6 +71,8 @@ export interface BerichtAntwort {
   geprueft: { am: string; von: string } | null;
   nuliga: { am: string | null; von: string | null; hinweis: string | null } | null;
   rueckgabe: { text: string; am: string; von: string } | null;
+  /** in der Hallenabrechnung abgerechnet (jede Übernahme in Rechnungen) – mit Rechnungsnummern */
+  abgerechnet?: { am: string; von: string | null; rechnungen: string[] } | null;
   /** Foto-Erkennung mit KI auf dem Server eingerichtet (ANTHROPIC_API_KEY) */
   ki?: boolean;
   /** darf bearbeiten (Recht „erfassen“ oder Mannschaftsführer dieser Mannschaft) */

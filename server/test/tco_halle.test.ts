@@ -1464,3 +1464,51 @@ test('Rechnungen ohne Hallenbuchung: Hauptzahler – Positionen der Kinder auf d
   assert.equal(r.body.rechnungen[0].zahler, undefined);
   assert.equal((await sql`select adrnr from tco.rgkopf where rgnr_txt = ${r.body.rechnungen[0].rgnr}`)[0].adrnr, '0000000972');
 });
+
+test('Aus Spielbericht: nur offene Spieltage – jede Übernahme in Rechnungen gilt als abgerechnet, Vermerk im Spielbericht', async () => {
+  const sp = (rang: number, name: string, id_nr: string | null) => ({ rang, name, id_nr });
+  const P1 = sp(1, 'Anton Eins', '28877001'), P2 = sp(2, 'Bernd Zwei', '28877002'), g = sp(1, 'Gegner X', '28877099');
+  const m = (a: unknown[], b: unknown[]) => ({ a, b, saetze: [[6, 2], [6, 3], [null, null]], wertung: 'gespielt', sieger: null });
+  const daten = { format: '4er', osr: '', zuschauer: null, beginn: '', ende: '', bemerkungen: '', einzel: [m([P1], [g]), m([P2], [g])], doppel: [m([P1, P2], [g, g])] };
+  const [a] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-12-12', 'Herren 40 Winter Bezirksliga', 'TC Oberthal 1', 'TV Adorf 1') returning id`;
+  const [o] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-12-13', 'Herren 40 Winter Bezirksliga', 'TC Oberthal 1', 'TV Odorf 1') returning id`;
+  await sql`insert into tco.sb_berichte (spieltag_id, daten) values (${a.id}, ${sql.json(daten as never)}), (${o.id}, ${sql.json(daten as never)})`;
+  let r = await call('GET', `${H}/sammel/spieltage`);
+  assert.ok(r.body.some((x: any) => x.id === a.id) && r.body.some((x: any) => x.id === o.id), 'beide noch offen');
+
+  // Rechnung für Anton zum 12.12. auf anderem Weg (ohne „Aus Spielbericht“): Positionstext des Spielberichts
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Spielbericht 12.12.2026 TC Oberthal 1 - TV Adorf 1', menge: '1', preis: '7' }, anhaengen: false,
+    empfaenger: [{ key: 'M:0000000721', rgnr: 'NEU' }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const rg = r.body.rechnungen[0].rgnr;
+
+  r = await call('GET', `${H}/sammel/spieltage`);
+  assert.ok(!r.body.some((x: any) => x.id === a.id), 'abgerechneter Spieltag wird nicht mehr angeboten');
+  assert.ok(r.body.some((x: any) => x.id === o.id), 'offener Spieltag bleibt');
+  const [v] = await sql`select verrechnet_am, verrechnet_von, verrechnet_rgnr from tco.sb_spieltage where id = ${a.id}`;
+  assert.ok(v.verrechnet_am);
+  assert.deepEqual([v.verrechnet_von, v.verrechnet_rgnr], ['über Rechnung erkannt', [rg]]);
+
+  // Vermerk im Spielbericht und in der Liste
+  r = await call('GET', `/api/m/tco/sport/spielberichte/${a.id}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.abgerechnet?.von, r.body.abgerechnet?.rechnungen], ['über Rechnung erkannt', [rg]]);
+  r = await call('GET', `/api/m/tco/sport/spielberichte/${o.id}`);
+  assert.equal(r.body.abgerechnet, null);
+  r = await call('GET', '/api/m/tco/sport/spielberichte/spieltage');
+  assert.ok(r.body.zeilen.find((z: any) => z.id === a.id).abgerechnet);
+  assert.equal(r.body.zeilen.find((z: any) => z.id === o.id).abgerechnet, null);
+
+  // Übernahme über den Dialog: Rechnungsnummern stehen ebenfalls am Spieltag
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Spielbericht 13.12.2026 TC Oberthal 1 - TV Odorf 1', menge: '1', preis: '4' }, anhaengen: false, spieltagId: o.id,
+    empfaenger: [{ key: 'M:0000000722', rgnr: 'NEU' }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [w] = await sql`select verrechnet_rgnr from tco.sb_spieltage where id = ${o.id}`;
+  assert.deepEqual(w.verrechnet_rgnr, [r.body.rechnungen[0].rgnr]);
+});

@@ -141,6 +141,9 @@
 }
 .portal-hp__problem--Negative { background: var(--sapErrorBackground, #ffeaf4); color: var(--sapNegativeTextColor, #aa0808); border-left: 0.2rem solid var(--sapNegativeElementColor, #aa0808); }
 .portal-hp__problem--Critical { background: var(--sapWarningBackground, #fff8d6); color: var(--sapCriticalTextColor, #b44f00); border-left: 0.2rem solid var(--sapCriticalElementColor, #e76500); }
+.portal-hp__problem--Information { background: var(--sapInformationBackground, #e8f3ff); color: var(--sapInformativeTextColor, #0064d9); border-left: 0.2rem solid var(--sapInformativeElementColor, #0070f2); }
+/* online bezahlt (Vorkasse, „Jetzt bezahlen“): kleines Karten-Symbol hinter der Rechnungsnummer */
+.portal-hp__nr .portal-hp__online { margin-left: 0.25rem; vertical-align: -0.1rem; color: var(--sapInformativeColor, #0070f2); }
 .portal-hp__problem .portal-hp__symbol { color: inherit; margin-top: 0.05rem; }
 
 /* Rechnungen ohne Hallenbuchung (Sammelrechnung) */

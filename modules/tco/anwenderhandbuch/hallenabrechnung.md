@@ -19,7 +19,7 @@ Du findest beide Apps im Menü unter **Tennishalle**.
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | Abgleich mit dem Buchungssystem (Symbol mit den zwei Pfeilen), **Importieren**, **CSV-Datei**, **Automatisch zuordnen**, **Rechnung ohne Buchung**, **Kontrolle Winterhallenrunde**, **Sammelversand**, **Hallenpreise** |
-| Filter | **Status** der Rechnungen, **Druckdatum**, **Person / Rechnung**, Schalter **Offene Buchungen**, Kennzahl **Gesamt offen** |
+| Filter | **Status** der Rechnungen, **Druckdatum**, **Person / Rechnung**, **Zahlweg**, Schalter **Offene Buchungen**, Kennzahl **Gesamt offen** |
 | Links | Liste **Personen**, sortierbar nach **Buchungen**, **Name** oder **Betrag** |
 | Rechts | die gewählte Person: Kopfdaten, **Rechnungen**, **Positionen**, **Teilzahlungen**, **Offene Buchungen**, **Irrelevant gesetzte Buchungen** |
 
@@ -32,6 +32,7 @@ Welche Knöpfe du siehst, hängt von deinen Rechten ab (Bearbeiten, Versenden) u
 - **Status**: nur Personen mit Rechnungen in diesen Status, z. B. **3 – Versendet** für alle offenen Forderungen. Leer = alle.
 - **Druckdatum**: nur Rechnungen, die in diesem Zeitraum gedruckt wurden.
 - **Person / Rechnung**: Name oder Rechnungsnummer eintippen.
+- **Zahlweg**: **Vorkasse (offen und bezahlt)** zeigt nur Rechnungen, die per Vorkasse aus „Platz buchen“ bezahlt wurden (auch bei einer Vorkasse wegen Mahnung mitbezahlte), und Buchungen, deren Vorkasse noch läuft oder bestätigt ist. **online bezahlt** zeigt zusätzlich Rechnungen, die über „Jetzt bezahlen“ online beglichen wurden. Beim Wechsel auf einen Zahlweg nimmt das Portal den Status **4 – Bezahlt** in den Filter auf, weil diese Rechnungen meist schon bezahlt sind. Speichere die Auswahl als Ansicht (z. B. „Vorkasse“), dann ist sie mit einem Klick wieder da.
 - **Offene Buchungen**: blendet Personen ein, die nur gespielte, noch nicht abgerechnete Buchungen haben.
 - **Gesamt offen**: Summe aller offenen Beträge in der Auswahl.
 
@@ -41,6 +42,8 @@ Die Personen sind nach Gruppen geordnet. Jede Zeile zeigt den Namen, den Gesamtb
 | --- | --- |
 | Symbol + Rechnungsnummer + Betrag | je Rechnung eine Zeile; das Symbol zeigt den Status (Mauszeiger zeigt ihn als Text). Bei **Teilbezahlt** steht „offen … von …“, ein Klick auf das Symbol zeigt die Zahlungen |
 | **n×** + Betrag | n gespielte Buchungen ohne Rechnung und ihr erwarteter Betrag. Rot: beim letzten Import neu hinzugekommen |
+| Kartensymbol hinter der Rechnungsnummer | die Rechnung ist online bezahlt (Vorkasse oder „Jetzt bezahlen“); der Mauszeiger zeigt Anbieter, Tag und Referenz |
+| blau **n× Vorkasse offen – Zahlung läuft** | n Buchungen warten auf die Online-Zahlung (SumUp/PayPal); die Rechnung entsteht erst mit der Zahlung |
 | Warnzeichen + Text | ein Problem, das den Versand verhindert, z. B. fehlende E-Mail-Adresse, fehlende Anschrift oder ein Preis, der nicht ermittelt werden konnte |
 
 Klicke eine Person an, um rechts ihre Daten zu öffnen. Mit dem **X** oben rechts schließt du sie wieder.
@@ -60,7 +63,7 @@ Im Kopf stehen **Anschrift** (bei einem Einmalkunden mit Verein/Firma als erste 
 | **Betrag** | Rechnungsbetrag, darunter „offen …“, „überzahlt …“ oder „vollständig gezahlt“ | – |
 | **Erstellt**, **Gedruckt**, **Versendet** | Datum des jeweiligen Schritts | – |
 | **Paperless** | Dokumentnummer in Paperless | Nummer: PDF öffnen; bei mehreren Fassungen erst die Liste der Fassungen |
-| **Status** | In Bearbeitung, Gedruckt, Versendet, Bezahlt, Teilbezahlt oder Forderung ausgefallen; dahinter rot die Mahnstufe, wenn gemahnt wurde | – |
+| **Status** | In Bearbeitung, Gedruckt, Versendet, Bezahlt, Teilbezahlt oder Forderung ausgefallen; dahinter rot die Mahnstufe, wenn gemahnt wurde, und blau **Vorkasse · SumUp** bzw. **online · PayPal**, wenn online bezahlt wurde (Mauszeiger: Tag und Referenz; orange = Klärungsfall in *Online-Zahlung*) | – |
 | **Aktionen** | Symbole, Beschreibung beim Darüberfahren | siehe unten |
 
 Über der Tabelle: **Anlegen** legt eine leere Rechnung an, **Alle offenen per E-Mail** schickt alle noch nicht bezahlten Rechnungen der Person in einer E-Mail.
@@ -109,14 +112,16 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
-| **Buchung** | Buchungsnummer und Art (Einzel oder Abo) | – |
+| **Buchung** | Buchungsnummer und Art (Einzel oder Abo); darunter orange **Vorkasse offen** oder grün **Vorkasse bestätigt** (Mauszeiger: Frist, Anbieter, wer bestätigt hat) | – |
 | **Termin** | Wochentag, Datum, Uhrzeit, darunter der Buchungstext | – |
 | **Dauer** | Minuten | – |
 | **Betrag** | erwarteter Preis; rot darunter ein Preisfehler | – |
-| **Zuordnen zu** | Auswahl **Rechnung wählen …** mit allen änderbaren Rechnungen und **+ Neue Rechnung anlegen**. Vor dem Termin steht dort „erst nach dem Termin“ | Auswahl |
-| **Aktionen** | **Abo als Einzelbuchungen abrechnen**, **Wieder als Abo-Serie abrechnen**, **Buchung irrelevant setzen** | Symbole |
+| **Zuordnen zu** | Auswahl **Rechnung wählen …** mit allen änderbaren Rechnungen und **+ Neue Rechnung anlegen**. Vor dem Termin steht dort „erst nach dem Termin“, bei offener Vorkasse „kommt per Vorkasse … Frist …“ | Auswahl |
+| **Aktionen** | **Zahlungseingang bestätigen** (nur bei offener Vorkasse), **Abo als Einzelbuchungen abrechnen**, **Wieder als Abo-Serie abrechnen**, **Buchung irrelevant setzen** | Symbole |
 
 Über der Tabelle ordnet **Vergangene zu …** bzw. **Vergangene auf neue Rechnung** alle schon gespielten Buchungen auf einmal zu.
+
+**Vorkasse:** Bucht jemand mit Vorkasse in „Platz buchen“, steht die Stunde hier zunächst mit **Vorkasse offen**. Du ordnest sie nicht zu – auch **Vergangene zu …** und **Automatisch zuordnen** lassen sie aus. Sobald die Zahlung bei SumUp oder PayPal eingeht, legt das Portal die Rechnung selbst an, sie ist sofort bezahlt und trägt in der Rechnungstabelle **Vorkasse · SumUp**. Kommt keine Zahlung, wird die Stunde nach der Frist wieder frei und verschwindet hier. Hat jemand bar bezahlt, bestätigst du das mit **Zahlungseingang bestätigen** (Recht *Online-Zahlung verwalten*); die Buchung trägt dann **Vorkasse bestätigt** und wird wie jede andere abgerechnet. Ausgeglichen und abgeschlossen wird die Rechnung mit der Buchung der Bareinnahme auf dem Kassenkonto in den [FI-Belegen](kapitel:tco-fi-belege).
 
 **Irrelevant gesetzte Buchungen** (zum Aufklappen) zeigt Buchungen, die nicht abgerechnet werden sollen, z. B. Trainingszeiten des Vereins. **Wieder offen** holt eine davon zurück.
 
@@ -161,7 +166,7 @@ Für Rechnungen ohne Hallenbuchung, z. B. die Teilnahme an der Winterhallenrunde
 
 1. Klicke auf **Rechnung ohne Buchung**.
 2. **1 · Rechnungsposition**: Produkt wählen, Text für die Rechnung und Menge. Wähle **Betrag je Person** oder **Gesamtbetrag aufteilen** (dann den Gesamtbetrag eintragen).
-3. **2 · Personen**: Mitglied oder Kunde suchen und hinzufügen, mit **Neuer Kunde** jemanden ohne Eintrag erfassen (Einmalkunde): **Verein / Firma**, Vorname, Nachname, E-Mail, **Straße**, **PLZ**, **Ort** und Telefon. Nachname oder Verein/Firma ist Pflicht; die Anschrift ist für den Druck nötig (fehlt sie, erscheint später der Hinweis „Anschrift unvollständig“). Auf der Rechnung steht der Verein/die Firma fett in der ersten Zeile unter *Rechnung an*, darunter der Ansprechpartner ohne Anrede; in Paperless wird der Verein/die Firma Korrespondent. Enthält eine Rechnung keine Hallenmiete (keine Hallenbuchung und kein Hallenpreis-Produkt), entfällt der Satz „Vielen Dank für Ihre Buchung in unserer Tennishalle.“ Für die Winterhallenrunde wählst du unter **Aus Spielbericht** den Spieltag und klickst **Spieler übernehmen** – der Gesamtbetrag wird anteilig nach Einsätzen verteilt. Alternativ fügst du eine Namensliste ein und klickst **Abgleichen**. Ein Beleg lässt sich über seine **Paperless-Beleg (DOKID)** verknüpfen und lesen.
+3. **2 · Personen**: Mitglied oder Kunde suchen und hinzufügen, mit **Neuer Kunde** jemanden ohne Eintrag erfassen (Einmalkunde): **Verein / Firma**, Vorname, Nachname, E-Mail, **Straße**, **PLZ**, **Ort** und Telefon. Nachname oder Verein/Firma ist Pflicht; die Anschrift ist für den Druck nötig (fehlt sie, erscheint später der Hinweis „Anschrift unvollständig“). Auf der Rechnung steht der Verein/die Firma fett in der ersten Zeile unter *Rechnung an*, darunter der Ansprechpartner ohne Anrede; in Paperless wird der Verein/die Firma Korrespondent. Enthält eine Rechnung keine Hallenmiete (keine Hallenbuchung und kein Hallenpreis-Produkt), entfällt der Satz „Vielen Dank für Ihre Buchung in unserer Tennishalle.“ Für die Winterhallenrunde wählst du unter **Aus Spielbericht** den Spieltag und klickst **Spieler übernehmen** – der Gesamtbetrag wird anteilig nach Einsätzen verteilt. Angeboten werden nur **offene** Spieltage: Jede Übernahme in Rechnungen gilt als abgerechnet – auch eine Position, die auf anderem Weg entstanden ist und die die Kontrolle Winterhallenrunde dem Spieltag zuordnet. Der Spielbericht zeigt dann den Vermerk **Abgerechnet** mit den Rechnungsnummern. Alternativ fügst du eine Namensliste ein und klickst **Abgleichen**. Ein Beleg lässt sich über seine **Paperless-Beleg (DOKID)** verknüpfen und lesen.
 4. **3 · Zuordnung prüfen**: je Zeile die gefundene Person, ggf. einen abweichenden Zahler, und ob an eine offene Rechnung angehängt oder eine neue angelegt wird. **Auslassen** nimmt jemanden heraus – mit Grund, der in der Kontrolle Winterhallenrunde erscheint.
 5. Klicke auf **… Position(en) auf Rechnungen buchen**.
 
@@ -234,6 +239,18 @@ Ein Klick auf einen Lauf zeigt seine Rechnungen mit Stand. Dort lädst du die Da
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen*, *bearbeiten* („Buchungen zuordnen, Rechnungen bearbeiten, EP3 importieren“) und *drucken und versenden*.
 
 ![Dialog „Neue Position“: Produkt, Beschreibung, Menge und Einzelpreis](bilder/halle-position.png)
+
+### Vorkasse-Rechnungen im Nachgang finden
+
+- **So geht es:** Im Filter **Zahlweg** **Vorkasse (offen und bezahlt)** wählen. Links stehen nur noch Personen mit Vorkasse-Rechnungen oder laufender Vorkasse; die Rechnungen tragen das Kartensymbol. Mit **Druckdatum** grenzt du den Zeitraum ein. Alle Vorkassen der letzten 60 Tage mit Status (auch verfallene) zeigt **Einstellungen → Online-Zahlung**, alle Zahlungen mit Abgleich die App **Zahlungen**.
+- **Wer darf:** alle mit dem Recht *anzeigen*.
+- **Danach:** Nichts ändert sich; der Filter wirkt nur auf die Anzeige und lässt sich als Ansicht speichern.
+
+### Zahlungseingang einer Vorkasse bestätigen
+
+- **So geht es:** Person öffnen, unter **Offene Buchungen** bei der Buchung mit **Vorkasse offen** das Symbol **Zahlungseingang bestätigen** wählen und vermerken, wie bezahlt wurde (z. B. „bar an der Theke“).
+- **Wer darf:** Kassenwart (Recht *Online-Zahlung verwalten*).
+- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben. Sie wird wie jede andere nach dem Termin einer Rechnung zugeordnet. Die Rechnung wird mit der Buchung der Bareinnahme auf dem Kassenkonto in den [FI-Belegen](kapitel:tco-fi-belege) ausgeglichen und abgeschlossen. Dasselbe geht unter **Einstellungen → Online-Zahlung**.
 
 ### Buchung einer Rechnung zuordnen
 
@@ -339,7 +356,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ## Gut zu wissen
 
-- Abgerechnet wird erst nach dem Spieltermin.
+- Abgerechnet wird erst nach dem Spieltermin. Ausnahme: Vorkasse aus „Platz buchen“ – dort entsteht die Rechnung schon mit der Online-Zahlung.
 - Den Preis findet das Portal je Buchungsminute aus den Hallenpreisen; über mehrere Preisklassen wird anteilig gerechnet.
 - Eine Rechnung, die durch Guthaben auf 0 € kommt, gilt mit dem Versand als bezahlt.
 - Jeder Druck legt eine neue Fassung desselben Paperless-Dokuments an; per E-Mail und WhatsApp geht immer die neueste.

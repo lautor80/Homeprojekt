@@ -361,3 +361,27 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
     },
   };
 }
+
+/**
+ * Spieltage als abgerechnet kennzeichnen, zu denen schon eine Rechnungsposition gehört (Torsten 20.12.2026: „Jede Übernahme in die
+ * Rechnungen gilt als abgerechnet“) – auch wenn sie nicht über „Aus Spielbericht“ gebucht wurde (Positionstext, Erlöskonto 8009 und
+ * Name, „Winterhallenrunde <Datum>“; Zuordnung wie in der Kontrolle). Ein Einsatz mit Rechnung genügt. Setzt `verrechnet_am`, damit der
+ * Spieltag im Dialog nicht mehr angeboten, im Spielbericht vermerkt und vom nuLiga-Abgleich nicht mehr überschrieben wird.
+ * Liefert die Zahl der neu gekennzeichneten Spieltage.
+ */
+export async function abgerechneteErkennen(db: Db, wer = 'über Rechnung erkannt'): Promise<number> {
+  const erste = await winterKontrolle(db);
+  let n = 0;
+  for (const saison of erste.saisons) {
+    const k = saison === erste.saison ? erste : await winterKontrolle(db, saison);
+    for (const t of k.spieltage) {
+      if (t.verrechnet || t.ausRechnung || t.id <= 0) continue;
+      const rgnr = [...new Set(t.einsaetze.filter((z) => z.stand === 'ABGERECHNET' && z.rgnr).map((z) => z.rgnr as string))].sort();
+      if (!rgnr.length) continue;
+      const r = await db`update tco.sb_spieltage set verrechnet_am = now(), verrechnet_von = ${wer}, verrechnet_rgnr = ${rgnr}
+                          where id = ${t.id} and verrechnet_am is null returning id`;
+      n += r.length;
+    }
+  }
+  return n;
+}

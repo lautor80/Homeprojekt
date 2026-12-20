@@ -755,8 +755,15 @@ export const TCO_JOBS: JobDef[] = [
       const { heute } = await import('./format.js');
       const { withChange, sql } = await db();
       const [v] = await sql`select nuliga_vereine from tco.verein where id = 1`;
-      return nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'),
+      const text = await nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'),
         nuligaVereine(v?.nuliga_vereine as string | null), sql as never);
+      // Spieltage, die schon in Rechnungen übernommen sind, als abgerechnet vermerken (Spielbericht, Hallenabrechnung)
+      try {
+        const { abgerechneteErkennen } = await import('./halle/winterkontrolle.js');
+        const n = await abgerechneteErkennen(sql as never);
+        if (n) ctx.log(`${n} Spieltag(e) als abgerechnet vermerkt (Rechnung vorhanden)`);
+      } catch (e) { ctx.log(`Abgerechnete Spieltage nicht geprüft: ${(e as Error).message}`, 'warnung'); }
+      return text;
     },
   },
   {
