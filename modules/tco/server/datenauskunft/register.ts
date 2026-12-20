@@ -534,6 +534,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'kalender_ersatz', gruppe: G.verein, titel: 'Vereinskalender: als Ersatz angefragt', tabelle: 'tco.kal_ersatz', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 'e.beginn',
+    felder: [
+      { spalte: 'veranstaltung', titel: 'Veranstaltung', sql: 'e.titel' }, { spalte: 'beginn', titel: 'Beginn', art: 'zeitpunkt', sql: 'e.beginn' },
+      { spalte: 'angefragt_am', titel: 'Angefragt am', art: 'zeitpunkt' }, { spalte: 'angefragt_von', titel: 'Angefragt von' },
+    ],
+  },
+  {
     id: 'vorstand', gruppe: G.verein, titel: 'Vorstandssitzungen: Teilnahme', tabelle: 'tco.vs_teilnehmer', bezug: 'adrnr', art: 'adrnr', sortierung: 't.sitzung_id',
     felder: [
       { spalte: 'sitzung_id', titel: 'Sitzung', art: 'zahl' }, { spalte: 'name', titel: 'Name' }, { spalte: 'rolle', titel: 'Rolle' }, { spalte: 'art', titel: 'Art' },

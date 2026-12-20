@@ -787,6 +787,34 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.rueckmeldungen.erinnerung',
+    text: 'Rückmeldungen: automatisch erinnern',
+    beschreibung: 'Erinnert vor Terminen des Vereinskalenders alle, die sich noch nicht zurückgemeldet haben (Push und – wenn eingerichtet – E-Mail), '
+      + 'jeden Termin einmal. Ob und wie viele Tage vorher, steht in der App „Rückmeldungen“ unter „Automatische Erinnerung“ (Standard: aus).',
+    bereich: 'Sport → Rückmeldungen',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.rueckmeldungen:mannschaften',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Rückmeldungen'));
+      if (aus) return aus;
+      const { rmErinnerungLauf } = await import('./rueckmeldungen/daten.js');
+      const { PUSH, pushAnMitglieder } = await import('./push.js');
+      const { terminText } = await import('./kalender/einladung.js');
+      const { DB, vereinLesen } = await import('./verein.js');
+      const r = await rmErinnerungLauf(DB, await vereinLesen());
+      if (!r.length) return nichts(ctx, 'Nichts fällig (oder automatische Erinnerung aus).');
+      for (const x of r) {
+        ctx.log(x.text);
+        const [e] = await DB`select beginn, ende, ganztags from tco.kal_events where id = ${x.event_id}`;
+        pushAnMitglieder(DB, x.adrnrs, PUSH.erinnerung, {
+          titel: `Bitte zurückmelden: ${x.titel}`, text: `${e ? terminText({ beginn: new Date(e.beginn).toISOString(), ende: e.ende ? new Date(e.ende).toISOString() : null, ganztags: !!e.ganztags }) : ''} – kommst du?`,
+          pfad: `/tco/kalender?veranstaltung=${x.event_id}`,
+        });
+      }
+      return `${n(r.length, 'Termin', 'Termine')} erinnert.`;
+    },
+  },
+  {
     id: 'tco.verleih.lauf',
     text: 'Verleih: verfallene Reservierungen, überfällige Rückgaben',
     beschreibung: 'Lässt Reservierungen des Verleihs verfallen, die bis zum Ende nicht abgeholt wurden, und erinnert bei ausgeliehenen Gegenständen nach dem Ende '

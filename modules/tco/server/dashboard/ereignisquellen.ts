@@ -95,6 +95,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
   // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)
   'job:tco.kalender.fahrgemeinschaft': { ohne: 'verschickt nur Push-Hinweise an Mitglieder (Mitfahrt, Treffpunkt); Anzahl steht im Laufprotokoll' },
+  'job:tco.rueckmeldungen.erinnerung': { ohne: 'verschickt nur Erinnerungen (Push, E-Mail) an Mitglieder ohne Rückmeldung; Anzahl je Termin steht im Laufprotokoll' },
   'job:tco.verleih.lauf': { aufgabe: 'INVENTAR_RUECKGABE' },
   // Verleih (#810): Storno und Rückgabe des Mitglieds – nichts zu tun; defekt legt eine Schadensmeldung an (SCHADEN), die Gebühr steht auf der Hallenrechnung
   'selbst:tco DELETE /verleih/meine/:id': { ohne: 'Mitglied storniert die eigene Reservierung – nichts zu tun' },
