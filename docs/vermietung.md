@@ -161,6 +161,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   ist es in der Datenbank im Klartext (wie die übrigen Zugangsdaten des Portals, z. B. Verbindungen) – Sicherungen daher
   verschlüsselt anlegen. Passwort leeren und sichern = löschen.
 - **Preise ab Stichtag** (brutto): Arbeitspreis ct/kWh, Grundpreis €/Monat, Abschlag €/Monat. Preisänderung = neue Zeile.
+- **Monatlicher Abschlag** (20.12.2026, Torsten): auch im Dialog *Vertrag ändern* (vorbelegt mit dem heute gültigen Abschlag).
+  Geändert fragt das Portal *Neuer Abschlag gilt ab* (Standard 1. des Monats) und legt einen neuen Stand unter *Preise ab
+  Stichtag* an – Arbeits- und Grundpreis bleiben, die Abschlagshistorie für Hochrechnung und Nachzahlung bleibt erhalten.
 - **Ein Vertrag je Zähler**: Überschneidungen liefernder Verträge werden abgelehnt. Beim Anlegen des Nachfolgers kann der
   laufende Vertrag zum Vortag beendet werden (*gekündigt* bzw. *beendet*). Angebote dürfen sich überschneiden.
 - **Kosten** = Verbrauch aus den Ablesungen (Grenzen wie in der Abrechnung, sonst linear) × Arbeitspreis je Preisperiode +
