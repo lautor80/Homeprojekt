@@ -23,7 +23,11 @@ interface Abr {
   vertrag_id: number; nummer: string; name: string; einheit: string; von: string; bis: string; tage: number; positionen: APos[];
   kosten: number; vorauszahlungen: number; sollNk: number; ergebnis: number; p35a: number; neuerAbschlag: number; festgeschrieben: Fest | null;
 }
-interface Daten { jahr: number; von: string; bis: string; kalenderjahr: boolean; frist: string; einheiten: Einheit[]; verteilung: { positionen: Position[]; hinweise: string[] }; abrechnungen: Abr[]; vermieter: number }
+interface Daten {
+  jahr: number; von: string; bis: string; kalenderjahr: boolean; frist: string; einheiten: Einheit[]; verteilung: { positionen: Position[]; hinweise: string[] }; abrechnungen: Abr[];
+  /** null, wenn auf Wohnungen beschränkt (nurEigene) */
+  vermieter: number | null; nurEigene?: boolean;
+}
 
 const EDIT = 'miete.abrechnung:edit';
 const schluesselText = (s: Schluessel) => SCHLUESSEL.find((x) => x.key === s)?.text ?? s;
@@ -68,15 +72,16 @@ function AbrechnungSeite() {
       header={<Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
         <HeaderKpi label="Kosten umlagefähig" value={eur((x?.verteilung.positionen ?? []).filter((p) => p.umlagefaehig).reduce((s, p) => s + p.gesamt, 0))} />
-        <HeaderKpi label="Auf Mieter umgelegt" value={eur((x?.abrechnungen ?? []).reduce((s, a) => s + a.kosten, 0))} />
-        <HeaderKpi label="Vermieteranteil" value={eur(x?.vermieter ?? 0)} />
+        <HeaderKpi label={x?.nurEigene ? 'Ihr Anteil' : 'Auf Mieter umgelegt'} value={eur((x?.abrechnungen ?? []).reduce((s, a) => s + a.kosten, 0))} />
+        {!x?.nurEigene && <HeaderKpi label="Vermieteranteil" value={eur(x?.vermieter ?? 0)} />}
       </Filters>}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
       {!abgeschlossen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Der Abrechnungszeitraum {jahr} ist noch nicht abgeschlossen – Vorschau. Festschreiben geht erst nach dem {dat(bis)}.</MessageStrip>}
       {(x?.verteilung.hinweise ?? []).map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
 
-      <Section title="Verteilung auf die Wohnungen" flush
-        actions={<Button icon="print" disabled={!x?.verteilung.positionen.length} onClick={() => window.open(`${M}/abrechnung/aufteilung/pdf?jahr=${jahr}&${hausParam()}`, '_blank')}>Kostenaufteilung drucken</Button>}>
+      {x?.nurEigene && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Sie sehen die Gesamtkosten je Kostenart und den Anteil Ihrer Wohnung.</MessageStrip>}
+      <Section title={x?.nurEigene ? 'Gesamtkosten und Ihr Anteil' : 'Verteilung auf die Wohnungen'} flush
+        actions={!x?.nurEigene && <Button icon="print" disabled={!x?.verteilung.positionen.length} onClick={() => window.open(`${M}/abrechnung/aufteilung/pdf?jahr=${jahr}&${hausParam()}`, '_blank')}>Kostenaufteilung drucken</Button>}>
         <Tabelle<Position> schluessel={(p) => p.kostenart_id} zeilen={x?.verteilung.positionen ?? []} leer="Keine Kosten in diesem Jahr" spalten={[
           { titel: 'Kostenart', wert: (p) => <>{p.bezeichnung}{!p.umlagefaehig && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>nicht umlagefähig</div>}</>, summe: () => 'Summe' },
           { titel: 'Schlüssel', wert: (p) => schluesselText(p.schluessel) },

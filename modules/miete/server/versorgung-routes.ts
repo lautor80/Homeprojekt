@@ -14,6 +14,7 @@ import { K, paperless } from './paperless.js';
 import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten, preisStaende, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { hausId, hausVon, imHaus } from './haus.js';
+import { wohnungen, zaehlerSichtbar } from './zugriff.js';
 
 /**
  * Versorgungsverträge der Vermietung (19.12.2026): je Zähler ein Liefervertrag mit Preisen ab Stichtag, Fristen,
@@ -186,7 +187,13 @@ export function versorgungRoutes(app: App) {
 
   app.get('/versorgung', { preHandler: requireAuth(PV.display) }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
-    return auswertung(await hausId(req), jahr);
+    const o = await hausId(req);
+    const [d, w] = await Promise.all([auswertung(o, jahr), wohnungen(req, o)]);
+    if (!w) return d;
+    // auf Wohnungen beschränkt: Zähler der Wohnung und des Hauses ohne Wohnung mit ihren Verträgen
+    const zs = d.zaehler.filter((z) => zaehlerSichtbar(w, z.einheit_id));
+    const ids = new Set(zs.map((z) => z.id));
+    return { ...d, zaehler: zs, vertraege: d.vertraege.filter((v) => ids.has(v.zaehler_id)) };
   });
 
   /** Kostenart des Zählers vorschlagen: die Kostenart, deren Hauptzähler er ist */
