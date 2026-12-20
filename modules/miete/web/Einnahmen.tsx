@@ -13,6 +13,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { aufteilungFesteMiete, folgemonatVorlage } from './folgemonat';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, monatText, summe, Tabelle, zahl, zahlText, ZahlFeld, type Vertrag } from './util';
+import { HausAuswahl, mitHaus } from './haus';
 import { DIALOG_BREITE } from '@core/geraet';
 
 interface Zahlung { id: number; vertrag_id: number; nummer: string; name: string; einheit: string; datum: string; monat: string; betrag: number; anteil_miete: number; anteil_nk: number; notiz: string | null }
@@ -21,7 +22,9 @@ interface Soll { vertrag_id: number; name: string; einheit: string; miete: numbe
 const EDIT = 'miete.zahlungen:edit';
 
 /** Mieteingänge je Leistungsmonat, aufgeteilt in Kaltmiete und Nebenkosten-Abschlag */
-export function Einnahmen() {
+export const Einnahmen = mitHaus(EinnahmenSeite, { titel: 'Mieteinnahmen', text: 'Mieteinnahmen gibt es nur für vermietete Häuser.' });
+
+function EinnahmenSeite() {
   const can = useCan();
   const [jahr, setJahr] = useState(new Date().getFullYear());
   const liste = useLoad(() => api.get<Zahlung[]>(`${M}/zahlungen?jahr=${jahr}`), [jahr]);
@@ -42,10 +45,10 @@ export function Einnahmen() {
 
   return (
     <AppPage title="Mieteinnahmen" subtitle={`${z.length} Eingänge ${jahr}`}
-      actions={can(EDIT) && <>
+      actions={<><HausAuswahl />{can(EDIT) && <>
         <Button icon="add" design="Emphasized" onClick={() => oeffnen({ datum: heute(), monat: `${heute().slice(0, 7)}-01` })}>Eingang erfassen</Button>
         <Button icon="activity-items" onClick={() => setMonatslauf(true)}>Monat buchen</Button>
-      </>}
+      </>}</>}
       header={<Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
         <HeaderKpi label="Kaltmiete" value={eur(z.reduce((s, x) => s + x.anteil_miete, 0))} />

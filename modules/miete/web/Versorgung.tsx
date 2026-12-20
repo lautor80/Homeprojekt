@@ -17,6 +17,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, Tabelle, zahl, ZahlFeld, type Kostenart, type Zaehler } from './util';
+import { HausAuswahl, mitHaus } from './haus';
 
 /**
  * Versorgungsverträge (19.12.2026): je Zähler ein Liefervertrag (Strom, Wärmepumpe) mit Preisen ab Stichtag, Fristen und
@@ -68,7 +69,7 @@ interface Erkannt {
 interface Auslesen { erkannt: Erkannt | null; zaehler_id: number | null; kostenart_id: number | null; laufend: { id: number; anbieter: string; tarif: string | null } | null; text: string }
 
 const zahlDe = (x: number | null | undefined, nk = 2) => (x == null ? '' : x.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk }));
-const kwh = (x: number | null | undefined) => (x == null ? '–' : `${x.toLocaleString('de-DE', { maximumFractionDigits: 0 })} kWh`);
+const kwh = (x: number | null | undefined, einheit = 'kWh') => (x == null ? '–' : `${x.toLocaleString('de-DE', { maximumFractionDigits: 0 })} ${einheit}`);
 const ct = (x: number | null | undefined) => (x == null ? '–' : `${zahlDe(x)} ct/kWh`);
 const preisText = (x: number | null | undefined) => (x == null ? '' : x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 }));
 const name = (v: Pick<Vertrag, 'anbieter' | 'tarif'>) => `${v.anbieter}${v.tarif ? ` · ${v.tarif}` : ''}`;
@@ -82,7 +83,9 @@ const vortag = (d: string) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) -
 const dateienLesen = (files: File[]) => Promise.all(files.map(async (f) => ({ name: f.name, data: await dateiLesen(f) })));
 const istPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
-export function VersorgungSeite() {
+export const VersorgungSeite = mitHaus(VersorgungInhalt);
+
+function VersorgungInhalt() {
   const can = useCan();
   const [jahr, setJahr] = useState(new Date().getFullYear());
   const d = useLoad(() => api.get<Daten>(`${V}?jahr=${jahr}`), [jahr]);
@@ -124,6 +127,7 @@ export function VersorgungSeite() {
   return (
     <AppPage title="Versorgungsverträge" subtitle={`${vertraege.filter((v) => v.status !== 'angebot').length} Verträge, ${vertraege.filter((v) => v.status === 'angebot').length} Angebote`}
       actions={<>
+        <HausAuswahl />
         <JahrAuswahl jahr={jahr} onChange={setJahr} />
         {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ v: neuStart(null) })}>Vertrag anlegen</Button>}
       </>}>
@@ -174,7 +178,7 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
         {[z.nummer && `Zähler ${z.nummer}`, z.letzteAblesung && `zuletzt abgelesen am ${dat(z.letzteAblesung.datum)}`].filter(Boolean).join(' · ')}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
-        <Kachel titel="Verbrauch letzte 12 Monate" wert={z.verbrauch12 ? kwh(z.verbrauch12.verbrauch) : '–'}
+        <Kachel titel="Verbrauch letzte 12 Monate" wert={z.verbrauch12 ? kwh(z.verbrauch12.verbrauch, z.masseinheit) : '–'}
           info={z.verbrauch12 ? `${dat(z.verbrauch12.von)} – ${dat(z.verbrauch12.bis)}${z.verbrauch12.hochgerechnet ? ` · hochgerechnet aus ${z.verbrauch12.basisTage} Tagen` : ''}` : 'mindestens zwei Ablesungen nötig'} />
         {aktuell && <Kachel titel="Aktueller Preis" wert={aktuellerPreis(aktuell, heuteTag) ? ct(aktuellerPreis(aktuell, heuteTag)!.arbeitspreis) : '–'}
           info={aktuellerPreis(aktuell, heuteTag) ? `Grundpreis ${eur(aktuellerPreis(aktuell, heuteTag)!.grundpreis)}/Monat${aktuellerPreis(aktuell, heuteTag)!.abschlag != null ? ` · Abschlag ${eur(aktuellerPreis(aktuell, heuteTag)!.abschlag)}` : ''}` : 'kein Preis hinterlegt'} />}
@@ -205,7 +209,7 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
       {liefernd.some((v) => v.kosten && !v.kosten.vollstaendig) && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>* Verbrauch nicht vollständig ermittelbar (Ablesungen fehlen) – nur Grundpreis gerechnet.</p>}
 
       {z.verbrauch12 && (vergleich.length > 1 || angebote.length > 0) && <>
-        <h4 style={{ margin: '1rem 0 0.4rem' }}>Tarifvergleich bei {kwh(z.verbrauch12.verbrauch)} im Jahr</h4>
+        <h4 style={{ margin: '1rem 0 0.4rem' }}>Tarifvergleich bei {kwh(z.verbrauch12.verbrauch, z.masseinheit)} im Jahr</h4>
         <Tabelle<Vergleich> schluessel={(x) => x.id} zeilen={[...vergleich].sort((a, b) => a.folgejahr - b.folgejahr)} onZeile={(x) => onVertrag(x.id)} spalten={[
           { titel: 'Tarif', wert: (x) => <>{x.id === basis?.id ? <ObjectStatus state="Positive">aktuell</ObjectStatus> : <ObjectStatus state="Information">Angebot</ObjectStatus>} <b>{x.anbieter}</b>{x.tarif ? ` · ${x.tarif}` : ''}{x.vorkasse ? <ObjectStatus state="Negative"> Vorkasse</ObjectStatus> : null}</> },
           { titel: 'Arbeitspreis', rechts: true, wert: (x) => ct(x.arbeitspreis) },
@@ -282,7 +286,7 @@ function VerbrauchMonate({ z, jahr }: { z: ZaehlerAuswertung; jahr: number }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: '0.25rem', alignItems: 'end', height: '7rem' }}>
         {z.monate.map((m) => (
           <div key={m.monat} style={{ display: 'flex', gap: 2, alignItems: 'end', height: '100%' }}
-            title={`${MONATE[m.monat - 1]}: ${m.jahr == null ? '–' : kwh(m.jahr)} (${jahr}), ${m.vorjahr == null ? '–' : kwh(m.vorjahr)} (${jahr - 1})`}>
+            title={`${MONATE[m.monat - 1]}: ${m.jahr == null ? '–' : kwh(m.jahr, z.masseinheit)} (${jahr}), ${m.vorjahr == null ? '–' : kwh(m.vorjahr, z.masseinheit)} (${jahr - 1})`}>
             <div style={{ flex: 1, height: `${(m.vorjahr ?? 0) / max * 100}%`, background: 'var(--sapNeutralColor)', opacity: 0.5, borderRadius: '2px 2px 0 0' }} />
             <div style={{ flex: 1, height: `${(m.jahr ?? 0) / max * 100}%`, background: 'var(--sapChart_OrderedColor_5)', borderRadius: '2px 2px 0 0' }} />
           </div>

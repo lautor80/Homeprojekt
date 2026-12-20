@@ -15,6 +15,7 @@ import { toast } from '@core/toast';
 import { BELEG_ACCEPT, belegWaehlen } from './belegDatei';
 import { jahrAufMonat, jahrAufZeitraum, monate, monatZeitraum, type JahreswertModus } from './jahreswert';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, summe, Tabelle, zahl, zahlText, ZahlFeld, type Einheit, type Kostenart } from './util';
+import { HausAuswahl, mitHaus, useEigen } from './haus';
 import { DIALOG_BREITE } from '@core/geraet';
 import { dateiLesen } from '@core/datei';
 import { useNavigate } from 'react-router-dom';
@@ -34,7 +35,10 @@ const EDIT = 'miete.kosten:edit';
 const oeffnen = (id: number) => window.open(`${M}/paperless/${id}/datei`, '_blank');
 
 /** Laufende Kosten des Hauses mit Leistungszeitraum und Beleg in Paperless */
-export function LaufendeKosten() {
+export const LaufendeKosten = mitHaus(KostenSeite);
+
+function KostenSeite() {
+  const eigen = useEigen();
   const can = useCan();
   const [jahr, setJahr] = useState(new Date().getFullYear());
   const liste = useLoad(() => api.get<Kosten[]>(`${M}/kosten?jahr=${jahr}`), [jahr]);
@@ -62,13 +66,15 @@ export function LaufendeKosten() {
   return (
     <AppPage title="Laufende Kosten" subtitle={`${k.length} Positionen ${jahr}`}
       actions={<>
+        <HausAuswahl />
         {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ datum: heute() })}>Kosten erfassen</Button>}
         {can(EDIT) && pl.data?.eingerichtet && <Button icon="inbox" onClick={() => setEingang(true)}>Aus Paperless übernehmen</Button>}
       </>}
       header={<Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
-        <HeaderKpi label="Umlagefähig" value={eur(k.filter((x) => x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />
-        <HeaderKpi label="Nicht umlagefähig" value={eur(k.filter((x) => !x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => !x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />
+        {eigen && <HeaderKpi label="Kosten gesamt" value={eur(k.reduce((s, x) => s + zaehlt(x), 0) + vz.reduce((s, x) => s + x.betrag, 0))} />}
+        {!eigen && <HeaderKpi label="Umlagefähig" value={eur(k.filter((x) => x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />}
+        {!eigen && <HeaderKpi label="Nicht umlagefähig" value={eur(k.filter((x) => !x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => !x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />}
         {vz.length > 0 && <HeaderKpi label="davon Versorgungsverträge" value={eur(vz.reduce((s, x) => s + x.betrag, 0))} />}
         <HeaderKpi label="Ohne Beleg" value={String(k.filter((x) => !x.paperless_id).length)} state={k.some((x) => !x.paperless_id) ? 'Critical' : 'None'} />
       </Filters>}>

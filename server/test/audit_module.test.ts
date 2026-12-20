@@ -52,7 +52,7 @@ before(async () => {
   assert.equal((await admin('POST', '/api/setup', { orgName: 'Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' })).status, 200);
   // je Anwendung ein Beleg; die beiden Zähler mit demselben Schlüssel „1“
   await sql`insert into tco.zaehler (nummer, bezeichnung, medium) values ('1', 'Clubhaus Strom', 'STROM')`;
-  await sql`insert into miete.zaehler (id, bezeichnung) values (1, 'Mietshaus Strom')`;
+  await sql`insert into miete.zaehler (id, objekt_id, bezeichnung) values (1, 1, 'Mietshaus Strom')`;
   assert.equal((await admin('POST', '/api/m/beispiel/kontakte', { name: 'Max Muster', email: 'max@example.org' })).status, 200);
 });
 after(async () => {

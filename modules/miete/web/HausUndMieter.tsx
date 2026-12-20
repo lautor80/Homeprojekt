@@ -12,21 +12,27 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import {
-  aktuell, AuswahlFeld, dat, DatumFeld, eur, heute, GEMEINSAM, M, SCHLUESSEL, Tabelle, zahl, zahlText, ZahlFeld,
+  aktuell, AuswahlFeld, type Spalte, dat, DatumFeld, eur, heute, GEMEINSAM, M, SCHLUESSEL, Tabelle, zahl, zahlText, ZahlFeld,
   type Einheit, type Kostenart, type Vertrag, type Zaehler,
 } from './util';
 import { DIALOG_BREITE } from '@core/geraet';
+import { HausAuswahl, mitHaus, useEigen, useHaus } from './haus';
 
 const EDIT = 'miete.stammdaten:edit';
 
 /** Haus, Wohnungen, Mietverhältnisse (mit Kaltmiete und Abschlag ab Stichtag) und Kostenarten mit Verteilerschlüssel */
-export function HausUndMieter() {
+export const HausUndMieter = mitHaus(HausUndMieterSeite);
+
+function HausUndMieterSeite() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') ?? 'mieter';
+  // selbst bewohntes Haus: keine Mietverhältnisse, Start auf dem Reiter „Haus“
+  const eigen = useEigen();
+  const tab0 = params.get('tab') ?? (eigen ? 'haus' : 'mieter');
+  const tab = eigen && tab0 === 'mieter' ? 'haus' : tab0;
   return (
-    <AppPage title="Haus und Mieter">
+    <AppPage title={eigen ? 'Haus' : 'Haus und Mieter'} actions={<HausAuswahl />}>
       <TabContainer onTabSelect={(e) => setParams({ tab: (e.detail.tab as HTMLElement).dataset.key ?? 'mieter' }, { replace: true })}>
-        <Tab text="Mietverhältnisse" data-key="mieter" selected={tab === 'mieter'}><Mietverhaeltnisse /></Tab>
+        {!eigen && <Tab text="Mietverhältnisse" data-key="mieter" selected={tab === 'mieter'}><Mietverhaeltnisse /></Tab>}
         <Tab text="Wohnungen" data-key="wohnungen" selected={tab === 'wohnungen'}><Wohnungen /></Tab>
         <Tab text="Kostenarten" data-key="kostenarten" selected={tab === 'kostenarten'}><Kostenarten /></Tab>
         <Tab text="Haus" data-key="haus" selected={tab === 'haus'}><Haus /></Tab>
@@ -195,6 +201,7 @@ function EinheitDialog({ e, onClose }: { e: Partial<Einheit>; onClose: (neu: boo
 // ------------------------------------------------------------------ Kostenarten
 function Kostenarten() {
   const can = useCan();
+  const eigen = useEigen();
   const ks = useLoad(() => api.get<Kostenart[]>(`${M}/kostenarten`), []);
   const es = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
   const zs = useLoad(() => api.get<Zaehler[]>(`${M}/zaehler`), []);
@@ -206,10 +213,10 @@ function Kostenarten() {
       {ks.error && <MessageStrip design="Negative" hideCloseButton>{ks.error}</MessageStrip>}
       <Tabelle<Kostenart> schluessel={(k) => k.id} zeilen={ks.data ?? []} onZeile={can(EDIT) ? (k) => setDialog(k) : undefined} spalten={[
         { titel: 'Kostenart', wert: (k) => k.bezeichnung },
-        { titel: 'Umlage', wert: (k) => (k.umlagefaehig ? <ObjectStatus state="Positive">umlagefähig</ObjectStatus> : <ObjectStatus>nicht umlagefähig</ObjectStatus>) },
+        ...(eigen ? [] : [{ titel: 'Umlage', wert: (k) => (k.umlagefaehig ? <ObjectStatus state="Positive">umlagefähig</ObjectStatus> : <ObjectStatus>nicht umlagefähig</ObjectStatus>) },
         { titel: 'Verteilerschlüssel', wert: (k) => <>{SCHLUESSEL.find((s) => s.key === k.schluessel)?.text}
           {k.schluessel === 'verbrauch' && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>{zaehler(k.zaehler_id) ?? 'Hauptzähler fehlt'}{k.grundanteil ? `, ${k.grundanteil} % Grundkosten` : ''}{k.rest_einheit_id ? `, Rest an ${(es.data ?? []).find((e) => e.id === k.rest_einheit_id)?.kuerzel ?? '?'}` : ''}, Gemeinschaft {GEMEINSAM.find((g) => g.key === (k.gemeinsam_schluessel ?? 'flaeche'))?.text}</div>}
-          {k.schluessel === 'anteil' && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>{(es.data ?? []).map((e) => `${e.kuerzel} ${k.anteile[e.id] ?? 0} %`).join(', ')}</div>}</> },
+          {k.schluessel === 'anteil' && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>{(es.data ?? []).map((e) => `${e.kuerzel} ${k.anteile[e.id] ?? 0} %`).join(', ')}</div>}</> }] as Spalte<Kostenart>[]),
         { titel: '§ 35a', wert: (k) => (k.p35a ? 'ja' : '') },
         { titel: 'Status', wert: (k) => (k.aktiv ? '' : <ObjectStatus state="Critical">inaktiv</ObjectStatus>) },
       ]} />
@@ -219,6 +226,8 @@ function Kostenarten() {
 }
 
 function KostenartDialog({ k, einheiten, zaehler, onClose }: { k: Partial<Kostenart>; einheiten: Einheit[]; zaehler: Zaehler[]; onClose: (neu: boolean) => void }) {
+  // selbst bewohnt: nichts wird verteilt – Schlüssel und Umlage bleiben unsichtbar
+  const eigen = useEigen();
   const [f, setF] = useState({
     bezeichnung: k.bezeichnung ?? '', umlagefaehig: k.umlagefaehig ?? true, schluessel: k.schluessel ?? 'flaeche', zaehler_id: k.zaehler_id ?? null as number | null,
     grundanteil: zahlText(k.grundanteil ?? 0), rest_einheit_id: k.rest_einheit_id ?? null as number | null, gemeinsam_schluessel: k.gemeinsam_schluessel ?? 'flaeche', anteile: Object.fromEntries(einheiten.map((e) => [e.id, zahlText(k.anteile?.[e.id] ?? 0)])) as Record<number, string>,
@@ -240,65 +249,119 @@ function KostenartDialog({ k, einheiten, zaehler, onClose }: { k: Partial<Kosten
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
         <TextField label="Bezeichnung" required value={f.bezeichnung} onChange={(x) => setF({ ...f, bezeichnung: x })} />
-        <AuswahlFeld label="Verteilerschlüssel" value={f.schluessel} optionen={SCHLUESSEL} onChange={(x) => setF({ ...f, schluessel: x ?? 'flaeche' })} />
-        <CheckField label="Umlagefähig (Betriebskosten nach BetrKV)" checked={f.umlagefaehig} onChange={(x) => setF({ ...f, umlagefaehig: x })} />
+        {!eigen && <AuswahlFeld label="Verteilerschlüssel" value={f.schluessel} optionen={SCHLUESSEL} onChange={(x) => setF({ ...f, schluessel: x ?? 'flaeche' })} />}
+        {!eigen && <CheckField label="Umlagefähig (Betriebskosten nach BetrKV)" checked={f.umlagefaehig} onChange={(x) => setF({ ...f, umlagefaehig: x })} />}
         <CheckField label="Haushaltsnahe Dienstleistung (§ 35a EStG) ausweisen" checked={f.p35a} onChange={(x) => setF({ ...f, p35a: x })} />
-        {f.schluessel === 'verbrauch' && <AuswahlFeld label="Hauptzähler" required value={f.zaehler_id} leer="" onChange={(x) => setF({ ...f, zaehler_id: x })}
+        {!eigen && f.schluessel === 'verbrauch' && <AuswahlFeld label="Hauptzähler" required value={f.zaehler_id} leer="" onChange={(x) => setF({ ...f, zaehler_id: x })}
           optionen={zaehler.map((z) => ({ key: z.id, text: z.bezeichnung }))} />}
-        {f.schluessel === 'verbrauch' && <ZahlFeld label="Grundkosten nach Wohnfläche" einheit="%" value={f.grundanteil} onChange={(x) => setF({ ...f, grundanteil: x })} />}
-        {f.schluessel === 'verbrauch' && <AuswahlFeld label="Hauptzähler minus Unterzähler gehört" value={f.rest_einheit_id} leer="allen (gemeinsamer Verbrauch)"
+        {!eigen && f.schluessel === 'verbrauch' && <ZahlFeld label="Grundkosten nach Wohnfläche" einheit="%" value={f.grundanteil} onChange={(x) => setF({ ...f, grundanteil: x })} />}
+        {!eigen && f.schluessel === 'verbrauch' && <AuswahlFeld label="Hauptzähler minus Unterzähler gehört" value={f.rest_einheit_id} leer="allen (gemeinsamer Verbrauch)"
           onChange={(x) => setF({ ...f, rest_einheit_id: x })} optionen={einheiten.map((e) => ({ key: e.id, text: `${e.kuerzel} (Differenzmessung)` }))} />}
-        {f.schluessel === 'verbrauch' && <AuswahlFeld label="Gemeinsamen Verbrauch teilen" value={f.gemeinsam_schluessel} optionen={GEMEINSAM}
+        {!eigen && f.schluessel === 'verbrauch' && <AuswahlFeld label="Gemeinsamen Verbrauch teilen" value={f.gemeinsam_schluessel} optionen={GEMEINSAM}
           onChange={(x) => setF({ ...f, gemeinsam_schluessel: x ?? 'flaeche' })} />}
-        {f.schluessel === 'anteil' && einheiten.map((e) => <ZahlFeld key={e.id} label={`Anteil ${e.kuerzel}`} einheit="%" value={f.anteile[e.id] ?? '0'} onChange={(x) => setF({ ...f, anteile: { ...f.anteile, [e.id]: x } })} />)}
+        {!eigen && f.schluessel === 'anteil' && einheiten.map((e) => <ZahlFeld key={e.id} label={`Anteil ${e.kuerzel}`} einheit="%" value={f.anteile[e.id] ?? '0'} onChange={(x) => setF({ ...f, anteile: { ...f.anteile, [e.id]: x } })} />)}
         <CheckField label="Aktiv (bei neuen Kosten wählbar)" checked={f.aktiv} onChange={(x) => setF({ ...f, aktiv: x })} />
       </FormGrid>
-      {f.schluessel === 'verbrauch' && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
+      {!eigen && f.schluessel === 'verbrauch' && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
         Verteilt nach dem Verbrauch der Unterzähler je Wohnung. Gemeinsamer Verbrauch – Gemeinschaftszähler (Zähler ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom;
         liegt er hinter dem Zähler einer Wohnung, wird er dort abgezogen) und was der Hauptzähler mehr anzeigt – wird nach Fläche, Personen oder zu gleichen Teilen geteilt.
         Bei einer Differenzmessung (nur eine Wohnung hat einen Unterzähler) gehört der Rest des Hauptzählers der anderen Wohnung.
         Grundkosten (z. B. 30 % bei Heizkosten) werden vorab nach Wohnfläche verteilt.
       </MessageStrip>}
-      {f.schluessel === 'anteil' && Math.abs(summeAnteile - 100) > 0.01 && <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.75rem' }}>Die Anteile ergeben {zahlText(summeAnteile)} % statt 100 %.</MessageStrip>}
+      {!eigen && f.schluessel === 'anteil' && Math.abs(summeAnteile - 100) > 0.01 && <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.75rem' }}>Die Anteile ergeben {zahlText(summeAnteile)} % statt 100 %.</MessageStrip>}
       {k.id && <div style={{ marginTop: '0.75rem' }}><ChangeHistoryButton objectType="KOSTENART" objectKey={k.bezeichnung!} /></div>}
     </Dialog>
   );
 }
 
 // ------------------------------------------------------------------ Haus
-interface Objekt { bezeichnung: string; strasse: string | null; plz: string | null; ort: string | null; vermieter: string | null; vermieter_anschrift: string | null; iban: string | null; paperless_tag: string }
+interface Objekt {
+  id: number; bezeichnung: string; nutzung: 'vermietet' | 'eigen'; strasse: string | null; plz: string | null; ort: string | null; vermieter: string | null;
+  vermieter_anschrift: string | null; iban: string | null; paperless_tag: string; sort: number;
+}
+const NUTZUNG = [
+  { key: 'vermietet' as const, text: 'Vermietet (Mieter, Mieteinnahmen, Nebenkostenabrechnung)' },
+  { key: 'eigen' as const, text: 'Selbst bewohnt (nur Verträge, Verbräuche und Kosten dokumentieren)' },
+];
 function Haus() {
   const can = useCan();
+  const { haeuser, neuLaden } = useHaus();
   const o = useLoad(() => api.get<Objekt>(`${M}/objekt`), []);
   const [f, setF] = useState<Objekt | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [neu, setNeu] = useState(false);
+  const [loeschen, setLoeschen] = useState(false);
   useEffect(() => { if (o.data) setF(o.data); }, [o.data]);
   if (!f) return null;
   const ro = !can(EDIT);
+  const eigen = f.nutzung === 'eigen';
   const set = (k: keyof Objekt) => (v: string) => setF({ ...f, [k]: v });
   async function sichern() {
-    try { await api.put(`${M}/objekt`, f); toast('Haus gesichert'); o.reload(); } catch (e) { setFehler((e as Error).message); }
+    try {
+      await api.put(`${M}/objekt`, f); toast('Haus gesichert');
+      // Name oder Nutzung geändert: Auswahl und Apps neu aufbauen
+      if (f!.bezeichnung !== o.data?.bezeichnung || f!.nutzung !== o.data?.nutzung) await neuLaden(f!.id); else o.reload();
+    } catch (e) { setFehler((e as Error).message); }
+  }
+  async function entfernen(reason: string) {
+    setLoeschen(false);
+    try { await api.del(`${M}/haeuser/${f!.id}`, { reason }); toast('Haus gelöscht'); await neuLaden(haeuser.find((h) => h.id !== f!.id)?.id); } catch (e) { setFehler((e as Error).message); }
   }
   return (
     <Section title="Haus" actions={<>
-      <ChangeHistoryButton objectType="MIETOBJEKT" objectKey="1" />
+      <ChangeHistoryButton objectType="MIETOBJEKT" objectKey={String(f.id)} />
+      {!ro && haeuser.length > 1 && <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Haus löschen</Button>}
+      {!ro && <Button icon="add" onClick={() => setNeu(true)}>Weiteres Haus</Button>}
       {!ro && <Button design="Emphasized" onClick={sichern}>Sichern</Button>}
     </>}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
         <TextField label="Bezeichnung" required readonly={ro} value={f.bezeichnung} onChange={set('bezeichnung')} />
+        {ro ? <TextField label="Nutzung" readonly value={NUTZUNG.find((n) => n.key === f.nutzung)?.text ?? ''} onChange={() => {}} />
+          : <AuswahlFeld label="Nutzung" value={f.nutzung} optionen={NUTZUNG} onChange={(x) => setF({ ...f, nutzung: x ?? 'vermietet' })} />}
         <TextField label="Straße" readonly={ro} value={f.strasse} onChange={set('strasse')} />
         <TextField label="PLZ" readonly={ro} value={f.plz} onChange={set('plz')} />
         <TextField label="Ort" readonly={ro} value={f.ort} onChange={set('ort')} />
-        <TextField label="Vermieter (Absender der Abrechnung)" readonly={ro} value={f.vermieter} onChange={set('vermieter')} />
-        <TextField label="IBAN für Nachzahlungen" readonly={ro} value={f.iban} onChange={set('iban')} />
-        <TextField label="Anschrift des Vermieters" wide multiline readonly={ro} value={f.vermieter_anschrift} onChange={set('vermieter_anschrift')} />
+        {!eigen && <TextField label="Vermieter (Absender der Abrechnung)" readonly={ro} value={f.vermieter} onChange={set('vermieter')} />}
+        {!eigen && <TextField label="IBAN für Nachzahlungen" readonly={ro} value={f.iban} onChange={set('iban')} />}
+        {!eigen && <TextField label="Anschrift des Vermieters" wide multiline readonly={ro} value={f.vermieter_anschrift} onChange={set('vermieter_anschrift')} />}
         <TextField label="Paperless-Schlagwort für neue Belege" readonly={ro} value={f.paperless_tag} onChange={set('paperless_tag')} placeholder="Nebenkosten" />
+        {haeuser.length > 1 && <ZahlFeld label="Reihenfolge in der Hausauswahl" einheit="" value={String(f.sort)} onChange={(x) => setF({ ...f, sort: Math.round(zahl(x)) })} />}
       </FormGrid>
       <p className="portal-muted" style={{ fontSize: '0.8rem' }}>
+        {eigen ? 'Selbst bewohnt: Zähler, Ablesungen, Versorgungsverträge und laufende Kosten werden dokumentiert; Mieteinnahmen und Nebenkostenabrechnung gibt es dafür nicht. '
+          : ''}
         Belege mit diesem Schlagwort, die noch keiner Kostenposition zugeordnet sind, stehen unter Laufende Kosten → „Aus Paperless übernehmen“.
         Zugang und Ablageregeln: Administration → Schnittstellen → Paperless → „Paperless-ngx Vermietung“.
       </p>
+      {neu && <HausNeuDialog onClose={async (id) => { setNeu(false); if (id) await neuLaden(id); }} />}
+      <ConfirmDialog open={loeschen} danger askReason title={`Haus „${f.bezeichnung}“ löschen`} confirmText="Löschen"
+        text="Nur möglich, solange das Haus keine Wohnungen, Zähler und Kosten hat." onConfirm={entfernen} onCancel={() => setLoeschen(false)} />
     </Section>
+  );
+}
+
+/** weiteres Haus anlegen – z. B. das eigene Wohnhaus nur zur Dokumentation von Verträgen und Verbräuchen */
+function HausNeuDialog({ onClose }: { onClose: (id: number | null) => void }) {
+  const [f, setF] = useState({ bezeichnung: '', nutzung: 'eigen' as Objekt['nutzung'], strasse: '', plz: '', ort: '' });
+  const [fehler, setFehler] = useState<string | null>(null);
+  async function sichern() {
+    try { const r = await api.post<{ id: number }>(`${M}/haeuser`, f); toast('Haus angelegt'); onClose(r.id); } catch (e) { setFehler((e as Error).message); }
+  }
+  return (
+    <Dialog open headerText="Weiteres Haus anlegen" style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(null)}
+      footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.bezeichnung.trim()} onClick={sichern}>Anlegen</Button><Button onClick={() => onClose(null)}>Abbrechen</Button></>} />}>
+      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
+      <FormGrid>
+        <TextField label="Bezeichnung" required value={f.bezeichnung} onChange={(x) => setF({ ...f, bezeichnung: x })} placeholder="Unser Wohnhaus" />
+        <AuswahlFeld label="Nutzung" value={f.nutzung} optionen={NUTZUNG} onChange={(x) => setF({ ...f, nutzung: x ?? 'eigen' })} />
+        <TextField label="Straße" value={f.strasse} onChange={(x) => setF({ ...f, strasse: x })} />
+        <TextField label="PLZ" value={f.plz} onChange={(x) => setF({ ...f, plz: x })} />
+        <TextField label="Ort" value={f.ort} onChange={(x) => setF({ ...f, ort: x })} />
+      </FormGrid>
+      <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
+        Das neue Haus bekommt die Kostenarten des ersten Hauses als Vorlage. Danach oben in jeder App das Haus wählen und Zähler, Versorgungsverträge und Kosten erfassen.
+      </MessageStrip>
+    </Dialog>
   );
 }

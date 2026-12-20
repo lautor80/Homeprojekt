@@ -6,6 +6,7 @@ import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { eur, JahrAuswahl, M, monatText, summe, Tabelle } from './util';
+import { HausAuswahl, mitHaus, useEigen } from './haus';
 
 interface Monat {
   monat: string; vergangen: boolean; sollMiete: number; sollNk: number; istMiete: number; istNk: number;
@@ -19,7 +20,10 @@ const betragStatus = (v: number) => <ObjectStatus state={v < -0.005 ? 'Negative'
  * Monatsübersicht: Mieteinnahmen getrennt nach Kaltmiete und Nebenkosten-Abschlag, gegenübergestellt den laufenden
  * Kosten (zeitanteilig nach Leistungszeitraum). „NK-Deckung“ = Abschläge der Mieter minus ihr Anteil an den umlagefähigen Kosten.
  */
-export function Uebersicht() {
+export const Uebersicht = mitHaus(UebersichtSeite);
+
+function UebersichtSeite() {
+  const eigen = useEigen();
   const [jahr, setJahr] = useState(new Date().getFullYear());
   const d = useLoad(() => api.get<{ monate: Monat[]; offen: Offen[] }>(`${M}/uebersicht?jahr=${jahr}`), [jahr]);
   const ms = d.data?.monate ?? [];
@@ -28,8 +32,13 @@ export function Uebersicht() {
   const offen = (d.data?.offen ?? []).reduce((s, o) => s + o.offen, 0);
 
   return (
-    <AppPage title="Vermietung – Übersicht" subtitle={`Einnahmen und laufende Kosten ${jahr}`}
-      header={<Filters>
+    <AppPage title={eigen ? 'Übersicht' : 'Vermietung – Übersicht'} subtitle={eigen ? `Laufende Kosten ${jahr}` : `Einnahmen und laufende Kosten ${jahr}`}
+      actions={<HausAuswahl />}
+      header={eigen ? <Filters>
+        <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
+        <HeaderKpi label="Kosten gesamt" value={eur(sum((m) => m.kosten))} />
+        <HeaderKpi label="Kosten je Monat (Ø bisher)" value={eur(sum((m) => (m.vergangen ? m.kosten : 0)) / Math.max(1, ms.filter((m) => m.vergangen).length))} />
+      </Filters> : <Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
         <HeaderKpi label="Kaltmiete (Ist)" value={eur(sum((m) => m.istMiete))} />
         <HeaderKpi label="NK-Abschläge (Ist)" value={eur(sum((m) => m.istNk))} />
@@ -38,6 +47,12 @@ export function Uebersicht() {
         <HeaderKpi label="Offene Mieten" value={eur(offen)} state={offen > 0.005 ? 'Critical' : 'None'} />
       </Filters>}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
+      {eigen ? <Section title="Monate" flush>
+        <Tabelle<Monat> schluessel={(m) => m.monat} zeilen={ms} spalten={[
+          { titel: 'Monat', fest: true, wert: (m) => monatText(m.monat), summe: () => 'Summe' },
+          { titel: 'Kosten', rechts: true, wert: (m) => eur(m.kosten), summe: summe((m) => m.kosten) },
+        ]} />
+      </Section> : <>
       <Section title="Monate" flush>
         <Tabelle<Monat> schluessel={(m) => m.monat} zeilen={ms} spalten={[
           { titel: 'Monat', fest: true, wert: (m) => monatText(m.monat), summe: () => 'Summe' },
@@ -60,9 +75,11 @@ export function Uebersicht() {
           { titel: 'Offen', rechts: true, wert: (o) => <ObjectStatus state={o.offen > 0.005 ? 'Critical' : o.offen < -0.005 ? 'Information' : 'Positive'}>{o.offen < -0.005 ? `Überzahlt ${eur(-o.offen)}` : eur(o.offen)}</ObjectStatus> },
         ]} />
       </Section>
+      </>}
       <p className="portal-muted" style={{ fontSize: '0.8rem' }}>
         Kosten mit Leistungszeitraum (z. B. Jahresbescheid Grundsteuer, Versicherung) werden tageweise auf die Monate verteilt, Belege ohne Zeitraum zählen im Monat des Belegdatums.
-        „davon Mieter“ ist der Anteil der vermieteten Wohnungen nach den Verteilerschlüsseln; der Rest (Eigennutzung, Leerstand) bleibt beim Vermieter.
+        {!eigen && <>„davon Mieter“ ist der Anteil der vermieteten Wohnungen nach den Verteilerschlüsseln; der Rest (Eigennutzung, Leerstand) bleibt beim Vermieter.</>}
+        {eigen && 'Versorgungsverträge zählen mit ihren aus den Ablesungen berechneten Kosten.'}
       </p>
     </AppPage>
   );

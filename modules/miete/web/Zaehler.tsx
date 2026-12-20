@@ -10,6 +10,8 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { AuswahlFeld, dat, DatumFeld, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
+import { HausAuswahl, mitHaus, useEigen } from './haus';
+import { ZaehlerImportDialog } from './ZaehlerImport';
 import { DIALOG_BREITE } from '@core/geraet';
 import { useNavigate } from 'react-router-dom';
 
@@ -38,8 +40,12 @@ const stand = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 
  * hinter dem Zähler einer Partei, wird ihr Verbrauch dort abgezogen. Gemeinsamer Verbrauch wird je Kostenart nach Fläche,
  * Personen oder zu gleichen Teilen geteilt.
  */
-export function ZaehlerSeite() {
+export const ZaehlerSeite = mitHaus(ZaehlerInhalt);
+
+function ZaehlerInhalt() {
   const can = useCan();
+  // selbst bewohnt: kein Abrechnungszeitraum, kein Mieterwechsel – Hinweis entfällt
+  const eigen = useEigen();
   const zs = useLoad(() => api.get<Zaehler[]>(`${M}/zaehler`), []);
   const einheiten = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
   const navigate = useNavigate();
@@ -51,6 +57,7 @@ export function ZaehlerSeite() {
   };
   const [dialog, setDialog] = useState<Partial<Zaehler> | null>(null);
   const [ablesen, setAblesen] = useState<Zaehler | null>(null);
+  const [importieren, setImportieren] = useState(false);
   const alle = zs.data ?? [];
   const haupt = alle.filter((z) => !z.haupt_id);
   const einheit = (id: number | null) => einheiten.data?.find((e) => e.id === id)?.kuerzel ?? '';
@@ -105,14 +112,16 @@ export function ZaehlerSeite() {
 
   return (
     <AppPage title="Zähler" subtitle={`${alle.length} Zähler`}
-      actions={can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}>
+      actions={<><HausAuswahl />{can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}
+        {can(EDIT) && <Button icon="upload" onClick={() => setImportieren(true)}>Zählerstände importieren</Button>}</>}>
       {zs.error && <MessageStrip design="Negative" hideCloseButton>{zs.error}</MessageStrip>}
-      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+      {!eigen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
         Zu Beginn und Ende jedes Abrechnungszeitraums (in der Regel zum Jahreswechsel am 31.12.) und bei jedem Mieterwechsel alle Zähler ablesen. Fehlen Stände, werden Zwischenstände linear geschätzt; ohne eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche.
-      </MessageStrip>
+      </MessageStrip>}
       {!alle.length && <Empty>Noch keine Zähler. Beispiel: Hauptzähler „Heizstrom“ (Wärmepumpe) und je Wohnung ein Unterzähler.</Empty>}
       {haupt.flatMap((h) => baum(h, 0))}
       {dialog && <ZaehlerDialog z={dialog} alle={alle} einheiten={einheiten.data ?? []} onClose={(neu) => { setDialog(null); if (neu) zs.reload(); }} />}
+      {importieren && <ZaehlerImportDialog onClose={(neu) => { setImportieren(false); if (neu) { zs.reload(); versorgung.reload(); } }} />}
       {ablesen && <AblesungDialog z={ablesen} onClose={(neu) => { setAblesen(null); if (neu) zs.reload(); }} />}
     </AppPage>
   );

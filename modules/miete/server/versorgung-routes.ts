@@ -13,6 +13,7 @@ import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
 import { K, paperless } from './paperless.js';
 import { fristen, hochrechnung, jahresKosten, liefernd, monatsKosten, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
+import { hausId, hausVon, imHaus } from './haus.js';
 
 /**
  * Versorgungsverträge der Vermietung (19.12.2026): je Zähler ein Liefervertrag mit Preisen ab Stichtag, Fristen,
@@ -63,13 +64,12 @@ const preisBody = z.object({
 });
 
 /** Auswertung je Vertrag für ein Jahr: Fristen, Kosten aus Ablesungen, Hochrechnung */
-async function auswertung(jahr: number) {
+async function auswertung(o: number, jahr: number) {
   const heute = tagHeute();
-  const [vertraege, zaehler, anlagen] = await Promise.all([
-    versorgungLesen(), zaehlerLesen(),
-    sql`select id, versorgung_id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von,
-               to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen order by id`,
-  ]);
+  const [vertraege, zaehler] = await Promise.all([versorgungLesen(o), zaehlerLesen(o)]);
+  const anlagen = await sql`select id, versorgung_id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von,
+               to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen
+         where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;
   const ablesungen = (id: number) => zaehler.find((z) => z.id === id)?.ablesungen ?? [];
   const mitVertrag = new Set(vertraege.map((v) => v.zaehler_id));
   const zs = zaehler.filter((z) => z.aktiv || mitVertrag.has(z.id)).map((z) => {
@@ -108,23 +108,23 @@ async function auswertung(jahr: number) {
 }
 
 /** Arbeitsvorrat: Kündigungsfristen, Preiserhöhungen, Lücken und fehlende Ablesungen zum Wechselstichtag */
-export async function versorgungAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
+export async function versorgungAufgaben(req: FastifyRequest, o: number, name = '', q = ''): Promise<Aufgabe[]> {
   if (!can(req, PV.display)) return [];
   const heute = tagHeute();
-  const [vertraege, zaehler] = await Promise.all([versorgungLesen(), zaehlerLesen()]);
+  const [vertraege, zaehler] = await Promise.all([versorgungLesen(o), zaehlerLesen(o)]);
   const out: Aufgabe[] = [];
   for (const v of vertraege) {
     const f = fristen(v, heute);
     if (f.ampel !== 'gelb' && f.ampel !== 'rot') continue;
     out.push({ key: `MIETE_VERSORGUNG:${v.id}`, bereich: A, icon: 'document-text', state: f.ampel === 'rot' ? 'Negative' : 'Critical',
-      titel: `${v.zaehler}: ${v.anbieter}${v.tarif ? ` (${v.tarif})` : ''}`, text: f.texte.join(' '), datum: f.sonderkuendigung?.bis ?? f.kuendigenBis ?? heute,
-      pfad: '/miete/versorgung', stand: f.texte.join('|') });
+      titel: `${v.zaehler}: ${v.anbieter}${v.tarif ? ` (${v.tarif})` : ''}${name}`, text: f.texte.join(' '), datum: f.sonderkuendigung?.bis ?? f.kuendigenBis ?? heute,
+      pfad: `/miete/versorgung${q}`, stand: f.texte.join('|') });
   }
   for (const z of zaehler) {
     for (const p of pruefen(vertraege.filter((v) => v.zaehler_id === z.id), z.ablesungen, heute)) {
       out.push({ key: `MIETE_VERSORGUNG_${p.art.toUpperCase()}:${z.id}:${p.datum}`, bereich: A, icon: p.art === 'ablesung' ? 'measure' : 'document-text',
-        state: p.art === 'ablesung' ? 'Information' : 'Critical', titel: `${z.bezeichnung}: ${p.art === 'ablesung' ? 'Ablesung zum Vertragswechsel' : 'Versorgungsvertrag fehlt'}`,
-        text: p.text, datum: p.datum, pfad: p.art === 'ablesung' ? '/miete/zaehler' : '/miete/versorgung' });
+        state: p.art === 'ablesung' ? 'Information' : 'Critical', titel: `${z.bezeichnung}: ${p.art === 'ablesung' ? 'Ablesung zum Vertragswechsel' : 'Versorgungsvertrag fehlt'}${name}`,
+        text: p.text, datum: p.datum, pfad: `${p.art === 'ablesung' ? '/miete/zaehler' : '/miete/versorgung'}${q}` });
     }
   }
   return out;
@@ -137,7 +137,8 @@ export function versorgungRoutes(app: App) {
    */
   app.get('/kosten/versorgung', { preHandler: requireAuth('miete.kosten:display') }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
-    const [vertraege, zaehler, arten, belege] = await Promise.all([versorgungLesen(), zaehlerLesen(), kostenartenLesen(), kostenLesen(`${jahr}-01-01`, `${jahr}-12-31`)]);
+    const o = await hausId(req);
+    const [vertraege, zaehler, arten, belege] = await Promise.all([versorgungLesen(o), zaehlerLesen(o), kostenartenLesen(o), kostenLesen(o, `${jahr}-01-01`, `${jahr}-12-31`)]);
     const zeilen = vertraege.filter(liefernd).flatMap((v) => {
       const ka = arten.find((a) => a.id === v.kostenart_id);
       return monatsKosten(v, zaehler.find((x) => x.id === v.zaehler_id)?.ablesungen ?? [], jahr).map((m) => ({
@@ -165,18 +166,20 @@ export function versorgungRoutes(app: App) {
 
   app.get('/versorgung', { preHandler: requireAuth(PV.display) }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
-    return auswertung(jahr);
+    return auswertung(await hausId(req), jahr);
   });
 
   /** Kostenart des Zählers vorschlagen: die Kostenart, deren Hauptzähler er ist */
-  async function kostenartFuer(zaehlerId: number): Promise<number | null> {
-    const k = (await kostenartenLesen(true)).find((x) => x.zaehler_id === zaehlerId);
+  async function kostenartFuer(o: number, zaehlerId: number): Promise<number | null> {
+    const k = (await kostenartenLesen(o, true)).find((x) => x.zaehler_id === zaehlerId);
     return k?.id ?? null;
   }
 
   /** neuer Vertrag beendet den laufenden Vertrag desselben Zählers zum Vortag (auf Wunsch) */
-  async function pruefenUndVorgaenger(b: z.infer<typeof vertragBody>, id: number | null, vorgaengerBeenden: boolean) {
-    const alle = await versorgungLesen();
+  async function pruefenUndVorgaenger(o: number, b: z.infer<typeof vertragBody>, id: number | null, vorgaengerBeenden: boolean) {
+    await imHaus('zaehler', b.zaehler_id, o);
+    await imHaus('kostenarten', b.kostenart_id, o);
+    const alle = await versorgungLesen(o);
     const vorgaenger = vorgaengerBeenden && liefernd(b)
       ? alle.find((v) => v.id !== id && v.zaehler_id === b.zaehler_id && liefernd(v) && v.beginn < b.beginn && (!v.ende || v.ende >= b.beginn)) ?? null
       : null;
@@ -196,8 +199,9 @@ export function versorgungRoutes(app: App) {
     }).passthrough().parse(req.body);
     const b = vertragBody.parse(rest);
     const pw = passwortWert(passwortBody.parse(rest).zugang_passwort);
-    if (!b.kostenart_id && b.status !== 'angebot' && (req.body as { kostenart_id?: unknown })?.kostenart_id === undefined) b.kostenart_id = await kostenartFuer(b.zaehler_id);
-    const vorgaenger = await pruefenUndVorgaenger(b, null, vorgaengerBeenden);
+    const o = await hausId(req);
+    if (!b.kostenart_id && b.status !== 'angebot' && (req.body as { kostenart_id?: unknown })?.kostenart_id === undefined) b.kostenart_id = await kostenartFuer(o, b.zaehler_id);
+    const vorgaenger = await pruefenUndVorgaenger(o, b, null, vorgaengerBeenden);
     return change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
       const [v] = await tx`insert into miete.versorgung ${tx({ ...b, zugang_passwort: pw ?? null })} returning id`;
@@ -210,7 +214,7 @@ export function versorgungRoutes(app: App) {
     const { vorgaengerBeenden, ...rest } = z.object({ vorgaengerBeenden: z.boolean().default(false) }).passthrough().parse(req.body);
     const b = vertragBody.parse(rest);
     const pw = passwortWert(passwortBody.parse(rest).zugang_passwort);
-    const vorgaenger = await pruefenUndVorgaenger(b, id, vorgaengerBeenden);
+    const vorgaenger = await pruefenUndVorgaenger(await hausId(req), b, id, vorgaengerBeenden);
     await change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
       const r = await tx`update miete.versorgung set ${tx(pw === undefined ? b : { ...b, zugang_passwort: pw })} where id = ${id}`;
@@ -263,33 +267,34 @@ export function versorgungRoutes(app: App) {
     if (text.replace(/\s/g, '').length < 50) text = await pdfScanText(pdf, 3);
     if (!text.trim()) return { erkannt: null, text: 'Im PDF wurde kein Text erkannt.' };
     const e = vertragErkennen(text);
-    const zaehler = await zaehlerLesen();
+    const o = await hausId(req);
+    const zaehler = await zaehlerLesen(o);
     const norm = (s: string | null | undefined) => (s ?? '').replace(/[\s-]/g, '').toUpperCase();
     // Zähler: über die erkannte Zählernummer, sonst eine im Text vorkommende Zählernummer des Hauses
     const z = (e.zaehlernummer ? zaehler.find((x) => x.nummer && norm(x.nummer) === norm(e.zaehlernummer)) : undefined)
       ?? zaehler.find((x) => x.nummer && norm(x.nummer).length >= 6 && norm(text).includes(norm(x.nummer))) ?? null;
     if (z) e.belege.push(`→ Zähler „${z.bezeichnung}“`);
     else if (e.zaehlernummer) e.hinweise.push(`Zählernummer ${e.zaehlernummer} ist keinem Zähler zugeordnet – Zähler wählen.`);
-    const laufend = z ? (await versorgungLesen()).find((v) => v.zaehler_id === z.id && liefernd(v) && (!v.ende || v.ende >= tagHeute())) ?? null : null;
+    const laufend = z ? (await versorgungLesen(o)).find((v) => v.zaehler_id === z.id && liefernd(v) && (!v.ende || v.ende >= tagHeute())) ?? null : null;
     return {
-      erkannt: e, zaehler_id: z?.id ?? null, kostenart_id: z ? await kostenartFuer(z.id) : null,
+      erkannt: e, zaehler_id: z?.id ?? null, kostenart_id: z ? await kostenartFuer(o, z.id) : null,
       laufend: laufend ? { id: laufend.id, anbieter: laufend.anbieter, tarif: laufend.tarif } : null,
       text: e.belege.length ? `Erkannt: ${e.belege.length} Angabe${e.belege.length === 1 ? '' : 'n'}.` : 'Keine Vertragsangaben erkannt.',
     };
   });
 
   // ------------------------------------------------------------------ Anlagen (Paperless, Links)
-  const vertragKopf = async (id: number) => {
-    const v = (await versorgungLesen()).find((x) => x.id === id);
+  const vertragKopf = async (req: FastifyRequest, id: number) => {
+    const h = await hausVon(req);
+    const v = (await versorgungLesen(h.id)).find((x) => x.id === id);
     if (!v) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
-    return v;
+    return { v, h };
   };
   app.post('/versorgung/:id/anlagen', { preHandler: requireAuth(PV.edit) }, async (req) => {
     const { id } = idParam.parse(req.params);
     const { dateien } = z.object({ dateien: z.array(datei).min(1).max(20) }).parse(req.body);
-    const v = await vertragKopf(id);
+    const { v, h: o } = await vertragKopf(req, id);
     const pl = await paperless();
-    const [o] = await sql`select bezeichnung from miete.objekt where id = 1`;
     let ok = 0;
     const warnungen: string[] = [];
     for (const d of dateien) {
@@ -316,7 +321,7 @@ export function versorgungRoutes(app: App) {
   app.post('/versorgung/:id/links', { preHandler: requireAuth(PV.edit) }, async (req) => {
     const { id } = idParam.parse(req.params);
     const b = z.object({ url: z.string().trim().url('Adresse ungültig').max(2000), bezeichnung: opt(200) }).parse(req.body);
-    await vertragKopf(id);
+    await vertragKopf(req, id);
     await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, url, erstellt_von) values (${id}, ${b.bezeichnung ?? b.url}, ${b.url}, ${benutzer(req)})`);
     return { text: 'Link verknüpft.' };
   });
