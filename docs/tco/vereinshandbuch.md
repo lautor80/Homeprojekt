@@ -17,6 +17,9 @@ fest im Text, sondern kommen über Platzhalter aus den [Zuständigkeiten](../../
 | 3 Notfallplan | Notfallkarte (öffentlich), Unfall oder medizinischer Notfall, Schaden an Anlage oder Gebäude, Ausfall Portal/Server/Administrator, Datenpanne (DSGVO), Ausfall eines Vorstandsmitglieds |
 
 Die Startkapitel stammen aus dem Entwurf „Notfallplan TC Oberthal“ und werden nur eingespielt, wenn die Tabelle leer ist.
+Migration 241 ergänzt im Kapitel „Ausfall Portal, Server oder Administrator“ den Totalausfall des Servers (Kurzfassung des
+Wiederanlaufs, ausführlich im [Notfallhandbuch](../portal/notfallhandbuch.md), Notfall 5) – nur solange die ersetzten Sätze aus dem
+Startinhalt unverändert im Text stehen.
 Angaben, die noch fehlen, stehen als `[offen: …]`, Annahmen als `[prüfen: …]` im Text – beides erscheint **orange**.
 
 Die App hat drei Bereiche (ab 1100 px nebeneinander, schmaler untereinander mit Kapitelauswahl oben):

@@ -72,6 +72,8 @@ n8n: Sendet E-Mail
 - Unter **Administration → System → Sicherung** erstellst du zusätzlich Sicherungen aller Daten und Einstellungen und lädst sie herunter.
 - Ist die Nextcloud eingerichtet und der Job eingeplant, geht jede Nacht eine Kopie dorthin.
 - Zurückgesichert wird mit dem Skript restore.sh auf dem Server oder in der App Sicherung.
+- Ist der Server ganz verloren, richtest du einen neuen ein und spielst die jüngste Sicherung aus der Nextcloud zurück. Die Schritte stehen im Vereinshandbuch unter Notfallplan → „Ausfall Portal, Server oder Administrator“, die Befehle im Notfallhandbuch für Administratoren.
+- Die Dokumente in Paperless sind derzeit nicht außer Haus gesichert.
 
 ## Sicherheit
 
