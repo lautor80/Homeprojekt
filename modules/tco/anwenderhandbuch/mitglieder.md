@@ -87,7 +87,7 @@ Alle Gruppen als Liste mit Haken. Geerbte Zugehörigkeiten (über eine Untergrup
 
 ### Dokumente
 
-Die Unterlagen des Mitglieds in Paperless mit **Titel**, **Dokumenttyp**, **Datum**, **Dok-Nr.** und **Notizen**. Filter: **Jahr**, **Dokumentart**, Suche. Ein Klick öffnet das Dokument; **Notizen** zeigt und ergänzt Notizen am Dokument. Markiere Dokumente per Haken und klicke **Markierte senden**, um sie über **Kommunikation** zu verschicken. Neue Dokumente ziehst du auf den Bereich; sie bekommen das heutige Datum, den Speicherpfad „Mitglieder“ und das Mitglied als Korrespondent.
+Die Unterlagen des Mitglieds in Paperless mit **Titel**, **Dokumenttyp**, **Datum**, **Dok-Nr.** und **Notizen**. Filter: **Jahr**, **Dokumentart**, Suche. Ein Klick öffnet das Dokument; **Notizen** zeigt und ergänzt Notizen am Dokument. Markiere Dokumente per Haken und klicke **Markierte senden**, um sie über **Kommunikation** zu verschicken. Neue Dokumente ziehst du auf den Bereich oder fotografierst sie mit **Scannen** (auch unter der Ablagebox im Menü, siehe *Bedienung → Dokumente mit der Kamera scannen*); sie bekommen das heutige Datum, den Speicherpfad „Mitglieder“ und das Mitglied als Korrespondent. Auf dem Handy stehen die Filter untereinander und die Dokumente als Karten.
 
 ### Notizen
 

@@ -6,7 +6,7 @@ import '@ui5/webcomponents-fiori/dist/illustrations/DragFilesToUpload.js';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@core/api';
 import { useSession } from '@core/session';
-import { useAblage, useAblageZiel } from '@core/ablage';
+import { ScanKnopf, useAblage, useAblageZiel } from '@core/ablage';
 import { toast } from '@core/toast';
 import { dateiLesen } from '../util';
 import { UP } from './Upload';
@@ -140,6 +140,8 @@ export function Ablage({ collapsed }: { collapsed: boolean }) {
           <Button design="Transparent" icon="action-settings" onClick={() => { setEinstellen(true); stammLaden().catch((e) => toast((e as Error).message, 6000)); }}>
             Voreinstellung
           </Button>
+          {/* Scannen (20.12.2026, Wunsch Torsten): auf jeder Seite – legt wie das Feld beim Objekt der Seite ab, sonst mit Voreinstellung */}
+          <ScanKnopf design="Transparent" disabled={!!lauf} titel={seitenZiel ? seitenZiel.titel : 'Paperless (Voreinstellung)'} onAblegen={annehmen} />
           {protokoll.length > 0 && (
             <Button design="Transparent" icon={fehler ? 'message-error' : 'history'} onClick={() => setZeigeProtokoll(true)}>
               {fehler ? `${fehler} Fehler` : 'Verlauf'}
