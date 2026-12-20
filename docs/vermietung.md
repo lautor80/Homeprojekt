@@ -177,6 +177,52 @@ für alle Rollen mit dem entsprechenden Zählerrecht.
 - Stand der Daten von Torsten: 19.08.2024–31.03.2026 (541 Tage), Lücken 14.11.–26.12.2024, 05.–09.01.2026, 09.02.2026. Neuere Werte
   einfach wieder exportieren und importieren.
 
+### Abruf aus der Anker-Cloud
+
+Stand 20.12.2026 (Torsten: „Bau alternativ auch den Weg über die APIs“). Zusätzlich zum CSV-Import holt das Portal die Tageswerte
+selbst – Knopf **Anker-Abruf** in der App *Balkonkraftwerk* (Recht `miete.pv:edit`).
+
+- **Einrichten**: E-Mail und Passwort eines Anker-Kontos, Region (Europa), Land. Empfohlen ist ein **zweites Anker-Konto**, dem die
+  Anlage in der Anker-App freigegeben ist – eine Anmeldung mit dem Hauptkonto meldet es in der App ab. Das Passwort liegt wie die
+  übrigen Server-Zugänge in der Datenbank (`miete.pv_anker`) und wird nie an die Oberfläche ausgeliefert.
+- **Verbindung testen**: meldet an, zeigt die Anlage(n) und die Werte von gestern – bitte einmal mit der Anker-App vergleichen.
+  Bei mehreren Anlagen im Konto eine auswählen.
+- **Jetzt abrufen**: die letzten 14 Tage bis gestern (der laufende Tag ist unvollständig).
+- **Job** *Balkonkraftwerk: Tageswerte aus der Anker-Cloud* (täglich 04:37, Administration → Jobs): ab dem Tag nach dem letzten
+  gespeicherten bis gestern, füllt Lücken bis 400 Tage zurück (in Wochenabschnitten mit Pausen, Anker begrenzt die Anfragen).
+- **Vorrang**: Jeder Tag trägt seine Herkunft (`pv_tage.quelle`: `csv` oder `anker`). Der CSV-Export ist maßgeblich: Ein Import
+  ersetzt abgerufene Tage, ein Abruf überschreibt nie importierte Tage.
+- **Zuordnung** (`anker.ts`, Endpunkt `energy_analysis`, je Abschnitt vier Anfragen): `solar_production` → Erzeugung, `home_usage` →
+  Hausverbrauch, `grid` → Einspeisung (`power`) und Netzbezug (`charge_trend`), `solarbank` → Speicher entladen/geladen. Selbst
+  genutzt = Hausverbrauch − Netzbezug (ohne Hausverbrauch Erzeugung − Einspeisung), CO₂ = Erzeugung × 0,363. PV1–PV4 und Smart
+  Plug liefert der Abruf nicht (nur der CSV-Export).
+- **Grenzen**: Anker bietet keine offizielle Schnittstelle; genutzt wird die der Anker-App, wie in den freien Projekten
+  anker-solix-api, ioBroker.ankersolix2 und node-red-contrib-anker-solix. Ändert Anker sie, schlägt der Abruf fehl – die App zeigt den
+  Fehler, der CSV-Import bleibt. Aus der Entwicklungsumgebung ist die Anker-Cloud nicht erreichbar: getestet gegen eine
+  nachgestellte Cloud (`server/test/miete_pv_anker.test.ts`), **der erste echte Abruf ist im Live-Portal zu prüfen**.
+
+## Trend (Prognose mit Saisonprofil)
+
+Stand 20.12.2026 (Torsten, Mockup `Konzepte/trend/`). Zeigt je Zähler (Versorgungsverträge) und für das Balkonkraftwerk, wie sich
+das Jahr voraussichtlich entwickelt. Rechenkern `modules/miete/server/trend.ts`, Diagramm `modules/miete/web/TrendDiagramm.tsx`.
+
+- **Eigene Erfahrung zuerst**: Saisonprofil (Anteil je Monat) aus den vollständigen eigenen Jahren, gemischt mit einem
+  **Standardprofil** (eigene Jahre × n/(n+1) + Standard × 1/(n+1)); ohne eigenes Jahr gilt nur der Standard:
+  Gas = Gradtagszahlen (Januar 17 %, Juli 1,33 %), Wärme/Heizstrom/Wärmepumpe = Gradtagszahlen mit 20 % Warmwasser, Strom = angelehnt an
+  das BDEW-Standardlastprofil Haushalt, Balkonkraftwerk = typischer PV-Jahresgang, sonst gleichmäßig (`profilArt`).
+- **Aktuelle Entwicklung**: bisher im Jahr ÷ Anteil, der laut Profil bis zur letzten Ablesung üblich ist.
+- **Prognose** = Anteil × aktuelle Entwicklung + (1 − Anteil) × Vorjahr – früh im Jahr zählt das Vorjahr, später das Jahr selbst.
+  **Spanne**: dieselbe Hochrechnung mit dem Profil jedes einzelnen Erfahrungsjahres (ab zwei Jahren).
+- Zwischen zwei Ablesungen wird der Verbrauch für den Trend nach dem Standardprofil auf die Tage verteilt (nicht gleichmäßig).
+- **Balkonkraftwerk im Haus** (Saarlouis): Der Stromzähler misst den Netzbezug, der Ertrag ist darin schon abgezogen. Als Erfahrung
+  zählen deshalb nur Jahre nach dem Einbau (erstes volles Jahr nach dem ersten PV-Tag); im Diagramm steht der selbst genutzte
+  Solarstrom grün auf dem Netzbezug (Monate mit Anker-Daten). Einspeisezähler und Häuser ohne Anlage (Oberthal) rechnen normal.
+- **Wirkung**: Diagramm *Trend <Jahr>* je Zählerkarte (je Monat / aufgelaufen, Vorjahr, Plan nach Saison verteilt); die
+  **Hochrechnung** der Kosten schätzt den Rest des Jahres nach dem Trend statt gleichmäßig; **Verbrauch gegen Plan** vergleicht die
+  Prognose des Jahres mit dem geplanten Jahresverbrauch (Warnung ab 10 %, von Torsten bestätigt). Balkonkraftwerk: Kennzahl
+  *Prognose* und Reiter *Trend*.
+- Tests: `server/test/miete_trend.test.ts`.
+
 ## Verteilerschlüssel
 
 | Schlüssel | Rechnung |

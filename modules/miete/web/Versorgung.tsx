@@ -19,6 +19,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, Tabelle, zahl, ZahlFeld, type Kostenart, type Zaehler } from './util';
 import { HausAuswahl, mitHaus } from './haus';
 import { AusgeblendeteSchalter, ZaehlerAktionen } from './ZaehlerAktionen';
+import { TrendDiagramm, trendText, type Trend } from './TrendDiagramm';
 
 /**
  * Versorgungsverträge (19.12.2026): je Zähler ein Liefervertrag (Strom, Wärmepumpe) mit Preisen ab Stichtag, Fristen und
@@ -63,6 +64,8 @@ interface ZaehlerAuswertung {
   umrechnung: { faktor: number; einheit: string } | null; letzteAblesung: { datum: string; stand: number } | null;
   verbrauch12: Verbrauch12 | null; monate: { monat: number; jahr: number | null; vorjahr: number | null }[]; aktuell_id: number | null;
   pruefungen: { art: string; datum: string; text: string }[]; vergleich: Vergleich[];
+  /** Trend des Jahres: Saisonprofil aus eigenen Jahren + Standardprofil + aktuelle Entwicklung (Server trend.ts) */
+  trend: Trend | null;
 }
 interface Daten { heute: string; jahr: number; zaehler: ZaehlerAuswertung[]; vertraege: Vertrag[] }
 interface Erkannt {
@@ -200,9 +203,12 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
   const liefernd = vertraege.filter((v) => v.status !== 'angebot');
   const angebote = vertraege.filter((v) => v.status === 'angebot');
   const folge = liefernd.filter((v) => istFolge(v, heuteTag)).sort((a, b) => a.beginn.localeCompare(b.beginn))[0] ?? null;
-  // Plan gegen Ist: Verbrauch der letzten 12 Monate gegen den geplanten Jahresverbrauch des laufenden Vertrags
+  // Plan gegen Trend: Prognose des Jahres (Saisonprofil, aktuelle Entwicklung) gegen den geplanten Jahresverbrauch des laufenden
+  // Vertrags; ohne Prognose der Verbrauch der letzten 12 Monate
   const plan = aktuell?.verbrauch_plan ?? null;
-  const abw = plan && z.verbrauch12 ? Math.round((z.verbrauch12.verbrauch / plan - 1) * 100) : null;
+  const prognose = z.trend?.prognose ?? null;
+  const planBasis = prognose ?? z.verbrauch12?.verbrauch ?? null;
+  const abw = plan && planBasis !== null ? Math.round((planBasis / plan - 1) * 100) : null;
   const ampel = aktuell?.fristen.ampel ? AMPEL[aktuell.fristen.ampel] : null;
   const vergleich = z.vergleich.filter((x) => mitVorkasse || !x.vorkasse);
   const ausgeblendet = z.vergleich.length - vergleich.length;
@@ -234,7 +240,7 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
           state={aktuell.hochrechnung.differenz > 0 ? 'Critical' : 'Positive'} />}
         {aktuell?.fristen.kuendigenBis && <Kachel titel="Kündbar bis" wert={dat(aktuell.fristen.kuendigenBis)} info={`zum ${dat(aktuell.fristen.naechstesEnde)}`} />}
         {plan && <Kachel titel="Verbrauch gegen Plan" wert={abw === null ? '–' : `${abw > 0 ? '+' : ''}${abw} %`}
-          info={`Plan ${kwh(plan)}/Jahr${z.verbrauch12 ? ` · Ist ${kwh(z.verbrauch12.verbrauch, z.masseinheit)}` : ''}${aktuell?.hochrechnung?.verbrauch != null ? ` · Hochrechnung ${jahr} ${kwh(aktuell.hochrechnung.verbrauch)}` : ''}`}
+          info={`Plan ${kwh(plan)}/Jahr${prognose !== null && z.trend ? ` · Prognose ${jahr} ${trendText(z.trend, z.masseinheit)}` : ''}${z.verbrauch12 ? ` · letzte 12 Monate ${kwh(z.verbrauch12.verbrauch, z.masseinheit)}` : ''}`}
           state={abw !== null && abw > PLAN_SCHWELLE ? 'Critical' : abw !== null ? 'Positive' : undefined} />}
       </div>
       {folge && aktuell && <MessageStrip hideCloseButton design="Information" style={{ marginBottom: '0.4rem' }}>
@@ -242,7 +248,7 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
         sonst selbst kündigen. Zum Wechseltag den Zählerstand ablesen.
       </MessageStrip>}
       {abw !== null && abw > PLAN_SCHWELLE && <MessageStrip hideCloseButton design="Critical" style={{ marginBottom: '0.4rem' }}>
-        Der Verbrauch der letzten 12 Monate liegt {abw} % über dem geplanten Jahresverbrauch ({kwh(plan)}) – Abschlag prüfen
+        {prognose !== null ? `Die Prognose für ${jahr} (${kwh(prognose, z.masseinheit)})` : 'Der Verbrauch der letzten 12 Monate'} liegt {abw} % über dem geplanten Jahresverbrauch ({kwh(plan)}) – Abschlag prüfen
         {aktuell?.hochrechnung?.abschlagEmpfohlen ? ` (kostendeckend ca. ${eur(aktuell.hochrechnung.abschlagEmpfohlen)}/Monat)` : ''}.
       </MessageStrip>}
       {aktuell?.fristen.texte.filter((t) => aktuell.fristen.ampel !== 'gruen' || !t.startsWith('Kündbar')).map((t) => (
@@ -287,7 +293,7 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
         <p className="portal-muted" style={{ fontSize: '0.8rem' }}>Aktueller Tarif mit dem jüngsten, auch angekündigten Preis. Folgejahre ohne Bonus.</p>
       </>}
 
-      <VerbrauchMonate z={z} jahr={jahr} />
+      {z.trend && (z.trend.prognose !== null || z.trend.ist > 0) ? <TrendDiagramm trend={z.trend} einheit={z.masseinheit} /> : <VerbrauchMonate z={z} jahr={jahr} />}
     </Section>
   );
 }
