@@ -16,6 +16,14 @@ Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahm
    - Herkunft bzw. Zusatz, grau, z. B. „aus Thema „…““, „Vorgang „…““, „zur Aufgabe „…““ oder wer die Anlage abgelegt hat.
    - Entfernen (X), nur wenn die Anlage hier entfernt werden darf.
 3. **Ablagefläche** „Dateien hierher ziehen, klicken oder Strg+V“ (`AblageFlaeche` aus `@core/ablage`, kompakt).
+   Daneben **„Scannen“** (20.12.2026, `scannen`, im Rahmen Standard an): Seiten mit der Kamera fotografieren, ordnen, drehen
+   und als **ein mehrseitiges PDF** ablegen (`web/src/components/ScanDialog.tsx`, PDF aus `web/src/scan-pdf.ts` mit pdf-lib,
+   nachgeladen). Blattränder gerade ziehen (Standard an): Ecken automatisch finden und perspektivisch entzerren
+   (`web/src/scan-ecken.ts`, reines JS: Otsu-Schwelle, größte helle Fläche, konvexe Hülle, größtes Viereck, Homographie;
+   Canvas-Teil `web/src/scan-bild.ts`), Ecken je Seite von Hand nachziehbar. Wahlweise „Einzelne Bilder“ (JPEG je Seite). Das Ergebnis geht über dasselbe Ziel wie eine hineingezogene
+   Datei, also nach Paperless. Am Handy öffnet der Knopf sofort die Rückkamera (`capture="environment"`), am PC den Dialog.
+   `AblageFlaeche scannen` nur bei Ablagen setzen, die Dokumente annehmen (nicht bei CSV-Importen, Logos). Außerhalb des
+   Rahmens gesetzt bei: Dokumenten-Upload (wenn PDF erlaubt), Mitglieder-Dokumente, Transport-Auftrag und -Kontakt.
 4. **„Link verknüpfen“**: zwei Felder (Adresse, Bezeichnung), *Hinzufügen*.
    Daneben **„Paperless-Dokument verknüpfen“** (17.12.2026): eingebettete Livesuche (`WebModule.anlagenLinkSuche`). Der gewählte
    Treffer geht über dasselbe `verknuepfen` wie ein Link – keine Kopie.

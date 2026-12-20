@@ -1,10 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Button, BusyIndicator, Dialog, Icon, IllustratedMessage } from '@ui5/webcomponents-react';
 import { FussLeiste } from './components/DialogFuss';
 import '@ui5/webcomponents-fiori/dist/illustrations/DragFilesToUpload.js';
 import { toast } from './toast';
 import { einfuegenAblegen, imEingabefeld } from './ablage-regel';
 import { DIALOG_BREITE } from './geraet';
+import { nachSeite } from './nachladen';
+
+const ScanDialog = nachSeite(() => import('./components/ScanDialog'), 'ScanDialog');
 
 /**
  * Ablage von Dateien zum gerade geöffneten Objekt (Buchung, Mitglied, Auftrag …).
@@ -163,14 +166,18 @@ export type AblageGroesse = 'Scene' | 'Spot' | 'Dialog' | 'Dot';
  *    (kompakt: schmale Leiste mit Symbol, z. B. in der Navigation)
  *  - mit children: der Inhalt selbst wird zur Ablagefläche (Hervorhebung beim Darüberziehen)
  *  - accept/multiple wie beim Datei-Input; unpassende Dateien werden mit Hinweis übergangen
+ *  - scannen: Knopf „Scannen“ daneben – Seiten mit der Kamera fotografieren und als ein (mehrseitiges) PDF ablegen
+ *    (ScanDialog, 20.12.2026). Am Handy öffnet der Knopf sofort die Kamera. Nur für Ablagen, die Dokumente annehmen.
  */
-export function AblageFlaeche({ ziel, text, titel, children, kompakt, deaktiviert, accept, multiple = true, groesse = 'Spot' }: {
+export function AblageFlaeche({ ziel, text, titel, children, kompakt, deaktiviert, accept, multiple = true, groesse = 'Spot', scannen }: {
   ziel: AblageZiel; text?: string; titel?: string; children?: ReactNode; kompakt?: boolean; deaktiviert?: boolean;
-  accept?: string; multiple?: boolean; groesse?: AblageGroesse;
+  accept?: string; multiple?: boolean; groesse?: AblageGroesse; scannen?: boolean;
 }) {
   const { ablegen, laeuft } = useAblage();
   const [ueber, setUeber] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const kamera = useRef<HTMLInputElement>(null);
+  const [scan, setScan] = useState<File[] | null>(null);
   const tiefe = useRef(0);
   const uebergeben = (alle: File[]) => {
     let files = alle.filter((f) => dateiPasst(f, accept));
@@ -192,7 +199,25 @@ export function AblageFlaeche({ ziel, text, titel, children, kompakt, deaktivier
     return <div className={`portal-ablageziel${ueber ? ' portal-ablageziel--ueber' : ''}`} data-ziel={ueber ? `Ablegen bei ${ziel.titel}` : undefined} {...props}>{children}</div>;
   }
   const standardText = `${multiple ? 'Dateien' : 'Datei'} hierher ziehen, klicken zum Auswählen oder Screenshot mit Strg+V einfügen`;
-  return (
+  // Scannen: am Handy (grober Zeiger) gleich die Kamera öffnen, am PC den Dialog (dort Bilder auswählen oder Webcam-Datei)
+  const scanStarten = () => {
+    if (window.matchMedia?.('(pointer: coarse)').matches) kamera.current?.click();
+    else setScan([]);
+  };
+  const scanKnopf = scannen && !deaktiviert ? (
+    <>
+      <input ref={kamera} type="file" accept="image/*" capture="environment" hidden
+             onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) setScan(f); }} />
+      <Button icon="camera" disabled={laeuft} onClick={scanStarten} tooltip="Seiten mit der Kamera fotografieren und als ein PDF ablegen">Scannen</Button>
+      {scan && (
+        <Suspense fallback={null}>
+          <ScanDialog titel={ziel.titel} ersteSeiten={scan} onClose={() => setScan(null)}
+                      onAblegen={(files) => { setScan(null); ablegen(files, ziel); }} />
+        </Suspense>
+      )}
+    </>
+  ) : null;
+  const box = (
     <>
       <input ref={input} type="file" multiple={multiple} accept={accept} hidden
              onChange={(e) => { uebergeben(Array.from(e.target.files ?? []) as File[]); e.target.value = ''; }} />
@@ -214,6 +239,7 @@ export function AblageFlaeche({ ziel, text, titel, children, kompakt, deaktivier
       </div>
     </>
   );
+  return scanKnopf ? <div className="portal-ablagezeile">{box}{scanKnopf}</div> : box;
 }
 
 /** Dialog mit Ablagefeld (z. B. für Importe aus der Kopfzeile): Dateien hineinziehen oder auswählen, danach schließt er sich */

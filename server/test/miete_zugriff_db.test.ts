@@ -1,0 +1,163 @@
+/**
+ * Zugriff je Haus bzw. Wohnung (Modul miete, 20.12.2026) gegen eine echte Test-Datenbank: Ein auf seine Wohnung beschränkter
+ * Benutzer sieht nur seine Wohnung, ihre Zähler und die Zähler des Hauses ohne Wohnung, kann dafür Zählerstände erfassen,
+ * sieht sein Mietverhältnis und seinen Anteil der Abrechnung – andere Wohnungen, andere Häuser und Apps des ganzen Hauses
+ * nicht. Dazu Pflege der Einträge und die monatliche Erinnerung an die Zählerstände.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder Datenbankname enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'miete';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+const { erinnerungen, stichtag } = await import('../../modules/miete/server/ablese-erinnerung.js');
+
+type App = Awaited<ReturnType<typeof buildApp>>;
+let app: App;
+
+function client() {
+  let cookie = '';
+  let haus: number | null = null;
+  const c = async (method: string, url: string, payload?: unknown) => {
+    const res = await app.inject({ method: method as 'GET', url, payload: payload as object, headers: { cookie, 'x-portal-request': '1', ...(haus ? { 'x-miete-haus': String(haus) } : {}) } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((x) => x.split(';')[0]).join('; ');
+    let body: any = null;
+    try { body = res.body ? JSON.parse(res.body) : null; } catch { body = res.body; }
+    return { status: res.statusCode, body };
+  };
+  c.haus = (h: number | null) => { haus = h; };
+  return c;
+}
+
+const ALLE = ['tco', 'transport', 'beispiel', 'miete', 'core'];
+before(async () => {
+  await sql.unsafe(`${ALLE.map((s) => `drop schema if exists ${s} cascade;`).join(' ')} drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+});
+after(async () => {
+  await app.close();
+  await sql.unsafe('drop schema if exists miete cascade');
+  await sql.end();
+});
+
+test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine Zählerstände und wird erinnert', async () => {
+  const admin = client();
+  assert.equal((await admin('POST', '/api/setup', { orgName: 'Haus', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' })).status, 200);
+  const M = '/api/m/miete';
+  const ok = (r: { status: number; body: any }) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+  const nein = (r: { status: number; body: any }, text?: RegExp) => { assert.equal(r.status, 403, JSON.stringify(r.body)); if (text) assert.match(JSON.stringify(r.body), text); };
+
+  // Haus 1 mit zwei Wohnungen, je ein Zähler, ein Hauszähler; zwei Mietverhältnisse
+  const eg = ok(await admin('POST', `${M}/einheiten`, { kuerzel: 'EG', bezeichnung: 'Erdgeschoss', flaeche: 80, personen: 2 })).id;
+  const og = ok(await admin('POST', `${M}/einheiten`, { kuerzel: 'OG', bezeichnung: 'Obergeschoss', flaeche: 60, personen: 1 })).id;
+  const zEg = ok(await admin('POST', `${M}/zaehler`, { bezeichnung: 'Strom EG', art: 'strom', einheit_id: eg })).id;
+  const zOg = ok(await admin('POST', `${M}/zaehler`, { bezeichnung: 'Strom OG', art: 'strom', einheit_id: og })).id;
+  const zHaus = ok(await admin('POST', `${M}/zaehler`, { bezeichnung: 'Allgemeinstrom', art: 'strom' })).id;
+  const vEg = ok(await admin('POST', `${M}/vertraege`, { einheit_id: eg, name: 'Nils', beginn: '2025-01-01', personen: 2, kondition: { kaltmiete: 700, nk_abschlag: 150 } })).id;
+  const vOg = ok(await admin('POST', `${M}/vertraege`, { einheit_id: og, name: 'Olga', beginn: '2025-01-01', personen: 1, kondition: { kaltmiete: 500, nk_abschlag: 100 } })).id;
+  ok(await admin('POST', `${M}/zahlungen`, { vertrag_id: vEg, datum: '2026-01-03', monat: '2026-01-01', betrag: 850 }));
+  ok(await admin('POST', `${M}/zahlungen`, { vertrag_id: vOg, datum: '2026-01-03', monat: '2026-01-01', betrag: 600 }));
+  const vsOg = ok(await admin('POST', `${M}/versorgung`, { zaehler_id: zOg, anbieter: 'EnBW', beginn: '2025-01-01', frist_wert: 1, frist_einheit: 'monate', preis: { arbeitspreis: 30, grundpreis: 10 } })).id;
+  // Haus 2 (selbst bewohnt) mit eigenem Zähler
+  const h2 = ok(await admin('POST', `${M}/haeuser`, { bezeichnung: 'Wohnhaus', nutzung: 'eigen' })).id;
+  admin.haus(h2);
+  const z2 = ok(await admin('POST', `${M}/zaehler`, { bezeichnung: 'Wärmepumpe', art: 'strom' })).id;
+  admin.haus(null);
+
+  // Nils: Rolle mit Zählern (erfassen), Verträgen, Mieteingängen, Abrechnung, Stammdaten (ansehen) und Übersicht
+  await sql`insert into core.roles (id, name) values ('MIETER', 'Mieter')`;
+  for (const p of ['miete.zaehler:edit', 'miete.zaehler:display', 'miete.versorgung:display', 'miete.versorgung:edit', 'miete.zahlungen:display',
+    'miete.abrechnung:display', 'miete.stammdaten:display', 'miete.uebersicht:display', 'miete.kosten:display']) {
+    await sql`insert into core.role_permissions (role_id, permission) values ('MIETER', ${p})`;
+  }
+  ok(await admin('POST', '/api/admin/users', { username: 'nils', displayName: 'Nils', password: 'start-passwort', roles: ['MIETER'] }));
+  const [{ id: nilsId }] = await sql`select id::text as id from core.users where username = 'nils'`;
+  const nils = client();
+  ok(await nils('POST', '/api/auth/login', { username: 'nils', password: 'start-passwort' }));
+  ok(await nils('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' }));
+
+  // ohne Eintrag: unbeschränkt wie bisher
+  assert.equal(ok(await nils('GET', `${M}/haeuser`)).length, 2);
+  assert.deepEqual(ok(await nils('GET', `${M}/zugriff/ich`)), { eingeschraenkt: false, ganzesHaus: true, einheiten: [] });
+
+  // Pflege: Admin beschränkt Nils auf die Wohnung EG; sich selbst kann man nicht beschränken; letzter Eintrag bleibt
+  const [{ id: adminId }] = await sql`select id::text as id from core.users where username = 'admin'`;
+  assert.equal((await admin('PUT', `${M}/zugriff/${adminId}`, { einheiten: [eg] })).status, 400);
+  ok(await admin('PUT', `${M}/zugriff/${nilsId}`, { einheiten: [eg] }));
+  const liste = ok(await admin('GET', `${M}/zugriff`));
+  assert.deepEqual(liste.eintraege.map((e: any) => [e.name, e.ganzesHaus, e.einheiten]), [['Nils', false, [eg]]]);
+  assert.match(JSON.stringify(await admin('PUT', `${M}/zugriff/${nilsId}`, { einheiten: [] })), /letzte Zugriff/);
+  // Wohnung mit Zugriff lässt sich nicht löschen (sonst wäre der Benutzer wieder unbeschränkt)
+  assert.equal((await admin('DELETE', `${M}/einheiten/${eg}`, { reason: 'Test' })).status, 400);
+
+  // Nils sieht nur Haus 1, nur seine Wohnung, seine Zähler + Hauszähler, sein Mietverhältnis, seine Zahlungen
+  assert.deepEqual(ok(await nils('GET', `${M}/haeuser`)).map((h: any) => h.id), [1]);
+  assert.deepEqual(ok(await nils('GET', `${M}/zugriff/ich`)), { eingeschraenkt: true, ganzesHaus: false, einheiten: [eg] });
+  assert.deepEqual(ok(await nils('GET', `${M}/einheiten`)).map((e: any) => e.id), [eg]);
+  assert.deepEqual(ok(await nils('GET', `${M}/zaehler`)).map((z: any) => z.id).sort(), [zEg, zHaus].sort());
+  assert.deepEqual(ok(await nils('GET', `${M}/vertraege`)).map((v: any) => v.id), [vEg]);
+  assert.deepEqual(ok(await nils('GET', `${M}/zahlungen?jahr=2026`)).map((z: any) => z.vertrag_id), [vEg]);
+  const vs = ok(await nils('GET', `${M}/versorgung?jahr=2026`));
+  assert.deepEqual(vs.zaehler.map((z: any) => z.id).sort(), [zEg, zHaus].sort());
+  assert.equal(vs.vertraege.length, 0, 'Vertrag des OG bleibt verborgen');
+
+  // Zählerstände: eigene Wohnung und Hauszähler ja, fremde Wohnung und anderes Haus nein
+  ok(await nils('POST', `${M}/zaehler/${zEg}/ablesungen`, { datum: '2026-12-01', stand: 100 }));
+  ok(await nils('POST', `${M}/zaehler/${zHaus}/ablesungen`, { datum: '2026-12-01', stand: 50 }));
+  nein(await nils('POST', `${M}/zaehler/${zOg}/ablesungen`, { datum: '2026-12-01', stand: 70 }), /anderen Wohnung/);
+  nein(await nils('POST', `${M}/zaehler/${z2}/ablesungen`, { datum: '2026-12-01', stand: 70 }), /Haus/);
+  const [{ id: ablOg }] = await sql`insert into miete.ablesungen (zaehler_id, datum, stand) values (${zOg}, '2026-11-01', 60) returning id`;
+  nein(await nils('DELETE', `${M}/ablesungen/${ablOg}`));
+  // Vertrag eines fremden Zählers: weder lesen noch anlegen
+  nein(await nils('GET', `${M}/versorgung/${vsOg}/zugang`));
+  nein(await nils('POST', `${M}/versorgung`, { zaehler_id: zOg, anbieter: 'X', beginn: '2027-01-01', preis: { arbeitspreis: 1 } }));
+  // anderes Haus gewählt: abgewiesen
+  nils.haus(h2);
+  assert.equal((await nils('GET', `${M}/zaehler`)).status, 404);
+  nils.haus(null);
+
+  // Apps des ganzen Hauses: abgewiesen
+  nein(await nils('GET', `${M}/uebersicht?jahr=2026`), /ganze Haus/);
+  nein(await nils('GET', `${M}/kosten?jahr=2026`), /ganze Haus/);
+  nein(await nils('GET', `${M}/soll?monat=2026-01-01`), /ganze Haus/);
+  nein(await nils('GET', `${M}/abrechnung/aufteilung/pdf?jahr=2025`), /ganze Haus/);
+
+  // Abrechnung: nur der eigene Anteil
+  const abr = ok(await nils('GET', `${M}/abrechnung?jahr=2025`));
+  assert.equal(abr.nurEigene, true);
+  assert.equal(abr.vermieter, null);
+  assert.deepEqual(abr.einheiten.map((e: any) => e.id), [eg]);
+  assert.ok(abr.abrechnungen.every((a: any) => a.vertrag_id === vEg));
+  assert.ok(abr.verteilung.positionen.every((p: any) => Object.keys(p.einheiten).every((id) => Number(id) === eg)));
+
+  // ganzes Haus: alles im Haus, aber weiter nicht das andere Haus
+  ok(await admin('PUT', `${M}/zugriff/${nilsId}`, { ganzesHaus: true }));
+  assert.equal(ok(await nils('GET', `${M}/zaehler`)).length, 3);
+  ok(await nils('GET', `${M}/uebersicht?jahr=2026`));
+  assert.deepEqual(ok(await nils('GET', `${M}/haeuser`)).map((h: any) => h.id), [1]);
+  nein(await nils('POST', `${M}/zaehler/${z2}/ablesungen`, { datum: '2026-12-01', stand: 70 }), /Haus/);
+  // beschränkte Benutzer pflegen keinen Zugriff
+  ok(await admin('PUT', `${M}/zugriff/${nilsId}`, { einheiten: [eg] }));
+
+  // Erinnerung am Monatsersten: Stichtag 25. des Vormonats; Nils nur für seine Zähler, Admin für alle offenen
+  assert.equal(stichtag('2027-01-01'), '2026-12-25');
+  assert.equal(stichtag('2026-07-01'), '2026-06-25');
+  // Ablesung nach dem Stichtag direkt in der Datenbank: über die Route wäre das Datum vor dem 28.12.2026 „in der Zukunft“
+  await sql`insert into miete.ablesungen (zaehler_id, datum, stand) values (${zEg}, '2026-12-28', 120)`;
+  const e = await erinnerungen('2027-01-01');
+  const fuerNils = e.find((x) => x.userId === nilsId);
+  assert.deepEqual(fuerNils?.zaehler.map((z) => z.bezeichnung), ['Allgemeinstrom']);
+  const fuerAdmin = e.find((x) => x.userId === adminId);
+  assert.deepEqual(fuerAdmin?.zaehler.map((z) => z.bezeichnung).sort(), ['Allgemeinstrom', 'Strom OG', 'Wärmepumpe']);
+
+  // Arbeitsvorrat läuft auch für den beschränkten Benutzer
+  ok(await nils('GET', '/api/arbeitsvorrat'));
+});

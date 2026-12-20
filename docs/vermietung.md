@@ -45,12 +45,46 @@ dem keine Mieter wohnen. Es dient nur der **Dokumentation der aktuellen Verträg
 - **Arbeitsvorrat**: je Haus; bei mehreren Häusern steht der Name im Titel und der Eintrag öffnet die App mit diesem Haus.
   Für ein selbst bewohntes Haus nur Versorgungsverträge (Fristen, Preiserhöhung, Lücke, Ablesung zum Wechsel) und
   *Zählerstand zum Jahreswechsel* („für den Jahresverbrauch“), nie *Miete offen* oder *Nebenkostenabrechnung erstellen*.
-- **Löschen**: Reiter *Haus* → *Haus löschen* (mit Begründung), nur solange das Haus keine Wohnungen, Zähler und Kosten hat;
-  das letzte Haus bleibt.
-- **Rechte**: wie bisher je App, nicht je Haus – wer die Vermietung sieht, sieht alle Häuser.
+- **Löschen**: Reiter *Haus* → *Haus löschen* (mit Begründung), nur solange das Haus keine Wohnungen, Zähler, Kosten und
+  Zugriffe von Benutzern hat; das letzte Haus bleibt.
+- **Rechte**: je App über die Rolle; *worauf* sie wirken, regelt der **Zugriff je Haus bzw. Wohnung** (nächster Abschnitt).
 - Technik: Die Oberfläche schickt das gewählte Haus im Kopf `x-miete-haus` (Links in einem neuen Tab als `?haus=`); ohne
   Angabe gilt das erste Haus. Ein nicht mehr vorhandenes Haus ist ein Fehler („bitte die Seite neu laden“), damit nichts im
   falschen Haus landet.
+
+## Zugriff je Haus bzw. Wohnung
+
+Stand 20.12.2026 (Torsten): Ein Benutzer kann auf einzelne Häuser oder Wohnungen beschränkt werden – z. B. ein Mieter, der nur
+seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter, *was* er darf (ansehen, erfassen …), der Zugriff,
+*worauf*.
+
+- **Pflege**: *Haus und Mieter* → Reiter **Zugriff** (nur mit „Haus und Mieter pflegen“ und ohne eigene Beschränkung) →
+  *Benutzer berechtigen*: Benutzer, **Ganzes Haus** oder einzelne **Wohnungen**. Gilt für das oben gewählte Haus; für weitere
+  Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
+  entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
+  sich nicht löschen.
+- **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. **Mit Eintrag**: nur die eingetragenen Häuser –
+  Hausauswahl, Arbeitsvorrat und jede Anfrage.
+- **Ganzes Haus**: alle Apps im Haus, soweit die Rolle sie erlaubt.
+- **Wohnung**: *Zähler* der Wohnung und Zähler des Hauses ohne Wohnung (Hauptzähler, Allgemeinstrom) – ansehen und ablesen;
+  *Versorgungsverträge* dieser Zähler; *Haus und Mieter* mit der eigenen Wohnung und dem eigenen *Mietverhältnis*;
+  *Mieteinnahmen* des eigenen Mietverhältnisses; *Nebenkostenabrechnung* mit den Gesamtkosten je Kostenart und nur dem Anteil
+  der eigenen Wohnung (ohne Vermieteranteil und Kostenaufteilung). *Übersicht*, *Laufende Kosten*, Kostenaufteilung, Import und
+  die Pflege von Haus, Wohnungen, Kostenarten und Zählern melden „Dafür ist der Zugriff auf das ganze Haus nötig“. Im
+  Arbeitsvorrat nur *Zählerstand zum Jahreswechsel* für die eigenen Zähler.
+- Technik: Tabelle `miete.zugriff` (Benutzer, Haus, Wohnung oder leer = ganzes Haus; Änderungsbeleg `MIETZUGRIFF`);
+  `modules/miete/server/zugriff.ts` prüft zentral in einem preHandler aller Routen `/api/m/miete`: Objekte mit `:id` über
+  ihren Ort (Haus, Wohnung), alle übrigen über das gewählte Haus; Routen, die auch mit Wohnungszugriff gehen, stehen in
+  `NUR_WOHNUNG`, die Listen filtern selbst. Oberfläche: `useZugriff()` in `web/haus.tsx`.
+
+### Erinnerung an die Zählerstände (Push)
+
+Am **1. jedes Monats** eine Push-Nachricht „Zählerstände erfassen“ an jeden, der Zählerstände erfassen darf
+(`miete.zaehler:edit`) – je Benutzer nur für die aktiven Zähler **seiner** Häuser bzw. Wohnungen und nur, wenn für einen davon
+seit dem **25. des Vormonats** kein Stand erfasst ist. Die Nachricht nennt die Zähler und öffnet die App *Zähler*. Abwählbar je
+Benutzer (Benutzermenü → Benachrichtigungen → *Vermietung*). Job **Zählerstände: Erinnerung am Monatsersten**
+(`miete.ablesung.erinnerung`, Administration → System → Jobs): läuft täglich um 08:47, sendet nur am 1.; *Jetzt ausführen*
+sendet sofort.
 
 ## Zählerstände importieren
 
@@ -260,6 +294,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/migrations/008_mehrere_haeuser.sql` | Mehrere Häuser: `objekt.nutzung` (vermietet/eigen), `objekt.sort`; `objekt_id` an Wohnungen, Zählern, Kostenarten, Kosten, Abrechnungszeiträumen; Bestand = Haus 1 |
 | `modules/miete/server/haus.ts`, `modules/miete/web/haus.tsx` | Gewähltes Haus je Anfrage (`x-miete-haus`), Prüfung „gleiches Haus“; Hausauswahl, `mitHaus()` je App |
 | `server/test/miete_haeuser.test.ts` | Wohnhaus neben dem Mietshaus: getrennte Daten, Versorgungsvertrag und Kosten, keine Mieter/Abrechnung, Hausgrenzen, Löschen |
+| `modules/miete/server/migrations/011_zugriff.sql`, `zugriff.ts` | Zugriff je Haus bzw. Wohnung (`miete.zugriff`), zentrale Prüfung aller Routen |
+| `modules/miete/server/ablese-erinnerung.ts` | Job und Push-Art der monatlichen Erinnerung an die Zählerstände |
+| `server/test/miete_zugriff_db.test.ts` | Mieter auf seine Wohnung beschränkt: Sichtbarkeit, Ablesungen, Abrechnungsanteil, ganzes Haus, Pflege, Erinnerung |
 | `server/test/miete_abrechnungszeitraum.test.ts` | Abrechnungszeitraum: Prüfregeln, Verbrauch ab Einzugsablesung, erstes Jahr ab Einzug mit Wärmepumpe zu gleichen Teilen |
 
 ## Nächste Ausbaustufen (nicht umgesetzt)

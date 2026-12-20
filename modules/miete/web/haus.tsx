@@ -29,9 +29,14 @@ function merken(id: number | null) {
 /** Parameter für Links, die in einem neuen Tab ohne Kopfzeile öffnen (PDF) */
 export const hausParam = () => (gewaehlt ? `haus=${gewaehlt}` : '');
 
-interface HausWert { haus: HausKurz | null; haeuser: HausKurz[]; wechseln: (id: number) => void; neuLaden: (waehlen?: number) => Promise<void> }
-const HausKontext = createContext<HausWert>({ haus: null, haeuser: [], wechseln: () => {}, neuLaden: async () => {} });
+/** Zugriff im gewählten Haus (miete.zugriff): beschränkt überhaupt, ganzes Haus oder nur einzelne Wohnungen */
+export interface Zugriff { eingeschraenkt: boolean; ganzesHaus: boolean; einheiten: number[] }
+const VOLL: Zugriff = { eingeschraenkt: false, ganzesHaus: true, einheiten: [] };
+interface HausWert { haus: HausKurz | null; haeuser: HausKurz[]; zugriff: Zugriff; wechseln: (id: number) => void; neuLaden: (waehlen?: number) => Promise<void> }
+const HausKontext = createContext<HausWert>({ haus: null, haeuser: [], zugriff: VOLL, wechseln: () => {}, neuLaden: async () => {} });
 export const useHaus = () => useContext(HausKontext);
+/** Zugriff des Benutzers im gewählten Haus – auf Wohnungen beschränkt: ganzesHaus = false */
+export const useZugriff = () => useContext(HausKontext).zugriff;
 /** selbst bewohntes Haus: nur Dokumentation (keine Mieter, keine Abrechnung) */
 export const useEigen = () => useHaus().haus?.nutzung === 'eigen';
 
@@ -70,10 +75,17 @@ export function mitHaus(Seite: ComponentType, nurVermietet?: { titel: string; te
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { void neuLaden(); }, [neuLaden]);
     const wechseln = useCallback((x: number) => { merken(x); setId(x); }, []);
-    if (haeuser === null || id === null) return null;
+    const [zugriff, setZugriff] = useState<{ id: number; z: Zugriff } | null>(null);
+    useEffect(() => {
+      if (!id) return;
+      let weg = false;
+      api.get<Zugriff>(`${M}/zugriff/ich`).then((z) => { if (!weg) setZugriff({ id, z }); }).catch(() => { if (!weg) setZugriff({ id, z: VOLL }); });
+      return () => { weg = true; };
+    }, [id]);
+    if (haeuser === null || id === null || (id && zugriff?.id !== id)) return null;
     const haus = haeuser.find((h) => h.id === id) ?? null;
     return (
-      <HausKontext.Provider value={{ haus, haeuser, wechseln, neuLaden }}>
+      <HausKontext.Provider value={{ haus, haeuser, zugriff: zugriff?.z ?? VOLL, wechseln, neuLaden }}>
         {nurVermietet && haus?.nutzung === 'eigen'
           ? <AppPage title={nurVermietet.titel} actions={<HausAuswahl />}>
             <MessageStrip design="Information" hideCloseButton>„{haus.bezeichnung}“ ist selbst bewohnt. {nurVermietet.text}</MessageStrip>

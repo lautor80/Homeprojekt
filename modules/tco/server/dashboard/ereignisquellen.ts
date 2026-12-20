@@ -45,6 +45,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   // Online-Zahlung: scheitert der Anbieter beim Start, sieht es der Käufer sofort; beim Prüfen bleibt die Zahlung offen und der Job versucht es wieder
   'schnittstelle:tco.sumup': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
   'schnittstelle:tco.paypal': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
+  // Route zum Spielort: scheitert der Routenserver (OSRM), schätzt das Portal die Fahrzeit (Anzeige „ca.“) – nichts zu erledigen
+  'schnittstelle:tco.routen': { ohne: 'Fehler fängt die Schätzung der Fahrzeit auf (Anzeige „ca.“ in der Anfahrt); der Verbindungstest unter Schnittstellen zeigt die Ursache' },
   'schnittstelle:tco.mailabruf': { ueberwacht: 'V_MAILABRUF' },
   'schnittstelle:tco.qualifizierung': { ueberwacht: 'V_QUALIFIZIERUNG' },
   // ein Zugang für Sicherung und Dokumentenablage (#232, S2): Ablage überwacht, die Sicherung hat ihren eigenen Eintrag (BACKUP_EXPORT)

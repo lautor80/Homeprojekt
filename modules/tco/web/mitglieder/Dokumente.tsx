@@ -100,7 +100,7 @@ export function Dokumente({ adrnr, edit, sel, onSel, onError, onKomm, eingang = 
       {!d.korrespondent && <MessageStrip hideCloseButton style={{ marginBottom: '0.5rem' }}>In Paperless gibt es noch keinen Korrespondenten „{d.soll}“ – er wird beim ersten Ablegen angelegt.</MessageStrip>}
       {edit && onEingang && (
         <div style={{ marginBottom: '0.5rem' }}>
-          <AblageFlaeche ziel={{ titel: 'Dokumente des Mitglieds', annehmen: (f) => onEingang(f) }} groesse={alle.length ? 'Dot' : 'Spot'}
+          <AblageFlaeche ziel={{ titel: 'Dokumente des Mitglieds', annehmen: (f) => onEingang(f) }} groesse={alle.length ? 'Dot' : 'Spot'} scannen
                          titel="Dokumente hier ablegen"
                          text="Hierher ziehen, klicken zum Auswählen oder Screenshot mit Strg+V – danach je Datei Titel und Dokumenttyp wählen, abgelegt wird in Paperless beim Mitglied." />
         </div>

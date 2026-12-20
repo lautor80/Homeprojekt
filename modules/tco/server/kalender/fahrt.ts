@@ -175,11 +175,12 @@ export async function fahrtSchalter(tx: Db, eid: number, an: boolean | null): Pr
 }
 
 export async function fahrtCfgLesen(db: Db) {
-  const [c] = await db`select hinweis_stunden, erinnerung_minuten from tco.kal_fahrt_cfg where id = 1`;
-  return { hinweis_stunden: Number(c?.hinweis_stunden ?? 48), erinnerung_minuten: Number(c?.erinnerung_minuten ?? 120) };
+  const [c] = await db`select hinweis_stunden, erinnerung_minuten, vorlauf_minuten from tco.kal_fahrt_cfg where id = 1`;
+  return { hinweis_stunden: Number(c?.hinweis_stunden ?? 48), erinnerung_minuten: Number(c?.erinnerung_minuten ?? 60), vorlauf_minuten: Number(c?.vorlauf_minuten ?? 30) };
 }
-export async function fahrtCfgSichern(tx: Db, c: { hinweis_stunden: number; erinnerung_minuten: number }): Promise<string> {
-  await tx`update tco.kal_fahrt_cfg set hinweis_stunden = ${c.hinweis_stunden}, erinnerung_minuten = ${c.erinnerung_minuten} where id = 1`;
+export async function fahrtCfgSichern(tx: Db, c: { hinweis_stunden: number; erinnerung_minuten: number; vorlauf_minuten?: number }): Promise<string> {
+  await tx`update tco.kal_fahrt_cfg set hinweis_stunden = ${c.hinweis_stunden}, erinnerung_minuten = ${c.erinnerung_minuten},
+                  vorlauf_minuten = coalesce(${c.vorlauf_minuten ?? null}::int, vorlauf_minuten) where id = 1`;
   return 'Zeitpunkte der Hinweise gesichert.';
 }
 
@@ -192,7 +193,7 @@ export interface FahrtHinweis { adrnr: string; titel: string; text: string; even
 export async function fahrtHinweiseLauf(tx: Db, jetzt = new Date()): Promise<FahrtHinweis[]> {
   const cfg = await fahrtCfgLesen(tx);
   const bis = new Date(jetzt.getTime() + cfg.hinweis_stunden * 3_600_000);
-  const events = await tx`select id, titel, beginn, ort, fahrgemeinschaft from tco.kal_events
+  const events = await tx`select id, titel, beginn, ort, fahrgemeinschaft, spielort_id from tco.kal_events
                            where not abgesagt and beginn > ${jetzt} and beginn <= ${bis}`;
   const out: FahrtHinweis[] = [];
   for (const e of events) {
@@ -222,15 +223,28 @@ export async function fahrtHinweiseLauf(tx: Db, jetzt = new Date()): Promise<Fah
       if (ab <= 0 || ab > cfg.erinnerung_minuten * 60_000) continue;
       const leute = [f.fahrer_adrnr as string, ...(await tx`select adrnr from tco.kal_mitfahrt where fahrt_id = ${f.id}`).map((r) => r.adrnr as string)];
       const [fn] = await tx`select vorname, nachname from tco.mitglieder where adrnr = ${f.fahrer_adrnr}`;
+      const fahrzeit = await fahrzeitText(tx, e.spielort_id as number | null, e.beginn);
       for (const a of leute) {
         const neu = await tx`insert into tco.kal_fahrt_hinweis (event_id, art, adrnr) values (${e.id}, 'ABFAHRT', ${a}) on conflict do nothing returning adrnr`;
         if (!neu.length) continue;
         out.push({ adrnr: a, event_id: e.id, titel: `Abfahrt ${f.abfahrt ?? ''} ${f.treffpunkt}`.trim(),
-          text: `${e.titel}: Abfahrt ${f.abfahrt ? `um ${f.abfahrt} Uhr ` : ''}ab ${f.treffpunkt} (Fahrer ${name({ ...fn, adrnr: f.fahrer_adrnr })}).${e.ort ? ` Ziel: ${e.ort}` : ''}` });
+          text: `${e.titel}: Abfahrt ${f.abfahrt ? `um ${f.abfahrt} Uhr ` : ''}ab ${f.treffpunkt} (Fahrer ${name({ ...fn, adrnr: f.fahrer_adrnr })}).${fahrzeit || (e.ort ? ` Ziel: ${e.ort}` : '')}` });
       }
     }
   }
   return out;
+}
+
+/** „ Ziel: Tennishalle Tholey, ca. 22 Min. Fahrt.“ – aus der gespeicherten bzw. berechneten Route; leer, wenn es keine gibt */
+async function fahrzeitText(tx: Db, spielortId: number | null, beginn: unknown): Promise<string> {
+  if (!spielortId) return '';
+  try {
+    const [o] = await tx`select id, name, strasse, plz, ort, lat::float8 as lat, lng::float8 as lng, eigen, hinweis from tco.spielorte where id = ${spielortId}`;
+    if (!o) return '';
+    const { routeLesen } = await import('./route.js');
+    const r = await routeLesen(tx, { beginn: new Date(beginn as string).toISOString(), spielort: o as never });
+    return r ? ` Ziel: ${r.ziel.name}, ${r.quelle === 'OSRM' ? '' : 'ca. '}${r.minuten} Min. Fahrt.` : '';
+  } catch { return ''; }
 }
 
 /** Zeitzonenversatz Europe/Berlin an einem Tag (+01:00 / +02:00) */

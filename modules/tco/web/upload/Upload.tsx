@@ -157,7 +157,7 @@ export function Upload() {
       </Section>
       {stamm?.paperless && (
         <AblageFlaeche ziel={{ titel: 'Dokumenten-Upload (Liste)', annehmen: (f) => { if (!busy) hinzufuegen(f); } }} accept={akzeptiert}
-                       groesse={dateien.length ? 'Dot' : 'Spot'} titel="Dateien hier ablegen"
+                       groesse={dateien.length ? 'Dot' : 'Spot'} titel="Dateien hier ablegen" scannen={akzeptiert.includes('.pdf')}
                        text="Hierher ziehen, klicken zum Auswählen oder Screenshot mit Strg+V – die Dateien landen in der Liste und werden erst mit „Übertragen“ an Paperless gegeben." />
       )}
       <Section title="Dateien" count={dateien.length} flush

@@ -18,6 +18,9 @@ import './anlagen.css';
  * `hochladen` ist der Rahmen nur Anzeige (z. B. abgeschlossen, keine Rechte, nur referenzierte Anlagen).
  * Regeln für neue Anwendungen: docs/portal/anlagen.md.
  *
+ * Neben der Ablagefläche steht „Scannen“: Seiten mit der Kamera fotografieren und als ein mehrseitiges PDF ablegen
+ * (ScanDialog, 20.12.2026) – derselbe Weg wie beim Hineinziehen, also nach Paperless.
+ *
  * Neben „Link verknüpfen“ kann ein Modul eine eingebettete Suche anbieten (WebModule.anlagenLinkSuche, z. B. „Paperless-Dokument
  * verknüpfen“). Was dort gewählt wird, verknüpft der Rahmen über `verknuepfen` wie einen Link. Es gilt immer die Suche des
  * Moduls, zu dem die Seite gehört (bzw. `modul`) – nie die eines anderen: in der Vermietung das Paperless der Vermietung,
@@ -48,7 +51,7 @@ export const ANLAGEN_HINWEIS = 'Dateien gehen nach Paperless, das Portal speiche
 
 export function AnlagenRahmen({
   titel = 'Anlagen', ablageTitel, anlagen, hochladen, verknuepfen, hinweis = ANLAGEN_HINWEIS, leer = 'keine', seitenZiel = true,
-  vorne, hinten, className, actions, modul,
+  vorne, hinten, className, actions, modul, scannen = true,
 }: {
   /** Überschrift des Rahmens */
   titel?: string;
@@ -70,6 +73,8 @@ export function AnlagenRahmen({
   actions?: ReactNode;
   /** Modul, dessen Suche „Paperless-Dokument verknüpfen“ gilt – Standard: das Modul der Seite (erster Pfadteil) */
   modul?: string;
+  /** Knopf „Scannen“: Seiten mit der Kamera fotografieren, als ein PDF ablegen (Standard an) */
+  scannen?: boolean;
 }) {
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
   const [suche, setSuche] = useState(false);
@@ -112,7 +117,7 @@ export function AnlagenRahmen({
         {hinten}
         {!anlagen.length && !vorne && !hinten && !ziel && <span className="portal-muted">{leer}</span>}
       </div>
-      {ziel && <AblageFlaeche ziel={ziel} kompakt text="Dateien hierher ziehen, klicken oder Strg+V" />}
+      {ziel && <AblageFlaeche ziel={ziel} kompakt text="Dateien hierher ziehen, klicken oder Strg+V" scannen={scannen} />}
       {verknuepfen && linkSuche && (suche ? (
         <div className="portal-anl__suche">
           <span className="portal-anl__suchkopf">
