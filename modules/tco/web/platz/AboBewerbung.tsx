@@ -93,9 +93,9 @@ export function AboBewerbung() {
       : f.position != null ? `Platz ${f.position} von ${f.wartende} (vorläufig)` : f.wartende ? `${f.wartende} warte${f.wartende === 1 ? 't' : 'n'}`
         : f.status === 'frei' ? 'bewerben' : f.status === 'offen' ? 'bitte bestätigen' : '';
     const preis = f.status === 'frei' && f.preis != null
-      ? <span className="portal-abo__preis">{f.preis ? <>{eur(f.gesamt)}<small> · {f.einheiten} × {eur(f.preis)}</small></> : 'kostenfrei'}</span> : null;
+      ? <span className="portal-abo__preis">{f.preis ? <>{eur(f.gesamt)}<small> · {r.unterjaehrig ? `${f.einheiten} × ${eur(f.preis)}` : 'Abo-Preis'}</small></> : 'kostenfrei'}</span> : null;
     return { klasse: a.klasse, titel: a.titel, zeilen: [zeile, preis].filter(Boolean), gesperrt: f.status === 'gesperrt',
-      tooltip: f.status === 'frei' && f.preis ? `${f.einheiten} Einheiten × ${eur(f.preis)} (${r.unterjaehrig ? 'Einzelpreis – Festbetrag, eine Rechnung' : 'Abo-Preis'})` : undefined };
+      tooltip: f.status === 'frei' && f.preis ? (r.unterjaehrig ? `${f.einheiten} Einheiten × ${eur(f.preis)} (Einzelpreis – Festbetrag, eine Rechnung)` : `Abo-Preis ${eur(f.gesamt)} für die ganze Saison (${f.einheiten} Termine)`) : undefined };
   };
   // Vorjahres-Abo über mehrere Stunden: Teil wählen (volle Stunden am Stück)
   const stunden = mein && mein.art === 'BESTAETIGUNG' ? (() => { const out: number[] = []; for (let m = minuten(mein.von); m <= minuten(mein.bis); m += 60) out.push(m); return out; })() : [];
@@ -115,7 +115,7 @@ export function AboBewerbung() {
             {folge && !s.gestartet
               ? <>Folgesaison {s.name} ({dat(s.von)} bis {dat(s.bis)}): Bewerben geht ab sofort. Die bisherigen Abonnenten werden {s.start_am ? `ab ${dat(s.start_am)}` : 'vor der Saison'} gebeten, ihr Abo bis {dat(s.bestaetigen_bis)} zu bestätigen; ab {dat(s.nachruecken_ab)} werden freie Stunden der Warteliste angeboten.</>
               : <>Saison {s.name} ({dat(s.von)} bis {dat(s.bis)}): Bisherige Abonnenten bestätigen bis {dat(s.bestaetigen_bis)}. Ab {dat(s.nachruecken_ab)} werden freie Stunden der Warteliste angeboten.</>}
-            {' '}Reihenfolge: {REIHENFOLGE}. Eine Bewerbung bucht nichts; das Abo gilt erst nach der Freigabe durch den Kassenwart.
+            {' '}Es entscheidet die Reihenfolge auf der Warteliste. Eine Bewerbung bucht nichts; das Abo gilt erst nach der Freigabe durch den Kassenwart.
             {r.unterjaehrig ? ` Die Saison läuft bereits: berechnet werden die Einheiten bis ${dat(s.bis)} zum Einzelpreis der jeweiligen Stunde. Dieser Betrag steht mit der Freigabe fest und wird einmalig in einer Rechnung abgerechnet – keine Einzelabrechnung; einzelne Termine lassen sich danach nicht stornieren.` : ''}
           </MessageStrip>
           {r.meine.length > 0 && (
@@ -149,7 +149,7 @@ export function AboBewerbung() {
             <div className="portal-abo__legende">
               <span><i className="portal-abo__f--mein" />Mein Abo</span>{r.felder.some((f) => f.status === 'bisher') && <span><i className="portal-abo__f--bisher" />Mein Abo – verlängern ab Start</span>}<span><i className="portal-abo__f--offen" />Bestätigung/Angebot offen</span>
               <span><i className="portal-abo__f--bewerbung" />Meine Bewerbung</span><span><i className="portal-abo__f--vergeben" />Vergeben</span><span><i className="portal-abo__f--frei" />Frei</span>
-              <span>Betrag je Stunde: Gesamtwert bis {dat(s.bis)} = Anzahl Einheiten × {r.unterjaehrig ? 'Einzelpreis' : 'Abo-Preis'}</span>
+              <span>{r.unterjaehrig ? `Betrag je Stunde: Festbetrag bis ${dat(s.bis)} = Anzahl Einheiten × Einzelpreis` : 'Betrag je Stunde: Abo-Preis für die ganze Saison'}</span>
             </div>
             <AboRaster felder={felder} ansicht={ansicht} onWaehle={(f) => { setWahl(f); setBis(null); setTeil(null); setOption(f.status === 'bestaetigt' ? 'teilen' : 'bestaetigen'); }}
                        gewaehlt={(f) => !!wahl && wahl.wochentag === f.wochentag && f.von >= wahl.von && f.von < (bis ?? wahl.bis)} />

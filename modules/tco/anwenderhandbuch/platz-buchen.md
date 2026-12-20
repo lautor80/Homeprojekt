@@ -101,7 +101,7 @@ In **Meine Buchungen** führt **Ballmaschine dazu** zur [Ausleihe](kapitel:tco-a
 
 ## Abo-Bewerbung
 
-![Reiter Abo-Bewerbung, Folgesaison gewählt: eigene Abos (gestrichelt grün, „Verlängern ab …“), freie Stunden mit Betrag und Stunden mit Wartenden (Testdaten)](bilder/platz-buchen-abo-bewerbung.png)
+![Reiter Abo-Bewerbung, Folgesaison gewählt: Hinweis mit Fristen, eigene Abos mit offener Bestätigung, freie Stunden mit dem Abo-Preis für die ganze Saison (Testdaten)](bilder/platz-buchen-abo-bewerbung.png)
 
 Oben wählst du die Saison:
 
@@ -112,9 +112,9 @@ Oben wählst du die Saison:
 
 Der blaue Hinweis nennt die Fristen der gewählten Saison: ab wann die bisherigen Abonnenten bestätigen, bis wann und ab wann freie Stunden der Warteliste angeboten werden.
 
-**Farben im Raster:** *Mein Abo* (grün), *Mein Abo – verlängern ab Start* (grün gestrichelt, Folgesaison vor dem Start der Bestätigungsphase), *Bestätigung/Angebot offen* (gelb), *Meine Bewerbung* (blau), *Vergeben* (grau), *Frei* (weiß, mit Betrag und „bewerben“ oder „n wartet“).
+**Farben im Raster:** *Mein Abo* (grün), *Mein Abo – verlängern ab Start* (grün gestrichelt, Folgesaison vor dem Start der Bestätigungsphase), *Bestätigung/Angebot offen* (gelb), *Meine Bewerbung* (blau), *Vergeben* (grau), *Frei* (weiß, mit Betrag und „bewerben“ oder „n wartet“). In der Folgesaison steht der Abo-Preis für die ganze Saison, in der laufenden Saison der Festbetrag für die restlichen Termine.
 
-**Reihenfolge der Warteliste:** 1. Mitglieder vor Nichtmitgliedern, 2. höherer Hallenumsatz der letzten drei Jahre, 3. früherer Eingang der Bewerbung. Der Verein darf in begründeten Fällen eingreifen; der Grund wird festgehalten. Jedes Mitglied kann sich jederzeit bewerben.
+**Warteliste:** Es entscheidet die Reihenfolge auf der Warteliste (Regeln: [Platzverwaltung](kapitel:tco-platzverwaltung)). Jedes Mitglied kann sich jederzeit bewerben.
 
 Ein Tipp auf eine Stunde öffnet einen Dialog mit allem, was du dort tun kannst – bewerben, bestätigen, einen Teil behalten, nicht verlängern, zurückziehen oder ein Angebot annehmen.
 
@@ -202,7 +202,7 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 
 - **So geht es:** Reiter **Abo-Bewerbung**, oben **Laufende Saison (Rest)** oder **Folgesaison** wählen, im Wochenraster auf eine Stunde tippen, im Dialog bei Bedarf **bis** (mehrere Stunden am Stück) wählen und **Für diese Zeit bewerben** bzw. bei einer vergebenen Stunde **Auf die Warteliste setzen**.
 - **Wer darf:** alle mit *Platz buchen*, jederzeit, nur Hallenplätze, höchstens drei offene Bewerbungen je Saison. Bei einer Buchungssperre wegen offener Rechnungen geht es nicht.
-- **Danach:** Die Bewerbung ist unverbindlich und bucht nichts. Du siehst deine vorläufige **Position … von …** auf der Warteliste (sie kann sich ändern, wenn sich ein Mitglied oder jemand mit mehr Hallenumsatz bewirbt). Wird die Stunde frei, bekommst du ab dem Nachrück-Termin ein Angebot per E-Mail; in der laufenden Saison sofort.
+- **Danach:** Die Bewerbung ist unverbindlich und bucht nichts. Du siehst deine vorläufige **Position … von …** auf der Warteliste (sie kann sich durch spätere Bewerbungen noch ändern). Wird die Stunde frei, bekommst du ab dem Nachrück-Termin ein Angebot per E-Mail; in der laufenden Saison sofort.
 
 ### Abo bestätigen
 

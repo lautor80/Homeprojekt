@@ -1667,6 +1667,10 @@ test('Abo-Saison mit Folgesaison (20.12.2026): jederzeit bewerben, Reihenfolge M
   r = await anna('GET', `${P}/abowunsch?saison=${fid}`);
   const zelle = (b: any, tagNr: number, von: number) => b.felder.find((f: any) => f.platz_id === halleId && f.wochentag === tagNr && f.von === von);
   assert.equal(zelle(r.body, 4, 1080).status, 'bisher', 'eigenes Abo der laufenden Saison – verlängern ab Start');
+  // Folgesaison: der Abo-Preis gilt einmal für die ganze Saison (eine Position in der Hallenabrechnung), nicht je Termin
+  const frei = zelle(r.body, 1, 600);
+  assert.deepEqual([frei.status, frei.preis, frei.gesamt], ['frei', 18, 18], JSON.stringify(frei));
+  assert.ok(frei.einheiten > 20, 'Zahl der Termine steht nur zur Information dabei');
   assert.equal(zelle((await bert('GET', `${P}/abowunsch?saison=${fid}`)).body, 4, 1080).status, 'vergeben');
 
   // jederzeit bewerben: Folgesaison oder Rest der laufenden Saison – sonst nichts

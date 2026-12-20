@@ -131,7 +131,7 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                 </span>
               ) : wahl.status === 'abo' ? <Text><b>{wahl.name}</b> – gebuchtes Abo dieser Saison (Abo {wahl.abo_bid}). Termine und Ende: Ansicht „Abo-Liste“.</Text>
                 : wahl.status === 'bisher' ? <Text><b>{wahl.name}</b> hat die Stunde im Abo der laufenden Saison und kann ab Beginn der Bestätigungsphase{s.start_am ? ` (${dat(s.start_am)})` : ''} verlängern.</Text>
-                  : <Text>frei{wahl.preis ? ` – ${wahl.einheiten} Einheiten × ${eur(wahl.preis)} = ${eur(wahl.gesamt)} (${p.unterjaehrig ? 'Einzelpreis, Festbetrag in einer Rechnung' : 'Abo-Preis'})` : ''}</Text>}
+                  : <Text>frei{wahl.preis ? (p.unterjaehrig ? ` – ${wahl.einheiten} Einheiten × ${eur(wahl.preis)} = ${eur(wahl.gesamt)} (Einzelpreis, Festbetrag in einer Rechnung)` : ` – Abo-Preis ${eur(wahl.gesamt)} für die ganze Saison (${wahl.einheiten} Termine)`) : ''}</Text>}
             {w && (
               <span style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 {['BESTAETIGT', 'ANGENOMMEN'].includes(w.status) && <Button design="Emphasized" disabled={busy} onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/freigeben`, { id: w.id }))}>Freigeben – Abo anlegen</Button>}
