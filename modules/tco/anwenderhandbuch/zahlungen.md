@@ -25,7 +25,7 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 
 | Bereich | Inhalt |
 | --- | --- |
-| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, **Erstattet**, **SumUp-Gebühren** und die Zahl der Zahlungen **Zu klären**; Knöpfe **Anzeigen**, **Von SumUp abholen**, **CSV-Export**, **Auswertung** |
+| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, davon **Halle** (Hallenrechnungen und Vorkasse, Erlös 8003), **Theke** (Theke-Belege und Kartenleser ohne Beleg im Portal, Erlös 8005) und **Sonstige** (Teilnahmegebühren, Gutscheine – nur wenn vorhanden), **Erstattet**, **SumUp-Gebühren** und die Zahl der Zahlungen **Zu klären**; Knöpfe **Anzeigen**, **Von SumUp abholen**, **CSV-Export**, **Auswertung** |
 | **Zahlungen** | die Tabelle; über jeden Spaltenkopf sortieren und filtern; unten, wann zuletzt von SumUp abgeholt wurde |
 
 | Spalte | Inhalt |
@@ -44,6 +44,7 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 **Abgleich** bedeutet:
 
 - **zugeordnet** – zur Zahlung gibt es den Beleg im Portal. Eine Kartenzahlung am Terminal gilt als zugeordnet, wenn an der Theke am selben Tag ein Beleg mit Zahlart *Karte* über genau denselben Betrag kassiert wurde.
+- **Kartenterminal Clubheim** – am mobilen Kartenterminal kassiert, bevor die Theke im Portal mit Zahlart *Karte* genutzt wurde. Das ist Erlös der Theke (8005) und nichts zu klären. Ab dem ersten Thekenbeleg mit Karte braucht jede Terminalzahlung einen Beleg.
 - **nur bei SumUp** – bei SumUp bezahlt, im Portal kein Beleg, z. B. am Kartenleser kassiert, aber in der Theke nicht erfasst, oder eine Erstattung. Der Mauszeiger zeigt den Grund.
 - **nur im Portal** – an der Theke als *Karte* kassiert, bei SumUp aber keine Zahlung gleichen Betrags an diesem Tag (z. B. falsche Zahlart gewählt).
 - **vom Anbieter bestätigt** – PayPal-Zahlung aus „Jetzt bezahlen“; PayPal hat sie beim Bezahlen bestätigt.

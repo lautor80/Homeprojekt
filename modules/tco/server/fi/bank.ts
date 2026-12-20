@@ -9,7 +9,7 @@ import { abgleichen, namensTeile, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
 import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { kontierungsVorschlag, vorbelegung } from './vorbelegung.js';
-import { sumupVorbelegung } from './sumup-auszahlung.js';
+import { sumupErsatz, sumupVorbelegung } from './sumup-auszahlung.js';
 import { kfKonto } from './kontenfindung-werte.js';
 import { trefferAuffaellig, type Quelle } from './treffer.js';
 import { offenePostenLesen, postenZumBetrag, zahlerIban, zahlerLesen, zahlerText } from './zahler.js';
@@ -339,7 +339,15 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
           x.quelle = 'SUMUP';
           continue;
         }
-        // ohne passende Auszahlung: alles auf den Theke-Erlös, Gebühr von Hand
+        // ohne passende Auszahlung: bekannten Online-Anteil (Halle) herausrechnen, Rest Theke – sonst alles auf den Theke-Erlös, Gebühr von Hand
+        const e = a || fehlt.length ? null : await sumupErsatz(db, x.datum, x.betrag, (oz?.k as string | null) ?? null);
+        if (e && e.positionen.every((p) => gk.has(p.gkonto))) {
+          x.positionen = e.positionen;
+          x.herkunft = e.herkunft;
+          x.art = 'regel';
+          x.quelle = 'SUMUP';
+          continue;
+        }
         // Gebühr wird positiv erfasst und abgezogen: Einzahlung = Erlös Theke (8005) − Kosten des Geldverkehrs (4970)
         const theke = (await kfKonto(db, 'THEKE_KARTE')) ?? '8005';
         const hinweis = fehlt.length ? ` (Konto ${fehlt.join(', ')} ist ${jahr} nicht in Verwendung)`

@@ -34,6 +34,13 @@ test('Aufteilung: Abzug einer Erstattung mindert den Theke-Anteil; falscher Betr
   assert.equal(aufteilen([], 0, new Set()), null);
 });
 
+test('Zahlungen: Summen getrennt nach Halle, Theke und Sonstige', async () => {
+  const { summen } = await import('../../modules/tco/server/zahlung/uebersicht.js');
+  const z = (zweck: string, betrag: number, status = 'SUCCESSFUL') => ({ zweck, betrag, status, abgleich: 'ZUGEORDNET', gebuehr: null }) as never;
+  const s = summen([z('BUCHUNG', 15), z('RECHNUNG', 30), z('THEKE', 12), z('OHNE', 8), z('OHNE', -2), z('GUTSCHEIN', 50), z('BUCHUNG', 99, 'FAILED')]);
+  assert.deepEqual([s.halle, s.theke, s.sonstige, s.eingang, s.erstattet], [45, 18, 50, 115, 2]);
+});
+
 test('Payouts-API: Pfad, Zeitraum und Felder', async () => {
   const urls: string[] = [];
   const abruf: Abruf = async (u) => {
@@ -74,7 +81,7 @@ before(async () => {
 after(async () => { await app?.close(); await db?.sql.end(); });
 
 test('Kontenfindung pflegt Konten an ihrer Stelle, Bankimport teilt die SumUp-Gutschrift auf', { skip: !mitDb }, async () => {
-  const konten = 'KONTO;NAME;KENNZAHL\n1200;Girokonto;BA\n1361;SumUp Verrechnung;\n4970;Kosten Geldverkehr;\n8005;Clubheimerträge;\n8200;Getränke Theke;\n8300;Veranstaltungen;\n';
+  const konten = 'KONTO;NAME;KENNZAHL\n1200;Girokonto;BA\n1361;SumUp Verrechnung;\n4970;Kosten Geldverkehr;\n8003;Hallenmiete;\n8005;Clubheimerträge;\n8200;Getränke Theke;\n8300;Veranstaltungen;\n';
   let r = await call('POST', `${T}/import/ausfuehren`, { modus: 'neu', dateien: [{ name: 'ZTCO_FIKONTEN.CSV', data: b64(konten) }] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
 
@@ -108,16 +115,24 @@ test('Kontenfindung pflegt Konten an ihrer Stelle, Bankimport teilt die SumUp-Gu
   await db!.sql`insert into tco.oz_zahlungen (token, referenz, anbieter, ziel, betrag, text, status, transaktion)
                 values ('tok', 'TCO-OZ-1', 'SUMUP', 'GUTSCHEIN', 50, 'Gutschein', 'BEZAHLT', 'ON1')`;
   const kopf = 'Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;Buchungstext;Verwendungszweck;Betrag;Saldo nach Buchung\n';
-  const csv = kopf + '17.12.2026;17.12.2026;SumUp Payments;;Gutschrift;Auszahlung;98,50;\n' + '18.12.2026;18.12.2026;SumUp Payments;;Gutschrift;Auszahlung;12,00;\n';
+  // vorgemerkte Vorkasse (Halle, 8003) vom 16.12. – noch in keiner gespeicherten Auszahlung
+  const [oz2] = await db!.sql`insert into tco.oz_zahlungen (token, referenz, anbieter, ziel, betrag, text, status, transaktion, bezahlt_am)
+                values ('tok2', 'TCO-OZ-2', 'SUMUP', 'BUCHUNG', 15, 'Vorkasse', 'BEZAHLT', 'ON2', '2026-12-16T10:00:00Z') returning id`;
+  await db!.sql`insert into tco.oz_vormerkung (oz_id, gkonto, betrag, text) values (${oz2.id}, '8003', 15, 'TCO-OZ-2 Hallenbuchung')`;
+  const csv = kopf + '17.12.2026;17.12.2026;SumUp Payments;;Gutschrift;Auszahlung;98,50;\n' + '18.12.2026;18.12.2026;SumUp Payments;;Gutschrift;Auszahlung;12,00;\n'
+    + '19.12.2026;19.12.2026;SumUp Payments;;Gutschrift;Auszahlung;40,00;\n';
   r = await call('POST', `${T}/fi/bank/lesen`, { konto: '1200', data: b64(csv) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const [a, b] = r.body.umsaetze;
+  const [a, b, c] = r.body.umsaetze;
   assert.deepEqual(a.positionen.map((p: any) => [p.gkonto, p.betrag, !!p.abzug]), [['8200', 50, false], ['1361', 50, false], ['4970', 1.5, true]]);
   assert.match(a.herkunft, /SumUp-Auszahlung vom 15\.12\.2026 \(3 Zahlungen\)/);
   assert.equal(a.quelle, 'SUMUP');
   // ohne passende Auszahlung: alles auf den Theke-Erlös der Kontenfindung, Gebühr von Hand
   assert.deepEqual(b.positionen.map((p: any) => [p.gkonto, !!p.abzug]), [['8200', false], ['4970', true]]);
   assert.match(b.herkunft, /Auszahlung nicht gefunden/);
+  // ohne Auszahlungsdaten, aber mit bekanntem Online-Anteil: Halle herausrechnen, Rest Theke, „bitte prüfen“
+  assert.deepEqual(c.positionen.map((p: any) => [p.gkonto, p.betrag, !!p.abzug]), [['8200', 25, false], ['8003', 15, false], ['4970', 0, true]]);
+  assert.match(c.herkunft, /nicht gefunden – Online-Zahlungen bis 18\.12\.2026 \(15,00 €\) herausgerechnet/);
 
   // App Zahlungen: Gebühr und Auszahlungstag je Zahlung
   await db!.sql`insert into tco.su_transaktionen (id, code, zeitpunkt, betrag, status, art, weg) values ('x1', 'T1', '2026-12-14T18:00:00Z', 20, 'SUCCESSFUL', 'PAYMENT', 'POS')`;
