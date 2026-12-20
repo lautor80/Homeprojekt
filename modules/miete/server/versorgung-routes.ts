@@ -47,6 +47,8 @@ const vertragBody = z.object({
   preisgarantie_bis: datumOpt,
   bonus: z.coerce.number().min(0).default(0).transform(r2),
   vorkasse: z.boolean().default(false),
+  // geplanter Jahresverbrauch laut Vertrag (Grundlage des Abschlags), in der Preiseinheit (kWh)
+  verbrauch_plan: z.coerce.number().positive().max(10_000_000).nullish().transform((v) => v ?? null),
   notiz: opt(5000),
   // Online-Zugang zum Kundenportal des Versorgers; ohne Schema wird https:// ergänzt
   zugang_url: opt(1000).transform((v) => (v && !/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? `https://${v}` : v))

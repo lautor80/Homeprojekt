@@ -20,6 +20,8 @@ export interface Erkannt {
   /** €/Monat */
   grundpreis?: number;
   abschlag?: number;
+  /** geplanter Jahresverbrauch (kWh) */
+  verbrauch_plan?: number;
   bonus?: number;
   preisgarantie_monate?: number;
   preisgarantie_bis?: string;
@@ -97,6 +99,9 @@ export function vertragErkennen(roh: string): Erkannt {
   }
   const ab = text.match(new RegExp(String.raw`Abschlag(?!szahlung\s+\d+\s*$)[^\n]{0,60}?${BETRAG}\s*(?:\([^)]*\)\s*)?(?:€|Euro|EUR)\s*(?:/|pro|je)\s*Monat`, 'im'));
   if (ab) { e.abschlag = zahl(ab[1]); e.belege.push(`Abschlag ${de(e.abschlag)} €/Monat`); }
+  // geplanter Jahresverbrauch: „Jahresverbrauch“, „voraussichtlicher/prognostizierter/angegebener Verbrauch“, „Verbrauchsprognose“
+  const jv = text.match(/(?:Jahresverbrauch|(?:voraussichtliche[rn]?|prognostizierte[rn]?|geschätzte[rn]?|angegebene[rn]?|erwartete[rn]?)\s+(?:Jahres)?verbrauch|Verbrauchsprognose)[^\n\d]{0,60}?(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?\s*kWh/i);
+  if (jv) { e.verbrauch_plan = zahl(jv[1]); e.belege.push(`Jahresverbrauch ${e.verbrauch_plan.toLocaleString('de-DE')} kWh`); }
 
   // Boni: je Art nur der erste Treffer (Tabelle und Fließtext nennen sie doppelt)
   const boni = new Map<string, number>();

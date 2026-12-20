@@ -91,6 +91,19 @@ test('Eigenes Wohnhaus neben dem vermieteten Haus: getrennte Daten, keine Mieter
   // seit Vertragsbeginn bis zur letzten Ablesung
   assert.deepEqual([vers.vertraege[0].seitBeginn.verbrauch, vers.vertraege[0].seitBeginn.bis], [4000, '2025-12-31']);
   assert.deepEqual(ok(await admin('GET', `${M}/versorgung?jahr=2025`)).vertraege, [], 'Mietshaus sieht den Vertrag nicht');
+  // Folgevertrag: Lieferbeginn in der Zukunft, Vorgänger endet am Vortag; geplanter Jahresverbrauch je Vertrag
+  const folge = ok(await admin('POST', `${M}/versorgung`, {
+    zaehler_id: zWohn, anbieter: 'Tibber', beginn: '2099-01-01', verbrauch_plan: 4500, vorgaengerBeenden: true, preis: { arbeitspreis: 22, grundpreis: 8 },
+  }, h2));
+  assert.match(folge.vorgaenger, /EnBW endet zum 31\.12\.2098/);
+  const vf = ok(await admin('GET', `${M}/versorgung?jahr=2025`, undefined, h2));
+  const alt = vf.vertraege.find((x: any) => x.id === vertrag.id);
+  const neu = vf.vertraege.find((x: any) => x.id === folge.id);
+  assert.deepEqual([alt.status, alt.ende], ['gekuendigt', '2098-12-31']);
+  assert.equal(neu.verbrauch_plan, 4500);
+  assert.ok(neu.fristen.texte.some((t: string) => /Folgevertrag – Lieferbeginn am 01\.01\.2099/.test(t)), JSON.stringify(neu.fristen));
+  assert.equal(vf.zaehler[0].aktuell_id, vertrag.id, 'laufend bleibt der alte Vertrag bis zum Startdatum');
+  ok(await admin('DELETE', `${M}/versorgung/${folge.id}`, { reason: 'Test' }, h2));
   const gv = arten2.find((a: any) => a.bezeichnung === 'Gebäudeversicherung');
   ok(await admin('POST', `${M}/kosten`, { kostenart_id: gv.id, datum: '2025-01-15', von: '2025-01-01', bis: '2025-12-31', betrag: 480, lieferant: 'Versicherung' }, h2));
   assert.equal(ok(await admin('GET', `${M}/kosten?jahr=2025`, undefined, h2)).length, 1);
