@@ -24,7 +24,8 @@ Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahm
    Datei, also nach Paperless. Am Handy öffnet der Knopf sofort die Rückkamera (`capture="environment"`), am PC den Dialog.
    `AblageFlaeche scannen` nur bei Ablagen setzen, die Dokumente annehmen (nicht bei CSV-Importen, Logos). Außerhalb des
    Rahmens gesetzt bei: Dokumenten-Upload (wenn PDF erlaubt), Mitglieder-Dokumente, Transport-Auftrag und -Kontakt.
-   Der Knopf selbst ist `ScanKnopf` aus `@core/ablage`; er steht auch unter der Ablagebox der Navigation (TCO,
+   Der Knopf selbst ist `ScanKnopf` aus `@core/ablage`; Dialog und Kamera-Eingabe hängen am `AblageProvider` (`scannen()`),
+   damit sie bleiben, wenn der Knopf verschwindet (am Handy klappt nach dem Foto die Navigation zu); er steht auch unter der Ablagebox der Navigation (TCO,
    `upload/Ablage.tsx`) und legt dort wie das Feld ab: beim Objekt der Seite, sonst mit Voreinstellung.
 4. **„Link verknüpfen“**: zwei Felder (Adresse, Bezeichnung), *Hinzufügen*.
    Daneben **„Paperless-Dokument verknüpfen“** (17.12.2026): eingebettete Livesuche (`WebModule.anlagenLinkSuche`). Der gewählte

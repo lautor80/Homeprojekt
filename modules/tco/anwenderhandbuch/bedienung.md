@@ -69,7 +69,7 @@ Voreinstellung nach Paperless. Am Handy öffnest du dazu das Menü (☰).
 
 ![Scannen: drei fotografierte Seiten, gerade gezogen, Name, „Ein PDF“ oder „Einzelne Bilder“, Optionen](bilder/scannen.png)
 
-1. Tippe **Scannen**. Auf dem Handy öffnet sich sofort die Kamera; fotografiere die erste Seite.
+1. Tippe **Scannen**. Es öffnet sich der Dialog **Scannen**, auf dem Handy zusätzlich gleich die Kamera. Fotografiere die erste Seite und bestätige das Foto; danach siehst du die Seite im Dialog, schon gerade gezogen.
 2. Mit **Nächste Seite fotografieren** nimmst du weitere Seiten auf. **Bilder auswählen** übernimmt vorhandene Fotos (am PC der einzige Weg).
 3. Je Seite: **‹** und **›** ändern die Reihenfolge, **drehen** dreht um 90°, **Ecken anpassen** (Zuschneide-Symbol) öffnet die Ecken, der Papierkorb löscht die Seite.
 4. Prüfe den **Namen** (Vorschlag „Scan Datum Uhrzeit“). Er wird der Dateiname und der Titel in Paperless.
