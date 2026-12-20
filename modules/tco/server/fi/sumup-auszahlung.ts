@@ -3,6 +3,7 @@ import { addTage, dat } from '../format.js';
 import { kfKonto } from './kontenfindung-werte.js';
 import type { Position } from './buchen.js';
 import { vormerkungenZuCodes } from './vormerkung.js';
+import { kontostand } from './daten.js';
 
 /**
  * SumUp-Sammelgutschrift im Bankimport aufteilen (20.12.2026).
@@ -86,4 +87,35 @@ export async function sumupVorbelegung(db: Db, datum: string, betrag: number, ko
     return { positionen, herkunft: `Regel: SumUp-Auszahlung vom ${dat(a.datum)} (${a.anzahl} Zahlungen): ${teile.join(', ')}${ohneKonto}` };
   }
   return null;
+}
+
+/**
+ * Ersatz, wenn keine passende Auszahlung gespeichert ist (Payouts-API ohne Recht „payouts.read“ oder noch nicht abgeholt).
+ * Früher lag dann die ganze Gutschrift auf dem Theke-Erlös – seit es Online-Zahlungen der Halle (Vorkasse, „Jetzt bezahlen“)
+ * gibt, landete deren Anteil so falsch auf 8005. Jetzt wird der bekannte Online-Anteil herausgerechnet:
+ *  - vorgemerkte SumUp-Zahlungen (Modus „mit der Auszahlung“), bezahlt bis zum Vortag → mit ihren Erlöspositionen (Halle 8003 …),
+ *  - sofort gebuchte: offener Saldo des Verrechnungskontos SumUp zum Vortag → Ausgleich Verrechnungskonto.
+ * Der Rest ist Theke (THEKE_KARTE), die Gebühr bleibt von Hand einzutragen. Ob die Zahlungen wirklich in dieser Auszahlung
+ * stecken, weiß das Portal ohne Payouts-Daten nicht sicher – der Herkunftstext sagt „bitte prüfen“.
+ * `null`: kein Online-Anteil bekannt oder er ist größer als die Gutschrift – dann bleibt die einfache Regel.
+ */
+export async function sumupErsatz(db: Db, datum: string, betrag: number, kontoSumup: string | null): Promise<{ positionen: Position[]; herkunft: string } | null> {
+  const vortag = addTage(datum, -1);
+  const vorgemerkt = await db`select v.gkonto, v.betrag::float8 as betrag, v.text, v.rgnr
+                                from tco.oz_vormerkung v join tco.oz_zahlungen z on z.id = v.oz_id
+                               where v.internenr is null and z.anbieter = 'SUMUP' and (z.bezahlt_am at time zone 'Europe/Berlin')::date <= ${vortag}
+                               order by v.id`;
+  const saldo = kontoSumup ? Math.max(0, await kontostand(db, kontoSumup, vortag)) : 0;
+  const summeVorgemerkt = r2(vorgemerkt.reduce((s, v) => s + Number(v.betrag), 0));
+  const online = r2(summeVorgemerkt + saldo);
+  if (!online || cent(online) > cent(betrag)) return null;
+  const theke = (await kfKonto(db, 'THEKE_KARTE')) ?? '8005';
+  const positionen: Position[] = [{ gkonto: theke, betrag: r2(betrag - online), text: 'SumUp Kartenzahlungen Theke', rgnr: null }];
+  for (const v of vorgemerkt) positionen.push({ gkonto: v.gkonto as string, betrag: Number(v.betrag), text: v.text as string, rgnr: (v.rgnr as string | null) ?? null });
+  if (saldo) positionen.push({ gkonto: kontoSumup as string, betrag: r2(saldo), text: 'SumUp Online-Zahlungen (Ausgleich Verrechnungskonto)', rgnr: null });
+  positionen.push({ gkonto: (await kfKonto(db, 'SUMUP_GEBUEHR')) ?? '4970', betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true });
+  return {
+    positionen,
+    herkunft: `Regel: SumUp-Auszahlung nicht gefunden – Online-Zahlungen bis ${dat(vortag)} (${eur(online)}) herausgerechnet, Rest Theke; bitte mit der SumUp-Auszahlung prüfen und Gebühren eintragen`,
+  };
 }

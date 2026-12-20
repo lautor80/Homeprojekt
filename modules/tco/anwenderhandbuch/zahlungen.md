@@ -25,7 +25,7 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 
 | Bereich | Inhalt |
 | --- | --- |
-| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, **Erstattet**, **SumUp-Gebühren** und die Zahl der Zahlungen **Zu klären**; Knöpfe **Anzeigen**, **Von SumUp abholen**, **CSV-Export**, **Auswertung** |
+| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, davon **Halle** (Hallenrechnungen und Vorkasse, Erlös 8003), **Theke** (Theke-Belege und Kartenleser ohne Beleg im Portal, Erlös 8005) und **Sonstige** (Teilnahmegebühren, Gutscheine – nur wenn vorhanden), **Erstattet**, **SumUp-Gebühren** und die Zahl der Zahlungen **Zu klären**; Knöpfe **Anzeigen**, **Von SumUp abholen**, **CSV-Export**, **Auswertung** |
 | **Zahlungen** | die Tabelle; über jeden Spaltenkopf sortieren und filtern; unten, wann zuletzt von SumUp abgeholt wurde |
 
 | Spalte | Inhalt |

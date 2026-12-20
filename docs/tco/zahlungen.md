@@ -24,3 +24,5 @@ fertig (App **Finanzen → Zahlungen**, `/tco/zahlungen`; Migration `225_sumup_t
 **Nicht enthalten:** Bargeld (Theke: Kasse zählen) und Banküberweisungen (FI-Bankimport). SumUp-Auszahlungen bucht weiter der Bankimport.
 
 Tests: `server/test/tco_zahlung.test.ts` (Abholen seitenweise, Speichern, Standänderung, Abgleich mit Portal-Zahlung und Thekenbeleg, CSV, fremde Folgeseite, Zahlungsauswertung mit Rechten und Grenzen), `server/test/tco_zahlung_auswertung.test.ts` (Auswertung und Abgleich mit Datenstand ohne Datenbank).
+
+**Summen nach Zweck** (20.12.2026, `summen()`): *Halle* = Hallenrechnung + Vorkasse (Erlös 8003), *Theke* = Theke-Belege + SumUp ohne Portal-Beleg (Kartenleser, 8005), *Sonstige* = Teilnahmegebühren und Gutschein-Käufe – so, wie der Bankimport die Sammelgutschrift aufteilt. Kopfzeile: „davon Halle“, „davon Theke“, „davon Sonstige“ (nur wenn vorhanden).

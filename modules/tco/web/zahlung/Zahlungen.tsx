@@ -35,7 +35,7 @@ interface Zeile {
 interface Daten {
   von: string; bis: string; sumup: boolean; eingerichtet: boolean; hinweis: string | null; zeilen: Zeile[];
   abholung: { am: string; von: string | null; ergebnis: string | null } | null;
-  summen: { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number; gebuehren: number };
+  summen: { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number; gebuehren: number; halle: number; theke: number; sonstige: number };
 }
 interface Auswahl extends Record<string, unknown> { quelle: string; abgleich: string; nurErfolgreich: boolean }
 const LEER: Auswahl = { quelle: '', abgleich: '', nurErfolgreich: true };
@@ -160,6 +160,9 @@ export function Zahlungen() {
                    </Select>
                  </Filter>
                  <HeaderKpi label="Eingang (Zeitraum)" value={data ? eur(data.summen.eingang) : '–'} state="Positive" />
+                 <HeaderKpi label="davon Halle" value={data ? eur(data.summen.halle) : '–'} />
+                 <HeaderKpi label="davon Theke" value={data ? eur(data.summen.theke) : '–'} />
+                 {data?.summen.sonstige ? <HeaderKpi label="davon Sonstige" value={eur(data.summen.sonstige)} /> : null}
                  <HeaderKpi label="Erstattet" value={data ? eur(data.summen.erstattet) : '–'} />
                  <HeaderKpi label="SumUp-Gebühren" value={data ? eur(data.summen.gebuehren) : '–'} />
                  <HeaderKpi label="Zu klären" value={data ? String(data.summen.offen) : '–'} state={data?.summen.offen ? 'Critical' : 'None'} />

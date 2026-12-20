@@ -149,13 +149,19 @@ export async function sumupAbLesen(db: Db): Promise<string | null> {
   return (r?.ab as string | null) ?? null;
 }
 
-export interface Summen { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number; gebuehren: number }
+/** halle/theke/sonstige: erfolgreiche Zahlungen (abzüglich Erstattungen) nach Zweck – wie die Sammelgutschrift sie aufteilt:
+ *  Halle = Hallenrechnung und Vorkasse (Erlös Halle, 8003), Theke = Theke-Belege und SumUp ohne Portal-Beleg (Kartenleser, 8005),
+ *  sonstige = Teilnahmegebühren und Gutschein-Käufe (eigene Erlöskonten) */
+export interface Summen { eingang: number; erstattet: number; netto: number; zugeordnet: number; offen: number; gebuehren: number; halle: number; theke: number; sonstige: number }
+const ZWECK_GRUPPE: Record<Zweck, 'halle' | 'theke' | 'sonstige'> = { RECHNUNG: 'halle', BUCHUNG: 'halle', THEKE: 'theke', OHNE: 'theke', VERANSTALTUNG: 'sonstige', GUTSCHEIN: 'sonstige' };
 export function summen(zeilen: Zeile[]): Summen {
   const ok = zeilen.filter((z) => z.status === 'SUCCESSFUL');
   const r = (n: number) => Math.round(n * 100) / 100;
   const eingang = r(ok.filter((z) => z.betrag > 0).reduce((s, z) => s + z.betrag, 0));
   const erstattet = r(-ok.filter((z) => z.betrag < 0).reduce((s, z) => s + z.betrag, 0));
+  const gruppe = (g: 'halle' | 'theke' | 'sonstige') => r(ok.filter((z) => ZWECK_GRUPPE[z.zweck] === g).reduce((s, z) => s + z.betrag, 0));
   return {
+    halle: gruppe('halle'), theke: gruppe('theke'), sonstige: gruppe('sonstige'),
     eingang, erstattet, netto: r(eingang - erstattet), gebuehren: r(zeilen.reduce((x, z) => x + (z.gebuehr ?? 0), 0)),
     zugeordnet: zeilen.filter((z) => z.abgleich === 'ZUGEORDNET').length,
     offen: zeilen.filter((z) => z.abgleich === 'NUR_SUMUP' || z.abgleich === 'NUR_PORTAL').length,
@@ -271,6 +277,7 @@ export async function uebersichtLesen(db: Db, z: { von: string; bis: string }) {
   const su = eingerichtet || gespeichert.length ? gespeichert : null;
   const hinweis = !eingerichtet && !gespeichert.length && !sumupAb ? 'SumUp ist nicht eingerichtet (Administration → Schnittstellen → Online-Zahlung) – es stehen nur die Zahlungen aus dem Portal da.'
     : eingerichtet && !ab?.zuletzt_am ? 'Noch nichts von SumUp abgeholt – „Von SumUp abholen“ wählen oder auf den Job warten (stündlich).'
+      : eingerichtet && /Auszahlungen nicht abgeholt/.test((ab?.ergebnis as string | null) ?? '') ? `Der SumUp-API-Schlüssel darf die Auszahlungen nicht lesen (Recht payouts.read fehlt oder SumUp lehnt ab) – ohne sie fehlen Gebühren, und der Bankimport kann die Sammelgutschrift nur geschätzt in Halle und Theke aufteilen. Letzte Abholung: ${(ab?.ergebnis as string).replace(/^.*Auszahlungen nicht abgeholt: /, '')}`
       : sumupAb && z.von < sumupAb ? `SumUp-Transaktionen sind erst ab ${dat(sumupAb)} gespeichert – davor wird nicht gegen SumUp abgeglichen („nicht geprüft“). Ältere Zeiträume mit „Von SumUp abholen“ nachholen (je höchstens ein Jahr).` : null;
   const zeilen = await gebuehrenErgaenzen(db, abgleichenAb(su, portal, theke, sumupAb));
   return {
