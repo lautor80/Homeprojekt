@@ -9,12 +9,15 @@ import { Empty, Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
-import { AuswahlFeld, dat, DatumFeld, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
-import { HausAuswahl, mitHaus, useEigen } from './haus';
+import { AuswahlFeld, dat, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
+import { HausAuswahl, mitHaus, useEigen, useHaus } from './haus';
 import { ZaehlerImportDialog } from './ZaehlerImport';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AusgeblendeteSchalter, ZaehlerAktionen, ZaehlerLoeschen } from './ZaehlerAktionen';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
+import { QrDialog, StandErfassenDialog } from '@core/components/zaehler/StandErfassung';
+import { ADRESSEN, ARTEN as STAND_ARTEN, ERFASSEN_PFAD, QR_URL, erfassZaehler } from './ZaehlerErfassen';
 
 /** laufender Versorgungsvertrag je Zähler (Kurzform aus /versorgung) */
 interface VertragKurz { id: number; zaehler_id: number; status: string; anbieter: string; tarif: string | null; beginn: string; ende: string | null; fristen: { ampel: 'gruen' | 'gelb' | 'rot' | null; kuendigenBis: string | null; naechstesEnde: string | null } }
@@ -57,7 +60,11 @@ function ZaehlerInhalt() {
     return versorgung.data?.vertraege.find((v) => v.zaehler_id === id && v.status !== 'angebot' && v.beginn <= h && (!v.ende || v.ende >= h)) ?? null;
   };
   const [dialog, setDialog] = useState<Partial<Zaehler> | null>(null);
-  const [ablesen, setAblesen] = useState<Zaehler | null>(null);
+  /** Erfassen (neu) oder Ändern einer Ablesung – gemeinsamer Dialog wie TCO Zählerstände */
+  const [ablesen, setAblesen] = useState<{ z: Zaehler; a?: Ablesung } | null>(null);
+  const [loeschenA, setLoeschenA] = useState<{ z: Zaehler; a: Ablesung } | null>(null);
+  const [qr, setQr] = useState<Zaehler | null>(null);
+  const { haus } = useHaus();
   const [importieren, setImportieren] = useState(false);
   const [mitAusgeblendeten, setMitAusgeblendeten] = useState(false);
   const alle = zs.data ?? [];
@@ -75,8 +82,9 @@ function ZaehlerInhalt() {
     return [zeigen && karte(z, tiefe), ...alle.filter((u) => u.haupt_id === z.id).flatMap((u) => baum(u, zeigen ? tiefe + 1 : tiefe, gesehen))];
   };
 
-  async function entfernen(a: Ablesung) {
-    try { await api.del(`${M}/ablesungen/${a.id}`); toast('Ablesung gelöscht'); zs.reload(); } catch (e) { toast((e as Error).message); }
+  async function entfernen(a: Ablesung, reason: string) {
+    try { await api.del(`${M}/ablesungen/${a.id}`, { reason }); toast('Ablesung gelöscht'); zs.reload(); } catch (e) { toast((e as Error).message); }
+    setLoeschenA(null);
   }
 
   const karte = (z: Zaehler, tiefe: number) => {
@@ -86,7 +94,8 @@ function ZaehlerInhalt() {
         status={<>{z.einheit_id ? <ObjectStatus state="Information">{einheit(z.einheit_id)}</ObjectStatus> : z.haupt_id ? <ObjectStatus state="Indication05">Gemeinschaft</ObjectStatus> : <ObjectStatus>Hauptzähler</ObjectStatus>}
           {!z.aktiv && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}</>}
         actions={can(EDIT) && <>
-          <Button icon="add" onClick={() => setAblesen(z)}>Ablesung</Button>
+          <Button icon="add" onClick={() => setAblesen({ z })}>Ablesung</Button>
+          <Button design="Transparent" icon="qr-code" tooltip="QR-Code für den Zähler – öffnet am Handy die Erfassung" onClick={() => setQr(z)} />
           <Button design="Transparent" icon="edit" tooltip="Zähler ändern" onClick={() => setDialog(z)} />
           <ZaehlerAktionen nurSymbol z={z} ablesungen={z.ablesungen.length} vertraege={vertraegeVon(z.id)}
             unter={alle.filter((u) => u.haupt_id === z.id).map((u) => u.bezeichnung)} onGeaendert={() => { zs.reload(); versorgung.reload(); }} />
@@ -106,7 +115,7 @@ function ZaehlerInhalt() {
             </div>
           );
         })()}
-        <AblesungenJeJahr z={z} onLoeschen={can(EDIT) ? entfernen : null} />
+        <AblesungenJeJahr z={z} onAendern={can(EDIT) ? (a) => setAblesen({ z, a }) : null} onLoeschen={can(EDIT) ? (a) => setLoeschenA({ z, a }) : null} />
       </Section>
     );
   };
@@ -114,6 +123,7 @@ function ZaehlerInhalt() {
   return (
     <AppPage title="Zähler" subtitle={`${alle.length} Zähler`}
       actions={<><HausAuswahl /><AusgeblendeteSchalter anzahl={nAus} an={mitAusgeblendeten} onChange={setMitAusgeblendeten} />{can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}
+        {can(EDIT) && <Button icon="iphone" tooltip="Rundgang am Handy: Zähler für Zähler erfassen, mit Foto" onClick={() => navigate(ERFASSEN_PFAD(alle.find((z) => z.aktiv)?.id ?? 0, haus?.id).replace(/&?zaehler=0$/, ''))}>Am Handy erfassen</Button>}
         {can(EDIT) && <Button icon="upload" onClick={() => setImportieren(true)}>Zählerstände importieren</Button>}</>}>
       {zs.error && <MessageStrip design="Negative" hideCloseButton>{zs.error}</MessageStrip>}
       {!eigen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
@@ -124,7 +134,13 @@ function ZaehlerInhalt() {
       {dialog && <ZaehlerDialog z={dialog} alle={alle} einheiten={einheiten.data ?? []}
         vertraege={dialog.id ? vertraegeVon(dialog.id) : 0} onClose={(neu) => { setDialog(null); if (neu) zs.reload(); }} />}
       {importieren && <ZaehlerImportDialog onClose={(neu) => { setImportieren(false); if (neu) { zs.reload(); versorgung.reload(); } }} />}
-      {ablesen && <AblesungDialog z={ablesen} onClose={(neu) => { setAblesen(null); if (neu) zs.reload(); }} />}
+      {ablesen && <StandErfassenDialog zaehler={alle.map((z) => erfassZaehler(z, einheiten.data ?? []))} adressen={ADRESSEN} arten={STAND_ARTEN}
+        zaehlerId={ablesen.z.id} bearbeiten={ablesen.a ? { ...ablesen.a, zaehler_id: ablesen.z.id, art: ablesen.a.art ?? 'ABLESUNG', hatFoto: !!ablesen.a.hatFoto } : undefined}
+        onClose={() => setAblesen(null)} onGespeichert={() => { setAblesen(null); zs.reload(); }} />}
+      <ConfirmDialog open={!!loeschenA} danger askReason title="Ablesung löschen" confirmText="Löschen"
+        text={loeschenA ? `Ablesung vom ${dat(loeschenA.a.datum)} (${stand(loeschenA.a.stand)} ${loeschenA.z.masseinheit}) von „${loeschenA.z.bezeichnung}“ löschen? Offene Abrechnungen rechnen danach ohne diesen Stand.` : ''}
+        onConfirm={(reason) => loeschenA && entfernen(loeschenA.a, reason)} onCancel={() => setLoeschenA(null)} />
+      {qr && <QrDialog qrUrl={QR_URL(qr.id)} pfad={ERFASSEN_PFAD(qr.id, haus?.id)} titel={qr.bezeichnung} untertitel={[qr.nummer && `Nr. ${qr.nummer}`, haus?.bezeichnung].filter(Boolean).join(' · ')} onClose={() => setQr(null)} />}
     </AppPage>
   );
 }
@@ -179,34 +195,11 @@ function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<
   );
 }
 
-function AblesungDialog({ z, onClose }: { z: Zaehler; onClose: (neu: boolean) => void }) {
-  const [f, setF] = useState({ datum: heute(), stand: '', notiz: '' });
-  const [fehler, setFehler] = useState<string | null>(null);
-  const letzte = z.ablesungen[z.ablesungen.length - 1];
-  const kleiner = letzte && f.stand !== '' && zahl(f.stand) < letzte.stand && f.datum > letzte.datum;
-  async function sichern() {
-    try { await api.post(`${M}/zaehler/${z.id}/ablesungen`, { ...f, stand: zahl(f.stand) }); toast('Ablesung gesichert'); onClose(true); } catch (e) { setFehler((e as Error).message); }
-  }
-  return (
-    <Dialog open headerText={`Ablesung ${z.bezeichnung}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(false)}
-      footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={f.stand === '' || !f.datum} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
-      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
-      <FormGrid columns={1}>
-        <DatumFeld label="Datum" required value={f.datum} onChange={(v) => setF({ ...f, datum: v })} />
-        <ZahlFeld label="Zählerstand" einheit={z.masseinheit} required value={f.stand} onChange={(v) => setF({ ...f, stand: v })} />
-        <TextField label="Notiz" value={f.notiz} onChange={(v) => setF({ ...f, notiz: v })} placeholder="z. B. Jahresablesung, Mieterwechsel" />
-      </FormGrid>
-      {letzte && <p className="portal-muted">Letzte Ablesung: {stand(letzte.stand)} {z.masseinheit} am {dat(letzte.datum)}</p>}
-      {kleiner && <MessageStrip design="Critical" hideCloseButton>Der Stand ist kleiner als bei der letzten Ablesung – Zählerwechsel? Dann einen neuen Zähler anlegen.</MessageStrip>}
-    </Dialog>
-  );
-}
-
 /**
  * Ablesungen eines Zählers je Jahr getrennt und zusammenklappbar (20.12.2026), neuestes Jahr oben und offen.
  * Der Verbrauch je Zeile zählt seit der Vorablesung – auch über den Jahreswechsel; die Jahressumme ist die Summe dieser Zeilen.
  */
-function AblesungenJeJahr({ z, onLoeschen }: { z: Zaehler; onLoeschen: ((a: Ablesung) => void) | null }) {
+function AblesungenJeJahr({ z, onAendern, onLoeschen }: { z: Zaehler; onAendern: ((a: Ablesung) => void) | null; onLoeschen: ((a: Ablesung) => void) | null }) {
   const zeilen = [...z.ablesungen].reverse().map((a, i, l) => ({ ...a, verbrauch: l[i + 1] ? a.stand - l[i + 1].stand : null }));
   if (!zeilen.length) return <Empty>Noch keine Ablesung</Empty>;
   const faktor = z.brennwert && z.zustandszahl ? z.brennwert * z.zustandszahl : null;
@@ -225,8 +218,13 @@ function AblesungenJeJahr({ z, onLoeschen }: { z: Zaehler; onLoeschen: ((a: Able
               { titel: 'Datum', wert: (a) => dat(a.datum) },
               { titel: `Stand (${z.masseinheit})`, rechts: true, wert: (a) => stand(a.stand) },
               { titel: 'Verbrauch seit Vorablesung', rechts: true, wert: (a) => (a.verbrauch === null ? '' : stand(a.verbrauch)) },
-              { titel: 'Notiz', wert: (a) => a.notiz ?? '' },
-              ...(onLoeschen ? [{ titel: '', wert: (a: Ablesung) => <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => onLoeschen(a)} /> }] : []),
+              { titel: 'Notiz', wert: (a) => <>{a.art === 'SCHAETZUNG' && <ObjectStatus state="Critical">Schätzung</ObjectStatus>}{a.art === 'SCHAETZUNG' && a.notiz ? ' ' : ''}{a.notiz ?? ''}</> },
+              { titel: 'Erfasst von', wert: (a) => a.erfasstVon ?? '' },
+              { titel: 'Foto', fest: true, wert: (a) => (a.hatFoto ? <Button design="Transparent" icon="camera" tooltip="Foto vom Zählwerk ansehen" onClick={() => window.open(ADRESSEN.foto(a.id), '_blank')} /> : '') },
+              ...(onAendern || onLoeschen ? [{ titel: '', fest: true, wert: (a: Ablesung) => <>
+                {onAendern && <Button design="Transparent" icon="edit" tooltip="Ändern" onClick={() => onAendern(a)} />}
+                {onLoeschen && <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => onLoeschen(a)} />}
+              </> }] : []),
             ]} />
           </Section>
         );

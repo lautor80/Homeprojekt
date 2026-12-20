@@ -7,6 +7,7 @@ const Uebersicht = nachSeite(() => import('./Uebersicht'), 'Uebersicht');
 const Einnahmen = nachSeite(() => import('./Einnahmen'), 'Einnahmen');
 const LaufendeKosten = nachSeite(() => import('./Kosten'), 'LaufendeKosten');
 const ZaehlerSeite = nachSeite(() => import('./Zaehler'), 'ZaehlerSeite');
+const ZaehlerErfassenSeite = nachSeite(() => import('./ZaehlerErfassen'), 'ZaehlerErfassenSeite');
 const VersorgungSeite = nachSeite(() => import('./Versorgung'), 'VersorgungSeite');
 const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
 const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter');
@@ -39,6 +40,8 @@ const mod: WebModule = {
     { path: '/miete/einnahmen', component: Einnahmen, permission: 'miete.zahlungen:display' },
     { path: '/miete/kosten', component: LaufendeKosten, permission: 'miete.kosten:display' },
     { path: '/miete/zaehler', component: ZaehlerSeite, permission: 'miete.zaehler:display' },
+    // Handy-Erfassung am Zähler (QR-Code, Rundgang) – wie /tco/zaehler/erfassen
+    { path: '/miete/zaehler/erfassen', component: ZaehlerErfassenSeite, permission: 'miete.zaehler:edit' },
     { path: '/miete/versorgung', component: VersorgungSeite, permission: 'miete.versorgung:display' },
     { path: '/miete/abrechnung', component: Abrechnung, permission: 'miete.abrechnung:display' },
     { path: '/miete/haus', component: HausUndMieter, permission: 'miete.stammdaten:display' },

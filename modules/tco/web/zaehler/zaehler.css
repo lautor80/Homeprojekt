@@ -30,5 +30,3 @@
 .zs-tabelle tr.zs-klick:hover td { background: var(--sapList_Hover_Background); }
 .zs-tabelle tr.zs-inaktiv td { color: var(--sapContent_LabelColor); }
 .zs-tabelle td.umbruch { white-space: normal; min-width: 10rem; }
-/* QR-Code zum Ausdrucken */
-.zs-qr { width: 10rem; height: 10rem; background: #fff; padding: 0.5rem; border-radius: 0.5rem; }
