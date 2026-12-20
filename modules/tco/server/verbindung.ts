@@ -13,6 +13,7 @@ import { authHeader, paperlessDef, type Verbindung, type VerbindungDef } from '.
  * Dazu das Paperless des Vereins (je Bereich ein eigenes, #232 S5). Den Mailversand meldet der Kern.
  */
 
+import { ROUTEN_VERBINDUNG } from './kalender/route.js';
 export const V_EP3 = 'tco.ep3';
 export const V_STUNDEN = 'tco.stunden';
 export const V_FERIEN = 'tco.ferien';
@@ -63,6 +64,8 @@ export async function qualifizierungAnstossen(v: Verbindung, dokumentId: number,
 }
 
 export const TCO_VERBINDUNGEN: VerbindungDef[] = [
+  // Vereinskalender, Anfahrt: Strecke und Fahrzeit vom Clubhaus zum Spielort
+  ROUTEN_VERBINDUNG,
   // eigener Paperless-Zugang des Vereins (#232, S5) – der bisherige gemeinsame Zugang „paperless“ bleibt hier bestehen
   paperlessDef('tco', 'TC Oberthal'),
   // Fotoverwaltung: Ablage der in Folien hochgeladenen Bilder (immich.ts)

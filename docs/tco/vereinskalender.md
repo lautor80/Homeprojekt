@@ -41,3 +41,19 @@ Teilnehmerliste direkt unter „Meine Rückmeldung“ (`web/kalender/Fahrgemeins
   (`teilnehmer_sichtbar` oder Mannschaftsführer/Pflege), damit alle sehen, wer noch eine Fahrt braucht.
 - Mannschaftsführer und Pflege tippen einen orangen Namen an und wählen im Popover ein Auto oder „kommt selbst“.
 - Ohne Anmeldung (keine Teilnehmerliste) steht die Fahrgemeinschaft als eigener Abschnitt unter der Rückmeldung.
+
+## Route zum Spielort (20.12.2026)
+
+Oben in der Anfahrt steht bei fremden Spielorten die Route vom Clubhaus (eigener Spielort) zum Spielort (`web/kalender/Route.tsx`,
+`server/kalender/route.ts`, Migration 235):
+
+- `GET /kalender/:id/route` → Start/Ziel, km, Minuten, Linie, `beginn`, `da_sein` (Beginn − `kal_fahrt_cfg.vorlauf_minuten`, Standard 30),
+  `losfahren` (Da sein − Fahrzeit), Google-Links (ab Clubhaus, ab Standort). `null` bei Heimspiel/ohne Koordinaten.
+- Fahrzeit: OpenRouteService (`/v2/directions/driving-car/geojson`, Anbindung `tco.routen`, Reiter „Route“), gespeichert in
+  `tco.spielort_route` (180 Tage). Fehlen Koordinaten, sucht ORS die Adresse (`tco.spielort_geocode`). Ohne Schlüssel/bei Fehler:
+  Schätzung Luftlinie × 1,3 bei 60 km/h (`quelle = SCHAETZUNG`, „ca.“, gestrichelt).
+- Karte: SVG mit OSM-Kacheln über `GET /kalender/karte/:z/:x/:y` (Zoom 5–16, `tco.karten_kacheln` 30 Tage) – CSP bleibt `img-src 'self'`.
+- Push „Abfahrt“ jetzt standardmäßig 60 Minuten vorher (Migration setzt 120 → 60) mit „Ziel: …, N Min. Fahrt“.
+- „Ich fahre“ schlägt „Losfahren“ als Abfahrt vor.
+
+Test: `server/test/tco_kalender_route.test.ts`.
