@@ -71,8 +71,8 @@ async function auswertung(o: number, jahr: number) {
                to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen
          where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;
   const ablesungen = (id: number) => zaehler.find((z) => z.id === id)?.ablesungen ?? [];
-  const mitVertrag = new Set(vertraege.map((v) => v.zaehler_id));
-  const zs = zaehler.filter((z) => z.aktiv || mitVertrag.has(z.id)).map((z) => {
+  // alle Zähler – ausgeblendete (aktiv = false) blendet die Seite nur auf Wunsch ein
+  const zs = zaehler.map((z) => {
     const eigene = vertraege.filter((v) => v.zaehler_id === z.id);
     const v12 = verbrauchLetzte12(z.ablesungen, heute);
     // Verbrauch je Monat im Jahr und im Vorjahr (linear zwischen den Ablesungen; null = nicht eingegrenzt)
@@ -121,6 +121,7 @@ export async function versorgungAufgaben(req: FastifyRequest, o: number, name = 
       pfad: `/miete/versorgung${q}`, stand: f.texte.join('|') });
   }
   for (const z of zaehler) {
+    if (!z.aktiv) continue; // ausgeblendet: keine Erinnerungen zu Ablesung/fehlendem Vertrag
     for (const p of pruefen(vertraege.filter((v) => v.zaehler_id === z.id), z.ablesungen, heute)) {
       out.push({ key: `MIETE_VERSORGUNG_${p.art.toUpperCase()}:${z.id}:${p.datum}`, bereich: A, icon: p.art === 'ablesung' ? 'measure' : 'document-text',
         state: p.art === 'ablesung' ? 'Information' : 'Critical', titel: `${z.bezeichnung}: ${p.art === 'ablesung' ? 'Ablesung zum Vertragswechsel' : 'Versorgungsvertrag fehlt'}${name}`,
@@ -225,6 +226,7 @@ export function versorgungRoutes(app: App) {
   app.delete('/versorgung/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
     const { id } = idParam.parse(req.params);
     const { reason } = z.object({ reason: z.string().trim().min(1, 'Begründung ist Pflicht') }).parse(req.body ?? {});
+    await vertragKopf(req, id);
     await change(req, (tx) => tx`delete from miete.versorgung where id = ${id}`, { action: 'LOESCHEN', reason });
     return { ok: true };
   });

@@ -140,6 +140,28 @@ test('Eigenes Wohnhaus neben dem vermieteten Haus: getrennte Daten, keine Mieter
   assert.equal(zs2.find((x: any) => x.bezeichnung === 'Gas').ablesungen.length, 2);
   fehler(await admin('POST', `${M}/zaehler/import`, { zaehler: [{ zaehler_id: zMiet, bezeichnung: 'x', art: 'strom', masseinheit: 'kWh', ablesungen: [{ datum: '2026-01-01', stand: 1 }] }] }, h2), /anderen Haus/);
 
+  // Zähler ausblenden (bleibt mit Ständen und Vertrag erhalten) und löschen (mit Ablesungen und Verträgen), nur im eigenen Haus
+  ok(await admin('POST', `${M}/zaehler/${zWohn}/aktiv`, { aktiv: false }, h2));
+  assert.equal(ok(await admin('GET', `${M}/zaehler`, undefined, h2)).find((x: any) => x.id === zWohn).aktiv, false);
+  const versAus = ok(await admin('GET', `${M}/versorgung?jahr=2025`, undefined, h2));
+  assert.equal(versAus.zaehler.find((x: any) => x.id === zWohn).aktiv, false, 'ausgeblendet, aber für „Ausgeblendete anzeigen“ geliefert');
+  assert.equal(versAus.vertraege.length, 1);
+  fehler(await admin('POST', `${M}/zaehler/${zMiet}/aktiv`, { aktiv: false }, h2), /anderen Haus/);
+  fehler(await admin('DELETE', `${M}/zaehler/${zMiet}`, { reason: 'x' }, h2), /anderen Haus/);
+  fehler(await admin('DELETE', `${M}/versorgung/${vertrag.id}`, { reason: 'x' }), /nicht gefunden/);
+  const zUnter = ok(await admin('POST', `${M}/zaehler`, { bezeichnung: 'Wallbox', art: 'strom', haupt_id: zWohn }, h2)).id;
+  fehler(await admin('DELETE', `${M}/zaehler/${zWohn}`, { reason: 'x' }, h2), /Hinter dem Zähler liegen „Wallbox“/);
+  ok(await admin('DELETE', `${M}/zaehler/${zUnter}`, { reason: 'Test' }, h2));
+  await sql`update miete.kostenarten set zaehler_id = ${zMiet} where id = ${arten1[0].id}`;
+  fehler(await admin('DELETE', `${M}/zaehler/${zMiet}`, { reason: 'x' }), /verteilt nach diesem Zähler/);
+  await sql`update miete.kostenarten set zaehler_id = null where id = ${arten1[0].id}`;
+  fehler(await admin('DELETE', `${M}/zaehler/${zWohn}`, {}, h2), /reason/);
+  const weg = ok(await admin('DELETE', `${M}/zaehler/${zWohn}`, { reason: 'Zähler doppelt angelegt' }, h2));
+  assert.deepEqual(weg, { ablesungen: 3, vertraege: 1 });
+  assert.deepEqual(ok(await admin('GET', `${M}/zaehler`, undefined, h2)).map((x: any) => x.bezeichnung), ['Gas']);
+  assert.deepEqual(ok(await admin('GET', `${M}/versorgung?jahr=2025`, undefined, h2)).vertraege, []);
+  assert.equal((await sql`select count(*)::int as n from miete.ablesungen where zaehler_id = ${zWohn}`)[0].n, 0);
+
   // unbekanntes Haus: Fehler statt stiller Wechsel
   fehler(await admin('GET', `${M}/zaehler`, undefined, 999), /gibt es nicht mehr/);
 

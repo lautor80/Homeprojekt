@@ -76,6 +76,22 @@ gewählte Haus.
   `POST /api/m/miete/zaehler/import/vorschau` und `POST /api/m/miete/zaehler/import`, Oberfläche `ZaehlerImport.tsx`,
   Tests `server/test/miete_zaehler_import.test.ts` und `miete_haeuser.test.ts`.
 
+## Zähler ausblenden und löschen, Zählerstände je Jahr
+
+Stand 20.12.2026 (Torsten). Recht `miete.zaehler:edit`, auf beiden Seiten *Zähler* und *Versorgungsverträge*
+(Kartenkopf rechts neben *Angebot* bzw. *Ablesung*; im Dialog *Zähler ändern* unten links).
+- **Ausblenden** (früher Haken *Aktiv*, heute *Eingeblendet*): Der Zähler verschwindet aus beiden Listen, Ablesungen und Verträge
+  bleiben und zählen in Abrechnung und Verbrauch weiter. Oben erscheint **Ausgeblendete anzeigen (n)**; dort zeigt die Karte
+  *ausgeblendet* und den Knopf **Einblenden**. Ausgeblendete Zähler erzeugen keine Erinnerungen *Ablesung zum Vertragswechsel* oder
+  *Versorgungsvertrag fehlt* mehr; Kündigungsfristen laufender Verträge erscheinen weiter. Richtig z. B. nach einem Zählertausch.
+- **Löschen** (mit Begründung, im Änderungsprotokoll): löscht den Zähler **mit allen Ablesungen und Versorgungsverträgen**
+  (samt Preisen; Dokumente bleiben in Paperless). Die Abfrage nennt die Anzahl. **Gesperrt**, solange Zähler dahinter liegen
+  (Unterzähler zuerst löschen oder umhängen) oder eine Kostenart ihn als Hauptzähler nutzt. Festgeschriebene Abrechnungen bleiben
+  unverändert. Einzelne **Verträge** löscht *Löschen* im Vertragsdetail oder im Dialog *Vertrag ändern*.
+- **Zählerstände je Jahr**: Auf der Seite *Zähler* stehen die Ablesungen jedes Zählers nach Jahren getrennt, das neueste Jahr offen,
+  ältere zugeklappt. Die Jahreszeile zeigt Anzahl, **Verbrauch** (Summe *seit Vorablesung*, also ab der letzten Ablesung des
+  Vorjahres) und den Zeitraum dazu.
+
 ## Apps und Funktionen
 
 | App | Recht | Funktionen |
@@ -210,6 +226,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/versorgung-erkennung.ts` | Vorbelegung aus Auftrags-/Vertragsbestätigung (Mustererkennung, ohne KI) |
 | `modules/miete/server/versorgung-routes.ts` | Routen `/api/m/miete/versorgung…`, Arbeitsvorrat |
 | `modules/miete/web/Versorgung.tsx`, `AblageZiel.tsx` | App *Versorgungsverträge*; Zählerkarte als Ablageziel |
+| `modules/miete/web/ZaehlerAktionen.tsx` | Zähler ausblenden/einblenden, löschen und Schalter *Ausgeblendete anzeigen* – gemeinsam für *Zähler* und *Versorgungsverträge*; Routen `POST /zaehler/:id/aktiv`, `DELETE /zaehler/:id` |
 | `server/test/miete_versorgung.test.ts`, `miete_versorgung_db.test.ts` | Logik und Erkennung; Durchlauf mit Datenbank (Wechsel, Übernahme in die Abrechnung) |
 | `modules/miete/server/migrations/008_mehrere_haeuser.sql` | Mehrere Häuser: `objekt.nutzung` (vermietet/eigen), `objekt.sort`; `objekt_id` an Wohnungen, Zählern, Kostenarten, Kosten, Abrechnungszeiträumen; Bestand = Haus 1 |
 | `modules/miete/server/haus.ts`, `modules/miete/web/haus.tsx` | Gewähltes Haus je Anfrage (`x-miete-haus`), Prüfung „gleiches Haus“; Hausauswahl, `mitHaus()` je App |
