@@ -29,6 +29,7 @@ import { pruefen, type PruefOptionen, type Stand, type StandArt } from '../../..
 import { FOTO_LIMIT, fotoLesen, pruefungDurchsetzen, standSchema } from '../../../server/src/lib/zaehlerstand.js';
 import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js';
 import { pvRoutes } from './pv-routes.js';
+import { PV_ANKER_JOBS, pvAnkerRoutes } from './pv-anker.js';
 
 /**
  * Vermietung: Mieteinnahmen je Monat in Kaltmiete und Nebenkosten-Abschlag aufteilen, mit den laufenden Kosten
@@ -133,7 +134,7 @@ const mod: ServerModule = {
     { type: 'VERSORGUNG', text: 'Versorgungsvertrag', permission: P.versorgungDisplay },
     { type: 'MIETZUGRIFF', text: 'Zugriff auf Haus bzw. Wohnung (Vermietung)', permission: P.stammEdit },
   ],
-  jobs: ABLESUNG_JOBS,
+  jobs: [...ABLESUNG_JOBS, ...PV_ANKER_JOBS],
   pushArten: ABLESUNG_PUSH,
 
   // Arbeitsvorrat: offene Mieten, fällige Abrechnung, fehlende Ablesung zum Jahreswechsel
@@ -202,6 +203,7 @@ const mod: ServerModule = {
     app.addHook('preHandler', zugriffPruefen(hausVon));
     versorgungRoutes(app);
     pvRoutes(app);
+    pvAnkerRoutes(app);
     // ------------------------------------------------------------------ Haus und Mieter
     // Häuser (20.12.2026): vermietet oder selbst bewohnt (nur Dokumentation von Verträgen und Verbräuchen)
     const hausBody = z.object({

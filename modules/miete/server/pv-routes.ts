@@ -41,8 +41,8 @@ async function stromPreise(o: number): Promise<StromPreis[]> {
 const SPALTEN = PV_FELDER.map((f) => `${f}::float8 as ${f}`).join(', ');
 
 export async function pvTage(o: number) {
-  return sql.unsafe(`select datum::text, ${SPALTEN}, geraet from miete.pv_tage where objekt_id = $1 order by datum`, [o]) as unknown as
-    ({ datum: string; geraet: string | null } & Record<(typeof PV_FELDER)[number], number | null>)[];
+  return sql.unsafe(`select datum::text, ${SPALTEN}, geraet, quelle from miete.pv_tage where objekt_id = $1 order by datum`, [o]) as unknown as
+    ({ datum: string; geraet: string | null; quelle: 'csv' | 'anker' } & Record<(typeof PV_FELDER)[number], number | null>)[];
 }
 
 export function pvRoutes(app: App) {
@@ -74,7 +74,8 @@ export function pvRoutes(app: App) {
     const o = await hausId(req);
     const r = pvZusammenfuehren(texte(dateien));
     if (!r.tage.length) throw new BusinessError(r.fehler.join(' ') || 'Keine Tageswerte gefunden.');
-    const bestand = new Map((await pvTage(o)).map((t) => [t.datum, t]));
+    // aus der Anker-Cloud abgerufene Tage ersetzt der Export – sie zählen hier als neu
+    const bestand = new Map((await pvTage(o)).filter((t) => t.quelle === 'csv').map((t) => [t.datum, t]));
     const schonDa = r.tage.filter((t) => bestand.has(t.datum));
     const abweichendBestand = schonDa.filter((t) => PV_FELDER.some((f) => Math.abs((bestand.get(t.datum)![f] ?? 0) - (t[f] ?? 0)) > 0.0005)).map((t) => t.datum);
     return {
@@ -85,7 +86,7 @@ export function pvRoutes(app: App) {
     };
   });
 
-  /** Übernahme ins gewählte Haus – vorhandene Tage bleiben unverändert (nichts wird überschrieben) */
+  /** Übernahme ins gewählte Haus – importierte Tage bleiben unverändert; aus der Anker-Cloud abgerufene Tage ersetzt der Export (maßgeblich) */
   app.post('/pv/import', { preHandler: requireAuth(R.edit) }, async (req) => {
     const { dateien } = dateienBody.parse(req.body);
     const o = await hausId(req);
@@ -95,7 +96,8 @@ export function pvRoutes(app: App) {
       let neu = 0;
       for (let i = 0; i < r.tage.length; i += 500) {
         const teil = r.tage.slice(i, i + 500).map((t) => ({ objekt_id: o, geraet: r.geraet, datum: t.datum, ...Object.fromEntries(PV_FELDER.map((f) => [f, t[f] ?? (/^pv\d$/.test(f) ? null : 0)])) })) as Record<string, string | number | null>[];
-        const x = await tx`insert into miete.pv_tage ${tx(teil, 'objekt_id', 'datum', 'geraet', ...PV_FELDER)} on conflict (objekt_id, datum) do nothing`;
+        const x = await tx`insert into miete.pv_tage ${tx(teil, 'objekt_id', 'datum', 'geraet', ...PV_FELDER)} on conflict (objekt_id, datum) do update set
+          ${tx.unsafe(PV_FELDER.map((f) => `${f} = excluded.${f}`).join(', '))}, geraet = excluded.geraet, quelle = 'csv', erfasst_am = now() where miete.pv_tage.quelle = 'anker'`;
         neu += x.count;
       }
       return { neu, vorhanden: r.tage.length - neu, von: r.tage[0].datum, bis: r.tage[r.tage.length - 1].datum };

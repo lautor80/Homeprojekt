@@ -16,6 +16,7 @@ import { toast } from '@core/toast';
 import { dat, eur, M, monatText, Tabelle, type Spalte } from './util';
 import { HausAuswahl, hausText, mitHaus, useHaus } from './haus';
 import { TrendDiagramm, type Trend } from './TrendDiagramm';
+import { PvAnkerDialog, type AnkerZugang } from './PvAnker';
 import { anteil, jahresSummen, monatsReihe, monatsSummen, spitze, vorjahrVergleich, type PvSumme, type PvTagW } from './pvAuswertung';
 
 /**
@@ -41,6 +42,9 @@ function BalkonkraftwerkInhalt() {
   const [jahrWahl, setJahr] = useState<number | null>(null);
   const [reiter, setReiter] = useState('jahre');
   const [importOffen, setImportOffen] = useState(false);
+  const [ankerOffen, setAnkerOffen] = useState(false);
+  // Zugang zur Anker-Cloud (nur mit Pflegerecht): für den Knopf und den Hinweis auf einen fehlgeschlagenen Abruf
+  const anker = useLoad(() => (can(EDIT) ? api.get<{ zugang: AnkerZugang | null }>(`${P}/anker`) : Promise.resolve({ zugang: null })), []);
   const tage = useMemo(() => d.data?.tage ?? [], [d.data]);
   const jahre = useMemo(() => jahresSummen(tage), [tage]);
   const monate = useMemo(() => monatsSummen(tage), [tage]);
@@ -54,7 +58,10 @@ function BalkonkraftwerkInhalt() {
   const ctAktuell = tage.at(-1)?.ct ?? null;
   const trend = daten?.trends.find((t) => t.jahr === jahr) ?? null;
 
-  const importKnopf = can(EDIT) ? <Button icon="upload" onClick={() => setImportOffen(true)}>Anker-Export importieren</Button> : null;
+  const importKnopf = can(EDIT) ? <>
+    <Button icon="upload" onClick={() => setImportOffen(true)}>Anker-Export importieren</Button>
+    <Button icon="cloud" onClick={() => setAnkerOffen(true)}>{anker.data?.zugang ? 'Anker-Abruf' : 'Anker-Abruf einrichten'}</Button>
+  </> : null;
   const untertitel = daten && tage.length
     ? `${daten.geraet ?? 'Balkonkraftwerk'} · Daten ${dat(tage[0].datum)} – ${dat(tage[tage.length - 1].datum)}`
     : 'Leistung der Anlage über die Jahre';
@@ -79,6 +86,9 @@ function BalkonkraftwerkInhalt() {
         <HeaderKpi label="CO₂ vermieden (gesamt)" value={kg(co2)} />
       </Filters> : undefined}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
+      {anker.data?.zugang?.letzter_fehler && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+        Der letzte Abruf aus der Anker-Cloud ist fehlgeschlagen: {anker.data.zugang.letzter_fehler} – unter „Anker-Abruf“ prüfen oder den CSV-Export importieren.
+      </MessageStrip>}
       {daten && !tage.length && <Empty>
         Noch keine Daten für dieses Haus. In der Anker-App unter Energie → Exportieren die „Energiedetails“ als CSV erzeugen und hier
         importieren – mehrere Dateien und Überschneidungen sind kein Problem.{importKnopf && <div style={{ marginTop: '0.75rem' }}>{importKnopf}</div>}
@@ -108,6 +118,7 @@ function BalkonkraftwerkInhalt() {
           </Tab>
         </TabContainer>
       </>}
+      {ankerOffen && <PvAnkerDialog zugang={anker.data?.zugang ?? null} onClose={(neu) => { setAnkerOffen(false); if (neu) { anker.reload(); d.reload(); } }} />}
       {importOffen && <PvImportDialog onClose={(neu) => { setImportOffen(false); if (neu) d.reload(); }} />}
     </AppPage>
   );
@@ -222,7 +233,7 @@ function PvImportDialog({ onClose }: { onClose: (neu: boolean) => void }) {
         <Button design="Emphasized" disabled={!v || busy || !v.neu} onClick={uebernehmen}>Übernehmen{v ? ` (${v.neu} Tage)` : ''}</Button>
         <Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {haus && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-        Ziel: Haus <b>{hausText(haus)}</b> – anderes Haus oben in der App wählen. Ein Wert je Tag; vorhandene Tage werden nicht überschrieben.
+        Ziel: Haus <b>{hausText(haus)}</b> – anderes Haus oben in der App wählen. Ein Wert je Tag; importierte Tage werden nicht überschrieben, aus der Anker-Cloud abgerufene Tage ersetzt der Export.
       </MessageStrip>}
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <AblageFlaeche ziel={{ titel: 'Anker-Export', annehmen }} accept=".csv,.zip" groesse="Dot" deaktiviert={busy}
