@@ -68,6 +68,16 @@ Code `modules/tco/server/platz/vorkasse-mail.ts`; Weg je Einstellung **Platzbuch
 „Jetzt bezahlen“ über den ganzen Betrag, ohne Klärungsfall). Das PDF zeigt dann *Bezahlt am*, Zahlungsweg und Referenz statt Zahlungsziel/GiroCode bzw.
 Lastschrift-Ankündigung – auch beim späteren Drucken in der Hallenabrechnung.
 
+## Anzeige in der Hallenabrechnung (20.12.2026)
+
+Torsten: In der Hallenabrechnung war nicht zu sehen, dass eine Stunde per Vorkasse/SumUp hereinkommt, und es gab keinen Weg, die Rechnungen später gezielt zu finden.
+
+- **Offene Buchungen** (`offeneBuchungen` in `halle/daten.ts`): je Buchung `vorkasse` (OFFEN oder BESTAETIGT, Frist, Anbieter der zuletzt begonnenen Zahlung, Bemerkung). Tag *Vorkasse offen* / *Vorkasse bestätigt*; bei offener Vorkasse statt der Auswahl „kommt per Vorkasse … Frist …“ und die Aktion *Zahlungseingang bestätigen* (`tco.onlinezahlung:admin`, gleicher Endpunkt wie in den Einstellungen).
+- **Schutz:** `zuordnen` (ohne `vorkasse`-Option) überspringt Buchungen mit offener Vorkasse (`vorkasseOffen` in der Meldung); *Vergangene zu …* und *Automatisch zuordnen* schlagen sie nicht vor. Sonst würde die Stunde doppelt abgerechnet und die spätere Zahlung zum Klärungsfall.
+- **Rechnungen** (`rechnungenLesen`): `online` = wie online bezahlt (VORKASSE, MAHNUNG = bei einer Vorkasse wegen Mahnung mitbezahlt, JETZT = „Jetzt bezahlen“), Anbieter, Tag, Referenz, Klärungsfall. Tag *Vorkasse · SumUp* in der Statusspalte und im Positionskopf, Kartensymbol in der Personenliste.
+- **Personenliste:** `vorkasseOffen` je Person (blaue Zeile „n× Vorkasse offen – Zahlung läuft“).
+- **Filter „Zahlweg“** (`?zahlweg=VORKASSE|ONLINE`, in Ansichten speicherbar): VORKASSE = Rechnungen aus Vorkasse/Mahn-Vorkasse und Buchungen mit Vorkasse; ONLINE = alle online bezahlten Rechnungen. Der Statusfilter gilt weiter; beim Wechsel auf einen Zahlweg nimmt die Oberfläche *4 – Bezahlt* dazu.
+
 ## Schnittstellen
 
 - `POST /platz/pruefen` liefert zusätzlich `vorkasse: { minuten } | null`; `POST /platz/buchungen` liefert `vorkasse` (Stand, Betrag, Frist).
