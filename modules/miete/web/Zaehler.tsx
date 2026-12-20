@@ -13,6 +13,7 @@ import { AuswahlFeld, dat, DatumFeld, heute, M, Tabelle, zahl, ZahlFeld, type Ab
 import { HausAuswahl, mitHaus, useEigen } from './haus';
 import { ZaehlerImportDialog } from './ZaehlerImport';
 import { DIALOG_BREITE } from '@core/geraet';
+import { AusgeblendeteSchalter, ZaehlerAktionen, ZaehlerLoeschen } from './ZaehlerAktionen';
 import { useNavigate } from 'react-router-dom';
 
 /** laufender Versorgungsvertrag je Zähler (Kurzform aus /versorgung) */
@@ -58,15 +59,20 @@ function ZaehlerInhalt() {
   const [dialog, setDialog] = useState<Partial<Zaehler> | null>(null);
   const [ablesen, setAblesen] = useState<Zaehler | null>(null);
   const [importieren, setImportieren] = useState(false);
+  const [mitAusgeblendeten, setMitAusgeblendeten] = useState(false);
   const alle = zs.data ?? [];
   const haupt = alle.filter((z) => !z.haupt_id);
+  const nAus = alle.filter((z) => !z.aktiv).length;
+  const vertraegeVon = (id: number) => (versorgung.data?.vertraege ?? []).filter((v) => v.zaehler_id === id).length;
   const einheit = (id: number | null) => einheiten.data?.find((e) => e.id === id)?.kuerzel ?? '';
 
   /** Zähler mit allen dahinter liegenden Zählern, eingerückt nach Tiefe */
   const baum = (z: Zaehler, tiefe: number, gesehen = new Set<number>()): ReactNode[] => {
     if (gesehen.has(z.id)) return [];
     gesehen.add(z.id);
-    return [karte(z, tiefe), ...alle.filter((u) => u.haupt_id === z.id).flatMap((u) => baum(u, tiefe + 1, gesehen))];
+    // ausgeblendet: Karte entfällt, die Zähler dahinter rücken eine Ebene auf
+    const zeigen = z.aktiv || mitAusgeblendeten;
+    return [zeigen && karte(z, tiefe), ...alle.filter((u) => u.haupt_id === z.id).flatMap((u) => baum(u, zeigen ? tiefe + 1 : tiefe, gesehen))];
   };
 
   async function entfernen(a: Ablesung) {
@@ -78,10 +84,12 @@ function ZaehlerInhalt() {
     return (
       <Section key={z.id} title={`${tiefe ? `${'\u00a0\u00a0'.repeat(tiefe - 1)}↳ ` : ''}${z.bezeichnung}`} count={z.ablesungen.length}
         status={<>{z.einheit_id ? <ObjectStatus state="Information">{einheit(z.einheit_id)}</ObjectStatus> : z.haupt_id ? <ObjectStatus state="Indication05">Gemeinschaft</ObjectStatus> : <ObjectStatus>Hauptzähler</ObjectStatus>}
-          {!z.aktiv && <ObjectStatus state="Critical">inaktiv</ObjectStatus>}</>}
+          {!z.aktiv && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}</>}
         actions={can(EDIT) && <>
           <Button icon="add" onClick={() => setAblesen(z)}>Ablesung</Button>
           <Button design="Transparent" icon="edit" tooltip="Zähler ändern" onClick={() => setDialog(z)} />
+          <ZaehlerAktionen nurSymbol z={z} ablesungen={z.ablesungen.length} vertraege={vertraegeVon(z.id)}
+            unter={alle.filter((u) => u.haupt_id === z.id).map((u) => u.bezeichnung)} onGeaendert={() => { zs.reload(); versorgung.reload(); }} />
         </>} flush>
         <div className="portal-muted" style={{ padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}>
           {[z.nummer && `Nr. ${z.nummer}`, ARTEN.find((a) => a.key === z.art)?.text, letzte && `zuletzt ${stand(letzte.stand)} ${z.masseinheit} am ${dat(letzte.datum)}`].filter(Boolean).join(' · ')}
@@ -98,21 +106,14 @@ function ZaehlerInhalt() {
             </div>
           );
         })()}
-        <Tabelle<Ablesung & { verbrauch: number | null }> schluessel={(a) => a.id} leer="Noch keine Ablesung"
-          zeilen={[...z.ablesungen].reverse().map((a, i, l) => ({ ...a, verbrauch: l[i + 1] ? a.stand - l[i + 1].stand : null }))} spalten={[
-            { titel: 'Datum', wert: (a) => dat(a.datum) },
-            { titel: `Stand (${z.masseinheit})`, rechts: true, wert: (a) => stand(a.stand) },
-            { titel: 'Verbrauch seit Vorablesung', rechts: true, wert: (a) => (a.verbrauch === null ? '' : stand(a.verbrauch)) },
-            { titel: 'Notiz', wert: (a) => a.notiz ?? '' },
-            ...(can(EDIT) ? [{ titel: '', wert: (a: Ablesung) => <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => entfernen(a)} /> }] : []),
-          ]} />
+        <AblesungenJeJahr z={z} onLoeschen={can(EDIT) ? entfernen : null} />
       </Section>
     );
   };
 
   return (
     <AppPage title="Zähler" subtitle={`${alle.length} Zähler`}
-      actions={<><HausAuswahl />{can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}
+      actions={<><HausAuswahl /><AusgeblendeteSchalter anzahl={nAus} an={mitAusgeblendeten} onChange={setMitAusgeblendeten} />{can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}
         {can(EDIT) && <Button icon="upload" onClick={() => setImportieren(true)}>Zählerstände importieren</Button>}</>}>
       {zs.error && <MessageStrip design="Negative" hideCloseButton>{zs.error}</MessageStrip>}
       {!eigen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
@@ -120,14 +121,17 @@ function ZaehlerInhalt() {
       </MessageStrip>}
       {!alle.length && <Empty>Noch keine Zähler. Beispiel: Hauptzähler „Heizstrom“ (Wärmepumpe) und je Wohnung ein Unterzähler.</Empty>}
       {haupt.flatMap((h) => baum(h, 0))}
-      {dialog && <ZaehlerDialog z={dialog} alle={alle} einheiten={einheiten.data ?? []} onClose={(neu) => { setDialog(null); if (neu) zs.reload(); }} />}
+      {dialog && <ZaehlerDialog z={dialog} alle={alle} einheiten={einheiten.data ?? []}
+        vertraege={dialog.id ? vertraegeVon(dialog.id) : 0} onClose={(neu) => { setDialog(null); if (neu) zs.reload(); }} />}
       {importieren && <ZaehlerImportDialog onClose={(neu) => { setImportieren(false); if (neu) { zs.reload(); versorgung.reload(); } }} />}
       {ablesen && <AblesungDialog z={ablesen} onClose={(neu) => { setAblesen(null); if (neu) zs.reload(); }} />}
     </AppPage>
   );
 }
 
-function ZaehlerDialog({ z, alle, einheiten, onClose }: { z: Partial<Zaehler>; alle: Zaehler[]; einheiten: Einheit[]; onClose: (neu: boolean) => void }) {
+function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<Zaehler>; alle: Zaehler[]; einheiten: Einheit[]; vertraege: number; onClose: (neu: boolean) => void }) {
+  const [loeschen, setLoeschen] = useState(false);
+  const unter = z.id ? alle.filter((x) => x.haupt_id === z.id) : [];
   const [f, setF] = useState({ bezeichnung: z.bezeichnung ?? '', nummer: z.nummer ?? '', art: z.art ?? 'strom', masseinheit: z.masseinheit ?? 'kWh',
     einheit_id: z.einheit_id ?? null as number | null, haupt_id: z.haupt_id ?? null as number | null, aktiv: z.aktiv ?? true });
   const [fehler, setFehler] = useState<string | null>(null);
@@ -139,7 +143,9 @@ function ZaehlerDialog({ z, alle, einheiten, onClose }: { z: Partial<Zaehler>; a
   }
   return (
     <Dialog open headerText={z.id ? 'Zähler ändern' : 'Zähler anlegen'} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
-      footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.bezeichnung.trim()} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
+      footer={<FussLeiste startContent={z.id ? <Button design="Transparent" icon="delete" disabled={unter.length > 0}
+        tooltip={unter.length ? `Zuerst die Zähler dahinter löschen oder umhängen: ${unter.map((u) => u.bezeichnung).join(', ')}` : undefined} onClick={() => setLoeschen(true)}>Löschen</Button> : undefined}
+        endContent={<><Button design="Emphasized" disabled={!f.bezeichnung.trim()} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
         <TextField label="Bezeichnung" required value={f.bezeichnung} onChange={(v) => setF({ ...f, bezeichnung: v })} placeholder="z. B. Heizstrom Wärmepumpe" />
@@ -150,13 +156,15 @@ function ZaehlerDialog({ z, alle, einheiten, onClose }: { z: Partial<Zaehler>; a
           optionen={einheiten.map((e) => ({ key: e.id, text: `${e.kuerzel} – ${e.bezeichnung}` }))} />
         <AuswahlFeld label="Liegt hinter Zähler" value={f.haupt_id} leer="(keinem – Hauptzähler)" onChange={(v) => setF({ ...f, haupt_id: v })}
           optionen={alle.filter((x) => !z.id || !zaehlerKreis(alle, z.id, x.id)).map((x) => ({ key: x.id, text: x.haupt_id ? `↳ ${x.bezeichnung}` : x.bezeichnung }))} />
-        <CheckField label="Aktiv" checked={f.aktiv} onChange={(v) => setF({ ...f, aktiv: v })} />
+        <CheckField label="Eingeblendet" checked={f.aktiv} onChange={(v) => setF({ ...f, aktiv: v })} />
       </FormGrid>
       {f.haupt_id && !f.einheit_id && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
         Gemeinschaftszähler: Sein Verbrauch wird vom Zähler, hinter dem er liegt, abgezogen und als gemeinsamer Verbrauch geteilt –
         nach Fläche, Personen oder zu gleichen Teilen, wie bei der Kostenart eingestellt.
       </MessageStrip>}
       {z.id && <div style={{ marginTop: '0.75rem' }}><ChangeHistoryButton objectType="ZAEHLER" objectKey={String(z.id)} /></div>}
+      {z.id && <ZaehlerLoeschen z={{ id: z.id, bezeichnung: z.bezeichnung ?? '' }} ablesungen={z.ablesungen?.length ?? 0} vertraege={vertraege} open={loeschen}
+        onGeloescht={() => onClose(true)} onCancel={() => setLoeschen(false)} onFehler={setFehler} />}
     </Dialog>
   );
 }
@@ -181,5 +189,37 @@ function AblesungDialog({ z, onClose }: { z: Zaehler; onClose: (neu: boolean) =>
       {letzte && <p className="portal-muted">Letzte Ablesung: {stand(letzte.stand)} {z.masseinheit} am {dat(letzte.datum)}</p>}
       {kleiner && <MessageStrip design="Critical" hideCloseButton>Der Stand ist kleiner als bei der letzten Ablesung – Zählerwechsel? Dann einen neuen Zähler anlegen.</MessageStrip>}
     </Dialog>
+  );
+}
+
+/**
+ * Ablesungen eines Zählers je Jahr getrennt und zusammenklappbar (20.12.2026), neuestes Jahr oben und offen.
+ * Der Verbrauch je Zeile zählt seit der Vorablesung – auch über den Jahreswechsel; die Jahressumme ist die Summe dieser Zeilen.
+ */
+function AblesungenJeJahr({ z, onLoeschen }: { z: Zaehler; onLoeschen: ((a: Ablesung) => void) | null }) {
+  const zeilen = [...z.ablesungen].reverse().map((a, i, l) => ({ ...a, verbrauch: l[i + 1] ? a.stand - l[i + 1].stand : null }));
+  if (!zeilen.length) return <Empty>Noch keine Ablesung</Empty>;
+  const jahre = [...new Set(zeilen.map((a) => a.datum.slice(0, 4)))];
+  return (
+    <div style={{ padding: '0 0.75rem 0.5rem' }}>
+      {jahre.map((j, i) => {
+        const imJahr = zeilen.filter((a) => a.datum.startsWith(j));
+        const summe = imJahr.reduce((s, a) => s + (a.verbrauch ?? 0), 0);
+        // Zeitraum ab der Vorablesung (meist im Vorjahr), damit Verbrauch und Zeitraum zusammenpassen
+        const vor = zeilen[zeilen.indexOf(imJahr[imJahr.length - 1]) + 1] ?? imJahr[imJahr.length - 1];
+        return (
+          <Section key={j} plain einklappbar anfangsOffen={i === 0} title={j} count={imJahr.length}
+            status={<span className="portal-muted" style={{ fontSize: '0.85rem' }}>Verbrauch {stand(summe)} {z.masseinheit} · {dat(vor.datum)} – {dat(imJahr[0].datum)}</span>}>
+            <Tabelle<Ablesung & { verbrauch: number | null }> schluessel={(a) => a.id} zeilen={imJahr} spalten={[
+              { titel: 'Datum', wert: (a) => dat(a.datum) },
+              { titel: `Stand (${z.masseinheit})`, rechts: true, wert: (a) => stand(a.stand) },
+              { titel: 'Verbrauch seit Vorablesung', rechts: true, wert: (a) => (a.verbrauch === null ? '' : stand(a.verbrauch)) },
+              { titel: 'Notiz', wert: (a) => a.notiz ?? '' },
+              ...(onLoeschen ? [{ titel: '', wert: (a: Ablesung) => <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => onLoeschen(a)} /> }] : []),
+            ]} />
+          </Section>
+        );
+      })}
+    </div>
   );
 }

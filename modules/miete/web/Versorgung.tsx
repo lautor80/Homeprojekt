@@ -18,6 +18,7 @@ import { toast } from '@core/toast';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, Tabelle, zahl, ZahlFeld, type Kostenart, type Zaehler } from './util';
 import { HausAuswahl, mitHaus } from './haus';
+import { AusgeblendeteSchalter, ZaehlerAktionen } from './ZaehlerAktionen';
 
 /**
  * Versorgungsverträge (19.12.2026): je Zähler ein Liefervertrag (Strom, Wärmepumpe) mit Preisen ab Stichtag, Fristen und
@@ -95,7 +96,9 @@ function VersorgungInhalt() {
   const [detail, setDetail] = useState<number | null>(null);
   const [detailErkannt, setDetailErkannt] = useState<Auslesen | null>(null);
   const [mitVorkasse, setMitVorkasse] = useState(false);
+  const [mitAusgeblendeten, setMitAusgeblendeten] = useState(false);
   const daten = d.data;
+  const nAus = daten?.zaehler.filter((z) => !z.aktiv).length ?? 0;
   const vertraege = daten?.vertraege ?? [];
   const neuStart = (zaehler_id: number | null): Partial<Vertrag> => ({ zaehler_id: zaehler_id ?? undefined, status: 'aktiv', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 });
 
@@ -129,6 +132,7 @@ function VersorgungInhalt() {
       actions={<>
         <HausAuswahl />
         <JahrAuswahl jahr={jahr} onChange={setJahr} />
+        <AusgeblendeteSchalter anzahl={nAus} an={mitAusgeblendeten} onChange={setMitAusgeblendeten} />
         {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ v: neuStart(null) })}>Vertrag anlegen</Button>}
       </>}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
@@ -139,11 +143,14 @@ function VersorgungInhalt() {
         Sie gehen nach Paperless (Vermietung), erkannte Angaben werden vorbelegt – passend zum laufenden Vertrag landen sie dort, sonst als neuer Vertrag.
       </MessageStrip>
       {daten && !daten.zaehler.length && <Empty>Noch keine Zähler – zuerst unter „Zähler“ anlegen.</Empty>}
-      {daten?.zaehler.map((z) => (
+      {daten?.zaehler.filter((z) => z.aktiv || mitAusgeblendeten).map((z) => (
         <ZaehlerKarte key={z.id} z={z} jahr={jahr} heuteTag={daten.heute} vertraege={vertraege.filter((v) => v.zaehler_id === z.id)} mitVorkasse={mitVorkasse} setMitVorkasse={setMitVorkasse}
           onVertrag={(id) => { setDetailErkannt(null); setDetail(id); }} onNeu={can(EDIT) ? () => setDialog({ v: neuStart(z.id) }) : null}
           onDateien={can(EDIT) ? (files) => dokumenteAblegen(files, z.id) : null}
-          onAngebot={can(EDIT) ? () => setDialog({ v: { zaehler_id: z.id, status: 'angebot', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 } }) : null} />
+          onAngebot={can(EDIT) ? () => setDialog({ v: { zaehler_id: z.id, status: 'angebot', beginn: heute(), frist_wert: 1, frist_einheit: 'monate', mindestlaufzeit_monate: 12 } }) : null}
+          aktionen={can('miete.zaehler:edit') ? <ZaehlerAktionen z={z} ablesungen={zs.data?.find((x) => x.id === z.id)?.ablesungen.length ?? 0}
+            vertraege={vertraege.filter((v) => v.zaehler_id === z.id).length} unter={(zs.data ?? []).filter((u) => u.haupt_id === z.id).map((u) => u.bezeichnung)}
+            onGeaendert={() => { d.reload(); zs.reload(); }} /> : null} />
       ))}
       {dialog && <VertragDialog start={dialog.v} dateienStart={dialog.dateien} erkanntStart={dialog.erkannt ?? null} alle={vertraege} zaehler={zs.data ?? []} kostenarten={ka.data ?? []}
         onClose={(neu) => { setDialog(null); if (neu) { d.reload(); if (typeof neu === 'number') { setDetailErkannt(null); setDetail(neu); } } }} />}
@@ -158,9 +165,11 @@ function ZaehlerKarte({ onDateien, ...p }: Parameters<typeof ZaehlerInhalt>[0] &
   return <AblageZiel titel={`Zähler „${p.z.bezeichnung}“`} annehmen={onDateien}><ZaehlerInhalt {...p} /></AblageZiel>;
 }
 
-function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkasse, onVertrag, onNeu, onAngebot }: {
+function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkasse, onVertrag, onNeu, onAngebot, aktionen }: {
   z: ZaehlerAuswertung; jahr: number; heuteTag: string; vertraege: Vertrag[]; mitVorkasse: boolean; setMitVorkasse: (b: boolean) => void;
   onVertrag: (id: number) => void; onNeu: (() => void) | null; onAngebot: (() => void) | null;
+  /** Ausblenden/Löschen des Zählers, rechts neben „Angebot“ */
+  aktionen?: ReactNode;
 }) {
   const aktuell = vertraege.find((v) => v.id === z.aktuell_id) ?? null;
   const liefernd = vertraege.filter((v) => v.status !== 'angebot');
@@ -172,8 +181,9 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
   return (
     <Section title={z.bezeichnung} count={liefernd.length}
       status={<>{aktuell ? <ObjectStatus state={STATUS_STATE[aktuell.status]}>{name(aktuell)}</ObjectStatus> : <ObjectStatus state="Critical">kein Vertrag</ObjectStatus>}
-        {ampel && <ObjectStatus state={ampel.state} showDefaultIcon>{ampel.text}</ObjectStatus>}</>}
-      actions={<>{onNeu && <Button icon="add" onClick={onNeu}>Vertrag</Button>}{onAngebot && <Button design="Transparent" icon="compare" onClick={onAngebot}>Angebot</Button>}</>}>
+        {ampel && <ObjectStatus state={ampel.state} showDefaultIcon>{ampel.text}</ObjectStatus>}
+        {!z.aktiv && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}</>}
+      actions={<>{onNeu && <Button icon="add" onClick={onNeu}>Vertrag</Button>}{onAngebot && <Button design="Transparent" icon="compare" onClick={onAngebot}>Angebot</Button>}{aktionen}</>}>
       <div className="portal-muted" style={{ fontSize: '0.85rem', marginBottom: '0.5rem' }}>
         {[z.nummer && `Zähler ${z.nummer}`, z.letzteAblesung && `zuletzt abgelesen am ${dat(z.letzteAblesung.datum)}`].filter(Boolean).join(' · ')}
       </div>
@@ -299,6 +309,21 @@ function VerbrauchMonate({ z, jahr }: { z: ZaehlerAuswertung; jahr: number }) {
   );
 }
 
+/**
+ * Vertrag löschen – aus dem Detail und aus „Ändern“: Preise und Verknüpfungen gehen mit, die Dokumente bleiben in Paperless.
+ * Belege derselben Kostenart zählen im Zeitraum wieder (die Vertragskosten ersetzten sie); festgeschriebene Abrechnungen bleiben.
+ */
+function VertragLoeschen({ id, open, onGeloescht, onCancel, onFehler }: { id: number; open: boolean; onGeloescht: () => void; onCancel: () => void; onFehler: (f: string) => void }) {
+  async function entfernen(reason: string) {
+    try { await api.del(`${V}/${id}`, { reason }); toast('Vertrag gelöscht'); onGeloescht(); } catch (e) { onCancel(); onFehler((e as Error).message); }
+  }
+  return (
+    <ConfirmDialog open={open} danger askReason title="Versorgungsvertrag löschen" confirmText="Löschen"
+      text="Der Vertrag, seine Preise und die Verknüpfungen werden gelöscht (die Dokumente bleiben in Paperless). Belege derselben Kostenart zählen in diesem Zeitraum wieder in Übersicht und Nebenkosten; festgeschriebene Abrechnungen bleiben unverändert. Ein beendeter Vertrag sollte stattdessen ein Ende bekommen."
+      onConfirm={entfernen} onCancel={onCancel} />
+  );
+}
+
 // ------------------------------------------------------------------ Detail: Preise, Kosten, Hochrechnung, Anlagen
 function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntStart }: {
   v: Vertrag; jahr: number; edit: boolean; onGeaendert: () => void; onAendern: (v: Partial<Vertrag>, erkannt: Auslesen | null) => void; onClose: () => void;
@@ -319,10 +344,6 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
   }
   async function preisWeg(id: number) {
     try { await api.del(`${V}/preise/${id}`); onGeaendert(); } catch (e) { setFehler((e as Error).message); }
-  }
-  async function entfernen(reason: string) {
-    setLoeschen(false);
-    try { await api.del(`${V}/${v.id}`, { reason }); toast('Vertrag gelöscht'); onGeaendert(); onClose(); } catch (e) { setFehler((e as Error).message); }
   }
   const anlagen: RahmenAnlage[] = v.anlagen.map((a) => ({
     key: a.id, name: a.dateiname, href: a.url ?? `${V}/anlagen/${a.id}`, link: !!a.url, groesse: a.groesse,
@@ -404,9 +425,7 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
         } : null}
         verknuepfen={edit ? async (url, bezeichnung) => { const r = await api.post<{ text: string }>(`${V}/${v.id}/links`, { url, bezeichnung }); onGeaendert(); return r.text; } : null} />
       <div style={{ marginTop: '0.75rem' }}><ChangeHistoryButton objectType="VERSORGUNG" objectKey={String(v.id)} /></div>
-      <ConfirmDialog open={loeschen} danger askReason title="Versorgungsvertrag löschen" confirmText="Löschen"
-        text="Der Vertrag, seine Preise und die Verknüpfungen werden gelöscht (die Dokumente bleiben in Paperless). Ein beendeter Vertrag sollte stattdessen ein Ende bekommen."
-        onConfirm={entfernen} onCancel={() => setLoeschen(false)} />
+      <VertragLoeschen id={v.id} open={loeschen} onFehler={setFehler} onCancel={() => setLoeschen(false)} onGeloescht={() => { setLoeschen(false); onGeaendert(); onClose(); }} />
     </Dialog>
   );
 }
@@ -473,6 +492,7 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
   const [erkannt, setErkannt] = useState<Auslesen | null>(erkanntStart);
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loeschen, setLoeschen] = useState(false);
   const laufend = alle.find((v) => v.id !== start.id && v.zaehler_id === f.zaehler_id && v.status !== 'angebot' && v.beginn < f.beginn && (!v.ende || v.ende >= f.beginn));
   const [vorgaenger, setVorgaenger] = useState(true);
   // Passwort: beim Ändern auf Abruf geladen; undefined = nicht geladen und nicht angefasst → bleibt beim Sichern unverändert
@@ -552,7 +572,9 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
   const e = erkannt?.erkannt;
   return (
     <Dialog open headerText={start.id ? `Vertrag ändern – ${name(start as Vertrag)}` : f.status === 'angebot' ? 'Angebot erfassen' : 'Versorgungsvertrag anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
-      footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy || !f.anbieter.trim() || !f.zaehler_id || !f.beginn || (!start.id && !f.arbeitspreis.trim())} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
+      footer={<FussLeiste startContent={start.id ? <Button design="Transparent" icon="delete" disabled={busy} onClick={() => setLoeschen(true)}>Löschen</Button> : undefined}
+        endContent={<><Button design="Emphasized" disabled={busy || !f.anbieter.trim() || !f.zaehler_id || !f.beginn || (!start.id && !f.arbeitspreis.trim())} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
+      {start.id && <VertragLoeschen id={start.id} open={loeschen} onFehler={setFehler} onCancel={() => setLoeschen(false)} onGeloescht={() => { setLoeschen(false); onClose(true); }} />}
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       {e && <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.5rem' }}>Aus dem Dokument übernommen: {e.belege.join(' · ')}. Bitte prüfen.</MessageStrip>}
       {e?.hinweise.map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}

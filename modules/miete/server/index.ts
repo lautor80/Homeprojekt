@@ -549,6 +549,34 @@ const mod: ServerModule = {
       await change(req, (tx) => tx`update miete.zaehler set ${tx(b)} where id = ${id}`);
       return { ok: true };
     });
+    /**
+     * Zähler löschen (20.12.2026): Ablesungen und Versorgungsverträge (mit Preisen und Verknüpfungen) gehen mit, Dokumente
+     * bleiben in Paperless. Gesperrt, solange ein Unterzähler dahinter liegt oder eine Kostenart ihn als Hauptzähler nutzt.
+     * Festgeschriebene Abrechnungen behalten ihren gespeicherten Stand. Für ausgetauschte Zähler besser „Aktiv“ ausschalten.
+     */
+    app.delete('/zaehler/:id', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
+      const { id } = idParam.parse(req.params);
+      const { reason } = grund.parse(req.body ?? {});
+      await imHaus('zaehler', id, await hausId(req));
+      const unter = await sql`select bezeichnung from miete.zaehler where haupt_id = ${id} order by bezeichnung`;
+      if (unter.length) throw new BusinessError(`Hinter dem Zähler liegen ${unter.map((u) => `„${u.bezeichnung}“`).join(', ')} – diese zuerst löschen oder einem anderen Zähler zuordnen.`);
+      const arten = await sql`select bezeichnung from miete.kostenarten where zaehler_id = ${id} order by bezeichnung`;
+      if (arten.length) throw new BusinessError(`Die Kostenart ${arten.map((k) => `„${k.bezeichnung}“`).join(', ')} verteilt nach diesem Zähler – zuerst unter Haus und Mieter → Kostenarten einen anderen Hauptzähler oder Schlüssel wählen.`);
+      return change(req, async (tx) => {
+        const vs = await tx`delete from miete.versorgung where zaehler_id = ${id} returning id`;
+        const as = await tx`delete from miete.ablesungen where zaehler_id = ${id} returning id`;
+        await tx`delete from miete.zaehler where id = ${id}`;
+        return { ablesungen: as.length, vertraege: vs.length };
+      }, { action: 'LOESCHEN', reason });
+    });
+    /** Zähler aus- oder einblenden (aktiv): Ausgeblendete Zähler erscheinen nur auf Wunsch, Ablesungen und Verträge bleiben. */
+    app.post('/zaehler/:id/aktiv', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
+      const { id } = idParam.parse(req.params);
+      const { aktiv } = z.object({ aktiv: z.boolean() }).parse(req.body);
+      await imHaus('zaehler', id, await hausId(req));
+      await change(req, (tx) => tx`update miete.zaehler set aktiv = ${aktiv} where id = ${id}`);
+      return { ok: true };
+    });
     app.post('/zaehler/:id/ablesungen', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = z.object({ datum, stand: z.coerce.number().finite(), notiz: opt(500) }).parse(req.body);
