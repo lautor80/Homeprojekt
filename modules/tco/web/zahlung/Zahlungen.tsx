@@ -24,7 +24,7 @@ import { OZ } from './JetztBezahlen';
  * Varianten über die Tabelle (ResponsiveTable), CSV für Excel. Recht: Online-Zahlungen ansehen.
  * Aufruf mit ?von&bis&quelle&abgleich (z. B. aus der Zahlungsauswertung) setzt Zeitraum und Filter vor.
  */
-type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE';
+type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE' | 'TERMINAL';
 interface Zeile {
   id: string; quelle: 'SUMUP' | 'PAYPAL' | 'THEKE'; quelle_text: string; zeitpunkt: string | null; tag: string | null;
   art_text: string; weg_text: string; karte: string | null; benutzer: string | null; betrag: number; status: string; status_text: string;
@@ -41,7 +41,7 @@ interface Auswahl extends Record<string, unknown> { quelle: string; abgleich: st
 const LEER: Auswahl = { quelle: '', abgleich: '', nurErfolgreich: true };
 
 const ABGLEICH_STATE: Record<Abgleich, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
-  ZUGEORDNET: 'Positive', BESTAETIGT: 'Positive', NUR_SUMUP: 'Critical', NUR_PORTAL: 'Negative', UNGEPRUEFT: 'Information', OHNE: 'None',
+  ZUGEORDNET: 'Positive', BESTAETIGT: 'Positive', NUR_SUMUP: 'Critical', NUR_PORTAL: 'Negative', UNGEPRUEFT: 'Information', OHNE: 'None', TERMINAL: 'Positive',
 };
 const STATUS_STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information'> = { SUCCESSFUL: 'Positive', FAILED: 'Negative', CANCELLED: 'None', PENDING: 'Information' };
 const isoTag = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });

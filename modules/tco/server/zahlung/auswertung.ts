@@ -2,7 +2,7 @@ import type { Db } from '../verein.js';
 import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { heute as heuteBerlin } from '../format.js';
 import { VERBINDUNG } from './anbieter.js';
-import { ZWECK_TEXT, abgleichenAb, quellenLesen, sumupAbLesen, type Quelle, type Zeile, type Zweck } from './uebersicht.js';
+import { ZWECK_TEXT, abgleichenAb, quellenLesen, sumupAbLesen, thekeAbLesen, type Quelle, type Zeile, type Zweck } from './uebersicht.js';
 
 /**
  * App „Zahlungsauswertung“ (Finanzen → Zahlungsauswertung): Infosystem über mehrere Jahre auf denselben Daten wie die App
@@ -60,7 +60,7 @@ function runden<T extends Werte>(w: T): T {
   w.netto = r2(w.netto); w.eingang = r2(w.eingang); w.erstattet = r2(w.erstattet);
   return w;
 }
-const GEPRUEFT = new Set(['ZUGEORDNET', 'BESTAETIGT', 'NUR_SUMUP', 'NUR_PORTAL']);
+const GEPRUEFT = new Set(['ZUGEORDNET', 'BESTAETIGT', 'NUR_SUMUP', 'NUR_PORTAL', 'TERMINAL']);
 const OK = new Set(['ZUGEORDNET', 'BESTAETIGT']);
 const OFFEN = new Set(['NUR_SUMUP', 'NUR_PORTAL']);
 
@@ -226,7 +226,7 @@ export async function auswertungLesen(db: Db, z: { von: number; bis: number; que
   const q = await quellenLesen(db, { von: `${z.von - 1}-01-01`, bis: `${z.bis}-12-31` });
   const ab = b.sumupAb;
   // vor der ersten SumUp-Transaktion nicht gegen SumUp abgleichen (wie in „Zahlungen“)
-  const zeilen = abgleichenAb(q.su.length ? q.su : null, q.portal, q.theke, ab);
+  const zeilen = abgleichenAb(q.su.length ? q.su : null, q.portal, q.theke, ab, await thekeAbLesen(db));
   return {
     ...auswerten(zeilen, { von: z.von, bis: z.bis, heute: b.heute, sumupAb: ab, quelle: z.quelle }),
     verfuegbar: b.jahre, eingerichtet: !!v.geheimnis?.trim(), quelle: z.quelle,

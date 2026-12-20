@@ -26,10 +26,10 @@ import { ZIEL_TEXT, type Ziel } from './regeln.js';
  */
 
 export type Quelle = 'SUMUP' | 'PAYPAL' | 'THEKE';
-export type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE';
+export type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE' | 'TERMINAL';
 export const ABGLEICH_TEXT: Record<Abgleich, string> = {
   ZUGEORDNET: 'zugeordnet', NUR_SUMUP: 'nur bei SumUp', NUR_PORTAL: 'nur im Portal', BESTAETIGT: 'vom Anbieter bestätigt',
-  UNGEPRUEFT: 'nicht geprüft', OHNE: '–',
+  UNGEPRUEFT: 'nicht geprüft', OHNE: '–', TERMINAL: 'Kartenterminal Clubheim',
 };
 const QUELLE_TEXT: Record<Quelle, string> = { SUMUP: 'SumUp', PAYPAL: 'PayPal', THEKE: 'Theke' };
 
@@ -60,7 +60,12 @@ export const tagBerlin = (ts: string | null) => (ts ? new Date(ts).toLocaleDateS
 const cent = (b: number) => Math.round(b * 100);
 const zielText = (p: PortalZahlung) => p.ergebnis ?? `${ZIEL_TEXT[p.ziel as Ziel] ?? p.ziel}${p.bezug ? ` ${p.bezug}` : ''}`;
 
-export function abgleichen(su: SumupTransaktion[] | null, portal: PortalZahlung[], theke: ThekeBeleg[]): Zeile[] {
+/**
+ * terminalBis: erster Tag mit einem Thekenbeleg „Karte“ im Portal (thekeAbLesen). Davor wurde am Clubheim nur mit dem mobilen
+ * Kartenterminal kassiert, ohne Beleg im Portal: solche Terminalzahlungen sind Theke-Erlös und nichts zu klären (20.12.2026).
+ * null: kein solcher Zeitraum – jede Terminalzahlung braucht einen Thekenbeleg.
+ */
+export function abgleichen(su: SumupTransaktion[] | null, portal: PortalZahlung[], theke: ThekeBeleg[], terminalBis: string | null = null): Zeile[] {
   const zeilen: Zeile[] = [];
   const nachCode = new Map(portal.filter((p) => p.anbieter === 'SUMUP' && p.transaktion).map((p) => [p.transaktion as string, p]));
   const benutztPortal = new Set<string>();
@@ -87,6 +92,9 @@ export function abgleichen(su: SumupTransaktion[] | null, portal: PortalZahlung[
       if (b) {
         benutztTheke.add(b.rgnr);
         Object.assign(z, { zweck: 'THEKE' as Zweck, wofuer: `Theke${b.name ? ` · ${b.name}` : ''}`, beleg: b.rgnr, abgleich: 'ZUGEORDNET' as Abgleich });
+      } else if ((t.weg === 'POS' || t.weg === '') && terminalBis && tag && tag < terminalBis) {
+        Object.assign(z, { zweck: 'THEKE' as Zweck, wofuer: 'Clubheim (Kartenterminal)', abgleich: 'TERMINAL' as Abgleich,
+          hinweis: 'Am Kartenterminal kassiert, bevor die Theke im Portal genutzt wurde – Erlös Theke, nichts zu klären' });
       } else {
         Object.assign(z, { abgleich: 'NUR_SUMUP' as Abgleich, hinweis: t.weg === 'POS' ? 'Kartenzahlung ohne Thekenbeleg gleichen Betrags an diesem Tag' : 'Zahlung ohne Beleg im Portal' });
       }
@@ -132,15 +140,21 @@ export function abgleichen(su: SumupTransaktion[] | null, portal: PortalZahlung[
  * dort „nicht geprüft“ statt „nur im Portal“. Online-Zahlungen mit gespeichertem Transaktionscode gehören immer zu SumUp.
  * `su` null: SumUp gar nicht da (nicht eingerichtet, nichts gespeichert) – alles „nicht geprüft“.
  */
-export function abgleichenAb(su: SumupTransaktion[] | null, portal: PortalZahlung[], theke: ThekeBeleg[], sumupAb: string | null): Zeile[] {
-  if (su === null || !sumupAb) return abgleichen(su === null || !su.length ? null : su, portal, theke);
+export function abgleichenAb(su: SumupTransaktion[] | null, portal: PortalZahlung[], theke: ThekeBeleg[], sumupAb: string | null, terminalBis: string | null = null): Zeile[] {
+  if (su === null || !sumupAb) return abgleichen(su === null || !su.length ? null : su, portal, theke, terminalBis);
   const codes = new Set(su.map((t) => t.code).filter(Boolean));
   const vorher = (tag: string | null) => !tag || tag < sumupAb;
   const portalVor = portal.filter((p) => vorher(tagBerlin(p.bezahlt_am)) && !(p.transaktion && codes.has(p.transaktion)));
   const portalNach = portal.filter((p) => !portalVor.includes(p));
-  const zeilen = [...abgleichen(null, portalVor, theke.filter((t) => vorher(t.tag))), ...abgleichen(su, portalNach, theke.filter((t) => !vorher(t.tag)))];
+  const zeilen = [...abgleichen(null, portalVor, theke.filter((t) => vorher(t.tag))), ...abgleichen(su, portalNach, theke.filter((t) => !vorher(t.tag)), terminalBis)];
   const schluessel = (z: Zeile) => z.zeitpunkt ? `${tagBerlin(z.zeitpunkt)}|${z.zeitpunkt}` : `${z.tag ?? ''}|~`;
   return zeilen.sort((a, b) => schluessel(b).localeCompare(schluessel(a)));
+}
+
+/** erster Tag mit einem bezahlten Thekenbeleg „Karte“ – ab dann gehört zu jeder Terminalzahlung ein Beleg; ohne Beleg: offen in die Zukunft */
+export async function thekeAbLesen(db: Db): Promise<string> {
+  const [r] = await db`select to_char(min(bezahlt_am), 'YYYY-MM-DD') as ab from tco.vz_belege where status = 'BEZAHLT' and zahlart = 'KARTE'`;
+  return (r?.ab as string | null) ?? '9999-12-31';
 }
 
 /** erster Kalendertag (Deutschland) mit gespeicherter SumUp-Transaktion */
@@ -279,7 +293,7 @@ export async function uebersichtLesen(db: Db, z: { von: string; bis: string }) {
     : eingerichtet && !ab?.zuletzt_am ? 'Noch nichts von SumUp abgeholt – „Von SumUp abholen“ wählen oder auf den Job warten (stündlich).'
       : eingerichtet && /Auszahlungen nicht abgeholt/.test((ab?.ergebnis as string | null) ?? '') ? `Der SumUp-API-Schlüssel darf die Auszahlungen nicht lesen (Recht payouts.read fehlt oder SumUp lehnt ab) – ohne sie fehlen Gebühren, und der Bankimport kann die Sammelgutschrift nur geschätzt in Halle und Theke aufteilen. Letzte Abholung: ${(ab?.ergebnis as string).replace(/^.*Auszahlungen nicht abgeholt: /, '')}`
       : sumupAb && z.von < sumupAb ? `SumUp-Transaktionen sind erst ab ${dat(sumupAb)} gespeichert – davor wird nicht gegen SumUp abgeglichen („nicht geprüft“). Ältere Zeiträume mit „Von SumUp abholen“ nachholen (je höchstens ein Jahr).` : null;
-  const zeilen = await gebuehrenErgaenzen(db, abgleichenAb(su, portal, theke, sumupAb));
+  const zeilen = await gebuehrenErgaenzen(db, abgleichenAb(su, portal, theke, sumupAb, await thekeAbLesen(db)));
   return {
     von: z.von, bis: z.bis, sumup: su !== null, sumupAb, eingerichtet, hinweis, zeilen, summen: summen(zeilen), anbieter: ANBIETER_TEXT,
     abholung: ab?.zuletzt_am ? { am: ab.zuletzt_am as string, von: ab.zuletzt_von as string | null, ergebnis: ab.ergebnis as string | null } : null,
