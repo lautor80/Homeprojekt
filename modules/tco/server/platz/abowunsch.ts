@@ -55,7 +55,7 @@ const WT = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Sams
 /** belegen die Stunde: bestätigt, angeboten, angenommen, freigegeben – und „OFFEN“, solange der Abonnent noch bestätigen kann */
 const BELEGT = ['OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'FREIGEGEBEN'];
 
-export interface Saison { id: number; name: string; von: string; bis: string; bestaetigen_bis: string; nachruecken_ab: string; annahme_tage: number; erinnert_am: string | null; mail_pause_bis: string | null }
+export interface Saison { id: number; name: string; von: string; bis: string; bestaetigen_bis: string; nachruecken_ab: string; annahme_tage: number; erinnert_am: string | null; mail_pause_bis: string | null; uebernahme_abgeschlossen: string | null }
 export interface Wunsch {
   id: number; saison_id: number; art: 'BESTAETIGUNG' | 'BEWERBUNG'; adrnr: string | null; name: string; mitglied: boolean; benutzer_id: string | null;
   platz_id: number; wochentag: number; von: number; bis: number; status: string; angelegt: string; angeboten_am: string | null; mail_fehler: string | null; abo_bid: string | null;
@@ -66,7 +66,8 @@ export const zeitText = (w: Pick<Wunsch, 'wochentag' | 'von' | 'bis'>) => `${WT[
 
 export async function saisonLesen(db: Db): Promise<Saison | null> {
   const [s] = await db`select id, name, von::text as von, bis::text as bis, bestaetigen_bis::text as bestaetigen_bis, nachruecken_ab::text as nachruecken_ab,
-                              annahme_tage, erinnert_am::text as erinnert_am, mail_pause_bis::text as mail_pause_bis from tco.abo_saison where aktiv order by id desc limit 1`;
+                              annahme_tage, erinnert_am::text as erinnert_am, mail_pause_bis::text as mail_pause_bis,
+                              to_char(uebernahme_abgeschlossen at time zone 'Europe/Berlin', 'YYYY-MM-DD') as uebernahme_abgeschlossen from tco.abo_saison where aktiv order by id desc limit 1`;
   return (s as Saison | undefined) ?? null;
 }
 
@@ -351,6 +352,7 @@ export async function verwaltungLesen(db: Db) {
   const alle = await wuensche(db, s.id);
   const preise = await preiseLesen(db);
   const einzel = await einzelLesen(db, s);
+  const abos = alle.some((w) => w.status === 'UEBERNOMMEN') ? await laufendeAbos(db, s) : [];
   return {
     saison: s,
     wuensche: alle.map((w) => {
@@ -358,9 +360,41 @@ export async function verwaltungLesen(db: Db) {
       return { id: w.id, art: w.art, name: w.name, mitglied: w.mitglied, platz: plaetze.find((p) => p.id === w.platz_id)?.name ?? '', wochentag: w.wochentag, von: hhmm(w.von), bis: hhmm(w.bis),
         text: zeitText(w), status: w.status, angelegt: w.angelegt.slice(0, 10), mail_fehler: w.mail_fehler, abo_bid: w.abo_bid, wartende: warten.length,
         position: w.status === 'WARTET' ? warten.findIndex((x) => x.id === w.id) + 1 : null,
-        kosten: ['WARTET', 'ANGEBOTEN', 'ANGENOMMEN'].includes(w.status) ? kostenText(unterjaehrig(s, w, plaetze.find((p) => p.id === w.platz_id), preise, undefined, einzel)) : null };
+        kosten: ['WARTET', 'ANGEBOTEN', 'ANGENOMMEN'].includes(w.status) ? kostenText(unterjaehrig(s, w, plaetze.find((p) => p.id === w.platz_id), preise, undefined, einzel))
+          : w.status === 'UEBERNOMMEN' && !hatLaufendesAbo(abos, w) ? 'kein laufendes Abo in dieser Saison gefunden – bitte in „Abos“ prüfen' : null };
     }),
   };
+}
+
+const hatLaufendesAbo = (abos: (Zeit & { kunde: string })[], w: Wunsch) => abos.some((a) => trifft(a, w) && a.kunde === w.name.trim().toUpperCase());
+
+/**
+ * Übernahme der Vorjahres-Abos abschließen: Offene und bestätigte Vormerkungen werden „übernommen“ – die Abos laufen als gebuchte
+ * Serien weiter. Es wird nichts gebucht, nichts storniert und keine E-Mail versendet; die Ausnahmen „nicht per E-Mail erreichbar“ entfallen.
+ */
+export async function uebernahmeAbschliessen(tx: Db): Promise<string> {
+  const s = await saisonLesen(tx);
+  if (!s) throw new BusinessError('Es ist keine Abo-Saison eröffnet.');
+  const r = await tx`update tco.abo_wunsch set status_vorher = status, status = 'UEBERNOMMEN', entschieden = now(), mail_fehler = null
+                      where saison_id = ${s.id} and art = 'BESTAETIGUNG' and status in ('OFFEN', 'BESTAETIGT') returning id`;
+  await tx`update tco.abo_saison set uebernahme_abgeschlossen = now() where id = ${s.id}`;
+  const fehlt = (await wuensche(tx, s.id)).filter((w) => w.status === 'UEBERNOMMEN');
+  const abos = await laufendeAbos(tx, s);
+  const ohne = [...new Set(fehlt.filter((w) => !hatLaufendesAbo(abos, w)).map((w) => `${w.name} (${zeitText(w)})`))];
+  const n = r.length;
+  return `Übernahme abgeschlossen: ${n} Abo${n === 1 ? '' : 's'} des Vorjahres übernommen – gebucht, storniert oder per E-Mail informiert wurde niemand.`
+    + (ohne.length ? ` Ohne laufendes Abo in dieser Saison: ${ohne.join(', ')} – bitte im Reiter „Abos“ prüfen.` : '');
+}
+
+/** Abschluss zurücknehmen: übernommene Einträge erhalten ihren vorherigen Stand zurück – ohne E-Mail, ohne Buchung */
+export async function uebernahmeZuruecknehmen(tx: Db): Promise<string> {
+  const s = await saisonLesen(tx);
+  if (!s) throw new BusinessError('Es ist keine Abo-Saison eröffnet.');
+  const r = await tx`update tco.abo_wunsch set status = coalesce(status_vorher, 'OFFEN'), status_vorher = null, entschieden = null
+                      where saison_id = ${s.id} and status = 'UEBERNOMMEN' returning id`;
+  await tx`update tco.abo_saison set uebernahme_abgeschlossen = null where id = ${s.id}`;
+  const n = r.length;
+  return `Abschluss zurückgenommen: ${n} Abo${n === 1 ? '' : 's'} des Vorjahres wieder in Bestätigung – es wurde keine E-Mail versendet.`;
 }
 
 /** Freigabe durch den Kassenwart – die EINZIGE Stelle, an der aus einem Wunsch ein Abo (Buchungen) wird */

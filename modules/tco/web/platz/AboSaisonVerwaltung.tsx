@@ -65,7 +65,7 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
   const [f, setF] = useState(() => (s ? { name: s.name, von: s.von, bis: s.bis, bestaetigen_bis: s.bestaetigen_bis, nachruecken_ab: s.nachruecken_ab, annahme_tage: String(s.annahme_tage), mail_pause_bis: s.mail_pause_bis ?? '' } : NEU));
   const [vj, setVj] = useState({ von: `${j - 1}-09-15`, bis: `${j}-04-30` });
   // vor jedem Schritt, der E-Mails auslöst: nachfragen
-  const [frage, setFrage] = useState<null | 'eroeffnen' | 'lauf'>(null);
+  const [frage, setFrage] = useState<null | 'eroeffnen' | 'lauf' | 'abschliessen'>(null);
   const feld = (k: keyof typeof f, label: string, breite = '9.5rem', fest = false) => (
     <span style={{ display: 'inline-flex', flexDirection: 'column' }}>
       <Label>{label}</Label>
@@ -80,6 +80,8 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
       <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={vj[k]} style={{ width: '9.5rem' }}
                   onChange={(e) => e.detail.valid && e.detail.value && setVj({ ...vj, [k]: e.detail.value })} /></span>
   );
+  /** Übernahme der Vorjahres-Abos abschließen bzw. zurücknehmen – ohne E-Mail, ohne Buchung oder Storno */
+  const uebernahme = (aktion: 'abschliessen' | 'zuruecknehmen') => { setFrage(null); return tun(() => api.post<{ text?: string }>(`${PB}/admin/abosaison/uebernahme`, { aktion })); };
   const daten = { ...f, annahme_tage: Number(f.annahme_tage) || 7, mail_pause_bis: f.mail_pause_bis || null };
   const ausfuehren = (mail: boolean) => {
     const was = frage;
@@ -91,6 +93,8 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
   const zeit = (a: VWunsch, b: VWunsch) => a.platz.localeCompare(b.platz) || a.wochentag - b.wochentag || a.von.localeCompare(b.von) || (a.position ?? 0) - (b.position ?? 0);
   const abos = v.wuensche.filter((w) => w.art === 'BESTAETIGUNG' && lebt(w)).sort(zeit);
   const warte = v.wuensche.filter((w) => w.art === 'BEWERBUNG' && lebt(w)).sort(zeit);
+  const offeneUebernahme = abos.filter((w) => ['OFFEN', 'BESTAETIGT'].includes(w.status)).length;
+  const uebernommen = abos.filter((w) => w.status === 'UEBERNOMMEN').length;
   // eine Tabelle, Umschalter im Kopf; jede Spalte filter- und sortierbar
   const [sicht, setSicht] = useState<'abos' | 'warte'>('abos');
   const [sort, setSort] = useState<{ k: string; ab: boolean } | null>(null);
@@ -110,7 +114,7 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
     { k: 'name', titel: istWarte ? 'Interessent' : 'Abonnent', text: (w) => w.name },
     { k: 'mitglied', titel: 'Mitglied', text: (w) => (w.mitglied ? 'Mitglied' : 'kein Mitglied') },
     { k: 'stand', titel: 'Stand', text: (w) => STATUS[w.status] ?? w.status,
-      zelle: (w) => <ObjectStatus state={['BESTAETIGT', 'ANGENOMMEN'].includes(w.status) ? 'Critical' : w.status === 'FREIGEGEBEN' ? 'Positive' : 'None'}>{STATUS[w.status] ?? w.status}</ObjectStatus> },
+      zelle: (w) => <ObjectStatus state={['BESTAETIGT', 'ANGENOMMEN'].includes(w.status) ? 'Critical' : ['FREIGEGEBEN', 'UEBERNOMMEN'].includes(w.status) ? 'Positive' : 'None'}>{STATUS[w.status] ?? w.status}</ObjectStatus> },
     istWarte
       ? { k: 'angelegt', titel: 'Beworben am', text: (w) => dat(w.angelegt), ordnung: (w) => w.angelegt }
       : { k: 'warteliste', titel: 'Warteliste', text: (w) => String(wartelisteZu(w).length), ordnung: (w) => wartelisteZu(w).length,
@@ -135,7 +139,7 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
   const aktionen = (w: VWunsch) => (
     <td style={{ whiteSpace: 'nowrap' }}>
       {['BESTAETIGT', 'ANGENOMMEN'].includes(w.status) && <Button design="Emphasized" disabled={busy} onClick={() => tun(() => api.post<{ text?: string }>(`${PB}/admin/abowunsch/freigeben`, { id: w.id }))}>Freigeben</Button>}
-      {w.status !== 'FREIGEGEBEN' && (
+      {!['FREIGEGEBEN', 'UEBERNOMMEN'].includes(w.status) && (
         <Button design="Transparent" disabled={busy} tooltip={w.art === 'BEWERBUNG' ? 'Bewerbung ablehnen: Sie verlässt die Warteliste, die Nächsten rücken auf. Es wird nichts gebucht oder storniert.'
           : 'Abo für diese Saison nicht verlängern: Die Stunde wird frei und geht an die Warteliste. Es wird nichts storniert.'}
                 onClick={() => tun(() => api.post<{ text?: string }>(`${PB}/admin/abowunsch/abweisen`, { id: w.id }))}>Ablehnen</Button>
@@ -157,9 +161,26 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
             ? <Button design="Emphasized" disabled={busy} onClick={() => setFrage('eroeffnen')}>Saison eröffnen</Button>
             : <Button disabled={busy} onClick={() => tun(() => api.put<{ text?: string }>(`${PB}/admin/abosaison/${s!.id}`, daten))}>Fristen speichern</Button>}
           {s && !neu && <Button design="Transparent" disabled={busy} onClick={() => setFrage('lauf')}>Fällige Schritte jetzt ausführen</Button>}
+          {s && !neu && offeneUebernahme > 0 && (
+            <Button design="Transparent" icon="complete" disabled={busy} tooltip="Offene Vorjahres-Abos als übernommen abschließen – die Abos laufen weiter, keine E-Mail"
+                    onClick={() => setFrage('abschliessen')}>Übernahme abschließen</Button>
+          )}
           {neu && s && <Button design="Transparent" onClick={() => { setF({ name: s.name, von: s.von, bis: s.bis, bestaetigen_bis: s.bestaetigen_bis, nachruecken_ab: s.nachruecken_ab, annahme_tage: String(s.annahme_tage), mail_pause_bis: s.mail_pause_bis ?? '' }); setNeu(false); }}>Abbrechen</Button>}
         </span>
-        {frage && (
+        {frage === 'abschliessen' && (
+          <MessageStrip design="Information" hideCloseButton>
+            {offeneUebernahme} Abo{offeneUebernahme === 1 ? '' : 's'} des Vorjahres als übernommen abschließen? Die gebuchten Abos laufen unverändert weiter – es wird nichts gebucht oder storniert und keine E-Mail versendet. Rückgängig über „Abschluss zurücknehmen“.{' '}
+            <Button design="Emphasized" disabled={busy} onClick={() => uebernahme('abschliessen')}>Abschließen</Button>{' '}
+            <Button design="Transparent" onClick={() => setFrage(null)}>Abbrechen</Button>
+          </MessageStrip>
+        )}
+        {s && !neu && uebernommen > 0 && (
+          <MessageStrip design="Positive" hideCloseButton>
+            Übernahme {s.uebernahme_abgeschlossen ? `am ${dat(s.uebernahme_abgeschlossen)} ` : ''}abgeschlossen: {uebernommen} Abo{uebernommen === 1 ? '' : 's'} des Vorjahres laufen ohne Bestätigung weiter.{' '}
+            <Button design="Transparent" disabled={busy} onClick={() => uebernahme('zuruecknehmen')}>Abschluss zurücknehmen</Button>
+          </MessageStrip>
+        )}
+        {frage && frage !== 'abschliessen' && (
           <MessageStrip design="Critical" hideCloseButton>
             {frage === 'eroeffnen' ? 'Sollen die bisherigen Abonnenten per E-Mail gebeten werden, ihr Abo zu bestätigen?' : 'Sollen die Betroffenen (Erinnerung, Angebote aus der Warteliste) per E-Mail informiert werden?'}{' '}
             <Button design="Emphasized" disabled={busy} onClick={() => ausfuehren(true)}>Ja, E-Mails senden</Button>{' '}
