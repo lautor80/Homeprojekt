@@ -1560,6 +1560,15 @@ test('Abo-Saison: Übernahme abschließen und zurücknehmen – ohne E-Mail, die
   assert.equal((await sql`select count(*)::int as n from tco.abo_wunsch where mail_fehler is not null`)[0].n, 2, 'Anna ohne E-Mail-Adresse');
   const vorher = await gebucht();
   const mails = (await sql`select count(*)::int as n from core.mail_protokoll`)[0].n;
+  // vor Saisonbeginn hält die offene Bestätigung die Donnerstags-Stunde frei; läuft die Saison, sperrt sie nichts mehr
+  const { belegungLesen, plaetzeLesen } = await import('../../modules/tco/server/platz/logik.js');
+  const halle = (await plaetzeLesen(sql as never)).filter((p) => p.id === halleId);
+  const donnerstag = tag(40 + [...Array(7).keys()].find((i) => wt(tag(40 + i)) === 4)!);
+  const reserviert = async () => (await belegungLesen(sql as never, halle, donnerstag, donnerstag)).filter((b) => b.reserviert && b.abo).length;
+  assert.equal(await reserviert(), 1);
+  await sql`update tco.abo_saison set von = ${tag(-5)}, bestaetigen_bis = ${tag(-20)}, nachruecken_ab = ${tag(-10)} where aktiv`;
+  assert.equal(await reserviert(), 0, 'laufende Saison: keine Sperre durch Vorjahres-Bestätigungen');
+  await sql`update tco.abo_saison set von = ${tag(30)}, bestaetigen_bis = ${tag(10)}, nachruecken_ab = ${tag(20)} where aktiv`;
 
   assert.equal((await anna('POST', `${P}/admin/abosaison/uebernahme`, { aktion: 'abschliessen' })).status, 403);
   r = await admin('POST', `${P}/admin/abosaison/uebernahme`, { aktion: 'abschliessen' });
@@ -1590,6 +1599,37 @@ test('Abo-Saison: Übernahme abschließen und zurücknehmen – ohne E-Mail, die
   assert.equal((await admin('POST', `${P}/admin/abosaison/uebernahme`, { aktion: 'falsch' })).status, 400);
   await sql`delete from tco.bookings where bid in ('9771000001', '9771000002', '9771000003')`;
   await sql`delete from tco.abo_saison`;
+});
+
+test('Abo-Saison im Folgejahr (2027/28): Vormerkung, Reservierung und Freigabe über den Jahreswechsel – auch wenn der Platz nur bis 31.12.2027 gültig ist', async () => {
+  const annaId = await userId('anna');
+  await sql`update tco.plaetze set gueltig_bis = '2027-12-31' where id = ${halleId}`;
+  // Abo 2026/27: Anna mittwochs 19–20 Uhr
+  await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, platz, benutzer_id, quelle)
+            select '9772000001', d::date, '19:00', '20:00', 'ANNA SPIELERIN', '3', 'Abo', 18, '2026-09-01', '', 'Halle', ${annaId}::uuid, 'PORTAL'
+              from generate_series('2026-09-16'::date, '2027-04-28'::date, interval '7 days') d`;
+  const saison = { name: '2027/28', von: '2027-09-15', bis: '2028-04-30', bestaetigen_bis: '2027-07-30', nachruecken_ab: '2027-08-15', annahme_tage: 7 };
+  let r = await admin('POST', `${P}/admin/abosaison`, { ...saison, vorjahr_von: '2026-09-15', vorjahr_bis: '2027-04-30', mail: false });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Abos? des Vorjahres zur Bestätigung vorgemerkt/);
+  // die Vormerkung hält die Stunde auch 2028 frei (Mittwoch 12.01.2028 und 26.04.2028)
+  const { belegungLesen, plaetzeLesen } = await import('../../modules/tco/server/platz/logik.js');
+  const halle = (await plaetzeLesen(sql as never)).filter((p) => p.id === halleId);
+  for (const d of ['2027-12-29', '2028-01-12', '2028-04-26']) {
+    assert.equal((await belegungLesen(sql as never, halle, d, d)).filter((b) => b.reserviert && b.abo && b.von === 1140).length, 1, `reserviert am ${d}`);
+  }
+  r = await anna('GET', `${P}/abowunsch`);
+  const id = r.body.meine[0].id as number;
+  assert.equal((await anna('POST', `${P}/abowunsch/${id}/bestaetigen`)).status, 200);
+  r = await admin('POST', `${P}/admin/abowunsch/freigeben`, { id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [b] = await sql`select min(datum)::text as erster, max(datum)::text as letzter, count(*)::int as n,
+                               count(*) filter (where datum >= '2028-01-01')::int as n28
+                          from tco.bookings where status = '3' and kunde = 'ANNA SPIELERIN' and datum >= '2027-09-01'`;
+  assert.deepEqual([b.erster, b.letzter, b.n, b.n28], ['2027-09-15', '2028-04-26', 33, 17], 'alle Mittwoche der Saison, auch 2028');
+  await sql`delete from tco.bookings where bid = '9772000001' or (status = '3' and kunde = 'ANNA SPIELERIN' and datum >= '2027-09-01')`;
+  await sql`delete from tco.abo_saison`;
+  await sql`update tco.plaetze set gueltig_bis = '9999-12-31' where id = ${halleId}`;
 });
 
 test('Arbeitsvorrat Kassenwart: Upload mit Folgeaktion „Überweisung an Einreicher“ – Gruppe mit Dokumenten, erledigen', async () => {

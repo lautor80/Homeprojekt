@@ -234,6 +234,7 @@ export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: 
   }
   // Abo-Reservierung (#11): Stunden, für die in der laufenden Abo-Saison eine Bestätigung aussteht, eine Bewerbung wartet bzw. ein Angebot läuft oder angenommen ist
   // (noch nicht freigegeben), sind für Einzelbuchungen gesperrt – ab heute bzw. Saisonbeginn bis Saisonende. Bestehende Buchungen bleiben.
+  // Hat die Saison begonnen, sperren Vorjahres-Bestätigungen nicht mehr (20.12.2026); Bewerbungen und Angebote weiter.
   const heute = jetzt().datum;
   const wuensche = await db`
     select w.id, w.art, w.status, w.adrnr, w.mitglied, w.vorjahr_bid, w.angeboten_am::text as angeboten_am,
@@ -241,6 +242,8 @@ export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: 
            w.platz_id, w.wochentag, w.von, w.bis, w.name, s.von::text as s_von, s.bis::text as s_bis
       from tco.abo_wunsch w join tco.abo_saison s on s.id = w.saison_id and s.aktiv
      where w.status in ('OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'WARTET') and w.platz_id = any(${plaetze.map((p) => p.id)}::int[])
+       -- laufende Saison: offene bzw. bestätigte Vorjahres-Abos sperren nichts mehr – die Abos sind gebucht, die Bestätigung ist nur noch Formsache
+       and not (w.art = 'BESTAETIGUNG' and s.von <= ${heute}::date)
        and s.bis >= ${von}::date and s.von <= ${bis}::date`;
   // Ausnahme: ein einzeln stornierter Termin eines Abos, das danach weiterläuft, ist wieder frei – die Stunde wurde für
   // diesen Tag bewusst freigegeben und wird nicht für den Abo-Wunsch (z. B. die Bestätigung desselben Abos) erneut reserviert.
@@ -885,7 +888,8 @@ const istIntern = (b: Record<string, unknown>) => b.assigned === 'X' && Number(b
 async function verwaltungsSlot(tx: Db, e: BuchungEingabe, ohneBid?: string): Promise<Slot> {
   const s = await slotAus(tx, e);
   if (s.bis <= s.von) throw new BusinessError('Die Endzeit liegt vor der Startzeit.');
-  if (geschlossen(s.platz, s.datum)) throw new BusinessError(`${s.platz.name} ist am ${dat(s.datum)} nicht geöffnet (${geschlossen(s.platz, s.datum)}).`);
+  // Gültigkeitszeitraum des Platzes gilt nur für Mitglieder – wie bei Serie und Abo (regelnPruefen admin); inaktiv bleibt gesperrt
+  if (!s.platz.aktiv) throw new BusinessError(`${s.platz.name} ist nicht aktiv.`);
   await sperren(tx, s.platz.id, s.datum);
   const f = await konflikt(tx, s, ohneBid);
   if (f) throw new BusinessError(f);
