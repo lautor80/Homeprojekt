@@ -33,19 +33,8 @@ export const standText = (v: number) => v.toLocaleString('de-DE', { maximumFract
 export const prozent = (v: number | null | undefined) =>
   (v === null || v === undefined ? '–' : `${v > 0 ? '+' : ''}${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`);
 
-/**
- * Eingabe eines Zählerstands mit deutschem Komma: „12.345,6“ → 12345.6; ohne Komma gilt ein einzelner Punkt als
- * Dezimalzeichen (Ziffernblock am Handy). Leer oder ungültig → null.
- */
-export function zahlLesen(s: string): number | null {
-  let t = s.trim().replace(/\s/g, '');
-  if (!t) return null;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  else if ((t.match(/\./g) ?? []).length > 1) t = t.replace(/\./g, '');
-  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
-}
+/** Eingabe eines Zählerstands (deutsches Komma, einzelner Punkt = Dezimalzeichen) – gemeinsame Regel im Kernbaustein */
+export { standLesen as zahlLesen } from '@core/components/zaehler/StandErfassung';
 /** Zahl als Eingabetext (deutsches Komma, ohne Tausenderpunkte) */
 export const zahlEingabe = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
 

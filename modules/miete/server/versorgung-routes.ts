@@ -14,12 +14,21 @@ import { K, paperless } from './paperless.js';
 import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten, preisStaende, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { hausId, hausVon, imHaus } from './haus.js';
+import { paperlessFreiPruefen, wohnungen, zaehlerSichtbar } from './zugriff.js';
 
 /**
  * Versorgungsverträge der Vermietung (19.12.2026): je Zähler ein Liefervertrag mit Preisen ab Stichtag, Fristen,
  * Auswertung (Kosten je Jahr, Verbrauch der letzten zwölf Monate, Hochrechnung, Tarifvergleich), Anlagen in Paperless und
  * Vorbelegung aus einer Auftrags-/Vertragsbestätigung (Text lokal per pdftotext, ohne KI).
  */
+/** Portal-Adresse eines Dokuments im Paperless der Vermietung (…/api/m/miete/paperless/<id>/datei) → Paperless-ID, sonst null */
+export function paperlessIdAusLink(url: string): number | null {
+  let pfad: string;
+  try { pfad = new URL(url, 'http://x').pathname; } catch { return null; }
+  const m = /^\/api\/m\/miete\/paperless\/(\d{1,8})\/datei$/.exec(pfad);
+  return m ? Number(m[1]) : null;
+}
+
 export const PV = { display: 'miete.versorgung:display', edit: 'miete.versorgung:edit' };
 
 type App = Parameters<NonNullable<ServerModule['routes']>>[0];
@@ -186,7 +195,13 @@ export function versorgungRoutes(app: App) {
 
   app.get('/versorgung', { preHandler: requireAuth(PV.display) }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
-    return auswertung(await hausId(req), jahr);
+    const o = await hausId(req);
+    const [d, w] = await Promise.all([auswertung(o, jahr), wohnungen(req, o)]);
+    if (!w) return d;
+    // auf Wohnungen beschränkt: Zähler der Wohnung und des Hauses ohne Wohnung mit ihren Verträgen
+    const zs = d.zaehler.filter((z) => zaehlerSichtbar(w, z.einheit_id));
+    const ids = new Set(zs.map((z) => z.id));
+    return { ...d, zaehler: zs, vertraege: d.vertraege.filter((v) => ids.has(v.zaehler_id)) };
   });
 
   /** Kostenart des Zählers vorschlagen: die Kostenart, deren Hauptzähler er ist */
@@ -213,6 +228,14 @@ export function versorgungRoutes(app: App) {
     await tx`update miete.versorgung set ende = ${ende}, status = ${ende < tagHeute() ? 'beendet' : 'gekuendigt'} where id = ${v.id}`;
   };
 
+  /** erster Preis folgt dem Lieferbeginn, wenn er ab dem alten Beginn galt oder erst nach dem neuen beginnt */
+  const ersterPreisAbBeginn = async (tx: Parameters<Parameters<typeof change>[1]>[0], id: number, altBeginn: string, neuBeginn: string) => {
+    const [erster] = await tx`select id, gueltig_ab::text as gueltig_ab from miete.versorgung_preise where versorgung_id = ${id} order by gueltig_ab limit 1`;
+    if (!erster || erster.gueltig_ab === neuBeginn) return;
+    if (erster.gueltig_ab !== altBeginn && erster.gueltig_ab < neuBeginn) return;
+    const [belegt] = await tx`select 1 from miete.versorgung_preise where versorgung_id = ${id} and gueltig_ab = ${neuBeginn}`;
+    if (!belegt) await tx`update miete.versorgung_preise set gueltig_ab = ${neuBeginn} where id = ${erster.id}`;
+  };
   app.post('/versorgung', { preHandler: requireAuth(PV.edit) }, async (req) => {
     const { preis, vorgaengerBeenden, ...rest } = z.object({
       preis: preisBody.omit({ gueltig_ab: true }).nullish(), vorgaengerBeenden: z.boolean().default(false),
@@ -237,8 +260,11 @@ export function versorgungRoutes(app: App) {
     const vorgaenger = await pruefenUndVorgaenger(await hausId(req), b, id, vorgaengerBeenden);
     await change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
+      const [alt] = await tx`select beginn::text as beginn from miete.versorgung where id = ${id}`;
       const r = await tx`update miete.versorgung set ${tx(pw === undefined ? b : { ...b, zugang_passwort: pw })} where id = ${id}`;
       if (r.count === 0) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
+      // Lieferbeginn verschoben: der erste Preis wandert mit (galt ab dem alten Beginn oder erst nach dem neuen)
+      if (alt && alt.beginn !== b.beginn) await ersterPreisAbBeginn(tx, id, alt.beginn as string, b.beginn);
     });
     return { ok: true, vorgaenger: vorgaenger ? `${vorgaenger.anbieter} endet zum ${de(plusTage(b.beginn, -1))}.` : null };
   });
@@ -265,6 +291,19 @@ export function versorgungRoutes(app: App) {
     await change(req, (tx) => tx`insert into miete.versorgung_preise (versorgung_id, gueltig_ab, arbeitspreis, grundpreis, abschlag)
                                  values (${id}, ${b.gueltig_ab}, ${b.arbeitspreis}, ${b.grundpreis}, ${b.abschlag})
                                  on conflict (versorgung_id, gueltig_ab) do update set arbeitspreis = excluded.arbeitspreis, grundpreis = excluded.grundpreis, abschlag = excluded.abschlag`);
+    return { ok: true };
+  });
+  /** Preis ändern – auch den Stichtag „Gültig ab“ (z. B. Vertrag rückwirkend ab Lieferbeginn) */
+  app.put('/versorgung/preise/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const b = preisBody.parse(req.body);
+    await change(req, async (tx) => {
+      const [p] = await tx`select versorgung_id from miete.versorgung_preise where id = ${id}`;
+      if (!p) throw new BusinessError('Preis nicht gefunden.', 404);
+      const [doppelt] = await tx`select 1 from miete.versorgung_preise where versorgung_id = ${p.versorgung_id} and gueltig_ab = ${b.gueltig_ab} and id <> ${id}`;
+      if (doppelt) throw new BusinessError(`Ab ${de(b.gueltig_ab)} gibt es schon einen Preis – den ändern oder löschen.`);
+      await tx`update miete.versorgung_preise set gueltig_ab = ${b.gueltig_ab}, arbeitspreis = ${b.arbeitspreis}, grundpreis = ${b.grundpreis}, abschlag = ${b.abschlag} where id = ${id}`;
+    });
     return { ok: true };
   });
   app.delete('/versorgung/preise/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
@@ -343,6 +382,14 @@ export function versorgungRoutes(app: App) {
     const { id } = idParam.parse(req.params);
     const b = z.object({ url: z.string().trim().url('Adresse ungültig').max(2000), bezeichnung: opt(200) }).parse(req.body);
     await vertragKopf(req, id);
+    // Treffer der Paperless-Suche der Vermietung („Paperless-Dokument verknüpfen“): als Paperless-Dokument verknüpfen, nicht als Link
+    const plId = paperlessIdAusLink(b.url);
+    if (plId) {
+      await paperlessFreiPruefen(req);
+      await (await paperless()).dokument(plId).catch(() => { throw new BusinessError(`Dokument ${plId} gibt es im Paperless der Vermietung nicht.`, 404); });
+      await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, paperless_id, erstellt_von) values (${id}, ${b.bezeichnung ?? `Paperless-Dokument ${plId}`}, ${plId}, ${benutzer(req)})`);
+      return { text: 'Paperless-Dokument verknüpft.' };
+    }
     await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, url, erstellt_von) values (${id}, ${b.bezeichnung ?? b.url}, ${b.url}, ${benutzer(req)})`);
     return { text: 'Link verknüpft.' };
   });

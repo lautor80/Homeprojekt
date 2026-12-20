@@ -94,7 +94,7 @@ export function AuftragDokumente({ nr, edit, ablegen: darfAblegen = edit, ordner
       )}
       <OrdnerDateien nr={nr} version={ordnerStand + stand} />
       <AuftragEingang nr={nr} onUebernommen={() => setStand((v) => v + 1)} />
-      {darfAblegen && (d.paperless || ordner) && <AblageFlaeche ziel={ziel} text={`Dokumente zum Auftrag hierher ziehen (z. B. unterschriebener Lieferschein, CMR, Foto), klicken zum Auswählen oder Screenshot mit Strg+V einfügen; eine E-Mail aus Outlook (.eml) wird zerlegt und ihre Anhänge abgelegt${ordner ? ' – sie landen auch im Ablageordner' : ''}`} />}
+      {darfAblegen && (d.paperless || ordner) && <AblageFlaeche ziel={ziel} scannen text={`Dokumente zum Auftrag hierher ziehen (z. B. unterschriebener Lieferschein, CMR, Foto), klicken zum Auswählen oder Screenshot mit Strg+V einfügen; eine E-Mail aus Outlook (.eml) wird zerlegt und ihre Anhänge abgelegt${ordner ? ' – sie landen auch im Ablageordner' : ''}`} />}
       {!darfAblegen && !d.dokumente.length && d.paperless && <Text className="portal-muted">Keine Dokumente in Paperless zugeordnet.</Text>}
       {popup && <DokumentPopup nr={nr} docId={popup.doc_id} titel={popup.titel ?? popup.datei ?? `Dokument ${popup.doc_id}`} datei={popup.datei} link={popup.link}
                                edit={edit} onClose={() => setPopup(null)} onGeaendert={laden} />}

@@ -204,7 +204,7 @@ test('Eigenes Wohnhaus neben dem vermieteten Haus: getrennte Daten, keine Mieter
   fehler(await admin('GET', `${M}/zaehler`, undefined, 999), /gibt es nicht mehr/);
 
   // Löschen: nur leere Häuser, das letzte bleibt
-  fehler(await admin('DELETE', `${M}/haeuser/${h2}`, { reason: 'Test' }), /Wohnungen, Zähler oder Kosten/);
+  fehler(await admin('DELETE', `${M}/haeuser/${h2}`, { reason: 'Test' }), /Wohnungen, Zähler, Kosten oder Zugriffe/);
   const h3 = ok(await admin('POST', `${M}/haeuser`, { bezeichnung: 'Ferienwohnung', nutzung: 'vermietet' })).id;
   ok(await admin('DELETE', `${M}/haeuser/${h3}`, { reason: 'versehentlich angelegt' }));
   assert.equal(ok(await admin('GET', `${M}/haeuser`)).length, 2);

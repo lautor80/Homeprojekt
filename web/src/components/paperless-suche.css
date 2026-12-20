@@ -1,0 +1,9 @@
+/* Paperless-Livesuche (@core/components/PaperlessSuche) – auch die Bereichsliste der TCO-Dokumentensuche nutzt sie */
+.portal-pls { display: flex; flex-direction: column; gap: 0.5rem; }
+.portal-pls__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.portal-pls__treffer { padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--sapList_BorderColor); display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.portal-pls__kopf { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
+.portal-pls__kopf ui5-link { overflow-wrap: anywhere; }
+.portal-pls__auszug { color: var(--sapContent_LabelColor); overflow-wrap: anywhere; }
+.portal-pls__auszug mark { background: color-mix(in srgb, var(--sapCriticalColor) 28%, transparent); color: inherit; padding: 0 0.1em; border-radius: 0.15em; }
+.portal-pls--kompakt .portal-pls__liste { max-height: 22rem; overflow: auto; }

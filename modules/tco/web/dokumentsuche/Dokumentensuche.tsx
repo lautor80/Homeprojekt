@@ -43,10 +43,10 @@ export function Dokumentensuche() {
             Ein Dokument wird gefunden, wenn es zu einem Bereich passt und du dessen Portalrecht hast. Dokumente außerhalb aller Bereiche findet nur, wer alle Dokumente sehen darf.
           </span>
           {data.fehler && <MessageStrip design="Critical" hideCloseButton>Paperless nicht erreichbar: {data.fehler}</MessageStrip>}
-          <ul className="tco-ds__liste">
+          <ul className="portal-pls__liste">
             {data.bereiche.map((b) => (
-              <li key={b.id} className="tco-ds__treffer">
-                <div className="tco-ds__kopf">
+              <li key={b.id} className="portal-pls__treffer">
+                <div className="portal-pls__kopf">
                   <strong>{b.bezeichnung}</strong>
                   {(b.meins || data.alle) ? <ObjectStatus state="Positive">für dich sichtbar</ObjectStatus> : <ObjectStatus state="None">nicht für dich</ObjectStatus>}
                   {unbekannt(b) && <ObjectStatus state="Critical" showDefaultIcon>in Paperless nicht gefunden</ObjectStatus>}
@@ -91,7 +91,7 @@ function BereichDialog({ start, daten, onClose }: { start: Eingabe; daten: Berei
               <Button design="Transparent" onClick={() => onClose(false)}>Abbrechen</Button>
             </>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
-      <div className="tco-ds">
+      <div className="portal-pls">
         <Label required>Bezeichnung</Label>
         <Input value={e.bezeichnung} onInput={(x) => setE({ ...e, bezeichnung: x.target.value })} placeholder="z. B. Verträge" style={{ width: '100%' }} />
         <Label>Dokumenttyp in Paperless</Label>

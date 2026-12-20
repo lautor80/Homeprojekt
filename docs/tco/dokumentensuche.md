@@ -7,12 +7,14 @@ Linkdialog der Anlagen. Anwenderhandbuch: `modules/tco/anwenderhandbuch/dokument
 
 | Teil | Datei |
 | --- | --- |
-| Suche, Rechte, Fundstelle, Zwischenspeicher | `modules/tco/server/dokumentsuche/logik.ts` |
+| Suche, Rechte | `modules/tco/server/dokumentsuche/logik.ts` |
+| Volltext, Fundstelle, Zwischenspeicher, neueste Dokumente (für alle Module) | `server/src/lib/paperless-volltext.ts` (20.12.2026 aus der Dokumentensuche herausgelöst; die Vermietung nutzt denselben Kern mit ihrem eigenen Paperless) |
 | Routen (`/dokumentsuche`, `/dokumentsuche/dokument/:id`, `/dokumentsuche/bereiche`) | `modules/tco/server/dokumentsuche/routes.ts` |
 | Volltext-Aufruf an Paperless | `Paperless.volltext()` in `server/src/lib/paperless.ts` |
 | Suchbereiche | Tabelle `tco.ds_bereich` (Migration 221, Bereich Buchhaltung: 222) |
-| App | `modules/tco/web/dokumentsuche/Dokumentensuche.tsx`, Suchfeld `PaperlessSuche.tsx` |
-| Linkdialog der Anlagen | `WebModule.anlagenLinkSuche` → `LinkSuche.tsx`, Knopf im `AnlagenRahmen` |
+| App | `modules/tco/web/dokumentsuche/Dokumentensuche.tsx`, Suchfeld `@core/components/PaperlessSuche` (TCO-Hülle `PaperlessSuche.tsx` mit Quelle Dokumentensuche) |
+| Linkdialog der Anlagen | `WebModule.anlagenLinkSuche` → `LinkSuche.tsx`, Knopf im `AnlagenRahmen` – nur auf TCO-Seiten; in der Vermietung sucht der Knopf im Paperless der Vermietung (`docs/portal/anlagen.md`) |
+| Ablagefeld der Seitenleiste | `upload/Ablage.tsx` legt im TCO-Paperless ab und erscheint deshalb nur auf TCO- und allgemeinen Seiten (`imKontext` in `web/src/modules.ts`, 20.12.2026) |
 | Sitzung und TOP | `LinkDialog` in `vorstand/SitzungDialoge.tsx`: Suche unter Adresse/Bezeichnung (mit Suchrecht) |
 | Schadensmeldung | `DokumenteDialog` in `instandhaltung/Instandhaltung.tsx`: `PaperlessSuche` mit `quelle`, `auswahl`, `leerZeigen`; Route `/instandhaltung/paperless/suche` nutzt `volltextSuchen` mit dem Bereich der Instandhaltung (Typen/Pfade der Stammdaten + FI), Vorschau `/instandhaltung/paperless/:id/vorschau` |
 | Test | `server/test/tco_dokumentsuche.test.ts` |

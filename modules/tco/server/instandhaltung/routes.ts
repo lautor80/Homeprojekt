@@ -7,7 +7,7 @@ import { portalUrl } from '../../../../server/src/kennwort.js';
 import { mailVerfuegbar } from '../../../../server/src/lib/mail.js';
 import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { DB, liste, paperless, vereinLesen, type Verein } from '../verein.js';
-import { sicherSuchen, volltextSuchen, zuKurz } from '../dokumentsuche/logik.js';
+import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../dokumentsuche/logik.js';
 import { mailSenden } from '../kommunikation.js';
 import { P_VS } from '../vorstand/logik.js';
 import { heute } from '../format.js';
@@ -390,16 +390,7 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
     const { pl, typen, pfade } = await bereich(v, cfg);
     const filter: Record<string, string>[] = [...(typen.length ? [{ document_type__id__in: typen.join(',') }] : []), ...(pfade.length ? [{ storage_path__id__in: pfade.join(',') }] : [])];
     if (!filter.length) return { treffer: [], hinweis: 'In den Stammdaten der Instandhaltung sind keine Dokumenttypen oder Speicherpfade für Paperless eingetragen.' };
-    if (!q.trim()) {
-      const treffer = new Map<number, Record<string, any>>();
-      for (const f of filter) for (const d of await pl.dokumenteErsteSeite({ ...f, ordering: '-created' }, 30)) treffer.set(Number(d.id), d);
-      const out = [];
-      for (const d of treffer.values()) {
-        out.push({ id: Number(d.id), titel: String(d.title ?? ''), korrespondent: await pl.korrespondentName(d.correspondent), typ: '', pfad: '',
-          datum: String(d.created_date ?? d.created ?? '').slice(0, 10) || null, auszug: [], bereich: '' });
-      }
-      return { treffer: out.sort((a, b) => (b.datum ?? '').localeCompare(a.datum ?? '') || b.id - a.id).slice(0, 30), hinweis: null };
-    }
+    if (!q.trim()) return { treffer: await neuesteDokumente(pl, filter), hinweis: null };
     if (zuKurz(q)) return { treffer: [], hinweis: null };
     return sicherSuchen(() => volltextSuchen(pl, filter, q, {
       key: `ih:${typen.join(',')}:${pfade.join(',')}`,

@@ -14,7 +14,7 @@ import { useNavHinweise } from '../navhinweis';
 import { abgeschaltetePfade, behaelterEintraege, navAnordnen, navAufbauen, pfadAbgeschaltet, pfadAusserhalbZeitraum } from './nav';
 import { tagAnzeige } from '../datum';
 import { ArbeitsvorratWaechter } from '../arbeitsvorrat';
-import { enabledModules } from '../modules';
+import { enabledModules, imKontext } from '../modules';
 import type { NavEntry, RouteDef } from '../platform';
 import { ChangePasswordForm } from '../pages/AuthPages';
 import { toast } from '../toast';
@@ -154,7 +154,9 @@ export function Shell() {
   const ausPfade = useMemo(() => abgeschaltetePfade(modules, an), [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const routes: RouteDef[] = [...coreRoutes, ...modules.flatMap((m) => m.routes)];
-  const widgets = modules.flatMap((m) => m.sideWidgets ?? []).filter((w) => can(w.permission));
+  // Bausteine eines Moduls (z. B. TCO-Ablagefeld → TCO-Paperless) nur auf seinen eigenen und auf allgemeinen Seiten,
+  // nicht in einer anderen App (Vermietung legt in ihr eigenes Paperless ab) – 20.12.2026
+  const widgets = modules.flatMap((m) => (m.sideWidgets ?? []).filter((w) => can(w.permission) && imKontext(m.id, location.pathname)));
   const waechter = modules.flatMap((m) => m.waechter ?? []).filter((w) => can(w.permission));
   // Hinweise an Menüeinträgen („3 neu“) – am Eintrag selbst und, solange eingeklappt, an der Gruppe darüber
   const hinweise = useNavHinweise();

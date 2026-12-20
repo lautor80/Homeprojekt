@@ -70,7 +70,7 @@ Je Absender Name, Kurzname und E-Mail-Adressen; **Korrespondent anlegen** bzw. �
 ![Dokumenten-Upload: Metadaten für alle Dateien, Ablagefeld und Liste der Dateien](bilder/upload.png)
 
 1. Fülle **Metadaten für alle Dateien** aus: Dokumenttyp, Korrespondent, Speicherpfad, Tags und **Dokumentdatum (Vorschlag je Datei)**. Mit den Symbolen übernimmst du die **Voreinstellung** bzw. speicherst die Angaben **Als Voreinstellung** für das Ablagefeld.
-2. Zieh eine oder mehrere Dateien in das Feld **Dateien hier ablegen**, klicke zum Auswählen oder füge einen Screenshot mit Strg+V ein.
+2. Zieh eine oder mehrere Dateien in das Feld **Dateien hier ablegen**, klicke zum Auswählen oder füge einen Screenshot mit Strg+V ein. Mit **Scannen** fotografierst du ein Papier mit mehreren Seiten und bekommst ein PDF in die Liste (siehe *Bedienung → Dokumente mit der Kamera scannen*).
 3. Prüfe die Liste: **Dateiname**, **Titel in Paperless** und **Dokumentdatum** sind je Datei änderbar; **Größe** und **Status**. Das X entfernt eine Datei.
 4. Klicke **n Datei(en) übertragen**. **Liste zurücksetzen** leert die Liste.
 

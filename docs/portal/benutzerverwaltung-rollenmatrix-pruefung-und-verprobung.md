@@ -21,3 +21,5 @@ Die Administration hat den Menüpunkt **Benutzerverwaltung** mit **Benutzer**, *
   Rolle, deaktivierte Rolle, gesperrter Benutzer). „Matrix“ stellt die Rollen der Probe nebeneinander.
 - Logik: `server/src/rollenpruefung.ts` (reine Funktionen), Oberfläche `web/src/pages/RollenmatrixPage.tsx` und `RollenMatrix.tsx`,
   Test `server/test/rollenmatrix.test.ts`.
+
+**Selbstbedienungsrechte** (`eigeneDaten: true` im Berechtigungskatalog, z. B. `tco.gutschein:einloesen`, `tco.verzehr:edit`, `tco.arbeitsstunden:melden`, `tco.vorstand:helfer`) bekommen die Anzeigeberechtigung desselben Objekts nicht als automatische Voraussetzung – die wäre ein Verwaltungsrecht über alle Datensätze. Test: `permissions.test.ts` (Mein Bereich setzt nur Rechte aus Mein Bereich voraus).

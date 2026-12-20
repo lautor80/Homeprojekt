@@ -45,12 +45,46 @@ dem keine Mieter wohnen. Es dient nur der **Dokumentation der aktuellen Verträg
 - **Arbeitsvorrat**: je Haus; bei mehreren Häusern steht der Name im Titel und der Eintrag öffnet die App mit diesem Haus.
   Für ein selbst bewohntes Haus nur Versorgungsverträge (Fristen, Preiserhöhung, Lücke, Ablesung zum Wechsel) und
   *Zählerstand zum Jahreswechsel* („für den Jahresverbrauch“), nie *Miete offen* oder *Nebenkostenabrechnung erstellen*.
-- **Löschen**: Reiter *Haus* → *Haus löschen* (mit Begründung), nur solange das Haus keine Wohnungen, Zähler und Kosten hat;
-  das letzte Haus bleibt.
-- **Rechte**: wie bisher je App, nicht je Haus – wer die Vermietung sieht, sieht alle Häuser.
+- **Löschen**: Reiter *Haus* → *Haus löschen* (mit Begründung), nur solange das Haus keine Wohnungen, Zähler, Kosten und
+  Zugriffe von Benutzern hat; das letzte Haus bleibt.
+- **Rechte**: je App über die Rolle; *worauf* sie wirken, regelt der **Zugriff je Haus bzw. Wohnung** (nächster Abschnitt).
 - Technik: Die Oberfläche schickt das gewählte Haus im Kopf `x-miete-haus` (Links in einem neuen Tab als `?haus=`); ohne
   Angabe gilt das erste Haus. Ein nicht mehr vorhandenes Haus ist ein Fehler („bitte die Seite neu laden“), damit nichts im
   falschen Haus landet.
+
+## Zugriff je Haus bzw. Wohnung
+
+Stand 20.12.2026 (Torsten): Ein Benutzer kann auf einzelne Häuser oder Wohnungen beschränkt werden – z. B. ein Mieter, der nur
+seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter, *was* er darf (ansehen, erfassen …), der Zugriff,
+*worauf*.
+
+- **Pflege**: *Haus und Mieter* → Reiter **Zugriff** (nur mit „Haus und Mieter pflegen“ und ohne eigene Beschränkung) →
+  *Benutzer berechtigen*: Benutzer, **Ganzes Haus** oder einzelne **Wohnungen**. Gilt für das oben gewählte Haus; für weitere
+  Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
+  entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
+  sich nicht löschen.
+- **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. **Mit Eintrag**: nur die eingetragenen Häuser –
+  Hausauswahl, Arbeitsvorrat und jede Anfrage.
+- **Ganzes Haus**: alle Apps im Haus, soweit die Rolle sie erlaubt.
+- **Wohnung**: *Zähler* der Wohnung und Zähler des Hauses ohne Wohnung (Hauptzähler, Allgemeinstrom) – ansehen und ablesen;
+  *Versorgungsverträge* dieser Zähler; *Haus und Mieter* mit der eigenen Wohnung und dem eigenen *Mietverhältnis*;
+  *Mieteinnahmen* des eigenen Mietverhältnisses; *Nebenkostenabrechnung* mit den Gesamtkosten je Kostenart und nur dem Anteil
+  der eigenen Wohnung (ohne Vermieteranteil und Kostenaufteilung). *Übersicht*, *Laufende Kosten*, Kostenaufteilung, Import und
+  die Pflege von Haus, Wohnungen, Kostenarten und Zählern melden „Dafür ist der Zugriff auf das ganze Haus nötig“. Im
+  Arbeitsvorrat nur *Zählerstand zum Jahreswechsel* für die eigenen Zähler.
+- Technik: Tabelle `miete.zugriff` (Benutzer, Haus, Wohnung oder leer = ganzes Haus; Änderungsbeleg `MIETZUGRIFF`);
+  `modules/miete/server/zugriff.ts` prüft zentral in einem preHandler aller Routen `/api/m/miete`: Objekte mit `:id` über
+  ihren Ort (Haus, Wohnung), alle übrigen über das gewählte Haus; Routen, die auch mit Wohnungszugriff gehen, stehen in
+  `NUR_WOHNUNG`, die Listen filtern selbst. Oberfläche: `useZugriff()` in `web/haus.tsx`.
+
+### Erinnerung an die Zählerstände (Push)
+
+Am **1. jedes Monats** eine Push-Nachricht „Zählerstände erfassen“ an jeden, der Zählerstände erfassen darf
+(`miete.zaehler:edit`) – je Benutzer nur für die aktiven Zähler **seiner** Häuser bzw. Wohnungen und nur, wenn für einen davon
+seit dem **25. des Vormonats** kein Stand erfasst ist. Die Nachricht nennt die Zähler und öffnet die App *Zähler*. Abwählbar je
+Benutzer (Benutzermenü → Benachrichtigungen → *Vermietung*). Job **Zählerstände: Erinnerung am Monatsersten**
+(`miete.ablesung.erinnerung`, Administration → System → Jobs): läuft täglich um 08:47, sendet nur am 1.; *Jetzt ausführen*
+sendet sofort.
 
 ## Zählerstände importieren
 
@@ -161,6 +195,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   ist es in der Datenbank im Klartext (wie die übrigen Zugangsdaten des Portals, z. B. Verbindungen) – Sicherungen daher
   verschlüsselt anlegen. Passwort leeren und sichern = löschen.
 - **Preise ab Stichtag** (brutto): Arbeitspreis ct/kWh, Grundpreis €/Monat, Abschlag €/Monat. Preisänderung = neue Zeile.
+  Jede Zeile lässt sich ändern (Stift), auch *Gültig ab*. Wird der Lieferbeginn im Vertrag verschoben, wandert der erste
+  Preis mit, wenn er ab dem alten Beginn galt oder erst nach dem neuen beginnt (z. B. Grundversorgung rückwirkend ab Wechsel).
 - **Monatlicher Abschlag** (20.12.2026, Torsten): auch im Dialog *Vertrag ändern* (vorbelegt mit dem heute gültigen Abschlag).
   Geändert fragt das Portal *Neuer Abschlag gilt ab* (Standard 1. des Monats) und legt einen neuen Stand unter *Preise ab
   Stichtag* an – Arbeits- und Grundpreis bleiben, die Abschlagshistorie für Hochrechnung und Nachzahlung bleibt erhalten.
@@ -190,7 +226,10 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   bestehenden Vertrags: abgelegtes PDF wird ebenfalls ausgelesen → *Erkannte Werte übernehmen* bzw. *als neuen Preis vormerken*.
 - **Anlagen**: Anlagen-Rahmen (`AnlagenRahmen`), Ablagekontext *Versorgungsvertrag* (`versorgung.vertrag`: Titel
   „Versorgungsvertrag {zaehler} – {anbieter} {tarif}“, Korrespondent = Anbieter, Tags „Versorgungsvertrag, {objekt}“); das Portal
-  speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich.
+  speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich – auch schon beim neuen Vertrag
+  (*Link verknüpfen* bzw. **Paperless-Dokument verknüpfen**; vorgemerkt, mit dem Sichern verknüpft). Die Suche des Rahmens läuft
+  im **Paperless der Vermietung**, nie im TCO-Paperless (20.12.2026, Torsten: „Suche im Kontext“; `PaperlessSuche.tsx`); der
+  gewählte Treffer hängt als Paperless-Dokument am Vertrag (`paperless_id`, Symbol „in Paperless abgelegt“), nicht als Link.
 - **Seit Vertragsbeginn** (20.12.2026, Torsten): Die Vertragsliste zeigt je Vertrag Verbrauch und Kosten ab Vertragsbeginn bis zur
   letzten Ablesung im Vertrag (bzw. Vertragsende), ohne Schätzung darüber hinaus; „*“ = Teil geschätzt (Ablesung zum Beginn fehlt).
 - **Folgevertrag** (20.12.2026, Torsten): abgeschlossener Vertrag mit Lieferbeginn in der Zukunft. Kein eigener gespeicherter
@@ -225,7 +264,10 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 
 - Zugang **Paperless-ngx Vermietung** (`miete.paperless`), Prüfung auf eindeutige Adresse wie bei allen Bereichen.
 - Ablagekontexte (Administration → Schnittstellen → Paperless → Vermietung): *Kostenbeleg* (`kosten.beleg`: Titel „{kostenart} {zeitraum} – {lieferant}“, Korrespondent = Lieferant, Tags „Nebenkosten, {objekt}“) und *Nebenkostenabrechnung an den Mieter* (`abrechnung`).
-- Verknüpfung wird im Portal gespeichert (`miete.kosten.paperless_id`, `miete.abrechnungen.paperless_id`); Belege öffnet das Portal über `GET /api/m/miete/paperless/:id/datei` (Ablage intern, nichts verlässt das Haus).
+- Verknüpfung wird im Portal gespeichert (`miete.kosten.paperless_id`, `miete.abrechnungen.paperless_id`, `miete.versorgung_anlagen.paperless_id`); Belege öffnet das Portal über `GET /api/m/miete/paperless/:id/datei` (Ablage intern, nichts verlässt das Haus).
+- **Suche im Kontext** (20.12.2026): `GET /api/m/miete/paperless/suche?q=` – Livesuche (Volltext, Fundstelle, Nummer ab einer Ziffer, ohne Begriff die neuesten Dokumente) nur im Paperless der Vermietung, Antwort `{ treffer, hinweis }` wie die TCO-Dokumentensuche (gemeinsamer Kern `server/src/lib/paperless-volltext.ts`). Genutzt in *Laufende Kosten → Suchen* und im Anlagen-Rahmen der Versorgungsverträge. Recht: Laufende Kosten, Nebenkostenabrechnung oder Versorgungsverträge ansehen, und **kein Eintrag unter Zugriff** (`paperlessFreiPruefen` in `zugriff.ts`): Das private Paperless hält die Dokumente aller Häuser, deshalb suchen, öffnen nicht verknüpfter Dokumente und Verknüpfen per Nummer nur ohne Beschränkung auf Häuser oder Wohnungen.
+- Das Ablagefeld unten in der Seitenleiste gehört zum TCO (legt im Vereins-Paperless ab) und ist auf Seiten der Vermietung ausgeblendet; hier legen die Ablageflächen der Seiten im Paperless der Vermietung ab.
+- Test: `server/test/miete_paperless_suche.test.ts` (zwei Paperless-Attrappen: das des Vereins wird nie gefragt).
 
 ## Technik
 
@@ -255,6 +297,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/migrations/008_mehrere_haeuser.sql` | Mehrere Häuser: `objekt.nutzung` (vermietet/eigen), `objekt.sort`; `objekt_id` an Wohnungen, Zählern, Kostenarten, Kosten, Abrechnungszeiträumen; Bestand = Haus 1 |
 | `modules/miete/server/haus.ts`, `modules/miete/web/haus.tsx` | Gewähltes Haus je Anfrage (`x-miete-haus`), Prüfung „gleiches Haus“; Hausauswahl, `mitHaus()` je App |
 | `server/test/miete_haeuser.test.ts` | Wohnhaus neben dem Mietshaus: getrennte Daten, Versorgungsvertrag und Kosten, keine Mieter/Abrechnung, Hausgrenzen, Löschen |
+| `modules/miete/server/migrations/011_zugriff.sql`, `zugriff.ts` | Zugriff je Haus bzw. Wohnung (`miete.zugriff`), zentrale Prüfung aller Routen |
+| `modules/miete/server/ablese-erinnerung.ts` | Job und Push-Art der monatlichen Erinnerung an die Zählerstände |
+| `server/test/miete_zugriff_db.test.ts` | Mieter auf seine Wohnung beschränkt: Sichtbarkeit, Ablesungen, Abrechnungsanteil, ganzes Haus, Pflege, Erinnerung |
 | `server/test/miete_abrechnungszeitraum.test.ts` | Abrechnungszeitraum: Prüfregeln, Verbrauch ab Einzugsablesung, erstes Jahr ab Einzug mit Wärmepumpe zu gleichen Teilen |
 
 ## Nächste Ausbaustufen (nicht umgesetzt)
@@ -265,3 +310,49 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 4. **Anlage V / Steuer**: Einnahmen-/Werbungskostenübersicht je Jahr (Kaltmiete, umgelegte Nebenkosten, Abschreibung, Zinsen).
 5. ~~Mehrere Häuser~~ – umgesetzt 20.12.2026 (vermietet oder selbst bewohnt). Offen: Rechte je Haus, Versorgungsverträge für Gas/Wasser/Internet.
 6. Abgeschaltete Funktionen über den Funktionsschalter (z. B. „Monat buchen“).
+
+## Zählerstände erfassen wie beim TC Oberthal
+
+Stand 20.12.2026 (Torsten: „Übernimm die Zählerfunktionalitäten aus dem TCO-Instandhaltungskapitel“). Die Vermietung nutzt
+denselben Baustein wie *TC Oberthal → Instandhaltung → Zählerstände* – Dialog, Handy-Seite, QR-Code und Prüfregeln gibt es nur
+einmal im Kern (Wiederverwendung statt Kopie):
+
+| Teil | Datei |
+| --- | --- |
+| Prüfregeln (Verbrauch, Überlauf, Ø je Tag, Plausibilität) | `server/src/zaehlerstand.ts` |
+| Eingabe, Foto lesen, Warnung durchsetzen (409) | `server/src/lib/zaehlerstand.ts` |
+| Dialog, Handy-Rundgang, QR-Dialog | `web/src/components/zaehler/StandErfassung.tsx` |
+| Foto im Browser verkleinern | `web/src/foto.ts` |
+
+**Was neu ist** (Recht `miete.zaehler:edit`, Seite *Zähler*):
+- **Ablesung** öffnet den gemeinsamen Dialog *Zählerstand erfassen*: Datum (nicht in der Zukunft), Stand mit Komma,
+  **Art** *Ablesung* oder *Schätzung*, Notiz und **Foto vom Zählwerk** (Kamera am Handy, vor dem Hochladen verkleinert).
+- **Prüfung schon beim Tippen**: „Verbrauch seit … (Ø … je Tag)“. **Gesperrt** sind ein Stand kleiner als der vorige („Wurde der
+  Zähler getauscht? Dann einen neuen Zähler anlegen und den alten ausblenden.“), größer als der folgende, ein Datum in der
+  Zukunft und ein zweiter Stand am selben Tag (bisher wurde der alte still überschrieben). **Warnung** mit *Trotzdem sichern* bei
+  mehr als dreimal so hohem Verbrauch wie üblich (ab drei bisherigen Abschnitten) oder über 60 Tagen ohne Verbrauch.
+- Tabelle je Jahr: Schätzungen gelb markiert, neue Spalten **Erfasst von** und **Foto** (Kamera-Symbol öffnet das Foto), je Zeile
+  **Ändern** (Stift, gleicher Dialog, Foto ersetzen oder entfernen) und **Löschen** (mit Begründung im Änderungsprotokoll).
+- **QR-Code** im Kartenkopf (neben *Ablesung*): zum Ausdrucken und Aufkleben; er öffnet am Handy
+  `/miete/zaehler/erfassen?haus=<Haus>&zaehler=<Zähler>` – das Haus steckt im Code, auch bei mehreren Häusern.
+- **Am Handy erfassen** (Kopfzeile, am Handy im Menü „…“): Rundgang durch alle eingeblendeten Zähler des Hauses in der Reihenfolge
+  der Seite (Hauptzähler, dahinter seine Unterzähler). Nach *Zählerstand sichern* steht oben die Bestätigung mit
+  **Weiter: <nächster Zähler>**. Ausgeblendete Zähler fallen aus dem Rundgang.
+- Bewusst **nicht** übernommen (Vorschlag 20.12.): Ableseintervall/Fälligkeit (die Vermietung erinnert zum Jahreswechsel und vor
+  Vertragswechseln), Prognose/Kosten/Diagramme (stehen in den Versorgungsverträgen), Zählerwechsel *Ausbau/Einbau* (hier: neuer
+  Zähler, alter ausblenden; die Tabelle erlaubt ohnehin nur einen Stand je Tag), Überlauf (keine Stellenzahl hinterlegt).
+  Den **Ablesebogen als PDF** braucht Torsten nicht (20.12.2026).
+- Datenbank: Migration `miete/011_ablesung_foto.sql` (Spalten `art`, `foto`, `foto_typ`, `erfasst_von`; Foto wird im
+  Änderungsprotokoll maskiert). Schnittstellen: `POST …/zaehler/:id/ablesungen/pruefen`, `POST …/zaehler/:id/ablesungen`,
+  `PUT …/ablesungen/:id`, `DELETE …/ablesungen/:id` (Begründung), `GET …/ablesungen/:id/foto`, `GET …/zaehler/:id/qr`
+  (braucht die Portal-Adresse unter Administration → Einstellungen). Alle prüfen, dass der Zähler zum gewählten Haus gehört.
+- Am Handy geprüft (360 px und iPhone 13): kein seitliches Überlaufen, Zahlentastatur mit Komma im Feld *Zählerstand*
+  (gilt auch für den TC Oberthal), Aktionen der Ablesetabelle bleiben rechts fest stehen.
+- **Recht „Nur Zählerstände erfassen“** (`miete.ablesung:edit`, Torsten 20.12.2026: „eigenes Recht bauen“), z. B. für einen
+  Hausmeister: Administration → Rollen → Vermietung → Zähler. Damit darf man Stände **erfassen** (Handy-Seite per QR-Code oder über die
+  vorhandene Kachel **Zähler**, die ihn direkt zur Erfassung führt – bewusst keine zweite Kachel, Torsten 20.12.2026; mit Foto und Prüfung) und sieht je Zähler nur den **letzten Stand** – kein Ändern, Löschen, Import, keine
+  Zählerpflege, keine Wohnungen, Verträge oder Kosten. *Erfasst von* zeigt den angemeldeten Benutzer; einen festen
+  Erfassungsbenutzer gibt es nicht. *Zähler pflegen* (`miete.zaehler:edit`) setzt das neue Recht voraus; Migration
+  `miete/012_recht_ablesung.sql` gibt es allen Rollen, die bisher Zähler pflegen durften. Wer zusätzlich *Zähler anzeigen* hat, sieht
+  auf der Seite *Zähler* die Knöpfe *Ablesung* und *Am Handy erfassen*, aber nicht *Ändern*/*Löschen*.
+- Test: `server/test/miete_ablesungen.test.ts`.

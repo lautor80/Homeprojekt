@@ -26,12 +26,13 @@ import { OnlineLeiste, OnlineSymbol } from './OnlineTeilnahme';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
-import { Fahrgemeinschaft, fahrtKurz, useFahrten } from './Fahrgemeinschaft';
+import { RouteBlock, routeKurz, useRoute } from './Route';
+import { Anfahrt, AnfahrtZeile, FAHRT_TEXT, fahrtArt, fahrtKurz, useFahrten } from './Fahrgemeinschaft';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 import './kalender.css';
 import { eur as euro, zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
-import { DIALOG_BREITE } from '@core/geraet';
+import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
 
 /**
  * Vereinskalender: Veranstaltungen ankündigen und beschreiben, Mitglieder melden sich an bzw. ab.
@@ -541,14 +542,26 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
   }
   // Fahrgemeinschaft: lädt mit jeder neu geladenen Veranstaltung (z. B. nach einer Zusage) neu
   const fahrt = useFahrten(id, x);
+  // Anfahrt als Seitenleiste rechts; schmaler als ein Tablet: Zeile „Anfahrt“, die ein eigenes Fenster öffnet
+  const schmal = useKlein(BREITE.tablet);
+  const [anfahrtOffen, setAnfahrtOffen] = useState(false);
+  // Route vom Clubhaus zum (fremden) Spielort – nur mit Fahrgemeinschaft, dort steht sie oben in der Anfahrt
+  const route = useRoute(id, !!fahrt.d?.aktiv && !!x?.event.spielort && !x.event.spielort.eigen && !x.event.abgesagt);
   if (!x) return null;
   const e = x.event;
   const fahrtAktiv = !!fahrt.d?.aktiv && !e.abgesagt;
-  const fahrtTeil = <Fahrgemeinschaft id={id} d={fahrt.d} laden={fahrt.laden} pflege={pflege} zugesagt={e.mein_status === 'ZUSAGE'} onError={onError} />;
+  const fahrtTeil = <>
+    {route && <RouteBlock r={route} titel={e.titel} />}
+    <Anfahrt id={id} d={fahrt.d} laden={fahrt.laden} pflege={pflege} zugesagt={e.mein_status === 'ZUSAGE'} vorschlagAbfahrt={route?.losfahren} onError={onError} />
+  </>;
+  const seite = fahrtAktiv && !schmal;
+  /** Name in der Teilnehmerliste: Farbe zeigt, wie die Person hinkommt */
+  const fahrtKlasse = (p: { adrnr?: string; name: string }) => { const a = fahrtArt(fahrtAktiv ? fahrt.d : null, p); return a ? ` portal-fg__chip portal-fg__chip--${a}` : ''; };
+  const fahrtTitel = (p: { adrnr?: string; name: string }) => { const a = fahrtArt(fahrtAktiv ? fahrt.d : null, p); return a ? FAHRT_TEXT[a] : undefined; };
   const familieMelden = (e.familie ?? []).some((f) => f.adrnr !== x.ich);
   const setzeFuer = (adrnr: string, status: Status | null) => lauf(() => api.post(`${K}/${id}/teilnehmer`, { adrnr, status }));
   return createPortal(
-    <Dialog open headerText={e.titel} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
+    <Dialog open headerText={e.titel} onClose={onClose} style={{ width: seite ? DIALOG_BREITE.XL : DIALOG_BREITE.L }}
             footer={<FussLeiste startContent={pflege ? <>
                            <Button icon="edit" onClick={() => onBearbeiten(e)}>Bearbeiten</Button>
                            <Button icon="copy" onClick={() => onKopieren(e)}>Kopieren</Button>
@@ -566,6 +579,13 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
                      text={`„${e.titel}“ endgültig löschen? Das geht nur, solange niemand angemeldet ist, und lässt sich nicht rückgängig machen.`}
                      onCancel={() => setLoeschen(false)}
                      onConfirm={() => { setLoeschen(false); lauf(async () => { const t = await api.del<{ text: string }>(`${K}/${id}`); onClose(); return t; }); }} />
+      {anfahrtOffen && fahrtAktiv && (
+        <Dialog open headerText={`Anfahrt · ${fahrtKurz(fahrt.d)}`} onClose={() => setAnfahrtOffen(false)} style={{ width: DIALOG_BREITE.M }}
+                footer={<FussLeiste endContent={<Button onClick={() => setAnfahrtOffen(false)}>Schließen</Button>} />}>
+          {fahrtTeil}
+        </Dialog>
+      )}
+      <div className={seite ? 'portal-kal__mit-seite' : undefined}>
       <div className="portal-kal__detail">
         {e.abgesagt && <MessageStrip design="Negative" hideCloseButton>Diese Veranstaltung ist abgesagt.</MessageStrip>}
         <div className="portal-kal__fakten">
@@ -639,21 +659,21 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
           </section>
         )}
 
+        {/* schmal: eine Zeile „Anfahrt“ statt der Seitenleiste */}
+        {fahrtAktiv && schmal && fahrt.d && <AnfahrtZeile d={fahrt.d} route={route ? routeKurz(route) : undefined} onOeffnen={() => setAnfahrtOffen(true)} />}
         {e.anmeldung && (
           <section>
             <Label showColon>
-              {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{e.warteliste ? ` · ${e.warteliste} auf der Warteliste` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht` : ''}{fahrtAktiv ? fahrtKurz(fahrt.d) : ''}
+              {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{e.warteliste ? ` · ${e.warteliste} auf der Warteliste` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht` : ''}
             </Label>
-            {/* Fahrgemeinschaft direkt in der Teilnehmerliste: je Auto eine Karte, darunter wer noch ohne Fahrt ist */}
-            {fahrtAktiv && fahrtTeil}
-            {!pflege && !(fahrtAktiv && e.teilnehmer_sichtbar) && (x.teilnehmer.zusagen.length
-              ? <div className="portal-kal__namen">{x.teilnehmer.zusagen.map((z) => <span key={z.name}>{z.name}{z.begleitung ? ` +${z.begleitung}` : ''}{lkText(z.lk)}</span>)}</div>
+            {!pflege && (x.teilnehmer.zusagen.length
+              ? <div className="portal-kal__namen">{x.teilnehmer.zusagen.map((z) => <span key={z.name} className={fahrtKlasse(z).trim() || undefined} title={fahrtTitel(z)}>{z.name}{z.begleitung ? ` +${z.begleitung}` : ''}{lkText(z.lk)}</span>)}</div>
               : <Text className="portal-muted portal-small">{e.teilnehmer_sichtbar ? 'Noch keine Zusagen.' : 'Die Teilnehmerliste ist nur für die Organisatoren sichtbar.'}</Text>)}
             {pflege && (
               <div className="portal-kal__tabelle">
                 {x.teilnehmer.liste.map((t) => (
                   <div key={t.adrnr} className="portal-kal__tn">
-                    <span>{t.name}{t.begleitung ? ` +${t.begleitung}` : ''}{lkText(t.lk)}{t.kommentar && <span className="portal-muted"> – {t.kommentar}</span>}</span>
+                    <span>{t.status === 'ZUSAGE' && fahrtTitel(t) && <span className={fahrtKlasse(t).trim()} style={{ marginRight: '0.375rem' }}>{fahrtTitel(t)}</span>}{t.name}{t.begleitung ? ` +${t.begleitung}` : ''}{lkText(t.lk)}{t.kommentar && <span className="portal-muted"> – {t.kommentar}</span>}</span>
                     <Select style={{ width: '9rem' }} disabled={busy} onChange={(ev) => { const s = (ev.detail.selectedOption as HTMLElement).dataset.s; setzeFuer(t.adrnr, s === 'X' ? null : s as Status); }}>
                       {(['ZUSAGE', 'VIELLEICHT', 'ABSAGE', 'WARTELISTE'] as Status[]).map((s) => <Option key={s} data-s={s} selected={t.status === s}>{STATUS_TEXT[s]}</Option>)}
                       <Option data-s="X">entfernen</Option>
@@ -678,15 +698,18 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
             )}
           </section>
         )}
-        {/* ohne Anmeldung keine Teilnehmerliste: Fahrgemeinschaft dann für sich; ausgeschaltet zeigt die Pflege hier „anbieten“ */}
-        {!e.abgesagt && (!e.anmeldung || !fahrtAktiv) && (fahrtAktiv || pflege) && (
-          <section>
-            {fahrtAktiv && <Label showColon>Fahrgemeinschaft{fahrtKurz(fahrt.d)}</Label>}
-            {fahrtTeil}
-          </section>
-        )}
+        {/* ausgeschaltet: die Pflege bietet hier eine Fahrgemeinschaft an */}
+        {!e.abgesagt && !fahrtAktiv && pflege && <Anfahrt id={id} d={fahrt.d} laden={fahrt.laden} pflege zugesagt={false} onError={onError} />}
         <Helferplan id={id} onError={onError} />
         {pflege && e.gebuehr ? <Gebuehren id={id} onError={onError} /> : null}
+      </div>
+      {seite && (
+        <aside className="portal-fg-seite" aria-label="Anfahrt">
+          <div className="portal-fg-seite__kopf"><Icon name="car-rental" className="portal-fg__ico portal-fg__ico--auto" /><strong>Anfahrt</strong><span className="portal-muted portal-small">{fahrtKurz(fahrt.d)}</span></div>
+          {fahrtTeil}
+          {e.spielort && !e.spielort.eigen && <div className="portal-muted portal-small">Ziel: {e.spielort.name}{adresseText(e.spielort) ? `, ${adresseText(e.spielort)}` : ''}</div>}
+        </aside>
+      )}
       </div>
     </Dialog>,
     document.body,

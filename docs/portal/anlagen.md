@@ -16,11 +16,29 @@ Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahm
    - Herkunft bzw. Zusatz, grau, z. B. „aus Thema „…““, „Vorgang „…““, „zur Aufgabe „…““ oder wer die Anlage abgelegt hat.
    - Entfernen (X), nur wenn die Anlage hier entfernt werden darf.
 3. **Ablagefläche** „Dateien hierher ziehen, klicken oder Strg+V“ (`AblageFlaeche` aus `@core/ablage`, kompakt).
+   Daneben **„Scannen“** (20.12.2026, `scannen`, im Rahmen Standard an): Seiten mit der Kamera fotografieren, ordnen, drehen
+   und als **ein mehrseitiges PDF** ablegen (`web/src/components/ScanDialog.tsx`, PDF aus `web/src/scan-pdf.ts` mit pdf-lib,
+   nachgeladen). Blattränder gerade ziehen (Standard an): Ecken automatisch finden und perspektivisch entzerren
+   (`web/src/scan-ecken.ts`, reines JS: Otsu-Schwelle, größte helle Fläche, konvexe Hülle, größtes Viereck, Homographie;
+   Canvas-Teil `web/src/scan-bild.ts`), Ecken je Seite von Hand nachziehbar. Wahlweise „Einzelne Bilder“ (JPEG je Seite). Das Ergebnis geht über dasselbe Ziel wie eine hineingezogene
+   Datei, also nach Paperless. Am Handy öffnet der Knopf sofort die Rückkamera (`capture="environment"`), am PC den Dialog.
+   `AblageFlaeche scannen` nur bei Ablagen setzen, die Dokumente annehmen (nicht bei CSV-Importen, Logos). Außerhalb des
+   Rahmens gesetzt bei: Dokumenten-Upload (wenn PDF erlaubt), Mitglieder-Dokumente, Transport-Auftrag und -Kontakt.
 4. **„Link verknüpfen“**: zwei Felder (Adresse, Bezeichnung), *Hinzufügen*.
-   Daneben **„Paperless-Dokument verknüpfen“** (17.12.2026): eingebettete Livesuche der Dokumentensuche
-   (`WebModule.anlagenLinkSuche`, im TCO-Modul `dokumentsuche/LinkSuche.tsx`). Der gewählte Treffer geht über dasselbe
-   `verknuepfen` als Link auf `/api/m/tco/dokumentsuche/dokument/<id>` – keine Kopie, Öffnen mit Rechteprüfung der Suchbereiche.
-   Sichtbar nur mit dem Recht des Moduls (`tco.dokumentsuche:display`); jede Anwendung mit `verknuepfen` bekommt ihn ohne Änderung.
+   Daneben **„Paperless-Dokument verknüpfen“** (17.12.2026): eingebettete Livesuche (`WebModule.anlagenLinkSuche`). Der gewählte
+   Treffer geht über dasselbe `verknuepfen` wie ein Link – keine Kopie.
+   **Im Kontext der App** (20.12.2026, Torsten): Es gilt nur die Suche des Moduls, zu dem die Seite gehört (erster Pfadteil,
+   `modulVonPfad` in `web/src/modules.ts`, oder Eigenschaft `modul`) – nie die eines anderen Moduls. Auf allgemeinen Seiten
+   (Startseite, z. B. Aufgabe aus dem Arbeitsvorrat) gilt wie bisher die erste Suche, die der Benutzer nutzen darf. Jedes Modul sucht in
+   seinem eigenen Paperless:
+   - **TCO**: `dokumentsuche/LinkSuche.tsx`, Link auf `/api/m/tco/dokumentsuche/dokument/<id>`, Öffnen mit Rechteprüfung der
+     Suchbereiche, Recht `tco.dokumentsuche:display`.
+   - **Vermietung**: `modules/miete/web/PaperlessSuche.tsx` (privates Paperless, Anbindung `miete.paperless`), Adresse
+     `/api/m/miete/paperless/<id>/datei`; der Server erkennt sie (`paperlessIdAusLink`) und legt ein Paperless-Dokument an, keinen
+     Link. Recht `miete.versorgung:display` oder `miete.kosten:display`.
+   - Ein Modul ohne `anlagenLinkSuche` (z. B. Transport) zeigt den Knopf nicht.
+   Neue Module: eigene Such-Route mit Antwort `{ treffer, hinweis }` (Kern `server/src/lib/paperless-volltext.ts`) und die
+   Oberfläche `@core/components/PaperlessSuche` mit `quelle`/`ansehen`.
 5. **Hinweis**, grau: „Dateien gehen nach Paperless, das Portal speichert nur die Verknüpfung.“ (`ANLAGEN_HINWEIS`), bei Bedarf
    mit einem Satz zum Bezug („Die Anlagen gehören zum Thema.“).
 
@@ -49,7 +67,7 @@ Zeigt eine Seite zwei Rahmen, hat nur der eigentliche Ablageort `seitenZiel`. Ei
 | Aufgabe (Vorstand, Meine Aufgaben) | `modules/tco/web/vorstand/AufgabeDetail.tsx` | zweiter Rahmen „zum Thema“ nur Anzeige |
 | Projekt | `modules/tco/web/projekte/Projektplanung.tsx` | eigene Anlagen am Projektthema; Anlagen der Themen und Vorgänge als Referenz |
 | Checkliste | `modules/tco/web/checklisten/ChecklistenZusatz.tsx` | Checkliste und Punkt |
-| Versorgungsvertrag (Vermietung) | `modules/miete/web/Versorgung.tsx` | beim neuen Vertrag vorgemerkt; abgelegte PDFs werden ausgelesen und belegen den Vertrag vor |
+| Versorgungsvertrag (Vermietung) | `modules/miete/web/Versorgung.tsx` | beim neuen Vertrag vorgemerkt (Dateien und Links); abgelegte PDFs werden ausgelesen und belegen den Vertrag vor |
 
 Noch mit eigener Darstellung (umstellen, wenn die Anwendung angefasst wird):
 

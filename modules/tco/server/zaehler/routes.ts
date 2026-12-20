@@ -12,6 +12,7 @@ import {
   uebersicht, vergleich, zaehlerAendern, zaehlerAnlegen, zaehlerEins, zaehlerLoeschen, zeitraum, type Ich,
 } from './daten.js';
 import { MEDIEN_KEYS, STAND_ARTEN_KEYS } from './logik.js';
+import { FOTO_LIMIT, standSchema as standSchemaFuer } from '../../../../server/src/lib/zaehlerstand.js';
 import { ablesebogenPdf } from './pdf.js';
 
 export { P_ZAEHLER };
@@ -52,15 +53,7 @@ const stammSchema = z.object({
   notiz: optTxt(2000),
 }) satisfies z.ZodType<ZaehlerStamm, unknown>;
 
-const standSchema = z.object({
-  datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT'),
-  stand: z.coerce.number({ error: 'Bitte den Stand als Zahl angeben.' }).min(0, 'Der Stand muss eine Zahl ab 0 sein.').max(99_999_999_999),
-  art: z.enum(STAND_ARTEN_KEYS).default('ABLESUNG'),
-  notiz: optTxt(500),
-  // data:-URL; undefined = unverändert, null = Foto entfernen
-  foto: z.string().max(4_500_000, 'Das Foto ist zu groß (höchstens 3 MB).').nullish(),
-  bestaetigt: z.boolean().default(false),
-}) satisfies z.ZodType<StandEingabe, unknown>;
+const standSchema = standSchemaFuer(STAND_ARTEN_KEYS) satisfies z.ZodType<StandEingabe, unknown>;
 
 const begruendung = z.object({ reason: z.string({ error: 'Bitte eine Begründung angeben.' }).trim().min(1, 'Bitte eine Begründung angeben.').max(500) });
 
@@ -70,7 +63,6 @@ export async function zaehlerRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_ZAEHLER.display) };
   const erfassen = { preHandler: requireAuth(P_ZAEHLER.edit) };
   const admin = { preHandler: requireAuth(P_ZAEHLER.admin) };
-  const FOTO_LIMIT = 6 * 1024 * 1024;
 
   // ---------------------------------------------------------------- Übersicht und Zähler
   app.get('/zaehler', lesen, async (req) => {

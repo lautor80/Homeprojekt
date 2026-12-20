@@ -16,6 +16,7 @@ import { P_SOLL } from '../soll/routes.js';
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
 import { PUSH, pushAnMitglieder } from '../push.js';
 import { fahrerSichern, fahrerZurueck, fahrtCfgLesen, fahrtCfgSichern, fahrtenLesen, fahrtSchalter, istMannschaftsfuehrer, mitfahren, selbstAnreise } from './fahrt.js';
+import { kachel, routeLesen } from './route.js';
 import { gruppeZurLiga, spielplanEvent, spielplanLesen } from './spielplan.js';
 import { nuligaVereine } from './nuliga-spielplan.js';
 import { abweichungBestaetigen, geokodieren, offeneLesen, spielortLoeschen, spielorteLesen, spielortSpeichern, textZuordnen } from './spielorte-db.js';
@@ -404,6 +405,17 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const { e, adrnr, alles } = await sichtbaresEvent(req, id.parse(req.params).id);
     return fahrtenLesen(DB, e, { adrnr, alles });
   });
+  /** Anfahrt: Route vom Clubhaus zum Spielort mit Fahrzeit, „Da sein“ und „Losfahren“ (null = kein fremder Spielort) */
+  app.get('/kalender/:id/route', lesen, async (req) => {
+    const { e } = await sichtbaresEvent(req, id.parse(req.params).id);
+    return { route: await routeLesen(DB, e) };
+  });
+  /** Kartenkachel (OpenStreetMap) über das Portal – der Browser lädt nichts von Dritten */
+  app.get('/kalender/karte/:z/:x/:y', lesen, async (req, reply) => {
+    const p = z.object({ z: z.coerce.number().int(), x: z.coerce.number().int(), y: z.coerce.number().int() }).parse(req.params);
+    const bild = await kachel(DB, p.z, p.x, p.y);
+    return reply.type('image/png').header('cache-control', 'private, max-age=604800').send(bild);
+  });
   const fahrerSchema = z.object({
     plaetze: z.coerce.number().int().min(1, 'Bitte mindestens einen freien Platz angeben.').max(8),
     abfahrt: z.string().trim().max(5).nullish().transform((x) => x || null),
@@ -456,7 +468,8 @@ export async function kalenderRoutes(app: FastifyInstance) {
   });
   app.get('/kalender/fahrgemeinschaft/cfg', pflege, async () => fahrtCfgLesen(DB));
   app.put('/kalender/fahrgemeinschaft/cfg', pflege, async (req) => {
-    const b = z.object({ hinweis_stunden: z.coerce.number().int().min(1).max(336), erinnerung_minuten: z.coerce.number().int().min(15).max(1440) }).parse(req.body);
+    const b = z.object({ hinweis_stunden: z.coerce.number().int().min(1).max(336), erinnerung_minuten: z.coerce.number().int().min(15).max(1440),
+      vorlauf_minuten: z.coerce.number().int().min(0).max(180).optional() }).parse(req.body);
     return { text: await change(req, (tx) => fahrtCfgSichern(tx, b), { action: 'KAL_FAHRT' }) };
   });
 

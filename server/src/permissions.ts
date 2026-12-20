@@ -15,6 +15,11 @@ export interface PermissionDef {
    * gilt automatisch als Voraussetzung jeder anderen Aktivität dieses Objekts.
    */
   requires?: string[];
+  /**
+   * Selbstbedienungsrecht für die eigenen Daten (Mein Bereich, z. B. „Meine Gutscheine“): braucht die
+   * Anzeigeberechtigung desselben Objekts NICHT – die ist ein Verwaltungsrecht (alle Datensätze).
+   */
+  eigeneDaten?: boolean;
   /** Kernrecht, das auch an einen API-Schlüssel der Basis vergeben werden darf (Pfade: auth.ts KERN_API_PFADE) */
   api?: boolean;
 }
@@ -67,7 +72,7 @@ export const corePermissions: PermissionDef[] = [
 
 /**
  * Gliedert die Berechtigungen eines Moduls nach Menübereich und App und ergänzt die
- * Voraussetzungen (explizite `requires` + Anzeigeberechtigung desselben Objekts).
+ * Voraussetzungen (explizite `requires` + Anzeigeberechtigung desselben Objekts, außer bei `eigeneDaten`).
  */
 export function gliedern(moduleName: string, perms: PermissionDef[]): PermissionArea[] {
   const ids = new Set(perms.map((p) => p.id));
@@ -82,7 +87,7 @@ export function gliedern(moduleName: string, perms: PermissionDef[]): Permission
     const [objekt, aktivitaet] = p.id.split(':');
     const anzeigen = `${objekt}:display`;
     const requires = new Set(p.requires ?? []);
-    if (aktivitaet !== 'display' && ids.has(anzeigen)) requires.add(anzeigen);
+    if (aktivitaet !== 'display' && !p.eigeneDaten && ids.has(anzeigen)) requires.add(anzeigen);
     requires.delete(p.id);
     app.permissions.push({ ...p, requires: [...requires] });
   }

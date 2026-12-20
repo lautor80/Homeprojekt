@@ -139,6 +139,18 @@ test('Versorgungsverträge: anlegen, wechseln, auswerten und direkt in die Neben
   assert.equal(ez.zugang_passwort_gesetzt, false);
   assert.equal((await admin('PUT', `${M}/versorgung/${e.id}`, { ...mitZugang, zugang_url: 'ftp://x' })).status, 400);
 
+  // Lieferbeginn verschieben: der erste Preis wandert mit; Preis samt „Gültig ab“ ändern, doppelter Stichtag abgelehnt
+  ok(await admin('PUT', `${M}/versorgung/${e.id}`, { ...ohnePasswort, beginn: '2027-03-01' }));
+  ez = ok(await admin('GET', `${M}/versorgung?jahr=2027`)).vertraege.find((x: any) => x.id === e.id);
+  assert.deepEqual(ez.preise.map((x: any) => x.gueltig_ab), ['2027-03-01']);
+  ok(await admin('POST', `${M}/versorgung/${e.id}/preise`, { gueltig_ab: '2027-06-01', arbeitspreis: 28, grundpreis: 9, abschlag: 130 }));
+  ez = ok(await admin('GET', `${M}/versorgung?jahr=2027`)).vertraege.find((x: any) => x.id === e.id);
+  const juni = ez.preise.find((x: any) => x.gueltig_ab === '2027-06-01');
+  ok(await admin('PUT', `${M}/versorgung/preise/${juni.id}`, { gueltig_ab: '2027-05-01', arbeitspreis: 27.5, grundpreis: 9, abschlag: 130 }));
+  ez = ok(await admin('GET', `${M}/versorgung?jahr=2027`)).vertraege.find((x: any) => x.id === e.id);
+  assert.deepEqual(ez.preise.map((x: any) => [x.gueltig_ab, x.arbeitspreis]).sort(), [['2027-03-01', 26.08], ['2027-05-01', 27.5]]);
+  assert.equal((await admin('PUT', `${M}/versorgung/preise/${juni.id}`, { gueltig_ab: '2027-03-01', arbeitspreis: 27.5, grundpreis: 9 })).status, 400);
+
   // Arbeitsvorrat läuft mit den Prüfungen der Versorgungsverträge durch
   ok(await admin('GET', '/api/arbeitsvorrat'));
 
