@@ -231,6 +231,7 @@ flowchart LR
 | core:hilfe | 19 |
 | core:jobs | 7 |
 | core:kiverbrauch | 4 |
+| core:kopia | 10 |
 | core:mail | 9 |
 | core:paperless | 5 |
 | core:push | 7 |

@@ -65,7 +65,8 @@ Gemeint ist: Der Server ist weg oder nicht mehr zu retten (Hardware defekt, Host
 | Daten | Sicherung | außer Haus? |
 |---|---|---|
 | Programm (Portal-Image, Stack-Dateien, n8n-Abläufe als JSON unter `docs/n8n/`) | GitHub und GitHub Container Registry | ja |
-| Portal-Datenbank | täglicher Export in die Nextcloud (Administration → System → Sicherung, Ordner `portal_<datum>_automatisch`, 5 Tage) | ja, wenn die Nextcloud nicht auf demselben Server läuft |
+| Portal-Datenbank | tägliche [Sicherung in die Nextcloud](sicherung-kopia.md) (Administration → System → Sicherung, verschlüsselt, nur Änderungen; 14 Tages-, 8 Wochen-, 12 Monatsstände) – sobald sie eingerichtet und eingeschaltet ist | ja, wenn die Nextcloud nicht auf demselben Server läuft |
+| Portal-Datenbank | bisheriger täglicher Export in die Nextcloud (Ordner `portal_<datum>_automatisch`, 5 Tage), solange der Job eingeplant ist | wie oben |
 | Portal-Datenbank | nächtlicher `pg_dump` im Volume `portal_backups` | nein – liegt auf demselben Server; die Liste „Nächtliche Datenbank-Sicherungen“ war am 20.12.2026 leer (prüfen, ob der Baustein `backup` läuft) |
 | Paperless-Datenbank | nächtlicher `pg_dump` im Volume `portal_backups` | nein |
 | Paperless-Dokumente (Volume `paperless_media`) | keine | **nein – Lücke** |
@@ -80,18 +81,20 @@ Die Zugänge, die im Portal gepflegt werden (Anbindungen unter Administration �
 3. **Stack anlegen:** In Portainer einen Stack aus `portainer-stack-komplett.yml` (GitHub, Branch `main`) anlegen und die Variablen aus dem Passwort-Tresor eintragen. Fehlt ein Wert, einen neuen Zufallswert setzen – Folge bei `N8N_ENCRYPTION_KEY`: gespeicherte n8n-Zugangsdaten sind unbrauchbar und werden neu eingetragen.
 4. **Portal starten:** Es kommt leer hoch, legt die Tabellen an und zeigt den Einrichtungsassistenten. Dort einen vorläufigen Administrator anlegen (wird durch die Rücksicherung ersetzt).
 5. **Nextcloud verbinden:** Administration → Schnittstellen → Nextcloud: Adresse, Benutzer, App-Passwort (aus dem Tresor; ein neues App-Passwort in der Nextcloud anlegen, falls das alte auf dem alten Server bekannt war).
-6. **Jüngste Sicherung holen:** In der Nextcloud den jüngsten Ordner `portal_<datum>_automatisch` (im Zielordner der Sicherung, z. B. „/30) Vorstand/Portal-Sicherungen“) als ZIP herunterladen. Nur ein Ordner mit `manifest.xml` ist vollständig.
-7. **Zurücksichern:** Administration → System → Sicherung → Datei hochladen → „Prüfen“ → „Zurücksichern“ (alle Bereiche). Danach gelten wieder die alten Benutzer und Kennwörter. Hinweis: Eine Rücksicherung in dieser Größe (über 800 MB) ist noch nicht getestet – siehe „Testen“.
+6. **Sicherung verbinden:** Administration → System → Sicherung → „Einrichten“: denselben Zielordner und das **Sicherungs-Passwort** vom Notfallblatt eintragen, speichern, „Verbindung testen“. Die vorhandenen Stände erscheinen in der Liste.
+7. **Zurücksichern:** Am jüngsten Stand „Zurücksichern“, `WIEDERHERSTELLEN` eintippen. Das Portal ersetzt die ganze Datenbank und startet neu. Danach gelten wieder die alten Benutzer und Kennwörter.
+   *Ohne eingerichtete Kopia-Sicherung (alter Export):* In der Nextcloud den jüngsten Ordner `portal_<datum>_automatisch` als ZIP herunterladen (nur mit `manifest.xml` vollständig) und unter Sicherung → „Sicherung hochladen“ zurücksichern. Eine Rücksicherung dieser Größe (über 800 MB) ist nicht getestet.
+   *Ohne Portal:* Mit dem Programm Kopia (kopia.io) per WebDAV auf den Ordner verbinden, `portal.dump` des jüngsten Stands speichern und mit `pg_restore` bzw. `restore.sh` einspielen.
 8. **Prüfen:** Anmelden mit dem eigenen Benutzer; Stichproben (Mitglieder, offene Rechnungen, Buchungen der letzten Tage); Administration → System → Jobs: alle eingeplant, Nextcloud-Export auf „jede Minute“; Testmail; Anbindungen testen.
 9. **Erreichbarkeit:** Domain bzw. Reverse Proxy (z. B. Pangolin) auf den neuen Server umstellen, `PORTAL_URL` prüfen, HTTPS-Zertifikat kontrollieren.
 10. **Paperless und n8n:** Paperless neu einrichten (`PAPERLESS_ADMIN_PASSWORD` aus dem Tresor). Die Dokumente sind ohne eigene Sicherung verloren; die Verweise im Portal auf Paperless-Dokumente laufen dann ins Leere. n8n-Abläufe aus `docs/n8n/*.json` importieren und die Zugangsdaten eintragen.
 11. **Nacharbeit:** Was seit der letzten Sicherung eingegeben wurde, fehlt (höchstens ein Tag). Mitglieder informieren, fehlende Buchungen und Zahlungen nachtragen (Bank- und SumUp-Umsätze erneut abrufen). Ablauf und Dauer im Vorstand protokollieren.
 
 *Vorsorge – damit der Wiederanlauf klappt*
-- Im Passwort-Tresor des Vorstands: Zugang zu Hoster und Server, Portainer, alle Stack-Variablen, Nextcloud-Zugang für die Sicherung, Kennwort verschlüsselter Sicherungen, Domain/DNS.
+- Im Passwort-Tresor des Vorstands: Zugang zu Hoster und Server, Portainer, alle Stack-Variablen, Nextcloud-Zugang für die Sicherung, **Sicherungs-Passwort (Notfallblatt aus Sicherung → Einrichten, auch ausgedruckt im Vereinsordner)**, Domain/DNS.
 - Die Nextcloud steht nicht auf demselben Server wie das Portal (sonst ist die Sicherung nicht außer Haus).
-- Paperless-Dokumente außer Haus sichern – noch offen (Vorschlag „Sicherung mit Delta-Load“, Konzept vom 20.12.2026).
-- **Testen:** Einmal im Quartal die jüngste Nextcloud-Sicherung in eine Testinstanz zurücksichern (Schritte 3–8) und das Datum im Vereinshandbuch unter „Voraussetzungen“ eintragen.
+- Paperless-Dokumente außer Haus sichern – noch offen (die Sicherung mit Delta-Load deckt bisher nur die Portal-Datenbank ab).
+- **Testen:** Das Portal spielt den jüngsten Stand jeden Sonntag selbst probeweise in eine Prüf-Datenbank ein (Sicherung → „Letzte Prüfung“; jederzeit mit „Testen“ am Stand). Zusätzlich einmal im Jahr den ganzen Wiederanlauf auf einer Testinstanz üben (Schritte 3–8) und das Datum im Vereinshandbuch unter „Voraussetzungen“ eintragen.
 
 ## Was im Verein schriftlich hinterlegt sein sollte (außerhalb des Portals)
 

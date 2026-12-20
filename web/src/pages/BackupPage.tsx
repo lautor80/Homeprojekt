@@ -15,6 +15,7 @@ import { schnittstelleLink } from '../schnittstellen';
 import { toast } from '../toast';
 import { AblageDialog } from '../ablage';
 import { DIALOG_BREITE } from '../geraet';
+import { KopiaSicherung } from './KopiaSicherung';
 
 /**
  * Sicherung und Rücksicherung aller Daten und Einstellungen (alle Anwendungen):
@@ -204,6 +205,8 @@ export function BackupPage() {
           {' '}({d.letzteRuecksicherung.schemas.join(', ')}). Sicherheitskopie davor: {d.letzteRuecksicherung.sicherheitskopie}.
         </MessageStrip>
       )}
+
+      <KopiaSicherung onError={setError} />
 
       <Section title="Sicherung erstellen" status={d ? <Text className="portal-muted">Datenbank {mb(d.datenbank)}</Text> : undefined}>
         <div className="portal-bk">

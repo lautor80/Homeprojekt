@@ -5,6 +5,17 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+# Kopia (Sicherung mit Delta-Load, docs/portal/sicherung-kopia.md): feste Version, Prüfsumme der Veröffentlichung geprüft.
+# Geladen mit Node (das Image hat weder curl noch wget). Neue Version: beide Werte aus checksums.txt der Veröffentlichung übernehmen.
+ARG KOPIA_VERSION=0.23.1
+ARG KOPIA_SHA256=416d0f84a3dbb321a8b2d8f0997b1a0a6e915babe79ee76fa6e4d2bd1e1c5178
+RUN node -e "const c=require('crypto'),fs=require('fs');fetch(process.argv[1]).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(a=>{const b=Buffer.from(a),h=c.createHash('sha256').update(b).digest('hex');if(h!==process.argv[2])throw new Error('Pruefsumme stimmt nicht: '+h);fs.writeFileSync('/tmp/kopia.tgz',b)})" \
+      "https://github.com/kopia/kopia/releases/download/v${KOPIA_VERSION}/kopia-${KOPIA_VERSION}-linux-x64.tar.gz" "${KOPIA_SHA256}" \
+    && mkdir -p /opt/kopia && tar -xzf /tmp/kopia.tgz -C /opt/kopia --strip-components=1 && /opt/kopia/kopia --version
+
+# ---------- Datenbank-Programme (pg_dump, pg_restore, psql) passend zur Datenbank des Stacks (postgres:16) ----------
+# Debian bookworm liefert nur Version 15; pg_dump muss mindestens so neu sein wie der Server.
+FROM postgres:16-bookworm AS pgclient
 
 # ---------- Laufzeit ----------
 FROM node:22-bookworm-slim
@@ -13,8 +24,15 @@ ENV NODE_ENV=production \
     PORT=8080
 WORKDIR /app
 # Texterkennung für eingefügte Screenshots und PDFs (Euroflex: Kontaktdaten einfügen, #158) – läuft lokal im Container
+# dazu: Bibliotheken für pg_dump/pg_restore/psql und Zertifikate für Kopia (HTTPS zur Nextcloud)
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu poppler-utils \
+      ca-certificates libssl3 libreadline8 libgssapi-krb5-2 libldap-2.5-0 \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=pgclient /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /usr/lib/postgresql/16/bin/psql /usr/local/bin/
+COPY --from=pgclient /usr/lib/x86_64-linux-gnu/libpq.so.5* /usr/lib/x86_64-linux-gnu/
+COPY --from=build /opt/kopia/kopia /usr/local/bin/kopia
+# bricht den Bau ab, wenn eines der Programme nicht startet (fehlende Bibliothek) – nicht erst nachts bei der Sicherung
+RUN kopia --version && pg_dump --version && pg_restore --version && psql --version
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

@@ -32,7 +32,7 @@ export const KERN_TABELLEN: TabellenBereich[] = [
   { bereich: 'Einstellungen', app: 'Claude-Verbrauch', tabellen: ['ki_*'] },
   { bereich: 'Einstellungen', app: 'Benachrichtigungen', tabellen: ['benachrichtigungen', 'push_*', 'arbeitsvorrat_gelesen'] },
   { bereich: 'System', app: 'Jobs', tabellen: ['job*'] },
-  { bereich: 'System', app: 'Sicherung', tabellen: ['backup_*'] },
+  { bereich: 'System', app: 'Sicherung', tabellen: ['backup_*', 'kopia_*'] },
   { bereich: 'System', app: 'Sperren', tabellen: ['sperren'] },
   { bereich: 'System', app: 'Tabellenansicht', tabellen: ['tabellen_papierkorb'] },
 ];

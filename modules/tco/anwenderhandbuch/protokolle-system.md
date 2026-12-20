@@ -28,7 +28,7 @@ Du findest sie im Menü unter **Administration → Protokolle** und **Administra
 
 | App | Wofür |
 | --- | --- |
-| Sicherung | Daten und Einstellungen sichern und zurücksichern, die nächtlichen Datenbanksicherungen ansehen und den Export in die Nextcloud überwachen. |
+| Sicherung | Daten und Einstellungen sichern und zurücksichern, die tägliche Sicherung in die Nextcloud (nur Änderungen, verschlüsselt) einrichten, prüfen und Stände zurücksichern, die nächtlichen Datenbanksicherungen ansehen. |
 | Sperren | Wer gerade welchen Datensatz bearbeitet. Eine hängende Sperre hebst du hier auf. |
 | Tabellenansicht | Alle Tabellen der Datenbank zum Ansehen, geordnet wie die Rollenpflege. Löschen nur mit eigenem Recht und Papierkorb. |
 | Jobs | Alle Hintergrundläufe, etwa Mahnwesen, Sammelversand, Erinnerungen und Sicherung. Je Job Plan, letzter Lauf und **Jetzt ausführen**. |
@@ -77,6 +77,7 @@ Ein Klick auf eine Zahl zeigt, wer die Funktion wie oft und zuletzt wann genutzt
 
 | Bereich | Inhalt |
 | --- | --- |
+| Sicherung in die Nextcloud | Kennzahlen **Letzte Sicherung**, **Zuletzt übertragen (nur Änderungen)**, **Belegt in der Nextcloud**, **Letzte Prüfung**; Liste der Stände mit **Stand**, **Art**, **Gesamt**, **Neu übertragen**, **Dauer**, **Behalten als**; je Stand Herunterladen, **Testen**, **Zurücksichern**; oben **Einrichten**, **Jetzt prüfen**, **Jetzt sichern** |
 | Sicherung erstellen | **Bereiche** wählen, **Format**, **Passwort (optional, verschlüsselt die Datei)**, **Notiz (optional)**, **Sicherung erstellen und herunterladen** |
 | Zurücksichern | **Sicherung hochladen**, **Passwort der Sicherung**, **Bereiche zurücksichern**, zur Bestätigung **WIEDERHERSTELLEN** eingeben, **Jetzt zurücksichern**. Werden Benutzer ersetzt, meldest du dich mit den Zugangsdaten aus der Sicherung neu an |
 | Nächtliche Sicherungen | Liste mit **Erstellt**, **Art**, **Format**, **Größe**, **Inhalt**, **Von**; **Herunterladen**, Löschen |
@@ -152,6 +153,26 @@ Jede App hat eigene Rechte (Administration → Rollen, Bereiche „Protokolle“
 - **So geht es:** **Sicherung hochladen** (oder **Zurücksichern** in der Liste), Passwort eingeben und **Öffnen**, Bereiche wählen, **WIEDERHERSTELLEN** eintippen, **Jetzt zurücksichern**.
 - **Wer darf:** Recht *Sicherungen hochladen und zurücksichern* (setzt *Sicherungen erstellen* voraus).
 - **Danach:** Die gewählten Bereiche werden durch den Stand der Sicherung ersetzt; spätere Änderungen sind weg. Werden Benutzer ersetzt, bist du abgemeldet und meldest dich mit den Zugangsdaten aus der Sicherung an. Eine neuere Sicherung als das Portal lässt sich nicht zurücksichern.
+
+### Sicherung in die Nextcloud einrichten
+- **So geht es:** **Einrichten**, **Zielordner** eintragen (eigener Ordner nur für diese Sicherung), Aufbewahrung prüfen, **Passwort** eintragen oder **Vorschlagen**, **Notfallblatt drucken**, Haken **Passwort ist außerhalb des Portals hinterlegt** setzen, **Verbindung testen**, Schalter **Tägliche Sicherung** einschalten, **Speichern**. Danach einmal **Jetzt sichern**.
+- **Wer darf:** Recht *Sicherungen erstellen*. Das Passwort anzeigen und das Notfallblatt mit Passwort drucken darf nur, wer auch zurücksichern darf.
+- **Danach:** Jede Nacht entsteht ein Stand. Der erste Lauf überträgt alles, danach nur noch die Änderungen. Ohne das Sicherungs-Passwort ist keine Sicherung lesbar, auch nicht für den Betreiber der Nextcloud. Ein anderes Passwort braucht einen neuen Zielordner.
+
+### Jetzt sichern, Jetzt prüfen
+- **So geht es:** **Jetzt sichern** legt sofort einen Stand an. **Jetzt prüfen** lädt eine Stichprobe der gesicherten Blöcke zurück und spielt den jüngsten Stand probeweise ein.
+- **Wer darf:** Recht *Sicherungen erstellen*.
+- **Danach:** Das Ergebnis steht in den Kennzahlen. Scheitert ein Lauf oder ist der letzte Stand älter als 36 Stunden, steht ein Hinweis im Arbeitsvorrat.
+
+### Stand herunterladen, Testen
+- **So geht es:** Am Stand das Download-Symbol bzw. **Testen**.
+- **Wer darf:** Recht *Sicherungen erstellen*.
+- **Danach:** Herunterladen liefert den Datenbank-Abzug (portal.dump, unverschlüsselt, für pg_restore). **Testen** spielt den Stand in eine eigene Prüf-Datenbank ein, vergleicht Tabellen, Datensätze und Migrationen mit den Werten vom Sichern und löscht die Prüf-Datenbank wieder. Die echten Daten bleiben unberührt.
+
+### Stand zurücksichern
+- **So geht es:** Am Stand **Zurücksichern**, **WIEDERHERSTELLEN** eintippen, **Jetzt zurücksichern**.
+- **Wer darf:** Recht *Sicherungen hochladen und zurücksichern*.
+- **Danach:** Das Portal sichert zuerst den jetzigen Stand („vor Rücksicherung“), sperrt sich für alle, ersetzt die ganze Datenbank durch den gewählten Stand und startet neu. Alle sind abgemeldet, es gelten Benutzer und Kennwörter des Stands. Alles, was danach eingegeben wurde, ist weg, lässt sich aber über den Stand „vor Rücksicherung“ wiederholen. Die Einrichtung der Sicherung bleibt erhalten.
 
 ### Nextcloud: Verbindung testen, Jetzt exportieren, Speichern
 - **So geht es:** Im Abschnitt **Täglicher Export in die Nextcloud** die Felder ausfüllen, **Verbindung testen**, **Jetzt exportieren** bzw. **Speichern**.
