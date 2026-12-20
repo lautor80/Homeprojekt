@@ -17,12 +17,13 @@ import { dat, eur, M, monatText, Tabelle, type Spalte } from './util';
 import { HausAuswahl, hausText, mitHaus, useHaus } from './haus';
 import { TrendDiagramm, type Trend } from './TrendDiagramm';
 import { PvAnkerDialog, type AnkerZugang } from './PvAnker';
-import { anteil, jahresSummen, monatsReihe, monatsSummen, spitze, vorjahrVergleich, type PvSumme, type PvTagW } from './pvAuswertung';
+import { PvNetzDiagramm } from './PvNetzDiagramm';
+import { anteil, eigenbedarf, jahresSummen, monatsReihe, monatsSummen, spitze, vorjahrVergleich, type PvSumme, type PvTagW } from './pvAuswertung';
 
 /**
  * Balkonkraftwerk (20.12.2026, Torsten): Leistung der Anlage über mehrere Jahre – Tageswerte aus dem Export „Energiedetails“
  * der Anker-App (Solarbank), je Haus. Kennzahlen des gewählten Jahres, Erzeugung je Monat aller Jahre im Vergleich, Reiter
- * Jahre / Monate / Tage (nur der Reiter rollt, die Seite nicht). Die Ersparnis rechnet mit dem Arbeitspreis des Stromvertrags
+ * Erzeugung / Netzbezug / Jahre / Monate / Trend / Tage – auch die Diagramme stehen in Reitern, damit nur der Reiter rollt und die Seite nicht. Die Ersparnis rechnet mit dem Arbeitspreis des Stromvertrags
  * (Versorgungsverträge) am jeweiligen Tag. Eigene Rechte (vorbelegt aus den Zählerrechten).
  */
 const P = `${M}/pv`;
@@ -30,6 +31,8 @@ const EDIT = 'miete.pv:edit';
 interface Daten { trends: Trend[]; tage: PvTagW[]; geraet: string | null; strompreis: boolean; preisGeschaetzt: number }
 
 const kwh = (v: number | null | undefined, stellen = 0) => (v === null || v === undefined ? '–' : `${v.toLocaleString('de-DE', { maximumFractionDigits: stellen, minimumFractionDigits: stellen })} kWh`);
+/** Zahl ohne Einheit – in den Tabellen steht „kWh“ in der Überschrift, damit sie ohne Querrollen passen */
+const nur = (v: number | null | undefined, stellen = 0) => (v === null || v === undefined ? '–' : v.toLocaleString('de-DE', { maximumFractionDigits: stellen, minimumFractionDigits: stellen }));
 const pz = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)} %`);
 const kg = (v: number) => `${Math.round(v).toLocaleString('de-DE')} kg`;
 const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
@@ -40,7 +43,7 @@ function BalkonkraftwerkInhalt() {
   const can = useCan();
   const d = useLoad(() => api.get<Daten>(P), []);
   const [jahrWahl, setJahr] = useState<number | null>(null);
-  const [reiter, setReiter] = useState('jahre');
+  const [reiter, setReiter] = useState('erzeugung');
   const [importOffen, setImportOffen] = useState(false);
   const [ankerOffen, setAnkerOffen] = useState(false);
   // Zugang zur Anker-Cloud (nur mit Pflegerecht): für den Knopf und den Hinweis auf einen fehlgeschlagenen Abruf
@@ -79,11 +82,11 @@ function BalkonkraftwerkInhalt() {
         {trend && trend.prognose !== null && trend.bis !== `${jahr}-12-31` && <HeaderKpi label={`Prognose ${jahr}`} value={`≈ ${kwh(trend.prognose)}`} />}
         <HeaderKpi label={`Selbst genutzt (${pz(js ? anteil(js.genutzt, js.erzeugung) : null)})`} value={kwh(js?.genutzt)} />
         <HeaderKpi label="Deckung Hausverbrauch" value={pz(js ? anteil(js.genutzt, js.eigenverbrauch) : null)} />
+        <HeaderKpi label={`Netzbezug ${jahr}`} value={kwh(js?.netzimport)} />
         <HeaderKpi label={daten?.strompreis ? `Ersparnis ${jahr}` : 'Ersparnis (kein Stromvertrag)'} value={js?.ersparnis != null ? eur(js.ersparnis) : '–'} state={js?.ersparnis ? 'Positive' : 'None'} />
         {vgl && <HeaderKpi label={`bis ${dat(vgl.bis).slice(0, 6)} gegen Vorjahr`}
           value={`${vgl.vorjahr > 0 ? `${vgl.jahr >= vgl.vorjahr ? '+' : '−'}${Math.abs(Math.round((vgl.jahr / vgl.vorjahr - 1) * 100))} %` : '–'}`}
           state={vgl.vorjahr > 0 ? (vgl.jahr >= vgl.vorjahr ? 'Positive' : 'Critical') : 'None'} />}
-        <HeaderKpi label="CO₂ vermieden (gesamt)" value={kg(co2)} />
       </Filters> : undefined}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
       {anker.data?.zugang?.letzter_fehler && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
@@ -94,27 +97,32 @@ function BalkonkraftwerkInhalt() {
         importieren – mehrere Dateien und Überschneidungen sind kein Problem.{importKnopf && <div style={{ marginTop: '0.75rem' }}>{importKnopf}</div>}
       </Empty>}
       {tage.length > 0 && <>
-        <Section title="Erzeugung je Monat (kWh)" einklappbar anfangsOffen>
-          <MonatsDiagramm tage={tage} jahre={jahre.map((j) => +j.schluessel)} gewaehlt={jahr} />
-          <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
-            {top ? `Bester Tag ${jahr}: ${kwh(top.erzeugung, 1)} am ${dat(top.datum)}. ` : ''}
-            {daten?.strompreis ? `Ersparnis = selbst genutzter Solarstrom × Arbeitspreis des Stromvertrags am Tag${ctAktuell !== null ? ` (zuletzt ${ctAktuell.toLocaleString('de-DE')} ct/kWh)` : ''}${daten.preisGeschaetzt ? `; für ${daten.preisGeschaetzt} Tage ohne laufenden Vertrag mit dem nächstgelegenen Preis` : ''}.`
-              : 'Für die Ersparnis unter „Versorgungsverträge“ einen Stromvertrag dieses Hauses mit Arbeitspreis anlegen.'}
-          </div>
-        </Section>
-        <TabContainer onTabSelect={(e) => setReiter((e.detail.tab as HTMLElement).dataset.key ?? 'jahre')}>
+        <TabContainer onTabSelect={(e) => setReiter((e.detail.tab as HTMLElement).dataset.key ?? 'erzeugung')}>
+          <Tab text="Erzeugung" data-key="erzeugung" selected={reiter === 'erzeugung'}>
+            <Section title="Erzeugung je Monat (kWh)">
+              <MonatsDiagramm tage={tage} jahre={jahre.map((j) => +j.schluessel)} gewaehlt={jahr} />
+              <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
+                {top ? `Bester Tag ${jahr}: ${kwh(top.erzeugung, 1)} am ${dat(top.datum)}. ` : ''}{`CO₂ vermieden seit Beginn: ${kg(co2)}. `}
+                {daten?.strompreis ? `Ersparnis = selbst genutzter Solarstrom × Arbeitspreis des Stromvertrags am Tag${ctAktuell !== null ? ` (zuletzt ${ctAktuell.toLocaleString('de-DE')} ct/kWh)` : ''}${daten.preisGeschaetzt ? `; für ${daten.preisGeschaetzt} Tage ohne laufenden Vertrag mit dem nächstgelegenen Preis` : ''}.`
+                  : 'Für die Ersparnis unter „Versorgungsverträge“ einen Stromvertrag dieses Hauses mit Arbeitspreis anlegen.'}
+              </div>
+            </Section>
+          </Tab>
+          <Tab text={`Netzbezug ${jahr}`} data-key="netz" selected={reiter === 'netz'}>
+            <Section title={`Netzbezug, Eigenbedarf der Anlage und Einspeisung ${jahr} (kWh)`}><PvNetzDiagramm tage={tage} jahr={jahr} /></Section>
+          </Tab>
           <Tab text={`Jahre (${jahre.length})`} data-key="jahre" selected={reiter === 'jahre'}>
-            <Section><Tabelle spalten={summenSpalten('Jahr', (s) => s.schluessel)} zeilen={jahre} schluessel={(s) => s.schluessel}
+            <Section title="Je Jahr (Werte in kWh)"><Tabelle spalten={summenSpalten('Jahr', (s) => s.schluessel, !!daten?.strompreis, true)} zeilen={jahre} schluessel={(s) => s.schluessel}
               onZeile={(s) => { setJahr(+s.schluessel); setReiter('tage'); }} /></Section>
           </Tab>
           <Tab text={`Monate (${monate.length})`} data-key="monate" selected={reiter === 'monate'}>
-            <Section><Tabelle spalten={summenSpalten('Monat', (s) => monatText(`${s.schluessel}-01`))} zeilen={monate} schluessel={(s) => s.schluessel} /></Section>
+            <Section title="Je Monat (Werte in kWh)"><Tabelle spalten={summenSpalten('Monat', (s) => monatText(`${s.schluessel}-01`), !!daten?.strompreis)} zeilen={monate} schluessel={(s) => s.schluessel} /></Section>
           </Tab>
           {trend && trend.prognose !== null && <Tab text={`Trend ${jahr}`} data-key="trend" selected={reiter === 'trend'}>
             <Section><TrendDiagramm trend={trend} einheit="kWh" farbe={FARBE(2)} was="Ertrag" /></Section>
           </Tab>}
           <Tab text={`Tage ${jahr} (${tageJahr.length})`} data-key="tage" selected={reiter === 'tage'}>
-            <Section><Tabelle spalten={TAG_SPALTEN} zeilen={tageJahr} schluessel={(t) => t.datum} /></Section>
+            <Section title={`Je Tag ${jahr} (Werte in kWh)`}><Tabelle spalten={TAG_SPALTEN} zeilen={tageJahr} schluessel={(t) => t.datum} /></Section>
           </Tab>
         </TabContainer>
       </>}
@@ -124,30 +132,34 @@ function BalkonkraftwerkInhalt() {
   );
 }
 
-function summenSpalten(titel: string, name: (s: PvSumme) => string): Spalte<PvSumme>[] {
-  return [
-    { titel, fest: true, wert: (s) => <><b>{name(s)}</b>{s.tage < s.sollTage && <span className="portal-muted"> ({s.tage} von {s.sollTage} Tagen)</span>}</> },
-    { titel: 'Erzeugung', rechts: true, wert: (s) => kwh(s.erzeugung) },
-    { titel: 'Selbst genutzt', rechts: true, wert: (s) => kwh(s.genutzt) },
-    { titel: 'Hausverbrauch', rechts: true, wert: (s) => kwh(s.eigenverbrauch) },
+/** Spalten der Summen; die Erzeugung je Modulstrang (PV1–4) nur je Jahr – je Monat passte die Tabelle sonst nicht ohne Querrollen */
+function summenSpalten(titel: string, name: (s: PvSumme) => string, mitPreis: boolean, mitPv = false): Spalte<PvSumme>[] {
+  const sp: Spalte<PvSumme>[] = [
+    { titel, fest: true, wert: (s) => <><b>{name(s)}</b>{s.tage < s.sollTage && <span className="portal-muted" title={`Daten für ${s.tage} von ${s.sollTage} Tagen`}> ({s.tage} Tage)</span>}</> },
+    { titel: 'Erzeugung', rechts: true, wert: (s) => nur(s.erzeugung) },
+    { titel: 'Selbst genutzt', rechts: true, wert: (s) => nur(s.genutzt) },
+    { titel: 'Hausverbrauch', rechts: true, wert: (s) => nur(s.eigenverbrauch) },
     { titel: 'Deckung', rechts: true, wert: (s) => pz(anteil(s.genutzt, s.eigenverbrauch)) },
-    { titel: 'Netzbezug', rechts: true, wert: (s) => kwh(s.netzimport) },
-    { titel: 'Einspeisung', rechts: true, wert: (s) => kwh(s.einspeisung) },
-    { titel: 'Ersparnis', rechts: true, wert: (s) => (s.ersparnis === null ? '–' : eur(s.ersparnis)) },
-    { titel: 'CO₂', rechts: true, wert: (s) => kg(s.co2) },
-    { titel: 'PV1 / PV2 / PV3 / PV4 (kWh)', rechts: true, wert: (s) => (s.pv.some((v) => v !== null) ? s.pv.map((v) => (v === null ? '–' : Math.round(v))).join(' / ') : '–') },
+    { titel: 'Netzbezug', rechts: true, wert: (s) => nur(s.netzimport) },
+    { titel: 'Eigenbedarf', rechts: true, wert: (s) => nur(s.eigenbedarf) },
+    { titel: 'Einspeisung', rechts: true, wert: (s) => nur(s.einspeisung) },
   ];
+  // ohne Stromvertrag gibt es keine Ersparnis – die Spalte wäre nur Striche
+  if (mitPreis) sp.push({ titel: 'Ersparnis', rechts: true, wert: (s) => (s.ersparnis === null ? '–' : eur(s.ersparnis)) });
+  if (mitPv) sp.push({ titel: 'PV1–4', rechts: true, wert: (s) => (s.pv.some((v) => v !== null) ? s.pv.map((v) => (v === null ? '–' : Math.round(v))).join(' · ') : '–') });
+  return sp;
 }
 
 const TAG_SPALTEN: Spalte<PvTagW>[] = [
   { titel: 'Datum', fest: true, wert: (t) => dat(t.datum) },
-  { titel: 'Erzeugung', rechts: true, wert: (t) => kwh(t.erzeugung, 2) },
-  { titel: 'Selbst genutzt', rechts: true, wert: (t) => kwh(t.genutzt, 2) },
-  { titel: 'Hausverbrauch', rechts: true, wert: (t) => kwh(t.eigenverbrauch, 2) },
-  { titel: 'Netzbezug', rechts: true, wert: (t) => kwh(t.netzimport, 2) },
-  { titel: 'Speicher geladen', rechts: true, wert: (t) => kwh(t.speicher_laden, 2) },
-  { titel: 'entladen', rechts: true, wert: (t) => kwh(t.speicher_entladen, 2) },
-  { titel: 'Einspeisung', rechts: true, wert: (t) => kwh(t.einspeisung, 2) },
+  { titel: 'Erzeugung', rechts: true, wert: (t) => nur(t.erzeugung, 2) },
+  { titel: 'Selbst genutzt', rechts: true, wert: (t) => nur(t.genutzt, 2) },
+  { titel: 'Hausverbrauch', rechts: true, wert: (t) => nur(t.eigenverbrauch, 2) },
+  { titel: 'Netzbezug', rechts: true, wert: (t) => nur(t.netzimport, 2) },
+  { titel: 'Speicher geladen', rechts: true, wert: (t) => nur(t.speicher_laden, 2) },
+  { titel: 'entladen', rechts: true, wert: (t) => nur(t.speicher_entladen, 2) },
+  { titel: 'Eigenbedarf', rechts: true, wert: (t) => nur(eigenbedarf(t), 2) },
+  { titel: 'Einspeisung', rechts: true, wert: (t) => nur(t.einspeisung, 2) },
   { titel: 'Ersparnis', rechts: true, wert: (t) => (t.ersparnis === null ? '–' : eur(t.ersparnis)) },
 ];
 

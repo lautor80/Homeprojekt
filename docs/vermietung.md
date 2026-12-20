@@ -145,7 +145,7 @@ Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im 
 | **Laufende Kosten** | `miete.kosten:display` / `:edit` | Zwei Reiter **Kosten** (Belege) und **Versorgungsverträge** (monatlich berechnet, nur wenn vorhanden) – es rollt nur die Tabelle im Reiter, nicht die Seite. Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
 | **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
 | **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
-| **Balkonkraftwerk** | `miete.pv:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Erzeugung je Monat aller Jahre, Reiter *Jahre / Monate / Tage*, **Anker-Export importieren**. Kachel auf der Startseite mit der Erzeugung des laufenden Jahres gegen das Vorjahr. |
+| **Balkonkraftwerk** | `miete.pv:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Reiter *Erzeugung / Netzbezug / Jahre / Monate / Trend / Tage*, **Anker-Export importieren**. Kachel auf der Startseite mit der Erzeugung des laufenden Jahres gegen das Vorjahr. |
 | **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG, Vorschlag neuer Abschlag. **Festschreiben** (nur abgeschlossene Zeiträume; Stand wird gespeichert), **PDF**, **In Paperless ablegen** (Regel *Nebenkostenabrechnung*), **Versendet** vermerken, **Wieder öffnen** mit Begründung. |
 | **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Bezeichnung, **Nutzung** vermietet/selbst bewohnt, Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort; **Weiteres Haus**, **Haus löschen**). |
 
@@ -176,6 +176,25 @@ für alle Rollen mit dem entsprechenden Zählerrecht.
 - Zugriff je Wohnung (Mieter) sieht das Balkonkraftwerk nicht – es gehört dem ganzen Haus.
 - Stand der Daten von Torsten: 19.08.2024–31.03.2026 (541 Tage), Lücken 14.11.–26.12.2024, 05.–09.01.2026, 09.02.2026. Neuere Werte
   einfach wieder exportieren und importieren.
+
+### Netzbezug, Eigenbedarf der Anlage und Einspeisung
+
+Stand 20.12.2026 (Torsten). Reiter **Netzbezug <Jahr>** in der App *Balkonkraftwerk*, Kennzahl *Netzbezug <Jahr>* im Kopf,
+Spalte *Eigenbedarf* (der Anlage) in den Tabellen Jahre, Monate und Tage.
+
+- **Je Monat** zwei Säulen: links der **Hausverbrauch** = Netzbezug (rot) + selbst genutzter Solarstrom (grün); rechts der
+  **Rest der Erzeugung** = Eigenbedarf und Verluste der Anlage (orange) + Einspeisung (blau). **Je Tag**: Netzbezug mit
+  gleitendem Mittel über sieben Tage.
+- **Eigenbedarf und Verluste der Anlage** = Erzeugung − selbst genutzt − Einspeisung (`eigenbedarf` in `pvAuswertung.ts`). Das
+  ist der Solarstrom, der weder im Haus ankam noch eingespeist wurde (Speicher- und Wandlungsverluste, Standby), zuzüglich des
+  Netzstroms, den der Speicher selbst gezogen hat – „selbst genutzt“ ist im Anker-Export bereits um diesen Netzstrom gekürzt.
+  An einzelnen Tagen kann der Wert negativ sein (der Speicher gibt mehr ab, als er lädt); über Monate gleicht sich das aus.
+- **Netzstrom zu Speicher** (Spalte des Exports der Solarbank 3, `pv_tage.netz_speicher`, Migration 015) zeigt der Tooltip der
+  orangen Säule als „davon aus dem Netz“. Ältere Exporte und der Abruf aus der Anker-Cloud liefern die Spalte nicht (0).
+- Der Netzbezug wird erst gemessen, seit ein Zähler (Smart Meter) an der Anlage hängt; davor steht im Export 0. Beginnt die
+  Messung mitten im Jahr, nennt die App das Datum unter dem Diagramm.
+- **Rollen:** Auch die Diagramme stehen in Reitern. So rollt nur der Reiter und nie die Seite; die Tabellen zeigen die Einheit
+  kWh in der Überschrift statt in jeder Zelle und passen damit ohne Querrollen auf übliche Bildschirme.
 
 ### Abruf aus der Anker-Cloud
 
@@ -374,7 +393,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `server/test/miete_haeuser.test.ts` | Wohnhaus neben dem Mietshaus: getrennte Daten, Versorgungsvertrag und Kosten, keine Mieter/Abrechnung, Hausgrenzen, Löschen |
 | `modules/miete/server/migrations/013_balkonkraftwerk.sql` | Tabelle `pv_tage` (Tageswerte der Anker-App je Haus) |
 | `modules/miete/server/pv.ts`, `pv-routes.ts` | Anker-CSV lesen und zusammenführen, Strompreis am Tag; Routen `GET /pv`, `POST /pv/import/vorschau`, `POST /pv/import`, `GET /pv/kpi` |
-| `modules/miete/web/Balkonkraftwerk.tsx`, `pvAuswertung.ts` | App *Balkonkraftwerk* (Kennzahlen, Monatsdiagramm, Reiter, Import); Summen je Jahr/Monat, Vorjahresvergleich |
+| `modules/miete/web/Balkonkraftwerk.tsx`, `PvNetzDiagramm.tsx`, `pvAuswertung.ts` | App *Balkonkraftwerk* (Kennzahlen, Reiter mit Monatsdiagramm, Netzbezug, Tabellen, Import); Summen je Jahr/Monat, Eigenbedarf der Anlage, Vorjahresvergleich |
 | `server/test/miete_pv.test.ts`, `miete_pv_db.test.ts` | Parser, Zusammenführen, Preis am Tag, Auswertung; Import je Haus ohne Überschreiben, Ersparnis, Kachel |
 | `modules/miete/server/migrations/011_zugriff.sql`, `zugriff.ts` | Zugriff je Haus bzw. Wohnung (`miete.zugriff`), zentrale Prüfung aller Routen |
 | `modules/miete/server/ablese-erinnerung.ts` | Job und Push-Art der monatlichen Erinnerung an die Zählerstände |
