@@ -381,8 +381,22 @@ export function pruefen(vertraege: Versorgung[], ablesungen: Ablesung[], heute: 
   return out;
 }
 
+// ---------------------------------------------------------------- Umrechnung Gas m³ → kWh
+interface MitUmrechnung { ablesungen: Ablesung[]; brennwert?: number | null; zustandszahl?: number | null }
+
+/** kWh je Zählereinheit (Gas: Brennwert × Zustandszahl) oder null, wenn der Zähler direkt in der Preiseinheit zählt */
+export function kwhFaktor(z: Pick<MitUmrechnung, 'brennwert' | 'zustandszahl'>): number | null {
+  return z.brennwert && z.zustandszahl ? z.brennwert * z.zustandszahl : null;
+}
+
+/** Ablesungen in der Preiseinheit der Verträge (kWh): bei Gas mit Brennwert und Zustandszahl umgerechnet, sonst unverändert */
+export function preisStaende(z: MitUmrechnung): Ablesung[] {
+  const f = kwhFaktor(z);
+  return f ? z.ablesungen.map((a) => ({ ...a, stand: a.stand * f })) : z.ablesungen;
+}
+
 // ---------------------------------------------------------------- Übernahme in die Nebenkosten
-interface ZaehlerKurz { id: number; einheit_id: number | null; bezeichnung: string; ablesungen: Ablesung[] }
+interface ZaehlerKurz extends MitUmrechnung { id: number; einheit_id: number | null; bezeichnung: string }
 
 /**
  * Kosten eines Zeitraums mit den Versorgungsverträgen: je liefernder Vertrag mit Kostenart eine berechnete Kostenposition
@@ -431,7 +445,7 @@ export function kostenMitVersorgung<T extends Kosten>(kosten: T[], vertraege: Ve
   }
   for (const v of relevant) {
     const z = zaehler.find((x) => x.id === v.zaehler_id);
-    const k = versorgungKosten(v, z?.ablesungen ?? [], von, bis);
+    const k = versorgungKosten(v, z ? preisStaende(z) : [], von, bis);
     if (!k) { hinweise.push(`Versorgungsvertrag ${name(v)}: keine Preise hinterlegt – keine Kosten übernommen.`); continue; }
     if (k.verbrauch === null) hinweise.push(`Versorgungsvertrag ${name(v)}${z ? ` (${z.bezeichnung})` : ''}: Verbrauch ${de(k.von)} – ${de(k.bis)} nicht ermittelbar (Ablesungen fehlen) – nur Grundpreis übernommen.`);
     else if (k.geschaetzt) hinweise.push(`Versorgungsvertrag ${name(v)}${z ? ` (${z.bezeichnung})` : ''}: Verbrauch ${de(k.von)} – ${de(k.bis)} teilweise geschätzt (Durchschnitt der letzten 12 Monate) – Ablesung zu Beginn und Ende des Zeitraums erfassen.`);

@@ -50,8 +50,8 @@ export async function kostenartenLesen(o: number, nurAktive = false): Promise<(K
   return rows.map((r) => ({ ...r, anteile: Object.fromEntries(Object.entries(r.anteile ?? {}).map(([k, v]) => [Number(k), Number(v)])) })) as any;
 }
 
-export async function zaehlerLesen(o: number): Promise<(Zaehler & { nummer: string | null; art: string; masseinheit: string; aktiv: boolean })[]> {
-  const zs = (await sql`select id, bezeichnung, nummer, art, masseinheit, einheit_id, haupt_id, aktiv from miete.zaehler where objekt_id = ${o} order by haupt_id nulls first, bezeichnung`) as any[];
+export async function zaehlerLesen(o: number): Promise<(Zaehler & { nummer: string | null; art: string; masseinheit: string; aktiv: boolean; brennwert: number | null; zustandszahl: number | null })[]> {
+  const zs = (await sql`select id, bezeichnung, nummer, art, masseinheit, einheit_id, haupt_id, aktiv, brennwert::float8 as brennwert, zustandszahl::float8 as zustandszahl from miete.zaehler where objekt_id = ${o} order by haupt_id nulls first, bezeichnung`) as any[];
   const as = await sql`select id, zaehler_id, datum::text as datum, stand::float8 as stand, notiz from miete.ablesungen where zaehler_id = any(${zs.map((z) => z.id)}::int[]) order by datum`;
   for (const z of zs) z.ablesungen = as.filter((a) => a.zaehler_id === z.id);
   return zs;

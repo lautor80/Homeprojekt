@@ -41,7 +41,9 @@ export interface Vertrag {
 }
 export interface Kostenart { id: number; bezeichnung: string; umlagefaehig: boolean; schluessel: Schluessel; zaehler_id: number | null; grundanteil: number; rest_einheit_id: number | null; gemeinsam_schluessel: GemeinsamSchluessel; anteile: Record<number, number>; p35a: boolean; sort: number; aktiv: boolean }
 export interface Ablesung { id: number; datum: string; stand: number; notiz: string | null }
-export interface Zaehler { id: number; bezeichnung: string; nummer: string | null; art: string; masseinheit: string; einheit_id: number | null; haupt_id: number | null; aktiv: boolean; ablesungen: Ablesung[] }
+export interface Zaehler { id: number; bezeichnung: string; nummer: string | null; art: string; masseinheit: string; einheit_id: number | null; haupt_id: number | null; aktiv: boolean; ablesungen: Ablesung[];
+  /** Gas: kWh = Stand × Brennwert × Zustandszahl */
+  brennwert?: number | null; zustandszahl?: number | null }
 
 /** aktuelle Kondition eines Mietverhältnisses */
 export const aktuell = (v: Vertrag, stichtag = heute()) =>
