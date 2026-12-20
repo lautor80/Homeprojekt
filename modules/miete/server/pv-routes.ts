@@ -6,6 +6,7 @@ import { BusinessError } from '../../../server/src/errors.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { haeuserFuer, hausId, hausVon } from './haus.js';
 import { csvDateien } from './zaehler-import.js';
+import { monateAusTagen, trendRechnen } from './trend.js';
 import { PV_FELDER, preisAm, pvZusammenfuehren, type StromPreis } from './pv.js';
 
 /**
@@ -55,7 +56,11 @@ export function pvRoutes(app: App) {
       if (p?.geschaetzt) geschaetzt++;
       return { ...t, ct: p?.ct ?? null, ersparnis: p ? Math.round((t.genutzt ?? 0) * p.ct) / 100 : null };
     });
+    // Trend je Jahr mit Daten: eigenes Profil (volle Jahre) + typischer PV-Jahresgang + bisheriger Ertrag des Jahres
+    const m = monateAusTagen(tage.map((t) => ({ datum: t.datum, wert: t.erzeugung ?? 0 })));
+    const jahre = [...new Set(tage.map((t) => +t.datum.slice(0, 4)))];
     return {
+      trends: m ? jahre.map((j) => trendRechnen(m, 'pv', j)) : [],
       tage: mit,
       geraet: [...tage].reverse().find((t) => t.geraet)?.geraet ?? null,
       strompreis: preise.length > 0,

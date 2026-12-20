@@ -13,6 +13,7 @@ import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
 import { K, paperless } from './paperless.js';
 import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten, preisStaende, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
+import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from './trend.js';
 import { hausId, hausVon, imHaus } from './haus.js';
 import { paperlessFreiPruefen, wohnungen, zaehlerSichtbar } from './zugriff.js';
 
@@ -83,6 +84,25 @@ async function auswertung(o: number, jahr: number) {
          where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;
   // Kosten, Verbrauch und Vergleich in der Preiseinheit (Gas m³ → kWh)
   const ablesungen = (id: number) => { const z = zaehler.find((x) => x.id === id); return z ? preisStaende(z) : []; };
+  // Balkonkraftwerk im Haus: erster Tag und selbst genutzter Solarstrom je Monat (Netzbezug enthält ihn schon, Torsten 20.12.2026)
+  const pv = await sql<{ monat: string; genutzt: number; erster: string }[]>`
+    select to_char(datum, 'YYYY-MM') as monat, sum(genutzt)::float8 as genutzt, min(min(datum)) over ()::text as erster
+      from miete.pv_tage where objekt_id = ${o} group by 1 order by 1`;
+  const pvErster = pv[0]?.erster ?? null;
+  const pvMonat = new Map(pv.map((x) => [x.monat, x.genutzt]));
+  /** Trend des Zählers im Jahr: eigenes Saisonprofil + Standardprofil + aktuelle Entwicklung (trend.ts) */
+  const trends = new Map<number, Trend & { pv: (number | null)[] | null }>();
+  for (const z of zaehler) {
+    const plan = vertraege.find((v) => v.zaehler_id === z.id && liefernd(v) && v.beginn <= `${jahr}-12-31` && (!v.ende || v.ende >= `${jahr}-01-01`) && v.verbrauch_plan)?.verbrauch_plan ?? null;
+    const art = profilArt(z.art, z.bezeichnung);
+    const m = monateAusAblesungen(preisStaende(z), STANDARD[art]);
+    if (!m) continue;
+    // Haushaltsstrom mit Balkonkraftwerk: Erfahrung erst ab dem ersten vollen Jahr nach dem Einbau; Einspeisezähler nicht
+    const mitPv = !!pvErster && z.art === 'strom' && art === 'strom' && !/einspeis/i.test(z.bezeichnung);
+    const abJahr = mitPv ? +pvErster!.slice(0, 4) + (pvErster!.slice(5) > '01-01' ? 1 : 0) : undefined;
+    const t = trendRechnen(m, art, jahr, { plan: plan === null ? null : Number(plan), abJahr });
+    trends.set(z.id, { ...t, pv: mitPv ? Array.from({ length: 12 }, (_, i) => pvMonat.get(`${jahr}-${String(i + 1).padStart(2, '0')}`) ?? null) : null });
+  }
   // alle Zähler – ausgeblendete (aktiv = false) blendet die Seite nur auf Wunsch ein
   const zs = zaehler.map((z) => {
     const eigene = vertraege.filter((v) => v.zaehler_id === z.id);
@@ -108,6 +128,7 @@ async function auswertung(o: number, jahr: number) {
       art: z.art, umrechnung: faktor ? { faktor, einheit: z.masseinheit } : null,
       letzteAblesung: z.ablesungen.at(-1) ?? null, verbrauch12: v12, monate, aktuell_id: aktuell?.id ?? null,
       pruefungen: pruefen(eigene, z.ablesungen, heute), vergleich,
+      trend: trends.get(z.id) ?? null,
     };
   });
   /**
@@ -128,7 +149,7 @@ async function auswertung(o: number, jahr: number) {
       fristen: fristen(v, heute),
       kosten: liefernd(v) ? versorgungKosten(v, ablesungen(v.zaehler_id), `${jahr}-01-01`, `${jahr}-12-31`) : null,
       kostenVorjahr: liefernd(v) ? versorgungKosten(v, ablesungen(v.zaehler_id), `${jahr - 1}-01-01`, `${jahr - 1}-12-31`) : null,
-      hochrechnung: liefernd(v) ? hochrechnung(v, ablesungen(v.zaehler_id), jahr, heute) : null,
+      hochrechnung: liefernd(v) ? hochrechnung(v, ablesungen(v.zaehler_id), jahr, heute, (() => { const t = trends.get(v.zaehler_id); return t ? trendSchaetzer(t) : null; })()) : null,
       seitBeginn: seitBeginn(v),
       anlagen: anlagen.filter((a) => a.versorgung_id === v.id),
     })),
@@ -199,7 +220,8 @@ export function versorgungRoutes(app: App) {
     const [d, w] = await Promise.all([auswertung(o, jahr), wohnungen(req, o)]);
     if (!w) return d;
     // auf Wohnungen beschränkt: Zähler der Wohnung und des Hauses ohne Wohnung mit ihren Verträgen
-    const zs = d.zaehler.filter((z) => zaehlerSichtbar(w, z.einheit_id));
+    // Balkonkraftwerk gehört dem ganzen Haus – auf Wohnungen beschränkt nicht im Trend
+    const zs = d.zaehler.filter((z) => zaehlerSichtbar(w, z.einheit_id)).map((z) => ({ ...z, trend: z.trend ? { ...z.trend, pv: null } : null }));
     const ids = new Set(zs.map((z) => z.id));
     return { ...d, zaehler: zs, vertraege: d.vertraege.filter((v) => ids.has(v.zaehler_id)) };
   });

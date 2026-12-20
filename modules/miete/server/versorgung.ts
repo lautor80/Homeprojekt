@@ -220,15 +220,17 @@ export interface Hochrechnung {
 }
 
 /**
- * Hochrechnung eines Vertrags für ein Kalenderjahr: bis zur letzten Ablesung aus den Zählerständen, danach mit dem
- * Tagesverbrauch der letzten zwölf Monate (gleichmäßiger Verbrauch angenommen). null, wenn der Vertrag das Jahr nicht berührt.
+ * Hochrechnung eines Vertrags für ein Kalenderjahr: bis zur letzten Ablesung aus den Zählerständen, danach nach dem Trend
+ * (Saisonprofil aus eigenen Jahren und Standardprofil, trend.ts), ohne Trend mit dem Tagesverbrauch der letzten zwölf Monate. null, wenn der Vertrag das Jahr nicht berührt.
  */
-export function hochrechnung(v: Versorgung, ablesungen: Ablesung[], jahr: number, stichtag: string): Hochrechnung | null {
+export function hochrechnung(v: Versorgung, ablesungen: Ablesung[], jahr: number, stichtag: string,
+  /** Schätzung nach Saisonprofil (trend.ts) – sonst gleichmäßig mit dem Tagesverbrauch der letzten zwölf Monate */
+  trend?: ((von: string, bis: string) => number | null) | null): Hochrechnung | null {
   const v12 = verbrauchLetzte12(ablesungen, stichtag);
   const sortiertA = [...ablesungen].sort((x, y) => x.datum.localeCompare(y.datum));
   const letzte = sortiertA.length ? sortiertA[sortiertA.length - 1].datum : null;
   const vfn: VerbrauchFn = (a, b) => {
-    const schaetzung = (x: string, y: string) => (v12 && y >= x ? v12.rate * tage(x, y) : null);
+    const schaetzung = (x: string, y: string) => trend?.(x, y) ?? (v12 && y >= x ? v12.rate * tage(x, y) : null);
     if (letzte && b <= letzte) return verbrauch(ablesungen, a, b) ?? schaetzung(a, b);
     if (!letzte || a > letzte) return schaetzung(a, b);
     const bekannt = verbrauch(ablesungen, a, letzte) ?? schaetzung(a, letzte);

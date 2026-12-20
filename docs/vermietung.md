@@ -177,6 +177,28 @@ für alle Rollen mit dem entsprechenden Zählerrecht.
 - Stand der Daten von Torsten: 19.08.2024–31.03.2026 (541 Tage), Lücken 14.11.–26.12.2024, 05.–09.01.2026, 09.02.2026. Neuere Werte
   einfach wieder exportieren und importieren.
 
+## Trend (Prognose mit Saisonprofil)
+
+Stand 20.12.2026 (Torsten, Mockup `Konzepte/trend/`). Zeigt je Zähler (Versorgungsverträge) und für das Balkonkraftwerk, wie sich
+das Jahr voraussichtlich entwickelt. Rechenkern `modules/miete/server/trend.ts`, Diagramm `modules/miete/web/TrendDiagramm.tsx`.
+
+- **Eigene Erfahrung zuerst**: Saisonprofil (Anteil je Monat) aus den vollständigen eigenen Jahren, gemischt mit einem
+  **Standardprofil** (eigene Jahre × n/(n+1) + Standard × 1/(n+1)); ohne eigenes Jahr gilt nur der Standard:
+  Gas = Gradtagszahlen (Januar 17 %, Juli 1,33 %), Wärme/Heizstrom/Wärmepumpe = Gradtagszahlen mit 20 % Warmwasser, Strom = angelehnt an
+  das BDEW-Standardlastprofil Haushalt, Balkonkraftwerk = typischer PV-Jahresgang, sonst gleichmäßig (`profilArt`).
+- **Aktuelle Entwicklung**: bisher im Jahr ÷ Anteil, der laut Profil bis zur letzten Ablesung üblich ist.
+- **Prognose** = Anteil × aktuelle Entwicklung + (1 − Anteil) × Vorjahr – früh im Jahr zählt das Vorjahr, später das Jahr selbst.
+  **Spanne**: dieselbe Hochrechnung mit dem Profil jedes einzelnen Erfahrungsjahres (ab zwei Jahren).
+- Zwischen zwei Ablesungen wird der Verbrauch für den Trend nach dem Standardprofil auf die Tage verteilt (nicht gleichmäßig).
+- **Balkonkraftwerk im Haus** (Saarlouis): Der Stromzähler misst den Netzbezug, der Ertrag ist darin schon abgezogen. Als Erfahrung
+  zählen deshalb nur Jahre nach dem Einbau (erstes volles Jahr nach dem ersten PV-Tag); im Diagramm steht der selbst genutzte
+  Solarstrom grün auf dem Netzbezug (Monate mit Anker-Daten). Einspeisezähler und Häuser ohne Anlage (Oberthal) rechnen normal.
+- **Wirkung**: Diagramm *Trend <Jahr>* je Zählerkarte (je Monat / aufgelaufen, Vorjahr, Plan nach Saison verteilt); die
+  **Hochrechnung** der Kosten schätzt den Rest des Jahres nach dem Trend statt gleichmäßig; **Verbrauch gegen Plan** vergleicht die
+  Prognose des Jahres mit dem geplanten Jahresverbrauch (Warnung ab 10 %, von Torsten bestätigt). Balkonkraftwerk: Kennzahl
+  *Prognose* und Reiter *Trend*.
+- Tests: `server/test/miete_trend.test.ts`.
+
 ## Verteilerschlüssel
 
 | Schlüssel | Rechnung |

@@ -15,6 +15,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, eur, M, monatText, Tabelle, type Spalte } from './util';
 import { HausAuswahl, hausText, mitHaus, useHaus } from './haus';
+import { TrendDiagramm, type Trend } from './TrendDiagramm';
 import { anteil, jahresSummen, monatsReihe, monatsSummen, spitze, vorjahrVergleich, type PvSumme, type PvTagW } from './pvAuswertung';
 
 /**
@@ -25,7 +26,7 @@ import { anteil, jahresSummen, monatsReihe, monatsSummen, spitze, vorjahrVerglei
  */
 const P = `${M}/pv`;
 const EDIT = 'miete.pv:edit';
-interface Daten { tage: PvTagW[]; geraet: string | null; strompreis: boolean; preisGeschaetzt: number }
+interface Daten { trends: Trend[]; tage: PvTagW[]; geraet: string | null; strompreis: boolean; preisGeschaetzt: number }
 
 const kwh = (v: number | null | undefined, stellen = 0) => (v === null || v === undefined ? '–' : `${v.toLocaleString('de-DE', { maximumFractionDigits: stellen, minimumFractionDigits: stellen })} kWh`);
 const pz = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)} %`);
@@ -51,6 +52,7 @@ function BalkonkraftwerkInhalt() {
   const co2 = tage.reduce((a, t) => a + t.co2, 0);
   const daten = d.data;
   const ctAktuell = tage.at(-1)?.ct ?? null;
+  const trend = daten?.trends.find((t) => t.jahr === jahr) ?? null;
 
   const importKnopf = can(EDIT) ? <Button icon="upload" onClick={() => setImportOffen(true)}>Anker-Export importieren</Button> : null;
   const untertitel = daten && tage.length
@@ -67,6 +69,7 @@ function BalkonkraftwerkInhalt() {
           </Select>
         </Filter>
         <HeaderKpi label={`Erzeugung ${jahr}${js && js.tage < js.sollTage ? ` (${js.tage} Tage)` : ''}`} value={kwh(js?.erzeugung)} />
+        {trend && trend.prognose !== null && trend.bis !== `${jahr}-12-31` && <HeaderKpi label={`Prognose ${jahr}`} value={`≈ ${kwh(trend.prognose)}`} />}
         <HeaderKpi label={`Selbst genutzt (${pz(js ? anteil(js.genutzt, js.erzeugung) : null)})`} value={kwh(js?.genutzt)} />
         <HeaderKpi label="Deckung Hausverbrauch" value={pz(js ? anteil(js.genutzt, js.eigenverbrauch) : null)} />
         <HeaderKpi label={daten?.strompreis ? `Ersparnis ${jahr}` : 'Ersparnis (kein Stromvertrag)'} value={js?.ersparnis != null ? eur(js.ersparnis) : '–'} state={js?.ersparnis ? 'Positive' : 'None'} />
@@ -97,6 +100,9 @@ function BalkonkraftwerkInhalt() {
           <Tab text={`Monate (${monate.length})`} data-key="monate" selected={reiter === 'monate'}>
             <Section><Tabelle spalten={summenSpalten('Monat', (s) => monatText(`${s.schluessel}-01`))} zeilen={monate} schluessel={(s) => s.schluessel} /></Section>
           </Tab>
+          {trend && trend.prognose !== null && <Tab text={`Trend ${jahr}`} data-key="trend" selected={reiter === 'trend'}>
+            <Section><TrendDiagramm trend={trend} einheit="kWh" farbe={FARBE(2)} was="Ertrag" /></Section>
+          </Tab>}
           <Tab text={`Tage ${jahr} (${tageJahr.length})`} data-key="tage" selected={reiter === 'tage'}>
             <Section><Tabelle spalten={TAG_SPALTEN} zeilen={tageJahr} schluessel={(t) => t.datum} /></Section>
           </Tab>
