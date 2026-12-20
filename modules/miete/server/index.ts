@@ -12,11 +12,12 @@ import { htmlToPdf } from '../../../server/src/pdf.js';
 import { getPublicSettings } from '../../../server/src/routes/settings.js';
 import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
 import { paperlessFuer } from '../../../server/src/lib/verbindungen.js';
+import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../../../server/src/lib/paperless-volltext.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
 import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragImHaus } from './haus.js';
-import { bereichVon, wohnungen, zaehlerSichtbar, zugriffPruefen } from './zugriff.js';
+import { bereichVon, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
 import { zaehlerAusDateien } from './zaehler-import.js';
 import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
@@ -561,18 +562,26 @@ const mod: ServerModule = {
 
     // ------------------------------------------------------------------ Paperless
     const plRecht = (req: Parameters<typeof can>[0]) => {
-      if (![P.kostenDisplay, P.abrechnungDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
+      if (![P.kostenDisplay, P.abrechnungDisplay, P.versorgungDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
     };
     app.get('/paperless/status', { preHandler: requireAuth() }, async (req) => {
       plRecht(req);
       const o = await hausVon(req);
       return { eingerichtet: !!(await paperlessFuer('miete')), tag: o?.paperless_tag ?? '' };
     });
-    app.get('/paperless/suche', { preHandler: requireAuth(P.kostenDisplay) }, async (req) => {
-      const { q } = z.object({ q: z.string().trim().default('') }).parse(req.query);
+    /**
+     * Livesuche im Paperless der Vermietung (20.12.2026, Torsten: „Suche im Kontext“ – nie im TCO-Paperless). Gleiche Antwort
+     * wie die Dokumentensuche ({ treffer, hinweis }) für @core/components/PaperlessSuche: in „Laufende Kosten“ und im
+     * Anlagen-Rahmen der Versorgungsverträge („Paperless-Dokument verknüpfen“). Ohne Begriff die neuesten Dokumente.
+     */
+    app.get('/paperless/suche', { preHandler: requireAuth() }, async (req) => {
+      plRecht(req);
+      await paperlessFreiPruefen(req);
+      const { q } = z.object({ q: z.string().trim().max(100).default('') }).parse(req.query);
       const pl = await paperless();
-      const docs = await pl.dokumenteErsteSeite({ ordering: '-created', ...(q ? (/^\d+$/.test(q) ? { id: q } : { title_content__icontains: q }) : {}) }, 30);
-      return Promise.all(docs.map((d) => dokumentKurz(pl, d)));
+      if (!q) return sicherSuchen(() => neuesteDokumente(pl, [{}]), req.log);
+      if (zuKurz(q)) return { treffer: [], hinweis: null };
+      return sicherSuchen(() => volltextSuchen(pl, [{}], q, { key: 'miete', bereich: async () => '' }), req.log);
     });
     /** Belege in Paperless mit dem Schlagwort des Hauses, die noch keiner Kostenposition zugeordnet sind */
     app.get('/paperless/eingang', { preHandler: requireAuth(P.kostenDisplay) }, async (req) => {
@@ -590,8 +599,13 @@ const mod: ServerModule = {
       plRecht(req);
       const { id } = idParam.parse(req.params);
       // nur Dokumente, die in der Vermietung verknüpft sind (oder gesucht werden dürfen)
-      const [{ n }] = await sql`select (select count(*) from miete.kosten where paperless_id = ${id}) + (select count(*) from miete.abrechnungen where paperless_id = ${id}) as n`;
-      if (!Number(n) && !can(req, P.kostenDisplay)) throw new BusinessError('Dokument ist nicht verknüpft.', 404);
+      const [{ n }] = await sql`select (select count(*) from miete.kosten where paperless_id = ${id}) + (select count(*) from miete.abrechnungen where paperless_id = ${id})
+                                     + (select count(*) from miete.versorgung_anlagen where paperless_id = ${id}) as n`;
+      // nicht verknüpft: nur, wer im Paperless der Vermietung suchen darf (Vorschau in der Suche)
+      if (!Number(n)) {
+        if (!can(req, P.kostenDisplay) && !can(req, P.versorgungDisplay)) throw new BusinessError('Dokument ist nicht verknüpft.', 404);
+        await paperlessFreiPruefen(req);
+      }
       const d = await (await paperless()).download(id);
       return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
     });

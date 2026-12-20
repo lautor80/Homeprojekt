@@ -1,4 +1,5 @@
 import type { WebModule } from './platform';
+import { bausteinImKontext, modulAusPfad } from './modul-pfad';
 
 // ---------------------------------------------------------------------------
 // Verfügbare Fachmodule (Oberfläche). Neues Modul: hier importieren und eintragen.
@@ -18,3 +19,7 @@ export function enabledModules(ids: string[]): WebModule[] {
 
 /** alle eingebauten Module (auch inaktive) – z. B. um öffentliche Pfade zu erkennen, bevor der Server gefragt ist */
 export const allModules = (): WebModule[] => available;
+
+/** Modul der Seite (Kontext für Paperless-Suche, Ablagefeld …) – reine Logik in modul-pfad.ts */
+export const modulVonPfad = (pfad: string): string | null => modulAusPfad(pfad, available.map((m) => m.id));
+export const imKontext = (modulId: string, pfad: string): boolean => bausteinImKontext(modulId, pfad, available.map((m) => m.id));

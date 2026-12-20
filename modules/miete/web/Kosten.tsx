@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Dialog, Input, Icon, Link, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
+import { Button, Dialog, Icon, Link, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
@@ -17,6 +17,7 @@ import { jahrAufMonat, jahrAufZeitraum, monate, monatZeitraum, type JahreswertMo
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, summe, Tabelle, zahl, zahlText, ZahlFeld, type Einheit, type Kostenart } from './util';
 import { HausAuswahl, mitHaus, useEigen } from './haus';
 import { DIALOG_BREITE } from '@core/geraet';
+import { MietePaperlessSuche } from './PaperlessSuche';
 import { dateiLesen } from '@core/datei';
 import { useNavigate } from 'react-router-dom';
 
@@ -261,18 +262,12 @@ function DokListe({ docs, onWahl, knopf }: { docs: PlDok[]; onWahl: (d: PlDok) =
   );
 }
 
-/** Dokument in Paperless suchen (Titel/Inhalt oder Nummer) */
+/** Dokument im Paperless der Vermietung suchen – dieselbe Livesuche wie überall (Volltext oder Nummer) */
 function SucheDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (d: PlDok) => void }) {
-  const [text, setText] = useState('');
-  const [q, setQ] = useState('');
-  const docs = useLoad(() => api.get<PlDok[]>(`${M}/paperless/suche?q=${encodeURIComponent(q)}`), [q]);
   return (
     <Dialog open headerText="Dokument in Paperless suchen" style={{ width: DIALOG_BREITE.L }} onClose={onClose}
       footer={<FussLeiste endContent={<Button onClick={onClose}>Abbrechen</Button>} />}>
-      <Input placeholder="Titel, Inhalt oder Dokumentnummer" value={text} showClearIcon icon={<Icon name="search" />} style={{ width: '100%', marginBottom: '0.75rem' }}
-        onInput={(e) => setText(e.target.value)} onChange={() => setQ(text)} />
-      {docs.error && <MessageStrip design="Negative" hideCloseButton>{docs.error}</MessageStrip>}
-      <DokListe docs={docs.data ?? []} onWahl={onWahl} knopf="Verknüpfen" />
+      <MietePaperlessSuche autoFocus leerZeigen waehlen={(t) => onWahl({ id: t.id, titel: t.titel, datum: t.datum ?? '', korrespondent: t.korrespondent, dateiname: '' })} />
     </Dialog>
   );
 }

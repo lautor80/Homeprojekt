@@ -4,11 +4,13 @@ teil: 4
 reihenfolge: 195
 apps: /tco/dokumentsuche
 fuer: Vorstand, Kassenwart, Administrator
-stand: 2026-12-17
+stand: 2026-12-20
 ---
 Mit der **Dokumentensuche** findest du Dokumente in Paperless direkt aus dem Portal, schon während du tippst. Gesucht wird im ganzen Text der Dokumente, nicht nur im Titel. Du siehst nur Dokumente aus den **Suchbereichen**, für die du das passende Recht im Portal hast.
 
-Du findest die App im Menü unter **Dokumente → Dokumentensuche**. Dieselbe Suche steckt auch in jedem Anlagen-Rahmen hinter dem Knopf **Paperless-Dokument verknüpfen**.
+Du findest die App im Menü unter **Dokumente → Dokumentensuche**. Dieselbe Suche steckt auch in jedem Anlagen-Rahmen des TCO hinter dem Knopf **Paperless-Dokument verknüpfen**.
+
+> **Immer das passende Paperless:** Der Knopf **Paperless-Dokument verknüpfen** sucht dort, wo die App ihre Dokumente ablegt. In den Apps des TCO ist das das Paperless des Vereins, in der **Vermietung** (z. B. Versorgungsverträge, Laufende Kosten) dein privates Paperless der Vermietung. Vereinsdokumente tauchen dort nicht auf und umgekehrt.
 
 ![Dokumentensuche: Treffer mit Fundstelle, Suchwort markiert (Beispieldaten)](bilder/dokumentensuche.png)
 
@@ -48,6 +50,10 @@ In jedem Anlagen-Rahmen (Thema, Aufgabe, Umlaufbeschluss, Checkliste, Projekt) g
 
 Das Dokument hängt danach als **Link** an. Es wird nicht kopiert. Wer den Link öffnet, sieht das Dokument nur, wenn er den Suchbereich des Dokuments sehen darf.
 
+In der **Vermietung** funktioniert der Knopf genauso, sucht aber im Paperless der Vermietung. Ohne Suchbegriff siehst du dort gleich die neuesten Dokumente. Das gewählte Dokument hängt am Vertrag wie eine dort abgelegte Datei (mit Paperless-Symbol).
+
+Das **Ablagefeld** unten in der Seitenleiste legt im Paperless des Vereins ab. Deshalb siehst du es nur auf Seiten des TCO und auf der Startseite, nicht in der Vermietung.
+
 ## Suchbereiche
 
 Das Portal greift mit einem einzigen Zugang auf Paperless zu. Paperless weiß also nicht, wer sucht. Deshalb legen die **Suchbereiche** fest, wer was findet:
@@ -72,7 +78,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Paperless-Dokument verknüpfen
 - **So geht es:** Anlagen-Rahmen → **Paperless-Dokument verknüpfen** → suchen → **Verknüpfen**.
 - **Wer darf:** wer an diesem Objekt Links verknüpfen darf und zusätzlich *In Paperless suchen* hat.
-- **Danach:** Das Dokument hängt als Link an; der Rahmen meldet es wie bei **Link verknüpfen**.
+- **Danach:** Das Dokument hängt als Link an; der Rahmen meldet es wie bei **Link verknüpfen**. In der Vermietung: Suche im Paperless der Vermietung, Recht *Versorgungsverträge* bzw. *Laufende Kosten ansehen*; das Dokument hängt als Paperless-Dokument am Vertrag.
 
 ### Alle Dokumente sehen
 - **So geht es:** kein eigener Knopf; das Recht *Alle Paperless-Dokumente* hebt die Bereiche auf.

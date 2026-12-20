@@ -224,7 +224,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 - **Anlagen**: Anlagen-Rahmen (`AnlagenRahmen`), Ablagekontext *Versorgungsvertrag* (`versorgung.vertrag`: Titel
   „Versorgungsvertrag {zaehler} – {anbieter} {tarif}“, Korrespondent = Anbieter, Tags „Versorgungsvertrag, {objekt}“); das Portal
   speichert nur die Verknüpfung (`miete.versorgung_anlagen`), Links möglich – auch schon beim neuen Vertrag
-  (*Link verknüpfen* bzw. die Paperless-Suche des Rahmens; vorgemerkt, mit dem Sichern verknüpft).
+  (*Link verknüpfen* bzw. **Paperless-Dokument verknüpfen**; vorgemerkt, mit dem Sichern verknüpft). Die Suche des Rahmens läuft
+  im **Paperless der Vermietung**, nie im TCO-Paperless (20.12.2026, Torsten: „Suche im Kontext“; `PaperlessSuche.tsx`); der
+  gewählte Treffer hängt als Paperless-Dokument am Vertrag (`paperless_id`, Symbol „in Paperless abgelegt“), nicht als Link.
 - **Seit Vertragsbeginn** (20.12.2026, Torsten): Die Vertragsliste zeigt je Vertrag Verbrauch und Kosten ab Vertragsbeginn bis zur
   letzten Ablesung im Vertrag (bzw. Vertragsende), ohne Schätzung darüber hinaus; „*“ = Teil geschätzt (Ablesung zum Beginn fehlt).
 - **Folgevertrag** (20.12.2026, Torsten): abgeschlossener Vertrag mit Lieferbeginn in der Zukunft. Kein eigener gespeicherter
@@ -259,7 +261,10 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 
 - Zugang **Paperless-ngx Vermietung** (`miete.paperless`), Prüfung auf eindeutige Adresse wie bei allen Bereichen.
 - Ablagekontexte (Administration → Schnittstellen → Paperless → Vermietung): *Kostenbeleg* (`kosten.beleg`: Titel „{kostenart} {zeitraum} – {lieferant}“, Korrespondent = Lieferant, Tags „Nebenkosten, {objekt}“) und *Nebenkostenabrechnung an den Mieter* (`abrechnung`).
-- Verknüpfung wird im Portal gespeichert (`miete.kosten.paperless_id`, `miete.abrechnungen.paperless_id`); Belege öffnet das Portal über `GET /api/m/miete/paperless/:id/datei` (Ablage intern, nichts verlässt das Haus).
+- Verknüpfung wird im Portal gespeichert (`miete.kosten.paperless_id`, `miete.abrechnungen.paperless_id`, `miete.versorgung_anlagen.paperless_id`); Belege öffnet das Portal über `GET /api/m/miete/paperless/:id/datei` (Ablage intern, nichts verlässt das Haus).
+- **Suche im Kontext** (20.12.2026): `GET /api/m/miete/paperless/suche?q=` – Livesuche (Volltext, Fundstelle, Nummer ab einer Ziffer, ohne Begriff die neuesten Dokumente) nur im Paperless der Vermietung, Antwort `{ treffer, hinweis }` wie die TCO-Dokumentensuche (gemeinsamer Kern `server/src/lib/paperless-volltext.ts`). Genutzt in *Laufende Kosten → Suchen* und im Anlagen-Rahmen der Versorgungsverträge. Recht: Laufende Kosten, Nebenkostenabrechnung oder Versorgungsverträge ansehen, und **kein Eintrag unter Zugriff** (`paperlessFreiPruefen` in `zugriff.ts`): Das private Paperless hält die Dokumente aller Häuser, deshalb suchen, öffnen nicht verknüpfter Dokumente und Verknüpfen per Nummer nur ohne Beschränkung auf Häuser oder Wohnungen.
+- Das Ablagefeld unten in der Seitenleiste gehört zum TCO (legt im Vereins-Paperless ab) und ist auf Seiten der Vermietung ausgeblendet; hier legen die Ablageflächen der Seiten im Paperless der Vermietung ab.
+- Test: `server/test/miete_paperless_suche.test.ts` (zwei Paperless-Attrappen: das des Vereins wird nie gefragt).
 
 ## Technik
 

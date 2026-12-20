@@ -11,6 +11,7 @@ const ZaehlerErfassenSeite = nachSeite(() => import('./ZaehlerErfassen'), 'Zaehl
 const VersorgungSeite = nachSeite(() => import('./Versorgung'), 'VersorgungSeite');
 const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
 const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter');
+const LinkSuche = nachSeite(() => import('./PaperlessSuche'), 'LinkSuche');
 
 /** Vermietung: Mieteinnahmen, laufende Kosten, Zähler und Nebenkostenabrechnung eines Hauses */
 const mod: WebModule = {
@@ -56,6 +57,8 @@ const mod: WebModule = {
     { text: 'Nebenkostenabrechnung', subtitle: 'Jährlich je Mietverhältnis', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
     { text: 'Haus und Mieter', subtitle: 'Wohnungen, Mietverhältnisse, Kostenarten', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
   ],
+  // „Paperless-Dokument verknüpfen“ im Anlagen-Rahmen der Vermietung: sucht im Paperless der Vermietung (nicht im TCO)
+  anlagenLinkSuche: { knopf: 'Paperless-Dokument verknüpfen', icon: 'search', permission: 'miete.versorgung:display|miete.kosten:display', component: LinkSuche },
 };
 
 export default mod;
