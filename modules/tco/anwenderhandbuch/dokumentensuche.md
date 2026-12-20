@@ -10,7 +10,7 @@ Mit der **Dokumentensuche** findest du Dokumente in Paperless direkt aus dem Por
 
 Du findest die App im Menü unter **Dokumente → Dokumentensuche**. Dieselbe Suche steckt auch in jedem Anlagen-Rahmen des TCO hinter dem Knopf **Paperless-Dokument verknüpfen**.
 
-> **Immer das passende Paperless:** Der Knopf **Paperless-Dokument verknüpfen** sucht dort, wo die App ihre Dokumente ablegt. In den Apps des TCO ist das das Paperless des Vereins, in der **Vermietung** (z. B. Versorgungsverträge, Laufende Kosten) dein privates Paperless der Vermietung. Vereinsdokumente tauchen dort nicht auf und umgekehrt.
+> **Immer das passende Paperless:** Der Knopf **Paperless-Dokument verknüpfen** sucht dort, wo die App ihre Dokumente ablegt. In den Apps des TCO ist das das Paperless des Vereins, in der **Vermietung** (z. B. Versorgungsverträge, Laufende Kosten) dein privates Paperless der Vermietung, bei **Transport** (Auftrag → Dokumente) das Paperless von Euroflex. Vereinsdokumente tauchen dort nicht auf und umgekehrt.
 
 ![Dokumentensuche: Treffer mit Fundstelle, Suchwort markiert (Beispieldaten)](bilder/dokumentensuche.png)
 

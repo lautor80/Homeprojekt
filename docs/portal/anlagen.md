@@ -36,7 +36,8 @@ Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahm
    - **Vermietung**: `modules/miete/web/PaperlessSuche.tsx` (privates Paperless, Anbindung `miete.paperless`), Adresse
      `/api/m/miete/paperless/<id>/datei`; der Server erkennt sie (`paperlessIdAusLink`) und legt ein Paperless-Dokument an, keinen
      Link. Recht `miete.versorgung:display` oder `miete.kosten:display`.
-   - Ein Modul ohne `anlagenLinkSuche` (z. B. Transport) zeigt den Knopf nicht.
+   - Ein Modul ohne `anlagenLinkSuche` zeigt den Knopf nicht. Transport hat keinen Anlagen-Rahmen; dort steckt dieselbe Suche
+     (Paperless von Euroflex) direkt in den Dokumenten zum Auftrag (`AuftragDokumente.tsx`).
    Neue Module: eigene Such-Route mit Antwort `{ treffer, hinweis }` (Kern `server/src/lib/paperless-volltext.ts`) und die
    Oberfläche `@core/components/PaperlessSuche` mit `quelle`/`ansehen`.
 5. **Hinweis**, grau: „Dateien gehen nach Paperless, das Portal speichert nur die Verknüpfung.“ (`ANLAGEN_HINWEIS`), bei Bedarf

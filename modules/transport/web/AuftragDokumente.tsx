@@ -12,6 +12,7 @@ import { OrdnerDateien } from './Ablageordner';
 import { ordnerStatus } from './ordner';
 import { auftragAblegen } from './auftragAblage';
 import { AuftragEingang } from './eingang/AuftragEingang';
+import { PaperlessSuche } from '@core/components/PaperlessSuche';
 
 /**
  * Dokumente zum Auftrag (Paperless): alle im Portal verknüpften Dokumente und alle, deren Custom Field „Auftrag“ in Paperless die
@@ -22,6 +23,8 @@ import { AuftragEingang } from './eingang/AuftragEingang';
  * (Ablageordner und Paperless), die E-Mail selbst nur im Ablageordner (eml.ts).
  * Abschnitt „Aus dem Posteingang“ (eingang/AuftragEingang.tsx): Dateien aus dem Euroflex-Posteingang; mit Ablageziel „lokal“
  * werden wartende Dateien beim Öffnen in den Unterordner „Eingang“ des Ablageordners übernommen.
+ * „Paperless-Dokument verknüpfen“ (20.12.2026): Livesuche im Paperless von Euroflex (nie im Paperless des Vereins); der gewählte
+ * Treffer wird dem Auftrag zugeordnet wie eine abgelegte Datei (Feld „Auftrag“ in Paperless ergänzt).
  */
 interface Dok {
   doc_id: number; titel: string | null; datei: string | null; erstellt_am: string | null; erstellt_von: string | null;
@@ -45,6 +48,11 @@ export function AuftragDokumente({ nr, edit, ablegen: darfAblegen = edit, ordner
   const [popup, setPopup] = useState<Dok | null>(null);
   const can = useCan();
   const [mail, setMail] = useState(false);
+  const [suche, setSuche] = useState(false);
+  async function verknuepfen(id: number) {
+    try { const r = await api.post<{ text: string }>(`${T}/auftraege/${nr}/dokumente/verknuepfen`, { id }); toast(r.text, 5000); setSuche(false); laden(); }
+    catch (e) { setError((e as Error).message); }
+  }
   const [loesen, setLoesen] = useState<Dok | null>(null);
   const [error, setError] = useState<string | null>(null);
   const laden = () => api.get<Liste>(`${T}/auftraege/${nr}/dokumente`).then(setD).catch((e) => setError(e.message));
@@ -92,6 +100,18 @@ export function AuftragDokumente({ nr, edit, ablegen: darfAblegen = edit, ordner
           ))}
         </div>
       )}
+      {edit && d.paperless && (suche ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <strong>Paperless-Dokument verknüpfen</strong>
+            <Button design="Transparent" icon="decline" tooltip="Suche schließen" onClick={() => setSuche(false)} />
+          </span>
+          <PaperlessSuche kompakt autoFocus leerZeigen quelle={`${T}/paperless/suche`} ansehen={(id) => `${T}/paperless/${id}/vorschau`}
+                          platzhalter="Im Paperless von Euroflex suchen (Volltext oder Dokumentnummer)" waehlen={(t) => verknuepfen(t.id)} />
+        </div>
+      ) : (
+        <span><Button design="Transparent" icon="search" onClick={() => setSuche(true)}>Paperless-Dokument verknüpfen</Button></span>
+      ))}
       <OrdnerDateien nr={nr} version={ordnerStand + stand} />
       <AuftragEingang nr={nr} onUebernommen={() => setStand((v) => v + 1)} />
       {darfAblegen && (d.paperless || ordner) && <AblageFlaeche ziel={ziel} scannen text={`Dokumente zum Auftrag hierher ziehen (z. B. unterschriebener Lieferschein, CMR, Foto), klicken zum Auswählen oder Screenshot mit Strg+V einfügen; eine E-Mail aus Outlook (.eml) wird zerlegt und ihre Anhänge abgelegt${ordner ? ' – sie landen auch im Ablageordner' : ''}`} />}
