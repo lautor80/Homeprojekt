@@ -42,7 +42,7 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 | **Teilnahmegebühr:** | Betrag je Person und ob deine bezahlt ist; nach der Zusage kannst du sie meist gleich online bezahlen |
 | **Meine Rückmeldung** | **Zusage**, **Vielleicht** oder **Absage**, ein **Kommentar (optional)** und **Weitere Personen, die ich mitbringe** |
 | **Wer ist dabei?** | statt „Meine Rückmeldung“, wenn auch Personen deiner Familie teilnehmen können: Ausgewählte sagen zu, alle anderen ab |
-| **Anfahrt** | bei Fahrgemeinschaften am PC eine Seitenleiste rechts im Termin, auf dem Handy die Zeile **Anfahrt** (öffnet ein eigenes Fenster). Oben bei fremden Spielorten die **Route**: Karte vom Clubhaus zum Spielort, Kilometer und Fahrzeit, **Da sein** (Standard 30 Minuten vor Beginn) und **Losfahren spätestens**, Hinweis zum Spielort, **Route ab Clubhaus**, **Ab meinem Standort** (Google Maps) und **Teilen**. Darunter **Wie kommst du hin?** mit **Ich fahre**, **Mitfahren …** und **Selbst**; je Auto Fahrer, Abfahrt, Treffpunkt und je Sitz ein Kreis – grün mit Kürzel (Mitfahrer), **+** (mitfahren), gestrichelt (frei); darunter **Noch ohne Fahrt** und **Kommt selbst** |
+| **Anfahrt** | bei Fahrgemeinschaften am PC eine Seitenleiste rechts im Termin, auf dem Handy der Block **Fahrgemeinschaft** direkt im Termin über der Teilnehmerliste (die Route dort als Zeile **Route**, die Karte und Zeiten in einem eigenen Fenster öffnet). Oben bei fremden Spielorten die **Route**: Karte vom Clubhaus zum Spielort, Kilometer und Fahrzeit, **Da sein** (Standard 30 Minuten vor Beginn) und **Losfahren spätestens**, Hinweis zum Spielort, **Route ab Clubhaus**, **Ab meinem Standort** (Google Maps) und **Teilen**. Darunter **Wie kommst du hin?** mit **Ich fahre**, **Mitfahren …** und **Selbst**; je Auto Fahrer, Abfahrt, Treffpunkt und je Sitz ein Kreis – grün mit Kürzel (Mitfahrer), **+** (mitfahren), gestrichelt (frei); darunter **Noch ohne Fahrt** und **Kommt selbst** |
 | Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt); mit Fahrgemeinschaft zeigt die Farbe, wie jemand hinkommt: blau fährt, grün fährt mit, orange noch ohne Fahrt, grau kommt selbst |
 | **Helferplan** | **Gesuchte Helfer** je Aufgabe und Zeit; **Ich helfe** trägt dich ein, **Austragen** nimmt dich heraus |
 | **Meldelisten** | bei Medenspielen aus nuLiga die Meldelisten beider Mannschaften als PDF |
@@ -122,7 +122,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Fahrgemeinschaft: fahren oder mitfahren
 
-- **So geht es:** Nach deiner **Zusage** fragt **Anfahrt** (am PC rechts im Termin, auf dem Handy über die Zeile **Anfahrt**) **Wie kommst du hin?**:
+- **So geht es:** Nach deiner **Zusage** fragt **Anfahrt** (am PC rechts im Termin, auf dem Handy im Block **Fahrgemeinschaft** über der Teilnehmerliste) **Wie kommst du hin?**:
   - **Ich fahre** (oder **Ich fahre – Plätze anbieten**): **Freie Plätze**, **Abfahrt** (HH:MM, vorgeschlagen ist „Losfahren spätestens“ aus der Route), **Treffpunkt** (Standard Clubhaus), optional **Notiz**, **Sichern**. In deinem Auto änderst du mit **Ändern** oder nimmst die Fahrt mit **Zurückziehen** zurück.
   - **Mitfahren …** wählt ein Auto mit freiem Platz – oder du tippst im Auto auf den Kreis **+**. Austragen: auf deinen grünen Kreis im Auto tippen.
   - **Selbst**, wenn du direkt hinfährst; **Ändern** nimmt das zurück.

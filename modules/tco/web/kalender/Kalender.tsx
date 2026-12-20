@@ -27,7 +27,7 @@ import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
 import { RouteBlock, routeKurz, useRoute } from './Route';
-import { Anfahrt, AnfahrtZeile, FAHRT_TEXT, fahrtArt, fahrtKurz, useFahrten } from './Fahrgemeinschaft';
+import { Anfahrt, FAHRT_TEXT, fahrtArt, fahrtKurz, useFahrten } from './Fahrgemeinschaft';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 import './kalender.css';
 import { eur as euro, zahlLesen } from '@core/zahlen';
@@ -542,9 +542,10 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
   }
   // Fahrgemeinschaft: lädt mit jeder neu geladenen Veranstaltung (z. B. nach einer Zusage) neu
   const fahrt = useFahrten(id, x);
-  // Anfahrt als Seitenleiste rechts; schmaler als ein Tablet: Zeile „Anfahrt“, die ein eigenes Fenster öffnet
+  // Anfahrt als Seitenleiste rechts; schmaler als ein Tablet (20.12.2026, Torsten vermisste sie auf dem Handy): Fahrgemeinschaft
+  // direkt im Termin über der Teilnehmerliste, die Route als eine Zeile, die Karte und Zeiten in einem eigenen Fenster öffnet
   const schmal = useKlein(BREITE.tablet);
-  const [anfahrtOffen, setAnfahrtOffen] = useState(false);
+  const [routeOffen, setRouteOffen] = useState(false);
   // Route vom Clubhaus zum (fremden) Spielort – nur mit Fahrgemeinschaft, dort steht sie oben in der Anfahrt
   const route = useRoute(id, !!fahrt.d?.aktiv && !!x?.event.spielort && !x.event.spielort.eigen && !x.event.abgesagt);
   if (!x) return null;
@@ -579,10 +580,10 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
                      text={`„${e.titel}“ endgültig löschen? Das geht nur, solange niemand angemeldet ist, und lässt sich nicht rückgängig machen.`}
                      onCancel={() => setLoeschen(false)}
                      onConfirm={() => { setLoeschen(false); lauf(async () => { const t = await api.del<{ text: string }>(`${K}/${id}`); onClose(); return t; }); }} />
-      {anfahrtOffen && fahrtAktiv && (
-        <Dialog open headerText={`Anfahrt · ${fahrtKurz(fahrt.d)}`} onClose={() => setAnfahrtOffen(false)} style={{ width: DIALOG_BREITE.M }}
-                footer={<FussLeiste endContent={<Button onClick={() => setAnfahrtOffen(false)}>Schließen</Button>} />}>
-          {fahrtTeil}
+      {routeOffen && route && (
+        <Dialog open headerText={`Route · ${routeKurz(route)}`} onClose={() => setRouteOffen(false)} style={{ width: DIALOG_BREITE.M }}
+                footer={<FussLeiste endContent={<Button onClick={() => setRouteOffen(false)}>Schließen</Button>} />}>
+          <RouteBlock r={route} titel={e.titel} />
         </Dialog>
       )}
       <div className={seite ? 'portal-kal__mit-seite' : undefined}>
@@ -659,8 +660,20 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
           </section>
         )}
 
-        {/* schmal: eine Zeile „Anfahrt“ statt der Seitenleiste */}
-        {fahrtAktiv && schmal && fahrt.d && <AnfahrtZeile d={fahrt.d} route={route ? routeKurz(route) : undefined} onOeffnen={() => setAnfahrtOffen(true)} />}
+        {/* schmal: Fahrgemeinschaft direkt im Termin statt der Seitenleiste, die Route als Zeile */}
+        {fahrtAktiv && schmal && fahrt.d && (
+          <section className="portal-fg-handy" aria-label="Fahrgemeinschaft">
+            <div className="portal-fg-seite__kopf"><Icon name="car-rental" className="portal-fg__ico portal-fg__ico--auto" /><strong>Fahrgemeinschaft</strong><span className="portal-muted portal-small">{fahrtKurz(fahrt.d)}</span></div>
+            {route && (
+              <button type="button" className="portal-fg__zeile" onClick={() => setRouteOffen(true)}>
+                <Icon name="map" className="portal-fg__ico portal-fg__ico--auto" />
+                <span className="portal-fg__zeile-text"><strong>Route</strong> · {routeKurz(route)}</span>
+                <Icon name="slim-arrow-right" className="portal-fg__ico" />
+              </button>
+            )}
+            <Anfahrt id={id} d={fahrt.d} laden={fahrt.laden} pflege={pflege} zugesagt={e.mein_status === 'ZUSAGE'} vorschlagAbfahrt={route?.losfahren} onError={onError} />
+          </section>
+        )}
         {e.anmeldung && (
           <section>
             <Label showColon>

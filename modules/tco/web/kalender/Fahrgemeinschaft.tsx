@@ -6,8 +6,8 @@ import { TCO } from '../util';
 
 /**
  * Vereinskalender – Fahrgemeinschaften (Issue #807): bei Auswärtsspielen automatisch, sonst per Schalter der Pflege.
- * Darstellung (20.12.2026): Seitenleiste „Anfahrt“ rechts im Termin (`Anfahrt`), auf dem Handy eine Zeile (`AnfahrtZeile`),
- * die die Anfahrt in einem eigenen Fenster öffnet. Je Auto eine kompakte Karte: Fahrer, Abfahrt, freie Plätze und je Sitz ein
+ * Darstellung (20.12.2026): Seitenleiste „Anfahrt“ rechts im Termin (`Anfahrt`), auf dem Handy direkt im Termin über der Teilnehmerliste (Kalender.tsx, `.portal-fg-handy`),
+ * die Route dort als Zeile mit eigenem Fenster. Je Auto eine kompakte Karte: Fahrer, Abfahrt, freie Plätze und je Sitz ein
  * Kreis – grün mit Kürzel (Mitfahrer), „+“ (Mitfahren), gestrichelt (frei). Darunter „Noch ohne Fahrt“ (orange) und
  * „Kommt selbst“ (grau). In der Teilnehmerliste zeigt die Farbe jedes Namens die Fahrt (`fahrtArt`). Wer zugesagt und noch
  * keine Fahrt hat, sieht „Wie kommst du hin?“; Mannschaftsführer und Pflege tippen einen orangen Namen an und ordnen zu.
@@ -239,16 +239,3 @@ export function Anfahrt({ id, d, laden, pflege, zugesagt, vorschlagAbfahrt, onEr
   );
 }
 
-/** Handy/schmal: eine Zeile „Anfahrt · 3 frei · du: noch offen“, öffnet die Anfahrt in einem eigenen Fenster */
-export function AnfahrtZeile({ d, route, onOeffnen }: { d: FahrtDaten; route?: string; onOeffnen: () => void }) {
-  const ich = d.ich.fahrer ? { t: 'du fährst', k: 'mit' } : d.ich.mitfahrt ? { t: 'du fährst mit', k: 'mit' } : d.ich.selbst ? { t: 'du kommst selbst', k: 'selbst' }
-    : d.ohne.some((o) => o.adrnr === d.ich.adrnr) ? { t: 'du: noch offen', k: 'ohne' } : null;
-  return (
-    <button type="button" className="portal-fg__zeile" onClick={onOeffnen}>
-      <Icon name="car-rental" className="portal-fg__ico portal-fg__ico--auto" />
-      <span className="portal-fg__zeile-text"><strong>Anfahrt</strong> · {route ?? fahrtKurz(d)}</span>
-      {ich && <span className={`portal-fg__chip portal-fg__chip--${ich.k}`}>{ich.t}</span>}
-      <Icon name="slim-arrow-right" className="portal-fg__ico" />
-    </button>
-  );
-}
