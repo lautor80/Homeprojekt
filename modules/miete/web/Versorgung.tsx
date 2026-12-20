@@ -548,7 +548,10 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
     marktlokation: start.marktlokation ?? '', beginn: start.beginn ?? heute(), ende: start.ende ?? '', mindestlaufzeit_monate: String(start.mindestlaufzeit_monate ?? 0),
     frist_wert: String(start.frist_wert ?? 1), frist_einheit: (start.frist_einheit ?? 'monate') as FristEinheit, verlaengerung_monate: String(start.verlaengerung_monate ?? 0),
     preisgarantie_bis: start.preisgarantie_bis ?? '', preisgarantie_monate: '', bonus: zahlDe(start.bonus ?? 0), vorkasse: start.vorkasse ?? false, notiz: start.notiz ?? '',
-    arbeitspreis: '', grundpreis: '', abschlag: '', verbrauch_plan: start.verbrauch_plan != null ? zahlDe(start.verbrauch_plan, 0) : '', zugang_url: start.zugang_url ?? '', zugang_benutzer: start.zugang_benutzer ?? '',
+    arbeitspreis: '', grundpreis: '',
+    // beim Ändern: Abschlag des heute gültigen Preises; eine Änderung wird ein neuer Stand „ab“ (Abschlagshistorie bleibt)
+    abschlag: start.id && start.preise ? zahlDe(aktuellerPreis(start as Vertrag)?.abschlag ?? null) : '', abschlag_ab: `${heute().slice(0, 7)}-01`,
+    verbrauch_plan: start.verbrauch_plan != null ? zahlDe(start.verbrauch_plan, 0) : '', zugang_url: start.zugang_url ?? '', zugang_benutzer: start.zugang_benutzer ?? '',
   };
   const [f, setF] = useState(() => (erkanntStart ? uebernehmen(leer, erkanntStart, !!start.id) : leer));
   const [dateien, setDateien] = useState<File[]>(dateienStart ?? []);
@@ -623,6 +626,10 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
       // geänderte Preise aus dem Dokument bei bestehendem Vertrag: als Preis ab Beginn bzw. ab erkanntem Lieferbeginn
       if (start.id && erkannt?.erkannt?.arbeitspreis != null && f.arbeitspreis.trim()) {
         await api.post(`${V}/${id}/preise`, { gueltig_ab: f.beginn, arbeitspreis: zahl(f.arbeitspreis), grundpreis: zahl(f.grundpreis), abschlag: f.abschlag.trim() ? zahl(f.abschlag) : null });
+      } else if (abschlagGeaendert && basisPreis) {
+        // neuer Abschlag: neuer Stand ab „gilt ab“ mit unverändertem Arbeits- und Grundpreis (gleicher Stichtag = ändern)
+        await api.post(`${V}/${id}/preise`, { gueltig_ab: f.abschlag_ab, arbeitspreis: basisPreis.arbeitspreis, grundpreis: basisPreis.grundpreis, abschlag: f.abschlag.trim() ? zahl(f.abschlag) : null });
+        meldung = [meldung, `Abschlag ab ${dat(f.abschlag_ab)} gesichert.`].filter(Boolean).join(' ');
       }
       if (dateien.length) {
         try {
@@ -644,10 +651,15 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
     ...links.map((l, i) => ({ key: `l${i}`, name: l.bezeichnung ?? l.url, href: l.url, link: true, info: 'vorgemerkt', entfernen: () => setLinks(links.filter((_, j) => j !== i)) })),
   ];
   const e = erkannt?.erkannt;
+  // Abschlag beim Ändern (ohne Preisblock): geändert gegenüber dem heute gültigen Stand?
+  const preisBlock = !start.id || e?.arbeitspreis != null;
+  const altAbschlag = start.id && start.preise ? aktuellerPreis(start as Vertrag)?.abschlag ?? null : null;
+  const abschlagGeaendert = !preisBlock && (f.abschlag.trim() ? zahl(f.abschlag) : null) !== altAbschlag;
+  const basisPreis = start.id && start.preise ? aktuellerPreis(start as Vertrag, f.abschlag_ab) : null;
   return (
     <Dialog open headerText={start.id ? `Vertrag ändern – ${name(start as Vertrag)}` : f.status === 'angebot' ? 'Angebot erfassen' : 'Versorgungsvertrag anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
       footer={<FussLeiste startContent={start.id ? <Button design="Transparent" icon="delete" disabled={busy} onClick={() => setLoeschen(true)}>Löschen</Button> : undefined}
-        endContent={<><Button design="Emphasized" disabled={busy || !f.anbieter.trim() || !f.zaehler_id || !f.beginn || (!start.id && !f.arbeitspreis.trim())} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
+        endContent={<><Button design="Emphasized" disabled={busy || !f.anbieter.trim() || !f.zaehler_id || !f.beginn || (!start.id && !f.arbeitspreis.trim()) || (abschlagGeaendert && (!basisPreis || !f.abschlag_ab))} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {start.id && <VertragLoeschen id={start.id} open={loeschen} onFehler={setFehler} onCancel={() => setLoeschen(false)} onGeloescht={() => { setLoeschen(false); onClose(true); }} />}
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       {e && <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.5rem' }}>Aus dem Dokument übernommen: {e.belege.join(' · ')}. Bitte prüfen.</MessageStrip>}
@@ -664,11 +676,14 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
         <DatumFeld label={f.status === 'angebot' ? 'Möglicher Beginn' : 'Lieferbeginn'} required value={f.beginn}
           onChange={(x) => setF({ ...f, beginn: x, preisgarantie_bis: f.preisgarantie_monate ? vortag(plusMonate(x, +f.preisgarantie_monate)) : f.preisgarantie_bis })} />
         <DatumFeld label="Ende (leer = läuft)" value={f.ende} onChange={(x) => setF({ ...f, ende: x })} />
-        {!start.id || (e?.arbeitspreis != null) ? <>
+        {preisBlock ? <>
           <ZahlFeld label={start.id ? `Arbeitspreis ab ${dat(f.beginn)}` : 'Arbeitspreis'} einheit="ct/kWh" required value={f.arbeitspreis} onChange={(x) => setF({ ...f, arbeitspreis: x })} />
           <ZahlFeld label="Grundpreis" einheit="€/Monat" value={f.grundpreis} onChange={(x) => setF({ ...f, grundpreis: x })} />
-          <ZahlFeld label="Abschlag" einheit="€/Monat" value={f.abschlag} onChange={(x) => setF({ ...f, abschlag: x })} />
-        </> : null}
+          <ZahlFeld label="Monatlicher Abschlag" einheit="€/Monat" value={f.abschlag} onChange={(x) => setF({ ...f, abschlag: x })} />
+        </> : f.status !== 'angebot' && <>
+          <ZahlFeld label="Monatlicher Abschlag" einheit="€/Monat" value={f.abschlag} onChange={(x) => setF({ ...f, abschlag: x })} />
+          {abschlagGeaendert && <DatumFeld label="Neuer Abschlag gilt ab" required value={f.abschlag_ab} onChange={(x) => setF({ ...f, abschlag_ab: x })} />}
+        </>}
         <ZahlFeld label="Bonus gesamt" value={f.bonus} onChange={(x) => setF({ ...f, bonus: x })} />
         <ZahlFeld label="Geplanter Jahresverbrauch" einheit="kWh/Jahr" value={f.verbrauch_plan} onChange={(x) => setF({ ...f, verbrauch_plan: x })} />
         <ZahlFeld label="Mindestlaufzeit" einheit="Monate" value={f.mindestlaufzeit_monate} onChange={(x) => setF({ ...f, mindestlaufzeit_monate: x })} />
@@ -687,6 +702,12 @@ function VertragDialog({ start, dateienStart, erkanntStart, alle, zaehler, koste
         <TextField label="Benutzername" value={f.zugang_benutzer} onChange={(x) => setF({ ...f, zugang_benutzer: x })} />
         <TextField label="Passwort" type="Password" value={passwort ?? ''} onChange={setPasswort} placeholder={passwort === undefined ? 'wird geladen …' : undefined} />
       </FormGrid>
+      {abschlagGeaendert && (basisPreis
+        ? <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.5rem' }}>
+            Neuer Abschlag {f.abschlag.trim() ? `${f.abschlag} €` : '(keiner)'} ab {dat(f.abschlag_ab)} – Arbeitspreis {ct(basisPreis.arbeitspreis)} und Grundpreis {eur(basisPreis.grundpreis)}/Monat bleiben.
+            Er erscheint unter „Preise ab Stichtag“; Hochrechnung und Nachzahlung rechnen ab diesem Tag mit dem neuen Abschlag.
+          </MessageStrip>
+        : <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.5rem' }}>Für den Abschlag fehlt ein Preis – zuerst im Detail unter „Preise ab Stichtag“ den Arbeitspreis erfassen.</MessageStrip>)}
       {f.kostenart_id && f.status !== 'angebot' && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>
         Die berechneten Kosten ersetzen in Übersicht und Nebenkostenabrechnung die Belege der Kostenart „{kostenarten.find((k) => k.id === f.kostenart_id)?.bezeichnung}“ im Vertragszeitraum.
       </p>}
