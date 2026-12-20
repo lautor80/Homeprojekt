@@ -257,7 +257,7 @@ flowchart LR
 | fundsachen | 17 |
 | gruppen | 13 |
 | gutschein | 14 |
-| halle | 62 |
+| halle | 65 |
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |
