@@ -1,0 +1,123 @@
+import { z } from 'zod';
+import type { ServerModule } from '../../../server/src/module.js';
+import { sql } from '../../../server/src/db.js';
+import { change, requireAuth } from '../../../server/src/auth.js';
+import { BusinessError } from '../../../server/src/errors.js';
+import { heute as tagHeute } from '../../../server/src/datum.js';
+import { haeuserFuer, hausId, hausVon } from './haus.js';
+import { csvDateien } from './zaehler-import.js';
+import { PV_FELDER, preisAm, pvZusammenfuehren, type StromPreis } from './pv.js';
+
+/**
+ * Balkonkraftwerk (20.12.2026, Torsten): Tageswerte der Anker-App je Haus importieren und über mehrere Jahre auswerten.
+ * Eigene Rechte miete.pv:display/edit (vorbelegt aus den Zählerrechten, Migration 013).
+ */
+type App = Parameters<NonNullable<ServerModule['routes']>>[0];
+const R = { display: 'miete.pv:display', edit: 'miete.pv:edit' };
+const importDatei = z.object({ name: z.string().trim().min(1).max(300), data: z.string().regex(/^data:[^;]*;base64,/, 'Datei fehlt') });
+const dateienBody = z.object({ dateien: z.array(importDatei).min(1).max(50) });
+
+/** CSV-Dateien aus den hochgeladenen Dateien (CSV direkt, ZIP entpackt) */
+function texte(dateien: z.infer<typeof importDatei>[]): { name: string; text: string }[] {
+  let out;
+  try {
+    out = csvDateien(dateien.map((d) => ({ name: d.name, daten: Buffer.from(d.data.slice(d.data.indexOf(',') + 1), 'base64') })));
+  } catch (e) { throw new BusinessError((e as Error).message); }
+  if (!out.length) throw new BusinessError('Keine CSV-Datei gefunden.');
+  return out.map((d) => ({ name: d.name, text: d.daten.toString('utf8') }));
+}
+
+/** Arbeitspreise der Stromverträge des Hauses (ohne Einspeisezähler; Haushaltsstrom vor Heiz-/Wärmepumpenstrom) */
+async function stromPreise(o: number): Promise<StromPreis[]> {
+  const rows = await sql<{ bezeichnung: string; beginn: string; ende: string | null; gueltig_ab: string; ct: number }[]>`
+    select z.bezeichnung, v.beginn::text, v.ende::text, p.gueltig_ab::text, p.arbeitspreis::float8 as ct
+      from miete.versorgung v join miete.zaehler z on z.id = v.zaehler_id join miete.versorgung_preise p on p.versorgung_id = v.id
+     where z.objekt_id = ${o} and z.art = 'strom' and v.status <> 'angebot' and z.bezeichnung !~* 'einspeis'`;
+  const haushalt = rows.filter((r) => !/heiz|wärme|waerme|wp\b/i.test(r.bezeichnung));
+  return (haushalt.length ? haushalt : rows).map(({ beginn, ende, gueltig_ab, ct }) => ({ beginn, ende, gueltig_ab, ct }));
+}
+
+const SPALTEN = PV_FELDER.map((f) => `${f}::float8 as ${f}`).join(', ');
+
+export async function pvTage(o: number) {
+  return sql.unsafe(`select datum::text, ${SPALTEN}, geraet from miete.pv_tage where objekt_id = $1 order by datum`, [o]) as unknown as
+    ({ datum: string; geraet: string | null } & Record<(typeof PV_FELDER)[number], number | null>)[];
+}
+
+export function pvRoutes(app: App) {
+  /** alle Tage des gewählten Hauses mit Ersparnis je Tag (selbst genutzt × Arbeitspreis des Stromvertrags) */
+  app.get('/pv', { preHandler: requireAuth(R.display) }, async (req) => {
+    const o = await hausId(req);
+    const [tage, preise] = await Promise.all([pvTage(o), stromPreise(o)]);
+    let geschaetzt = 0;
+    const mit = tage.map((t) => {
+      const p = preisAm(preise, t.datum);
+      if (p?.geschaetzt) geschaetzt++;
+      return { ...t, ct: p?.ct ?? null, ersparnis: p ? Math.round((t.genutzt ?? 0) * p.ct) / 100 : null };
+    });
+    return {
+      tage: mit,
+      geraet: [...tage].reverse().find((t) => t.geraet)?.geraet ?? null,
+      strompreis: preise.length > 0,
+      preisGeschaetzt: geschaetzt,
+    };
+  });
+
+  /** Vorschau: Dateien lesen, mit dem Bestand vergleichen (neu / schon da / abweichend) */
+  app.post('/pv/import/vorschau', { preHandler: requireAuth(R.edit) }, async (req) => {
+    const { dateien } = dateienBody.parse(req.body);
+    const o = await hausId(req);
+    const r = pvZusammenfuehren(texte(dateien));
+    if (!r.tage.length) throw new BusinessError(r.fehler.join(' ') || 'Keine Tageswerte gefunden.');
+    const bestand = new Map((await pvTage(o)).map((t) => [t.datum, t]));
+    const schonDa = r.tage.filter((t) => bestand.has(t.datum));
+    const abweichendBestand = schonDa.filter((t) => PV_FELDER.some((f) => Math.abs((bestand.get(t.datum)![f] ?? 0) - (t[f] ?? 0)) > 0.0005)).map((t) => t.datum);
+    return {
+      geraet: r.geraet, von: r.tage[0].datum, bis: r.tage[r.tage.length - 1].datum, tage: r.tage.length,
+      neu: r.tage.length - schonDa.length, vorhanden: schonDa.length, abweichendBestand,
+      doppelt: r.doppelt, abweichendDateien: r.abweichend, luecken: r.luecken, fehler: r.fehler,
+      erzeugung: Math.round(r.tage.reduce((s, t) => s + (t.erzeugung ?? 0), 0) * 10) / 10,
+    };
+  });
+
+  /** Übernahme ins gewählte Haus – vorhandene Tage bleiben unverändert (nichts wird überschrieben) */
+  app.post('/pv/import', { preHandler: requireAuth(R.edit) }, async (req) => {
+    const { dateien } = dateienBody.parse(req.body);
+    const o = await hausId(req);
+    const r = pvZusammenfuehren(texte(dateien));
+    if (!r.tage.length) throw new BusinessError(r.fehler.join(' ') || 'Keine Tageswerte gefunden.');
+    return change(req, async (tx) => {
+      let neu = 0;
+      for (let i = 0; i < r.tage.length; i += 500) {
+        const teil = r.tage.slice(i, i + 500).map((t) => ({ objekt_id: o, geraet: r.geraet, datum: t.datum, ...Object.fromEntries(PV_FELDER.map((f) => [f, t[f] ?? (/^pv\d$/.test(f) ? null : 0)])) })) as Record<string, string | number | null>[];
+        const x = await tx`insert into miete.pv_tage ${tx(teil, 'objekt_id', 'datum', 'geraet', ...PV_FELDER)} on conflict (objekt_id, datum) do nothing`;
+        neu += x.count;
+      }
+      return { neu, vorhanden: r.tage.length - neu, von: r.tage[0].datum, bis: r.tage[r.tage.length - 1].datum };
+    });
+  });
+
+  /** Kennzahl der Startseiten-Kachel: Erzeugung im laufenden Jahr gegen denselben Zeitraum im Vorjahr (gewähltes Haus, sonst das erste mit Daten) */
+  app.get('/pv/kpi', { preHandler: requireAuth(R.display) }, async (req) => {
+    const ids = (await haeuserFuer(req)).map((h) => h.id);
+    let o: number | null = null;
+    try { o = (await hausVon(req)).id; } catch { /* kein Haus gewählt */ }
+    const [mitDaten] = await sql<{ objekt_id: number }[]>`
+      select objekt_id from miete.pv_tage where objekt_id = any(${ids}::int[]) group by objekt_id order by (objekt_id = ${o ?? 0}) desc, objekt_id limit 1`;
+    if (!mitDaten) return { wert: null };
+    // Vorjahr nur über Tage, die in beiden Jahren vorhanden sind (wie die Kennzahl der App) – eine Datenlücke ist kein Einbruch
+    const [z] = await sql<{ letzter: string; jahr: number; vorjahr: number | null }[]>`
+      with l as (select max(datum) as d from miete.pv_tage where objekt_id = ${mitDaten.objekt_id})
+      select l.d::text as letzter,
+             coalesce(sum(t.erzeugung), 0)::float8 as jahr,
+             sum(v.erzeugung) filter (where v.datum is not null)::float8 as vorjahr
+        from l join miete.pv_tage t on t.objekt_id = ${mitDaten.objekt_id} and t.datum between date_trunc('year', l.d) and l.d
+        left join miete.pv_tage v on v.objekt_id = t.objekt_id and v.datum = (t.datum - interval '1 year')::date
+       group by l.d`;
+    const [g] = await sql<{ jahr: number }[]>`
+      select coalesce(sum(t.erzeugung), 0)::float8 as jahr from miete.pv_tage t
+       where t.objekt_id = ${mitDaten.objekt_id} and exists (select 1 from miete.pv_tage v where v.objekt_id = t.objekt_id and v.datum = (t.datum - interval '1 year')::date)
+         and t.datum between date_trunc('year', ${z.letzter}::date) and ${z.letzter}::date`;
+    return { wert: Math.round(z.jahr), vorjahr: z.vorjahr === null ? null : Math.round(z.vorjahr), vergleich: Math.round(g.jahr), letzter: z.letzter, heute: tagHeute() };
+  });
+}

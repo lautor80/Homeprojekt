@@ -1,6 +1,7 @@
 import { nachSeite } from '@core/nachladen';
 import { claudeVerbrauch } from '@core/pages/einstellungen/ClaudeVerbrauch';
-import type { WebModule } from '@core/platform';
+import { api } from '@core/api';
+import type { TileKpi, WebModule } from '@core/platform';
 
 // Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
 const Uebersicht = nachSeite(() => import('./Uebersicht'), 'Uebersicht');
@@ -9,9 +10,24 @@ const LaufendeKosten = nachSeite(() => import('./Kosten'), 'LaufendeKosten');
 const ZaehlerSeite = nachSeite(() => import('./Zaehler'), 'ZaehlerSeite');
 const ZaehlerErfassenSeite = nachSeite(() => import('./ZaehlerErfassen'), 'ZaehlerErfassenSeite');
 const VersorgungSeite = nachSeite(() => import('./Versorgung'), 'VersorgungSeite');
+const BalkonkraftwerkSeite = nachSeite(() => import('./Balkonkraftwerk'), 'BalkonkraftwerkSeite');
 const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
 const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter');
 const LinkSuche = nachSeite(() => import('./PaperlessSuche'), 'LinkSuche');
+
+/** Kachel Balkonkraftwerk: Erzeugung im Jahr der letzten Daten, Vergleich mit demselben Zeitraum im Vorjahr */
+async function kpiPv(): Promise<TileKpi> {
+  const k = await api.get<{ wert: number | null; vorjahr?: number | null; vergleich?: number; letzter?: string }>('/api/m/miete/pv/kpi');
+  if (k.wert === null || !k.letzter) return { value: '–', label: 'noch keine Daten importiert' };
+  const bis = `${k.letzter.slice(8, 10)}.${k.letzter.slice(5, 7)}.${k.letzter.slice(0, 4)}`;
+  // gegen dieselben Tage im Vorjahr (nur Tage mit Daten in beiden Jahren)
+  const diff = k.vorjahr ? Math.round(((k.vergleich ?? k.wert) / k.vorjahr - 1) * 100) : null;
+  return {
+    value: `${k.wert.toLocaleString('de-DE')} kWh`,
+    label: diff === null ? `bis ${bis}` : `Vorjahr ${diff >= 0 ? '+' : '−'}${Math.abs(diff)} %`,
+    state: diff === null ? 'None' : diff >= 0 ? 'Positive' : 'Critical',
+  };
+}
 
 /** Vermietung: Mieteinnahmen, laufende Kosten, Zähler und Nebenkostenabrechnung eines Hauses */
 const mod: WebModule = {
@@ -27,6 +43,7 @@ const mod: WebModule = {
         { text: 'Laufende Kosten', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },
         { text: 'Zähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit' },
         { text: 'Versorgungsverträge', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display' },
+        { text: 'Balkonkraftwerk', icon: 'energy-saving-lightbulb', path: '/miete/balkonkraftwerk', permission: 'miete.pv:display' },
         { text: 'Nebenkostenabrechnung', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
         { text: 'Haus und Mieter', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
       ],
@@ -45,6 +62,7 @@ const mod: WebModule = {
     // Handy-Erfassung am Zähler (QR-Code, Rundgang) – wie /tco/zaehler/erfassen
     { path: '/miete/zaehler/erfassen', component: ZaehlerErfassenSeite, permission: 'miete.ablesung:edit|miete.zaehler:edit' },
     { path: '/miete/versorgung', component: VersorgungSeite, permission: 'miete.versorgung:display' },
+    { path: '/miete/balkonkraftwerk', component: BalkonkraftwerkSeite, permission: 'miete.pv:display' },
     { path: '/miete/abrechnung', component: Abrechnung, permission: 'miete.abrechnung:display' },
     { path: '/miete/haus', component: HausUndMieter, permission: 'miete.stammdaten:display' },
   ],
@@ -54,6 +72,7 @@ const mod: WebModule = {
     { text: 'Laufende Kosten', subtitle: 'Rechnungen und Belege (Paperless)', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },
     { text: 'Zähler', subtitle: 'Heizstrom, Hausstrom, Unterzähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit' },
     { text: 'Versorgungsverträge', subtitle: 'Strom, Wärmepumpe: Fristen, Kosten, Tarifvergleich', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display' },
+    { text: 'Balkonkraftwerk', subtitle: 'Erzeugung, Eigenverbrauch, Ersparnis über die Jahre', icon: 'energy-saving-lightbulb', path: '/miete/balkonkraftwerk', permission: 'miete.pv:display', kpi: kpiPv },
     { text: 'Nebenkostenabrechnung', subtitle: 'Jährlich je Mietverhältnis', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
     { text: 'Haus und Mieter', subtitle: 'Wohnungen, Mietverhältnisse, Kostenarten', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
   ],
