@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Dialog, Icon, Link, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
+import { Button, Dialog, Icon, Link, MessageStrip, ObjectStatus, Tab, TabContainer } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
@@ -54,6 +54,7 @@ function KostenSeite() {
   /** was vom Beleg zählt: ganz, anteilig (Rest außerhalb des Vertrags) oder nichts (ersetzt) */
   const zaehlt = (x: Kosten) => ersetzt[x.id]?.rest ?? x.betrag;
   const [dialog, setDialog] = useState<Partial<Kosten> | null>(null);
+  const [reiter, setReiter] = useState('belege');
   const [loeschen, setLoeschen] = useState<Kosten | null>(null);
   const [eingang, setEingang] = useState(false);
   const k = liste.data ?? [];
@@ -83,6 +84,10 @@ function KostenSeite() {
       {pl.data && !pl.data.eingerichtet && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
         Paperless ist für die Vermietung noch nicht eingerichtet: Administration → Schnittstellen → Paperless → „Paperless-ngx Vermietung“.
       </MessageStrip>}
+      {/* Belege und Versorgungsverträge als Reiter: So rollt nur die Tabelle, nicht die Seite (zwei Tabellen untereinander
+          ergaben wieder einen Seitenscroll, 20.12.2026) – Reiter füllen den Platz bis unten und rollen innen (styles.css). */}
+      <TabContainer onTabSelect={(e) => setReiter((e.detail.tab as HTMLElement).dataset.key ?? 'belege')}>
+      <Tab text={`Kosten (${k.length})`} data-key="belege" selected={reiter === 'belege' || !vz.length}>
       <Section title="Kosten" count={k.length} flush>
         <Tabelle<Kosten> schluessel={(x) => x.id} zeilen={k} leer="Noch keine Kosten in diesem Jahr" onZeile={can(EDIT) ? (x) => setDialog(x) : undefined} spalten={[
           { titel: 'Datum', fest: true, wert: (x) => dat(x.datum), summe: () => 'Summe' },
@@ -99,7 +104,9 @@ function KostenSeite() {
           ...(can(EDIT) ? [{ titel: '', wert: (x: Kosten) => <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={(e) => { e.stopPropagation(); setLoeschen(x); }} /> }] : []),
         ]} />
       </Section>
-      {vz.length > 0 && <Section title="Versorgungsverträge (monatlich berechnet)" count={vz.length} flush
+      </Tab>
+      {vz.length > 0 && <Tab text={`Versorgungsverträge (${vz.length})`} data-key="versorgung" selected={reiter === 'versorgung'}>
+      <Section title="Versorgungsverträge (monatlich berechnet)" count={vz.length} flush
         actions={<Button design="Transparent" icon="document-text" onClick={() => navigate('/miete/versorgung')}>Verträge</Button>}>
         <div className="portal-muted" style={{ padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}>
           Verbrauch aus den Ablesungen × Arbeitspreis + Grundpreis − Bonus (auf das erste Vertragsjahr verteilt). Monate ohne eingrenzende
@@ -119,7 +126,9 @@ function KostenSeite() {
             { titel: 'Abschlag', rechts: true, wert: (x) => (x.abschlag ? eur(x.abschlag) : ''), summe: summe((x) => x.abschlag) },
             { titel: '', wert: (x) => (x.geschaetzt ? <ObjectStatus state="Information">geschätzt</ObjectStatus> : <ObjectStatus state="Positive">abgelesen</ObjectStatus>) },
           ]} />
-      </Section>}
+      </Section>
+      </Tab>}
+      </TabContainer>
       {dialog && <KostenDialog k={dialog} arten={(arten.data ?? []).filter((a) => a.aktiv || a.id === dialog.kostenart_id)} einheiten={einheiten.data ?? []}
         paperless={!!pl.data?.eingerichtet} onClose={(neu) => { setDialog(null); if (neu) liste.reload(); }} />}
       {eingang && <EingangDialog onClose={() => setEingang(false)} onUebernehmen={(d) => { setEingang(false); setDialog({ datum: d.datum || heute(), lieferant: d.korrespondent || null, paperless_id: d.id, notiz: d.titel }); }} />}
