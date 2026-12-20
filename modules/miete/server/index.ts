@@ -1,4 +1,6 @@
 import path from 'node:path';
+import type { FastifyRequest } from 'fastify';
+import QRCode from 'qrcode';
 import { z } from 'zod';
 import type { ServerModule } from '../../../server/src/module.js';
 import { funktionAktiv } from '../../../server/src/funktionsschalter.js';
@@ -19,6 +21,9 @@ import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat,
 import { K, MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
 import { abrechnungHtml, aufteilungHtml, type AbrechnungDruck, type AufteilungDruck } from './pdf.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
+import { portalUrl } from '../../../server/src/kennwort.js';
+import { pruefen, type PruefOptionen, type Stand, type StandArt } from '../../../server/src/zaehlerstand.js';
+import { FOTO_LIMIT, fotoLesen, pruefungDurchsetzen, standSchema } from '../../../server/src/lib/zaehlerstand.js';
 import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js';
 
 /**
@@ -50,6 +55,11 @@ const betrag = z.coerce.number().finite().transform((v) => r2(v));
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 const jahrQuery = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(new Date().getFullYear()) });
 const grund = z.object({ reason: z.string().trim().min(1, 'Begründung ist Pflicht') });
+/** Vermietung: Ablesung oder Schätzung; ein Stand je Zähler und Tag; ein getauschter Zähler wird neu angelegt */
+const ABLESUNG_ARTEN = ['ABLESUNG', 'SCHAETZUNG'] as const;
+const PRUEF_OPTIONEN: PruefOptionen = { eineJeTag: true, wechselText: 'Wurde der Zähler getauscht? Dann einen neuen Zähler anlegen und den alten ausblenden.' };
+/** Handy-Seite zum Erfassen (Inhalt der QR-Codes) */
+export const ERFASSEN_SEITE = '/miete/zaehler/erfassen';
 const benutzer = (req: { user: { displayName: string; username: string } | null }) => req.user?.displayName || req.user?.username || 'Portal';
 
 async function nichtVerwendet(frage: Promise<{ n: number }[]>, text: string) {
@@ -580,12 +590,75 @@ const mod: ServerModule = {
       await change(req, (tx) => tx`update miete.zaehler set aktiv = ${aktiv} where id = ${id}`);
       return { ok: true };
     });
-    app.post('/zaehler/:id/ablesungen', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
+    // ------------------------------------------------------------------ Ablesungen (wie TCO Zählerstände, 20.12.2026)
+    // Gemeinsame Bausteine: Prüfregeln server/src/zaehlerstand.ts, Eingabe/Foto server/src/lib/zaehlerstand.ts,
+    // Oberfläche web/src/components/zaehler/StandErfassung.tsx. Ein Stand je Zähler und Tag; Zählerwechsel = neuer Zähler.
+    const ablesungBody = standSchema(ABLESUNG_ARTEN);
+    const sidParam = z.object({ sid: z.coerce.number().int().positive() });
+    /** Prüfung gegen die übrigen Stände des Zählers (beim Ändern ohne den Satz selbst) */
+    const ablesungPruefen = async (db: typeof sql, zaehlerId: number, e: { datum: string; stand: number; art: StandArt }, ohne: number | null = null) => {
+      const st = (await db`select id, datum::text as datum, stand::float8 as stand, art from miete.ablesungen where zaehler_id = ${zaehlerId} and id <> ${ohne ?? 0}`) as unknown as Stand[];
+      return pruefen({ faktor: 1, stellen: null }, st, { id: ohne ?? undefined, ...e }, tagHeute(), PRUEF_OPTIONEN);
+    };
+    /** Ablesung im gewählten Haus (über den Zähler) */
+    const ablesungImHaus = async (sid: number, o: number) => {
+      const [a] = await sql`select zaehler_id, datum::text as datum from miete.ablesungen where id = ${sid}`;
+      if (!a) throw new BusinessError('Ablesung nicht gefunden.', 404);
+      await imHaus('zaehler', a.zaehler_id as number, o);
+      return a as unknown as { zaehler_id: number; datum: string };
+    };
+    const ich = (req: FastifyRequest) => (req.user?.apiKey ? null : req.user?.id ?? null);
+    app.post('/zaehler/:id/ablesungen/pruefen', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
-      const b = z.object({ datum, stand: z.coerce.number().finite(), notiz: opt(500) }).parse(req.body);
-      await change(req, (tx) => tx`insert into miete.ablesungen (zaehler_id, datum, stand, notiz) values (${id}, ${b.datum}, ${b.stand}, ${b.notiz})
-                                   on conflict (zaehler_id, datum) do update set stand = excluded.stand, notiz = excluded.notiz`);
-      return { ok: true };
+      const b = ablesungBody.omit({ foto: true }).parse(req.body);
+      await imHaus('zaehler', id, await hausId(req));
+      return ablesungPruefen(sql, id, b);
+    });
+    app.post('/zaehler/:id/ablesungen', { preHandler: requireAuth(P.zaehlerEdit), bodyLimit: FOTO_LIMIT }, async (req) => {
+      const { id } = idParam.parse(req.params);
+      const b = ablesungBody.parse(req.body);
+      await imHaus('zaehler', id, await hausId(req));
+      const f = b.foto ? fotoLesen(b.foto) : null;
+      return change(req, async (tx) => {
+        await tx`select id from miete.zaehler where id = ${id} for update`; // gleichzeitige Erfassung am selben Zähler nacheinander
+        const p = await ablesungPruefen(tx as unknown as typeof sql, id, b);
+        pruefungDurchsetzen(p, b.bestaetigt);
+        const [r] = await tx`insert into miete.ablesungen (zaehler_id, datum, stand, notiz, art, foto, foto_typ, erfasst_von)
+                             values (${id}, ${b.datum}, ${b.stand}, ${b.notiz}, ${b.art}, ${f?.daten ?? null}, ${f?.typ ?? null}, ${ich(req)}) returning id`;
+        return { id: r.id as number, pruefung: p };
+      });
+    });
+    app.put('/ablesungen/:sid', { preHandler: requireAuth(P.zaehlerEdit), bodyLimit: FOTO_LIMIT }, async (req) => {
+      const { sid } = sidParam.parse(req.params);
+      const b = ablesungBody.parse(req.body);
+      const a = await ablesungImHaus(sid, await hausId(req));
+      const f = b.foto ? fotoLesen(b.foto) : null;
+      return change(req, async (tx) => {
+        await tx`select id from miete.zaehler where id = ${a.zaehler_id} for update`;
+        const p = await ablesungPruefen(tx as unknown as typeof sql, a.zaehler_id, b, sid);
+        pruefungDurchsetzen(p, b.bestaetigt);
+        await tx`update miete.ablesungen set datum = ${b.datum}, stand = ${b.stand}, art = ${b.art}, notiz = ${b.notiz} where id = ${sid}`;
+        if (b.foto === null) await tx`update miete.ablesungen set foto = null, foto_typ = null where id = ${sid}`;
+        else if (f) await tx`update miete.ablesungen set foto = ${f.daten}, foto_typ = ${f.typ} where id = ${sid}`;
+        return { id: sid, pruefung: p };
+      });
+    });
+    app.get('/ablesungen/:sid/foto', { preHandler: requireAuth(P.zaehlerDisplay) }, async (req, reply) => {
+      const { sid } = sidParam.parse(req.params);
+      await ablesungImHaus(sid, await hausId(req));
+      const [f] = await sql`select foto, foto_typ from miete.ablesungen where id = ${sid}`;
+      if (!f?.foto) throw new BusinessError('Zu dieser Ablesung gibt es kein Foto.', 404);
+      return reply.type(String(f.foto_typ ?? 'image/jpeg')).header('cache-control', 'private, max-age=86400').send(f.foto as Buffer);
+    });
+    /** QR-Code (SVG) zum Aufkleben am Zähler: öffnet die Handy-Erfassung mit Haus und Zähler */
+    app.get('/zaehler/:id/qr', { preHandler: requireAuth(P.zaehlerDisplay) }, async (req, reply) => {
+      const { id } = idParam.parse(req.params);
+      const o = await hausId(req);
+      await imHaus('zaehler', id, o);
+      const url = await portalUrl();
+      if (!url) throw new BusinessError('Die Portal-Adresse ist nicht eingerichtet (Administration → Einstellungen) – ohne sie funktionieren die QR-Codes nicht.');
+      const svg = await QRCode.toString(`${url}${ERFASSEN_SEITE}?haus=${o}&zaehler=${id}`, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 });
+      return reply.type('image/svg+xml').header('cache-control', 'private, max-age=3600').send(svg);
     });
     // Import von Zählerständen (CSV einzeln oder in ZIPs, z. B. Energy-Tracker-App): erst Vorschau, dann Übernahme ins gewählte Haus
     const importDatei = z.object({ name: z.string().trim().min(1).max(300), data: z.string().regex(/^data:[^;]*;base64,/, 'Datei fehlt') });
@@ -633,7 +706,9 @@ const mod: ServerModule = {
     });
     app.delete('/ablesungen/:id', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
-      await change(req, (tx) => tx`delete from miete.ablesungen where id = ${id}`, { action: 'LOESCHEN' });
+      const { reason } = grund.parse(req.body ?? {});
+      await ablesungImHaus(id, await hausId(req));
+      await change(req, (tx) => tx`delete from miete.ablesungen where id = ${id}`, { action: 'LOESCHEN', reason });
       return { ok: true };
     });
 

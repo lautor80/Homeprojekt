@@ -4,6 +4,7 @@
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
+import { fotoLesen, pruefungDurchsetzen } from '../../../../server/src/lib/zaehlerstand.js';
 import type { Db } from '../verein.js';
 import type {
   Auswertung, ImportErgebnis, Jahresvergleich, Pruefung, StandArt, StandEingabe, Zaehler, ZaehlerDetail, Zaehlerstand, ZaehlerStamm, ZaehlerZeile,
@@ -108,15 +109,8 @@ export async function zaehlerLoeschen(tx: Db, id: number): Promise<string> {
 
 export interface Ich { id: string | null }
 
-/** Foto als data:-URL (JPEG/PNG/WebP, höchstens 3 MB) → Inhalt und Typ */
-export function fotoLesen(data: string): { daten: Buffer; typ: string } {
-  const m = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(data.trim());
-  if (!m) throw new BusinessError('Das Foto muss ein JPEG-, PNG- oder WebP-Bild sein.');
-  const daten = Buffer.from(m[2], 'base64');
-  if (!daten.length) throw new BusinessError('Das Foto ist leer.');
-  if (daten.length > 3 * 1024 * 1024) throw new BusinessError('Das Foto ist zu groß (höchstens 3 MB).');
-  return { daten, typ: m[1] === 'image/jpg' ? 'image/jpeg' : m[1] };
-}
+/** Foto vom Zählwerk lesen – gemeinsam mit der Vermietung (server/src/lib/zaehlerstand.ts) */
+export { fotoLesen };
 
 /** Prüfung einer Eingabe gegen die vorhandenen Stände (ohne den Satz ohne, beim Ändern) */
 export async function standPruefen(db: Db, zaehlerId: number, e: Pick<StandEingabe, 'datum' | 'stand' | 'art'>, stichtag: string, ohne: number | null = null): Promise<Pruefung> {
@@ -125,16 +119,10 @@ export async function standPruefen(db: Db, zaehlerId: number, e: Pick<StandEinga
   return pruefen(z, st, { id: ohne ?? undefined, datum: e.datum, stand: e.stand, art: e.art }, stichtag);
 }
 
-/** Fehler verhindern das Speichern (400), eine Warnung nur ohne Bestätigung (409) */
-function durchsetzen(p: Pruefung, bestaetigt: boolean | undefined) {
-  if (p.fehler) throw new BusinessError(p.fehler, 400);
-  if (p.warnung && !bestaetigt) throw new BusinessError(p.warnung, 409);
-}
-
 export async function standAnlegen(tx: Db, zaehlerId: number, e: StandEingabe, ich: Ich, stichtag: string): Promise<{ id: number; pruefung: Pruefung }> {
   await tx`select id from tco.zaehler where id = ${zaehlerId} for update`; // gleichzeitige Erfassung am selben Zähler nacheinander
   const p = await standPruefen(tx, zaehlerId, e, stichtag);
-  durchsetzen(p, e.bestaetigt);
+  pruefungDurchsetzen(p, e.bestaetigt);
   const f = e.foto ? fotoLesen(e.foto) : null;
   const [r] = await tx`
     insert into tco.zaehlerstand (zaehler_id, datum, stand, art, notiz, foto, foto_typ, erfasst_von)
@@ -153,7 +141,7 @@ export async function standAendern(tx: Db, sid: number, e: StandEingabe, stichta
   const k = await standKopf(tx, sid);
   await tx`select id from tco.zaehler where id = ${k.zaehler_id} for update`;
   const p = await standPruefen(tx, k.zaehler_id, e, stichtag, sid);
-  durchsetzen(p, e.bestaetigt);
+  pruefungDurchsetzen(p, e.bestaetigt);
   await tx`update tco.zaehlerstand set datum = ${e.datum}, stand = ${e.stand}, art = ${e.art}, notiz = ${e.notiz} where id = ${sid}`;
   if (e.foto === null) await tx`update tco.zaehlerstand set foto = null, foto_typ = null where id = ${sid}`;
   else if (e.foto !== undefined) {

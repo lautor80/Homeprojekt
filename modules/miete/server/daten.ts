@@ -52,7 +52,9 @@ export async function kostenartenLesen(o: number, nurAktive = false): Promise<(K
 
 export async function zaehlerLesen(o: number): Promise<(Zaehler & { nummer: string | null; art: string; masseinheit: string; aktiv: boolean; brennwert: number | null; zustandszahl: number | null })[]> {
   const zs = (await sql`select id, bezeichnung, nummer, art, masseinheit, einheit_id, haupt_id, aktiv, brennwert::float8 as brennwert, zustandszahl::float8 as zustandszahl from miete.zaehler where objekt_id = ${o} order by haupt_id nulls first, bezeichnung`) as any[];
-  const as = await sql`select id, zaehler_id, datum::text as datum, stand::float8 as stand, notiz from miete.ablesungen where zaehler_id = any(${zs.map((z) => z.id)}::int[]) order by datum`;
+  const as = await sql`select a.id, a.zaehler_id, a.datum::text as datum, a.stand::float8 as stand, a.notiz, a.art, a.foto is not null as "hatFoto", u.display_name as "erfasstVon"
+                         from miete.ablesungen a left join core.users u on u.id = a.erfasst_von
+                        where a.zaehler_id = any(${zs.map((z) => z.id)}::int[]) order by a.datum`;
   for (const z of zs) z.ablesungen = as.filter((a) => a.zaehler_id === z.id);
   return zs;
 }

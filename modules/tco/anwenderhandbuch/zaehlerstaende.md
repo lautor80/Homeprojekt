@@ -4,7 +4,7 @@ teil: 3
 reihenfolge: 40
 apps: /tco/zaehler
 fuer: Platzwart, Vorstand
-stand: 2026-12-15
+stand: 2026-12-20
 ---
 Hier erfasst du die Stände von Strom, Gas, Wasser, Wärme und Photovoltaik und siehst, wie sich der Verbrauch entwickelt.
 
@@ -60,7 +60,10 @@ Die Liste zeigt dieselben Werte in Spalten: **Zähler**, **Standort**, **Status*
 
 1. Scanne den QR-Code am Zähler mit dem Handy. Die Erfassung öffnet sich mit dem richtigen Zähler.
 2. Trag den Stand ein und mach ein Foto vom Zählwerk.
-3. Tippe **Zählerstand sichern** und dann **Nächster Zähler**, um den Rundgang fortzusetzen. **Alle Zähler** führt zur Übersicht.
+3. Tippe **Zählerstand sichern**. Oben erscheint die Bestätigung mit **Weiter: <nächster Zähler>** – so geht der Rundgang
+   weiter. **Nächster Zähler** unter dem Formular überspringt einen Zähler, **Alle Zähler** führt zur Übersicht.
+
+Das Feld *Stand* öffnet am Handy die Zahlentastatur mit Komma. Dieselbe Erfassung gibt es in der Vermietung (App **Zähler**).
 
 Ohne QR-Code klickst du **Zählerstand erfassen** oder öffnest den Zähler und erfasst dort. Für einen Rundgang auf Papier gibt es den **Ablesebogen**.
 
