@@ -10,6 +10,7 @@ import { Section } from '../components/Section';
 import { Nachladen } from '../shell/SeitenRahmen';
 import { useCan, useSession } from '../session';
 import { ApiKeysPage } from './ApiKeysPage';
+import { McpProtokollPage } from './McpProtokollPage';
 import { PaperlessMappingPage } from './PaperlessMappingPage';
 import { Verbindung, type Gruppe } from './Verbindung';
 
@@ -20,6 +21,8 @@ import { Verbindung, type Gruppe } from './Verbindung';
  * Welche Anbindung in welchen Reiter gehört, sagt der Server (VerbindungDef.reiter) – ein neuer Name ist ein neuer Reiter.
  */
 /** Reihenfolge der bekannten Reiter; weitere folgen in der Reihenfolge, in der Module sie anmelden */
+/** Reiter „Claude-Zugriff“: Protokoll des MCP-Servers (Recht wie API-Schlüssel) */
+const MCP = 'claude';
 const REIHENFOLGE = ['Paperless', 'E-Mail', 'EP3', 'Trainerstunden', 'Schulferien', 'Nextcloud', 'SAP'];
 
 export function SchnittstellenPage() {
@@ -32,7 +35,7 @@ export function SchnittstellenPage() {
   const gruppen = loaded.data?.gruppen ?? [];
   const namen = [...new Set([...gruppen.flatMap((g) => g.verbindungen.map((d) => d.reiter)), ...abschnitte.flatMap((g) => g.abschnitte.map((a) => a.reiter))])]
     .sort((a, b) => (REIHENFOLGE.indexOf(a) + 1 || 99) - (REIHENFOLGE.indexOf(b) + 1 || 99));
-  const reiter = [...namen.map((text) => ({ key: reiterSchluessel(text), text })), ...(darfApi ? [{ key: API, text: 'API-Schlüssel' }] : [])];
+  const reiter = [...namen.map((text) => ({ key: reiterSchluessel(text), text })), ...(darfApi ? [{ key: API, text: 'API-Schlüssel' }, { key: MCP, text: 'Claude-Zugriff' }] : [])];
   // Reiter per Adresse aufrufbar, z. B. /admin/schnittstellen?tab=paperless
   const [tab, setTabState] = useState(() => new URLSearchParams(window.location.search).get('tab'));
   const setTab = (t: string) => {
@@ -60,7 +63,7 @@ export function SchnittstellenPage() {
           {reiter.map((r) => <Tab key={r.key} data-key={r.key} text={r.text} selected={aktiv?.key === r.key} />)}
         </TabContainer>
       )}
-      {aktiv && aktiv.key !== API && (
+      {aktiv && aktiv.key !== API && aktiv.key !== MCP && (
         <div key={aktiv.key}>
           {bloecke(aktiv.text).map((b) => (
             <div key={b.modul}>
@@ -82,6 +85,7 @@ export function SchnittstellenPage() {
         </div>
       )}
       {aktiv?.key === API && <Eingebettet><ApiKeysPage /></Eingebettet>}
+      {aktiv?.key === MCP && <McpProtokollPage />}
       {!loaded.loading && reiter.length === 0 && <MessageStrip design="Information" hideCloseButton>Für keine Schnittstelle liegt eine Berechtigung vor.</MessageStrip>}
     </AppPage>
   );
