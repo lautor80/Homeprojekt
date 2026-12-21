@@ -9,6 +9,7 @@ Die Logik folgt einer Referenzarchitektur: Benutzer → Portal (Fachbereiche nut
 | Bereich im Bild | Inhalt |
 |---|---|
 | Links | Benutzer mit Browser und Portal-App, öffentliche Seiten ohne Anmeldung |
+| Pangolin (Hetzner) | vorgelagerter Reverse Proxy im Internet: HTTPS, Zugriffsschutz, leitet `portal.tc-oberthal.de` zum Portal-Server und `ngx.tc-oberthal.de` zu Paperless, WireGuard-Tunnel ins Heimnetz |
 | Portal-Server | Docker-Stack in Portainer (`https://portal.tc-oberthal.de`): Allgemein, Fachbereiche, Bausteine, Anmeldung, Sicherung (Kopia), Anbindungen, Laufzeit-Container |
 | Wiederverwendete Bausteine ①–⑧ | Anlagen-Rahmen, Paperless-Suche, Immich-Auswahl, Mailversand, Jobs, PDF-Druck, Tabellen und Varianten, Push und Arbeitsvorrat. Jeder Fachbereich zeigt mit Nummern, welche er nutzt; die Pfeile zeigen, welches System dahinter liegt |
 | Weitere Rechner (Heimnetz) | Paperless-ngx TCO (`192.168.178.105:8010`, extern `ngx.tc-oberthal.de`), n8n (`192.168.178.106:5678`) mit seinen Webhooks, Immich (vorbereitet) |
