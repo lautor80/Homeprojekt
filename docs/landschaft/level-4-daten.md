@@ -46,6 +46,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.fibankiban` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fibuchungen` |  | ● | ● |  | ● | ● |  | ● | ● | ● |  |  |  | ● |
 | `tco.fikassensturz` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
+| `tco.fikassensturz_fassung` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fikonten` |  | ● | ● |  |  | ● | ● | ● | ● | ● |  |  |  | ● |
 | `tco.fikontojahr` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.finotiz` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
