@@ -139,7 +139,7 @@ export async function eingangRoutes(app: FastifyInstance) {
     const e = await workflowEinstellungen();
     return {
       ...v,
-      schwelle: e.eingang.schwelle,
+      schwelle: e.eingang.schwelle, ablageziel: e.eingang.ablageziel,
       kandidaten: kand.map((k) => {
         const a = je.get(k.auftragsnr);
         const gruende: Grund[] = k.gruende ?? [];
@@ -188,8 +188,10 @@ export async function eingangRoutes(app: FastifyInstance) {
       auftragsnr: z.string().trim().min(1, 'Bitte einen Auftrag wählen.').max(40),
       // ohne Auswahl: alle offenen Dokumente (Vorschlag bestätigen)
       dokumente: z.array(z.coerce.number().int().positive()).min(1, 'Bitte mindestens ein Dokument wählen.').max(100).optional(),
+      // „E-Mail danach löschen“: nicht abgelegte Dateien verwerfen, die E-Mail verlässt die Prüfliste
+      rest_loeschen: z.boolean().default(false),
     }).parse(req.body);
-    return vonHandAblegen(id, b.auftragsnr, b.dokumente ?? null, wer(req));
+    return vonHandAblegen(id, b.auftragsnr, b.dokumente ?? null, wer(req), b.rest_loeschen);
   });
 
   /** E-Mail bearbeiten, ohne abzulegen: Auftrag und Dateien vormerken (Reiter „Posteingang“) */

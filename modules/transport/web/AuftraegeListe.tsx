@@ -647,7 +647,7 @@ export function AuftraegeListe() {
 
   // ---------------------------------------------------------------- Posteingang-Vorschläge bestätigen
   /**
-   * Markierte Aufträge: ihre sicheren Posteingang-Vorschläge ablegen – je E-Mail dieselbe Ablage wie „Ablage bestätigen“ im Posteingang.
+   * Markierte Aufträge: ihre sicheren Posteingang-Vorschläge ablegen – je E-Mail dieselbe Ablage wie die Ablage im Posteingang.
    * Vorgemerkte E-Mails und solche mit Firmierungswarnung bleiben für die Detailansicht (Marke anklicken). Mit Ablageziel „lokal“ gehen
    * die Dateien danach wie dort in den Ablageordner des Auftrags (Unterordner „Eingang“).
    */
@@ -874,7 +874,7 @@ export function AuftraegeListe() {
         )}
         {mitPosteingang && vorschlaege.liste.length > 0 && (
           <Button icon="email" disabled={!selVorschlaege.ok.length || !!bestaetigung} onClick={() => setBestaetigenFrage(selVorschlaege)}
-                  tooltip="Sichere Vorschläge aus dem Posteingang zu den markierten Aufträgen ablegen – wie „Ablage bestätigen“ im Posteingang">
+                  tooltip="Sichere Vorschläge aus dem Posteingang zu den markierten Aufträgen ablegen – wie die Ablage im Posteingang">
             Vorschläge bestätigen{selVorschlaege.ok.length ? ` (${selVorschlaege.ok.length})` : ''}
           </Button>
         )}
@@ -1010,7 +1010,7 @@ export function AuftraegeListe() {
         </Suspense>
       )}
       <ConfirmDialog open={!!bestaetigenFrage} title="Vorschläge aus dem Posteingang bestätigen" confirmText="Bestätigen und ablegen"
-                     text={bestaetigenFrage ? `${bestaetigenFrage.ok.length === 1 ? '1 E-Mail wird' : `${bestaetigenFrage.ok.length} E-Mails werden`} am vorgeschlagenen Auftrag abgelegt – wie „Ablage bestätigen“ im Posteingang (alle offenen Dateien der E-Mail): `
+                     text={bestaetigenFrage ? `${bestaetigenFrage.ok.length === 1 ? '1 E-Mail wird' : `${bestaetigenFrage.ok.length} E-Mails werden`} am vorgeschlagenen Auftrag abgelegt – wie die Ablage im Posteingang (alle offenen Dateien der E-Mail): `
                        + bestaetigenFrage.ok.map((v) => `${v.auftragsnr} ← „${v.betreff || 'ohne Betreff'}“ (${v.punkte})`).join('; ') + '.'
                        + (bestaetigenFrage.pruefen.length ? ` Nicht dabei (bitte über die orange Marke prüfen): ${bestaetigenFrage.pruefen.map((v) => `${v.auftragsnr} – ${hinderungsgrund(v)}`).join('; ')}.` : '') : ''}
                      onConfirm={vorschlaegeBestaetigen} onCancel={() => setBestaetigenFrage(null)} />

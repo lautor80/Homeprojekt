@@ -234,7 +234,7 @@ export function MailWorkflowsTab() {
         </FormGrid>
         <MessageStrip hideCloseButton design="Information" style={{ marginTop: '0.75rem' }}>
           Es wird nie automatisch abgelegt: Ab der Schwelle steht der Auftrag als grüner Vorschlag im Posteingang, darunter als Vorschlag
-          mit Hinweis – jede Ablage bestätigt jemand mit „Ablage bestätigen“.
+          mit Hinweis – jede Ablage bestätigt jemand von Hand.
         </MessageStrip>
         {speicher && (
           <div style={{ marginTop: '0.75rem' }}>

@@ -139,7 +139,7 @@ Portal: Dateien am Auftrag ablegen (Paperless bzw. Ablageordner), Marke verschwi
 
 - **So geht es:** Am schnellsten mit dem Filter **Posteingang → Mit Vorschlag** (oder im Hinweis **Nur diese Aufträge zeigen**), dann die Aufträge markieren und **Vorschläge bestätigen (n)** klicken. Die Rückfrage nennt jede E-Mail mit Auftrag und Trefferwert und welche nicht dabei sind; **Bestätigen und ablegen**.
 - **Wer darf:** wie bei der orangen Marke.
-- **Danach:** Jede E-Mail wird mit allen offenen Dateien am vorgeschlagenen Auftrag abgelegt – wie **Ablage bestätigen** im Posteingang (Ablageziel Paperless oder Ablageordner, Unterordner „Eingang“). Oben läuft „E-Mail 1 von 3 wird abgelegt …“, danach eine Meldung; was nicht klappt, steht rot oben in der Liste.
+- **Danach:** Jede E-Mail wird mit allen offenen Dateien am vorgeschlagenen Auftrag abgelegt – wie die Ablage im Posteingang (Ablageziel Paperless oder Ablageordner, Unterordner „Eingang“). Oben läuft „E-Mail 1 von 3 wird abgelegt …“, danach eine Meldung; was nicht klappt, steht rot oben in der Liste.
 - **Nicht dabei** sind E-Mails, die vorher ein Mensch ansehen sollte: Rechnungen an eine **frühere Firmierung** oder mit unklarem Empfänger (Warndreieck an der Marke), im Reiter Posteingang schon **vorgemerkte** E-Mails und E-Mails ohne Datei. Diese öffnest du über die orange Marke.
 
 ![Rückfrage „Vorschläge aus dem Posteingang bestätigen“ mit den E-Mails und den ausgelassenen (Testdaten)](bilder/auftraege-vorschlaege-rueckfrage.png)

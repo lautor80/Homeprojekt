@@ -450,6 +450,30 @@ test('Ablageziel Paperless: Kontext auftrag.dokument, Verknüpfung, Inhalt bleib
   await einstellen({});
 });
 
+test('„E-Mail danach löschen“: nicht gewählte Dateien verworfen, E-Mail erledigt – bei einem Fehler bleibt alles offen', ohneDb, async () => {
+  await einstellen({ ablageziel: 'paperless', mailAlsPdf: false });
+  const vorher = mock.docs.length;
+  const neu = async (n: string) => {
+    const r = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: `<rl${n}@k>`, betreff: `Rechnung ${n} 2099_9001`, anhaenge: [pdf(`rl${n}a.pdf`, `RL${n}A`), pdf(`rl${n}b.pdf`, `RL${n}B`)] }));
+    const d = (await admin('GET', `${T}/eingang/vorgaenge/${r.body.vorgang}`)).body;
+    assert.equal(d.ablageziel, 'paperless');
+    return { id: r.body.vorgang as number, erste: d.dokumente[0].id as number };
+  };
+  const a = await neu('1');
+  let r = await admin('POST', `${T}/eingang/vorgaenge/${a.id}/ablegen`, { auftragsnr: '2099_9001', dokumente: [a.erste], rest_loeschen: true });
+  assert.deepEqual([r.status, r.body.status, r.body.geloescht], [200, 'abgelegt', 1], JSON.stringify(r.body));
+  assert.deepEqual((await docs(a.id)).map((d) => [d.status, d.inhalt]), [['abgelegt', true], ['ignoriert', false]]);
+  assert.equal(mock.docs.length, vorher + 1, 'nur die gewählte Datei in Paperless');
+
+  const b = await neu('2');
+  await sql`update transport.eing_dokumente set inhalt = null where id = ${b.erste}`;
+  r = await admin('POST', `${T}/eingang/vorgaenge/${b.id}/ablegen`, { auftragsnr: '2099_9001', dokumente: [b.erste], rest_loeschen: true });
+  assert.deepEqual([r.body.status, r.body.geloescht], ['fehler', 0], JSON.stringify(r.body));
+  assert.deepEqual((await docs(b.id)).map((d) => [d.status, d.inhalt]), [['fehler', false], ['neu', true]]);
+  await admin('POST', `${T}/eingang/vorgaenge/${b.id}/ignorieren`);
+  await einstellen({});
+});
+
 test('Ablageziel Paperless: Datei liegt schon in Paperless → Dublette mit Verknüpfung statt Fehler', ohneDb, async () => {
   await einstellen({ ablageziel: 'paperless', mailAlsPdf: false });
   mock.dubletten.set('Transportauftrag_2099_9002.pdf', 65);

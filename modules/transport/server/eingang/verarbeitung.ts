@@ -631,18 +631,25 @@ export async function auftragAendern(id: number, auftragsnr: string, wer: string
 }
 
 /** Ablage von Hand (Bestätigung): gewählte Dokumente am Auftrag ablegen – ohne Auswahl alle offenen; der Rest bleibt in der Prüfliste */
-export async function vonHandAblegen(id: number, auftragsnr: string, dokumente: number[] | null, wer: string) {
+export async function vonHandAblegen(id: number, auftragsnr: string, dokumente: number[] | null, wer: string, restLoeschen = false) {
   const v = await vorgangOffen(id);
   if (v.status === 'ignoriert') throw new BusinessError('Der Vorgang ist ignoriert.');
   const r = await ablegen(id, auftragsnr, dokumente, wer);
+  // „E-Mail danach löschen“: was nicht abgelegt wurde (z. B. Signaturbilder), verwerfen – nur, wenn die Ablage ganz geklappt hat
+  let geloescht = 0;
+  if (restLoeschen && !r.fehler.length) {
+    geloescht = await offeneVerwerfen(id, wer);
+    if (geloescht) { await abschliessen(id); await originaleAufraeumen(); await speicherPruefen(); }
+  }
   const [n] = await sql`select status from transport.eing_vorgaenge where id = ${id}`;
   const teile = [
     r.abgelegt ? `${r.abgelegt} in Paperless abgelegt` : '',
     r.wartet ? `${r.wartet} warten auf die Übernahme in den Ablageordner (Unterordner Eingang/)` : '',
     r.dubletten ? `${r.dubletten} lagen schon am Auftrag bzw. in Paperless (Dublette)` : '',
-    r.fehler.length ? `Fehler: ${r.fehler.join('; ')}` : '',
+    r.fehler.length ? `Fehler: ${r.fehler.join('; ')}${restLoeschen ? ' – die E-Mail bleibt deshalb in der Prüfliste' : ''}` : '',
+    geloescht ? `${geloescht} nicht abgelegte Datei(en) gelöscht` : '',
   ].filter(Boolean);
-  return { status: n.status as VorgangStatus, auftragsnr, ...r, text: `Auftrag ${auftragsnr}: ${teile.join(', ') || 'nichts abgelegt'}.` };
+  return { status: n.status as VorgangStatus, auftragsnr, ...r, geloescht, text: `Auftrag ${auftragsnr}: ${teile.join(', ') || 'nichts abgelegt'}.` };
 }
 
 // ---------------------------------------------------------------- Vormerken und gesammelte Übergabe (Reiter „Posteingang“)
@@ -716,12 +723,17 @@ export async function sammelUebergabe(ids: number[] | null, wer: string) {
   };
 }
 
+/** offene Dokumente ignorieren und ihre Inhalte im Portal löschen – bereits Abgelegtes bleibt; liefert die Anzahl */
+async function offeneVerwerfen(id: number, wer: string): Promise<number> {
+  return (await sql`update transport.eing_dokumente set status = 'ignoriert', inhalt = null, bearbeitet_am = now(), bearbeitet_von = ${wer}
+                     where vorgang_id = ${id} and status = any(${OFFEN})`).count;
+}
+
 /** Vorgang ignorieren: offene Dokumente ignorieren und ihre Inhalte löschen (bereits Abgelegtes bleibt) */
 export async function vorgangIgnorieren(id: number, wer: string) {
   const v = await vorgangOffen(id);
   if (v.status === 'abgelegt' || v.status === 'ignoriert') throw new BusinessError('Der Vorgang ist bereits abgeschlossen.');
-  await sql`update transport.eing_dokumente set status = 'ignoriert', inhalt = null, bearbeitet_am = now(), bearbeitet_von = ${wer}
-             where vorgang_id = ${id} and status = any(${OFFEN})`;
+  await offeneVerwerfen(id, wer);
   await sql`update transport.eing_vorgaenge set bearbeitet_von = ${wer}, vorgemerkt_am = null, vorgemerkt_von = null, vorgemerkt_dokumente = null where id = ${id}`;
   const status = await abschliessen(id);
   await originaleAufraeumen();

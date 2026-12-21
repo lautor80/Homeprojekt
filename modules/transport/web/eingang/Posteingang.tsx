@@ -37,6 +37,10 @@ import {
  * Zwei Reiter mit demselben Layout: **Posteingang** (zuerst) – jede E-Mail wird bearbeitet (Auftrag, Dateien) und nur **vorgemerkt**;
  * abgelegt wird gesammelt mit „übergeben“ (POST /eingang/uebergabe). **Prüfliste** – wie bisher jede E-Mail einzeln bestätigen.
  */
+/** „E-Mail danach löschen“: letzte Wahl je Browser */
+const REST_LOESCHEN = 'transport.eingang.rest_loeschen';
+const restLoeschenLesen = () => { try { return localStorage.getItem(REST_LOESCHEN) === '1'; } catch { return false; } };
+
 type Reiter = 'eingang' | 'pruefliste';
 const FILTER: { key: VorgangStatus; text: string }[] = [
   { key: 'pruefen', text: 'Zu prüfen' },
@@ -412,6 +416,8 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
   const [auswahl, setAuswahl] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState(false);
+  const [restLoeschen, setRestLoeschen] = useState(restLoeschenLesen);
+  const restLoeschenWaehlen = (an: boolean) => { setRestLoeschen(an); try { localStorage.setItem(REST_LOESCHEN, an ? '1' : '0'); } catch { /* egal */ } };
   // „Auftrag ändern“ bei abgelegten E-Mails: neuer Auftrag und Rückfrage
   const [aendern, setAendern] = useState(false);
   const [nrNeu, setNrNeu] = useState('');
@@ -483,7 +489,7 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
   const ablegen = async () => {
     const ziel = nr;
     const ids = [...auswahl];
-    const ok = await aktion(() => api.post(`${EING}/vorgaenge/${v.id}/ablegen`, { auftragsnr: ziel, dokumente: ids }), `${ids.length} Datei(en) am Auftrag ${ziel} abgelegt`, 'neu');
+    const ok = await aktion(() => api.post(`${EING}/vorgaenge/${v.id}/ablegen`, { auftragsnr: ziel, dokumente: ids, rest_loeschen: restLoeschen }), `${ids.length} Datei(en) am Auftrag ${ziel} abgelegt`, 'neu');
     // Ablageziel Paperless: nichts wartet – dann still
     if (ok && darfUebertragen) await uebertragen(ziel, ids, true);
   };
@@ -684,7 +690,7 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
           </div>
         )}
         {edit && offen && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'flex-end', alignItems: 'center' }}>
             <Button design="Transparent" icon="decline" disabled={busy} onClick={() => setFrage(true)}>Ignorieren</Button>
             <Button design="Transparent" icon="synchronize" disabled={busy} tooltip="Zuordnung neu berechnen (z. B. nachdem der Auftrag angelegt wurde)" onClick={neuBewerten}>Neu bewerten</Button>
             {v.vorgemerkt && <Button design="Transparent" icon="undo" disabled={busy} onClick={vormerkungAufheben}>Vormerkung aufheben</Button>}
@@ -695,9 +701,14 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
               </Button>
             )}
             {darfAblegen && !sammel && (
+              <span title="Nicht angehakte Dateien (z. B. Signaturbilder) und der Text werden im Portal gelöscht, die E-Mail steht nicht mehr unter „Zu prüfen“. Die E-Mail in Outlook bleibt.">
+                <CheckBox text="E-Mail danach löschen" checked={restLoeschen} disabled={busy} onChange={(e) => restLoeschenWaehlen(e.target.checked)} />
+              </span>
+            )}
+            {darfAblegen && !sammel && (
               <Button design="Emphasized" icon="accept" disabled={busy || !nrGueltig || !auswahl.size} onClick={ablegen}
                       tooltip={!nr ? 'Bitte einen Auftrag wählen' : !nrGueltig ? `Auftrag ${nr} gibt es nicht` : !auswahl.size ? 'Bitte mindestens eine Datei auswählen' : undefined}>
-                {darfUebertragen ? 'Ablage bestätigen und in Ordner übertragen' : 'Ablage bestätigen'}
+                {v.ablageziel === 'paperless' ? 'Ablage in Paperless' : darfUebertragen ? 'Ablage bestätigen und in Ordner übertragen' : 'Ablage bestätigen'}
               </Button>
             )}
           </div>

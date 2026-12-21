@@ -69,7 +69,9 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 2. **Vormerken** (bzw. **Vormerkung ändern**). Die E-Mail zeigt „Vorgemerkt für Auftrag …“.
 3. Wenn alles vorgemerkt ist: oben **Gesammelt am Auftrag ablegen (n)** bzw. **An Paperless übergeben (n)**, Rückfrage mit **Übergeben** bestätigen.
 
-**Reiter Prüfliste – einzeln:** Auftrag und Dateien prüfen, **Ablage bestätigen und in Ordner übertragen** (bzw. **Ablage bestätigen**).
+**Reiter Prüfliste – einzeln:** Auftrag und Dateien prüfen, **Ablage in Paperless** (Ablageziel Paperless) bzw. **Ablage bestätigen und in Ordner übertragen** (Ablageordner).
+
+- **E-Mail danach löschen** (Häkchen neben dem Knopf): Dateien ohne Häkchen, zum Beispiel Signaturbilder, löscht das Portal gleich mit. Die E-Mail verlässt „Zu prüfen“ und steht unter **Abgelegt**. Ohne dieses Häkchen bleibt sie zu prüfen, solange Dateien offen sind. Schlägt die Ablage einer Datei fehl, wird nichts gelöscht. Die E-Mail in Outlook bleibt immer erhalten. Das Portal merkt sich die Wahl im Browser.
 
 - **Wer darf:** Recht **Posteingang bearbeiten** und **Aufträge anzeigen**; in den Ablageordner übertragen zusätzlich **Aufträge anlegen und ändern**.
 - **Danach:** Was mit den Dateien geschieht, bestimmt das **Ablageziel** (Mail-Workflows, Abschnitt Eingang):

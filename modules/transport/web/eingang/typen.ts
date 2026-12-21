@@ -91,6 +91,8 @@ export interface Vorgang extends VorgangZeile {
   /** optional: Schwelle für einen sicheren Vorschlag (sonst Standard 80) */
   abgeschlossen_am?: string | null;
   schwelle?: number | null;
+  /** Ablageziel aus den Einstellungen – bestimmt die Beschriftung des Knopfs */
+  ablageziel?: 'lokal' | 'paperless';
   hinweis?: string | null;
   /** Reklamation (Bitte um Rechnungskorrektur) als Entwurf angelegt */
   reklamation_am?: string | null;
