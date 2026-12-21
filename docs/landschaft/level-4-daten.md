@@ -5,8 +5,8 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 
 | Tabelle | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | P9 | P10 | D1 | D2 | D3 | D4 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `core.change_header` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
-| `core.change_item` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
+| `core.change_header` |  | ● | ● |  |  | ● |  | ● |  |  | ● |  |  | ● |
+| `core.change_item` |  | ● | ● |  |  | ● |  | ● |  |  | ● |  |  | ● |
 | `core.mail_protokoll` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `core.number_ranges` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
 | `core.nutzung` |  |  |  |  |  |  |  |  |  |  | ● | ● |  |  |
