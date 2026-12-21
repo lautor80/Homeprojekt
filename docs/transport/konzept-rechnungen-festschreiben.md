@@ -23,7 +23,7 @@ Paperless-Versionen beim Neudruck (`paperless-version.ts`, ab Paperless 3.0).
    und auf welche Fassung sich die Korrektur bezieht.
 3. **Festschreiben in eigenen Tabellen** (Kopf und Positionen, wie VBRK/VBRP in SAP) – **nicht** als JSON-Feld und **nicht** durch
    Zurückrechnen aus den Änderungsbelegen (zu fehleranfällig: fehlt ein Beleg, stimmt der Nachdruck unbemerkt nicht).
-4. **Sammelrechnung mit verschiedenen Empfängern:** keine Sperre, sondern Warnung vor dem Erzeugen/Drucken, die sagt, was passiert.
+4. **Sammelrechnung mit verschiedenen Empfängern:** keine Sperre, sondern Warnung beim Erstellen der Sammelrechnung (nicht beim Druck), die sagt, was passiert.
 5. **Dokumentation für Anwender ist Pflicht:** Wie ein Beleg zum nächsten kommt (Auftrag → Rechnung → Korrektur → Paperless),
    wo was abgelegt ist (Tabellen, Ablageordner, Paperless) – beschrieben **und bebildert** (Abschnitt 8).
 
@@ -99,12 +99,12 @@ Damit gilt ein Auftrag nie mehr als *Offen*, während beim Kunden eine gültige 
 ## 6. Sammelrechnung: Empfänger prüfen – Warnung, keine Sperre
 
 Entscheidung 21.12.2026: Verschiedene Empfänger in einer Sammelrechnung können fachlich vorkommen, deshalb **keine harte Sperre**,
-sondern eine **Warnung vor dem Erzeugen und Drucken**, die genau sagt, was passieren wird.
+sondern eine **Warnung beim Erstellen der Sammelrechnung** (nicht erst beim Druck), die genau sagt, was passieren wird.
 
 - **Server:** Die Rechnungsanlage bekommt einen Prüflauf (`pruefen = true`, wie bei *Rechnung korrigieren*). Er liefert je
   Empfänger (`coalesce(rechnungsempfaenger, kunde)`) die Aufträge und welcher Empfänger mit welcher Anschrift auf der Rechnung steht.
   Erzeugt wird erst mit `bestaetigt = true`; die Bestätigung steht im Änderungsbeleg.
-- **Oberfläche:** Bei mehr als einem Empfänger vor dem Erzeugen eine Rückfrage, z. B.
+- **Oberfläche:** Bei mehr als einem Empfänger beim Klick auf *Sammelrechnung*, bevor die Nummer vergeben wird, eine Rückfrage, z. B.
   „Die markierten Aufträge haben 2 verschiedene Rechnungsempfänger: Muster GmbH (1001, 1002), Beispiel AG (1003).
   Auf der Sammelrechnung steht nur **Muster GmbH, Musterstraße 1, 12345 Musterstadt** – Auftrag 1003 wird damit an Muster GmbH
   berechnet.“ Knöpfe **Trotzdem erzeugen** und **Abbrechen**. Bei einem einzigen Empfänger keine Rückfrage.
