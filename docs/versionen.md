@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 18 | 2 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 19 | 2 | 0 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 21.12.2026 · KW 52 · 18 Änderungen
+21.12.2026 – 21.12.2026 · KW 52 · 19 Änderungen
 
-Schwerpunkte: TC Oberthal 9 · Euroflex 2 · Vermietung 1 · Portalbasis 6
+Schwerpunkte: TC Oberthal 10 · Euroflex 2 · Vermietung 1 · Portalbasis 6
 
 ### TC Oberthal
 
@@ -35,6 +35,7 @@ Schwerpunkte: TC Oberthal 9 · Euroflex 2 · Vermietung 1 · Portalbasis 6
 - 21.12.2026 [#912](https://github.com/lautor80/Homeprojekt/pull/912) Kassensturz: letzte Zählung vorschlagen, Protokoll-PDF in Paperless, Kassenprüfung
 - 21.12.2026 [#915](https://github.com/lautor80/Homeprojekt/pull/915) FI-Belege: Hinweis „Gezählt“ in der Tageszeile, wenn zum Tag schon ein Kassensturz existiert
 - 21.12.2026 [#916](https://github.com/lautor80/Homeprojekt/pull/916) Kassensturz korrigieren: nur mit Begründung, neue Fassung und neue Paperless-Version
+- 21.12.2026 [#921](https://github.com/lautor80/Homeprojekt/pull/921) Startseite: Mitglieder sehen ihre nächsten 5 Termine statt des Arbeitsvorrats
 
 **Fehlerbehebung**
 
