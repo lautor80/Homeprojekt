@@ -104,4 +104,27 @@ test('Kassensturz Konto 1000: Soll zum Stichtag, Protokoll, Differenz braucht Gr
   r = await call('GET', `${F}/kassensturz?konto=1000&stichtag=2026-11-30`);
   assert.deepEqual(r.body.protokolle.map((p: { stichtag: string; differenz: number }) => [p.stichtag, p.differenz]), [['2026-11-30', -0.5], ['2026-11-30', 0], ['2026-10-31', 0]]);
   assert.equal(r.body.soll, 280);
+
+  // ohne Paperless: gespeichert, Hinweis statt Ablage; PDF jederzeit abrufbar
+  r = await call('POST', `${F}/kassensturz`, { konto: '1000', stichtag: '2026-11-30', gezaehlt: 280, gezaehlt_von: 'Kassenwart' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.doc_id, null);
+  assert.match(r.body.warnungen.join(' '), /Paperless ist nicht eingerichtet/);
+  const res = await app.inject({ method: 'GET', url: `${F}/kassensturz/${r.body.id}/pdf`, headers: { cookie, 'x-portal-request': '1' } });
+  assert.equal(res.statusCode, 200);
+  assert.match(String(res.headers['content-type']), /application\/pdf/);
+  assert.equal(res.rawPayload.subarray(0, 4).toString(), '%PDF');
+});
+
+test('Kassenprüfung: Kassenstürze des Jahres mit Protokoll-PDF', async () => {
+  let r = await call('POST', '/api/m/tco/kassenpruefung', { jahr: 2026, pruefer_adrnr: [] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await call('GET', `/api/m/tco/kassenpruefung/${r.body.id}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.kassenstuerze.map((k: { stichtag: string; konto_name: string }) => [k.stichtag, k.konto_name]).slice(0, 2), [['2026-10-31', 'Kasse'], ['2026-11-30', 'Kasse']]);
+  assert.equal(r.body.kassenstuerze.length, 4);
+  const res = await app.inject({ method: 'GET', url: `/api/m/tco/kassenpruefung/kassensturz/${r.body.kassenstuerze[0].id}/pdf`, headers: { cookie, 'x-portal-request': '1' } });
+  assert.equal(res.statusCode, 200);
+  const pdf = await app.inject({ method: 'GET', url: `/api/m/tco/kassenpruefung/${r.body.id}/pdf`, headers: { cookie, 'x-portal-request': '1' } });
+  assert.equal(pdf.statusCode, 200);
 });

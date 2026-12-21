@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 80
 apps: /tco/abschluss, /tco/kassenpruefung
 fuer: Kassenwart, Kassenprüfer
-stand: 2026-12-15
+stand: 2026-12-21
 ---
 Am Ende des Geschäftsjahres erstellt der Kassenwart den **Jahresabschluss**: Einnahmen-Ausgaben-Rechnung je Tätigkeitsbereich, Überschussrechnung, Bankbestände und Anlagevermögen. Die Kassenprüfer prüfen in der **Kassenprüfung** Bestände und eine Stichprobe der Belege, halten Feststellungen fest und erstellen den Prüfbericht für die Generalversammlung.
 
@@ -82,6 +82,12 @@ Der Haken übernimmt den Endbestand als „laut Auszug“, wenn er übereinstimm
 1. Trage ein, wie viele **Größte Beträge** und **Zufällige** Belege gezogen werden sollen, und klicke **Stichprobe ziehen**. Einzelne Belege fügst du mit **Beleg von Hand (interne Nr.)** und **Hinzufügen** dazu.
 2. Je Beleg: **Beleg**, **Dokumente** (grün mit, rot ohne Dokument – ein Klick zeigt sie), **Datum**, **Text**, **Betrag**, **Grund** (größter Betrag, Zufall, von Hand) und **Ergebnis**.
 3. Prüfe jeden Beleg und klicke **In Ordnung** (Haken) oder **Beanstanden** (mit Grund). **Wieder offen** nimmt das zurück, der Papierkorb nimmt einen offenen Beleg aus der Stichprobe.
+
+### Kassenstürze
+
+![Kassenstürze des Geschäftsjahres mit Buchbestand, gezähltem Geld, Differenz und Protokoll-PDF (Testdaten)](bilder/kassenpruefung-kassenstuerze.png)
+
+Hier stehen alle Kassenstürze, die der Kassenwart im Geschäftsjahr in den [FI-Belegen](kapitel:tco-fi-belege) gespeichert hat: **Stichtag**, **Konto**, **Gezählt von / Zeuge** mit dem Grund einer Differenz, **Buchbestand**, **Gezählt** und **Differenz** (grün **stimmt**). **PDF** öffnet das Zählprotokoll mit jeder Schein- und Münzzeile. Die Kassenstürze stehen auch im **Prüfbericht**. Hier wird nichts geändert.
 
 ### Feststellungen
 
@@ -185,11 +191,17 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Recht *Kasse prüfen*; nur solange noch kein Beleg geprüft ist.
 - **Danach:** Die Prüfung mit Stichprobe und Feststellungen ist weg.
 
+### Protokoll eines Kassensturzes ansehen
+
+- **So geht es:** im Bereich **Kassenstürze** in der Zeile auf **PDF**.
+- **Wer darf:** alle mit *ansehen*.
+- **Danach:** nur Anzeige; drucken oder herunterladen im PDF-Fenster.
+
 ### Prüfbericht
 
 - **So geht es:** **Prüfbericht**.
 - **Wer darf:** alle mit *ansehen*.
-- **Danach:** PDF mit Beständen, Stichprobe, Feststellungen, Stellungnahmen, Ergebnis und Bestätigungen, zum Drucken oder Ablegen.
+- **Danach:** PDF mit Beständen, Stichprobe, Kassenstürzen, Feststellungen, Stellungnahmen, Ergebnis und Bestätigungen, zum Drucken oder Ablegen.
 
 ## Gut zu wissen
 

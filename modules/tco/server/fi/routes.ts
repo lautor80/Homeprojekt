@@ -29,7 +29,8 @@ import { PaperlessError } from '../../../../server/src/lib/paperless.js';
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
-import { kassenSoll, kassenstuerze, kassensturzSpeichern } from './kassensturz.js';
+import { kassenSoll, kassenstuerze, kassensturzLesen, kassensturzSpeichern } from './kassensturz.js';
+import { kassensturzAblegen, kassensturzDatei, kassensturzPdf } from './kassensturz-pdf.js';
 
 /**
  * Belege, die im Portal schon einer Buchung zugeordnet sind, in Paperless aber noch „SAP“ leer haben
@@ -516,7 +517,30 @@ export async function fiRoutes(app: FastifyInstance) {
       bemerkung: z.string().max(500).nullish(), gezaehlt_von: z.string().trim().min(1, 'Bitte angeben, wer gezählt hat').max(80),
       zeuge: z.string().max(80).nullish(),
     }).parse(req.body);
-    return change(req, (tx) => kassensturzSpeichern(tx, b, heute(), benutzer(req)));
+    const k = await change(req, (tx) => kassensturzSpeichern(tx, b, heute(), benutzer(req)));
+    // Protokoll-PDF in Paperless ablegen – ein Fehler dort macht den gespeicherten Kassensturz nicht ungültig
+    let ablage: { docId: number | null; warnungen: string[] };
+    try {
+      ablage = await kassensturzAblegen(DB, await vereinLesen(), k.id, benutzer(req));
+    } catch (e) {
+      ablage = { docId: null, warnungen: [`Protokoll-PDF nicht in Paperless abgelegt: ${(e as Error).message} – später mit „In Paperless ablegen“ nachholen.`] };
+    }
+    return { ...k, doc_id: ablage.docId, warnungen: ablage.warnungen };
+  });
+
+  app.post('/fi/kassensturz/:id/ablegen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const r = await kassensturzAblegen(DB, await vereinLesen(), id, benutzer(req));
+    return { ...(await kassensturzLesen(DB, id)), warnungen: r.warnungen };
+  });
+
+  /** Protokoll als PDF – für Kassenwart (FI) und Kassenprüfer (die FI-Belege ansehen dürfen) */
+  app.get('/fi/kassensturz/:id/pdf', { preHandler: requireAuth(P_FI.display) }, async (req, reply) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const k = await kassensturzLesen(DB, id);
+    const [n] = await DB`select coalesce(name, '') as name from tco.fikonten where konto = ${k.konto}`;
+    const pdf = await kassensturzPdf(await vereinLesen(), k, (n?.name as string) ?? '');
+    return reply.type('application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(kassensturzDatei(k))}`).send(pdf);
   });
 
   // ---------------------------------------------------------------- Notizen

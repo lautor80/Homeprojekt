@@ -50,4 +50,5 @@ Bauteil `<Zaehlliste>`), genutzt von `verzehr/Theke.tsx` (Scheine/Euro-Münzen +
   Text „Kassendifferenz Kassensturz TT.MM.JJJJ“ und Betrag vorbelegt (Prop `vorlage` von `BankimportDialog`); das Gegenkonto wählt
   der Kassenwart.
 - Code `modules/tco/server/fi/kassensturz.ts`, Test `server/test/tco_fi_kassensturz.test.ts`.
-- Offen/Ideen: Kassenstürze in der Kassenprüfung anzeigen; Protokoll mit der Differenzbuchung verknüpfen.
+- **Protokoll-PDF** (Torsten 21.12.2026, Variante „Differenzbuchung und Kassenprüfung“): `fi/kassensturz-pdf.ts` (`kassensturzPdf` im Layout des Prüfberichts, `kassensturzAblegen`). Beim Speichern wird das PDF über den Paperless-Kontext `fi.kassensturz` (`K.fiKassensturz`, Dokumenttyp „Kassensturz“, damit nicht als offener FI-Beleg) abgelegt; `fikassensturz.doc_id` (Migration 243). Fehler/kein Paperless: Kassensturz bleibt gespeichert, `warnungen`, Nachholen mit `POST /fi/kassensturz/:id/ablegen`. `GET /fi/kassensturz/:id/pdf` (FI anzeigen). **Differenz buchen** übergibt `belege: [doc_id]` an die manuelle Buchung → das PDF hängt als Beleg an der Differenzbuchung.
+- **Kassenprüfung:** `pruefungLesen` liefert `kassenstuerze` des Jahres (`kassenstuerzeJahr`), Bereich „Kassenstürze“ mit PDF (`GET /kassenpruefung/kassensturz/:id/pdf`, Recht Kassenprüfung ansehen), Abschnitt „KASSENSTÜRZE“ im Prüfbericht.
