@@ -1,6 +1,6 @@
 import { sql, type Tx } from '../db.js';
 import { BusinessError } from '../errors.js';
-import { nurIntern, Paperless, paperlessKonfiguriert } from './paperless.js';
+import { kontoText, nurIntern, Paperless, paperlessKonfiguriert } from './paperless.js';
 
 /**
  * Zentrale Anbindungen (Administration → Schnittstellen), Tabelle core.verbindungen.
@@ -176,7 +176,7 @@ export function paperlessDef(modul: string, bereich: string): VerbindungDef {
       const hinweis = !fb ? ' Achtung: Es ist keine aus dem Internet erreichbare Adresse bekannt – E-Mails und WhatsApp-Nachrichten mit Freigabelink werden abgelehnt, bis die Adresse für Freigabelinks eingetragen ist.'
         : nurIntern(fb) ? ` Freigabelinks: ${fb} (nur im eigenen Netz erreichbar).`
           : ` Freigabelinks: ${fb}.`;
-      return { ok: true, text: `Verbunden mit ${url} (${k.length} Korrespondenten).${hinweis}` };
+      return { ok: true, text: `Verbunden mit ${url} (${k.length} Korrespondenten).${kontoText(await pl.konto())}${hinweis}` };
     },
   };
 }
