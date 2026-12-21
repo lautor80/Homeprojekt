@@ -114,7 +114,7 @@ Darüber zählen Kacheln die Stunden: vergeben, Bestätigung offen, bereit zur F
 
 Der Dialog zeigt alles zu dieser Stunde an einer Stelle:
 
-- **Stand** (blauer Kasten): wer die Stunde hat und in welchem Stand. **Freigeben – Abo anlegen** bei bestätigten bzw. angenommenen Einträgen, **Ablehnen** bzw. **Vormerkung aufheben**, bei einer stillen Reservierung **Reservierung bestätigen …** bzw. **Reservierung ablehnen …**.
+- **Stand** (blauer Kasten): wer die Stunde hat und in welchem Stand. **Freigeben – Abo anlegen** bei bestätigten bzw. angenommenen Einträgen, **Ablehnen** bzw. **Vormerkung aufheben**, bei einer stillen Reservierung **Reservierung bestätigen …** bzw. **Reservierung ablehnen …**, bei einem freigegebenen Abo **Auf Reservierung umstellen …** bzw. **Löschen …**.
 - **Kommentare** (gelber Kasten): die **Notiz zum Abo** aus der Buchung und der **Grund** einer Reservierung, Vormerkung oder eines Angebots außer der Reihe – mit dem Namen dessen, der ihn eingetragen hat.
 - **Warnung** (oranger Kasten): Hat der Inhaber oder jemand auf der Warteliste angemahnte offene Rechnungen (**Buchungssperre**), steht das hier; in der Warteliste markiert ein ⚠ die Person. Vor Freigabe oder Angebot klären.
 - **Abrechnung:** **als Serie (Abo-Preis, eine Rechnung)** oder **je Termin (Einzelabrechnung)** – siehe unten **Abrechnung eines Abos wählen**.
@@ -288,6 +288,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Im Saisonplan auf die grüne Stunde klicken und **Freigeben – Abo anlegen**, oder in **Saison & Fristen** (**Abos des Vorjahres** bzw. **Warteliste**) bei einem Eintrag im Stand **bestätigt** oder **angenommen** **Freigeben**. Auch im Arbeitsvorrat.
 - **Wer darf:** *Platzverwaltung* (Kassenwart).
 - **Danach:** Das Abo wird für die ganze Saison angelegt (bei laufender Saison zum festen Betrag für die verbleibenden Termine, einmalig in einer Rechnung – keine Einzelabrechnung). Liegen auf der Zeit noch Einzelbuchungen, beginnt das Abo in der Woche danach; die Meldung sagt das. Der Abonnent sieht das Abo unter **Meine Buchungen → Abos**.
+
+### Freigabe zurücknehmen: auf Reservierung umstellen oder löschen
+
+- **So geht es:** Im Saisonplan die freigegebene Stunde anklicken und **Auf Reservierung umstellen …** bzw. **Löschen …** wählen, optional einen Grund eintragen (steht an den stornierten Terminen), beim Löschen wahlweise **per E-Mail informieren**, dann **Abo stornieren – wieder reservieren** bzw. **Abo stornieren – löschen**. **Abbrechen** schließt den Kasten ohne Änderung.
+- **Wer darf:** *Platzverwaltung* (Kassenwart).
+- **Danach:** Das mit der Freigabe angelegte Abo wird komplett storniert (auch Festbetrag bzw. Einzelabrechnung entfallen). **Auf Reservierung umstellen:** Der Eintrag steht wieder auf **reserviert (ohne Frist)**, das Mitglied bekommt keine Nachricht; danach wie gewohnt **Reservierung bestätigen** oder **ablehnen**. **Löschen:** Der Eintrag wird abgelehnt, die Stunde ist wieder frei und die Warteliste rückt auf. Geht nur, solange kein Termin des Abos vergangen oder abgerechnet ist – sonst das Abo in **Abos → Abo-Liste** über **Beenden** stoppen. Beides steht im Verlauf der Stunde.
 
 ### Übernahme abschließen bzw. zurücknehmen
 

@@ -1863,6 +1863,54 @@ test('Abo-Abrechnung je Termin wählen (nur Folgesaison, nur Verein) und stille 
   await sql`update tco.bookings set status = '3', description = substr(description, 9) where status = '2' and description like 'GEPARKT %'`;
 });
 
+test('Saisonplan: Freigabe zurücknehmen – Abo stornieren, wieder reservieren oder löschen (21.12.2026)', async () => {
+  const L = { name: 'Test Rücknahme', von: tag(-60), bis: tag(120), bestaetigen_bis: tag(-90), nachruecken_ab: tag(-80), annahme_tage: 7 };
+  let r = await admin('POST', `${A}/abosaison`, { ...L, vorjahr_von: null, vorjahr_bis: null });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const fid = (await anna('GET', `${P}/abowunsch`)).body.saisonen.find((s: any) => s.art === 'FOLGE').id as number;
+  const zelle = async (tagNr: number, von: number) => (await admin('GET', `${A}/aboplan?saison=${fid}`)).body.felder.find((f: any) => f.platz_id === halleId && f.wochentag === tagNr && f.von === von);
+  const res = { saison_id: fid, platz_id: halleId, wochentag: 4, von: '09:00', bis: '10:00', art: 'RESERVIEREN', adrnr: BERT, einzel: true, mail: false };
+  assert.equal((await admin('POST', `${A}/abowunsch/reservieren`, res)).status, 200);
+  const [rw] = await sql`select id from tco.abo_wunsch where saison_id = ${fid} and adrnr = ${BERT} and wochentag = 4`;
+  const bestaetigen = async () => {
+    assert.equal((await admin('POST', `${A}/abowunsch/${rw.id}/reservierung`, { ja: true, mail: false })).status, 200);
+    return (await sql`select abo_bid from tco.abo_wunsch where id = ${rw.id}`)[0].abo_bid as string;
+  };
+  const zurueck = (body: object) => admin('POST', `${A}/abowunsch/${rw.id}/zuruecknehmen`, body);
+  assert.equal((await zurueck({ ziel: 'RESERVIERT' })).status, 400, 'nur freigegebene');
+
+  // auf Reservierung umstellen: Abo storniert (ohne Festbetrag/Einzelabrechnung), Eintrag still reserviert, Stunde nicht frei
+  const bid1 = await bestaetigen();
+  assert.equal((await anna('POST', `${A}/abowunsch/${rw.id}/zuruecknehmen`, { ziel: 'RESERVIERT' })).status, 403);
+  r = await zurueck({ ziel: 'RESERVIERT', grund: 'falsche Stunde' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /wieder reserviert/);
+  assert.deepEqual((await sql`select distinct status, storno_grund from tco.bookings where bid = ${bid1}`).map((x) => [x.status, x.storno_grund]), [['2', 'falsche Stunde']]);
+  assert.equal((await sql`select count(*)::int as n from tco.bookings_ch where bid = ${bid1}`)[0].n, 0);
+  const [w1] = await sql`select status, abo_bid, einzel from tco.abo_wunsch where id = ${rw.id}`;
+  assert.deepEqual([w1.status, w1.abo_bid, w1.einzel], ['RESERVIERT', null, true]);
+  assert.equal((await zelle(4, 540)).status, 'reserviert');
+
+  // abgerechnete Termine sperren die Rücknahme
+  const bid2 = await bestaetigen();
+  await sql`update tco.bookings set assigned = 'Y' where bid = ${bid2}`;
+  r = await zurueck({ ziel: 'LOESCHEN' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /abgerechnet/);
+  await sql`update tco.bookings set assigned = '' where bid = ${bid2}`;
+
+  // löschen: Abo storniert, Stunde wieder frei
+  r = await zurueck({ ziel: 'LOESCHEN' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /wieder frei/);
+  assert.equal((await sql`select count(*)::int as n from tco.bookings where bid = ${bid2} and status = '3'`)[0].n, 0);
+  assert.equal((await sql`select status from tco.abo_wunsch where id = ${rw.id}`)[0].status, 'ABGELEHNT');
+  assert.equal((await zelle(4, 540)).status, 'frei');
+
+  await sql`delete from tco.bookings where bid in (${bid1}, ${bid2})`;
+  await sql`delete from tco.abo_saison`;
+});
+
 test('Arbeitsvorrat Kassenwart: Upload mit Folgeaktion „Überweisung an Einreicher“ – Gruppe mit Dokumenten, erledigen', async () => {
   const { withChange } = await import('../src/db.js');
   const { uploadMerken, istUeberweisungEinreicher } = await import('../../modules/tco/server/upload/logik.js');

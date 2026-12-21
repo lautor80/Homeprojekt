@@ -26,7 +26,7 @@ import { mailProtokoll, mailSenden } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import { tcoHinweis } from '../hinweise.js';
 import { aboAbrechnungSetzen, aboStaende, abrechnungGesperrt } from './aboabrechnung.js';
-import { mailFehlerErledigen, abweisen, abrechnungAendern, aboLauf, aktion, anbieten, bestaetigungStarten, bewerben, folgeSicherstellen, freigeben, planLesen, reservierungEntscheiden, verlaufLesen, rasterLesen, saisonAendern, saisonenLesen, saisonEroeffnen, uebernahmeAbschliessen, uebernahmeZuruecknehmen, vereinReservieren, verwaltungLesen } from './abowunsch.js';
+import { mailFehlerErledigen, abweisen, abrechnungAendern, aboLauf, aktion, anbieten, bestaetigungStarten, bewerben, folgeSicherstellen, freigabeZuruecknehmen, freigeben, planLesen, reservierungEntscheiden, verlaufLesen, rasterLesen, saisonAendern, saisonenLesen, saisonEroeffnen, uebernahmeAbschliessen, uebernahmeZuruecknehmen, vereinReservieren, verwaltungLesen } from './abowunsch.js';
 
 /**
  * Platzbuchung (Freiplätze und Halle).
@@ -749,6 +749,12 @@ export async function platzRoutes(app: FastifyInstance) {
   app.post('/platz/admin/abowunsch/freigeben', admin, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.body);
     return { text: await change(req, (tx) => freigeben(tx, id), { action: 'PLATZ_ABO', reason: `Abo-Wunsch ${id}` }) };
+  });
+  /** Freigabe zurücknehmen: Abo stornieren, Eintrag wieder reservieren oder löschen (nur vor Beginn, nichts abgerechnet) */
+  app.post('/platz/admin/abowunsch/:id/zuruecknehmen', admin, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const e = z.object({ ziel: z.enum(['RESERVIERT', 'LOESCHEN']), mail: z.boolean().default(false), grund: z.string().trim().max(300).nullish() }).parse(req.body);
+    return { text: await change(req, (tx) => freigabeZuruecknehmen(tx, id, e.ziel, e.mail, e.grund), { action: e.ziel === 'RESERVIERT' ? 'ABO_FREIGABE_RESERVIERT' : 'ABO_FREIGABE_GELOESCHT', reason: e.grund ? `${id}: ${e.grund}` : String(id) }) };
   });
   app.post('/platz/admin/abowunsch/abweisen', admin, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.body);

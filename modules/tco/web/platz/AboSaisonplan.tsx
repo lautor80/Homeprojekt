@@ -57,6 +57,8 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
   const [reservieren, setReservieren] = useState<{ feld: PlanFeld | null } | null>(null);
   const [anbieten, setAnbieten] = useState<{ w: Warte; grund: string; mail: boolean } | null>(null);
   const [entscheiden, setEntscheiden] = useState<{ ja: boolean; mail: boolean } | null>(null);
+  /** Freigabe zurücknehmen: Abo stornieren und wieder reservieren bzw. löschen */
+  const [zurueck, setZurueck] = useState<{ ziel: 'RESERVIERT' | 'LOESCHEN'; mail: boolean; grund: string } | null>(null);
   const [verlauf, setVerlauf] = useState<Verlauf[] | null>(null);
   const [termine, setTermine] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
   // Verlauf der gewählten Stunde (Einträge der Abo-Saison und Abrechnung des Abos) – erst beim Öffnen laden
   const wahlSchluessel = wahl ? `${wahl.platz_id}-${wahl.wochentag}-${wahl.von}-${wahl.wunsch?.id ?? ''}-${wahl.status}` : '';
   useEffect(() => {
-    setVerlauf(null); setEntscheiden(null);
+    setVerlauf(null); setEntscheiden(null); setZurueck(null);
     if (!wahl) return;
     const ids = [wahl.wunsch?.id, ...wahl.warteliste.map((x) => x.id)].filter((x): x is number => !!x);
     const bids = [wahl.abo?.bid, wahl.abrechnung && wahl.abrechnung.ziel.art !== 'wunsch' ? wahl.abrechnung.ziel.bid : undefined].filter((x): x is string => !!x);
@@ -171,6 +173,12 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                   <Button design="Emphasized" icon="accept" disabled={busy} onClick={() => setEntscheiden({ ja: true, mail: true })}>Reservierung bestätigen …</Button>
                   <Button icon="decline" disabled={busy} onClick={() => setEntscheiden({ ja: false, mail: true })}>Reservierung ablehnen …</Button>
                 </>}
+                {w.status === 'FREIGEGEBEN' && !zurueck && <>
+                  <Button icon="lateness" disabled={busy} tooltip="Abo stornieren und die Stunde wieder still reservieren – bestätigen oder ablehnen danach wie gewohnt"
+                          onClick={() => setZurueck({ ziel: 'RESERVIERT', mail: false, grund: '' })}>Auf Reservierung umstellen …</Button>
+                  <Button icon="delete" design="Transparent" disabled={busy} tooltip="Abo stornieren und den Eintrag löschen – die Stunde wird wieder frei"
+                          onClick={() => setZurueck({ ziel: 'LOESCHEN', mail: false, grund: '' })}>Löschen …</Button>
+                </>}
                 {!['FREIGEGEBEN', 'UEBERNOMMEN', 'RESERVIERT'].includes(w.status) && (
                   <Button disabled={busy} tooltip="Aus dem Verfahren nehmen: Die Stunde wird frei bzw. die Warteliste rückt auf. Gebucht oder storniert wird nichts."
                           onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/abweisen`, { id: w.id }))}>{w.status === 'VORGEMERKT' ? 'Vormerkung aufheben' : 'Ablehnen'}</Button>
@@ -189,6 +197,26 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                     {entscheiden.ja ? 'Bestätigen – Abo anlegen' : 'Ablehnen – Stunde freigeben'}
                   </Button>
                   <Button design="Transparent" disabled={busy} onClick={() => setEntscheiden(null)}>Abbrechen</Button>
+                </span>
+              </div>
+            )}
+
+            {w && zurueck && (
+              <div className="portal-abo__box portal-abo__box--stand">
+                <Text>{zurueck.ziel === 'RESERVIERT'
+                  ? `Das Abo${wahl.abo ? ` ${wahl.abo.bid}` : ''} wird storniert, ${wahl.name} steht wieder als „reserviert (ohne Frist)“ in der Stunde. ${wahl.name} bekommt keine Nachricht.`
+                  : `Das Abo${wahl.abo ? ` ${wahl.abo.bid}` : ''} wird storniert und der Eintrag gelöscht – die Stunde ist wieder frei, die Warteliste rückt auf.`}
+                  {' '}Geht nur, solange kein Termin vergangen oder abgerechnet ist.</Text>
+                <Label>Grund (freiwillig, steht an den stornierten Terminen)</Label>
+                <Input value={zurueck.grund} maxlength={300} onInput={(e) => setZurueck({ ...zurueck, grund: e.target.value })} />
+                {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
+                {zurueck.ziel === 'LOESCHEN' && <CheckBox text={`${wahl.name} per E-Mail informieren`} checked={zurueck.mail} onChange={(e) => setZurueck({ ...zurueck, mail: e.target.checked })} />}
+                <span style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <Button design={zurueck.ziel === 'RESERVIERT' ? 'Emphasized' : 'Negative'} disabled={busy}
+                          onClick={() => tun(() => api.post(`${PB}/admin/abowunsch/${w.id}/zuruecknehmen`, { ziel: zurueck.ziel, mail: zurueck.mail, grund: zurueck.grund.trim() || null }), () => setZurueck(null))}>
+                    {zurueck.ziel === 'RESERVIERT' ? 'Abo stornieren – wieder reservieren' : 'Abo stornieren – löschen'}
+                  </Button>
+                  <Button design="Transparent" disabled={busy} onClick={() => setZurueck(null)}>Abbrechen</Button>
                 </span>
               </div>
             )}
