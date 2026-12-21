@@ -805,6 +805,48 @@ export async function freigeben(tx: Db, id: number): Promise<string> {
   return `${r.text} Unterjährig: ${n} Einheit${n === 1 ? '' : 'en'} zum Einzelpreis = ${summe.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € – fester Betrag, einmalige Abrechnung.`;
 }
 
+/**
+ * Freigabe zurücknehmen (Saisonplan): Das mit der Freigabe angelegte Abo wird storniert und der Eintrag
+ *  RESERVIERT  wieder still reserviert (ohne Frist, ohne Nachricht) – bestätigen oder ablehnen später im Saisonplan
+ *  LOESCHEN    gelöscht (Stand „abgelehnt“) – die Stunde ist wieder frei, die Warteliste rückt auf
+ * Nur solange das Abo noch nicht begonnen hat und kein Termin abgerechnet ist – sonst Abo-Liste → „Beenden“.
+ * Stornierte Termine lösen keine Absage-Nachricht aus; die E-Mail an das Mitglied ist nur beim Löschen wählbar.
+ */
+export async function freigabeZuruecknehmen(tx: Db, id: number, ziel: 'RESERVIERT' | 'LOESCHEN', mail: boolean, grund?: string | null): Promise<string> {
+  const [w0] = await tx`select id, saison_id, status, abo_bid from tco.abo_wunsch where id = ${id} for update`;
+  if (!w0 || w0.status !== 'FREIGEGEBEN') throw new BusinessError('Zurücknehmen lässt sich nur ein freigegebenes Abo.');
+  const s = (await saisonLesen(tx, w0.saison_id))!;
+  const w = (await wuensche(tx, s.id)).find((x) => x.id === id)!;
+  const heute = jetzt().datum;
+  let n = 0;
+  if (w0.abo_bid) {
+    const [z] = await tx`
+      select count(*) filter (where b.status = '3')::int as aktiv,
+             count(*) filter (where b.status = '3' and b.datum < ${heute})::int as vergangen,
+             count(*) filter (where b.status = '3' and (b.assigned = 'Y' or exists (select 1 from tco.rgpos r where r.bid = b.bid and (r.datum = b.datum or r.datum is null))))::int as abgerechnet
+        from tco.bookings b where b.bid = ${w0.abo_bid}`;
+    if (z.abgerechnet) throw new BusinessError(`Abo ${w0.abo_bid}: ${z.abgerechnet} Termin(e) sind bereits abgerechnet – bitte in der Abo-Liste „Beenden“ und die Rechnung in der Hallenabrechnung prüfen.`);
+    if (z.vergangen) throw new BusinessError(`Abo ${w0.abo_bid} läuft bereits (${z.vergangen} Termin(e) liegen zurück) – bitte in der Abo-Liste „Beenden“.`);
+    const kommentar = grund?.trim() || (ziel === 'RESERVIERT' ? 'Freigabe zurückgenommen – wieder reserviert' : 'Freigabe zurückgenommen – gelöscht');
+    const r = await tx`update tco.bookings set status = '2', geaendert = ${heute}, storno_portal = now(), storno_grund = ${kommentar}
+                        where bid = ${w0.abo_bid} and status = '3' returning datum`;
+    n = r.length;
+    // Festbetrag / Einzelabrechnung hängen am Abo – mit dem Storno entfällt beides
+    await tx`delete from tco.bookings_ch where bid = ${w0.abo_bid}`;
+  }
+  const abo = w0.abo_bid ? ` Abo ${w0.abo_bid} storniert (${n} Termin${n === 1 ? '' : 'e'}).` : '';
+  if (ziel === 'RESERVIERT') {
+    await tx`update tco.abo_wunsch set status = 'RESERVIERT', abo_bid = null, entschieden = now() where id = ${id}`;
+    return `${w.name}: ${zeitText(w)} wieder reserviert (ohne Frist, ohne Nachricht).${abo} Bestätigen oder ablehnen im Saisonplan.`;
+  }
+  await tx`update tco.abo_wunsch set status = 'ABGELEHNT', abo_bid = null, entschieden = now() where id = ${id}`;
+  if (mail) {
+    await benachrichtigen(tx, w, `Hallenabo ${s.name}: ${zeitText(w)} – leider nicht möglich`,
+      `die Stunde ${zeitText(w)} können wir dir für die Saison ${s.name} leider doch nicht als Abo geben – die Termine sind ausgetragen. Bei Fragen melde dich gern beim Vorstand.`, true);
+  }
+  return `${w.name}: ${zeitText(w)} gelöscht – die Stunde ist wieder frei.${abo}${mail ? ' Per E-Mail informiert.' : ''}`;
+}
+
 /** Kassenwart lehnt ab (z. B. Bestätigung trotz offener Rechnung) – die Stunde wird wieder frei */
 export async function abweisen(tx: Db, id: number): Promise<string> {
   const r = await tx`update tco.abo_wunsch set status = 'ABGELEHNT', entschieden = now() where id = ${id} and status in ('OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'WARTET', 'VORGEMERKT', 'RESERVIERT') returning name`;
