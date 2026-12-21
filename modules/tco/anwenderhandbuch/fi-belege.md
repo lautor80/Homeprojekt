@@ -218,10 +218,12 @@ Mit dem Kassensturz zählst du das Bargeld der Vereinskasse (Konto 1000) und ver
 
 1. Klicke auf **Kassensturz**. Der Dialog öffnet sich für Konto 1000 (oder das gewählte Kassenkonto, wenn mehrere freigegeben sind).
 2. Prüfe den **Stichtag** (vorbelegt mit heute). **Buchbestand laut FI** zeigt den Bestand zum Ende des Stichtags und die letzte Buchung davor.
-3. Trage unter **Bargeld zählen** je Schein und Münze die **Anzahl** ein. Daneben erscheint der Betrag der Zeile, unten die Summe **Gezählt**. Mit **Nur Summe eingeben** trägst du stattdessen nur den Gesamtbetrag ein, **Nach Scheinen und Münzen** schaltet zurück.
+3. Trage unter **Bargeld zählen** je Schein und Münze die **Anzahl** ein. Gibt es schon einen Kassensturz mit Zählliste, sind die Anzahlen der **letzten Zählung vorgeschlagen** (Hinweis über der Liste mit Datum und Betrag): Zähle nach und ändere nur die Anzahlen, die nicht mehr stimmen. **Liste leeren** beginnt mit einer leeren Liste. Daneben erscheint der Betrag der Zeile, unten die Summe **Gezählt**. Mit **Nur Summe eingeben** trägst du stattdessen nur den Gesamtbetrag ein, **Nach Scheinen und Münzen** schaltet zurück.
 4. Rechts steht die **Differenz**: grün **stimmt** oder der Betrag, um den die Kasse vom Buchbestand abweicht (+ = mehr Geld in der Kasse als gebucht). Bei einer Differenz ist **Grund / Bemerkung** Pflicht.
 5. **Gezählt von** ist mit deinem Namen vorbelegt. Unter **Zeuge** trägst du ein, wer beim Zählen dabei war (freiwillig, empfohlen nach dem Vier-Augen-Prinzip).
 6. Klicke auf **Kassensturz speichern**.
+
+![Vorschlag aus der letzten Zählung: die Anzahlen sind eingetragen und lassen sich ändern (Testdaten)](bilder/fi-kassensturz-vorschlag.png)
 
 **Zu einem bestimmten Tag zählen:** Wähle oben das Konto 1000 und klicke auf **Go**. In jeder Tageszeile steht neben dem **Saldo** der Knopf **Zählen**. Er öffnet den Kassensturz mit diesem Tag als Stichtag. So vergleichst du das gezählte Geld direkt mit dem Saldo des Tages, auch wenn du nicht am Tag einer Buchung zählst. Im Dialog kannst du den **Stichtag** jederzeit auf einen anderen Tag ändern.
 
@@ -338,7 +340,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Die Buchungen sind unveränderlich; Fehler korrigierst du per Storno.
 
 ### Kassensturz
-- **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen (oder **Nur Summe eingeben**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
+- **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen bzw. den Vorschlag der letzten Zählung ändern (oder **Nur Summe eingeben**, **Liste leeren**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*; **Differenz buchen** nur, wenn die manuelle Buchung eingeschaltet ist.
 - **Danach:** Ein Protokoll ist gespeichert und erscheint unter **Frühere Kassenstürze**; gebucht wird erst mit **Differenz buchen** und dem Buchen in der manuellen Buchung.
 

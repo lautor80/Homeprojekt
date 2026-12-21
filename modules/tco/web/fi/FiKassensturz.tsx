@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, DatePicker, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea, Title } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -27,6 +27,11 @@ export function kassenKonten(konten: Konto[], manuellKonten: string[]): Konto[] 
   return manuellKonten.map((k) => konten.find((x) => x.konto === k && x.aktiv && (x.kennzahl === 'BA' || x.kennzahl === 'BK'))).filter((x): x is Konto => !!x);
 }
 
+/** Zuletzt erfasste Zählung mit Stückelung (Protokolle kommen nach Stichtag sortiert – maßgeblich ist die zuletzt gespeicherte) */
+export function letzteZaehlung<T extends { id: number; stueckelung: Record<string, number | undefined> | null }>(protokolle: T[]): T | null {
+  return protokolle.filter((p) => p.stueckelung && Object.keys(p.stueckelung).length).sort((a, b) => b.id - a.id)[0] ?? null;
+}
+
 export function KassensturzDialog({ open, konten, start, stichtag: startTag, buchen, differenz, onClose, onDifferenz }: {
   open: boolean; konten: Konto[]; start: string;
   /** Stichtag vorbelegen (Knopf „Zählen“ in der Tageszeile); sonst heute */
@@ -49,17 +54,31 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
   const [zeuge, setZeuge] = useState('');
   const [gespeichert, setGespeichert] = useState<Protokoll | null>(null);
   const [offen, setOffen] = useState<number | null>(null);
+  /** Vorschlag aus der letzten Zählung (Torsten 21.12.2026): Anzahlen vorbelegen, nachzählen und ändern */
+  const [vorlage, setVorlage] = useState<Protokoll | null>(null);
+  /** nur beim ersten Laden nach dem Öffnen vorbelegen – ein späterer Wechsel des Stichtags überschreibt nichts */
+  const vorschlagen = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     setKonto(konten.some((k) => k.konto === start) ? start : konten[0]?.konto ?? '');
-    setStichtag(startTag && startTag <= heute() ? startTag : heute()); zl.setStueck({}); setSummeText(''); setBemerkung(''); setZeuge(''); setGespeichert(null); setFehler(null); setOffen(null);
+    setStichtag(startTag && startTag <= heute() ? startTag : heute()); zl.setStueck({}); setSummeText(''); setBemerkung(''); setZeuge(''); setGespeichert(null); setFehler(null); setOffen(null); setVorlage(null); vorschlagen.current = true;
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open || !konto || !stichtag) return;
     setStand(null); setFehler(null);
-    api.get<Stand>(`${F}/kassensturz${qs({ konto, stichtag })}`).then((s) => { setStand(s); setVon((v) => v || s.ich); }).catch((e) => setFehler(e.message));
-  }, [open, konto, stichtag]);
+    api.get<Stand>(`${F}/kassensturz${qs({ konto, stichtag })}`).then((s) => {
+      setStand(s); setVon((v) => v || s.ich);
+      // letzte Zählung mit Stückelung vorschlagen (einmal je Öffnen)
+      if (!vorschlagen.current) return;
+      vorschlagen.current = false;
+      const letzte = letzteZaehlung(s.protokolle);
+      if (letzte) {
+        zl.setStueck(Object.fromEntries(Object.entries(letzte.stueckelung ?? {}).map(([k, n]) => [k, String(n)])));
+        setVorlage(letzte); setZaehlliste(true);
+      }
+    }).catch((e) => setFehler(e.message));
+  }, [open, konto, stichtag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
   const g = zaehlliste ? (zl.hatListe && zl.ok ? zl.summe : NaN) : betragLesen(summeText) ?? NaN;
@@ -111,6 +130,12 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
               <Label required>Bargeld zählen</Label>
               <Button design="Transparent" disabled={!!gespeichert} onClick={() => setZaehlliste(!zaehlliste)}>{zaehlliste ? 'Nur Summe eingeben' : 'Nach Scheinen und Münzen'}</Button>
             </div>
+            {vorlage && !gespeichert && zaehlliste && (
+              <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.25rem' }}>
+                Vorgeschlagen: die letzte Zählung vom {dat(vorlage.stichtag)} ({eur(vorlage.gezaehlt)}). Bitte nachzählen und die Anzahlen ändern, die nicht mehr stimmen.{' '}
+                <Button design="Transparent" icon="clear-all" onClick={() => { zl.setStueck({}); setVorlage(null); }}>Liste leeren</Button>
+              </MessageStrip>
+            )}
             {zaehlliste ? <Zaehlliste z={zl} disabled={!!gespeichert} />
               : <Input value={summeText} disabled={!!gespeichert} inputMode="decimal" placeholder="Bargeld in der Kasse" onInput={(e) => setSummeText(e.target.value)} style={{ width: '100%' }} />}
           </div>
