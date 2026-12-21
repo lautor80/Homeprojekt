@@ -30,12 +30,15 @@ async function loadDocs(req: FastifyRequest, where: { module: string[]; type?: s
   const masken = maskenFuer(req);
   const headers = await sql`
     select h.id, h.object_type as "objectType", h.object_key as "objectKey", h.table_name as "tableName",
-           h.change_ind as "changeInd", h.action, h.reason, h.username, h.changed_at as "changedAt"
+           h.change_ind as "changeInd", h.action, h.reason,
+           -- Weltenwandler: „admin im Auftrag von nils“ (echter_benutzer, Migration 038)
+           case when h.echter_benutzer is not null then h.echter_benutzer || ' im Auftrag von ' || h.username else h.username end as username,
+           h.username as "imNamenVon", h.echter_benutzer as "echterBenutzer", h.changed_at as "changedAt"
       from core.change_header h
      where split_part(h.table_name, '.', 1) = any(${where.module}::text[])
        ${where.type ? sql`and h.object_type = ${where.type}` : sql``}
        ${where.key ? sql`and h.object_key = ${where.key}` : sql``}
-       ${where.username ? sql`and lower(h.username) = lower(${where.username})` : sql``}
+       ${where.username ? sql`and (lower(h.username) = lower(${where.username}) or lower(h.echter_benutzer) = lower(${where.username}))` : sql``}
        ${where.from ? sql`and h.changed_at >= ${where.from}::date` : sql``}
        ${where.to ? sql`and h.changed_at < (${where.to}::date + 1)` : sql``}
      order by h.changed_at desc, h.id desc

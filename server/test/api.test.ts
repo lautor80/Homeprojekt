@@ -225,4 +225,28 @@ test('Weltenwandler: ohne neue Anmeldung zwischen Benutzern mit der Rolle wechse
   assert.ok((await c('GET', '/api/auth/weltenwandler')).body.benutzer.some((b: any) => b.username === 'chef'));
   assert.equal((await c('POST', '/api/auth/weltenwandler', { userId: await id('chef') })).status, 200);
   assert.equal((await c('GET', '/api/auth/me')).body.user.username, 'chef');
+
+  // Änderungsbeleg (22.12.2026): wer über den Weltenwandler arbeitet, steht als „echter Benutzer“ dabei
+  const { withChange } = await import('../src/db.js');
+  await withChange({ userId: await id('wandler2'), username: 'wandler2', echterBenutzer: 'chef', action: 'WW_TEST' },
+    (tx) => tx`update core.users set display_name = 'Wandler Zwei' where username = 'wandler2'`);
+  const [h] = await sql`select username, echter_benutzer from core.change_header where action = 'WW_TEST' order by id desc limit 1`;
+  assert.deepEqual({ ...h }, { username: 'wandler2', echter_benutzer: 'chef' });
+  await withChange({ userId: await id('wandler2'), username: 'wandler2', action: 'WW_TEST2' },
+    (tx) => tx`update core.users set display_name = 'WANDLER2' where username = 'wandler2'`);
+  const [h2] = await sql`select echter_benutzer from core.change_header where action = 'WW_TEST2' order by id desc limit 1`;
+  assert.equal(h2.echter_benutzer, null, 'ohne Wechsel kein Vermerk');
+  const belege = (await admin('GET', '/api/audit?username=chef&limit=50')).body;
+  const beleg = (Array.isArray(belege) ? belege : belege.belege ?? belege.docs ?? []).find((b: any) => b.action === 'WW_TEST');
+  assert.ok(beleg, 'Suche nach dem echten Benutzer findet den Beleg');
+  assert.equal(beleg.username, 'chef im Auftrag von wandler2');
+
+  // über die Sitzung: nach dem Wechsel trägt der Kontext „chef“ als echten Benutzer (Hook in auth.ts liest ursprung_user_id)
+  assert.equal((await c('POST', '/api/auth/weltenwandler', { userId: await id('wandler2') })).status, 200);
+  const [sz] = await sql`select u.username from core.sessions s join core.users u on u.id = s.ursprung_user_id where s.user_id = ${await id('wandler2')} and s.ursprung_user_id <> s.user_id`;
+  assert.equal(sz.username, 'chef');
+  const { changeCtx } = await import('../src/auth.js');
+  const ctx = changeCtx({ user: { id: 'x', username: 'wandler2', echterBenutzer: 'chef' }, sitzung: null } as never);
+  assert.equal(ctx.echterBenutzer, 'chef');
+  await c('POST', '/api/auth/weltenwandler', { userId: await id('chef') });
 });
