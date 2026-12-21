@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 16 | 2 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 17 | 2 | 0 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 21.12.2026 · KW 52 · 16 Änderungen
+21.12.2026 – 21.12.2026 · KW 52 · 17 Änderungen
 
-Schwerpunkte: TC Oberthal 9 · Vermietung 1 · Portalbasis 6
+Schwerpunkte: TC Oberthal 9 · Euroflex 1 · Vermietung 1 · Portalbasis 6
 
 ### TC Oberthal
 
@@ -39,6 +39,12 @@ Schwerpunkte: TC Oberthal 9 · Vermietung 1 · Portalbasis 6
 **Fehlerbehebung**
 
 - 21.12.2026 [#908](https://github.com/lautor80/Homeprojekt/pull/908) fix(fi): Belegvorschlag im Bankimport – offener Beleg mit gleichem Betrag vor Dauerbeleg
+
+### Euroflex
+
+**Neu und geändert**
+
+- 21.12.2026 [#919](https://github.com/lautor80/Homeprojekt/pull/919) Anwenderhandbuch Euroflex: 9 Kapitel bis auf Knopf-Ebene, 68 Bilder mit Testdaten, Hilfe-Knopf und PDF
 
 ### Vermietung
 
