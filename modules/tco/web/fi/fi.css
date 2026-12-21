@@ -1,0 +1,20 @@
+/* FI-Belege auf Handy und Tablet hochkant: Buchungen als Karten, nach Tagen gruppiert (FiBelege.tsx, kartenListe) */
+.fi-karten { grid-template-columns: 1fr; gap: 0.75rem; padding: 0.25rem 0; }
+.fi-tag { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.fi-tag__kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.25rem 0.25rem 0; min-height: 2.25rem; }
+.fi-tag__datum { font-weight: 700; color: var(--sapTitleColor, var(--sapTextColor)); }
+.fi-tag__saldo { margin-left: auto; font-weight: 700; white-space: nowrap; }
+.fi-tag__kopf > ui5-button { margin-block: -0.25rem; }
+/* Tablet hochkant: Karten eines Tages nebeneinander */
+.fi-tag__karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); gap: 0.5rem; align-items: start; }
+.fi-karte { display: flex; flex-direction: column; gap: 0.25rem; }
+.fi-karte__kopf { display: flex; align-items: flex-start; gap: 0.75rem; }
+.fi-karte__text { flex: 1 1 auto; min-width: 0; font-weight: 700; color: var(--sapTitleColor, var(--sapTextColor)); }
+.fi-karte__betrag { flex: none; white-space: nowrap; font-weight: 700; }
+.fi-karte__info { display: flex; flex-wrap: wrap; gap: 0 0.75rem; font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); min-width: 0; overflow-wrap: anywhere; }
+.fi-karte__info ui5-link { font-size: inherit; }
+.fi-karte__zusatz { font-size: var(--sapFontSmallSize, 0.75rem); line-height: 1.4; }
+.fi-karte__rechnung > ui5-select { width: 100%; max-width: 100%; }
+.fi-karte__notiz { font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
+.fi-karte__aktionen { justify-content: flex-start; margin-top: 0.125rem; }
+.fi-karte__mehr { margin-left: auto; }

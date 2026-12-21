@@ -15,7 +15,7 @@ import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { MenuButton } from '@core/components/MenuButton';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
-import { dat, eur } from '../util';
+import { dat, eur, wtag } from '../util';
 import {
   BelegeDialog, GegenkontoDialog, KontoBox, NotizenDialog, StornoDialog, ZahlungenDialog, ZuordnenDialog, useWarnungen,
   FiProjektDialog,
@@ -31,11 +31,14 @@ import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type Liste, type RgStand, type Zeile } from './typen';
 import { zeitraumAusWert } from './zeitraumwert';
+import './fi.css';
 
 /** Beschreibung: höchstens so viele Zeichen sichtbar (Spaltenbreite danach), voller Text im Tooltip (Benutzer, 14.12.2026) */
 const TEXT_ZEICHEN = 60;
 /** Breite eines Aktionssymbols am Rechner (Button + Abstand) */
 const SYMBOL_PX = 36;
+/** Karten auf dem Handy: so viele Buchungen auf einmal */
+const KARTEN_SEITE = 100;
 
 /**
  * Zahlungsstand einer Rechnung direkt unter der Rechnungsnummer (Benutzer, 15.12.2026: Teilzahlungen an der Zeile mit der
@@ -144,6 +147,8 @@ export function FiBelege() {
   const [geldkonto, setGeldkonto] = useState(false);
   /** Kassensturz der Vereinskasse (Konto 1000) mit Zählhilfe; Differenz → manuelle Buchung vorbelegt */
   const [sturz, setSturz] = useState<false | { konto: string; stichtag?: string }>(false);
+  /** Karten: höchstens so viele Buchungen auf einmal, weitere über „Weitere anzeigen“ (wie ResponsiveTable) */
+  const [kartenAnzahl, setKartenAnzahl] = useState(KARTEN_SEITE);
   const [vorlage, setVorlage] = useState<{ konto: string; datum: string; text: string; betrag: number } | null>(null);
   /** #3: Datum liegt in einer abgeschlossenen Periode */
   const gesperrt = (d: string) => !!init?.abgeschlossenBis && d.slice(0, 7) <= init.abgeschlossenBis;
@@ -203,11 +208,133 @@ export function FiBelege() {
   /** Zuordnen markiert alle Zeilen mit gleicher ext. Belegnummer am selben Tag (Sammelbeleg), sonst die interne Nummer */
   const ziele = (z: Zeile) => [...new Set(zeilen.filter((x) => x.internenr && (z.belnr ? x.belnr === z.belnr && x.datum === z.datum && x.konto === z.konto : x.internenr === z.internenr)).map((x) => x.internenr!))];
 
+  /** Inhalt der Spalte „Rechnung“ – auch in der Karte auf dem Handy */
+  function rechnungInhalt(z: Zeile) {
+    const stand = liste?.rgStand ?? {};
+    if (z.rgnr_txt) return <div style={{ lineHeight: 1.3 }}><RechnungMitStand rg={z.rgnr_txt} stand={stand[z.rgnr_txt]} onRechnung={setZahlRg} /></div>;
+    // Aufteilung auf mehrere Rechnungen: Die Geldkonto-Zeile trägt selbst keine – alle Rechnungen der Buchung zeigen.
+    // Eine weitere lässt sich nur zuordnen, solange eine Erlöszeile der Buchung noch keine hat.
+    if (z.rechnungen?.length && !z.rechnungFrei) {
+      return <RechnungsListe rechnungen={z.rechnungen} stand={stand} onRechnung={setZahlRg} />;
+    }
+    if (!z.rechnungMoeglich || !z.internenr || z.storniert || z.stornoZu || !buchen || z.betrag === 0) return '';
+    if ((rechnungsKonto(z.konto) ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
+    return (
+      <Select style={{ width: '100%' }} onChange={(e) => rechnungWaehlen(z, (e.detail.selectedOption as HTMLElement).dataset.key ?? '')}>
+        <Option data-key="" selected>{z.rechnungen?.length ? `${z.rechnungen.join(', ')} · weitere zuordnen …` : 'Rechnung zuordnen …'}</Option>
+        {(liste?.rechnungen ?? []).map((r) => (
+          <Option key={r.rgnr_txt} data-key={r.rgnr_txt}>{r.rgnr_txt} – {r.kunde} · offen {eur(r.offen)}</Option>
+        ))}
+      </Select>
+    );
+  }
+
+  /** Zusätze unter der Beschreibung: Aufteilung, Gegenkontierungen, Storno, Projekt – Tabelle und Karte */
+  function zusatz(z: Zeile) {
+    return <>
+      {z.split && <Label>{z.split}</Label>}
+      {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
+      {z.storniert && <ObjectStatus state="Negative"> storniert durch {z.storniert}</ObjectStatus>}
+      {z.stornoZu && <ObjectStatus state="Critical"> Storno zu {z.stornoZu}</ObjectStatus>}
+      {z.projekt && <><br /><Link onClick={() => (buchen ? setProjektZ(z) : undefined)} tooltip="Mit diesem Projekt verknüpft">Projekt: {z.projekt.bezeichnung ?? z.projekt.projektnr}</Link></>}
+    </>;
+  }
+
+  /** Zeilenaktionen – am Rechner Symbole bzw. Menü „…“, auf dem Handy Knöpfe und Menü in der Karte */
+  function zeilenAktionen(z: Zeile) {
+    const zuordnenE: MenuEntry = { text: 'Beleg zuordnen', icon: 'add-document', hidden: !buchen, onClick: () => setZuordnen(ziele(z)) };
+    const anzeigenE: MenuEntry = { text: 'Belege anzeigen', icon: 'attachment', onClick: () => setBelege(z.internenr) };
+    const tkontenE: MenuEntry = { text: 'T-Konten der Buchung', icon: 'table-view', hidden: z.gegen < 2, onClick: () => setTkNr(z.internenr) };
+    const frueherE: MenuEntry = { text: 'Beleg einer früheren Zahlung übernehmen', icon: 'history', hidden: !buchen || !z.gkonto, onClick: () => setGkZ(z) };
+    const notizE: MenuEntry = { text: 'Notizen', icon: 'notes', onClick: () => setNotizZ(z) };
+    const projektE: MenuEntry = { text: z.projekt ? 'Projekt ändern' : 'Mit Projekt verknüpfen', icon: 'chain-link', hidden: !buchen || !!z.stornoZu, onClick: () => setProjektZ(z) };
+    const stornoE: MenuEntry = {
+      text: gesperrt(z.datum) ? 'Stornieren (Periode abgeschlossen)' : 'Stornieren', icon: 'undo', hidden: !storno,
+      disabled: !!z.storniert || !!z.stornoZu || gesperrt(z.datum), onClick: () => setStornoZ(z),
+    };
+    return { zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE };
+  }
+
+  /** Tageszeile eines Kassenkontos: Kassensturz zu diesem Tag (Stichtag = Tag der Gruppe) – Tabelle und Karten */
+  function zaehlenKnopf(tag: string) {
+    if (!buchen || !geladen?.konto || !kasse.some((k) => k.konto === geladen.konto)) return null;
+    return <Button design="Transparent" icon="money-bills" tooltip={`Kassensturz zum ${dat(tag)}: Bargeld zählen und mit dem Saldo dieses Tages vergleichen`}
+                   onClick={(e) => { e.stopPropagation(); setSturz({ konto: geladen.konto, stichtag: tag }); }}>Zählen</Button>;
+  }
+
+  /**
+   * Handy und Tablet hochkant (bis KARTEN_BIS): Buchungen als Karten, nach Tagen gruppiert wie die Tabelle am Rechner
+   * (Benutzer, 21.12.2026: „FI-Belege passen überhaupt nicht in die mobile Ansicht“ – die gruppierte Tabelle war nur mit
+   * seitlichem Rollen lesbar, Betrag und Belege lagen außerhalb des Bildschirms). Karte im Stil der Kartenansicht
+   * (.portal-rt): Beschreibung mit Betrag, Beleg- und Gegenkonto-Angaben, Rechnung, darunter die Zeilenaktionen.
+   */
+  function karte(z: Zeile, i: number) {
+    const a = zeilenAktionen(z);
+    const rg = rechnungInhalt(z);
+    const zus = (z.split || z.gegen > 1 || z.storniert || z.stornoZu || z.projekt) ? zusatz(z) : null;
+    const gk = z.gkonto ? (buchen && z.internenr
+      ? <Link onClick={() => setGkZ(z)} wrappingType="Normal">{z.gkonto} {z.gkontoName}</Link>
+      : <>{z.gkonto} {z.gkontoName}</>) : null;
+    return (
+      <div key={`${z.internenr ?? 's'}-${z.konto}-${z.posnr ?? i}`} className={`portal-rt__karte fi-karte${z.storniert || z.stornoZu ? ' portal-rt__karte--status portal-rt__karte--Negative' : ''}`}>
+        <div className="fi-karte__kopf">
+          <Text maxLines={3} className="fi-karte__text">{z.text}</Text>
+          <ObjectStatus state={betragFarbe(z.konto, z.betrag)} className="fi-karte__betrag">{eur(Math.abs(z.betrag))}</ObjectStatus>
+        </div>
+        <div className="fi-karte__info">
+          <span>Beleg {z.internenr ?? '–'} · ext. {z.belnr || '–'}{geladen?.konto ? '' : ` · Konto ${z.konto}`}</span>
+          {gk && <span>Gegenkonto {gk}</span>}
+        </div>
+        {zus && <div className="fi-karte__zusatz">{zus}</div>}
+        {rg && <div className="fi-karte__rechnung">{rg}</div>}
+        {z.letzteNotiz && <div className="fi-karte__notiz"><Text maxLines={2} style={{ color: 'inherit', fontSize: 'inherit' }}>Notiz: {z.letzteNotiz}</Text></div>}
+        {z.sammel
+          ? <div className="portal-rt__aktionen"><Label>{z.sammel} Buchungen</Label></div>
+          : z.internenr && (
+            <div className="portal-rt__aktionen fi-karte__aktionen">
+              <Button design={z.anhaenge ? 'Positive' : 'Negative'} icon="attachment" tooltip="Belege anzeigen" onClick={() => setBelege(z.internenr)}>{z.anhaenge} {z.anhaenge === 1 ? 'Beleg' : 'Belege'}</Button>
+              {buchen && <Button design="Transparent" icon="add-document" tooltip="Beleg zuordnen" accessibleName="Beleg zuordnen" onClick={() => setZuordnen(ziele(z))} />}
+              <Button design="Transparent" icon="notes" tooltip="Notizen" accessibleName="Notizen" onClick={() => setNotizZ(z)}>{z.notizen || ''}</Button>
+              <span className="fi-karte__mehr"><MenuButton icon="overflow" design="Transparent" items={[a.tkontenE, a.frueherE, a.projektE, a.stornoE]} /></span>
+            </div>
+          )}
+      </div>
+    );
+  }
+
+  function kartenListe() {
+    if (loading && !gefiltert.length) return <div className="portal-empty" style={{ padding: '0.75rem 1rem' }}>Lädt …</div>;
+    if (!gefiltert.length) return <div className="portal-empty" style={{ padding: '0.75rem 1rem' }}>{geladen ? 'Keine Buchungen im Zeitraum' : 'Zeitraum und Konto wählen, dann „Go“'}</div>;
+    const sortiert = [...gefiltert].sort((x, y) => (x.datum < y.datum ? 1 : x.datum > y.datum ? -1 : 0));
+    const sichtbar = sortiert.slice(0, kartenAnzahl);
+    const gruppen = new Map<string, Zeile[]>();
+    for (const z of sichtbar) gruppen.set(z.datum, [...(gruppen.get(z.datum) ?? []), z]);
+    return (
+      <div className="portal-rt fi-karten">
+        {[...gruppen].map(([tag, zs]) => (
+          <section key={tag} className="fi-tag">
+            <div className="fi-tag__kopf">
+              <span className="fi-tag__datum">{wtag(tag)}, {dat(tag)} <Label>({sortiert.filter((z) => z.datum === tag).length})</Label></span>
+              {salden && salden.tag[tag] !== undefined && <span className="fi-tag__saldo">{salden.art === 'bestand' ? 'Saldo' : 'Summe'} {eur(salden.tag[tag])}</span>}
+              {zaehlenKnopf(tag)}
+            </div>
+            <div className="fi-tag__karten">{zs.map(karte)}</div>
+          </section>
+        ))}
+        {sortiert.length > kartenAnzahl && (
+          <button type="button" className="portal-rt__mehr" onClick={() => setKartenAnzahl(kartenAnzahl + KARTEN_SEITE)}>
+            Weitere {Math.min(KARTEN_SEITE, sortiert.length - kartenAnzahl)} von {sortiert.length - kartenAnzahl} anzeigen
+          </button>
+        )}
+      </div>
+    );
+  }
+
   const columns: AnalyticalTableColumnDefinition[] = useMemo(() => [
     {
       Header: 'Datum', accessor: 'datum', id: 'datum', width: 140, disableGroupBy: false,
       Cell: ({ value, row }: Cell) => (row.isGrouped
-        ? <Text style={{ fontWeight: 'bold' }}>{dat(value)} ({row.subRows.length})</Text>
+        ? <Text style={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>{dat(value)} ({row.subRows.length})</Text>
         : dat(value)),
     },
     {
@@ -219,11 +346,7 @@ export function FiBelege() {
           <div style={{ lineHeight: 1.3, padding: '0.25rem 0', overflow: 'hidden' }} title={z.text}>
             <Text maxLines={1}>{z.text}</Text>
             {(z.split || z.storniert || z.stornoZu) && <br />}
-            {z.split && <Label>{z.split}</Label>}
-            {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
-            {z.storniert && <ObjectStatus state="Negative"> storniert durch {z.storniert}</ObjectStatus>}
-            {z.stornoZu && <ObjectStatus state="Critical"> Storno zu {z.stornoZu}</ObjectStatus>}
-            {z.projekt && <><br /><Link onClick={() => (buchen ? setProjektZ(z) : undefined)} tooltip="Mit diesem Projekt verknüpft">Projekt: {z.projekt.bezeichnung ?? z.projekt.projektnr}</Link></>}
+            {zusatz(z)}
           </div>
         );
       },
@@ -257,10 +380,7 @@ export function FiBelege() {
     {
       Header: 'Belege', accessor: 'anhaenge', width: 120,
       // Tageszeile eines Kassenkontos: Kassensturz zu diesem Tag (Stichtag = Tag der Gruppe)
-      Aggregated: ({ row }: Cell) => (buchen && geladen?.konto && kasse.some((k) => k.konto === geladen.konto)
-        ? <Button design="Transparent" icon="money-bills" tooltip={`Kassensturz zum ${dat(row.groupByVal)}: Bargeld zählen und mit dem Saldo dieses Tages vergleichen`}
-                  onClick={(e) => { e.stopPropagation(); setSturz({ konto: geladen.konto, stichtag: row.groupByVal }); }}>Zählen</Button>
-        : null),
+      Aggregated: ({ row }: Cell) => zaehlenKnopf(row.groupByVal),
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (z.sammel) return <Label>{z.sammel} Buchungen</Label>;
@@ -278,26 +398,7 @@ export function FiBelege() {
     },
     {
       Header: 'Rechnung', accessor: 'rgnr_txt', width: 200, responsiveMinWidth: 1250,
-      Cell: ({ row }: Cell) => {
-        const z = row.original as Zeile;
-        const stand = liste?.rgStand ?? {};
-        if (z.rgnr_txt) return <div style={{ lineHeight: 1.3 }}><RechnungMitStand rg={z.rgnr_txt} stand={stand[z.rgnr_txt]} onRechnung={setZahlRg} /></div>;
-        // Aufteilung auf mehrere Rechnungen: Die Geldkonto-Zeile trägt selbst keine – alle Rechnungen der Buchung zeigen.
-        // Eine weitere lässt sich nur zuordnen, solange eine Erlöszeile der Buchung noch keine hat.
-        if (z.rechnungen?.length && !z.rechnungFrei) {
-          return <RechnungsListe rechnungen={z.rechnungen} stand={stand} onRechnung={setZahlRg} />;
-        }
-        if (!z.rechnungMoeglich || !z.internenr || z.storniert || z.stornoZu || !buchen || z.betrag === 0) return '';
-        if ((rechnungsKonto(z.konto) ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
-        return (
-          <Select style={{ width: '100%' }} onChange={(e) => rechnungWaehlen(z, (e.detail.selectedOption as HTMLElement).dataset.key ?? '')}>
-            <Option data-key="" selected>{z.rechnungen?.length ? `${z.rechnungen.join(', ')} · weitere zuordnen …` : 'Rechnung zuordnen …'}</Option>
-            {(liste?.rechnungen ?? []).map((r) => (
-              <Option key={r.rgnr_txt} data-key={r.rgnr_txt}>{r.rgnr_txt} – {r.kunde} · offen {eur(r.offen)}</Option>
-            ))}
-          </Select>
-        );
-      },
+      Cell: ({ row }: Cell) => rechnungInhalt(row.original as Zeile),
     },
     {
       // ohne feste Breite: nimmt den Platz, der neben der (jetzt schmaleren) Beschreibung frei bleibt
@@ -319,16 +420,7 @@ export function FiBelege() {
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (!z.internenr) return '';
-        const zuordnenE: MenuEntry = { text: 'Beleg zuordnen', icon: 'add-document', hidden: !buchen, onClick: () => setZuordnen(ziele(z)) };
-        const anzeigenE: MenuEntry = { text: 'Belege anzeigen', icon: 'attachment', onClick: () => setBelege(z.internenr) };
-        const tkontenE: MenuEntry = { text: 'T-Konten der Buchung', icon: 'table-view', hidden: z.gegen < 2, onClick: () => setTkNr(z.internenr) };
-        const frueherE: MenuEntry = { text: 'Beleg einer früheren Zahlung übernehmen', icon: 'history', hidden: !buchen || !z.gkonto, onClick: () => setGkZ(z) };
-        const notizE: MenuEntry = { text: 'Notizen', icon: 'notes', onClick: () => setNotizZ(z) };
-        const projektE: MenuEntry = { text: z.projekt ? 'Projekt ändern' : 'Mit Projekt verknüpfen', icon: 'chain-link', hidden: !buchen || !!z.stornoZu, onClick: () => setProjektZ(z) };
-        const stornoE: MenuEntry = {
-          text: gesperrt(z.datum) ? 'Stornieren (Periode abgeschlossen)' : 'Stornieren', icon: 'undo', hidden: !storno,
-          disabled: !!z.storniert || !!z.stornoZu || gesperrt(z.datum), onClick: () => setStornoZ(z),
-        };
+        const { zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE } = zeilenAktionen(z);
         if (symbole) return <AktionsSymbole items={[tkontenE, frueherE, ...(notizSymbol ? [notizE] : []), projektE, stornoE]} />;
         return <MenuButton icon="overflow" design="Transparent" items={[zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE]} />;
       },
@@ -419,13 +511,14 @@ export function FiBelege() {
 
       {sicht === 'tkonten' && <TKontenSicht filter={geladen} stand={stand} onBeleg={setBelege} />}
 
-      {sicht === 'liste' && buchen && init?.paperless && (
+      {sicht === 'liste' && symbole && buchen && init?.paperless && (
         <Label wrappingType="Normal" style={{ display: 'block', marginBottom: '0.25rem' }}>
           Belege ablegen: Datei auf die Spalte „Belege“ einer Buchung ziehen – oder Belege öffnen und Screenshot mit Strg+V einfügen.
           Ohne Buchung (Strg+V auf dieser Seite, Ablagefeld links) entsteht ein offener Beleg, den der Bankimport vorschlägt.
         </Label>
       )}
-      {sicht === 'liste' && <PortalTabelle minRows={1}
+      {sicht === 'liste' && !symbole && kartenListe()}
+      {sicht === 'liste' && symbole && <PortalTabelle minRows={1}
         key={`${geladen?.von}|${geladen?.bis}|${geladen?.konto}|${tab}|${tage.length}`}
         columns={aktionenVorn(columns)}
         data={gefiltert}

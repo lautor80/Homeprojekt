@@ -63,7 +63,20 @@ Zeitraum, Konto, Filter und Anzeige bleiben erhalten, wenn du die Seite verläss
 | **Notiz** | Zahl der Notizen und die neueste Notiz | Notizsymbol: Notizen lesen und schreiben |
 | (Symbole) | Aktionen zur Buchung, siehe Abschnitt „Aktionen einer Buchung“ | jedes Symbol, Beschreibung beim Darüberfahren mit der Maus |
 
-Auf schmalen Bildschirmen fallen zuerst **Notiz**, dann **Rechnung** und **Gegenkonto** weg; die Aktionen stehen dann im Menü **…** direkt hinter dem Datum.
+Auf schmalen Rechnerbildschirmen fallen zuerst **Notiz**, dann **Rechnung** und **Gegenkonto** weg. Auf Handy und Tablet hochkant gibt es statt der Tabelle Karten (nächster Abschnitt).
+
+### Auf dem Handy
+
+![FI-Belege auf dem Handy: je Tag eine Zeile mit Saldo und „Zählen“, darunter je Buchung eine Karte mit Betrag, Beleg, Gegenkonto, Notiz, Rechnung und Knöpfen (Testdaten)](bilder/fi-belege-handy.png)
+
+Auf Handy und Tablet hochkant zeigt die Liste jede Buchung als **Karte**, nach Tagen gruppiert, der neueste Tag oben. Du musst nicht mehr seitlich rollen.
+
+- **Tageszeile**: Wochentag, Datum, Zahl der Buchungen und rechts **Saldo** (Geldkonten) bzw. **Summe**. Bei einem Kassenkonto steht dort auch **Zählen** für den Kassensturz zu diesem Tag.
+- **Karte**: oben der Buchungstext und der Betrag (grün herein, rot hinaus), darunter interne und externe Belegnummer und das **Gegenkonto** (antippen: Beleg einer früheren Zahlung übernehmen). Es folgen die Zusatzangaben (Storno, Projekt, Gegenkontierungen), die Rechnung bzw. die Auswahl **Rechnung zuordnen …** und die neueste Notiz.
+- **Knöpfe unten**: **n Belege** (grün mit, rot ohne Beleg) öffnet die Belege, daneben **Beleg zuordnen** und **Notizen** mit ihrer Zahl. Im Menü **…** stehen die übrigen Aktionen: T-Konten der Buchung, Beleg einer früheren Zahlung übernehmen, Mit Projekt verknüpfen und Stornieren.
+- Es erscheinen zunächst 100 Buchungen; **Weitere anzeigen** am Ende lädt die nächsten.
+
+Belege fotografierst du auf dem Handy im Dialog der Buchung (**n Belege**) mit **Scannen**. Dateien ziehen geht nur am Rechner. In der Anzeige **T-Konten** steht auf dem Handy das Datum kurz (TT.MM.) und der Buchungstext in einer eigenen Zeile darunter.
 
 ### Zusatzangaben unter der Beschreibung
 
@@ -96,7 +109,7 @@ Am Rechner stehen die Aktionen als Symbole am Ende jeder Zeile. Fahre mit der Ma
 | **Mit Projekt verknüpfen** / **Projekt ändern** | ordnet die Buchung einem Projekt aus dem Haushaltsplan zu |
 | **Stornieren** | erzeugt eine Gegenbuchung; gesperrt, wenn die Buchung schon storniert, selbst ein Storno oder ihre Periode abgeschlossen ist |
 
-**Beleg zuordnen** und **Belege anzeigen** findest du in der Spalte **Belege**. Auf Handy und Tablet hochkant stehen alle Aktionen im Menü **…**.
+**Beleg zuordnen** und **Belege anzeigen** findest du in der Spalte **Belege**. Auf Handy und Tablet hochkant stehen sie als Knöpfe unten in der Karte, die übrigen Aktionen im Menü **…** (siehe „Auf dem Handy“).
 
 ### Beleg einer früheren Zahlung übernehmen
 
@@ -148,6 +161,7 @@ Haben mehrere Buchungen am selben Tag dieselbe externe Belegnummer (Sammelbeleg)
 - **Datei auf die Spalte Belege ziehen**: Die Datei wird in Paperless abgelegt und gleich dieser Buchung zugeordnet.
 - **Strg+V im geöffneten Belegdialog**: Ein Bildschirmfoto aus der Zwischenablage wird abgelegt und der Buchung zugeordnet.
 - **Strg+V auf der Seite, ohne Buchung**: Es entsteht ein offener Beleg, den der Bankimport später als Vorschlag anbietet.
+- **Scannen im Belegdialog** (unten neben **Beleg zuordnen**): Seiten mit der Kamera fotografieren, gerade ziehen und als ein PDF ablegen. Am Handy öffnet sich sofort die Kamera. Das PDF geht nach Paperless und hängt gleich an dieser Buchung.
 
 ### Beleg von der Buchung entfernen
 
@@ -348,7 +362,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Die Hallenrechnung gilt als bezahlt bzw. teilbezahlt und verschwindet ggf. aus dem Mahnwesen.
 
 ### Beleg zuordnen / Datei ablegen
-- **So geht es:** Symbol **Beleg zuordnen** → Dokumente anhaken (**Per ID hinzufügen** für schon vergebene) → **Zuordnen**; oder Datei auf die Spalte ziehen bzw. Strg+V im Belegdialog.
+- **So geht es:** Symbol **Beleg zuordnen** → Dokumente anhaken (**Per ID hinzufügen** für schon vergebene) → **Zuordnen**; oder Datei auf die Spalte ziehen bzw. Strg+V im Belegdialog; am Handy im Belegdialog **Scannen**.
 - **Wer darf:** wie Importieren.
 - **Danach:** Der Beleg hängt an der Buchung (bei Sammelbeleg an allen Buchungen mit gleicher externer Nummer); neue Dateien werden vorher in Paperless abgelegt.
 

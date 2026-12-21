@@ -6,7 +6,7 @@ import { api, qs } from '@core/api';
 import { dat, eur } from '../util';
 import { tkontoAbschluss } from './tkontoabschluss';
 import { F, type Buchungssatz, type SatzZeile, type TKonto, type TPosten } from './typen';
-import { DIALOG_BREITE } from '@core/geraet';
+import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
 
 const rand = '2px solid var(--sapContent_ForegroundBorderColor)';
 const zeile: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'baseline', padding: '0.125rem 0', minWidth: 0 };
@@ -14,12 +14,29 @@ const zahl: React.CSSProperties = { whiteSpace: 'nowrap', fontVariantNumeric: 't
 
 function Posten({ p, onBeleg }: { p: TPosten; onBeleg: (internenr: string) => void }) {
   const storno = !!p.storniert || !!p.stornoZu;
+  /** Handy: je Konto-Seite nur rund 170 px – Datum kurz (TT.MM.) und Text in eigener Zeile darunter, sonst war nichts davon lesbar */
+  const klein = useKlein(BREITE.handy);
+  const symbol = <Icon name={p.anhaenge ? 'attachment' : 'alert'} design={p.anhaenge ? 'Positive' : storno ? 'NonInteractive' : 'Critical'}
+                       accessibleName={p.anhaenge ? `${p.anhaenge} Beleg(e)` : 'ohne Beleg'} showTooltip style={{ flex: '0 0 auto' }} />;
+  const tip = `${p.internenr} · ${p.text}${p.storniert ? ` · storniert durch ${p.storniert}` : ''}${p.stornoZu ? ` · Storno zu ${p.stornoZu}` : ''}`;
+  if (klein) {
+    return (
+      <div style={{ padding: '0.25rem 0', opacity: storno ? 0.6 : 1, minWidth: 0 }} title={tip}>
+        <div style={{ ...zeile, padding: 0 }}>
+          <Link onClick={() => onBeleg(p.internenr)} style={{ flex: '0 0 auto' }}>{p.belnr || p.internenr}</Link>
+          <Text style={{ flex: '0 0 auto' }}>{dat(p.datum).slice(0, 6)}</Text>
+          {symbol}
+          <Text style={zahl}>{eur(p.betrag)}</Text>
+        </div>
+        <Label style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.text}</Label>
+      </div>
+    );
+  }
   return (
-    <div style={{ ...zeile, opacity: storno ? 0.6 : 1 }} title={`${p.internenr} · ${p.text}${p.storniert ? ` · storniert durch ${p.storniert}` : ''}${p.stornoZu ? ` · Storno zu ${p.stornoZu}` : ''}`}>
+    <div style={{ ...zeile, opacity: storno ? 0.6 : 1 }} title={tip}>
       <Link onClick={() => onBeleg(p.internenr)} style={{ flex: '0 0 auto' }}>{p.belnr || p.internenr}</Link>
       <Text style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dat(p.datum)} {p.text}</Text>
-      <Icon name={p.anhaenge ? 'attachment' : 'alert'} design={p.anhaenge ? 'Positive' : storno ? 'NonInteractive' : 'Critical'}
-            accessibleName={p.anhaenge ? `${p.anhaenge} Beleg(e)` : 'ohne Beleg'} showTooltip style={{ flex: '0 0 auto' }} />
+      {symbol}
       <Text style={zahl}>{eur(p.betrag)}</Text>
     </div>
   );

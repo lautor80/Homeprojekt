@@ -50,3 +50,9 @@ Bauteil `<Zaehlliste>`), genutzt von `verzehr/Theke.tsx` (Scheine/Euro-Münzen +
   der Kassenwart.
 - Code `modules/tco/server/fi/kassensturz.ts`, Test `server/test/tco_fi_kassensturz.test.ts`.
 - Offen/Ideen: Kassenstürze in der Kassenprüfung anzeigen; Protokoll mit der Differenzbuchung verknüpfen.
+
+## Handy und Tablet hochkant (21.12.2026)
+
+Bis `KARTEN_BIS` (900 px) zeigt die Liste statt der gruppierten `PortalTabelle` **Karten je Buchung unter einer Tageszeile** (`kartenListe()`/`karte()` in `modules/tco/web/fi/FiBelege.tsx`, Stil `modules/tco/web/fi/fi.css` auf Basis von `.portal-rt`): Tageszeile mit Wochentag, Datum, Anzahl, Saldo bzw. Summe und bei Kassenkonten *Zählen* (Kassensturz zum Tag); Karte mit Text und Betrag, Beleg-/ext. Nummer, Gegenkonto (Link: frühere Zahlung), Zusatzangaben, Rechnung bzw. *Rechnung zuordnen …*, neueste Notiz; unten *n Belege*, *Beleg zuordnen*, *Notizen* und Menü *…* (T-Konten, frühere Zahlung, Projekt, Stornieren). Tabelle und Karte nutzen dieselben Bausteine (`rechnungInhalt`, `zusatz`, `zeilenAktionen`, `zaehlenKnopf`). Je 100 Buchungen, danach *Weitere anzeigen*. Vorher war die Tabelle auf dem Telefon nur mit seitlichem Rollen lesbar (Betrag und Belege außerhalb des Bildschirms).
+
+Dazu: T-Konten unter 600 px mit Kurzdatum und Text in eigener Zeile; im Dialog *Belege zu Buchung* der Knopf **Scannen** (`ScanKnopf` + `fiBelegZiel`, Kamera → PDF → Paperless → an der Buchung); Datumsfeld der manuellen Buchung breiter (9 rem). Am Rechner zeigt die Tageszeile wieder *17.12.2026 (2)* statt *2026-12-17*: `gruppenSicher` in `web/src/components/ResponsiveTable.tsx` lässt die Zelle der gruppierten Spalte den Gruppenwert formatieren (scheitert sie an `row.original`, bleibt der Rohwert). Browser-Test `e2e/tests/fi-handy.spec.ts`.

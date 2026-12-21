@@ -140,7 +140,14 @@ function gruppenSicher(columns: AnalyticalTableColumnDefinition[]): AnalyticalTa
     const zelle = c.Cell;
     const x: AnalyticalTableColumnDefinition = { ...c, Aggregated: c.Aggregated ?? (() => null) };
     if (typeof zelle === 'function') {
-      const sichereZelle = (p: { row?: { original?: unknown }; value?: unknown }) => (p.row && !p.row.original ? (p.value == null ? '' : String(p.value)) : (zelle as (p: unknown) => ReactNode)(p));
+      const sichereZelle = (p: { row?: { original?: unknown }; cell?: { isGrouped?: boolean }; value?: unknown }) => {
+        if (!p.row || p.row.original) return (zelle as (p: unknown) => ReactNode)(p);
+        const roh = p.value == null ? '' : String(p.value);
+        // Gruppenwert selbst (z. B. Datum der Tagesgruppe in FI-Belege): die Zelle der Seite darf ihn formatieren (dat → 17.12.2026
+        // statt 2026-12-17) – liest sie row.original, scheitert sie hier und es bleibt beim Rohwert
+        if (p.cell?.isGrouped) { try { return (zelle as (p: unknown) => ReactNode)(p); } catch { return roh; } }
+        return roh;
+      };
       x.Cell = sichereZelle as unknown as AnalyticalTableColumnDefinition['Cell'];
     }
     return x;

@@ -19,6 +19,8 @@ import { AuswahlBox } from '@core/components/AuswahlBox';
 import { ohneBelegte } from './belegwahl';
 import { PortalTabelle } from '@core/components/ResponsiveTable';
 import { DIALOG_BREITE } from '@core/geraet';
+import { ScanKnopf, useAblage } from '@core/ablage';
+import { fiBelegZiel } from './ablage';
 
 const portal = (n: React.ReactNode) => createPortal(n, document.body);
 const meldung = (r: { text?: string; warnungen?: string[] }) => {
@@ -225,6 +227,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
   const [zuordnen, setZuordnen] = useState(false);
   const [entfernen, setEntfernen] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { ablegen } = useAblage();
 
   const laden = () => internenr && api.get<BuchungInfo>(`${F}/buchung/${internenr}`).then((r) => {
     setB(r);
@@ -241,6 +244,8 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
     <Dialog open={!!internenr} headerText={`Belege zu Buchung ${internenr ?? ''} (${b?.belege.length ?? 0})`} onClose={onClose} resizable
             style={{ width: DIALOG_BREITE.XXL, height: '90vh' }}
             footer={<FussLeiste endContent={<>
+              {/* Handy: Beleg direkt fotografieren (Benutzer, 21.12.2026: FI-Belege mobil) – derselbe Scan wie überall, Ablage über fiBelegZiel */}
+              {edit && internenr && <ScanKnopf titel={`Buchung ${internenr}`} onAblegen={(files) => ablegen(files, fiBelegZiel([internenr], `Buchung ${internenr}`, () => { laden(); onChanged(); }))} />}
               {edit && <Button icon="attachment" onClick={() => setZuordnen(true)}>Beleg zuordnen</Button>}
               <Button onClick={onClose}>Schließen</Button>
             </>} />}>
