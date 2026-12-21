@@ -236,7 +236,7 @@ export const BELEG_TITEL = 'Sammelrechnung Namensliste';
 /**
  * Bild (z. B. Screenshot einer Mannschaftsaufstellung) in Paperless ablegen und den erkannten Text lesen.
  * Das Dokument bleibt erhalten (DOKID), damit es erneut gelesen und mit den Rechnungspositionen verknüpft
- * werden kann; wird die Sammelrechnung verworfen, löscht der Dialog es wieder (belegVerwerfen).
+ * werden kann; wird die Sammelrechnung verworfen, kennzeichnet der Dialog es mit dem Tag „verworfen“ (belegVerwerfen).
  */
 export async function bildLesen(v: Verein, bild: Buffer, mime: string): Promise<{ text: string; docId: number }> {
   if (!plAktiv(v)) throw new BusinessError('Für die Texterkennung aus Bildern wird Paperless benötigt (Administration → Schnittstellen).');
@@ -262,15 +262,24 @@ export async function belegLesen(v: Verein, id: number): Promise<{ text: string;
   return { text, titel: String(d.title ?? ''), docId: id };
 }
 
-/** nicht verwendeten Beleg wieder löschen – nur eigene Namenslisten, die noch an keiner Position hängen */
-export async function belegVerwerfen(db: Db, v: Verein, id: number) {
+/** Tag für Belege, die nicht verwendet wurden – in Paperless von Hand zu löschen */
+export const VERWORFEN_TAG = 'verworfen';
+
+/**
+ * Nicht verwendeten Beleg als verworfen kennzeichnen – nur eigene Namenslisten, die noch an keiner Position hängen.
+ * Das Portal löscht in Paperless nichts (sein Benutzer braucht kein Löschrecht): Der Beleg bekommt den Tag „verworfen“
+ * und eine Notiz; weggeräumt wird er in Paperless von Hand.
+ */
+export async function belegVerwerfen(db: Db, v: Verein, id: number, benutzer?: string) {
   if (!plAktiv(v)) return;
   const [verknuepft] = await db`select 1 from tco.rgpos where beleg_doc_id = ${id} limit 1`;
   if (verknuepft) return;
   const pl = paperless(v);
   const d = await pl.dokument(id).catch(() => null);
   if (!d || !String(d.title ?? '').startsWith(BELEG_TITEL)) return;
-  await pl.loeschen(id);
+  await pl.tagHinzufuegen(id, VERWORFEN_TAG);
+  const heute = new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });
+  await pl.notizAnlegen(id, `Sammelrechnung verworfen am ${heute}${benutzer ? ` durch ${benutzer}` : ''} – Beleg wird nicht verwendet und kann in Paperless gelöscht werden.`);
 }
 
 export interface NeuerKunde {

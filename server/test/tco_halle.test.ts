@@ -72,6 +72,7 @@ const server = http.createServer((req, res) => {
       return send(200, { results: lists[art], next: null });
     }
     if (u === '/api/correspondents/' && req.method === 'POST') return send(201, { id: 7, name: JSON.parse(body).name });
+    if (u === '/api/tags/' && req.method === 'POST') return send(201, { id: 9, name: JSON.parse(body).name });
     if ((m = /^\/api\/documents\/(\d+)\/notes\/$/.exec(u))) {
       const d = mock.docs.get(Number(m[1]))!;
       if (req.method === 'POST') { d.notes.push(JSON.parse(Buffer.from(body, 'latin1').toString('utf8')).note); return send(200, []); }
@@ -86,7 +87,7 @@ const server = http.createServer((req, res) => {
       if (!d) return send(404, {});
       if (req.method === 'PATCH') { d.meta = JSON.parse(body); return send(200, {}); }
       if (req.method === 'DELETE') { mock.docs.delete(id); res.writeHead(204); return res.end(); }
-      return send(200, { id, title: d.title ?? '', content: d.content ?? '', custom_fields: [], versions: [{ id }, ...d.versions.map((v) => ({ id: v, version_label: 'Neudruck' }))] });
+      return send(200, { id, tags: (d.meta as { tags?: number[] } | undefined)?.tags ?? [], title: d.title ?? '', content: d.content ?? '', custom_fields: [], versions: [{ id }, ...d.versions.map((v) => ({ id: v, version_label: 'Neudruck' }))] });
     }
     if (u === '/webhook/tco-mailversand') {
       const j = JSON.parse(Buffer.from(body, 'latin1').toString('utf8'));
@@ -685,15 +686,20 @@ test('Sammelrechnung: Screenshot in Paperless, erneut lesen per DOKID, Verknüpf
   assert.equal(r.body.positionen[0].beleg_doc_id, docId);
   assert.equal((await call('GET', `${H}/paperless/${docId}/pdf`)).status, 200, 'verknüpfter Beleg darf geöffnet werden');
 
-  // Verwerfen: verknüpfter Beleg bleibt, unbenutzter neuer Beleg wird gelöscht, fremde Dokumente nie
+  // Verwerfen: verknüpfter Beleg bleibt unverändert, unbenutzter neuer Beleg bekommt Tag „verworfen“ und Notiz – gelöscht wird nie
+  const notizenVorher = mock.docs.get(docId)!.notes.length;
   await call('POST', `${H}/sammel/verwerfen`, { dokid: docId });
   assert.ok(mock.docs.has(docId));
+  assert.equal(mock.docs.get(docId)!.notes.length, notizenVorher, 'verknüpfter Beleg wird nicht gekennzeichnet');
   r = await call('POST', `${H}/sammel/bild`, { bild: png });
   const neu = r.body.docId;
   await call('POST', `${H}/sammel/verwerfen`, { dokid: neu });
-  assert.ok(!mock.docs.has(neu), 'unbenutzter Screenshot gelöscht');
+  assert.ok(mock.docs.has(neu), 'unbenutzter Screenshot bleibt in Paperless – das Portal löscht nicht');
+  assert.deepEqual((mock.docs.get(neu)!.meta as { tags?: number[] }).tags, [9], 'Tag „verworfen“');
+  assert.match(mock.docs.get(neu)!.notes.at(-1)!, /Sammelrechnung verworfen am .* durch Admin – Beleg wird nicht verwendet/);
   await call('POST', `${H}/sammel/verwerfen`, { dokid: 98765 });
   assert.ok(mock.docs.has(98765), 'fremdes Dokument bleibt');
+  assert.ok(!(mock.docs.get(98765)!.meta as { tags?: number[] } | undefined)?.tags, 'fremdes Dokument bleibt ohne Tag');
 });
 
 test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Mannschaft bzw. SG, Gewicht = Einsätze', async () => {

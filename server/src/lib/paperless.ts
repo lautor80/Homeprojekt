@@ -58,6 +58,17 @@ export class PaperlessError extends Error {
   }
 }
 
+/** Benutzer hinter dem API-Token */
+export interface PaperlessKonto { id: number; benutzer: string; superuser: boolean; gruppen: number[]; darfLoeschen: boolean }
+
+/** Text für den Verbindungstest: wer hinter dem Token steckt und ob er löschen darf */
+export function kontoText(k: PaperlessKonto | null): string {
+  if (!k) return ' Benutzer hinter dem Token: unbekannt (Paperless liefert ihn nicht).';
+  if (k.superuser) return ` Achtung: Benutzer „${k.benutzer}“ ist Superuser – über das Portal ließen sich Dokumente löschen und alle Rechte ändern. Empfehlung: eigener Portal-Benutzer ohne Löschrecht.`;
+  if (k.darfLoeschen) return ` Achtung: Benutzer „${k.benutzer}“ darf Dokumente löschen. Empfehlung: Löschrecht für Dokumente entziehen – das Portal braucht es nicht.`;
+  return ` Benutzer „${k.benutzer}“ (darf keine Dokumente löschen).`;
+}
+
 export interface PaperlessNote { id: number; note: string; created: string; user?: { username?: string } | number | null }
 export interface PaperlessVersion { id: number; label: string | null; added: string | null; isRoot: boolean }
 export interface UploadMeta {
@@ -356,10 +367,38 @@ export class Paperless {
     return this.json('GET', `api/documents/${id}/`);
   }
 
-  /** Dokument löschen (Papierkorb) und – soweit möglich – den Papierkorb für dieses Dokument leeren */
-  async loeschen(id: number): Promise<void> {
-    await this.request('DELETE', `api/documents/${id}/`);
-    await this.request('POST', 'api/trash/', { documents: [id], action: 'empty' }, true).catch(() => undefined);
+  /**
+   * Tag an ein Dokument hängen (vorhandene Tags bleiben). Das Portal löscht in Paperless nichts: Was nicht mehr gebraucht
+   * wird, bekommt einen Tag (z. B. „verworfen“), gelöscht wird in Paperless von Hand – der Benutzer des Portals braucht
+   * dafür kein Löschrecht.
+   */
+  async tagHinzufuegen(id: number, name: string): Promise<void> {
+    const t = await this.tag(name, true);
+    if (!t) throw new PaperlessError(`Tag „${name}“ fehlt in Paperless.`);
+    const d = await this.dokument(id);
+    const tags: number[] = Array.isArray(d.tags) ? d.tags.map(Number) : [];
+    if (!tags.includes(t)) await this.json('PATCH', `api/documents/${id}/`, { tags: [...tags, t] });
+  }
+
+  private kontoCache: PaperlessKonto | null | undefined;
+  /**
+   * Benutzer hinter dem API-Token (GET /api/ui_settings/): Name, Superuser, Gruppen und ob er Dokumente löschen darf.
+   * null, wenn Paperless das nicht liefert (ältere Fassung, fehlende Rechte).
+   */
+  async konto(): Promise<PaperlessKonto | null> {
+    if (this.kontoCache !== undefined) return this.kontoCache;
+    const r = await this.json<{ user?: { id?: number; username?: string; is_superuser?: boolean; groups?: number[] }; permissions?: string[] } | null>('GET', 'api/ui_settings/')
+      .catch(() => null);
+    const u = r?.user;
+    this.kontoCache = u?.username && typeof u.id === 'number' ? {
+      id: u.id,
+      benutzer: u.username,
+      superuser: !!u.is_superuser,
+      gruppen: Array.isArray(u.groups) ? u.groups.map(Number) : [],
+      // Paperless liefert die Rechte ohne App-Präfix („delete_document“); ein Superuser hat alle
+      darfLoeschen: !!u.is_superuser || (r?.permissions ?? []).some((p) => /(^|\.)delete_document$/.test(p)),
+    } : null;
+    return this.kontoCache;
   }
 
   /**
@@ -438,15 +477,23 @@ export class Paperless {
       if (!hit) warn.push(`${art} „${n}“ fehlt in Paperless`);
       return hit ? [hit.id] : [];
     });
+    const change = { users: ids(users, r.bearbeiten.benutzer, 'Benutzer'), groups: ids(groups, r.bearbeiten.gruppen, 'Gruppe') };
     const patch: Record<string, unknown> = {
       set_permissions: {
         view: { users: ids(users, r.anzeigen.benutzer, 'Benutzer'), groups: ids(groups, r.anzeigen.gruppen, 'Gruppe') },
-        change: { users: ids(users, r.bearbeiten.benutzer, 'Benutzer'), groups: ids(groups, r.bearbeiten.gruppen, 'Gruppe') },
+        change,
       },
     };
     if (r.eigentuemer) {
       const [o] = ids(users, [r.eigentuemer], 'Eigentümer');
       if (o) patch.owner = o;
+      // Ein anderer Eigentümer darf den Portal-Benutzer nicht aussperren: Ohne Superuser-Recht käme das Portal sonst nicht mehr
+      // an das Dokument (Notizen, neue Versionen, Freigabelinks). Er bleibt dann mit „Bearbeiten“ eingetragen.
+      const k = await this.konto();
+      if (o && k && !k.superuser && o !== k.id && !change.users.includes(k.id) && !change.groups.some((g) => k.gruppen.includes(g))) {
+        change.users.push(k.id);
+        warn.push(`Der Portal-Benutzer „${k.benutzer}“ wäre durch den Eigentümer „${r.eigentuemer}“ ausgesperrt worden – er bleibt mit „Bearbeiten“ eingetragen.`);
+      }
     }
     await this.json('PATCH', `api/documents/${id}/`, patch);
     return warn;

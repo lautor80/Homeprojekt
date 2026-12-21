@@ -59,7 +59,7 @@ Welche eingesetzten Spieler (auch Nichtmitglieder) je Spieltag abgerechnet, offe
 Im Dialog *Rechnungen ohne Hallenbuchung* (Namensliste, Beleg, *Aus Spielbericht*) wird der Hauptzahler in derselben Auswahl gewählt wie die Zuordnung der Person
 (Mitglied/Kunde, *Neuen Kunden anlegen*, *Auslassen*) – es gibt kein eigenes Feld. Ist ein Hauptzahler gewählt, kommt die Position nicht auf eine Rechnung der Person,
 sondern auf die Rechnung des Hauptzahlers – mit dem Zusatz **„für <Name> – …“** vor dem Positionstext (höchstens 80 Zeichen, der Text wird hinten gekürzt). Beispiel:
-Der Vater übernimmt die Einsätze seiner beiden Söhne aus dem Spielbericht; alle drei Positionen stehen auf seiner Rechnung.
+Der Vater übernimmt die Einsätze seiner beiden Söhne aus dem Spielbericht; alle drei Positionen stehen auf seiner Rechnung. Wird der Dialog ohne Sichern geschlossen, bleibt ein neu abgelegter, nicht verknüpfter Beleg in Paperless erhalten: Er bekommt den Tag „verworfen“ und eine Notiz und wird in Paperless von Hand gelöscht.
 
 - **Eintrag „<Person> – Rechnung an <Zahler> (Hauptzahler)“:** erscheint, wenn die Person einen *abweichenden Zahler* im Mitgliederstamm hat
   (`tco.mitglieder.adrnrkih` – derselbe, über den der Beitrag läuft und an den schon die Rechnung einer Platzbuchung geht, `zahlerVon` in `platz/logik.ts`), und ist

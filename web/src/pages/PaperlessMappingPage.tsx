@@ -37,7 +37,7 @@ const FELDER: { key: Feld; text: string; hinweis: string; liste?: keyof Listen; 
   { key: 'tags', text: 'Tags', hinweis: 'mehrere durch Komma; werden bei Bedarf angelegt', liste: 'tags' },
   { key: 'datum', text: 'Dokumentdatum', hinweis: 'JJJJ-MM-TT, z. B. {heute}' },
   { key: 'notiz', text: 'Notiz', hinweis: 'wird als Notiz an das Dokument angehängt (leer = keine)' },
-  { key: 'eigentuemer', text: 'Eigentümer', hinweis: 'Benutzername in Paperless (leer = Benutzer des API-Tokens)', rechte: true },
+  { key: 'eigentuemer', text: 'Eigentümer', hinweis: 'Benutzername in Paperless (leer = Benutzer des API-Tokens). Bei anderem Eigentümer bleibt der Portal-Benutzer automatisch bei „Bearbeiten“ eingetragen', rechte: true },
   { key: 'anzeigen_benutzer', text: 'Anzeigen – Benutzer', hinweis: 'Benutzernamen, mehrere durch Komma', rechte: true },
   { key: 'anzeigen_gruppen', text: 'Anzeigen – Gruppen', hinweis: 'Gruppennamen, mehrere durch Komma', rechte: true },
   { key: 'bearbeiten_benutzer', text: 'Bearbeiten – Benutzer', hinweis: 'Benutzernamen; Bearbeiten schließt Anzeigen ein', rechte: true },

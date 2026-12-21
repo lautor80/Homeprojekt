@@ -292,10 +292,10 @@ export async function halleRoutes(app: FastifyInstance) {
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${titel.replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);
   });
 
-  /** Sammelrechnung verworfen: neu abgelegten, nicht verknüpften Beleg wieder löschen */
+  /** Sammelrechnung verworfen: neu abgelegten, nicht verknüpften Beleg in Paperless als „verworfen“ kennzeichnen (nicht löschen) */
   app.post('/halle/sammel/verwerfen', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
     const { dokid } = z.object({ dokid: z.coerce.number().int().positive() }).parse(req.body);
-    await belegVerwerfen(DB, await vereinLesen(), dokid).catch(() => undefined);
+    await belegVerwerfen(DB, await vereinLesen(), dokid, benutzer(req)).catch(() => undefined);
     return { ok: true };
   });
 
