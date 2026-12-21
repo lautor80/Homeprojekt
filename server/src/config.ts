@@ -53,6 +53,8 @@ export const config = {
    * für den Fall, dass ein vorgeschalteter Proxy damit nicht zurechtkommt. Normalfall: nicht setzen.
    */
   kompression: process.env.KOMPRESSION !== 'false',
+  /** MCP-Server für Claude (nur lesend, mcp.ts); MCP=false schaltet ihn ab */
+  mcp: process.env.MCP !== 'false',
   /** gebaute Oberfläche; WEB_DIST nur für Tests */
   webDist: process.env.WEB_DIST ?? path.join(APP_ROOT, 'web', 'dist'),
   logLevel: process.env.LOG_LEVEL ?? 'info',

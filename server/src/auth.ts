@@ -1,4 +1,4 @@
-import { MCP_SCHLUESSEL_PFAD, RECHT_MARKE } from './mcp.js';
+import { MCP_PORTAL_PFAD, MCP_SCHLUESSEL_PFAD, RECHT_MARKE } from './mcp.js';
 import crypto from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -119,6 +119,9 @@ export function registerAuth(app: FastifyInstance): void {
     // Webhooks von Zahlungsanbietern (z. B. /api/m/tco/zahlung/webhook/sumup): ohne Sitzung und ohne CSRF-Header – sie lösen
     // nur eine Abfrage beim Anbieter aus und tragen selbst nichts ein (siehe WEBHOOK_PFAD)
     if (req.method === 'POST' && WEBHOOK_PFAD.test(req.url.split('?')[0])) return;
+
+    // gemeinsamer MCP-Endpunkt (mcp.ts): prüft seine – ggf. mehreren – Schlüssel selbst über GET /api/key; ohne Cookie, kein CSRF-Risiko
+    if (req.method === 'POST' && MCP_PORTAL_PFAD.test(req.url.split('?')[0])) return;
 
     // API-Schlüssel: kein Cookie, daher kein CSRF-Risiko; nur Modul-Schnittstellen
     const authz = req.headers.authorization;

@@ -56,6 +56,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     },
     trustProxy: proxyEinstellung(config.trustProxy),
     bodyLimit: 5 * 1024 * 1024,
+    // MCP-Endpunkt mit mehreren API-Schlüsseln im Pfad (mcp.ts) – Vorgabe von Fastify wären 100 Zeichen
+    routerOptions: { maxParamLength: 1000 },
   });
 
   await app.register(cookie);
@@ -151,7 +153,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   for (const m of activeModules()) {
     if (m.routes) await app.register(async (scope) => m.routes!(scope), { prefix: `/api/m/${m.id}` });
   }
-  mcpRoutes(app, activeModules(), leseRouten);
+  mcpRoutes(app, activeModules(), leseRouten, config.mcp);
 
   // Oberfläche ausliefern (gebaute React-App), alle Nicht-API-Pfade -> index.html
   if (fs.existsSync(config.webDist)) {

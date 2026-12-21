@@ -104,6 +104,29 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   r = await rpc(tco, 'tools/call', { name: 'handbuch', arguments: {} }, '/api/m/tco/mcp');
   assert.ok(textVon(r).split('\n').length > 5);
 
+  // ganzes Portal: EIN Endpunkt mit beiden Schlüsseln (ein Konnektor in Claude)
+  r = await rpc(`${key},${tco}`, 'tools/list', undefined, '/api/mcp');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const lesenTool = r.body.result.tools.find((t: { name: string }) => t.name === 'lesen');
+  assert.deepEqual(lesenTool.inputSchema.properties.modul.enum, ['transport', 'tco']);
+  assert.ok(r.body.result.tools.some((t: { name: string }) => t.name === 'handbuch'));
+  r = await rpc(`${key},${tco}`, 'tools/call', { name: 'uebersicht', arguments: {} }, '/api/mcp');
+  assert.match(textVon(r), /Modul transport/);
+  assert.match(textVon(r), /Modul tco/);
+  r = await rpc(`${key},${tco}`, 'tools/call', { name: 'lesen', arguments: { modul: 'transport', pfad: '/auftraege' } }, '/api/mcp');
+  assert.notEqual(r.body.result.isError, true, textVon(r));
+  r = await rpc(`${key},${tco}`, 'tools/call', { name: 'lesen', arguments: { pfad: '/auftraege' } }, '/api/mcp');
+  assert.equal(r.body.result.isError, true);
+  // Schlüssel im Pfad, durch Komma getrennt
+  r = await rpc(null, 'initialize', {}, `/api/mcp/${key},${tco}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.result.serverInfo.name, 'portal');
+  // falscher Schlüssel
+  r = await rpc('pk_transport_' + 'x'.repeat(40), 'tools/list', undefined, '/api/mcp');
+  assert.equal(r.status, 401);
+  r = await rpc(null, 'tools/list', undefined, '/api/mcp');
+  assert.equal(r.status, 401);
+
   // unbekannte Methode
   r = await rpc(key, 'resources/write');
   assert.equal(r.body.error.code, -32601);
