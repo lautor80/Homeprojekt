@@ -29,6 +29,7 @@ import { PaperlessError } from '../../../../server/src/lib/paperless.js';
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
+import { kassenSoll, kassenstuerze, kassensturzSpeichern } from './kassensturz.js';
 
 /**
  * Belege, die im Portal schon einer Buchung zugeordnet sind, in Paperless aber noch „SAP“ leer haben
@@ -498,6 +499,24 @@ export async function fiRoutes(app: FastifyInstance) {
     // Feld „Belegnummer“ bleibt bei der ursprünglichen Buchung (E5)
     const warnungen = neu.length && plAktiv(v) ? await zuordnungMelden(v, neu, b.internenr, true) : [];
     return { text: `${neu.length} Beleg(e) von Buchung ${b.von} verknüpft`, warnungen };
+  });
+
+  // ---------------------------------------------------------------- Kassensturz (Vereinskasse, Konto 1000)
+  app.get('/fi/kassensturz', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const q = z.object({ konto: z.string().min(1).max(20), stichtag: datum.optional() }).parse(req.query);
+    const stichtag = q.stichtag ?? heute();
+    const [l] = await DB`select max(datum)::text as d from tco.fibuchungen where konto = ${q.konto} and datum <= ${stichtag}`;
+    return { konto: q.konto, stichtag, soll: await kassenSoll(DB, q.konto, stichtag), letzteBuchung: l?.d ?? null, protokolle: await kassenstuerze(DB, q.konto), ich: benutzer(req) };
+  });
+
+  app.post('/fi/kassensturz', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const b = z.object({
+      konto: z.string().min(1).max(20), stichtag: datum, gezaehlt: z.coerce.number().min(0).max(1_000_000),
+      stueckelung: z.record(z.string(), z.number().int().min(0).max(100_000)).nullish(),
+      bemerkung: z.string().max(500).nullish(), gezaehlt_von: z.string().trim().min(1, 'Bitte angeben, wer gezählt hat').max(80),
+      zeuge: z.string().max(80).nullish(),
+    }).parse(req.body);
+    return change(req, (tx) => kassensturzSpeichern(tx, b, heute(), benutzer(req)));
   });
 
   // ---------------------------------------------------------------- Notizen

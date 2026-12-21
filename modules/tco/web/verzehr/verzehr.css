@@ -127,9 +127,6 @@
 .portal-vz__sturz { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; max-width: 60rem; }
 @media (max-width: 700px) { .portal-vz__sturz { grid-template-columns: 1fr; } }
 .portal-vz__sturz .portal-vz__form { min-width: 0; }
-.portal-vz__zaehl { display: flex; flex-direction: column; gap: 0.25rem; }
-.portal-vz__zaehlzeile { display: grid; grid-template-columns: minmax(0, 1fr) auto 5.5rem; align-items: center; gap: 0.75rem; color: var(--sapTextColor); }
-.portal-vz__zaehlbetrag { text-align: right; }
 .portal-vz__sollist { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.375rem 0.75rem; align-items: center; color: var(--sapTextColor); }
 .portal-vz__sollist > span:nth-child(3n+2) { text-align: right; }
 .portal-vz__sollist-kopf { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); border-bottom: 1px solid var(--sapList_BorderColor); padding-bottom: 0.25rem; }

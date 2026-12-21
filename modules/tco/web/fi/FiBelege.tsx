@@ -25,6 +25,7 @@ import { PeriodenDialog } from './FiPerioden';
 import { TrefferDialog } from './FiTreffer';
 import { UeberweisungDialog } from './FiUeberweisung';
 import { GeldkontoDialog } from './FiGeldkonto';
+import { kassenKonten, KassensturzDialog } from './FiKassensturz';
 import { TKontenDialog, TKontenSicht } from './FiTKonten';
 import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
@@ -141,6 +142,9 @@ export function FiBelege() {
   const [treffer, setTreffer] = useState(false);
   const [ueberweisung, setUeberweisung] = useState(false);
   const [geldkonto, setGeldkonto] = useState(false);
+  /** Kassensturz der Vereinskasse (Konto 1000) mit Zählhilfe; Differenz → manuelle Buchung vorbelegt */
+  const [sturz, setSturz] = useState(false);
+  const [vorlage, setVorlage] = useState<{ konto: string; datum: string; text: string; betrag: number } | null>(null);
   /** #3: Datum liegt in einer abgeschlossenen Periode */
   const gesperrt = (d: string) => !!init?.abgeschlossenBis && d.slice(0, 7) <= init.abgeschlossenBis;
 
@@ -175,6 +179,8 @@ export function FiBelege() {
   const tage = [...new Set(gefiltert.map((z) => z.datum))];
   const salden = liste?.salden;
   const kontoName = init?.konten.find((k) => k.konto === geladen?.konto)?.name;
+  const kasse = init ? kassenKonten(init.konten, init.manuellKonten) : [];
+  const kasseStart = kasse.some((k) => k.konto === konto) ? konto : kasse.some((k) => k.konto === '1000') ? '1000' : kasse[0]?.konto ?? '';
 
   async function rechnungWaehlen(z: Zeile, rgnr: string) {
     if (!rgnr || !z.internenr) return;
@@ -371,6 +377,7 @@ export function FiBelege() {
   const actions = <>
     {buchen && an('tco.fi.bankimport') && <ImportKnopf tooltip="Bankimport: Kontoauszug einlesen und neue Umsätze kontieren" onClick={() => setBank('bank')} />}
     {buchen && an('tco.fi.manuell') && <Button icon="add" onClick={() => setBank('manuell')}>Manuelle Buchung</Button>}
+    {buchen && kasse.length > 0 && <Button icon="money-bills" tooltip="Bargeld der Vereinskasse nach Scheinen und Münzen zählen und mit dem Buchbestand vergleichen" onClick={() => setSturz(true)}>Kassensturz</Button>}
     {init?.paperless && <Button icon="qr-code" tooltip="Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“: Vorschau und QR-Code zur Überweisung" onClick={() => setUeberweisung(true)}>Überweisung an Einreicher</Button>}
     {can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
     <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>
@@ -430,10 +437,12 @@ export function FiBelege() {
       />}
 
       {init && (
-        <BankimportDialog open={!!bank} modus={bank || 'bank'} start={konto} konten={init.konten} bankkonten={init.bankkonten} manuellKonten={init.manuellKonten}
-                          rechnungen={liste?.rechnungen ?? []} onClose={() => setBank(false)}
+        <BankimportDialog open={!!bank} modus={bank || 'bank'} start={vorlage?.konto ?? konto} konten={init.konten} bankkonten={init.bankkonten} manuellKonten={init.manuellKonten}
+                          rechnungen={liste?.rechnungen ?? []} vorlage={vorlage} onClose={() => { setBank(false); setVorlage(null); }}
                           onDone={(t, w) => { setOk(t); if (w.length) setError(w.join('\n')); neuLaden(); }} />
       )}
+      {init && <KassensturzDialog open={sturz} konten={kasse} start={kasseStart} buchen={buchen} differenz={buchen && an('tco.fi.manuell')} onClose={() => setSturz(false)}
+                                  onDifferenz={(k, d) => { setSturz(false); setVorlage({ konto: k, ...d }); setBank('manuell'); }} />}
       <BelegeDialog internenr={belege} edit={buchen} onClose={() => setBelege(null)} onChanged={neuLaden} />
       <ZuordnenDialog open={!!zuordnen} ziele={zuordnen ?? []} titel={`Dokumente zuordnen – ${zuordnen?.length ?? 0} Buchung(en) markiert`}
                       onClose={() => setZuordnen(null)} onDone={neuLaden} />

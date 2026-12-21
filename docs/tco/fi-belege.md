@@ -29,3 +29,23 @@ Die Zeile auf dem Geldkonto wandert auf das neue Konto (Kennzahl BA/BK), die Geg
 ***Überweisung bestätigen*** (`POST /fi/ueberweisungen/:id/gezahlt`, Recht `tco.fi:buchen`) setzt das Custom Field **„Status“ auf „gezahlt“** – der Beleg verschwindet aus der Liste, der Eintrag im Arbeitsvorrat gilt als überwiesen; umgekehrt setzt das Abhaken *überwiesen* im Arbeitsvorrat denselben Status in Paperless. Nach der Auswahl: **Voransicht** des Belegs und **QR-Code zur Überweisung** – der Einreicher steht im Paperless-Feld **„Eingereicht durch“** (sonst: Benutzer des Dokumenten-Uploads) und wird dem Mitglied zugeordnet (Portal-Benutzer mit verknüpftem Mitglied oder Name des Mitglieds, nur eindeutige Treffer) – Empfänger und IBAN aus dem Mitgliederstamm; klappt die Zuordnung nicht oder ist ein anderes Konto gemeint, wählt man das **Mitglied in einer Auswahlliste mit Live-Suche** (`GET /fi/ueberweisungen/mitglieder?q=`, Parameter `adrnr`; ebenso im Popup des Arbeitsvorrats), **Wert** aus dem Betragsfeld des Belegs; Wert und **Verwendungszweck sind änderbar**, *QR-Code neu erzeugen* übernimmt die Änderung.
 
 Neben dem Code steht, **was im QR-Code hinterlegt ist** (Empfänger, IBAN, ggf. BIC, Betrag, Verwendungszweck, Art SEPA-Überweisung – sonst nichts). Zahlungsdaten nur mit `tco.bankdaten:display`; Belege, die nicht über den Upload des Portals kamen, haben keinen bekannten Einreicher.
+
+## Kassensturz (Vereinskasse, Konto 1000)
+
+Torsten wollte am 21.12.2026 in den FI-Belegen eine Zählhilfe für den Kassensturz der Kasse (Konto 1000). Statt einer neuen Zählhilfe
+wird die des Theke-Kassensturzes wiederverwendet: `modules/tco/web/kasse/Zaehlliste.tsx` (Hook `useZaehlung(stuecke, kleingeld)`,
+Bauteil `<Zaehlliste>`), genutzt von `verzehr/Theke.tsx` (Scheine/Euro-Münzen + Kleingeld als Betrag) und `fi/FiKassensturz.tsx`
+(`ALLE_STUECKE` 200 € … 1 ct, jede Münze einzeln).
+
+- Knopf **Kassensturz** im Kopf der FI-Belege, nur mit `tco.fi:buchen` (Entscheidung Torsten 21.12.2026: nur wer buchen darf, zählt;
+  kein eigenes Recht). Konten: `fi_manuell_konten`, die Geldkonten (Kennzahl BA/BK) sind; Vorschlag ist das gewählte Konto bzw. 1000.
+- Soll = `kontostand(konto, stichtag)` (Jahresanfang + Buchungen bis einschließlich Stichtag). Differenz = gezählt − Soll; bei
+  Differenz ist ein Grund Pflicht. Stichtag nicht in der Zukunft. Stückelung muss zur Summe passen (`kasseStueckelungSumme`).
+- Protokoll in `tco.fikassensturz` (Migration 242): Stichtag, Soll, gezählt, Differenz, Stückelung (jsonb, Schlüssel = Wert in Euro),
+  Grund, gezählt von, Zeuge, erfasst von/am. `GET /fi/kassensturz?konto=&stichtag=` (Soll, letzte Buchung, Protokolle),
+  `POST /fi/kassensturz` (Recht `tco.fi:buchen`). Gebucht wird beim Speichern nichts.
+- **Differenz buchen** (nach dem Speichern, nur mit eingeschalteter manueller Buchung) öffnet die manuelle Buchung mit Konto, Datum,
+  Text „Kassendifferenz Kassensturz TT.MM.JJJJ“ und Betrag vorbelegt (Prop `vorlage` von `BankimportDialog`); das Gegenkonto wählt
+  der Kassenwart.
+- Code `modules/tco/server/fi/kassensturz.ts`, Test `server/test/tco_fi_kassensturz.test.ts`.
+- Offen/Ideen: Kassenstürze in der Kassenprüfung anzeigen; Protokoll mit der Differenzbuchung verknüpfen.

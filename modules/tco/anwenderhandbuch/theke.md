@@ -110,7 +110,7 @@ Das geht nur, wenn in den Gutschein-Einstellungen **an der Theke einlösbar** ei
 
 ## Kassensturz (Zwischensturz und Abschluss)
 
-Am Ende des Abends oder bei der Übergabe an den nächsten Thekendienst:
+Am Ende des Abends oder bei der Übergabe an den nächsten Thekendienst. Dieselbe Zählhilfe nutzt der Kassenwart für die Vereinskasse (Konto 1000) in den [FI-Belegen](kapitel:tco-fi-belege), dort mit jeder Münze einzeln.
 
 ![Dialog „Kassensturz“: links Bargeld nach Scheinen und Münzen gezählt, rechts Soll und Ist je Zahlart, Grund der Differenz und Abgabe an den Kassenwart (Testdaten)](bilder/theke-kasse.png)
 
