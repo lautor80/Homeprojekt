@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 7 | 2 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 8 | 2 | 0 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 21.12.2026 · KW 52 · 7 Änderungen
+21.12.2026 – 21.12.2026 · KW 52 · 8 Änderungen
 
-Schwerpunkte: TC Oberthal 3 · Vermietung 1 · Portalbasis 3
+Schwerpunkte: TC Oberthal 4 · Vermietung 1 · Portalbasis 3
 
 ### TC Oberthal
 
@@ -29,6 +29,7 @@ Schwerpunkte: TC Oberthal 3 · Vermietung 1 · Portalbasis 3
 
 - 21.12.2026 [#902](https://github.com/lautor80/Homeprojekt/pull/902) Hallen-Abos: Abrechnung am Abo wählen, stille Reservierung, Stunden-Dialog mit Kommentaren und Verlauf
 - 21.12.2026 [#906](https://github.com/lautor80/Homeprojekt/pull/906) Saisonplan: Freigabe zurücknehmen – auf Reservierung umstellen oder löschen
+- 21.12.2026 [#909](https://github.com/lautor80/Homeprojekt/pull/909) Saisonplan/Abo-Bewerbung: Darkmode-Farben und Handy-Ansicht
 
 **Fehlerbehebung**
 
