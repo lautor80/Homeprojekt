@@ -447,6 +447,28 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.vorstand.sitzung',
+    text: 'Vorstandssitzung: Erinnerung zwei Tage vorher',
+    beschreibung: 'Zwei Tage vor jeder geplanten Vorstandssitzung (nicht Generalversammlung, nicht bei abgesagtem Termin) bekommt jedes Vorstandsmitglied '
+      + 'Push und E-Mail: Bitte, die Protokolle früherer Sitzungen im Entwurf zu unterschreiben (nur, wo die eigene Signatur zur aktuellen Fassung fehlt), '
+      + 'und seine Themen für die Sitzung im Themenparkplatz einzutragen – mit Links zur Sitzung, zum Signieren und zum neuen Thema sowie der bisherigen '
+      + 'Tagesordnung. Je Person und Termin einmal; ein ausgefallener Lauf wird bis zum Vortag nachgeholt. Text: Einstellungen → E-Mail-Texte.',
+    bereich: 'Vorstand → Vorstandssitzungen',
+    standardPlan: { art: 'taeglich', uhrzeit: '08:00', wochentage: [] },
+    recht: 'tco.vorstand:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Vorstandssitzungen'));
+      if (aus) return aus;
+      const [{ sitzungErinnerungLauf }, { heute }] = await Promise.all([import('./vorstand/sitzung-erinnerung.js'), import('./format.js')]);
+      const log = protokoll(ctx);
+      const r = await sitzungErinnerungLauf(ctx.von.name, log, heute());
+      log.ende();
+      for (const h of r.hinweise) ctx.log(h, 'warnung');
+      if (!r.sitzungen) return nichts(ctx, 'Keine Vorstandssitzung in den nächsten zwei Tagen, die noch nicht erinnert ist.');
+      return `${n(r.sitzungen, 'Sitzung', 'Sitzungen')}: ${n(r.personen, 'Vorstandsmitglied', 'Vorstandsmitglieder')} erinnert (${n(r.mails, 'E-Mail', 'E-Mails')}, ${n(r.pushs, 'Push', 'Pushs')}).`;
+    },
+  },
+  {
     id: 'tco.umfragen.lauf',
     text: 'Umfragen: Einladung, Erinnerung, Ende',
     beschreibung: 'Holt Einladungen zu Umfragen nach, die beim Start nicht hinausgingen (z. B. Neustart, Störung des Mailversands – höchstens dreimal je Person), '

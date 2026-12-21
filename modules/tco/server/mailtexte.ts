@@ -351,6 +351,23 @@ export const MAILTEXTE: MailtextDef[] = [
     }),
   },
   {
+    schluessel: 'vorstand.sitzung.erinnerung', bereich: 'Vorstand', name: 'Vorstandssitzung: Erinnerung zwei Tage vorher',
+    wann: 'Job „Vorstandssitzung: Erinnerung zwei Tage vorher“ – an jedes Vorstandsmitglied, je Sitzungstermin einmal',
+    platzhalter: {
+      Vorname: 'Vorname des Vorstandsmitglieds', Nummer: 'Nummer der Sitzung (z. B. VS 2027/01)', Titel: 'Titel der Sitzung',
+      Termin: 'Wochentag, Datum und Uhrzeit', Ort: 'Ort und ggf. Online-Link', Link: 'Absprung zur Sitzung im Portal',
+      ThemaLink: 'Absprung „Neues Thema“ im Themenparkplatz', Tagesordnung: 'bisher geplante Punkte (je Zeile einer)',
+      Protokolle: 'Bitte um Signatur mit Link je Protokoll – leer, wenn die Person nichts mehr signieren muss',
+    },
+    pflicht: ['Link'],
+    standard: (v) => ({
+      betreff: `${v.name}: Vorstandssitzung {Nummer} am {Termin}`,
+      text: 'Hallo {Vorname},\n\nbald ist die nächste Vorstandssitzung {Nummer} „{Titel}“:\n{Termin}\nOrt: {Ort}\n{Link}\n\n{Protokolle}\n\n'
+        + 'Hast du Themen für die Sitzung? Trag sie bitte bis dahin im Themenparkplatz ein:\n{ThemaLink}\n\nBisher auf der Tagesordnung:\n{Tagesordnung}\n\n'
+        + `Viele Grüße\n${v.name}`,
+    }),
+  },
+  {
     schluessel: 'vorstand.umlauf.ergebnis', bereich: 'Vorstand', name: 'Umlaufbeschluss: Ergebnis',
     wann: 'sobald ein Umlaufbeschluss entschieden ist (alle haben abgestimmt, „In Sitzung besprechen“ oder Fristende) – an alle Vorstandsmitglieder des Umlaufs',
     platzhalter: UMLAUF_PLATZHALTER,

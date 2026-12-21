@@ -22,6 +22,7 @@ export const PUSH = {
   einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', fahrt: 'tco:KAL_FAHRT', nachgerueckt: 'tco:KAL_NACHGERUECKT', erinnerung: 'tco:KAL_ERINNERUNG', ersatz: 'tco:KAL_ERSATZ', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
   spielpartner: 'tco:SPIELPARTNER', aufsperren: 'tco:HALLE_AUFSPERREN',
   umlauf: 'tco:VS_UMLAUF',
+  sitzung: 'tco:VS_SITZUNG',
   umfrage: 'tco:UMFRAGE',
   rundschreiben: 'tco:RUNDSCHREIBEN',
   ideeNeu: 'tco:IDEE_NEU', ideeMein: 'tco:IDEE_MEIN',
@@ -61,6 +62,8 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   // Umlaufbeschluss (vorstand/umlauf-versand.ts): an die abstimmenden Vorstandsmitglieder selbst (ohne Familie)
   { id: PUSH.ideeNeu, gruppe: 'Vorstand', text: 'Ideenbox: neue Idee eines Mitglieds', recht: 'tco.vorstand:display' },
   { id: PUSH.umlauf, gruppe: 'Vorstand', text: 'Umlaufbeschluss: neue Abstimmung, Erinnerung am letzten Tag, Ergebnis', recht: 'tco.vorstand:display' },
+  // Erinnerung vor der Vorstandssitzung (vorstand/sitzung-erinnerung.ts): an jedes Vorstandsmitglied selbst
+  { id: PUSH.sitzung, gruppe: 'Vorstand', text: 'Vorstandssitzung in zwei Tagen: Protokoll unterschreiben, Themen eintragen', recht: 'tco.vorstand:display' },
   { id: PUSH.verleihVerwalter, gruppe: 'Instandhaltung', text: 'Verleih: ausgeliehener Gegenstand nicht zurückgegeben', recht: 'tco.inventar:edit' },
   { id: PUSH.antrag, gruppe: 'Mitglieder', text: 'Neuer Mitgliedsantrag oder Vertragswechsel', recht: 'tco.antraege:display' },
   { id: PUSH.kuendigung, gruppe: 'Mitglieder', text: 'Kündigung eingereicht', recht: 'tco.mitglieder:edit' },
