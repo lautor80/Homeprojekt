@@ -14,6 +14,26 @@ export function mbText(n: number | null | undefined): string {
   return `${zahl(n / 1024 / 1024 / 1024, 2)} GB`;
 }
 
+export interface VerbindungsLauf { art: string; ok: boolean | null; beendet_am: string | null; gestartet_am: string; meldung: string | null }
+export interface Verbindung { state: 'Positive' | 'Negative' | 'None'; wert: string; text: string }
+
+/**
+ * Ist die Sicherung mit der Nextcloud verbunden? Beleg ist der jüngste Verbindungstest oder die jüngste gelungene Sicherung
+ * bzw. Prüfung (beide brauchen die Verbindung). Gescheitert ist sie, wenn der jüngste Test scheiterte oder die Stände
+ * gerade nicht lesbar sind. Nach geändertem Ordner/Passwort (angelegt = false) gilt sie als noch nicht geprüft.
+ */
+export function verbindungsStatus(o: { eingerichtet: boolean; angelegt: boolean; staendeFehler: string | null; laeufe: VerbindungsLauf[] }): Verbindung {
+  if (!o.eingerichtet) return { state: 'None', wert: 'Nicht eingerichtet', text: 'Zugang zur Nextcloud fehlt (Schnittstellen)' };
+  if (o.staendeFehler) return { state: 'Negative', wert: 'Keine Verbindung', text: o.staendeFehler };
+  const beleg = o.laeufe.find((l) => l.ok !== null && (l.art === 'VERBINDUNG' || (l.ok && ['SICHERUNG', 'PRUEFUNG', 'TEST'].includes(l.art))));
+  if (beleg && beleg.art === 'VERBINDUNG' && !beleg.ok) {
+    return { state: 'Negative', wert: 'Keine Verbindung', text: `Test am ${zeitText(beleg.beendet_am ?? beleg.gestartet_am)}: ${beleg.meldung ?? 'gescheitert'}` };
+  }
+  if (!o.angelegt || !beleg) return { state: 'None', wert: 'Noch nicht geprüft', text: '„Einrichten“ → „Verbindung testen“' };
+  const wann = zeitText(beleg.beendet_am ?? beleg.gestartet_am);
+  return { state: 'Positive', wert: 'Verbunden', text: beleg.art === 'VERBINDUNG' ? `zuletzt getestet am ${wann}` : `zuletzt bestätigt durch die Sicherung am ${wann}` };
+}
+
 export function zeitText(iso: string): string {
   return new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 }

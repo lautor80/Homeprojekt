@@ -1,7 +1,7 @@
 /** Sicherung mit Delta-Load (Kopia): Anzeige-Logik der Oberfläche (web/src/pages/kopiaLogik.ts) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { behaltenText, deltaAnteil, mbText, notfallblattHtml, passwortVorschlag } from '../../web/src/pages/kopiaLogik.js';
+import { behaltenText, deltaAnteil, mbText, notfallblattHtml, passwortVorschlag, verbindungsStatus } from '../../web/src/pages/kopiaLogik.js';
 
 test('Größen: KB, MB, GB', () => {
   assert.equal(mbText(null), '–');
@@ -29,4 +29,21 @@ test('Notfallblatt: Passwort, Ablageort und Schritte; Sonderzeichen maskiert', (
   assert.ok(h.includes('ab&lt;cd&gt;-1234') && !h.includes('ab<cd>'));
   assert.ok(h.includes('/30) Vorstand/kopia') && h.includes('14 Tagesstände · 8 Wochenstände · 12 Monatsstände') && h.includes('21.12.2026'));
   assert.ok(h.includes('Wenn der Server komplett ausgefallen ist'));
+});
+
+test('Verbindungsstatus: verbunden durch Test oder Sicherung, Fehler vom jüngsten Test, nach Ordnerwechsel ungeprüft', () => {
+  const lauf = (art: string, ok: boolean | null, zeit: string, meldung: string | null = null) => ({ art, ok, beendet_am: zeit, gestartet_am: zeit, meldung });
+  const basis = { eingerichtet: true, angelegt: true, staendeFehler: null };
+  assert.equal(verbindungsStatus({ ...basis, eingerichtet: false, laeufe: [] }).wert, 'Nicht eingerichtet');
+  assert.equal(verbindungsStatus({ ...basis, laeufe: [] }).wert, 'Noch nicht geprüft');
+  let v = verbindungsStatus({ ...basis, laeufe: [lauf('VERBINDUNG', true, '2026-12-21T07:40:00Z')] });
+  assert.deepEqual([v.state, v.wert, v.text], ['Positive', 'Verbunden', 'zuletzt getestet am 21.12.2026, 08:40']);
+  // eine gelungene Sicherung danach bestätigt die Verbindung ebenso; eine gescheiterte (z. B. pg_dump) sagt nichts über sie
+  v = verbindungsStatus({ ...basis, laeufe: [lauf('SICHERUNG', false, '2026-12-22T01:30:00Z'), lauf('SICHERUNG', true, '2026-12-21T01:30:00Z'), lauf('VERBINDUNG', true, '2026-12-20T07:40:00Z')] });
+  assert.deepEqual([v.state, v.text], ['Positive', 'zuletzt bestätigt durch die Sicherung am 21.12.2026, 02:30']);
+  v = verbindungsStatus({ ...basis, laeufe: [lauf('VERBINDUNG', false, '2026-12-21T07:40:00Z', 'Anmeldung abgelehnt'), lauf('SICHERUNG', true, '2026-12-21T01:30:00Z')] });
+  assert.deepEqual([v.state, v.wert], ['Negative', 'Keine Verbindung']);
+  assert.match(v.text, /Anmeldung abgelehnt/);
+  assert.equal(verbindungsStatus({ ...basis, staendeFehler: 'Zeitüberschreitung', laeufe: [lauf('VERBINDUNG', true, '2026-12-21T07:40:00Z')] }).state, 'Negative');
+  assert.equal(verbindungsStatus({ ...basis, angelegt: false, laeufe: [lauf('VERBINDUNG', true, '2026-12-21T07:40:00Z')] }).wert, 'Noch nicht geprüft');
 });

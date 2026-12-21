@@ -51,6 +51,13 @@ Gemessen auf einer Testdatenbank (527 MB Abzug): erster Lauf 174 MB, Folgetage 0
 (mindestens 12 Zeichen, **Vorschlagen**), Haken „Passwort ist außerhalb des Portals hinterlegt“, **Notfallblatt drucken**,
 **Verbindung testen**, Schalter „Tägliche Sicherung“ an, **Speichern**. Danach einmal **Jetzt sichern**.
 
+- Der Dialog zeigt oben, was gerade läuft (statt nur gesperrter Knöpfe), behält das letzte Ergebnis sichtbar und warnt vor
+  ungespeicherten Änderungen samt dem, was zum Speichern fehlt. Nach dem Speichern lädt die Seite dahinter neu.
+- **Verbindungsstatus** (`verbindungsStatus` in `web/src/pages/kopiaLogik.ts`): „Verbunden“, wenn der jüngste Verbindungstest
+  oder eine gelungene Sicherung/Prüfung die Verbindung belegt; „Keine Verbindung“, wenn der jüngste Test scheiterte oder die
+  Stände gerade nicht lesbar sind; „Noch nicht geprüft“ nach geändertem Ordner/Passwort. Jeder Verbindungstest steht dazu als
+  Lauf der Art `VERBINDUNG` in `core.kopia_laeufe` (Migration `036_kopia_verbindung.sql`).
+
 - Ohne das Sicherungs-Passwort ist keine Sicherung lesbar. Es gehört in den Passwort-Tresor und auf das Notfallblatt.
 - Das Passwort steht in `core.kopia_sicherung.passwort` **im Klartext** (wie die Zugangsdaten der Anbindungen), weil der
   nächtliche Job es braucht. In Änderungsbelegen ist es maskiert, in Portal-Sicherungen des alten Formats leer.
