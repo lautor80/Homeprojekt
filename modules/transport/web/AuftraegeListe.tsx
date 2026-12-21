@@ -436,12 +436,26 @@ export function AuftraegeListe() {
   } : {};
 
   // ---------------------------------------------------------------- Aktionen
-  async function rechnungen(sammel: boolean) {
+  /**
+   * Sammelrechnung mit verschiedenen Rechnungsempfängern (Konzept Rechnungen, Abschnitt 6): keine Sperre, sondern eine Warnung
+   * beim Erstellen – wer auf der Rechnung steht und welche Aufträge damit an ihn berechnet werden; erstellt wird nach Bestätigung.
+   */
+  const [empfaengerWarnung, setEmpfaengerWarnung] = useState<string | null>(null);
+  async function sammelrechnung() {
+    try {
+      await ordnerBereit(true); // Zugriff auf den Ablageordner noch mit dem Klick erfragen – vor der Prüfung
+      const p = await api.post<{ verschieden: boolean; text: string }>(`${T}/rechnungen/sammel-pruefen`, { auftraege: sel.map((s) => s.auftragsnr) });
+      if (p.verschieden) { setEmpfaengerWarnung(p.text); return; }
+    } catch (e) { setError((e as Error).message); return; }
+    await rechnungen(true);
+  }
+
+  async function rechnungen(sammel: boolean, empfaengerBestaetigt = false) {
     try {
       await ordnerBereit(true); // Ablageordner: Zugriff jetzt (beim Klick) erfragen
       // zur Korrektur geöffnete Rechnungen kommen mit ihrer bisherigen Nummer zurück (Server: zuerst, dann neue Nummern)
       const nrs = sel.filter((s) => s.status === 'Offen' && !s.fakturaReserviert).map((s) => s.auftragsnr).sort(); // Server vergibt die Nummern in dieser Reihenfolge
-      const r = await api.post<{ fakturen: string[]; ignoriert: number; korrigiert: { faktura: string; auftraege: string[] }[] }>(`${T}/rechnungen`, { auftraege: sel.map((s) => s.auftragsnr), sammel });
+      const r = await api.post<{ fakturen: string[]; ignoriert: number; korrigiert: { faktura: string; auftraege: string[] }[] }>(`${T}/rechnungen`, { auftraege: sel.map((s) => s.auftragsnr), sammel, empfaengerBestaetigt });
       setAuswahl(new Set());
       await lade();
       await ladeInit();
@@ -880,7 +894,7 @@ export function AuftraegeListe() {
         )}
         {can('transport.rechnungen:create') && <>
           <Button icon="lead" disabled={offen < 1} onClick={() => rechnungen(false)}>Einzelrechnungen</Button>
-          <Button icon="collections-insight" disabled={offen < 2} onClick={() => rechnungen(true)}>Sammelrechnung</Button>
+          <Button icon="collections-insight" disabled={offen < 2} onClick={() => { void sammelrechnung(); }}>Sammelrechnung</Button>
           <Button icon="edit" design="Transparent" disabled={fakturiert < 1} onClick={korrekturPruefen}
                   tooltip="Rechnung wieder öffnen, Aufträge bearbeiten und mit derselben Rechnungsnummer neu erzeugen">Rechnung korrigieren</Button>
         </>}
@@ -1046,6 +1060,9 @@ export function AuftraegeListe() {
       </Dialog>
       <ConfirmDialog open={!!korrektur} title="Rechnung korrigieren" text={korrektur?.text ?? ''} confirmText="Zur Korrektur öffnen" askReason
                      onConfirm={korrekturAusfuehren} onCancel={() => setKorrektur(null)} />
+      <ConfirmDialog open={!!empfaengerWarnung} title="Sammelrechnung: verschiedene Rechnungsempfänger" text={empfaengerWarnung ?? ''}
+                     confirmText="Trotzdem erstellen" onCancel={() => setEmpfaengerWarnung(null)}
+                     onConfirm={() => { setEmpfaengerWarnung(null); void rechnungen(true, true); }} />
       <ConfirmDialog open={!!entfernen} title="Rechnung entfernen" text={entfernen?.text ?? ''} confirmText="Entfernen" askReason danger
                      onConfirm={entfernenAusfuehren} onCancel={() => setEntfernen(null)} />
     </AppPage>
