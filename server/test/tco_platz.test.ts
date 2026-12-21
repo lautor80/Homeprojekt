@@ -1644,6 +1644,9 @@ test('Abo-Saison mit Folgesaison (20.12.2026): jederzeit bewerben, Reihenfolge M
 
   const annaId = await userId('anna');
   const wt = (d: string) => ((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  // Die Warteliste unten steht fest auf Montag 18 Uhr. Frühere Tests legen Serien am heutigen Wochentag um 18 Uhr in die Halle –
+  // montags galt die Stunde damit als „bisher vergeben“ und der Test scheiterte nur an diesem Wochentag (21.12.2026).
+  await sql`delete from tco.bookings where platz = 'Halle' and extract(isodow from datum) = 1 and time_start < '19:00' and time_ende > '18:00'`;
   // laufende Saison (Nachrücken vorbei): Anna hat donnerstags 18–20 Uhr ein Abo
   const L = { name: 'Test 2026/27', von: tag(-60), bis: tag(120), bestaetigen_bis: tag(-90), nachruecken_ab: tag(-80), annahme_tage: 7 };
   let r = await admin('POST', `${P}/admin/abosaison`, { ...L, vorjahr_von: null, vorjahr_bis: null });
