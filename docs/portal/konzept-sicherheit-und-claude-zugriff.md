@@ -39,8 +39,8 @@ Der bisherige Schlüssel-Zugang bleibt bis zur Umstellung bestehen und wird dana
   Paperless. Kein Haus ermittelbar → **gesperrt**. Abgelehnte Zugriffe ins Protokoll.
 - **Haus-Tag in Paperless** zusätzlich („doppelt hält besser“): je Haus ein Tag (z. B. `Haus <Kurzname>`), wird bei jeder Ablage
   aus dem Portal gesetzt.
-- **Tags anlegen und nachziehen:** einmaliger Lauf *Vermietung → Haus und Mieter → Haus-Tags in Paperless abgleichen*: legt fehlende
-  Tags an und setzt sie an allen Dokumenten, die das Portal einem Haus zuordnen kann; Liste der Dokumente ohne Zuordnung zur Nacharbeit.
+- **Tags anlegen und nachziehen** (Stand 21.12.2026: die Haus-Tags gibt es in Paperless noch nicht): einmaliger Lauf *Vermietung → Haus und Mieter → Haus-Tags in Paperless abgleichen*: legt fehlende
+  Tags an und setzt sie an allen Dokumenten, die das Portal einem Haus zuordnen kann; Liste der Dokumente ohne Zuordnung zur Nacharbeit. Der Lauf ist wiederholbar (setzt nur fehlende Tags) und zeigt vorher, wie viele Dokumente je Haus betroffen sind.
 
 ## 5. Sichere Cookies und Proxy hinter Pangolin – mit Ausnahme fürs Heimnetz
 
