@@ -161,3 +161,54 @@ test('Bilder (14.12.2026): eigene Zeile ![Unterschrift](bilder/x.png), Datei mus
   assert.ok(mit.length > ohne.length, 'Bild eingebettet');
   assert.match(kapitelText(k[0]), /Kalender/);
 });
+
+// ---- Euroflex (21.12.2026): eigenes Handbuch nach denselben Regeln ------------------------------------------------
+
+const TRANSPORT = path.join(WURZEL, 'modules', 'transport', 'anwenderhandbuch');
+/** Apps im Menü von Euroflex (modules/transport/web/index.ts) und Administration der Portalbasis */
+function menueTransport(): string[] {
+  const aus = (datei: string, muster: RegExp) => [...fs.readFileSync(path.join(WURZEL, datei), 'utf8').matchAll(muster)].map((m) => m[1]);
+  return [...new Set([
+    ...aus('modules/transport/web/index.ts', /\{ text: '[^']+', icon: '[^']+', path: '(\/transport\/[^']+)'/g),
+    ...aus('web/src/shell/core.tsx', /\{ text: '[^']+', icon: '[^']+', path: '(\/admin\/[^']+)'/g),
+  ])];
+}
+
+test('Kapitel von Euroflex: lesbar, mit Bildern, jede App hat genau ein Kapitel, Verweise haben ein Ziel', () => {
+  const h = ordnerLesen('transport', TRANSPORT);
+  assert.equal(h.titel, 'Anwenderhandbuch Euroflex');
+  const menue = menueTransport();
+  const ids = new Set(h.kapitel.map((k) => k.id));
+  const app = new Map<string, string>();
+  for (const k of h.kapitel) {
+    assert.ok(k.bloecke.length >= 3, `${k.id}: zu wenig Inhalt`);
+    assert.ok(k.abschnitte.length >= 1, `${k.id}: ohne Zwischenüberschrift (##)`);
+    // Projektregel: mindestens ein Bild je Kapitel
+    assert.ok(k.bloecke.some((b) => b.art === 'bild'), `${k.id}: ohne Bild`);
+    // kein Kapitel für alle: wer Euroflex nicht nutzt, sieht keines
+    assert.ok(k.apps.length + k.sichtbar.length > 0, `${k.id}: ohne „apps“ oder „sichtbar“ sähen es alle Benutzer`);
+    for (const a of [...k.apps, ...k.sichtbar]) assert.ok(menue.includes(a), `${k.id}: App ${a} steht nicht im Menü`);
+    for (const a of k.apps) {
+      assert.equal(app.get(a), undefined, `${k.id}: App ${a} hat schon das Kapitel ${app.get(a)}`);
+      app.set(a, k.id);
+    }
+    for (const v of verweise(k)) assert.ok(ids.has(v), `${k.id}: Verweis auf unbekanntes Kapitel ${v}`);
+  }
+  // jede App von Euroflex hat ein Kapitel (Sperrklinke wie beim Verein: von Anfang an 0)
+  const ohne = menue.filter((p) => p.startsWith('/transport/') && !app.has(p));
+  assert.deepEqual(ohne, [], `Apps von Euroflex ohne Kapitel in modules/transport/anwenderhandbuch:\n${ohne.join('\n')}`);
+  assert.deepEqual(h.kapitel.map((k) => k.teil), [...h.kapitel.map((k) => k.teil)].sort((a, b) => a - b));
+});
+
+test('Euroflex und Verein zusammen: Teile bleiben je Modul getrennt, das PDF druckt beide', async () => {
+  const h = zusammen([ordnerLesen('tco', TCO), ordnerLesen('transport', TRANSPORT)]);
+  const ef = h.kapitel.filter((k) => k.modul === 'transport');
+  const nurEf = sichtbaresHandbuch({ titel: h.titel, teile: h.teile, kapitel: h.kapitel.map(kopfVonKapitel) }, ['/transport/auftraege']);
+  assert.ok(nurEf.kapitel.every((k) => k.modul === 'transport' || !k.apps.length && !k.sichtbar?.length), 'ein Euroflex-Benutzer sieht nur Euroflex und allgemeine Kapitel');
+  assert.ok(nurEf.kapitel.some((k) => k.id === 'transport-auftraege'));
+  assert.equal(kapitelZurSeite(nurEf.kapitel, ['/transport/auftraege'], '/transport/auftraege/2026_0001')?.id, 'transport-auftraege');
+  const pdf = await handbuchDrucken(h, ef, { name: 'Euroflex Test GmbH' }, '2026-12-21');
+  assert.equal(pdf.subarray(0, 5).toString('latin1'), '%PDF-');
+});
+
+const kopfVonKapitel = ({ bloecke: _b, ...k }: Kapitel): KapitelKopf => k;
