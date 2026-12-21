@@ -19,6 +19,7 @@
     "test": "node --test --test-concurrency=1 --import tsx server/test/*.test.ts",
     "doku:landschaft": "node scripts/landschaft.mjs",
     "doku:pruefen": "node scripts/landschaft.mjs --pruefen",
+    "doku:systemlandschaft": "node scripts/systemlandschaft.mjs --bild",
     "doku:versionen": "node scripts/versionen.mjs"
   },
   "dependencies": {
