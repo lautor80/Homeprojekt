@@ -61,6 +61,10 @@ const logo = '<span class="tco">TCO</span>';
 box(15, 235, 190, 120, 'plain', `<svg width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="24" fill="none" stroke="#111" stroke-width="4"/><circle cx="27" cy="21" r="8" fill="none" stroke="#111" stroke-width="4"/><path d="M11 43c4-9 28-9 32 0" fill="none" stroke="#111" stroke-width="4"/></svg><div class="s"><b>Mitglied · Vorstand</b><br>Trainer · Kassenwart · Gast</div>`);
 box(15, 380, 190, 148, 'client', `<svg width="56" height="40" viewBox="0 0 56 40"><rect x="3" y="3" width="36" height="24" rx="3" fill="none" stroke="#111" stroke-width="4"/><path d="M14 36h16M22 27v9" stroke="#111" stroke-width="4"/><rect x="38" y="12" width="15" height="25" rx="3" fill="#fff" stroke="#111" stroke-width="4"/></svg><div class="s">Handy · Tablet · PC</div><div class="big">Browser / Portal-App</div><div class="s"><i>öffentliche Seiten ohne Anmeldung: Beitritt, Turnier, Umfrage, Notfall</i></div>`);
 
+// ---------- Pangolin (vorgelagert, Internet) und Netzgrenze links ----------
+box(15, 558, 190, 234, 'pango', `<h4>Pangolin <small>Hetzner</small></h4><div class="it" style="padding:0 8px">Reverse Proxy vor dem Heimnetz:<br>HTTPS-Zertifikate, Zugriffsschutz, leitet um</div><div class="adr" style="margin:6px 4px">portal.tc-oberthal.de<br>→ Portal-Server<br>ngx.tc-oberthal.de<br>→ Paperless</div><div class="it" style="padding:0 8px">WireGuard-Tunnel ins Heimnetz</div>`);
+B.push(`<div class="net" style="left:218px;top:100px;height:1060px"></div><div class="s" style="position:absolute;left:150px;top:80px;width:140px;text-align:center"><b>Internet | Heimnetz</b></div>`);
+
 // ---------- Portal-Server ----------
 box(235, 112, 805, 888, 'plat', `<h2>${logo} Portal-Server <small>Docker-Stack in Portainer · https://portal.tc-oberthal.de</small></h2>`);
 box(252, 152, 450, 102, 'band', `<h3>${logo} Allgemein</h3>`);
@@ -131,8 +135,9 @@ box(1070, 1005, 340, 140, 'plain', `<svg width="64" height="50" viewBox="0 0 70 
 
 // ---------- Pfeile ----------
 linie([[100, 357], [100, 378]], 'g');
-linie([[205, 445], [233, 445]], 'g');
-linie([[110, 528], [110, 842], [250, 842]], 'gr'); pille(122, 760, 'Anmelden', 'gr');
+linie([[110, 528], [110, 556]], 'g'); pille(118, 532, 'HTTPS', 'g');
+linie([[205, 650], [233, 650]], 'g');
+linie([[110, 792], [110, 842], [250, 842]], 'gr'); pille(122, 808, 'Anmelden', 'gr');
 linie([[357, 794], [357, 782]], 'gr');
 pille(372, 785, 'prüft Rechte', 'gr');
 // Fachbereiche nutzen Bausteine
@@ -161,7 +166,7 @@ linie([[1396, 238], [1416, 238], [1416, 1000]], 'gr', { ohneEnde: 1 });
 linie([[702, 870], [722, 870], [722, 892], [1460, 892], [1460, 597], [1494, 597]], 't', { dash: 1 }); pille(1150, 881, 'WebDAV · Sicherung', 't');
 // Mailserver → Postfach
 linie([[1794, 480], [1830, 480], [1830, 1172], [1240, 1172], [1240, 1152]], 'm', { dash: 1 }); pille(1600, 1161, 'E-Mail', 'm');
-linie([[1416, 1000], [1416, 1040], [1290, 1040]], 'gr'); pille(1300, 1012, 'Freigabelink', 'gr');
+linie([[1416, 1000], [1416, 1040], [1290, 1040]], 'gr'); pille(1236, 992, 'Freigabelink über Pangolin', 'gr');
 
 // ---------- Ausgabe ----------
 const marker = Object.entries(FARBE).map(([k, c]) => `<marker id="e${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker><marker id="s${k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="${c}"/></marker>`).join('');
@@ -191,6 +196,7 @@ h1{margin:0;text-align:center;font-size:46px;line-height:1;padding-top:8px}h1 sp
 .baustein{justify-content:flex-start;text-align:left;padding-left:10px}.baustein div{position:relative;padding-left:30px}.baustein .nr{position:absolute;left:0;top:50%;transform:translateY(-50%);width:22px;height:22px;line-height:22px;font-size:12px}
 .nrs{display:block;margin-top:3px}
 .nr{display:inline-block;width:17px;height:17px;line-height:17px;border-radius:50%;background:#1f5fa8;color:#fff;font-size:10.5px;font-weight:bold;text-align:center;margin:0 1.5px;font-style:normal}
+.pango{border:2px solid #d4731b;background:#fff4ea}.pango small{font-weight:normal;color:#555}
 .gw{border:2px solid #1f5fa8;background:#e8f0fb}
 .idp{border:2px solid #3f8f3f;background:#eef7ee;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12.5px;line-height:1.25;padding:0 8px}.idp b{display:block}.idp i{display:block;font-size:11px}
 .run{background:#f6f7f9}
