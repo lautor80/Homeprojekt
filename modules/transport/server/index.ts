@@ -1300,6 +1300,14 @@ const mod: ServerModule = {
     { type: 'MAILWORKFLOW', text: 'Einstellungen Mail-Workflows', permission: P.stammdaten },
     { type: 'LESEPROFIL', text: 'Leseprofil (Auftrag aus Beleg)', permission: P.stammdaten },
   ],
+  // Anwenderhandbuch (21.12.2026): Kapitel als Textdateien (modules/transport/anwenderhandbuch), Ausdruck mit dem Firmennamen
+  anwenderhandbuch: {
+    verzeichnis: path.join(APP_ROOT, 'modules', 'transport', 'anwenderhandbuch'),
+    marke: async () => {
+      const [f] = await sql<{ name: string | null }[]>`select name from transport.firma where id = 1`;
+      return { name: f?.name?.trim() || 'Euroflex' };
+    },
+  },
   routes,
 };
 

@@ -115,11 +115,34 @@ und ihre Wirkung; sichtbar nur mit Administrations-Apps).
 **Stand 14.12.2026:** 55 Kapitel, jede App des Menüs (Verein und Administration) hat eines; verwandte Apps teilen sich ein
 Kapitel (z. B. Platz buchen und Abo-Bewerbung); die Serienbuchung ist seit 15.12.2026 Teil des Kapitels Platzverwaltung. Das ganze Handbuch als PDF hat rund 80 Seiten.
 
+## Euroflex
+
+Seit 21.12.2026 hat auch Euroflex (Modul `transport`) ein eigenes Handbuch nach denselben Regeln: `modules/transport/anwenderhandbuch/`,
+Titel „Anwenderhandbuch Euroflex“, 9 Kapitel in 5 Teilen (Erste Schritte, Aufträge abwickeln, Posteingang, Stammdaten, Einrichtung),
+jede Euroflex-App hat genau ein Kapitel, jede Funktion steht unter „Funktionen im Einzelnen“ (So geht es / Wer darf / Danach).
+Der Ausdruck trägt den Firmennamen aus Firma und Bank (`transport.firma`, sonst „Euroflex“) in Standardblau; die Marke des
+Deckblatts kommt vom Modul des ersten gedruckten Kapitels (`marke(modul)` in `server/src/routes/handbuch.ts`), ein Euroflex-Benutzer
+bekommt also nie das Vereinslayout.
+
+**Bilder** (68, alle mit erfundenen Firmen, Adressen und Beträgen, weil das Repository öffentlich ist): aufgenommen in einer
+lokalen Testinstanz (`PORTAL_MODULES=transport`, Fenster 1760 px breit). Dazu gehören:
+
+- Firmen und Aufträge über die API angelegt (Muster GmbH, Holzbau Lindner, Baumarkt Nord …), Wertelisten per SQL.
+- Posteingang: E-Mails mit selbst erzeugten PDFs über `POST /api/m/transport/eingang/mail` geliefert (wie n8n); für „Auftrag
+  daraus anlegen“ braucht der Anhang den Text eines Bestellungs-Layouts (Muster in `server/test/transport_belegerkennung.test.ts`).
+- Paperless: ein kleiner Ersatzserver, der `/api/documents/`, `/api/custom_fields/` (Feld „Auftrag“) und `/api/correspondents/`
+  mit erfundenen Dokumenten beantwortet, eingetragen als Anbindung „Paperless-ngx Euroflex“.
+- Ablageordner: im Browser ein Ordner im Origin Private File System (`navigator.storage.getDirectory()`) mit erfundenen Dateien,
+  als Ordner des Benutzers in der IndexedDB `portal-euroflex` gemerkt – so zeigen Auftrag und Druckvorschau „Gespeichert im
+  Ablageordner“.
+- Bilder als PNG mit 256 Farben, höchstens 1600 px breit.
+
 ## Prüfung
 
 `server/test/handbuch_regeln.test.ts` (ohne Datenbank) prüft das Format und jedes ausgelieferte Kapitel: lesbar, mit Inhalt und
 Zwischenüberschrift, jede App steht im Menü (`modules/tco/web/index.ts`, Verwaltung aus `web/src/shell/core.tsx`), höchstens ein Kapitel je App,
-Verweise haben ein Ziel. Eine **Sperrklinke** zählt die Apps im Menü ohne Kapitel (`OHNE_KAPITEL_HOECHSTENS`, Start 68, seit
+Verweise haben ein Ziel. Für Euroflex prüft derselbe Test die Kapitel gegen das Menü `modules/transport/web/index.ts`
+(jede `/transport/`-App genau ein Kapitel, jedes Kapitel mit Bild) und dass Verein und Euroflex zusammen getrennte Teile behalten. Eine **Sperrklinke** zählt die Apps im Menü ohne Kapitel (`OHNE_KAPITEL_HOECHSTENS`, Start 68, seit
 14.12.2026 **0**): Eine neue App ohne Kapitel lässt den Test scheitern – dann das Kapitel schreiben, nicht die Zahl erhöhen. Dazu `server/test/handbuch.test.ts` (API, PDF) und
 `e2e/tests/handbuch.spec.ts` (Oberfläche).
 
@@ -143,5 +166,6 @@ sind nicht vertraulich; die API liefert jedem Angemeldeten alle Kapitel.
 - Kapitel fachlich gegenlesen lassen (Vorstand, Kassenwart, Sportwart), besonders Abläufe, die die Kapitel aus der Doku
   zusammenfassen.
 - Bildschirmfotos in Kapiteln, automatisch aus den Browsertests aufgenommen.
+- Euroflex-Kapitel von der Disposition und Buchhaltung gegenlesen lassen.
 - Eigener Vereinshinweis je Kapitel, im Portal pflegbar.
 - Die bisherigen Anleitungen in `docs/anleitung` (Anmelden für Hallenbucher, Halle buchen) als Kapitel übernehmen.
