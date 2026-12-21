@@ -223,6 +223,10 @@ Mit dem Kassensturz zählst du das Bargeld der Vereinskasse (Konto 1000) und ver
 5. **Gezählt von** ist mit deinem Namen vorbelegt. Unter **Zeuge** trägst du ein, wer beim Zählen dabei war (freiwillig, empfohlen nach dem Vier-Augen-Prinzip).
 6. Klicke auf **Kassensturz speichern**.
 
+**Zu einem bestimmten Tag zählen:** Wähle oben das Konto 1000 und klicke auf **Go**. In jeder Tageszeile steht neben dem **Saldo** der Knopf **Zählen**. Er öffnet den Kassensturz mit diesem Tag als Stichtag. So vergleichst du das gezählte Geld direkt mit dem Saldo des Tages, auch wenn du nicht am Tag einer Buchung zählst. Im Dialog kannst du den **Stichtag** jederzeit auf einen anderen Tag ändern.
+
+![Konto 1000: in jeder Tageszeile neben dem Saldo der Knopf „Zählen“ (Testdaten)](bilder/fi-kassensturz-tageszeile.png)
+
 ![Nach dem Speichern: Hinweis zur Differenz, Knopf „Differenz buchen“ und die früheren Kassenstürze (Testdaten)](bilder/fi-kassensturz-protokoll.png)
 
 Gespeichert wird ein **Protokoll**, gebucht wird dabei nichts. Unter **Frühere Kassenstürze** siehst du alle Protokolle des Kontos mit Stichtag, wer gezählt hat, Zeuge, Grund, gezähltem Betrag und Differenz. Ein Klick auf eine Zeile zeigt Buchbestand, wer es wann erfasst hat und die Stückelung (z. B. „2 × 100 € · 1 × 50 €“).
@@ -334,7 +338,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Die Buchungen sind unveränderlich; Fehler korrigierst du per Storno.
 
 ### Kassensturz
-- **So geht es:** **Kassensturz** → Stichtag prüfen → Anzahl je Schein und Münze eintragen (oder **Nur Summe eingeben**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
+- **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen (oder **Nur Summe eingeben**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*; **Differenz buchen** nur, wenn die manuelle Buchung eingeschaltet ist.
 - **Danach:** Ein Protokoll ist gespeichert und erscheint unter **Frühere Kassenstürze**; gebucht wird erst mit **Differenz buchen** und dem Buchen in der manuellen Buchung.
 

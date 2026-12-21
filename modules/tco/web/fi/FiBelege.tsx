@@ -143,7 +143,7 @@ export function FiBelege() {
   const [ueberweisung, setUeberweisung] = useState(false);
   const [geldkonto, setGeldkonto] = useState(false);
   /** Kassensturz der Vereinskasse (Konto 1000) mit Zählhilfe; Differenz → manuelle Buchung vorbelegt */
-  const [sturz, setSturz] = useState(false);
+  const [sturz, setSturz] = useState<false | { konto: string; stichtag?: string }>(false);
   const [vorlage, setVorlage] = useState<{ konto: string; datum: string; text: string; betrag: number } | null>(null);
   /** #3: Datum liegt in einer abgeschlossenen Periode */
   const gesperrt = (d: string) => !!init?.abgeschlossenBis && d.slice(0, 7) <= init.abgeschlossenBis;
@@ -256,6 +256,11 @@ export function FiBelege() {
     },
     {
       Header: 'Belege', accessor: 'anhaenge', width: 120,
+      // Tageszeile eines Kassenkontos: Kassensturz zu diesem Tag (Stichtag = Tag der Gruppe)
+      Aggregated: ({ row }: Cell) => (buchen && geladen?.konto && kasse.some((k) => k.konto === geladen.konto)
+        ? <Button design="Transparent" icon="money-bills" tooltip={`Kassensturz zum ${dat(row.groupByVal)}: Bargeld zählen und mit dem Saldo dieses Tages vergleichen`}
+                  onClick={(e) => { e.stopPropagation(); setSturz({ konto: geladen.konto, stichtag: row.groupByVal }); }}>Zählen</Button>
+        : null),
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (z.sammel) return <Label>{z.sammel} Buchungen</Label>;
@@ -328,7 +333,7 @@ export function FiBelege() {
         return <MenuButton icon="overflow" design="Transparent" items={[zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE]} />;
       },
     },
-  ].map((c) => (c.id === 'datum' || c.Aggregated ? c : { ...c, Aggregated: () => null })) as AnalyticalTableColumnDefinition[], [salden, liste, buchen, storno, geladen, init?.paperless, init?.abgeschlossenBis, symbole, notizSymbol]); // eslint-disable-line react-hooks/exhaustive-deps
+  ].map((c) => (c.id === 'datum' || c.Aggregated ? c : { ...c, Aggregated: () => null })) as AnalyticalTableColumnDefinition[], [salden, liste, buchen, storno, geladen, init?.paperless, init?.abgeschlossenBis, init?.konten, init?.manuellKonten, symbole, notizSymbol]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const header = (
     <FlexBox direction="Column" style={{ gap: '0.5rem' }}>
@@ -377,7 +382,7 @@ export function FiBelege() {
   const actions = <>
     {buchen && an('tco.fi.bankimport') && <ImportKnopf tooltip="Bankimport: Kontoauszug einlesen und neue Umsätze kontieren" onClick={() => setBank('bank')} />}
     {buchen && an('tco.fi.manuell') && <Button icon="add" onClick={() => setBank('manuell')}>Manuelle Buchung</Button>}
-    {buchen && kasse.length > 0 && <Button icon="money-bills" tooltip="Bargeld der Vereinskasse nach Scheinen und Münzen zählen und mit dem Buchbestand vergleichen" onClick={() => setSturz(true)}>Kassensturz</Button>}
+    {buchen && kasse.length > 0 && <Button icon="money-bills" tooltip="Bargeld der Vereinskasse nach Scheinen und Münzen zählen und mit dem Buchbestand vergleichen" onClick={() => setSturz({ konto: kasseStart })}>Kassensturz</Button>}
     {init?.paperless && <Button icon="qr-code" tooltip="Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“: Vorschau und QR-Code zur Überweisung" onClick={() => setUeberweisung(true)}>Überweisung an Einreicher</Button>}
     {can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
     <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>
@@ -441,7 +446,7 @@ export function FiBelege() {
                           rechnungen={liste?.rechnungen ?? []} vorlage={vorlage} onClose={() => { setBank(false); setVorlage(null); }}
                           onDone={(t, w) => { setOk(t); if (w.length) setError(w.join('\n')); neuLaden(); }} />
       )}
-      {init && <KassensturzDialog open={sturz} konten={kasse} start={kasseStart} buchen={buchen} differenz={buchen && an('tco.fi.manuell')} onClose={() => setSturz(false)}
+      {init && <KassensturzDialog open={!!sturz} konten={kasse} start={sturz ? sturz.konto : kasseStart} stichtag={sturz ? sturz.stichtag : undefined} buchen={buchen} differenz={buchen && an('tco.fi.manuell')} onClose={() => setSturz(false)}
                                   onDifferenz={(k, d) => { setSturz(false); setVorlage({ konto: k, ...d }); setBank('manuell'); }} />}
       <BelegeDialog internenr={belege} edit={buchen} onClose={() => setBelege(null)} onChanged={neuLaden} />
       <ZuordnenDialog open={!!zuordnen} ziele={zuordnen ?? []} titel={`Dokumente zuordnen – ${zuordnen?.length ?? 0} Buchung(en) markiert`}

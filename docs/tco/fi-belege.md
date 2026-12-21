@@ -39,6 +39,7 @@ Bauteil `<Zaehlliste>`), genutzt von `verzehr/Theke.tsx` (Scheine/Euro-Münzen +
 
 - Knopf **Kassensturz** im Kopf der FI-Belege, nur mit `tco.fi:buchen` (Entscheidung Torsten 21.12.2026: nur wer buchen darf, zählt;
   kein eigenes Recht). Konten: `fi_manuell_konten`, die Geldkonten (Kennzahl BA/BK) sind; Vorschlag ist das gewählte Konto bzw. 1000.
+- Knopf **Zählen** in jeder Tageszeile (Spalte *Belege*, `Aggregated`), wenn die Liste ein Kassenkonto zeigt: öffnet den Kassensturz mit dem Tag als Stichtag (Torsten 21.12.2026: aus dem Konto heraus zu einem Stichtag zählen).
 - Soll = `kontostand(konto, stichtag)` (Jahresanfang + Buchungen bis einschließlich Stichtag). Differenz = gezählt − Soll; bei
   Differenz ist ein Grund Pflicht. Stichtag nicht in der Zukunft. Stückelung muss zur Summe passen (`kasseStueckelungSumme`).
 - Protokoll in `tco.fikassensturz` (Migration 242): Stichtag, Soll, gezählt, Differenz, Stückelung (jsonb, Schlüssel = Wert in Euro),

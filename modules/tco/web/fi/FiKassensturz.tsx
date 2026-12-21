@@ -27,8 +27,10 @@ export function kassenKonten(konten: Konto[], manuellKonten: string[]): Konto[] 
   return manuellKonten.map((k) => konten.find((x) => x.konto === k && x.aktiv && (x.kennzahl === 'BA' || x.kennzahl === 'BK'))).filter((x): x is Konto => !!x);
 }
 
-export function KassensturzDialog({ open, konten, start, buchen, differenz, onClose, onDifferenz }: {
-  open: boolean; konten: Konto[]; start: string; buchen: boolean;
+export function KassensturzDialog({ open, konten, start, stichtag: startTag, buchen, differenz, onClose, onDifferenz }: {
+  open: boolean; konten: Konto[]; start: string;
+  /** Stichtag vorbelegen (Knopf „Zählen“ in der Tageszeile); sonst heute */
+  stichtag?: string; buchen: boolean;
   /** manuelle Buchung erlaubt und eingeschaltet → Knopf „Differenz buchen“ */
   differenz: boolean; onClose: () => void;
   /** „Differenz buchen“: manuelle Buchung auf dem Konto mit Betrag (+ = mehr in der Kasse) vorbelegen */
@@ -51,7 +53,7 @@ export function KassensturzDialog({ open, konten, start, buchen, differenz, onCl
   useEffect(() => {
     if (!open) return;
     setKonto(konten.some((k) => k.konto === start) ? start : konten[0]?.konto ?? '');
-    setStichtag(heute()); zl.setStueck({}); setSummeText(''); setBemerkung(''); setZeuge(''); setGespeichert(null); setFehler(null); setOffen(null);
+    setStichtag(startTag && startTag <= heute() ? startTag : heute()); zl.setStueck({}); setSummeText(''); setBemerkung(''); setZeuge(''); setGespeichert(null); setFehler(null); setOffen(null);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open || !konto || !stichtag) return;
