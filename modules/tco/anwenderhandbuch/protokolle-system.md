@@ -77,7 +77,7 @@ Ein Klick auf eine Zahl zeigt, wer die Funktion wie oft und zuletzt wann genutzt
 
 | Bereich | Inhalt |
 | --- | --- |
-| Sicherung in die Nextcloud | Kennzahlen **Letzte Sicherung**, **Zuletzt übertragen (nur Änderungen)**, **Belegt in der Nextcloud**, **Letzte Prüfung**; Liste der Stände mit **Stand**, **Art**, **Gesamt**, **Neu übertragen**, **Dauer**, **Behalten als**; je Stand Herunterladen, **Testen**, **Zurücksichern**; oben **Einrichten**, **Jetzt prüfen**, **Jetzt sichern** |
+| Sicherung in die Nextcloud | Kennzahlen **Verbindung zur Nextcloud** (Verbunden / Keine Verbindung / Noch nicht geprüft, mit Zeitpunkt des letzten Tests oder der letzten Sicherung), **Letzte Sicherung**, **Zuletzt übertragen (nur Änderungen)**, **Belegt in der Nextcloud**, **Letzte Prüfung**; Liste der Stände mit **Stand**, **Art**, **Gesamt**, **Neu übertragen**, **Dauer**, **Behalten als**; je Stand Herunterladen, **Testen**, **Zurücksichern**; oben **Einrichten**, **Jetzt prüfen**, **Jetzt sichern** |
 | Sicherung erstellen | **Bereiche** wählen, **Format**, **Passwort (optional, verschlüsselt die Datei)**, **Notiz (optional)**, **Sicherung erstellen und herunterladen** |
 | Zurücksichern | **Sicherung hochladen**, **Passwort der Sicherung**, **Bereiche zurücksichern**, zur Bestätigung **WIEDERHERSTELLEN** eingeben, **Jetzt zurücksichern**. Werden Benutzer ersetzt, meldest du dich mit den Zugangsdaten aus der Sicherung neu an |
 | Nächtliche Sicherungen | Liste mit **Erstellt**, **Art**, **Format**, **Größe**, **Inhalt**, **Von**; **Herunterladen**, Löschen |
@@ -157,7 +157,9 @@ Jede App hat eigene Rechte (Administration → Rollen, Bereiche „Protokolle“
 ### Sicherung in die Nextcloud einrichten
 - **So geht es:** **Einrichten**, **Zielordner** eintragen (eigener Ordner nur für diese Sicherung), Aufbewahrung prüfen, **Passwort** eintragen oder **Vorschlagen**, **Notfallblatt drucken**, Haken **Passwort ist außerhalb des Portals hinterlegt** setzen, **Verbindung testen**, Schalter **Tägliche Sicherung** einschalten, **Speichern**. Danach einmal **Jetzt sichern**.
 - **Wer darf:** Recht *Sicherungen erstellen*. Das Passwort anzeigen und das Notfallblatt mit Passwort drucken darf nur, wer auch zurücksichern darf.
-- **Danach:** Jede Nacht entsteht ein Stand. Der erste Lauf überträgt alles, danach nur noch die Änderungen. Ohne das Sicherungs-Passwort ist keine Sicherung lesbar, auch nicht für den Betreiber der Nextcloud. Ein anderes Passwort braucht einen neuen Zielordner.
+- **Während es läuft:** Oben im Dialog steht, was gerade passiert (Speichern, Verbindungstest, Notfallblatt); so lange sind die Knöpfe gesperrt. Der Verbindungstest dauert etwa 20 Sekunden. Das Ergebnis bleibt oben stehen, bis du etwas Neues startest, und unter dem Nextcloud-Zugang steht **Verbunden** mit Zeitpunkt bzw. **Keine Verbindung** mit Ursache.
+- **Ungespeichert:** Solange etwas geändert, aber nicht gespeichert ist, zeigt ein gelber Hinweis das an und sagt, was zum Speichern noch fehlt (z. B. das Häkchen zur Aufbewahrung des Passworts). Nach geändertem Ordner oder Passwort geht **Verbindung testen** erst nach dem Speichern.
+- **Danach:** Die Seite zeigt den gespeicherten Stand sofort. Jede Nacht entsteht ein Stand; ist die Uhrzeit des Jobs schon vorbei, kann der erste Lauf direkt nach dem Einschalten starten. Der erste Lauf überträgt alles, danach nur noch die Änderungen. Ohne das Sicherungs-Passwort ist keine Sicherung lesbar, auch nicht für den Betreiber der Nextcloud. Ein anderes Passwort braucht einen neuen Zielordner.
 
 ### Jetzt sichern, Jetzt prüfen
 - **So geht es:** **Jetzt sichern** legt sofort einen Stand an. **Jetzt prüfen** lädt eine Stichprobe der gesicherten Blöcke zurück und spielt den jüngsten Stand probeweise ein.

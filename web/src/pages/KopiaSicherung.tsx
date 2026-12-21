@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, CheckBox, Dialog, Input, Label, Link, MessageStrip, ObjectStatus, Switch, Text, Title } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, Dialog, Input, Label, Link, MessageStrip, ObjectStatus, Switch, Text, Title } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '../api';
 import { ResponsiveTable } from '../components/ResponsiveTable';
@@ -10,7 +10,7 @@ import { useCan } from '../session';
 import { schnittstelleLink } from '../schnittstellen';
 import { toast } from '../toast';
 import { DIALOG_BREITE } from '../geraet';
-import { ART_TEXT, behaltenText, deltaAnteil, mbText, notfallblattHtml, passwortVorschlag, zeitText } from './kopiaLogik';
+import { ART_TEXT, behaltenText, deltaAnteil, mbText, notfallblattHtml, passwortVorschlag, verbindungsStatus, zeitText } from './kopiaLogik';
 
 /**
  * Sicherung mit Delta-Load (Kopia) – oberster Abschnitt unter Administration → System → Sicherung.
@@ -20,7 +20,7 @@ import { ART_TEXT, behaltenText, deltaAnteil, mbText, notfallblattHtml, passwort
  */
 interface Stand { id: string; start: string; ende: string; groesse: number; tags: Record<string, string>; gruende: string[] }
 interface Lauf {
-  id: number; art: 'SICHERUNG' | 'PRUEFUNG' | 'TEST' | 'RUECKSICHERUNG'; ausloeser: string; von: string | null; gestartet_am: string; beendet_am: string | null;
+  id: number; art: 'SICHERUNG' | 'PRUEFUNG' | 'TEST' | 'RUECKSICHERUNG' | 'VERBINDUNG'; ausloeser: string; von: string | null; gestartet_am: string; beendet_am: string | null;
   ok: boolean | null; snapshot_id: string | null; gesamt: number | null; neu: number | null; dauer_s: number | null; meldung: string | null; belegt: number | null;
 }
 interface Einrichtung {
@@ -54,7 +54,7 @@ export function KopiaSicherung({ onError }: { onError: (t: string | null) => voi
       const r = await laden();
       if (r && !r.laufend) {
         const l = r.laeufe[0];
-        if (l && l.id !== letzterLauf.current && l.ok !== null) {
+        if (l && l.id !== letzterLauf.current && l.ok !== null && l.art !== 'VERBINDUNG') {
           letzterLauf.current = l.id;
           if (l.ok) toast(l.meldung ?? 'Fertig.', 8000); else onError(l.meldung ?? 'Der Lauf ist gescheitert.');
         }
@@ -85,6 +85,7 @@ export function KopiaSicherung({ onError }: { onError: (t: string | null) => voi
   const letzte = sicherungen.find((l) => l.ok);
   const letzterFehler = sicherungen[0] && sicherungen[0].ok === false ? sicherungen[0] : null;
   const pruefung = d.laeufe.find((l) => (l.art === 'TEST' || l.art === 'PRUEFUNG') && l.ok !== null);
+  const verbindung = verbindungsStatus({ eingerichtet: d.nextcloud.eingerichtet, angelegt: e.angelegt, staendeFehler: d.staendeFehler, laeufe: d.laeufe });
   const jeStand = new Map(sicherungen.filter((l) => l.snapshot_id).map((l) => [l.snapshot_id!, l]));
 
   async function starten(pfad: string, text: string, body: unknown = {}) {
@@ -144,9 +145,9 @@ export function KopiaSicherung({ onError }: { onError: (t: string | null) => voi
         </MessageStrip>
       )}
       {letzterFehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>Letzter Lauf {zeitText(letzterFehler.gestartet_am)}: {letzterFehler.meldung}</MessageStrip>}
-      {d.staendeFehler && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Die Stände lassen sich gerade nicht lesen: {d.staendeFehler}</MessageStrip>}
 
       <div className="portal-kennzahlen" style={{ marginBottom: '1rem' }}>
+        <Kennzahl titel="Verbindung zur Nextcloud" wert={verbindung.wert} state={verbindung.state === 'None' ? undefined : verbindung.state} text={verbindung.text} />
         <Kennzahl titel="Letzte Sicherung" wert={letzte ? zeitText(letzte.beendet_am ?? letzte.gestartet_am) : '–'} state={letzte && !letzterFehler ? 'Positive' : letzterFehler ? 'Negative' : undefined}
                   text={letzte ? `Dauer ${letzte.dauer_s ?? 0} s${d.job?.eingeplant && d.job.plan.uhrzeit ? ` · täglich ${d.job.plan.uhrzeit}` : ''}` : 'noch kein Stand gesichert'} />
         <Kennzahl titel="Zuletzt übertragen (nur Änderungen)" wert={letzte?.neu != null ? mbText(letzte.neu) : '–'}
@@ -163,7 +164,7 @@ export function KopiaSicherung({ onError }: { onError: (t: string | null) => voi
         {' '}{e.ordner} – dort liegen nur verschlüsselte Pakete. Dokumente in Paperless sind nicht enthalten.
       </Text>
 
-      {einrichten && <EinrichtenDialog d={d} darfPasswort={darfZurueck} onClose={() => setEinrichten(false)} onDone={() => { setEinrichten(false); laden(true); }} />}
+      {einrichten && <EinrichtenDialog d={d} darfPasswort={darfZurueck} onClose={() => setEinrichten(false)} onDone={() => { setEinrichten(false); laden(true); }} onSaved={() => { void laden(); }} />}
       {zurueck && <ZurueckDialog stand={zurueck} onClose={() => setZurueck(null)}
                                  onStart={async () => { const s = zurueck; setZurueck(null); await starten('/api/backup/kopia/ruecksichern', 'Rücksicherung läuft …', { standId: s.id, bestaetigung: BESTAETIGUNG }); setWartet(s.start); }} />}
       {wartet && (
@@ -188,33 +189,48 @@ function Kennzahl({ titel, wert, text, state }: { titel: string; wert: string; t
   );
 }
 
-function EinrichtenDialog({ d, darfPasswort, onClose, onDone }: { d: Daten; darfPasswort: boolean; onClose: () => void; onDone: () => void }) {
+function EinrichtenDialog({ d, darfPasswort, onClose, onDone, onSaved }: { d: Daten; darfPasswort: boolean; onClose: () => void; onDone: () => void; onSaved: () => void }) {
   const [c, setC] = useState({ ...d.einrichtung });
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [zeigen, setZeigen] = useState(false);
   const [hinterlegt, setHinterlegt] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // was gerade läuft (als Text sichtbar, nicht nur gesperrte Knöpfe) und das letzte Ergebnis (bleibt stehen, bis etwas Neues passiert)
+  const [aktion, setAktion] = useState<string | null>(null);
+  const busy = aktion !== null;
+  const [ergebnis, setErgebnis] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gespeichert, setGespeichert] = useState(false);
   const set = (x: Partial<Einrichtung>) => setC({ ...c, ...x });
   const pwFehler = pw && pw.length < 12 ? 'mindestens 12 Zeichen' : pw && pw !== pw2 ? 'Wiederholung stimmt nicht überein' : null;
   const brauchtHaken = !!pw || !d.einrichtung.hinterlegtAm;
+  const e0 = d.einrichtung;
+  const verbindung = verbindungsStatus({ eingerichtet: d.nextcloud.eingerichtet, angelegt: d.einrichtung.angelegt, staendeFehler: d.staendeFehler, laeufe: d.laeufe });
+  const geaendert = !!pw || c.aktiv !== e0.aktiv || c.ordner !== e0.ordner || c.behalten_tage !== e0.behalten_tage || c.behalten_wochen !== e0.behalten_wochen
+    || c.behalten_monate !== e0.behalten_monate || c.pruef_prozent !== e0.pruef_prozent || c.mit_aenderungsbelegen !== e0.mit_aenderungsbelegen;
+  const zielGeaendert = !!pw || c.ordner !== e0.ordner;
+  const speichernGesperrt = pwFehler ? `Passwort: ${pwFehler}` : !c.ordner.trim() ? 'Bitte einen Zielordner eintragen.'
+    : brauchtHaken && c.aktiv && !hinterlegt ? 'Zum Einschalten bitte unten bestätigen, dass das Passwort außerhalb des Portals aufbewahrt ist.' : null;
 
-  async function lauf(fn: () => Promise<void>) {
-    setBusy(true); setError(null);
-    try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  async function lauf(text: string, fn: () => Promise<void>) {
+    setAktion(text); setError(null); setErgebnis(null);
+    try { await fn(); } catch (e) { setError((e as Error).message); } finally { setAktion(null); }
   }
-  const speichern = () => lauf(async () => {
+  const speichern = () => lauf('Einstellungen werden gespeichert …', async () => {
     const r = await api.put<{ text: string }>('/api/backup/kopia', {
       aktiv: c.aktiv, ordner: c.ordner, passwort: pw, hinterlegt: brauchtHaken ? hinterlegt : true, behalten_tage: c.behalten_tage, behalten_wochen: c.behalten_wochen,
       behalten_monate: c.behalten_monate, pruef_prozent: c.pruef_prozent, mit_aenderungsbelegen: c.mit_aenderungsbelegen,
     });
-    toast(r.text, 6000);
+    setErgebnis(`${r.text} Die tägliche Sicherung ist jetzt ${c.aktiv ? 'eingeschaltet' : 'ausgeschaltet'}.`);
     setGespeichert(true);
+    setPw(''); setPw2(''); setHinterlegt(false);
+    onSaved(); // Seite dahinter und dieser Dialog zeigen sofort den gespeicherten Stand
+  });
+  const testen = () => lauf('Verbindung zur Nextcloud wird getestet – das dauert etwa 20 Sekunden …', async () => {
+    try { setErgebnis((await api.post<{ text: string }>('/api/backup/kopia/testen', {})).text); } finally { onSaved(); } // Status oben und auf der Seite auffrischen
   });
   /** Notfallblatt in einem neuen Fenster zum Drucken: mit dem gerade eingegebenen oder dem gespeicherten Passwort */
-  const drucken = () => lauf(async () => {
+  const drucken = () => lauf('Notfallblatt wird vorbereitet …', async () => {
     const passwort = pw && !pwFehler ? pw : darfPasswort ? (await api.get<{ passwort: string }>('/api/backup/kopia/passwort')).passwort : '';
     if (!passwort) throw new Error('Bitte zuerst ein Sicherungs-Passwort eingeben.');
     const w = window.open('', '_blank', 'width=860,height=1000');
@@ -230,24 +246,38 @@ function EinrichtenDialog({ d, darfPasswort, onClose, onDone }: { d: Daten; darf
             footer={<FussLeiste
               startContent={<Button icon="print" disabled={busy || (!pw && !d.einrichtung.passwortGesetzt)} onClick={drucken}>Notfallblatt drucken</Button>}
               endContent={<>
-                <Button icon="connected" disabled={busy || !gespeichert && (!!pw || c.ordner !== d.einrichtung.ordner)} tooltip="Erst speichern, dann testen"
-                        onClick={() => lauf(async () => { toast((await api.post<{ text: string }>('/api/backup/kopia/testen', {})).text, 8000); })}>Verbindung testen</Button>
-                <Button design="Emphasized" icon="save" disabled={busy || !!pwFehler || !c.ordner.trim() || (brauchtHaken && c.aktiv && !hinterlegt)} onClick={speichern}>Speichern</Button>
+                <Button icon="connected" disabled={busy || zielGeaendert} tooltip={zielGeaendert ? 'Ordner oder Passwort sind geändert: erst speichern, dann testen' : 'Prüft Nextcloud, Zielordner und Passwort'}
+                        onClick={testen}>Verbindung testen</Button>
+                <Button design="Emphasized" icon="save" disabled={busy || !!speichernGesperrt} onClick={speichern}>Speichern</Button>
                 <Button onClick={gespeichert ? onDone : onClose}>Schließen</Button>
               </>} />}>
+      <div className="portal-kopia__meldung" aria-live="polite">
+        {aktion && <MessageStrip design="Information" hideCloseButton><span className="portal-row" style={{ flexWrap: 'nowrap' }}><BusyIndicator active size="S" delay={0} /><span>{aktion}</span></span></MessageStrip>}
+        {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
+        {!aktion && ergebnis && <MessageStrip design="Positive" onClose={() => setErgebnis(null)}>{ergebnis}</MessageStrip>}
+        {!aktion && geaendert && <MessageStrip design="Critical" hideCloseButton>
+          Es gibt ungespeicherte Änderungen.{speichernGesperrt ? ` ${speichernGesperrt}` : ' Sie gelten erst nach „Speichern“.'}
+          {zielGeaendert ? ' „Verbindung testen“ geht erst danach.' : ''}
+        </MessageStrip>}
+      </div>
       <div className="portal-bk">
         <div className="portal-bk__form">
-          {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
           <Title level="H6">Ziel</Title>
           <div className="portal-row">
             {/* eigene Zeile: in der Spalte würde der Schalter auf volle Breite gezogen und nur sein linker Rand reagierte */}
             <Switch checked={c.aktiv} textOn="An" textOff="Aus" onChange={(e) => set({ aktiv: e.target.checked })} />
-            <Text>{c.aktiv ? 'Tägliche Sicherung ist eingeschaltet' : 'Tägliche Sicherung ist ausgeschaltet'}</Text>
+            <Text>{c.aktiv === e0.aktiv
+              ? (c.aktiv ? 'Tägliche Sicherung ist eingeschaltet' : 'Tägliche Sicherung ist ausgeschaltet')
+              : (c.aktiv ? 'Tägliche Sicherung wird eingeschaltet – gilt erst nach „Speichern“' : 'Tägliche Sicherung wird ausgeschaltet – gilt erst nach „Speichern“')}</Text>
           </div>
           <Label showColon>Zugang zur Nextcloud</Label>
           <div>
             <Text>{d.nextcloud.eingerichtet ? `${d.nextcloud.benutzer} @ ${d.nextcloud.url}` : 'noch nicht eingerichtet'}</Text>{' '}
             <Link href={schnittstelleLink('Nextcloud')}>Unter Schnittstellen → Nextcloud ändern</Link>
+          </div>
+          <div className="portal-row">
+            <ObjectStatus state={verbindung.state} showDefaultIcon={verbindung.state !== 'None'} large={verbindung.state !== 'None'}>{verbindung.wert}</ObjectStatus>
+            <Text className="portal-muted portal-small">{zielGeaendert ? 'Ordner oder Passwort geändert – nach „Speichern“ erneut testen' : verbindung.text}</Text>
           </div>
           <Label showColon required>Zielordner (eigener Ordner nur für diese Sicherung)</Label>
           <Input value={c.ordner} style={{ width: '100%' }} placeholder="/Vorstand/Portal-Sicherungen/kopia" onInput={(e) => set({ ordner: e.target.value })} />

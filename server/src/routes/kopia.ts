@@ -103,14 +103,26 @@ export async function kopiaRoutes(app: FastifyInstance) {
   });
 
   /** Verbindung testen: Repository im Zielordner verbinden oder anlegen, Stände zählen */
-  app.post('/api/backup/kopia/testen', erstellen, async () => {
+  // Ergebnis wird als Lauf (Art VERBINDUNG) vermerkt: die Seite zeigt so dauerhaft „verbunden“ bzw. den Fehler
+  app.post('/api/backup/kopia/testen', erstellen, async (req) => {
     const c = await cfgLesen();
-    const k: Kopia = await kopiaFuer(c);
-    await k.trennen();
-    const r = await k.verbinden(true);
-    if (r.id !== c.repository_id) await sql`update core.kopia_sicherung set repository_id = ${r.id} where id = 1`;
-    const s = await staende(true);
-    return { text: r.neu ? `Verbunden. Neue Sicherungsablage in ${c.ordner} angelegt.` : `Verbunden mit der vorhandenen Ablage in ${c.ordner}: ${s.length} Stand/Stände.` };
+    const start = Date.now();
+    const merken = (ok: boolean, meldung: string) => sql`
+      insert into core.kopia_laeufe (art, ausloeser, von, beendet_am, ok, dauer_s, meldung)
+      values ('VERBINDUNG', 'HAND', ${benutzer(req)}, now(), ${ok}, ${Math.round((Date.now() - start) / 1000)}, ${meldung})`;
+    try {
+      const k: Kopia = await kopiaFuer(c);
+      await k.trennen();
+      const r = await k.verbinden(true);
+      if (r.id !== c.repository_id) await sql`update core.kopia_sicherung set repository_id = ${r.id} where id = 1`;
+      const s = await staende(true);
+      const text = r.neu ? `Verbunden. Neue Sicherungsablage in ${c.ordner} angelegt.` : `Verbunden mit der vorhandenen Ablage in ${c.ordner}: ${s.length} Stand/Stände.`;
+      await merken(true, text);
+      return { text };
+    } catch (e) {
+      await merken(false, (e as Error).message).catch(() => undefined);
+      throw e;
+    }
   });
 
   app.get('/api/backup/kopia/passwort', zurueck, async () => ({ passwort: (await cfgLesen()).passwort }));

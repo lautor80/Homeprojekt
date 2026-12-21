@@ -112,7 +112,14 @@ test('Einrichten: Passwort mindestens 12 Zeichen und Bestätigung „außerhalb 
 });
 
 test('Sicherung, Delta, Rücksicherungstest und Rücksicherung', { skip: !mitKopia && 'kopia oder pg_dump fehlt' }, async () => {
-  let r = await admin('POST', `${K}/jetzt`);
+  // Verbindung testen legt die Ablage an und wird als Lauf vermerkt (Anzeige „Verbunden“ auf der Seite)
+  let r = await admin('POST', `${K}/testen`, {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Verbunden/);
+  r = await admin('GET', K);
+  assert.equal(r.body.einrichtung.angelegt, true);
+  assert.deepEqual([r.body.laeufe[0].art, r.body.laeufe[0].ok], ['VERBINDUNG', true]);
+  r = await admin('POST', `${K}/jetzt`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const erster = await fertig();
   assert.equal(erster.ok, true, erster.meldung);
