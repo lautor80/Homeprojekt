@@ -289,6 +289,7 @@ const NUTZUNG = [
 function Haus() {
   const can = useCan();
   const { haeuser, neuLaden } = useHaus();
+  const zugriff = useZugriff();
   const o = useLoad(() => api.get<Objekt>(`${M}/objekt`), []);
   const [f, setF] = useState<Objekt | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -337,6 +338,7 @@ function Haus() {
         Belege mit diesem Schlagwort, die noch keiner Kostenposition zugeordnet sind, stehen unter Laufende Kosten → „Aus Paperless übernehmen“.
         Zugang und Ablageregeln: Administration → Schnittstellen → Paperless → „Paperless-ngx Vermietung“.
       </p>
+      {!ro && !zugriff.eingeschraenkt && <HausTagsAbgleich />}
       {neu && <HausNeuDialog onClose={async (id) => { setNeu(false); if (id) await neuLaden(id); }} />}
       <ConfirmDialog open={loeschen} danger askReason title={`Haus „${f.bezeichnung}“ löschen`} confirmText="Löschen"
         text="Nur möglich, solange das Haus keine Wohnungen, Zähler und Kosten hat." onConfirm={entfernen} onCancel={() => setLoeschen(false)} />
@@ -432,5 +434,75 @@ function ZugriffDialog({ e, daten, einheiten, onClose }: { e: Partial<ZEintrag>;
         Dieser Benutzer sieht bisher alle Häuser. Mit dem Sichern sieht er in der Vermietung nur noch, was hier eingetragen ist.
       </MessageStrip>}
     </Dialog>
+  );
+}
+
+// ------------------------------------------------------------------ Haus-Tags in Paperless
+interface TagAbgleich {
+  pruefen: boolean; text: string;
+  haeuser: { haus: string; tag: string; tagVorhanden: boolean; dokumente: number; ohneTag: number; gesetzt: number; fehler: string[] }[];
+  ohneHaus: { id: number; titel: string; datum: string; korrespondent: string }[];
+}
+/**
+ * Haus-Tags in Paperless (22.12.2026): je Haus ein Tag mit dem Namen des Hauses. „Prüfen“ zeigt, was fehlt; „Tags setzen“ legt fehlende
+ * Tags an und hängt sie an alle im Portal verknüpften Dokumente (Kosten, Abrechnungen, Versorgungsverträge). Wiederholbar.
+ * Neue Ablagen aus dem Portal bekommen den Tag automatisch. Nur ohne Beschränkung auf Häuser oder Wohnungen.
+ */
+function HausTagsAbgleich() {
+  const [e, setE] = useState<TagAbgleich | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [frage, setFrage] = useState(false);
+  async function lauf(pruefen: boolean) {
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.post<TagAbgleich>(`${M}/paperless/haus-tags`, { pruefen });
+      setE(r);
+      if (!pruefen) toast(r.text, 6000);
+    } catch (x) { setFehler((x as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <div style={{ marginTop: '1rem', borderTop: '1px solid var(--sapList_BorderColor)', paddingTop: '0.75rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', justifyContent: 'space-between' }}>
+        <strong>Haus-Tags in Paperless</strong>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <Button design="Transparent" icon="search" disabled={busy} onClick={() => lauf(true)}>Prüfen</Button>
+          <Button icon="tag" disabled={busy || !e || e.haeuser.every((h) => !h.ohneTag)} onClick={() => setFrage(true)}>Tags setzen</Button>
+        </div>
+      </div>
+      <p className="portal-muted" style={{ fontSize: '0.8rem', margin: '0.25rem 0 0.5rem' }}>
+        Jedes Haus hat in Paperless einen Tag mit seinem Namen. Neue Ablagen bekommen ihn automatisch; hier werden fehlende Tags angelegt und an alle
+        bisher verknüpften Belege gehängt. Der Abruf eines Dokuments prüft zusätzlich im Portal, ob es zu einem Haus gehört, das man sehen darf.
+      </p>
+      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
+      {e && (
+        <>
+          <MessageStrip design={e.pruefen ? 'Information' : 'Positive'} hideCloseButton style={{ marginBottom: '0.5rem' }}>{e.text}</MessageStrip>
+          <table className="portal-small" style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <thead><tr>{['Haus', 'Tag', 'verknüpfte Dokumente', 'ohne Tag', e.pruefen ? '' : 'gesetzt'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '0.2rem 0.5rem' }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {e.haeuser.map((h) => (
+                <tr key={h.haus}>
+                  <td style={{ padding: '0.2rem 0.5rem' }}>{h.haus}</td>
+                  <td style={{ padding: '0.2rem 0.5rem' }}><ObjectStatus state={h.tagVorhanden ? 'Positive' : 'Critical'}>{h.tag}{h.tagVorhanden ? '' : ' (neu)'}</ObjectStatus></td>
+                  <td style={{ padding: '0.2rem 0.5rem' }}>{h.dokumente}</td>
+                  <td style={{ padding: '0.2rem 0.5rem' }}>{h.ohneTag}</td>
+                  <td style={{ padding: '0.2rem 0.5rem' }}>{e.pruefen ? '' : h.gesetzt}{h.fehler.length ? ` – ${h.fehler.join('; ')}` : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {e.ohneHaus.length > 0 && (
+            <details style={{ marginTop: '0.5rem' }}>
+              <summary>{e.ohneHaus.length}{e.ohneHaus.length >= 100 ? '+' : ''} Dokumente in Paperless ohne Haus-Tag (von Hand zuordnen)</summary>
+              <ul className="portal-small">{e.ohneHaus.map((d) => <li key={d.id}>{d.id} – {d.titel}{d.datum ? ` (${d.datum})` : ''}{d.korrespondent ? `, ${d.korrespondent}` : ''}</li>)}</ul>
+            </details>
+          )}
+        </>
+      )}
+      <ConfirmDialog open={frage} title="Haus-Tags in Paperless setzen" confirmText="Tags setzen"
+        text={`Fehlende Haus-Tags werden in Paperless angelegt und an ${e?.haeuser.reduce((a, h) => a + h.ohneTag, 0) ?? 0} verknüpfte Dokumente gehängt. Andere Tags bleiben unverändert.`}
+        onConfirm={() => { setFrage(false); void lauf(false); }} onCancel={() => setFrage(false)} />
+    </div>
   );
 }
