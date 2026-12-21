@@ -35,11 +35,15 @@ jobs:
           curl -fsSL -o /tmp/kopia.tgz "https://github.com/kopia/kopia/releases/download/v${V}/kopia-${V}-linux-x64.tar.gz"
           echo "${S}  /tmp/kopia.tgz" | sha256sum -c -
           sudo tar -xzf /tmp/kopia.tgz -C /usr/local/bin --strip-components=1 "kopia-${V}-linux-x64/kopia"
-          # pg_dump/pg_restore/psql in der Version des Datenbankservers (postgres:16, wie im Image) – der Runner bringt eine neuere mit,
-          # deren Abzug sich nicht in Version 16 einspielen lässt
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
-          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
-          kopia --version && /usr/lib/postgresql/16/bin/pg_dump --version
+          # pg_dump/pg_restore/psql in der Version des Datenbankservers (postgres:16, wie im Image): der Runner bringt eine neuere
+          # mit, deren Abzug sich nicht in Version 16 einspielen lässt. Darum Aufrufe über das Image des Datenbank-Dienstes.
+          mkdir -p "$RUNNER_TEMP/pg16"
+          for p in pg_dump pg_restore psql; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGAPPNAME -e PGSSLMODE postgres:16-alpine %s "$@"\n' "$p" > "$RUNNER_TEMP/pg16/$p"
+            chmod +x "$RUNNER_TEMP/pg16/$p"
+          done
+          echo "$RUNNER_TEMP/pg16" >> "$GITHUB_PATH"
+          kopia --version && "$RUNNER_TEMP/pg16/pg_dump" --version
       - run: npm test
         env:
           TEST_DATABASE_URL: postgres://portal:portal@localhost:5432/portal_test
