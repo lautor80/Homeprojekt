@@ -34,7 +34,7 @@ Neben dem Code steht, **was im QR-Code hinterlegt ist** (Empfänger, IBAN, ggf. 
 
 Torsten wollte am 21.12.2026 in den FI-Belegen eine Zählhilfe für den Kassensturz der Kasse (Konto 1000). Statt einer neuen Zählhilfe
 wird die des Theke-Kassensturzes wiederverwendet: `modules/tco/web/kasse/Zaehlliste.tsx` (Hook `useZaehlung(stuecke, kleingeld)`,
-Bauteil `<Zaehlliste>`), genutzt von `verzehr/Theke.tsx` (Scheine/Euro-Münzen + Kleingeld als Betrag) und `fi/FiKassensturz.tsx`
+Bauteil `<Zaehlliste>`; seit 21.12.2026 je Anzahlfeld Knöpfe − links und + rechts, Eintippen bleibt), genutzt von `verzehr/Theke.tsx` (Scheine/Euro-Münzen + Kleingeld als Betrag) und `fi/FiKassensturz.tsx`
 (`ALLE_STUECKE` 200 € … 1 ct, jede Münze einzeln).
 
 - Knopf **Kassensturz** im Kopf der FI-Belege, nur mit `tco.fi:buchen` (Entscheidung Torsten 21.12.2026: nur wer buchen darf, zählt;
@@ -52,3 +52,9 @@ Bauteil `<Zaehlliste>`), genutzt von `verzehr/Theke.tsx` (Scheine/Euro-Münzen +
 - Code `modules/tco/server/fi/kassensturz.ts`, Test `server/test/tco_fi_kassensturz.test.ts`.
 - **Protokoll-PDF** (Torsten 21.12.2026, Variante „Differenzbuchung und Kassenprüfung“): `fi/kassensturz-pdf.ts` (`kassensturzPdf` im Layout des Prüfberichts, `kassensturzAblegen`). Beim Speichern wird das PDF über den Paperless-Kontext `fi.kassensturz` (`K.fiKassensturz`, Dokumenttyp „Kassensturz“, damit nicht als offener FI-Beleg) abgelegt; `fikassensturz.doc_id` (Migration 243). Fehler/kein Paperless: Kassensturz bleibt gespeichert, `warnungen`, Nachholen mit `POST /fi/kassensturz/:id/ablegen`. `GET /fi/kassensturz/:id/pdf` (FI anzeigen). **Differenz buchen** übergibt `belege: [doc_id]` an die manuelle Buchung → das PDF hängt als Beleg an der Differenzbuchung.
 - **Kassenprüfung:** `pruefungLesen` liefert `kassenstuerze` des Jahres (`kassenstuerzeJahr`), Bereich „Kassenstürze“ mit PDF (`GET /kassenpruefung/kassensturz/:id/pdf`, Recht Kassenprüfung ansehen), Abschnitt „KASSENSTÜRZE“ im Prüfbericht.
+
+## Handy und Tablet hochkant (21.12.2026)
+
+Bis `KARTEN_BIS` (900 px) zeigt die Liste statt der gruppierten `PortalTabelle` **Karten je Buchung unter einer Tageszeile** (`kartenListe()`/`karte()` in `modules/tco/web/fi/FiBelege.tsx`, Stil `modules/tco/web/fi/fi.css` auf Basis von `.portal-rt`): Tageszeile mit Wochentag, Datum, Anzahl, Saldo bzw. Summe und bei Kassenkonten *Zählen* (Kassensturz zum Tag); Karte mit Text und Betrag, Beleg-/ext. Nummer, Gegenkonto (Link: frühere Zahlung), Zusatzangaben, Rechnung bzw. *Rechnung zuordnen …*, neueste Notiz; unten *n Belege*, *Beleg zuordnen*, *Notizen* und Menü *…* (T-Konten, frühere Zahlung, Projekt, Stornieren). Tabelle und Karte nutzen dieselben Bausteine (`rechnungInhalt`, `zusatz`, `zeilenAktionen`, `zaehlenKnopf`). Je 100 Buchungen, danach *Weitere anzeigen*. Vorher war die Tabelle auf dem Telefon nur mit seitlichem Rollen lesbar (Betrag und Belege außerhalb des Bildschirms).
+
+Dazu: T-Konten unter 600 px mit Kurzdatum und Text in eigener Zeile; im Dialog *Belege zu Buchung* der Knopf **Scannen** (`ScanKnopf` + `fiBelegZiel`, Kamera → PDF → Paperless → an der Buchung); Datumsfeld der manuellen Buchung breiter (9 rem). Kopf am Handy (bis 600 px) gekürzt: Importieren, Geldkonto tauschen, Perioden, Trefferqualität nur ab Tablet. Am Rechner zeigt die Tageszeile wieder *17.12.2026 (2)* statt *2026-12-17*: `gruppenSicher` in `web/src/components/ResponsiveTable.tsx` lässt die Zelle der gruppierten Spalte den Gruppenwert formatieren (scheitert sie an `row.original`, bleibt der Rohwert). Browser-Test `e2e/tests/fi-handy.spec.ts`.

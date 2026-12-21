@@ -2,6 +2,11 @@
 .portal-zaehl { display: flex; flex-direction: column; gap: 0.25rem; }
 .portal-zaehl__zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto 5.5rem; align-items: center; gap: 0.75rem; color: var(--sapTextColor); }
 .portal-zaehl__betrag { text-align: right; }
+/* Anzahl mit Minus links und Plus rechts; Kleingeld (Betrag) ohne Knöpfe, steht in derselben Spalte */
+.portal-zaehl__anzahl { display: inline-flex; align-items: center; gap: 0.125rem; }
+.portal-zaehl__anzahl > ui5-input { text-align: center; }
+.portal-zaehl__anzahl--betrag { justify-content: center; min-width: calc(4rem + 2 * 2.25rem + 0.25rem); }
+@media (max-width: 480px) { .portal-zaehl__zeile { gap: 0.5rem; grid-template-columns: minmax(0, 1fr) auto 4.75rem; } }
 .portal-zaehl__zwischen { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); padding-top: 0.25rem; }
 .portal-zaehl__summe { font-size: 1.125rem; font-weight: 700; padding-top: 0.25rem; border-top: 1px solid var(--sapList_BorderColor); }
 

@@ -154,9 +154,9 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
       <div style={{ borderLeft: `4px solid ${rand}`, padding: '0.5rem 0.75rem', marginBottom: '0.5rem', background: 'var(--sapList_Background)', opacity: r.neu ? 1 : 0.6 }}>
         <FlexBox wrap="Wrap" style={{ gap: '0.75rem' }} alignItems="Start">
           <CheckBox checked={r.sel && r.neu} disabled={!r.neu} onChange={(e) => upd(r.uid, (x) => ({ ...x, sel: e.target.checked }))} />
-          <div style={{ width: '7.5rem' }}>
+          <div style={{ width: manuell ? '9rem' : '7.5rem' }}>
             {manuell
-              ? <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={r.datum} style={{ width: '7.5rem' }} onChange={(e) => upd(r.uid, (x) => ({ ...x, datum: e.detail.value }))} />
+              ? <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={r.datum} style={{ width: '9rem' }} onChange={(e) => upd(r.uid, (x) => ({ ...x, datum: e.detail.value }))} />
               : <Text>{dat(r.datum)}</Text>}
           </div>
           <div style={{ flex: 1, minWidth: '14rem' }}>

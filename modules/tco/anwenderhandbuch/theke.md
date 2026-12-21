@@ -116,7 +116,7 @@ Am Ende des Abends oder bei der Übergabe an den nächsten Thekendienst. Dieselb
 
 1. Tippe unter **Barkasse** auf **Kassensturz**.
 2. **Wechselgeld zu Beginn** ist vorbelegt mit dem, was nach dem letzten Abschluss in der Kasse blieb.
-3. Zähle das Bargeld: trag je Schein und Münze die **Anzahl** ein, das Kleingeld (50 ct bis 1 ct) als Betrag. **Gezählt** rechnet sich selbst. Mit **Nur Summe eingeben** trägst du stattdessen nur den Betrag ein.
+3. Zähle das Bargeld: trag je Schein und Münze die **Anzahl** ein – eintippen oder mit **−** links und **+** rechts neben dem Feld um eins ändern –, das Kleingeld (50 ct bis 1 ct) als Betrag. **Gezählt** rechnet sich selbst. Mit **Nur Summe eingeben** trägst du stattdessen nur den Betrag ein.
 4. Rechts unter **Soll und Ist je Zahlart** siehst du Bar (Soll aus den Belegen gegen dein gezähltes Ist) und die anderen Zahlarten seit dem letzten Abschluss: **Karte am SumUp-Leser** ist von SumUp bestätigt, **Karte ohne Leser vermerkt** und **PayPal** prüft der Kassenwart später im SumUp- bzw. PayPal-Konto.
 5. Weicht Bar ab, trag unter **Grund / Bemerkung** kurz den Grund ein.
 6. Wähle:
