@@ -33,6 +33,7 @@ Welche Knöpfe und Spalten du siehst, hängt von deinen Rechten und den eingesch
 | **Fakturadatum** | **Alle**, **Seit Vortag**, **Letzte 30 Tage**, **Letzte 3 Monate** – nur Aufträge, deren Rechnung in diesem Zeitraum erstellt wurde |
 | **Status** | **Alle**, **Offen** (weder Rechnung noch ohne Rechnung abgeschlossen), **Fakturiert**, **Ohne Rechnung** |
 | **Zahlung** | **Alle**, **Nur angelegt**, **Abgerechnet, nicht bezahlt**, **Zahlung überfällig**, **Bezahlt** |
+| **Posteingang** | **Alle** oder **Mit Vorschlag** – nur Aufträge, zu denen eine E-Mail im Posteingang sicher passt (siehe Abschnitt „Vorschläge aus dem Posteingang“); nur mit Funktion und Recht **Posteingang** |
 | **Suche** | Auftragsnummer, Kennzeichen, Kunde, Unternehmer, Ort der Route oder Rechnungsnummer – sofort beim Tippen; das **x** leert das Feld |
 
 Die Summen rechts im Kopf rechnen immer über die Aufträge, die gerade angezeigt werden. Filter, Suche und Auswahl bleiben erhalten, wenn du einen Auftrag öffnest und zurückkommst.
@@ -46,7 +47,7 @@ Die Summen rechts im Kopf rechnen immer über die Aufträge, die gerade angezeig
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
 | **Status** | **Offen**, **Fakturiert** oder **Ohne Rechnung** | ganze Zeile: Auftrag öffnen |
-| **Auftrag** | Auftragsnummer, darunter Kennzeichen bzw. „2 Fahrten“. Kleine Marken zeigen Belege in Paperless: **Posteingang**-Symbol = aus E-Mails abgelegt, **Dokumente**-Symbol = eigene Ablage (Ausdrucke, von Hand abgelegt) | ganze Zeile: Auftrag öffnen |
+| **Auftrag** | Auftragsnummer, darunter Kennzeichen bzw. „2 Fahrten“. Kleine Marken zeigen Belege in Paperless: **Posteingang**-Symbol = aus E-Mails abgelegt, **Dokumente**-Symbol = eigene Ablage (Ausdrucke, von Hand abgelegt). Die **orange Marke** mit Briefumschlag zeigt eine E-Mail im Posteingang, die sicher zu diesem Auftrag passt (Zahl = Trefferwert, bei mehreren E-Mails deren Anzahl; Warndreieck = bitte genau prüfen) | ganze Zeile: Auftrag öffnen; orange Marke: E-Mail prüfen |
 | **Art** | Fracht oder Holzträger | – |
 | **Angelegt** | Anlagedatum | – |
 | **Kunde**, **Unternehmer** | Namen aus den Kontakten | – |
@@ -83,6 +84,21 @@ Der Umschalter **Liste / Baum** (zwei Symbole rechts in der Leiste) zeigt die Au
 
 Die meisten Knöpfe wirken auf die **ausgewählten** Aufträge: Setze das Häkchen vorn in der Zeile (in der Liste) bzw. das Kästchen (im Baum). Links in der Leiste steht „3 ausgewählt, davon 2 offen“; **Auswahl aufheben** leert sie. Ein Knopf ist grau, solange die Auswahl nicht passt, z. B. **Sammelrechnung** erst ab zwei offenen Aufträgen.
 
+## Vorschläge aus dem Posteingang
+
+![Orange Marken an den Aufträgen, darüber der Hinweis mit „Nur diese Aufträge zeigen“ (Testdaten)](bilder/auftraege-posteingang-marke.png)
+
+Findet der [Posteingang](kapitel:transport-posteingang) für eine E-Mail **eindeutig** einen Auftrag und erreicht der Trefferwert die **Schwelle** (Einstellung, meist 80), zeigt die Auftragsliste das direkt am Auftrag: eine **orange Marke** neben der Auftragsnummer und oben ein Hinweis „… E-Mails aus dem Posteingang passen sicher zu Aufträgen in dieser Liste“. So bestätigst du die Ablage, während du ohnehin in der Liste arbeitest, ohne in den Posteingang zu wechseln.
+
+Es ist dieselbe Bewertung und dieselbe Ablage wie im Posteingang – nichts wird automatisch abgelegt. Unsichere Vorschläge (unter der Schwelle oder mehrere gleich gute Aufträge) erscheinen hier nicht, nur in der Prüfliste.
+
+```ablauf
+Posteingang: E-Mail eindeutig, Trefferwert ab Schwelle
+Auftragsliste: orange Marke am Auftrag
+Du: Marke anklicken und prüfen – oder mehrere markieren und bestätigen
+Portal: Dateien am Auftrag ablegen (Paperless bzw. Ablageordner), Marke verschwindet
+```
+
 ## Funktionen im Einzelnen
 
 ### Neu → Frachtauftrag / Holzträgerauftrag
@@ -108,6 +124,25 @@ Die meisten Knöpfe wirken auf die **ausgewählten** Aufträge: Setze das Häkch
 - **So geht es:** mindestens zwei **offene** Aufträge desselben Transports auswählen, **Auftrag → Zusammenführen (mehrere Fahrten) …**. Die Rückfrage nennt, welcher Auftrag bleibt und wie viele Fahrten er danach hat. **Zusammenführen** bestätigt.
 - **Wer darf:** Recht **Aufträge anlegen und ändern**.
 - **Danach:** Die anderen Aufträge werden zu weiteren Fahrten (Unternehmer, Kennzeichen, Fahrzeugtyp, Frachtpreis VK, Ladedatum), Frachtpreis EK wird addiert, Besonderheiten und zugeordnete Dokumente ziehen um. Ihre Nummern entfallen und werden nicht neu vergeben. Das lässt sich **nicht automatisch rückgängig** machen. Zusammenführen lassen sich nur Frachtaufträge ohne Holzträger mit demselben Kunden, demselben Rechnungsempfänger, gleicher Mehrwertsteuer und denselben Lade- und Entladestellen; sonst nennt eine Meldung den Grund. Weicht die Auftragsnr. Kunde oder Ladenummer ab, gilt die des bleibenden Auftrags (Hinweis in der Rückfrage).
+
+### Orange Marke „Posteingang“ (E-Mail prüfen)
+
+![Die Detailansicht des Posteingangs als Dialog über der Auftragsliste (Testdaten)](bilder/auftraege-posteingang-dialog.png)
+
+- **So geht es:** In der Spalte **Auftrag** auf die **orange Marke** klicken (der Mauszeiger zeigt Betreff und Trefferwert). Es öffnet sich die Detailansicht der E-Mail – genau dieselbe wie in der Prüfliste des Posteingangs: Anhänge mit **Vorschau**, **Aufteilen…**, **Auftrag daraus anlegen**, die Begründung des Vorschlags und der Auftrag. Dort **Ablage bestätigen und in Ordner übertragen**, den Auftrag ändern, **Ignorieren** oder **Neu bewerten**. Hat der Auftrag mehrere E-Mails, wählst du sie oben im Dialog; nach jeder erledigten E-Mail kommt die nächste, nach der letzten schließt der Dialog. **Im Posteingang öffnen** wechselt in die App Posteingang.
+- **Wer darf:** Funktion **Posteingang** eingeschaltet, Rechte **Posteingang bearbeiten** und **Aufträge anzeigen und drucken**. Ohne diese Rechte gibt es keine Marke.
+- **Danach:** Abgelegte oder ignorierte E-Mails verschwinden aus der Marke und aus „Zu prüfen“ im Posteingang. Die Liste lädt beim Schließen des Dialogs einmal neu (Belege in Paperless).
+
+### Vorschläge bestätigen
+
+![Zwei markierte Aufträge mit Vorschlag und der Knopf „Vorschläge bestätigen (2)“ (Testdaten)](bilder/auftraege-vorschlaege-bestaetigen.png)
+
+- **So geht es:** Am schnellsten mit dem Filter **Posteingang → Mit Vorschlag** (oder im Hinweis **Nur diese Aufträge zeigen**), dann die Aufträge markieren und **Vorschläge bestätigen (n)** klicken. Die Rückfrage nennt jede E-Mail mit Auftrag und Trefferwert und welche nicht dabei sind; **Bestätigen und ablegen**.
+- **Wer darf:** wie bei der orangen Marke.
+- **Danach:** Jede E-Mail wird mit allen offenen Dateien am vorgeschlagenen Auftrag abgelegt – wie **Ablage bestätigen** im Posteingang (Ablageziel Paperless oder Ablageordner, Unterordner „Eingang“). Oben läuft „E-Mail 1 von 3 wird abgelegt …“, danach eine Meldung; was nicht klappt, steht rot oben in der Liste.
+- **Nicht dabei** sind E-Mails, die vorher ein Mensch ansehen sollte: Rechnungen an eine **frühere Firmierung** oder mit unklarem Empfänger (Warndreieck an der Marke), im Reiter Posteingang schon **vorgemerkte** E-Mails und E-Mails ohne Datei. Diese öffnest du über die orange Marke.
+
+![Rückfrage „Vorschläge aus dem Posteingang bestätigen“ mit den E-Mails und den ausgelassenen (Testdaten)](bilder/auftraege-vorschlaege-rueckfrage.png)
 
 ### Auftrag → Ohne Rechnung abschließen …
 
@@ -149,6 +184,8 @@ Diese Knöpfe erklärt das Kapitel [Drucken, Ablage und Versand](kapitel:transpo
 
 | Problem | Lösung |
 | --- | --- |
+| Keine orange Marke, obwohl im Posteingang eine E-Mail wartet | Die Marke gibt es nur für eindeutige Vorschläge ab der Schwelle und für Aufträge im gewählten Geschäftsjahr und Status. Unsichere E-Mails prüfst du in der Prüfliste des Posteingangs. Ohne Funktion oder Rechte **Posteingang** fehlt die Marke ganz. |
+| **Vorschläge bestätigen** ist grau | Unter den markierten Aufträgen ist keine E-Mail, die ohne Prüfung abgelegt werden darf – die orange Marke anklicken. |
 | Ein Auftrag fehlt | **Geschäftsjahr**, **Status**, **Zahlung** und **Suche** prüfen; ein Spaltenfilter steht als Zeile über der Tabelle. |
 | Knopf ist grau | Die Auswahl passt nicht, z. B. **Einzelrechnungen** nur für offene Aufträge, **Zahlung** nur für fakturierte. |
 | „Zusammenführen nicht möglich“ | Die Meldung nennt den Grund, z. B. anderer Kunde, andere Route, Holzträger oder schon eine Rechnung. |
