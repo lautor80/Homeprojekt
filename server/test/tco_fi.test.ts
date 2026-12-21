@@ -516,3 +516,35 @@ test('#644: Belegverknüpfung lösen nur mit Recht – eigene Ablage in den erst
   r = await gast('POST', `${F}/belege/entfernen`, { internenr: '0000000106', dok: 990, grund: 'Kassenwart' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
 });
+
+test('Bankimport: offener Beleg mit gleichem Betrag geht vor Dauerbeleg – stornierte, einmonatige und alte Nachweise sind keine Dauerbelege', async () => {
+  const { bankAbgleich } = await import('../../modules/tco/server/fi/bank.js');
+  // Trainerabrechnungen: Monatsnachweise je Monat (storniert + neu gebucht, Nachzahlung im selben Monat), ein alter Beleg, ein echter Dauerbeleg
+  const b = (nr: string, datum: string, betrag: number, storno: string | null = null) => sql`
+    insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, gkonto, soll, haben, storno_zu)
+    values (${nr}, '1200', 0, ${Number(datum.slice(0, 4))}, ${Number(datum.slice(5, 7))}, ${datum}, 'Yury Klimov Jugendtraining', ${Math.abs(betrag)},
+            '8100', ${storno ? Math.abs(betrag) : 0}, ${storno ? 0 : Math.abs(betrag)}, ${storno})`;
+  await b('0000000501', '2026-10-20', 1710);
+  await b('0000000502', '2026-10-21', 1710, '0000000501'); // Storno der 501
+  await b('0000000503', '2026-10-21', 1710);
+  await b('0000000504', '2026-11-19', 1500);
+  await b('0000000505', '2026-11-25', 230); // Nachzahlung zum Novembernachweis
+  await b('0000000506', '2025-03-20', 1600);
+  await b('0000000507', '2025-04-20', 1600);
+  const map = [['0000000501', '901'], ['0000000503', '901'], ['0000000504', '902'], ['0000000505', '902'],
+    ['0000000506', '903'], ['0000000507', '903'], ['0000000503', '904'], ['0000000504', '904']];
+  for (const [nr, dok] of map) await sql`insert into tco.fipapermap (internenr, konto, doknr) values (${nr}, '', ${dok})`;
+
+  const csv = 'sep=;\nBezeichnung Auftragskonto;IBAN Auftragskonto;Bankname Auftragskonto;Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;Buchungstext;Verwendungszweck;Betrag;Saldo nach Buchung\n' +
+    'Girokonto;DE02120300000000202051;Testbank;19.12.2026;19.12.2026;Yury Klimov;DE77;Überweisung;Jugendtraining Dezember 2026;-1.980,00;1.000,00\n';
+  const umsatz = async (offen: { id: number; datum: string | null; betrag: number | null }[]) =>
+    (await bankAbgleich(sql as never, '1200', Buffer.from(csv, 'latin1'), offen)).umsaetze.find((x) => x.name === 'Yury Klimov')!;
+
+  const mitOffenem = await umsatz([{ id: 3392, datum: '2026-12-19', betrag: 1980 }, { id: 3393, datum: '2026-12-01', betrag: 50 }]);
+  assert.equal(mitOffenem.positionen[0]?.gkonto, '8100');
+  assert.deepEqual(mitOffenem.belegVorschlag, { doks: [3392], text: 'Beleg-Vorschlag: offener Beleg 3392 mit gleichem Betrag' });
+
+  // ohne offenen Beleg: nur der echte Dauerbeleg (zwei Monate, jung), nicht 901 (storniert), 902 (ein Monat) oder 903 (zu alt)
+  const ohne = await umsatz([]);
+  assert.deepEqual(ohne.belegVorschlag?.doks, [904]);
+});
