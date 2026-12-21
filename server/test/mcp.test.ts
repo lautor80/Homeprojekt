@@ -69,7 +69,7 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
 
   r = await rpc(key, 'tools/list');
   const namen = r.body.result.tools.map((t: { name: string }) => t.name);
-  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen']);
+  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen', 'handbuch']); // Euroflex hat seit #919 ein Anwenderhandbuch
   for (const t of r.body.result.tools) assert.equal(t.annotations.readOnlyHint, true);
 
   r = await rpc(key, 'tools/call', { name: 'uebersicht', arguments: {} });
