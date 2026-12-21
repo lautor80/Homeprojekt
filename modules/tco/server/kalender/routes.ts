@@ -9,7 +9,7 @@ import { DB, vereinLesen, type Db } from '../verein.js';
 import { addTage } from '../format.js';
 import {
   eventLesen, eventSpeichern, eventsLesen, familieLesen, familieRueckmelden, gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, gruppeSpeichern,
-  KATEGORIEN, ersatzAngefragt, meineGruppen, medenSpieler, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
+  KATEGORIEN, ersatzAngefragt, meineGruppen, medenSpieler, naechsteTermine, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
 } from './logik.js';
 import { gebuehrenLesen, gebuehrenStellen, gebuehrSichern, gebuehrZuruecknehmen, helferAufgabenSichern, helferLesen, helferSetzen } from './extras.js';
 import { P_SOLL } from '../soll/routes.js';
@@ -162,6 +162,9 @@ export async function kalenderRoutes(app: FastifyInstance) {
       gruppen: (await gruppenLesen(DB)).map((g) => ({ id: g.id, name: g.pfad, aktiv: g.aktiv })),
     };
   });
+
+  /** Startseite der Mitglieder (statt des Arbeitsvorrats): die nächsten 5 Termine der eigenen Gruppen */
+  app.get('/kalender/naechste', lesen, async (req) => ({ termine: await naechsteTermine(DB, await eigeneAdrnr(req)) }));
 
   app.get('/kalender/:id', lesen, async (req) => {
     const { id: eid } = id.parse(req.params);
