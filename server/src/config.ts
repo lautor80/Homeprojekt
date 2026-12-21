@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { proxyVertrauen } from './sicherheit.js';
+import { netzeLesen, proxyVertrauen } from './sicherheit.js';
 
 /** Sucht ab dem Ort dieser Datei aufwärts das Verzeichnis mit server/migrations. */
 function findRoot(): string {
@@ -43,6 +43,11 @@ export const config = {
    * einträgt, nicht was der Besucher mitschickt. Eine Zahl = so viele Stationen (siehe sicherheit.ts).
    */
   trustProxy: proxyVertrauen(process.env.TRUST_PROXY),
+  /**
+   * Heimnetz: aus diesen Netzen bleibt das Portal direkt (ohne Proxy) über http erreichbar, auch mit SECURE_COOKIES=true –
+   * das Sitzungs-Cookie bekommt dann kein „Secure“. Über den Proxy gilt immer „Secure“. Siehe docs/portal/sicherheit-nach-aussen.md.
+   */
+  heimnetz: netzeLesen(process.env.HEIMNETZ, (t) => console.warn(t)),
   /**
    * Notschalter: CSP=false nimmt die Content-Security-Policy weg, falls die Oberfläche ihretwegen gar nicht mehr lädt
    * (dann ließe sich auch der Schalter in der Administration nicht mehr erreichen). Normalfall: nicht setzen.
