@@ -5,6 +5,8 @@ import { ZahlartWaechter } from './halle/ZahlartWaechter';
 import { RollenabgleichKnopf } from './benutzer/Rollenabgleich';
 import { Ablage } from './upload/Ablage';
 import { tcoZusatz } from './dashboard/ArbeitsvorratZusatz';
+import { NaechsteTermine } from './kalender/NaechsteTermine';
+import { nurMitglied } from './kalender/nurMitglied';
 import { BuchungssperreWaechter } from './platz/Buchungssperre';
 import { api } from '@core/api';
 import type { EinstellungsGruppe, TileKpi } from '@core/platform';
@@ -300,6 +302,8 @@ const mod: WebModule = {
   // Arbeitsvorrat der Startseite (#232, V2): Knopf „Zahlungsdaten“ an Einträgen „Überweisung an Einreicher“, „Bearbeiten“ an Kündigungen.
   // Den Hinweis „n neu“ zeigt der Kern am Menüeintrag „Start“ (web/src/arbeitsvorrat.tsx).
   arbeitsvorratZusatz: tcoZusatz,
+  // Mitglieder ohne Vereinsfunktion sehen statt des Arbeitsvorrats die nächsten Termine ihrer Gruppen
+  arbeitsvorratErsatz: { component: NaechsteTermine, permission: 'tco.kalender:anmelden', fuer: nurMitglied },
   // Kapitel „TC Oberthal“ der App Einstellungen (Administration → Einstellungen, #232 E1) – weitere Kapitel (Tennishalle, Clubhaus,
   // Finanzen, Instandhaltung) folgen je Fachbereich
   // Abschnitte in der App Schnittstellen (Administration → Schnittstellen, #232 S1/S4)

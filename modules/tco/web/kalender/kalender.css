@@ -22,6 +22,12 @@
   .portal-kal__aktion { grid-column: 1 / -1; align-items: stretch; }
   .portal-kal__aktion ui5-button { flex: 1; }
 }
+/* Startseite der Mitglieder: „Meine nächsten Termine“ – die ganze Zeile ist der Absprung */
+.portal-kal__start { width: 100%; box-sizing: border-box; border-width: 0 0 1px; background: none; font: inherit; text-align: left; cursor: pointer; }
+.portal-kal__start:hover { background: var(--sapList_Hover_Background); }
+.portal-kal__start-ende { display: flex; align-items: center; gap: 0.75rem; color: var(--sapContent_IconColor); }
+.portal-kal__start-ende > ui5-icon { width: 0.875rem; }
+@media (max-width: 700px) { .portal-kal__start { grid-template-columns: 3.25rem minmax(0, 1fr) auto; gap: 0.5rem; } .portal-kal__start-ende { gap: 0.25rem; } }
 
 .portal-kal__monatsraster { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
 .portal-kal__kopf { text-align: center; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }

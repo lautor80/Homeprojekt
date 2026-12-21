@@ -218,6 +218,34 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
   });
 }
 
+export interface NaechsterTermin {
+  id: number; titel: string; ort: string | null; art: string; beginn: string; ende: string | null; ganztags: boolean; abgesagt: boolean;
+  gruppen: string[]; mein_status: Status | null;
+}
+/**
+ * Startseite der Mitglieder: die nächsten Termine, denen das Mitglied über seine Gruppen zugeordnet ist (auch über die
+ * übergeordneten Gruppen) oder für die es als Ersatz angefragt ist. Termine ohne Gruppe („für alle“) gehören nicht dazu.
+ * Laufende Termine zählen mit, ganztägige bis zum Ende ihres Tages.
+ */
+export async function naechsteTermine(db: Db, adrnr: string | null, anzahl = 5): Promise<NaechsterTermin[]> {
+  if (!adrnr) return [];
+  const gruppen = await meineGruppen(db, adrnr);
+  const rows = await db`
+    select e.id, e.titel, coalesce(nullif(trim(e.ort), ''), s.name) as ort, e.kategorie, e.beginn, e.ende, e.ganztags, e.abgesagt,
+           array(select g.name from tco.kal_gruppen g where g.id = any(e.gruppen) order by g.name) as gruppen,
+           (select a.status from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${adrnr}) as mein_status
+      from tco.kal_events e left join tco.spielorte s on s.id = e.spielort_id
+     where (e.gruppen && ${gruppen}::int[] or exists (select 1 from tco.kal_ersatz x where x.event_id = e.id and x.adrnr = ${adrnr}))
+       and (coalesce(e.ende, e.beginn) >= now()
+            or (e.ganztags and (coalesce(e.ende, e.beginn) at time zone 'Europe/Berlin')::date >= (now() at time zone 'Europe/Berlin')::date))
+     order by e.beginn, e.id limit ${anzahl}`;
+  return rows.map((r) => ({
+    id: Number(r.id), titel: r.titel as string, ort: (r.ort as string | null) ?? null, art: KATEGORIEN[r.kategorie as Kategorie] ?? (r.kategorie as string),
+    beginn: iso(r.beginn)!, ende: iso(r.ende), ganztags: !!r.ganztags, abgesagt: !!r.abgesagt, gruppen: (r.gruppen as string[]) ?? [],
+    mein_status: (r.mein_status as Status | null) ?? null,
+  }));
+}
+
 export async function eventLesen(db: Db, id: number): Promise<Event> {
   const [r] = await db`select ${EVENT_FELDER(db)} from tco.kal_events e where e.id = ${id}`;
   if (!r) throw new BusinessError('Veranstaltung nicht gefunden.', 404);

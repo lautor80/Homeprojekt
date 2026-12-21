@@ -6,7 +6,7 @@ import { ArbeitsvorratBaum, type Aufgabe } from './components/Arbeitsvorrat';
 import { enabledModules } from './modules';
 import { setNavHinweis } from './navhinweis';
 import { EREIGNIS, START, aufgabenGesehen, gesehen, gesehenMerken, schluessel } from './arbeitsvorratGesehen';
-import { useSession } from './session';
+import { useCan, useSession } from './session';
 import { toast } from './toast';
 
 /**
@@ -16,8 +16,26 @@ import { toast } from './toast';
 interface Gruppe { modul: string; name: string; aufgaben: Aufgabe[] }
 const lesen = async (): Promise<Gruppe[]> => (await api.get<{ gruppen: Gruppe[] }>('/api/arbeitsvorrat')).gruppen;
 
-/** unsichtbar: zählt neue Einträge seit dem letzten Blick – beim Start, alle zwei Minuten und wenn das Fenster wieder nach vorn kommt */
+/** Baustein eines Moduls, der für diesen Benutzer an die Stelle des Arbeitsvorrats tritt (WebModule.arbeitsvorratErsatz) */
+function useErsatz() {
+  const { me } = useSession();
+  const can = useCan();
+  return enabledModules(me.modules).map((m) => m.arbeitsvorratErsatz).find((e) => e && can(e.permission) && e.fuer(me.user.roles))?.component;
+}
+
+/** Wächter nur für Benutzer mit Arbeitsvorrat – sonst zählte „n neu“ Einträge, die die Startseite nicht zeigt */
 export function ArbeitsvorratWaechter() {
+  return useErsatz() ? null : <Waechter />;
+}
+
+/** Arbeitsvorrat auf der Startseite bzw. der Baustein, der ihn für diesen Benutzer ersetzt */
+export function StartArbeitsvorrat() {
+  const Ersatz = useErsatz();
+  return Ersatz ? <Ersatz /> : <Vorrat />;
+}
+
+/** unsichtbar: zählt neue Einträge seit dem letzten Blick – beim Start, alle zwei Minuten und wenn das Fenster wieder nach vorn kommt */
+function Waechter() {
   useEffect(() => {
     const pruefen = async () => {
       try {
@@ -40,7 +58,7 @@ export function ArbeitsvorratWaechter() {
 }
 
 /** Arbeitsvorrat auf der Startseite – ohne Einträge unsichtbar */
-export function StartArbeitsvorrat() {
+function Vorrat() {
   const { me } = useSession();
   const navigate = useNavigate();
   const [gruppen, setGruppen] = useState<Gruppe[]>([]);

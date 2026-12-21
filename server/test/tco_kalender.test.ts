@@ -15,6 +15,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
+const { nurMitglied } = await import('../../modules/tco/web/kalender/nurMitglied.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 function client() {
@@ -130,6 +131,40 @@ test('Mitglieder: nur eigene An-/Abmeldung, Gruppen-Sichtbarkeit, Begrenzung', a
   assert.equal(r.body.mitglied, false);
   assert.equal((await ohne('POST', `${K}/${fest}/rueckmeldung`, { status: 'ZUSAGE' })).status, 403);
   assert.equal((await client()('GET', `${K}?von=${tag(0)}&bis=${tag(1)}`)).status, 401);
+});
+
+test('Startseite: die nächsten 5 Termine der eigenen Gruppen statt des Arbeitsvorrats', async () => {
+  const c = client();
+  assert.equal((await c('POST', '/api/auth/login', { username: 'ben', password: 'neues-passwort' })).status, 200);
+  const titel = async () => { const r = await c('GET', `${K}/naechste`); assert.equal(r.status, 200, r.text); return r.body.termine.map((t: any) => t.titel); };
+  // nur Gruppentermine: „Sommerfest“ (für alle) gehört nicht dazu; die eigene Rückmeldung steht dabei
+  assert.deepEqual(await titel(), ['Medenspiel H40']);
+  const [t] = (await c('GET', `${K}/naechste`)).body.termine;
+  assert.deepEqual([t.id, t.mein_status, t.gruppen, t.abgesagt], [spiel, 'ZUSAGE', ['Herren 40'], false]);
+
+  const [g] = await sql`select id from tco.kal_gruppen where name = 'Herren 40'`;
+  const neu = async (name: string, von: string, bis: string | null, ganztags = false) =>
+    sql`insert into tco.kal_events (titel, beginn, ende, ganztags, gruppen) values (${name}, ${von}, ${bis}, ${ganztags}, ${[g.id]})`;
+  await neu('ZZ vorbei', tage(-2), tage(-1.9));
+  await neu('ZZ läuft', tage(-0.02), tage(0.1));
+  for (const n of [6, 7, 8, 9]) await neu(`ZZ in ${n}`, tage(n), null);
+  assert.deepEqual(await titel(), ['ZZ läuft', 'Medenspiel H40', 'ZZ in 6', 'ZZ in 7', 'ZZ in 8'], 'höchstens 5, laufende zählen, vergangene nicht');
+  await sql`delete from tco.kal_events where titel like 'ZZ %'`;
+  // ganztägig: bis zum Ende des Tages
+  await sql`insert into tco.kal_events (titel, beginn, ganztags, gruppen) values ('ZZ heute', (now() at time zone 'Europe/Berlin')::date::timestamp at time zone 'Europe/Berlin', true, ${[g.id]})`;
+  assert.deepEqual(await titel(), ['ZZ heute', 'Medenspiel H40']);
+  await sql`delete from tco.kal_events where titel like 'ZZ %'`;
+
+  // nicht in der Gruppe bzw. keinem Mitglied zugeordnet: leer
+  for (const u of ['anna', 'ohne']) {
+    const x = client();
+    assert.equal((await x('POST', '/api/auth/login', { username: u, password: 'neues-passwort' })).status, 200);
+    assert.deepEqual((await x('GET', `${K}/naechste`)).body.termine, []);
+  }
+  // nur Mitglieder ohne Vereinsfunktion sehen die Termine statt des Arbeitsvorrats
+  assert.equal(nurMitglied(['MITGLIED', 'HALLENNUTZER']), true);
+  assert.equal(nurMitglied(['MITGLIED']), true);
+  for (const r of [['HALLENNUTZER'], ['MITGLIED', 'MANNSCHAFTSFUEHRER'], ['MITGLIED', 'VORSTAND'], []]) assert.equal(nurMitglied(r), false, r.join());
 });
 
 test('Organisator: offene Rückmeldungen, Pflege, CSV, Absage und Anmeldeschluss', async () => {

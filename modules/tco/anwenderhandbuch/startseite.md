@@ -15,6 +15,7 @@ Nach der Anmeldung landest du auf der Startseite. Von hier aus erreichst du alle
 
 - **Hallo und dein Vorname** stehen oben.
 - Darunter steht der **Arbeitsvorrat**, wenn es für dich etwas zu tun gibt, zum Beispiel einen neuen Mitgliedsantrag oder eine offene Schadensmeldung. Die Einträge sind nach Zuständigkeit gruppiert. Der Pfeil rechts springt direkt in die passende App. Mitglieder ohne Aufgaben im Verein sehen keinen Arbeitsvorrat. Neue Mitglieder finden hier unter **Meine Aufgaben** ihren Startplan, Eltern auch den ihrer Kinder (siehe [Startplan](kapitel:tco-ankommen)).
+- Mitglieder ohne Aufgabe im Verein sehen an dieser Stelle statt des Arbeitsvorrats **Meine nächsten Termine**: die nächsten fünf Termine aus dem Vereinskalender, denen du über deine Gruppe (zum Beispiel deine Mannschaft) zugeordnet bist, mit deiner Rückmeldung. Ein Klick öffnet den Termin direkt im Vereinskalender. Termine für alle Mitglieder stehen nur dort.
 - Das Band **Erklärvideos und Anleitungen** führt zur Hilfe.
 - Darüber stehen deine **Favoriten**, sobald es welche gibt.
 - Darunter folgen die **Kacheln**, nach Bereichen geordnet: Mein Bereich, Mitglieder, Sport, Jugend, Tennishalle und so weiter. Manche Kacheln zeigen eine Kennzahl, etwa die Zahl offener Rechnungen.

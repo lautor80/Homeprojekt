@@ -172,6 +172,11 @@ export interface WebModule {
   /** Arbeitsvorrat der Startseite: Zusatz des Moduls am Eintrag (z. B. Knopf „Zahlungsdaten“), siehe components/Arbeitsvorrat.tsx */
   arbeitsvorratZusatz?: import('./components/Arbeitsvorrat').AufgabenZusatz;
   /**
+   * Startseite: Baustein, der für bestimmte Benutzer an die Stelle des Arbeitsvorrats tritt (z. B. die nächsten Termine für
+   * Mitglieder ohne Vereinsfunktion). `fuer` entscheidet anhand der Rollen des Benutzers.
+   */
+  arbeitsvorratErsatz?: { component: ComponentType; permission?: string; fuer: (rollen: string[]) => boolean };
+  /**
    * Suche im Linkdialog der Anlagen (AnlagenRahmen): zweiter Knopf neben „Link verknüpfen“, der eine eingebettete Suche öffnet –
    * z. B. „Paperless-Dokument verknüpfen“. Die Suche ruft `waehlen` mit Adresse und Bezeichnung; das verknüpft wie ein Link.
    */
