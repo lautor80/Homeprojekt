@@ -1,3 +1,4 @@
+import { MCP_PORTAL_PFAD, MCP_SCHLUESSEL_PFAD, RECHT_MARKE } from './mcp.js';
 import crypto from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -119,10 +120,16 @@ export function registerAuth(app: FastifyInstance): void {
     // nur eine Abfrage beim Anbieter aus und tragen selbst nichts ein (siehe WEBHOOK_PFAD)
     if (req.method === 'POST' && WEBHOOK_PFAD.test(req.url.split('?')[0])) return;
 
+    // gemeinsamer MCP-Endpunkt (mcp.ts): prüft seine – ggf. mehreren – Schlüssel selbst über GET /api/key; ohne Cookie, kein CSRF-Risiko
+    if (req.method === 'POST' && MCP_PORTAL_PFAD.test(req.url.split('?')[0])) return;
+
     // API-Schlüssel: kein Cookie, daher kein CSRF-Risiko; nur Modul-Schnittstellen
     const authz = req.headers.authorization;
     const bearer = authz ? /^bearer\s+(\S.*)$/i.exec(authz.trim()) : null;
     if (bearer) return apiKeyAuth(req, reply, bearer[1].trim());
+    // MCP-Endpunkt mit Schlüssel im Pfad (für Clients ohne eigene Kopfzeilen, server/src/mcp.ts)
+    const mcp = !authz && req.method === 'POST' ? MCP_SCHLUESSEL_PFAD.exec(req.url.split('?')[0]) : null;
+    if (mcp) return apiKeyAuth(req, reply, mcp[2]);
     // Schlüssel im falschen Header oder ohne „Bearer “ (z. B. falsch eingerichtete n8n-Zugangsdatei):
     // klar benennen statt als CSRF-Fehler abzuweisen
     if (authz || Object.values(req.headers).some((v) => typeof v === 'string' && /\bpk_[a-z0-9_]+_[A-Za-z0-9_-]{32,}/.test(v))) {
@@ -194,7 +201,7 @@ async function apiKeyAuth(req: FastifyRequest, reply: FastifyReply, key: string)
 
 /** preHandler: angemeldet sein (und ggf. Berechtigung besitzen). */
 export function requireAuth(permission?: string) {
-  return async (req: FastifyRequest, reply: FastifyReply) => {
+  const pruefen = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!req.user) return reply.code(401).send({ message: 'Nicht angemeldet.' });
     if (req.user.mustChangePassword && !req.url.startsWith('/api/auth/')) {
       return reply.code(403).send({ message: 'Bitte zuerst das Passwort ändern.', code: 'MUST_CHANGE_PASSWORD' });
@@ -206,6 +213,8 @@ export function requireAuth(permission?: string) {
     }
     if (permission) req.funktion = permission;
   };
+  // Recht an der Funktion merken – für die Liste der lesbaren Abfragen im MCP-Server (mcp.ts)
+  return Object.assign(pruefen, { [RECHT_MARKE]: permission ?? '' });
 }
 
 /** Prüfung innerhalb eines Handlers, z. B. für Feldberechtigungen. */
