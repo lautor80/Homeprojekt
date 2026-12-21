@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 1 | 0 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 2 | 0 | 0 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,15 +19,21 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 21.12.2026 · KW 52 · 1 Änderungen
+21.12.2026 – 21.12.2026 · KW 52 · 2 Änderungen
 
-Schwerpunkte: TC Oberthal 1
+Schwerpunkte: TC Oberthal 1 · Portalbasis 1
 
 ### TC Oberthal
 
 **Neu und geändert**
 
 - 21.12.2026 [#902](https://github.com/lautor80/Homeprojekt/pull/902) Hallen-Abos: Abrechnung am Abo wählen, stille Reservierung, Stunden-Dialog mit Kommentaren und Verlauf
+
+### Portalbasis
+
+**Neu und geändert**
+
+- 21.12.2026 [#901](https://github.com/lautor80/Homeprojekt/pull/901) Sicherung in die Nextcloud mit Delta-Load (Kopia) als App im Portal, Notfallhandbuch Totalausfall
 
 ## Version 0.7
 
