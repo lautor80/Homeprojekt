@@ -265,6 +265,27 @@ Gespeichert wird ein **Protokoll**, gebucht wird dabei nichts. Zugleich entsteht
 
 ![„Differenz buchen“ öffnet die manuelle Buchung vorbelegt; das Gegenkonto wählst du selbst (Testdaten)](bilder/fi-kassensturz-differenz.png)
 
+### Gespeicherten Kassensturz korrigieren
+
+Ein gespeicherter Kassensturz lässt sich nicht einfach überschreiben, denn sein PDF liegt schon in Paperless. Hast du dich verzählt oder etwas übersehen, öffnest du ihn kontrolliert mit einer Begründung:
+
+1. Klicke nach dem Speichern auf **Korrigieren** – oder klappe unter **Frühere Kassenstürze** einen Kassensturz auf und klicke dort auf **Korrigieren**.
+2. Schreibe unter **Begründung** kurz, warum korrigiert wird (Pflicht), z. B. „Beim Nachzählen 10-€-Schein in der Geldbombe gefunden“, und bestätige mit **Korrigieren**.
+
+   ![Korrektur nur mit Begründung: Der Dialog nennt die neue Fassung und dass die bisherige erhalten bleibt (Testdaten)](bilder/fi-kassensturz-korrigieren.png)
+
+3. Der Kassensturz öffnet sich mit allen bisherigen Anzahlen und der Überschrift **Kassensturz korrigieren – … · Fassung 2**. Konto und Stichtag bleiben fest; ändere die Anzahlen, Grund, gezählt von oder Zeuge.
+
+   ![Korrektur: dieselbe Zählliste mit den bisherigen Anzahlen, Knopf „Korrektur speichern“ (Testdaten)](bilder/fi-kassensturz-korrektur.png)
+
+4. Klicke auf **Korrektur speichern**.
+
+Dabei entsteht eine **neue Fassung** (2, 3, …): Der Buchbestand wird neu ermittelt, die bisherige Fassung bleibt unverändert erhalten. Das PDF zeigt oben **Fassung n**, die Begründung mit Name und Zeit und unten die Tabelle **Frühere Fassungen**. In Paperless wird es als **neue Version desselben Dokuments** abgelegt (Versionshinweis „Fassung n: Begründung“) – frühere Versionen bleiben dort abrufbar, und eine Differenzbuchung, an der das PDF hängt, zeigt automatisch die neue Fassung. Unter **Frühere Kassenstürze** steht hinter dem Eintrag „· Fassung n“; aufgeklappt siehst du alle Fassungen mit Begründung.
+
+![Das PDF einer korrigierten Fassung: Fassung 2 mit Begründung und Tabelle „Frühere Fassungen“ (Testdaten)](bilder/fi-kassensturz-fassung-pdf.png)
+
+Wurde die Differenz schon gebucht, rechnet die Korrektur diese Buchung im Buchbestand mit; die neue **Differenz** ist dann nur noch der Rest, der zu buchen ist (im PDF „Differenz (noch zu buchen)“). Liegt der Stichtag in einer **abgeschlossenen Periode**, ist keine Korrektur mehr möglich – zähle dann neu zu einem aktuellen Stichtag.
+
 > Den Kassensturz sehen und ausführen nur Personen, die in FI buchen dürfen. Er steht für Kassenkonten zur Verfügung, die unter **Kasse und Konten ohne Bankdatei** freigegeben und im Kontenstamm Geldkonten sind.
 
 ## Teilzahlungen
@@ -372,6 +393,11 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*; **Differenz buchen** nur, wenn die manuelle Buchung eingeschaltet ist.
 - **Danach:** Ein Protokoll ist gespeichert, als PDF in Paperless abgelegt (sonst **In Paperless ablegen**) und erscheint unter **Frühere Kassenstürze** und in der Kassenprüfung; gebucht wird erst mit **Differenz buchen** (PDF als Beleg angehängt) und dem Buchen in der manuellen Buchung.
 
+### Kassensturz korrigieren
+- **So geht es:** nach dem Speichern **Korrigieren** oder unter **Frühere Kassenstürze** Eintrag aufklappen → **Korrigieren** → **Begründung** eintragen → **Korrigieren** → Anzahlen, Grund, gezählt von, Zeuge ändern → **Korrektur speichern**.
+- **Wer darf:** wie Kassensturz (Kassenwart mit *Bankimport und manuelle Buchungen …*); nicht, wenn der Stichtag in einer abgeschlossenen Periode liegt.
+- **Danach:** Neue Fassung mit Begründung, wer und wann; die alte Fassung bleibt erhalten. Das PDF wird als neue Version desselben Paperless-Dokuments abgelegt; ist die Differenz schon gebucht, zeigt die neue Fassung nur noch den Rest.
+
 ### Rechnung nachträglich zuordnen
 - **So geht es:** Spalte **Rechnung** → **Rechnung zuordnen …** → Rechnung wählen.
 - **Wer darf:** wie Importieren.
@@ -438,6 +464,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 | **Stornieren** ist grau. | Die Buchung ist schon storniert, selbst ein Storno oder ihre Periode ist abgeschlossen. |
 | Knöpfe wie **Importieren** oder **Manuelle Buchung** fehlen. | Dir fehlt das Recht zum Buchen, oder die Funktion ist in den Einstellungen abgeschaltet. |
 | Der Knopf **Kassensturz** fehlt. | Dir fehlt das Recht zum Buchen, oder unter **Kasse und Konten ohne Bankdatei** ist kein Kassenkonto (Geldkonto) freigegeben. |
+| **Korrigieren** meldet „abgeschlossene Periode“. | Der Monat des Stichtags ist abgeschlossen. Mach einen neuen Kassensturz zu einem aktuellen Stichtag; die alte Fassung bleibt als Nachweis. |
 | Der Kassensturz zeigt eine Differenz, obwohl richtig gezählt wurde. | Prüfe den **Stichtag** und ob alle Kassenbelege bis dahin gebucht sind. Fehlende Buchungen erst nachholen, dann neu zählen. |
 | Hinweis „Paperless ist nicht eingerichtet“. | Ohne Paperless lassen sich keine Belege anzeigen oder zuordnen. Ein Administrator richtet es in den Einstellungen ein. |
 | Ein Dokument fehlt in der Belegauswahl. | Es ist schon einer anderen Buchung zugeordnet. Hole es mit **Per ID hinzufügen** dazu. |

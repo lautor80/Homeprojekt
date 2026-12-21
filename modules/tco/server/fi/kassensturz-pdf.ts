@@ -1,7 +1,7 @@
 import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { liste, logoWeiss, paperless, plAktiv, type Db, type Verein } from '../verein.js';
 import { dat, heute } from '../format.js';
-import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
+import { kontextAblegen, kontextAktualisieren } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
 import { betragText, C, kuerzen, LEFT, RIGHT, umbruch } from '../pdf/layout.js';
 import { KASSE_STUECKE, kassensturzLesen, type Kassensturz } from './kassensturz.js';
@@ -29,12 +29,21 @@ export async function kassensturzPdf(v: Verein, k: Kassensturz, kontoName: strin
   p.image(logoWeiss(v), 137, 5.6, 57, 34.7);
 
   const erfasst = new Date(k.erfasst_am.replace(' ', 'T'));
+  const zeit = (t: string) => `${dat(t.slice(0, 10))} ${t.slice(11, 16)}`.trim();
   const kopf: [string, string][] = [
     ['STICHTAG', dat(k.stichtag)], ['GEZÄHLT VON', k.gezaehlt_von], ['ZEUGE', k.zeuge || '–'],
-    ['ERFASST', `${dat(k.erfasst_am.slice(0, 10))} ${Number.isNaN(erfasst.getTime()) ? '' : k.erfasst_am.slice(11, 16)}`.trim()],
+    k.fassung > 1 && k.korrigiert_am ? [`FASSUNG ${k.fassung}`, `korrigiert ${zeit(k.korrigiert_am)}`]
+      : ['ERFASST', `${dat(k.erfasst_am.slice(0, 10))} ${Number.isNaN(erfasst.getTime()) ? '' : k.erfasst_am.slice(11, 16)}`.trim()],
   ];
   kopf.forEach(([l, w], i) => { p.text(LEFT + i * 44, 58, l, grau); p.text(LEFT + i * 44, 63, kuerzen(p, w, 9.5, 42), { size: 9.5, bold: true, color: C.ink }); });
   y = 76;
+
+  // Korrektur: Kommentar und wer korrigiert hat – die vorigen Fassungen stehen unten
+  if (k.fassung > 1) {
+    titel(`KORREKTUR – FASSUNG ${k.fassung}`);
+    for (const z of umbruch(p, `${k.korrektur_grund ?? ''} (korrigiert von ${k.korrigiert_von ?? '–'}${k.korrigiert_am ? ` am ${zeit(k.korrigiert_am)}` : ''})`, 9, RIGHT - LEFT)) { p.text(LEFT, y, z, norm); y += 4.6; }
+    y += 5;
+  }
 
   // Zählliste
   titel('BARGELD GEZÄHLT');
@@ -64,9 +73,9 @@ export async function kassensturzPdf(v: Verein, k: Kassensturz, kontoName: strin
   const zeile = (l: string, w: string, fett = false) => {
     p.text(LEFT, y, l, { size: 9, bold: fett, color: C.ink }); p.text(LEFT + 120, y, w, { size: 9, bold: fett, color: C.ink, align: 'R' }); y += 5;
   };
-  zeile(`Buchbestand laut FI zum ${dat(k.stichtag)}`, betragText(k.soll));
+  zeile(`Buchbestand laut FI zum ${dat(k.stichtag)}${Math.abs(k.gebucht) >= 0.01 ? ` (inkl. gebuchter Kassendifferenz ${betragText(k.gebucht)})` : ''}`, betragText(k.soll));
   zeile('Gezählt', betragText(k.gezaehlt));
-  zeile('Differenz', Math.abs(k.differenz) < 0.01 ? 'stimmt' : `${k.differenz > 0 ? '+' : ''}${betragText(k.differenz)}`, true);
+  zeile(Math.abs(k.gebucht) >= 0.01 ? 'Differenz (noch zu buchen)' : 'Differenz', Math.abs(k.differenz) < 0.01 ? 'stimmt' : `${k.differenz > 0 ? '+' : ''}${betragText(k.differenz)}`, true);
   y += 4;
   if (k.bemerkung) {
     titel('GRUND / BEMERKUNG');
@@ -77,8 +86,27 @@ export async function kassensturzPdf(v: Verein, k: Kassensturz, kontoName: strin
     for (const z of umbruch(p, 'Die Differenz wird in den FI-Belegen über „Differenz buchen“ gebucht; dieses Protokoll ist der Beleg dazu.', 7.5, RIGHT - LEFT)) { p.text(LEFT, y, z, { size: 7.5, color: C.grau }); y += 3.8; }
   }
 
+  // frühere Fassungen
+  if (k.fassungen?.length) {
+    y += 6;
+    titel('FRÜHERE FASSUNGEN');
+    const sp: [number, string, 'L' | 'R'][] = [[LEFT, 'FASSUNG', 'L'], [LEFT + 18, 'ERFASST', 'L'], [LEFT + 50, 'VON', 'L'], [LEFT + 100, 'GEZÄHLT', 'R'], [LEFT + 128, 'DIFFERENZ', 'R'], [LEFT + 132, 'ANLASS', 'L']];
+    for (const [x, t, a] of sp) p.text(x, y, t, { ...grau, align: a });
+    y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 4.5;
+    for (const f of k.fassungen) {
+      if (y > 252) break;
+      p.text(LEFT, y, String(f.fassung), { size: 8, color: C.ink });
+      p.text(LEFT + 18, y, zeit(f.erfasst_am), { size: 8, color: C.ink });
+      p.text(LEFT + 50, y, kuerzen(p, f.erfasst_von, 8, 32), { size: 8, color: C.ink });
+      p.text(LEFT + 100, y, betragText(f.gezaehlt), { size: 8, color: C.ink, align: 'R' });
+      p.text(LEFT + 128, y, Math.abs(f.differenz) < 0.01 ? 'stimmt' : betragText(f.differenz), { size: 8, color: C.ink, align: 'R' });
+      p.text(LEFT + 132, y, kuerzen(p, f.korrektur_grund ?? 'Original', 8, RIGHT - LEFT - 132), { size: 8, color: C.ink });
+      y += 4.4;
+    }
+  }
+
   // Unterschriften
-  y = Math.max(y + 18, 236);
+  y = Math.min(Math.max(y + 14, 236), 268);
   p.line(LEFT, y, LEFT + 70, y, C.linie, 0.3);
   p.line(LEFT + 96, y, LEFT + 166, y, C.linie, 0.3);
   p.text(LEFT, y + 4, `Gezählt: ${k.gezaehlt_von}`, grau);
@@ -86,7 +114,7 @@ export async function kassensturzPdf(v: Verein, k: Kassensturz, kontoName: strin
 
   p.rect(0, 282, 210, 15, { fill: C.fuss });
   p.rect(0, 281.2, 210, 1, { fill: C.orange });
-  p.text(LEFT, 290.5, `${v.name} · ${kassensturzTitel(k)} · Protokoll Nr. ${k.id}`, { size: 7, color: C.grau });
+  p.text(LEFT, 290.5, `${v.name} · ${kassensturzTitel(k)} · Protokoll Nr. ${k.id}${k.fassung > 1 ? ` · Fassung ${k.fassung}` : ''}`, { size: 7, color: C.grau });
   p.text(RIGHT, 290.5, `erfasst von ${k.erfasst_von}`, { size: 7, color: C.grau, align: 'R' });
   return p.render();
 }
@@ -104,4 +132,24 @@ export async function kassensturzAblegen(db: Db, v: Verein, id: number, benutzer
   if (!r.id) return { docId: null, warnungen: ['Das PDF ist an Paperless übergeben, die Dokument-ID lag aber noch nicht vor – bitte später „In Paperless ablegen“ erneut wählen.', ...r.warnungen] };
   await db`update tco.fikassensturz set doc_id = ${r.id} where id = ${id}`;
   return { docId: r.id, warnungen: r.warnungen };
+}
+
+/**
+ * Nach einer Korrektur: neue Version desselben Paperless-Dokuments (Versionsbezeichnung „Fassung n: Kommentar“), Titel/Notiz nachziehen.
+ * Ohne bisheriges Dokument wird das PDF wie beim Speichern neu abgelegt.
+ */
+export async function kassensturzNeueVersion(db: Db, v: Verein, id: number, benutzer: string): Promise<{ docId: number | null; warnungen: string[] }> {
+  const k = await kassensturzLesen(db, id);
+  if (!k.doc_id) return kassensturzAblegen(db, v, id, benutzer);
+  if (!plAktiv(v)) return { docId: k.doc_id, warnungen: ['Paperless ist nicht eingerichtet – die neue Fassung wurde nicht als Version abgelegt (über „PDF“ abrufbar).'] };
+  const [n] = await db`select coalesce(name, '') as name from tco.fikonten where konto = ${k.konto}`;
+  const pdf = await kassensturzPdf(v, k, (n?.name as string) ?? '');
+  const pl = paperless(v);
+  const label = `Fassung ${k.fassung}: ${k.korrektur_grund ?? ''}`.slice(0, 120);
+  const task = await pl.uploadVersion(k.doc_id, pdf, kassensturzDatei(k), label);
+  await pl.warteAufDokument(task, 15).catch(() => null);
+  const werte = { konto: k.konto, stichtag: k.stichtag, gezaehlt: k.gezaehlt, differenz: betragText(k.differenz), nr: k.id,
+    fi_belegpfad: liste(v.fi_beleg_pfad)[0] ?? '', heute: heute(), benutzer };
+  const r = await kontextAktualisieren(pl, K.fiKassensturz, 'tco', k.doc_id, werte, { benutzer });
+  return { docId: k.doc_id, warnungen: r.warnungen };
 }

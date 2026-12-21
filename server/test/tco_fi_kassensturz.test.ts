@@ -135,3 +135,39 @@ test('Kassenprüfung: Kassenstürze des Jahres mit Protokoll-PDF', async () => {
   const pdf = await app.inject({ method: 'GET', url: `/api/m/tco/kassenpruefung/${r.body.id}/pdf`, headers: { cookie, 'x-portal-request': '1' } });
   assert.equal(pdf.statusCode, 200);
 });
+
+test('Kassensturz korrigieren: nur mit Grund, neue Fassung, alte Fassung bleibt, abgeschlossene Periode gesperrt', async () => {
+  let r = await call('GET', `${F}/kassensturz?konto=1000&stichtag=2026-11-30`);
+  const p = r.body.protokolle.find((x: { differenz: number }) => x.differenz === -0.5);
+  assert.ok(p);
+  assert.equal(p.fassung, 1);
+
+  // ohne Grund → Fehler
+  r = await call('POST', `${F}/kassensturz/${p.id}/korrigieren`, { grund: ' ', gezaehlt: 280, gezaehlt_von: 'Kassenwart' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /begründen/);
+
+  // mit Grund: 50-Cent-Stück lag noch in der Kasse → Fassung 2 ohne Differenz, Fassung 1 bleibt erhalten
+  r = await call('POST', `${F}/kassensturz/${p.id}/korrigieren`, { grund: '50 Cent im Münzfach übersehen', gezaehlt: 280, stueckelung: { 100: 2, 50: 1, 20: 1, 2: 5 }, gezaehlt_von: 'Kassenwart', zeuge: 'Kassenprüfer' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.fassung, r.body.differenz, r.body.gezaehlt, r.body.korrektur_grund, r.body.korrigiert_von], [2, 0, 280, '50 Cent im Münzfach übersehen', 'Admin']);
+  assert.match(r.body.warnungen.join(' '), /Paperless ist nicht eingerichtet/);
+  assert.deepEqual(r.body.fassungen.map((f: { fassung: number; differenz: number; bemerkung: string }) => [f.fassung, f.differenz, f.bemerkung]), [[1, -0.5, 'Wechselgeld falsch herausgegeben']]);
+
+  // zweite Korrektur → Fassung 3, beide früheren Fassungen bleiben
+  r = await call('POST', `${F}/kassensturz/${p.id}/korrigieren`, { grund: 'Zeuge nachgetragen', gezaehlt: 280, gezaehlt_von: 'Kassenwart', zeuge: 'Beisitzer' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.fassung, 3);
+  assert.deepEqual(r.body.fassungen.map((f: { fassung: number }) => f.fassung), [2, 1]);
+
+  // PDF zeigt die aktuelle Fassung
+  const res = await app.inject({ method: 'GET', url: `${F}/kassensturz/${p.id}/pdf`, headers: { cookie, 'x-portal-request': '1' } });
+  assert.equal(res.statusCode, 200);
+
+  // Periode November geschlossen → keine Korrektur mehr
+  await sql`insert into tco.fiperioden (jahr, monat) values (2026, 11)`;
+  r = await call('POST', `${F}/kassensturz/${p.id}/korrigieren`, { grund: 'nochmal', gezaehlt: 280, gezaehlt_von: 'Kassenwart' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /abgeschlossenen Periode/);
+  await sql`delete from tco.fiperioden where jahr = 2026 and monat = 11`;
+});
