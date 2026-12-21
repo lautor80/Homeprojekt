@@ -12,4 +12,4 @@ die Aufträge, `verschieden` und den Warntext; auf der Rechnung steht der Empfä
 zeigt bei `verschieden` die Rückfrage *Trotzdem erstellen* / *Abbrechen*. `POST /rechnungen` mit `sammel: true` lehnt verschiedene
 Empfänger ohne `empfaengerBestaetigt: true` ab (400 mit Warntext); mit Bestätigung steht „Warnung bestätigt: verschiedene
 Rechnungsempfänger in der Sammelrechnung“ im Änderungsbeleg. Logik: `modules/transport/server/sammelrechnung-empfaenger.ts`,
-Test: `server/test/transport_sammelrechnung_empfaenger.test.ts`. Konzept: [konzept-rechnungen-festschreiben.md](konzept-rechnungen-festschreiben.md), Abschnitt 6.
+Test: `server/test/transport_sammelrechnung_empfaenger.test.ts`. Konzept: PR #923, Abschnitt 6.
