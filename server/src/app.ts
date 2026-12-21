@@ -9,6 +9,7 @@ import { sql } from './db.js';
 import { registerAuth } from './auth.js';
 import { registerKontext } from './kontext.js';
 import { apiKeyRoutes } from './routes/apikeys.js';
+import { leseRoutenSammeln, mcpRoutes, schluesselVerbergen } from './mcp.js';
 import { BusinessError } from './errors.js';
 import { activeModules } from './modules.js';
 import { setupRoutes } from './routes/setup.js';
@@ -48,7 +49,11 @@ import { registerKompression } from './kompression.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: opts.logger === false ? false : { level: config.logLevel },
+    logger: opts.logger === false ? false : {
+      level: config.logLevel,
+      // API-Schlüssel im Pfad (MCP-Endpunkt) nie ins Log schreiben
+      serializers: { req: (r) => ({ method: r.method, url: schluesselVerbergen(r.url), host: r.host, remoteAddress: r.ip }) },
+    },
     trustProxy: proxyEinstellung(config.trustProxy),
     bodyLimit: 5 * 1024 * 1024,
   });
@@ -141,9 +146,12 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(auditRoutes);
   await app.register(apiKeyRoutes);
 
+  // MCP-Server je Modul (nur lesend, mcp.ts): GET-Schnittstellen der Module sammeln, dann den Endpunkt anlegen
+  const leseRouten = leseRoutenSammeln(app);
   for (const m of activeModules()) {
     if (m.routes) await app.register(async (scope) => m.routes!(scope), { prefix: `/api/m/${m.id}` });
   }
+  mcpRoutes(app, activeModules(), leseRouten);
 
   // Oberfläche ausliefern (gebaute React-App), alle Nicht-API-Pfade -> index.html
   if (fs.existsSync(config.webDist)) {

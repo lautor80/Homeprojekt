@@ -22,7 +22,7 @@ kurz genug zum Lesen, und zwei Änderungen an verschiedenen Apps geraten sich ni
 
 | Ordner | Inhalt |
 |---|---|
-| [docs/portal/](docs/portal/) | Portalbasis und Administration: Anmeldung, Berechtigungen, Sicherung, Jobs, Sicherheit … (31 Dateien) |
+| [docs/portal/](docs/portal/) | Portalbasis und Administration: Anmeldung, Berechtigungen, Sicherung, Jobs, Sicherheit … (32 Dateien) |
 | [docs/tco/](docs/tco/README.md) | Modul `tco` – TC Oberthal, Vereinsportal (89 Dateien, Einstieg: [README](docs/tco/README.md)) |
 | [docs/transport/](docs/transport/README.md) | Modul `transport` – Euroflex-Auftragsverwaltung (45 Dateien, Einstieg: [README](docs/transport/README.md)) |
 | [docs/miete/](docs/miete/README.md) | Modul `miete` – Vermietung (siehe auch [docs/vermietung.md](docs/vermietung.md)) |
@@ -47,6 +47,7 @@ Verwaltung und Grundlagen im Einzelnen:
 - [Claude-Verbrauch je API-Schlüssel (Einstellungen)](docs/portal/claude-verbrauch-je-api-schluessel-einstellungen.md)
 - [E-Mail-Versand (n8n)](docs/portal/e-mail-versand-n8n.md)
 - [API-Schlüssel für Fremdsysteme](docs/portal/api-schluessel-fuer-fremdsysteme.md)
+- [MCP-Server (nur lesend) für Claude](docs/portal/mcp-server.md)
 - [Sicherheit](docs/portal/sicherheit.md)
 - [Notfallhandbuch und Hauptadministrator](docs/portal/notfallhandbuch.md)
 
