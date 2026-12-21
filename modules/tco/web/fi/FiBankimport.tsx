@@ -57,7 +57,7 @@ function berechnet(r: Row): { betrag: number; positionen: Position[] } {
 export function BankimportDialog({ open, modus, start, konten, bankkonten, manuellKonten, rechnungen, vorlage, onClose, onDone }: {
   open: boolean; modus: 'bank' | 'manuell'; start: string; konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; rechnungen: OffeneRechnung[];
   /** manuell: erste Buchung vorbelegen (z. B. Kassendifferenz aus dem Kassensturz) – Gegenkonto wählt der Bucher */
-  vorlage?: { datum: string; text: string; betrag: number } | null;
+  vorlage?: { datum: string; text: string; betrag: number; belege?: number[] } | null;
   onClose: () => void; onDone: (text: string, warnungen: string[]) => void;
 }) {
   const hinterlegt = modus === 'bank' ? bankkonten : manuellKonten;
@@ -81,7 +81,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
     setDatei(null); setError(null); setKontostand(null);
     // manuell: gleich eine leere Buchung zum Erfassen
     setRows(manuell && open && konto ? [vorlage && konto === start
-      ? { ...leer(), datum: vorlage.datum, text: vorlage.text, betrag: vorlage.betrag, betragEingabe: betragText(vorlage.betrag), statusText: 'Kassendifferenz aus dem Kassensturz' }
+      ? { ...leer(), datum: vorlage.datum, text: vorlage.text, betrag: vorlage.betrag, betragEingabe: betragText(vorlage.betrag), belege: vorlage.belege ?? [], statusText: 'Kassendifferenz aus dem Kassensturz' }
       : leer()] : []);
     if (open && konto && manuell) {
       api.get<{ betrag: number; letzteBuchung: string | null }>(`${F}/kontostand${qs({ konto })}`).then(setKontostand);

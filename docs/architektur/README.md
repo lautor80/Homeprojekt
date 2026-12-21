@@ -4,14 +4,18 @@ Ein Bild für den schnellen Überblick: Wer greift worauf zu, welche Dienste lau
 
 ![Systemlandschaft TC Oberthal](systemlandschaft.png)
 
+Die Logik folgt einer Referenzarchitektur: Benutzer → Portal (Fachbereiche nutzen gemeinsame Bausteine) → weitere Rechner im Heimnetz → Dienste im Internet, dazu Anmeldung und Freigaben. Der Inhalt ist 1:1 die Landschaft des TC Oberthal.
+
 | Bereich im Bild | Inhalt |
 |---|---|
-| Links | Benutzer (Mitglied, Vorstand, Trainer, Gast) mit Browser und Portal-App |
-| Portalbasis | Steuerung und Überblick, Vorstandsarbeit, Bausteine, Jobs, Schnittstellen |
-| Eigene Dienste | Paperless-ngx, Immich, n8n-Workflows, Sicherung (Kopia, DB-Backup), Laufzeit |
-| Fachbereiche | Die Bereiche des Moduls `tco` mit ihren Apps |
-| Externe Dienste | nuLiga, LSVSnet, SumUp, PayPal, Bank, Homepage, Facebook/Instagram, Mailserver, KI-Dienste, Nextcloud |
-| Geplant | Gestrichelt: beschlossen oder im Konzept, aber noch nicht gebaut |
+| Links | Benutzer mit Browser und Portal-App, öffentliche Seiten ohne Anmeldung |
+| Portal-Server | Docker-Stack in Portainer (`https://portal.tc-oberthal.de`): Allgemein, Fachbereiche, Bausteine, Anmeldung, Sicherung (Kopia), Anbindungen, Laufzeit-Container |
+| Wiederverwendete Bausteine ①–⑧ | Anlagen-Rahmen, Paperless-Suche, Immich-Auswahl, Mailversand, Jobs, PDF-Druck, Tabellen und Varianten, Push und Arbeitsvorrat. Jeder Fachbereich zeigt mit Nummern, welche er nutzt; die Pfeile zeigen, welches System dahinter liegt |
+| Weitere Rechner (Heimnetz) | Paperless-ngx TCO (`192.168.178.105:8010`, extern `ngx.tc-oberthal.de`), n8n (`192.168.178.106:5678`) mit seinen Webhooks, Immich (vorbereitet) |
+| Dienste im Internet | nuLiga, LSVSnet, SumUp, PayPal, Bank, Mailserver, Nextcloud (`cloud.tc-oberthal.de`), OpenAI, Claude, OSRM, WordPress/Facebook/Instagram |
+| Gestrichelt | nicht eingerichtet oder geplant |
+
+Die Adressen stammen aus Administration → Schnittstellen → Anbindungen im Live-Portal. Zugangsdaten gehören nie ins Bild. Die anderen Module (Vermietung, Euroflex, WCA) mit ihren eigenen Paperless- und n8n-Adressen sind bewusst nicht im Bild.
 
 Die genaue Liste aller Apps, Workflows und Anbindungen steht in [`docs/landschaft/`](../landschaft/README.md) und wird dort automatisch aus dem Code erzeugt. Dieses Bild ist die verdichtete Sicht darüber und wird von Hand gepflegt.
 
@@ -27,7 +31,8 @@ node scripts/systemlandschaft.mjs      # nur HTML
 **Wann anpassen:** bei jeder Änderung, die das Bild berührt, im selben Pull Request:
 
 - neue oder entfallene Anbindung an ein externes System (Administration → Schnittstellen → Anbindungen)
-- neuer oder entfallener Dienst im Docker-Stack (`docker-compose.yml`) oder n8n-Workflow
+- neuer oder entfallener Dienst im Docker-Stack (`docker-compose.yml`) oder n8n-Workflow, geänderte Adresse einer Anbindung
+- ein Fachbereich nutzt einen Baustein neu (Nummern im Fachbereich) oder ein neuer gemeinsamer Baustein entsteht
 - neuer Fachbereich auf der Startseite oder eine neue Funktion der Vorstandsarbeit, die dort als eigener Kasten stehen soll
 - aus „Geplant“ wird „gebaut“
 

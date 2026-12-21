@@ -251,7 +251,7 @@ flowchart LR
 | dokumentsuche | 6 |
 | einarbeitung | 11 |
 | eingang | 30 |
-| fi | 39 |
+| fi | 41 |
 | finanz | 3 |
 | foerderung | 17 |
 | forecast | 1 |
@@ -270,7 +270,7 @@ flowchart LR
 | jt | 31 |
 | jubilaeen | 15 |
 | kalender | 49 |
-| kassenpruefung | 21 |
+| kassenpruefung | 22 |
 | konten | 5 |
 | lsvs | 9 |
 | mahnung | 16 |

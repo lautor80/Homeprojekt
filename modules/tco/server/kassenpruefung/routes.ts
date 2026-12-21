@@ -25,6 +25,9 @@ import { bestaetigungLink, dankMail } from './regeln.js';
  *
  * Die Prüfung liest die Buchhaltung nur; sie bucht und ändert dort nichts.
  */
+import { kassensturzLesen } from '../fi/kassensturz.js';
+import { kassensturzDatei, kassensturzPdf } from '../fi/kassensturz-pdf.js';
+
 export const P_KP = { display: 'tco.kassenpruefung:display', pruefen: 'tco.kassenpruefung:pruefen', stellung: 'tco.kassenpruefung:stellung' };
 
 const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
@@ -155,6 +158,13 @@ export async function kassenpruefungRoutes(app: FastifyInstance) {
   app.post('/kassenpruefung/:id/oeffnen', pruefen, async (req) => {
     const { id } = pId.parse(req.params);
     return { text: await change(req, (tx) => wiederOeffnen(tx, id), { action: 'KP_ABSCHLUSS', reason: 'wieder geöffnet' }) };
+  });
+  // Protokoll eines Kassensturzes (FI) – für alle, die die Kassenprüfung sehen dürfen
+  app.get('/kassenpruefung/kassensturz/:id/pdf', lesen, async (req, reply) => {
+    const k = await kassensturzLesen(DB, pId.parse(req.params).id);
+    const [n] = await DB`select coalesce(name, '') as name from tco.fikonten where konto = ${k.konto}`;
+    const pdf = await kassensturzPdf(await vereinLesen(), k, (n?.name as string) ?? '');
+    return reply.type('application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(kassensturzDatei(k))}`).send(pdf);
   });
   app.get('/kassenpruefung/:id/pdf', lesen, async (req, reply) => {
     const d = await pruefungLesen(DB, pId.parse(req.params).id);

@@ -40,6 +40,7 @@ Bauteil `<Zaehlliste>`; seit 21.12.2026 je Anzahlfeld Knöpfe − links und + re
 - Knopf **Kassensturz** im Kopf der FI-Belege, nur mit `tco.fi:buchen` (Entscheidung Torsten 21.12.2026: nur wer buchen darf, zählt;
   kein eigenes Recht). Konten: `fi_manuell_konten`, die Geldkonten (Kennzahl BA/BK) sind; Vorschlag ist das gewählte Konto bzw. 1000.
 - Knopf **Zählen** in jeder Tageszeile (Spalte *Belege*, `Aggregated`), wenn die Liste ein Kassenkonto zeigt: öffnet den Kassensturz mit dem Tag als Stichtag (Torsten 21.12.2026: aus dem Konto heraus zu einem Stichtag zählen).
+- Vorschlag (Torsten 21.12.2026): beim Öffnen sind die Anzahlen der zuletzt gespeicherten Zählung mit Stückelung eingetragen (`letzteZaehlung`, höchste id), änderbar; Hinweis mit Datum/Betrag und **Liste leeren**. Ein späterer Wechsel des Stichtags überschreibt die Eingaben nicht.
 - Soll = `kontostand(konto, stichtag)` (Jahresanfang + Buchungen bis einschließlich Stichtag). Differenz = gezählt − Soll; bei
   Differenz ist ein Grund Pflicht. Stichtag nicht in der Zukunft. Stückelung muss zur Summe passen (`kasseStueckelungSumme`).
 - Protokoll in `tco.fikassensturz` (Migration 242): Stichtag, Soll, gezählt, Differenz, Stückelung (jsonb, Schlüssel = Wert in Euro),
@@ -49,7 +50,8 @@ Bauteil `<Zaehlliste>`; seit 21.12.2026 je Anzahlfeld Knöpfe − links und + re
   Text „Kassendifferenz Kassensturz TT.MM.JJJJ“ und Betrag vorbelegt (Prop `vorlage` von `BankimportDialog`); das Gegenkonto wählt
   der Kassenwart.
 - Code `modules/tco/server/fi/kassensturz.ts`, Test `server/test/tco_fi_kassensturz.test.ts`.
-- Offen/Ideen: Kassenstürze in der Kassenprüfung anzeigen; Protokoll mit der Differenzbuchung verknüpfen.
+- **Protokoll-PDF** (Torsten 21.12.2026, Variante „Differenzbuchung und Kassenprüfung“): `fi/kassensturz-pdf.ts` (`kassensturzPdf` im Layout des Prüfberichts, `kassensturzAblegen`). Beim Speichern wird das PDF über den Paperless-Kontext `fi.kassensturz` (`K.fiKassensturz`, Dokumenttyp „Kassensturz“, damit nicht als offener FI-Beleg) abgelegt; `fikassensturz.doc_id` (Migration 243). Fehler/kein Paperless: Kassensturz bleibt gespeichert, `warnungen`, Nachholen mit `POST /fi/kassensturz/:id/ablegen`. `GET /fi/kassensturz/:id/pdf` (FI anzeigen). **Differenz buchen** übergibt `belege: [doc_id]` an die manuelle Buchung → das PDF hängt als Beleg an der Differenzbuchung.
+- **Kassenprüfung:** `pruefungLesen` liefert `kassenstuerze` des Jahres (`kassenstuerzeJahr`), Bereich „Kassenstürze“ mit PDF (`GET /kassenpruefung/kassensturz/:id/pdf`, Recht Kassenprüfung ansehen), Abschnitt „KASSENSTÜRZE“ im Prüfbericht.
 
 ## Handy und Tablet hochkant (21.12.2026)
 

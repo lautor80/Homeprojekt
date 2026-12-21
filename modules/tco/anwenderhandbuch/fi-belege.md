@@ -233,13 +233,14 @@ Mit dem Kassensturz zählst du das Bargeld der Vereinskasse (Konto 1000) und ver
 
 1. Klicke auf **Kassensturz**. Der Dialog öffnet sich für Konto 1000 (oder das gewählte Kassenkonto, wenn mehrere freigegeben sind).
 2. Prüfe den **Stichtag** (vorbelegt mit heute). **Buchbestand laut FI** zeigt den Bestand zum Ende des Stichtags und die letzte Buchung davor.
-3. Trage unter **Bargeld zählen** je Schein und Münze die **Anzahl** ein: eintippen oder mit **−** (links) und **+** (rechts) neben dem Feld um eins senken bzw. erhöhen – praktisch am Handy, Stück für Stück beim Zählen. Daneben erscheint der Betrag der Zeile, unten die Summe **Gezählt**.
+3. Trage unter **Bargeld zählen** je Schein und Münze die **Anzahl** ein: eintippen oder mit **−** (links) und **+** (rechts) neben dem Feld um eins senken bzw. erhöhen – praktisch am Handy, Stück für Stück beim Zählen. Gibt es schon einen Kassensturz mit Zählliste, sind die Anzahlen der **letzten Zählung vorgeschlagen** (Hinweis über der Liste mit Datum und Betrag): Zähle nach und ändere nur die Anzahlen, die nicht mehr stimmen. **Liste leeren** beginnt mit einer leeren Liste. Daneben erscheint der Betrag der Zeile, unten die Summe **Gezählt**. Mit **Nur Summe eingeben** trägst du stattdessen nur den Gesamtbetrag ein, **Nach Scheinen und Münzen** schaltet zurück.
 
    ![Kassensturz am Handy: je Schein und Münze Minus, Anzahl, Plus und der Betrag der Zeile (Testdaten)](bilder/fi-kassensturz-handy.png)
- Mit **Nur Summe eingeben** trägst du stattdessen nur den Gesamtbetrag ein, **Nach Scheinen und Münzen** schaltet zurück.
 4. Rechts steht die **Differenz**: grün **stimmt** oder der Betrag, um den die Kasse vom Buchbestand abweicht (+ = mehr Geld in der Kasse als gebucht). Bei einer Differenz ist **Grund / Bemerkung** Pflicht.
 5. **Gezählt von** ist mit deinem Namen vorbelegt. Unter **Zeuge** trägst du ein, wer beim Zählen dabei war (freiwillig, empfohlen nach dem Vier-Augen-Prinzip).
 6. Klicke auf **Kassensturz speichern**.
+
+![Vorschlag aus der letzten Zählung: die Anzahlen sind eingetragen und lassen sich ändern (Testdaten)](bilder/fi-kassensturz-vorschlag.png)
 
 **Zu einem bestimmten Tag zählen:** Wähle oben das Konto 1000 und klicke auf **Go**. In jeder Tageszeile steht neben dem **Saldo** der Knopf **Zählen**. Er öffnet den Kassensturz mit diesem Tag als Stichtag. So vergleichst du das gezählte Geld direkt mit dem Saldo des Tages, auch wenn du nicht am Tag einer Buchung zählst. Im Dialog kannst du den **Stichtag** jederzeit auf einen anderen Tag ändern.
 
@@ -247,9 +248,13 @@ Mit dem Kassensturz zählst du das Bargeld der Vereinskasse (Konto 1000) und ver
 
 ![Nach dem Speichern: Hinweis zur Differenz, Knopf „Differenz buchen“ und die früheren Kassenstürze (Testdaten)](bilder/fi-kassensturz-protokoll.png)
 
-Gespeichert wird ein **Protokoll**, gebucht wird dabei nichts. Unter **Frühere Kassenstürze** siehst du alle Protokolle des Kontos mit Stichtag, wer gezählt hat, Zeuge, Grund, gezähltem Betrag und Differenz. Ein Klick auf eine Zeile zeigt Buchbestand, wer es wann erfasst hat und die Stückelung (z. B. „2 × 100 € · 1 × 50 €“).
+Gespeichert wird ein **Protokoll**, gebucht wird dabei nichts. Zugleich entsteht das Protokoll als **PDF im Vereinslayout**: jeder Schein und jede Münze mit Anzahl und Betrag, Buchbestand, Gezählt, Differenz, Grund, gezählt von, Zeuge und Unterschriftszeilen. Das PDF wird in **Paperless** abgelegt, mit dem Dokumenttyp **Kassensturz**. Damit erscheint es nicht als offener Beleg im Bankimport. Mit **PDF** öffnest du es. Ist Paperless gerade nicht erreichbar, bleibt der Kassensturz trotzdem gespeichert; ein Hinweis erscheint, und **In Paperless ablegen** holt die Ablage nach.
 
-**Differenz ausgleichen:** Gibt es eine Differenz, klicke nach dem Speichern auf **Differenz buchen**. Es öffnet sich die **Manuelle Buchung** (siehe oben) mit Konto, Stichtag, dem Text „Kassendifferenz Kassensturz …“ und dem Betrag. Du wählst nur noch das Gegenkonto (z. B. sonstige Aufwendungen oder Erträge), hängst bei Bedarf einen Beleg an und klickst auf **Erfasste Buchungen buchen**. Danach stimmt der Buchbestand mit dem gezählten Geld überein.
+![Das Protokoll-PDF eines Kassensturzes im Vereinslayout (Testdaten)](bilder/fi-kassensturz-pdf.png)
+
+ Unter **Frühere Kassenstürze** siehst du alle Protokolle des Kontos mit Stichtag, wer gezählt hat, Zeuge, Grund, gezähltem Betrag und Differenz. Ein Klick auf eine Zeile zeigt Buchbestand, wer es wann erfasst hat und die Stückelung (z. B. „2 × 100 € · 1 × 50 €“).
+
+**Differenz ausgleichen:** Gibt es eine Differenz, klicke nach dem Speichern auf **Differenz buchen**. Alle Kassenstürze des Jahres sehen die Kassenprüfer außerdem in der [Kassenprüfung](kapitel:tco-abschluss-kassenpruefung). Es öffnet sich die **Manuelle Buchung** (siehe oben) mit Konto, Stichtag, dem Text „Kassendifferenz Kassensturz …“ und dem Betrag. Das Protokoll-PDF ist schon als **Beleg** angehängt. Du wählst nur noch das Gegenkonto (z. B. sonstige Aufwendungen oder Erträge) und klickst auf **Erfasste Buchungen buchen**. Danach stimmt der Buchbestand mit dem gezählten Geld überein.
 
 ![„Differenz buchen“ öffnet die manuelle Buchung vorbelegt; das Gegenkonto wählst du selbst (Testdaten)](bilder/fi-kassensturz-differenz.png)
 
@@ -356,9 +361,9 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Die Buchungen sind unveränderlich; Fehler korrigierst du per Storno.
 
 ### Kassensturz
-- **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen oder mit −/+ zählen (oder **Nur Summe eingeben**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
+- **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen, mit −/+ zählen bzw. den Vorschlag der letzten Zählung ändern (oder **Nur Summe eingeben**, **Liste leeren**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*; **Differenz buchen** nur, wenn die manuelle Buchung eingeschaltet ist.
-- **Danach:** Ein Protokoll ist gespeichert und erscheint unter **Frühere Kassenstürze**; gebucht wird erst mit **Differenz buchen** und dem Buchen in der manuellen Buchung.
+- **Danach:** Ein Protokoll ist gespeichert, als PDF in Paperless abgelegt (sonst **In Paperless ablegen**) und erscheint unter **Frühere Kassenstürze** und in der Kassenprüfung; gebucht wird erst mit **Differenz buchen** (PDF als Beleg angehängt) und dem Buchen in der manuellen Buchung.
 
 ### Rechnung nachträglich zuordnen
 - **So geht es:** Spalte **Rechnung** → **Rechnung zuordnen …** → Rechnung wählen.

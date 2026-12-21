@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, DatePicker, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea, Title } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
+import { PdfDialog } from '@core/components/PdfDialog';
 import { api, qs } from '@core/api';
 import { istKlein } from '@core/geraet';
 import { betragLesen, runden } from '@core/zahlen';
@@ -19,12 +20,19 @@ import { F, heute, type Konto } from './typen';
 interface Protokoll {
   id: number; konto: string; stichtag: string; soll: number; gezaehlt: number; differenz: number;
   stueckelung: Stueckelung | null; bemerkung: string | null; gezaehlt_von: string; zeuge: string | null; erfasst_von: string; erfasst_am: string;
+  /** Protokoll-PDF in Paperless (null: noch nicht abgelegt) */
+  doc_id: number | null;
 }
 interface Stand { konto: string; stichtag: string; soll: number; letzteBuchung: string | null; protokolle: Protokoll[]; ich: string }
 
 /** Konten für den Kassensturz: hinterlegte „Kasse und Konten ohne Bankdatei“, die Geldkonten sind; Vorschlag Konto 1000 */
 export function kassenKonten(konten: Konto[], manuellKonten: string[]): Konto[] {
   return manuellKonten.map((k) => konten.find((x) => x.konto === k && x.aktiv && (x.kennzahl === 'BA' || x.kennzahl === 'BK'))).filter((x): x is Konto => !!x);
+}
+
+/** Zuletzt erfasste Zählung mit Stückelung (Protokolle kommen nach Stichtag sortiert – maßgeblich ist die zuletzt gespeicherte) */
+export function letzteZaehlung<T extends { id: number; stueckelung: Record<string, number | undefined> | null }>(protokolle: T[]): T | null {
+  return protokolle.filter((p) => p.stueckelung && Object.keys(p.stueckelung).length).sort((a, b) => b.id - a.id)[0] ?? null;
 }
 
 export function KassensturzDialog({ open, konten, start, stichtag: startTag, buchen, differenz, onClose, onDifferenz }: {
@@ -34,7 +42,7 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
   /** manuelle Buchung erlaubt und eingeschaltet → Knopf „Differenz buchen“ */
   differenz: boolean; onClose: () => void;
   /** „Differenz buchen“: manuelle Buchung auf dem Konto mit Betrag (+ = mehr in der Kasse) vorbelegen */
-  onDifferenz: (konto: string, d: { datum: string; text: string; betrag: number }) => void;
+  onDifferenz: (konto: string, d: { datum: string; text: string; betrag: number; belege?: number[] }) => void;
 }) {
   const [konto, setKonto] = useState(start);
   const [stichtag, setStichtag] = useState(heute());
@@ -49,17 +57,33 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
   const [zeuge, setZeuge] = useState('');
   const [gespeichert, setGespeichert] = useState<Protokoll | null>(null);
   const [offen, setOffen] = useState<number | null>(null);
+  /** Vorschlag aus der letzten Zählung (Torsten 21.12.2026): Anzahlen vorbelegen, nachzählen und ändern */
+  const [vorlage, setVorlage] = useState<Protokoll | null>(null);
+  const [hinweise, setHinweise] = useState<string[]>([]);
+  const [pdf, setPdf] = useState<Protokoll | null>(null);
+  /** nur beim ersten Laden nach dem Öffnen vorbelegen – ein späterer Wechsel des Stichtags überschreibt nichts */
+  const vorschlagen = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     setKonto(konten.some((k) => k.konto === start) ? start : konten[0]?.konto ?? '');
-    setStichtag(startTag && startTag <= heute() ? startTag : heute()); zl.setStueck({}); setSummeText(''); setBemerkung(''); setZeuge(''); setGespeichert(null); setFehler(null); setOffen(null);
+    setStichtag(startTag && startTag <= heute() ? startTag : heute()); zl.setStueck({}); setSummeText(''); setBemerkung(''); setZeuge(''); setGespeichert(null); setFehler(null); setOffen(null); setVorlage(null); setHinweise([]); vorschlagen.current = true;
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open || !konto || !stichtag) return;
     setStand(null); setFehler(null);
-    api.get<Stand>(`${F}/kassensturz${qs({ konto, stichtag })}`).then((s) => { setStand(s); setVon((v) => v || s.ich); }).catch((e) => setFehler(e.message));
-  }, [open, konto, stichtag]);
+    api.get<Stand>(`${F}/kassensturz${qs({ konto, stichtag })}`).then((s) => {
+      setStand(s); setVon((v) => v || s.ich);
+      // letzte Zählung mit Stückelung vorschlagen (einmal je Öffnen)
+      if (!vorschlagen.current) return;
+      vorschlagen.current = false;
+      const letzte = letzteZaehlung(s.protokolle);
+      if (letzte) {
+        zl.setStueck(Object.fromEntries(Object.entries(letzte.stueckelung ?? {}).map(([k, n]) => [k, String(n)])));
+        setVorlage(letzte); setZaehlliste(true);
+      }
+    }).catch((e) => setFehler(e.message));
+  }, [open, konto, stichtag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
   const g = zaehlliste ? (zl.hatListe && zl.ok ? zl.summe : NaN) : betragLesen(summeText) ?? NaN;
@@ -73,12 +97,12 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
   async function speichern() {
     setBusy(true); setFehler(null);
     try {
-      const p = await api.post<Protokoll>(`${F}/kassensturz`, {
+      const p = await api.post<Protokoll & { warnungen: string[] }>(`${F}/kassensturz`, {
         konto, stichtag, gezaehlt: g, stueckelung: zaehlliste ? zl.stueckelung() : null, bemerkung: bemerkung.trim() || null, gezaehlt_von: von.trim(), zeuge: zeuge.trim() || null,
       });
-      setGespeichert(p);
+      setGespeichert(p); setHinweise(p.warnungen ?? []);
       setStand((s) => (s ? { ...s, protokolle: [p, ...s.protokolle] } : s));
-      toast(`Kassensturz ${dat(p.stichtag)} gespeichert`);
+      toast(p.doc_id ? `Kassensturz ${dat(p.stichtag)} gespeichert, PDF in Paperless abgelegt` : `Kassensturz ${dat(p.stichtag)} gespeichert`);
     } catch (e) {
       setFehler((e as Error).message);
     } finally {
@@ -86,7 +110,23 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
     }
   }
 
-  const differenzBuchen = (p: Protokoll) => onDifferenz(p.konto, { datum: p.stichtag, text: `Kassendifferenz Kassensturz ${dat(p.stichtag)}`, betrag: p.differenz });
+  // das Protokoll-PDF hängt als Beleg an der Differenzbuchung (Torsten 21.12.2026)
+  const differenzBuchen = (p: Protokoll) => onDifferenz(p.konto, { datum: p.stichtag, text: `Kassendifferenz Kassensturz ${dat(p.stichtag)}`, betrag: p.differenz, belege: p.doc_id ? [p.doc_id] : [] });
+
+  async function ablegen(p: Protokoll) {
+    setBusy(true); setFehler(null);
+    try {
+      const n = await api.post<Protokoll & { warnungen: string[] }>(`${F}/kassensturz/${p.id}/ablegen`, {});
+      setHinweise(n.warnungen ?? []);
+      setStand((s) => (s ? { ...s, protokolle: s.protokolle.map((x) => (x.id === n.id ? n : x)) } : s));
+      if (gespeichert?.id === n.id) setGespeichert(n);
+      if (n.doc_id) toast('Protokoll-PDF in Paperless abgelegt');
+    } catch (e) {
+      setFehler((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return createPortal(
     <Dialog open stretch={istKlein()} headerText={`Kassensturz – ${konto} ${kontoName}`} onClose={onClose}
@@ -94,16 +134,19 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
               {gespeichert && Math.abs(gespeichert.differenz) >= 0.01 && differenz && (
                 <Button design="Emphasized" icon="add" onClick={() => differenzBuchen(gespeichert)} tooltip="Öffnet die manuelle Buchung mit Konto, Datum und Betrag – das Gegenkonto wählst du selbst">Differenz buchen</Button>
               )}
+              {gespeichert && <Button icon="pdf-attachment" onClick={() => setPdf(gespeichert)}>PDF</Button>}
+              {gespeichert && !gespeichert.doc_id && buchen && <Button icon="upload" disabled={busy} onClick={() => ablegen(gespeichert)}>In Paperless ablegen</Button>}
               {!gespeichert && <Button design="Emphasized" icon="save" disabled={busy || !ok} onClick={speichern}>Kassensturz speichern</Button>}
               <Button onClick={onClose}>{gespeichert ? 'Schließen' : 'Abbrechen'}</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       {gespeichert && (
         <MessageStrip design={Math.abs(gespeichert.differenz) < 0.01 ? 'Positive' : 'Critical'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
-          Kassensturz gespeichert. {Math.abs(gespeichert.differenz) < 0.01
+          Kassensturz gespeichert{gespeichert.doc_id ? ', Protokoll-PDF in Paperless abgelegt' : ''}. {Math.abs(gespeichert.differenz) < 0.01
             ? 'Kasse und Buchhaltung stimmen überein.'
-            : `Differenz ${gespeichert.differenz > 0 ? '+' : ''}${eur(gespeichert.differenz)} – mit „Differenz buchen“ gleichst du die Buchhaltung an das gezählte Geld an.`}
+            : `Differenz ${gespeichert.differenz > 0 ? '+' : ''}${eur(gespeichert.differenz)} – mit „Differenz buchen“ gleichst du die Buchhaltung an das gezählte Geld an${gespeichert.doc_id ? '; das Protokoll hängt dort als Beleg' : ''}.`}
         </MessageStrip>
       )}
+      {hinweise.map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
       <div className="portal-kasse__sturz">
         <div className="portal-kasse__spalte">
           <div className="portal-kasse__feld">
@@ -111,6 +154,12 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
               <Label required>Bargeld zählen</Label>
               <Button design="Transparent" disabled={!!gespeichert} onClick={() => setZaehlliste(!zaehlliste)}>{zaehlliste ? 'Nur Summe eingeben' : 'Nach Scheinen und Münzen'}</Button>
             </div>
+            {vorlage && !gespeichert && zaehlliste && (
+              <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.25rem' }}>
+                Vorgeschlagen: die letzte Zählung vom {dat(vorlage.stichtag)} ({eur(vorlage.gezaehlt)}). Bitte nachzählen und die Anzahlen ändern, die nicht mehr stimmen.{' '}
+                <Button design="Transparent" icon="clear-all" onClick={() => { zl.setStueck({}); setVorlage(null); }}>Liste leeren</Button>
+              </MessageStrip>
+            )}
             {zaehlliste ? <Zaehlliste z={zl} disabled={!!gespeichert} />
               : <Input value={summeText} disabled={!!gespeichert} inputMode="decimal" placeholder="Bargeld in der Kasse" onInput={(e) => setSummeText(e.target.value)} style={{ width: '100%' }} />}
           </div>
@@ -163,12 +212,16 @@ export function KassensturzDialog({ open, konten, start, stichtag: startTag, buc
                   {p.stueckelung && Object.keys(p.stueckelung).length
                     ? ALLE_STUECKE.filter((w) => p.stueckelung?.[String(w)]).map((w) => `${p.stueckelung![String(w)]} × ${stueckText(w)}`).join(' · ')
                     : 'nur Summe eingegeben'}
+                  <br />
+                  <Button design="Transparent" icon="pdf-attachment" onClick={() => setPdf(p)}>PDF</Button>
+                  {!p.doc_id && buchen && <Button design="Transparent" icon="upload" disabled={busy} onClick={() => ablegen(p)}>In Paperless ablegen</Button>}
                 </div>
               )}
             </div>
           ))}
         </div>
       )}
+      {pdf && <PdfDialog url={`${F}/kassensturz/${pdf.id}/pdf`} title={`Kassensturz ${pdf.konto} ${dat(pdf.stichtag)}`} filename={`Kassensturz_${pdf.konto}_${pdf.stichtag}.pdf`} onClose={() => setPdf(null)} />}
     </Dialog>,
     document.body,
   );

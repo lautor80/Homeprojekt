@@ -2,6 +2,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { condense, heute } from '../format.js';
 import { anfangsbestand, kontostand, salden } from '../fi/daten.js';
+import { kassenstuerzeJahr } from '../fi/kassensturz.js';
 import {
   ERGEBNIS_TEXT, GRUND_TEXT, abschlussFehler, anfangStimmt, pruefungOffen, bestandDifferenz, bestandStimmt, cent, fortschritt, stichprobeWaehlen, type Ergebnis, type Grund,
 } from './regeln.js';
@@ -110,7 +111,9 @@ export async function pruefungLesen(db: Db, id: number) {
     .map((r) => [r.adrnr as string, { weg: r.weg as 'PORTAL' | 'QR', am: new Date(r.erstellt_am as string).toISOString(), name: r.name as string }]));
   // je gewähltem Prüfer: bestätigt (Weg, Zeitpunkt) oder offen
   const bestaetigungen = pruefer_liste.map((p) => ({ adrnr: p.adrnr, name: p.name, weg: best.get(p.adrnr)?.weg ?? null, am: best.get(p.adrnr)?.am ?? null }));
-  return { ...kopf, pruefer_liste, bestaetigungen, bestaende, belege, feststellungen, fortschritt: fortschritt({ bestaende, belege, feststellungen }), belege_im_jahr: Number(g?.n ?? 0) };
+  // Kassenstürze des Jahres (FI-Belege → Kassensturz) mit Protokoll-PDF – zur Ansicht für die Prüfer
+  const kassenstuerze = await kassenstuerzeJahr(db, kopf.jahr);
+  return { ...kopf, pruefer_liste, bestaetigungen, bestaende, belege, feststellungen, kassenstuerze, fortschritt: fortschritt({ bestaende, belege, feststellungen }), belege_im_jahr: Number(g?.n ?? 0) };
 }
 
 /** Prüfung für ein Geschäftsjahr anlegen; die Salden der Geldkonten zum 31.12. werden dabei festgehalten */
