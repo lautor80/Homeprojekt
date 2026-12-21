@@ -29,8 +29,8 @@ import { PaperlessError } from '../../../../server/src/lib/paperless.js';
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
-import { kassenSoll, kassenstuerze, kassenstuerzeZeitraum, kassensturzLesen, kassensturzSpeichern } from './kassensturz.js';
-import { kassensturzAblegen, kassensturzDatei, kassensturzPdf } from './kassensturz-pdf.js';
+import { kassenSoll, kassenstuerze, kassenstuerzeZeitraum, kassensturzKorrigieren, kassensturzLesen, kassensturzSpeichern } from './kassensturz.js';
+import { kassensturzAblegen, kassensturzDatei, kassensturzNeueVersion, kassensturzPdf } from './kassensturz-pdf.js';
 
 /**
  * Belege, die im Portal schon einer Buchung zugeordnet sind, in Paperless aber noch „SAP“ leer haben
@@ -532,6 +532,26 @@ export async function fiRoutes(app: FastifyInstance) {
       ablage = { docId: null, warnungen: [`Protokoll-PDF nicht in Paperless abgelegt: ${(e as Error).message} – später mit „In Paperless ablegen“ nachholen.`] };
     }
     return { ...k, doc_id: ablage.docId, warnungen: ablage.warnungen };
+  });
+
+  /** Korrektur nur mit Kommentar: neue Fassung, vorige bleibt erhalten, in Paperless neue Version desselben Dokuments */
+  app.post('/fi/kassensturz/:id/korrigieren', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const b = z.object({
+      grund: z.string().trim().min(1, 'Bitte kurz begründen, warum der Kassensturz korrigiert wird').max(500),
+      gezaehlt: z.coerce.number().min(0).max(1_000_000),
+      stueckelung: z.record(z.string(), z.number().int().min(0).max(100_000)).nullish(),
+      bemerkung: z.string().max(500).nullish(), gezaehlt_von: z.string().trim().min(1, 'Bitte angeben, wer gezählt hat').max(80),
+      zeuge: z.string().max(80).nullish(),
+    }).parse(req.body);
+    const k = await change(req, async (tx) => kassensturzKorrigieren(tx, id, b, benutzer(req), await abgeschlossenBis(tx)), { reason: b.grund });
+    let ablage: { docId: number | null; warnungen: string[] };
+    try {
+      ablage = await kassensturzNeueVersion(DB, await vereinLesen(), id, benutzer(req));
+    } catch (e) {
+      ablage = { docId: k.doc_id, warnungen: [`Neue Fassung nicht in Paperless abgelegt: ${(e as Error).message}`] };
+    }
+    return { ...(await kassensturzLesen(DB, id)), warnungen: ablage.warnungen };
   });
 
   app.post('/fi/kassensturz/:id/ablegen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {

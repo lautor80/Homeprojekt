@@ -32,6 +32,17 @@ export interface Kassensturz {
   erfasst_von: string; erfasst_am: string;
   /** Paperless-Dokument des Protokolls (null: noch nicht abgelegt) */
   doc_id: number | null;
+  /** 1 = Original, je Korrektur +1; Kommentar und wer/wann der letzten Korrektur */
+  fassung: number; korrektur_grund: string | null; korrigiert_von: string | null; korrigiert_am: string | null;
+  /** bei der Korrektur schon gebuchte Kassendifferenz (in soll enthalten) */
+  gebucht: number;
+  /** frühere Fassungen, neueste zuerst */
+  fassungen: Fassung[];
+}
+
+export interface Fassung {
+  fassung: number; soll: number; gezaehlt: number; differenz: number; gebucht: number; stueckelung: KasseStueckelung | null; bemerkung: string | null;
+  gezaehlt_von: string; zeuge: string | null; erfasst_von: string; erfasst_am: string; korrektur_grund: string | null;
 }
 
 export interface KassensturzEingabe {
@@ -68,11 +79,68 @@ export async function kassensturzSpeichern(tx: Db, d: KassensturzEingabe, heute:
 export async function kassenstuerze(db: Db, konto: string, id?: number): Promise<Kassensturz[]> {
   const rows = await db`
     select id, konto, stichtag::text as stichtag, soll::float8 as soll, gezaehlt::float8 as gezaehlt, differenz::float8 as differenz,
-           stueckelung, bemerkung, gezaehlt_von, zeuge, erfasst_von, to_char(erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am, doc_id
+           stueckelung, bemerkung, gezaehlt_von, zeuge, erfasst_von, to_char(erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am, doc_id,
+           fassung, korrektur_grund, korrigiert_von, to_char(korrigiert_am, 'YYYY-MM-DD"T"HH24:MI') as korrigiert_am, gebucht::float8 as gebucht
       from tco.fikassensturz
      where konto = ${konto} ${id ? db`and id = ${id}` : db``}
      order by stichtag desc, id desc limit 100`;
-  return rows as unknown as Kassensturz[];
+  return fassungenAnhaengen(db, rows as unknown as Kassensturz[]);
+}
+
+async function fassungenAnhaengen<T extends { id: number }>(db: Db, liste: T[]): Promise<(T & { fassungen: Fassung[] })[]> {
+  if (!liste.length) return [];
+  const f = await db`
+    select kassensturz_id, fassung, soll::float8 as soll, gezaehlt::float8 as gezaehlt, differenz::float8 as differenz, gebucht::float8 as gebucht,
+           stueckelung, bemerkung, gezaehlt_von, zeuge, erfasst_von, to_char(erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am, korrektur_grund
+      from tco.fikassensturz_fassung where kassensturz_id in ${db(liste.map((k) => k.id))} order by fassung desc`;
+  return liste.map((k) => ({ ...k, fassungen: f.filter((x) => Number(x.kassensturz_id) === k.id).map(({ kassensturz_id: _, ...x }) => x as unknown as Fassung) }));
+}
+
+/** Kassendifferenz, die schon gebucht ist: Buchungen auf dem Konto, an denen das Protokoll-PDF als Beleg hängt (ohne stornierte) */
+export async function differenzGebucht(db: Db, konto: string, docId: number | null): Promise<number> {
+  if (!docId) return 0;
+  const [r] = await db`
+    select coalesce(sum(coalesce(b.soll, 0) - coalesce(b.haben, 0)), 0)::float8 as s from tco.fibuchungen b
+     where b.konto = ${konto} and b.storno_zu is null
+       and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
+       and b.internenr in (select internenr from tco.fipapermap where ltrim(doknr, '0') = ${String(docId)})`;
+  return runden(Number(r?.s ?? 0));
+}
+
+export interface KorrekturEingabe {
+  grund: string; gezaehlt: number; stueckelung?: KasseStueckelung | null; bemerkung?: string | null; gezaehlt_von: string; zeuge?: string | null;
+}
+
+/**
+ * Korrektur eines gespeicherten Kassensturzes: nur mit Kommentar, nicht in abgeschlossenen Perioden. Die bisherige Fassung bleibt
+ * unverändert in fikassensturz_fassung; Soll wird zum selben Stichtag neu gelesen (enthält eine schon gebuchte Kassendifferenz),
+ * Differenz = noch zu buchender Rest.
+ */
+export async function kassensturzKorrigieren(tx: Db, id: number, d: KorrekturEingabe, wer: string, abgeschlossenBis: string | null): Promise<Kassensturz> {
+  const alt = await kassensturzLesen(tx, id);
+  if (!d.grund.trim()) throw new BusinessError('Bitte kurz begründen, warum der Kassensturz korrigiert wird.');
+  if (abgeschlossenBis && alt.stichtag.slice(0, 7) <= abgeschlossenBis) {
+    throw new BusinessError(`Der Stichtag ${alt.stichtag.split('-').reverse().join('.')} liegt in einer abgeschlossenen Periode – keine Korrektur mehr möglich.`);
+  }
+  if (!Number.isFinite(d.gezaehlt) || d.gezaehlt < 0) throw new BusinessError('Bitte das gezählte Bargeld angeben.');
+  if (!d.gezaehlt_von.trim()) throw new BusinessError('Bitte angeben, wer gezählt hat.');
+  const stueck = d.stueckelung && Object.keys(d.stueckelung).length ? d.stueckelung : null;
+  if (stueck && Math.abs(kasseStueckelungSumme(stueck) - d.gezaehlt) >= 0.01) throw new BusinessError('Die Zählliste ergibt eine andere Summe als „Gezählt“.');
+  const soll = await kassenSoll(tx, alt.konto, alt.stichtag);
+  const gebucht = await differenzGebucht(tx, alt.konto, alt.doc_id);
+  const differenz = runden(d.gezaehlt - soll);
+  if (Math.abs(differenz) >= 0.01 && !d.bemerkung?.trim()) throw new BusinessError('Bei einer Differenz bitte kurz den Grund eintragen.');
+  await tx`
+    insert into tco.fikassensturz_fassung (kassensturz_id, fassung, soll, gezaehlt, differenz, gebucht, stueckelung, bemerkung, gezaehlt_von, zeuge, erfasst_von, erfasst_am, korrektur_grund)
+    select id, fassung, soll, gezaehlt, differenz, gebucht, stueckelung, bemerkung, gezaehlt_von, zeuge,
+           coalesce(korrigiert_von, erfasst_von), coalesce(korrigiert_am, erfasst_am), korrektur_grund
+      from tco.fikassensturz where id = ${id}`;
+  await tx`
+    update tco.fikassensturz set soll = ${soll}, gezaehlt = ${runden(d.gezaehlt)}, differenz = ${differenz}, gebucht = ${gebucht},
+           stueckelung = ${stueck ? tx.json(stueck) : null}, bemerkung = ${d.bemerkung?.trim() || null}, gezaehlt_von = ${d.gezaehlt_von.trim()},
+           zeuge = ${d.zeuge?.trim() || null}, fassung = fassung + 1, korrektur_grund = ${d.grund.trim()}, korrigiert_von = ${wer}, korrigiert_am = now()
+     where id = ${id}`;
+  return kassensturzLesen(tx, id);
 }
 
 /** ein Protokoll nach Nummer (für PDF und Ablage) */
@@ -97,13 +165,14 @@ export async function kassenstuerzeZeitraum(db: Db, konto: string, von: string, 
 }
 
 /** alle Kassenstürze eines Geschäftsjahres (Kassenprüfung), nach Stichtag aufsteigend */
-export async function kassenstuerzeJahr(db: Db, jahr: number): Promise<(Kassensturz & { konto_name: string })[]> {
+export async function kassenstuerzeJahr(db: Db, jahr: number) {
   const rows = await db`
     select s.id, s.konto, coalesce(k.name, '') as konto_name, s.stichtag::text as stichtag, s.soll::float8 as soll, s.gezaehlt::float8 as gezaehlt,
            s.differenz::float8 as differenz, s.stueckelung, s.bemerkung, s.gezaehlt_von, s.zeuge, s.erfasst_von,
-           to_char(s.erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am, s.doc_id
+           to_char(s.erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am, s.doc_id, s.fassung, s.korrektur_grund, s.korrigiert_von,
+           to_char(s.korrigiert_am, 'YYYY-MM-DD"T"HH24:MI') as korrigiert_am, s.gebucht::float8 as gebucht
       from tco.fikassensturz s left join tco.fikonten k on k.konto = s.konto
      where s.stichtag between ${`${jahr}-01-01`} and ${`${jahr}-12-31`}
      order by s.stichtag, s.id`;
-  return rows as unknown as (Kassensturz & { konto_name: string })[];
+  return fassungenAnhaengen(db, rows as unknown as (Kassensturz & { konto_name: string })[]);
 }
