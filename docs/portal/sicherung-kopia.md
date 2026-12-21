@@ -68,7 +68,7 @@ Gemessen auf einer Testdatenbank (527 MB Abzug): erster Lauf 174 MB, Folgetage 0
 | Tests (mit echtem Kopia gegen einen Ordner, `KOPIA_TEST_PFAD`) | `server/test/kopia_sicherung.test.ts`, `kopia_logik.test.ts` |
 
 - Kopia 0.23.1 wird im Build mit Prüfsumme geladen; `pg_dump`, `pg_restore`, `psql` kommen aus `postgres:16-bookworm` und
-  müssen zur Hauptversion des Datenbankservers passen. Die CI baut das Image bei Änderungen am `Dockerfile` (Job
+  müssen zur Hauptversion des Datenbankservers passen (neuere Programme als der Server: Test und Rücksicherung lehnen mit klarer Meldung ab). Scheitert ein Glied der Kette Kopia → pg_restore → psql, werden die anderen beendet. Die CI baut das Image bei Änderungen am `Dockerfile` (Job
   `image-pruefen`).
 - Arbeitsordner von Kopia: `/tmp/portal-kopia/…` (Konfiguration und höchstens 200 MB Zwischenspeicher), darf verloren gehen.
 - WebDAV-Adresse: `<Nextcloud>/remote.php/dav/files/<Benutzer>/<Ordner>`, unkodiert an Kopia übergeben.

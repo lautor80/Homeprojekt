@@ -107,8 +107,9 @@ export class Kopia {
       o.stdin.pipe(kind.stdin!);
       kind.stdin!.on('error', () => undefined); // Kopia beendet → Schreibfehler am Rohr ist Folge, nicht Ursache
     }
-    const zeit = o.timeoutMs ? setTimeout(() => kind.kill('SIGTERM'), o.timeoutMs) : null;
-    const abbruch = () => kind.kill('SIGTERM');
+    // beenden und die Ausgabe leerlaufen lassen: hängt sie an einem Rohr, das niemand mehr liest, käme sonst nie „close“
+    const abbruch = () => { kind.kill('SIGTERM'); kind.stdout!.unpipe(); kind.stdout!.resume(); };
+    const zeit = o.timeoutMs ? setTimeout(abbruch, o.timeoutMs) : null;
     o.signal?.addEventListener('abort', abbruch);
     try {
       const code = await new Promise<number | null>((ok, fehler) => {

@@ -25,7 +25,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { kopiaHinweis, vergleichen, vorspann, neustartSetzen } = await import('../src/kopia-sicherung.js');
+const { kopiaHinweis, vergleichen, vorspann, neustartSetzen, pgPasst } = await import('../src/kopia-sicherung.js');
 const { kopiaMeldung, webdavUrl } = await import('../src/lib/kopia.js');
 const { wartung } = await import('../src/wartung.js');
 
@@ -86,6 +86,10 @@ test('Hilfsfunktionen: WebDAV-Adresse, Fehlermeldung ohne Kennwort, Vergleich, V
   assert.match(kopiaHinweis({ aktiv: true, letzteSicherung: '2026-12-19T01:30:00Z', letzterFehler: null, test: null, jetzt })!.titel, /Keine aktuelle/);
   assert.match(kopiaHinweis({ aktiv: true, letzteSicherung: '2026-12-20T01:30:00Z', letzterFehler: { zeit: '2026-12-21T01:30:00Z', meldung: 'x' }, test: null, jetzt })!.titel, /fehlgeschlagen/);
   assert.match(kopiaHinweis({ aktiv: true, letzteSicherung: '2026-12-21T01:30:00Z', letzterFehler: null, test: { ok: false, meldung: 'y' }, jetzt })!.titel, /Rücksicherungstest/);
+  // Abzug neuerer Programme passt nicht in einen älteren Server (pg_dump 18 → Server 16 scheiterte in der CI)
+  assert.equal(pgPasst({ programm: 16, server: 16 }), null);
+  assert.equal(pgPasst({ programm: 16, server: 17 }), null);
+  assert.match(pgPasst({ programm: 18, server: 16 })!, /neuer als der Datenbankserver/);
 });
 
 test('Einrichten: Passwort mindestens 12 Zeichen und Bestätigung „außerhalb aufbewahrt“ Pflicht; Passwort nie in der Antwort', async () => {

@@ -29,13 +29,17 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       # Kopia für den Test der Sicherung mit Delta-Load (server/test/kopia_sicherung.test.ts) – dieselbe Version wie im Dockerfile
-      - name: Kopia installieren
+      - name: Kopia und Datenbank-Programme installieren
         run: |
           V=$(sed -n 's/^ARG KOPIA_VERSION=//p' Dockerfile); S=$(sed -n 's/^ARG KOPIA_SHA256=//p' Dockerfile)
           curl -fsSL -o /tmp/kopia.tgz "https://github.com/kopia/kopia/releases/download/v${V}/kopia-${V}-linux-x64.tar.gz"
           echo "${S}  /tmp/kopia.tgz" | sha256sum -c -
           sudo tar -xzf /tmp/kopia.tgz -C /usr/local/bin --strip-components=1 "kopia-${V}-linux-x64/kopia"
-          kopia --version && pg_dump --version
+          # pg_dump/pg_restore/psql in der Version des Datenbankservers (postgres:16, wie im Image) – der Runner bringt eine neuere mit,
+          # deren Abzug sich nicht in Version 16 einspielen lässt
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          kopia --version && /usr/lib/postgresql/16/bin/pg_dump --version
       - run: npm test
         env:
           TEST_DATABASE_URL: postgres://portal:portal@localhost:5432/portal_test

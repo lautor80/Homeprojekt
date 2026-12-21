@@ -98,7 +98,41 @@ function programm(bin: string, args: string[], o: { env?: NodeJS.ProcessEnv; std
     k.on('close', (code) => (code === 0 ? ok() : fehler(new BusinessError(`${bin} ist gescheitert: ${err.trim().split('\n').slice(-3).join(' ') || `Rückgabewert ${code}`}`))));
   });
   fertig.catch(() => undefined);
-  return { fertig, stdout: k.stdout!, stdin: k.stdin, kill: () => k.kill('SIGTERM') };
+  // beenden und die Ausgabe leerlaufen lassen (sonst käme an einem verstopften Rohr nie „close“)
+  return { fertig, stdout: k.stdout!, stdin: k.stdin, kill: () => { k.kill('SIGTERM'); k.stdout!.unpipe(); k.stdout!.resume(); } };
+}
+
+/**
+ * Mehrere Programme hintereinander (Kopia → pg_restore → psql): scheitert eines, werden alle anderen beendet. Sonst bliebe
+ * z. B. Kopia für immer an einem Rohr hängen, das niemand mehr liest. Gemeldet wird der erste Fehler (die eigentliche Ursache).
+ */
+async function kette(ab: AbortController, programme: Programm[], teile: Promise<unknown>[]): Promise<void> {
+  let erster: unknown;
+  const stopp = (e: unknown) => {
+    if (erster === undefined) { erster = e ?? new Error('abgebrochen'); ab.abort(); for (const pr of programme) pr.kill(); }
+  };
+  await Promise.allSettled(teile.map((t) => t.catch(stopp)));
+  if (erster !== undefined) throw erster;
+}
+
+/** Hauptversion eines PostgreSQL-Programms bzw. des Servers */
+async function pgVersionen(): Promise<{ programm: number; server: number }> {
+  const aus = await new Promise<string>((ok, fehler) => {
+    const k = spawn('pg_restore', ['--version'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let t = '';
+    k.stdout.on('data', (d) => { t += d; });
+    k.on('error', () => fehler(new BusinessError('Das Programm pg_restore fehlt auf dem Server.')));
+    k.on('close', () => ok(t));
+  });
+  const [{ v }] = await sql`select current_setting('server_version_num')::int / 10000 as v`;
+  return { programm: Number(/\(PostgreSQL\) (\d+)/.exec(aus)?.[1] ?? 0), server: Number(v) };
+}
+
+/** Ein Abzug neuerer Programme lässt sich nicht in einen älteren Server einspielen – das vorher klar sagen */
+export function pgPasst(v: { programm: number; server: number }): string | null {
+  return v.programm > v.server
+    ? `Die Datenbank-Programme im Portal (PostgreSQL ${v.programm}) sind neuer als der Datenbankserver (PostgreSQL ${v.server}). Zurücksichern geht nur mit gleicher Hauptversion.`
+    : null;
 }
 
 // ---------------------------------------------------------------- Zählen
@@ -302,13 +336,16 @@ async function testIntern(o: { von: string; ausloeser: 'JOB' | 'HAND'; standId?:
   let stand: Stand | null = null;
   try {
     stand = await standFinden(o.k, o.standId);
+    const passt = pgPasst(await pgVersionen());
+    if (passt) throw new BusinessError(passt);
     log(`Rücksicherungstest mit dem Stand vom ${new Date(stand.start).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })} in die Prüf-Datenbank ${PRUEF_DB} …`);
     await pruefDbWeg();
     await sql.unsafe(`create database ${PRUEF_DB}`);
     const rest = programm('pg_restore', ['--no-owner', '--exit-on-error', `--dbname=${PRUEF_DB}`], { env: pgEnv(PRUEF_DB), stdin: true });
     const rohr = new PassThrough();
     rohr.pipe(rest.stdin as NodeJS.WritableStream);
-    await Promise.all([o.k.lesen(stand, rohr).catch((e) => { rest.kill(); throw e; }), rest.fertig]);
+    const ab = new AbortController();
+    await kette(ab, [rest], [o.k.lesen(stand, rohr, ab.signal), rest.fertig]);
     const u = new URL(config.databaseUrl);
     u.pathname = `/${PRUEF_DB}`;
     const db = postgres(u.toString(), { max: 1, onnotice: () => {} });
@@ -393,6 +430,8 @@ export async function ruecksicherungAusfuehren(o: { standId: string; von: string
     const k = await kopiaFuer(c);
     await k.verbinden(false);
     const stand = await standFinden(k, o.standId);
+    const passt = pgPasst(await pgVersionen());
+    if (passt) throw new BusinessError(passt);
     log('Sicherheitsstand von jetzt wird gesichert …');
     const sicher = await sicherungIntern({ art: 'vor-ruecksicherung', von: o.von, ausloeser: 'HAND', log });
     const sicherheit = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' });
@@ -410,7 +449,8 @@ export async function ruecksicherungAusfuehren(o: { standId: string; von: string
       zuSql.stdout.on('end', () => { ein.write(nachspann(c, { von: o.von, stand, sicherheit: `${sicherheit} (${mb(sicher.groesse)})`, laeufe: [...laeufe] })); ein.end(); });
       const rohr = new PassThrough();
       rohr.pipe(zuSql.stdin as NodeJS.WritableStream);
-      await Promise.all([k.lesen(stand, rohr).catch((e) => { zuSql.kill(); psql.kill(); throw e; }), zuSql.fertig, psql.fertig]);
+      const ab = new AbortController();
+      await kette(ab, [zuSql, psql], [k.lesen(stand, rohr, ab.signal), zuSql.fertig, psql.fertig]);
     } catch (e) {
       wartung.aus();
       const t = `Rücksicherung gescheitert – die Datenbank ist unverändert (eine Transaktion). Ursache: ${(e as Error).message}`;
