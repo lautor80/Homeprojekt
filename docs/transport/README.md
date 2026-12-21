@@ -4,6 +4,8 @@ Portierung der abap2UI5-App `Z2UI5_CL_EU_AUFTRAG` mit der Logik aus `ZCL_EU_AUFT
 Einschalten mit `PORTAL_MODULES=transport` in der `.env`. Gotenberg wird dafür **nicht** gebraucht:
 Rechnung, Lieferschein und Transportauftrag werden per Code (PDFKit) erzeugt. **Transportauftrag** (#170): im Kopf Auftrags-Nr. mit dem Hinweis „Bitte immer auf der Rechnung angeben“ und Datum (Kennzeichen und Ladenummer entfallen – die Ladenummer steht weiter bei der Beladestelle); Frachtpreis ist der **Frachtpreis VK** (Preis des Unternehmers; *EK* ist der Preis des Kunden und geht in die Rechnung); am Ende die **Auftragsbedingungen** aus *Stammdaten → Firma* (Absätze durch Leerzeile, Migration 007 belegt sie mit den Euroflex-AGB vor).
 
+**Anwenderhandbuch** (seit 21.12.2026): Bedienung für Disposition und Buchhaltung in `modules/transport/anwenderhandbuch/` (9 Kapitel, Knopf „Hilfe“ in jeder App, PDF unter Hilfe und Videos) – wer eine Euroflex-App ändert, passt im selben Pull Request ihr Kapitel an. Details: `docs/portal/anwenderhandbuch.md`, Abschnitt „Euroflex“.
+
 Die einzelnen Funktionen stehen je in einer eigenen Datei in diesem Ordner (45 Dateien, alphabetisch nach Thema).
 
 Berechtigungen: `transport.auftraege:display|edit`, `transport.rechnungen:create`, `transport.versand:execute`,

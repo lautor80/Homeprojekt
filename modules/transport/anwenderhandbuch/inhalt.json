@@ -1,0 +1,10 @@
+{
+  "titel": "Anwenderhandbuch Euroflex",
+  "teile": [
+    { "nr": 1, "titel": "Euroflex: Erste Schritte", "text": "Was die Auftragsverwaltung kann, wer was darf und wie du deinen Arbeitsplatz einrichtest." },
+    { "nr": 2, "titel": "Euroflex: Aufträge abwickeln", "text": "Aufträge erfassen, abrechnen, drucken und versenden." },
+    { "nr": 3, "titel": "Euroflex: Posteingang", "text": "Eingehende E-Mails den Aufträgen zuordnen und ablegen." },
+    { "nr": 4, "titel": "Euroflex: Stammdaten", "text": "Kontakte, Produkte und Wertelisten pflegen." },
+    { "nr": 5, "titel": "Euroflex: Einrichtung", "text": "Für Administratoren: Einstellungen, Schnittstellen, Funktionen und Rechte von Euroflex." }
+  ]
+}

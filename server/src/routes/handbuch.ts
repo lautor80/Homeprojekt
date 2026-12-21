@@ -31,8 +31,10 @@ export function bildLesen(modul: string, datei: string): Buffer | null {
   return fs.existsSync(p) ? fs.readFileSync(p) : null;
 }
 
-async function marke(): Promise<Marke> {
-  const m = activeModules().find((x) => x.anwenderhandbuch?.marke);
+/** Deckblatt im Layout des Moduls, zu dem das erste gedruckte Kapitel gehört (Euroflex-Benutzer: Euroflex; sonst das erste Modul) */
+async function marke(modul?: string): Promise<Marke> {
+  const mit = activeModules().filter((x) => x.anwenderhandbuch?.marke);
+  const m = mit.find((x) => x.id === modul) ?? mit[0];
   return m ? m.anwenderhandbuch!.marke!() : { name: 'Portal' };
 }
 
@@ -67,7 +69,7 @@ export async function handbuchRoutes(app: FastifyInstance) {
     const ids = q.kapitel ? new Set(q.kapitel.split(',')) : null;
     const kapitel = h.kapitel.filter((k) => !ids || ids.has(k.id));
     if (!kapitel.length) throw new BusinessError('Kein Kapitel zum Drucken gewählt.');
-    const pdf = await handbuchDrucken(h, kapitel, await marke(), heute(), bildLesen);
+    const pdf = await handbuchDrucken(h, kapitel, await marke(kapitel[0].modul), heute(), bildLesen);
     return reply.type('application/pdf').header('cache-control', 'private, no-store')
       .header('content-disposition', `inline; filename="Anwenderhandbuch.pdf"`).send(pdf);
   });
