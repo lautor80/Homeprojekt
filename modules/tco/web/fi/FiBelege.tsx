@@ -33,6 +33,9 @@ import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type
 import { zeitraumAusWert } from './zeitraumwert';
 import './fi.css';
 
+/** Kassensturz zu einem Tag (Übersicht): Hinweis „Gezählt“ in der Tageszeile */
+interface GezaehltTag { id: number; stichtag: string; soll: number; gezaehlt: number; differenz: number; bemerkung: string | null; gezaehlt_von: string; zeuge: string | null }
+
 /** Beschreibung: höchstens so viele Zeichen sichtbar (Spaltenbreite danach), voller Text im Tooltip (Benutzer, 14.12.2026) */
 const TEXT_ZEICHEN = 60;
 /** Breite eines Aktionssymbols am Rechner (Button + Abstand) */
@@ -149,6 +152,9 @@ export function FiBelege() {
   const [geldkonto, setGeldkonto] = useState(false);
   /** Kassensturz der Vereinskasse (Konto 1000) mit Zählhilfe; Differenz → manuelle Buchung vorbelegt */
   const [sturz, setSturz] = useState<false | { konto: string; stichtag?: string }>(false);
+  /** Kassenstürze im geladenen Zeitraum je Stichtag (Hinweis „Gezählt“ in der Tageszeile); neu laden nach dem Dialog */
+  const [stuerze, setStuerze] = useState<Record<string, GezaehltTag[]>>({});
+  const [stuerzeStand, setStuerzeStand] = useState(0);
   /** Karten: höchstens so viele Buchungen auf einmal, weitere über „Weitere anzeigen“ (wie ResponsiveTable) */
   const [kartenAnzahl, setKartenAnzahl] = useState(KARTEN_SEITE);
   const [vorlage, setVorlage] = useState<{ konto: string; datum: string; text: string; betrag: number } | null>(null);
@@ -188,6 +194,15 @@ export function FiBelege() {
   const kontoName = init?.konten.find((k) => k.konto === geladen?.konto)?.name;
   const kasse = init ? kassenKonten(init.konten, init.manuellKonten) : [];
   const kasseStart = kasse.some((k) => k.konto === konto) ? konto : kasse.some((k) => k.konto === '1000') ? '1000' : kasse[0]?.konto ?? '';
+  const istKasse = !!geladen?.konto && kasse.some((k) => k.konto === geladen.konto);
+  useEffect(() => {
+    if (!geladen || !istKasse) { setStuerze({}); return; }
+    api.get<GezaehltTag[]>(`${F}/kassensturz/zeitraum${qs({ konto: geladen.konto, von: geladen.von, bis: geladen.bis })}`).then((l) => {
+      const je: Record<string, GezaehltTag[]> = {};
+      for (const p of l) (je[p.stichtag] ??= []).push(p);
+      setStuerze(je);
+    }).catch(() => setStuerze({}));
+  }, [geladen, istKasse, stuerzeStand]);
 
   async function rechnungWaehlen(z: Zeile, rgnr: string) {
     if (!rgnr || !z.internenr) return;
@@ -259,9 +274,32 @@ export function FiBelege() {
 
   /** Tageszeile eines Kassenkontos: Kassensturz zu diesem Tag (Stichtag = Tag der Gruppe) – Tabelle und Karten */
   function zaehlenKnopf(tag: string) {
-    if (!buchen || !geladen?.konto || !kasse.some((k) => k.konto === geladen.konto)) return null;
+    if (!geladen?.konto || !istKasse) return null;
+    const oeffnen = (e: { stopPropagation: () => void }) => { e.stopPropagation(); setSturz({ konto: geladen.konto, stichtag: tag }); };
+    // Hinweis (Torsten 21.12.2026): zu diesem Tag gibt es schon einen Kassensturz – maßgeblich ist der zuletzt gespeicherte
+    const ps = stuerze[tag];
+    const p = ps?.[ps.length - 1];
+    if (p) {
+      const saldo = salden?.art === 'bestand' ? salden.tag[tag] : undefined;
+      // Buchbestand hat sich seit der Zählung geändert (z. B. Buchung nachträglich zu diesem Tag erfasst oder storniert)
+      const veraltet = saldo !== undefined && Math.abs(saldo - p.soll) >= 0.01;
+      const stimmt = Math.abs(p.differenz) < 0.01;
+      const tip = [
+        `Kassensturz zum ${dat(tag)}${ps.length > 1 ? ` (${ps.length}×, zuletzt gespeichert)` : ''}: gezählt ${eur(p.gezaehlt)} von ${p.gezaehlt_von}${p.zeuge ? `, Zeuge ${p.zeuge}` : ''}`,
+        stimmt ? 'Kasse stimmte mit dem Buchbestand überein.' : `Differenz ${p.differenz > 0 ? '+' : ''}${eur(p.differenz)} zum damaligen Buchbestand ${eur(p.soll)}${p.bemerkung ? ` – ${p.bemerkung}` : ''}.`,
+        veraltet ? `Achtung: Der Saldo dieses Tages ist inzwischen ${eur(saldo!)} (bei der Zählung ${eur(p.soll)}) – seitdem wurde zu diesem Tag gebucht oder storniert.` : '',
+        buchen ? 'Klicken: Kassensturz öffnen (frühere Zählungen, PDF, erneut zählen).' : '',
+      ].filter(Boolean).join('\n');
+      // Spalte ist schmal: immer „Gezählt“, Differenz bzw. geänderter Saldo über Farbe/Symbol und Tooltip
+      const text = 'Gezählt';
+      const design = stimmt && !veraltet ? 'Positive' : 'Critical';
+      return buchen
+        ? <Button design={design === 'Positive' ? 'Positive' : 'Attention'} icon={stimmt && !veraltet ? 'accept' : 'alert'} tooltip={tip} onClick={oeffnen}>{text}</Button>
+        : <span title={tip}><ObjectStatus state={design} showDefaultIcon>{text}</ObjectStatus></span>;
+    }
+    if (!buchen) return null;
     return <Button design="Transparent" icon="money-bills" tooltip={`Kassensturz zum ${dat(tag)}: Bargeld zählen und mit dem Saldo dieses Tages vergleichen`}
-                   onClick={(e) => { e.stopPropagation(); setSturz({ konto: geladen.konto, stichtag: tag }); }}>Zählen</Button>;
+                   onClick={oeffnen}>Zählen</Button>;
   }
 
   /**
@@ -427,7 +465,7 @@ export function FiBelege() {
         return <MenuButton icon="overflow" design="Transparent" items={[zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE]} />;
       },
     },
-  ].map((c) => (c.id === 'datum' || c.Aggregated ? c : { ...c, Aggregated: () => null })) as AnalyticalTableColumnDefinition[], [salden, liste, buchen, storno, geladen, init?.paperless, init?.abgeschlossenBis, init?.konten, init?.manuellKonten, symbole, notizSymbol]); // eslint-disable-line react-hooks/exhaustive-deps
+  ].map((c) => (c.id === 'datum' || c.Aggregated ? c : { ...c, Aggregated: () => null })) as AnalyticalTableColumnDefinition[], [salden, liste, buchen, storno, geladen, init?.paperless, init?.abgeschlossenBis, init?.konten, init?.manuellKonten, symbole, notizSymbol, stuerze, istKasse]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const header = (
     <FlexBox direction="Column" style={{ gap: '0.5rem' }}>
@@ -546,8 +584,8 @@ export function FiBelege() {
                           rechnungen={liste?.rechnungen ?? []} vorlage={vorlage} onClose={() => { setBank(false); setVorlage(null); }}
                           onDone={(t, w) => { setOk(t); if (w.length) setError(w.join('\n')); neuLaden(); }} />
       )}
-      {init && <KassensturzDialog open={!!sturz} konten={kasse} start={sturz ? sturz.konto : kasseStart} stichtag={sturz ? sturz.stichtag : undefined} buchen={buchen} differenz={buchen && an('tco.fi.manuell')} onClose={() => setSturz(false)}
-                                  onDifferenz={(k, d) => { setSturz(false); setVorlage({ konto: k, ...d }); setBank('manuell'); }} />}
+      {init && <KassensturzDialog open={!!sturz} konten={kasse} start={sturz ? sturz.konto : kasseStart} stichtag={sturz ? sturz.stichtag : undefined} buchen={buchen} differenz={buchen && an('tco.fi.manuell')} onClose={() => { setSturz(false); setStuerzeStand((n) => n + 1); }}
+                                  onDifferenz={(k, d) => { setSturz(false); setStuerzeStand((n) => n + 1); setVorlage({ konto: k, ...d }); setBank('manuell'); }} />}
       <BelegeDialog internenr={belege} edit={buchen} onClose={() => setBelege(null)} onChanged={neuLaden} />
       <ZuordnenDialog open={!!zuordnen} ziele={zuordnen ?? []} titel={`Dokumente zuordnen – ${zuordnen?.length ?? 0} Buchung(en) markiert`}
                       onClose={() => setZuordnen(null)} onDone={neuLaden} />

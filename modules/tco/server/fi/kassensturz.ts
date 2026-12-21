@@ -82,6 +82,20 @@ export async function kassensturzLesen(db: Db, id: number): Promise<Kassensturz>
   return (await kassenstuerze(db, k.konto as string, id))[0];
 }
 
+/**
+ * Kassenstürze eines Kontos im Zeitraum (Übersicht FI-Belege, Torsten 21.12.2026: Hinweis in der Tageszeile, dass zu diesem
+ * Tag schon gezählt wurde), nach Stichtag und Erfassung aufsteigend – je Tag zählt der zuletzt gespeicherte.
+ */
+export async function kassenstuerzeZeitraum(db: Db, konto: string, von: string, bis: string): Promise<Kassensturz[]> {
+  const rows = await db`
+    select id, konto, stichtag::text as stichtag, soll::float8 as soll, gezaehlt::float8 as gezaehlt, differenz::float8 as differenz,
+           stueckelung, bemerkung, gezaehlt_von, zeuge, erfasst_von, to_char(erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am, doc_id
+      from tco.fikassensturz
+     where konto = ${konto} and stichtag between ${von} and ${bis}
+     order by stichtag, id`;
+  return rows as unknown as Kassensturz[];
+}
+
 /** alle Kassenstürze eines Geschäftsjahres (Kassenprüfung), nach Stichtag aufsteigend */
 export async function kassenstuerzeJahr(db: Db, jahr: number): Promise<(Kassensturz & { konto_name: string })[]> {
   const rows = await db`

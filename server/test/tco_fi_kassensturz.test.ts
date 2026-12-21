@@ -105,6 +105,13 @@ test('Kassensturz Konto 1000: Soll zum Stichtag, Protokoll, Differenz braucht Gr
   assert.deepEqual(r.body.protokolle.map((p: { stichtag: string; differenz: number }) => [p.stichtag, p.differenz]), [['2026-11-30', -0.5], ['2026-11-30', 0], ['2026-10-31', 0]]);
   assert.equal(r.body.soll, 280);
 
+  // Übersicht: Kassenstürze im Zeitraum für den Hinweis „Gezählt“ in der Tageszeile (je Stichtag aufsteigend)
+  r = await call('GET', `${F}/kassensturz/zeitraum?konto=1000&von=2026-11-01&bis=2026-11-30`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.map((p: { stichtag: string; differenz: number }) => [p.stichtag, p.differenz]), [['2026-11-30', 0], ['2026-11-30', -0.5]]);
+  r = await call('GET', `${F}/kassensturz/zeitraum?konto=1000&von=2026-01-01&bis=2026-10-30`);
+  assert.deepEqual(r.body, []);
+
   // ohne Paperless: gespeichert, Hinweis statt Ablage; PDF jederzeit abrufbar
   r = await call('POST', `${F}/kassensturz`, { konto: '1000', stichtag: '2026-11-30', gezaehlt: 280, gezaehlt_von: 'Kassenwart' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
