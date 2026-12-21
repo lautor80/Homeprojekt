@@ -47,6 +47,18 @@ Protokollführer: Protokoll freigeben
 Helfer: Aufgaben erledigen
 ```
 
+## Erinnerung vor der Sitzung
+
+Zwei Tage vor jeder geplanten Vorstandssitzung bekommt jedes Vorstandsmitglied automatisch eine **Push-Nachricht** und eine **E-Mail**. Darin stehen:
+
+- Termin, Ort und der Link zur Sitzung, dazu die bisherige Tagesordnung,
+- die Bitte, das **Protokoll der vorigen Sitzung zu unterschreiben**, mit Link zur Seite zum Signieren. Diese Bitte bekommt nur, wer noch nicht zur aktuellen Fassung signiert hat. Sind mehrere Protokolle offen, stehen alle darin,
+- die Bitte, **eigene Themen** für die Sitzung einzutragen. Der Link öffnet direkt **Thema parken** im Themenparkplatz.
+
+Die Push-Nachricht führt zum Signieren, wenn ein Protokoll offen ist, sonst zur Sitzung.
+
+![E-Mail und Push-Nachricht zwei Tage vor der Sitzung: Termin, Link zur Sitzung, Protokoll zum Unterschreiben, neues Thema und bisherige Tagesordnung (Beispiel mit erfundenen Namen)](bilder/vorstand-sitzung-erinnerung.png)
+
 ## Aufgaben
 
 Es gibt nur eine Art von Aufgabe, egal wo du sie anlegst: in der Sitzung am Tagesordnungspunkt, im Thema, im Projekt, aus einer Checkliste oder frei mit **Neue Aufgabe**. Jede Aufgabe hat einen Verantwortlichen, einen Termin, einen Verlauf mit Antworten und eigene Dateien.
@@ -159,6 +171,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Nach **Sitzung beenden** im Abschnitt Signatur **Zustimmung**, **Enthaltung** oder **Ablehnung** wählen, ggf. Kommentar, absenden.
 - **Wer darf:** wer in der Teilnehmerliste steht und einem Mitglied zugeordnet ist.
 - **Danach:** Die Signatur steht unveränderlich im Protokoll; eine neue Meinung kommt als weitere Zeile dazu, es gilt die letzte.
+
+### Erinnerung vor der Sitzung (automatisch)
+
+- **So geht es:** Nichts zu tun – der Job **Vorstandssitzung: Erinnerung zwei Tage vorher** läuft täglich um 8 Uhr (Administration → System → Jobs, dort auch **Jetzt ausführen**). Den Text änderst du unter Einstellungen → TC Oberthal → E-Mail-Texte („Vorstandssitzung: Erinnerung zwei Tage vorher“). Push abschalten kann jeder für sich unter **Benachrichtigungen** im Benutzermenü.
+- **Wer darf:** Empfänger sind die Mitglieder der Gruppe „Vorstand“ und die Vorstands-Teilnehmer der Sitzung. Den Job einplanen oder starten darf, wer Jobs verwaltet; der Lauf braucht Vorstandssitzungen bearbeiten (`tco.vorstand:edit`).
+- **Danach:** Jedes Vorstandsmitglied wird je Termin einmal erinnert. Wird die Sitzung verschoben, kommt zum neuen Termin eine neue Erinnerung. Nicht erinnert wird zu Generalversammlungen, abgesagten Terminen und Sitzungen, die schon laufen. Wer keine E-Mail-Adresse hat, bekommt nur die Push-Nachricht; das steht als Warnung im Protokoll des Jobs. Ist das Protokoll der Sitzung davor noch nicht im Entwurf, weist das Jobprotokoll darauf hin.
 
 ### Protokoll freigeben und Freigabe zurücknehmen
 
@@ -333,4 +351,5 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Ich kann nicht signieren. | Signieren darf nur, wer in der Teilnehmerliste steht und einem Mitglied zugeordnet ist. |
 | Ein Vorstandsmitglied fehlt in der Teilnehmerliste. | Teilnehmer sind die Mitglieder der Gruppe „Vorstand“. Ergänze die Person in den Mitgliedergruppen. |
 | Eine Aufgabe aus einem alten Protokoll fehlt in der Aufgabenliste. | Sie steht im Reiter Aufgaben unten unter **Nur im Protokoll**. Übernimm sie dort als Aufgabe. |
+| Ein Vorstandsmitglied hat keine Erinnerung vor der Sitzung bekommen. | Prüfe im Protokoll des Jobs „Vorstandssitzung: Erinnerung zwei Tage vorher“, ob eine E-Mail-Adresse fehlt, und ob die Person in der Gruppe „Vorstand“ steht. Push gibt es nur mit Portalzugang und eingeschalteter Benachrichtigung. |
 | Das Protokoll ist schon freigegeben, enthält aber einen Fehler. | Mit **Freigabe zurücknehmen** und einer Begründung wird es wieder ein Entwurf. |

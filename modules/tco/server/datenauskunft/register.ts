@@ -590,6 +590,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'vorstand_sitzung_erinnerung', gruppe: G.verein, titel: 'Vorstandssitzungen: Erinnerungen vor der Sitzung', tabelle: 'tco.vs_sitzung_erinnerung', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.vs_sitzungen vs on vs.id = t.sitzung_id', sortierung: 't.am',
+    felder: [
+      { spalte: 'sitzung', titel: 'Sitzung', sql: 'vs.titel' }, { spalte: 'datum', titel: 'Termin', art: 'datum' }, { spalte: 'email', titel: 'E-Mail an' },
+      { spalte: 'push', titel: 'Push gesendet', art: 'janein' }, { spalte: 'protokolle', titel: 'Protokolle zum Signieren', art: 'zahl' }, { spalte: 'am', titel: 'Zeitpunkt', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'vorstand_umlauf_stimmen', gruppe: G.verein, titel: 'Vorstand: Stimmen zu Umlaufbeschlüssen', tabelle: 'tco.vs_umlauf_stimmen', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.vs_umlauf u on u.id = t.umlauf_id', sortierung: 't.erstellt_am',
     felder: [

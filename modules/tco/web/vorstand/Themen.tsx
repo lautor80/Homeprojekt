@@ -71,9 +71,10 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
   const navigate = useNavigate();
   const [offen, setOffen] = useState(true);
   const [d, setD] = useState<ThemenDaten | null>(null);
-  // Absprung aus der App Projekte (Issue 692): /tco/vorstand?tab=themen&thema=<id> öffnet das Thema
+  // Absprung aus der App Projekte (Issue 692): /tco/vorstand?tab=themen&thema=<id> öffnet das Thema;
+  // thema=neu (Erinnerung vor der Sitzung, vorstand/sitzung-erinnerung.ts) öffnet „Neues Thema“
   const [params] = useSearchParams();
-  const [dialog, setDialog] = useState<number | 'neu' | null>(() => Number(params.get('thema')) || null);
+  const [dialog, setDialog] = useState<number | 'neu' | null>(() => (params.get('thema') === 'neu' ? 'neu' : Number(params.get('thema')) || null));
   const laden = useCallback(() => api.get<ThemenDaten>(`${VS}/themen${qs({ offen: offen ? 1 : 0 })}`).then(setD).catch((e) => onFehler(e.message)), [offen, onFehler]);
   useEffect(() => { laden(); }, [laden]);
 
