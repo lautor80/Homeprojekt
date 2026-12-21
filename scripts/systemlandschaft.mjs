@@ -1,152 +1,231 @@
-// Systemlandschaft als Architekturbild (Portal, eigene Dienste, externe Dienste).
-// Das Bild wird von Hand gepflegt: Kästen und Pfeile stehen unten mit festen Koordinaten.
+// Systemlandschaft als Architekturbild: Benutzer → Portal (Fachbereiche nutzen Bausteine) → Rechner im Heimnetz → Dienste im Internet.
+// Darstellung und Logik wie eine Referenzarchitektur (Kästen, Beschriftung auf den Pfeilen, Netzgrenze, Anmeldung),
+// Inhalt 1:1 die Landschaft des TC Oberthal. Das Bild wird von Hand gepflegt: Kästen und Pfeile stehen unten mit festen Koordinaten.
+// Quelle der Adressen: Administration → Schnittstellen → Anbindungen im Live-Portal (Stand siehe STAND). Keine Zugangsdaten eintragen.
 // Aufruf: node scripts/systemlandschaft.mjs          -> docs/architektur/systemlandschaft.html
 //         node scripts/systemlandschaft.mjs --bild   -> zusätzlich systemlandschaft.png (braucht Playwright)
-// Wann anpassen: neue Anbindung, neuer Dienst im Docker-Stack, neuer Fachbereich oder Wegfall eines Systems.
+// Wann anpassen: siehe docs/architektur/README.md.
 import fs from 'node:fs';
 import path from 'node:path';
-import {createRequire} from 'node:module';
-import {fileURLToPath} from 'node:url';
-const WURZEL=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const ORDNER=path.join(WURZEL,'docs','architektur');
-const B=[];const A=[];const P=[];
-const box=(x,y,w,h,cls,html,st='')=>B.push(`<div class="b ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${st}">${html}</div>`);
-const chip=(x,y,w,h,t,sub,cls='chip')=>box(x,y,w,h,cls,`<div><b>${t}</b>${sub?`<i>${sub}</i>`:''}</div>`);
-const badge='<span class="tco">TCO</span>';
-const col={g:'#4a5560',gr:'#3f8f3f',m:'#c026d3',t:'#2a9d8f'};
-const line=(pts,c,o={})=>A.push(`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col[c]}" stroke-width="1.8" ${o.dash?'stroke-dasharray="6 4"':''} ${o.start?`marker-start="url(#s${c})"`:''} ${o.noend?'':`marker-end="url(#e${c})"`}/>`);
-const pill=(x,y,t,c)=>P.push(`<div class="pill" style="left:${x}px;top:${y}px;border-color:${col[c]};color:${col[c]}">${t}</div>`);
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
-// Benutzer + Clients
-box(40,235,110,110,'plain',`<svg width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="24" fill="none" stroke="#111" stroke-width="4"/><circle cx="27" cy="21" r="8" fill="none" stroke="#111" stroke-width="4"/><path d="M11 43c4-9 28-9 32 0" fill="none" stroke="#111" stroke-width="4"/></svg><div class="s"><b>Mitglied · Vorstand</b><br>Trainer · Gast</div>`);
-box(15,375,180,122,'client',`<svg width="56" height="40" viewBox="0 0 56 40"><rect x="3" y="3" width="36" height="24" rx="3" fill="none" stroke="#111" stroke-width="4"/><path d="M14 36h16M22 27v9" stroke="#111" stroke-width="4"/><rect x="38" y="12" width="15" height="25" rx="3" fill="#fff" stroke="#111" stroke-width="4"/></svg><div class="s">Handy · Tablet · PC</div><div class="big">Browser / Portal-App</div><div class="s"><i>auch öffentliche Seiten ohne Anmeldung</i></div>`);
+const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ORDNER = path.join(WURZEL, 'docs', 'architektur');
+const STAND = '21.12.2026';
+const BREITE = 1840;
+const HOEHE = 1190;
 
-// Plattform
-box(240,110,890,680,'plat',`<h2>${badge} Portalbasis <small>Heimserver · Docker-Stack (Portainer)</small></h2>`);
-box(262,150,498,100,'band',`<h3>${badge} Steuerung &amp; Überblick</h3>`);
-chip(278,192,150,46,'Vereinsübersicht','Cockpits, Kennzahlen');
-chip(436,192,150,46,'Auswertungen','Designer, Präsentationen');
-chip(594,192,152,46,'Vereinshandbuch','Prozesse, Notfallplan');
-box(262,280,408,280,'work',`<h3>${badge} Vorstandsarbeit</h3>`);
-box(278,322,185,222,'inner',`<h4>Vorstandssitzungen</h4>`);
-chip(290,356,161,34,'Tagesordnung','', 'chip pur');
-chip(290,398,161,34,'Protokoll &amp; Beschlüsse','', 'chip pur');
-chip(290,440,161,34,'Umlaufbeschluss','', 'chip pur');
-B.push(`<div class="note" style="left:290px;top:484px;width:161px">Themen, Ressorts, Vertretung</div>`);
-box(475,322,180,92,'inner',`<h4>Aufgaben &amp; Projekte</h4><div class="it">Aufgabe = Vorgang<br>Projekte, Förderanträge</div>`);
-chip(475,430,84,34,'Checklisten','', 'chip pur');
-chip(571,430,84,34,'Kapazität','', 'chip pur');
-B.push(`<div class="note" style="left:475px;top:480px;width:180px">Meine Aufgaben für Helfer</div>`);
-box(690,280,70,280,'band vert',`<div><b>Bausteine</b> <i>Anlagen mit Drag &amp; Drop, Scannen,<br>Varianten, Druck (PDF), Push</i></div>`);
-chip(262,590,170,90,'Jobs &amp; Zeitpläne','Sammelversand, Mahnlauf, nuLiga-Import, Sicherung','chip big');
-chip(520,590,240,90,'Schnittstellen · Anbindungen','Administration → Schnittstellen: Webhooks, REST, WebDAV, Dateien','chip big');
+// ---------- Inhalt ----------
+/** wiederverwendete Bausteine des Kerns: Nummer, Name, Inhalt */
+const BAUSTEINE = [
+  ['Anlagen-Rahmen', 'Drag & Drop, Strg+V, Scannen, Link'],
+  ['Paperless-Suche', 'Volltext, Suchbereiche je Recht'],
+  ['Immich-Auswahl', 'Fotos wählen, Bild hochladen'],
+  ['Mailversand', 'Vorlagen, Protokoll, Wiederholung'],
+  ['Jobs & Zeitpläne', 'Mahnlauf, Sammelversand, Importe'],
+  ['PDF-Druck', 'TCO-Layout über Gotenberg'],
+  ['Tabellen & Varianten', 'Filter, Sichten, CSV-Import'],
+  ['Push & Arbeitsvorrat', 'Web-Push, Störungen, Hinweise'],
+];
+/** Fachbereiche der Startseite: Name, Apps (Auszug), genutzte Bausteine, eigene externe Systeme */
+const BEREICHE = [
+  ['Vorstand', 'Sitzungen, Umlaufbeschluss, Projekte, Checklisten', [1, 2, 3, 4, 5, 6, 7], ''],
+  ['Mein Bereich', 'Platz buchen, Meine Aufgaben, Gutscheine', [1, 4, 6, 8], 'SumUp'],
+  ['Mitglieder', 'Stammdaten, Beiträge, Rundschreiben, Umfragen', [3, 4, 5, 6, 7, 8], ''],
+  ['Sport', 'Spielberichte, Turniere, Rückmeldungen, LSVS', [4, 5, 6, 7], 'nuLiga, Claude, LSVSnet'],
+  ['Jugend', 'Teilnehmer, Trainingsplan, Abrechnung', [4, 6, 7], 'Nextcloud'],
+  ['Tennishalle', 'Hallenabrechnung, Platzverwaltung, Abos', [4, 5, 6, 7], 'SumUp'],
+  ['Clubhaus', 'Theke, Verzehrbuch, Fundsachen', [3, 4, 6, 7], 'SumUp'],
+  ['Finanzen', 'FI-Belege, SEPA, Mahnwesen, Abschluss', [4, 5, 6, 7], 'Bank (Dateien)'],
+  ['Instandhaltung', 'Schäden, Zählerstände, Inventar', [2, 4, 6, 7, 8], ''],
+  ['Dokumente', 'Dokumenteneingang, Upload, Suche', [1, 2, 5], 'Mail über n8n'],
+];
 
-// Heimserver-Dienste
-box(800,150,310,550,'acct',`<h3>Eigene Dienste</h3><div class="it" style="text-align:left;margin:-4px 0 0 10px">im selben Docker-Stack</div>`);
-box(820,205,270,105,'band',`<h4>Dokumente &amp; Bilder</h4>`);
-chip(832,240,120,58,'Paperless-ngx','Archiv, Volltext');
-chip(958,240,120,58,'Immich','Fotos, Folienbilder');
-box(820,335,270,145,'n8n',`<h4>n8n Workflows</h4>`);
-chip(835,368,240,30,'Maileingang · Mailversand','', 'chip w');
-chip(835,404,240,30,'Paperless-Qualifizierung','', 'chip w');
-chip(835,440,240,30,'Schulferien · Rückmeldungen','', 'chip w');
-box(820,505,270,82,'band',`<h4>Sicherung</h4>`);
-chip(832,538,120,38,'Kopia','Delta-Sicherung');
-chip(958,538,120,38,'DB-Backup','täglich');
-chip(820,612,270,70,'Laufzeit','PostgreSQL 16 · Gotenberg (PDF) · Caddy (HTTPS)','chip big');
+// ---------- Zeichenhilfen ----------
+const B = [];
+const A = [];
+const P = [];
+const FARBE = { g: '#4a5560', gr: '#3f8f3f', m: '#c026d3', t: '#2a9d8f' };
+const box = (x, y, w, h, cls, html, st = '') =>
+  B.push(`<div class="b ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${st}">${html}</div>`);
+const chip = (x, y, w, h, t, sub, cls = 'chip') => box(x, y, w, h, cls, `<div><b>${t}</b>${sub ? `<i>${sub}</i>` : ''}</div>`);
+const linie = (pts, c, o = {}) =>
+  A.push(`<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${FARBE[c]}" stroke-width="1.8"`
+    + `${o.dash ? ' stroke-dasharray="6 4"' : ''}${o.start ? ` marker-start="url(#s${c})"` : ''}${o.ohneEnde ? '' : ` marker-end="url(#e${c})"`}/>`);
+const pille = (x, y, t, c) => P.push(`<div class="pill" style="left:${x}px;top:${y}px;border-color:${FARBE[c]};color:${FARBE[c]}">${t}</div>`);
+const nr = (n) => `<span class="nr">${n}</span>`;
+const logo = '<span class="tco">TCO</span>';
 
-// Fachbereiche
-box(240,840,720,280,'band',`<h2>${badge} Fachbereiche <small>Modul tco · Apps für Mitglieder und Vorstand</small></h2>`);
-const F=[['Mitglieder','Stammdaten, Beiträge, Rundschreiben, Umfragen'],['Sport &amp; Jugend','Turniere, Spielberichte, Training'],['Tennishalle &amp; Plätze','Platz buchen, Abos, Hallenabrechnung'],['Clubhaus','Theke, Verzehr, Fundsachen'],['Finanzen','FI-Belege, SEPA, Mahnwesen, Abschluss'],['Dokumente','Eingang, Upload, Suche'],['Instandhaltung','Schäden, Zähler, Inventar'],['Mein Bereich','Meine Daten, Aufgaben, Gutscheine']];
-F.forEach((f,i)=>chip(260+(i%4)*172,902+Math.floor(i/4)*102,160,86,f[0],f[1],'chip big'));
+// ---------- Benutzer und Geräte ----------
+box(15, 235, 190, 120, 'plain', `<svg width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="24" fill="none" stroke="#111" stroke-width="4"/><circle cx="27" cy="21" r="8" fill="none" stroke="#111" stroke-width="4"/><path d="M11 43c4-9 28-9 32 0" fill="none" stroke="#111" stroke-width="4"/></svg><div class="s"><b>Mitglied · Vorstand</b><br>Trainer · Kassenwart · Gast</div>`);
+box(15, 380, 190, 148, 'client', `<svg width="56" height="40" viewBox="0 0 56 40"><rect x="3" y="3" width="36" height="24" rx="3" fill="none" stroke="#111" stroke-width="4"/><path d="M14 36h16M22 27v9" stroke="#111" stroke-width="4"/><rect x="38" y="12" width="15" height="25" rx="3" fill="#fff" stroke="#111" stroke-width="4"/></svg><div class="s">Handy · Tablet · PC</div><div class="big">Browser / Portal-App</div><div class="s"><i>öffentliche Seiten ohne Anmeldung: Beitritt, Turnier, Umfrage, Notfall</i></div>`);
 
-// Anmeldung
-box(1000,868,150,150,'plain',`<svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#fff" stroke="#bcd3e6" stroke-width="2"/><circle cx="24" cy="24" r="7" fill="none" stroke="#1f5fa8" stroke-width="3.5"/><path d="M12 44c2-10 22-10 24 0" fill="none" stroke="#1f5fa8" stroke-width="3.5"/><path d="M38 22a8 8 0 0 1 0 12M43 17a14 14 0 0 1 0 22" fill="none" stroke="#1f5fa8" stroke-width="3"/></svg><div class="s"><b>Anmeldung &amp; Rollen</b><br>Benutzer, Sitzungen,<br>Berechtigungen</div>`);
+// ---------- Portal-Server ----------
+box(235, 112, 805, 888, 'plat', `<h2>${logo} Portal-Server <small>Docker-Stack in Portainer · https://portal.tc-oberthal.de</small></h2>`);
+box(252, 152, 450, 102, 'band', `<h3>${logo} Allgemein</h3>`);
+chip(264, 190, 138, 54, 'Vereinsübersicht', `Cockpits, Kennzahlen<br>${nr(6)}${nr(7)}`);
+chip(408, 190, 138, 54, 'Vereinskalender', `Fahrgemeinschaft<br>${nr(4)}${nr(6)} · OSRM`);
+chip(552, 190, 138, 54, 'Vereinshandbuch', `Notfallplan<br>${nr(6)}`);
 
-// Netzwerk
-B.push(`<div class="net" style="left:1168px;top:105px;height:1045px"></div><div class="s" style="position:absolute;left:1130px;top:86px;width:80px;text-align:center"><b>Internet</b></div>`);
-box(1210,200,410,930,'ext',`<h2 style="text-align:center">Externe Dienste</h2>`);
-const sub=(y,h,t)=>box(1230,y,370,h,'inner',`<h4>${t}</h4>`);
-const ec=(i,y,t,s)=>chip(1244+i*174,y,166,44,t,s);
-sub(245,92,'Verband &amp; Sport'); ec(0,280,'nuLiga','Spielplan, Spieler'); ec(1,280,'LSVSnet','Bestandsmeldung');
-sub(352,142,'Zahlung &amp; Bank'); ec(0,387,'SumUp','Karte, Online'); ec(1,387,'PayPal','Online-Zahlung'); chip(1244,437,340,44,'Bank','Kontoauszug CSV · SEPA pain.008');
-sub(509,92,'Öffentlichkeit'); ec(0,544,'Homepage','WordPress-Plugin'); ec(1,544,'Facebook · Instagram','Beiträge');
-sub(616,142,'Ablage, Mail &amp; KI'); ec(0,651,'Mailserver','IMAP · SMTP'); ec(1,651,'KI-Dienste','Claude · OpenAI'); chip(1244,701,340,44,'Nextcloud','Ablage und Sicherungsziel (WebDAV)');
-box(1230,775,370,80,'inner dash',`<h4>Geplant</h4><div class="it">Hallenzutritt: Türcode (2N) und Platzlicht (Shelly) aus Buchungen</div>`);
-box(1300,885,230,200,'plain',`<svg width="70" height="56" viewBox="0 0 70 56"><rect x="4" y="8" width="62" height="42" rx="5" fill="none" stroke="#555" stroke-width="4"/><path d="M6 12l29 22 29-22" fill="none" stroke="#555" stroke-width="4"/></svg><div class="s" style="color:#666"><b>Postfach und Handy des Mitglieds</b><br>Einladung, Bestätigungslink,<br>Rechnung, Push-Nachricht</div>`);
+box(252, 270, 450, 510, 'work', `<h3>${logo} Fachbereiche <small>Modul tco · Apps je Rolle</small></h3>`);
+BEREICHE.forEach(([name, apps, nutzt, ext], i) => {
+  const x = 264 + (i % 2) * 220;
+  const y = 306 + Math.floor(i / 2) * 94;
+  box(x, y, 208, 86, 'chip pur bereich', `<div><b>${name}</b><i>${apps}</i><span class="nrs">${nutzt.map(nr).join('')}</span>${ext ? `<em>→ ${ext}</em>` : ''}</div>`);
+});
 
-// Pfeile
-line([[95,348],[95,372]],'g');
-line([[195,420],[238,420]],'g');
-line([[60,497],[60,985],[238,985]],'g');
-line([[130,497],[130,805],[1085,805],[1085,866]],'gr'); pill(560,794,'Anmelden','gr');
-line([[1030,866],[1030,792]],'gr',{start:1}); pill(990,826,'Vertrauen','gr');
-line([[962,950],[1010,950]],'gr',{start:1});
-line([[1140,940],[1325,940]],'gr',{start:1}); pill(1185,929,'Link per Mail','gr');
-line([[460,250],[460,278]],'g');
-line([[347,560],[347,588]],'g',{dash:1});
-line([[432,635],[518,635]],'m',{start:1,dash:1}); pill(452,624,'startet','m');
-line([[760,620],[782,620],[782,407],[818,407]],'m',{start:1,dash:1}); pill(742,500,'Webhook · HTTP','m');
-line([[725,280],[725,262],[818,262]],'t',{dash:1}); pill(752,251,'REST','t');
-line([[347,790],[347,838]],'g',{start:1}); B.push(`<div class="s" style="position:absolute;left:356px;top:819px;color:#555;background:#fff;padding:0 3px">nutzen Bausteine, Jobs und Schnittstellen</div>`);
-line([[640,680],[640,745],[1195,745],[1195,290],[1228,290]],'g');
-line([[1195,415],[1228,415]],'g'); line([[1195,555],[1228,555]],'g');
-pill(850,734,'REST · Dateien · Abruf','g');
-line([[1090,407],[1160,407],[1160,672],[1228,672]],'m',{dash:1}); pill(1118,470,'IMAP · SMTP','m');
-line([[1090,556],[1128,556],[1128,722],[1228,722]],'t',{dash:1}); pill(1096,600,'WebDAV','t');
+box(722, 152, 300, 628, 'band', `<h3>${logo} Wiederverwendete Bausteine</h3>`);
+B.push(`<div class="it" style="position:absolute;left:722px;top:762px;width:300px;font-size:10.5px">die Fachbereiche nutzen sie, siehe ${nr(1)}–${nr(8)}</div>`);
+BAUSTEINE.forEach(([name, inhalt], i) => {
+  const y = 192 + i * 72;
+  box(736, y, 272, 62, 'chip baustein', `<div>${nr(i + 1)}<b>${name}</b><i>${inhalt}</i></div>`);
+});
 
-const mk=Object.entries(col).map(([k,c])=>`<marker id="e${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker><marker id="s${k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="${c}"/></marker>`).join('');
-const html=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>TCO Portal – System- und Funktionslandschaft </title><style>
+box(252, 796, 210, 92, 'idp', `<div><b>Anmeldung &amp; Rollen</b><i>Benutzer, Sitzungen, 2FA (TOTP), Berechtigung je App</i></div>`);
+box(478, 796, 224, 92, 'chip', `<div><b>Sicherung (Kopia)</b><i>pg_dump, nur Änderungen, verschlüsselt, Prüflauf sonntags</i></div>`);
+box(722, 796, 300, 92, 'chip gw', `<div><b>Anbindungen</b><i>Administration → Schnittstellen: Adresse, Anmeldeart, Verbindungstest, Störungen</i></div>`);
+box(252, 904, 770, 80, 'chip run', `<div><b>Laufzeit-Container</b><i>app (Node, Fastify, React) · db PostgreSQL 16 · gotenberg (PDF) · caddy (HTTPS) · backup (nächtlicher pg_dump)</i></div>`);
+
+// ---------- weitere Rechner im Heimnetz ----------
+box(1058, 112, 352, 660, 'acct', `<h3>Weitere Rechner <small>Heimnetz 192.168.178.x</small></h3>`);
+box(1072, 152, 324, 172, 'band', `<h4>Paperless-ngx TCO <small>eigener Rechner</small></h4><div class="adr">intern http://192.168.178.105:8010<br>extern https://ngx.tc-oberthal.de</div><div class="it">Archiv aller Belege und Anlagen, Volltext,<br>Freigabelinks in E-Mails (externe Adresse)</div>`);
+box(1072, 340, 296, 62, 'inner dash', `<h4>Immich <small>Anbindung vorbereitet</small></h4><div class="it">Adresse und Schlüssel noch nicht eingetragen</div>`);
+box(1072, 418, 324, 340, 'n8n', `<h4>n8n <small>eigener Rechner</small></h4><div class="adr w">http://192.168.178.106:5678</div>`);
+const wf = [
+  ['Mailversand', '/webhook/tco-mailversand'],
+  ['Maileingang · alle 5 Min.', '/webhook/tco-dokumenteneingang-alle'],
+  ['Stunden-Rückmeldung', '/webhook/TCO_N8N_STUNDEN'],
+  ['Schulferien Saarland', '/webhook/ferien-saarland'],
+  ['Paperless-Qualifizierung · alle 30 Min.', 'Portal-Anbindung nicht eingetragen'],
+];
+wf.forEach(([t, s], i) => chip(1086, 486 + i * 53, 282, 46, t, s, 'chip w'));
+
+// ---------- Netzgrenze ----------
+B.push(`<div class="net" style="left:1428px;top:100px;height:1060px"></div><div class="s" style="position:absolute;left:1360px;top:80px;width:140px;text-align:center"><b>Heimnetz | Internet</b></div>`);
+
+// ---------- Dienste im Internet ----------
+box(1468, 112, 352, 960, 'ext', `<h2 style="text-align:center">Dienste im Internet</h2>`);
+const grp = (y, h, t) => box(1484, y, 320, h, 'inner', `<h4>${t}</h4>`);
+grp(152, 92, 'Verband &amp; Sport');
+chip(1496, 184, 146, 50, 'nuLiga', 'stb.liga.nu · Spielplan');
+chip(1648, 184, 146, 50, 'LSVSnet', 'XML-Datei, von Hand');
+grp(258, 148, 'Zahlung &amp; Bank');
+chip(1496, 290, 146, 50, 'SumUp', 'api.sumup.com · eingerichtet');
+chip(1648, 290, 146, 50, 'PayPal', 'nicht eingerichtet', 'chip dash');
+chip(1496, 346, 298, 50, 'Bank', 'Kontoauszug CSV · SEPA pain.008 (Datei)');
+grp(420, 98, 'E-Mail');
+chip(1496, 452, 298, 56, 'Mailserver', '78.46.5.205 · SMTP 587 · IMAP');
+grp(532, 108, 'Ablage &amp; Sicherung');
+chip(1496, 564, 298, 66, 'Nextcloud', 'https://cloud.tc-oberthal.de · WebDAV<br>Kopia-Stände, XML-Export, Jugendtraining-Import');
+grp(654, 140, 'KI-Dienste');
+chip(1496, 686, 298, 46, 'OpenAI API', 'Belege qualifizieren (aus n8n)');
+chip(1496, 738, 298, 46, 'Claude API', 'Spielberichtsbogen lesen (aus dem Portal)');
+grp(808, 140, 'Karten &amp; Öffentlichkeit');
+chip(1496, 840, 298, 46, 'OSRM · Nominatim', 'routing.openstreetmap.de · Fahrgemeinschaft');
+chip(1496, 892, 298, 46, 'WordPress · Facebook · Instagram', 'vorbereitet, nicht eingerichtet', 'chip dash');
+box(1484, 962, 320, 96, 'inner dash', `<h4>Geplant</h4><div class="it">Hallenzutritt: Türcode (2N) und Platzlicht<br>(Shelly) aus den Buchungen</div>`);
+
+// Postfach des Mitglieds
+box(1070, 1005, 340, 140, 'plain', `<svg width="64" height="50" viewBox="0 0 70 56"><rect x="4" y="8" width="62" height="42" rx="5" fill="none" stroke="#555" stroke-width="4"/><path d="M6 12l29 22 29-22" fill="none" stroke="#555" stroke-width="4"/></svg><div class="s" style="color:#555"><b>Postfach und Handy des Mitglieds</b><br>Rechnung, Einladung, Bestätigungslink,<br>Freigabelink auf Paperless, Push</div>`);
+
+// ---------- Pfeile ----------
+linie([[100, 357], [100, 378]], 'g');
+linie([[205, 445], [233, 445]], 'g');
+linie([[110, 528], [110, 842], [250, 842]], 'gr'); pille(122, 760, 'Anmelden', 'gr');
+linie([[357, 794], [357, 782]], 'gr');
+pille(372, 785, 'prüft Rechte', 'gr');
+// Fachbereiche nutzen Bausteine
+linie([[702, 525], [720, 525]], 'g');
+// Bausteine → Rechner im Heimnetz
+linie([[1008, 222], [1070, 222]], 't', { dash: 1 }); pille(1012, 204, 'REST · Upload', 't');
+linie([[1008, 294], [1070, 294]], 't', { dash: 1 }); pille(1012, 276, 'REST · Suche', 't');
+linie([[1008, 366], [1070, 366]], 't', { dash: 1 }); pille(1012, 348, 'REST', 't');
+linie([[1008, 438], [1040, 438], [1040, 509], [1084, 509]], 'm', { dash: 1 }); pille(1012, 420, 'Webhook', 'm');
+linie([[1008, 510], [1030, 510], [1030, 616], [1084, 616]], 'm', { dash: 1, start: 1 }); pille(1010, 528, 'HTTP ↔', 'm');
+// n8n → Paperless (Qualifizierung) und OpenAI
+linie([[1384, 706], [1384, 326]], 't', { dash: 1 });
+pille(1290, 400, 'Qualifizierung', 't');
+linie([[1396, 709], [1494, 709]], 'g');
+// n8n → Mailserver
+linie([[1396, 520], [1440, 520], [1440, 480], [1494, 480]], 'm', { dash: 1, start: 1 }); pille(1398, 540, 'SMTP · IMAP', 'm');
+// Anbindungen → Dienste im Internet (Bus)
+linie([[1022, 842], [1450, 842], [1450, 209], [1494, 209]], 'g');
+linie([[1450, 315], [1494, 315]], 'g');
+linie([[1450, 761], [1494, 761]], 'g');
+linie([[1450, 863], [1494, 863]], 'g');
+pille(1170, 831, 'REST über Anbindungen', 'g');
+// Paperless extern für Freigabelinks
+linie([[1396, 238], [1416, 238], [1416, 1000]], 'gr', { ohneEnde: 1 });
+// Kopia → Nextcloud
+linie([[702, 870], [722, 870], [722, 892], [1460, 892], [1460, 597], [1494, 597]], 't', { dash: 1 }); pille(1150, 881, 'WebDAV · Sicherung', 't');
+// Mailserver → Postfach
+linie([[1794, 480], [1830, 480], [1830, 1172], [1240, 1172], [1240, 1152]], 'm', { dash: 1 }); pille(1600, 1161, 'E-Mail', 'm');
+linie([[1416, 1000], [1416, 1040], [1290, 1040]], 'gr'); pille(1300, 1012, 'Freigabelink', 'gr');
+
+// ---------- Ausgabe ----------
+const marker = Object.entries(FARBE).map(([k, c]) => `<marker id="e${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker><marker id="s${k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="${c}"/></marker>`).join('');
+const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>TCO Portal – System- und Funktionslandschaft</title><style>
 body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111}
-#c{position:relative;width:1640px;height:1180px;margin:0 auto;overflow:hidden}
-h1{margin:0;text-align:center;font-size:50px;line-height:1;padding-top:8px}h1 span{color:#2f5fe3}
-.subt{text-align:center;font-size:30px;font-weight:bold}
+#c{position:relative;width:${BREITE}px;height:${HOEHE}px;margin:0 auto;overflow:hidden}
+h1{margin:0;text-align:center;font-size:46px;line-height:1;padding-top:8px}h1 span{color:#2f5fe3}
+.subt{text-align:center;font-size:26px;font-weight:bold}
 .b{position:absolute;box-sizing:border-box;border-radius:10px}
-.b h2{margin:10px 14px;font-size:18px}.b h2 small{font-size:12px;font-weight:normal;color:#555;margin-left:6px}
-.b h3{margin:9px 12px;font-size:16px}.b h4{margin:8px 0 4px;font-size:13.5px;text-align:center}
+.b h2{margin:10px 14px;font-size:18px}.b h2 small,.b h3 small,.b h4 small{font-size:12px;font-weight:normal;color:#555;margin-left:6px}
+.b h3{margin:9px 12px;font-size:15.5px}.b h4{margin:7px 0 3px;font-size:13.5px;text-align:center}
+.n8n h4 small{color:#dbe6ff}
 .tco{display:inline-block;background:#1f5fa8;color:#fff;font-size:11px;font-weight:bold;padding:2px 5px;border-radius:3px;vertical-align:2px;margin-right:4px;letter-spacing:.5px}
 .plat{border:2px solid #8a6fe0;background:#fff}
 .band{border:2px solid #5aa3cf;background:#eaf4fb}
 .work{border:2px solid #8a6fe0;background:#f0ecfc}
 .acct{border:2px solid #5aa3cf;background:#fff}
-.inner{border:1.5px solid #8b8f96;background:#fff}.dash{border-style:dashed}
+.inner{border:1.5px solid #8b8f96;background:#fff}.dash{border-style:dashed!important}
 .ext{border:2px solid #8b8f96;background:#eef1f5}
-.client{border:2px solid #8b8f96;background:#f2f3f5;text-align:center;padding-top:8px}
+.client{border:2px solid #8b8f96;background:#f2f3f5;text-align:center;padding:8px 6px 0}
 .plain{text-align:center}
 .n8n{background:#0b4fd6;border:2px solid #083a9e;color:#fff}
-.chip{border:1.5px solid #6b7280;background:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12.5px;line-height:1.2;border-radius:8px}
+.chip{border:1.5px solid #6b7280;background:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12.5px;line-height:1.22;border-radius:8px;padding:0 6px}
 .chip b{display:block}.chip i{display:block;font-size:11px;color:#333}
-.chip.big b{font-size:14px;margin-bottom:3px}.chip.big{padding:0 8px}
-.chip.pur{border-color:#8a6fe0;background:#f0ecfc}.chip.w{color:#111;border-color:#083a9e}
-.vert{display:flex;align-items:center;justify-content:center}.vert div{transform:rotate(-90deg);white-space:nowrap;text-align:center;font-size:12.5px;line-height:1.35}
-.it,.note{font-style:italic;font-size:11.5px;text-align:center;line-height:1.3}.note{position:absolute}
+.chip.pur{border-color:#8a6fe0}.chip.w{color:#111;border-color:#083a9e}.chip.w i{font-family:Consolas,monospace;font-size:10.5px}
+.bereich em{display:block;font-size:10.5px;color:#1d6f66;font-style:normal;font-weight:bold;margin-top:1px}
+.baustein{justify-content:flex-start;text-align:left;padding-left:10px}.baustein div{position:relative;padding-left:30px}.baustein .nr{position:absolute;left:0;top:50%;transform:translateY(-50%);width:22px;height:22px;line-height:22px;font-size:12px}
+.nrs{display:block;margin-top:3px}
+.nr{display:inline-block;width:17px;height:17px;line-height:17px;border-radius:50%;background:#1f5fa8;color:#fff;font-size:10.5px;font-weight:bold;text-align:center;margin:0 1.5px;font-style:normal}
+.gw{border:2px solid #1f5fa8;background:#e8f0fb}
+.idp{border:2px solid #3f8f3f;background:#eef7ee;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12.5px;line-height:1.25;padding:0 8px}.idp b{display:block}.idp i{display:block;font-size:11px}
+.run{background:#f6f7f9}
+.adr{font-family:Consolas,monospace;font-size:11.5px;text-align:center;line-height:1.45;margin:2px 0 6px;color:#0b3d78}.adr.w{color:#fff}
+.it{font-style:italic;font-size:11.5px;text-align:center;line-height:1.3}
 .s{font-size:11.5px;line-height:1.3}.big{font-size:14.5px;font-weight:bold}
 .pill{position:absolute;background:#fff;border:1.8px solid;border-radius:10px;font-size:10.5px;font-weight:bold;padding:2px 8px;white-space:nowrap;line-height:1.3}
 .net{position:absolute;width:4px;background:#4a5560}
 svg.a{position:absolute;left:0;top:0;pointer-events:none}
-.leg{position:absolute;left:15px;top:1040px;font-size:11px;line-height:1.9}.leg span{display:inline-block;width:34px;border-top:2.5px solid;vertical-align:middle;margin-right:6px}
-.foot{position:absolute;left:1210px;top:1140px;width:410px;text-align:right;font-size:11.5px;font-weight:bold}
+.leg{position:absolute;left:15px;top:930px;font-size:11px;line-height:1.9}.leg span{display:inline-block;width:34px;border-top:2.5px solid;vertical-align:middle;margin-right:6px}
+.foot{position:absolute;left:1484px;top:1086px;width:320px;text-align:right;font-size:11.5px;font-weight:bold;line-height:1.5}
 </style></head><body><div id="c">
 <h1>TCO Portal + <span>Umsysteme</span></h1><div class="subt">(System- und Funktionslandschaft)</div>
 ${B.join('\n')}
-<svg class="a" width="1640" height="1180"><defs>${mk}</defs>${A.join('')}</svg>${P.join('')}
-<div class="leg"><b>Legende</b><br><span style="border-color:#4a5560"></span>Aufruf, Daten<br><span style="border-color:#3f8f3f"></span>Anmeldung, Vertrauen<br><span style="border-color:#c026d3;border-top-style:dashed"></span>Webhook, Mail<br><span style="border-color:#2a9d8f;border-top-style:dashed"></span>Ablage (REST, WebDAV)</div>
-<div class="foot">Stand ${new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})} · TC Oberthal</div>
+<svg class="a" width="${BREITE}" height="${HOEHE}"><defs>${marker}</defs>${A.join('')}</svg>${P.join('')}
+<div class="leg"><b>Legende</b><br><span style="border-color:#4a5560"></span>Aufruf, Daten<br><span style="border-color:#3f8f3f"></span>Anmeldung, Freigabe<br><span style="border-color:#c026d3;border-top-style:dashed"></span>Webhook, E-Mail<br><span style="border-color:#2a9d8f;border-top-style:dashed"></span>Ablage (REST, WebDAV)<br>${nr(1)} genutzter Baustein<br>gestrichelter Kasten: nicht eingerichtet</div>
+<div class="foot">Adressen aus Administration → Schnittstellen<br>Stand ${STAND} · TC Oberthal</div>
 </div></body></html>`;
-const ziel=path.join(ORDNER,'systemlandschaft.html');
-fs.mkdirSync(ORDNER,{recursive:true});
-fs.writeFileSync(ziel,html);
-console.log('geschrieben:',path.relative(process.cwd(),ziel));
-if(process.argv.includes('--bild')){
+
+const ziel = path.join(ORDNER, 'systemlandschaft.html');
+fs.mkdirSync(ORDNER, { recursive: true });
+fs.writeFileSync(ziel, html);
+console.log('geschrieben:', path.relative(process.cwd(), ziel));
+if (process.argv.includes('--bild')) {
   // Playwright kommt aus e2e/ (npm ci in e2e) oder ist global installiert.
-  const req=createRequire(path.join(WURZEL,'e2e','package.json'));
+  const req = createRequire(path.join(WURZEL, 'e2e', 'package.json'));
   let chromium;
-  try{({chromium}=req('playwright'));}catch{try{({chromium}=req('@playwright/test'));}catch{({chromium}=createRequire(import.meta.url)('playwright'));}}
-  const b=await chromium.launch();
-  const p=await b.newPage({viewport:{width:1640,height:1180},deviceScaleFactor:2});
-  await p.goto('file://'+ziel);
-  const png=path.join(ORDNER,'systemlandschaft.png');
-  await p.screenshot({path:png});
+  try { ({ chromium } = req('playwright')); } catch {
+    try { ({ chromium } = req('@playwright/test')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
+  }
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: BREITE, height: HOEHE }, deviceScaleFactor: 2 });
+  await p.goto('file://' + ziel);
+  const png = path.join(ORDNER, 'systemlandschaft.png');
+  await p.screenshot({ path: png });
   await b.close();
-  console.log('geschrieben:',path.relative(process.cwd(),png));
+  console.log('geschrieben:', path.relative(process.cwd(), png));
 }
