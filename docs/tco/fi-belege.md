@@ -39,7 +39,7 @@ Bauteil `<Zaehlliste>`; seit 21.12.2026 je Anzahlfeld Knöpfe − links und + re
 
 - Knopf **Kassensturz** im Kopf der FI-Belege, nur mit `tco.fi:buchen` (Entscheidung Torsten 21.12.2026: nur wer buchen darf, zählt;
   kein eigenes Recht). Konten: `fi_manuell_konten`, die Geldkonten (Kennzahl BA/BK) sind; Vorschlag ist das gewählte Konto bzw. 1000.
-- Knopf **Zählen** in jeder Tageszeile (Spalte *Belege*, `Aggregated`), wenn die Liste ein Kassenkonto zeigt: öffnet den Kassensturz mit dem Tag als Stichtag (Torsten 21.12.2026: aus dem Konto heraus zu einem Stichtag zählen).
+- Knopf **Zählen** in jeder Tageszeile (Spalte *Belege*, `Aggregated`), wenn die Liste ein Kassenkonto zeigt: öffnet den Kassensturz mit dem Tag als Stichtag (Torsten 21.12.2026: aus dem Konto heraus zu einem Stichtag zählen). Gibt es zum Tag schon einen Kassensturz (`GET /fi/kassensturz/zeitraum`, `kassenstuerzeZeitraum`, Recht *display*), zeigt die Tageszeile stattdessen **Gezählt** (grün; orange bei Differenz oder wenn der Tagessaldo inzwischen vom damaligen Buchbestand `soll` abweicht), Details im Tooltip, Klick öffnet den Kassensturz; nach dem Schließen des Dialogs wird der Hinweis neu geladen (Torsten 21.12.2026).
 - Vorschlag (Torsten 21.12.2026): beim Öffnen sind die Anzahlen der zuletzt gespeicherten Zählung mit Stückelung eingetragen (`letzteZaehlung`, höchste id), änderbar; Hinweis mit Datum/Betrag und **Liste leeren**. Ein späterer Wechsel des Stichtags überschreibt die Eingaben nicht.
 - Soll = `kontostand(konto, stichtag)` (Jahresanfang + Buchungen bis einschließlich Stichtag). Differenz = gezählt − Soll; bei
   Differenz ist ein Grund Pflicht. Stichtag nicht in der Zukunft. Stückelung muss zur Summe passen (`kasseStueckelungSumme`).

@@ -71,7 +71,7 @@ Auf schmalen Rechnerbildschirmen fallen zuerst **Notiz**, dann **Rechnung** und 
 
 Auf Handy und Tablet hochkant zeigt die Liste jede Buchung als **Karte**, nach Tagen gruppiert, der neueste Tag oben. Du musst nicht mehr seitlich rollen.
 
-- **Tageszeile**: Wochentag, Datum, Zahl der Buchungen und rechts **Saldo** (Geldkonten) bzw. **Summe**. Bei einem Kassenkonto steht dort auch **Zählen** für den Kassensturz zu diesem Tag.
+- **Tageszeile**: Wochentag, Datum, Zahl der Buchungen und rechts **Saldo** (Geldkonten) bzw. **Summe**. Bei einem Kassenkonto steht dort auch **Zählen** für den Kassensturz zu diesem Tag – bzw. **Gezählt**, wenn es zu dem Tag schon einen gibt.
 - **Karte**: oben der Buchungstext und der Betrag (grün herein, rot hinaus), darunter interne und externe Belegnummer und das **Gegenkonto** (antippen: Beleg einer früheren Zahlung übernehmen). Es folgen die Zusatzangaben (Storno, Projekt, Gegenkontierungen), die Rechnung bzw. die Auswahl **Rechnung zuordnen …** und die neueste Notiz.
 - **Knöpfe unten**: **n Belege** (grün mit, rot ohne Beleg) öffnet die Belege, daneben **Beleg zuordnen** und **Notizen** mit ihrer Zahl. Im Menü **…** stehen die übrigen Aktionen: T-Konten der Buchung, Beleg einer früheren Zahlung übernehmen, Mit Projekt verknüpfen und Stornieren.
 - Es erscheinen zunächst 100 Buchungen; **Weitere anzeigen** am Ende lädt die nächsten.
@@ -243,6 +243,13 @@ Mit dem Kassensturz zählst du das Bargeld der Vereinskasse (Konto 1000) und ver
 ![Vorschlag aus der letzten Zählung: die Anzahlen sind eingetragen und lassen sich ändern (Testdaten)](bilder/fi-kassensturz-vorschlag.png)
 
 **Zu einem bestimmten Tag zählen:** Wähle oben das Konto 1000 und klicke auf **Go**. In jeder Tageszeile steht neben dem **Saldo** der Knopf **Zählen**. Er öffnet den Kassensturz mit diesem Tag als Stichtag. So vergleichst du das gezählte Geld direkt mit dem Saldo des Tages, auch wenn du nicht am Tag einer Buchung zählst. Im Dialog kannst du den **Stichtag** jederzeit auf einen anderen Tag ändern.
+
+**Schon gezählt?** Gibt es zu einem Tag bereits einen Kassensturz, steht in der Tageszeile statt **Zählen** der Hinweis **Gezählt**:
+
+- **grün mit Haken**: Die Kasse stimmte bei der Zählung mit dem Buchbestand überein, und der Saldo des Tages ist seitdem unverändert.
+- **orange mit Warnsymbol**: Bei der Zählung gab es eine Differenz – oder zu diesem Tag wurde nach der Zählung noch gebucht bzw. storniert, sodass der Saldo heute ein anderer ist als beim Zählen. Prüfe dann, ob ein neuer Kassensturz nötig ist.
+
+Fährst du mit der Maus über den Hinweis, siehst du Betrag, wer gezählt hat, Zeuge, Differenz mit Grund und gegebenenfalls den geänderten Saldo. Gibt es mehrere Kassenstürze zum selben Tag, zählt der zuletzt gespeicherte. Ein Klick öffnet den Kassensturz mit den früheren Zählungen (PDF, erneut zählen). Wer FI-Belege nur ansehen darf, sieht den Hinweis ebenfalls, aber ohne Knopf.
 
 ![Konto 1000: in jeder Tageszeile neben dem Saldo der Knopf „Zählen“ (Testdaten)](bilder/fi-kassensturz-tageszeile.png)
 

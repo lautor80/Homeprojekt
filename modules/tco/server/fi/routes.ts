@@ -29,7 +29,7 @@ import { PaperlessError } from '../../../../server/src/lib/paperless.js';
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
-import { kassenSoll, kassenstuerze, kassensturzLesen, kassensturzSpeichern } from './kassensturz.js';
+import { kassenSoll, kassenstuerze, kassenstuerzeZeitraum, kassensturzLesen, kassensturzSpeichern } from './kassensturz.js';
 import { kassensturzAblegen, kassensturzDatei, kassensturzPdf } from './kassensturz-pdf.js';
 
 /**
@@ -508,6 +508,12 @@ export async function fiRoutes(app: FastifyInstance) {
     const stichtag = q.stichtag ?? heute();
     const [l] = await DB`select max(datum)::text as d from tco.fibuchungen where konto = ${q.konto} and datum <= ${stichtag}`;
     return { konto: q.konto, stichtag, soll: await kassenSoll(DB, q.konto, stichtag), letzteBuchung: l?.d ?? null, protokolle: await kassenstuerze(DB, q.konto), ich: benutzer(req) };
+  });
+
+  // Übersicht: Kassenstürze im angezeigten Zeitraum – Hinweis „Gezählt“ in der Tageszeile (auch für reine Anzeige)
+  app.get('/fi/kassensturz/zeitraum', { preHandler: requireAuth(P_FI.display) }, async (req) => {
+    const q = z.object({ konto: z.string().min(1).max(20), von: datum, bis: datum }).parse(req.query);
+    return kassenstuerzeZeitraum(DB, q.konto, q.von, q.bis);
   });
 
   app.post('/fi/kassensturz', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
