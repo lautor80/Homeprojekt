@@ -54,8 +54,10 @@ function berechnet(r: Row): { betrag: number; positionen: Position[] } {
  * modus „manuell“: nur „Kasse und Konten ohne Bankdatei“ (z. B. Kasse, Sparkasse) – Buchungen von Hand erfassen.
  * Angeboten werden nur Konten, die im Kontenstamm existieren und im aktuellen Geschäftsjahr verwendet werden.
  */
-export function BankimportDialog({ open, modus, start, konten, bankkonten, manuellKonten, rechnungen, onClose, onDone }: {
+export function BankimportDialog({ open, modus, start, konten, bankkonten, manuellKonten, rechnungen, vorlage, onClose, onDone }: {
   open: boolean; modus: 'bank' | 'manuell'; start: string; konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; rechnungen: OffeneRechnung[];
+  /** manuell: erste Buchung vorbelegen (z. B. Kassendifferenz aus dem Kassensturz) – Gegenkonto wählt der Bucher */
+  vorlage?: { datum: string; text: string; betrag: number } | null;
   onClose: () => void; onDone: (text: string, warnungen: string[]) => void;
 }) {
   const hinterlegt = modus === 'bank' ? bankkonten : manuellKonten;
@@ -78,7 +80,9 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
   useEffect(() => {
     setDatei(null); setError(null); setKontostand(null);
     // manuell: gleich eine leere Buchung zum Erfassen
-    setRows(manuell && open && konto ? [leer()] : []);
+    setRows(manuell && open && konto ? [vorlage && konto === start
+      ? { ...leer(), datum: vorlage.datum, text: vorlage.text, betrag: vorlage.betrag, betragEingabe: betragText(vorlage.betrag), statusText: 'Kassendifferenz aus dem Kassensturz' }
+      : leer()] : []);
     if (open && konto && manuell) {
       api.get<{ betrag: number; letzteBuchung: string | null }>(`${F}/kontostand${qs({ konto })}`).then(setKontostand);
     }

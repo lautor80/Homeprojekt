@@ -14,6 +14,7 @@ import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { dat, eur } from '../util';
 import { Preiswahl } from './Preiswahl';
+import { useZaehlung, Zaehlliste } from '../kasse/Zaehlliste';
 import { pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste, type Produkt, type Zahlart, type KasseStand, type Stueckelung, STUECKE } from './typen';
 import './verzehr.css';
 
@@ -408,16 +409,12 @@ export type KasseDaten = { art: 'ABSCHLUSS' | 'ZWISCHEN'; anfang: number; gezaeh
 function KassenberichtDialog({ stand, busy, onClose, onSichern }: { stand: KasseStand['stand']; busy: boolean; onClose: () => void; onSichern: (d: KasseDaten) => void }) {
   const [anfang, setAnfang] = useState(String(stand.anfang).replace('.', ','));
   const [zaehlliste, setZaehlliste] = useState(!istKlein());
-  const [stueck, setStueck] = useState<Record<string, string>>({});
+  const zl = useZaehlung(STUECKE, true);
   const [gezaehltText, setGezaehltText] = useState('');
   const [abgabe, setAbgabe] = useState<string | null>(null);
   const [bemerkung, setBemerkung] = useState('');
-  const anzahl = (w: string) => { const x = Number((stueck[w] ?? '').trim() || 0); return Number.isInteger(x) && x >= 0 ? x : NaN; };
-  const klein = stueck.kleingeld?.trim() ? betrag(stueck.kleingeld) : 0;
-  const listeSumme = r2(STUECKE.reduce((s, w) => s + w * anzahl(String(w)), 0) + klein);
-  const listeOk = STUECKE.every((w) => Number.isFinite(anzahl(String(w)))) && Number.isFinite(klein) && klein >= 0;
-  const hatListe = zaehlliste && (STUECKE.some((w) => (stueck[String(w)] ?? '').trim()) || !!stueck.kleingeld?.trim());
-  const g = zaehlliste ? (hatListe && listeOk ? listeSumme : NaN) : betrag(gezaehltText);
+  const hatListe = zaehlliste && zl.hatListe;
+  const g = zaehlliste ? (hatListe && zl.ok ? zl.summe : NaN) : betrag(gezaehltText);
   const a = betrag(anfang);
   const soll = r2((Number.isFinite(a) ? a : 0) + stand.einnahmen);
   const diff = Number.isFinite(g) ? r2(g - soll) : null;
@@ -430,7 +427,7 @@ function KassenberichtDialog({ stand, busy, onClose, onSichern }: { stand: Kasse
   const z = stand.zahlarten;
   const daten = (art: 'ABSCHLUSS' | 'ZWISCHEN'): KasseDaten => ({
     art, anfang: a, gezaehlt: g, abgabe: art === 'ABSCHLUSS' ? ab : 0, bemerkung: bemerkung.trim() || null,
-    stueckelung: hatListe ? { ...Object.fromEntries(STUECKE.filter((w) => anzahl(String(w)) > 0).map((w) => [String(w), anzahl(String(w))])), ...(klein ? { kleingeld: klein } : {}) } : null,
+    stueckelung: hatListe ? zl.stueckelung() as Stueckelung : null,
   });
   return createPortal(
     <Dialog open stretch={istKlein()} headerText="Kassensturz" onClose={onClose}
@@ -446,24 +443,7 @@ function KassenberichtDialog({ stand, busy, onClose, onSichern }: { stand: Kasse
               <Label required>Bargeld zählen</Label>
               <Button design="Transparent" onClick={() => setZaehlliste(!zaehlliste)}>{zaehlliste ? 'Nur Summe eingeben' : 'Nach Scheinen und Münzen'}</Button>
             </div>
-            {zaehlliste ? (
-              <div className="portal-vz__zaehl">
-                {STUECKE.map((w) => (
-                  <div key={w} className="portal-vz__zaehlzeile">
-                    <span>{w} €</span>
-                    <Input value={stueck[String(w)] ?? ''} inputMode="numeric" placeholder="0" accessibleName={`Anzahl ${w} €`} style={{ width: '5rem' }}
-                           valueState={Number.isFinite(anzahl(String(w))) ? 'None' : 'Negative'} onInput={(e) => setStueck({ ...stueck, [String(w)]: e.target.value })} />
-                    <span className="portal-vz__zaehlbetrag">{Number.isFinite(anzahl(String(w))) && anzahl(String(w)) ? eur(w * anzahl(String(w))) : ''}</span>
-                  </div>
-                ))}
-                <div className="portal-vz__zaehlzeile">
-                  <span>Kleingeld (50 ct … 1 ct)</span>
-                  <Input value={stueck.kleingeld ?? ''} inputMode="decimal" placeholder="0,00 €" accessibleName="Kleingeld in Euro" style={{ width: '5rem' }} onInput={(e) => setStueck({ ...stueck, kleingeld: e.target.value })} />
-                  <span />
-                </div>
-                <div className="portal-vz__zaehlzeile portal-vz__zeile--summe"><span>Gezählt</span><span /><span className="portal-vz__zaehlbetrag">{hatListe && listeOk ? eur(listeSumme) : '–'}</span></div>
-              </div>
-            ) : <Input value={gezaehltText} inputMode="decimal" placeholder="Bargeld in der Kasse" onInput={(e) => setGezaehltText(e.target.value)} style={{ width: '100%' }} />}
+            {zaehlliste ? <Zaehlliste z={zl} /> : <Input value={gezaehltText} inputMode="decimal" placeholder="Bargeld in der Kasse" onInput={(e) => setGezaehltText(e.target.value)} style={{ width: '100%' }} />}
           </div>
         </div>
         <div className="portal-vz__form">

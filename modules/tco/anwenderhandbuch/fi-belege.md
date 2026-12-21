@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-15
+stand: 2026-12-21
 ---
 In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen stornieren. Jede Buchung bleibt unveränderlich – korrigiert wird nur über ein Storno.
 
@@ -18,7 +18,7 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Trefferqualität**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
+| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Trefferqualität**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
 | Kopf links | Auswahl von **Buchungszeitraum** und **Konto**, Knopf **Go** |
 | Kopf ganz rechts | **Jahresanfang** und **Saldo aktuell** bei Geldkonten, sonst **Summe im Zeitraum** |
 | Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen**, Umschalter **Liste / T-Konten** |
@@ -210,6 +210,33 @@ Für die Kasse und Konten ohne Bankdatei (z. B. Sparkasse) und für Umbuchungen 
 
 > Welche Konten für Bankimport und manuelle Buchung erlaubt sind, steht unter **Administration → Einstellungen → TC Oberthal → Finanzen → Konten und Bank**. Fehlt ein Konto, sagt dir der Dialog das.
 
+## Kassensturz (Bargeld der Kasse zählen)
+
+Mit dem Kassensturz zählst du das Bargeld der Vereinskasse (Konto 1000) und vergleichst es mit dem Bestand, den die Buchhaltung zum Stichtag ausweist. Die Zählhilfe ist dieselbe wie beim Kassensturz an der [Theke](kapitel:tco-theke), hier aber mit jeder Münze einzeln.
+
+![Kassensturz: links die Zählliste nach Scheinen und Münzen, rechts Buchbestand, Gezählt, Differenz mit Grund, gezählt von und Zeuge (Testdaten)](bilder/fi-kassensturz.png)
+
+1. Klicke auf **Kassensturz**. Der Dialog öffnet sich für Konto 1000 (oder das gewählte Kassenkonto, wenn mehrere freigegeben sind).
+2. Prüfe den **Stichtag** (vorbelegt mit heute). **Buchbestand laut FI** zeigt den Bestand zum Ende des Stichtags und die letzte Buchung davor.
+3. Trage unter **Bargeld zählen** je Schein und Münze die **Anzahl** ein. Daneben erscheint der Betrag der Zeile, unten die Summe **Gezählt**. Mit **Nur Summe eingeben** trägst du stattdessen nur den Gesamtbetrag ein, **Nach Scheinen und Münzen** schaltet zurück.
+4. Rechts steht die **Differenz**: grün **stimmt** oder der Betrag, um den die Kasse vom Buchbestand abweicht (+ = mehr Geld in der Kasse als gebucht). Bei einer Differenz ist **Grund / Bemerkung** Pflicht.
+5. **Gezählt von** ist mit deinem Namen vorbelegt. Unter **Zeuge** trägst du ein, wer beim Zählen dabei war (freiwillig, empfohlen nach dem Vier-Augen-Prinzip).
+6. Klicke auf **Kassensturz speichern**.
+
+**Zu einem bestimmten Tag zählen:** Wähle oben das Konto 1000 und klicke auf **Go**. In jeder Tageszeile steht neben dem **Saldo** der Knopf **Zählen**. Er öffnet den Kassensturz mit diesem Tag als Stichtag. So vergleichst du das gezählte Geld direkt mit dem Saldo des Tages, auch wenn du nicht am Tag einer Buchung zählst. Im Dialog kannst du den **Stichtag** jederzeit auf einen anderen Tag ändern.
+
+![Konto 1000: in jeder Tageszeile neben dem Saldo der Knopf „Zählen“ (Testdaten)](bilder/fi-kassensturz-tageszeile.png)
+
+![Nach dem Speichern: Hinweis zur Differenz, Knopf „Differenz buchen“ und die früheren Kassenstürze (Testdaten)](bilder/fi-kassensturz-protokoll.png)
+
+Gespeichert wird ein **Protokoll**, gebucht wird dabei nichts. Unter **Frühere Kassenstürze** siehst du alle Protokolle des Kontos mit Stichtag, wer gezählt hat, Zeuge, Grund, gezähltem Betrag und Differenz. Ein Klick auf eine Zeile zeigt Buchbestand, wer es wann erfasst hat und die Stückelung (z. B. „2 × 100 € · 1 × 50 €“).
+
+**Differenz ausgleichen:** Gibt es eine Differenz, klicke nach dem Speichern auf **Differenz buchen**. Es öffnet sich die **Manuelle Buchung** (siehe oben) mit Konto, Stichtag, dem Text „Kassendifferenz Kassensturz …“ und dem Betrag. Du wählst nur noch das Gegenkonto (z. B. sonstige Aufwendungen oder Erträge), hängst bei Bedarf einen Beleg an und klickst auf **Erfasste Buchungen buchen**. Danach stimmt der Buchbestand mit dem gezählten Geld überein.
+
+![„Differenz buchen“ öffnet die manuelle Buchung vorbelegt; das Gegenkonto wählst du selbst (Testdaten)](bilder/fi-kassensturz-differenz.png)
+
+> Den Kassensturz sehen und ausführen nur Personen, die in FI buchen dürfen. Er steht für Kassenkonten zur Verfügung, die unter **Kasse und Konten ohne Bankdatei** freigegeben und im Kontenstamm Geldkonten sind.
+
 ## Teilzahlungen
 
 Teilzahlungen stehen direkt in der Zeile mit der zugeordneten Rechnung: In der Spalte **Rechnung** steht unter der Rechnungsnummer **Teilzahlung · offen …** (orange), **Überzahlung …** (blau) oder **bezahlt in n Zahlungen** (grün); eine Rechnung, die mit einer einzigen Zahlung bezahlt ist, bleibt ohne Zusatz. Der Mauszeiger auf der Nummer zeigt Gesamtbetrag, gezahlt und Anzahl der Zahlungen. Ein Klick auf die Rechnungsnummer öffnet **Zahlungen zu Rechnung …** mit Kunde, Gesamtbetrag, gezahlt, offen (oder Überzahlung) und jeder einzelnen Zahlung mit Beleg, Datum und Text. Im Dialog wird nichts geändert; er hilft beim Nachfassen offener Beträge. Siehe auch [Hallenabrechnung](kapitel:tco-hallenabrechnung).
@@ -310,6 +337,11 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Wer darf:** wie Importieren; nur Konten, die in den Einstellungen dafür freigegeben sind.
 - **Danach:** Die Buchungen sind unveränderlich; Fehler korrigierst du per Storno.
 
+### Kassensturz
+- **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen (oder **Nur Summe eingeben**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
+- **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*; **Differenz buchen** nur, wenn die manuelle Buchung eingeschaltet ist.
+- **Danach:** Ein Protokoll ist gespeichert und erscheint unter **Frühere Kassenstürze**; gebucht wird erst mit **Differenz buchen** und dem Buchen in der manuellen Buchung.
+
 ### Rechnung nachträglich zuordnen
 - **So geht es:** Spalte **Rechnung** → **Rechnung zuordnen …** → Rechnung wählen.
 - **Wer darf:** wie Importieren.
@@ -375,5 +407,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 | Der Saldo stimmt nicht mit der Bank überein. | Im Bankimport auf **Differenz zur Bank** achten und **Bereits gebuchte Umsätze einblenden**. Prüfe sonst den Jahresanfangsbestand im Kontenstamm. |
 | **Stornieren** ist grau. | Die Buchung ist schon storniert, selbst ein Storno oder ihre Periode ist abgeschlossen. |
 | Knöpfe wie **Importieren** oder **Manuelle Buchung** fehlen. | Dir fehlt das Recht zum Buchen, oder die Funktion ist in den Einstellungen abgeschaltet. |
+| Der Knopf **Kassensturz** fehlt. | Dir fehlt das Recht zum Buchen, oder unter **Kasse und Konten ohne Bankdatei** ist kein Kassenkonto (Geldkonto) freigegeben. |
+| Der Kassensturz zeigt eine Differenz, obwohl richtig gezählt wurde. | Prüfe den **Stichtag** und ob alle Kassenbelege bis dahin gebucht sind. Fehlende Buchungen erst nachholen, dann neu zählen. |
 | Hinweis „Paperless ist nicht eingerichtet“. | Ohne Paperless lassen sich keine Belege anzeigen oder zuordnen. Ein Administrator richtet es in den Einstellungen ein. |
 | Ein Dokument fehlt in der Belegauswahl. | Es ist schon einer anderen Buchung zugeordnet. Hole es mit **Per ID hinzufügen** dazu. |
