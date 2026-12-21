@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 11 | 2 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 12 | 2 | 0 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 21.12.2026 · KW 52 · 11 Änderungen
+21.12.2026 – 21.12.2026 · KW 52 · 12 Änderungen
 
-Schwerpunkte: TC Oberthal 6 · Vermietung 1 · Portalbasis 4
+Schwerpunkte: TC Oberthal 6 · Vermietung 1 · Portalbasis 5
 
 ### TC Oberthal
 
@@ -51,6 +51,7 @@ Schwerpunkte: TC Oberthal 6 · Vermietung 1 · Portalbasis 4
 - 21.12.2026 [#905](https://github.com/lautor80/Homeprojekt/pull/905) docs(architektur): Systemlandschaft als Architekturbild mit Erzeugungsskript
 - 21.12.2026 [#907](https://github.com/lautor80/Homeprojekt/pull/907) Sicherung: Einrichten-Dialog zeigt Laufendes und Ergebnis, Verbindungsstatus sichtbar
 - 21.12.2026 [#913](https://github.com/lautor80/Homeprojekt/pull/913) docs(architektur): Systemlandschaft mit echten Rechnern, Adressen und Bausteinen
+- 21.12.2026 [#914](https://github.com/lautor80/Homeprojekt/pull/914) docs(architektur): Pangolin auf Hetzner vor dem Heimnetz ergänzt
 
 ## Version 0.7
 
