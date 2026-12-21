@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 12 | 2 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 13 | 2 | 0 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 21.12.2026 · KW 52 · 12 Änderungen
+21.12.2026 – 21.12.2026 · KW 52 · 13 Änderungen
 
-Schwerpunkte: TC Oberthal 6 · Vermietung 1 · Portalbasis 5
+Schwerpunkte: TC Oberthal 7 · Vermietung 1 · Portalbasis 5
 
 ### TC Oberthal
 
@@ -31,6 +31,7 @@ Schwerpunkte: TC Oberthal 6 · Vermietung 1 · Portalbasis 5
 - 21.12.2026 [#906](https://github.com/lautor80/Homeprojekt/pull/906) Saisonplan: Freigabe zurücknehmen – auf Reservierung umstellen oder löschen
 - 21.12.2026 [#909](https://github.com/lautor80/Homeprojekt/pull/909) Saisonplan/Abo-Bewerbung: Darkmode-Farben und Handy-Ansicht
 - 21.12.2026 [#910](https://github.com/lautor80/Homeprojekt/pull/910) Kassensturz mit Zählhilfe für die Vereinskasse (Konto 1000)
+- 21.12.2026 [#911](https://github.com/lautor80/Homeprojekt/pull/911) FI-Belege: Handy-Ansicht mit Karten je Tag, Scannen im Belegdialog
 - 21.12.2026 [#912](https://github.com/lautor80/Homeprojekt/pull/912) Kassensturz: letzte Zählung vorschlagen, Protokoll-PDF in Paperless, Kassenprüfung
 
 **Fehlerbehebung**
