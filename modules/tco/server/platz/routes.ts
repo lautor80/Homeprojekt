@@ -25,7 +25,8 @@ import { BELEGUNG_ARTEN, festeAbsagen, festeLesen, festeLoeschen, festeSpeichern
 import { mailProtokoll, mailSenden } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import { tcoHinweis } from '../hinweise.js';
-import { mailFehlerErledigen, abweisen, aboLauf, aktion, anbieten, bestaetigungStarten, bewerben, folgeSicherstellen, freigeben, planLesen, rasterLesen, saisonAendern, saisonenLesen, saisonEroeffnen, uebernahmeAbschliessen, uebernahmeZuruecknehmen, vereinReservieren, verwaltungLesen } from './abowunsch.js';
+import { aboAbrechnungSetzen, aboStaende, abrechnungGesperrt } from './aboabrechnung.js';
+import { mailFehlerErledigen, abweisen, abrechnungAendern, aboLauf, aktion, anbieten, bestaetigungStarten, bewerben, folgeSicherstellen, freigeben, planLesen, reservierungEntscheiden, verlaufLesen, rasterLesen, saisonAendern, saisonenLesen, saisonEroeffnen, uebernahmeAbschliessen, uebernahmeZuruecknehmen, vereinReservieren, verwaltungLesen } from './abowunsch.js';
 
 /**
  * Platzbuchung (Freiplätze und Halle).
@@ -590,7 +591,7 @@ export async function platzRoutes(app: FastifyInstance) {
            bezahlt::text as bezahlt, doknr, laufid,
            (betrag - case when status = '5' then coalesce((select sum(t.betrag) from tco.rgtz t where t.rgnr_txt = tco.rgkopf.rgnr_txt), 0) else 0 end)::float8 as offen
       from tco.rgkopf
-     where (${entwurf} or status <> '1') and (adrnr = ${i.adrnr} or (${i.kunde} <> '' and upper(trim(kunde)) = ${i.kunde}))
+     where (${entwurf} or status <> '1') and status <> '7' and (adrnr = ${i.adrnr} or (${i.kunde} <> '' and upper(trim(kunde)) = ${i.kunde}))
        ${rgnr ? DB`and rgnr_txt = ${rgnr}` : DB``}
      order by jahr desc, rgnr desc`;
   // ------------------------------------------------------------------ Vormerken und freie Zeit suchen (frei.ts)
@@ -696,6 +697,28 @@ export async function platzRoutes(app: FastifyInstance) {
     await folgeAnlegen(req);
     return planLesen(DB, saisonQuery.parse(req.query ?? {}).saison);
   });
+  /** Saisonplan: Verlauf einer Stunde (Einträge und Abrechnung des Abos) */
+  app.get('/platz/admin/aboplan/verlauf', admin, async (req) => {
+    const q = z.object({ ids: z.string().max(400).default(''), bids: z.string().max(400).default('') }).parse(req.query ?? {});
+    const ids = q.ids.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    const bids = q.bids.split(',').map((x) => x.trim()).filter(Boolean);
+    return { verlauf: await verlaufLesen(DB, ids, bids) };
+  });
+  /** Feld „Abrechnung“ (als Serie / je Termin) – am Eintrag, am gebuchten Abo oder für die Verlängerung des laufenden Abos */
+  app.put('/platz/admin/aboplan/abrechnung', admin, async (req) => {
+    const e = z.object({
+      ziel: z.discriminatedUnion('art', [z.object({ art: z.literal('wunsch'), id: z.coerce.number().int().positive() }),
+        z.object({ art: z.enum(['abo', 'folge']), bid: z.string().min(1).max(40) })]),
+      einzel: z.boolean(),
+    }).parse(req.body);
+    return { text: await change(req, (tx) => abrechnungAendern(tx, e.ziel, e.einzel), { action: 'ABO_ABRECHNUNG', reason: e.einzel ? 'je Termin' : 'als Serie' }) };
+  });
+  /** stille Reservierung bestätigen (Abo anlegen) oder ablehnen – jeweils mit E-Mail an das Mitglied */
+  app.post('/platz/admin/abowunsch/:id/reservierung', admin, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const e = z.object({ ja: z.boolean(), mail: z.boolean().default(true) }).parse(req.body);
+    return { text: await change(req, (tx) => reservierungEntscheiden(tx, id, e.ja, e.mail), { action: e.ja ? 'ABO_RESERVIERUNG_JA' : 'ABO_RESERVIERUNG_NEIN', reason: String(id) }) };
+  });
   app.post('/platz/admin/abosaison', admin, async (req) => {
     const e = saison.extend({ vorjahr_von: datum.nullish(), vorjahr_bis: datum.nullish(), mail: z.boolean().default(false) }).parse(req.body);
     return { text: await change(req, (tx) => saisonEroeffnen(tx, e), { action: 'ABO_SAISON', reason: e.name }) };
@@ -741,8 +764,8 @@ export async function platzRoutes(app: FastifyInstance) {
   app.post('/platz/admin/abowunsch/reservieren', admin, async (req) => {
     const e = z.object({
       saison_id: z.coerce.number().int().positive(), platz_id: z.coerce.number().int().positive(), wochentag: z.coerce.number().int().min(1).max(7), von: uhr, bis: uhr,
-      art: z.enum(['ANGEBOT', 'ZUSAGE', 'VORMERKEN']), adrnr: z.string().trim().max(20).nullish(), bezeichnung: z.string().trim().max(60).nullish(),
-      grund: z.string().trim().max(300).nullish(), mail: z.boolean().default(true),
+      art: z.enum(['ANGEBOT', 'ZUSAGE', 'VORMERKEN', 'RESERVIEREN']), adrnr: z.string().trim().max(20).nullish(), bezeichnung: z.string().trim().max(60).nullish(),
+      grund: z.string().trim().max(300).nullish(), mail: z.boolean().default(true), einzel: z.boolean().default(false),
     }).parse(req.body);
     const wer = req.user!.displayName || req.user!.username;
     return { text: await change(req, (tx) => vereinReservieren(tx, wer, e), { action: 'ABO_RESERVIERUNG', reason: `${e.art} ${e.wochentag} ${e.von}–${e.bis}${e.grund ? ` · ${e.grund}` : ''}` }) };
@@ -1036,7 +1059,17 @@ export async function platzRoutes(app: FastifyInstance) {
   /** Abos → „Termine“: Termine einer Serie und einzelnen Termin stornieren (Recht tco.platz:abotermine, Funktion tco.platz.abotermine) */
   app.get('/platz/admin/abos/:bid/termine', aboTermine, async (req) => {
     const { bid } = z.object({ bid: z.string().min(1).max(40) }).parse(req.params);
-    return aboTermineLesen(DB, bid);
+    const d = await aboTermineLesen(DB, bid);
+    // Feld „Abrechnung“: nur für die Folgesaison, solange nichts abgerechnet ist (sonst der Grund der Sperre)
+    const a = (await aboStaende(DB, [bid])).get(bid);
+    const abrechnung_sperre = a ? abrechnungGesperrt(a, (await saisonenLesen(DB, jetzt().datum)).laufende?.bis ?? null) : 'Kein aktiver Abo-Termin.';
+    return { ...d, abrechnung_sperre };
+  });
+  app.put('/platz/admin/abos/:bid/abrechnung', admin, async (req) => {
+    const { bid } = z.object({ bid: z.string().min(1).max(40) }).parse(req.params);
+    const { einzel } = z.object({ einzel: z.boolean() }).parse(req.body);
+    const laufendeBis = (await saisonenLesen(DB, jetzt().datum)).laufende?.bis ?? null;
+    return { text: await change(req, (tx) => aboAbrechnungSetzen(tx, bid, einzel, laufendeBis), { action: 'ABO_ABRECHNUNG', reason: bid }) };
   });
 
   app.post('/platz/admin/abos/:bid/termine/storno', aboTermine, async (req) => {
@@ -1071,8 +1104,10 @@ export async function platzRoutes(app: FastifyInstance) {
       adrnr: z.string().nullish(), intern: z.string().max(60).nullish(), gruppe_id: z.coerce.number().int().positive().nullish(),
       text: z.string().max(200).nullish(),
       ueberspringen: z.boolean().default(false),
+      einzel: z.boolean().default(false),
     }).parse(req.body);
-    return change(req, (tx) => serieBuchen(tx, e), { action: 'PLATZ_SERIE', reason: `${e.rhythmus} ${e.ab} ${e.von}–${e.bis}` });
+    const laufendeBis = e.einzel ? (await saisonenLesen(DB, jetzt().datum)).laufende?.bis ?? null : null;
+    return change(req, (tx) => serieBuchen(tx, { ...e, laufendeBis }), { action: 'PLATZ_SERIE', reason: `${e.rhythmus} ${e.ab} ${e.von}–${e.bis}` });
   });
 
   app.put('/platz/admin/benutzer', admin, async (req) => {

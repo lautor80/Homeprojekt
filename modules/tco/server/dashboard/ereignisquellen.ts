@@ -60,6 +60,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
 
   // ---------------------------------------------------------------- Jobs (Administration → System → Jobs)
   'job:core.backup.nextcloud': { aufgabe: 'BACKUP_EXPORT' },
+  'job:core.backup.kopia': { aufgabe: 'BACKUP_KOPIA' },
+  'job:core.backup.kopia_pruefung': { aufgabe: 'BACKUP_KOPIA' },
   'job:core.jobs.aufraeumen': { ohne: 'technisches Aufräumen alter Laufprotokolle – scheitert es, meldet der Planer die Störung (Quelle JOB)' },
   'job:core.mail.wiederholen': { hinweis: 'MAIL_FEHLER' },
   'job:core.kiverbrauch.abruf': { ohne: 'nur Anzeige des Claude-Verbrauchs – Fehler stehen im Lauf (Status WARNUNG, Störung über den Planer, Quelle JOB) und im Kapitel „Claude-Verbrauch“ der Anwendung' },

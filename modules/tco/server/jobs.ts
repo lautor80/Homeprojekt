@@ -587,13 +587,17 @@ export const TCO_JOBS: JobDef[] = [
       if (aus) return aus;
       const { DB, vereinLesen } = await import('./verein.js');
       const { autoVorschau, autoBuchen } = await import('./halle/daten.js');
+      const { autoMitZahler, zahlerRechnungJeLauf } = await import('./halle/zusammenfassen.js');
       const { withChange } = await db();
       const v = await vereinLesen();
-      const liste = autoErlaubt(await autoVorschau(DB, v));
+      // Hauptzahler (abweichender Zahler laut Mitgliederstamm): wie im Dialog auf dessen Rechnung
+      const vorschau = await autoMitZahler(DB, await autoVorschau(DB, v));
+      const zahler = new Map(vorschau.filter((k) => k.zahler).map((k) => [k.kunde, k.zahler as string]));
+      const liste = autoErlaubt(vorschau);
       if (!liste.length) return nichts(ctx, 'Keine offene Hallenbuchung, die sich jetzt zuordnen lässt.');
       if (ctx.signal.aborted) { ctx.log('Abgebrochen vor dem Zuordnen.', 'warnung'); return 'Abgebrochen.'; }
-      const r = await withChange(aenderung(ctx, 'AUTO_ZUORDNUNG', 'Job'), (tx) => autoBuchen(tx, v, liste));
-      for (const k of liste) ctx.log(`${k.kunde}: ${n(k.buchungen.length, 'Buchung', 'Buchungen')} → ${k.ziel === 'NEU' ? 'neue Rechnung' : k.ziel}`);
+      const r = await withChange(aenderung(ctx, 'AUTO_ZUORDNUNG', 'Job'), (tx) => autoBuchen(tx, v, liste, zahlerRechnungJeLauf()));
+      for (const k of liste) ctx.log(`${k.kunde}: ${n(k.buchungen.length, 'Buchung', 'Buchungen')} → ${k.ziel === 'NEU' ? 'neue Rechnung' : k.ziel === 'ZAHLER' ? `neue Rechnung an ${zahler.get(k.kunde)} (Hauptzahler)` : k.ziel}`);
       ctx.log(r.text, /übersprungen|Gesperrte/.test(r.text) ? 'warnung' : 'info');
       return r.text;
     },

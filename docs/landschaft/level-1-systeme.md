@@ -231,6 +231,7 @@ flowchart LR
 | core:hilfe | 19 |
 | core:jobs | 7 |
 | core:kiverbrauch | 4 |
+| core:kopia | 10 |
 | core:mail | 9 |
 | core:paperless | 5 |
 | core:push | 7 |
@@ -257,7 +258,7 @@ flowchart LR
 | fundsachen | 17 |
 | gruppen | 13 |
 | gutschein | 14 |
-| halle | 62 |
+| halle | 65 |
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |
@@ -275,7 +276,7 @@ flowchart LR
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
 | mitglieder | 85 |
-| platz | 102 |
+| platz | 106 |
 | praesentation | 12 |
 | produkte | 6 |
 | projekte | 27 |

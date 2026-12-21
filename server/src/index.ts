@@ -5,6 +5,7 @@ import { activeModuleIds, activeModules } from './modules.js';
 import { sql } from './db.js';
 import { jobsBeenden, planerStarten } from './jobs.js';
 import { abbruchBeimStart } from './backup-export.js';
+import { kopiaAbbruchBeimStart } from './kopia-sicherung.js';
 
 async function waitForDb(retries = 30) {
   for (let i = 1; i <= retries; i++) {
@@ -25,6 +26,7 @@ async function main() {
   const app = await buildApp();
   // ein Nextcloud-Export, der beim letzten Neustart mitten im Lauf war, bliebe ohne eingeplanten Job für immer auf „läuft …“
   if (await abbruchBeimStart().catch(() => false)) app.log.warn('Nextcloud-Export: abgebrochenen Lauf vermerkt (Job nicht eingeplant).');
+  if (await kopiaAbbruchBeimStart().catch(() => 0)) app.log.warn('Sicherung (Kopia): abgebrochenen Lauf vermerkt.');
   await app.listen({ port: config.port, host: config.host });
   // Jobs nach Plan (Administration → System → Jobs), u. a. der tägliche Nextcloud-Export
   planerStarten(app.log);

@@ -1512,3 +1512,106 @@ test('Aus Spielbericht: nur offene Spieltage – jede Übernahme in Rechnungen g
   const [w] = await sql`select verrechnet_rgnr from tco.sb_spieltage where id = ${o.id}`;
   assert.deepEqual(w.verrechnet_rgnr, [r.body.rechnungen[0].rgnr]);
 });
+
+test('Rechnungen zusammenfassen: Hauptzahler in der Zuordnung, Zusammenfassen mit Status 7, gesperrt nach Versand, zurücknehmen', async () => {
+  // Vater zahlt für Adriano (Stamm), Mia hat eine eigene Rechnung
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, strasse, plz, ort, email, adrnrkih) values
+            ('0000000981', 'Jan', 'Zfvater', '2020-01-01', 'Hauptstr. 9', '66649', 'Oberthal', 'jan@example.org', null),
+            ('0000000982', 'Adriano', 'Zfkind', '2020-01-01', 'Hauptstr. 9', '66649', 'Oberthal', null, '0000000981'),
+            ('0000000983', 'Mia', 'Zfkind', '2020-01-01', 'Hauptstr. 9', '66649', 'Oberthal', 'mia@example.org', null)`;
+  const kopie = async (bid: string, kunde: string) => sql.begin(async (tx) => {
+    await tx`create temp table zf_b on commit drop as select * from tco.bookings where bid = '0000000503' limit 1`;
+    await tx`update zf_b set bid = ${bid}, kunde = ${kunde}, assigned = ''`;
+    await tx`insert into tco.bookings select * from zf_b`;
+    return (await tx`select datum::text from zf_b`)[0].datum as string;
+  });
+  const dA = await kopie('0000007501', 'ADRIANO ZFKIND');
+  const dM = await kopie('0000007502', 'MIA ZFKIND');
+
+  // Person: Hauptzahler aus dem Stamm
+  let r = await call('GET', `${H}/person?kunde=${encodeURIComponent('ADRIANO ZFKIND')}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.hauptzahler?.name, 'Jan Zfvater');
+  // Zuordnung „Neue Rechnung an <Hauptzahler>“: Rechnung auf den Vater, Position „für Adriano …“
+  r = await call('POST', `${H}/zuordnen`, { rgnr: 'ZAHLER', kunde: 'ADRIANO ZFKIND', buchungen: [{ bid: '0000007501', datum: dA }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const rgV = r.body.rgnr_txt as string;
+  const [kv] = await sql`select kunde, adrnr, betrag::float8 as betrag from tco.rgkopf where rgnr_txt = ${rgV}`;
+  assert.deepEqual([kv.kunde, kv.adrnr], ['JAN ZFVATER', '0000000981']);
+  r = await call('GET', `${H}/rechnungen/${rgV}`);
+  assert.match(r.body.positionen[0].beschreibung, /^für Adriano Zfkind – /);
+  assert.ok(!r.body.positionen[0].beschreibung.includes('\t'), 'eine Zeile im Ausdruck');
+  r = await call('GET', `${H}/person?kunde=${encodeURIComponent('ADRIANO ZFKIND')}`);
+  assert.deepEqual(r.body.hauptzahler.rechnungen.map((x: any) => x.rgnr), [rgV]);
+
+  // Mia: eigene Rechnung, gedruckt (Paperless)
+  r = await call('POST', `${H}/zuordnen`, { rgnr: 'NEU', kunde: 'MIA ZFKIND', buchungen: [{ bid: '0000007502', datum: dM }] });
+  const rgM = r.body.rgnr_txt as string;
+  r = await call('POST', `${H}/rechnungen/${rgM}/drucken`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [km] = await sql`select betrag::float8 as betrag, doknr, status from tco.rgkopf where rgnr_txt = ${rgM}`;
+  assert.equal(km.status, '2');
+
+  // Kandidaten zu Mias Rechnung: ohne Hauptzahler ist die eigene Rechnung der Vorschlag; Vaters Rechnung kann aufnehmen
+  r = await call('GET', `${H}/rechnungen/${rgM}/zusammenfassen`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.vorschlag, rgM);
+  const kand = (nr: string) => r.body.rechnungen.find((x: any) => x.rgnr === nr);
+  assert.equal(kand(rgV).aufnahme, null);
+  assert.equal(kand(rgM).abgabe, null);
+  assert.equal(kand(rgV).hauptzahler, false, 'Mia hat keinen Hauptzahler');
+
+  // Zusammenfassen: Mia in die Rechnung des Vaters
+  r = await call('POST', `${H}/rechnungen/${rgV}/zusammenfassen`, { quellen: [rgM] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.kunde, 'JAN ZFVATER');
+  assert.match(r.body.text, new RegExp(`${rgM} \\(Mia Zfkind\\) in Rechnung ${rgV} zusammengefasst`));
+  assert.ok(r.body.warnungen.some((x: string) => x.includes(`${rgM}`) || x.includes('neu drucken')) || km.doknr, JSON.stringify(r.body));
+  const [q] = await sql`select status, betrag::float8 as betrag, zusammengefasst_in from tco.rgkopf where rgnr_txt = ${rgM}`;
+  assert.deepEqual([q.status, q.betrag, q.zusammengefasst_in], ['7', 0, rgV]);
+  const [z1] = await sql`select betrag::float8 as betrag from tco.rgkopf where rgnr_txt = ${rgV}`;
+  assert.equal(z1.betrag, Math.round((kv.betrag + km.betrag) * 100) / 100);
+  const pz = await sql`select fuer, herkunft_rgnr from tco.rgpos where rgnr_txt = ${rgV} order by rgpos`;
+  assert.deepEqual(pz.map((p) => [p.fuer, p.herkunft_rgnr]), [['Adriano Zfkind', null], ['Mia Zfkind', rgM]]);
+  if (km.doknr) assert.ok(mock.docs.get(Number(km.doknr))!.notes.some((n) => n.startsWith(`Ungültig: Rechnung ${rgM}`)), 'Notiz am alten Ausdruck');
+  // die zusammengefasste Rechnung ist nicht mehr druck-, versand- oder bezahlbar und erscheint nicht als offen
+  r = await call('POST', `${H}/rechnungen/${rgM}/drucken`);
+  assert.equal(r.status, 400);
+  r = await call('POST', `${H}/rechnungen/${rgM}/status`, { aktion: 'versendet' });
+  assert.equal(r.status, 400);
+  r = await call('GET', `${H}/rechnungen/${rgV}/zusammenfassen`);
+  assert.ok(!r.body.rechnungen.some((x: any) => x.rgnr === rgM));
+  r = await call('GET', `${H}/person?kunde=${encodeURIComponent('JAN ZFVATER')}&status=1,2,3,5`);
+  assert.deepEqual(r.body.rechnungen.find((x: any) => x.rgnr_txt === rgV).aufgenommen, [{ rgnr: rgM, name: 'Mia Zfkind' }]);
+  // doppelt geht nicht
+  r = await call('POST', `${H}/rechnungen/${rgV}/zusammenfassen`, { quellen: [rgM] });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /bereits zusammengefasst/);
+
+  // zurücknehmen: Positionen gehen zurück, Status wieder „Gedruckt“
+  r = await call('POST', `${H}/rechnungen/${rgM}/zuruecknehmen`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [q2] = await sql`select status, betrag::float8 as betrag, zusammengefasst_in from tco.rgkopf where rgnr_txt = ${rgM}`;
+  assert.deepEqual([q2.status, q2.betrag, q2.zusammengefasst_in], ['2', km.betrag, null]);
+  const [z2] = await sql`select betrag::float8 as betrag from tco.rgkopf where rgnr_txt = ${rgV}`;
+  assert.equal(z2.betrag, kv.betrag);
+  const pm = await sql`select fuer, herkunft_rgnr from tco.rgpos where rgnr_txt = ${rgM}`;
+  assert.deepEqual(pm.map((p) => [p.fuer, p.herkunft_rgnr]), [[null, null]]);
+
+  // versendete Rechnung gibt nichts ab
+  r = await call('POST', `${H}/rechnungen/${rgM}/status`, { aktion: 'versendet' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await call('POST', `${H}/rechnungen/${rgV}/zusammenfassen`, { quellen: [rgM] });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /bereits versendet/);
+
+  // Automatisch zuordnen: weitere Buchung von Adriano geht auf die offene Rechnung des Vaters
+  const dA2 = await kopie('0000007503', 'ADRIANO ZFKIND');
+  r = await call('GET', `${H}/auto`);
+  const a = r.body.find((x: any) => x.kunde === 'ADRIANO ZFKIND');
+  assert.deepEqual([a?.zahler, a?.ziel], ['Jan Zfvater', rgV], JSON.stringify(a));
+  r = await call('POST', `${H}/auto`, { kunden: [{ kunde: 'ADRIANO ZFKIND', ziel: 'ZAHLER', buchungen: [{ bid: '0000007503', datum: dA2 }] }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const neu = await sql`select rgnr_txt, adrnr from tco.rgkopf where adrnr = '0000000981' order by rgnr_txt`;
+  assert.equal(neu.length, 2, 'ZAHLER legt eine neue Rechnung an den Vater an');
+});

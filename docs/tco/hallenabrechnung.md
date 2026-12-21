@@ -73,3 +73,26 @@ Der Vater übernimmt die Einsätze seiner beiden Söhne aus dem Spielbericht; al
 
 Technik: `kandidaten()` liefert `zahler`/`zahlerName`, `sammelRechnungen()` nimmt je Empfänger `zahler` (`modules/tco/server/halle/sammel.ts`), `POST /halle/sammel`.
 Test in `server/test/tco_halle.test.ts` („Hauptzahler“).
+
+## Rechnungen zusammenfassen und Hauptzahler in der Zuordnung (20.12.2026)
+
+Anlass: Familienmitglieder (Beispiel zwei Brüder) hatten je eine eigene Rechnung „In Bearbeitung“; Torsten wollte sie zusammenfassen können.
+Entscheidung (Variante „Zusammenfassen + Hauptzahler“): Aktion je Rechnung plus Hauptzahler in Zuordnung, Automatisch zuordnen und Job.
+
+- **Status 7 „Zusammengefasst“** (`rgkopf.zusammengefasst_in`, Migration 240): Die abgebende Rechnung behält ihre Nummer (keine Lücke), steht auf 0 €.
+  Abgeschlossen wie 4/6 (`RG_ERLEDIGT`, `rgErledigt` in `halle/daten.ts`, Web `util.ts`): nicht druck-/versend-/bezahlbar (`versand.ts kopf`, `statusSetzen`,
+  `zahlung/logik.ts`, `fi/buchen.ts`, `fi/vormerkung.ts`), nicht in offenen Listen (`fi/daten.ts offeneRechnungen`, `sammel.ts`), nicht in „Meine Rechnungen“
+  (`platz/routes.ts`). Bankimport: Nummer einer zusammengefassten Rechnung im Verwendungszweck → Vorschlag für die aufnehmende (`fi/bank.ts`).
+- **Abgeben** nur ohne Versand und ohne Geld (`abgabeHindernis`): Status 1/2, kein `versendet`, keine `rgtz`/`fibuchungen`, kein `laufid`, keine
+  Online-Zahlung/Vorkasse, keine Sponsoren- oder Gutscheinkauf-Rechnung. **Aufnehmen** (`aufnahmeHindernis`): `rgAenderbar`, kein `laufid`.
+- **Positionen** wandern mit neuer Nummer; `rgpos.fuer` = Name der Person (Ausdruck: „für <Name> – …“ in einer Zeile, `positionenLesen`),
+  `herkunft_rgnr/_rgpos/_fuer` für das Zurücknehmen. Mitgenommene Bezüge: `sb_verrechnung`, `schluessel_vorgang`, `verleih_reservierung` (rgnr+rgpos),
+  `halle_preisteile` (bid+datum). Gutschein-Einlösungen der Quelle werden gelöscht (Guthaben bleibt der Person), Ziel neu verrechnet.
+  `sb_spieltage.verrechnet_rgnr` bleibt bei der alten Nummer (nur Anzeige).
+- **Paperless:** Notiz am alten Ausdruck („Ungültig: … zusammengefasst in …“) und an der aufnehmenden Rechnung („bitte neu drucken“).
+- **Hauptzahler** = `mitglieder.adrnrkih` (`zahlerVon`), wie Platzbuchung und Sammelrechnung; bewusst keine neue Zahlerpflege (kein Schreiben in den Stamm,
+  weil darüber auch der Beitrag per SEPA läuft). Zuordnen: Ziel `ZAHLER` = neue Rechnung an ihn; `zuordnen()` setzt `fuer`, wenn Buchungsname ≠ Rechnungsempfänger.
+  Automatisch zuordnen/Job: `autoMitZahler` (Vorschlag: offene Rechnung des Zahlers, sonst `ZAHLER`), `zahlerRechnungJeLauf` (Kinder eines Zahlers → eine Rechnung).
+  Familie (`mitglieder/familie.ts`) sortiert die Vorschläge im Dialog und speist den Hinweis in der Person.
+- Routen: `GET/POST /halle/rechnungen/:rgnr/zusammenfassen`, `POST /halle/rechnungen/:rgnr/zuruecknehmen`; Code `modules/tco/server/halle/zusammenfassen.ts`,
+  Web `ZusammenfassenDialog.tsx`. Test: `tco_halle.test.ts` („Rechnungen zusammenfassen“).

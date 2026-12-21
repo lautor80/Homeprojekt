@@ -16,6 +16,36 @@ const PHASE: Partial<Record<Phase, string>> = {
 /** Jobs des Kerns (Administration → System → Jobs) */
 export const KERN_JOBS: JobDef[] = [
   {
+    id: 'core.backup.kopia',
+    text: 'Sicherung (Kopia)',
+    beschreibung: 'Sichert die ganze Datenbank als neuen Stand in die Nextcloud (Administration → System → Sicherung). Übertragen werden nur geänderte Blöcke, verschlüsselt; '
+      + 'alte Stände räumt Kopia nach der eingestellten Aufbewahrung auf. Läuft nur, wenn die Sicherung eingerichtet und eingeschaltet ist; „Jetzt ausführen“ sichert auch ausgeschaltet.',
+    bereich: 'System → Sicherung',
+    standardPlan: { art: 'taeglich', uhrzeit: '02:30', wochentage: [] },
+    recht: 'core.backup:create',
+    async ausfuehren(ctx) {
+      const { cfgLesen: kopiaCfg, sicherungAusfuehren } = await import('./kopia-sicherung.js');
+      if (!ctx.manuell && !(await kopiaCfg()).aktiv) return ctx.leer();
+      const r = await sicherungAusfuehren({ art: ctx.manuell ? 'hand' : 'taeglich', von: ctx.von.name, ausloeser: ctx.manuell ? 'HAND' : 'JOB', log: ctx.log, signal: ctx.signal });
+      return r.text;
+    },
+  },
+  {
+    id: 'core.backup.kopia_pruefung',
+    text: 'Sicherung (Kopia) prüfen und Rücksicherung testen',
+    beschreibung: 'Lädt eine Stichprobe der gesicherten Blöcke zurück und prüft sie, spielt dann den jüngsten Stand in eine eigene Prüf-Datenbank ein und vergleicht '
+      + 'Zeilen je Tabelle und Migrationen mit dem Stand beim Sichern. Die Prüf-Datenbank wird danach gelöscht, die echte Datenbank bleibt unberührt.',
+    bereich: 'System → Sicherung',
+    standardPlan: { art: 'taeglich', uhrzeit: '04:15', wochentage: [7] },
+    recht: 'core.backup:create',
+    async ausfuehren(ctx) {
+      const { cfgLesen: kopiaCfg, pruefungAusfuehren } = await import('./kopia-sicherung.js');
+      if (!ctx.manuell && !(await kopiaCfg()).aktiv) return ctx.leer();
+      const r = await pruefungAusfuehren({ von: ctx.von.name, ausloeser: ctx.manuell ? 'HAND' : 'JOB', log: ctx.log });
+      return r.text;
+    },
+  },
+  {
     id: 'core.backup.nextcloud',
     text: 'Nextcloud-Export der Sicherung',
     beschreibung: 'Prüft jede Minute, ob der tägliche Export laut Einrichtung (Administration → System → Sicherung) fällig ist, und exportiert dann eine vollständige Sicherung in die Nextcloud. „Jetzt ausführen“ exportiert sofort, unabhängig von Uhrzeit und Schalter.',

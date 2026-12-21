@@ -66,12 +66,15 @@ n8n: Sendet E-Mail
 
 ## Sicherung und Wiederherstellung
 
-![Täglicher Export der Sicherung in die Nextcloud mit Uhrzeit, Format, Aufbewahrung und letztem Lauf](bilder/sicherung-nextcloud.png)
+![Sicherung in die Nextcloud: letzte Sicherung, übertragene Änderungen, belegter Platz, letzte Prüfung und die Stände](bilder/sicherung-kopia.png)
 
 - Jede Nacht sichert der Baustein „backup“ die Datenbank, Uhrzeit und Aufbewahrung stehen in der .env.
 - Unter **Administration → System → Sicherung** erstellst du zusätzlich Sicherungen aller Daten und Einstellungen und lädst sie herunter.
-- Ist die Nextcloud eingerichtet und der Job eingeplant, geht jede Nacht eine Kopie dorthin.
-- Zurückgesichert wird mit dem Skript restore.sh auf dem Server oder in der App Sicherung.
+- **Sicherung in die Nextcloud:** Ist sie eingerichtet und eingeschaltet, sichert das Portal jede Nacht die ganze Datenbank in einen Ordner der Nextcloud. Übertragen werden nur die Änderungen, alles ist mit dem Sicherungs-Passwort verschlüsselt. Sonntags prüft das Portal die Sicherung selbst und spielt den jüngsten Stand probeweise in eine eigene Prüf-Datenbank ein.
+- Ohne das Sicherungs-Passwort ist keine Sicherung lesbar. Es gehört in den Passwort-Tresor des Vorstands und auf das ausgedruckte Notfallblatt.
+- Zurückgesichert wird in der App Sicherung (**Zurücksichern** am Stand) oder mit dem Skript restore.sh auf dem Server.
+- Ist der Server ganz verloren, richtest du einen neuen ein, trägst Nextcloud, Ordner und Sicherungs-Passwort ein und sicherst den jüngsten Stand zurück. Die Schritte stehen im Vereinshandbuch unter Notfallplan → „Ausfall Portal, Server oder Administrator“, die Befehle im Notfallhandbuch für Administratoren.
+- Die Dokumente in Paperless sind derzeit nicht außer Haus gesichert.
 
 ## Sicherheit
 

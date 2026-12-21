@@ -1643,10 +1643,13 @@ test('Abo-Saison mit Folgesaison (20.12.2026): jederzeit bewerben, Reihenfolge M
   assert.deepEqual([w(false, 900, '2026-01-01', 1), w(true, 0, '2026-01-01', 2), w(true, 500, '2026-06-01', 3), w(true, 500, '2026-05-01', 4)].sort(ab.reihenfolge).map((x) => x.id), [4, 3, 2, 1]);
 
   const annaId = await userId('anna');
+  // Abos früherer Tests liegen relativ zu heute (z. B. „Abos nur über die Platzverwaltung“ am Wochentag von heute + 7) und träfen
+  // je nach Wochentag die Stunden dieses Tests – bis zum Ende des folgenden Tests beiseitelegen (CI lief am Montag rot)
+  await sql`update tco.bookings set status = '2', description = 'GEPARKT ' || coalesce(description, '') where status = '3'`;
   const wt = (d: string) => ((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
-  // Die Warteliste unten steht fest auf Montag 18 Uhr. Frühere Tests legen Serien am heutigen Wochentag um 18 Uhr in die Halle –
-  // montags galt die Stunde damit als „bisher vergeben“ und der Test scheiterte nur an diesem Wochentag (21.12.2026).
-  await sql`delete from tco.bookings where platz = 'Halle' and extract(isodow from datum) = 1 and time_start < '19:00' and time_ende > '18:00'`;
+  // Der Test arbeitet mit Montag 18 Uhr als freiem Platz. Frühere Tests dieser Datei legen Serien „ab heute in 7 Tagen“ an –
+  // läuft die Testreihe an einem Montag, lägen sie genau dort und die Zelle wäre „bisher“ statt „warte“.
+  await sql`delete from tco.bookings where platz = 'Halle' and extract(isodow from datum) = 1 and time_start < '19:00' and time_ende > '18:00' and datum >= current_date`;
   // laufende Saison (Nachrücken vorbei): Anna hat donnerstags 18–20 Uhr ein Abo
   const L = { name: 'Test 2026/27', von: tag(-60), bis: tag(120), bestaetigen_bis: tag(-90), nachruecken_ab: tag(-80), annahme_tage: 7 };
   let r = await admin('POST', `${P}/admin/abosaison`, { ...L, vorjahr_von: null, vorjahr_bis: null });
@@ -1753,6 +1756,111 @@ test('Abo-Saison mit Folgesaison (20.12.2026): jederzeit bewerben, Reihenfolge M
   await sql`delete from tco.bookings_ch where bid = ${zusageBid}`;
   await sql`delete from tco.bookings where bid in ('9773000001', ${zusageBid})`;
   await sql`delete from tco.abo_saison`;
+});
+
+test('Abo-Abrechnung je Termin wählen (nur Folgesaison, nur Verein) und stille Reservierung ohne Frist (20.12.2026)', async () => {
+  const { withChange } = await import('../src/db.js');
+  const { aboEinzeln } = await import('../../modules/tco/server/halle/daten.js');
+  const ab = await import('../../modules/tco/server/platz/aboabrechnung.js');
+  // reine Regel: gesperrt bei Festbetrag, Abrechnung, Beginn und in der laufenden Saison
+  assert.equal(ab.abrechnungGesperrt({ erster: '2027-10-01', abgerechnet: false, festpreis: null }, '2027-04-30', '2026-12-20'), null);
+  assert.match(ab.abrechnungGesperrt({ erster: '2027-10-01', abgerechnet: false, festpreis: 99 }, null, '2026-12-20')!, /festen Betrag/);
+  assert.match(ab.abrechnungGesperrt({ erster: '2027-10-01', abgerechnet: true, festpreis: null }, null, '2026-12-20')!, /abgerechnet/);
+  assert.match(ab.abrechnungGesperrt({ erster: '2026-12-01', abgerechnet: false, festpreis: null }, null, '2026-12-20')!, /läuft seit/);
+  assert.match(ab.abrechnungGesperrt({ erster: '2027-01-07', abgerechnet: false, festpreis: null }, '2027-04-30', '2026-12-20')!, /laufenden Saison/);
+
+  const annaId = await userId('anna');
+  const wt = (d: string) => ((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  const L = { name: 'Test 2026/27', von: tag(-60), bis: tag(120), bestaetigen_bis: tag(-90), nachruecken_ab: tag(-80), annahme_tage: 7 };
+  let r = await admin('POST', `${A}/abosaison`, { ...L, vorjahr_von: null, vorjahr_bis: null });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const do1 = tag([...Array(7).keys()].find((i) => wt(tag(i + 1)) === 4)! + 1);
+  await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, platz, benutzer_id, quelle, text)
+            select '9774000001', d::date, '18:00', '20:00', 'ANNA SPIELERIN', '3', 'Abo', 36, '2026-09-01', '', 'Halle', ${annaId}::uuid, 'PORTAL', 'Spielt mit Bert im Wechsel'
+              from generate_series(${do1}::date, ${tag(110)}::date, interval '7 days') d`;
+  r = await anna('GET', `${P}/abowunsch`);
+  const fid = r.body.saisonen.find((s: any) => s.art === 'FOLGE').id as number;
+  const zelle = (b: any, tagNr: number, von: number) => b.felder.find((f: any) => f.platz_id === halleId && f.wochentag === tagNr && f.von === von);
+  const plan = async () => (await admin('GET', `${A}/aboplan?saison=${fid}`)).body;
+
+  // bisher: Abrechnung der Verlängerung steht am laufenden Abo, Notiz und Abo-Nummer im Dialog
+  let c = zelle(await plan(), 4, 1080);
+  assert.equal(c.status, 'bisher');
+  assert.deepEqual([c.abo.bid, c.notiz, c.abrechnung], ['9774000001', 'Spielt mit Bert im Wechsel', { einzel: false, sperre: null, ziel: { art: 'folge', bid: '9774000001' } }]);
+  assert.equal((await admin('PUT', `${A}/aboplan/abrechnung`, { ziel: { art: 'folge', bid: '9774000001' }, einzel: true })).status, 200);
+  assert.equal(zelle(await plan(), 4, 1080).abrechnung.einzel, true);
+  assert.equal((await sql`select coalesce(status_abw, '') as s from tco.bookings_ch where bid = '9774000001'`)[0].s, '', 'das laufende Abo bleibt als Serie');
+  // das laufende Abo selbst ist gesperrt; Mitglieder dürfen nichts davon
+  r = await admin('PUT', `${A}/abos/9774000001/abrechnung`, { einzel: true });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /laufenden Saison/);
+  assert.equal((await anna('PUT', `${A}/aboplan/abrechnung`, { ziel: { art: 'folge', bid: '9774000001' }, einzel: false })).status, 403);
+  assert.ok(!JSON.stringify((await anna('GET', `${P}/abowunsch?saison=${fid}`)).body).includes('einzel'), 'Mitglieder sehen das Feld nie');
+
+  // stille Reservierung: ohne Frist und ohne Nachricht – das Mitglied sieht nur „vergeben“
+  const res = { saison_id: fid, platz_id: halleId, wochentag: 1, von: '10:00', bis: '11:00', art: 'RESERVIEREN', adrnr: BERT, einzel: true, mail: false };
+  r = await admin('POST', `${A}/abowunsch/reservieren`, res);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /ohne Frist und ohne Nachricht/);
+  const [rw] = await sql`select id, status, einzel from tco.abo_wunsch where saison_id = ${fid} and adrnr = ${BERT} and wochentag = 1`;
+  assert.deepEqual([rw.status, rw.einzel], ['RESERVIERT', true]);
+  assert.equal(zelle(await plan(), 1, 600).status, 'reserviert');
+  const bertSicht = (await bert('GET', `${P}/abowunsch?saison=${fid}`)).body;
+  assert.equal(zelle(bertSicht, 1, 600).status, 'vergeben');
+  assert.ok(!bertSicht.meine.some((m: any) => m.id === rw.id), 'keine Karte für das Mitglied');
+  // läuft nicht ab: der Lauf weit nach der Annahmefrist lässt sie stehen
+  await withChange({ userId: null, username: 'test', action: 'ABO_LAUF' }, (tx) => import('../../modules/tco/server/platz/abowunsch.js').then((m) => m.aboLauf(tx, tag(40), { mail: false })));
+  assert.equal((await sql`select status from tco.abo_wunsch where id = ${rw.id}`)[0].status, 'RESERVIERT');
+  // in der laufenden Saison gibt es keine Einzelabrechnung
+  r = await admin('POST', `${A}/abowunsch/reservieren`, { ...res, saison_id: (await sql`select id from tco.abo_saison where name = 'Test 2026/27'`)[0].id, wochentag: 2 });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /nur in der Folgesaison/);
+  // bestätigen: Abo wird angelegt, je Termin abgerechnet
+  r = await admin('POST', `${A}/abowunsch/${rw.id}/reservierung`, { ja: true, mail: false });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [fw] = await sql`select status, abo_bid from tco.abo_wunsch where id = ${rw.id}`;
+  assert.equal(fw.status, 'FREIGEGEBEN');
+  assert.equal((await sql`select status_abw from tco.bookings_ch where bid = ${fw.abo_bid}`)[0].status_abw, '1');
+  // gebuchtes Abo der Folgesaison: noch änderbar – in der Abo-Liste wie im Saisonplan
+  c = zelle(await plan(), 1, 600);
+  assert.deepEqual([c.status, c.abrechnung.einzel, c.abrechnung.sperre, c.abrechnung.ziel], ['abo', true, null, { art: 'abo', bid: fw.abo_bid }]);
+  assert.equal((await admin('GET', `${A}/abos/${fw.abo_bid}/termine`)).body.abrechnung_sperre, null);
+  assert.equal((await admin('PUT', `${A}/abos/${fw.abo_bid}/abrechnung`, { einzel: false })).status, 200);
+  assert.equal((await sql`select status_abw from tco.bookings_ch where bid = ${fw.abo_bid}`)[0].status_abw, null);
+  // Hallenabrechnung: Umstellen auf Einzelabrechnung nicht mehr, sobald die Serie abgerechnet ist – dann ist auch das Feld gesperrt
+  await sql`update tco.bookings set assigned = 'Y' where bid = ${fw.abo_bid}`;
+  await assert.rejects(withChange({ userId: null, username: 'test', action: 'T' }, (tx) => aboEinzeln(tx, fw.abo_bid)), /schon abgerechnet/);
+  assert.match((await admin('GET', `${A}/abos/${fw.abo_bid}/termine`)).body.abrechnung_sperre, /abgerechnet/);
+  // ablehnen: Stunde frei
+  r = await admin('POST', `${A}/abowunsch/reservieren`, { ...res, wochentag: 2, einzel: false });
+  const [rw2] = await sql`select id from tco.abo_wunsch where saison_id = ${fid} and adrnr = ${BERT} and wochentag = 2`;
+  assert.equal((await admin('POST', `${A}/abowunsch/${rw2.id}/reservierung`, { ja: false, mail: false })).status, 200);
+  assert.equal(zelle(await plan(), 2, 600).status, 'frei');
+  assert.equal((await admin('POST', `${A}/abowunsch/${rw2.id}/reservierung`, { ja: true, mail: false })).status, 400);
+  // Verlauf der Stunde
+  r = await admin('GET', `${A}/aboplan/verlauf?ids=${rw.id}&bids=${fw.abo_bid}`);
+  assert.equal(r.status, 200);
+  assert.ok(r.body.verlauf.some((v: any) => /reserviert \(ohne Frist\) → angenommen|→ freigegeben/.test(v.was)), JSON.stringify(r.body.verlauf));
+  assert.ok(r.body.verlauf.some((v: any) => /Abrechnung: je Termin → als Serie/.test(v.was)), JSON.stringify(r.body.verlauf));
+
+  // Start der Bestätigungsphase: die Verlängerung übernimmt die gewählte Abrechnung
+  assert.equal((await admin('POST', `${A}/abosaison/${fid}/starten`, { mail: false })).status, 200);
+  assert.equal((await sql`select einzel from tco.abo_wunsch where saison_id = ${fid} and vorjahr_bid = '9774000001'`)[0].einzel, true);
+
+  // Serie buchen: je Termin nur außerhalb der laufenden Saison
+  const serie = { von: '08:00', bis: '09:00', rhythmus: 'WOECHENTLICH', anzahl: 1, plaetze: [halleId], adrnr: BERT, ueberspringen: false, einzel: true };
+  r = await admin('POST', `${P}/serie`, { ...serie, ab: tag(10), bis_datum: tag(30) });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /nur für die Folgesaison/);
+  r = await admin('POST', `${P}/serie`, { ...serie, ab: tag(130), bis_datum: tag(150) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const sbid = r.body.bids[0] as string;
+  assert.equal((await sql`select status_abw from tco.bookings_ch where bid = ${sbid}`)[0].status_abw, '1');
+
+  await sql`delete from tco.bookings_ch where bid in ('9774000001', ${fw.abo_bid}, ${sbid})`;
+  await sql`delete from tco.bookings where bid in ('9774000001', ${fw.abo_bid}, ${sbid})`;
+  await sql`delete from tco.abo_saison`;
+  await sql`update tco.bookings set status = '3', description = substr(description, 9) where status = '2' and description like 'GEPARKT %'`;
 });
 
 test('Arbeitsvorrat Kassenwart: Upload mit Folgeaktion „Überweisung an Einreicher“ – Gruppe mit Dokumenten, erledigen', async () => {

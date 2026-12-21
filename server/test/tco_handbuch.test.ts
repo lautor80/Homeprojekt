@@ -62,6 +62,11 @@ test('Startinhalt: drei Teile, Notfallplan aus dem Entwurf, alles als Entwurf; R
   assert.equal(k.find((x) => x.titel === 'Datenpanne (DSGVO)')!.sicht, 'VORSTAND');
   const [r] = await sql`select count(*)::int as n from core.role_permissions where role_id = 'MITGLIED' and permission = 'tco.handbuch:display'`;
   assert.equal(r.n, 1);
+  // Migration 241: Totalausfall des Servers und Stack-Variablen im Notfallplan ergänzt
+  const [it] = await sql`select inhalt from tco.hb_kapitel where titel = 'Ausfall Portal, Server oder Administrator'`;
+  assert.match(it.inhalt, /Totalausfall, „Systemtod“/);
+  assert.match(it.inhalt, /Variablen des Server-Stacks/);
+  assert.equal(it.inhalt.split('Totalausfall').length, 2);
 });
 
 test('Platzhalter: Person aus den Zuständigkeiten, Telefon aus dem Mitgliederstamm, fehlende Angaben orange und gezählt', async () => {

@@ -37,7 +37,9 @@ die sich beim nächsten erfolgreichen Lauf von selbst schließt.
 
 **Aufbewahrung:** Läufe und ihre Protokolle bleiben **90 Tage**; der Kern-Job *Laufprotokolle aufräumen* (`core.jobs.aufraeumen`,
 täglich 03:20) löscht ältere. Weitere Kern-Jobs: *Nextcloud-Export der Sicherung* (`core.backup.nextcloud`, jede Minute –
-prüft die Fälligkeit laut Einrichtung unter *System → Sicherung*, wie bisher mit Wiederholung nach Fehlschlag).
+prüft die Fälligkeit laut Einrichtung unter *System → Sicherung*, wie bisher mit Wiederholung nach Fehlschlag), *Sicherung (Kopia)* (`core.backup.kopia`, täglich 02:30) und *Sicherung prüfen (Kopia)*
+(`core.backup.kopia_pruefung`, sonntags 04:15) – beide tun nichts, solange die Sicherung unter *System → Sicherung* nicht
+eingeschaltet ist, siehe [Sicherung mit Delta-Load](sicherung-kopia.md).
 
 **Technik:** Tabellen `core.jobs` (Plan je Job, nächster Start), `core.job_laeufe`, `core.job_protokoll` (Migration
 `020_jobs.sql`); Typen `server/src/job-typen.ts`, Pläne `server/src/job-plan.ts`, Läufe und Planer `server/src/jobs.ts`,

@@ -29,6 +29,7 @@ export async function vormerken(tx: Db, z: { id: number; referenz: string }, dat
 async function rechnungVorgemerktBezahlt(tx: Db, rgnr: string, betrag: number, datum: string) {
   const [rg] = await tx`select betrag::float8 as betrag, status from tco.rgkopf where rgnr_txt = ${rgnr} for update`;
   if (!rg) throw new BusinessError(`Rechnung ${rgnr} gibt es nicht mehr – bitte von Hand buchen oder erstatten.`);
+  if (rg.status === '7') throw new BusinessError(`Rechnung ${rgnr} ist in eine andere Rechnung zusammengefasst – bitte von Hand der aufnehmenden Rechnung zuordnen.`);
   if (rg.status === '4' || rg.status === '6') throw new BusinessError(`Rechnung ${rgnr} ist bereits abgeschlossen – doppelt bezahlt, bitte erstatten.`);
   const [t] = await tx`select coalesce(sum(betrag), 0)::float8 as s from tco.rgtz where rgnr_txt = ${rgnr}`;
   const offen = runden(Number(rg.betrag) - Number(t.s));

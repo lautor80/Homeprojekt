@@ -34,7 +34,7 @@ const FELD: Record<string, { titel: string; klasse: string }> = {
 export const STATUS: Record<string, string> = {
   OFFEN: 'Bestätigung offen', BESTAETIGT: 'bestätigt – wartet auf Freigabe', ABGEGEBEN: 'abgegeben', VERFALLEN: 'verfallen', WARTET: 'auf der Warteliste',
   ANGEBOTEN: 'angeboten', ANGENOMMEN: 'angenommen – wartet auf Freigabe', ABGELEHNT: 'abgelehnt', ZURUECKGEZOGEN: 'zurückgezogen', FREIGEGEBEN: 'freigegeben',
-  UEBERNOMMEN: 'übernommen – Abo läuft weiter', VORGEMERKT: 'vom Verein vorgemerkt',
+  UEBERNOMMEN: 'übernommen – Abo läuft weiter', VORGEMERKT: 'vom Verein vorgemerkt', RESERVIERT: 'reserviert (ohne Frist)',
 };
 export const REIHENFOLGE = 'Mitglieder vor Nichtmitgliedern, dann höherer Hallenumsatz der letzten drei Jahre, dann früherer Eingang';
 

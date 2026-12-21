@@ -30,6 +30,8 @@ const MAGIC = Buffer.from('PSIC1');
 /** nie sichern: Anmeldesitzungen (werden bei Rücksicherung der Basis geleert) */
 const NIE = new Set(['core.sessions', 'core.sperren']);
 const AUDIT = new Set(['core.change_header', 'core.change_item']);
+/** Spalten, die leer in die Portal-Sicherung gehen (Tabelle → Spalten) */
+const GEHEIM: Record<string, string[]> = { 'core.kopia_sicherung': ['passwort'] };
 
 export const SCHEMA_TEXT: Record<string, string> = { core: 'Basis (Benutzer, Rollen, Einstellungen, API-Schlüssel, Änderungsbelege)' };
 
@@ -162,7 +164,13 @@ export async function uebersicht() {
 // Sichern
 // ---------------------------------------------------------------------------
 async function copyTo(db: Tx, tabelle: string, spalten: string[], onZeilen?: (n: number) => void): Promise<string> {
-  const stream = await db.unsafe(`copy ${voll(tabelle)} (${spalten.map(q).join(', ')}) to stdout`).readable();
+  // Das Sicherungs-Passwort der Kopia-Sicherung (core.kopia_sicherung) geht nie in eine Portal-Sicherung: Die liegt u. U.
+  // unverschlüsselt in der Nextcloud, und mit dem Passwort ließen sich dort alle Kopia-Stände lesen. Nach dem Zurücksichern
+  // einer solchen Datei ist es leer und wird neu eingegeben.
+  const quelle = GEHEIM[tabelle]
+    ? `(select ${spalten.map((sp) => (GEHEIM[tabelle].includes(sp) ? `''::text as ${q(sp)}` : q(sp))).join(', ')} from ${voll(tabelle)})`
+    : `${voll(tabelle)} (${spalten.map(q).join(', ')})`;
+  const stream = await db.unsafe(`copy ${quelle} to stdout`).readable();
   const teile: Buffer[] = [];
   for await (const c of stream) {
     const b = Buffer.from(c as Buffer);

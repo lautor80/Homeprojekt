@@ -17,8 +17,10 @@ import './halle.css';
  * Summen je Tag und Person: erwarteter Betrag aller angezeigten Buchungen (auch künftige), darunter der gewählte Anteil.
  */
 type AutoBuchung = Buchung & { auswahl: boolean; hinweis: string; ziel?: string; platz?: string | null };
-interface ZielInfo { rgnr: string; status: string; positionen: number }
-interface AutoKunde { kunde: string; name: string; ziele: string[]; zielInfo?: ZielInfo[]; ziel: string; buchungen: AutoBuchung[] }
+/** an: Rechnung des Hauptzahlers (abweichender Zahler laut Mitgliederstamm) */
+interface ZielInfo { rgnr: string; status: string; positionen: number; an?: string }
+/** zahler: Hauptzahler – Ziel „ZAHLER“ legt eine neue Rechnung an ihn an */
+interface AutoKunde { kunde: string; name: string; ziele: string[]; zielInfo?: ZielInfo[]; ziel: string; zahler?: string | null; buchungen: AutoBuchung[] }
 type Filter = 'ALLE' | 'FEHLER' | 'ABO' | 'EINZEL';
 
 const key = (b: { bid: string; datum: string }) => `${b.bid}|${b.datum}`;
@@ -98,8 +100,8 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
       erwartet: summen(alle.flatMap((k) => k.buchungen.filter((b) => zukunft || !b.zukunft))).erwartet,
       summe: gewaehlt.reduce((s, x) => s + x.b.betrag, 0),
       kunden: kundenMit.length,
-      neu: kundenMit.filter((k) => k.ziel === 'NEU').length,
-      ergaenzt: kundenMit.filter((k) => k.ziel !== 'NEU').length,
+      neu: kundenMit.filter((k) => k.ziel === 'NEU' || k.ziel === 'ZAHLER').length,
+      ergaenzt: kundenMit.filter((k) => k.ziel !== 'NEU' && k.ziel !== 'ZAHLER').length,
       fehler: alle.reduce((s, k) => s + k.buchungen.filter((b) => b.fehler && (zukunft || !b.zukunft)).length, 0),
       fehlerGewaehlt: gewaehlt.filter((x) => x.b.fehler).length,
     };
@@ -217,10 +219,11 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
                           <Select accessibleName="Ziel-Rechnung (gilt für alle Tage der Person)"
                                   onChange={(e) => setK(k.kunde, (x) => ({ ...x, ziel: (e.detail.selectedOption as HTMLElement).dataset.z! }))}>
                             <Option data-z="NEU" icon="add-document" selected={k.ziel === 'NEU'}>Neue Rechnung</Option>
+                            {k.zahler && <Option data-z="ZAHLER" icon="add-document" selected={k.ziel === 'ZAHLER'}>Neue Rechnung an {k.zahler} (Hauptzahler)</Option>}
                             {k.ziele.map((z) => {
                               const i = info(z);
                               return <Option key={z} data-z={z} icon="sales-document" selected={k.ziel === z}>
-                                {z}{i ? ` · ${RG_STATUS[i.status] ?? i.status}, ${i.positionen} Pos.` : ''}
+                                {i?.an ? `an ${i.an}: ` : ''}{z}{i ? ` · ${RG_STATUS[i.status] ?? i.status}, ${i.positionen} Pos.` : ''}
                               </Option>;
                             })}
                           </Select>

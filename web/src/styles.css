@@ -1283,3 +1283,8 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
   background: #1d2d3e; color: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
 }
 .portal-rueckgaengig ui5-button { --sapButton_Lite_TextColor: #8cc4ff; font-weight: 700; }
+
+/* Sicherung mit Delta-Load (Kopia) – Administration → System → Sicherung */
+.portal-kopia__kennzahl { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.625rem 0.75rem; border: 1px solid var(--sapList_BorderColor); border-radius: var(--portal-radius, 0.75rem); min-width: 0; }
+.portal-kopia__kennzahl .portal-kpi__value { white-space: normal; font-size: 1.25rem; }
+.portal-kopia__schritte { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.25rem; font-family: var(--sapFontFamily); font-size: var(--sapFontSize); color: var(--sapTextColor); }

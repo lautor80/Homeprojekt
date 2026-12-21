@@ -28,6 +28,7 @@ import {
 } from './preis.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
 import { vorkassePersonSetzen } from '../platz/vorkasse-person.js';
+import { autoMitZahler, familienHinweis, hauptzahler, kandidaten as zfKandidaten, rechnungAnZahler, zahlerRechnungJeLauf, zuruecknehmen, zusammenfassen, type ZusammenfassenErgebnis } from './zusammenfassen.js';
 
 export const P_HALLE = {
   display: 'tco.halle:display',
@@ -75,7 +76,9 @@ export async function halleRoutes(app: FastifyInstance) {
 
   app.get('/halle/person', { preHandler: requireAuth(P_HALLE.display) }, async (req) => {
     const { kunde } = z.object({ kunde: z.string().min(1) }).parse(req.query);
-    return personDetail(DB, await vereinLesen(), kunde, sel(req.query));
+    const d = await personDetail(DB, await vereinLesen(), kunde, sel(req.query));
+    // Hauptzahler und offene Rechnungen der Familie: „Rechnung an …“ in der Zuordnung und Hinweis „Zusammenfassen“
+    return { ...d, ...(await familienHinweis(DB, kunde, d.adrnr, d.rechnungen)) };
   });
 
   app.get('/halle/rechnungen/:rgnr', { preHandler: requireAuth(P_HALLE.display) }, async (req) => {
@@ -344,6 +347,12 @@ export async function halleRoutes(app: FastifyInstance) {
     return change(req, async (tx) => {
       let rgnr = b.rgnr;
       if (rgnr === 'NEU') rgnr = await rechnungAnlegen(tx, b.kunde);
+      // „Neue Rechnung an <Hauptzahler>“: abweichender Zahler laut Mitgliederstamm
+      if (rgnr === 'ZAHLER') {
+        const z = await hauptzahler(tx, b.kunde);
+        if (!z) throw new BusinessError('Für diese Person ist im Mitgliederstamm kein abweichender Zahler hinterlegt.');
+        rgnr = await rechnungAnZahler(tx, z);
+      }
       const e = await zuordnen(tx, v, rgnr, b.buchungen);
       const teile: string[] = [];
       if (e.anzahl) teile.push(`${e.anzahl} Buchung(en) Rechnung ${rgnr} zugeordnet${e.preisfehler ? `, davon ${e.preisfehler} mit Preisfehler (0 €)` : ''}`);
@@ -420,6 +429,28 @@ export async function halleRoutes(app: FastifyInstance) {
     };
   });
 
+  // ---------------------------------------------------------------- Rechnungen zusammenfassen (Familie, Hauptzahler)
+  const notizenSchreiben = async (r: ZusammenfassenErgebnis) => {
+    const v = await vereinLesen();
+    const fehler = (await Promise.all(r.notizen.map((n) => paperlessNotiz(v, n.doknr, n.text)))).filter((x): x is string => !!x);
+    return { ...r, warnungen: [...r.warnungen, ...fehler] };
+  };
+  app.get('/halle/rechnungen/:rgnr/zusammenfassen', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
+    const { rgnr } = z.object({ rgnr: z.string().max(30) }).parse(req.params);
+    return zfKandidaten(DB, rgnr);
+  });
+  app.post('/halle/rechnungen/:rgnr/zusammenfassen', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
+    const { rgnr } = z.object({ rgnr: z.string().max(30) }).parse(req.params);
+    const { quellen } = z.object({ quellen: z.array(z.string().max(30)).min(1, 'Bitte mindestens eine Rechnung wählen.').max(20) }).parse(req.body);
+    const r = await change(req, (tx) => zusammenfassen(tx, rgnr, quellen, benutzer(req)), { action: 'ZUSAMMENFASSEN', reason: `${quellen.join(', ')} → ${rgnr}` });
+    return notizenSchreiben(r);
+  });
+  app.post('/halle/rechnungen/:rgnr/zuruecknehmen', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
+    const { rgnr } = z.object({ rgnr: z.string().max(30) }).parse(req.params);
+    const r = await change(req, (tx) => zuruecknehmen(tx, rgnr, benutzer(req)), { action: 'ZUSAMMENFASSEN_ZURUECK', reason: rgnr });
+    return notizenSchreiben(r);
+  });
+
   app.post('/halle/buchungen/aktion', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
     const b = z.object({ bid: z.string(), datum, aktion: z.enum(['einzel', 'serie', 'irrelevant', 'relevant']) }).parse(req.body);
     await change(req, async (tx) => {
@@ -459,7 +490,8 @@ export async function halleRoutes(app: FastifyInstance) {
     return { text: `Bevorzugter Versand: ${kanal === 'E' ? 'E-Mail' : 'WhatsApp'}` };
   });
 
-  app.get('/halle/auto', { preHandler: requireAuth(P_HALLE.edit) }, async () => autoVorschau(DB, await vereinLesen()));
+  // Automatisch zuordnen: Personen mit Hauptzahler (abweichender Zahler laut Mitgliederstamm) gehen auf dessen Rechnung
+  app.get('/halle/auto', { preHandler: requireAuth(P_HALLE.edit) }, async () => autoMitZahler(DB, await autoVorschau(DB, await vereinLesen())));
 
   app.post('/halle/auto', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
     const b = z.object({
@@ -471,7 +503,7 @@ export async function halleRoutes(app: FastifyInstance) {
     const liste = b.kunden.filter((k) => k.buchungen.length);
     if (!liste.length) throw new BusinessError('Keine Buchung ausgewählt');
     const v = await vereinLesen();
-    return change(req, (tx) => autoBuchen(tx, v, liste), { action: 'AUTO_ZUORDNUNG' });
+    return change(req, (tx) => autoBuchen(tx, v, liste, zahlerRechnungJeLauf()), { action: 'AUTO_ZUORDNUNG' });
   });
 
   // ---------------------------------------------------------------- Druck und Versand

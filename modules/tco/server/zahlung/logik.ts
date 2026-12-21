@@ -136,6 +136,7 @@ async function vorhaben(db: Db, c: Cfg, ziel: Ziel, bezug: string | null, w: Gut
     const eigene = k && (k.adrnr === p.adrnr || (p.kunde && String(k.kunde ?? '').trim().toUpperCase() === p.kunde));
     if (!k || !eigene) throw new BusinessError('Rechnung nicht gefunden.', 404);
     if (k.status === '1') throw new BusinessError('Die Rechnung ist noch nicht gestellt – bezahlen geht, sobald sie versendet ist.');
+    if (k.status === '7') throw new BusinessError(`Die Rechnung ${bezug} ist in eine andere Rechnung zusammengefasst – bitte diese bezahlen.`);
     if (k.status === '4' || k.status === '6') throw new BusinessError(`Die Rechnung ${bezug} ist bereits ${k.status === '4' ? 'bezahlt' : 'abgeschlossen'}.`);
     if (k.laufid) throw new BusinessError(`Die Rechnung ${bezug} wird per Lastschrift eingezogen – bitte nicht zusätzlich online bezahlen.`);
     if (!(k.offen > 0)) throw new BusinessError(`Auf der Rechnung ${bezug} ist nichts offen.`);
@@ -155,7 +156,7 @@ async function vorhaben(db: Db, c: Cfg, ziel: Ziel, bezug: string | null, w: Gut
     const rechnungen: { rgnr: string; betrag: number }[] = [];
     for (const m of (Array.isArray(v.mahn) ? v.mahn : []) as { nr: string }[]) {
       const k = await rechnungOffen(db, m.nr);
-      if (k && !['1', '4', '6'].includes(k.status) && !k.laufid && k.offen > 0) rechnungen.push({ rgnr: m.nr, betrag: k.offen });
+      if (k && !['1', '4', '6', '7'].includes(k.status) && !k.laufid && k.offen > 0) rechnungen.push({ rgnr: m.nr, betrag: k.offen });
     }
     const summe = cent(Number(v.betrag) + rechnungen.reduce((s, r) => s + r.betrag, 0));
     const zusatz = rechnungen.length ? ` + Rechnung ${rechnungen.map((r) => r.rgnr).join(', ')}` : '';
@@ -368,7 +369,7 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
     const mit = (Array.isArray(z.daten?.rechnungen) ? z.daten.rechnungen : []) as { rgnr: string; betrag: number }[];
     for (const m of mit) {
       const k = await rechnungOffen(tx, m.rgnr);
-      if (!k || ['4', '6'].includes(k.status) || k.laufid || cent(k.offen) !== cent(m.betrag)) {
+      if (!k || ['4', '6', '7'].includes(k.status) || k.laufid || cent(k.offen) !== cent(m.betrag)) {
         throw new BusinessError(`Die mitbezahlte Rechnung ${m.rgnr} war beim Zahlungseingang nicht mehr mit ${m.betrag.toFixed(2)} € offen – bitte von Hand verbuchen bzw. erstatten.`);
       }
     }

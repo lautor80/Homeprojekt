@@ -18,7 +18,12 @@ import { ANBIETER_TEXT, type Anbieter } from '../zahlung/anbieter.js';
 
 export const RG_STATUS: Record<string, string> = {
   '1': 'In Bearbeitung', '2': 'Gedruckt', '3': 'Versendet', '4': 'Bezahlt', '5': 'Teilbezahlt', '6': 'Forderung ausgefallen',
+  '7': 'Zusammengefasst',
 };
+
+/** Abgeschlossen – nichts mehr offen: bezahlt, Forderung ausgefallen, in eine andere Rechnung zusammengefasst */
+export const RG_ERLEDIGT = ['4', '6', '7'];
+export const rgErledigt = (status: string) => RG_ERLEDIGT.includes(status);
 
 export interface Rechnung {
   rgnr_txt: string;
@@ -41,6 +46,10 @@ export interface Rechnung {
   gemahnt_am: string | null;
   /** online bezahlt (Online-Zahlung): per Vorkasse einer Hallenbuchung, bei einer Vorkasse wegen Mahnung mitbezahlt oder „Jetzt bezahlen“ */
   online: OnlineZahlweg | null;
+  /** Status 7: in diese Rechnung zusammengefasst */
+  zusammengefasst_in: string | null;
+  /** in diese Rechnung zusammengefasste Rechnungen (Nummer und Person) – lassen sich zurücknehmen */
+  aufgenommen: { rgnr: string; name: string }[];
 }
 
 /** Wie ist eine Rechnung online bezahlt worden? (Hallenabrechnung: Kennzeichen und Filter „Zahlweg“) */
@@ -220,7 +229,7 @@ export async function adrnrPerson(db: Db, kunde: string): Promise<string | null>
   const a = await adrnrErmitteln(db, kunde);
   if (a) return a;
   const [r] = await db`select adrnr from tco.rgkopf where kunde = ${kunde} and coalesce(adrnr, '') <> ''
-                        order by (status in ('4', '6')), rgnr_txt desc limit 1`;
+                        order by (status in ('4', '6', '7')), rgnr_txt desc limit 1`;
   return r?.adrnr ?? null;
 }
 
@@ -310,7 +319,9 @@ export async function rechnungenLesen(db: Db, sel: Selektion | null, kunde?: str
   const bis = sel?.druckBis || sel?.druckVon || null;
   const rows = await db`
     select k.rgnr_txt, k.kunde, k.adrnr, k.betrag::float8 as betrag, k.status, k.angelegt_am::text, k.gedruckt::text,
-           k.versendet::text, k.bezahlt::text, k.doknr,
+           k.versendet::text, k.bezahlt::text, k.doknr, k.zusammengefasst_in,
+           coalesce((select json_agg(json_build_object('rgnr', q.rgnr_txt, 'kunde', q.kunde) order by q.rgnr_txt) from tco.rgkopf q
+                      where q.zusammengefasst_in = k.rgnr_txt and q.status = '7'), '[]') as aufgenommen,
            (select count(*)::int from tco.rgpos p where p.rgnr_txt = k.rgnr_txt) as anzahl,
            coalesce((select sum(z.betrag)::float8 from tco.rgtz z where z.rgnr_txt = k.rgnr_txt), 0) as gezahlt,
            mp.stufe_name as mahnstufe, to_char(mp.erledigt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as gemahnt_am,
@@ -337,10 +348,11 @@ export async function rechnungenLesen(db: Db, sel: Selektion | null, kunde?: str
        ${von && !rgnr ? db`and (k.gedruckt is null or k.gedruckt between ${von} and ${bis})` : db``}
      order by k.rgnr_txt desc`;
   const liste = rows.map((r) => {
-    const offen = ['4', '6'].includes(r.status) ? 0 : Math.max(0, runden(r.betrag - r.gezahlt));
+    const offen = rgErledigt(r.status) ? 0 : Math.max(0, runden(r.betrag - r.gezahlt));
     const { oz_anbieter, oz_art, oz_am, oz_referenz, oz_klaerung, ...rest } = r;
     return {
       ...(rest as unknown as Rechnung),
+      aufgenommen: (r.aufgenommen as { rgnr: string; kunde: string }[]).map((q) => ({ rgnr: q.rgnr, name: nameSchoen(q.kunde) || q.kunde })),
       online: oz_anbieter ? {
         art: oz_art, anbieter: ANBIETER_TEXT[oz_anbieter as Anbieter] ?? oz_anbieter, am: oz_am ?? null, referenz: oz_referenz, klaerung: oz_klaerung ?? null,
       } as OnlineZahlweg : null,
@@ -395,14 +407,14 @@ export async function personenLesen(db: Db, v: Verein, sel: Selektion) {
   for (const r of rechnungen) {
     const p = get(r.kunde ?? '');
     p.rechnungen.push({ rgnr_txt: r.rgnr_txt, status: r.status, betrag: r.betrag, offen: r.offen, versendet: r.versendet, online: r.online });
-    if (!['4', '6'].includes(r.status)) p.offenRechnungen++;
+    if (!rgErledigt(r.status)) p.offenRechnungen++;
     p.betrag = runden(p.betrag + r.offen);
   }
   // Probleme je Person (Zuordnung, Anschrift, Versandweg, Preise) – nur wo noch etwas abzurechnen ist
   const buchungenJe = new Map<string, Buchung[]>();
   for (const b of buchungen) buchungenJe.set(b.kunde, [...(buchungenJe.get(b.kunde) ?? []), b]);
   for (const p of map.values()) {
-    const offen = p.rechnungen.filter((r) => !['4', '6'].includes(r.status)).length;
+    const offen = p.rechnungen.filter((r) => !rgErledigt(r.status)).length;
     if (!p.offeneBuchungen && !offen) continue;
     const kontakt = await kontaktLesen(db, await adrnrPerson(db, p.kunde));
     p.probleme = problemeErmitteln(p.kunde, kontakt, buchungenJe.get(p.kunde) ?? [], offen);
@@ -436,8 +448,8 @@ export async function personDetail(db: Db, v: Verein, kunde: string, sel: Selekt
     vorkasse: await vorkassePersonLesen(db, adrnr), vorkasse_mahnung: await mahnFolgeText(db, adrnr),
     rechnungen,
     buchungen,
-    offeneRechnungen: rechnungen.filter((r) => !['4', '6'].includes(r.status)).length,
-    probleme: problemeErmitteln(kunde, kontakt, buchungen, rechnungen.filter((r) => !['4', '6'].includes(r.status)).length),
+    offeneRechnungen: rechnungen.filter((r) => !rgErledigt(r.status)).length,
+    probleme: problemeErmitteln(kunde, kontakt, buchungen, rechnungen.filter((r) => !rgErledigt(r.status)).length),
     gezahlt: runden(rechnungen.reduce((s, r) => s + r.gezahlt, 0)),
     offenRechnungen: runden(rechnungen.reduce((s, r) => s + r.offen, 0)),
     betragBuchungen: runden(buchungen.reduce((s, b) => s + b.betrag, 0)),
@@ -477,7 +489,7 @@ export async function positionenLesen(db: Db, rgnr: string): Promise<DruckPositi
   const preise = await preiseLesen(db);
   const rows = await db`
     select p.rgpos, p.bid, p.datum::text, p.time_start::text, p.time_ende::text, p.dauer, p.prod_key,
-           p.preis::float8 as preis, p.description, p.beleg_doc_id, p.erloeskonto, b.status as bstatus,
+           p.preis::float8 as preis, p.description, p.beleg_doc_id, p.erloeskonto, p.fuer, b.status as bstatus,
            (select text from tco.produkte pr where pr.prod_key = p.prod_key order by valid_to desc limit 1) as prodtext,
            kt.konto, coalesce(fk.name, '') as konto_name
       from tco.rgpos p
@@ -509,6 +521,14 @@ export async function positionenLesen(db: Db, rgnr: string): Promise<DruckPositi
     else if (manuell) beschr = p.prodtext ?? 'Position';
     else beschr = `${dat(p.datum)} von ${zeit(p.time_start)} bis ${zeit(p.time_ende)} Uhr`;
     if (p.description) beschr = p.description;
+    // Position auf der Rechnung eines anderen Zahlers (Hauptzahler, zusammengefasste Rechnung): für wen sie ist
+    // (eine Zeile statt der Spalten Art/Tag/Datum/Uhrzeit, damit der Name im Ausdruck Platz hat)
+    if (p.fuer && !beschr.startsWith(`für ${p.fuer}`)) {
+      const [a, t, d, u] = beschr.split('\t');
+      beschr = beschr.includes('\t')
+        ? `für ${p.fuer} – ${[a === 'Einzelbuchung' ? '' : a, t, d].filter(Boolean).join(' ')}, ${u}`
+        : `für ${p.fuer} – ${beschr}`;
+    }
     const betrag = manuell ? runden(p.preis * anzahl) : runden(p.preis ?? 0);
     const ep = manuell ? p.preis : anzahl > 0 ? runden(betrag / anzahl) : 0;
     return {
@@ -563,6 +583,10 @@ export async function rechnungAnlegen(tx: Db, kunde: string): Promise<string> {
   return rgnr;
 }
 
+/** dieselbe Person der Hallenabrechnung (Buchungsname bzw. Rechnungsempfänger), unabhängig von Groß-/Kleinschreibung */
+export const gleicheKunden = (a: string | null | undefined, b: string | null | undefined) =>
+  condense(a ?? '').toUpperCase() === condense(b ?? '').toUpperCase();
+
 /**
  * Buchungen einer Rechnung zuordnen (ASSIGN_RG / ASSIGN_PAST_RG / AUTO_BUCHEN).
  * Zukünftige Termine werden nie zugeordnet; ein Abo ergibt eine Position für die ganze Serie
@@ -607,9 +631,11 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
       const [{ n }] = await tx`select count(*)::int as n from tco.bookings where bid = ${bid} and status = '3'`;
       text = festAboText(b.datum, b.time_start, b.time_ende, n);
     }
-    await tx`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis, description)
+    // Buchung einer anderen Person (Rechnung des Hauptzahlers): auf der Position steht, für wen sie ist
+    const fuer = gleicheKunden(b.kunde, k.kunde) ? null : nameSchoen(b.kunde) || condense(b.kunde ?? '') || null;
+    await tx`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis, description, fuer)
              values (${rgnr}, ${pos++}, ${b.bid}, ${b.datum}, ${b.time_start}, ${b.time_ende}, ${String(pr.dauer)},
-                     ${pr.prodKey}, ${pr.betrag}, ${text})`;
+                     ${pr.prodKey}, ${pr.betrag}, ${text}, ${fuer})`;
     if (status === '3') await tx`update tco.bookings set assigned = 'Y' where bid = ${bid} and coalesce(assigned, '') = ''`;
     else await tx`update tco.bookings set assigned = 'Y' where bid = ${bid} and datum = ${datum}`;
     anzahl++;
@@ -849,6 +875,9 @@ async function schluesselFortschreiben(tx: Db, adrnr: string, key: string, rgnr:
 export async function aboEinzeln(tx: Db, bid: string) {
   const [f] = await tx`select 1 from tco.bookings_ch where bid = ${bid} and festpreis is not null`;
   if (f) throw new BusinessError('Dieses Abo gilt zum festen Betrag für den Rest der Saison und wird einmalig abgerechnet – eine Einzelabrechnung ist nicht möglich');
+  // als Serie schon abgerechnet: je Termin abzurechnen würde doppelt berechnen
+  const [z] = await tx`select 1 from tco.bookings where bid = ${bid} and status = '3' and assigned = 'Y' limit 1`;
+  if (z) throw new BusinessError('Dieses Abo ist als Serie schon abgerechnet – Umstellen auf Einzelabrechnung nicht möglich');
   await tx`insert into tco.bookings_ch (bid, status_abw) values (${bid}, '1')
            on conflict (bid) do update set status_abw = '1'`;
 }
@@ -897,12 +926,13 @@ export async function statusSetzen(tx: Db, rgnr: string, aktion: 'versendet' | '
   const k = await kopfLesen(tx, rgnr);
   let ausgeglichen = false;
   if (aktion === 'versendet') {
-    if (['4', '6'].includes(k.status)) throw new BusinessError(`Rechnung ${rgnr} ist bereits abgeschlossen`);
+    if (rgErledigt(k.status)) throw new BusinessError(k.status === '7' ? `Rechnung ${rgnr} ist in eine andere Rechnung zusammengefasst` : `Rechnung ${rgnr} ist bereits abgeschlossen`);
     // Durch Guthaben ausgeglichen (0 €): es fließt kein Geld – mit dem Versand gilt die Rechnung als bezahlt
     ausgeglichen = await durchGuthabenAusgeglichen(tx, k);
     const neu = ausgeglichen ? '4' : k.status === '5' ? '5' : '3';
     await tx`update tco.rgkopf set versendet = ${heute()}, status = ${neu}${ausgeglichen ? tx`, bezahlt = ${heute()}` : tx``} where rgnr_txt = ${rgnr}`;
   } else if (aktion === 'bezahlt') {
+    if (k.status === '7') throw new BusinessError(`Rechnung ${rgnr} ist in eine andere Rechnung zusammengefasst`);
     await tx`update tco.rgkopf set bezahlt = ${heute()}, status = '4' where rgnr_txt = ${rgnr}`;
   } else {
     // wieder eröffnen: versendet – oder durch Guthaben ausgeglichen (bezahlt ohne Zahlung)
@@ -957,7 +987,12 @@ export async function autoVorschau(db: Db, v: Verein) {
   });
 }
 
-export async function autoBuchen(tx: Db, v: Verein, kunden: { kunde: string; ziel: string; buchungen: { bid: string; datum: string; ziel?: string }[] }[]) {
+/**
+ * zahlerRechnung: Ziel „ZAHLER“ – neue Rechnung an den Hauptzahler der Person (halle/zusammenfassen.ts); Kinder desselben
+ * Zahlers kommen in einem Lauf auf EINE neue Rechnung
+ */
+export async function autoBuchen(tx: Db, v: Verein, kunden: { kunde: string; ziel: string; buchungen: { bid: string; datum: string; ziel?: string }[] }[],
+  zahlerRechnung?: (tx: Db, kunde: string) => Promise<{ rgnr: string; neu: boolean }>) {
   let anzahl = 0;
   let neu = 0;
   let ergaenzt = 0;
@@ -974,6 +1009,12 @@ export async function autoBuchen(tx: Db, v: Verein, kunden: { kunde: string; zie
       if (ziel === 'NEU') {
         rgnr = await rechnungAnlegen(tx, k.kunde);
         neu++;
+      } else if (ziel === 'ZAHLER') {
+        if (!zahlerRechnung) throw new BusinessError('Rechnung an den Hauptzahler ist hier nicht möglich');
+        const z = await zahlerRechnung(tx, k.kunde);
+        rgnr = z.rgnr;
+        if (z.neu) neu++;
+        else ergaenzt++;
       } else {
         const [r] = await tx`select status, versendet::text from tco.rgkopf where rgnr_txt = ${ziel}`;
         if (!r || !rgAenderbar(r as never)) { gesperrt.push(ziel); uebersprungen += liste.length; continue; }

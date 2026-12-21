@@ -8,7 +8,8 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 20.12.2026 | KW 51 | 160 | 12 | 16 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 2 | 0 | 0 |
+| [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -16,11 +17,29 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 | [0.2](#version-02) | 09.11.2026 – 15.11.2026 | KW 46 | 306 | 40 | 25 |
 | [0.1](#version-01) | 07.11.2026 – 08.11.2026 | KW 45 | 93 | 2 | 29 |
 
-## Version 0.7 (in Arbeit)
+## Version 0.8 (in Arbeit)
 
-14.12.2026 – 20.12.2026 · KW 51 · 160 Änderungen
+21.12.2026 – 21.12.2026 · KW 52 · 2 Änderungen
 
-Schwerpunkte: TC Oberthal 125 · Euroflex 2 · Vermietung 15 · WCA Zeitenkontrolle 1 · Portalbasis 17
+Schwerpunkte: TC Oberthal 1 · Portalbasis 1
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 21.12.2026 [#902](https://github.com/lautor80/Homeprojekt/pull/902) Hallen-Abos: Abrechnung am Abo wählen, stille Reservierung, Stunden-Dialog mit Kommentaren und Verlauf
+
+### Portalbasis
+
+**Neu und geändert**
+
+- 21.12.2026 [#901](https://github.com/lautor80/Homeprojekt/pull/901) Sicherung in die Nextcloud mit Delta-Load (Kopia) als App im Portal, Notfallhandbuch Totalausfall
+
+## Version 0.7
+
+14.12.2026 – 20.12.2026 · KW 51 · 163 Änderungen
+
+Schwerpunkte: TC Oberthal 126 · Euroflex 2 · Vermietung 17 · WCA Zeitenkontrolle 1 · Portalbasis 17
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796)) · Meine Umfragen (`/tco/meine-umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Umfragen (`/tco/umfragen`, [#798](https://github.com/lautor80/Homeprojekt/pull/798)) · Hallenauswertung (`/tco/hallenauswertung`, [#801](https://github.com/lautor80/Homeprojekt/pull/801)) · Ideenbox (`/tco/ideen`, [#821](https://github.com/lautor80/Homeprojekt/pull/821)) · Fundsachen (`/tco/fundsachen`, [#823](https://github.com/lautor80/Homeprojekt/pull/823)) · Ausleihe (`/tco/ausleihe`, [#824](https://github.com/lautor80/Homeprojekt/pull/824)) · Dokumentensuche (`/tco/dokumentsuche`, [#825](https://github.com/lautor80/Homeprojekt/pull/825)) · Ankommen im Verein (`/tco/einarbeitung`, [#828](https://github.com/lautor80/Homeprojekt/pull/828)) · Zahlungen (`/tco/zahlungen`, [#839](https://github.com/lautor80/Homeprojekt/pull/839)) · Zahlungsauswertung (`/tco/zahlungsauswertung`, [#844](https://github.com/lautor80/Homeprojekt/pull/844)) · Versorgungsverträge (`/miete/versorgung`, [#861](https://github.com/lautor80/Homeprojekt/pull/861)) · Balkonkraftwerk (`/miete/balkonkraftwerk`, [#887](https://github.com/lautor80/Homeprojekt/pull/887)) · Rückmeldungen (`/tco/rueckmeldungen`, [#892](https://github.com/lautor80/Homeprojekt/pull/892))
 
@@ -145,6 +164,7 @@ Schwerpunkte: TC Oberthal 125 · Euroflex 2 · Vermietung 15 · WCA Zeitenkontro
 - 20.12.2026 [#895](https://github.com/lautor80/Homeprojekt/pull/895) Hallen-Abos: Folgesaison, jederzeit bewerben, Saisonplan, Verein reserviert
 - 20.12.2026 [#896](https://github.com/lautor80/Homeprojekt/pull/896) Abo-Bewerbung: Folgesaison zeigt den Abo-Preis einmal für die ganze Saison (nicht × Termine), Hinweis nur noch „Es entscheidet die Reihenfolge auf der Warteliste“
 - 20.12.2026 [#898](https://github.com/lautor80/Homeprojekt/pull/898) Platzverwaltung: kein doppelter Scrollbalken in Belegung
+- 20.12.2026 [#900](https://github.com/lautor80/Homeprojekt/pull/900) Hallenrechnungen zusammenfassen (Status 7) und Hauptzahler in Zuordnung/Automatisch zuordnen
 
 **Fehlerbehebung**
 
@@ -183,6 +203,11 @@ Schwerpunkte: TC Oberthal 125 · Euroflex 2 · Vermietung 15 · WCA Zeitenkontro
 - 20.12.2026 [#886](https://github.com/lautor80/Homeprojekt/pull/886) Vermietung: Laufende Kosten ohne Seitenscroll (Reiter)
 - 20.12.2026 [#887](https://github.com/lautor80/Homeprojekt/pull/887) Vermietung: App Balkonkraftwerk (Anker-Import, Auswertung über Jahre, Kachel)
 - 20.12.2026 [#894](https://github.com/lautor80/Homeprojekt/pull/894) feat(miete): Trend mit Saisonprofil und Balkonkraftwerk-Abruf aus der Anker-Cloud
+- 20.12.2026 [#899](https://github.com/lautor80/Homeprojekt/pull/899) feat(miete): Balkonkraftwerk – Netzbezug, Eigenbedarf der Anlage und Einspeisung; nur noch der Reiter rollt
+
+**Fehlerbehebung**
+
+- 20.12.2026 [#897](https://github.com/lautor80/Homeprojekt/pull/897) Balkonkraftwerk: Hinweis auf fehlendes Importrecht
 
 ### WCA Zeitenkontrolle
 

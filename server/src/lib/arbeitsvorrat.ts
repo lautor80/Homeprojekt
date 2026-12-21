@@ -66,6 +66,10 @@ export async function kernAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
                             from core.backup_export where id = 1`;
     const h = b ? exportHinweis({ aktiv: !!b.aktiv, letzter_fehler: !!b.letzter_fehler, veraltet: !!b.veraltet, letzte_meldung: b.letzte_meldung, jobEingeplant: !!b.job, erfolg: b.erfolg }) : null;
     if (h) out.push({ key: 'BACKUP_EXPORT', bereich: 'Administration', icon: 'cloud', state: 'Negative', titel: h.titel, text: h.text, datum: b.lauf, pfad: h.pfad });
+    // Sicherung mit Delta-Load (Kopia): seit 36 Stunden kein Stand, letzter Lauf gescheitert oder Rücksicherungstest misslungen
+    const { kopiaHinweisLaden } = await import('../kopia-sicherung.js');
+    const kh = await kopiaHinweisLaden().catch(() => null);
+    if (kh) out.push({ key: 'BACKUP_KOPIA', bereich: 'Administration', icon: 'shield', state: 'Negative', titel: kh.titel, text: kh.text, datum: null, pfad: kh.pfad });
     // nächtliche Datenbank-Sicherung (pg_dump im Container „backup“): es gab schon Sicherungen, die jüngste ist aber älter als 36 Stunden
     const [juengste] = await dumps();
     if (dumpVeraltet(juengste?.geaendert)) {
