@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
+import { useKlein } from '@core/geraet';
 import { dat } from '../util';
 
 /**
@@ -18,27 +19,41 @@ export function AboRaster<T extends RasterFeld>({ felder, ansicht, onWaehle, gew
   felder: T[]; ansicht: (f: T) => ZellAnsicht; onWaehle: (f: T) => void; gewaehlt?: (f: T) => boolean;
 }) {
   const zeiten = [...new Set(felder.map((f) => f.von))].sort((a, b) => a - b);
+  // Handy (bis 700 px, 21.12.2026): sieben Spalten passen nicht – ein Tag nach dem anderen, Auswahl über die Tagesleiste
+  const klein = useKlein();
+  const [tag, setTag] = useState(() => ((new Date().getDay() + 6) % 7) + 1);
+  const feld = (t: number, z: number) => {
+    const f = felder.find((x) => x.wochentag === t && x.von === z);
+    if (!f) return <div key={`${t}|${z}`} />;
+    const a = ansicht(f);
+    return (
+      <button key={`${t}|${z}`} type="button" title={a.tooltip}
+              className={`portal-abo__feld portal-abo__f--${a.klasse}${gewaehlt?.(f) ? ' portal-abo__feld--wahl' : ''}`}
+              disabled={a.gesperrt} onClick={() => onWaehle(f)}>
+        <b>{a.titel}</b>
+        {a.anzahl ? <span className="portal-abo__anzahl" aria-label={`${a.anzahl} auf der Warteliste`}>{a.anzahl}</span> : null}
+        {(a.zeilen ?? []).map((zeile, i) => <span key={i}>{zeile}</span>)}
+      </button>
+    );
+  };
+  if (klein) {
+    return (
+      <div className="portal-abo__tag">
+        <SegmentedButton accessibleName="Wochentag" className="portal-abo__tagwahl"
+                         onSelectionChange={(e) => setTag(Number((e.detail.selectedItems[0] as HTMLElement).dataset.tag))}>
+          {[1, 2, 3, 4, 5, 6, 7].map((t) => <SegmentedButtonItem key={t} data-tag={t} selected={t === tag} tooltip={WT_LANG[t]}>{WT_KURZ[t]}</SegmentedButtonItem>)}
+        </SegmentedButton>
+        <div className="portal-abo__raster portal-abo__raster--tag">
+          {zeiten.map((z) => [<div key={`z${z}`} className="portal-abo__zeit">{hm(z)}</div>, feld(tag, z)])}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="portal-abo__raster">
       <div />
       {[1, 2, 3, 4, 5, 6, 7].map((t) => <div key={t} className="portal-abo__kopf">{WT_KURZ[t]}</div>)}
-      {zeiten.map((z) => (
-        [<div key={`z${z}`} className="portal-abo__zeit">{hm(z)}</div>,
-          ...[1, 2, 3, 4, 5, 6, 7].map((t) => {
-            const f = felder.find((x) => x.wochentag === t && x.von === z);
-            if (!f) return <div key={`${t}|${z}`} />;
-            const a = ansicht(f);
-            return (
-              <button key={`${t}|${z}`} type="button" title={a.tooltip}
-                      className={`portal-abo__feld portal-abo__f--${a.klasse}${gewaehlt?.(f) ? ' portal-abo__feld--wahl' : ''}`}
-                      disabled={a.gesperrt} onClick={() => onWaehle(f)}>
-                <b>{a.titel}</b>
-                {a.anzahl ? <span className="portal-abo__anzahl" aria-label={`${a.anzahl} auf der Warteliste`}>{a.anzahl}</span> : null}
-                {(a.zeilen ?? []).map((zeile, i) => <span key={i}>{zeile}</span>)}
-              </button>
-            );
-          })]
-      ))}
+      {zeiten.map((z) => [<div key={`z${z}`} className="portal-abo__zeit">{hm(z)}</div>, ...[1, 2, 3, 4, 5, 6, 7].map((t) => feld(t, z))])}
     </div>
   );
 }
