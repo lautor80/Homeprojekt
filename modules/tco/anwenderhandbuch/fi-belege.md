@@ -176,6 +176,10 @@ Jeder neue Umsatz ist eine Karte mit Haken, Datum, Zahler und Verwendungszweck, 
 - **Rücklastschrift**: Erlös und Bankgebühr werden zurückgebucht, die Rechnung ist danach wieder offen – bitte neu versenden.
 - **Zahler über die IBAN**: Gehört die IBAN des Zahlers einem Mitglied oder Hallennutzer, steht unter dem Umsatz „Zahler über IBAN erkannt: …“ mit seinen offenen Posten (Hallenrechnungen und Verzehr, auch die der Personen, für die er zahlt). Passt der Betrag zu einer offenen Hallenrechnung oder zur Summe mehrerer, schlägt das Portal sie vor – auch ohne Rechnungsnummer im Verwendungszweck. Bei mehreren Rechnungen gibt es je Rechnung eine Position.
 - **Frühere Buchungen**: Für bekannte Zahler schlägt das Portal Gegenkonto, Text und Beleg aus der letzten passenden Buchung vor – zuerst über die IBAN des Zahlers („Historie (IBAN)“), sonst über den Namen.
+- **Beleg zum Umsatz** – in dieser Reihenfolge:
+  1. **Rechnungs-PDF**, wenn der Umsatz eine Hallenrechnung bezahlt.
+  2. **Offener Beleg mit gleichem Betrag**: ein noch nicht zugeordneter Beleg in Paperless, dessen Betrag genau stimmt und dessen Datum bis zu 60 Tage vor oder 10 Tage nach dem Umsatz liegt (z. B. der Monatsnachweis eines Trainers). Er wird nur vorgeschlagen, wenn genau einer passt.
+  3. **Dauerbeleg** (Vertrag, Versicherungsschein): ein Beleg, der schon an mindestens zwei früheren Buchungen desselben Zahlers in verschiedenen Monaten hängt, zuletzt innerhalb der letzten 13 Monate. Stornierte Buchungen zählen dabei nicht. Ein Monatsnachweis, der storniert und neu gebucht oder im selben Monat auf zwei Buchungen verteilt wurde, gilt deshalb nicht als Dauerbeleg.
 
 Die IBAN des Zahlers wird an der Buchung gespeichert, damit spätere Importe sie wiedererkennen. Ohne die Berechtigung „Bankdaten im Klartext anzeigen“ siehst du sie nur maskiert; sie wird dann nicht gespeichert.
 

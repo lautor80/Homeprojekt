@@ -151,6 +151,28 @@ function endsaldo(u: { datum: string; betrag: number; saldo: number | null }[], 
 }
 
 /**
+ * Dauerbelege (Vertrag, Versicherungsschein …): Paperless-Dokumente, die an mindestens zwei gültigen Vorbuchungen des
+ * Musters hängen – in mindestens zwei verschiedenen Monaten und zuletzt innerhalb von 13 Monaten vor dem Umsatz.
+ * Stornierte Buchungen zählen nicht (wie beim Abgleich „bereits gebucht“). So gilt ein Monatsnachweis, der storniert und
+ * neu gebucht oder im selben Monat auf zwei Buchungen verteilt wurde, nicht als Dauerbeleg, und alte Belege fallen heraus.
+ */
+export async function dauerbelege(db: Db, konto: string, internenr: string[], datum: string): Promise<{ dok: number; n: number }[]> {
+  if (!internenr.length) return [];
+  return (await db`
+    select ltrim(m.doknr, '0')::int as dok, count(distinct m.internenr)::int as n
+      from tco.fipapermap m
+      join tco.fibuchungen b on b.internenr = m.internenr and b.konto = ${konto} and b.posnr = 0
+     where m.internenr = any(${internenr}) and ltrim(m.doknr, '0') ~ '^[0-9]+$'
+       and b.storno_zu is null
+       and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
+     group by 1
+    having count(distinct m.internenr) >= 2
+       and count(distinct date_trunc('month', b.datum)) >= 2
+       and max(b.datum) >= ${addTage(datum, -396)}::date
+     order by n desc, dok`) as unknown as { dok: number; n: number }[];
+}
+
+/**
  * Datei verarbeiten: Abgleich mit vorhandenen Buchungen, Vorbelegung, Belegvorschlag.
  * `offeneBelege`: nicht zugeordnete Paperless-Belege (für den Vorschlag „offener Beleg mit gleichem Betrag“).
  */
@@ -408,24 +430,23 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       x.belegVorschlag = { doks: [dok], text: `Beleg-Vorschlag: Rechnung ${rgnr} (Paperless ${dok})` };
       continue;
     }
-    const key = musterSchluessel(x.name, x.zweck);
-    if (!key) continue;
-    const gkonto = x.positionen[0]?.gkonto ?? null;
-    const muster = historie.filter((h) => h.text.startsWith(key) && Math.sign(h.betrag) === Math.sign(x.betrag) && (!gkonto || h.gkonto === gkonto));
-    if (!muster.length) continue;
-    const dauer = await db`
-      select ltrim(doknr, '0')::int as dok, count(distinct internenr)::int as n from tco.fipapermap
-       where internenr = any(${muster.map((m) => m.internenr)}) and ltrim(doknr, '0') ~ '^[0-9]+$'
-       group by 1 having count(distinct internenr) >= 2 order by n desc`;
-    if (dauer.length) {
-      x.belegVorschlag = { doks: dauer.map((r) => r.dok), text: `Beleg-Vorschlag: Dauerbeleg (bis ${dauer[0].n}× bei Vorbuchungen verknüpft)` };
-      continue;
-    }
+    // Offener Paperless-Beleg mit genau gleichem Betrag im Fenster −60/+10 Tage ist der genaueste Treffer und geht vor
+    // dem Dauerbeleg aus der Historie (Monatsnachweise wie „2026_12_TCO_YK“ wurden sonst von alten Nachweisen verdrängt).
     const passend = offeneBelege.filter((b) => b.betrag !== null && runden(Math.abs(b.betrag)) === runden(Math.abs(x.betrag))
       && b.datum && b.datum >= addTage(x.datum, -60) && b.datum <= addTage(x.datum, 10) && !vergeben.has(b.id));
     if (passend.length === 1) {
       vergeben.add(passend[0].id);
       x.belegVorschlag = { doks: [passend[0].id], text: `Beleg-Vorschlag: offener Beleg ${passend[0].id} mit gleichem Betrag` };
+      continue;
+    }
+    const key = musterSchluessel(x.name, x.zweck);
+    if (!key) continue;
+    const gkonto = x.positionen[0]?.gkonto ?? null;
+    const muster = historie.filter((h) => h.text.startsWith(key) && Math.sign(h.betrag) === Math.sign(x.betrag) && (!gkonto || h.gkonto === gkonto));
+    if (!muster.length) continue;
+    const dauer = await dauerbelege(db, konto, muster.map((m) => m.internenr as string), x.datum);
+    if (dauer.length) {
+      x.belegVorschlag = { doks: dauer.map((r) => r.dok), text: `Beleg-Vorschlag: Dauerbeleg (bis ${dauer[0].n}× bei Vorbuchungen verknüpft)` };
     }
   }
 
