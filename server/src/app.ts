@@ -21,7 +21,9 @@ import { settingsRoutes } from './routes/settings.js';
 import { paperlessMappingRoutes } from './routes/paperless.js';
 import { verbindungenRoutes } from './routes/verbindungen.js';
 import { mailRoutes } from './routes/mail.js';
+import { IM_WARTUNGSMODUS_ERLAUBT, wartung } from './wartung.js';
 import { backupRoutes } from './routes/backup.js';
+import { kopiaRoutes } from './routes/kopia.js';
 import { registerFunktionsNutzung, statistikRoutes } from './routes/statistik.js';
 import { sperrRoutes } from './routes/sperren.js';
 import { tabellenRoutes } from './routes/tabellen.js';
@@ -56,6 +58,12 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   // gepackte Auslieferung (kompression.ts): vorab gepackte Dateien der Oberfläche, API-Antworten ab 1 KB
   registerKompression(app, { aktiv: config.kompression, webDist: fs.existsSync(config.webDist) ? config.webDist : undefined });
 
+  // Wartungsmodus (Rücksicherung der ganzen Datenbank, server/src/wartung.ts): keine Anfragen an die API außer dem Status
+  app.addHook('onRequest', async (req, reply) => {
+    if (wartung.grund && !IM_WARTUNGSMODUS_ERLAUBT(req.url)) {
+      return reply.code(503).header('retry-after', '60').send({ message: `Wartung: ${wartung.grund} Bitte in einigen Minuten neu laden.`, code: 'WARTUNG' });
+    }
+  });
   // Sicherheits-Header für jede Antwort (sicherheit.ts): HSTS nur über HTTPS, CSP nur für HTML-Seiten und nur,
   // wenn der Schalter „Content-Security-Policy“ an ist (Administration → Einstellungen → Funktionen)
   app.addHook('onSend', async (req, reply, payload) => {
@@ -107,6 +115,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(verbindungenRoutes);
   await app.register(mailRoutes);
   await app.register(backupRoutes);
+  await app.register(kopiaRoutes);
   await app.register(statistikRoutes);
   await app.register(sperrRoutes);
   await app.register(tabellenRoutes);

@@ -1647,6 +1647,9 @@ test('Abo-Saison mit Folgesaison (20.12.2026): jederzeit bewerben, Reihenfolge M
   // je nach Wochentag die Stunden dieses Tests – bis zum Ende des folgenden Tests beiseitelegen (CI lief am Montag rot)
   await sql`update tco.bookings set status = '2', description = 'GEPARKT ' || coalesce(description, '') where status = '3'`;
   const wt = (d: string) => ((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  // Der Test arbeitet mit Montag 18 Uhr als freiem Platz. Frühere Tests dieser Datei legen Serien „ab heute in 7 Tagen“ an –
+  // läuft die Testreihe an einem Montag, lägen sie genau dort und die Zelle wäre „bisher“ statt „warte“.
+  await sql`delete from tco.bookings where platz = 'Halle' and extract(isodow from datum) = 1 and time_start < '19:00' and time_ende > '18:00' and datum >= current_date`;
   // laufende Saison (Nachrücken vorbei): Anna hat donnerstags 18–20 Uhr ein Abo
   const L = { name: 'Test 2026/27', von: tag(-60), bis: tag(120), bestaetigen_bis: tag(-90), nachruecken_ab: tag(-80), annahme_tage: 7 };
   let r = await admin('POST', `${P}/admin/abosaison`, { ...L, vorjahr_von: null, vorjahr_bis: null });

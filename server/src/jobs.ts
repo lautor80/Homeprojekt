@@ -19,6 +19,7 @@
  *  - Ein fehlgeschlagener Lauf nach Plan meldet eine Störung im Arbeitsvorrat (Quelle JOB, Objekt = Job-Id); sie schließt
  *    sich beim nächsten erfolgreichen Lauf.
  */
+import { wartung } from './wartung.js';
 import type { FastifyBaseLogger } from 'fastify';
 import { sql, type Tx } from './db.js';
 import { BusinessError } from './errors.js';
@@ -375,6 +376,8 @@ async function aktiveAbgleichen(): Promise<void> {
 // ---------------------------------------------------------------- Planer
 /** ein Durchlauf des Planers: fällige Jobs beanspruchen und starten (im Hintergrund) */
 export async function planerDurchlauf(log?: FastifyBaseLogger): Promise<void> {
+  // Wartungsmodus (Rücksicherung läuft): nichts starten, die Datenbank wird gerade ersetzt
+  if (wartung.grund) return;
   await jobsAnlegen();
   await aktiveAbgleichen();
   await verwaisteAbschliessen();
