@@ -193,6 +193,9 @@ Spalte *Eigenbedarf* (der Anlage) in den Tabellen Jahre, Monate und Tage.
   orangen Säule als „davon aus dem Netz“. Ältere Exporte und der Abruf aus der Anker-Cloud liefern die Spalte nicht (0).
 - Der Netzbezug wird erst gemessen, seit ein Zähler (Smart Meter) an der Anlage hängt; davor steht im Export 0. Beginnt die
   Messung mitten im Jahr, nennt die App das Datum unter dem Diagramm.
+- **Handy:** Die Diagramme (Erzeugung, Netzbezug, Trend – auch auf den Zählerkarten der Versorgungsverträge) zeichnen sich in der
+  Breite des Bildschirms: Monate als Anfangsbuchstaben, Legende untereinander, Summen über den Säulen entfallen. Der Rahmen
+  `DIAGRAMM_RAHMEN` (`web/src/components/diagramm.ts`) verhindert, dass ein Diagramm in einem Reiter die Seite verbreitert.
 - **Rollen:** Auch die Diagramme stehen in Reitern. So rollt nur der Reiter und nie die Seite; die Tabellen zeigen die Einheit
   kWh in der Überschrift statt in jeder Zelle und passen damit ohne Querrollen auf übliche Bildschirme.
 

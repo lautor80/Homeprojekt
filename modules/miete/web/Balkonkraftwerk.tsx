@@ -8,7 +8,7 @@ import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { Empty, Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { useBreite } from '@core/components/useBreite';
-import { FARBE, GRID, TEXT, achse, legende, zeichenBreite } from '@core/components/diagramm';
+import { DIAGRAMM_RAHMEN, FARBE, GRID, TEXT, achse, legende, monatsNamen, zeichenBreite } from '@core/components/diagramm';
 import { dateiLesen } from '@core/datei';
 import { DIALOG_BREITE } from '@core/geraet';
 import { useCan } from '@core/session';
@@ -110,7 +110,7 @@ function BalkonkraftwerkInhalt() {
             </Section>
           </Tab>
           <Tab text={`Netzbezug ${jahr}`} data-key="netz" selected={reiter === 'netz'}>
-            <Section title={`Netzbezug, Eigenbedarf der Anlage und Einspeisung ${jahr} (kWh)`}><PvNetzDiagramm tage={tage} jahr={jahr} /></Section>
+            <Section title={`Netzbezug ${jahr} (kWh)`}><PvNetzDiagramm tage={tage} jahr={jahr} /></Section>
           </Tab>
           <Tab text={`Jahre (${jahre.length})`} data-key="jahre" selected={reiter === 'jahre'}>
             <Section title="Je Jahr (Werte in kWh)"><Tabelle spalten={summenSpalten('Jahr', (s) => s.schluessel, !!daten?.strompreis, true)} zeilen={jahre} schluessel={(s) => s.schluessel}
@@ -171,7 +171,7 @@ function MonatsDiagramm({ tage, jahre, gewaehlt }: { tage: PvTagW[]; jahre: numb
   const alle = [...jahre].sort((a, b) => a - b).slice(-5);
   const sichtbar = alle.filter((j) => !aus.includes(j));
   const reihen = sichtbar.map((j) => ({ j, werte: monatsReihe(tage, j) }));
-  const w = zeichenBreite(breite, 1400, 320);
+  const w = zeichenBreite(breite, 1400, 260);
   const links = 40, rechts = w - 8, oben = 8, hoehe = 140;
   const max = Math.max(1, ...reihen.flatMap((r) => r.werte.map((v) => v ?? 0)));
   const a = achse(0, max);
@@ -181,7 +181,7 @@ function MonatsDiagramm({ tage, jahre, gewaehlt }: { tage: PvTagW[]; jahre: numb
   const farbe = (j: number) => FARBE(alle.indexOf(j) + 1);
   const leg = legende(alle.map(String), links, rechts, oben + hoehe + 34);
   return (
-    <div ref={ref} style={{ overflowX: 'auto' }}>
+    <div ref={ref} style={DIAGRAMM_RAHMEN}>
       <svg width={w} height={oben + hoehe + 30 + leg.hoehe} role="img" aria-label="Erzeugung je Monat und Jahr" style={{ display: 'block', fontSize: 11 }}>
         {a.linien.map((v) => <g key={v}>
           <line x1={links} x2={rechts} y1={y(v)} y2={y(v)} stroke={GRID} />
@@ -195,7 +195,7 @@ function MonatsDiagramm({ tage, jahre, gewaehlt }: { tage: PvTagW[]; jahre: numb
                 fill={farbe(r.j)} opacity={r.j === gewaehlt ? 1 : 0.55}>
                 <title>{`${m} ${r.j}: ${kwh(r.werte[i], 1)}`}</title>
               </rect>))}
-            <text x={links + i * feld + feld / 2} y={oben + hoehe + 16} textAnchor="middle" fill={TEXT}>{m}</text>
+            <text x={links + i * feld + feld / 2} y={oben + hoehe + 16} textAnchor="middle" fill={TEXT}>{monatsNamen(feld)[i]}</text>
           </g>;
         })}
         {alle.map((j, k) => (
