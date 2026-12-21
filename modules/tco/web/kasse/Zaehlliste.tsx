@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Input } from '@ui5/webcomponents-react';
+import { Button, Input } from '@ui5/webcomponents-react';
 import { betragLesen, runden } from '@core/zahlen';
 import { eur } from '../util';
 import './zaehlliste.css';
@@ -58,11 +58,23 @@ export function useZaehlung(stuecke: readonly number[], kleingeld = false): Zaeh
 /** Die Liste: je Stück Bezeichnung, Anzahl, Betrag; darunter „Gezählt“ */
 export function Zaehlliste({ z, disabled }: { z: Zaehlung; disabled?: boolean }) {
   const { stueck, setStueck, anzahl } = z;
+  /** Plus/Minus links und rechts des Anzahlfelds (Benutzer, 21.12.2026): zählen per Antippen, Eintippen bleibt möglich */
+  const aendern = (w: number, d: number) => {
+    const alt = Number.isFinite(anzahl(w)) ? anzahl(w) : 0;
+    const neu = Math.max(0, alt + d);
+    setStueck({ ...stueck, [String(w)]: neu ? String(neu) : '' });
+  };
   const zeile = (w: number) => (
     <div key={w} className="portal-zaehl__zeile">
       <span>{stueckText(w)}</span>
-      <Input value={stueck[String(w)] ?? ''} inputMode="numeric" placeholder="0" accessibleName={`Anzahl ${stueckText(w)}`} style={{ width: '5rem' }} disabled={disabled}
-             valueState={Number.isFinite(anzahl(w)) ? 'None' : 'Negative'} onInput={(e) => setStueck({ ...stueck, [String(w)]: e.target.value })} />
+      <span className="portal-zaehl__anzahl">
+        <Button design="Transparent" icon="less" tooltip={`${stueckText(w)}: eins weniger`} accessibleName={`${stueckText(w)}: eins weniger`}
+                disabled={disabled || !(anzahl(w) > 0)} onClick={() => aendern(w, -1)} />
+        <Input value={stueck[String(w)] ?? ''} inputMode="numeric" placeholder="0" accessibleName={`Anzahl ${stueckText(w)}`} style={{ width: '4rem' }} disabled={disabled}
+               valueState={Number.isFinite(anzahl(w)) ? 'None' : 'Negative'} onInput={(e) => setStueck({ ...stueck, [String(w)]: e.target.value })} />
+        <Button design="Transparent" icon="add" tooltip={`${stueckText(w)}: eins mehr`} accessibleName={`${stueckText(w)}: eins mehr`}
+                disabled={disabled} onClick={() => aendern(w, 1)} />
+      </span>
       <span className="portal-zaehl__betrag">{Number.isFinite(anzahl(w)) && anzahl(w) ? eur(w * anzahl(w)) : ''}</span>
     </div>
   );
@@ -79,8 +91,10 @@ export function Zaehlliste({ z, disabled }: { z: Zaehlung; disabled?: boolean })
       {z.kleingeld && (
         <div className="portal-zaehl__zeile">
           <span>Kleingeld (50 ct … 1 ct)</span>
-          <Input value={stueck.kleingeld ?? ''} inputMode="decimal" placeholder="0,00 €" accessibleName="Kleingeld in Euro" style={{ width: '5rem' }} disabled={disabled}
-                 valueState={Number.isFinite(z.klein) ? 'None' : 'Negative'} onInput={(e) => setStueck({ ...stueck, kleingeld: e.target.value })} />
+          <span className="portal-zaehl__anzahl portal-zaehl__anzahl--betrag">
+            <Input value={stueck.kleingeld ?? ''} inputMode="decimal" placeholder="0,00 €" accessibleName="Kleingeld in Euro" style={{ width: '6rem' }} disabled={disabled}
+                   valueState={Number.isFinite(z.klein) ? 'None' : 'Negative'} onInput={(e) => setStueck({ ...stueck, kleingeld: e.target.value })} />
+          </span>
           <span />
         </div>
       )}

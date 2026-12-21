@@ -75,6 +75,7 @@ Auf Handy und Tablet hochkant zeigt die Liste jede Buchung als **Karte**, nach T
 - **Karte**: oben der Buchungstext und der Betrag (grün herein, rot hinaus), darunter interne und externe Belegnummer und das **Gegenkonto** (antippen: Beleg einer früheren Zahlung übernehmen). Es folgen die Zusatzangaben (Storno, Projekt, Gegenkontierungen), die Rechnung bzw. die Auswahl **Rechnung zuordnen …** und die neueste Notiz.
 - **Knöpfe unten**: **n Belege** (grün mit, rot ohne Beleg) öffnet die Belege, daneben **Beleg zuordnen** und **Notizen** mit ihrer Zahl. Im Menü **…** stehen die übrigen Aktionen: T-Konten der Buchung, Beleg einer früheren Zahlung übernehmen, Mit Projekt verknüpfen und Stornieren.
 - Es erscheinen zunächst 100 Buchungen; **Weitere anzeigen** am Ende lädt die nächsten.
+- Im Kopf stehen am Handy nur **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher** und die **Änderungshistorie**. Importieren, Geldkonto tauschen, Perioden und Trefferqualität findest du am Rechner oder Tablet.
 
 Belege fotografierst du auf dem Handy im Dialog der Buchung (**n Belege**) mit **Scannen**. Dateien ziehen geht nur am Rechner. In der Anzeige **T-Konten** steht auf dem Handy das Datum kurz (TT.MM.) und der Buchungstext in einer eigenen Zeile darunter.
 
@@ -232,7 +233,10 @@ Mit dem Kassensturz zählst du das Bargeld der Vereinskasse (Konto 1000) und ver
 
 1. Klicke auf **Kassensturz**. Der Dialog öffnet sich für Konto 1000 (oder das gewählte Kassenkonto, wenn mehrere freigegeben sind).
 2. Prüfe den **Stichtag** (vorbelegt mit heute). **Buchbestand laut FI** zeigt den Bestand zum Ende des Stichtags und die letzte Buchung davor.
-3. Trage unter **Bargeld zählen** je Schein und Münze die **Anzahl** ein. Daneben erscheint der Betrag der Zeile, unten die Summe **Gezählt**. Mit **Nur Summe eingeben** trägst du stattdessen nur den Gesamtbetrag ein, **Nach Scheinen und Münzen** schaltet zurück.
+3. Trage unter **Bargeld zählen** je Schein und Münze die **Anzahl** ein: eintippen oder mit **−** (links) und **+** (rechts) neben dem Feld um eins senken bzw. erhöhen – praktisch am Handy, Stück für Stück beim Zählen. Daneben erscheint der Betrag der Zeile, unten die Summe **Gezählt**.
+
+   ![Kassensturz am Handy: je Schein und Münze Minus, Anzahl, Plus und der Betrag der Zeile (Testdaten)](bilder/fi-kassensturz-handy.png)
+ Mit **Nur Summe eingeben** trägst du stattdessen nur den Gesamtbetrag ein, **Nach Scheinen und Münzen** schaltet zurück.
 4. Rechts steht die **Differenz**: grün **stimmt** oder der Betrag, um den die Kasse vom Buchbestand abweicht (+ = mehr Geld in der Kasse als gebucht). Bei einer Differenz ist **Grund / Bemerkung** Pflicht.
 5. **Gezählt von** ist mit deinem Namen vorbelegt. Unter **Zeuge** trägst du ein, wer beim Zählen dabei war (freiwillig, empfohlen nach dem Vier-Augen-Prinzip).
 6. Klicke auf **Kassensturz speichern**.
@@ -352,7 +356,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Die Buchungen sind unveränderlich; Fehler korrigierst du per Storno.
 
 ### Kassensturz
-- **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen (oder **Nur Summe eingeben**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
+- **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen oder mit −/+ zählen (oder **Nur Summe eingeben**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*; **Differenz buchen** nur, wenn die manuelle Buchung eingeschaltet ist.
 - **Danach:** Ein Protokoll ist gespeichert und erscheint unter **Frühere Kassenstürze**; gebucht wird erst mit **Differenz buchen** und dem Buchen in der manuellen Buchung.
 

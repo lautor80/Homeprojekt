@@ -5,7 +5,7 @@ import {
   SegmentedButtonItem, Select, Text, Title,
 } from '@ui5/webcomponents-react';
 import { aktionenVorn, KARTEN_BIS, PortalTabelle } from '@core/components/ResponsiveTable';
-import { useKlein } from '@core/geraet';
+import { BREITE, useKlein } from '@core/geraet';
 import type { MenuEntry } from '@core/components/MenuButton';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
@@ -130,6 +130,8 @@ export function FiBelege() {
   const symbole = !useKlein(KARTEN_BIS);
   /** Spalte „Notiz“ ist unter 1350 px Tabellenbreite ausgeblendet – dann gehört „Notizen“ zu den Symbolen */
   const notizSymbol = useKlein(1450);
+  /** Handy: gekürzter Kopf (siehe actions) */
+  const handy = useKlein(BREITE.handy);
 
   // Absprung aus verknüpften Objekten (z. B. Schadensmeldung): /tco/fi?buchung=<interne Nummer> öffnet die Belege der Buchung
   const [belege, setBelege] = useState<string | null>(() => new URLSearchParams(window.location.search).get('buchung'));
@@ -471,14 +473,19 @@ export function FiBelege() {
     </FlexBox>
   );
 
+  /**
+   * Handy (bis 600 px): Kopf gekürzt auf Ansehen, Belege, Kasse (Benutzer, 21.12.2026: „kannst du gerne kürzen“) –
+   * Bankimport (CSV-Datei), Geldkonto tauschen, Perioden und Trefferqualität bleiben am Rechner/Tablet.
+   */
+  const rechnerKopf = !handy;
   const actions = <>
-    {buchen && an('tco.fi.bankimport') && <ImportKnopf tooltip="Bankimport: Kontoauszug einlesen und neue Umsätze kontieren" onClick={() => setBank('bank')} />}
+    {rechnerKopf && buchen && an('tco.fi.bankimport') && <ImportKnopf tooltip="Bankimport: Kontoauszug einlesen und neue Umsätze kontieren" onClick={() => setBank('bank')} />}
     {buchen && an('tco.fi.manuell') && <Button icon="add" onClick={() => setBank('manuell')}>Manuelle Buchung</Button>}
     {buchen && kasse.length > 0 && <Button icon="money-bills" tooltip="Bargeld der Vereinskasse nach Scheinen und Münzen zählen und mit dem Buchbestand vergleichen" onClick={() => setSturz({ konto: kasseStart })}>Kassensturz</Button>}
     {init?.paperless && <Button icon="qr-code" tooltip="Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“: Vorschau und QR-Code zur Überweisung" onClick={() => setUeberweisung(true)}>Überweisung an Einreicher</Button>}
-    {can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
-    <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>
-    {an('tco.fi.bankimport') && <Button icon="target-group" tooltip="Wie oft die Kontierungsvorschläge des Bankimports übernommen oder geändert wurden" onClick={() => setTreffer(true)}>Trefferqualität</Button>}
+    {rechnerKopf && can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
+    {rechnerKopf && <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>}
+    {rechnerKopf && an('tco.fi.bankimport') && <Button icon="target-group" tooltip="Wie oft die Kontierungsvorschläge des Bankimports übernommen oder geändert wurden" onClick={() => setTreffer(true)}>Trefferqualität</Button>}
     <ChangeHistoryButton objectType="FIBELEG" objectKey={stornoZ?.internenr ?? belege ?? ''} />
   </>;
 
