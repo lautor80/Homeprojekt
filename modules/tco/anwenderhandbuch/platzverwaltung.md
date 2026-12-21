@@ -101,6 +101,7 @@ Je Stunde siehst du den Namen und den Stand; die Zahl oben rechts ist die Länge
 | grün gestrichelt | Abo der laufenden Saison – der Abonnent kann ab Start der Bestätigungsphase verlängern |
 | orange | Bestätigung oder Angebot offen |
 | lila | vom Verein vorgemerkt (z. B. Medenspiele) |
+| gelb gestrichelt | vom Verein still reserviert (ohne Frist, das Mitglied weiß noch nichts) – wartet auf **Reservierung bestätigen** oder **ablehnen** |
 | blau | frei, aber mit Bewerbern |
 | weiß | frei |
 | grau schraffiert | Training oder Sperrzeit aus **Training & Sperrzeiten** |
@@ -109,13 +110,18 @@ Darüber zählen Kacheln die Stunden: vergeben, Bestätigung offen, bereit zur F
 
 ### Eine Stunde im Saisonplan
 
-![Klick auf eine Stunde: Stand, Warteliste mit Hallenumsatz und die Aktionen Anbieten, Für Mitglied reservieren und Abo sofort anlegen (Testdaten)](bilder/platzverwaltung-saisonplan-stunde.png)
+![Klick auf eine Stunde: Stand (blau), Kommentare (gelb), Warnung bei angemahnten Rechnungen, Feld Abrechnung, Abo-Nr. mit Terminen, Warteliste und Verlauf (Testdaten)](bilder/platzverwaltung-saisonplan-stunde.png)
 
 Der Dialog zeigt alles zu dieser Stunde an einer Stelle:
 
-- **Stand:** wer die Stunde hat und in welchem Stand, bei Reservierungen des Vereins mit Name und Grund. **Freigeben – Abo anlegen** bei bestätigten bzw. angenommenen Einträgen, **Ablehnen** bzw. **Vormerkung aufheben**.
+- **Stand** (blauer Kasten): wer die Stunde hat und in welchem Stand. **Freigeben – Abo anlegen** bei bestätigten bzw. angenommenen Einträgen, **Ablehnen** bzw. **Vormerkung aufheben**, bei einer stillen Reservierung **Reservierung bestätigen …** bzw. **Reservierung ablehnen …**.
+- **Kommentare** (gelber Kasten): die **Notiz zum Abo** aus der Buchung und der **Grund** einer Reservierung, Vormerkung oder eines Angebots außer der Reihe – mit dem Namen dessen, der ihn eingetragen hat.
+- **Warnung** (oranger Kasten): Hat der Inhaber oder jemand auf der Warteliste angemahnte offene Rechnungen (**Buchungssperre**), steht das hier; in der Warteliste markiert ein ⚠ die Person. Vor Freigabe oder Angebot klären.
+- **Abrechnung:** **als Serie (Abo-Preis, eine Rechnung)** oder **je Termin (Einzelabrechnung)** – siehe unten **Abrechnung eines Abos wählen**.
+- **Abo:** Abo-Nr. mit erstem und letztem Termin; **Termine des Abos öffnen** zeigt die Termine wie in der Abo-Liste.
 - **Warteliste:** Position, Bewerber, Mitglied, **Hallenumsatz 3 J.**, beworben am und Wunschzeit; je Zeile **Anbieten** (nur bei freier Stunde) und **Ablehnen**.
 - **Aktionen** bei freier Stunde: **Ersten der Warteliste anbieten**, **Für Mitglied reservieren …** und **Abo sofort anlegen (Serie buchen)** – Letzteres bucht direkt, ohne Abo-Saison und ohne Warteliste.
+- **Verlauf:** wer wann was geändert hat (Stand, Grund, Abrechnung), das Neueste oben.
 
 ### Für Mitglied reservieren
 
@@ -127,9 +133,10 @@ Kassenwart und Hallenwart können künftige Hallenstunden für ein Mitglied rese
 | --- | --- |
 | **Angebot – das Mitglied nimmt selbst an** | Das Mitglied bekommt eine E-Mail und nimmt innerhalb der Annahmefrist an; danach **Freigeben**. Ohne Annahme wird die Stunde wieder frei. |
 | **Fest zusagen** | Gilt als angenommen (z. B. Telefonzusage, Mitglied ohne Portal); das Abo entsteht mit **Freigeben**. |
+| **Reservieren (ohne Frist, ohne Nachricht)** | Wie ein Angebot, aber ohne Ablauf und ohne E-Mail – das Mitglied sieht die Stunde nur als vergeben. Später im Saisonplan **Reservierung bestätigen** (das Abo wird sofort angelegt) oder **ablehnen** (die Stunde wird frei); dabei geht auf Wunsch eine E-Mail raus. |
 | **Nur vormerken (vereinsintern)** | Ohne Person und ohne Rechnung, z. B. „Medenspiele Herren 40“ – die Stunde ist für Bewerbungen gesperrt. |
 
-Warten andere auf die Stunde, überspringst du die Warteliste – dann ist ein **Grund** Pflicht. Eine vergebene Stunde lässt sich nicht reservieren: erst dort **Ablehnen**. Hat jemand die Stunde im Abo der laufenden Saison, darf er sie zuerst verlängern.
+In der Folgesaison steht im Dialog zusätzlich das Feld **Abrechnung** (als Serie oder je Termin). Warten andere auf die Stunde, überspringst du die Warteliste – dann ist ein **Grund** Pflicht. Eine vergebene Stunde lässt sich nicht reservieren: erst dort **Ablehnen**. Hat jemand die Stunde im Abo der laufenden Saison, darf er sie zuerst verlängern.
 
 ### Abo-Liste
 
@@ -308,9 +315,25 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Für Mitglied reservieren
 
-- **So geht es:** **Für Mitglied reservieren** im Kopf des Saisonplans bzw. von **Saison & Fristen**, oder bei einer freien Stunde **Für Mitglied reservieren …**. Zeit wählen, **Art der Reservierung** (**Angebot**, **Fest zusagen**, **Nur vormerken (vereinsintern)**), Mitglied suchen bzw. Bezeichnung, **Grund** (Pflicht, wenn die Warteliste übersprungen wird), **Mitglied per E-Mail informieren**; **Reservieren und anbieten**, **Fest zusagen** bzw. **Vormerken**.
+- **So geht es:** **Für Mitglied reservieren** im Kopf des Saisonplans bzw. von **Saison & Fristen**, oder bei einer freien Stunde **Für Mitglied reservieren …**. Zeit wählen, **Art der Reservierung** (**Angebot**, **Fest zusagen**, **Reservieren (ohne Frist, ohne Nachricht)**, **Nur vormerken (vereinsintern)**), in der Folgesaison **Abrechnung**, Mitglied suchen bzw. Bezeichnung, **Grund** (Pflicht, wenn die Warteliste übersprungen wird), **Mitglied per E-Mail informieren**; **Reservieren und anbieten**, **Fest zusagen**, **Reservieren** bzw. **Vormerken**.
 - **Wer darf:** *Platzverwaltung* (Kassenwart, Hallenwart).
-- **Danach:** Angebot: Stand **Angebot offen**, das Mitglied nimmt an, dann **Freigeben**. Fest zusagen: Stand **angenommen**, das Abo entsteht mit **Freigeben** (Arbeitsvorrat). Vormerken: lila im Saisonplan, für Bewerbungen und Einzelbuchungen gesperrt, ohne Rechnung. Hat das Mitglied sich schon auf die Zeit beworben, wird diese Bewerbung übernommen.
+- **Danach:** Angebot: Stand **Angebot offen**, das Mitglied nimmt an, dann **Freigeben**. Fest zusagen: Stand **angenommen**, das Abo entsteht mit **Freigeben** (Arbeitsvorrat). Reservieren: gelb gestrichelt im Saisonplan, keine E-Mail, keine Frist – weiter mit **Reservierung bestätigen oder ablehnen**. Vormerken: lila im Saisonplan, für Bewerbungen und Einzelbuchungen gesperrt, ohne Rechnung. Hat das Mitglied sich schon auf die Zeit beworben, wird diese Bewerbung übernommen.
+
+### Reservierung bestätigen oder ablehnen
+
+![Stunde mit stiller Reservierung: Reservierung bestätigen oder ablehnen, mit E-Mail an das Mitglied (Testdaten)](bilder/platzverwaltung-reservierung-entscheiden.png)
+
+- **So geht es:** Im Saisonplan die gelb gestrichelte Stunde anklicken, **Reservierung bestätigen …** bzw. **Reservierung ablehnen …**, **… per E-Mail informieren** an- oder abwählen und **Bestätigen – Abo anlegen** bzw. **Ablehnen – Stunde freigeben** (oder **Abbrechen**).
+- **Wer darf:** *Platzverwaltung* (Kassenwart, Hallenwart).
+- **Danach:** Bestätigen legt das Abo sofort an wie **Freigeben** (mit der gewählten Abrechnung), das Mitglied bekommt die E-Mail „… ist bestätigt“. Ablehnen gibt die Stunde frei, die Warteliste rückt nach; das Mitglied bekommt die E-Mail „… leider nicht möglich“. Eine stille Reservierung verfällt nie von selbst.
+
+### Abrechnung eines Abos wählen
+
+![Stunde mit gebuchtem Abo: Notiz zum Abo im Kommentar-Kasten, Feld Abrechnung (als Serie oder je Termin), Abo-Nr. mit „Termine des Abos öffnen“ und Verlauf (Testdaten)](bilder/platzverwaltung-abo-abrechnung.png)
+
+- **So geht es:** Feld **Abrechnung** mit **als Serie (Abo-Preis, eine Rechnung)** oder **je Termin (Einzelabrechnung)** – im Saisonplan beim Klick auf die Stunde, in **Abos → Abo-Liste** über **Einzelne Termine der Serie stornieren** (Dialog **Abo …**), in **Serie buchen** unter **5 · Buchen** (nur Abo für ein Mitglied) und in **Für Mitglied reservieren** (nur Folgesaison). Die Änderung gilt sofort.
+- **Wer darf:** *Platzverwaltung* (Kassenwart, Hallenwart). **Mitglieder sehen das Feld nie** – auch nicht bei der Abo-Bewerbung.
+- **Danach:** Je Termin wird jeder gespielte Termin einzeln berechnet, das Mitglied kann einzelne kommende Termine selbst stornieren. Als Serie gibt es eine Rechnung zum Abo-Preis. Steht eine Stunde in der Folgesaison noch als **Abo – Verlängerung offen**, gilt die Wahl für die Verlängerung und wird beim Start der Bestätigungsphase übernommen; das laufende Abo bleibt, wie es ist. Das Feld ist **nicht eingabebereit** (mit Grund darunter) in der **laufenden Saison** (dort gilt der feste Betrag in einer Rechnung), sobald ein Termin des Abos **abgerechnet** ist und bei Abos zum festen Betrag. Der Preis je Termin ist derzeit derselbe wie im Abo.
 
 ### Aushang anlegen, ändern, löschen
 

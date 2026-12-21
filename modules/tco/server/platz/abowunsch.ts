@@ -24,6 +24,8 @@ import { mailtextFuellen } from '../mailtexte.js';
 import { aboAnlegen, belegungLesen, hhmm, isoWochentag, jetzt, plaetzeLesen, preisVon, type Ich, type Platz } from './logik.js';
 import { ADRNR_ZU_BENUTZER } from './schluessel.js';
 import { festeLesen, festeTermine } from './belegungen.js';
+import { aboAbrechnungSetzen, aboStaende, abrechnungGesperrt, einzelSetzen, folgeAbrechnungSetzen } from './aboabrechnung.js';
+import { buchungssperreLesen } from '../mahnung/lauf.js';
 
 /**
  * Feste Belegungen der Platzverwaltung (Jugendtraining, Sperren …) in der Saison: Stunden, die an mindestens der Hälfte der
@@ -53,7 +55,7 @@ const istTraining = (name: string) => /training/i.test(name);
 export const MAX_BEWERBUNGEN = 3;
 const WT = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 /** belegen die Stunde: bestätigt, angeboten, angenommen, freigegeben – und „OFFEN“, solange der Abonnent noch bestätigen kann */
-const BELEGT = ['OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'FREIGEGEBEN', 'VORGEMERKT'];
+const BELEGT = ['OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'FREIGEGEBEN', 'VORGEMERKT', 'RESERVIERT'];
 
 export interface Saison {
   id: number; name: string; von: string; bis: string; bestaetigen_bis: string; nachruecken_ab: string; annahme_tage: number; erinnert_am: string | null; mail_pause_bis: string | null;
@@ -63,6 +65,8 @@ export interface Wunsch {
   id: number; saison_id: number; art: 'BESTAETIGUNG' | 'BEWERBUNG' | 'VEREIN'; adrnr: string | null; name: string; mitglied: boolean; benutzer_id: string | null;
   platz_id: number; wochentag: number; von: number; bis: number; status: string; angelegt: string; angeboten_am: string | null; mail_fehler: string | null; abo_bid: string | null;
   verein_von: string | null; grund: string | null; umsatz: number;
+  /** Abrechnung des künftigen Abos je Termin (Einzelabrechnung) statt als Serie – setzt nur der Verein */
+  einzel: boolean;
 }
 export interface SaisonEingabe { name: string; von: string; bis: string; bestaetigen_bis: string; nachruecken_ab: string; annahme_tage: number; mail_pause_bis?: string | null; start_am?: string | null }
 
@@ -153,7 +157,7 @@ export function reihenfolge(a: Pick<Wunsch, 'mitglied' | 'umsatz' | 'angelegt' |
 
 export async function wuensche(db: Db, saisonId: number): Promise<Wunsch[]> {
   const l = (await db`select id, saison_id, art, adrnr, name, mitglied, benutzer_id::text as benutzer_id, platz_id, wochentag, von, bis, status,
-                          angelegt::text as angelegt, angeboten_am::text as angeboten_am, mail_fehler, abo_bid, verein_von, grund
+                          angelegt::text as angelegt, angeboten_am::text as angeboten_am, mail_fehler, abo_bid, verein_von, grund, einzel
                      from tco.abo_wunsch where saison_id = ${saisonId}`) as unknown as Wunsch[];
   const u = await umsaetze(db, [...new Set(l.filter((w) => w.adrnr).map((w) => w.adrnr!))]);
   for (const w of l) w.umsatz = (w.adrnr && u.get(w.adrnr)) || 0;
@@ -261,9 +265,11 @@ async function vorjahrVormerken(tx: Db, s: Saison, vorjahrVon: string, vorjahrBi
     const adrnr = (ub?.adrnr ?? un?.adrnr ?? null) as string | null;
     const [mg] = adrnr ? await tx`select 1 from tco.mitglieder m where m.adrnr = ${adrnr} and m.eintritt is not null and (m.austritt is null or m.austritt >= current_date)` : [];
     const name = String(a.kunde ?? '').toLowerCase().replace(/(^|[\s-])\p{L}/gu, (c) => c.toUpperCase());
-    const [w] = await tx`insert into tco.abo_wunsch (saison_id, art, adrnr, name, mitglied, benutzer_id, platz_id, wochentag, von, bis, status, vorjahr_bid)
+    // Abrechnung wie bisher – oder wie für die Verlängerung im Saisonplan gewählt (bookings_ch.folge_einzel)
+    const [ch] = await tx`select coalesce(folge_einzel, coalesce(status_abw, '') = '1') as einzel from tco.bookings_ch where bid = ${a.bid}`;
+    const [w] = await tx`insert into tco.abo_wunsch (saison_id, art, adrnr, name, mitglied, benutzer_id, platz_id, wochentag, von, bis, status, vorjahr_bid, einzel)
                          values (${s.id}, 'BESTAETIGUNG', ${adrnr}, ${name || 'Unbekannt'}, ${!!mg}, ${a.benutzer_id ?? null}, ${a.platz_id},
-                                 ${isoWochentag(a.erster)}, ${a.von}, ${a.bis}, 'OFFEN', ${a.bid}) returning id`;
+                                 ${isoWochentag(a.erster)}, ${a.von}, ${a.bis}, 'OFFEN', ${a.bid}, ${!!ch?.einzel}) returning id`;
     n++;
     const wunsch = (await wuensche(tx, s.id)).find((x) => x.id === w.id)!;
     await benachrichtigen(tx, wunsch, `Hallenabo ${s.name}: bitte bis ${dat(s.bestaetigen_bis)} bestätigen`,
@@ -399,7 +405,7 @@ export async function rasterLesen(db: Db, ich: Ich, saisonId?: number | null) {
     const alle = si.id === s.id ? (await wuensche(db, s.id)) : await wuensche(db, si.id);
     const preise = await preiseLesen(db);
     const einzel = ss.von < jetzt().datum ? await einzelLesen(db, ss) : [];
-    for (const w of alle.filter((x) => x.adrnr === ich.adrnr && x.art !== 'VEREIN' && !['ZURUECKGEZOGEN'].includes(x.status))) {
+    for (const w of alle.filter((x) => x.adrnr === ich.adrnr && x.art !== 'VEREIN' && !['ZURUECKGEZOGEN', 'RESERVIERT'].includes(x.status))) {
       const warten = alle.filter((x) => x.status === 'WARTET' && trifft(x, w));
       meine.push({ id: w.id, saison_id: si.id, saison: ss.name, art: w.art, platz: plaetze.find((p) => p.id === w.platz_id)?.name ?? '', platz_id: w.platz_id, wochentag: w.wochentag,
         von: hhmm(w.von), bis: hhmm(w.bis), status: w.status, text: zeitText(w), wartende: warten.length,
@@ -420,19 +426,47 @@ export async function planLesen(db: Db, saisonId?: number | null) {
   const plaetze = (await plaetzeLesen(db, true)).filter((p) => p.art === 'HALLE');
   if (!s) return { saison: null, saisonen, unterjaehrig: false, plaetze: [], felder: [] };
   const { zellen: z, unterj } = await zellen(db, s, laufende, plaetze);
-  const warte = (w: Wunsch, l: Wunsch[]) => ({ id: w.id, name: w.name, mitglied: w.mitglied, umsatz: w.umsatz, angelegt: w.angelegt.slice(0, 10), text: zeitText(w), position: l.indexOf(w) + 1 });
+  const heute = jetzt().datum;
+  // gebuchte Abos dieser Saison und der laufenden (für „bisher“): Nummer, Beginn, Notiz, Abrechnung
+  const staende = await aboStaende(db, z.flatMap((c) => [c.abo?.bid ?? '', c.bisher?.bid ?? '', c.wunsch?.abo_bid ?? '']));
+  // Buchungssperre wegen angemahnter Rechnungen (Mahnwesen) – Warnung vor Freigabe oder Angebot
+  const gesperrt = new Set((await buchungssperreLesen(db, [...new Set(z.flatMap((c) => [c.wunsch?.adrnr ?? '', ...c.warten.map((w) => w.adrnr ?? '')]))]))
+    .map((x) => x.schuldner));
+  const warte = (w: Wunsch, l: Wunsch[]) => ({ id: w.id, name: w.name, mitglied: w.mitglied, umsatz: w.umsatz, angelegt: w.angelegt.slice(0, 10), text: zeitText(w), position: l.indexOf(w) + 1,
+    sperre: !!w.adrnr && gesperrt.has(w.adrnr) });
+  /** Feld „Abrechnung“: was es ändert (Wunsch, gebuchtes Abo oder die Verlängerung des laufenden Abos) und ob es gesperrt ist */
+  const abrechnung = (c: Zelle) => {
+    const w = c.wunsch;
+    if (w && w.art === 'VEREIN') return null;
+    const aboBid = w?.status === 'FREIGEGEBEN' ? w.abo_bid : !w ? c.abo?.bid ?? null : null;
+    if (aboBid) {
+      const a = staende.get(aboBid);
+      return a ? { einzel: a.einzel, sperre: abrechnungGesperrt(a, laufende && laufende.id !== s.id ? laufende.bis : null, heute), ziel: { art: 'abo', bid: aboBid } } : null;
+    }
+    if (w) return { einzel: w.einzel, sperre: s.von <= heute ? 'Laufende Saison: Rest der Saison zum festen Betrag, eine Rechnung.' : null, ziel: { art: 'wunsch', id: w.id } };
+    if (c.bisher) {
+      const a = staende.get(c.bisher.bid);
+      return a ? { einzel: a.folge_einzel ?? a.einzel, sperre: null, ziel: { art: 'folge', bid: c.bisher.bid } } : null;
+    }
+    return null;
+  };
   const felder = z.map((c) => {
     const w = c.wunsch;
-    const status = c.sperre && !w ? 'gesperrt' : w ? ({ OFFEN: 'offen', BESTAETIGT: 'bestaetigt', FREIGEGEBEN: 'abo', ANGEBOTEN: 'angebot', ANGENOMMEN: 'angenommen', VORGEMERKT: 'verein' } as Record<string, string>)[w.status] ?? 'abo'
+    const abo = staende.get(w?.abo_bid ?? c.abo?.bid ?? c.bisher?.bid ?? '') ?? null;
+    const status = c.sperre && !w ? 'gesperrt' : w ? ({ OFFEN: 'offen', BESTAETIGT: 'bestaetigt', FREIGEGEBEN: 'abo', ANGEBOTEN: 'angebot', ANGENOMMEN: 'angenommen', VORGEMERKT: 'verein', RESERVIERT: 'reserviert' } as Record<string, string>)[w.status] ?? 'abo'
       : c.abo ? 'abo' : c.bisher ? 'bisher' : c.warten.length ? 'warte' : 'frei';
     return {
       platz_id: c.platz_id, wochentag: c.wochentag, von: c.von, bis: c.bis, status,
       name: w ? w.name : c.abo ? nameSchoen(c.abo.name) : c.bisher ? nameSchoen(c.bisher.name) : null,
-      wunsch: w ? { id: w.id, art: w.art, status: w.status, text: zeitText(w), von: w.von, bis: w.bis, mitglied: w.mitglied, adrnr: w.adrnr, grund: w.grund, verein_von: w.verein_von,
+      wunsch: w ? { id: w.id, art: w.art, status: w.status, text: zeitText(w), von: w.von, bis: w.bis, mitglied: w.mitglied, adrnr: w.adrnr, grund: w.grund, verein_von: w.verein_von, einzel: w.einzel,
         angeboten_am: w.angeboten_am, annehmen_bis: w.status === 'ANGEBOTEN' && w.angeboten_am ? addTage(w.angeboten_am, s.annahme_tage) : null } : null,
       abo_bid: c.abo?.bid ?? null, hinweis: c.sperre,
       warteliste: c.warten.map((x) => warte(x, c.warten)),
       preis: c.preis, einheiten: c.einheiten, gesamt: c.gesamt,
+      abo: abo ? { bid: abo.bid, seit: abo.erster, bis: abo.letzter } : null,
+      notiz: abo?.text ?? null,
+      sperre: !!w?.adrnr && gesperrt.has(w.adrnr),
+      abrechnung: abrechnung(c),
     };
   });
   return { saison: { ...s, ...saisonen.find((x) => x.id === s.id) }, saisonen, unterjaehrig: unterj, plaetze: plaetze.map((p) => ({ id: p.id, name: p.name })), felder, umsatzJahre: UMSATZ_JAHRE };
@@ -667,7 +701,10 @@ export async function anbieten(tx: Db, wer: string, id: number, grund: string | 
 
 export interface Reservierung {
   saison_id: number; platz_id: number; wochentag: number; von: string; bis: string;
-  art: 'ANGEBOT' | 'ZUSAGE' | 'VORMERKEN'; adrnr?: string | null; bezeichnung?: string | null; grund?: string | null; mail?: boolean;
+  /** RESERVIEREN: still reserviert, ohne Frist und ohne Nachricht – der Verein bestätigt oder lehnt später ab (dann mit E-Mail) */
+  art: 'ANGEBOT' | 'ZUSAGE' | 'VORMERKEN' | 'RESERVIEREN'; adrnr?: string | null; bezeichnung?: string | null; grund?: string | null; mail?: boolean;
+  /** Abrechnung je Termin – nur in der Folgesaison */
+  einzel?: boolean;
 }
 /**
  * Für ein Mitglied reservieren (Kassenwart/Hallenwart) – bleibt im Ablauf der Abo-Saison, damit Warteliste, Fristen und Rechnung stimmen:
@@ -697,22 +734,27 @@ export async function vereinReservieren(tx: Db, wer: string, e: Reservierung): P
   const [m] = await tx`select adrnr, trim(concat_ws(' ', vorname, nachname)) as name, (eintritt is not null and (austritt is null or austritt >= current_date)) as aktiv
                          from tco.mitglieder where adrnr = ${e.adrnr}`;
   if (!m) throw new BusinessError('Mitglied nicht gefunden.', 404);
-  const status = e.art === 'ANGEBOT' ? 'ANGEBOTEN' : 'ANGENOMMEN';
+  const status = e.art === 'ANGEBOT' ? 'ANGEBOTEN' : e.art === 'RESERVIEREN' ? 'RESERVIERT' : 'ANGENOMMEN';
+  const einzel = !!e.einzel;
+  if (einzel && s.von <= heute) throw new BusinessError('Abrechnung je Termin gibt es nur in der Folgesaison – in der laufenden Saison gilt der Festbetrag.');
   // eine eigene Bewerbung des Mitglieds auf diese Zeit wird übernommen statt doppelt geführt
   const eigen = alle.find((w) => w.adrnr === e.adrnr && w.status === 'WARTET' && trifft(w, f));
   let id: number;
   if (eigen) {
-    await tx`update tco.abo_wunsch set von = ${f.von}, bis = ${f.bis}, status = ${status}, angeboten_am = ${heute}, verein_von = ${wer}, grund = ${grund}, entschieden = now() where id = ${eigen.id}`;
+    await tx`update tco.abo_wunsch set von = ${f.von}, bis = ${f.bis}, status = ${status}, angeboten_am = ${heute}, verein_von = ${wer}, grund = ${grund}, einzel = ${einzel}, entschieden = now() where id = ${eigen.id}`;
     id = eigen.id;
   } else {
-    const [n] = await tx`insert into tco.abo_wunsch (saison_id, art, adrnr, name, mitglied, platz_id, wochentag, von, bis, status, angeboten_am, verein_von, grund, entschieden)
-                         values (${s.id}, 'BEWERBUNG', ${m.adrnr}, ${m.name}, ${!!m.aktiv}, ${p.id}, ${f.wochentag}, ${f.von}, ${f.bis}, ${status}, ${heute}, ${wer}, ${grund}, now()) returning id`;
+    const [n] = await tx`insert into tco.abo_wunsch (saison_id, art, adrnr, name, mitglied, platz_id, wochentag, von, bis, status, angeboten_am, verein_von, grund, einzel, entschieden)
+                         values (${s.id}, 'BEWERBUNG', ${m.adrnr}, ${m.name}, ${!!m.aktiv}, ${p.id}, ${f.wochentag}, ${f.von}, ${f.bis}, ${status}, ${heute}, ${wer}, ${grund}, ${einzel}, now()) returning id`;
     id = n.id;
   }
   const w = (await wuensche(tx, s.id)).find((x) => x.id === id)!;
   if (e.art === 'ANGEBOT') {
     await angebotMelden(tx, s, w, heute, e.mail !== false, true);
     return `${m.name}: ${zeitText(f)} reserviert und angeboten (Saison ${s.name}) – annehmen bis ${dat(addTage(heute, s.annahme_tage))}${e.mail !== false ? ', per E-Mail informiert' : ' (ohne E-Mail)'}.`;
+  }
+  if (e.art === 'RESERVIEREN') {
+    return `${m.name}: ${zeitText(f)} reserviert (Saison ${s.name}) – ohne Frist und ohne Nachricht. Bestätigen oder ablehnen im Saisonplan; dann geht eine E-Mail raus.`;
   }
   if (e.mail !== false) {
     await benachrichtigen(tx, w, `Hallenabo ${s.name}: ${zeitText(f)} ist für dich reserviert`,
@@ -723,7 +765,7 @@ export async function vereinReservieren(tx: Db, wer: string, e: Reservierung): P
 
 /** Freigabe durch den Kassenwart – die EINZIGE Stelle, an der aus einem Wunsch ein Abo (Buchungen) wird */
 export async function freigeben(tx: Db, id: number): Promise<string> {
-  const [w] = await tx`select id, saison_id, adrnr, name, platz_id, wochentag, von, bis, status from tco.abo_wunsch where id = ${id} for update`;
+  const [w] = await tx`select id, saison_id, adrnr, name, platz_id, wochentag, von, bis, status, einzel from tco.abo_wunsch where id = ${id} for update`;
   const s = w ? await saisonLesen(tx, w.saison_id) : null;
   if (!s || !w) throw new BusinessError('Eintrag nicht gefunden.', 404);
   if (!['BESTAETIGT', 'ANGENOMMEN'].includes(w.status)) throw new BusinessError('Freigegeben wird nur, was der Abonnent bestätigt bzw. der Interessent angenommen hat.');
@@ -747,7 +789,11 @@ export async function freigeben(tx: Db, id: number): Promise<string> {
   // unterjährig: Rest der Saison zum festen Betrag = Summe der Einzelpreise der Termine. Abgerechnet wird die Serie einmalig in
   // EINER Position (tco.bookings_ch.festpreis, halle/daten.ts) – keine Einzelabrechnung, kein Storno einzelner Termine durch das Mitglied.
   const k = unterjaehrig(s, w as unknown as Zeit, (await plaetzeLesen(tx)).find((p) => p.id === w.platz_id), await preiseLesen(tx));
-  if (!k) return r.text;
+  if (!k) {
+    // Folgesaison: Abrechnung wie am Eintrag gewählt
+    if (w.einzel) { await einzelSetzen(tx, r.bid); return `${r.text} Abrechnung je Termin (Einzelabrechnung).`; }
+    return r.text;
+  }
   let summe = 0, n = 0;
   for (const t of k.termine) {
     const u = await tx`update tco.bookings set preis = ${t.preis} where bid = ${r.bid} and datum = ${t.datum} returning bid`;
@@ -761,9 +807,73 @@ export async function freigeben(tx: Db, id: number): Promise<string> {
 
 /** Kassenwart lehnt ab (z. B. Bestätigung trotz offener Rechnung) – die Stunde wird wieder frei */
 export async function abweisen(tx: Db, id: number): Promise<string> {
-  const r = await tx`update tco.abo_wunsch set status = 'ABGELEHNT', entschieden = now() where id = ${id} and status in ('OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'WARTET', 'VORGEMERKT') returning name`;
+  const r = await tx`update tco.abo_wunsch set status = 'ABGELEHNT', entschieden = now() where id = ${id} and status in ('OFFEN', 'BESTAETIGT', 'ANGEBOTEN', 'ANGENOMMEN', 'WARTET', 'VORGEMERKT', 'RESERVIERT') returning name`;
   if (!r.length) throw new BusinessError('Das ist in diesem Stand nicht (mehr) möglich.');
   return `${r[0].name}: abgelehnt.`;
+}
+
+/**
+ * Stille Reservierung (RESERVIERT, ohne Frist, das Mitglied weiß noch nichts) entscheiden: bestätigen legt das Abo an wie die Freigabe,
+ * ablehnen gibt die Stunde frei – in beiden Fällen bekommt das Mitglied eine E-Mail (wahlweise ohne).
+ */
+export async function reservierungEntscheiden(tx: Db, id: number, ja: boolean, mail: boolean): Promise<string> {
+  const [w0] = await tx`select id, saison_id, status from tco.abo_wunsch where id = ${id} for update`;
+  if (!w0 || w0.status !== 'RESERVIERT') throw new BusinessError('Das ist keine offene Reservierung (mehr).');
+  const s = (await saisonLesen(tx, w0.saison_id))!;
+  const w = (await wuensche(tx, s.id)).find((x) => x.id === id)!;
+  if (!ja) {
+    await tx`update tco.abo_wunsch set status = 'ABGELEHNT', entschieden = now() where id = ${id}`;
+    await benachrichtigen(tx, w, `Hallenabo ${s.name}: ${zeitText(w)} – leider nicht möglich`,
+      `die Stunde ${zeitText(w)} können wir dir für die Saison ${s.name} leider nicht als Abo geben. Bei Fragen melde dich gern beim Vorstand. Freie Stunden findest du im Portal unter „Platz buchen → Abo-Bewerbung“.`, mail);
+    return `${w.name}: Reservierung ${zeitText(w)} abgelehnt – die Stunde ist wieder frei${mail ? ', per E-Mail informiert' : ''}.`;
+  }
+  await tx`update tco.abo_wunsch set status = 'ANGENOMMEN' where id = ${id}`;
+  const text = await freigeben(tx, id);
+  await benachrichtigen(tx, w, `Hallenabo ${s.name}: ${zeitText(w)} ist bestätigt`,
+    `dein Hallenabo ${zeitText(w)} für die Saison ${s.name} (${dat(s.von)} bis ${dat(s.bis)}) ist bestätigt und eingetragen. Die Termine findest du im Portal unter „Platz buchen → Meine Buchungen“.`, mail);
+  return `${w.name}: Reservierung bestätigt. ${text}${mail ? ' Per E-Mail informiert.' : ''}`;
+}
+
+/** Feld „Abrechnung“ im Saisonplan: am Eintrag (Wunsch), am gebuchten Abo oder für die Verlängerung des laufenden Abos */
+export async function abrechnungAendern(tx: Db, ziel: { art: 'wunsch'; id: number } | { art: 'abo' | 'folge'; bid: string }, einzel: boolean): Promise<string> {
+  const { laufende } = await saisonenLesen(tx, jetzt().datum);
+  if (ziel.art !== 'wunsch') return ziel.art === 'abo' ? aboAbrechnungSetzen(tx, ziel.bid, einzel, laufende?.bis ?? null) : folgeAbrechnungSetzen(tx, ziel.bid, einzel);
+  const [w] = await tx`select id, saison_id, name, status, abo_bid, art from tco.abo_wunsch where id = ${ziel.id} for update`;
+  if (!w || w.art === 'VEREIN') throw new BusinessError('Eintrag nicht gefunden.', 404);
+  if (w.status === 'FREIGEGEBEN' && w.abo_bid) return aboAbrechnungSetzen(tx, w.abo_bid, einzel, laufende?.bis ?? null);
+  if (!BELEGT.includes(w.status) && w.status !== 'WARTET') throw new BusinessError('In diesem Stand lässt sich die Abrechnung nicht mehr ändern.');
+  const s = (await saisonLesen(tx, w.saison_id))!;
+  if (s.von <= jetzt().datum) throw new BusinessError('In der laufenden Saison gilt der Festbetrag – die Abrechnung lässt sich nur für die Folgesaison wählen.');
+  await tx`update tco.abo_wunsch set einzel = ${einzel} where id = ${w.id}`;
+  return `${w.name}: Abrechnung ${einzel ? 'je Termin (Einzelabrechnung)' : 'als Serie (Abo-Preis)'}.`;
+}
+
+const STAND_TEXT: Record<string, string> = {
+  OFFEN: 'Bestätigung offen', BESTAETIGT: 'bestätigt', ABGEGEBEN: 'abgegeben', VERFALLEN: 'verfallen', WARTET: 'Warteliste', ANGEBOTEN: 'angeboten',
+  ANGENOMMEN: 'angenommen', ABGELEHNT: 'abgelehnt', ZURUECKGEZOGEN: 'zurückgezogen', FREIGEGEBEN: 'freigegeben (Abo angelegt)', UEBERNOMMEN: 'übernommen',
+  VORGEMERKT: 'vom Verein vorgemerkt', RESERVIERT: 'reserviert (ohne Frist)',
+};
+/** Verlauf einer Stunde im Saisonplan: Änderungen der Einträge (Status, Abrechnung, Grund) und der Abrechnung des Abos, jüngste zuerst */
+export async function verlaufLesen(db: Db, ids: number[], bids: string[]) {
+  const namen = new Map((ids.length ? await db`select id::text as id, name from tco.abo_wunsch where id = any(${ids}::int[])` : []).map((x) => [x.id as string, x.name as string]));
+  const k = await db`
+    select h.id, h.object_type as typ, h.object_key as key, h.change_ind as art, h.username, h.changed_at
+      from core.change_header h
+     where (h.object_type = 'ABOWUNSCH' and h.object_key = any(${ids.map(String)}::text[]))
+        or (h.object_type = 'BUCHUNG' and h.table_name = 'tco.bookings_ch' and h.object_key = any(${bids}::text[]))
+     order by h.changed_at desc, h.id desc limit 60`;
+  if (!k.length) return [];
+  const items = await db`select header_id, field, old_value, new_value from core.change_item where header_id = any(${k.map((x) => x.id)}) order by id`;
+  const wert = (f: string, v: string | null) => (f === 'status_abw' ? (v === '1' ? 'je Termin' : 'als Serie')
+    : f === 'einzel' || f === 'folge_einzel' ? (v === 'true' ? 'je Termin' : v === 'false' ? 'als Serie' : 'wie bisher')
+      : v == null || v === '' ? '–' : f === 'status' ? STAND_TEXT[v] ?? v : v);
+  const FELD: Record<string, string> = { status: 'Stand', einzel: 'Abrechnung', status_abw: 'Abrechnung', folge_einzel: 'Abrechnung der Verlängerung', grund: 'Grund', von: 'von', bis: 'bis' };
+  return k.map((h) => {
+    const wer = h.typ === 'ABOWUNSCH' ? namen.get(h.key) ?? `Eintrag ${h.key}` : `Abo ${h.key}`;
+    const teile = items.filter((i) => i.header_id === h.id && FELD[i.field]).map((i) => `${FELD[i.field]}: ${wert(i.field, i.old_value)} → ${wert(i.field, i.new_value)}`);
+    const was = h.art === 'I' && h.typ === 'ABOWUNSCH' ? 'Eintrag angelegt' : h.art === 'D' ? 'gelöscht' : teile.join(', ');
+    return { wann: new Date(h.changed_at).toISOString(), wer: h.username as string, was: `${wer}: ${was || 'geändert'}` };
+  }).filter((x) => !x.was.endsWith(': geändert'));
 }
 
 /** Ausnahme „nicht per E-Mail erreichbar“ erledigen: Fehler löschen und für diese Einträge künftig nicht mehr anzeigen (id leer = alle) */

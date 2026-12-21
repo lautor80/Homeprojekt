@@ -2,6 +2,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { addTage, condense, dat } from '../format.js';
 import { gruppenLesen } from '../gruppen/logik.js';
+import { abrechnungGesperrt, einzelSetzen } from './aboabrechnung.js';
 import { minuten, preiseLesen } from '../halle/preis.js';
 import {
   belegungLesen, hhmm, isoWochentag, jetzt, plaetzeLesen, preisVon, QUELLE, regelnPruefen, wochentagText, type Platz, type Preis,
@@ -176,6 +177,9 @@ export interface SerienBuchung extends SerienAnfrage {
   gruppe_id?: number | null;
   text?: string | null;
   ueberspringen: boolean;
+  /** Abo je Termin abrechnen (Einzelabrechnung) – nur für die Folgesaison; laufendeBis = Ende der laufenden Abo-Saison */
+  einzel?: boolean;
+  laufendeBis?: string | null;
 }
 
 /** Buchungen anlegen: je Platz eine BID (Abo-Serie bzw. Einzelbuchung) */
@@ -236,6 +240,11 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
                        ${ohneRechnung ? 0 : pv.preis.betrag}, ${heute}, ${assigned}, ${e.text?.trim() || null}, ${p.name}, ${benutzerId}, ${QUELLE},
                        ${e.gruppe_id ?? null})`;
       anzahl++;
+    }
+    if (e.einzel && status === '3' && assigned === '') {
+      const sperre = abrechnungGesperrt({ erster: freieTermine[0].datum, abgerechnet: false, festpreis: null }, e.laufendeBis ?? null, heute);
+      if (sperre) throw new BusinessError(`Abrechnung je Termin gibt es nur für die Folgesaison: ${sperre}`);
+      await einzelSetzen(tx, bid);
     }
     bids.push(bid);
   }

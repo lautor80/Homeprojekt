@@ -740,7 +740,9 @@ function PersonPanel(props: {
                 run: async (grund) => { const x = await api.post<{ text: string }>(`${TCO}/zahlung/vorkasse/${encodeURIComponent(b.bid)}/bestaetigen`, { bemerkung: grund }); toast(x.text, 5000); },
               }),
             },
-            { text: 'Abo als Einzelbuchungen abrechnen', icon: 'split', hidden: b.art !== 'Abo', onClick: () => aktion('einzel') },
+            // 20.12.2026 ausgeblendet, nicht entfernt (Wunsch Kassenwart): die Abrechnung wählt man jetzt am Abo selbst (Feld „Abrechnung“ im Saisonplan, in Serie buchen
+            // und unter Abo-Liste → Termine). Zum Wiedereinblenden nur „true ||“ entfernen.
+            { text: 'Abo als Einzelbuchungen abrechnen', icon: 'split', hidden: true || b.art !== 'Abo', onClick: () => aktion('einzel') },
             { text: 'Wieder als Abo-Serie abrechnen', icon: 'combine', hidden: b.art !== 'Einzel' || b.status !== '1', onClick: () => aktion('serie') },
             {
               text: 'Buchung irrelevant setzen (wird nicht abgerechnet)', icon: 'hide', onClick: () => props.onConfirm({
