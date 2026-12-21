@@ -398,6 +398,9 @@ function Liste({ zeilen, status, schwelle, gewaehlt, onWaehlen, postfaecher }: {
 
 // ---------------------------------------------------------------------------- Detail
 
+/** Detailansicht einer E-Mail – auch aus der Auftragsliste geöffnet (Posteingang-Vorschläge, VorschlagDialog.tsx) */
+export { Detail as EingangDetail };
+
 function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftraege, onGeaendert, onFehler }: {
   id: number; edit: boolean; darfAblegen: boolean; /** Reiter „Posteingang“: vormerken statt sofort ablegen */ sammel: boolean; schwelle: number; auftraege: ReturnType<typeof useAuftraege>;
   /** nach einer Aktion: neuer Status der E-Mail laut Server (falls bekannt) – die Liste nimmt sie dann sofort heraus */

@@ -121,6 +121,7 @@ gelesen und ruft nur ungelesene ab. Bei `doppelt` (schon verarbeitet) ebenfalls 
 | Methode | Pfad | Recht | Inhalt |
 |---|---|---|---|
 | GET | `/eingang/vorgaenge?status=pruefen\|fehler\|abgelegt\|ignoriert` | display | Liste: id, von, von_name, betreff, datum, status, auftragsnr, punkte, anzahl_dokumente |
+| GET | `/eingang/vorschlaege` | display + auftraege:display | Sichere Vorschläge für die Auftragsliste: offene E-Mails mit eindeutigem Auftrag ab Schwelle (id, auftragsnr, punkte, von, betreff, datum, vorgemerkt, anzahl_dokumente offen, firmierung) + schwelle, ablageziel |
 | GET | `/eingang/vorgaenge/:id` | display | Vorgang mit text, begruendung, kandidaten (mit Kunde/Datum), dokumente (id, art, datei, mime, groesse, status, ziel, ocr_auszug) |
 | GET | `/eingang/dokumente/:id/datei` | edit | Dateiinhalt (solange vorhanden), CSP-Sandbox |
 | POST | `/eingang/vorgaenge/:id/ablegen` | edit + auftraege:display | `{ auftragsnr, dokumente: number[] }` – legt am Auftrag ab (Ablageziel) |

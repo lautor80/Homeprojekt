@@ -91,6 +91,30 @@ export async function eingangRoutes(app: FastifyInstance) {
     };
   });
 
+  /**
+   * Sichere Zuordnungsvorschläge für die Auftragsliste: offene E-Mails (zu prüfen), deren bester Auftrag eindeutig ist und die Schwelle
+   * erreicht – dieselbe Bewertung wie in der Prüfliste (logik.ts entscheiden), keine eigene Regel. Schlank (nur Kopfdaten, ohne Text
+   * und Dateien) und über den Index auf status; die Auftragsliste lädt das getrennt von ihren Zeilen, damit sie nie wartet.
+   */
+  app.get('/eingang/vorschlaege', sehen, async (req, reply) => {
+    if (!can(req, P_AUFTRAG.display)) return reply.code(403).send({ message: `Keine Berechtigung (${P_AUFTRAG.display}).` });
+    const e = await workflowEinstellungen();
+    const schwelle = e.eingang.schwelle;
+    const vorschlaege = await sql`
+      select v.id::int as id, v.auftragsnr, v.punkte::int as punkte, v.von, v.von_name, v.betreff,
+             to_char(v.datum at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as datum,
+             v.vorgemerkt_am is not null as vorgemerkt,
+             (select count(*)::int from transport.eing_dokumente d where d.vorgang_id = v.id and d.status not in ('ignoriert', 'abgelegt', 'uebernommen', 'dublette', 'wartet')) as anzahl_dokumente,
+             (select case when bool_or(d.pruefung->>'ergebnis' = 'alt') then 'alt' when bool_or(d.pruefung->>'ergebnis' = 'unklar') then 'unklar' end
+                from transport.eing_dokumente d
+               where d.vorgang_id = v.id and d.pruefung is not null and d.rolle is distinct from 'original' and d.status <> 'ignoriert') as firmierung
+        from transport.eing_vorgaenge v
+       where v.status in ('neu', 'pruefen') and v.auftragsnr is not null and v.punkte >= ${schwelle}
+       order by v.auftragsnr, v.id
+       limit 500`;
+    return { vorschlaege, schwelle, ablageziel: e.eingang.ablageziel };
+  });
+
   app.get('/eingang/vorgaenge/:id', sehen, async (req) => {
     const { id } = idParam.parse(req.params);
     const [v] = await sql`

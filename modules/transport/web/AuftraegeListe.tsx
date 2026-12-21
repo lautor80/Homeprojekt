@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useRestHoehe } from '@core/components/restHoehe';
 import { feld } from '@core/components/Varianten';
 import { useNavigate } from 'react-router-dom';
@@ -18,7 +18,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { toast } from '@core/toast';
 import { DocsDialog, InfoDialog, MailDialog, XRechnungDialog, type Doc, type MailRow, type XRes } from './dialogs';
 import { MenuButton, T, betrag, dat, type KeyText, type ListRow } from './util';
-import { ordnerBereit, ordnerStatus } from './ordner';
+import { ordnerBereit, ordnerMoeglich, ordnerStatus } from './ordner';
 import { auftragAblegen } from './auftragAblage';
 import { useAblage } from '@core/ablage';
 import { nachAblegen, type NachablageArt } from './nachablage';
@@ -28,6 +28,13 @@ import { BelegNeuDialog } from './beleg/BelegNeuDialog';
 import { F_BELEG, R_BELEG } from './beleg/api';
 import { symbole, terminText, type SymbolZustand } from './termin';
 import { LEERER_STAND, standLesen, useTabellenAnsicht, type TabellenStand } from '@core/components/TabellenAnsicht';
+import { nachSeite } from '@core/nachladen';
+import { auswahlVorschlaege, hinderungsgrund, jeAuftrag, markenText, type AuftragVorschlag } from './eingang/auftragsvorschlag';
+import { bestaetigen, vorschlaegeLaden } from './eingang/auftragsvorschlag-laden';
+import { eingangInOrdner, uebernahmeText } from './eingang/uebernahme';
+
+// Detailansicht des Posteingangs für die Marke „Posteingang“ – erst beim ersten Öffnen geladen (eigenes Stück wie die App Posteingang)
+const VorschlagDialog = nachSeite(() => import('./eingang/VorschlagDialog'), 'VorschlagDialog');
 
 // Filter und Auswahl bleiben beim Wechsel ins Detail und zurück erhalten
 const merk = {
@@ -37,11 +44,44 @@ const merk = {
   suche: '',
   ansicht: 'LIST' as 'LIST' | 'TREE',
   zahlung: 'ALL' as ZahlungFilter,
+  // Filter „Posteingang“: nur Aufträge mit sicherem Zuordnungsvorschlag aus dem Posteingang
+  posteingang: 'ALL' as PosteingangFilter,
   auswahl: new Set<string>(),
   // Tabellenansicht (Spalten, Filter, Sortierung) je Darstellung – Funktion transport.tabellen
   spaltenListe: { ...LEERER_STAND } as TabellenStand,
   spaltenBaum: { ...LEERER_STAND } as TabellenStand,
 };
+
+type PosteingangFilter = 'ALL' | 'VORSCHLAG';
+
+/**
+ * Posteingang-Vorschläge je Auftrag (Funktion „Posteingang“ + Rechte Posteingang bearbeiten und Aufträge ansehen): über einen Kontext,
+ * damit die Spalten der Tabelle nicht neu gebaut werden müssen, wenn die Vorschläge (getrennt von den Zeilen) eintreffen.
+ */
+const VorschlagKontext = createContext<{ je: Map<string, AuftragVorschlag[]>; oeffnen: (nr: string) => void } | null>(null);
+
+/** Marke „Posteingang“ neben der Auftragsnummer: Anzahl bzw. Trefferwert; Klick öffnet die Detailansicht des Posteingangs (nicht den Auftrag) */
+function VorschlagMarke({ nr }: { nr: string }) {
+  const k = useContext(VorschlagKontext);
+  const l = k?.je.get(nr);
+  if (!k || !l?.length) return null;
+  const warn = l.some((v) => hinderungsgrund(v));
+  const text = `Posteingang: ${l.length === 1 ? `E-Mail „${markenText(l)}“ (Trefferwert ${l[0].punkte})` : `${l.length} E-Mails`} passt zu diesem Auftrag – klicken zum Prüfen und Bestätigen`
+    + (warn ? ` · ${l.map(hinderungsgrund).filter(Boolean).join(', ')}` : '');
+  const auf = (e: MouseEvent | KeyboardEvent) => { e.stopPropagation(); e.preventDefault(); k.oeffnen(nr); };
+  return (
+    <span role="button" tabIndex={0} aria-label={text} title={text} className="ef-vorschlag-marke"
+          onClick={auf} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') auf(e); }}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 3, height: 18, padding: '0 5px', borderRadius: 9, boxSizing: 'border-box', cursor: 'pointer',
+            fontSize: 'var(--sapFontSmallSize)', lineHeight: 1, fontWeight: 'bold',
+            color: 'var(--sapCriticalTextColor)', background: 'var(--sapWarningBackground)', border: '1px solid var(--sapCriticalColor)',
+          }}>
+      <Icon name={warn ? 'alert' : 'email'} aria-hidden="true" style={{ width: 12, height: 12, color: 'inherit' }} />
+      {l.length > 1 ? l.length : l[0].punkte}
+    </span>
+  );
+}
 
 // Filter „Zahlung“ (Spalte Abrechnung, Recht transport.abrechnung:display)
 type ZahlungFilter = 'ALL' | 'ANGELEGT' | 'OFFEN' | 'UEBERFAELLIG' | 'BEZAHLT';
@@ -102,6 +142,7 @@ function AuftragZelle({ r }: { r: ListRow }) {
         <b>{r.auftragsnr}</b>
         {b && <BelegMarke icon="inbox" anzahl={b.eingang} text={`Posteingang: ${b.eingang} ${b.eingang === 1 ? 'Beleg' : 'Belege'} in Paperless`} />}
         {b && <BelegMarke icon="documents" anzahl={b.eigen} text={`Eigene Ablage: ${b.eigen} ${b.eigen === 1 ? 'Beleg' : 'Belege'} in Paperless`} />}
+        <VorschlagMarke nr={r.auftragsnr} />
       </span>
       <br /><Text>{r.fahrten > 1 ? `${r.fahrten} Fahrten` : r.kennzeichen}</Text>
     </div>
@@ -225,6 +266,24 @@ export function AuftraegeListe() {
   const mitZeiten = can('transport.ladezeiten:display');
   // Belege in Paperless je Auftrag in der Spalte „Auftrag“ (Recht + Funktion transport.liste.belege)
   const mitBelege = can('transport.belege:display');
+  // Posteingang-Vorschläge (Funktion + Rechte): getrennt von den Zeilen geladen – die Liste wartet nie darauf
+  const mitPosteingang = funktion('transport.eingang') && can('transport.eingang:edit') && can('transport.auftraege:display');
+  const [posteingang, setPosteingang] = useState<PosteingangFilter>(merk.posteingang);
+  const [vorschlaege, setVorschlaege] = useState<{ liste: AuftragVorschlag[]; schwelle: number; ablageziel: string | null }>({ liste: [], schwelle: 0, ablageziel: null });
+  const [vorschlagNr, setVorschlagNr] = useState<string | null>(null);
+  // im Dialog etwas abgelegt: die Liste (Belege je Auftrag) erst beim Schließen einmal neu laden, nicht nach jeder Aktion
+  const dialogGeaendert = useRef(false);
+  const [bestaetigenFrage, setBestaetigenFrage] = useState<{ ok: AuftragVorschlag[]; pruefen: AuftragVorschlag[] } | null>(null);
+  const vorschlaegeNeu = useCallback(async () => {
+    if (!mitPosteingang) return;
+    try {
+      const r = await vorschlaegeLaden();
+      setVorschlaege({ liste: r.vorschlaege, schwelle: r.schwelle, ablageziel: r.ablageziel });
+    } catch { /* ohne Vorschläge bleibt die Liste, wie sie ist */ }
+  }, [mitPosteingang]);
+  useEffect(() => { void vorschlaegeNeu(); }, [vorschlaegeNeu]);
+  const je = useMemo(() => jeAuftrag(vorschlaege.liste), [vorschlaege.liste]);
+  const vorschlagKontext = useMemo(() => (mitPosteingang ? { je, oeffnen: setVorschlagNr } : null), [mitPosteingang, je]);
   const [basis, setBasis] = useState<ListRow[]>([]);
   const [auswahl, setAuswahlState] = useState<Set<string>>(merk.auswahl);
   const [loading, setLoading] = useState(true);
@@ -288,7 +347,8 @@ export function AuftraegeListe() {
     merk.suche = suche;
     merk.ansicht = ansicht;
     merk.zahlung = zahlung;
-  }, [status, suche, ansicht, zahlung]);
+    merk.posteingang = posteingang;
+  }, [status, suche, ansicht, zahlung, posteingang]);
 
   // Status- und Suchfilter (wie LIST_FILTER)
   const liste = useMemo(() => {
@@ -305,10 +365,11 @@ export function AuftraegeListe() {
         if (zahlung === 'UEBERFAELLIG' && z !== 'ueberfaellig') return false;
         if (zahlung === 'BEZAHLT' && z !== 'bezahlt') return false;
       }
+      if (mitPosteingang && posteingang === 'VORSCHLAG' && !je.has(r.auftragsnr)) return false;
       if (q && !`${r.auftragsnr} ${r.kennzeichen ?? ''} ${r.kunde} ${r.unternehmer} ${r.unternehmerNamen ?? ''} ${r.route} ${r.faktura ?? r.fakturaReserviert ?? ''}`.toUpperCase().includes(q)) return false;
       return true;
     });
-  }, [basis, status, suche, zahlung, mitAbrechnung]);
+  }, [basis, status, suche, zahlung, mitAbrechnung, mitPosteingang, posteingang, je]);
 
   const summe = useMemo(() => liste.reduce((s, r) => ({ ek: s.ek + r.ek, vk: s.vk + r.vk, betrag: s.betrag + r.betrag }), { ek: 0, vk: 0, betrag: 0 }), [liste]);
   const sel = useMemo(() => liste.filter((r) => auswahl.has(r.auftragsnr)), [liste, auswahl]);
@@ -319,6 +380,10 @@ export function AuftraegeListe() {
   const zahlbar = sel.filter((r) => r.faktura && r.abrechnung && r.abrechnung.status !== 'bezahlt').length;
   const bezahlt = sel.filter((r) => r.faktura && r.abrechnung?.status === 'bezahlt').length;
   const tree = useMemo(() => baum(liste), [liste]);
+  // E-Mails mit Vorschlag zu Aufträgen dieser Liste (Hinweis oben) und zu den markierten Aufträgen („Vorschläge bestätigen“)
+  const vorschlaegeInListe = useMemo(() => (je.size ? liste.reduce((n, r) => n + (je.get(r.auftragsnr)?.length ?? 0), 0) : 0), [liste, je]);
+  const selVorschlaege = useMemo(() => auswahlVorschlaege(sel.map((s) => s.auftragsnr), je), [sel, je]);
+  const [bestaetigung, setBestaetigung] = useState<string | null>(null);
 
   useEffect(() => {
     if (baumEbene && tBaum.ref.current?.toggleAllRowsExpanded) tBaum.ref.current.toggleAllRowsExpanded(baumEbene === 'auf');
@@ -580,6 +645,42 @@ export function AuftraegeListe() {
     }
   }
 
+  // ---------------------------------------------------------------- Posteingang-Vorschläge bestätigen
+  /**
+   * Markierte Aufträge: ihre sicheren Posteingang-Vorschläge ablegen – je E-Mail dieselbe Ablage wie „Ablage bestätigen“ im Posteingang.
+   * Vorgemerkte E-Mails und solche mit Firmierungswarnung bleiben für die Detailansicht (Marke anklicken). Mit Ablageziel „lokal“ gehen
+   * die Dateien danach wie dort in den Ablageordner des Auftrags (Unterordner „Eingang“).
+   */
+  async function vorschlaegeBestaetigen() {
+    const l = bestaetigenFrage?.ok ?? [];
+    setBestaetigenFrage(null);
+    if (!l.length) return;
+    const ordner = vorschlaege.ablageziel === 'lokal' && ordnerMoeglich && can('transport.auftraege:edit');
+    try {
+      if (ordner) await ordnerBereit(true); // Zugriff jetzt (beim Klick) erfragen
+      const r = await bestaetigen(l, (i, n) => setBestaetigung(`E-Mail ${i} von ${n} wird abgelegt …`));
+      const meldungen: string[] = [];
+      if (ordner) {
+        const nrs = [...new Set(r.ok.map((v) => v.auftragsnr))];
+        for (const [i, nr] of nrs.entries()) {
+          setBestaetigung(`Auftrag ${nr}: Dateien in den Ablageordner (${i + 1} von ${nrs.length}) …`);
+          try {
+            const e = await eingangInOrdner(nr, null, { anfordern: false });
+            if (e.fehler.length || e.fehlt.length) meldungen.push(uebernahmeText(e, nr));
+          } catch (x) { meldungen.push(`${nr}: ${(x as Error).message}`); }
+        }
+      }
+      if (r.ok.length) toast(`${r.ok.length === 1 ? '1 E-Mail' : `${r.ok.length} E-Mails`} aus dem Posteingang an ${new Set(r.ok.map((v) => v.auftragsnr)).size === 1 ? `Auftrag ${r.ok[0].auftragsnr}` : 'den Aufträgen'} abgelegt.`, 6000);
+      if (r.fehler.length || meldungen.length) setError([...r.fehler.map((f) => `Nicht abgelegt: ${f}`), ...meldungen].join(' · '));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBestaetigung(null);
+      setAuswahl(new Set());
+      await Promise.all([vorschlaegeNeu(), lade()]);
+    }
+  }
+
   async function paperless() {
     const f = [...new Set(sel.filter((s) => s.faktura).map((s) => s.faktura!))];
     if (!f.length) return toast('Unter der Auswahl ist kein fakturierter Auftrag.');
@@ -595,8 +696,8 @@ export function AuftraegeListe() {
   const columns: AnalyticalTableColumnDefinition[] = useMemo(() => [
     { Header: 'Status', accessor: 'status', id: 'status', width: 110, disableGroupBy: false },
     {
-      Header: 'Auftrag', accessor: 'auftragsnr', width: mitBelege ? 150 : 120, disableGroupBy: true,
-      ...(mitBelege ? { headerTooltip: 'Belege in Paperless: Posteingang (Eingangskorb) · eigene Ablage (Dokumente)' } : {}),
+      Header: 'Auftrag', accessor: 'auftragsnr', width: (mitBelege ? 150 : 120) + (mitPosteingang ? 40 : 0), disableGroupBy: true,
+      ...(mitBelege || mitPosteingang ? { headerTooltip: [mitBelege ? 'Belege in Paperless: Posteingang (Eingangskorb) · eigene Ablage (Dokumente)' : '', mitPosteingang ? 'Orange Marke: E-Mail im Posteingang passt sicher zu diesem Auftrag – klicken zum Prüfen' : ''].filter(Boolean).join(' – ') } : {}),
       Cell: ({ row }: Cell) => row.isGrouped ? null : <AuftragZelle r={row.original} />,
     },
     { Header: 'Art', accessor: 'art', width: 85, responsiveMinWidth: 1350 },
@@ -631,7 +732,7 @@ export function AuftraegeListe() {
       headerTooltip: 'angelegt · abgerechnet · bezahlt – überfällig erst 3 Tage nach Fälligkeit; ohne Rechnung abgeschlossen gilt als bezahlt',
       Cell: ({ row }: Cell) => row.isGrouped ? null : <AbrechnungZelle r={row.original} />,
     }] : []),
-  ], [mitZeiten, mitAbrechnung, mitBelege]);
+  ], [mitZeiten, mitAbrechnung, mitBelege, mitPosteingang]);
 
   const groupBy = useMemo(() => ['status'], []);
   const selectedRowIds = useMemo(() => Object.fromEntries([...auswahl].map((k) => [k, true])), [auswahl]);
@@ -716,6 +817,14 @@ export function AuftraegeListe() {
           </Select>
         </Filter>
       )}
+      {mitPosteingang && (
+        <Filter label="Posteingang" width="13rem">
+          <Select style={{ width: '100%' }} onChange={(e) => setPosteingang(e.detail.selectedOption.dataset.key as PosteingangFilter)}>
+            <Option data-key="ALL" selected={posteingang === 'ALL'}>Alle</Option>
+            <Option data-key="VORSCHLAG" selected={posteingang === 'VORSCHLAG'}>Mit Vorschlag</Option>
+          </Select>
+        </Filter>
+      )}
       <Filter label="Suche" width="min(20rem, 100%)">
         <Input style={{ width: '100%' }} placeholder="Auftrag, Kunde, Kennzeichen, Ort …" value={suche} showClearIcon
                icon={<Icon name="search" />} onInput={(e) => setSuche(e.target.value)} />
@@ -762,6 +871,12 @@ export function AuftraegeListe() {
             { text: 'Ohne Rechnung abschließen …', icon: 'complete', disabled: offen < 1, onClick: () => setAbschliessen(sel.filter((s) => s.status === 'Offen' && !s.fakturaReserviert).map((s) => s.auftragsnr)) },
             { text: 'Wieder öffnen', icon: 'undo', disabled: ohneRechnung < 1, onClick: oeffnen },
           ]} />
+        )}
+        {mitPosteingang && vorschlaege.liste.length > 0 && (
+          <Button icon="email" disabled={!selVorschlaege.ok.length || !!bestaetigung} onClick={() => setBestaetigenFrage(selVorschlaege)}
+                  tooltip="Sichere Vorschläge aus dem Posteingang zu den markierten Aufträgen ablegen – wie „Ablage bestätigen“ im Posteingang">
+            Vorschläge bestätigen{selVorschlaege.ok.length ? ` (${selVorschlaege.ok.length})` : ''}
+          </Button>
         )}
         {can('transport.rechnungen:create') && <>
           <Button icon="lead" disabled={offen < 1} onClick={() => rechnungen(false)}>Einzelrechnungen</Button>
@@ -811,8 +926,8 @@ export function AuftraegeListe() {
   );
 
   return (
-    <AppPage varianten={{ repid: 'transport.auftraege', ansicht: { jahr, fakt, status, suche, ansicht, zahlung, ...(anpassen ? { spalten: { liste: spaltenListe, baum: spaltenBaum } } : {}) }, onAnwenden: (a) => {
-      setJahr(feld(a, 'jahr', jahr)); setFakt(feld(a, 'fakt', fakt)); setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setAnsicht(feld(a, 'ansicht', ansicht)); setZahlung(feld(a, 'zahlung', zahlung));
+    <AppPage varianten={{ repid: 'transport.auftraege', ansicht: { jahr, fakt, status, suche, ansicht, zahlung, posteingang, ...(anpassen ? { spalten: { liste: spaltenListe, baum: spaltenBaum } } : {}) }, onAnwenden: (a) => {
+      setJahr(feld(a, 'jahr', jahr)); setFakt(feld(a, 'fakt', fakt)); setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setAnsicht(feld(a, 'ansicht', ansicht)); setZahlung(feld(a, 'zahlung', zahlung)); setPosteingang(feld(a, 'posteingang', posteingang));
       // Spalten, Filter, Sortierung – nur mit Recht; Varianten ohne diese Angaben lassen die Tabelle, wie sie ist
       if (anpassen && a.spalten && typeof a.spalten === 'object') {
         const sp = a.spalten as { liste?: unknown; baum?: unknown };
@@ -827,11 +942,24 @@ export function AuftraegeListe() {
       )}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {ablage && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Neu ablegen: {ablage}</MessageStrip>}
+      {bestaetigung && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Vorschläge bestätigen: {bestaetigung}</MessageStrip>}
+      {mitPosteingang && (vorschlaegeInListe > 0 || posteingang === 'VORSCHLAG') && (
+        <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+          {vorschlaegeInListe > 0
+            ? <><b>{vorschlaegeInListe === 1 ? '1 E-Mail' : `${vorschlaegeInListe} E-Mails`} aus dem Posteingang</b> {vorschlaegeInListe === 1 ? 'passt' : 'passen'} sicher (eindeutig, Trefferwert ab {vorschlaege.schwelle}) zu Aufträgen in dieser Liste – orange Marke anklicken zum Prüfen, oder Aufträge markieren und „Vorschläge bestätigen“.</>
+            : 'Keine Aufträge mit Vorschlag aus dem Posteingang in dieser Auswahl.'}
+          {' '}{posteingang === 'VORSCHLAG'
+            ? <Link onClick={() => setPosteingang('ALL')}>Alle Aufträge zeigen</Link>
+            : <Link onClick={() => setPosteingang('VORSCHLAG')}>Nur diese Aufträge zeigen</Link>}
+          {' · '}<Link onClick={() => navigate('/transport/posteingang')}>Zum Posteingang</Link>
+        </MessageStrip>
+      )}
       <Dialog open={ordnerDialog} headerText="Ablageordner" onClose={() => setOrdnerDialog(false)} footer={<FussLeiste endContent={<Button onClick={() => setOrdnerDialog(false)}>Schließen</Button>} />}>
         <div style={{ width: 'min(46rem, 88vw)' }}>{ordnerDialog && <AblageOrdnerEinstellung />}</div>
       </Dialog>
       {toolbar}
       {tAktiv.leiste}
+      <VorschlagKontext.Provider value={vorschlagKontext}>
       <div ref={rahmen.ref} style={{ height: rahmen.hoehe }} {...zeilenAblage}>
       {ansicht === 'LIST' ? (
         <AnalyticalTable minRows={1}
@@ -872,6 +1000,20 @@ export function AuftraegeListe() {
         />
       )}
       </div>
+      </VorschlagKontext.Provider>
+
+      {vorschlagNr && (
+        <Suspense fallback={null}>
+          <VorschlagDialog auftragsnr={vorschlagNr} vorschlaege={je.get(vorschlagNr) ?? []} schwelle={vorschlaege.schwelle}
+                           onClose={() => { setVorschlagNr(null); if (dialogGeaendert.current) { dialogGeaendert.current = false; void lade(); } }}
+                           onGeaendert={() => { dialogGeaendert.current = true; void vorschlaegeNeu(); }} />
+        </Suspense>
+      )}
+      <ConfirmDialog open={!!bestaetigenFrage} title="Vorschläge aus dem Posteingang bestätigen" confirmText="Bestätigen und ablegen"
+                     text={bestaetigenFrage ? `${bestaetigenFrage.ok.length === 1 ? '1 E-Mail wird' : `${bestaetigenFrage.ok.length} E-Mails werden`} am vorgeschlagenen Auftrag abgelegt – wie „Ablage bestätigen“ im Posteingang (alle offenen Dateien der E-Mail): `
+                       + bestaetigenFrage.ok.map((v) => `${v.auftragsnr} ← „${v.betreff || 'ohne Betreff'}“ (${v.punkte})`).join('; ') + '.'
+                       + (bestaetigenFrage.pruefen.length ? ` Nicht dabei (bitte über die orange Marke prüfen): ${bestaetigenFrage.pruefen.map((v) => `${v.auftragsnr} – ${hinderungsgrund(v)}`).join('; ')}.` : '') : ''}
+                     onConfirm={vorschlaegeBestaetigen} onCancel={() => setBestaetigenFrage(null)} />
 
       <DocsDialog docs={docs} onClose={() => { docs?.forEach((d) => d.lokal && URL.revokeObjectURL(d.url)); setDocs(null); }} />
       <MailDialog art={mails?.art ?? 'T'} mails={mails?.rows ?? null} onClose={() => setMails(null)} />

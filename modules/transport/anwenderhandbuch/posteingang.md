@@ -133,6 +133,7 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 
 ## Gut zu wissen
 
+- Sichere Vorschläge (eindeutig, ab der Schwelle) zeigt auch die [Auftragsliste](kapitel:transport-auftraege) als orange Marke am Auftrag. Ein Klick öffnet dort genau diese Detailansicht; markierte Aufträge lassen sich mit **Vorschläge bestätigen** gemeinsam ablegen. Es sind dieselben E-Mails wie hier unter „Zu prüfen“.
 - Einstellungen wie Ablageziel (Ablageordner oder Paperless), **Schwelle** für einen sicheren Vorschlag, Eingangspostfächer, frühere Firmierungen und wie lange das Portal zugeordnete Dateien behält, stehen unter [Einrichtung von Euroflex](kapitel:transport-einrichtung).
 - Abgelegte Dateien bleiben je nach Einstellung im Portal herunterladbar; fehlt der Inhalt, lädt das Portal ihn aus Paperless.
 - Steht „Inhalt nicht mehr im Portal“, verschiebe die E-Mail in Outlook zurück in den Posteingang und markiere sie als ungelesen – dann wird sie neu eingelesen.
