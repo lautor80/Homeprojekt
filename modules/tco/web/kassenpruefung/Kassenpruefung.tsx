@@ -35,7 +35,9 @@ interface Fortschritt { bestaende: number; bestaende_offen: number; bestaende_ab
 interface Bestaetigung { adrnr: string; name: string; weg: 'PORTAL' | 'QR' | null; am: string | null }
 interface Detail extends Kopf, Rechte {
   pruefer_liste: Person[]; bestaetigungen: Bestaetigung[]; ich_adrnr: string | null; link: string | null; qr: string | null; versand_am: string | null; versand_text: string | null;
-  bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number }
+  bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number; kassenstuerze: Kassensturz[] }
+/** Kassensturz aus den FI-Belegen (Zählprotokoll der Kasse) */
+interface Kassensturz { id: number; konto: string; konto_name: string; stichtag: string; soll: number; gezaehlt: number; differenz: number; bemerkung: string | null; gezaehlt_von: string; zeuge: string | null; doc_id: number | null }
 
 const ERG_STATE: Record<Ergebnis, 'None' | 'Positive' | 'Negative'> = { OFFEN: 'None', OK: 'Positive', BEANSTANDET: 'Negative' };
 const zahlText = (v: number | null) => (v === null ? '' : v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -53,6 +55,7 @@ export function Kassenpruefung() {
   const [stichprobe, setStichprobe] = useState({ groesste: '5', zufall: '15', nummer: '' });
   const [fest, setFest] = useState<{ text: string; schwere: 'HINWEIS' | 'MANGEL' }>({ text: '', schwere: 'HINWEIS' });
   const [pdf, setPdf] = useState(false);
+  const [sturzPdf, setSturzPdf] = useState<Kassensturz | null>(null);
   const [loeschen, setLoeschen] = useState(false);
   const [dokumente, setDokumente] = useState<string | null>(null);
   const [qr, setQr] = useState(false);
@@ -188,6 +191,28 @@ export function Kassenpruefung() {
             )}
           </Section>
 
+          <Section title="Kassenstürze" count={d.kassenstuerze.length} flush>
+            {d.kassenstuerze.length === 0 ? <Empty>Im Geschäftsjahr {d.jahr} wurde in den FI-Belegen kein Kassensturz gespeichert.</Empty> : (
+              <div className="hh-roll">
+                <table className="hh-tab">
+                  <thead><tr><th>Stichtag</th><th>Konto</th><th>Gezählt von / Zeuge</th><th className="z">Buchbestand</th><th className="z">Gezählt</th><th className="z">Differenz</th><th>Protokoll</th></tr></thead>
+                  <tbody>
+                    {d.kassenstuerze.map((k) => (
+                      <tr key={k.id}>
+                        <td>{dat(k.stichtag)}</td>
+                        <td>{k.konto} {k.konto_name}</td>
+                        <td className="name">{k.gezaehlt_von}{k.zeuge ? ` / ${k.zeuge}` : ''}{k.bemerkung && <small>{k.bemerkung}</small>}</td>
+                        <td className="z">{eur(k.soll)}</td><td className="z">{eur(k.gezaehlt)}</td>
+                        <td className="z"><ObjectStatus state={Math.abs(k.differenz) < 0.01 ? 'Positive' : 'Critical'}>{Math.abs(k.differenz) < 0.01 ? 'stimmt' : `${k.differenz > 0 ? '+' : ''}${eur(k.differenz)}`}</ObjectStatus></td>
+                        <td><Button design="Transparent" icon="pdf-attachment" tooltip="Protokoll des Kassensturzes als PDF" onClick={() => setSturzPdf(k)}>PDF</Button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+
           <Section title="Feststellungen" count={d.feststellungen.length}>
             {d.feststellungen.length === 0 && <Empty>Keine Feststellungen.</Empty>}
             {d.feststellungen.map((x) => <FeststellungZeile key={`${x.id}|${x.stellungnahme}`} x={x} rw={rw} stellung={d.darf_stellung} busy={busy}
@@ -294,6 +319,7 @@ export function Kassenpruefung() {
       )}
       {/* Dokumente wie in FI Belege – hier nur ansehen */}
       <BelegeDialog internenr={dokumente} edit={false} onClose={() => setDokumente(null)} onChanged={() => undefined} />
+      {sturzPdf && <PdfDialog url={`${KP}/kassensturz/${sturzPdf.id}/pdf`} title={`Kassensturz ${sturzPdf.konto} ${dat(sturzPdf.stichtag)}`} filename={`Kassensturz_${sturzPdf.konto}_${sturzPdf.stichtag}.pdf`} onClose={() => setSturzPdf(null)} />}
       {pdf && d && <PdfDialog url={`${KP}/${d.id}/pdf`} title={`Bericht der Kassenprüfer ${d.jahr}`} filename={`Bericht der Kassenprüfer ${d.jahr}.pdf`} onClose={() => setPdf(false)} />}
     </AppPage>
   );

@@ -30,6 +30,8 @@ export interface Kassensturz {
   id: number; konto: string; stichtag: string; soll: number; gezaehlt: number; differenz: number;
   stueckelung: KasseStueckelung | null; bemerkung: string | null; gezaehlt_von: string; zeuge: string | null;
   erfasst_von: string; erfasst_am: string;
+  /** Paperless-Dokument des Protokolls (null: noch nicht abgelegt) */
+  doc_id: number | null;
 }
 
 export interface KassensturzEingabe {
@@ -66,9 +68,28 @@ export async function kassensturzSpeichern(tx: Db, d: KassensturzEingabe, heute:
 export async function kassenstuerze(db: Db, konto: string, id?: number): Promise<Kassensturz[]> {
   const rows = await db`
     select id, konto, stichtag::text as stichtag, soll::float8 as soll, gezaehlt::float8 as gezaehlt, differenz::float8 as differenz,
-           stueckelung, bemerkung, gezaehlt_von, zeuge, erfasst_von, to_char(erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am
+           stueckelung, bemerkung, gezaehlt_von, zeuge, erfasst_von, to_char(erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am, doc_id
       from tco.fikassensturz
      where konto = ${konto} ${id ? db`and id = ${id}` : db``}
      order by stichtag desc, id desc limit 100`;
   return rows as unknown as Kassensturz[];
+}
+
+/** ein Protokoll nach Nummer (für PDF und Ablage) */
+export async function kassensturzLesen(db: Db, id: number): Promise<Kassensturz> {
+  const [k] = await db`select konto from tco.fikassensturz where id = ${id}`;
+  if (!k) throw new BusinessError(`Kassensturz ${id} gibt es nicht.`);
+  return (await kassenstuerze(db, k.konto as string, id))[0];
+}
+
+/** alle Kassenstürze eines Geschäftsjahres (Kassenprüfung), nach Stichtag aufsteigend */
+export async function kassenstuerzeJahr(db: Db, jahr: number): Promise<(Kassensturz & { konto_name: string })[]> {
+  const rows = await db`
+    select s.id, s.konto, coalesce(k.name, '') as konto_name, s.stichtag::text as stichtag, s.soll::float8 as soll, s.gezaehlt::float8 as gezaehlt,
+           s.differenz::float8 as differenz, s.stueckelung, s.bemerkung, s.gezaehlt_von, s.zeuge, s.erfasst_von,
+           to_char(s.erfasst_am, 'YYYY-MM-DD"T"HH24:MI') as erfasst_am, s.doc_id
+      from tco.fikassensturz s left join tco.fikonten k on k.konto = s.konto
+     where s.stichtag between ${`${jahr}-01-01`} and ${`${jahr}-12-31`}
+     order by s.stichtag, s.id`;
+  return rows as unknown as (Kassensturz & { konto_name: string })[];
 }

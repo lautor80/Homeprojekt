@@ -76,6 +76,26 @@ export async function berichtPdf(v: Verein, d: Daten): Promise<Buffer> {
   }
   y += 5;
 
+  // Kassenstürze des Jahres (FI-Belege → Kassensturz)
+  if (d.kassenstuerze.length) {
+    titel('KASSENSTÜRZE');
+    const ks: [number, string, 'L' | 'R'][] = [[LEFT, 'STICHTAG', 'L'], [LEFT + 22, 'KONTO', 'L'], [LEFT + 42, 'GEZÄHLT VON / ZEUGE', 'L'], [LEFT + 120, 'BUCHBESTAND', 'R'], [LEFT + 146, 'GEZÄHLT', 'R'], [RIGHT, 'DIFFERENZ', 'R']];
+    for (const [x, t, a] of ks) p.text(x, y, t, { ...grau, align: a });
+    y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 4.5;
+    for (const k of d.kassenstuerze) {
+      platz(6);
+      p.text(LEFT, y, dat(k.stichtag), { size: 8, color: C.ink });
+      p.text(LEFT + 22, y, k.konto, { size: 8, color: C.ink });
+      p.text(LEFT + 42, y, kuerzen(p, `${k.gezaehlt_von}${k.zeuge ? ` / ${k.zeuge}` : ''}`, 8, 52), { size: 8, color: C.ink });
+      p.text(LEFT + 120, y, betragText(k.soll), { size: 8, color: C.ink, align: 'R' });
+      p.text(LEFT + 146, y, betragText(k.gezaehlt), { size: 8, color: C.ink, align: 'R' });
+      p.text(RIGHT, y, Math.abs(k.differenz) < 0.01 ? 'stimmt' : betragText(k.differenz), { size: 8, bold: Math.abs(k.differenz) >= 0.01, color: C.ink, align: 'R' });
+      y += 4.4;
+      if (k.bemerkung) absatz(k.bemerkung, { size: 7.5, color: C.grau, einzug: 22 });
+    }
+    y += 5;
+  }
+
   // Feststellungen
   if (d.feststellungen.length) {
     titel('FESTSTELLUNGEN');

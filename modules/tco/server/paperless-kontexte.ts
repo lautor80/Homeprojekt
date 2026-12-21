@@ -53,6 +53,14 @@ export const K = {
       { name: 'betrag', text: 'Rechnungsbetrag', beispiel: 160 }, { name: 'angelegt_am', text: 'Rechnungsdatum', beispiel: '2026-11-01' }, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: 'Hallenrechnung {rgnr}', korrespondent: '{kunde}', dokumenttyp: 'Hallenrechnung', speicherpfad: 'Buchhaltung', datum: '{angelegt_am}', felder: { Betrag: '{betrag}', DOKID: '{rgnr}' } },
   },
+  fiKassensturz: {
+    id: 'fi.kassensturz', text: 'Kassensturz (Protokoll der Kassenzählung, FI-Belege)',
+    beschreibung: 'PDF, das beim Speichern eines Kassensturzes entsteht. Eigener Dokumenttyp, damit es nicht als offener FI-Beleg im Bankimport erscheint; „Differenz buchen“ verknüpft es mit der Differenzbuchung.',
+    platzhalter: [{ name: 'konto', text: 'Kassenkonto', beispiel: '1000' }, { name: 'stichtag', text: 'Stichtag', beispiel: '2026-12-21' },
+      { name: 'gezaehlt', text: 'gezähltes Bargeld', beispiel: 241 }, { name: 'differenz', text: 'Differenz zum Buchbestand', beispiel: -0.55 },
+      { name: 'nr', text: 'Protokollnummer', beispiel: 7 }, { name: 'fi_belegpfad', text: 'FI-Speicherpfad aus den Stammdaten', beispiel: 'Buchhaltung' }, PH.heute, PH.benutzer, PH_DOKID],
+    standard: { titel: 'Kassensturz {konto} {stichtag}', dokumenttyp: 'Kassensturz', speicherpfad: '{fi_belegpfad}', datum: '{stichtag}', notiz: 'Kassensturz Nr. {nr}, Differenz {differenz} ({benutzer}, Vereinsportal)', felder: { Betrag: '{gezaehlt}' } },
+  },
   jtNachweis: {
     id: 'jt.nachweis', text: 'Zeitnachweis Jugendtraining',
     platzhalter: [{ name: 'belegnr', text: 'Belegnummer', beispiel: 'JT_2026_10_MUSTER' }, { name: 'trainer', text: 'Trainer „Nachname Vorname“', beispiel: 'Muster Max' },
