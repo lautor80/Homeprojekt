@@ -1,16 +1,22 @@
+import { PDFDocument } from 'pdf-lib';
 import { BusinessError } from '../../../../server/src/errors.js';
+import { htmlToPdf } from '../../../../server/src/pdf.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { C, kuerzen, LEFT, RIGHT, umbruch } from '../pdf/layout.js';
-import { logoWeiss, vereinLesen, type Db, type Verein } from '../verein.js';
+import { asset, logoWeiss, vereinLesen, type Db, type Verein } from '../verein.js';
+import { bildUrl } from '../jubilaeen/grusskarte.js';
 import { bildIds } from '../vorstand/format.js';
-import { htmlText } from './eigenes-html.js';
+import { htmlEinsetzen, htmlText } from './eigenes-html.js';
+import { BILD_PFAD, rundschreibenHtml, veranstaltungenAnhaengen } from './html.js';
 import { einsetzen } from './empfaenger.js';
 import { Druck } from './pdf.js';
 import { idsAus, kartenLesen, type Karte } from './veranstaltungen.js';
 
 /**
- * Aushang eines Rundschreibens: der Inhalt der E-Mail im Vereinslayout (ohne Versandzahlen und Protokoll) zum
- * Aushängen im Clubhaus oder Verteilen, dahinter je verlinkter Veranstaltung mit An-/Abmeldung eine Seite
+ * Aushang eines Rundschreibens: die E-Mail so, wie sie ankommt – eigenes HTML oder Vereinslayout mit Bildern, Farben
+ * und Text –, über Gotenberg (Chromium) als PDF gedruckt, zum Aushängen im Clubhaus oder Verteilen. Bilder des Portals
+ * (Bilder im Text, Logo) werden eingebettet, Bilder aus dem Internet lädt Chromium. Ist Gotenberg nicht erreichbar,
+ * druckt das Portal den Text im Vereinslayout selbst (ohne die Gestaltung eines eigenen HTML). Dahinter je verlinkter Veranstaltung mit An-/Abmeldung eine Seite
  * „Anmeldeliste“ zum Eintragen – mit Termin, Ort, Anmeldeschluss und QR-Code zur Online-Anmeldung im Vereinskalender.
  * Ohne passende Veranstaltung gibt es eine Anmeldeliste mit dem Betreff als Titel.
  *
@@ -80,9 +86,41 @@ export function aushangDrucken(v: Verein, betreff: string, text: string, bilder:
   return d.render();
 }
 
+/** nur die Anmeldelisten als eigenes PDF (hinter den Druck der E-Mail) */
+export function listenDrucken(v: Verein, betreff: string, listen: Liste[]): Promise<Buffer> {
+  const d = new Druck(v, betreff || 'Anmeldeliste');
+  listen.forEach((l, i) => listeDrucken(d, v, l, i > 0));
+  return d.render();
+}
+
+/** PDFs hintereinanderhängen (pdf-lib, ohne Gotenberg) */
+export async function pdfsAnhaengen(teile: Buffer[]): Promise<Buffer> {
+  const ziel = await PDFDocument.create();
+  for (const t of teile) {
+    const q = await PDFDocument.load(t);
+    for (const s of await ziel.copyPages(q, q.getPageIndices())) ziel.addPage(s);
+  }
+  return Buffer.from(await ziel.save());
+}
+
+/** Bilder des Portals (relative Pfade) als data:-Adressen einsetzen, damit Chromium sie ohne Anmeldung und Netz findet */
+export function bilderEinbetten(html: string, bilder: Map<string, { mime: string; inhalt: Buffer }>): string {
+  return html.replace(/src="([^"]+)"/g, (ganz, url: string) => {
+    const b = bilder.get(url);
+    return b ? `src="data:${b.mime};base64,${b.inhalt.toString('base64')}"` : ganz;
+  });
+}
+
+/** Druckeinstellungen für die Mail: A4, Hintergrundfarben drucken, Bilder und Tabellenzeilen nicht zerschneiden */
+const DRUCK_CSS = '<style>@page{size:A4}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}img{max-width:100%;page-break-inside:avoid;break-inside:avoid}tr{break-inside:avoid}</style>';
+export function druckHtml(html: string): string {
+  const i = html.toLowerCase().indexOf('</head>');
+  return i >= 0 ? `${html.slice(0, i)}${DRUCK_CSS}${html.slice(i)}` : `${DRUCK_CSS}${html}`;
+}
+
 /** eine Seite „Anmeldeliste“ (bei vielen Vorgedruckten weitere Seiten) */
-function listeDrucken(d: Druck, v: Verein, l: Liste) {
-  d.p.newPage();
+function listeDrucken(d: Druck, v: Verein, l: Liste, neueSeite = true) {
+  if (neueSeite) d.p.newPage();
   d.eigenerKopf.add(d.p.pageCount() - 1);
   d.p.rect(0, 0, 210, 30, { fill: C.orange });
   d.p.text(LEFT, 19, 'Anmeldeliste', { size: 20, color: 'FFFFFF' });
@@ -138,7 +176,7 @@ function listeDrucken(d: Druck, v: Verein, l: Liste) {
 }
 
 /** Daten aus der Datenbank lesen und den Aushang drucken */
-export async function aushangPdf(db: Db, id: number, o: { angemeldete?: boolean } = {}): Promise<{ pdf: Buffer; titel: string }> {
+export async function aushangPdf(db: Db, id: number, o: { angemeldete?: boolean; html?: (html: string) => Promise<Buffer> } = {}): Promise<{ pdf: Buffer; titel: string; gestaltet: boolean }> {
   const [k] = await db`select id, betreff, text, html, veranstaltungen from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   const v = await vereinLesen(db);
@@ -146,15 +184,35 @@ export async function aushangPdf(db: Db, id: number, o: { angemeldete?: boolean 
   const roh = k.html ? htmlText(k.html as string) : String(k.text ?? '');
   const text = fuerAlle(roh, v.name);
   const imText = new Set(k.html ? [] : bildIds(roh));
+  const zeilen = imText.size
+    ? await db`select id, mime, inhalt, schluessel from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} and id = any(${[...imText]}::int[])`
+    : [];
   const bilder = new Map<number, Buffer>();
-  if (imText.size) {
-    const rows = await db`select id, mime, inhalt from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} and id = any(${[...imText]}::int[])`;
-    for (const a of rows) if (String(a.mime).startsWith('image/')) bilder.set(Number(a.id), Buffer.from(a.inhalt as Uint8Array));
-  }
-  const karten = await kartenLesen(db, idsAus(k.veranstaltungen), await portalUrl());
+  for (const a of zeilen) if (String(a.mime).startsWith('image/')) bilder.set(Number(a.id), Buffer.from(a.inhalt as Uint8Array));
+  const portal = await portalUrl();
+  const karten = await kartenLesen(db, idsAus(k.veranstaltungen), portal);
   const listen = await listenLesen(db, karten, betreff, !!o.angemeldete);
-  const pdf = await aushangDrucken(v, betreff, text, bilder, karten, listen);
-  return { pdf, titel: `Aushang – ${betreff}`.slice(0, 120) };
+  const titel = `Aushang – ${betreff}`.slice(0, 120);
+
+  // die E-Mail, wie sie ankommt (Platzhalter für alle), Bilder des Portals eingebettet
+  const werte = { anrede: ANREDE_AUSHANG, vorname: '', nachname: '' };
+  const mail = k.html
+    ? veranstaltungenAnhaengen(htmlEinsetzen(k.html as string, werte, v.name), karten)
+    : rundschreibenHtml(betreff, text, {
+      verein: v.name, portal, relativ: true, veranstaltungen: karten,
+      bilder: new Map(zeilen.map((a) => [Number(a.id), { schluessel: a.schluessel as string, dateiname: '' }])),
+    });
+  const eingebettet = new Map<string, { mime: string; inhalt: Buffer }>(zeilen.map((a) => [`${BILD_PFAD}/${a.schluessel}`, { mime: a.mime as string, inhalt: Buffer.from(a.inhalt as Uint8Array) }]));
+  eingebettet.set(bildUrl('', 'logo'), { mime: 'image/png', inhalt: asset('logo_weiss.png') });
+  // eigenes HTML kann Bilder des Portals mit voller Adresse enthalten
+  if (portal) for (const [pfad, b] of [...eingebettet]) eingebettet.set(`${portal.replace(/\/+$/, '')}${pfad}`, b);
+  try {
+    const inhalt = await (o.html ?? ((h: string) => htmlToPdf(h, { margin: 0 })))(druckHtml(bilderEinbetten(mail, eingebettet)));
+    return { pdf: await pdfsAnhaengen([inhalt, await listenDrucken(v, betreff, listen)]), titel, gestaltet: true };
+  } catch {
+    // ohne Gotenberg: Text im Vereinslayout selbst drucken
+    return { pdf: await aushangDrucken(v, betreff, text, bilder, karten, listen), titel, gestaltet: false };
+  }
 }
 
 /**

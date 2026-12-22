@@ -562,6 +562,7 @@ test('Aushang mit Anmeldeliste: Inhalt im Vereinslayout, je Veranstaltung mit An
   const { listenLesen, fuerAlle } = await import('../../modules/tco/server/rundschreiben/aushang.js');
   const { kartenLesen } = await import('../../modules/tco/server/rundschreiben/veranstaltungen.js');
   const { DB } = await import('../../modules/tco/server/verein.js');
+  const { PDFDocument } = await import('pdf-lib');
   const [e1] = await sql`insert into tco.kal_events (titel, ort, beginn, anmeldung, max_teilnehmer, anmeldeschluss) values ('Saisonfest', 'Clubhaus', now() + interval '20 days', true, 40, now() + interval '15 days') returning id`;
   const [e2] = await sql`insert into tco.kal_events (titel, beginn, anmeldung, teilnehmer_sichtbar) values ('Ehrenamtsessen', now() + interval '25 days', true, false) returning id`;
   const [e3] = await sql`insert into tco.kal_events (titel, beginn, anmeldung) values ('Platzpflege-Info', now() + interval '30 days', false) returning id`;
@@ -602,6 +603,26 @@ test('Aushang mit Anmeldeliste: Inhalt im Vereinslayout, je Veranstaltung mit An
     assert.equal((r.roh.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length, 3, 'Inhalt + zwei Anmeldelisten');
   }
   assert.equal((await admin('GET', `${R}/${id}/aushang?angemeldete=ja`)).status, 400);
+
+  // gestaltet: die E-Mail als HTML (Platzhalter für alle, Bilder des Portals eingebettet) + Listen dahinter
+  const { aushangPdf } = await import('../../modules/tco/server/rundschreiben/aushang.js');
+  const { Pdf } = await import('../src/lib/pdfdoc.js');
+  const leer = async () => { const p = new Pdf({ title: 'x' }); p.newPage(); p.newPage(); return p.render(); };
+  let gedruckt = '';
+  let a = await aushangPdf(DB, id, { html: async (h) => { gedruckt = h; return leer(); } });
+  assert.equal(a.gestaltet, true);
+  assert.match(gedruckt, /Liebe Mitglieder,/);
+  assert.match(gedruckt, /src="data:image\/png;base64,/, 'Logo eingebettet');
+  assert.match(gedruckt, /print-color-adjust:exact/);
+  assert.equal((await PDFDocument.load(a.pdf)).getPageCount(), 4, '2 Seiten Mail + 2 Anmeldelisten');
+  await admin('PUT', `${R}/${id}/html`, { html: '<!doctype html><html><head><title>x</title></head><body style="background:#123"><img src="https://bild.example/feuerwerk.png"><p>{Anrede}, Prost {Verein}</p></body></html>' });
+  a = await aushangPdf(DB, id, { html: async (h) => { gedruckt = h; return leer(); } });
+  assert.match(gedruckt, /<p>Liebe Mitglieder, Prost /);
+  assert.ok(gedruckt.includes('https://bild.example/feuerwerk.png'), 'Bilder aus dem Internet bleiben');
+  assert.ok(gedruckt.includes('Saisonfest'), 'Veranstaltungen als Block');
+  // Gotenberg nicht erreichbar: eigener Druck
+  a = await aushangPdf(DB, id, { html: async () => { throw new Error('weg'); } });
+  assert.equal(a.gestaltet, false);
   await admin('DELETE', `${R}/${id}`);
   await sql`delete from tco.kal_events where id = any(${ids}::int[])`;
 });
