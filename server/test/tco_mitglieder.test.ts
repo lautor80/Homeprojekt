@@ -50,7 +50,7 @@ const server = http.createServer((req, res) => {
     if (req.headers.authorization !== 'Token geheim') return send(401, {});
     let m: RegExpExecArray | null;
     if (u.startsWith('/api/documents/?correspondent__id=5')) {
-      const all = [...mock.docs].filter(([, d]) => d.meta.correspondent === 5).map(([id, d]) => ({ id, title: d.title, created_date: new Date().toLocaleDateString('sv-SE'), document_type: 9, notes: d.notes, original_file_name: 'x.pdf', mime_type: 'application/pdf' }));
+      const all = [...mock.docs].filter(([, d]) => d.meta.correspondent === 5).map(([id, d]) => ({ id, title: d.title, created_date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), document_type: 9, notes: d.notes, original_file_name: 'x.pdf', mime_type: 'application/pdf' }));
       const t = /title__iexact=([^&]+)/.exec(u)?.[1];
       return send(200, { results: t ? all.filter((d) => d.title === t) : all, next: null });
     }
