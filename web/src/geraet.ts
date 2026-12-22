@@ -73,6 +73,13 @@ export function seitentitelAnpassen() {
   .ui5-dynamic-page-title--actions { order: 4; min-width: 0 !important; margin-top: 0.25rem; }
   ::slotted([ui5-toolbar][slot="actionsBar"]) { padding-left: 0; }
 }`);
+  // Knöpfe, die nie ins „…“-Menü wandern (Hauptaktion, Importieren, Hilfe), passten auf dem Handy nicht immer in eine Zeile – die
+  // Leiste ragte links aus dem Bild („Neue Checkliste“, „Zählerstand erfassen“ halb abgeschnitten, 22.12.2026). Jetzt umbrechen.
+  addCustomCSS('ui5-toolbar', `
+@media (max-width: ${BREITE.handy}px) {
+  :host([slot="actionsBar"]:not([hidden])) { height: auto; min-height: var(--_ui5-toolbar-height); }
+  :host([slot="actionsBar"]) .ui5-tb-items { flex-wrap: wrap; row-gap: 0.25rem; }
+}`);
 }
 
 /**
@@ -81,10 +88,13 @@ export function seitentitelAnpassen() {
  * Breite und 34,0625rem Höhe). Ragte der Inhalt nur ein paar Pixel über (Vereinskalender: 12 px durch einen Außenabstand), war der
  * Reiter ein zweiter Rollbereich in der Seite. Auf dem iPhone fängt er dann das Wischen ab: Die Seite bleibt stehen, bis man neu
  * ansetzt. Unterhalb der Grenze rollt der Reiterinhalt deshalb nie selbst, nur die Seite.
+ * `min-width: 0` (22.12.2026): Ohne `overflow: auto` wuchs der Reiterinhalt (Flex-Element) auf die Breite seines Inhalts – breite
+ * Tabellen (Schadensmeldungen 1.600 px, Kontenstamm, Platzverwaltung, Spielberichte) ragten rechts aus dem Bild und ließen sich
+ * nicht mehr seitlich rollen. So bleibt der Reiter bildschirmbreit, die Tabelle rollt in sich.
  */
 function reiterInhaltNichtRollen() {
   addCustomCSS('ui5-tabcontainer', `
 @media not all and (min-width: ${BREITE.tablet + 1}px) and (min-height: 34.0625rem) {
-  .ui5-tc__contentItem { overflow: visible; }
+  .ui5-tc__contentItem { overflow: visible; min-width: 0; }
 }`);
 }
