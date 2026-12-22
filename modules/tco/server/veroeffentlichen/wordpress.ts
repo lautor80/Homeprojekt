@@ -6,17 +6,18 @@
  *  - Beitrag:  POST /wp/v2/posts bzw. /wp/v2/posts/<id> (ändern) mit title, content, status, featured_media, categories, tags
  *  - Jahr:     GET /wp/v2/tags?slug=<Jahr>, fehlt es: POST /wp/v2/tags (braucht manage_categories, also „Redakteur“ – ein „Autor“
  *              darf vorhandene Schlagwörter nur zuweisen). Die Jahresseiten der Homepage („Events 2026“ …) filtern auf dieses Schlagwort.
+ *  - Ablauf:   Neue Beiträge entstehen immer als Entwurf; vor dem Veröffentlichen schaltet das Portal die Jetpack-Mail an die Abonnenten ab.
  *  - Zurücknehmen: DELETE /wp/v2/posts/<id> (in den Papierkorb, nicht endgültig)
  *  - Test:     GET /wp/v2/users/me?context=edit (Anmeldung, Recht publish_posts) und GET /wp/v2/categories
  */
 import { authHeader, type Verbindung } from '../../../../server/src/lib/verbindungen.js';
-import { wpApi } from './regeln.js';
+import { wpApi, type WpKategorie } from './regeln.js';
 
 export const V_WORDPRESS = 'tco.wordpress';
 
-export interface WpMedium { id: number; url: string }
+/** gross = Fassung „large“ für den Beitrag, alt = zuletzt übertragener Alternativtext (fehlen bei Bildern aus der Zeit davor) */
+export interface WpMedium { id: number; url: string; gross?: string | null; alt?: string }
 export interface WpBeitrag { id: number; link: string; status: string }
-export interface WpKategorie { id: number; name: string; anzahl: number }
 
 export class WpFehler extends Error {}
 
@@ -50,14 +51,20 @@ export async function medienHochladen(v: Verbindung, dateiname: string, mime: st
     method: 'POST',
     headers: { 'Content-Type': mime, 'Content-Disposition': `attachment; filename="${dateiname.replace(/[^\w.-]+/g, '_')}"` },
     body: new Uint8Array(inhalt),
-  }, 120_000) as { id?: number; source_url?: string };
+  }, 120_000) as { id?: number; source_url?: string; media_details?: { sizes?: Record<string, { source_url?: string } | undefined> } };
   if (!r?.id) throw new WpFehler('WordPress hat das Bild nicht angenommen.');
   // Alternativtext nachtragen – Fehler dabei sind unerheblich
-  if (alt) await aufruf(v, `/wp/v2/media/${r.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alt_text: alt }) }).catch(() => undefined);
-  return { id: r.id, url: r.source_url ?? '' };
+  await medienAlt(v, r.id, alt).catch(() => undefined);
+  return { id: r.id, url: r.source_url ?? '', gross: r.media_details?.sizes?.large?.source_url ?? null, alt };
 }
 
-export interface WpDaten { title: string; content: string; status: 'draft' | 'publish'; featured_media: number; categories: number[]; tags?: number[] }
+/** Alternativtext in der Mediathek setzen */
+export async function medienAlt(v: Verbindung, id: number, alt: string): Promise<void> {
+  await aufruf(v, `/wp/v2/media/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alt_text: alt }) });
+}
+
+/** ohne status bleibt der Status in WordPress, wie er ist */
+export interface WpDaten { title: string; content: string; status?: string; featured_media: number; categories: number[]; tags?: number[] }
 
 /** Schlagwort für das Jahr (Name und Titelform „2026“) suchen und bei Bedarf anlegen; darf der Benutzer das nicht, kommt ein Hinweis zurück */
 export async function jahrSchlagwort(v: Verbindung, jahr: number): Promise<{ id: number | null; hinweis: string | null }> {
@@ -76,18 +83,26 @@ export async function jahrSchlagwort(v: Verbindung, jahr: number): Promise<{ id:
   }
 }
 
-/** Schlagwörter, die ein Beitrag in WordPress schon hat (dort von Hand ergänzte bleiben beim Ändern erhalten) */
-export async function beitragSchlagwoerter(v: Verbindung, id: string): Promise<number[]> {
-  const r = await aufruf(v, `/wp/v2/posts/${encodeURIComponent(id)}?context=edit&_fields=tags`) as { tags?: number[] };
-  return Array.isArray(r?.tags) ? r.tags : [];
+/** Stand eines Beitrags in WordPress: Status und Schlagwörter (dort von Hand Geändertes bleibt erhalten) */
+export async function beitragStand(v: Verbindung, id: string): Promise<{ status: string | null; tags: number[] }> {
+  const r = await aufruf(v, `/wp/v2/posts/${encodeURIComponent(id)}?context=edit&_fields=status,tags`) as { status?: string; tags?: number[] };
+  return { status: r?.status ?? null, tags: Array.isArray(r?.tags) ? r.tags : [] };
 }
 
-export async function beitragSenden(v: Verbindung, id: string | null, d: WpDaten): Promise<WpBeitrag> {
+/**
+ * Keine Mail an die Abonnenten der Homepage, wenn der Beitrag veröffentlicht wird (Jetpack „Newsletter“). Ohne Jetpack
+ * übergeht WordPress die Angabe. Eigener Aufruf nach dem Anlegen: Lehnt WordPress ihn ab, ist der Beitrag nicht verloren.
+ */
+export async function ohneAbonnentenMail(v: Verbindung, id: number): Promise<void> {
+  await aufruf(v, `/wp/v2/posts/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meta: { _jetpack_dont_email_post_to_subs: true } }) });
+}
+
+export async function beitragSenden(v: Verbindung, id: string | null, d: Partial<WpDaten>): Promise<WpBeitrag> {
   const r = await aufruf(v, id ? `/wp/v2/posts/${encodeURIComponent(id)}` : '/wp/v2/posts', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d),
   }) as { id?: number; link?: string; status?: string };
   if (!r?.id) throw new WpFehler('WordPress hat den Beitrag nicht angenommen.');
-  return { id: r.id, link: r.link ?? '', status: r.status ?? d.status };
+  return { id: r.id, link: r.link ?? '', status: r.status ?? d.status ?? '' };
 }
 
 /** in den Papierkorb von WordPress (nicht endgültig) */

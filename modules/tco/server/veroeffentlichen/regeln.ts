@@ -2,7 +2,7 @@
  * Veröffentlichen – Regeln ohne Datenbank (auch von der Oberfläche genutzt): Status und Übergänge, Vier-Augen-Prinzip,
  * Bildrechte-Prüfung, Vorlagen-Texte und die Umwandlung des Beitrags in einen WordPress-Beitrag bzw. den Text für Facebook.
  */
-import { gliederungVon, textLesen, type Stueck } from '../vorstand/format.js';
+import { gliederungVon, listenBaum, textLesen, type Liste, type Stueck } from '../vorstand/format.js';
 
 export const STATUS = ['ENTWURF', 'ZUR_FREIGABE', 'GEPLANT', 'VEROEFFENTLICHT'] as const;
 export type Status = typeof STATUS[number];
@@ -57,7 +57,7 @@ export interface PersonInfo {
   /** Alter am Stichtag, null = Geburtsdatum unbekannt */
   alter: number | null;
 }
-export interface BildInfo { id: number; pos: number; dateiname: string; personen: boolean | null; extern_ok: boolean; markiert: PersonInfo[] }
+export interface BildInfo { id: number; pos: number; dateiname: string; alt?: string | null; personen: boolean | null; extern_ok: boolean; markiert: PersonInfo[] }
 export interface BildPruefung {
   bild_id: number; nr: number;
   /** blockiert das Einreichen und die Freigabe */
@@ -172,20 +172,139 @@ export function ausSpielergebnis(e: ErgebnisVorlage): { titel: string; text: str
 
 // ---------------------------------------------------------------- WordPress
 
-export interface WpBild { url: string; alt: string }
+/**
+ * Bild in der Mediathek der Homepage. gross = Fassung „large“ (längste Seite 1024 px), wie sie die Beiträge der Homepage
+ * verwenden; WordPress legt sie nur für größere Bilder an, sonst gilt das Original.
+ */
+export interface WpBild { id: number; url: string; gross?: string | null; alt: string }
 
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/**
- * Inhalt des WordPress-Beitrags: der formatierte Text als HTML (Absätze, Listen, Verknüpfungen), dahinter der Link und
- * die weiteren Bilder (das erste ist das Beitragsbild und steht nicht noch einmal im Text).
- */
-export function wpInhalt(textHtml: string, link: string | null, weitere: WpBild[]): string {
-  const teile = [textHtml];
-  if (link) teile.push(`<p><a href="${escHtml(link)}">Mehr erfahren</a></p>`);
-  for (const b of weitere) teile.push(`<figure class="wp-block-image"><img src="${escHtml(b.url)}" alt="${escHtml(b.alt)}"/></figure>`);
-  return teile.filter(Boolean).join('\n');
+/** Hervorhebungen einer Zeile; Farben entfallen – auf der Homepage gelten ihre eigenen */
+const wpZeile = (z: Stueck[]) => z.map((s) => {
+  let h = escHtml(s.text);
+  if (s.durch) h = `<s>${h}</s>`;
+  if (s.kursiv) h = `<em>${h}</em>`;
+  if (s.fett) h = `<strong>${h}</strong>`;
+  if (s.href) h = `<a href="${escHtml(s.href)}">${h}</a>`;
+  return h;
+}).join('');
+
+const wpAbsatz = (html: string) => `<!-- wp:paragraph -->\n<p>${html}</p>\n<!-- /wp:paragraph -->`;
+
+function wpListe(l: Liste): string {
+  const start = l.nummeriert && l.start !== 1;
+  const attr = l.nummeriert ? ` {"ordered":true${start ? `,"start":${l.start}` : ''}}` : '';
+  const tag = l.nummeriert ? 'ol' : 'ul';
+  const punkte = l.punkte.map((p) => `<!-- wp:list-item -->\n<li>${wpZeile(p.z)}${p.unter.map(wpListe).join('')}</li>\n<!-- /wp:list-item -->`).join('\n\n');
+  return `<!-- wp:list${attr} -->\n<${tag}${start ? ` start="${l.start}"` : ''} class="wp-block-list">${punkte}</${tag}>\n<!-- /wp:list -->`;
 }
+
+/** Text des Beitrags als Blöcke des WordPress-Editors (Absätze und Listen, ohne Bildzeilen) */
+export function wpText(text: string): string {
+  const ohneBilder = text.split('\n').filter((z) => !BILDZEILE.test(z.trim())).join('\n');
+  return textLesen(ohneBilder).flatMap((b) => {
+    if (b.art === 'liste') return [wpListe(listenBaum(b))];
+    // eingerückte Zeilen werden eigene Absätze, die übrigen bleiben mit Zeilenumbruch zusammen
+    const absaetze: string[] = [];
+    let offen: string[] = [];
+    const zu = () => { if (offen.length) absaetze.push(wpAbsatz(offen.join('<br>'))); offen = []; };
+    b.zeilen.forEach((z, k) => {
+      if (b.einzug?.[k]) { zu(); absaetze.push(wpAbsatz(wpZeile(z))); } else offen.push(wpZeile(z));
+    });
+    zu();
+    return absaetze;
+  }).join('\n\n');
+}
+
+/** dieselben Blöcke ohne die Kommentare des Editors – für die Vorschau im Portal */
+export const wpVorschau = (bloecke: string) => bloecke.replace(/<!--[\s\S]*?-->\n?/g, '').trim();
+
+function wpBild(b: WpBild): string {
+  const groesse = b.gross ? 'large' : 'full';
+  return `<!-- wp:image {"id":${b.id},"sizeSlug":"${groesse}","linkDestination":"none"} -->\n`
+    + `<figure class="wp-block-image size-${groesse}"><img src="${escHtml(b.gross || b.url)}" alt="${escHtml(b.alt)}" class="wp-image-${b.id}"/></figure>\n<!-- /wp:image -->`;
+}
+
+/** Spalten der Galerie wie auf der Homepage: bis zu drei nebeneinander */
+export const galerieSpalten = (n: number) => Math.min(3, Math.max(1, n));
+
+/**
+ * Inhalt des WordPress-Beitrags im Aufbau der Homepage (Vorbild: die dort von Hand angelegten Beiträge): erstes Bild oben,
+ * Text, Link, weitere Bilder als Galerie (ein einzelnes als Bild). Das erste Bild ist zugleich Beitragsbild – das zeigt die
+ * Homepage nur in den Übersichten („Events“), nicht im Beitrag selbst; deshalb muss es auch im Inhalt stehen.
+ * Titel und Datum setzt die Homepage selbst in das Kopfband.
+ */
+export function wpInhalt(text: string, link: string | null, bilder: WpBild[]): string {
+  const [erstes, ...weitere] = bilder;
+  const teile = [erstes ? wpBild(erstes) : '', wpText(text), link ? wpAbsatz(`<a href="${escHtml(link)}">Mehr erfahren</a>`) : ''];
+  if (weitere.length === 1) teile.push(wpBild(weitere[0]));
+  if (weitere.length > 1) {
+    const n = galerieSpalten(weitere.length);
+    teile.push(`<!-- wp:gallery {"columns":${n},"linkTo":"none"} -->\n<figure class="wp-block-gallery has-nested-images columns-${n} is-cropped">${weitere.map(wpBild).join('\n\n')}</figure>\n<!-- /wp:gallery -->`);
+  }
+  return teile.filter(Boolean).join('\n\n');
+}
+
+/** Alternativtext eines Bildes: die Bildbeschreibung, sonst der Titel (bei mehreren Bildern mit Nummer) */
+export const altText = (alt: string | null | undefined, titel: string, nr: number, anzahl: number) => alt?.trim() || (anzahl > 1 ? `${titel}, Bild ${nr}` : titel);
+
+// ---------------------------------------------------------------- Kategorien der Homepage
+
+export interface WpKategorie { id: number; name: string; anzahl: number }
+
+/**
+ * Zuordnung Portal → Kategorien der Homepage: Wonach ein Beitrag einsortiert wird und welche Kategorien vorgeschlagen
+ * werden (nach dem Namen in WordPress), solange in den Einstellungen nichts anderes gesichert ist.
+ */
+export const ZUORDNUNG = {
+  IMMER: { text: 'Alle Beiträge', vorschlag: ['Allgemein'] },
+  TEAM_HERREN: { text: 'Spielergebnis: Herren', vorschlag: ['Herren'] },
+  TEAM_DAMEN: { text: 'Spielergebnis: Damen', vorschlag: ['Damen'] },
+  TEAM_MIXED: { text: 'Spielergebnis: Mixed', vorschlag: ['Damen', 'Herren'] },
+  TEAM_JUGEND: { text: 'Jugend (Ergebnis oder Termin)', vorschlag: ['Jugend'] },
+  TERMIN_VERANSTALTUNG: { text: 'Termin: Veranstaltung', vorschlag: ['Veranstaltungen'] },
+  TERMIN_TURNIER: { text: 'Termin: Turnier', vorschlag: ['Veranstaltungen'] },
+  TERMIN_ARBEITSEINSATZ: { text: 'Termin: Arbeitseinsatz', vorschlag: ['Veranstaltungen'] },
+  TERMIN_TRAINING: { text: 'Termin: Training', vorschlag: [] },
+} as const satisfies Record<string, { text: string; vorschlag: readonly string[] }>;
+export type ZuordnungKey = keyof typeof ZUORDNUNG;
+export const ZUORDNUNG_KEYS = Object.keys(ZUORDNUNG) as ZuordnungKey[];
+export type Zuordnung = Partial<Record<ZuordnungKey, number[]>>;
+
+/** Mannschaft aus Liga bzw. Titel („Herren 40 Verbandsliga“, „U15 Winter“) */
+export function teamKey(text: string): ZuordnungKey | null {
+  if (/(^|[^\p{L}\d])U ?\d{1,2}(?!\d)|junior|bambin|midfield|kleinfeld|jugend|knaben|mädchen|kids/iu.test(text)) return 'TEAM_JUGEND';
+  if (/mixed/i.test(text)) return 'TEAM_MIXED';
+  if (/damen/i.test(text)) return 'TEAM_DAMEN';
+  if (/herren/i.test(text)) return 'TEAM_HERREN';
+  return null;
+}
+
+/** Schlüssel der Zuordnung, die auf einen Beitrag passen: Spielbericht nach der Mannschaft, Termin nach seiner Art */
+export function zuordnungKeys(q: { herkunft: string; liga?: string | null; termin_art?: string | null; termin_titel?: string | null }): ZuordnungKey[] {
+  const out: (ZuordnungKey | null)[] = ['IMMER'];
+  if (q.herkunft === 'SPIELBERICHT') out.push(teamKey(q.liga ?? ''));
+  if (q.herkunft === 'TERMIN') {
+    const team = teamKey(q.termin_titel ?? '');
+    if (q.termin_art === 'MANNSCHAFT' || team === 'TEAM_JUGEND') out.push(team);
+    const art = `TERMIN_${q.termin_art ?? ''}`;
+    if (art in ZUORDNUNG) out.push(art as ZuordnungKey);
+  }
+  return [...new Set(out.filter((x): x is ZuordnungKey => !!x))];
+}
+
+/** gültige Zuordnung: gesichert, sonst nach dem Namen vorgeschlagen; Kategorien, die es in WordPress nicht mehr gibt, entfallen */
+export function zuordnungGueltig(gesichert: Zuordnung, kategorien: WpKategorie[]): Record<ZuordnungKey, number[]> {
+  const da = new Set(kategorien.map((k) => k.id));
+  const nachName = (n: string) => kategorien.find((k) => k.name.trim().toLowerCase() === n.toLowerCase())?.id;
+  return Object.fromEntries(ZUORDNUNG_KEYS.map((k) => [k, gesichert[k]
+    ? gesichert[k].filter((x) => da.has(x))
+    : ZUORDNUNG[k].vorschlag.map(nachName).filter((x): x is number => x !== undefined)])) as Record<ZuordnungKey, number[]>;
+}
+
+/** Kategorien eines Beitrags ohne eigene Auswahl */
+export const kategorienAutomatisch = (keys: ZuordnungKey[], z: Record<ZuordnungKey, number[]>): number[] => [...new Set(keys.flatMap((k) => z[k] ?? []))];
 
 // ---------------------------------------------------------------- Facebook
 

@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 90
 apps: /tco/veroeffentlichen
 fuer: Vorstand, Pressewart
-stand: 2026-12-16
+stand: 2026-12-22
 ---
 Hier schreibst du Beiträge für die Homepage des Vereins, die Facebook-Seite und das Instagram-Konto. Jeder Beitrag wird auf Bildrechte geprüft und von einer zweiten Person freigegeben, bevor er hinausgeht.
 
@@ -37,15 +37,16 @@ Kopf des Beitrags: Titel, Herkunft (aus Termin, aus Spielbericht), Verfasser; Kn
 
 ### 2. Bilder und Bildrechte
 
-Bis zu 10 Bilder; das erste ist das Beitragsbild auf der Homepage, weitere stehen unter dem Text.
+Bis zu 10 Bilder. Auf der Homepage steht das erste oben im Beitrag und auf der Kachel unter „Events“, weitere stehen als Galerie unter dem Text (bis zu drei nebeneinander).
 
 - **Bild hinzufügen** vom Gerät, **Kamera** (am Handy) oder **Aus Immich** (aus den Alben der Fotoablage wählen oder einen Link einfügen).
 - **Nach vorn** / **Nach hinten** ändert die Reihenfolge, **Bild entfernen** löscht es.
+- Je Bild: **Bildbeschreibung** – ein kurzer Satz, was zu sehen ist, z. B. „Gruppenbild der Jugend in der Halle“. Vorleseprogramme lesen ihn auf der Homepage vor. Leer gilt der Titel des Beitrags. Bei Kindern keine Nachnamen.
 - Je Bild: **Sind auf dem Bild Personen erkennbar?** Bei Ja markierst du die Mitglieder (Name tippen). Das Portal prüft deren Einwilligung aus dem Mitgliedsantrag. Für Gäste oder Externe bestätigst du **Die Einwilligung liegt mir vor**.
 
 ### 3. Kanäle und Zeitpunkt
 
-- **Homepage (WordPress)** mit **Kategorie auf der Homepage** und Status **In WordPress**.
+- **Homepage (WordPress)** mit **Kategorien auf der Homepage**, **Erscheint unter** und Status **In WordPress**. Die Kategorien kommen aus WordPress und sind nach der Zuordnung in den Einstellungen schon gewählt; du kannst mehrere wählen oder abwählen. **wieder automatisch zuordnen** stellt die Zuordnung wieder her.
 - **Facebook-Seite** mit optional **Eigener Text für Facebook** (leer = Titel und Text des Beitrags).
 - **Instagram** (bei neuen Beiträgen aus) mit optional **Eigener Text für Instagram**; daneben stehen Zeichen (höchstens 2.200) und Hashtags (höchstens 30). Instagram braucht mindestens ein Bild, mehrere werden ein Karussell. Die Vorschau zeigt den Bildausschnitt.
 - **Veröffentlichen**: **sofort nach der Freigabe** oder **am** Datum und Uhrzeit.
@@ -56,7 +57,7 @@ Ein Hinweis nennt, was noch fehlt, oder „Alles vollständig“. Dann **Zur Fre
 
 Der Freigeber sieht den Beitrag mit **Freigeben und jetzt übertragen** (bzw. **Freigeben und planen**) oder **Zurückgeben** (mit Kommentar). Nach der Übertragung steht je Kanal der Link und ggf. ein Fehler; **Erneut übertragen** holt eine fehlgeschlagene Übertragung nach, **Zurücknehmen** nimmt den Beitrag von der Homepage bzw. löscht ihn bei Facebook oder Instagram.
 
-Unten zeigt die **Vorschau**, wie der Beitrag aussieht.
+Die **Vorschau** zeigt den Beitrag im Aufbau der Homepage: oranges Band mit Datum und Titel, erstes Bild, Text, Link und Galerie, darunter die Kachel für „Events“. Sie zeigt den Text nach dem **Sichern**.
 
 ```ablauf
 Verfasser: Beitrag schreiben
@@ -80,7 +81,7 @@ Portal: Auf Homepage übertragen
 
 ![Dialog „Homepage-Bausteine“: Termine, Mitmachen, Mannschaftsergebnisse und Sponsoren mit ihren Kurzbefehlen, dazu das WordPress-Plugin](bilder/veroeffentlichen-bausteine.png)
 
-- **Einstellungen**: wie neue Beiträge auf der Homepage erscheinen (z. B. sofort veröffentlicht oder als Entwurf in WordPress) und die Kategorie, wenn am Beitrag keine gewählt ist.
+- **Einstellungen**: wie neue Beiträge auf der Homepage erscheinen (z. B. sofort veröffentlicht oder als Entwurf in WordPress) und die **Zuordnung zu den Kategorien der Homepage** (siehe unten).
 - **Homepage-Bausteine**: was die Homepage zusätzlich aus dem Portal holt – Termine, Mitmachen, Ergebnisse, Sponsoren (Haken je Baustein). Dazu das WordPress-Plugin „TCO Portal“ mit **Plugin herunterladen**.
 
 ## Funktionen im Einzelnen
@@ -140,6 +141,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** mit dem Freigaberecht.
 - **Danach:** Neue Beiträge erscheinen nach der Einstellung; die Homepage holt nur die angehakten Bausteine (Termine, Mitmachen, Ergebnisse, Sponsoren) über das WordPress-Plugin „TCO Portal“.
 
+### Zuordnung zu den Kategorien der Homepage
+- **So geht es:** **Einstellungen** → je Zeile die Kategorien wählen → **Sichern**.
+- **Wer darf:** mit dem Freigaberecht.
+- **Danach:** Ein Beitrag bekommt die Kategorien aller Zeilen, die auf ihn passen, solange am Beitrag nichts anderes gewählt ist. Beispiel: Aus dem Termin „Weihnachtsfeier der Tennisjugend“ wird ein Beitrag mit *Allgemein*, *Jugend* und *Veranstaltungen*. Ein Beitrag ohne Vorlage bekommt nur die Zeile **Alle Beiträge**.
+- **Vorschlag:** Zeilen, die du nicht änderst, füllt das Portal nach dem Namen der Kategorie in WordPress. Neue Kategorien legst du in WordPress an, sie stehen danach zur Wahl.
+
 ## Gut zu wissen
 
 - Freigeben darf nicht, wer den Beitrag geschrieben oder zuletzt geändert hat.
@@ -148,6 +155,9 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Überarbeiten** holt einen veröffentlichten Beitrag zurück. Nach erneuter Freigabe wird derselbe Beitrag aktualisiert (Instagram: neu angelegt).
 - Instagram schneidet das Portal aus der Mitte zu (4:5 hoch bis 1,91:1 quer, im Karussell alle wie das erste Bild). Wichtiges gehört deshalb in die Bildmitte.
 - **Jahr als Schlagwort:** Das Portal hängt jedem Homepage-Beitrag das Jahr der ersten Übertragung als Schlagwort an (z. B. „2026“). Die Jahresseiten der Homepage („Events 2026“ …) zeigen nur Beiträge mit diesem Schlagwort, die Seite „Events“ alle. Ein Beitrag vom Dezember bleibt auch bei einer Änderung im Januar im alten Jahr. Schlagwörter, die jemand in WordPress von Hand ergänzt hat, bleiben erhalten.
+- **Keine Mail an Abonnenten:** Das Portal schaltet beim Übertragen die Jetpack-Mail an die Abonnenten der Homepage für diesen Beitrag ab.
+- **Status aus WordPress bleibt:** Hat jemand den Beitrag in WordPress selbst veröffentlicht oder auf privat gestellt, ändert eine erneute Übertragung daran nichts.
+- Farben und gelbe Markierungen aus dem Text entfallen auf der Homepage.
 - Links sind auf Instagram nicht anklickbar. Hat der Beitrag einen Link, steht unter dem Text „Mehr dazu: Link in der Bio.“
 
 ## Wenn etwas nicht klappt
@@ -155,6 +165,9 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Problem | Lösung |
 | --- | --- |
 | Meldung „Das Schlagwort „2027“ gibt es in WordPress noch nicht“ | Der WordPress-Benutzer „Portal“ (Rolle Autor) darf vorhandene Schlagwörter vergeben, aber keine neuen anlegen. In WordPress unter *Beiträge → Schlagwörter* das Jahr anlegen (Name und Titelform „2027“) und **Erneut übertragen**. Am besten gleich zum Jahreswechsel, zusammen mit der Seite „Events 2027“. |
+| „Kategorien nicht geladen“ | Die Homepage ist gerade nicht erreichbar oder der Zugang stimmt nicht (Administration → Schnittstellen → Homepage → **Prüfen**). Die gesicherte Auswahl bleibt erhalten. |
+| Meldung „Eine gewählte Kategorie gibt es in WordPress nicht mehr“ | **Überarbeiten** und die Kategorien neu wählen. |
+| Meldung „Die Mail an die Abonnenten … ließ sich nicht abschalten“ | Der Beitrag ist nur ein Entwurf. In WordPress öffnen, die Mail abwählen und dort veröffentlichen. |
 | **Zur Freigabe einreichen** ist grau. | Der Hinweis unter „4. Freigabe“ nennt, was fehlt – oft Bildrechte oder Kanal. |
 | Facebook ist nicht wählbar. | Die Facebook-Seite ist nicht angebunden (Administration → Schnittstellen → Facebook). |
 | Instagram ist nicht wählbar. | Instagram läuft über den Zugang der Facebook-Seite – erst Facebook einrichten. |

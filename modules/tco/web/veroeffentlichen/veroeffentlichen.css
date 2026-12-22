@@ -47,11 +47,9 @@
 .pub-stand__fehler { display: block; color: var(--sapNegativeTextColor, #aa0808); font-size: 0.8125rem; }
 @media (max-width: 600px) { .pub-stand__zeile { grid-template-columns: minmax(0, 1fr); } }
 
-/* Vorschau: so ähnlich wie der Beitrag auf der Homepage (Vereinsorange im Kopf) */
+/* Vorschau je Kanal (Homepage: Vereinsorange im Kopf) */
 .pub-vorschau { border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.5rem; overflow: hidden; background: var(--sapGroup_ContentBackground, #fff); }
 .pub-vorschau__kopf { padding: 0.5rem 0.75rem; font-weight: bold; color: #b9561a; border-bottom: 3px solid #e8781f; }
-.pub-vorschau__bild { display: block; width: 100%; max-height: 16rem; object-fit: cover; }
-.pub-vorschau__bild--weiter { margin-top: 0.5rem; border-radius: 0.25rem; max-height: none; }
 .pub-vorschau__text { padding: 0.75rem; overflow-wrap: anywhere; }
 .pub-vorschau__text h3 { margin: 0 0 0.5rem; font-size: 1.125rem; }
 .pub-vorschau__text p { margin: 0 0 0.75rem; line-height: 1.5; }
@@ -76,3 +74,27 @@
 .pub-vorschau__ig { display: block; width: 100%; object-fit: cover; }
 .pub-vorschau__ig-weitere { display: flex; gap: 2px; margin-top: 2px; overflow-x: auto; }
 .pub-vorschau__ig-weitere img { height: 4rem; flex: none; object-fit: cover; }
+
+/* Homepage-Vorschau: Aufbau, Farben und Verhältnisse der Beiträge auf www.tc-oberthal.de – bewusst feste Farben, auch im Dunkelmodus */
+.pub-hp__band { background: #b5521b; color: #fff; padding: 1.5rem 1rem; }
+.pub-hp__band span { font-size: 0.8125rem; }
+.pub-hp__band h3 { margin: 0.125rem 0 0; font-size: 1.75rem; line-height: 1.1; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+.pub-hp__inhalt { padding: 1.25rem 1rem 0.25rem; background: #fff; color: #222; font-size: 0.9375rem; line-height: 1.6; overflow-wrap: anywhere; }
+.pub-hp__inhalt > img { display: block; max-width: 100%; height: auto; margin: 0 0 1.25rem; }
+.pub-hp__inhalt p { margin: 0 0 1.25rem; }
+.pub-hp__inhalt ul, .pub-hp__inhalt ol { margin: 0 0 1.25rem; padding-inline-start: 1.5rem; }
+.pub-hp__inhalt li > ul, .pub-hp__inhalt li > ol { margin-bottom: 0; }
+/* Galerie wie in WordPress („is-cropped“): eine nicht volle letzte Reihe füllt die ganze Breite */
+.pub-hp__galerie { display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: 0.375rem; margin-bottom: 1.25rem; }
+.pub-hp__galerie img { grid-column: span 2; display: block; width: 100%; height: 100%; object-fit: cover; }
+.pub-hp__galerie[data-rest="1"] img:last-child { grid-column: 1 / -1; }
+.pub-hp__galerie[data-rest="2"] img:nth-last-child(-n+2) { grid-column: span 3; }
+.pub-hp__kachelkopf { padding: 0.5rem 1rem; font-size: 0.8125rem; color: var(--sapContent_LabelColor, #556b82); border-top: 1px solid var(--sapList_BorderColor, #e5e5e5); }
+.pub-hp__kachel { display: flex; flex-direction: column; background: #fff; color: #222; padding: 0.75rem 1rem 1rem; }
+.pub-hp__kachel img { width: min(100%, 15rem); aspect-ratio: 3 / 2; object-fit: cover; }
+.pub-hp__kachel span { font-size: 0.75rem; margin-top: 0.5rem; }
+.pub-hp__kachel b { font-size: 1.0625rem; line-height: 1.2; }
+
+/* Einstellungen: Zuordnung Portal → Kategorien der Homepage */
+.pub-zuordnung__zeile { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.25rem 0.75rem; align-items: center; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); }
+@media (max-width: 600px) { .pub-zuordnung__zeile { grid-template-columns: minmax(0, 1fr); } }

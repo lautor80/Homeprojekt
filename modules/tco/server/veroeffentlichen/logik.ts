@@ -12,14 +12,15 @@ import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { heute } from '../format.js';
 import type { Db } from '../verein.js';
-import { textHtml } from '../rundschreiben/html.js';
 import { berichtWerten, type SbDaten } from '../sport/spielbericht-logik.js';
 import { eigenerVereinAus } from '../sport/spielbericht.js';
 import {
-  alterAm, ausSpielergebnis, ausTermin, bildrechtePruefen, BILDER_MAX, einreichenFehler, fbText, igFehler, igText, KANAELE, KANAELE_FERTIG, KANAL_TEXT, PUB_SEITE, vierAugen, wpInhalt,
-  type BildInfo, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
+  alterAm, altText, ausSpielergebnis, ausTermin, bildrechtePruefen, BILDER_MAX, einreichenFehler, fbText, igFehler, igText, KANAELE, KANAELE_FERTIG, KANAL_TEXT, kategorienAutomatisch, PUB_SEITE, vierAugen, wpInhalt, zuordnungGueltig, zuordnungKeys,
+  type BildInfo, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status, type Zuordnung, type ZuordnungKey,
 } from './regeln.js';
-import { beitragSchlagwoerter, beitragSenden, beitragZuruecknehmen, jahrSchlagwort, medienHochladen, V_WORDPRESS, WpFehler } from './wordpress.js';
+import {
+  beitragSenden, beitragStand, beitragZuruecknehmen, jahrSchlagwort, kategorienLesen, medienAlt, medienHochladen, ohneAbonnentenMail, V_WORDPRESS, WpFehler, type WpMedium,
+} from './wordpress.js';
 import {
   fbBeitragAendern, fbBeitragAnlegen, fbBeitragLoeschen, fbBildHochladen, fbEingerichtet, FbFehler, fbPruefen, fbTokenStand, V_FACEBOOK,
 } from './facebook.js';
@@ -28,20 +29,20 @@ import { BildFehler, fuerInstagram } from './instagram-bild.js';
 
 export interface Wer { name: string; id: string | null }
 
-export interface Cfg { wp_status: 'draft' | 'publish'; wp_kategorie: number | null }
+export interface Cfg { wp_status: 'draft' | 'publish'; wp_zuordnung: Zuordnung }
 export async function cfgLesen(db: Db): Promise<Cfg> {
-  const [c] = await db`select wp_status, wp_kategorie from tco.pub_cfg where id = 1`;
-  return { wp_status: (c?.wp_status ?? 'draft') as Cfg['wp_status'], wp_kategorie: (c?.wp_kategorie as number | null) ?? null };
+  const [c] = await db`select wp_status, wp_zuordnung from tco.pub_cfg where id = 1`;
+  return { wp_status: (c?.wp_status ?? 'draft') as Cfg['wp_status'], wp_zuordnung: (c?.wp_zuordnung as Zuordnung | null) ?? {} };
 }
 export async function cfgSetzen(tx: Db, c: Cfg, wer: Wer): Promise<void> {
-  await tx`insert into tco.pub_cfg (id, wp_status, wp_kategorie, geaendert_am, geaendert_von) values (1, ${c.wp_status}, ${c.wp_kategorie}, now(), ${wer.name})
-           on conflict (id) do update set wp_status = excluded.wp_status, wp_kategorie = excluded.wp_kategorie, geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
+  await tx`insert into tco.pub_cfg (id, wp_status, wp_zuordnung, geaendert_am, geaendert_von) values (1, ${c.wp_status}, ${tx.json(c.wp_zuordnung as never)}, now(), ${wer.name})
+           on conflict (id) do update set wp_status = excluded.wp_status, wp_zuordnung = excluded.wp_zuordnung, geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
 }
 
 // ---------------------------------------------------------------- Lesen
 
 export interface KanalZeile {
-  kanal: Kanal; aktiv: boolean; text: string | null; kategorie: number | null; status: KanalStatus;
+  kanal: Kanal; aktiv: boolean; text: string | null; kategorien: number[] | null; status: KanalStatus;
   extern_id: string | null; extern_link: string | null; extern_status: string | null; fehler: string | null; veroeffentlicht_am: string | null;
 }
 export interface BildZeile extends BildInfo { mime: string; groesse: number }
@@ -52,7 +53,7 @@ export interface Kopf {
   veroeffentlicht_am: string | null; erstellt_am: string; erstellt_von: string | null; erstellt_user: string | null;
   geaendert_am: string; geaendert_von: string | null; geaendert_user: string | null;
 }
-export interface Beitrag extends Kopf { bilder: BildZeile[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[] }
+export interface Beitrag extends Kopf { bilder: BildZeile[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[]; zuordnung: ZuordnungKey[] }
 
 async function kopfLesen(db: Db, id: number, sperren = false): Promise<Kopf> {
   const [k] = await db`
@@ -73,23 +74,36 @@ async function personenZu(db: Db, adrnrn: string[], stichtag: string): Promise<M
 }
 
 async function bilderLesen(db: Db, id: number, stichtag: string): Promise<BildZeile[]> {
-  const bilder = await db`select id, pos, dateiname, mime, groesse, personen, extern_ok from tco.pub_bilder where beitrag_id = ${id} order by pos, id`;
+  const bilder = await db`select id, pos, dateiname, alt, mime, groesse, personen, extern_ok from tco.pub_bilder where beitrag_id = ${id} order by pos, id`;
   const pers = await db`select p.bild_id, p.adrnr from tco.pub_bild_personen p join tco.pub_bilder b on b.id = p.bild_id where b.beitrag_id = ${id} order by p.adrnr`;
   const info = await personenZu(db, [...new Set(pers.map((p) => p.adrnr as string))], stichtag);
   return bilder.map((b) => ({
-    id: b.id as number, pos: b.pos as number, dateiname: b.dateiname as string, mime: b.mime as string, groesse: b.groesse as number,
+    id: b.id as number, pos: b.pos as number, dateiname: b.dateiname as string, alt: b.alt as string | null, mime: b.mime as string, groesse: b.groesse as number,
     personen: b.personen as boolean | null, extern_ok: b.extern_ok as boolean,
     markiert: pers.filter((p) => p.bild_id === b.id).map((p) => info.get(p.adrnr as string) ?? { adrnr: p.adrnr as string, name: `${p.adrnr} (nicht im Mitgliederstamm)`, einwilligung: false, alter: null }),
   }));
 }
 
 async function kanaeleLesen(db: Db, id: number): Promise<KanalZeile[]> {
-  const rows = await db`select kanal, aktiv, text, kategorie, status, extern_id, extern_link, extern_status, fehler, veroeffentlicht_am::text as veroeffentlicht_am
+  const rows = await db`select kanal, aktiv, text, kategorien, status, extern_id, extern_link, extern_status, fehler, veroeffentlicht_am::text as veroeffentlicht_am
                           from tco.pub_kanaele where beitrag_id = ${id}`;
   const map = new Map(rows.map((r) => [r.kanal as Kanal, r as unknown as KanalZeile]));
   return KANAELE.map((k) => map.get(k) ?? {
-    kanal: k, aktiv: false, text: null, kategorie: null, status: 'OFFEN', extern_id: null, extern_link: null, extern_status: null, fehler: null, veroeffentlicht_am: null,
+    kanal: k, aktiv: false, text: null, kategorien: null, status: 'OFFEN', extern_id: null, extern_link: null, extern_status: null, fehler: null, veroeffentlicht_am: null,
   });
+}
+
+/** wonach der Beitrag auf der Homepage einsortiert wird: Mannschaft des Spielberichts bzw. Art des Termins */
+async function zuordnungLesen(db: Db, k: Kopf): Promise<ZuordnungKey[]> {
+  if (k.herkunft === 'SPIELBERICHT') {
+    const [s] = await db`select liga from tco.sb_spieltage where id = ${k.herkunft_id}`;
+    return zuordnungKeys({ herkunft: k.herkunft, liga: s?.liga as string | undefined });
+  }
+  if (k.herkunft === 'TERMIN') {
+    const [e] = await db`select kategorie, titel from tco.kal_events where id = ${k.herkunft_id}`;
+    return zuordnungKeys({ herkunft: k.herkunft, termin_art: e?.kategorie as string | undefined, termin_titel: e?.titel as string | undefined });
+  }
+  return zuordnungKeys({ herkunft: k.herkunft });
 }
 
 export async function beitragLesen(db: Db, id: number, stichtag = heute()): Promise<Beitrag> {
@@ -102,7 +116,7 @@ export async function beitragLesen(db: Db, id: number, stichtag = heute()): Prom
   const ohne: Kanal[] = meta.length && !(await facebookBereit()) ? meta : [];
   const ig = kanaele.find((x) => x.kanal === 'INSTAGRAM');
   const igF = ig?.aktiv ? igFehler(igText(k, ig.text), bilder) : [];
-  return { ...k, bilder, kanaele, bildrechte, fehlt: einreichenFehler({ titel: k.titel, text: k.text, kanaele }, bildrechte, ohne, igF) };
+  return { ...k, bilder, kanaele, bildrechte, fehlt: einreichenFehler({ titel: k.titel, text: k.text, kanaele }, bildrechte, ohne, igF), zuordnung: await zuordnungLesen(db, k) };
 }
 
 export interface ListenZeile {
@@ -125,7 +139,8 @@ export async function liste(db: Db): Promise<ListenZeile[]> {
 
 // ---------------------------------------------------------------- Pflege
 
-export interface KanalEingabe { kanal: Kanal; aktiv: boolean; text: string | null; kategorie: number | null }
+/** kategorien: null = automatisch nach der Zuordnung in den Einstellungen */
+export interface KanalEingabe { kanal: Kanal; aktiv: boolean; text: string | null; kategorien: number[] | null }
 export interface Eingabe { titel: string; text: string; link: string | null; geplant_am: string | null; kanaele: KanalEingabe[] }
 
 async function entwurf(tx: Db, id: number): Promise<Kopf> {
@@ -142,8 +157,8 @@ async function beruehrt(tx: Db, id: number, wer: Wer) {
 
 async function kanaeleSchreiben(tx: Db, id: number, kanaele: KanalEingabe[]) {
   for (const k of kanaele) {
-    await tx`insert into tco.pub_kanaele (beitrag_id, kanal, aktiv, text, kategorie) values (${id}, ${k.kanal}, ${k.aktiv}, ${k.text || null}, ${k.kategorie})
-             on conflict (beitrag_id, kanal) do update set aktiv = excluded.aktiv, text = excluded.text, kategorie = excluded.kategorie, geaendert_am = now()`;
+    await tx`insert into tco.pub_kanaele (beitrag_id, kanal, aktiv, text, kategorien) values (${id}, ${k.kanal}, ${k.aktiv}, ${k.text || null}, ${k.kategorien}::int[])
+             on conflict (beitrag_id, kanal) do update set aktiv = excluded.aktiv, text = excluded.text, kategorien = excluded.kategorien, geaendert_am = now()`;
   }
 }
 
@@ -155,7 +170,7 @@ export const facebookBereit = async (): Promise<boolean> => fbEingerichtet(await
  */
 export const kanaeleVorgabe = async (): Promise<KanalEingabe[]> => {
   const fb = await facebookBereit();
-  return KANAELE.map((k) => ({ kanal: k, aktiv: k === 'FACEBOOK' ? fb : k === 'INSTAGRAM' ? false : KANAELE_FERTIG.includes(k), text: null, kategorie: null }));
+  return KANAELE.map((k) => ({ kanal: k, aktiv: k === 'FACEBOOK' ? fb : k === 'INSTAGRAM' ? false : KANAELE_FERTIG.includes(k), text: null, kategorien: null }));
 };
 
 export async function anlegen(tx: Db, d: Eingabe & { herkunft?: string; herkunft_id?: number | null }, wer: Wer): Promise<number> {
@@ -195,7 +210,8 @@ export async function bildHinzufuegen(tx: Db, id: number, b: { dateiname: string
   return r.id as number;
 }
 
-export interface BildEingabe { personen: boolean | null; extern_ok: boolean; adrnrn: string[] }
+/** alt: undefined = unverändert */
+export interface BildEingabe { alt?: string | null; personen: boolean | null; extern_ok: boolean; adrnrn: string[] }
 async function bildDesBeitrags(tx: Db, id: number, bildId: number) {
   const [b] = await tx`select id from tco.pub_bilder where id = ${bildId} and beitrag_id = ${id}`;
   if (!b) throw new BusinessError('Dieses Bild gibt es nicht (mehr).', 404);
@@ -210,6 +226,7 @@ export async function bildAendern(tx: Db, id: number, bildId: number, d: BildEin
     if (fehlt.length) throw new BusinessError(`Im Mitgliederstamm nicht gefunden: ${fehlt.join(', ')}.`);
   }
   await tx`update tco.pub_bilder set personen = ${d.personen}, extern_ok = ${!!d.personen && d.extern_ok} where id = ${bildId}`;
+  if (d.alt !== undefined) await tx`update tco.pub_bilder set alt = ${d.alt} where id = ${bildId}`;
   await tx`delete from tco.pub_bild_personen where bild_id = ${bildId} and not (adrnr = any(${adrnrn}))`;
   for (const a of adrnrn) await tx`insert into tco.pub_bild_personen (bild_id, adrnr) values (${bildId}, ${a}) on conflict do nothing`;
   await beruehrt(tx, id, wer);
@@ -290,16 +307,16 @@ export async function ueberarbeiten(tx: Db, id: number, wer: Wer): Promise<void>
 
 const SYSTEM: ChangeContext = { userId: null, username: 'system', action: 'PUB_VEROEFFENTLICHEN' };
 
-/** Klartext des Editor-Formats ohne Bildzeilen */
-const ohneBilder = (text: string) => text.split('\n').filter((z) => !/^\{Bild:\d+(\|\w+)?\}$/.test(z.trim())).join('\n');
-/** WordPress-HTML: Absätze, Listen, Verknüpfungen – ohne die Inline-Stile der Mail */
-export const wpText = (text: string) => textHtml(ohneBilder(text)).replace(/ style="[^"]*"/g, '').replace(/ target="_blank"/g, '');
-
 export interface Ergebnis { kanal: Kanal; ok: boolean; text: string; link: string | null; hinweis?: string }
 
 /** Kalenderjahr in deutscher Zeit (beim ersten Übertragen: heute) */
 export const wpJahr = (jetzt = new Date()) => Number(new Intl.DateTimeFormat('de-DE', { year: 'numeric', timeZone: 'Europe/Berlin' }).format(jetzt));
 
+/**
+ * Homepage: Beitrag im Aufbau der dortigen Beiträge (wpInhalt), Kategorien aus der eigenen Auswahl oder der Zuordnung.
+ * Ein neuer Beitrag entsteht immer als Entwurf und wird erst danach veröffentlicht – dazwischen schaltet das Portal die Mail
+ * an die Abonnenten ab und merkt sich die Nummer, damit ein Fehler unterwegs keinen zweiten Beitrag erzeugt.
+ */
 async function wordpressSenden(db: Db, id: number): Promise<Ergebnis> {
   const v = await verbindungLesen(V_WORDPRESS);
   const cfg = await cfgLesen(db);
@@ -307,35 +324,51 @@ async function wordpressSenden(db: Db, id: number): Promise<Ergebnis> {
   const [kz] = await db`select extern_id, medien, extract(year from veroeffentlicht_am at time zone 'Europe/Berlin')::int as jahr
                           from tco.pub_kanaele where beitrag_id = ${id} and kanal = 'WORDPRESS'`;
   const k = b.kanaele.find((x) => x.kanal === 'WORDPRESS')!;
-  const medien: Record<string, { id: number; url: string }> = { ...((kz?.medien as Record<string, { id: number; url: string }>) ?? {}) };
+  const medien: Record<string, WpMedium> = { ...((kz?.medien as Record<string, WpMedium>) ?? {}) };
+  const hinweise: string[] = [];
   try {
-    for (const bild of b.bilder) {
-      if (medien[bild.id]) continue;
-      const inhalt = await bildInhalt(db, id, bild.id);
-      if (!inhalt) continue;
-      medien[bild.id] = await medienHochladen(v, inhalt.dateiname, inhalt.mime, inhalt.inhalt, b.titel);
+    const kategorien = await kategorienLesen(v);
+    const gewaehlt = k.kategorien?.filter((x) => kategorien.some((y) => y.id === x));
+    if (gewaehlt && gewaehlt.length < k.kategorien!.length) hinweise.push('Eine gewählte Kategorie gibt es in WordPress nicht mehr – bitte am Beitrag neu wählen.');
+    const categories = gewaehlt ?? kategorienAutomatisch(b.zuordnung, zuordnungGueltig(cfg.wp_zuordnung, kategorien));
+
+    const bilder = [];
+    for (const [i, bild] of b.bilder.entries()) {
+      const alt = altText(bild.alt, b.titel, i + 1, b.bilder.length);
+      if (!medien[bild.id]) {
+        const inhalt = await bildInhalt(db, id, bild.id);
+        if (!inhalt) continue;
+        medien[bild.id] = await medienHochladen(v, inhalt.dateiname, inhalt.mime, inhalt.inhalt, alt);
+      } else if (medien[bild.id].alt !== alt) {
+        // in der Mediathek nur nachgezogen – im Beitrag steht der Text ohnehin
+        await medienAlt(v, medien[bild.id].id, alt).then(() => { medien[bild.id].alt = alt; }).catch(() => undefined);
+      }
+      bilder.push({ ...medien[bild.id], alt });
     }
-    const [erstes, ...weitere] = b.bilder;
-    const kategorie = k.kategorie ?? cfg.wp_kategorie;
-    // ein schon veröffentlichter Beitrag bleibt veröffentlicht, auch wenn neue Beiträge als Entwurf angelegt werden
-    const status = k.extern_status === 'publish' ? 'publish' : cfg.wp_status;
+
     const externId = k.status === 'ZURUECKGENOMMEN' ? null : (kz?.extern_id as string | null) ?? null;
+    // was in WordPress steht, gilt: ein dort von Hand veröffentlichter oder auf privat gestellter Beitrag bleibt es
+    const ist = externId ? await beitragStand(v, externId).catch(() => ({ status: k.extern_status, tags: [] as number[] })) : { status: null, tags: [] as number[] };
+    const entwurfDort = !ist.status || ['draft', 'auto-draft', 'trash'].includes(ist.status);
     // Jahr als Schlagwort für die Jahresseiten der Homepage – Jahr der ersten Übertragung, damit ein Beitrag beim Ändern im Januar nicht ins neue Jahr rutscht
-    const jahr = (kz?.jahr as number | null) ?? wpJahr();
-    const sw = await jahrSchlagwort(v, jahr);
-    const vorhanden = externId ? await beitragSchlagwoerter(v, externId).catch(() => [] as number[]) : [];
-    const tags = sw.id && !vorhanden.includes(sw.id) ? [...vorhanden, sw.id] : vorhanden;
-    const r = await beitragSenden(v, externId, {
-      title: b.titel,
-      content: wpInhalt(wpText(b.text), b.link, weitere.map((x) => ({ url: medien[x.id]?.url ?? '', alt: b.titel })).filter((x) => x.url)),
-      status, featured_media: erstes ? medien[erstes.id]?.id ?? 0 : 0, categories: kategorie ? [kategorie] : [], tags,
+    const sw = await jahrSchlagwort(v, (kz?.jahr as number | null) ?? wpJahr());
+    if (sw.hinweis) hinweise.push(sw.hinweis);
+    let r = await beitragSenden(v, externId, {
+      title: b.titel, content: wpInhalt(b.text, b.link, bilder), ...(entwurfDort ? { status: 'draft' } : {}),
+      featured_media: bilder[0]?.id ?? 0, categories, tags: sw.id && !ist.tags.includes(sw.id) ? [...ist.tags, sw.id] : ist.tags,
     });
+    if (entwurfDort) {
+      if (!externId) await withChange(SYSTEM, (tx) => tx`update tco.pub_kanaele set extern_id = ${String(r.id)}, status = 'OFFEN' where beitrag_id = ${id} and kanal = 'WORDPRESS'`);
+      const stumm = await ohneAbonnentenMail(v, r.id).then(() => true, () => false);
+      if (cfg.wp_status === 'publish' && stumm) r = await beitragSenden(v, String(r.id), { status: 'publish' });
+      else if (!stumm) hinweise.push('Die Mail an die Abonnenten der Homepage (Jetpack) ließ sich nicht abschalten. Der Beitrag ist deshalb nur ein Entwurf – bitte in WordPress veröffentlichen und dort die Mail abwählen.');
+    }
     await withChange(SYSTEM, (tx) => tx`
       update tco.pub_kanaele set status = 'OK', extern_id = ${String(r.id)}, extern_link = ${r.link || null}, extern_status = ${r.status},
              medien = ${tx.json(medien as never)}, fehler = null, veroeffentlicht_am = coalesce(veroeffentlicht_am, now()), geaendert_am = now()
        where beitrag_id = ${id} and kanal = 'WORDPRESS'`);
-    const text = r.status === 'publish' ? 'auf der Homepage veröffentlicht' : 'als Entwurf in WordPress angelegt';
-    return { kanal: 'WORDPRESS', ok: true, text, link: r.link || null, ...(sw.hinweis ? { hinweis: sw.hinweis } : {}) };
+    const text = r.status === 'publish' ? 'auf der Homepage veröffentlicht' : r.status === 'draft' ? 'als Entwurf in WordPress angelegt' : 'in WordPress aktualisiert';
+    return { kanal: 'WORDPRESS', ok: true, text, link: r.link || null, ...(hinweise.length ? { hinweis: hinweise.join(' ') } : {}) };
   } catch (e) {
     const text = e instanceof WpFehler ? e.message : `Unerwarteter Fehler: ${(e as Error).message}`;
     await withChange(SYSTEM, (tx) => tx`

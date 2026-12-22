@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ImmichAuswahl } from '../immich/ImmichAuswahl';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Button, CheckBox, DateTimePicker, Dialog, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option,
-  RadioButton, SegmentedButton, SegmentedButtonItem, Select, Text, TextArea,
+  Button, CheckBox, DateTimePicker, Dialog, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus,
+  RadioButton, SegmentedButton, SegmentedButtonItem, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { fehlerMelden } from '@core/fehler';
@@ -20,7 +20,8 @@ import { TCO } from '../util';
 import { FormatEditor, FormatText } from '../vorstand/FormatText';
 import { fotoVerkleinern } from '../instandhaltung/foto';
 import {
-  BILDER_MAX, IG_HASHTAGS_MAX, IG_TEXT_MAX, igHashtags, igZuschnitt, KANAL_STATUS_TEXT, KANAL_TEXT, KANAL_TEXT_MAX, STATUS_TEXT, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
+  altText, BILDER_MAX, galerieSpalten, IG_HASHTAGS_MAX, IG_TEXT_MAX, igHashtags, igZuschnitt, KANAL_STATUS_TEXT, KANAL_TEXT, KANAL_TEXT_MAX, kategorienAutomatisch, STATUS_TEXT, ZUORDNUNG, ZUORDNUNG_KEYS,
+  type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status, type WpKategorie, type Zuordnung, type ZuordnungKey,
 } from '../../server/veroeffentlichen/regeln';
 import './veroeffentlichen.css';
 
@@ -33,24 +34,25 @@ const V = `${TCO}/veroeffentlichen`;
 
 type State = 'None' | 'Information' | 'Positive' | 'Critical' | 'Negative';
 interface KanalZeile {
-  kanal: Kanal; aktiv: boolean; text: string | null; kategorie: number | null; status: KanalStatus;
+  kanal: Kanal; aktiv: boolean; text: string | null; kategorien: number[] | null; status: KanalStatus;
   extern_id: string | null; extern_link: string | null; extern_status: string | null; fehler: string | null; veroeffentlicht_am: string | null;
 }
-interface Bild { id: number; pos: number; dateiname: string; groesse: number; personen: boolean | null; extern_ok: boolean; markiert: PersonInfo[] }
+interface Bild { id: number; pos: number; dateiname: string; alt: string | null; groesse: number; personen: boolean | null; extern_ok: boolean; markiert: PersonInfo[] }
 interface Darf { edit: boolean; freigeben: boolean; freigabe_grund?: string | null; schnittstellen?: boolean }
 interface Beitrag {
   id: number; titel: string; text: string; link: string | null; herkunft: string; status: Status; geplant_am: string | null;
   rueckgabe_text: string | null; rueckgabe_am: string | null; rueckgabe_von: string | null; eingereicht_am: string | null; eingereicht_von: string | null;
   freigegeben_am: string | null; freigegeben_von: string | null; veroeffentlicht_am: string | null; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
-  bilder: Bild[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[]; html: string; facebook_text: string; instagram_text: string; darf: Darf; meldung?: string;
+  bilder: Bild[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[]; zuordnung: ZuordnungKey[]; html: string; jahr: number; facebook_text: string; instagram_text: string; darf: Darf; meldung?: string;
 }
 interface ListenZeile {
   id: number; titel: string; status: Status; geplant_am: string | null; veroeffentlicht_am: string | null; geaendert_am: string; erstellt_von: string | null; bilder: number;
   rueckgabe_text: string | null; kanaele: { kanal: Kanal; status: KanalStatus; link: string | null; fehler: string | null }[];
 }
-interface Cfg { wp_status: 'draft' | 'publish'; wp_kategorie: number | null }
+interface Cfg { wp_status: 'draft' | 'publish'; wp_zuordnung: Zuordnung }
 interface Uebersicht { liste: ListenZeile[]; cfg: Cfg; kanaele_fertig: Kanal[]; wordpress: boolean; facebook: boolean; immich: boolean; darf: Darf }
-interface Kategorie { id: number; name: string; anzahl: number }
+/** Kategorien der Homepage mit der gültigen Zuordnung (leer, wenn WordPress nicht erreichbar ist – dann steht der Grund im Hinweis) */
+interface Kategorien { kategorien: WpKategorie[]; zuordnung: Partial<Record<ZuordnungKey, number[]>>; hinweis: string | null }
 interface Person { adrnr: string; name: string; minderjaehrig: boolean; einwilligung: boolean }
 type Filter = 'alle' | 'entwurf' | 'freigabe' | 'geplant' | 'fertig' | 'fehler';
 
@@ -68,6 +70,16 @@ const iso = (wert: string) => (wert ? new Date(wert).toISOString() : null);
 const hatFehler = (z: ListenZeile) => z.kanaele.some((k) => k.status === 'FEHLER');
 const passt = (z: ListenZeile, f: Filter) => f === 'alle' || (f === 'entwurf' && z.status === 'ENTWURF') || (f === 'freigabe' && z.status === 'ZUR_FREIGABE')
   || (f === 'geplant' && z.status === 'GEPLANT') || (f === 'fertig' && z.status === 'VEROEFFENTLICHT') || (f === 'fehler' && hatFehler(z));
+
+/** Mehrfachauswahl der Kategorien aus WordPress */
+function KategorienWahl({ kategorien, wahl, name, disabled, onChange }: { kategorien: WpKategorie[]; wahl: number[]; name: string; disabled?: boolean; onChange: (ids: number[]) => void }) {
+  return (
+    <MultiComboBox style={{ width: '100%' }} accessibleName={name} disabled={disabled || !kategorien.length} placeholder="keine" noTypeahead
+                   onSelectionChange={(e) => onChange(e.detail.items.map((x) => Number((x as HTMLElement).dataset.k)).filter(Boolean))}>
+      {kategorien.map((k) => <MultiComboBoxItem key={k.id} data-k={k.id} text={k.name} selected={wahl.includes(k.id)} />)}
+    </MultiComboBox>
+  );
+}
 
 function KanalMarke({ kanal, aus }: { kanal: Kanal; aus?: boolean }) {
   return <span className={`pub-kanal pub-kanal--${kanal.toLowerCase()}${aus ? ' pub-kanal--aus' : ''}`} title={KANAL_TEXT[kanal]} aria-label={KANAL_TEXT[kanal]}>{KANAL_KURZ[kanal]}</span>;
@@ -163,15 +175,16 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
   const [immichDlg, setImmichDlg] = useState(false);
   const [frage, setFrage] = useState<'loeschen' | 'zurueck' | 'freigeben' | 'zuruecknehmen' | null>(null);
   const [zurKanal, setZurKanal] = useState<Kanal>('WORDPRESS');
-  const [kategorien, setKategorien] = useState<Kategorie[]>([]);
+  const [kat, setKat] = useState<Kategorien>({ kategorien: [], zuordnung: {}, hinweis: null });
   const [personen, setPersonen] = useState<Person[] | null>(null);
   const datei = useRef<HTMLInputElement>(null);
   const kamera = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api.get<Beitrag>(`${V}/${id}`).then(setB).catch((e) => setError((e as Error).message));
-    api.get<{ kategorien: Kategorie[] }>(`${V}/kategorien`).then((r) => setKategorien(r.kategorien)).catch(fehlerMelden('Kategorien der Homepage'));
   }, [id]);
+  // cfg ändert sich nach dem Sichern der Einstellungen – dann gilt eine neue Zuordnung
+  useEffect(() => { api.get<Kategorien>(`${V}/kategorien`).then(setKat).catch(fehlerMelden('Kategorien der Homepage')); }, [cfg]);
   const edit = !!b && b.darf.edit && b.status === 'ENTWURF';
   useEffect(() => {
     if (edit && personen === null) api.get<{ personen: Person[] }>(`${V}/personen`).then((r) => setPersonen(r.personen)).catch(() => setPersonen([]));
@@ -181,7 +194,7 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
   const setzeKanal = (kanal: Kanal, x: Partial<KanalZeile>) => setze({ kanaele: b!.kanaele.map((k) => (k.kanal === kanal ? { ...k, ...x } : k)) });
   const eingabe = (x: Beitrag) => ({
     titel: x.titel, text: x.text, link: x.link || null, geplant_am: x.geplant_am,
-    kanaele: x.kanaele.map((k) => ({ kanal: k.kanal, aktiv: k.aktiv, text: k.text, kategorie: k.kategorie })),
+    kanaele: x.kanaele.map((k) => ({ kanal: k.kanal, aktiv: k.aktiv, text: k.text, kategorien: k.kategorien })),
   });
 
   /** Aufruf mit Sperre und Fehleranzeige; die Antwort ist der neue Stand des Beitrags */
@@ -222,7 +235,7 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
     setImmichDlg(false);
     await tun(() => api.post<Beitrag>(`${V}/${id}/bilder/immich`, { link }));
   }
-  const bildSetzen = (bild: Bild, x: Partial<{ personen: boolean | null; extern_ok: boolean; adrnrn: string[] }>) => nachSichern(() => api.put<Beitrag>(`${V}/${id}/bilder/${bild.id}`, {
+  const bildSetzen = (bild: Bild, x: Partial<{ alt: string | null; personen: boolean | null; extern_ok: boolean; adrnrn: string[] }>) => nachSichern(() => api.put<Beitrag>(`${V}/${id}/bilder/${bild.id}`, {
     personen: bild.personen, extern_ok: bild.extern_ok, adrnrn: bild.markiert.map((m) => m.adrnr), ...x,
   }));
 
@@ -241,6 +254,8 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
   const aufHomepage = b.kanaele.some((k) => k.status === 'OK' && k.extern_id);
   const pruefung = (bildId: number) => b.bildrechte.bilder.find((p) => p.bild_id === bildId);
   const geplant = !!b.geplant_am;
+  const automatisch = kategorienAutomatisch(b.zuordnung, kat.zuordnung as Record<ZuordnungKey, number[]>);
+  const gewaehlt = wp.kategorien ?? automatisch;
 
   return (
     <>
@@ -301,7 +316,7 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
                    ) : undefined}>
             <input ref={datei} type="file" multiple accept="image/*" style={{ display: 'none' }} onChange={(e) => bilderHochladen(e.target.files)} />
             <input ref={kamera} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => bilderHochladen(e.target.files)} />
-            {b.bilder.length === 0 && <Empty>Noch kein Bild. Das erste Bild wird das Beitragsbild auf der Homepage, weitere stehen unter dem Text.</Empty>}
+            {b.bilder.length === 0 && <Empty>Noch kein Bild. Auf der Homepage steht das erste Bild oben im Beitrag und auf der Kachel unter „Events“, weitere stehen als Galerie unter dem Text.</Empty>}
             {b.bilder.map((bild, i) => {
               const p = pruefung(bild.id);
               return (
@@ -321,6 +336,10 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
                         </>
                       )}
                     </FlexBox>
+                    <Label for={`alt-${bild.id}`}>Bildbeschreibung</Label>
+                    <Input id={`alt-${bild.id}`} key={`${bild.id}-${bild.alt ?? ''}`} style={{ width: '100%' }} value={bild.alt ?? ''} readonly={!edit} maxlength={300}
+                           placeholder={altText(null, b.titel || 'Titel des Beitrags', i + 1, b.bilder.length)}
+                           onChange={(e) => { if ((e.target.value.trim() || null) !== bild.alt) bildSetzen(bild, { alt: e.target.value.trim() || null }); }} />
                     <Label>Sind auf dem Bild Personen erkennbar?</Label>
                     <FlexBox wrap="Wrap" style={{ gap: '0 0.5rem' }}>
                       <RadioButton name={`pers-${bild.id}`} text="Ja" checked={bild.personen === true} disabled={!edit || busy} onChange={() => bildSetzen(bild, { personen: true })} />
@@ -374,12 +393,15 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
               </FlexBox>
               {wp.aktiv && (
                 <FormGrid>
-                  <FieldBox label="Kategorie auf der Homepage">
-                    <Select style={{ width: '100%' }} disabled={!edit || !kategorien.length}
-                            onChange={(e) => setzeKanal('WORDPRESS', { kategorie: Number((e.detail.selectedOption as HTMLElement).dataset.k) || null })}>
-                      <Option data-k="" selected={!wp.kategorie}>{cfg.wp_kategorie ? `Vorgabe (${kategorien.find((k) => k.id === cfg.wp_kategorie)?.name ?? cfg.wp_kategorie})` : 'keine'}</Option>
-                      {kategorien.map((k) => <Option key={k.id} data-k={k.id} selected={wp.kategorie === k.id}>{k.name}</Option>)}
-                    </Select>
+                  <FieldBox label="Kategorien auf der Homepage">
+                    <KategorienWahl kategorien={kat.kategorien} wahl={gewaehlt} name="Kategorien auf der Homepage" disabled={!edit} onChange={(ids) => setzeKanal('WORDPRESS', { kategorien: ids })} />
+                    {kat.hinweis && wordpress ? <Text className="portal-muted portal-small">Kategorien nicht geladen: {kat.hinweis}</Text>
+                      : wp.kategorien === null ? <Text className="portal-muted portal-small">automatisch nach der Zuordnung: {b.zuordnung.map((z) => ZUORDNUNG[z].text).join(', ')}</Text>
+                        : edit ? <Link onClick={() => setzeKanal('WORDPRESS', { kategorien: null })}>selbst gewählt – wieder automatisch zuordnen</Link>
+                          : <Text className="portal-muted portal-small">selbst gewählt</Text>}
+                  </FieldBox>
+                  <FieldBox label="Erscheint unter">
+                    <Text>Events und Events {b.jahr} (Schlagwort „{b.jahr}“)</Text>
                   </FieldBox>
                   <FieldBox label="In WordPress">
                     <Text>{wp.extern_status === 'publish' ? 'bleibt veröffentlicht' : cfg.wp_status === 'publish' ? 'wird sofort veröffentlicht' : 'wird als Entwurf angelegt (dort ansehen und veröffentlichen)'}</Text>
@@ -534,7 +556,7 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
 
         <div className="pub-spalten__rechts">
           <Section title="Vorschau">
-            {(wp.aktiv || (!fb.aktiv && !ig.aktiv)) && <Vorschau b={b} id={id} kategorie={kategorien.find((k) => k.id === (wp.kategorie ?? cfg.wp_kategorie))?.name ?? null} />}
+            {(wp.aktiv || (!fb.aktiv && !ig.aktiv)) && <Vorschau b={b} id={id} kategorien={kat.kategorien.filter((k) => gewaehlt.includes(k.id)).map((k) => k.name)} />}
             {mitFb && fb.aktiv && <VorschauFacebook b={b} id={id} />}
             {mitIg && ig.aktiv && <VorschauInstagram b={b} id={id} />}
           </Section>
@@ -569,20 +591,38 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
 }
 
 // ---------------------------------------------------------------- Vorschau
-function Vorschau({ b, id, kategorie }: { b: Beitrag; id: number; kategorie: string | null }) {
+/**
+ * Homepage-Vorschau im Aufbau der Homepage: Kopfband mit Datum und Titel, erstes Bild, Text, Link, Galerie – darunter die
+ * Kachel, mit der der Beitrag unter „Events“ steht. Farben und Maße wie auf www.tc-oberthal.de (veroeffentlichen.css).
+ */
+function Vorschau({ b, id, kategorien }: { b: Beitrag; id: number; kategorien: string[] }) {
   const [erstes, ...weitere] = b.bilder;
   // der Server liefert das HTML des gesicherten Standes – ungesicherte Änderungen zeigt die Vorschau nach „Sichern“
   const html = useMemo(() => ({ __html: b.html }), [b.html]);
+  const wann = b.veroeffentlicht_am ?? b.geplant_am;
+  const datum = (wann ? new Date(wann) : new Date()).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const titel = b.titel || '(ohne Titel)';
+  const bild = (x: Bild, i: number) => <img key={x.id} src={`${V}/${id}/bilder/${x.id}`} alt={altText(x.alt, b.titel, i + 1, b.bilder.length)} loading="lazy" />;
   return (
-    <div className="pub-vorschau">
-      <div className="pub-vorschau__kopf">Homepage{kategorie ? ` · ${kategorie}` : ''}</div>
-      {erstes && <img className="pub-vorschau__bild" src={`${V}/${id}/bilder/${erstes.id}`} alt="" />}
-      <div className="pub-vorschau__text">
-        <h3>{b.titel || '(ohne Titel)'}</h3>
+    <div className="pub-vorschau pub-hp">
+      <div className="pub-vorschau__kopf">Homepage{kategorien.length ? ` · ${kategorien.join(', ')}` : ''}</div>
+      <div className="pub-hp__band">
+        <span>{datum}</span>
+        <h3>{titel}</h3>
+      </div>
+      <div className="pub-hp__inhalt">
+        {erstes && bild(erstes, 0)}
         {/* HTML aus dem Server: Text immer maskiert, nur Absätze, Listen, Hervorhebungen und geprüfte Verknüpfungen */}
         <div dangerouslySetInnerHTML={html} />
         {b.link && <p><a href={b.link} target="_blank" rel="noreferrer">Mehr erfahren</a></p>}
-        {weitere.map((x) => <img key={x.id} className="pub-vorschau__bild pub-vorschau__bild--weiter" src={`${V}/${id}/bilder/${x.id}`} alt="" loading="lazy" />)}
+        {weitere.length === 1 && bild(weitere[0], 1)}
+        {weitere.length > 1 && <div className="pub-hp__galerie" style={{ '--spalten': galerieSpalten(weitere.length) * 2 } as CSSProperties} data-rest={weitere.length % galerieSpalten(weitere.length)}>{weitere.map((x, i) => bild(x, i + 1))}</div>}
+      </div>
+      <div className="pub-hp__kachelkopf">Kachel unter „Events“ und „Events {b.jahr}“</div>
+      <div className="pub-hp__kachel">
+        {erstes ? <img src={`${V}/${id}/bilder/${erstes.id}`} alt="" loading="lazy" /> : <Text className="portal-muted portal-small">Ohne Bild steht hier nur der Titel.</Text>}
+        <span>{datum}</span>
+        <b>{titel}</b>
       </div>
     </div>
   );
@@ -752,32 +792,48 @@ function BausteineDialog({ onClose }: { onClose: () => void }) {
 }
 
 function CfgDialog({ cfg, onClose, onFertig }: { cfg: Cfg; onClose: () => void; onFertig: () => void }) {
-  const [c, setC] = useState(cfg);
-  const [kategorien, setKategorien] = useState<Kategorie[]>([]);
-  const [hinweis, setHinweis] = useState<string | null>(null);
+  const [status, setStatus] = useState(cfg.wp_status);
+  const [kat, setKat] = useState<Kategorien | null>(null);
+  // nur geänderte Zeilen werden gesichert – die übrigen folgen weiter dem Vorschlag nach dem Namen
+  const [z, setZ] = useState<Zuordnung>(cfg.wp_zuordnung);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api.get<{ kategorien: Kategorie[]; hinweis: string | null }>(`${V}/kategorien`).then((r) => { setKategorien(r.kategorien); setHinweis(r.hinweis); }).catch((e) => setHinweis((e as Error).message));
+    api.get<Kategorien>(`${V}/kategorien`).then(setKat).catch((e) => setKat({ kategorien: [], zuordnung: {}, hinweis: (e as Error).message }));
   }, []);
   async function sichern() {
     setBusy(true); setError(null);
-    try { await api.put(`${V}/einstellungen`, c); toast('Einstellungen gesichert'); onFertig(); } catch (e) { setError((e as Error).message); setBusy(false); }
+    try {
+      await api.put(`${V}/einstellungen`, { wp_status: status, ...(kat?.kategorien.length ? { wp_zuordnung: z } : {}) });
+      toast('Einstellungen gesichert'); onFertig();
+    } catch (e) { setError((e as Error).message); setBusy(false); }
   }
   return (
     <Dialog open headerText="Einstellungen Veröffentlichen" className="portal-dialog--klein" onClose={onClose}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy} onClick={sichern}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
-      <FlexBox direction="Column" style={{ gap: '0.5rem', minWidth: 'min(460px, 84vw)' }}>
+      <FlexBox direction="Column" style={{ gap: '0.5rem', width: 'min(620px, 84vw)' }}>
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
-        {hinweis && <MessageStrip design="Critical" hideCloseButton>{hinweis}</MessageStrip>}
+        {kat?.hinweis && <MessageStrip design="Critical" hideCloseButton>{kat.hinweis}</MessageStrip>}
         <Label>Neue Beiträge auf der Homepage</Label>
-        <RadioButton name="pub-wp-status" text="als Entwurf in WordPress anlegen (dort ansehen und veröffentlichen)" checked={c.wp_status === 'draft'} onChange={() => setC({ ...c, wp_status: 'draft' })} />
-        <RadioButton name="pub-wp-status" text="gleich veröffentlichen (nach der Freigabe im Portal sofort öffentlich)" checked={c.wp_status === 'publish'} onChange={() => setC({ ...c, wp_status: 'publish' })} />
-        <Label style={{ marginTop: '0.5rem' }}>Kategorie, wenn am Beitrag keine gewählt ist</Label>
-        <Select disabled={!kategorien.length} onChange={(e) => setC({ ...c, wp_kategorie: Number((e.detail.selectedOption as HTMLElement).dataset.k) || null })}>
-          <Option data-k="" selected={!c.wp_kategorie}>keine</Option>
-          {kategorien.map((k) => <Option key={k.id} data-k={k.id} selected={c.wp_kategorie === k.id}>{k.name}</Option>)}
-        </Select>
+        <RadioButton name="pub-wp-status" text="als Entwurf in WordPress anlegen (dort ansehen und veröffentlichen)" checked={status === 'draft'} onChange={() => setStatus('draft')} />
+        <RadioButton name="pub-wp-status" text="gleich veröffentlichen (nach der Freigabe im Portal sofort öffentlich)" checked={status === 'publish'} onChange={() => setStatus('publish')} />
+        {!!kat?.kategorien.length && (
+          <>
+            <Label style={{ marginTop: '0.5rem' }}>Zuordnung zu den Kategorien der Homepage</Label>
+            <Text className="portal-muted portal-small">
+              Die Kategorien kommen aus WordPress. Ein Beitrag bekommt die Kategorien aller Zeilen, die auf ihn passen; am Beitrag lassen sie sich
+              ändern. Neue Kategorien legst du in WordPress an, sie stehen danach hier zur Wahl.
+            </Text>
+            <div className="pub-zuordnung">
+              {ZUORDNUNG_KEYS.map((k) => (
+                <div key={k} className="pub-zuordnung__zeile">
+                  <Text>{ZUORDNUNG[k].text}</Text>
+                  <KategorienWahl kategorien={kat.kategorien} wahl={z[k] ?? kat.zuordnung[k] ?? []} name={`Kategorien für ${ZUORDNUNG[k].text}`} onChange={(ids) => setZ((alt) => ({ ...alt, [k]: ids }))} />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
         <Text className="portal-muted portal-small">
           Das Vier-Augen-Prinzip ist fest eingebaut und lässt sich nicht abschalten. Die Zugangsdaten der Homepage stehen unter Administration → Schnittstellen → Homepage.
         </Text>
