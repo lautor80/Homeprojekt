@@ -69,7 +69,7 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
 
   r = await rpc(key, 'tools/list');
   const namen = r.body.result.tools.map((t: { name: string }) => t.name);
-  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen']);
+  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen', 'handbuch']);
   for (const t of r.body.result.tools) assert.equal(t.annotations.readOnlyHint, true);
 
   r = await rpc(key, 'tools/call', { name: 'uebersicht', arguments: {} });
@@ -90,7 +90,7 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   // Schlüssel im Pfad funktioniert ebenso
   r = await rpc(null, 'tools/list', undefined, `/api/m/transport/mcp/${key}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.result.tools.length, 3);
+  assert.equal(r.body.result.tools.length, 4);
 
   // Schlüssel eines anderen Moduls passt nicht
   r = await rpc(key, 'tools/list', undefined, '/api/m/tco/mcp');
