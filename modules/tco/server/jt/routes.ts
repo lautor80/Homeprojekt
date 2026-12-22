@@ -31,6 +31,17 @@ const nm = z.object({ adrnr, monat });
 /** CSV aus Daten-URL oder Klartext */
 const csvText = (s: string) => (/^data:[^,]*;base64,/.test(s) ? Buffer.from(s.replace(/^data:[^,]*;base64,/, ''), 'base64').toString('utf8') : s);
 
+/**
+ * Zeitnachweis neu erzeugen und in Paperless ablegen; mit gezahltAm zugleich als bezahlt kennzeichnen
+ * (auch vom Zahlungslauf genutzt, wenn eine Überweisung ausgeführt wurde).
+ */
+export async function jtNachweisAblegen(req: FastifyRequest, adr: string, m: string, gezahltAm?: string) {
+  const v = await vereinLesen();
+  const { kopf, zeilen, alt } = await nachweisDaten(DB, adr, m, gezahltAm);
+  const pdf = await nachweisPdf(v, kopf, zeilen);
+  return nachweisAblegen(DB, v, kopf, alt, pdf, benutzer(req), (fn) => change(req, fn, { action: gezahltAm ? 'JT_BEZAHLT' : 'JT_NACHWEIS' }));
+}
+
 export async function jtRoutes(app: FastifyInstance) {
   app.get('/jt/monat', { preHandler: requireAuth(P_JT.display) }, async (req) => {
     const q = z.object({ monat }).parse(req.query);
@@ -113,12 +124,7 @@ export async function jtRoutes(app: FastifyInstance) {
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${kopf.belegnr}.pdf"`).send(pdf);
   });
 
-  const ablegen = async (req: FastifyRequest, adr: string, m: string, gezahltAm?: string) => {
-    const v = await vereinLesen();
-    const { kopf, zeilen, alt } = await nachweisDaten(DB, adr, m, gezahltAm);
-    const pdf = await nachweisPdf(v, kopf, zeilen);
-    return nachweisAblegen(DB, v, kopf, alt, pdf, benutzer(req), (fn) => change(req, fn, { action: gezahltAm ? 'JT_BEZAHLT' : 'JT_NACHWEIS' }));
-  };
+  const ablegen = jtNachweisAblegen;
 
   app.post('/jt/nachweis/ablegen', { preHandler: requireAuth(P_JT.edit) }, async (req) => {
     const b = nm.parse(req.body);
@@ -208,8 +214,12 @@ export async function jtRoutes(app: FastifyInstance) {
   });
 
   app.put('/jt/trainer', { preHandler: requireAuth(P_JT.entgelte) }, async (req) => {
-    const b = z.object({ adrnr, aktiv: z.boolean(), steuernummer: z.string().trim().max(30).nullish() }).parse(req.body);
-    await change(req, (tx) => trainerSetzen(tx, b.adrnr, b.aktiv, b.steuernummer === undefined ? undefined : b.steuernummer || null));
+    const b = z.object({
+      adrnr, aktiv: z.boolean(), steuernummer: z.string().trim().max(30).nullish(),
+      verguetungsart: z.enum(['UL', 'EA', 'GUTSCHRIFT', 'RECHNUNG', '']).nullish(),
+    }).parse(req.body);
+    await change(req, (tx) => trainerSetzen(tx, b.adrnr, b.aktiv, b.steuernummer === undefined ? undefined : b.steuernummer || null,
+      b.verguetungsart === undefined ? undefined : b.verguetungsart || null));
     return { text: b.aktiv ? 'Trainer gespeichert.' : 'Trainer-Kennzeichen entfernt.' };
   });
 }
