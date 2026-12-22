@@ -165,6 +165,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
   const htmlDatei = useRef<HTMLInputElement>(null);
   const [htmlHinweis, setHtmlHinweis] = useState<string | null>(null);
   const [sendeZeit, setSendeZeit] = useState('');
+  const [aushang, setAushang] = useState(false);
   const editor = useRef<EditorSteuerung | null>(null);
   const edit = darf.edit;
 
@@ -297,14 +298,17 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
                     subtitle={`Entwurf · angelegt von ${k.erstellt_von ?? '–'}${k.kopie_von ? ` · Vorlage: Rundschreiben ${k.kopie_von}` : ''}`}
                     status={<><ObjectStatus state="None">Entwurf</ObjectStatus>{k.geplant_am && <ObjectStatus state="Information">terminiert für {zeit(k.geplant_am)}{k.geplant_von ? ` (${k.geplant_von})` : ''}{termine.length > 1 ? ` · ${termine.length} Termine` : ''}</ObjectStatus>}{geaendert && <ObjectStatus state="Critical">nicht gesichert</ObjectStatus>}</>}
                     actions={<ChangeHistoryButton objectType="RUNDSCHREIBEN" objectKey={String(id)} />} />
-      {edit && (
-        <FlexBox wrap="Wrap" style={{ gap: '0.5rem', margin: '0.5rem 0' }}>
+      <FlexBox wrap="Wrap" style={{ gap: '0.5rem', margin: '0.5rem 0' }}>
+        {edit && <>
           <Button design="Emphasized" icon="save" disabled={busy || !geaendert} onClick={() => sichern()}>Sichern</Button>
           <Button icon="email" disabled={busy} onClick={testmail} tooltip="Sendet das Rundschreiben mit den Anhängen nur an deine eigene E-Mail-Adresse">Testmail an mich</Button>
+        </>}
+        <Button icon="print" disabled={busy} onClick={() => aktion(async () => setAushang(true))} tooltip={AUSHANG_TIPP}>Aushang mit Anmeldeliste</Button>
+        {edit && <>
           <Button icon="copy" design="Transparent" disabled={busy} onClick={kopieren}>Kopieren</Button>
           <Button icon="delete" design="Transparent" disabled={busy} onClick={() => setFrage('loeschen')}>Entwurf löschen</Button>
-        </FlexBox>
-      )}
+        </>}
+      </FlexBox>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ margin: '0.5rem 0' }}>{error}</MessageStrip>}
       {k.hinweis && <MessageStrip design="Critical" hideCloseButton style={{ margin: '0.5rem 0' }}>{k.hinweis}</MessageStrip>}
 
@@ -502,6 +506,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); senden(); }} />
       <ConfirmDialog open={frage === 'loeschen'} danger title="Entwurf löschen?" confirmText="Löschen" text="Der Entwurf wird mit seinen Anhängen gelöscht."
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); loeschen(); }} />
+      {aushang && <AushangDialog id={id} betreff={k.betreff} karten={k.veranstaltung_karten ?? []} onClose={() => setAushang(false)} />}
     </>
   );
 }
@@ -517,6 +522,7 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState(false);
+  const [aushang, setAushang] = useState(false);
   const [erneut, setErneut] = useState(false);
 
   const laden = useCallback(async () => {
@@ -583,7 +589,8 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
         {darf.senden && k.status === 'VERSAND' && <Button icon="media-pause" disabled={busy} onClick={() => aktion('anhalten')}>Anhalten</Button>}
         {darf.senden && k.status === 'ANGEHALTEN' && <Button design="Emphasized" icon="media-play" disabled={busy} onClick={() => aktion('fortsetzen')}>Versand fortsetzen</Button>}
         {darf.senden && ruht && nichtErreicht > 0 && <Button icon="synchronize" disabled={busy} onClick={() => setErneut(true)}>Fehlgeschlagene erneut senden</Button>}
-        <Button icon="pdf-attachment" onClick={() => setPdf(true)}>Ausdruck</Button>
+        <Button icon="pdf-attachment" onClick={() => setPdf(true)} tooltip="Rundschreiben mit Versandzahlen und Versandprotokoll – als Beleg">Ausdruck</Button>
+        <Button icon="print" onClick={() => setAushang(true)} tooltip={AUSHANG_TIPP}>Aushang mit Anmeldeliste</Button>
         {nichtErreicht > 0 && (
           <Button icon="download" tooltip="Nicht per E-Mail Erreichte mit Anschrift – für Brief oder Aushang"
                   onClick={() => download(`${RS}/${id}/nicht-erreicht.csv`, `Rundschreiben_${id}_nicht_erreicht.csv`).catch((e) => setError((e as Error).message))}>Nicht erreicht (CSV)</Button>
@@ -640,6 +647,21 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
                        + 'Gesendet wird nur an sie – mit der Adresse, die jetzt im Mitgliederstamm steht (berichtigte oder nachgetragene Adressen gelten). Wer das Rundschreiben schon bekommen hat, bekommt es nicht noch einmal.'}
                      onCancel={() => setErneut(false)} onConfirm={() => { setErneut(false); aktion('erneut', {}); }} />
       {pdf && <PdfDialog url={`${RS}/${id}/pdf`} title={`Rundschreiben ${id}`} filename={`Rundschreiben_${id}.pdf`} onClose={() => setPdf(false)} />}
+      {aushang && <AushangDialog id={id} betreff={k.betreff} karten={k.veranstaltung_karten ?? []} onClose={() => setAushang(false)} />}
     </>
+  );
+}
+
+// ---------------------------------------------------------------- Aushang mit Anmeldeliste
+const AUSHANG_TIPP = 'Inhalt der E-Mail im Vereinslayout mit einer Seite Anmeldeliste je verlinkter Veranstaltung – zum Ausdrucken, Aushängen oder Herunterladen';
+
+/** PDF-Vorschau des Aushangs; mit Veranstaltung mit Anmeldung lassen sich die Online-Zusagen vordrucken */
+function AushangDialog({ id, betreff, karten, onClose }: { id: number; betreff: string; karten: Karte[]; onClose: () => void }) {
+  const [angemeldete, setAngemeldete] = useState(false);
+  const mitAnmeldung = karten.some((k) => !k.abgesagt && k.anmeldung);
+  const name = `Aushang_${(betreff || `Rundschreiben_${id}`).replace(/[^\wäöüÄÖÜß-]+/g, '_').slice(0, 60)}.pdf`;
+  return (
+    <PdfDialog url={`${RS}/${id}/aushang${angemeldete ? '?angemeldete=1' : ''}`} title="Aushang mit Anmeldeliste" filename={name} onClose={onClose}
+               actions={mitAnmeldung ? <CheckBox text="Online Angemeldete vordrucken" checked={angemeldete} onChange={(e) => setAngemeldete(e.target.checked)} /> : undefined} />
   );
 }

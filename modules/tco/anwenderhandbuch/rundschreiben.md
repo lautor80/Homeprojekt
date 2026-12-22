@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 80
 apps: /tco/rundschreiben
 fuer: Vorstand
-stand: 2026-12-18
+stand: 2026-12-22
 ---
 Mit Rundschreiben schickst du E-Mails an alle Mitglieder, an einzelne Gruppen oder an Benutzerrollen wie die Hallennutzer – direkt aus dem Portal, sofort oder zu einem Termin, und mit Protokoll, wer sie bekommen hat.
 
@@ -53,6 +53,17 @@ In der E-Mail stehen die Veranstaltungen unter dem Text, je mit Titel, Termin, O
 - **nur für …**: Die Veranstaltung gilt nur für bestimmte Gruppen. Andere Empfänger sehen sie im Kalender nicht; wähle dann passende Empfänger.
 - **abgesagt**: Die E-Mail zeigt sie als abgesagt, ohne Knopf.
 
+### Aushang mit Anmeldeliste drucken
+
+Nicht alle lesen E-Mails. Mit **Aushang mit Anmeldeliste** (im Entwurf oben, beim gesendeten Rundschreiben neben **Ausdruck**) bekommst du den Inhalt der E-Mail als PDF im Vereinslayout zum Aushängen im Clubhaus, Verteilen oder Herunterladen. Dahinter folgt je verlinkter Veranstaltung mit An-/Abmeldung eine Seite **Anmeldeliste** mit Termin, Ort, Anmeldeschluss, Platzzahl und einem QR-Code, über den man sich gleich online im Vereinskalender anmelden kann.
+
+![Aushang: links der Inhalt der E-Mail mit Veranstaltung und QR-Code, rechts die Anmeldeliste mit zwei vorgedruckten Online-Anmeldungen (Testdaten)](bilder/rundschreiben-aushang.png)
+
+- Platzhalter gelten im Aushang für alle: `{Anrede}` wird „Liebe Mitglieder“, `{Vorname}` und `{Nachname}` entfallen.
+- **Online Angemeldete vordrucken** (Häkchen unten im Dialog) trägt die schon online Zugesagten mit Personenzahl und Bemerkung ein, so ist die Liste vollständig. Das geht nur bei Veranstaltungen, deren Teilnehmer Mitglieder sehen dürfen; sonst bleibt die Liste leer und sagt das.
+- Ohne verlinkte Veranstaltung gibt es eine Anmeldeliste mit dem Betreff als Titel. Abgesagte Veranstaltungen bekommen keine Liste.
+- Die eingetragenen Namen überträgst du von Hand in den Vereinskalender (bei der Veranstaltung), damit Zahlen und Rückmeldungen stimmen.
+
 ### 4. Anhänge
 
 **Datei anhängen**: PDF oder Bilder, zusammen höchstens 5 MB. Ein Bild kannst du mit dem Bildsymbol auch in den Text setzen statt anhängen; das X entfernt einen Anhang.
@@ -83,7 +94,8 @@ Kopf: Betreff, Nummer, wer gesendet hat. Knöpfe:
 | --- | --- |
 | **Anhalten** / **Versand fortsetzen** | während der Versand läuft |
 | **Fehlgeschlagene erneut senden** | an alle, bei denen der Versand scheiterte |
-| **Ausdruck** | das Rundschreiben als PDF |
+| **Ausdruck** | das Rundschreiben als PDF mit Versandzahlen und Versandprotokoll (Beleg) |
+| **Aushang mit Anmeldeliste** | Inhalt der E-Mail als PDF zum Aushängen, mit Anmeldeliste je Veranstaltung |
 | **Nicht erreicht (CSV)** | Personen ohne E-Mail mit Anschrift, für Brief oder Aushang |
 | **In Paperless ablegen** | archiviert das Rundschreiben |
 | **Kopieren** | als Vorlage für ein neues Rundschreiben |
@@ -172,6 +184,11 @@ Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen
 - **So geht es:** **Ausdruck**.
 - **Wer darf:** Recht *Rundschreiben ansehen*.
 - **Danach:** Das Portal erzeugt ein PDF des Rundschreibens mit den Versandzahlen. Es ändert sich nichts.
+
+### Aushang mit Anmeldeliste
+- **So geht es:** **Aushang mit Anmeldeliste**; im Dialog bei Bedarf **Online Angemeldete vordrucken** anhaken, dann **Drucken**, **Herunterladen** oder **Teilen**.
+- **Wer darf:** Recht *Rundschreiben ansehen*.
+- **Danach:** Du hast ein PDF: Inhalt der E-Mail im Vereinslayout, dahinter je verlinkter Veranstaltung mit Anmeldung eine Anmeldeliste mit QR-Code zur Online-Anmeldung. Im Entwurf wird vorher gesichert. Es wird nichts gesendet.
 
 ### Nicht erreicht (CSV)
 - **So geht es:** **Nicht erreicht (CSV)**.

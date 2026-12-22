@@ -12,6 +12,7 @@ import {
   versandAusloesen, versandFortsetzen, versandStarten, ZAEHLER_LEER, zaehlerLesen,
 } from './versand.js';
 import { rundschreibenAblegen, rundschreibenPdf } from './pdf.js';
+import { aushangPdf } from './aushang.js';
 import { mailInhalt, mailTeileLesen } from './versand.js';
 import { HTML_MAX, htmlBereinigen, htmlEinsetzen, htmlText } from './eigenes-html.js';
 import { rundschreibenHtml, veranstaltungenAnhaengen } from './html.js';
@@ -400,6 +401,14 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
   app.get('/rundschreiben/:id/pdf', lesen, async (req, reply) => {
     const { id } = pId.parse(req.params);
     const { pdf, titel } = await rundschreibenPdf(DB, id);
+    return reply.type('application/pdf').header('content-disposition', `inline; filename="${encodeURIComponent(titel)}.pdf"`).send(pdf);
+  });
+
+  /** Aushang: Inhalt der E-Mail im Vereinslayout + Anmeldeliste(n) zum Ausdrucken; angemeldete=1 druckt Online-Zusagen vor */
+  app.get('/rundschreiben/:id/aushang', lesen, async (req, reply) => {
+    const { id } = pId.parse(req.params);
+    const { angemeldete } = z.object({ angemeldete: z.enum(['0', '1']).optional() }).parse(req.query);
+    const { pdf, titel } = await aushangPdf(DB, id, { angemeldete: angemeldete === '1' });
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${encodeURIComponent(titel)}.pdf"`).send(pdf);
   });
 
