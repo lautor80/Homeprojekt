@@ -10,6 +10,7 @@
  * (GVC), damit die Regeln des Bankimports (EINR.-LASTSCHRIFT, RETOURE, ABSCHLUSS) auch hier greifen.
  * Vorgemerkte Umsätze (camt Status PDNG, MT940 Teil „vorgemerkt“) werden nicht übernommen, nur gezählt.
  */
+import { betragLesen } from '../zahlen.js';
 import { attribut, block, bloecke, text } from './xmltext.js';
 
 export interface KontoUmsatz {
@@ -133,7 +134,7 @@ export function camtLesen(xml: string): Kontoauszug {
 
 /** JJMMTT → JJJJ-MM-TT */
 const jjmmtt = (s: string) => `20${s.slice(0, 2)}-${s.slice(2, 4)}-${s.slice(4, 6)}`;
-const mtBetrag = (s: string) => Number(s.replace(',', '.'));
+const mtBetrag = (s: string) => betragLesen(s) ?? NaN;
 
 /** :86:-Feld mit ?-Unterfeldern (Strukturierter Verwendungszweck der DK) zerlegen */
 function feld86(v: string): Map<string, string[]> {
