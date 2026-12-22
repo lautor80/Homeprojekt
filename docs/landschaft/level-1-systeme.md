@@ -25,7 +25,7 @@ flowchart LR
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload<br/>Dokumentensuche"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
-    ANB["2 · Anbindungen<br/>Homepage (WordPress)<br/>Facebook-Seite und Instagram<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-Qualifizierung (n8n)<br/>SumUp (Online-Zahlung)<br/>PayPal (Online-Zahlung)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
+    ANB["2 · Anbindungen<br/>Homepage (WordPress)<br/>Facebook-Seite und Instagram<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-Qualifizierung (n8n)<br/>SumUp (Online-Zahlung)<br/>Bankzugang 1 (FinTS)<br/>Bankzugang 2 (FinTS)<br/>PayPal (Online-Zahlung)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
     RT["5 · Laufzeit<br/>db · gotenberg · backup · caddy · paperless-db · paperless-redis · paperless-tika · paperless · n8n"]
     N8N["n8n<br/>Euroflex Maileingang<br/>Euroflex Mailversand<br/>TCO EP3 Import Portal<br/>TCO Maileingang<br/>TCO Mailversand<br/>TCO Paperless Qualifizierung"]
     PL[("Paperless-ngx")]
@@ -184,6 +184,8 @@ flowchart LR
 | `tco.mailabruf` | Maileingang jetzt abrufen (n8n) | TCO Maileingang | Startet im Dokumenteneingang über „Posteingang abrufen“ den n8n-Workflow „TCO Maileingang“ (Webhook-Knoten „Alle Mails jetzt (Webhook)“,  | `modules/tco/server/verbindung.ts` |
 | `tco.qualifizierung` | Paperless-Qualifizierung (n8n) | TCO Paperless Qualifizierung | Startet direkt nach jedem Dokumenten-Upload den n8n-Workflow „TCO Paperless Qualifizierung“ für das neue Dokument (Betrag, Ausstellungsdatum per Bildanalyse)  | `modules/tco/server/verbindung.ts` |
 | `tco.sumup` | SumUp (Online-Zahlung) |  | SumUp Hosted Checkout: Karte, Apple Pay, Google Pay auf der Bezahlseite von SumUp. API-Schlüssel (sup_sk_…) aus dem SumUp-Konto →  | `modules/tco/server/verbindung.ts` |
+| `tco.bank1` | Bankzugang 1 (FinTS) |  | Hauptbank des Vereins. Online-Banking-Zugang per FinTS (PIN/TAN): Adresse der Bank (z. B. Volksbanken https://fints1.atruvia.de/cgi-bin/hbciservlet,  | `modules/tco/server/verbindung.ts` |
+| `tco.bank2` | Bankzugang 2 (FinTS) |  | Zweite Bank (optional). Online-Banking-Zugang per FinTS (PIN/TAN): Adresse der Bank (z. B. Volksbanken https://fints1.atruvia.de/cgi-bin/hbciservlet,  | `modules/tco/server/verbindung.ts` |
 | `tco.paypal` | PayPal (Online-Zahlung) |  | PayPal Checkout (Orders v2): Client-ID und Secret einer REST-App aus developer.paypal.com. Adresse https://api-m.sandbox.paypal.com  | `modules/tco/server/verbindung.ts` |
 | `paperless` | Paperless-ngx TC Oberthal |  | Dokumentenablage für TC Oberthal – ein eigenes Paperless je Bereich, nie dieselbe Adresse wie ein anderer Bereich. | `modules/tco/server/verbindung.ts` |
 | `mail` | E-Mail-Versand (n8n) | TCO Mailversand | Generischer n8n-Workflow „TCO Mailversand“ für alle E-Mails des Portals (Kennwort-Links, Registrierung, Rechnungen, Mitglieder …).  | `server/src/lib/mail.ts` |
@@ -253,7 +255,7 @@ flowchart LR
 | dokumentsuche | 6 |
 | einarbeitung | 11 |
 | eingang | 30 |
-| fi | 43 |
+| fi | 50 |
 | finanz | 3 |
 | foerderung | 17 |
 | forecast | 1 |
@@ -271,7 +273,7 @@ flowchart LR
 | inventar | 10 |
 | jt | 34 |
 | jubilaeen | 15 |
-| kalender | 50 |
+| kalender | 52 |
 | kassenpruefung | 22 |
 | konten | 5 |
 | lsvs | 9 |
