@@ -38,6 +38,7 @@ import { PaperlessError } from '../../../server/src/lib/paperless.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { ausfuehren, dekodieren, parsen, pruefen, type Geparst, type OhneZiel } from './importer.js';
 import { rechnungenPlanen } from './rechnung-korrektur.js';
+import { empfaengerPruefen, type EmpfaengerZeile } from './sammelrechnung-empfaenger.js';
 
 export const P = {
   display: 'transport.auftraege:display',
@@ -485,8 +486,37 @@ async function routes(app: FastifyInstance) {
   });
 
   // ---- Rechnungen (Einzel/Sammel) ----
+  /** Rechnungsempfänger je Auftrag (abweichender Empfänger vor Kunde) für die Prüfung der Sammelrechnung */
+  const empfaengerZeilen = async (db: Tx, nrs: string[]): Promise<EmpfaengerZeile[]> => {
+    if (!nrs.length) return [];
+    const rows = await db`select a.auftragsnr, coalesce(a.rechnungsempfaenger, a.kunde) as adrnr, ad.kundenname,
+                                 concat_ws(' ', ad.strasse, ad.hausnummer) as strasse, concat_ws(' ', ad.plz, ad.ort) as ort
+                            from transport.auftraege a
+                            left join transport.adressen ad on ad.adrnr = coalesce(a.rechnungsempfaenger, a.kunde)
+                           where a.auftragsnr = any(${nrs})`;
+    return rows.map((r) => ({
+      auftragsnr: r.auftragsnr as string, adrnr: (r.adrnr as number | null) ?? null, name: (r.kundenname as string | null) ?? null,
+      anschrift: [r.strasse, r.ort].map((x) => String(x ?? '').trim()).filter(Boolean).join(', ') || null,
+    }));
+  };
+
+  /**
+   * Sammelrechnung vorab prüfen (Konzept Rechnungen, Abschnitt 6): Haben die offenen Aufträge verschiedene Rechnungsempfänger,
+   * zeigt die Oberfläche beim Erstellen eine Warnung, wer auf der Rechnung steht. Keine Sperre – erstellt wird nach Bestätigung.
+   */
+  app.post('/rechnungen/sammel-pruefen', { preHandler: requireAuth(P.rechnung) }, async (req) => {
+    const { auftraege } = z.object({ auftraege: z.array(z.string()).min(1).max(500) }).parse(req.body);
+    const offen = (await sql`select auftragsnr from transport.auftraege where auftragsnr = any(${auftraege})
+                             and faktura is null and abgeschlossen_am is null and faktura_reserviert is null`).map((r) => r.auftragsnr as string);
+    return empfaengerPruefen(await empfaengerZeilen(sql as unknown as Tx, offen));
+  });
+
   app.post('/rechnungen', { preHandler: requireAuth(P.rechnung) }, async (req) => {
-    const { auftraege, sammel } = z.object({ auftraege: z.array(z.string()).min(1), sammel: z.boolean() }).parse(req.body);
+    const { auftraege, sammel, empfaengerBestaetigt } = z.object({
+      auftraege: z.array(z.string()).min(1), sammel: z.boolean(),
+      /** Sammelrechnung trotz verschiedener Rechnungsempfänger (Warnung bestätigt) */
+      empfaengerBestaetigt: z.boolean().default(false),
+    }).parse(req.body);
     const firma = await firmaLesen();
     return change(req, async (tx) => {
       // zur Korrektur geöffnete Rechnungen kommen immer vollständig zurück – bei einer Sammelrechnung mit allen ihren Aufträgen
@@ -502,6 +532,10 @@ async function routes(app: FastifyInstance) {
       })), auftraege);
       if (!plan.neu.length && !plan.korrekturen.length) throw new BusinessError('Keine offenen Aufträge ausgewählt.');
       if (sammel && plan.neu.length === 1 && !plan.korrekturen.length) throw new BusinessError('Für eine Sammelrechnung bitte mindestens zwei offene Aufträge auswählen.');
+      if (sammel && plan.neu.length > 1) {
+        const pruefung = empfaengerPruefen(await empfaengerZeilen(tx, plan.neu));
+        if (pruefung.verschieden && !empfaengerBestaetigt) throw new BusinessError(`${pruefung.text} Bitte die Sammelrechnung erneut auslösen und die Warnung bestätigen.`);
+      }
       const fakturen: string[] = [];
       // Korrektur: dieselbe Nummer und dasselbe Rechnungsdatum wie vorher; der Vermerk bekommt das Datum der Korrektur
       for (const k of plan.korrekturen) {
@@ -520,7 +554,8 @@ async function routes(app: FastifyInstance) {
         await tx`update transport.auftraege set faktura = ${faktura}, fakturadatum = current_date where auftragsnr = ${nr}`;
       }
       return { fakturen, ignoriert: plan.ignoriert, korrigiert: plan.korrekturen.map((k) => ({ faktura: k.faktura, auftraege: k.auftraege })) };
-    }, { action: sammel ? 'SAMMELRECHNUNG' : 'RECHNUNG' });
+    }, { action: sammel ? 'SAMMELRECHNUNG' : 'RECHNUNG',
+         reason: sammel && empfaengerBestaetigt ? 'Warnung bestätigt: verschiedene Rechnungsempfänger in der Sammelrechnung' : null });
   });
 
   /**

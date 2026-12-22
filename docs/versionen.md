@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 21 | 2 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 24 | 2 | 0 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 21.12.2026 · KW 52 · 21 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 24 Änderungen
 
-Schwerpunkte: TC Oberthal 11 · Euroflex 2 · Vermietung 1 · Portalbasis 7
+Schwerpunkte: TC Oberthal 11 · Euroflex 3 · Vermietung 2 · Portalbasis 8
 
 ### TC Oberthal
 
@@ -48,8 +48,13 @@ Schwerpunkte: TC Oberthal 11 · Euroflex 2 · Vermietung 1 · Portalbasis 7
 
 - 21.12.2026 [#919](https://github.com/lautor80/Homeprojekt/pull/919) Anwenderhandbuch Euroflex: 9 Kapitel bis auf Knopf-Ebene, 68 Bilder mit Testdaten, Hilfe-Knopf und PDF
 - 21.12.2026 [#920](https://github.com/lautor80/Homeprojekt/pull/920) Euroflex: Posteingang-Vorschläge in der Auftragsliste bestätigen
+- 22.12.2026 [#924](https://github.com/lautor80/Homeprojekt/pull/924) Euroflex: Warnung beim Erstellen einer Sammelrechnung mit verschiedenen Rechnungsempfängern
 
 ### Vermietung
+
+**Neu und geändert**
+
+- 22.12.2026 [#930](https://github.com/lautor80/Homeprojekt/pull/930) Vermietung: Dokumentzugriff je Haus und Haus-Tags in Paperless
 
 **Fehlerbehebung**
 
@@ -66,6 +71,7 @@ Schwerpunkte: TC Oberthal 11 · Euroflex 2 · Vermietung 1 · Portalbasis 7
 - 21.12.2026 [#914](https://github.com/lautor80/Homeprojekt/pull/914) docs(architektur): Pangolin auf Hetzner vor dem Heimnetz ergänzt
 - 21.12.2026 [#917](https://github.com/lautor80/Homeprojekt/pull/917) Paperless: Portal-Benutzer ohne Löschrecht
 - 21.12.2026 [#918](https://github.com/lautor80/Homeprojekt/pull/918) MCP-Server fürs Portal, nur lesend (ein Konnektor für Euroflex + TC Oberthal)
+- 22.12.2026 [#929](https://github.com/lautor80/Homeprojekt/pull/929) MCP: Protokoll jedes Werkzeugaufrufs (Reiter Claude-Zugriff)
 
 ## Version 0.7
 

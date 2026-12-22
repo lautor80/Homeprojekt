@@ -77,7 +77,7 @@ async function anmelden(name: string) {
 const userId = async (name: string) => (await sql`select id::text as id from core.users where username = ${name}`)[0].id as string;
 const vormonat = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7).replace('-', ''); };
 const tagImVormonat = (t: number) => `${vormonat().slice(0, 4)}-${vormonat().slice(4, 6)}-${String(t).padStart(2, '0')}`;
-const heute = () => new Date().toLocaleDateString('sv-SE');
+const heute = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 
 before(async () => {
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', () => ok()));
