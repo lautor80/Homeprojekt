@@ -16,11 +16,14 @@
  *    DELETE = Löschen. Geprüft in requireAuth() (auth.ts). Routen ohne Recht nur lesend. Nur Modul-Schnittstellen (/api/m/…).
  *  - Der Zugriff gilt als Maschine (req.user.apiKey gesetzt): Vier-Augen-Prinzip im Zahlungslauf immer, Freigeben nie.
  *  - Entziehen unter Administration → Schnittstellen → Claude-Zugriff wirkt sofort.
+ *  - Rechte nachträglich ändern (22.12.2026): dieselbe Auswahl wie bei der Freigabe. Erweitern nur der Besitzer selbst (nie über das hinaus,
+ *    was er selbst hat); Administratoren (core.apikeys:edit) dürfen fremde Zugriffe nur einschränken. Wirkt sofort auch für schon
+ *    ausgestellte Tokens (die Freigabe wird bei jedem Aufruf frisch gelesen). Änderungsbeleg OAUTH_RECHTE.
  */
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { loadUser, requireAuth, sha256, type AuthUser } from './auth.js';
+import { change, loadUser, requireAuth, sha256, type AuthUser } from './auth.js';
 import { sql } from './db.js';
 import { modulAktiv } from './config.js';
 // modules.js erst bei Bedarf laden: auth.ts importiert diese Datei, die Module importieren auth.ts (sonst Zyklus beim Start)
@@ -158,6 +161,29 @@ export async function funktionenFuer(benutzer: Set<string>) {
   return out;
 }
 
+/**
+ * Eingabe der Rechteauswahl bereinigen: nur Objekte aus „erlaubt“, leere Einträge weg, Anzeigen ist Voraussetzung jeder anderen Art.
+ * Mit „hoechstens“ (Einschränken eines fremden Zugriffs) bleibt nur, was dort schon freigegeben war.
+ */
+export function rechteBereinigen(eingabe: Record<string, string[]>, erlaubt: Set<string>, hoechstens?: Rechte): Rechte {
+  const rechte: Rechte = {};
+  for (const [objekt, arten] of Object.entries(eingabe)) {
+    if (!erlaubt.has(objekt) || !arten.length) continue;
+    let liste = ARTEN.filter((x) => x === 'anzeigen' || arten.includes(x));
+    if (hoechstens) liste = liste.filter((x) => (hoechstens[objekt] ?? []).includes(x));
+    if (liste.length) rechte[objekt] = liste;
+  }
+  return rechte;
+}
+
+/** gleiche Freigabe? (Reihenfolge egal) */
+export function gleicheRechte(a: Rechte, b: Rechte): boolean {
+  const norm = (r: Rechte) => JSON.stringify(Object.keys(r).sort().map((o) => [o, ARTEN.filter((x) => r[o].includes(x))]));
+  return norm(a) === norm(b);
+}
+
+const rechteSchema = z.record(z.string(), z.array(z.enum(['anzeigen', 'anlegen', 'aendern', 'loeschen'])));
+
 const oauthFehler = (reply: FastifyReply, code: number, error: string, beschreibung: string) =>
   reply.code(code).header('cache-control', 'no-store').send({ error, error_description: beschreibung });
 
@@ -249,7 +275,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
   app.post('/api/oauth/anfrage/:id', { preHandler: requireAuth() }, async (req, reply) => {
     if (!aktiv) return aus(reply);
     if (req.user!.apiKey) return reply.code(403).send({ message: 'Nur in einer Anmeldung mit Kennwort.' });
-    const b = z.object({ erlauben: z.boolean(), rechte: z.record(z.string(), z.array(z.enum(['anzeigen', 'anlegen', 'aendern', 'loeschen']))).default({}) }).parse(req.body);
+    const b = z.object({ erlauben: z.boolean(), rechte: rechteSchema.default({}) }).parse(req.body);
     const id = (req.params as { id: string }).id;
     const a = await anfrageLesen(id);
     if (!a) return reply.code(404).send({ message: 'Die Anfrage ist abgelaufen. Bitte in Claude erneut verbinden.' });
@@ -263,11 +289,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
     }
     // nur Objekte, die der Benutzer selbst hat; leere Einträge weg; Anzeigen ist Voraussetzung jeder anderen Art
     const erlaubt = new Set((await funktionenFuer(req.user!.permissions)).flatMap((f) => f.objekte));
-    const rechte: Rechte = {};
-    for (const [objekt, arten] of Object.entries(b.rechte)) {
-      if (!erlaubt.has(objekt) || !arten.length) continue;
-      rechte[objekt] = ARTEN.filter((x) => x === 'anzeigen' || arten.includes(x));
-    }
+    const rechte = rechteBereinigen(b.rechte, erlaubt);
     if (!Object.keys(rechte).length) return reply.code(400).send({ message: 'Bitte mindestens eine Funktion freigeben – oder „Ablehnen“.' });
     const code = zufall();
     const [zg] = await sql`insert into core.oauth_zugriffe (client_id, user_id, rechte) values (${a.client_id}, ${req.user!.id}, ${sql.json(rechte as never)}) returning id`;
@@ -322,16 +344,68 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
   app.get('/api/oauth/zugriffe', { preHandler: requireAuth() }, async (req) => {
     const alle = hasPermission(req.user!.permissions, 'core.apikeys:display') && !req.user!.apiKey;
     const zeilen = await sql`
-      select z.id, c.name as client, u.username, u.display_name, z.rechte, z.erstellt_am, z.zuletzt_am, z.zuletzt_ip, z.widerrufen_am, z.widerrufen_von
+      select z.id, c.name as client, (z.user_id = ${req.user!.id || null}) as eigen, u.username, u.display_name, z.rechte, z.erstellt_am, z.zuletzt_am, z.zuletzt_ip, z.widerrufen_am, z.widerrufen_von
         from core.oauth_zugriffe z join core.oauth_clients c on c.client_id = z.client_id join core.users u on u.id = z.user_id
        where (${alle} or z.user_id = ${req.user!.id || null})
        order by (z.widerrufen_am is null) desc, coalesce(z.zuletzt_am, z.erstellt_am) desc limit 200`;
     const namen = new Map<string, string>();
     const { permissionCatalog } = await modulListe();
-    for (const f of permissionCatalog().filter((g) => g.module !== 'core')) {
-      for (const a of f.areas) for (const app2 of a.apps) for (const p of app2.permissions) namen.set(objektVon(p.id), `${f.name} · ${app2.name}`);
+    const gruppen = permissionCatalog().filter((g) => g.module !== 'core' && modulAktiv(g.module));
+    // Modulname nur, wenn mehrere Module aktiv sind (sonst steht in jeder Zeile „TC Oberthal · …“)
+    for (const f of gruppen) {
+      for (const a of f.areas) for (const app2 of a.apps) for (const p of app2.permissions) namen.set(objektVon(p.id), gruppen.length > 1 ? `${f.name} · ${app2.name}` : app2.name);
     }
     return { zeilen, namen: Object.fromEntries(namen), alle };
+  });
+
+  /**
+   * Rechte eines erteilten Zugriffs nachträglich ändern. Eigener Zugriff: Auswahl wie auf der Freigabeseite (alles, was ich selbst habe).
+   * Fremder Zugriff (core.apikeys:edit): nur einschränken – angeboten wird nur, was schon freigegeben ist.
+   */
+  async function zugriffZumAendern(req: FastifyRequest, reply: FastifyReply) {
+    if (req.user!.apiKey) { reply.code(403).send({ message: 'Nur in einer Anmeldung mit Kennwort.' }); return null; }
+    const id = Number((req.params as { id: string }).id);
+    const [zg] = await sql`select z.id, z.user_id, z.rechte, c.name as client, u.username, u.display_name
+                             from core.oauth_zugriffe z join core.oauth_clients c on c.client_id = z.client_id join core.users u on u.id = z.user_id
+                            where z.id = ${Number.isFinite(id) ? id : 0} and z.widerrufen_am is null`;
+    const eigen = !!zg && zg.user_id === req.user!.id;
+    if (!zg || (!eigen && !hasPermission(req.user!.permissions, 'core.apikeys:edit'))) {
+      reply.code(404).send({ message: 'Zugriff nicht gefunden oder schon entzogen.' });
+      return null;
+    }
+    // Auswahl: eigener Zugriff → meine Rechte; fremder → Rechte des Besitzers, eingeschränkt auf die bisherige Freigabe
+    const besitzer = eigen ? req.user!.permissions : (await loadUser(zg.user_id as string))?.permissions ?? new Set<string>();
+    const bisher = zg.rechte as Rechte;
+    let funktionen = await funktionenFuer(besitzer);
+    if (!eigen) {
+      funktionen = funktionen
+        .map((f) => ({ ...f, objekte: f.objekte.filter((o) => bisher[o]?.length) }))
+        .filter((f) => f.objekte.length)
+        .map((f) => ({ ...f, arten: ARTEN.filter((x) => f.objekte.some((o) => bisher[o].includes(x))) }));
+    }
+    return { id: Number(zg.id), eigen, bisher, funktionen, client: String(zg.client), username: String(zg.username), anzeigename: String(zg.display_name) };
+  }
+
+  app.get('/api/oauth/zugriffe/:id/rechte', { preHandler: requireAuth() }, async (req, reply) => {
+    const zg = await zugriffZumAendern(req, reply);
+    if (!zg) return reply;
+    return { client: zg.client, benutzer: `${zg.anzeigename} (${zg.username})`, eigen: zg.eigen, funktionen: zg.funktionen, rechte: zg.bisher };
+  });
+
+  app.put('/api/oauth/zugriffe/:id/rechte', { preHandler: requireAuth() }, async (req, reply) => {
+    const b = z.object({ rechte: rechteSchema }).parse(req.body);
+    const zg = await zugriffZumAendern(req, reply);
+    if (!zg) return reply;
+    const erlaubt = new Set(zg.funktionen.flatMap((f) => f.objekte));
+    const rechte = rechteBereinigen(b.rechte, erlaubt, zg.eigen ? undefined : zg.bisher);
+    if (!Object.keys(rechte).length) {
+      return reply.code(400).send({ message: 'Bitte mindestens eine Funktion freigeben – oder den Zugriff entziehen.' });
+    }
+    if (gleicheRechte(rechte, zg.bisher)) return { text: 'Keine Änderung.', rechte };
+    await change(req, (tx) => tx`update core.oauth_zugriffe set rechte = ${tx.json(rechte as never)} where id = ${zg.id} and widerrufen_am is null`,
+      { action: 'OAUTH_RECHTE' });
+    req.log.info({ oauth: { zugriff: zg.id, client: zg.client, benutzer: zg.username, geaendert_von: req.user!.username, funktionen: Object.keys(rechte).length } }, 'Claude-Zugriff: Rechte geändert');
+    return { text: 'Rechte geändert. Das gilt sofort, Claude muss sich nicht neu verbinden.', rechte };
   });
 
   app.post('/api/oauth/zugriffe/:id/entziehen', { preHandler: requireAuth() }, async (req, reply) => {
