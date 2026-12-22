@@ -34,6 +34,8 @@ export interface ChangeContext {
   action?: string | null;
   /** Anmeldesitzung (Hash), für die Sperrprüfung im Trigger; leer = keine Sperrprüfung (API, Hintergrund) */
   sitzung?: string | null;
+  /** Weltenwandler: tatsächlich angemeldeter Benutzer, wenn er als ein anderer arbeitet (Änderungsbeleg „… im Auftrag von …“) */
+  echterBenutzer?: string | null;
 }
 
 /**
@@ -47,7 +49,8 @@ export async function withChange<T>(ctx: ChangeContext, fn: (tx: Tx) => Promise<
       set_config('app.username', ${ctx.username}, true),
       set_config('app.reason',   ${ctx.reason ?? ''}, true),
       set_config('app.action',   ${ctx.action ?? ''}, true),
-      set_config('app.sitzung',  ${ctx.sitzung ?? ''}, true)`;
+      set_config('app.sitzung',  ${ctx.sitzung ?? ''}, true),
+      set_config('app.echter_benutzer', ${ctx.echterBenutzer ?? ''}, true)`;
     return fn(tx as unknown as Tx);
   }) as Promise<T>;
 }

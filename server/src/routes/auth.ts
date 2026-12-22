@@ -116,6 +116,7 @@ export async function authRoutes(app: FastifyInstance) {
         vorname: vorname || vornameAusAnzeigename(u.displayName),
         email: u.email,
         mustChangePassword: u.mustChangePassword,
+        zweiFaktorPflicht: !!u.zweiFaktorFehlt,
         roles: u.roles,
       },
       // persönliche Einstellungen (#646) – gelten auf allen Geräten
