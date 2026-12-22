@@ -161,8 +161,9 @@ test('Anlagen zum Umlauf: Dateien und Links der Abstimmenden werden Anlagen des 
 });
 
 test('Mit Zweidrittelmehrheit angenommen (2 von 3, vor Fristende): Nummer aus der Reihe, Folgeaufgabe, Thema abgeschlossen, Übertrag in die nächste Sitzung', async () => {
-  // eine geplante Sitzung in der Zukunft mit Beschluss B …/001
-  let r = await admin('POST', `${V}/sitzungen`, { titel: 'Vorstandssitzung', art: 'VORSTAND', datum: addTage(H, 10), vorlage: false });
+  // eine geplante Sitzung in der Zukunft mit Beschluss B …/001 – im selben Jahr (sonst zählt die Nummer ab Mitte Dezember im neuen Jahr)
+  const tag = addTage(H, 10).slice(0, 4) === H.slice(0, 4) ? addTage(H, 10) : `${H.slice(0, 4)}-12-31`;
+  let r = await admin('POST', `${V}/sitzungen`, { titel: 'Vorstandssitzung', art: 'VORSTAND', datum: tag, vorlage: false });
   ok(r);
   sitzung = r.body.id;
   for (const t of ['Begrüßung', 'Genehmigung des Protokolls VS 2026/01', 'Verschiedenes']) ok(await admin('POST', `${V}/sitzungen/${sitzung}/tops`, { titel: t }));
