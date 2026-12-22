@@ -11,3 +11,5 @@ fertig: Gläubigerdaten mit Prüfung (IBAN, Gläubiger-ID), Vorschlag je Sollmon
 **Verbucht wird nur in FI Belege:** der Bankimport erkennt die Sammelgutschrift und bucht sie je Position auf die Erlöskonten; ein Storno dort öffnet den Lauf wieder
 
 **Sonstige Forderungen:** Der Haken *Sonstige Forderungen* nimmt offene Forderungen außerhalb der Verträge in den Vorschlag (Tabelle `tco.soll_forderungen`, Beitragsart `FO`, Vertragsnummer „FO<Nr.>“) – die Fehlbeträge der Pflicht-Arbeitsstunden ([Arbeitsstunden](arbeitsstunden.md)) und die Teilnahmegebühren von Veranstaltungen ([Vereinskalender](vereinskalender.md)). Es gelten dieselben Prüfungen wie für Beiträge; Lauf, Verbuchung und Storno führen den Status der Forderung mit.
+
+**An Bank senden** (seit 22.12.2026): Ein Lauf mit Status „Datei erzeugt“ (`E`) und Fälligkeit ab heute geht auf Knopfdruck als Sammellastschrift (HKDME) per FinTS an die Bank – Recht `tco.fi:bank_senden`, Freigabe mit TAN, nur einmal je Lauf (Sendeprotokoll `tco.bank_auftrag`). Siehe `docs/tco/bankabruf.md`.

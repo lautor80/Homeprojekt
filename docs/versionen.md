@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 34 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 40 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 34 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 40 Änderungen
 
-Schwerpunkte: TC Oberthal 16 · Euroflex 4 · Vermietung 2 · Portalbasis 12
+Schwerpunkte: TC Oberthal 20 · Euroflex 4 · Vermietung 2 · Portalbasis 14
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -44,6 +44,10 @@ Schwerpunkte: TC Oberthal 16 · Euroflex 4 · Vermietung 2 · Portalbasis 12
 - 22.12.2026 [#942](https://github.com/lautor80/Homeprojekt/pull/942) Trainer: Gutschrift optional und Jahreserklärung zur Pauschale
 - 22.12.2026 [#943](https://github.com/lautor80/Homeprojekt/pull/943) Jugendtraining → Trainer: Spalte Pauschale je Jahr (bezahlt + offene Zahlungsläufe gegen die Grenze)
 - 22.12.2026 [#944](https://github.com/lautor80/Homeprojekt/pull/944) Portal duzt überall: Oberfläche, E-Mails, Meldungen und Anleitungen auf du
+- 22.12.2026 [#945](https://github.com/lautor80/Homeprojekt/pull/945) Bankimport: camt.052/.053 und MT940 lesen
+- 22.12.2026 [#946](https://github.com/lautor80/Homeprojekt/pull/946) Rundschreiben: Aushang mit Anmeldeliste als PDF
+- 22.12.2026 [#948](https://github.com/lautor80/Homeprojekt/pull/948) Rundschreiben-Aushang: E-Mail wie gesendet drucken (eigenes HTML mit Bildern)
+- 22.12.2026 [#949](https://github.com/lautor80/Homeprojekt/pull/949) Bankabruf per FinTS: Umsätze, PDF-Auszüge und „An Bank senden“
 
 **Fehlerbehebung**
 
@@ -82,8 +86,10 @@ Schwerpunkte: TC Oberthal 16 · Euroflex 4 · Vermietung 2 · Portalbasis 12
 - 22.12.2026 [#929](https://github.com/lautor80/Homeprojekt/pull/929) MCP: Protokoll jedes Werkzeugaufrufs (Reiter Claude-Zugriff)
 - 22.12.2026 [#931](https://github.com/lautor80/Homeprojekt/pull/931) Sichere Cookies und Proxy-Vertrauen standardmäßig an, Ausnahme fürs Heimnetz (HEIMNETZ), ausführliche Doku
 - 22.12.2026 [#932](https://github.com/lautor80/Homeprojekt/pull/932) Zwei-Faktor-Pflicht je Rolle (optional, Standard aus) und Weltenwandler im Änderungsbeleg („… im Auftrag von …“)
+- 22.12.2026 [#933](https://github.com/lautor80/Homeprojekt/pull/933) MCP: Listen im Server auswerten (offene Aufträge zählen)
 - 22.12.2026 [#940](https://github.com/lautor80/Homeprojekt/pull/940) Sicherheit: Anmeldeprotokoll, Sitzungen, Zwei-Faktor-Pflicht, Inaktivität, verschlüsselte Zugangsdaten
 - 22.12.2026 [#941](https://github.com/lautor80/Homeprojekt/pull/941) Claude-Zugriff über OAuth mit Freigabe je Funktion und schreibenden MCP-Werkzeugen
+- 22.12.2026 [#947](https://github.com/lautor80/Homeprojekt/pull/947) Test Kopia-Sicherung: Delta-Prüfung nicht mehr zufällig rot (kleiner Test-Abzug, 1-MB-Blöcke)
 
 ## Version 0.7
 

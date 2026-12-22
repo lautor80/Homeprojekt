@@ -14,6 +14,7 @@ import { authHeader, paperlessDef, type Verbindung, type VerbindungDef } from '.
  */
 
 import { ROUTEN_VERBINDUNG } from './kalender/route.js';
+import { bankEinstellungenPruefen } from './fi/bank-einstellungen.js';
 export const V_EP3 = 'tco.ep3';
 export const V_STUNDEN = 'tco.stunden';
 export const V_FERIEN = 'tco.ferien';
@@ -195,6 +196,50 @@ export const TCO_VERBINDUNGEN: VerbindungDef[] = [
     pruefen: async (v) => {
       const { sumup } = await import('./zahlung/anbieter.js');
       try { return { ok: true, text: await sumup(v).pruefen() }; } catch (e) { return { ok: false, text: (e as Error).message }; }
+    },
+  },
+  // Bank (FinTS): Umsätze und PDF-Auszüge abrufen, Sammelaufträge senden (fi/bankabruf.ts, docs/tco/bankabruf.md)
+  {
+    id: 'tco.bank1', text: 'Bankzugang 1 (FinTS)', reiter: 'Bank (FinTS)',
+    beschreibung: 'Hauptbank des Vereins. Online-Banking-Zugang per FinTS (PIN/TAN): Adresse der Bank (z. B. Volksbanken https://fints1.atruvia.de/cgi-bin/hbciservlet, '
+      + 'die genaue Adresse nennt die Bank), Bankleitzahl, Anmeldename (VR-NetKey oder Alias) und die '
+      + 'bei der Deutschen Kreditwirtschaft (fints.org) registrierte Produkt-ID. PIN leer lassen = das Portal fragt bei jedem Abruf danach (dann kein automatischer Abruf); '
+      + 'eingetragen wird sie verschlüsselt gespeichert. TAN-Verfahren und Konten: Finanzen → FI-Belege → Bankimport → Bankzugang.',
+    auth: ['token'],
+    felder: { url: 'FinTS-Adresse der Bank (https://…)', geheimnis: 'PIN (leer = bei jedem Abruf fragen)' },
+    zusatz: [
+      { key: 'blz', text: 'Bankleitzahl', platzhalter: '8 Ziffern' },
+      { key: 'benutzer', text: 'Anmeldename (VR-NetKey, Alias, Legitimations-ID)' },
+      { key: 'kunden_id', text: 'Kunden-ID (nur wenn abweichend vom Anmeldenamen)' },
+      { key: 'produkt_id', text: 'FinTS-Produkt-ID (Registrierung fints.org)', platzhalter: 'z. B. 9FA6681DEC0CF3046BFC2F8A6' },
+      { key: 'senden', text: 'Aufträge an die Bank senden (ja/nein)', platzhalter: 'leer = nein' },
+    ],
+    einstellungen: (e) => bankEinstellungenPruefen(e),
+    pruefen: async (v) => {
+      const { bankPruefen } = await import('./fi/bankabruf.js');
+      try { return { ok: true, text: await bankPruefen(v) }; } catch (e) { return { ok: false, text: (e as Error).message }; }
+    },
+  },
+  // Bank (FinTS): Umsätze und PDF-Auszüge abrufen, Sammelaufträge senden (fi/bankabruf.ts, docs/tco/bankabruf.md)
+  {
+    id: 'tco.bank2', text: 'Bankzugang 2 (FinTS)', reiter: 'Bank (FinTS)',
+    beschreibung: 'Zweite Bank (optional). Online-Banking-Zugang per FinTS (PIN/TAN): Adresse der Bank (z. B. Volksbanken https://fints1.atruvia.de/cgi-bin/hbciservlet, '
+      + 'die genaue Adresse nennt die Bank), Bankleitzahl, Anmeldename (VR-NetKey oder Alias) und die '
+      + 'bei der Deutschen Kreditwirtschaft (fints.org) registrierte Produkt-ID. PIN leer lassen = das Portal fragt bei jedem Abruf danach (dann kein automatischer Abruf); '
+      + 'eingetragen wird sie verschlüsselt gespeichert. TAN-Verfahren und Konten: Finanzen → FI-Belege → Bankimport → Bankzugang.',
+    auth: ['token'],
+    felder: { url: 'FinTS-Adresse der Bank (https://…)', geheimnis: 'PIN (leer = bei jedem Abruf fragen)' },
+    zusatz: [
+      { key: 'blz', text: 'Bankleitzahl', platzhalter: '8 Ziffern' },
+      { key: 'benutzer', text: 'Anmeldename (VR-NetKey, Alias, Legitimations-ID)' },
+      { key: 'kunden_id', text: 'Kunden-ID (nur wenn abweichend vom Anmeldenamen)' },
+      { key: 'produkt_id', text: 'FinTS-Produkt-ID (Registrierung fints.org)', platzhalter: 'z. B. 9FA6681DEC0CF3046BFC2F8A6' },
+      { key: 'senden', text: 'Aufträge an die Bank senden (ja/nein)', platzhalter: 'leer = nein' },
+    ],
+    einstellungen: (e) => bankEinstellungenPruefen(e),
+    pruefen: async (v) => {
+      const { bankPruefen } = await import('./fi/bankabruf.js');
+      try { return { ok: true, text: await bankPruefen(v) }; } catch (e) { return { ok: false, text: (e as Error).message }; }
     },
   },
   {

@@ -558,6 +558,75 @@ test('Veranstaltungen verlinken: Karten mit Link in den Vereinskalender, frisch 
   mails.length = 0;
 });
 
+test('Aushang mit Anmeldeliste: Inhalt im Vereinslayout, je Veranstaltung mit Anmeldung eine Liste, Zusagen nur auf Wunsch und nur sichtbare', async () => {
+  const { listenLesen, fuerAlle } = await import('../../modules/tco/server/rundschreiben/aushang.js');
+  const { kartenLesen } = await import('../../modules/tco/server/rundschreiben/veranstaltungen.js');
+  const { DB } = await import('../../modules/tco/server/verein.js');
+  const { PDFDocument } = await import('pdf-lib');
+  const [e1] = await sql`insert into tco.kal_events (titel, ort, beginn, anmeldung, max_teilnehmer, anmeldeschluss) values ('Saisonfest', 'Clubhaus', now() + interval '20 days', true, 40, now() + interval '15 days') returning id`;
+  const [e2] = await sql`insert into tco.kal_events (titel, beginn, anmeldung, teilnehmer_sichtbar) values ('Ehrenamtsessen', now() + interval '25 days', true, false) returning id`;
+  const [e3] = await sql`insert into tco.kal_events (titel, beginn, anmeldung) values ('Platzpflege-Info', now() + interval '30 days', false) returning id`;
+  const ids = [Number(e1.id), Number(e2.id), Number(e3.id)];
+  await sql`insert into tco.kal_anmeldungen (event_id, adrnr, status, begleitung, kommentar) values (${ids[0]}, ${ANNA}, 'ZUSAGE', 1, 'vegetarisch'), (${ids[0]}, ${BEN}, 'ABSAGE', 0, null), (${ids[1]}, ${CARL}, 'ZUSAGE', 0, null)`;
+
+  // Platzhalter gelten für alle
+  assert.equal(fuerAlle('{Anrede},\n{Vorname} kommt zum {Verein}', 'TC Test'), 'Liebe Mitglieder,\n kommt zum TC Test');
+
+  // Listen: nur Veranstaltungen mit Anmeldung; Zusagen nur auf Wunsch und nur bei sichtbaren Teilnehmern
+  const karten = await kartenLesen(DB, ids, 'https://portal.example');
+  let l = await listenLesen(DB, karten, 'Betreff', false);
+  assert.deepEqual(l.map((x) => x.titel), ['Saisonfest', 'Ehrenamtsessen']);
+  assert.equal(l[0].zusagen, null);
+  assert.equal(l[0].max, 40);
+  assert.ok(l[0].anmeldeschluss?.endsWith('Uhr'));
+  assert.ok(l[0].link?.endsWith(`veranstaltung=${ids[0]}`));
+  l = await listenLesen(DB, karten, 'Betreff', true);
+  assert.equal(l[0].zusagen!.length, 1, 'nur Zusagen, keine Absagen');
+  assert.equal(l[0].zusagen![0].anzahl, 2, 'mit Begleitung');
+  assert.equal(l[0].zusagen![0].kommentar, 'vegetarisch');
+  assert.equal(l[1].zusagen, null, 'Teilnehmer nicht sichtbar: nicht vorgedruckt');
+  assert.match(l[1].hinweis!, /nicht öffentlich/);
+  // nur Veranstaltungen ohne Anmeldung: Liste trotzdem je Veranstaltung; nichts verlinkt: eine Liste mit dem Betreff
+  l = await listenLesen(DB, karten.filter((k) => k.id === ids[2]), 'Betreff', false);
+  assert.deepEqual(l.map((x) => [x.titel, x.link]), [['Platzpflege-Info', null]]);
+  l = await listenLesen(DB, [], 'Sommerfest', false);
+  assert.deepEqual(l.map((x) => x.titel), ['Sommerfest']);
+
+  // Route: PDF für Entwurf, mit Leserecht
+  let r = await admin('POST', R);
+  const id = r.body.id as number;
+  assert.equal((await admin('PUT', `${R}/${id}`, { betreff: 'Einladung {Vorname}', text: '{Anrede},\n\nwir feiern.', antwort_an: null, auswahl: ALLE, veranstaltungen: ids })).status, 200);
+  for (const q of ['', '?angemeldete=1']) {
+    r = await admin('GET', `${R}/${id}/aushang${q}`);
+    assert.equal(r.status, 200);
+    assert.match(String(r.roh.subarray(0, 5)), /%PDF-/);
+    assert.equal((r.roh.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length, 3, 'Inhalt + zwei Anmeldelisten');
+  }
+  assert.equal((await admin('GET', `${R}/${id}/aushang?angemeldete=ja`)).status, 400);
+
+  // gestaltet: die E-Mail als HTML (Platzhalter für alle, Bilder des Portals eingebettet) + Listen dahinter
+  const { aushangPdf } = await import('../../modules/tco/server/rundschreiben/aushang.js');
+  const { Pdf } = await import('../src/lib/pdfdoc.js');
+  const leer = async () => { const p = new Pdf({ title: 'x' }); p.newPage(); p.newPage(); return p.render(); };
+  let gedruckt = '';
+  let a = await aushangPdf(DB, id, { html: async (h) => { gedruckt = h; return leer(); } });
+  assert.equal(a.gestaltet, true);
+  assert.match(gedruckt, /Liebe Mitglieder,/);
+  assert.match(gedruckt, /src="data:image\/png;base64,/, 'Logo eingebettet');
+  assert.match(gedruckt, /print-color-adjust:exact/);
+  assert.equal((await PDFDocument.load(a.pdf)).getPageCount(), 4, '2 Seiten Mail + 2 Anmeldelisten');
+  await admin('PUT', `${R}/${id}/html`, { html: '<!doctype html><html><head><title>x</title></head><body style="background:#123"><img src="https://bild.example/feuerwerk.png"><p>{Anrede}, Prost {Verein}</p></body></html>' });
+  a = await aushangPdf(DB, id, { html: async (h) => { gedruckt = h; return leer(); } });
+  assert.match(gedruckt, /<p>Liebe Mitglieder, Prost /);
+  assert.ok(gedruckt.includes('https://bild.example/feuerwerk.png'), 'Bilder aus dem Internet bleiben');
+  assert.ok(gedruckt.includes('Saisonfest'), 'Veranstaltungen als Block');
+  // Gotenberg nicht erreichbar: eigener Druck
+  a = await aushangPdf(DB, id, { html: async () => { throw new Error('weg'); } });
+  assert.equal(a.gestaltet, false);
+  await admin('DELETE', `${R}/${id}`);
+  await sql`delete from tco.kal_events where id = any(${ids}::int[])`;
+});
+
 test('Sendedatum: planen (nur mit Senderecht, nicht in der Vergangenheit), aufheben, Job sendet zum Zeitpunkt', async () => {
   let r = await admin('POST', R);
   const id = r.body.id as number;

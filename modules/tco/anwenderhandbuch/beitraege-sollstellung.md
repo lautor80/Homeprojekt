@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 10
 apps: /tco/beitraege, /tco/sollstellung
 fuer: Kassenwart
-stand: 2026-12-15
+stand: 2026-12-22
 ---
 In den **Mitgliedsbeiträgen** stehen alle Beitragsarten des Vereins mit ihren Beträgen je Zeitraum. Die **Sollstellung** zieht daraus die fälligen Beiträge per SEPA-Lastschrift ein – Mitgliedsbeiträge im Januar und Juli, Jugendtraining monatlich, dazu Verzehrabrechnungen und sonstige Forderungen.
 
@@ -107,6 +107,9 @@ Ein Lauf zeigt seinen Status und die Reiter **Positionen** und **Lastschriften**
 - **Druckvorschau**: das Protokoll des Laufs als PDF; dort **Nach Paperless übertragen**. Danach steht unter dem Status „In Paperless: DOKID …“.
 - **Datei herunterladen**: die SEPA-Datei erneut (nur mit Recht auf Bankdaten, weil die Datei IBANs im Klartext enthält).
 - **Stornieren**: nur solange die Datei erzeugt, aber noch keine Zahlung eingegangen ist; mit Begründung.
+- **An Bank senden**: Ist der Bankzugang eingerichtet und das Senden eingeschaltet, geht der Lauf ohne Hochladen als Sammellastschrift per FinTS an die Bank – nur bei Status „Datei erzeugt“ und solange die Fälligkeit nicht vorbei ist. Hast du die Datei schon im Online-Banking hochgeladen, **nicht** senden, sonst wird doppelt abgebucht. Ablauf und Freigabe wie im [Zahlungslauf](kapitel:tco-zahlungslauf).
+
+![Rückfrage vor dem Senden: Wurde die Datei schon hochgeladen, bitte nicht senden (Testdaten)](bilder/bank-senden-frage.png)
 
 Nach der Gutschrift liest du den Kontoauszug im Bankimport der [FI-Belege](kapitel:tco-fi-belege) ein. Die Sammelgutschrift wird dem Lauf zugeordnet und je Position auf die Erlöskonten gebucht; der Lauf steht dann auf **Verbucht**. In der Sollstellung ist danach nichts mehr zu tun.
 
@@ -171,6 +174,11 @@ Drei Rechte (Administration → Rollen): **Sollstellungen anzeigen**, **Lastschr
 - **So geht es:** Im Lauf **Datei herunterladen**.
 - **Wer darf:** Recht *Lastschriftlauf erzeugen* und Recht auf Bankdaten (die Datei enthält IBANs im Klartext).
 - **Danach:** Du bekommst dieselbe Datei noch einmal. Am Lauf ändert sich nichts; lade sie nicht ein zweites Mal bei der Bank hoch.
+
+### An Bank senden
+- **So geht es:** Im Lauf (Status „Datei erzeugt“) **An Bank senden** → **Jetzt senden** → Freigabe in der App bzw. TAN.
+- **Wer darf:** Recht *Lastschriftlauf erzeugen*, zusätzlich *Aufträge an die Bank senden* (FI-Belege) und Recht auf Bankdaten; nur mit eigener Anmeldung. Am Bankzugang muss das Senden eingeschaltet sein, und die Bank muss die Sammellastschrift für den Zugang freigeschaltet haben.
+- **Danach:** Die Bank hat die Sammellastschrift; der Knopf heißt **An Bank gesendet** mit Datum, ein zweites Senden geht nicht. Die Gutschrift verbuchst du wie bisher im Bankimport.
 
 ### Stornieren
 - **So geht es:** Im Lauf **Stornieren**, Begründung eingeben, bestätigen. Nur bei Status „Datei erzeugt“.

@@ -82,6 +82,9 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   // lesen: Auftragsliste (leer) kommt als JSON
   r = await rpc(key, 'tools/call', { name: 'lesen', arguments: { pfad: '/auftraege' } });
   assert.notEqual(r.body.result.isError, true, textVon(r));
+  // im Server auswerten: offene Aufträge aller Jahre zählen
+  r = await rpc(key, 'tools/call', { name: 'lesen', arguments: { pfad: '/auftraege', parameter: { jahr: 'ALL' }, filter: { status: 'Offen' }, anzahl: true } });
+  assert.deepEqual(JSON.parse(textVon(r)), { anzahl: 0 });
 
   // Pfad ohne GET-Schnittstelle (nur POST) wird abgelehnt
   r = await rpc(key, 'tools/call', { name: 'lesen', arguments: { pfad: '/gibt-es-nicht' } });

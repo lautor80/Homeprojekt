@@ -73,6 +73,74 @@ export function leseRoutenSammeln(app: FastifyInstance): Map<string, LeseRoute[]
   return je;
 }
 
+// ---------------------------------------------------------------------------
+// Auswerten von Listen im Server (filter, felder, gruppieren, anzahl, grenze)
+// Damit muss Claude lange Listen nicht ganz lesen – z. B. „Wie viele Aufträge sind offen?“ über alle Jahre.
+// ---------------------------------------------------------------------------
+const WERT = { type: ['string', 'number', 'boolean', 'null'] };
+export const AUSWERTEN_PARAMETER = {
+  filter: {
+    type: 'object',
+    description: 'nur bei Listen: Einträge, deren Feld passt. Wert oder Liste von Werten (eins davon); null = leer; "!Wert" = ungleich; '
+      + '"~Text" = enthält (ohne Groß/klein); verschachtelte Felder mit Punkt, z. B. {"status": "Offen", "abrechnung.status": "!bezahlt"}',
+    additionalProperties: { anyOf: [WERT, { type: 'array', items: WERT }] },
+  },
+  felder: { type: 'array', items: { type: 'string' }, description: 'nur diese Felder je Eintrag zurückgeben, z. B. ["auftragsnr", "kunde", "vk"]' },
+  gruppieren: { type: 'string', description: 'Feld, nach dem gezählt wird, z. B. "status" – liefert Anzahl (und Summe) je Wert' },
+  summe: { type: 'array', items: { type: 'string' }, description: 'Zahlenfelder, die summiert werden (gesamt und je Gruppe), z. B. ["vk"]' },
+  anzahl: { type: 'boolean', description: 'true: nur Anzahl (und Gruppen/Summen), keine Einträge' },
+  grenze: { type: 'integer', minimum: 1, description: 'höchstens so viele Einträge zurückgeben' },
+};
+const AUSWERTEN_SCHLUESSEL = ['filter', 'felder', 'gruppieren', 'summe', 'anzahl', 'grenze'] as const;
+
+/** Feld eines Eintrags, auch verschachtelt („abrechnung.status“) */
+function feldWert(e: unknown, feld: string): unknown {
+  let w: unknown = e;
+  for (const teil of feld.split('.')) {
+    if (w === null || typeof w !== 'object') return undefined;
+    w = (w as Record<string, unknown>)[teil];
+  }
+  return w;
+}
+const leer = (w: unknown) => w === null || w === undefined || w === '';
+const gleich = (w: unknown, soll: unknown) => (soll === null ? leer(w) : String(w ?? '').toLowerCase() === String(soll).toLowerCase());
+function passt(w: unknown, soll: unknown): boolean {
+  if (Array.isArray(soll)) return soll.some((s) => passt(w, s));
+  if (typeof soll === 'string' && soll.startsWith('!')) return !passt(w, soll.slice(1) === '' ? null : soll.slice(1));
+  if (typeof soll === 'string' && soll.startsWith('~')) return String(w ?? '').toLowerCase().includes(soll.slice(1).toLowerCase());
+  return gleich(w, soll);
+}
+const zahl = (w: unknown) => { const n = typeof w === 'number' ? w : Number(w); return Number.isFinite(n) ? n : 0; };
+const runden = (n: number) => Math.round(n * 100) / 100;
+
+/** wertet eine JSON-Antwort aus; ohne Auswerte-Angaben bleibt sie unverändert */
+export function auswerten(daten: unknown, a: Record<string, unknown>): { ergebnis: unknown } | { fehler: string } {
+  if (!AUSWERTEN_SCHLUESSEL.some((k) => a[k] !== undefined && a[k] !== null)) return { ergebnis: daten };
+  if (!Array.isArray(daten)) return { fehler: 'filter, felder, gruppieren, summe, anzahl und grenze gehen nur bei Abfragen, die eine Liste liefern.' };
+  const filter = (a.filter && typeof a.filter === 'object' ? a.filter : {}) as Record<string, unknown>;
+  const treffer = daten.filter((e) => Object.entries(filter).every(([f, soll]) => passt(feldWert(e, f), soll)));
+  const summen = Array.isArray(a.summe) ? a.summe.map(String) : [];
+  const summiere = (liste: unknown[]) => Object.fromEntries(summen.map((f) => [f, runden(liste.reduce<number>((s, e) => s + zahl(feldWert(e, f)), 0))]));
+  const kopf: Record<string, unknown> = { anzahl: treffer.length, ...(daten.length !== treffer.length ? { von: daten.length } : {}) };
+  if (summen.length) kopf.summe = summiere(treffer);
+  if (a.gruppieren) {
+    const g = new Map<string, unknown[]>();
+    for (const e of treffer) {
+      const w = feldWert(e, String(a.gruppieren));
+      const k = leer(w) ? '(leer)' : typeof w === 'object' ? JSON.stringify(w) : String(w);
+      g.set(k, [...(g.get(k) ?? []), e]);
+    }
+    kopf.gruppen = [...g].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0]))
+      .map(([wert, l]) => ({ wert, anzahl: l.length, ...(summen.length ? { summe: summiere(l) } : {}) }));
+  }
+  if (a.anzahl === true) return { ergebnis: kopf };
+  const felder = Array.isArray(a.felder) ? a.felder.map(String) : null;
+  const grenze = Number(a.grenze) > 0 ? Math.floor(Number(a.grenze)) : null;
+  const eintraege = (grenze ? treffer.slice(0, grenze) : treffer)
+    .map((e) => (felder ? Object.fromEntries(felder.map((f) => [f, feldWert(e, f) ?? null])) : e));
+  return { ergebnis: { ...kopf, ...(grenze && treffer.length > grenze ? { gezeigt: grenze } : {}), eintraege } };
+}
+
 /** ein Modul, auf das der Aufrufer Zugriff hat (oauth: Freigabe je Funktion beim Claude-Zugriff über OAuth) */
 interface Zugang { modul: ServerModule; schluessel: string; name: string; rechte: Set<string>; oauth?: Rechte }
 
@@ -115,13 +183,16 @@ function werkzeuge(zugaenge: Zugang[]) {
     {
       name: 'lesen', title: 'Daten lesen',
       description: 'Führt eine lesende Abfrage (GET) aus und gibt das Ergebnis als JSON zurück. pfad relativ zum Modul, Pfadparameter '
-        + 'schon eingesetzt (z. B. "/auftraege/2026_0015"); weitere Angaben als parameter (Query-String). Ändert nie Daten.',
+        + 'schon eingesetzt (z. B. "/auftraege/2026_0015"); weitere Angaben als parameter (Query-String). Ändert nie Daten. '
+        + 'Bei Listen wertet der Server selbst aus: filter, felder, gruppieren, anzahl, grenze – z. B. offene Euroflex-Aufträge zählen: '
+        + 'pfad "/auftraege", parameter {"jahr": "ALL"}, filter {"status": "Offen"}, anzahl true.',
       inputSchema: {
         type: 'object',
         properties: {
           ...modulParam,
           pfad: { type: 'string', description: 'z. B. "/auftraege" oder "/auftraege/2026_0015"' },
           parameter: { type: 'object', description: 'Query-Parameter, z. B. {"jahr": "2026"}', additionalProperties: { type: ['string', 'number', 'boolean'] } },
+          ...AUSWERTEN_PARAMETER,
         },
         required: [...pflicht, 'pfad'], additionalProperties: false,
       },
@@ -235,7 +306,14 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
         return text(`Fehler ${res.statusCode}: ${meldung}`, true);
       }
       if (typ.includes('json')) {
-        try { return text(kuerzen(JSON.stringify(JSON.parse(res.body), null, 1))); } catch { return text(kuerzen(res.body)); }
+        let daten: unknown;
+        try { daten = JSON.parse(res.body); } catch { return text(kuerzen(res.body)); }
+        const aw = auswerten(daten, a);
+        if ('fehler' in aw) return text(aw.fehler, true);
+        const t = JSON.stringify(aw.ergebnis, null, 1);
+        return text(Array.isArray(daten) && t.length > MAX_ZEICHEN
+          ? `${kuerzen(t)}\nHinweis: Liste mit ${Array.isArray(aw.ergebnis) ? aw.ergebnis.length : '?'} Einträgen – mit filter, felder, anzahl oder gruppieren eingrenzen.`
+          : kuerzen(t));
       }
       if (typ.startsWith('text/') || typ.includes('csv')) return text(kuerzen(res.body));
       return text(`Datei (${typ || 'unbekannter Typ'}, ${res.rawPayload.length} Bytes) – Inhalt wird nicht übertragen.`);

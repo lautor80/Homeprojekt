@@ -284,7 +284,7 @@ flowchart LR
 | projekte | 27 |
 | prozessplan | 3 |
 | rueckmeldungen | 5 |
-| rundschreiben | 25 |
+| rundschreiben | 26 |
 | schluessel | 25 |
 | schnupper | 8 |
 | soll | 12 |
