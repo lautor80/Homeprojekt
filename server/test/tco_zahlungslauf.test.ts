@@ -216,6 +216,12 @@ test('Trainerpflege: Vergütungsart setzen und lesen', async () => {
   assert.equal(r.status, 200, JSON.stringify(r.body));
   r = await admin('GET', '/api/m/tco/jt/entgelte');
   assert.equal(r.body.trainer.find((t: any) => t.adrnr === JURI).verguetungsart, 'GUTSCHRIFT');
+  // Spalte „Pauschale Jahr“ im Reiter Trainer: nur Übungsleiter-/Ehrenamtspauschale, gleiche Summen wie im Zahlungslauf
+  const zl = (await admin('GET', `${Z}/init`)).body;
+  assert.equal(r.body.pauschalen.warnung_prozent, zl.konfig.warnung_prozent);
+  assert.deepEqual(r.body.pauschalen.je.map((p: any) => [p.adrnr, p.art, p.grenze]), [[JAN, 'UL', 3300]]);
+  const jan = zl.jahressummen.find((j: any) => j.adrnr === JAN);
+  if (jan && jan.jahr === r.body.pauschalen.jahr) assert.equal(r.body.pauschalen.je[0].bezahlt, jan.bezahlt);
   // Steuernummer ändern lässt die Vergütungsart stehen
   await admin('PUT', '/api/m/tco/jt/trainer', { adrnr: JURI, aktiv: true, steuernummer: '040/123/45678' });
   assert.equal((await sql`select verguetungsart from tco.mitgliedera where adrnr = ${JURI}`)[0].verguetungsart, 'GUTSCHRIFT');

@@ -57,6 +57,10 @@ Je Person mit Vergütungsart `UL`/`EA`: bezahlte Trainerentgelte im Kalenderjahr
 Hinweis ab `warnung_prozent` der Jahresgrenze, Warnung darüber mit dem übersteigenden Betrag (`pauschalenHinweis`). Der Hinweis wird an
 der Position gespeichert. Grenzen als Einstellung (Standard 3.300 € / 960 €).
 
+Dieselben Jahressummen (`jahressummen`) liefert `GET /api/m/tco/jt/entgelte` als `pauschalen { jahr, warnung_prozent, je[] }` für alle
+Trainer mit `UL`/`EA` – angezeigt in der Abrechnung Jugendtraining → Reiter **Trainer**, Spalte „Pauschale Jahr“ (Balken, Tooltip mit
+bezahlt / im Lauf / frei). Entscheidung Torsten 22.12.2026: keine eigene Pauschalen-App, der Stand gehört zu den Trainerdaten.
+
 ### Jahreserklärung (Migration 248)
 
 `tco.pauschale_erklaerung` (PK `adrnr, jahr`): `art` UL/EA, `weg` `SELBST` (Trainer bestätigt in „Meine Trainingszeiten“,

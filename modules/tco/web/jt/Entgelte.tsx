@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Button, ComboBox, ComboBoxItem, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus,
-  Option, Select, SegmentedButton, SegmentedButtonItem, Text, Title, Toolbar, ToolbarSpacer,
+  Option, ProgressIndicator, Select, SegmentedButton, SegmentedButtonItem, Text, Title, Toolbar, ToolbarSpacer,
 } from '@ui5/webcomponents-react';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -29,7 +29,9 @@ const jahrHeute = () => new Date().getFullYear();
 
 /** Vergütungsart je Trainer – Grundlage der Warnung vor der Jahresgrenze im Zahlungslauf */
 const VERGUETUNG = [['', '– nicht festgelegt –'], ['UL', 'Übungsleiterpauschale'], ['EA', 'Ehrenamtspauschale'], ['GUTSCHRIFT', 'Gutschrift'], ['RECHNUNG', 'Rechnung']] as const;
-interface Daten { entgelte: Entgelt[]; trainer: Trainer[]; mitglieder: { adrnr: string; name: string; trainer: boolean }[]; benutzer: { id: string; name: string; username: string }[] }
+/** Stand der Pauschale im laufenden Jahr (bezahlt + offene Zahlungsläufe) */
+interface Pauschale { adrnr: string; jahr: number; art: 'UL' | 'EA'; grenze: number; bezahlt: number; geplant: number }
+interface Daten { pauschalen?: { jahr: number; warnung_prozent: number; je: Pauschale[] }; entgelte: Entgelt[]; trainer: Trainer[]; mitglieder: { adrnr: string; name: string; trainer: boolean }[]; benutzer: { id: string; name: string; username: string }[] }
 
 const STATE = { OLD: 'None', CUR: 'Positive', FUT: 'Information' } as const;
 const FILTER = [['OLD', 'Abgelaufen'], ['CUR', 'Aktuell'], ['FUT', 'Künftig'], ['ALL', 'Alle']] as const;
@@ -118,6 +120,24 @@ export function Entgelte({ onChanged, teil = 'entgelte', aktiv = true }: { onCha
           </Select>
         )
         : VERGUETUNG.find(([k]) => k === (row.original.verguetungsart ?? ''))?.[1] ?? '–'),
+    },
+    {
+      Header: `Pauschale ${d?.pauschalen?.jahr ?? jahrHeute()}`, id: 'pauschale', width: 270, disableSortBy: true,
+      Cell: ({ row }: Cell) => {
+        const p = d?.pauschalen?.je.find((x) => x.adrnr === row.original.adrnr);
+        if (!p) return '–';
+        const summe = p.bezahlt + p.geplant;
+        const proz = Math.round((summe / p.grenze) * 100);
+        const state = proz > 100 ? 'Negative' : proz >= (d?.pauschalen?.warnung_prozent ?? 80) ? 'Critical' : 'Positive';
+        const tip = `Bezahlt ${eur(p.bezahlt)}${p.geplant ? `, in offenen Zahlungsläufen ${eur(p.geplant)}` : ''} – Grenze ${eur(p.grenze)}`
+          + (proz > 100 ? `; ${eur(summe - p.grenze)} darüber sind steuer- und ggf. sozialversicherungspflichtig` : `; frei noch ${eur(p.grenze - summe)}`);
+        return (
+          <FlexBox alignItems="Center" title={tip} style={{ gap: '0.5rem', width: '100%' }}>
+            <ProgressIndicator value={Math.min(proz, 100)} valueState={state} hideValue style={{ width: '4rem', flex: 'none' }} />
+            <ObjectStatus state={state === 'Positive' ? 'None' : state}>{`${eur(summe)} von ${eur(p.grenze)}`}</ObjectStatus>
+          </FlexBox>
+        );
+      },
     },
     {
       // Jahreserklärung (UL/EA): Freibetrag nicht anderweitig genutzt · Gutschrift: USt-Daten und Datum der Vereinbarung
