@@ -52,11 +52,11 @@ export function validatePassword(pw: string): string | null {
 
 export const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 
-export async function createSession(req: FastifyRequest, reply: FastifyReply, userId: string): Promise<void> {
+export async function createSession(req: FastifyRequest, reply: FastifyReply, userId: string, o: { zweifaktor?: boolean } = {}): Promise<void> {
   const token = crypto.randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + config.sessionHours * 3600_000);
-  await sql`insert into core.sessions (token_hash, user_id, expires_at, ip, user_agent)
-            values (${sha256(token)}, ${userId}, ${expires}, ${req.ip}, ${req.headers['user-agent'] ?? null})`;
+  await sql`insert into core.sessions (token_hash, user_id, expires_at, ip, user_agent, zweifaktor)
+            values (${sha256(token)}, ${userId}, ${expires}, ${req.ip}, ${req.headers['user-agent'] ?? null}, ${o.zweifaktor ?? false})`;
   await sql`delete from core.sessions where expires_at < now()`;
   reply.setCookie(SESSION_COOKIE, token, {
     path: '/',
@@ -159,18 +159,42 @@ export function registerAuth(app: FastifyInstance): void {
 
     const token = req.cookies[SESSION_COOKIE];
     if (!token) return;
-    const [s] = await sql`select s.user_id, u.username as ursprung from core.sessions s
-                            left join core.users u on u.id = s.ursprung_user_id and s.ursprung_user_id <> s.user_id
-                          where s.token_hash = ${sha256(token)} and s.expires_at > now()`;
-    if (s) {
-      req.user = await loadUser(s.user_id);
-      if (req.user) {
-        req.sitzung = sha256(token);
-        if (s.ursprung) req.user.echterBenutzer = s.ursprung as string;
-      }
+    const hash = sha256(token);
+    const [s] = await sql`select s.user_id, o.username as ursprung,
+                                 (s.zuletzt_aktiv < now() - make_interval(mins => ${await inaktivMinuten()})) as abgelaufen,
+                                 (s.zuletzt_aktiv < now() - interval '1 minute') as auffrischen
+                            from core.sessions s left join core.users o on o.id = s.ursprung_user_id and s.ursprung_user_id <> s.user_id
+                           where s.token_hash = ${hash} and s.expires_at > now()`;
+    if (!s) return;
+    // Abmeldung bei Inaktivität (Administration → System → Sicherheit): Nur Bedienung zählt – die Oberfläche schickt
+    // „x-portal-aktiv: 1“, wenn in den letzten zwei Minuten jemand geklickt oder getippt hat; Abfragen im Hintergrund nicht.
+    if ((await inaktivMinuten()) > 0 && s.abgelaufen) {
+      await sql`delete from core.sessions where token_hash = ${hash}`;
+      await sql`delete from core.sperren where sitzung = ${hash}`;
+      const [u] = await sql`select username from core.users where id = ${s.user_id}`;
+      await sql`insert into core.anmeldungen (konto, user_id, ip, user_agent, ergebnis)
+                values (${String(u?.username ?? '').toLowerCase()}, ${s.user_id}, ${req.ip}, ${String(req.headers['user-agent'] ?? '').slice(0, 300) || null}, 'INAKTIV')`.catch(() => undefined);
+      return;
+    }
+    if (s.auffrischen && req.headers['x-portal-aktiv'] === '1') await sql`update core.sessions set zuletzt_aktiv = now() where token_hash = ${hash}`;
+    req.user = await loadUser(s.user_id);
+    if (req.user) {
+      req.sitzung = hash;
+      if (s.ursprung) req.user.echterBenutzer = s.ursprung as string;
     }
   });
 }
+
+/** Abmeldung nach so vielen Minuten ohne Bedienung; 0 = aus (Einstellung „sicherheit.inaktiv_minuten“, 30 s zwischengespeichert) */
+let inaktivCache: { wert: number; bis: number } | null = null;
+export async function inaktivMinuten(): Promise<number> {
+  if (inaktivCache && inaktivCache.bis > Date.now()) return inaktivCache.wert;
+  const [r] = await sql`select value from core.settings where key = 'sicherheit.inaktiv_minuten'`;
+  const n = Number(r?.value ?? 0);
+  inaktivCache = { wert: Number.isFinite(n) && n > 0 ? Math.round(n) : 0, bis: Date.now() + 30_000 };
+  return inaktivCache.wert;
+}
+export const inaktivCacheLeeren = () => { inaktivCache = null; };
 
 /**
  * API-Schlüssel für die Basis (Modul „core“, 09.12.2026): Nur wenige Kernschnittstellen sind per Schlüssel erreichbar – zurzeit der

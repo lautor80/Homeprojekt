@@ -33,14 +33,15 @@ export const config = {
   gotenbergUrl: process.env.GOTENBERG_URL ?? 'http://gotenberg:3000',
   /** Gültigkeit einer Sitzung in Stunden. */
   sessionHours: Number(process.env.SESSION_HOURS ?? 12),
-  /** Cookie nur über HTTPS senden (hinter Reverse Proxy mit TLS auf true setzen). */
+  /** Cookie nur über HTTPS senden (hinter Reverse Proxy mit TLS auf true setzen; Ausnahme HEIMNETZ, siehe sicherheit.ts). */
   secureCookies: process.env.SECURE_COOKIES === 'true',
   /**
    * X-Forwarded-For des vorgeschalteten Proxys vertrauen. Nur einschalten, wenn der App-Port
    * ausschließlich über einen Reverse Proxy erreichbar ist – sonst lassen sich die IP-basierten
    * Sperren (Login, API-Schlüssel) mit gefälschten Headern umgehen.
    * „true“ = genau eine Station (Caddy, Nginx Proxy Manager, Pangolin): es zählt die Adresse, die der Proxy selbst
-   * einträgt, nicht was der Besucher mitschickt. Eine Zahl = so viele Stationen (siehe sicherheit.ts).
+   * einträgt, nicht was der Besucher mitschickt. Eine Zahl = so viele Stationen. „auto“ = eine Station, wenn sie im
+   * eigenen Netz steht (siehe sicherheit.ts).
    */
   trustProxy: proxyVertrauen(process.env.TRUST_PROXY),
   /**

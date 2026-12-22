@@ -36,6 +36,7 @@ import { einstellungSetzen, useEinstellung, type Navigation } from '../benutzerE
 import { useFavoriten } from '../favoriten';
 import { SaisonKopf } from './Saison';
 import { ZweiFaktorDialog } from './ZweiFaktorDialog';
+import { SitzungenDialog } from './SitzungenDialog';
 
 /** Navigation (#646): Bezeichnungen der persönlichen Einstellung im Benutzermenü */
 const NAVIGATION: Record<Navigation, string> = { auto: 'Automatisch (Handy und Tablet: Kacheln)', kacheln: 'Immer Kacheln', leiste: 'Immer Seitenleiste' };
@@ -88,6 +89,7 @@ export function Shell() {
   const [pwOpen, setPwOpen] = useState(false);
   const [pushOpen, setPushOpen] = useState(false);
   const [zfOpen, setZfOpen] = useState(false);
+  const [sitzungenOpen, setSitzungenOpen] = useState(false);
   // nach einer Anmeldung mit Notfallcode daran erinnern, neue Codes zu erstellen bzw. die App neu einzurichten
   useEffect(() => {
     if (!sessionStorage.getItem('portal:notfallcode-benutzt')) return;
@@ -327,6 +329,7 @@ export function Shell() {
         <UserMenuItem icon="bell" text="Benachrichtigungen" onClick={() => { setMenuOpen(false); setPushOpen(true); }} />
         <UserMenuItem icon="key" text="Passwort ändern" onClick={() => { setMenuOpen(false); setPwOpen(true); }} />
         <UserMenuItem icon="locked" text="Zwei-Faktor-Anmeldung" onClick={() => { setMenuOpen(false); setZfOpen(true); }} />
+        <UserMenuItem icon="laptop" text="Meine Sitzungen" onClick={() => { setMenuOpen(false); setSitzungenOpen(true); }} />
         {/* aktive Version im Benutzermenü – Klick zeigt alle Versionen mit neuen Apps und Änderungen (Neu laden: Knopf am Logo) */}
         <UserMenuItem icon="history" text={versionImMenue.text} additionalText={versionImMenue.zusatz} tooltip={versionImMenue.titel}
                       onClick={() => { setMenuOpen(false); setVersionenOpen(true); }} />
@@ -336,6 +339,7 @@ export function Shell() {
 
       {pushOpen && <PushDialog onClose={() => setPushOpen(false)} />}
       {zfOpen && <ZweiFaktorDialog onClose={() => setZfOpen(false)} />}
+      {sitzungenOpen && <SitzungenDialog onClose={() => setSitzungenOpen(false)} />}
       {versionenOpen && <VersionenDialog aktiv={versionImMenue.nummer} titel={versionImMenue.titel} onClose={() => setVersionenOpen(false)}
                                          onApp={(p) => { setVersionenOpen(false); gehe(p); }} />}
       <Dialog open={pwOpen} headerText="Passwort ändern" onClose={() => setPwOpen(false)} style={{ width: DIALOG_BREITE.S }}>

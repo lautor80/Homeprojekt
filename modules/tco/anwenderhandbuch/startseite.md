@@ -3,7 +3,7 @@ titel: Startseite, Menü und Suche
 teil: 1
 reihenfolge: 20
 fuer: alle
-stand: 2026-12-17
+stand: 2026-12-22
 ---
 Nach der Anmeldung landest du auf der Startseite. Von hier aus erreichst du alle Apps, die du nutzen darfst. Was du siehst, hängt von deinen Aufgaben im Verein ab: Ein Mitglied sieht andere Kacheln als der Kassenwart.
 
@@ -125,12 +125,13 @@ Hinter deinem Avatar findest du:
 - **Benachrichtigungen**: Push-Nachrichten aufs Handy einschalten, siehe [Mit dem Portal arbeiten](kapitel:tco-bedienung).
 - **Passwort ändern**.
 - **Zwei-Faktor-Anmeldung**: zusätzlicher Schutz mit einer Authenticator-App, siehe unten.
+- **Meine Sitzungen**: auf welchen Geräten du angemeldet bist, andere Geräte abmelden, siehe unten.
 - **Helles Design** oder **Dunkles Design**.
 - **Abmelden**.
 
-## Zwei-Faktor-Anmeldung (freiwillig)
+## Zwei-Faktor-Anmeldung
 
-Mit der Zwei-Faktor-Anmeldung braucht man zum Anmelden außer dem Kennwort einen Code vom Handy. Das ist freiwillig, für Vorstand und Kassenwart aber sehr zu empfehlen.
+Mit der Zwei-Faktor-Anmeldung braucht man zum Anmelden außer dem Kennwort einen Code vom Handy. Für die meisten ist sie freiwillig. Für manche Rollen, zum Beispiel Vorstand oder Kassenwart, kann der Administrator sie zur Pflicht machen. Dann zeigt das Portal nach der Anmeldung nur die Seite **Zwei-Faktor-Anmeldung einrichten**, bis du sie eingerichtet hast, und abschalten kannst du sie nicht mehr.
 
 ![Dialog „Zwei-Faktor-Anmeldung“ aus dem Benutzermenü: Einrichten startet die Kopplung mit der Authenticator-App](bilder/zwei-faktor.png)
 
@@ -142,6 +143,18 @@ Mit der Zwei-Faktor-Anmeldung braucht man zum Anmelden außer dem Kennwort einen
 Ab jetzt fragt das Portal nach dem Kennwort nach dem Code. Statt des Codes geht auch ein Notfallcode, jeder nur einmal.
 
 > Handy weg und Notfallcodes weg? Dann kann der Administrator die Zwei-Faktor-Anmeldung zurücksetzen. Danach meldest du dich wieder nur mit dem Kennwort an.
+
+## Meine Sitzungen
+
+Im Benutzermenü unter **Meine Sitzungen** siehst du jedes Gerät, auf dem du gerade angemeldet bist, mit Browser, Adresse und wann du dort zuletzt etwas getan hast. Darunter stehen deine letzten Anmeldungen und Fehlversuche.
+
+![Dialog „Meine Sitzungen“: zwei angemeldete Geräte, darunter die letzten Anmeldungen mit einem Fehlversuch in Rot (Testdaten)](bilder/meine-sitzungen.png)
+
+- **Beenden** neben einem Gerät meldet dieses Gerät ab. Wer dort sitzt, muss sich neu anmelden.
+- **Überall sonst abmelden** meldet alle Geräte außer dem, an dem du gerade sitzt, ab. Das ist nützlich, wenn du dich auf einem fremden Rechner nicht abgemeldet hast oder dein Handy verloren ist.
+- Siehst du ein Gerät, das du nicht kennst, oder Fehlversuche, die nicht von dir sind: beende die Sitzung, ändere dein Kennwort und richte die Zwei-Faktor-Anmeldung ein.
+
+Hat der Verein eine **Abmeldung bei Inaktivität** eingestellt, endet eine Sitzung nach so vielen Minuten ohne Klick oder Eingabe. Der Dialog nennt die Zeit.
 
 ## Das Portal als App aufs Handy legen
 

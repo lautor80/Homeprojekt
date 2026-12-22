@@ -14,7 +14,7 @@ interface Einrichtung { geheimnis: string; link: string; qr: string }
  * Zwei-Faktor-Anmeldung (Benutzermenü, freiwillig): einrichten mit QR-Code und Bestätigungscode, Notfallcodes anzeigen
  * und herunterladen, neue Notfallcodes erzeugen, abschalten. Der Server steht in server/src/routes/zweifaktor.ts.
  */
-export function ZweiFaktorDialog({ onClose }: { onClose: () => void }) {
+export function ZweiFaktorDialog({ onClose, pflicht }: { onClose: () => void; pflicht?: boolean }) {
   const { me } = useSession();
   const [stand, setStand] = useState<Stand | null>(null);
   const [einrichtung, setEinrichtung] = useState<Einrichtung | null>(null);
@@ -122,20 +122,20 @@ export function ZweiFaktorDialog({ onClose }: { onClose: () => void }) {
     );
     knoepfe = <>
       <Button onClick={() => { setError(null); setEingabe(''); setMitKennwort('codes'); }}>Neue Notfallcodes</Button>
-      <Button design="Negative" onClick={() => { setError(null); setEingabe(''); setMitKennwort('aus'); }}>Abschalten</Button>
+      {!pflicht && <Button design="Negative" onClick={() => { setError(null); setEingabe(''); setMitKennwort('aus'); }}>Abschalten</Button>}
       <Button design="Emphasized" onClick={onClose}>Schließen</Button>
     </>;
   } else {
     inhalt = (
       <Text style={{ display: 'block' }}>
-        Mit der Zwei-Faktor-Anmeldung braucht man zur Anmeldung neben dem Kennwort einen Code, den eine App auf Ihrem Handy alle
-        30 Sekunden neu erzeugt. Wer Ihr Kennwort kennt, kommt so ohne Ihr Handy nicht in Ihr Konto. Die Einrichtung ist freiwillig
-        und dauert etwa eine Minute.
+        Mit der Zwei-Faktor-Anmeldung braucht man zur Anmeldung neben dem Kennwort einen Code, den eine App auf deinem Handy alle
+        30 Sekunden neu erzeugt. Wer dein Kennwort kennt, kommt so ohne dein Handy nicht in dein Konto.
+        {pflicht ? ' Deine Rolle verlangt sie – ohne geht es nicht weiter.' : ' Die Einrichtung ist freiwillig.'} Sie dauert etwa eine Minute.
       </Text>
     );
     knoepfe = <>
       <Button design="Emphasized" icon="locked" loading={busy} onClick={einrichten}>Einrichten</Button>
-      <Button onClick={onClose}>Schließen</Button>
+      <Button onClick={onClose}>{pflicht ? 'Später' : 'Schließen'}</Button>
     </>;
   }
 

@@ -1,7 +1,7 @@
 /** Härtung nach außen – reine Logik (ohne Datenbank): Header, Proxy-Vertrauen, Zähler der Sperren */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CSP, HSTS, Zaehler, cookieSicher, imNetz, netzeLesen, proxyEinstellung, proxyOhneVertrauen, proxyVertrauen, sicherheitsHeader } from '../src/sicherheit.js';
+import { CSP, HSTS, Zaehler, cookieSicher, eigenesNetz, imNetz, netzeLesen, perHttps, proxyEinstellung, proxyOhneVertrauen, proxyVertrauen, sicherheitsHeader } from '../src/sicherheit.js';
 
 test('Sicherheits-Header: Grundschutz immer, HSTS nur über HTTPS, CSP nur für HTML und nur eingeschaltet', () => {
   const daten = sicherheitsHeader({ https: false, html: false, csp: true });
@@ -40,6 +40,24 @@ test('TRUST_PROXY: „true“ heißt genau eine Station, eine Zahl so viele, all
   assert.equal(proxyEinstellung(false), false);
   const eine = proxyEinstellung(1) as (a: string, i: number) => boolean;
   assert.deepEqual([eine('x', 0), eine('x', 1)], [true, false], 'nur die Verbindung selbst (der Proxy) ist vertrauenswürdig');
+});
+
+test('TRUST_PROXY=auto: nur eine Station und nur aus dem eigenen Netz', () => {
+  assert.equal(proxyVertrauen('auto'), 'auto');
+  const auto = proxyEinstellung('auto') as (a: string, i: number) => boolean;
+  for (const a of ['127.0.0.1', '10.1.2.3', '172.18.0.5', '192.168.178.105', '100.89.137.2', '::ffff:172.20.0.2', '::1', 'fd00::1', 'fe80::1']) assert.equal(auto(a, 0), true, a);
+  for (const a of ['203.0.113.5', '172.32.0.1', '100.128.0.1', '8.8.8.8', '2001:db8::1', '::ffff:1.2.3.4']) assert.equal(auto(a, 0), false, a);
+  assert.equal(auto('10.0.0.1', 1), false, 'nur die Verbindung selbst');
+  assert.equal(eigenesNetz('192.169.0.1'), false);
+  assert.equal(proxyOhneVertrauen('auto', { 'x-forwarded-for': '203.0.113.5' }), false);
+});
+
+test('SECURE_COOKIES=auto: HTTPS direkt oder laut Proxy', () => {
+  assert.equal(perHttps({ protocol: 'https', headers: {} }), true);
+  assert.equal(perHttps({ protocol: 'http', headers: { 'x-forwarded-proto': 'https' } }), true);
+  assert.equal(perHttps({ protocol: 'http', headers: { 'x-forwarded-proto': 'HTTPS, http' } }), true);
+  assert.equal(perHttps({ protocol: 'http', headers: { 'x-forwarded-proto': 'http' } }), false);
+  assert.equal(perHttps({ protocol: 'http', headers: {} }), false);
 });
 
 test('Proxy ohne Vertrauen: X-Forwarded-For vorhanden, aber TRUST_PROXY aus', () => {

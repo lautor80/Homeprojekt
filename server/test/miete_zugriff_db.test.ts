@@ -158,6 +158,24 @@ test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine
   const fuerAdmin = e.find((x) => x.userId === adminId);
   assert.deepEqual(fuerAdmin?.zaehler.map((z) => z.bezeichnung).sort(), ['Allgemeinstrom', 'Strom OG', 'Wärmepumpe']);
 
+  // Paperless-Dokumente per Nummer: nur, was im eigenen Bereich verknüpft ist (Sicherheitsprüfung 21.12.2026)
+  admin.haus(h2);
+  const vs2 = ok(await admin('POST', `${M}/versorgung`, { zaehler_id: z2, anbieter: 'EnBW', beginn: '2025-01-01', frist_wert: 1, frist_einheit: 'monate', preis: { arbeitspreis: 30 } })).id;
+  admin.haus(null);
+  const vsEg = ok(await admin('POST', `${M}/versorgung`, { zaehler_id: zEg, anbieter: 'EnBW', beginn: '2025-01-01', frist_wert: 1, frist_einheit: 'monate', preis: { arbeitspreis: 30 } })).id;
+  await sql`insert into miete.versorgung_anlagen (versorgung_id, dateiname, paperless_id, erstellt_von) values
+              (${vs2}, 'fremdes Haus', 9001, 'admin'), (${vsOg}, 'fremde Wohnung', 9002, 'admin'), (${vsEg}, 'eigene Wohnung', 9003, 'admin')`;
+  nein(await nils('GET', `${M}/paperless/9001/datei`), /anderen Haus/);
+  nein(await nils('GET', `${M}/paperless/9002/datei`), /anderen Haus/);
+  nein(await nils('GET', `${M}/paperless/9999/datei`));
+  // eigenes Dokument: Prüfung bestanden – hier fehlt nur das Paperless selbst
+  assert.match(JSON.stringify((await nils('GET', `${M}/paperless/9003/datei`)).body), /nicht eingerichtet/);
+  // ganzes Haus 1: Dokument von Haus 2 bleibt gesperrt
+  ok(await admin('PUT', `${M}/zugriff/${nilsId}`, { ganzesHaus: true }));
+  nein(await nils('GET', `${M}/paperless/9001/datei`), /anderen Haus/);
+  assert.match(JSON.stringify((await nils('GET', `${M}/paperless/9002/datei`)).body), /nicht eingerichtet/);
+  ok(await admin('PUT', `${M}/zugriff/${nilsId}`, { einheiten: [eg] }));
+
   // Arbeitsvorrat läuft auch für den beschränkten Benutzer
   ok(await nils('GET', '/api/arbeitsvorrat'));
 });
