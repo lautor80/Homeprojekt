@@ -2,7 +2,8 @@
 
 Stand 16.12.2026 · umgesetzt: Stufe S1 und S2 (Homepage, Issue #697, Migration 192), Stufe S3 (Facebook-Seite,
 Issue #698, Migration 195) und Stufe S4 (Instagram, Issue #699, Migration 208) aus dem [Konzept](veroeffentlichen-konzept.md).
-Die Gegenrichtung (die Homepage holt Termine, Ergebnisse und Sponsoren aus dem Portal) beschreibt [Homepage-Bausteine](homepage-bausteine.md).
+Die Gegenrichtung (die Homepage holt Termine, Ergebnisse und Sponsoren aus dem Portal) beschreibt [Homepage-Bausteine](homepage-bausteine.md),
+alle Wege samt Instagram und Claude der [Datenaustausch](homepage-datenaustausch.md).
 
 Ein Beitrag wird im Portal einmal geschrieben, auf Bildrechte geprüft, von einer zweiten Person freigegeben und dann
 auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/veroeffentlichen`).
