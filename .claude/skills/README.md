@@ -33,6 +33,19 @@ Aus dem Plugin `superpowers@claude-plugins-official` (MIT, Commit `22f0b463e7a5e
 
 Nicht übernommen: der Hook `using-superpowers` (zwingt vor jeder Antwort Skills auf), `brainstorming` (sperrt das Bauen bis zur Freigabe eines Design-Dokuments, Threads würden stehen bleiben), `subagent-driven-development`/`dispatching-parallel-agents` (viele Hilfs-Agenten, teuer), `using-git-worktrees`, `finishing-a-development-branch` (lokales Mergen), sowie Dopplungen: `systematic-debugging` (= diagnosing-bugs), `test-driven-development` (= tdd), `writing-skills` (= writing-for-agents), `requesting-code-review` (= eingebautes /code-review).
 
+## Zusätzlich aus example-skills (anthropics/skills)
+
+Aus dem Plugin `example-skills@anthropic-agent-skills` (Commit `c82f95bc9d46711013adb11f692bcd915f559ce0`) nur zwei Skills, unverändert:
+
+| Skill | Aufruf | Wofür |
+|---|---|---|
+| webapp-testing | automatisch | Portal lokal starten und mit Playwright durchklicken, Screenshots, Browser-Konsole lesen |
+| mcp-builder | automatisch | Anleitung für MCP-Server, z. B. den Portal-Zugang für Claude (Transport nur lesend) |
+
+Achtung: `mcp-builder/scripts/evaluation.py` ruft die Claude-API mit eigenem API-Schlüssel auf und kostet extra. Nicht ohne Torstens Zustimmung ausführen.
+
+Nicht übernommen: `skill-creator`, `brand-guidelines` (über Torstens Konto ohnehin da; brand-guidelines ist Anthropic-Design und passt nicht zum TCO), `frontend-design` (drängt zu eigenwilligem Design, widerspricht dem einheitlichen Portal-Look), `algorithmic-art`, `canvas-design`, `theme-factory`, `slack-gif-creator`, `internal-comms`, `doc-coauthoring`, `web-artifacts-builder` (kein Bezug zum Portal).
+
 ## Bewusst weggelassen
 
 - `code-review`: gleichnamiger eingebauter Skill `/code-review` existiert schon.
