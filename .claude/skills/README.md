@@ -23,9 +23,9 @@ Stand Commit `6634aff3416b6cd9cc6ac825ab68349096ff35eb`, mit `npx skills@latest 
 
 Torsten hat am 22.12.2026 das ganze Plugin `superpowers@claude-plugins-official` (obra/superpowers) für alle Threads gewählt, in Kenntnis der Nachteile (Freigabe-Sperre bei brainstorming, mehr Verbrauch durch Hilfs-Agenten).
 
-- Geladen wird es über das Setup-Skript der Cloud-Umgebung (`claude plugin marketplace add anthropics/claude-plugins-official` und `claude plugin install superpowers@claude-plugins-official`). Zusätzlich steht es in `.claude/settings.json`, damit Claude Code auf einem PC es beim Öffnen des Repos anbietet.
+- Aktiviert in `.claude/settings.json`. Claude Code auf einem PC bietet es beim Öffnen des Repos an. In Cloud-Threads lädt dieser Eintrag allein das Plugin nicht (getestet 22.12.2026). Dafür müsste im Setup-Skript der Cloud-Umgebung stehen: `claude plugin marketplace add anthropics/claude-plugins-official || true` und `claude plugin install superpowers@claude-plugins-official --scope user || true`. Torsten hat das Eintragen durch Claude am 22.12. abgelehnt.
 - Es bringt einen Start-Hook (`using-superpowers`), der vor jeder Antwort nach passenden Skills suchen lässt, und 14 weitere Skills: brainstorming, writing-plans, executing-plans, subagent-driven-development, dispatching-parallel-agents, test-driven-development, systematic-debugging, verification-before-completion, requesting-code-review, receiving-code-review, using-git-worktrees, finishing-a-development-branch, writing-skills, diagnosing-superpowers.
-- Deshalb entfernt (Dopplungen): `diagnosing-bugs` (= systematic-debugging), `tdd` (= test-driven-development), `writing-for-agents` (= writing-skills) und die vorher einzeln kopierten `verification-before-completion`, `receiving-code-review`.
+- Dopplungen (`diagnosing-bugs` = systematic-debugging, `tdd` = test-driven-development, `writing-for-agents` = writing-skills, `verification-before-completion`, `receiving-code-review`) bleiben vorerst im Repo, solange superpowers in Cloud-Threads nicht lädt. Sobald es lädt, diese fünf Ordner löschen.
 - Wie die Freigabe-Sperre von brainstorming mit den Threads zusammenspielt, regelt `CLAUDE.md`.
 
 ## Zusätzlich aus example-skills (anthropics/skills)
