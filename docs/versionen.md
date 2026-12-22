@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 27 | 2 | 1 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 28 | 2 | 1 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 27 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 28 Änderungen
 
-Schwerpunkte: TC Oberthal 12 · Euroflex 3 · Vermietung 2 · Portalbasis 10
+Schwerpunkte: TC Oberthal 13 · Euroflex 3 · Vermietung 2 · Portalbasis 10
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936))
 
@@ -40,6 +40,7 @@ Schwerpunkte: TC Oberthal 12 · Euroflex 3 · Vermietung 2 · Portalbasis 10
 - 21.12.2026 [#921](https://github.com/lautor80/Homeprojekt/pull/921) Startseite: Mitglieder sehen ihre nächsten 5 Termine statt des Arbeitsvorrats
 - 21.12.2026 [#922](https://github.com/lautor80/Homeprojekt/pull/922) Vorstand: Erinnerung zwei Tage vor der Sitzung (Protokoll signieren, Themen eintragen)
 - 22.12.2026 [#936](https://github.com/lautor80/Homeprojekt/pull/936) Zahlungslauf mit Freigabe: SEPA-Überweisung, Vier-Augen-Prinzip, Pauschalen-Warnung
+- 22.12.2026 [#938](https://github.com/lautor80/Homeprojekt/pull/938) E-Rechnungen im Dokumenteneingang und als Quelle im Zahlungslauf
 
 **Fehlerbehebung**
 
