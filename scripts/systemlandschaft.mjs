@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORDNER = path.join(WURZEL, 'docs', 'architektur');
-const STAND = '21.12.2026';
+const STAND = '22.12.2026';
 const BREITE = 1840;
-const HOEHE = 1190;
+const HOEHE = 1860;
 
 // ---------- Inhalt ----------
 /** wiederverwendete Bausteine des Kerns: Nummer, Name, Inhalt */
@@ -89,7 +89,8 @@ BAUSTEINE.forEach(([name, inhalt], i) => {
 box(252, 796, 210, 92, 'idp', `<div><b>Anmeldung &amp; Rollen</b><i>Benutzer, Sitzungen, 2FA (TOTP), Berechtigung je App</i></div>`);
 box(478, 796, 224, 92, 'chip', `<div><b>Sicherung (Kopia)</b><i>pg_dump, nur Änderungen, verschlüsselt, Prüflauf sonntags</i></div>`);
 box(722, 796, 300, 92, 'chip gw', `<div><b>Anbindungen</b><i>Administration → Schnittstellen: Adresse, Anmeldeart, Verbindungstest, Störungen</i></div>`);
-box(252, 904, 770, 80, 'chip run', `<div><b>Laufzeit-Container</b><i>app (Node, Fastify, React) · db PostgreSQL 16 · gotenberg (PDF) · caddy (HTTPS) · backup (nächtlicher pg_dump)</i></div>`);
+box(252, 904, 450, 80, 'chip gw', `<div><b>MCP-Server für Claude · /api/mcp</b><i>uebersicht, abfragen_suchen, lesen, handbuch · schreiben nur über OAuth mit Freigabe je Funktion · jeder Aufruf im Protokoll</i></div>`);
+box(722, 904, 300, 80, 'chip run', `<div><b>Laufzeit-Container</b><i>app (Node, Fastify, React) · db PostgreSQL 16 · gotenberg (PDF) · caddy (HTTPS) · backup (pg_dump)</i></div>`);
 
 // ---------- weitere Rechner im Heimnetz ----------
 box(1058, 112, 352, 660, 'acct', `<h3>Weitere Rechner <small>Heimnetz 192.168.178.x</small></h3>`);
@@ -127,7 +128,8 @@ chip(1496, 686, 298, 46, 'OpenAI API', 'Belege qualifizieren (aus n8n)');
 chip(1496, 738, 298, 46, 'Claude API', 'Spielberichtsbogen lesen (aus dem Portal)');
 grp(808, 140, 'Karten &amp; Öffentlichkeit');
 chip(1496, 840, 298, 46, 'OSRM · Nominatim', 'routing.openstreetmap.de · Fahrgemeinschaft');
-chip(1496, 892, 298, 46, 'WordPress · Facebook · Instagram', 'vorbereitet, nicht eingerichtet', 'chip dash');
+chip(1496, 892, 146, 46, 'Homepage', 'WordPress · Detail unten');
+chip(1648, 892, 146, 46, 'Instagram, Facebook', 'nicht eingerichtet', 'chip dash');
 box(1484, 962, 320, 96, 'inner dash', `<h4>Geplant</h4><div class="it">Hallenzutritt: Türcode (2N) und Platzlicht<br>(Shelly) aus den Buchungen</div>`);
 
 // Postfach des Mitglieds
@@ -139,8 +141,10 @@ linie([[110, 528], [110, 556]], 'g'); pille(118, 532, 'HTTPS', 'g');
 linie([[205, 650], [233, 650]], 'g');
 linie([[110, 792], [110, 842], [250, 842]], 'gr'); pille(122, 808, 'Anmelden', 'gr');
 // Claude als Konnektor (MCP-Server des Portals, Anmeldung über OAuth mit Freigabe je Funktion)
-box(15, 858, 190, 62, 'client', `<div class="big">Claude · Konnektor</div><div class="s">MCP: lesen, freigegebene Änderungen</div>`);
-linie([[110, 858], [110, 846]], 'g'); pille(18, 822, 'MCP · OAuth', 'g');
+box(15, 858, 190, 62, 'client', `<div class="big">Claude · Konnektor</div><div class="s">fragt das Portal über MCP ab</div>`);
+linie([[60, 858], [60, 794]], 'g'); pille(18, 818, 'MCP', 'g');
+linie([[205, 770], [228, 770], [228, 944], [250, 944]], 'g');
+linie([[357, 904], [357, 890]], 'gr');
 linie([[357, 794], [357, 782]], 'gr');
 pille(372, 785, 'prüft Rechte', 'gr');
 // Fachbereiche nutzen Bausteine
@@ -171,6 +175,50 @@ linie([[702, 870], [722, 870], [722, 892], [1460, 892], [1460, 597], [1494, 597]
 // Mailserver → Postfach
 linie([[1794, 480], [1830, 480], [1830, 1172], [1240, 1172], [1240, 1152]], 'm', { dash: 1 }); pille(1600, 1161, 'E-Mail', 'm');
 linie([[1416, 1000], [1416, 1040], [1290, 1040]], 'gr'); pille(1236, 992, 'Freigabelink über Pangolin', 'gr');
+
+// ---------- Detail: Homepage, Instagram und Claude ----------
+// Nummern und Stand der Wege stehen gleichlautend in docs/tco/homepage-datenaustausch.md.
+const weg = (x, y, n, t, c = 'g') => pille(x, y, `<span class="wn" style="background:${FARBE[c]}">${n}</span>${t}`, c);
+B.push(`<div style="position:absolute;left:15px;top:1204px;width:1810px;border-top:2px solid #4a5560"></div><h2 class="dt">Homepage, Instagram und Claude <span>(Datenaustausch im Detail)</span></h2>`);
+box(15, 1290, 270, 440, 'client', '<div class="big">Claude</div><div class="s">Konnektoren und Chrome</div>');
+chip(30, 1350, 240, 76, 'Konnektor Portal', 'Tc-oberthal_MCP · zurzeit nur lesend');
+chip(30, 1446, 240, 76, 'Claude in Chrome', 'Seiten und Instagram-Beiträge, mit der Anmeldung des Benutzers');
+chip(30, 1542, 240, 76, 'Konnektor Homepage', 'Schlüssel aus WordPress, Einrichtung offen', 'chip dash');
+box(480, 1290, 340, 440, 'plat', `<h3>${logo} Portal <small>führend für Vereinsdaten</small></h3>`);
+chip(496, 1336, 308, 62, 'MCP-Server', '/api/mcp · Rechte des Benutzers, Protokoll', 'chip gw');
+chip(496, 1412, 308, 62, 'Öffentliche Seiten und Platzbuchung', '/beitritt · /schnuppertraining · /tco/platz-buchen');
+chip(496, 1488, 308, 76, 'Homepage-Bausteine', '/api/m/tco/homepage/… · Termine, Mitmachen,<br>Ergebnisse, Sponsoren · Schalter zurzeit aus', 'chip dash');
+chip(496, 1578, 308, 136, 'App „Veröffentlichen“', 'Beitrag schreiben, Bildrechte prüfen,<br>zweite Person gibt frei<br><br>Zugänge zu WordPress und Meta<br>noch nicht eingerichtet', 'chip dash');
+box(1040, 1290, 340, 440, 'acct', `<h3>Homepage <small>WordPress · www.tc-oberthal.de</small></h3>`);
+chip(1056, 1336, 308, 62, 'MCP Adapter + „TCO Claude Seiten“', '/wp-json/tco-claude/mcp · nur Seiten', 'chip dash');
+chip(1056, 1412, 308, 62, 'Seiten', 'Preise, Beiträge, Termine, Ergebnisse, Mitgliederzahl');
+chip(1056, 1488, 308, 76, 'Plugin „TCO Portal“', 'holt alle 15 Min. · bei Ausfall gilt der letzte Stand', 'chip dash');
+chip(1056, 1578, 308, 136, 'Beiträge und Mediathek', '/wp-json/wp/v2/posts · /media');
+box(1580, 1290, 245, 440, 'ext', '<h3 style="text-align:center">Meta und n8n</h3>');
+chip(1594, 1336, 217, 76, 'Instagram', 'Beiträge entstehen heute hier');
+chip(1594, 1488, 217, 76, 'n8n · Import', 'stündlich, zuerst als Entwurf', 'chip dash');
+chip(1594, 1638, 217, 76, 'Facebook-Seite', 'gleicher Zugang wie Instagram', 'chip dash');
+// 1 Claude liest das Portal
+linie([[270, 1367], [494, 1367]], 'g'); weg(325, 1356, 1, 'MCP: Daten lesen');
+// 2 Claude pflegt Seiten im Browser: über dem Portal vorbei
+linie([[270, 1484], [300, 1484], [300, 1270], [920, 1270], [920, 1432], [1054, 1432]], 'g'); weg(520, 1259, 2, 'Seiten im WordPress-Editor ändern');
+// 3 Claude pflegt Seiten über MCP: unter dem Portal vorbei
+linie([[270, 1580], [310, 1580], [310, 1755], [960, 1755], [960, 1367], [1054, 1367]], 'g', { dash: 1 }); weg(520, 1744, 3, 'MCP: Seiten lesen und ändern');
+// 4 Homepage verlinkt ins Portal
+linie([[1056, 1456], [806, 1456]], 'g'); weg(826, 1445, 4, 'Links');
+// 5 Homepage holt Bausteine
+linie([[1056, 1526], [806, 1526]], 't', { dash: 1 }); weg(826, 1515, 5, 'holt JSON', 't');
+// 6 Portal überträgt Beiträge an die Homepage
+linie([[804, 1620], [1054, 1620]], 'm', { dash: 1 }); weg(826, 1609, 6, 'REST', 'm');
+// 7 Portal überträgt an Instagram und Facebook: unter der Homepage vorbei
+linie([[804, 1690], [1000, 1690], [1000, 1755], [1550, 1755], [1550, 1676], [1592, 1676]], 'm', { dash: 1 });
+linie([[1550, 1676], [1550, 1374], [1592, 1374]], 'm', { dash: 1 }); weg(1080, 1744, 7, 'Graph-Schnittstelle, Instagram lädt Bilder im Portal', 'm');
+// 8 Übergang: Instagram → n8n → Homepage
+linie([[1702, 1412], [1702, 1486]], 't', { dash: 1 }); weg(1618, 1438, 8, 'neue Beiträge', 't');
+linie([[1594, 1526], [1480, 1526], [1480, 1620], [1366, 1620]], 't', { dash: 1 }); weg(1396, 1609, 8, 'Beitrag + Bilder', 't');
+// 9 heute: Claude überträgt Instagram-Beiträge im Browser
+linie([[1594, 1350], [1450, 1350], [1450, 1596], [1366, 1596]], 'g'); weg(1388, 1440, 9, 'über Claude in Chrome');
+B.push(`<div class="fuss"><b>Durchgezogen</b> = in Betrieb (1, 2, 4, 9) · <b>gestrichelt</b> = gebaut, aber nicht eingerichtet (3, 5, 6, 7) oder Konzept (8) · Farben wie oben<br><b>Instagram zur Homepage (8, 9) und Portal zu beiden (6, 7) nie gleichzeitig:</b> Sonst stehen Beiträge doppelt auf der Homepage. Beim Umstieg zuerst die Übernahme aus Instagram beenden.</div>`);
 
 // ---------- Ausgabe ----------
 const marker = Object.entries(FARBE).map(([k, c]) => `<marker id="e${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker><marker id="s${k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="${c}"/></marker>`).join('');
@@ -211,6 +259,9 @@ h1{margin:0;text-align:center;font-size:46px;line-height:1;padding-top:8px}h1 sp
 .net{position:absolute;width:4px;background:#4a5560}
 svg.a{position:absolute;left:0;top:0;pointer-events:none}
 .leg{position:absolute;left:15px;top:930px;font-size:11px;line-height:1.9}.leg span{display:inline-block;width:34px;border-top:2.5px solid;vertical-align:middle;margin-right:6px}
+.dt{position:absolute;left:15px;top:1214px;margin:0;font-size:26px}.dt span{font-size:17px;color:#555}
+.wn{display:inline-block;min-width:15px;height:15px;line-height:15px;border-radius:8px;color:#fff;text-align:center;margin-right:5px}
+.fuss{position:absolute;left:15px;top:1788px;width:1810px;font-size:13.5px;line-height:1.6}
 .foot{position:absolute;left:1484px;top:1086px;width:320px;text-align:right;font-size:11.5px;font-weight:bold;line-height:1.5}
 </style></head><body><div id="c">
 <h1>TCO Portal + <span>Umsysteme</span></h1><div class="subt">(System- und Funktionslandschaft)</div>

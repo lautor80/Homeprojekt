@@ -40,6 +40,9 @@ flowchart LR
   subgraph CLOUD["Externe Cloud-Dienste"]
     OAI["OpenAI API"]
     LIGA["liga.nu"]
+    WP["Homepage<br/>WordPress"]
+    META["Instagram · Facebook"]
+    CLAUDE["Claude<br/>Konnektor"]
   end
   BROWSER --> PORTAL
   PHONE --> PORTAL
@@ -59,13 +62,17 @@ flowchart LR
   BANK -. CSV / pain.008 .- PORTAL
   SAP -. ZIP/CSV .-> PORTAL
   LIGA -. Spielplan .-> PORTAL
+  CLAUDE -- "MCP /api/mcp" --> PORTAL
+  WP -- "Links, Bausteine" --> PORTAL
+  PORTAL -. "Beiträge (REST)" .-> WP
+  PORTAL -. "Beiträge (Graph)" .-> META
   classDef portal fill:#ffffff,stroke:#1f5fa8,stroke-width:2px,color:#1f5fa8
   classDef n8n fill:#ffffff,stroke:#2e7d32,stroke-width:2px,color:#2e7d32
   classDef extern fill:#ffffff,stroke:#2a9d8f,stroke-width:2px,color:#1d6f66
   classDef person fill:#ffffff,stroke:#7f7f7f,stroke-width:2px,stroke-dasharray:4 3,color:#404040
   class PORTAL,AUTH,ANB,RT portal
   class N8N n8n
-  class EP3,MAIL,NC,BANK,SAP,OAI,LIGA,PL extern
+  class EP3,MAIL,NC,BANK,SAP,OAI,LIGA,PL,WP,META,CLAUDE extern
 ```
 
 ## Bereiche und Apps

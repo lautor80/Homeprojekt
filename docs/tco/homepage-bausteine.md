@@ -2,7 +2,7 @@
 
 Stand 13.12.2026 · umgesetzt (Issue #640) · Migration 193.
 Gegenstück zu [Veröffentlichen](veroeffentlichen.md): Dort schickt das Portal Beiträge zur Homepage, hier **holt** die
-Homepage laufende Inhalte aus dem Portal. Nichts wird doppelt gepflegt.
+Homepage laufende Inhalte aus dem Portal. Nichts wird doppelt gepflegt. Alle Wege im Überblick: [Datenaustausch](homepage-datenaustausch.md).
 
 ## 1. Die vier Bausteine
 

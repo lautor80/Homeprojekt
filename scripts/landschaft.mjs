@@ -259,7 +259,7 @@ function level1(ctx) {
   L.push('    PL[("Paperless-ngx")]');
   L.push('  end');
   L.push('  subgraph EXT["4 · Vereinssysteme"]', '    EP3[("EP3-bs")]', '    MAIL["Mailserver IMAP/SMTP"]', '    NC["Nextcloud WebDAV"]', '    BANK["Bank (Dateien)"]', '    SAP["SAP (Altsystem)"]', '  end');
-  L.push('  subgraph CLOUD["Externe Cloud-Dienste"]', '    OAI["OpenAI API"]', '    LIGA["liga.nu"]', '  end');
+  L.push('  subgraph CLOUD["Externe Cloud-Dienste"]', '    OAI["OpenAI API"]', '    LIGA["liga.nu"]', '    WP["Homepage<br/>WordPress"]', '    META["Instagram · Facebook"]', '    CLAUDE["Claude<br/>Konnektor"]', '  end');
   L.push('  BROWSER --> PORTAL', '  PHONE --> PORTAL', '  OEFF --> PORTAL', '  CLIENT -. Anmeldung .-> AUTH', '  AUTH -- trust --- PORTAL');
   L.push('  PORTAL <--> ANB', '  ANB -- Webhooks --> N8N', '  PORTAL -- REST --> PL');
   const kanten = new Set();
@@ -268,7 +268,9 @@ function level1(ctx) {
     if (ziel) kanten.add(`  N8N -- "${z.art}" --> ${ziel}`);
   }
   L.push(...kanten, '  PORTAL -- WebDAV --> NC', '  BANK -. CSV / pain.008 .- PORTAL', '  SAP -. ZIP/CSV .-> PORTAL', '  LIGA -. Spielplan .-> PORTAL');
-  L.push(...KLASSEN.map((k) => '  ' + k), '  class PORTAL,AUTH,ANB,RT portal', '  class N8N n8n', '  class EP3,MAIL,NC,BANK,SAP,OAI,LIGA,PL extern', '```');
+  // Homepage, Instagram, Claude: Wege und Stand in docs/tco/homepage-datenaustausch.md
+  L.push('  CLAUDE -- "MCP /api/mcp" --> PORTAL', '  WP -- "Links, Bausteine" --> PORTAL', '  PORTAL -. "Beiträge (REST)" .-> WP', '  PORTAL -. "Beiträge (Graph)" .-> META');
+  L.push(...KLASSEN.map((k) => '  ' + k), '  class PORTAL,AUTH,ANB,RT portal', '  class N8N n8n', '  class EP3,MAIL,NC,BANK,SAP,OAI,LIGA,PL,WP,META,CLAUDE extern', '```');
 
   let s = KOPF('Level 1 – Systemlandschaft');
   s += 'Aufbau wie die SAP-BTP-Referenzarchitektur: ① Anmeldung, ② Anbindungen, ③ Portal mit Fachbereichen, ④ Vereinssysteme hinter der Firewall, ⑤ Laufzeit.\n\n';
