@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 50 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 51 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 50 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 51 Änderungen
 
-Schwerpunkte: TC Oberthal 25 · Euroflex 4 · Vermietung 2 · Portalbasis 19
+Schwerpunkte: TC Oberthal 26 · Euroflex 4 · Vermietung 2 · Portalbasis 19
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -53,6 +53,7 @@ Schwerpunkte: TC Oberthal 25 · Euroflex 4 · Vermietung 2 · Portalbasis 19
 - 22.12.2026 [#955](https://github.com/lautor80/Homeprojekt/pull/955) FI Bankimport: sichere Zahlungseingänge automatisch buchen (Probelauf, Kontrollliste)
 - 22.12.2026 [#957](https://github.com/lautor80/Homeprojekt/pull/957) Handy: Tabellenkarten wieder lesbar, Reiter und Knopfleisten passen (Durchsicht aller Apps)
 - 22.12.2026 [#958](https://github.com/lautor80/Homeprojekt/pull/958) Veröffentlichen: Jahr als Schlagwort an WordPress senden
+- 22.12.2026 [#959](https://github.com/lautor80/Homeprojekt/pull/959) Veröffentlichen: Aufbau der neuen Homepage, Kategorien aus WordPress mit Zuordnung
 
 **Fehlerbehebung**
 
