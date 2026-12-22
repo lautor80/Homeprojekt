@@ -8,14 +8,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "diagnosing-bugs": {
-      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
-      "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
-      "installMode": "copy",
-      "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "domain-modeling": {
       "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
       "computedHash": "0309daaa3e5520b6a1d9c8496bb20284c478748148910730294311ee5690e364",
@@ -61,22 +53,6 @@
       "computedHash": "3401d13909707b567ebffae8759651699929ab1a4a771b71a2de9730712c6361",
       "installMode": "copy",
       "skillPath": "skills/engineering/prototype/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "tdd": {
-      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
-      "computedHash": "bffd3030bb0bf970d839dbff3e643492a45932d2a33e61edc8f193f4f69159a1",
-      "installMode": "copy",
-      "skillPath": "skills/engineering/tdd/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "writing-for-agents": {
-      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
-      "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
-      "installMode": "copy",
-      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
     }

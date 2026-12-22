@@ -15,23 +15,18 @@ Stand Commit `6634aff3416b6cd9cc6ac825ab68349096ff35eb`, mit `npx skills@latest 
 | grill-me / grilling | `/grill-me`, oder "grill mich" | Claude fragt eine Anforderung in Runden ab, mit Empfehlung je Frage, bevor gebaut wird |
 | grill-with-docs | `/grill-with-docs` | wie grill-me, schreibt dabei Fachbegriffe in `GLOSSARY.md` und Grundsatzentscheidungen als ADR nach `docs/adr/` |
 | domain-modeling | automatisch | pflegt `GLOSSARY.md` (Vereinssprache: Beleg, Hallenabo, Ressort …) und ADRs |
-| diagnosing-bugs | automatisch bei "Fehler", "geht nicht", "langsam" | feste Fehlersuche: erst reproduzierbarer Test, dann Hypothesen, dann Fix mit Regressionstest |
-| tdd | automatisch bei "test-first" | Test zuerst, eine Scheibe nach der anderen |
 | codebase-design | automatisch | Begriffe für gute Modulschnitte (tiefe Module, Seams) |
 | improve-codebase-architecture | `/improve-codebase-architecture` | sucht Umbau-Kandidaten im Code und zeigt sie als HTML-Bericht |
 | prototype | automatisch | Wegwerf-Prototyp für eine Logik- oder Oberflächenfrage |
-| writing-for-agents | automatisch beim Bearbeiten von Skills/CLAUDE.md | Regeln, wie man Anweisungen für Claude schreibt |
 
-## Zusätzlich aus superpowers (obra/superpowers)
+## superpowers (ganzes Plugin, seit 22.12.2026)
 
-Aus dem Plugin `superpowers@claude-plugins-official` (MIT, Commit `22f0b463e7a5e579904dd6211a520321035526f7`) nur zwei Skills, unverändert kopiert, ohne den Sitzungsstart-Hook des Plugins:
+Torsten hat am 22.12.2026 das ganze Plugin `superpowers@claude-plugins-official` (obra/superpowers) für alle Threads gewählt, in Kenntnis der Nachteile (Freigabe-Sperre bei brainstorming, mehr Verbrauch durch Hilfs-Agenten).
 
-| Skill | Aufruf | Wofür |
-|---|---|---|
-| verification-before-completion | automatisch vor "fertig"/Commit/PR | erst Prüfung laufen lassen, dann Erfolg melden |
-| receiving-code-review | automatisch bei Review-Kommentaren | Review-Hinweise erst prüfen, dann umsetzen oder begründet ablehnen |
-
-Nicht übernommen: der Hook `using-superpowers` (zwingt vor jeder Antwort Skills auf), `brainstorming` (sperrt das Bauen bis zur Freigabe eines Design-Dokuments, Threads würden stehen bleiben), `subagent-driven-development`/`dispatching-parallel-agents` (viele Hilfs-Agenten, teuer), `using-git-worktrees`, `finishing-a-development-branch` (lokales Mergen), sowie Dopplungen: `systematic-debugging` (= diagnosing-bugs), `test-driven-development` (= tdd), `writing-skills` (= writing-for-agents), `requesting-code-review` (= eingebautes /code-review).
+- Geladen wird es über das Setup-Skript der Cloud-Umgebung (`claude plugin marketplace add anthropics/claude-plugins-official` und `claude plugin install superpowers@claude-plugins-official`). Zusätzlich steht es in `.claude/settings.json`, damit Claude Code auf einem PC es beim Öffnen des Repos anbietet.
+- Es bringt einen Start-Hook (`using-superpowers`), der vor jeder Antwort nach passenden Skills suchen lässt, und 14 weitere Skills: brainstorming, writing-plans, executing-plans, subagent-driven-development, dispatching-parallel-agents, test-driven-development, systematic-debugging, verification-before-completion, requesting-code-review, receiving-code-review, using-git-worktrees, finishing-a-development-branch, writing-skills, diagnosing-superpowers.
+- Deshalb entfernt (Dopplungen): `diagnosing-bugs` (= systematic-debugging), `tdd` (= test-driven-development), `writing-for-agents` (= writing-skills) und die vorher einzeln kopierten `verification-before-completion`, `receiving-code-review`.
+- Wie die Freigabe-Sperre von brainstorming mit den Threads zusammenspielt, regelt `CLAUDE.md`.
 
 ## Zusätzlich aus example-skills (anthropics/skills)
 
