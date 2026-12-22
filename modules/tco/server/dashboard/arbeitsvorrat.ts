@@ -43,6 +43,8 @@ import { P_EA } from '../einarbeitung/regeln.js';
 import { aufgaben as schrittAufgaben } from '../vorstand/schritte.js';
 import { aufgaben as umlaufAufgaben } from '../vorstand/umlauf.js';
 import { aufgaben as sponsorenAufgaben, P_SPO } from '../sponsoren/logik.js';
+import { aufgaben as pauschalenAufgaben } from '../pauschalen/logik.js';
+import { P_PAUSCHALE } from '../pauschalen/regeln.js';
 import { aufgaben as veroeffentlichenAufgaben } from '../veroeffentlichen/logik.js';
 import { P_PUB } from '../veroeffentlichen/regeln.js';
 import { aufgaben as spielberichtAufgaben } from '../sport/spielbericht.js';
@@ -119,6 +121,8 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   }
   // Sponsoren: auslaufende Verträge, ablaufende Kündigungsfristen (Vorstand) und fällige Abrechnungen (Kassenwart) – je Art ein Eintrag
   if (can(req, P_SPO.display)) out.push(...await sponsorenAufgaben(db, heute()));
+  // Übungsleiter-/Ehrenamtspauschale: überschritten, bald erreicht, Erklärung fehlt (laufendes Jahr)
+  if (can(req, P_PAUSCHALE.display)) out.push(...await pauschalenAufgaben(db, Number(heute().slice(0, 4))));
   if (can(req, P_PUB.freigeben) || can(req, P_PUB.edit)) {
     out.push(...await veroeffentlichenAufgaben(db, { freigeben: can(req, P_PUB.freigeben), edit: can(req, P_PUB.edit), benutzer: req.user?.id ?? null }));
   }

@@ -149,6 +149,7 @@ const Dokumenteneingang = nachSeite(() => import('./eingang/Dokumenteneingang'),
 const SchadenMelden = nachSeite(() => import('./instandhaltung/SchadenMelden'), 'SchadenMelden');
 const Ausleihe = nachSeite(() => import('./verleih/Ausleihe'), 'Ausleihe');
 const Fundsachen = nachSeite(() => import('./fundsachen/Fundsachen'), 'Fundsachen');
+const Pauschalen = nachSeite(() => import('./pauschalen/Pauschalen'), 'Pauschalen');
 const Zaehlerstaende = nachSeite(() => import('./zaehler/Zaehlerstaende'), 'Zaehlerstaende');
 const ZaehlerDetail = nachSeite(() => import('./zaehler/ZaehlerDetail'), 'ZaehlerDetail');
 const ZaehlerErfassen = nachSeite(() => import('./zaehler/ZaehlerErfassen'), 'ZaehlerErfassen');
@@ -507,6 +508,8 @@ const mod: WebModule = {
             { text: 'Haushaltsplan', icon: 'simulate', path: '/tco/haushalt', permission: 'tco.haushalt:display' },
             { text: 'Projekte', icon: 'gantt-bars', path: '/tco/projekte', permission: 'tco.projekte:display' },
             { text: 'Zuwendungsbestätigungen', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display' },
+            // je Person und Jahr: Übungsleiter-/Ehrenamtspauschale gezahlt, anderswo genutzt, noch frei
+            { text: 'Übungsleiter- und Ehrenamtspauschale', icon: 'lead', path: '/tco/pauschalen', permission: 'tco.pauschalen:display', stichworte: 'Übungsleiterpauschale Ehrenamtspauschale Freibetrag Trainer Helfer steuerfrei 3300 960' },
             // Sponsoren und Bandenwerbung: Verträge mit Laufzeit, Abrechnungsplan, Rechnungen (Hallenrechnung) bzw. Spende
             { text: 'Sponsoren', icon: 'customer-financial-fact-sheet', path: '/tco/sponsoren', permission: 'tco.sponsoren:display' },
             { text: 'Kontenstamm', icon: 'list', path: '/tco/konten', permission: 'tco.konten:display' },
@@ -623,6 +626,7 @@ const mod: WebModule = {
     { path: '/tco/schaden', component: SchadenMelden, permission: 'tco.schaden:melden' },
     { path: '/tco/ausleihe', component: Ausleihe, permission: 'tco.verleih:edit' },
     { path: '/tco/fundsachen', component: Fundsachen, permission: 'tco.fundsachen:melden' },
+    { path: '/tco/pauschalen', component: Pauschalen, permission: 'tco.pauschalen:display' },
     { path: '/tco/instandhaltung', component: Instandhaltung, permission: 'tco.instandhaltung:display' },
     { path: '/tco/zaehler', component: Zaehlerstaende, permission: 'tco.zaehler:display' },
     // QR-Code am Zähler; feste Pfade gehen im Router ohnehin vor „:id“ – steht trotzdem davor
