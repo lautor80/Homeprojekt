@@ -67,13 +67,13 @@ Je Tag: **Abgerechnet**, **Kalender** (gebuchte Stunden), **Differenz**, **Zeite
 ### Entgelte und Trainer
 
 - **Entgelte**: je Trainer **Gültig ab**, **Gültig bis**, **€ je Std.** und **Status**. **Neues Entgelt für** einen Trainer **gültig ab** einem Datum; der bisherige Satz endet am Vortag.
-- **Trainer**: **Aktuelles Entgelt**, **Steuernummer (für den Zeitnachweis)**, **Portal-Benutzer (Meine Trainingszeiten)**; Trainer hinzufügen oder entfernen.
+- **Trainer**: **Aktuelles Entgelt**, **Steuernummer (für den Zeitnachweis)**, **Vergütungsart (Zahlungslauf)** – Übungsleiterpauschale, Ehrenamtspauschale, Gutschrift oder Rechnung; danach warnt der [Zahlungslauf](kapitel:tco-zahlungslauf) vor der Jahresgrenze –, **Portal-Benutzer (Meine Trainingszeiten)**; Trainer hinzufügen oder entfernen.
 
 ```ablauf
 Trainer: Stunden erfassen
 Jugendwart: Kalenderprüfung
 Jugendwart: Zeitnachweis freigeben
-Kassenwart: Als bezahlt kennzeichnen
+Kassenwart: überweisen im Zahlungslauf (oder von Hand als bezahlt kennzeichnen)
 ```
 
 ## So läuft der Monat

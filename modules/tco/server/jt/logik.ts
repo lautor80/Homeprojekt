@@ -131,6 +131,8 @@ export async function entgeltLoeschen(tx: Db, adrnr: string, validTo: string) {
 
 export interface Trainer {
   adrnr: string; name: string; vorname: string; nachname: string; steuernummer: string; satz: number | null;
+  /** Vergütungsart für den Zahlungslauf: UL/EA (Pauschale mit Jahresgrenze), GUTSCHRIFT, RECHNUNG; null = nicht festgelegt */
+  verguetungsart: string | null;
   /** zugeordneter Portal-Benutzer für „Meine Trainingszeiten“ */
   benutzer_id: string | null; benutzer: string | null;
 }
@@ -152,7 +154,7 @@ export async function namenLesen(db: Db, adrnrs: string[]): Promise<Map<string, 
 /** Personen mit Trainer-Kennzeichen, mit heute gültigem Satz */
 export async function trainerLesen(db: Db): Promise<Trainer[]> {
   const rows = await db`
-    select a.adrnr, coalesce(m.vorname, '') as vorname, coalesce(m.nachname, '') as nachname, coalesce(a.steuernummer, '') as steuernummer,
+    select a.adrnr, coalesce(m.vorname, '') as vorname, coalesce(m.nachname, '') as nachname, coalesce(a.steuernummer, '') as steuernummer, a.verguetungsart,
            (select e.betrag::float8 from tco.trentgelt e where e.adrnr = a.adrnr and e.valid_to >= current_date order by e.valid_to limit 1) as satz,
            b.benutzer_id, b.benutzer
       from tco.mitgliedera a left join tco.mitglieder m on m.adrnr = a.adrnr
@@ -163,7 +165,7 @@ export async function trainerLesen(db: Db): Promise<Trainer[]> {
      where a.trainer
      order by m.nachname, m.vorname`;
   return rows.map((r) => ({
-    adrnr: r.adrnr, vorname: r.vorname, nachname: r.nachname, steuernummer: r.steuernummer,
+    adrnr: r.adrnr, vorname: r.vorname, nachname: r.nachname, steuernummer: r.steuernummer, verguetungsart: r.verguetungsart ?? null,
     name: condense(`${r.vorname} ${r.nachname}`) || r.adrnr, satz: r.satz === null ? null : Number(r.satz),
     benutzer_id: r.benutzer_id ?? null, benutzer: r.benutzer ?? null,
   }));
@@ -194,12 +196,13 @@ export async function benutzerAuswahl(db: Db): Promise<{ id: string; name: strin
   return rows.map((r) => ({ id: r.id, name: r.display_name, username: r.username }));
 }
 
-export async function trainerSetzen(tx: Db, adrnr: string, aktiv: boolean, steuernummer?: string | null) {
+export async function trainerSetzen(tx: Db, adrnr: string, aktiv: boolean, steuernummer?: string | null, verguetungsart?: string | null) {
   const [m] = await tx`select 1 from tco.mitglieder where adrnr = ${adrnr}`;
   if (!m) throw new BusinessError('Mitglied nicht gefunden.');
-  await tx`insert into tco.mitgliedera (adrnr, trainer, steuernummer) values (${adrnr}, ${aktiv}, ${steuernummer ?? null})
+  await tx`insert into tco.mitgliedera (adrnr, trainer, steuernummer, verguetungsart) values (${adrnr}, ${aktiv}, ${steuernummer ?? null}, ${verguetungsart ?? null})
            on conflict (adrnr) do update set trainer = excluded.trainer,
-             steuernummer = ${steuernummer === undefined ? tx`tco.mitgliedera.steuernummer` : tx`excluded.steuernummer`}`;
+             steuernummer = ${steuernummer === undefined ? tx`tco.mitgliedera.steuernummer` : tx`excluded.steuernummer`},
+             verguetungsart = ${verguetungsart === undefined ? tx`tco.mitgliedera.verguetungsart` : tx`excluded.verguetungsart`}`;
 }
 
 /** Mitglieder für die Trainerauswahl */

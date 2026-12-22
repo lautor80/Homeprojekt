@@ -23,7 +23,7 @@ Links stehen die Kapitel, gegliedert nach Fachbereich. Du siehst nur Kapitel, f�
 | Portal | Name, Logo, Akzentfarbe, Anschrift, Adresse des Portals für Links in E-Mails, saisonale Gestaltung. |
 | Verein und Bank | Vereinsdaten, Bankverbindung, Kopfband-Logo (weiß auf Orange, PNG oder JPEG; ein anderes Format, etwa ein BMP aus SAP, ersetzen die Ausdrucke durch das weiße TCO-Logo, mit Hinweis an dieser Stelle). |
 | Tennishalle | Abrechnung, Rechnungsversand, Benachrichtigungen der Platzbuchung, Hallenschlüssel. |
-| Finanzen | Konten und Bank, Beitragseinzug mit Gläubiger-ID, Mahnwesen, Online-Zahlung, Zuwendungsbestätigungen, Haushaltsplan. |
+| Finanzen | Konten und Bank, Beitragseinzug mit Gläubiger-ID, Mahnwesen, Online-Zahlung, Zuwendungsbestätigungen, Haushaltsplan, Zahlungslauf (Vier-Augen-Prinzip, Betragsgrenzen, Pauschalen). |
 | Clubhaus und Verzehr | Zuordnungen der Getränkebelege, Verzehr. |
 | Mitglieder | Geburtstage und Jubiläen, LSVS-Bestandsmeldung, Datenauskunft. |
 | Weitere | Vorstandssitzungen, Instandhaltung, Förderung. |
