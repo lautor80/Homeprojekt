@@ -22,6 +22,17 @@ Stand Commit `6634aff3416b6cd9cc6ac825ab68349096ff35eb`, mit `npx skills@latest 
 | prototype | automatisch | Wegwerf-Prototyp für eine Logik- oder Oberflächenfrage |
 | writing-for-agents | automatisch beim Bearbeiten von Skills/CLAUDE.md | Regeln, wie man Anweisungen für Claude schreibt |
 
+## Zusätzlich aus superpowers (obra/superpowers)
+
+Aus dem Plugin `superpowers@claude-plugins-official` (MIT, Commit `22f0b463e7a5e579904dd6211a520321035526f7`) nur zwei Skills, unverändert kopiert, ohne den Sitzungsstart-Hook des Plugins:
+
+| Skill | Aufruf | Wofür |
+|---|---|---|
+| verification-before-completion | automatisch vor "fertig"/Commit/PR | erst Prüfung laufen lassen, dann Erfolg melden |
+| receiving-code-review | automatisch bei Review-Kommentaren | Review-Hinweise erst prüfen, dann umsetzen oder begründet ablehnen |
+
+Nicht übernommen: der Hook `using-superpowers` (zwingt vor jeder Antwort Skills auf), `brainstorming` (sperrt das Bauen bis zur Freigabe eines Design-Dokuments, Threads würden stehen bleiben), `subagent-driven-development`/`dispatching-parallel-agents` (viele Hilfs-Agenten, teuer), `using-git-worktrees`, `finishing-a-development-branch` (lokales Mergen), sowie Dopplungen: `systematic-debugging` (= diagnosing-bugs), `test-driven-development` (= tdd), `writing-skills` (= writing-for-agents), `requesting-code-review` (= eingebautes /code-review).
+
 ## Bewusst weggelassen
 
 - `code-review`: gleichnamiger eingebauter Skill `/code-review` existiert schon.
