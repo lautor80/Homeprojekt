@@ -14,6 +14,7 @@ import { halleRoutes, P_HALLE } from './halle/routes.js';
 import { halleLastschriftRoutes, P_HALLE_LS } from './halle/lastschrift-routes.js';
 import { fiRoutes, P_FI } from './fi/routes.js';
 import { kontenfindungRoutes } from './fi/kontenfindung.js';
+import { bankabrufRoutes } from './fi/bankabruf-routes.js';
 import { P_SOLL, sollRoutes } from './soll/routes.js';
 import { jtRoutes, P_JT } from './jt/routes.js';
 import { TCO_VERBINDUNGEN } from './verbindung.js';
@@ -220,6 +221,7 @@ async function routes(app: FastifyInstance) {
   await aushangRoutes(app);
   await fiRoutes(app);
   await kontenfindungRoutes(app);
+  await bankabrufRoutes(app);
   await sollRoutes(app);
   await jtRoutes(app);
   await zahlungslaufRoutes(app);
@@ -481,6 +483,7 @@ const tco: ServerModule = {
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.storno, text: 'FI-Belege stornieren' },
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.geldkonto, text: 'Geldkonto bereits gebuchter FI-Belege austauschen (Umkontierung ohne Storno und ohne Änderungsbeleg; nicht in abgeschlossenen Perioden)', requires: [P_FI.display] },
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.belegLoesen, text: 'Belegverknüpfung lösen: die Zuordnung eines Paperless-Belegs zu einer FI-Buchung aufheben (Kassenwart; gilt überall, wo Belege angezeigt werden, z. B. Kassenprüfung). Ohne dieses Recht kann nur die eigene Ablage in den ersten 15 Minuten rückgängig gemacht werden', requires: [P_FI.buchen] },
+    { area: 'Finanzen', app: 'FI-Belege', id: P_FI.bankSenden, text: 'Aufträge an die Bank senden: Zahlungslauf (Sammelüberweisung), Sollstellung und Hallen-Lastschrift (Sammellastschrift) per FinTS – jeder Auftrag mit TAN bzw. Freigabe in der App der Bank, nie mit API-Schlüssel; zusätzlich muss am Bankzugang „Aufträge an die Bank senden“ eingeschaltet sein', requires: [P_FI.display] },
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.periode, text: 'FI-Perioden (Monate) abschließen und wieder öffnen – danach keine Buchungen, Stornos oder Änderungen darin', requires: [P_FI.display] },
     { area: 'Finanzen', app: 'Zahlungslauf', id: P_ZL.display, text: 'Zahlungsläufe ansehen: offene Auszahlungen (Trainerentgelte Jugendtraining, Erstattungen an Einreicher), Läufe mit Status und Positionen, Stand der Übungsleiter- und Ehrenamtspauschale je Person' },
     { area: 'Finanzen', app: 'Zahlungslauf', id: P_ZL.edit, text: 'Zahlungslauf zusammenstellen, SEPA-Überweisungsdatei erzeugen (zusätzlich „Bankdaten im Klartext“), als ausgeführt kennzeichnen (Quellen werden als bezahlt vermerkt), stornieren', requires: [P_ZL.display] },

@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 20
 apps: /tco/halle, /tco/hallen-lastschrift
 fuer: Kassenwart, Hallenwart
-stand: 2026-12-16
+stand: 2026-12-22
 ---
 Aus den Platzbuchungen der Halle entstehen Hallenrechnungen. In der **Hallenabrechnung** ordnest du gespielte Buchungen den Rechnungen zu, ergänzt Positionen, druckst und versendest die Rechnungen und behältst offene Beträge im Blick. In der **Hallen-Lastschrift** ziehst du Rechnungen von Hallenbuchern mit SEPA-Mandat ein.
 
@@ -257,7 +257,9 @@ Die App hat drei Reiter:
 1. Klicke auf **Neuer Lauf** und wähle die **Fälligkeit (Einzugsdatum)**.
 2. Vorgeschlagen werden gedruckte bzw. versendete Lastschrift-Rechnungen, deren angekündigter Einzug spätestens an diesem Tag liegt. Der Hinweis nennt Anzahl, Summe und wie viele nicht einziehbar sind; die zweite Tabelle nennt je ausgeschlossener Rechnung den **Grund**.
 3. Nimm einzelne Rechnungen per Haken heraus und klicke **Lastschriftdatei erzeugen**.
-4. Lade die SEPA-Datei im Online-Banking hoch.
+4. Lade die SEPA-Datei im Online-Banking hoch – oder öffne den Lauf und wähle **An Bank senden**, wenn der Bankzugang eingerichtet ist (Sammellastschrift per FinTS mit Freigabe in der App; nur bei Status „Datei erzeugt“, nie beides).
+
+![Rückfrage vor dem Senden an die Bank (Testdaten)](bilder/bank-senden-frage.png)
 
 Ein Klick auf einen Lauf zeigt seine Rechnungen mit Stand. Dort lädst du die Datei erneut herunter (nur mit Recht auf Bankdaten) oder **Stornieren** einen noch nicht eingegangenen Lauf. Die Gutschrift der Bank verbuchst du im Bankimport der [FI-Belege](kapitel:tco-fi-belege); Rücklastschriften erkennt der Bankimport und öffnet die Rechnung wieder.
 
@@ -394,6 +396,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** **Hallen-Lastschrift → Zahlarten und Mandate → Mandat erfassen** (Dialog **Mandat erfassen (Papiermandat)**): **Person** wählen, bei Mitgliedern wahlweise **Bankverbindung und Mandat der Mitgliedschaft verwenden**, sonst **Kontoinhaber**, **IBAN**, **BIC** und **Unterschrieben am** eintragen, **Speichern**. **Widerrufen** (Rückfrage **Mandat widerrufen** mit Begründung) beendet ein Mandat.
 - **Wer darf:** Recht *Hallen-Lastschrift*; Kontodaten nur mit dem Recht auf Bankdaten.
 - **Danach:** Die Rechnungen der Person werden ab dem nächsten Lauf per Lastschrift eingezogen (mit Vorabankündigung auf der Rechnung). Nach einem Widerruf zahlt sie wieder per Überweisung.
+
+### Hallen-Lastschrift an die Bank senden
+- **So geht es:** Hallen-Lastschrift → Reiter **Läufe** → Lauf öffnen (Status „Datei erzeugt“) → **An Bank senden** → **Jetzt senden** → Freigabe in der App bzw. TAN.
+- **Wer darf:** Recht auf die Hallen-Lastschrift, zusätzlich *Aufträge an die Bank senden* (FI-Belege) und Recht auf Bankdaten; nur mit eigener Anmeldung.
+- **Danach:** Die Bank hat die Sammellastschrift; der Knopf heißt **An Bank gesendet** mit Datum. Die Gutschrift verbuchst du im Bankimport.
 
 ### Lastschriftlauf stornieren oder Datei erneut laden
 

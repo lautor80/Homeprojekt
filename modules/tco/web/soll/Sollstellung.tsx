@@ -15,6 +15,7 @@ import { FormGrid, TextField } from '@core/components/FormFields';
 import { PdfDialog, download } from '@core/components/PdfDialog';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
+import { BankSendenKnopf } from '../fi/BankSenden';
 import { einstellungLink } from '@core/einstellungen';
 import { TCO, dat, eur } from '../util';
 
@@ -370,6 +371,7 @@ function LaufDetail({ laufid, onZurueck }: { laufid: string; onZurueck: () => vo
                <Button icon="nav-back" onClick={onZurueck}>Zurück</Button>
                <Button icon="print" onClick={() => setPdf(true)}>Druckvorschau</Button>
                {edit && k?.status !== 'S' && <Button icon="download" disabled={!bankKlar} tooltip={bankKlar ? undefined : 'Die SEPA-Datei enthält IBANs im Klartext – Berechtigung „Bankdaten von Personen“ nötig'} onClick={() => download(`${S}/laeufe/${nr}/datei`, `TCO_Sollstellung_${nr}_${k?.sollper}.xml`).catch((e) => setError(e.message))}>Datei herunterladen</Button>}
+               {edit && k?.status === 'E' && <BankSendenKnopf design="Emphasized" quelle="SOLL" laufRef={String(nr)} onFehler={setError} />}
                {edit && k?.status === 'E' && <Button design="Negative" icon="undo" onClick={() => setStorno(true)}>Stornieren</Button>}
                <ChangeHistoryButton objectType="SOLLSTELLUNG" objectKey={laufid} />
              </>}>

@@ -52,6 +52,24 @@ Ob ein Lauf freigegeben werden muss, stellt der Vorstand in **Einstellungen → 
 - **Freigeben** darf nur, wer den Lauf **nicht** angelegt hat.
 - **Läufe über Claude**: Bereitet Claude einen Lauf über den Schnittstellen-Zugang vor, muss ihn **immer** ein Mensch freigeben, egal was eingestellt ist. Freigeben, die Datei erzeugen und „ausgeführt“ geht nie über den Schlüssel, nur mit eigener Anmeldung. Das ist fest im Portal eingebaut.
 
+## Direkt an die Bank senden
+
+Ist der Bankzugang eingerichtet (siehe [FI-Belege und Bankimport](kapitel:tco-fi-belege)) und am Zugang **Aufträge an die Bank senden** eingeschaltet, musst du die Datei nicht mehr im Online-Banking hochladen: **An Bank senden** schickt den Lauf als Sammelüberweisung per FinTS an die Bank.
+
+![Zahlungslauf mit Status „Datei erzeugt“: Knopf „An Bank gesendet“ mit Datum und Meldung der Bank (Testdaten)](bilder/zahlungslauf-an-bank-gesendet.png)
+
+1. Lauf freigeben (falls nötig) und **Überweisungsdatei erzeugen** wie gewohnt.
+2. **An Bank senden** → die Rückfrage bestätigen. Hast du die Datei schon im Online-Banking hochgeladen, hier **nicht** senden – sonst wird doppelt überwiesen.
+3. Bei der Anmeldung und für den Auftrag fragt die Bank nach der Freigabe (TAN bzw. Bestätigung in der App).
+4. Vor jeder Überweisung prüft die Bank die Namen der Empfänger (Empfängerüberprüfung). Weicht ein Name ab, zeigt das Portal das Ergebnis je Empfänger:
+
+![Empfängerüberprüfung: „Name stimmt“ grün, „Name ähnlich“ orange mit dem Namen laut Bank; „Trotzdem ausführen“ oder „Abbrechen“ (Testdaten)](bilder/zahlungslauf-empfaengerpruefung.png)
+
+   Prüfe die Namen. **Trotzdem ausführen** schickt den Auftrag ab – dann haftet die Bank nicht, wenn das Geld beim falschen Empfänger landet. **Abbrechen** sendet nichts; korrigiere Name oder IBAN im Mitgliederstamm, storniere den Lauf und lege ihn neu an.
+5. Danach heißt der Knopf **An Bank gesendet** mit Datum. Ein zweites Senden lehnt das Portal ab. Wenn die Bank ausgeführt hat: **Als ausgeführt kennzeichnen** wie bisher.
+
+Hat der Lauf mehrere Ausführungstage, geht je Tag ein eigener Auftrag an die Bank, jeder mit eigener Freigabe. Über Claude bzw. einen API-Schlüssel geht nie etwas an die Bank.
+
 ## Übungsleiter- und Ehrenamtspauschale
 
 Für jeden Trainer legst du in der Abrechnung Jugendtraining im Reiter **Trainer** die **Vergütungsart** fest: *Übungsleiterpauschale*, *Ehrenamtspauschale*, *Gutschrift* oder *Rechnung*. Für die beiden Pauschalen zählt das Portal je Kalenderjahr, was schon bezahlt ist und was in offenen Läufen steht:
@@ -87,6 +105,11 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
 - **So geht es:** Lauf öffnen → **Überweisungsdatei erzeugen**. Die Datei `TCO_Zahlungslauf_<Nr>.xml` wird heruntergeladen. Später holst du sie mit **Datei erneut herunterladen** noch einmal.
 - **Wer darf:** *Zahlungslauf zusammenstellen* und zusätzlich *Bankdaten im Klartext anzeigen*, weil die Datei alle IBANs enthält.
 - **Danach:** Status *Datei erzeugt*. Das Portal prüft vorher IBAN, Betrag, Zeichensatz und Ausführungstag. Bei Fehlern entsteht keine Datei, die Meldungen nennen die Position. Im Online-Banking der Bank die Datei als **Sammelüberweisung / SEPA-Datei** hochladen und mit TAN bestätigen.
+
+### An Bank senden
+- **So geht es:** Lauf mit Status *Datei erzeugt* öffnen → **An Bank senden** → **Jetzt senden** → Freigabe in der App bzw. TAN; bei abweichenden Empfängernamen **Trotzdem ausführen** oder **Abbrechen**.
+- **Wer darf:** *Zahlungslauf zusammenstellen*, zusätzlich *Aufträge an die Bank senden* (FI-Belege) und *Bankdaten im Klartext anzeigen*; nur mit eigener Anmeldung. Am Bankzugang muss **Aufträge an die Bank senden** eingeschaltet sein.
+- **Danach:** Die Bank hat die Sammelüberweisung; das Sendeprotokoll (wer, wann, Antwort der Bank, Ergebnis der Empfängerüberprüfung) steht am Lauf. Der Status bleibt *Datei erzeugt*, bis du **Als ausgeführt kennzeichnen** wählst.
 
 ### Als ausgeführt kennzeichnen
 - **So geht es:** nachdem die Bank die Sammelüberweisung angenommen hat: Lauf öffnen → **Als ausgeführt kennzeichnen** → bestätigen.

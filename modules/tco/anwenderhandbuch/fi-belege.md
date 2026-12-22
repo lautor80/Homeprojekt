@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-21
+stand: 2026-12-22
 ---
 In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen stornieren. Jede Buchung bleibt unveränderlich – korrigiert wird nur über ein Storno.
 
@@ -210,6 +210,40 @@ Jede Zuordnung kannst du mit **Zuordnung aufheben** zurücknehmen.
 - **Hallenrechnung wählen …**: an Positionen auf 8003 und 8009. Der Rechnungsbezug bleibt stehen, auch wenn du das Konto änderst, bis du **keine Hallenrechnung** wählst.
 - **Beleg**: öffnet die Belegauswahl. Du kannst eine Datei auch direkt auf die Karte ziehen; sie wird beim Buchen zugeordnet. Ein Beleg, den du schon bei einem anderen Umsatz gewählt hast, wird nicht noch einmal angeboten.
 
+## Umsätze direkt von der Bank abrufen (FinTS)
+
+Statt die Umsätze im Online-Banking zu exportieren, kann das Portal sie selbst bei der Bank abholen – über **FinTS**, den Zugang, den auch Banking-Programme nutzen. Einmal eingerichtet, holt es jede Nacht die neuen Umsätze und, wenn die Bank sie anbietet, die PDF-Kontoauszüge (die landen in Paperless). Gebucht wird dabei nichts: Die Umsätze warten im Bankimport auf dich.
+
+![Bankimport mit abgerufenen Umsätzen: Knöpfe „Von der Bank abrufen“, „Abgerufene laden“, „Bankzugang“, Ergebnis des Abrufs und Endsaldo der Bank (Testdaten)](bilder/fi-bank-abruf.png)
+
+1. Klicke auf **Importieren** und wähle das **Konto (FI)**.
+2. Unter dem Ablagefeld stehen **Umsätze ab** (Vorgabe: die letzten 30 Tage), **Von der Bank abrufen**, **Abgerufene laden** und **Bankzugang**.
+3. **Von der Bank abrufen** meldet sich bei der Bank an und holt die neuen Umsätze. Ist keine PIN gespeichert, fragt das Portal danach. Verlangt die Bank eine Freigabe, erscheint der Freigabe-Dialog (siehe unten).
+4. Danach stehen die Umsätze wie bei einer Datei im Dialog – mit Vorschlägen, **Endsaldo Bank** und **Differenz zur Bank**. Weiter wie oben ab Schritt 5.
+
+**Abgerufene laden** zeigt die schon abgerufenen Umsätze (z. B. vom nächtlichen Abruf), ohne die Bank zu fragen. Gehört das FI-Konto noch zu keiner IBAN, wählst du einmal das **Bankkonto**; beim Buchen merkt sich das Portal die Verbindung.
+
+### Freigabe (TAN) und PIN
+
+![Freigabe-Dialog: Das Portal wartet auf die Bestätigung in der SecureGo-plus-App und fragt selbst nach (Testdaten)](bilder/fi-bank-freigabe.png)
+
+- **PIN**: Nur wenn sie am Bankzugang nicht gespeichert ist. Sie wird für diesen einen Vorgang benutzt und nicht gespeichert.
+- **Freigabe in der App** (z. B. SecureGo plus): Bestätige in der App auf deinem Handy. Der Dialog prüft alle paar Sekunden selbst nach; **Ich habe freigegeben** fragt sofort nach.
+- **TAN-Eingabe** (andere Verfahren): TAN eintippen, **Weiter**.
+- **Abbrechen** beendet den Vorgang; an die Bank geht dann nichts weiter. Nach fünf Minuten ohne Antwort bricht das Portal von selbst ab.
+
+Banken verlangen die Freigabe beim Anmelden nur ab und zu (etwa alle 90 bis 180 Tage). Dazwischen läuft der Abruf ohne Rückfrage.
+
+### Bankzugang einrichten
+
+![Bankzugang: Bank, PIN gespeichert oder nicht, letzter Abruf, letzte Freigabe, TAN-Verfahren und -Gerät, Konten mit FI-Konto, „Neu einrichten“ und „Jetzt abrufen“ (Testdaten)](bilder/fi-bankzugang.png)
+
+1. Ein Administrator trägt unter **Administration → Schnittstellen → Bank (FinTS)** die Adresse der Bank, die Bankleitzahl, den Anmeldenamen (VR-NetKey oder Alias), die **FinTS-Produkt-ID** des Vereins und – wenn der nächtliche Abruf laufen soll – die PIN ein (siehe [Anhang: Schnittstellen](kapitel:tco-anhang-schnittstellen)).
+2. Im Bankimport auf **Bankzugang** → **Einrichten**. Das Portal meldet sich an, wählt das TAN-Verfahren (bevorzugt die Freigabe in der App), fragt bei Bedarf nach dem **TAN-Medium** (bei SecureGo plus der Name deines Geräts) und übernimmt die Konten.
+3. Der Bankzugang zeigt danach Bank, **Letzter Abruf**, **Letzte Freigabe (TAN)**, ob **Aufträge senden** eingeschaltet ist, und je Konto, was die Bank anbietet (Umsätze, PDF-Auszüge, Sammelüberweisung, Sammellastschrift).
+
+Anderes TAN-Verfahren oder neues Handy: Verfahren bzw. Gerät ändern und **Speichern**, oder **Neu einrichten**.
+
 ## Manuelle Buchung
 
 Für die Kasse und Konten ohne Bankdatei (z. B. Sparkasse) und für Umbuchungen zwischen Geldkonten.
@@ -380,6 +414,31 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*.
 - **Danach:** Je Umsatz entsteht eine Buchung. Zugeordnete Hallenrechnungen gelten als (teil)bezahlt, Lastschriften als eingezogen; Rücklastschriften öffnen die Rechnung wieder. Belege hängen an den Buchungen.
 
+### Von der Bank abrufen
+- **So geht es:** **Importieren** → Konto → **Umsätze ab** prüfen → **Von der Bank abrufen** → ggf. PIN eingeben und in der App freigeben.
+- **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*; nur in einer Anmeldung mit Kennwort (nicht mit API-Schlüssel).
+- **Danach:** Die neuen Umsätze sind im Portal gespeichert und stehen im Dialog zum Buchen bereit; neue PDF-Kontoauszüge liegen in Paperless (Dokumenttyp **Kontoauszug**).
+
+### Abgerufene laden
+- **So geht es:** **Importieren** → Konto → **Abgerufene laden**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Die gespeicherten Umsätze ab dem gewählten Tag stehen im Dialog; die Bank wird nicht gefragt.
+
+### Bankzugang einrichten
+- **So geht es:** **Importieren** → **Bankzugang** → **Einrichten** bzw. **Neu einrichten** → PIN, TAN-Gerät und Freigabe wie gefragt.
+- **Wer darf:** wie Importieren. Die Zugangsdaten selbst pflegt ein Administrator unter **Schnittstellen**.
+- **Danach:** Bank, TAN-Verfahren und Konten sind bekannt; Abruf und nächtlicher Job können laufen.
+
+### TAN-Verfahren und -Gerät speichern
+- **So geht es:** **Importieren** → **Bankzugang** → **TAN-Verfahren** wählen, **TAN-Medium (Gerät)** eintragen → **Speichern**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Die nächste Anmeldung nutzt Verfahren und Gerät.
+
+### Jetzt abrufen (im Bankzugang)
+- **So geht es:** **Importieren** → **Bankzugang** → **Jetzt abrufen**.
+- **Wer darf:** wie Importieren.
+- **Danach:** wie **Von der Bank abrufen**, aber ohne die Umsätze gleich anzuzeigen – das macht danach **Abgerufene laden**.
+
 ### Zuordnung aufheben (im Bankimport)
 - **So geht es:** auf der Karte **Zuordnung aufheben**.
 - **Wer darf:** wie Importieren.
@@ -456,6 +515,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - Buchungen sind unveränderlich. Falsches Konto oder falscher Betrag: stornieren und neu buchen.
 - Welche Konten der Bankimport vorschlägt, regelt die Kontenfindung in den Einstellungen; die Konten selbst pflegst du in [Konten und Produkte](kapitel:tco-konten-produkte).
 - Belege, die keiner Buchung zugeordnet sind, findest du auch im Arbeitsvorrat.
+- Der nächtliche Abruf ist der Job **Kontoumsätze abrufen (FinTS)** (täglich 6:30 Uhr, unter Administration → System → Jobs). Er läuft nur, wenn die PIN gespeichert ist. Verlangt die Bank eine Freigabe, scheitert er mit Hinweis – dann einmal **Von der Bank abrufen** und freigeben.
 
 ## Wenn etwas nicht klappt
 
@@ -469,4 +529,8 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 | **Korrigieren** meldet „abgeschlossene Periode“. | Der Monat des Stichtags ist abgeschlossen. Mach einen neuen Kassensturz zu einem aktuellen Stichtag; die alte Fassung bleibt als Nachweis. |
 | Der Kassensturz zeigt eine Differenz, obwohl richtig gezählt wurde. | Prüfe den **Stichtag** und ob alle Kassenbelege bis dahin gebucht sind. Fehlende Buchungen erst nachholen, dann neu zählen. |
 | Hinweis „Paperless ist nicht eingerichtet“. | Ohne Paperless lassen sich keine Belege anzeigen oder zuordnen. Ein Administrator richtet es in den Einstellungen ein. |
+| **Von der Bank abrufen** meldet „Die Bank verlangt eine Freigabe“ beim nächtlichen Abruf. | Einmal im Bankimport **Von der Bank abrufen** wählen und in der App freigeben. |
+| „Die Produkt-ID wird nicht anerkannt“. | Die FinTS-Produkt-ID ist falsch oder noch nicht freigeschaltet (die Registrierung dauert 10 bis 15 Werktage). |
+| „PIN oder Anmeldename falsch, oder Zugang gesperrt“. | PIN und Anmeldenamen unter Schnittstellen prüfen; nach mehreren Fehlversuchen sperrt die Bank den Zugang – dann bei der Bank entsperren lassen. |
+| Die Knöpfe **Von der Bank abrufen** fehlen. | Für das Konto ist noch kein Bankzugang eingerichtet (**Bankzugang** → **Einrichten**), oder die Funktion „Bankabruf per FinTS“ ist abgeschaltet. |
 | Ein Dokument fehlt in der Belegauswahl. | Es ist schon einer anderen Buchung zugeordnet. Hole es mit **Per ID hinzufügen** dazu. |

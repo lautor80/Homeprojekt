@@ -26,9 +26,20 @@ Du findest die App im Menü unter **Administration → Schnittstellen**.
 | Homepage | Adresse der WordPress-Seite, Benutzer „Portal“ (Rolle Autor) und ein Anwendungspasswort aus WordPress. | Freigegebene Beiträge aus „Veröffentlichen“ erscheinen auf der Homepage. |
 | Facebook | Seiten-Token der Facebook-Seite des Vereins; optional die Kennung des Instagram-Kontos (leer = das mit der Seite verknüpfte). | Beiträge gehen auch auf die Facebook-Seite und zu Instagram (Business-Konto, mit der Seite verknüpft; Rechte instagram_basic und instagram_content_publish). Der Token wird täglich geprüft. |
 | Online-Zahlung | Zugangsdaten von SumUp und PayPal. | Mitglieder können Rechnungen, Gebühren und Gutscheine sofort bezahlen. Eingeschaltet wird das in den Einstellungen. |
+| Bank (FinTS) | Je Bankzugang (bis zu zwei Banken): FinTS-Adresse der Bank, Bankleitzahl, Anmeldename (VR-NetKey oder Alias), ggf. Kunden-ID, die **FinTS-Produkt-ID** des Vereins, optional die PIN, und ob **Aufträge an die Bank senden** erlaubt ist (ja/nein, leer = nein). | Der Bankimport holt Umsätze und PDF-Kontoauszüge selbst, der Job „Kontoumsätze abrufen“ jede Nacht (nur mit gespeicherter PIN). Mit „ja“ gehen Zahlungslauf, Sollstellung und Hallen-Lastschrift auf Knopfdruck als Sammelauftrag an die Bank – jeder Auftrag mit Freigabe (TAN). **Verbindung prüfen** meldet sich ohne PIN an und zeigt, ob Adresse und Produkt-ID stimmen. |
 | SAP | Übernahme von Altdaten aus dem früheren SAP-System. | Nur für die einmalige Übernahme. |
 | API-Schlüssel | Schlüssel für Fremdsysteme, je Schlüssel mit ausgewählten Rechten. | n8n und Skripte dürfen damit genau diese Dinge im Portal tun, etwa E-Mails in den Dokumenteneingang liefern oder Erklärvideos hochladen. |
 | Claude-Zugriff | Nichts einzutragen. Zeigt, wem welcher Claude-Zugriff erteilt ist, und das Protokoll jedes Aufrufs. | Claude kann als Konnektor Daten lesen und, wo freigegeben, ändern. Entziehen wirkt sofort. |
+
+### Bank (FinTS)
+
+![Reiter Bank (FinTS): Adresse, PIN (leer = jedes Mal fragen), Bankleitzahl, Anmeldename, Kunden-ID, Produkt-ID und „Aufträge an die Bank senden“ (Testdaten)](bilder/schnittstellen-bank-fints.png)
+
+- **Produkt-ID**: Jedes Programm, das per FinTS mit Banken spricht, braucht eine kostenlose Registrierung bei der Deutschen Kreditwirtschaft (Formular auf fints.org, Antwort nach 10 bis 15 Werktagen). Ohne gültige ID lehnt die Bank die Anmeldung ab („Produkt-ID wird nicht anerkannt“).
+- **Adresse**: steht bei der Bank (Volksbanken meist `https://fints1.atruvia.de/cgi-bin/hbciservlet`).
+- **PIN**: Leer lassen, wenn das Portal sie nicht kennen soll – dann fragt es bei jedem Abruf, und der nächtliche Abruf läuft nicht. Eingetragen wird sie verschlüsselt gespeichert (Schlüssel `PORTAL_SCHLUESSEL`).
+- **Aufträge an die Bank senden**: erst auf **ja**, wenn der Abruf klappt und ein erster Lauf mit kleinem Betrag getestet ist. Zusätzlich braucht jeder, der sendet, das Recht *Aufträge an die Bank senden* (FI-Belege). Sammellastschriften gehen nur, wenn die Bank sie für den Zugang freigeschaltet hat (Inkassovereinbarung).
+- TAN-Verfahren, TAN-Gerät und Konten richtet der Kassenwart im Bankimport unter **Bankzugang** ein.
 
 ## Claude verbinden (Konnektor mit Anmeldung)
 

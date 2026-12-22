@@ -37,7 +37,7 @@ const BEREICHE = [
   ['Jugend', 'Teilnehmer, Trainingsplan, Abrechnung', [4, 6, 7], 'Nextcloud'],
   ['Tennishalle', 'Hallenabrechnung, Platzverwaltung, Abos', [4, 5, 6, 7], 'SumUp'],
   ['Clubhaus', 'Theke, Verzehrbuch, Fundsachen', [3, 4, 6, 7], 'SumUp'],
-  ['Finanzen', 'FI-Belege, SEPA, Mahnwesen, Abschluss', [4, 5, 6, 7], 'Bank (Dateien)'],
+  ['Finanzen', 'FI-Belege, SEPA, Mahnwesen, Abschluss', [4, 5, 6, 7], 'Bank (FinTS)'],
   ['Instandhaltung', 'Schäden, Zählerstände, Inventar', [2, 4, 6, 7, 8], ''],
   ['Dokumente', 'Dokumenteneingang, Upload, Suche', [1, 2, 5], 'Mail über n8n'],
 ];
@@ -117,7 +117,7 @@ chip(1648, 184, 146, 50, 'LSVSnet', 'XML-Datei, von Hand');
 grp(258, 148, 'Zahlung &amp; Bank');
 chip(1496, 290, 146, 50, 'SumUp', 'api.sumup.com · eingerichtet');
 chip(1648, 290, 146, 50, 'PayPal', 'nicht eingerichtet', 'chip dash');
-chip(1496, 346, 298, 50, 'Bank', 'Kontoauszug CSV · SEPA pain.008 (Datei)');
+chip(1496, 346, 298, 50, 'Bank (FinTS 3.0, PIN/TAN)', 'Umsätze, PDF-Auszüge · Sammelaufträge mit TAN');
 grp(420, 98, 'E-Mail');
 chip(1496, 452, 298, 56, 'Mailserver', '78.46.5.205 · SMTP 587 · IMAP');
 grp(532, 108, 'Ablage &amp; Sicherung');
@@ -160,6 +160,7 @@ linie([[1396, 520], [1440, 520], [1440, 480], [1494, 480]], 'm', { dash: 1, star
 // Anbindungen → Dienste im Internet (Bus)
 linie([[1022, 842], [1450, 842], [1450, 209], [1494, 209]], 'g');
 linie([[1450, 315], [1494, 315]], 'g');
+linie([[1450, 371], [1494, 371]], 'g');
 linie([[1450, 761], [1494, 761]], 'g');
 linie([[1450, 863], [1494, 863]], 'g');
 pille(1170, 831, 'REST über Anbindungen', 'g');
