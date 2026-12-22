@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 33 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 34 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 33 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 34 Änderungen
 
-Schwerpunkte: TC Oberthal 16 · Euroflex 3 · Vermietung 2 · Portalbasis 12
+Schwerpunkte: TC Oberthal 16 · Euroflex 4 · Vermietung 2 · Portalbasis 12
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -56,6 +56,7 @@ Schwerpunkte: TC Oberthal 16 · Euroflex 3 · Vermietung 2 · Portalbasis 12
 - 21.12.2026 [#919](https://github.com/lautor80/Homeprojekt/pull/919) Anwenderhandbuch Euroflex: 9 Kapitel bis auf Knopf-Ebene, 68 Bilder mit Testdaten, Hilfe-Knopf und PDF
 - 21.12.2026 [#920](https://github.com/lautor80/Homeprojekt/pull/920) Euroflex: Posteingang-Vorschläge in der Auftragsliste bestätigen
 - 22.12.2026 [#924](https://github.com/lautor80/Homeprojekt/pull/924) Euroflex: Warnung beim Erstellen einer Sammelrechnung mit verschiedenen Rechnungsempfängern
+- 22.12.2026 [#934](https://github.com/lautor80/Homeprojekt/pull/934) Euroflex Posteingang: „Ablage in Paperless“, „E-Mail danach löschen“, „Auftrag ändern“ am Auftrag
 
 ### Vermietung
 
