@@ -125,24 +125,6 @@ export async function offeneERechnungen(db: Db): Promise<Offen[]> {
   });
 }
 
-/** offene E-Rechnungen aus dem Dokumenteneingang (Bankverbindung und Betrag aus der Rechnung; Gutschriften nicht) */
-export async function offeneERechnungen(db: Db): Promise<Offen[]> {
-  const rows = await db`
-    select id, nummer, lieferant, coalesce(kontoinhaber, '') as kontoinhaber, iban, bic, zahlbetrag::float8 as betrag, verwendungszweck,
-           to_char(coalesce(faellig_am, rechnungsdatum), 'YYYY-MM-DD') as datum, waehrung, art
-      from tco.erechnungen where status = 'OFFEN' order by coalesce(faellig_am, rechnungsdatum), id`;
-  return rows.filter((r) => r.art !== 'Gutschrift').map((r) => {
-    const hinweis = !r.iban ? 'Die Rechnung enthält keine Bankverbindung (z. B. Lastschrift) – bitte „Nicht über Zahlungslauf“ wählen.'
-      : r.waehrung !== 'EUR' ? `Währung ${r.waehrung} – SEPA-Überweisungen nur in Euro.`
-        : !(Number(r.betrag) > 0) ? 'Kein zu zahlender Betrag in der Rechnung.' : null;
-    return {
-      quelle: 'RECHNUNG' as const, ref: String(r.id), adrnr: null, empfaenger: condense(String(r.kontoinhaber || r.lieferant)).slice(0, 70),
-      iban: hinweis ? null : normalisieren(r.iban as string), bic: normalisieren(r.bic as string | null) || null, betrag: runden(Number(r.betrag ?? 0)),
-      zweck: condense(String(r.verwendungszweck || `Rechnung ${r.nummer}`)).slice(0, 140), verguetungsart: null, datum: r.datum as string | null, hinweis,
-    };
-  });
-}
-
 /** alle offenen Auszahlungen, die noch in keinem Lauf stehen; die Belege liefert der Aufrufer (Paperless) */
 export async function offeneLesen(db: Db, belege: Offen[]): Promise<Offen[]> {
   const b = await belegt(db);
