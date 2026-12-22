@@ -478,7 +478,7 @@ function HausTagsAbgleich() {
       {e && (
         <>
           <MessageStrip design={e.pruefen ? 'Information' : 'Positive'} hideCloseButton style={{ marginBottom: '0.5rem' }}>{e.text}</MessageStrip>
-          <table className="portal-small" style={{ borderCollapse: 'collapse', width: '100%' }}>
+          <div className="portal-tabrahmen"><table className="portal-small" style={{ borderCollapse: 'collapse', width: '100%' }}>
             <thead><tr>{['Haus', 'Tag', 'verknüpfte Dokumente', 'ohne Tag', e.pruefen ? '' : 'gesetzt'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '0.2rem 0.5rem' }}>{h}</th>)}</tr></thead>
             <tbody>
               {e.haeuser.map((h) => (
@@ -491,7 +491,7 @@ function HausTagsAbgleich() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {e.ohneHaus.length > 0 && (
             <details style={{ marginTop: '0.5rem' }}>
               <summary>{e.ohneHaus.length}{e.ohneHaus.length >= 100 ? '+' : ''} Dokumente in Paperless ohne Haus-Tag (von Hand zuordnen)</summary>
