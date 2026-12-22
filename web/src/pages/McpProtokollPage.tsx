@@ -84,8 +84,8 @@ export function McpProtokollPage() {
 
 /**
  * Erteilte Claude-Zugriffe über OAuth (server/src/oauth.ts): wer hat wann welchem Client was freigegeben, zuletzt genutzt,
- * Rechte ändern, Entziehen. Der Reiter ist nur mit core.apikeys:display sichtbar und zeigt dann alle; fremde Zugriffe einschränken
- * und entziehen mit core.apikeys:edit. Erweitern kann nur der Besitzer selbst.
+ * Rechte ändern, Entziehen. Der Reiter ist nur mit core.apikeys:display sichtbar und zeigt dann alle; fremde Zugriffe ändern
+ * und entziehen mit core.apikeys:edit (nie über die Rechte des Besitzers hinaus).
  */
 interface Zugriff {
   id: number; client: string; eigen: boolean; username: string; display_name: string; rechte: Record<string, string[]>; erstellt_am: string;
@@ -154,7 +154,7 @@ export function OAuthZugriffe() {
 
 /**
  * Rechte eines erteilten Zugriffs nachträglich ändern – dieselbe Auswahl wie auf der Freigabeseite. Eigener Zugriff: alles, was ich
- * selbst darf. Fremder Zugriff (Administrator): nur einschränken, angeboten wird nur, was schon freigegeben ist.
+ * selbst darf. Fremder Zugriff (Administrator): alles, was der Besitzer selbst darf.
  */
 function RechteAendernDialog({ zugriff, onClose }: { zugriff: Zugriff; onClose: (geaendert: boolean) => void }) {
   const [wahl, setWahl] = useState<Wahl>({});
@@ -191,7 +191,7 @@ function RechteAendernDialog({ zugriff, onClose }: { zugriff: Zugriff; onClose: 
           <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
             {d.eigen
               ? 'Hake an, was Claude darf. Du kannst erweitern oder einschränken, aber nie mehr freigeben, als du selbst darfst. Die Änderung gilt sofort, Claude muss sich nicht neu verbinden.'
-              : `Das ist der Zugriff von ${d.benutzer}. Du kannst ihn nur einschränken, erweitern kann nur ${d.benutzer} selbst. Die Änderung gilt sofort.`}
+              : `Das ist der Zugriff von ${d.benutzer}. Du kannst ihn erweitern oder einschränken, aber nie über die Rechte von ${d.benutzer} hinaus. Die Änderung gilt sofort, Claude muss sich nicht neu verbinden.`}
             {' '}Zahlungen gibt weiter immer ein Mensch frei.
           </Text>
           <ClaudeRechteAuswahl funktionen={d.funktionen} wahl={wahl} onChange={setWahl} zuerst={d.rechte} />

@@ -16,8 +16,8 @@
  *    DELETE = Löschen. Geprüft in requireAuth() (auth.ts). Routen ohne Recht nur lesend. Nur Modul-Schnittstellen (/api/m/…).
  *  - Der Zugriff gilt als Maschine (req.user.apiKey gesetzt): Vier-Augen-Prinzip im Zahlungslauf immer, Freigeben nie.
  *  - Entziehen unter Administration → Schnittstellen → Claude-Zugriff wirkt sofort.
- *  - Rechte nachträglich ändern (22.12.2026): dieselbe Auswahl wie bei der Freigabe. Erweitern nur der Besitzer selbst (nie über das hinaus,
- *    was er selbst hat); Administratoren (core.apikeys:edit) dürfen fremde Zugriffe nur einschränken. Wirkt sofort auch für schon
+ *  - Rechte nachträglich ändern (22.12.2026): dieselbe Auswahl wie bei der Freigabe, erweitern und einschränken – nie über das hinaus,
+ *    was der Besitzer selbst hat. Eigene Zugriffe jeder, fremde mit core.apikeys:edit. Wirkt sofort auch für schon
  *    ausgestellte Tokens (die Freigabe wird bei jedem Aufruf frisch gelesen). Änderungsbeleg OAUTH_RECHTE.
  */
 import crypto from 'node:crypto';
@@ -163,15 +163,12 @@ export async function funktionenFuer(benutzer: Set<string>) {
 
 /**
  * Eingabe der Rechteauswahl bereinigen: nur Objekte aus „erlaubt“, leere Einträge weg, Anzeigen ist Voraussetzung jeder anderen Art.
- * Mit „hoechstens“ (Einschränken eines fremden Zugriffs) bleibt nur, was dort schon freigegeben war.
  */
-export function rechteBereinigen(eingabe: Record<string, string[]>, erlaubt: Set<string>, hoechstens?: Rechte): Rechte {
+export function rechteBereinigen(eingabe: Record<string, string[]>, erlaubt: Set<string>): Rechte {
   const rechte: Rechte = {};
   for (const [objekt, arten] of Object.entries(eingabe)) {
     if (!erlaubt.has(objekt) || !arten.length) continue;
-    let liste = ARTEN.filter((x) => x === 'anzeigen' || arten.includes(x));
-    if (hoechstens) liste = liste.filter((x) => (hoechstens[objekt] ?? []).includes(x));
-    if (liste.length) rechte[objekt] = liste;
+    rechte[objekt] = ARTEN.filter((x) => x === 'anzeigen' || arten.includes(x));
   }
   return rechte;
 }
@@ -359,8 +356,8 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
   });
 
   /**
-   * Rechte eines erteilten Zugriffs nachträglich ändern. Eigener Zugriff: Auswahl wie auf der Freigabeseite (alles, was ich selbst habe).
-   * Fremder Zugriff (core.apikeys:edit): nur einschränken – angeboten wird nur, was schon freigegeben ist.
+   * Rechte eines erteilten Zugriffs nachträglich ändern: Auswahl wie auf der Freigabeseite, alles, was der Besitzer selbst hat.
+   * Fremde Zugriffe mit core.apikeys:edit.
    */
   async function zugriffZumAendern(req: FastifyRequest, reply: FastifyReply) {
     if (req.user!.apiKey) { reply.code(403).send({ message: 'Nur in einer Anmeldung mit Kennwort.' }); return null; }
@@ -373,16 +370,11 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
       reply.code(404).send({ message: 'Zugriff nicht gefunden oder schon entzogen.' });
       return null;
     }
-    // Auswahl: eigener Zugriff → meine Rechte; fremder → Rechte des Besitzers, eingeschränkt auf die bisherige Freigabe
+    // Auswahl: immer alles, was der Besitzer selbst darf (eigener Zugriff → meine Rechte, fremder → Rechte des Besitzers).
+    // Torsten 22.12.2026: Administratoren (core.apikeys:edit) sollen fremde Zugriffe auch erweitern können – nie über den Besitzer hinaus.
     const besitzer = eigen ? req.user!.permissions : (await loadUser(zg.user_id as string))?.permissions ?? new Set<string>();
     const bisher = zg.rechte as Rechte;
-    let funktionen = await funktionenFuer(besitzer);
-    if (!eigen) {
-      funktionen = funktionen
-        .map((f) => ({ ...f, objekte: f.objekte.filter((o) => bisher[o]?.length) }))
-        .filter((f) => f.objekte.length)
-        .map((f) => ({ ...f, arten: ARTEN.filter((x) => f.objekte.some((o) => bisher[o].includes(x))) }));
-    }
+    const funktionen = await funktionenFuer(besitzer);
     return { id: Number(zg.id), eigen, bisher, funktionen, client: String(zg.client), username: String(zg.username), anzeigename: String(zg.display_name) };
   }
 
@@ -397,7 +389,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
     const zg = await zugriffZumAendern(req, reply);
     if (!zg) return reply;
     const erlaubt = new Set(zg.funktionen.flatMap((f) => f.objekte));
-    const rechte = rechteBereinigen(b.rechte, erlaubt, zg.eigen ? undefined : zg.bisher);
+    const rechte = rechteBereinigen(b.rechte, erlaubt);
     if (!Object.keys(rechte).length) {
       return reply.code(400).send({ message: 'Bitte mindestens eine Funktion freigeben – oder den Zugriff entziehen.' });
     }
