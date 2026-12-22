@@ -338,7 +338,7 @@ test('Freigabe durch den Trainer, Arbeitsvorrat, Zahlung mit neuer Version', asy
   r = await jan('GET', `${MZ}/nachweis/dokument?monat=202610`);
   assert.equal(r.status, 200);
   // vorzeitig einreichen (laufender Monat) – danach nur noch über den Kassenwart änderbar
-  const heute = new Date().toLocaleDateString('sv-SE');
+  const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const akt = heute.slice(0, 7).replace('-', '');
   assert.equal((await jan('POST', `${MZ}/zeiten`, { datum: heute, trainingsart: 'Jugendtraining', anzahl: 6 })).status, 200);
   r = await jan('GET', `${MZ}/monat?monat=${akt}`);
