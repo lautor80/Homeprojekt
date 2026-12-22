@@ -32,9 +32,11 @@ const zeit = (ts: string | null) => (ts ? new Date(ts).toLocaleString('de-DE', {
 
 export const rundschreibenTitel = (k: Pick<Kopf, 'id' | 'betreff'>) => `Rundschreiben ${k.id} – ${k.betreff}`.slice(0, 120);
 
-class Druck {
+export class Druck {
   readonly p: Pdf;
   y = 0;
+  /** Seiten (ab 0) mit eigenem Kopf – dort keine Kopfzeile ab Seite 2 */
+  readonly eigenerKopf = new Set<number>();
 
   constructor(readonly v: Verein, readonly titel: string) {
     this.p = new Pdf({ title: titel, author: v.name, creator: 'TCO Vereinsportal' });
@@ -79,7 +81,7 @@ class Druck {
     const n = this.p.pageCount();
     for (let s = 1; s <= n; s++) {
       this.p.setPage(s - 1);
-      if (s > 1) {
+      if (s > 1 && !this.eigenerKopf.has(s - 1)) {
         this.p.text(LEFT, 13, kuerzen(this.p, this.titel, 9, 120), { size: 9, bold: true, color: C.ink });
         this.p.text(RIGHT, 13, this.v.name, { size: 8, color: C.grau, align: 'R' });
         this.p.rect(LEFT, 15.5, 174, 0.6, { fill: C.orange });
