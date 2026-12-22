@@ -5,11 +5,12 @@ import { addTage, runden } from '../format.js';
 import { kontenLesen, kontostand, offeneRechnungen } from './daten.js';
 import type { Position } from './buchen.js';
 import { laufZuZahlung, offeneLaeufe, type OffenerLauf } from '../soll/logik.js';
-import { abgleichen, namensTeile, type VorhandeneBuchung } from './abgleich.js';
+import { abgleichen, namensTeile, rechnungsNummern, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
 import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { kontierungsVorschlag, vorbelegung } from './vorbelegung.js';
 import { sumupErsatz, sumupVorbelegung } from './sumup-auszahlung.js';
+import { sicherPruefen } from './sicher.js';
 import { kfKonto } from './kontenfindung-werte.js';
 import { trefferAuffaellig, type Quelle } from './treffer.js';
 import { offenePostenLesen, postenZumBetrag, zahlerIban, zahlerLesen, zahlerText } from './zahler.js';
@@ -47,6 +48,10 @@ export interface BankUmsatz {
   zahlerText: string | null;
   /** Quelle des Kontierungsvorschlags (Schlüssel, siehe treffer.ts) – für die Trefferqualität (#815) */
   quelle: Quelle | null;
+  /** eindeutiger Zahlungseingang zu offenen Hallenrechnungen – darf ohne Nachsehen gebucht werden (fi/sicher.ts) */
+  sicher: boolean;
+  /** warum sicher bzw. warum nicht (nur bei erkannten Hallenrechnungen) */
+  sicherGrund: string | null;
 }
 
 export interface BankDatei {
@@ -109,7 +114,7 @@ export function rechnungAmBetrag<R extends { rgnr_txt: string; kunde: string; of
 }
 
 /** gelesene Bankdatei: Umsätze ohne Ergebnis des Abgleichs */
-export type DateiUmsatz = Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle'>;
+export type DateiUmsatz = Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle' | 'sicher' | 'sicherGrund'>;
 export interface GeleseneDatei {
   umsaetze: DateiUmsatz[];
   iban: string | null;
@@ -253,7 +258,7 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
   const bis = datumListe[datumListe.length - 1];
   const u: BankUmsatz[] = d.umsaetze.map((x) => ({
     ...x, status: 'neu', statusText: 'neu', positionen: [], herkunft: '', art: 'keine', belegVorschlag: null,
-    buchungsText: kurzText(x.name, x.zweck), laufid: null, rueck: null, zahler: null, zahlerText: null, quelle: null,
+    buchungsText: kurzText(x.name, x.zweck), laufid: null, rueck: null, zahler: null, zahlerText: null, quelle: null, sicher: false, sicherGrund: null,
   }));
 
   // ---- Abgleich: zuerst nach Zahler, dann nach Betrag/Datum, zuletzt Sammelpositionen (jede Buchung höchstens einmal).
@@ -274,7 +279,7 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
   const jahr = Number(bis.slice(0, 4));
   const gk = new Set((await kontenLesen(db, jahr)).filter((k) => k.aktiv && k.konto !== konto).map((k) => k.konto));
   const rgnrDa = new Map((await db`select rgnr_txt, status, betrag::float8 as betrag, doknr, zusammengefasst_in from tco.rgkopf`).map((r) => [r.rgnr_txt as string, r]));
-  const offeneRg = (await offeneRechnungen(db) as unknown as { rgnr_txt: string; kunde: string; offen: number }[]).filter((r) => r.offen > 0);
+  const offeneRg = (await offeneRechnungen(db) as unknown as { rgnr_txt: string; kunde: string; offen: number; status: string }[]).filter((r) => r.offen > 0);
   const rgVergeben = new Set<string>();
   /** erkannte Hallenrechnung je Umsatz (auch bereits abgeschlossene) – ihr PDF wird als Beleg vorgeschlagen */
   const rgZuUmsatz = new Map<BankUmsatz, string>();
@@ -344,15 +349,19 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
   // Zahler über die IBAN (#813): Mitglied bzw. Hallennutzer und die Personen, für die er zahlt
   const zahler = await zahlerLesen(db, u.filter((y) => y.status === 'neu' && y.betrag > 0).map((y) => y.zahlerIban ?? ''));
   const laufVergeben = new Set<string>();
+  /** alle offenen Posten des Zahlers je Umsatz – für die Prüfung „sicherer Treffer“ */
+  const postenZu = new Map<BankUmsatz, Awaited<ReturnType<typeof offenePostenLesen>>>();
   const rueckOffen = await rueckKandidaten(db);
   const rueckGebuehr = (await lsKonfigLesen(db)).gebuehr;
   for (const x of u.filter((y) => y.status === 'neu')) {
     const nz = `${x.name} ${x.zweck}`;
     const zx = x.betrag > 0 && x.zahlerIban ? zahler.get(x.zahlerIban) : undefined;
-    const zPosten = zx ? (await offenePostenLesen(db, zx.fuer)).filter((p) => !(p.art === 'halle' && rgVergeben.has(p.nr))) : [];
+    const zAlle = zx ? await offenePostenLesen(db, zx.fuer) : [];
+    const zPosten = zAlle.filter((p) => !(p.art === 'halle' && rgVergeben.has(p.nr)));
     if (zx) {
       x.zahler = { adrnr: zx.adrnr, name: zx.name };
       x.zahlerText = zahlerText(zx, zPosten);
+      postenZu.set(x, zAlle);
     }
     // Rücklastschrift einer Hallen-Lastschrift (End-to-End-Referenz im Verwendungszweck)
     if (x.betrag < 0) {
@@ -507,8 +516,20 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
 
   // Trefferqualität (#815): Vorschläge, die oft geändert werden, im Import kennzeichnen
   const auffaellig = await trefferAuffaellig(db);
+  const gestellt = new Map(offeneRg.filter((r) => ['2', '3', '5'].includes(r.status)).map((r) => [r.rgnr_txt, r.offen]));
+  const jeRechnung = new Map<string, number>();
+  for (const x of u.filter((y) => y.status === 'neu')) {
+    for (const n of new Set(x.positionen.map((p) => p.rgnr).filter(Boolean) as string[])) jeRechnung.set(n, (jeRechnung.get(n) ?? 0) + 1);
+  }
+  const mehrfach = new Set([...jeRechnung].filter(([, n]) => n > 1).map(([n]) => n));
   for (const x of u) {
     const a = x.quelle ? auffaellig.get(x.quelle) : undefined;
+    const s = sicherPruefen(x, {
+      offen: gestellt, mehrfach, auffaellig: !!a, posten: postenZu.get(x) ?? [],
+      nummern: rechnungsNummern(`${x.name} ${x.zweck}`).filter((n) => rgnrDa.has(n)),
+    });
+    x.sicher = s.sicher;
+    x.sicherGrund = s.grund;
     if (a) x.herkunft += ` · wird oft geändert (${a.quote} % von ${a.n})`;
   }
 

@@ -23,6 +23,7 @@ import {
 import { BankimportDialog } from './FiBankimport';
 import { PeriodenDialog } from './FiPerioden';
 import { TrefferDialog } from './FiTreffer';
+import { AutomatikDialog } from './FiAutomatik';
 import { UeberweisungDialog } from './FiUeberweisung';
 import { GeldkontoDialog } from './FiGeldkonto';
 import { kassenKonten, KassensturzDialog } from './FiKassensturz';
@@ -148,6 +149,8 @@ export function FiBelege() {
   const [ok, setOk] = useState<string | null>(null);
   const [perioden, setPerioden] = useState(false);
   const [treffer, setTreffer] = useState(false);
+  /** Kontrollliste der Automatik; der Arbeitsvorrat springt mit ?automatik=1 direkt hinein */
+  const [automatik, setAutomatik] = useState(() => new URLSearchParams(window.location.search).get('automatik') === '1');
   const [ueberweisung, setUeberweisung] = useState(false);
   const [geldkonto, setGeldkonto] = useState(false);
   /** Kassensturz der Vereinskasse (Konto 1000) mit Zählhilfe; Differenz → manuelle Buchung vorbelegt */
@@ -512,7 +515,7 @@ export function FiBelege() {
   );
 
   /**
-   * Handy (bis 600 px): Kopf gekürzt auf Ansehen, Belege, Kasse (Benutzer, 21.12.2026: „kannst du gerne kürzen“) –
+   * Handy (bis 600 px): Kopf gekürzt auf Ansehen, Belege, Kasse, Kontrolle der Automatik (Benutzer, 21.12.2026: „kannst du gerne kürzen“) –
    * Bankimport (CSV-Datei), Geldkonto tauschen, Perioden und Trefferqualität bleiben am Rechner/Tablet.
    */
   const rechnerKopf = !handy;
@@ -524,6 +527,7 @@ export function FiBelege() {
     {rechnerKopf && can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
     {rechnerKopf && <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>}
     {rechnerKopf && an('tco.fi.bankimport') && <Button icon="target-group" tooltip="Wie oft die Kontierungsvorschläge des Bankimports übernommen oder geändert wurden" onClick={() => setTreffer(true)}>Trefferqualität</Button>}
+    {an('tco.fi.bankimport') && <Button icon="complete" tooltip="Sichere Zahlungseingänge automatisch buchen: Einstellung und Kontrollliste" onClick={() => setAutomatik(true)}>Automatik</Button>}
     <ChangeHistoryButton objectType="FIBELEG" objectKey={stornoZ?.internenr ?? belege ?? ''} />
   </>;
 
@@ -594,6 +598,7 @@ export function FiBelege() {
       <NotizenDialog zeile={notizZ} onClose={() => setNotizZ(null)} onChanged={neuLaden} />
       <FiProjektDialog zeile={projektZ} projekte={init?.projekte ?? []} onClose={() => setProjektZ(null)} onDone={(t) => { toast(t); neuLaden(); }} />
       <GegenkontoDialog zeile={gkZ} onClose={() => setGkZ(null)} onDone={neuLaden} />
+      <AutomatikDialog open={automatik} edit={buchen} onClose={() => { setAutomatik(false); neuLaden(); }} />
       <TrefferDialog open={treffer} edit={buchen} onClose={() => setTreffer(false)} />
       <PeriodenDialog open={perioden} jahr={Number(bis.slice(0, 4)) || new Date().getFullYear()} edit={can('tco.fi:periode')}
                       onClose={() => setPerioden(false)}

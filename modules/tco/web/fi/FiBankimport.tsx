@@ -42,6 +42,8 @@ interface Row {
   laufid: string | null;     // Sollstellung: Positionen kommen aus dem Lauf
   rueck: Rueck | null;       // Rücklastschrift einer Hallen-Lastschrift: Positionen kommen aus dem Lauf
   zahlerIban: string | null; // IBAN des Zahlungsbeteiligten (Bankdatei) – wird an der Buchung gespeichert
+  sicher: boolean;           // eindeutiger Treffer (Server, fi/sicher.ts) – „Nur sichere Treffer buchen“
+  sicherText: string;
   zahlerText: string;        // über die IBAN erkannter Zahler mit offenen Posten
   /** ursprünglicher Vorschlag des Imports – beim Buchen für die Trefferqualität mitgeschickt */
   vorschlag: { quelle: string | null; konten: string[]; rechnungen: string[] } | null;
@@ -97,12 +99,15 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
 
   function anzeigen(d: BankDatei) {
     setDatei(d);
+    // die Automatik hat beim Einlesen schon gebucht: Liste dahinter auffrischen, der Dialog bleibt für den Rest offen
+    if (d.automatik?.gebucht) onDone(d.automatik.text, d.automatik.warnungen);
     setRows(d.umsaetze.map((u) => ({
       uid: uid++, sel: u.status === 'neu', neu: u.status === 'neu', datum: u.datum, text: u.buchungsText, name: u.name, zweck: u.zweck,
       betrag: u.betrag, betragEingabe: betragText(u.betrag), statusText: u.statusText, herkunft: u.herkunft, art: u.art,
       positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug)) : [pos()],
       summenmodus: false, belege: u.belegVorschlag?.doks ?? [], belegText: u.belegVorschlag?.text ?? '', notiz: '', laufid: u.laufid,
-      rueck: u.rueck ?? null, zahlerIban: u.zahlerIban ?? null, zahlerText: u.zahlerText ?? '',
+      rueck: u.rueck ?? null, sicher: u.sicher,
+      sicherText: u.sicherGrund ? `${u.sicher ? 'Sicherer Treffer' : 'Bitte prüfen'}: ${u.sicherGrund}` : '', zahlerIban: u.zahlerIban ?? null, zahlerText: u.zahlerText ?? '',
       vorschlag: { quelle: u.quelle ?? null, konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
     })));
   }
@@ -110,7 +115,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
   async function dateiLaden(f: File) {
     setBusy(true); setError(null);
     try {
-      anzeigen(await api.post<BankDatei>(`${F}/bank/lesen`, { konto, data: await dateiLesen(f) }));
+      anzeigen(await api.post<BankDatei>(`${F}/bank/lesen`, { konto, data: await dateiLesen(f), automatik: true }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -140,7 +145,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
         const r = await bank.starten({ art: 'abrufen', verbindung: abrufZiel.zugang });
         hinweise.push(r.text, ...r.hinweise);
       }
-      const d = await api.post<BankDatei>(`${F}/bank/eingang`, { konto, iban: abrufPassend ? null : abrufZiel.ibanRoh, von: abrufVon });
+      const d = await api.post<BankDatei>(`${F}/bank/eingang`, { konto, iban: abrufPassend ? null : abrufZiel.ibanRoh, von: abrufVon, automatik: true });
       anzeigen({ ...d, hinweise: [...hinweise, ...d.hinweise] });
     } catch (e) {
       setError((e as Error).message);
@@ -153,31 +158,38 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
   const updPos = (u: number, i: number, p: Partial<Row['positionen'][number]>) =>
     upd(u, (r) => ({ ...r, art: 'hand', positionen: r.positionen.map((x, j) => (j === i ? { ...x, ...p } : x)) }));
   const leer = (): Row => ({ uid: uid++, sel: true, neu: true, datum: heute(), text: '', name: '', zweck: '', betrag: 0, betragEingabe: '', statusText: 'manuelle Buchung',
-    herkunft: '', art: 'hand', positionen: [pos()], summenmodus: false, belege: [], belegText: '', notiz: '', laufid: null, rueck: null, zahlerIban: null, zahlerText: '', vorschlag: null });
+    herkunft: '', art: 'hand', positionen: [pos()], summenmodus: false, belege: [], belegText: '', notiz: '', laufid: null, rueck: null, zahlerIban: null, zahlerText: '', sicher: false, sicherText: '', vorschlag: null });
   const neueZeile = (vorlage?: Row) => setRows((l) => [...l, vorlage
-    ? { ...vorlage, uid: uid++, belege: [], belegText: '', notiz: '', statusText: `Kopie von ${vorlage.text}`, laufid: null, rueck: null, zahlerIban: null, zahlerText: '', vorschlag: null }
+    ? { ...vorlage, uid: uid++, belege: [], belegText: '', notiz: '', statusText: `Kopie von ${vorlage.text}`, laufid: null, rueck: null, zahlerIban: null, zahlerText: '', sicher: false, sicherText: '', vorschlag: null }
     : leer()]);
 
   // leere, unberührte Erfasszeilen zählen nicht
   const ausgewaehlt = rows.filter((r) => r.neu && r.sel && !(manuell && !r.text.trim() && !r.betrag && r.positionen.every((p) => !p.gkonto && !p.eingabe)));
+  /** sichere, unveränderte und angehakte Treffer – auch ohne eingeschaltete Automatik mit einem Klick buchbar */
+  const sichere = manuell ? [] : ausgewaehlt.filter((r) => r.sicher && r.art !== 'hand');
   const summeNeu = Math.round(ausgewaehlt.reduce((s, r) => s + berechnet(r).betrag, 0) * 100) / 100;
   const saldoNeu = datei ? Math.round((datei.saldoFi + summeNeu) * 100) / 100 : kontostand ? Math.round((kontostand.betrag + summeNeu) * 100) / 100 : null;
   const differenz = datei?.endsaldo !== null && datei && saldoNeu !== null ? Math.round((datei.endsaldo! - saldoNeu) * 100) / 100 : null;
   const sichtbar = rows.filter((r) => r.neu || gebuchtZeigen);
 
-  async function buchen() {
+  async function buchen(auswahl: Row[]) {
     setBusy(true); setError(null);
     try {
       const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/buchen`, {
         konto, modus, iban: datei?.iban ?? null,
-        umsaetze: ausgewaehlt.map((x) => {
+        umsaetze: auswahl.map((x) => {
           const b = berechnet(x);
           return { datum: x.datum, text: x.text, betrag: b.betrag, positionen: b.positionen, belege: x.belege, notiz: x.notiz || null, laufid: x.laufid,
             rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban, vorschlag: x.vorschlag };
         }),
       });
       onDone(datei?.endsaldo !== null && datei ? `${r.text} · Endsaldo Bank ${eur(datei.endsaldo)}` : r.text, r.warnungen);
-      onClose();
+      const fertig = new Set(auswahl.map((x) => x.uid));
+      if (manuell || !rows.some((x) => x.neu && !fertig.has(x.uid))) { onClose(); return; }
+      // nur ein Teil gebucht: Dialog bleibt für den Rest offen
+      const summe = auswahl.reduce((s, x) => s + berechnet(x).betrag, 0);
+      setRows((l) => l.map((x) => (fertig.has(x.uid) ? { ...x, neu: false, statusText: 'gerade gebucht' } : x)));
+      setDatei((f) => (f ? { ...f, saldoFi: Math.round((f.saldoFi + summe) * 100) / 100 } : f));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -299,7 +311,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
               </Button>
             )}
             <br />
-            <Label wrappingType="Normal">{r.neu ? [r.statusText !== 'neu' ? r.statusText : '', r.herkunft, r.zahlerText, r.belegText].filter(Boolean).join(' · ') || 'neu' : ''}</Label>
+            <Label wrappingType="Normal">{r.neu ? [r.statusText !== 'neu' ? r.statusText : '', r.sicherText, r.herkunft, r.zahlerText, r.belegText].filter(Boolean).join(' · ') || 'neu' : ''}</Label>
           </div>
         </FlexBox>
       </div>
@@ -315,7 +327,12 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
     <Dialog open={open} resizable onClose={onClose} style={{ width: DIALOG_BREITE.XXL, height: '94vh' }}
             headerText={manuell ? 'Manuelle Buchung – Kasse und Konten ohne Bankdatei' : 'Importieren: Bankumsätze kontieren (Bankimport)'}
             footer={<FussLeiste startContent={<Text>{ausgewaehlt.length} Umsatz/Umsätze ausgewählt · {eur(summeNeu)}</Text>} endContent={<>
-              <Button design="Emphasized" disabled={!ausgewaehlt.length} loading={busy} onClick={buchen}>
+              {sichere.length > 0 && sichere.length < ausgewaehlt.length && (
+                <Button disabled={busy} tooltip="Nur eindeutige Zahlungseingänge zu offenen Rechnungen buchen, der Rest bleibt hier stehen" onClick={() => buchen(sichere)}>
+                  Nur sichere Treffer buchen ({sichere.length})
+                </Button>
+              )}
+              <Button design="Emphasized" disabled={!ausgewaehlt.length} loading={busy} onClick={() => buchen(ausgewaehlt)}>
                 {manuell ? 'Erfasste Buchungen buchen' : 'Ausgewählte Umsätze buchen'}
               </Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -360,6 +377,8 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
         </div>
       )}
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
+      {datei?.automatik?.text && <MessageStrip design={datei.automatik.gebucht ? 'Positive' : 'Information'} hideCloseButton style={{ marginBottom: '0.5rem' }}>{datei.automatik.text}. Übersicht: FI-Belege → Automatik.</MessageStrip>}
+      {(datei?.automatik?.warnungen ?? []).map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
       {(datei?.hinweise ?? []).map((h) => <MessageStrip key={h} design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
       {!geldkonten.length && (
         <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>

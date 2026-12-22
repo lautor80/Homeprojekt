@@ -15,7 +15,7 @@ import {
 } from './bankabruf.js';
 import { bankAbgleich } from './bank.js';
 import { offeneBelege, type OffenerBeleg } from './belege.js';
-import { P_FI, sapNachziehen } from './routes.js';
+import { abgleichMitAutomatik, P_FI, sapNachziehen } from './routes.js';
 
 /**
  * Bankanbindung per FinTS (fi/bankabruf.ts): Bankzugang ansehen und einrichten, Umsätze abrufen, abgerufene Umsätze
@@ -100,7 +100,7 @@ export async function bankabrufRoutes(app: FastifyInstance) {
   app.post('/fi/bank/eingang', buchen, async (req) => {
     const b = z.object({
       konto: z.string().min(1), iban: z.string().max(40).nullish(),
-      von: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+      von: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), automatik: z.boolean().default(false),
     }).parse(req.body);
     const v = await vereinLesen();
     if (!liste(v.fi_bankkonten).includes(b.konto)) throw new BusinessError(`Für Konto ${b.konto} gibt es keine Bankdatei – bitte manuell buchen.`);
@@ -111,11 +111,11 @@ export async function bankabrufRoutes(app: FastifyInstance) {
     if (plAktiv(v)) {
       try { offen = await sapNachziehen(v, await offeneBelege(v)); } catch (e) { hinweise.push(`Belegvorschlag ohne Paperless: ${(e as Error).message}`); }
     }
-    const r = await bankAbgleich(DB, b.konto, d, offen);
+    const { r, automatik } = await abgleichMitAutomatik(req, b.konto, d, offen, b.automatik);
     const sb = bankSchutz(req);
     const umsaetze = sb.klar ? r.umsaetze
       : r.umsaetze.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
-    return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise] };
+    return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise], automatik };
   });
 
   /** Sendeprotokoll eines Laufs (Zahlungslauf bzw. Lastschriftlauf) */

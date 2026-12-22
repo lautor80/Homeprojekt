@@ -16,6 +16,7 @@ import {
   belegEntfernen, belegeZuordnen, eigeneFrischeZuordnung, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';
 import { bankAbgleich } from './bank.js';
+import { autoLesen, autoPruefen, autoText, sichereBuchen, type Aendern } from './automatik.js';
 import { trefferDetails, trefferLesen, trefferSpeichern } from './treffer.js';
 import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
 import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './perioden.js';
@@ -49,6 +50,19 @@ export async function sapNachziehen(v: Verein, offen: OffenerBeleg[]): Promise<O
     if (!w.length) fertig.add(Number(z.dok));
   }
   return offen.filter((b) => !fertig.has(b.id));
+}
+
+/**
+ * Abgleich für den Bankimport, auf Wunsch mit Automatik (fi/automatik.ts): sichere Treffer werden gleich gebucht, danach
+ * wird neu abgeglichen – sie stehen dann als „bereits gebucht“ in der Liste, übrig bleibt, was jemand ansehen muss.
+ * Mit API-Schlüssel nie: gebucht wird dann nur ausdrücklich über POST /fi/buchen.
+ */
+export async function abgleichMitAutomatik(req: FastifyRequest, konto: string, quelle: Parameters<typeof bankAbgleich>[2], offen: OffenerBeleg[], automatik: boolean) {
+  const r = await bankAbgleich(DB, konto, quelle, offen);
+  if (!automatik || req.user?.apiKey) return { r, automatik: null };
+  const aendern: Aendern = (fn) => change(req, (tx) => fn(tx), { action: 'FI_AUTOMATIK' });
+  const e = await sichereBuchen(konto, r, aendern, benutzer(req));
+  return { r: e.gebucht ? await bankAbgleich(DB, konto, quelle, offen) : r, automatik: { ...e, text: autoText(e) } };
 }
 
 export const P_FI = {
@@ -137,6 +151,23 @@ export async function fiRoutes(app: FastifyInstance) {
     await change(req, (tx) => tx`update tco.fi_treffer_cfg set schwelle = ${c.schwelle}, mindest = ${c.mindest},
                                   geaendert_am = now(), geaendert_von = ${benutzer(req)} where id = 1`, { action: 'FI_TREFFER_CFG' });
     return { text: `Gespeichert: auffällig ab ${c.schwelle} % Änderungen bei mindestens ${c.mindest} Vorschlägen.` };
+  });
+
+  // ---------------------------------------------------------------- Automatik: sichere Treffer (22.12.2026)
+  app.get('/fi/automatik', { preHandler: requireAuth(P_FI.display) }, async (req) => {
+    const q = z.object({ alle: z.enum(['0', '1']).default('0') }).parse(req.query);
+    return autoLesen(DB, q.alle === '1');
+  });
+  app.put('/fi/automatik/cfg', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    if (req.user?.apiKey) throw new BusinessError('Das automatische Buchen schaltet nur ein Mensch um (Anmeldung mit Kennwort).', 403);
+    const c = z.object({ modus: z.enum(['AUS', 'PROBE', 'AN']) }).parse(req.body);
+    await change(req, (tx) => tx`update tco.fi_auto_cfg set modus = ${c.modus}, geaendert_am = now(), geaendert_von = ${benutzer(req)} where id = 1`, { action: 'FI_AUTOMATIK_CFG' });
+    return { text: { AUS: 'Automatik ausgeschaltet.', PROBE: 'Probelauf: sichere Treffer werden nur festgehalten, nicht gebucht.', AN: 'Eingeschaltet: sichere Treffer werden ab jetzt automatisch gebucht.' }[c.modus] };
+  });
+  app.post('/fi/automatik/geprueft', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const b = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(300) }).parse(req.body);
+    const n = await change(req, (tx) => autoPruefen(tx, b.ids, benutzer(req)), { action: 'FI_AUTOMATIK_GEPRUEFT' });
+    return { text: `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} als geprüft abgehakt.` };
   });
 
   app.get('/fi/buchungen', { preHandler: requireAuth(P_FI.display) }, async (req) => {
@@ -303,7 +334,7 @@ export async function fiRoutes(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- Buchen
   app.post('/fi/bank/lesen', { preHandler: requireAuth(P_FI.buchen), bodyLimit: 20 * 1024 * 1024 }, async (req) => {
-    const b = z.object({ konto: z.string().min(1), data: z.string().min(1) }).parse(req.body);
+    const b = z.object({ konto: z.string().min(1), data: z.string().min(1), automatik: z.boolean().default(false) }).parse(req.body);
     const v = await vereinLesen();
     if (!liste(v.fi_bankkonten).includes(b.konto)) throw new BusinessError(`Für Konto ${b.konto} gibt es keine Bankdatei – bitte manuell buchen.`);
     let offen: OffenerBeleg[] = [];
@@ -312,12 +343,12 @@ export async function fiRoutes(app: FastifyInstance) {
       try { offen = await sapNachziehen(v, await offeneBelege(v)); } catch (e) { hinweise.push(`Belegvorschlag ohne Paperless: ${(e as Error).message}`); }
     }
     const buf = Buffer.from(b.data.replace(/^data:[^,]*,/, ''), 'base64');
-    const r = await bankAbgleich(DB, b.konto, buf, offen);
+    const { r, automatik } = await abgleichMitAutomatik(req, b.konto, buf, offen, b.automatik);
     // IBANs Dritter im Verwendungszweck nur mit Bankdaten-Berechtigung im Klartext (eigene Konto-IBAN bleibt)
     const sb = bankSchutz(req);
     const umsaetze = sb.klar ? r.umsaetze
       : r.umsaetze.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
-    return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise] };
+    return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise], automatik };
   });
 
   app.post('/fi/buchen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
