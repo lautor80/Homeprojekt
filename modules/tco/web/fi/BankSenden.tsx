@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { api, qs } from '@core/api';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
+import { fehlerMelden } from '@core/fehler';
 import { F } from './typen';
 import { useBankVorgang } from './BankVorgang';
 
@@ -27,7 +28,7 @@ export function BankSendenKnopf({ quelle, laufRef, onGesendet, onFehler, design 
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState(false);
   const bank = useBankVorgang();
-  const laden = () => api.get<{ auftraege: Auftrag[] }>(`${F}/bank/auftraege${qs({ quelle, ref: laufRef })}`).then((r) => setAuftraege(r.auftraege)).catch(() => undefined);
+  const laden = () => api.get<{ auftraege: Auftrag[] }>(`${F}/bank/auftraege${qs({ quelle, ref: laufRef })}`).then((r) => setAuftraege(r.auftraege)).catch(fehlerMelden('Sendeprotokoll laden'));
   useEffect(() => { if (darf) void laden(); }, [darf, quelle, laufRef]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!darf) return null;
 

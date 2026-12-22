@@ -10,6 +10,7 @@
  * und das Ergebnis mit der passenden „…Auswerten“-Funktion liest. Segmentaufbau nach „FinTS Messages – Multibankfähige
  * Geschäftsvorfälle“ (abgeglichen mit python-fints 5.0).
  */
+import { betragLesen } from '../../zahlen.js';
 import { block, bloecke, text as xtext } from '../xmltext.js';
 import type { Antwort, Auftrag, Rueckmeldung } from './nachricht.js';
 import { kontoZurIban, version, type BankKonto, type Bankparameter } from './parameter.js';
@@ -122,8 +123,8 @@ export function saldoAuswerten(a: Antwort): { betrag: number; datum: string } | 
   const s = segmente(a.segmente, 'HISAL')[0];
   if (!s) return null;
   const g = liste(feld(s, 3)).map((x) => text(x));
-  const betrag = Number((g[1] ?? '').replace(',', '.'));
-  if (!Number.isFinite(betrag)) return null;
+  const betrag = betragLesen(g[1] ?? '');
+  if (betrag == null) return null;
   const d = g[3] ?? '';
   return { betrag: (g[0] === 'D' ? -1 : 1) * betrag, datum: /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : '' };
 }
