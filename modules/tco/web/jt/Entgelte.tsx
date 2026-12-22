@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Bar, Button, ComboBox, ComboBoxItem, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus,
+  Button, ComboBox, ComboBoxItem, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus,
   Option, Select, SegmentedButton, SegmentedButtonItem, Text, Title, Toolbar, ToolbarSpacer,
 } from '@ui5/webcomponents-react';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
+import { FussLeiste } from '@core/components/DialogFuss';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
@@ -232,7 +233,7 @@ export function Entgelte({ onChanged, teil = 'entgelte', aktiv = true }: { onCha
         </>
       )}
       <Dialog open={!!gs} headerText={`Gutschrift-Daten – ${gs?.t.name ?? ''}`} onClose={() => setGs(null)}
-              footer={<Bar design="Footer" endContent={<>
+              footer={<FussLeiste endContent={<>
                 <Button design="Emphasized" onClick={() => {
                   const g = gs!; setGs(null);
                   aktion(() => api.put(`${J}/trainer/gutschrift`, { adrnr: g.t.adrnr, ust_id: g.ust_id.trim() || null, ust_satz: Number(g.ust_satz) || null, vereinbart_am: g.vereinbart_am || null }));
