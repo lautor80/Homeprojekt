@@ -48,7 +48,7 @@ export function RoutenKarte({ r, breite = 360, hoehe = 170 }: { r: RouteDaten; b
   const linie = pkt.map(([la, ln]) => P(la, ln).map((v) => v.toFixed(1)).join(',')).join(' ');
   const [sx, sy] = P(r.start.lat, r.start.lng), [zx, zy] = P(r.ziel.lat, r.ziel.lng);
   return (
-    <a className="portal-rt__karte" href={r.links.ab_clubhaus} target="_blank" rel="noreferrer" title="Route in Google Maps öffnen">
+    <a className="portal-route__karte" href={r.links.ab_clubhaus} target="_blank" rel="noreferrer" title="Route in Google Maps öffnen">
       <svg viewBox={`0 0 ${breite} ${hoehe}`} role="img" aria-label={`Karte: ${r.start.name} nach ${r.ziel.name}`}>
         {kacheln.map((k) => (
           <image key={`${k.x}-${k.y}`} href={`${K}/karte/${z}/${k.x}/${k.y}`}
@@ -60,7 +60,7 @@ export function RoutenKarte({ r, breite = 360, hoehe = 170 }: { r: RouteDaten; b
         <circle cx={sx} cy={sy} r={6} fill="#fff" stroke="#0854a0" strokeWidth={3} />
         <circle cx={zx} cy={zy} r={7} fill="#d20a0a" stroke="#fff" strokeWidth={2} />
       </svg>
-      <span className="portal-rt__osm">{r.quelle === 'OSRM' ? '© OpenStreetMap · Route: OSRM/FOSSGIS' : '© OpenStreetMap'}</span>
+      <span className="portal-route__osm">{r.quelle === 'OSRM' ? '© OpenStreetMap · Route: OSRM/FOSSGIS' : '© OpenStreetMap'}</span>
     </a>
   );
 }
@@ -76,12 +76,12 @@ export function RouteBlock({ r, titel }: { r: RouteDaten; titel: string }) {
     } catch { /* abgebrochen */ }
   }
   return (
-    <div className="portal-rt">
+    <div className="portal-route">
       <RoutenKarte r={r} />
-      <div className="portal-rt__info">
-        <strong className="portal-rt__weg">{r.start.name} <Icon name="arrow-right" className="portal-fg__ico" /> {r.ziel.name}</strong>
+      <div className="portal-route__info">
+        <strong className="portal-route__weg">{r.start.name} <Icon name="arrow-right" className="portal-fg__ico" /> {r.ziel.name}</strong>
         <span className="portal-small">{ca(r)}{r.km.toLocaleString('de-DE')} km · {ca(r)}{r.minuten} Min.{r.ziel.adresse ? ` · ${r.ziel.adresse}` : ''}</span>
-        <div className="portal-rt__zeiten">
+        <div className="portal-route__zeiten">
           <span>Spielbeginn</span><strong>{r.beginn}</strong>
           <span>Da sein</span><strong>{r.da_sein} <span className="portal-muted portal-small">({r.vorlauf_minuten} Min. vorher)</span></strong>
           <span>Losfahren</span><strong>spätestens {r.losfahren}</strong>

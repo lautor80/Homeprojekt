@@ -96,12 +96,12 @@ export function Handbuch() {
         )))}
       </Select>
     ) : (
-      <nav className="portal-hb__nav portal-hb__karte" aria-label="Kapitel">
+      <nav className="portal-vhb__nav portal-vhb__karte" aria-label="Kapitel">
         {[...nachTeil].map(([t, ks]) => (
           <div key={t}>
-            <div className="portal-hb__teil">Teil {t} · {l.teile[t]}</div>
+            <div className="portal-vhb__teil">Teil {t} · {l.teile[t]}</div>
             {ks.map((x) => (
-              <button key={x.id} type="button" className={`portal-hb__eintrag${x.id === aktiv ? ' portal-hb__eintrag--aktiv' : ''}`} onClick={() => waehlen(x.id)}>
+              <button key={x.id} type="button" className={`portal-vhb__eintrag${x.id === aktiv ? ' portal-vhb__eintrag--aktiv' : ''}`} onClick={() => waehlen(x.id)}>
                 <span>{x.titel}</span><StatusTag s={x.status} />
               </button>
             ))}
@@ -112,32 +112,32 @@ export function Handbuch() {
   );
 
   const seite = k && l && (
-    <aside className="portal-hb__seite">
-      <div className="portal-hb__karte">
-        <h3 className="portal-hb__h3">Stand des Kapitels</h3>
-        <div className="portal-hb__zeile"><span>Stand</span><StatusTag s={k.status} /></div>
-        <div className="portal-hb__zeile"><span>Zuletzt geprüft</span><b>{k.geprueft_am ? `${dat(k.geprueft_am)}${k.geprueft_von ? ` · ${k.geprueft_von}` : ''}` : '–'}</b></div>
-        <div className="portal-hb__zeile"><span>Nächste Prüfung</span><b>{k.pruefen_bis ? dat(k.pruefen_bis) : 'nach der ersten Prüfung'}</b></div>
-        <div className="portal-hb__zeile"><span>Verantwortlich</span><b>{k.ressort ? `${k.ressort.name}${k.ressort_handelt ? ` · ${k.ressort_handelt}` : ''}` : '–'}</b></div>
+    <aside className="portal-vhb__seite">
+      <div className="portal-vhb__karte">
+        <h3 className="portal-vhb__h3">Stand des Kapitels</h3>
+        <div className="portal-vhb__zeile"><span>Stand</span><StatusTag s={k.status} /></div>
+        <div className="portal-vhb__zeile"><span>Zuletzt geprüft</span><b>{k.geprueft_am ? `${dat(k.geprueft_am)}${k.geprueft_von ? ` · ${k.geprueft_von}` : ''}` : '–'}</b></div>
+        <div className="portal-vhb__zeile"><span>Nächste Prüfung</span><b>{k.pruefen_bis ? dat(k.pruefen_bis) : 'nach der ersten Prüfung'}</b></div>
+        <div className="portal-vhb__zeile"><span>Verantwortlich</span><b>{k.ressort ? `${k.ressort.name}${k.ressort_handelt ? ` · ${k.ressort_handelt}` : ''}` : '–'}</b></div>
         {k.pruef_aufgabe && (
-          <div className="portal-hb__zeile"><span>Prüfaufgabe</span>
+          <div className="portal-vhb__zeile"><span>Prüfaufgabe</span>
             <b>{k.pruef_aufgabe.verantwortlich}{k.pruef_aufgabe.faellig ? `, bis ${dat(k.pruef_aufgabe.faellig)}` : ''}</b>
           </div>
         )}
-        <div className="portal-hb__zeile"><span>Offene Angaben</span><b className={k.offen ? 'portal-hb__warn' : undefined}>{k.offen}</b></div>
+        <div className="portal-vhb__zeile"><span>Offene Angaben</span><b className={k.offen ? 'portal-vhb__warn' : undefined}>{k.offen}</b></div>
         {l.pflege && <Button design="Transparent" icon="accept" onClick={geprueft} style={{ marginTop: '0.5rem' }}>Als geprüft vermerken</Button>}
       </div>
       {k.sicht === 'OEFFENTLICH' && (
-        <div className="portal-hb__karte">
-          <h3 className="portal-hb__h3">Notfallseite und Aushang</h3>
+        <div className="portal-vhb__karte">
+          <h3 className="portal-vhb__h3">Notfallseite und Aushang</h3>
           <Text className="portal-muted">Öffentliche Kapitel stehen ohne Anmeldung auf der Notfallseite. Der Aushang führt per QR-Code dorthin.</Text>
           {l.notfall ? <Link href={l.notfall} target="_blank">{l.notfall}</Link> : <MessageStrip design="Critical" hideCloseButton>Die Portal-Adresse fehlt (Administration → Einstellungen) – ohne sie gibt es keinen QR-Code.</MessageStrip>}
           {l.pflege && l.notfall && <Button design="Transparent" icon="print" onClick={() => setPdf({ url: `${HB}/aushang.pdf`, titel: 'Aushang Notfall', datei: 'aushang-notfall.pdf' })}>Aushang drucken</Button>}
         </div>
       )}
       {k.checkliste && (
-        <div className="portal-hb__karte">
-          <h3 className="portal-hb__h3">Dazu im Portal</h3>
+        <div className="portal-vhb__karte">
+          <h3 className="portal-vhb__h3">Dazu im Portal</h3>
           <Link onClick={() => navigate('/tco/checklisten')}>Checkliste „{k.checkliste.titel}“</Link>
         </div>
       )}
@@ -153,19 +153,19 @@ export function Handbuch() {
       <div ref={ref}>
         {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
         {!l ? <BusyIndicator active /> : !l.kapitel.length ? <Empty>Noch keine Kapitel.</Empty> : (
-          <div className={`portal-hb${schmal ? ' portal-hb--schmal' : ''}`}>
+          <div className={`portal-vhb${schmal ? ' portal-vhb--schmal' : ''}`}>
             {navigation}
-            <article className="portal-hb__karte portal-hb__inhalt">
+            <article className="portal-vhb__karte portal-vhb__inhalt">
               {!k ? <BusyIndicator active /> : (<>
-                <div className="portal-hb__kopf">
-                  <h2 className="portal-hb__titel">{k.titel}</h2>
+                <div className="portal-vhb__kopf">
+                  <h2 className="portal-vhb__titel">{k.titel}</h2>
                   <ObjectStatus inverted state={SICHT_STATE[k.sicht]}>{l.sichten[k.sicht]}</ObjectStatus>
                   <StatusTag s={k.status} />
                   {l.pflege && <Button icon="edit" design="Transparent" onClick={() => setBearbeiten(k)}>Bearbeiten</Button>}
                 </div>
-                <Text className="portal-muted portal-hb__klein">Teil {k.teil} · {l.teile[k.teil]} · geändert {dat(k.geaendert_am.slice(0, 10))}{k.geaendert_von ? ` von ${k.geaendert_von}` : ''}</Text>
-                <FormatText className="portal-hb__text" text={k.text} />
-                <Text className="portal-muted portal-hb__klein portal-hb__legende">
+                <Text className="portal-muted portal-vhb__klein">Teil {k.teil} · {l.teile[k.teil]} · geändert {dat(k.geaendert_am.slice(0, 10))}{k.geaendert_von ? ` von ${k.geaendert_von}` : ''}</Text>
+                <FormatText className="portal-vhb__text" text={k.text} />
+                <Text className="portal-muted portal-vhb__klein portal-vhb__legende">
                   <span className="portal-vs__f-blau">blau</span> kommt automatisch aus den Zuständigkeiten und dem Mitgliederstamm ·{' '}
                   <span className="portal-vs__f-orange">orange</span> fehlt noch oder muss bestätigt werden
                 </Text>
@@ -263,10 +263,10 @@ function KapitelDialog({ kapitel, auswahl, sichten, teile, onClose, onFertig }: 
           <FormatEditor label="Inhalt" rows={14} value={f.inhalt} onChange={(v) => setF((x) => ({ ...x, inhalt: v }))} />
         </div>
         <div style={{ gridColumn: '1 / -1' }}>
-          <Text className="portal-muted portal-hb__klein">Platzhalter (anklicken zum Kopieren, dann im Text einfügen) – im Handbuch steht dann der aktuelle Wert:</Text>
-          <div className="portal-hb__platzhalter">
+          <Text className="portal-muted portal-vhb__klein">Platzhalter (anklicken zum Kopieren, dann im Text einfügen) – im Handbuch steht dann der aktuelle Wert:</Text>
+          <div className="portal-vhb__platzhalter">
             {!platz ? <BusyIndicator active size="S" /> : platz.map((p) => (
-              <button type="button" key={p.platzhalter} className="portal-hb__ph" onClick={() => kopieren(p.platzhalter)} title={p.wert}>
+              <button type="button" key={p.platzhalter} className="portal-vhb__ph" onClick={() => kopieren(p.platzhalter)} title={p.wert}>
                 <code>{p.platzhalter}</code><span className="portal-muted"> {p.wert}</span>
               </button>
             ))}
