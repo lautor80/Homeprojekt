@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 25 | 2 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 27 | 2 | 1 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,11 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 25 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 27 Änderungen
 
-Schwerpunkte: TC Oberthal 11 · Euroflex 3 · Vermietung 2 · Portalbasis 9
+Schwerpunkte: TC Oberthal 12 · Euroflex 3 · Vermietung 2 · Portalbasis 10
+
+**Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936))
 
 ### TC Oberthal
 
@@ -37,6 +39,7 @@ Schwerpunkte: TC Oberthal 11 · Euroflex 3 · Vermietung 2 · Portalbasis 9
 - 21.12.2026 [#916](https://github.com/lautor80/Homeprojekt/pull/916) Kassensturz korrigieren: nur mit Begründung, neue Fassung und neue Paperless-Version
 - 21.12.2026 [#921](https://github.com/lautor80/Homeprojekt/pull/921) Startseite: Mitglieder sehen ihre nächsten 5 Termine statt des Arbeitsvorrats
 - 21.12.2026 [#922](https://github.com/lautor80/Homeprojekt/pull/922) Vorstand: Erinnerung zwei Tage vor der Sitzung (Protokoll signieren, Themen eintragen)
+- 22.12.2026 [#936](https://github.com/lautor80/Homeprojekt/pull/936) Zahlungslauf mit Freigabe: SEPA-Überweisung, Vier-Augen-Prinzip, Pauschalen-Warnung
 
 **Fehlerbehebung**
 
@@ -73,6 +76,7 @@ Schwerpunkte: TC Oberthal 11 · Euroflex 3 · Vermietung 2 · Portalbasis 9
 - 21.12.2026 [#918](https://github.com/lautor80/Homeprojekt/pull/918) MCP-Server fürs Portal, nur lesend (ein Konnektor für Euroflex + TC Oberthal)
 - 22.12.2026 [#929](https://github.com/lautor80/Homeprojekt/pull/929) MCP: Protokoll jedes Werkzeugaufrufs (Reiter Claude-Zugriff)
 - 22.12.2026 [#931](https://github.com/lautor80/Homeprojekt/pull/931) Sichere Cookies und Proxy-Vertrauen standardmäßig an, Ausnahme fürs Heimnetz (HEIMNETZ), ausführliche Doku
+- 22.12.2026 [#932](https://github.com/lautor80/Homeprojekt/pull/932) Zwei-Faktor-Pflicht je Rolle (optional, Standard aus) und Weltenwandler im Änderungsbeleg („… im Auftrag von …“)
 
 ## Version 0.7
 
