@@ -46,6 +46,14 @@ Achtung: `mcp-builder/scripts/evaluation.py` ruft die Claude-API mit eigenem API
 
 Nicht übernommen: `skill-creator`, `brand-guidelines` (über Torstens Konto ohnehin da; brand-guidelines ist Anthropic-Design und passt nicht zum TCO), `frontend-design` (drängt zu eigenwilligem Design, widerspricht dem einheitlichen Portal-Look), `algorithmic-art`, `canvas-design`, `theme-factory`, `slack-gif-creator`, `internal-comms`, `doc-coauthoring`, `web-artifacts-builder` (kein Bezug zum Portal).
 
+## Zusätzlich aus ui-ux-pro-max-skill (nextlevelbuilder)
+
+Aus [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (MIT, Commit `1752d28c14474ef8e2240e8732898e0fe8de7c71`) nur `ui-ux-pro-max`, unverändert. Lokale Datenbank mit UX-Regeln (Barrierefreiheit, Touch, Formulare, Responsive, Diagramme) und einem Python-Suchskript ohne Netzaufrufe.
+
+**Begrenzt** durch `CLAUDE.md`: nur Bedienbarkeit und Barrierefreiheit, keine eigenen Farben, Schriften oder Stile (der Skill würde sonst für neue Seiten ein komplettes Designsystem erzeugen).
+
+Nicht übernommen: `design`, `design-system`, `ui-styling`, `brand`, `banner-design`, `slides` aus demselben Repo (Branding, Tailwind/shadcn-Styling, Banner, Folien; passt nicht zu UI5 und dem Vereinslayout).
+
 ## Bewusst weggelassen
 
 - `code-review`: gleichnamiger eingebauter Skill `/code-review` existiert schon.
