@@ -174,10 +174,10 @@ Für Konten mit Bankdatei, z. B. das Vereinskonto 1200.
 
 ![Bankimport, Schritt 1: Konto wählen und die CSV-Datei ablegen](bilder/fi-bankimport.png)
 
-1. Exportiere die Umsätze im Online-Banking als CSV.
+1. Exportiere die Umsätze im Online-Banking als CSV, als **camt** (camt.052 oder camt.053, eine XML-Datei oder mehrere als ZIP) oder als **MT940**.
 2. Klicke auf **Importieren** und wähle das **Konto (FI)**.
-3. Ziehe die Datei in das Feld **Bankdatei (CSV) hier ablegen** oder klicke hinein, um sie auszuwählen.
-4. Oben stehen jetzt **Umsätze** (wie viele neu, wie viele schon gebucht), **Endsaldo Bank**, **Saldo lt. FI inkl. ausgewählter Umsätze** und die **Differenz zur Bank**. Ist alles gebucht, muss die Differenz null sein.
+3. Ziehe die Datei in das Feld **Bankdatei (CSV, camt oder MT940) hier ablegen** oder klicke hinein, um sie auszuwählen. Das Format erkennt das Portal selbst.
+4. Oben stehen jetzt **Umsätze** (wie viele neu, wie viele schon gebucht), **Endsaldo Bank** (bei camt und MT940 der Schlusssaldo des Auszugs), **Saldo lt. FI inkl. ausgewählter Umsätze** und die **Differenz zur Bank**. Ist alles gebucht, muss die Differenz null sein.
 5. Prüfe jeden neuen Umsatz (siehe unten) und klicke auf **Ausgewählte Umsätze buchen**.
 
 Der Dialog führt dich in vier Schritten: **Quelle wählen** (Konto und Datei), **Prüfen** (Vorschläge kontrollieren), **Übernehmen** (buchen) und **Protokoll** (was gebucht wurde).
@@ -199,6 +199,8 @@ Jeder neue Umsatz ist eine Karte mit Haken, Datum, Zahler und Verwendungszweck, 
 Die IBAN des Zahlers wird an der Buchung gespeichert, damit spätere Importe sie wiedererkennen. Ohne die Berechtigung „Bankdaten im Klartext anzeigen“ siehst du sie nur maskiert; sie wird dann nicht gespeichert.
 
 Jede Zuordnung kannst du mit **Zuordnung aufheben** zurücknehmen.
+
+> **camt und MT940:** Vorgemerkte Umsätze (noch nicht gebucht) übernimmt das Portal nicht; ein Hinweis nennt ihre Anzahl. Liest du mehrere Tagesauszüge oder überlappende Zeiträume ein, fallen doppelte Umsätze heraus. Die SEPA-Referenzen (EREF, MREF, CRED) hängt das Portal wie im CSV-Export an den Verwendungszweck, damit Rücklastschriften erkannt werden.
 
 ### Kontierung ändern und aufteilen
 
@@ -374,7 +376,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Die Notiz steht an der Buchung mit Name und Zeitpunkt, auch in abgeschlossenen Perioden.
 
 ### Kontoauszug importieren
-- **So geht es:** **Importieren** → Konto → CSV → Vorschläge prüfen → **Ausgewählte Umsätze buchen**.
+- **So geht es:** **Importieren** → Konto → Datei (CSV, camt oder MT940) → Vorschläge prüfen → **Ausgewählte Umsätze buchen**.
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*.
 - **Danach:** Je Umsatz entsteht eine Buchung. Zugeordnete Hallenrechnungen gelten als (teil)bezahlt, Lastschriften als eingezogen; Rücklastschriften öffnen die Rechnung wieder. Belege hängen an den Buchungen.
 
