@@ -195,7 +195,7 @@ test('Anmeldung über OAuth bis zum MCP-Server mit Schreiben, Erneuerung, Entzie
   assert.equal((await mcp(access2, 'tools/list')).status, 401);
 });
 
-test('Rechte eines erteilten Zugriffs nachträglich ändern: sofort wirksam, nie mehr als der Benutzer, Admin nur einschränken', async () => {
+test('Rechte eines erteilten Zugriffs nachträglich ändern: sofort wirksam, nie mehr als der Benutzer, Admin erweitert und schränkt ein', async () => {
   let r = await roh('POST', '/api/oauth/register', { payload: { client_name: 'Claude', redirect_uris: [RUECK] }, headers: { 'content-type': 'application/json' } });
   const clientId = r.body.client_id as string;
   r = await roh('GET', `/api/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(RUECK)}&response_type=code&code_challenge=${challenge}&code_challenge_method=S256`);
@@ -238,13 +238,15 @@ test('Rechte eines erteilten Zugriffs nachträglich ändern: sofort wirksam, nie
   // Claude selbst darf seine Rechte nicht ändern
   assert.equal((await roh('PUT', pfad, { headers: { ...auth, 'content-type': 'application/json' }, payload: { rechte: { 'tco.fi': ['anzeigen', 'loeschen'] } } })).status, 403);
 
-  // Administrator: fremden Zugriff nur einschränken – Anlegen weg, FI-Löschen dazu wird ignoriert
+  // Administrator: fremden Zugriff erweitern und einschränken – nie über Kims Rechte hinaus (Mitglieder hat Kim nicht)
   r = await admin('GET', pfad);
   assert.equal(r.body.eigen, false);
-  r = await admin('PUT', pfad, { rechte: { 'tco.eingang': ['anzeigen'], 'tco.fi': ['anzeigen', 'loeschen'], 'tco.mitglieder': ['anzeigen'] } });
+  assert.ok((r.body.funktionen as { objekte: string[] }[]).some((f) => f.objekte.includes('tco.fi')), 'komplette Auswahl des Besitzers');
+  assert.ok(!(r.body.funktionen as { objekte: string[] }[]).some((f) => f.objekte.includes('tco.mitglieder')), 'nichts, was Kim nicht hat');
+  r = await admin('PUT', pfad, { rechte: { 'tco.eingang': ['anzeigen', 'aendern'], 'tco.fi': ['anzeigen'], 'tco.mitglieder': ['anzeigen'] } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.rechte, { 'tco.eingang': ['anzeigen'], 'tco.fi': ['anzeigen'] });
-  assert.equal((await roh('POST', '/api/m/tco/eingang/korrespondenten', neu)).status, 403, 'Einschränkung sofort wirksam');
+  assert.deepEqual(r.body.rechte, { 'tco.eingang': ['anzeigen', 'aendern'], 'tco.fi': ['anzeigen'] });
+  assert.equal((await roh('POST', '/api/m/tco/eingang/korrespondenten', neu)).status, 403, 'Anlegen entzogen – sofort wirksam');
 
   // entzogen → nicht mehr änderbar
   await kim('POST', `/api/oauth/zugriffe/${zg.id}/entziehen`);

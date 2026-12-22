@@ -137,10 +137,10 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Rechte eines Claude-Zugriffs ändern
 - **So geht es:** Reiter **Claude-Zugriff** → in der Zeile **Rechte ändern** → Haken setzen oder entfernen, wie auf der Freigabeseite → **Sichern**. Was Claude heute darf, steht oben.
-- **Wer darf:** deinen eigenen Zugriff erweitern und einschränken, aber nie über deine eigenen Rechte hinaus. Fremde Zugriffe nur einschränken, mit *… API-Schlüssel anlegen, ändern und sperren*; erweitern kann nur der Besitzer selbst.
+- **Wer darf:** jeder seinen eigenen Zugriff; fremde Zugriffe mit *… API-Schlüssel anlegen, ändern und sperren*. Du siehst immer die komplette Auswahl mit Anzeigen, Anlegen, Ändern und Löschen, aber nur für Apps, die der Besitzer des Zugriffs selbst nutzen darf. Mehr als der Besitzer kann Claude nie.
 - **Danach:** Die neuen Rechte gelten sofort, auch für eine laufende Verbindung. Die Änderung steht in der **Änderungshistorie** des Dialogs (Aktion „OAUTH_RECHTE“). Zahlungen gibt weiter immer ein Mensch frei. Hat Claude vorher nur gelesen und darf jetzt ändern, zeigt Claude die Werkzeuge zum Ändern nach dem nächsten Neuladen des Konnektors.
 
-![Rechte ändern: dieselben Haken wie beim Verbinden; bei einem fremden Zugriff nur das, was schon freigegeben ist (Testdaten)](bilder/schnittstellen-claude-rechte-aendern.png)
+![Rechte ändern: dieselben Haken wie beim Verbinden, bisher Freigegebenes oben (Testdaten)](bilder/schnittstellen-claude-rechte-aendern.png)
 
 ### Claude-Zugriff entziehen
 - **So geht es:** Reiter **Claude-Zugriff** → in der Zeile **Entziehen** → bestätigen.
