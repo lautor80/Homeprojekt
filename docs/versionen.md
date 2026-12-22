@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 34 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 35 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 34 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 35 Änderungen
 
-Schwerpunkte: TC Oberthal 16 · Euroflex 4 · Vermietung 2 · Portalbasis 12
+Schwerpunkte: TC Oberthal 17 · Euroflex 4 · Vermietung 2 · Portalbasis 12
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -44,6 +44,7 @@ Schwerpunkte: TC Oberthal 16 · Euroflex 4 · Vermietung 2 · Portalbasis 12
 - 22.12.2026 [#942](https://github.com/lautor80/Homeprojekt/pull/942) Trainer: Gutschrift optional und Jahreserklärung zur Pauschale
 - 22.12.2026 [#943](https://github.com/lautor80/Homeprojekt/pull/943) Jugendtraining → Trainer: Spalte Pauschale je Jahr (bezahlt + offene Zahlungsläufe gegen die Grenze)
 - 22.12.2026 [#944](https://github.com/lautor80/Homeprojekt/pull/944) Portal duzt überall: Oberfläche, E-Mails, Meldungen und Anleitungen auf du
+- 22.12.2026 [#946](https://github.com/lautor80/Homeprojekt/pull/946) Rundschreiben: Aushang mit Anmeldeliste als PDF
 
 **Fehlerbehebung**
 
