@@ -406,6 +406,13 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'zahlungslauf', gruppe: G.bank, titel: 'Überweisungen im Zahlungslauf', tabelle: 'tco.zahlungslauf_positionen', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
+    felder: [
+      { spalte: 'empfaenger', titel: 'Empfänger' }, { spalte: 'betrag', titel: 'Betrag', art: 'betrag' }, { spalte: 'zweck', titel: 'Verwendungszweck' },
+      { spalte: 'verguetungsart', titel: 'Vergütungsart' },
+    ],
+  },
+  {
     id: 'trainerentgelt', gruppe: G.sport, titel: 'Trainerentgelt', tabelle: 'tco.trentgelt', bezug: 'adrnr', art: 'adrnr', sortierung: 't.valid_to',
     felder: [{ spalte: 'valid_to', titel: 'Gültig bis', art: 'datum' }, { spalte: 'betrag', titel: 'Entgelt je Stunde', art: 'betrag' }],
   },

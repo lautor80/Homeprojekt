@@ -271,3 +271,117 @@ export function pain008(opts: {
   zu('Document');
   return { xml: out.join('\n'), anzahl: posten.length, summe, meldungen: m, fehler: false };
 }
+
+// ---------------------------------------------------------------- Überweisung (pain.001)
+export interface Auftraggeber { name: string; iban: string; bic?: string | null }
+export interface Ueberweisung {
+  empfaengerNr: string;        // für Meldungen (z. B. Positionsnummer)
+  name: string;
+  iban: string;
+  bic?: string | null;
+  betrag: number;
+  zweck: string;
+  endToEndId?: string;
+}
+
+/**
+ * SEPA-Überweisung (pain.001.001.09 nach DFÜ-Abkommen, Anlage 3) – eine Datei je Zahlungslauf, ein Auftrag
+ * mit Sammelbuchung. Prüfungen wie bei der Lastschrift: Auftraggeber, Ausführungstag, IBAN/BIC, Betrag, Zeichensatz,
+ * doppelte Empfänger mit gleichem Betrag (Warnung).
+ */
+export function pain001(opts: {
+  auftraggeber: Auftraggeber; ausfuehrung: string; posten: Ueberweisung[]; heute: string; zeit: string; nachrichtenId?: string;
+}): Ergebnis {
+  const m: Meldung[] = [];
+  const add = (zeile: number, nr: string, feld: string, text: string, schwere: 'E' | 'W' = 'E') => m.push({ zeile, zahlerNr: nr, schwere, feld, text });
+  const txt = (zeile: number, nr: string, feld: string, t: string, max: number) => {
+    const s = sepaText(t);
+    if (s.length > max) { add(zeile, nr, feld, `${feld} wird auf ${max} Zeichen gekürzt`, 'W'); return s.slice(0, max).trim(); }
+    return s;
+  };
+  const a = { name: txt(0, '', 'Auftraggeber', opts.auftraggeber.name, 70), iban: normalisieren(opts.auftraggeber.iban), bic: normalisieren(opts.auftraggeber.bic) };
+  if (!a.name) add(0, '', 'Auftraggeber', 'Name des Auftraggebers fehlt');
+  if (!ibanGueltig(a.iban)) add(0, '', 'Auftraggeber-IBAN', `IBAN des Vereins "${a.iban}" ist ungültig`);
+  if (a.bic && !bicGueltig(a.bic)) add(0, '', 'Auftraggeber-BIC', `BIC des Vereins "${a.bic}" ist ungültig`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.ausfuehrung)) add(0, '', 'Ausführung', 'Ausführungsdatum fehlt oder ist ungültig');
+  else if (opts.ausfuehrung < opts.heute) add(0, '', 'Ausführung', `Ausführungsdatum ${opts.ausfuehrung.split('-').reverse().join('.')} liegt in der Vergangenheit`);
+  else if (!istTarget2Tag(opts.ausfuehrung)) add(0, '', 'Ausführung', `${opts.ausfuehrung.split('-').reverse().join('.')} ist kein Bankarbeitstag – Ausführung erst am nächsten Bankarbeitstag`, 'W');
+  const msgId = opts.nachrichtenId ?? `UEB${opts.heute.replace(/-/g, '')}${opts.zeit.replace(/:/g, '')}`;
+  if (!referenzGueltig(msgId)) add(0, '', 'MsgId', `Nachrichten-ID "${msgId}" ist ungültig`);
+  if (!opts.posten.length) add(0, '', 'Positionen', 'Keine Überweisungen übergeben');
+
+  const posten = opts.posten.map((p, i) => {
+    const z = i + 1;
+    const nr = p.empfaengerNr;
+    const q = { ...p, name: txt(z, nr, 'Name', p.name, 70), iban: normalisieren(p.iban), bic: normalisieren(p.bic), zweck: txt(z, nr, 'Verwendungszweck', p.zweck ?? '', 140) };
+    if (!q.name) add(z, nr, 'Name', 'Name des Empfängers fehlt');
+    if (!q.iban) add(z, nr, 'IBAN', 'IBAN fehlt');
+    else if (!ibanGueltig(q.iban)) add(z, nr, 'IBAN', `IBAN "${q.iban}" ist ungültig (Länge oder Prüfziffer)`);
+    else if (q.iban === a.iban) add(z, nr, 'IBAN', 'Empfänger-IBAN ist das Konto des Vereins');
+    if (q.bic && !bicGueltig(q.bic)) add(z, nr, 'BIC', `BIC "${q.bic}" ist ungültig`);
+    if (q.iban && !istEwr(q.iban.slice(0, 2)) && !q.bic) add(z, nr, 'BIC', `BIC ist für Konten in ${q.iban.slice(0, 2)} (außerhalb EWR) Pflicht`);
+    if (!(q.betrag > 0)) add(z, nr, 'Betrag', 'Betrag muss größer 0 sein');
+    else if (q.betrag > 999999999.99) add(z, nr, 'Betrag', 'Betrag überschreitet 999.999.999,99 EUR');
+    if (q.endToEndId && !referenzGueltig(q.endToEndId, true)) add(z, nr, 'EndToEndId', `End-to-End-Referenz "${q.endToEndId}" ist ungültig`);
+    return q;
+  });
+  const gesehen = new Map<string, number>();
+  posten.forEach((p, i) => {
+    const k = `${p.iban}|${p.betrag.toFixed(2)}`;
+    const vor = gesehen.get(k);
+    if (vor) add(i + 1, p.empfaengerNr, 'Doppelt', `Gleicher Empfänger und Betrag wie Satz ${vor} – Doppelzahlung?`, 'W');
+    else gesehen.set(k, i + 1);
+  });
+
+  const fehler = m.some((x) => x.schwere === 'E');
+  const summe = Math.round(posten.reduce((s, p) => s + p.betrag, 0) * 100) / 100;
+  if (fehler) return { xml: null, anzahl: posten.length, summe, meldungen: m, fehler };
+
+  const ns = 'urn:iso:std:iso:20022:tech:xsd:pain.001.001.09';
+  const out: string[] = ['<?xml version="1.0" encoding="UTF-8"?>'];
+  let ebene = 0;
+  const auf = (tag: string, attr = '') => { out.push(`${'  '.repeat(ebene)}<${tag}${attr ? ` ${attr}` : ''}>`); ebene++; };
+  const zu = (tag: string) => { ebene--; out.push(`${'  '.repeat(ebene)}</${tag}>`); };
+  const el = (tag: string, wert: string, attr = '') => out.push(`${'  '.repeat(ebene)}<${tag}${attr ? ` ${attr}` : ''}>${esc(wert)}</${tag}>`);
+  const agent = (tag: string, bic: string) => {
+    auf(tag); auf('FinInstnId');
+    if (bic) el('BICFI', bic); else { auf('Othr'); el('Id', 'NOTPROVIDED'); zu('Othr'); }
+    zu('FinInstnId'); zu(tag);
+  };
+
+  auf('Document', `xmlns="${ns}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="${ns} pain.001.001.09.xsd"`);
+  auf('CstmrCdtTrfInitn');
+  auf('GrpHdr');
+  el('MsgId', msgId);
+  el('CreDtTm', `${opts.heute}T${opts.zeit}`);
+  el('NbOfTxs', String(posten.length));
+  el('CtrlSum', betrag(summe));
+  auf('InitgPty'); el('Nm', a.name); zu('InitgPty');
+  zu('GrpHdr');
+  auf('PmtInf');
+  el('PmtInfId', `${msgId.slice(0, 33)}-1`);
+  el('PmtMtd', 'TRF');
+  el('BtchBookg', 'true');
+  el('NbOfTxs', String(posten.length));
+  el('CtrlSum', betrag(summe));
+  auf('PmtTpInf'); auf('SvcLvl'); el('Cd', 'SEPA'); zu('SvcLvl'); zu('PmtTpInf');
+  auf('ReqdExctnDt'); el('Dt', opts.ausfuehrung); zu('ReqdExctnDt');
+  auf('Dbtr'); el('Nm', a.name); zu('Dbtr');
+  auf('DbtrAcct'); auf('Id'); el('IBAN', a.iban); zu('Id'); zu('DbtrAcct');
+  agent('DbtrAgt', a.bic);
+  el('ChrgBr', 'SLEV');
+  for (const p of posten) {
+    auf('CdtTrfTxInf');
+    auf('PmtId'); el('EndToEndId', p.endToEndId || 'NOTPROVIDED'); zu('PmtId');
+    auf('Amt'); el('InstdAmt', betrag(p.betrag), 'Ccy="EUR"'); zu('Amt');
+    if (p.bic) agent('CdtrAgt', p.bic);
+    auf('Cdtr'); el('Nm', p.name); zu('Cdtr');
+    auf('CdtrAcct'); auf('Id'); el('IBAN', p.iban); zu('Id'); zu('CdtrAcct');
+    if (p.zweck) { auf('RmtInf'); el('Ustrd', p.zweck); zu('RmtInf'); }
+    zu('CdtTrfTxInf');
+  }
+  zu('PmtInf');
+  zu('CstmrCdtTrfInitn');
+  zu('Document');
+  return { xml: out.join('\n'), anzahl: posten.length, summe, meldungen: m, fehler: false };
+}

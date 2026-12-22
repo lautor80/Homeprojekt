@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 190
 apps: /tco/dokumenteneingang, /tco/upload
 fuer: Vorstand, Kassenwart
-stand: 2026-12-15
+stand: 2026-12-22
 ---
 Belege und Schreiben, die per E-Mail kommen, legt der **Dokumenteneingang** automatisch nach einem Regelwerk in Paperless ab; was keiner Regel entspricht, steht in der Prüfliste. Mit dem **Dokumenten-Upload** legst du Dateien von Hand ab, auch mehrere auf einmal.
 
@@ -60,6 +60,25 @@ Kassenwart: Im FI-Beleg buchen
 - **Behandlung der E-Mail**: **Ordner**, in den sie verschoben wird.
 
 Im **Testlauf** wird nichts abgelegt – der Vorschlag steht in der Prüfliste. So probierst du neue Regeln aus, bevor sie gelten.
+
+### E-Rechnungen (XRechnung, ZUGFeRD)
+
+Seit 2025 dürfen Firmen Rechnungen als **E-Rechnung** schicken: entweder als reine XML-Datei (**XRechnung**) oder als PDF mit eingebetteter XML (**ZUGFeRD** bzw. Factur-X). Der Dokumenteneingang erkennt beide Formen selbst, du musst dafür nichts einstellen.
+
+![Zahlungslauf, Reiter E-Rechnungen: erkannte Rechnungen mit Status, XML-Download und „Bezahlt“ bzw. „Nicht über Lauf“ (Beispiel mit erfundenen Firmen)](bilder/zahlungslauf-erechnungen.png)
+
+```ablauf
+Lieferant: schickt E-Rechnung per E-Mail
+Portal: erkennt XRechnung oder ZUGFeRD und liest Nummer, Betrag, Fälligkeit, Bankverbindung
+Portal: reine XML wird zu einem lesbaren PDF (XML hängt darin) und wie jeder Anhang abgelegt
+Portal: merkt die Rechnung für den Zahlungslauf vor
+Kassenwart: bezahlt sie im Zahlungslauf oder kennzeichnet sie als anders bezahlt
+```
+
+- Am Anhang steht der Hinweis *E-Rechnung … erkannt*. Eine reine XML-Datei kommt als **PDF** in Paperless an: vorne die Rechnung zum Lesen, die maßgebliche XML hängt im PDF. Ein ZUGFeRD-PDF bleibt unverändert.
+- In den **Regeln** gibt es die Bedingung **E-Rechnung erkannt (ja/nein)** und die Platzhalter **{rechnung.nummer}**, **{rechnung.datum}**, **{rechnung.faellig}**, **{rechnung.lieferant}** und **{rechnung.betrag}**, z. B. für Titel oder Dateiname.
+- Dieselbe Rechnung (gleicher Lieferant, Nummer und Datum) wird nur einmal vorgemerkt, auch wenn sie mit einer Mahnung noch einmal kommt.
+- Bezahlt wird im [Zahlungslauf](kapitel:tco-zahlungslauf), Reiter **E-Rechnungen**.
 
 ### Korrespondenten
 

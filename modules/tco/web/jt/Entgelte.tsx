@@ -17,7 +17,10 @@ import { zahlLesen } from '@core/zahlen';
 const J = `${TCO}/jt`;
 
 interface Entgelt { adrnr: string; trainer: string; valid_from: string | null; valid_to: string; betrag: number; status: 'OLD' | 'CUR' | 'FUT'; status_txt: string; aktiv: boolean }
-interface Trainer { adrnr: string; name: string; steuernummer: string; satz: number | null; benutzer_id: string | null; benutzer: string | null }
+interface Trainer { adrnr: string; name: string; steuernummer: string; satz: number | null; verguetungsart: string | null; benutzer_id: string | null; benutzer: string | null }
+
+/** Vergütungsart je Trainer – Grundlage der Warnung vor der Jahresgrenze im Zahlungslauf */
+const VERGUETUNG = [['', '– nicht festgelegt –'], ['UL', 'Übungsleiterpauschale'], ['EA', 'Ehrenamtspauschale'], ['GUTSCHRIFT', 'Gutschrift'], ['RECHNUNG', 'Rechnung']] as const;
 interface Daten { entgelte: Entgelt[]; trainer: Trainer[]; mitglieder: { adrnr: string; name: string; trainer: boolean }[]; benutzer: { id: string; name: string; username: string }[] }
 
 const STATE = { OLD: 'None', CUR: 'Positive', FUT: 'Information' } as const;
@@ -92,6 +95,20 @@ export function Entgelte({ onChanged, teil = 'entgelte', aktiv = true }: { onCha
       Cell: ({ row }: Cell) => (edit
         ? <Feld wert={row.original.steuernummer} width="14rem" onSave={(v) => aktion(() => api.put(`${J}/trainer`, { adrnr: row.original.adrnr, aktiv: true, steuernummer: v }))} />
         : row.original.steuernummer || '–'),
+    },
+    {
+      Header: 'Vergütungsart (Zahlungslauf)', id: 'verguetungsart', width: 230, disableSortBy: true,
+      Cell: ({ row }: Cell) => (edit
+        ? (
+          <Select style={{ width: '13rem' }}
+                  onChange={(e) => {
+                    const k = (e.detail.selectedOption as HTMLElement).dataset.k ?? '';
+                    aktion(() => api.put<{ text: string }>(`${J}/trainer`, { adrnr: row.original.adrnr, aktiv: true, verguetungsart: k }));
+                  }}>
+            {VERGUETUNG.map(([k, t]) => <Option key={k} data-k={k} selected={(row.original.verguetungsart ?? '') === k}>{t}</Option>)}
+          </Select>
+        )
+        : VERGUETUNG.find(([k]) => k === (row.original.verguetungsart ?? ''))?.[1] ?? '–'),
     },
     {
       Header: 'Portal-Benutzer (Meine Trainingszeiten)', id: 'benutzer', width: 300, disableSortBy: true,
