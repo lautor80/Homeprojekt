@@ -19,14 +19,11 @@ Stand Commit `6634aff3416b6cd9cc6ac825ab68349096ff35eb`, mit `npx skills@latest 
 | improve-codebase-architecture | `/improve-codebase-architecture` | sucht Umbau-Kandidaten im Code und zeigt sie als HTML-Bericht |
 | prototype | automatisch | Wegwerf-Prototyp für eine Logik- oder Oberflächenfrage |
 
-## superpowers (ganzes Plugin, seit 22.12.2026)
+## Zusätzlich aus superpowers (obra/superpowers)
 
-Torsten hat am 22.12.2026 das ganze Plugin `superpowers@claude-plugins-official` (obra/superpowers) für alle Threads gewählt, in Kenntnis der Nachteile (Freigabe-Sperre bei brainstorming, mehr Verbrauch durch Hilfs-Agenten).
+Aus dem Plugin `superpowers@claude-plugins-official` (MIT, Commit `22f0b463e7a5e579904dd6211a520321035526f7`) nur zwei Skills, unverändert kopiert: `verification-before-completion` (erst prüfen, dann "fertig" melden) und `receiving-code-review` (Review-Hinweise prüfen, dann umsetzen oder begründet ablehnen).
 
-- Aktiviert in `.claude/settings.json`. Claude Code auf einem PC bietet es beim Öffnen des Repos an. In Cloud-Threads lädt dieser Eintrag allein das Plugin nicht (getestet 22.12.2026). Dafür müsste im Setup-Skript der Cloud-Umgebung stehen: `claude plugin marketplace add anthropics/claude-plugins-official || true` und `claude plugin install superpowers@claude-plugins-official --scope user || true`. Torsten hat das Eintragen durch Claude am 22.12. abgelehnt.
-- Es bringt einen Start-Hook (`using-superpowers`), der vor jeder Antwort nach passenden Skills suchen lässt, und 14 weitere Skills: brainstorming, writing-plans, executing-plans, subagent-driven-development, dispatching-parallel-agents, test-driven-development, systematic-debugging, verification-before-completion, requesting-code-review, receiving-code-review, using-git-worktrees, finishing-a-development-branch, writing-skills, diagnosing-superpowers.
-- Dopplungen (`diagnosing-bugs` = systematic-debugging, `tdd` = test-driven-development, `writing-for-agents` = writing-skills, `verification-before-completion`, `receiving-code-review`) bleiben vorerst im Repo, solange superpowers in Cloud-Threads nicht lädt. Sobald es lädt, diese fünf Ordner löschen.
-- Wie die Freigabe-Sperre von brainstorming mit den Threads zusammenspielt, regelt `CLAUDE.md`.
+Das ganze Plugin will Torsten nicht (Entscheidung 22.12.2026): kein Start-Hook, keine Freigabe-Sperre von brainstorming, keine Hilfs-Agenten-Abläufe. Bitte nicht wieder vorschlagen.
 
 ## Zusätzlich aus example-skills (anthropics/skills)
 
