@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 45 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 46 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 45 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 46 Änderungen
 
-Schwerpunkte: TC Oberthal 22 · Euroflex 4 · Vermietung 2 · Portalbasis 17
+Schwerpunkte: TC Oberthal 23 · Euroflex 4 · Vermietung 2 · Portalbasis 17
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -50,6 +50,7 @@ Schwerpunkte: TC Oberthal 22 · Euroflex 4 · Vermietung 2 · Portalbasis 17
 - 22.12.2026 [#949](https://github.com/lautor80/Homeprojekt/pull/949) Bankabruf per FinTS: Umsätze, PDF-Auszüge und „An Bank senden“
 - 22.12.2026 [#951](https://github.com/lautor80/Homeprojekt/pull/951) Aushang nur mit dem Mail-HTML, größere Anmeldeliste; Papierliste übertragen im Vereinskalender
 - 22.12.2026 [#952](https://github.com/lautor80/Homeprojekt/pull/952) Spielberichte: Ergebnis-Korrektur aus nuLiga auch nach der Hallenabrechnung
+- 22.12.2026 [#955](https://github.com/lautor80/Homeprojekt/pull/955) FI Bankimport: sichere Zahlungseingänge automatisch buchen (Probelauf, Kontrollliste)
 
 **Fehlerbehebung**
 
