@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 10
 apps: /tco/vorstand
 fuer: Vorstand
-stand: 2026-12-17
+stand: 2026-12-22
 ---
 Hier plant und protokolliert der Vorstand seine Sitzungen: Tagesordnung, Anwesenheit, Protokoll, Beschlüsse und Aufgaben. Zwischen den Sitzungen beschließt er online im Umlauf. Auch die Zuständigkeiten der Ressorts stehen hier.
 
@@ -29,7 +29,7 @@ Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 
 ## Eine Sitzung von Anfang bis Ende
 
-![Eine geplante Sitzung: Veranstaltung, Teilnehmer und Tagesordnung mit den Knöpfen für Beschluss, Aufgabe, Info, Folie, Anlage und Link (Beispiel mit erfundenen Namen)](bilder/vorstand-sitzung.png)
+![Eine geplante Sitzung: Veranstaltung, Teilnehmer und Tagesordnung mit den Knöpfen für Beschluss, Aufgabe, Info, Folie, Anlage und Link (Testdaten)](bilder/vorstand-sitzung.png)
 
 1. Tippe auf **Neue Sitzung**. Die Sitzung bekommt einen Termin im Vereinskalender, die Vorstandsmitglieder werden eingeladen.
 2. Plane die Tagesordnung: Tagesordnungspunkte anlegen oder Themen **Aus dem Parkplatz** übernehmen. Jeder Punkt kann eine geplante Dauer haben.
@@ -129,6 +129,14 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** In der Sitzung **Kopfdaten** (Dialog **Kopfdaten**) oder **Link zur Online-Teilnahme (Teams) hinterlegen**.
 - **Wer darf:** pflegen, solange das Protokoll nicht freigegeben ist.
 - **Danach:** Titel, Zeit, Ort und Link gelten sofort; der Link gilt auch für die Veranstaltung im Kalender.
+
+### Linke Seite ausblenden: mehr Platz für die Tagesordnung
+
+![Sitzung mit ausgeblendeter linker Seite: Tagesordnung und Protokoll nutzen die ganze Breite, oben steht die Beschlussfähigkeit (Testdaten)](bilder/vorstand-sitzung-details-aus.png)
+
+- **So geht es:** In der Sitzung oben links in der Statuszeile **Details ausblenden**. Mit **Details einblenden** kommt die linke Seite zurück.
+- **Wer darf:** jeder, der die Sitzung sieht.
+- **Danach:** Veranstaltung, Teilnehmer, Anlagen, Themenparkplatz und offene Aufgaben sind ausgeblendet, Tagesordnung und Protokoll nutzen die ganze Breite. Ob der Vorstand beschlussfähig ist, steht dann oben in der Statuszeile. Das Portal merkt sich die Wahl auf diesem Gerät, auch für andere Sitzungen. Auf dem Handy kommst du so ohne langes Scrollen zur Tagesordnung.
 
 ### Anwesenheit erfassen
 

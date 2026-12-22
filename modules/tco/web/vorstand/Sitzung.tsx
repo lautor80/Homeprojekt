@@ -55,6 +55,9 @@ const TEILNAHME: { s: Teilnahme; text: string }[] = [{ s: 'ANWESEND', text: 'da'
 const RUECK: Record<string, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'vielleicht' };
 /** Rechnername einer Verknüpfung (für die Zeile der Anlage) */
 const linkZiel = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+/** linke Seite (Veranstaltung, Teilnehmer, Anlagen …) ausgeblendet – je Gerät gemerkt: am kleinen Monitor zu, am großen offen */
+const LINKS_ZU = 'tco.vorstand.sitzung.links-zu';
+const linksZuGemerkt = () => { try { return localStorage.getItem(LINKS_ZU) === '1'; } catch { return false; } };
 const initialen = (n: string) => n.split(/[,\s]+/).filter(Boolean).slice(0, 2).reverse().map((x) => x[0]?.toUpperCase()).join('');
 
 
@@ -92,6 +95,11 @@ export function Sitzung() {
   const [folieSicht, setFolieSicht] = useState<{ e: Eintrag; nr: number } | null>(null);
   /** „Alle Folien“: Auswahl „mit Deckblatt“ (vorausgewählt) vor dem Download */
   const [alleFolien, setAlleFolien] = useState<{ deckblatt: boolean } | null>(null);
+  const [linksZu, setLinksZu] = useState(linksZuGemerkt);
+  const linksUmschalten = () => {
+    setLinksZu(!linksZu);
+    try { localStorage.setItem(LINKS_ZU, linksZu ? '0' : '1'); } catch { /* ohne Speicher: gilt bis zum Verlassen der Seite */ }
+  };
   const datei = useRef<HTMLInputElement>(null);
   const can = useCan();
   /** „Folie generieren“ (eigenes Recht, abschaltbar unter Administration → Einstellungen → Funktionen) */
@@ -134,7 +142,8 @@ export function Sitzung() {
     if (inhalt) mo!.observe(inhalt, { childList: true });
     window.addEventListener('resize', setzen);
     return () => { ro?.disconnect(); mo?.disconnect(); window.removeEventListener('resize', setzen); wurzel.removeProperty('--vs-titel'); wurzel.removeProperty('--vs-oben'); wurzel.removeProperty('--vs-vor'); };
-  }, [geladen]);
+    // linksZu: der Stand „beschlussfähig“ in der Statuszeile kann sie umbrechen lassen – Höhe neu messen
+  }, [geladen, linksZu]);
 
   /** Aufruf mit Fehleranzeige, danach neu laden */
   async function tun<T>(fn: () => Promise<T>, danach?: (r: T) => void) {
@@ -198,6 +207,8 @@ export function Sitzung() {
   const gaeste = s.teilnehmer.filter((t) => t.art === 'GAST');
   const offen = vsListe.filter((t) => t.status === 'OFFEN').length;
   const bf = s.beschlussfaehig;
+  const bfStand = bf.ok == null || istGv(s.art) ? undefined
+    : <ObjectStatus state={bf.ok ? 'Positive' : 'Negative'} inverted className="portal-vs__bf">{bf.ok ? 'beschlussfähig' : 'nicht beschlussfähig'} {bf.anwesend}/{bf.gesamt}</ObjectStatus>;
 
   async function hochladen(l: FileList | null) {
     if (!l?.length || !s) return;
@@ -280,6 +291,12 @@ export function Sitzung() {
     <AppPage title={s.titel} subtitle={`${s.nr} · ${s.art_text} · ${dat(s.datum)}${s.beginn ? ` · ${s.beginn}${s.ende ? `–${s.ende}` : ''} Uhr` : ''}${s.ort ? ` · ${s.ort}` : ''}`} actions={aktionen}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {s.art !== 'AO_GV' && <UmlaufUebertrag sitzungId={s.id} rw={rw} onUebernehmen={(fn) => { tun(fn); }} />}
+      <div className="portal-vs__statuszeile">
+      <Button design="Transparent" icon={linksZu ? 'navigation-right-arrow' : 'navigation-left-arrow'} onClick={linksUmschalten}
+              accessibilityAttributes={{ expanded: !linksZu }}
+              tooltip={`Veranstaltung, Teilnehmer, Anlagen und Themenparkplatz ${linksZu ? 'einblenden' : 'ausblenden – mehr Platz für die Tagesordnung'}`}>
+        {linksZu ? 'Details einblenden' : 'Details ausblenden'}
+      </Button>
       <ol className="portal-vs__status" aria-label="Status">
         {SCHRITTE.map((x, i) => {
           const akt = SCHRITTE.findIndex((y) => y.s === s.status);
@@ -288,12 +305,15 @@ export function Sitzung() {
         {s.importiert && <li className="portal-vs__status--import">aus Markdown übernommen</li>}
         {s.freigegeben_am && <li className="portal-vs__status--info">freigegeben am {dat(tagIso(s.freigegeben_am))} von {s.freigegeben_von}</li>}
       </ol>
+      {/* Beschlussfähigkeit steht sonst nur bei den Teilnehmern links */}
+      {linksZu && bfStand}
+      </div>
 
       <input ref={datei} type="file" multiple hidden onChange={(e) => { hochladen(e.target.files); e.target.value = ''; }} />
       {/* deckt beim Rollen der linken Spalte den Bereich über den Spalten ab (vorstand.css) */}
       <div className="portal-vs__deckel" aria-hidden="true" />
       <div className="portal-vs__spalten">
-        <div className="portal-vs__links">
+        <div className="portal-vs__links" hidden={linksZu}>
           {/* ---- Veranstaltung */}
           <Section title="Veranstaltung" actions={rw ? <Button design="Transparent" icon="edit" onClick={() => api.get<Uebersicht>(VS).then((u) => setEv(u.events)).catch((e) => setError(e.message))}>{s.event ? 'Ändern' : 'Verknüpfen'}</Button> : undefined}>
             {s.event ? (
@@ -311,13 +331,13 @@ export function Sitzung() {
             ) : <Empty>Keine Veranstaltung verknüpft – Datum, Zeit und Ort stehen in den Kopfdaten.</Empty>}
             {s.online_link && s.status !== 'FREIGEGEBEN' && <OnlineLeiste link={s.online_link} />}
             {!s.online_link && rw && s.status !== 'FREIGEGEBEN' && (
-              <Button design="Transparent" icon="video" onClick={kopfOeffnen}>Link zur Online-Teilnahme (Teams) hinterlegen</Button>
+              <Button design="Transparent" icon="video" style={{ maxWidth: '100%' }} onClick={kopfOeffnen}>Link zur Online-Teilnahme (Teams) hinterlegen</Button>
             )}
           </Section>
 
           {/* ---- Teilnehmer */}
           <Section title="Teilnehmer" count={s.teilnehmer.length}
-                   status={bf.ok == null || istGv(s.art) ? undefined : <ObjectStatus state={bf.ok ? 'Positive' : 'Negative'} inverted style={{ marginLeft: '0.5rem' }}>{bf.ok ? 'beschlussfähig' : 'nicht beschlussfähig'} {bf.anwesend}/{bf.gesamt}</ObjectStatus>}
+                   status={bfStand}
                    actions={rw ? <>
                      {offen > 0 && <Button design="Transparent" onClick={() => tun(() => api.post(`${VS}/sitzungen/${s.id}/teilnahme`, { status: 'ANWESEND' }))}>Offene: alle da</Button>}
                      <Button design="Transparent" icon="synchronize" tooltip="Vorstand neu einlesen, Absagen aus dem Kalender übernehmen" onClick={() => tun(() => api.post(`${VS}/sitzungen/${s.id}/vorstand`))} />
