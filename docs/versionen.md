@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 41 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 42 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 41 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 42 Änderungen
 
-Schwerpunkte: TC Oberthal 20 · Euroflex 4 · Vermietung 2 · Portalbasis 15
+Schwerpunkte: TC Oberthal 20 · Euroflex 4 · Vermietung 2 · Portalbasis 16
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -91,6 +91,7 @@ Schwerpunkte: TC Oberthal 20 · Euroflex 4 · Vermietung 2 · Portalbasis 15
 - 22.12.2026 [#940](https://github.com/lautor80/Homeprojekt/pull/940) Sicherheit: Anmeldeprotokoll, Sitzungen, Zwei-Faktor-Pflicht, Inaktivität, verschlüsselte Zugangsdaten
 - 22.12.2026 [#941](https://github.com/lautor80/Homeprojekt/pull/941) Claude-Zugriff über OAuth mit Freigabe je Funktion und schreibenden MCP-Werkzeugen
 - 22.12.2026 [#947](https://github.com/lautor80/Homeprojekt/pull/947) Test Kopia-Sicherung: Delta-Prüfung nicht mehr zufällig rot (kleiner Test-Abzug, 1-MB-Blöcke)
+- 22.12.2026 [#950](https://github.com/lautor80/Homeprojekt/pull/950) Projekt-Skills: Matt Pocock, superpowers, example-skills, ui-ux-pro-max (jeweils Auswahl)
 
 ## Version 0.7
 
