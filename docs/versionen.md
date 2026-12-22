@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 29 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 30 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 29 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 30 Änderungen
 
-Schwerpunkte: TC Oberthal 13 · Euroflex 3 · Vermietung 2 · Portalbasis 11
+Schwerpunkte: TC Oberthal 13 · Euroflex 3 · Vermietung 2 · Portalbasis 12
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -79,6 +79,7 @@ Schwerpunkte: TC Oberthal 13 · Euroflex 3 · Vermietung 2 · Portalbasis 11
 - 22.12.2026 [#931](https://github.com/lautor80/Homeprojekt/pull/931) Sichere Cookies und Proxy-Vertrauen standardmäßig an, Ausnahme fürs Heimnetz (HEIMNETZ), ausführliche Doku
 - 22.12.2026 [#932](https://github.com/lautor80/Homeprojekt/pull/932) Zwei-Faktor-Pflicht je Rolle (optional, Standard aus) und Weltenwandler im Änderungsbeleg („… im Auftrag von …“)
 - 22.12.2026 [#940](https://github.com/lautor80/Homeprojekt/pull/940) Sicherheit: Anmeldeprotokoll, Sitzungen, Zwei-Faktor-Pflicht, Inaktivität, verschlüsselte Zugangsdaten
+- 22.12.2026 [#941](https://github.com/lautor80/Homeprojekt/pull/941) Claude-Zugriff über OAuth mit Freigabe je Funktion und schreibenden MCP-Werkzeugen
 
 ## Version 0.7
 
