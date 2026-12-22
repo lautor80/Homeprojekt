@@ -238,6 +238,7 @@ flowchart LR
 | core:push | 7 |
 | core:settings | 3 |
 | core:setup | 2 |
+| core:sicherheit | 8 |
 | core:sperren | 5 |
 | core:statistik | 9 |
 | core:suche | 1 |
