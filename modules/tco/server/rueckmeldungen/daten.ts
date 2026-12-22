@@ -231,7 +231,7 @@ export async function rmErinnern(db: Db, v: Verein, t: RmTermin, o: { wer: strin
     const vorlage = await mailtextVorlage(db, v, 'kalender.einladung');
     const werte = {
       Titel: t.titel, Termin: terminText(t), Ort: '', Link: link,
-      Anmeldeschluss: t.anmeldeschluss ? `Bitte melden Sie sich bis ${new Date(t.anmeldeschluss).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} Uhr an oder ab.` : '',
+      Anmeldeschluss: t.anmeldeschluss ? `Bitte melde dich bis ${new Date(t.anmeldeschluss).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} Uhr an oder ab.` : '',
     };
     const betreff = `Erinnerung: ${fuellen(vorlage.betreff, werte)}`, text = fuellen(vorlage.text, werte);
     const set = new Set(adrnrs);

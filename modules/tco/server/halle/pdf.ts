@@ -120,19 +120,19 @@ export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am:
     y = 18;
   }
   // Dank für die Hallenbuchung nur, wenn die Rechnung Hallenmiete enthält (nicht z. B. bei einem Geräteverkauf an einen Einmalkunden)
-  const dank = hatHallenmiete(pos) ? ['Vielen Dank für Ihre Buchung in unserer Tennishalle.'] : [];
+  const dank = hatHallenmiete(pos) ? ['Vielen Dank für deine Buchung in unserer Tennishalle.'] : [];
   const absaetze = bezahlt ? [
     ...dank,
-    `Der Rechnungsbetrag wurde am ${dat(bezahlt.datum)} über ${bezahlt.weg} bezahlt (Referenz ${bezahlt.referenz}). Sie müssen nichts weiter tun.`,
+    `Der Rechnungsbetrag wurde am ${dat(bezahlt.datum)} über ${bezahlt.weg} bezahlt (Referenz ${bezahlt.referenz}). Du musst nichts weiter tun.`,
   ] : ls ? [
     ...dank,
-    `Den Rechnungsbetrag ziehen wir frühestens am ${dat(ls.einzugAb)} per SEPA-Lastschrift von Ihrem Konto ${ibanMaske(ls.iban)} ein `
-      + `(Mandatsreferenz ${ls.mandatsref}, Gläubiger-ID ${ls.glaeubigerId}). Sie müssen nichts weiter tun.`,
-    'Bitte sorgen Sie für ausreichende Deckung des Kontos. Kosten einer Rücklastschrift werden der Rechnung hinzugefügt.',
+    `Den Rechnungsbetrag ziehen wir frühestens am ${dat(ls.einzugAb)} per SEPA-Lastschrift von deinem Konto ${ibanMaske(ls.iban)} ein `
+      + `(Mandatsreferenz ${ls.mandatsref}, Gläubiger-ID ${ls.glaeubigerId}). Du musst nichts weiter tun.`,
+    'Bitte sorge für ausreichende Deckung des Kontos. Kosten einer Rücklastschrift werden der Rechnung hinzugefügt.',
   ] : [
     ...dank,
     `Wir bitten um Überweisung des Rechnungsbetrages bis zum ${dat(ziel)}. Am einfachsten geht es mit dem QR-Code rechts – einfach in der Banking-App scannen.`,
-    'Bitte geben Sie bei der Überweisung die Rechnungsnummer an.',
+    'Bitte gib bei der Überweisung die Rechnungsnummer an.',
   ];
   let ty = y + 4;
   for (const a of absaetze) {
@@ -158,7 +158,7 @@ export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am:
       p.text(109, y + 21 + i * 8.2, w, { size: 9, bold: true, color: C.ink });
       p.text(109, y + 24.6 + i * 8.2, l, { size: 7.5, color: C.grau });
     });
-    p.text(109, y + 52, 'BEZAHLT – Sie müssen nichts weiter tun.', { size: 9, bold: true, color: C.orangeDk });
+    p.text(109, y + 52, 'BEZAHLT – du musst nichts weiter tun.', { size: 9, bold: true, color: C.orangeDk });
     alleFusszeilen(p, v);
     return p.render();
   }

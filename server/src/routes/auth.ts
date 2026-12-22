@@ -149,7 +149,7 @@ export async function authRoutes(app: FastifyInstance) {
    */
   app.post('/api/auth/passwort-vergessen', async (req, reply) => {
     const { konto } = z.object({ konto: z.string().trim().min(1).max(120) }).parse(req.body);
-    const antwort = { text: 'Falls zu diesen Angaben ein Zugang mit E-Mail-Adresse besteht, erhalten Sie in Kürze eine E-Mail mit einem Link zum Zurücksetzen des Kennworts. Bitte prüfen Sie auch den Spam-Ordner.' };
+    const antwort = { text: 'Falls zu diesen Angaben ein Zugang mit E-Mail-Adresse besteht, erhältst du in Kürze eine E-Mail mit einem Link zum Zurücksetzen des Kennworts. Bitte prüfe auch den Spam-Ordner.' };
     if (!vergessenZaehlen(`ip|${req.ip}`, 10)) return reply.code(429).send({ message: 'Zu viele Anfragen. Bitte später erneut versuchen.' });
     if (!vergessenZaehlen(`konto|${konto.toLowerCase()}`, 3)) return antwort;
     let [u] = await sql`select id from core.users where lower(username) = lower(${konto}) and active`;
@@ -178,7 +178,7 @@ export async function authRoutes(app: FastifyInstance) {
     const b = z.object({ token: z.string().max(100), passwort: z.string().max(200) }).parse(req.body);
     if (!vergessenZaehlen(`setzen|${req.ip}`, 20)) return reply.code(429).send({ message: 'Zu viele Versuche. Bitte später erneut versuchen.' });
     const t = await tokenLesen(sql as unknown as Tx, b.token);
-    if (!t) return reply.code(400).send({ message: 'Der Link ist ungültig oder abgelaufen. Bitte fordern Sie über „Passwort vergessen“ einen neuen an.' });
+    if (!t) return reply.code(400).send({ message: 'Der Link ist ungültig oder abgelaufen. Bitte fordere über „Passwort vergessen“ einen neuen an.' });
     const err = validatePassword(b.passwort);
     if (err) return reply.code(400).send({ message: err });
     const h = await hashPassword(b.passwort);
@@ -189,7 +189,7 @@ export async function authRoutes(app: FastifyInstance) {
       await tx`delete from core.password_tokens where user_id = ${t.user_id} and verwendet_am is null`;
       await tx`delete from core.sessions where user_id = ${t.user_id}`;
     });
-    return { text: 'Ihr Kennwort ist gespeichert. Sie können sich jetzt anmelden.', username: t.username };
+    return { text: 'Dein Kennwort ist gespeichert. Du kannst dich jetzt anmelden.', username: t.username };
   });
 
   app.post('/api/auth/password', { preHandler: requireAuth() }, async (req, reply) => {

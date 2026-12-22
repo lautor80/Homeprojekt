@@ -327,8 +327,8 @@ export function einladungVorschlag(s: { art: Art; datum: string; beginn: string 
   const zeilen = [
     '{Anrede},',
     '',
-    gv ? `hiermit laden wir Sie herzlich zur ${s.art === 'AO_GV' ? 'außerordentlichen' : 'ordentlichen'} Generalversammlung des {Verein} ein.`
-      : `hiermit lade ich Dich herzlich zur ${was} ein.`,
+    gv ? `hiermit laden wir dich herzlich zur ${s.art === 'AO_GV' ? 'außerordentlichen' : 'ordentlichen'} Generalversammlung des {Verein} ein.`
+      : `hiermit lade ich dich herzlich zur ${was} ein.`,
     '',
     `Termin: ${wann}`,
     ...(s.ort ? [`Ort: ${s.ort}`] : []),

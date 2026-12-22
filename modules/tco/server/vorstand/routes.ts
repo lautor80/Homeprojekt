@@ -586,7 +586,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const m = await eigenesMitglied(req);
     if (!m) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – die Anwesenheit bestätigen nur Mitglieder. Bitte bei der Sitzungsleitung melden.', 403);
     const r = await change(req, (tx) => einchecken(tx, b.s, b.c, m.adrnr, m.name || wer(req)), { action: 'VS_ANWESENHEIT', reason: 'QR-Code' });
-    return { eingetragen: true, text: r.neu ? `Danke, ${m.name} – Ihre Anwesenheit bei „${r.titel}“ ist eingetragen.` : `Sie stehen bereits auf der Anwesenheitsliste von „${r.titel}“.` };
+    return { eingetragen: true, text: r.neu ? `Danke, ${m.name} – deine Anwesenheit bei „${r.titel}“ ist eingetragen.` : `Du stehst bereits auf der Anwesenheitsliste von „${r.titel}“.` };
   });
 
   app.get('/vorstand/sitzungen/:id/pdf', lesen, async (req, reply) => {

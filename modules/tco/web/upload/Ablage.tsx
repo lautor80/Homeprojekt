@@ -200,7 +200,7 @@ function VorgabeDialog({ stamm, vorgabe, wartend, onClose, onSpeichern }: {
           {wartend > 0 && <MessageStrip design="Information" hideCloseButton>Bitte zuerst festlegen, wie die {wartend} Datei(en) abgelegt werden sollen.</MessageStrip>}
           <MetaFelder stamm={stamm} v={v} onChange={setV} pflichtDoktyp kompakt />
           <Text className="portal-muted portal-small">
-            Titel = Dateiname, Dokumentdatum = heute. Die Voreinstellung gilt für Ihren Benutzer in diesem Browser und wird auch im Dokumenten-Upload verwendet.
+            Titel = Dateiname, Dokumentdatum = heute. Die Voreinstellung gilt für deinen Benutzer in diesem Browser und wird auch im Dokumenten-Upload verwendet.
             Für abweichende Angaben je Datei: <Link onClick={() => { onClose(); navigate('/tco/upload'); }}>Dokumente → Dokumenten-Upload</Link>.
           </Text>
         </div>

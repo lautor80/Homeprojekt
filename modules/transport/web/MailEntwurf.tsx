@@ -252,7 +252,7 @@ export function MailEntwurfDialog({ nr, dokumente, start, onClose }: {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <Text>
             Der Entwurf wurde als E-Mail-Datei heruntergeladen. Aus Sicherheitsgründen darf eine Webseite keine Programme auf dem PC starten –
-            der Browser kann die Datei aber <b>automatisch öffnen</b>, wenn Sie das einmal einstellen:
+            der Browser kann die Datei aber <b>automatisch öffnen</b>, wenn du das einmal einstellst:
           </Text>
           <ol style={{ margin: 0, paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
             <li><Text>Downloads öffnen: <b>Strg+J</b> (oder das Download-Symbol oben rechts).</Text></li>
@@ -327,7 +327,7 @@ export function MailEntwurfDialog({ nr, dokumente, start, onClose }: {
           </MessageStrip>
         ) : (
           <MessageStrip design="Critical" hideCloseButton>
-            Für Ihren Benutzer ist kein Postfach hinterlegt – „Senden“ ist deshalb gesperrt (Administration → Schnittstellen → Euroflex E-Mail-Versand, „Postfach je Benutzer“).
+            Für deinen Benutzer ist kein Postfach hinterlegt – „Senden“ ist deshalb gesperrt (Administration → Schnittstellen → Euroflex E-Mail-Versand, „Postfach je Benutzer“).
           </MessageStrip>
         ))}
         <Text className="portal-muted portal-small">

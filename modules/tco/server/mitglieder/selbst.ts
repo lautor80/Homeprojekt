@@ -109,7 +109,7 @@ export async function kontaktSichern(tx: Db, benutzerId: string, k: Kontakt): Pr
 export async function bankAendern(tx: Db, benutzerId: string, b: { iban: string; bic: string; bank: string }): Promise<string> {
   const adrnr = await eigeneAdrnr(tx, benutzerId);
   const m = await mitgliedLesen(tx, adrnr);
-  if (verweis(m.adrnrkih)) throw new BusinessError('Ihre Beiträge werden über eine andere Person eingezogen. Änderungen der Bankverbindung bitte über den Vorstand.');
+  if (verweis(m.adrnrkih)) throw new BusinessError('Deine Beiträge werden über eine andere Person eingezogen. Änderungen der Bankverbindung bitte über den Vorstand.');
   if (leer(m.zahlungsart) !== 'L') throw new BusinessError('Eine Bankverbindung wird nur bei Lastschrift geführt. Für die Umstellung bitte an den Vorstand wenden.');
   await bankSichern(tx, adrnr, { zahlungsart: 'L', zahlungsweise: leer(m.zahlungsweise), iban: b.iban, bic: b.bic, bank: b.bank, abwkontoinh: leer(m.abwkontoinh), adrnrkih: '' });
   await notizAnlegen(tx, adrnr, `Bankverbindung über „Meine Mitgliedschaft“ geändert (neue IBAN ${maskIban(b.iban.replace(/\s+/g, ''))}).`, 'Portal');
@@ -150,7 +150,7 @@ export async function kuendigen(tx: Db, benutzerId: string, k: Kuendigung, v: Ve
     text = `Mitgliedschaft gekündigt am ${dat(h)} zum ${dat(ende)}${teile.length ? ` (${teile.join(', ')})` : ''}.`;
   } else {
     const vt = d.vertraege.find((x) => x.vertragnr === leer(k.vertragnr) && x.adrnr === leer(k.adrnr ?? eigene));
-    if (!vt) throw new BusinessError('Der Vertrag gehört nicht zu Ihrer Mitgliedschaft.');
+    if (!vt) throw new BusinessError('Der Vertrag gehört nicht zu deiner Mitgliedschaft.');
     if (!vt.laeuft) throw new BusinessError('Der Vertrag ist bereits beendet.');
     ende = vertragsEnde(vt, h);
     if (vt.vertragende && vt.vertragende <= ende) throw new BusinessError(`Der Vertrag endet bereits am ${dat(vt.vertragende)}.`);
@@ -172,7 +172,7 @@ export async function kuendigenMehrere(tx: Db, benutzerId: string, liste: { adrn
   const d = await detailLesen(tx, eigene);
   const wahl = [...new Map(liste.map((x) => [`${leer(x.adrnr)}|${leer(x.vertragnr)}`, x])).values()].map((x) => {
     const vt = d.vertraege.find((y) => y.adrnr === leer(x.adrnr) && y.vertragnr === leer(x.vertragnr));
-    if (!vt) throw new BusinessError('Ein gewählter Vertrag gehört nicht zu Ihrer Mitgliedschaft.');
+    if (!vt) throw new BusinessError('Ein gewählter Vertrag gehört nicht zu deiner Mitgliedschaft.');
     if (!vt.laeuft || vt.vertragende) throw new BusinessError(`${vt.artname || 'Der Vertrag'} ist bereits beendet oder gekündigt.`);
     return vt;
   });

@@ -79,7 +79,7 @@ export async function bestellen(tx: Db, w: Bestellwunsch, k: Kaeufer, grenzen: {
   await tx`update tco.gs_gutscheine set rgnr_txt = ${rgnr} where id = ${id}`;
 
   return {
-    id, text: `${artText(w.art, wert)} ${nummer} bestellt – gültig wird er, sobald Ihre Überweisung eingegangen ist.`,
+    id, text: `${artText(w.art, wert)} ${nummer} bestellt – gültig wird er, sobald deine Überweisung eingegangen ist.`,
     ueberweisung: await ueberweisung(tx, { nummer, rgnr, betrag: preis }),
   };
 }

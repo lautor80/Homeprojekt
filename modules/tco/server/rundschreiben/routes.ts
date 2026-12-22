@@ -283,7 +283,7 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
   app.post('/rundschreiben/:id/test', pflegen, async (req) => {
     const { id } = pId.parse(req.params);
     const an = (req.user?.email ?? '').trim();
-    if (!an) throw new BusinessError('Für die Testmail fehlt Ihre E-Mail-Adresse (Benutzerverwaltung bzw. Benutzermenü → Mein Profil).');
+    if (!an) throw new BusinessError('Für die Testmail fehlt deine E-Mail-Adresse (Benutzerverwaltung bzw. Benutzermenü → Mein Profil).');
     const k = await kopfLesen(DB, id);
     if (!k.betreff.trim() || !(k.html || k.text.trim())) throw new BusinessError('Bitte zuerst Betreff und Text eingeben und sichern.');
     const v = await vereinLesen();

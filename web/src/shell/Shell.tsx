@@ -46,7 +46,7 @@ function initials(name: string) {
 }
 
 function NoAccess() {
-  return <IllustratedMessage name="UnableToLoad" titleText="Keine Berechtigung" subtitleText="Für diese Seite fehlt Ihnen die Berechtigung." />;
+  return <IllustratedMessage name="UnableToLoad" titleText="Keine Berechtigung" subtitleText="Für diese Seite fehlt dir die Berechtigung." />;
 }
 
 function NotFound() {
@@ -94,7 +94,7 @@ export function Shell() {
   useEffect(() => {
     if (!sessionStorage.getItem('portal:notfallcode-benutzt')) return;
     sessionStorage.removeItem('portal:notfallcode-benutzt');
-    toast('Sie haben sich mit einem Notfallcode angemeldet. Im Benutzermenü unter „Zwei-Faktor-Anmeldung“ sehen Sie, wie viele noch übrig sind.', 10000);
+    toast('Du hast dich mit einem Notfallcode angemeldet. Im Benutzermenü unter „Zwei-Faktor-Anmeldung“ siehst du, wie viele noch übrig sind.', 10000);
   }, []);
   const [versionenOpen, setVersionenOpen] = useState(false);
   // „Was ist neu“ (Glocke in der Kopfzeile): Zahl der ungelesenen Neuigkeiten (hilfeKontext.tsx)

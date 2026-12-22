@@ -239,7 +239,7 @@ export function BeschlussScan() {
           </div>
           {d.status === 'GESCHLOSSEN' ? (
             <MessageStrip design="Information" hideCloseButton>
-              Die Abstimmung ist beendet{d.beschluss_nr ? ` – gesichert als Beschluss ${d.beschluss_nr}` : ''}.{d.meine ? ` Ihre Stimme: ${STIMME_TEXT[d.meine.stimme]}.` : ''}
+              Die Abstimmung ist beendet{d.beschluss_nr ? ` – gesichert als Beschluss ${d.beschluss_nr}` : ''}.{d.meine ? ` Deine Stimme: ${STIMME_TEXT[d.meine.stimme]}.` : ''}
             </MessageStrip>
           ) : !d.moeglich ? (
             <MessageStrip design="Information" hideCloseButton>Abgestimmt wird, während die Sitzung läuft.</MessageStrip>
@@ -250,7 +250,7 @@ export function BeschlussScan() {
           ) : (
             <>
               <Text>Angemeldet als <strong>{d.mitglied}</strong></Text>
-              <div className="portal-bqr__wahl" role="radiogroup" aria-label="Ihre Stimme">
+              <div className="portal-bqr__wahl" role="radiogroup" aria-label="Deine Stimme">
                 {(['JA', 'NEIN', 'ENTHALTUNG'] as const).map((s) => (
                   <Button key={s} role="radio" aria-checked={wahl === s} icon={s === 'JA' ? 'accept' : s === 'NEIN' ? 'decline' : 'less'}
                           design={wahl === s ? (s === 'JA' ? 'Positive' : s === 'NEIN' ? 'Negative' : 'Emphasized') : 'Default'}

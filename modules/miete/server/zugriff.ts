@@ -53,7 +53,7 @@ export async function wohnungen(req: FastifyRequest, o: number): Promise<Set<num
 /** Zähler sichtbar: ganzes Haus, Zähler einer erlaubten Wohnung oder Zähler des Hauses ohne Wohnung */
 export const zaehlerSichtbar = (w: Set<number> | null, einheitId: number | null) => !w || einheitId == null || w.has(einheitId);
 
-export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig – Sie sind auf Ihre Wohnung beschränkt.';
+export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig – du bist auf deine Wohnung beschränkt.';
 
 /**
  * Routen, die auch mit Zugriff auf einzelne Wohnungen gehen („METHODE /pfad“ ohne Präfix /api/m/miete). Listen filtern die

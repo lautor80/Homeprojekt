@@ -264,7 +264,7 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
             </MessageStrip>
           )}
           {einst?.eingerichtet && !einst.postfach && (
-            <MessageStrip design="Critical" hideCloseButton>Für Ihren Benutzer ist kein Postfach hinterlegt – Entwürfe und Senden schlagen fehl.</MessageStrip>
+            <MessageStrip design="Critical" hideCloseButton>Für deinen Benutzer ist kein Postfach hinterlegt – Entwürfe und Senden schlagen fehl.</MessageStrip>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Title level="H6">Vorschau: {mails.length} {mails.length === 1 ? 'E-Mail' : 'E-Mails'}</Title>

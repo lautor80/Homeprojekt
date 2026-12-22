@@ -195,7 +195,7 @@ export async function gesuchAnlegen(tx: Db, wer: Wer, e: GesuchEingabe, s: Schal
 export async function gesuchAendern(tx: Db, wer: Wer, id: number, e: GesuchEingabe, s: Schalter): Promise<{ text: string; nachrichten: Nachricht[] }> {
   const g = await gesuchSperren(tx, id);
   const j = jetzt();
-  if (g.benutzer_id !== wer.benutzerId) throw new BusinessError('Das ist nicht Ihr Gesuch.', 403);
+  if (g.benutzer_id !== wer.benutzerId) throw new BusinessError('Das ist nicht dein Gesuch.', 403);
   if (g.status === 'ZURUECK' || abgelaufen(g, j.datum, j.min)) throw new BusinessError('Das Gesuch ist zurückgezogen oder abgelaufen – bitte ein neues aufgeben.');
   const gesucht = gesuchtBegrenzen(e.spielform, e.gesucht);
   const zeitText = e.datum ? '' : e.zeit_text.trim();
@@ -236,7 +236,7 @@ async function gesuchSperren(tx: Db, id: number): Promise<GesuchZeile> {
 export async function gesuchZurueck(tx: Db, wer: Wer | null, id: number, verwaltung: boolean): Promise<{ text: string; nachrichten: Nachricht[] }> {
   const g = await gesuchSperren(tx, id);
   const eigen = !!wer && g.benutzer_id === wer.benutzerId;
-  if (!eigen && !verwaltung) throw new BusinessError('Das ist nicht Ihr Gesuch.', 403);
+  if (!eigen && !verwaltung) throw new BusinessError('Das ist nicht dein Gesuch.', 403);
   if (g.status === 'ZURUECK') return { text: 'Das Gesuch war bereits zurückgezogen.', nachrichten: [] };
   await tx`update tco.sp_gesuche set status = 'ZURUECK' where id = ${id}`;
   const betroffen = await zusagenLesen(tx, tx`z.gesuch_id = ${id} and z.status in ('OFFEN', 'ANGENOMMEN')`);
@@ -284,7 +284,7 @@ async function zusageSperren(tx: Db, id: number): Promise<{ z: ZusageZeile; g: G
 /** der Inserent nimmt eine Zusage an oder lehnt sie ab; sind alle gesuchten Mitspieler gefunden, ist das Gesuch vergeben */
 export async function zusageBeantworten(tx: Db, wer: Wer, id: number, annehmen: boolean): Promise<{ text: string; nachrichten: Nachricht[] }> {
   const { z, g } = await zusageSperren(tx, id);
-  if (g.benutzer_id !== wer.benutzerId) throw new BusinessError('Das ist nicht Ihr Gesuch.', 403);
+  if (g.benutzer_id !== wer.benutzerId) throw new BusinessError('Das ist nicht dein Gesuch.', 403);
   if (z.status !== 'OFFEN') throw new BusinessError('Diese Zusage ist bereits beantwortet oder zurückgezogen.');
   const an = (zz: ZusageZeile, betreff: string, text: string): Nachricht => ({ benutzerId: zz.benutzer_id, adrnr: zz.adrnr, betreff, text });
   if (!annehmen) {
@@ -309,7 +309,7 @@ export async function zusageBeantworten(tx: Db, wer: Wer, id: number, annehmen: 
 /** eigene Zusage zurückziehen; war sie angenommen, ist das Gesuch wieder offen */
 export async function zusageZurueck(tx: Db, wer: Wer, id: number): Promise<{ text: string; nachrichten: Nachricht[] }> {
   const { z, g } = await zusageSperren(tx, id);
-  if (z.benutzer_id !== wer.benutzerId) throw new BusinessError('Das ist nicht Ihre Zusage.', 403);
+  if (z.benutzer_id !== wer.benutzerId) throw new BusinessError('Das ist nicht deine Zusage.', 403);
   if (z.status === 'ZURUECK' || z.status === 'ABGELEHNT') return { text: 'Die Zusage war bereits erledigt.', nachrichten: [] };
   await tx`update tco.sp_zusagen set status = 'ZURUECK' where id = ${id}`;
   const j = jetzt();

@@ -97,7 +97,7 @@ export async function antragRoutes(app: FastifyInstance) {
   app.post('/antrag', async (req) => {
     bremse.pruefen(req, 20, 'antrag');
     const b = antragSchema.parse(req.body);
-    if (b.website) return { nummer: 'MA', text: 'Vielen Dank für Ihren Antrag.' };   // Bot: still verwerfen
+    if (b.website) return { nummer: 'MA', text: 'Vielen Dank für deinen Antrag.' };   // Bot: still verwerfen
     const { bank, website: _w, ...d } = b;
     const r = await withChange({ userId: null, username: 'Online-Antrag', action: 'MITGLIEDSANTRAG' },
       (tx) => antragAnlegen(tx, { ...d, bildrechte: d.bildrechte ?? false }, { ...bank, bic: bank.bic ?? null, bank: bank.bank ?? null }, req.ip));
@@ -116,7 +116,7 @@ export async function antragRoutes(app: FastifyInstance) {
         await mailSenden(v, { modus: 'senden', anwendung: 'Mitgliedsantrag', objekt: r.nummer, an: d.email, benutzer: 'Online-Antrag', anhaenge: [], betreff: m.betreff, text: m.text });
       }
     } catch (e) { req.log.warn({ antrag: r.nummer, err: (e as Error).message }, 'Mitgliedsantrag: Eingangsbestätigung nicht gesendet'); }
-    return { nummer: r.nummer, text: `Vielen Dank! Ihr Antrag ${r.nummer} ist eingegangen. Sie erhalten eine Bestätigung per E-Mail; nach der Prüfung durch den Vorstand folgen Aufnahme und Zugangsdaten.` };
+    return { nummer: r.nummer, text: `Vielen Dank! Dein Antrag ${r.nummer} ist eingegangen. Du erhältst eine Bestätigung per E-Mail; nach der Prüfung durch den Vorstand folgen Aufnahme und Zugangsdaten.` };
   });
 
   /** Vertragsangebot öffnen (öffentlich): Link-Schlüssel + Geburtsdatum → vorbelegte Angaben */

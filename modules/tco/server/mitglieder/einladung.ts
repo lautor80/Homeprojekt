@@ -72,11 +72,11 @@ async function eigeneEinladung(db: Db): Promise<MailVorlage | null> {
 function mailText(v: Verein, m: Record<string, any>, link: string, bis: string, vorlage?: MailVorlage | null) {
   if (vorlage) return { betreff: fuellen(vorlage.betreff, m, link, bis), text: fuellen(vorlage.text, m, link, bis) };
   return {
-    betreff: `${v.name}: Ihr Zugang zum Vereinsportal`,
-    text: `Hallo ${t(m.vorname)},\n\nim Vereinsportal des ${v.name} sehen und pflegen Sie Ihre Mitgliedsdaten, buchen Hallen- und Freiplätze, `
-      + 'melden sich zu Veranstaltungen an und erfassen Ihren Clubhaus-Verzehr.\n\n'
-      + `Ihr persönlicher Zugang ist vorbereitet. Über diesen Link (oder den QR-Code im Anhang) wählen Sie Benutzername und Kennwort – fertig:\n\n${link}\n\n`
-      + `Der Link gilt bis ${bis} und nur für Sie. Bitte nicht weitergeben.\n\nViele Grüße\n${v.ansprechpartner || v.name}`,
+    betreff: `${v.name}: Dein Zugang zum Vereinsportal`,
+    text: `Hallo ${t(m.vorname)},\n\nim Vereinsportal des ${v.name} siehst und pflegst du deine Mitgliedsdaten, buchst Hallen- und Freiplätze, `
+      + 'meldest dich zu Veranstaltungen an und erfasst deinen Clubhaus-Verzehr.\n\n'
+      + `Dein persönlicher Zugang ist vorbereitet. Über diesen Link (oder den QR-Code im Anhang) wählst du Benutzername und Kennwort – fertig:\n\n${link}\n\n`
+      + `Der Link gilt bis ${bis} und nur für dich. Bitte nicht weitergeben.\n\nViele Grüße\n${v.ansprechpartner || v.name}`,
   };
 }
 

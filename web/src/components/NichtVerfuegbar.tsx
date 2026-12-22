@@ -13,7 +13,7 @@ export function NichtVerfuegbar({ orgName, logo, titel, onFertig }: { orgName: s
   return (
     <CenterCard title={orgName} subtitle={titel} logo={logo}>
       <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '1rem' }}>
-        Dieses Angebot steht zurzeit nicht zur Verfügung. Bitte wenden Sie sich direkt an {orgName}.
+        Dieses Angebot steht zurzeit nicht zur Verfügung. Bitte wende dich direkt an {orgName}.
       </MessageStrip>
       <Button design="Emphasized" style={{ width: '100%' }} onClick={onFertig}>Zum Portal</Button>
     </CenterCard>

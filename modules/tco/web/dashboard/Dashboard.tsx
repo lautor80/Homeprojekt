@@ -283,7 +283,7 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
 
       {!d && laedt && <BusyIndicator active style={{ display: 'block', width: '100%', marginTop: '2rem' }} />}
       {d && !d.bereiche.length && (
-        <MessageStrip design="Information" hideCloseButton>Ihnen ist noch kein Bereich der Vereinsübersicht freigegeben. Bitte wenden Sie sich an die Administration.</MessageStrip>
+        <MessageStrip design="Information" hideCloseButton>Dir ist noch kein Bereich der Vereinsübersicht freigegeben. Bitte wende dich an die Administration.</MessageStrip>
       )}
       {d && d.bereiche.map((b) => {
         const offen = !zu.has(b.key);

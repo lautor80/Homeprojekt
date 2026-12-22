@@ -281,7 +281,7 @@ function Plaetze({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
                              </>} />}>
           {massenSperre.fehler.map((f) => <MessageStrip key={f} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{f}</MessageStrip>)}
           <MessageStrip hideCloseButton style={{ marginBottom: '0.75rem' }}>
-            Vorbelegt mit den Werten von „{plaetze?.find((p) => auswahl.includes(p.id))?.name}“. Nur die Felder, die Sie hier ändern, werden für
+            Vorbelegt mit den Werten von „{plaetze?.find((p) => auswahl.includes(p.id))?.name}“. Nur die Felder, die du hier änderst, werden für
             {' '}{plaetze?.filter((p) => auswahl.includes(p.id)).map((p) => p.name).join(', ')} übernommen. Bezeichnung, weitere Bezeichnungen und Reihenfolge bleiben je Platz erhalten.
           </MessageStrip>
           <PlatzFormular massen f={massen.werte} setF={(x) => {
@@ -1014,7 +1014,7 @@ function Abos({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; n
         Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage. Neue Abos entstehen über „Serie buchen“ bzw. „Abo anlegen“
         (auch mehrere Plätze, zweiwöchentlich oder monatlich); „Verlängern“ setzt eine Serie mit gleichem Platz, gleicher Uhrzeit und gleichem Buchenden fort. Mitglieder sehen ihre Abos mit Preis in „Platz buchen“, können sie aber nicht ändern;
         für andere erscheinen die Termine als „belegt“. Abgerechnet wird wie bei EP3-Abos einmal je Serie über die Hallenabrechnung.
-        {darfTermine && ' Einen einzelnen Termin stornieren Sie über „Termine“ – das Abo läuft weiter; „Beenden“ storniert alle Termine ab einem Datum.'}
+        {darfTermine && ' Einen einzelnen Termin stornierst du über „Termine“ – das Abo läuft weiter; „Beenden“ storniert alle Termine ab einem Datum.'}
       </MessageStrip>
 
       {termineVon && <AboTermineDialog bid={termineVon} onClose={() => setTermineVon(null)} onGeaendert={() => laden()} />}

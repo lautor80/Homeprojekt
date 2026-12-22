@@ -193,8 +193,8 @@ export async function einloesen(tx: Db, code: string, adrnr: string, wer: string
   const c = codeNormal(code);
   const g = c.length === 14 ? await sperren(tx, { code: c }) : null;
   if (!g) throw new BusinessError('Diesen Code gibt es nicht. Bitte die Eingabe prüfen – der Code hat drei Gruppen mit je vier Zeichen.', 404);
-  if (g.status === 'EINGELOEST') throw new BusinessError(g.adrnr === adrnr ? 'Diesen Gutschein haben Sie schon eingelöst – das Guthaben steht unten.' : 'Dieser Gutschein ist bereits eingelöst.');
-  return `${g.nummer} eingelöst – das Guthaben wird mit Ihren nächsten Hallenbuchungen verrechnet.${await anPerson(tx, g, adrnr, wer)}`;
+  if (g.status === 'EINGELOEST') throw new BusinessError(g.adrnr === adrnr ? 'Diesen Gutschein hast du schon eingelöst – das Guthaben steht unten.' : 'Dieser Gutschein ist bereits eingelöst.');
+  return `${g.nummer} eingelöst – das Guthaben wird mit deinen nächsten Hallenbuchungen verrechnet.${await anPerson(tx, g, adrnr, wer)}`;
 }
 
 /** Gutschein stornieren: gilt nicht mehr; auf Rechnungen „in Bearbeitung“ verschwindet die Einlösung, auf festen bleibt sie */

@@ -41,12 +41,12 @@ export function AblageOrdnerEinstellung() {
           <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
             Ausdrucke (Transportauftrag, Lieferschein, Rechnung) und in einen Auftrag gezogene Dateien werden zusätzlich in
             <b> Ordner\Jahr\Auftragsnummer</b> gespeichert und von dort geöffnet; der Auftragsordner entsteht bei der Anlage.
-            Die Einstellung gilt für Sie als angemeldeten Benutzer auf diesem PC und Browser – jeder Benutzer legt seinen eigenen Ordner fest. Nach einem Neustart des Browsers fragt er beim ersten Druck einmal nach dem Zugriff.
+            Die Einstellung gilt für dich als angemeldeten Benutzer auf diesem PC und Browser – jeder Benutzer legt seinen eigenen Ordner fest. Nach einem Neustart des Browsers fragt er beim ersten Druck einmal nach dem Zugriff.
           </Text>
           <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.75rem' }}>
             <Icon name="folder" />
             <Text><b>{st ? st.name : 'Kein Ordner gewählt'}</b></Text>
-            {st?.gemeinsam && <Text className="portal-muted">· bisher gemeinsamer Ordner dieses PCs – „Anderen Ordner wählen“ legt Ihren eigenen fest</Text>}
+            {st?.gemeinsam && <Text className="portal-muted">· bisher gemeinsamer Ordner dieses PCs – „Anderen Ordner wählen“ legt deinen eigenen fest</Text>}
             {st && <Text className={st.zugriff ? '' : 'portal-muted'}>{st.zugriff ? '· Zugriff erteilt' : '· Zugriff wird beim nächsten Druck erfragt'}</Text>}
             <Button icon="open-folder" onClick={waehlen}>{st ? 'Anderen Ordner wählen' : 'Ordner wählen'}</Button>
             {st && !st.zugriff && <Button design="Transparent" icon="unlocked" onClick={async () => { await ordnerBereit(true); lade(); }}>Zugriff erlauben</Button>}
@@ -118,7 +118,7 @@ export function OrdnerDialog({ nr, unterordner, onClose }: { nr: string; /** nur
         </div>
       ))}
       <Text className="portal-muted portal-small">
-        Der Browser kann den Windows-Explorer nicht selbst öffnen – die Dateien öffnen sich hier per Klick. Für den Explorer: „Pfad kopieren“ (Pfad ab Ihrem Ablageordner).
+        Der Browser kann den Windows-Explorer nicht selbst öffnen – die Dateien öffnen sich hier per Klick. Für den Explorer: „Pfad kopieren“ (Pfad ab deinem Ablageordner).
       </Text>
       <DocsDialog docs={docs} onClose={() => { docs?.forEach((d) => URL.revokeObjectURL(d.url)); setDocs(null); }} />
     </Dialog>,

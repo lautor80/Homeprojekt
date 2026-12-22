@@ -92,7 +92,7 @@ export function LoginPage({ orgName, logo, onDone, registrierung, hinweis, onReg
         <form onSubmit={codeSenden}>
           {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.75rem' }}>
-            Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein. Ohne Handy geht auch einer Ihrer Notfallcodes.
+            Gib den 6-stelligen Code aus deiner Authenticator-App ein. Ohne Handy geht auch einer deiner Notfallcodes.
           </Text>
           <Field label="Code">
             <Input style={full} value={code} onInput={(e) => setCode(e.target.value)} name="code"
@@ -166,7 +166,7 @@ export function PasswortVergessenPage({ orgName, logo, vorbelegt, onBack }: { or
       ) : (
         <form onSubmit={submit}>
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.75rem' }}>
-            Geben Sie Ihren Benutzernamen oder Ihre E-Mail-Adresse ein. Sie erhalten einen Link, über den Sie ein neues Kennwort vergeben.
+            Gib deinen Benutzernamen oder deine E-Mail-Adresse ein. Du erhältst einen Link, über den du ein neues Kennwort vergibst.
           </Text>
           {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
           <Field label="Benutzer oder E-Mail" required>
@@ -206,7 +206,7 @@ export function KennwortSetzenPage({ orgName, logo, token, onDone }: { orgName: 
       ) : !info ? null : !info.gueltig ? (
         <>
           <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '1rem' }}>
-            Der Link ist ungültig, abgelaufen oder wurde bereits verwendet. Fordern Sie auf der Anmeldeseite über „Passwort vergessen?“ einen neuen an.
+            Der Link ist ungültig, abgelaufen oder wurde bereits verwendet. Fordere auf der Anmeldeseite über „Passwort vergessen?“ einen neuen an.
           </MessageStrip>
           <Button design="Emphasized" style={full} onClick={onDone}>Zur Anmeldung</Button>
         </>
@@ -312,7 +312,7 @@ export function RegistrierungPage({ orgName, logo, info, onBack }: { orgName: st
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (kennungOk && !busy) pruefen(); }}>
           <Title level="H5" style={{ marginBottom: '0.25rem' }}>{mitglied ? 'Mitglied' : 'Externer Hallennutzer'}</Title>
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.75rem' }}>
-            {mitglied ? 'Mit E-Mail-Adresse und Geburtsdatum suchen wir Sie im Mitgliederverzeichnis.' : 'Mit der E-Mail-Adresse prüfen wir, ob wir Sie schon als Hallenkunden kennen.'}
+            {mitglied ? 'Mit E-Mail-Adresse und Geburtsdatum suchen wir dich im Mitgliederverzeichnis.' : 'Mit der E-Mail-Adresse prüfen wir, ob wir dich schon als Hallenkunden kennen.'}
           </Text>
           <Field label="E-Mail" required><Input style={full} type="Email" value={f.email} onInput={set('email')} /></Field>
           {mitglied && <Field label="Geburtsdatum" required><DatePicker style={full} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={geburtsdatum} onChange={(e) => setGeburtsdatum(e.detail.value)} /></Field>}
@@ -322,10 +322,10 @@ export function RegistrierungPage({ orgName, logo, info, onBack }: { orgName: st
 
       {schritt === 'DATEN' && (
         <>
-          <Title level="H5" style={{ marginBottom: '0.25rem' }}>Ihre Angaben</Title>
+          <Title level="H5" style={{ marginBottom: '0.25rem' }}>Deine Angaben</Title>
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.75rem' }}>
-            {mitglied ? 'Mit diesen Angaben haben wir kein Mitglied ohne Zugang gefunden. Bitte ergänzen Sie Name und Anschrift – der Vorstand gleicht sie ab.'
-              : 'Bitte ergänzen Sie Name und Anschrift für die Abrechnung der Buchungen.'}
+            {mitglied ? 'Mit diesen Angaben haben wir kein Mitglied ohne Zugang gefunden. Bitte ergänze Name und Anschrift – der Vorstand gleicht sie ab.'
+              : 'Bitte ergänze Name und Anschrift für die Abrechnung der Buchungen.'}
           </Text>
           <Field label="Anrede" required>
             <Select style={full} onChange={(e) => setF((x) => ({ ...x, anrede: (e.detail.selectedOption as HTMLElement).dataset.a ?? '' }))}>
@@ -357,7 +357,7 @@ export function RegistrierungPage({ orgName, logo, info, onBack }: { orgName: st
           <Title level="H5" style={{ marginBottom: '0.25rem' }}>Kennwort wählen</Title>
           {treffer && (
             <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-              Wir haben Sie gefunden{treffer.name ? `: ${treffer.name}` : ''}. Name und Anschrift übernehmen wir aus {mitglied ? 'dem Mitgliederverzeichnis' : 'Ihrem bisherigen Kundenkonto'}.
+              Wir haben dich gefunden{treffer.name ? `: ${treffer.name}` : ''}. Name und Anschrift übernehmen wir aus {mitglied ? 'dem Mitgliederverzeichnis' : 'deinem bisherigen Kundenkonto'}.
             </MessageStrip>
           )}
           <Field label="Benutzername (für die Anmeldung)" required>
@@ -381,8 +381,8 @@ export function RegistrierungPage({ orgName, logo, info, onBack }: { orgName: st
           <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fertig}</MessageStrip>
           <Text style={{ display: 'block', marginBottom: '1rem' }}>
             {mitglied
-              ? 'Der Vorstand gleicht Ihre Angaben mit dem Mitgliederverzeichnis ab und gibt den Zugang frei. Bis dahin ist keine Anmeldung möglich.'
-              : 'Bei externen Hallennutzern ist die Registrierung mit dem Link aus der Bestätigungsmail abgeschlossen – danach können Sie sofort Plätze buchen.'}
+              ? 'Der Vorstand gleicht deine Angaben mit dem Mitgliederverzeichnis ab und gibt den Zugang frei. Bis dahin ist keine Anmeldung möglich.'
+              : 'Bei externen Hallennutzern ist die Registrierung mit dem Link aus der Bestätigungsmail abgeschlossen – danach kannst du sofort Plätze buchen.'}
           </Text>
           <Button design="Emphasized" style={full} onClick={onBack}>Zur Anmeldung</Button>
         </>
@@ -473,7 +473,7 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
 
 export function ForcedPasswordPage({ onDone, onLogout }: { onDone: () => void; onLogout: () => void }) {
   return (
-    <CenterCard title="Neues Passwort" subtitle="Bitte vergeben Sie vor der ersten Nutzung ein eigenes Passwort.">
+    <CenterCard title="Neues Passwort" subtitle="Bitte vergib vor der ersten Nutzung ein eigenes Passwort.">
       <ChangePasswordForm onDone={onDone} />
       <Button design="Transparent" style={{ ...full, marginTop: '0.5rem' }} onClick={onLogout}>Abmelden</Button>
     </CenterCard>

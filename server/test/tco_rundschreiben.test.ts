@@ -375,7 +375,7 @@ test('Testmail an mich selbst: eigene Adresse, echte Platzhalterwerte, Anhänge 
   await sql`update core.users set email = null where username = 'rsautor'`;
   const ohne = await autor('POST', `${R}/${vorlage}/test`);
   assert.equal(ohne.status, 400);
-  assert.match(ohne.body.message, /fehlt Ihre E-Mail-Adresse/);
+  assert.match(ohne.body.message, /fehlt deine E-Mail-Adresse/);
   assert.equal(mails.length, 1);
   mails.length = 0;
 });

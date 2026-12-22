@@ -229,7 +229,7 @@ export function UmlaufAnsicht({ id, handy, onGeaendert, onThema }: { id: number;
 
       {u.darf_abstimmen && (
         <section className="portal-sig__block">
-          <Title level="H4">Ihre Stimme{d.ich ? ` (${d.ich.name})` : ''}</Title>
+          <Title level="H4">Deine Stimme{d.ich ? ` (${d.ich.name})` : ''}</Title>
           {u.meine && <Text>Bisher: <strong>{STIMMEN.find((x) => x.s === u.meine)?.text}</strong> – bis zum Abschluss änderbar, es gilt die letzte Stimme.</Text>}
           <TextArea rows={2} growing value={k} maxlength={2000} placeholder="Kommentar (optional, bei „In Sitzung besprechen“ Pflicht) – erscheint auch beim Thema" onInput={(e) => setK(e.target.value)} />
           <div className="portal-sig__gross portal-vs__umlauf-wahl">
@@ -356,7 +356,7 @@ export function UmlaufReiter({ onFehler, onThema, onGeaendert }: { onFehler: (t:
         <span style={{ flex: 1 }} />
         <Button design="Emphasized" icon="paper-plane" onClick={() => setNeu(true)}>Umlaufbeschluss starten</Button>
       </div>
-      {d && d.zaehler.meine > 0 && <MessageStrip design="Critical" hideCloseButton style={{ margin: '0.5rem 0' }}>Bei {d.zaehler.meine} laufenden Umläufen fehlt Ihre Stimme.</MessageStrip>}
+      {d && d.zaehler.meine > 0 && <MessageStrip design="Critical" hideCloseButton style={{ margin: '0.5rem 0' }}>Bei {d.zaehler.meine} laufenden Umläufen fehlt deine Stimme.</MessageStrip>}
       {d && d.zaehler.uebertrag > 0 && <MessageStrip design="Information" hideCloseButton style={{ margin: '0.5rem 0' }}>
         {d.zaehler.uebertrag} abgeschlossene{d.zaehler.uebertrag === 1 ? 'r Umlauf ist' : ' Umläufe sind'} noch in keinem Protokoll – sie kommen mit der nächsten Vorstandssitzung automatisch in die Tagesordnung.
       </MessageStrip>}

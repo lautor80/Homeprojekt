@@ -88,7 +88,7 @@ function SignierenDialog({ votum, onClose, senden }: { votum: Votum; onClose: ()
         </div>
         <Label for="sig-kommentar">Kommentar (freiwillig, steht im Protokoll)</Label>
         <TextArea id="sig-kommentar" rows={3} growing growingMaxRows={8} maxlength={2000} value={k} onInput={(e) => setK(e.target.value)} />
-        <Text className="portal-muted portal-small">Signiert wird mit Ihrer Anmeldung. Die Signatur ist danach unveränderlich; eine neue Meinung ergänzt sie, die letzte gilt.</Text>
+        <Text className="portal-muted portal-small">Signiert wird mit deiner Anmeldung. Die Signatur ist danach unveränderlich; eine neue Meinung ergänzt sie, die letzte gilt.</Text>
       </div>
     </Dialog>
   );
@@ -126,7 +126,7 @@ export function SignaturAbschnitt({ s, sig, onGeaendert }: { s: SitzungDetail; s
       {!d.pruefung.ok && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>Die Hash-Kette der Signaturen passt nicht – eine Signatur wurde an der Anwendung vorbei geändert.</MessageStrip>}
       {s.status === 'LAEUFT' && <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>Signiert wird das fertige Protokoll – ab „Sitzung beenden“ (Protokoll im Entwurf).</Text>}
       {d.ich && d.offen && eigene && !eigene.aktuell && (
-        <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>Das Protokoll wurde nach Ihrer Signatur geändert – bitte prüfen und neu signieren.</MessageStrip>
+        <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>Das Protokoll wurde nach deiner Signatur geändert – bitte prüfen und neu signieren.</MessageStrip>
       )}
       {d.mitglieder.length === 0 ? <Empty>Keine Vorstandsmitglieder in der Teilnehmerliste.</Empty> : (
         <div className="portal-sig__liste">
@@ -308,11 +308,11 @@ export function ProtokollSignieren() {
 
           {d.vorstand && d.signaturen && (
             <section className="portal-sig__block">
-              <Title level="H4">Ihre Signatur zum Protokoll</Title>
+              <Title level="H4">Deine Signatur zum Protokoll</Title>
               <Text className="portal-muted">{d.signaturen.stand_text}</Text>
               {eigene && (
                 <MessageStrip design={eigene.aktuell ? 'Positive' : 'Critical'} hideCloseButton>
-                  Ihre Signatur: {votumVon(eigene.votum).text} am {zeit(eigene.erstellt_am)}{eigene.kommentar ? ` – „${eigene.kommentar}“` : ''}
+                  Deine Signatur: {votumVon(eigene.votum).text} am {zeit(eigene.erstellt_am)}{eigene.kommentar ? ` – „${eigene.kommentar}“` : ''}
                   {eigene.aktuell ? '' : ' (das Protokoll wurde danach geändert – bitte neu signieren)'}
                 </MessageStrip>
               )}

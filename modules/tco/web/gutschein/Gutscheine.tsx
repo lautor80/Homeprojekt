@@ -119,7 +119,7 @@ export function Gutscheine() {
           {neu.art === 'STUNDEN' && (
             <MessageStrip design={d.einstellung.zehnerkarte.konto && d.einstellung.zehnerkarte.preis != null ? 'Information' : 'Critical'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
               {d.einstellung.zehnerkarte.prod_key
-                ? <>10 Stunden zu {d.einstellung.zehnerkarte.preis != null ? eur(d.einstellung.zehnerkarte.preis) : '– (kein gültiger Preis)'} auf Erlöskonto {d.einstellung.zehnerkarte.konto ?? '– (nicht festgelegt)'} – aus dem Produkt {d.einstellung.zehnerkarte.prod_key} „{d.einstellung.zehnerkarte.text}“. Preis und Konto ändern Sie unter Produkte und Preise; verschenkt kostet die Karte nichts.</>
+                ? <>10 Stunden zu {d.einstellung.zehnerkarte.preis != null ? eur(d.einstellung.zehnerkarte.preis) : '– (kein gültiger Preis)'} auf Erlöskonto {d.einstellung.zehnerkarte.konto ?? '– (nicht festgelegt)'} – aus dem Produkt {d.einstellung.zehnerkarte.prod_key} „{d.einstellung.zehnerkarte.text}“. Preis und Konto änderst du unter Produkte und Preise; verschenkt kostet die Karte nichts.</>
                 : 'Das Produkt „Zehnerkarte“ fehlt – bitte unter Produkte und Preise prüfen.'}
             </MessageStrip>
           )}
