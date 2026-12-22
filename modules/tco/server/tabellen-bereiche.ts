@@ -43,6 +43,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Finanzen', app: 'Sollstellungen', tabellen: ['soll_*'] },
   { bereich: 'Finanzen', app: 'Sponsoren', tabellen: ['spo_*'] },
   { bereich: 'Finanzen', app: 'Zuwendungsbestätigungen', tabellen: ['zuw_*'] },
+  { bereich: 'Finanzen', app: 'Übungsleiter- und Ehrenamtspauschale', tabellen: ['pauschale_*'] },
   // Tennishalle
   { bereich: 'Tennishalle', app: 'Hallenabrechnung', tabellen: ['kunden', 'rgkopf', 'rgpos', 'rgtz', 'halle_*'] },
   { bereich: 'Tennishalle', app: 'Hallen-Lastschrift', tabellen: ['halle_ls_cfg', 'halle_zahlart'] },
