@@ -619,7 +619,8 @@ test('Aushang mit Anmeldeliste: Inhalt im Vereinslayout, je Veranstaltung mit An
   a = await aushangPdf(DB, id, { html: async (h) => { gedruckt = h; return leer(); } });
   assert.match(gedruckt, /<p>Liebe Mitglieder, Prost /);
   assert.ok(gedruckt.includes('https://bild.example/feuerwerk.png'), 'Bilder aus dem Internet bleiben');
-  assert.ok(gedruckt.includes('Saisonfest'), 'Veranstaltungen als Block');
+  assert.ok(!gedruckt.includes('Saisonfest'), 'nur das HTML – Termine stehen auf der Anmeldeliste');
+  assert.match(gedruckt, /document.body.style.zoom/, 'breite Mails werden eingepasst');
   // Gotenberg nicht erreichbar: eigener Druck
   a = await aushangPdf(DB, id, { html: async () => { throw new Error('weg'); } });
   assert.equal(a.gestaltet, false);

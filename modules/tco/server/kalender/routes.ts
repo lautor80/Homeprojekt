@@ -22,6 +22,9 @@ import { nuligaVereine } from './nuliga-spielplan.js';
 import { abweichungBestaetigen, geokodieren, offeneLesen, spielortLoeschen, spielorteLesen, spielortSpeichern, textZuordnen } from './spielorte-db.js';
 import { berichtLesen } from '../sport/spielbericht.js';
 import { meldelistenPdf, meldelistenTitel } from '../sport/meldelisten-pdf.js';
+import { listenDrucken, listenLesen } from '../rundschreiben/aushang.js';
+import { kartenLesen } from '../rundschreiben/veranstaltungen.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
 import { eventRegelnAnwenden, eventRegelnLesen, eventRegelnSpeichern, eventsMasseAendern, gruppeNachRegeln, REGEL_FELDER, type RegelFeld } from './zuordnung.js';
 
 /**
@@ -365,6 +368,52 @@ export async function kalenderRoutes(app: FastifyInstance) {
       { action: 'KAL_RUECKMELDUNG', reason: 'Pflege' });
     nachgeruecktMelden(e, rein);
     return { text: rein.length ? `Rückmeldung gespeichert – ${rein.length} Person${rein.length === 1 ? ' ist' : 'en sind'} von der Warteliste nachgerückt.` : 'Rückmeldung gespeichert.' };
+  });
+
+  /**
+   * Papierliste übertragen: Wer sich auf der ausgehängten Anmeldeliste eingetragen hat, auf einmal als Zusage
+   * eintragen (Personen = 1 + Begleitung). Alles oder nichts: Passt eine Zeile nicht, nennt der Fehler sie.
+   */
+  app.post('/kalender/:id/teilnehmer/liste', pflege, async (req) => {
+    const { id: eid } = id.parse(req.params);
+    const b = z.object({
+      eintraege: z.array(z.object({
+        adrnr: z.string().min(1), personen: z.coerce.number().int().min(1).max(21).default(1), kommentar: z.string().max(300).nullish(),
+      })).min(1, 'Keine Einträge.').max(150),
+    }).parse(req.body);
+    if (new Set(b.eintraege.map((x) => x.adrnr)).size !== b.eintraege.length) throw new BusinessError('Ein Mitglied steht mehrfach in der Liste.');
+    const e = await eventLesen(DB, eid);
+    if (e.abgesagt) throw new BusinessError('Die Veranstaltung ist abgesagt.');
+    const namen = new Map((await DB`select adrnr, trim(concat_ws(' ', vorname, nachname)) as name from tco.mitglieder where adrnr = any(${b.eintraege.map((x) => x.adrnr)})`)
+      .map((r) => [r.adrnr as string, r.name as string]));
+    const ergebnis = await change(req, async (tx) => {
+      let warteliste = 0;
+      const rein: string[] = [];
+      for (const [i, x] of b.eintraege.entries()) {
+        try {
+          const r = await rueckmelden(tx, e, x.adrnr, { status: 'ZUSAGE', begleitung: x.personen - 1, kommentar: x.kommentar?.trim() || null }, wer(req), true);
+          if (r.status === 'WARTELISTE') warteliste++;
+          rein.push(...r.nachgerueckt);
+        } catch (f) {
+          throw new BusinessError(`Zeile ${i + 1} (${namen.get(x.adrnr) ?? x.adrnr}): ${(f as Error).message}`);
+        }
+      }
+      return { warteliste, rein };
+    }, { action: 'KAL_RUECKMELDUNG', reason: 'Papierliste übertragen' });
+    nachgeruecktMelden(e, ergebnis.rein);
+    const n = b.eintraege.length;
+    return { text: `${n} ${n === 1 ? 'Anmeldung' : 'Anmeldungen'} von der Papierliste eingetragen${ergebnis.warteliste ? `, davon ${ergebnis.warteliste} auf der Warteliste` : ''}.` };
+  });
+
+  /** Anmeldeliste zum Aushängen (wie im Rundschreiben-Aushang); angemeldete=1 druckt die Online-Zusagen vor */
+  app.get('/kalender/:id/anmeldeliste', pflege, async (req, reply) => {
+    const { id: eid } = id.parse(req.params);
+    const { angemeldete } = z.object({ angemeldete: z.enum(['0', '1']).optional() }).parse(req.query);
+    const karten = await kartenLesen(DB, [eid], await portalUrl());
+    if (!karten.length) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
+    const listen = await listenLesen(DB, karten, karten[0].titel, angemeldete === '1');
+    const pdf = await listenDrucken(await vereinLesen(), karten[0].titel, listen);
+    return reply.type('application/pdf').header('content-disposition', `inline; filename="${encodeURIComponent(`Anmeldeliste ${karten[0].titel}`)}.pdf"`).send(pdf);
   });
 
   // ---------------------------------------------------------------- Helferplan

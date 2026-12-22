@@ -55,7 +55,7 @@ In der E-Mail stehen die Veranstaltungen unter dem Text, je mit Titel, Termin, O
 
 ### Aushang mit Anmeldeliste drucken
 
-Nicht alle lesen E-Mails. Mit **Aushang mit Anmeldeliste** (im Entwurf oben, beim gesendeten Rundschreiben neben **Ausdruck**) bekommst du die E-Mail als PDF so, wie sie ankommt: mit eigenem HTML samt Bildern, Farben und Hintergrund, sonst im Vereinslayout mit den Bildern im Text. Damit kannst du sie im Clubhaus aushängen, verteilen oder herunterladen. Dahinter folgt je verlinkter Veranstaltung mit An-/Abmeldung eine Seite **Anmeldeliste** mit Termin, Ort, Anmeldeschluss, Platzzahl und einem QR-Code, über den man sich gleich online im Vereinskalender anmelden kann.
+Nicht alle lesen E-Mails. Mit **Aushang mit Anmeldeliste** (im Entwurf oben, beim gesendeten Rundschreiben neben **Ausdruck**) bekommst du die E-Mail als PDF so, wie sie ankommt: mit eigenem HTML samt Bildern, Farben und Hintergrund, sonst im Vereinslayout mit den Bildern im Text. Damit kannst du sie im Clubhaus aushängen, verteilen oder herunterladen. Auf den Mail-Seiten steht nur die E-Mail selbst, kein zusätzlicher Text vom Portal; ist sie breiter als ein A4-Blatt, wird sie verkleinert statt abgeschnitten. Dahinter folgt je verlinkter Veranstaltung mit An-/Abmeldung eine Seite **Anmeldeliste** mit Termin, Ort, Anmeldeschluss, Platzzahl und einem QR-Code, über den man sich gleich online im Vereinskalender anmelden kann. Die Liste hat große Schrift und hohe Zeilen, damit sich auch ältere Mitglieder gut eintragen können.
 
 ![Aushang: links eine E-Mail mit eigenem HTML (Bild mit Feuerwerk und Text) genau wie in der Mail, rechts die Anmeldeliste mit QR-Code (Testdaten)](bilder/rundschreiben-aushang.png)
 
@@ -63,7 +63,7 @@ Nicht alle lesen E-Mails. Mit **Aushang mit Anmeldeliste** (im Entwurf oben, bei
 - **Online Angemeldete vordrucken** (Häkchen unten im Dialog) trägt die schon online Zugesagten mit Personenzahl und Bemerkung ein, so ist die Liste vollständig. Das geht nur bei Veranstaltungen, deren Teilnehmer Mitglieder sehen dürfen; sonst bleibt die Liste leer und sagt das.
 - Bilder aus dem Portal werden mitgedruckt; Bilder aus dem Internet lädt das Portal beim Drucken. Ist der PDF-Dienst des Portals nicht erreichbar, druckt das Portal nur den Text im Vereinslayout.
 - Ohne verlinkte Veranstaltung gibt es eine Anmeldeliste mit dem Betreff als Titel. Abgesagte Veranstaltungen bekommen keine Liste.
-- Die eingetragenen Namen überträgst du von Hand in den Vereinskalender (bei der Veranstaltung), damit Zahlen und Rückmeldungen stimmen.
+- Die Namen von der ausgehängten Liste trägst du danach im Vereinskalender bei der Veranstaltung mit **Papierliste übertragen** auf einmal ein, siehe [Vereinskalender](kapitel:tco-vereinskalender).
 
 ### 4. Anhänge
 
