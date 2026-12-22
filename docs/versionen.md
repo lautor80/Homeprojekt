@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 40 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 41 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 22.12.2026 · KW 52 · 40 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 41 Änderungen
 
-Schwerpunkte: TC Oberthal 20 · Euroflex 4 · Vermietung 2 · Portalbasis 14
+Schwerpunkte: TC Oberthal 20 · Euroflex 4 · Vermietung 2 · Portalbasis 15
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -83,6 +83,7 @@ Schwerpunkte: TC Oberthal 20 · Euroflex 4 · Vermietung 2 · Portalbasis 14
 - 21.12.2026 [#914](https://github.com/lautor80/Homeprojekt/pull/914) docs(architektur): Pangolin auf Hetzner vor dem Heimnetz ergänzt
 - 21.12.2026 [#917](https://github.com/lautor80/Homeprojekt/pull/917) Paperless: Portal-Benutzer ohne Löschrecht
 - 21.12.2026 [#918](https://github.com/lautor80/Homeprojekt/pull/918) MCP-Server fürs Portal, nur lesend (ein Konnektor für Euroflex + TC Oberthal)
+- 22.12.2026 [#923](https://github.com/lautor80/Homeprojekt/pull/923) Konzepte vom 21.12.: Euroflex-Rechnungen, TCO Zahlungslauf/E-Rechnung/Pauschalen, Sicherheit und Claude-Zugriff
 - 22.12.2026 [#929](https://github.com/lautor80/Homeprojekt/pull/929) MCP: Protokoll jedes Werkzeugaufrufs (Reiter Claude-Zugriff)
 - 22.12.2026 [#931](https://github.com/lautor80/Homeprojekt/pull/931) Sichere Cookies und Proxy-Vertrauen standardmäßig an, Ausnahme fürs Heimnetz (HEIMNETZ), ausführliche Doku
 - 22.12.2026 [#932](https://github.com/lautor80/Homeprojekt/pull/932) Zwei-Faktor-Pflicht je Rolle (optional, Standard aus) und Weltenwandler im Änderungsbeleg („… im Auftrag von …“)
