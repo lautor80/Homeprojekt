@@ -44,7 +44,8 @@ export function McpProtokollPage() {
   ];
 
   return (
-    <div>
+    // Abstand: der Reiterleiste darüber (TabContainer ohne Inhalt, Höhe 0) nicht unterlaufen
+    <div style={{ paddingTop: '2.25rem' }}>
       <OAuthZugriffe />
       <Title level="H5" style={{ margin: '1rem 0 0.25rem' }}>Protokoll</Title>
       <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.75rem' }}>
