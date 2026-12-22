@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Button, ComboBox, ComboBoxItem, DatePicker, FlexBox, Input, Label, MessageStrip, ObjectStatus,
+  Button, ComboBox, ComboBoxItem, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus,
   Option, Select, SegmentedButton, SegmentedButtonItem, Text, Title, Toolbar, ToolbarSpacer,
 } from '@ui5/webcomponents-react';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
+import { FussLeiste } from '@core/components/DialogFuss';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
@@ -17,7 +18,14 @@ import { zahlLesen } from '@core/zahlen';
 const J = `${TCO}/jt`;
 
 interface Entgelt { adrnr: string; trainer: string; valid_from: string | null; valid_to: string; betrag: number; status: 'OLD' | 'CUR' | 'FUT'; status_txt: string; aktiv: boolean }
-interface Trainer { adrnr: string; name: string; steuernummer: string; satz: number | null; verguetungsart: string | null; benutzer_id: string | null; benutzer: string | null }
+interface Trainer {
+  adrnr: string; name: string; steuernummer: string; satz: number | null; verguetungsart: string | null; benutzer_id: string | null; benutzer: string | null;
+  ust_id: string | null; ust_satz: number | null; gutschrift_vereinbart_am: string | null;
+  erklaerung: { jahr: number; am: string; weg: 'SELBST' | 'PAPIER' } | null;
+}
+/** Umsatzsteuer auf der Gutschrift: Kleinunternehmer (§ 19 UStG) oder Regelsteuersatz */
+const UST = [['0', 'Kleinunternehmer – keine USt'], ['7', '7 %'], ['19', '19 %']] as const;
+const jahrHeute = () => new Date().getFullYear();
 
 /** Vergütungsart je Trainer – Grundlage der Warnung vor der Jahresgrenze im Zahlungslauf */
 const VERGUETUNG = [['', '– nicht festgelegt –'], ['UL', 'Übungsleiterpauschale'], ['EA', 'Ehrenamtspauschale'], ['GUTSCHRIFT', 'Gutschrift'], ['RECHNUNG', 'Rechnung']] as const;
@@ -48,6 +56,7 @@ export function Entgelte({ onChanged, teil = 'entgelte', aktiv = true }: { onCha
   const [neu, setNeu] = useState({ adrnr: '', ab: isoHeute(), betrag: '' });
   const [neuTrainer, setNeuTrainer] = useState('');
   const [weg, setWeg] = useState<Entgelt | null>(null);
+  const [gs, setGs] = useState<{ t: Trainer; ust_id: string; ust_satz: string; vereinbart_am: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const laden = () => api.get<Daten>(`${J}/entgelte`).then((r) => {
@@ -109,6 +118,37 @@ export function Entgelte({ onChanged, teil = 'entgelte', aktiv = true }: { onCha
           </Select>
         )
         : VERGUETUNG.find(([k]) => k === (row.original.verguetungsart ?? ''))?.[1] ?? '–'),
+    },
+    {
+      // Jahreserklärung (UL/EA): Freibetrag nicht anderweitig genutzt · Gutschrift: USt-Daten und Datum der Vereinbarung
+      Header: 'Erklärung / Gutschrift', id: 'erklaerung', width: 250, disableSortBy: true,
+      Cell: ({ row }: Cell) => {
+        const t = row.original as Trainer;
+        if (t.verguetungsart === 'UL' || t.verguetungsart === 'EA') {
+          if (t.erklaerung) {
+            return (
+              <FlexBox alignItems="Center" style={{ gap: '0.25rem' }}>
+                <ObjectStatus state="Positive" showDefaultIcon>{`${t.erklaerung.jahr}: ${t.erklaerung.weg === 'SELBST' ? 'bestätigt' : 'Papier'} ${dat(t.erklaerung.am)}`}</ObjectStatus>
+                {edit && <Button icon="decline" design="Transparent" tooltip="Erklärung entfernen"
+                                 onClick={() => aktion(() => api.post(`${J}/trainer/erklaerung`, { adrnr: t.adrnr, jahr: t.erklaerung!.jahr, vorliegend: false }))} />}
+              </FlexBox>
+            );
+          }
+          return edit
+            ? <Button design="Transparent" icon="document-text" tooltip="Unterschriebene Jahreserklärung liegt auf Papier vor"
+                      onClick={() => aktion(() => api.post(`${J}/trainer/erklaerung`, { adrnr: t.adrnr, jahr: jahrHeute(), vorliegend: true }))}>{`Erklärung ${jahrHeute()} liegt vor`}</Button>
+            : <ObjectStatus state="Critical">{`Erklärung ${jahrHeute()} fehlt`}</ObjectStatus>;
+        }
+        if (t.verguetungsart === 'GUTSCHRIFT') {
+          const txt = t.gutschrift_vereinbart_am
+            ? `Vereinbart ${dat(t.gutschrift_vereinbart_am)} · ${t.ust_satz ? `${t.ust_satz} % USt` : 'Kleinunternehmer'}`
+            : 'Vereinbarung fehlt';
+          return edit
+            ? <Button design="Transparent" icon="edit" onClick={() => setGs({ t, ust_id: t.ust_id ?? '', ust_satz: String(t.ust_satz ?? 0), vereinbart_am: t.gutschrift_vereinbart_am ?? '' })}>{txt}</Button>
+            : <ObjectStatus state={t.gutschrift_vereinbart_am ? 'None' : 'Critical'}>{txt}</ObjectStatus>;
+        }
+        return '–';
+      },
     },
     {
       Header: 'Portal-Benutzer (Meine Trainingszeiten)', id: 'benutzer', width: 300, disableSortBy: true,
@@ -192,6 +232,31 @@ export function Entgelte({ onChanged, teil = 'entgelte', aktiv = true }: { onCha
 
         </>
       )}
+      <Dialog open={!!gs} headerText={`Gutschrift-Daten – ${gs?.t.name ?? ''}`} onClose={() => setGs(null)}
+              footer={<FussLeiste endContent={<>
+                <Button design="Emphasized" onClick={() => {
+                  const g = gs!; setGs(null);
+                  aktion(() => api.put(`${J}/trainer/gutschrift`, { adrnr: g.t.adrnr, ust_id: g.ust_id.trim() || null, ust_satz: Number(g.ust_satz) || null, vereinbart_am: g.vereinbart_am || null }));
+                }}>Speichern</Button>
+                <Button design="Transparent" onClick={() => setGs(null)}>Abbrechen</Button>
+              </>} />}>
+        {gs && (
+          <FlexBox direction="Column" style={{ gap: '0.5rem', width: '26rem', maxWidth: '100%' }}>
+            <MessageStrip hideCloseButton>
+              Mit Gutschrift erstellt der Verein den Monatsnachweis als Gutschrift; der Trainer schreibt keine eigene Rechnung.
+              Das ist freiwillig und setzt eine vorher getroffene Vereinbarung voraus – ohne Datum bleibt es beim Zeitnachweis.
+            </MessageStrip>
+            <Label for="gs-datum">Vereinbarung vom</Label>
+            <DatePicker id="gs-datum" formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={gs.vereinbart_am} onChange={(e) => setGs({ ...gs, vereinbart_am: e.detail.value })} />
+            <Label for="gs-ust">Umsatzsteuer</Label>
+            <Select id="gs-ust" onChange={(e) => setGs({ ...gs, ust_satz: (e.detail.selectedOption as HTMLElement).dataset.k ?? '0' })}>
+              {UST.map(([k, t]) => <Option key={k} data-k={k} selected={String(Number(gs.ust_satz) || 0) === k}>{t}</Option>)}
+            </Select>
+            <Label for="gs-ustid">USt-IdNr. (sonst steht die Steuernummer auf der Gutschrift)</Label>
+            <Input id="gs-ustid" value={gs.ust_id} placeholder="DE…" onInput={(e) => setGs({ ...gs, ust_id: e.target.value })} />
+          </FlexBox>
+        )}
+      </Dialog>
       <ConfirmDialog open={!!weg} danger title="Entgelt löschen"
                      text={weg ? `Satz ${eur(weg.betrag)} von ${weg.trainer} bis ${weg.valid_to === '9999-12-31' ? 'unbefristet' : dat(weg.valid_to)} löschen?` : ''}
                      confirmText="Löschen" onCancel={() => setWeg(null)}

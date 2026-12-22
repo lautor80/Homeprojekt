@@ -57,6 +57,28 @@ Je Person mit Vergütungsart `UL`/`EA`: bezahlte Trainerentgelte im Kalenderjahr
 Hinweis ab `warnung_prozent` der Jahresgrenze, Warnung darüber mit dem übersteigenden Betrag (`pauschalenHinweis`). Der Hinweis wird an
 der Position gespeichert. Grenzen als Einstellung (Standard 3.300 € / 960 €).
 
+### Jahreserklärung (Migration 248)
+
+`tco.pauschale_erklaerung` (PK `adrnr, jahr`): `art` UL/EA, `weg` `SELBST` (Trainer bestätigt in „Meine Trainingszeiten“,
+`POST /jt/meine/erklaerung`, Trainer nur aus dem angemeldeten Benutzer) oder `PAPIER` (Kassenwart, `POST /jt/trainer/erklaerung`,
+Recht `tco.jt:entgelte`; `vorliegend: false` löscht). Gespeichert werden Zeitpunkt, wer erfasst hat und der **genaue Text**
+(`erklaerungText`, Grenze aus der Zahlungslauf-Einstellung). Fehlt sie für das Jahr des Monats, trägt `offeneTrainerentgelte`
+einen Hinweis ein – kein Hindernis. Audit `MITGLIED`, Datenauskunft „Jahreserklärung …“.
+
+## Gutschrift für Trainer (optional, Migration 248)
+
+Torsten 21.12.2026: Gutschrift muss optional bleiben, keine Pflicht für die Trainer. Umsetzung:
+
+- `tco.mitgliedera.ust_id`, `ust_satz` (null/0 = Kleinunternehmer § 19 UStG), `gutschrift_vereinbart_am`; Pflege `PUT /jt/trainer/gutschrift`
+  (Dialog „Gutschrift-Daten“ im Reiter Trainer).
+- Nur bei Vergütungsart `GUTSCHRIFT` **und** Vereinbarungsdatum wird der Zeitnachweis (`jt/nachweis.ts`, `Kopf.gutschrift`) als
+  **Gutschrift** gedruckt: Titel, Anschriften Verein/Trainer, USt-IdNr. bzw. Steuernummer, Leistungszeitraum, Netto/USt/Brutto bzw.
+  Kleinunternehmer-Hinweis, Bezug auf die Vereinbarung und Hinweis auf § 14 Abs. 2 Satz 3 UStG (Widerspruch).
+- **Annahme:** Der Stundensatz ist der Bruttobetrag; die USt wird herausgerechnet, der Auszahlbetrag ändert sich nicht.
+  Soll der Satz netto gelten, muss `nachweisPdf` und der Betrag im Zahlungslauf angepasst werden.
+- Ohne Vereinbarung: Hinweis im Zahlungslauf („Gutschrift gewählt, aber keine Vereinbarung hinterlegt“).
+- Die Belegnummer des Zeitnachweises (`JT_…`) dient als Gutschriftsnummer (fortlaufend und einmalig je Trainer und Monat).
+
 ## E-Rechnungen im Dokumenteneingang
 
 - Lesen: `server/src/lib/erechnung.ts`, ohne XML-Bibliothek und unabhängig von Namensraum-Präfixen. Formate: UN/CEFACT **CII**
@@ -83,6 +105,5 @@ der Position gespeichert. Grenzen als Einstellung (Standard 3.300 € / 960 €)
 
 - Eingangsrechnungen auf Papier/PDF ohne XML als Quelle (heute nur über FI-Belege oder freie Position).
 - Prüfung der E-Rechnung gegen das XRechnung-Schema; Buchungsvorschlag in den FI-Belegen aus der E-Rechnung.
-- Gutschrift-PDF für selbstständige Trainer, Jahreserklärung zur Pauschale.
 - Abgleich der Sammelbuchung im Bankimport (heute: Positionen einzeln wie bisher).
 - Schreibende MCP-Werkzeuge (Claude legt Läufe an) – mit OAuth und Rechten je Funktion.

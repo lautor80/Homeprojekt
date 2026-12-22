@@ -7,7 +7,7 @@ import { kontaktLesen, whatsappLink } from '../kommunikation.js';
 import {
   abrechnung, ARTEN, entgeltAendern, entgeltLoeschen, entgeltNeu, entgelteLesen, ferienLesen, ferienSynchronisieren, grenzen,
   importieren, mitgliederSuchen, monatsname, rueckmeldungenAbrufen, saetzeLesen, tageGenerieren, generiertText, trainerLesen, trainerSetzen,
-  benutzerAuswahl, trainerBenutzerSetzen,
+  benutzerAuswahl, erklaerungSetzen, gutschriftSetzen, trainerBenutzerSetzen,
   zeitenLesen, zeitLoeschen, zeitSetzen,
 } from './logik.js';
 import { nachweisAblegen, nachweisDaten, nachweisPdf } from './nachweis.js';
@@ -221,5 +221,21 @@ export async function jtRoutes(app: FastifyInstance) {
     await change(req, (tx) => trainerSetzen(tx, b.adrnr, b.aktiv, b.steuernummer === undefined ? undefined : b.steuernummer || null,
       b.verguetungsart === undefined ? undefined : b.verguetungsart || null));
     return { text: b.aktiv ? 'Trainer gespeichert.' : 'Trainer-Kennzeichen entfernt.' };
+  });
+
+  /** Gutschrift-Daten: USt-IdNr., Umsatzsteuersatz (leer/0 = Kleinunternehmer), Datum der schriftlichen Vereinbarung */
+  app.put('/jt/trainer/gutschrift', { preHandler: requireAuth(P_JT.entgelte) }, async (req) => {
+    const b = z.object({
+      adrnr, ust_id: z.string().trim().max(20).nullish(), ust_satz: z.number().min(0).max(30).nullish(),
+      vereinbart_am: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+    }).parse(req.body);
+    await change(req, (tx) => gutschriftSetzen(tx, b.adrnr, { ust_id: b.ust_id || null, ust_satz: b.ust_satz ?? null, vereinbart_am: b.vereinbart_am || null }));
+    return { text: b.vereinbart_am ? 'Gutschrift-Daten gespeichert – Zeitnachweise werden ab jetzt als Gutschrift erstellt.' : 'Gutschrift-Daten gespeichert (ohne Vereinbarung keine Gutschrift).' };
+  });
+
+  /** Jahreserklärung zur Pauschale: Kassenwart erfasst die unterschriebene Erklärung (vorliegend = false entfernt sie) */
+  app.post('/jt/trainer/erklaerung', { preHandler: requireAuth(P_JT.entgelte) }, async (req) => {
+    const b = z.object({ adrnr, jahr: z.number().int().min(2020).max(2100), vorliegend: z.boolean() }).parse(req.body);
+    return { text: await change(req, (tx) => erklaerungSetzen(tx, b.adrnr, b.jahr, b.vorliegend ? 'PAPIER' : null, benutzer(req)), { action: 'JT_ERKLAERUNG' }) };
   });
 }
