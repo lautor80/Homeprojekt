@@ -22,6 +22,7 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
 import { hasPermission } from './permissions.js';
 import { requireAuth } from './auth.js';
+import { ACCESS_PRAEFIX, basisUrl, oauthBenutzer, oauthErlaubt, oauthModule, type Rechte } from './oauth.js';
 import { sql } from './db.js';
 import type { ServerModule } from './module.js';
 
@@ -36,8 +37,9 @@ export const schluesselVerbergen = (url: string) => url.replace(new RegExp(SCHLU
 const PROTOKOLL = '2025-06-18';
 const MAX_ZEICHEN = 60_000;
 
-/** GET-Schnittstelle eines Moduls – gesammelt beim Registrieren der Routen */
-export interface LeseRoute { pfad: string; recht: string | null; bereich: string; muster: RegExp }
+/** Schnittstelle eines Moduls – gesammelt beim Registrieren der Routen (GET = lesend, sonst schreibend) */
+export interface LeseRoute { pfad: string; recht: string | null; bereich: string; muster: RegExp; methode: string }
+const SCHREIBEND = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
 /** merkt sich für requireAuth(), welches Recht eine Route verlangt (für Liste und Filter der MCP-Werkzeuge) */
 export const RECHT_MARKE = Symbol('recht');
@@ -56,21 +58,27 @@ function rechtDerRoute(r: RouteOptions): string | null {
 export function leseRoutenSammeln(app: FastifyInstance): Map<string, LeseRoute[]> {
   const je = new Map<string, LeseRoute[]>();
   app.addHook('onRoute', (r) => {
-    const methoden = Array.isArray(r.method) ? r.method : [r.method];
-    if (!methoden.includes('GET')) return;
+    const methoden = (Array.isArray(r.method) ? r.method : [r.method]).filter((x) => x === 'GET' || SCHREIBEND.includes(x));
+    if (!methoden.length) return;
     const m = /^\/api\/m\/([a-z0-9_]+)(\/.*)$/.exec(r.url);
     if (!m || /\/webhook\//.test(m[2]) || /\/mcp(\/|$)/.test(m[2])) return;
     const rel = m[2];
     const muster = new RegExp('^' + rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:[A-Za-z0-9_]+/g, '[^/]+') + '$');
     const liste = je.get(m[1]) ?? [];
-    if (!liste.some((x) => x.pfad === rel)) liste.push({ pfad: rel, recht: rechtDerRoute(r), bereich: rel.split('/')[1] || '', muster });
+    for (const methode of methoden) {
+      if (!liste.some((x) => x.pfad === rel && x.methode === methode)) liste.push({ pfad: rel, recht: rechtDerRoute(r), bereich: rel.split('/')[1] || '', muster, methode });
+    }
     je.set(m[1], liste);
   });
   return je;
 }
 
-/** ein Modul, auf das der Aufrufer Zugriff hat */
-interface Zugang { modul: ServerModule; schluessel: string; name: string; rechte: Set<string> }
+/** ein Modul, auf das der Aufrufer Zugriff hat (oauth: Freigabe je Funktion beim Claude-Zugriff über OAuth) */
+interface Zugang { modul: ServerModule; schluessel: string; name: string; rechte: Set<string>; oauth?: Rechte }
+
+/** darf der Zugang überhaupt schreiben? Nur über OAuth mit mindestens einer Freigabe außer „Anzeigen“ */
+const kannSchreiben = (z: Zugang) => !!z.oauth && Object.values(z.oauth).some((a) => a.some((x) => x !== 'anzeigen'));
+const schreibend = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
 
 const nurLesen = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -81,6 +89,7 @@ function werkzeuge(zugaenge: Zugang[]) {
     : {};
   const pflicht = mehrere ? ['modul'] : [];
   const mitHandbuch = zugaenge.filter((z) => handbuchOrdner(z.modul));
+  const schreiber = zugaenge.filter(kannSchreiben);
   return [
     {
       name: 'uebersicht', title: 'Übersicht der Bereiche',
@@ -129,6 +138,33 @@ function werkzeuge(zugaenge: Zugang[]) {
       },
       annotations: nurLesen,
     }] : []),
+    ...(schreiber.length ? [{
+      name: 'aenderungen_suchen', title: 'Ändernde Aufrufe suchen',
+      description: 'Sucht die Aufrufe, mit denen du Daten anlegen (POST), ändern (PUT/PATCH) oder löschen (DELETE) darfst – nur die, die der '
+        + 'Benutzer für dich freigegeben hat. Liefert Methode, Pfad und Recht. Das Format der Daten steht meist im Handbuch oder ergibt sich aus „lesen“.',
+      inputSchema: {
+        type: 'object',
+        properties: { ...modulParam, stichwort: { type: 'string', description: 'Teil des Pfades' }, bereich: { type: 'string' } },
+        required: pflicht, additionalProperties: false,
+      },
+      annotations: nurLesen,
+    }, {
+      name: 'schreiben', title: 'Daten anlegen, ändern oder löschen',
+      description: 'Führt einen ändernden Aufruf aus (methode POST, PUT, PATCH oder DELETE, pfad mit eingesetzten Pfadparametern, daten als JSON). '
+        + 'Läuft mit den Rechten des Benutzers, eingeschränkt auf seine Freigabe; jede Änderung steht in den Änderungsbelegen als „über Claude“. '
+        + 'Vor dem Ausführen dem Benutzer sagen, was geändert wird. Zahlungen kannst du nur vorbereiten – freigeben muss immer ein Mensch.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ...modulParam,
+          methode: { type: 'string', enum: SCHREIBEND },
+          pfad: { type: 'string', description: 'z. B. "/zahlungslauf/laeufe"' },
+          daten: { type: 'object', description: 'JSON-Inhalt der Anfrage', additionalProperties: true },
+        },
+        required: [...pflicht, 'methode', 'pfad'], additionalProperties: false,
+      },
+      annotations: schreibend,
+    }] : []),
   ];
 }
 
@@ -152,7 +188,10 @@ function schluesselLesen(req: FastifyRequest): string[] {
 export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: Map<string, LeseRoute[]>, aktiv: boolean) {
   const nachId = new Map(module.map((m) => [m.id, m]));
 
-  const erlaubteRouten = (z: Zugang) => (routen.get(z.modul.id) ?? []).filter((r) => !r.recht || hasPermission(z.rechte, r.recht));
+  const erlaubteRouten = (z: Zugang) => (routen.get(z.modul.id) ?? [])
+    .filter((r) => r.methode === 'GET' && (!r.recht || hasPermission(z.rechte, r.recht)) && (!z.oauth || !oauthErlaubt(z.oauth, 'GET', r.recht ?? undefined)));
+  const schreibRouten = (z: Zugang) => (!z.oauth ? [] : (routen.get(z.modul.id) ?? [])
+    .filter((r) => r.methode !== 'GET' && !!r.recht && hasPermission(z.rechte, r.recht) && !oauthErlaubt(z.oauth!, r.methode, r.recht)));
 
   async function werkzeug(req: FastifyRequest, zugaenge: Zugang[], name: string, a: Record<string, unknown>): Promise<Ergebnis> {
     const gewaehlt = a.modul ? zugaenge.filter((z) => z.modul.id === String(a.modul)) : zugaenge.length === 1 ? zugaenge : null;
@@ -180,7 +219,7 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
       const roh = String(a.pfad ?? '').trim().replace(/^\/api\/m\/[a-z0-9_]+/, '').replace(/\?.*$/, '');
       const rel = roh.startsWith('/') ? roh : `/${roh}`;
       if (/\.\.|\/\/|%2e|%2f/i.test(rel)) return text('Ungültiger Pfad.', true);
-      if (!(routen.get(z.modul.id) ?? []).some((r) => r.muster.test(rel))) {
+      if (!(routen.get(z.modul.id) ?? []).some((r) => r.methode === 'GET' && r.muster.test(rel))) {
         return text(`Keine lesende Abfrage für „${rel}“. Mit „abfragen_suchen“ nachsehen.`, true);
       }
       const qs = new URLSearchParams();
@@ -200,6 +239,36 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
       }
       if (typ.startsWith('text/') || typ.includes('csv')) return text(kuerzen(res.body));
       return text(`Datei (${typ || 'unbekannter Typ'}, ${res.rawPayload.length} Bytes) – Inhalt wird nicht übertragen.`);
+    }
+    if (name === 'aenderungen_suchen') {
+      const s = String(a.stichwort ?? '').toLowerCase();
+      const b = String(a.bereich ?? '').toLowerCase();
+      const treffer = schreibRouten(z).filter((r) => (!s || r.pfad.toLowerCase().includes(s)) && (!b || r.bereich.toLowerCase() === b));
+      return text(treffer.length ? kuerzen(treffer.map((r) => `${r.methode} ${r.pfad}   [${r.recht}]`).join('\n'))
+        : 'Keine ändernden Aufrufe freigegeben bzw. gefunden. Der Benutzer kann die Freigabe in Claude neu verbinden und dabei erweitern.');
+    }
+    if (name === 'schreiben') {
+      if (!z.oauth) return text('Schreiben ist nur über den Claude-Zugriff (OAuth) möglich, nicht mit API-Schlüsseln.', true);
+      const methode = String(a.methode ?? '').toUpperCase();
+      if (!SCHREIBEND.includes(methode)) return text('methode muss POST, PUT, PATCH oder DELETE sein.', true);
+      const roh = String(a.pfad ?? '').trim().replace(/^\/api\/m\/[a-z0-9_]+/, '').replace(/\?.*$/, '');
+      const rel = roh.startsWith('/') ? roh : `/${roh}`;
+      if (/\.\.|\/\/|%2e|%2f/i.test(rel)) return text('Ungültiger Pfad.', true);
+      const route = (routen.get(z.modul.id) ?? []).find((r) => r.methode === methode && r.muster.test(rel));
+      if (!route) return text(`Kein ändernder Aufruf ${methode} ${rel}. Mit „aenderungen_suchen“ nachsehen.`, true);
+      const res = await app.inject({
+        method: methode as 'POST', url: `/api/m/${z.modul.id}${rel}`, remoteAddress: req.ip,
+        headers: { authorization: `Bearer ${z.schluessel}`, 'user-agent': 'portal-mcp', ...(a.daten !== undefined ? { 'content-type': 'application/json' } : {}) },
+        ...(a.daten !== undefined ? { payload: JSON.stringify(a.daten) } : {}),
+      });
+      let inhalt = res.body;
+      try { inhalt = JSON.stringify(JSON.parse(res.body), null, 1); } catch { /* Text bleibt */ }
+      if (res.statusCode >= 400) {
+        let meldung = res.body;
+        try { meldung = JSON.parse(res.body).message ?? res.body; } catch { /* Text bleibt */ }
+        return text(`Fehler ${res.statusCode}: ${meldung}`, true);
+      }
+      return text(kuerzen(inhalt || `OK (${res.statusCode})`));
     }
     if (name === 'handbuch') {
       const dir = handbuchOrdner(z.modul);
@@ -221,15 +290,18 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
 
   async function rpc(req: FastifyRequest, reply: FastifyReply, zugaenge: Zugang[]) {
     const titel = zugaenge.map((z) => z.modul.name).join(' + ');
+    const mitSchreiben = zugaenge.some(kannSchreiben);
     const ausfuehren = async (methode: string, p: Record<string, unknown>) => {
       switch (methode) {
         case 'initialize':
           return {
             protocolVersion: typeof p.protocolVersion === 'string' ? p.protocolVersion : PROTOKOLL,
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: zugaenge.length > 1 ? 'portal' : `portal-${zugaenge[0].modul.id}`, title: `${titel} (nur lesend)`, version: '0.2.0' },
-            instructions: `Lesender Zugriff auf das Portal: ${titel}. Vorgehen: „uebersicht“ → „abfragen_suchen“ → „lesen“.`
-              + ' Fachliche Bedeutung der Apps steht – wo vorhanden – im „handbuch“. Es gibt keine schreibenden Werkzeuge.',
+            serverInfo: { name: zugaenge.length > 1 ? 'portal' : `portal-${zugaenge[0].modul.id}`, title: `${titel}${mitSchreiben ? '' : ' (nur lesend)'}`, version: '0.3.0' },
+            instructions: `${mitSchreiben ? 'Zugriff' : 'Lesender Zugriff'} auf das Portal: ${titel}. Vorgehen: „uebersicht“ → „abfragen_suchen“ → „lesen“.`
+              + ' Fachliche Bedeutung der Apps steht – wo vorhanden – im „handbuch“.'
+              + (mitSchreiben ? ' Ändern nur, was der Benutzer freigegeben hat: „aenderungen_suchen“ → „schreiben“. Vor jeder Änderung kurz sagen, was passiert.'
+                + ' Zahlungen gibt immer ein Mensch frei.' : ' Es gibt keine schreibenden Werkzeuge.'),
           };
         case 'ping': return {};
         case 'tools/list': return { tools: werkzeuge(zugaenge) };
@@ -315,9 +387,24 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
   }
 
   // ganzes Portal: jeden Schlüssel über GET /api/key prüfen (zählt Fehlversuche je IP wie jeder andere Aufruf)
+  /** ohne Anmeldung: Claude findet über resource_metadata die OAuth-Anmeldung (oauth.ts) */
+  const anmelden = (req: FastifyRequest, reply: FastifyReply, meldung: string) => reply.code(401)
+    .header('www-authenticate', `Bearer resource_metadata="${basisUrl(req)}/.well-known/oauth-protected-resource"`).send({ message: meldung });
+
   const portal = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!aktiv) return aus(req, reply);
     const schluessel = schluesselLesen(req);
+    // Claude-Zugriff über OAuth: ein Zugriffstoken, Module nach den Rechten des Benutzers und seiner Freigabe
+    if (schluessel[0]?.startsWith(ACCESS_PRAEFIX)) {
+      const u = await oauthBenutzer(schluessel[0], req.ip);
+      if (!u?.oauth) return reply.code(401).header('www-authenticate', 'Bearer error="invalid_token"').send({ message: 'Zugriffstoken ungültig, abgelaufen oder entzogen.' });
+      const zugaenge: Zugang[] = oauthModule(u).map((m) => ({
+        modul: m, schluessel: schluessel[0], name: `${u.oauth!.client} für ${u.username}`,
+        rechte: new Set([...u.permissions].filter((p) => p.startsWith(`${m.id}.`))), oauth: u.oauth!.rechte,
+      }));
+      if (!zugaenge.length) return reply.code(403).send({ message: 'Für keine Funktion freigegeben. Bitte in Claude neu verbinden und Funktionen freigeben.' });
+      return rpc(req, reply, zugaenge);
+    }
     const zugaenge: Zugang[] = [];
     for (const s of schluessel) {
       const r = await app.inject({ method: 'GET', url: '/api/key', remoteAddress: req.ip, headers: { authorization: `Bearer ${s}` } });
@@ -329,7 +416,7 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
       zugaenge.push({ modul: m, schluessel: s, name: k.name, rechte: new Set(k.permissions.filter((p) => p.startsWith(`${m.id}.`))) });
     }
     if (!zugaenge.length) {
-      return reply.code(401).header('www-authenticate', 'Bearer').send({ message: 'MCP: bitte einen oder mehrere API-Schlüssel der Module mitgeben (durch Komma getrennt).' });
+      return anmelden(req, reply, 'MCP: bitte über OAuth anmelden oder einen oder mehrere API-Schlüssel der Module mitgeben (durch Komma getrennt).');
     }
     return rpc(req, reply, zugaenge);
   };

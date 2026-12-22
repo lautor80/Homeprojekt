@@ -52,6 +52,8 @@ const coreAuditObjects: AuditObjectDef[] = [
   { type: 'JOB', text: 'Job (Plan)', permission: 'core.jobs:display' },
   // Claude-Verbrauch je Anwendung (Schlüssel = Modul); der Admin-Schlüssel ist im Beleg maskiert
   { type: 'KI_ZUGANG', text: 'Claude-Verbrauch: Zugang', permission: 'core.settings:edit' },
+  // Claude-Zugriff über OAuth: erteilte Freigaben je Funktion, Entziehen
+  { type: 'OAUTH_ZUGRIFF', text: 'Claude-Zugriff (OAuth)', permission: 'core.apikeys:display' },
 ];
 
 export function auditObjects(): AuditObjectDef[] {
