@@ -59,10 +59,10 @@ Claude: liest und ändert nur, was du angehakt hast; jede Änderung steht im Än
 - **Anlegen, Ändern, Löschen** schließen Anzeigen ein. Was du selbst nicht darfst, steht gar nicht erst zur Wahl.
 - **Zahlungen** kann Claude höchstens vorbereiten: Ein Zahlungslauf, den Claude anlegt, braucht immer die Freigabe eines Menschen (Vier-Augen-Prinzip, auch wenn es sonst ausgeschaltet ist). Freigeben und die Überweisungsdatei herunterladen kann Claude nie.
 - Der Zugang gilt eine Stunde und erneuert sich danach selbst, bis du ihn entziehst oder 90 Tage lang nicht genutzt wird.
-- Mehr Rechte geben: in Claude den Konnektor trennen und neu verbinden, dann auf der Freigabeseite mehr anhaken. Beim nächsten Verbinden ist die letzte Auswahl vorbelegt.
+- Mehr oder weniger Rechte geben: im Reiter **Claude-Zugriff** in der Zeile **Rechte ändern**. Das gilt sofort, Claude muss sich nicht neu verbinden. Beim nächsten Verbinden ist die letzte Auswahl vorbelegt.
 - Der alte Weg mit API-Schlüssel in der Adresse funktioniert weiter, bleibt aber nur lesend.
 
-![Reiter Claude-Zugriff: erteilte Zugriffe mit Umfang, letzter Nutzung und „Entziehen“, darunter das Protokoll (Testdaten)](bilder/schnittstellen-claude-zugriff.png)
+![Reiter Claude-Zugriff: erteilte Zugriffe mit Umfang, letzter Nutzung, „Rechte ändern“ und „Entziehen“, darunter das Protokoll (Testdaten)](bilder/schnittstellen-claude-zugriff.png)
 
 ## So richtest du eine Schnittstelle ein
 
@@ -134,6 +134,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** In Claude den Konnektor mit der Adresse `https://<portal>/api/mcp` hinzufügen → **Verbinden** → im Portal anmelden → je Funktion **Anzeigen**, **Anlegen**, **Ändern**, **Löschen** anhaken → **Erlauben**. **Ablehnen** bricht ab.
 - **Wer darf:** jeder angemeldete Benutzer für seine eigenen Rechte.
 - **Danach:** Claude kann im Rahmen der Haken lesen und ändern. Der Zugriff steht im Reiter **Claude-Zugriff**.
+
+### Rechte eines Claude-Zugriffs ändern
+- **So geht es:** Reiter **Claude-Zugriff** → in der Zeile **Rechte ändern** → Haken setzen oder entfernen, wie auf der Freigabeseite → **Sichern**. Was Claude heute darf, steht oben.
+- **Wer darf:** deinen eigenen Zugriff erweitern und einschränken, aber nie über deine eigenen Rechte hinaus. Fremde Zugriffe nur einschränken, mit *… API-Schlüssel anlegen, ändern und sperren*; erweitern kann nur der Besitzer selbst.
+- **Danach:** Die neuen Rechte gelten sofort, auch für eine laufende Verbindung. Die Änderung steht in der **Änderungshistorie** des Dialogs (Aktion „OAUTH_RECHTE“). Zahlungen gibt weiter immer ein Mensch frei. Hat Claude vorher nur gelesen und darf jetzt ändern, zeigt Claude die Werkzeuge zum Ändern nach dem nächsten Neuladen des Konnektors.
+
+![Rechte ändern: dieselben Haken wie beim Verbinden; bei einem fremden Zugriff nur das, was schon freigegeben ist (Testdaten)](bilder/schnittstellen-claude-rechte-aendern.png)
 
 ### Claude-Zugriff entziehen
 - **So geht es:** Reiter **Claude-Zugriff** → in der Zeile **Entziehen** → bestätigen.
