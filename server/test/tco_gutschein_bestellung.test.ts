@@ -76,7 +76,7 @@ test('Zehnerkarte bestellen: Gutschein BESTELLT, Rechnung im Hintergrund, GiroCo
   assert.deepEqual([u.betrag, u.empfaenger, u.iban, u.zweck], [120, 'Tennisclub Oberthal e.V.', 'DE70591900000401239006', `Rechnung ${rgKarte} Gutschein TC Oberthal`]);
   assert.match(u.qr, /^data:image\/png;base64,/);
   assert.deepEqual(rechnungsNummern(u.zweck), [rgKarte], 'der Bankimport erkennt die Rechnung im Verwendungszweck');
-  assert.match(r.body.text, /bestellt – gültig wird er, sobald Ihre Überweisung eingegangen ist/);
+  assert.match(r.body.text, /bestellt – gültig wird er, sobald deine Überweisung eingegangen ist/);
   const g = r.body.gekauft[0];
   karte = g.id;
   assert.deepEqual([g.status, g.code, g.rgnr], ['BESTELLT', null, rgKarte]);

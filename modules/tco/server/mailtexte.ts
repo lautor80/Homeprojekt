@@ -35,21 +35,21 @@ export interface MailtextDef {
 
 /** Standardtext der abgelehnten Kündigung – mit Platzhaltern */
 export const kuendigungAbgelehntVorlage = (v: Verein): MailVorlage => ({
-  betreff: `${v.name}: Ihre Kündigung vom {Eingang}`,
-  text: `Hallo {Vorname},\n\nIhre Kündigung vom {Eingang} konnten wir nicht freigeben.\n\nEingereicht: {Eingereicht}\nGrund: {Grund}\n\nBei Fragen melden Sie sich bitte beim Vorstand.\n\n${v.name}`,
+  betreff: `${v.name}: Deine Kündigung vom {Eingang}`,
+  text: `Hallo {Vorname},\n\ndeine Kündigung vom {Eingang} konnten wir nicht freigeben.\n\nEingereicht: {Eingereicht}\nGrund: {Grund}\n\nBei Fragen melde dich bitte beim Vorstand.\n\n${v.name}`,
 });
 
 /** Ablehnung eines Beitragswechsels bzw. Jugendtrainings aus „Meine Mitgliedschaft“ */
 export const aenderungAbgelehntVorlage = (v: Verein): MailVorlage => ({
-  betreff: `${v.name}: Ihr Antrag vom {Eingang} ({Vorgang})`,
-  text: `Hallo {Vorname},\n\nIhren Antrag vom {Eingang} ({Vorgang}) konnten wir nicht freigeben.\n\nEingereicht: {Eingereicht}\nGrund: {Grund}\n\nAn Ihrer Mitgliedschaft hat sich nichts geändert. Bei Fragen melden Sie sich bitte beim Vorstand.\n\n${v.name}`,
+  betreff: `${v.name}: Dein Antrag vom {Eingang} ({Vorgang})`,
+  text: `Hallo {Vorname},\n\ndeinen Antrag vom {Eingang} ({Vorgang}) konnten wir nicht freigeben.\n\nEingereicht: {Eingereicht}\nGrund: {Grund}\n\nAn deiner Mitgliedschaft hat sich nichts geändert. Bei Fragen melde dich bitte beim Vorstand.\n\n${v.name}`,
 });
 
 /** Standardtext der Einladung zu einer Veranstaltung (Vereinskalender → Veranstaltung → Einladen) – mit Platzhaltern */
 export const kalenderEinladungVorlage = (v: Verein): MailVorlage => ({
   betreff: `${v.name}: Einladung – {Titel}`,
   text: 'Hallo {Vorname},\n\nwir laden herzlich ein:\n\n{Titel}\n{Termin}\n{Ort}\n\n{Anmeldeschluss}\n\n'
-    + 'Über diesen Link melden Sie sich im Vereinsportal an oder ab:\n\n{Link}\n\n{Zugang}\n\n'
+    + 'Über diesen Link meldest du dich im Vereinsportal an oder ab:\n\n{Link}\n\n{Zugang}\n\n'
     + `Viele Grüße\n${v.ansprechpartner || v.name}`,
 });
 
@@ -58,12 +58,12 @@ export const kalenderEinladungVorlage = (v: Verein): MailVorlage => ({
  * hängt die Sendestelle den Link an (antrag/routes.ts).
  */
 export const ANGEBOT_MAIL_VORLAGE: MailVorlage = {
-  betreff: '{Verein}: Ihr persönlicher Mitgliedsantrag',
-  text: 'Guten Tag {Name},\n\nwir haben Ihren Mitgliedsantrag mit dem vorgeschlagenen Vertrag bereits vorbereitet. '
-    + 'Alle Angaben sind bereits eingetragen – bitte prüfen und bestätigen (ist noch keine Bankverbindung hinterlegt, ergänzen Sie sie für das SEPA-Lastschriftmandat):\n\n'
+  betreff: '{Verein}: Dein persönlicher Mitgliedsantrag',
+  text: 'Hallo {Name},\n\nwir haben deinen Mitgliedsantrag mit dem vorgeschlagenen Vertrag bereits vorbereitet. '
+    + 'Alle Angaben sind bereits eingetragen – bitte prüfen und bestätigen (ist noch keine Bankverbindung hinterlegt, ergänze sie für das SEPA-Lastschriftmandat):\n\n'
     + '{Link}\n\n'
-    + 'Zum Öffnen geben Sie Ihr Geburtsdatum ein. Der Link ist persönlich, gilt bis {GueltigBis} und kann nur einmal verwendet werden. '
-    + 'Ihre Daten stehen nicht in dieser E-Mail; sie werden erst nach der Bestätigung über eine verschlüsselte Verbindung (HTTPS) angezeigt.\n\n'
+    + 'Zum Öffnen gib dein Geburtsdatum ein. Der Link ist persönlich, gilt bis {GueltigBis} und kann nur einmal verwendet werden. '
+    + 'Deine Daten stehen nicht in dieser E-Mail; sie werden erst nach der Bestätigung über eine verschlüsselte Verbindung (HTTPS) angezeigt.\n\n'
     + 'Viele Grüße\n{Verein}',
 };
 
@@ -138,9 +138,9 @@ export const MAILTEXTE: MailtextDef[] = [
     schluessel: 'antrag.eingang', bereich: 'Mitgliedsantrag', name: 'Antrag eingegangen', wann: 'sofort nach dem Online-Mitgliedsantrag',
     platzhalter: { Name: 'Antragsteller bzw. Erziehungsberechtigte', Personen: 'Namen der angemeldeten Personen', Nummer: 'Antragsnummer' },
     standard: (v) => ({
-      betreff: `${v.name}: Ihr Mitgliedsantrag {Nummer} ist eingegangen`,
-      text: 'Guten Tag {Name},\n\nvielen Dank für Ihren Mitgliedsantrag ({Personen}). Ihre Antragsnummer: {Nummer}.\n\n'
-        + 'Der Vorstand prüft den Antrag. Nach der Aufnahme erhalten Sie eine Bestätigung und die Zugangsdaten zum Mitgliederportal per E-Mail.\n\n'
+      betreff: `${v.name}: Dein Mitgliedsantrag {Nummer} ist eingegangen`,
+      text: 'Hallo {Name},\n\nvielen Dank für deinen Mitgliedsantrag ({Personen}). Deine Antragsnummer: {Nummer}.\n\n'
+        + 'Der Vorstand prüft den Antrag. Nach der Aufnahme erhältst du eine Bestätigung und die Zugangsdaten zum Mitgliederportal per E-Mail.\n\n'
         + `Viele Grüße\n${v.name}`,
     }),
   },
@@ -148,17 +148,17 @@ export const MAILTEXTE: MailtextDef[] = [
     schluessel: 'antrag.willkommen', bereich: 'Mitgliedsantrag', name: 'Antrag angenommen (Willkommen)', wann: 'Mitgliedsanträge → Übernehmen (neue Mitglieder)',
     platzhalter: { Name: 'Antragsteller', Nummer: 'Antragsnummer', Mitglieder: 'je Person eine Zeile „Name: Mitgliedsnummer …“', Mandat: 'Satz zum SEPA-Lastschriftmandat (leer ohne Mandat)' },
     standard: (v) => ({
-      betreff: `${v.name}: Willkommen im Verein – Ihr Antrag {Nummer} ist angenommen`,
-      text: 'Guten Tag {Name},\n\nherzlich willkommen! Ihr Mitgliedsantrag {Nummer} wurde angenommen.\n\n{Mitglieder}\n\n{Mandat}\n\n'
-        + `Die Zugänge zum Mitgliederportal erhalten Sie in separaten E-Mails.\n\nViele Grüße\n${v.name}`,
+      betreff: `${v.name}: Willkommen im Verein – dein Antrag {Nummer} ist angenommen`,
+      text: 'Hallo {Name},\n\nherzlich willkommen! Dein Mitgliedsantrag {Nummer} wurde angenommen.\n\n{Mitglieder}\n\n{Mandat}\n\n'
+        + `Die Zugänge zum Mitgliederportal erhältst du in separaten E-Mails.\n\nViele Grüße\n${v.name}`,
     }),
   },
   {
     schluessel: 'antrag.aenderung', bereich: 'Mitgliedsantrag', name: 'Vertragsänderung bestätigt', wann: 'Mitgliedsanträge → Übernehmen (nur bestehende Mitglieder)',
     platzhalter: { Name: 'Antragsteller', Nummer: 'Antragsnummer', Mitglieder: 'je Person eine Zeile „Name: Mitgliedsnummer …“', Mandat: 'Satz zum SEPA-Lastschriftmandat (leer ohne Mandat)' },
     standard: (v) => ({
-      betreff: `${v.name}: Ihre Vertragsänderung {Nummer} ist bestätigt`,
-      text: `Guten Tag {Name},\n\nvielen Dank – Ihre Vertragsänderung {Nummer} wurde übernommen.\n\n{Mitglieder}\n\n{Mandat}\n\nViele Grüße\n${v.name}`,
+      betreff: `${v.name}: Deine Vertragsänderung {Nummer} ist bestätigt`,
+      text: `Hallo {Name},\n\nvielen Dank – deine Vertragsänderung {Nummer} wurde übernommen.\n\n{Mitglieder}\n\n{Mandat}\n\nViele Grüße\n${v.name}`,
     }),
   },
   {
@@ -177,9 +177,9 @@ export const MAILTEXTE: MailtextDef[] = [
     schluessel: 'antrag.abgelehnt', bereich: 'Mitgliedsantrag', name: 'Antrag abgelehnt', wann: 'Mitgliedsanträge → Ablehnen (mit E-Mail)',
     platzhalter: { Name: 'Antragsteller', Nummer: 'Antragsnummer', Begruendung: 'Zeile „Begründung: …“ (leer ohne Begründung)' },
     standard: (v) => ({
-      betreff: `${v.name}: Ihr Mitgliedsantrag {Nummer}`,
-      text: 'Guten Tag {Name},\n\nIhr Mitgliedsantrag {Nummer} konnte leider nicht angenommen werden.\n\n{Begruendung}\n\n'
-        + `Bei Fragen wenden Sie sich bitte an den Vorstand.\n\nViele Grüße\n${v.name}`,
+      betreff: `${v.name}: Dein Mitgliedsantrag {Nummer}`,
+      text: 'Hallo {Name},\n\ndein Mitgliedsantrag {Nummer} konnte leider nicht angenommen werden.\n\n{Begruendung}\n\n'
+        + `Bei Fragen wende dich bitte an den Vorstand.\n\nViele Grüße\n${v.name}`,
     }),
   },
   {
@@ -194,19 +194,19 @@ export const MAILTEXTE: MailtextDef[] = [
     platzhalter: { Name: 'Vor- und Nachname', Benutzername: 'Anmeldename', Kennwort: 'Startkennwort' },
     pflicht: ['Benutzername', 'Kennwort'],
     standard: (v) => ({
-      betreff: `${v.name}: Ihr Zugang zum Mitgliederportal`,
-      text: 'Guten Tag {Name},\n\nfür Sie wurde ein Zugang zum Mitgliederportal angelegt.\n\nAnmeldename: {Benutzername}\nStartkennwort: {Kennwort}\n\n'
-        + 'Bitte melden Sie sich an und vergeben Sie ein eigenes Kennwort. Unter „Meine Mitgliedschaft“ sehen und pflegen Sie Ihre Daten, '
-        + `unter „Platz buchen“ reservieren Sie Hallen- und Freiplätze.\n\nViele Grüße\n${v.name}`,
+      betreff: `${v.name}: Dein Zugang zum Mitgliederportal`,
+      text: 'Hallo {Name},\n\nfür dich wurde ein Zugang zum Mitgliederportal angelegt.\n\nAnmeldename: {Benutzername}\nStartkennwort: {Kennwort}\n\n'
+        + 'Bitte melde dich an und vergib ein eigenes Kennwort. Unter „Meine Mitgliedschaft“ siehst und pflegst du deine Daten, '
+        + `unter „Platz buchen“ reservierst du Hallen- und Freiplätze.\n\nViele Grüße\n${v.name}`,
     }),
   },
   // ---- Registrierung (platz/routes.ts)
   {
     schluessel: 'registrierung.eingegangen', bereich: 'Registrierung', name: 'Registrierung eingegangen', wann: 'nach einer Registrierung, die der Verein erst prüft',
-    platzhalter: { Name: 'Vor- und Nachname', Benutzername: 'gewählter Benutzername', Pruefung: 'Satzanfang „Wir prüfen Ihre Mitgliedschaft“ bzw. „Wir prüfen Ihre Angaben“' },
+    platzhalter: { Name: 'Vor- und Nachname', Benutzername: 'gewählter Benutzername', Pruefung: 'Satzanfang „Wir prüfen deine Mitgliedschaft“ bzw. „Wir prüfen deine Angaben“' },
     standard: (v) => ({
-      betreff: `${v.name}: Ihre Registrierung ist eingegangen`,
-      text: 'Guten Tag {Name},\n\nvielen Dank für Ihre Registrierung (Benutzername {Benutzername}). {Pruefung} und benachrichtigen Sie, sobald Ihr Zugang freigeschaltet ist.\n\n'
+      betreff: `${v.name}: Deine Registrierung ist eingegangen`,
+      text: 'Hallo {Name},\n\nvielen Dank für deine Registrierung (Benutzername {Benutzername}). {Pruefung} und benachrichtigen dich, sobald dein Zugang freigeschaltet ist.\n\n'
         + `Viele Grüße\n${v.name}`,
     }),
   },
@@ -215,11 +215,11 @@ export const MAILTEXTE: MailtextDef[] = [
     platzhalter: { Name: 'Vor- und Nachname', Benutzername: 'gewählter Benutzername', Stunden: 'Gültigkeit des Links in Stunden', Link: 'persönlicher Bestätigungslink' },
     pflicht: ['Link'],
     standard: (v) => ({
-      betreff: `${v.name}: Bitte bestätigen Sie Ihre Registrierung`,
-      text: 'Guten Tag {Name},\n\nvielen Dank für Ihre Registrierung (Benutzername {Benutzername}). '
-        + 'Bitte bestätigen Sie Ihre E-Mail-Adresse über diesen Link ({Stunden} Stunden gültig):\n\n{Link}\n\n'
-        + 'Danach ist Ihr Zugang sofort freigeschaltet und Sie können Hallen- und Freiplätze buchen.\n\n'
-        + `Haben Sie sich nicht registriert, ignorieren Sie diese E-Mail – ohne Bestätigung wird nichts angelegt.\n\nViele Grüße\n${v.name}`,
+      betreff: `${v.name}: Bitte bestätige deine Registrierung`,
+      text: 'Hallo {Name},\n\nvielen Dank für deine Registrierung (Benutzername {Benutzername}). '
+        + 'Bitte bestätige deine E-Mail-Adresse über diesen Link ({Stunden} Stunden gültig):\n\n{Link}\n\n'
+        + 'Danach ist dein Zugang sofort freigeschaltet und du kannst Hallen- und Freiplätze buchen.\n\n'
+        + `Hast du dich nicht registriert, ignoriere diese E-Mail – ohne Bestätigung wird nichts angelegt.\n\nViele Grüße\n${v.name}`,
     }),
   },
   {
@@ -229,17 +229,17 @@ export const MAILTEXTE: MailtextDef[] = [
       Kennwort: 'Satzende zum Kennwort (bisheriges EP3-Kennwort bzw. bei der Registrierung gewähltes)', Hinweis: 'Satz für Mitglieder bzw. für Hallennutzer',
     },
     standard: (v) => ({
-      betreff: `${v.name}: Ihr Zugang ist freigeschaltet`,
-      text: `Guten Tag {Name},\n\nIhr Zugang zum Portal ist freigeschaltet. Sie können sich jetzt{Adresse} anmelden – {Kennwort}\n\n{Hinweis}\n\nViele Grüße\n${v.name}`,
+      betreff: `${v.name}: Dein Zugang ist freigeschaltet`,
+      text: `Hallo {Name},\n\ndein Zugang zum Portal ist freigeschaltet. Du kannst dich jetzt{Adresse} anmelden – {Kennwort}\n\n{Hinweis}\n\nViele Grüße\n${v.name}`,
     }),
   },
   {
     schluessel: 'registrierung.abgelehnt', bereich: 'Registrierung', name: 'Registrierung abgelehnt', wann: 'Registrierungen → Ablehnen',
     platzhalter: { Name: 'Anzeigename', Begruendung: 'Zeile „Begründung: …“ (leer ohne Begründung)' },
     standard: (v) => ({
-      betreff: `${v.name}: Ihre Registrierung`,
-      text: 'Guten Tag {Name},\n\nIhre Registrierung konnte leider nicht freigeschaltet werden.\n\n{Begruendung}\n\n'
-        + `Bei Fragen wenden Sie sich bitte an den Verein.\n\nViele Grüße\n${v.name}`,
+      betreff: `${v.name}: Deine Registrierung`,
+      text: 'Hallo {Name},\n\ndeine Registrierung konnte leider nicht freigeschaltet werden.\n\n{Begruendung}\n\n'
+        + `Bei Fragen wende dich bitte an den Verein.\n\nViele Grüße\n${v.name}`,
     }),
   },
   // ---- Schnuppertraining (schnupper/routes.ts)
@@ -290,9 +290,9 @@ export const MAILTEXTE: MailtextDef[] = [
     schluessel: 'zuwendung.bestaetigung', bereich: 'Finanzen', name: 'Zuwendungsbestätigung', wann: 'Zuwendungsbestätigungen → per E-Mail senden (einzeln und im Jahreslauf); die Bestätigung hängt als PDF an',
     platzhalter: { Name: 'Name des Spenders', Nummer: 'Nummer der Bestätigung', Jahr: 'Jahr der Zuwendung', Art: '„Einzelbestätigung“ bzw. „Sammelbestätigung“', Betrag: 'bestätigter Betrag mit Währung', Datum: 'Datum der Ausstellung' },
     standard: (v) => ({
-      betreff: `${v.name}: Ihre Zuwendungsbestätigung {Jahr}`,
-      text: 'Guten Tag {Name},\n\nherzlichen Dank für Ihre Spende. Im Anhang erhalten Sie die Zuwendungsbestätigung {Nummer} ({Art}) über {Betrag} zur Vorlage beim Finanzamt.\n\n'
-        + `Bitte bewahren Sie die Bestätigung auf; das Finanzamt kann sie anfordern.\n\nViele Grüße\n${v.ansprechpartner || v.name}`,
+      betreff: `${v.name}: Deine Zuwendungsbestätigung {Jahr}`,
+      text: 'Hallo {Name},\n\nherzlichen Dank für deine Spende. Im Anhang erhältst du die Zuwendungsbestätigung {Nummer} ({Art}) über {Betrag} zur Vorlage beim Finanzamt.\n\n'
+        + `Bitte bewahre die Bestätigung auf; das Finanzamt kann sie anfordern.\n\nViele Grüße\n${v.ansprechpartner || v.name}`,
     }),
   },
   // ---- Vorstand: Aufgaben aus dem Themenparkplatz (vorstand/schritte-routes.ts)
@@ -446,7 +446,7 @@ export const MAILTEXTE: MailtextDef[] = [
     standard: (v) => ({
       betreff: `Spielbericht {Datum}: {Heim} – {Gast}`,
       text: 'Hallo,\n\nvielen Dank für das Spiel. Im Anhang der Spielbericht der Begegnung {Heim} – {Gast} ({Liga}) vom {Datum}.\n\n'
-        + 'Ergebnis: {Ergebnis}\nSieger: {Sieger}\n\nDer Bericht wird in nuLiga eingetragen. Falls etwas nicht stimmt, antworten Sie bitte einfach auf diese E-Mail.\n\n'
+        + 'Ergebnis: {Ergebnis}\nSieger: {Sieger}\n\nDer Bericht wird in nuLiga eingetragen. Falls etwas nicht stimmt, antworte bitte einfach auf diese E-Mail.\n\n'
         + `Sportliche Grüße\n${v.name}`,
     }),
   },

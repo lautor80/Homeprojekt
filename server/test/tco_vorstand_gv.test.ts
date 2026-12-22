@@ -221,7 +221,7 @@ test('Einladung: Vorschlag, terminiert als Rundschreiben, Job löst zum Zeitpunk
   assert.deepEqual(mails.map((m) => m.an).sort(), ['anna@gv.example', 'ben@gv.example', 'carl@gv.example']);
   // HTML-Mail im Vereinslayout: Anrede und Einladung als Absätze, die Tagesordnung als nummerierte Liste
   const einladung = mails.find((m) => m.an === 'anna@gv.example')!.text;
-  assert.match(einladung, /<p[^>]*>Hallo Anna,<\/p>\n<p[^>]*>hiermit laden wir Sie herzlich zur ordentlichen Generalversammlung des TC GV ein\.<\/p>/);
+  assert.match(einladung, /<p[^>]*>Hallo Anna,<\/p>\n<p[^>]*>hiermit laden wir dich herzlich zur ordentlichen Generalversammlung des TC GV ein\.<\/p>/);
   assert.match(einladung, /<ol[^>]*><li[^>]*>Begrüßung/);
 });
 

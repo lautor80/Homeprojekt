@@ -169,11 +169,11 @@ export function Beitritt({ orgName, logo, onFertig }: OeffentlichProps) {
   // Vertragsangebot: erst nach dem Geburtsdatum werden die vorbereiteten Angaben geladen
   if (tor === 'laden' || tor === 'geburtsdatum') {
     return (
-      <CenterCard title={orgName} subtitle="Ihr persönlicher Mitgliedsantrag" logo={logo}>
+      <CenterCard title={orgName} subtitle="Dein persönlicher Mitgliedsantrag" logo={logo}>
         {tor === 'laden' && !torFehler ? <BusyIndicator active style={{ display: 'block', padding: '1rem 0' }} /> : (
           <form onSubmit={(e) => { e.preventDefault(); if (torGeb) angebotOeffnen(torGeb); }}>
             <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
-              Der Verein hat Ihren Mitgliedsantrag mit dem vorgeschlagenen Vertrag vorbereitet. Zum Schutz Ihrer Daten bestätigen Sie bitte Ihr Geburtsdatum
+              Der Verein hat deinen Mitgliedsantrag mit dem vorgeschlagenen Vertrag vorbereitet. Zum Schutz deiner Daten bestätige bitte dein Geburtsdatum
               {' '}(bei Kindern und Jugendlichen das Geburtsdatum des Kindes, für das der Antrag gestellt wird).
             </Text>
             {torFehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{torFehler}</MessageStrip>}
@@ -191,10 +191,10 @@ export function Beitritt({ orgName, logo, onFertig }: OeffentlichProps) {
     const art = (x: string) => info.beitragsarten.find((b) => b.art === x)?.name ?? x;
     const bankOk = bankAusAngebot || (bank.kontoinhaber.trim() && bank.iban.trim());
     return (
-      <CenterCard title={orgName} subtitle="Ihr Mitgliedsantrag – bitte bestätigen" logo={logo} breit>
+      <CenterCard title={orgName} subtitle="Dein Mitgliedsantrag – bitte bestätigen" logo={logo} breit>
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
         <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '1rem' }}>
-          Ihr Vertragsangebot {angebotNr} ist vollständig vorbereitet. Bitte prüfen und unten bestätigen.{angebotHinweis ? ` Hinweis des Vereins: ${angebotHinweis}` : ''}
+          Dein Vertragsangebot {angebotNr} ist vollständig vorbereitet. Bitte prüfen und unten bestätigen.{angebotHinweis ? ` Hinweis des Vereins: ${angebotHinweis}` : ''}
         </MessageStrip>
         <Title level="H5" style={{ marginBottom: '0.5rem' }}>Personen und Verträge</Title>
         {personen.map((p, i) => (
@@ -232,12 +232,12 @@ export function Beitritt({ orgName, logo, onFertig }: OeffentlichProps) {
       {!info ? <BusyIndicator active style={{ display: 'block', padding: '1rem 0' }} /> : (
         <form onSubmit={(e) => { e.preventDefault(); if (ok) absenden(); }}>
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.75rem' }}>
-            Werden Sie Mitglied im {info.verein}. Mit dem Familienbeitrag nehmen Sie weitere Familienmitglieder in denselben Antrag auf; Jugendliche bis 21 Jahre können bis zu zwei Trainingseinheiten dazubuchen. Der Beitrag wird per SEPA-Lastschrift vom angegebenen Konto eingezogen.
+            Werde Mitglied im {info.verein}. Mit dem Familienbeitrag nimmst du weitere Familienmitglieder in denselben Antrag auf; Jugendliche bis 21 Jahre können bis zu zwei Trainingseinheiten dazubuchen. Der Beitrag wird per SEPA-Lastschrift vom angegebenen Konto eingezogen.
           </Text>
           {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
           {angebotNr && (
             <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '1rem' }}>
-              Ihr Vertragsangebot {angebotNr}: Personen, Mitgliedschaft und Training sind bereits eingetragen. Bitte prüfen, die Bankverbindung für das
+              Dein Vertragsangebot {angebotNr}: Personen, Mitgliedschaft und Training sind bereits eingetragen. Bitte prüfen, die Bankverbindung für das
               {' '}SEPA-Lastschriftmandat ergänzen und unten bestätigen.{angebotHinweis ? ` Hinweis des Vereins: ${angebotHinweis}` : ''}
             </MessageStrip>
           )}
@@ -380,7 +380,7 @@ export function Beitritt({ orgName, logo, onFertig }: OeffentlichProps) {
           <input type="text" name="website" tabIndex={-1} autoComplete="off" value={a.website} onChange={(e) => setA({ ...a, website: e.target.value })}
                  style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, opacity: 0 }} aria-hidden />
           <Button design="Emphasized" style={full} onClick={() => absenden()} loading={busy} disabled={!ok}>Antrag verbindlich absenden</Button>
-          <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>* Pflichtangaben. Nach der Prüfung erhalten Sie die Aufnahmebestätigung und Ihre Zugangsdaten zum Mitgliederportal per E-Mail.</Text>
+          <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>* Pflichtangaben. Nach der Prüfung erhältst du die Aufnahmebestätigung und deine Zugangsdaten zum Mitgliederportal per E-Mail.</Text>
         </form>
       )}
     </CenterCard>

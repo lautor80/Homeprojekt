@@ -182,8 +182,8 @@ async function freigabeMail(r: { email: string; anzeigename: string; ep3: boolea
     // Texte: Einstellungen → E-Mail-Texte, sonst der Standardtext aus dem Verzeichnis (mailtexte.ts, #232)
     const t = await mailtextFuellen(DB, v, 'registrierung.freigeschaltet', {
       Name: r.anzeigename, Adresse: url ? ` unter ${url}` : '',
-      Kennwort: r.ep3 ? 'mit Ihrem gewählten Benutzernamen und Ihrem bisherigen EP3-Kennwort (sofern Sie kein neues gewählt haben).' : 'mit Ihrem Benutzernamen und dem bei der Registrierung gewählten Kennwort.',
-      Hinweis: mitglied ? 'Als Mitglied sehen Sie unter „Meine Mitgliedschaft“ Ihre Daten, buchen Plätze und erfassen Ihren Clubhaus-Verzehr.' : 'Unter „Platz buchen“ reservieren Sie Hallen- und Freiplätze.',
+      Kennwort: r.ep3 ? 'mit deinem gewählten Benutzernamen und deinem bisherigen EP3-Kennwort (sofern du kein neues gewählt hast).' : 'mit deinem Benutzernamen und dem bei der Registrierung gewählten Kennwort.',
+      Hinweis: mitglied ? 'Als Mitglied siehst du unter „Meine Mitgliedschaft“ deine Daten, buchst Plätze und erfasst deinen Clubhaus-Verzehr.' : 'Unter „Platz buchen“ reservierst du Hallen- und Freiplätze.',
     });
     await mailSenden(v, { modus: 'senden', anwendung: 'Registrierung', objekt: 'REG', an: r.email, benutzer: wer, anhaenge: [], betreff: t.betreff, text: t.text });
     return ' Benachrichtigung per E-Mail gesendet.';
@@ -309,7 +309,7 @@ export async function platzRoutes(app: FastifyInstance) {
         await bestaetigungsMail(v, url!, { id: r.id, email: e.email, vorname: e.vorname, nachname: e.nachname, benutzername: e.benutzername }, r.token);
       } else if (v.n8n_mail_url) {
         const t = await mailtextFuellen(DB, v, 'registrierung.eingegangen', {
-          Name: `${e.vorname} ${e.nachname}`, Benutzername: e.benutzername, Pruefung: r.art === 'MITGLIED' ? 'Wir prüfen Ihre Mitgliedschaft' : 'Wir prüfen Ihre Angaben',
+          Name: `${e.vorname} ${e.nachname}`, Benutzername: e.benutzername, Pruefung: r.art === 'MITGLIED' ? 'Wir prüfen deine Mitgliedschaft' : 'Wir prüfen deine Angaben',
         });
         await mailSenden(v, { modus: 'senden', anwendung: 'Registrierung', objekt: `REG-${r.id}`, an: e.email, benutzer: 'Portal', anhaenge: [], betreff: t.betreff, text: t.text });
       }
@@ -318,7 +318,7 @@ export async function platzRoutes(app: FastifyInstance) {
       if (r.token) {
         // Bestätigungslink nicht zustellbar: manuelle Freigabe wie bisher
         await DB`update tco.registrierungen set status = 'OFFEN', email_token_hash = null, email_bis = null where id = ${r.id}`;
-        text = 'Vielen Dank! Ihre Registrierung wird vom Verein geprüft. Nach der Freigabe können Sie sich anmelden.';
+        text = 'Vielen Dank! Deine Registrierung wird vom Verein geprüft. Nach der Freigabe kannst du dich anmelden.';
       }
     }
     return { id: r.id, ep3: r.ep3, art: r.art, text };
@@ -333,8 +333,8 @@ export async function platzRoutes(app: FastifyInstance) {
     const v = await vereinLesen();
     const treffer = await withChange({ userId: null, username: 'Registrierung', action: 'EINLADUNG' }, (tx) => schnellwegPruefen(tx, v, b.email, b.geburtsdatum));
     return treffer
-      ? { treffer: true, text: `Wir haben Sie im Mitgliederverzeichnis gefunden und einen Link an ${b.email} gesendet (24 Stunden gültig). Darüber wählen Sie Benutzername und Kennwort – eine Freigabe durch den Verein ist nicht nötig.` }
-      : { treffer: false, text: 'Zu dieser Kombination aus E-Mail und Geburtsdatum haben wir kein Mitglied ohne Zugang gefunden. Bitte registrieren Sie sich mit den vollständigen Angaben – der Verein prüft dann Ihre Mitgliedschaft.' };
+      ? { treffer: true, text: `Wir haben dich im Mitgliederverzeichnis gefunden und einen Link an ${b.email} gesendet (24 Stunden gültig). Darüber wählst du Benutzername und Kennwort – eine Freigabe durch den Verein ist nicht nötig.` }
+      : { treffer: false, text: 'Zu dieser Kombination aus E-Mail und Geburtsdatum haben wir kein Mitglied ohne Zugang gefunden. Bitte registriere dich mit den vollständigen Angaben – der Verein prüft dann deine Mitgliedschaft.' };
   });
   /** Bestätigungslink aus der E-Mail: externe Registrierung freischalten (Rolle Hallennutzer) */
   app.post('/platz/registrierung/bestaetigen', async (req) => {
@@ -350,7 +350,7 @@ export async function platzRoutes(app: FastifyInstance) {
       return x;
     });
     await freigabeMail(r, 'Selbstregistrierung').catch(() => '');
-    return { text: `Vielen Dank, Ihre E-Mail-Adresse ist bestätigt und Ihr Zugang freigeschaltet. Sie können sich jetzt mit Ihrem Benutzernamen anmelden.` };
+    return { text: `Vielen Dank, deine E-Mail-Adresse ist bestätigt und dein Zugang freigeschaltet. Du kannst dich jetzt mit deinem Benutzernamen anmelden.` };
   });
 
   // ------------------------------------------------------------------ Freigabe externer Registrierungen (Platzverwaltung)
@@ -403,7 +403,7 @@ export async function platzRoutes(app: FastifyInstance) {
       };
     }
     const m = await eigenesMitglied(uid);
-    if (!m) throw new BusinessError('Ihrem Benutzer ist kein Kunden- oder Mitgliedsstammsatz zugeordnet. Bitte beim Verein melden.', 404);
+    if (!m) throw new BusinessError('Deinem Benutzer ist kein Kunden- oder Mitgliedsstammsatz zugeordnet. Bitte beim Verein melden.', 404);
     return {
       quelle: 'MITGLIED', benutzername: req.user!.username, kundennummer: m.mitglnrn || m.adrnr, anrede: anredeAus(m.geschlecht, m.anrede),
       vorname: m.vorname ?? '', nachname: m.nachname ?? '', strasse: m.strasse ?? '', plz: m.plz ?? '', ort: m.ort ?? '',
@@ -419,7 +419,7 @@ export async function platzRoutes(app: FastifyInstance) {
     }).parse(req.body);
     const k = await eigenerKunde(uid);
     const m = k ? null : await eigenesMitglied(uid);
-    if (!k && !m) throw new BusinessError('Ihrem Benutzer ist kein Kunden- oder Mitgliedsstammsatz zugeordnet.', 404);
+    if (!k && !m) throw new BusinessError('Deinem Benutzer ist kein Kunden- oder Mitgliedsstammsatz zugeordnet.', 404);
     await change(req, async (tx) => {
       if (k) {
         // nur der eigene Kunde (alle EP3-Aliasse derselben Kundennummer)
@@ -447,7 +447,7 @@ export async function platzRoutes(app: FastifyInstance) {
         });
       }
     }, { action: 'MEINE_DATEN' });
-    return { text: 'Ihre Daten sind gespeichert.' };
+    return { text: 'Deine Daten sind gespeichert.' };
   });
 
   // ------------------------------------------------------------------ Mitglieds-Registrierungen (Kassenwart)

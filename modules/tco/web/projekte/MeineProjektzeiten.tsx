@@ -40,7 +40,7 @@ export function MeineProjektzeiten() {
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <Section title="Stunden auf ein Projekt melden">
         {d.hinweis ? <Text className="portal-muted">{d.hinweis}</Text>
-          : !projekt ? <Text className="portal-muted">Sie sind in keinem laufenden Projekt eingeplant. Wer mitarbeiten möchte, meldet sich beim Projektverantwortlichen – er plant Sie ein, dann können Sie hier Ihre Stunden melden.</Text>
+          : !projekt ? <Text className="portal-muted">Du bist in keinem laufenden Projekt eingeplant. Wer mitarbeiten möchte, meldet sich beim Projektverantwortlichen – er plant dich ein, dann kannst du hier deine Stunden melden.</Text>
             : (
               <>
                 <div className="hh-leiste" style={{ paddingBottom: '0.5rem' }}>

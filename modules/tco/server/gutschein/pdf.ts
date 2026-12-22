@@ -73,8 +73,8 @@ export async function gutscheinPdf(v: Verein, g: Gutschein & { code: string }, p
   const link = portal ? einloeseLink(portal, g.code) : null;
   if (link) { p.qr(link, R - 38, 138, 38); p.link(R - 38, 138, 38, 38, link); }
   const anleitung = link
-    ? 'QR-Code scannen oder im Vereinsportal unter „Mein Bereich → Meine Gutscheine“ den Code eingeben. Das Guthaben wird danach automatisch mit Ihren Hallenbuchungen verrechnet.'
-    : 'Im Vereinsportal unter „Mein Bereich → Meine Gutscheine“ den Code eingeben. Das Guthaben wird danach automatisch mit Ihren Hallenbuchungen verrechnet.';
+    ? 'QR-Code scannen oder im Vereinsportal unter „Mein Bereich → Meine Gutscheine“ den Code eingeben. Das Guthaben wird danach automatisch mit deinen Hallenbuchungen verrechnet.'
+    : 'Im Vereinsportal unter „Mein Bereich → Meine Gutscheine“ den Code eingeben. Das Guthaben wird danach automatisch mit deinen Hallenbuchungen verrechnet.';
   p.textBlock(L, 171, link ? 104 : R - L, anleitung, { size: 8.5, color: C.grau, lineGap: 0.8 });
   p.text(L, 190, `Ausgestellt am ${dat(g.ausgestellt_am.slice(0, 10))} · nicht in bar auszahlbar`, { size: 7, color: C.grau });
   return p.render();

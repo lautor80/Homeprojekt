@@ -59,7 +59,7 @@ export function AuditPage() {
   );
 
   return (
-    <AppPage varianten={{ repid: 'core.audit', ansicht: { f, query }, onAnwenden: (a) => { setF(feld(a, 'f', f)); setQuery(feld(a, 'query', query)); } }} title="Änderungsbelege" subtitle="Wer hat was wann geändert – nur Anwendungen, für die Sie berechtigt sind (max. 500 Belege je Suche)" header={filter}>
+    <AppPage varianten={{ repid: 'core.audit', ansicht: { f, query }, onAnwenden: (a) => { setF(feld(a, 'f', f)); setQuery(feld(a, 'query', query)); } }} title="Änderungsbelege" subtitle="Wer hat was wann geändert – nur Anwendungen, für die du berechtigt bist (max. 500 Belege je Suche)" header={filter}>
       {docs.error && <MessageStrip design="Negative">{docs.error}</MessageStrip>}
       <PortalTabelle
         columns={changeColumns(true)}

@@ -220,16 +220,16 @@ export async function registrieren(db: Db, e: RegistrierungEingabe, ip: string, 
                                ${optIn ? 'EMAIL' : 'OFFEN'}, ${token ? sha256(token) : null},
                                ${optIn ? new Date(Date.now() + EMAIL_STUNDEN * 3600_000) : null},
                                ${e.anrede}, ${condense(e.strasse)}, ${condense(e.plz)}, ${condense(e.ort)}) returning id`;
-  const kennwort = zuid && !e.passwort ? 'Ihrem bisherigen EP3-Kennwort' : 'Ihrem gewählten Kennwort';
+  const kennwort = zuid && !e.passwort ? 'deinem bisherigen EP3-Kennwort' : 'deinem gewählten Kennwort';
   return {
     id: Number(r.id), ep3: !!zuid, token, art,
     text: art === 'MITGLIED'
-      ? `Vielen Dank! Der Verein prüft Ihre Mitgliedschaft. Nach der Freigabe erhalten Sie eine E-Mail und melden sich mit dem gewählten Benutzernamen und ${kennwort} an.`
+      ? `Vielen Dank! Der Verein prüft deine Mitgliedschaft. Nach der Freigabe erhältst du eine E-Mail und meldest dich mit dem gewählten Benutzernamen und ${kennwort} an.`
       : optIn
-        ? `Vielen Dank! Wir haben Ihnen eine E-Mail an ${e.email.trim()} geschickt. Bitte bestätigen Sie Ihre Adresse über den Link darin (${EMAIL_STUNDEN} Stunden gültig) – danach ist Ihr Zugang sofort freigeschaltet.`
+        ? `Vielen Dank! Wir haben dir eine E-Mail an ${e.email.trim()} geschickt. Bitte bestätige deine Adresse über den Link darin (${EMAIL_STUNDEN} Stunden gültig) – danach ist dein Zugang sofort freigeschaltet.`
         : zuid
-          ? 'Vielen Dank! Ihr EP3-Konto wurde erkannt. Sobald der Verein die Registrierung freigegeben hat, können Sie sich mit dem gewählten Benutzernamen und Ihrem bisherigen EP3-Kennwort anmelden.'
-          : 'Vielen Dank! Ihre Registrierung wird vom Verein geprüft. Nach der Freigabe erhalten Sie eine E-Mail und können sich anmelden.',
+          ? 'Vielen Dank! Dein EP3-Konto wurde erkannt. Sobald der Verein die Registrierung freigegeben hat, kannst du dich mit dem gewählten Benutzernamen und deinem bisherigen EP3-Kennwort anmelden.'
+          : 'Vielen Dank! Deine Registrierung wird vom Verein geprüft. Nach der Freigabe erhältst du eine E-Mail und kannst dich anmelden.',
   };
 }
 
@@ -238,7 +238,7 @@ export async function emailBestaetigen(tx: Db, token: string) {
   const [r] = await tx`select id, status, email_bis > now() as gueltig from tco.registrierungen where email_token_hash = ${sha256(token)} for update`;
   if (!r) throw new BusinessError('Der Bestätigungslink ist ungültig oder wurde bereits verwendet.', 404);
   if (r.status !== 'EMAIL') throw new BusinessError('Diese Registrierung ist bereits bestätigt.', 409);
-  if (!r.gueltig) throw new BusinessError('Der Bestätigungslink ist abgelaufen. Bitte registrieren Sie sich erneut.', 410);
+  if (!r.gueltig) throw new BusinessError('Der Bestätigungslink ist abgelaufen. Bitte registriere dich erneut.', 410);
   await tx`update tco.registrierungen set status = 'OFFEN', email_bestaetigt_am = now(), email_token_hash = null where id = ${r.id}`;
   return bestaetigen(tx, Number(r.id), { zuordnung: { art: 'NEU' }, bemerkung: 'automatisch nach E-Mail-Bestätigung' }, 'Selbstregistrierung');
 }

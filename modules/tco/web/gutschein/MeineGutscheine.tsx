@@ -67,7 +67,7 @@ export function MeineGutscheine() {
                   <Input style={{ width: '100%' }} value={code} maxlength={40} placeholder="XXXX-XXXX-XXXX" accessibleName="Einlösecode" onInput={(x) => setCode(x.target.value)} /></label>
                 <Button design="Emphasized" disabled={busy || !code.trim()} onClick={einloesen}>Einlösen</Button>
               </div>
-              <Text className="portal-muted portal-small">Eingelöst wird für {d.person}. Das Guthaben erscheint danach unten und auf Ihrer nächsten Hallenrechnung als eigene Zeile.</Text>
+              <Text className="portal-muted portal-small">Eingelöst wird für {d.person}. Das Guthaben erscheint danach unten und auf deiner nächsten Hallenrechnung als eigene Zeile.</Text>
             </Section>
           )}
           {!d.hinweis && kaufbar && angebot && (kauf.art === 'WERT' || d.zehnerkarte_preis) && (
@@ -104,7 +104,7 @@ export function MeineGutscheine() {
               <Text className="portal-muted portal-small">
                 {kauf.art === 'STUNDEN' ? 'Zehn Hallenstunden, egal zu welcher Tageszeit. ' : 'Der Gutschein gilt für alles auf der Hallenrechnung. '}
                 Gültig bis Ende des dritten Jahres.
-                {angebot.gutschein_ueberweisung ? ' Bei der Bestellung erhalten Sie einen QR-Code für die Überweisung; gültig wird der Gutschein, sobald die Zahlung eingegangen ist.' : ''}
+                {angebot.gutschein_ueberweisung ? ' Bei der Bestellung erhältst du einen QR-Code für die Überweisung; gültig wird der Gutschein, sobald die Zahlung eingegangen ist.' : ''}
                 {' '}Danach {kauf.fuer_mich ? 'steht das Guthaben unten.' : 'stehen Code und Gutschein (PDF) unter „Gekauft“ – zum Ausdrucken oder Weiterschicken.'}
                 {angebot.hinweis ? ` ${angebot.hinweis}` : ''}
               </Text>
@@ -168,7 +168,7 @@ export function MeineGutscheine() {
               <tr><td>Betrag</td><td><b>{eur(ueb.betrag)}</b></td></tr>
               <tr><td>Verwendungszweck</td><td><b>{ueb.zweck}</b></td></tr>
             </tbody></table>
-            <Text>Gültig wird der Gutschein, sobald die Zahlung beim Verein eingegangen ist – dann stehen Code und PDF hier unter „Gekauft“. Die Angaben finden Sie dort jederzeit wieder.</Text>
+            <Text>Gültig wird der Gutschein, sobald die Zahlung beim Verein eingegangen ist – dann stehen Code und PDF hier unter „Gekauft“. Die Angaben findest du dort jederzeit wieder.</Text>
           </div>
         </Dialog>
       )}

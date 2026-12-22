@@ -300,7 +300,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
       {edit && (
         <FlexBox wrap="Wrap" style={{ gap: '0.5rem', margin: '0.5rem 0' }}>
           <Button design="Emphasized" icon="save" disabled={busy || !geaendert} onClick={() => sichern()}>Sichern</Button>
-          <Button icon="email" disabled={busy} onClick={testmail} tooltip="Sendet das Rundschreiben mit den Anhängen nur an Ihre eigene E-Mail-Adresse">Testmail an mich</Button>
+          <Button icon="email" disabled={busy} onClick={testmail} tooltip="Sendet das Rundschreiben mit den Anhängen nur an deine eigene E-Mail-Adresse">Testmail an mich</Button>
           <Button icon="copy" design="Transparent" disabled={busy} onClick={kopieren}>Kopieren</Button>
           <Button icon="delete" design="Transparent" disabled={busy} onClick={() => setFrage('loeschen')}>Entwurf löschen</Button>
         </FlexBox>

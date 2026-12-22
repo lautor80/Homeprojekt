@@ -78,7 +78,7 @@ export function ZweiFaktorDialog({ onClose, pflicht }: { onClose: () => void; pf
             ? 'Nach dem Abschalten genügt zur Anmeldung wieder das Kennwort allein.'
             : 'Es werden 10 neue Notfallcodes erstellt; die bisherigen gelten dann nicht mehr.'}
         </Text>
-        <Label for="zf-kennwort" required>Zur Bestätigung Ihr Kennwort</Label>
+        <Label for="zf-kennwort" required>Zur Bestätigung dein Kennwort</Label>
         <Input id="zf-kennwort" type="Password" style={{ width: '100%' }} value={eingabe} onInput={(e) => setEingabe(e.target.value)}
                onKeyDown={(e) => e.key === 'Enter' && eingabe && mitKennwortSenden()} />
       </>

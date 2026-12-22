@@ -93,7 +93,7 @@ export function AuftragEingang({ nr, onUebernommen }: { nr: string; onUebernomme
       if (!f) {
         const st = ordnerMoeglich ? await ordnerStatus().catch(() => null) : null;
         setError(!st ? 'Kein Ablageordner verbunden – die Datei liegt im Ablageordner des PCs, von dem sie übernommen wurde (Aufträge → „Ablageordner“).'
-          : `„${name}“ liegt nicht (mehr) im Unterordner „${UNTERORDNER_EINGANG}“ Ihres Ablageordners – sie wurde umbenannt, verschoben oder an einem anderen PC übernommen.`);
+          : `„${name}“ liegt nicht (mehr) im Unterordner „${UNTERORDNER_EINGANG}“ deines Ablageordners – sie wurde umbenannt, verschoben oder an einem anderen PC übernommen.`);
         return;
       }
       const url = URL.createObjectURL(f);

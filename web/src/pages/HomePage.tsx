@@ -142,7 +142,7 @@ export function HomePage() {
       })}
 
       {bereiche.length === 0 && (
-        <div className="portal-section"><div className="portal-empty">Ihnen sind noch keine Anwendungen zugeordnet. Bitte wenden Sie sich an die Administration.</div></div>
+        <div className="portal-section"><div className="portal-empty">Dir sind noch keine Anwendungen zugeordnet. Bitte wende dich an die Administration.</div></div>
       )}
 
       {bereiche.length > 0 && <AnordnungFuss ausgeblendet={ausgeblendet} kachel={kachel} />}

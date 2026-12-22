@@ -39,4 +39,4 @@ Hinweise und Tabellen als Karten mit grauem Rand; Fußband mit orangefarbener Li
 python3 scripts/anleitung.py --pdf hallenbuchung   # nur eine Anleitung neu erzeugen
 ```
 
-**Anrede:** „Halle buchen“ duzt die Leser (persönliches Du). Die beiden Anmelde-Anleitungen verwenden noch „Sie“.
+**Anrede:** „Halle buchen“ duzt die Leser (persönliches Du). Die beiden Anmelde-Anleitungen duzen ebenfalls (seit Dezember 2026; die PDFs sind noch nicht neu erzeugt).

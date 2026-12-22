@@ -110,7 +110,7 @@ export const TRANSPORT_VERBINDUNGEN: VerbindungDef[] = [
   id: V_MAIL, text: 'Euroflex E-Mail-Versand (Outlook 365, n8n)', reiter: 'E-Mail',
   beschreibung: 'n8n-Workflow „Euroflex Mailversand“: E-Mails zum Auftrag mit ausgewählten Anhängen über Outlook 365, aus dem Postfach des angemeldeten Benutzers. '
     + 'Jede E-Mail geht parallel als eigene E-Mail an die feste zweite Adresse. Der Webhook-Schlüssel muss dem Wert der n8n-Zugangsdatei am Webhook-Knoten (Name X-Euroflex-Key) entsprechen. '
-    + 'Der Test prüft Erreichbarkeit, Workflow, Schlüssel und das Postfach Ihres Benutzers, ohne eine E-Mail zu senden. Einrichtung: docs/n8n/EUROFLEX-MAILVERSAND.md.',
+    + 'Der Test prüft Erreichbarkeit, Workflow, Schlüssel und das Postfach deines Benutzers, ohne eine E-Mail zu senden. Einrichtung: docs/n8n/EUROFLEX-MAILVERSAND.md.',
   auth: ['header', 'keine'],
   header_name: 'X-Euroflex-Key',
   felder: { url: 'Webhook-URL (z. B. http://n8n:5678/webhook/euroflex-mailversand)', geheimnis: 'Webhook-Schlüssel', header_name: 'Header-Name' },
@@ -144,7 +144,7 @@ export const TRANSPORT_VERBINDUNGEN: VerbindungDef[] = [
     if (r.json.status !== 'ok') return { ok: false, text: `n8n erreichbar, ${key} – aber Microsoft 365 lehnt das Postfach ${postfach ?? ''} ab: ${String(r.json.fehler ?? 'unbekannter Fehler')}` };
     return postfach
       ? { ok: true, text: `n8n erreichbar, Workflow aktiv, ${key}, Postfach ${postfach} erreichbar (es wurde keine E-Mail versendet).` }
-      : { ok: true, text: `n8n erreichbar, Workflow aktiv, ${key}. Für Ihren Benutzer ist kein Postfach hinterlegt – die Anmeldung an Microsoft 365 wurde nicht geprüft.` };
+      : { ok: true, text: `n8n erreichbar, Workflow aktiv, ${key}. Für deinen Benutzer ist kein Postfach hinterlegt – die Anmeldung an Microsoft 365 wurde nicht geprüft.` };
   },
 },
   // Posteingang: Knopf „Jetzt abrufen“ startet den n8n-Workflow „Euroflex Maileingang“ (eingang/logik.ts)
@@ -195,7 +195,7 @@ export async function versandBereit(absender?: string | null): Promise<{ v: Verb
   // Rechnungsversand: festes Postfach (z. B. Buchhaltung) – unabhängig vom Postfach des Benutzers
   const postfach = absender?.trim() || postfachFuer(e, aktuellerBenutzer());
   if (!postfach) {
-    throw new BusinessError('Für Ihren Benutzer ist kein Postfach hinterlegt: E-Mail-Adresse am Benutzer eintragen oder das Postfach in der Anbindung „Euroflex E-Mail-Versand“ zuordnen.');
+    throw new BusinessError('Für deinen Benutzer ist kein Postfach hinterlegt: E-Mail-Adresse am Benutzer eintragen oder das Postfach in der Anbindung „Euroflex E-Mail-Versand“ zuordnen.');
   }
   return { v, e, postfach };
 }

@@ -115,7 +115,7 @@ function eingabePruefen(e: ZeitEingabe) {
 export async function zeitMelden(tx: Db, mitglied: { adrnr: string; name: string }, e: ZeitEingabe, benutzer: string): Promise<number> {
   eingabePruefen(e);
   if (!(await meldbareProjekte(tx, mitglied.adrnr)).some((p) => p.id === e.projekt_id)) {
-    throw new BusinessError('Auf dieses Projekt können Sie keine Stunden melden – Sie sind dort nicht eingeplant oder das Projekt läuft nicht.', 403);
+    throw new BusinessError('Auf dieses Projekt kannst du keine Stunden melden – du bist dort nicht eingeplant oder das Projekt läuft nicht.', 403);
   }
   await vorgangPruefen(tx, e.projekt_id, e.vorgang_id);
   const [r] = await tx`insert into tco.hh_projekt_zeit (projekt_id, vorgang_id, adrnr, name, datum, stunden, taetigkeit, erfasst_von)
