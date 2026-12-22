@@ -14,6 +14,8 @@ import { kfKonto } from './kontenfindung-werte.js';
 import { trefferAuffaellig, type Quelle } from './treffer.js';
 import { offenePostenLesen, postenZumBetrag, zahlerIban, zahlerLesen, zahlerText } from './zahler.js';
 import { betragLesen as betrag } from '../../../../server/src/zahlen.js';
+import { bankformat, camtLesen, mt940Lesen, zusammenfuehren, type Kontoauszug } from '../../../../server/src/lib/kontoauszug.js';
+import { entpacken, istZip } from '../../../../server/src/lib/zip.js';
 
 /** Bankimport (BANK_FILE_READ, BANK_MATCH_EXISTING, BANK_PROPOSE_ACCOUNTS, BANK_PROPOSE_DOCS) */
 
@@ -106,8 +108,61 @@ export function rechnungAmBetrag<R extends { rgnr_txt: string; kunde: string; of
   return null;
 }
 
-/** CSV-Umsatzexport der Bank lesen (IF-09) */
-export function bankDateiLesen(buf: Buffer) {
+/** gelesene Bankdatei: Umsätze ohne Ergebnis des Abgleichs */
+export type DateiUmsatz = Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle'>;
+export interface GeleseneDatei {
+  umsaetze: DateiUmsatz[];
+  iban: string | null;
+  info: string;
+  /** Schlusssaldo laut Bank (camt/MT940); null = aus „Saldo nach Buchung“ der CSV-Datei */
+  endsaldo: number | null;
+  hinweise: string[];
+}
+
+/** Kontoauszug (camt/MT940, auch aus FinTS) in die Zeilen des Bankimports übernehmen */
+export function auszugUebernehmen(k: Kontoauszug, format = k.format === 'CAMT' ? 'camt' : 'MT940'): GeleseneDatei {
+  if (!k.umsaetze.length) throw new BusinessError(`In der ${format}-Datei wurden keine gebuchten Umsätze erkannt.`);
+  let id = 0;
+  return {
+    umsaetze: k.umsaetze.map((u) => ({
+      id: ++id, datum: u.datum, valuta: u.valuta, name: u.name, zweck: u.zweck, buchungstext: u.buchungstext.toUpperCase(),
+      betrag: u.betrag, saldo: null, zahlerIban: zahlerIban(u.iban),
+    })),
+    iban: k.iban, info: k.info, endsaldo: k.endsaldo,
+    hinweise: k.vorgemerkt ? [`${k.vorgemerkt} vorgemerkte Umsätze sind noch nicht gebucht und wurden nicht übernommen.`] : [],
+  };
+}
+
+/**
+ * Bankdatei lesen (IF-09): CSV-Umsatzexport, camt.052/.053 (XML, auch mehrere Dateien als ZIP) oder MT940. Das Format
+ * wird am Inhalt erkannt.
+ */
+export function bankDateiLesen(buf: Buffer): GeleseneDatei {
+  if (istZip(buf)) {
+    const dateien = entpacken(buf).filter((d) => d.inhalt.length && !d.name.endsWith('/'));
+    if (!dateien.length) throw new BusinessError('Das ZIP-Archiv ist leer.');
+    const teile = dateien.map((d) => {
+      const t = d.inhalt.toString('utf8');
+      const f = bankformat(t);
+      if (f === 'CSV') throw new BusinessError(`${d.name}: Im ZIP-Archiv werden nur camt- und MT940-Dateien gelesen.`);
+      return f === 'CAMT' ? camtLesen(t) : mt940Lesen(d.inhalt.toString('latin1'));
+    });
+    return auszugUebernehmen(fehlerText(() => zusammenfuehren(teile)));
+  }
+  const roh = buf.toString('utf8');
+  const f = bankformat(roh);
+  if (f === 'CAMT') return auszugUebernehmen(fehlerText(() => camtLesen(roh)));
+  if (f === 'MT940') return auszugUebernehmen(fehlerText(() => mt940Lesen(dekodieren(buf))));
+  return csvLesen(buf);
+}
+
+/** Fehler der Leser als fachliche Meldung */
+function fehlerText<T>(f: () => T): T {
+  try { return f(); } catch (e) { throw e instanceof BusinessError ? e : new BusinessError((e as Error).message); }
+}
+
+/** CSV-Umsatzexport der Bank lesen (Spalten wie im Export der Volksbank) */
+function csvLesen(buf: Buffer): GeleseneDatei {
   const text = dekodieren(buf).replace(/^sep=.\r?\n/i, '');
   const rows = csvParse(text, ';');
   if (!rows.length) throw new BusinessError('Die Datei enthält keine Umsätze.');
@@ -122,7 +177,7 @@ export function bankDateiLesen(buf: Buffer) {
     throw new BusinessError(`Keine Bankdatei: Spalten Buchungstag/Verwendungszweck/Betrag nicht gefunden. Erste Zeile: "${rows[0].join(';').slice(0, 120)}"`);
   }
   const f = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').replace(/\s*\n\s*/g, ' ').trim() : '');
-  const umsaetze: Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle'>[] = [];
+  const umsaetze: DateiUmsatz[] = [];
   let id = 0;
   for (const r of rows.slice(1)) {
     const d = datum(f(r, c.tag));
@@ -138,7 +193,7 @@ export function bankDateiLesen(buf: Buffer) {
   const erste = rows[1] ?? [];
   const iban = f(erste, c.ktoIban).replace(/\s/g, '').toUpperCase() || null;
   const info = [f(erste, c.kto), iban, f(erste, c.bank)].filter(Boolean).join(' · ');
-  return { umsaetze, iban, info };
+  return { umsaetze, iban, info, endsaldo: null, hinweise: [] };
 }
 
 /** Endsaldo des letzten Buchungstags über die Kette „Saldo nach Buchung“ */
@@ -176,11 +231,11 @@ export async function dauerbelege(db: Db, konto: string, internenr: string[], da
  * Datei verarbeiten: Abgleich mit vorhandenen Buchungen, Vorbelegung, Belegvorschlag.
  * `offeneBelege`: nicht zugeordnete Paperless-Belege (für den Vorschlag „offener Beleg mit gleichem Betrag“).
  */
-export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
+export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | GeleseneDatei,
   offeneBelege: { id: number; datum: string | null; betrag: number | null }[]): Promise<BankDatei> {
-  const d = bankDateiLesen(buf);
+  const d = Buffer.isBuffer(quelle) ? bankDateiLesen(quelle) : quelle;
   const laeufe = await offeneLaeufe(db);
-  const hinweise: string[] = [];
+  const hinweise: string[] = [...d.hinweise];
 
   // IBAN-Prüfung gegen das FI-Konto (E13)
   if (d.iban) {
@@ -458,7 +513,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
   }
 
   return {
-    konto, info: d.info, iban: d.iban, von, bis, endsaldo: endsaldo(u, bis),
+    konto, info: d.info, iban: d.iban, von, bis, endsaldo: d.endsaldo ?? endsaldo(u, bis),
     saldoFi: await kontostand(db, konto, bis), umsaetze: u, hinweise, laeufe,
   };
 }

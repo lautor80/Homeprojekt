@@ -192,7 +192,7 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
       {mit('fikonten') && (
       <Panel headerText="FI-Belege: Konten" fixed>
         <FormGrid>
-          <TextField label="Konten mit Bankdatei (CSV-Umsatzexport)" value={t('fi_bankkonten')} onChange={s('fi_bankkonten')} readonly={ro} placeholder="1200,654" />
+          <TextField label="Konten mit Bankdatei (CSV, camt, MT940 oder Abruf per FinTS)" value={t('fi_bankkonten')} onChange={s('fi_bankkonten')} readonly={ro} placeholder="1200,654" />
           <TextField label="Kasse und Konten ohne Bankdatei (manuelle Buchung)" value={t('fi_manuell_konten')} onChange={s('fi_manuell_konten')} readonly={ro} placeholder="1000,1210,1220" />
         </FormGrid>
       </Panel>

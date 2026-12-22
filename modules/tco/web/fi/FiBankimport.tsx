@@ -295,9 +295,9 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
 
       {!manuell && konto && (
         <div style={{ marginBottom: '0.75rem' }}>
-          <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${konto}`, annehmen: (fs) => { dateiLaden(fs[0]); } }} accept=".csv,.txt,text/csv,text/plain" multiple={false}
-                         groesse={datei ? 'Dot' : 'Spot'} titel="Bankdatei (CSV) hier ablegen"
-                         text="Umsatzexport der Bank hierher ziehen oder klicken zum Auswählen – danach werden die Umsätze abgeglichen und Belege vorgeschlagen." />
+          <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${konto}`, annehmen: (fs) => { dateiLaden(fs[0]); } }} accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,text/csv,text/plain,text/xml,application/xml,application/zip" multiple={false}
+                         groesse={datei ? 'Dot' : 'Spot'} titel="Bankdatei (CSV, camt oder MT940) hier ablegen"
+                         text="Umsatzexport der Bank hierher ziehen oder klicken zum Auswählen (CSV, camt.052/.053 als XML oder ZIP, MT940) – danach werden die Umsätze abgeglichen und Belege vorgeschlagen." />
         </div>
       )}
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
