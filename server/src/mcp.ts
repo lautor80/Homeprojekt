@@ -11,7 +11,8 @@
  * Nur lesend, auf drei Ebenen:
  *  1. Werkzeuge: kein schreibendes Werkzeug. „lesen“ ruft ausschließlich GET-Schnittstellen der Module auf.
  *  2. Rechte: Jeder Aufruf läuft mit den Rechten des Schlüssels durch die normale Berechtigungsprüfung.
- *  3. Protokoll: Jeder Werkzeugaufruf steht im Server-Log („MCP-Aufruf“: Modul, Schlüssel, Werkzeug, Pfad).
+ *  3. Protokoll: Jeder Werkzeugaufruf steht im Server-Log („MCP-Aufruf“: Modul, Schlüssel, Werkzeug, Pfad) und in der Tabelle
+ *     core.mcp_protokoll (180 Tage) – im Portal beim API-Schlüssel unter „Zugriffe“ (22.12.2026).
  * Notschalter: MCP=false in der Stack-Datei schaltet alle Endpunkte ab (404).
  *
  * Beschreibung: docs/portal/mcp-server.md
@@ -21,6 +22,7 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
 import { hasPermission } from './permissions.js';
 import type { ServerModule } from './module.js';
+import { sql } from './db.js';
 
 const SCHLUESSEL = 'pk_[a-z0-9_]+?_[A-Za-z0-9_-]{32,}';
 /** Schlüssel im Pfad des Modul-Endpunkts (für Clients, die keine Kopfzeile setzen können) */
@@ -67,7 +69,7 @@ export function leseRoutenSammeln(app: FastifyInstance): Map<string, LeseRoute[]
 }
 
 /** ein Modul, auf das der Aufrufer Zugriff hat */
-interface Zugang { modul: ServerModule; schluessel: string; name: string; rechte: Set<string> }
+interface Zugang { modul: ServerModule; schluessel: string; id: string | null; name: string; rechte: Set<string> }
 
 const nurLesen = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -144,6 +146,27 @@ const kuerzen = (t: string) => (t.length > MAX_ZEICHEN
 function schluesselLesen(req: FastifyRequest): string[] {
   const roh = (req.params as { schluessel?: string }).schluessel ?? /^bearer\s+(\S+)/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
   return [...new Set(decodeURIComponent(roh).split(/[,+\s]+/).filter(Boolean))].slice(0, 10);
+}
+
+/**
+ * Werkzeugaufruf in core.mcp_protokoll festhalten (wer hat wann was gelesen). Bei mehreren Schlüsseln zählt der des
+ * gewählten Moduls; „uebersicht“ ohne Modul wird beim ersten Schlüssel vermerkt. Das Protokoll darf den Aufruf nie stören.
+ */
+async function protokollieren(req: FastifyRequest, zugaenge: Zugang[], werkzeug: string, a: Record<string, unknown>, e: Ergebnis, dauer: number) {
+  try {
+    const z = zugaenge.find((x) => x.modul.id === String(a.modul ?? '')) ?? zugaenge[0];
+    const pfad = werkzeug === 'lesen' ? String(a.pfad ?? '') : werkzeug === 'handbuch' ? String(a.kapitel ?? a.suche ?? '') || null
+      : werkzeug === 'abfragen_suchen' ? [a.bereich, a.stichwort].filter(Boolean).join(' / ') || null : null;
+    const parameter = werkzeug === 'lesen' && a.parameter && Object.keys(a.parameter as object).length ? a.parameter : null;
+    const t = e.content[0]?.text ?? '';
+    await sql`insert into core.mcp_protokoll (api_key_id, schluessel, modul, werkzeug, pfad, parameter, fehler, meldung, zeichen, dauer_ms, ip)
+              values (${z.id}, ${z.name}, ${a.modul ? String(a.modul) : z.modul.id}, ${werkzeug.slice(0, 60)}, ${pfad ? pfad.slice(0, 500) : null},
+                      ${parameter ? sql.json(parameter as never) : null}, ${!!e.isError}, ${e.isError ? t.slice(0, 500) : null},
+                      ${t.length}, ${dauer}, ${req.ip})`;
+    if (Math.random() < 0.02) await sql`delete from core.mcp_protokoll where zeit < now() - interval '180 days'`;
+  } catch (err) {
+    req.log.warn({ err }, 'MCP-Protokoll konnte nicht geschrieben werden');
+  }
 }
 
 export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: Map<string, LeseRoute[]>, aktiv: boolean) {
@@ -233,8 +256,10 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
         case 'tools/call': {
           const name = String(p.name ?? '');
           const args = (p.arguments ?? {}) as Record<string, unknown>;
+          const start = Date.now();
           const e = await werkzeug(req, zugaenge, name, args);
           req.log.info({ mcp: { modul: args.modul ?? zugaenge[0].modul.id, schluessel: zugaenge.map((z) => z.name).join(','), werkzeug: name, pfad: args.pfad ?? null, fehler: !!e.isError } }, 'MCP-Aufruf');
+          await protokollieren(req, zugaenge, name, args, e, Date.now() - start);
           return e;
         }
         default: throw Object.assign(new Error(`Methode „${methode}“ wird nicht unterstützt.`), { code: -32601 });
@@ -268,7 +293,7 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
       if (!k || k.module !== m.id) {
         return reply.code(401).header('www-authenticate', 'Bearer').send({ message: `MCP nur mit einem API-Schlüssel des Moduls „${m.id}“.` });
       }
-      return rpc(req, reply, [{ modul: m, schluessel: schluesselLesen(req)[0], name: k.name, rechte: req.user!.permissions }]);
+      return rpc(req, reply, [{ modul: m, schluessel: schluesselLesen(req)[0], id: k.id, name: k.name, rechte: req.user!.permissions }]);
     };
     app.post(basis, handler);
     app.post(`${basis}/:schluessel`, handler);
@@ -284,10 +309,10 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
       const r = await app.inject({ method: 'GET', url: '/api/key', remoteAddress: req.ip, headers: { authorization: `Bearer ${s}` } });
       if (r.statusCode === 429) return reply.code(429).send(JSON.parse(r.body));
       if (r.statusCode !== 200) return reply.code(401).header('www-authenticate', 'Bearer').send({ message: 'Ungültiger, gesperrter oder abgelaufener API-Schlüssel.' });
-      const k = JSON.parse(r.body) as { module: string; name: string; permissions: string[] };
+      const k = JSON.parse(r.body) as { id: string; module: string; name: string; permissions: string[] };
       const m = nachId.get(k.module);
       if (!m || zugaenge.some((z) => z.modul.id === m.id)) continue; // Basis-Schlüssel oder zweiter Schlüssel desselben Moduls
-      zugaenge.push({ modul: m, schluessel: s, name: k.name, rechte: new Set(k.permissions.filter((p) => p.startsWith(`${m.id}.`))) });
+      zugaenge.push({ modul: m, schluessel: s, id: k.id ?? null, name: k.name, rechte: new Set(k.permissions.filter((p) => p.startsWith(`${m.id}.`))) });
     }
     if (!zugaenge.length) {
       return reply.code(401).header('www-authenticate', 'Bearer').send({ message: 'MCP: bitte einen oder mehrere API-Schlüssel der Module mitgeben (durch Komma getrennt).' });

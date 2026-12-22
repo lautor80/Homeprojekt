@@ -90,6 +90,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** wie Anlegen.
 - **Danach:** Der bisherige Schlüssel ist **sofort ungültig**; trag den neuen im Fremdsystem (z. B. n8n) ein.
 
+### Zugriffe des KI-Assistenten ansehen
+- **So geht es:** Reiter **API-Schlüssel** → Spalte **KI-Zugriffe (30 Tage)** zeigt, wie oft ein Schlüssel über den KI-Zugang (MCP-Server, z. B. Claude) gelesen hat → Schlüssel öffnen → **Zugriffe**.
+- **Wer darf:** Administrator mit dem Recht *… API-Schlüssel anzeigen*.
+- **Danach:** Eine Liste zeigt jeden Aufruf der letzten 180 Tage mit Zeit, Modul, Werkzeug (Übersicht, Abfragen suchen, Daten lesen, Handbuch), gelesenem Pfad, Ergebnis und IP. So siehst du genau, welche Daten der Assistent abgefragt hat. Ändern kann der KI-Zugang nichts; bei Verdacht den Schlüssel **sperren**.
+
+![Dialog „Zugriffe über den KI-Zugang“: jeder Leseaufruf mit Zeit, Werkzeug, Pfad und Ergebnis (Testdaten)](bilder/schnittstellen-ki-zugriffe.png)
+
 ### API-Schlüssel sperren / entsperren
 - **So geht es:** Schlüssel öffnen → **Sperren** bzw. **Entsperren** → Begründung → bestätigen.
 - **Wer darf:** wie Anlegen.

@@ -20,8 +20,14 @@ import { DIALOG_BREITE } from '../geraet';
 interface ApiKey {
   id: string; module: string; moduleName: string; name: string; prefix: string; permissions: string[];
   expires_on: string | null; active: boolean; status: 'Aktiv' | 'Gesperrt' | 'Abgelaufen';
-  created_at: string; created_by: string; last_used_at: string | null; last_used_ip: string | null;
+  created_at: string; created_by: string; last_used_at: string | null; last_used_ip: string | null; ki_zugriffe: number;
 }
+interface Zugriff {
+  id: number; zeit: string; modul: string; werkzeug: string; pfad: string | null; parameter: Record<string, unknown> | null;
+  fehler: boolean; meldung: string | null; zeichen: number | null; dauer_ms: number | null; ip: string | null;
+}
+interface Zugriffe { gesamt: number; tage30: number; fehler: number; eintraege: Zugriff[] }
+const WERKZEUG: Record<string, string> = { uebersicht: 'Übersicht', abfragen_suchen: 'Abfragen suchen', lesen: 'Daten lesen', handbuch: 'Handbuch' };
 type Edit = { id?: string; module: string; name: string; permissions: string[]; expires_on: string | null; active?: boolean };
 
 const statusState = { Aktiv: 'Positive', Gesperrt: 'Negative', Abgelaufen: 'Critical' } as const;
@@ -39,6 +45,7 @@ export function ApiKeysPage() {
   const sperre = useSperre('API_KEY', original ? `${original.module}/${original.name}` : null, darfAendern, { bezeichnung: `API-Schlüssel ${edit?.name ?? ''}` });
   const mayEdit = darfAendern && sperre.eigen;
   const [shown, setShown] = useState<{ key: string; module: string } | null>(null);
+  const [zugriffe, setZugriffe] = useState<{ id: string; name: string } | null>(null);
   const [confirm, setConfirm] = useState<'sperren' | 'entsperren' | 'rotate' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,6 +92,7 @@ export function ApiKeysPage() {
     { Header: 'Berechtigungen', accessor: (r: Record<string, any>) => r.permissions.length, id: 'perms', width: 140, hAlign: 'End' },
     { Header: 'Gültig bis', accessor: 'expires_on', width: 110, Cell: ({ value }: CellInstance) => datum(value) || 'unbegrenzt' },
     { Header: 'Zuletzt genutzt', accessor: 'last_used_at', width: 170, Cell: ({ value }: CellInstance) => (value ? fmtDateTime(value) : 'nie') },
+    { Header: 'KI-Zugriffe (30 Tage)', accessor: 'ki_zugriffe', width: 150, hAlign: 'End' },
     { Header: 'Status', accessor: 'status', width: 120,
       Cell: ({ value }: CellInstance) => <ObjectStatus state={statusState[value as ApiKey['status']]}>{value}</ObjectStatus> },
   ];
@@ -134,7 +142,10 @@ export function ApiKeysPage() {
         style={{ width: DIALOG_BREITE.XL }}
         footer={
           <FussLeiste
-            startContent={edit?.id ? <ChangeHistoryButton objectType="API_KEY" objectKey={`${edit.module}/${edit.name}`} /> : undefined}
+            startContent={edit?.id ? <>
+              <ChangeHistoryButton objectType="API_KEY" objectKey={`${edit.module}/${edit.name}`} />
+              <Button design="Transparent" icon="history" onClick={() => setZugriffe({ id: edit.id!, name: edit.name })}>Zugriffe</Button>
+            </> : undefined}
             endContent={<>
               {mayEdit && edit?.id && <Button icon="refresh" onClick={() => setConfirm('rotate')}>Neuer Schlüssel</Button>}
               {mayEdit && edit?.id && (edit.active
@@ -171,6 +182,7 @@ export function ApiKeysPage() {
       </Dialog>
 
       <SchluesselDialog shown={shown} onClose={() => setShown(null)} />
+      <ZugriffeDialog schluessel={zugriffe} onClose={() => setZugriffe(null)} />
 
       <ConfirmDialog
         open={!!confirm}
@@ -222,6 +234,38 @@ function SchluesselDialog({ shown, onClose }: { shown: { key: string; module: st
       </div>
       <Label>Verwendung</Label>
       <TextArea readonly rows={5} value={beispiel} style={{ width: '100%', fontFamily: 'monospace', marginTop: '0.25rem' }} />
+    </Dialog>
+  );
+}
+
+/**
+ * Zugriffsprotokoll des KI-Zugangs (MCP): wann mit diesem Schlüssel welche Daten gelesen wurden (180 Tage, neueste 500).
+ */
+function ZugriffeDialog({ schluessel, onClose }: { schluessel: { id: string; name: string } | null; onClose: () => void }) {
+  const daten = useLoad(() => (schluessel ? api.get<Zugriffe>(`/api/admin/api-keys/${schluessel.id}/zugriffe`) : Promise.resolve(null)), [schluessel?.id]);
+  const spalten: AnalyticalTableColumnDefinition[] = [
+    { Header: 'Zeit', accessor: 'zeit', width: 160, Cell: ({ value }: CellInstance) => fmtDateTime(value) },
+    { Header: 'Modul', accessor: 'modul', width: 100 },
+    { Header: 'Werkzeug', accessor: (r: Record<string, any>) => WERKZEUG[r.werkzeug] ?? r.werkzeug, id: 'werkzeug', width: 140 },
+    { Header: 'Gelesen', id: 'pfad', minWidth: 220,
+      accessor: (r: Record<string, any>) => [r.pfad, r.parameter ? new URLSearchParams(r.parameter as Record<string, string>).toString() : '']
+        .filter(Boolean).join('?') },
+    { Header: 'Ergebnis', id: 'ergebnis', width: 200,
+      accessor: (r: Record<string, any>) => (r.fehler ? r.meldung ?? 'Fehler' : `${(r.zeichen ?? 0).toLocaleString('de-DE')} Zeichen`),
+      Cell: ({ row, value }: CellInstance) => <ObjectStatus state={row.original.fehler ? 'Negative' : 'None'}>{value}</ObjectStatus> },
+    { Header: 'IP', accessor: 'ip', width: 130 },
+  ];
+  const d = daten.data;
+  return (
+    <Dialog open={!!schluessel} headerText={`Zugriffe über den KI-Zugang – ${schluessel?.name ?? ''}`} style={{ width: DIALOG_BREITE.XL }}
+            onClose={onClose} footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
+      {daten.error && <MessageStrip design="Negative" hideCloseButton>{daten.error}</MessageStrip>}
+      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        Hier steht jeder Aufruf, mit dem ein KI-Assistent (z. B. Claude) über diesen Schlüssel Daten gelesen hat – 180 Tage lang.
+        {d ? ` Gesamt ${d.gesamt}, davon ${d.tage30} in den letzten 30 Tagen, ${d.fehler} mit Fehler.` : ''}
+      </MessageStrip>
+      <PortalTabelle minRows={1} columns={spalten} data={d?.eintraege ?? []} loading={daten.loading} sortable filterable
+                     visibleRows={12} noDataText="Mit diesem Schlüssel wurde noch nichts über den KI-Zugang gelesen" />
     </Dialog>
   );
 }

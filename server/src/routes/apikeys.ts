@@ -34,7 +34,7 @@ export async function apiKeyRoutes(app: FastifyInstance) {
   /** Für den Aufrufer: Infos zum eigenen Schlüssel (Verbindungstest). */
   app.get('/api/key', async (req, reply) => {
     if (!req.user?.apiKey) return reply.code(401).send({ message: 'Nur mit API-Schlüssel (Authorization: Bearer …).' });
-    const [k] = await sql`select module, name, permissions, expires_on from core.api_keys where id = ${req.user.apiKey.id}`;
+    const [k] = await sql`select id, module, name, permissions, expires_on from core.api_keys where id = ${req.user.apiKey.id}`;
     return k;
   });
 
@@ -42,13 +42,27 @@ export async function apiKeyRoutes(app: FastifyInstance) {
     const mods = new Map([['core', 'Basis'], ...activeModules().map((m) => [m.id, m.name] as [string, string])]);
     const rows = await sql`
       select id, module, name, prefix, permissions, to_char(expires_on, 'YYYY-MM-DD') as expires_on, active,
-             created_at, created_by, last_used_at, last_used_ip
-        from core.api_keys order by module, name`;
+             created_at, created_by, last_used_at, last_used_ip,
+             (select count(*)::int from core.mcp_protokoll p where p.api_key_id = k.id and p.zeit > now() - interval '30 days') as ki_zugriffe
+        from core.api_keys k order by module, name`;
     return rows.map((r) => ({
       ...r,
       moduleName: mods.get(r.module) ?? `${r.module} (inaktiv)`,
       status: !r.active ? 'Gesperrt' : r.expires_on && r.expires_on < heute() ? 'Abgelaufen' : 'Aktiv',
     }));
+  });
+
+  /** Zugriffe über den KI-Zugang (MCP) mit diesem Schlüssel – neueste zuerst, höchstens 500 (Protokoll: 180 Tage). */
+  app.get('/api/admin/api-keys/:id/zugriffe', { preHandler: requireAuth('core.apikeys:display') }, async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const [zahl] = await sql`select count(*)::int as gesamt,
+                                    count(*) filter (where zeit > now() - interval '30 days')::int as tage30,
+                                    count(*) filter (where fehler)::int as fehler
+                               from core.mcp_protokoll where api_key_id = ${id}`;
+    const eintraege = await sql`
+      select id, zeit, modul, werkzeug, pfad, parameter, fehler, meldung, zeichen, dauer_ms, ip
+        from core.mcp_protokoll where api_key_id = ${id} order by zeit desc, id desc limit 500`;
+    return { ...zahl, eintraege };
   });
 
   app.post('/api/admin/api-keys', { preHandler: requireAuth('core.apikeys:edit') }, async (req) => {

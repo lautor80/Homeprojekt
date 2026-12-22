@@ -5,7 +5,17 @@ Gespräch oder per Diktat in der Handy-App („Wie hoch ist der Wert der offenen
 reicht für alle Module, für die man einen Schlüssel mitgibt, z. B. Euroflex (`transport`) und TC Oberthal (`tco`).
 
 **Nur lesend:** Es gibt kein Werkzeug, das etwas ändert. Claude kann nur GET-Schnittstellen der Module aufrufen, immer mit den
-Rechten des jeweiligen API-Schlüssels. Jeder Aufruf steht im Server-Log („MCP-Aufruf“ mit Modul, Schlüssel, Werkzeug, Pfad).
+Rechten des jeweiligen API-Schlüssels. Jeder Aufruf steht im Server-Log („MCP-Aufruf“ mit Modul, Schlüssel, Werkzeug, Pfad)
+und im **Zugriffsprotokoll** der Datenbank (siehe unten).
+
+## Zugriffsprotokoll (seit 22.12.2026)
+
+Jeder Werkzeugaufruf wird in `core.mcp_protokoll` festgehalten: Zeit, Schlüssel, Modul, Werkzeug, gelesener Pfad mit Parametern,
+Ergebnis (Zahl der Zeichen oder Fehlermeldung), Dauer und IP. Einträge älter als 180 Tage werden gelöscht.
+
+Ansehen: **Administration → Schnittstellen → API-Schlüssel**. Die Spalte „KI-Zugriffe (30 Tage)“ zeigt je Schlüssel die Zahl
+der Aufrufe; im Dialog des Schlüssels öffnet **Zugriffe** die Liste (neueste 500, sortier- und filterbar). Recht: `core.apikeys:display`.
+So lässt sich jederzeit nachvollziehen, welche Daten ein KI-Assistent gelesen hat.
 
 ## Endpunkte
 
@@ -73,7 +83,9 @@ claude mcp add --transport http portal https://<portal>/api/mcp --header "Author
 - Sperren oder neu erzeugen unter API-Schlüssel wirkt sofort, auch für den MCP-Server. Danach die URL im Konnektor anpassen.
 - Die Konnektor-URL enthält die Schlüssel und ist so geheim wie ein Kennwort: nicht teilen, nicht in Dokumente kopieren.
 - Ungültige Schlüssel zählen wie überall: nach 20 Fehlversuchen je IP 15 Minuten Pause.
-- Offen für später: Anmeldung per OAuth statt Schlüssel in der URL, Prüfprotokoll der MCP-Aufrufe in der Datenbank statt nur im
-  Server-Log, ausgewählte schreibende Werkzeuge mit Freigabe.
+- Offen für später: Anmeldung per OAuth statt Schlüssel in der URL, ausgewählte schreibende Werkzeuge mit Freigabe.
+  OAuth ist bewusst zurückgestellt: Es bräuchte einen eigenen Anmeldedienst (Autorisierungsserver mit Client-Registrierung) im
+  Portal. Solange nur ein Konnektor (Torsten) zugreift, bringt der Schlüssel in der URL zusammen mit dem Zugriffsprotokoll,
+  dem Sperren-Knopf und „Neuer Schlüssel“ dieselbe Kontrolle.
 
 Technik: `server/src/mcp.ts`, Test `server/test/mcp.test.ts`.

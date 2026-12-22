@@ -69,7 +69,8 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
 
   r = await rpc(key, 'tools/list');
   const namen = r.body.result.tools.map((t: { name: string }) => t.name);
-  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen']);
+  // „handbuch“ nur, weil Euroflex ein Anwenderhandbuch hat
+  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen', 'handbuch']);
   for (const t of r.body.result.tools) assert.equal(t.annotations.readOnlyHint, true);
 
   r = await rpc(key, 'tools/call', { name: 'uebersicht', arguments: {} });
@@ -90,7 +91,7 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   // Schlüssel im Pfad funktioniert ebenso
   r = await rpc(null, 'tools/list', undefined, `/api/m/transport/mcp/${key}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.result.tools.length, 3);
+  assert.equal(r.body.result.tools.length, 4);
 
   // Schlüssel eines anderen Moduls passt nicht
   r = await rpc(key, 'tools/list', undefined, '/api/m/tco/mcp');
@@ -136,4 +137,16 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   assert.equal(g.statusCode, 405);
 
   assert.equal(schluesselVerbergen(`/api/m/transport/mcp/${key}`), '/api/m/transport/mcp/pk_***');
+
+  // Zugriffsprotokoll in der Datenbank: je Werkzeugaufruf ein Eintrag beim richtigen Schlüssel
+  const liste = await call('GET', '/api/admin/api-keys');
+  const k = liste.body.find((x: { name: string; module: string }) => x.module === 'transport' && x.name === 'claude');
+  assert.ok(k.ki_zugriffe > 0);
+  const zg = await call('GET', `/api/admin/api-keys/${k.id}/zugriffe`);
+  assert.equal(zg.status, 200);
+  assert.equal(zg.body.gesamt, k.ki_zugriffe);
+  assert.ok(zg.body.fehler >= 1);
+  const gelesen = zg.body.eintraege.filter((e: { werkzeug: string; pfad: string; fehler: boolean }) => e.werkzeug === 'lesen' && e.pfad === '/auftraege' && !e.fehler);
+  assert.ok(gelesen.length >= 2, JSON.stringify(zg.body.eintraege));
+  assert.ok(zg.body.eintraege.some((e: { pfad: string; fehler: boolean }) => e.pfad === '/gibt-es-nicht' && e.fehler));
 });
