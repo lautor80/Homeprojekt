@@ -1,8 +1,8 @@
 /**
  * Integrationstest Auswärtsspiele aus nuLiga (ohne Netz, nachgebaute Seiten): Der Spielbericht eines Auswärtsspiels wird
  * schreibgeschützt übernommen (Status „in nuLiga“, Herkunft nuLiga), Heimspiele bleiben unberührt, Korrekturen werden
- * nachgezogen, Unverändertes nicht neu geschrieben, verrechnete Spieltage und im Portal eingereichte Berichte nie
- * überschrieben; im Portal lässt sich ein Auswärtsspiel nicht erfassen.
+ * nachgezogen, Unverändertes nicht neu geschrieben, verrechnete Spieltage nur im Ergebnis korrigiert (gleiche Einsätze unserer
+ * Spieler), im Portal eingereichte Berichte nie überschrieben; im Portal lässt sich ein Auswärtsspiel nicht erfassen.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -119,17 +119,35 @@ test('Auswärtsspiel: unverändert bleibt, Korrektur wird nachgezogen', async ()
   assert.deepEqual(e, { neu: 0, geaendert: 0, gleich: 0, uebersprungen: 0 });
 });
 
-test('Auswärtsspiel: im Portal nicht erfassbar, verrechnet bleibt unverändert', async () => {
+test('Auswärtsspiel: im Portal nicht erfassbar; verrechnet: nur Ergebnis-Korrektur bei gleichen Einsätzen', async () => {
   await assert.rejects(sql.begin((tx) => berichtSpeichern(tx as never, ids['13'], leererBericht('4er'))), /Auswärtsspiele werden im Portal nicht erfasst/);
   await assert.rejects(sql.begin((tx) => berichtSpeichern(tx as never, ids['11'], leererBericht('4er'))), /nicht erfasst|übertragen/);
   // Heimspiel lässt sich weiter erfassen
   assert.match(await sql.begin((tx) => berichtSpeichern(tx as never, ids['12'], erfasstNeu())), /gesichert/);
   await assert.rejects(jetztLaden(sql as never, ids['12'], ['223'], 'Test', imTx, lade), /Heimspiel ist im Portal schon etwas erfasst/);
   await sql`update tco.sb_spieltage set verrechnet_am = now() where id = ${ids['11']}`;
+  const laden = (log: string[] = []) => auswaertsImportieren(sql as never, STAND, HEUTE, imTx, (t) => log.push(t), { stammName: 'TC Oberthal', lade, wartenMs: 0 });
+  const satz1 = async () => (await berichtLesen(sql as never, ids['11'])).daten.einzel[0].saetze[0];
+  // nur das Ergebnis geändert → übernommen, die Abrechnung bleibt
   seite = bericht('6:0');
-  const e = await auswaertsImportieren(sql as never, STAND, HEUTE, imTx, () => {}, { stammName: 'TC Oberthal', lade, wartenMs: 0 });
-  assert.equal(e.uebersprungen, 1);
-  assert.deepEqual((await berichtLesen(sql as never, ids['11'])).daten.einzel[0].saetze[0], [7, 5]);
+  assert.equal((await laden()).geaendert, 1);
+  assert.deepEqual(await satz1(), [6, 0]);
+  assert.ok((await berichtLesen(sql as never, ids['11'])).abgerechnet, 'bleibt abgerechnet');
+  assert.equal((await laden()).gleich, 1);
+  // anderer Spieler beim Gegner → Einsätze unserer Mannschaft gleich, übernommen
+  seite = bericht('6:1').replaceAll('Fern, Emil', 'Fern, Egon');
+  assert.equal((await laden()).geaendert, 1);
+  // Aufstellung unserer Mannschaft geändert → gesperrt, mit Warnung
+  seite = bericht('6:4').replace(sp(4, 'Ober, Hans'), sp(3, 'Ober, Frank'));
+  const log: string[] = [];
+  assert.equal((await laden(log)).uebersprungen, 1);
+  assert.match(log.join(' '), /Aufstellung unserer Mannschaft geändert/);
+  assert.deepEqual(await satz1(), [6, 1]);
+  // im Portal erfasster Bericht: nach der Abrechnung nie
+  await sql`update tco.sb_berichte set quelle = 'portal', status = 'entwurf' where spieltag_id = ${ids['11']}`;
+  seite = bericht('6:0');
+  assert.equal((await laden()).uebersprungen, 1);
+  assert.deepEqual(await satz1(), [6, 1]);
 });
 
 test('Auswärtsspiel: im Portal eingereichter Bericht wird nicht überschrieben, Entwurf schon', async () => {

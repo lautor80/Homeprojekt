@@ -125,8 +125,9 @@ export interface ImportErgebnis { neu: number; geaendert: number; gleich: number
 /**
  * Spielberichte aus nuLiga übernehmen (Job und Knopf „Spielberichte aus nuLiga laden“), nur gespielte Begegnungen (bis
  * heute). Auswärtsspiele: wenn es noch keinen Bericht gibt, der Bericht schon aus nuLiga stammt (Korrekturen) oder ein
- * Entwurf im Portal liegt. Heimspiele: nur wenn im Portal noch nichts erfasst ist (kein Bericht oder leerer Entwurf). Nie: verrechnete Spieltage und im
- * Portal eingereichte Berichte. `abDatum`: ältere Begegnungen werden nicht mehr nachgezogen (Job: zwei Wochen).
+ * Entwurf im Portal liegt. Heimspiele: nur wenn im Portal noch nichts erfasst ist (kein Bericht oder leerer Entwurf). Nie: im
+ * Portal eingereichte Berichte. Verrechnete Spieltage: nur Korrekturen am Ergebnis eines Berichts aus nuLiga, solange die Einsätze unserer
+ * Spieler gleich bleiben (geprüft in `nuligaBerichtSpeichern`). `abDatum`: ältere Begegnungen werden nicht mehr nachgezogen (Job: zwei Wochen).
  */
 export async function auswaertsImportieren(
   db: Db, stand: Pick<NuligaStand, 'spiele'>, heute: string, imTx: <T>(fn: (tx: Db) => Promise<T>) => Promise<T>,
@@ -150,7 +151,7 @@ export async function auswaertsImportieren(
       select s.id, s.verrechnet_am, r.status, r.quelle, r.daten from tco.sb_spieltage s left join tco.sb_berichte r on r.spieltag_id = s.id
        where s.datum = ${b.datum} and lower(s.heim) = lower(${b.heim.replace(/\s+/g, ' ').trim()}) and lower(s.gast) = lower(${b.gast.replace(/\s+/g, ' ').trim()}) limit 1`;
     if (!st) { log(`Spielberichte: ${spiel} – kein Spieltag im Portal, nicht übernommen`); e.uebersprungen++; continue; }
-    if (st.verrechnet_am && st.quelle) { e.uebersprungen++; continue; }
+    if (st.verrechnet_am && st.quelle === 'portal') { e.uebersprungen++; continue; }
     if (heim && st.quelle === 'portal' && (st.status !== 'entwurf' || !berichtLeer(st.daten as SbDaten))) continue;
     if (st.quelle === 'portal' && st.status !== 'entwurf') {
       log(`Spielberichte: ${spiel} – im Portal bereits eingereicht, nicht aus nuLiga überschrieben`, 'warnung');

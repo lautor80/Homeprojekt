@@ -24,7 +24,7 @@ import { spielplanLesen } from '../kalender/spielplan.js';
 import { konkurrenzZurLiga, meldelisteLesen } from './meldeliste.js';
 import { berichtWerten, datenMitFormat, saisonZu, vereinUndNummer, type SbDaten, type SbSpieler } from './spielbericht-logik.js';
 import { nuligaDaten, type NuDaten } from './nuliga-uebertragung.js';
-import { istEigeneMannschaft } from '../halle/spieltag-anteile.js';
+import { eigeneSeiten, gleicheEinsaetze, istEigeneMannschaft } from '../halle/spieltag-anteile.js';
 
 export type BerichtStatus = 'entwurf' | 'eingereicht' | 'geprueft' | 'uebertragen';
 
@@ -360,11 +360,19 @@ export function istAuswaerts(st: { heim: string; gast: string }, verein: string 
  * Übernahme am Bericht. Ein unveränderter Bericht wird nicht neu geschrieben. Rückgabe: angelegt, aktualisiert oder unverändert.
  */
 export async function nuligaBerichtSpeichern(tx: Db, id: number, daten: SbDaten, meeting: string, hinweis: string | null, wer: string): Promise<'neu' | 'geaendert' | 'gleich'> {
-  const [alt] = await tx`select b.daten = ${tx.json(daten as never)}::jsonb as gleich, b.quelle, b.nuliga_hinweis, s.verrechnet_am
+  const [alt] = await tx`select b.daten = ${tx.json(daten as never)}::jsonb as gleich, b.quelle, b.nuliga_hinweis, b.daten as alt_daten, s.verrechnet_am, s.heim, s.gast
                            from tco.sb_spieltage s left join tco.sb_berichte b on b.spieltag_id = s.id where s.id = ${id}`;
   if (!alt) throw new BusinessError('Spieltag nicht gefunden.', 404);
-  if (alt.verrechnet_am && alt.quelle) throw new BusinessError('Der Spieltag ist bereits in der Hallenabrechnung verrechnet – der Spielbericht wird nicht mehr geändert.');
   if (alt.gleich && alt.quelle === 'nuliga' && (alt.nuliga_hinweis ?? null) === hinweis) return 'gleich';
+  if (alt.verrechnet_am && alt.quelle) {
+    // abgerechnet: Korrekturen am Ergebnis gehen noch, solange die Einsätze unserer Spieler (Kostenaufteilung) gleich bleiben
+    if (alt.quelle !== 'nuliga') throw new BusinessError('Der Spieltag ist bereits in der Hallenabrechnung verrechnet – der im Portal erfasste Spielbericht wird nicht mehr geändert.');
+    const teams = await tx`select heim, gast from tco.sb_spieltage`;
+    const eigene = eigeneSeiten(alt.heim as string, alt.gast as string, eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string])));
+    if (!gleicheEinsaetze(alt.alt_daten as SbDaten, daten, eigene.length ? eigene : ['a', 'b'])) {
+      throw new BusinessError('Der Spieltag ist bereits in der Hallenabrechnung verrechnet, und in nuLiga hat sich die Aufstellung unserer Mannschaft geändert – der Spielbericht wird nicht geändert. Bitte die Rechnungen prüfen.');
+    }
+  }
   await tx`
     insert into tco.sb_berichte (spieltag_id, daten, status, quelle, nuliga_meeting, nuliga_am, nuliga_von, nuliga_hinweis)
     values (${id}, ${tx.json(daten as never)}, 'uebertragen', 'nuliga', ${meeting}, now(), ${wer}, ${hinweis})
