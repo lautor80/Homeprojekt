@@ -23,7 +23,8 @@ import { z } from 'zod';
 import { loadUser, requireAuth, sha256, type AuthUser } from './auth.js';
 import { sql } from './db.js';
 import { modulAktiv } from './config.js';
-import { activeModules, permissionCatalog } from './modules.js';
+// modules.js erst bei Bedarf laden: auth.ts importiert diese Datei, die Module importieren auth.ts (sonst Zyklus beim Start)
+const modulListe = () => import('./modules.js');
 import { hasPermission } from './permissions.js';
 import { Zaehler } from './sicherheit.js';
 
@@ -141,7 +142,8 @@ export function rueckspungErlaubt(uri: string): boolean {
 }
 
 /** Funktionen, die der Benutzer freigeben kann: je Modul → Bereich → App die Objekte und welche Arten es dort gibt */
-export function funktionenFuer(benutzer: Set<string>) {
+export async function funktionenFuer(benutzer: Set<string>) {
+  const { permissionCatalog } = await modulListe();
   const out: { modul: string; modulName: string; bereich: string; app: string; objekte: string[]; arten: Art[] }[] = [];
   for (const g of permissionCatalog()) {
     if (g.module === 'core' || !modulAktiv(g.module)) continue;
@@ -240,7 +242,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
                                 where z.user_id = ${req.user!.id} and c.name = ${a.client} order by z.id desc limit 1`;
     let host = '';
     try { host = new URL(a.redirect_uri as string).host; } catch { /* bleibt leer */ }
-    return { client: a.client, ruecksprung: host, funktionen: funktionenFuer(req.user!.permissions), vorher: (vorher?.rechte ?? null) as Rechte | null };
+    return { client: a.client, ruecksprung: host, funktionen: await funktionenFuer(req.user!.permissions), vorher: (vorher?.rechte ?? null) as Rechte | null };
   });
 
   /** Freigeben (oder ablehnen) → Rücksprungadresse mit Code */
@@ -260,7 +262,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
       return { ruecksprung: u.toString() };
     }
     // nur Objekte, die der Benutzer selbst hat; leere Einträge weg; Anzeigen ist Voraussetzung jeder anderen Art
-    const erlaubt = new Set(funktionenFuer(req.user!.permissions).flatMap((f) => f.objekte));
+    const erlaubt = new Set((await funktionenFuer(req.user!.permissions)).flatMap((f) => f.objekte));
     const rechte: Rechte = {};
     for (const [objekt, arten] of Object.entries(b.rechte)) {
       if (!erlaubt.has(objekt) || !arten.length) continue;
@@ -325,6 +327,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
        where (${alle} or z.user_id = ${req.user!.id || null})
        order by (z.widerrufen_am is null) desc, coalesce(z.zuletzt_am, z.erstellt_am) desc limit 200`;
     const namen = new Map<string, string>();
+    const { permissionCatalog } = await modulListe();
     for (const f of permissionCatalog().filter((g) => g.module !== 'core')) {
       for (const a of f.areas) for (const app2 of a.apps) for (const p of app2.permissions) namen.set(objektVon(p.id), `${f.name} · ${app2.name}`);
     }
@@ -345,6 +348,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
 }
 
 /** Module, auf die ein OAuth-Benutzer zugreift (für den MCP-Server): alle aktiven, für die er mindestens ein Recht freigegeben hat */
-export function oauthModule(u: AuthUser) {
+export async function oauthModule(u: AuthUser) {
+  const { activeModules } = await modulListe();
   return activeModules().filter((m) => [...u.permissions].some((p) => p.startsWith(`${m.id}.`)));
 }

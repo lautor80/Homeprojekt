@@ -398,7 +398,7 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
     if (schluessel[0]?.startsWith(ACCESS_PRAEFIX)) {
       const u = await oauthBenutzer(schluessel[0], req.ip);
       if (!u?.oauth) return reply.code(401).header('www-authenticate', 'Bearer error="invalid_token"').send({ message: 'Zugriffstoken ungültig, abgelaufen oder entzogen.' });
-      const zugaenge: Zugang[] = oauthModule(u).map((m) => ({
+      const zugaenge: Zugang[] = (await oauthModule(u)).map((m) => ({
         modul: m, schluessel: schluessel[0], name: `${u.oauth!.client} für ${u.username}`,
         rechte: new Set([...u.permissions].filter((p) => p.startsWith(`${m.id}.`))), oauth: u.oauth!.rechte,
       }));

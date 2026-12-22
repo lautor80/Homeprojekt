@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bar, Button, CheckBox, FlexBox, MessageStrip, Panel, Text, Title } from '@ui5/webcomponents-react';
+import { Button, CheckBox, FlexBox, MessageStrip, Panel, Text, Title } from '@ui5/webcomponents-react';
+import { FussLeiste } from '../components/DialogFuss';
 import { api } from '../api';
 import { SeitenRahmen } from '../shell/SeitenRahmen';
 
@@ -109,7 +110,7 @@ export function OAuthFreigabePage() {
               </Panel>
             ))}
             {!a.funktionen.length && <MessageStrip design="Critical" hideCloseButton>Du hast in keinem Modul Rechte, die du freigeben könntest.</MessageStrip>}
-            <Bar style={{ marginTop: '1rem' }} endContent={<>
+            <FussLeiste style={{ marginTop: '1rem' }} endContent={<>
               <Button design="Emphasized" disabled={laeuft || !anzahl} onClick={() => senden(true)}>{`Erlauben (${anzahl} Funktion${anzahl === 1 ? '' : 'en'})`}</Button>
               <Button design="Transparent" disabled={laeuft} onClick={() => senden(false)}>Ablehnen</Button>
             </>} />
