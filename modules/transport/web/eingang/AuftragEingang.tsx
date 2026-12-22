@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Button, FlexBox, Icon, Link, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { PdfDialog } from '@core/components/PdfDialog';
@@ -10,6 +10,7 @@ import { dateiLesenUnterordner, ordnerMoeglich, ordnerStatus, ordnerWaehlen, UNT
 import { eingangName } from '../ordner-schluessel';
 import { OrdnerDialog } from '../Ablageordner';
 import { eingangInOrdner } from './uebernahme';
+import { EingangDialog } from './EingangDialog';
 import { STATUS_TEXT, dateiUrl, groesse, inPaperless, istPdf, liste, zeitText, type AuftragEingangDokument } from './typen';
 
 /**
@@ -38,6 +39,9 @@ export function AuftragEingang({ nr, onUebernommen }: { nr: string; onUebernomme
   // aus dem Ablageordner geöffnete Datei (Blob-Adresse) und der Ordner-Dialog
   const [lokal, setLokal] = useState<{ url: string; name: string } | null>(null);
   const [ordnerDialog, setOrdnerDialog] = useState(false);
+  // „Auftrag ändern“ je E-Mail: die Detailansicht des Posteingangs als Dialog
+  const [mail, setMail] = useState<AuftragEingangDokument | null>(null);
+  const darfAendern = darfLaden && can('transport.auftraege:display');
   // je Auftrag nur einmal automatisch übernehmen (auch bei doppelt laufenden Effekten)
   const automatisch = useRef<string | null>(null);
 
@@ -141,8 +145,23 @@ export function AuftragEingang({ nr, onUebernommen }: { nr: string; onUebernomme
       )}
       {busy && <Text className="portal-muted">Dateien werden in den Ablageordner (Unterordner „{UNTERORDNER_EINGANG}“) übernommen …</Text>}
       <div className="portal-ad">
-        {doks.map((d) => (
-          <div key={d.id} className="portal-ad__zeile">
+        {doks.map((d, i) => (
+          <Fragment key={d.id}>
+          {/* je E-Mail eine Kopfzeile mit „Auftrag ändern“ – eine E-Mail gehört immer zu genau einem Auftrag */}
+          {d.vorgang_id != null && doks.findIndex((x) => x.vorgang_id === d.vorgang_id) === i && (
+            <div className="portal-ad__zeile" style={{ background: 'var(--sapList_HeaderBackground)' }}>
+              <Icon name="email" />
+              <div style={{ minWidth: 0 }}>
+                <Text style={{ fontWeight: 'bold', overflowWrap: 'anywhere' }}>{d.betreff || '(ohne Betreff)'}</Text>
+                <div className="portal-muted portal-small" style={{ overflowWrap: 'anywhere' }}>{[d.von ?? '', zeitText(d.datum)].filter(Boolean).join(' · ')}</div>
+              </div>
+              {darfAendern
+                ? <Button design="Transparent" icon="edit" onClick={() => setMail(d)} tooltip="Diese E-Mail mit allen ihren Dateien an einen anderen Auftrag hängen">Auftrag ändern</Button>
+                : <span />}
+              <span />
+            </div>
+          )}
+          <div className="portal-ad__zeile">
             <Icon name={istPdf(d) ? 'pdf-attachment' : /^image\//.test(d.mime ?? '') ? 'picture' : 'document'} />
             <div style={{ minWidth: 0 }}>
               {d.status === 'uebernommen' && ordnerMoeglich
@@ -156,15 +175,18 @@ export function AuftragEingang({ nr, onUebernommen }: { nr: string; onUebernomme
                       : <Text>{d.datei}</Text>}
               <div className="portal-muted portal-small" style={{ overflowWrap: 'anywhere' }}>
                 {[STATUS_TEXT[d.status] ?? d.status, d.status === 'uebernommen' ? `Unterordner „${UNTERORDNER_EINGANG}“` : '', groesse(d.groesse),
-                  zeitText(d.datum), d.von ?? '', d.betreff ? `„${d.betreff}“` : ''].filter(Boolean).join(' · ')}
+                  ...(d.vorgang_id != null ? [] : [zeitText(d.datum), d.von ?? '', d.betreff ? `„${d.betreff}“` : ''])].filter(Boolean).join(' · ')}
               </div>
             </div>
             {portal(d) || ausPaperless(d)
               ? <Button design="Transparent" icon="download" tooltip="Herunterladen" accessibleName={`${d.datei} herunterladen`} onClick={() => herunterladen(d)} />
               : <span />}
           </div>
+          </Fragment>
         ))}
       </div>
+      <EingangDialog id={mail?.vorgang_id ?? null} titel={`E-Mail „${mail?.betreff || '(ohne Betreff)'}“ · Auftrag ${nr}`}
+                     onClose={() => setMail(null)} onGeaendert={() => { void laden(); onUebernommen?.(); }} />
       {pdf && <PdfDialog url={!portal(pdf) && pdf.status === 'abgelegt' && pdf.paperless_id ? `${T}/auftraege/${nr}/dokumente/${pdf.paperless_id}/datei` : dateiUrl(pdf.id)}
                          title={pdf.datei} filename={pdf.datei || 'dokument.pdf'} onClose={() => setPdf(null)} />}
       {lokal && <DocsDialog docs={[{ url: lokal.url, filename: lokal.name, lokal: true }]} onClose={() => { URL.revokeObjectURL(lokal.url); setLokal(null); }} />}

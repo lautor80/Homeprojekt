@@ -132,7 +132,9 @@ Erst nach dem ersten Speichern. Von oben nach unten:
 - **E-Mail mit Anhängen…** – siehe [Drucken, Ablage und Versand](kapitel:transport-drucken-versenden).
 - **Dokumente in Paperless**: Name öffnet Vorschau und Notizen, das Pfeilsymbol öffnet das Dokument in Paperless, **x** löst die Zuordnung (das Dokument bleibt in Paperless).
 - **Ablageordner**: Dateien im Auftragsordner auf deinem PC; ein Klick öffnet die Datei, **Neu einlesen** aktualisiert, **Ordner öffnen** zeigt alle Unterordner mit **Pfad kopieren**.
-- **Aus dem Posteingang**: Dateien aus E-Mails, die diesem Auftrag zugeordnet sind (siehe [Posteingang](kapitel:transport-posteingang)).
+- **Aus dem Posteingang**: Dateien aus E-Mails, die diesem Auftrag zugeordnet sind, je E-Mail mit Betreff, Absender und **Auftrag ändern** (hängt die ganze E-Mail an einen anderen Auftrag, siehe [Posteingang](kapitel:transport-posteingang)).
+
+![Abschnitt „Aus dem Posteingang“: E-Mail mit Knopf „Auftrag ändern“, darunter ihre Dateien (Testdaten)](bilder/auftrag-eingang-auftrag-aendern.png)
 - **Ablagefläche**: Dateien hineinziehen (z. B. unterschriebener Lieferschein, CMR, Foto), klicken zum Auswählen oder Screenshot mit **Strg+V** einfügen. Eine aus Outlook gezogene E-Mail (.eml) wird zerlegt: Ihre Anhänge werden einzeln abgelegt, die E-Mail selbst nur im Ablageordner.
 
 ## Funktionen im Einzelnen

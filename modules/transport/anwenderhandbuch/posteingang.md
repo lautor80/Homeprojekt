@@ -69,7 +69,11 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 2. **Vormerken** (bzw. **Vormerkung ändern**). Die E-Mail zeigt „Vorgemerkt für Auftrag …“.
 3. Wenn alles vorgemerkt ist: oben **Gesammelt am Auftrag ablegen (n)** bzw. **An Paperless übergeben (n)**, Rückfrage mit **Übergeben** bestätigen.
 
-**Reiter Prüfliste – einzeln:** Auftrag und Dateien prüfen, **Ablage bestätigen und in Ordner übertragen** (bzw. **Ablage bestätigen**).
+**Reiter Prüfliste – einzeln:** Auftrag und Dateien prüfen, dann **Ablage in Paperless** (Ablageziel Paperless) bzw. **Ablage bestätigen und in Ordner übertragen** (Ablageziel Lokal; ohne Recht oder ohne Ordner-Browser nur **Ablage bestätigen**).
+
+![Geöffnete E-Mail mit Knopf „Ablage in Paperless“; das Signaturbild ist abgewählt, darüber der Haken „E-Mail danach löschen“ (Testdaten)](bilder/eingang-ablage-paperless.png)
+
+- **E-Mail danach löschen:** Hast du nicht alle offenen Dateien angehakt (zum Beispiel ein Logo aus der Signatur oder die „E-Mail als PDF“), erscheint über den Knöpfen der Haken **E-Mail danach löschen – … wird verworfen** (vorbelegt). Mit Haken werden die nicht gewählten Dateien beim Ablegen verworfen wie bei **Ignorieren** (Inhalt im Portal gelöscht), und die E-Mail verlässt die Prüfliste. Ohne Haken bleibt sie mit den übrigen Dateien in der Prüfliste. Schlägt das Ablegen fehl, wird nichts verworfen. Die E-Mail in Outlook bleibt immer erhalten.
 
 - **Wer darf:** Recht **Posteingang bearbeiten** und **Aufträge anzeigen**; in den Ablageordner übertragen zusätzlich **Aufträge anlegen und ändern**.
 - **Danach:** Was mit den Dateien geschieht, bestimmt das **Ablageziel** (Mail-Workflows, Abschnitt Eingang):
@@ -121,7 +125,9 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 
 ### Auftrag ändern (abgelegte E-Mail)
 
-- **So geht es:** im Reiter **Prüfliste → Abgelegt** die E-Mail wählen, **Auftrag ändern**, **Neuer Auftrag** wählen, **Übernehmen**, Rückfrage bestätigen.
+![Dialog vom Auftrag aus: E-Mail mit aufgeklapptem „Neuer Auftrag“ und „Übernehmen“ (Testdaten)](bilder/eingang-auftrag-aendern-dialog.png)
+
+- **So geht es:** am bequemsten direkt im **Auftrag → Dokumente → Aus dem Posteingang**: Dort steht über den Dateien jede E-Mail mit Betreff und **Auftrag ändern**. Der Dialog zeigt die E-Mail wie im Posteingang, **Neuer Auftrag** ist schon aufgeklappt: Auftrag wählen, **Übernehmen**, Rückfrage bestätigen. Alternativ im Reiter **Prüfliste → Abgelegt** die E-Mail wählen und dort **Auftrag ändern**. Geändert wird immer die ganze E-Mail mit allen Dateien, denn eine E-Mail gehört zu genau einem Auftrag.
 - **Wer darf:** Recht **Posteingang bearbeiten** und **Aufträge anzeigen**.
 - **Danach:** E-Mail und Dateien hängen am neuen Auftrag; im Ablageordner ziehen die Dateien aus `<alter Auftrag>\Eingang` nach `<neuer Auftrag>\Eingang`.
 
@@ -145,4 +151,4 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 | Neue E-Mail fehlt | **Posteingang abrufen**; **Letzter Abruf** zeigt, wann n8n zuletzt geliefert hat. Bleibt er alt, den Administrator fragen. |
 | **Vormerken** ist grau | Auftrag wählen und mindestens eine Datei anhaken; der Mauszeiger nennt den Grund. |
 | „Zum Ablegen fehlt das Recht, Aufträge anzuzeigen“ | Recht **Aufträge anzeigen und drucken** beim Administrator anfragen. |
-| Falscher Auftrag abgelegt | **Prüfliste → Abgelegt**, **Auftrag ändern**. |
+| Falscher Auftrag abgelegt | Im Auftrag unter **Dokumente → Aus dem Posteingang** bei der E-Mail **Auftrag ändern** (oder **Prüfliste → Abgelegt**, **Auftrag ändern**). |
