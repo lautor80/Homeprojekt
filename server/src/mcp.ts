@@ -11,7 +11,8 @@
  * Nur lesend, auf drei Ebenen:
  *  1. Werkzeuge: kein schreibendes Werkzeug. „lesen“ ruft ausschließlich GET-Schnittstellen der Module auf.
  *  2. Rechte: Jeder Aufruf läuft mit den Rechten des Schlüssels durch die normale Berechtigungsprüfung.
- *  3. Protokoll: Jeder Werkzeugaufruf steht im Server-Log („MCP-Aufruf“: Modul, Schlüssel, Werkzeug, Pfad).
+ *  3. Protokoll: Jeder Werkzeugaufruf steht in core.mcp_protokoll (Modul, Schlüssel, Werkzeug, Pfad, Parameter, Ergebnis, Dauer) –
+ *     anzuzeigen unter Administration → Schnittstellen → Claude-Zugriff (GET /api/mcp-protokoll) – und im Server-Log („MCP-Aufruf“).
  * Notschalter: MCP=false in der Stack-Datei schaltet alle Endpunkte ab (404).
  *
  * Beschreibung: docs/portal/mcp-server.md
@@ -20,6 +21,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
 import { hasPermission } from './permissions.js';
+import { requireAuth } from './auth.js';
+import { sql } from './db.js';
 import type { ServerModule } from './module.js';
 
 const SCHLUESSEL = 'pk_[a-z0-9_]+?_[A-Za-z0-9_-]{32,}';
@@ -233,7 +236,9 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
         case 'tools/call': {
           const name = String(p.name ?? '');
           const args = (p.arguments ?? {}) as Record<string, unknown>;
+          const start = Date.now();
           const e = await werkzeug(req, zugaenge, name, args);
+          void protokollieren(req, zugaenge, name, args, e, Date.now() - start);
           req.log.info({ mcp: { modul: args.modul ?? zugaenge[0].modul.id, schluessel: zugaenge.map((z) => z.name).join(','), werkzeug: name, pfad: args.pfad ?? null, fehler: !!e.isError } }, 'MCP-Aufruf');
           return e;
         }
@@ -255,6 +260,40 @@ export function mcpRoutes(app: FastifyInstance, module: ServerModule[], routen: 
     if (!antworten.length) return reply.code(202).send();
     return reply.header('content-type', 'application/json').send(Array.isArray(body) ? antworten : antworten[0]);
   }
+
+  /** Werkzeugaufruf in core.mcp_protokoll – ein Fehler beim Schreiben darf den Aufruf nicht scheitern lassen (nur Log) */
+  async function protokollieren(req: FastifyRequest, zugaenge: Zugang[], werkzeugName: string, args: Record<string, unknown>, e: Ergebnis, dauer: number) {
+    try {
+      const modul = args.modul ? String(args.modul) : zugaenge.length === 1 ? zugaenge[0].modul.id : null;
+      const parameter = { ...args };
+      delete parameter.modul;
+      delete parameter.pfad;
+      const meldung = e.isError ? String(e.content?.[0]?.text ?? '').slice(0, 500) : null;
+      await sql`insert into core.mcp_protokoll (modul, zugriff, werkzeug, pfad, parameter, ergebnis, meldung, dauer_ms, ip)
+                values (${modul}, ${zugaenge.map((z) => z.name).join(', ')}, ${werkzeugName.slice(0, 100)}, ${args.pfad ? String(args.pfad).slice(0, 500) : null},
+                        ${Object.keys(parameter).length ? sql.json(parameter as never) : null}, ${e.isError ? 'FEHLER' : 'OK'}, ${meldung}, ${dauer}, ${req.ip ?? null})`;
+      // Aufbewahrung 12 Monate: gelegentlich aufräumen (etwa jeder 200. Aufruf)
+      if (Math.random() < 0.005) await sql`delete from core.mcp_protokoll where zeit < now() - interval '12 months'`;
+    } catch (x) {
+      req.log.warn({ err: x }, 'MCP-Protokoll nicht geschrieben');
+    }
+  }
+
+  // Protokoll ansehen (Recht wie die API-Schlüssel): neueste zuerst, Filter Werkzeug/Ergebnis/Zeitraum, höchstens 500 Zeilen
+  app.get('/api/mcp-protokoll', { preHandler: requireAuth('core.apikeys:display') }, async (req) => {
+    const q = req.query as { von?: string; bis?: string; werkzeug?: string; ergebnis?: string; limit?: string };
+    const datum = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null);
+    const von = datum(q.von);
+    const bis = datum(q.bis);
+    const limit = Math.min(Math.max(Number(q.limit) || 200, 1), 500);
+    const zeilen = await sql`select id, zeit, modul, zugriff, werkzeug, pfad, parameter, ergebnis, meldung, dauer_ms, ip from core.mcp_protokoll
+      where (${von}::date is null or zeit >= ${von}::date)
+        and (${bis}::date is null or zeit < ${bis}::date + 1)
+        and (${q.werkzeug ?? null}::text is null or werkzeug = ${q.werkzeug ?? null})
+        and (${q.ergebnis ?? null}::text is null or ergebnis = ${q.ergebnis ?? null})
+      order by zeit desc, id desc limit ${limit}`;
+    return { zeilen, aktiv };
+  });
 
   const aus = async (_req: FastifyRequest, reply: FastifyReply) => reply.code(404).send({ message: 'MCP-Server ist abgeschaltet (MCP=false).' });
   const nurPost = async (_req: FastifyRequest, reply: FastifyReply) => reply.code(405).header('allow', 'POST').send({ message: 'Nur POST.' });

@@ -15,3 +15,5 @@ Arbeitsvorrat: offene Miete, fällige Abrechnung (Frist § 556 Abs. 3 BGB), fehl
 **Mehrere Häuser** (20.12.2026): weitere Häuser *vermietet* oder *selbst bewohnt* (eigenes Wohnhaus nur zur Dokumentation von
 Zählern, Versorgungsverträgen und Kosten – ohne Mieter und Abrechnung); Hausauswahl oben in jeder App, sobald es mehr als ein Haus gibt.
 Entwurf, Rechenregeln und Ausbaustufen: [docs/vermietung.md](../vermietung.md).
+
+**Paperless-Dokumente je Haus** (22.12.2026): Zugriffsprüfung beim Abruf und Haus-Tags – [dokumentzugriff-und-haus-tags.md](dokumentzugriff-und-haus-tags.md).

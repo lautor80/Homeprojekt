@@ -195,6 +195,7 @@ export async function adminRoutes(app: FastifyInstance) {
       select r.id, r.name, r.description, r.system, r.nur_admin as "nurAdmin",
              to_char(r.inaktiv_von, 'YYYY-MM-DD') as "inaktivVon", to_char(r.inaktiv_bis, 'YYYY-MM-DD') as "inaktivBis",
              r.inaktiv_grund as "inaktivGrund", core.rolle_inaktiv(r.inaktiv_von, r.inaktiv_bis) as inaktiv,
+             r.zwei_faktor_pflicht as "zweiFaktorPflicht",
              coalesce((select array_agg(permission order by permission) from core.role_permissions p where p.role_id = r.id), '{}') as permissions,
              (select count(*)::int from core.user_roles ur where ur.role_id = r.id) as "userCount"
         from core.roles r
@@ -211,6 +212,8 @@ export async function adminRoutes(app: FastifyInstance) {
     inaktivVon: datum,
     inaktivBis: datum,
     inaktivGrund: z.string().max(200).nullable().optional().transform((v) => v?.trim() || null),
+    /** Zwei-Faktor-Pflicht für alle Benutzer dieser Rolle (Standard aus); nicht mitgeschickt = unverändert */
+    zweiFaktorPflicht: z.boolean().optional(),
   }).superRefine((b, ctx) => {
     if (b.inaktivBis && !b.inaktivVon) ctx.addIssue({ code: 'custom', path: ['inaktivVon'], message: 'Für den Deaktivierungszeitraum bitte ein Von-Datum angeben.' });
     if (b.inaktivVon && b.inaktivBis && b.inaktivBis < b.inaktivVon) ctx.addIssue({ code: 'custom', path: ['inaktivBis'], message: 'Das Bis-Datum der Deaktivierung liegt vor dem Von-Datum.' });
@@ -224,8 +227,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const [exists] = await sql`select 1 from core.roles where id = ${id}`;
     if (exists) return reply.code(409).send({ message: 'Rolle existiert bereits.' });
     await change(req, async (tx) => {
-      await tx`insert into core.roles (id, name, description, inaktiv_von, inaktiv_bis, inaktiv_grund)
-               values (${id}, ${body.name}, ${body.description ?? null}, ${body.inaktivVon}, ${body.inaktivBis}, ${body.inaktivVon ? body.inaktivGrund : null})`;
+      await tx`insert into core.roles (id, name, description, inaktiv_von, inaktiv_bis, inaktiv_grund, zwei_faktor_pflicht)
+               values (${id}, ${body.name}, ${body.description ?? null}, ${body.inaktivVon}, ${body.inaktivBis}, ${body.inaktivVon ? body.inaktivGrund : null}, ${body.zweiFaktorPflicht ?? false})`;
       await setRolePermissions(tx, id, body.permissions.filter((p) => p !== '*'));
     });
     return { id };
@@ -248,6 +251,7 @@ export async function adminRoutes(app: FastifyInstance) {
         }
       }
       await tx`update core.roles set name = ${body.name}, description = ${body.description ?? null} where id = ${id}`;
+      if (body.zweiFaktorPflicht !== undefined) await tx`update core.roles set zwei_faktor_pflicht = ${body.zweiFaktorPflicht} where id = ${id}`;
       // Deaktivierungszeitraum nur ändern, wenn er mitgeschickt wird (ältere Aufrufer lassen ihn unverändert)
       if (zeitraumMitgeschickt) {
         await tx`update core.roles set inaktiv_von = ${body.inaktivVon}, inaktiv_bis = ${body.inaktivBis},
