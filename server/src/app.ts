@@ -10,6 +10,7 @@ import { registerAuth } from './auth.js';
 import { registerKontext } from './kontext.js';
 import { apiKeyRoutes } from './routes/apikeys.js';
 import { leseRoutenSammeln, mcpRoutes, schluesselVerbergen } from './mcp.js';
+import { oauthRoutes } from './oauth.js';
 import { BusinessError } from './errors.js';
 import { activeModules } from './modules.js';
 import { setupRoutes } from './routes/setup.js';
@@ -156,6 +157,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     if (m.routes) await app.register(async (scope) => m.routes!(scope), { prefix: `/api/m/${m.id}` });
   }
   mcpRoutes(app, activeModules(), leseRouten, config.mcp);
+  oauthRoutes(app, config.mcp);
 
   // Oberfläche ausliefern (gebaute React-App), alle Nicht-API-Pfade -> index.html
   if (fs.existsSync(config.webDist)) {
