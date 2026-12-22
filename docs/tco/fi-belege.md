@@ -14,6 +14,19 @@ Teil- und Überzahlungen werden anteilig auf die Erlöskonten verteilt; bei eine
 
 **Absprung je Zeile:** Buchungen mit mehr als einer Gegenkontierung (Feld `gegen` der Liste = Zeilen der Buchung auf anderen Konten) zeigen unter dem Text den Link *n Gegenkontierungen · T-Konten* und im Zeilenmenü *T-Konten der Buchung*; beides öffnet das **T-Konto der Buchung als Buchungssatz** – ein T für den ganzen Beleg: links alle Sollzeilen, rechts alle Habenzeilen, je Zeile Konto, ungekürzter Text und Betrag (jeder Betrag genau einmal, ohne Saldo- und Summenzeilen je Konto), darüber Datum, ext. Belegnummer (öffnet die Belege), Belegkennzeichen, Storno-Hinweis und die Kontrolle *Soll = Haben* (`satz` in der Antwort, `buchungssatzBilden`; `GET /fi/tkonten?von=&bis=&konto=` bzw. `?internenr=`, Recht `tco.fi:display`; `modules/tco/server/fi/tkonten.ts`, `modules/tco/web/fi/FiTKonten.tsx`, Tests `server/test/tco_fi_tkonten.test.ts`, `server/test/tco_fi.test.ts`)
 
+## Automatik: sichere Zahlungseingänge (22.12.2026)
+
+Torsten, 22.12.2026: Der Kontoauszug wird per Drag & Drop eingelesen, „die Verarbeitung läuft dunkel durch, es sei denn, wir haben einen Fall, den wir nachvollziehen müssten“. Abschaltbar, zuerst als Probelauf, ohne KI.
+
+- **Regeln** (`modules/tco/server/fi/sicher.ts`, ohne Datenbank): nur die Quellen `RECHNUNG_TEXT` und `RECHNUNG_IBAN`, gestellte Rechnung (Status 2, 3, 5), Zahlung = offener Betrag je Rechnung. Ausgeschlossen: mehrere Rechnungsnummern im Text, mehrere Umsätze zur selben Rechnung, gleicher Betrag bei mehreren offenen Posten des Zahlers (auch Verzehr), Teilmengen offener Rechnungen, auffällige Quellen der Trefferqualität. `bankAbgleich` liefert je Umsatz `sicher` und `sicherGrund`.
+- **Verarbeitung** (`fi/automatik.ts`, `sichereBuchen`): ein Weg für Datei/Eingang (`POST /fi/bank/lesen` und `/fi/bank/eingang` mit `automatik: true`, danach neuer Abgleich) und Job `tco.bank.autobuchen` (täglich 06:50, abgerufene Umsätze der letzten 30 Tage). Jeder Umsatz in eigener Transaktion mit der Buchungssperre; der offene Betrag wird darin erneut geprüft. Erfasser `Automatik`, keine Zeile in `tco.fi_treffer`, weil niemand den Vorschlag beurteilt hat.
+- **Storno bleibt Storno:** Gibt es zum Umsatz schon einen Eintrag `GEBUCHT` oder eine stornierte Buchung mit gleichem Konto, Tag und Betrag, bucht die Automatik nicht.
+- **Voraussetzung:** Konto ist einer IBAN zugeordnet (`tco.fibankiban`).
+- **Modus** `tco.fi_auto_cfg` (Migration 250): `AUS`, `PROBE` (Vorgabe), `AN`. Umschalten nur mit Kennwort-Anmeldung, die Automatik beim Einlesen läuft nie über einen API-Schlüssel.
+- **Kontrollliste** `tco.fi_auto`: `PROBE`, `GEBUCHT`, `FEHLER`, je Umsatz einmal (`schluessel`). `GET /fi/automatik`, `POST /fi/automatik/geprueft`, Dialog `modules/tco/web/fi/FiAutomatik.tsx`. Arbeitsvorrat `FI_AUTO` (Kassenwart), im Probelauf ohne die Einträge, die inzwischen genauso von Hand gebucht sind.
+- **Von Hand:** Knopf **Nur sichere Treffer buchen** im Bankimport, unabhängig vom Modus.
+- Test `server/test/tco_fi_automatik.test.ts`.
+
 ## Geldkonto tauschen
 
 **Belegverknüpfung lösen** (#644, Recht `tco.fi:beleg_loesen`, setzt `tco.fi:buchen` voraus; `POST /fi/belege/entfernen`): Die Zuordnung eines Paperless-Belegs zu einer Buchung aufheben darf **per Vorgabe niemand** außer Administratoren – das Recht wird nur der Rolle des **Kassenwarts** gegeben (Administration → Rollen). Die Prüfung sitzt im Server und gilt damit überall, wo der Beleg-Dialog wiederverwendet wird (FI-Belege, Bankimport, Kassenprüfung). Ohne das Recht fehlt der Knopf *Beleg von der Buchung entfernen*; der Server antwortet mit 403. **Ausnahme:** Wer einen Beleg selbst abgelegt und zugeordnet hat, kann das in den **ersten 15 Minuten** rückgängig machen (Knopf *Rückgängig* nach dem Hochladen) – Grundlage ist der Änderungsbeleg `FIBELEG` (`eigeneFrischeZuordnung` in `fi/buchen.ts`). Test `server/test/tco_fi.test.ts`.

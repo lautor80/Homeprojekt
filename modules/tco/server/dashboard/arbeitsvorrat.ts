@@ -28,6 +28,7 @@ import { P_FUND } from '../fundsachen/regeln.js';
 import { aufgaben as zaehlerAufgaben, P_ZAEHLER } from '../zaehler/daten.js';
 import { aufgaben as inventarAufgaben, P_INV } from '../inventar/logik.js';
 import { heute } from '../format.js';
+import { aufgaben as autoAufgaben } from '../fi/automatik.js';
 import { aufgaben as schluesselAufgaben, P_SCHL } from '../schluessel/logik.js';
 import { aufgaben as haushaltAufgaben, cfgLesen as haushaltCfg, F_UEBERWACHUNG } from '../haushalt/logik.js';
 import { projektAufgaben } from '../haushalt/projekte.js';
@@ -122,6 +123,9 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   if (can(req, P_PUB.freigeben) || can(req, P_PUB.edit)) {
     out.push(...await veroeffentlichenAufgaben(db, { freigeben: can(req, P_PUB.freigeben), edit: can(req, P_PUB.edit), benutzer: req.user?.id ?? null }));
   }
+
+  // Bankimport: automatisch gebuchte bzw. im Probelauf erkannte Zahlungseingänge ansehen
+  out.push(...await autoAufgaben(db, req));
 
   // Online-Zahlung: bezahlt, aber nicht automatisch verbucht (Rechnung schon bezahlt, Periode abgeschlossen …) – Kassenwart klärt
   if (can(req, 'tco.onlinezahlung:display')) {

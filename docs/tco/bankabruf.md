@@ -63,7 +63,8 @@ Mit **API-Schlüssel** (Claude, n8n) lehnen alle Vorgangs-Routen ab: PIN und TAN
 Zeitraum je Konto: ab dem jüngsten gespeicherten Umsatz mit fünf Tagen Überlappung, beim ersten Mal die letzten 90 Tage (bzw. was die
 Bank laut HICAZS zulässt). camt bevorzugt (HKCAZ), sonst MT940 (HKKAZ); mehrere Seiten über den Aufsetzpunkt (3040). Ohne Schlusssaldo in
 den Daten fragt das Portal den Saldo (HKSAL) ab. PDF-Auszüge (HKEKA ohne Nummer = nächster noch nicht abgeholter) höchstens 24 je Abruf,
-nur mit Paperless. Job `tco.bank.abruf` täglich 06:30, nur Zugänge mit gespeicherter PIN.
+nur mit Paperless. Job `tco.bank.abruf` täglich 06:30, nur Zugänge mit gespeicherter PIN. Danach bucht `tco.bank.autobuchen` (06:50) die sicheren
+Zahlungseingänge bzw. hält sie im Probelauf fest – siehe `docs/tco/fi-belege.md`, „Automatik“.
 
 ## Einrichten (Administrator und Kassenwart)
 

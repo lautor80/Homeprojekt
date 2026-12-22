@@ -18,7 +18,7 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Trefferqualität**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
+| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Trefferqualität**, **Automatik**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
 | Kopf links | Auswahl von **Buchungszeitraum** und **Konto**, Knopf **Go** |
 | Kopf ganz rechts | **Jahresanfang** und **Saldo aktuell** bei Geldkonten, sonst **Summe im Zeitraum** |
 | Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen**, Umschalter **Liste / T-Konten** |
@@ -75,7 +75,7 @@ Auf Handy und Tablet hochkant zeigt die Liste jede Buchung als **Karte**, nach T
 - **Karte**: oben der Buchungstext und der Betrag (grün herein, rot hinaus), darunter interne und externe Belegnummer und das **Gegenkonto** (antippen: Beleg einer früheren Zahlung übernehmen). Es folgen die Zusatzangaben (Storno, Projekt, Gegenkontierungen), die Rechnung bzw. die Auswahl **Rechnung zuordnen …** und die neueste Notiz.
 - **Knöpfe unten**: **n Belege** (grün mit, rot ohne Beleg) öffnet die Belege, daneben **Beleg zuordnen** und **Notizen** mit ihrer Zahl. Im Menü **…** stehen die übrigen Aktionen: T-Konten der Buchung, Beleg einer früheren Zahlung übernehmen, Mit Projekt verknüpfen und Stornieren.
 - Es erscheinen zunächst 100 Buchungen; **Weitere anzeigen** am Ende lädt die nächsten.
-- Im Kopf stehen am Handy nur **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher** und die **Änderungshistorie**. Importieren, Geldkonto tauschen, Perioden und Trefferqualität findest du am Rechner oder Tablet.
+- Im Kopf stehen am Handy nur **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Automatik** und die **Änderungshistorie**. Importieren, Geldkonto tauschen, Perioden und Trefferqualität findest du am Rechner oder Tablet.
 
 Belege fotografierst du auf dem Handy im Dialog der Buchung (**n Belege**) mit **Scannen**. Dateien ziehen geht nur am Rechner. In der Anzeige **T-Konten** steht auf dem Handy das Datum kurz (TT.MM.) und der Buchungstext in einer eigenen Zeile darunter.
 
@@ -178,7 +178,9 @@ Für Konten mit Bankdatei, z. B. das Vereinskonto 1200.
 2. Klicke auf **Importieren** und wähle das **Konto (FI)**.
 3. Ziehe die Datei in das Feld **Bankdatei (CSV, camt oder MT940) hier ablegen** oder klicke hinein, um sie auszuwählen. Das Format erkennt das Portal selbst.
 4. Oben stehen jetzt **Umsätze** (wie viele neu, wie viele schon gebucht), **Endsaldo Bank** (bei camt und MT940 der Schlusssaldo des Auszugs), **Saldo lt. FI inkl. ausgewählter Umsätze** und die **Differenz zur Bank**. Ist alles gebucht, muss die Differenz null sein.
-5. Prüfe jeden neuen Umsatz (siehe unten) und klicke auf **Ausgewählte Umsätze buchen**.
+5. Prüfe jeden neuen Umsatz (siehe unten) und klicke auf **Ausgewählte Umsätze buchen**. Mit **Nur sichere Treffer buchen** buchst du zuerst alle eindeutigen Zahlungseingänge auf einmal; der Dialog bleibt für den Rest offen.
+
+Ist die **Automatik** eingeschaltet (siehe unten), entfällt dieser Klick: Die sicheren Treffer sind schon beim Ablegen der Datei gebucht, und du siehst nur noch, was du prüfen musst.
 
 Der Dialog führt dich in vier Schritten: **Quelle wählen** (Konto und Datei), **Prüfen** (Vorschläge kontrollieren), **Übernehmen** (buchen) und **Protokoll** (was gebucht wurde).
 
@@ -212,7 +214,7 @@ Jede Zuordnung kannst du mit **Zuordnung aufheben** zurücknehmen.
 
 ## Umsätze direkt von der Bank abrufen (FinTS)
 
-Statt die Umsätze im Online-Banking zu exportieren, kann das Portal sie selbst bei der Bank abholen – über **FinTS**, den Zugang, den auch Banking-Programme nutzen. Einmal eingerichtet, holt es jede Nacht die neuen Umsätze und, wenn die Bank sie anbietet, die PDF-Kontoauszüge (die landen in Paperless). Gebucht wird dabei nichts: Die Umsätze warten im Bankimport auf dich.
+Statt die Umsätze im Online-Banking zu exportieren, kann das Portal sie selbst bei der Bank abholen – über **FinTS**, den Zugang, den auch Banking-Programme nutzen. Einmal eingerichtet, holt es jede Nacht die neuen Umsätze und, wenn die Bank sie anbietet, die PDF-Kontoauszüge (die landen in Paperless). Beim Abruf selbst wird nichts gebucht: Die Umsätze warten im Bankimport auf dich – bis auf die sicheren Treffer, wenn die Automatik eingeschaltet ist.
 
 ![Bankimport mit abgerufenen Umsätzen: Knöpfe „Von der Bank abrufen“, „Abgerufene laden“, „Bankzugang“, Ergebnis des Abrufs und Endsaldo der Bank (Testdaten)](bilder/fi-bank-abruf.png)
 
@@ -374,6 +376,32 @@ Für den seltenen Fall, dass Buchungen auf dem falschen Geldkonto gelandet sind 
 - Ein Klick auf eine Quelle zeigt die einzelnen Buchungen mit Vorschlag und tatsächlich gebuchten Konten; **Zurück** führt zur Übersicht.
 - **Auffällig ab Änderungen (%)** und **bei mindestens Vorschlägen** legen fest, wann eine Quelle als „wird oft geändert“ gilt (mit Recht zum Buchen änderbar, **Speichern**). Solche Vorschläge tragen im Bankimport den Hinweis „wird oft geändert (… % von …)“ – hier lohnt sich ein genauer Blick oder eine bessere Regel.
 
+## Automatik: sichere Zahlungseingänge
+
+Zahlungseingänge, die eindeutig zu einer offenen Hallenrechnung gehören, kann das Portal selbst buchen. Das geschieht nach festen Regeln, ohne KI, beim Einlesen eines Kontoauszugs und jeden Morgen nach dem Bankabruf.
+
+**Sicher** ist ein Zahlungseingang nur, wenn der offene Betrag genau bezahlt wird und eines davon zutrifft:
+
+- Die Rechnungsnummer steht im Verwendungszweck.
+- Die IBAN gehört einem bekannten Zahler, und nur eine seiner offenen Rechnungen hat diesen Betrag.
+- Die IBAN gehört einem bekannten Zahler, und er bezahlt genau alles, was bei ihm offen ist.
+
+Alles andere bleibt im Bankimport stehen und wartet auf dich: Teil- und Überzahlungen, Umsätze, bei denen nur der Betrag passt, mehrere mögliche Rechnungen, Vorschläge aus früheren Buchungen, SumUp und Lastschriften. Unter dem Umsatz steht **Bitte prüfen** mit dem Grund.
+
+Klicke auf **Automatik**. Unter **Automatisch buchen** wählst du:
+
+| Auswahl | Was passiert |
+| --- | --- |
+| **Aus** | Nichts wird automatisch gebucht oder festgehalten. |
+| **Probelauf** (Vorgabe) | Nichts wird automatisch gebucht. Die Liste zeigt, was das Portal gebucht hätte, und ob du es inzwischen genauso gebucht hast. |
+| **An** | Sichere Treffer werden sofort gebucht, die Rechnung gilt als bezahlt, und das Rechnungs-PDF hängt als Beleg an der Buchung. |
+
+Darunter steht die **Kontrollliste**. Mit **Geprüft** hakst du einen Eintrag ab, mit **Alle … als geprüft abhaken** die ganze Liste. Solange etwas offen ist, erinnert dich der Arbeitsvorrat daran. Ein Eintrag **nicht gebucht** nennt den Grund, z. B. eine abgeschlossene Periode.
+
+> **Falsch gebucht?** Storniere die Buchung wie gewohnt. Das Portal bucht diesen Umsatz danach nicht noch einmal automatisch. Automatische Buchungen erkennst du am Erfasser **Automatik**.
+
+> Die Automatik beginnt erst, wenn das Konto seiner IBAN zugeordnet ist. Das geschieht bei der ersten Buchung aus dem Bankimport.
+
 ## Perioden abschließen
 
 Nach der Kassenprüfung oder zum Monatsende schließt du vergangene Monate ab, damit sich darin nichts mehr ändert.
@@ -413,6 +441,16 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **So geht es:** **Importieren** → Konto → Datei (CSV, camt oder MT940) → Vorschläge prüfen → **Ausgewählte Umsätze buchen**.
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*.
 - **Danach:** Je Umsatz entsteht eine Buchung. Zugeordnete Hallenrechnungen gelten als (teil)bezahlt, Lastschriften als eingezogen; Rücklastschriften öffnen die Rechnung wieder. Belege hängen an den Buchungen.
+
+### Nur sichere Treffer buchen
+- **So geht es:** **Importieren** → Konto → Datei oder **Abgerufene laden** → **Nur sichere Treffer buchen**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Die eindeutigen Zahlungseingänge sind gebucht, die übrigen Umsätze bleiben im Dialog stehen.
+
+### Automatik einstellen und Einträge abhaken
+- **So geht es:** **Automatik** → **Automatisch buchen** wählen; **Geprüft** bzw. **Alle … als geprüft abhaken**.
+- **Wer darf:** wie Importieren; umschalten nur in einer Anmeldung mit Kennwort (nicht mit API-Schlüssel). Ansehen: wie Anzeigen.
+- **Danach:** Die Einstellung gilt ab dem nächsten Einlesen bzw. Bankabruf. Abgehakte Einträge verschwinden aus Liste und Arbeitsvorrat, **Geprüfte einblenden** zeigt sie wieder.
 
 ### Von der Bank abrufen
 - **So geht es:** **Importieren** → Konto → **Umsätze ab** prüfen → **Von der Bank abrufen** → ggf. PIN eingeben und in der App freigeben.

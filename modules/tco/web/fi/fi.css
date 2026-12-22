@@ -18,3 +18,7 @@
 .fi-karte__notiz { font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
 .fi-karte__aktionen { justify-content: flex-start; margin-top: 0.125rem; }
 .fi-karte__mehr { margin-left: auto; }
+
+/* Automatik: Kontrollliste – je Eintrag Text, Stand und „Geprüft“ nebeneinander, schmal untereinander */
+.fi-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
+.fi-auto-text { display: flex; flex-direction: column; gap: 0.15rem; flex: 1 1 18rem; min-width: 0; }

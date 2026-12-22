@@ -937,7 +937,7 @@ export const TCO_JOBS: JobDef[] = [
     beschreibung: 'Holt per FinTS die Umsätze aller Konten der eingerichteten Bankzugänge (Administration → Schnittstellen → Bank (FinTS)) und, '
       + 'wenn die Bank sie anbietet, neue PDF-Kontoauszüge nach Paperless. Die Umsätze stehen danach im Bankimport bereit („Abgerufene Umsätze“). '
       + 'Nur Zugänge mit gespeicherter PIN; verlangt die Bank eine TAN (etwa alle 90 bis 180 Tage), bricht der Lauf mit Hinweis ab – dann einmal im '
-      + 'Bankimport „Von der Bank abrufen“ wählen und freigeben. Gebucht wird nichts.',
+      + 'Bankimport „Von der Bank abrufen“ wählen und freigeben. Gebucht wird hier nichts – das macht danach der Job „Sichere Zahlungseingänge buchen“.',
     bereich: 'Finanzen → FI-Belege',
     standardPlan: { art: 'taeglich', uhrzeit: '06:30', wochentage: [] },
     recht: 'tco.fi:buchen',
@@ -946,6 +946,22 @@ export const TCO_JOBS: JobDef[] = [
       const { DB } = await import('./verein.js');
       const t = await abrufJob(DB, (x) => ctx.log(x));
       return t ?? nichts(ctx, 'Kein Bankzugang mit gespeicherter PIN eingerichtet.');
+    },
+  },
+  {
+    id: 'tco.bank.autobuchen',
+    text: 'Sichere Zahlungseingänge buchen',
+    beschreibung: 'Gleicht die abgerufenen Umsätze der letzten 30 Tage mit den offenen Hallenrechnungen ab. Eindeutige Treffer (Rechnungsnummer '
+      + 'im Verwendungszweck oder bekannte IBAN, Betrag genau gleich) werden gebucht – im Probelauf nur festgehalten. Alles andere bleibt im '
+      + 'Bankimport. Modus und Kontrollliste: FI-Belege → Automatik.',
+    bereich: 'Finanzen → FI-Belege',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:50', wochentage: [] },
+    recht: 'tco.fi:buchen',
+    ausfuehren: async (ctx) => {
+      const { autobuchenJob } = await import('./fi/automatik.js');
+      const { withChange } = await db();
+      const t = await autobuchenJob((fn) => withChange(aenderung(ctx, 'FI_AUTOMATIK'), (tx) => fn(tx)), (x) => ctx.log(x));
+      return t ?? nichts(ctx, 'Keine sicheren Treffer in den abgerufenen Umsätzen (oder die Automatik ist aus).');
     },
   },
   {

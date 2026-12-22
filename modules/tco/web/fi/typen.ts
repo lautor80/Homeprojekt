@@ -46,12 +46,17 @@ export interface BankUmsatz {
   zahlerText: string | null;
   /** Quelle des Kontierungsvorschlags (Trefferqualität) */
   quelle: string | null;
+  /** eindeutiger Zahlungseingang – darf ohne Nachsehen gebucht werden; Grund auch, wenn nicht */
+  sicher: boolean;
+  sicherGrund: string | null;
 }
 export interface Rueck { laufid: string; e2e: string; rechnungen: string[]; gebuehr: number; aufRechnung: number }
 export interface OffenerLauf { laufid: string; sollper: string; faellig: string | null; summe: number; anzahl: number; konto: string; text: string }
 export interface BankDatei {
   konto: string; info: string; iban: string | null; von: string; bis: string; endsaldo: number | null; saldoFi: number;
   umsaetze: BankUmsatz[]; hinweise: string[]; laeufe: OffenerLauf[];
+  /** Ergebnis der Automatik beim Einlesen (null = nicht gelaufen) */
+  automatik?: { modus: 'AUS' | 'PROBE' | 'AN'; gebucht: number; text: string; warnungen: string[] } | null;
 }
 
 /** Betragseingabe „1.234,56“, „-50“, „12.50“ */
