@@ -25,6 +25,7 @@ export const FELDER = {
   datei: 'Dateiname',
   mime: 'Dateityp (MIME)',
   doktext: 'Dokumenttext',
+  erechnung: 'E-Rechnung erkannt (ja/nein)',
 } as const;
 export type Feld = keyof typeof FELDER;
 export const FELD_IDS = Object.keys(FELDER) as [Feld, ...Feld[]];
@@ -240,6 +241,11 @@ export const PLATZHALTER: { name: string; text: string }[] = [
   { name: 'nachname', text: 'Nachname des Mitglieds' },
   { name: 'adrnr', text: 'Adressnummer des Mitglieds' },
   { name: 'feld.<name>', text: 'per Muster extrahiertes Feld' },
+  { name: 'rechnung.nummer', text: 'E-Rechnung: Rechnungsnummer' },
+  { name: 'rechnung.datum', text: 'E-Rechnung: Rechnungsdatum (JJJJ-MM-TT)' },
+  { name: 'rechnung.faellig', text: 'E-Rechnung: fällig am (JJJJ-MM-TT)' },
+  { name: 'rechnung.lieferant', text: 'E-Rechnung: Rechnungssteller' },
+  { name: 'rechnung.betrag', text: 'E-Rechnung: zu zahlender Betrag' },
 ];
 
 /** Signatur-Logos, Kalender- und Signaturdateien sind keine Dokumente */

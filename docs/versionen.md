@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 21.12.2026 | KW 52 | 21 | 2 | 0 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 22.12.2026 | KW 52 | 31 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,11 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 21.12.2026 · KW 52 · 21 Änderungen
+21.12.2026 – 22.12.2026 · KW 52 · 31 Änderungen
 
-Schwerpunkte: TC Oberthal 11 · Euroflex 2 · Vermietung 1 · Portalbasis 7
+Schwerpunkte: TC Oberthal 14 · Euroflex 3 · Vermietung 2 · Portalbasis 12
+
+**Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
 ### TC Oberthal
 
@@ -37,6 +39,9 @@ Schwerpunkte: TC Oberthal 11 · Euroflex 2 · Vermietung 1 · Portalbasis 7
 - 21.12.2026 [#916](https://github.com/lautor80/Homeprojekt/pull/916) Kassensturz korrigieren: nur mit Begründung, neue Fassung und neue Paperless-Version
 - 21.12.2026 [#921](https://github.com/lautor80/Homeprojekt/pull/921) Startseite: Mitglieder sehen ihre nächsten 5 Termine statt des Arbeitsvorrats
 - 21.12.2026 [#922](https://github.com/lautor80/Homeprojekt/pull/922) Vorstand: Erinnerung zwei Tage vor der Sitzung (Protokoll signieren, Themen eintragen)
+- 22.12.2026 [#936](https://github.com/lautor80/Homeprojekt/pull/936) Zahlungslauf mit Freigabe: SEPA-Überweisung, Vier-Augen-Prinzip, Pauschalen-Warnung
+- 22.12.2026 [#938](https://github.com/lautor80/Homeprojekt/pull/938) E-Rechnungen im Dokumenteneingang und als Quelle im Zahlungslauf
+- 22.12.2026 [#942](https://github.com/lautor80/Homeprojekt/pull/942) Trainer: Gutschrift optional und Jahreserklärung zur Pauschale
 
 **Fehlerbehebung**
 
@@ -48,8 +53,13 @@ Schwerpunkte: TC Oberthal 11 · Euroflex 2 · Vermietung 1 · Portalbasis 7
 
 - 21.12.2026 [#919](https://github.com/lautor80/Homeprojekt/pull/919) Anwenderhandbuch Euroflex: 9 Kapitel bis auf Knopf-Ebene, 68 Bilder mit Testdaten, Hilfe-Knopf und PDF
 - 21.12.2026 [#920](https://github.com/lautor80/Homeprojekt/pull/920) Euroflex: Posteingang-Vorschläge in der Auftragsliste bestätigen
+- 22.12.2026 [#924](https://github.com/lautor80/Homeprojekt/pull/924) Euroflex: Warnung beim Erstellen einer Sammelrechnung mit verschiedenen Rechnungsempfängern
 
 ### Vermietung
+
+**Neu und geändert**
+
+- 22.12.2026 [#930](https://github.com/lautor80/Homeprojekt/pull/930) Vermietung: Dokumentzugriff je Haus und Haus-Tags in Paperless
 
 **Fehlerbehebung**
 
@@ -66,6 +76,11 @@ Schwerpunkte: TC Oberthal 11 · Euroflex 2 · Vermietung 1 · Portalbasis 7
 - 21.12.2026 [#914](https://github.com/lautor80/Homeprojekt/pull/914) docs(architektur): Pangolin auf Hetzner vor dem Heimnetz ergänzt
 - 21.12.2026 [#917](https://github.com/lautor80/Homeprojekt/pull/917) Paperless: Portal-Benutzer ohne Löschrecht
 - 21.12.2026 [#918](https://github.com/lautor80/Homeprojekt/pull/918) MCP-Server fürs Portal, nur lesend (ein Konnektor für Euroflex + TC Oberthal)
+- 22.12.2026 [#929](https://github.com/lautor80/Homeprojekt/pull/929) MCP: Protokoll jedes Werkzeugaufrufs (Reiter Claude-Zugriff)
+- 22.12.2026 [#931](https://github.com/lautor80/Homeprojekt/pull/931) Sichere Cookies und Proxy-Vertrauen standardmäßig an, Ausnahme fürs Heimnetz (HEIMNETZ), ausführliche Doku
+- 22.12.2026 [#932](https://github.com/lautor80/Homeprojekt/pull/932) Zwei-Faktor-Pflicht je Rolle (optional, Standard aus) und Weltenwandler im Änderungsbeleg („… im Auftrag von …“)
+- 22.12.2026 [#940](https://github.com/lautor80/Homeprojekt/pull/940) Sicherheit: Anmeldeprotokoll, Sitzungen, Zwei-Faktor-Pflicht, Inaktivität, verschlüsselte Zugangsdaten
+- 22.12.2026 [#941](https://github.com/lautor80/Homeprojekt/pull/941) Claude-Zugriff über OAuth mit Freigabe je Funktion und schreibenden MCP-Werkzeugen
 
 ## Version 0.7
 

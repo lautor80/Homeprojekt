@@ -21,7 +21,7 @@ flowchart LR
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenauswertung<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch<br/>Fundsachen verwalten"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
-      B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Zahlungen<br/>Zahlungsauswertung<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
+      B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Zahlungslauf<br/>Zahlungen<br/>Zahlungsauswertung<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload<br/>Dokumentensuche"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
@@ -138,6 +138,7 @@ flowchart LR
 | Instandhaltung | Inventar | `/tco/inventar` | `tco.inventar:display` | Geräte und Material: Standort, Zustand, Ausleihe, Prüfungen |
 | Finanzen | Sollstellungen | `/tco/sollstellung` | `tco.soll:display` | Beitragseinzug per SEPA-Lastschrift |
 | Finanzen | FI-Belege | `/tco/fi` | `tco.fi:display` | Bankimport, Belege, Storno |
+| Finanzen | Zahlungslauf | `/tco/zahlungslauf` | `tco.zahlungslauf:display` | Auszahlungen freigeben und als SEPA-Überweisung ausführen |
 | Finanzen | Zahlungen | `/tco/zahlungen` | `tco.onlinezahlung:display` | SumUp, PayPal und Theke-Kartenzahlungen mit Abgleich |
 | Finanzen | Zahlungsauswertung | `/tco/zahlungsauswertung` | `tco.onlinezahlung:auswertung` | Karten- und Online-Zahlungen über mehrere Jahre |
 | Finanzen | Mahnwesen | `/tco/mahnwesen` | `tco.mahnung:display` | Zahlungserinnerungen und Mahnungen, Vorschlag und Läufe, Mahnsperren |
@@ -237,6 +238,7 @@ flowchart LR
 | core:push | 7 |
 | core:settings | 3 |
 | core:setup | 2 |
+| core:sicherheit | 8 |
 | core:sperren | 5 |
 | core:statistik | 9 |
 | core:suche | 1 |
@@ -267,7 +269,7 @@ flowchart LR
 | index | 6 |
 | instandhaltung | 40 |
 | inventar | 10 |
-| jt | 31 |
+| jt | 34 |
 | jubilaeen | 15 |
 | kalender | 50 |
 | kassenpruefung | 22 |
@@ -301,4 +303,5 @@ flowchart LR
 | werte | 15 |
 | zaehler | 16 |
 | zahlung | 19 |
+| zahlungslauf | 14 |
 | zuwendung | 18 |

@@ -12,16 +12,16 @@ import { activeModuleIds, activeModules } from '../modules.js';
 import { schalterZustand } from '../funktionsschalter.js';
 import { kennwortLinkSenden, tokenLesen } from '../kennwort.js';
 import { proxyOhneVertrauen, Zaehler } from '../sicherheit.js';
+import { fehlversucheAdresse, fehlversucheKonto, protokollAufraeumen, protokollieren } from '../anmeldeschutz.js';
 import { config } from '../config.js';
 import { anmeldecodePruefen, vorgangAnlegen, vorgangBeenden, vorgangLesen, zweiFaktorAktiv } from './zweifaktor.js';
 
 // Schutz gegen Passwort-Raten: max. 10 Fehlversuche je Benutzer/IP und 30 je IP (über alle Benutzernamen – Durchprobieren
 // vieler Konten mit einem Kennwort) in 15 Minuten. Bewusst keine Sperre je Konto über alle IPs: damit ließe sich jedes
-// Konto von außen aussperren. Die Zähler sind gedeckelt (sicherheit.ts), erfundene Benutzernamen füllen den Speicher nicht.
-const WINDOW = 15 * 60_000;
+// Konto von außen aussperren. Gezählt wird seit 22.12.2026 im Anmeldeprotokoll (anmeldeschutz.ts) – die Sperre übersteht
+// einen Neustart, und jeder Versuch ist nachvollziehbar.
 export const MAX_JE_KONTO = 10;
 export const MAX_JE_IP = 30;
-const failures = new Zaehler(WINDOW);
 // „Passwort vergessen“: höchstens 10 Anfragen je IP und 3 je Konto in der Stunde
 const vergessen = new Zaehler(60 * 60_000);
 const vergessenZaehlen = (key: string, max: number): boolean => vergessen.zaehlen(key) <= max;
@@ -31,70 +31,73 @@ let proxyGemeldet = false;
 let leerHash: Promise<string> | null = null;
 const scheinPruefung = async (pw: string) => { await verifyPassword(await (leerHash ??= hashPassword('kein-konto-' + Math.random())), pw); return false; };
 
-async function anmeldungAbschliessen(req: FastifyRequest, reply: FastifyReply, userId: string) {
+async function anmeldungAbschliessen(req: FastifyRequest, reply: FastifyReply, userId: string, konto: string, art: 'OK' | 'NOTFALLCODE', zweifaktor: boolean) {
   await sql`update core.users set last_login_at = now() where id = ${userId}`;
-  await createSession(req, reply, userId);
+  await createSession(req, reply, userId, { zweifaktor });
+  await protokollieren(req, { konto, userId, ergebnis: art, info: zweifaktor ? 'mit zweitem Faktor' : null });
+  await protokollAufraeumen().catch((e) => req.log.warn(e, 'Anmeldeprotokoll aufräumen'));
   await loginErfassen(userId).catch((e) => req.log.warn(e, 'Nutzungsstatistik'));
 }
 
 export async function authRoutes(app: FastifyInstance) {
   app.post('/api/auth/login', async (req, reply) => {
     const body = z.object({ username: z.string().min(1).max(200), password: z.string().min(1).max(1000) }).parse(req.body);
-    const key = `${body.username.toLowerCase()}|${req.ip}`;
-    const ipKey = `ip|${req.ip}`;
+    const konto = body.username.trim().toLowerCase();
     // hinter einem Proxy ohne TRUST_PROXY haben alle Besucher dieselbe Adresse: dann keine Sperre je IP (träfe alle)
     const ipZaehlt = !proxyOhneVertrauen(config.trustProxy, req.headers);
     if (!ipZaehlt && !proxyGemeldet) {
       proxyGemeldet = true;
-      req.log.warn('Anfragen kommen über einen Reverse Proxy, aber TRUST_PROXY ist nicht gesetzt – Sperren gelten für alle Besucher gemeinsam. Bitte TRUST_PROXY=true setzen.');
+      req.log.warn('Anfragen kommen über einen Reverse Proxy, aber TRUST_PROXY ist nicht gesetzt – Sperren gelten für alle Besucher gemeinsam. Bitte TRUST_PROXY=auto setzen.');
     }
-    if (failures.voll(key, MAX_JE_KONTO) || (ipZaehlt && failures.voll(ipKey, MAX_JE_IP))) {
+    if ((await fehlversucheKonto(konto, req.ip)) >= MAX_JE_KONTO || (ipZaehlt && (await fehlversucheAdresse(req.ip, 'kennwort')) >= MAX_JE_IP)) {
+      await protokollieren(req, { konto, ergebnis: 'GESPERRT' });
       return reply.code(429).send({ message: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.' });
     }
 
     // Benutzername oder (eindeutige) E-Mail-Adresse
-    let [u] = await sql`select id, password_hash, active from core.users where lower(username) = lower(${body.username})`;
+    let [u] = await sql`select id, username, password_hash, active from core.users where lower(username) = lower(${body.username})`;
     if (!u && body.username.includes('@')) {
-      const treffer = await sql`select id, password_hash, active from core.users where lower(email) = lower(${body.username.trim()}) and active`;
+      const treffer = await sql`select id, username, password_hash, active from core.users where lower(email) = lower(${body.username.trim()}) and active`;
       if (treffer.length === 1) u = treffer[0];
     }
     const ok = u && u.active ? await verifyPassword(u.password_hash, body.password) : await scheinPruefung(body.password);
     if (!ok) {
-      failures.zaehlen(key);
-      if (ipZaehlt && failures.zaehlen(ipKey) === MAX_JE_IP) req.log.warn({ ip: req.ip }, 'Anmeldung: viele Fehlversuche von einer Adresse – gesperrt für 15 Minuten');
+      await protokollieren(req, { konto, userId: u?.id ?? null, ergebnis: u ? 'FALSCH' : 'UNBEKANNT', info: u && !u.active ? 'Konto inaktiv' : null });
+      if (ipZaehlt && (await fehlversucheAdresse(req.ip, 'kennwort')) === MAX_JE_IP) req.log.warn({ ip: req.ip }, 'Anmeldung: viele Fehlversuche von einer Adresse – gesperrt für 15 Minuten');
       return reply.code(401).send({ message: 'Benutzername oder Passwort falsch.' });
     }
-    failures.loeschen(key);
     // übernommenes EP3-Kennwort: jetzt im aktuellen Verfahren speichern
     if (istAltesHashformat(u.password_hash)) await sql`update core.users set password_hash = ${await hashPassword(body.password)} where id = ${u.id}`;
     // Zwei-Faktor-Anmeldung eingerichtet: erst nach dem Code aus der App (bzw. einem Notfallcode) gibt es eine Sitzung
     if (await zweiFaktorAktiv(u.id)) return { zweiterFaktor: true, vorgang: vorgangAnlegen(u.id) };
-    await anmeldungAbschliessen(req, reply, u.id);
+    await anmeldungAbschliessen(req, reply, u.id, konto, 'OK', false);
     return { ok: true };
   });
 
   /** Anmeldung, Schritt 2 (nur mit Zwei-Faktor-Anmeldung): Code aus der App oder Notfallcode */
   app.post('/api/auth/login/code', async (req, reply) => {
     const b = z.object({ vorgang: z.string().min(10).max(100), code: z.string().trim().min(1).max(20) }).parse(req.body);
-    const ipKey = `2fa|${req.ip}`;
     const ipZaehlt = !proxyOhneVertrauen(config.trustProxy, req.headers);
-    if (ipZaehlt && failures.voll(ipKey, MAX_JE_IP)) {
+    if (ipZaehlt && (await fehlversucheAdresse(req.ip, 'code')) >= MAX_JE_IP) {
       return reply.code(429).send({ message: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.' });
     }
     const userId = vorgangLesen(b.vorgang);
     if (!userId) return reply.code(401).send({ message: 'Die Anmeldung ist abgelaufen oder es gab zu viele Fehlversuche. Bitte erneut mit Kennwort anmelden.', code: 'NEU_ANMELDEN' });
+    const [u] = await sql`select username from core.users where id = ${userId}`;
+    const konto = String(u?.username ?? '').toLowerCase();
     const art = await anmeldecodePruefen(userId, b.code);
     if (!art) {
-      if (ipZaehlt) failures.zaehlen(ipKey);
+      await protokollieren(req, { konto, userId, ergebnis: 'CODE_FALSCH' });
       return reply.code(401).send({ message: 'Der Code stimmt nicht.' });
     }
     vorgangBeenden(b.vorgang);
-    await anmeldungAbschliessen(req, reply, userId);
+    await anmeldungAbschliessen(req, reply, userId, konto, art === 'notfall' ? 'NOTFALLCODE' : 'OK', true);
     if (art === 'notfall') req.log.info({ user: userId }, 'Anmeldung mit Notfallcode');
     return { ok: true, notfallcode: art === 'notfall' };
   });
 
   app.post('/api/auth/logout', async (req, reply) => {
+    if (req.user && !req.user.apiKey) await protokollieren(req, { konto: req.user.username, userId: req.user.id, ergebnis: 'ABMELDUNG' });
     await destroySession(req, reply);
     return { ok: true };
   });
@@ -116,6 +119,7 @@ export async function authRoutes(app: FastifyInstance) {
         vorname: vorname || vornameAusAnzeigename(u.displayName),
         email: u.email,
         mustChangePassword: u.mustChangePassword,
+        zweiFaktorPflicht: !!u.zweiFaktorFehlt,
         roles: u.roles,
       },
       // persönliche Einstellungen (#646) – gelten auf allen Geräten

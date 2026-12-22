@@ -63,6 +63,8 @@ const NUR_WOHNUNG = new Set([
   'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich',
   'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'DELETE /ablesungen/:id',
   'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status',
+  // Datei eines verknüpften Paperless-Dokuments: die Prüfung je Dokument macht dokumentzugriff.ts (eigene Abrechnung, Verträge eigener Zähler)
+  'GET /paperless/:id/datei',
   'GET /versorgung', 'POST /versorgung', 'PUT /versorgung/:id', 'DELETE /versorgung/:id', 'GET /versorgung/:id/zugang',
   'POST /versorgung/:id/preise', 'PUT /versorgung/preise/:id', 'DELETE /versorgung/preise/:id', 'POST /versorgung/auslesen',
   'POST /versorgung/:id/anlagen', 'POST /versorgung/:id/links', 'DELETE /versorgung/anlagen/:id', 'GET /versorgung/anlagen/:id',

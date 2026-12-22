@@ -68,6 +68,8 @@ export const corePermissions: PermissionDef[] = [
   { id: 'core.jobs:display', text: 'Jobs: Jobs, ihre Pläne und die Protokolle der Läufe ansehen', area: 'System', app: 'Jobs' },
   { id: 'core.jobs:edit', text: 'Jobs ein- und ausplanen und ihren Plan ändern (Intervall, Uhrzeit, Wochentage)', area: 'System', app: 'Jobs', requires: ['core.jobs:display'] },
   { id: 'core.jobs:execute', text: 'Jobs von Hand ausführen („Jetzt ausführen“) und laufende Läufe abbrechen – manche Jobs verlangen zusätzlich das Recht ihrer App', area: 'System', app: 'Jobs', requires: ['core.jobs:display'] },
+  { id: 'core.sicherheit:display', text: 'Sicherheit: Sicherheits-Check und Anmeldeprotokoll aller Benutzer ansehen (Anmeldungen, Fehlversuche, Sperren, Abmeldungen, Benutzerwechsel mit Adresse und Browser)', area: 'System', app: 'Sicherheit' },
+  { id: 'core.sicherheit:edit', text: 'Sicherheit: Zwei-Faktor-Pflicht je Rolle und Abmeldung bei Inaktivität einstellen, Sitzungen anderer Benutzer beenden', area: 'System', app: 'Sicherheit', requires: ['core.sicherheit:display'] },
 ];
 
 /**

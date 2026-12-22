@@ -4,7 +4,7 @@ teil: 8
 reihenfolge: 20
 apps: /admin/schnittstellen
 fuer: Administratoren
-stand: 2026-12-15
+stand: 2026-12-22
 ---
 Die App **Schnittstellen** verbindet das Portal mit anderen Systemen. Je System gibt es einen Reiter. In jedem Reiter trägst du den Zugang ein und prüfst ihn mit **Verbindung prüfen**. Zugangsdaten werden verschlüsselt gespeichert und nur maskiert angezeigt.
 
@@ -28,6 +28,30 @@ Du findest die App im Menü unter **Administration → Schnittstellen**.
 | Online-Zahlung | Zugangsdaten von SumUp und PayPal. | Mitglieder können Rechnungen, Gebühren und Gutscheine sofort bezahlen. Eingeschaltet wird das in den Einstellungen. |
 | SAP | Übernahme von Altdaten aus dem früheren SAP-System. | Nur für die einmalige Übernahme. |
 | API-Schlüssel | Schlüssel für Fremdsysteme, je Schlüssel mit ausgewählten Rechten. | n8n und Skripte dürfen damit genau diese Dinge im Portal tun, etwa E-Mails in den Dokumenteneingang liefern oder Erklärvideos hochladen. |
+| Claude-Zugriff | Nichts einzutragen. Zeigt, wem welcher Claude-Zugriff erteilt ist, und das Protokoll jedes Aufrufs. | Claude kann als Konnektor Daten lesen und, wo freigegeben, ändern. Entziehen wirkt sofort. |
+
+## Claude verbinden (Konnektor mit Anmeldung)
+
+Claude (Web, Desktop, Handy-App) kann das Portal als **Konnektor** nutzen: Fragen beantworten („Welche Rechnungen sind offen?“) und, wenn du es erlaubst, auch etwas anlegen oder ändern. Der Konnektor braucht **keinen Schlüssel**: Du meldest dich beim Verbinden ganz normal im Portal an und hakst an, was Claude darf.
+
+```ablauf
+Du: in Claude unter Einstellungen → Konnektoren die Adresse https://<portal>/api/mcp eintragen und „Verbinden“
+Claude: öffnet die Anmeldeseite des Portals
+Du: anmelden (Kennwort, ggf. Zwei-Faktor) und je Funktion Anzeigen, Anlegen, Ändern, Löschen anhaken → Erlauben
+Portal: gibt Claude einen Zugang, der nie mehr kann als du selbst
+Claude: liest und ändert nur, was du angehakt hast; jede Änderung steht im Änderungsbeleg als „über Claude im Auftrag von <du>“
+```
+
+![Freigabeseite: Claude möchte zugreifen, je Funktion Anzeigen, Anlegen, Ändern, Löschen anhaken (Testdaten)](bilder/schnittstellen-claude-freigabe.png)
+
+- **Standard ist nichts.** Hake nur an, was Claude wirklich braucht. „Überall Anzeigen“ setzt den Lesehaken bei allen Funktionen, die du selbst hast.
+- **Anlegen, Ändern, Löschen** schließen Anzeigen ein. Was du selbst nicht darfst, steht gar nicht erst zur Wahl.
+- **Zahlungen** kann Claude höchstens vorbereiten: Ein Zahlungslauf, den Claude anlegt, braucht immer die Freigabe eines Menschen (Vier-Augen-Prinzip, auch wenn es sonst ausgeschaltet ist). Freigeben und die Überweisungsdatei herunterladen kann Claude nie.
+- Der Zugang gilt eine Stunde und erneuert sich danach selbst, bis du ihn entziehst oder 90 Tage lang nicht genutzt wird.
+- Mehr Rechte geben: in Claude den Konnektor trennen und neu verbinden, dann auf der Freigabeseite mehr anhaken. Beim nächsten Verbinden ist die letzte Auswahl vorbelegt.
+- Der alte Weg mit API-Schlüssel in der Adresse funktioniert weiter, bleibt aber nur lesend.
+
+![Reiter Claude-Zugriff: erteilte Zugriffe mit Umfang, letzter Nutzung und „Entziehen“, darunter das Protokoll (Testdaten)](bilder/schnittstellen-claude-zugriff.png)
 
 ## So richtest du eine Schnittstelle ein
 
@@ -95,6 +119,21 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** wie Anlegen.
 - **Danach:** Gesperrt werden Aufrufe mit dem Schlüssel sofort abgewiesen. Die Begründung steht im Änderungsbeleg.
 
+### Claude-Zugriff erteilen
+- **So geht es:** In Claude den Konnektor mit der Adresse `https://<portal>/api/mcp` hinzufügen → **Verbinden** → im Portal anmelden → je Funktion **Anzeigen**, **Anlegen**, **Ändern**, **Löschen** anhaken → **Erlauben**. **Ablehnen** bricht ab.
+- **Wer darf:** jeder angemeldete Benutzer für seine eigenen Rechte.
+- **Danach:** Claude kann im Rahmen der Haken lesen und ändern. Der Zugriff steht im Reiter **Claude-Zugriff**.
+
+### Claude-Zugriff entziehen
+- **So geht es:** Reiter **Claude-Zugriff** → in der Zeile **Entziehen** → bestätigen.
+- **Wer darf:** ansehen mit *… API-Schlüssel anzeigen*; fremde Zugriffe entziehen mit *… API-Schlüssel anlegen, ändern und sperren*.
+- **Danach:** Claude kommt sofort nicht mehr ins Portal und muss neu verbunden werden.
+
+### Protokoll ansehen
+- **So geht es:** Reiter **Claude-Zugriff** → unter **Protokoll** Zeitraum, Werkzeug, Ergebnis wählen → **Anzeigen**.
+- **Wer darf:** *… API-Schlüssel anzeigen*.
+- **Danach:** Jede Abfrage und Änderung von Claude mit Zeit, Pfad und Ergebnis, ohne die gelesenen Inhalte. Aufbewahrt 12 Monate.
+
 ## Gut zu wissen
 
 - Paperless hat zwei Arten von Adressen: die interne für die Ablage und die externe für Links in E-Mails. Ohne externe Adresse lehnt das Portal E-Mails mit Freigabelink ab, statt einen Link zu schicken, der nur im Heimnetz geht.
@@ -108,4 +147,6 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | **Verbindung prüfen** meldet „nicht erreichbar“. | Prüfe die Adresse. Läuft das System im selben Docker-Netz, gilt der interne Name, etwa „paperless“. |
 | E-Mails gehen nicht hinaus. | Prüfe im Reiter E-Mail den Test und im E-Mail-Protokoll die Fehlermeldung. Läuft der n8n-Ablauf? |
 | Facebook meldet einen abgelaufenen Zugang. | Die Person hinter dem Token hat ihr Passwort geändert. Erzeuge einen neuen Seiten-Token. |
+| Claude meldet beim Verbinden einen Fehler oder die Anmeldeseite kommt nicht. | Die Portal-Adresse muss aus dem Internet erreichbar sein (Pangolin), und der Reverse Proxy muss neben `/api/` auch `/.well-known/` durchreichen. |
+| Claude sagt, etwas sei „nicht freigegeben“. | Den Konnektor in Claude trennen, neu verbinden und die Funktion mit der nötigen Art anhaken. |
 | Instagram kann das Bild nicht laden. | Instagram holt die Bilder selbst aus dem Portal: Portal-Adresse unter Einstellungen eintragen, das Portal muss aus dem Internet erreichbar sein. |

@@ -98,6 +98,7 @@ import { datenauskunftRoutes, P_DA } from './datenauskunft/routes.js';
 import { P_WERTE, werteRoutes } from './werte/routes.js';
 import { baukastenRoutes, P_BK } from './baukasten/routes.js';
 import { cockpitRoutes, P_COCKPIT } from './cockpit/routes.js';
+import { P_ZL, zahlungslaufRoutes } from './zahlungslauf/routes.js';
 
 const P = {
   stammdaten: 'tco.stammdaten:edit',
@@ -221,6 +222,7 @@ async function routes(app: FastifyInstance) {
   await kontenfindungRoutes(app);
   await sollRoutes(app);
   await jtRoutes(app);
+  await zahlungslaufRoutes(app);
   await meineZeitenRoutes(app);
   await clubhausRoutes(app);
   await verzehrRoutes(app);
@@ -480,6 +482,10 @@ const tco: ServerModule = {
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.geldkonto, text: 'Geldkonto bereits gebuchter FI-Belege austauschen (Umkontierung ohne Storno und ohne Änderungsbeleg; nicht in abgeschlossenen Perioden)', requires: [P_FI.display] },
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.belegLoesen, text: 'Belegverknüpfung lösen: die Zuordnung eines Paperless-Belegs zu einer FI-Buchung aufheben (Kassenwart; gilt überall, wo Belege angezeigt werden, z. B. Kassenprüfung). Ohne dieses Recht kann nur die eigene Ablage in den ersten 15 Minuten rückgängig gemacht werden', requires: [P_FI.buchen] },
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.periode, text: 'FI-Perioden (Monate) abschließen und wieder öffnen – danach keine Buchungen, Stornos oder Änderungen darin', requires: [P_FI.display] },
+    { area: 'Finanzen', app: 'Zahlungslauf', id: P_ZL.display, text: 'Zahlungsläufe ansehen: offene Auszahlungen (Trainerentgelte Jugendtraining, Erstattungen an Einreicher), Läufe mit Status und Positionen, Stand der Übungsleiter- und Ehrenamtspauschale je Person' },
+    { area: 'Finanzen', app: 'Zahlungslauf', id: P_ZL.edit, text: 'Zahlungslauf zusammenstellen, SEPA-Überweisungsdatei erzeugen (zusätzlich „Bankdaten im Klartext“), als ausgeführt kennzeichnen (Quellen werden als bezahlt vermerkt), stornieren', requires: [P_ZL.display] },
+    { area: 'Finanzen', app: 'Zahlungslauf', id: P_ZL.freigeben, text: 'Zahlungsläufe freigeben (Vier-Augen-Prinzip): nur Läufe, die jemand anderes angelegt hat; Läufe von Claude immer – nie über einen API-Schlüssel', requires: [P_ZL.display] },
+    { area: 'Finanzen', app: 'Zahlungslauf', id: P_ZL.admin, text: 'Einstellungen des Zahlungslaufs: Freigabe einschalten, Betragsgrenzen je Position und Lauf, freigabefreie Bereiche, Jahresgrenzen der Pauschalen', requires: [P_ZL.display] },
     { area: 'Finanzen', app: 'Zahlungen', id: P_OZ.display, text: 'Online-Zahlungen ansehen: App Finanzen → Zahlungen (alle SumUp-Transaktionen, PayPal, Kartenzahlungen der Theke mit Abgleich, von SumUp abholen, CSV) und im Kapitel Einstellungen → Online-Zahlung die Zahlversuche mit Stand, FI-Buchung und Klärungsfällen, Stand beim Anbieter jetzt abfragen' },
     { area: 'Finanzen', app: 'Zahlungsauswertung', id: P_OZ.auswertung, text: 'Zahlungsauswertung ansehen: Karten- und Online-Zahlungen über mehrere Jahre – Kacheln, je Jahr und Monat nach Quelle, wofür und wie bezahlt, Zuordnungsquote und Klärfälle (nur gespeicherte Daten; ins Detail nur mit „Online-Zahlungen ansehen“)' },
     { area: 'Finanzen', app: 'Mahnwesen', id: P_MAHN.display, text: 'Mahnwesen ansehen: offene Posten mit Mahnstufe und nächstem Schritt, Vorschau des nächsten Laufs, Läufe mit Ergebnis je Posten, Mahnsperren; Vorschläge und nicht erreichbare Schuldner im Arbeitsvorrat' },

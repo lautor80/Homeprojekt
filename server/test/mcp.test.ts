@@ -69,7 +69,7 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
 
   r = await rpc(key, 'tools/list');
   const namen = r.body.result.tools.map((t: { name: string }) => t.name);
-  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen', 'handbuch']);
+  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen', 'handbuch']); // Euroflex hat seit #919 ein Anwenderhandbuch
   for (const t of r.body.result.tools) assert.equal(t.annotations.readOnlyHint, true);
 
   r = await rpc(key, 'tools/call', { name: 'uebersicht', arguments: {} });
@@ -90,7 +90,7 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   // Schlüssel im Pfad funktioniert ebenso
   r = await rpc(null, 'tools/list', undefined, `/api/m/transport/mcp/${key}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.result.tools.length, 4);
+  assert.equal(r.body.result.tools.length, 4); // mit Handbuch
 
   // Schlüssel eines anderen Moduls passt nicht
   r = await rpc(key, 'tools/list', undefined, '/api/m/tco/mcp');
@@ -136,4 +136,31 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   assert.equal(g.statusCode, 405);
 
   assert.equal(schluesselVerbergen(`/api/m/transport/mcp/${key}`), '/api/m/transport/mcp/pk_***');
+});
+
+test('MCP: jeder Werkzeugaufruf steht im Protokoll (core.mcp_protokoll), Anzeige nur mit Recht', async () => {
+  const r0 = await call('POST', '/api/admin/api-keys', { module: 'transport', name: 'protokolltest', permissions: ['transport.auftraege:display'] });
+  const key: string = r0.body.key;
+  await rpc(key, 'tools/call', { name: 'lesen', arguments: { pfad: '/auftraege', parameter: { jahr: '2026' } } });
+  await rpc(key, 'tools/call', { name: 'lesen', arguments: { pfad: '/gibt-es-nicht' } });
+  // Schreiben läuft im Hintergrund – kurz warten
+  await new Promise((ok) => setTimeout(ok, 200));
+  const r = await call('GET', '/api/mcp-protokoll?werkzeug=lesen');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const eigene = r.body.zeilen.filter((z: { zugriff: string }) => z.zugriff === 'protokolltest');
+  assert.equal(eigene.length, 2);
+  const [fehler, ok] = eigene; // neueste zuerst
+  assert.equal(fehler.ergebnis, 'FEHLER');
+  assert.equal(fehler.pfad, '/gibt-es-nicht');
+  assert.match(fehler.meldung, /Keine lesende Abfrage/);
+  assert.equal(ok.ergebnis, 'OK');
+  assert.equal(ok.modul, 'transport');
+  assert.deepEqual(ok.parameter, { parameter: { jahr: '2026' } });
+  assert.ok(Number.isInteger(ok.dauer_ms));
+  // Filter Ergebnis
+  const nurFehler = await call('GET', '/api/mcp-protokoll?ergebnis=FEHLER');
+  assert.ok(nurFehler.body.zeilen.every((z: { ergebnis: string }) => z.ergebnis === 'FEHLER'));
+  // ohne Anmeldung kein Zugriff
+  const ohne = await app.inject({ method: 'GET', url: '/api/mcp-protokoll' });
+  assert.ok([401, 403].includes(ohne.statusCode));
 });

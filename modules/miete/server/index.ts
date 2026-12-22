@@ -22,6 +22,7 @@ import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
 import { zaehlerAusDateien } from './zaehler-import.js';
 import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
 import { K, MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
+import { dokumentZugriffPruefen, dokumenteJeHaus, hausTagName, hausTagSetzen, paperlessIdSetzenPruefen } from './dokumentzugriff.js';
 import { abrechnungHtml, aufteilungHtml, type AbrechnungDruck, type AufteilungDruck } from './pdf.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { portalUrl } from '../../../server/src/kennwort.js';
@@ -530,6 +531,7 @@ const mod: ServerModule = {
       const b = kostenBody.parse(req.body);
       const o = await hausId(req);
       await kostenPruefen(b, o);
+      await paperlessIdSetzenPruefen(req, b.paperless_id, null);
       return change(req, async (tx) => (await tx`insert into miete.kosten ${tx({ ...b, objekt_id: o })} returning id`)[0]);
     });
     app.put('/kosten/:id', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
@@ -537,6 +539,8 @@ const mod: ServerModule = {
       const b = kostenBody.parse(req.body);
       const o = await hausId(req);
       await kostenPruefen(b, o);
+      const [bisher] = await sql`select paperless_id from miete.kosten where id = ${id}`;
+      await paperlessIdSetzenPruefen(req, b.paperless_id, (bisher?.paperless_id as number | null) ?? null);
       await change(req, async (tx) => {
         const r = await tx`update miete.kosten set ${tx(b)} where id = ${id} and objekt_id = ${o}`;
         if (r.count === 0) throw new BusinessError('Kostenposition nicht gefunden.', 404);
@@ -564,7 +568,11 @@ const mod: ServerModule = {
         kostenart: k.kostenart, lieferant: k.lieferant ?? '', datum: k.datum, betrag: k.betrag, zeitraum: k.von ? `${d(k.von)}–${d(k.bis)}` : '',
         objekt: o?.bezeichnung ?? '', datei: b.datei, heute: tagHeute(), benutzer: benutzer(req),
       }, daten, b.datei, { mime, benutzer: benutzer(req) });
-      if (e.id) await change(req, (tx) => tx`update miete.kosten set paperless_id = ${e.id} where id = ${id}`);
+      if (e.id) {
+        await change(req, (tx) => tx`update miete.kosten set paperless_id = ${e.id} where id = ${id}`);
+        const w = await hausTagSetzen(await paperless(), e.id, k.objekt_id as number);
+        if (w) e.warnungen.push(w);
+      }
       return { id: e.id, warnungen: e.warnungen, text: e.id ? `In Paperless abgelegt (Dokument ${e.id}).` : 'An Paperless übergeben – die Verarbeitung läuft noch; bitte später verknüpfen.' };
     });
 
@@ -613,9 +621,58 @@ const mod: ServerModule = {
       if (!Number(n)) {
         if (!can(req, P.kostenDisplay) && !can(req, P.versorgungDisplay)) throw new BusinessError('Dokument ist nicht verknüpft.', 404);
         await paperlessFreiPruefen(req);
+      } else {
+        // verknüpft: beschränkte Benutzer nur Dokumente ihrer Häuser bzw. Wohnungen (dokumentzugriff.ts)
+        await dokumentZugriffPruefen(req, id);
       }
       const d = await (await paperless()).download(id);
       return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
+    });
+
+    /**
+     * Haus-Tags in Paperless anlegen und für alle bisher verknüpften Dokumente nachziehen (Konzept Sicherheit, Abschnitt 4).
+     * pruefen = true zeigt nur, was passieren würde. Wiederholbar: setzt nur fehlende Tags. Nur ohne Beschränkung auf Häuser.
+     * Zum Schluss: Dokumente im Paperless der Vermietung ohne einen der Haus-Tags (höchstens 100) zur Nacharbeit.
+     */
+    app.post('/paperless/haus-tags', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
+      await paperlessFreiPruefen(req);
+      const { pruefen } = z.object({ pruefen: z.boolean().default(true) }).parse(req.body ?? {});
+      const pl = await paperless();
+      const haeuser = (await dokumenteJeHaus()).filter((h) => hausTagName(h.bezeichnung));
+      const vorhanden = new Map((await pl.tags()).map((t) => [t.name, t.id]));
+      const ergebnis: { haus: string; tag: string; tagVorhanden: boolean; dokumente: number; ohneTag: number; gesetzt: number; fehler: string[] }[] = [];
+      for (const h of haeuser) {
+        const name = hausTagName(h.bezeichnung);
+        const tagId = vorhanden.get(name) ?? null;
+        const ohne: number[] = [];
+        const fehler: string[] = [];
+        for (const d of h.dokumente) {
+          try {
+            const doc = await pl.dokument(d);
+            if (!tagId || !(doc.tags ?? []).map(Number).includes(tagId)) ohne.push(d);
+          } catch (x) { fehler.push(`Dokument ${d}: ${(x as Error).message}`); }
+        }
+        let gesetzt = 0;
+        if (!pruefen) {
+          for (const d of ohne) {
+            const w = await hausTagSetzen(pl, d, h.objekt_id);
+            if (w) fehler.push(`Dokument ${d}: ${w}`); else gesetzt++;
+          }
+        }
+        ergebnis.push({ haus: h.bezeichnung, tag: name, tagVorhanden: !!tagId, dokumente: h.dokumente.length, ohneTag: ohne.length, gesetzt, fehler });
+      }
+      // Dokumente ohne Haus-Tag (nach dem Lauf): Nacharbeit von Hand
+      const ids = (await pl.tags()).filter((t) => haeuser.some((h) => hausTagName(h.bezeichnung) === t.name)).map((t) => t.id);
+      const ohneHaus = ids.length
+        ? await pl.dokumenteErsteSeite({ tags__id__none: ids.join(','), ordering: '-created' }, 100)
+        : await pl.dokumenteErsteSeite({ ordering: '-created' }, 100);
+      return {
+        pruefen, haeuser: ergebnis,
+        ohneHaus: await Promise.all(ohneHaus.map((d) => dokumentKurz(pl, d))),
+        text: pruefen
+          ? `${ergebnis.reduce((a, h) => a + h.ohneTag, 0)} verknüpfte Dokumente bekämen einen Haus-Tag; ${ergebnis.filter((h) => !h.tagVorhanden).length} Tags würden neu angelegt.`
+          : `${ergebnis.reduce((a, h) => a + h.gesetzt, 0)} Haus-Tags gesetzt.`,
+      };
     });
 
     // ------------------------------------------------------------------ Zähler
@@ -957,7 +1014,13 @@ const mod: ServerModule = {
         jahr: String(d.jahr), mieter: d.mieter.name, einheit: d.mieter.einheit, ergebnis: d.ergebnis, objekt: d.objekt.bezeichnung,
         heute: tagHeute(), benutzer: benutzer(req),
       }, pdf, datei, { mime: 'application/pdf', benutzer: benutzer(req) });
-      if (e.id) await change(req, (tx) => tx`update miete.abrechnungen set paperless_id = ${e.id} where id = ${id}`);
+      if (e.id) {
+        await change(req, (tx) => tx`update miete.abrechnungen set paperless_id = ${e.id} where id = ${id}`);
+        const [ort] = await sql`select e.objekt_id from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id
+                                  join miete.einheiten e on e.id = v.einheit_id where a.id = ${id}`;
+        const w = ort ? await hausTagSetzen(await paperless(), e.id, ort.objekt_id as number) : null;
+        if (w) e.warnungen.push(w);
+      }
       return { id: e.id, warnungen: e.warnungen, text: e.id ? `In Paperless abgelegt (Dokument ${e.id}).` : 'An Paperless übergeben – die Verarbeitung läuft noch.' };
     });
   },

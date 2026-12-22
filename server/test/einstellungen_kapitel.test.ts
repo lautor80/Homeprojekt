@@ -152,7 +152,7 @@ test('Einstellungen: Fachkapitel des Vereins (Issue 680) – Abschnitte je Grupp
   const namen = Object.fromEntries([...text.matchAll(/const (G_[A-Z]+): EinstellungsGruppe = \{ id: '([^']+)', text: '([^']+)'/g)].map(([, k, , t]) => [k, t]));
   const jeGruppe = (g: string) => liste.filter((k) => k.gruppe && namen[k.gruppe] === g).map((k) => k.text);
   assert.deepEqual(jeGruppe('Tennishalle'), ['Abrechnung', 'Rechnungsversand', 'Platzbuchung: Benachrichtigungen', 'Hallenschlüssel']);
-  assert.deepEqual(jeGruppe('Finanzen'), ['Konten und Bank', 'Beitragseinzug', 'Mahnwesen', 'Online-Zahlung', 'Zuwendungsbestätigungen', 'Haushaltsplan']);
+  assert.deepEqual(jeGruppe('Finanzen'), ['Konten und Bank', 'Beitragseinzug', 'Mahnwesen', 'Online-Zahlung', 'Zuwendungsbestätigungen', 'Haushaltsplan', 'Zahlungslauf']);
   assert.deepEqual(jeGruppe('Clubhaus und Verzehr'), ['Clubhaus', 'Verzehr']);
   assert.deepEqual(jeGruppe('Mitglieder'), ['Geburtstage und Jubiläen', 'LSVS-Bestandsmeldung', 'Datenauskunft']);
   assert.deepEqual(liste.filter((k) => !k.gruppe).map((k) => k.id),

@@ -125,6 +125,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Trainer, solange der Monat nicht bezahlt ist.
 - **Danach:** Die Anfrage liegt beim Kassenwart im Arbeitsvorrat. Öffnet er den Monat, kannst du ändern und neu freigeben; die neue Freigabe legt eine neue Fassung ab und erledigt die Anfrage.
 
+### Jahreserklärung bestätigen
+- **So geht es:** Wirst du mit Übungsleiter- oder Ehrenamtspauschale bezahlt, steht oben einmal im Jahr der Kasten **Jahreserklärung JJJJ** → Text lesen → **Bestätigen**.
+- **Wer darf:** nur du für dich selbst.
+- **Danach:** Text und Zeitpunkt sind gespeichert, der Kasten verschwindet bis zum nächsten Jahr. Nutzt du den Freibetrag doch woanders, sag dem Kassenwart Bescheid. Wer lieber auf Papier unterschreibt, gibt die Erklärung dem Kassenwart; er trägt sie ein.
+
+![Kasten Jahreserklärung auf Meine Trainingszeiten](bilder/meine-zeiten-jahreserklaerung.png)
+
 ### Eltern im Schnuppertraining erreichen
 - **So geht es:** Abschnitt **Schnuppertraining** → **WhatsApp** oder **E-Mail** beim Kind; **Auch aus diesem Monat** / **Nur aktuelle** filtert.
 - **Wer darf:** Trainer, die für das Schnuppertraining eingeteilt sind.

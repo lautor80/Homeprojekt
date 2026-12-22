@@ -1,11 +1,11 @@
-# MCP-Server (nur lesend) für Claude
+# MCP-Server für Claude (lesend; schreibend nur über OAuth mit Freigabe)
 
 Seit 21.12.2026 hat das Portal einen **MCP-Server** (Model Context Protocol). Darüber kann Claude die Daten abfragen, auch im
 Gespräch oder per Diktat in der Handy-App („Wie hoch ist der Wert der offenen Euroflex-Aufträge?“). **Ein** Konnektor in Claude
 reicht für alle Module, für die man einen Schlüssel mitgibt, z. B. Euroflex (`transport`) und TC Oberthal (`tco`).
 
 **Nur lesend:** Es gibt kein Werkzeug, das etwas ändert. Claude kann nur GET-Schnittstellen der Module aufrufen, immer mit den
-Rechten des jeweiligen API-Schlüssels. Jeder Aufruf steht im Server-Log („MCP-Aufruf“ mit Modul, Schlüssel, Werkzeug, Pfad).
+Rechten des jeweiligen API-Schlüssels. Jeder Aufruf steht im **Protokoll** (siehe unten) und im Server-Log („MCP-Aufruf“).
 
 ## Endpunkte
 
@@ -28,6 +28,8 @@ Beim Endpunkt für das ganze Portal haben alle Werkzeuge den Parameter `modul`.
 | `abfragen_suchen` | lesbare Abfragen nach Stichwort und/oder Bereich, mit Pfadparametern und nötigem Recht |
 | `lesen` | führt eine Abfrage aus (`pfad`, z. B. `/auftraege/2026_0015`, dazu `parameter` als Query) und liefert JSON; Dateien (PDF) werden nur benannt; lange Antworten werden nach 60 000 Zeichen gekürzt |
 | `handbuch` | nur bei Modulen mit Anwenderhandbuch (TC Oberthal): Kapitelliste, Suche, Text eines Kapitels |
+| `aenderungen_suchen` | nur OAuth mit Anlegen/Ändern/Löschen: die freigegebenen ändernden Aufrufe (Methode, Pfad, Recht) |
+| `schreiben` | nur OAuth: führt `POST`/`PUT`/`PATCH`/`DELETE` aus (`methode`, `pfad`, `daten`) – mit den Rechten des Benutzers, eingeschränkt auf die Freigabe |
 
 Die Liste der Abfragen entsteht automatisch aus den Routen der Module – neue GET-Schnittstellen sind ohne Zutun sofort lesbar.
 Angezeigt werden nur Abfragen, deren Recht der Schlüssel hat. Webhooks sind ausgenommen.
@@ -67,13 +69,48 @@ Claude Code statt Konnektor:
 claude mcp add --transport http portal https://<portal>/api/mcp --header "Authorization: Bearer pk_transport_…,pk_tco_…"
 ```
 
+## Anmeldung über OAuth
+
+Umsetzung: `server/src/oauth.ts`, Freigabeseite `web/src/pages/OAuthFreigabePage.tsx`, Verwaltung im Reiter Claude-Zugriff
+(`web/src/pages/McpProtokollPage.tsx`), Tabellen `core.oauth_*` (Migration 039), Test `server/test/oauth.test.ts`.
+
+| | |
+|---|---|
+| Ablauf | MCP-Autorisierung 2025-06-18: `401` mit `WWW-Authenticate: Bearer resource_metadata=…` → `/.well-known/oauth-protected-resource` → `/.well-known/oauth-authorization-server` → dynamische Registrierung `POST /api/oauth/register` → `GET /api/oauth/authorize` (PKCE S256 Pflicht) → Freigabeseite `/oauth/freigabe` → Code → `POST /api/oauth/token` |
+| Tokens | Zugriffstoken `po_…` 1 Stunde, Erneuerungstoken `pr_…` 90 Tage, bei jeder Erneuerung getauscht; Code 5 Minuten, einmalig. Nur SHA-256-Hashes in der Datenbank |
+| Rücksprung | nur registrierte Adressen; https, http nur für localhost. Unbekannter Client oder fremde Adresse: keine Weiterleitung |
+| Rechte | `core.oauth_zugriffe.rechte = { "<objekt>": ["anzeigen", "anlegen", "aendern", "loeschen"] }` (Objekt = Teil vor `:` im Recht, z. B. `tco.zahlungslauf`). Wirksam: Rechte des Benutzers (bei jedem Aufruf frisch) ∩ freigegebene Objekte; `requireAuth()` prüft zusätzlich die Art: GET = Anzeigen, POST = Anlegen, PUT/PATCH = Ändern, DELETE = Löschen. Routen ohne Recht nur lesend. Nur `/api/m/<modul>/…` und `/api/mcp` |
+| Maschine | `req.user.apiKey` ist gesetzt (`oauth:<id>`): alle Regeln für Claude greifen, z. B. Vier-Augen im Zahlungslauf, Freigeben/Download nie. Funktionen für die eigenen Daten („Mein Bereich“, die per `apiKey` keinen persönlichen Benutzer annehmen) liefern über Claude bewusst nichts |
+| Belege | Änderungen im Namen des Benutzers, `echter_benutzer` = „über Claude“ → „über Claude im Auftrag von kim“ |
+| Entziehen | `POST /api/oauth/zugriffe/:id/entziehen` löscht alle Tokens; eigener Zugriff jeder, fremde mit `core.apikeys:edit` |
+| Reverse Proxy | muss `/.well-known/` durchreichen (Pangolin: ganze Domain) |
+
+Einrichten in Claude: Einstellungen → Konnektoren → Eigenen Konnektor hinzufügen → URL `https://<portal>/api/mcp` (ohne Schlüssel) →
+Verbinden → Anmeldung und Freigabe im Portal. Claude Code: `claude mcp add --transport http portal https://<portal>/api/mcp`, dann `/mcp` → anmelden.
+
 ## Sicherheit
 
 - Jeder Schlüssel gilt nur für sein Modul; ein Euroflex-Schlüssel öffnet keine Daten von TC Oberthal.
 - Sperren oder neu erzeugen unter API-Schlüssel wirkt sofort, auch für den MCP-Server. Danach die URL im Konnektor anpassen.
 - Die Konnektor-URL enthält die Schlüssel und ist so geheim wie ein Kennwort: nicht teilen, nicht in Dokumente kopieren.
 - Ungültige Schlüssel zählen wie überall: nach 20 Fehlversuchen je IP 15 Minuten Pause.
-- Offen für später: Anmeldung per OAuth statt Schlüssel in der URL, Prüfprotokoll der MCP-Aufrufe in der Datenbank statt nur im
-  Server-Log, ausgewählte schreibende Werkzeuge mit Freigabe.
+- Umgesetzt 22.12.2026: Protokoll in der Datenbank (#929), OAuth mit Freigabe je Funktion und schreibende Werkzeuge.
+- Offen: Abschalten des Schlüssel-Wegs für den MCP-Server, sobald alle Konnektoren auf OAuth umgestellt sind (Torsten entscheidet).
 
 Technik: `server/src/mcp.ts`, Test `server/test/mcp.test.ts`.
+
+## Protokoll (Reiter „Claude-Zugriff“)
+
+Seit 22.12.2026 steht jeder Werkzeugaufruf in der Tabelle `core.mcp_protokoll` (Migration `037_mcp_protokoll.sql`):
+Zeit, Zugriff (Name des API-Schlüssels, bei mehreren durch Komma getrennt), Modul, Werkzeug, Pfad, übrige Parameter (JSON),
+Ergebnis (`OK` / `FEHLER`), Fehlermeldung (gekürzt), Dauer in ms und IP-Adresse. **Nicht** gespeichert werden die gelesenen
+Inhalte und die Schlüssel selbst.
+
+- **Anzeigen:** Administration → Schnittstellen → Reiter **Claude-Zugriff** (Recht *API-Schlüssel anzeigen*, `core.apikeys:display`).
+  Filter Von/Bis, Werkzeug, Ergebnis; neueste zuerst, höchstens 500 Zeilen. Schnittstelle: `GET /api/mcp-protokoll?von=&bis=&werkzeug=&ergebnis=&limit=`.
+- **Aufbewahrung:** 12 Monate; ältere Einträge räumt der Server beim Schreiben gelegentlich auf (etwa jeder 200. Aufruf).
+- **Fehler beim Schreiben** lassen den Aufruf nicht scheitern – sie stehen als Warnung im Server-Log.
+- Test: `server/test/mcp.test.ts` („jeder Werkzeugaufruf steht im Protokoll“).
+
+Nächste Schritte (Konzept „Sicherheit und Claude-Zugriff“): Anmeldung über OAuth statt Schlüssel in der Adresse, schreibende Werkzeuge
+mit Freigabe je Funktion.

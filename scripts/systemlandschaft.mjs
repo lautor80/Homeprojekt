@@ -138,6 +138,9 @@ linie([[100, 357], [100, 378]], 'g');
 linie([[110, 528], [110, 556]], 'g'); pille(118, 532, 'HTTPS', 'g');
 linie([[205, 650], [233, 650]], 'g');
 linie([[110, 792], [110, 842], [250, 842]], 'gr'); pille(122, 808, 'Anmelden', 'gr');
+// Claude als Konnektor (MCP-Server des Portals, Anmeldung über OAuth mit Freigabe je Funktion)
+box(15, 858, 190, 62, 'client', `<div class="big">Claude · Konnektor</div><div class="s">MCP: lesen, freigegebene Änderungen</div>`);
+linie([[110, 858], [110, 846]], 'g'); pille(18, 822, 'MCP · OAuth', 'g');
 linie([[357, 794], [357, 782]], 'gr');
 pille(372, 785, 'prüft Rechte', 'gr');
 // Fachbereiche nutzen Bausteine

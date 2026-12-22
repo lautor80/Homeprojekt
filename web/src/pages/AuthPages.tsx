@@ -479,3 +479,4 @@ export function ForcedPasswordPage({ onDone, onLogout }: { onDone: () => void; o
     </CenterCard>
   );
 }
+

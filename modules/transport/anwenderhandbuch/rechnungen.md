@@ -41,7 +41,8 @@ Die Rechnungsnummer kommt aus dem Nummernkreis des Jahres und wird lückenlos ve
 
 - **So geht es:** mindestens zwei offene Aufträge desselben Kunden auswählen, **Sammelrechnung**.
 - **Wer darf:** Recht **Rechnungen erstellen**.
-- **Danach:** Eine Rechnung mit einer Position je Auftrag. Empfänger und Anschrift kommen aus dem ersten Auftrag – wähle also nur Aufträge desselben Rechnungsempfängers. Das PDF liegt im Ordner **jedes** beteiligten Auftrags. Alle Aufträge zeigen dieselbe Rechnungsnummer.
+- **Prüfung beim Erstellen:** Haben die markierten Aufträge **verschiedene Rechnungsempfänger**, fragt das Portal nach, bevor die Nummer vergeben wird: Die Rückfrage **Sammelrechnung: verschiedene Rechnungsempfänger** nennt jeden Empfänger mit seinen Aufträgen und sagt, wer mit welcher Anschrift auf der Rechnung steht – und welche Aufträge damit an diesen Empfänger berechnet werden. **Trotzdem erstellen** erzeugt die Sammelrechnung (die Bestätigung steht im Änderungsbeleg), **Abbrechen** erzeugt nichts – dann die Auswahl ändern oder Einzelrechnungen nehmen. Bei nur einem Empfänger kommt keine Rückfrage.
+- **Danach:** Eine Rechnung mit einer Position je Auftrag. Empfänger und Anschrift kommen aus dem ersten Auftrag (kleinste Auftragsnummer). Das PDF liegt im Ordner **jedes** beteiligten Auftrags. Alle Aufträge zeigen dieselbe Rechnungsnummer.
 
 ### Rechnung korrigieren
 

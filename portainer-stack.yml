@@ -8,7 +8,9 @@
 #
 # In Portainer unter „Environment variables“ mindestens setzen:
 #   POSTGRES_PASSWORD   langes Zufallspasswort (später nicht mehr ändern)
-# Optional: PORTAL_PORT (8080), PORTAL_MODULES (*), SECURE_COOKIES (false), TRUST_PROXY (false; true hinter Reverse Proxy/Pangolin),
+# Optional: PORTAL_PORT (8080), PORTAL_MODULES (*), SECURE_COOKIES (true), TRUST_PROXY (true – Pangolin/Reverse Proxy davor; false ohne Proxy),
+#           HEIMNETZ (private Netze – von dort direkt per http ohne Proxy; leer = keine Ausnahme, siehe docs/portal/sicherheit-nach-aussen.md),
+#           PORTAL_SCHLUESSEL (verschlüsselt Zugangsdaten in der Datenbank; empfohlen, getrennt von Sicherungen aufbewahren),
 #           BACKUP_TIME (02:30), BACKUP_KEEP_DAYS (30), PORTAL_IMAGE, PORTAL_URL, MCP (true),
 #           ANTHROPIC_API_KEY (nur für die KI-Erkennung von Spielbericht-Fotos; ohne ihn liest das Portal Fotos per Texterkennung)
 # Ablageorte: SICHERUNG_PFAD (Portal-Sicherungen) und BACKUP_PFAD (nächtliche Datenbank-Backups).
@@ -49,8 +51,13 @@ services:
       DATABASE_URL: postgres://portal:${POSTGRES_PASSWORD}@db:5432/portal
       PORTAL_MODULES: ${PORTAL_MODULES:-*}
       GOTENBERG_URL: http://gotenberg:3000
-      SECURE_COOKIES: ${SECURE_COOKIES:-false}
-      TRUST_PROXY: ${TRUST_PROXY:-false}
+      # seit 22.12.2026 Vorgabe an (Betrieb hinter Pangolin); Ausnahme: direkt per http aus dem HEIMNETZ – docs/portal/sicherheit-nach-aussen.md
+      SECURE_COOKIES: ${SECURE_COOKIES:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      HEIMNETZ: ${HEIMNETZ-192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,127.0.0.0/8}
+      # Schlüssel für Zugangsdaten zu Fremdsystemen (Tokens, Passwörter) – mind. 16 Zeichen, z. B. „openssl rand -base64 32“.
+      # Getrennt von den Sicherungen aufbewahren; ohne ihn lassen sich verschlüsselte Zugangsdaten nicht mehr lesen.
+      PORTAL_SCHLUESSEL: ${PORTAL_SCHLUESSEL:-}
       CSP: ${CSP:-true}
       KOMPRESSION: ${KOMPRESSION:-true}
       # MCP-Server für Claude, nur lesend (docs/portal/mcp-server.md) – false schaltet ihn ab; API-Schlüssel NICHT hier eintragen

@@ -40,6 +40,8 @@ interface Monat {
   freigebbar: true | string;
   /** Schnuppertraining (#21): null = keine Berechtigung; edit = Teilnehmer je Einheit eintragen */
   schnupper: { edit: boolean } | null;
+  /** Jahreserklärung zur Übungsleiter-/Ehrenamtspauschale (null = andere Vergütungsart); text nur, solange sie fehlt */
+  erklaerung: { jahr: number; am: string | null; weg: 'SELBST' | 'PAPIER' | null; text: string | null } | null;
 }
 /** Kind im Schnuppertraining mit Anzahl der Tage, an denen es geschnuppert hat (alle Trainer) */
 interface Schnupperer {
@@ -142,6 +144,16 @@ export function MeineZeiten() {
 
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
         {!m && !error && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
+
+        {m?.erklaerung && !m.erklaerung.am && m.erklaerung.text && (
+          <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+            <b>{`Jahreserklärung ${m.erklaerung.jahr}`}</b><br />{m.erklaerung.text}
+            <div style={{ marginTop: '0.5rem' }}>
+              <Button design="Emphasized" icon="accept" disabled={busy}
+                      onClick={() => aktion(() => api.post(`${MZ}/erklaerung`, {}), 'Jahreserklärung gespeichert')}>Bestätigen</Button>
+            </div>
+          </MessageStrip>
+        )}
 
         {m && (
           <BusyIndicator active={busy} delay={300} style={{ display: 'block', width: '100%' }}>

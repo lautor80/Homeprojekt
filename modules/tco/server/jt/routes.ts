@@ -7,7 +7,7 @@ import { kontaktLesen, whatsappLink } from '../kommunikation.js';
 import {
   abrechnung, ARTEN, entgeltAendern, entgeltLoeschen, entgeltNeu, entgelteLesen, ferienLesen, ferienSynchronisieren, grenzen,
   importieren, mitgliederSuchen, monatsname, rueckmeldungenAbrufen, saetzeLesen, tageGenerieren, generiertText, trainerLesen, trainerSetzen,
-  benutzerAuswahl, trainerBenutzerSetzen,
+  benutzerAuswahl, erklaerungSetzen, gutschriftSetzen, trainerBenutzerSetzen,
   zeitenLesen, zeitLoeschen, zeitSetzen,
 } from './logik.js';
 import { nachweisAblegen, nachweisDaten, nachweisPdf } from './nachweis.js';
@@ -30,6 +30,17 @@ const nm = z.object({ adrnr, monat });
 
 /** CSV aus Daten-URL oder Klartext */
 const csvText = (s: string) => (/^data:[^,]*;base64,/.test(s) ? Buffer.from(s.replace(/^data:[^,]*;base64,/, ''), 'base64').toString('utf8') : s);
+
+/**
+ * Zeitnachweis neu erzeugen und in Paperless ablegen; mit gezahltAm zugleich als bezahlt kennzeichnen
+ * (auch vom Zahlungslauf genutzt, wenn eine Überweisung ausgeführt wurde).
+ */
+export async function jtNachweisAblegen(req: FastifyRequest, adr: string, m: string, gezahltAm?: string) {
+  const v = await vereinLesen();
+  const { kopf, zeilen, alt } = await nachweisDaten(DB, adr, m, gezahltAm);
+  const pdf = await nachweisPdf(v, kopf, zeilen);
+  return nachweisAblegen(DB, v, kopf, alt, pdf, benutzer(req), (fn) => change(req, fn, { action: gezahltAm ? 'JT_BEZAHLT' : 'JT_NACHWEIS' }));
+}
 
 export async function jtRoutes(app: FastifyInstance) {
   app.get('/jt/monat', { preHandler: requireAuth(P_JT.display) }, async (req) => {
@@ -113,12 +124,7 @@ export async function jtRoutes(app: FastifyInstance) {
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${kopf.belegnr}.pdf"`).send(pdf);
   });
 
-  const ablegen = async (req: FastifyRequest, adr: string, m: string, gezahltAm?: string) => {
-    const v = await vereinLesen();
-    const { kopf, zeilen, alt } = await nachweisDaten(DB, adr, m, gezahltAm);
-    const pdf = await nachweisPdf(v, kopf, zeilen);
-    return nachweisAblegen(DB, v, kopf, alt, pdf, benutzer(req), (fn) => change(req, fn, { action: gezahltAm ? 'JT_BEZAHLT' : 'JT_NACHWEIS' }));
-  };
+  const ablegen = jtNachweisAblegen;
 
   app.post('/jt/nachweis/ablegen', { preHandler: requireAuth(P_JT.edit) }, async (req) => {
     const b = nm.parse(req.body);
@@ -208,8 +214,28 @@ export async function jtRoutes(app: FastifyInstance) {
   });
 
   app.put('/jt/trainer', { preHandler: requireAuth(P_JT.entgelte) }, async (req) => {
-    const b = z.object({ adrnr, aktiv: z.boolean(), steuernummer: z.string().trim().max(30).nullish() }).parse(req.body);
-    await change(req, (tx) => trainerSetzen(tx, b.adrnr, b.aktiv, b.steuernummer === undefined ? undefined : b.steuernummer || null));
+    const b = z.object({
+      adrnr, aktiv: z.boolean(), steuernummer: z.string().trim().max(30).nullish(),
+      verguetungsart: z.enum(['UL', 'EA', 'GUTSCHRIFT', 'RECHNUNG', '']).nullish(),
+    }).parse(req.body);
+    await change(req, (tx) => trainerSetzen(tx, b.adrnr, b.aktiv, b.steuernummer === undefined ? undefined : b.steuernummer || null,
+      b.verguetungsart === undefined ? undefined : b.verguetungsart || null));
     return { text: b.aktiv ? 'Trainer gespeichert.' : 'Trainer-Kennzeichen entfernt.' };
+  });
+
+  /** Gutschrift-Daten: USt-IdNr., Umsatzsteuersatz (leer/0 = Kleinunternehmer), Datum der schriftlichen Vereinbarung */
+  app.put('/jt/trainer/gutschrift', { preHandler: requireAuth(P_JT.entgelte) }, async (req) => {
+    const b = z.object({
+      adrnr, ust_id: z.string().trim().max(20).nullish(), ust_satz: z.number().min(0).max(30).nullish(),
+      vereinbart_am: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+    }).parse(req.body);
+    await change(req, (tx) => gutschriftSetzen(tx, b.adrnr, { ust_id: b.ust_id || null, ust_satz: b.ust_satz ?? null, vereinbart_am: b.vereinbart_am || null }));
+    return { text: b.vereinbart_am ? 'Gutschrift-Daten gespeichert – Zeitnachweise werden ab jetzt als Gutschrift erstellt.' : 'Gutschrift-Daten gespeichert (ohne Vereinbarung keine Gutschrift).' };
+  });
+
+  /** Jahreserklärung zur Pauschale: Kassenwart erfasst die unterschriebene Erklärung (vorliegend = false entfernt sie) */
+  app.post('/jt/trainer/erklaerung', { preHandler: requireAuth(P_JT.entgelte) }, async (req) => {
+    const b = z.object({ adrnr, jahr: z.number().int().min(2020).max(2100), vorliegend: z.boolean() }).parse(req.body);
+    return { text: await change(req, (tx) => erklaerungSetzen(tx, b.adrnr, b.jahr, b.vorliegend ? 'PAPIER' : null, benutzer(req)), { action: 'JT_ERKLAERUNG' }) };
   });
 }

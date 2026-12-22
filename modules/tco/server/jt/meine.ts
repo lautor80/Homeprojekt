@@ -5,7 +5,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, paperless, plAktiv, vereinLesen } from '../verein.js';
 import { heute, runden } from '../format.js';
 import {
-  abrechnung, ARTEN, dokuLesen, generiertText, grenzen, istBezahlt, monatsname, saetzeLesen, satzAm, tageGenerieren, trainerLesen,
+  abrechnung, ARTEN, dokuLesen, erklaerungSetzen, erklaerungText, generiertText, grenzen, istBezahlt, monatsname, saetzeLesen, satzAm, tageGenerieren, trainerLesen,
   zeitenLesen, zeitLoeschen, zeitSetzen, type Doku, type Trainer,
 } from './logik.js';
 import { trainingsfreiLesen } from '../trainingsplan/logik.js';
@@ -44,6 +44,16 @@ export async function meinTrainer(req: FastifyRequest): Promise<Trainer> {
   const t = (await trainerLesen(DB)).find((x) => x.adrnr === a.adrnr);
   if (!t) throw new BusinessError('Trainer nicht gefunden.', 403);
   return t;
+}
+
+/** Stand der Jahreserklärung des laufenden Jahres für die Seite „Meine Trainingszeiten“ */
+async function erklaerungInfo(t: Trainer) {
+  if (t.verguetungsart !== 'UL' && t.verguetungsart !== 'EA') return null;
+  const jahr = Number(heute().slice(0, 4));
+  if (t.erklaerung?.jahr === jahr) return { jahr, am: t.erklaerung.am, weg: t.erklaerung.weg, text: null };
+  const [c] = await DB`select ul_grenze, ea_grenze from tco.zahlungslauf_cfg where id = 1`;
+  const grenze = Number(t.verguetungsart === 'UL' ? c?.ul_grenze ?? 3300 : c?.ea_grenze ?? 960);
+  return { jahr, am: null, weg: null, text: erklaerungText(t.verguetungsart, jahr, grenze) };
 }
 
 const benutzerName = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
@@ -87,9 +97,18 @@ export async function meineZeitenRoutes(app: FastifyInstance) {
       vorzeitig: q.monat === aktMonat(),
       freigebbar: freigabeHindernis(q.monat, zeiten, doku, betrag),
       gesperrt: istBezahlt(doku, betrag) || !!doku?.freigegeben_am,
+      // Jahreserklärung zur Pauschale (nur Übungsleiter-/Ehrenamtspauschale): fehlt sie im laufenden Jahr, bittet die Seite darum
+      erklaerung: await erklaerungInfo(t),
       // Schnuppertraining: nur mit Berechtigung (Übersicht der Kinder, Teilnehmer je Einheit)
       schnupper: can(req, P_SCHNUPPER.display) ? { edit: can(req, P_SCHNUPPER.edit) } : null,
     };
+  });
+
+  /** Jahreserklärung zur Pauschale selbst bestätigen (Text und Zeitstempel werden gespeichert) */
+  app.post('/jt/meine/erklaerung', recht, async (req) => {
+    const t = await meinTrainer(req);
+    const jahr = Number(heute().slice(0, 4));
+    return { text: await change(req, (tx) => erklaerungSetzen(tx, t.adrnr, jahr, 'SELBST', benutzerName(req)), { action: 'JT_ERKLAERUNG' }) };
   });
 
   /** Kinder im Schnuppertraining mit Anzahl der Einheiten; dazu die eigenen Einheiten des Monats (Tag → Kinder) */

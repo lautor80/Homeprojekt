@@ -112,6 +112,9 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:core POST /api/auth/logout': { ohne: VERLAUF },
   'eingang:core POST /api/auth/passwort-vergessen': { ohne: VERLAUF },
   'eingang:core POST /api/auth/kennwort-setzen': { ohne: VERLAUF },
+  // OAuth für Claude: Registrierung und Token-Tausch ohne Sitzung (PKCE); erteilt/entzogen wird nur angemeldet unter Schnittstellen → Claude-Zugriff
+  'eingang:core POST /api/oauth/register': { ohne: 'meldet nur einen Client an – Zugriff entsteht erst, wenn ein angemeldeter Benutzer ihn freigibt (Seite Claude verbinden)' },
+  'eingang:core POST /api/oauth/token': { ohne: 'tauscht nur einen freigegebenen Code bzw. Refresh-Token; jeder Zugriff steht im MCP-Protokoll, Entziehen unter Schnittstellen → Claude-Zugriff' },
   'eingang:core POST /api/setup': { ohne: 'einmalige Einrichtung des Portals durch den ersten Administrator' },
   'eingang:core POST /api/mail/eingang': { hinweis: 'MAIL_RUECKLAUF' },
 
@@ -179,6 +182,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'selbst:tco POST /jt/meine/zeiten': { ohne: 'Erfassung der eigenen Zeiten – das Ereignis ist die Freigabe des Monats' },
   'selbst:tco POST /jt/meine/zeiten/loeschen': { ohne: 'Erfassung der eigenen Zeiten – das Ereignis ist die Freigabe des Monats' },
   'selbst:tco POST /jt/meine/generieren': { ohne: 'Erfassung der eigenen Zeiten – das Ereignis ist die Freigabe des Monats' },
+  'selbst:tco POST /jt/meine/erklaerung': { ohne: 'Jahreserklärung zur Pauschale – der Kassenwart sieht sie in der Trainerliste, fehlt sie, zeigt der Zahlungslauf einen Hinweis' },
   'selbst:tco POST /mannschaftsmeldung/meine/:id': { ohne: 'Angabe zur Mannschaftsmeldung (fest/Ersatz/nicht) – der Sportwart sieht alle Angaben gesammelt in der Anmeldematrix, die Abfrage hat eine Frist' },
   'selbst:tco POST /verzehr/meine/buchen': { aufgabe: 'VZ_ABSCHLUSS' },
   'selbst:tco POST /verzehr/meine/storno': { aufgabe: 'VZ_ABSCHLUSS' },
