@@ -69,6 +69,27 @@ test.describe('Handy (360 px)', () => {
     expect((await suche.boundingBox())!.x, 'Suchfeld klebt am Rand').toBeGreaterThanOrEqual(12);
   });
 
+  test('Tabellenkarten: Texte stehen untereinander, auch nach dem Vereinskalender', async ({ page }) => {
+    // 22.12.2026: Die Route zum Spielort (kalender.css) gestaltete dieselbe Klasse wie die Tabellenkarten (line-height: 0) –
+    // nach einem Besuch im Vereinskalender lagen in allen Apps Titel, Beschriftungen und Werte übereinander
+    await oeffnen(page, '/tco/kalender');
+    await oeffnen(page, '/admin/benutzer');
+    const karte = page.locator('.portal-rt__karte', { hasText: 'admin' }).first();
+    await expect(karte).toBeVisible();
+    const teile = await karte.evaluate((k) => [k.querySelector('.portal-rt__titel'), ...k.querySelectorAll('.portal-rt__label, .portal-rt__wert')]
+      .filter((e): e is Element => !!e && !!e.textContent?.trim()).map((e) => ({ text: e.textContent!.trim(), hoehe: e.getBoundingClientRect().height })));
+    expect(teile.length).toBeGreaterThan(2);
+    for (const t of teile) expect(t.hoehe, `„${t.text}“ ohne Zeilenhöhe – Texte liegen übereinander`).toBeGreaterThan(10);
+  });
+
+  test('Reiterinhalt bleibt bildschirmbreit, breite Tabellen rollen in sich', async ({ page }) => {
+    // 22.12.2026: Ohne min-width: 0 wuchs der Reiter auf die Breite der Tabelle (Schadensmeldungen 1.600 px) und ragte aus dem Bild
+    await oeffnen(page, '/tco/instandhaltung');
+    const breite = await page.locator('ui5-tabcontainer').first().evaluate((tc) =>
+      Math.max(...[...tc.shadowRoot!.querySelectorAll('.ui5-tc__contentItem')].map((e) => e.getBoundingClientRect().right)));
+    expect(breite, 'Reiterinhalt ragt rechts aus dem Bild').toBeLessThanOrEqual(360);
+  });
+
   test('Reiterinhalt rollt nicht selbst (nur die Seite)', async ({ page }) => {
     // Vereinskalender 17.12.2026: Ein Reiter mit eigenem Rollbereich fing auf dem iPhone das Wischen ab – die Seite hing.
     await oeffnen(page, '/tco/kalender');

@@ -209,14 +209,14 @@ button.portal-fg__sitz { cursor: pointer; }
   color: var(--sapTextColor); background: var(--sapInformationBackground, #e5f0fa); border: 1px solid var(--sapInformationBorderColor, #b7d3ef); }
 .portal-fg__zeile-text { flex: 1; }
 /* Route zum Spielort (20.12.2026): Karte aus OpenStreetMap-Kacheln (über das Portal) mit Strecke, Zeiten, Knöpfe */
-.portal-rt { display: flex; flex-direction: column; border-radius: 0.5rem; overflow: hidden; background: var(--sapList_Background, #fff); border: 1px solid var(--sapInformationBorderColor, #b7d3ef); }
-.portal-rt__karte { position: relative; display: block; line-height: 0; background: #e8eef3; }
-.portal-rt__karte svg { width: 100%; height: auto; display: block; }
-.portal-rt__osm { position: absolute; right: 0; bottom: 0; padding: 0 0.25rem; font-size: 0.625rem; line-height: 1.4; background: rgba(255, 255, 255, 0.8); color: #333; }
-.portal-rt__info { display: flex; flex-direction: column; gap: 0.375rem; padding: 0.5rem 0.625rem; }
-.portal-rt__weg { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
-.portal-rt__zeiten { display: grid; grid-template-columns: auto 1fr; gap: 0.125rem 0.75rem; font-size: var(--sapFontSize); }
-.portal-rt__zeiten > span { color: var(--sapContent_LabelColor); }
+.portal-route { display: flex; flex-direction: column; border-radius: 0.5rem; overflow: hidden; background: var(--sapList_Background, #fff); border: 1px solid var(--sapInformationBorderColor, #b7d3ef); }
+.portal-route__karte { position: relative; display: block; line-height: 0; background: #e8eef3; }
+.portal-route__karte svg { width: 100%; height: auto; display: block; }
+.portal-route__osm { position: absolute; right: 0; bottom: 0; padding: 0 0.25rem; font-size: 0.625rem; line-height: 1.4; background: rgba(255, 255, 255, 0.8); color: #333; }
+.portal-route__info { display: flex; flex-direction: column; gap: 0.375rem; padding: 0.5rem 0.625rem; }
+.portal-route__weg { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+.portal-route__zeiten { display: grid; grid-template-columns: auto 1fr; gap: 0.125rem 0.75rem; font-size: var(--sapFontSize); }
+.portal-route__zeiten > span { color: var(--sapContent_LabelColor); }
 
 /* Papierliste übertragen */
 .portal-kal__papier { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.375rem; }
