@@ -23,6 +23,8 @@ export const BANK_FELDER: SensitiveFieldDef[] = [
   { table: 'tco.mitgliedsantraege', fields: { iban: 'iban', bic: 'bic', kontoinhaber: 'text' }, permission: P_BANK.display },
   // IBAN des Zahlers an der FI-Buchung (Bankimport, #813)
   { table: 'tco.fibuchungen', fields: { zahler_iban: 'iban' }, permission: P_BANK.display },
+  // Überweisungen des Vereins an Personen (App Überweisungen)
+  { table: 'tco.ueberweisung', fields: { iban: 'iban', bic: 'bic' }, permission: P_BANK.display },
 ];
 
 /**

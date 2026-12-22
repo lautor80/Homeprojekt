@@ -17,7 +17,8 @@ Du findest sie im Menü unter **Finanzen → Übungsleiter- und Ehrenamtspauscha
 Der Freibetrag gilt je Person für **alle** Vereine und Arbeitgeber zusammen und nach dem **Tag der Zahlung**. Zahlt der Verein mehr, ist der Teil darüber steuer- und sozialversicherungspflichtig (meist als Minijob). Die App rechnet das für dich mit:
 
 - **Bezahlte Zeitnachweise Jugendtraining** zählen automatisch als Übungsleiterpauschale (Tag „bezahlt am“).
-- **Andere Auszahlungen** (z. B. Platzwart, Helfer, Übungsleiter außerhalb der Jugendabrechnung) erfasst du hier von Hand.
+- **Überweisungen** der Art Übungsleiter- oder Ehrenamtspauschale aus der App **Überweisungen** zählen ab der bestätigten Ausführung von selbst.
+- **Andere Auszahlungen** (z. B. bar oder direkt im Online-Banking) erfasst du hier von Hand.
 - Die **Erklärung** der Person sagt, wie viel sie den Freibetrag schon anderswo nutzt.
 
 ```ablauf

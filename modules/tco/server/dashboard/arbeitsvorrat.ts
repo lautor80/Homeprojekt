@@ -45,6 +45,8 @@ import { aufgaben as umlaufAufgaben } from '../vorstand/umlauf.js';
 import { aufgaben as sponsorenAufgaben, P_SPO } from '../sponsoren/logik.js';
 import { aufgaben as pauschalenAufgaben } from '../pauschalen/logik.js';
 import { P_PAUSCHALE } from '../pauschalen/regeln.js';
+import { aufgaben as ueberweisungAufgaben } from '../ueberweisung/logik.js';
+import { P_UEB } from '../ueberweisung/regeln.js';
 import { aufgaben as veroeffentlichenAufgaben } from '../veroeffentlichen/logik.js';
 import { P_PUB } from '../veroeffentlichen/regeln.js';
 import { aufgaben as spielberichtAufgaben } from '../sport/spielbericht.js';
@@ -123,6 +125,10 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   if (can(req, P_SPO.display)) out.push(...await sponsorenAufgaben(db, heute()));
   // Übungsleiter-/Ehrenamtspauschale: überschritten, bald erreicht, Erklärung fehlt (laufendes Jahr)
   if (can(req, P_PAUSCHALE.display)) out.push(...await pauschalenAufgaben(db, Number(heute().slice(0, 4))));
+  // Überweisungen: fremde zur Freigabe (Vier-Augen-Prinzip), Bankdatei erstellen, Ausführung bestätigen
+  if (can(req, P_UEB.freigeben) || can(req, P_UEB.edit)) {
+    out.push(...await ueberweisungAufgaben(db, { id: req.user?.apiKey ? null : req.user?.id ?? null, name: '', darfFreigeben: can(req, P_UEB.freigeben) }, can(req, P_UEB.edit)));
+  }
   if (can(req, P_PUB.freigeben) || can(req, P_PUB.edit)) {
     out.push(...await veroeffentlichenAufgaben(db, { freigeben: can(req, P_PUB.freigeben), edit: can(req, P_PUB.edit), benutzer: req.user?.id ?? null }));
   }

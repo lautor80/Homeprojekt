@@ -160,7 +160,7 @@ export function Pauschalen() {
         {erfassen && (
           <FormGrid>
             <FieldBox label="Person" required wide>
-              <AuswahlBox eintraege={personen} wert={erfassen.adrnr} leerErlaubt={false} placeholder="Name eingeben …" max={200}
+              <AuswahlBox eintraege={personen} wert={erfassen.adrnr} leerErlaubt={false} placeholder="Name eingeben …" max={200} style={{ width: '100%' }}
                           onWaehle={(k) => setErfassen({ ...erfassen, adrnr: k ?? '' })} />
             </FieldBox>
             <FieldBox label="Pauschale" required>

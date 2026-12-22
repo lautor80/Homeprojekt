@@ -94,6 +94,8 @@ import { zuwendungRoutes } from './zuwendung/routes.js';
 import { P_ZUW } from './zuwendung/logik.js';
 import { pauschalenRoutes } from './pauschalen/routes.js';
 import { P_PAUSCHALE } from './pauschalen/regeln.js';
+import { ueberweisungRoutes } from './ueberweisung/routes.js';
+import { P_UEB } from './ueberweisung/regeln.js';
 import { mahnungRoutes, P_MAHN } from './mahnung/routes.js';
 import { P_SPO, sponsorenRoutes } from './sponsoren/routes.js';
 import { datenauskunftRoutes, P_DA } from './datenauskunft/routes.js';
@@ -266,6 +268,7 @@ async function routes(app: FastifyInstance) {
   await turnierRoutes(app);
   await zuwendungRoutes(app);
   await pauschalenRoutes(app);
+  await ueberweisungRoutes(app);
   await teilnehmerRoutes(app);
   await uploadRoutes(app);
   await dokumentsucheRoutes(app);
@@ -506,6 +509,9 @@ const tco: ServerModule = {
     { area: 'Finanzen', app: 'Zuwendungsbestätigungen', id: P_ZUW.admin, text: 'Einstellungen der Zuwendungsbestätigungen pflegen (Bescheid des Finanzamts, Unterzeichner, Spendenkonten und -Beitragsarten, Textbausteine) – Administration → Einstellungen → TC Oberthal', requires: [P_ZUW.display] },
     { area: 'Finanzen', app: 'Übungsleiter- und Ehrenamtspauschale', id: P_PAUSCHALE.display, text: 'Übungsleiter- und Ehrenamtspauschale ansehen: je Person und Jahr gezahlte Beträge (Jugendtraining und erfasste Auszahlungen), Freibetrag, Erklärung, Rest; Hinweise im Arbeitsvorrat' },
     { area: 'Finanzen', app: 'Übungsleiter- und Ehrenamtspauschale', id: P_PAUSCHALE.edit, text: 'Auszahlungen für die Pauschalen erfassen, ändern und löschen, Erklärungen der Personen (anderswo genutzter Betrag) und Freibeträge je Jahr pflegen', requires: [P_PAUSCHALE.display] },
+    { area: 'Finanzen', app: 'Überweisungen', id: P_UEB.display, text: 'Überweisungen des Vereins ansehen (Empfänger, IBAN, Betrag, Status, Freigabe) und die Bankdateien' },
+    { area: 'Finanzen', app: 'Überweisungen', id: P_UEB.edit, text: 'Überweisungen erfassen (von Hand oder aus freigegebenen Zeitnachweisen), ändern bis zur Freigabe, stornieren, SEPA-Bankdatei erstellen und herunterladen, Ausführung bestätigen', requires: [P_UEB.display] },
+    { area: 'Finanzen', app: 'Überweisungen', id: P_UEB.freigeben, text: 'Überweisungen freigeben oder ablehnen (Vier-Augen-Prinzip: nie die eigenen); Hinweis im Arbeitsvorrat', requires: [P_UEB.display] },
     { area: 'Finanzen', app: 'Sponsoren', id: P_SPO.display, text: 'Sponsoren ansehen: Sponsoren mit ihren Verträgen (Bandenwerbung, Trikot, Anzeige, Sachleistung), Laufzeit, Kündigungstermin, Jahressummen, Abrechnung mit Rechnungsstatus, CSV; auslaufende Verträge, fällige Rechnungen und erwartete Spenden im Arbeitsvorrat' },
     { area: 'Finanzen', app: 'Sponsoren', id: P_SPO.edit, text: 'Sponsoren und Verträge pflegen: anlegen, ändern, löschen, Status setzen; Abrechnungsplan (jährlich fest, Betrag je Jahr, einmalig) und Abwicklung (Rechnung oder Spende); „abgerechnet am“ und „bezahlt am“ von Hand vermerken', requires: [P_SPO.display] },
     { area: 'Finanzen', app: 'Sponsoren', id: P_SPO.abrechnen, text: 'Rechnungen aus den Sponsorenverträgen erstellen: fällige Verträge eines Jahres je Sponsor in einer Hallenrechnung (Produkt „Sponsoring“, normaler Rechnungsnummernkreis); Druck und Versand danach in der Hallenabrechnung', requires: [P_SPO.display] },
@@ -628,6 +634,8 @@ const tco: ServerModule = {
     { type: 'ZUW_CFG', text: 'Einstellungen Zuwendungsbestätigungen', permission: P_ZUW.display },
     { type: 'PAUSCHALE_ZAHLUNG', text: 'Auszahlung Übungsleiter-/Ehrenamtspauschale', permission: P_PAUSCHALE.display },
     { type: 'PAUSCHALE_ERKLAERUNG', text: 'Erklärung zur Übungsleiter-/Ehrenamtspauschale', permission: P_PAUSCHALE.display },
+    { type: 'UEBERWEISUNG', text: 'Überweisung (Erfassung, Freigabe, Storno)', permission: P_UEB.display },
+    { type: 'UEBERWEISUNG_LAUF', text: 'Bankdatei Überweisungen (SEPA)', permission: P_UEB.display },
     { type: 'PAUSCHALE_GRENZE', text: 'Freibetrag Übungsleiter-/Ehrenamtspauschale je Jahr', permission: P_PAUSCHALE.display },
     { type: 'TRAININGSPLAN', text: 'Trainingsplan (Vorgaben, Sondertermine, Freigabe)', permission: P_TP.display },
     { type: 'JT_ZEIT', text: 'Trainingszeit Jugendtraining', permission: P_JT.display },
