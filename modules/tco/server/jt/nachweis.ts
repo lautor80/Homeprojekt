@@ -49,7 +49,7 @@ export async function nachweisDaten(db: Db, adrnr: string, monat: string, gezahl
                          order by datum, trainingsart`;
   if (!rows.length) throw new BusinessError('Für diesen Trainer liegen im Monat keine Stunden vor.');
   const s = await saetzeLesen(db);
-  const [m] = await db`select m.vorname, m.nachname, coalesce(a.steuernummer, '') as steuernummer, m.strasse, m.plz, m.wohnort as ort,
+  const [m] = await db`select m.vorname, m.nachname, coalesce(a.steuernummer, '') as steuernummer, m.strasse, m.plz, m.ort,
                                 a.verguetungsart, a.ust_id, coalesce(a.ust_satz, 0)::float8 as ust_satz, to_char(a.gutschrift_vereinbart_am, 'YYYY-MM-DD') as vereinbart
                          from tco.mitglieder m left join tco.mitgliedera a on a.adrnr = m.adrnr where m.adrnr = ${adrnr}`;
   let vn = condense(m?.vorname ?? ''), nn = condense(m?.nachname ?? '');

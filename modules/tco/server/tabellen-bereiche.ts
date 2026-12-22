@@ -57,7 +57,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Clubhaus', app: 'Verzehrbuch', tabellen: ['vz_*'] },
   { bereich: 'Clubhaus', app: 'Fundsachen verwalten', tabellen: ['fund*'] },
   // Jugend
-  { bereich: 'Jugend', app: 'Abrechnung Jugendtraining', tabellen: ['jrueckm', 'jt_*', 'trentgelt'] },
+  { bereich: 'Jugend', app: 'Abrechnung Jugendtraining', tabellen: ['jrueckm', 'jt_*', 'trentgelt', 'pauschale_erklaerung'] },
   { bereich: 'Jugend', app: 'Teilnehmer Jugendtraining', tabellen: ['tn_*'] },
   { bereich: 'Jugend', app: 'Trainingsplan erstellen', tabellen: ['trainingsplan*', 'tplan', 'tfrei', 'ferien'] },
   { bereich: 'Jugend', app: 'Schnuppertraining', tabellen: ['schnupper*'] },

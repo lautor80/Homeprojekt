@@ -87,6 +87,7 @@ export const QUELLEN: Quelle[] = [
       { spalte: 'steuernummer', titel: 'Steuernummer' }, { spalte: 'id_nr', titel: 'ID-Nr. (Verband)' }, { spalte: 'lk', titel: 'Leistungsklasse', art: 'zahl' },
       { spalte: 'lk_stand', titel: 'LK-Stand', art: 'datum' }, { spalte: 'meldung_irrelevant', titel: 'Für Meldung irrelevant', art: 'janein' },
       { spalte: 'planung_ausgenommen', titel: 'Von der Planung ausgenommen', art: 'janein' },
+      { spalte: 'ust_id', titel: 'USt-IdNr.' }, { spalte: 'gutschrift_vereinbart_am', titel: 'Gutschrift vereinbart am', art: 'datum' },
     ],
   },
   {
@@ -403,6 +404,13 @@ export const QUELLEN: Quelle[] = [
     felder: [
       { spalte: 'monat', titel: 'Monat' }, { spalte: 'belegnr', titel: 'Beleg' }, { spalte: 'stunden', titel: 'Stunden', art: 'zahl' }, { spalte: 'betrag', titel: 'Betrag', art: 'betrag' },
       { spalte: 'erstellt_am', titel: 'Erstellt am', art: 'datum' }, { spalte: 'bezahlt_am', titel: 'Bezahlt am', art: 'datum' }, { spalte: 'bezahlt_betrag', titel: 'Bezahlt', art: 'betrag' },
+    ],
+  },
+  {
+    id: 'pauschale_erklaerung', gruppe: G.bank, titel: 'Jahreserklärung zur Übungsleiter-/Ehrenamtspauschale', tabelle: 'tco.pauschale_erklaerung', bezug: 'adrnr', art: 'adrnr', sortierung: 't.jahr',
+    felder: [
+      { spalte: 'jahr', titel: 'Jahr' }, { spalte: 'art', titel: 'Pauschale' }, { spalte: 'weg', titel: 'Erfasst als' },
+      { spalte: 'erklaert_am', titel: 'Erklärt am', art: 'datum' }, { spalte: 'text', titel: 'Erklärung' },
     ],
   },
   {
