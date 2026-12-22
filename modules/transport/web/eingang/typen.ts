@@ -117,6 +117,8 @@ export const inPaperless = (d: { status: string; ziel?: string | null; paperless
 /** GET /auftraege/:nr/eingang */
 export interface AuftragEingangDokument {
   id: number;
+  /** E-Mail (Vorgang), aus der die Datei stammt – „Auftrag ändern“ gilt je E-Mail */
+  vorgang_id?: number;
   datei: string;
   /** Dateiname im Ablageordner (Unterordner Eingang/), falls vom Browser gemeldet */
   ablage_name?: string | null;

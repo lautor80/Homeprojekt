@@ -401,8 +401,9 @@ function Liste({ zeilen, status, schwelle, gewaehlt, onWaehlen, postfaecher }: {
 /** Detailansicht einer E-Mail – auch aus der Auftragsliste geöffnet (Posteingang-Vorschläge, VorschlagDialog.tsx) */
 export { Detail as EingangDetail };
 
-function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftraege, onGeaendert, onFehler }: {
-  id: number; edit: boolean; darfAblegen: boolean; /** Reiter „Posteingang“: vormerken statt sofort ablegen */ sammel: boolean; schwelle: number; auftraege: ReturnType<typeof useAuftraege>;
+function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftraege, onGeaendert, onFehler, aendernOffen = false }: {
+  id: number; edit: boolean; darfAblegen: boolean;
+  /** „Auftrag ändern“ gleich aufgeklappt (Aufruf vom Auftrag aus) */ aendernOffen?: boolean; /** Reiter „Posteingang“: vormerken statt sofort ablegen */ sammel: boolean; schwelle: number; auftraege: ReturnType<typeof useAuftraege>;
   /** nach einer Aktion: neuer Status der E-Mail laut Server (falls bekannt) – die Liste nimmt sie dann sofort heraus */
   onGeaendert: (id?: number, status?: string | null) => void; onFehler: (t: string) => void;
 }) {
@@ -415,7 +416,7 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
   // „E-Mail danach löschen“: nicht gewählte Dateien beim Bestätigen verwerfen, damit die E-Mail nicht in der Prüfliste bleibt
   const [restLoeschen, setRestLoeschen] = useState(true);
   // „Auftrag ändern“ bei abgelegten E-Mails: neuer Auftrag und Rückfrage
-  const [aendern, setAendern] = useState(false);
+  const [aendern, setAendern] = useState(aendernOffen);
   const [nrNeu, setNrNeu] = useState('');
   const [aendernFrage, setAendernFrage] = useState(false);
   const [pdf, setPdf] = useState<EingangDokument | null>(null);

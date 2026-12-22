@@ -272,7 +272,7 @@ export async function eingangRoutes(app: FastifyInstance) {
   app.get('/auftraege/:nr/eingang', { preHandler: requireAuth(P_AUFTRAG.display) }, async (req) => {
     const { nr } = z.object({ nr: z.string().max(40) }).parse(req.params);
     return sql`
-      select d.id::int as id, d.datei, d.ablage_name, d.inhalt is not null as vorhanden, d.mime, d.groesse, d.status, d.ziel, d.paperless_id, v.von, v.von_name, v.betreff, to_char(v.datum at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as datum
+      select d.id::int as id, d.vorgang_id::int as vorgang_id, d.datei, d.ablage_name, d.inhalt is not null as vorhanden, d.mime, d.groesse, d.status, d.ziel, d.paperless_id, v.von, v.von_name, v.betreff, to_char(v.datum at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as datum
         from transport.eing_dokumente d join transport.eing_vorgaenge v on v.id = d.vorgang_id
        where v.auftragsnr = ${nr} and d.status in ('wartet', 'uebernommen', 'abgelegt')
        order by d.id`;

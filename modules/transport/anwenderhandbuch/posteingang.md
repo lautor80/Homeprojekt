@@ -125,7 +125,9 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 
 ### Auftrag ändern (abgelegte E-Mail)
 
-- **So geht es:** im Reiter **Prüfliste → Abgelegt** die E-Mail wählen, **Auftrag ändern**, **Neuer Auftrag** wählen, **Übernehmen**, Rückfrage bestätigen.
+![Dialog vom Auftrag aus: E-Mail mit aufgeklapptem „Neuer Auftrag“ und „Übernehmen“ (Testdaten)](bilder/eingang-auftrag-aendern-dialog.png)
+
+- **So geht es:** am bequemsten direkt im **Auftrag → Dokumente → Aus dem Posteingang**: Dort steht über den Dateien jede E-Mail mit Betreff und **Auftrag ändern**. Der Dialog zeigt die E-Mail wie im Posteingang, **Neuer Auftrag** ist schon aufgeklappt: Auftrag wählen, **Übernehmen**, Rückfrage bestätigen. Alternativ im Reiter **Prüfliste → Abgelegt** die E-Mail wählen und dort **Auftrag ändern**. Geändert wird immer die ganze E-Mail mit allen Dateien, denn eine E-Mail gehört zu genau einem Auftrag.
 - **Wer darf:** Recht **Posteingang bearbeiten** und **Aufträge anzeigen**.
 - **Danach:** E-Mail und Dateien hängen am neuen Auftrag; im Ablageordner ziehen die Dateien aus `<alter Auftrag>\Eingang` nach `<neuer Auftrag>\Eingang`.
 
@@ -149,4 +151,4 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 | Neue E-Mail fehlt | **Posteingang abrufen**; **Letzter Abruf** zeigt, wann n8n zuletzt geliefert hat. Bleibt er alt, den Administrator fragen. |
 | **Vormerken** ist grau | Auftrag wählen und mindestens eine Datei anhaken; der Mauszeiger nennt den Grund. |
 | „Zum Ablegen fehlt das Recht, Aufträge anzuzeigen“ | Recht **Aufträge anzeigen und drucken** beim Administrator anfragen. |
-| Falscher Auftrag abgelegt | **Prüfliste → Abgelegt**, **Auftrag ändern**. |
+| Falscher Auftrag abgelegt | Im Auftrag unter **Dokumente → Aus dem Posteingang** bei der E-Mail **Auftrag ändern** (oder **Prüfliste → Abgelegt**, **Auftrag ändern**). |

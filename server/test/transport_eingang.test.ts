@@ -352,6 +352,7 @@ test('Dublette, Eingang am Auftrag, Datei, Übernahme, Speicher', ohneDb, async 
   assert.ok(s0.dateien > 0 && s0.bytes > 0);
   const liste = await admin('GET', `${T}/auftraege/2099_9001/eingang`);
   assert.equal(liste.status, 200, JSON.stringify(liste.body));
+  assert.ok(liste.body.every((x: any) => Number.isInteger(x.vorgang_id)), 'je Datei die E-Mail – „Auftrag ändern“ am Auftrag gilt je E-Mail');
   // Scan.pdf und die beiden E-Mails als PDF (Scan2.pdf ist die Dublette)
   assert.deepEqual(liste.body.map((x: any) => [x.datei, x.status]), [
     ['Scan.pdf', 'wartet'], ['2026-11-17 AW Lieferschein 2099_9001.pdf', 'wartet'], ['2026-11-17 nochmal 2099-9001.pdf', 'wartet']]);
