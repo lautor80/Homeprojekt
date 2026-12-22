@@ -543,7 +543,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       });
       return x;
     });
-    return { text: `Willkommen, ${r.name}! Ihr Zugang ist eingerichtet – melden Sie sich jetzt mit „${r.username}“ und Ihrem Kennwort an.` };
+    return { text: `Willkommen, ${r.name}! Dein Zugang ist eingerichtet – melde dich jetzt mit „${r.username}“ und deinem Kennwort an.` };
   });
 
   // ---------------------------------------------------------------- Liste / Stammdaten der Auswahl

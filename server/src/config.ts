@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { proxyVertrauen } from './sicherheit.js';
+import { netzeLesen, proxyVertrauen } from './sicherheit.js';
 
 /** Sucht ab dem Ort dieser Datei aufwärts das Verzeichnis mit server/migrations. */
 function findRoot(): string {
@@ -33,16 +33,22 @@ export const config = {
   gotenbergUrl: process.env.GOTENBERG_URL ?? 'http://gotenberg:3000',
   /** Gültigkeit einer Sitzung in Stunden. */
   sessionHours: Number(process.env.SESSION_HOURS ?? 12),
-  /** Cookie nur über HTTPS senden (hinter Reverse Proxy mit TLS auf true setzen). */
+  /** Cookie nur über HTTPS senden (hinter Reverse Proxy mit TLS auf true setzen; Ausnahme HEIMNETZ, siehe sicherheit.ts). */
   secureCookies: process.env.SECURE_COOKIES === 'true',
   /**
    * X-Forwarded-For des vorgeschalteten Proxys vertrauen. Nur einschalten, wenn der App-Port
    * ausschließlich über einen Reverse Proxy erreichbar ist – sonst lassen sich die IP-basierten
    * Sperren (Login, API-Schlüssel) mit gefälschten Headern umgehen.
    * „true“ = genau eine Station (Caddy, Nginx Proxy Manager, Pangolin): es zählt die Adresse, die der Proxy selbst
-   * einträgt, nicht was der Besucher mitschickt. Eine Zahl = so viele Stationen (siehe sicherheit.ts).
+   * einträgt, nicht was der Besucher mitschickt. Eine Zahl = so viele Stationen. „auto“ = eine Station, wenn sie im
+   * eigenen Netz steht (siehe sicherheit.ts).
    */
   trustProxy: proxyVertrauen(process.env.TRUST_PROXY),
+  /**
+   * Heimnetz: aus diesen Netzen bleibt das Portal direkt (ohne Proxy) über http erreichbar, auch mit SECURE_COOKIES=true –
+   * das Sitzungs-Cookie bekommt dann kein „Secure“. Über den Proxy gilt immer „Secure“. Siehe docs/portal/sicherheit-nach-aussen.md.
+   */
+  heimnetz: netzeLesen(process.env.HEIMNETZ, (t) => console.warn(t)),
   /**
    * Notschalter: CSP=false nimmt die Content-Security-Policy weg, falls die Oberfläche ihretwegen gar nicht mehr lädt
    * (dann ließe sich auch der Schalter in der Administration nicht mehr erreichen). Normalfall: nicht setzen.

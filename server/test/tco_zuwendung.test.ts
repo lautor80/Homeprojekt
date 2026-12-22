@@ -394,7 +394,7 @@ test('Versand: nur „gesendet“ zählt – unzustellbar, Fehler und fehlende A
   const m = mails.at(-1)!;
   assert.deepEqual([m.an, m.objekt, m.anhaenge.length], ['mia@tc-test.example', zb1, 1]);
   assert.match(m.betreff, new RegExp(`Zuwendungsbestätigung ${J}`));
-  assert.match(m.text, new RegExp(`Guten Tag Mia Matchball,[\\s\\S]*${zb1} \\(Einzelbestätigung\\) über 200,00 €`));
+  assert.match(m.text, new RegExp(`Hallo Mia Matchball,[\\s\\S]*${zb1} \\(Einzelbestätigung\\) über 200,00 €`));
   assert.equal(Buffer.from(m.anhaenge[0].inhalt_base64, 'base64').subarray(0, 5).toString(), '%PDF-');
   let [kopf] = await sql`select versand_status, versand_an from tco.zuw_kopf where zbnr = ${zb1}`;
   assert.deepEqual([kopf.versand_status, kopf.versand_an], ['GESENDET', 'mia@tc-test.example']);

@@ -56,7 +56,7 @@ export function Einladung({ orgName, logo, onFertig }: OeffentlichProps) {
       ) : (
         <>
           <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
-            Hallo {info.vorname} {info.nachname}, Ihr persönlicher Zugang ist vorbereitet. Wählen Sie Benutzername und Kennwort – danach können Sie sich sofort anmelden.
+            Hallo {info.vorname} {info.nachname}, dein persönlicher Zugang ist vorbereitet. Wähle Benutzername und Kennwort – danach kannst du dich sofort anmelden.
           </Text>
           {feld('Benutzername', 'benutzername')}
           {feld('Kennwort (mindestens 10 Zeichen)', 'passwort', 'Password')}

@@ -26,8 +26,8 @@ export interface Eingeladen { adrnr: string; vorname: string; name: string; emai
 export const veranstaltungLink = (url: string, id: number) => `${url.replace(/\/+$/, '')}/tco/kalender?veranstaltung=${id}`;
 
 /** Hinweis für Empfänger ohne Zugang: der übliche Weg über die Registrierung */
-export const ZUGANG_HINWEIS = 'Noch kein Zugang zum Vereinsportal? Auf der Anmeldeseite, die der Link öffnet, wählen Sie „Zum Vereinsportal registrieren“. '
-  + 'Sobald Ihr Zugang besteht, führt der Link direkt zur Veranstaltung.';
+export const ZUGANG_HINWEIS = 'Noch kein Zugang zum Vereinsportal? Auf der Anmeldeseite, die der Link öffnet, wähle „Zum Vereinsportal registrieren“. '
+  + 'Sobald dein Zugang besteht, führt der Link direkt zur Veranstaltung.';
 
 const zeit = (iso: string, mitUhr: boolean) => new Date(iso).toLocaleString('de-DE', mitUhr
   ? { timeZone: 'Europe/Berlin', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }
@@ -72,7 +72,7 @@ export function einladungGesperrt(e: Event, jetzt = new Date()): string | null {
 function eventWerte(e: Event, link: string): Record<string, string> {
   return {
     Titel: e.titel, Termin: terminText(e), Ort: e.ort ? `Ort: ${e.ort}` : '',
-    Anmeldeschluss: e.anmeldung && e.anmeldeschluss ? `Bitte melden Sie sich bis ${zeit(e.anmeldeschluss, true)} Uhr an oder ab.` : '',
+    Anmeldeschluss: e.anmeldung && e.anmeldeschluss ? `Bitte melde dich bis ${zeit(e.anmeldeschluss, true)} Uhr an oder ab.` : '',
     Link: link,
   };
 }

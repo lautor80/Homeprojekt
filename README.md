@@ -105,7 +105,9 @@ mehrere Proxys hintereinander (z. B. CDN + Proxy), die Anzahl eintragen (`TRUST_
 Ohne Proxy bleibt `TRUST_PROXY=false` – sonst ließen sich die Sperren mit gefälschten Headern umgehen. Steht ein Proxy
 davor und `TRUST_PROXY` fehlt, haben alle Besucher dieselbe Adresse: Die Sperren je Adresse (Registrierung, „Passwort
 vergessen“) gelten dann für alle gemeinsam; das Server-Log weist bei der ersten Anmeldung darauf hin.
-Mit `SECURE_COOKIES=true` lässt sich das Portal nur noch über `https://` anmelden (nicht mehr direkt über `http://<server>:<Port>`).
+Mit `SECURE_COOKIES=true` lässt sich das Portal nur noch über `https://` anmelden – Ausnahme: direkt per http aus den Netzen in `HEIMNETZ` (Vorgabe in den Portainer-Stacks: private Netze). In den Portainer-Stacks sind `SECURE_COOKIES` und `TRUST_PROXY` seit 22.12.2026 standardmäßig an; Einzelheiten, Fälle und Prüfung: [docs/portal/sicherheit-nach-aussen.md](docs/portal/sicherheit-nach-aussen.md).
+
+`PORTAL_SCHLUESSEL` (mind. 16 Zeichen, z. B. `openssl rand -base64 32`) verschlüsselt die Zugangsdaten zu Fremdsystemen in der Datenbank (Tokens, Passwörter, Zwei-Faktor-Geheimnisse). Getrennt von den Sicherungen aufbewahren – ohne ihn lassen sich diese Einträge nicht mehr lesen. Siehe [docs/portal/sicherheit-anmeldung-sitzungen.md](docs/portal/sicherheit-anmeldung-sitzungen.md).
 
 Nach der Einrichtung: **TC Oberthal → Stammdaten** ausfüllen (Vereinsname, Anschrift, IBAN, Steuernummer) und
 **Administration → Schnittstellen → Anbindungen** (Paperless, E-Mail-Versand, n8n-Webhooks für EP3, Rückmeldungen und Ferien). Das Repository enthält keine Vereinsdaten; alles kommt aus den Stammdaten bzw. dem SAP-Import.

@@ -63,7 +63,7 @@ export function MeineDaten() {
             {feld('Telefon', 'telefon', { type: 'Tel' })}
           </div>
           <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
-            Die E-Mail-Adresse gilt auch für die Anmeldung und „Passwort vergessen“. Ihr Kennwort ändern Sie über das Benutzermenü oben rechts.
+            Die E-Mail-Adresse gilt auch für die Anmeldung und „Passwort vergessen“. Dein Kennwort änderst du über das Benutzermenü oben rechts.
           </MessageStrip>
         </Section>
       )}

@@ -302,7 +302,7 @@ export function Kassenpruefung() {
             {f && <Text className="portal-muted">Bestände {f.bestaende - f.bestaende_offen}/{f.bestaende} abgeglichen{f.bestaende_abweichend ? `, ${f.bestaende_abweichend} mit Abweichung` : ''} ·
               Stichprobe {f.belege - f.belege_offen}/{f.belege} geprüft{f.belege_beanstandet ? `, ${f.belege_beanstandet} beanstandet` : ''}
               {f.maengel_offen ? ` · ${f.maengel_offen} offene Mängel` : ''}</Text>}
-            <Text>Mit dem Bestätigen erklären Sie als Kassenprüfer, dass Sie die Prüfung wie dargestellt durchgeführt haben. Zeitpunkt und Weg
+            <Text>Mit dem Bestätigen erklärst du als Kassenprüfer, dass du die Prüfung wie dargestellt durchgeführt haben. Zeitpunkt und Weg
               ({bestaetigen === 'QR' ? 'per QR-Code' : 'im Portal'}) stehen im Prüfbericht.</Text>
           </div>
         </Dialog>

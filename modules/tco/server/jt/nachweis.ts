@@ -24,6 +24,11 @@ export interface Kopf {
   adrnr: string; monat: string; vorname: string; nachname: string; steuernummer: string; belegnr: string;
   saetze: number[]; stunden: number; betrag: number;
   gezahlt_am: string | null; neu_bezahlt: boolean; bisher_gez: number; bisher_am: string | null;
+  /**
+   * Gutschrift (§ 14 Abs. 2 Satz 2 UStG): nur bei Vergütungsart GUTSCHRIFT mit hinterlegter Vereinbarung. Das Honorar gilt als
+   * Bruttobetrag; bei Umsatzsteuer wird sie herausgerechnet (ust_satz 0/leer = Kleinunternehmer, keine Umsatzsteuer).
+   */
+  gutschrift?: { ust_id: string | null; ust_satz: number; vereinbart_am: string; anschrift: string[] } | null;
 }
 export interface Zeile {
   datum: string; bemerkung: string; stunden: number; satz: number; betrag: number;
@@ -44,7 +49,8 @@ export async function nachweisDaten(db: Db, adrnr: string, monat: string, gezahl
                          order by datum, trainingsart`;
   if (!rows.length) throw new BusinessError('Für diesen Trainer liegen im Monat keine Stunden vor.');
   const s = await saetzeLesen(db);
-  const [m] = await db`select m.vorname, m.nachname, coalesce(a.steuernummer, '') as steuernummer
+  const [m] = await db`select m.vorname, m.nachname, coalesce(a.steuernummer, '') as steuernummer, m.strasse, m.plz, m.ort,
+                                a.verguetungsart, a.ust_id, coalesce(a.ust_satz, 0)::float8 as ust_satz, to_char(a.gutschrift_vereinbart_am, 'YYYY-MM-DD') as vereinbart
                          from tco.mitglieder m left join tco.mitgliedera a on a.adrnr = m.adrnr where m.adrnr = ${adrnr}`;
   let vn = condense(m?.vorname ?? ''), nn = condense(m?.nachname ?? '');
   if (!nn) [vn, nn] = [condense(rows[rows.length - 1].zalias).split(' ')[0] ?? '', condense(rows[rows.length - 1].zalias).split(' ').slice(1).join(' ')];
@@ -65,6 +71,10 @@ export async function nachweisDaten(db: Db, adrnr: string, monat: string, gezahl
     stunden: runden(zeilen.reduce((x, z) => x + z.stunden, 0)),
     betrag: runden(zeilen.reduce((x, z) => x + z.betrag, 0)),
     gezahlt_am: null, neu_bezahlt: false, bisher_gez: 0, bisher_am: null,
+    gutschrift: m?.verguetungsart === 'GUTSCHRIFT' && m.vereinbart ? {
+      ust_id: m.ust_id ?? null, ust_satz: Number(m.ust_satz ?? 0), vereinbart_am: m.vereinbart,
+      anschrift: [condense(m.strasse ?? ''), condense(`${m.plz ?? ''} ${m.ort ?? ''}`)].filter(Boolean),
+    } : null,
   };
   // Zahlstatus: neu bezahlt / unverändert bezahlt / wiedereröffnet (Nachmeldung)
   const alt = await dokuLesen(db, adrnr, monat);
@@ -112,22 +122,33 @@ export async function nachweisPdf(v: Verein, k: Kopf, zeilen: Zeile[]): Promise<
   p.line(XL, 19, XR, 19, 'BBBBBB', 0.2);
 
   // Graues Band mit Titel und Eckdaten
+  const g = k.gutschrift ?? null;
   p.rect(XL, 23, 170, 45, { fill: BAND });
-  p.text(25, 33, 'Zeitnachweis Jugendtraining', { size: 15, bold: true, color: INK });
-  p.text(25, 38.5, 'Erstellt aus der Online-Zeitrückmeldung des Trainers', { size: 8.5, color: MGRAU });
+  p.text(25, 33, g ? 'Gutschrift' : 'Zeitnachweis Jugendtraining', { size: 15, bold: true, color: INK });
+  p.text(25, 38.5, g ? `Abrechnung durch den Leistungsempfänger (§ 14 Abs. 2 Satz 2 UStG) · Trainerhonorar Jugendtraining · Nr. ${k.belegnr}`
+    : 'Erstellt aus der Online-Zeitrückmeldung des Trainers', { size: 8.5, color: MGRAU });
   if (k.gezahlt_am) {
     p.rect(145, 27, 40, 8, { stroke: INK, lw: 0.4, radius: 1.5 });
     p.text(165, 32.4, `BEZAHLT ${dat(k.gezahlt_am)}`, { size: 8, bold: true, color: INK, align: 'C' });
   }
-  feld(p, 25, 47, 'TRAINER (HONORARBASIS)', name);
+  feld(p, 25, 47, g ? 'GUTSCHRIFTSEMPFÄNGER' : 'TRAINER (HONORARBASIS)', name);
   feld(p, 82, 47, 'MONAT', monat);
   feld(p, 139, 47, 'ZEITRAUM', `${dat(von)} – ${dat(bis)}`);
   feld(p, 25, 58, 'HONORAR JE STUNDE', k.saetze.map((x) => `${num(x)} €`).join(' / '));
-  feld(p, 82, 58, 'STEUERNUMMER', k.steuernummer || '–');
+  feld(p, 82, 58, g?.ust_id ? 'USt-IdNr.' : 'STEUERNUMMER', (g?.ust_id || k.steuernummer) || '–');
   feld(p, 139, 58, 'ERSTELLT AM', `${dat(heute())} ${jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })} Uhr`);
 
+  // Gutschrift: Anschriften von Aussteller (Verein) und Empfänger (Trainer) – Pflichtangaben wie auf einer Rechnung
+  let y0 = 76;
+  if (g) {
+    p.text(XL, 75, 'AUSGESTELLT VON', { size: 6.5, color: GRAU });
+    p.textBlock(XL, 79.5, 80, [v.name, v.strasse, v.plz_ort, v.steuernr ? `Steuernummer ${v.steuernr}` : null].filter(Boolean).join('\n'), { size: 8.5, color: INK });
+    p.text(110, 75, 'FÜR', { size: 6.5, color: GRAU });
+    p.textBlock(110, 79.5, 80, [name, ...g.anschrift, g.ust_id ? `USt-IdNr. ${g.ust_id}` : k.steuernummer ? `Steuernummer ${k.steuernummer}` : null].filter(Boolean).join('\n'), { size: 8.5, color: INK });
+    y0 = 100;
+  }
   // Positionen
-  let y = tabellenkopf(p, 76);
+  let y = tabellenkopf(p, y0);
   zeilen.forEach((z, i) => {
     if (y > 262) { p.newPage(); y = tabellenkopf(p, 17); }
     if (i % 2 === 1) p.rect(XL, y - 4.6, 170, 6.5, { fill: ZEBRA });
@@ -163,6 +184,18 @@ export async function nachweisPdf(v: Verein, k: Kopf, zeilen: Zeile[]): Promise<
   }
   y += 22;
 
+  // Gutschrift: Umsatzsteuer aus dem Honorar (Bruttobetrag) bzw. Kleinunternehmer-Hinweis
+  if (g) {
+    if (g.ust_satz > 0) {
+      const netto = runden(k.betrag / (1 + g.ust_satz / 100));
+      const ust = runden(k.betrag - netto);
+      p.text(XL, y, `Nettobetrag ${num(netto)} € · Umsatzsteuer ${num(g.ust_satz)} % ${num(ust)} € · Gutschriftsbetrag ${num(k.betrag)} €`, { size: 9, bold: true, color: INK });
+    } else {
+      p.text(XL, y, `Gutschriftsbetrag ${num(k.betrag)} € – kein Ausweis der Umsatzsteuer, da Kleinunternehmer (§ 19 UStG).`, { size: 9, bold: true, color: INK });
+    }
+    y += 8;
+  }
+
   // Nachmeldung: bereits gezahlt / offen bzw. Restzahlung
   if (k.bisher_gez > 0) {
     const rest = runden(k.betrag - k.bisher_gez);
@@ -179,8 +212,12 @@ export async function nachweisPdf(v: Verein, k: Kopf, zeilen: Zeile[]): Promise<
   }
 
   // Hinweistext
-  y += p.textBlock(XL, y - 3, 170, 'Die aufgeführten Trainingszeiten hat der Trainer selbst geplant und über die Online-Zeiterfassung gemeldet. '
-    + 'Der Nachweis gibt diese Rückmeldung unverändert wieder und dient der Dokumentation in den Vereinsunterlagen. Er ist keine Rechnung.',
+  y += p.textBlock(XL, y - 3, 170, g
+    ? `Gutschrift auf Grundlage der Vereinbarung vom ${dat(g.vereinbart_am)}: Der Verein rechnet die Trainerleistung ab; Leistungszeitraum `
+      + `${dat(von)} – ${dat(bis)}. Die Trainingszeiten hat der Trainer selbst über die Online-Zeiterfassung gemeldet. `
+      + 'Widerspricht der Empfänger dieser Gutschrift, verliert sie die Wirkung einer Rechnung (§ 14 Abs. 2 Satz 3 UStG).'
+    : 'Die aufgeführten Trainingszeiten hat der Trainer selbst geplant und über die Online-Zeiterfassung gemeldet. '
+      + 'Der Nachweis gibt diese Rückmeldung unverändert wieder und dient der Dokumentation in den Vereinsunterlagen. Er ist keine Rechnung.',
   { size: 8.3, color: '444444', lineGap: 0.6 });
 
   // Ablagevermerk
@@ -197,7 +234,7 @@ export async function nachweisPdf(v: Verein, k: Kopf, zeilen: Zeile[]): Promise<
   const n = p.pageCount();
   for (let i = 0; i < n; i++) {
     p.setPage(i);
-    p.text(XL, 288, `Zeitnachweis Jugendtraining · ${name} · ${monat}`, { size: 6.8, color: '999999' });
+    p.text(XL, 288, `${g ? 'Gutschrift' : 'Zeitnachweis'} Jugendtraining · ${name} · ${monat}`, { size: 6.8, color: '999999' });
     p.text(XR, 288, `${k.belegnr} · Seite ${i + 1}/${n}`, { size: 6.8, color: '999999', align: 'R' });
   }
   return p.render();

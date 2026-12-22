@@ -24,6 +24,7 @@ const MailtexteKapitel = nachSeite(() => import('./einstellungen/Mailtexte'), 'M
 const Kontenfindung = nachSeite(() => import('./einstellungen/Kontenfindung'), 'Kontenfindung');
 const FoerderungKapitel = nachSeite(() => import('./einstellungen/Foerderung'), 'FoerderungKapitel');
 const OnlineZahlungKapitel = nachSeite(() => import('./zahlung/OnlineZahlung'), 'OnlineZahlungKapitel');
+const ZahlungslaufKapitel = nachSeite(() => import('./zahlungslauf/Zahlungslauf'), 'ZahlungslaufKapitel');
 const ZahlungErgebnis = nachSeite(() => import('./zahlung/ZahlungErgebnis'), 'ZahlungErgebnis');
 const ImportTab = nachSeite(() => import('./Stammdaten'), 'ImportTab');
 const VereinFinanzen = nachSeite(() => import('./Stammdaten'), 'VereinFinanzen');
@@ -153,6 +154,7 @@ const Zaehlerstaende = nachSeite(() => import('./zaehler/Zaehlerstaende'), 'Zaeh
 const ZaehlerDetail = nachSeite(() => import('./zaehler/ZaehlerDetail'), 'ZaehlerDetail');
 const ZaehlerErfassen = nachSeite(() => import('./zaehler/ZaehlerErfassen'), 'ZaehlerErfassen');
 const Zahlungen = nachSeite(() => import('./zahlung/Zahlungen'), 'Zahlungen');
+const Zahlungslauf = nachSeite(() => import('./zahlungslauf/Zahlungslauf'), 'Zahlungslauf');
 const Zahlungsauswertung = nachSeite(() => import('./zahlung/Zahlungsauswertung'), 'Zahlungsauswertung');
 const Inventar = nachSeite(() => import('./inventar/Inventar'), 'Inventar');
 const Sponsoren = nachSeite(() => import('./sponsoren/Sponsoren'), 'Sponsoren');
@@ -334,6 +336,8 @@ const mod: WebModule = {
     { id: 'onlinezahlung', text: 'Online-Zahlung', icon: 'credit-card', permission: 'tco.onlinezahlung:display|tco.onlinezahlung:admin', component: OnlineZahlungKapitel, gruppe: G_FINANZEN },
     { id: 'zuwendung', text: 'Zuwendungsbestätigungen', icon: 'signature', permission: 'tco.zuwendung:admin', component: ZuwendungKapitel, gruppe: G_FINANZEN },
     { id: 'haushalt', text: 'Haushaltsplan', icon: 'expense-report', permission: 'tco.haushalt:admin', component: HaushaltKapitel, gruppe: G_FINANZEN },
+    // Zahlungslauf: Vier-Augen-Prinzip, Betragsgrenzen, freigabefreie Bereiche, Jahresgrenzen der Pauschalen
+    { id: 'zahlungslauf', text: 'Zahlungslauf', icon: 'journey-depart', permission: 'tco.zahlungslauf:admin', component: ZahlungslaufKapitel, gruppe: G_FINANZEN },
     // --- Clubhaus und Verzehr
     { id: 'clubhaus', text: 'Clubhaus', icon: 'meal', permission: 'tco.clubhaus:edit', component: ClubhausKapitel, gruppe: G_CLUBHAUS },
     { id: 'verzehr', text: 'Verzehr', icon: 'cart', permission: 'tco.verzehr:admin', component: VerzehrKapitel, gruppe: G_CLUBHAUS },
@@ -495,6 +499,8 @@ const mod: WebModule = {
           children: [
             { text: 'Sollstellungen', icon: 'collections-insight', path: '/tco/sollstellung', permission: 'tco.soll:display' },
             { text: 'FI-Belege', icon: 'accounting-document-verification', path: '/tco/fi', permission: 'tco.fi:display' },
+            // Auszahlungen (Trainerentgelte, Erstattungen) mit Freigabe als SEPA-Überweisungsdatei
+            { text: 'Zahlungslauf', icon: 'journey-depart', path: '/tco/zahlungslauf', permission: 'tco.zahlungslauf:display', stichworte: 'Überweisung Sammelüberweisung SEPA Freigabe Vier-Augen Trainer Erstattung Übungsleiterpauschale Ehrenamtspauschale' },
             // alle Karten- und Online-Zahlungen (SumUp live, PayPal, Theke) mit Abgleich gegen die Belege im Portal
             { text: 'Zahlungen', icon: 'credit-card', path: '/tco/zahlungen', permission: 'tco.onlinezahlung:display', stichworte: 'SumUp PayPal Kartenzahlung Kartenleser Transaktionen Abgleich' },
             // Infosystem über mehrere Jahre auf denselben Daten (Kacheln, je Jahr/Monat, Zweck, Weg)
@@ -616,6 +622,7 @@ const mod: WebModule = {
     { path: '/tco/projekte', component: Projektplanung, permission: 'tco.projekte:display' },
     { path: '/tco/zuwendung', component: Zuwendung, permission: 'tco.zuwendung:display' },
     { path: '/tco/zahlungen', component: Zahlungen, permission: 'tco.onlinezahlung:display' },
+    { path: '/tco/zahlungslauf', component: Zahlungslauf, permission: 'tco.zahlungslauf:display' },
     { path: '/tco/zahlungsauswertung', component: Zahlungsauswertung, permission: 'tco.onlinezahlung:auswertung' },
     { path: '/tco/meine-zeiten', component: MeineZeitenApp, permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
     { path: '/tco/meine-turniere', component: MeineTurniere, permission: 'tco.turniermeine:edit' },
@@ -724,6 +731,7 @@ const mod: WebModule = {
     { text: 'Inventar', subtitle: 'Geräte und Material: Standort, Zustand, Ausleihe, Prüfungen', icon: 'inventory', path: '/tco/inventar', permission: 'tco.inventar:display' },
     { text: 'Sollstellungen', subtitle: 'Beitragseinzug per SEPA-Lastschrift', icon: 'collections-insight', path: '/tco/sollstellung', permission: 'tco.soll:display' },
     { text: 'FI-Belege', subtitle: 'Bankimport, Belege, Storno', icon: 'accounting-document-verification', path: '/tco/fi', permission: 'tco.fi:display' },
+    { text: 'Zahlungslauf', subtitle: 'Auszahlungen freigeben und als SEPA-Überweisung ausführen', icon: 'journey-depart', path: '/tco/zahlungslauf', permission: 'tco.zahlungslauf:display' },
     { text: 'Zahlungen', subtitle: 'SumUp, PayPal und Theke-Kartenzahlungen mit Abgleich', icon: 'credit-card', path: '/tco/zahlungen', permission: 'tco.onlinezahlung:display' },
     { text: 'Zahlungsauswertung', subtitle: 'Karten- und Online-Zahlungen über mehrere Jahre', icon: 'vertical-stacked-chart', path: '/tco/zahlungsauswertung', permission: 'tco.onlinezahlung:auswertung' },
     { text: 'Mahnwesen', subtitle: 'Zahlungserinnerungen und Mahnungen, Vorschlag und Läufe, Mahnsperren', icon: 'monitor-payments', path: '/tco/mahnwesen', permission: 'tco.mahnung:display' },

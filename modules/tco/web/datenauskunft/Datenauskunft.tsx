@@ -241,8 +241,8 @@ export function SelbstauskunftAbschnitt() {
              </>}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <Text>
-        Hier rufen Sie ab, welche Daten das Vereinsportal über Sie gespeichert hat. Bankdaten sind in dieser Fassung maskiert; eine Auskunft mit
-        vollständiger IBAN sowie weitere Angaben (z. B. Dokumente im Archiv) erhalten Sie auf Anfrage beim Vorstand. Der Abruf wird protokolliert.
+        Hier rufst du ab, welche Daten das Vereinsportal über dich gespeichert hat. Bankdaten sind in dieser Fassung maskiert; eine Auskunft mit
+        vollständiger IBAN sowie weitere Angaben (z. B. Dokumente im Archiv) erhältst du auf Anfrage beim Vorstand. Der Abruf wird protokolliert.
       </Text>
       {pdf && <PdfDialog url={pdf} title="Selbstauskunft" filename="Datenauskunft.pdf" onClose={() => setPdf(null)} />}
     </Section>

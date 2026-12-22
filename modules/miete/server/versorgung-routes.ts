@@ -11,11 +11,13 @@ import { heute as tagHeute } from '../../../server/src/datum.js';
 import { kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
 import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
 import { K, paperless } from './paperless.js';
+import { hausTagSetzen } from './dokumentzugriff.js';
 import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten, preisStaende, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from './trend.js';
 import { hausId, hausVon, imHaus } from './haus.js';
 import { paperlessFreiPruefen, wohnungen, zaehlerSichtbar } from './zugriff.js';
+import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js';
 
 /**
  * Versorgungsverträge der Vermietung (19.12.2026): je Zähler ein Liefervertrag mit Preisen ab Stichtag, Fristen,
@@ -269,7 +271,7 @@ export function versorgungRoutes(app: App) {
     const vorgaenger = await pruefenUndVorgaenger(o, b, null, vorgaengerBeenden);
     return change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
-      const [v] = await tx`insert into miete.versorgung ${tx({ ...b, zugang_passwort: pw ?? null })} returning id`;
+      const [v] = await tx`insert into miete.versorgung ${tx({ ...b, zugang_passwort: verschluesseln(pw ?? null) })} returning id`;
       if (preis) await tx`insert into miete.versorgung_preise ${tx({ ...preis, versorgung_id: v.id, gueltig_ab: b.beginn })}`;
       return { id: v.id as number, vorgaenger: vorgaenger ? `${vorgaenger.anbieter} endet zum ${de(plusTage(b.beginn, -1))}.` : null };
     });
@@ -283,7 +285,7 @@ export function versorgungRoutes(app: App) {
     await change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
       const [alt] = await tx`select beginn::text as beginn from miete.versorgung where id = ${id}`;
-      const r = await tx`update miete.versorgung set ${tx(pw === undefined ? b : { ...b, zugang_passwort: pw })} where id = ${id}`;
+      const r = await tx`update miete.versorgung set ${tx(pw === undefined ? b : { ...b, zugang_passwort: verschluesseln(pw) })} where id = ${id}`;
       if (r.count === 0) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
       // Lieferbeginn verschoben: der erste Preis wandert mit (galt ab dem alten Beginn oder erst nach dem neuen)
       if (alt && alt.beginn !== b.beginn) await ersterPreisAbBeginn(tx, id, alt.beginn as string, b.beginn);
@@ -303,7 +305,7 @@ export function versorgungRoutes(app: App) {
     const { id } = idParam.parse(req.params);
     const [v] = await sql`select zugang_url, zugang_benutzer, zugang_passwort from miete.versorgung where id = ${id}`;
     if (!v) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
-    return { url: v.zugang_url as string | null, benutzer: v.zugang_benutzer as string | null, passwort: v.zugang_passwort as string | null };
+    return { url: v.zugang_url as string | null, benutzer: v.zugang_benutzer as string | null, passwort: entschluesseln(v.zugang_passwort as string | null) };
   });
 
   // Preise ab Stichtag (Preisänderung = neue Zeile, gleicher Stichtag = ändern)
@@ -390,12 +392,20 @@ export function versorgungRoutes(app: App) {
       }, daten, d.name, {
         mime, benutzer: benutzer(req),
         nachlauf: {
-          fertig: async (r) => { await sql`update miete.versorgung_anlagen set paperless_id = ${r.id}, ablage_fehler = null where id = ${row.id}`; },
+          fertig: async (r) => {
+            await sql`update miete.versorgung_anlagen set paperless_id = ${r.id}, ablage_fehler = null where id = ${row.id}`;
+            if (o?.id) await hausTagSetzen(pl, r.id, o.id);
+          },
           fehler: (f) => { void sql`update miete.versorgung_anlagen set ablage_fehler = ${String((f as Error)?.message ?? f).slice(0, 500)} where id = ${row.id}`; },
         },
       });
       warnungen.push(...e.warnungen);
-      if (e.id) { await sql`update miete.versorgung_anlagen set paperless_id = ${e.id}, ablage_fehler = null where id = ${row.id}`; ok++; }
+      if (e.id) {
+        await sql`update miete.versorgung_anlagen set paperless_id = ${e.id}, ablage_fehler = null where id = ${row.id}`;
+        ok++;
+        const w = o?.id ? await hausTagSetzen(pl, e.id, o.id) : null;
+        if (w) warnungen.push(w);
+      }
     }
     const rest = dateien.length - ok;
     return { text: `${ok ? `${ok} Datei${ok === 1 ? '' : 'en'} in Paperless abgelegt.` : ''}${rest ? ` ${rest} Datei${rest === 1 ? '' : 'en'} an Paperless übergeben – die Verknüpfung folgt nach der Verarbeitung.` : ''}`.trim(), warnungen };

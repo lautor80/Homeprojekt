@@ -89,10 +89,10 @@ export async function signieren(tx: Db, sitzungId: number, ich: Ich, votum: Votu
   if (text && text.length > 2000) throw new BusinessError('Der Kommentar ist zu lang (höchstens 2.000 Zeichen).');
   const hash = await inhaltHash(tx, s);
   const [letzte] = await tx`select votum, kommentar, inhalt_hash from tco.vs_signaturen where sitzung_id = ${sitzungId} and adrnr = ${ich.adrnr} order by erstellt_am desc, id desc limit 1`;
-  if (letzte && letzte.votum === votum && (letzte.kommentar ?? null) === text && letzte.inhalt_hash === hash) return 'Ihre Signatur steht bereits so im Protokoll.';
+  if (letzte && letzte.votum === votum && (letzte.kommentar ?? null) === text && letzte.inhalt_hash === hash) return 'Deine Signatur steht bereits so im Protokoll.';
   await tx`insert into tco.vs_signaturen (sitzung_id, adrnr, name, votum, kommentar, inhalt_hash, weg, erstellt_von_user)
            values (${sitzungId}, ${ich.adrnr}, ${t.name || ich.name}, ${votum}, ${text}, ${hash}, ${weg}, ${ich.userId})`;
-  return letzte ? 'Ihre neue Signatur ist gespeichert – die frühere bleibt im Verlauf.' : 'Danke – Ihre Signatur ist gespeichert.';
+  return letzte ? 'Deine neue Signatur ist gespeichert – die frühere bleibt im Verlauf.' : 'Danke – deine Signatur ist gespeichert.';
 }
 
 // ---------------------------------------------------------------- Stimmen je Beschluss
@@ -146,7 +146,7 @@ export async function abstimmen(tx: Db, eintragId: number, ich: Ich, stimme: Sti
   if (!p) throw new BusinessError('Abstimmen können nur Anwesende dieser Sitzung – und nur für sich selbst.', 403);
   await tx`insert into tco.vs_stimmen (eintrag_id, adrnr, name, stimme, text_hash, weg, erstellt_von_user)
            values (${eintragId}, ${ich.adrnr}, ${p.name || ich.name}, ${stimme}, ${beschlussHash(b.text)}, ${weg}, ${ich.userId})`;
-  return `Ihre Stimme „${stimme === 'JA' ? 'Ja' : stimme === 'NEIN' ? 'Nein' : 'Enthaltung'}“ ist gezählt.`;
+  return `Deine Stimme „${stimme === 'JA' ? 'Ja' : stimme === 'NEIN' ? 'Nein' : 'Enthaltung'}“ ist gezählt.`;
 }
 
 /**

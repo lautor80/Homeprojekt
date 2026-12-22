@@ -91,6 +91,8 @@ export interface Vorgang extends VorgangZeile {
   /** optional: Schwelle für einen sicheren Vorschlag (sonst Standard 80) */
   abgeschlossen_am?: string | null;
   schwelle?: number | null;
+  /** Ablageziel aus den Einstellungen (lokal = Ablageordner, paperless) – bestimmt die Beschriftung des Ablage-Knopfs */
+  ablageziel?: 'lokal' | 'paperless' | null;
   hinweis?: string | null;
   /** Reklamation (Bitte um Rechnungskorrektur) als Entwurf angelegt */
   reklamation_am?: string | null;
@@ -115,6 +117,8 @@ export const inPaperless = (d: { status: string; ziel?: string | null; paperless
 /** GET /auftraege/:nr/eingang */
 export interface AuftragEingangDokument {
   id: number;
+  /** E-Mail (Vorgang), aus der die Datei stammt – „Auftrag ändern“ gilt je E-Mail */
+  vorgang_id?: number;
   datei: string;
   /** Dateiname im Ablageordner (Unterordner Eingang/), falls vom Browser gemeldet */
   ablage_name?: string | null;

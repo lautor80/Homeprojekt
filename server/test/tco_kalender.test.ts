@@ -553,7 +553,7 @@ test('Einladungslink: Vorschau, Versand je E-Mail-Adresse, Hinweis für Empfäng
     r = await admin('GET', E);
     assert.equal(r.body.senden, true, JSON.stringify(r.body.grund));
     assert.match(r.body.betreff, /Einladung – Saisoneröffnung/);
-    for (const teil of [link, 'Saisoneröffnung', 'Ort: Clubhaus', 'Bitte melden Sie sich bis', '{Vorname}', '{Zugang}']) assert.ok(r.body.text.includes(teil), `Vorbelegung enthält „${teil}“`);
+    for (const teil of [link, 'Saisoneröffnung', 'Ort: Clubhaus', 'Bitte melde dich bis', '{Vorname}', '{Zugang}']) assert.ok(r.body.text.includes(teil), `Vorbelegung enthält „${teil}“`);
     assert.deepEqual(r.body.personen, [
       { name: 'Anna Aufschlag', mail: true, zugang: true, offen: true }, { name: 'Carl Linie', mail: true, zugang: false, offen: true },
       { name: 'Finn Ohnemail', mail: false, zugang: false, offen: true }, { name: 'Dora Volley', mail: true, zugang: false, offen: true },

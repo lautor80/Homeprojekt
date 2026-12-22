@@ -139,7 +139,7 @@ test('Registrierung extern: E-Mail bestätigen, sofort Hallennutzer', async () =
   assert.equal((await gast('POST', R, { ...ohne, anrede: 'Herr', strasse: 'Ringstraße', plz: '66649', ort: 'Oberthal' })).status, 400, 'Hausnummer fehlt');
   let r = await gast('POST', R, { art: 'EXTERN', anrede: 'Herr', strasse: 'Ringstr. 5', plz: '66649', ort: 'Oberthal', vorname: 'Erik', nachname: 'Extern', email: 'erik@example.org', benutzername: 'erik', passwort: 'eriks-kennwort-1', datenschutz: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /bestätigen/);
+  assert.match(r.body.text, /Bitte bestätige deine Adresse/);
   const m = letzteMail('erik@example.org')!;
   assert.match(m.text, /registrierung-bestaetigen\?token=/);
   assert.deepEqual([m.absender, m.absender_name, m.antwort_an], ['portal@tc-oberthal.de', 'TCO Portal', 'platz@tc-oberthal.de']);
@@ -517,7 +517,7 @@ test('Registrierung in Schritten: Suche im Bestand, Übernahme von Name und Ansc
   assert.equal((await gast('POST', R, { ...basis, art: 'MITGLIED', email: 'berta@example.org', geburtsdatum: '1970-07-08' })).status, 400, 'kein Treffer → keine Übernahme');
   r = await gast('POST', R, { ...basis, art: 'MITGLIED', email: 'berta@example.org', geburtsdatum: '1970-07-07' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /prüft Ihre Mitgliedschaft/);
+  assert.match(r.body.text, /prüft deine Mitgliedschaft/);
   const [rb] = await sql`select art, status, anrede, vorname, nachname, strasse, plz, ort, geburtsdatum::text from tco.registrierungen where benutzername = 'berta@example.org'`;
   assert.deepEqual({ ...rb }, { art: 'MITGLIED', status: 'OFFEN', anrede: 'Frau', vorname: 'Berta', nachname: 'Bestand', strasse: 'Weg 8', plz: '66649', ort: 'Oberthal', geburtsdatum: '1970-07-07' });
   assert.equal((await client()('POST', '/api/auth/login', { username: 'berta@example.org', password: 'bertas-kennwort-1' })).status, 401, 'erst nach Freigabe durch den Vorstand');
@@ -528,7 +528,7 @@ test('Registrierung in Schritten: Suche im Bestand, Übernahme von Name und Ansc
   assert.equal((await gast('POST', `${R}/pruefen`, { art: 'EXTERN', email: 'niemand@example.org' })).body.treffer, false);
   r = await gast('POST', R, { ...basis, art: 'EXTERN', email: 'erwin@example.org', benutzername: 'erwin@example.org', passwort: 'erwins-kennwort-1' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /bestätigen/);
+  assert.match(r.body.text, /Bitte bestätige deine Adresse/);
   assert.equal((await sql`select benutzer_id from tco.kunden where zuid = '801'`)[0].benutzer_id, null, 'noch nicht verknüpft');
   r = await gast('POST', `${R}/bestaetigen`, { token: token(letzteMail('erwin@example.org')!.text, 'token') });
   assert.equal(r.status, 200, JSON.stringify(r.body));

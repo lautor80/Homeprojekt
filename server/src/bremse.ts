@@ -1,6 +1,6 @@
 import { config } from './config.js';
 import { BusinessError } from './errors.js';
-import { proxyOhneVertrauen, Zaehler } from './sicherheit.js';
+import { proxyOhneVertrauen, Zaehler, type ProxyVertrauen } from './sicherheit.js';
 
 /**
  * Bremse für öffentliche Aufrufe ohne Anmeldung (Formulare, persönliche Links): höchstens `max` Aufrufe je Verbindung
@@ -18,9 +18,9 @@ import { proxyOhneVertrauen, Zaehler } from './sicherheit.js';
 export class Bremse {
   private readonly zaehler: Zaehler;
   private readonly text: string;
-  private readonly trustProxy: () => false | number;
+  private readonly trustProxy: () => ProxyVertrauen;
 
-  constructor(o: { fensterMs?: number; text?: string; maxEintraege?: number; jetzt?: () => number; trustProxy?: () => false | number } = {}) {
+  constructor(o: { fensterMs?: number; text?: string; maxEintraege?: number; jetzt?: () => number; trustProxy?: () => ProxyVertrauen } = {}) {
     this.zaehler = new Zaehler(o.fensterMs ?? 60 * 60_000, o.maxEintraege, o.jetzt);
     this.text = o.text ?? 'Zu viele Aufrufe von dieser Verbindung. Bitte später erneut versuchen.';
     this.trustProxy = o.trustProxy ?? (() => config.trustProxy);

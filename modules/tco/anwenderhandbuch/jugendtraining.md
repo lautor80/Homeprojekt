@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 140
 apps: /tco/trainingsplan, /tco/jugendtraining
 fuer: Jugendwart, Kassenwart
-stand: 2026-12-15
+stand: 2026-12-22
 ---
 Hier erstellt der Jugendwart den **Trainingsplan** für das Jahr (wann trainiert wird und wann nicht) und rechnet in der **Abrechnung Jugendtraining** die Stunden der Honorartrainer ab – mit Prüfung gegen Hallenbuchungen und Trainingsplan, Zeitnachweis in Paperless und Zahlungsvermerk.
 
@@ -67,13 +67,30 @@ Je Tag: **Abgerechnet**, **Kalender** (gebuchte Stunden), **Differenz**, **Zeite
 ### Entgelte und Trainer
 
 - **Entgelte**: je Trainer **Gültig ab**, **Gültig bis**, **€ je Std.** und **Status**. **Neues Entgelt für** einen Trainer **gültig ab** einem Datum; der bisherige Satz endet am Vortag.
-- **Trainer**: **Aktuelles Entgelt**, **Steuernummer (für den Zeitnachweis)**, **Portal-Benutzer (Meine Trainingszeiten)**; Trainer hinzufügen oder entfernen.
+- **Trainer**: **Aktuelles Entgelt**, **Steuernummer (für den Zeitnachweis)**, **Vergütungsart (Zahlungslauf)** – Übungsleiterpauschale, Ehrenamtspauschale, Gutschrift oder Rechnung; danach warnt der [Zahlungslauf](kapitel:tco-zahlungslauf) vor der Jahresgrenze –, **Pauschale (Jahr)** (siehe unten), **Erklärung / Gutschrift** (siehe unten), **Portal-Benutzer (Meine Trainingszeiten)**; Trainer hinzufügen oder entfernen.
+
+![Reiter Trainer mit Spalte Erklärung / Gutschrift und dem Dialog Gutschrift-Daten](bilder/jugendtraining-gutschrift.png)
+
+### Stand der Pauschale je Trainer
+
+Für Trainer mit Übungsleiter- oder Ehrenamtspauschale zeigt die Spalte **Pauschale 2026** (immer das laufende Jahr), wie viel vom Jahresfreibetrag schon verbraucht ist: bezahlte Zeitnachweise (Zahldatum im Jahr) plus Beträge, die in offenen [Zahlungsläufen](kapitel:tco-zahlungslauf) stehen. Der Balken ist grün, ab dem eingestellten Anteil (Standard 80 %) gelb und über der Grenze rot. Fährst du mit der Maus darüber, steht dort, was bezahlt ist, was im Zahlungslauf wartet und wie viel noch frei ist bzw. wie viel darüber liegt. Gezählt wird genauso wie bei der Warnung im Zahlungslauf.
+
+![Reiter Trainer: Spalte Pauschale 2026 mit Balken – gelb kurz vor, rot über der Grenze (Beispiel mit erfundenen Namen und Beträgen)](bilder/jugendtraining-pauschale.png)
+
+Nur Zahlungen über das Jugendtraining und den Zahlungslauf werden gezählt. Bekommt jemand die Pauschale zusätzlich für eine andere Tätigkeit im Verein, ist das hier nicht enthalten.
+
+### Jahreserklärung und Gutschrift
+
+Beides ist **freiwillig** und hängt an der Vergütungsart des Trainers:
+
+- **Übungsleiter- oder Ehrenamtspauschale:** Einmal im Jahr erklärt der Trainer, dass er den Freibetrag (3.300 € bzw. 960 €) nicht schon woanders nutzt. Er bestätigt das selbst unter **Meine Trainingszeiten** (Text und Zeitpunkt werden gespeichert), oder der Kassenwart erfasst eine unterschriebene Papiererklärung mit **Erklärung … liegt vor**. Fehlt sie, zeigt der Zahlungslauf einen Hinweis; überweisen geht trotzdem.
+- **Gutschrift:** Für freiberufliche Trainer kann der Verein statt einer Rechnung des Trainers eine Gutschrift ausstellen (§ 14 Abs. 2 Satz 2 UStG). Dafür im Dialog **Gutschrift-Daten** das Datum der vorher getroffenen **Vereinbarung**, die **Umsatzsteuer** (Kleinunternehmer, 7 % oder 19 %) und, falls vorhanden, die **USt-IdNr.** eintragen. Ab dann heißt der Monatsnachweis **Gutschrift**, trägt beide Anschriften, die Umsatzsteuer (aus dem Stundensatz herausgerechnet) bzw. den Kleinunternehmer-Hinweis und den Bezug auf die Vereinbarung. Ohne Datum bleibt es beim normalen Zeitnachweis.
 
 ```ablauf
 Trainer: Stunden erfassen
 Jugendwart: Kalenderprüfung
 Jugendwart: Zeitnachweis freigeben
-Kassenwart: Als bezahlt kennzeichnen
+Kassenwart: überweisen im Zahlungslauf (oder von Hand als bezahlt kennzeichnen)
 ```
 
 ## So läuft der Monat
@@ -163,6 +180,21 @@ Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfasse
 - **Wer darf:** mit *Trainer und Trainerentgelte pflegen*.
 - **Danach:** Ab dem Datum gilt der neue Satz; das bisherige Entgelt endet am Vortag. Beträge rechnen immer mit dem Satz am Trainingstag.
 
+### Jahreserklärung erfassen / entfernen
+- **So geht es:** Reiter **Trainer** → Spalte **Erklärung / Gutschrift** → **Erklärung JJJJ liegt vor** (unterschriebenes Papier); Entfernen über das Kreuz neben dem Haken.
+- **Wer darf:** mit *Trainer und Trainerentgelte pflegen*; der Trainer selbst bestätigt unter **Meine Trainingszeiten** → **Bestätigen**.
+- **Danach:** Der Hinweis „Jahreserklärung fehlt“ im Zahlungslauf verschwindet. Gespeichert werden Jahr, Pauschale, Weg (selbst/Papier), Zeitpunkt, wer erfasst hat und der genaue Text.
+
+### Stand der Pauschale prüfen
+- **So geht es:** Reiter **Trainer** → Spalte **Pauschale (Jahr)** ansehen; Maus über den Balken für die Aufteilung bezahlt / im Zahlungslauf / frei.
+- **Wer darf:** alle mit *Abrechnung Jugendtraining anzeigen*.
+- **Danach:** Nichts wird gesperrt. Liegt ein Trainer über der Grenze, entscheidet der Kassenwart, ob und wie weiter gezahlt wird (z. B. Wechsel der Vergütungsart).
+
+### Gutschrift-Daten pflegen
+- **So geht es:** Vergütungsart **Gutschrift** wählen → Knopf in **Erklärung / Gutschrift** → **Vereinbarung vom**, **Umsatzsteuer**, **USt-IdNr.** → **Speichern**.
+- **Wer darf:** mit *Trainer und Trainerentgelte pflegen*.
+- **Danach:** Neue Zeitnachweise des Trainers werden als **Gutschrift** erstellt. Bereits abgelegte Nachweise bleiben, bis du sie neu druckst.
+
 ### Trainer aufnehmen / entfernen
 - **So geht es:** Reiter **Trainer** → Person → **Als Trainer aufnehmen**; Symbol zum Entfernen; Steuernummer und Portal-Benutzer zuordnen.
 - **Wer darf:** wie Entgelte.
@@ -171,7 +203,9 @@ Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfasse
 ## Gut zu wissen
 
 - Für den Betrag zählt der Stundensatz, der am Tag des Trainings galt, nicht das Druckdatum.
-- Der Zeitnachweis ist ein Nachweis für die Vereinsunterlagen, keine Rechnung; er trägt kein Vereinslogo.
+- Der Zeitnachweis ist ein Nachweis für die Vereinsunterlagen, keine Rechnung; er trägt kein Vereinslogo. Nur mit hinterlegter Gutschrift-Vereinbarung wird er zur Gutschrift.
+- Bei einer Gutschrift gilt der Stundensatz als Bruttobetrag: Die Umsatzsteuer wird herausgerechnet, der überwiesene Betrag bleibt gleich.
+- Widerspricht der Trainer einer Gutschrift, verliert sie die Wirkung einer Rechnung; dann schreibt er selbst eine Rechnung.
 - Ein erneuter Druck erzeugt eine neue Fassung desselben Paperless-Dokuments.
 
 ## Wenn etwas nicht klappt

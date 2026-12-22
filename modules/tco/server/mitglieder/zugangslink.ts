@@ -95,13 +95,13 @@ export const PLATZHALTER = ['{Vorname}', '{Name}', '{Benutzername}', '{Link}', '
 
 export function vorlage(v: Pick<Verein, 'name' | 'ansprechpartner'>) {
   return {
-    betreff: `${v.name}: Ihr Zugang zum Vereinsportal`,
+    betreff: `${v.name}: Dein Zugang zum Vereinsportal`,
     text: 'Hallo {Vorname},\n\n'
-      + `für das Vereinsportal des ${v.name} gibt es einen Neustart: Bitte vergeben Sie über diesen persönlichen Link ein neues Kennwort `
-      + '(bzw. wählen Sie Benutzername und Kennwort, falls Sie noch keinen Zugang haben):\n\n{Link}\n\n'
-      + 'Ihr Benutzername: {Benutzername}\n\n'
-      + 'Der Link gilt bis {GueltigBis}, nur einmal und nur für Sie – bitte nicht weitergeben. '
-      + 'Im Anhang finden Sie ggf. eine kurze Anleitung.\n\n'
+      + `für das Vereinsportal des ${v.name} gibt es einen Neustart: Bitte vergib über diesen persönlichen Link ein neues Kennwort `
+      + '(bzw. wähle Benutzername und Kennwort, falls du noch keinen Zugang hast):\n\n{Link}\n\n'
+      + 'Dein Benutzername: {Benutzername}\n\n'
+      + 'Der Link gilt bis {GueltigBis}, nur einmal und nur für dich – bitte nicht weitergeben. '
+      + 'Im Anhang findest du ggf. eine kurze Anleitung.\n\n'
       + `Viele Grüße\n${v.ansprechpartner || v.name}`,
   };
 }
@@ -146,7 +146,7 @@ export async function zugangSenden(tx: Db, v: Verein, key: string, o: Versand): 
     const name = condense(`${m.vorname ?? ''} ${m.nachname ?? ''}`);
     if (!an) throw new BusinessError(`Für ${name} ist keine E-Mail-Adresse hinterlegt.`);
     const token = await einladungErzeugen(tx, adrnr, 'MAIL', o.wer, stunden);
-    w = { Vorname: condense(m.vorname ?? ''), Name: name, Benutzername: 'wählen Sie beim ersten Aufruf des Links selbst', Link: einladungsLink(url, token), GueltigBis: bis };
+    w = { Vorname: condense(m.vorname ?? ''), Name: name, Benutzername: 'wählst du beim ersten Aufruf des Links selbst', Link: einladungsLink(url, token), GueltigBis: bis };
     art = 'EINLADUNG';
     objekt = adrnr;
   } else throw new BusinessError('Unbekannter Empfänger.');

@@ -181,7 +181,7 @@ test('Meine Mitgliedschaft: Anmeldung mit Startkennwort, nur eigene Daten, Konta
 });
 
 test('Kündigung: einreichen, Freigabe durch den Vorstand, Bestätigung prüfen und senden – Jugendvertrag zum 30.09., Mitgliedschaft zum 31.12.', async () => {
-  const h = new Date().toLocaleDateString('sv-SE');
+  const h = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const jugendEnde = h <= `${jahr}-09-30` ? `${jahr}-09-30` : `${jahr + 1}-09-30`;
   const K = `${M}/kuendigungen`;
   interface Eintrag { key: string; bereich: string; titel: string; text: string; state: string; pfad: string; aktion?: { art: string; id: number } }
@@ -232,7 +232,7 @@ test('Kündigung: einreichen, Freigabe durch den Vorstand, Bestätigung prüfen 
 
   // --- 2. Freigabe: jetzt wird ausgeführt – Kündigungsdatum ist der Tag des Eingangs, nicht der Tag der Freigabe
   // (die Freigabe kommt einen Tag später; am 1.10. und 1.1. gäbe das eine andere Frist – dann bleibt der Eingang heute)
-  const gestern = new Date(Date.now() - 86_400_000).toLocaleDateString('sv-SE');
+  const gestern = new Date(Date.now() - 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const gj = Number(gestern.slice(0, 4));
   const eingang = (gestern <= `${gj}-09-30` ? `${gj}-09-30` : `${gj + 1}-09-30`) === jugendEnde ? gestern : h;
   const de = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;

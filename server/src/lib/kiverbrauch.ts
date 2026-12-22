@@ -1,3 +1,4 @@
+import { entschluesseln, verschluesseln } from '../geheimnis.js';
 import { sql, type Tx } from '../db.js';
 import { BusinessError } from '../errors.js';
 import { activeModules } from '../modules.js';
@@ -47,7 +48,7 @@ export async function zugangLesen(modul: string, db: Tx = sql as unknown as Tx):
       guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null, saisonZuschlag: null, saisonVon: null, saisonBis: null, eurKurs: null } };
   }
   return {
-    modul, admin_secret: r.admin_secret, api_keys: r.api_keys, abgerufen_am: r.abgerufen_am, abruf_fehler: r.abruf_fehler,
+    modul, admin_secret: entschluesseln(r.admin_secret), api_keys: r.api_keys, abgerufen_am: r.abgerufen_am, abruf_fehler: r.abruf_fehler,
     guthaben: {
       startDatum: r.start_datum ?? null, startBetrag: r.start_betrag ?? null, aufladungSchwelle: r.schwelle ?? null, aufladungZiel: r.ziel ?? null,
       saisonZuschlag: r.saison_zuschlag ?? null, saisonVon: r.saison_von ?? null, saisonBis: r.saison_bis ?? null,
@@ -80,7 +81,7 @@ export async function zugangSpeichern(tx: Tx, modul: string, e: { adminKey?: str
   }
   key = key || null;
   await tx`insert into core.ki_zugang (modul, admin_secret, api_keys, geaendert_am, geaendert_von)
-           values (${modul}, ${key}, ${e.apiKeys}::text[], now(), ${wer})
+           values (${modul}, ${verschluesseln(key)}, ${e.apiKeys}::text[], now(), ${wer})
            on conflict (modul) do update set admin_secret = excluded.admin_secret, api_keys = excluded.api_keys,
              geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
 }

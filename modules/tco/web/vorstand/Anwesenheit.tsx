@@ -118,7 +118,7 @@ export function AnwesenheitScan() {
           <Title level="H2">{d.sitzung.titel}</Title>
           <Text>{dat(d.sitzung.datum)}{d.sitzung.ort ? ` · ${d.sitzung.ort}` : ''}</Text>
           {fertig || d.eingetragen ? (
-            <MessageStrip design="Positive" hideCloseButton>{fertig ?? 'Sie stehen bereits auf der Anwesenheitsliste.'}</MessageStrip>
+            <MessageStrip design="Positive" hideCloseButton>{fertig ?? 'Du stehst bereits auf der Anwesenheitsliste.'}</MessageStrip>
           ) : d.mitglied ? (
             <>
               <Text>Angemeldet als <strong>{d.mitglied}</strong></Text>

@@ -259,7 +259,7 @@ export async function umlaufAbstimmen(tx: Db, id: number, ich: Ich, stimme: Umla
   if (k) await systemEintrag(tx, Number(u.thema_id), `${b.name} zum Umlauf „${u.titel}“ (${UMLAUF_STIMME_TEXT[stimme]}): ${k}`, { name: b.name, userId: ich.userId });
   const abschluss = await pruefen(tx, id, heute, { name: b.name, userId: ich.userId });
   return {
-    text: abschluss ? `Danke – Ihre Stimme „${UMLAUF_STIMME_TEXT[stimme]}“ ist gezählt. ${abschluss.text}` : `Danke – Ihre Stimme „${UMLAUF_STIMME_TEXT[stimme]}“ ist gezählt.`,
+    text: abschluss ? `Danke – deine Stimme „${UMLAUF_STIMME_TEXT[stimme]}“ ist gezählt. ${abschluss.text}` : `Danke – deine Stimme „${UMLAUF_STIMME_TEXT[stimme]}“ ist gezählt.`,
     abschluss,
   };
 }

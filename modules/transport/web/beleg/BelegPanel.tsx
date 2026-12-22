@@ -41,7 +41,7 @@ export function BelegPanel({ beleg, a, adrDD, werte, bearbeitbar, onKontakt }: {
   // der Server liefert den Anzeigetext der Kandidaten; bei einem Konflikt (Wert stand schon im Feld) wird er hier gebildet
   const kandidatText = (r: Rueckfrage, k: KandidatWert) => (k.text && k.text !== wertText(r.id, k.wert) ? k.text : text(r.id, k.wert));
   const frage = (r: Rueckfrage) => (r.grund === 'konflikt'
-    ? `Im Feld steht bereits „${text(r.id, r.vorhanden)}“ – im Beleg steht ${r.kandidaten.length > 1 ? 'anderes, und zwar mehrere Möglichkeiten' : 'etwas anderes'}. Bitte wählen; überschrieben wird nur auf Ihren Klick.`
+    ? `Im Feld steht bereits „${text(r.id, r.vorhanden)}“ – im Beleg steht ${r.kandidaten.length > 1 ? 'anderes, und zwar mehrere Möglichkeiten' : 'etwas anderes'}. Bitte wählen; überschrieben wird nur auf deinen Klick.`
     : r.kandidaten.length > 1 ? 'Im Beleg stehen mehrere Möglichkeiten – bitte wählen (oder den Wert unten im Feld von Hand eintragen).'
       : r.kandidaten.length === 1 ? 'Im Beleg steht ein unsicherer Wert – bitte prüfen und übernehmen (oder unten im Feld von Hand eintragen).'
         : 'Der Beleg ist hier nicht eindeutig – bitte unten im Feld von Hand eintragen.');

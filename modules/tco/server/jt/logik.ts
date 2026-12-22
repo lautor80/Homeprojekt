@@ -131,6 +131,12 @@ export async function entgeltLoeschen(tx: Db, adrnr: string, validTo: string) {
 
 export interface Trainer {
   adrnr: string; name: string; vorname: string; nachname: string; steuernummer: string; satz: number | null;
+  /** Vergütungsart für den Zahlungslauf: UL/EA (Pauschale mit Jahresgrenze), GUTSCHRIFT, RECHNUNG; null = nicht festgelegt */
+  verguetungsart: string | null;
+  /** Gutschrift: USt-IdNr., Umsatzsteuersatz (null/0 = Kleinunternehmer), Datum der Vereinbarung */
+  ust_id: string | null; ust_satz: number | null; gutschrift_vereinbart_am: string | null;
+  /** Jahreserklärung zur Pauschale im laufenden Jahr: Datum und Weg, sonst null */
+  erklaerung: { jahr: number; am: string; weg: 'SELBST' | 'PAPIER' } | null;
   /** zugeordneter Portal-Benutzer für „Meine Trainingszeiten“ */
   benutzer_id: string | null; benutzer: string | null;
 }
@@ -152,7 +158,10 @@ export async function namenLesen(db: Db, adrnrs: string[]): Promise<Map<string, 
 /** Personen mit Trainer-Kennzeichen, mit heute gültigem Satz */
 export async function trainerLesen(db: Db): Promise<Trainer[]> {
   const rows = await db`
-    select a.adrnr, coalesce(m.vorname, '') as vorname, coalesce(m.nachname, '') as nachname, coalesce(a.steuernummer, '') as steuernummer,
+    select a.adrnr, coalesce(m.vorname, '') as vorname, coalesce(m.nachname, '') as nachname, coalesce(a.steuernummer, '') as steuernummer, a.verguetungsart,
+           a.ust_id, a.ust_satz::float8 as ust_satz, to_char(a.gutschrift_vereinbart_am, 'YYYY-MM-DD') as vereinbart,
+           (select json_build_object('jahr', e.jahr, 'am', to_char(e.erklaert_am, 'YYYY-MM-DD'), 'weg', e.weg) from tco.pauschale_erklaerung e
+             where e.adrnr = a.adrnr and e.jahr = extract(year from current_date)::int) as erklaerung,
            (select e.betrag::float8 from tco.trentgelt e where e.adrnr = a.adrnr and e.valid_to >= current_date order by e.valid_to limit 1) as satz,
            b.benutzer_id, b.benutzer
       from tco.mitgliedera a left join tco.mitglieder m on m.adrnr = a.adrnr
@@ -163,7 +172,9 @@ export async function trainerLesen(db: Db): Promise<Trainer[]> {
      where a.trainer
      order by m.nachname, m.vorname`;
   return rows.map((r) => ({
-    adrnr: r.adrnr, vorname: r.vorname, nachname: r.nachname, steuernummer: r.steuernummer,
+    adrnr: r.adrnr, vorname: r.vorname, nachname: r.nachname, steuernummer: r.steuernummer, verguetungsart: r.verguetungsart ?? null,
+    ust_id: r.ust_id ?? null, ust_satz: r.ust_satz === null ? null : Number(r.ust_satz), gutschrift_vereinbart_am: r.vereinbart ?? null,
+    erklaerung: (r.erklaerung ?? null) as Trainer['erklaerung'],
     name: condense(`${r.vorname} ${r.nachname}`) || r.adrnr, satz: r.satz === null ? null : Number(r.satz),
     benutzer_id: r.benutzer_id ?? null, benutzer: r.benutzer ?? null,
   }));
@@ -194,12 +205,44 @@ export async function benutzerAuswahl(db: Db): Promise<{ id: string; name: strin
   return rows.map((r) => ({ id: r.id, name: r.display_name, username: r.username }));
 }
 
-export async function trainerSetzen(tx: Db, adrnr: string, aktiv: boolean, steuernummer?: string | null) {
+export async function trainerSetzen(tx: Db, adrnr: string, aktiv: boolean, steuernummer?: string | null, verguetungsart?: string | null) {
   const [m] = await tx`select 1 from tco.mitglieder where adrnr = ${adrnr}`;
   if (!m) throw new BusinessError('Mitglied nicht gefunden.');
-  await tx`insert into tco.mitgliedera (adrnr, trainer, steuernummer) values (${adrnr}, ${aktiv}, ${steuernummer ?? null})
+  await tx`insert into tco.mitgliedera (adrnr, trainer, steuernummer, verguetungsart) values (${adrnr}, ${aktiv}, ${steuernummer ?? null}, ${verguetungsart ?? null})
            on conflict (adrnr) do update set trainer = excluded.trainer,
-             steuernummer = ${steuernummer === undefined ? tx`tco.mitgliedera.steuernummer` : tx`excluded.steuernummer`}`;
+             steuernummer = ${steuernummer === undefined ? tx`tco.mitgliedera.steuernummer` : tx`excluded.steuernummer`},
+             verguetungsart = ${verguetungsart === undefined ? tx`tco.mitgliedera.verguetungsart` : tx`excluded.verguetungsart`}`;
+}
+
+/** Gutschrift-Daten eines Trainers (nur sinnvoll bei Vergütungsart GUTSCHRIFT) */
+export async function gutschriftSetzen(tx: Db, adrnr: string, g: { ust_id: string | null; ust_satz: number | null; vereinbart_am: string | null }) {
+  const [a] = await tx`update tco.mitgliedera set ust_id = ${g.ust_id}, ust_satz = ${g.ust_satz}, gutschrift_vereinbart_am = ${g.vereinbart_am}
+                        where adrnr = ${adrnr} and trainer returning adrnr`;
+  if (!a) throw new BusinessError('Trainer nicht gefunden.');
+}
+
+/** Text der Jahreserklärung zur Pauschale – wird mit Zeitstempel gespeichert (so, wie bestätigt) */
+export function erklaerungText(art: 'UL' | 'EA', jahr: number, grenze: number): string {
+  const was = art === 'UL' ? 'Übungsleiterpauschale (§ 3 Nr. 26 EStG)' : 'Ehrenamtspauschale (§ 3 Nr. 26a EStG)';
+  return `Ich erkläre, dass ich die ${was} von ${grenze.toLocaleString('de-DE')} € im Jahr ${jahr} nicht bereits bei einem anderen `
+    + 'Verein oder Arbeitgeber in Anspruch nehme bzw. nur in der Höhe, die ich dem Verein mitteile. Ändert sich das, sage ich dem Verein Bescheid.';
+}
+
+/** Jahreserklärung erfassen (Trainer selbst oder Kassenwart von Papier) bzw. entfernen */
+export async function erklaerungSetzen(tx: Db, adrnr: string, jahr: number, weg: 'SELBST' | 'PAPIER' | null, wer: string): Promise<string> {
+  if (!weg) {
+    await tx`delete from tco.pauschale_erklaerung where adrnr = ${adrnr} and jahr = ${jahr}`;
+    return `Jahreserklärung ${jahr} entfernt.`;
+  }
+  const [a] = await tx`select verguetungsart from tco.mitgliedera where adrnr = ${adrnr} and trainer`;
+  if (!a) throw new BusinessError('Trainer nicht gefunden.');
+  if (a.verguetungsart !== 'UL' && a.verguetungsart !== 'EA') throw new BusinessError('Eine Jahreserklärung gibt es nur bei Übungsleiter- oder Ehrenamtspauschale.');
+  const [c] = await tx`select ul_grenze, ea_grenze from tco.zahlungslauf_cfg where id = 1`;
+  const grenze = Number(a.verguetungsart === 'UL' ? c?.ul_grenze ?? 3300 : c?.ea_grenze ?? 960);
+  const text = erklaerungText(a.verguetungsart, jahr, grenze);
+  await tx`insert into tco.pauschale_erklaerung (adrnr, jahr, art, weg, erfasst_von, text) values (${adrnr}, ${jahr}, ${a.verguetungsart}, ${weg}, ${wer}, ${text})
+           on conflict (adrnr, jahr) do update set art = excluded.art, weg = excluded.weg, erklaert_am = now(), erfasst_von = excluded.erfasst_von, text = excluded.text`;
+  return weg === 'SELBST' ? `Danke – deine Jahreserklärung ${jahr} ist gespeichert.` : `Jahreserklärung ${jahr} als vorliegend erfasst.`;
 }
 
 /** Mitglieder für die Trainerauswahl */

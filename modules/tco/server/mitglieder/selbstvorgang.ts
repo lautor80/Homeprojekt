@@ -114,7 +114,7 @@ export interface SelbstParameter { vertragnr: string | null; art: string; artnam
 export async function selbstVorgang(tx: Db, benutzerId: string, e: SelbstEingabe, ausfuehren: boolean, benutzer: string): Promise<Plan & { eigene: string; mailAn: string; parameter: SelbstParameter }> {
   const k = await selbstKontext(tx, benutzerId);
   const p = k.personen.find((x) => x.adrnr === e.adrnr);
-  if (!p) throw new BusinessError('Die Person gehört nicht zu Ihrer Mitgliedschaft.', 403);
+  if (!p) throw new BusinessError('Die Person gehört nicht zu deiner Mitgliedschaft.', 403);
   const wer = `${benutzer} über „Meine Mitgliedschaft“`;
   if (e.typ === 'BEITRAGSWECHSEL') {
     if (!p.wechsel) throw new BusinessError(p.wechselHinweis ?? 'Ein Beitragswechsel ist nicht möglich.');

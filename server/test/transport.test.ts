@@ -146,8 +146,15 @@ test('Transport: Import, Auftrag, Rechnung, Dokumente', async () => {
   assert.equal(l41.route, '66386 St. Ingbert → 66606 St. Wendel');
   assert.equal(l41.status, 'Fakturiert');
 
-  // ---- Sammelrechnung über die beiden neuen Aufträge ----
-  const sr = await call('POST', `${T}/rechnungen`, { auftraege: [h.body.auftragsnr, f2.body.auftragsnr, '2025_0041'], sammel: true });
+  // ---- Sammelrechnung über die beiden neuen Aufträge (verschiedene Kunden: Warnung, keine Sperre) ----
+  const sp = await call('POST', `${T}/rechnungen/sammel-pruefen`, { auftraege: [h.body.auftragsnr, f2.body.auftragsnr, '2025_0041'] });
+  assert.equal(sp.status, 200, JSON.stringify(sp.body));
+  assert.equal(sp.body.verschieden, true);
+  assert.deepEqual(sp.body.empfaenger.map((g: { auftraege: string[] }) => g.auftraege), [[h.body.auftragsnr], [f2.body.auftragsnr]]);
+  const ohneBestaetigung = await call('POST', `${T}/rechnungen`, { auftraege: [h.body.auftragsnr, f2.body.auftragsnr, '2025_0041'], sammel: true });
+  assert.equal(ohneBestaetigung.status, 400);
+  assert.match(ohneBestaetigung.body.message, /verschiedene Rechnungsempfänger/);
+  const sr = await call('POST', `${T}/rechnungen`, { auftraege: [h.body.auftragsnr, f2.body.auftragsnr, '2025_0041'], sammel: true, empfaengerBestaetigt: true });
   assert.equal(sr.status, 200, JSON.stringify(sr.body));
   assert.deepEqual(sr.body.fakturen, [`${jahr}_5001`]);
   assert.equal(sr.body.ignoriert, 1);

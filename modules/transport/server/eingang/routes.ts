@@ -140,6 +140,7 @@ export async function eingangRoutes(app: FastifyInstance) {
     return {
       ...v,
       schwelle: e.eingang.schwelle,
+      ablageziel: e.eingang.ablageziel,
       kandidaten: kand.map((k) => {
         const a = je.get(k.auftragsnr);
         const gruende: Grund[] = k.gruende ?? [];
@@ -188,8 +189,10 @@ export async function eingangRoutes(app: FastifyInstance) {
       auftragsnr: z.string().trim().min(1, 'Bitte einen Auftrag wählen.').max(40),
       // ohne Auswahl: alle offenen Dokumente (Vorschlag bestätigen)
       dokumente: z.array(z.coerce.number().int().positive()).min(1, 'Bitte mindestens ein Dokument wählen.').max(100).optional(),
+      // „E-Mail danach löschen“: nicht gewählte Dateien verwerfen, die E-Mail verlässt die Prüfliste
+      restVerwerfen: z.boolean().optional(),
     }).parse(req.body);
-    return vonHandAblegen(id, b.auftragsnr, b.dokumente ?? null, wer(req));
+    return vonHandAblegen(id, b.auftragsnr, b.dokumente ?? null, wer(req), b.restVerwerfen ?? false);
   });
 
   /** E-Mail bearbeiten, ohne abzulegen: Auftrag und Dateien vormerken (Reiter „Posteingang“) */
@@ -269,7 +272,7 @@ export async function eingangRoutes(app: FastifyInstance) {
   app.get('/auftraege/:nr/eingang', { preHandler: requireAuth(P_AUFTRAG.display) }, async (req) => {
     const { nr } = z.object({ nr: z.string().max(40) }).parse(req.params);
     return sql`
-      select d.id::int as id, d.datei, d.ablage_name, d.inhalt is not null as vorhanden, d.mime, d.groesse, d.status, d.ziel, d.paperless_id, v.von, v.von_name, v.betreff, to_char(v.datum at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as datum
+      select d.id::int as id, d.vorgang_id::int as vorgang_id, d.datei, d.ablage_name, d.inhalt is not null as vorhanden, d.mime, d.groesse, d.status, d.ziel, d.paperless_id, v.von, v.von_name, v.betreff, to_char(v.datum at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as datum
         from transport.eing_dokumente d join transport.eing_vorgaenge v on v.id = d.vorgang_id
        where v.auftragsnr = ${nr} and d.status in ('wartet', 'uebernommen', 'abgelegt')
        order by d.id`;

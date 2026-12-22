@@ -68,14 +68,14 @@ export async function kennwortLinkSenden(db: Db, userId: string, zweck: Zweck, i
     an: u.email, anwendung: 'Benutzer', objekt: u.username,
     // enthält einen persönlichen Kennwort-Link: nie speichern, sondern neu auslösen
     wiederholung: { art: 'NEU_AUSLOESEN', hinweis: 'Enthält einen persönlichen Kennwort-Link – bitte neu auslösen: Administration → Benutzer und Rechte → Benutzer → „Kennwort-Link senden“ bzw. „Passwort vergessen“ auf der Anmeldeseite.' },
-    betreff: reset ? `${org}: Kennwort zurücksetzen` : `${org}: Ihr Zugang – bitte Kennwort festlegen`,
+    betreff: reset ? `${org}: Kennwort zurücksetzen` : `${org}: Dein Zugang – bitte Kennwort festlegen`,
     text: reset
-      ? `Guten Tag ${u.display_name || u.username},\n\nfür Ihren Zugang (Benutzer ${u.username}) wurde das Zurücksetzen des Kennworts angefordert. `
-        + `Über diesen Link vergeben Sie ein neues Kennwort (gültig ${GUELTIG_STUNDEN.RESET * 60} Minuten, nur einmal verwendbar):\n\n${link}\n\n`
-        + `Haben Sie das nicht angefordert, können Sie diese E-Mail ignorieren – Ihr bisheriges Kennwort bleibt gültig.\n\nViele Grüße\n${org}`
-      : `Guten Tag ${u.display_name || u.username},\n\nfür Sie wurde ein Zugang zum Portal angelegt.\n\nAnmeldename: ${u.username}\n\n`
-        + `Bitte legen Sie über diesen Link Ihr eigenes Kennwort fest (gültig ${GUELTIG_STUNDEN.SETZEN} Stunden, nur einmal verwendbar):\n\n${link}\n\n`
-        + `Danach melden Sie sich unter ${url} an.\n\nViele Grüße\n${org}`,
+      ? `Hallo ${u.display_name || u.username},\n\nfür deinen Zugang (Benutzer ${u.username}) wurde das Zurücksetzen des Kennworts angefordert. `
+        + `Über diesen Link vergibst du ein neues Kennwort (gültig ${GUELTIG_STUNDEN.RESET * 60} Minuten, nur einmal verwendbar):\n\n${link}\n\n`
+        + `Hast du das nicht angefordert, kannst du diese E-Mail ignorieren – dein bisheriges Kennwort bleibt gültig.\n\nViele Grüße\n${org}`
+      : `Hallo ${u.display_name || u.username},\n\nfür dich wurde ein Zugang zum Portal angelegt.\n\nAnmeldename: ${u.username}\n\n`
+        + `Bitte lege über diesen Link dein eigenes Kennwort fest (gültig ${GUELTIG_STUNDEN.SETZEN} Stunden, nur einmal verwendbar):\n\n${link}\n\n`
+        + `Danach meldest du dich unter ${url} an.\n\nViele Grüße\n${org}`,
   });
   if (r.status === 'fehler') throw new BusinessError(r.fehler ?? 'Der Versand ist fehlgeschlagen.');
   return u.email as string;

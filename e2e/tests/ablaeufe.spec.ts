@@ -56,7 +56,7 @@ test('Benutzer anlegen, erste Anmeldung mit Kennwortwechsel', async ({ page, bro
   const b = await neuerBrowser(browser);
   await anmeldenUeberOberflaeche(b.page, BENUTZER.start);
   // Startkennwort: erst ein eigenes vergeben
-  await expect(b.page.getByText('Bitte vergeben Sie vor der ersten Nutzung ein eigenes Passwort.')).toBeVisible();
+  await expect(b.page.getByText('Bitte vergib vor der ersten Nutzung ein eigenes Passwort.')).toBeVisible();
   const karte = b.page.locator('.portal-auth__card');
   await eingeben(feld(karte, 'Aktuelles Passwort'), BENUTZER.start);
   await eingeben(feld(karte, 'Neues Passwort (mind. 10 Zeichen)'), BENUTZER.neu);
@@ -111,7 +111,7 @@ test('Zwei-Faktor-Anmeldung einrichten, damit anmelden, zurücksetzen', async ({
   await eingeben(d.page.locator('ui5-input[name="code"]'), notfallcodes[0]);
   await d.page.locator('ui5-button', { hasText: 'Bestätigen' }).click();
   await expect(d.page.locator('ui5-shellbar')).toBeVisible();
-  await expect(d.page.getByText('Sie haben sich mit einem Notfallcode angemeldet.', { exact: false })).toBeVisible();
+  await expect(d.page.getByText('Du hast dich mit einem Notfallcode angemeldet.', { exact: false })).toBeVisible();
   await d.schliessen();
 
   // 4. Administrator setzt zurück (Spalte 2FA und Knopf im Benutzer-Dialog)

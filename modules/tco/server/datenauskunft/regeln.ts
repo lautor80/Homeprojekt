@@ -68,7 +68,7 @@ export const TEXTE_STANDARD: Texte = {
     + '(insbesondere für Buchungsbelege) laufen oder Forderungen offen sind.',
   hinweis: 'Diese Auskunft stellt die im Vereinsportal zur Person gespeicherten Daten zusammen. Sie wurde automatisch erzeugt und erhebt keinen Anspruch '
     + 'auf rechtliche Vollständigkeit; nicht enthaltene Ablagen sind am Ende genannt. Fragen und weitere Anliegen (Berichtigung, Löschung, Einschränkung, '
-    + 'Widerspruch) richten Sie bitte an den Vorstand.',
+    + 'Widerspruch) richte bitte an den Vorstand.',
 };
 
 /** leere Einstellung = Vorgabetext */

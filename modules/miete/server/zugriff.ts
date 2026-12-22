@@ -53,7 +53,7 @@ export async function wohnungen(req: FastifyRequest, o: number): Promise<Set<num
 /** Zähler sichtbar: ganzes Haus, Zähler einer erlaubten Wohnung oder Zähler des Hauses ohne Wohnung */
 export const zaehlerSichtbar = (w: Set<number> | null, einheitId: number | null) => !w || einheitId == null || w.has(einheitId);
 
-export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig – Sie sind auf Ihre Wohnung beschränkt.';
+export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig – du bist auf deine Wohnung beschränkt.';
 
 /**
  * Routen, die auch mit Zugriff auf einzelne Wohnungen gehen („METHODE /pfad“ ohne Präfix /api/m/miete). Listen filtern die
@@ -63,6 +63,8 @@ const NUR_WOHNUNG = new Set([
   'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich',
   'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'DELETE /ablesungen/:id',
   'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status',
+  // Datei eines verknüpften Paperless-Dokuments: die Prüfung je Dokument macht dokumentzugriff.ts (eigene Abrechnung, Verträge eigener Zähler)
+  'GET /paperless/:id/datei',
   'GET /versorgung', 'POST /versorgung', 'PUT /versorgung/:id', 'DELETE /versorgung/:id', 'GET /versorgung/:id/zugang',
   'POST /versorgung/:id/preise', 'PUT /versorgung/preise/:id', 'DELETE /versorgung/preise/:id', 'POST /versorgung/auslesen',
   'POST /versorgung/:id/anlagen', 'POST /versorgung/:id/links', 'DELETE /versorgung/anlagen/:id', 'GET /versorgung/anlagen/:id',

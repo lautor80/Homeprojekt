@@ -10,12 +10,14 @@ import { registerAuth } from './auth.js';
 import { registerKontext } from './kontext.js';
 import { apiKeyRoutes } from './routes/apikeys.js';
 import { leseRoutenSammeln, mcpRoutes, schluesselVerbergen } from './mcp.js';
+import { oauthRoutes } from './oauth.js';
 import { BusinessError } from './errors.js';
 import { activeModules } from './modules.js';
 import { setupRoutes } from './routes/setup.js';
 import { authRoutes } from './routes/auth.js';
 import { zweiFaktorRoutes } from './routes/zweifaktor.js';
 import { weltenwandlerRoutes } from './routes/weltenwandler.js';
+import { sicherheitRoutes } from './routes/sicherheit.js';
 import { adminRoutes } from './routes/admin.js';
 import { auditRoutes } from './routes/audit.js';
 import { settingsRoutes } from './routes/settings.js';
@@ -43,7 +45,7 @@ import { laeuft, stoerungMelden } from './lib/hinweise.js';
 import { paperlessMelder } from './lib/paperless.js';
 import { schalterLaden } from './lib/funktionen.js';
 import { GesperrtError } from './sperren.js';
-import { F_CSP, proxyEinstellung, sicherheitsHeader } from './sicherheit.js';
+import { F_CSP, perHttps, proxyEinstellung, sicherheitsHeader } from './sicherheit.js';
 import { funktionAktiv } from './funktionsschalter.js';
 import { registerKompression } from './kompression.js';
 
@@ -76,7 +78,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   app.addHook('onSend', async (req, reply, payload) => {
     const typ = String(reply.getHeader('content-type') ?? '');
     const kopf = sicherheitsHeader({
-      https: config.secureCookies || req.protocol === 'https', html: typ.startsWith('text/html'),
+      https: config.secureCookies === true || perHttps(req), html: typ.startsWith('text/html'),
       csp: config.csp && funktionAktiv(F_CSP), vorhanden: reply.hasHeader('content-security-policy'),
     });
     for (const [name, wert] of Object.entries(kopf)) if (!reply.hasHeader(name)) reply.header(name, wert);
@@ -117,6 +119,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(authRoutes);
   await app.register(zweiFaktorRoutes);
   await app.register(weltenwandlerRoutes);
+  await app.register(sicherheitRoutes);
   await app.register(settingsRoutes);
   await app.register(paperlessMappingRoutes);
   await app.register(verbindungenRoutes);
@@ -154,6 +157,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     if (m.routes) await app.register(async (scope) => m.routes!(scope), { prefix: `/api/m/${m.id}` });
   }
   mcpRoutes(app, activeModules(), leseRouten, config.mcp);
+  oauthRoutes(app, config.mcp);
 
   // Oberfläche ausliefern (gebaute React-App), alle Nicht-API-Pfade -> index.html
   if (fs.existsSync(config.webDist)) {

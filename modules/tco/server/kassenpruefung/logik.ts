@@ -301,12 +301,12 @@ export async function pruefungLoeschen(tx: Db, id: number): Promise<string> {
 export async function bestaetigen(tx: Db, id: number, ich: { adrnr: string; name: string } | null, weg: 'PORTAL' | 'QR', wer: string): Promise<string> {
   const p = await offen(tx, id);
   if (!ich) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – bestätigen können nur Kassenprüfer mit eigener Anmeldung.', 403);
-  if (!p.pruefer_adrnr.includes(ich.adrnr)) throw new BusinessError(`Sie sind für ${p.jahr} nicht als Kassenprüfer eingetragen.`, 403);
+  if (!p.pruefer_adrnr.includes(ich.adrnr)) throw new BusinessError(`Du bist für ${p.jahr} nicht als Kassenprüfer eingetragen.`, 403);
   const fehlt = pruefungOffen(await pruefungLesen(tx, id));
   if (fehlt) throw new BusinessError(`Noch nicht bereit zum Bestätigen: ${fehlt}`);
   const r = await tx`insert into tco.kp_bestaetigungen (pruefung_id, adrnr, name, weg, erstellt_von) values (${id}, ${ich.adrnr}, ${ich.name}, ${weg}, ${wer})
                      on conflict (pruefung_id, adrnr) do nothing returning id`;
-  return r.length ? `Kassenprüfung ${p.jahr} bestätigt – vielen Dank.` : `Sie haben die Kassenprüfung ${p.jahr} bereits bestätigt.`;
+  return r.length ? `Kassenprüfung ${p.jahr} bestätigt – vielen Dank.` : `Du hast die Kassenprüfung ${p.jahr} bereits bestätigt.`;
 }
 
 /** Empfänger des Dankes nach dem Abschluss: die gewählten Prüfer mit E-Mail-Adresse */

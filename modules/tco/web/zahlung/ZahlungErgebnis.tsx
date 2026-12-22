@@ -40,7 +40,7 @@ export function ZahlungErgebnis({ orgName, logo, onFertig }: OeffentlichProps) {
             ? <MessageStrip design="Positive" hideCloseButton>Vielen Dank – die Zahlung ist eingegangen.{e.ergebnis ? ` ${e.ergebnis}.` : ''}{e.ziel === 'GUTSCHEIN' ? ' Code und Gutschein (PDF) stehen unter „Meine Gutscheine“.' : ''}</MessageStrip>
             : e.status === 'OFFEN' || e.status === 'NEU'
               ? <MessageStrip design="Information" hideCloseButton>Die Zahlung ist noch nicht bestätigt. Das kann einen Moment dauern – der Stand wird automatisch nachgeprüft. Bitte nicht noch einmal bezahlen.</MessageStrip>
-              : <MessageStrip design="Critical" hideCloseButton>Die Zahlung ist {e.status_text} – es wurde nichts abgebucht. Sie können es noch einmal versuchen.</MessageStrip>}
+              : <MessageStrip design="Critical" hideCloseButton>Die Zahlung ist {e.status_text} – es wurde nichts abgebucht. Du kannst es noch einmal versuchen.</MessageStrip>}
         </div>
       )}
       <Button design="Emphasized" style={{ width: '100%', marginTop: '1rem' }} onClick={weiter}>{e ? `Zurück zu ${e.ziel === 'RECHNUNG' ? 'meinen Rechnungen' : e.ziel === 'BUCHUNG' ? 'meinen Buchungen' : e.ziel === 'VERANSTALTUNG' ? 'den Veranstaltungen' : 'meinen Gutscheinen'}` : 'Zum Vereinsportal'}</Button>

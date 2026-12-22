@@ -145,7 +145,7 @@ export async function scanStimme(tx: Db, code: string, ich: Ich, stimme: Stimme,
   const [vorher] = await tx`select 1 from tco.vs_abstimmung_stimmen where abstimmung_id = ${a.id} and adrnr = ${ich.adrnr}`;
   await stimmeSetzen(tx, a, { adrnr: ich.adrnr, name: p.name || ich.name }, stimme, kommentar, 'QR', ich.name, ich.userId);
   const t = stimme === 'JA' ? 'Ja' : stimme === 'NEIN' ? 'Nein' : 'Enthaltung';
-  return vorher ? `Ihre Stimme ist geändert: „${t}“.` : `Danke – Ihre Stimme „${t}“ ist gezählt.`;
+  return vorher ? `Deine Stimme ist geändert: „${t}“.` : `Danke – deine Stimme „${t}“ ist gezählt.`;
 }
 
 /** Abbrechen im Dialog: Abstimmung samt Stimmen verwerfen (nur solange sie offen ist) */

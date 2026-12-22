@@ -187,7 +187,7 @@ export function Vorstand() {
       <HeaderKpi label={d.schritte.ueberfaellig ? `Offene Aufgaben (${d.schritte.ueberfaellig} überfällig)` : 'Offene Aufgaben'}
                  value={<Link onClick={() => setTab('aufgaben')}>{offeneAufgaben}</Link>} state={d.schritte.ueberfaellig ? 'Negative' : 'None'} />
       <HeaderKpi label={`Beschlüsse${jahr ? ` ${jahr}` : ''}`} value={d.kennzahlen.beschluesse} />
-      <HeaderKpi label={d.umlauf.meine ? `Umlaufbeschlüsse (${d.umlauf.meine} warten auf Sie)` : 'Laufende Umlaufbeschlüsse'}
+      <HeaderKpi label={d.umlauf.meine ? `Umlaufbeschlüsse (${d.umlauf.meine} warten auf dich)` : 'Laufende Umlaufbeschlüsse'}
                  value={<Link onClick={() => setTab('umlauf')}>{d.umlauf.offen}</Link>} state={d.umlauf.meine ? 'Critical' : 'None'} />
       <HeaderKpi label={parkplatzHinweis(d.themen) ? `Themenparkplatz (${parkplatzHinweis(d.themen)})` : 'Themenparkplatz'}
                  value={<Link onClick={() => setTab('themen')}><Icon name="bookmark" design={parkplatzDesign(d.themen)} accessibleName={d.themen.verspaetet ? 'verspätet' : d.themen.bald ? 'bald fällig' : 'geparkt'} /> {d.themen.geparkt}</Link>} />
@@ -223,7 +223,7 @@ export function Vorstand() {
               {tab === 'themen' && <ThemenParkplatz onFehler={setError} />}
             </Tab>
             <Tab data-key="umlauf" text={`Umlaufbeschlüsse (${d.umlauf.offen} laufend)`} icon="approvals" selected={tab === 'umlauf'}
-                 additionalText={d.umlauf.meine ? `${d.umlauf.meine} für Sie` : undefined} design={d.umlauf.meine ? 'Critical' : 'Default'}>
+                 additionalText={d.umlauf.meine ? `${d.umlauf.meine} für dich` : undefined} design={d.umlauf.meine ? 'Critical' : 'Default'}>
               {tab === 'umlauf' && <UmlaufReiter onFehler={setError} onThema={setThema} onGeaendert={laden} />}
             </Tab>
             <Tab data-key="aufgaben" text={`Aufgaben (${offeneAufgaben} offen)`} icon="task" selected={tab === 'aufgaben'}>
@@ -234,7 +234,7 @@ export function Vorstand() {
                     {/* Vorgabe „Meine“, umschaltbar auf „Alle“ (gespeichert in der Variante); ohne zugeordnetes Mitglied nur „Alle“ */}
                     <SegmentedButton accessibleName="Aufgaben von" onSelectionChange={(e) => setNurMeine((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.w === 'meine')}>
                       <SegmentedButtonItem data-w="meine" selected={meineFilter} disabled={!!schritte && !ich}
-                                           tooltip={schritte && !ich ? 'Dein Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die Sie verantwortlich sind'}>Meine</SegmentedButtonItem>
+                                           tooltip={schritte && !ich ? 'Dein Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die du verantwortlich bist'}>Meine</SegmentedButtonItem>
                       <SegmentedButtonItem data-w="alle" selected={!meineFilter}>Alle</SegmentedButtonItem>
                     </SegmentedButton>
                     <CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
