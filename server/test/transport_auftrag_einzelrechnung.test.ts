@@ -20,5 +20,5 @@ test('Auftrag: Einzelrechnung nur für offene Aufträge mit Recht, Aufruf wie in
   assert.ok(fn.includes('await ordnerBereit(true)') && fn.includes('await lade()'), 'Ablageordner und Neuladen');
   assert.ok(fn.includes('setDocs(r.fakturen.map((f) => ({ url: `${T}/pdf/R/${encodeURIComponent(f)}`, filename: `Rechnung_${f}.pdf`, ablage: [nr!] })))'), 'Vorschau wie in der Liste');
   assert.ok(/\{kannRechnung && \(\s*<Button icon="lead" loading=\{busy\} onClick=\{einzelrechnung\}/.test(web), 'Knopf');
-  assert.ok(readFileSync(path.join(ROOT, 'modules/transport/web/AuftraegeListe.tsx'), 'utf8').includes('`${T}/rechnungen`, { auftraege: sel.map((s) => s.auftragsnr), sammel }'), 'Liste nutzt denselben Endpunkt');
+  assert.ok(readFileSync(path.join(ROOT, 'modules/transport/web/AuftraegeListe.tsx'), 'utf8').includes('`${T}/rechnungen`, { auftraege: sel.map((s) => s.auftragsnr), sammel, empfaengerBestaetigt }'), 'Liste nutzt denselben Endpunkt');
 });
