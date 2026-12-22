@@ -630,19 +630,34 @@ export async function auftragAendern(id: number, auftragsnr: string, wer: string
   return { status, auftragsnr, alt, entfernen, ...r, text: `Von Auftrag ${alt} an Auftrag ${auftragsnr}: ${teile.join(', ') || 'umgehängt'}.` };
 }
 
-/** Ablage von Hand (Bestätigung): gewählte Dokumente am Auftrag ablegen – ohne Auswahl alle offenen; der Rest bleibt in der Prüfliste */
-export async function vonHandAblegen(id: number, auftragsnr: string, dokumente: number[] | null, wer: string) {
+/**
+ * Ablage von Hand (Bestätigung): gewählte Dokumente am Auftrag ablegen – ohne Auswahl alle offenen. Der Rest bleibt in der
+ * Prüfliste, außer mit restVerwerfen („E-Mail danach löschen“): dann werden die nicht gewählten Dateien wie beim Ignorieren
+ * verworfen (Inhalt gelöscht) und die E-Mail ist erledigt – nur wenn die Ablage ohne Fehler durchlief.
+ */
+export async function vonHandAblegen(id: number, auftragsnr: string, dokumente: number[] | null, wer: string, restVerwerfen = false) {
   const v = await vorgangOffen(id);
   if (v.status === 'ignoriert') throw new BusinessError('Der Vorgang ist ignoriert.');
   const r = await ablegen(id, auftragsnr, dokumente, wer);
+  let verworfen = 0;
+  if (restVerwerfen && !r.fehler.length) {
+    verworfen = (await sql`update transport.eing_dokumente set status = 'ignoriert', inhalt = null, bearbeitet_am = now(), bearbeitet_von = ${wer}
+                            where vorgang_id = ${id} and status = any(${OFFEN}) returning id`).length;
+    if (verworfen) {
+      await abschliessen(id);
+      await originaleAufraeumen();
+      await speicherPruefen();
+    }
+  }
   const [n] = await sql`select status from transport.eing_vorgaenge where id = ${id}`;
   const teile = [
     r.abgelegt ? `${r.abgelegt} in Paperless abgelegt` : '',
     r.wartet ? `${r.wartet} warten auf die Übernahme in den Ablageordner (Unterordner Eingang/)` : '',
     r.dubletten ? `${r.dubletten} lagen schon am Auftrag bzw. in Paperless (Dublette)` : '',
+    verworfen ? `${verworfen} nicht gewählte verworfen, E-Mail gelöscht` : '',
     r.fehler.length ? `Fehler: ${r.fehler.join('; ')}` : '',
   ].filter(Boolean);
-  return { status: n.status as VorgangStatus, auftragsnr, ...r, text: `Auftrag ${auftragsnr}: ${teile.join(', ') || 'nichts abgelegt'}.` };
+  return { status: n.status as VorgangStatus, auftragsnr, ...r, verworfen, text: `Auftrag ${auftragsnr}: ${teile.join(', ') || 'nichts abgelegt'}.` };
 }
 
 // ---------------------------------------------------------------- Vormerken und gesammelte Übergabe (Reiter „Posteingang“)

@@ -412,6 +412,8 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
   const [auswahl, setAuswahl] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState(false);
+  // „E-Mail danach löschen“: nicht gewählte Dateien beim Bestätigen verwerfen, damit die E-Mail nicht in der Prüfliste bleibt
+  const [restLoeschen, setRestLoeschen] = useState(true);
   // „Auftrag ändern“ bei abgelegten E-Mails: neuer Auftrag und Rückfrage
   const [aendern, setAendern] = useState(false);
   const [nrNeu, setNrNeu] = useState('');
@@ -483,9 +485,10 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
   const ablegen = async () => {
     const ziel = nr;
     const ids = [...auswahl];
-    const ok = await aktion(() => api.post(`${EING}/vorgaenge/${v.id}/ablegen`, { auftragsnr: ziel, dokumente: ids }), `${ids.length} Datei(en) am Auftrag ${ziel} abgelegt`, 'neu');
-    // Ablageziel Paperless: nichts wartet – dann still
-    if (ok && darfUebertragen) await uebertragen(ziel, ids, true);
+    const restVerwerfen = rest.length > 0 && restLoeschen;
+    const ok = await aktion(() => api.post(`${EING}/vorgaenge/${v.id}/ablegen`, { auftragsnr: ziel, dokumente: ids, restVerwerfen }), `${ids.length} Datei(en) am Auftrag ${ziel} abgelegt`, 'neu');
+    // Ablageziel Paperless: nichts wartet – dann nichts zu übertragen
+    if (ok && darfUebertragen && !zielPaperless) await uebertragen(ziel, ids, true);
   };
   /** Reiter „Posteingang“: Auftrag und Dateien festhalten – abgelegt wird erst mit der gesammelten Übergabe */
   const vormerken = () => aktion(() => api.post(`${EING}/vorgaenge/${v.id}/vormerken`, { auftragsnr: nr, dokumente: [...auswahl] }), `Für Auftrag ${nr} vorgemerkt`, 'neu');
@@ -549,6 +552,10 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
     setAuswahl(s);
   };
 
+  // offene Dateien ohne Häkchen (z. B. Signaturbilder) – sie halten die E-Mail sonst in der Prüfliste
+  const rest = v.dokumente.filter((d) => OFFEN_DOK(d) && !auswahl.has(d.id));
+  const zielPaperless = v.ablageziel === 'paperless';
+  const ablageText = zielPaperless ? 'Ablage in Paperless' : darfUebertragen ? 'Ablage bestätigen und in Ordner übertragen' : 'Ablage bestätigen';
   const zuordnungState = v.auftragsnr ? (punkte >= schwelle ? 'Positive' : 'Critical') : kandidaten.length ? 'Critical' : 'None';
   // zugeordnet, aber noch nicht im Ablageordner (z. B. automatisch abgelegt oder Übertragung abgebrochen)
   const wartend = v.dokumente.filter((d) => d.status === 'wartet' && d.ziel === 'lokal');
@@ -683,6 +690,13 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
             </Button>
           </div>
         )}
+        {edit && offen && darfAblegen && !sammel && rest.length > 0 && auswahl.size > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <CheckBox checked={restLoeschen} onChange={(e) => setRestLoeschen(e.target.checked)} disabled={busy} wrappingType="Normal"
+                      text={`E-Mail danach löschen – ${rest.length === 1 ? `„${rest[0].art === 'mail' ? 'E-Mail als PDF' : rest[0].datei}“ wird` : `${rest.length} nicht gewählte Dateien werden`} verworfen`}
+                      title="Ohne Haken bleibt die E-Mail mit den nicht gewählten Dateien in der Prüfliste. Die E-Mail in Outlook bleibt in jedem Fall erhalten." />
+          </div>
+        )}
         {edit && offen && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'flex-end' }}>
             <Button design="Transparent" icon="decline" disabled={busy} onClick={() => setFrage(true)}>Ignorieren</Button>
@@ -697,7 +711,7 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
             {darfAblegen && !sammel && (
               <Button design="Emphasized" icon="accept" disabled={busy || !nrGueltig || !auswahl.size} onClick={ablegen}
                       tooltip={!nr ? 'Bitte einen Auftrag wählen' : !nrGueltig ? `Auftrag ${nr} gibt es nicht` : !auswahl.size ? 'Bitte mindestens eine Datei auswählen' : undefined}>
-                {darfUebertragen ? 'Ablage bestätigen und in Ordner übertragen' : 'Ablage bestätigen'}
+                {ablageText}
               </Button>
             )}
           </div>

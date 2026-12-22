@@ -280,6 +280,18 @@ test('n8n: Auftragsnummer → Vorschlag, Bestätigung legt lokal ab, Logo gefilt
   // erneute Lieferung: „doppelt“ – nie verschieben, nur als gelesen markieren
   const n = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m1@kunde-eingang.test>', betreff: 'egal' }));
   assert.deepEqual(n.body, { vorgang: v1, status: 'doppelt', auftragsnr: '2099_9001', aktion: { ordner: null, gelesen: true } });
+  // „E-Mail danach löschen“: nur die Rechnung ablegen, die übrigen (E-Mail als PDF) verwerfen – die E-Mail verlässt die Prüfliste
+  await sql`insert into transport.auftraege (auftragsnr) values ('2099_9011')`;
+  const m = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m1b@k>', betreff: 'Rechnung 2099_9011', anhaenge: [pdf('Rechnung.pdf', 'Rechnung')] }));
+  const vm = m.body.vorgang as number;
+  const d1 = await admin('GET', `${T}/eingang/vorgaenge/${vm}`);
+  const rech = d1.body.dokumente.find((d: any) => d.datei === 'Rechnung.pdf');
+  assert.equal(d1.body.ablageziel, 'lokal', 'Ablageziel steht im Detail (Beschriftung des Knopfs)');
+  const lo = await admin('POST', `${T}/eingang/vorgaenge/${vm}/ablegen`, { auftragsnr: '2099_9011', dokumente: [rech.id], restVerwerfen: true });
+  assert.equal(lo.status, 200, JSON.stringify(lo.body));
+  assert.deepEqual([lo.body.status, lo.body.verworfen], ['abgelegt', 1]);
+  assert.match(lo.body.text, /1 nicht gewählte verworfen, E-Mail gelöscht/);
+  assert.deepEqual((await docs(vm)).map((d) => [d.datei === 'Rechnung.pdf', d.status, d.inhalt]), [[true, 'wartet', true], [false, 'ignoriert', false]]);
 });
 
 test('n8n: Absender mit zwei offenen Aufträgen → Prüfliste; Antwort auf eigene Mail → 100; Referenz unter Schwelle', ohneDb, async () => {

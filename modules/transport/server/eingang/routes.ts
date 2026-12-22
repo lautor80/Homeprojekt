@@ -140,6 +140,7 @@ export async function eingangRoutes(app: FastifyInstance) {
     return {
       ...v,
       schwelle: e.eingang.schwelle,
+      ablageziel: e.eingang.ablageziel,
       kandidaten: kand.map((k) => {
         const a = je.get(k.auftragsnr);
         const gruende: Grund[] = k.gruende ?? [];
@@ -188,8 +189,10 @@ export async function eingangRoutes(app: FastifyInstance) {
       auftragsnr: z.string().trim().min(1, 'Bitte einen Auftrag wählen.').max(40),
       // ohne Auswahl: alle offenen Dokumente (Vorschlag bestätigen)
       dokumente: z.array(z.coerce.number().int().positive()).min(1, 'Bitte mindestens ein Dokument wählen.').max(100).optional(),
+      // „E-Mail danach löschen“: nicht gewählte Dateien verwerfen, die E-Mail verlässt die Prüfliste
+      restVerwerfen: z.boolean().optional(),
     }).parse(req.body);
-    return vonHandAblegen(id, b.auftragsnr, b.dokumente ?? null, wer(req));
+    return vonHandAblegen(id, b.auftragsnr, b.dokumente ?? null, wer(req), b.restVerwerfen ?? false);
   });
 
   /** E-Mail bearbeiten, ohne abzulegen: Auftrag und Dateien vormerken (Reiter „Posteingang“) */
