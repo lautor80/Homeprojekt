@@ -182,7 +182,7 @@ const weg = (x, y, n, t, c = 'g') => pille(x, y, `<span class="wn" style="backgr
 B.push(`<div style="position:absolute;left:15px;top:1204px;width:1810px;border-top:2px solid #4a5560"></div><h2 class="dt">Homepage, Instagram und Claude <span>(Datenaustausch im Detail)</span></h2>`);
 box(15, 1290, 270, 440, 'client', '<div class="big">Claude</div><div class="s">Konnektoren und Chrome</div>');
 chip(30, 1350, 240, 76, 'Konnektor Portal', 'Tc-oberthal_MCP · zurzeit nur lesend');
-chip(30, 1446, 240, 76, 'Claude in Chrome', 'WordPress-Editor, mit der Anmeldung des Benutzers');
+chip(30, 1446, 240, 76, 'Claude in Chrome', 'Seiten und Instagram-Beiträge, mit der Anmeldung des Benutzers');
 chip(30, 1542, 240, 76, 'Konnektor Homepage', 'Schlüssel aus WordPress, Einrichtung offen', 'chip dash');
 box(480, 1290, 340, 440, 'plat', `<h3>${logo} Portal <small>führend für Vereinsdaten</small></h3>`);
 chip(496, 1336, 308, 62, 'MCP-Server', '/api/mcp · Rechte des Benutzers, Protokoll', 'chip gw');
@@ -215,8 +215,10 @@ linie([[804, 1690], [1000, 1690], [1000, 1755], [1550, 1755], [1550, 1676], [159
 linie([[1550, 1676], [1550, 1374], [1592, 1374]], 'm', { dash: 1 }); weg(1080, 1744, 7, 'Graph-Schnittstelle, Instagram lädt Bilder im Portal', 'm');
 // 8 Übergang: Instagram → n8n → Homepage
 linie([[1702, 1412], [1702, 1486]], 't', { dash: 1 }); weg(1618, 1438, 8, 'neue Beiträge', 't');
-linie([[1594, 1526], [1480, 1526], [1480, 1620], [1366, 1620]], 't', { dash: 1 }); weg(1392, 1572, 8, 'Beitrag + Bilder', 't');
-B.push(`<div class="fuss"><b>Durchgezogen</b> = in Betrieb (1, 2, 4) · <b>gestrichelt</b> = gebaut, aber nicht eingerichtet (3, 5, 6, 7) oder geplant (8) · Farben wie oben, Instagram-Kasten: Konto in Betrieb, noch ohne Schnittstelle<br><b>6/7 und 8 nie gleichzeitig:</b> Sonst holt der Import Beiträge aus dem Portal zurück, und sie stehen doppelt auf der Homepage. Beim Umstieg zuerst den Import abschalten.</div>`);
+linie([[1594, 1526], [1480, 1526], [1480, 1620], [1366, 1620]], 't', { dash: 1 }); weg(1396, 1609, 8, 'Beitrag + Bilder', 't');
+// 9 heute: Claude überträgt Instagram-Beiträge im Browser
+linie([[1594, 1350], [1450, 1350], [1450, 1596], [1366, 1596]], 'g'); weg(1388, 1440, 9, 'über Claude in Chrome');
+B.push(`<div class="fuss"><b>Durchgezogen</b> = in Betrieb (1, 2, 4, 9) · <b>gestrichelt</b> = gebaut, aber nicht eingerichtet (3, 5, 6, 7) oder Konzept (8) · Farben wie oben<br><b>Instagram zur Homepage (8, 9) und Portal zu beiden (6, 7) nie gleichzeitig:</b> Sonst stehen Beiträge doppelt auf der Homepage. Beim Umstieg zuerst die Übernahme aus Instagram beenden.</div>`);
 
 // ---------- Ausgabe ----------
 const marker = Object.entries(FARBE).map(([k, c]) => `<marker id="e${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker><marker id="s${k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="${c}"/></marker>`).join('');

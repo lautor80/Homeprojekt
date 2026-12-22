@@ -19,9 +19,10 @@ Das Bild dazu ist der untere Teil der [Systemlandschaft](../architektur/README.m
 | 6 | Portal → Homepage | freigegebene Beiträge mit Bildern | WordPress-REST `/wp-json/wp/v2/posts`, `/media` | gebaut, Zugang nicht eingerichtet (Stand 21.12.2026) |
 | 7 | Portal → Instagram und Facebook | dieselben Beiträge | Graph-Schnittstelle von Meta | gebaut, Zugang nicht eingerichtet (Stand 21.12.2026), noch nicht mit echten Konten erprobt |
 | 8 | Instagram → n8n → Homepage | neue Instagram-Beiträge mit allen Bildern | n8n-Ablauf, stündlich | Konzept, noch nicht gebaut |
+| 9 | Instagram → Homepage | Beiträge mit Text und Bildern | Claude liest das Vereinskonto im Chrome des Benutzers und legt WordPress-Beiträge an | in Betrieb, nur auf Auftrag |
 
-**Heute gilt also:** Laufende Zahlen kommen über Claude auf die Homepage (1 und 2), nicht automatisch. Instagram und
-Homepage sind noch nicht verbunden.
+**Heute gilt also:** Laufende Zahlen kommen über Claude auf die Homepage (1 und 2), Instagram-Beiträge ebenso
+(9). Beides geschieht auf Auftrag, nicht automatisch.
 
 ## Die beiden MCP-Server
 
@@ -57,22 +58,24 @@ in WordPress gepflegt. Werden die Bausteine (5) eingeschaltet, brauchen Termine 
 
 | Phase | Beitrag entsteht in | Weg |
 |---|---|---|
-| Heute | Instagram | keine Verbindung zur Homepage |
-| Übergang (geplant) | Instagram | Weg 8: n8n holt neue Beiträge, lädt die Bilder in die Mediathek und legt den Beitrag an, zuerst als Entwurf |
-| Später | Portal, App „Veröffentlichen“ | Wege 6 und 7: nach Prüfung der Bildrechte und Freigabe durch eine zweite Person verteilt das Portal an Homepage, Facebook und Instagram |
+| Heute | Instagram | Weg 9: Claude übernimmt neue Beiträge auf Auftrag, mit Originaldatum und Schlagwort des Jahres. Sie erscheinen unter „Events“ und auf der Jahresseite |
+| Möglicher Zwischenschritt | Instagram | Weg 8: n8n holt neue Beiträge, lädt die Bilder in die Mediathek und legt den Beitrag an, zuerst als Entwurf |
+| Ziel | Portal, App „Veröffentlichen“ | Wege 6 und 7: nach Prüfung der Bildrechte und Freigabe durch eine zweite Person verteilt das Portal an Homepage, Facebook und Instagram |
 
-- **Nie 6/7 und 8 gleichzeitig.** Sonst holt der Import einen Beitrag aus dem Portal von Instagram zurück, und er steht
-  doppelt auf der Homepage. Beim Umstieg zuerst den n8n-Ablauf abschalten, dann den ersten Beitrag im Portal veröffentlichen.
-- **Voraussetzung für beide Wege:** Instagram-Konto als Business-Konto. Für Weg 7 muss es zusätzlich mit der Facebook-Seite verknüpft sein.
+- **Nie 6/7 zusammen mit 8 oder 9.** Sonst kommt ein Beitrag aus dem Portal über Instagram zurück und steht doppelt auf der
+  Homepage. Beim Umstieg zuerst die Übernahme aus Instagram beenden, dann den ersten Beitrag im Portal veröffentlichen.
+- **Weg 9 im Einzelnen:** Angekündigte Termine, die vorbei sind, und Bilder mit unklaren Rechten bleiben weg. Emojis, Hashtags
+  und private Telefonnummern entfallen. Bei Videos kommen Vorschaubild und Link zum Beitrag auf Instagram.
+- **Voraussetzung für 7 und 8:** Instagram-Konto als Business-Konto. Für Weg 7 muss es zusätzlich mit der Facebook-Seite verknüpft sein.
 - **Bilder bei Weg 7:** Instagram lädt sie selbst über eine kurzlebige, nicht erratbare Adresse des Portals. Das Portal muss
   dafür aus dem Internet erreichbar sein.
-- **Bildrechte bei Weg 8:** Der Import umgeht die Prüfung im Portal. Vor dem Start klären, ob die Einwilligungen auch die Homepage nennen.
+- **Bildrechte bei 8 und 9:** Beide umgehen die Prüfung im Portal. Deshalb klären, ob die Einwilligungen auch die Homepage nennen.
 
 ## Was noch einzurichten ist
 
 1. Weg 3: beide Plugins für tc-oberthal.de aktivieren, Schlüssel erzeugen, Konnektor in Claude anlegen.
 2. Weg 5: Bausteine unter *Veröffentlichen → Homepage-Bausteine* einschalten, Plugin „TCO Portal“ in WordPress einrichten.
-3. Weg 8 oder gleich 6 und 7: entscheiden, ob sich der Übergang über n8n noch lohnt.
+3. Weg 8 oder gleich 6 und 7: entscheiden, ob sich der Zwischenschritt über n8n noch lohnt.
 
 Einrichtung im Einzelnen: [Veröffentlichen](veroeffentlichen.md), [Homepage-Bausteine](homepage-bausteine.md).
 
