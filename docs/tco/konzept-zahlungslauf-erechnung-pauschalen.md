@@ -1,6 +1,8 @@
 # Konzept: Zahlungslauf mit Freigabe, E-Rechnungen im Eingang, Übungsleiter- und Ehrenamtspauschale
 
-Stand 21.12.2026 – **Entwurf zur Besprechung**, Ergebnis des Gesprächs vom 21.12.2026. Fachliche Regeln zu Pauschalen und
+Stand 21.12.2026 – Ergebnis des Gesprächs vom 21.12.2026. **Umgesetzt am 22.12.2026:** Zahlungslauf mit Freigabe (#936),
+E-Rechnungen im Eingang (#938), Gutschrift optional und Jahreserklärung (#942), Pauschale je Jahr beim Trainer (#943).
+Der Abschnitt „Heute“ beschreibt den Stand vor der Umsetzung. Fachliche Regeln zu Pauschalen und
 Gutschriften: [regeln-trainerverguetung.md](regeln-trainerverguetung.md).
 
 Heute: Erstattungen laufen über *FI-Belege → Überweisung an Einreicher* (`modules/tco/server/fi/ueberweisung.ts`, je Beleg ein

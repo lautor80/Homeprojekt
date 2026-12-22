@@ -1,6 +1,7 @@
 # Konzept: Euroflex-Rechnungen festschreiben, Korrektur nachvollziehbar, Sammelrechnung prüfen
 
-Stand 21.12.2026 – **Entwurf zur Besprechung**, noch nicht umgesetzt. Ergebnis der fachlichen Prüfung des Repos am 21.12.2026
+Stand 21.12.2026 – Ergebnis des Gesprächs, **teilweise umgesetzt**: die Warnung bei verschiedenen Rechnungsempfängern in der
+Sammelrechnung ist seit #924 da; Festschreiben und Korrektur mit gleicher Nummer sind noch offen. Ergebnis der fachlichen Prüfung des Repos am 21.12.2026
 und des Gesprächs dazu. Zu den Regeln für Rechnungsnummern und Korrekturen kurz den Steuerberater fragen (siehe offene Fragen).
 
 ## 1. Ausgangslage

@@ -1,6 +1,10 @@
 # Konzept: Claude-Zugriff (MCP) mit Protokoll, OAuth und Schreibrechten · Sicherheitspunkte aus der Prüfung vom 21.12.2026
 
-Stand 21.12.2026 – **Entwurf**, Ergebnis des Gesprächs vom 21.12.2026. Reihenfolge der Umsetzung am Ende.
+Stand 21.12.2026 – Ergebnis des Gesprächs vom 21.12.2026. Reihenfolge der Umsetzung am Ende.
+
+**Umgesetzt am 22.12.2026:** MCP-Protokoll (#929), sichere Cookies und Proxy-Vertrauen (#931), Zwei-Faktor-Pflicht je Rolle (#932),
+Anmeldeprotokoll, Sitzungen, Inaktivität, verschlüsselte Zugangsdaten (#940), Claude-Zugriff über OAuth mit schreibenden Werkzeugen (#941).
+Maßgeblich für den heutigen Stand sind die Fachdokus, z. B. [mcp-server.md](mcp-server.md); dieses Dokument hält die Entscheidungen fest.
 
 ## 1. Lese-Protokoll für den MCP-Server
 
