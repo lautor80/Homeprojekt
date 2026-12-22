@@ -27,7 +27,28 @@ Beim Endpunkt für das ganze Portal haben alle Werkzeuge den Parameter `modul`.
 | `uebersicht` | Bereiche je Modul (erster Pfadteil, z. B. `auftraege`, `kontakte`, `mitglieder`) mit der Zahl der lesbaren Abfragen |
 | `abfragen_suchen` | lesbare Abfragen nach Stichwort und/oder Bereich, mit Pfadparametern und nötigem Recht |
 | `lesen` | führt eine Abfrage aus (`pfad`, z. B. `/auftraege/2026_0015`, dazu `parameter` als Query) und liefert JSON; Dateien (PDF) werden nur benannt; lange Antworten werden nach 60 000 Zeichen gekürzt |
-| `handbuch` | nur bei Modulen mit Anwenderhandbuch (TC Oberthal): Kapitelliste, Suche, Text eines Kapitels |
+| `handbuch` | nur bei Modulen mit Anwenderhandbuch (TC Oberthal, Euroflex): Kapitelliste, Suche, Text eines Kapitels |
+
+### Listen im Server auswerten (seit 22.12.2026)
+
+Lange Listen (z. B. alle Euroflex-Aufträge aller Jahre) passen nicht in 60 000 Zeichen. Darum kann `lesen` Listen selbst
+auswerten, bevor es antwortet. Das gilt für **jede** Abfrage, die eine Liste liefert, ohne Änderung an den Modulen.
+
+| Angabe | Wirkung | Beispiel |
+|---|---|---|
+| `filter` | nur passende Einträge. Wert oder Liste von Werten; `null` = leer; `"!Wert"` = ungleich (`"!"` = nicht leer); `"~Text"` = enthält; Groß/klein egal; verschachtelte Felder mit Punkt | `{"status": "Offen", "kunde": "~globus"}` |
+| `felder` | nur diese Felder je Eintrag | `["auftragsnr", "kunde", "vk"]` |
+| `gruppieren` | Anzahl je Wert eines Feldes, größte Gruppe zuerst | `"status"` |
+| `summe` | Zahlenfelder summieren, gesamt und je Gruppe | `["vk"]` |
+| `anzahl` | `true`: nur Anzahl, Summen und Gruppen, keine Einträge | `true` |
+| `grenze` | höchstens so viele Einträge | `20` |
+
+Die Antwort ist dann `{ "anzahl": …, "von": …, "summe": …, "gruppen": […], "eintraege": […] }` (`von` = Einträge vor dem
+Filter). Ohne diese Angaben bleibt die Antwort wie bisher.
+
+Beispiel „Wie viele Euroflex-Aufträge sind offen, und was ist ihr Wert?“:
+`pfad` `/auftraege`, `parameter` `{"jahr": "ALL"}`, `filter` `{"status": "Offen"}`, `summe` `["vk"]`, `anzahl` `true`.
+Offen heißt wie in der Auftragsliste: weder fakturiert noch ohne Rechnung abgeschlossen.
 
 Die Liste der Abfragen entsteht automatisch aus den Routen der Module – neue GET-Schnittstellen sind ohne Zutun sofort lesbar.
 Angezeigt werden nur Abfragen, deren Recht der Schlüssel hat. Webhooks sind ausgenommen.
@@ -76,4 +97,4 @@ claude mcp add --transport http portal https://<portal>/api/mcp --header "Author
 - Offen für später: Anmeldung per OAuth statt Schlüssel in der URL, Prüfprotokoll der MCP-Aufrufe in der Datenbank statt nur im
   Server-Log, ausgewählte schreibende Werkzeuge mit Freigabe.
 
-Technik: `server/src/mcp.ts`, Test `server/test/mcp.test.ts`.
+Technik: `server/src/mcp.ts`, Tests `server/test/mcp.test.ts` und `server/test/mcp_auswerten.test.ts`.

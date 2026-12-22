@@ -69,7 +69,7 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
 
   r = await rpc(key, 'tools/list');
   const namen = r.body.result.tools.map((t: { name: string }) => t.name);
-  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen']);
+  assert.deepEqual(namen, ['uebersicht', 'abfragen_suchen', 'lesen', 'handbuch']); // Euroflex hat seit PR 919 ein Anwenderhandbuch
   for (const t of r.body.result.tools) assert.equal(t.annotations.readOnlyHint, true);
 
   r = await rpc(key, 'tools/call', { name: 'uebersicht', arguments: {} });
@@ -82,6 +82,9 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   // lesen: Auftragsliste (leer) kommt als JSON
   r = await rpc(key, 'tools/call', { name: 'lesen', arguments: { pfad: '/auftraege' } });
   assert.notEqual(r.body.result.isError, true, textVon(r));
+  // im Server auswerten: offene Aufträge aller Jahre zählen
+  r = await rpc(key, 'tools/call', { name: 'lesen', arguments: { pfad: '/auftraege', parameter: { jahr: 'ALL' }, filter: { status: 'Offen' }, anzahl: true } });
+  assert.deepEqual(JSON.parse(textVon(r)), { anzahl: 0 });
 
   // Pfad ohne GET-Schnittstelle (nur POST) wird abgelehnt
   r = await rpc(key, 'tools/call', { name: 'lesen', arguments: { pfad: '/gibt-es-nicht' } });
@@ -90,7 +93,7 @@ test('MCP: Anmeldung, Werkzeuge, lesen nur mit Rechten, kein Schreiben', async (
   // Schlüssel im Pfad funktioniert ebenso
   r = await rpc(null, 'tools/list', undefined, `/api/m/transport/mcp/${key}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.result.tools.length, 3);
+  assert.equal(r.body.result.tools.length, 4);
 
   // Schlüssel eines anderen Moduls passt nicht
   r = await rpc(key, 'tools/list', undefined, '/api/m/tco/mcp');
