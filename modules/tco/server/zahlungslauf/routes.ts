@@ -10,7 +10,7 @@ import { konfigLesen as sollKonfig } from '../soll/logik.js';
 import { ueberweisungBestaetigen, ueberweisungZahlung, ueberweisungsBelege } from '../fi/ueberweisung.js';
 import { jtNachweisAblegen } from '../jt/routes.js';
 import {
-  freigabePruefen, jahressummen, konfigLesen, konfigSpeichern, laeufeLesen, laufAnlegen, laufAusgefuehrt, laufDatei, laufFreigeben, laufLesen,
+  eRechnungStatus, freigabePruefen, jahressummen, konfigLesen, konfigSpeichern, laeufeLesen, laufAnlegen, laufAusgefuehrt, laufDatei, laufFreigeben, laufLesen,
   laufStornieren, offeneLesen, pauschalenHinweis, QUELLEN, VERGUETUNG, type NeuPosition, type Offen, type Wer,
 } from './logik.js';
 
@@ -23,7 +23,7 @@ export const P_ZL = {
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
 const idP = z.object({ id: z.coerce.number().int().positive() });
-const quelle = z.enum(['JT', 'BELEG', 'FREI']);
+const quelle = z.enum(['JT', 'BELEG', 'RECHNUNG', 'FREI']);
 
 /** Claude bzw. jede andere Maschine kommt über einen API-Schlüssel – dann gilt das Vier-Augen-Prinzip immer */
 export const werAus = (req: FastifyRequest): Wer => ({
@@ -93,7 +93,7 @@ export async function zahlungslaufRoutes(app: FastifyInstance) {
     const b = z.object({
       ausfuehrung: datum,
       bezeichnung: z.string().trim().max(100).nullish(),
-      auswahl: z.array(z.object({ quelle: z.enum(['JT', 'BELEG']), ref: z.string().max(40) })).default([]),
+      auswahl: z.array(z.object({ quelle: z.enum(['JT', 'BELEG', 'RECHNUNG']), ref: z.string().max(40) })).default([]),
       frei: z.array(z.object({
         adrnr: z.string().max(10).nullish(), empfaenger: z.string().trim().min(1, 'Bitte den Empfänger angeben').max(70),
         iban: z.string().max(42), bic: z.string().max(11).nullish(), betrag: z.number().positive().max(100000), zweck: z.string().trim().min(1, 'Bitte einen Verwendungszweck angeben').max(140),
@@ -189,12 +189,38 @@ export async function zahlungslaufRoutes(app: FastifyInstance) {
         } else if (p.quelle === 'BELEG') {
           await change(req, (tx) => ueberweisungBestaetigen(v, tx, Number(p.quelle_ref), wer.name), { action: 'UPLOAD_ERLEDIGT', reason: p.quelle_ref });
           ok++;
+        } else if (p.quelle === 'RECHNUNG') {
+          await change(req, (tx) => eRechnungStatus(tx, Number(p.quelle_ref), 'BEZAHLT', `Zahlungslauf ${id}`, wer.name), { action: 'ERECHNUNG_STATUS', reason: p.quelle_ref });
+          ok++;
         }
       } catch (e) {
         hinweise.push(`${QUELLEN[p.quelle]} ${p.quelle_ref}: ${(e as Error).message} – bitte von Hand als bezahlt kennzeichnen.`);
       }
     }
     return { text: `Zahlungslauf ${id} als ausgeführt gekennzeichnet${ok ? `, ${ok} Quelle${ok === 1 ? '' : 'n'} als bezahlt vermerkt` : ''}.`, hinweise };
+  });
+
+  // ---------------------------------------------------------------- E-Rechnungen aus dem Dokumenteneingang
+  app.get('/zahlungslauf/erechnungen', lesen, async () => ({
+    erechnungen: await DB`select id, datei, format, quelle, art, nummer, to_char(rechnungsdatum, 'YYYY-MM-DD') as rechnungsdatum,
+                                 to_char(faellig_am, 'YYYY-MM-DD') as faellig_am, lieferant, zahlbetrag::float8 as zahlbetrag, waehrung, iban is not null as mit_bank,
+                                 status, status_grund, status_von, eingegangen_am, vorgang_id
+                            from tco.erechnungen order by (status = 'OFFEN') desc, coalesce(faellig_am, rechnungsdatum) desc nulls last, id desc limit 500`,
+  }));
+
+  /** XML (maßgebliche Rechnung) herunterladen */
+  app.get('/zahlungslauf/erechnungen/:id/xml', lesen, async (req, reply) => {
+    const [r] = await DB`select nummer, xml from tco.erechnungen where id = ${idP.parse(req.params).id}`;
+    if (!r) throw new BusinessError('E-Rechnung nicht gefunden.', 404);
+    return reply.header('Content-Type', 'application/xml; charset=utf-8')
+      .header('Content-Disposition', `attachment; filename="E-Rechnung-${String(r.nummer).replace(/[^\w.-]+/g, '_')}.xml"`).send(r.xml);
+  });
+
+  app.post('/zahlungslauf/erechnungen/:id/status', bearbeiten, async (req) => {
+    const { id } = idP.parse(req.params);
+    const b = z.object({ status: z.enum(['OFFEN', 'BEZAHLT', 'IGNORIERT']), grund: z.string().trim().max(500).nullish() }).parse(req.body);
+    if (b.status !== 'OFFEN' && !b.grund) throw new BusinessError('Bitte einen Grund angeben (z. B. „per Lastschrift bezahlt“).');
+    return { text: await change(req, (tx) => eRechnungStatus(tx, id, b.status, b.grund ?? null, werAus(req).name), { action: 'ERECHNUNG_STATUS', reason: String(id) }) };
   });
 
   // ---------------------------------------------------------------- Einstellungen

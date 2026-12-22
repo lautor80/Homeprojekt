@@ -16,7 +16,7 @@ import { TCO, dat, eur } from '../util';
 
 const Z = `${TCO}/zahlungslauf`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
-type Quelle = 'JT' | 'BELEG' | 'FREI';
+type Quelle = 'JT' | 'BELEG' | 'RECHNUNG' | 'FREI';
 
 export const LAUF_STATUS: Record<string, { text: string; state: State }> = {
   FREIGABE_OFFEN: { text: 'Wartet auf Freigabe', state: 'Critical' },
@@ -44,7 +44,7 @@ const fehlerText = (e: unknown) => (e as Error).message;
 
 /**
  * App „Zahlungslauf“ (Finanzen): offene Auszahlungen – Trainerentgelte aus der Abrechnung Jugendtraining, Erstattungen an
- * Einreicher aus den FI-Belegen – und freie Positionen zu einem Lauf zusammenstellen, nach den eingestellten Regeln freigeben
+ * Einreicher aus den FI-Belegen, E-Rechnungen aus dem Dokumenteneingang – und freie Positionen zu einem Lauf zusammenstellen, nach den eingestellten Regeln freigeben
  * lassen und als SEPA-Überweisungsdatei für das Online-Banking herunterladen. Nach der Ausführung werden die Quellen als
  * bezahlt gekennzeichnet. Für Läufe über Claude gilt das Vier-Augen-Prinzip immer.
  */
@@ -79,6 +79,9 @@ export function Zahlungslauf() {
         </Tab>
         <Tab data-key="laeufe" text={`Läufe (${init?.laeufe.length ?? 0})`} selected={tab === 'laeufe'}>
           <Laeufe daten={init?.laeufe ?? []} laedt={!init} onWaehle={setLaufId} />
+        </Tab>
+        <Tab data-key="erechnungen" text="E-Rechnungen" selected={tab === 'erechnungen'}>
+          {tab === 'erechnungen' && <ERechnungen onGeaendert={laden} />}
         </Tab>
         <Tab data-key="pauschalen" text="Pauschalen" selected={tab === 'pauschalen'}>
           {init && <Pauschalen init={init} />}
@@ -307,6 +310,73 @@ function LaufDetail({ id, onZurueck }: { id: number; onZurueck: () => void }) {
   );
 }
 
+// ---------------------------------------------------------------- E-Rechnungen aus dem Dokumenteneingang
+interface ERechnungZeile {
+  id: number; datei: string; format: 'CII' | 'UBL'; quelle: 'xml' | 'pdf'; art: string; nummer: string; rechnungsdatum: string | null; faellig_am: string | null;
+  lieferant: string; zahlbetrag: number | null; waehrung: string; mit_bank: boolean; status: 'OFFEN' | 'BEZAHLT' | 'IGNORIERT'; status_grund: string | null; status_von: string | null;
+}
+const ER_STATUS: Record<string, { text: string; state: State }> = {
+  OFFEN: { text: 'Offen', state: 'Critical' }, BEZAHLT: { text: 'Bezahlt', state: 'Positive' }, IGNORIERT: { text: 'Nicht über Zahlungslauf', state: 'None' },
+};
+
+function ERechnungen({ onGeaendert }: { onGeaendert: () => void }) {
+  const can = useCan();
+  const [daten, setDaten] = useState<ERechnungZeile[] | null>(null);
+  const [frage, setFrage] = useState<{ r: ERechnungZeile; status: 'BEZAHLT' | 'IGNORIERT' } | null>(null);
+  const laden = () => api.get<{ erechnungen: ERechnungZeile[] }>(`${Z}/erechnungen`).then((r) => setDaten(r.erechnungen)).catch((e) => toast(fehlerText(e)));
+  useEffect(() => { laden(); }, []);
+  async function setzen(r: ERechnungZeile, status: 'OFFEN' | 'BEZAHLT' | 'IGNORIERT', grund: string | null) {
+    try {
+      toast((await api.post<{ text: string }>(`${Z}/erechnungen/${r.id}/status`, { status, grund })).text);
+      laden(); onGeaendert();
+    } catch (e) { toast(fehlerText(e)); }
+  }
+  const darf = can('tco.zahlungslauf:edit');
+  const cols: AnalyticalTableColumnDefinition[] = [
+    { Header: 'Lieferant', accessor: 'lieferant', minWidth: 180 },
+    { Header: 'Rechnung', accessor: 'nummer', width: 140, Cell: ({ row }: Cell) => `${row.original.art === 'Gutschrift' ? 'Gutschrift ' : ''}${row.original.nummer}` },
+    { Header: 'Datum', accessor: 'rechnungsdatum', width: 100, responsiveMinWidth: 900, Cell: ({ value }: Cell) => dat(value) },
+    { Header: 'Fällig', accessor: 'faellig_am', width: 100, Cell: ({ value }: Cell) => dat(value) },
+    { Header: 'Betrag', accessor: 'zahlbetrag', width: 110, hAlign: 'End', Cell: ({ value }: Cell) => (value === null ? '' : eur(value)) },
+    { Header: 'Format', accessor: 'format', width: 120, responsiveMinWidth: 1100, Cell: ({ row }: Cell) => (row.original.quelle === 'pdf' ? 'ZUGFeRD (PDF)' : `XRechnung ${row.original.format}`) },
+    {
+      Header: 'Status', accessor: 'status', width: 200,
+      Cell: ({ row }: Cell) => <ObjectStatus state={ER_STATUS[row.original.status].state} title={row.original.status_grund ?? undefined}>
+        {row.original.status === 'OFFEN' && !row.original.mit_bank ? 'Offen – ohne Bankverbindung' : ER_STATUS[row.original.status].text}
+      </ObjectStatus>,
+    },
+    {
+      Header: '', id: 'aktion', width: 250, disableSortBy: true,
+      Cell: ({ row }: Cell) => {
+        const r = row.original as ERechnungZeile;
+        return (
+          <FlexBox style={{ gap: '0.25rem' }}>
+            <Button design="Transparent" icon="download" tooltip="XML herunterladen (maßgebliche Rechnung)" onClick={() => download(`${Z}/erechnungen/${r.id}/xml`, `E-Rechnung-${r.nummer}.xml`).catch((e) => toast(fehlerText(e)))} />
+            {darf && r.status === 'OFFEN' && <Button design="Transparent" onClick={() => setFrage({ r, status: 'BEZAHLT' })}>Bezahlt</Button>}
+            {darf && r.status === 'OFFEN' && <Button design="Transparent" onClick={() => setFrage({ r, status: 'IGNORIERT' })}>Nicht über Lauf</Button>}
+            {darf && r.status !== 'OFFEN' && <Button design="Transparent" onClick={() => setzen(r, 'OFFEN', null)}>Wieder öffnen</Button>}
+          </FlexBox>
+        );
+      },
+    },
+  ];
+  return (
+    <>
+      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+        E-Rechnungen (XRechnung, ZUGFeRD) erkennt der Dokumenteneingang selbst. Offene Rechnungen mit Bankverbindung stehen unter „Offene Auszahlungen“ und lassen
+        sich in einen Lauf übernehmen. Was per Lastschrift oder bar bezahlt wird, kennzeichnest du hier.
+      </MessageStrip>
+      <ResponsiveTable minRows={1} columns={cols} data={daten ?? []} loading={!daten} sortable visibleRows={Math.min(Math.max(daten?.length ?? 1, 1), 15)}
+                       noDataText="Noch keine E-Rechnungen eingegangen" />
+      <ConfirmDialog open={!!frage} askReason confirmText={frage?.status === 'BEZAHLT' ? 'Bezahlt' : 'Nicht über Zahlungslauf'}
+                     title={frage?.status === 'BEZAHLT' ? 'Als bezahlt kennzeichnen' : 'Nicht über den Zahlungslauf bezahlen'}
+                     text={frage ? `Rechnung ${frage.r.nummer} von ${frage.r.lieferant}${frage.r.zahlbetrag !== null ? ` über ${eur(frage.r.zahlbetrag)}` : ''}. Wie wurde oder wird sie bezahlt?` : ''}
+                     onCancel={() => setFrage(null)}
+                     onConfirm={(grund) => { const f = frage!; setFrage(null); setzen(f.r, f.status, grund); }} />
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- Pauschalen
 function Pauschalen({ init }: { init: Init }) {
   const namen = new Map(init.offen.map((o) => [o.adrnr, o.empfaenger]));
@@ -384,7 +454,7 @@ export function ZahlungslaufKapitel() {
         {feld('grenze_lauf', 'Freigabe ab Laufsumme über (€)', 'leer = keine Laufgrenze')}
         <Label>Ohne Freigabe (Bereiche)</Label>
         <FlexBox wrap="Wrap" style={{ gap: '0.75rem' }}>
-          {(['JT', 'BELEG', 'FREI'] as Quelle[]).map((q) => (
+          {(['JT', 'BELEG', 'RECHNUNG', 'FREI'] as Quelle[]).map((q) => (
             <CheckBox key={q} text={quellen[q] ?? q} readonly={ro} checked={k.freigabefrei.includes(q)}
                       onChange={(e) => setK({ ...k, freigabefrei: e.target.checked ? [...k.freigabefrei, q] : k.freigabefrei.filter((x) => x !== q) })} />
           ))}
