@@ -115,7 +115,13 @@ test('Nutzung je Funktion: Klicks je App und Knopf sowie je Recht, mit Personen'
   assert.equal((await leser('GET', '/api/admin/users')).status, 200);
   assert.equal((await leser('GET', '/api/admin/users')).status, 200);
   assert.equal((await leser('GET', '/api/statistik')).status, 403);
-  const f = await admin('GET', '/api/statistik/funktionen?monate=3&ohneAdmin=1');
+  // Erfasst wird im onResponse-Hook, also erst nachdem die Antwort beim Aufrufer ist – kurz warten, bis der Eintrag steht
+  // (in der CI am 22.12.2026 einmal noch 0 statt 1)
+  let f = await admin('GET', '/api/statistik/funktionen?monate=3&ohneAdmin=1');
+  for (let i = 0; i < 20 && !f.body.funktionen?.find((x: any) => x.recht === 'core.users:display')?.gesamt; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    f = await admin('GET', '/api/statistik/funktionen?monate=3&ohneAdmin=1');
+  }
   assert.equal(f.status, 200, JSON.stringify(f.body));
   const benutzer = f.body.funktionen.find((x: any) => x.recht === 'core.users:display');
   assert.deepEqual([benutzer.gesamt, benutzer.aendern, benutzer.benutzer, benutzer.app], [1, 0, 1, 'Benutzer']);
