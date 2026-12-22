@@ -10,6 +10,8 @@ export interface Me {
     vorname?: string;
     email: string | null;
     mustChangePassword: boolean;
+    /** Zwei-Faktor-Pflicht über eine Rolle, aber noch nicht eingerichtet */
+    zweiFaktorPflicht?: boolean;
     roles: string[];
   };
   permissions: string[];

@@ -100,6 +100,8 @@ export async function oauthBenutzer(token: string, ip: string): Promise<AuthUser
     permissions: wirksameRechte(u.permissions, rechte),
     apiKey: { id: `oauth:${t.id}`, module: '*', name: String(t.client) },
     oauth: { zugriffId: Number(t.id), rechte, client: String(t.client) },
+    // Änderungsbeleg: „über Claude im Auftrag von kim“ (Spalte echter_benutzer, Migration 038)
+    echterBenutzer: `über ${String(t.client)}`,
   };
 }
 

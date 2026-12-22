@@ -154,8 +154,9 @@ test('Anmeldung über OAuth bis zum MCP-Server mit Schreiben, Erneuerung, Entzie
   assert.equal(r.status, 403);
   assert.match(r.body.message, /Ändern/);
   // Änderungsbeleg im Namen von Kim, als Claude-Zugriff erkennbar
-  const [beleg] = await sql`select username from core.change_header order by id desc limit 1`;
+  const [beleg] = await sql`select username, echter_benutzer from core.change_header order by id desc limit 1`;
   assert.equal(beleg.username, 'kim');
+  assert.equal(beleg.echter_benutzer, 'über Claude');
 
   // MCP: Werkzeuge mit Schreiben, nur freigegebene ändernde Aufrufe
   r = await mcp(access, 'initialize');

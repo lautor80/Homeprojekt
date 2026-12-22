@@ -8,7 +8,7 @@ import { config, modulAktiv } from './config.js';
 import { hasPermission } from './permissions.js';
 import { FUNKTION_AUS, funktionAusText, rechtAbgeschaltet } from './funktionsschalter.js';
 import { compareSync as bcryptVergleich } from './vendor/bcryptjs/index.js';
-import { Zaehler } from './sicherheit.js';
+import { cookieSicher, Zaehler } from './sicherheit.js';
 
 export const SESSION_COOKIE = 'portal_sid';
 
@@ -18,12 +18,16 @@ export interface AuthUser {
   displayName: string;
   email: string | null;
   mustChangePassword: boolean;
+  /** Zwei-Faktor-Pflicht über eine Rolle (core.roles.zwei_faktor_pflicht), aber noch nicht eingerichtet */
+  zweiFaktorFehlt?: boolean;
   roles: string[];
   permissions: Set<string>;
   /** gesetzt, wenn die Anfrage mit einem API-Schlüssel kommt */
   apiKey?: { id: string; module: string; name: string };
   /** gesetzt beim Claude-Zugriff über OAuth (oauth.ts): Freigabe je Funktion und Art */
   oauth?: { zugriffId: number; rechte: Rechte; client: string };
+  /** Weltenwandler: Benutzername dessen, der tatsächlich angemeldet ist (nur wenn er gerade als ein anderer arbeitet) */
+  echterBenutzer?: string;
 }
 
 declare module 'fastify' {
@@ -61,7 +65,11 @@ export async function createSession(req: FastifyRequest, reply: FastifyReply, us
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.secureCookies,
+    // SECURE_COOKIES mit Ausnahme fürs Heimnetz (direkt per http, ohne Proxy) – sicherheit.ts
+    secure: cookieSicher({
+      secureCookies: config.secureCookies, https: req.protocol === 'https', weitergeleitet: !!req.headers['x-forwarded-for'],
+      verbindung: req.socket?.remoteAddress, heimnetz: config.heimnetz,
+    }),
     expires,
   });
 }
@@ -92,12 +100,18 @@ export async function loadUser(userId: string): Promise<AuthUser | null> {
       join core.roles r on r.id = ur.role_id
       join core.role_permissions rp on rp.role_id = ur.role_id
      where ur.user_id = ${userId} and not core.rolle_inaktiv(r.inaktiv_von, r.inaktiv_bis)`;
+  // Zwei-Faktor-Pflicht je Rolle (optional, Standard aus – 22.12.2026): Rolle mit Pflicht, aber keine aktive Zwei-Faktor-Anmeldung
+  const [zf] = await sql`
+    select exists(select 1 from core.user_roles ur join core.roles r on r.id = ur.role_id
+                   where ur.user_id = ${userId} and r.zwei_faktor_pflicht and not core.rolle_inaktiv(r.inaktiv_von, r.inaktiv_bis))
+       and not exists(select 1 from core.zwei_faktor z where z.user_id = ${userId} and z.aktiv_seit is not null) as fehlt`;
   return {
     id: u.id,
     username: u.username,
     displayName: u.display_name,
     email: u.email,
     mustChangePassword: u.must_change_password,
+    zweiFaktorFehlt: !!zf?.fehlt,
     roles: roles.map((r) => r.role_id as string),
     permissions: new Set(perms.map((p) => p.permission as string)),
   };
@@ -152,11 +166,15 @@ export function registerAuth(app: FastifyInstance): void {
 
     const token = req.cookies[SESSION_COOKIE];
     if (!token) return;
-    const [s] = await sql`select user_id from core.sessions
-                          where token_hash = ${sha256(token)} and expires_at > now()`;
+    const [s] = await sql`select s.user_id, u.username as ursprung from core.sessions s
+                            left join core.users u on u.id = s.ursprung_user_id and s.ursprung_user_id <> s.user_id
+                          where s.token_hash = ${sha256(token)} and s.expires_at > now()`;
     if (s) {
       req.user = await loadUser(s.user_id);
-      if (req.user) req.sitzung = sha256(token);
+      if (req.user) {
+        req.sitzung = sha256(token);
+        if (s.ursprung) req.user.echterBenutzer = s.ursprung as string;
+      }
     }
   });
 }
@@ -226,6 +244,10 @@ export function requireAuth(permission?: string) {
     if (req.user.mustChangePassword && !req.url.startsWith('/api/auth/')) {
       return reply.code(403).send({ message: 'Bitte zuerst das Passwort ändern.', code: 'MUST_CHANGE_PASSWORD' });
     }
+    // Zwei-Faktor-Pflicht über die Rolle: bis zur Einrichtung nur Anmeldung/Abmeldung und die Einrichtung selbst
+    if (req.user.zweiFaktorFehlt && !req.user.apiKey && !req.url.startsWith('/api/auth/')) {
+      return reply.code(403).send({ message: 'Für eine deiner Rollen ist die Zwei-Faktor-Anmeldung Pflicht – bitte zuerst einrichten.', code: 'ZWEI_FAKTOR_PFLICHT' });
+    }
     // Funktionsschalter (#232, F1): abgeschaltet gilt für alle – eigene Meldung, damit die Oberfläche ihren Stand erneuert
     if (permission && rechtAbgeschaltet(permission)) return reply.code(403).send({ message: funktionAusText(), code: FUNKTION_AUS });
     if (permission && !hasPermission(req.user.permissions, permission)) {
@@ -249,7 +271,10 @@ export function can(req: FastifyRequest, permission: string): boolean {
 
 /** Änderungskontext aus der Anfrage – für withChange(). */
 export function changeCtx(req: FastifyRequest, extra: Partial<ChangeContext> = {}): ChangeContext {
-  return { userId: req.user?.id || null, username: req.user?.username ?? 'anonym', sitzung: req.sitzung ?? null, ...extra };
+  return {
+    userId: req.user?.id || null, username: req.user?.username ?? 'anonym', sitzung: req.sitzung ?? null,
+    echterBenutzer: req.user?.echterBenutzer ?? null, ...extra,
+  };
 }
 
 /** Kurzform: Transaktion mit Änderungsbeleg im Namen des angemeldeten Benutzers. */
