@@ -7,7 +7,7 @@ import { asset, logoWeiss, vereinLesen, type Db, type Verein } from '../verein.j
 import { bildUrl } from '../jubilaeen/grusskarte.js';
 import { bildIds } from '../vorstand/format.js';
 import { htmlEinsetzen, htmlText } from './eigenes-html.js';
-import { BILD_PFAD, rundschreibenHtml, veranstaltungenAnhaengen } from './html.js';
+import { BILD_PFAD, rundschreibenHtml } from './html.js';
 import { einsetzen } from './empfaenger.js';
 import { Druck } from './pdf.js';
 import { idsAus, kartenLesen, type Karte } from './veranstaltungen.js';
@@ -26,10 +26,10 @@ import { idsAus, kartenLesen, type Karte } from './veranstaltungen.js';
  */
 export const ANREDE_AUSHANG = 'Liebe Mitglieder';
 const UNTEN = 268;
-const ZEILE = 8.6;
+const ZEILE = 11;
 
 /** Spalten der Anmeldeliste: x-Beginn und Breite in mm */
-const SP = { nr: LEFT, name: LEFT + 9, kontakt: LEFT + 71, anzahl: LEFT + 117, bem: LEFT + 135 } as const;
+const SP = { nr: LEFT, name: LEFT + 10, kontakt: LEFT + 76, anzahl: LEFT + 122, bem: LEFT + 142 } as const;
 
 /** eine Anmeldeliste (Seite): zur Veranstaltung oder – ohne – mit dem Betreff als Titel */
 export interface Liste {
@@ -112,7 +112,10 @@ export function bilderEinbetten(html: string, bilder: Map<string, { mime: string
 }
 
 /** Druckeinstellungen für die Mail: A4, Hintergrundfarben drucken, Bilder und Tabellenzeilen nicht zerschneiden */
-const DRUCK_CSS = '<style>@page{size:A4}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}img{max-width:100%;page-break-inside:avoid;break-inside:avoid}tr{break-inside:avoid}</style>';
+const DRUCK_CSS = '<style>@page{size:A4;margin:0}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}img{page-break-inside:avoid;break-inside:avoid}tr{break-inside:avoid}</style>'
+  // breiter als ein A4-Blatt (794 px): verkleinern statt abschneiden
+  + '<script>addEventListener("load",function(){var w=Math.max(document.documentElement.scrollWidth,document.body?document.body.scrollWidth:0);'
+  + 'if(w>794&&document.body)document.body.style.zoom=String(794/w)})</script>';
 export function druckHtml(html: string): string {
   const i = html.toLowerCase().indexOf('</head>');
   return i >= 0 ? `${html.slice(0, i)}${DRUCK_CSS}${html.slice(i)}` : `${DRUCK_CSS}${html}`;
@@ -128,27 +131,28 @@ function listeDrucken(d: Druck, v: Verein, l: Liste, neueSeite = true) {
   d.p.image(logoWeiss(v), 150, 3.5, 42, 23);
   d.y = 42;
   const textBreite = l.link ? 142 : 172;
-  for (const z of umbruch(d.p, l.titel, 14, textBreite).slice(0, 2)) { d.txt(LEFT, z, { size: 14, bold: true }); d.y += 6.8; }
+  for (const z of umbruch(d.p, l.titel, 17, textBreite).slice(0, 2)) { d.txt(LEFT, z, { size: 17, bold: true }); d.y += 8; }
   const zeilen = [
     l.termin ? ['Termin', l.termin] : null,
     l.ort ? ['Ort', l.ort] : null,
     l.anmeldeschluss ? ['Anmeldeschluss', l.anmeldeschluss] : null,
     l.max ? ['Plätze', `höchstens ${l.max} Teilnehmer`] : null,
   ].filter(Boolean) as [string, string][];
-  for (const [k, w] of zeilen) { d.txt(LEFT, k, { color: C.grau, size: 9 }); d.txt(LEFT + 30, kuerzen(d.p, w, 9, textBreite - 30), { size: 9 }); d.y += 5; }
+  for (const [k, w] of zeilen) { d.txt(LEFT, k, { color: C.grau, size: 11 }); d.txt(LEFT + 34, kuerzen(d.p, w, 11, textBreite - 34), { size: 11 }); d.y += 6; }
   if (l.link) {
-    d.p.qr(l.link, RIGHT - 24, 36, 24);
-    d.p.text(RIGHT - 12, 64, 'Online anmelden', { size: 7, color: C.grau, align: 'C' });
+    d.p.qr(l.link, RIGHT - 26, 36, 26);
+    d.p.text(RIGHT - 13, 66, 'Online im Portal anmelden', { size: 8, color: C.grau, align: 'C' });
   }
-  d.y = Math.max(d.y + 3, 70);
-  if (l.zusagen?.length) { d.txt(LEFT, `Bereits online angemeldet: ${l.zusagen.length} – stehen vorgedruckt in der Liste.`, { size: 8, color: C.grau }); d.y += 5; }
-  else if (l.hinweis) { d.txt(LEFT, l.hinweis, { size: 8, color: C.grau }); d.y += 5; }
+  d.y = Math.max(d.y + 3, 74);
+  d.txt(LEFT, 'Bitte gut leserlich eintragen. Begleitpersonen bei „Personen“ mitzählen.', { size: 10, color: C.grau }); d.y += 6;
+  if (l.zusagen?.length) { d.txt(LEFT, `Bereits online angemeldet: ${l.zusagen.length} – stehen vorgedruckt in der Liste.`, { size: 10, color: C.grau }); d.y += 6; }
+  else if (l.hinweis) { d.txt(LEFT, l.hinweis, { size: 10, color: C.grau }); d.y += 6; }
 
   const kopf = () => {
-    d.p.rect(LEFT, d.y, RIGHT - LEFT, 7, { fill: C.orangeSoft });
-    const t = (x: number, s: string) => d.p.text(x + 1.5, d.y + 4.8, s, { size: 8, bold: true, color: C.orangeDk });
+    d.p.rect(LEFT, d.y, RIGHT - LEFT, 8.5, { fill: C.orangeSoft });
+    const t = (x: number, s: string) => d.p.text(x + 1.5, d.y + 5.6, s, { size: 10, bold: true, color: C.orangeDk });
     t(SP.nr, 'Nr.'); t(SP.name, 'Name, Vorname'); t(SP.kontakt, 'Telefon oder E-Mail'); t(SP.anzahl, 'Personen'); t(SP.bem, 'Bemerkung');
-    d.y += 7;
+    d.y += 8.5;
   };
   kopf();
   const vor = l.zusagen ?? [];
@@ -157,14 +161,14 @@ function listeDrucken(d: Druck, v: Verein, l: Liste, neueSeite = true) {
   const zeile = (z?: { name: string; anzahl: number; kommentar: string | null }) => {
     if (d.y + ZEILE > UNTEN) { d.p.newPage(); d.eigenerKopf.add(d.p.pageCount() - 1); d.y = 18; kopf(); }
     nr++;
-    const ym = d.y + ZEILE / 2 + 1.3;
+    const ym = d.y + ZEILE / 2 + 1.6;
     if (nr % 2 === 0) d.p.rect(LEFT, d.y, RIGHT - LEFT, ZEILE, { fill: C.fuss });
-    d.p.text(SP.nr + 1.5, ym, String(nr), { size: 8, color: C.grau });
+    d.p.text(SP.nr + 1.5, ym, String(nr), { size: 10, color: C.grau });
     if (z) {
-      d.p.text(SP.name + 1.5, ym, kuerzen(d.p, z.name, 9, 59), { size: 9, color: C.ink });
-      d.p.text(SP.kontakt + 1.5, ym, 'online angemeldet', { size: 7.5, color: C.grau });
-      d.p.text(SP.anzahl + 1.5, ym, String(z.anzahl), { size: 9, color: C.ink });
-      if (z.kommentar) d.p.text(SP.bem + 1.5, ym, kuerzen(d.p, z.kommentar, 8, RIGHT - SP.bem - 3), { size: 8, color: C.ink });
+      d.p.text(SP.name + 1.5, ym, kuerzen(d.p, z.name, 11, 63), { size: 11, color: C.ink });
+      d.p.text(SP.kontakt + 1.5, ym, 'online angemeldet', { size: 9, color: C.grau });
+      d.p.text(SP.anzahl + 1.5, ym, String(z.anzahl), { size: 11, color: C.ink });
+      if (z.kommentar) d.p.text(SP.bem + 1.5, ym, kuerzen(d.p, z.kommentar, 10, RIGHT - SP.bem - 3), { size: 10, color: C.ink });
     }
     d.p.line(LEFT, d.y + ZEILE, RIGHT, d.y + ZEILE, C.rand, 0.25);
     for (const x of [SP.name, SP.kontakt, SP.anzahl, SP.bem]) d.p.line(x, d.y, x, d.y + ZEILE, C.linie, 0.2);
@@ -194,12 +198,13 @@ export async function aushangPdf(db: Db, id: number, o: { angemeldete?: boolean;
   const listen = await listenLesen(db, karten, betreff, !!o.angemeldete);
   const titel = `Aushang – ${betreff}`.slice(0, 120);
 
-  // die E-Mail, wie sie ankommt (Platzhalter für alle), Bilder des Portals eingebettet
+  // nur die E-Mail, wie sie ankommt (Platzhalter für alle), ohne weiteren Text – Termin, Ort und QR-Code stehen auf der
+  // Anmeldeliste; Bilder des Portals eingebettet
   const werte = { anrede: ANREDE_AUSHANG, vorname: '', nachname: '' };
   const mail = k.html
-    ? veranstaltungenAnhaengen(htmlEinsetzen(k.html as string, werte, v.name), karten)
+    ? htmlEinsetzen(k.html as string, werte, v.name)
     : rundschreibenHtml(betreff, text, {
-      verein: v.name, portal, relativ: true, veranstaltungen: karten,
+      verein: v.name, portal, relativ: true,
       bilder: new Map(zeilen.map((a) => [Number(a.id), { schluessel: a.schluessel as string, dateiname: '' }])),
     });
   const eingebettet = new Map<string, { mime: string; inhalt: Buffer }>(zeilen.map((a) => [`${BILD_PFAD}/${a.schluessel}`, { mime: a.mime as string, inhalt: Buffer.from(a.inhalt as Uint8Array) }]));

@@ -700,3 +700,34 @@ test('Warteliste mit Nachrücken, Helferplan und Teilnahmegebühr als Forderung 
   assert.deepEqual(r.body.zeilen.map((z: any) => [z.adrnr, z.status]), [[CARL, 'GESTELLT']]);
   await sql`delete from tco.kal_events where id = ${ev}`;
 });
+
+test('Papierliste übertragen und Anmeldeliste drucken: alle auf einmal als Zusage, Personen als Begleitung, Fehler nennt die Zeile', async () => {
+  // Anna hat ihr Kennwort im Test oben schon geändert
+  const anna = client();
+  assert.equal((await anna('POST', '/api/auth/login', { username: 'anna', password: 'neues-passwort' })).status, 200);
+  let r = await admin('POST', K, { titel: 'Neujahrsempfang', beginn: tage(9), anmeldung: true, begleitung: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const ev = Number(r.body.id);
+  // nur mit Pflegerecht
+  assert.equal((await anna('POST', `${K}/${ev}/teilnehmer/liste`, { eintraege: [{ adrnr: ANNA }] })).status, 403);
+  assert.equal((await anna('GET', `${K}/${ev}/anmeldeliste`)).status, 403);
+  // doppelt und leer abgelehnt
+  assert.equal((await admin('POST', `${K}/${ev}/teilnehmer/liste`, { eintraege: [{ adrnr: ANNA }, { adrnr: ANNA }] })).status, 400);
+  assert.equal((await admin('POST', `${K}/${ev}/teilnehmer/liste`, { eintraege: [] })).status, 400);
+  // unbekannte Person in Zeile 2: nichts wird eingetragen
+  r = await admin('POST', `${K}/${ev}/teilnehmer/liste`, { eintraege: [{ adrnr: ANNA, personen: 2 }, { adrnr: '0000999999' }] });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message ?? r.body.error ?? JSON.stringify(r.body), /Zeile 2/);
+  assert.equal((await sql`select count(*)::int as n from tco.kal_anmeldungen where event_id = ${ev}`)[0].n, 0);
+  // gültig: Zusagen mit Begleitung und Bemerkung
+  r = await admin('POST', `${K}/${ev}/teilnehmer/liste`, { eintraege: [{ adrnr: ANNA, personen: 3, kommentar: 'mit Enkeln' }, { adrnr: BEN, personen: 1 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /2 Anmeldungen/);
+  assert.deepEqual((await sql`select adrnr, status, begleitung, kommentar from tco.kal_anmeldungen where event_id = ${ev} order by adrnr`).map((x) => [x.adrnr, x.status, x.begleitung, x.kommentar]),
+    [[ANNA, 'ZUSAGE', 2, 'mit Enkeln'], [BEN, 'ZUSAGE', 0, null]]);
+  // Anmeldeliste als PDF
+  r = await admin('GET', `${K}/${ev}/anmeldeliste?angemeldete=1`);
+  assert.equal(r.status, 200);
+  assert.match(String(r.body).slice(0, 5), /%PDF-/);
+  await sql`delete from tco.kal_events where id = ${ev}`;
+});

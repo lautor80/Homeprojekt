@@ -63,3 +63,5 @@ Oben in der Anfahrt steht bei fremden Spielorten die Route vom Clubhaus (eigener
 - „Ich fahre“ schlägt „Losfahren“ als Abfahrt vor.
 
 Test: `server/test/tco_kalender_route.test.ts`.
+
+**Anmeldeliste drucken und Papierliste übertragen (seit 22.12.2026):** Für den Papierweg (ältere Mitglieder) in der Veranstaltung (Recht pflegen): **Anmeldeliste drucken** – PDF wie hinter dem Rundschreiben-Aushang mit QR-Code zur Online-Anmeldung, optional mit vorgedruckten Online-Zusagen; **Papierliste übertragen** – Namen von der ausgehängten Liste suchen, Personen und Bemerkung je Zeile, alle auf einmal als Zusage speichern. Technik siehe [Rundschreiben](rundschreiben.md), Abschnitt „Papierweg im Vereinskalender“.

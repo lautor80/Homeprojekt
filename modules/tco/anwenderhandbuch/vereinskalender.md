@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 80
 apps: /tco/kalender
 fuer: Mitglieder, Sportwart, Vorstand
-stand: 2026-12-20
+stand: 2026-12-22
 ---
 Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und Sitzungen. Du sagst zu oder ab, meldest Begleitpersonen an und trägst dich als Helfer ein.
 
@@ -166,6 +166,18 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** In der Teilnehmerliste der Veranstaltung **Zusage eintragen** bzw. **Absage eintragen**, oder ein Mitglied suchen und hinzufügen.
 - **Wer darf:** *Veranstaltungen pflegen*, z. B. Mannschaftsführer.
 - **Danach:** Wie eine eigene Rückmeldung des Mitglieds; das Mitglied sieht sie.
+
+### Anmeldeliste drucken und Papierliste übertragen
+
+Für Mitglieder, die sich lieber mit Stift eintragen: In der Veranstaltung über der Teilnehmerliste stehen **Anmeldeliste drucken** und **Papierliste übertragen**.
+
+![Veranstaltung mit den Knöpfen Anmeldeliste drucken und Papierliste übertragen über der Teilnehmerliste (Testdaten)](bilder/kalender-anmeldeliste-knoepfe.png)
+
+- **So geht es:** **Anmeldeliste drucken** öffnet die Liste als PDF (dieselbe wie hinter dem Rundschreiben-Aushang): Titel, Termin, Ort, Anmeldeschluss, Plätze, QR-Code zur Online-Anmeldung und eine Tabelle mit großen Zeilen. **Online Angemeldete vordrucken** trägt die schon online Zugesagten ein. Später **Papierliste übertragen**: Namen von der Liste nacheinander suchen und wählen, je Zeile **Personen** (mit Begleitung) und **Bemerkung** ergänzen, dann **n Anmeldungen eintragen**.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Alle stehen als Zusage in der Teilnehmerliste, Teilnehmerzahl und freie Plätze stimmen. Wer schon angemeldet war, wird aktualisiert. Die Plätze zählt das Portal wie bei einzelnen Einträgen durch Organisatoren mit, auch über die Platzzahl hinaus – wer auf dem Zettel steht, ist dabei. Passt eine Zeile nicht (z. B. Mitglied nicht in der Gruppe), wird nichts gespeichert und die Meldung nennt die Zeile. Gäste ohne Mitgliedschaft zählst du bei „Personen“ des Mitglieds mit, das sie mitbringt.
+
+![Papierliste übertragen: drei Namen von der Liste übernommen, bei einem 3 Personen und eine Bemerkung (Testdaten)](bilder/kalender-papierliste.png)
 
 ### Teilnehmerliste herunterladen
 

@@ -217,3 +217,9 @@ button.portal-fg__sitz { cursor: pointer; }
 .portal-rt__weg { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
 .portal-rt__zeiten { display: grid; grid-template-columns: auto 1fr; gap: 0.125rem 0.75rem; font-size: var(--sapFontSize); }
 .portal-rt__zeiten > span { color: var(--sapContent_LabelColor); }
+
+/* Papierliste übertragen */
+.portal-kal__papier { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.375rem; }
+.portal-kal__papier-zeile { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); }
+.portal-kal__papier-nr { width: 1.5rem; color: var(--sapContent_LabelColor); text-align: right; }
+.portal-kal__papier-name { flex: 1 1 12rem; min-width: 0; }

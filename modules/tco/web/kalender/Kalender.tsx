@@ -24,6 +24,7 @@ import { adresseText } from '../../server/kalender/spielorte';
 import { EventTabelle } from './EventTabelle';
 import { OnlineLeiste, OnlineSymbol } from './OnlineTeilnahme';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
+import { AnmeldelisteDialog, PapierlisteDialog } from './Papierliste';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
 import { RouteBlock, routeKurz, useRoute } from './Route';
@@ -540,6 +541,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
   const [loeschen, setLoeschen] = useState(false);
   const [einladen, setEinladen] = useState(false);
   const [meldelisten, setMeldelisten] = useState(false);
+  const [papier, setPapier] = useState<'drucken' | 'uebertragen' | null>(null);
   const laden = () => api.get<Detail>(`${K}/${id}`).then((v) => { setX(v); setR({ status: v.event.mein_status === 'WARTELISTE' ? 'ZUSAGE' : v.event.mein_status ?? 'ZUSAGE', begleitung: String(v.event.meine_begleitung ?? 0), kommentar: v.event.mein_kommentar ?? '' }); }).catch((e) => { onError(e.message); onClose(); });
   useEffect(() => { laden(); if (pflege) api.get<typeof mitglieder>(`${K}/pflege/mitglieder?event=${id}`).then(setMitglieder).catch(fehlerMelden('Mitglieder')); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function lauf(fn: () => Promise<{ text?: string }>) {
@@ -580,6 +582,10 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
                            <Button onClick={onClose}>Schließen</Button>
                          </>} />}>
       {einladen && <EinladungDialog id={id} titel={e.titel} onClose={() => setEinladen(false)} />}
+      {papier === 'drucken' && <AnmeldelisteDialog id={id} titel={e.titel} onClose={() => setPapier(null)} />}
+      {papier === 'uebertragen' && <PapierlisteDialog id={id} titel={e.titel} begleitung={!!e.begleitung_moeglich} mitglieder={mitglieder}
+                                                      angemeldet={new Set(x.teilnehmer.liste.filter((t) => t.status === 'ZUSAGE').map((t) => t.adrnr))}
+                                                      onClose={() => setPapier(null)} onGespeichert={() => { laden(); }} />}
       {meldelisten && <PdfDialog url={`${K}/${id}/meldelisten`} title={`Meldelisten – ${e.titel}`}
                                  filename={`Meldelisten_${e.titel.replace(/[^\wäöüÄÖÜß-]+/g, '_')}.pdf`} onClose={() => setMeldelisten(false)} />}
       <ConfirmDialog open={loeschen} danger title="Veranstaltung löschen" confirmText="Löschen"
@@ -688,6 +694,12 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
             {!pflege && (x.teilnehmer.zusagen.length
               ? <div className="portal-kal__namen">{x.teilnehmer.zusagen.map((z) => <span key={z.name} className={fahrtKlasse(z).trim() || undefined} title={fahrtTitel(z)}>{z.name}{z.begleitung ? ` +${z.begleitung}` : ''}{lkText(z.lk)}</span>)}</div>
               : <Text className="portal-muted portal-small">{e.teilnehmer_sichtbar ? 'Noch keine Zusagen.' : 'Die Teilnehmerliste ist nur für die Organisatoren sichtbar.'}</Text>)}
+            {pflege && !e.abgesagt && (
+              <FlexBox wrap="Wrap" style={{ gap: '0.5rem', margin: '0.25rem 0 0.5rem' }}>
+                <Button icon="print" design="Transparent" onClick={() => setPapier('drucken')} tooltip="Anmeldeliste zum Aushängen und Eintragen, mit QR-Code zur Online-Anmeldung">Anmeldeliste drucken</Button>
+                <Button icon="request" design="Transparent" disabled={busy} onClick={() => setPapier('uebertragen')} tooltip="Namen von der ausgehängten Liste auf einmal als Zusage eintragen">Papierliste übertragen</Button>
+              </FlexBox>
+            )}
             {pflege && (
               <div className="portal-kal__tabelle">
                 {x.teilnehmer.liste.map((t) => (
