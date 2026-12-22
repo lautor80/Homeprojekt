@@ -36,6 +36,9 @@ let anna: Client, ben: Client, cora: Client, dora: Client;
 const V = '/api/m/tco/vorstand';
 const ANNA = '0000000881', BEN = '0000000882', CORA = '0000000883', DORA = '0000000884';
 const H = heute();
+// Beschluss B …/001 steht in einer Sitzung in 10 Tagen. Liegt sie schon im nächsten Jahr (ab 22.12.), zählt sie dort,
+// und der erste angenommene Umlaufbeschluss dieses Jahres bekommt die 001 statt der 002.
+const NR_NETZE = addTage(H, 10).slice(0, 4) === H.slice(0, 4) ? 2 : 1;
 let gruppe = 0;
 
 async function anmelden(name: string) {
@@ -173,21 +176,21 @@ test('Mit Zweidrittelmehrheit angenommen (2 von 3, vor Fristende): Nummer aus de
   assert.equal(r.body.abgeschlossen, true);
   const jahr = Number(H.slice(0, 4));
   const [u] = await sql`select status, nr_jahr, nr_lfd, folge_schritt_id, sitzung_id, eintrag_id, ja, nein, enthaltung from tco.vs_umlauf where id = ${umlauf}`;
-  assert.deepEqual([u.status, u.nr_jahr, u.nr_lfd, u.sitzung_id, u.ja, u.nein, u.enthaltung], ['ANGENOMMEN', jahr, 2, sitzung, 2, 0, 1]);
+  assert.deepEqual([u.status, u.nr_jahr, u.nr_lfd, u.sitzung_id, u.ja, u.nein, u.enthaltung], ['ANGENOMMEN', jahr, NR_NETZE, sitzung, 2, 0, 1]);
   const [s] = await sql`select titel, adrnr, faellig::text as faellig, status from tco.vs_schritte where id = ${u.folge_schritt_id}`;
   assert.deepEqual([s.titel, s.adrnr, s.faellig, s.status], ['Netze bestellen', BEN, addTage(H, 20), 'OFFEN']);
   const [t] = await sql`select abgeschlossen_am, abschluss_grund from tco.vs_themen where id = ${thema}`;
   assert.ok(t.abgeschlossen_am);
-  assert.equal(t.abschluss_grund, `Umlaufbeschluss B ${jahr}/002`);
+  assert.equal(t.abschluss_grund, `Umlaufbeschluss B ${jahr}/00${NR_NETZE}`);
   // Folgeaufgabe lässt sich trotz abgeschlossenem Thema abhaken
   ok(await admin('POST', `${V}/schritte/${u.folge_schritt_id}/status`, { status: 'ERLEDIGT' }));
   // Übertrag: TOP nach der Genehmigung des Protokolls, Beschluss mit derselben Nummer, Zeile mit Stimmen
   const tops = await sql`select id, titel, text from tco.vs_tops where sitzung_id = ${sitzung} order by pos`;
   assert.deepEqual(tops.map((x) => x.titel), ['Begrüßung', 'Genehmigung des Protokolls VS 2026/01', 'Umlaufbeschlüsse seit der letzten Sitzung', 'Verschiedenes']);
-  assert.match(tops[2].text, new RegExp(`B ${jahr}/002 „Neue Netze“`));
+  assert.match(tops[2].text, new RegExp(`B ${jahr}/00${NR_NETZE} „Neue Netze“`));
   assert.match(tops[2].text, /Zustimmung: Anna Aufschlag, Cora Cross · Enthaltung: Ben Breakball/);
   const [e] = await sql`select art, nr_jahr, nr_lfd, ergebnis, ja from tco.vs_eintraege where id = ${u.eintrag_id}`;
-  assert.deepEqual([e.art, e.nr_lfd, e.ergebnis, e.ja], ['BESCHLUSS', 2, 'ANGENOMMEN', 2]);
+  assert.deepEqual([e.art, e.nr_lfd, e.ergebnis, e.ja], ['BESCHLUSS', NR_NETZE, 'ANGENOMMEN', 2]);
   // die Anlagen des Umlaufs (Thema ohne Aufgaben) stehen als Anlagen am TOP; der Eintrag führt zu Umlauf und Thema
   const anl = await sql`select dateiname from tco.vs_anlagen where top_id = ${tops[2].id} order by id`;
   assert.deepEqual(anl.map((x) => x.dateiname), ['Angebot Netze.pdf']);
@@ -198,7 +201,7 @@ test('Mit Zweidrittelmehrheit angenommen (2 von 3, vor Fristende): Nummer aus de
   r = await admin('POST', `${V}/tops/${begr.id}/eintraege`, { art: 'BESCHLUSS', text: 'Noch ein Beschluss.' });
   ok(r);
   const [n3] = await sql`select nr_lfd from tco.vs_eintraege where id = ${r.body.id}`;
-  assert.equal(n3.nr_lfd, 3);
+  assert.equal(n3.nr_lfd, NR_NETZE + 1); // im neuen Jahr zählt der Umlauf (Nummer des Vorjahres) nicht mit
   // abstimmen nach dem Abschluss geht nicht
   ok(await anna('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ABLEHNUNG' }), 400);
   // Stimmliste als PDF
@@ -313,7 +316,7 @@ test('Generalversammlung: optional Punkt mit den angenommenen Umlaufbeschlüssen
   const i = tops.findIndex((t) => t.titel === 'Umlaufbeschlüsse des Vorstands seit der letzten Generalversammlung');
   assert.ok(i > 0, JSON.stringify(tops.map((t) => t.titel)));
   assert.match(String(tops[i - 1].titel), /^Bericht des Präsidenten/);
-  assert.match(String(tops[i].text), /\*\*B \d{4}\/002\*\* „Neue Netze“ – beschlossen am/);
+  assert.match(String(tops[i].text), new RegExp(`\\*\\*B \\d{4}/00${NR_NETZE}\\*\\* „Neue Netze“ – beschlossen am`));
   assert.doesNotMatch(String(tops[i].text), /Kaffeemaschine/, 'nicht angenommene stehen nicht in der Liste');
   // aktuell → kein Hinweis; eigener Text bleibt beim Erneuern erhalten
   r = await admin('GET', `${V}/sitzungen/${gv}/umlauf`);
