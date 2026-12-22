@@ -80,8 +80,12 @@ export async function bankLesen(db: Db, adrnrs: string[]): Promise<Map<string, {
 export async function offeneTrainerentgelte(db: Db): Promise<Offen[]> {
   const rows = await db`
     select d.adrnr, d.monat, coalesce(d.betrag, 0)::float8 as betrag, coalesce(d.bezahlt_betrag, 0)::float8 as bezahlt,
-           to_char(d.freigegeben_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as freigegeben, d.belegnr
-      from tco.jt_doku d
+           to_char(d.freigegeben_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as freigegeben, d.belegnr,
+           -- Pauschale ohne Jahreserklärung bzw. Gutschrift ohne Vereinbarung → Hinweis (kein Hindernis)
+           (a.verguetungsart in ('UL', 'EA') and not exists (select 1 from tco.pauschale_erklaerung e
+              where e.adrnr = d.adrnr and e.jahr = substr(d.monat, 1, 4)::int)) as ohne_erklaerung,
+           (a.verguetungsart = 'GUTSCHRIFT' and a.gutschrift_vereinbart_am is null) as ohne_vereinbarung
+      from tco.jt_doku d left join tco.mitgliedera a on a.adrnr = d.adrnr
      where d.freigegeben_am is not null and d.doc_id is not null and coalesce(d.betrag, 0) > coalesce(d.bezahlt_betrag, 0)
        and not (d.bezahlt_am is not null and coalesce(d.bezahlt_betrag, 0) = 0)
      order by d.monat, d.adrnr`;
@@ -92,7 +96,12 @@ export async function offeneTrainerentgelte(db: Db): Promise<Offen[]> {
     return {
       quelle: 'JT' as const, ref: `${r.adrnr}|${r.monat}`, adrnr: r.adrnr, empfaenger: b?.name || r.adrnr, iban: b?.iban ?? null, bic: b?.bic ?? null,
       betrag: offen, zweck: `Trainerentgelt Jugendtraining ${monatText(r.monat)}${r.belegnr ? ` ${r.belegnr}` : ''}`, verguetungsart: b?.art ?? null,
-      datum: r.freigegeben, hinweis: b?.iban ? null : 'Im Mitgliederstamm ist keine IBAN hinterlegt.',
+      datum: r.freigegeben,
+      hinweis: [
+        b?.iban ? null : 'Im Mitgliederstamm ist keine IBAN hinterlegt.',
+        r.ohne_erklaerung ? `Jahreserklärung ${String(r.monat).slice(0, 4)} zur Pauschale fehlt.` : null,
+        r.ohne_vereinbarung ? 'Gutschrift gewählt, aber keine Vereinbarung hinterlegt – Nachweis ist keine Gutschrift.' : null,
+      ].filter(Boolean).join(' ') || null,
     };
   });
 }
