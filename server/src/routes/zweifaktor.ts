@@ -116,6 +116,9 @@ export async function zweiFaktorRoutes(app: FastifyInstance) {
     const id = selbst(req);
     const { passwort } = z.object({ passwort: z.string().max(1000) }).parse(req.body);
     await kennwortPruefen(id, passwort);
+    const [pflicht] = await sql`select r.name from core.user_roles ur join core.roles r on r.id = ur.role_id
+                                 where ur.user_id = ${id} and r.zwei_faktor_pflicht and not core.rolle_inaktiv(r.inaktiv_von, r.inaktiv_bis) limit 1`;
+    if (pflicht) throw new BusinessError(`Abschalten nicht möglich – für die Rolle „${pflicht.name}“ ist die Zwei-Faktor-Anmeldung Pflicht.`);
     await change(req, async (tx) => {
       await tx`delete from core.zwei_faktor_codes where user_id = ${id}`;
       await tx`delete from core.zwei_faktor where user_id = ${id}`;

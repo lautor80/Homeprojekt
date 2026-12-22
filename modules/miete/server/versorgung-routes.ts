@@ -11,6 +11,7 @@ import { heute as tagHeute } from '../../../server/src/datum.js';
 import { kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
 import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
 import { K, paperless } from './paperless.js';
+import { hausTagSetzen } from './dokumentzugriff.js';
 import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten, preisStaende, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from './trend.js';
@@ -390,12 +391,20 @@ export function versorgungRoutes(app: App) {
       }, daten, d.name, {
         mime, benutzer: benutzer(req),
         nachlauf: {
-          fertig: async (r) => { await sql`update miete.versorgung_anlagen set paperless_id = ${r.id}, ablage_fehler = null where id = ${row.id}`; },
+          fertig: async (r) => {
+            await sql`update miete.versorgung_anlagen set paperless_id = ${r.id}, ablage_fehler = null where id = ${row.id}`;
+            if (o?.id) await hausTagSetzen(pl, r.id, o.id);
+          },
           fehler: (f) => { void sql`update miete.versorgung_anlagen set ablage_fehler = ${String((f as Error)?.message ?? f).slice(0, 500)} where id = ${row.id}`; },
         },
       });
       warnungen.push(...e.warnungen);
-      if (e.id) { await sql`update miete.versorgung_anlagen set paperless_id = ${e.id}, ablage_fehler = null where id = ${row.id}`; ok++; }
+      if (e.id) {
+        await sql`update miete.versorgung_anlagen set paperless_id = ${e.id}, ablage_fehler = null where id = ${row.id}`;
+        ok++;
+        const w = o?.id ? await hausTagSetzen(pl, e.id, o.id) : null;
+        if (w) warnungen.push(w);
+      }
     }
     const rest = dateien.length - ok;
     return { text: `${ok ? `${ok} Datei${ok === 1 ? '' : 'en'} in Paperless abgelegt.` : ''}${rest ? ` ${rest} Datei${rest === 1 ? '' : 'en'} an Paperless übergeben – die Verknüpfung folgt nach der Verarbeitung.` : ''}`.trim(), warnungen };

@@ -49,6 +49,7 @@ services:
       GOTENBERG_URL: http://gotenberg:3000
       SECURE_COOKIES: ${SECURE_COOKIES:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      HEIMNETZ: ${HEIMNETZ:-}
       CSP: ${CSP:-true}
       KOMPRESSION: ${KOMPRESSION:-true}
       # MCP-Server für Claude, nur lesend (docs/portal/mcp-server.md) – false schaltet ihn ab; API-Schlüssel NICHT hier eintragen

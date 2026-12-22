@@ -5,7 +5,7 @@ Gespräch oder per Diktat in der Handy-App („Wie hoch ist der Wert der offenen
 reicht für alle Module, für die man einen Schlüssel mitgibt, z. B. Euroflex (`transport`) und TC Oberthal (`tco`).
 
 **Nur lesend:** Es gibt kein Werkzeug, das etwas ändert. Claude kann nur GET-Schnittstellen der Module aufrufen, immer mit den
-Rechten des jeweiligen API-Schlüssels. Jeder Aufruf steht im Server-Log („MCP-Aufruf“ mit Modul, Schlüssel, Werkzeug, Pfad).
+Rechten des jeweiligen API-Schlüssels. Jeder Aufruf steht im **Protokoll** (siehe unten) und im Server-Log („MCP-Aufruf“).
 
 ## Endpunkte
 
@@ -77,3 +77,19 @@ claude mcp add --transport http portal https://<portal>/api/mcp --header "Author
   Server-Log, ausgewählte schreibende Werkzeuge mit Freigabe.
 
 Technik: `server/src/mcp.ts`, Test `server/test/mcp.test.ts`.
+
+## Protokoll (Reiter „Claude-Zugriff“)
+
+Seit 22.12.2026 steht jeder Werkzeugaufruf in der Tabelle `core.mcp_protokoll` (Migration `037_mcp_protokoll.sql`):
+Zeit, Zugriff (Name des API-Schlüssels, bei mehreren durch Komma getrennt), Modul, Werkzeug, Pfad, übrige Parameter (JSON),
+Ergebnis (`OK` / `FEHLER`), Fehlermeldung (gekürzt), Dauer in ms und IP-Adresse. **Nicht** gespeichert werden die gelesenen
+Inhalte und die Schlüssel selbst.
+
+- **Anzeigen:** Administration → Schnittstellen → Reiter **Claude-Zugriff** (Recht *API-Schlüssel anzeigen*, `core.apikeys:display`).
+  Filter Von/Bis, Werkzeug, Ergebnis; neueste zuerst, höchstens 500 Zeilen. Schnittstelle: `GET /api/mcp-protokoll?von=&bis=&werkzeug=&ergebnis=&limit=`.
+- **Aufbewahrung:** 12 Monate; ältere Einträge räumt der Server beim Schreiben gelegentlich auf (etwa jeder 200. Aufruf).
+- **Fehler beim Schreiben** lassen den Aufruf nicht scheitern – sie stehen als Warnung im Server-Log.
+- Test: `server/test/mcp.test.ts` („jeder Werkzeugaufruf steht im Protokoll“).
+
+Nächste Schritte (Konzept „Sicherheit und Claude-Zugriff“): Anmeldung über OAuth statt Schlüssel in der Adresse, schreibende Werkzeuge
+mit Freigabe je Funktion.

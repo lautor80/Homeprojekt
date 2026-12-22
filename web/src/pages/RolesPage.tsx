@@ -8,7 +8,7 @@ import { fmtDateTime } from '../components/ChangeHistory';
 import { api } from '../api';
 import { AppPage } from '../components/AppPage';
 import { useLoad } from '../components/useLoad';
-import { FieldBox, FormGrid, TextField } from '../components/FormFields';
+import { CheckField, FieldBox, FormGrid, TextField } from '../components/FormFields';
 import { ChangeHistoryButton } from '../components/ChangeHistory';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useCan, useSession } from '../session';
@@ -23,6 +23,8 @@ interface Role {
   nurAdmin?: boolean;
   /** Deaktivierungszeitraum (JJJJ-MM-TT): von = erster, bis = letzter Tag ohne Wirkung; bis leer = unbefristet */
   inaktivVon: string | null; inaktivBis: string | null; inaktivGrund: string | null;
+  /** Zwei-Faktor-Pflicht für alle Benutzer der Rolle (Standard aus) */
+  zweiFaktorPflicht?: boolean;
   /** heute deaktiviert (vom Server ermittelt) */
   inaktiv: boolean;
 }
@@ -75,7 +77,7 @@ export function RolesPage() {
     setError(null);
     try {
       const body = {
-        name: edit.name, description: edit.description ?? null, permissions: edit.permissions ?? [],
+        name: edit.name, description: edit.description ?? null, permissions: edit.permissions ?? [], zweiFaktorPflicht: !!edit.zweiFaktorPflicht,
         ...(edit.id === 'ADMIN' ? {} : { inaktivVon: edit.inaktivVon || null, inaktivBis: edit.inaktivBis || null, inaktivGrund: edit.inaktivGrund || null }),
       };
       if (edit.isNew) await api.post('/api/admin/roles', { ...body, id: edit.id });
@@ -186,7 +188,14 @@ export function RolesPage() {
                          onChange={(v) => setEdit({ ...edit, id: v.toUpperCase().replace(/[^A-Z0-9_]/g, '') })} />
               <TextField label="Bezeichnung" required value={edit.name} readonly={!mayEdit} onChange={(v) => setEdit({ ...edit, name: v })} />
               <TextField label="Beschreibung" wide value={edit.description} readonly={!mayEdit} onChange={(v) => setEdit({ ...edit, description: v })} />
+              <CheckField label="Zwei-Faktor-Anmeldung Pflicht" checked={!!edit.zweiFaktorPflicht} readonly={!mayEdit}
+                          onChange={(v) => setEdit({ ...edit, zweiFaktorPflicht: v })} />
             </FormGrid>
+            {edit.zweiFaktorPflicht && (
+              <MessageStrip hideCloseButton design="Information" style={{ marginBottom: '1rem' }}>
+                Wer diese Rolle hat, muss die Zwei-Faktor-Anmeldung einrichten, bevor er weiterarbeiten kann (direkt nach der nächsten Anmeldung bzw. beim nächsten Aufruf), und kann sie nicht mehr abschalten. Standard: aus.
+              </MessageStrip>
+            )}
             {edit.id !== 'ADMIN' && (
               <RollenDeaktivierung edit={edit} readonly={!mayEdit} onChange={setEdit} />
             )}

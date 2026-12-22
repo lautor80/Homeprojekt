@@ -5,6 +5,7 @@ import { api, ApiError, SITZUNG_PRUEFEN } from './api';
 import { SessionContext, type Me, benutzerMerken } from './session';
 import { einstellungenUebernehmen } from './benutzerEinstellungen';
 import { ForcedPasswordPage, KennwortSetzenPage, LoginPage, SetupPage } from './pages/AuthPages';
+import { ZweiFaktorPflichtSeite } from './shell/ZweiFaktorPflichtSeite';
 import { allModules, enabledModules } from './modules';
 import { ShellMitHilfe } from './shell/Shell';
 import { SeitenRahmen } from './shell/SeitenRahmen';
@@ -145,6 +146,14 @@ export function App() {
     }
     case 'ready':
       if (state.me.user.mustChangePassword) return <ForcedPasswordPage onDone={load} onLogout={logout} />;
+      // Zwei-Faktor-Pflicht über eine Rolle: erst einrichten, dann weiter (Server lässt bis dahin nur /api/auth/ zu)
+      if (state.me.user.zweiFaktorPflicht) {
+        return (
+          <SessionContext.Provider value={{ me: state.me, reload: load, logout }}>
+            <ZweiFaktorPflichtSeite onDone={load} onLogout={logout} />
+          </SessionContext.Provider>
+        );
+      }
       benutzerMerken(state.me.user.id); // für Speicher im Browser je Benutzer (z. B. Ablageordner)
       einstellungenUebernehmen(state.me.einstellungen); // persönliche Einstellungen (#646)
       return (

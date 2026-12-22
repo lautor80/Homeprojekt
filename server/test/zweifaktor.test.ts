@@ -151,4 +151,28 @@ test('Ablauf über die API', { skip: !mitDb && 'TEST_DATABASE_URL fehlt' }, asyn
   const [geheim] = await sql`select count(*)::int as n from core.change_item i join core.change_header h on h.id = i.header_id
                               where h.object_type = 'USER_2FA' and (i.old_value = ${e2.geheimnis} or i.new_value = ${e2.geheimnis})`;
   assert.equal(geheim.n, 0);
+
+  // Zwei-Faktor-Pflicht je Rolle (22.12.2026, Standard aus): Benutzer mit der Rolle müssen erst einrichten
+  const rollen = (await admin('GET', '/api/admin/roles')).body as { id: string; zweiFaktorPflicht: boolean }[];
+  assert.ok(rollen.every((r) => r.zweiFaktorPflicht === false), 'Standard: keine Pflicht');
+  assert.equal((await admin('POST', '/api/admin/roles', { id: 'VORSTAND_2FA', name: 'Vorstand', permissions: ['core.audit:display'], zweiFaktorPflicht: true })).status, 200);
+  assert.equal((await admin('POST', '/api/admin/users', { username: 'bert', displayName: 'Bert', password: 'bert-geheim-1', roles: ['VORSTAND_2FA'] })).status, 200);
+  await sql`update core.users set must_change_password = false where username = 'bert'`;
+  const bert = client();
+  assert.equal((await bert('POST', '/api/auth/login', { username: 'bert', password: 'bert-geheim-1' })).status, 200);
+  assert.equal((await bert('GET', '/api/auth/me')).body.user.zweiFaktorPflicht, true);
+  const gesperrt = await bert('GET', '/api/audit?limit=1');
+  assert.equal(gesperrt.status, 403);
+  assert.equal(gesperrt.body.code, 'ZWEI_FAKTOR_PFLICHT');
+  const eb = (await bert('POST', '/api/auth/zwei-faktor/einrichten')).body;
+  assert.equal((await bert('POST', '/api/auth/zwei-faktor/aktivieren', { code: code(eb.geheimnis, schrittZu(Date.now())) })).status, 200);
+  assert.equal((await bert('GET', '/api/auth/me')).body.user.zweiFaktorPflicht, false);
+  assert.equal((await bert('GET', '/api/audit?limit=1')).status, 200);
+  // Abschalten geht mit Pflicht nicht
+  const aus = await bert('POST', '/api/auth/zwei-faktor/abschalten', { passwort: 'bert-geheim-1' });
+  assert.equal(aus.status, 400);
+  assert.match(aus.body.message, /Pflicht/);
+  // Pflicht wieder aus: Rolle ändern
+  assert.equal((await admin('PUT', '/api/admin/roles/VORSTAND_2FA', { name: 'Vorstand', permissions: ['core.audit:display'], zweiFaktorPflicht: false })).status, 200);
+  assert.equal((await bert('POST', '/api/auth/zwei-faktor/abschalten', { passwort: 'bert-geheim-1' })).status, 200);
 });

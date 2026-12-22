@@ -9,3 +9,17 @@ die Sitzung von einem Administrator begonnen wurde (`core.sessions.ursprung_user
 jeder Wechsel steht im Server-Protokoll.
 
 Zum **Hauptadministrator** wechselt niemand – auch kein anderer Administrator (siehe [Notfallhandbuch](notfallhandbuch.md)).
+
+## Änderungsbelege: „… im Auftrag von …“ (seit 22.12.2026)
+
+Wer über den Weltenwandler als ein anderer Benutzer arbeitet, ändert weiterhin **im Namen dieses Benutzers** (Rechte, `user_id`,
+`username` im Beleg). Neu steht zusätzlich der **tatsächlich angemeldete** Benutzer im Beleg: Spalte `core.change_header.echter_benutzer`
+(Migration `038_aenderungsbeleg_im_auftrag.sql`, gefüllt per Trigger aus der Sitzungsvariable `app.echter_benutzer`).
+
+- Anzeige in Änderungsbelegen und Historie: **„admin im Auftrag von nils“**.
+- Suche nach Benutzer (*Protokolle → Änderungsbelege*) findet Belege sowohl über den angemeldeten als auch über den vertretenen Benutzer.
+- Ohne Wechsel bleibt die Spalte leer – alles wie bisher.
+- Der Wechsel selbst steht wie bisher im Server-Log („Weltenwandler: Benutzer gewechselt“).
+
+Technik: Sitzung → `req.user.echterBenutzer` (`server/src/auth.ts`), `changeCtx` → `withChange` (`server/src/db.ts`), Ausgabe in
+`server/src/routes/audit.ts`. Test: `server/test/api.test.ts` („Weltenwandler …“).

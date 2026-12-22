@@ -1,7 +1,7 @@
 # Zahlungslauf mit Freigabe (Finanzen → Zahlungslauf)
 
 Stand 22.12.2026 – Umsetzung der Stufe 1 aus dem Konzept *Zahlungslauf, E-Rechnungen, Pauschalen* (Gespräch vom 21.12.2026).
-Anwenderhandbuch: `modules/tco/anwenderhandbuch/zahlungslauf.md`. Regeln zu Pauschalen und Gutschriften: [regeln-trainerverguetung.md](regeln-trainerverguetung.md).
+Anwenderhandbuch: `modules/tco/anwenderhandbuch/zahlungslauf.md`. Regeln zu Pauschalen und Gutschriften stehen im Konzept (PR 923, `docs/tco/regeln-trainerverguetung.md`).
 
 ## Was gebaut ist
 
