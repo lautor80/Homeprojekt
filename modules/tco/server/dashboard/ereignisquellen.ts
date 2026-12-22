@@ -44,6 +44,9 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'schnittstelle:tco.immich': { ueberwacht: 'V_IMMICH' },
   // Online-Zahlung: scheitert der Anbieter beim Start, sieht es der Käufer sofort; beim Prüfen bleibt die Zahlung offen und der Job versucht es wieder
   'schnittstelle:tco.sumup': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
+  // Bank (FinTS): Fehler sieht der Benutzer sofort im Vorgang (Abruf, Senden); der Job meldet Störungen über den Planer
+  'schnittstelle:tco.bank1': { ohne: 'Fehler sieht der Benutzer sofort im Vorgang (Abruf, Einrichten, Senden); Störungen des täglichen Abrufs meldet der Planer (Quelle JOB), der Grund steht am Bankzugang' },
+  'schnittstelle:tco.bank2': { ohne: 'Fehler sieht der Benutzer sofort im Vorgang (Abruf, Einrichten, Senden); Störungen des täglichen Abrufs meldet der Planer (Quelle JOB), der Grund steht am Bankzugang' },
   'schnittstelle:tco.paypal': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
   // Route zum Spielort: scheitert der Routenserver (OSRM), schätzt das Portal die Fahrzeit (Anzeige „ca.“) – nichts zu erledigen
   'schnittstelle:tco.routen': { ohne: 'Fehler fängt die Schätzung der Fahrzeit auf (Anzeige „ca.“ in der Anfahrt); der Verbindungstest unter Schnittstellen zeigt die Ursache' },
@@ -94,6 +97,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.halle.autozuordnung': { ohne: 'ordnet nur offene, bereits gespielte Buchungen zu – je Kunde und Ziel im Laufprotokoll, Ergebnis in der Hallenabrechnung; Übersprungenes steht als Warnung im Lauf' },
   'job:tco.clubhaus.belege': { aufgabe: 'CH_RG_PRUEFEN' },
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
+  'job:tco.bank.abruf': { ohne: 'speichert nur abgerufene Umsätze und legt PDF-Kontoauszüge ab – gebucht wird im Bankimport; braucht die Bank eine TAN, scheitert der Lauf und der Planer meldet es (Quelle JOB), der Grund steht auch am Bankzugang' },
   'job:tco.sumup.abholen': { ohne: 'speichert nur die Transaktionen des SumUp-Kontos – Abweichungen zeigt die App „Zahlungen“ (Abgleich „zu klären“), Ergebnis und Fehler stehen im Laufprotokoll, Störungen meldet der Planer (Quelle JOB)' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
   // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)

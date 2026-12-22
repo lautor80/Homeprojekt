@@ -37,7 +37,7 @@ import { kassensturzAblegen, kassensturzDatei, kassensturzNeueVersion, kassenstu
  * (z. B. Rechnungs-PDF einer im Bankimport zugeordneten Hallenrechnung vor der Korrektur): Kennzeichen nachziehen
  * und nicht mehr als offen anbieten.
  */
-async function sapNachziehen(v: Verein, offen: OffenerBeleg[]): Promise<OffenerBeleg[]> {
+export async function sapNachziehen(v: Verein, offen: OffenerBeleg[]): Promise<OffenerBeleg[]> {
   if (!offen.length) return offen;
   const ids = offen.map((b) => String(b.id));
   const zu = await DB`select ltrim(doknr, '0') as dok, min(internenr) as internenr from tco.fipapermap
@@ -61,6 +61,8 @@ export const P_FI = {
   geldkonto: 'tco.fi:geldkonto',
   /** #644: Verknüpfung FI-Buchung ↔ Paperless-Beleg lösen (Kassenwart); eigene Ablage kurz danach rückgängig machen darf jeder Bucher */
   belegLoesen: 'tco.fi:beleg_loesen',
+  /** Sammelaufträge (Zahlungslauf, Sollstellung, Hallen-Lastschrift) per FinTS an die Bank senden – jeder Auftrag mit TAN */
+  bankSenden: 'tco.fi:bank_senden',
 };
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');

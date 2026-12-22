@@ -932,6 +932,23 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.bank.abruf',
+    text: 'Kontoumsätze abrufen (FinTS)',
+    beschreibung: 'Holt per FinTS die Umsätze aller Konten der eingerichteten Bankzugänge (Administration → Schnittstellen → Bank (FinTS)) und, '
+      + 'wenn die Bank sie anbietet, neue PDF-Kontoauszüge nach Paperless. Die Umsätze stehen danach im Bankimport bereit („Abgerufene Umsätze“). '
+      + 'Nur Zugänge mit gespeicherter PIN; verlangt die Bank eine TAN (etwa alle 90 bis 180 Tage), bricht der Lauf mit Hinweis ab – dann einmal im '
+      + 'Bankimport „Von der Bank abrufen“ wählen und freigeben. Gebucht wird nichts.',
+    bereich: 'Finanzen → FI-Belege',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:30', wochentage: [] },
+    recht: 'tco.fi:buchen',
+    ausfuehren: async (ctx) => {
+      const { abrufJob } = await import('./fi/bankabruf.js');
+      const { DB } = await import('./verein.js');
+      const t = await abrufJob(DB, (x) => ctx.log(x));
+      return t ?? nichts(ctx, 'Kein Bankzugang mit gespeicherter PIN eingerichtet.');
+    },
+  },
+  {
     id: 'tco.cockpit.abos',
     text: 'Cockpit-Abos und Alarme prüfen',
     beschreibung: 'Schickt abonnierte Cockpits als persönliche Meldung unter die Glocke „Was ist neu“ (wöchentlich montags oder monatlich am 1.) '

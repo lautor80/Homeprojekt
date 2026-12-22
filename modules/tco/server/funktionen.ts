@@ -229,6 +229,17 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     hinweis: 'Im Bankimport werden auch Zahlungseingänge zu Hallenrechnungen und die Gutschrift der Sollstellungen verbucht.',
   },
   {
+    id: 'tco.fi.bankabruf', app: 'FI-Belege', text: 'Bankabruf per FinTS',
+    beschreibung: 'Bankzugang einrichten, Umsätze und PDF-Kontoauszüge von der Bank abrufen und in den Bankimport übernehmen.',
+    routen: ['PUT /fi/bank/zugaenge/:id', 'POST /fi/bank/eingang'],
+    hinweis: 'Der Job „Kontoumsätze abrufen“ läuft unabhängig davon; für ihn den Plan unter Administration → System → Jobs ausschalten.',
+  },
+  {
+    id: 'tco.fi.banksenden', app: 'FI-Belege', text: 'Aufträge an die Bank senden',
+    beschreibung: 'Zahlungslauf, Sollstellung und Hallen-Lastschrift direkt per FinTS als Sammelauftrag an die Bank senden (statt Datei hochladen).',
+    permissions: ['tco.fi:bank_senden'],
+  },
+  {
     id: F_MANUELL, app: 'FI-Belege', text: 'Manuelle Buchung und Umbuchung',
     beschreibung: 'Buchungen ohne Bankdatei erfassen: Kasse, Konten ohne Bankdatei und Umbuchungen zwischen Geldkonten.',
   },

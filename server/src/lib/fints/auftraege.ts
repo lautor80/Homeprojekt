@@ -13,7 +13,7 @@
 import { block, bloecke, text as xtext } from '../xmltext.js';
 import type { Antwort, Auftrag, Rueckmeldung } from './nachricht.js';
 import { kontoZurIban, version, type BankKonto, type Bankparameter } from './parameter.js';
-import { binaerAusUtf8, binaerBuffer, feld, istBinaer, liste, segmente, text, type Binaer, type Skalar } from './wire.js';
+import { binaerAusUtf8, binaerBuffer, feld, istBinaer, kopf, liste, segmente, text, type Binaer, type Skalar } from './wire.js';
 import { FintsFehler, type Dialog, type Schritt } from './dialog.js';
 
 const datum8 = (d: string) => d.replace(/-/g, '');
@@ -84,6 +84,33 @@ export async function umsaetzeHolen(d: Dialog, iban: string, von: string, bis: s
   return { art: 'ok', format, dateien };
 }
 
+// ---------------------------------------------------------------- TAN-Medien
+
+/** TAN-Medien abfragen (HKTAB) – nötig, wenn das Verfahren die Bezeichnung des Mediums verlangt (z. B. SecureGo plus) */
+export function tanMedienAuftrag(p: Bankparameter): Auftrag | null {
+  const v = version(p, 'HKTAB', [5, 4]);
+  return v ? { typ: 'HKTAB', version: v, daten: ['0', 'A'] } : null;
+}
+
+/**
+ * Bezeichnungen der TAN-Medien aus HITAB (aktive zuerst). Je Medium eine Gruppe: Klasse, Status (1 = aktiv), in v5 die
+ * Sicherheitsfunktion, Kartennummer, Folgenummer, Kartenart, Kontoverbindung (4), gültig ab/bis, Listennummer, Bezeichnung.
+ */
+export function tanMedienAuswerten(a: Antwort): string[] {
+  const s = segmente(a.segmente, 'HITAB')[0];
+  if (!s) return [];
+  const v = kopf(s).version;
+  const aktiv: string[] = [];
+  const andere: string[] = [];
+  for (let i = 1; feld(s, i) !== undefined; i++) {
+    const g = liste(feld(s, i)).map((x: Skalar) => text(x));
+    const name = g[v >= 5 ? 13 : 12]?.trim();
+    if (!name) continue;
+    (g[1] === '1' ? aktiv : andere).push(name);
+  }
+  return [...new Set([...aktiv, ...andere])];
+}
+
 // ---------------------------------------------------------------- Saldo
 
 export function saldoAuftrag(p: Bankparameter, k: BankKonto): Auftrag {
@@ -152,8 +179,11 @@ export function painKopf(xml: string): { descriptor: string; summe: number; anza
   if (!ns) throw new FintsFehler('Die SEPA-Datei hat keinen pain-Namensraum.');
   const gh = block(xml, 'GrpHdr');
   const pmt = block(xml, 'PmtInf');
-  const iban = xtext(pmt, 'DbtrAcct/Id/IBAN') ?? xtext(pmt, 'CdtrAcct/Id/IBAN');
-  const bic = xtext(pmt, 'DbtrAgt/FinInstnId/BICFI') ?? xtext(pmt, 'DbtrAgt/FinInstnId/BIC') ?? xtext(pmt, 'CdtrAgt/FinInstnId/BICFI') ?? xtext(pmt, 'CdtrAgt/FinInstnId/BIC');
+  // Konto des Vereins: bei Überweisungen (pain.001) der Auftraggeber (Dbtr…), bei Lastschriften (pain.008) der Gläubiger (Cdtr…) –
+  // die jeweils andere Seite steht in jeder Transaktion und darf nicht gemeint sein
+  const seite = /pain\.008/.test(ns) ? 'Cdtr' : 'Dbtr';
+  const iban = xtext(pmt, `${seite}Acct/Id/IBAN`);
+  const bic = xtext(pmt, `${seite}Agt/FinInstnId/BICFI`) ?? xtext(pmt, `${seite}Agt/FinInstnId/BIC`);
   return {
     descriptor: ns, summe: Number(xtext(gh, 'CtrlSum') ?? '0'), anzahl: Number(xtext(gh, 'NbOfTxs') ?? '0'),
     iban: iban ? iban.replace(/\s/g, '').toUpperCase() : null, bic, zahlungsbloecke: bloecke(xml, 'PmtInf').length,

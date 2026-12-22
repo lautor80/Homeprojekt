@@ -53,6 +53,15 @@ export const K = {
       { name: 'betrag', text: 'Rechnungsbetrag', beispiel: 160 }, { name: 'angelegt_am', text: 'Rechnungsdatum', beispiel: '2026-11-01' }, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: 'Hallenrechnung {rgnr}', korrespondent: '{kunde}', dokumenttyp: 'Hallenrechnung', speicherpfad: 'Buchhaltung', datum: '{angelegt_am}', felder: { Betrag: '{betrag}', DOKID: '{rgnr}' } },
   },
+  fiKontoauszug: {
+    id: 'fi.kontoauszug', text: 'Kontoauszug (PDF per FinTS von der Bank abgerufen, FI-Belege)',
+    beschreibung: 'PDF-Kontoauszüge, die der Bankabruf (Bankimport „Von der Bank abrufen“ bzw. Job „Kontoumsätze abrufen“) von der Bank holt. Eigener Dokumenttyp, damit sie nicht als offene FI-Belege im Bankimport erscheinen.',
+    platzhalter: [{ name: 'iban', text: 'IBAN des Kontos', beispiel: 'DE02120300000000202051' }, { name: 'konto', text: 'Kontobezeichnung der Bank', beispiel: 'Girokonto' },
+      { name: 'nummer', text: 'Auszugsnummer', beispiel: 12 }, { name: 'jahr', text: 'Jahr des Auszugs', beispiel: 2026 },
+      { name: 'von', text: 'Zeitraum von', beispiel: '2026-11-01' }, { name: 'bis', text: 'Zeitraum bis (sonst Abrufdatum)', beispiel: '2026-11-30' },
+      { name: 'fi_belegpfad', text: 'FI-Speicherpfad aus den Stammdaten', beispiel: 'Buchhaltung' }, PH.heute, PH.benutzer, PH_DOKID],
+    standard: { titel: 'Kontoauszug {jahr}/{nummer} {konto}', dokumenttyp: 'Kontoauszug', speicherpfad: '{fi_belegpfad}', datum: '{bis}', notiz: 'Per FinTS abgerufen ({iban}, Vereinsportal)' },
+  },
   fiKassensturz: {
     id: 'fi.kassensturz', text: 'Kassensturz (Protokoll der Kassenzählung, FI-Belege)',
     beschreibung: 'PDF, das beim Speichern eines Kassensturzes entsteht. Eigener Dokumenttyp, damit es nicht als offener FI-Beleg im Bankimport erscheint; „Differenz buchen“ verknüpft es mit der Differenzbuchung.',
