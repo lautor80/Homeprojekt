@@ -47,8 +47,9 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       PORTAL_MODULES: ${PORTAL_MODULES:-*}
       GOTENBERG_URL: http://gotenberg:3000
-      SECURE_COOKIES: ${SECURE_COOKIES:-auto}
-      TRUST_PROXY: ${TRUST_PROXY:-auto}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      HEIMNETZ: ${HEIMNETZ:-}
       # Schlüssel für Zugangsdaten zu Fremdsystemen (Tokens, Passwörter) – mind. 16 Zeichen, z. B. „openssl rand -base64 32“.
       # Getrennt von den Sicherungen aufbewahren; ohne ihn lassen sich verschlüsselte Zugangsdaten nicht mehr lesen.
       PORTAL_SCHLUESSEL: ${PORTAL_SCHLUESSEL:-}

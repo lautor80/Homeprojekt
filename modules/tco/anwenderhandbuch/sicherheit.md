@@ -42,6 +42,8 @@ Was bei **Was tun** steht, betrifft teils den Server, zum Beispiel einen Eintrag
 
 ![Einstellungen: Minuten bis zur Abmeldung und je Rolle ein Haken für die Zwei-Faktor-Pflicht, in Klammern Benutzer und wie viele noch ohne zweiten Faktor sind (Testdaten)](bilder/sicherheit-einstellungen.png)
 
+Denselben Haken gibt es auch direkt an der Rolle unter **Administration → Rollen** (siehe [Benutzer und Rollen](kapitel:tco-benutzer-rollen)); beide Stellen zeigen denselben Stand.
+
 Hakst du eine Rolle an, gilt für jeden Benutzer mit dieser Rolle:
 
 1. Nach dem nächsten Klick sieht er nur noch die Seite **Zwei-Faktor-Anmeldung einrichten**. Das gilt auch für Sitzungen, die schon laufen.
@@ -102,7 +104,7 @@ Einträge bleiben ein Jahr. Aus denselben Einträgen zählt das Portal die Fehlv
 
 ## Gut zu wissen
 
-- Wechselt ein Weltenwandler in einen anderen Benutzer, steht in den Änderungsbelegen „anna (über torsten)“, im Anmeldeprotokoll „Benutzer gewechselt“ mit dem Namen dahinter. Zu einem Konto mit Zwei-Faktor-Anmeldung wechselt nur, wer sich selbst mit zweitem Faktor angemeldet hat.
+- Wechselt ein Weltenwandler in einen anderen Benutzer, steht in den Änderungsbelegen „… im Auftrag von …“, im Anmeldeprotokoll „Benutzer gewechselt“ mit dem Namen dahinter. Zu einem Konto mit Zwei-Faktor-Anmeldung wechselt nur, wer sich selbst mit zweitem Faktor angemeldet hat.
 - Die Sperren nach Fehlversuchen: 10 falsche Kennwörter je Konto und Adresse oder 30 je Adresse über alle Konten sperren für 15 Minuten. Ein Konto lässt sich von außen nie ganz aussperren.
 
 ## Wenn etwas nicht klappt
@@ -111,5 +113,5 @@ Einträge bleiben ein Jahr. Aus denselben Einträgen zählt das Portal die Fehlv
 | --- | --- |
 | Jemand wird ständig abgemeldet | Minuten bei **Abmeldung bei Inaktivität** erhöhen. |
 | Ein Benutzer kommt nach dem Einschalten der Pflicht nicht weiter, weil er kein Smartphone hat | Haken bei seiner Rolle wieder entfernen oder ihm eine Rolle ohne Pflicht geben. Authenticator-Apps gibt es auch für den Rechner, z. B. die Passwort-App von Windows oder macOS. |
-| Im Check steht „Reverse Proxy ohne Vertrauen“ | Im Portainer-Stack `TRUST_PROXY=auto` setzen und neu bereitstellen. |
+| Im Check steht „Reverse Proxy ohne Vertrauen“ | Im Portainer-Stack `TRUST_PROXY=true` setzen und neu bereitstellen. |
 | Im Check steht „Zugangsdaten unverschlüsselt“ | Im Portainer-Stack `PORTAL_SCHLUESSEL` setzen (siehe [Anhang: Technik](kapitel:tco-anhang-technik)). |

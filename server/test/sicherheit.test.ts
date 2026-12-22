@@ -1,7 +1,7 @@
 /** Härtung nach außen – reine Logik (ohne Datenbank): Header, Proxy-Vertrauen, Zähler der Sperren */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CSP, HSTS, Zaehler, eigenesNetz, perHttps, proxyEinstellung, proxyOhneVertrauen, proxyVertrauen, sicherheitsHeader } from '../src/sicherheit.js';
+import { CSP, HSTS, Zaehler, cookieSicher, eigenesNetz, imNetz, netzeLesen, perHttps, proxyEinstellung, proxyOhneVertrauen, proxyVertrauen, sicherheitsHeader } from '../src/sicherheit.js';
 
 test('Sicherheits-Header: Grundschutz immer, HSTS nur über HTTPS, CSP nur für HTML und nur eingeschaltet', () => {
   const daten = sicherheitsHeader({ https: false, html: false, csp: true });
@@ -96,4 +96,32 @@ test('Zähler: Speicher ist gedeckelt – erfundene Schlüssel verdrängen die �
   t += 70_000;                             // alles abgelaufen, Putzen nach einer Minute
   z.zaehlen('frisch');
   assert.equal(z.groesse, 1);
+});
+
+test('Heimnetz: CIDR-Liste lesen, Adressen prüfen (auch ::ffff:), ungültige Einträge melden', () => {
+  const warn: string[] = [];
+  const n = netzeLesen(' 192.168.178.0/24 , 10.0.0.0/8, quatsch, 300.1.1.1/8, 172.16.5.4', (t) => warn.push(t));
+  assert.equal(n.length, 3);
+  assert.equal(warn.length, 2);
+  assert.equal(imNetz('192.168.178.20', n), true);
+  assert.equal(imNetz('::ffff:192.168.178.20', n), true);
+  assert.equal(imNetz('192.168.179.20', n), false);
+  assert.equal(imNetz('10.200.3.4', n), true);
+  assert.equal(imNetz('172.16.5.4', n), true, 'ohne /… genau eine Adresse');
+  assert.equal(imNetz('172.16.5.5', n), false);
+  assert.equal(imNetz('2001:db8::1', n), false, 'IPv6 nie Heimnetz');
+  assert.equal(imNetz(undefined, n), false);
+  assert.deepEqual(netzeLesen(''), []);
+  assert.equal(imNetz('0.0.0.1', netzeLesen('0.0.0.0/0')), true);
+});
+
+test('Sitzungs-Cookie: Secure mit SECURE_COOKIES – Ausnahme nur direkt per http aus dem Heimnetz', () => {
+  const heimnetz = netzeLesen('192.168.178.0/24');
+  const basis = { secureCookies: true, https: false, weitergeleitet: false, verbindung: '192.168.178.20', heimnetz };
+  assert.equal(cookieSicher({ ...basis, secureCookies: false }), false, 'ohne SECURE_COOKIES wie bisher');
+  assert.equal(cookieSicher(basis), false, 'direkt aus dem Heimnetz per http: Anmeldung bleibt möglich');
+  assert.equal(cookieSicher({ ...basis, https: true }), true, 'HTTPS immer Secure');
+  assert.equal(cookieSicher({ ...basis, weitergeleitet: true }), true, 'über Pangolin (X-Forwarded-For) immer Secure, auch wenn der Proxy-Client im Heimnetz steht');
+  assert.equal(cookieSicher({ ...basis, verbindung: '203.0.113.7' }), true, 'direkt von außen: Secure');
+  assert.equal(cookieSicher({ ...basis, heimnetz: [] }), true, 'ohne HEIMNETZ keine Ausnahme');
 });

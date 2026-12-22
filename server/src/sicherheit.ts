@@ -113,6 +113,53 @@ export const proxyOhneVertrauen = (trustProxy: ProxyVertrauen, headers: Record<s
   trustProxy === false && !!headers['x-forwarded-for'];
 
 /**
+ * Heimnetz (22.12.2026, Konzept „Sicherheit und Claude-Zugriff“, Abschnitt 5): Netze, aus denen das Portal auch DIREKT über
+ * http (ohne Reverse Proxy) erreichbar bleibt, obwohl SECURE_COOKIES=true gilt. Einstellung HEIMNETZ als Liste von
+ * IPv4-Netzen in CIDR-Schreibweise, durch Komma getrennt (z. B. „192.168.178.0/24“). Leer = keine Ausnahme.
+ */
+export type Netz = { basis: number; maske: number };
+
+const ipv4 = (ip: string): number | null => {
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/i.exec(ip.trim());
+  if (!m) return null;
+  const t = m.slice(1).map(Number);
+  if (t.some((x) => x > 255)) return null;
+  return ((t[0] << 24) >>> 0) + (t[1] << 16) + (t[2] << 8) + t[3];
+};
+
+/** „192.168.178.0/24, 10.0.0.0/8“ → Netze; ungültige Einträge werden übergangen (und gemeldet) */
+export function netzeLesen(v: string | undefined, warnen: (t: string) => void = () => {}): Netz[] {
+  const netze: Netz[] = [];
+  for (const roh of (v ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
+    const [ip, bits = '32'] = roh.split('/');
+    const b = ipv4(ip);
+    const n = Number(bits);
+    if (b === null || !/^\d{1,2}$/.test(bits) || n > 32) { warnen(`HEIMNETZ: „${roh}“ ist kein IPv4-Netz (z. B. 192.168.178.0/24) – übergangen.`); continue; }
+    const maske = n === 0 ? 0 : (0xffffffff << (32 - n)) >>> 0;
+    netze.push({ basis: (b & maske) >>> 0, maske });
+  }
+  return netze;
+}
+
+/** liegt die Adresse in einem der Netze? (IPv4 und IPv4-in-IPv6 wie ::ffff:192.168.178.20) */
+export function imNetz(ip: string | undefined | null, netze: Netz[]): boolean {
+  if (!ip || !netze.length) return false;
+  const a = ipv4(ip);
+  return a !== null && netze.some((n) => ((a & n.maske) >>> 0) === n.basis);
+}
+
+/**
+ * Sitzungs-Cookie mit „Secure“? Ohne SECURE_COOKIES nie. Mit SECURE_COOKIES immer – außer die Anfrage kommt DIREKT (ohne
+ * X-Forwarded-For, also nicht über Pangolin/Proxy) per http aus dem Heimnetz: Dann bleibt die Anmeldung im Heimnetz über
+ * http://<server>:<port> möglich. Über den Proxy (auch wenn der Proxy-Client selbst im Heimnetz steht) gilt immer „Secure“.
+ */
+export function cookieSicher(o: { secureCookies: boolean; https: boolean; weitergeleitet: boolean; verbindung: string | undefined | null; heimnetz: Netz[] }): boolean {
+  if (!o.secureCookies) return false;
+  if (o.https) return true;
+  return !(!o.weitergeleitet && imNetz(o.verbindung, o.heimnetz));
+}
+
+/**
  * Zähler je Schlüssel in einem Zeitfenster (im Speicher). Abgelaufene Einträge werden beim Schreiben entfernt, die
  * Anzahl der Einträge ist gedeckelt (die ältesten fallen heraus).
  */

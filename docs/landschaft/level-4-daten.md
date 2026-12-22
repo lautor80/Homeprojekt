@@ -13,7 +13,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `core.password_tokens` |  |  |  |  |  |  |  |  |  |  | ● | ● |  |  |
 | `core.push_geraete` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `core.role_permissions` |  |  | ● |  |  |  |  |  | ● |  | ● |  |  | ● |
-| `core.roles` | ● |  | ● |  |  |  |  |  | ● |  | ● |  | ● | ● |
+| `core.roles` | ● |  | ● |  |  |  |  |  | ● |  | ● | ● | ● | ● |
 | `core.sessions` | ● |  |  |  |  |  |  |  |  |  | ● | ● | ● |  |
 | `core.settings` |  |  |  |  |  |  |  |  |  |  | ● | ● |  |  |
 | `core.sperren` |  |  | ● |  |  |  |  |  |  |  | ● | ● |  | ● |

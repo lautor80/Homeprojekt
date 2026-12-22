@@ -65,12 +65,12 @@ export async function sicherheitsCheck(req: FastifyRequest): Promise<Pruefpunkt[
 
   // Cookie und Proxy
   if (config.secureCookies === false && https) {
-    p.push({ id: 'cookie', stufe: 'warnung', titel: 'Sitzungs-Cookie ohne „nur über HTTPS“', text: 'Das Portal wird per HTTPS aufgerufen, das Sitzungs-Cookie ist aber nicht als „nur über HTTPS“ markiert (SECURE_COOKIES=false).', tun: 'Im Stack SECURE_COOKIES=auto setzen (Vorgabe der aktuellen Stack-Dateien) und den Stack neu bereitstellen.' });
+    p.push({ id: 'cookie', stufe: 'warnung', titel: 'Sitzungs-Cookie ohne „nur über HTTPS“', text: 'Das Portal wird per HTTPS aufgerufen, das Sitzungs-Cookie ist aber nicht als „nur über HTTPS“ markiert (SECURE_COOKIES=false).', tun: 'Im Stack SECURE_COOKIES=true setzen (Vorgabe der aktuellen Stack-Dateien; Heimnetz per http bleibt über HEIMNETZ möglich) und den Stack neu bereitstellen.' });
   } else {
-    p.push({ id: 'cookie', stufe: 'ok', titel: 'Sitzungs-Cookie', text: config.secureCookies === 'auto' ? 'Nur über HTTPS, sobald per HTTPS angemeldet (SECURE_COOKIES=auto).' : config.secureCookies ? 'Immer nur über HTTPS (SECURE_COOKIES=true).' : 'Aufruf ohne HTTPS – im Heimnetz in Ordnung.' });
+    p.push({ id: 'cookie', stufe: 'ok', titel: 'Sitzungs-Cookie', text: config.secureCookies ? `Nur über HTTPS (SECURE_COOKIES=true)${config.heimnetz.length ? '; direkt per http aus dem HEIMNETZ weiterhin möglich' : ''}.` : 'Aufruf ohne HTTPS – im Heimnetz in Ordnung.' });
   }
   if (config.trustProxy === false && ueberProxy) {
-    p.push({ id: 'proxy', stufe: 'warnung', titel: 'Reverse Proxy ohne Vertrauen', text: 'Anfragen kommen über einen Proxy, das Portal vertraut ihm aber nicht (TRUST_PROXY=false). Alle Besucher haben dann dieselbe Adresse – die Sperre je Adresse wirkt nicht, das Anmeldeprotokoll zeigt die Adresse des Proxys.', tun: 'Im Stack TRUST_PROXY=auto setzen (Vorgabe der aktuellen Stack-Dateien) und den Stack neu bereitstellen.' });
+    p.push({ id: 'proxy', stufe: 'warnung', titel: 'Reverse Proxy ohne Vertrauen', text: 'Anfragen kommen über einen Proxy, das Portal vertraut ihm aber nicht (TRUST_PROXY=false). Alle Besucher haben dann dieselbe Adresse – die Sperre je Adresse wirkt nicht, das Anmeldeprotokoll zeigt die Adresse des Proxys.', tun: 'Im Stack TRUST_PROXY=true setzen (Vorgabe der aktuellen Stack-Dateien) und den Stack neu bereitstellen.' });
   } else {
     p.push({ id: 'proxy', stufe: 'ok', titel: 'Adresse der Besucher', text: ueberProxy ? `Über den Proxy erkannt – deine Adresse: ${req.ip}.` : `Direkter Aufruf – deine Adresse: ${req.ip}.` });
   }
@@ -83,7 +83,7 @@ export async function sicherheitsCheck(req: FastifyRequest): Promise<Pruefpunkt[
   p.push(admins.length
     ? { id: 'admin2fa', stufe: 'warnung', titel: 'Administratoren ohne Zwei-Faktor-Anmeldung', text: `Ohne zweiten Faktor: ${admins.map((a) => a.username).join(', ')}. Wer deren Kennwort kennt, kann alles im Portal.`, tun: 'Unten bei der Rolle „Administrator“ die Zwei-Faktor-Pflicht einschalten – oder die Benutzer richten sie im Benutzermenü selbst ein.' }
     : { id: 'admin2fa', stufe: 'ok', titel: 'Administratoren', text: 'Alle aktiven Administratoren nutzen die Zwei-Faktor-Anmeldung.' });
-  const [{ n: pflicht }] = await sql`select count(*)::int as n from core.roles where zweifaktor_pflicht`;
+  const [{ n: pflicht }] = await sql`select count(*)::int as n from core.roles where zwei_faktor_pflicht`;
   if (!pflicht) p.push({ id: 'pflicht', stufe: 'hinweis', titel: 'Keine Zwei-Faktor-Pflicht', text: 'Keine Rolle verlangt die Zwei-Faktor-Anmeldung – sie ist für alle freiwillig.', tun: 'Für Rollen mit weitreichenden Rechten (Administrator, Vorstand, Kassenwart) die Pflicht einschalten.' });
 
   // Sitzungen
@@ -160,7 +160,7 @@ export async function sicherheitRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Administration → System → Sicherheit
   app.get('/api/admin/sicherheit', { preHandler: requireAuth('core.sicherheit:display') }, async (req) => {
     const rollen = await sql`
-      select r.id, r.name, r.zweifaktor_pflicht as pflicht,
+      select r.id, r.name, r.zwei_faktor_pflicht as pflicht,
              count(distinct u.id) filter (where u.active)::int as benutzer,
              count(distinct u.id) filter (where u.active and z.user_id is null)::int as ohne
         from core.roles r
@@ -168,7 +168,7 @@ export async function sicherheitRoutes(app: FastifyInstance) {
         left join core.users u on u.id = ur.user_id
         left join core.zwei_faktor z on z.user_id = u.id and z.aktiv_seit is not null
        where r.id <> 'WELTENWANDLER'
-       group by r.id, r.name, r.zweifaktor_pflicht order by r.name`;
+       group by r.id, r.name, r.zwei_faktor_pflicht order by r.name`;
     return {
       check: await sicherheitsCheck(req),
       inaktivMinuten: await inaktivMinuten(),
@@ -182,7 +182,7 @@ export async function sicherheitRoutes(app: FastifyInstance) {
     await change(req, async (tx) => {
       await tx`insert into core.settings (key, value) values ('sicherheit.inaktiv_minuten', ${tx.json(b.inaktivMinuten)})
                on conflict (key) do update set value = excluded.value`;
-      await tx`update core.roles set zweifaktor_pflicht = (id = any(${b.pflichtRollen})) where zweifaktor_pflicht <> (id = any(${b.pflichtRollen}))`;
+      await tx`update core.roles set zwei_faktor_pflicht = (id = any(${b.pflichtRollen})) where zwei_faktor_pflicht <> (id = any(${b.pflichtRollen}))`;
     }, { action: 'SICHERHEIT_EINSTELLEN' });
     inaktivCacheLeeren();
     return { text: 'Gespeichert.' };

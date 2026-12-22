@@ -139,7 +139,7 @@ test('Zwei-Faktor-Pflicht je Rolle: erst einrichten, dann arbeiten; abschalten g
   ok(await k('POST', '/api/auth/zwei-faktor/aktivieren', { code: code(e.geheimnis, schrittZu(Date.now())) }));
   assert.equal(ok(await k('GET', '/api/auth/me')).user.zweiFaktorPflicht, false);
   ok(await k('GET', '/api/audit?limit=1'));
-  assert.match(JSON.stringify((await k('POST', '/api/auth/zwei-faktor/abschalten', { passwort: 'kassi-passwort' })).body), /Rolle verlangt/);
+  assert.match(JSON.stringify((await k('POST', '/api/auth/zwei-faktor/abschalten', { passwort: 'kassi-passwort' })).body), /Pflicht/);
 
   // neue Anmeldung: Kennwort allein genügt nicht mehr
   const k2 = client('198.51.100.52');
@@ -164,9 +164,11 @@ test('Anmeldeprotokoll für Administratoren: filtern nach Ergebnis und Konto', a
 });
 
 test('Weltenwandler: Änderungsbelege nennen den Benutzer der Sitzung mit', () => {
-  const req = { user: { id: 'u1', username: 'anna', ursprung: { id: 'u0', username: 'torsten' } }, sitzung: 'h' } as never;
-  assert.equal(changeCtx(req).username, 'anna (über torsten)');
-  assert.equal(changeCtx({ user: { id: 'u1', username: 'anna', ursprung: null }, sitzung: 'h' } as never).username, 'anna');
+  // Beleg „anna im Auftrag von torsten“ (PR 932): Benutzer bleibt anna, echter Benutzer torsten
+  const req = { user: { id: 'u1', username: 'anna', echterBenutzer: 'torsten' }, sitzung: 'h' } as never;
+  assert.equal(changeCtx(req).username, 'anna');
+  assert.equal(changeCtx(req).echterBenutzer, 'torsten');
+  assert.equal(changeCtx({ user: { id: 'u1', username: 'anna' }, sitzung: 'h' } as never).echterBenutzer, null);
 });
 
 test('Zugangsdaten: mit PORTAL_SCHLUESSEL verschlüsselt gespeichert, im Portal im Klartext lesbar', async () => {

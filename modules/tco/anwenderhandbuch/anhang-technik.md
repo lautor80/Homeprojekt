@@ -83,7 +83,7 @@ n8n: Sendet E-Mail
 - Kennwörter werden nur als Hash gespeichert. Zwei-Faktor-Anmeldung kann jeder Benutzer einschalten, für einzelne Rollen kann der Administrator sie zur Pflicht machen ([Sicherheit](kapitel:tco-sicherheit)).
 - Zugangsdaten der Schnittstellen (Tokens, Passwörter, Schlüssel) und die Geheimnisse der Zwei-Faktor-Anmeldung verschlüsselt das Portal, sobald im Stack `PORTAL_SCHLUESSEL` gesetzt ist (mindestens 16 Zeichen, z. B. mit `openssl rand -base64 32` erzeugt). Beim nächsten Start stellt es alles Vorhandene um. Den Schlüssel getrennt von den Sicherungen aufbewahren, zum Beispiel im Passwortmanager: Wer eine Sicherung auf einem neuen Server einspielt, braucht ihn dort auch, sonst müssen alle Zugänge neu eingetragen werden. Angezeigt werden Zugangsdaten nie ganz.
 - Jede Änderung an Daten erzeugt einen unveränderlichen Änderungsbeleg, jede Anmeldung einen Eintrag im Anmeldeprotokoll.
-- Die Stacks setzen `SECURE_COOKIES=auto` und `TRUST_PROXY=auto`: Das Sitzungs-Cookie ist „nur über HTTPS“, sobald per HTTPS angemeldet wird, und einem Reverse Proxy im eigenen Netz (Pangolin, Docker-Netz) glaubt das Portal die Adresse des Besuchers. Im Heimnetz geht die Anmeldung weiter über `http://<Server>:<Port>`. Ob das bei dir greift, zeigt der Sicherheits-Check unter **Administration → System → Sicherheit**.
+- Die Portainer-Stacks setzen `SECURE_COOKIES=true` und `TRUST_PROXY=true`: Das Sitzungs-Cookie ist „nur über HTTPS“, und dem Reverse Proxy (Pangolin) glaubt das Portal die Adresse des Besuchers. Direkt im Heimnetz (Netze in `HEIMNETZ`) geht die Anmeldung weiter über `http://<Server>:<Port>`. Ob das bei dir greift, zeigt der Sicherheits-Check unter **Administration → System → Sicherheit**.
 
 ## Wenn etwas nicht klappt
 

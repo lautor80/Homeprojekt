@@ -4,8 +4,8 @@ import { BusyIndicator, FlexBox, MessageStrip } from '@ui5/webcomponents-react';
 import { api, ApiError, SITZUNG_PRUEFEN } from './api';
 import { SessionContext, type Me, benutzerMerken } from './session';
 import { einstellungenUebernehmen } from './benutzerEinstellungen';
-import { ForcedPasswordPage, KennwortSetzenPage, LoginPage, SetupPage, ZweiFaktorPflichtPage } from './pages/AuthPages';
-import { ZweiFaktorDialog } from './shell/ZweiFaktorDialog';
+import { ForcedPasswordPage, KennwortSetzenPage, LoginPage, SetupPage } from './pages/AuthPages';
+import { ZweiFaktorPflichtSeite } from './shell/ZweiFaktorPflichtSeite';
 import { allModules, enabledModules } from './modules';
 import { ShellMitHilfe } from './shell/Shell';
 import { SeitenRahmen } from './shell/SeitenRahmen';
@@ -146,10 +146,11 @@ export function App() {
     }
     case 'ready':
       if (state.me.user.mustChangePassword) return <ForcedPasswordPage onDone={load} onLogout={logout} />;
+      // Zwei-Faktor-Pflicht über eine Rolle: erst einrichten, dann weiter (Server lässt bis dahin nur /api/auth/ zu)
       if (state.me.user.zweiFaktorPflicht) {
         return (
           <SessionContext.Provider value={{ me: state.me, reload: load, logout }}>
-            <ZweiFaktorPflichtPage onDone={load} onLogout={logout} dialog={(zu) => <ZweiFaktorDialog pflicht onClose={zu} />} />
+            <ZweiFaktorPflichtSeite onDone={load} onLogout={logout} />
           </SessionContext.Provider>
         );
       }

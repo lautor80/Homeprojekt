@@ -119,9 +119,8 @@ export async function authRoutes(app: FastifyInstance) {
         vorname: vorname || vornameAusAnzeigename(u.displayName),
         email: u.email,
         mustChangePassword: u.mustChangePassword,
-        roles: u.roles,
-        // Zwei-Faktor-Pflicht der Rolle noch offen: Die Oberfläche zeigt nur die Einrichtung (wie beim Pflicht-Kennwortwechsel)
         zweiFaktorPflicht: !!u.zweiFaktorFehlt,
+        roles: u.roles,
       },
       // persönliche Einstellungen (#646) – gelten auf allen Geräten
       einstellungen: u.apiKey ? null : await einstellungenLesen(u.id),

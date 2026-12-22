@@ -32,7 +32,7 @@ async function ziele(req: FastifyRequest) {
            (select string_agg(r.name, ', ' order by r.name) from core.user_roles x join core.roles r on r.id = x.role_id
              where x.user_id = u.id and x.role_id <> ${WELTENWANDLER}) as rollen,
            (exists(select 1 from core.zwei_faktor z where z.user_id = u.id and z.aktiv_seit is not null)
-            or exists(select 1 from core.user_roles x join core.roles r on r.id = x.role_id where x.user_id = u.id and r.zweifaktor_pflicht)) as zweifaktor
+            or exists(select 1 from core.user_roles x join core.roles r on r.id = x.role_id where x.user_id = u.id and r.zwei_faktor_pflicht)) as zweifaktor
       from core.users u join core.user_roles ur on ur.user_id = u.id and ur.role_id = ${WELTENWANDLER}
      where u.active and not u.must_change_password
      order by u.display_name, u.username`;

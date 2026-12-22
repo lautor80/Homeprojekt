@@ -2,7 +2,7 @@
 --  - core.anmeldungen: dauerhaftes Anmeldeprotokoll (Erfolg, Fehlversuch, Sperre, Abmeldung, Benutzerwechsel). Daraus zählt
 --    das Portal auch die Fehlversuche je Konto/Adresse – die Sperre endet nicht mehr mit einem Neustart des Containers.
 --  - core.sessions: letzte Bedienung (Abmeldung bei Inaktivität), ob mit zweitem Faktor angemeldet, Gerät für „Meine Sitzungen“
---  - core.roles: Zwei-Faktor-Pflicht je Rolle
+--  Zwei-Faktor-Pflicht je Rolle: core.roles.zwei_faktor_pflicht aus 038_aenderungsbeleg_im_auftrag.sql (PR 932)
 create table if not exists core.anmeldungen (
   id         bigserial primary key,
   zeit       timestamptz not null default now(),
@@ -24,4 +24,3 @@ alter table core.sessions add column if not exists zweifaktor boolean not null d
 update core.sessions set zuletzt_aktiv = created_at where zuletzt_aktiv is null;
 alter table core.sessions alter column zuletzt_aktiv set default now();
 
-alter table core.roles add column if not exists zweifaktor_pflicht boolean not null default false;
