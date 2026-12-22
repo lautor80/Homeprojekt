@@ -19,7 +19,7 @@ import {
   alterAm, ausSpielergebnis, ausTermin, bildrechtePruefen, BILDER_MAX, einreichenFehler, fbText, igFehler, igText, KANAELE, KANAELE_FERTIG, KANAL_TEXT, PUB_SEITE, vierAugen, wpInhalt,
   type BildInfo, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
 } from './regeln.js';
-import { beitragSenden, beitragZuruecknehmen, medienHochladen, V_WORDPRESS, WpFehler } from './wordpress.js';
+import { beitragSchlagwoerter, beitragSenden, beitragZuruecknehmen, jahrSchlagwort, medienHochladen, V_WORDPRESS, WpFehler } from './wordpress.js';
 import {
   fbBeitragAendern, fbBeitragAnlegen, fbBeitragLoeschen, fbBildHochladen, fbEingerichtet, FbFehler, fbPruefen, fbTokenStand, V_FACEBOOK,
 } from './facebook.js';
@@ -295,13 +295,17 @@ const ohneBilder = (text: string) => text.split('\n').filter((z) => !/^\{Bild:\d
 /** WordPress-HTML: Absätze, Listen, Verknüpfungen – ohne die Inline-Stile der Mail */
 export const wpText = (text: string) => textHtml(ohneBilder(text)).replace(/ style="[^"]*"/g, '').replace(/ target="_blank"/g, '');
 
-export interface Ergebnis { kanal: Kanal; ok: boolean; text: string; link: string | null }
+export interface Ergebnis { kanal: Kanal; ok: boolean; text: string; link: string | null; hinweis?: string }
+
+/** Kalenderjahr in deutscher Zeit (beim ersten Übertragen: heute) */
+export const wpJahr = (jetzt = new Date()) => Number(new Intl.DateTimeFormat('de-DE', { year: 'numeric', timeZone: 'Europe/Berlin' }).format(jetzt));
 
 async function wordpressSenden(db: Db, id: number): Promise<Ergebnis> {
   const v = await verbindungLesen(V_WORDPRESS);
   const cfg = await cfgLesen(db);
   const b = await beitragLesen(db, id);
-  const [kz] = await db`select extern_id, medien from tco.pub_kanaele where beitrag_id = ${id} and kanal = 'WORDPRESS'`;
+  const [kz] = await db`select extern_id, medien, extract(year from veroeffentlicht_am at time zone 'Europe/Berlin')::int as jahr
+                          from tco.pub_kanaele where beitrag_id = ${id} and kanal = 'WORDPRESS'`;
   const k = b.kanaele.find((x) => x.kanal === 'WORDPRESS')!;
   const medien: Record<string, { id: number; url: string }> = { ...((kz?.medien as Record<string, { id: number; url: string }>) ?? {}) };
   try {
@@ -315,16 +319,23 @@ async function wordpressSenden(db: Db, id: number): Promise<Ergebnis> {
     const kategorie = k.kategorie ?? cfg.wp_kategorie;
     // ein schon veröffentlichter Beitrag bleibt veröffentlicht, auch wenn neue Beiträge als Entwurf angelegt werden
     const status = k.extern_status === 'publish' ? 'publish' : cfg.wp_status;
-    const r = await beitragSenden(v, k.status === 'ZURUECKGENOMMEN' ? null : (kz?.extern_id as string | null) ?? null, {
+    const externId = k.status === 'ZURUECKGENOMMEN' ? null : (kz?.extern_id as string | null) ?? null;
+    // Jahr als Schlagwort für die Jahresseiten der Homepage – Jahr der ersten Übertragung, damit ein Beitrag beim Ändern im Januar nicht ins neue Jahr rutscht
+    const jahr = (kz?.jahr as number | null) ?? wpJahr();
+    const sw = await jahrSchlagwort(v, jahr);
+    const vorhanden = externId ? await beitragSchlagwoerter(v, externId).catch(() => [] as number[]) : [];
+    const tags = sw.id && !vorhanden.includes(sw.id) ? [...vorhanden, sw.id] : vorhanden;
+    const r = await beitragSenden(v, externId, {
       title: b.titel,
       content: wpInhalt(wpText(b.text), b.link, weitere.map((x) => ({ url: medien[x.id]?.url ?? '', alt: b.titel })).filter((x) => x.url)),
-      status, featured_media: erstes ? medien[erstes.id]?.id ?? 0 : 0, categories: kategorie ? [kategorie] : [],
+      status, featured_media: erstes ? medien[erstes.id]?.id ?? 0 : 0, categories: kategorie ? [kategorie] : [], tags,
     });
     await withChange(SYSTEM, (tx) => tx`
       update tco.pub_kanaele set status = 'OK', extern_id = ${String(r.id)}, extern_link = ${r.link || null}, extern_status = ${r.status},
              medien = ${tx.json(medien as never)}, fehler = null, veroeffentlicht_am = coalesce(veroeffentlicht_am, now()), geaendert_am = now()
        where beitrag_id = ${id} and kanal = 'WORDPRESS'`);
-    return { kanal: 'WORDPRESS', ok: true, text: r.status === 'publish' ? 'auf der Homepage veröffentlicht' : 'als Entwurf in WordPress angelegt', link: r.link || null };
+    const text = r.status === 'publish' ? 'auf der Homepage veröffentlicht' : 'als Entwurf in WordPress angelegt';
+    return { kanal: 'WORDPRESS', ok: true, text, link: r.link || null, ...(sw.hinweis ? { hinweis: sw.hinweis } : {}) };
   } catch (e) {
     const text = e instanceof WpFehler ? e.message : `Unerwarteter Fehler: ${(e as Error).message}`;
     await withChange(SYSTEM, (tx) => tx`

@@ -20,7 +20,8 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
-const { geplanteVeroeffentlichen } = await import('../../modules/tco/server/veroeffentlichen/logik.js');
+const { geplanteVeroeffentlichen, wpJahr } = await import('../../modules/tco/server/veroeffentlichen/logik.js');
+const JAHR = String(wpJahr());
 const { ohneMetadaten } = await import('../../modules/tco/server/veroeffentlichen/routes.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -57,8 +58,9 @@ async function vorrat(c: ReturnType<typeof client>, anfang: string): Promise<any
 }
 
 // ---------------------------------------------------------------- nachgebautes WordPress
-interface WpPost { id: number; title: string; content: string; status: string; featured_media: number; categories: number[]; trash?: boolean }
-const wp = { medien: [] as { id: number; typ: string; bytes: number; alt?: string }[], posts: new Map<number, WpPost>(), aufrufe: [] as string[], auth: '', kaputt: false };
+interface WpPost { id: number; title: string; content: string; status: string; featured_media: number; categories: number[]; tags?: number[]; trash?: boolean }
+const wp = { medien: [] as { id: number; typ: string; bytes: number; alt?: string }[], posts: new Map<number, WpPost>(), aufrufe: [] as string[], auth: '', kaputt: false,
+  tags: new Map<number, string>([[150, '2025']]), tagsAnlegen: false };
 let wpServer: http.Server, wpUrl = '';
 const WP_AUTH = `Basic ${Buffer.from('portal:abcd efgh ijkl').toString('base64')}`;
 
@@ -83,6 +85,18 @@ function wpStart(): Promise<void> {
       }
       const m = /^\/wp\/v2\/media\/(\d+)$/.exec(pfad);
       if (req.method === 'POST' && m) { wp.medien.find((x) => x.id === Number(m[1]))!.alt = JSON.parse(body.toString()).alt_text; return json(200, { id: Number(m[1]) }); }
+      if (req.method === 'GET' && pfad.startsWith('/wp/v2/tags?')) {
+        const slug = new URL(`http://x${pfad}`).searchParams.get('slug');
+        return json(200, [...wp.tags].filter(([, n]) => n === slug).map(([id, n]) => ({ id, name: n, slug: n })));
+      }
+      if (req.method === 'POST' && pfad === '/wp/v2/tags') {
+        if (!wp.tagsAnlegen) return json(403, { code: 'rest_cannot_create', message: 'Du bist nicht berechtigt, Begriffe in dieser Taxonomie zu erstellen.' });
+        const id = 200 + wp.tags.size;
+        wp.tags.set(id, JSON.parse(body.toString()).name);
+        return json(201, { id });
+      }
+      const g = /^\/wp\/v2\/posts\/(\d+)\?/.exec(pfad);
+      if (req.method === 'GET' && g) return wp.posts.has(Number(g[1])) ? json(200, { tags: wp.posts.get(Number(g[1]))!.tags ?? [] }) : json(404, { code: 'rest_post_invalid_id', message: 'Ungültige Beitrags-ID.' });
       const p = /^\/wp\/v2\/posts(?:\/(\d+))?$/.exec(pfad);
       if (req.method === 'POST' && p) {
         const d = JSON.parse(body.toString());
@@ -300,6 +314,9 @@ test('Erneut übertragen: Bilder hochgeladen, Beitrag als Entwurf mit Beitragsbi
   assert.match(p.content, /<figure class="wp-block-image"><img src="[^"]+bild-101\.jpg"/);
   assert.ok(!p.content.includes('bild-100.jpg'), 'das Beitragsbild steht nicht noch einmal im Text');
   assert.equal((await vorrat(vera, 'PUB_FEHLER')).length, 0);
+  // Schlagwort fürs Jahr fehlt, der Autor darf keins anlegen: Beitrag geht ohne hinaus, die Meldung sagt, was zu tun ist
+  assert.deepEqual(p.tags, []);
+  assert.match(r.body.meldung, new RegExp(`Übertragen\\. Das Schlagwort „${JAHR}“ gibt es in WordPress noch nicht`));
 });
 
 test('Überarbeiten: zurück in den Entwurf, neue Freigabe ändert denselben WordPress-Beitrag, Bilder nicht doppelt', async () => {
@@ -317,6 +334,27 @@ test('Überarbeiten: zurück in den Entwurf, neue Freigabe ändert denselben Wor
   assert.equal(wp.medien.length, 2);
   const p = wp.posts.get(500)!;
   assert.deepEqual([p.title, p.status, p.categories], ['Weihnachtsfeier 2026 – Rückblick', 'publish', [5]]);
+  assert.deepEqual(p.tags, []);
+  assert.match(r.body.meldung, /^Freigegeben und auf der Homepage veröffentlicht\. Das Schlagwort/);
+});
+
+test('Jahr als Schlagwort: wird angelegt, wenn erlaubt; von Hand gesetzte Schlagwörter bleiben; vorhandenes wird nur zugewiesen', async () => {
+  wp.posts.get(500)!.tags = [77];
+  wp.tagsAnlegen = true;
+  let r = await vera('POST', `${V}/${id}/uebertragen`);
+  assert.equal(r.body.meldung, 'Übertragen.');
+  const neu = [...wp.tags].find(([, n]) => n === JAHR)![0];
+  assert.deepEqual(wp.posts.get(500)!.tags, [77, neu]);
+  wp.tagsAnlegen = false;
+  const vorher = wp.tags.size;
+  r = await vera('POST', `${V}/${id}/uebertragen`);
+  assert.equal(r.body.meldung, 'Übertragen.');
+  assert.equal(wp.tags.size, vorher, 'kein zweites Schlagwort');
+  assert.deepEqual(wp.posts.get(500)!.tags, [77, neu]);
+  // Jahr der ersten Übertragung bleibt, auch wenn später geändert wird
+  await sql`update tco.pub_kanaele set veroeffentlicht_am = '2025-12-30T12:00:00Z' where beitrag_id = ${id} and kanal = 'WORDPRESS'`;
+  await vera('POST', `${V}/${id}/uebertragen`);
+  assert.deepEqual(wp.posts.get(500)!.tags, [77, neu, 150]);
 });
 
 test('Zurücknehmen: Papierkorb in WordPress; erneut übertragen legt neu an', async () => {
