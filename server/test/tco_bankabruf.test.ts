@@ -157,7 +157,7 @@ test('Bankabruf: Zahlungslauf an die Bank senden – Schalter, Empfängerprüfun
   // Sammellastschrift: bietet die Testbank nicht an
   const lastschrift = PAIN.replace('pain.001.001.09', 'pain.008.001.08').replace('CstmrCdtTrfInitn', 'CstmrDrctDbtInitn').replace('</CstmrCdtTrfInitn>', '</CstmrDrctDbtInitn>')
     .replace('<DbtrAcct>', '<CdtrAcct>').replace('</DbtrAcct>', '</CdtrAcct>').replace('<DbtrAgt>', '<CdtrAgt>').replace('</DbtrAgt>', '</CdtrAgt>');
-  await sql`insert into tco.soll_kopf (laufid, status, xml) values ('LS-TEST', '', ${lastschrift})`;
+  await sql`insert into tco.soll_kopf (laufid, status, faellig, xml) values ('LS-TEST', 'E', current_date + 5, ${lastschrift})`;
   s = await durchspielen(await call('POST', `${F}/bank/vorgang`, { art: 'senden', quelle: 'SOLL', ref: 'LS-TEST' }));
   assert.equal(s.r.status, 400);
   assert.match(s.r.body.error ?? s.r.body.message, /keine SEPA-Sammellastschrift/);

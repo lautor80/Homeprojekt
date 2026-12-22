@@ -11,6 +11,7 @@ import { download } from '@core/components/PdfDialog';
 import { einstellungLink } from '@core/einstellungen';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
+import { BankSendenKnopf } from '../fi/BankSenden';
 import { zahlLesen } from '@core/zahlen';
 import { TCO, dat, eur } from '../util';
 
@@ -263,6 +264,7 @@ function LaufDetail({ id, onZurueck }: { id: number; onZurueck: () => void }) {
                      {s === 'FREIGEGEBEN' ? 'Überweisungsdatei erzeugen' : 'Datei erneut herunterladen'}
                    </Button>
                  )}
+                 {s === 'EXPORTIERT' && can('tco.zahlungslauf:edit') && <BankSendenKnopf design="Emphasized" quelle="ZAHLUNGSLAUF" laufRef={String(id)} onFehler={setError} />}
                  {s === 'EXPORTIERT' && can('tco.zahlungslauf:edit') && <Button design="Emphasized" icon="accept" loading={busy} onClick={() => setFrage('ausgefuehrt')}>Als ausgeführt kennzeichnen</Button>}
                  {s && s !== 'AUSGEFUEHRT' && s !== 'STORNIERT' && can('tco.zahlungslauf:edit') && <Button design="Transparent" icon="cancel" onClick={() => setFrage('storno')}>Stornieren</Button>}
                </>
@@ -287,7 +289,7 @@ function LaufDetail({ id, onZurueck }: { id: number; onZurueck: () => void }) {
           {l.freigabe_grund && l.status === 'FREIGABE_OFFEN' && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{l.freigabe_grund}</MessageStrip>}
           {l.status === 'EXPORTIERT' && (
             <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-              Die Datei im Online-Banking (Sammelüberweisung / SEPA-Datei hochladen) einlesen und mit TAN bestätigen. Danach „Als ausgeführt kennzeichnen“ –
+              Die Datei im Online-Banking (Sammelüberweisung / SEPA-Datei hochladen) einlesen und mit TAN bestätigen – oder, wenn der Bankzugang eingerichtet ist, „An Bank senden“. Danach „Als ausgeführt kennzeichnen“ –
               die Zeitnachweise und Belege werden dann als bezahlt vermerkt.
             </MessageStrip>
           )}

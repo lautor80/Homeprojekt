@@ -14,6 +14,12 @@ import { F, betragParse, betragText, rechnungsKonto, heute, type BankDatei, type
 import { anderweitigBelegt } from './belegwahl';
 import { aufteilen } from './positionen';
 import { DIALOG_BREITE } from '@core/geraet';
+import { useFunktion } from '@core/session';
+import { useBankVorgang } from './BankVorgang';
+import { BankZugangDialog } from './BankZugang';
+
+interface AbrufKonto { konto: string | null; iban: string; ibanRoh: string | null; zugang: string }
+const addTage = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 interface Row {
   uid: number;
@@ -72,6 +78,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
   const [busy, setBusy] = useState(false);
   const [belegFuer, setBelegFuer] = useState<Row | null>(null);
   const manuell = modus === 'manuell';
+  const an = useFunktion();
 
   useEffect(() => {
     if (!open) return;
@@ -88,19 +95,53 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
     }
   }, [konto, open, modus]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  function anzeigen(d: BankDatei) {
+    setDatei(d);
+    setRows(d.umsaetze.map((u) => ({
+      uid: uid++, sel: u.status === 'neu', neu: u.status === 'neu', datum: u.datum, text: u.buchungsText, name: u.name, zweck: u.zweck,
+      betrag: u.betrag, betragEingabe: betragText(u.betrag), statusText: u.statusText, herkunft: u.herkunft, art: u.art,
+      positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug)) : [pos()],
+      summenmodus: false, belege: u.belegVorschlag?.doks ?? [], belegText: u.belegVorschlag?.text ?? '', notiz: '', laufid: u.laufid,
+      rueck: u.rueck ?? null, zahlerIban: u.zahlerIban ?? null, zahlerText: u.zahlerText ?? '',
+      vorschlag: { quelle: u.quelle ?? null, konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
+    })));
+  }
+
   async function dateiLaden(f: File) {
     setBusy(true); setError(null);
     try {
-      const d = await api.post<BankDatei>(`${F}/bank/lesen`, { konto, data: await dateiLesen(f) });
-      setDatei(d);
-      setRows(d.umsaetze.map((u) => ({
-        uid: uid++, sel: u.status === 'neu', neu: u.status === 'neu', datum: u.datum, text: u.buchungsText, name: u.name, zweck: u.zweck,
-        betrag: u.betrag, betragEingabe: betragText(u.betrag), statusText: u.statusText, herkunft: u.herkunft, art: u.art,
-        positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug)) : [pos()],
-        summenmodus: false, belege: u.belegVorschlag?.doks ?? [], belegText: u.belegVorschlag?.text ?? '', notiz: '', laufid: u.laufid,
-        rueck: u.rueck ?? null, zahlerIban: u.zahlerIban ?? null, zahlerText: u.zahlerText ?? '',
-        vorschlag: { quelle: u.quelle ?? null, konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
-      })));
+      anzeigen(await api.post<BankDatei>(`${F}/bank/lesen`, { konto, data: await dateiLesen(f) }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ---- Bankabruf per FinTS: Konto ↔ IBAN ↔ Bankzugang; „Von der Bank abrufen“ holt neu, „Abgerufene laden“ nur aus dem Portal
+  const abrufAn = !manuell && an('tco.fi.bankabruf');
+  const [abrufKonten, setAbrufKonten] = useState<AbrufKonto[]>([]);
+  const [abrufIban, setAbrufIban] = useState('');
+  const [abrufVon, setAbrufVon] = useState(() => addTage(heute(), -30));
+  const [zugang, setZugang] = useState(false);
+  const bank = useBankVorgang();
+  const ladeAbrufKonten = () => api.get<{ konten: AbrufKonto[] }>(`${F}/bank/abrufkonten`).then((r) => setAbrufKonten(r.konten)).catch(() => setAbrufKonten([]));
+  useEffect(() => { if (open && abrufAn) void ladeAbrufKonten(); }, [open, abrufAn]);
+  const abrufPassend = abrufKonten.find((k) => k.konto === konto) ?? null;
+  const abrufFrei = abrufKonten.filter((k) => !k.konto);
+  const abrufZiel = abrufPassend ?? abrufFrei.find((k) => (k.ibanRoh ?? k.iban) === abrufIban) ?? (abrufFrei.length === 1 ? abrufFrei[0] : null);
+
+  async function abgerufeneLaden(neuAbrufen: boolean) {
+    if (!abrufZiel) return;
+    setBusy(true); setError(null);
+    try {
+      const hinweise: string[] = [];
+      if (neuAbrufen) {
+        const r = await bank.starten({ art: 'abrufen', verbindung: abrufZiel.zugang });
+        hinweise.push(r.text, ...r.hinweise);
+      }
+      const d = await api.post<BankDatei>(`${F}/bank/eingang`, { konto, iban: abrufPassend ? null : abrufZiel.ibanRoh, von: abrufVon });
+      anzeigen({ ...d, hinweise: [...hinweise, ...d.hinweise] });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -298,6 +339,24 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
           <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${konto}`, annehmen: (fs) => { dateiLaden(fs[0]); } }} accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,text/csv,text/plain,text/xml,application/xml,application/zip" multiple={false}
                          groesse={datei ? 'Dot' : 'Spot'} titel="Bankdatei (CSV, camt oder MT940) hier ablegen"
                          text="Umsatzexport der Bank hierher ziehen oder klicken zum Auswählen (CSV, camt.052/.053 als XML oder ZIP, MT940) – danach werden die Umsätze abgeglichen und Belege vorgeschlagen." />
+          {abrufAn && (
+            <FlexBox wrap="Wrap" alignItems="End" style={{ gap: '0.75rem', marginTop: '0.5rem' }}>
+              {!abrufPassend && abrufFrei.length > 1 && (
+                <div><Label>Bankkonto</Label><br />
+                  <Select style={{ width: '16rem' }} onChange={(e) => setAbrufIban((e.detail.selectedOption as HTMLElement).dataset.i ?? '')}>
+                    <Option data-i="" selected={!abrufIban}>– Bankkonto wählen –</Option>
+                    {abrufFrei.map((k) => <Option key={k.iban} data-i={k.ibanRoh ?? k.iban} selected={abrufIban === (k.ibanRoh ?? k.iban)}>{k.iban}</Option>)}
+                  </Select>
+                </div>
+              )}
+              {abrufZiel && <div><Label>Umsätze ab</Label><br />
+                <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={abrufVon} style={{ width: '9rem' }} onChange={(e) => setAbrufVon(e.detail.value)} /></div>}
+              {abrufZiel && <Button icon="download" disabled={busy} onClick={() => abgerufeneLaden(true)}>Von der Bank abrufen</Button>}
+              {abrufZiel && <Button design="Transparent" disabled={busy} tooltip="Schon abgerufene Umsätze (z. B. vom nächtlichen Abruf) laden, ohne die Bank zu fragen" onClick={() => abgerufeneLaden(false)}>Abgerufene laden</Button>}
+              <Button design="Transparent" icon="action-settings" onClick={() => setZugang(true)}>Bankzugang</Button>
+              {!abrufZiel && <Label wrappingType="Normal">Für Konto {konto} ist noch kein Bankkonto per FinTS abrufbar – unter „Bankzugang“ einrichten.</Label>}
+            </FlexBox>
+          )}
         </div>
       )}
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
@@ -337,6 +396,8 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
       {manuell && !rows.length && <Text>Keine Buchung erfasst</Text>}
       {sichtbar.map(zeile)}
     </Dialog>
+    {bank.dialog}
+    {abrufAn && <BankZugangDialog open={zugang} onClose={() => { setZugang(false); void ladeAbrufKonten(); }} />}
     <ZuordnenDialog open={!!belegFuer} ziele={[]} vorauswahl={belegFuer?.belege ?? []}
                     belegt={anderweitigBelegt(rows, belegFuer?.uid)}
                     titel={belegFuer ? `Beleg zum Umsatz wählen – ${dat(belegFuer.datum)} ${belegFuer.text} ${eur(belegFuer.betrag)}` : ''}

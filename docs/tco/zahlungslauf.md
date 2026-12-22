@@ -41,6 +41,7 @@ nicht stornierten Lauf.
 - Freigeben (`tco.zahlungslauf:freigeben`) nur, wer den Lauf nicht angelegt hat (`erstellt_von_id`).
 - Freigeben, Datei erzeugen/herunterladen und „ausgeführt“ nie über einen API-Schlüssel (`req.user.apiKey` → 403).
 - Datei nur mit `tco.bankdaten:display` (enthält alle IBANs im Klartext).
+- **An Bank senden** (seit 22.12.2026): Status `EXPORTIERT` → Sammelüberweisung per FinTS mit Empfängerüberprüfung, Recht `tco.fi:bank_senden`, nie per API-Schlüssel, nur einmal je Lauf; der Status bleibt `EXPORTIERT` bis „ausgeführt“. Siehe `docs/tco/bankabruf.md`.
 
 ## Ablauf und Status
 

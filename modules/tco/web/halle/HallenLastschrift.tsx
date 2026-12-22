@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { download } from '@core/components/PdfDialog';
 import { einstellungLink } from '@core/einstellungen';
 import { toast } from '@core/toast';
+import { BankSendenKnopf } from '../fi/BankSenden';
 import { TCO, dat, eur } from '../util';
 import { heute } from '@core/datum';
 import { zahlLesen } from '@core/zahlen';
@@ -365,6 +366,7 @@ function LaufDetail({ laufid, onZurueck }: { laufid: string; onZurueck: () => vo
                <Button icon="nav-back" onClick={onZurueck}>Zurück</Button>
                {k && k.status !== 'S' && <Button icon="download" disabled={!d?.bankKlar} tooltip={d?.bankKlar ? undefined : 'Die SEPA-Datei enthält IBANs im Klartext – Berechtigung „Bankdaten von Personen“ nötig'}
                                                  onClick={() => download(`${L}/laeufe/${nr}/datei`, `TCO_Hallenlastschrift_${nr}.xml`).catch((e) => setError(fehlerText(e)))}>Datei herunterladen</Button>}
+               {k?.status === 'E' && <BankSendenKnopf design="Emphasized" quelle="SOLL" laufRef={String(nr)} onFehler={setError} />}
                {k?.status === 'E' && <Button design="Transparent" icon="cancel" onClick={() => setStorno(true)}>Stornieren</Button>}
              </>}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}

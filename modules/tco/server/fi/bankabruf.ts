@@ -567,7 +567,11 @@ export type AuftragQuelle = 'ZAHLUNGSLAUF' | 'SOLL';
 export interface SendeDaten { quelle: AuftragQuelle; ref: string; art: SammelArt; xml: string; titel: string }
 
 /** pain-Datei der Quelle lesen und prüfen, ob sie gesendet werden darf */
-export async function sendeDatenLesen(db: Db, quelle: AuftragQuelle, ref: string): Promise<SendeDaten> {
+/** Laufnummer der Sollstellung zehnstellig wie in tco.soll_kopf (Oberfläche schickt sie ohne führende Nullen) */
+const refNorm = (quelle: AuftragQuelle, ref: string) => (quelle === 'SOLL' && /^\d+$/.test(ref) ? ref.padStart(10, '0') : ref);
+
+export async function sendeDatenLesen(db: Db, quelle: AuftragQuelle, roh: string): Promise<SendeDaten> {
+  const ref = refNorm(quelle, roh);
   let xml: string | null = null;
   let titel: string;
   if (quelle === 'ZAHLUNGSLAUF') {
@@ -580,11 +584,14 @@ export async function sendeDatenLesen(db: Db, quelle: AuftragQuelle, ref: string
     xml = l.xml as string | null;
     titel = `Zahlungslauf ${ref}`;
   } else {
-    const [k] = await db`select xml, status, typ from tco.soll_kopf where laufid = ${ref}`;
+    const [k] = await db`select xml, status, typ, faellig::text as faellig from tco.soll_kopf where laufid = ${ref}`;
     if (!k) throw new BusinessError('Lauf nicht gefunden.', 404);
     if (k.status === 'S') throw new BusinessError('Der Lauf ist storniert.');
+    // nur frisch erzeugte Läufe: Ein schon eingegangener oder verbuchter Lauf ging per Datei an die Bank – erneut senden hieße doppelt abbuchen
+    if (k.status !== 'E') throw new BusinessError('Senden geht nur für einen Lauf mit Status „Datei erzeugt“ – dieser ist bereits eingegangen bzw. verbucht.');
+    if (k.faellig && k.faellig < heute()) throw new BusinessError(`Die Fälligkeit ${dat(k.faellig as string)} liegt in der Vergangenheit – bitte einen neuen Lauf erzeugen.`);
     xml = k.xml as string | null;
-    titel = `${k.typ === 'HALLE' ? 'Hallen-Lastschrift' : 'Sollstellung'} ${ref}`;
+    titel = `${k.typ === 'HALLE' ? 'Hallen-Lastschrift' : 'Sollstellung'} ${/^\d+$/.test(ref) ? Number(ref) : ref}`;
   }
   if (!xml) throw new BusinessError('Zu diesem Lauf ist keine SEPA-Datei gespeichert.');
   const [schon] = await db`select to_char(gesendet_am, 'DD.MM.YYYY HH24:MI') as am, gesendet_von from tco.bank_auftrag
@@ -672,7 +679,8 @@ export async function senden(ctx: Kontext, db: Db, s: SendeDaten): Promise<Ergeb
 }
 
 /** Sendeprotokoll einer Quelle (für die Anzeige im Zahlungslauf bzw. in der Sollstellung) */
-export async function auftraegeLesen(db: Db, quelle: AuftragQuelle, ref: string) {
+export async function auftraegeLesen(db: Db, quelle: AuftragQuelle, roh: string) {
+  const ref = refNorm(quelle, roh);
   return db`select teil, status, betrag::float8 as betrag, anzahl, meldung, gesendet_von, to_char(gesendet_am, 'YYYY-MM-DD"T"HH24:MI') as gesendet_am
               from tco.bank_auftrag where quelle = ${quelle} and quelle_ref = ${ref} order by id`;
 }
