@@ -115,8 +115,8 @@ test('Einrichtung, Anmeldung, Rechte und Änderungsbelege', async () => {
   assert.equal((await leser('GET', '/api/audit')).status, 403);
 
   // Rolle zeitraumbezogen deaktiviert: gewährt nichts mehr, auch nicht in der offenen Sitzung
-  const heute = new Date().toLocaleDateString('sv-SE');
-  const morgen = new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE');
+  const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const morgen = new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const rolle = { name: 'Nur lesen', permissions: ['beispiel.kontakte:display'] };
   assert.equal((await admin('PUT', '/api/admin/roles/LESER', { ...rolle, inaktivVon: morgen, inaktivBis: heute })).status, 400, 'bis vor von');
   assert.equal((await admin('PUT', '/api/admin/roles/LESER', { ...rolle, inaktivBis: morgen })).status, 400, 'bis ohne von');
