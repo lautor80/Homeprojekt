@@ -7,7 +7,7 @@ import { config, modulAktiv } from './config.js';
 import { hasPermission } from './permissions.js';
 import { FUNKTION_AUS, funktionAusText, rechtAbgeschaltet } from './funktionsschalter.js';
 import { compareSync as bcryptVergleich } from './vendor/bcryptjs/index.js';
-import { Zaehler } from './sicherheit.js';
+import { cookieSicher, Zaehler } from './sicherheit.js';
 
 export const SESSION_COOKIE = 'portal_sid';
 
@@ -58,7 +58,11 @@ export async function createSession(req: FastifyRequest, reply: FastifyReply, us
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.secureCookies,
+    // SECURE_COOKIES mit Ausnahme fürs Heimnetz (direkt per http, ohne Proxy) – sicherheit.ts
+    secure: cookieSicher({
+      secureCookies: config.secureCookies, https: req.protocol === 'https', weitergeleitet: !!req.headers['x-forwarded-for'],
+      verbindung: req.socket?.remoteAddress, heimnetz: config.heimnetz,
+    }),
     expires,
   });
 }
