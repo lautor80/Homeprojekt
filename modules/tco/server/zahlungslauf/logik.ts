@@ -4,7 +4,8 @@
  * nach der Ausführung die Quellen als bezahlt kennzeichnen.
  *
  * Quellen: JT = Trainerentgelt aus der Abrechnung Jugendtraining (freigegebener, noch nicht bezahlter Zeitnachweis),
- * BELEG = Erstattung an den Einreicher (FI-Belege → Überweisung an Einreicher), FREI = freie Position.
+ * BELEG = Erstattung an den Einreicher (FI-Belege → Überweisung an Einreicher), RECHNUNG = E-Rechnung aus dem
+ * Dokumenteneingang (XRechnung/ZUGFeRD mit Bankverbindung des Lieferanten), FREI = freie Position.
  *
  * Freigaberegeln:
  *  - Vier-Augen-Prinzip für Menschen einschaltbar (Standard aus); Grenzen je Position und je Lauf; freigabefreie Quellen.
@@ -17,10 +18,10 @@ import { ibanGueltig, normalisieren, pain001, type Meldung } from '../../../../s
 import { condense } from '../format.js';
 import type { Db } from '../verein.js';
 
-export type Quelle = 'JT' | 'BELEG' | 'FREI';
+export type Quelle = 'JT' | 'BELEG' | 'RECHNUNG' | 'FREI';
 export type Status = 'FREIGABE_OFFEN' | 'FREIGEGEBEN' | 'EXPORTIERT' | 'AUSGEFUEHRT' | 'STORNIERT';
 export type Verguetungsart = 'UL' | 'EA' | 'GUTSCHRIFT' | 'RECHNUNG';
-export const QUELLEN: Record<Quelle, string> = { JT: 'Jugendtraining', BELEG: 'Erstattung an Einreicher', FREI: 'Freie Position' };
+export const QUELLEN: Record<Quelle, string> = { JT: 'Jugendtraining', BELEG: 'Erstattung an Einreicher', RECHNUNG: 'E-Rechnung', FREI: 'Freie Position' };
 export const VERGUETUNG: Record<Verguetungsart, string> = {
   UL: 'Übungsleiterpauschale', EA: 'Ehrenamtspauschale', GUTSCHRIFT: 'Gutschrift (Abrechnung durch den Verein)', RECHNUNG: 'Rechnung (schreibt selbst)',
 };
@@ -106,10 +107,42 @@ export async function offeneTrainerentgelte(db: Db): Promise<Offen[]> {
   });
 }
 
+/** offene E-Rechnungen aus dem Dokumenteneingang (Bankverbindung und Betrag aus der Rechnung; Gutschriften nicht) */
+export async function offeneERechnungen(db: Db): Promise<Offen[]> {
+  const rows = await db`
+    select id, nummer, lieferant, coalesce(kontoinhaber, '') as kontoinhaber, iban, bic, zahlbetrag::float8 as betrag, verwendungszweck,
+           to_char(coalesce(faellig_am, rechnungsdatum), 'YYYY-MM-DD') as datum, waehrung, art
+      from tco.erechnungen where status = 'OFFEN' order by coalesce(faellig_am, rechnungsdatum), id`;
+  return rows.filter((r) => r.art !== 'Gutschrift').map((r) => {
+    const hinweis = !r.iban ? 'Die Rechnung enthält keine Bankverbindung (z. B. Lastschrift) – bitte „Nicht über Zahlungslauf“ wählen.'
+      : r.waehrung !== 'EUR' ? `Währung ${r.waehrung} – SEPA-Überweisungen nur in Euro.`
+        : !(Number(r.betrag) > 0) ? 'Kein zu zahlender Betrag in der Rechnung.' : null;
+    return {
+      quelle: 'RECHNUNG' as const, ref: String(r.id), adrnr: null, empfaenger: condense(String(r.kontoinhaber || r.lieferant)).slice(0, 70),
+      iban: hinweis ? null : normalisieren(r.iban as string), bic: normalisieren(r.bic as string | null) || null, betrag: runden(Number(r.betrag ?? 0)),
+      zweck: condense(String(r.verwendungszweck || `Rechnung ${r.nummer}`)).slice(0, 140), verguetungsart: null, datum: r.datum as string | null, hinweis,
+    };
+  });
+}
+
 /** alle offenen Auszahlungen, die noch in keinem Lauf stehen; die Belege liefert der Aufrufer (Paperless) */
 export async function offeneLesen(db: Db, belege: Offen[]): Promise<Offen[]> {
   const b = await belegt(db);
-  return [...await offeneTrainerentgelte(db), ...belege].filter((o) => !b.has(`${o.quelle}:${o.ref}`));
+  return [...await offeneTrainerentgelte(db), ...belege, ...await offeneERechnungen(db)].filter((o) => !b.has(`${o.quelle}:${o.ref}`));
+}
+
+/** E-Rechnung als bezahlt bzw. „nicht über den Zahlungslauf“ kennzeichnen (oder wieder öffnen) */
+export async function eRechnungStatus(tx: Db, id: number, status: 'OFFEN' | 'BEZAHLT' | 'IGNORIERT', grund: string | null, wer: string): Promise<string> {
+  const [r] = await tx`select id, nummer, lieferant, status from tco.erechnungen where id = ${id} for update`;
+  if (!r) throw new BusinessError('E-Rechnung nicht gefunden.', 404);
+  if (status === 'OFFEN') {
+    const [imLauf] = await tx`select l.id from tco.zahlungslauf_positionen p join tco.zahlungslaeufe l on l.id = p.lauf_id
+                               where p.quelle = 'RECHNUNG' and p.quelle_ref = ${String(id)} and l.status = 'AUSGEFUEHRT'`;
+    if (imLauf) throw new BusinessError(`Die Rechnung wurde mit Zahlungslauf ${imLauf.id} bezahlt und kann nicht wieder geöffnet werden.`);
+  }
+  await tx`update tco.erechnungen set status = ${status}, status_grund = ${grund}, status_von = ${wer}, status_am = now() where id = ${id}`;
+  const was = status === 'OFFEN' ? 'wieder offen' : status === 'BEZAHLT' ? 'als bezahlt gekennzeichnet' : 'wird nicht über den Zahlungslauf bezahlt';
+  return `Rechnung ${r.nummer} von ${r.lieferant} ${was}.`;
 }
 
 // ---------------------------------------------------------------- Pauschalen

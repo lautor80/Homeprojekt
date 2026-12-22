@@ -120,7 +120,7 @@ export function RegelDialog({ id, start, stamm, onClose, onSaved }: {
   const mail = a.mail ?? { art: 'keine' as MailArt, ordner: '', gelesen: false };
   const aufgabe = a.aufgabe ?? { aktiv: false, titel: '', faellig_tage: null };
   const zus: Zusammenfassen = a.zusammenfassen ?? { aktiv: false, dateiname: '{datum}_{kurz}_{datei|ohneEndung}', reihenfolge: 'mail' };
-  const felder = Object.entries(stamm.felder).filter(([k]) => r.gilt_fuer === 'anhang' || !['datei', 'mime', 'doktext'].includes(k));
+  const felder = Object.entries(stamm.felder).filter(([k]) => r.gilt_fuer === 'anhang' || !['datei', 'mime', 'doktext', 'erechnung'].includes(k));
 
   const fertig = (): RegelEingabe => ({ ...r, prioritaet: Number(prio) || 0 });
 

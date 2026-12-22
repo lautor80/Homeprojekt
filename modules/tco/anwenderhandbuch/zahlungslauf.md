@@ -6,7 +6,7 @@ apps: /tco/zahlungslauf
 fuer: Kassenwart, Vorstand
 stand: 2026-12-22
 ---
-Mit dem **Zahlungslauf** überweist der Verein mehrere Beträge auf einmal: die **Trainerentgelte** aus der Abrechnung Jugendtraining, **Erstattungen** an Mitglieder, die etwas ausgelegt haben, und freie Zahlungen. Du stellst die offenen Auszahlungen zu einem Lauf zusammen. Wenn es eingestellt ist, gibt ein zweites Vorstandsmitglied ihn frei. Dann lädst du eine **SEPA-Überweisungsdatei** herunter und lädst sie im Online-Banking hoch. Mit einer TAN führst du alle Überweisungen auf einmal aus.
+Mit dem **Zahlungslauf** überweist der Verein mehrere Beträge auf einmal: die **Trainerentgelte** aus der Abrechnung Jugendtraining, **Erstattungen** an Mitglieder, die etwas ausgelegt haben, **E-Rechnungen** von Lieferanten und freie Zahlungen. Du stellst die offenen Auszahlungen zu einem Lauf zusammen. Wenn es eingestellt ist, gibt ein zweites Vorstandsmitglied ihn frei. Dann lädst du eine **SEPA-Überweisungsdatei** herunter und lädst sie im Online-Banking hoch. Mit einer TAN führst du alle Überweisungen auf einmal aus.
 
 Du findest die App im Menü unter **Finanzen → Zahlungslauf**.
 
@@ -15,18 +15,19 @@ Du findest die App im Menü unter **Finanzen → Zahlungslauf**.
 ## Die Seite auf einen Blick
 
 ```ablauf
-Portal: offene Auszahlungen sammeln (Trainerentgelte, Erstattungen)
+Portal: offene Auszahlungen sammeln (Trainerentgelte, Erstattungen, E-Rechnungen)
 Kassenwart: Zahlungslauf zusammenstellen
 Portal: Regeln prüfen – Betragsgrenze, freigabefreie Bereiche, Pauschalen
 Zweites Vorstandsmitglied: freigeben (nur wo nötig)
 Kassenwart: Überweisungsdatei erzeugen und im Online-Banking hochladen
-Kassenwart: als ausgeführt kennzeichnen – Zeitnachweise und Belege gelten als bezahlt
+Kassenwart: als ausgeführt kennzeichnen – Zeitnachweise, Belege und E-Rechnungen gelten als bezahlt
 ```
 
 | Reiter | Inhalt |
 | --- | --- |
 | **Offene Auszahlungen** | alles, was noch überwiesen werden muss und in keinem Lauf steht; darunter freie Positionen, Ausführungstag und **Zahlungslauf anlegen** |
 | **Läufe** | alle Zahlungsläufe mit Ausführungstag, Summe und Status; ein Klick öffnet den Lauf |
+| **E-Rechnungen** | alle E-Rechnungen, die der Dokumenteneingang erkannt hat, mit Status *Offen*, *Bezahlt* oder *Nicht über Zahlungslauf* |
 | **Pauschalen** | Stand der Übungsleiter- und Ehrenamtspauschale im laufenden Jahr für Trainer mit offenen Auszahlungen |
 
 Oben steht, welche Freigaberegel gerade gilt. Wer die Einstellungen pflegen darf, springt von dort direkt zu **Einstellungen → Finanzen → Zahlungslauf**.
@@ -35,7 +36,8 @@ Oben steht, welche Freigaberegel gerade gilt. Wer die Einstellungen pflegen darf
 
 - **Jugendtraining**: Zeitnachweise, die freigegeben und in Paperless abgelegt, aber noch nicht (vollständig) bezahlt sind. Freigegeben hat sie der Trainer selbst oder der Kassenwart stellvertretend (siehe [Abrechnung Jugendtraining](kapitel:tco-jugendtraining)).
 - **Erstattung an Einreicher**: Belege mit der Folgeaktion *Überweisung an Einreicher* und Status *Offen*, wie in den [FI-Belegen](kapitel:tco-fi-belege) unter **Überweisungen**.
-- Empfänger und IBAN kommen aus dem Mitgliederstamm. Ist dort ein abweichender Kontoinhaber eingetragen, steht er auf der Überweisung. Ohne IBAN lässt sich die Zeile nicht auswählen, der Hinweis sagt warum.
+- **E-Rechnung**: Rechnungen, die als XRechnung oder ZUGFeRD per E-Mail kamen (siehe [Dokumenteneingang](kapitel:tco-dokumente)) und noch *Offen* sind. Empfänger, IBAN, Betrag und Verwendungszweck stehen in der Rechnung selbst. Gutschriften erscheinen nicht. Fehlt die Bankverbindung (z. B. bei Lastschrift), lässt sich die Zeile nicht auswählen.
+- Bei Trainerentgelten und Erstattungen kommen Empfänger und IBAN aus dem Mitgliederstamm. Ist dort ein abweichender Kontoinhaber eingetragen, steht er auf der Überweisung. Ohne IBAN lässt sich die Zeile nicht auswählen, der Hinweis sagt warum.
 
 **Status eines Laufs:** *Wartet auf Freigabe* → *Freigegeben* → *Datei erzeugt* → *Ausgeführt*. Bis zur Ausführung kann der Lauf *Storniert* werden.
 
@@ -96,6 +98,16 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
 - **Wer darf:** *Zahlungslauf zusammenstellen*. Nach dem Erzeugen der Datei nur mit eigener Anmeldung.
 - **Danach:** Status *Storniert*, die Positionen sind wieder offen. Hast du die Datei schon im Online-Banking hochgeladen, lösch den Auftrag dort auch. Ein ausgeführter Lauf lässt sich nicht stornieren.
 
+### E-Rechnung als bezahlt oder „nicht über Lauf“ kennzeichnen
+- **So geht es:** Reiter **E-Rechnungen**, in der Zeile **Bezahlt** (schon anders überwiesen) oder **Nicht über Lauf** (z. B. Lastschrift, bar), Grund eintragen → bestätigen. **Wieder öffnen** macht das rückgängig.
+- **Wer darf:** *Zahlungslauf zusammenstellen* (üblich: Kassenwart).
+- **Danach:** Die Rechnung steht nicht mehr unter *Offene Auszahlungen*. Eine Rechnung, die mit einem Zahlungslauf bezahlt wurde, lässt sich nicht wieder öffnen.
+
+### E-Rechnung als XML herunterladen
+- **So geht es:** Reiter **E-Rechnungen**, Download-Symbol in der Zeile.
+- **Wer darf:** *Zahlungsläufe ansehen*.
+- **Danach:** Du bekommst die XML-Datei, so wie sie ankam. Sie ist die maßgebliche Rechnung, z. B. für die Steuerberatung.
+
 ### Pauschalen ansehen
 - **So geht es:** Reiter **Pauschalen**.
 - **Wer darf:** *Zahlungsläufe ansehen*.
@@ -111,4 +123,4 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
 - Vor dem ersten echten Lauf einmal eine **Testdatei** mit einer kleinen Position bei der Bank hochladen und prüfen, ob die Sammelüberweisung angenommen wird. Die Datei ist im Format *pain.001.001.09* (DFÜ-Abkommen).
 - Die Datei enthält nur, was im Lauf steht. Ändern geht nur über **Stornieren** und einen neuen Lauf.
 - Bezahlt wird über das Vereinskonto aus **Einstellungen → Finanzen → Beitragseinzug** bzw. **Verein und Bank**.
-- Die Gutschrift für selbstständige Trainer und E-Rechnungen im Eingang kommen in einem späteren Schritt.
+- Die Gutschrift für selbstständige Trainer kommt in einem späteren Schritt.

@@ -9,6 +9,7 @@
 import crypto from 'node:crypto';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
+import { eRechnungAusDatei, eRechnungPdf, eRechnungText, type ERechnung } from '../../../../server/src/lib/erechnung.js';
 import { ablegen, anwenden, auswerten, type Regel as PaperlessRegel, type Zuordnung } from '../../../../server/src/lib/paperless-mapping.js';
 import { eingangZeit } from '../../../../server/src/lib/maileingang.js';
 import { eingangVerbuchen } from '../../../../server/src/lib/maileingang-db.js';
@@ -45,6 +46,34 @@ interface Geplant {
   sha256?: string; zusatz?: string; teile?: Geplant[];
   /** Zusammenfassen fehlgeschlagen: nicht automatisch ablegen, sondern prüfen */
   pruefen?: string;
+  /** erkannte E-Rechnung (XRechnung/ZUGFeRD) dieses Anhangs */
+  erechnung?: { rechnung: ERechnung; xml: string };
+}
+
+/** Platzhalter einer erkannten E-Rechnung für Regeln, Titel und Dateinamen */
+export function eRechnungWerte(r: ERechnung): Record<string, unknown> {
+  return {
+    'rechnung.nummer': r.nummer, 'rechnung.datum': r.datum ?? '', 'rechnung.faellig': r.faellig ?? '', 'rechnung.lieferant': r.lieferant.name,
+    'rechnung.betrag': r.zahlbetrag === null ? '' : r.zahlbetrag.toFixed(2), 'rechnung.iban': r.iban ?? '', 'rechnung.art': r.art, 'rechnung.format': r.format,
+  };
+}
+
+/**
+ * E-Rechnung im Anhang erkennen. Eine reine XML-Rechnung (XRechnung) wird zu einer lesbaren PDF-Fassung mit der XML als
+ * eingebetteter Datei – so lässt sie sich in Paperless ansehen, und die maßgebliche XML geht nicht verloren.
+ */
+async function eRechnungAnhang(a: { name: string; mime: string | null; daten: Buffer; text: string }) {
+  let er: Awaited<ReturnType<typeof eRechnungAusDatei>> = null;
+  try { er = await eRechnungAusDatei(a.name, a.mime, a.daten); } catch { er = null; }
+  if (!er) return { ...a, erechnung: undefined };
+  const text = `${eRechnungText(er.rechnung)}\n\n${a.text}`.trim();
+  if (er.rechnung.quelle === 'pdf') return { ...a, text, erechnung: er };
+  try {
+    const daten = await eRechnungPdf(er.rechnung, er.xml);
+    return { name: `${a.name.replace(/\.xml$/i, '')}.pdf`, mime: 'application/pdf', daten, text, erechnung: er };
+  } catch {
+    return { ...a, text, erechnung: er };
+  }
 }
 
 /**
@@ -336,9 +365,11 @@ export async function mailVerarbeiten(m: EingangMail) {
   const regeln = await regelnLesen();
 
   const mailRegel = waehlen(regeln, kontext, 'mail');
-  const geplant: Geplant[] = await zusammenfassen(anhaenge.map((a) => {
-    const k: Kontext = { ...kontext, datei: a.name, mime: a.mime ?? '', doktext: a.text.slice(0, 200_000) };
-    return { art: 'anhang', datei: a.name, mime: a.mime, daten: a.daten, k, w: { ...werte, datei: a.name }, regel: waehlen(regeln, k, 'anhang') };
+  const gelesen = await Promise.all(anhaenge.map(eRechnungAnhang));
+  const geplant: Geplant[] = await zusammenfassen(gelesen.map((a) => {
+    const k: Kontext = { ...kontext, datei: a.name, mime: a.mime ?? '', doktext: a.text.slice(0, 200_000), erechnung: a.erechnung ? 'ja' : 'nein' };
+    const w = { ...werte, ...(a.erechnung ? eRechnungWerte(a.erechnung.rechnung) : {}), datei: a.name };
+    return { art: 'anhang', datei: a.name, mime: a.mime, daten: a.daten, k, w, regel: waehlen(regeln, k, 'anhang'), erechnung: a.erechnung };
   }));
   // die E-Mail selbst wird nur dann ein Dokument, wenn eine Mail-Regel sie ablegen will
   if (mailRegel && hatAblage(mailRegel.aktionen)) {
@@ -381,9 +412,27 @@ export async function mailVerarbeiten(m: EingangMail) {
       returning id`;
     await entscheiden({ id: d.id as string, vorgang_id: v.id as string, art: g.art, datei: g.datei, mime: g.mime, sha256: hash, inhalt, kontext: k, status: 'neu' }, g.regel, SYSTEM, g.pruefen);
     if (g.zusatz) await DB`update tco.eing_dokumente set hinweis = ${g.zusatz} || coalesce(' ' || hinweis, '') where id = ${d.id}`;
+    for (const t of g.erechnung ? [g] : (g.teile ?? []).filter((x) => x.erechnung)) {
+      await eRechnungMerken(v.id as string, d.id as string, t.datei, t.erechnung!);
+    }
   }
   await abschliessen(v.id as string);
   return { ...(await vorgangAntwort(v.id as string, true)), rueckmeldung: rueck };
+}
+
+/** erkannte E-Rechnung vormerken (dieselbe Rechnung desselben Lieferanten nur einmal) */
+async function eRechnungMerken(vorgangId: string, dokId: string, datei: string, er: { rechnung: ERechnung; xml: string }) {
+  const r = er.rechnung;
+  await DB`
+    insert into tco.erechnungen (vorgang_id, dokument_id, datei, format, quelle, art, nummer, rechnungsdatum, faellig_am, lieferant, lieferant_ustid, waehrung,
+                                 netto, steuer, zahlbetrag, iban, bic, kontoinhaber, verwendungszweck, daten, xml)
+    values (${vorgangId}, ${dokId}, ${datei}, ${r.format}, ${r.quelle}, ${r.art}, ${r.nummer.slice(0, 200)}, ${r.datum}, ${r.faellig}, ${r.lieferant.name.slice(0, 500)},
+            ${r.lieferant.ustid}, ${r.waehrung}, ${r.netto}, ${r.steuer}, ${r.zahlbetrag}, ${r.iban}, ${r.bic}, ${r.kontoinhaber}, ${r.verwendungszweck},
+            ${DB.json(r as never)}, ${er.xml})
+    on conflict do nothing`;
+  const hinweis = `E-Rechnung (${r.format === 'CII' ? 'ZUGFeRD/XRechnung CII' : 'XRechnung UBL'}) erkannt: ${r.art} ${r.nummer} von ${r.lieferant.name}`
+    + `${r.zahlbetrag !== null ? `, ${r.zahlbetrag.toFixed(2).replace('.', ',')} €` : ''} – vorgemerkt für den Zahlungslauf.`;
+  await DB`update tco.eing_dokumente set hinweis = ${hinweis} || coalesce(' ' || hinweis, '') where id = ${dokId}`;
 }
 
 // ---------------------------------------------------------------- die E-Mail selbst: Text, PDF-Vorschau, Ablage als PDF
