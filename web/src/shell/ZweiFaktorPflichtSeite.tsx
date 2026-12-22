@@ -19,7 +19,7 @@ export function ZweiFaktorPflichtSeite({ onDone, onLogout }: { onDone: () => voi
       </Text>
       <Button design="Emphasized" style={{ width: '100%' }} onClick={() => setOffen(true)}>Jetzt einrichten</Button>
       <Button design="Transparent" style={{ width: '100%', marginTop: '0.5rem' }} onClick={onLogout}>Abmelden</Button>
-      {offen && <ZweiFaktorDialog onClose={() => { setOffen(false); onDone(); }} />}
+      {offen && <ZweiFaktorDialog pflicht onClose={() => { setOffen(false); onDone(); }} />}
     </CenterCard>
   );
 }

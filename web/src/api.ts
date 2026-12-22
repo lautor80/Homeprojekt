@@ -1,3 +1,5 @@
+import { kuerzlichAktiv } from './aktivitaet';
+
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string) {
     super(message);
@@ -26,6 +28,8 @@ async function request<T>(method: string, url: string, body?: unknown, datei?: F
     headers: {
       ...zusatz,
       'x-portal-request': '1',
+      // Abmeldung bei Inaktivität: nur Anfragen nach einer Bedienung halten die Sitzung wach (aktivitaet.ts)
+      ...(kuerzlichAktiv() ? { 'x-portal-aktiv': '1' } : {}),
       // Datei als Rumpf (Binärdaten, ohne Base64): Typ und Name im Kopf
       ...(datei ? { 'content-type': datei.type || 'application/octet-stream', 'x-dateiname': encodeURIComponent(datei.name) }
         : body !== undefined ? { 'content-type': 'application/json' } : {}),
@@ -35,7 +39,7 @@ async function request<T>(method: string, url: string, body?: unknown, datei?: F
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
   // Rechte geändert (Rolle entzogen) oder Sitzung abgelaufen: Oberfläche gleicht die Sitzung ab (App.tsx)
-  if ((res.status === 403 && (/^Keine Berechtigung/.test(data?.message ?? '') || data?.code === 'FUNKTION_AUS')) || (res.status === 401 && !url.startsWith('/api/auth/'))) {
+  if ((res.status === 403 && (/^Keine Berechtigung/.test(data?.message ?? '') || data?.code === 'FUNKTION_AUS' || data?.code === 'ZWEI_FAKTOR_PFLICHT')) || (res.status === 401 && !url.startsWith('/api/auth/'))) {
     window.dispatchEvent(new Event(SITZUNG_PRUEFEN));
   }
   if (!res.ok) throw new ApiError(data?.message ?? `Fehler ${res.status}`, res.status, data?.code);

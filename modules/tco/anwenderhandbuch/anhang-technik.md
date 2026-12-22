@@ -4,7 +4,7 @@ teil: 8
 reihenfolge: 10
 sichtbar: /admin/einstellungen, /admin/schnittstellen, /admin/funktionen, /admin/jobs, /admin/sicherung
 fuer: Administratoren
-stand: 2026-12-13
+stand: 2026-12-22
 ---
 Dieses Kapitel erklärt für Administratoren, wie das Portal technisch aufgebaut ist, wo du was einstellst und was eine Einstellung bewirkt. Für die tägliche Arbeit im Verein brauchst du es nicht.
 
@@ -80,10 +80,10 @@ n8n: Sendet E-Mail
 
 ![Die Zwei-Faktor-Anmeldung kann jeder Benutzer selbst im Benutzermenü einrichten](bilder/zwei-faktor.png)
 
-- Kennwörter werden nur als Hash gespeichert. Zwei-Faktor-Anmeldung kann jeder Benutzer einschalten.
-- Zugangsdaten der Schnittstellen sind verschlüsselt und werden nie ganz angezeigt.
-- Jede Änderung an Daten erzeugt einen unveränderlichen Änderungsbeleg.
-- Sobald das Portal nur per HTTPS erreichbar ist, gehört in der .env der Schalter für sichere Cookies auf „true“.
+- Kennwörter werden nur als Hash gespeichert. Zwei-Faktor-Anmeldung kann jeder Benutzer einschalten, für einzelne Rollen kann der Administrator sie zur Pflicht machen ([Sicherheit](kapitel:tco-sicherheit)).
+- Zugangsdaten der Schnittstellen (Tokens, Passwörter, Schlüssel) und die Geheimnisse der Zwei-Faktor-Anmeldung verschlüsselt das Portal, sobald im Stack `PORTAL_SCHLUESSEL` gesetzt ist (mindestens 16 Zeichen, z. B. mit `openssl rand -base64 32` erzeugt). Beim nächsten Start stellt es alles Vorhandene um. Den Schlüssel getrennt von den Sicherungen aufbewahren, zum Beispiel im Passwortmanager: Wer eine Sicherung auf einem neuen Server einspielt, braucht ihn dort auch, sonst müssen alle Zugänge neu eingetragen werden. Angezeigt werden Zugangsdaten nie ganz.
+- Jede Änderung an Daten erzeugt einen unveränderlichen Änderungsbeleg, jede Anmeldung einen Eintrag im Anmeldeprotokoll.
+- Die Portainer-Stacks setzen `SECURE_COOKIES=true` und `TRUST_PROXY=true`: Das Sitzungs-Cookie ist „nur über HTTPS“, und dem Reverse Proxy (Pangolin) glaubt das Portal die Adresse des Besuchers. Direkt im Heimnetz (Netze in `HEIMNETZ`) geht die Anmeldung weiter über `http://<Server>:<Port>`. Ob das bei dir greift, zeigt der Sicherheits-Check unter **Administration → System → Sicherheit**.
 
 ## Wenn etwas nicht klappt
 

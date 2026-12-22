@@ -112,6 +112,9 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:core POST /api/auth/logout': { ohne: VERLAUF },
   'eingang:core POST /api/auth/passwort-vergessen': { ohne: VERLAUF },
   'eingang:core POST /api/auth/kennwort-setzen': { ohne: VERLAUF },
+  // OAuth für Claude: Registrierung und Token-Tausch ohne Sitzung (PKCE); erteilt/entzogen wird nur angemeldet unter Schnittstellen → Claude-Zugriff
+  'eingang:core POST /api/oauth/register': { ohne: 'meldet nur einen Client an – Zugriff entsteht erst, wenn ein angemeldeter Benutzer ihn freigibt (Seite Claude verbinden)' },
+  'eingang:core POST /api/oauth/token': { ohne: 'tauscht nur einen freigegebenen Code bzw. Refresh-Token; jeder Zugriff steht im MCP-Protokoll, Entziehen unter Schnittstellen → Claude-Zugriff' },
   'eingang:core POST /api/setup': { ohne: 'einmalige Einrichtung des Portals durch den ersten Administrator' },
   'eingang:core POST /api/mail/eingang': { hinweis: 'MAIL_RUECKLAUF' },
 

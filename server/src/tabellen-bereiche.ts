@@ -22,7 +22,7 @@ export const NICHT_ZUGEORDNET = 'Nicht zugeordnet';
 export const KERN_TABELLEN: TabellenBereich[] = [
   { bereich: 'Benutzer und Rechte', app: 'Benutzer', tabellen: ['users', 'user_roles', 'sessions', 'password_tokens', 'zwei_faktor', 'zwei_faktor_codes', 'benutzer_einstellungen'] },
   { bereich: 'Benutzer und Rechte', app: 'Rollen und Rollenmatrix', tabellen: ['roles', 'role_permissions'] },
-  { bereich: 'Schnittstellen', app: 'Schnittstellen', tabellen: ['api_keys', 'verbindungen', 'paperless_mapping', 'mcp_protokoll'] },
+  { bereich: 'Schnittstellen', app: 'Schnittstellen', tabellen: ['api_keys', 'verbindungen', 'paperless_mapping', 'mcp_protokoll', 'oauth_*'] },
   { bereich: 'Protokolle', app: 'Änderungsbelege', tabellen: ['change_header', 'change_item'] },
   { bereich: 'Protokolle', app: 'E-Mail-Protokoll', tabellen: ['mail_protokoll', 'mail_antworten'] },
   { bereich: 'Protokolle', app: 'Statistik', tabellen: ['nutzung'] },
@@ -35,6 +35,7 @@ export const KERN_TABELLEN: TabellenBereich[] = [
   { bereich: 'System', app: 'Sicherung', tabellen: ['backup_*', 'kopia_*'] },
   { bereich: 'System', app: 'Sperren', tabellen: ['sperren'] },
   { bereich: 'System', app: 'Tabellenansicht', tabellen: ['tabellen_papierkorb'] },
+  { bereich: 'System', app: 'Sicherheit', tabellen: ['anmeldungen'] },
 ];
 
 /** Sucht Bereich und App einer Tabelle in einer Zuordnungsliste */
