@@ -6,3 +6,5 @@ data
 .env
 .git
 *.log
+.claude
+skills-lock.json
