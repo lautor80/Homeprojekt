@@ -23,6 +23,8 @@ import { kategorienLesen, V_WORDPRESS, WpFehler } from './wordpress.js';
  */
 export { P_PUB };
 
+/** Hinweise gelungener Übertragungen (z. B. fehlendes Jahres-Schlagwort in WordPress) an die Meldung hängen */
+const mitHinweisen = (meldung: string, ergebnisse: { hinweis?: string }[]) => [meldung, ...ergebnisse.flatMap((e) => e.hinweis ? [e.hinweis] : [])].join(' ');
 const wer = (req: FastifyRequest): Wer => ({ name: req.user?.displayName || req.user?.username || 'unbekannt', id: req.user?.id ?? null });
 const nr = z.coerce.number().int().positive();
 const pId = z.object({ id: nr });
@@ -249,12 +251,10 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     if (art === 'GEPLANT') return { ...(await voll(req, id)), meldung: 'Freigegeben – wird zum geplanten Zeitpunkt veröffentlicht.', ergebnisse: [] };
     const ergebnisse = await uebertragen(DB, id, wer(req).name);
     const fehler = ergebnisse.filter((e) => !e.ok);
-    return {
-      ...(await voll(req, id)), ergebnisse,
-      meldung: !fehler.length ? `Freigegeben und ${ergebnisse.map((e) => e.text).join(', ') || 'übertragen'}.`
-        : fehler.length === ergebnisse.length ? `Freigegeben, aber nicht übertragen: ${fehler.map((e) => e.text).join(' ')}`
-          : `Freigegeben und ${ergebnisse.filter((e) => e.ok).map((e) => e.text).join(', ')}. Nicht übertragen: ${fehler.map((e) => `${KANAL_TEXT[e.kanal]} – ${e.text}`).join(' ')}`,
-    };
+    const meldung = !fehler.length ? `Freigegeben und ${ergebnisse.map((e) => e.text).join(', ') || 'übertragen'}.`
+      : fehler.length === ergebnisse.length ? `Freigegeben, aber nicht übertragen: ${fehler.map((e) => e.text).join(' ')}`
+        : `Freigegeben und ${ergebnisse.filter((e) => e.ok).map((e) => e.text).join(', ')}. Nicht übertragen: ${fehler.map((e) => `${KANAL_TEXT[e.kanal]} – ${e.text}`).join(' ')}`;
+    return { ...(await voll(req, id)), ergebnisse, meldung: mitHinweisen(meldung, ergebnisse) };
   });
 
   /** Fehlgeschlagene Übertragung nachholen bzw. den Stand erneut übertragen (nur freigegebene Beiträge) */
@@ -264,7 +264,7 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     if (b.status !== 'VEROEFFENTLICHT') throw new BusinessError('Erneut übertragen geht nur bei veröffentlichten Beiträgen.', 409);
     const ergebnisse = await uebertragen(DB, id, wer(req).name);
     const fehler = ergebnisse.filter((e) => !e.ok);
-    return { ...(await voll(req, id)), ergebnisse, meldung: fehler.length ? fehler.map((e) => e.text).join(' ') : 'Übertragen.' };
+    return { ...(await voll(req, id)), ergebnisse, meldung: mitHinweisen(fehler.length ? fehler.map((e) => e.text).join(' ') : 'Übertragen.', ergebnisse) };
   });
 
   app.post('/veroeffentlichen/:id/ueberarbeiten', pflege, async (req) => {

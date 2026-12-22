@@ -51,6 +51,8 @@ auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/ve
 4. In *Veröffentlichen → Einstellungen* wählen:
    - **Neue Beiträge auf der Homepage:** *als Entwurf* (Vorgabe; jemand veröffentlicht in WordPress) oder *direkt veröffentlichen*.
    - **Kategorie**, wenn am Beitrag keine gewählt ist (die Kategorien kommen aus WordPress).
+5. Zum Jahreswechsel in WordPress das Schlagwort für das neue Jahr anlegen (*Beiträge → Schlagwörter*, Name und
+   Titelform z. B. `2027`) und die Jahresseite „Events 2027“ mit Filter auf dieses Schlagwort (siehe Abschnitt 4).
 
 Voraussetzungen: Homepage über HTTPS erreichbar, WordPress ab 5.6, REST-Schnittstelle nicht durch ein
 Sicherheits-Plugin gesperrt. Es wird **kein Plugin** gebraucht, laufende Kosten entstehen keine.
@@ -151,7 +153,12 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 - Hochgeladene Bilder werden schon im Browser verkleinert (längste Seite 1600 px, JPEG), aus Immich kommt die Vorschau-Fassung (JPEG oder WebP). Alle werden auf dem Server ohne Ort (GPS) und
   Kameradaten gespeichert. Höchstens 4 MB je Bild.
 - WordPress bekommt: Titel, Text als HTML, erstes Bild als Beitragsbild, weitere Bilder unter dem Text, den Link als
-  Absatz „Mehr erfahren“, die Kategorie.
+  Absatz „Mehr erfahren“, die Kategorie und das **Jahr als Schlagwort** (`post_tag`, Name und Slug z. B. `2026`).
+  Das Jahr ist das der ersten Übertragung (deutsche Zeit) und bleibt beim Ändern gleich. Die Jahresseiten der Homepage
+  („Events 2026“ …) filtern auf dieses Schlagwort. Beim Ändern liest das Portal die Schlagwörter des Beitrags und ergänzt
+  nur das Jahr, von Hand gesetzte bleiben. Fehlt das Schlagwort, versucht das Portal es anzulegen; das braucht
+  `manage_categories` (Rolle Redakteur). Ein **Autor** darf das nicht: dann geht der Beitrag ohne Jahr hinaus und die
+  Meldung sagt, dass das Schlagwort in WordPress anzulegen ist. **Prüfen** an der Schnittstelle weist darauf hin.
 - Facebook bekommt: Titel und Text ohne Formatzeichen (oder den eigenen Text), alle Bilder bzw. ohne Bilder den Link.
 - Instagram bekommt: Titel und Text ohne Formatzeichen (oder den eigenen Text) als Bildunterschrift, mit Link den Hinweis
   „Link in der Bio“, die Bilder zugeschnitten als JPEG (ein Bild oder Karussell).

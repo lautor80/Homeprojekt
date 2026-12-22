@@ -108,7 +108,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Freigeben
 - **So geht es:** **Freigeben und jetzt übertragen** bzw. **Freigeben und planen** → **Freigeben**.
 - **Wer darf:** mit dem Freigaberecht, aber nie, wer den Beitrag geschrieben oder zuletzt geändert hat.
-- **Danach:** Sofort bzw. zum geplanten Zeitpunkt geht der Beitrag auf die Homepage (je nach Einstellung öffentlich oder als Entwurf in WordPress), auf die Facebook-Seite und zu Instagram, dort jeweils sofort öffentlich. Je Kanal stehen Link oder Fehler.
+- **Danach:** Sofort bzw. zum geplanten Zeitpunkt geht der Beitrag auf die Homepage (je nach Einstellung öffentlich oder als Entwurf in WordPress), auf die Facebook-Seite und zu Instagram, dort jeweils sofort öffentlich. Je Kanal stehen Link oder Fehler. Auf der Homepage bekommt der Beitrag das Jahr als Schlagwort (z. B. „2026“), damit er auch auf der Jahresseite „Events 2026“ steht.
 
 ### Zurückgeben
 - **So geht es:** **Zurückgeben** → Kommentar → **Zurückgeben**.
@@ -147,12 +147,14 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - Bei Kindern lieber ohne Nachnamen schreiben. Das Portal weist darauf hin.
 - **Überarbeiten** holt einen veröffentlichten Beitrag zurück. Nach erneuter Freigabe wird derselbe Beitrag aktualisiert (Instagram: neu angelegt).
 - Instagram schneidet das Portal aus der Mitte zu (4:5 hoch bis 1,91:1 quer, im Karussell alle wie das erste Bild). Wichtiges gehört deshalb in die Bildmitte.
+- **Jahr als Schlagwort:** Das Portal hängt jedem Homepage-Beitrag das Jahr der ersten Übertragung als Schlagwort an (z. B. „2026“). Die Jahresseiten der Homepage („Events 2026“ …) zeigen nur Beiträge mit diesem Schlagwort, die Seite „Events“ alle. Ein Beitrag vom Dezember bleibt auch bei einer Änderung im Januar im alten Jahr. Schlagwörter, die jemand in WordPress von Hand ergänzt hat, bleiben erhalten.
 - Links sind auf Instagram nicht anklickbar. Hat der Beitrag einen Link, steht unter dem Text „Mehr dazu: Link in der Bio.“
 
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
 | --- | --- |
+| Meldung „Das Schlagwort „2027“ gibt es in WordPress noch nicht“ | Der WordPress-Benutzer „Portal“ (Rolle Autor) darf vorhandene Schlagwörter vergeben, aber keine neuen anlegen. In WordPress unter *Beiträge → Schlagwörter* das Jahr anlegen (Name und Titelform „2027“) und **Erneut übertragen**. Am besten gleich zum Jahreswechsel, zusammen mit der Seite „Events 2027“. |
 | **Zur Freigabe einreichen** ist grau. | Der Hinweis unter „4. Freigabe“ nennt, was fehlt – oft Bildrechte oder Kanal. |
 | Facebook ist nicht wählbar. | Die Facebook-Seite ist nicht angebunden (Administration → Schnittstellen → Facebook). |
 | Instagram ist nicht wählbar. | Instagram läuft über den Zugang der Facebook-Seite – erst Facebook einrichten. |

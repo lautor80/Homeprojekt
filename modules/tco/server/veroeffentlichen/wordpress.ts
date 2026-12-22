@@ -3,7 +3,9 @@
  * Anwendungspasswort (Basic Auth, nur über HTTPS) – eigener WordPress-Benutzer mit Rolle „Autor“ empfohlen.
  *
  *  - Bilder:   POST /wp/v2/media (Rohdaten, Content-Disposition) → id, source_url
- *  - Beitrag:  POST /wp/v2/posts bzw. /wp/v2/posts/<id> (ändern) mit title, content, status, featured_media, categories
+ *  - Beitrag:  POST /wp/v2/posts bzw. /wp/v2/posts/<id> (ändern) mit title, content, status, featured_media, categories, tags
+ *  - Jahr:     GET /wp/v2/tags?slug=<Jahr>, fehlt es: POST /wp/v2/tags (braucht manage_categories, also „Redakteur“ – ein „Autor“
+ *              darf vorhandene Schlagwörter nur zuweisen). Die Jahresseiten der Homepage („Events 2026“ …) filtern auf dieses Schlagwort.
  *  - Zurücknehmen: DELETE /wp/v2/posts/<id> (in den Papierkorb, nicht endgültig)
  *  - Test:     GET /wp/v2/users/me?context=edit (Anmeldung, Recht publish_posts) und GET /wp/v2/categories
  */
@@ -55,7 +57,30 @@ export async function medienHochladen(v: Verbindung, dateiname: string, mime: st
   return { id: r.id, url: r.source_url ?? '' };
 }
 
-export interface WpDaten { title: string; content: string; status: 'draft' | 'publish'; featured_media: number; categories: number[] }
+export interface WpDaten { title: string; content: string; status: 'draft' | 'publish'; featured_media: number; categories: number[]; tags?: number[] }
+
+/** Schlagwort für das Jahr (Name und Titelform „2026“) suchen und bei Bedarf anlegen; darf der Benutzer das nicht, kommt ein Hinweis zurück */
+export async function jahrSchlagwort(v: Verbindung, jahr: number): Promise<{ id: number | null; hinweis: string | null }> {
+  const name = String(jahr);
+  const r = await aufruf(v, `/wp/v2/tags?slug=${name}&_fields=id,name,slug`) as { id: number; slug: string }[];
+  const da = (Array.isArray(r) ? r : []).find((t) => t.slug === name);
+  if (da) return { id: da.id, hinweis: null };
+  try {
+    const neu = await aufruf(v, '/wp/v2/tags', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, slug: name }) }) as { id?: number };
+    return { id: neu?.id ?? null, hinweis: null };
+  } catch (e) {
+    if (e instanceof WpFehler && /darf das nicht/.test(e.message)) {
+      return { id: null, hinweis: `Das Schlagwort „${name}“ gibt es in WordPress noch nicht und der Benutzer darf keine Schlagwörter anlegen – bitte in WordPress unter Beiträge → Schlagwörter anlegen und den Beitrag erneut übertragen, sonst fehlt er auf der Jahresseite.` };
+    }
+    throw e;
+  }
+}
+
+/** Schlagwörter, die ein Beitrag in WordPress schon hat (dort von Hand ergänzte bleiben beim Ändern erhalten) */
+export async function beitragSchlagwoerter(v: Verbindung, id: string): Promise<number[]> {
+  const r = await aufruf(v, `/wp/v2/posts/${encodeURIComponent(id)}?context=edit&_fields=tags`) as { tags?: number[] };
+  return Array.isArray(r?.tags) ? r.tags : [];
+}
 
 export async function beitragSenden(v: Verbindung, id: string | null, d: WpDaten): Promise<WpBeitrag> {
   const r = await aufruf(v, id ? `/wp/v2/posts/${encodeURIComponent(id)}` : '/wp/v2/posts', {
@@ -84,10 +109,11 @@ export async function wpPruefen(v: Verbindung): Promise<{ ok: boolean; text: str
     const kat = await kategorienLesen(v);
     const darf = !!me?.capabilities?.publish_posts;
     const upload = !!me?.capabilities?.upload_files;
+    const schlagwort = me?.capabilities?.manage_categories ? '' : ' Neue Jahres-Schlagwörter (z. B. „2027“) legt er nicht selbst an, die bitte in WordPress anlegen.';
     if (!darf || !upload) {
       return { ok: false, text: `Angemeldet als „${me?.name ?? v.auth_user}“, aber ohne Recht ${!darf ? 'Beiträge zu veröffentlichen' : 'Bilder hochzuladen'} – Rolle „Autor“ oder höher nötig.` };
     }
-    return { ok: true, text: `Verbunden als „${me?.name ?? v.auth_user}“: darf Beiträge und Bilder veröffentlichen, ${kat.length} Kategorie(n) gefunden.` };
+    return { ok: true, text: `Verbunden als „${me?.name ?? v.auth_user}“: darf Beiträge und Bilder veröffentlichen, ${kat.length} Kategorie(n) gefunden.${schlagwort}` };
   } catch (e) {
     return { ok: false, text: (e as Error).message };
   }
