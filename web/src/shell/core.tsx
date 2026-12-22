@@ -19,6 +19,7 @@ const TabellenPage = nachSeite(() => import('../pages/TabellenPage'), 'TabellenP
 const MailProtokollPage = nachSeite(() => import('../pages/MailProtokollPage'), 'MailProtokollPage');
 const FunktionenPage = nachSeite(() => import('../pages/FunktionenPage'), 'FunktionenPage');
 const JobsPage = nachSeite(() => import('../pages/JobsPage'), 'JobsPage');
+const SicherheitPage = nachSeite(() => import('../pages/SicherheitPage'), 'SicherheitPage');
 
 // Hilfe und Neuigkeiten: erst beim Öffnen geladen (nachladen.ts)
 const HilfePage = nachSeite(() => import('../pages/HilfePage'), 'HilfePage');
@@ -73,6 +74,7 @@ export const coreNav: { home: NavEntry; hilfe: NavEntry; admin: NavEntry } = {
           { text: 'Sperren', icon: 'locked', path: '/admin/sperren', permission: 'core.sperren:admin' },
           { text: 'Tabellenansicht', icon: 'table-view', path: '/admin/tabellen', permission: 'core.tabellen:display' },
           { text: 'Jobs', icon: 'time-entry-request', path: '/admin/jobs', permission: 'core.jobs:display' },
+          { text: 'Sicherheit', icon: 'key', path: '/admin/sicherheit', permission: 'core.sicherheit:display', stichworte: 'Anmeldeprotokoll Zwei-Faktor 2FA Pflicht Inaktivität Abmeldung Sitzungen Sicherheits-Check Fehlversuche' },
         ],
       },
     ],
@@ -105,4 +107,5 @@ export const coreRoutes: RouteDef[] = [
   { path: '/admin/statistik', component: StatistikPage, permission: 'core.statistik:display' },
   { path: '/admin/tabellen', component: TabellenPage, permission: 'core.tabellen:display' },
   { path: '/admin/jobs', component: JobsPage, permission: 'core.jobs:display' },
+  { path: '/admin/sicherheit', component: SicherheitPage, permission: 'core.sicherheit:display' },
 ];

@@ -97,15 +97,15 @@ Paperless `http://paperless:8000` mit API-Token und den Mail-Webhook `http://n8n
 unter **Administration → Schnittstellen → Anbindungen** (gilt für alle Module). Ist Paperless auch aus dem Internet erreichbar (Reverse Proxy), dort zusätzlich die
 *Adresse für Freigabelinks* eintragen – ohne externe Adresse versendet das Portal keine Freigabelinks.
 
-Hinter einem vorhandenen Reverse Proxy (z. B. Nginx Proxy Manager, Pangolin/Traefik): Domain leer lassen,
-Proxy auf `http://<server>:<PORTAL_PORT>` zeigen lassen und in der `.env` (bzw. in Portainer unter „Environment variables“)
-`SECURE_COOKIES=true` und `TRUST_PROXY=true` setzen. `TRUST_PROXY=true` vertraut **genau einer Station**: Es zählt die
-Client-IP, die der Proxy selbst an `X-Forwarded-For` anhängt – was der Besucher mitschickt, bleibt wirkungslos. Stehen
-mehrere Proxys hintereinander (z. B. CDN + Proxy), die Anzahl eintragen (`TRUST_PROXY=2`).
-Ohne Proxy bleibt `TRUST_PROXY=false` – sonst ließen sich die Sperren mit gefälschten Headern umgehen. Steht ein Proxy
-davor und `TRUST_PROXY` fehlt, haben alle Besucher dieselbe Adresse: Die Sperren je Adresse (Registrierung, „Passwort
-vergessen“) gelten dann für alle gemeinsam; das Server-Log weist bei der ersten Anmeldung darauf hin.
-Mit `SECURE_COOKIES=true` lässt sich das Portal nur noch über `https://` anmelden (nicht mehr direkt über `http://<server>:<Port>`).
+Hinter einem vorhandenen Reverse Proxy (z. B. Nginx Proxy Manager, Pangolin/Traefik): Domain leer lassen und den Proxy auf
+`http://<server>:<PORTAL_PORT>` zeigen lassen. Die Stacks setzen seit 22.12.2026 `SECURE_COOKIES=auto` und `TRUST_PROXY=auto`:
+- `SECURE_COOKIES=auto`: Das Sitzungs-Cookie ist „nur über HTTPS“, sobald die Anmeldung per HTTPS kommt (auch über den Proxy).
+  Im Heimnetz bleibt die Anmeldung über `http://<server>:<Port>` möglich. `true` erzwingt HTTPS immer, `false` nie.
+- `TRUST_PROXY=auto`: Das Portal glaubt `X-Forwarded-For` nur einer Station, die im eigenen Netz steht (Docker-Netz, Heimnetz,
+  localhost). Hinter Pangolin wirken die Sperren je Adresse damit ohne weitere Einstellung, ein direkt aus dem Internet erreichbarer
+  Port bleibt ungetäuscht. `true` vertraut **genau einer Station** egal woher, eine Zahl so vielen (z. B. `2` bei CDN + Proxy),
+  `false` keiner. Fehlt das Vertrauen und steht doch ein Proxy davor, haben alle Besucher dieselbe Adresse: Die Sperren je
+  Adresse gelten dann für alle gemeinsam; der Sicherheits-Check unter **Administration → System → Sicherheit** meldet das.
 
 Nach der Einrichtung: **TC Oberthal → Stammdaten** ausfüllen (Vereinsname, Anschrift, IBAN, Steuernummer) und
 **Administration → Schnittstellen → Anbindungen** (Paperless, E-Mail-Versand, n8n-Webhooks für EP3, Rückmeldungen und Ferien). Das Repository enthält keine Vereinsdaten; alles kommt aus den Stammdaten bzw. dem SAP-Import.

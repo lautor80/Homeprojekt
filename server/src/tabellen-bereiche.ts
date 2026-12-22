@@ -35,6 +35,7 @@ export const KERN_TABELLEN: TabellenBereich[] = [
   { bereich: 'System', app: 'Sicherung', tabellen: ['backup_*', 'kopia_*'] },
   { bereich: 'System', app: 'Sperren', tabellen: ['sperren'] },
   { bereich: 'System', app: 'Tabellenansicht', tabellen: ['tabellen_papierkorb'] },
+  { bereich: 'System', app: 'Sicherheit', tabellen: ['anmeldungen'] },
 ];
 
 /** Sucht Bereich und App einer Tabelle in einer Zuordnungsliste */

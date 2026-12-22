@@ -1,3 +1,4 @@
+import { allesVerschluesseln } from './geheimnis.js';
 import { buildApp } from './app.js';
 import { config } from './config.js';
 import { migrate } from './migrate.js';
@@ -23,6 +24,9 @@ async function waitForDb(retries = 30) {
 async function main() {
   await waitForDb();
   await migrate(activeModules(), (m) => console.log(m));
+  // Zugangsdaten verschlüsseln, die noch im Klartext stehen (geheimnis.ts – nur mit PORTAL_SCHLUESSEL)
+  const umgestellt = await allesVerschluesseln().catch((e) => { console.error('Zugangsdaten verschlüsseln:', e); return 0; });
+  if (umgestellt) console.log(`Zugangsdaten verschlüsselt: ${umgestellt}`);
   const app = await buildApp();
   // ein Nextcloud-Export, der beim letzten Neustart mitten im Lauf war, bliebe ohne eingeplanten Job für immer auf „läuft …“
   if (await abbruchBeimStart().catch(() => false)) app.log.warn('Nextcloud-Export: abgebrochenen Lauf vermerkt (Job nicht eingeplant).');

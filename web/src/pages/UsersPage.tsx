@@ -326,6 +326,11 @@ export function UsersPage() {
                 {mayEdit && !edit?.isNew && (
                   <Button icon="key" onClick={() => { setNewPw(''); setError(null); setPwFor(edit as User); }}>Passwort zurücksetzen</Button>
                 )}
+                {can('core.sicherheit:edit') && !edit?.isNew && edit?.id !== me.user.id && (
+                  <Button icon="log" onClick={async () => {
+                    try { toast((await api.post<{ text: string }>(`/api/admin/users/${edit!.id}/sitzungen/beenden`)).text, 6000); } catch (e) { setError((e as Error).message); }
+                  }}>Überall abmelden</Button>
+                )}
                 {mayEdit && !edit?.isNew && edit?.zweiFaktor && (
                   <Button icon="unlocked" onClick={() => { setError(null); setZfReset(edit as User); }}>Zwei-Faktor zurücksetzen</Button>
                 )}

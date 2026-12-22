@@ -17,7 +17,7 @@ import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
 import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragImHaus } from './haus.js';
-import { bereichVon, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen } from './zugriff.js';
+import { bereichVon, paperlessDokumentPruefen, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
 import { zaehlerAusDateien } from './zaehler-import.js';
 import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
@@ -613,7 +613,7 @@ const mod: ServerModule = {
       if (!Number(n)) {
         if (!can(req, P.kostenDisplay) && !can(req, P.versorgungDisplay)) throw new BusinessError('Dokument ist nicht verknüpft.', 404);
         await paperlessFreiPruefen(req);
-      }
+      } else await paperlessDokumentPruefen(req, id);
       const d = await (await paperless()).download(id);
       return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
     });

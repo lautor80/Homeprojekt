@@ -47,8 +47,11 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       PORTAL_MODULES: ${PORTAL_MODULES:-*}
       GOTENBERG_URL: http://gotenberg:3000
-      SECURE_COOKIES: ${SECURE_COOKIES:-false}
-      TRUST_PROXY: ${TRUST_PROXY:-false}
+      SECURE_COOKIES: ${SECURE_COOKIES:-auto}
+      TRUST_PROXY: ${TRUST_PROXY:-auto}
+      # Schlüssel für Zugangsdaten zu Fremdsystemen (Tokens, Passwörter) – mind. 16 Zeichen, z. B. „openssl rand -base64 32“.
+      # Getrennt von den Sicherungen aufbewahren; ohne ihn lassen sich verschlüsselte Zugangsdaten nicht mehr lesen.
+      PORTAL_SCHLUESSEL: ${PORTAL_SCHLUESSEL:-}
       CSP: ${CSP:-true}
       KOMPRESSION: ${KOMPRESSION:-true}
       # MCP-Server für Claude, nur lesend (docs/portal/mcp-server.md) – false schaltet ihn ab; API-Schlüssel NICHT hier eintragen

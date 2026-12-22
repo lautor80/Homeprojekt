@@ -62,7 +62,7 @@ export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig –
 const NUR_WOHNUNG = new Set([
   'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich',
   'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'DELETE /ablesungen/:id',
-  'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status',
+  'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status', 'GET /paperless/:id/datei',
   'GET /versorgung', 'POST /versorgung', 'PUT /versorgung/:id', 'DELETE /versorgung/:id', 'GET /versorgung/:id/zugang',
   'POST /versorgung/:id/preise', 'PUT /versorgung/preise/:id', 'DELETE /versorgung/preise/:id', 'POST /versorgung/auslesen',
   'POST /versorgung/:id/anlagen', 'POST /versorgung/:id/links', 'DELETE /versorgung/anlagen/:id', 'GET /versorgung/anlagen/:id',
@@ -106,6 +106,30 @@ const verboten = (text: string) => new BusinessError(text, 403);
  */
 export async function paperlessFreiPruefen(req: FastifyRequest): Promise<void> {
   if (await bereichVon(req)) throw verboten('Die Suche im Paperless der Vermietung gibt es nur mit Zugriff auf alle Häuser – du bist auf einzelne Häuser oder Wohnungen beschränkt.');
+}
+
+/**
+ * Darf der Benutzer das Paperless-Dokument `id` öffnen? Unbeschränkte Benutzer immer (die Route prüft die Verknüpfung). Beschränkte
+ * Benutzer nur, wenn es in ihrem Bereich verknüpft ist: Kostenbeleg eines ganzen Hauses, Abrechnung ihres Hauses bzw. ihrer
+ * Wohnung, Vertragsunterlage eines für sie sichtbaren Zählers. Sonst wäre über die Dokumentnummer jedes Dokument anderer Häuser
+ * erreichbar (Sicherheitsprüfung 21.12.2026).
+ */
+export async function paperlessDokumentPruefen(req: FastifyRequest, id: number): Promise<void> {
+  const b = await bereichVon(req);
+  if (!b) return;
+  const orte = await sql`
+    select objekt_id, null::int as einheit_id, false as zaehler from miete.kosten where paperless_id = ${id}
+    union all
+    select e.objekt_id, e.id, false from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id where a.paperless_id = ${id}
+    union all
+    select z.objekt_id, z.einheit_id, true from miete.versorgung_anlagen va join miete.versorgung vs on vs.id = va.versorgung_id join miete.zaehler z on z.id = vs.zaehler_id where va.paperless_id = ${id}`;
+  const erlaubt = orte.some((o) => {
+    if (!b.has(o.objekt_id as number)) return false;
+    const w = b.get(o.objekt_id as number)!;
+    if (!w) return true;
+    return o.einheit_id == null ? !!o.zaehler : w.has(o.einheit_id as number);
+  });
+  if (!erlaubt) throw verboten('Kein Zugriff auf dieses Dokument – es gehört zu einem anderen Haus oder einer anderen Wohnung.');
 }
 
 function ortPruefen(b: Map<number, Set<number> | null>, ort: Ort, schluessel: string) {

@@ -7,7 +7,7 @@ import { config, modulAktiv } from './config.js';
 import { hasPermission } from './permissions.js';
 import { FUNKTION_AUS, funktionAusText, rechtAbgeschaltet } from './funktionsschalter.js';
 import { compareSync as bcryptVergleich } from './vendor/bcryptjs/index.js';
-import { Zaehler } from './sicherheit.js';
+import { perHttps, Zaehler } from './sicherheit.js';
 
 export const SESSION_COOKIE = 'portal_sid';
 
@@ -21,6 +21,10 @@ export interface AuthUser {
   permissions: Set<string>;
   /** gesetzt, wenn die Anfrage mit einem API-Schlüssel kommt */
   apiKey?: { id: string; module: string; name: string };
+  /** eine Rolle verlangt die Zwei-Faktor-Anmeldung, sie ist aber nicht eingerichtet (und die Sitzung ohne zweiten Faktor) */
+  zweiFaktorFehlt?: boolean;
+  /** Weltenwandler: der Benutzer, mit dem die Sitzung begonnen wurde (für Änderungsbelege und Protokoll) */
+  ursprung?: { id: string; username: string } | null;
 }
 
 declare module 'fastify' {
@@ -48,17 +52,17 @@ export function validatePassword(pw: string): string | null {
 
 export const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 
-export async function createSession(req: FastifyRequest, reply: FastifyReply, userId: string): Promise<void> {
+export async function createSession(req: FastifyRequest, reply: FastifyReply, userId: string, o: { zweifaktor?: boolean } = {}): Promise<void> {
   const token = crypto.randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + config.sessionHours * 3600_000);
-  await sql`insert into core.sessions (token_hash, user_id, expires_at, ip, user_agent)
-            values (${sha256(token)}, ${userId}, ${expires}, ${req.ip}, ${req.headers['user-agent'] ?? null})`;
+  await sql`insert into core.sessions (token_hash, user_id, expires_at, ip, user_agent, zweifaktor)
+            values (${sha256(token)}, ${userId}, ${expires}, ${req.ip}, ${req.headers['user-agent'] ?? null}, ${o.zweifaktor ?? false})`;
   await sql`delete from core.sessions where expires_at < now()`;
   reply.setCookie(SESSION_COOKIE, token, {
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.secureCookies,
+    secure: config.secureCookies === 'auto' ? perHttps(req) : config.secureCookies,
     expires,
   });
 }
@@ -145,13 +149,51 @@ export function registerAuth(app: FastifyInstance): void {
 
     const token = req.cookies[SESSION_COOKIE];
     if (!token) return;
-    const [s] = await sql`select user_id from core.sessions
-                          where token_hash = ${sha256(token)} and expires_at > now()`;
-    if (s) {
-      req.user = await loadUser(s.user_id);
-      if (req.user) req.sitzung = sha256(token);
+    const hash = sha256(token);
+    const [s] = await sql`select s.user_id, s.zweifaktor, s.ursprung_user_id, o.username as ursprung_name,
+                                 (s.zuletzt_aktiv < now() - make_interval(mins => ${await inaktivMinuten()})) as abgelaufen,
+                                 (s.zuletzt_aktiv < now() - interval '1 minute') as auffrischen
+                            from core.sessions s left join core.users o on o.id = s.ursprung_user_id
+                           where s.token_hash = ${hash} and s.expires_at > now()`;
+    if (!s) return;
+    // Abmeldung bei Inaktivität (Administration → System → Sicherheit): Nur Bedienung zählt – die Oberfläche schickt
+    // „x-portal-aktiv: 1“, wenn in den letzten zwei Minuten jemand geklickt oder getippt hat; Abfragen im Hintergrund nicht.
+    if ((await inaktivMinuten()) > 0 && s.abgelaufen) {
+      await sql`delete from core.sessions where token_hash = ${hash}`;
+      await sql`delete from core.sperren where sitzung = ${hash}`;
+      const [u] = await sql`select username from core.users where id = ${s.user_id}`;
+      await sql`insert into core.anmeldungen (konto, user_id, ip, user_agent, ergebnis)
+                values (${String(u?.username ?? '').toLowerCase()}, ${s.user_id}, ${req.ip}, ${String(req.headers['user-agent'] ?? '').slice(0, 300) || null}, 'INAKTIV')`.catch(() => undefined);
+      return;
+    }
+    if (s.auffrischen && req.headers['x-portal-aktiv'] === '1') await sql`update core.sessions set zuletzt_aktiv = now() where token_hash = ${hash}`;
+    req.user = await loadUser(s.user_id);
+    if (req.user) {
+      req.sitzung = hash;
+      req.user.ursprung = s.ursprung_user_id ? { id: s.ursprung_user_id as string, username: s.ursprung_name as string } : null;
+      if (!s.zweifaktor) req.user.zweiFaktorFehlt = await zweiFaktorFehlt(req.user.id);
     }
   });
+}
+
+/** Abmeldung nach so vielen Minuten ohne Bedienung; 0 = aus (Einstellung „sicherheit.inaktiv_minuten“, 30 s zwischengespeichert) */
+let inaktivCache: { wert: number; bis: number } | null = null;
+export async function inaktivMinuten(): Promise<number> {
+  if (inaktivCache && inaktivCache.bis > Date.now()) return inaktivCache.wert;
+  const [r] = await sql`select value from core.settings where key = 'sicherheit.inaktiv_minuten'`;
+  const n = Number(r?.value ?? 0);
+  inaktivCache = { wert: Number.isFinite(n) && n > 0 ? Math.round(n) : 0, bis: Date.now() + 30_000 };
+  return inaktivCache.wert;
+}
+export const inaktivCacheLeeren = () => { inaktivCache = null; };
+
+/** verlangt eine aktive Rolle des Benutzers die Zwei-Faktor-Anmeldung, und ist sie nicht eingerichtet? */
+export async function zweiFaktorFehlt(userId: string): Promise<boolean> {
+  const [r] = await sql`
+    select exists(select 1 from core.user_roles ur join core.roles r on r.id = ur.role_id
+                   where ur.user_id = ${userId} and r.zweifaktor_pflicht and not core.rolle_inaktiv(r.inaktiv_von, r.inaktiv_bis))
+       and not exists(select 1 from core.zwei_faktor z where z.user_id = ${userId} and z.aktiv_seit is not null) as fehlt`;
+  return !!r?.fehlt;
 }
 
 /**
@@ -199,12 +241,19 @@ async function apiKeyAuth(req: FastifyRequest, reply: FastifyReply, key: string)
              where id = ${k.id} and (last_used_at is null or last_used_at < now() - interval '1 minute')`;
 }
 
+/** solange die Zwei-Faktor-Pflicht offen ist, erreichbar */
+const ZWEI_FAKTOR_FREI = /^\/api\/auth\/(me|logout|password|zwei-faktor(\/.*)?)$/;
+
 /** preHandler: angemeldet sein (und ggf. Berechtigung besitzen). */
 export function requireAuth(permission?: string) {
   const pruefen = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!req.user) return reply.code(401).send({ message: 'Nicht angemeldet.' });
     if (req.user.mustChangePassword && !req.url.startsWith('/api/auth/')) {
       return reply.code(403).send({ message: 'Bitte zuerst das Passwort ändern.', code: 'MUST_CHANGE_PASSWORD' });
+    }
+    // Zwei-Faktor-Pflicht der Rolle: bis zur Einrichtung nur Einrichten, Kennwort, Abmelden und der eigene Stand
+    if (req.user.zweiFaktorFehlt && !ZWEI_FAKTOR_FREI.test(req.url.split('?')[0])) {
+      return reply.code(403).send({ message: 'Deine Rolle verlangt die Zwei-Faktor-Anmeldung. Bitte richte sie zuerst ein.', code: 'ZWEI_FAKTOR_PFLICHT' });
     }
     // Funktionsschalter (#232, F1): abgeschaltet gilt für alle – eigene Meldung, damit die Oberfläche ihren Stand erneuert
     if (permission && rechtAbgeschaltet(permission)) return reply.code(403).send({ message: funktionAusText(), code: FUNKTION_AUS });
@@ -224,7 +273,10 @@ export function can(req: FastifyRequest, permission: string): boolean {
 
 /** Änderungskontext aus der Anfrage – für withChange(). */
 export function changeCtx(req: FastifyRequest, extra: Partial<ChangeContext> = {}): ChangeContext {
-  return { userId: req.user?.id || null, username: req.user?.username ?? 'anonym', sitzung: req.sitzung ?? null, ...extra };
+  // Weltenwandler: im Beleg steht, wer wirklich dahintersteht („anna (über torsten)“)
+  const name = req.user?.username ?? 'anonym';
+  const username = req.user?.ursprung ? `${name} (über ${req.user.ursprung.username})` : name;
+  return { userId: req.user?.id || null, username, sitzung: req.sitzung ?? null, ...extra };
 }
 
 /** Kurzform: Transaktion mit Änderungsbeleg im Namen des angemeldeten Benutzers. */

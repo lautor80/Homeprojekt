@@ -11,6 +11,8 @@ export interface Me {
     email: string | null;
     mustChangePassword: boolean;
     roles: string[];
+    /** eine Rolle verlangt die Zwei-Faktor-Anmeldung, sie ist noch nicht eingerichtet – nur die Einrichtung ist erreichbar */
+    zweiFaktorPflicht?: boolean;
   };
   permissions: string[];
   /** persönliche Einstellungen (#646), null bei API-Schlüsseln – lesen über benutzerEinstellungen.ts */

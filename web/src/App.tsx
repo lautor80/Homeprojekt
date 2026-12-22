@@ -4,7 +4,8 @@ import { BusyIndicator, FlexBox, MessageStrip } from '@ui5/webcomponents-react';
 import { api, ApiError, SITZUNG_PRUEFEN } from './api';
 import { SessionContext, type Me, benutzerMerken } from './session';
 import { einstellungenUebernehmen } from './benutzerEinstellungen';
-import { ForcedPasswordPage, KennwortSetzenPage, LoginPage, SetupPage } from './pages/AuthPages';
+import { ForcedPasswordPage, KennwortSetzenPage, LoginPage, SetupPage, ZweiFaktorPflichtPage } from './pages/AuthPages';
+import { ZweiFaktorDialog } from './shell/ZweiFaktorDialog';
 import { allModules, enabledModules } from './modules';
 import { ShellMitHilfe } from './shell/Shell';
 import { SeitenRahmen } from './shell/SeitenRahmen';
@@ -145,6 +146,13 @@ export function App() {
     }
     case 'ready':
       if (state.me.user.mustChangePassword) return <ForcedPasswordPage onDone={load} onLogout={logout} />;
+      if (state.me.user.zweiFaktorPflicht) {
+        return (
+          <SessionContext.Provider value={{ me: state.me, reload: load, logout }}>
+            <ZweiFaktorPflichtPage onDone={load} onLogout={logout} dialog={(zu) => <ZweiFaktorDialog pflicht onClose={zu} />} />
+          </SessionContext.Provider>
+        );
+      }
       benutzerMerken(state.me.user.id); // für Speicher im Browser je Benutzer (z. B. Ablageordner)
       einstellungenUebernehmen(state.me.einstellungen); // persönliche Einstellungen (#646)
       return (

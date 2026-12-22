@@ -1,5 +1,6 @@
 import { sql, type Tx } from '../db.js';
 import { BusinessError } from '../errors.js';
+import { entschluesseln, verschluesseln } from '../geheimnis.js';
 import { kontoText, nurIntern, Paperless, paperlessKonfiguriert } from './paperless.js';
 
 /**
@@ -71,7 +72,8 @@ export async function verbindungLesen(id: string, db: Tx = sql as unknown as Tx)
   const c = cache.get(id);
   if (c && c.until > Date.now()) return c.v;
   const [r] = await db`select id, url, auth_art, auth_user, header_name, geheimnis, einstellungen from core.verbindungen where id = ${id}`;
-  const v = r ? ({ ...(r as unknown as Verbindung), einstellungen: (r.einstellungen as Record<string, unknown>) ?? {} }) : LEER(id);
+  // Geheimnis verschlüsselt gespeichert (geheimnis.ts, PORTAL_SCHLUESSEL) – hier im Klartext für den Aufrufer
+  const v = r ? ({ ...(r as unknown as Verbindung), geheimnis: entschluesseln(r.geheimnis as string | null), einstellungen: (r.einstellungen as Record<string, unknown>) ?? {} }) : LEER(id);
   cache.set(id, { v, until: Date.now() + 30_000 });
   return v;
 }
@@ -127,7 +129,7 @@ export function uebernehmen(def: VerbindungDef, alt: Verbindung, e: VerbindungEi
 
 export async function verbindungSpeichern(tx: Tx, v: Verbindung, benutzer: string): Promise<void> {
   await tx`insert into core.verbindungen (id, url, auth_art, auth_user, header_name, geheimnis, einstellungen, geaendert_am, geaendert_von)
-           values (${v.id}, ${v.url}, ${v.auth_art}, ${v.auth_user}, ${v.header_name}, ${v.geheimnis}, ${tx.json(v.einstellungen as never)}, now(), ${benutzer})
+           values (${v.id}, ${v.url}, ${v.auth_art}, ${v.auth_user}, ${v.header_name}, ${verschluesseln(v.geheimnis)}, ${tx.json(v.einstellungen as never)}, now(), ${benutzer})
            on conflict (id) do update set url = excluded.url, auth_art = excluded.auth_art, auth_user = excluded.auth_user,
              header_name = excluded.header_name, geheimnis = excluded.geheimnis, einstellungen = excluded.einstellungen,
              geaendert_am = now(), geaendert_von = excluded.geaendert_von`;

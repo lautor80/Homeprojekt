@@ -479,3 +479,22 @@ export function ForcedPasswordPage({ onDone, onLogout }: { onDone: () => void; o
     </CenterCard>
   );
 }
+
+/**
+ * Zwei-Faktor-Pflicht der Rolle (Administration → System → Sicherheit): Bis die Zwei-Faktor-Anmeldung eingerichtet ist, gibt
+ * es nur diese Seite – wie beim Pflicht-Kennwortwechsel. Die Einrichtung selbst ist der Dialog aus dem Benutzermenü.
+ */
+export function ZweiFaktorPflichtPage({ onDone, onLogout, dialog }: { onDone: () => void; onLogout: () => void; dialog: (schliessen: () => void) => ReactNode }) {
+  const [offen, setOffen] = useState(true);
+  return (
+    <CenterCard title="Zwei-Faktor-Anmeldung einrichten" subtitle="Deine Rolle verlangt zur Anmeldung einen zweiten Faktor.">
+      <Text style={{ display: 'block', marginBottom: '1rem' }}>
+        Du brauchst dafür eine Authenticator-App auf dem Handy (z. B. Google Authenticator, Microsoft Authenticator, 2FAS oder die
+        Passwort-App des iPhones). Die Einrichtung dauert etwa eine Minute. Danach geht es direkt im Portal weiter.
+      </Text>
+      <Button design="Emphasized" icon="locked" style={full} onClick={() => setOffen(true)}>Jetzt einrichten</Button>
+      <Button design="Transparent" style={{ ...full, marginTop: '0.5rem' }} onClick={onLogout}>Abmelden</Button>
+      {offen && dialog(() => { setOffen(false); onDone(); })}
+    </CenterCard>
+  );
+}
