@@ -103,6 +103,15 @@ export function einsaetzeZaehlen(d: SbDaten, seiten: ('a' | 'b')[], art: Einsatz
 }
 
 /**
+ * Haben die Spieler der angegebenen Seite(n) in beiden Berichten dieselben Einsätze (Einzel und Doppel je Spieler)? Dann ist
+ * die Kostenaufteilung gleich – ein Ergebnis darf sich auch nach der Abrechnung noch ändern. Die Reihenfolge ist egal.
+ */
+export function gleicheEinsaetze(alt: SbDaten, neu: SbDaten, seiten: ('a' | 'b')[]): boolean {
+  const text = (d: SbDaten) => einsaetzeZaehlen(d, seiten).map((e) => `${e.key}|${e.einzel}|${e.doppel}`).sort().join('\n');
+  return text(alt) === text(neu);
+}
+
+/**
  * Betrag (in Cent) im Verhältnis der Gewichte aufteilen; Summe stimmt immer auf den Cent. Rest nach dem größten Rest,
  * bei Gleichstand die zuerst Genannten – bei gleichen Gewichten wie die bisherige gleichmäßige Splitbuchung.
  */
