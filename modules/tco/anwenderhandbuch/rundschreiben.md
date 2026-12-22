@@ -55,12 +55,13 @@ In der E-Mail stehen die Veranstaltungen unter dem Text, je mit Titel, Termin, O
 
 ### Aushang mit Anmeldeliste drucken
 
-Nicht alle lesen E-Mails. Mit **Aushang mit Anmeldeliste** (im Entwurf oben, beim gesendeten Rundschreiben neben **Ausdruck**) bekommst du den Inhalt der E-Mail als PDF im Vereinslayout zum Aushängen im Clubhaus, Verteilen oder Herunterladen. Dahinter folgt je verlinkter Veranstaltung mit An-/Abmeldung eine Seite **Anmeldeliste** mit Termin, Ort, Anmeldeschluss, Platzzahl und einem QR-Code, über den man sich gleich online im Vereinskalender anmelden kann.
+Nicht alle lesen E-Mails. Mit **Aushang mit Anmeldeliste** (im Entwurf oben, beim gesendeten Rundschreiben neben **Ausdruck**) bekommst du die E-Mail als PDF so, wie sie ankommt: mit eigenem HTML samt Bildern, Farben und Hintergrund, sonst im Vereinslayout mit den Bildern im Text. Damit kannst du sie im Clubhaus aushängen, verteilen oder herunterladen. Dahinter folgt je verlinkter Veranstaltung mit An-/Abmeldung eine Seite **Anmeldeliste** mit Termin, Ort, Anmeldeschluss, Platzzahl und einem QR-Code, über den man sich gleich online im Vereinskalender anmelden kann.
 
-![Aushang: links der Inhalt der E-Mail mit Veranstaltung und QR-Code, rechts die Anmeldeliste mit zwei vorgedruckten Online-Anmeldungen (Testdaten)](bilder/rundschreiben-aushang.png)
+![Aushang: links eine E-Mail mit eigenem HTML (Bild mit Feuerwerk und Text) genau wie in der Mail, rechts die Anmeldeliste mit QR-Code (Testdaten)](bilder/rundschreiben-aushang.png)
 
 - Platzhalter gelten im Aushang für alle: `{Anrede}` wird „Liebe Mitglieder“, `{Vorname}` und `{Nachname}` entfallen.
 - **Online Angemeldete vordrucken** (Häkchen unten im Dialog) trägt die schon online Zugesagten mit Personenzahl und Bemerkung ein, so ist die Liste vollständig. Das geht nur bei Veranstaltungen, deren Teilnehmer Mitglieder sehen dürfen; sonst bleibt die Liste leer und sagt das.
+- Bilder aus dem Portal werden mitgedruckt; Bilder aus dem Internet lädt das Portal beim Drucken. Ist der PDF-Dienst des Portals nicht erreichbar, druckt das Portal nur den Text im Vereinslayout.
 - Ohne verlinkte Veranstaltung gibt es eine Anmeldeliste mit dem Betreff als Titel. Abgesagte Veranstaltungen bekommen keine Liste.
 - Die eingetragenen Namen überträgst du von Hand in den Vereinskalender (bei der Veranstaltung), damit Zahlen und Rückmeldungen stimmen.
 
@@ -188,7 +189,7 @@ Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen
 ### Aushang mit Anmeldeliste
 - **So geht es:** **Aushang mit Anmeldeliste**; im Dialog bei Bedarf **Online Angemeldete vordrucken** anhaken, dann **Drucken**, **Herunterladen** oder **Teilen**.
 - **Wer darf:** Recht *Rundschreiben ansehen*.
-- **Danach:** Du hast ein PDF: Inhalt der E-Mail im Vereinslayout, dahinter je verlinkter Veranstaltung mit Anmeldung eine Anmeldeliste mit QR-Code zur Online-Anmeldung. Im Entwurf wird vorher gesichert. Es wird nichts gesendet.
+- **Danach:** Du hast ein PDF: die E-Mail, wie sie ankommt (auch eigenes HTML mit Bildern), dahinter je verlinkter Veranstaltung mit Anmeldung eine Anmeldeliste mit QR-Code zur Online-Anmeldung. Im Entwurf wird vorher gesichert. Es wird nichts gesendet.
 
 ### Nicht erreicht (CSV)
 - **So geht es:** **Nicht erreicht (CSV)**.
