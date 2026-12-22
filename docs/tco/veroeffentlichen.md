@@ -1,6 +1,6 @@
 # Veröffentlichen: Beiträge für die Homepage (WordPress), die Facebook-Seite und Instagram
 
-Stand 16.12.2026 · umgesetzt: Stufe S1 und S2 (Homepage, Issue #697, Migration 192), Stufe S3 (Facebook-Seite,
+Stand 22.12.2026 · umgesetzt: Stufe S1 und S2 (Homepage, Issue #697, Migration 192), Stufe S3 (Facebook-Seite,
 Issue #698, Migration 195) und Stufe S4 (Instagram, Issue #699, Migration 208) aus dem [Konzept](veroeffentlichen-konzept.md).
 Die Gegenrichtung (die Homepage holt Termine, Ergebnisse und Sponsoren aus dem Portal) beschreibt [Homepage-Bausteine](homepage-bausteine.md),
 alle Wege samt Instagram und Claude der [Datenaustausch](homepage-datenaustausch.md).
@@ -11,7 +11,7 @@ auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/ve
 ## 1. Ablauf
 
 1. **Entwurf:** Titel, Text (gleicher Editor wie in Rundschreiben und Vorstand), optional ein Link und bis zu 10 Bilder.
-   Das erste Bild ist das Beitragsbild. Statt leer zu beginnen: **Aus Termin / Spielbericht** (Termin des Vereinskalenders
+   Das erste Bild steht oben im Beitrag und ist das Beitragsbild. Je Bild eine **Bildbeschreibung** (Alternativtext, leer = Titel). Statt leer zu beginnen: **Aus Termin / Spielbericht** (Termin des Vereinskalenders
    oder Mannschaftsergebnis eines Spieltags; bei Spielberichten nur das Mannschaftsergebnis, keine Einzelspieler).
    **Bilder** kommen auf drei Wegen: *Bild hinzufügen* (Datei vom Gerät), *Kamera* (am Handy direkt aufnehmen) oder
    *Aus Immich*: „Aus den Alben wählen“ (Album, Miniaturen, Foto antippen – derselbe Dialog wie in den Folien) oder das Foto in Immich öffnen, die Adresse aus dem Browser kopieren (`…/photos/…`, auch aus einem Album
@@ -50,7 +50,7 @@ auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/ve
    Benutzer `Portal`, das Anwendungspasswort. **Prüfen** meldet den Benutzer und ob er Beiträge anlegen darf.
 4. In *Veröffentlichen → Einstellungen* wählen:
    - **Neue Beiträge auf der Homepage:** *als Entwurf* (Vorgabe; jemand veröffentlicht in WordPress) oder *direkt veröffentlichen*.
-   - **Kategorie**, wenn am Beitrag keine gewählt ist (die Kategorien kommen aus WordPress).
+   - **Zuordnung zu den Kategorien der Homepage** (siehe Abschnitt 4a). Ohne Eingabe gilt der Vorschlag nach dem Namen.
 5. Zum Jahreswechsel in WordPress das Schlagwort für das neue Jahr anlegen (*Beiträge → Schlagwörter*, Name und
    Titelform z. B. `2027`) und die Jahresseite „Events 2027“ mit Filter auf dieses Schlagwort (siehe Abschnitt 4).
 
@@ -152,8 +152,15 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 
 - Hochgeladene Bilder werden schon im Browser verkleinert (längste Seite 1600 px, JPEG), aus Immich kommt die Vorschau-Fassung (JPEG oder WebP). Alle werden auf dem Server ohne Ort (GPS) und
   Kameradaten gespeichert. Höchstens 4 MB je Bild.
-- WordPress bekommt: Titel, Text als HTML, erstes Bild als Beitragsbild, weitere Bilder unter dem Text, den Link als
-  Absatz „Mehr erfahren“, die Kategorie und das **Jahr als Schlagwort** (`post_tag`, Name und Slug z. B. `2026`).
+- WordPress bekommt den Beitrag im **Aufbau der neuen Homepage** als Blöcke des Editors, dort also normal weiter bearbeitbar:
+  erstes Bild (Fassung „large“), Absätze und Listen, Link „Mehr erfahren“, weitere Bilder als Galerie (2 oder 3 Spalten, ein
+  einzelnes als Bild). Das erste Bild ist zugleich **Beitragsbild**: Das zeigt die Homepage nur auf den Kacheln unter „Events“,
+  nicht im Beitrag, deshalb steht es auch im Inhalt. Titel und Datum setzt die Homepage selbst ins Kopfband (GeneratePress-Elemente).
+  Farben aus dem Portal-Editor entfallen. Ändert sich der Aufbau auf der Homepage, `wpInhalt` in `regeln.ts` und die Vorschau (`pub-hp`) anpassen.
+- Neue Beiträge legt das Portal **immer als Entwurf** an, schaltet dann die Jetpack-Mail an die Abonnenten ab
+  (`_jetpack_dont_email_post_to_subs`) und veröffentlicht erst danach. Lehnt WordPress das Abschalten ab, bleibt es beim Entwurf mit Hinweis.
+- Beim Ändern gilt der Status in WordPress: Dort von Hand veröffentlichte oder auf privat gestellte Beiträge bleiben es.
+- Dazu kommen die Kategorien (Abschnitt 4a) und das **Jahr als Schlagwort** (`post_tag`, Name und Slug z. B. `2026`).
   Das Jahr ist das der ersten Übertragung (deutsche Zeit) und bleibt beim Ändern gleich. Die Jahresseiten der Homepage
   („Events 2026“ …) filtern auf dieses Schlagwort. Beim Ändern liest das Portal die Schlagwörter des Beitrags und ergänzt
   nur das Jahr, von Hand gesetzte bleiben. Fehlt das Schlagwort, versucht das Portal es anzulegen; das braucht
@@ -166,6 +173,23 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
   Arbeitsvorrat. **Erneut übertragen** holt sie nach; schon hochgeladene Bilder werden nicht doppelt hochgeladen.
 - Ein in WordPress bereits veröffentlichter Beitrag bleibt bei einer Änderung veröffentlicht, auch wenn neue Beiträge
   als Entwurf angelegt werden.
+
+## 4a. Kategorien der Homepage
+
+Die Kategorien liest das Portal bei jedem Öffnen frisch aus WordPress; gepflegt werden sie nur dort. `pub_kanaele.kategorien`:
+`null` = automatisch, sonst die Auswahl am Beitrag (mehrere möglich). Automatisch heißt: die Kategorien aller passenden Zeilen
+der Zuordnung (`pub_cfg.wp_zuordnung`, Schlüssel `ZUORDNUNG` in `regeln.ts`).
+
+| Zeile | passt auf | Vorschlag nach dem Namen |
+|---|---|---|
+| Alle Beiträge | jeden Beitrag | Allgemein |
+| Spielergebnis: Herren / Damen / Mixed | Beitrag aus Spielbericht (nach der Liga) oder Mannschaftstermin (nach dem Titel) | Herren / Damen / beide |
+| Jugend | Spielbericht U…, Junioren, Bambini; Termin mit Jugend, Kids, U… im Titel | Jugend |
+| Termin: Veranstaltung, Turnier, Arbeitseinsatz | Beitrag aus Termin dieser Art | Veranstaltungen |
+| Termin: Training | Beitrag aus Termin dieser Art | keine |
+
+Nicht gesicherte Zeilen folgen dem Vorschlag. Kategorien, die es in WordPress nicht mehr gibt, entfallen; war sie am Beitrag
+gewählt, steht das in der Meldung. Bleibt keine übrig, vergibt WordPress seine Standardkategorie.
 
 ## 5. Datenschutz
 

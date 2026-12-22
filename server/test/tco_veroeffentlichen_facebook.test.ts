@@ -114,7 +114,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 
 const bild = (name = 'feier.jpg') => ({ dateiname: name, data: `data:image/jpeg;base64,${JPEG.toString('base64')}` });
 const eingabe = (x: Record<string, unknown> = {}, fbTextEigen: string | null = null) => ({
   titel: 'Sommerfest 2027', text: 'Über **80 Mitglieder** haben gefeiert.\n\n- Grill\n- [Anmeldung](https://tc-oberthal.de/fest)', link: 'https://tc-oberthal.de/jugend', geplant_am: null,
-  kanaele: [{ kanal: 'WORDPRESS', aktiv: false, text: null, kategorie: null }, { kanal: 'FACEBOOK', aktiv: true, text: fbTextEigen, kategorie: null }, { kanal: 'INSTAGRAM', aktiv: false, text: null, kategorie: null }],
+  kanaele: [{ kanal: 'WORDPRESS', aktiv: false, text: null, kategorien: null }, { kanal: 'FACEBOOK', aktiv: true, text: fbTextEigen, kategorien: null }, { kanal: 'INSTAGRAM', aktiv: false, text: null, kategorien: null }],
   ...x,
 });
 const fbKanal = (b: any) => b.kanaele.find((k: any) => k.kanal === 'FACEBOOK');

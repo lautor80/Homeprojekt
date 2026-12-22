@@ -9,9 +9,9 @@ import { linkPruefen } from '../vorstand/format.js';
 import { DB } from '../verein.js';
 import {
   aendern, anlegen, ausSpielberichtAnlegen, ausTerminAnlegen, beitragLesen, bildAendern, bildHinzufuegen, bildInhalt, bildLoeschen, bildVerschieben, cfgLesen, cfgSetzen,
-  einreichen, facebookBereit, freigeben, IG_BILD_PFAD, igBildLesen, kanaeleVorgabe, liste, loeschen, personenAuswahl, uebertragen, ueberarbeiten, vorlagenAuswahl, wpText, zurueckgeben, zuruecknehmen, type Wer,
+  einreichen, facebookBereit, freigeben, IG_BILD_PFAD, igBildLesen, kanaeleVorgabe, liste, loeschen, personenAuswahl, uebertragen, ueberarbeiten, vorlagenAuswahl, wpJahr, zurueckgeben, zuruecknehmen, type Wer,
 } from './logik.js';
-import { BILD_MAX_BYTES, fbText, igText, immichFotoId, KANAELE, KANAELE_FERTIG, KANAL_TEXT, KANAL_TEXT_MAX, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen } from './regeln.js';
+import { BILD_MAX_BYTES, fbText, igText, immichFotoId, KANAELE, KANAELE_FERTIG, KANAL_TEXT, KANAL_TEXT_MAX, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen, wpText, wpVorschau, ZUORDNUNG_KEYS, zuordnungGueltig, type Zuordnung } from './regeln.js';
 import { kategorienLesen, V_WORDPRESS, WpFehler } from './wordpress.js';
 
 /**
@@ -37,10 +37,12 @@ const linkZ = z.union([z.string().trim().max(500), z.null()]).optional().transfo
   return url;
 });
 const zeitZ = z.union([z.string().datetime({ offset: true }), z.literal(''), z.null()]).optional().transform((v) => v || null);
+const katZ = z.array(nr).max(50).transform((l) => [...new Set(l)]);
 const kanalZ = z.object({
   kanal: z.enum(KANAELE), aktiv: z.boolean(),
   text: z.string().max(KANAL_TEXT_MAX, 'Der Text für den Kanal darf höchstens 2.200 Zeichen lang sein.').nullish().transform((v) => v?.trim() || null),
-  kategorie: z.union([nr, z.null()]).optional().transform((v) => v ?? null),
+  // null = automatisch nach der Zuordnung in den Einstellungen
+  kategorien: katZ.nullish().transform((v) => v ?? null),
 });
 const eingabeZ = z.object({
   titel: z.string().trim().max(TITEL_MAX, `Der Titel darf höchstens ${TITEL_MAX} Zeichen lang sein.`).default(''),
@@ -87,7 +89,8 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     const b = await beitragLesen(DB, id);
     return {
       ...b,
-      html: wpText(b.text),
+      // Text wie auf der Homepage (gesicherter Stand); Bilder, Kopfband und Kachel setzt die Vorschau darum herum
+      html: wpVorschau(wpText(b.text)), jahr: wpJahr(b.veroeffentlicht_am ? new Date(b.veroeffentlicht_am) : new Date()),
       // Text, wie er (mit dem gesicherten Stand) auf Facebook steht – dort gibt es keine Formatierung
       facebook_text: fbText(b, b.kanaele.find((k) => k.kanal === 'FACEBOOK')?.text, b.bilder.length > 0),
       // Bildunterschrift auf Instagram (ohne Formatierung, Link als Hinweis auf die Bio)
@@ -109,14 +112,15 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     };
   });
 
-  /** Kategorien der Homepage (für die Auswahl am Beitrag und in den Einstellungen) – leer, wenn nicht eingerichtet oder nicht erreichbar */
+  /** Kategorien der Homepage, frisch aus WordPress, mit der gültigen Zuordnung (gesichert oder nach Namen vorgeschlagen) – leer, wenn nicht eingerichtet oder nicht erreichbar */
   app.get('/veroeffentlichen/kategorien', lesen, async () => {
     const v = await verbindungLesen(V_WORDPRESS);
-    if (!eingerichtet(v)) return { kategorien: [], hinweis: 'Die Homepage ist noch nicht eingerichtet (Administration → Schnittstellen → Homepage).' };
+    if (!eingerichtet(v)) return { kategorien: [], zuordnung: {}, hinweis: 'Die Homepage ist noch nicht eingerichtet (Administration → Schnittstellen → Homepage).' };
     try {
-      return { kategorien: await kategorienLesen(v), hinweis: null };
+      const kategorien = await kategorienLesen(v);
+      return { kategorien, zuordnung: zuordnungGueltig((await cfgLesen(DB)).wp_zuordnung, kategorien), hinweis: null };
     } catch (e) {
-      return { kategorien: [], hinweis: e instanceof WpFehler ? e.message : (e as Error).message };
+      return { kategorien: [], zuordnung: {}, hinweis: e instanceof WpFehler ? e.message : (e as Error).message };
     }
   });
 
@@ -124,8 +128,9 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
   app.get('/veroeffentlichen/vorlagen', pflege, async () => vorlagenAuswahl(DB));
 
   app.put('/veroeffentlichen/einstellungen', frei, async (req) => {
-    const d = z.object({ wp_status: z.enum(['draft', 'publish']), wp_kategorie: z.union([nr, z.null()]).optional().transform((v) => v ?? null) }).parse(req.body);
-    await change(req, (tx) => cfgSetzen(tx, d, wer(req)), { action: 'PUB_CFG' });
+    const d = z.object({ wp_status: z.enum(['draft', 'publish']), wp_zuordnung: z.partialRecord(z.enum(ZUORDNUNG_KEYS), katZ).optional() }).parse(req.body);
+    // ohne Zuordnung (z. B. Homepage nicht erreichbar, Kategorien nicht geladen) bleibt die gesicherte stehen
+    await change(req, async (tx) => cfgSetzen(tx, { wp_status: d.wp_status, wp_zuordnung: (d.wp_zuordnung as Zuordnung | undefined) ?? (await cfgLesen(tx)).wp_zuordnung }, wer(req)), { action: 'PUB_CFG' });
     return { text: 'Einstellungen gesichert.' };
   });
 
@@ -204,6 +209,7 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
   app.put('/veroeffentlichen/:id/bilder/:bid', pflege, async (req) => {
     const { id, bid } = pBild.parse(req.params);
     const d = z.object({
+      alt: z.string().trim().max(300, 'Die Bildbeschreibung darf höchstens 300 Zeichen lang sein.').nullable().optional().transform((v) => (v === undefined ? undefined : v || null)),
       personen: z.boolean().nullable(), extern_ok: z.boolean().default(false), adrnrn: z.array(z.string().trim().min(1).max(20)).max(60).default([]),
     }).parse(req.body);
     await change(req, (tx) => bildAendern(tx, id, bid, d, wer(req)));

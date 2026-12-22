@@ -58,9 +58,10 @@ async function vorrat(c: ReturnType<typeof client>, anfang: string): Promise<any
 }
 
 // ---------------------------------------------------------------- nachgebautes WordPress
-interface WpPost { id: number; title: string; content: string; status: string; featured_media: number; categories: number[]; tags?: number[]; trash?: boolean }
+interface WpPost { id: number; title: string; content: string; status: string; featured_media: number; categories: number[]; tags?: number[]; meta?: Record<string, unknown>; trash?: boolean }
 const wp = { medien: [] as { id: number; typ: string; bytes: number; alt?: string }[], posts: new Map<number, WpPost>(), aufrufe: [] as string[], auth: '', kaputt: false,
-  tags: new Map<number, string>([[150, '2025']]), tagsAnlegen: false };
+  tags: new Map<number, string>([[150, '2025']]), tagsAnlegen: false, ohneMeta: false,
+  kategorien: [{ id: 3, name: 'Sport', count: 4 }, { id: 5, name: 'Vereinsleben', count: 9 }] };
 let wpServer: http.Server, wpUrl = '';
 const WP_AUTH = `Basic ${Buffer.from('portal:abcd efgh ijkl').toString('base64')}`;
 
@@ -77,11 +78,12 @@ function wpStart(): Promise<void> {
       if (wp.auth !== WP_AUTH) return json(401, { code: 'invalid_username', message: 'Unbekannter Benutzer' });
       if (wp.kaputt) return json(500, { code: 'kaputt', message: '<b>Datenbankfehler</b> auf der Homepage' });
       if (req.method === 'GET' && pfad.startsWith('/wp/v2/users/me')) return json(200, { name: 'Portal', capabilities: { publish_posts: true, upload_files: true } });
-      if (req.method === 'GET' && pfad.startsWith('/wp/v2/categories')) return json(200, [{ id: 3, name: 'Sport', count: 4 }, { id: 5, name: 'Vereinsleben', count: 9 }]);
+      if (req.method === 'GET' && pfad.startsWith('/wp/v2/categories')) return json(200, wp.kategorien);
       if (req.method === 'POST' && pfad === '/wp/v2/media') {
         const id = 100 + wp.medien.length;
         wp.medien.push({ id, typ: String(req.headers['content-type']), bytes: body.length });
-        return json(201, { id, source_url: `${wpUrl}/wp-content/uploads/bild-${id}.jpg` });
+        return json(201, { id, source_url: `${wpUrl}/wp-content/uploads/bild-${id}.jpg`,
+          media_details: { sizes: id % 2 ? {} : { large: { source_url: `${wpUrl}/wp-content/uploads/bild-${id}-1024x768.jpg` } } } });
       }
       const m = /^\/wp\/v2\/media\/(\d+)$/.exec(pfad);
       if (req.method === 'POST' && m) { wp.medien.find((x) => x.id === Number(m[1]))!.alt = JSON.parse(body.toString()).alt_text; return json(200, { id: Number(m[1]) }); }
@@ -96,14 +98,15 @@ function wpStart(): Promise<void> {
         return json(201, { id });
       }
       const g = /^\/wp\/v2\/posts\/(\d+)\?/.exec(pfad);
-      if (req.method === 'GET' && g) return wp.posts.has(Number(g[1])) ? json(200, { tags: wp.posts.get(Number(g[1]))!.tags ?? [] }) : json(404, { code: 'rest_post_invalid_id', message: 'Ungültige Beitrags-ID.' });
+      if (req.method === 'GET' && g) return wp.posts.has(Number(g[1])) ? json(200, { status: wp.posts.get(Number(g[1]))!.status, tags: wp.posts.get(Number(g[1]))!.tags ?? [] }) : json(404, { code: 'rest_post_invalid_id', message: 'Ungültige Beitrags-ID.' });
       const p = /^\/wp\/v2\/posts(?:\/(\d+))?$/.exec(pfad);
       if (req.method === 'POST' && p) {
         const d = JSON.parse(body.toString());
         const id = p[1] ? Number(p[1]) : 500 + wp.posts.size;
         if (p[1] && !wp.posts.has(id)) return json(404, { code: 'rest_post_invalid_id', message: 'Ungültige Beitrags-ID.' });
-        wp.posts.set(id, { id, ...d });
-        return json(p[1] ? 200 : 201, { id, link: `${wpUrl}/?p=${id}`, status: d.status });
+        if (d.meta && wp.ohneMeta) return json(403, { code: 'rest_cannot_update', message: 'Meta nicht erlaubt' });
+        wp.posts.set(id, { ...wp.posts.get(id), id, ...d });
+        return json(p[1] ? 200 : 201, { id, link: `${wpUrl}/?p=${id}`, status: wp.posts.get(id)!.status });
       }
       if (req.method === 'DELETE' && p?.[1]) { wp.posts.get(Number(p[1]))!.trash = true; return json(200, { id: Number(p[1]), status: 'trash' }); }
       return json(404, { code: 'rest_no_route', message: 'Keine Route' });
@@ -123,7 +126,7 @@ const bild = (name = 'feier.jpg') => ({ dateiname: name, data: `data:image/jpeg;
 
 const eingabe = (x: Record<string, unknown> = {}) => ({
   titel: 'Weihnachtsfeier 2026', text: 'Über **80 Mitglieder** haben gefeiert.\n\n- Glühwein\n- Waffeln', link: 'https://tc-oberthal.de/jugend', geplant_am: null,
-  kanaele: [{ kanal: 'WORDPRESS', aktiv: true, text: null, kategorie: 5 }, { kanal: 'FACEBOOK', aktiv: false, text: null, kategorie: null }, { kanal: 'INSTAGRAM', aktiv: false, text: null, kategorie: null }],
+  kanaele: [{ kanal: 'WORDPRESS', aktiv: true, text: null, kategorien: [5, 3] }, { kanal: 'FACEBOOK', aktiv: false, text: null, kategorien: null }, { kanal: 'INSTAGRAM', aktiv: false, text: null, kategorien: null }],
   ...x,
 });
 
@@ -184,7 +187,8 @@ test('Beitrag anlegen und pflegen: Vorgabe Homepage an, Link geprüft, Bilder oh
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.fehlt, []);
   assert.match(r.body.html, /<strong>80 Mitglieder<\/strong>/);
-  assert.match(r.body.html, /<ul><li>Glühwein<\/li>/);
+  assert.match(r.body.html, /<ul class="wp-block-list"><li>Glühwein<\/li>/);
+  assert.ok(!r.body.html.includes('<!--'), 'Vorschau ohne Kommentare des WordPress-Editors');
   assert.ok(!/style=/.test(r.body.html), 'ohne Inline-Stile der Mail');
 
   r = await anna('POST', `${V}/${id}/bilder`, { dateiname: 'x.pdf', data: Buffer.from('%PDF-1.4').toString('base64') });
@@ -306,13 +310,16 @@ test('Erneut übertragen: Bilder hochgeladen, Beitrag als Entwurf mit Beitragsbi
   assert.deepEqual([k.status, k.extern_id, k.extern_status, k.fehler], ['OK', '500', 'draft', null]);
   assert.equal(k.extern_link, `${wpUrl}/?p=500`);
   assert.equal(wp.medien.length, 2);
-  assert.deepEqual(wp.medien.map((m) => [m.typ, m.bytes, m.alt]), [['image/jpeg', JPEG_EXIF.length - 14, 'Weihnachtsfeier 2026'], ['image/jpeg', JPEG_EXIF.length - 14, 'Weihnachtsfeier 2026']]);
+  assert.deepEqual(wp.medien.map((m) => [m.typ, m.bytes, m.alt]), [['image/jpeg', JPEG_EXIF.length - 14, 'Weihnachtsfeier 2026, Bild 1'], ['image/jpeg', JPEG_EXIF.length - 14, 'Weihnachtsfeier 2026, Bild 2']]);
   const p = wp.posts.get(500)!;
-  assert.deepEqual([p.title, p.status, p.featured_media, p.categories], ['Weihnachtsfeier 2026', 'draft', 100, [5]]);
+  assert.deepEqual([p.title, p.status, p.featured_media, p.categories], ['Weihnachtsfeier 2026', 'draft', 100, [5, 3]]);
   assert.match(p.content, /<p>Über <strong>80 Mitglieder<\/strong> haben gefeiert\.<\/p>/);
   assert.match(p.content, /<a href="https:\/\/tc-oberthal\.de\/jugend">Mehr erfahren<\/a>/);
-  assert.match(p.content, /<figure class="wp-block-image"><img src="[^"]+bild-101\.jpg"/);
-  assert.ok(!p.content.includes('bild-100.jpg'), 'das Beitragsbild steht nicht noch einmal im Text');
+  // Aufbau wie auf der Homepage: erstes Bild oben (Fassung „large“), Text, Link, weiteres Bild
+  assert.match(p.content, /^<!-- wp:image \{"id":100,"sizeSlug":"large","linkDestination":"none"\} -->\n<figure class="wp-block-image size-large"><img src="[^"]+bild-100-1024x768\.jpg" alt="Weihnachtsfeier 2026, Bild 1" class="wp-image-100"\/>/);
+  assert.match(p.content, /<!-- wp:image \{"id":101,"sizeSlug":"full"[^]*bild-101\.jpg[^]*$/);
+  assert.deepEqual([...p.content.matchAll(/<!-- wp:([a-z-]+)/g)].map((m) => m[1]), ['image', 'paragraph', 'list', 'list-item', 'list-item', 'paragraph', 'image']);
+  assert.deepEqual(p.meta, { _jetpack_dont_email_post_to_subs: true }, 'keine Mail an die Abonnenten, auch nicht beim späteren Veröffentlichen von Hand');
   assert.equal((await vorrat(vera, 'PUB_FEHLER')).length, 0);
   // Schlagwort fürs Jahr fehlt, der Autor darf keins anlegen: Beitrag geht ohne hinaus, die Meldung sagt, was zu tun ist
   assert.deepEqual(p.tags, []);
@@ -326,14 +333,14 @@ test('Überarbeiten: zurück in den Entwurf, neue Freigabe ändert denselben Wor
   assert.equal((await anna('DELETE', `${V}/${id}`)).status, 409, 'steht noch auf der Homepage');
   await anna('PUT', `${V}/${id}`, eingabe({ titel: 'Weihnachtsfeier 2026 – Rückblick' }));
   await anna('POST', `${V}/${id}/einreichen`);
-  await admin('PUT', `${V}/einstellungen`, { wp_status: 'publish', wp_kategorie: 3 });
+  await admin('PUT', `${V}/einstellungen`, { wp_status: 'publish' });
   r = await vera('POST', `${V}/${id}/freigeben`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.meldung, /auf der Homepage veröffentlicht/);
   assert.equal(wp.posts.size, 1);
   assert.equal(wp.medien.length, 2);
   const p = wp.posts.get(500)!;
-  assert.deepEqual([p.title, p.status, p.categories], ['Weihnachtsfeier 2026 – Rückblick', 'publish', [5]]);
+  assert.deepEqual([p.title, p.status, p.categories], ['Weihnachtsfeier 2026 – Rückblick', 'publish', [5, 3]]);
   assert.deepEqual(p.tags, []);
   assert.match(r.body.meldung, /^Freigegeben und auf der Homepage veröffentlicht\. Das Schlagwort/);
 });
@@ -392,6 +399,94 @@ test('Planen: Freigabe mit Zeitpunkt → geplant; der Job überträgt, sobald de
   assert.equal(lauf.length, 0);
 });
 
+test('Layout: Galerie mit bis zu drei Spalten, Listen verschachtelt, Sonderzeichen maskiert, Farben und Bildzeilen entfallen', async () => {
+  const { wpInhalt, wpText, altText } = await import('../../modules/tco/server/veroeffentlichen/regeln.js');
+  const b = (id: number) => ({ id, url: `https://x/${id}.jpg`, alt: `A "${id}"` });
+  assert.equal(wpInhalt('Hallo', null, []), '<!-- wp:paragraph -->\n<p>Hallo</p>\n<!-- /wp:paragraph -->');
+  const c = wpInhalt('Hallo', null, [1, 2, 3, 4, 5].map(b));
+  assert.match(c, /<!-- wp:gallery \{"columns":3,"linkTo":"none"\} -->\n<figure class="wp-block-gallery has-nested-images columns-3 is-cropped"><!-- wp:image \{"id":2,/);
+  assert.match(c, /<\/figure>\n<!-- \/wp:image --><\/figure>\n<!-- \/wp:gallery -->$/);
+  assert.match(c, /alt="A &quot;5&quot;" class="wp-image-5"/);
+  assert.match(wpInhalt('x', null, [1, 2, 3].map(b)), /"columns":2/);
+  assert.match(wpText('1. eins\n2. zwei\n   - unter'), /^<!-- wp:list \{"ordered":true\} -->\n<ol class="wp-block-list">/);
+  assert.equal(wpText('A <b> & C\n{Bild:3}'), '<!-- wp:paragraph -->\n<p>A &lt;b&gt; &amp; C</p>\n<!-- /wp:paragraph -->');
+  assert.deepEqual([altText(' Gruppe ', 'T', 1, 2), altText(null, 'T', 2, 2), altText('', 'T', 1, 1)], ['Gruppe', 'T, Bild 2', 'T']);
+});
+
+test('Kategorien: Vorschlag nach dem Namen aus WordPress, eigene Zuordnung, automatisch am Beitrag; gelöschte Kategorie erklärt', async () => {
+  const { teamKey, zuordnungKeys } = await import('../../modules/tco/server/veroeffentlichen/regeln.js');
+  assert.deepEqual(['Herren 40 Verbandsliga', 'Damen 30', 'Mixed Winter', 'U15 Winter', 'Juniorinnen U 12', 'SU 100', 'Vorstand'].map(teamKey),
+    ['TEAM_HERREN', 'TEAM_DAMEN', 'TEAM_MIXED', 'TEAM_JUGEND', 'TEAM_JUGEND', null, null]);
+  assert.deepEqual(zuordnungKeys({ herkunft: 'TERMIN', termin_art: 'VERANSTALTUNG', termin_titel: 'Weihnachtsfeier der Tennisjugend' }), ['IMMER', 'TEAM_JUGEND', 'TERMIN_VERANSTALTUNG']);
+  assert.deepEqual(zuordnungKeys({ herkunft: 'TERMIN', termin_art: 'MANNSCHAFT', termin_titel: 'Herren 30 gegen Wadern' }), ['IMMER', 'TEAM_HERREN']);
+  assert.deepEqual(zuordnungKeys({ herkunft: 'FREI' }), ['IMMER']);
+
+  const alt = wp.kategorien;
+  wp.kategorien = [{ id: 1, name: 'Allgemein', count: 9 }, { id: 19, name: 'Jugend', count: 9 }, { id: 41, name: 'Herren', count: 9 }, { id: 27, name: 'Veranstaltungen', count: 9 }];
+  let r = await anna('GET', `${V}/kategorien`);
+  assert.deepEqual([r.body.zuordnung.IMMER, r.body.zuordnung.TEAM_JUGEND, r.body.zuordnung.TEAM_MIXED, r.body.zuordnung.TERMIN_TURNIER, r.body.zuordnung.TERMIN_TRAINING], [[1], [19], [41], [27], []]);
+
+  const kan = (kategorien: number[] | null) => eingabe({ titel: 'Zuordnung', kanaele: [{ kanal: 'WORDPRESS', aktiv: true, text: null, kategorien }] });
+  const [t] = await sql`insert into tco.kal_events (titel, kategorie, beginn) values ('Jugendcamp', 'VERANSTALTUNG', '2027-07-01T10:00:00+02:00') returning id`;
+  const neu = (await anna('POST', V, { aus: 'TERMIN', id: t.id })).body.id;
+  r = await anna('GET', `${V}/${neu}`);
+  assert.equal(r.body.kanaele[0].kategorien, null, 'neuer Beitrag: automatisch');
+  await anna('PUT', `${V}/${neu}`, kan(null));
+  await anna('POST', `${V}/${neu}/einreichen`);
+  r = await vera('POST', `${V}/${neu}/freigeben`);
+  const post = () => wp.posts.get(Number(r.body.kanaele[0].extern_id))!;
+  assert.deepEqual(post().categories, [1, 19, 27]);
+
+  // eigene Zuordnung geht vor, leere Zeile = keine Kategorie, nicht gesicherte Zeilen folgen weiter dem Vorschlag
+  assert.equal((await anna('PUT', `${V}/einstellungen`, { wp_status: 'publish', wp_zuordnung: {} })).status, 403);
+  assert.equal((await admin('PUT', `${V}/einstellungen`, { wp_status: 'publish', wp_zuordnung: { UNSINN: [1] } })).status, 400);
+  assert.equal((await admin('PUT', `${V}/einstellungen`, { wp_status: 'publish', wp_zuordnung: { IMMER: [], TERMIN_VERANSTALTUNG: [41, 99] } })).status, 200);
+  await admin('PUT', `${V}/einstellungen`, { wp_status: 'publish' });
+  r = await vera('POST', `${V}/${neu}/uebertragen`);
+  assert.deepEqual(post().categories, [19, 41], 'ohne Angabe bleibt die Zuordnung; unbekannte Kategorien entfallen');
+
+  await anna('POST', `${V}/${neu}/ueberarbeiten`);
+  await anna('PUT', `${V}/${neu}`, kan([27, 99]));
+  await anna('POST', `${V}/${neu}/einreichen`);
+  r = await vera('POST', `${V}/${neu}/freigeben`);
+  assert.deepEqual(post().categories, [27]);
+  assert.match(r.body.meldung, /gewählte Kategorie gibt es in WordPress nicht mehr/);
+  await admin('PUT', `${V}/einstellungen`, { wp_status: 'publish', wp_zuordnung: {} });
+  wp.kategorien = alt;
+});
+
+test('Bildbeschreibung wird Alternativtext, auch nachträglich; Status aus WordPress bleibt; ohne Mail-Sperre nur Entwurf', async () => {
+  const neu = (await anna('POST', V, {})).body.id;
+  await anna('PUT', `${V}/${neu}`, eingabe({ titel: 'Platzpflege' }));
+  let r = await anna('POST', `${V}/${neu}/bilder`, bild());
+  const bid = r.body.bilder[0].id;
+  r = await anna('PUT', `${V}/${neu}/bilder/${bid}`, { personen: false, alt: ' Frisch abgezogener Platz 1 ' });
+  assert.equal(r.body.bilder[0].alt, 'Frisch abgezogener Platz 1');
+  r = await anna('PUT', `${V}/${neu}/bilder/${bid}`, { personen: false });
+  assert.equal(r.body.bilder[0].alt, 'Frisch abgezogener Platz 1', 'ohne Angabe unverändert');
+  await anna('POST', `${V}/${neu}/einreichen`);
+  wp.ohneMeta = true;
+  r = await vera('POST', `${V}/${neu}/freigeben`);
+  wp.ohneMeta = false;
+  const post = wp.posts.get(Number(r.body.kanaele[0].extern_id))!;
+  assert.equal(post.status, 'draft');
+  assert.match(r.body.meldung, /Mail an die Abonnenten/);
+  assert.equal(wp.medien.at(-1)!.alt, 'Frisch abgezogener Platz 1');
+  const n = wp.posts.size;
+
+  // in WordPress von Hand veröffentlicht: „als Entwurf“ in den Einstellungen nimmt ihn nicht wieder offline
+  await admin('PUT', `${V}/einstellungen`, { wp_status: 'draft' });
+  post.status = 'private'; wp.posts.get(post.id)!.status = 'private';
+  await anna('POST', `${V}/${neu}/ueberarbeiten`);
+  await anna('PUT', `${V}/${neu}/bilder/${bid}`, { personen: false, alt: 'Platz 1' });
+  await anna('POST', `${V}/${neu}/einreichen`);
+  r = await vera('POST', `${V}/${neu}/freigeben`);
+  assert.equal(wp.posts.get(post.id)!.status, 'private');
+  assert.match(wp.posts.get(post.id)!.content, /alt="Platz 1"/);
+  assert.equal(wp.medien.at(-1)!.alt, 'Platz 1');
+  assert.equal(wp.posts.size, n, 'kein zweiter Beitrag');
+});
+
 test('Vorlagen: aus Termin und aus Spielbericht (nur Mannschaftsergebnis, keine Spielernamen)', async () => {
   const [t] = await sql`insert into tco.kal_events (titel, beschreibung, ort, kategorie, beginn) values ('Saisoneröffnung', 'Mit Grillen und Schleifchenturnier.', 'Clubhaus', 'VERANSTALTUNG', '2027-04-24T14:00:00+02:00') returning id`;
   let r = await anna('POST', V, { aus: 'TERMIN', id: t.id });
@@ -400,6 +495,7 @@ test('Vorlagen: aus Termin und aus Spielbericht (nur Mannschaftsergebnis, keine 
   assert.equal(b.titel, 'Saisoneröffnung');
   assert.match(b.text, /\*\*Samstag, 24\. April 2027, 14:00 Uhr\*\* · Clubhaus/);
   assert.match(b.text, /Mit Grillen/);
+  assert.deepEqual(b.zuordnung, ['IMMER', 'TERMIN_VERANSTALTUNG']);
   assert.equal(b.herkunft, 'TERMIN');
 
   const { leererBericht } = await import('../../modules/tco/server/sport/spielbericht-logik.js');
@@ -414,6 +510,7 @@ test('Vorlagen: aus Termin und aus Spielbericht (nur Mannschaftsergebnis, keine 
   b = (await anna('GET', `${V}/${r.body.id}`)).body;
   assert.match(b.titel, /^Herren 40 gewinnt \d+:\d+ gegen TC Neunkirchen$/);
   assert.ok(!/Geheim/.test(b.text + b.titel), 'keine Spielernamen');
+  assert.deepEqual(b.zuordnung, ['IMMER', 'TEAM_HERREN']);
   assert.match(b.text, /zu Hause gegen TC Neunkirchen/);
   const v = (await anna('GET', `${V}/vorlagen`)).body;
   assert.ok(v.spiele.some((x: any) => x.id === s.id));

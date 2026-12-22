@@ -134,8 +134,8 @@ function fbStart(): Promise<void> {
 
 const eingabe = (x: Record<string, unknown> = {}, igEigen: string | null = null) => ({
   titel: 'Sommerfest 2027', text: 'Über **80 Mitglieder** haben gefeiert. #tennis #oberthal', link: 'https://tc-oberthal.de/jugend', geplant_am: null,
-  kanaele: [{ kanal: 'WORDPRESS', aktiv: false, text: null, kategorie: null }, { kanal: 'FACEBOOK', aktiv: false, text: null, kategorie: null },
-    { kanal: 'INSTAGRAM', aktiv: true, text: igEigen, kategorie: null }],
+  kanaele: [{ kanal: 'WORDPRESS', aktiv: false, text: null, kategorien: null }, { kanal: 'FACEBOOK', aktiv: false, text: null, kategorien: null },
+    { kanal: 'INSTAGRAM', aktiv: true, text: igEigen, kategorien: null }],
   ...x,
 });
 const igKanal = (b: any) => b.kanaele.find((k: any) => k.kanal === 'INSTAGRAM');
