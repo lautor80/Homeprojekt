@@ -14,6 +14,8 @@ import { nachweisAblegen, nachweisDaten, nachweisPdf } from './nachweis.js';
 import { dokuLesen } from './logik.js';
 import { monatFreigeben } from './meine.js';
 import { pruefungLesen } from './pruefung-daten.js';
+import { heute } from '../format.js';
+import { jahressummen, konfigLesen } from '../zahlungslauf/logik.js';
 
 export const P_JT = {
   display: 'tco.jt:display',
@@ -184,9 +186,17 @@ export async function jtRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Entgelte und Trainer
-  app.get('/jt/entgelte', { preHandler: requireAuth(P_JT.display) }, async () => ({
-    entgelte: await entgelteLesen(DB), trainer: await trainerLesen(DB), mitglieder: await mitgliederSuchen(DB), benutzer: await benutzerAuswahl(DB),
-  }));
+  app.get('/jt/entgelte', { preHandler: requireAuth(P_JT.display) }, async () => {
+    const trainer = await trainerLesen(DB);
+    // Stand der Übungsleiter-/Ehrenamtspauschale im laufenden Jahr: bezahlt + in offenen Zahlungsläufen (wie die Warnung im Zahlungslauf)
+    const k = await konfigLesen(DB);
+    const jahr = Number(heute().slice(0, 4));
+    const summen = await jahressummen(DB, k, trainer.filter((t) => t.verguetungsart === 'UL' || t.verguetungsart === 'EA').map((t) => t.adrnr), jahr);
+    return {
+      entgelte: await entgelteLesen(DB), trainer, mitglieder: await mitgliederSuchen(DB), benutzer: await benutzerAuswahl(DB),
+      pauschalen: { jahr, warnung_prozent: k.warnung_prozent, je: [...summen.values()] },
+    };
+  });
 
   /** Portal-Benutzer für „Meine Trainingszeiten“ zuordnen */
   app.put('/jt/trainer/benutzer', { preHandler: requireAuth(P_JT.entgelte) }, async (req) => {
