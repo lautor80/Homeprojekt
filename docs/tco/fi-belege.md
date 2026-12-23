@@ -27,6 +27,19 @@ Torsten, 22.12.2026: Der Kontoauszug wird per Drag & Drop eingelesen, „die Ver
 - **Von Hand:** Knopf **Nur sichere Treffer buchen** im Bankimport, unabhängig vom Modus.
 - Test `server/test/tco_fi_automatik.test.ts`.
 
+## Automatik: neue Belege zur gebuchten Zahlung (23.12.2026)
+
+Der Bankimport schlägt Belege vor, die beim Buchen schon da sind. Kommt die Rechnung erst **nach** der Zahlung (Dokumenteneingang, Upload, Scan), blieb sie bisher offen. Der Job
+`tco.fi.belegzuordnung` (stündlich, `fi/belegauto.ts`) sucht zu jedem offenen Paperless-Beleg (`offeneBelege`: Feld „SAP“ leer) die Zahlung auf einem Geldkonto (BA/BK) **ohne Beleg**, nicht storniert.
+Stündlich statt direkt bei der Ablage, weil den Betrag erst die n8n-Qualifizierung in Paperless einträgt.
+
+- **Sicher:** Betrag auf den Cent gleich, Zahlung 10 Tage vor bis 60 Tage nach dem Belegdatum, genau eine Buchung nennt den Absender (erstes kennzeichnendes Wort des Korrespondenten, ohne „GmbH“, „Versicherung“ …), kein zweiter offener Beleg passt. Modus AN: Beleg wird angehängt und in Paperless gemeldet (`zuordnungMelden`).
+- **Vorschlag:** genau eine Buchung mit dem Betrag, aber ohne Namen – wartet in jedem Modus auf *Zuordnen*.
+- Sonst bleibt der Beleg offen. Gebucht wird nie etwas; schon verknüpfte Belege und Zahlungen mit Beleg bleiben unberührt.
+- *Passt nicht* und das spätere Lösen einer Zuordnung gelten: Der Job schlägt diesen Beleg nicht erneut vor.
+- **Modus** `tco.fi_auto_cfg.belege_modus` (Migration 254): `AUS`, `PROBE` (Vorgabe), `AN`; Kontrollliste `tco.fi_beleg_auto` je Beleg. *FI-Belege → Automatik → Belege*, `GET /fi/automatik/belege`, `PUT …/cfg`, `POST …/geprueft`, `POST …/:dok/zuordnen`. Arbeitsvorrat `FI_BELEG_AUTO` (Kassenwart).
+- Test `server/test/tco_fi_belegauto.test.ts`.
+
 ## Geldkonto tauschen
 
 **Belegverknüpfung lösen** (#644, Recht `tco.fi:beleg_loesen`, setzt `tco.fi:buchen` voraus; `POST /fi/belege/entfernen`): Die Zuordnung eines Paperless-Belegs zu einer Buchung aufheben darf **per Vorgabe niemand** außer Administratoren – das Recht wird nur der Rolle des **Kassenwarts** gegeben (Administration → Rollen). Die Prüfung sitzt im Server und gilt damit überall, wo der Beleg-Dialog wiederverwendet wird (FI-Belege, Bankimport, Kassenprüfung). Ohne das Recht fehlt der Knopf *Beleg von der Buchung entfernen*; der Server antwortet mit 403. **Ausnahme:** Wer einen Beleg selbst abgelegt und zugeordnet hat, kann das in den **ersten 15 Minuten** rückgängig machen (Knopf *Rückgängig* nach dem Hochladen) – Grundlage ist der Änderungsbeleg `FIBELEG` (`eigeneFrischeZuordnung` in `fi/buchen.ts`). Test `server/test/tco_fi.test.ts`.
