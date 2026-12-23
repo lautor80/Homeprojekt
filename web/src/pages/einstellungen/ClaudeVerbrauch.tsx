@@ -16,7 +16,7 @@ import { kurz, periodeText, STUFEN, verdichten, verlaufZeitraum, ZEITRAEUME, zei
  * Kapitel „Claude-Verbrauch“ der App Einstellungen – je Anwendung getrennt (eigener Admin-Schlüssel, eigene Auswahl der
  * API-Schlüssel, eigene Daten). Jede Anwendung meldet das Kapitel in ihrem WebModule.einstellungen an:
  *   { id: 'claude', text: 'Claude-Verbrauch', …, permission: '<modul>.kiverbrauch:display', component: claudeVerbrauch(…) }
- * Server: server/src/routes/kiverbrauch.ts, Daten von Anthropic (Usage-API, Admin-Schlüssel).
+ * Server: server/src/routes/kiverbrauch.ts, Daten von Anthropic (Usage-API) und OpenAI (Costs-API), je mit Admin-Schlüssel.
  */
 interface Summen { input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number; kosten: number | null; ohnePreis: number }
 interface GuthabenEinstellung {
@@ -28,16 +28,19 @@ interface Prognose {
   leerAm: string | null; aufladungAm: string | null; aufladungBetrag: number | null; tage: number | null; unsicher: boolean;
 }
 interface Guthaben { startDatum: string; startBetrag: number; verbraucht: number; aufgeladen: number; stand: number; aufladungen: { tag: string; betrag: number }[] }
+type Anbieter = 'anthropic' | 'openai';
+const ANBIETER: Record<Anbieter, string> = { anthropic: 'Claude', openai: 'OpenAI' };
 interface Antwort {
-  zugang: { adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
+  zugang: { openai: { adminKey: string; auswahl: string[]; abgerufenAm: string | null; fehler: string | null }; adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
   darfPflegen: boolean;
   von: string; bis: string;
   /** wirksamer Kurs für die Anzeige in Euro (eigener Wert oder Vorgabe) */
   eurKurs: number;
-  schluessel: (Summen & { api_key_id: string; api_key_name: string | null })[];
-  modelle: (Summen & { modell: string })[];
+  schluessel: (Summen & { anbieter: Anbieter; api_key_id: string; api_key_name: string | null })[];
+  modelle: (Summen & { anbieter: Anbieter; modell: string })[];
   tage: { tag: string; summe: number; kosten: number }[];
   kosten: number;
+  kostenJe: Record<Anbieter, number>;
   ohnePreis: string[];
   guthaben: Guthaben | null;
   prognose: Prognose | null;
@@ -83,14 +86,19 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const lv = useLoad(() => stufe === 'tag' ? Promise.resolve(null) : api.get<Antwort>(`/api/kiverbrauch/${modul}${qs(vz)}`), [modul, stufe, vz.von, vz.bis]);
   const [adminKey, setAdminKey] = useState('');
   const [apiKeys, setApiKeys] = useState('');
-  const [busy, setBusy] = useState<'sichern' | 'abrufen' | 'guthaben' | null>(null);
+  const [busy, setBusy] = useState<'sichern' | 'openai' | 'abrufen' | 'guthaben' | null>(null);
   const [g, setG] = useState({ startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '', saisonZuschlag: '', saisonVon: '', saisonBis: '', eurKurs: '' });
+  const [openai, setOpenai] = useState({ adminKey: '', auswahl: '' });
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!l.data) return;
     setAdminKey(l.data.zugang.adminKey);
     setApiKeys(l.data.zugang.apiKeys.join(', '));
   }, [l.data?.zugang.adminKey, l.data?.zugang.apiKeys.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const oz = l.data?.zugang.openai;
+  useEffect(() => {
+    if (oz) setOpenai({ adminKey: oz.adminKey, auswahl: oz.auswahl.join(', ') });
+  }, [oz?.adminKey, oz?.auswahl.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const ge = l.data?.zugang.guthaben;
   useEffect(() => {
     if (!ge) return;
@@ -123,6 +131,14 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
       await l.reload();
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
   }
+  async function openaiSichern() {
+    setBusy('openai'); setError(null);
+    try {
+      await api.put(`/api/kiverbrauch/${modul}/zugang-openai`, openai);
+      toast('Zugang zu OpenAI gesichert');
+      await l.reload();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+  }
   async function abrufen() {
     setBusy('abrufen'); setError(null);
     try {
@@ -132,6 +148,11 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   }
 
   const d = l.data;
+  const mitOpenai = !!oz && (!!oz.adminKey || !!oz.abgerufenAm);
+  const abgerufen = !!d?.zugang.abgerufenAm || !!oz?.abgerufenAm;
+  const eingerichtet = !!d?.zugang.adminKey || !!oz?.adminKey;
+  const anbieterSpalte: AnalyticalTableColumnDefinition[] = mitOpenai
+    ? [{ Header: 'Anbieter', accessor: (r: Record<string, any>) => ANBIETER[r.anbieter as Anbieter], id: 'anbieter', width: 110 }] : [];
   const gesamt = (d?.schluessel ?? []).reduce((s, x) => ({
     input: s.input + x.input, output: s.output + x.output, cache: s.cache + x.cache_schreiben + x.cache_lesen, summe: s.summe + x.summe,
   }), { input: 0, output: 0, cache: 0, summe: 0 });
@@ -139,15 +160,17 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const verlauf = verlaufTage ? verdichten(verlaufTage, stufe, vz.von, vz.bis) : [];
   const verlaufWert = (p: { summe: number; kosten: number }) => wert === 'kosten' ? p.kosten : p.summe;
   const schluesselSpalten: AnalyticalTableColumnDefinition[] = [
-    { Header: 'API-Schlüssel', accessor: (r: Record<string, any>) => r.api_key_id ? (r.api_key_name ?? r.api_key_id) : 'ohne API-Schlüssel (Console)', id: 'name', minWidth: 200 },
+    { Header: 'API-Schlüssel', accessor: (r: Record<string, any>) => r.api_key_id ? (r.api_key_name ?? r.api_key_id) : r.anbieter === 'openai' ? 'ohne API-Schlüssel' : 'ohne API-Schlüssel (Console)', id: 'name', minWidth: 200 },
+    ...anbieterSpalte,
     ...summenSpalten,
   ];
-  const modellSpalten: AnalyticalTableColumnDefinition[] = [{ Header: 'Modell', accessor: 'modell', minWidth: 200 }, ...summenSpalten];
+  const modellSpalten: AnalyticalTableColumnDefinition[] = [{ Header: 'Modell', accessor: 'modell', minWidth: 200 }, ...anbieterSpalte, ...summenSpalten];
 
   return (
     <>
       {(error || l.error) && <MessageStrip design="Negative" style={{ marginBottom: '1rem' }} onClose={() => setError(null)}>{error ?? l.error}</MessageStrip>}
       {d?.zugang.fehler && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '1rem' }}>Letzter Abruf fehlgeschlagen: {d.zugang.fehler}</MessageStrip>}
+      {oz?.fehler && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '1rem' }}>Letzter Abruf bei OpenAI fehlgeschlagen: {oz.fehler}</MessageStrip>}
       {!an(abrufFunktion) && (
         <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '1rem' }}>
           Der tägliche Abruf ist abgeschaltet (Administration → Einstellungen → Funktionen) – der Verbrauch wird nur noch mit „Jetzt abrufen“ aktualisiert.
@@ -162,18 +185,25 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
             </Select>
           </FieldBox>
           <Text style={{ color: 'var(--sapContent_LabelColor)', paddingBottom: '0.5rem' }}>
-            {datum(von)} – {datum(bis)} (Tage in UTC){d?.zugang.abgerufenAm ? ` · Stand ${zeit(d.zugang.abgerufenAm)}` : ' · noch nicht abgerufen'}
+            {datum(von)} – {datum(bis)} (Tage in UTC){abgerufen ? '' : ' · noch nicht abgerufen'}
+            {d?.zugang.abgerufenAm ? ` · Stand ${mitOpenai ? 'Claude ' : ''}${zeit(d.zugang.abgerufenAm)}` : ''}
+            {oz?.abgerufenAm ? ` · Stand OpenAI ${zeit(oz.abgerufenAm)}` : ''}
           </Text>
-          {d?.darfPflegen && <Button icon="refresh" loading={busy === 'abrufen'} disabled={!d.zugang.adminKey || !!busy} onClick={abrufen}>Jetzt abrufen</Button>}
+          {d?.darfPflegen && <Button icon="refresh" loading={busy === 'abrufen'} disabled={!eingerichtet || !!busy} onClick={abrufen}>Jetzt abrufen</Button>}
         </div>
         <div className="portal-ki__kpi">
           {[['Gesamt', gesamt.summe], ['Input', gesamt.input], ['Output', gesamt.output], ['Cache', gesamt.cache]].map(([t, n]) => (
             <div key={t as string} className="portal-ki__kachel"><span>{t}</span><b>{kurz(n as number)}</b></div>
           ))}
-          <div className="portal-ki__kachel" title="Kosten zu Listenpreisen der Claude API"><span>Kosten</span><b>{usd(d?.kosten ?? 0)}</b></div>
+          <div className="portal-ki__kachel" title={mitOpenai ? 'Claude zu Listenpreisen, OpenAI wie von OpenAI berechnet' : 'Kosten zu Listenpreisen der Claude API'}><span>Kosten</span><b>{usd(d?.kosten ?? 0)}</b></div>
+          {mitOpenai && d && (Object.keys(ANBIETER) as Anbieter[]).map((a) => (
+            <div key={a} className="portal-ki__kachel" title={a === 'openai' ? 'Von OpenAI berechnete Kosten' : 'Kosten zu Listenpreisen der Claude API'}>
+              <span>davon {ANBIETER[a]}</span><b>{usd(d.kostenJe[a])}</b>
+            </div>
+          ))}
           {d?.guthaben && (
             <div className="portal-ki__kachel" title="Geschätzt: Startguthaben − Kosten seit dem Startdatum, mit automatischer Aufladung">
-              <span>Guthaben (geschätzt)</span><b>{usd(d.guthaben.stand)}</b>
+              <span>Guthaben{mitOpenai ? ' Claude' : ''} (geschätzt)</span><b>{usd(d.guthaben.stand)}</b>
             </div>
           )}
           {d?.prognose && (d.prognose.leerAm || d.prognose.aufladungAm) && (
@@ -183,7 +213,7 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
             </div>
           )}
         </div>
-        {!!d?.zugang.abgerufenAm && (
+        {abgerufen && (
           <>
             <div className="portal-ki__verlauf">
               <SegmentedButton accessibleName="Zeitleiste" onSelectionChange={(e) => setStufe(((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.id ?? 'tag') as StufeId)}>
@@ -199,7 +229,7 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
             </div>
             {lv.error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{lv.error}</MessageStrip>}
             <Saeulen
-              titel={`Claude-Verbrauch (${wert === 'kosten' ? 'Kosten in $' : 'Tokens'}) je ${STUFEN.find((x) => x.id === stufe)!.text}`}
+              titel={`${mitOpenai ? 'Verbrauch Claude und OpenAI' : 'Claude-Verbrauch'} (${wert === 'kosten' ? 'Kosten in $' : 'Tokens'}) je ${STUFEN.find((x) => x.id === stufe)!.text}`}
               punkte={verlauf.map((p) => ({ key: p.periode, label: periodeText(p.periode), wert: verlaufWert(p) }))}
               achsenText={(v) => wert === 'kosten' ? `${v.toLocaleString('de-DE', { maximumFractionDigits: 2 })} $` : kurz(v)}
               tooltip={(i) => `${periodeText(verlauf[i].periode, true)}: ${zahl(verlauf[i].summe)} Tokens · ${usd(verlauf[i].kosten)}`}
@@ -214,13 +244,13 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
         )}
         <h4 style={{ margin: '1rem 0 0.5rem' }}>Je API-Schlüssel</h4>
         <ResponsiveTable columns={schluesselSpalten} data={d?.schluessel ?? []} loading={l.loading} visibleRows={Math.max(d?.schluessel.length ?? 0, 1)}
-                         noDataText={d?.zugang.adminKey ? 'Kein Verbrauch im Zeitraum' : 'Noch kein Admin-Schlüssel eingetragen'} />
+                         noDataText={eingerichtet ? 'Kein Verbrauch im Zeitraum' : 'Noch kein Admin-Schlüssel eingetragen'} />
         <h4 style={{ margin: '1rem 0 0.5rem' }}>Je Modell</h4>
         <ResponsiveTable columns={modellSpalten} data={d?.modelle ?? []} loading={l.loading} visibleRows={Math.max(d?.modelle.length ?? 0, 1)} noDataText="Kein Verbrauch im Zeitraum" />
       </Panel>
 
       {(d?.guthaben || d?.darfPflegen) && (
-        <Panel headerText="Guthaben" fixed style={{ marginTop: '1rem' }}>
+        <Panel headerText={mitOpenai ? 'Guthaben bei Anthropic (Claude)' : 'Guthaben'} fixed style={{ marginTop: '1rem' }}>
           {d?.guthaben ? (
             <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
               Start {usd(d.guthaben.startBetrag)} am {datum(d.guthaben.startDatum)} − Kosten seit Start {usd(d.guthaben.verbraucht)}
@@ -300,6 +330,28 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
           <FussLeiste style={{ marginTop: '1rem' }} endContent={<>
             <ChangeHistoryButton objectType="KI_ZUGANG" objectKey={modul} />
             <Button design="Emphasized" loading={busy === 'sichern'} disabled={!!busy} onClick={sichern}>Sichern</Button>
+          </>} />
+        </Panel>
+      )}
+
+      {d?.darfPflegen && (
+        <Panel headerText="Zugang zu OpenAI" fixed style={{ marginTop: '1rem' }}>
+          <FormGrid>
+            <FieldBox label="Admin-Schlüssel (sk-admin-…)">
+              <Input style={{ width: '100%' }} type="Password" value={openai.adminKey} placeholder="sk-admin-…" data-kein-autofill
+                     onInput={(e) => setOpenai({ ...openai, adminKey: e.target.value })} />
+            </FieldBox>
+            <TextField label="Nur diese API-Schlüssel oder Projekte (Name oder Id, durch Komma; leer = alle)" value={openai.auswahl}
+                       onChange={(v) => setOpenai({ ...openai, auswahl: v })} placeholder="z. B. n8n Paperless, proj_…" />
+          </FormGrid>
+          <Text style={{ display: 'block', marginTop: '0.5rem', color: 'var(--sapContent_LabelColor)' }}>
+            Das Portal ruft OpenAI nicht selbst auf. Kosten entstehen, wenn n8n mit OpenAI arbeitet, zum Beispiel beim Auslesen der Belege in
+            Paperless. Hier werden die Kosten abgeholt, die OpenAI dafür berechnet. Den Admin-Schlüssel legst du auf platform.openai.com unter
+            Settings → Organization → Admin keys an (nur als Inhaber der Organisation). Der Schlüssel aus n8n reicht dafür nicht.
+          </Text>
+          <FussLeiste style={{ marginTop: '1rem' }} endContent={<>
+            <ChangeHistoryButton objectType="KI_ZUGANG" objectKey={modul} />
+            <Button design="Emphasized" loading={busy === 'openai'} disabled={!!busy} onClick={openaiSichern}>Sichern</Button>
           </>} />
         </Panel>
       )}

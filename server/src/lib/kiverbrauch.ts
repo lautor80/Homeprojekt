@@ -4,8 +4,9 @@ import { BusinessError } from '../errors.js';
 import { activeModules } from '../modules.js';
 import { rechtAbgeschaltet } from '../funktionsschalter.js';
 import {
-  abrufPlan, abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenUsd, prognoseBerechnen, tokens, zeilenAusBericht,
-  type BerichtBucket, type BucketBreite, type GuthabenEinstellung, type GuthabenStand, type Prognose, type VerbrauchZeile,
+  abrufPlan, abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenUsd, openaiFehlerText, openaiSchluesselFehler, prognoseBerechnen,
+  tokens, usd, zeilenAusBericht, zeilenAusKosten,
+  type Anbieter, type BerichtBucket, type BucketBreite, type GuthabenEinstellung, type GuthabenStand, type OpenaiBucket, type OpenaiNamen, type OpenaiZeile, type Prognose, type VerbrauchZeile,
 } from './kiverbrauch-logik.js';
 
 /**
@@ -16,9 +17,13 @@ import {
  * Eine Anwendung macht mit, indem sie die Rechte „<modul>.kiverbrauch:display/edit“ (App „Claude-Verbrauch“, Bereich
  * „Einstellungen“), die Funktion „<modul>.kiverbrauch.abruf“ (ServerModule.kiAbrufAktiv) und das Kapitel in den Einstellungen anmeldet.
  * Der Admin-Schlüssel verlässt den Server nie (Oberfläche: maskiert).
+ *
+ * Dazu die Kosten von OpenAI (Costs-API, eigener Admin-Schlüssel): Das Portal ruft OpenAI selbst nicht auf, wohl aber n8n
+ * beim Auslesen der Belege in Paperless (docs/n8n/QUALIFIZIERUNG.md). Das Guthaben betrifft nur Anthropic.
  */
 
 export const ANTHROPIC_API = 'https://api.anthropic.com';
+export const OPENAI_API = 'https://api.openai.com';
 export const MASKE = '********';
 const VERSION = '2023-06-01';
 
@@ -33,6 +38,7 @@ export function kiModulPruefen(modul: string) {
 
 export interface Zugang {
   modul: string; admin_secret: string | null; api_keys: string[]; abgerufen_am: Date | null; abruf_fehler: string | null;
+  openai: { admin_secret: string | null; auswahl: string[]; abgerufen_am: Date | null; fehler: string | null };
   guthaben: GuthabenEinstellung;
 }
 
@@ -40,15 +46,18 @@ export async function zugangLesen(modul: string, db: Tx = sql as unknown as Tx):
   const [zeile] = await db`select modul, admin_secret, api_keys, abgerufen_am, abruf_fehler,
                               to_char(guthaben_start_datum, 'YYYY-MM-DD') as start_datum, guthaben_start_usd::float8 as start_betrag,
                               aufladung_schwelle_usd::float8 as schwelle, aufladung_ziel_usd::float8 as ziel,
-                              saison_zuschlag_usd::float8 as saison_zuschlag, saison_von, saison_bis, eur_je_usd::float8 as eur_kurs
+                              saison_zuschlag_usd::float8 as saison_zuschlag, saison_von, saison_bis, eur_je_usd::float8 as eur_kurs,
+                              openai_admin_secret, openai_auswahl, openai_abgerufen_am, openai_fehler
                        from core.ki_zugang where modul = ${modul}`;
   const r = zeile as Record<string, any> | undefined;  
   if (!r) {
     return { modul, admin_secret: null, api_keys: [], abgerufen_am: null, abruf_fehler: null,
+      openai: { admin_secret: null, auswahl: [], abgerufen_am: null, fehler: null },
       guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null, saisonZuschlag: null, saisonVon: null, saisonBis: null, eurKurs: null } };
   }
   return {
     modul, admin_secret: entschluesseln(r.admin_secret), api_keys: r.api_keys, abgerufen_am: r.abgerufen_am, abruf_fehler: r.abruf_fehler,
+    openai: { admin_secret: entschluesseln(r.openai_admin_secret), auswahl: r.openai_auswahl, abgerufen_am: r.openai_abgerufen_am, fehler: r.openai_fehler },
     guthaben: {
       startDatum: r.start_datum ?? null, startBetrag: r.start_betrag ?? null, aufladungSchwelle: r.schwelle ?? null, aufladungZiel: r.ziel ?? null,
       saisonZuschlag: r.saison_zuschlag ?? null, saisonVon: r.saison_von ?? null, saisonBis: r.saison_bis ?? null,
@@ -83,6 +92,18 @@ export async function zugangSpeichern(tx: Tx, modul: string, e: { adminKey?: str
   await tx`insert into core.ki_zugang (modul, admin_secret, api_keys, geaendert_am, geaendert_von)
            values (${modul}, ${verschluesseln(key)}, ${e.apiKeys}::text[], now(), ${wer})
            on conflict (modul) do update set admin_secret = excluded.admin_secret, api_keys = excluded.api_keys,
+             geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
+}
+
+/** Zugang zu OpenAI sichern: Admin-Schlüssel (MASKE oder nicht angegeben = unverändert, leer = entfernen) und Auswahl der API-Schlüssel/Projekte */
+export async function openaiZugangSpeichern(tx: Tx, modul: string, e: { adminKey?: string | null; auswahl: string[] }, wer: string): Promise<void> {
+  const alt = await zugangLesen(modul, tx);
+  const key = e.adminKey === undefined || e.adminKey === MASKE ? alt.openai.admin_secret : (e.adminKey ?? '').trim() || null;
+  const f = key ? openaiSchluesselFehler(key) : null;
+  if (f) throw new BusinessError(f);
+  await tx`insert into core.ki_zugang (modul, openai_admin_secret, openai_auswahl, geaendert_am, geaendert_von)
+           values (${modul}, ${verschluesseln(key)}, ${e.auswahl}::text[], now(), ${wer})
+           on conflict (modul) do update set openai_admin_secret = excluded.openai_admin_secret, openai_auswahl = excluded.openai_auswahl,
              geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
 }
 
@@ -138,17 +159,136 @@ export async function bericht(key: string, von: Date, bis: Date, breite: BucketB
   return out;
 }
 
+/** GET an die Admin-API von OpenAI; wirft BusinessError mit verständlichem Text */
+async function openaiGet<T>(key: string, pfad: string, params: [string, string][]): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${OPENAI_API}${pfad}?${new URLSearchParams(params).toString()}`, {
+      headers: { authorization: `Bearer ${key}`, 'user-agent': 'Vereinsportal/1.0 (KI-Kosten)' },
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (e) {
+    throw new BusinessError(`OpenAI ist nicht erreichbar (${(e as Error).message}).`, 502);
+  }
+  const text = await res.text();
+  let data: unknown = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* kein JSON */ }
+  if (!res.ok) throw new BusinessError(openaiFehlerText(res.status, (data as { error?: { message?: string } } | null)?.error?.message ?? null), 502);
+  return data as T;
+}
+
+/** Id → Name aus einer Liste der Admin-API von OpenAI (seitenweise über `after`) */
+async function openaiListe(key: string, pfad: string, extra: [string, string][] = []): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  let nach: string | null = null;
+  for (let seite = 0; seite < 50; seite++) {
+    const p: [string, string][] = [['limit', '100'], ...extra];
+    if (nach) p.push(['after', nach]);
+    const r = await openaiGet<{ data: { id: string; name: string | null }[]; has_more: boolean; last_id: string | null }>(key, pfad, p);
+    for (const k of r.data ?? []) if (k.name) out.set(k.id, k.name);
+    if (!r.has_more || !r.last_id) break;
+    nach = r.last_id;
+  }
+  return out;
+}
+
+/** Kosten je Tag (UTC) seit `von`, gruppiert nach Projekt, API-Schlüssel und Posten – einschließlich des laufenden Tages, soweit OpenAI ihn schon meldet */
+async function openaiKosten(key: string, von: Date): Promise<OpenaiBucket[]> {
+  const out: OpenaiBucket[] = [];
+  let seite: string | null = null;
+  for (let i = 0; i < 50; i++) {
+    const p: [string, string][] = [
+      ['start_time', String(von.getTime() / 1000)], ['bucket_width', '1d'], ['limit', '180'],
+      ['group_by[]', 'project_id'], ['group_by[]', 'api_key_id'], ['group_by[]', 'line_item'],
+    ];
+    if (seite) p.push(['page', seite]);
+    const r = await openaiGet<{ data: OpenaiBucket[]; has_more: boolean; next_page: string | null }>(key, '/v1/organization/costs', p);
+    out.push(...(r.data ?? []));
+    if (!r.has_more || !r.next_page) break;
+    seite = r.next_page;
+  }
+  return out;
+}
+
+/**
+ * Namen der Projekte und API-Schlüssel, die in den Kosten vorkommen. Ein eingeschränkter Admin-Schlüssel darf sie evtl. nicht
+ * lesen: ohne Auswahl stehen dann die Ids in der Tabelle, mit Auswahl ist es ein Fehler (Namen ließen sich nicht zuordnen).
+ */
+async function openaiNamen(key: string, buckets: OpenaiBucket[], auswahl: string[]): Promise<OpenaiNamen> {
+  const ids = [...new Set(buckets.flatMap((b) => (b.results ?? []).map((r) => r.project_id)).filter((x): x is string => !!x))];
+  try {
+    const projekte = await openaiListe(key, '/v1/organization/projects', [['include_archived', 'true']]);
+    const schluessel = new Map<string, string>();
+    for (const id of ids) for (const [k, n] of await openaiListe(key, `/v1/organization/projects/${encodeURIComponent(id)}/api_keys`)) schluessel.set(k, n);
+    return { projekte, schluessel };
+  } catch (e) {
+    if (auswahl.length) throw e;
+    return { projekte: new Map(), schluessel: new Map() };
+  }
+}
+
+/** Zeilen eines Anbieters ab `von` ersetzen */
+async function zeilenErsetzen(tx: Tx, modul: string, anbieter: Anbieter, von: Date, zeilen: (VerbrauchZeile & { kosten_usd?: number })[]): Promise<void> {
+  await tx`delete from core.ki_verbrauch where modul = ${modul} and anbieter = ${anbieter} and tag >= ${von.toISOString().slice(0, 10)}::date`;
+  if (!zeilen.length) return;
+  await tx`insert into core.ki_verbrauch (modul, anbieter, tag, api_key_id, api_key_name, modell, input, output, cache_schreiben, cache_lesen, kosten_usd)
+           select ${modul}, ${anbieter}, * from unnest(
+             ${zeilen.map((x) => x.tag)}::date[], ${zeilen.map((x) => x.api_key_id)}::text[], ${zeilen.map((x) => x.api_key_name)}::text[],
+             ${zeilen.map((x) => x.modell)}::text[], ${zeilen.map((x) => x.input)}::bigint[], ${zeilen.map((x) => x.output)}::bigint[],
+             ${zeilen.map((x) => x.cache_schreiben)}::bigint[], ${zeilen.map((x) => x.cache_lesen)}::bigint[],
+             ${zeilen.map((x) => x.kosten_usd ?? null)}::numeric[])`;
+}
+
+export interface AbrufErgebnis { zeilen: number; summe: number; text: string }
+
+/** Kosten der letzten `tage` Tage von OpenAI holen und speichern (ersetzt den Zeitraum); Fehler stehen danach am Zugang */
+async function abrufenOpenai(modul: string, tage: number, z: Zugang): Promise<AbrufErgebnis> {
+  const { von } = abrufZeitraum(tage);
+  const key = z.openai.admin_secret!;
+  let zeilen: OpenaiZeile[];
+  try {
+    const buckets = await openaiKosten(key, von);
+    zeilen = zeilenAusKosten(buckets, await openaiNamen(key, buckets, z.openai.auswahl), z.openai.auswahl);
+  } catch (e) {
+    await sql`update core.ki_zugang set openai_fehler = ${(e as Error).message} where modul = ${modul}`;
+    throw e;
+  }
+  await sql.begin(async (tx) => {
+    await zeilenErsetzen(tx as unknown as Tx, modul, 'openai', von, zeilen);
+    await tx`update core.ki_zugang set openai_abgerufen_am = now(), openai_fehler = null where modul = ${modul}`;
+  });
+  const summe = zeilen.reduce((s, x) => s + x.input + x.output + x.cache_schreiben + x.cache_lesen, 0);
+  return { zeilen: zeilen.length, summe, text: `OpenAI ${usd(zeilen.reduce((s, x) => s + x.kosten_usd, 0))} seit ${von.toISOString().slice(0, 10)}` };
+}
+
+/**
+ * Verbrauch der letzten `tage` Tage von allen eingerichteten Anbietern holen. Scheitert einer, werden die Daten des anderen
+ * trotzdem gespeichert; der Fehler wird danach gemeldet.
+ */
+export async function abrufen(modul: string, tage: number): Promise<AbrufErgebnis> {
+  const z = await zugangLesen(modul);
+  const laeufe = [
+    ...(z.admin_secret ? [abrufenAnthropic(modul, tage, z)] : []),
+    ...(z.openai.admin_secret ? [abrufenOpenai(modul, tage, z)] : []),
+  ];
+  if (!laeufe.length) throw new BusinessError('Bitte zuerst einen Admin-Schlüssel (Anthropic oder OpenAI) eintragen und sichern.');
+  const ergebnisse = await Promise.allSettled(laeufe);
+  const gut = ergebnisse.flatMap((e) => (e.status === 'fulfilled' ? [e.value] : []));
+  const fehler = ergebnisse.flatMap((e) => (e.status === 'rejected' ? [e.reason as Error] : []));
+  if (fehler.length === 1 && !gut.length) throw fehler[0];
+  if (fehler.length) throw new BusinessError([...fehler.map((f) => f.message), ...gut.map((g) => `Abgerufen: ${g.text}`)].join(' · '), 502);
+  return { zeilen: gut.reduce((s, g) => s + g.zeilen, 0), summe: gut.reduce((s, g) => s + g.summe, 0), text: gut.map((g) => g.text).join(' · ') };
+}
+
 /**
  * Verbrauch der letzten `tage` Tage von Anthropic holen und für die Anwendung speichern (ersetzt den Zeitraum ganz –
  * so wirkt auch eine geänderte Auswahl der API-Schlüssel). Fehler stehen danach am Zugang (Anzeige im Kapitel).
  * Der laufende UTC-Tag kommt aus Stunden- und Minutenbuckets (abrufPlan) – Tagesbuckets liefert Anthropic erst am Folgetag.
  */
-export async function abrufen(modul: string, tage: number): Promise<{ zeilen: number; summe: number; text: string }> {
-  const z = await zugangLesen(modul);
-  if (!z.admin_secret) throw new BusinessError('Bitte zuerst den Admin-Schlüssel eintragen und sichern.');
+async function abrufenAnthropic(modul: string, tage: number, z: Zugang): Promise<AbrufErgebnis> {
   const jetzt = new Date();
   const { von } = abrufZeitraum(tage, jetzt);
-  const key = z.admin_secret;
+  const key = z.admin_secret!;
   let zeilen: VerbrauchZeile[];
   try {
     const [namen, ...teile] = await Promise.all([
@@ -161,14 +301,7 @@ export async function abrufen(modul: string, tage: number): Promise<{ zeilen: nu
     throw e;
   }
   await sql.begin(async (tx) => {
-    await tx`delete from core.ki_verbrauch where modul = ${modul} and tag >= ${von.toISOString().slice(0, 10)}::date`;
-    if (zeilen.length) {
-      await tx`insert into core.ki_verbrauch (modul, tag, api_key_id, api_key_name, modell, input, output, cache_schreiben, cache_lesen)
-               select ${modul}, * from unnest(
-                 ${zeilen.map((x) => x.tag)}::date[], ${zeilen.map((x) => x.api_key_id)}::text[], ${zeilen.map((x) => x.api_key_name)}::text[],
-                 ${zeilen.map((x) => x.modell)}::text[], ${zeilen.map((x) => x.input)}::bigint[], ${zeilen.map((x) => x.output)}::bigint[],
-                 ${zeilen.map((x) => x.cache_schreiben)}::bigint[], ${zeilen.map((x) => x.cache_lesen)}::bigint[])`;
-    }
+    await zeilenErsetzen(tx as unknown as Tx, modul, 'anthropic', von, zeilen);
     await tx`update core.ki_zugang set abgerufen_am = now(), abruf_fehler = null where modul = ${modul}`;
   });
   const summe = zeilen.reduce((s, x) => s + x.input + x.output + x.cache_schreiben + x.cache_lesen, 0);
@@ -177,7 +310,7 @@ export async function abrufen(modul: string, tage: number): Promise<{ zeilen: nu
 
 /** Darf der tägliche Abruf für die Anwendung laufen? (App und Funktion an, Admin-Schlüssel eingetragen) */
 export async function automatischAbrufbar(): Promise<string[]> {
-  const rows = await sql`select modul from core.ki_zugang where admin_secret is not null and admin_secret <> ''`;
+  const rows = await sql`select modul from core.ki_zugang where coalesce(admin_secret, '') <> '' or coalesce(openai_admin_secret, '') <> ''`;
   const mit = new Set(rows.map((r) => r.modul as string));
   return kiModule().filter((m) => mit.has(m.id) && (m.kiAbrufAktiv?.() ?? true) && !rechtAbgeschaltet(kiRecht(m.id, 'edit'))).map((m) => m.id);
 }
@@ -187,17 +320,19 @@ type Summen = { input: number; output: number; cache_schreiben: number; cache_le
 type MitKosten = { kosten: number | null; ohnePreis: number };
 
 export interface Auswertung {
-  schluessel: (Summen & MitKosten & { api_key_id: string; api_key_name: string | null })[];
-  modelle: (Summen & MitKosten & { modell: string })[];
+  schluessel: (Summen & MitKosten & { anbieter: Anbieter; api_key_id: string; api_key_name: string | null })[];
+  modelle: (Summen & MitKosten & { anbieter: Anbieter; modell: string })[];
   tage: { tag: string; summe: number; kosten: number }[];
   kosten: number;
+  /** davon Claude (Listenpreise) und OpenAI (von OpenAI berechnet) */
+  kostenJe: Record<Anbieter, number>;
   ohnePreis: string[];
   guthaben: GuthabenStand | null;
   /** Hochrechnung: wie lange reicht das Guthaben beim bisherigen Verbrauch (aus dem Stand des letzten Abrufs) */
   prognose: Prognose | null;
 }
 
-interface Roh { tag: string; api_key_id: string; api_key_name: string | null; modell: string; input: number; output: number; cache_schreiben: number; cache_lesen: number }
+interface Roh { anbieter: Anbieter; kosten_usd: number | null; tag: string; api_key_id: string; api_key_name: string | null; modell: string; input: number; output: number; cache_schreiben: number; cache_lesen: number }
 
 /** Summen und Kosten je Gruppe aus Rohzeilen (Tag × Schlüssel × Modell) */
 function gruppieren<K extends string>(zeilen: Roh[], schluessel: (z: Roh) => K) {
@@ -208,7 +343,7 @@ function gruppieren<K extends string>(zeilen: Roh[], schluessel: (z: Roh) => K) 
     const summe = z.input + z.output + z.cache_schreiben + z.cache_lesen;
     g.input += z.input; g.output += z.output; g.cache_schreiben += z.cache_schreiben; g.cache_lesen += z.cache_lesen; g.summe += summe;
     if (!g.erste.api_key_name && z.api_key_name) g.erste = z;
-    const k$ = kostenUsd(z.modell, z);
+    const k$ = z.kosten_usd ?? kostenUsd(z.modell, z);
     if (k$ == null) g.ohnePreis += summe; else g.kosten = (g.kosten ?? 0) + k$;
     out.set(k, g);
   }
@@ -216,13 +351,13 @@ function gruppieren<K extends string>(zeilen: Roh[], schluessel: (z: Roh) => K) 
 }
 
 const rohLesen = (modul: string, von: string, bis: string) => sql`
-  select to_char(tag, 'YYYY-MM-DD') as tag, api_key_id, api_key_name, modell, input::float8 as input, output::float8 as output,
+  select anbieter, kosten_usd::float8 as kosten_usd, to_char(tag, 'YYYY-MM-DD') as tag, api_key_id, api_key_name, modell, input::float8 as input, output::float8 as output,
          cache_schreiben::float8 as cache_schreiben, cache_lesen::float8 as cache_lesen
   from core.ki_verbrauch where modul = ${modul} and tag between ${von}::date and ${bis}::date order by tag` as unknown as Promise<Roh[]>;
 
 /**
  * Verbrauch der Anwendung im Zeitraum [von, bis] (Tage einschließlich) – je Schlüssel, je Modell und je Tag, jeweils mit
- * Kosten in USD zu Listenpreisen. Dazu das geschätzte Guthaben (unabhängig vom Zeitraum: vom Startdatum bis heute) und die
+ * Kosten in USD (Claude zu Listenpreisen, OpenAI wie berechnet). Dazu das geschätzte Guthaben bei Anthropic (unabhängig vom Zeitraum: vom Startdatum bis heute) und die
  * Prognose, wie lange es reicht – gerechnet aus dem Stand des letzten Abrufs, also mit jedem Abruf neu.
  */
 export async function auswerten(modul: string, von: string, bis: string, heute = new Date().toISOString().slice(0, 10)): Promise<Auswertung> {
@@ -232,16 +367,18 @@ export async function auswerten(modul: string, von: string, bis: string, heute =
     z.guthaben.startDatum ? rohLesen(modul, z.guthaben.startDatum, heute > z.guthaben.startDatum ? heute : z.guthaben.startDatum) : Promise.resolve([] as Roh[]),
   ]);
   const ohne = ({ erste: _e, ...r }: Summen & MitKosten & { erste: Roh }) => r;
-  const schluessel = gruppieren(roh, (x) => x.api_key_id)
-    .map((g) => ({ api_key_id: g.erste.api_key_id, api_key_name: g.erste.api_key_name, ...ohne(g) }))
+  const schluessel = gruppieren(roh, (x) => `${x.anbieter}|${x.api_key_id}`)
+    .map((g) => ({ anbieter: g.erste.anbieter, api_key_id: g.erste.api_key_id, api_key_name: g.erste.api_key_name, ...ohne(g) }))
     .sort((a, b) => b.summe - a.summe);
-  const modelle = gruppieren(roh, (x) => x.modell).map((g) => ({ modell: g.erste.modell, ...ohne(g) })).sort((a, b) => b.summe - a.summe);
+  const modelle = gruppieren(roh, (x) => `${x.anbieter}|${x.modell}`).map((g) => ({ anbieter: g.erste.anbieter, modell: g.erste.modell, ...ohne(g) })).sort((a, b) => b.summe - a.summe);
   const tage = gruppieren(roh, (x) => x.tag).map((g) => ({ tag: g.erste.tag, summe: g.summe, kosten: g.kosten ?? 0 }));
-  const kostenJeTag = gruppieren(seitStart, (x) => x.tag).map((g) => ({ tag: g.erste.tag, kosten: g.kosten ?? 0 }));
+  const kostenJeTag = gruppieren(seitStart.filter((x) => x.anbieter === 'anthropic'), (x) => x.tag).map((g) => ({ tag: g.erste.tag, kosten: g.kosten ?? 0 }));
   const guthaben = guthabenBerechnen(z.guthaben, kostenJeTag);
+  const summeKosten = (a: Anbieter) => modelle.reduce((s, m) => s + (m.anbieter === a ? m.kosten ?? 0 : 0), 0);
+  const kostenJe = { anthropic: summeKosten('anthropic'), openai: summeKosten('openai') };
   return {
     schluessel, modelle, tage,
-    kosten: modelle.reduce((s, m) => s + (m.kosten ?? 0), 0),
+    kosten: kostenJe.anthropic + kostenJe.openai, kostenJe,
     ohnePreis: modelle.filter((m) => m.ohnePreis > 0).map((m) => m.modell),
     guthaben,
     prognose: prognoseBerechnen(z.guthaben, guthaben, z.abgerufen_am),

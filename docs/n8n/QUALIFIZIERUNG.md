@@ -27,6 +27,9 @@ Manuell starten ─────────────────────�
 Nötige Custom Fields in Paperless: `DOKID`, `Betrag` (Geld), `Ausstellungsdatum` (Datum), `JSON` (Text). Fehlt eines außer DOKID,
 wird es einfach nicht gefüllt.
 
+**Kosten:** Der Workflow ist die einzige Stelle, an der OpenAI genutzt wird. Was es kostet, zeigt das Portal unter
+Einstellungen → TC Oberthal → Claude-Verbrauch, sobald dort ein Admin-Schlüssel von OpenAI steht (`docs/claude-verbrauch.md`).
+
 ## Einrichten
 
 Es stehen **keine Schlüssel in den Knoten**. Alle Geheimnisse liegen in n8n-Zugangsdaten:

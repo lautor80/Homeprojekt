@@ -65,6 +65,8 @@ export interface KachelInhalt {
   /** Zeile unter dem Balken, z. B. „reicht bis 16.09.2027“; `zeileState` färbt sie (z. B. Critical, wenn knapp) */
   zeile?: string;
   zeileState?: TileKpi['state'];
+  /** zweite Zeile darunter, z. B. „OpenAI Dez: 1,20 €“ */
+  zeile2?: string;
 }
 
 /**

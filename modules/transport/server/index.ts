@@ -1361,7 +1361,7 @@ const mod: ServerModule = {
     { area: 'Euroflex', app: 'Produkte und Wertelisten', id: P.leseprofile, text: 'Leseprofile für „Auftrag aus Beleg“ pflegen (Bezeichnung, aktiv, bevorzugter Kunde)', requires: [P.stammdaten] },
     { area: 'Euroflex', app: 'Produkte und Wertelisten', id: P.import, text: 'CSV-Import aus SAP', requires: [P.stammdaten] },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'transport.kiverbrauch:display', text: 'Claude-Verbrauch von Euroflex ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → Euroflex)' },
-    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'transport.kiverbrauch:edit', text: 'Claude-Verbrauch von Euroflex: Admin-Schlüssel von Anthropic und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'transport.kiverbrauch:edit', text: 'Claude-Verbrauch von Euroflex: Admin-Schlüssel von Anthropic und OpenAI und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
   ],
   auditObjects: [
     { type: 'AUFTRAG', text: 'Auftrag', permission: P.display },

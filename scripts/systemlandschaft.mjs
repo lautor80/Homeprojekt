@@ -124,7 +124,7 @@ chip(1496, 452, 298, 56, 'Mailserver', '78.46.5.205 · SMTP 587 · IMAP');
 grp(532, 108, 'Ablage &amp; Sicherung');
 chip(1496, 564, 298, 66, 'Nextcloud', 'https://cloud.tc-oberthal.de · WebDAV<br>Kopia-Stände, XML-Export, Jugendtraining-Import');
 grp(654, 140, 'KI-Dienste');
-chip(1496, 686, 298, 46, 'OpenAI API', 'Belege qualifizieren (aus n8n)');
+chip(1496, 686, 298, 46, 'OpenAI API', 'Belege qualifizieren (n8n) · Kosten (Portal)');
 chip(1496, 738, 298, 46, 'Claude API', 'Spielberichtsbogen lesen (aus dem Portal)');
 grp(808, 140, 'Karten &amp; Öffentlichkeit');
 chip(1496, 840, 298, 46, 'OSRM · Nominatim', 'routing.openstreetmap.de · Fahrgemeinschaft');
