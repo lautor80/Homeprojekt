@@ -76,6 +76,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.veroeffentlichen.planen': { aufgabe: 'PUB_FEHLER' },
   'job:tco.veroeffentlichen.facebook': { aufgabe: 'PUB_FACEBOOK' },
   'job:tco.vorstand.anlagen_ablage': { ohne: 'Ablage der Vorstands-Anlagen in Paperless – der Fehler steht an der Anlage (Warnsymbol), der Lauf wiederholt selbst; Störungen meldet der Planer (Quelle JOB)' },
+  'job:tco.bilder.verwendung': { ohne: 'Schlagwort „Veröffentlicht“ in Immich – der nächste Lauf holt nach; ist Immich gestört, meldet es die Schnittstelle (V_IMMICH), Störungen des Laufs der Planer (Quelle JOB)' },
   'job:tco.platz.erinnerung': { ohne: 'Nachricht an die Buchenden vor ihrem Termin – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll (core:MAIL_FEHLER), Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.platz.frei': { ohne: 'Nachricht an Mitglieder, deren vorgemerkte Zeit frei geworden ist – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll, Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.platz.angebot': { ohne: 'Angebot freier Hallenstunden an Personen, die es selbst eingeschaltet haben – nichts zu erledigen; Störungen des Laufs meldet der Planer (Quelle JOB)' },
@@ -140,6 +141,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:tco POST /sport/spielerdaten/eingang': { ohne: 'liefert nur die CSV-Datei für die Vorschau; das wartende Portal-Fenster zeigt sie an, übernommen wird erst nach Prüfung' },
   'eingang:tco POST /schluessel/quittung': { aufgabe: 'SCHLUESSEL' },
   // Themenparkplatz: Verantwortlicher meldet über seinen persönlichen Link Stand und Anmerkung
+  'eingang:tco POST /mitglieder/foto-einwilligung/link': { ohne: 'Antwort auf die Foto-Einwilligung über den persönlichen Link – gilt sofort, steht im Mitgliedsstamm und unter Mitglieder → Foto-Einwilligungen' },
   'eingang:tco POST /umfragen/teilnahme': { ohne: 'Antwort auf eine Umfrage – zählt sofort im Stand der Umfrage (App „Umfragen“); bei anonymen Umfragen bewusst ohne Meldung, die die Person verraten würde' },
   'eingang:tco POST /vorstand/aufgabe': { ohne: 'Stand und Anmerkung stehen unveränderlich im Verlauf des Themas; „erledigt“ meldet die E-Mail an den Betreuer, Überfälliges steht ohnehin im Arbeitsvorrat (VS_SCHRITT)' },
   'eingang:tco POST /platz/registrierung': { aufgabe: ['REG_MITGLIED', 'REGISTRIERUNG'] },

@@ -29,5 +29,5 @@ ist, wer aktiv ist, kein „J“ hat und nie geantwortet hat; auch ein Nein ist 
   `mitglied.fotoeinwilligung`) mit einem Link je Person, `/foto-einwilligung?k=…`, 90 Tage gültig, gespeichert nur als Hash. Erneut
   frühestens nach 14 Tagen. Bei Minderjährigen geht sie an den Zahler.
 - **Änderungen** in der Mitgliederverwaltung und unter „Meine Daten“ zählen als Antwort (`kopfSichern`).
-- Die Einwilligung deckt nur die Veröffentlichung, **keine Gesichtserkennung**; die bräuchte eine eigene, ausdrückliche Einwilligung.
+- Die Einwilligung deckt nur die Veröffentlichung, keine Gesichtserkennung; das Portal nutzt keine.
 - `server/mitglieder/einwilligung.ts`, Test `server/test/tco_foto_einwilligung.test.ts`.

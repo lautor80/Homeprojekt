@@ -48,7 +48,7 @@ Pressewart: wählt Fotos für Homepage und Instagram aus
 - **Wer darf:** Organisatoren (*Veranstaltungen pflegen*).
 - **Danach:** Die verpixelte Fassung ersetzt das Bild im Portal und in den Alben. Das bisherige Bild liegt im Papierkorb von Immich, bis dieser geleert wird (üblich nach 30 Tagen). Soll es sofort weg sein, leert der Verwalter den Papierkorb in Immich.
 - **Beiträge:** Bilder auf Homepage, Facebook und Instagram sind eigene Kopien. Entferne oder tausche sie über den Link zum Beitrag.
-- **Über das Gesicht suchen:** nur, wenn der Administrator es unter **Administration → Schnittstellen → Immich** eingeschaltet hat. Du wählst das passende Gesicht und siehst alle Bilder, auf denen Immich es erkannt hat. Seitliche, verdeckte und kleine Gesichter fehlen oft, prüfe deshalb auch die übrigen Abschnitte.
+- **Nicht vollständig:** Ist jemand ohne Zusage auf einem Bild, findest du es nur beim Durchsehen der Alben in Immich.
 
 ## Gut zu wissen
 

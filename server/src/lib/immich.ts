@@ -124,28 +124,16 @@ export class Immich {
     await this.ruf('/assets', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, force: false }) });
   }
 
-  // Gesichter: die Erkennung läuft in Immich, hier werden nur ihre Ergebnisse gelesen (Rechte person.read, face.read)
-  /** von Immich zusammengefasste Gesichter, häufigste zuerst (so sortiert Immich) */
-  async gesichter(max = 500): Promise<{ id: string; name: string }[]> {
-    const r = await this.json<{ people?: { id: string; name?: string }[] }>(`/people?size=${max}`);
-    return (r.people ?? []).map((p) => ({ id: p.id, name: p.name ?? '' }));
+  // Schlagwörter (Rechte tag.create, tag.asset); „Oberbegriff/Unterbegriff“ legt Immich als Baum an
+  async schlagwort(name: string): Promise<string> {
+    const l = await this.post<{ id: string; value?: string }[]>('/tags', { tags: [name] }, 'PUT');
+    const t = l.find((x) => x.value === name) ?? l[l.length - 1];
+    if (!t) throw new ImmichError('Immich hat das Schlagwort nicht angelegt.', 502);
+    return t.id;
   }
-  async gesichtBild(id: string): Promise<{ inhalt: Buffer; mime: string }> {
-    const res = await this.ruf(`/people/${encodeURIComponent(id)}/thumbnail`, { headers: { Accept: 'image/*' } });
-    return { inhalt: Buffer.from(await res.arrayBuffer()), mime: (res.headers.get('content-type') ?? '').split(';')[0].trim() };
-  }
-  /** Fotos, auf denen Immich dieses Gesicht erkannt hat, neueste zuerst */
-  async bilderMitGesicht(personId: string, max = 1000): Promise<{ id: string; dateiname: string; datum: string | null }[]> {
-    const r = await this.post<{ assets?: { items?: { id: string; originalFileName?: string; localDateTime?: string }[] } }>('/search/metadata', { type: 'IMAGE', size: max, personIds: [personId] });
-    return (r.assets?.items ?? []).map((x) => ({ id: x.id, dateiname: x.originalFileName ?? '', datum: x.localDateTime ?? null }));
-  }
-  /** Lage der Gesichter auf einem Bild, als Anteil von Breite und Höhe (0 bis 1) */
-  async gesichterAuf(assetId: string): Promise<{ person: string | null; x: number; y: number; b: number; h: number }[]> {
-    const l = await this.json<{ imageWidth: number; imageHeight: number; boundingBoxX1: number; boundingBoxX2: number; boundingBoxY1: number; boundingBoxY2: number; person?: { id: string } | null }[]>(`/faces?id=${encodeURIComponent(assetId)}`);
-    return l.filter((f) => f.imageWidth > 0 && f.imageHeight > 0).map((f) => ({
-      person: f.person?.id ?? null, x: f.boundingBoxX1 / f.imageWidth, y: f.boundingBoxY1 / f.imageHeight,
-      b: (f.boundingBoxX2 - f.boundingBoxX1) / f.imageWidth, h: (f.boundingBoxY2 - f.boundingBoxY1) / f.imageHeight,
-    }));
+  /** Schlagwort an Bilder setzen bzw. von Bildern nehmen; fehlende Bilder meldet Immich je Bild (kein Fehler) */
+  async schlagwortBilder(tagId: string, ids: string[], setzen: boolean): Promise<void> {
+    for (let i = 0; i < ids.length; i += 500) await this.post(`/tags/${encodeURIComponent(tagId)}/assets`, { ids: ids.slice(i, i + 500) }, setzen ? 'PUT' : 'DELETE');
   }
 
   /** Beschreibung eintragen, wenn das Bild noch keine hat */

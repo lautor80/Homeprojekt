@@ -18,9 +18,8 @@ const { buildApp } = await import('../src/app.js');
 const { bildTyp } = await import('../../modules/tco/server/kalender/bilder.js');
 const { xmpBegleitdatei } = await import('../src/lib/immich.js');
 
-const GESICHT = 'aaaaaaaa-0000-4000-8000-000000000001';
 interface MockBild { name: string; sha1: string; sidecar: string; sidecarName: string; beschreibung: string; erstellt: string }
-const mock = { papierkorb: [] as string[], bilder: new Map<string, MockBild>(), alben: new Map<string, { name: string; ids: string[] }>(), albumNr: 0, stoerung: false };
+const mock = { papierkorb: [] as string[], bilder: new Map<string, MockBild>(), alben: new Map<string, { name: string; ids: string[] }>(), albumNr: 0, stoerung: false, tags: [] as string[] };
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c) => chunks.push(c));
@@ -37,9 +36,8 @@ const server = http.createServer((req, res) => {
       mock.papierkorb.push(...ids); for (const a of mock.alben.values()) a.ids = a.ids.filter((x) => !ids.includes(x));
       res.writeHead(204); return res.end();
     }
-    if (u === '/api/people?size=500') return send(200, { people: [{ id: GESICHT, name: '' }] });
-    if (u === '/api/search/metadata') return send(200, { assets: { items: json().personIds?.[0] === GESICHT ? [...mock.bilder.keys()].filter((x) => !mock.papierkorb.includes(x)).map((id) => ({ id, originalFileName: mock.bilder.get(id)!.name })) : [] } });
-    if (/^\/api\/faces\?id=/.test(u)) return send(200, [{ imageWidth: 200, imageHeight: 100, boundingBoxX1: 20, boundingBoxX2: 60, boundingBoxY1: 10, boundingBoxY2: 60, person: { id: GESICHT } }]);
+    if (u === '/api/tags' && m === 'PUT') return send(200, json().tags.map((x: string) => ({ id: encodeURIComponent(x), value: x })));
+    if ((t = /^\/api\/tags\/([^/]+)\/assets$/.exec(u))) { mock.tags.push(`${m} ${decodeURIComponent(decodeURIComponent(t[1]))} ${json().ids.join(',')}`); return send(200, []); }
     if (u === '/api/albums' && m === 'GET') return send(200, [...mock.alben].map(([id, a]) => ({ id, albumName: a.name, assetCount: a.ids.length })));
     if (u === '/api/albums' && m === 'POST') {
       await new Promise((ok) => setTimeout(ok, 30)); // Zeit für ein gleichzeitiges zweites Bild
@@ -238,18 +236,21 @@ test('Bilder einer Person: nach Zusage und Hochlader, ersetzen und löschen; nur
   assert.deepEqual((await admin('GET', `${K}/${spiel}/bilder`)).body.bilder, []);
 });
 
-test('Gesichtserkennung ist ab Werk aus und erst mit dem Schalter der Schnittstelle nutzbar', async () => {
-  const P = `${K}/bilder`, einer = [...mock.bilder.keys()][0];
-  assert.equal((await admin('GET', `${P}/personen`)).body.gesichter, false);
-  assert.equal((await admin('GET', `${P}/gesichter`)).status, 403);
-  assert.equal((await admin('GET', `${P}/gesichter/${GESICHT}/bilder`)).status, 403);
-  assert.deepEqual((await admin('GET', `${P}/immich/${einer}/gesichter`)).body.gesichter, [], 'keine Vorschläge');
-  const v = (gesichter: string) => admin('PUT', '/api/verbindungen/tco.immich', { url: `http://127.0.0.1:${port}`, auth_art: 'header', header_name: 'x-api-key', geheimnis: 'schluessel', einstellungen: { gesichter } });
-  assert.equal((await v('vielleicht')).status, 400);
-  assert.equal((await v('ja')).status, 200);
-  assert.deepEqual((await admin('GET', `${P}/gesichter`)).body.gesichter, [{ id: GESICHT, name: '' }]);
-  assert.equal((await ben('GET', `${P}/gesichter`)).status, 403);
-  const l = (await admin('GET', `${P}/gesichter/${GESICHT}/bilder`)).body.bilder;
-  assert.ok(l.length > 0 && l.some((b: any) => b.termin?.titel === 'Sommerfest'));
-  assert.deepEqual((await admin('GET', `${P}/immich/${einer}/gesichter`)).body.gesichter, [{ person: GESICHT, x: 0.1, y: 0.1, b: 0.2, h: 0.5 }]);
+
+test('Verwendete Fotos: Kanal in der Auswahl, Schlagwort in Immich – und wieder weg, wenn der Beitrag zurückgezogen ist', async () => {
+  const { verwendungen, schlagwoerterAbgleichen, bildVergessen } = await import('../../modules/tco/server/veroeffentlichen/bild-verwendung.js');
+  const foto = [...mock.bilder.keys()][0];
+  const [b] = await sql`insert into tco.pub_beitraege (titel) values ('Sommerfest') returning id`;
+  await sql`insert into tco.pub_bilder (beitrag_id, pos, dateiname, mime, groesse, inhalt, immich_id) values (${b.id}, 1, 'a.jpg', 'image/jpeg', 1, ${Buffer.from([1])}, ${foto})`;
+  assert.deepEqual((await verwendungen([foto])).get(foto), ['Beitrag in Arbeit']);
+  assert.equal((await schlagwoerterAbgleichen()).geaendert, 0, 'Entwurf bekommt kein Schlagwort');
+  await sql`insert into tco.pub_kanaele (beitrag_id, kanal, status, extern_status) values (${b.id}, 'WORDPRESS', 'OK', 'publish') on conflict (beitrag_id, kanal) do update set status = 'OK', extern_status = 'publish'`;
+  assert.deepEqual((await verwendungen([foto])).get(foto), ['Homepage']);
+  assert.equal((await schlagwoerterAbgleichen()).geaendert, 1);
+  assert.equal((await schlagwoerterAbgleichen()).geaendert, 0, 'zweiter Lauf ohne Änderung');
+  await sql`update tco.pub_kanaele set extern_status = 'draft' where beitrag_id = ${b.id}`;
+  assert.equal((await schlagwoerterAbgleichen()).geaendert, 1);
+  assert.deepEqual(mock.tags, [`PUT Veröffentlicht/Homepage ${foto}`, `DELETE Veröffentlicht/Homepage ${foto}`]);
+  await sql.begin((tx) => bildVergessen(tx as any, foto));
+  assert.equal((await verwendungen([foto])).size, 0);
 });

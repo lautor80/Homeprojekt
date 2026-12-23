@@ -20,7 +20,10 @@ auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/ve
    *Administration → Schnittstellen → Immich* eingerichtet ist, und das Foto muss für den Benutzer des API-Schlüssels
    sichtbar sein. **Aus einem Termin** angelegt (23.12.2026): *Aus Immich* öffnet gleich das Album der Veranstaltung
    ([Vereinskalender](vereinskalender.md), „Bilder zu Veranstaltungen“; Feld `immich_album` am Beitrag). Es geht nie ein ganzes Album
-   hinaus, nur die gewählten Fotos. Instagram nimmt kein WebP: In Immich muss das Format der **Vorschau** JPEG sein (Standard).
+   hinaus, nur die gewählten Fotos. **Schon verwendet** (23.12.2026, `veroeffentlichen/bild-verwendung.ts`): Das Portal merkt sich die Kennung des
+   Fotos am Bild (`pub_bilder.immich_id`), die Auswahl zeigt die Kanäle, und der stündliche Job `tco.bilder.verwendung` setzt in Immich das
+   Schlagwort „Veröffentlicht/<Kanal>“ (Rechte `tag.create`, `tag.asset`); früher übernommene Fotos sind nicht erfasst. Ob alle Abgebildeten zugestimmt haben, prüft der Pressewart von Hand,
+   eine Gesichtserkennung gibt es bewusst nicht. Instagram nimmt kein WebP: In Immich muss das Format der **Vorschau** JPEG sein (Standard).
    Der Link auf ein ganzes Album oder ein Video wird mit einer Erklärung abgelehnt.
 2. **Bildrechte:** je Bild die Frage „Sind Personen erkennbar?“. Bei „Ja“ werden die Mitglieder markiert; das Portal
    liest die Einwilligung aus dem Mitgliedsstamm (Feld „Verwendung Bild/Name“ aus dem Mitgliedsantrag).

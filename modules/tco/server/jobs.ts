@@ -321,6 +321,19 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.bilder.verwendung',
+    text: 'Verwendete Bilder in Immich kennzeichnen',
+    beschreibung: 'Setzt in Immich das Schlagwort „Veröffentlicht“ mit dem Kanal (Homepage, Facebook, Instagram) an Fotos, die in einem veröffentlichten Beitrag stehen, und nimmt es wieder weg, wenn der Beitrag zurückgezogen ist.',
+    bereich: 'Veröffentlichen',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.veroeffentlichen:edit',
+    ausfuehren: async (ctx) => {
+      const { schlagwoerterAbgleichen } = await import('./veroeffentlichen/bild-verwendung.js');
+      const r = await schlagwoerterAbgleichen();
+      return r.geaendert ? r.text : nichts(ctx, r.text);
+    },
+  },
+  {
     id: 'tco.vorstand.anlagen_ablage',
     text: 'Vorstands-Anlagen in Paperless ablegen',
     beschreibung: 'Gibt Anlagen der Vorstands-App (Sitzung, Tagesordnungspunkt, Thema, Aufgabe), die noch im Portal liegen, an Paperless und '

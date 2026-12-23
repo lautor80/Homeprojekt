@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import { BusyIndicator, Button, Dialog, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -10,7 +10,6 @@ import { TCO } from '../util';
 /**
  * Bild bearbeiten: Stellen aufziehen (Maus oder Finger) und grob verpixeln, oder das ganze Bild löschen. Das Verpixeln geschieht im
  * Browser auf der vollen Auflösung; gespeichert wird ein neues JPEG ohne Kamera- und Ortsdaten, das bisherige Bild ersetzt es.
- * Mit eingeschalteter Gesichtserkennung schlägt Immich Stellen vor, übernommen wird nur, was angetippt wird.
  */
 const I = `${TCO}/kalender/bilder/immich`;
 /** Anteile von Breite und Höhe, 0 bis 1 */
@@ -41,20 +40,12 @@ const grenze = (n: number) => Math.min(1, Math.max(0, n));
 
 export function BildUnkenntlich({ id, name, onClose, onFertig }: { id: string; name: string; onClose: () => void; onFertig: (neu: string | null) => void }) {
   const [stellen, setStellen] = useState<Stelle[]>([]);
-  const [vorschlaege, setVorschlaege] = useState<Stelle[]>([]);
   const [zug, setZug] = useState<{ x: number; y: number; s: Stelle } | null>(null);
   const [geladen, setGeladen] = useState(false);
   const [loeschen, setLoeschen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const bild = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    api.get<{ gesichter: Stelle[] }>(`${I}/${id}/gesichter`)
-      // etwas größer als das Gesicht, damit Haare und Kinn mit verschwinden
-      .then((r) => setVorschlaege(r.gesichter.map((g) => { const x = grenze(g.x - g.b * 0.2), y = grenze(g.y - g.h * 0.25); return { x, y, b: grenze(g.x + g.b * 1.2) - x, h: grenze(g.y + g.h * 1.15) - y }; })))
-      .catch(() => setVorschlaege([]));
-  }, [id]);
-
   const punkt = (e: PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); return { x: grenze((e.clientX - r.left) / r.width), y: grenze((e.clientY - r.top) / r.height) }; };
   const beginnen = (e: PointerEvent<HTMLDivElement>) => {
     if (busy || !geladen || (e.target as HTMLElement).closest('button')) return;
@@ -82,13 +73,11 @@ export function BildUnkenntlich({ id, name, onClose, onFertig }: { id: string; n
                      onConfirm={() => { setLoeschen(false); tun(() => api.del(`${I}/${id}`)); }} />
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       <Text style={{ display: 'block', marginBottom: '0.5rem' }}>
-        Zieh ein Rechteck über die Person, sie wird beim Speichern verpixelt.{vorschlaege.length ? ' Gestrichelte Rahmen sind Vorschläge – antippen übernimmt sie.' : ''}
+        Zieh ein Rechteck über die Person, sie wird beim Speichern verpixelt.
       </Text>
       {!geladen && !fehler && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
       <div className="portal-unk" onPointerDown={beginnen} onPointerMove={ziehen} onPointerUp={enden} onPointerCancel={() => setZug(null)}>
         <img ref={bild} src={`${I}/${id}/bearbeiten`} alt={name} draggable={false} onLoad={() => setGeladen(true)} onError={() => setFehler('Das Bild lässt sich nicht laden.')} />
-        {geladen && vorschlaege.map((s, i) => <button key={`v${i}`} type="button" className="portal-unk__vorschlag" style={lage(s)} aria-label={`Vorschlag ${i + 1} übernehmen`}
-                                                     onClick={() => { setStellen((l) => [...l, s]); setVorschlaege((l) => l.filter((x) => x !== s)); }} />)}
         {stellen.map((s, i) => (
           <div key={`s${i}`} className="portal-unk__stelle" style={lage(s)}>
             <button type="button" className="portal-unk__weg" aria-label={`Stelle ${i + 1} entfernen`} onClick={() => setStellen((l) => l.filter((x) => x !== s))}>×</button>

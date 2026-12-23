@@ -99,10 +99,8 @@ in Immich lädt immer das Portal hoch, im Bild steht die Person aus dem Portal.
 Für Austritt und Widerruf der Foto-Einwilligung: `/tco/bilder/person` (Knopf in „Bilder hochladen“, Recht `tco.kalender:edit`),
 `web/kalender/BilderPerson.tsx`, `BildUnkenntlich.tsx`, `server/kalender/bilder-person.ts`.
 
-- **Ohne biometrische Daten:** Bilder von Veranstaltungen mit Zusage der Person, von ihr hochgeladene Bilder, Beiträge mit ihr als markierter Person.
-- **Gesichtserkennung** (Feld `gesichter` der Schnittstelle Immich, ab Werk nein): Das Portal liest die von Immich zusammengefassten
-  Gesichter, die Organisatoren wählen eines von Hand. Das Portal speichert keine Zuordnung Gesicht → Mitglied. Immich wertet
-  immer alle Gesichter aus, ein Ausschluss einzelner Personen ohne Einwilligung ist nicht möglich. Rechtsgrundlage vorher klären.
+- **Wege:** Bilder von Veranstaltungen mit Zusage der Person, von ihr hochgeladene Bilder, Beiträge mit ihr als markierter Person.
+- **Keine Gesichtserkennung** (Entscheidung vom 23.12.2026): Wer auf einem Bild ist und ob er zugestimmt hat, prüfen Menschen.
 - **Unkenntlich machen:** Rechtecke im Browser aufziehen, grob verpixelt (6 Kacheln je Stelle) auf voller Auflösung, bei HEIC auf der
   Vorschau. Neues JPEG ohne Kamera- und Ortsdaten, gleiche Alben, gleiches Datum; erst danach kommt das alte Bild in den Papierkorb.
-- **Rechte des Schlüssels** zusätzlich: `asset.delete`, mit Gesichtserkennung `person.read` und `face.read`.
+- **Rechte des Schlüssels** zusätzlich: `asset.delete`.

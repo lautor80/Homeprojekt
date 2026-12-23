@@ -37,26 +37,22 @@ export function BilderPerson() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const adrnr = params.get('adrnr') ?? '';
-  const [stamm, setStamm] = useState<{ eingerichtet: boolean; gesichter: boolean; personen: Person[] } | null>(null);
+  const [stamm, setStamm] = useState<{ eingerichtet: boolean; personen: Person[] } | null>(null);
   const [d, setD] = useState<Daten | null>(null);
-  const [gesichter, setGesichter] = useState<{ id: string; name: string }[] | null>(null);
-  const [gesicht, setGesicht] = useState<string | null>(null);
-  const [treffer, setTreffer] = useState<Fund[] | null>(null);
   const [offen, setOffen] = useState<Fund | null>(null);
   const [erledigt, setErledigt] = useState<Set<string>>(new Set());
   const [fehler, setFehler] = useState<string | null>(null);
   const melden = (e: Error) => setFehler(e.message);
   const ladenPerson = () => api.get<Daten>(`${B}/person/${encodeURIComponent(adrnr)}`).then(setD).catch(melden);
-  const ladenTreffer = (g: string) => api.get<{ bilder: Fund[] }>(`${B}/gesichter/${g}/bilder`).then((r) => setTreffer(r.bilder)).catch(melden);
   useEffect(() => { api.get<NonNullable<typeof stamm>>(`${B}/personen`).then(setStamm).catch(melden); }, []);
-  useEffect(() => { setD(null); setGesicht(null); setTreffer(null); setErledigt(new Set()); if (adrnr) ladenPerson(); }, [adrnr]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setD(null); setErledigt(new Set()); if (adrnr) ladenPerson(); }, [adrnr]); // eslint-disable-line react-hooks/exhaustive-deps
   const person = stamm?.personen.find((p) => p.adrnr === adrnr);
   const eintraege = useMemo(() => (stamm?.personen ?? []).map((p) => ({ key: p.adrnr, text: p.name, zusatz: p.austritt ? `ausgetreten ${tag(p.austritt)}` : undefined })), [stamm]);
 
   const fertig = (neu: string | null) => {
     if (neu) setErledigt((x) => new Set([...x, neu]));
     setOffen(null);
-    ladenPerson(); if (gesicht) ladenTreffer(gesicht);
+    ladenPerson();
   };
   return (
     <AppPage title="Bilder einer Person" subtitle="Bilder finden, wenn jemand austritt oder seine Foto-Einwilligung zurückzieht – unkenntlich machen oder löschen"
@@ -87,22 +83,7 @@ export function BilderPerson() {
                 <Section title="Selbst hochgeladen" count={d.eigene.length}>
                   {d.eigene.length ? <Galerie bilder={d.eigene} erledigt={erledigt} onWahl={setOffen} /> : <Text className="portal-muted">Keine Bilder.</Text>}
                 </Section>
-                {stamm.gesichter ? (
-                  <Section title="Über das Gesicht suchen">
-                    {!gesichter ? <Button icon="search" onClick={() => api.get<{ gesichter: { id: string; name: string }[] }>(`${B}/gesichter`).then((r) => setGesichter(r.gesichter)).catch(melden)}>Gesichter aus Immich zeigen</Button> : !gesichter.length ? <Text className="portal-muted">Immich hat noch keine Gesichter zusammengefasst.</Text> : (
-                      <div className="portal-bp__gesichter" role="listbox" aria-label="Gesichter">
-                        {gesichter.map((g, i) => (
-                          <button key={g.id} type="button" role="option" aria-selected={gesicht === g.id} aria-label={g.name || `Gesicht ${i + 1}`} className={`portal-bp__gesicht${gesicht === g.id ? ' portal-bp__gesicht--an' : ''}`}
-                                  onClick={() => { setGesicht(g.id); setTreffer(null); ladenTreffer(g.id); }}>
-                            <img src={`${B}/gesichter/${g.id}/bild`} alt="" loading="lazy" />{g.name && <span className="portal-small">{g.name}</span>}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {gesicht && (!treffer ? <BusyIndicator active /> : treffer.length ? <Galerie bilder={treffer} erledigt={erledigt} onWahl={setOffen} /> : <Text className="portal-muted">Keine Bilder mehr mit diesem Gesicht.</Text>)}
-                    <Text className="portal-muted portal-small">Die Erkennung ist nicht vollständig: Seitliche, verdeckte und kleine Gesichter fehlen oft. Das Portal merkt sich nicht, welches Gesicht zu wem gehört.</Text>
-                  </Section>
-                ) : <Text className="portal-muted portal-small">Die Suche über Gesichter ist ausgeschaltet. Sie verarbeitet biometrische Daten aller Personen auf den Bildern; einschalten unter Administration → Schnittstellen → Immich.</Text>}
+                <Text className="portal-muted portal-small">Bilder, auf denen {d.name} ohne Zusage zu sehen ist, findest du nur beim Durchsehen der Alben in Immich.</Text>
               </>
             )}
           </div>

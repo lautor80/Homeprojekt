@@ -210,7 +210,7 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     if (inhalt.length > BILD_MAX_BYTES) throw new BusinessError(`Das Bild ist zu groß (höchstens ${BILD_MAX_BYTES / 1024 / 1024} MB).`);
     const endung = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
     const dateiname = `${(info.dateiname || 'immich').replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 140) || 'immich'}.${endung}`;
-    await change(req, (tx) => bildHinzufuegen(tx, id, { dateiname, mime, inhalt }, wer(req)));
+    await change(req, (tx) => bildHinzufuegen(tx, id, { dateiname, mime, inhalt, immich_id: foto }, wer(req)));
     return voll(req, id);
   });
 

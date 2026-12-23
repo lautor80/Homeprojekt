@@ -2,17 +2,12 @@
  * Bilder einer Person finden (24.12.2026, docs/tco/vereinskalender.md): Wer austritt oder seine Einwilligung zurückzieht, will auf
  * Bildern nicht mehr zu sehen sein. Die Organisatoren suchen die Bilder zusammen und machen die Person unkenntlich oder löschen das Bild.
  *
- * Drei Wege, die ohne biometrische Daten auskommen: Veranstaltungen, zu denen die Person zugesagt hat; Bilder, die sie selbst
- * hochgeladen hat; veröffentlichte Beiträge, auf deren Bildern sie markiert ist.
- *
- * Vierter Weg, ab Werk aus (Schnittstelle Immich, Feld „Gesichtserkennung“): Immich erkennt Gesichter, das Portal liest nur das
- * Ergebnis. Die Organisatoren wählen das passende Gesicht von Hand; das Portal speichert keine Verbindung zwischen Gesicht und
- * Mitglied. Immich wertet dabei immer ALLE Gesichter aus, auch von Personen, die nicht zugestimmt haben – deshalb der Schalter.
+ * Drei Wege, alle ohne Gesichtserkennung (bewusst, Entscheidung vom 23.12.2026): Veranstaltungen, zu denen die Person zugesagt hat;
+ * Bilder, die sie selbst hochgeladen hat; veröffentlichte Beiträge, auf deren Bildern sie markiert ist.
  */
 import { BusinessError } from '../../../../server/src/errors.js';
-import type { Immich } from '../../../../server/src/lib/immich.js';
 import { tcoSchnittstelle } from '../hinweise.js';
-import { IMMICH_NAME, immichLesen, V_IMMICH } from '../immich.js';
+import { IMMICH_NAME, V_IMMICH } from '../immich.js';
 import { type Db } from '../verein.js';
 import { BILD_MAX, bildTyp, mitImmich, zugang } from './bilder.js';
 
@@ -43,20 +38,6 @@ export async function personLesen(db: Db, adrnr: string) {
     name: p.name as string, dabei: dabei.map(bildAus), eigene: eigene.map(bildAus),
     beitraege: beitraege.map((b) => ({ id: Number(b.id), titel: b.titel as string, bilder: Number(b.bilder), veroeffentlicht: !!b.veroeffentlicht_am })),
   };
-}
-
-/** nur wenn der Verein die Gesichtserkennung in der Schnittstelle eingeschaltet hat */
-export async function nurMitGesichtern<T>(tun: (i: Immich) => Promise<T>): Promise<T> {
-  const i = await immichLesen();
-  if (!i?.gesichter) throw new BusinessError('Die Suche über Gesichter ist nicht eingeschaltet (Administration → Schnittstellen → Immich).', 403);
-  return mitImmich(() => tun(i.immich));
-}
-export const gesichterLesen = () => nurMitGesichtern((i) => i.gesichter());
-export async function gesichtsBilder(db: Db, personId: string): Promise<FundBild[]> {
-  const l = await nurMitGesichtern((i) => i.bilderMitGesicht(personId));
-  const zu = new Map((await db`select b.immich_id, b.event_id, e.titel from tco.kal_bilder b join tco.kal_events e on e.id = b.event_id where b.immich_id = any(${l.map((x) => x.id)})`)
-    .map((r) => [r.immich_id as string, { id: Number(r.event_id), titel: r.titel as string }]));
-  return l.map((x) => ({ immich_id: x.id, dateiname: x.dateiname, datum: x.datum, termin: zu.get(x.id) ?? null }));
 }
 
 /** zum Bearbeiten das Original, wenn der Browser es zeigen kann (JPEG, PNG, WebP), sonst die Vorschau (HEIC) */
