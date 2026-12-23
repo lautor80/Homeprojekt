@@ -78,7 +78,14 @@ Jede Auskunft wird protokolliert. Mitglieder holen sich ihre Auskunft auch selbs
 
 ### Löschfristen
 
-Je ausgetretenem Mitglied: **Austritt**, **Aufbewahren bis**, **Abgelaufen ab**, **Status** und **Hinderungsgründe** (z. B. offene Rechnung). **Nur abgelaufene** bzw. **Alle zeigen** schaltet die Liste um; **CSV** lädt sie für Excel. Gelöscht wird dabei nichts. Die Aufbewahrungsdauer (Vorgabe: Ende des Austrittsjahres + 10 Jahre) stellst du in den Einstellungen ein.
+Nach dem Austritt räumst du in zwei Schritten auf. Oben wählst du **Kontaktdaten entfernen**, **Anonymisieren** oder **Alle**; unter **Alle** steht je Mitglied, was noch im Weg ist (z. B. offene Rechnung, laufender Vertrag, Zahler für ein aktives Mitglied).
+
+| Schritt | Ab wann | Was passiert |
+| --- | --- | --- |
+| **Kontaktdaten entfernen** | 14 Monate nach dem Austritt (einstellbar), wenn nichts mehr offen ist | Anschrift, Telefon, E-Mail, Geburtsdatum, Bankdaten, Notizen und Gruppen werden gelöscht, der Portal-Zugang gesperrt. Name und Mitgliedsnummer bleiben für die Rechnungen; den Datensatz sieht nur noch die Buchhaltung. |
+| **Anonymisieren** | nach dem 31.12. des Austrittsjahres + 10 Jahre (einstellbar) | Auch Name und Mitgliedsnummer verschwinden, im Stammsatz und an den Rechnungen im Portal. |
+
+Beides ist endgültig und geschieht nie von selbst. Rechnungen als PDF, Dokumente in Paperless und Bilder bleiben unverändert.
 
 ## Funktionen im Einzelnen: Geburtstage und Jubiläen
 
@@ -129,6 +136,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Reiter **Auskunft** → **Mitglied** → **Auskunft anzeigen**, **PDF** oder **JSON**.
 - **Wer darf:** Datenschutzbeauftragter oder Vorstand mit *Datenauskunft (Art. 15 DSGVO) … erzeugen*; Bankdaten im Klartext nur mit dem Bankdatenrecht.
 - **Danach:** Jede Auskunft steht im Reiter **Protokoll** (wer, wann, für wen).
+
+### Daten nach dem Austritt entfernen
+- **So geht es:** Reiter **Löschfristen** → **Kontaktdaten entfernen** bzw. **Anonymisieren** → Mitglieder ankreuzen → **Daten entfernen** bzw. **Anonymisieren** → bestätigen.
+- **Wer darf:** wer das Recht *Daten ausgetretener Mitglieder endgültig entfernen* hat.
+- **Danach:** Die Daten sind weg und lassen sich nicht zurückholen. Tritt die Person wieder ein, erfasst du sie neu.
 
 ### Löschfristen als CSV
 - **So geht es:** Reiter **Löschfristen** → Filter → **CSV-Export**.
