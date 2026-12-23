@@ -149,7 +149,7 @@ export async function freieZeiten(db: Db, e: SuchEingabe, j = jetzt()): Promise<
       // erster Rasterpunkt des Platzes ab der gewünschten Uhrzeit
       for (let m = auf + Math.max(0, Math.ceil((von - auf) / p.raster)) * p.raster; m + e.dauer <= bis; m += p.raster) {
         const s = { platz: p, datum: d, von: m, bis: m + e.dauer };
-        if (regelnPruefen(s, false)) continue;
+        if (regelnPruefen(s, false, j)) continue;
         if (bel.some((b) => b.platzId === p.id && b.datum === d && b.von < s.bis && b.bis > s.von)) continue;
         tag.push({ platz_id: p.id, platz: p.name, art: p.art, datum: d, von: hhmm(m), bis: s.bis >= 1440 ? '24:00' : hhmm(s.bis) });
       }

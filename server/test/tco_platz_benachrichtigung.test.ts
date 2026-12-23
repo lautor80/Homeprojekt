@@ -156,7 +156,7 @@ test('Einstellungen: Vorgabe, Sichern, nur Platzverwaltung', async () => {
   assert.deepEqual([r.body.cfg.erinnerung_stunden, r.body.cfg.absage], [3, 'push']);
   // Push-Arten stehen beim Mitglied in „Benachrichtigungen“
   const arten = ((await anna('GET', '/api/push')).body.arten as { id: string; gruppe: string }[]).filter((a) => a.gruppe === 'Platz buchen').map((a) => a.id);
-  assert.deepEqual(arten, ['tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE', 'tco:PLATZ_FREI']);
+  assert.deepEqual(arten, ['tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE', 'tco:PLATZ_FREI', 'tco:PLATZ_ANGEBOT']);
 });
 
 test('Bestätigung: Weg je Einstellung, Kalendereintrag, Storno, Abwahl', async () => {
