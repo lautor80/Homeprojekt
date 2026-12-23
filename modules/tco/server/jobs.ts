@@ -985,6 +985,24 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.fi.belegzuordnung',
+    text: 'Neue Belege der gebuchten Zahlung zuordnen',
+    beschreibung: 'Sucht zu jedem offenen Beleg in Paperless (z. B. aus dem Posteingang) die schon gebuchte Zahlung ohne Beleg. Nur wenn der Betrag genau '
+      + 'gleich ist und der Buchungstext den Absender nennt, wird zugeordnet – im Probelauf nur festgehalten. Passt nur der Betrag, steht der Treffer als '
+      + 'Vorschlag in der Liste. Gebucht wird nichts. Modus und Kontrollliste: FI-Belege → Automatik → Belege.',
+    bereich: 'Finanzen → FI-Belege',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.fi:buchen',
+    ausfuehren: async (ctx) => {
+      const { belegLauf, laufText } = await import('./fi/belegauto.js');
+      const { withChange } = await db();
+      const r = await belegLauf((fn) => withChange(aenderung(ctx, 'BELEG_ZUORDNEN'), (tx) => fn(tx)));
+      if (!r) return nichts(ctx, 'Ausgeschaltet oder Paperless nicht eingerichtet.');
+      for (const w of r.warnungen) ctx.log(w, 'warnung');
+      return laufText(r) || nichts(ctx, `${n(r.belege, 'offener Beleg', 'offene Belege')} geprüft – keine passende Zahlung ohne Beleg.`);
+    },
+  },
+  {
     id: 'tco.cockpit.abos',
     text: 'Cockpit-Abos und Alarme prüfen',
     beschreibung: 'Schickt abonnierte Cockpits als persönliche Meldung unter die Glocke „Was ist neu“ (wöchentlich montags oder monatlich am 1.) '

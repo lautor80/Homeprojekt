@@ -17,6 +17,7 @@ import {
 } from './buchen.js';
 import { bankAbgleich } from './bank.js';
 import { autoLesen, autoPruefen, autoText, sichereBuchen, type Aendern } from './automatik.js';
+import { belegePruefen, belegListe, vorschlagUebernehmen } from './belegauto.js';
 import { trefferDetails, trefferLesen, trefferSpeichern } from './treffer.js';
 import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
 import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './perioden.js';
@@ -168,6 +169,30 @@ export async function fiRoutes(app: FastifyInstance) {
     const b = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(300) }).parse(req.body);
     const n = await change(req, (tx) => autoPruefen(tx, b.ids, benutzer(req)), { action: 'FI_AUTOMATIK_GEPRUEFT' });
     return { text: `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} als geprüft abgehakt.` };
+  });
+
+  // Neue Belege zu schon gebuchten Zahlungen (23.12.2026, fi/belegauto.ts)
+  app.get('/fi/automatik/belege', { preHandler: requireAuth(P_FI.display) }, async (req) => {
+    const q = z.object({ alle: z.enum(['0', '1']).default('0') }).parse(req.query);
+    return belegListe(DB, q.alle === '1');
+  });
+  app.put('/fi/automatik/belege/cfg', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    if (req.user?.apiKey) throw new BusinessError('Die automatische Zuordnung schaltet nur ein Mensch um (Anmeldung mit Kennwort).', 403);
+    const c = z.object({ modus: z.enum(['AUS', 'PROBE', 'AN']) }).parse(req.body);
+    await change(req, (tx) => tx`update tco.fi_auto_cfg set belege_modus = ${c.modus}, geaendert_am = now(), geaendert_von = ${benutzer(req)} where id = 1`, { action: 'FI_AUTOMATIK_CFG' });
+    return { text: { AUS: 'Belegzuordnung ausgeschaltet.', PROBE: 'Probelauf: sichere Treffer werden nur festgehalten, nicht zugeordnet.', AN: 'Eingeschaltet: sichere Belege werden ab jetzt automatisch zugeordnet.' }[c.modus] };
+  });
+  app.post('/fi/automatik/belege/geprueft', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const b = z.object({ doks: z.array(z.coerce.number().int().positive()).min(1).max(300) }).parse(req.body);
+    const n = await change(req, (tx) => belegePruefen(tx, b.doks, benutzer(req)), { action: 'FI_AUTOMATIK_GEPRUEFT' });
+    return { text: `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} als geprüft abgehakt.` };
+  });
+  app.post('/fi/automatik/belege/:dok/zuordnen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const { dok } = z.object({ dok: z.coerce.number().int().positive() }).parse(req.params);
+    const v = await vereinLesen();
+    const internenr = await change(req, (tx) => vorschlagUebernehmen(tx, dok, benutzer(req)), { action: 'BELEG_ZUORDNEN' });
+    const warnungen = plAktiv(v) ? await zuordnungMelden(v, [dok], internenr) : [];
+    return { text: `Beleg ${dok} der Buchung ${Number(internenr)} zugeordnet.${warnungen.length ? ` ${warnungen.join(' ')}` : ''}` };
   });
 
   app.get('/fi/buchungen', { preHandler: requireAuth(P_FI.display) }, async (req) => {
