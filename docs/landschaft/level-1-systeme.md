@@ -263,7 +263,7 @@ flowchart LR
 | dokumentsuche | 6 |
 | einarbeitung | 11 |
 | eingang | 30 |
-| fi | 57 |
+| fi | 63 |
 | finanz | 3 |
 | foerderung | 17 |
 | forecast | 1 |
