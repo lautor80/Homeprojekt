@@ -2,13 +2,19 @@ import type { Db } from '../verein.js';
 import { addTage, runden, wochentag, WOCHENTAG_TEXT } from '../format.js';
 
 /**
+ * Preisklasse für schwach gebuchte Zeiten (Einzelbuchung Winter, 23.12.2026). Der günstige Preis hängt an der Uhrzeit, nicht am
+ * Zeitpunkt der Buchung – Warten auf einen Last-Minute-Preis lohnt sich nicht. Ohne Preis und Zeitfenster in den Hallenpreisen wirkungslos.
+ */
+export const KEY_NEBENZEIT = '013';
+
+/**
  * Hallenpreise (Port von ZCL_TCO_RECHNUNGEN=>PREISGRUPPEN / CALC_BOOKING_PRICE).
  * Produkte einer Gruppe werden gemeinsam bewertet; innerhalb einer Gruppe darf sich
  * ein Zeitfenster am selben Tag nicht mit unterschiedlichem Preis überschneiden.
  */
 export const PREISGRUPPEN: { gruppe: Gruppe; text: string; keys: string[] }[] = [
   { gruppe: 'ABO', text: 'Abo', keys: ['001', '002', '003', '011'] },
-  { gruppe: 'EINZEL_WINTER', text: 'Einzelbuchung Winter', keys: ['005', '006', '007', '012'] },
+  { gruppe: 'EINZEL_WINTER', text: 'Einzelbuchung Winter', keys: ['005', '006', '007', '012', KEY_NEBENZEIT] },
   { gruppe: 'EINZEL_SOMMER', text: 'Einzelbuchung Sommer', keys: ['010'] },
 ];
 export type Gruppe = 'ABO' | 'EINZEL_WINTER' | 'EINZEL_SOMMER';

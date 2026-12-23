@@ -173,3 +173,59 @@ export function MeineVormerkungen() {
     </Section>
   );
 }
+
+interface Angebot { an: boolean; felder: string[]; je_woche: number; seit: string | null; geraet: boolean; kanal: string; tageszeiten: { k: string; text: string; von: string; bis: string }[] }
+
+/** Freie Stunden anbieten lassen (server/platz/angebot.ts): Wunschzeiten wählen und ausdrücklich einschalten – jederzeit abschaltbar */
+export function AngebotDialog({ onClose }: { onClose: () => void }) {
+  const [a, setA] = useState<Angebot | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get<Angebot>(`${PB}/angebot`).then(setA).catch((e) => setFehler((e as Error).message)); }, []);
+  const umschalten = (f: string) => setA((x) => x && ({ ...x, felder: x.felder.includes(f) ? x.felder.filter((y) => y !== f) : [...x.felder, f] }));
+  async function tun(f: () => Promise<{ text: string }>) {
+    setBusy(true); setFehler(null);
+    try { toast((await f()).text, 6000); onClose(); } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
+  const stunde = (u: string) => String(Number(u.slice(0, 2)));
+  return createPortal(
+    <Dialog open stretch={istKlein()} headerText="Freie Stunden anbieten lassen" style={istKlein() ? undefined : { width: DIALOG_BREITE.M }} onClose={onClose}
+            footer={<FussLeiste
+              startContent={a?.an ? <Button design="Negative" icon="bell" disabled={busy} onClick={() => tun(() => api.del<{ text: string }>(`${PB}/angebot`))}>Ausschalten</Button> : undefined}
+              endContent={<>
+                <Button design="Emphasized" disabled={busy || !a?.felder.length} onClick={() => a && tun(() => api.put<{ text: string }>(`${PB}/angebot`, { felder: a.felder, je_woche: a.je_woche }))}>
+                  {a?.an ? 'Sichern' : 'Ja, Angebote schicken'}
+                </Button>
+                <Button onClick={onClose}>Abbrechen</Button>
+              </>} />}>
+      <div className="portal-mz__form">
+        {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
+        {!a && !fehler && <BusyIndicator active style={{ display: 'block', padding: '1rem 0' }} />}
+        {a && <>
+          <Text>Wann könntest du spontan spielen (Uhrzeiten von–bis)? Ist am nächsten Tag zu einer dieser Zeiten die Halle frei, bekommst du am Abend vorher eine Nachricht. Gebucht wird dadurch nichts – wer zuerst bucht, bekommt den Platz.</Text>
+          {a.an && <MessageStrip design="Positive" hideCloseButton>Eingeschaltet seit {dat(a.seit ?? '')}.</MessageStrip>}
+          {a.kanal === 'push' && !a.geraet && (
+            <MessageStrip design="Critical" hideCloseButton>Die Nachricht kommt als Push aufs Handy. Schalte dafür Push auf deinem Handy ein: Benutzermenü → Benachrichtigungen.</MessageStrip>
+          )}
+          <div role="group" aria-label="Wunschzeiten" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {WT.map((t, i) => (
+              <div key={t} className="portal-row" style={{ flexWrap: 'wrap', gap: '0.25rem', alignItems: 'center' }}>
+                <Text style={{ width: '2rem', fontWeight: 'bold' }}>{t}</Text>
+                {a.tageszeiten.map((z) => {
+                  const f = `${i + 1}${z.k}`;
+                  return <ToggleButton key={f} pressed={a.felder.includes(f)} accessibleName={`${t} ${z.text}, ${stunde(z.von)} bis ${stunde(z.bis)} Uhr`} onClick={() => umschalten(f)}>{stunde(z.von)}–{stunde(z.bis)}</ToggleButton>;
+                })}
+              </div>
+            ))}
+          </div>
+          <FieldBox label="Höchstens">
+            <Select style={{ width: '100%', maxWidth: '16rem' }} onChange={(e) => { const n = Number((e.detail.selectedOption as HTMLElement).dataset.n); setA({ ...a, je_woche: n }); }}>
+              {[1, 2, 3].map((n) => <Option key={n} data-n={n} selected={n === a.je_woche}>{n === 1 ? 'eine Nachricht je Woche' : `${n} Nachrichten je Woche`}</Option>)}
+            </Select>
+          </FieldBox>
+        </>}
+      </div>
+    </Dialog>,
+    document.body,
+  );
+}

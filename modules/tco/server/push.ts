@@ -31,7 +31,7 @@ export const PUSH = {
   verleih: 'tco:VERLEIH', verleihVerwalter: 'tco:VERLEIH_UEBERFAELLIG',
   fundsachen: 'tco:FUNDSACHEN', fundMein: 'tco:FUND_MEIN',
   ueberwiesen: 'tco:UEBERWIESEN',
-  platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE', platzFrei: 'tco:PLATZ_FREI',
+  platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE', platzFrei: 'tco:PLATZ_FREI', platzAngebot: 'tco:PLATZ_ANGEBOT',
 } as const;
 
 const KAL = 'tco.kalender:anmelden', MG = 'tco.mitglieder:display', HALLE = 'tco.platz:admin';
@@ -59,6 +59,8 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzAbsage, gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzFrei, gruppe: 'Platz buchen', text: 'Vorgemerkte Zeit ist frei geworden', recht: 'tco.platzbuchung:edit' },
+  // nur an Personen, die es unter „Platz buchen → Freie Stunden anbieten lassen“ selbst eingeschaltet haben (platz/angebot.ts)
+  { id: PUSH.platzAngebot, gruppe: 'Platz buchen', text: 'Morgen ist die Halle zu meinen Wunschzeiten frei (nur wenn in „Platz buchen“ eingeschaltet)', recht: 'tco.platzbuchung:edit' },
   // Umlaufbeschluss (vorstand/umlauf-versand.ts): an die abstimmenden Vorstandsmitglieder selbst (ohne Familie)
   { id: PUSH.ideeNeu, gruppe: 'Vorstand', text: 'Ideenbox: neue Idee eines Mitglieds', recht: 'tco.vorstand:display' },
   { id: PUSH.umlauf, gruppe: 'Vorstand', text: 'Umlaufbeschluss: neue Abstimmung, Erinnerung am letzten Tag, Ergebnis', recht: 'tco.vorstand:display' },

@@ -23,7 +23,7 @@ import './platz.css';
 import { AboBewerbung } from './AboBewerbung';
 import { AushangInPlatzBuchen } from './Aushang';
 import { PlatzSperreDialog } from './PlatzSperre';
-import { FreieZeitDialog, MeineVormerkungen, VormerkDialog } from './Frei';
+import { AngebotDialog, FreieZeitDialog, MeineVormerkungen, VormerkDialog } from './Frei';
 import { heute as isoHeute } from '@core/datum';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 // Farben der Preise wie im Wochenplan der Hallenpreise (portal-hpw__f0 … f4)
@@ -76,6 +76,8 @@ interface Tag {
   rechte?: { verwalten: boolean };
   /** belegte Zeit vormerken („Sag mir, wenn frei wird“) – false, wenn der Verein die Nachricht abgeschaltet hat */
   vormerken?: boolean;
+  /** „Freie Stunden anbieten lassen“ ist im Verein eingeschaltet */
+  angebote?: boolean;
   /** Hallenauswertung: Stunden dieses Wochentags, die meist schon `tage` Tage vorher voll sind */
   volltipps?: { wochentag: number; stunde: number; tage: number }[];
 }
@@ -245,6 +247,7 @@ export function PlatzBuchen() {
   const [aboStorno, setAboStorno] = useState<{ abo: Abo; t: AboTermin } | null>(null);
   const [sperre, setSperre] = useState(false);
   const [suche, setSuche] = useState(false);
+  const [angebot, setAngebot] = useState(false);
   const [vormerk, setVormerk] = useState<{ p: TagPlatz; b: Belegt } | null>(null);
   const [hs, setHs] = useState<Hallensaison | null>(null);
   useEffect(() => { if (ansicht === 'meine') api.get<Hallensaison>(`${PB}/hallensaison`).then(setHs).catch(() => setHs(null)); }, [ansicht]);
@@ -303,6 +306,7 @@ export function PlatzBuchen() {
                               onChange={(e) => e.detail.valid && e.detail.value && setDatum(e.detail.value)} />
                   {datum !== isoHeute() && <Button design="Transparent" onClick={() => setDatum(isoHeute())}>Heute</Button>}
                   <Button design="Transparent" icon="search" tooltip="Freie Zeit in den nächsten Tagen suchen" onClick={() => setSuche(true)}>Freie Zeit suchen</Button>
+                  {tag?.angebote && plaetze.some((p) => p.art === 'HALLE') && <Button design="Transparent" icon="bell" tooltip="Nachricht bekommen, wenn morgen zu deinen Zeiten die Halle frei ist" onClick={() => setAngebot(true)}>Freie Stunden anbieten lassen</Button>}
                   {verwalten && !!tag?.plaetze.length && <Button design="Transparent" icon="locked" tooltip="Plätze sperren (z. B. Regen) – Buchungen werden abgesagt, die Buchenden benachrichtigt" onClick={() => setSperre(true)}>Sperren</Button>}
                 </div>
               </div>
@@ -530,6 +534,7 @@ export function PlatzBuchen() {
 
       {suche && <FreieZeitDialog arten={[...arten] as ('HALLE' | 'FREI')[]} onClose={() => setSuche(false)}
                                  onWahl={(t, dauer) => { setSuche(false); setAnsicht('kalender'); setDatum(t.datum); setEntwurf({ platz_id: t.platz_id, datum: t.datum, von: t.von, dauer, text: '' }); }} />}
+      {angebot && <AngebotDialog onClose={() => setAngebot(false)} />}
       {vormerk && tag && <VormerkDialog platz={vormerk.p.name} platzId={vormerk.p.id} art={vormerk.p.art} datum={tag.datum} von={vormerk.b.von} bis={vormerk.b.bis}
                                         onClose={() => setVormerk(null)} />}
       {sperre && tag && <PlatzSperreDialog verwalten plaetze={tag.plaetze} datum={datum} onClose={() => setSperre(false)}
