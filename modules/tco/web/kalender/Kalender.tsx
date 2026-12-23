@@ -27,6 +27,7 @@ import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { AnmeldelisteDialog, PapierlisteDialog } from './Papierliste';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
+import { EventBilder } from './Bilder';
 import { RouteBlock, routeKurz, useRoute } from './Route';
 import { Anfahrt, FAHRT_TEXT, fahrtArt, fahrtKurz, useFahrten } from './Fahrgemeinschaft';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
@@ -732,6 +733,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
         {/* ausgeschaltet: die Pflege bietet hier eine Fahrgemeinschaft an */}
         {!e.abgesagt && !fahrtAktiv && pflege && <Anfahrt id={id} d={fahrt.d} laden={fahrt.laden} pflege zugesagt={false} onError={onError} />}
         <Helferplan id={id} onError={onError} />
+        <EventBilder id={id} titel={e.titel} pflege={pflege} />
         {pflege && e.gebuehr ? <Gebuehren id={id} onError={onError} /> : null}
       </div>
       {seite && (

@@ -72,6 +72,7 @@ Zeigt eine Seite zwei Rahmen, hat nur der eigentliche Ablageort `seitenZiel`. Ei
 | Projekt | `modules/tco/web/projekte/Projektplanung.tsx` | eigene Anlagen am Projektthema; Anlagen der Themen und Vorgänge als Referenz |
 | Checkliste | `modules/tco/web/checklisten/ChecklistenZusatz.tsx` | Checkliste und Punkt |
 | Versorgungsvertrag (Vermietung) | `modules/miete/web/Versorgung.tsx` | beim neuen Vertrag vorgemerkt (Dateien und Links); abgelegte PDFs werden ausgelesen und belegen den Vertrag vor |
+| Vereinskalender, Bilder | `modules/tco/web/kalender/Bilder.tsx` | Kacheln mit Miniatur (`bild` je Anlage), nur Bilder (`accept`), Ablage in Immich statt Paperless |
 
 Noch mit eigener Darstellung (umstellen, wenn die Anwendung angefasst wird):
 

@@ -82,6 +82,8 @@ Paperless-Dokument; Dateien lassen sich auf jedes dieser Elemente ziehen.
 - **Ausnahme Folienbilder (13.12.2026):** In einer Folie hochgeladene Bilder (`art = 'BILD'`) gehen nicht nach Paperless,
   sondern – wenn eingerichtet – nach **Immich** (Schnittstelle `tco.immich`), sonst bleiben sie im Portal. Details:
   `docs/praesentation/README.md`, Abschnitt „Bild direkt in der Folie hochladen“.
+- **Bilder zu Veranstaltungen (23.12.2026):** gehen im Vereinskalender direkt nach **Immich**, je Veranstaltung in ein eigenes
+  Album, ohne Zwischenablage im Portal. Details: `docs/tco/vereinskalender.md`, Abschnitt „Bilder zu Veranstaltungen“.
 
 ## Stufe 2: Dateiordner für Medien (ca. 1,5–2 Tage)
 

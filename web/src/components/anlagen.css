@@ -8,3 +8,11 @@
 .portal-anl__knoepfe { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
 .portal-anl__suche { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem; border: 1px solid var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius, 0.5rem); }
 .portal-anl__suchkopf { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+/* Bild-Anlagen als Kacheln (Miniatur, darunter Zusatz und Entfernen) */
+.portal-anl__bilder { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.5rem; }
+.portal-anl__kachel { margin: 0; min-width: 0; }
+.portal-anl__kachel a { display: block; border-radius: 0.5rem; }
+.portal-anl__kachel a:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0032a5); outline-offset: 1px; }
+.portal-anl__kachel figcaption { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; min-height: 2.25rem; overflow-wrap: anywhere; }
+.portal-anl__bild { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.5rem; background: var(--sapNeutralBackground, #eff1f2); }
+.portal-anl__bild--leer { display: flex; align-items: center; justify-content: center; }

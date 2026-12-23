@@ -2,9 +2,10 @@
  * Immich (selbst gehostete Fotoverwaltung): Bilder ablegen und wieder abrufen – ohne Zusatzpaket, über die REST-API.
  *
  *   Anmeldung   Header `x-api-key` (Immich → Kontoeinstellungen → API-Schlüssel; Rechte: asset.upload, asset.read,
- *               asset.download, album.read, album.create, albumAsset.create – oder „alle“)
+ *               asset.download, asset.view, asset.update, album.read, album.create, albumAsset.create, albumAsset.delete – oder „alle“)
  *   Hochladen   POST /api/assets (multipart: assetData, deviceAssetId, deviceId, fileCreatedAt, fileModifiedAt) →
- *               { id, status: created | duplicate } – ein Duplikat liefert die Kennung des vorhandenen Bildes
+ *               { id, status: created | duplicate } – ein Duplikat liefert die Kennung des vorhandenen Bildes; optional
+ *               sidecarData (XMP-Begleitdatei): daraus liest Immich Beschreibung und Urheber
  *   Album       GET /api/albums, POST /api/albums { albumName }, PUT /api/albums/:id/assets { ids }
  *   Original    GET /api/assets/:id/original
  *   Vorschau    GET /api/assets/:id/thumbnail?size=preview (verkleinert), Angaben GET /api/assets/:id
@@ -25,6 +26,25 @@ export const immichKonfiguriert = (z: ImmichZugang) => !!z.url?.trim() && !!z.ke
 
 /** Kennung des Portals als „Gerät“ in Immich */
 const GERAET = 'tco-portal';
+
+/** Angaben, die am Bild selbst stehen sollen */
+export interface BildAngaben { beschreibung: string; urheber: string }
+const xmlText = (s: string) => s.replace(/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/**
+ * XMP-Begleitdatei zum Bild: Immich übernimmt sie mit dem Hochladen, die Bilddatei bleibt unverändert. ImageDescription geht in
+ * Immich vor Description und ersetzt auch einen Text, den die Kamera dort einträgt – deshalb stehen beide drin.
+ */
+export function xmpBegleitdatei(a: BildAngaben): string {
+  const b = xmlText(a.beschreibung);
+  return `<?xpacket begin='\ufeff' id='W5M0MpCehiHzreSzNTczkc9d'?>
+<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>
+<rdf:Description rdf:about='' xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:tiff='http://ns.adobe.com/tiff/1.0/'>
+<dc:creator><rdf:Seq><rdf:li>${xmlText(a.urheber)}</rdf:li></rdf:Seq></dc:creator>
+<dc:description><rdf:Alt><rdf:li xml:lang='x-default'>${b}</rdf:li></rdf:Alt></dc:description>
+<tiff:ImageDescription><rdf:Alt><rdf:li xml:lang='x-default'>${b}</rdf:li></rdf:Alt></tiff:ImageDescription>
+</rdf:Description></rdf:RDF></x:xmpmeta>
+<?xpacket end='w'?>`;
+}
 
 export class Immich {
   private readonly basis: string;
@@ -63,7 +83,7 @@ export class Immich {
   }
 
   /** Bild hochladen; ein schon vorhandenes Bild (gleicher Inhalt) liefert dessen Kennung mit duplikat = true */
-  async hochladen(inhalt: Buffer, dateiname: string, mime: string, datum: Date = new Date()): Promise<{ id: string; duplikat: boolean }> {
+  async hochladen(inhalt: Buffer, dateiname: string, mime: string, datum: Date = new Date(), angaben?: BildAngaben): Promise<{ id: string; duplikat: boolean }> {
     const sha1 = crypto.createHash('sha1').update(inhalt).digest('hex');
     const f = new FormData();
     f.set('assetData', new Blob([new Uint8Array(inhalt)], { type: mime || 'application/octet-stream' }), dateiname);
@@ -71,6 +91,7 @@ export class Immich {
     f.set('deviceId', GERAET);
     f.set('fileCreatedAt', datum.toISOString());
     f.set('fileModifiedAt', datum.toISOString());
+    if (angaben) f.set('sidecarData', new Blob([xmpBegleitdatei(angaben)], { type: 'application/xml' }), `${dateiname}.xmp`);
     const r = await this.json<{ id?: string; status?: string }>('/assets', { method: 'POST', headers: { 'x-immich-checksum': sha1 }, body: f });
     if (!r.id) throw new ImmichError('Immich hat keine Kennung für das Bild geliefert.', 502);
     return { id: r.id, duplikat: r.status === 'duplicate' };
@@ -81,7 +102,23 @@ export class Immich {
     const alle = await this.json<{ id: string; albumName: string }[]>('/albums');
     const a = alle.find((x) => x.albumName === name);
     if (a) return a.id;
+    return this.albumAnlegen(name);
+  }
+  /** neues Album anlegen – auch wenn es den Namen schon gibt */
+  async albumAnlegen(name: string): Promise<string> {
     return (await this.post<{ id: string }>('/albums', { albumName: name })).id;
+  }
+  /** Bilder aus dem Album nehmen, die Bilder selbst bleiben in Immich */
+  async ausAlbum(albumId: string, ids: string[]): Promise<void> {
+    const r = await this.post<{ id: string; success: boolean; error?: string }[]>(`/albums/${encodeURIComponent(albumId)}/assets`, { ids }, 'DELETE');
+    // Immich meldet je Bild; „nicht im Album“ ist kein Fehler, alles andere hieße: das Bild ist noch zu sehen
+    const f = r.find((x) => !x.success && x.error !== 'not_found');
+    if (f) throw new ImmichError(`Immich hat das Bild nicht aus dem Album genommen (${f.error ?? 'unbekannter Grund'}).`, 502);
+  }
+  /** Beschreibung eintragen, wenn das Bild noch keine hat */
+  async beschreibungErgaenzen(id: string, text: string): Promise<void> {
+    const a = await this.json<{ exifInfo?: { description?: string | null } }>(`/assets/${encodeURIComponent(id)}`);
+    if (!a.exifInfo?.description?.trim()) await this.post(`/assets/${encodeURIComponent(id)}`, { description: text }, 'PUT');
   }
   /** Bilder ins Album legen (schon enthaltene meldet Immich je Bild, das ist kein Fehler) */
   async insAlbum(albumId: string, ids: string[]): Promise<void> {

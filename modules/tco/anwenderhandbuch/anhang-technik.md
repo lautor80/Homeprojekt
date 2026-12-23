@@ -58,7 +58,7 @@ n8n: Sendet E-Mail
 | Paperless | Ablage aller Dokumente, Belege zu FI-Buchungen, Freigabelinks in E-Mails. | Dokumente bleiben ohne Ablage, Belege lassen sich nicht verknüpfen. |
 | Nextcloud | Tägliche Sicherung außer Haus, Ablage des Dokumenteneingangs. | Die Sicherung liegt nur auf dem Server. Der Arbeitsvorrat warnt. |
 | nuLiga (öffentliche Seiten) | Medenspiele in den Kalender, Meldelisten, Spielberichte der Auswärtsspiele. Ohne Zugangsdaten. | Medenspiele müssen von Hand angelegt werden. |
-| Immich | Bilder in Folien und Beiträgen. | Bilder bleiben im Portal. Der Knopf „Aus Immich“ fehlt. |
+| Immich | Bilder zu Veranstaltungen, in Folien und Beiträgen. | Im Vereinskalender lassen sich keine Bilder hochladen. Folienbilder bleiben im Portal. Der Knopf „Aus Immich“ fehlt. |
 | WordPress, Facebook und Instagram | Beiträge aus „Veröffentlichen“. Die Homepage holt außerdem Termine, Ergebnisse und Sponsoren über das Plugin „TCO Portal“. | Beiträge bleiben im Portal. |
 | SumUp und PayPal | Sofort bezahlen, auch die Vorkasse neuer Hallennutzer. | Bezahlt wird per Überweisung oder Lastschrift; Vorkasse gilt dann nicht, neue Hallennutzer buchen auf Rechnung. |
 | Web-Push | Nachrichten aufs Handy. Die Schlüssel erzeugt das Portal selbst. | Es kommen nur E-Mails. |

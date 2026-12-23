@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 90
 apps: /tco/veroeffentlichen
 fuer: Vorstand, Pressewart
-stand: 2026-12-22
+stand: 2026-12-23
 ---
 Hier schreibst du Beiträge für die Homepage des Vereins, die Facebook-Seite und das Instagram-Konto. Jeder Beitrag wird auf Bildrechte geprüft und von einer zweiten Person freigegeben, bevor er hinausgeht.
 
@@ -39,7 +39,7 @@ Kopf des Beitrags: Titel, Herkunft (aus Termin, aus Spielbericht), Verfasser; Kn
 
 Bis zu 10 Bilder. Auf der Homepage steht das erste oben im Beitrag und auf der Kachel unter „Events“, weitere stehen als Galerie unter dem Text (bis zu drei nebeneinander).
 
-- **Bild hinzufügen** vom Gerät, **Kamera** (am Handy) oder **Aus Immich** (aus den Alben der Fotoablage wählen oder einen Link einfügen).
+- **Bild hinzufügen** vom Gerät, **Kamera** (am Handy) oder **Aus Immich** (aus den Alben der Fotoablage wählen oder einen Link einfügen). In den Alben tippst du **mehrere Fotos** an; die Zahl auf dem Foto zeigt die Reihenfolge im Beitrag. Hast du den Beitrag mit **Aus Termin / Spielbericht** aus einem Termin angelegt, öffnet sich gleich das Album dieser Veranstaltung. Übernommen werden nur die gewählten Fotos, nie das ganze Album.
 - **Nach vorn** / **Nach hinten** ändert die Reihenfolge, **Bild entfernen** löscht es.
 - Je Bild: **Bildbeschreibung** – ein kurzer Satz, was zu sehen ist, z. B. „Gruppenbild der Jugend in der Halle“. Vorleseprogramme lesen ihn auf der Homepage vor. Leer gilt der Titel des Beitrags. Bei Kindern keine Nachnamen.
 - Je Bild: **Sind auf dem Bild Personen erkennbar?** Bei Ja markierst du die Mitglieder (Name tippen). Das Portal prüft deren Einwilligung aus dem Mitgliedsantrag. Für Gäste oder Externe bestätigst du **Die Einwilligung liegt mir vor**.
@@ -97,7 +97,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Der Beitrag ist ein Entwurf; nur im Portal sichtbar.
 
 ### Bilder hinzufügen, ordnen, entfernen
-- **So geht es:** **Bild hinzufügen**, **Kamera** oder **Aus Immich** (**Aus den Alben wählen** → **Übernehmen**, oder Link einfügen); **Nach vorn**/**Nach hinten**; **Bild entfernen**; je Bild erkennbare Personen markieren.
+- **So geht es:** **Bild hinzufügen**, **Kamera** oder **Aus Immich** (**Aus den Alben wählen** → Fotos antippen → **… übernehmen**, oder Link einfügen; höchstens 10 Bilder je Beitrag); **Nach vorn**/**Nach hinten**; **Bild entfernen**; je Bild erkennbare Personen markieren.
 - **Wer darf:** wie oben.
 - **Danach:** Für markierte Mitglieder prüft das Portal die Einwilligung „Verwendung Bild/Name“; fehlt sie, lässt sich der Beitrag nicht einreichen.
 
