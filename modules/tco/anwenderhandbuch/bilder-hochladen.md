@@ -42,6 +42,14 @@ Pressewart: wählt Fotos für Homepage und Instagram aus
 - **Wer darf:** ansehen alle, die die Veranstaltung sehen; entfernen, wer das Bild hochgeladen hat, und die Organisatoren.
 - **Danach:** Das Bild verschwindet aus der Veranstaltung und dem Album. Die Datei selbst löscht nur der Verwalter in Immich.
 
+### Bilder einer Person finden, unkenntlich machen oder löschen
+
+- **So geht es:** Oben auf **Bilder einer Person**, dann die **Person** wählen; ausgetretene Mitglieder stehen mit in der Liste. Die Seite zeigt Beiträge, auf deren Bildern die Person markiert ist, Bilder von Veranstaltungen, zu denen sie zugesagt hat, und Bilder, die sie selbst hochgeladen hat. Ein Bild anklicken, mit Maus oder Finger ein Rechteck über die Person ziehen und **Unkenntlich speichern**, oder **Bild löschen**.
+- **Wer darf:** Organisatoren (*Veranstaltungen pflegen*).
+- **Danach:** Die verpixelte Fassung ersetzt das Bild im Portal und in den Alben. Das bisherige Bild liegt im Papierkorb von Immich, bis dieser geleert wird (üblich nach 30 Tagen). Soll es sofort weg sein, leert der Verwalter den Papierkorb in Immich.
+- **Beiträge:** Bilder auf Homepage, Facebook und Instagram sind eigene Kopien. Entferne oder tausche sie über den Link zum Beitrag.
+- **Über das Gesicht suchen:** nur, wenn der Administrator es unter **Administration → Schnittstellen → Immich** eingeschaltet hat. Du wählst das passende Gesicht und siehst alle Bilder, auf denen Immich es erkannt hat. Seitliche, verdeckte und kleine Gesichter fehlen oft, prüfe deshalb auch die übrigen Abschnitte.
+
 ## Gut zu wissen
 
 - Auf Homepage und Instagram kommt nichts von selbst. Der Pressewart wählt unter [Veröffentlichen](kapitel:tco-veroeffentlichen) einzelne Fotos aus, prüft die Bildrechte, und eine zweite Person gibt frei.

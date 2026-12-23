@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { BusyIndicator, Label, MessageStrip } from '@ui5/webcomponents-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BusyIndicator, Button, Label, MessageStrip } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -17,6 +17,7 @@ interface Termin { id: number; titel: string; beginn: string; abgesagt: boolean;
 const tag = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export function BilderHochladen() {
+  const navigate = useNavigate();
   const pflege = useCan()('tco.kalender:edit');
   const [params, setParams] = useSearchParams();
   const [d, setD] = useState<{ eingerichtet: boolean; termine: Termin[] } | null>(null);
@@ -29,7 +30,8 @@ export function BilderHochladen() {
   const waehlen = (id: string | null) => { if (id) setParams({ veranstaltung: id }, { replace: true }); };
 
   return (
-    <AppPage title="Bilder hochladen" subtitle="Fotos zu einer Veranstaltung – sie kommen in das Album der Veranstaltung in der Fotoverwaltung des Vereins">
+    <AppPage title="Bilder hochladen" subtitle="Fotos zu einer Veranstaltung – sie kommen in das Album der Veranstaltung in der Fotoverwaltung des Vereins"
+             actions={pflege && d?.eingerichtet ? <Button icon="search" design="Transparent" onClick={() => navigate('/tco/bilder/person')}>Bilder einer Person</Button> : undefined}>
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
       {!d ? !fehler && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />
         : !d.eingerichtet ? <MessageStrip design="Information" hideCloseButton>Bilder lassen sich noch nicht hochladen: Immich ist nicht eingerichtet (Administration → Schnittstellen → Immich).</MessageStrip>

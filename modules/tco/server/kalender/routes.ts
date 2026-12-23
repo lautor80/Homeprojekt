@@ -13,6 +13,7 @@ import {
   KATEGORIEN, ersatzAngefragt, meineGruppen, medenSpieler, naechsteTermine, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
 } from './logik.js';
 import { BILD_BODY, bildAnsicht, bildAusAlbum, bilderLesen, bildHochladen, mitBildzahl } from './bilder.js';
+import { bearbeitungsbild, bildErsetzen, bildLoeschen, gesichterLesen, gesichtsBilder, nurMitGesichtern, personenAuswahl, personLesen } from './bilder-person.js';
 import { gebuehrenLesen, gebuehrenStellen, gebuehrSichern, gebuehrZuruecknehmen, helferAufgabenSichern, helferLesen, helferSetzen } from './extras.js';
 import { P_SOLL } from '../soll/routes.js';
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
@@ -466,6 +467,41 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const tag = heute();
     const events = await eventsLesen(DB, { von: addTage(tag, -365), bis: addTage(tag, 14) }, { adrnr, alles: can(req, P_KAL.edit), familie: familie.length > 1 ? familie : undefined });
     return { eingerichtet: !!(await immichLesen()), termine: (await mitBildzahl(DB, events)).reverse() };
+  });
+  // Bilder einer Person finden, unkenntlich machen oder löschen (Widerruf, Austritt) – nur Pflege, siehe bilder-person.ts
+  const immichId = z.string().uuid('Das ist keine Kennung aus Immich.');
+  const pImmich = z.object({ iid: immichId });
+  const bildSenden = (reply: import('fastify').FastifyReply, b: { inhalt: Buffer; mime: string }) =>
+    reply.type(b.mime).header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff').send(b.inhalt);
+  app.get('/kalender/bilder/personen', pflege, async () => {
+    const i = await immichLesen();
+    return { eingerichtet: !!i, gesichter: !!i?.gesichter, personen: await personenAuswahl(DB) };
+  });
+  app.get('/kalender/bilder/person/:adrnr', pflege, async (req) => personLesen(DB, z.object({ adrnr: z.string().min(1).max(20) }).parse(req.params).adrnr));
+  app.get('/kalender/bilder/gesichter', pflege, async () => ({ gesichter: await gesichterLesen() }));
+  app.get('/kalender/bilder/gesichter/:iid/bild', pflege, async (req, reply) => {
+    const { iid } = pImmich.parse(req.params);
+    return bildSenden(reply, await nurMitGesichtern((i) => i.gesichtBild(iid)));
+  });
+  app.get('/kalender/bilder/gesichter/:iid/bilder', pflege, async (req) => ({ bilder: await gesichtsBilder(DB, pImmich.parse(req.params).iid) }));
+  app.get('/kalender/bilder/immich/:iid/:art', pflege, async (req, reply) => {
+    const { iid, art } = pImmich.extend({ art: z.enum(['miniatur', 'bearbeiten']) }).parse(req.params);
+    return bildSenden(reply, await bearbeitungsbild(iid, art));
+  });
+  app.get('/kalender/bilder/immich/:iid/gesichter', pflege, async (req) => {
+    const { iid } = pImmich.parse(req.params);
+    return { gesichter: (await immichLesen())?.gesichter ? await nurMitGesichtern((i) => i.gesichterAuf(iid)) : [] };
+  });
+  /** bearbeitetes Bild (unkenntlich gemachte Stellen) ablegen; das bisherige kommt in den Papierkorb von Immich */
+  app.post('/kalender/bilder/immich/:iid/ersetzen', { ...pflege, bodyLimit: BILD_BODY }, async (req) => {
+    const { iid } = pImmich.parse(req.params);
+    const { data } = z.object({ data: z.string().min(1) }).parse(req.body);
+    return bildErsetzen(iid, Buffer.from(data.replace(/^data:[^,]*;base64,/, ''), 'base64'), wer(req), (neu) =>
+      change(req, (tx) => tx`update tco.kal_bilder set immich_id = ${neu} where immich_id = ${iid}`, { action: 'KAL_BILD', reason: 'unkenntlich gemacht' }));
+  });
+  app.delete('/kalender/bilder/immich/:iid', pflege, async (req) => {
+    const { iid } = pImmich.parse(req.params);
+    return bildLoeschen(iid, () => change(req, (tx) => tx`delete from tco.kal_bilder where immich_id = ${iid}`, { action: 'KAL_BILD', reason: 'gelöscht' }));
   });
   const bildParam = z.object({ id: z.coerce.number().int().positive(), bid: z.coerce.number().int().positive() });
   app.get('/kalender/:id/bilder', lesen, async (req) => {

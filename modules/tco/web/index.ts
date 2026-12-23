@@ -84,6 +84,7 @@ const Jugendtraining = nachSeite(() => import('./jt/Jugendtraining'), 'Jugendtra
 const MeinVerzehr = nachSeite(() => import('./verzehr/MeinVerzehr'), 'MeinVerzehr');
 const Theke = nachSeite(() => import('./verzehr/Theke'), 'Theke');
 const Kalender = nachSeite(() => import('./kalender/Kalender'), 'Kalender');
+const BilderPerson = nachSeite(() => import('./kalender/BilderPerson'), 'BilderPerson');
 const BilderHochladen = nachSeite(() => import('./kalender/BilderHochladen'), 'BilderHochladen');
 const Handbuch = nachSeite(() => import('./handbuch/Handbuch'), 'Handbuch');
 const Checklisten = nachSeite(() => import('./checklisten/Checklisten'), 'Checklisten');
@@ -568,6 +569,8 @@ const mod: WebModule = {
     { path: '/tco/trainingsplan', component: Trainingsplan, permission: 'tco.trainingsplan:edit' },
     { path: '/tco/mein-trainingsplan', component: TrainingsplanAnsicht, permission: 'tco.trainingsplan:display' },
     { path: '/tco/clubhaus', component: Clubhaus, permission: 'tco.clubhaus:display' },
+    // Bilder einer Person finden (Widerruf, Austritt) – Knopf in „Bilder hochladen“
+    { path: '/tco/bilder/person', component: BilderPerson, permission: 'tco.kalender:edit' },
     { path: '/tco/bilder', component: BilderHochladen, permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { path: '/tco/kalender', component: Kalender, permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { path: '/tco/handbuch', component: Handbuch, permission: 'tco.handbuch:display' },

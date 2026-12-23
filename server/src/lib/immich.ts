@@ -115,6 +115,39 @@ export class Immich {
     const f = r.find((x) => !x.success && x.error !== 'not_found');
     if (f) throw new ImmichError(`Immich hat das Bild nicht aus dem Album genommen (${f.error ?? 'unbekannter Grund'}).`, 502);
   }
+  /** Alben, in denen ein Bild liegt */
+  async albenMit(assetId: string): Promise<string[]> {
+    return (await this.json<{ id: string }[]>(`/albums?assetId=${encodeURIComponent(assetId)}`)).map((a) => a.id);
+  }
+  /** Bilder in den Papierkorb legen; Immich leert ihn selbst (Standard nach 30 Tagen) */
+  async inPapierkorb(ids: string[]): Promise<void> {
+    await this.ruf('/assets', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, force: false }) });
+  }
+
+  // Gesichter: die Erkennung läuft in Immich, hier werden nur ihre Ergebnisse gelesen (Rechte person.read, face.read)
+  /** von Immich zusammengefasste Gesichter, häufigste zuerst (so sortiert Immich) */
+  async gesichter(max = 500): Promise<{ id: string; name: string }[]> {
+    const r = await this.json<{ people?: { id: string; name?: string }[] }>(`/people?size=${max}`);
+    return (r.people ?? []).map((p) => ({ id: p.id, name: p.name ?? '' }));
+  }
+  async gesichtBild(id: string): Promise<{ inhalt: Buffer; mime: string }> {
+    const res = await this.ruf(`/people/${encodeURIComponent(id)}/thumbnail`, { headers: { Accept: 'image/*' } });
+    return { inhalt: Buffer.from(await res.arrayBuffer()), mime: (res.headers.get('content-type') ?? '').split(';')[0].trim() };
+  }
+  /** Fotos, auf denen Immich dieses Gesicht erkannt hat, neueste zuerst */
+  async bilderMitGesicht(personId: string, max = 1000): Promise<{ id: string; dateiname: string; datum: string | null }[]> {
+    const r = await this.post<{ assets?: { items?: { id: string; originalFileName?: string; localDateTime?: string }[] } }>('/search/metadata', { type: 'IMAGE', size: max, personIds: [personId] });
+    return (r.assets?.items ?? []).map((x) => ({ id: x.id, dateiname: x.originalFileName ?? '', datum: x.localDateTime ?? null }));
+  }
+  /** Lage der Gesichter auf einem Bild, als Anteil von Breite und Höhe (0 bis 1) */
+  async gesichterAuf(assetId: string): Promise<{ person: string | null; x: number; y: number; b: number; h: number }[]> {
+    const l = await this.json<{ imageWidth: number; imageHeight: number; boundingBoxX1: number; boundingBoxX2: number; boundingBoxY1: number; boundingBoxY2: number; person?: { id: string } | null }[]>(`/faces?id=${encodeURIComponent(assetId)}`);
+    return l.filter((f) => f.imageWidth > 0 && f.imageHeight > 0).map((f) => ({
+      person: f.person?.id ?? null, x: f.boundingBoxX1 / f.imageWidth, y: f.boundingBoxY1 / f.imageHeight,
+      b: (f.boundingBoxX2 - f.boundingBoxX1) / f.imageWidth, h: (f.boundingBoxY2 - f.boundingBoxY1) / f.imageHeight,
+    }));
+  }
+
   /** Beschreibung eintragen, wenn das Bild noch keine hat */
   async beschreibungErgaenzen(id: string, text: string): Promise<void> {
     const a = await this.json<{ exifInfo?: { description?: string | null } }>(`/assets/${encodeURIComponent(id)}`);
@@ -144,9 +177,9 @@ export class Immich {
   }
 
   /** Angaben zu einem Bild: Dateiname und Art (IMAGE, VIDEO …) */
-  async info(id: string): Promise<{ dateiname: string; art: string }> {
-    const a = await this.json<{ originalFileName?: string; type?: string }>(`/assets/${encodeURIComponent(id)}`);
-    return { dateiname: a.originalFileName ?? '', art: a.type ?? '' };
+  async info(id: string): Promise<{ dateiname: string; art: string; datum: string | null; beschreibung: string }> {
+    const a = await this.json<{ originalFileName?: string; type?: string; fileCreatedAt?: string; exifInfo?: { description?: string | null } }>(`/assets/${encodeURIComponent(id)}`);
+    return { dateiname: a.originalFileName ?? '', art: a.type ?? '', datum: a.fileCreatedAt ?? null, beschreibung: a.exifInfo?.description?.trim() ?? '' };
   }
 
   /** verkleinerte Fassung eines Bildes (Immich-Vorschau, JPEG oder WebP, ohne Kamera- und Ortsdaten) */

@@ -93,3 +93,16 @@ in Immich lädt immer das Portal hoch, im Bild steht die Person aus dem Portal.
 - **Veröffentlichen:** Ein Beitrag aus dem Termin öffnet unter „Aus Immich“ gleich dieses Album; dort werden einzelne Fotos gewählt.
 - Schnittstelle: `GET|POST /kalender/:id/bilder`, `GET /kalender/:id/bilder/:bid/miniatur|vorschau`, `DELETE /kalender/:id/bilder/:bid`.
 - Test: `server/test/tco_kalender_bilder.test.ts` (Immich-Attrappe).
+
+## Bilder einer Person (24.12.2026)
+
+Für Austritt und Widerruf der Foto-Einwilligung: `/tco/bilder/person` (Knopf in „Bilder hochladen“, Recht `tco.kalender:edit`),
+`web/kalender/BilderPerson.tsx`, `BildUnkenntlich.tsx`, `server/kalender/bilder-person.ts`.
+
+- **Ohne biometrische Daten:** Bilder von Veranstaltungen mit Zusage der Person, von ihr hochgeladene Bilder, Beiträge mit ihr als markierter Person.
+- **Gesichtserkennung** (Feld `gesichter` der Schnittstelle Immich, ab Werk nein): Das Portal liest die von Immich zusammengefassten
+  Gesichter, die Organisatoren wählen eines von Hand. Das Portal speichert keine Zuordnung Gesicht → Mitglied. Immich wertet
+  immer alle Gesichter aus, ein Ausschluss einzelner Personen ohne Einwilligung ist nicht möglich. Rechtsgrundlage vorher klären.
+- **Unkenntlich machen:** Rechtecke im Browser aufziehen, grob verpixelt (6 Kacheln je Stelle) auf voller Auflösung, bei HEIC auf der
+  Vorschau. Neues JPEG ohne Kamera- und Ortsdaten, gleiche Alben, gleiches Datum; erst danach kommt das alte Bild in den Papierkorb.
+- **Rechte des Schlüssels** zusätzlich: `asset.delete`, mit Gesichtserkennung `person.read` und `face.read`.
