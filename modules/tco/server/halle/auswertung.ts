@@ -2,6 +2,7 @@
  * Hallenauswertung (Stufe 2): liest Buchungen, feste Belegungen, Hallenplätze und Vormerkungen einer Saison und der Vorsaison
  * und rechnet mit auswertung-regeln.ts. Hallenbuchungen sind alle Buchungen, die nicht auf einem Freiplatz liegen (wie die
  * Belegungsquote in dashboard/kpi.ts). Betrag = Preis der Buchung, sonst die Preisteile (Job „Hallenstunden je Preisklasse“);
+ * der Preis eines Abos gilt einmal für die Serie und ist gleichmäßig auf ihre nicht stornierten Termine verteilt;
  * Jugendtraining (EP3-Benutzer „Jugendtraining“) hat keinen Betrag. Feste Belegungen je Hallenplatz; jede Platzstunde zählt
  * nur einmal (einmalZaehlen), auch wenn das Jugendtraining zugleich gebucht und als feste Belegung hinterlegt ist.
  */
@@ -25,10 +26,18 @@ export async function hallenBuchungen(db: Db, von: string, bis: string): Promise
   const rows = await db`
     select b.datum::text as datum, upper(trim(coalesce(b.platz, ''))) as platz, to_char(b.time_start, 'HH24:MI') as s, to_char(b.time_ende, 'HH24:MI') as e, coalesce(b.kunde, '') as kunde,
            coalesce(b.status, '') as status, upper(coalesce(b.kunde, '')) like ${JUGEND_KUNDE} as jugend, b.gruppe_id is not null as mannschaft,
-           coalesce(nullif(b.preis, 0), pt.betrag, 0)::float8 as betrag,
+           -- Abo als Serie: Der Preis gilt einmal für die ganze Serie (halle/daten.ts), steht aber an jedem Termin → auf die Termine verteilen.
+           -- Fester Betrag (Rest der Saison): am Termin steht schon der Einzelpreis. Einzelabrechnung: am Termin kann der Serienpreis
+           -- stehen → Preisteile, die dafür den Einzelpreis führen.
+           case when b.status = '3' and coalesce(ch.status_abw, '') = '1' then coalesce(pt.betrag, 0)
+                when b.status = '3' and ch.festpreis is not null then coalesce(nullif(b.preis, 0), ch.festpreis / se.termine, 0)
+                when b.status = '3' then coalesce(nullif(b.preis, 0), pt.betrag, 0) / se.termine
+                else coalesce(nullif(b.preis, 0), pt.betrag, 0) end::float8 as betrag,
            coalesce((b.erstellt_um at time zone 'Europe/Berlin')::date, b.erstellt)::text as gebucht
       from tco.bookings b
       left join (select bid, datum, sum(betrag) as betrag from tco.halle_preisteile group by bid, datum) pt on pt.bid = b.bid and pt.datum = b.datum
+      left join tco.bookings_ch ch on ch.bid = b.bid
+      left join (select bid, count(*) as termine from tco.bookings where status = '3' group by bid) se on se.bid = b.bid
      where b.datum between ${von} and ${bis} and b.time_start is not null and b.time_ende is not null
        and not (upper(trim(coalesce(b.platz, ''))) = any(${frei}))`;
   const out: HbBuchung[] = rows.map((r) => {

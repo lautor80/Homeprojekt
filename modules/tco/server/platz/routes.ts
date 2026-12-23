@@ -49,6 +49,7 @@ import { rechnungsBaum } from './rechnungsbaum.js';
 import { buchungDetails } from './details.js';
 import { absageMelden, benachrichtigungSchema, bestaetigen as buchungBestaetigen, cfgLesen as benachrichtigungLesen, cfgSichern as benachrichtigungSichern, KANAELE, meineIcs, still } from './benachrichtigung.js';
 import { sperren as platzSperren, sperreVorschau } from './sperre.js';
+import { angebotAus, angebotLesen, angebotSichern, FELD, MAX_JE_WOCHE, TAGESZEITEN } from './angebot.js';
 import { freieZeiten, freiPruefen, vormerken, vormerkungenLesen, vormerkungLoeschen } from './frei.js';
 import { buchungssperreLesen, mahnVorkasseLesen } from '../mahnung/lauf.js';
 import { buchungZahlungAbbrechen } from '../zahlung/logik.js';
@@ -528,6 +529,7 @@ export async function platzRoutes(app: FastifyInstance) {
       rechte: { verwalten },
       // belegte Zeit vormerken („Sag mir, wenn frei wird“) – aus, wenn der Verein die Nachricht abgeschaltet hat
       vormerken: (await benachrichtigungLesen(DB)).frei !== 'aus',
+      angebote: (await benachrichtigungLesen(DB)).angebot !== 'aus',
       // Buchungssperre aus dem Mahnwesen (nur Hallenplätze)
       buchungssperre: await hallenSperre(i, null),
       // Halle verschlossen (#11): Hinweis, wenn am Tag kein Hallenschlüssel ausgegeben ist
@@ -606,6 +608,17 @@ export async function platzRoutes(app: FastifyInstance) {
     const i = await ich(req);
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
     return { text: await change(req, (tx) => vormerkungLoeschen(tx, i.benutzerId, id), { action: 'PLATZ_VORMERKEN', reason: `löschen ${id}` }) };
+  });
+  // Freie Stunden anbieten lassen (angebot.ts): nur für die eigene Person, nur nach eigenem Einschalten
+  app.get('/platz/angebot', buchen, async (req) => ({ ...(await angebotLesen(DB, (await ich(req)).benutzerId)), tageszeiten: TAGESZEITEN, kanal: (await benachrichtigungLesen(DB)).angebot }));
+  app.put('/platz/angebot', buchen, async (req) => {
+    const i = await ich(req);
+    const e = z.object({ felder: z.array(z.string().regex(FELD)).max(28), je_woche: z.coerce.number().int().min(1).max(MAX_JE_WOCHE) }).parse(req.body);
+    return { text: await change(req, (tx) => angebotSichern(tx, i.benutzerId, e), { action: 'PLATZ_ANGEBOT', reason: 'einschalten' }) };
+  });
+  app.delete('/platz/angebot', buchen, async (req) => {
+    const i = await ich(req);
+    return { text: await change(req, (tx) => angebotAus(tx, i.benutzerId), { action: 'PLATZ_ANGEBOT', reason: 'ausschalten' }) };
   });
   app.post('/platz/suche', buchen, async (req) => {
     await ich(req);

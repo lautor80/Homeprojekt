@@ -194,7 +194,8 @@ interface TreeRow {
 
 /**
  * Baumansicht: Ebene 1 = Auftragsart, Ebene 2 = Kunde, Ebene 3 = Aufträge (wie TREE_BUILD)
- *   Einnahmen = Rechnungsbetrag, Ausgaben = Frachtpreis EK, Saldo = Einnahmen - Ausgaben
+ *   Einnahmen = Rechnungsbetrag netto, Ausgaben = Frachtpreis VK aller Fahrten (Preis an die Unternehmer), Saldo = Einnahmen - Ausgaben.
+ *   Frachtpreis EK ist der Preis des Kunden und steckt schon in den Einnahmen (bis 23.12.2026 irrtümlich als Ausgabe abgezogen).
  */
 function baum(list: ListRow[]): { rows: TreeRow[]; saldo: number } {
   const arten = new Map<string, Map<string, ListRow[]>>();
@@ -210,8 +211,8 @@ function baum(list: ListRow[]): { rows: TreeRow[]; saldo: number } {
     let aus = 0;
     let anz = 0;
     const sub = [...kunden.entries()].map(([kunde, pos]) => {
-      const kEin = pos.reduce((s, p) => s + p.betrag, 0);
-      const kAus = pos.reduce((s, p) => s + p.ek, 0);
+      const kEin = pos.reduce((s, p) => s + p.netto, 0);
+      const kAus = pos.reduce((s, p) => s + p.vk, 0);
       ein += kEin;
       aus += kAus;
       anz += pos.length;
@@ -234,9 +235,9 @@ function baum(list: ListRow[]): { rows: TreeRow[]; saldo: number } {
           ladedatum: p.ladedatum,
           rechnung: p.faktura ? `Rechnung ${p.faktura} vom ${dat(p.fakturadatum)}` : p.fakturaReserviert ? `Rechnung ${p.fakturaReserviert} zur Korrektur geöffnet` : p.status === 'Ohne Rechnung' ? `Ohne Rechnung abgeschlossen am ${dat(p.abgeschlossenAm)}` : 'Rechnung offen',
           rechnungState: p.faktura ? 'Positive' as const : p.fakturaReserviert ? 'Critical' as const : p.status === 'Ohne Rechnung' ? 'Information' as const : 'Critical' as const,
-          einnahmen: p.betrag || null,
-          ausgaben: p.ek || null,
-          saldo: p.betrag - p.ek,
+          einnahmen: p.netto || null,
+          ausgaben: p.vk || null,
+          saldo: p.netto - p.vk,
         })),
       };
     }).sort((a, b) => a.text.localeCompare(b.text, 'de'));
@@ -783,7 +784,7 @@ export function AuftraegeListe() {
     { Header: 'Unternehmer', accessor: 'unternehmer', width: 180 },
     { Header: 'Route', accessor: 'route', width: 230 },
     { Header: 'Ladedatum', accessor: 'ladedatum', width: 100, Cell: ({ value }: Cell) => dat(value) },
-    { Header: 'Einnahmen', accessor: 'einnahmen', width: 120, hAlign: 'End', Cell: ({ value }: Cell) => (value ? betrag(value) : '') },
+    { Header: 'Einnahmen netto', accessor: 'einnahmen', width: 140, hAlign: 'End', Cell: ({ value }: Cell) => (value ? betrag(value) : '') },
     { Header: 'Ausgaben', accessor: 'ausgaben', width: 120, hAlign: 'End', Cell: ({ value }: Cell) => (value ? betrag(value) : '') },
     { Header: 'Saldo', accessor: 'saldo', width: 150, hAlign: 'End', Cell: ({ value }: Cell) => <Saldo v={value} /> },
   ], [auswahl, navigate]);  
@@ -846,7 +847,7 @@ export function AuftraegeListe() {
       <HeaderKpi label="Frachtpreis EK" value={`${betrag(summe.ek)} €`} />
       <HeaderKpi label="Frachtpreis VK" value={`${betrag(summe.vk)} €`} />
       <HeaderKpi label="Rechnungsbetrag" value={`${betrag(summe.betrag)} €`} />
-      {ansicht === 'TREE' && <HeaderKpi label="Saldo" value={`${betrag(tree.saldo)} €`} state={tree.saldo < 0 ? 'Negative' : 'Positive'} />}
+      {ansicht === 'TREE' && <HeaderKpi label="Saldo netto" value={`${betrag(tree.saldo)} €`} state={tree.saldo < 0 ? 'Negative' : 'Positive'} />}
     </Filters>
   );
 

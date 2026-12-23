@@ -69,7 +69,7 @@ Test: `server/test/tco_kalender_route.test.ts`.
 ## Bilder zu Veranstaltungen (23.12.2026)
 
 Wer eine Veranstaltung sieht, kann in ihrem Detail unter **Bilder** Fotos ansehen und hochladen (`web/kalender/Bilder.tsx`,
-`server/kalender/bilder.ts`, Migration 253). Vorgaben Torsten: vereinseigene Immich-Instanz, einstellbar, je Veranstaltung ein Album,
+`server/kalender/bilder.ts`, Migration 254). Vorgaben Torsten: vereinseigene Immich-Instanz, einstellbar, je Veranstaltung ein Album,
 in Immich lädt immer das Portal hoch, im Bild steht die Person aus dem Portal.
 
 - **Instanz:** Administration → Schnittstellen → Immich (`tco.immich`, Adresse und API-Schlüssel). Hochladender in Immich ist der

@@ -143,6 +143,26 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.platz.angebot',
+    text: 'Platz buchen: freie Hallenstunden für morgen anbieten',
+    beschreibung: 'Schreibt am Vorabend allen, die es unter „Platz buchen → Freie Stunden anbieten lassen“ selbst eingeschaltet haben, wenn morgen zu ihren '
+      + 'Wunschzeiten die Halle frei ist – höchstens so oft je Woche, wie die Person gewählt hat, und nicht, wenn sie morgen schon spielt. Nur in der '
+      + 'Hallensaison (September bis April). Weg der Nachricht: Einstellungen → TC Oberthal → Tennishalle → Platzbuchung: Benachrichtigungen.',
+    bereich: 'Tennishalle → Platz buchen',
+    standardPlan: { art: 'taeglich', uhrzeit: '17:30', wochentage: [] },
+    recht: 'tco.platz:admin',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Platz buchen'));
+      if (aus) return aus;
+      const [{ angebotLauf }, { DB }] = await Promise.all([import('./platz/angebot.js'), import('./verein.js')]);
+      const r = await angebotLauf(DB);
+      if (!r.angeboten) return nichts(ctx, `Nichts angeboten (${r.geprueft} Person(en) mit passendem Wochentag, ${r.frei} freie Anfangszeiten morgen).`);
+      const t = `${r.angeboten} von ${r.geprueft} Person(en) freie Stunden angeboten.`;
+      ctx.log(t);
+      return t;
+    },
+  },
+  {
     id: 'tco.instandhaltung.lauf',
     text: 'Schadensmeldungen: Erinnerung bei Sicherheitsrisiko, Fotofrist, Platzampel',
     beschreibung: 'Erinnert Zuständige und Vorstand per E-Mail an Sicherheitsrisiken, die seit über 24 Stunden unverändert sind, und löscht Fotos '

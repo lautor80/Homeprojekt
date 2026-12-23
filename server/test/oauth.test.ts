@@ -52,7 +52,7 @@ before(async () => {
   await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
   await admin('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' });
   // Kassenwart Kim: Dokumenteneingang pflegen und FI-Belege ansehen – aber keine Benutzerverwaltung
-  assert.equal((await admin('POST', '/api/admin/roles', { id: 'R_KIM', name: 'Kim', permissions: ['tco.eingang:display', 'tco.eingang:edit', 'tco.fi:display'] })).status, 200);
+  assert.equal((await admin('POST', '/api/admin/roles', { id: 'R_KIM', name: 'Kim', permissions: ['tco.eingang:display', 'tco.eingang:edit', 'tco.fi:display', 'core.claude:verbinden'] })).status, 200);
   assert.equal((await admin('POST', '/api/admin/users', { username: 'kim', displayName: 'Kim Kasse', email: 'kim@example.org', password: 'start-passwort', roles: ['R_KIM'] })).status, 200);
   await kim('POST', '/api/auth/login', { username: 'kim', password: 'start-passwort' });
   await kim('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' });
@@ -252,4 +252,58 @@ test('Rechte eines erteilten Zugriffs nachträglich ändern: sofort wirksam, nie
   await kim('POST', `/api/oauth/zugriffe/${zg.id}/entziehen`);
   assert.equal((await kim('GET', pfad)).status, 404);
   assert.equal((await kim('PUT', pfad, { rechte: { 'tco.fi': ['anzeigen'] } })).status, 404);
+});
+
+test('Recht „Claude verbinden“: ohne das Recht keine Freigabe, bestehende Verbindung sofort wirkungslos, keine Erneuerung', async () => {
+  const rolle = (permissions: string[]) => admin('PUT', '/api/admin/roles/R_KIM', { name: 'Kim', permissions });
+  const mit = ['tco.eingang:display', 'tco.eingang:edit', 'tco.fi:display', 'core.claude:verbinden'];
+  const ohne = mit.filter((p) => p !== 'core.claude:verbinden');
+  let r = await roh('POST', '/api/oauth/register', { payload: { client_name: 'Claude', redirect_uris: [RUECK] }, headers: { 'content-type': 'application/json' } });
+  const clientId = r.body.client_id as string;
+  const anfrage = async () => {
+    const x = await roh('GET', `/api/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(RUECK)}&response_type=code&code_challenge=${challenge}&code_challenge_method=S256`);
+    return decodeURIComponent(/anfrage=(.+)$/.exec(String(x.headers.location))![1]);
+  };
+  const freigeben = async (id: string) => kim('POST', `/api/oauth/anfrage/${id}`, { erlauben: true, rechte: { 'tco.eingang': ['anzeigen'] } });
+  const einloesen = (code: string) => roh('POST', '/api/oauth/token', form({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: RUECK }));
+
+  r = await freigeben(await anfrage());
+  r = await einloesen(new URL(r.body.ruecksprung).searchParams.get('code')!);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const access = r.body.access_token as string;
+  const refresh = r.body.refresh_token as string;
+  const lesen = () => roh('GET', '/api/m/tco/eingang/korrespondenten', { headers: { authorization: `Bearer ${access}` } });
+  assert.equal((await lesen()).status, 200);
+  const offen = new URL((await freigeben(await anfrage())).body.ruecksprung).searchParams.get('code')!;
+
+  // Recht entziehen → laufendes Token, MCP, Erneuerung und offener Code wirkungslos
+  r = await rolle(ohne);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await lesen()).status, 401);
+  assert.equal((await mcp(access, 'tools/list')).status, 401);
+  assert.equal((await einloesen(offen)).status, 400);
+  r = await admin('GET', '/api/oauth/zugriffe');
+  const zeilen = r.body.zeilen as { username: string; widerrufen_am: string | null; ohne_recht: boolean; user_id?: string }[];
+  assert.ok(zeilen.some((z) => z.username === 'kim' && !z.widerrufen_am && z.ohne_recht));
+
+  // neue Freigabe: abgewiesen mit verständlicher Meldung, Ablehnen geht
+  const id = await anfrage();
+  r = await kim('GET', `/api/oauth/anfrage/${id}`);
+  assert.equal(r.status, 403);
+  assert.match(r.body.message, /Claude verbinden/);
+  assert.equal((await freigeben(id)).status, 403);
+  assert.equal((await kim('POST', `/api/oauth/anfrage/${id}`, { erlauben: false })).status, 200);
+
+  // Recht zurück → das noch gültige Token wirkt wieder; ohne Recht scheitert die Erneuerung
+  assert.equal((await rolle(mit)).status, 200);
+  assert.equal((await lesen()).status, 200);
+  await rolle(ohne);
+  assert.equal((await roh('POST', '/api/oauth/token', form({ grant_type: 'refresh_token', refresh_token: refresh }))).status, 400);
+  // Administrator („*“) hat das Recht ohne weiteres Zutun
+  assert.equal((await admin('GET', `/api/oauth/anfrage/${await anfrage()}`)).status, 200);
+});
+
+test('Rolle MITGLIED bekommt „Claude verbinden“ nicht', async () => {
+  const { ROLLE_RECHTE, ROLLE_MITGLIED_RECHTE } = await import('../../modules/tco/server/platz/registrierung.js');
+  assert.ok(![...ROLLE_RECHTE, ...ROLLE_MITGLIED_RECHTE].includes(O.RECHT_VERBINDEN));
 });

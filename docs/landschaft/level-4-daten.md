@@ -111,6 +111,8 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.pauschale_erklaerung` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | `tco.plaetze` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.platz_absage` |  |  | ● |  |  |  |  |  | ● |  | ● |  |  | ● |
+| `tco.platz_angebot` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
+| `tco.platz_angebot_versand` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platz_cfg` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platz_erinnerung` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platz_sperrvorschlag` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |

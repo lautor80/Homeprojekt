@@ -170,6 +170,13 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - **Wer darf:** nur du für deine eigenen Vormerkungen.
 - **Danach:** Es kommt keine Nachricht mehr zu dieser Zeit.
 
+### Freie Stunden anbieten lassen
+
+- **So geht es:** Im Kalender **Freie Stunden anbieten lassen**. Antippen, an welchen Wochentagen und Tageszeiten du spontan spielen könntest, wählen, wie viele Nachrichten je Woche höchstens kommen sollen, und mit **Ja, Angebote schicken** bestätigen.
+- **Wer darf:** alle mit *Platz buchen*, Mitglieder und Hallennutzer. Ohne deine Bestätigung bekommst du keine Angebote. Hat der Verein die Angebote ausgeschaltet, fehlt der Knopf.
+- **Danach:** Ist am nächsten Tag zu deinen Zeiten die Halle frei, kommt am frühen Abend vorher eine Nachricht mit den freien Zeiten und dem Preis. Reserviert ist nichts: Wer zuerst bucht, bekommt den Platz. Die Nachricht kommt als Push, schalte dafür Push auf deinem Handy ein (Benutzermenü → **Benachrichtigungen**).
+- **Beenden:** Im selben Dialog **Ausschalten**. Angebote gibt es nur für die Halle und nur von September bis April.
+
 ### Freie Zeit suchen
 
 - **So geht es:** Im Kalender **Freie Zeit suchen** (Tooltip „Freie Zeit in den nächsten Tagen suchen“). Zeitraum, Wochentage, Uhrzeit und Dauer wählen; die Liste zeigt passende freie Zeiten. Ein Treffer öffnet gleich den Buchungsdialog.

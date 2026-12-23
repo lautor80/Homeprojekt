@@ -171,6 +171,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Hallenpreise pflegen (Wochenplan)
 - **So geht es:** Sicht **Hallenpreise (Wochenplan)** → Preisgruppe und Zeitraum → Blöcke anlegen, ändern, mit **Mo–Fr**/**Sa/So**/**alle Tage** übernehmen oder **Löschen** → **Fertig** → oben **Prüfen** → **Speichern**. Statt des Wochenplans kannst du mit **Tabellen** die Zeitfenster als Liste bearbeiten.
+- **Günstiger Preis für schwache Zeiten:** Bei **Einzelbuchung Winter** zuerst einen neuen Zeitraum anlegen, dann **Preis** (Schlüssel 013), Bezeichnung und Preis eintragen und die schwach gebuchten Zeiten im Plan markieren. Der Preis hängt an der Uhrzeit, nicht daran, wie kurzfristig gebucht wird.
 - **Wer darf:** Hallenwart oder Kassenwart mit dem Recht *Hallenpreise pflegen*.
 - **Danach:** **Speichern** ist erst nach einer fehlerfreien **Prüfung** frei; nach jeder Änderung musst du erneut prüfen. Die Hallenabrechnung rechnet neue Buchungen mit den neuen Preisen, bestehende Rechnungen bleiben.
 
