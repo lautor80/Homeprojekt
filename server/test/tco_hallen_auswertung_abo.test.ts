@@ -50,7 +50,7 @@ test('Abo-Preis zählt je Serie einmal, verteilt auf die nicht stornierten Termi
   // Einzelbuchung unverändert
   await termin('NORMAL', '2026-10-09', '1', 16);
 
-  const l = await sql.begin((tx) => hallenBuchungen(tx, VON, BIS));
+  const l = await hallenBuchungen(sql as never, VON, BIS);
   const betraege = (k: string) => l.filter((x) => x.kunde === k && x.art !== 'STORNO').map((x) => x.betrag).sort((a, b) => a - b);
   assert.deepEqual(betraege('SERIE'), [120, 120]);
   assert.deepEqual(betraege('OHNE'), [150, 150], 'zusammen einmal 300 €');
