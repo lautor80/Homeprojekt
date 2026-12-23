@@ -87,8 +87,10 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
 
   const voll = async (req: FastifyRequest, id: number) => {
     const b = await beitragLesen(DB, id);
+    // aus einem Termin: das Album der Veranstaltung in Immich, die Auswahl „Aus Immich“ öffnet es zuerst
+    const [ev] = b.herkunft === 'TERMIN' && b.herkunft_id ? await DB`select immich_album from tco.kal_events where id = ${b.herkunft_id}` : [];
     return {
-      ...b,
+      ...b, immich_album: (ev?.immich_album as string | null) ?? null,
       // Text wie auf der Homepage (gesicherter Stand); Bilder, Kopfband und Kachel setzt die Vorschau darum herum
       html: wpVorschau(wpText(b.text)), jahr: wpJahr(b.veroeffentlicht_am ? new Date(b.veroeffentlicht_am) : new Date()),
       // Text, wie er (mit dem gesicherten Stand) auf Facebook steht – dort gibt es keine Formatierung

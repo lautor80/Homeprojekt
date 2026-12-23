@@ -136,6 +136,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** Veranstaltung öffnen, unter **Bilder** Fotos in das Feld ziehen, darauf klicken (am Handy Fotos auswählen oder aufnehmen) oder mit Strg+V einfügen. Mehrere auf einmal gehen. Ein Klick auf ein Bild öffnet es groß in einem neuen Tab, das **X** darunter entfernt es.
 - **Wer darf:** ansehen und hochladen alle, die die Veranstaltung sehen. Entfernen kann, wer das Bild hochgeladen hat, und die Organisatoren.
+- **Schneller am Handy:** Die App [Bilder hochladen](kapitel:tco-bilder-hochladen) führt ohne Umweg über den Kalender zum Hochladen.
 - **Danach:** Die Bilder liegen in der Fotoverwaltung des Vereins (Immich) in einem eigenen Album je Veranstaltung, zum Beispiel „2026-07-04 Sommerfest“. Dein Name steht in der Beschreibung des Bildes. Ein entferntes Bild verschwindet aus der Veranstaltung und dem Album; die Datei selbst löscht nur der Verwalter in Immich.
 - **Bitte beachte:** Lade nur Bilder hoch, mit denen die abgebildeten Personen einverstanden sind. Erlaubt sind JPEG, PNG, WebP, GIF, HEIC und AVIF bis 50 MB, keine Videos.
 

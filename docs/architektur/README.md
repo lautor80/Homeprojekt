@@ -11,8 +11,8 @@ Die Logik folgt einer Referenzarchitektur: Benutzer → Portal (Fachbereiche nut
 | Links | Benutzer mit Browser und Portal-App, öffentliche Seiten ohne Anmeldung |
 | Pangolin (Hetzner) | vorgelagerter Reverse Proxy im Internet: HTTPS, Zugriffsschutz, leitet `portal.tc-oberthal.de` zum Portal-Server und `ngx.tc-oberthal.de` zu Paperless, WireGuard-Tunnel ins Heimnetz |
 | Portal-Server | Docker-Stack in Portainer (`https://portal.tc-oberthal.de`): Allgemein, Fachbereiche, Bausteine, Anmeldung, MCP-Server für Claude, Sicherung (Kopia), Anbindungen, Laufzeit-Container |
-| Wiederverwendete Bausteine ①–⑧ | Anlagen-Rahmen, Paperless-Suche, Immich-Auswahl, Mailversand, Jobs, PDF-Druck, Tabellen und Varianten, Push und Arbeitsvorrat. Jeder Fachbereich zeigt mit Nummern, welche er nutzt; die Pfeile zeigen, welches System dahinter liegt |
-| Weitere Rechner (Heimnetz) | Paperless-ngx TCO (`192.168.178.105:8010`, extern `ngx.tc-oberthal.de`), n8n (`192.168.178.106:5678`) mit seinen Webhooks, Immich (vorbereitet) |
+| Wiederverwendete Bausteine ①–⑧ | Anlagen-Rahmen, Paperless-Suche, Immich-Bilder, Mailversand, Jobs, PDF-Druck, Tabellen und Varianten, Push und Arbeitsvorrat. Jeder Fachbereich zeigt mit Nummern, welche er nutzt; die Pfeile zeigen, welches System dahinter liegt |
+| Weitere Rechner (Heimnetz) | Paperless-ngx TCO (`192.168.178.105:8010`, extern `ngx.tc-oberthal.de`), n8n (`192.168.178.106:5678`) mit seinen Webhooks, Immich (Fotos: je Veranstaltung des Vereinskalenders ein Album, Auswahl für Beiträge und Folien; Zugang im Portal noch einzutragen) |
 | Dienste im Internet | nuLiga, LSVSnet, SumUp, PayPal, Bank, Mailserver, Nextcloud (`cloud.tc-oberthal.de`), OpenAI, Claude, OSRM, WordPress/Facebook/Instagram |
 | Claude · Konnektor | geht wie ein Browser über Pangolin zum MCP-Server `/api/mcp`; der prüft die Rechte und protokolliert jeden Aufruf ([MCP-Server](../portal/mcp-server.md)) |
 | Unterer Teil | Homepage, Instagram und Claude im Detail: neun nummerierte Wege mit Stand, erklärt in [Homepage: Datenaustausch](../tco/homepage-datenaustausch.md) |

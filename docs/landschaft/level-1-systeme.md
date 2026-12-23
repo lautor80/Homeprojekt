@@ -12,7 +12,7 @@ flowchart LR
   end
   subgraph STACK["Heimserver · Docker-Stack (Portainer)"]
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
-      B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Vereinshandbuch<br/>Fanshop"]
+      B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Bilder hochladen<br/>Vereinshandbuch<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Auswertungen<br/>Checklisten"]
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Ideenbox<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Fundsachen<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Ausleihe<br/>Meine Gutscheine<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Ankommen im Verein<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
@@ -82,6 +82,7 @@ flowchart LR
 | Allgemein | Vereinsübersicht | `/tco/uebersicht` | `tco.dashboard:display` | Kennzahlen Mitglieder, Clubhaus, Finanzen, Jugend, Halle, Instandhaltung |
 | Allgemein | Cockpits | `/tco/cockpits` | `tco.cockpit:display` | Eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen – mit Jahr als Filter |
 | Allgemein | Vereinskalender | `/tco/kalender` | `tco.kalender:anmelden\|tco.kalender:edit` | Veranstaltungen, Mannschaften, An- und Abmeldung |
+| Allgemein | Bilder hochladen | `/tco/bilder` | `tco.kalender:anmelden\|tco.kalender:edit` | Fotos zu einer Veranstaltung ins Album des Vereins – auch vom Handy |
 | Allgemein | Vereinshandbuch | `/tco/handbuch` | `tco.handbuch:display` | Zuständigkeiten, Abläufe und Notfallplan – mit Aushang und QR-Code |
 | Allgemein | Fanshop | `/tco/fanshop` | `` | Vereinskleidung und Teamausstattung im Onlineshop (öffnet in neuem Tab) |
 | Vorstand | Vorstandssitzungen | `/tco/vorstand` | `tco.vorstand:display` | Protokolle, Beschlüsse und Aufgaben des Vorstands |
@@ -280,7 +281,7 @@ flowchart LR
 | inventar | 10 |
 | jt | 34 |
 | jubilaeen | 15 |
-| kalender | 56 |
+| kalender | 57 |
 | kassenpruefung | 22 |
 | konten | 5 |
 | lsvs | 9 |

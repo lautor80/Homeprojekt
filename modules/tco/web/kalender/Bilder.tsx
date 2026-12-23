@@ -11,11 +11,17 @@ import { TCO } from '../util';
  */
 interface Bild { id: number; dateiname: string; groesse: number | null; von: string; am: string; entfernen: boolean }
 
-export function EventBilder({ id, titel, pflege }: { id: number; titel: string; pflege: boolean }) {
+export function EventBilder({ id, titel, pflege, onAnzahl, ablageOben }: {
+  id: number; titel: string; pflege: boolean;
+  /** Feld zum Ablegen über den Bildern (App „Bilder hochladen“) */
+  ablageOben?: boolean;
+  /** Zahl der Bilder nach jedem Laden (App „Bilder hochladen“) */
+  onAnzahl?: (id: number, anzahl: number) => void;
+}) {
   const [d, setD] = useState<{ eingerichtet: boolean; bilder: Bild[] } | null>(null);
   const B = `${TCO}/kalender/${id}/bilder`;
-  const laden = () => api.get<{ eingerichtet: boolean; bilder: Bild[] }>(B).then(setD);
-  useEffect(() => { laden().catch(fehlerMelden('Bilder')); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const laden = () => api.get<{ eingerichtet: boolean; bilder: Bild[] }>(B).then((r) => { setD(r); onAnzahl?.(id, r.bilder.length); });
+  useEffect(() => { setD(null); laden().catch(fehlerMelden('Bilder')); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function hochladen(files: File[]) {
     let neu = 0, schon = 0;
@@ -24,7 +30,7 @@ export function EventBilder({ id, titel, pflege }: { id: number; titel: string; 
       try {
         const [datei] = await dateienLesen([f]);
         const r = await api.post<{ neu: boolean }>(B, datei);
-        if (r.neu) neu++; else schon++;
+        if (r.neu) { neu++; await laden(); } else schon++;
       } catch (e) { fehler.push(`${f.name}: ${(e as Error).message}`); }
     }
     await laden();
@@ -41,8 +47,8 @@ export function EventBilder({ id, titel, pflege }: { id: number; titel: string; 
     return d && pflege ? <span className="portal-muted portal-small">Bilder zur Veranstaltung: erst möglich, wenn Immich eingerichtet ist (Administration → Schnittstellen → Immich).</span> : null;
   }
   return (
-    <AnlagenRahmen titel="Bilder" ablageTitel={`Veranstaltung „${titel}“`} scannen={false} accept="image/*,.heic,.heif"
-      ablageText="Bilder hierher ziehen, klicken oder Strg+V"
+    <AnlagenRahmen titel="Bilder" ablageTitel={`Veranstaltung „${titel}“`} scannen={false} ablageOben={ablageOben} accept="image/*,.heic,.heif"
+      ablageText={window.matchMedia?.('(pointer: coarse)').matches ? 'Antippen: Fotos auswählen oder aufnehmen' : 'Bilder hierher ziehen, klicken oder Strg+V'}
       hinweis="Die Bilder kommen in das Album der Veranstaltung in Immich, mit deinem Namen. Bitte nur Bilder, mit denen die Abgebildeten einverstanden sind."
       anlagen={d.bilder.map((b) => ({
         key: b.id, name: b.dateiname, bild: `${B}/${b.id}/miniatur`, href: `${B}/${b.id}/vorschau`, info: b.von,

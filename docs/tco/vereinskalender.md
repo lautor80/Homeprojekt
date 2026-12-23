@@ -87,6 +87,9 @@ in Immich lädt immer das Portal hoch, im Bild steht die Person aus dem Portal.
 - **Entfernen:** wer hochgeladen hat und die Pflege; nimmt das Bild aus Portal und Album, die Datei bleibt in Immich.
 - **Grenzen:** nur Bilder (am Inhalt erkannt), 50 MB je Bild, ein Bild je Aufruf. Ist Immich nicht erreichbar, kommt eine Meldung;
   das Portal hebt nichts auf.
-- **Veröffentlichen:** die Alben erscheinen dort unter „Aus Immich“.
+- **App „Bilder hochladen“** (`/tco/bilder`, `web/kalender/BilderHochladen.tsx`): eigener Einstieg, vor allem fürs Handy. Veranstaltung
+  wählen (letzte 12 Monate bis in 14 Tagen, vorgewählt die jüngste begonnene; `?veranstaltung=…`), dann derselbe Bereich **Bilder**.
+  Gleiche Rechte wie der Kalender, keine eigenen. Liste: `GET /kalender/bilder/termine`.
+- **Veröffentlichen:** Ein Beitrag aus dem Termin öffnet unter „Aus Immich“ gleich dieses Album; dort werden einzelne Fotos gewählt.
 - Schnittstelle: `GET|POST /kalender/:id/bilder`, `GET /kalender/:id/bilder/:bid/miniatur|vorschau`, `DELETE /kalender/:id/bilder/:bid`.
 - Test: `server/test/tco_kalender_bilder.test.ts` (Immich-Attrappe).

@@ -6,12 +6,13 @@ import { gruppePflegePruefen } from '../gruppen/routes.js';
 import { zuordnenPruefen } from '../gruppen/logik.js';
 import { hasPermission } from '../../../../server/src/permissions.js';
 import { DB, vereinLesen, type Db } from '../verein.js';
-import { addTage } from '../format.js';
+import { addTage, heute } from '../format.js';
+import { immichLesen } from '../immich.js';
 import {
   eventLesen, eventSpeichern, eventsLesen, familieLesen, familieRueckmelden, gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, gruppeSpeichern,
   KATEGORIEN, ersatzAngefragt, meineGruppen, medenSpieler, naechsteTermine, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
 } from './logik.js';
-import { BILD_BODY, bildAnsicht, bildAusAlbum, bilderLesen, bildHochladen } from './bilder.js';
+import { BILD_BODY, bildAnsicht, bildAusAlbum, bilderLesen, bildHochladen, mitBildzahl } from './bilder.js';
 import { gebuehrenLesen, gebuehrenStellen, gebuehrSichern, gebuehrZuruecknehmen, helferAufgabenSichern, helferLesen, helferSetzen } from './extras.js';
 import { P_SOLL } from '../soll/routes.js';
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
@@ -458,6 +459,14 @@ export async function kalenderRoutes(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- Bilder (Immich, je Veranstaltung ein Album – bilder.ts)
   /** sehen und hochladen darf, wer die Veranstaltung sieht; entfernen, wer hochgeladen hat, und die Pflege */
+  /** App „Bilder hochladen“: Veranstaltungen der letzten 12 Monate bis in 14 Tagen, die der Benutzer sieht – die neueste zuerst */
+  app.get('/kalender/bilder/termine', lesen, async (req) => {
+    const adrnr = await eigeneAdrnr(req);
+    const familie = await familieLesen(DB, adrnr);
+    const tag = heute();
+    const events = await eventsLesen(DB, { von: addTage(tag, -365), bis: addTage(tag, 14) }, { adrnr, alles: can(req, P_KAL.edit), familie: familie.length > 1 ? familie : undefined });
+    return { eingerichtet: !!(await immichLesen()), termine: (await mitBildzahl(DB, events)).reverse() };
+  });
   const bildParam = z.object({ id: z.coerce.number().int().positive(), bid: z.coerce.number().int().positive() });
   app.get('/kalender/:id/bilder', lesen, async (req) => {
     const { e, alles } = await sichtbaresEvent(req, id.parse(req.params).id);

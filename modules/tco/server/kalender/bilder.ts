@@ -114,6 +114,14 @@ export async function bildHochladen(e: Termin, datei: { name: string; inhalt: Bu
   })));
 }
 
+export interface BilderTermin { id: number; titel: string; beginn: string; abgesagt: boolean; bilder: number }
+/** Anzahl der Bilder zu den Veranstaltungen (App „Bilder hochladen“) */
+export async function mitBildzahl(db: Db, events: Pick<Event, 'id' | 'titel' | 'beginn' | 'abgesagt'>[]): Promise<BilderTermin[]> {
+  const n = new Map((await db`select event_id, count(*)::int as n from tco.kal_bilder where event_id = any(${events.map((e) => e.id)}::int[]) group by event_id`)
+    .map((r) => [Number(r.event_id), Number(r.n)]));
+  return events.map((e) => ({ id: e.id, titel: e.titel, beginn: e.beginn, abgesagt: e.abgesagt, bilder: n.get(e.id) ?? 0 }));
+}
+
 async function bildZeile(db: Db, eventId: number, bildId: number) {
   const [r] = await db`select b.immich_id, b.dateiname, b.benutzer_id, e.immich_album from tco.kal_bilder b join tco.kal_events e on e.id = b.event_id
                         where b.id = ${bildId} and b.event_id = ${eventId}`;

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORDNER = path.join(WURZEL, 'docs', 'architektur');
-const STAND = '22.12.2026';
+const STAND = '23.12.2026';
 const BREITE = 1840;
 const HOEHE = 1860;
 
@@ -21,7 +21,7 @@ const HOEHE = 1860;
 const BAUSTEINE = [
   ['Anlagen-Rahmen', 'Drag & Drop, Strg+V, Scannen, Link'],
   ['Paperless-Suche', 'Volltext, Suchbereiche je Recht'],
-  ['Immich-Auswahl', 'Fotos wählen, Bild hochladen'],
+  ['Immich-Bilder', 'Album je Termin, Fotos wählen'],
   ['Mailversand', 'Vorlagen, Protokoll, Wiederholung'],
   ['Jobs & Zeitpläne', 'Mahnlauf, Sammelversand, Importe'],
   ['PDF-Druck', 'TCO-Layout über Gotenberg'],
@@ -69,7 +69,7 @@ B.push(`<div class="net" style="left:218px;top:100px;height:1060px"></div><div c
 box(235, 112, 805, 888, 'plat', `<h2>${logo} Portal-Server <small>Docker-Stack in Portainer · https://portal.tc-oberthal.de</small></h2>`);
 box(252, 152, 450, 102, 'band', `<h3>${logo} Allgemein</h3>`);
 chip(264, 190, 138, 54, 'Vereinsübersicht', `Cockpits, Kennzahlen<br>${nr(6)}${nr(7)}`);
-chip(408, 190, 138, 54, 'Vereinskalender', `Fahrgemeinschaft<br>${nr(4)}${nr(6)} · OSRM`);
+chip(408, 190, 138, 54, 'Vereinskalender', `Fahrten, Bilder<br>${nr(1)}${nr(3)}${nr(4)}${nr(6)} · OSRM`);
 chip(552, 190, 138, 54, 'Vereinshandbuch', `Notfallplan<br>${nr(6)}`);
 
 box(252, 270, 450, 510, 'work', `<h3>${logo} Fachbereiche <small>Modul tco · Apps je Rolle</small></h3>`);
@@ -95,7 +95,7 @@ box(722, 904, 300, 80, 'chip run', `<div><b>Laufzeit-Container</b><i>app (Node, 
 // ---------- weitere Rechner im Heimnetz ----------
 box(1058, 112, 352, 660, 'acct', `<h3>Weitere Rechner <small>Heimnetz 192.168.178.x</small></h3>`);
 box(1072, 152, 324, 172, 'band', `<h4>Paperless-ngx TCO <small>eigener Rechner</small></h4><div class="adr">intern http://192.168.178.105:8010<br>extern https://ngx.tc-oberthal.de</div><div class="it">Archiv aller Belege und Anlagen, Volltext,<br>Freigabelinks in E-Mails (externe Adresse)</div>`);
-box(1072, 340, 296, 62, 'inner dash', `<h4>Immich <small>Anbindung vorbereitet</small></h4><div class="it">Adresse und Schlüssel noch nicht eingetragen</div>`);
+box(1072, 340, 296, 62, 'inner dash', `<h4>Immich <small>Fotoverwaltung des Vereins</small></h4><div class="it">je Veranstaltung ein Album, Portal lädt hoch<br>Zugang im Portal noch einzutragen</div>`);
 box(1072, 418, 324, 340, 'n8n', `<h4>n8n <small>eigener Rechner</small></h4><div class="adr w">http://192.168.178.106:5678</div>`);
 const wf = [
   ['Mailversand', '/webhook/tco-mailversand'],
@@ -188,7 +188,7 @@ box(480, 1290, 340, 440, 'plat', `<h3>${logo} Portal <small>führend für Verein
 chip(496, 1336, 308, 62, 'MCP-Server', '/api/mcp · Rechte des Benutzers, Protokoll', 'chip gw');
 chip(496, 1412, 308, 62, 'Öffentliche Seiten und Platzbuchung', '/beitritt · /schnuppertraining · /tco/platz-buchen');
 chip(496, 1488, 308, 76, 'Homepage-Bausteine', '/api/m/tco/homepage/… · Termine, Mitmachen,<br>Ergebnisse, Sponsoren · Schalter zurzeit aus', 'chip dash');
-chip(496, 1578, 308, 136, 'App „Veröffentlichen“', 'Beitrag schreiben, Bildrechte prüfen,<br>zweite Person gibt frei<br><br>Zugänge zu WordPress und Meta<br>noch nicht eingerichtet', 'chip dash');
+chip(496, 1578, 308, 136, 'App „Veröffentlichen“', 'Fotos aus Immich-Alben auswählen,<br>Bildrechte prüfen, zweite Person gibt frei<br><br>Zugänge zu WordPress und Meta<br>noch nicht eingerichtet', 'chip dash');
 box(1040, 1290, 340, 440, 'acct', `<h3>Homepage <small>WordPress · www.tc-oberthal.de</small></h3>`);
 chip(1056, 1336, 308, 62, 'MCP Adapter + „TCO Claude Seiten“', '/wp-json/tco-claude/mcp · nur Seiten', 'chip dash');
 chip(1056, 1412, 308, 62, 'Seiten', 'Preise, Beiträge, Termine, Ergebnisse, Mitgliederzahl');

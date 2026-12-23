@@ -82,6 +82,10 @@ const admin = client();
 type Client = ReturnType<typeof client>;
 let anna: Client, ben: Client, fest = 0, spiel = 0, port = 0;
 const K = '/api/m/tco/kalender';
+/** Fest kurz nach Mitternacht (deutsche Zeit, Vortag in UTC), Termine relativ zu heute */
+const tag = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const TAG_FEST = tag(-20), TAG_SPIEL = tag(-40);
+const BEGINN_FEST = new Date(new Date(`${TAG_FEST}T00:30:00.000Z`).getTime() - 3_600_000).toISOString(), BEGINN_SPIEL = `${TAG_SPIEL}T08:00:00.000Z`;
 const ANNA = '0000000501', BEN = '0000000502';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 /** wie der Browser (dateiLesen): als Data-URL */
@@ -110,9 +114,9 @@ before(async () => {
   let r = await admin('POST', `${K}/pflege/gruppen`, { name: 'Herren 40' });
   const h40 = r.body.id;
   await admin('POST', `${K}/pflege/gruppen/${h40}/mitglieder`, { adrnr: BEN });
-  r = await admin('POST', K, { titel: 'Sommerfest', beginn: '2026-07-03T22:30:00.000Z' });
+  r = await admin('POST', K, { titel: 'Sommerfest', beginn: BEGINN_FEST });
   assert.equal(r.status, 200, JSON.stringify(r.body)); fest = r.body.id;
-  r = await admin('POST', K, { titel: 'Medenspiel H40', kategorie: 'MANNSCHAFT', beginn: '2026-06-01T08:00:00.000Z', gruppen: [h40] });
+  r = await admin('POST', K, { titel: 'Medenspiel H40', kategorie: 'MANNSCHAFT', beginn: BEGINN_SPIEL, gruppen: [h40] });
   assert.equal(r.status, 200, JSON.stringify(r.body)); spiel = r.body.id;
 });
 after(async () => { await app?.close(); server.close(); await sql.end(); });
@@ -130,12 +134,12 @@ test('je Veranstaltung ein Album, auch bei gleichzeitigen Bildern; die Person st
   const rs = await Promise.all([anna('POST', `${K}/${fest}/bilder`, bild('a.png')), ben('POST', `${K}/${fest}/bilder`, bild('b.png'))]);
   for (const r of rs) assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal((await ben('POST', `${K}/${spiel}/bilder`, bild('c.png'))).status, 200);
-  assert.deepEqual([...mock.alben.values()].map((a) => [a.name, a.ids.length]), [['2026-07-04 Sommerfest', 2], ['2026-06-01 Medenspiel H40', 1]]);
+  assert.deepEqual([...mock.alben.values()].map((a) => [a.name, a.ids.length]), [[`${TAG_FEST} Sommerfest`, 2], [`${TAG_SPIEL} Medenspiel H40`, 1]]);
   const a = [...mock.bilder.values()].find((b) => b.name === 'a.png')!;
   assert.equal(a.sidecarName, 'a.png.xmp');
-  assert.match(a.sidecar, /<tiff:ImageDescription>.*Hochgeladen von Anna &amp; Aufschlag über das Vereinsportal – Sommerfest, 04\.07\.2026/);
+  assert.ok(/<tiff:ImageDescription>.*/.exec(a.sidecar)![0].includes(`Hochgeladen von Anna &amp; Aufschlag über das Vereinsportal – Sommerfest, ${TAG_FEST.split('-').reverse().join('.')}`), a.sidecar);
   assert.match(a.sidecar, /<dc:creator><rdf:Seq><rdf:li>Anna &amp; Aufschlag</);
-  assert.equal(a.erstellt, '2026-07-03T22:30:00.000Z', 'ohne Aufnahmedatum zählt die Veranstaltung');
+  assert.equal(a.erstellt, BEGINN_FEST, 'ohne Aufnahmedatum zählt die Veranstaltung');
   const l = (await anna('GET', `${K}/${fest}/bilder`)).body;
   assert.deepEqual(l.bilder.map((b: any) => [b.dateiname, b.von, b.entfernen]).sort(), [['a.png', 'Anna & Aufschlag', true], ['b.png', 'Ben Netz', false]]);
 });
@@ -148,6 +152,19 @@ test('Sichtbarkeit wie die Veranstaltung; Ansicht nur über das zugehörige Even
   const r = await ben('GET', `${K}/${spiel}/bilder/${c}/miniatur`);
   assert.deepEqual([r.status, r.ct, r.body], [200, 'image/webp', 'thumbnail']);
   assert.equal((await client()('GET', `${K}/${spiel}/bilder/${c}/miniatur`)).status, 401);
+});
+
+test('App „Bilder hochladen“: nur sichtbare Veranstaltungen mit Bildzahl; Beitrag aus dem Termin kennt das Album', async () => {
+  const t = async (c: Client) => { const r = await c('GET', `${K}/bilder/termine`); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.eingerichtet, true); return r.body.termine.map((x: any) => [x.titel, x.bilder]); };
+  assert.deepEqual(await t(ben), [['Sommerfest', 2], ['Medenspiel H40', 1]], 'neueste zuerst');
+  assert.deepEqual(await t(anna), [['Sommerfest', 2]], 'ohne das Spiel der fremden Gruppe');
+  const V = '/api/m/tco/veroeffentlichen';
+  let r = await admin('POST', V, { aus: 'TERMIN', id: fest });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const album = [...mock.alben].find(([, a]) => a.name.endsWith('Sommerfest'))![0];
+  assert.equal((await admin('GET', `${V}/${r.body.id}`)).body.immich_album, album);
+  r = await admin('POST', V, {});
+  assert.equal((await admin('GET', `${V}/${r.body.id}`)).body.immich_album, null, 'freier Beitrag');
 });
 
 test('Duplikat, keine Bilddatei, Störung', async () => {

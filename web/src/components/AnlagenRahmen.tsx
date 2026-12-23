@@ -66,7 +66,7 @@ function Miniatur({ src, name }: { src: string; name: string }) {
 
 export function AnlagenRahmen({
   titel = 'Anlagen', ablageTitel, anlagen, hochladen, verknuepfen, hinweis = ANLAGEN_HINWEIS, leer = 'keine', seitenZiel = true,
-  vorne, hinten, className, actions, modul, scannen = true, accept, ablageText = 'Dateien hierher ziehen, klicken oder Strg+V',
+  vorne, hinten, className, actions, modul, scannen = true, accept, ablageText = 'Dateien hierher ziehen, klicken oder Strg+V', ablageOben = false,
 }: {
   /** Überschrift des Rahmens */
   titel?: string;
@@ -92,6 +92,8 @@ export function AnlagenRahmen({
   scannen?: boolean;
   /** nur diese Dateien annehmen (wie beim Datei-Input, z. B. „image/*“) */
   accept?: string;
+  /** Ablagefläche über der Liste (lange Bilderlisten am Handy) */
+  ablageOben?: boolean;
   /** Text der Ablagefläche */
   ablageText?: string;
 }) {
@@ -121,9 +123,11 @@ export function AnlagenRahmen({
     if (await tun(() => verknuepfen(link.url.trim(), link.bezeichnung.trim() || null))) setLink(null);
   }
 
+  const ablage = ziel && <AblageFlaeche ziel={ziel} kompakt text={ablageText} scannen={scannen} accept={accept} />;
   return (
     <Section title={titel} count={anlagen.length} actions={actions} className={`portal-anl${className ? ` ${className}` : ''}`}>
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
+      {ablageOben && ablage}
       <div className="portal-anl__liste">
         {vorne}
         {anlagen.some((a) => a.bild) && (
@@ -152,7 +156,7 @@ export function AnlagenRahmen({
         {hinten}
         {!anlagen.length && !vorne && !hinten && !ziel && <span className="portal-muted">{leer}</span>}
       </div>
-      {ziel && <AblageFlaeche ziel={ziel} kompakt text={ablageText} scannen={scannen} accept={accept} />}
+      {!ablageOben && ablage}
       {verknuepfen && linkSuche && (suche ? (
         <div className="portal-anl__suche">
           <span className="portal-anl__suchkopf">

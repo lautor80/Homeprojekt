@@ -44,6 +44,8 @@ interface Beitrag {
   rueckgabe_text: string | null; rueckgabe_am: string | null; rueckgabe_von: string | null; eingereicht_am: string | null; eingereicht_von: string | null;
   freigegeben_am: string | null; freigegeben_von: string | null; veroeffentlicht_am: string | null; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
   bilder: Bild[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[]; zuordnung: ZuordnungKey[]; html: string; jahr: number; facebook_text: string; instagram_text: string; darf: Darf; meldung?: string;
+  /** Album der Veranstaltung in Immich (Beitrag aus einem Termin mit Bildern) */
+  immich_album?: string | null;
 }
 interface ListenZeile {
   id: number; titel: string; status: Status; geplant_am: string | null; veroeffentlicht_am: string | null; geaendert_am: string; erstellt_von: string | null; bilder: number;
@@ -230,10 +232,17 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
       if (kamera.current) kamera.current.value = '';
     }
   }
-  async function ausImmich(link: string) {
+  /** ein Foto über seinen Link oder mehrere gewählte (Kennungen), in der gewählten Reihenfolge */
+  async function ausImmich(links: string[]) {
     if (geaendert && !(await sichern())) return;
     setImmichDlg(false);
-    await tun(() => api.post<Beitrag>(`${V}/${id}/bilder/immich`, { link }));
+    setBusy(true); setError(null);
+    let da = 0;
+    try {
+      for (const link of links) { setB(await api.post<Beitrag>(`${V}/${id}/bilder/immich`, { link })); da++; }
+    } catch (e) {
+      setError(links.length > 1 ? `${da} von ${links.length} Fotos übernommen. ${(e as Error).message}` : (e as Error).message);
+    } finally { setBusy(false); if (da) onGeaendert(); }
   }
   const bildSetzen = (bild: Bild, x: Partial<{ alt: string | null; personen: boolean | null; extern_ok: boolean; adrnrn: string[] }>) => nachSichern(() => api.put<Beitrag>(`${V}/${id}/bilder/${bild.id}`, {
     personen: bild.personen, extern_ok: bild.extern_ok, adrnrn: bild.markiert.map((m) => m.adrnr), ...x,
@@ -310,7 +319,7 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
                    actions={edit && b.bilder.length < BILDER_MAX ? (
                      <>
                        <Button icon="camera" className="pub-nur-handy" disabled={busy} onClick={() => kamera.current?.click()}>Kamera</Button>
-                       {immich && <Button icon="chain-link" disabled={busy} tooltip="Foto aus Immich über seinen Link übernehmen" onClick={() => setImmichDlg(true)}>Aus Immich</Button>}
+                       {immich && <Button icon="picture" disabled={busy} tooltip="Fotos aus den Alben des Vereins übernehmen, z. B. aus dem Album einer Veranstaltung" onClick={() => setImmichDlg(true)}>Aus Immich</Button>}
                        <Button icon="add-photo" disabled={busy} onClick={() => datei.current?.click()}>Bild hinzufügen</Button>
                      </>
                    ) : undefined}>
@@ -563,7 +572,7 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
         </div>
       </div>
 
-      {immichDlg && <ImmichDialog onClose={() => setImmichDlg(false)} onWahl={ausImmich} />}
+      {immichDlg && <ImmichDialog album={b.immich_album ?? null} frei={BILDER_MAX - b.bilder.length} onClose={() => setImmichDlg(false)} onWahl={ausImmich} />}
       <ConfirmDialog open={frage === 'loeschen'} danger title="Beitrag löschen?" confirmText="Löschen" text="Der Entwurf wird mit seinen Bildern gelöscht."
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); loeschen(); }} />
       <ConfirmDialog open={frage === 'zurueck'} askReason title="Beitrag zurückgeben?" confirmText="Zurückgeben"
@@ -709,16 +718,19 @@ function VorlageDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (b: {
 
 // ---------------------------------------------------------------- Einstellungen
 /** Bild aus Immich: aus den Alben wählen (ImmichAuswahl, wie in den Folien) oder den Link auf das Foto einfügen */
-function ImmichDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (link: string) => void }) {
+function ImmichDialog({ album, frei, onClose, onWahl }: {
+  /** Album der Veranstaltung: dann öffnet die Auswahl gleich darin */
+  album: string | null; frei: number; onClose: () => void; onWahl: (links: string[]) => void;
+}) {
   const [link, setLink] = useState('');
-  const [auswahl, setAuswahl] = useState(false);
+  const [auswahl, setAuswahl] = useState(!!album);
   if (auswahl) {
-    return <ImmichAuswahl onClose={() => setAuswahl(false)} onWahl={(f) => onWahl(f.id)}
-                          hinweis="Das Portal holt eine verkleinerte Fassung ohne Orts- und Kameradaten und speichert sie am Beitrag." />;
+    return <ImmichAuswahl startAlbum={album} max={frei} onMehrere={(l) => onWahl(l.map((f) => f.id))} onClose={() => (album ? onClose() : setAuswahl(false))}
+                          hinweis="Das Portal holt verkleinerte Fassungen ohne Orts- und Kameradaten und speichert sie am Beitrag. Danach fragt es die Bildrechte ab." />;
   }
   return (
     <Dialog open headerText="Bild aus Immich" className="portal-dialog--klein" onClose={onClose}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!link.trim()} onClick={() => onWahl(link.trim())}>Übernehmen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!link.trim()} onClick={() => onWahl([link.trim()])}>Übernehmen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <FlexBox direction="Column" style={{ gap: '0.5rem', minWidth: 'min(460px, 84vw)' }}>
         <Button icon="picture" design="Emphasized" onClick={() => setAuswahl(true)}>Aus den Alben wählen</Button>
         <Label>oder Link auf das Foto</Label>

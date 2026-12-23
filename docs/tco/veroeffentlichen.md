@@ -14,11 +14,14 @@ auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/ve
    Das erste Bild steht oben im Beitrag und ist das Beitragsbild. Je Bild eine **Bildbeschreibung** (Alternativtext, leer = Titel). Statt leer zu beginnen: **Aus Termin / Spielbericht** (Termin des Vereinskalenders
    oder Mannschaftsergebnis eines Spieltags; bei Spielberichten nur das Mannschaftsergebnis, keine Einzelspieler).
    **Bilder** kommen auf drei Wegen: *Bild hinzufügen* (Datei vom Gerät), *Kamera* (am Handy direkt aufnehmen) oder
-   *Aus Immich*: „Aus den Alben wählen“ (Album, Miniaturen, Foto antippen – derselbe Dialog wie in den Folien) oder das Foto in Immich öffnen, die Adresse aus dem Browser kopieren (`…/photos/…`, auch aus einem Album
+   *Aus Immich*: „Aus den Alben wählen“ (Album, Miniaturen, **mehrere Fotos antippen**, sie kommen in dieser Reihenfolge in den Beitrag; höchstens so viele, wie noch frei sind) oder das Foto in Immich öffnen, die Adresse aus dem Browser kopieren (`…/photos/…`, auch aus einem Album
    oder einer Freigabe) und einfügen. Das Portal holt über die Schnittstelle Immich die verkleinerte Fassung und
    speichert sie am Beitrag; der Beitrag hängt danach nicht mehr an Immich. Der Knopf erscheint nur, wenn Immich unter
    *Administration → Schnittstellen → Immich* eingerichtet ist, und das Foto muss für den Benutzer des API-Schlüssels
-   sichtbar sein. Der Link auf ein ganzes Album oder ein Video wird mit einer Erklärung abgelehnt.
+   sichtbar sein. **Aus einem Termin** angelegt (23.12.2026): *Aus Immich* öffnet gleich das Album der Veranstaltung
+   ([Vereinskalender](vereinskalender.md), „Bilder zu Veranstaltungen“; Feld `immich_album` am Beitrag). Es geht nie ein ganzes Album
+   hinaus, nur die gewählten Fotos. Instagram nimmt kein WebP: In Immich muss das Format der **Vorschau** JPEG sein (Standard).
+   Der Link auf ein ganzes Album oder ein Video wird mit einer Erklärung abgelehnt.
 2. **Bildrechte:** je Bild die Frage „Sind Personen erkennbar?“. Bei „Ja“ werden die Mitglieder markiert; das Portal
    liest die Einwilligung aus dem Mitgliedsstamm (Feld „Verwendung Bild/Name“ aus dem Mitgliedsantrag).
    - Fehlt bei einer markierten Person die Einwilligung, lässt sich der Beitrag **nicht einreichen**.
