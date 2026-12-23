@@ -211,6 +211,8 @@ export async function uebernehmen(tx: Db, sid: number, wer: string): Promise<str
     else await tx`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${cfg.gruppe_id}, ${a.adrnr}, ${a.amt})
                   on conflict (gruppe_id, adrnr) do update set rolle = excluded.rolle`;
   }
+  // Portalrollen folgen den neuen Ämtern (mitglieder/rollen.ts)
+  await (await import('../mitglieder/rollen.js')).vorstandsRollenNachziehen(tx, [cfg.gruppe_id]);
   const [s] = await tx`select jahr from tco.vs_sitzungen where id = ${sid}`;
   await tx`update tco.vs_cfg set wahl_letzte = ${Number(s.jahr)} where id = 1`;
   await tx`update tco.vs_wahl set status = 'UEBERNOMMEN', uebernommen_am = now(), uebernommen_von = ${wer} where id = ${w.id}`;

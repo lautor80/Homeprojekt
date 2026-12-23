@@ -259,7 +259,7 @@ flowchart LR
 | core:weltenwandler | 2 |
 | core:zweifaktor | 6 |
 | dashboard | 15 |
-| datenauskunft | 12 |
+| datenauskunft | 13 |
 | dokumentsuche | 6 |
 | einarbeitung | 11 |
 | eingang | 30 |
@@ -287,7 +287,7 @@ flowchart LR
 | lsvs | 9 |
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
-| mitglieder | 85 |
+| mitglieder | 87 |
 | platz | 110 |
 | praesentation | 12 |
 | produkte | 6 |

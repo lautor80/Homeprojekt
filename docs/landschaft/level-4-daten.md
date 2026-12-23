@@ -12,7 +12,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `core.nutzung` |  |  |  |  |  |  |  |  |  |  | ● | ● |  |  |
 | `core.password_tokens` |  |  |  |  |  |  |  |  |  |  | ● | ● |  |  |
 | `core.push_geraete` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
-| `core.role_permissions` |  |  | ● |  |  |  |  |  | ● |  | ● |  |  | ● |
+| `core.role_permissions` | ● |  | ● |  |  |  |  |  | ● |  | ● |  | ● | ● |
 | `core.roles` | ● |  | ● |  |  |  |  |  | ● |  | ● | ● | ● | ● |
 | `core.sessions` | ● |  |  |  |  |  |  |  |  |  | ● | ● | ● |  |
 | `core.settings` |  |  |  |  |  |  |  |  |  |  | ● | ● |  |  |
@@ -34,6 +34,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.bookingstxt` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.buchungssperre_gesehen` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.ch_zuordnung` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.da_bereinigt` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.eing_dokumente` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
 | `tco.eing_korrespondenten` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
 | `tco.eing_regeln` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
@@ -58,7 +59,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.fipapermap` |  | ● | ● |  | ● | ● |  | ● | ● | ● |  |  |  |  |
 | `tco.fiperioden` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.forderungen` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
-| `tco.gruppen_rollen` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `tco.gruppen_rollen` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.gs_bewegungen` |  |  | ● |  | ● |  |  |  |  |  |  |  |  | ● |
 | `tco.gs_cfg` |  | ● | ● |  | ● | ● |  | ● |  |  |  |  |  |  |
 | `tco.gs_gutscheine` |  | ● | ● |  | ● | ● |  | ● |  |  |  |  |  | ● |
@@ -89,7 +90,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.kal_fahrt_selbst` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_gruppe_ausschluesse` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.kal_gruppe_mitglieder` | ● |  |  |  |  |  | ● |  |  |  |  |  | ● |  |
-| `tco.kal_gruppen` | ● |  | ● |  |  |  | ● |  |  |  | ● |  |  | ● |
+| `tco.kal_gruppen` | ● |  | ● |  |  |  | ● |  |  |  | ● |  | ● | ● |
 | `tco.kal_gruppen_regeln` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.kal_helfer` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_helfer_aufgaben` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
@@ -154,6 +155,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.verleih_reservierung` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
 | `tco.vertraege` | ● | ● |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.vertragsangebote` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
+| `tco.vorstand_rollen` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.vs_ressorts` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
 | `tco.vs_themen` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
 | `tco.vz_artikel` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { rollenAbgleich, rollenText } from './rollen.js';
+import { amtRollenPruefen, rollenAbgleich, rollenText, vorstandsRollenLesen, vorstandsRollenSichern } from './rollen.js';
 import { familienVertraegePdf } from './vertraege-pdf.js';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { Bremse } from '../../../../server/src/bremse.js';
@@ -12,7 +12,7 @@ import { mitgliedDokumentPruefen } from '../dokumentfreigabe.js';
 import { condense, heute } from '../format.js';
 import { kontaktLesen, mailSenden, whatsappLink } from '../kommunikation.js';
 import {
-  austrittSichern, bankSichern, betragAm, DATUM_TYP, detailLesen, kanalSetzen, kopfSichern, leer, listeLesen, mitgliedLesen, mitgliedNeu,
+  austrittSichern, bankSichern, betragAm, DATUM_TYP, detailLesen, gesperrtPruefen, kanalSetzen, kopfSichern, leer, listeLesen, mitgliedLesen, mitgliedNeu, P_GESPERRT,
   normName, notizAnlegen, notizLoeschen, sepaManuell, STATUS, trainerSetzen, vertragAendern, vertragNeu, vertragsarten,
   vertragsbeginn, vertragsZahler, zahlerAuswahl, zahlerVorschlag, ZAHLUNGSARTEN, ZAHLUNGSWEISEN,
 } from './logik.js';
@@ -146,6 +146,14 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   app.post('/benutzer/rollenabgleich', benutzerPflege, async (req) => {
     const l = await change(req, (tx) => rollenAbgleich(tx, { ausfuehren: true }), { action: 'ROLLENABGLEICH' });
     return { aenderungen: l, text: rollenText(l, true) };
+  });
+  // Portalrollen je Vorstandsamt: ansehen, Vorschau, sichern (wirkt sofort)
+  app.get('/benutzer/vorstandsrollen', benutzerPflege, async () => vorstandsRollenLesen(DB));
+  app.put('/benutzer/vorstandsrollen', benutzerPflege, async (req) => {
+    const b = z.object({ vorschau: z.boolean().default(false), zuordnung: z.array(z.object({ amt: z.string().min(1).max(60), role_id: z.string().min(1).max(60) })).max(300) }).parse(req.body);
+    if (b.vorschau) { await amtRollenPruefen(DB, b.zuordnung); return { aenderungen: await rollenAbgleich(DB, { ausfuehren: false, nurVorstand: true, amtRollen: b.zuordnung }) }; }
+    const l = await change(req, (tx) => vorstandsRollenSichern(tx, b.zuordnung), { action: 'VORSTAND_ROLLEN' });
+    return { aenderungen: l, text: `Gesichert.${l.length ? ` ${l.length} ${l.length === 1 ? 'Benutzer' : 'Benutzer'} angepasst.` : ' Bei den Benutzern ändert sich nichts.'}` };
   });
   const lesen = { preHandler: requireAuth(P_MG.display) };
   const schreiben = { preHandler: requireAuth(P_MG.edit) };
@@ -554,7 +562,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       // Mitgliedergruppe (einschließlich ihrer Untergruppen)
       gruppe: z.coerce.number().int().positive().optional(),
     }).parse(req.query);
-    return listeLesen(DB, { ...q, nur: q.gruppe ? await personenDerGruppe(DB, q.gruppe) : null });
+    return listeLesen(DB, { ...q, nur: q.gruppe ? await personenDerGruppe(DB, q.gruppe) : null, gesperrte: can(req, P_GESPERRT) });
   });
 
   app.get('/mitglieder/auswahl', lesen, async (req) => {
@@ -574,7 +582,11 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Objektseite
-  app.get('/mitglieder/m/:adrnr', lesen, async (req) => detailSchuetzen(await detailLesen(DB, pAdr.parse(req.params).adrnr, { verknuepfte: true }), bankSchutz(req)));
+  app.get('/mitglieder/m/:adrnr', lesen, async (req) => {
+    const { adrnr } = pAdr.parse(req.params);
+    await gesperrtPruefen(DB, adrnr, can(req, P_GESPERRT));
+    return detailSchuetzen(await detailLesen(DB, adrnr, { verknuepfte: true }), bankSchutz(req));
+  });
 
   /** Familienverknüpfung: zwei Personen ohne Zahlungsbezug zu einer Familie verbinden bzw. die Verknüpfung lösen */
   app.post('/mitglieder/m/:adrnr/familie', schreiben, async (req) => {
