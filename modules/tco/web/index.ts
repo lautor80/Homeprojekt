@@ -371,7 +371,7 @@ const mod: WebModule = {
         { text: 'Cockpits', icon: 'kpi-managing-my-area', path: '/tco/cockpits', permission: 'tco.cockpit:display' },
         { text: 'Vereinskalender', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
         // Fotos zu einer Veranstaltung nach Immich – eigener Einstieg fürs Handy, dieselben Bilder wie im Kalender
-        { text: 'Bilder hochladen', icon: 'camera', path: '/tco/bilder', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
+        { text: 'Bilder hochladen', icon: 'picture', path: '/tco/bilder', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
         // Organisation, Abläufe und Notfallplan (Issue 715) – öffentliche Kapitel zusätzlich ohne Anmeldung unter /notfall
         { text: 'Vereinshandbuch', icon: 'notes', path: '/tco/handbuch', permission: 'tco.handbuch:display' },
         // externer Onlineshop des Vereins: Menüpunkt und Kachel öffnen ihn in einem neuen Tab
@@ -709,7 +709,7 @@ const mod: WebModule = {
     { text: 'Platzverwaltung', subtitle: 'Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
     { text: 'Clubhausabrechnung', subtitle: 'Getränkerechnungen, Forderungsliste, Absatz', icon: 'meal', path: '/tco/clubhaus', permission: 'tco.clubhaus:display', kpi: kpiClubhaus },
     { text: 'Vereinskalender', subtitle: 'Veranstaltungen, Mannschaften, An- und Abmeldung', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
-    { text: 'Bilder hochladen', subtitle: 'Fotos zu einer Veranstaltung ins Album des Vereins – auch vom Handy', icon: 'camera', path: '/tco/bilder', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
+    { text: 'Bilder hochladen', subtitle: 'Fotos zu einer Veranstaltung ins Album des Vereins – auch vom Handy', icon: 'picture', path: '/tco/bilder', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { text: 'Vereinshandbuch', subtitle: 'Zuständigkeiten, Abläufe und Notfallplan – mit Aushang und QR-Code', icon: 'notes', path: '/tco/handbuch', permission: 'tco.handbuch:display' },
     { text: 'Checklisten', subtitle: 'Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
     { text: 'Auswertungen', subtitle: 'Kennzahlen, Tabellen und Diagramme in einem Designer zusammenklicken – für Präsentationen und Folien', icon: 'line-chart-dual-axis', path: '/tco/auswertungen', permission: 'tco.werte:display|tco.baukasten:display' },
