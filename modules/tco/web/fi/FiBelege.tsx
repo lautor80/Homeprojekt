@@ -32,6 +32,9 @@ import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type Liste, type RgStand, type Zeile } from './typen';
 import { zeitraumAusWert } from './zeitraumwert';
+import { useEinstellung } from '@core/benutzerEinstellungen';
+import { FiNeu } from './neu/FiNeu';
+import { AnsichtKnopf } from './neu/teile';
 import './fi.css';
 
 /** Kassensturz zu einem Tag (Übersicht): Hinweis „Gezählt“ in der Tageszeile */
@@ -108,7 +111,12 @@ function AktionsSymbole({ items }: { items: MenuEntry[] }) {
 /** Filter bleiben beim Seitenwechsel erhalten; Start: aktueller Monat, Konto 1200 */
 const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit', sicht: 'liste' as 'liste' | 'tkonten' };
 
+/** Bisherige oder neue Ansicht – jeder Benutzer schaltet selbst um (Knopf im Kopf), Vorgabe ist die bisherige */
 export function FiBelege() {
+  return useEinstellung('fi.ansicht') === 'neu' ? <FiNeu /> : <FiBisher />;
+}
+
+function FiBisher() {
   const can = useCan();
   const buchen = can('tco.fi:buchen');
   const storno = can('tco.fi:storno');
@@ -259,6 +267,7 @@ export function FiBelege() {
       {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
       {z.storniert && <ObjectStatus state="Negative"> storniert durch {z.storniert}</ObjectStatus>}
       {z.stornoZu && <ObjectStatus state="Critical"> Storno zu {z.stornoZu}</ObjectStatus>}
+      {z.keinBeleg && <><br /><Label title={`${z.keinBeleg.von}, ${dat(z.keinBeleg.am.slice(0, 10))}`}>Kein Beleg nötig: {z.keinBeleg.grund}</Label></>}
       {z.projekt && <><br /><Link onClick={() => (buchen ? setProjektZ(z) : undefined)} tooltip="Mit diesem Projekt verknüpft">Projekt: {z.projekt.bezeichnung ?? z.projekt.projektnr}</Link></>}
     </>;
   }
@@ -317,7 +326,7 @@ export function FiBelege() {
   function karte(z: Zeile, i: number) {
     const a = zeilenAktionen(z);
     const rg = rechnungInhalt(z);
-    const zus = (z.split || z.gegen > 1 || z.storniert || z.stornoZu || z.projekt) ? zusatz(z) : null;
+    const zus = (z.split || z.gegen > 1 || z.storniert || z.stornoZu || z.projekt || z.keinBeleg) ? zusatz(z) : null;
     const gk = z.gkonto ? (buchen && z.internenr
       ? <Link onClick={() => setGkZ(z)} wrappingType="Normal">{z.gkonto} {z.gkontoName}</Link>
       : <>{z.gkonto} {z.gkontoName}</>) : null;
@@ -523,6 +532,7 @@ export function FiBelege() {
    */
   const rechnerKopf = !handy;
   const actions = <>
+    <AnsichtKnopf nach="neu" />
     {rechnerKopf && buchen && an('tco.fi.bankimport') && <ImportKnopf tooltip="Bankimport: Kontoauszug einlesen und neue Umsätze kontieren" onClick={() => setBank('bank')} />}
     {buchen && an('tco.fi.manuell') && <Button icon="add" onClick={() => setBank('manuell')}>Manuelle Buchung</Button>}
     {buchen && kasse.length > 0 && <Button icon="money-bills" tooltip="Bargeld der Vereinskasse nach Scheinen und Münzen zählen und mit dem Buchbestand vergleichen" onClick={() => setSturz({ konto: kasseStart })}>Kassensturz</Button>}

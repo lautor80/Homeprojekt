@@ -1,203 +1,30 @@
-import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Button, CheckBox, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
-import { api, qs } from '@core/api';
 import { ImportSchritte } from '@core/components/ImportDialog';
-import { dat, dateiLesen, eur } from '../util';
+import { dat, eur } from '../util';
 import { KontoBox, ZuordnenDialog } from './FiDialoge';
 import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
-import { F, betragParse, betragText, rechnungsKonto, heute, type BankDatei, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
+import { betragParse, betragText, rechnungsKonto } from './typen';
+import { berechnet, pos, useBankimport, type BankimportProps, type Row } from './bankimport';
 import { anderweitigBelegt } from './belegwahl';
-import { aufteilen } from './positionen';
 import { DIALOG_BREITE } from '@core/geraet';
-import { useFunktion } from '@core/session';
-import { useBankVorgang } from './BankVorgang';
 import { BankZugangDialog } from './BankZugang';
-
-interface AbrufKonto { konto: string | null; iban: string; ibanRoh: string | null; zugang: string }
-const addTage = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-
-interface Row {
-  uid: number;
-  sel: boolean;
-  neu: boolean;               // false = bereits gebucht
-  datum: string;
-  text: string;
-  name: string;
-  zweck: string;
-  betrag: number;
-  betragEingabe: string;      // manuell
-  statusText: string;
-  herkunft: string;
-  art: 'regel' | 'historie' | 'keine' | 'hand';
-  positionen: (Position & { eingabe: string })[];
-  summenmodus: boolean;       // manuell: Betrag = Summe der Positionen
-  belege: number[];
-  belegText: string;
-  notiz: string;
-  laufid: string | null;     // Sollstellung: Positionen kommen aus dem Lauf
-  rueck: Rueck | null;       // Rücklastschrift einer Hallen-Lastschrift: Positionen kommen aus dem Lauf
-  zahlerIban: string | null; // IBAN des Zahlungsbeteiligten (Bankdatei) – wird an der Buchung gespeichert
-  sicher: boolean;           // eindeutiger Treffer (Server, fi/sicher.ts) – „Nur sichere Treffer buchen“
-  sicherText: string;
-  zahlerText: string;        // über die IBAN erkannter Zahler mit offenen Posten
-  /** ursprünglicher Vorschlag des Imports – beim Buchen für die Trefferqualität mitgeschickt */
-  vorschlag: { quelle: string | null; konten: string[]; rechnungen: string[] } | null;
-}
-
-let uid = 1;
-const pos = (gkonto = '', betrag = 0, text = '', rgnr: string | null = null, abzug = false) => ({ gkonto, betrag, text, rgnr, abzug, eingabe: betrag ? betragText(abzug ? Math.abs(betrag) : betrag) : '' });
-
-/** Positionen mit berechnetem Restbetrag (Position 1 = Rest) bzw. Kopfbetrag im Summenmodus; Abzüge (SumUp-Gebühren) siehe positionen.ts */
-function berechnet(r: Row): { betrag: number; positionen: Position[] } {
-  return aufteilen(r.betrag, r.positionen.map((x) => ({ gkonto: x.gkonto, betrag: betragParse(x.eingabe) ?? 0, text: x.text || null, rgnr: x.rgnr ?? null, abzug: x.abzug })), r.summenmodus);
-}
 
 /**
  * modus „bank“: nur die in den Stammdaten als „Konten mit Bankdatei“ hinterlegten Konten, Umsätze aus der CSV-Datei.
  * modus „manuell“: nur „Kasse und Konten ohne Bankdatei“ (z. B. Kasse, Sparkasse) – Buchungen von Hand erfassen.
  * Angeboten werden nur Konten, die im Kontenstamm existieren und im aktuellen Geschäftsjahr verwendet werden.
  */
-export function BankimportDialog({ open, modus, start, konten, bankkonten, manuellKonten, rechnungen, vorlage, onClose, onDone }: {
-  open: boolean; modus: 'bank' | 'manuell'; start: string; konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; rechnungen: OffeneRechnung[];
-  /** manuell: erste Buchung vorbelegen (z. B. Kassendifferenz aus dem Kassensturz) – Gegenkonto wählt der Bucher */
-  vorlage?: { datum: string; text: string; betrag: number; belege?: number[] } | null;
-  onClose: () => void; onDone: (text: string, warnungen: string[]) => void;
-}) {
-  const hinterlegt = modus === 'bank' ? bankkonten : manuellKonten;
-  const geldkonten = hinterlegt.filter((k) => konten.some((x) => x.konto === k && x.aktiv));
-  const ungueltig = hinterlegt.filter((k) => !geldkonten.includes(k));
-  const [konto, setKonto] = useState(start);
-  const [datei, setDatei] = useState<BankDatei | null>(null);
-  const [rows, setRows] = useState<Row[]>([]);
-  const [gebuchtZeigen, setGebuchtZeigen] = useState(false);
-  const [kontostand, setKontostand] = useState<{ betrag: number; letzteBuchung: string | null } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [belegFuer, setBelegFuer] = useState<Row | null>(null);
-  const manuell = modus === 'manuell';
-  const an = useFunktion();
-
-  useEffect(() => {
-    if (!open) return;
-    setKonto(geldkonten.includes(start) ? start : geldkonten[0] ?? '');
-  }, [open, modus]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    setDatei(null); setError(null); setKontostand(null);
-    // manuell: gleich eine leere Buchung zum Erfassen
-    setRows(manuell && open && konto ? [vorlage && konto === start
-      ? { ...leer(), datum: vorlage.datum, text: vorlage.text, betrag: vorlage.betrag, betragEingabe: betragText(vorlage.betrag), belege: vorlage.belege ?? [], statusText: 'Kassendifferenz aus dem Kassensturz' }
-      : leer()] : []);
-    if (open && konto && manuell) {
-      api.get<{ betrag: number; letzteBuchung: string | null }>(`${F}/kontostand${qs({ konto })}`).then(setKontostand);
-    }
-  }, [konto, open, modus]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  function anzeigen(d: BankDatei) {
-    setDatei(d);
-    // die Automatik hat beim Einlesen schon gebucht: Liste dahinter auffrischen, der Dialog bleibt für den Rest offen
-    if (d.automatik?.gebucht) onDone(d.automatik.text, d.automatik.warnungen);
-    setRows(d.umsaetze.map((u) => ({
-      uid: uid++, sel: u.status === 'neu', neu: u.status === 'neu', datum: u.datum, text: u.buchungsText, name: u.name, zweck: u.zweck,
-      betrag: u.betrag, betragEingabe: betragText(u.betrag), statusText: u.statusText, herkunft: u.herkunft, art: u.art,
-      positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug)) : [pos()],
-      summenmodus: false, belege: u.belegVorschlag?.doks ?? [], belegText: u.belegVorschlag?.text ?? '', notiz: '', laufid: u.laufid,
-      rueck: u.rueck ?? null, sicher: u.sicher,
-      sicherText: u.sicherGrund ? `${u.sicher ? 'Sicherer Treffer' : 'Bitte prüfen'}: ${u.sicherGrund}` : '', zahlerIban: u.zahlerIban ?? null, zahlerText: u.zahlerText ?? '',
-      vorschlag: { quelle: u.quelle ?? null, konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
-    })));
-  }
-
-  async function dateiLaden(f: File) {
-    setBusy(true); setError(null);
-    try {
-      anzeigen(await api.post<BankDatei>(`${F}/bank/lesen`, { konto, data: await dateiLesen(f), automatik: true }));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // ---- Bankabruf per FinTS: Konto ↔ IBAN ↔ Bankzugang; „Von der Bank abrufen“ holt neu, „Abgerufene laden“ nur aus dem Portal
-  const abrufAn = !manuell && an('tco.fi.bankabruf');
-  const [abrufKonten, setAbrufKonten] = useState<AbrufKonto[]>([]);
-  const [abrufIban, setAbrufIban] = useState('');
-  const [abrufVon, setAbrufVon] = useState(() => addTage(heute(), -30));
-  const [zugang, setZugang] = useState(false);
-  const bank = useBankVorgang();
-  const ladeAbrufKonten = () => api.get<{ konten: AbrufKonto[] }>(`${F}/bank/abrufkonten`).then((r) => setAbrufKonten(r.konten)).catch(() => setAbrufKonten([]));
-  useEffect(() => { if (open && abrufAn) void ladeAbrufKonten(); }, [open, abrufAn]);
-  const abrufPassend = abrufKonten.find((k) => k.konto === konto) ?? null;
-  const abrufFrei = abrufKonten.filter((k) => !k.konto);
-  const abrufZiel = abrufPassend ?? abrufFrei.find((k) => (k.ibanRoh ?? k.iban) === abrufIban) ?? (abrufFrei.length === 1 ? abrufFrei[0] : null);
-
-  async function abgerufeneLaden(neuAbrufen: boolean) {
-    if (!abrufZiel) return;
-    setBusy(true); setError(null);
-    try {
-      const hinweise: string[] = [];
-      if (neuAbrufen) {
-        const r = await bank.starten({ art: 'abrufen', verbindung: abrufZiel.zugang });
-        hinweise.push(r.text, ...r.hinweise);
-      }
-      const d = await api.post<BankDatei>(`${F}/bank/eingang`, { konto, iban: abrufPassend ? null : abrufZiel.ibanRoh, von: abrufVon, automatik: true });
-      anzeigen({ ...d, hinweise: [...hinweise, ...d.hinweise] });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const upd = (u: number, f: (r: Row) => Row) => setRows((l) => l.map((r) => (r.uid === u ? f(r) : r)));
-  const updPos = (u: number, i: number, p: Partial<Row['positionen'][number]>) =>
-    upd(u, (r) => ({ ...r, art: 'hand', positionen: r.positionen.map((x, j) => (j === i ? { ...x, ...p } : x)) }));
-  const leer = (): Row => ({ uid: uid++, sel: true, neu: true, datum: heute(), text: '', name: '', zweck: '', betrag: 0, betragEingabe: '', statusText: 'manuelle Buchung',
-    herkunft: '', art: 'hand', positionen: [pos()], summenmodus: false, belege: [], belegText: '', notiz: '', laufid: null, rueck: null, zahlerIban: null, zahlerText: '', sicher: false, sicherText: '', vorschlag: null });
-  const neueZeile = (vorlage?: Row) => setRows((l) => [...l, vorlage
-    ? { ...vorlage, uid: uid++, belege: [], belegText: '', notiz: '', statusText: `Kopie von ${vorlage.text}`, laufid: null, rueck: null, zahlerIban: null, zahlerText: '', sicher: false, sicherText: '', vorschlag: null }
-    : leer()]);
-
-  // leere, unberührte Erfasszeilen zählen nicht
-  const ausgewaehlt = rows.filter((r) => r.neu && r.sel && !(manuell && !r.text.trim() && !r.betrag && r.positionen.every((p) => !p.gkonto && !p.eingabe)));
-  /** sichere, unveränderte und angehakte Treffer – auch ohne eingeschaltete Automatik mit einem Klick buchbar */
-  const sichere = manuell ? [] : ausgewaehlt.filter((r) => r.sicher && r.art !== 'hand');
-  const summeNeu = Math.round(ausgewaehlt.reduce((s, r) => s + berechnet(r).betrag, 0) * 100) / 100;
-  const saldoNeu = datei ? Math.round((datei.saldoFi + summeNeu) * 100) / 100 : kontostand ? Math.round((kontostand.betrag + summeNeu) * 100) / 100 : null;
-  const differenz = datei?.endsaldo !== null && datei && saldoNeu !== null ? Math.round((datei.endsaldo! - saldoNeu) * 100) / 100 : null;
-  const sichtbar = rows.filter((r) => r.neu || gebuchtZeigen);
-
-  async function buchen(auswahl: Row[]) {
-    setBusy(true); setError(null);
-    try {
-      const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/buchen`, {
-        konto, modus, iban: datei?.iban ?? null,
-        umsaetze: auswahl.map((x) => {
-          const b = berechnet(x);
-          return { datum: x.datum, text: x.text, betrag: b.betrag, positionen: b.positionen, belege: x.belege, notiz: x.notiz || null, laufid: x.laufid,
-            rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban, vorschlag: x.vorschlag };
-        }),
-      });
-      onDone(datei?.endsaldo !== null && datei ? `${r.text} · Endsaldo Bank ${eur(datei.endsaldo)}` : r.text, r.warnungen);
-      const fertig = new Set(auswahl.map((x) => x.uid));
-      if (manuell || !rows.some((x) => x.neu && !fertig.has(x.uid))) { onClose(); return; }
-      // nur ein Teil gebucht: Dialog bleibt für den Rest offen
-      const summe = auswahl.reduce((s, x) => s + berechnet(x).betrag, 0);
-      setRows((l) => l.map((x) => (fertig.has(x.uid) ? { ...x, neu: false, statusText: 'gerade gebucht' } : x)));
-      setDatei((f) => (f ? { ...f, saldoFi: Math.round((f.saldoFi + summe) * 100) / 100 } : f));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const rgOptionen = useMemo(() => rechnungen.map((r) => ({ key: r.rgnr_txt, text: `${r.rgnr_txt} – ${r.kunde} · offen ${eur(r.offen)} von ${eur(r.betrag)}` })), [rechnungen]);
+export function BankimportDialog(props: BankimportProps) {
+  const { open, konten, onClose } = props;
+  const {
+    geldkonten, ungueltig, konto, setKonto, datei, rows, gebuchtZeigen, setGebuchtZeigen, kontostand, error, busy, belegFuer, setBelegFuer, manuell, dateiLaden, abrufAn, abrufIban, setAbrufIban, abrufVon, setAbrufVon, zugang, setZugang, bank, ladeAbrufKonten, abrufPassend, abrufFrei, abrufZiel, abgerufeneLaden, upd, updPos, neueZeile, ausgewaehlt, sichere, summeNeu, saldoNeu, differenz, sichtbar, buchen, rgOptionen,
+    setRows,
+  } = useBankimport(props);
 
   const zeile = (r: Row) => {
     const b = berechnet(r);

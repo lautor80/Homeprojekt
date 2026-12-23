@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-22
+stand: 2026-12-23
 ---
 In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen stornieren. Jede Buchung bleibt unveränderlich – korrigiert wird nur über ein Storno.
 
@@ -18,13 +18,87 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Trefferqualität**, **Automatik**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
+| Kopf rechts | die Knöpfe **Neue Ansicht**, **Importieren**, **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Trefferqualität**, **Automatik**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
 | Kopf links | Auswahl von **Buchungszeitraum** und **Konto**, Knopf **Go** |
 | Kopf ganz rechts | **Jahresanfang** und **Saldo aktuell** bei Geldkonten, sonst **Summe im Zeitraum** |
 | Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen**, Umschalter **Liste / T-Konten** |
 | Tabelle | je Tag eine Gruppe mit Tagessaldo, darunter die Buchungen des Tages |
 
 Welche Knöpfe du siehst, hängt von deinen Rechten ab: Buchen, Stornieren, Geldkonto tauschen und Perioden abschließen sind jeweils eigene Rechte. Bankimport und manuelle Buchung lassen sich außerdem in den Einstellungen abschalten.
+
+Mit **Neue Ansicht** im Kopf schaltest du auf die neue Darstellung um (nächster Abschnitt). Alle weiteren Abschnitte beschreiben die bisherige Ansicht; Dialoge und Buchungsregeln sind in beiden gleich.
+
+## Neue Ansicht
+
+Die neue Ansicht zeigt oben, was zu tun ist, und rechts alles zur gewählten Buchung. Sie ergänzt die bisherige Ansicht: Mit **Neue Ansicht** und **Bisherige Ansicht** im Kopf wechselst du jederzeit hin und her. Das Portal merkt sich deine Wahl auf allen Geräten, andere Benutzer betrifft sie nicht. Auf dem Handy steht der Knopf im Menü **…**.
+
+![Neue Ansicht: Aufgabenleiste, Suche, Liste mit Vorzeichen und Seitenbereich mit passendem Beleg (Testdaten)](bilder/fi-neu-liste.png)
+
+### Aufgabenleiste
+
+| Feld | Zählt | Klick |
+| --- | --- | --- |
+| **Neue Bankumsätze** | abgerufene Umsätze der letzten 30 Tage, die noch nicht gebucht sind; darunter, wie viele sicher zugeordnet sind | öffnet **Bankumsätze buchen** |
+| **Buchungen ohne Beleg** | Buchungen der letzten 12 Monate auf allen Konten, ohne Stornos und ohne **Kein Beleg nötig** | öffnet **Fehlende Belege** |
+| **Einträge der Automatik prüfen** | offene Einträge der Kontrolllisten | öffnet **Automatik** |
+| **Überweisungen an Einreicher offen** | Auslagen, die noch zu erstatten sind | öffnet **Überweisung an Einreicher** |
+
+Eine grüne Null heißt: nichts zu tun. Bankumsätze erscheinen nur, wenn ein Konto per FinTS abgerufen wird.
+
+### Suchen und filtern
+
+- **Suchfeld**: sucht im angezeigten Zeitraum nach Text, Betrag (z. B. „243,18“), Konto, Belegnummer, Rechnungsnummer, Projekt und letzter Notiz.
+- **Konto** und **Zeitraum** wirken sofort, einen Knopf **Go** gibt es hier nicht. Mit den Pfeilen gehst du einen Monat zurück oder vor.
+- **Alle**, **Ohne Beleg**, **Rechnung offen**, **Mit Beleg**: **Rechnung offen** zeigt Zahlungseingänge, denen noch eine Hallenrechnung fehlt oder deren Rechnung erst teilweise bezahlt ist.
+- Beträge tragen ein Vorzeichen: **+** Geld kommt herein, **−** Geld geht hinaus.
+
+### Buchung im Seitenbereich
+
+Klicke auf eine Buchung. Rechts (auf schmalen Bildschirmen als Fenster) siehst du Beleg, Rechnung, Gegenkonto, Projekt und Notizen.
+
+1. Fehlt der Beleg, steht dort der beste Treffer aus Paperless mit Vorschau und dem Grund, warum er passt. **Zuordnen** hängt ihn an.
+2. Sonst wählst du **Anderer Beleg** bzw. **Beleg suchen**, **Scannen**, **Wie frühere Zahlung** oder **Kein Beleg nötig**. Eine Datei kannst du auch auf die Zeile oder den Seitenbereich ziehen.
+3. **Hallenrechnung zuordnen** ist durchsuchbar; Rechnungen über genau den Betrag stehen oben.
+4. Eine **Notiz** speicherst du mit Enter.
+
+Unten stehen **T-Konten**, **Änderungshistorie** und **Stornieren**. Seltene Funktionen (Trefferqualität, Perioden, Geldkonto tauschen, der Bankimport wie bisher) findest du im Kopf unter **Mehr**.
+
+### Kein Beleg nötig
+
+Zu mancher Buchung gibt es keinen Beleg, z. B. bei der Umbuchung vom Darlehen auf das Bankkonto.
+
+1. Wähle **Kein Beleg nötig**.
+2. Trage einen kurzen **Grund** ein oder übernimm einen Vorschlag, dann **Übernehmen**.
+
+Die Buchung zählt nicht mehr als Buchung ohne Beleg, auch nicht in der Vereinsübersicht. Grund, Name und Datum bleiben an der Buchung sichtbar und stehen in der Kassenprüfung. **Markierung aufheben** nimmt sie zurück; ordnest du doch einen Beleg zu, entfällt sie von selbst. In der bisherigen Ansicht steht der Hinweis unter der Beschreibung; ihr Filter **Ohne Belege** zählt diese Buchungen weiter mit.
+
+### Fehlende Belege der Reihe nach
+
+![Fehlende Belege: links die Buchungen, in der Mitte die besten Treffer, rechts die Vorschau (Testdaten)](bilder/fi-neu-fehlende-belege.png)
+
+1. Klicke in der Aufgabenleiste auf **Buchungen ohne Beleg**.
+2. Links stehen die Buchungen, in der Mitte die besten Treffer, rechts die Vorschau. Vorausgewählt ist nur ein eindeutiger Treffer: Betrag und Zeitraum stimmen, dazu Absender oder Rechnungsnummer, und kein zweiter Beleg passt genauso gut.
+3. **Zuordnen und weiter** (oder **Enter**) hängt den Beleg an und springt zur nächsten Buchung. Mit den Pfeiltasten **↑ ↓** wechselst du die Buchung.
+4. **Überspringen**, **Kein Beleg nötig**, **In allen Belegen suchen** und **Scannen** stehen daneben.
+
+Unter **Zeitraum** wählst du die letzten 12 Monate oder Konto und Zeitraum der Liste.
+
+### Bankumsätze buchen
+
+![Bankumsätze buchen: Gegenkonto fehlt, Bitte prüfen, Bereit zum Buchen, rechts der gewählte Umsatz (Testdaten)](bilder/fi-neu-bankumsaetze.png)
+
+1. Klicke auf **Bankumsätze buchen**. Schon abgerufene Umsätze erscheinen von selbst; **Von der Bank abrufen** holt neue. Eine Datei legst du unter **Datei oder Zeitraum** ab.
+2. Die Umsätze sind sortiert: **Gegenkonto fehlt**, **Bitte prüfen**, **Bereit zum Buchen**, **Später klären**, **Schon gebucht**. Sichere Treffer stehen gleich unter **Bereit zum Buchen**.
+3. Klicke einen Umsatz an und kontiere ihn rechts: Rechnung, Gegenkonto, **Betrag aufteilen**, Buchungstext, Notiz, Beleg. **Passt, weiter** macht ihn bereit und öffnet den nächsten.
+4. Unten bucht **… Umsätze buchen** alles, was bereit ist. Der Rest bleibt stehen.
+
+Was du eingetragen hast, bleibt gespeichert, auch wenn du die Seite verlässt oder die Umsätze neu lädst (120 Tage, für alle Kassenwarte sichtbar). **Noch offen** zeigt, wie viel danach noch zum Endsaldo der Bank fehlt. Beim Öffnen der Seite bucht das Portal nichts; nur **Von der Bank abrufen** und eine neue Datei stoßen die **Automatik** an, wenn sie eingeschaltet ist.
+
+### Neue Ansicht auf dem Handy
+
+![Neue Ansicht auf dem Handy: Aufgaben, Suche und Buchungen untereinander (Testdaten)](bilder/fi-neu-handy.png)
+
+Alles steht untereinander. Tippe auf eine Buchung, um sie als Fenster zu öffnen; mit **Scannen** fotografierst du den Beleg gleich dazu.
 
 ## Buchungen anzeigen
 
@@ -529,6 +603,11 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **So geht es:** Symbol **Beleg zuordnen** → Dokumente anhaken (**Per ID hinzufügen** für schon vergebene) → **Zuordnen**; oder Datei auf die Spalte ziehen bzw. Strg+V im Belegdialog; am Handy im Belegdialog **Scannen**.
 - **Wer darf:** wie Importieren.
 - **Danach:** Der Beleg hängt an der Buchung (bei Sammelbeleg an allen Buchungen mit gleicher externer Nummer); neue Dateien werden vorher in Paperless abgelegt.
+
+### Kein Beleg nötig setzen / aufheben
+- **So geht es:** neue Ansicht → Buchung wählen oder **Fehlende Belege** → **Kein Beleg nötig** → **Grund** → **Übernehmen**; zurück mit **Markierung aufheben**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Die Buchung zählt nicht mehr als Buchung ohne Beleg. Der Vorgang steht in der Änderungshistorie.
 
 ### Beleg einer früheren Zahlung übernehmen
 - **So geht es:** Symbol oder Gegenkonto-Name → frühere Buchung wählen → **Beleg verknüpfen**.

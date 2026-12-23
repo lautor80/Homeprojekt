@@ -37,6 +37,9 @@ export function nenntAbsender(korrespondent: string, text: string): boolean {
   return !!erstes && namensTeile(text).includes(erstes);
 }
 
+/** Zahlung höchstens 10 Tage vor bis 60 Tage nach dem Belegdatum */
+export const zeitlichPassend = (belegDatum: string | null, zahlung: string) => !!belegDatum && zahlung >= addTage(belegDatum, -TAGE_VOR) && zahlung <= addTage(belegDatum, TAGE_NACH);
+
 const passt = (b: OffenerBeleg, z: FreieBuchung) => b.betrag !== null && !!b.datum && runden(Math.abs(b.betrag)) === runden(Math.abs(z.betrag))
   && z.datum >= addTage(b.datum, -TAGE_VOR) && z.datum <= addTage(b.datum, TAGE_NACH);
 
@@ -67,6 +70,7 @@ export async function freieBuchungen(db: Db, von: string): Promise<FreieBuchung[
      where b.datum >= ${von} and b.storno_zu is null
        and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
        and not exists (select 1 from tco.fipapermap m where m.internenr = b.internenr)
+       and not exists (select 1 from tco.fi_kein_beleg n where n.internenr = b.internenr)
      group by b.internenr having count(distinct b.konto) = 1 and sum(coalesce(b.soll, 0) - coalesce(b.haben, 0)) <> 0`;
   return rows.map((r) => ({ internenr: r.internenr as string, datum: r.datum as string, betrag: runden(Number(r.betrag)), text: (r.text as string) ?? '' }));
 }
