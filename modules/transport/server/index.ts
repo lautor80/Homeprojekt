@@ -12,7 +12,7 @@ import {
   naechsteNummer, num, nummerVorschau, rechnungsbetrag, traegerVorschlag, werteLesen, type Adresse, type Stop,
 } from './data.js';
 import { fahrtenBereinigen, routenSchluessel, unternehmerText, zusammenfuehrenPruefen, type Kandidat } from './fahrten.js';
-import { condense, heute } from './format.js';
+import { condense, heute, netto } from './format.js';
 import { abrechnungsStatus, ladeTermine } from './abrechnung.js';
 import { belegeJeAuftrag } from './belege.js';
 import { rechnungPdf } from './pdf/rechnung.js';
@@ -251,7 +251,7 @@ async function routes(app: FastifyInstance) {
     const jahr = q.jahr && q.jahr !== 'ALL' ? q.jahr : null;
     const tage = q.fakt && q.fakt !== 'ALL' ? Number(q.fakt) : null;
     const rows = await sql`
-      select a.auftragsnr, a.kennzeichen, a.anlagedatum, a.frachtpreis_ek, a.frachtpreis_vk, a.rgbetrag,
+      select a.auftragsnr, a.kennzeichen, a.anlagedatum, a.frachtpreis_ek, a.frachtpreis_vk, a.rgbetrag, a.steuerrelevant,
              a.faktura, a.fakturadatum, a.dok_fehlen, a.abgeschlossen_am, a.abgeschlossen_grund, a.bezahlt_am,
              a.faktura_reserviert, a.rechnung_vermerk,
              k.kundenname as kunde_txt, u.kundenname as unternehmer_txt,
@@ -283,7 +283,8 @@ async function routes(app: FastifyInstance) {
     // Lade-/Entladezeiten und Abrechnungsstatus nur mit Recht (und eingeschalteter Funktion, siehe funktionen.ts)
     const mitZeiten = can(req, P.ladezeiten);
     const mitAbrechnung = can(req, P.abrechnung);
-    const ziel = mitAbrechnung ? (await firmaLesen()).zahlungsziel_tage : 0;
+    const firma = await firmaLesen();
+    const ziel = mitAbrechnung ? firma.zahlungsziel_tage : 0;
     // Belege in Paperless je Auftrag: aus dem Posteingang (Dokument kam aus einer E-Mail) bzw. eigene Ablage (alles andere)
     const belege = can(req, P.belege) && rows.length ? belegeJeAuftrag(await sql`
       select ad.auftragsnr,
@@ -319,6 +320,8 @@ async function routes(app: FastifyInstance) {
         ek: num(r.frachtpreis_ek),
         vk: num(r.frachtpreis_vk) + (w?.vk ?? 0),
         betrag: num(r.rgbetrag),
+        // Einnahmen der Baumansicht: Rechnungsbetrag ohne Mehrwertsteuer
+        netto: netto(num(r.rgbetrag), r.steuerrelevant ? 'S' : 'E', firma.ust_satz),
         faktura: r.faktura,
         fakturadatum: isoDate(r.fakturadatum),
         // zur Korrektur geöffnet: Rechnungsnummer vorgemerkt, Auftrag wieder offen und bearbeitbar

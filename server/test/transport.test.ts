@@ -551,6 +551,7 @@ test('Mehrere Fahrten in einem Auftrag: speichern, Transportauftrag und E-Mail j
   assert.match(zeile.unternehmerNamen, /Eins.*Zwei/);
   assert.equal(zeile.fahrten, 2);
   assert.equal(zeile.vk, 525.5);
+  assert.equal(zeile.netto, 400, 'Einnahmen der Baumansicht: 476 € ohne Mehrwertsteuer – Saldo 400 − 525,50');
   // Transportauftrag je Fahrt; eine Fahrt, die es nicht gibt, ist ein Fehler
   for (const id of [nr, `${nr}-1`, `${nr}-2`]) {
     const p = await call('GET', `${T}/pdf/T/${id}`);
