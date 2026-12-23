@@ -439,7 +439,7 @@ const mod: WebModule = {
             { text: 'Mitglieder-Analyse', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
             // runde Geburtstage, Vereinsjubiläen und Ehrungen – Geburtsdaten nur mit „Mitglieder anzeigen“
             { text: 'Geburtstage und Jubiläen', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
-            // Auskunft nach Art. 15 DSGVO und Löschfristen – reine Auswertung, es wird nichts gelöscht
+            // Auskunft nach Art. 15 DSGVO, Löschfristen und Bereinigung nach dem Austritt
             { text: 'Datenauskunft', icon: 'shield', path: '/tco/datenauskunft', permission: 'tco.datenauskunft:display' },
           ],
         },
