@@ -298,7 +298,7 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   },
   {
     id: 'tco.kiverbrauch.abruf', app: 'Claude-Verbrauch', text: 'Täglicher Abruf',
-    beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch von TC Oberthal jede Nacht von Anthropic. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
+    beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch von TC Oberthal jede Nacht von Anthropic und, wenn eingerichtet, die Kosten von OpenAI. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
     hinweis: 'Den ganzen Claude-Verbrauch von TC Oberthal schaltet die App „Claude-Verbrauch“ ab.',
   },
 ];
