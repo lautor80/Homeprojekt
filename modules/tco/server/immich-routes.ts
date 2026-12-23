@@ -10,6 +10,7 @@ import { BusinessError } from '../../../server/src/errors.js';
 import { ImmichError } from '../../../server/src/lib/immich.js';
 import { hasPermission } from '../../../server/src/permissions.js';
 import { immichLesen } from './immich.js';
+import { verwendungen } from './veroeffentlichen/bild-verwendung.js';
 
 /** Rechte, mit denen die Auswahl offen ist (eines genügt) */
 export const IMMICH_AUSWAHL_RECHTE = ['tco.vorstand:folie', 'tco.veroeffentlichen:edit', 'tco.verzehr:admin'];
@@ -51,7 +52,10 @@ export async function immichRoutes(app: FastifyInstance) {
     const q = z.object({ album: kennung.optional() }).parse(req.query);
     const immich = await zugang();
     const bilder = await mitImmich(() => immich.bilder(q.album ?? null, IMMICH_AUSWAHL_MAX));
-    return { bilder, max: IMMICH_AUSWAHL_MAX };
+    // Veröffentlichen: zeigen, wo ein Foto schon steht
+    if (!hasPermission(req.user!.permissions, 'tco.veroeffentlichen:edit')) return { bilder, max: IMMICH_AUSWAHL_MAX };
+    const v = await verwendungen(bilder.map((b) => b.id));
+    return { bilder: bilder.map((b) => ({ ...b, verwendet: v.get(b.id) ?? [] })), max: IMMICH_AUSWAHL_MAX };
   });
   /** Miniatur eines Fotos (für <img>; der Browser darf sie kurz zwischenspeichern) */
   app.get('/immich/bilder/:id/miniatur', darf, async (req, reply) => {

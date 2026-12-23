@@ -13,7 +13,7 @@ import './immich.css';
 
 const IM = `${TCO}/immich`;
 interface Album { id: string; name: string; anzahl: number }
-interface Foto { id: string; dateiname: string; datum: string | null }
+interface Foto { id: string; dateiname: string; datum: string | null; /** Kanäle, auf denen es schon steht */ verwendet?: string[] }
 const datumText = (iso: string | null) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 
 export function ImmichAuswahl({ onClose, onWahl, onMehrere, max: hoechstens = 1, startAlbum, hinweis }: {
@@ -97,6 +97,7 @@ export function ImmichAuswahl({ onClose, onWahl, onMehrere, max: hoechstens = 1,
                   {onMehrere && nr > 0 && <span className="portal-immich__nr" aria-hidden="true">{nr}</span>}
                   <img src={`${IM}/bilder/${f.id}/miniatur`} alt={f.dateiname} loading="lazy" />
                   <span className="portal-immich__name">{f.dateiname}</span>
+                  {!!f.verwendet?.length && <span className="portal-immich__name portal-muted">schon verwendet: {f.verwendet.join(', ')}</span>}
                 </button>
               ); })}
             </div>

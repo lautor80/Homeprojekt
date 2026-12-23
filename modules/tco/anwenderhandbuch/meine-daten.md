@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 10
 apps: /tco/meine-daten
 fuer: Mitglieder, Hallennutzer
-stand: 2026-12-15
+stand: 2026-12-23
 ---
 Hier siehst du, was der Verein über dich gespeichert hat: Kontaktdaten, Bankverbindung, Verträge, Familie, Gruppen und Dokumente. Kleine Änderungen machst du selbst, alles, was Geld oder die Mitgliedschaft betrifft, reichst du beim Vorstand ein.
 
@@ -64,6 +64,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** **Kontaktdaten** → **Ändern** → Anschrift, Telefon, Mobil, E-Mail, Versandweg, Bildrechte → **Sichern**.
 - **Wer darf:** Mitglieder und Hallennutzer.
 - **Danach:** Die Änderung gilt sofort; eine neue E-Mail-Adresse ist auch die Adresse deines Zugangs. Name, Geburtsdatum und Eintritt ändert nur der Vorstand.
+
+### Foto-Einwilligung geben oder ändern
+- **So geht es:** Hast du noch nie geantwortet, fragt dich das Portal nach der Anmeldung **Dürfen wir Fotos zeigen?**, auch für deine Kinder. Wähle Ja oder Nein und **Antwort speichern**; **Später** verschiebt die Frage. Ändern kannst du deine Antwort jederzeit unter **Kontaktdaten** → **Ändern**.
+- **Wer darf:** Mitglieder für sich, Eltern für minderjährige Kinder, für die sie zahlen. Die Antwort für ein Kind ändert später der Vorstand.
+- **Danach:** Der Verein zeigt Fotos nur bei einem Ja. Ein Nein hat keine Nachteile.
 
 ### Bankverbindung ändern
 - **So geht es:** **Beitragszahlung** → **Bankverbindung ändern** → Kontoinhaber, **Neue IBAN**, Haken zur Ermächtigung → **Sichern**.

@@ -12,6 +12,7 @@ import { MG, type Liste, type Status } from './typen';
 import { GR, type Gruppe, type GruppenDaten } from '../gruppen/typen';
 import { MitgliedDetail } from './Detail';
 import { NeuDialog } from './NeuDialog';
+import { FotoEinwilligungen } from './FotoEinwilligungen';
 import { fehlerMelden } from '@core/fehler';
 
 const STATUS_TEXT: Record<Status, string> = { AKTIV: 'Aktive Mitglieder', AUSGETRETEN: 'Ausgetreten', SCHNUPPER: 'Schnuppertraining', KUNDEN: 'EP3-Kunden', ELTERN: 'Zahler / Eltern', UNZUSTELLBAR: 'E-Mail unzustellbar', ALLE: 'Alle Personen' };
@@ -34,6 +35,7 @@ export function Mitglieder() {
   const [liste, setListe] = useState<Liste | null>(null);
   const [adrnr, setAdrnr] = useState<string | null>(() => new URLSearchParams(window.location.search).get('adrnr'));
   const [neu, setNeu] = useState(false);
+  const [fotos, setFotos] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const laden = () => {
@@ -53,7 +55,11 @@ export function Mitglieder() {
 
   return (
     <AppPage varianten={{ repid: 'tco.mitglieder', ansicht: { status, suche, datumTyp, von, bis, gruppe }, onAnwenden: (a) => { setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setDatumTyp(feld(a, 'datumTyp', datumTyp)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setGruppe(feld(a, 'gruppe', gruppe)); } }} title="Mitglieder" subtitle={liste ? `${liste.anzahl.AKTIV} aktive Mitglieder · ${liste.anzahl.ALLE} Personen` : ''}
-             actions={edit ? <Button icon="add-employee" design="Emphasized" onClick={() => setNeu(true)}>Neues Mitglied</Button> : undefined}>
+             actions={<>
+               <Button icon="camera" design="Transparent" onClick={() => setFotos(true)}>Foto-Einwilligungen</Button>
+               {edit && <Button icon="add-employee" design="Emphasized" onClick={() => setNeu(true)}>Neues Mitglied</Button>}
+             </>}>
+      {fotos && <FotoEinwilligungen edit={edit} onClose={() => setFotos(false)} onMitglied={(a) => { setFotos(false); waehlen(a); }} />}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
       <MasterDetail
         masterWidth="22rem"

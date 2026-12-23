@@ -200,12 +200,12 @@ export async function loeschen(tx: Db, id: number): Promise<string> {
 
 // ---------------------------------------------------------------- Bilder
 
-export async function bildHinzufuegen(tx: Db, id: number, b: { dateiname: string; mime: string; inhalt: Buffer }, wer: Wer): Promise<number> {
+export async function bildHinzufuegen(tx: Db, id: number, b: { dateiname: string; mime: string; inhalt: Buffer; immich_id?: string | null }, wer: Wer): Promise<number> {
   await entwurf(tx, id);
   const [s] = await tx`select count(*)::int as n, coalesce(max(pos), -1)::int as pos from tco.pub_bilder where beitrag_id = ${id}`;
   if (s.n >= BILDER_MAX) throw new BusinessError(`Höchstens ${BILDER_MAX} Bilder je Beitrag.`);
-  const [r] = await tx`insert into tco.pub_bilder (beitrag_id, pos, dateiname, mime, groesse, inhalt)
-                       values (${id}, ${s.pos + 1}, ${b.dateiname}, ${b.mime}, ${b.inhalt.length}, ${b.inhalt}) returning id`;
+  const [r] = await tx`insert into tco.pub_bilder (beitrag_id, pos, dateiname, mime, groesse, inhalt, immich_id)
+                       values (${id}, ${s.pos + 1}, ${b.dateiname}, ${b.mime}, ${b.inhalt.length}, ${b.inhalt}, ${b.immich_id ?? null}) returning id`;
   await beruehrt(tx, id, wer);
   return r.id as number;
 }

@@ -21,7 +21,7 @@ export const STAMM_FELDER = ['anrede', 'strasse', 'plz', 'ort', 'telefon', 'tele
   'checkbox1', 'checkbox2', 'checkbox3', 'email_unzustellbar_seit', 'email_unzustellbar_grund', 'email_unzustellbar_adresse', 'email_unzustellbar_quelle'];
 /** Schritt 1: Tabellen (Spalte adrnr), deren Zeilen der Person entfallen */
 export const LOESCHEN = ['tco.sepa', 'tco.halle_zahlart', 'tco.kommpref', 'tco.vorkasse_person', 'tco.mgnotiz', 'tco.mitglieder_lk', 'tco.sp_profile',
-  'tco.kal_gruppe_mitglieder', 'tco.kal_gruppe_ausschluesse', 'tco.kein_glueckwunsch'];
+  'tco.kal_gruppe_mitglieder', 'tco.kal_gruppe_ausschluesse', 'tco.kein_glueckwunsch', 'tco.bild_einwilligung_anfrage', 'tco.bild_einwilligung_link'];
 /** Schritt 1: Kontaktfelder in anderen Tabellen (Spalte adrnr) */
 export const KONTAKT: Record<string, string[]> = {
   'tco.turnier_teilnehmer': ['email', 'telefon'], 'tco.umfrage_teilnahme': ['email'], 'tco.vz_belege': ['email', 'mobil'], 'tco.vs_sitzung_erinnerung': ['email'],
@@ -33,7 +33,7 @@ export const NAMEN: [string, string, string[]][] = [
   ['tco.oz_zahlungen', 'adrnr', ['name']], ['tco.platz_vorkasse', 'adrnr', ['kunde']], ['tco.abo_wunsch', 'adrnr', ['name']],
   ['tco.turnier_teilnehmer', 'adrnr', ['vorname', 'nachname']], ['tco.umfrage_teilnahme', 'adrnr', ['name']], ['tco.inv_ausleihe', 'adrnr', ['name']],
   ['tco.verleih_reservierung', 'adrnr', ['name']], ['tco.sb_verrechnung', 'adrnr', ['spieler']], ['tco.da_protokoll', 'adrnr', ['name']],
-  ['tco.zuw_kopf', 'adrnr', ['spender_name', 'spender_anschrift', 'spender_email']],
+  ['tco.bild_einwilligung', 'adrnr', ['von']], ['tco.zuw_kopf', 'adrnr', ['spender_name', 'spender_anschrift', 'spender_email']],
 ];
 export const ANONYM = 'Anonymisiert';
 

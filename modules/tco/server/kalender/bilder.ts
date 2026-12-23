@@ -41,13 +41,13 @@ export const albumName = (e: Pick<Termin, 'titel' | 'beginn'>) => `${tagIso(e.be
 export const bildBeschreibung = (e: Pick<Termin, 'titel' | 'beginn'>, von: string) =>
   `Hochgeladen von ${von} über das Vereinsportal – ${e.titel}, ${tagIso(e.beginn).split('-').reverse().join('.')}`;
 
-async function zugang(): Promise<Immich> {
+export async function zugang(): Promise<Immich> {
   const i = await immichLesen();
   if (!i) throw new BusinessError('Immich ist nicht eingerichtet (Administration → Schnittstellen → Immich).');
   return i.immich;
 }
 /** Fehler von Immich als verständliche Meldung (kein 500) */
-async function mitImmich<T>(tun: () => Promise<T>): Promise<T> {
+export async function mitImmich<T>(tun: () => Promise<T>): Promise<T> {
   try { return await tun(); } catch (e) {
     if (e instanceof ImmichError) throw new BusinessError(e.message, e.status === 404 ? 404 : 502);
     throw e;

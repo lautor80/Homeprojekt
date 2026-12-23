@@ -310,6 +310,12 @@ export interface Kopf {
 
 export const emailGueltig = (e: string) => !e || /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(e);
 
+export type EinwilligungQuelle = 'PORTAL' | 'LINK' | 'STAMM';
+/** Foto-Einwilligung: Antwort vermerken (einwilligung.ts); das Feld im Stamm (checkbox2) setzt der Aufrufer */
+export async function einwilligungMerken(tx: Db, adrnr: string, antwort: boolean, quelle: EinwilligungQuelle, von: string): Promise<void> {
+  await tx`insert into tco.bild_einwilligung (adrnr, antwort, quelle, am, von) values (${adrnr}, ${antwort}, ${quelle}, now(), ${von})
+           on conflict (adrnr) do update set antwort = excluded.antwort, quelle = excluded.quelle, am = excluded.am, von = excluded.von`;
+}
 export async function kopfSichern(tx: Db, adrnr: string, k: Kopf) {
   const m = await mitgliedLesen(tx, adrnr);
   if (!condense(k.nachname)) throw new BusinessError('Bitte einen Nachnamen angeben.');
@@ -324,6 +330,8 @@ export async function kopfSichern(tx: Db, adrnr: string, k: Kopf) {
              geschlecht = ${k.anrede === 'Herr' ? '1' : k.anrede === 'Frau' ? '2' : m.geschlecht},
              checkbox1 = ${k.datenschutz ? 'J' : 'N'}, checkbox2 = ${k.bildrechte ? 'J' : 'N'}
            where adrnr = ${adrnr}`;
+  // Foto-Einwilligung hier geändert (Mitgliederverwaltung oder „Meine Daten“): das ist eine Antwort, das Portal fragt nicht mehr
+  if (k.bildrechte !== (leer(m.checkbox2) === 'J')) await einwilligungMerken(tx, adrnr, k.bildrechte, 'STAMM', 'Mitgliedsstamm');
 }
 
 export interface Bank { zahlungsart: string; zahlungsweise: string; iban: string; bic: string; bank: string; abwkontoinh: string; adrnrkih: string }

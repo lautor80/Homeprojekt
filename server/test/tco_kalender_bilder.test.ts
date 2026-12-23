@@ -19,7 +19,7 @@ const { bildTyp } = await import('../../modules/tco/server/kalender/bilder.js');
 const { xmpBegleitdatei } = await import('../src/lib/immich.js');
 
 interface MockBild { name: string; sha1: string; sidecar: string; sidecarName: string; beschreibung: string; erstellt: string }
-const mock = { bilder: new Map<string, MockBild>(), alben: new Map<string, { name: string; ids: string[] }>(), albumNr: 0, stoerung: false };
+const mock = { papierkorb: [] as string[], bilder: new Map<string, MockBild>(), alben: new Map<string, { name: string; ids: string[] }>(), albumNr: 0, stoerung: false, tags: [] as string[] };
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c) => chunks.push(c));
@@ -30,6 +30,14 @@ const server = http.createServer((req, res) => {
     if (req.headers['x-api-key'] !== 'schluessel') return send(401, {});
     if (mock.stoerung) return send(503, { message: 'Wartung' });
     let t: RegExpExecArray | null;
+    if ((t = /^\/api\/albums\?assetId=(.+)$/.exec(u))) return send(200, [...mock.alben].filter(([, a]) => a.ids.includes(t![1])).map(([id]) => ({ id })));
+    if (u === '/api/assets' && m === 'DELETE') {
+      const ids = json().ids as string[];
+      mock.papierkorb.push(...ids); for (const a of mock.alben.values()) a.ids = a.ids.filter((x) => !ids.includes(x));
+      res.writeHead(204); return res.end();
+    }
+    if (u === '/api/tags' && m === 'PUT') return send(200, json().tags.map((x: string) => ({ id: encodeURIComponent(x), value: x })));
+    if ((t = /^\/api\/tags\/([^/]+)\/assets$/.exec(u))) { mock.tags.push(`${m} ${decodeURIComponent(decodeURIComponent(t[1]))} ${json().ids.join(',')}`); return send(200, []); }
     if (u === '/api/albums' && m === 'GET') return send(200, [...mock.alben].map(([id, a]) => ({ id, albumName: a.name, assetCount: a.ids.length })));
     if (u === '/api/albums' && m === 'POST') {
       await new Promise((ok) => setTimeout(ok, 30)); // Zeit für ein gleichzeitiges zweites Bild
@@ -49,7 +57,7 @@ const server = http.createServer((req, res) => {
       const sha1 = String(req.headers['x-immich-checksum']);
       const schon = [...mock.bilder].find(([, b]) => b.sha1 === sha1);
       if (schon) return send(200, { id: schon[0], status: 'duplicate' });
-      const id = `bild-${mock.bilder.size + 1}`, s = f.get('sidecarData') as File | null;
+      const id = `00000000-0000-4000-8000-${String(mock.bilder.size + 1).padStart(12, '0')}`, s = f.get('sidecarData') as File | null;
       mock.bilder.set(id, { name: (f.get('assetData') as File).name, sha1, sidecar: s ? await s.text() : '', sidecarName: s?.name ?? '', beschreibung: '', erstellt: String(f.get('fileCreatedAt')) });
       return send(201, { id, status: 'created' });
     }
@@ -62,7 +70,7 @@ const server = http.createServer((req, res) => {
       const b = mock.bilder.get(t[1]);
       if (!b) return send(404, {});
       if (m === 'PUT') b.beschreibung = json().description;
-      return send(200, { id: t[1], exifInfo: { description: b.beschreibung } });
+      return send(200, { id: t[1], originalFileName: b.name, fileCreatedAt: b.erstellt, exifInfo: { description: b.beschreibung } });
     }
     send(404, { u });
   });
@@ -199,4 +207,50 @@ test('Bildtypen und Begleitdatei', () => {
   assert.equal(bildTyp(Buffer.from('\0\0\0\x18ftypmp42\0\0\0\0', 'latin1')), null, 'Video');
   assert.equal(bildTyp(Buffer.from('%PDF-1.7')), null);
   assert.doesNotMatch(xmpBegleitdatei({ beschreibung: 'a</rdf:li><b>\u0001', urheber: '<x>' }), /<b>|<x>|\u0001/);
+});
+
+test('Bilder einer Person: nach Zusage und Hochlader, ersetzen und löschen; nur Pflege', async () => {
+  const P = `${K}/bilder`;
+  assert.equal((await anna('GET', `${P}/personen`)).status, 403);
+  assert.equal((await anna('GET', `${P}/person/${BEN}`)).status, 403);
+  await sql`insert into tco.kal_anmeldungen (event_id, adrnr, status) values (${spiel}, ${BEN}, 'ZUSAGE'), (${fest}, ${BEN}, 'ABSAGE') on conflict (event_id, adrnr) do update set status = excluded.status`;
+  let r = await admin('GET', `${P}/person/${BEN}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.dabei.map((b: any) => b.termin.titel), ['Medenspiel H40'], 'nur Veranstaltungen mit Zusage');
+  assert.deepEqual(r.body.eigene.map((b: any) => b.dateiname), ['c.png']);
+  const alt = r.body.dabei[0].immich_id as string;
+  assert.equal((await anna('DELETE', `${P}/immich/${alt}`)).status, 403);
+  assert.equal((await admin('POST', `${P}/immich/${alt}/ersetzen`, { data: PNG.toString('base64') })).status, 400, 'nur JPEG');
+  assert.deepEqual(mock.papierkorb, []);
+  const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('verpixelt')]);
+  r = await admin('POST', `${P}/immich/${alt}/ersetzen`, { data: `data:image/jpeg;base64,${JPG.toString('base64')}` });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const neu = r.body.immich_id as string;
+  assert.notEqual(neu, alt);
+  assert.deepEqual(mock.papierkorb, [alt]);
+  assert.deepEqual([...mock.alben.values()].find((a) => a.name.endsWith('H40'))!.ids, [neu], 'neue Fassung im selben Album, alte heraus');
+  assert.match(mock.bilder.get(neu)!.sidecar, /Person unkenntlich gemacht/);
+  assert.equal(mock.bilder.get(neu)!.erstellt, mock.bilder.get(alt)!.erstellt, 'Aufnahmedatum bleibt');
+  assert.deepEqual((await admin('GET', `${K}/${spiel}/bilder`)).body.bilder.length, 1);
+  assert.equal((await admin('DELETE', `${P}/immich/${neu}`)).status, 200);
+  assert.deepEqual((await admin('GET', `${K}/${spiel}/bilder`)).body.bilder, []);
+});
+
+
+test('Verwendete Fotos: Kanal in der Auswahl, Schlagwort in Immich – und wieder weg, wenn der Beitrag zurückgezogen ist', async () => {
+  const { verwendungen, schlagwoerterAbgleichen, bildVergessen } = await import('../../modules/tco/server/veroeffentlichen/bild-verwendung.js');
+  const foto = [...mock.bilder.keys()][0];
+  const [b] = await sql`insert into tco.pub_beitraege (titel) values ('Sommerfest') returning id`;
+  await sql`insert into tco.pub_bilder (beitrag_id, pos, dateiname, mime, groesse, inhalt, immich_id) values (${b.id}, 1, 'a.jpg', 'image/jpeg', 1, ${Buffer.from([1])}, ${foto})`;
+  assert.deepEqual((await verwendungen([foto])).get(foto), ['Beitrag in Arbeit']);
+  assert.equal((await schlagwoerterAbgleichen()).geaendert, 0, 'Entwurf bekommt kein Schlagwort');
+  await sql`insert into tco.pub_kanaele (beitrag_id, kanal, status, extern_status) values (${b.id}, 'WORDPRESS', 'OK', 'publish') on conflict (beitrag_id, kanal) do update set status = 'OK', extern_status = 'publish'`;
+  assert.deepEqual((await verwendungen([foto])).get(foto), ['Homepage']);
+  assert.equal((await schlagwoerterAbgleichen()).geaendert, 1);
+  assert.equal((await schlagwoerterAbgleichen()).geaendert, 0, 'zweiter Lauf ohne Änderung');
+  await sql`update tco.pub_kanaele set extern_status = 'draft' where beitrag_id = ${b.id}`;
+  assert.equal((await schlagwoerterAbgleichen()).geaendert, 1);
+  assert.deepEqual(mock.tags, [`PUT Veröffentlicht/Homepage ${foto}`, `DELETE Veröffentlicht/Homepage ${foto}`]);
+  await sql.begin((tx) => bildVergessen(tx as any, foto));
+  assert.equal((await verwendungen([foto])).size, 0);
 });

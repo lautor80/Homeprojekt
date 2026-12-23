@@ -115,6 +115,27 @@ export class Immich {
     const f = r.find((x) => !x.success && x.error !== 'not_found');
     if (f) throw new ImmichError(`Immich hat das Bild nicht aus dem Album genommen (${f.error ?? 'unbekannter Grund'}).`, 502);
   }
+  /** Alben, in denen ein Bild liegt */
+  async albenMit(assetId: string): Promise<string[]> {
+    return (await this.json<{ id: string }[]>(`/albums?assetId=${encodeURIComponent(assetId)}`)).map((a) => a.id);
+  }
+  /** Bilder in den Papierkorb legen; Immich leert ihn selbst (Standard nach 30 Tagen) */
+  async inPapierkorb(ids: string[]): Promise<void> {
+    await this.ruf('/assets', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, force: false }) });
+  }
+
+  // Schlagwörter (Rechte tag.create, tag.asset); „Oberbegriff/Unterbegriff“ legt Immich als Baum an
+  async schlagwort(name: string): Promise<string> {
+    const l = await this.post<{ id: string; value?: string }[]>('/tags', { tags: [name] }, 'PUT');
+    const t = l.find((x) => x.value === name) ?? l[l.length - 1];
+    if (!t) throw new ImmichError('Immich hat das Schlagwort nicht angelegt.', 502);
+    return t.id;
+  }
+  /** Schlagwort an Bilder setzen bzw. von Bildern nehmen; fehlende Bilder meldet Immich je Bild (kein Fehler) */
+  async schlagwortBilder(tagId: string, ids: string[], setzen: boolean): Promise<void> {
+    for (let i = 0; i < ids.length; i += 500) await this.post(`/tags/${encodeURIComponent(tagId)}/assets`, { ids: ids.slice(i, i + 500) }, setzen ? 'PUT' : 'DELETE');
+  }
+
   /** Beschreibung eintragen, wenn das Bild noch keine hat */
   async beschreibungErgaenzen(id: string, text: string): Promise<void> {
     const a = await this.json<{ exifInfo?: { description?: string | null } }>(`/assets/${encodeURIComponent(id)}`);
@@ -144,9 +165,9 @@ export class Immich {
   }
 
   /** Angaben zu einem Bild: Dateiname und Art (IMAGE, VIDEO …) */
-  async info(id: string): Promise<{ dateiname: string; art: string }> {
-    const a = await this.json<{ originalFileName?: string; type?: string }>(`/assets/${encodeURIComponent(id)}`);
-    return { dateiname: a.originalFileName ?? '', art: a.type ?? '' };
+  async info(id: string): Promise<{ dateiname: string; art: string; datum: string | null; beschreibung: string }> {
+    const a = await this.json<{ originalFileName?: string; type?: string; fileCreatedAt?: string; exifInfo?: { description?: string | null } }>(`/assets/${encodeURIComponent(id)}`);
+    return { dateiname: a.originalFileName ?? '', art: a.type ?? '', datum: a.fileCreatedAt ?? null, beschreibung: a.exifInfo?.description?.trim() ?? '' };
   }
 
   /** verkleinerte Fassung eines Bildes (Immich-Vorschau, JPEG oder WebP, ohne Kamera- und Ortsdaten) */

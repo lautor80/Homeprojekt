@@ -1,12 +1,12 @@
 /**
  * Bilder für Instagram aufbereiten (#699): Instagram nimmt über die Schnittstelle nur JPEG im Seitenverhältnis 4:5 bis
- * 1,91:1. Das Portal schneidet aus der Mitte zu (Regel in ./regeln.ts → igZuschnitt), verkleinert auf höchstens 1440 Pixel
+ * 1,91:1. Das Portal schneidet aus der Mitte zu (Regel in ./regeln.ts → igZuschnitt), verkleinert auf höchstens 1080 Pixel
  * Breite und speichert als JPEG. Reines JavaScript (jpeg-js, pngjs) – kein Bildprogramm im Container nötig.
  * Die Bilder im Beitrag sind schon beim Hochladen im Browser gedreht, verkleinert und ohne Ortsdaten gespeichert.
  */
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import { IG_BREITE_MAX, igZuschnitt, type Zuschnitt } from './regeln.js';
+import { IG_BREITE_MAX, PUB_BREITE_MAX, igZuschnitt, type Zuschnitt } from './regeln.js';
 
 interface Pixel { width: number; height: number; data: Uint8Array | Buffer }
 
@@ -56,7 +56,7 @@ export interface IgBild { inhalt: Buffer; breite: number; hoehe: number; verhael
 
 /**
  * Bild für Instagram: zugeschnitten auf `ziel` (Seitenverhältnis des ersten Bildes im Karussell) bzw. das eigene
- * innerhalb der Grenzen, höchstens 1440 Pixel breit, als JPEG (Qualität 88).
+ * innerhalb der Grenzen, höchstens 1080 Pixel breit, als JPEG (Qualität 88).
  */
 export function fuerInstagram(inhalt: Buffer, mime: string, ziel?: number): IgBild {
   const p = lesen(inhalt, mime);
@@ -64,4 +64,16 @@ export function fuerInstagram(inhalt: Buffer, mime: string, ziel?: number): IgBi
   const fertig = schneiden(p, z, Math.min(IG_BREITE_MAX, z.breite));
   const roh = jpeg.encode({ width: fertig.width, height: fertig.height, data: Buffer.from(fertig.data.buffer, fertig.data.byteOffset, fertig.data.byteLength) }, 88);
   return { inhalt: Buffer.from(roh.data), breite: fertig.width, hoehe: fertig.height, verhaeltnis: z.verhaeltnis };
+}
+
+/**
+ * Bild für einen Beitrag: höchstens 1080 Pixel breit, als JPEG, ohne Zuschnitt. Kleinere JPEG bleiben unverändert; WebP kann das
+ * Portal nicht umrechnen und lässt es, wie es ist.
+ */
+export function fuerBeitrag(inhalt: Buffer, mime: string): { inhalt: Buffer; mime: string } {
+  if (mime !== 'image/jpeg' && mime !== 'image/png') return { inhalt, mime };
+  const p = lesen(inhalt, mime);
+  if (p.width <= PUB_BREITE_MAX) return { inhalt, mime };
+  const f = schneiden(p, { x: 0, y: 0, breite: p.width, hoehe: p.height, verhaeltnis: p.width / p.height }, PUB_BREITE_MAX);
+  return { inhalt: Buffer.from(jpeg.encode({ width: f.width, height: f.height, data: Buffer.from(f.data.buffer, f.data.byteOffset, f.data.byteLength) }, 88).data), mime: 'image/jpeg' };
 }
