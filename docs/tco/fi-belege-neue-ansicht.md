@@ -17,7 +17,7 @@ Torsten, 23.12.2026: Alle Vorschläge aus dem Entwurf einbauen, den bisherigen S
 | `PUT /fi/bank/entwurf` | angefangene Kontierung je Umsatz merken bzw. verwerfen | `tco.fi:buchen` |
 
 - **Belegvorschläge** (`fi/belegfehlt.ts`, `vorschlaegeBilden`): Punkte für Betrag, Rechnungsnummer im Titel, Absender und Zeitraum (10 Tage vor bis 60 Tage nach dem Belegdatum). `genau` nur bei Betrag + Zeitraum + (Absender oder Nummer) und ohne gleich guten zweiten Treffer; nur das wird vorausgewählt. Dazu der Dauerbeleg wie im Bankimport (nur für die ersten 60 Buchungen). In der Kontrollliste abgelehnte Paare entfallen.
-- **Kein Beleg nötig:** `tco.fi_kein_beleg` (Migration 256, Änderungsbeleg `FIBELEG`). Zählt nicht in Kachel „Buchungen ohne Beleg“, Belegautomatik und Aufgabenleiste; erscheint in Liste, Belegdialog und Kassenprüfung. `belegeZuordnen` löscht die Markierung.
+- **Kein Beleg nötig:** `tco.fi_kein_beleg` (Migration 261, Änderungsbeleg `FIBELEG`). Zählt nicht in Kachel „Buchungen ohne Beleg“, Belegautomatik und Aufgabenleiste; erscheint in Liste, Belegdialog und Kassenprüfung. `belegeZuordnen` löscht die Markierung.
 - **Angefangene Kontierung:** `tco.fi_import_entwurf`, Schlüssel = Prüfsumme aus Datum, Betrag, Name, Zweck und laufender Nummer (`fi/entwurf.ts`, vor dem Maskieren gebildet). Gelöscht beim Buchen, sonst nach 120 Tagen.
 
 Tests: `server/test/tco_fi_neue_ansicht.test.ts`, `server/test/tco_fi_neue_ansicht_regeln.test.ts`, `e2e/tests/fi-neu.spec.ts`.
