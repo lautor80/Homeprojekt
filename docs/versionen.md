@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 23.12.2026 | KW 52 | 55 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 23.12.2026 | KW 52 | 56 | 2 | 2 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 23.12.2026 · KW 52 · 55 Änderungen
+21.12.2026 – 23.12.2026 · KW 52 · 56 Änderungen
 
-Schwerpunkte: TC Oberthal 29 · Euroflex 4 · Vermietung 2 · Portalbasis 20
+Schwerpunkte: TC Oberthal 30 · Euroflex 4 · Vermietung 2 · Portalbasis 20
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
 
@@ -57,6 +57,7 @@ Schwerpunkte: TC Oberthal 29 · Euroflex 4 · Vermietung 2 · Portalbasis 20
 - 22.12.2026 [#960](https://github.com/lautor80/Homeprojekt/pull/960) Vorstandssitzung: linke Seite lässt sich ausblenden
 - 23.12.2026 [#961](https://github.com/lautor80/Homeprojekt/pull/961) Ideenbox: eigene Ideen ändern und löschen, bis der Vorstand reagiert
 - 23.12.2026 [#963](https://github.com/lautor80/Homeprojekt/pull/963) Hallenauswertung: Abo-Preis je Serie nur einmal zählen
+- 23.12.2026 [#965](https://github.com/lautor80/Homeprojekt/pull/965) Platz buchen: freie Hallenstunden anbieten lassen (Opt-in) und Preisklasse für schwache Zeiten
 
 **Fehlerbehebung**
 
