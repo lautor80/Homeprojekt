@@ -188,9 +188,9 @@ test('Regeln: Bildunterschrift ohne Formatierung mit Hinweis auf den Link in der
   assert.deepEqual(igZuschnitt(1000, 1000, 1.5), { x: 0, y: 166, breite: 1000, hoehe: 667, verhaeltnis: 1.5 });
 });
 
-test('Bild für Instagram: JPEG zugeschnitten und auf 1440 Pixel verkleinert, PNG mit Transparenz auf Weiß', () => {
+test('Bild für Instagram: JPEG zugeschnitten und auf 1080 Pixel verkleinert, PNG mit Transparenz auf Weiß', () => {
   let r = fuerInstagram(jpg(3000, 1000), 'image/jpeg');
-  assert.deepEqual(groesse(r.inhalt), [1440, 754]);
+  assert.deepEqual(groesse(r.inhalt), [1080, 565]);
   assert.equal(r.verhaeltnis, 1.91);
   r = fuerInstagram(jpg(300, 600), 'image/jpeg', 1.91);
   assert.deepEqual(groesse(r.inhalt), [300, 157]);

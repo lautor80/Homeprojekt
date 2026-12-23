@@ -17,3 +17,17 @@ Ende und Zahler sind änderbar für Verträge des Mitglieds und der Personen, di
 *Prüfen* zeigt alle geplanten Änderungen und fachlichen Hinweise ohne zu schreiben; *Ausführen* sichert in einer Transaktion mit Notiz am Mitglied und Änderungsbeleg und erzeugt auf Wunsch Mitgliederinformation bzw. Kündigungsbestätigung (Ablage in Paperless, E-Mail an die Person mit Kopie an den Verein, Download). Endpunkte `GET /mitglieder/m/:adrnr/vorgang`, `POST /mitglieder/vorgang/pruefen`, `POST /mitglieder/vorgang`; Logik `modules/tco/server/mitglieder/vorgaenge.ts`
 
 **Bankverbindung:** Knopf *IBAN prüfen* (Anlage und Ändern) verprobt Länge und Prüfziffer auf dem Server und trägt BIC und Kreditinstitut ein – aus dem Bankleitzahlen-Verzeichnis der Bundesbank (`tco.bankleitzahlen`, Migration 057; Datei von bundesbank.de einmalig über den Dialog laden, `POST /mitglieder/bank/blz`), ersatzweise aus Bankverbindungen im eigenen Bestand mit derselben Bankleitzahl; die IBAN geht an keinen fremden Dienst (`POST /mitglieder/bank/pruefen`). **Neues SEPA-Mandat** im Reiter Bank & SEPA (`POST /mitglieder/m/:adrnr/sepa`, Recht `tco.bankdaten:edit`, Änderungsbeleg `SEPA_NEU`): bei Lastschrift mit gültiger IBAN und ohne aktives Mandat, angelegt beim Zahler; das Formular kommt über Unterlage „SEPA-Lastschriftmandat“
+
+## Foto-Einwilligung nachholen (23.12.2026)
+
+Der Mitgliedsantrag fragt die Einwilligung ab, Mitglieder von früher wurden nie gefragt. Maßgeblich bleibt das Feld „Verwendung
+Bild/Name“ (`checkbox2`). `tco.bild_einwilligung` (Migration 256) hält je Mitglied die letzte Antwort mit Zeitpunkt und Weg fest. Offen
+ist, wer aktiv ist, kein „J“ hat und nie geantwortet hat; auch ein Nein ist eine Antwort.
+
+- **Im Portal:** `FotoWaechter` fragt nach der Anmeldung einmal, für sich (nur Volljährige) und für minderjährige Kinder, für die man zahlt.
+- **Per E-Mail:** *Mitglieder → Foto-Einwilligungen → Offene per E-Mail fragen*. Je Adresse eine E-Mail (Mailtext
+  `mitglied.fotoeinwilligung`) mit einem Link je Person, `/foto-einwilligung?k=…`, 90 Tage gültig, gespeichert nur als Hash. Erneut
+  frühestens nach 14 Tagen. Bei Minderjährigen geht sie an den Zahler.
+- **Änderungen** in der Mitgliederverwaltung und unter „Meine Daten“ zählen als Antwort (`kopfSichern`).
+- Die Einwilligung deckt nur die Veröffentlichung, **keine Gesichtserkennung**; die bräuchte eine eigene, ausdrückliche Einwilligung.
+- `server/mitglieder/einwilligung.ts`, Test `server/test/tco_foto_einwilligung.test.ts`.

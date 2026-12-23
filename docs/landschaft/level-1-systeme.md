@@ -8,7 +8,7 @@ flowchart LR
   subgraph CLIENT["Endnutzer · Client-Zugang"]
     BROWSER["Browser"]
     PHONE["Smartphone"]
-    OEFF["Öffentliche Seiten<br/>/beitritt · /schnuppertraining · /registrierung-bestaetigen · /einladung · /schluessel-quittung · /zahlung-ergebnis · /aufgabe · /notfall · /turnier · /turnier-live · /umfrage · /turnier-mein · /turnier-platz"]
+    OEFF["Öffentliche Seiten<br/>/beitritt · /schnuppertraining · /registrierung-bestaetigen · /einladung · /schluessel-quittung · /zahlung-ergebnis · /aufgabe · /notfall · /turnier · /turnier-live · /umfrage · /foto-einwilligung · /turnier-mein · /turnier-platz"]
   end
   subgraph STACK["Heimserver · Docker-Stack (Portainer)"]
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
@@ -163,7 +163,7 @@ flowchart LR
 | Dokumente | Dokumenten-Upload | `/tco/upload` | `tco.upload:execute` | Belege gesammelt nach Paperless |
 | Dokumente | Dokumentensuche | `/tco/dokumentsuche` | `tco.dokumentsuche:display` | Volltextsuche in Paperless |
 
-**Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/aufgabe`, `/notfall`, `/turnier`, `/turnier-live`, `/umfrage`, `/turnier-mein`, `/turnier-platz`
+**Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/aufgabe`, `/notfall`, `/turnier`, `/turnier-live`, `/umfrage`, `/foto-einwilligung`, `/turnier-mein`, `/turnier-platz`
 
 ## Schnittstellen (n8n-Workflows)
 
@@ -287,7 +287,7 @@ flowchart LR
 | lsvs | 9 |
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
-| mitglieder | 85 |
+| mitglieder | 91 |
 | platz | 110 |
 | praesentation | 12 |
 | produkte | 6 |

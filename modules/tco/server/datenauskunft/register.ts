@@ -525,6 +525,17 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'foto_einwilligung', gruppe: G.verein, titel: 'Foto-Einwilligung: letzte Antwort', tabelle: 'tco.bild_einwilligung', bezug: 'adrnr', art: 'adrnr', sortierung: 't.am',
+    felder: [
+      { spalte: 'antwort', titel: 'Veröffentlichung erlaubt', sql: "case when t.antwort then 'Ja' else 'Nein' end" }, { spalte: 'am', titel: 'Geantwortet am', art: 'zeitpunkt' },
+      { spalte: 'quelle', titel: 'Weg', sql: "case t.quelle when 'PORTAL' then 'im Portal' when 'LINK' then 'Link aus der E-Mail' else 'Mitgliedsstamm' end" },
+    ],
+  },
+  {
+    id: 'foto_anfrage', gruppe: G.verein, titel: 'Foto-Einwilligung: Anfrage per E-Mail', tabelle: 'tco.bild_einwilligung_anfrage', bezug: 'adrnr', art: 'adrnr', sortierung: 't.angefragt_am',
+    felder: [{ spalte: 'angefragt_am', titel: 'Angefragt am', art: 'zeitpunkt' }, { spalte: 'fehler', titel: 'Hinweis zum Versand' }],
+  },
+  {
     id: 'kalender_bilder', gruppe: G.verein, titel: 'Vereinskalender: hochgeladene Bilder (liegen in Immich)', tabelle: 'tco.kal_bilder', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 't.am',
     felder: [
@@ -874,6 +885,7 @@ export const QUELLEN: Quelle[] = [
  */
 export const AUSNAHMEN: Record<string, string> = {
   'tco.vs_wahl_amt.bisher_adrnr': 'nur Vorbelegung der Vorstandswahl mit dem bisherigen Amtsinhaber – das Amt selbst steht in den Gruppenrollen (Quelle Mitgliedergruppen)',
+  'tco.bild_einwilligung_link.adrnr': 'technischer Schlüssel der persönlichen Links zur Foto-Einwilligung (nur Hash, nach 90 Tagen gelöscht) – Anfrage und Antwort stehen in der Auskunft',
   'tco.kal_fahrt_hinweis.adrnr': 'nur Merker, dass ein Push-Hinweis zur Fahrgemeinschaft schon verschickt wurde – Fahrten und Mitfahrten selbst stehen in der Auskunft',
   'tco.familienverknuepfungen.adrnr_b': 'von der Quelle „Familienverknüpfungen“ über die Bedingung (adrnr_a oder adrnr_b) erfasst',
   'tco.da_protokoll.adrnr': 'Protokoll der Datenauskünfte selbst – erscheint in der App „Datenauskunft“ (Reiter Protokoll), nicht in der Auskunft',

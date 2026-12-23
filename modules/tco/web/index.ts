@@ -7,6 +7,7 @@ import { Ablage } from './upload/Ablage';
 import { tcoZusatz } from './dashboard/ArbeitsvorratZusatz';
 import { NaechsteTermine } from './kalender/NaechsteTermine';
 import { nurMitglied } from './kalender/nurMitglied';
+import { FotoWaechter } from './mitglieder/FotoWaechter';
 import { BuchungssperreWaechter } from './platz/Buchungssperre';
 import { api } from '@core/api';
 import type { EinstellungsGruppe, TileKpi } from '@core/platform';
@@ -46,6 +47,7 @@ const Jubilaeen = nachSeite(() => import('./jubilaeen/Jubilaeen'), 'Jubilaeen');
 const JubilaeenKapitel = nachSeite(() => import('./jubilaeen/Jubilaeen'), 'JubilaeenKapitel');
 const TurnierAnmeldung = nachSeite(() => import('./turnier/TurnierAnmeldung'), 'TurnierAnmeldung');
 const TurnierLive = nachSeite(() => import('./turnier/TurnierLive'), 'TurnierLive');
+const FotoLink = nachSeite(() => import('./mitglieder/FotoLink'), 'FotoLink');
 const UmfrageLink = nachSeite(() => import('./umfragen/UmfrageLink'), 'UmfrageLink');
 const TurnierMein = nachSeite(() => import('./turnier/TurnierMein'), 'TurnierMein');
 const SpassPlatz = nachSeite(() => import('./turnier/spass/SpassPlatz'), 'SpassPlatz');
@@ -301,6 +303,8 @@ const mod: WebModule = {
     { component: BuchungssperreWaechter, permission: 'tco.platzbuchung:edit' },
     // Hallen-Lastschrift: einmalige Frage nach der Zahlart der Hallenrechnungen (nur eingeschaltet und bei Hallenbuchern)
     { component: ZahlartWaechter, permission: 'tco.platzbuchung:edit' },
+    // Foto-Einwilligung: einmalige Frage an Mitglieder, die noch nie geantwortet haben (für sich und ihre Kinder)
+    { component: FotoWaechter, permission: 'tco.meinedaten:edit' },
   ],
   // Arbeitsvorrat der Startseite (#232, V2): Knopf „Zahlungsdaten“ an Einträgen „Überweisung an Einreicher“, „Bearbeiten“ an Kündigungen.
   // Den Hinweis „n neu“ zeigt der Kern am Menüeintrag „Start“ (web/src/arbeitsvorrat.tsx).
@@ -666,6 +670,8 @@ const mod: WebModule = {
     { pfad: '/turnier-live', component: TurnierLive },
     // persönlicher Link aus der Einladung zu einer Umfrage
     { pfad: '/umfrage', component: UmfrageLink },
+    // persönlicher Link aus der E-Mail: Foto-Einwilligung ohne Anmeldung beantworten
+    { pfad: '/foto-einwilligung', component: FotoLink },
     { pfad: '/turnier-mein', component: TurnierMein },
     { pfad: '/turnier-platz', component: SpassPlatz },
   ],

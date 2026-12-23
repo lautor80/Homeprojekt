@@ -29,6 +29,9 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.bankleitzahlen` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.beitrag` | ● | ● |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.beitrag_pr` | ● | ● |  |  |  |  |  |  |  |  |  |  | ● |  |
+| `tco.bild_einwilligung` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
+| `tco.bild_einwilligung_anfrage` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
+| `tco.bild_einwilligung_link` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.bookings` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.bookings_ch` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.bookingstxt` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |

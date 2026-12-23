@@ -356,7 +356,9 @@ export const IG_TEXT_MAX = 2200;
 export const IG_HASHTAGS_MAX = 30;
 export const IG_VERHAELTNIS_MIN = 0.8;    // 4:5 hoch
 export const IG_VERHAELTNIS_MAX = 1.91;   // 1,91:1 quer
-export const IG_BREITE_MAX = 1440;
+export const IG_BREITE_MAX = 1080;
+/** Breite aller Bilder in Beiträgen (Torsten, 23.12.2026: zum Veröffentlichen auf 1080 heruntergerechnet, das Original bleibt in Immich) */
+export const PUB_BREITE_MAX = 1080;
 export const IG_LINK_HINWEIS = 'Mehr dazu: Link in der Bio.';
 
 /**

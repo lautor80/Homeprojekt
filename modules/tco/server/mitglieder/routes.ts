@@ -44,6 +44,7 @@ import { ablehnen, ablehnungMitteilen, abschliessen, bestaetigungPdf, bestaetigu
 import { emailUnzustellbarAufheben, emailUnzustellbarSetzen } from '../emailsperre.js';
 import * as aenderung from './aenderung.js';
 import { gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, manuellBestaetigen, mitgliedGruppen, personenDerGruppe, selbstSperre, zuordnenPruefen, zuordnenSperre, zuordnenText } from '../gruppen/logik.js';
+import { ABSTAND_TAGE, anfragenStarten, antwortImPortal, antwortUeberLink, linkLesen, offeneFuerBenutzer, uebersicht as fotoUebersicht, versandLaeuft } from './einwilligung.js';
 import { vorkassePersonSetzen } from '../platz/vorkasse-person.js';
 
 export const P_MG = { display: 'tco.mitglieder:display', edit: 'tco.mitglieder:edit' };
@@ -175,6 +176,32 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       return text;
     }, { action: 'SELBSTAUSKUNFT' }) };
   });
+  // ---------------------------------------------------------------- Foto-Einwilligung nachholen (einwilligung.ts)
+  app.get('/mitglieder/foto-einwilligung/ich', selbst, async (req) => ({ verein: (await vereinLesen()).name, personen: req.user?.id ? await offeneFuerBenutzer(DB, req.user.id) : [] }));
+  app.post('/mitglieder/foto-einwilligung/ich', selbst, async (req) => {
+    const { antworten } = z.object({ antworten: z.array(z.object({ adrnr, antwort: z.boolean() })).min(1).max(20) }).parse(req.body);
+    return { text: await change(req, (tx) => antwortImPortal(tx, benutzerId(req), antworten, benutzer(req)), { action: 'FOTO_EINWILLIGUNG' }) };
+  });
+  /** persönlicher Link aus der E-Mail – ohne Anmeldung, zeigt nur den Vornamen */
+  const fotoBremse = new Bremse({ text: 'Zu viele Aufrufe. Bitte später erneut versuchen.' });
+  const linkK = z.string().trim().min(20).max(80);
+  app.get('/mitglieder/foto-einwilligung/link', async (req) => {
+    fotoBremse.pruefen(req, 60, 'foto');
+    const { k } = z.object({ k: linkK }).parse(req.query);
+    const { vorname, minderjaehrig, antwort } = await linkLesen(DB, k);
+    return { verein: (await vereinLesen()).name, vorname, minderjaehrig, antwort };
+  });
+  app.post('/mitglieder/foto-einwilligung/link', async (req) => {
+    fotoBremse.pruefen(req, 60, 'foto');
+    const b = z.object({ k: linkK, antwort: z.boolean() }).parse(req.body);
+    return { text: await change(req, (tx) => antwortUeberLink(tx, b.k, b.antwort), { action: 'FOTO_EINWILLIGUNG' }) };
+  });
+  app.get('/mitglieder/foto-einwilligung', lesen, async () => ({ zeilen: await fotoUebersicht(DB), laeuft: versandLaeuft(), abstand_tage: ABSTAND_TAGE }));
+  app.post('/mitglieder/foto-einwilligung/anfragen', schreiben, async (req) => {
+    const r = await anfragenStarten(benutzer(req));
+    return { ...r, text: r.mails ? `${r.mails} ${r.mails === 1 ? 'E-Mail wird' : 'E-Mails werden'} an ${r.personen} ${r.personen === 1 ? 'Person' : 'Personen'} gesendet.` : 'Zurzeit ist niemand anzuschreiben.' };
+  });
+
   app.put('/mitglieder/meine/bank', selbst, async (req) => {
     const b = z.object({ iban: z.string().min(1, 'Bitte die IBAN angeben.'), bic: txt, bank: txt }).parse(req.body);
     if (istMaskiert(b.iban)) throw new BusinessError('Bitte die vollständige neue IBAN eingeben.');

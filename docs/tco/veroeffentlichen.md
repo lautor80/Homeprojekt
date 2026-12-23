@@ -153,7 +153,7 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 
 ## 4. Was übertragen wird
 
-- Hochgeladene Bilder werden schon im Browser verkleinert (längste Seite 1600 px, JPEG), aus Immich kommt die Vorschau-Fassung (JPEG oder WebP). Alle werden auf dem Server ohne Ort (GPS) und
+- Hochgeladene Bilder werden schon im Browser verkleinert (längste Seite 1600 px, JPEG), aus Immich kommt die Vorschau-Fassung (JPEG oder WebP). Der Server rechnet beide auf höchstens **1080 Pixel Breite** herunter (`fuerBeitrag`, Torsten 23.12.2026; WebP bleibt), ebenso Instagram. Das Original liegt unverändert in Immich. Alle werden auf dem Server ohne Ort (GPS) und
   Kameradaten gespeichert. Höchstens 4 MB je Bild.
 - WordPress bekommt den Beitrag im **Aufbau der neuen Homepage** als Blöcke des Editors, dort also normal weiter bearbeitbar:
   erstes Bild (Fassung „large“), Absätze und Listen, Link „Mehr erfahren“, weitere Bilder als Galerie (2 oder 3 Spalten, ein
