@@ -7,6 +7,7 @@ import { heute } from '../format.js';
 import { eigeneAdrnr } from '../mitglieder/selbst.js';
 import { DB, vereinLesen } from '../verein.js';
 import { auskunftLesen, auswahlLesen, cfgLesen, cfgSichern, fristenLesen, P_DA, protokollieren, protokollLesen, type Format } from './logik.js';
+import { bereinigen, bereinigungLesen } from './bereinigen.js';
 import { auskunftPdf } from './pdf.js';
 import { dateiname, fristenCsv, type Auskunft, type AuskunftArt } from './regeln.js';
 
@@ -17,11 +18,12 @@ export { P_DA };
  *
  *  - /datenauskunft/auskunft/:adrnr …  Verwaltung (tco.datenauskunft:display): Auskunft zu einem Mitglied als Ansicht, JSON und PDF
  *  - /datenauskunft/meine …            Selbstauskunft (tco.selbstauskunft:display): nur die eigene Person
- *  - /datenauskunft/fristen …          Löschfristen ausgetretener Mitglieder mit Hinderungsgründen, CSV – reine Auswertung
+ *  - /datenauskunft/fristen …          Löschfristen ausgetretener Mitglieder mit Hinderungsgründen, CSV
+ *  - /datenauskunft/bereinigen         Kontaktdaten entfernen bzw. anonymisieren (tco.datenauskunft:bereinigen, siehe bereinigen.ts)
  *  - /datenauskunft/protokoll          wer wann für wen eine Auskunft erzeugt hat
  *
  * Bankdaten stehen nur mit `tco.bankdaten:display` im Klartext in der Auskunft, sonst maskiert. Jede erzeugte Auskunft wird
- * protokolliert (tco.da_protokoll, mit Änderungsbeleg). Gelöscht oder anonymisiert wird hier nichts.
+ * protokolliert (tco.da_protokoll, mit Änderungsbeleg).
  */
 const pAdrnr = z.object({ adrnr: z.string().regex(/^[A-Za-z0-9]{1,20}$/, 'Ungültige Adressnummer.') });
 const txt = (max: number) => z.string().trim().max(max);
@@ -66,8 +68,13 @@ export async function datenauskunftRoutes(app: FastifyInstance) {
     return protokollLesen(DB, q.adrnr || null);
   });
 
-  // ------------------------------------------------------------------ Löschfristen (nur Auswertung – kein Löschen, kein Job)
-  app.get('/datenauskunft/fristen', lesen, async () => fristenLesen(DB));
+  // ------------------------------------------------------------------ Löschfristen und Bereinigung (nur auf Knopfdruck, kein Job)
+  app.get('/datenauskunft/fristen', lesen, async (req) => ({ ...(await bereinigungLesen(DB)), darf: can(req, P_DA.bereinigen) }));
+  /** Schritt 1: Kontakt- und Bankdaten entfernen, Schritt 2: anonymisieren – endgültig */
+  app.post('/datenauskunft/bereinigen', { preHandler: requireAuth(P_DA.bereinigen) }, async (req) => {
+    const b = z.object({ schritt: z.union([z.literal(1), z.literal(2)]), adrnrs: z.array(pAdrnr.shape.adrnr).min(1, 'Bitte mindestens ein Mitglied wählen.').max(200) }).parse(req.body);
+    return { text: await change(req, (tx) => bereinigen(tx, b.schritt, [...new Set(b.adrnrs)], wer(req).name), { action: b.schritt === 1 ? 'DA_BEREINIGEN' : 'DA_ANONYMISIEREN' }) };
+  });
   app.get('/datenauskunft/fristen.csv', lesen, async (_req, reply) => {
     const f = await fristenLesen(DB);
     return reply.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="loeschfristen_${f.heute}.csv"`).send(fristenCsv(f.zeilen));
@@ -82,6 +89,7 @@ export async function datenauskunftRoutes(app: FastifyInstance) {
   app.get('/datenauskunft/einstellungen/daten', admin, async () => cfgLesen(DB));
   app.put('/datenauskunft/einstellungen/daten', admin, async (req) => {
     const b = z.object({
+      wartezeit_monate: z.coerce.number().int().min(0, 'Die Wartezeit kann nicht negativ sein.').max(120, 'Höchstens 120 Monate.').default(14),
       frist_jahre: z.coerce.number().int().min(0, 'Die Frist kann nicht negativ sein.').max(30, 'Höchstens 30 Jahre.'),
       zwecke: txt(3000).default(''), empfaenger: txt(3000).default(''), speicherdauer: txt(3000).default(''), hinweis: txt(3000).default(''),
     }).parse(req.body);

@@ -103,6 +103,10 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'bereinigung', gruppe: G.stamm, titel: 'Bereinigung nach dem Austritt', tabelle: 'tco.da_bereinigt', bezug: 'adrnr', art: 'adrnr',
+    felder: [{ spalte: 'bereinigt_am', titel: 'Kontakt- und Bankdaten entfernt am', art: 'zeitpunkt' }, { spalte: 'anonymisiert_am', titel: 'Anonymisiert am', art: 'zeitpunkt' }],
+  },
+  {
     id: 'notizen', gruppe: G.stamm, titel: 'Notizen zum Mitglied', tabelle: 'tco.mgnotiz', bezug: 'adrnr', art: 'adrnr', sortierung: 't.erstellt_am',
     nurVerwaltung: true, hinweis: 'Interne Notizen der Verwaltung – vor der Herausgabe sichten (Angaben über Dritte).',
     felder: [{ spalte: 'erstellt_am', titel: 'Erstellt am', art: 'zeitpunkt' }, { spalte: 'erstellt_von', titel: 'Erstellt von' }, { spalte: 'notiz', titel: 'Notiz' }],

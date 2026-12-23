@@ -37,6 +37,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.bookingstxt` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.buchungssperre_gesehen` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.ch_zuordnung` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.da_bereinigt` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.eing_dokumente` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
 | `tco.eing_korrespondenten` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
 | `tco.eing_regeln` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |

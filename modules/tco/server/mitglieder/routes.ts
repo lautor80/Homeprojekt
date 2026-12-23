@@ -12,7 +12,7 @@ import { mitgliedDokumentPruefen } from '../dokumentfreigabe.js';
 import { condense, heute } from '../format.js';
 import { kontaktLesen, mailSenden, whatsappLink } from '../kommunikation.js';
 import {
-  austrittSichern, bankSichern, betragAm, DATUM_TYP, detailLesen, kanalSetzen, kopfSichern, leer, listeLesen, mitgliedLesen, mitgliedNeu,
+  austrittSichern, bankSichern, betragAm, DATUM_TYP, detailLesen, gesperrtPruefen, kanalSetzen, kopfSichern, leer, listeLesen, mitgliedLesen, mitgliedNeu, P_GESPERRT,
   normName, notizAnlegen, notizLoeschen, sepaManuell, STATUS, trainerSetzen, vertragAendern, vertragNeu, vertragsarten,
   vertragsbeginn, vertragsZahler, zahlerAuswahl, zahlerVorschlag, ZAHLUNGSARTEN, ZAHLUNGSWEISEN,
 } from './logik.js';
@@ -581,7 +581,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       // Mitgliedergruppe (einschließlich ihrer Untergruppen)
       gruppe: z.coerce.number().int().positive().optional(),
     }).parse(req.query);
-    return listeLesen(DB, { ...q, nur: q.gruppe ? await personenDerGruppe(DB, q.gruppe) : null });
+    return listeLesen(DB, { ...q, nur: q.gruppe ? await personenDerGruppe(DB, q.gruppe) : null, gesperrte: can(req, P_GESPERRT) });
   });
 
   app.get('/mitglieder/auswahl', lesen, async (req) => {
@@ -601,7 +601,11 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Objektseite
-  app.get('/mitglieder/m/:adrnr', lesen, async (req) => detailSchuetzen(await detailLesen(DB, pAdr.parse(req.params).adrnr, { verknuepfte: true }), bankSchutz(req)));
+  app.get('/mitglieder/m/:adrnr', lesen, async (req) => {
+    const { adrnr } = pAdr.parse(req.params);
+    await gesperrtPruefen(DB, adrnr, can(req, P_GESPERRT));
+    return detailSchuetzen(await detailLesen(DB, adrnr, { verknuepfte: true }), bankSchutz(req));
+  });
 
   /** Familienverknüpfung: zwei Personen ohne Zahlungsbezug zu einer Familie verbinden bzw. die Verknüpfung lösen */
   app.post('/mitglieder/m/:adrnr/familie', schreiben, async (req) => {

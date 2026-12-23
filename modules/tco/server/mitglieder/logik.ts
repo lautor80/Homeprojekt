@@ -79,6 +79,8 @@ export async function listeLesen(db: Db, f: {
   status: Status; datumTyp?: string; von?: string | null; bis?: string | null; suche?: string | null;
   /** nur diese Personen (Filter Mitgliedergruppe) */
   nur?: Set<string> | null;
+  /** auch nach dem Austritt bereinigte Datensätze zeigen – nur für die Buchhaltung (P_GESPERRT) */
+  gesperrte?: boolean;
 }) {
   const alle = await db`select m.adrnr, m.vorname, m.nachname, m.mitglnrn, m.plz, m.ort, m.eintritt, m.austritt, m.geburtsdatum, m.adrnrkih,
                                m.email_unzustellbar_seit is not null as unzustellbar,
@@ -88,6 +90,7 @@ export async function listeLesen(db: Db, f: {
                                s.nummer as st_nummer, s.status as st_status
                           from tco.mitglieder m left join tco.mitgliedera a on a.adrnr = m.adrnr
                           left join tco.schnupper s on s.adrnr = m.adrnr
+                        where ${!!f.gesperrte} or not exists (select 1 from tco.da_bereinigt d where d.adrnr = m.adrnr)
                          order by lower(m.nachname), lower(m.vorname), m.adrnr`;
   const anzahl: Record<Status, number> = { AKTIV: 0, AUSGETRETEN: 0, SCHNUPPER: 0, KUNDEN: 0, ELTERN: 0, UNZUSTELLBAR: 0, ALLE: alle.length };
   const passt = (m: (typeof alle)[number], s: Status) =>
@@ -125,6 +128,12 @@ export async function mitgliedLesen(db: Db, adrnr: string) {
   const [m] = await db`select * from tco.mitglieder where adrnr = ${adrnr}`;
   if (!m) throw new BusinessError(`Mitglied ${nr(adrnr)} nicht gefunden.`);
   return m;
+}
+
+/** Datensätze ausgetretener Mitglieder, deren Kontaktdaten entfernt sind, sieht nur noch die Buchhaltung (23.12.2026) */
+export const P_GESPERRT = 'tco.fi:display';
+export async function gesperrtPruefen(db: Db, adrnr: string, darf: boolean): Promise<void> {
+  if (!darf && (await db`select 1 from tco.da_bereinigt where adrnr = ${adrnr}`).length) throw new BusinessError('Dieser Datensatz ist nach dem Austritt gesperrt und nur noch für die Buchhaltung sichtbar.', 403);
 }
 
 /** Kontoinhaber ohne Anrede; passt der Freitext zum verknüpften Zahler, gilt dessen Stammname */
