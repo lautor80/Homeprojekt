@@ -278,7 +278,7 @@ test('Protokoll: jede erzeugte Auskunft mit Benutzer, Person, Art und Format –
   assert.equal(b.n, n, 'ein Änderungsbeleg je Protokollzeile');
 });
 
-test('Löschfristen: nur Auswertung – Frist, Hinderungsgründe, CSV; gelöscht wird nichts', async () => {
+test('Löschfristen: Auswertung – Frist, Hinderungsgründe, CSV; gelöscht wird nichts', async () => {
   const vorher = (await sql`select count(*)::int as n from tco.mitglieder`)[0].n;
   let r = await admin('GET', `${D}/fristen`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -302,7 +302,7 @@ test('Löschfristen: nur Auswertung – Frist, Hinderungsgründe, CSV; gelöscht
   assert.equal(csv[2], `${OFFEN};;Offen, Olga;31.03.2013;31.12.2023;01.01.2024;Ja;Frist abgelaufen – Hinderungsgrund;1 offener Posten (40,00 €), 1 laufender Vertrag`);
   assert.equal(csv.length, 5);
 
-  // es gibt keine Route, die löscht oder anonymisiert
+  // gelöscht wird nur über /bereinigen, nie über die Auswertung
   for (const pfad of [`/auskunft/${ALT}`, '/fristen', `/fristen/${ALT}`]) {
     for (const methode of ['DELETE', 'POST']) assert.equal((await admin(methode, `${D}${pfad}`)).status, 404, `${methode} ${pfad}`);
   }
@@ -328,4 +328,75 @@ test('Einstellungen: Frist und Texte des Deckblatts', async () => {
   assert.match(r.body.texte.empfaenger, /Vorstands/, 'leer = Vorgabetext');
   assert.equal((await sql`select count(*)::int as n from core.change_header where object_type = 'DA_CFG'`)[0].n, 1, 'Änderungsbeleg der Einstellungen');
   assert.equal((await admin('PUT', `${D}/einstellungen/daten`, { frist_jahre: 10 })).status, 200);
+});
+
+test('Nach dem Austritt: Kontaktdaten entfernen, Datensatz sperren, später anonymisieren – auch in den Änderungsbelegen', async () => {
+  const JANA = '0000000938', PAUL = '0000000939';
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, mitglnrn, eintritt, austritt, geburtsdatum, strasse, plz, ort, telefon, email, iban1, adrnrkih) values
+    (${JANA}, 'Jana', 'Gegangenski', '4711', '2001-01-01', '2012-12-31', '1970-01-01', 'Geheimweg 7', '66649', 'Oberthal', '06854 1', 'jana@da.example', ${IBAN_ANNA}, null),
+    (${PAUL}, 'Paul', 'Zahlt', '4712', '2001-01-01', '2012-12-31', null, 'Zahlweg 1', null, null, null, null, null, null)`;
+  await sql`update tco.mitglieder set strasse = 'Geheimweg 8' where adrnr = ${JANA}`;
+  await sql`insert into tco.mitgliedera (adrnr, lk) values (${JANA}, 12)`;
+  await sql`insert into tco.sepa (adrnr, mandatsnr) values (${JANA}, 'M-JANA')`;
+  await sql`insert into tco.mgnotiz (adrnr, notiz_id, erstellt_von, notiz) values (${JANA}, 'n9', 'Kassenwart', 'JANA-NOTIZ')`;
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, betrag, status, angelegt_am, adrnr) values ('2012_938', 2012, 938, 'Jana Gegangenski', 10, '4', '2012-02-01', ${JANA})`;
+  const [u] = await sql`insert into core.users (username, display_name, email, password_hash) values ('jana@da.example', 'Jana Gegangenski', 'jana@da.example', 'x') returning id`;
+  await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) values (${u.id}, ${JANA})`;
+  await sql`update tco.mitglieder set adrnrkih = ${PAUL} where adrnr = ${BEN}`;
+  const zeile = async (a: string) => (await admin('GET', `${D}/fristen`)).body.zeilen.find((z: { adrnr: string }) => z.adrnr === a);
+  const los = (c: Client, schritt: number, ...adrnrs: string[]) => c('POST', `${D}/bereinigen`, { schritt, adrnrs });
+
+  assert.equal((await zeile(JANA)).schritt1, 'BEREIT');
+  assert.deepEqual([(await zeile(JANA)).schritt2, (await zeile(JANA)).gruende2], ['HINDERNIS', ['Kontaktdaten noch nicht entfernt']]);
+  assert.match((await zeile(PAUL)).gruende1.join(), /1 aktives Mitglied, für das die Person zahlt/);
+  assert.equal((await los(ohneBank, 1, JANA)).status, 403, 'eigenes Recht nötig');
+  // eines gesperrt = nichts geändert
+  assert.equal((await los(admin, 1, JANA, PAUL)).status, 400);
+  assert.equal((await los(admin, 1, ANNA)).status, 400, 'aktive Mitglieder nie');
+  assert.equal((await sql`select strasse from tco.mitglieder where adrnr = ${JANA}`)[0].strasse, 'Geheimweg 8');
+
+  let r = await los(admin, 1, JANA);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [m] = await sql`select * from tco.mitglieder where adrnr = ${JANA}`;
+  assert.deepEqual([m.vorname, m.nachname, m.mitglnrn, m.strasse, m.ort, m.telefon, m.email, m.iban1, m.geburtsdatum], ['Jana', 'Gegangenski', '4711', null, null, null, null, null, null]);
+  assert.equal((await sql`select 1 from tco.sepa where adrnr = ${JANA}`).length + (await sql`select 1 from tco.mgnotiz where adrnr = ${JANA}`).length, 0);
+  const [x] = await sql`select active, email, username from core.users where id = ${u.id}`;
+  assert.deepEqual([x.active, x.email, /^ehemalig-/.test(x.username)], [false, null, true]);
+  const belege = async (muster: string) => (await sql`select h.table_name, i.field from core.change_item i join core.change_header h on h.id = i.header_id where i.old_value ilike ${muster} or i.new_value ilike ${muster}`).map((b) => `${b.table_name}.${b.field}`);
+  assert.deepEqual([await belege('%Geheimweg%'), await belege('%jana@da%'), await belege('%M-JANA%'), await belege('%JANA-NOTIZ%')], [[], [], [], []]);
+  assert.ok((await belege('%Gegangenski%')).length > 0, 'der Name bleibt bis zum Ablauf der Frist');
+  await assert.rejects(sql`delete from core.change_item where id = (select max(id) from core.change_item)`, /Änderungsbelege/, 'der Schutz der Belege gilt danach wieder');
+
+  // gesperrt: nur die Buchhaltung sieht den Datensatz noch
+  await sql`insert into core.role_permissions (role_id, permission) values ('DA_OHNE_BANK', 'tco.mitglieder:display')`;
+  const L = '/api/m/tco/mitglieder';
+  assert.equal((await admin('GET', `${L}/m/${JANA}`)).status, 200);
+  assert.equal((await admin('GET', `${L}/liste?status=AUSGETRETEN&suche=Gegangenski`)).body.zeilen.length, 1);
+  assert.equal((await ohneBank('GET', `${L}/m/${JANA}`)).status, 403);
+  assert.deepEqual((await ohneBank('GET', `${L}/liste?status=ALLE&suche=Gegangenski`)).body.zeilen, []);
+  assert.equal((await los(admin, 1, JANA)).status, 400, 'kein zweites Mal');
+
+  r = await los(admin, 2, JANA);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [n] = await sql`select vorname, nachname, mitglnrn from tco.mitglieder where adrnr = ${JANA}`;
+  assert.deepEqual([n.vorname, n.nachname, n.mitglnrn], [null, 'Anonymisiert', null]);
+  assert.equal((await sql`select kunde from tco.rgkopf where rgnr_txt = '2012_938'`)[0].kunde, 'Anonymisiert');
+  assert.deepEqual(await belege('%Gegangenski%'), []);
+  assert.equal((await zeile(JANA)).schritt2, 'ERLEDIGT');
+});
+
+test('Nach dem Austritt: Felder gibt es und dürfen leer sein, Wartezeit, Wiedereintritt hebt die Sperre auf', async () => {
+  const { KONTAKT, LOESCHEN, NAMEN, plusMonate, STAMM_FELDER } = await import('../../modules/tco/server/datenauskunft/bereinigen.js');
+  const spalten = new Map((await sql`select table_schema || '.' || table_name || '.' || column_name as s, is_nullable from information_schema.columns where table_schema = 'tco'`).map((s) => [s.s as string, s.is_nullable === 'YES']));
+  for (const f of [...STAMM_FELDER.map((x) => `tco.mitglieder.${x}`), ...Object.entries(KONTAKT).flatMap(([t, l]) => l.map((x) => `${t}.${x}`))]) assert.equal(spalten.get(f), true, `${f} fehlt oder darf nicht leer sein`);
+  for (const f of [...LOESCHEN.map((t) => `${t}.adrnr`), ...NAMEN.flatMap(([t, a, l]) => [a, ...l].map((x) => `${t}.${x}`))]) assert.ok(spalten.has(f), `${f} fehlt`);
+  assert.equal(plusMonate('2025-12-31', 14), '2027-02-28');
+  const NELE = '0000000940';
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, austritt) values (${NELE}, 'Nele', 'Neulich', '2015-01-01', current_date - 30)`;
+  const z = (await admin('GET', `${D}/fristen`)).body.zeilen.find((x: { adrnr: string }) => x.adrnr === NELE);
+  assert.equal(z.schritt1, 'WARTET');
+  assert.equal((await admin('POST', `${D}/bereinigen`, { schritt: 1, adrnrs: [NELE] })).status, 400);
+  await sql`insert into tco.da_bereinigt (adrnr, bereinigt_von) values (${NELE}, 'Test')`;
+  await sql`update tco.mitglieder set austritt = null where adrnr = ${NELE}`;
+  assert.equal((await sql`select 1 from tco.da_bereinigt where adrnr = ${NELE}`).length, 0);
 });

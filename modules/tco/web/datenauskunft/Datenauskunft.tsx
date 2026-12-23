@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BusyIndicator, Button, Input, Label, MessageStrip, ObjectStatus, Tab, TabContainer, Text, TextArea } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, Input, Label, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Tab, TabContainer, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { AuswahlBox } from '@core/components/AuswahlBox';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { Filters, HeaderKpi } from '@core/components/Filters';
 import { PdfDialog, download } from '@core/components/PdfDialog';
@@ -10,19 +11,19 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
 import { anzeige, datText } from '../../server/datenauskunft/anzeige';
-import type { Abschnitt, Auskunft, FristStatus, FristZeile, Texte } from '../../server/datenauskunft/regeln';
+import type { SchrittStatus, Zeile } from '../../server/datenauskunft/bereinigen';
+import type { Abschnitt, Auskunft, Texte } from '../../server/datenauskunft/regeln';
 import './datenauskunft.css';
 
 /**
  * Mitglieder → Datenauskunft: Auskunft nach Art. 15 DSGVO zu einem Mitglied (Ansicht, PDF, JSON), Übersicht der Löschfristen
- * ausgetretener Mitglieder (CSV) und Protokoll der erzeugten Auskünfte. Reine Auswertung – hier wird nichts gelöscht.
+ * ausgetretener Mitglieder mit Bereinigung auf Knopfdruck (Regeln: server/datenauskunft/bereinigen.ts) und Protokoll der erzeugten Auskünfte.
  */
 const D = `${TCO}/datenauskunft`;
 type Reiter = 'auskunft' | 'fristen' | 'protokoll';
 interface Kopf { mitglieder: { adrnr: string; name: string; info: string }[]; frist_jahre: number; darf: { admin: boolean; bankdaten: boolean } }
-interface Fristen { heute: string; frist_jahre: number; zeilen: FristZeile[]; anzahl: { gesamt: number; abgelaufen: number; hindernis: number; laeuft: number } }
+interface Fristen { heute: string; frist_jahre: number; wartezeit_monate: number; darf: boolean; zeilen: Zeile[]; bereit: { schritt1: number; schritt2: number }; anzahl: { gesamt: number } }
 interface Protokoll { id: number; zeit: string; benutzer: string; adrnr: string; name: string; art: string; format: string; bankdaten_klar: boolean; quellen: number; zeilen: number }
-const FRIST_STATE: Record<FristStatus, 'Positive' | 'Critical' | 'Negative'> = { LAEUFT: 'Positive', HINDERNIS: 'Critical', ABGELAUFEN: 'Negative' };
 const FORMAT_TEXT: Record<string, string> = { ANSICHT: 'Ansicht im Portal', JSON: 'JSON-Datei', PDF: 'PDF' };
 const meldung = (e: unknown) => (e as Error).message;
 
@@ -155,38 +156,66 @@ function AbschnittKarte({ s }: { s: Abschnitt }) {
   );
 }
 
+const SCHRITT_TEXT: Record<SchrittStatus, string> = { BEREIT: 'möglich', WARTET: 'noch nicht', HINDERNIS: 'gesperrt', ERLEDIGT: 'erledigt' };
+const SCHRITT_STATE: Record<SchrittStatus, 'Information' | 'None' | 'Critical' | 'Positive'> = { BEREIT: 'Information', WARTET: 'None', HINDERNIS: 'Critical', ERLEDIGT: 'Positive' };
+type Sicht = 'schritt1' | 'schritt2' | 'alle';
+
+function Schritt({ status, zusatz }: { status: SchrittStatus; zusatz: string }) {
+  return <><ObjectStatus state={SCHRITT_STATE[status]}>{SCHRITT_TEXT[status]}</ObjectStatus>{zusatz && <Text className="portal-muted portal-small" style={{ display: 'block' }}>{zusatz}</Text>}</>;
+}
+
 function FristenTab({ onError }: { onError: (t: string | null) => void }) {
   const [f, setF] = useState<Fristen | null>(null);
-  const [nur, setNur] = useState<'alle' | 'abgelaufen'>('abgelaufen');
-  useEffect(() => { api.get<Fristen>(`${D}/fristen`).then(setF).catch((e) => onError(meldung(e))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sicht, setSicht] = useState<Sicht>('schritt1');
+  const [wahl, setWahl] = useState<Set<string>>(new Set());
+  const [fragen, setFragen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const laden = () => api.get<Fristen>(`${D}/fristen`).then(setF).catch((e) => onError(meldung(e)));
+  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!f) return <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />;
-  const zeilen = nur === 'alle' ? f.zeilen : f.zeilen.filter((z) => z.abgelaufen);
+  const zeilen = sicht === 'alle' ? f.zeilen : f.zeilen.filter((z) => z[sicht] === 'BEREIT');
+  const waehlbar = f.darf && sicht !== 'alle';
+  const n = `${wahl.size} ${wahl.size === 1 ? 'Mitglied' : 'Mitglieder'}`;
+  const umschalten = (a: string) => setWahl((w) => { const x = new Set(w); if (!x.delete(a)) x.add(a); return x; });
+  async function ausfuehren() {
+    setFragen(false); setBusy(true); onError(null);
+    try {
+      toast((await api.post<{ text: string }>(`${D}/bereinigen`, { schritt: sicht === 'schritt2' ? 2 : 1, adrnrs: [...wahl] })).text, 6000);
+      setWahl(new Set()); await laden();
+    } catch (e) { onError(meldung(e)); }
+    setBusy(false);
+  }
   return (
     <>
       <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-        Reine Auswertung: Hier wird nichts gelöscht oder anonymisiert. Aufbewahrt wird bis zum Ende des Austrittsjahres + {f.frist_jahre} Jahre;
-        ob und wie Daten danach gelöscht werden, entscheidet der Vorstand in einem eigenen Schritt.
+        Nach dem Austritt in zwei Schritten: {f.wartezeit_monate ? `${f.wartezeit_monate} Monate nach dem Austritt, wenn` : 'Sobald'} nichts mehr offen ist, entfernst du Kontakt- und Bankdaten; Name und Mitgliedsnummer bleiben für die Rechnungen.
+        Nach dem 31.12. des Austrittsjahres + {f.frist_jahre} Jahre anonymisierst du auch diese. Von selbst passiert nichts.
       </MessageStrip>
-      <Section title={nur === 'alle' ? 'Ausgetretene Mitglieder' : 'Frist abgelaufen'} count={zeilen.length} flush
-               status={<ObjectStatus state={f.anzahl.abgelaufen ? 'Negative' : 'Positive'}>{f.anzahl.abgelaufen} abgelaufen · {f.anzahl.hindernis} mit Hinderungsgrund · {f.anzahl.laeuft} laufend</ObjectStatus>}
+      <SegmentedButton accessibleName="Ansicht" onSelectionChange={(e) => { setSicht((e.detail.selectedItems[0] as HTMLElement).dataset.s as Sicht); setWahl(new Set()); }}>
+        <SegmentedButtonItem data-s="schritt1" selected={sicht === 'schritt1'}>{`Kontaktdaten entfernen (${f.bereit.schritt1})`}</SegmentedButtonItem>
+        <SegmentedButtonItem data-s="schritt2" selected={sicht === 'schritt2'}>{`Anonymisieren (${f.bereit.schritt2})`}</SegmentedButtonItem>
+        <SegmentedButtonItem data-s="alle" selected={sicht === 'alle'}>{`Alle (${f.anzahl.gesamt})`}</SegmentedButtonItem>
+      </SegmentedButton>
+      <Section title={sicht === 'schritt1' ? 'Kontakt- und Bankdaten entfernen' : sicht === 'schritt2' ? 'Name und Nummer anonymisieren' : 'Ausgetretene Mitglieder'} count={zeilen.length} flush
                actions={<>
-                 <Button design="Transparent" onClick={() => setNur(nur === 'alle' ? 'abgelaufen' : 'alle')}>{nur === 'alle' ? 'Nur abgelaufene' : `Alle ${f.anzahl.gesamt} zeigen`}</Button>
+                 {waehlbar && zeilen.length > 0 && <Button design="Transparent" disabled={busy} onClick={() => setWahl(wahl.size ? new Set() : new Set(zeilen.slice(0, 200).map((z) => z.adrnr)))}>{wahl.size ? 'Auswahl aufheben' : 'Alle wählen'}</Button>}
+                 {waehlbar && <Button design="Negative" disabled={busy || !wahl.size} onClick={() => setFragen(true)}>{sicht === 'schritt1' ? 'Daten entfernen' : 'Anonymisieren'}{wahl.size ? ` (${wahl.size})` : ''}</Button>}
                  <Button icon="excel-attachment" tooltip="Alle ausgetretenen Mitglieder mit Frist als CSV-Datei (Excel)"
                          onClick={() => download(`${D}/fristen.csv`, `loeschfristen_${f.heute}.csv`).catch((e) => onError(meldung(e)))}>CSV-Export</Button>
                </>}>
-        {!zeilen.length ? <Empty>{nur === 'alle' ? 'Es gibt keine ausgetretenen Mitglieder.' : 'Bei keinem ausgetretenen Mitglied ist die Aufbewahrungsfrist abgelaufen.'}</Empty> : (
+        {!zeilen.length ? <Empty>{sicht === 'alle' ? 'Es gibt keine ausgetretenen Mitglieder.' : 'Zurzeit ist hier nichts zu tun. Unter „Alle“ siehst du, was noch im Weg steht.'}</Empty> : (
           <div className="portal-tabrahmen">
             <table className="portal-da__tabelle">
-              <thead><tr><th>Mitglied</th><th>Austritt</th><th>Aufbewahren bis</th><th>Abgelaufen ab</th><th>Status</th><th>Hinderungsgründe</th></tr></thead>
+              <thead><tr>{waehlbar && <th aria-label="Auswahl" />}<th>Mitglied</th><th>Austritt</th><th>Kontaktdaten</th><th>Name und Nummer</th><th>Aufbewahren bis</th></tr></thead>
               <tbody>
                 {zeilen.map((z) => (
                   <tr key={z.adrnr}>
+                    {waehlbar && <td data-label="Auswahl"><CheckBox accessibleName={`${z.name} wählen`} checked={wahl.has(z.adrnr)} disabled={busy} onChange={() => umschalten(z.adrnr)} /></td>}
                     <td data-label="Mitglied"><strong>{z.name}</strong>{z.mitglnrn ? ` · ${z.mitglnrn}` : ''}</td>
                     <td data-label="Austritt">{datText(z.austritt)}</td>
+                    <td data-label="Kontaktdaten"><Schritt status={z.schritt1} zusatz={z.schritt1 === 'ERLEDIGT' ? `am ${datText(z.bereinigt_am!)}` : z.schritt1 === 'WARTET' ? `ab ${datText(z.ab1)}` : z.gruende1.join(', ')} /></td>
+                    <td data-label="Name und Nummer"><Schritt status={z.schritt2} zusatz={z.schritt2 === 'ERLEDIGT' ? `am ${datText(z.anonymisiert_am!)}` : z.schritt2 === 'WARTET' ? `ab ${datText(z.abgelaufen_ab)}` : z.schritt2 === 'HINDERNIS' ? [...z.gruende2, ...z.gruende1].join(', ') : ''} /></td>
                     <td data-label="Aufbewahren bis">{datText(z.aufbewahren_bis)}</td>
-                    <td data-label="Abgelaufen ab">{datText(z.abgelaufen_ab)}</td>
-                    <td data-label="Status"><ObjectStatus state={FRIST_STATE[z.status]}>{z.status_txt}</ObjectStatus></td>
-                    <td data-label="Hinderungsgründe">{z.hindernisse.join(', ')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -194,6 +223,10 @@ function FristenTab({ onError }: { onError: (t: string | null) => void }) {
           </div>
         )}
       </Section>
+      <ConfirmDialog open={fragen} danger title={sicht === 'schritt1' ? 'Kontakt- und Bankdaten entfernen' : 'Anonymisieren'} confirmText="Endgültig entfernen" onCancel={() => setFragen(false)} onConfirm={ausfuehren}
+                     text={sicht === 'schritt1'
+                       ? `${n}: Anschrift, Telefon, E-Mail, Geburtsdatum, Bankverbindung, Mandat, Notizen und Gruppen werden gelöscht, der Portal-Zugang gesperrt. Name, Mitgliedsnummer, Ein- und Austritt bleiben. Das lässt sich nicht rückgängig machen.`
+                       : `${n}: Name und Mitgliedsnummer werden im Stammsatz und an den gespeicherten Rechnungen ersetzt. Danach lässt sich im Portal nicht mehr feststellen, wer das war. Das lässt sich nicht rückgängig machen.`} />
     </>
   );
 }
@@ -251,7 +284,7 @@ export function SelbstauskunftAbschnitt() {
 
 /** Kapitel „Datenauskunft“ der App Einstellungen: Aufbewahrungsfrist und Texte des Deckblatts */
 export function DatenauskunftKapitel() {
-  interface Cfg extends Texte { frist_jahre: number; standard: Texte }
+  interface Cfg extends Texte { frist_jahre: number; wartezeit_monate: number; standard: Texte }
   const [c, setC] = useState<Cfg | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { api.get<Cfg>(`${D}/einstellungen/daten`).then(setC).catch((e) => setError(meldung(e))); }, []);
@@ -260,7 +293,7 @@ export function DatenauskunftKapitel() {
     setError(null);
     try {
       toast((await api.put<{ text: string }>(`${D}/einstellungen/daten`, {
-        frist_jahre: Number(c.frist_jahre), zwecke: c.zwecke, empfaenger: c.empfaenger, speicherdauer: c.speicherdauer, hinweis: c.hinweis,
+        frist_jahre: Number(c.frist_jahre), wartezeit_monate: Number(c.wartezeit_monate), zwecke: c.zwecke, empfaenger: c.empfaenger, speicherdauer: c.speicherdauer, hinweis: c.hinweis,
       })).text);
     } catch (e) { setError(meldung(e)); }
   }
@@ -277,7 +310,10 @@ export function DatenauskunftKapitel() {
           </MessageStrip>
           <Label showColon>Aufbewahrung nach dem Austritt: Ende des Austrittsjahres + … Jahre</Label>
           <Input type="Number" value={String(c.frist_jahre)} onInput={(e) => setC({ ...c, frist_jahre: Number(e.target.value) })} />
-          <Text className="portal-muted portal-small">Vorgabe 10 Jahre (Buchungsbelege). Gilt für die Übersicht der Löschfristen – gelöscht wird dadurch nichts.</Text>
+          <Text className="portal-muted portal-small">Vorgabe 10 Jahre (Buchungsbelege). Erst danach lassen sich Name und Mitgliedsnummer anonymisieren.</Text>
+          <Label showColon>Kontakt- und Bankdaten entfernen: frühestens … Monate nach dem Austritt</Label>
+          <Input type="Number" value={String(c.wartezeit_monate)} onInput={(e) => setC({ ...c, wartezeit_monate: Number(e.target.value) })} />
+          <Text className="portal-muted portal-small">Vorgabe 14 Monate: So lange kann eine Lastschrift noch zurückgegeben werden und das Mandat muss nachweisbar sein.</Text>
           {FELDER.map(([k, titel]) => (
             <div key={k} className="portal-da__form">
               <Label showColon>{titel}</Label>

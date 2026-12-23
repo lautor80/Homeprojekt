@@ -3,7 +3,7 @@
  *
  * Die Auskunft liest je Quelle des Registers (register.ts) die Zeilen zur Adressnummer des Mitglieds, zu seinen
  * Portal-Benutzern (tco.mitglied_benutzer) bzw. zu seiner E-Mail-Adresse. Die Löschfristen sind eine reine Auswertung:
- * Es wird nichts gelöscht oder anonymisiert.
+ * hier wird nichts gelöscht oder anonymisiert, das macht auf Knopfdruck bereinigen.ts.
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db, Verein } from '../verein.js';
@@ -14,23 +14,23 @@ import {
   type Abschnitt, type Auskunft, type AuskunftArt, type FristZeile, type Maskierer, type Texte,
 } from './regeln.js';
 
-export const P_DA = { display: 'tco.datenauskunft:display', admin: 'tco.datenauskunft:admin', selbst: 'tco.selbstauskunft:display' };
+export const P_DA = { display: 'tco.datenauskunft:display', admin: 'tco.datenauskunft:admin', bereinigen: 'tco.datenauskunft:bereinigen', selbst: 'tco.selbstauskunft:display' };
 
 // ---------------------------------------------------------------------------------------------------------------- Einstellungen
 
-export interface Cfg extends Texte { frist_jahre: number }
+export interface Cfg extends Texte { frist_jahre: number; wartezeit_monate: number }
 
 /** Einstellungen; leere Texte bleiben leer (die Vorgabe steht in `standard`) */
 export async function cfgLesen(db: Db): Promise<Cfg & { standard: Texte }> {
-  const [c] = await db`select frist_jahre, zwecke, empfaenger, speicherdauer, hinweis from tco.da_cfg where id = 1`;
+  const [c] = await db`select frist_jahre, wartezeit_monate, zwecke, empfaenger, speicherdauer, hinweis from tco.da_cfg where id = 1`;
   return {
-    frist_jahre: Number(c?.frist_jahre ?? FRIST_JAHRE_STANDARD), zwecke: c?.zwecke ?? '', empfaenger: c?.empfaenger ?? '', speicherdauer: c?.speicherdauer ?? '',
+    frist_jahre: Number(c?.frist_jahre ?? FRIST_JAHRE_STANDARD), wartezeit_monate: Number(c?.wartezeit_monate ?? 14), zwecke: c?.zwecke ?? '', empfaenger: c?.empfaenger ?? '', speicherdauer: c?.speicherdauer ?? '',
     hinweis: c?.hinweis ?? '', standard: TEXTE_STANDARD,
   };
 }
 
 export async function cfgSichern(tx: Db, c: Cfg): Promise<string> {
-  await tx`update tco.da_cfg set frist_jahre = ${c.frist_jahre}, zwecke = ${c.zwecke.trim()}, empfaenger = ${c.empfaenger.trim()},
+  await tx`update tco.da_cfg set frist_jahre = ${c.frist_jahre}, wartezeit_monate = ${c.wartezeit_monate}, zwecke = ${c.zwecke.trim()}, empfaenger = ${c.empfaenger.trim()},
                                  speicherdauer = ${c.speicherdauer.trim()}, hinweis = ${c.hinweis.trim()} where id = 1`;
   return 'Einstellungen gesichert.';
 }

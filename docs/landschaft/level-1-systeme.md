@@ -259,7 +259,7 @@ flowchart LR
 | core:weltenwandler | 2 |
 | core:zweifaktor | 6 |
 | dashboard | 15 |
-| datenauskunft | 12 |
+| datenauskunft | 13 |
 | dokumentsuche | 6 |
 | einarbeitung | 11 |
 | eingang | 30 |
