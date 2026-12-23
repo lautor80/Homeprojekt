@@ -102,7 +102,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Zugang zu OpenAI eintragen
 - **So geht es:** Auf platform.openai.com unter **Settings → Organization → Admin keys** einen Admin-Schlüssel anlegen. Im Portal: Kapitel **Claude-Verbrauch** → **Zugang zu OpenAI** → Schlüssel einfügen → **Sichern** → oben **Jetzt abrufen**. Nutzt du OpenAI auch privat, trage unter **Nur diese API-Schlüssel oder Projekte** den Schlüssel ein, mit dem n8n arbeitet.
 - **Wer darf:** mit dem Pflegerecht zum Claude-Verbrauch (üblich: Administrator).
-- **Danach:** Das Portal holt die von OpenAI berechneten Kosten. Der Schlüssel wird nur maskiert angezeigt.
+- **Danach:** Das Portal holt die von OpenAI berechneten Kosten. Der Schlüssel wird nur maskiert angezeigt. Ausgelesen (und berechnet) werden nur Belege, die jemand hochlädt oder die per E-Mail kommen. Was das Portal selbst erzeugt, etwa Hallenrechnungen, Kontoauszüge und Protokolle, geht nicht an OpenAI.
 
 ### Funktion oder App ein-/ausschalten
 - **So geht es:** **Funktionen** → Schalter beim Knoten; beim Abschalten **Abschalten** bestätigen.

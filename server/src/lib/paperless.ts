@@ -80,6 +80,8 @@ export interface UploadMeta {
   tags?: number[];
   /** MIME-Typ der Datei (Standard application/pdf) */
   mime?: string;
+  /** Custom Fields schon beim Hochladen (Feld-ID → Wert) – Paperless ≥ 2.19; ältere Fassungen: ohne sie hochladen */
+  customFields?: Record<string, unknown>;
 }
 
 const cache = new Map<string, { url: string; until: number }>();
@@ -256,15 +258,24 @@ export class Paperless {
 
   /** Datei hochladen – liefert die Task-UUID */
   async upload(pdf: Buffer, filename: string, meta: UploadMeta = {}): Promise<string> {
-    const form = new FormData();
-    form.append('document', new Blob([new Uint8Array(pdf)], { type: meta.mime ?? 'application/pdf' }), filename);
-    if (meta.title) form.append('title', meta.title);
-    if (meta.created) form.append('created', meta.created);
-    if (meta.correspondent) form.append('correspondent', String(meta.correspondent));
-    if (meta.documentType) form.append('document_type', String(meta.documentType));
-    if (meta.storagePath) form.append('storage_path', String(meta.storagePath));
-    for (const t of meta.tags ?? []) form.append('tags', String(t));
-    const res = await this.request('POST', 'api/documents/post_document/', form);
+    const senden = (mitFeldern: boolean) => {
+      const form = new FormData();
+      form.append('document', new Blob([new Uint8Array(pdf)], { type: meta.mime ?? 'application/pdf' }), filename);
+      if (meta.title) form.append('title', meta.title);
+      if (meta.created) form.append('created', meta.created);
+      if (meta.correspondent) form.append('correspondent', String(meta.correspondent));
+      if (meta.documentType) form.append('document_type', String(meta.documentType));
+      if (meta.storagePath) form.append('storage_path', String(meta.storagePath));
+      for (const t of meta.tags ?? []) form.append('tags', String(t));
+      if (mitFeldern) form.append('custom_fields', JSON.stringify(meta.customFields));
+      return this.request('POST', 'api/documents/post_document/', form);
+    };
+    const mitFeldern = !!meta.customFields && Object.keys(meta.customFields).length > 0;
+    const res = await senden(mitFeldern).catch((e) => {
+      // Paperless vor 2.19 kennt nur Feld-IDs ohne Werte und lehnt ab – die Ablage geht vor, die Felder werden danach nachgetragen
+      if (mitFeldern && e instanceof PaperlessError && e.status === 400) return senden(false);
+      throw e;
+    });
     return (await res.text()).trim().replace(/"/g, '');
   }
 

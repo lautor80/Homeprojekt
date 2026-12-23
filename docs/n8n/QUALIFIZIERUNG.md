@@ -24,6 +24,13 @@ Manuell starten ─────────────────────�
 | Übernahme | Nur **leere** Custom Fields werden gefüllt; was eine Regel im Portal gesetzt hat, bleibt. Titel nur, wenn er noch dem Dateinamen entspricht; Korrespondent nur, wenn keiner gesetzt ist und er in der Liste steht. Halle, Jugend und Getränke: Titel und Korrespondent nie. |
 | Fehler | Schlägt die Analyse fehl, bleibt die DOKID leer – der nächste Lauf nach Zeitplan versucht es erneut. Kein Endlos-Kreislauf wie in der früheren Fassung. |
 
+**Nicht ausgelesen** (seit 23.12.2026) wird, was das Portal selbst erzeugt: Hallenrechnungen, Kontoauszüge, Kassensturz, Trainerabrechnungen,
+Sollstellung, Protokolle, Zuwendungsbestätigungen, Schlüsselbelege usw. (`erzeugt: true` in `modules/tco/server/paperless-kontexte.ts`).
+Titel, Korrespondent, Betrag und Datum kennt das Portal. Es füllt die DOKID schon **beim Hochladen** (`custom_fields` in
+`post_document`, Paperless ab 2.19; bis die Dokumentnummer feststeht, mit dem Platzhalter „Portal“ bzw. 0) – die Vorprüfung überspringt das
+Dokument dann, der Workflow selbst ist unverändert. Danach trägt das Portal DOKID und Ausstellungsdatum nach. Ältere Paperless-Fassungen
+lehnen die Werte ab; dann lädt das Portal ohne sie hoch und trägt sie erst danach nach, der Workflow kann also schneller sein.
+
 Nötige Custom Fields in Paperless: `DOKID`, `Betrag` (Geld), `Ausstellungsdatum` (Datum), `JSON` (Text). Fehlt eines außer DOKID,
 wird es einfach nicht gefüllt.
 

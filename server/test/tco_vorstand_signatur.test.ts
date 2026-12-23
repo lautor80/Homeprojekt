@@ -207,7 +207,7 @@ test('Freigabe legt das Protokoll in Paperless ab; erneute Freigabe = neue Versi
   assert.deepEqual([d.upload.title?.[0], d.upload.created?.[0]?.slice(0, 10), d.upload.correspondent?.[0], d.upload.document_type?.[0], d.upload.storage_path?.[0], d.upload.tags],
     ['VS 2026/01', '2026-06-12', '5', '6', '9', undefined]);
   assert.equal(d.meta.title, 'VS 2026/01');
-  assert.deepEqual(d.meta.custom_fields, [{ field: 3, value: true }]);
+  assert.deepEqual(d.meta.custom_fields, [{ field: 3, value: true }, { field: 4, value: '000700' }], 'DOKID gesetzt: erzeugte Dokumente gehen nicht zum Auslesen an die KI');
   // nach der Freigabe kein Signieren mehr
   assert.equal((await greta('POST', `${V}/sitzungen/${sitzung}/signatur`, { votum: 'ENTHALTUNG' })).status, 400);
   const [k] = await sql`select paperless_id, paperless_korrespondent from tco.vs_sitzungen where id = ${sitzung}`;
