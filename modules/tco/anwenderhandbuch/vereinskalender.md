@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 80
 apps: /tco/kalender
 fuer: Mitglieder, Sportwart, Vorstand
-stand: 2026-12-22
+stand: 2026-12-23
 ---
 Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und Sitzungen. Du sagst zu oder ab, meldest Begleitpersonen an und trägst dich als Helfer ein.
 
@@ -45,6 +45,7 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 | **Anfahrt** | bei Fahrgemeinschaften am PC eine Seitenleiste rechts im Termin, auf dem Handy der Block **Fahrgemeinschaft** direkt im Termin über der Teilnehmerliste (die Route dort als Zeile **Route**, die Karte und Zeiten in einem eigenen Fenster öffnet). Oben bei fremden Spielorten die **Route**: Karte vom Clubhaus zum Spielort, Kilometer und Fahrzeit, **Da sein** (Standard 30 Minuten vor Beginn) und **Losfahren spätestens**, Hinweis zum Spielort, **Route ab Clubhaus**, **Ab meinem Standort** (Google Maps) und **Teilen**. Darunter **Wie kommst du hin?** mit **Ich fahre**, **Mitfahren …** und **Selbst**; je Auto Fahrer, Abfahrt, Treffpunkt und je Sitz ein Kreis – grün mit Kürzel (Mitfahrer), **+** (mitfahren), gestrichelt (frei); darunter **Noch ohne Fahrt** und **Kommt selbst** |
 | Teilnehmer | wer zugesagt hat (wenn der Organisator das freigibt); mit Fahrgemeinschaft zeigt die Farbe, wie jemand hinkommt: blau fährt, grün fährt mit, orange noch ohne Fahrt, grau kommt selbst |
 | **Helferplan** | **Gesuchte Helfer** je Aufgabe und Zeit; **Ich helfe** trägt dich ein, **Austragen** nimmt dich heraus |
+| **Bilder** | Fotos zur Veranstaltung ansehen und eigene hochladen; unter jedem Bild steht, wer es hochgeladen hat |
 | **Meldelisten** | bei Medenspielen aus nuLiga die Meldelisten beider Mannschaften als PDF |
 
 ## So meldest du dich an
@@ -130,6 +131,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Mitglieder der Mannschaft bzw. der Gruppen der Veranstaltung, bis zum Termin. Wer selbst fährt, fährt nicht woanders mit; je Veranstaltung gibt es eine Mitfahrt. Mitfahren oder Fahren hebt „Komme selbst“ auf und umgekehrt.
 - **Danach:** Alle mit Einblick in die Teilnehmerliste sehen auf einen Blick, wer fährt, wer mitfährt, wer selbst kommt und wer noch ohne Fahrt ist. Eine Stunde vor der Abfahrt kommt ein Push mit Treffpunkt, Ziel und Fahrzeit; hast du zugesagt, noch keine Fahrt, nicht „Komme selbst“ gewählt und ist noch Platz frei, kommt vorher einmal ein Hinweis. Zieht ein Fahrer zurück, werden seine Mitfahrer benachrichtigt.
 - **Mannschaftsführer:** tippen unter **Noch ohne Fahrt** einen orangen Namen an und wählen ein Auto oder **kommt selbst**; einen grünen Kreis im Auto bzw. einen grauen unter **Kommt selbst** antippen nimmt ihn wieder heraus. Sie können auch eine Fahrt zurückziehen.
+
+### Bilder ansehen, hochladen und entfernen
+
+- **So geht es:** Veranstaltung öffnen, unter **Bilder** Fotos in das Feld ziehen, darauf klicken (am Handy Fotos auswählen oder aufnehmen) oder mit Strg+V einfügen. Mehrere auf einmal gehen. Ein Klick auf ein Bild öffnet es groß in einem neuen Tab, das **X** darunter entfernt es.
+- **Wer darf:** ansehen und hochladen alle, die die Veranstaltung sehen. Entfernen kann, wer das Bild hochgeladen hat, und die Organisatoren.
+- **Danach:** Die Bilder liegen in der Fotoverwaltung des Vereins (Immich) in einem eigenen Album je Veranstaltung, zum Beispiel „2026-07-04 Sommerfest“. Dein Name steht in der Beschreibung des Bildes. Ein entferntes Bild verschwindet aus der Veranstaltung und dem Album; die Datei selbst löscht nur der Verwalter in Immich.
+- **Bitte beachte:** Lade nur Bilder hoch, mit denen die abgebildeten Personen einverstanden sind. Erlaubt sind JPEG, PNG, WebP, GIF, HEIC und AVIF bis 50 MB, keine Videos.
 
 ### Meldelisten ansehen
 
@@ -272,6 +280,8 @@ Widerspricht der Spielplan der Regel (Heimspiel im Sommer nicht beim TCO, Winter
 | Problem | Lösung |
 | --- | --- |
 | Ich kann nicht zusagen. | Der Anmeldeschluss ist vorbei oder die Veranstaltung gilt nicht für deine Gruppe. |
+| Der Bereich **Bilder** fehlt. | Die Schnittstelle Immich ist noch nicht eingerichtet (**Administration → Schnittstellen → Immich**). |
+| Ein Bild erscheint erst nur als Symbol. | Immich bereitet die Vorschau noch auf. Nach einigen Sekunden erscheint sie von selbst. |
 | Ein Termin fehlt. | Frag den Organisator. Medenspiele trägt der Sportwart ein. |
 | Die Route führt zum falschen Ort. | Im Dialog **Spielorte** die Koordinaten des Spielorts prüfen (rechte Maustaste auf den Eingang in Google Maps) und **Koordinaten geprüft** setzen. |
 | Ein Medenspiel zeigt keinen Spielort. | Im Dialog **Spielorte** unter **Zu klären** den Text aus nuLiga einem Spielort zuordnen; der Ort im Termin wird sofort angepasst, der Anfahrtslink beim nächsten Lauf des Jobs. |

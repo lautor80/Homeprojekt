@@ -1,6 +1,6 @@
 /**
  * Immich des Vereins (Administration → Schnittstellen → Immich): Ablage der Bilder, die in Folien der Vorstandssitzungen
- * hochgeladen werden. Zugang in core.verbindungen (Adresse, API-Schlüssel, Album). Ohne Zugang bleiben die Bilder im Portal.
+ * hochgeladen werden, und der Bilder zu Veranstaltungen im Vereinskalender (kalender/bilder.ts, je Veranstaltung ein Album). Zugang in core.verbindungen (Adresse, API-Schlüssel, Album). Ohne Zugang bleiben die Bilder im Portal.
  */
 import { BusinessError } from '../../../server/src/errors.js';
 import { Immich, immichKonfiguriert } from '../../../server/src/lib/immich.js';
@@ -33,13 +33,13 @@ export async function immichLesen(): Promise<{ immich: Immich; album: string } |
 
 export const IMMICH_VERBINDUNG: VerbindungDef = {
   id: V_IMMICH, text: 'Immich (Bilder)', reiter: 'Immich',
-  beschreibung: 'Fotoverwaltung des Vereins. Bilder, die in einer Folie der Vorstandssitzungen hochgeladen werden, legt das Portal hier ab und '
-    + 'speichert selbst nur die Verknüpfung. Ohne Eintrag bleiben diese Bilder im Portal. Anmeldung mit einem API-Schlüssel aus Immich '
-    + '(Kontoeinstellungen → API-Schlüssel; Rechte: Bilder hochladen, lesen und herunterladen, Alben lesen, anlegen und füllen).',
+  beschreibung: 'Fotoverwaltung des Vereins. Bilder zu Veranstaltungen im Vereinskalender kommen hierher, je Veranstaltung in ein eigenes Album. Bilder, die in einer Folie der Vorstandssitzungen hochgeladen werden, legt das Portal hier ab und '
+    + 'speichert selbst nur die Verknüpfung. Ohne Eintrag bleiben die Folienbilder im Portal und der Kalender nimmt keine Bilder an. Am besten legst du in Immich einen eigenen Benutzer „Vereinsportal“ an: er ist dort immer der Hochladende, wer das Bild im Portal eingespielt hat, steht in der Beschreibung des Bildes. Anmeldung mit einem API-Schlüssel aus Immich '
+    + '(Kontoeinstellungen → API-Schlüssel; Rechte: asset.upload, asset.read, asset.view, asset.download, asset.update, album.read, album.create, albumAsset.create, albumAsset.delete, user.read).',
   auth: ['header'],
   header_name: 'x-api-key',
   felder: { url: 'Adresse von Immich (z. B. http://immich-server:2283)', geheimnis: 'API-Schlüssel' },
-  zusatz: [{ key: 'album', text: 'Album für neue Bilder', platzhalter: IMMICH_ALBUM }],
+  zusatz: [{ key: 'album', text: 'Album für Folienbilder (Veranstaltungen haben je ein eigenes)', platzhalter: IMMICH_ALBUM }],
   einstellungen: (e) => {
     const album = String(e.album ?? '').trim();
     if (album.length > 100) throw new BusinessError('Album: höchstens 100 Zeichen.');

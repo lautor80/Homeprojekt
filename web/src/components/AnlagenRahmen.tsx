@@ -1,4 +1,4 @@
-import { Suspense, useContext, useState, type ReactNode } from 'react';
+import { Suspense, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Button, Icon, Input, Link, MessageStrip } from '@ui5/webcomponents-react';
 import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
 import { Section } from '@core/components/Section';
@@ -31,6 +31,8 @@ export interface RahmenAnlage {
   name: string;
   /** Datei öffnen bzw. Link-Ziel; ohne href nur Text (z. B. vorgemerkt, noch nicht hochgeladen) */
   href?: string | null;
+  /** Adresse der Miniatur: der Eintrag erscheint als Kachel mit Bild (z. B. Bilder einer Veranstaltung) */
+  bild?: string | null;
   /** Verknüpfung (Link) statt Datei */
   link?: boolean;
   groesse?: number | null;
@@ -49,9 +51,22 @@ export const anlageGroesse = (b: number) => (b < 1024 ? `${b} B` : b < 1048576
 
 export const ANLAGEN_HINWEIS = 'Dateien gehen nach Paperless, das Portal speichert nur die Verknüpfung.';
 
+/** Miniatur einer Bild-Anlage; kurz nach dem Hochladen gibt es sie noch nicht, dann einige Male neu versuchen */
+function Miniatur({ src, name }: { src: string; name: string }) {
+  const [versuch, setVersuch] = useState(0);
+  const [warten, setWarten] = useState(false);
+  useEffect(() => {
+    if (!warten || versuch >= 6) return;
+    const t = window.setTimeout(() => { setWarten(false); setVersuch((v) => v + 1); }, 2000 * (versuch + 1));
+    return () => window.clearTimeout(t);
+  }, [warten, versuch]);
+  if (warten) return <span className="portal-anl__bild portal-anl__bild--leer"><Icon name="picture" accessibleName={name} /></span>;
+  return <img className="portal-anl__bild" src={versuch ? `${src}?v=${versuch}` : src} alt={name} loading="lazy" onError={() => setWarten(true)} />;
+}
+
 export function AnlagenRahmen({
   titel = 'Anlagen', ablageTitel, anlagen, hochladen, verknuepfen, hinweis = ANLAGEN_HINWEIS, leer = 'keine', seitenZiel = true,
-  vorne, hinten, className, actions, modul, scannen = true,
+  vorne, hinten, className, actions, modul, scannen = true, accept, ablageText = 'Dateien hierher ziehen, klicken oder Strg+V',
 }: {
   /** Überschrift des Rahmens */
   titel?: string;
@@ -75,6 +90,10 @@ export function AnlagenRahmen({
   modul?: string;
   /** Knopf „Scannen“: Seiten mit der Kamera fotografieren, als ein PDF ablegen (Standard an) */
   scannen?: boolean;
+  /** nur diese Dateien annehmen (wie beim Datei-Input, z. B. „image/*“) */
+  accept?: string;
+  /** Text der Ablagefläche */
+  ablageText?: string;
 }) {
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
   const [suche, setSuche] = useState(false);
@@ -107,7 +126,20 @@ export function AnlagenRahmen({
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
       <div className="portal-anl__liste">
         {vorne}
-        {anlagen.map((a) => (
+        {anlagen.some((a) => a.bild) && (
+          <div className="portal-anl__bilder">
+            {anlagen.map((a) => a.bild && (
+              <figure key={a.key} className="portal-anl__kachel">
+                {a.href ? <a href={a.href} target="_blank" rel="noreferrer" title={a.name}><Miniatur src={a.bild} name={a.name} /></a> : <Miniatur src={a.bild} name={a.name} />}
+                <figcaption>
+                  <span className="portal-muted portal-small">{a.info}</span>
+                  {a.entfernen && <Button design="Transparent" icon="decline" tooltip={`„${a.name}“ entfernen`} disabled={busy} onClick={() => tun(a.entfernen!)} />}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+        {anlagen.filter((a) => !a.bild).map((a) => (
           <span key={a.key} className="portal-anl__eintrag">
             <Icon name={a.link ? 'chain-link' : 'attachment'} />
             {a.href ? <Link href={a.href} target="_blank" tooltip={a.link ? a.href : undefined}>{a.name}</Link> : <span>{a.name}</span>}
@@ -120,7 +152,7 @@ export function AnlagenRahmen({
         {hinten}
         {!anlagen.length && !vorne && !hinten && !ziel && <span className="portal-muted">{leer}</span>}
       </div>
-      {ziel && <AblageFlaeche ziel={ziel} kompakt text="Dateien hierher ziehen, klicken oder Strg+V" scannen={scannen} />}
+      {ziel && <AblageFlaeche ziel={ziel} kompakt text={ablageText} scannen={scannen} accept={accept} />}
       {verknuepfen && linkSuche && (suche ? (
         <div className="portal-anl__suche">
           <span className="portal-anl__suchkopf">

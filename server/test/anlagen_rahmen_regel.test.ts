@@ -18,11 +18,13 @@ const UMGESTELLT = [
   'modules/tco/web/projekte/Projektplanung.tsx',
   'modules/tco/web/checklisten/ChecklistenZusatz.tsx',
   'modules/miete/web/Versorgung.tsx',
+  'modules/tco/web/kalender/Bilder.tsx',
 ];
 
 test('der Rahmen hat Liste, Ablagefläche per Drag & Drop/Strg+V, Link verknüpfen und den Paperless-Hinweis', () => {
   const r = lesen('web/src/components/AnlagenRahmen.tsx');
-  assert.match(r, /<AblageFlaeche ziel=\{ziel\} kompakt text="Dateien hierher ziehen, klicken oder Strg\+V" scannen=\{scannen\} \/>/);
+  assert.match(r, /<AblageFlaeche ziel=\{ziel\} kompakt text=\{ablageText\} scannen=\{scannen\} accept=\{accept\} \/>/);
+  assert.match(r, /ablageText = 'Dateien hierher ziehen, klicken oder Strg\+V'/);
   assert.match(r, /useAblageZiel\(seitenZiel \? ziel : null\)/, 'die ganze Seite nimmt Dateien an');
   assert.match(r, />Link verknüpfen</);
   assert.match(r, /Dateien gehen nach Paperless, das Portal speichert nur die Verknüpfung\./);

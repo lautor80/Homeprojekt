@@ -77,6 +77,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.jrueckm` |  |  |  | ● |  |  |  | ● | ● |  |  |  |  |  |
 | `tco.jt_doku` |  |  |  | ● |  |  |  | ● | ● |  |  |  |  |  |
 | `tco.kal_anmeldungen` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.kal_bilder` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_einladungen` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_ersatz` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_event_regeln` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |

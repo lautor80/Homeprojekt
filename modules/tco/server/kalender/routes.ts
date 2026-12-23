@@ -11,6 +11,7 @@ import {
   eventLesen, eventSpeichern, eventsLesen, familieLesen, familieRueckmelden, gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, gruppeSpeichern,
   KATEGORIEN, ersatzAngefragt, meineGruppen, medenSpieler, naechsteTermine, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
 } from './logik.js';
+import { BILD_BODY, bildAnsicht, bildAusAlbum, bilderLesen, bildHochladen } from './bilder.js';
 import { gebuehrenLesen, gebuehrenStellen, gebuehrSichern, gebuehrZuruecknehmen, helferAufgabenSichern, helferLesen, helferSetzen } from './extras.js';
 import { P_SOLL } from '../soll/routes.js';
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
@@ -453,6 +454,39 @@ export async function kalenderRoutes(app: FastifyInstance) {
     if (!fuer) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – eintragen können sich nur Mitglieder.', 403);
     const fremd = fuer !== adrnr;
     return { text: await change(req, (tx) => helferSetzen(tx, e, p.aid, fuer, b.dabei, wer(req), fremd), { action: 'KAL_HELFER', reason: fremd ? 'Pflege' : undefined }) };
+  });
+
+  // ---------------------------------------------------------------- Bilder (Immich, je Veranstaltung ein Album – bilder.ts)
+  /** sehen und hochladen darf, wer die Veranstaltung sieht; entfernen, wer hochgeladen hat, und die Pflege */
+  const bildParam = z.object({ id: z.coerce.number().int().positive(), bid: z.coerce.number().int().positive() });
+  app.get('/kalender/:id/bilder', lesen, async (req) => {
+    const { e, alles } = await sichtbaresEvent(req, id.parse(req.params).id);
+    return bilderLesen(DB, e.id, { id: req.user?.id ?? null, pflege: alles });
+  });
+  /** ein Bild je Aufruf – die Oberfläche schickt mehrere nacheinander */
+  app.post('/kalender/:id/bilder', { ...lesen, bodyLimit: BILD_BODY }, async (req) => {
+    const b = z.object({ name: z.string().trim().min(1).max(200), data: z.string().min(1) }).parse(req.body);
+    const { e, adrnr } = await sichtbaresEvent(req, id.parse(req.params).id);
+    const von = { id: req.user?.id ?? null, name: wer(req), adrnr };
+    const r = await bildHochladen(e, { name: b.name, inhalt: Buffer.from(b.data.replace(/^data:[^,]*;base64,/, ''), 'base64') }, von, {
+      merken: (album) => change(req, (tx) => tx`update tco.kal_events set immich_album = ${album} where id = ${e.id}`, { action: 'KAL_BILD' }),
+      sichern: (x) => change(req, async (tx) => (await tx`insert into tco.kal_bilder (event_id, immich_id, dateiname, groesse, benutzer_id, adrnr, von)
+        values (${e.id}, ${x.immich_id}, ${x.dateiname}, ${x.groesse}, ${von.id}, ${von.adrnr}, ${von.name}) on conflict (event_id, immich_id) do nothing`).count > 0, { action: 'KAL_BILD' }),
+    });
+    return { ...r, text: r.neu ? `„${b.name}“ hochgeladen.` : `„${b.name}“ gibt es bei dieser Veranstaltung schon.` };
+  });
+  app.get('/kalender/:id/bilder/:bid/:art', lesen, async (req, reply) => {
+    const p = bildParam.extend({ art: z.enum(['miniatur', 'vorschau']) }).parse(req.params);
+    await sichtbaresEvent(req, p.id);
+    const b = await bildAnsicht(DB, p.id, p.bid, p.art);
+    return reply.type(b.mime).header('cache-control', 'private, max-age=3600').header('x-content-type-options', 'nosniff').send(b.inhalt);
+  });
+  app.delete('/kalender/:id/bilder/:bid', lesen, async (req) => {
+    const p = bildParam.parse(req.params);
+    const { alles } = await sichtbaresEvent(req, p.id);
+    const name = await bildAusAlbum(DB, p.id, p.bid, { id: req.user?.id ?? null, pflege: alles });
+    await change(req, (tx) => tx`delete from tco.kal_bilder where id = ${p.bid} and event_id = ${p.id}`, { action: 'KAL_BILD', reason: 'entfernt' });
+    return { text: `„${name}“ aus der Veranstaltung und ihrem Album entfernt.` };
   });
 
   // ---------------------------------------------------------------- Fahrgemeinschaften (Issue #807)

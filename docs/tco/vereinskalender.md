@@ -65,3 +65,28 @@ Oben in der Anfahrt steht bei fremden Spielorten die Route vom Clubhaus (eigener
 Test: `server/test/tco_kalender_route.test.ts`.
 
 **Anmeldeliste drucken und Papierliste übertragen (seit 22.12.2026):** Für den Papierweg (ältere Mitglieder) in der Veranstaltung (Recht pflegen): **Anmeldeliste drucken** – PDF wie hinter dem Rundschreiben-Aushang mit QR-Code zur Online-Anmeldung, optional mit vorgedruckten Online-Zusagen; **Papierliste übertragen** – Namen von der ausgehängten Liste suchen, Personen und Bemerkung je Zeile, alle auf einmal als Zusage speichern. Technik siehe [Rundschreiben](rundschreiben.md), Abschnitt „Papierweg im Vereinskalender“.
+
+## Bilder zu Veranstaltungen (23.12.2026)
+
+Wer eine Veranstaltung sieht, kann in ihrem Detail unter **Bilder** Fotos ansehen und hochladen (`web/kalender/Bilder.tsx`,
+`server/kalender/bilder.ts`, Migration 253). Vorgaben Torsten: vereinseigene Immich-Instanz, einstellbar, je Veranstaltung ein Album,
+in Immich lädt immer das Portal hoch, im Bild steht die Person aus dem Portal.
+
+- **Instanz:** Administration → Schnittstellen → Immich (`tco.immich`, Adresse und API-Schlüssel). Hochladender in Immich ist der
+  Benutzer des Schlüssels; am besten ein eigener Benutzer „Vereinsportal“. Rechte: `asset.upload`, `asset.read`, `asset.view`,
+  `asset.download`, `asset.update`, `album.read`, `album.create`, `albumAsset.create`, `albumAsset.delete`, `user.read`.
+- **Album:** entsteht mit dem ersten Bild, Name „JJJJ-MM-TT Titel“; die Kennung steht in `tco.kal_events.immich_album`, gleichnamige
+  Termine teilen sich also kein Album. In Immich gelöscht: das nächste Bild legt es neu an. Ändern sich Titel oder Datum, behält das
+  Album seinen Namen. Wird die Veranstaltung gelöscht, bleibt es in Immich.
+- **Person im Bild:** Mit dem Bild geht eine XMP-Begleitdatei an Immich (`sidecarData`): Beschreibung „Hochgeladen von … über das
+  Vereinsportal – Titel, Datum“ und Urheber. Die Bilddatei bleibt unverändert. Gab es das Bild in Immich schon, trägt das Portal die
+  Beschreibung nach, sofern noch keine da ist. Zusätzlich `tco.kal_bilder` (`von`, `benutzer_id`, `adrnr`), Quelle `kalender_bilder`
+  in der Datenauskunft.
+- **Aufnahmedatum:** aus dem Bild; fehlt es (z. B. WhatsApp), der Beginn der Veranstaltung.
+- **Anzeige:** Miniatur und Vorschau über das Portal, ohne Kamera- und Ortsdaten; kein Immich-Zugang nötig.
+- **Entfernen:** wer hochgeladen hat und die Pflege; nimmt das Bild aus Portal und Album, die Datei bleibt in Immich.
+- **Grenzen:** nur Bilder (am Inhalt erkannt), 50 MB je Bild, ein Bild je Aufruf. Ist Immich nicht erreichbar, kommt eine Meldung;
+  das Portal hebt nichts auf.
+- **Veröffentlichen:** die Alben erscheinen dort unter „Aus Immich“.
+- Schnittstelle: `GET|POST /kalender/:id/bilder`, `GET /kalender/:id/bilder/:bid/miniatur|vorschau`, `DELETE /kalender/:id/bilder/:bid`.
+- Test: `server/test/tco_kalender_bilder.test.ts` (Immich-Attrappe).

@@ -525,6 +525,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'kalender_bilder', gruppe: G.verein, titel: 'Vereinskalender: hochgeladene Bilder (liegen in Immich)', tabelle: 'tco.kal_bilder', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 't.am',
+    felder: [
+      { spalte: 'veranstaltung', titel: 'Veranstaltung', sql: 'e.titel' }, { spalte: 'beginn', titel: 'Beginn', art: 'zeitpunkt', sql: 'e.beginn' },
+      { spalte: 'dateiname', titel: 'Datei' }, { spalte: 'von', titel: 'Hochgeladen von' }, { spalte: 'am', titel: 'Hochgeladen am', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'kalender_fahrer', gruppe: G.verein, titel: 'Vereinskalender: angebotene Fahrten (Fahrgemeinschaft)', tabelle: 'tco.kal_fahrt', bezug: 'fahrer_adrnr', art: 'adrnr',
     join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 'e.beginn',
     felder: [
