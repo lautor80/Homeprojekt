@@ -88,7 +88,7 @@ export function McpProtokollPage() {
  * und entziehen mit core.apikeys:edit (nie über die Rechte des Besitzers hinaus).
  */
 interface Zugriff {
-  id: number; client: string; eigen: boolean; username: string; display_name: string; rechte: Record<string, string[]>; erstellt_am: string;
+  id: number; client: string; eigen: boolean; /** Besitzer hat das Recht „Claude verbinden“ nicht – Zugriff wirkungslos */ ohne_recht: boolean; username: string; display_name: string; rechte: Record<string, string[]>; erstellt_am: string;
   zuletzt_am: string | null; zuletzt_ip: string | null; widerrufen_am: string | null; widerrufen_von: string | null;
 }
 const ART_TEXT: Record<string, string> = { anzeigen: 'Anzeigen', anlegen: 'Anlegen', aendern: 'Ändern', loeschen: 'Löschen' };
@@ -110,15 +110,15 @@ export function OAuthZugriffe() {
   };
   const daten = (l.data?.zeilen ?? []).map((z) => ({
     ...z, wer: `${z.display_name} (${z.username})`, umfangText: umfang(z.rechte), erteilt: zeit(z.erstellt_am), zuletzt: zeit(z.zuletzt_am),
-    stand: z.widerrufen_am ? `entzogen ${zeit(z.widerrufen_am)} von ${z.widerrufen_von ?? ''}` : 'aktiv',
+    stand: z.widerrufen_am ? `entzogen ${zeit(z.widerrufen_am)} von ${z.widerrufen_von ?? ''}` : z.ohne_recht ? 'gesperrt (Recht fehlt)' : 'aktiv',
   }));
   const columns: AnalyticalTableColumnDefinition[] = [
     { Header: 'Client', accessor: 'client', width: 90 },
     { Header: 'Benutzer', accessor: 'wer', width: 170 },
-    { Header: 'Freigegeben', accessor: 'umfangText', minWidth: 240 },
+    { Header: 'Freigegeben', accessor: 'umfangText', minWidth: 200 },
     { Header: 'Erteilt', accessor: 'erteilt', width: 120 },
     { Header: 'Zuletzt genutzt', accessor: 'zuletzt', width: 125 },
-    { Header: 'Stand', accessor: 'stand', width: 110 },
+    { Header: 'Stand', accessor: 'stand', width: 160 },
     {
       Header: '', id: 'aktion', width: 230, disableSortBy: true,
       Cell: ({ row }: { row: { original: Zugriff } }) => (row.original.widerrufen_am ? null : (
@@ -134,7 +134,7 @@ export function OAuthZugriffe() {
       <Title level="H5" style={{ margin: '0 0 0.25rem' }}>Erteilte Zugriffe (OAuth)</Title>
       <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
         Wenn du das Portal in Claude als Konnektor ohne Schlüssel einträgst, meldest du dich im Portal an und gibst je Funktion Anzeigen, Anlegen,
-        Ändern oder Löschen frei. Hier stehen diese Freigaben. Rechte ändern und Entziehen wirken sofort, auch für eine laufende Verbindung.
+        Ändern oder Löschen frei. Hier stehen diese Freigaben. Verbinden kann nur, wer das Recht „Claude verbinden“ hat; fehlt es, ist der Zugriff gesperrt. Rechte ändern und Entziehen wirken sofort, auch für eine laufende Verbindung.
       </Text>
       {l.error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{l.error}</MessageStrip>}
       <PortalTabelle columns={columns} data={daten} loading={l.loading} scaleWidthMode="Smart" visibleRows={Math.min(Math.max(daten.length, 1), 8)}
