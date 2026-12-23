@@ -29,7 +29,7 @@ interface Uebersicht extends Rechte { pruefungen: Kopf[]; jahre: number[]; pruef
 interface Bestand {
   konto: string; name: string; saldo_anfang: number | null; bewegung: number | null; endbestand_vorjahr: number | null; endbestand_vorjahr_quelle: string; anfang_stimmt: boolean | null;
   anfang_folgejahr: number | null; ende_stimmt: boolean | null; saldo_portal: number; saldo_beleg: number | null; bemerkung: string | null; stimmt: boolean | null; differenz: number | null }
-interface Beleg { id: number; internenr: string; datum: string | null; text: string; betrag: number; konto: string; grund_text: string; ergebnis: Ergebnis; ergebnis_text: string; bemerkung: string | null; geprueft_von: string | null; anhaenge: number }
+interface Beleg { /** „Kein Beleg nötig“: Grund, Name, Datum */ kein_beleg?: string | null; id: number; internenr: string; datum: string | null; text: string; betrag: number; konto: string; grund_text: string; ergebnis: Ergebnis; ergebnis_text: string; bemerkung: string | null; geprueft_von: string | null; anhaenge: number }
 interface Feststellung { id: number; text: string; schwere: 'HINWEIS' | 'MANGEL'; stellungnahme: string | null; erledigt: boolean; erfasst_von: string | null }
 interface Fortschritt { bestaende: number; bestaende_offen: number; bestaende_abweichend: number; belege: number; belege_offen: number; belege_beanstandet: number; maengel_offen: number; hinweise: number }
 interface Bestaetigung { adrnr: string; name: string; weg: 'PORTAL' | 'QR' | null; am: string | null }
@@ -172,7 +172,7 @@ export function Kassenpruefung() {
                         <td><Button design={b.anhaenge ? 'Positive' : 'Negative'} icon="attachment" tooltip={b.anhaenge ? 'Dokumente zum Beleg anzeigen' : 'Kein Dokument zugeordnet'}
                                     accessibleName={`${b.anhaenge} Dokument(e) zu Beleg ${b.internenr}`} onClick={() => setDokumente(b.internenr)}>{b.anhaenge}</Button></td>
                         <td>{b.datum ? dat(b.datum) : ''}</td>
-                        <td className="name">{b.text}{b.bemerkung && <small>{b.bemerkung}</small>}</td>
+                        <td className="name">{b.text}{b.kein_beleg && <small>Kein Beleg nötig: {b.kein_beleg}</small>}{b.bemerkung && <small>{b.bemerkung}</small>}</td>
                         <td className="z">{eur(b.betrag)}</td><td>{b.grund_text}</td>
                         <td><ObjectStatus state={ERG_STATE[b.ergebnis]}>{b.ergebnis_text}</ObjectStatus></td>
                         <td>{rw && (

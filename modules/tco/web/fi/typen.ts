@@ -22,6 +22,8 @@ export interface Zeile {
   /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
   gegen: number;
   projekt?: BelegProjekt | null;
+  /** „Kein Beleg nötig“ mit Grund, Name und Zeitpunkt */
+  keinBeleg?: { grund: string; von: string; am: string } | null;
 }
 export interface Salden { art: 'bestand' | 'zeitraum'; jahresanfang: number; quelle: string; tag: Record<string, number>; aktuell: number; aktuellDatum: string | null }
 export interface OffeneRechnung { rgnr_txt: string; kunde: string; betrag: number; gezahlt: number; offen: number; status: string }
@@ -30,6 +32,13 @@ export interface RgStand { betrag: number; gezahlt: number; offen: number; zahlu
 export interface Liste { zeilen: Zeile[]; salden: Salden | null; rechnungen: OffeneRechnung[]; rgStand?: Record<string, RgStand> }
 
 export interface Beleg { id: number; titel: string; korrespondent: string; datum: string | null; betrag: number | null; zugeordnet?: string[] }
+
+/** Buchung ohne Beleg mit den besten Treffern aus Paperless (`GET /fi/belege/fehlend`) */
+export interface Vorschlag extends Beleg { genau: boolean; grund: string; dauer?: boolean }
+export interface FehlendeBuchung {
+  internenr: string; konto: string; kontoName: string; datum: string; text: string; betrag: number; gkonto: string | null; gkontoName: string; belnr: string;
+  ziele: string[]; vorschlaege: Vorschlag[];
+}
 
 export interface Position { gkonto: string; betrag: number; text?: string | null; rgnr?: string | null; /** Vorbelegung: Betrag wird positiv erfasst und vom Erlös abgezogen (SumUp-Gebühren) */ abzug?: boolean }
 export interface BankUmsatz {
@@ -49,6 +58,13 @@ export interface BankUmsatz {
   /** eindeutiger Zahlungseingang – darf ohne Nachsehen gebucht werden; Grund auch, wenn nicht */
   sicher: boolean;
   sicherGrund: string | null;
+  /** Schlüssel des Umsatzes und angefangene Kontierung (neue Ansicht, server fi/entwurf.ts) */
+  schluessel?: string;
+  entwurf?: Entwurf | null;
+}
+export interface Entwurf {
+  text: string; notiz: string; positionen: { gkonto: string; eingabe: string; text?: string | null; rgnr?: string | null; abzug?: boolean | null }[];
+  belege: number[]; laufid?: string | null; rueckAus: boolean; hand: boolean; stand: '' | 'bereit' | 'spaeter';
 }
 export interface Rueck { laufid: string; e2e: string; rechnungen: string[]; gebuehr: number; aufRechnung: number }
 export interface OffenerLauf { laufid: string; sollper: string; faellig: string | null; summe: number; anzahl: number; konto: string; text: string }

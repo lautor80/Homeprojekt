@@ -123,14 +123,15 @@ export async function collectClubhaus(db: Db, jahr: number): Promise<Kpi[]> {
 
 /**
  * Buchungen ohne Beleg: Buchungen (interne Nummer) im Zeitraum ohne zugeordnetes Paperless-Dokument;
- * Stornos und stornierte Buchungen zählen nicht.
+ * Stornos, stornierte Buchungen und solche mit „Kein Beleg nötig“ zählen nicht.
  */
 export async function ohneBeleg(db: Db, von: string, bis: string): Promise<number> {
   const [r] = await db`
     select count(distinct b.internenr)::int as n from tco.fibuchungen b
      where b.datum between ${von} and ${bis} and b.storno_zu is null
        and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
-       and not exists (select 1 from tco.fipapermap m where m.internenr = b.internenr)`;
+       and not exists (select 1 from tco.fipapermap m where m.internenr = b.internenr)
+       and not exists (select 1 from tco.fi_kein_beleg n where n.internenr = b.internenr)`;
   return r.n;
 }
 

@@ -17,6 +17,8 @@ export const EINSTELLUNGEN = {
   navigation: { schema: z.enum(['auto', 'kacheln', 'leiste']), vorgabe: 'auto' },
   /** Arbeitsvorrat: schon bekannte Einträge – für den Hinweis „n neu“ am Menüeintrag „Start“ (null = noch nie gesehen) */
   'arbeitsvorrat.gesehen': { schema: z.array(z.string().max(300)).max(5000).nullable(), vorgabe: null },
+  /** FI-Belege: bisherige oder neue Ansicht (Aufgabenleiste, Seitenbereich) – Umschalter im Kopf der App */
+  'fi.ansicht': { schema: z.enum(['bisher', 'neu']), vorgabe: 'bisher' },
   /** Favoriten: angepinnte Apps (Pfade aus dem Menü) in der Reihenfolge des Anpinnens – Startseite und Seitenleiste */
   favoriten: { schema: z.array(PFAD).max(24), vorgabe: [] },
   /**

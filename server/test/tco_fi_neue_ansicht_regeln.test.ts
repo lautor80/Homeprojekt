@@ -1,0 +1,65 @@
+/** FI-Belege, neue Ansicht: Suche, Filter, Vorzeichen, Zeitraum und Gruppen des Bankimports (modules/tco/web/fi/neu/regeln.ts) */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { filtern, gruppeVon, monatText, monatVerschieben, nachTagen, rechnungenSortiert, vorzeichen } from '../../modules/tco/web/fi/neu/regeln.js';
+import type { Zeile } from '../../modules/tco/web/fi/typen.js';
+
+const zeile = (x: Partial<Zeile>): Zeile => ({
+  key: x.internenr ?? '1', internenr: '1', konto: '1200', posnr: 0, datum: '2026-12-21', text: 'Getränke Huber', betrag: -1243.18, gkonto: '4900', gkontoName: 'Aufwand', kontoName: 'Bank', belnr: '752',
+  rgnr_txt: null, split: null, anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: 0, rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, gegen: 1, projekt: null, keinBeleg: null, ...x,
+});
+const l = [
+  zeile({ internenr: '1' }), zeile({ internenr: '2', text: 'Umbuchung', keinBeleg: { grund: 'Darlehen', von: 'T', am: '2026-12-21' } }), zeile({ internenr: '3', text: 'Alt', storniert: '4' }),
+  zeile({ internenr: '5', text: 'Jonas', betrag: 60, anhaenge: 1, rechnungMoeglich: true, rgnr_txt: '2026_128', datum: '2026-12-22' }), zeile({ internenr: '6', text: 'Karin', betrag: 76, anhaenge: 1, rechnungMoeglich: true, rechnungFrei: true }),
+];
+const stand = { '2026_128': { betrag: 84, gezahlt: 60, offen: 24, zahlungen: 1, status: '5' } };
+const nrn = (f: Parameters<typeof filtern>[1], s = '') => filtern(l, f, s, stand).map((z) => z.internenr);
+
+test('Filter: ohne Beleg ohne Stornos und „Kein Beleg nötig“; Rechnung fehlt oder ist teilbezahlt', () => {
+  assert.deepEqual(nrn('ohne'), ['1']);
+  assert.deepEqual(nrn('rechnung'), ['5', '6']);
+  assert.deepEqual(nrn('mit'), ['5', '6']);
+});
+
+test('Suche: Text, Rechnungsnummer, Betrag in mehreren Schreibweisen, alle Wörter', () => {
+  for (const s of ['huber 1243,18', '1.243,18', '1243.18', '-1243,18', '752 getränke']) assert.ok(nrn('alle', s).includes('1'), s);
+  assert.deepEqual(nrn('alle', '2026_128'), ['5']);
+  assert.deepEqual(nrn('alle', 'huber karin'), []);
+});
+
+test('Vorzeichen: Geldkonto und Erlöskonto', () => {
+  assert.deepEqual([vorzeichen('1200', 5), vorzeichen('1200', -5), vorzeichen('8003', -5), vorzeichen('4900', 5), vorzeichen('1200', 0)], ['+', '−', '+', '−', '']);
+});
+
+test('Zeitraum: Monat vor und zurück über den Jahreswechsel, Name nur für ganze Monate', () => {
+  assert.deepEqual(monatVerschieben('2026-12-01', 1), ['2027-01-01', '2027-01-31']);
+  assert.deepEqual(monatVerschieben('2026-01-15', -1), ['2025-12-01', '2025-12-31']);
+  assert.deepEqual(monatVerschieben('2028-03-31', -1), ['2028-02-01', '2028-02-29']);
+  assert.equal(monatText('2026-11-01', '2026-11-30'), 'November 2026');
+  assert.equal(monatText('2026-11-01', '2026-11-29'), null);
+  assert.deepEqual(nachTagen(l).map(([t]) => t), ['2026-12-22', '2026-12-21']);
+});
+
+test('Rechnungen: genau der Betrag zuerst, sonst neueste', () => {
+  assert.deepEqual(rechnungenSortiert([{ rgnr_txt: '2026_3', offen: 5 }, { rgnr_txt: '2026_1', offen: 76 }, { rgnr_txt: '2026_9', offen: 8 }], 76).map((r) => r.rgnr_txt), ['2026_1', '2026_9', '2026_3']);
+});
+
+test('Bankimport: Gruppe nach Handlungsbedarf', () => {
+  const u = { neu: true, laufid: null, rueck: null, sicher: true, art: 'regel', text: 'x', stand: '' as const };
+  assert.equal(gruppeVon(u, false), 'bereit');
+  assert.equal(gruppeVon({ ...u, art: 'hand' }, false), 'pruefen', 'von Hand geändert: erst bestätigen');
+  assert.equal(gruppeVon({ ...u, art: 'hand', stand: 'bereit' }, false), 'bereit');
+  assert.equal(gruppeVon({ ...u, stand: 'bereit' }, true), 'fehlt', 'ohne Gegenkonto nie bereit');
+  assert.equal(gruppeVon({ ...u, sicher: false, laufid: '3' }, true), 'pruefen');
+  assert.equal(gruppeVon({ ...u, text: ' ' }, false), 'fehlt');
+  assert.equal(gruppeVon({ ...u, stand: 'spaeter' }, true), 'spaeter');
+  assert.equal(gruppeVon({ ...u, neu: false }, true), 'gebucht');
+});
+
+test('Umschalter: bisherige Ansicht bleibt, beide Köpfe tragen den Knopf', () => {
+  const q = readFileSync(new URL('../../modules/tco/web/fi/FiBelege.tsx', import.meta.url), 'utf8');
+  assert.match(q, /useEinstellung\('fi\.ansicht'\) === 'neu' \? <FiNeu \/> : <FiBisher \/>/);
+  assert.match(q, /<AnsichtKnopf nach="neu" \/>/);
+  assert.match(readFileSync(new URL('../../modules/tco/web/fi/neu/FiNeu.tsx', import.meta.url), 'utf8'), /<AnsichtKnopf nach="bisher" \/>/);
+});
