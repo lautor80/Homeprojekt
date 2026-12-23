@@ -44,8 +44,8 @@ export async function rollenwerteSpeichern(tx: Db, werte: string[]): Promise<str
   for (const n of neu) {
     const a = alt.find((x) => vergleich(x) === vergleich(n));
     if (a && a !== n) {
-      await tx`delete from tco.gruppen_rollen where name = ${a}`;
-      await tx`insert into tco.gruppen_rollen (name, position) values (${n}, 0)`;
+      // umbenennen statt löschen: die Portalrollen des Amts (tco.vorstand_rollen) ziehen mit
+      await tx`update tco.gruppen_rollen set name = ${n} where name = ${a}`;
       await tx`update tco.kal_gruppe_mitglieder set rolle = ${n} where rolle = ${a}`;
     }
   }
