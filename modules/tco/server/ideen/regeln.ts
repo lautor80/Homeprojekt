@@ -21,6 +21,17 @@ export function standFehler(status: Status, begruendung: string | null | undefin
   return null;
 }
 
+/**
+ * Eigene Idee ändern oder löschen: nur, bis der Vorstand reagiert (Stand, Thema, Antwort, ausgeblendet) – Stimmen sperren nicht.
+ * Liefert den Grund der Sperre oder null.
+ */
+export function aenderungGesperrt(i: { status: Status; thema_id: number | null; ausgeblendet: boolean; antworten: number }): string | null {
+  if (i.ausgeblendet) return 'Der Vorstand hat die Idee ausgeblendet – sie lässt sich nicht mehr ändern oder löschen.';
+  if (i.status !== 'EINGEREICHT' || i.thema_id) return 'Der Vorstand bearbeitet die Idee schon – sie lässt sich nicht mehr ändern oder löschen.';
+  if (i.antworten > 0) return 'Der Vorstand hat schon geantwortet – die Idee lässt sich nicht mehr ändern oder löschen.';
+  return null;
+}
+
 const STAND_REIHE: Record<Status, number> = { EINGEREICHT: 0, VORSTAND: 1, UMGESETZT: 2, ABGELEHNT: 3 };
 export function sortieren<T extends { stimmen: number; eingereicht_am: string; status: Status; id: number }>(l: T[], s: Sortierung): T[] {
   const n = [...l];

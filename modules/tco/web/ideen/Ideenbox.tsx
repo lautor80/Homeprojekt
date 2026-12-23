@@ -5,6 +5,7 @@ import {
   BusyIndicator, Button, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, Select, Switch, Tab, TabContainer, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { AppPage } from '@core/components/AppPage';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -14,15 +15,17 @@ import { fotoVerkleinern, zeitpunkt, type Foto } from '../instandhaltung/foto';
 
 /**
  * App „Ideenbox“ (Issue #809): Ideen einreichen (auf Wunsch anonym), alle Ideen mit Stand und Antworten, „Daumen hoch“,
- * Reiter „Meine Ideen“. Der Vorstand sichtet sie im Reiter „Ideen“ der Vorstandssitzungen (IdeenVorstand).
+ * Reiter „Meine Ideen“. Eigene Ideen ändern und löschen, bis der Vorstand reagiert (aenderbar vom Server). Der Vorstand sichtet sie im Reiter „Ideen“ der Vorstandssitzungen (IdeenVorstand).
  */
 const I = `${TCO}/ideen`;
-export const IDEE_FOTO = (id: number) => `/api/m/tco/ideen/${id}/foto`;
+/** mit Zeitpunkt der letzten Änderung, damit ein ersetztes Foto nicht aus dem Zwischenspeicher kommt */
+export const IDEE_FOTO = (i: Pick<Idee, 'id' | 'bearbeitet_am'>) => `/api/m/tco/ideen/${i.id}/foto${i.bearbeitet_am ? `?v=${Date.parse(i.bearbeitet_am)}` : ''}`;
 
 export interface Idee {
   id: number; titel: string; text: string; kategorie: string; kategorie_text: string; anonym: boolean; einreicher: string;
   status: 'EINGEREICHT' | 'VORSTAND' | 'UMGESETZT' | 'ABGELEHNT'; status_text: string; begruendung: string | null; stimmen: number; ich_gestimmt: boolean;
-  mein: boolean; foto: boolean; eingereicht_am: string; antworten: { id: number; text: string; von: string; am: string }[];
+  mein: boolean; foto: boolean; eingereicht_am: string; bearbeitet_am: string | null; aenderbar: boolean;
+  antworten: { id: number; text: string; von: string; am: string }[];
   thema_id: number | null; ausgeblendet: boolean; ausgeblendet_grund: string | null;
   verlauf?: { am: string; von: string; aktion: string; text: string }[];
 }
@@ -37,7 +40,7 @@ export function IdeeKarte({ i, onStimme, kinder }: { i: Idee; onStimme?: (an: bo
       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'start' }}>
         <div style={{ flex: 1 }}>
           <strong>{i.titel}</strong>
-          <div className="portal-muted portal-small">{i.kategorie_text} · {i.einreicher} · {zeitpunkt(i.eingereicht_am)}</div>
+          <div className="portal-muted portal-small">{i.kategorie_text} · {i.einreicher} · {zeitpunkt(i.eingereicht_am)}{i.bearbeitet_am ? ` · bearbeitet am ${zeitpunkt(i.bearbeitet_am)}` : ''}</div>
         </div>
         {onStimme
           ? <Button design={i.ich_gestimmt ? 'Emphasized' : 'Default'} icon="thumb-up" tooltip={i.ich_gestimmt ? 'Zustimmung zurücknehmen' : 'Daumen hoch'}
@@ -45,7 +48,7 @@ export function IdeeKarte({ i, onStimme, kinder }: { i: Idee; onStimme?: (an: bo
           : <ObjectStatus icon={<Icon name="thumb-up" />}>{i.stimmen}</ObjectStatus>}
       </div>
       <Text style={{ whiteSpace: 'pre-wrap' }}>{i.text}</Text>
-      {i.foto && <a href={IDEE_FOTO(i.id)} target="_blank" rel="noreferrer"><img src={IDEE_FOTO(i.id)} alt={`Foto zu ${i.titel}`} style={{ maxWidth: '10rem', maxHeight: '7rem', objectFit: 'cover', borderRadius: '0.35rem' }} /></a>}
+      {i.foto && <a href={IDEE_FOTO(i)} target="_blank" rel="noreferrer"><img src={IDEE_FOTO(i)} alt={`Foto zu ${i.titel}`} style={{ maxWidth: '10rem', maxHeight: '7rem', objectFit: 'cover', borderRadius: '0.35rem' }} /></a>}
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <ObjectStatus state={STAND_STATE[i.status]}>{i.status_text}</ObjectStatus>
         {i.begruendung && <span className="portal-small">{i.begruendung}</span>}
@@ -69,11 +72,18 @@ export function Ideenbox() {
   const [sortierung, setSortierung] = useState('zustimmung');
   const [kategorie, setKategorie] = useState('');
   const [neu, setNeu] = useState(false);
+  const [aendern, setAendern] = useState<Idee | null>(null);
+  const [weg, setWeg] = useState<Idee | null>(null);
   const [error, setError] = useState<string | null>(null);
   const laden = () => api.get<NonNullable<typeof d>>(`${I}?sortierung=${sortierung}`).then(setD).catch((e) => setError((e as Error).message));
   useEffect(() => { laden(); }, [sortierung]); // eslint-disable-line react-hooks/exhaustive-deps
   const stimme = async (id: number, an: boolean) => {
     try { await api.post(`${I}/${id}/stimme`, { an }); await laden(); } catch (e) { setError((e as Error).message); }
+  };
+  const loeschen = async (i: Idee) => {
+    setWeg(null);
+    try { toast((await api.del<{ text: string }>(`${I}/${i.id}`)).text, 5000); } catch (e) { setError((e as Error).message); }
+    await laden();
   };
   const liste = (d?.ideen ?? []).filter((i) => (reiter === 'meine' ? i.mein : true) && (!kategorie || i.kategorie === kategorie));
   const meine = (d?.ideen ?? []).filter((i) => i.mein).length;
@@ -100,28 +110,44 @@ export function Ideenbox() {
         <Text className="portal-muted">{reiter === 'meine' ? 'Du hast noch keine Idee eingereicht.' : 'Noch keine Ideen – reich die erste ein!'}</Text>
       ) : (
         <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fill, minmax(19rem, 1fr))' }}>
-          {liste.map((i) => <IdeeKarte key={i.id} i={i} onStimme={i.ausgeblendet ? undefined : (an) => stimme(i.id, an)} />)}
+          {liste.map((i) => <IdeeKarte key={i.id} i={i} onStimme={i.ausgeblendet ? undefined : (an) => stimme(i.id, an)}
+                                       kinder={i.aenderbar && (
+                                         <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                           <Button design="Transparent" icon="edit" onClick={() => setAendern(i)}>Ändern</Button>
+                                           <Button design="Transparent" icon="delete" onClick={() => setWeg(i)}>Löschen</Button>
+                                         </div>
+                                       )} />)}
         </div>
       )}
-      {neu && d && <EinreichenDialog kategorien={d.kategorien} onClose={(ok) => { setNeu(false); if (ok) laden(); }} />}
+      {(neu || aendern) && d && <IdeeDialog idee={aendern} kategorien={d.kategorien} onClose={(ok) => { setNeu(false); setAendern(null); if (ok) laden(); }} />}
+      <ConfirmDialog open={!!weg} title="Idee löschen" confirmText="Löschen" danger onCancel={() => setWeg(null)} onConfirm={() => { if (weg) loeschen(weg); }}
+                     text={weg ? `„${weg.titel}“ wirklich löschen?${weg.stimmen ? ` Die ${weg.stimmen === 1 ? 'Zustimmung geht' : `${weg.stimmen} Zustimmungen gehen`} mit verloren.` : ''} Das lässt sich nicht rückgängig machen.` : ''} />
     </AppPage>
   );
 }
 
-function EinreichenDialog({ kategorien, onClose }: { kategorien: Record<string, string>; onClose: (ok: boolean) => void }) {
-  const [f, setF] = useState({ titel: '', text: '', kategorie: '', anonym: false });
+/** Einreichen oder (mit idee) die eigene Idee ändern – „anonym“ bleibt dann, wie eingereicht */
+function IdeeDialog({ idee, kategorien, onClose }: { idee: Idee | null; kategorien: Record<string, string>; onClose: (ok: boolean) => void }) {
+  const [f, setF] = useState({ titel: idee?.titel ?? '', text: idee?.text ?? '', kategorie: idee?.kategorie ?? '', anonym: idee?.anonym ?? false });
   const [foto, setFoto] = useState<Foto | null>(null);
+  /** vorhandenes Foto der Idee, solange es nicht entfernt oder ersetzt ist */
+  const [altesFoto, setAltesFoto] = useState(!!idee?.foto);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const datei = useRef<HTMLInputElement>(null);
   async function senden() {
     setBusy(true); setError(null);
-    try { const r = await api.post<{ text: string }>(I, { ...f, foto }); toast(r.text, 6000); onClose(true); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try {
+      const { anonym, ...inhalt } = f;
+      const r = idee
+        ? await api.put<{ text: string }>(`${I}/${idee.id}`, { ...inhalt, ...(foto || !altesFoto ? { foto } : {}) })
+        : await api.post<{ text: string }>(I, { ...inhalt, anonym, foto });
+      toast(r.text, 6000); onClose(true);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return createPortal(
-    <Dialog open headerText="Idee einreichen" onClose={() => onClose(false)} style={{ width: DIALOG_BREITE.M }}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy} onClick={senden}>Einreichen</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
+    <Dialog open headerText={idee ? 'Idee ändern' : 'Idee einreichen'} onClose={() => onClose(false)} style={{ width: DIALOG_BREITE.M }}
+            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy} onClick={senden}>{idee ? 'Speichern' : 'Einreichen'}</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
         <Label showColon required>Titel</Label>
@@ -140,15 +166,16 @@ function EinreichenDialog({ kategorien, onClose }: { kategorien: Record<string, 
           if (datei.current) datei.current.value = '';
         }} />
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          {foto && <img src={foto.data} alt={foto.name} style={{ width: '4.5rem', height: '4.5rem', objectFit: 'cover', borderRadius: '0.35rem' }} />}
-          {foto ? <Button design="Transparent" icon="decline" onClick={() => setFoto(null)}>Foto entfernen</Button> : <Button icon="camera" onClick={() => datei.current?.click()}>Foto wählen</Button>}
+          {(foto || (idee && altesFoto)) && <img src={foto ? foto.data : IDEE_FOTO(idee!)} alt={foto ? foto.name : `Foto zu ${idee!.titel}`} style={{ width: '4.5rem', height: '4.5rem', objectFit: 'cover', borderRadius: '0.35rem' }} />}
+          {foto || altesFoto ? <Button design="Transparent" icon="decline" onClick={() => { setFoto(null); setAltesFoto(false); }}>Foto entfernen</Button> : <Button icon="camera" onClick={() => datei.current?.click()}>Foto wählen</Button>}
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+        {!idee && <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
           <Switch checked={f.anonym} accessibleName="anonym einreichen" onChange={(e) => setF({ ...f, anonym: e.target.checked })} />
           <Label>anonym einreichen</Label>
-        </div>
+        </div>}
         <Text className="portal-muted portal-small">
-          {f.anonym ? 'Dein Name ist für niemanden sichtbar – auch nicht für den Vorstand. Nur du siehst die Idee unter „Meine Ideen“ und bekommst Nachrichten dazu.'
+          {idee ? `Zustimmungen bleiben erhalten. Alle sehen „bearbeitet am …“, der Vorstand sieht im Verlauf den früheren Text.${idee.anonym ? ' Die Idee bleibt anonym.' : ''}`
+            : f.anonym ? 'Dein Name ist für niemanden sichtbar – auch nicht für den Vorstand. Nur du siehst die Idee unter „Meine Ideen“ und bekommst Nachrichten dazu.'
             : 'Dein Name steht an der Idee. Alle Mitglieder sehen sie und können zustimmen.'}
         </Text>
       </div>

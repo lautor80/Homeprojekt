@@ -4,7 +4,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { sortieren, standFehler } from '../../modules/tco/server/ideen/regeln.js';
+import { aenderungGesperrt, sortieren, standFehler } from '../../modules/tco/server/ideen/regeln.js';
 
 test('Regeln: Ablehnen braucht Begründung, Sortierung', () => {
   assert.ok(standFehler('ABGELEHNT', ' '));
@@ -13,6 +13,12 @@ test('Regeln: Ablehnen braucht Begründung, Sortierung', () => {
   assert.deepEqual(sortieren(l, 'zustimmung').map((x) => x.id), [2, 1]);
   assert.deepEqual(sortieren(l, 'datum').map((x) => x.id), [1, 2]);
   assert.deepEqual(sortieren(l, 'stand').map((x) => x.id), [2, 1]);
+});
+
+test('Regeln: ändern und löschen, bis der Vorstand reagiert', () => {
+  const offen = { status: 'EINGEREICHT' as const, thema_id: null, ausgeblendet: false, antworten: 0 };
+  assert.equal(aenderungGesperrt(offen), null);
+  for (const x of [{ status: 'VORSTAND' as const }, { status: 'ABGELEHNT' as const }, { thema_id: 1 }, { ausgeblendet: true }, { antworten: 1 }]) assert.ok(aenderungGesperrt({ ...offen, ...x }), JSON.stringify(x));
 });
 
 const url = process.env.TEST_DATABASE_URL;
@@ -121,4 +127,59 @@ test('einreichen, anonym, abstimmen, Vorstand', async () => {
   assert.ok((await ben('GET', I)).body.ideen.some((x: any) => x.id === kaffee && x.ausgeblendet));
   assert.ok((await vs('GET', `${I}/vorstand`)).body.ideen.find((x: any) => x.id === anon).verlauf.some((v: any) => v.aktion === 'EINGANG' && v.von === 'anonym'));
   assert.equal((await anna('POST', `${I}/${kaffee}/stimme`, { an: true })).status, 404);
+});
+
+test('eigene Idee ändern und löschen, bis der Vorstand reagiert', async () => {
+  // Passwörter sind seit dem ersten Test gesetzt
+  const neu = async (name: string) => { const c = client(); assert.equal((await c('POST', '/api/auth/login', { username: name, password: 'neues-passwort' })).status, 200); return c; };
+  const [anna, ben, vs] = [await neu('anna'), await neu('ben'), await neu('vorsitz')];
+  const [annaId] = (await sql`select id from core.users where username = 'anna'`).map((x) => x.id as string);
+  const finde = async (c: typeof anna, id: number, pfad = I) => (await c('GET', pfad)).body.ideen.find((x: any) => x.id === id);
+  const inhalt = { titel: 'Netz am Platz 2', text: 'Das Netz ist zu alt', kategorie: 'PLAETZE' };
+  const id = (await anna('POST', I, { ...inhalt, anonym: true, foto: { name: 'f.png', data: FOTO } })).body.id;
+  await ben('POST', `${I}/${id}/stimme`, { an: true });
+  assert.equal((await finde(anna, id)).aenderbar, true, 'Stimmen sperren nicht');
+  assert.equal((await finde(ben, id)).aenderbar, false);
+  assert.equal((await finde(vs, id, `${I}/vorstand`)).aenderbar, false);
+
+  // fremde Ideen: weder ändern noch löschen – auch nicht der Vorstand
+  for (const c of [ben, vs]) {
+    assert.equal((await c('PUT', `${I}/${id}`, inhalt)).status, 404);
+    assert.equal((await c('DELETE', `${I}/${id}`)).status, 404);
+  }
+  assert.equal((await anna('PUT', `${I}/${id}`, { ...inhalt, titel: 'x' })).status, 400);
+  assert.equal((await anna('PUT', `${I}/${id}`, inhalt)).body.text, 'Unverändert.');
+  assert.equal((await finde(ben, id)).bearbeitet_am, null);
+
+  // ändern: Stimme und Foto bleiben, „bearbeitet am“ für alle, früherer Text nur im Verlauf des Vorstands
+  let r = await anna('PUT', `${I}/${id}`, { ...inhalt, titel: 'Neues Netz am Platz 2', text: 'Bitte ein neues Netz' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  let i = await finde(ben, id);
+  assert.deepEqual([i.titel, i.text, i.stimmen, i.foto, i.einreicher, !!i.bearbeitet_am, i.verlauf], ['Neues Netz am Platz 2', 'Bitte ein neues Netz', 1, true, 'anonym', true, undefined]);
+  const v = (await finde(vs, id, `${I}/vorstand`)).verlauf.find((x: any) => x.aktion === 'BEARBEITET');
+  assert.equal(v.von, 'anonym');
+  assert.match(v.text, /Das Netz ist zu alt/);
+  // Foto entfernen
+  assert.equal((await anna('PUT', `${I}/${id}`, { ...inhalt, foto: null })).status, 200);
+  assert.equal((await finde(anna, id)).foto, false);
+
+  // Vorstand antwortet: gesperrt
+  assert.equal((await vs('POST', `${I}/${id}/antwort`, { text: 'Ist bestellt.' })).status, 200);
+  assert.equal((await finde(anna, id)).aenderbar, false);
+  assert.equal((await anna('PUT', `${I}/${id}`, { ...inhalt, text: 'anders' })).status, 409);
+  r = await anna('DELETE', `${I}/${id}`);
+  assert.equal(r.status, 409);
+  assert.match(r.body.message, /geantwortet/);
+
+  // löschen: anonym mit Stimme, und namentlich mit Änderungsbeleg
+  const anon = (await anna('POST', I, { ...inhalt, anonym: true })).body.id, offen = (await ben('POST', I, inhalt)).body.id;
+  await ben('POST', `${I}/${anon}/stimme`, { an: true });
+  assert.equal((await anna('DELETE', `${I}/${anon}`)).status, 200);
+  assert.equal((await ben('DELETE', `${I}/${offen}`)).status, 200);
+  assert.equal(await finde(vs, anon, `${I}/vorstand`), undefined);
+  assert.equal((await sql`select 1 from tco.idee_stimme where idee_id = ${anon}`).length, 0);
+  assert.equal((await anna('DELETE', `${I}/${anon}`)).status, 404);
+  const belege = await sql`select h.*, i.new_value, i.old_value from core.change_header h left join core.change_item i on i.header_id = h.id where h.object_type = 'IDEE'`;
+  assert.ok(belege.some((b) => b.action === 'IDEE_LOESCHEN' && b.username === 'ben'));
+  assert.ok(!JSON.stringify(belege).includes('anna') && !JSON.stringify(belege).includes(annaId), 'Änderungsbeleg verrät den Einreicher');
 });

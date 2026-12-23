@@ -353,7 +353,7 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Meine Umfragen', id: P_UF.mein,
       text: 'Umfragen des Vereins beantworten, zu denen man eingeladen ist (auch für die eigenen Kinder), und nach dem Ende das Ergebnis sehen (nur das dem Benutzer zugeordnete Mitglied bzw. der eigene Benutzer)' },
     { area: 'Mein Bereich', app: 'Ideenbox', id: P_IDEE.edit,
-      text: 'Ideen, Wünsche und Kritik einreichen (auf Wunsch anonym – dann sieht niemand, auch nicht der Vorstand, von wem), alle Ideen mit Stand und Antworten sehen und mit „Daumen hoch“ zustimmen. Gesichtet werden sie in den Vorstandssitzungen (Reiter „Ideen“)' },
+      text: 'Ideen, Wünsche und Kritik einreichen (auf Wunsch anonym – dann sieht niemand, auch nicht der Vorstand, von wem), eigene Ideen ändern und löschen, bis der Vorstand reagiert, alle Ideen mit Stand und Antworten sehen und mit „Daumen hoch“ zustimmen. Gesichtet werden sie in den Vorstandssitzungen (Reiter „Ideen“)' },
     { area: 'Mein Bereich', app: 'Meine Arbeitsstunden', id: P_AS.melden, eigeneDaten: true,
       text: 'Eigene Pflicht-Arbeitsstunden: Stand des Jahres sehen (Soll, geleistet, Fehlstunden, voraussichtlicher Betrag), eigene Stunden melden und unbestätigte Meldungen zurückziehen (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Mein Bereich', app: 'Meine Aufgaben', id: P_VS.helfer, eigeneDaten: true,

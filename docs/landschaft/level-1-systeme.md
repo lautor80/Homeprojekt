@@ -273,7 +273,7 @@ flowchart LR
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |
-| ideen | 9 |
+| ideen | 11 |
 | immich-routes | 3 |
 | index | 6 |
 | instandhaltung | 40 |

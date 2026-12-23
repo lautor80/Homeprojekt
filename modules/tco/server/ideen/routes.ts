@@ -7,18 +7,23 @@ import { pushAnBenutzer, pushAnRecht, pushStill } from '../../../../server/src/l
 import { DB } from '../verein.js';
 import { PUSH } from '../push.js';
 import { P_VS } from '../vorstand/logik.js';
-import { antworten, ausblenden, einreichen, einreicherBenutzer, fotoLesenDb, inThema, listeLesen, standSetzen, stimmen, type Wer } from './logik.js';
+import { aendern, antworten, ausblenden, einreichen, einreicherBenutzer, fotoLesenDb, inThema, istAnonym, listeLesen, loeschen, standSetzen, stimmen, type Wer } from './logik.js';
 import { KATEGORIEN, P_IDEE, SORTIERUNG, STATUS } from './regeln.js';
 
 /**
  * App „Ideenbox“ (Issue #809).
- *  - Mitglieder (tco.ideen:edit): GET /ideen, POST /ideen, POST /ideen/:id/stimme, GET /ideen/:id/foto
+ *  - Mitglieder (tco.ideen:edit): GET /ideen, POST /ideen, PUT und DELETE /ideen/:id (nur die eigene, bis der Vorstand reagiert), POST /ideen/:id/stimme, GET /ideen/:id/foto
  *  - Vorstand: GET /ideen/vorstand (ansehen), POST /ideen/:id/(thema|antwort|stand|ausblenden) (Vorstandssitzungen pflegen)
- * Der Einreicher steht in keiner Antwort – nur „mein“ für ihn selbst. Anonyme Ideen entstehen ohne Änderungsbeleg.
+ * Der Einreicher steht in keiner Antwort – nur „mein“ für ihn selbst. Anonyme Ideen entstehen, ändern sich und
+ * verschwinden ohne Änderungsbeleg der Person.
  */
 const wer = (req: FastifyRequest): Wer => ({ id: req.user!.apiKey ? null : req.user!.id, name: req.user!.displayName || req.user!.username });
 const pId = z.object({ id: z.coerce.number().int().positive() });
 const KAT = Object.keys(KATEGORIEN) as [keyof typeof KATEGORIEN];
+const INHALT = {
+  titel: z.string().max(120, 'Der Titel darf höchstens 120 Zeichen haben.'), text: z.string().max(4000, 'Höchstens 4000 Zeichen.'),
+  kategorie: z.enum(KAT, { message: 'Bitte eine Kategorie wählen.' }), foto: z.object({ name: z.string().max(200), data: z.string() }).nullish(),
+};
 const ST = Object.keys(STATUS) as [keyof typeof STATUS];
 
 export async function ideenRoutes(app: FastifyInstance) {
@@ -43,16 +48,25 @@ export async function ideenRoutes(app: FastifyInstance) {
     return reply.type(f.mime).header('cache-control', 'private, max-age=86400').send(f.daten);
   });
   app.post('/ideen', { ...mitglied, bodyLimit: 6 * 1024 * 1024 }, async (req) => {
-    const b = z.object({
-      titel: z.string().max(120, 'Der Titel darf höchstens 120 Zeichen haben.'), text: z.string().max(4000, 'Höchstens 4000 Zeichen.'),
-      kategorie: z.enum(KAT, { message: 'Bitte eine Kategorie wählen.' }), anonym: z.boolean().default(false),
-      foto: z.object({ name: z.string().max(200), data: z.string() }).nullish(),
-    }).parse(req.body);
+    const b = z.object({ ...INHALT, anonym: z.boolean().default(false) }).parse(req.body);
     const w = wer(req);
     // anonym: bewusst ohne Änderungsbeleg (withChange/change) – der Beleg würde Person und Idee verbinden
     const r = b.anonym ? await sql.begin((tx) => einreichen(tx as never, b, w)) : await change(req, (tx) => einreichen(tx, b, w), { action: 'IDEE_EINREICHEN' });
     pushStill(() => pushAnRecht(P_VS.display, PUSH.ideeNeu, { titel: `Neue Idee: ${b.titel.slice(0, 80)}`, text: `${KATEGORIEN[b.kategorie]} – ${b.text.slice(0, 120)}`, pfad: '/tco/vorstand?tab=ideen' }, w.id));
     return r;
+  });
+  /** Eigene Idee: anonyme bewusst ohne Änderungsbeleg der Person (wie beim Einreichen) */
+  const eigene = async (req: FastifyRequest, id: number, action: string, fn: (tx: typeof DB) => Promise<string>) => ({
+    text: await istAnonym(DB, id) ? await sql.begin((tx) => fn(tx as never)) : await change(req, (tx) => fn(tx as never), { action }),
+  });
+  app.put('/ideen/:id', { ...mitglied, bodyLimit: 6 * 1024 * 1024 }, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object(INHALT).parse(req.body);
+    return eigene(req, id, 'IDEE_AENDERN', (tx) => aendern(tx, id, b, wer(req)));
+  });
+  app.delete('/ideen/:id', mitglied, async (req) => {
+    const { id } = pId.parse(req.params);
+    return eigene(req, id, 'IDEE_LOESCHEN', (tx) => loeschen(tx, id, wer(req)));
   });
   app.post('/ideen/:id/stimme', mitglied, async (req) => {
     const { id } = pId.parse(req.params);

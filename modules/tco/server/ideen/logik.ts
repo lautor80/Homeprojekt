@@ -9,28 +9,38 @@ import type { Db } from '../verein.js';
 import { addTage, condense, heute } from '../format.js';
 import { fotoLesen } from '../instandhaltung/regeln.js';
 import { themaAnlegen } from '../vorstand/themen.js';
-import { einreicherAnzeige, KATEGORIEN, sortieren, standFehler, STATUS, type Kategorie, type Sortierung, type Status } from './regeln.js';
+import { aenderungGesperrt, einreicherAnzeige, KATEGORIEN, sortieren, standFehler, STATUS, type Kategorie, type Sortierung, type Status } from './regeln.js';
 
 export interface Wer { id: string | null; name: string }
 
 export interface Idee {
   id: number; titel: string; text: string; kategorie: Kategorie; kategorie_text: string; anonym: boolean; einreicher: string;
   status: Status; status_text: string; begruendung: string | null; stimmen: number; ich_gestimmt: boolean; mein: boolean; foto: boolean;
-  eingereicht_am: string; antworten: { id: number; text: string; von: string; am: string }[];
+  eingereicht_am: string; bearbeitet_am: string | null;
+  /** eigene Idee, auf die der Vorstand noch nicht reagiert hat: ändern und löschen erlaubt */
+  aenderbar: boolean;
+  antworten: { id: number; text: string; von: string; am: string }[];
   thema_id: number | null; ausgeblendet: boolean; ausgeblendet_grund: string | null;
   /** nur Vorstand */
   verlauf?: { am: string; von: string; aktion: string; text: string }[];
 }
 
 export interface IdeeNeu { titel: string; text: string; kategorie: Kategorie; anonym: boolean; foto?: { name: string; data: string } | null }
+/** Ändern: ohne „anonym“ (bleibt, wie eingereicht); foto fehlt = unverändert, null = entfernen */
+export type IdeeAenderung = Omit<IdeeNeu, 'anonym'>;
 
-export async function einreichen(tx: Db, d: IdeeNeu, wer: Wer): Promise<{ id: number; text: string }> {
-  if (!wer.id) throw new BusinessError('Bitte anmelden.', 401);
+function eingabePruefen(d: IdeeAenderung) {
   const titel = condense(d.titel), text = d.text.trim();
   if (titel.length < 3) throw new BusinessError('Bitte einen kurzen Titel angeben.');
   if (text.length < 3) throw new BusinessError('Bitte die Idee kurz beschreiben.');
   let foto: { mime: string; daten: Buffer } | null = null;
   if (d.foto) { try { foto = fotoLesen(d.foto.data); } catch (e) { throw new BusinessError((e as Error).message); } }
+  return { titel, text, foto };
+}
+
+export async function einreichen(tx: Db, d: IdeeNeu, wer: Wer): Promise<{ id: number; text: string }> {
+  if (!wer.id) throw new BusinessError('Bitte anmelden.', 401);
+  const { titel, text, foto } = eingabePruefen(d);
   const [i] = await tx`insert into tco.idee (titel, text, kategorie, anonym, einreicher_name, foto_mime, foto)
                        values (${titel}, ${text}, ${d.kategorie}, ${d.anonym}, ${d.anonym ? null : wer.name}, ${foto?.mime ?? null}, ${foto?.daten ?? null}) returning id`;
   await tx`insert into tco.idee_einreicher (idee_id, user_id) values (${i.id}, ${wer.id})`;
@@ -38,11 +48,54 @@ export async function einreichen(tx: Db, d: IdeeNeu, wer: Wer): Promise<{ id: nu
   return { id: Number(i.id), text: d.anonym ? 'Danke! Deine Idee ist anonym eingereicht – unter „Meine Ideen“ siehst nur du, dass sie von dir ist.' : 'Danke! Deine Idee ist eingereicht.' };
 }
 
+/** Eigene Idee zum Ändern oder Löschen sperren; fremde Ideen gibt es hier nicht (404) */
+async function eigeneSperren(tx: Db, id: number, wer: Wer) {
+  if (!wer.id) throw new BusinessError('Bitte anmelden.', 401);
+  const i = await ideeSperren(tx, id);
+  const [e] = await tx`select 1 as da from tco.idee_einreicher where idee_id = ${id} and user_id = ${wer.id}`;
+  if (!e) throw new BusinessError('Idee nicht gefunden.', 404);
+  const [n] = await tx`select count(*)::int as n from tco.idee_antwort where idee_id = ${id}`;
+  const grund = aenderungGesperrt({ ...i, antworten: Number(n.n) });
+  if (grund) throw new BusinessError(grund, 409);
+  return i;
+}
+
+/** Der frühere Wortlaut bleibt im Verlauf (sieht nur der Vorstand); Stimmen bleiben, alle sehen „bearbeitet am“ */
+export async function aendern(tx: Db, id: number, d: IdeeAenderung, wer: Wer): Promise<string> {
+  const i = await eigeneSperren(tx, id, wer);
+  const { titel, text, foto } = eingabePruefen(d);
+  const vorher: string[] = [];
+  if (titel !== i.titel) vorher.push(`Titel vorher: „${i.titel}“`);
+  if (d.kategorie !== i.kategorie) vorher.push(`Kategorie vorher: ${KATEGORIEN[i.kategorie]}`);
+  if (text !== i.text) vorher.push(`Text vorher: „${i.text}“`);
+  if (foto) vorher.push(i.foto ? 'Foto ersetzt' : 'Foto ergänzt');
+  else if (d.foto === null && i.foto) vorher.push('Foto entfernt');
+  if (!vorher.length) return 'Unverändert.';
+  await tx`update tco.idee set titel = ${titel}, text = ${text}, kategorie = ${d.kategorie}, bearbeitet_am = now() where id = ${id}`;
+  if (d.foto !== undefined) await tx`update tco.idee set foto_mime = ${foto?.mime ?? null}, foto = ${foto?.daten ?? null} where id = ${id}`;
+  await verlauf(tx, id, { id: null, name: i.anonym ? 'anonym' : wer.name }, 'BEARBEITET', `Vom Einreicher bearbeitet. ${vorher.join(' · ')}`);
+  return 'Deine Idee ist geändert.';
+}
+
+/** Löschen samt Stimmen und Verlauf */
+export async function loeschen(tx: Db, id: number, wer: Wer): Promise<string> {
+  await eigeneSperren(tx, id, wer);
+  await tx`delete from tco.idee where id = ${id}`;
+  return 'Deine Idee ist gelöscht.';
+}
+
+/** für die Route: anonyme Ideen ändern und löschen ohne Änderungsbeleg der Person */
+export async function istAnonym(db: Db, id: number): Promise<boolean> {
+  const [i] = await db`select anonym from tco.idee where id = ${id}`;
+  if (!i) throw new BusinessError('Idee nicht gefunden.', 404);
+  return !!i.anonym;
+}
+
 /** Liste: Mitglieder ohne ausgeblendete (außer den eigenen), der Vorstand alle mit Verlauf */
 export async function listeLesen(db: Db, o: { benutzer: string | null; vorstand: boolean; sortierung?: Sortierung }): Promise<Idee[]> {
   const rows = await db`
     select i.id, i.titel, i.text, i.kategorie, i.anonym, i.einreicher_name, i.status, i.begruendung, i.thema_id, i.ausgeblendet, i.ausgeblendet_grund,
-           i.foto is not null as foto, i.eingereicht_am,
+           i.foto is not null as foto, i.eingereicht_am, i.bearbeitet_am,
            (select count(*)::int from tco.idee_stimme s where s.idee_id = i.id) as stimmen,
            exists (select 1 from tco.idee_stimme s where s.idee_id = i.id and s.user_id = ${o.benutzer}) as ich_gestimmt,
            exists (select 1 from tco.idee_einreicher e where e.idee_id = i.id and e.user_id = ${o.benutzer}) as mein
@@ -51,12 +104,15 @@ export async function listeLesen(db: Db, o: { benutzer: string | null; vorstand:
   const ids = sicht.map((r) => Number(r.id));
   const antworten = ids.length ? await db`select id, idee_id, text, von, am from tco.idee_antwort where idee_id = any(${ids}::int[]) order by am, id` : [];
   const verlauf = o.vorstand && ids.length ? await db`select idee_id, am, von, aktion, text from tco.idee_verlauf where idee_id = any(${ids}::int[]) order by am, id` : [];
+  const jeIdee = (id: number) => antworten.filter((a) => Number(a.idee_id) === id);
   const liste: Idee[] = sicht.map((r) => ({
     id: Number(r.id), titel: r.titel, text: r.text, kategorie: r.kategorie, kategorie_text: KATEGORIEN[r.kategorie as Kategorie], anonym: !!r.anonym,
     einreicher: einreicherAnzeige({ anonym: !!r.anonym, einreicher_name: r.einreicher_name }), status: r.status, status_text: STATUS[r.status as Status],
     begruendung: r.begruendung ?? null, stimmen: Number(r.stimmen), ich_gestimmt: !!r.ich_gestimmt, mein: !!r.mein, foto: !!r.foto,
     eingereicht_am: new Date(r.eingereicht_am).toISOString(), thema_id: r.thema_id ?? null, ausgeblendet: !!r.ausgeblendet, ausgeblendet_grund: r.ausgeblendet_grund ?? null,
-    antworten: antworten.filter((a) => Number(a.idee_id) === Number(r.id)).map((a) => ({ id: Number(a.id), text: a.text, von: a.von, am: new Date(a.am).toISOString() })),
+    bearbeitet_am: r.bearbeitet_am ? new Date(r.bearbeitet_am).toISOString() : null,
+    aenderbar: !!r.mein && !aenderungGesperrt({ status: r.status, thema_id: r.thema_id, ausgeblendet: r.ausgeblendet, antworten: jeIdee(Number(r.id)).length }),
+    antworten: jeIdee(Number(r.id)).map((a) => ({ id: Number(a.id), text: a.text, von: a.von, am: new Date(a.am).toISOString() })),
     ...(o.vorstand ? { verlauf: verlauf.filter((v) => Number(v.idee_id) === Number(r.id)).map((v) => ({ am: new Date(v.am).toISOString(), von: v.von, aktion: v.aktion, text: v.text })) } : {}),
   }));
   return sortieren(liste, o.sortierung ?? 'datum');
