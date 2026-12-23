@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORDNER = path.join(WURZEL, 'docs', 'architektur');
-const STAND = '22.12.2026';
+const STAND = '23.12.2026';
 const BREITE = 1840;
 const HOEHE = 1860;
 
@@ -182,16 +182,17 @@ const weg = (x, y, n, t, c = 'g') => pille(x, y, `<span class="wn" style="backgr
 B.push(`<div style="position:absolute;left:15px;top:1204px;width:1810px;border-top:2px solid #4a5560"></div><h2 class="dt">Homepage, Instagram und Claude <span>(Datenaustausch im Detail)</span></h2>`);
 box(15, 1290, 270, 440, 'client', '<div class="big">Claude</div><div class="s">Konnektoren und Chrome</div>');
 chip(30, 1350, 240, 76, 'Konnektor Portal', 'Tc-oberthal_MCP · zurzeit nur lesend');
-chip(30, 1446, 240, 76, 'Claude in Chrome', 'Seiten und Instagram-Beiträge, mit der Anmeldung des Benutzers');
-chip(30, 1542, 240, 76, 'Konnektor Homepage', 'Schlüssel aus WordPress, Einrichtung offen', 'chip dash');
+chip(30, 1446, 240, 76, 'Claude in Chrome', 'Instagram lesen, sonst Ersatzweg · mit der Anmeldung des Benutzers');
+chip(30, 1542, 240, 76, 'Konnektor Homepage', 'Tc-oberthal_MCP · Schlüssel aus WordPress, liest und ändert');
+chip(30, 1638, 240, 76, 'Automatischer Lauf', 'montags 14 Uhr · nutzt 1 und 3,<br>ohne Instagram', 'chip gw');
 box(480, 1290, 340, 440, 'plat', `<h3>${logo} Portal <small>führend für Vereinsdaten</small></h3>`);
 chip(496, 1336, 308, 62, 'MCP-Server', '/api/mcp · Rechte des Benutzers, Protokoll', 'chip gw');
-chip(496, 1412, 308, 62, 'Öffentliche Seiten und Platzbuchung', '/beitritt · /schnuppertraining · /tco/platz-buchen');
+chip(496, 1412, 308, 62, 'Öffentliche Seiten und Platzbuchung', '/beitritt · /schnuppertraining · /tco/platz-buchen · /tco/kalender');
 chip(496, 1488, 308, 76, 'Homepage-Bausteine', '/api/m/tco/homepage/… · Termine, Mitmachen,<br>Ergebnisse, Sponsoren · Schalter zurzeit aus', 'chip dash');
-chip(496, 1578, 308, 136, 'App „Veröffentlichen“', 'Beitrag schreiben, Bildrechte prüfen,<br>zweite Person gibt frei<br><br>Zugänge zu WordPress und Meta<br>noch nicht eingerichtet', 'chip dash');
+chip(496, 1578, 308, 136, 'App „Veröffentlichen“', 'Beitrag schreiben, Bildrechte prüfen,<br>zweite Person gibt frei<br><br>WordPress: eingerichtet, noch kein Beitrag<br>Meta: Zugang nicht eingerichtet', 'chip dash');
 box(1040, 1290, 340, 440, 'acct', `<h3>Homepage <small>WordPress · www.tc-oberthal.de</small></h3>`);
-chip(1056, 1336, 308, 62, 'MCP Adapter + „TCO Claude Seiten“', '/wp-json/tco-claude/mcp · nur Seiten', 'chip dash');
-chip(1056, 1412, 308, 62, 'Seiten', 'Preise, Beiträge, Termine, Ergebnisse, Mitgliederzahl');
+chip(1056, 1336, 308, 62, 'MCP Adapter + „TCO Claude Seiten“', '/wp-json/tco-claude/mcp · kein Löschen', 'chip gw');
+chip(1056, 1412, 308, 62, 'Seiten, Vorlagen und Menüs', 'Preise, Beiträge, Termine, Ergebnisse, Mitgliederzahl');
 chip(1056, 1488, 308, 76, 'Plugin „TCO Portal“', 'holt alle 15 Min. · bei Ausfall gilt der letzte Stand', 'chip dash');
 chip(1056, 1578, 308, 136, 'Beiträge und Mediathek', '/wp-json/wp/v2/posts · /media');
 box(1580, 1290, 245, 440, 'ext', '<h3 style="text-align:center">Meta und n8n</h3>');
@@ -200,10 +201,10 @@ chip(1594, 1488, 217, 76, 'n8n · Import', 'stündlich, zuerst als Entwurf', 'ch
 chip(1594, 1638, 217, 76, 'Facebook-Seite', 'gleicher Zugang wie Instagram', 'chip dash');
 // 1 Claude liest das Portal
 linie([[270, 1367], [494, 1367]], 'g'); weg(325, 1356, 1, 'MCP: Daten lesen');
-// 2 Claude pflegt Seiten im Browser: über dem Portal vorbei
-linie([[270, 1484], [300, 1484], [300, 1270], [920, 1270], [920, 1432], [1054, 1432]], 'g'); weg(520, 1259, 2, 'Seiten im WordPress-Editor ändern');
-// 3 Claude pflegt Seiten über MCP: unter dem Portal vorbei
-linie([[270, 1580], [310, 1580], [310, 1755], [960, 1755], [960, 1367], [1054, 1367]], 'g', { dash: 1 }); weg(520, 1744, 3, 'MCP: Seiten lesen und ändern');
+// 2 Ersatzweg, Claude pflegt Seiten im Browser: über dem Portal vorbei
+linie([[270, 1484], [300, 1484], [300, 1270], [920, 1270], [920, 1432], [1054, 1432]], 'g'); weg(520, 1259, 2, 'Ersatzweg: WordPress-Editor im Chrome');
+// 3 Standardweg, Claude pflegt die Homepage über MCP: unter dem Portal vorbei
+linie([[270, 1580], [310, 1580], [310, 1755], [960, 1755], [960, 1367], [1054, 1367]], 'g'); weg(440, 1744, 3, 'MCP: Seiten, Beiträge, Bilder, Vorlagen, Menüs lesen und ändern');
 // 4 Homepage verlinkt ins Portal
 linie([[1056, 1456], [806, 1456]], 'g'); weg(826, 1445, 4, 'Links');
 // 5 Homepage holt Bausteine
@@ -218,7 +219,7 @@ linie([[1702, 1412], [1702, 1486]], 't', { dash: 1 }); weg(1618, 1438, 8, 'neue 
 linie([[1594, 1526], [1480, 1526], [1480, 1620], [1366, 1620]], 't', { dash: 1 }); weg(1396, 1609, 8, 'Beitrag + Bilder', 't');
 // 9 heute: Claude überträgt Instagram-Beiträge im Browser
 linie([[1594, 1350], [1450, 1350], [1450, 1596], [1366, 1596]], 'g'); weg(1388, 1440, 9, 'über Claude in Chrome');
-B.push(`<div class="fuss"><b>Durchgezogen</b> = in Betrieb (1, 2, 4, 9) · <b>gestrichelt</b> = gebaut, aber nicht eingerichtet (3, 5, 6, 7) oder Konzept (8) · Farben wie oben<br><b>Instagram zur Homepage (8, 9) und Portal zu beiden (6, 7) nie gleichzeitig:</b> Sonst stehen Beiträge doppelt auf der Homepage. Beim Umstieg zuerst die Übernahme aus Instagram beenden.</div>`);
+B.push(`<div class="fuss"><b>Durchgezogen</b> = in Betrieb (1, 2, 3, 4, 9) · <b>gestrichelt</b> = gebaut, aber noch nicht genutzt (5, 6, 7) oder Konzept (8) · Farben wie oben<br><b>Instagram zur Homepage (8, 9) und Portal zu beiden (6, 7) nie gleichzeitig:</b> Sonst stehen Beiträge doppelt auf der Homepage. Beim Umstieg zuerst die Übernahme aus Instagram beenden.</div>`);
 
 // ---------- Ausgabe ----------
 const marker = Object.entries(FARBE).map(([k, c]) => `<marker id="e${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker><marker id="s${k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="${c}"/></marker>`).join('');
