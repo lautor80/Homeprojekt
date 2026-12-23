@@ -20,6 +20,7 @@ const PRAEFIX = 'enc:v1:';
 export const GEHEIME_SPALTEN = [
   { tabelle: 'core.verbindungen', spalte: 'geheimnis', id: 'id' },
   { tabelle: 'core.ki_zugang', spalte: 'admin_secret', id: 'modul' },
+  { tabelle: 'core.ki_zugang', spalte: 'openai_admin_secret', id: 'modul' },
   { tabelle: 'core.zwei_faktor', spalte: 'totp_secret', id: 'user_id' },
   { tabelle: 'miete.versorgung', spalte: 'zugang_passwort', id: 'id' },
 ] as const;

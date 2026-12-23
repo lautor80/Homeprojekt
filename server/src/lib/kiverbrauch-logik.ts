@@ -123,6 +123,79 @@ export function apiFehlerText(status: number, meldung?: string | null): string {
   return `Anthropic antwortet mit Fehler ${status}${meldung ? `: ${meldung}` : ''}.`;
 }
 
+// ------------------------------------------------------------------ OpenAI
+
+export type Anbieter = 'anthropic' | 'openai';
+
+/** Ausschnitt eines Eintrags der Costs-API von OpenAI (organization/costs, gruppiert nach project_id, api_key_id und line_item) */
+export interface OpenaiEintrag {
+  /** value kommt je nach Fassung der API als Zahl oder als Text */
+  amount?: { value?: number | string | null; currency?: string | null } | null;
+  line_item?: string | null;
+  project_id?: string | null;
+  api_key_id?: string | null;
+  quantity?: number | null;
+  quantity_unit?: string | null;
+}
+export interface OpenaiBucket { start_time: number; results: OpenaiEintrag[] }
+export type OpenaiZeile = VerbrauchZeile & { kosten_usd: number };
+/** Namen der API-Schlüssel und Projekte (Id → Name) */
+export interface OpenaiNamen { schluessel: ReadonlyMap<string, string>; projekte: ReadonlyMap<string, string> }
+
+/** Posten der Rechnung → Modell und Token-Art: „gpt-4o-2024-08-06, cached input“ → Modell gpt-4o-2024-08-06, Cache lesen */
+export function openaiPosten(posten: string | null | undefined): { modell: string; art: 'input' | 'output' | 'cache_schreiben' | 'cache_lesen' } {
+  const [modell, ...rest] = String(posten ?? '').split(',').map((s) => s.trim());
+  const t = rest.join(' ').toLowerCase();
+  const art = /cache/.test(t) && /writ|creat/.test(t) ? 'cache_schreiben' : /cache/.test(t) ? 'cache_lesen' : /output/.test(t) ? 'output' : 'input';
+  return { modell: modell || 'unbekannt', art };
+}
+
+/**
+ * Buckets der Costs-API → Zeilen je Tag (UTC), API-Schlüssel und Modell mit den von OpenAI berechneten Kosten. Die Auswahl
+ * trifft API-Schlüssel oder Projekt (Name oder Id). Kosten ohne API-Schlüssel stehen unter dem Projekt. Tokens nur, wenn
+ * OpenAI die Menge in Tokens angibt – sonst 0, die Kosten zählen trotzdem.
+ */
+export function zeilenAusKosten(buckets: OpenaiBucket[], namen: OpenaiNamen, auswahl: string[]): OpenaiZeile[] {
+  const out = new Map<string, OpenaiZeile>();
+  for (const b of buckets) {
+    const tag = new Date(b.start_time * 1000).toISOString().slice(0, 10);
+    for (const r of b.results ?? []) {
+      const key = r.api_key_id ?? '', projekt = r.project_id ?? '';
+      const keyName = key ? namen.schluessel.get(key) ?? null : null, projektName = projekt ? namen.projekte.get(projekt) ?? null : null;
+      if (!passt(auswahl, key, keyName) && !passt(auswahl, projekt, projektName)) continue;
+      const waehrung = r.amount?.currency;
+      if (waehrung && waehrung.toLowerCase() !== 'usd') throw new Error(`OpenAI rechnet in ${waehrung.toUpperCase()} ab – das Portal kann nur US-Dollar auswerten.`);
+      const kosten = Number(r.amount?.value ?? 0);
+      const { modell, art } = openaiPosten(r.line_item);
+      const id = key || projekt, name = key ? keyName : projektName;
+      const schluessel = `${tag}|${id}|${modell}`;
+      const z = out.get(schluessel) ?? { tag, api_key_id: id, api_key_name: name, modell, input: 0, output: 0, cache_schreiben: 0, cache_lesen: 0, kosten_usd: 0 };
+      z[art] += Math.round(zahl(r.quantity) * (r.quantity_unit === 'tokens' ? 1 : r.quantity_unit === '1000_tokens' ? 1000 : 0));
+      z.kosten_usd += Number.isFinite(kosten) ? kosten : 0;
+      out.set(schluessel, z);
+    }
+  }
+  return [...out.values()].filter((z) => z.kosten_usd || z.input || z.output || z.cache_lesen || z.cache_schreiben);
+}
+
+/** Admin-Schlüssel von OpenAI plausibel? Liefert den Fehlertext oder null. */
+export function openaiSchluesselFehler(s: string): string | null {
+  const t = s.trim();
+  if (!t) return null;
+  if (/\s/.test(t)) return 'Der Admin-Schlüssel enthält Leerzeichen – bitte vollständig und ohne Leerzeichen einfügen.';
+  if (t.startsWith('sk-ant-')) return 'Das ist ein Schlüssel von Anthropic. Hier gehört der Admin-Schlüssel von OpenAI hinein (beginnt mit „sk-admin-“).';
+  if (!t.startsWith('sk-admin-')) return 'Das ist kein Admin-Schlüssel. Für die Kosten braucht es einen Admin-Schlüssel von OpenAI (beginnt mit „sk-admin-“), anzulegen auf platform.openai.com unter Settings → Organization → Admin keys.';
+  return null;
+}
+
+/** Fehlertext für eine Antwort der Admin-API von OpenAI, die nicht ok ist */
+export function openaiFehlerText(status: number, meldung?: string | null): string {
+  if (status === 401) return 'OpenAI lehnt den Admin-Schlüssel ab (ungültig oder gelöscht).';
+  if (status === 403) return `Kein Zugriff auf die Kosten bei OpenAI${meldung ? ` (${meldung})` : ''}. Der Admin-Schlüssel braucht Leserechte für Verbrauch und Kosten.`;
+  if (status === 429) return 'OpenAI meldet zu viele Anfragen – bitte später erneut abrufen.';
+  return `OpenAI antwortet mit Fehler ${status}${meldung ? `: ${meldung}` : ''}.`;
+}
+
 /** Tokens lesbar: 1.234.567 */
 export const tokens = (n: number): string => Math.round(n).toLocaleString('de-DE');
 

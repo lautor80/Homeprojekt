@@ -112,13 +112,13 @@ const mod: ServerModule = {
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammDisplay, text: 'Haus, Wohnungen, Mietverhältnisse und Kostenarten anzeigen' },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammEdit, text: 'Haus, Wohnungen, Mietverhältnisse (Miete und Abschlag) und Kostenarten (Verteilerschlüssel) pflegen', requires: [P.stammDisplay] },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'miete.kiverbrauch:display', text: 'Claude-Verbrauch der Vermietung ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → Vermietung)' },
-    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'miete.kiverbrauch:edit', text: 'Claude-Verbrauch der Vermietung: Admin-Schlüssel von Anthropic und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'miete.kiverbrauch:edit', text: 'Claude-Verbrauch der Vermietung: Admin-Schlüssel von Anthropic und OpenAI und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
   ],
   // Einzelne abschaltbare Funktionen (Administration → Einstellungen → Funktionen)
   funktionen: [
     {
       id: 'miete.kiverbrauch.abruf', app: 'Claude-Verbrauch', text: 'Täglicher Abruf',
-      beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch der Vermietung jede Nacht von Anthropic. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
+      beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch der Vermietung jede Nacht von Anthropic und, wenn eingerichtet, die Kosten von OpenAI. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
       hinweis: 'Den ganzen Claude-Verbrauch der Vermietung schaltet die App „Claude-Verbrauch“ ab.',
     },
   ],

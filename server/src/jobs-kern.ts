@@ -121,7 +121,7 @@ export const KERN_JOBS: JobDef[] = [
   {
     id: 'core.kiverbrauch.abruf',
     text: 'Claude-Verbrauch abrufen',
-    beschreibung: 'Holt für jede Anwendung mit eingetragenem Admin-Schlüssel den Token-Verbrauch der letzten 7 Tage einschließlich heute je API-Schlüssel von Anthropic (Administration → Einstellungen → <Anwendung> → Claude-Verbrauch). Anwendungen, deren Funktion „Täglicher Abruf“ abgeschaltet ist, werden übersprungen.',
+    beschreibung: 'Holt für jede Anwendung mit eingetragenem Admin-Schlüssel den Token-Verbrauch der letzten 7 Tage einschließlich heute je API-Schlüssel von Anthropic und die Kosten von OpenAI (Administration → Einstellungen → <Anwendung> → Claude-Verbrauch). Anwendungen, deren Funktion „Täglicher Abruf“ abgeschaltet ist, werden übersprungen.',
     bereich: 'System → Claude-Verbrauch',
     standardPlan: { art: 'taeglich', uhrzeit: '04:47', wochentage: [] },
     async ausfuehren(ctx) {
