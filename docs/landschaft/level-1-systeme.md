@@ -287,7 +287,7 @@ flowchart LR
 | lsvs | 9 |
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
-| mitglieder | 85 |
+| mitglieder | 87 |
 | platz | 110 |
 | praesentation | 12 |
 | produkte | 6 |

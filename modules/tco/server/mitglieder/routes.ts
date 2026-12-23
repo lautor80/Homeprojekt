@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { rollenAbgleich, rollenText } from './rollen.js';
+import { amtRollenPruefen, rollenAbgleich, rollenText, vorstandsRollenLesen, vorstandsRollenSichern } from './rollen.js';
 import { familienVertraegePdf } from './vertraege-pdf.js';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { Bremse } from '../../../../server/src/bremse.js';
@@ -146,6 +146,14 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   app.post('/benutzer/rollenabgleich', benutzerPflege, async (req) => {
     const l = await change(req, (tx) => rollenAbgleich(tx, { ausfuehren: true }), { action: 'ROLLENABGLEICH' });
     return { aenderungen: l, text: rollenText(l, true) };
+  });
+  // Portalrollen je Vorstandsamt: ansehen, Vorschau, sichern (wirkt sofort)
+  app.get('/benutzer/vorstandsrollen', benutzerPflege, async () => vorstandsRollenLesen(DB));
+  app.put('/benutzer/vorstandsrollen', benutzerPflege, async (req) => {
+    const b = z.object({ vorschau: z.boolean().default(false), zuordnung: z.array(z.object({ amt: z.string().min(1).max(60), role_id: z.string().min(1).max(60) })).max(300) }).parse(req.body);
+    if (b.vorschau) { await amtRollenPruefen(DB, b.zuordnung); return { aenderungen: await rollenAbgleich(DB, { ausfuehren: false, nurVorstand: true, amtRollen: b.zuordnung }) }; }
+    const l = await change(req, (tx) => vorstandsRollenSichern(tx, b.zuordnung), { action: 'VORSTAND_ROLLEN' });
+    return { aenderungen: l, text: `Gesichert.${l.length ? ` ${l.length} ${l.length === 1 ? 'Benutzer' : 'Benutzer'} angepasst.` : ' Bei den Benutzern ändert sich nichts.'}` };
   });
   const lesen = { preHandler: requireAuth(P_MG.display) };
   const schreiben = { preHandler: requireAuth(P_MG.edit) };
