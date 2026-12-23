@@ -44,6 +44,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.ferien` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | `tco.fi_auto` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fi_auto_cfg` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
+| `tco.fi_beleg_auto` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fi_treffer` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fi_treffer_cfg` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fibankab` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |

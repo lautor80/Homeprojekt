@@ -149,8 +149,11 @@ export function FiBelege() {
   const [ok, setOk] = useState<string | null>(null);
   const [perioden, setPerioden] = useState(false);
   const [treffer, setTreffer] = useState(false);
-  /** Kontrollliste der Automatik; der Arbeitsvorrat springt mit ?automatik=1 direkt hinein */
-  const [automatik, setAutomatik] = useState(() => new URLSearchParams(window.location.search).get('automatik') === '1');
+  /** Kontrollliste der Automatik; der Arbeitsvorrat springt mit ?automatik=1 bzw. ?automatik=belege direkt hinein */
+  const [automatik, setAutomatik] = useState<false | 'zahlungen' | 'belege'>(() => {
+    const q = new URLSearchParams(window.location.search).get('automatik');
+    return q === '1' ? 'zahlungen' : q === 'belege' ? 'belege' : false;
+  });
   const [ueberweisung, setUeberweisung] = useState(false);
   const [geldkonto, setGeldkonto] = useState(false);
   /** Kassensturz der Vereinskasse (Konto 1000) mit Zählhilfe; Differenz → manuelle Buchung vorbelegt */
@@ -527,7 +530,7 @@ export function FiBelege() {
     {rechnerKopf && can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
     {rechnerKopf && <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>}
     {rechnerKopf && an('tco.fi.bankimport') && <Button icon="target-group" tooltip="Wie oft die Kontierungsvorschläge des Bankimports übernommen oder geändert wurden" onClick={() => setTreffer(true)}>Trefferqualität</Button>}
-    {an('tco.fi.bankimport') && <Button icon="complete" tooltip="Sichere Zahlungseingänge automatisch buchen: Einstellung und Kontrollliste" onClick={() => setAutomatik(true)}>Automatik</Button>}
+    {an('tco.fi.bankimport') && <Button icon="complete" tooltip="Zahlungseingänge buchen und Belege zuordnen lassen: Einstellung und Kontrollliste" onClick={() => setAutomatik('zahlungen')}>Automatik</Button>}
     <ChangeHistoryButton objectType="FIBELEG" objectKey={stornoZ?.internenr ?? belege ?? ''} />
   </>;
 
@@ -598,7 +601,7 @@ export function FiBelege() {
       <NotizenDialog zeile={notizZ} onClose={() => setNotizZ(null)} onChanged={neuLaden} />
       <FiProjektDialog zeile={projektZ} projekte={init?.projekte ?? []} onClose={() => setProjektZ(null)} onDone={(t) => { toast(t); neuLaden(); }} />
       <GegenkontoDialog zeile={gkZ} onClose={() => setGkZ(null)} onDone={neuLaden} />
-      <AutomatikDialog open={automatik} edit={buchen} onClose={() => { setAutomatik(false); neuLaden(); }} />
+      <AutomatikDialog open={!!automatik} start={automatik || 'zahlungen'} edit={buchen} onClose={() => { setAutomatik(false); neuLaden(); }} />
       <TrefferDialog open={treffer} edit={buchen} onClose={() => setTreffer(false)} />
       <PeriodenDialog open={perioden} jahr={Number(bis.slice(0, 4)) || new Date().getFullYear()} edit={can('tco.fi:periode')}
                       onClose={() => setPerioden(false)}

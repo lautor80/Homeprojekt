@@ -402,6 +402,24 @@ Darunter steht die **Kontrollliste**. Mit **Geprüft** hakst du einen Eintrag ab
 
 > Die Automatik beginnt erst, wenn das Konto seiner IBAN zugeordnet ist. Das geschieht bei der ersten Buchung aus dem Bankimport.
 
+## Automatik: neue Belege zu gebuchten Zahlungen
+
+Kommt eine Rechnung erst an, wenn die Zahlung schon gebucht ist, sucht das Portal stündlich die passende Buchung ohne Beleg. Öffne **Automatik** und wähle oben **Belege**.
+
+- **Sicher** ist ein Treffer nur, wenn der Betrag genau gleich ist, die Zahlung zeitlich passt und der Buchungstext den Absender nennt.
+- Passt nur der Betrag, steht der Beleg als Vorschlag mit **bitte bestätigen** in der Liste – auch wenn die Automatik eingeschaltet ist.
+- Gebucht wird dabei nichts, der Beleg wird nur an die Buchung gehängt.
+
+| Automatisch zuordnen | Was passiert |
+| --- | --- |
+| **Aus** | Neue Belege werden nicht verglichen. |
+| **Probelauf** (Vorgabe) | Nichts wird von selbst zugeordnet. Mit **Zuordnen** übernimmst du einen Treffer mit einem Klick. |
+| **An** | Sichere Treffer werden sofort zugeordnet und stehen zum Nachsehen in der Liste. |
+
+**Passt nicht** nimmt einen Vorschlag aus der Liste; das Portal schlägt diesen Beleg dann nicht mehr vor.
+
+> **Falsch zugeordnet?** Löse den Beleg an der Buchung (Recht *Belegverknüpfung lösen*). Das Portal ordnet ihn danach nicht noch einmal automatisch zu.
+
 ## Perioden abschließen
 
 Nach der Kassenprüfung oder zum Monatsende schließt du vergangene Monate ab, damit sich darin nichts mehr ändert.
@@ -448,9 +466,14 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Die eindeutigen Zahlungseingänge sind gebucht, die übrigen Umsätze bleiben im Dialog stehen.
 
 ### Automatik einstellen und Einträge abhaken
-- **So geht es:** **Automatik** → **Automatisch buchen** wählen; **Geprüft** bzw. **Alle … als geprüft abhaken**.
+- **So geht es:** **Automatik** → **Zahlungseingänge** → **Automatisch buchen** wählen; **Geprüft** bzw. **Alle … als geprüft abhaken**.
 - **Wer darf:** wie Importieren; umschalten nur in einer Anmeldung mit Kennwort (nicht mit API-Schlüssel). Ansehen: wie Anzeigen.
 - **Danach:** Die Einstellung gilt ab dem nächsten Einlesen bzw. Bankabruf. Abgehakte Einträge verschwinden aus Liste und Arbeitsvorrat, **Geprüfte einblenden** zeigt sie wieder.
+
+### Neue Belege zuordnen lassen
+- **So geht es:** **Automatik** → **Belege** → **Automatisch zuordnen** wählen; je Eintrag **Zuordnen**, **Passt nicht** bzw. **Geprüft**.
+- **Wer darf:** wie Importieren; umschalten nur in einer Anmeldung mit Kennwort. Ansehen: wie Anzeigen.
+- **Danach:** Der Beleg hängt an der Buchung und gilt in Paperless als verbucht. Der Betrag muss dafür in Paperless eingetragen sein.
 
 ### Von der Bank abrufen
 - **So geht es:** **Importieren** → Konto → **Umsätze ab** prüfen → **Von der Bank abrufen** → ggf. PIN eingeben und in der App freigeben.
