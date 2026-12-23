@@ -116,6 +116,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** wie oben.
 - **Danach:** Mitglieder bekommen „Mitglied“ und „Hallennutzer“, Nichtmitglieder verlieren „Mitglied“; Mannschaftsführer laut Gruppenrolle bekommen „Mannschaftsführer“. Andere Rollen bleiben. Läuft auch automatisch etwa alle 6 Stunden.
 
+### Rollen an Vorstandsämter knüpfen
+- **So geht es:** Benutzerliste → **Rollen prüfen** → **Vorstandsämter** → je Amt die Rollen wählen → **Vorschau** → **Sichern**.
+- **Wer darf:** wer Benutzer pflegen darf. Vorher muss die Gruppe „Vorstand“ geschützt sein (Mitgliedergruppen → Gruppe **Ändern** → **Zuordnung nur durch Berechtigungsgruppen**).
+- **Danach:** Änderst du in der Gruppe „Vorstand“ ein Amt, ändern sich die Rollen sofort mit. Wer ausscheidet, behält nur **Mitglied** und **Hallennutzer** und Rollen, die keinem Amt zugeordnet sind. Administratorrechte vergibst und entziehst du von Hand. Für alles Weitere gibt es die Checkliste **Vorstandswechsel**.
+
 ### Benutzer ändern / sperren
 - **So geht es:** Benutzer öffnen → Felder, Rollen, **Aktiv** → **Sichern**.
 - **Wer darf:** wie oben; den Hauptadministrator kann niemand sperren oder herabstufen.

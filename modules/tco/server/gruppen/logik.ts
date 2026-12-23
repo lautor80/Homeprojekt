@@ -348,6 +348,9 @@ export async function hierarchieBereinigen(tx: Db): Promise<number> {
                    returning gm.adrnr`).length;
 }
 
+/** Portalrollen der Vorstandsämter folgen der Gruppe sofort (mitglieder/rollen.ts; spät geladen gegen einen Importzyklus) */
+const rollenNachziehen = async (tx: Db, gruppen: number[]) => (await import('../mitglieder/rollen.js')).vorstandsRollenNachziehen(tx, gruppen);
+
 /**
  * Mitglied einer Gruppe zuordnen bzw. seine Rolle ändern. Gehört es schon über eine Untergruppe dazu, wird es nicht
  * noch einmal aufgenommen; stand es bisher in einer Gruppe darüber, wandert es in die Untergruppe.
@@ -368,7 +371,9 @@ export async function gruppenMitgliedSetzen(tx: Db, gruppeId: number, adrnr: str
   await tx`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gruppeId}, ${adrnr}, ${r})
            on conflict (gruppe_id, adrnr) do update set rolle = excluded.rolle, regel = false`;
   await ausschlussAufheben(tx, gruppeId, [adrnr]);
-  return ausUebergeordnetenEntfernen(tx, gruppeId, [adrnr]);
+  const n = await ausUebergeordnetenEntfernen(tx, gruppeId, [adrnr]);
+  await rollenNachziehen(tx, [gruppeId]);
+  return n;
 }
 
 /**
@@ -408,6 +413,7 @@ export async function gruppenMitgliedVerschieben(tx: Db, von: number, nach: numb
   // Untergruppe (dann gehört es weiter dazu)
   if (!(await mitUntergruppen(tx, [von])).includes(nach)) await ausschlussMerken(tx, von, adrnr);
   const [da] = await tx`select 1 from tco.kal_gruppe_mitglieder where gruppe_id = ${nach} and adrnr = ${adrnr}`;
+  await rollenNachziehen(tx, [von]);
   if (!da) await gruppenMitgliedSetzen(tx, nach, adrnr, (alt.rolle as string | null) ?? null);
   else await manuellBestaetigen(tx, nach, adrnr);
   return ziel.name;
@@ -417,6 +423,7 @@ export async function gruppenMitgliedVerschieben(tx: Db, von: number, nach: numb
 export async function gruppenMitgliedEntfernen(tx: Db, gruppeId: number, adrnr: string) {
   await tx`delete from tco.kal_gruppe_mitglieder where gruppe_id = ${gruppeId} and adrnr = ${adrnr}`;
   await ausschlussMerken(tx, gruppeId, adrnr);
+  await rollenNachziehen(tx, [gruppeId]);
 }
 
 // ---------------------------------------------------------------- Vorrang der manuellen Pflege
