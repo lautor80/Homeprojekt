@@ -16,6 +16,7 @@ import {
   belegEntfernen, belegeZuordnen, eigeneFrischeZuordnung, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';
 import { bankAbgleich } from './bank.js';
+import { auszuegeZurBuchung, auszugAusPdf, nachziehen } from './auszug.js';
 import { autoLesen, autoPruefen, autoText, sichereBuchen, type Aendern } from './automatik.js';
 import { belegePruefen, belegListe, vorschlagUebernehmen } from './belegauto.js';
 import { entwuerfeLoeschen, mitEntwurf } from './entwurf.js';
@@ -247,7 +248,7 @@ export async function fiRoutes(app: FastifyInstance) {
        where d.doc_id = any(${ids}) order by m.nummer`).map((o) => ({
       art: 'Schadensmeldung', nummer: o.nummer as string, text: `${o.anlage} – ${o.kategorie}`, doc_id: o.doc_id as number, pfad: `/tco/instandhaltung?id=${o.id}`,
     })) : [];
-    return { internenr: p.nr, zeilen, belege: ids, notizen, storniertDurch: storno?.internenr ?? null, keinBeleg: keinBeleg ?? null, objekte, projekt: (await projekteZuBelegen(DB, [p.nr])).get(p.nr) ?? null };
+    return { internenr: p.nr, zeilen, belege: ids, notizen, storniertDurch: storno?.internenr ?? null, keinBeleg: keinBeleg ?? null, auszuege: await auszuegeZurBuchung(DB, p.nr), objekte, projekt: (await projekteZuBelegen(DB, [p.nr])).get(p.nr) ?? null };
   });
 
   app.get('/fi/zahlungen', { preHandler: requireAuth(P_FI.display) }, async (req) => {
@@ -433,6 +434,8 @@ export async function fiRoutes(app: FastifyInstance) {
       return r;
     }, { action: 'BUCHEN' });
     const warn: string[] = [];
+    // schon abgelegter Kontoauszug: neue Buchungen gleich seinen offenen Zeilen zuordnen – gebucht ist auch, wenn das nicht klappt
+    if (modus === 'bank') await change(req, (tx) => nachziehen(tx, benutzer(req), b.konto), { action: 'FI_AUSZUG' }).catch((e) => { warn.push(`Kontoauszug nicht abgeglichen: ${(e as Error).message}`); });
     if (plAktiv(v)) {
       for (const g of erg) if (g.belege.length) warn.push(...(await zuordnungMelden(v, g.belege, g.internenr)));
     }
@@ -509,6 +512,8 @@ export async function fiRoutes(app: FastifyInstance) {
     const b = z.object({
       datei: z.string().min(1).max(200), inhalt: z.string().min(1, 'Die Datei ist leer.'),
       internenr: z.array(nr).default([]), titel: z.string().max(200).nullish(),
+      /** Kontoauszug erkennen und dann nicht als Beleg ablegen (die Oberfläche öffnet „Kontoauszüge“) */
+      auszugErkennen: z.boolean().default(false),
     }).parse(req.body);
     const v = await vereinLesen();
     if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet (TC Oberthal → Stammdaten).');
@@ -520,6 +525,7 @@ export async function fiRoutes(app: FastifyInstance) {
     const name = b.datei.split(/[\\/]/).pop()!.trim();
     const { daten, mime } = dekodieren(name, b.inhalt);
     dateiPruefen(name, daten.length);
+    if (b.auszugErkennen && await auszugAusPdf(daten)) return { id: null, auszug: true, text: 'Kontoauszug erkannt', warnungen: [], zugeordnet: [] };
     // Felder laut zentraler Paperless-Zuordnung (Kontext „FI-Beleg“)
     let r: { id: number | null; warnungen: string[] };
     try {

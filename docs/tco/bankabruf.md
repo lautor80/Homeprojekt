@@ -13,7 +13,7 @@ Zahlungslauf, Sollstellung und Hallen-Lastschrift auf Knopfdruck als Sammelauftr
 | Bankzugang | `core.verbindungen` `tco.bank1`, `tco.bank2` (Administration → Schnittstellen → **Bank (FinTS)**) | Adresse, BLZ, Anmeldename, Kunden-ID, Produkt-ID, PIN (optional, verschlüsselt), „Aufträge an die Bank senden“ ja/nein |
 | Stand der Bank | `tco.bank_zugang` (Migration 249) | Kundensystem-ID, BPD/UPD als JSON, TAN-Verfahren, TAN-Medium, letzte Freigabe, letzter Abruf/Fehler |
 | Eingang | `tco.bank_umsatz`, `tco.bank_saldo` | abgerufene gebuchte Umsätze je IBAN (Dubletten über Bankreferenz bzw. Datum/Betrag/Name/Zweck + laufende Nummer), Schlusssaldo |
-| PDF-Auszüge | `tco.bank_auszug`, Paperless-Kontext `fi.kontoauszug` (Dokumenttyp „Kontoauszug“) | neue Auszüge (HKEKA), Dubletten über SHA-256 |
+| PDF-Auszüge | `tco.bank_auszug`, Paperless-Kontext `fi.kontoauszug` (Dokumenttyp „Kontoauszug“) | neue Auszüge (HKEKA), Dubletten über SHA-256; hineingezogene Auszüge: [Kontoauszüge](kontoauszuege.md) |
 | Sendeprotokoll | `tco.bank_auftrag` (Änderungsbeleg `BANK_AUFTRAG`) | je Teilauftrag: wer, wann, Betrag, Anzahl, Status GESENDET/ABGELEHNT/ABGEBROCHEN, Ergebnis der Empfängerprüfung, Meldung der Bank |
 | Logik | `modules/tco/server/fi/bankabruf.ts`, Routen `fi/bankabruf-routes.ts` | Vorgänge, Einrichten, Abruf, Eingang, Senden, Job |
 | Oberfläche | `modules/tco/web/fi/BankVorgang.tsx` (Freigabe-Dialog), `BankZugang.tsx`, `BankSenden.tsx`, Bankimport `FiBankimport.tsx` | wiederverwendet in Bankimport, Zahlungslauf, Sollstellung, Hallen-Lastschrift |

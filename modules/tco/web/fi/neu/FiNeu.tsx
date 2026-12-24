@@ -23,6 +23,7 @@ import { TKontenDialog, TKontenSicht } from '../FiTKonten';
 import { TrefferDialog } from '../FiTreffer';
 import { UeberweisungDialog } from '../FiUeberweisung';
 import { fiBelegZiel } from '../ablage';
+import { auszuegeOeffnen, useAuszuegeGespeichert } from '../auszug';
 import { F, ZEITRAEUME, zeitraum, type FiInit, type Liste, type Zeile } from '../typen';
 import { zeitraumAusWert } from '../zeitraumwert';
 import { Bankumsaetze } from './Bankumsaetze';
@@ -112,6 +113,7 @@ export function FiNeu() {
   useEffect(() => { if (!seite) aufgabenLaden(); }, [seite, aufgabenLaden]);
   useEffect(() => { if (!seite) ueberweisungenLaden(); }, [seite, ueberweisungenLaden]);
   const neuLaden = useCallback(() => { void laden(); aufgabenLaden(); }, [laden, aufgabenLaden]);
+  useAuszuegeGespeichert(neuLaden);
 
   const zeilen = useMemo(() => liste?.zeilen ?? [], [liste]);
   const rgStand = useMemo(() => liste?.rgStand ?? {}, [liste]);
@@ -223,6 +225,7 @@ export function FiNeu() {
     {buchen && kasse.length > 0 && <Button icon="money-bills" onClick={() => setSturz({ konto: kasseStart })}>Kassensturz</Button>}
     <MenuButton text="Mehr" design="Transparent" items={[
       { text: 'Überweisung an Einreicher', icon: 'qr-code', hidden: !paperless, onClick: () => setDlg('ueberweisung') },
+      { text: 'Kontoauszüge', icon: 'monitor-payments', hidden: !paperless, onClick: () => auszuegeOeffnen(null) },
       { text: 'Automatik', icon: 'complete', hidden: !an('tco.fi.bankimport'), onClick: () => setAutomatik('zahlungen') },
       { text: 'Trefferqualität', icon: 'target-group', hidden: !an('tco.fi.bankimport'), onClick: () => setDlg('treffer') },
       { text: 'Perioden', icon: 'locked', onClick: () => setDlg('perioden') },

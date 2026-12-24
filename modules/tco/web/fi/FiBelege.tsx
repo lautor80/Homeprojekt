@@ -22,6 +22,8 @@ import {
 } from './FiDialoge';
 import { BankimportDialog } from './FiBankimport';
 import { PeriodenDialog } from './FiPerioden';
+import { KontoauszuegeDialog } from './FiAuszuege';
+import { auszuegeOeffnen, useAuszuegeGespeichert } from './auszug';
 import { TrefferDialog } from './FiTreffer';
 import { AutomatikDialog } from './FiAutomatik';
 import { UeberweisungDialog } from './FiUeberweisung';
@@ -113,7 +115,8 @@ const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![
 
 /** Bisherige oder neue Ansicht – jeder Benutzer schaltet selbst um (Knopf im Kopf), Vorgabe ist die bisherige */
 export function FiBelege() {
-  return useEinstellung('fi.ansicht') === 'neu' ? <FiNeu /> : <FiBisher />;
+  const ansicht = useEinstellung('fi.ansicht') === 'neu' ? <FiNeu /> : <FiBisher />;
+  return <>{ansicht}<KontoauszuegeDialog /></>;
 }
 
 function FiBisher() {
@@ -199,6 +202,7 @@ function FiBisher() {
   }, [von, bis, konto]);
   useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const neuLaden = () => geladen && laden(geladen);
+  useAuszuegeGespeichert(() => { void neuLaden(); });
 
   const zeilen = liste?.zeilen ?? [];
   const ohne = zeilen.filter((z) => !z.anhaenge).length;
@@ -538,6 +542,7 @@ function FiBisher() {
     {buchen && kasse.length > 0 && <Button icon="money-bills" tooltip="Bargeld der Vereinskasse nach Scheinen und Münzen zählen und mit dem Buchbestand vergleichen" onClick={() => setSturz({ konto: kasseStart })}>Kassensturz</Button>}
     {init?.paperless && <Button icon="qr-code" tooltip="Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“: Vorschau und QR-Code zur Überweisung" onClick={() => setUeberweisung(true)}>Überweisung an Einreicher</Button>}
     {rechnerKopf && can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
+    {rechnerKopf && <Button icon="monitor-payments" tooltip="Kontoauszüge als PDF ablegen und den Buchungen zuordnen" onClick={() => auszuegeOeffnen(null)}>Kontoauszüge</Button>}
     {rechnerKopf && <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>}
     {rechnerKopf && an('tco.fi.bankimport') && <Button icon="target-group" tooltip="Wie oft die Kontierungsvorschläge des Bankimports übernommen oder geändert wurden" onClick={() => setTreffer(true)}>Trefferqualität</Button>}
     {an('tco.fi.bankimport') && <Button icon="complete" tooltip="Zahlungseingänge buchen und Belege zuordnen lassen: Einstellung und Kontrollliste" onClick={() => setAutomatik('zahlungen')}>Automatik</Button>}

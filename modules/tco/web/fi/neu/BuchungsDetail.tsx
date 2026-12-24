@@ -6,8 +6,9 @@ import { AuswahlBox } from '@core/components/AuswahlBox';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { toast } from '@core/toast';
 import { dat, eur } from '../../util';
-import { BelegVorschau, type BuchungInfo } from '../FiDialoge';
+import { AuszugLinks, BelegVorschau, type BuchungInfo } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
+import { useAuszuegeGespeichert } from '../auszug';
 import { F, rechnungsKonto, type FehlendeBuchung, type OffeneRechnung, type RgStand, type Zeile } from '../typen';
 import { belegFehlt, gegenkontenVon, rechnungenSortiert, rechnungenVon, rechnungFehlt } from './regeln';
 import { Betrag, GegenkontenAngabe, KeinBelegDialog, mitSperre, type KeinBelegZiel } from './teile';
@@ -41,6 +42,7 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
       .catch((e) => { if (akt.current === nr) setFehler((e as Error).message); });
   }, [nr]);
   useEffect(() => { setInfo(null); setFehler(null); setNotiz(''); setDok(null); laden(); }, [laden, z.anhaenge, z.notizen, z.keinBeleg]);
+  useAuszuegeGespeichert(laden);
   useEffect(() => {
     setFehlend(null);
     if (!fehlt || !paperless) return;
@@ -63,6 +65,9 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
   const v = fehlend?.buchung?.vorschlaege[0];
   const ziel = fiBelegZiel(ziele, `Buchung ${nr}`, onChanged);
 
+  const auszuege = info?.auszuege ?? [];
+  const posten = auszuege.flatMap((a) => a.posten ?? []);
+  const auszugDok = auszuege.find((a) => a.doc_id)?.doc_id ?? null;
   const belegTeil = fehlt ? (
     <div className={`fi-n__treffer${v?.genau ? '' : ' fi-n__treffer--ruhig'}`}>
       <Title level="H6">{!paperless ? 'Beleg fehlt' : !fehlend ? 'Beleg wird gesucht …' : v ? (v.genau ? 'Passender Beleg gefunden' : 'Möglicher Beleg') : 'Beleg fehlt, kein passender gefunden'}</Title>
@@ -77,6 +82,8 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
         {v && <Button design="Emphasized" disabled={busy} onClick={() => tun(() => api.post(`${F}/belege/zuordnen`, { internenr: ziele, doks: [v.id], dauer: !!v.dauer }))}>Zuordnen</Button>}
         {paperless && <Button icon="add-document" onClick={() => aktionen.zuordnen(z)}>{v ? 'Anderer Beleg' : 'Beleg suchen'}</Button>}
         {paperless && <ScanKnopf titel={`Buchung ${nr}`} onAblegen={(files) => ablegen(files, ziel)} />}
+        {auszugDok && <Button design="Transparent" disabled={busy} tooltip="Zum Beispiel für Darlehensraten: Der Kontoauszug wird als Beleg zugeordnet"
+                              onClick={() => tun(() => api.post(`${F}/belege/zuordnen`, { internenr: ziele, doks: [auszugDok], dauer: true }))}>Kontoauszug genügt</Button>}
         <Button design="Transparent" onClick={() => setKeinBeleg({ internenr: ziele, datum: z.datum, text: z.text, konto: z.konto, betrag: z.betrag })}>Kein Beleg nötig</Button>
         {z.gkonto && paperless && <Button design="Transparent" icon="history" onClick={() => aktionen.frueher(z)}>Wie frühere Zahlung</Button>}
       </div>}
@@ -129,6 +136,8 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
       <dl className="fi-n__angaben">
         <dt>{gegenkontenVon(z).length > 1 ? 'Gegenkonten' : 'Gegenkonto'}</dt>
         <dd><GegenkontenAngabe z={z} /></dd>
+        {auszuege.length > 0 && <><dt>{auszuege.length === 1 ? 'Kontoauszug' : 'Kontoauszüge'}</dt><dd><AuszugLinks auszuege={auszuege} /></dd></>}
+        {posten.length > 0 && <><dt>Laut Anlage</dt><dd>{posten.map((p, i) => <div key={i} className="fi-n__angabe-teil"><span>{p.text}{p.anzahl ? ` (${p.anzahl})` : ''}</span><span className="fi-n__zahlen">{eur(p.betrag)}</span></div>)}</dd></>}
         {rgs.length > 0 && <><dt>{rgs.length === 1 ? 'Rechnung' : 'Rechnungen'}</dt>
           <dd>{rgs.map((rg) => <div key={rg}><Link onClick={() => aktionen.rechnung(rg)}>{rg}</Link>{stand[rg]?.offen > 0 ? ` · offen ${eur(stand[rg].offen)}` : stand[rg] ? ' · bezahlt' : ''}</div>)}</dd></>}
         {(z.projekt || (buchen && !z.stornoZu)) && <><dt>Projekt</dt>
