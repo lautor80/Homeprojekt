@@ -827,6 +827,24 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.sport.doppelcheck',
+    text: 'Doppel-Check: Doppel der Gegner aus nuLiga laden',
+    beschreibung: 'Liest für die Gegner unserer Aktiven und Senioren die Spielberichte ihrer Konkurrenz von stb.liga.nu (öffentlich, ohne Anmeldung) und speichert die Doppel '
+      + 'für die App „Doppel-Check“. Nächster Gegner zuerst, höchstens 600 Seiten je Lauf, der nächste Lauf macht weiter. Spielzeiten, die nuLiga nur nach Anmeldung zeigt, werden ausgelassen. Nicht eingeplant: Die Mannschaftsführer laden bei Bedarf in der App.',
+    bereich: 'Sport → Doppel-Check',
+    standardPlan: { art: 'taeglich', uhrzeit: '05:10', wochentage: [] },
+    standardEingeplant: false,   // Vorgabe Torsten 25.12.2026: geladen wird bei Bedarf in der App
+    recht: 'tco.doppelcheck:alle',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Doppel-Check'));
+      if (aus) return aus;
+      const { abrufText, dcAbrufen } = await import('./doppel/daten.js');
+      const { heute } = await import('./format.js');
+      const { DB } = await import('./verein.js');
+      return abrufText(await dcAbrufen(DB, heute(), { log: (t, stufe) => ctx.log(t, stufe ?? 'info'), signal: ctx.signal }));
+    },
+  },
+  {
     id: 'tco.kalender.fahrgemeinschaft',
     text: 'Fahrgemeinschaften: Hinweise vor Auswärtsspielen',
     beschreibung: 'Schickt Zugesagten, die bei einer Fahrgemeinschaft noch keine Mitfahrt haben, einmal einen Push-Hinweis (wenn noch Plätze frei sind), '

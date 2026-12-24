@@ -139,9 +139,16 @@ const SPALTE: [keyof NuBegegnung | 'datum', RegExp][] = [
  * „Platz“); „Datum“ umfasst drei Zellen (Tag, Datum + Uhrzeit, Kennzeichen). Folgezeilen am selben Termin haben leere Datumszellen.
  */
 export function begegnungenLesen(html: string): NuBegegnung[] {
-  const tab = /<table[^>]*class="[^"]*result-set[^"]*"[^>]*>([\s\S]*?)<\/table>/i.exec(html);
-  if (!tab) return [];
-  const zeilen = [...tab[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => [...r[1].matchAll(/<t([hd])([^>]*)>([\s\S]*?)<\/t[hd]>/gi)]
+  // Gruppenseiten haben vor dem Spielplan die Tabelle der Mannschaften (gleiche Klasse) – die erste Tabelle mit Begegnungen zählt
+  for (const tab of html.matchAll(/<table[^>]*class="[^"]*result-set[^"]*"[^>]*>([\s\S]*?)<\/table>/gi)) {
+    const b = begegnungenAusTabelle(tab[1]);
+    if (b.length) return b;
+  }
+  return [];
+}
+
+function begegnungenAusTabelle(tabelle: string): NuBegegnung[] {
+  const zeilen = [...tabelle.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => [...r[1].matchAll(/<t([hd])([^>]*)>([\s\S]*?)<\/t[hd]>/gi)]
     .map((c) => ({ kopf: c[1].toLowerCase() === 'h', span: Number(/colspan="?(\d+)/i.exec(c[2])?.[1] ?? 1), text: htmlText(c[3]), html: c[3] })));
   const kopf = zeilen.find((z) => z.length && z.every((c) => c.kopf));
   if (!kopf) return [];

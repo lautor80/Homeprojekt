@@ -16,7 +16,7 @@ flowchart LR
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Auswertungen<br/>Checklisten"]
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Ideenbox<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Fundsachen<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Ausleihe<br/>Meine Gutscheine<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Ankommen im Verein<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
-      B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix<br/>Rückmeldungen"]
+      B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix<br/>Rückmeldungen<br/>Doppel-Check"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenauswertung<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch<br/>Fundsachen verwalten"]
@@ -126,6 +126,7 @@ flowchart LR
 | Sport | Spielberichte | `/tco/spielberichte` | `tco.spielbericht:display` | Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU, Spielbericht erfassen, freigeben, einreichen |
 | Sport | Anmeldematrix | `/tco/anmeldematrix` | `tco.anmeldematrix:display` | Mannschaftsmeldung je Saison: fest, Ersatz oder nicht – je Mitglied und Mannschaft |
 | Sport | Rückmeldungen | `/tco/rueckmeldungen` | `tco.rueckmeldungen:display` | Wer kommt? Zu- und Absagen zu Medenspielen, Mannschafts- und Jugendterminen, Events – erinnern, Ersatz anfragen |
+| Sport | Doppel-Check | `/tco/doppel-check` | `tco.doppelcheck:display` | Bisherige Doppel des Gegners mit Bilanz und wahrscheinlicher Aufstellung – nach Anwesenden und Spielstand |
 | Jugend | Teilnehmer Jugendtraining | `/tco/teilnehmer` | `tco.teilnehmer:display` | Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail |
 | Jugend | Schnuppertraining | `/tco/schnuppertraining` | `tco.schnupper:display` | Anmeldungen, Einheiten, Beitrittslink |
 | Jugend | Trainingsplan erstellen | `/tco/trainingsplan` | `tco.trainingsplan:edit` | Jahreskalender Jugendtraining: Vorgaben, Sondertermine, Freigabe, Ausdruck |
@@ -262,6 +263,7 @@ flowchart LR
 | dashboard | 15 |
 | datenauskunft | 13 |
 | dokumentsuche | 6 |
+| doppel | 6 |
 | einarbeitung | 11 |
 | eingang | 30 |
 | fi | 68 |
