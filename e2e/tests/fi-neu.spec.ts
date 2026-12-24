@@ -89,6 +89,35 @@ test('Liste: Suche, Filter, Vorzeichen und Beleg im Seitenbereich zuordnen', asy
   await expect.poll(() => gesendet.find((g) => g.url === 'belege/zuordnen')?.body).toEqual({ internenr: ['36712'], doks: [3348], dauer: false });
 });
 
+test('Rechner: nur die Liste rollt, Kopf und Seitenbereich stehen; Belegnummer öffnet Paperless', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1300, height: 820 });
+  await vorbereiten(page);
+  await page.route(`${F}/init*`, (r) => r.fulfill({ json: { konten: [{ konto: '1200', name: 'Volksbank', kennzahl: 'BA', gruppe: '1 · Bank', aktiv: true }], bankkonten: ['1200'], manuellKonten: [],
+    paperless: true, paperlessUrl: 'https://paperless.example.org', abgeschlossenBis: null, projekte: [] } }));
+  await page.route(`${F}/buchungen*`, (r) => r.fulfill({ json: { zeilen: Array.from({ length: 60 }, (_, i) => buchung(String(37000 - i), `2026-12-${String(22 - Math.floor(i / 5)).padStart(2, '0')}`, `Zahlung ${i}`, 10, { anhaenge: 2 })),
+    salden: null, rechnungen: [], rgStand: {} } }));
+  await page.route(`${F}/buchung/*`, (r) => r.fulfill({ json: { internenr: '37000', zeilen: [], belege: [3440, 3441], notizen: [], storniertDurch: null, objekte: [], projekt: null } }));
+  await context.route('https://paperless.example.org/**', (r) => r.fulfill({ contentType: 'text/html', body: 'Paperless' }));
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi');
+  await expect(page.locator('.fi-n__zeile')).toHaveCount(60, { timeout: 20_000 });
+  await page.locator('.fi-n__haupt').first().click();
+  const detail = page.locator('.fi-n__detail');
+  await expect(detail.locator('ui5-button', { hasText: 'Beleg 3440' })).toBeVisible();
+  const oben = () => page.evaluate(() => ['ui5-dynamic-page-title', '.fi-n__aufgaben', '.fi-n__detail'].map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().top)));
+  const vorher = await oben();
+  await page.locator('.fi-n__liste').hover();
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.locator('.fi-n__liste').evaluate((e) => e.scrollTop)).toBeGreaterThan(500);
+  expect(await oben()).toEqual(vorher);
+  // die Seite selbst rollt nicht, der Seitenbereich endet im Bild
+  expect(await page.evaluate(() => { const c = document.querySelector('ui5-dynamic-page')!.shadowRoot!.querySelector('.ui5-dynamic-page-scroll-container')!; return c.scrollHeight - c.clientHeight; })).toBeLessThanOrEqual(1);
+  expect(await detail.evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(820);
+  await page.screenshot({ path: 'test-results/fi-neu-fest.png' });
+  const [neu] = await Promise.all([context.waitForEvent('page'), detail.locator('ui5-button', { hasText: 'Beleg 3441' }).click()]);
+  await expect.poll(() => neu.url()).toBe('https://paperless.example.org/documents/3441/details');
+});
+
 test('Fehlende Belege: Enter ordnet den eindeutigen Treffer zu, danach „Kein Beleg nötig“ mit Grund', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
   const gesendet = await vorbereiten(page);

@@ -8,7 +8,7 @@ export interface Konto { konto: string; name: string; kennzahl: string | null; g
 export interface FiProjekt { id: number; bezeichnung: string; projektnr: string | null; status_text: string }
 /** mit dem Beleg verknüpftes Projekt; id null = Projektnummer ohne Projekt im Haushaltsplan (ältere Buchung) */
 export interface BelegProjekt { projektnr: string; id: number | null; bezeichnung: string | null }
-export interface FiInit { projekte?: FiProjekt[]; konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; paperless: boolean; /** #3: letzter abgeschlossener Monat JJJJ-MM */ abgeschlossenBis: string | null }
+export interface FiInit { projekte?: FiProjekt[]; konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; paperless: boolean; /** Adresse der Paperless-Oberfläche */ paperlessUrl?: string | null; /** #3: letzter abgeschlossener Monat JJJJ-MM */ abgeschlossenBis: string | null }
 
 /** Konten, an denen eine Hallenrechnung gewählt bzw. nachträglich zugeordnet werden kann: Hallenmiete (8003) und Sonstige Erlöse (8009) */
 export const rechnungsKonto = (konto: string | null | undefined) => konto === '8003' || konto === '8009';

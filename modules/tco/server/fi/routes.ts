@@ -118,6 +118,8 @@ export async function fiRoutes(app: FastifyInstance) {
       bankkonten: liste(v.fi_bankkonten),
       manuellKonten: liste(v.fi_manuell_konten),
       paperless: plAktiv(v),
+      /** Adresse der Paperless-Oberfläche für den Sprung vom Beleg ins Dokument */
+      paperlessUrl: plAktiv(v) ? await paperless(v).freigabeBasis().catch(() => null) : null,
       /** #3: letzter abgeschlossener Monat (JJJJ-MM) – Buchungen bis dahin sind gesperrt */
       abgeschlossenBis: await abgeschlossenBis(DB),
       /** Projekte des Haushaltsplans, mit denen sich ein Beleg verknüpfen lässt */

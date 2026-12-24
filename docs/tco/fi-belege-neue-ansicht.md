@@ -5,6 +5,8 @@ Torsten, 23.12.2026: Alle Vorschläge aus dem Entwurf einbauen, den bisherigen S
 - **Umschalter:** Knopf im Kopf (`AnsichtKnopf`), persönliche Einstellung `fi.ansicht` (`bisher` | `neu`, Vorgabe `bisher`). `FiBelege` wählt zwischen `FiBisher` (`FiBelege.tsx`, unverändert bis auf den Knopf und den Hinweis „Kein Beleg nötig“) und `FiNeu` (`modules/tco/web/fi/neu/`).
 - **Seiten:** Liste mit Aufgabenleiste und Seitenbereich (`FiNeu`, `BuchungsDetail`), `?seite=belege` (`FehlendeBelege`), `?seite=bank` (`Bankumsaetze`). Regeln ohne Oberfläche in `neu/regeln.ts`. Dialoge sind dieselben wie bisher.
 - **Bankimport:** Zustand und Abläufe liegen in `fi/bankimport.ts` (`useBankimport`), genutzt vom bisherigen Dialog und von der neuen Seite. Gebucht wird in beiden über `POST /fi/buchen`. Die neue Seite lädt abgerufene Umsätze beim Öffnen mit `automatik: false` – Öffnen bucht nie.
+- **Rollen (24.12.2026):** Ab 1201 px Breite und 40rem Höhe stehen Seitenkopf, Aufgabenleiste und Filter fest (`fi-n--fest`); nur die Liste rollt, der Seitenbereich bei Bedarf für sich. Sonst rollt die Seite.
+- **Beleg im Seitenbereich:** Der Knopf mit der Belegnummer öffnet das Dokument in Paperless (`paperlessUrl` aus `GET /fi/init`, externe Adresse vor interner – ebenso `Paperless.ansichtUrl`). Bei mehreren Belegen wechselt ein Umschalter die Vorschau.
 
 ## Server
 
