@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Dialog, FlexBox, Input, Label, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { ApiError, api } from '@core/api';
@@ -8,8 +8,8 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { sperreSetzen } from '@core/sperre';
 import { toast } from '@core/toast';
 import { dat, eur } from '../../util';
-import { F } from '../typen';
-import { vorzeichen } from './regeln';
+import { F, type Anteil, type Zeile } from '../typen';
+import { gegenkontenVon, teilVorzeichen, UNTERZEILEN, vorzeichen } from './regeln';
 import './neu.css';
 
 /** Umschalter zwischen bisheriger und neuer Ansicht – je Benutzer gemerkt, gilt auf allen Geräten */
@@ -26,6 +26,30 @@ export function AnsichtKnopf({ nach }: { nach: 'neu' | 'bisher' }) {
 export function Betrag({ konto, betrag, gross }: { konto: string; betrag: number; gross?: boolean }) {
   const v = vorzeichen(konto, betrag);
   return <span className={`fi-n__betrag${v === '+' ? ' fi-n__betrag--ein' : v === '−' ? ' fi-n__betrag--aus' : ''}${gross ? ' fi-n__betrag--gross' : ''}`}>{v}{eur(Math.abs(betrag))}</span>;
+}
+
+const teilbetrag = (z: Zeile, a: Anteil) => (a.betrag === null ? '' : `${teilVorzeichen(z, a.betrag)}${eur(Math.abs(a.betrag))}`);
+
+/** Unterzeilen der Liste (Torsten, 24.12.2026): je Gegenkonto eine Zeile mit Teilbetrag, nur bei mehreren Gegenkonten */
+export function Unterzeilen({ z }: { z: Zeile }) {
+  const [alle, setAlle] = useState(false);
+  const l = gegenkontenVon(z);
+  if (l.length < 2) return null;
+  return <>
+    {(alle ? l : l.slice(0, UNTERZEILEN)).map((a) => <Fragment key={a.konto}>
+      <span className="fi-n__teil fi-n__leise">{a.konto} {a.name}</span>
+      <span className="fi-n__teilbetrag fi-n__leise">{teilbetrag(z, a)}</span>
+    </Fragment>)}
+    {l.length > UNTERZEILEN && <button type="button" className="fi-n__teil fi-n__teilmehr" aria-expanded={alle} onClick={(e) => { e.stopPropagation(); setAlle(!alle); }}>
+      {alle ? 'weniger anzeigen' : `+ ${l.length - UNTERZEILEN} weitere`}</button>}
+  </>;
+}
+
+/** Gegenkonten im Seitenbereich: alle, bei mehreren mit Teilbetrag */
+export function GegenkontenAngabe({ z }: { z: Zeile }) {
+  const l = gegenkontenVon(z);
+  if (l.length < 2) return <>{l[0].konto} {l[0].name}</>;
+  return <>{l.map((a) => <div key={a.konto} className="fi-n__angabe-teil"><span>{a.konto} {a.name}</span><span className="fi-n__zahlen">{teilbetrag(z, a)}</span></div>)}</>;
 }
 
 /** kurze Aktion an einer Buchung: Sperre setzen, ausführen, freigeben (die Dialoge halten die Sperre, solange sie offen sind) */

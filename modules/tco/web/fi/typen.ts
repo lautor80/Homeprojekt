@@ -13,6 +13,7 @@ export interface FiInit { projekte?: FiProjekt[]; konten: Konto[]; bankkonten: s
 /** Konten, an denen eine Hallenrechnung gewählt bzw. nachträglich zugeordnet werden kann: Hallenmiete (8003) und Sonstige Erlöse (8009) */
 export const rechnungsKonto = (konto: string | null | undefined) => konto === '8003' || konto === '8009';
 
+export interface Anteil { konto: string; name: string; betrag: number | null }
 export interface Zeile {
   key: string; internenr: string | null; konto: string; posnr: number; datum: string; text: string; betrag: number;
   gkonto: string | null; gkontoName: string; kontoName: string; belnr: string; rgnr_txt: string | null; split: string | null;
@@ -21,6 +22,8 @@ export interface Zeile {
   /** alle Rechnungen der Buchung (über alle Zeilen) */ rechnungen: string[]; /** noch eine Erlöszeile ohne Rechnung */ rechnungFrei: boolean;
   /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
   gegen: number;
+  /** dazu die Gegenkonten, je Konto summiert; betrag im Vorzeichen der Zeile, null = gilt nicht für diese Zeile allein */
+  aufteilung?: Anteil[];
   projekt?: BelegProjekt | null;
   /** „Kein Beleg nötig“ mit Grund, Name und Zeitpunkt */
   keinBeleg?: { grund: string; von: string; am: string } | null;

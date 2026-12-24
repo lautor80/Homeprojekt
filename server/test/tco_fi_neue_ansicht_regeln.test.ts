@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { filtern, gruppeVon, monatText, monatVerschieben, nachTagen, rechnungenSortiert, vorzeichen } from '../../modules/tco/web/fi/neu/regeln.js';
+import { filtern, gegenkontenVon, gruppeVon, monatText, monatVerschieben, nachTagen, rechnungenSortiert, teilVorzeichen, vorzeichen } from '../../modules/tco/web/fi/neu/regeln.js';
 import type { Zeile } from '../../modules/tco/web/fi/typen.js';
 
 const zeile = (x: Partial<Zeile>): Zeile => ({
@@ -62,4 +62,12 @@ test('Umschalter: bisherige Ansicht bleibt, beide Köpfe tragen den Knopf', () =
   assert.match(q, /useEinstellung\('fi\.ansicht'\) === 'neu' \? <FiNeu \/> : <FiBisher \/>/);
   assert.match(q, /<AnsichtKnopf nach="neu" \/>/);
   assert.match(readFileSync(new URL('../../modules/tco/web/fi/neu/FiNeu.tsx', import.meta.url), 'utf8'), /<AnsichtKnopf nach="bisher" \/>/);
+});
+
+test('Mehrere Gegenkonten: alle mit Teilbetrag, Minus nur gegen die Buchung, Suche findet sie', () => {
+  const z = zeile({ betrag: 95, gkonto: '8003', gkontoName: 'Hallenmiete', gegen: 2, aufteilung: [{ konto: '8003', name: 'Hallenmiete', betrag: 100 }, { konto: '4970', name: 'Gebühren', betrag: -5 }] });
+  assert.deepEqual(gegenkontenVon(z).map((a) => a.konto), ['8003', '4970']);
+  assert.deepEqual(gegenkontenVon(zeile({})), [{ konto: '4900', name: 'Aufwand', betrag: null }]);
+  assert.deepEqual([teilVorzeichen(z, 100), teilVorzeichen(z, -5), teilVorzeichen(zeile({ betrag: -50 }), -30), teilVorzeichen(zeile({ betrag: -50 }), 2)], ['', '−', '', '−']);
+  for (const s of ['gebühren', '4970', '5,00 huber']) assert.equal(filtern([z], 'alle', s, {}).length, 1, s);
 });

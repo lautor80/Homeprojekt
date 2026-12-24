@@ -9,8 +9,8 @@ import { dat, eur } from '../../util';
 import { BelegVorschau, type BuchungInfo } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { F, rechnungsKonto, type FehlendeBuchung, type OffeneRechnung, type RgStand, type Zeile } from '../typen';
-import { belegFehlt, rechnungenSortiert, rechnungenVon, rechnungFehlt } from './regeln';
-import { Betrag, KeinBelegDialog, mitSperre, type KeinBelegZiel } from './teile';
+import { belegFehlt, gegenkontenVon, rechnungenSortiert, rechnungenVon, rechnungFehlt } from './regeln';
+import { Betrag, GegenkontenAngabe, KeinBelegDialog, mitSperre, type KeinBelegZiel } from './teile';
 
 export interface DetailAktionen {
   zuordnen: (z: Zeile) => void; belege: (z: Zeile) => void; frueher: (z: Zeile) => void; projekt: (z: Zeile) => void;
@@ -127,8 +127,8 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
         </div>
       )}
       <dl className="fi-n__angaben">
-        <dt>Gegenkonto</dt>
-        <dd>{z.gegen > 1 ? <Link onClick={() => aktionen.tkonten(z)}>{z.gegen} Gegenkontierungen</Link> : <>{z.gkonto} {z.gkontoName}</>}</dd>
+        <dt>{gegenkontenVon(z).length > 1 ? 'Gegenkonten' : 'Gegenkonto'}</dt>
+        <dd><GegenkontenAngabe z={z} /></dd>
         {rgs.length > 0 && <><dt>{rgs.length === 1 ? 'Rechnung' : 'Rechnungen'}</dt>
           <dd>{rgs.map((rg) => <div key={rg}><Link onClick={() => aktionen.rechnung(rg)}>{rg}</Link>{stand[rg]?.offen > 0 ? ` · offen ${eur(stand[rg].offen)}` : stand[rg] ? ' · bezahlt' : ''}</div>)}</dd></>}
         {(z.projekt || (buchen && !z.stornoZu)) && <><dt>Projekt</dt>

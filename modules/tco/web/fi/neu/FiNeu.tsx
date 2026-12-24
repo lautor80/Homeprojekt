@@ -28,8 +28,8 @@ import { zeitraumAusWert } from '../zeitraumwert';
 import { Bankumsaetze } from './Bankumsaetze';
 import { BuchungsDetail, type DetailAktionen } from './BuchungsDetail';
 import { FehlendeBelege } from './FehlendeBelege';
-import { belegFehlt, filtern, monatText, monatVerschieben, nachTagen, rechnungenVon, rechnungFehlt, rechnungOffen, zeitraumVon, type Filter } from './regeln';
-import { AnsichtKnopf, Betrag } from './teile';
+import { belegFehlt, filtern, gegenkontenVon, monatText, monatVerschieben, nachTagen, rechnungenVon, rechnungFehlt, rechnungOffen, zeitraumVon, type Filter } from './regeln';
+import { AnsichtKnopf, Betrag, Unterzeilen } from './teile';
 
 interface Aufgaben { bank: { konto: string; neu: number; sicher: number }[]; ohneBeleg: number; automatik: { zahlungen: number; belege: number } }
 /** so viele Buchungen auf einmal zeichnen */
@@ -192,11 +192,12 @@ export function FiNeu() {
   };
   const zeile = (z: Zeile) => {
     const rgs = rechnungenVon(z);
+    const gk = gegenkontenVon(z);
     const rgOffen = rgs.reduce((s, r) => s + Math.max(0, rgStand[r]?.offen ?? 0), 0);
     const inhalt = (
       <div className={`fi-n__zeile${z === akt ? ' fi-n__zeile--aktiv' : ''}${z.storniert || z.stornoZu ? ' fi-n__zeile--storno' : ''}`} onClick={() => z.internenr && setGewaehlt(z.key)}>
         <button type="button" className="fi-n__haupt" disabled={!z.internenr} aria-pressed={z === akt}>{z.text}</button>
-        <span className="fi-n__gegen fi-n__leise">{konto ? '' : `${z.konto} → `}{z.sammel ? `${z.sammel} Buchungen` : z.gegen > 1 ? `${z.gegen} Gegenkonten` : `${z.gkonto ?? ''} ${z.gkontoName}`}</span>
+        <span className="fi-n__gegen fi-n__leise">{konto ? '' : `${z.konto} → `}{z.sammel ? `${z.sammel} Buchungen` : gk.length > 1 ? `${gk.length} Gegenkonten` : `${gk[0].konto} ${gk[0].name}`}</span>
         <span className="fi-n__stand">
           {z.storniert ? <span className="fi-n__leise">storniert</span> : z.stornoZu ? <span className="fi-n__leise">Storno zu {z.stornoZu}</span>
             : belegFehlt(z) ? <span className="fi-n__marke">Beleg fehlt</span>
@@ -207,6 +208,7 @@ export function FiNeu() {
           {z.notizen > 0 && <span className="fi-n__leise" title={z.letzteNotiz ?? undefined}>{z.notizen === 1 ? '1 Notiz' : `${z.notizen} Notizen`}</span>}
         </span>
         <Betrag konto={z.konto} betrag={z.betrag} />
+        <Unterzeilen z={z} />
       </div>
     );
     return buchen && paperless && z.internenr && !z.stornoZu

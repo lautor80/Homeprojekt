@@ -151,3 +151,29 @@ test('Bankimport: angefangene Kontierung bleibt beim nächsten Einlesen erhalten
   assert.equal(b.status, 200, JSON.stringify(b.body));
   assert.equal((await sql`select 1 from tco.fi_import_entwurf`).length, 0);
 });
+
+test('Buchungsliste: Aufteilung je Gegenkonto mit Betrag im Vorzeichen der Zeile', async () => {
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('8009', 'Sonst. Erlöse', ''), ('4970', 'Gebühren', '') on conflict do nothing`;
+  const d = '2091-03-04';
+  const satz = async (nr: string, z: [string, number, number, string | null][]) => {
+    for (const [i, [konto, soll, haben, gkonto]] of z.entries()) {
+      await sql`insert into tco.fibuchungen (internenr, konto, posnr, datum, text, soll, haben, gkonto) values (${nr}, ${konto}, ${i + 1}, ${d}, ${nr}, ${soll}, ${haben}, ${gkonto})`;
+    }
+  };
+  await satz('T-AUF', [['1200', 55.92, 0, null], ['8003', 0, 24, '1200'], ['8009', 0, 7.92, '1200'], ['8003', 0, 24, '1200']]);
+  await satz('T-GEB', [['1200', 95, 0, null], ['8003', 0, 100, '1200'], ['4970', 5, 0, '1200']]);
+  await satz('T-EIN', [['1200', 48, 0, null], ['8003', 0, 24, '1200'], ['8003', 0, 24, '1200']]);
+  await satz('T-NORMAL', [['1200', 0, 10, '4900'], ['4900', 10, 0, '1200']]);
+  await satz('T-AUS', [['1200', 0, 30, null], ['4900', 20, 0, '1200'], ['4970', 10, 0, '1200']]);
+  const liste = async (konto: string) => (await call('GET', `${F}/buchungen?von=${d}&bis=${d}&konto=${konto}`)).body.zeilen;
+  const teile = async (konto: string, nr: string) => (await liste(konto)).filter((x: any) => x.internenr === nr).map((x: any) => x.aufteilung.map((a: any) => [a.konto, a.name, a.betrag]));
+  assert.deepEqual(await teile('1200', 'T-AUF'), [[['8003', 'Hallenmiete', 48], ['8009', 'Sonst. Erlöse', 7.92]]]);
+  assert.deepEqual(await teile('1200', 'T-GEB'), [[['8003', 'Hallenmiete', 100], ['4970', 'Gebühren', -5]]]);
+  assert.deepEqual(await teile('1200', 'T-EIN'), [[['8003', 'Hallenmiete', 48]]], 'dasselbe Konto zählt einmal');
+  assert.deepEqual(await teile('1200', 'T-NORMAL'), [[]]);
+  assert.deepEqual(await teile('1200', 'T-AUS'), [[['4900', 'Aufwand', -20], ['4970', 'Gebühren', -10]]]);
+  // die Zeile ist selbst geteilt: Beträge gelten für die ganze Buchung, also keine
+  assert.deepEqual(await teile('8003', 'T-AUF'), [[['1200', 'Giro', null], ['8009', 'Sonst. Erlöse', null]], [['1200', 'Giro', null], ['8009', 'Sonst. Erlöse', null]]]);
+  // sonst ergeben die Teile immer den Betrag der Zeile
+  for (const z of await liste('1200')) if (z.aufteilung.length) assert.equal(Math.round(z.aufteilung.reduce((s: number, a: any) => s + a.betrag, 0) * 100), Math.round(z.betrag * 100), z.internenr);
+});

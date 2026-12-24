@@ -109,6 +109,9 @@ export async function gutscheinKonten(db: Db): Promise<string[]> {
   return r.map((x) => x.k as string | null).filter((x): x is string => !!x);
 }
 
+/** Gegenkonto einer aufgeteilten Buchung; betrag im Vorzeichen der Zeile, null = gilt nicht für diese Zeile allein (sie ist selbst geteilt) */
+export interface Anteil { konto: string; name: string; betrag: number | null }
+
 export interface Zeile {
   key: string;
   internenr: string | null;
@@ -130,6 +133,7 @@ export interface Zeile {
   stornoZu: string | null;    // ist Storno zu
   sammel: number;             // > 0: Sammelposition mit n Belegen
   gegen: number;              // Anzahl Gegenkontierungen der Buchung (Zeilen auf anderen Konten); > 1 = Aufteilung
+  aufteilung: Anteil[];       // die Gegenkonten bei mehreren Gegenkontierungen (gegen > 1), je Konto summiert; sonst leer
   rechnungMoeglich: boolean;  // Rechnungszuordnung möglich: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto
   rechnungen: string[];       // alle Rechnungen der Buchung (über alle ihre Zeilen) – die Geldkonto-Zeile einer Aufteilung trägt selbst keine
   rechnungFrei: boolean;      // die Buchung hat noch eine Erlöszeile (8003/8009, Gutschein) ohne Rechnung – nur dann ist eine weitere zuordenbar
@@ -170,6 +174,19 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
      order by b.datum desc, b.internenr desc, b.konto, b.posnr`;
 
   const pj = new Map((await db`select id, bezeichnung, trim(projektnr) as nr from tco.hh_projekt where projektnr is not null`).map((p) => [p.nr as string, { id: Number(p.id), bezeichnung: p.bezeichnung as string }]));
+  const geteilt = [...new Set(rows.filter((r) => r.gegen > 1).map((r) => r.internenr as string))];
+  const saetze = new Map<string, { konto: string; name: string; betrag: number }[]>();
+  if (geteilt.length) {
+    for (const x of await db`
+      select x.internenr, x.konto, coalesce(k.name, '') as name, sum(coalesce(x.haben, 0) - coalesce(x.soll, 0))::float8 as betrag
+        from tco.fibuchungen x left join tco.fikonten k on k.konto = x.konto
+       where x.internenr = any(${geteilt}) group by x.internenr, x.konto, k.name order by x.internenr, min(x.posnr), x.konto`) {
+      saetze.set(x.internenr as string, [...(saetze.get(x.internenr as string) ?? []), { konto: x.konto as string, name: x.name as string, betrag: runden(x.betrag) }]);
+    }
+  }
+  const aufteilung = (r: (typeof rows)[number]): Anteil[] => (r.gegen > 1 ? saetze.get(r.internenr as string) ?? [] : [])
+    .filter((x) => x.konto !== r.konto).map((x) => ({ ...x, betrag: r.pos_anz > 1 ? null : x.betrag }));
+
   const zeilen: Zeile[] = rows.map((r) => ({
     key: `${r.internenr}|${r.konto}|${r.posnr}`,
     internenr: r.internenr, konto: r.konto, posnr: r.posnr, datum: r.datum, text: r.text,
@@ -177,7 +194,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
     belnr: (r.belnr as string).split(',')[0], rgnr_txt: r.rgnr_txt || null,
     split: r.pos_anz > 1 ? `Split ${r.pos_nr}/${r.pos_anz} · gesamt ${runden(r.pos_summe).toFixed(2).replace('.', ',')}` : null,
     anhaenge: r.anhaenge, notizen: r.notizen, letzteNotiz: r.letzte_notiz, storniert: r.storniert, stornoZu: r.storno_zu,
-    sammel: 0, gegen: r.gegen, rechnungMoeglich: rk(r.konto) || rk(r.gkonto), rechnungen: r.rechnungen as string[], rechnungFrei: r.rechnung_frei as boolean,
+    sammel: 0, gegen: r.gegen, aufteilung: aufteilung(r), rechnungMoeglich: rk(r.konto) || rk(r.gkonto), rechnungen: r.rechnungen as string[], rechnungFrei: r.rechnung_frei as boolean,
     keinBeleg: (r.kein_beleg as Zeile['keinBeleg']) ?? null,
     projekt: r.projekt ? { projektnr: r.projekt as string, id: pj.get(r.projekt as string)?.id ?? null, bezeichnung: pj.get(r.projekt as string)?.bezeichnung ?? null } : null,
   }));
@@ -205,7 +222,7 @@ function sammelpositionen(z: Zeile[]): Zeile[] {
       ...f, key: `S|${k}`, internenr: null, posnr: 0,
       text: `Sammelposition ${f.gkontoName || f.gkonto} (${g.length} Belege)`,
       betrag: runden(g.reduce((s, x) => s + x.betrag, 0)), gkonto: null, gkontoName: '', rgnr_txt: null, split: null,
-      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, gegen: 0, rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, keinBeleg: null, projekt: null,
+      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, gegen: 0, aufteilung: [], rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, keinBeleg: null, projekt: null,
     });
   }
   return [...z.filter((r) => !weg.has(r.key)), ...neu]
