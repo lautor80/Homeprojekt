@@ -50,7 +50,7 @@ Mit den Pfeilen wählst du den Monat. Die Seite rechnet bei jedem Öffnen neu; *
 
 ### Geldeingang
 
-Hier stehen die Kartenzahlungen, die SumUp im gewählten Monat ausgezahlt hat, mit dem Tag der Zahlung, dem Tag der Auszahlung und dem FI-Beleg. Fehlt er, steht dort **noch nicht gebucht**. Unter **Zu klären** stehen Zahlungen, bei denen SumUp und Theke nicht zusammenpassen, mit dem Weg zur Theke, ins Verzehrbuch und in die App Zahlungen. Bei einem Kassenabschluss bestätigst du mit **Erhalten** die Abgabe. Gebucht wird weiterhin in den [FI-Belegen](kapitel:tco-fi-belege).
+Hier stehen die Kartenzahlungen, die SumUp im gewählten Monat ausgezahlt hat, mit dem Tag der Zahlung, dem Tag der Auszahlung und dem FI-Beleg. Fehlt er, steht dort **noch nicht gebucht**. Hast du die Gutschrift gebucht, bevor das Portal die Auszahlung von SumUp kannte, erscheint der FI-Beleg nach dem nächsten Abholen (stündlich, oder in **Zahlungen** mit **Von SumUp abholen**). Unter **Zu klären** stehen Zahlungen, bei denen SumUp und Theke nicht zusammenpassen, mit dem Weg zur Theke, ins Verzehrbuch und in die App Zahlungen. Bei einem Kassenabschluss bestätigst du mit **Erhalten** die Abgabe. Gebucht wird weiterhin in den [FI-Belegen](kapitel:tco-fi-belege).
 
 ### Einkauf
 

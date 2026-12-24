@@ -137,6 +137,28 @@ export async function sumupVerknuepfen(tx: Db, internenr: string, datum: string,
   return null;
 }
 
+/**
+ * Auszahlungen ohne FI-Beleg nachträglich verknüpfen: Die Gutschrift war schon gebucht, bevor die Auszahlung gespeichert war oder
+ * bevor es die Verknüpfung gab (Torsten, 24.12.2026). Läuft bei jedem Abholen von SumUp. Es zählt der Betrag auf dem Bankkonto,
+ * nicht die Aufteilung des Belegs – die kann von Hand geändert sein. Älteste Gutschrift zuerst, jeder Beleg nur für eine
+ * Auszahlung; stornierte Belege und Stornos nie. Liefert die Zahl der neu verknüpften FI-Belege.
+ */
+export async function sumupNachverknuepfen(tx: Db): Promise<number> {
+  const belege = await tx`
+    select b.internenr, to_char(b.datum, 'YYYY-MM-DD') as datum, b.betrag::float8 as betrag
+      from tco.fibuchungen b
+     where b.soll > 0 and b.storno_zu is null
+       and b.konto = any(select trim(k) from tco.verein v, unnest(string_to_array(v.fi_bankkonten, ',')) k)
+       and b.datum >= (select min(datum) from tco.su_auszahlungen where internenr is null and status <> 'FAILED')
+       and exists (select 1 from tco.fibuchungen t where t.internenr = b.internenr and t.text ~* 'sumup')
+       and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
+       and not exists (select 1 from tco.su_auszahlungen a where a.internenr = b.internenr)
+     order by b.datum, b.internenr`;
+  let n = 0;
+  for (const b of belege) if (await sumupVerknuepfen(tx, b.internenr as string, b.datum as string, Number(b.betrag))) n++;
+  return n;
+}
+
 /** Storno des FI-Belegs: die Auszahlung ist wieder ungebucht */
 export async function sumupVerknuepfungLoesen(tx: Db, internenr: string): Promise<void> {
   await tx`update tco.su_auszahlungen set internenr = null where internenr = ${internenr}`;
