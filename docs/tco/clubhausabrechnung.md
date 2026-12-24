@@ -1,5 +1,7 @@
 # Clubhausabrechnung
 
+Alternativvorschlag (eine App „Clubhaus“ mit Geldeingang und SumUp, Konzept und Entscheidungen vom 24.12.2026, noch nicht umgesetzt): [clubhaus-neue-ansicht-konzept.md](clubhaus-neue-ansicht-konzept.md).
+
 fertig: Getränkerechnungen, Belegzuordnung, Forderungsliste berechnen und ablegen, Getränkepreise, Absatz und Diagramme.
 
 **Getränkebelege aus dem KI-JSON (#521):** Der n8n-Workflow schreibt für jeden Getränkebeleg – gleich von welchem Lieferanten – ein JSON in das Paperless-Feld „JSON“ (Auftragsnummer, Datum, Summen, Positionen mit Originaltext, Zeilenart `typ`, Gebinde und KI-Vorschlag `produkt`). **Rechnungen → Aus Belegen anlegen** (`POST /clubhaus/belege/anlegen`) legt für jeden Beleg mit JSON, der noch keiner Rechnung zugeordnet ist, die Getränkerechnung mit Nummer, Datum und Positionen an und ordnet den Beleg zu (Zuordnungsart „aus dem Beleg angelegt“); gesucht wird über die FI-Zuordnung **und** direkt in Paperless nach dem gefüllten Feld – der Beleg muss also nicht erst gebucht sein.
