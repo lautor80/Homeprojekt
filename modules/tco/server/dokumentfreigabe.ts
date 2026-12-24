@@ -47,7 +47,7 @@ async function halleStammdokument(db: Db, id: number): Promise<boolean> {
 
 /** FI-Belege: zugeordnete Belege oder Dokumente aus den konfigurierten Beleg-Dokumenttypen/-Ablagepfaden */
 export async function fiDokumentPruefen(db: Db, v: Verein, id: number): Promise<void> {
-  const [z] = await db`select 1 from tco.fipapermap where ltrim(doknr, '0') = ${String(id)} limit 1`;
+  const [z] = await db`select 1 from tco.fipapermap where ltrim(doknr, '0') = ${String(id)} union all select 1 from tco.bank_auszug where doc_id = ${id} limit 1`;
   if (z) return;
   const pl = paperless(v);
   const d = await pl.dokument(id).catch(() => null);

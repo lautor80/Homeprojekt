@@ -14,6 +14,7 @@ import { halleRoutes, P_HALLE } from './halle/routes.js';
 import { halleLastschriftRoutes, P_HALLE_LS } from './halle/lastschrift-routes.js';
 import { fiRoutes, P_FI } from './fi/routes.js';
 import { fiAnsichtRoutes } from './fi/ansicht-routes.js';
+import { fiAuszugRoutes } from './fi/auszug-routes.js';
 import { kontenfindungRoutes } from './fi/kontenfindung.js';
 import { bankabrufRoutes } from './fi/bankabruf-routes.js';
 import { P_SOLL, sollRoutes } from './soll/routes.js';
@@ -222,6 +223,7 @@ async function routes(app: FastifyInstance) {
   await aushangRoutes(app);
   await fiRoutes(app);
   await fiAnsichtRoutes(app);
+  await fiAuszugRoutes(app);
   await kontenfindungRoutes(app);
   await bankabrufRoutes(app);
   await sollRoutes(app);

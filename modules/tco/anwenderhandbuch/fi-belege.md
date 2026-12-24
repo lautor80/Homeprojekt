@@ -58,6 +58,18 @@ Klicke auf eine Buchung. Rechts (auf schmalen Bildschirmen als Fenster) siehst d
 
 Geht eine Buchung auf mehrere Gegenkonten (z. B. Hallenmiete und Winterhallenrunde), steht in der Liste unter der Buchung je Gegenkonto eine Zeile mit dem Teilbetrag. Ein Minus davor heißt: Dieser Teil läuft gegen die Buchung, z. B. eine Gebühr. Ab sechs Gegenkonten siehst du die ersten fünf, **+ … weitere** zeigt den Rest. Den ganzen Buchungssatz öffnest du rechts mit **T-Konten**.
 
+### Kontoauszüge ablegen und zuordnen
+
+Zieh die PDF-Kontoauszüge der Bank einfach in die FI-Belege, auch mehrere auf einmal und egal auf welche Stelle. Das Portal erkennt sie und öffnet **Kontoauszüge**. Am Rechner kommst du auch über **Mehr**, **Kontoauszüge** dorthin.
+
+1. Je Auszug siehst du Zeitraum, Endsaldo und wie viele Zeilen zu einer Buchung passen.
+2. Liegt das Buchungsdatum mehrere Tage daneben, fragt das Portal nach: Hake **Passt** an, wenn es dieselbe Zahlung ist. Zeilen mit **noch nicht gebucht** fehlen in den FI-Belegen.
+3. **Auszüge ablegen und zuordnen** legt die PDFs in Paperless ab und verknüpft die Buchungen.
+
+An jeder Buchung steht danach rechts der **Kontoauszug** mit Nummer und Blatt; ein Klick öffnet das PDF. Der Auszug ersetzt keine Rechnung: Eine Zahlung ohne Rechnung bleibt unter **Ohne Beleg**. Bei Kontoführung und Rücklastschriftgebühren der Bank gilt der Auszug als Beleg, bei der Kontoführung siehst du auch die Einzelposten aus der Anlage. Reicht dir der Auszug auch sonst, z. B. bei einer Darlehensrate, klicke auf **Kontoauszug genügt**.
+
+In der Übersicht siehst du, welche Auszüge fehlen und welche Zeilen offen sind. Buchst du eine Zahlung später aus dem Bankimport, wird sie dem Auszug von selbst zugeordnet.
+
 Ein Klick auf den Knopf mit der Belegnummer (z. B. **Beleg 3440**) öffnet das Dokument in Paperless. Hängen mehrere Belege an der Buchung, wechselst du die Vorschau mit **Vorschau** und der Nummer.
 
 1. Fehlt der Beleg, steht dort der beste Treffer aus Paperless mit Vorschau und dem Grund, warum er passt. **Zuordnen** hängt ihn an.

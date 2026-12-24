@@ -1,0 +1,198 @@
+/**
+ * Kontoauszüge als PDF (24.12.2026, docs/tco/kontoauszuege.md): Lesen, Abgleich mit den Buchungen, Ablage in Paperless,
+ * Entgelte der Bank mit dem Auszug als Beleg. Alle Namen und Beträge sind erfunden.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { execFileSync } from 'node:child_process';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+const { auszugLesen, zuordnen } = await import('../../modules/tco/server/fi/auszug-lesen.js');
+const { luecken, auszugSpeichern, abgleichen, auszuegeZurBuchung, nachziehen } = await import('../../modules/tco/server/fi/auszug.js');
+const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
+const { dauerbelege } = await import('../../modules/tco/server/fi/bank.js');
+
+const IBAN = 'DE02120300000000202051';
+type B = [tag: string, wert: string, art: string, betrag: string, text: string[]];
+const zeile = ([t, w, art, b, text]: B) => [`            ${t} ${w} ${art}${' '.repeat(Math.max(2, 70 - art.length))}${b}`, ...text.map((x) => `                          ${x}`)];
+const kopf = (nr: string, blatt: number) => ['            Musterbank eG', '            EUR-Konto              Kontonummer 202051', `            K o n to a u s z u g                   Nr.     ${nr}`,
+  `            erstellt am 30.01.2026    22:35    Blatt     ${blatt} von 3`, '            IBAN: DE02 1203 0000 0000 2020 51     BIC: MUSTDEFF', '            Bu-Tag     Wert       Vorgang'];
+/** Auszug 1/2026 über den Jahreswechsel, zwei Blätter und eine Anlage */
+function auszug(o: { neu?: string; anlage?: string } = {}): string {
+  return [[...kopf('1/2026', 1), '                                      alter Kontostand vom 30.12.2025                      1.000,00 H',
+    ...zeile(['31.12.', '31.12.', 'SEPA-UEBERWEISUNG PN:6010', '200,00 S', ['Muster Gartenbau GmbH', 'RE 4711 SecureGo plus IBAN: DE8937040044053201300', '0 BIC: COBADEFFXXX']]),
+    ...zeile(['05.01.', '05.01.', 'UEBERW.GUTSCHRIFT PN:931', '12,00 H', ['Anna Beispiel', 'Rechnung 2026.001']]),
+    '                                      Übertrag auf Blatt 2                                  812,00 H', '5M 280            Bitte beachten Sie die Hinweise'].join('\n'),
+  [...kopf('1/2026', 2), '                                      Übertrag von Blatt 1                                  812,00 H',
+    ...zeile(['05.01.', '05.01.', 'UEBERW.GUTSCHRIFT PN:931', '12,00 H', ['Bernd Beispiel', 'Rechnung 2026.002']]),
+    ...zeile(['07.01.', '07.01.', 'EINR.-LASTSCHRIFT PN:6009', '90,00 H', ['SEPA Sammel-Basislastschrift mit 3 Lastschriften']]),
+    ...zeile(['08.01.', '08.01.', 'ENTGELTE PN:964', '0,81 S', ['SEPA Basislastschrift Rückgabe']]),
+    ...zeile(['30.01.', '31.01.', 'Abschluss lt. Anlage 1 PN:905', '4,30 S', []]),
+    `                                      neuer Kontostand vom 30.01.2026                        ${o.neu ?? '908,89'} H`].join('\n'),
+  [...kopf('1/2026', 3), '            Anlage 1', '                           30.01.2026', '            Kontoabschluss vom 31.12.2025 bis 31.01.2026 für Konto        202051',
+    '                      Überweis. nicht bed.     14                               bis 31.01.                    2,80 S', '                      Kontoführung Grundpreis                                   bis 31.01.                    1,50 S',
+    '                      Banking-Paket                                             bis 31.01.                    0,00 H', `                                             Summe Abschlussposten in EUR                      ${o.anlage ?? '4,30'} S`].join('\n')].join('\f');
+}
+
+test('Lesen: Jahreswechsel, Blätter, Text ohne Bankverbindung, Entgelte mit Posten der Anlage', () => {
+  const a = auszugLesen(auszug())!;
+  assert.deepEqual([a.nummer, a.jahr, a.iban, a.von, a.bis, a.anfangssaldo, a.endsaldo, a.fehler], [1, 2026, IBAN, '2025-12-30', '2026-01-30', 1000, 908.89, null]);
+  assert.deepEqual(a.zeilen.map((z) => [z.datum, z.betrag, z.blatt, z.gebuehr]), [['2025-12-31', -200, 1, false], ['2026-01-05', 12, 1, false], ['2026-01-05', 12, 2, false], ['2026-01-07', 90, 2, false], ['2026-01-08', -0.81, 2, true], ['2026-01-30', -4.3, 2, true]]);
+  assert.deepEqual([a.zeilen[0].art, a.zeilen[0].text, a.zeilen[5].wert], ['SEPA-UEBERWEISUNG', 'Muster Gartenbau GmbH RE 4711 SecureGo plus', '2026-01-31']);
+  assert.deepEqual(a.zeilen[5].posten, [{ text: 'Überweis. nicht bed.', anzahl: 14, betrag: -2.8 }, { text: 'Kontoführung Grundpreis', anzahl: null, betrag: -1.5 }]);
+});
+
+test('Lesen: Summe muss aufgehen, Anlage muss zur Buchung passen, eine Rechnung ist kein Auszug', () => {
+  assert.match(auszugLesen(auszug({ neu: '909,89' }))!.fehler!, /Summe/);
+  const ohne = auszugLesen(auszug({ anlage: '4,40' }))!.zeilen[5];
+  assert.deepEqual([ohne.gebuehr, ohne.posten], [false, null]);
+  assert.equal(auszugLesen('Rechnung Nr. 1/2026\nBitte auf unseren Kontoauszug achten\nIBAN: DE02 1203 0000 0000 2020 51'), null);
+});
+
+test('Zuordnen: Text entscheidet am gleichen Tag, Abweichung nur zur Prüfung, Gegenbuchungen zählen nicht', () => {
+  const z = (datum: string, betrag: number, text = '') => ({ datum, wert: datum, betrag, text, art: '' });
+  const k = (nr: string, datum: string, betrag: number, text = '') => ({ internenr: [nr], datum, betrag, text });
+  const zeilen = [z('2026-01-05', 12, 'Anna Beispiel'), z('2026-01-05', 12, 'Bernd Beispiel'), z('2026-01-12', 60), z('2026-01-20', 7), z('2026-01-25', -48)];
+  const t = zuordnen(zeilen, [k('1', '2026-01-05', 12, 'Bernd Rechnung'), k('2', '2026-01-05', 12, 'Anna Rechnung'), k('3', '2026-01-04', 60), k('4', '2026-02-20', 7),
+    k('5', '2026-01-25', -48), k('6', '2026-01-25', -48), k('7', '2026-01-25', 48, 'STORNO Doppelbuchung Beleg 5')]);
+  assert.deepEqual(zeilen.map((x) => [t.get(x)?.internenr[0] ?? null, t.get(x)?.stand ?? null]), [['2', 'sicher'], ['1', 'sicher'], ['3', 'pruefen'], [null, null], ['6', 'sicher']]);
+  // zwei gleiche Zahlungen, nur eine gebucht und der Text hilft nicht: nicht raten
+  assert.equal([...zuordnen([z('2026-01-05', 5), z('2026-01-05', 5)], [k('9', '2026-01-05', 5)]).values()][0].stand, 'pruefen');
+});
+
+test('Lücken: fehlende Nummern und Salden, die nicht anschließen', () => {
+  const a = (nummer: number, anfangssaldo: number, endsaldo: number) => ({ konto: '1200', nummer, jahr: 2026, von: '2026-01-01', bis: '2026-01-31', anfangssaldo, endsaldo });
+  assert.deepEqual(luecken([a(3, 0, 5), a(4, 5, 9), a(5, 8, 1)]), ['Konto 1200: Auszug 1, 2/2026 fehlen noch.', 'Konto 1200: Auszug 5/2026 beginnt nicht mit dem Endsaldo von 4/2026 (31.01.2026).']);
+});
+
+// ---------------------------------------------------------------- mit Datenbank und Paperless-Attrappe
+const mock = { uploads: 0, felder: '' };
+const server = http.createServer((req, res) => {
+  const teile: Buffer[] = [];
+  req.on('data', (c) => teile.push(c));
+  req.on('end', () => {
+    const u = decodeURIComponent(req.url ?? '');
+    const send = (code: number, d: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(d)); };
+    if (u === '/api/documents/post_document/') { mock.uploads++; mock.felder = Buffer.concat(teile).toString('latin1'); return send(200, `task-${700 + mock.uploads}`); }
+    const m = /task_id=task-(\d+)/.exec(u);
+    if (m) return send(200, [{ status: 'SUCCESS', related_document: m[1] }]);
+    if (u.startsWith('/api/document_types/')) return send(200, { results: [{ id: 7, name: 'Kontoauszug' }], next: null });
+    if (/^\/api\/documents\/\d+\/$/.test(u)) return send(200, { id: 701, title: '', custom_fields: [], versions: [] });
+    if (/^\/api\/documents\/\d+\/notes\//.test(u)) return send(200, []);
+    if (req.method === 'POST') return send(201, { id: 50, name: 'neu' });
+    return send(200, { results: [], next: null });
+  });
+});
+/** kleinste PDF mit Festbreitenschrift, damit pdftotext die Spalten wie bei der Bank liefert */
+function pdf(text: string): Buffer {
+  const seiten = text.split('\f');
+  const obj: string[] = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${seiten.length} /Kids [${seiten.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>'];
+  for (const [i, s] of seiten.entries()) {
+    const inhalt = `BT /F1 8 Tf 10 TL 20 800 Td ${s.split('\n').map((l) => `(${l.replace(/[()\\]/g, '\\$&')}) Tj T*`).join('\n')} ET`;
+    obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`, `<< /Length ${Buffer.byteLength(inhalt, 'latin1')} >>\nstream\n${inhalt}\nendstream`);
+  }
+  let out = '%PDF-1.4\n'; const ab: number[] = [];
+  obj.forEach((o, i) => { ab.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${obj.length + 1}\n0000000000 65535 f \n${ab.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${obj.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+const poppler = (() => { try { execFileSync('pdftotext', ['-v'], { stdio: 'ignore' }); return true; } catch { return false; } })();
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+let cookie = '';
+async function call(method: string, path: string, payload?: unknown) {
+  const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1' } });
+  const set = res.headers['set-cookie'];
+  if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+  return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
+}
+const F = '/api/m/tco/fi';
+async function buchung(nr: string, datum: string, betrag: number, text: string, belnr = '', storno: string | null = null) {
+  for (const [konto, b, g] of [['1200', betrag, '4900'], ['4900', -betrag, '1200']] as const) {
+    await sql`insert into tco.fibuchungen (internenr, konto, posnr, datum, text, soll, haben, gkonto, belnr, storno_zu) values (${nr}, ${konto}, 0, ${datum}, ${text}, ${b > 0 ? b : 0}, ${b < 0 ? -b : 0}, ${g}, ${belnr}, ${storno})`;
+  }
+}
+const grundbuchungen = async (mitErster = true) => {
+  await sql`delete from tco.bank_auszug`; await sql`truncate tco.fipapermap, tco.fibuchungen`;
+  if (mitErster) await buchung('1', '2025-12-31', -200, 'Muster Gartenbau GmbH RE 4711');
+  await buchung('2', '2026-01-05', 12, 'Bernd Beispiel'); await buchung('3', '2026-01-05', 12, 'Anna Beispiel');
+  for (const n of ['4', '5', '6']) await buchung(n, '2026-01-07', 30, `Beitrag ${n}`, '88');
+  await buchung('7', '2026-01-08', -0.81, 'Keine Zahlungsempfängerdaten'); await buchung('8', '2026-01-31', -4.3, 'Abschluss');
+};
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await call('POST', '/api/setup', { orgName: 'TC Oberthal', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1200', 'Giro', 'BA'), ('4900', 'Aufwand', '') on conflict do nothing`;
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  await sql`insert into core.verbindungen (id, url, auth_art, geheimnis) values ('paperless', ${`http://127.0.0.1:${(server.address() as { port: number }).port}`}, 'token', 'geheim')`;
+  await sql`update tco.verein set fi_bankkonten = '1200'`;
+  verbindungenCacheLeeren();
+});
+after(async () => { server.close(); await app?.close(); await sql.end(); });
+
+test('Speichern: Sammelgutschrift, Auszug nicht als Beleg, Entgelte schon; nachgebucht wird nachgezogen', async () => {
+  await grundbuchungen(false);
+  const a = auszugLesen(auszug())!;
+  const t = await abgleichen(sql as never, '1200', a.zeilen);
+  assert.deepEqual(a.zeilen.map((z) => t.get(z)?.internenr ?? null), [null, ['3'], ['2'], ['4', '5', '6'], ['7'], ['8']]);
+  const wahl = a.zeilen.flatMap((z) => (t.get(z) ? [{ pos: z.pos, internenr: t.get(z)!.internenr }] : []));
+  await sql.begin((tx) => auszugSpeichern(tx as never, a, { id: null, konto: '1200', docId: 701, datei: 'a.pdf', sha: 'x', wer: 'Test', wahl }));
+  assert.deepEqual((await sql`select internenr, doknr from tco.fipapermap order by 1`).map((r) => [r.internenr, r.doknr]), [['7', '701'], ['8', '701']]);
+  const [z] = await auszuegeZurBuchung(sql as never, '8');
+  assert.deepEqual([z.nummer, z.blatt, z.anlage, z.posten!.length], [1, 2, 1, 2]);
+  // falsche Zuordnung wird abgelehnt
+  await assert.rejects(sql.begin((tx) => auszugSpeichern(tx as never, { ...a, nummer: 2 }, { id: null, konto: '1200', docId: null, datei: 'b.pdf', sha: 'y', wer: 'Test', wahl: [{ pos: 1, internenr: ['2'] }] })), /geändert/);
+  await buchung('1', '2025-12-31', -200, 'Muster Gartenbau GmbH RE 4711');
+  assert.equal(await sql.begin((tx) => nachziehen(tx as never, 'Test')), 1);
+  // storniert und neu gebucht: die neue Buchung übernimmt den Platz
+  await buchung('20', '2026-01-05', -12, 'Storno', '', '3');
+  await buchung('21', '2026-01-05', 12, 'Anna Beispiel');
+  assert.equal(await sql.begin((tx) => nachziehen(tx as never, 'Test')), 1);
+  assert.deepEqual([(await auszuegeZurBuchung(sql as never, '3')).length, (await auszuegeZurBuchung(sql as never, '21')).length], [0, 1]);
+  // der Auszug ist kein Dauerbeleg für die Gebühr des nächsten Monats
+  await buchung('30', '2026-02-28', -4.3, 'Abschluss'); await sql`insert into tco.fipapermap (internenr, konto, doknr) values ('30', '', '701')`;
+  assert.equal((await dauerbelege(sql as never, '1200', ['8', '30'], '2026-03-31')).length, 0);
+});
+
+test('Hineinziehen: erkennen, prüfen, ablegen, Übersicht; doppelt geht nicht', { skip: poppler ? false : 'pdftotext fehlt (in der CI), geprüft lokal und im Container' }, async () => {
+  await grundbuchungen(); await sql`delete from tco.fibankiban`; mock.uploads = 0;
+  const inhalt = pdf(auszug()).toString('base64');
+  // auf eine Buchung gezogen: erkannt, nicht als Beleg abgelegt
+  let r = await call('POST', `${F}/belege/hochladen`, { datei: 'x.pdf', inhalt, internenr: ['1'], auszugErkennen: true });
+  assert.deepEqual([r.status, r.body.auszug, mock.uploads], [200, true, 0], JSON.stringify(r.body));
+  r = await call('POST', `${F}/auszuege/pruefen`, { dateien: [{ datei: 'x.pdf', inhalt }, { datei: 'rechnung.pdf', inhalt: pdf('Rechnung 5').toString('base64') }], konto: '1200' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [a, b] = r.body.auszuege;
+  assert.deepEqual([a.erkannt, a.konto, a.kontoBekannt, a.zeilen.filter((z: any) => z.treffer?.stand === 'sicher').length, b.erkannt], [true, '1200', false, 6, false]);
+  const alle = a.zeilen.map((z: any) => ({ pos: z.pos, internenr: z.treffer.internenr }));
+  const zuordnung = alle.slice(1); // die erste Zeile erst danach in der Übersicht bestätigen
+  r = await call('POST', `${F}/auszuege/ablegen`, { datei: 'x.pdf', inhalt, konto: '1200', zuordnung });
+  assert.deepEqual([r.status, r.body.zugeordnet, r.body.dok, mock.uploads], [200, 5, 701, 1], JSON.stringify(r.body));
+  assert.match(mock.felder, /Kontoauszug 2026\/1 Giro/);
+  assert.equal((await sql`select iban from tco.fibankiban where konto = '1200'`)[0].iban, IBAN);
+  assert.equal((await call('GET', `${F}/buchung/8`)).body.auszuege[0].nummer, 1);
+  let l = (await call('GET', `${F}/auszuege`)).body;
+  const [o] = l.auszuege[0].offen;
+  assert.deepEqual([l.auszuege[0].offen.length, o.pos, o.treffer.internenr], [1, 1, ['1']]);
+  assert.equal((await call('POST', `${F}/auszuege/${l.auszuege[0].id}/zuordnen`, { pos: o.pos, internenr: ['2'] })).status, 409);
+  assert.equal((await call('POST', `${F}/auszuege/${l.auszuege[0].id}/zuordnen`, { pos: o.pos, internenr: o.treffer.internenr })).status, 200);
+  l = (await call('GET', `${F}/auszuege`)).body;
+  assert.deepEqual([l.auszuege.length, l.auszuege[0].offen.length, l.hinweise], [1, 0, []]);
+  assert.equal((await call('POST', `${F}/auszuege/ablegen`, { datei: 'x.pdf', inhalt, konto: '1200', zuordnung })).status, 409);
+  assert.equal((await call('POST', `${F}/auszuege/pruefen`, { dateien: [{ datei: 'x.pdf', inhalt }] })).body.auszuege[0].vorhanden, true);
+  assert.equal(mock.uploads, 1);
+});

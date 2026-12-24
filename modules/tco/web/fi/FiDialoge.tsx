@@ -21,6 +21,7 @@ import { PortalTabelle } from '@core/components/ResponsiveTable';
 import { DIALOG_BREITE } from '@core/geraet';
 import { ScanKnopf, useAblage } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
+import { auszugNr, auszugPdf, type BuchungAuszug } from './auszug';
 
 const portal = (n: React.ReactNode) => createPortal(n, document.body);
 const meldung = (r: { text?: string; warnungen?: string[] }) => {
@@ -213,6 +214,13 @@ export interface BuchungInfo {
   objekte?: { art: string; nummer: string; text: string; doc_id: number; pfad: string }[];
   projekt?: BelegProjekt | null;
   keinBeleg?: { grund: string; von: string; am: string } | null;
+  /** Kontoauszüge, auf denen die Buchung steht */
+  auszuege?: BuchungAuszug[];
+}
+
+/** „3/2026, Blatt 1“ – öffnet das PDF auf dem richtigen Blatt */
+export function AuszugLinks({ auszuege }: { auszuege: BuchungAuszug[] }) {
+  return <>{auszuege.map((a) => <div key={`${a.id}|${a.konto}`}>{a.doc_id ? <Link href={auszugPdf(F, a.doc_id, a.blatt)} target="_blank">{auszugNr(a)}, Blatt {a.blatt}</Link> : `${auszugNr(a)}, Blatt ${a.blatt}`}</div>)}</>;
 }
 
 export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
@@ -259,6 +267,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
               <Title level="H6">{k.text}</Title>
               <Text>{dat(k.datum)} · Beleg {k.belnr || '–'} · Konto {k.konto} {k.konto_name}</Text><br />
               <ObjectStatus state={betragFarbe(k.konto, k.betrag)}>{eur(k.betrag)}</ObjectStatus>
+              {!!b?.auszuege?.length && <div>Kontoauszug <AuszugLinks auszuege={b.auszuege} /></div>}
               {b?.storniertDurch && <><br /><ObjectStatus state="Negative">storniert durch {b.storniertDurch}</ObjectStatus></>}
               {b?.keinBeleg && <><br /><Label wrappingType="Normal">Kein Beleg nötig: {b.keinBeleg.grund} ({b.keinBeleg.von}, {dat(b.keinBeleg.am.slice(0, 10))})</Label></>}
               {b?.projekt && <><br /><Label>Projekt: </Label>{b.projekt.id ? <Link href={`/tco/projekte?id=${b.projekt.id}`}>{b.projekt.bezeichnung}</Link> : <Text>{b.projekt.projektnr}</Text>}</>}

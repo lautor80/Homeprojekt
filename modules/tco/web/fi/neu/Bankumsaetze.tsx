@@ -10,6 +10,7 @@ import { dat, eur } from '../../util';
 import { BankZugangDialog } from '../BankZugang';
 import { KontoBox, ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
+import { auszuegeOeffnen, istPdf } from '../auszug';
 import { berechnet, pos, useBankimport, type Row } from '../bankimport';
 import { anderweitigBelegt } from '../belegwahl';
 import { betragText, rechnungsKonto, type FiInit, type OffeneRechnung } from '../typen';
@@ -81,9 +82,9 @@ export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
   const editor = akt && <Editor key={akt.r.uid} im={im} r={akt.r} g={akt.g} init={init} rechnungen={rechnungen} onWeiter={(s) => weiter(akt.r, s)} />;
   const quellen = (
     <div className="fi-n__karte fi-n__block">
-      <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${im.konto}`, annehmen: (fs) => { setQuelle(false); void im.dateiLaden(fs[0]); } }} multiple={false} groesse="Dot"
-                     accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,text/csv,text/plain,text/xml,application/xml,application/zip"
-                     titel="Bankdatei hier ablegen" text="CSV, camt oder MT940 hierher ziehen oder klicken" />
+      <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${im.konto}`, annehmen: (fs) => { if (fs.some(istPdf)) { auszuegeOeffnen(fs.filter(istPdf)); return; } setQuelle(false); void im.dateiLaden(fs[0]); } }} groesse="Dot"
+                     accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,.pdf,text/csv,text/plain,text/xml,application/xml,application/zip,application/pdf"
+                     titel="Bankdatei hier ablegen" text="CSV, camt oder MT940 hierher ziehen oder klicken; Kontoauszüge als PDF werden abgelegt und zugeordnet" />
       {im.abrufAn && <div className="fi-n__knoepfe">
         {!im.abrufPassend && im.abrufFrei.length > 1 && <Select onChange={(e) => im.setAbrufIban((e.detail.selectedOption as HTMLElement).dataset.i ?? '')}>
           <Option data-i="" selected={!im.abrufIban}>– Bankkonto wählen –</Option>

@@ -223,6 +223,8 @@ export async function dauerbelege(db: Db, konto: string, internenr: string[], da
       from tco.fipapermap m
       join tco.fibuchungen b on b.internenr = m.internenr and b.konto = ${konto} and b.posnr = 0
      where m.internenr = any(${internenr}) and ltrim(m.doknr, '0') ~ '^[0-9]+$'
+       -- ein Kontoauszug belegt die Gebühren seines Monats, nicht die der nächsten
+       and not exists (select 1 from tco.bank_auszug a where a.doc_id::text = ltrim(m.doknr, '0'))
        and b.storno_zu is null
        and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
      group by 1
