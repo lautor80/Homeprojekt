@@ -57,7 +57,7 @@ Clubhausabrechnung und Verzehrbuch werden eine App. Sie zeigt zusätzlich den Th
 | --- | --- | --- |
 | **Monat** | Aufgabenleiste, Abrechnung mit der Wirtin für den gewählten Monat, SumUp im Monat, Barkasse | Clubhausabrechnung → Forderungsliste |
 | **Geldeingang** | jede Zahlung der Theke mit Weg (Karte, bar), Beleg im Portal, Stand bei SumUp, FI-Beleg; Klärfälle | Zahlungen (Theke-Teil), Verzehrbuch → Kassenberichte |
-| **Einkauf** | Getränkerechnungen, Belege anlegen und zuordnen | Clubhausabrechnung, unverändert |
+| **Einkauf** | Rechnungen der Lieferanten prüfen, Beleg und Positionen nebeneinander (Abschnitt 5) | Clubhausabrechnung → Rechnungen |
 | **Verzehr der Mitglieder** | Positionen, Belege, Monatsabschluss | Verzehrbuch, unverändert |
 | **Auswertung** | Getränkeabsatz, Einnahmen und offene Posten, Theke-Zahlungen über die Jahre | Clubhausabrechnung → Getränkeabsatz, Zahlungsauswertung (Theke-Teil) |
 
@@ -122,3 +122,88 @@ Wie bei den FI-Belegen als **umschaltbare Ansicht**; die bisherige Clubhausabrec
 - **Terminalzahlungen ohne Thekenbeleg:** Bis die Theke im Portal mit Zahlart Karte genutzt wird, gelten sie als „Kartenterminal Clubheim“ und sind nichts zu klären ([zahlungen.md](zahlungen.md), Regel 2a). Diese Regel bleibt.
 - **Kassensicherungsverordnung:** unverändert offen ([theke-kasse.md](theke-kasse.md)).
 - Die Zahlen im Entwurf sind Beispiele; echt ist nur der Verkaufswert Mai 2026 (2.743,40 €, aus der Vereinsübersicht).
+
+## 5. Einkauf: Rechnungen der Lieferanten erfassen
+
+Torsten, 24.12.2026: „Ja, als Konzept bitte, und die Erfassung von Rechnungen der Lieferanten.“ Entwurf: Bild 4 im Entwurf (oben verlinkt).
+
+### Heute
+
+1. Der Getränkebeleg kommt über den Dokumenteneingang nach Paperless. Der n8n-Workflow liest ihn mit KI und schreibt die Positionen als JSON in ein Paperless-Feld ([clubhausabrechnung.md](clubhausabrechnung.md)).
+2. **Aus Belegen anlegen** (Knopf, oder Job `tco.clubhaus.belege`, der nicht eingeplant ist) legt daraus die Getränkerechnung an. Gutschriften, Lieferscheine, Belege ohne Auftragsnummer und schon vorhandene Rechnungsnummern werden ausgelassen; der Grund steht nur in der Meldung nach dem Klick.
+3. Jede so angelegte Rechnung ist „zu prüfen“. Geprüft wird in einem Dialog (`RechnungDialog.tsx`): Zeilen laut Beleg, Zuordnung „abrechnen als“ mit **Merken**, **Zuordnung übernehmen**, darunter die Positionen über die ganze Getränkeliste, darunter die Paperless-Belege.
+4. **Belege zuordnen** verknüpft Rechnungen ohne Beleg nachträglich.
+
+Schwächen: Der Beleg ist im Dialog nicht neben den Positionen zu sehen. Belegzeilen und Positionen sind zwei Tabellen mit einem Zwischenschritt. Ob die Summe der Positionen zum Belegbetrag passt, prüft niemand. Ausgelassene Belege verschwinden nach der Meldung aus dem Blick. Ob die Rechnung bezahlt ist, steht nur in den FI-Belegen.
+
+### Vorschlag (Reiter „Einkauf“)
+
+| Punkt | Vorschlag |
+| --- | --- |
+| **Anlegen** | Der Job läuft jede Nacht (Vorschlag 06:20), der Knopf bleibt für „jetzt“. Niemand muss ans Anlegen denken. |
+| **Liste links** | Rechnungen je Monat mit Lieferant, Datum, Brutto und Stand: *zu prüfen* (mit Grund, z. B. „1 Zeile bestätigen“), *geprüft*, *bezahlt am …* bzw. *noch nicht bezahlt*. Filter: Zu prüfen, Nicht angelegt, Ohne Beleg, Noch nicht bezahlt, Alle. |
+| **Nicht angelegt** | Ausgelassene Belege bleiben als eigene Gruppe stehen, mit Grund und Aktion: Gutschrift → „von Hand erfassen“ oder „Betrifft das Clubhaus nicht“; Lieferschein → Hinweis, zu welcher Rechnung er gehört; ohne Auftragsnummer → Nummer nachtragen und anlegen. |
+| **Eine Tabelle statt zwei** | Je Belegzeile: Text laut Beleg, Menge, *abgerechnet als*, Kisten, EK netto, Betrag, Art der Zuordnung. Nur Zeilen mit Vorschlag oder ohne Zuordnung brauchen eine Auswahl; **Merken** ist dort vorbelegt. Der Schritt „Zuordnung übernehmen“ entfällt. Die Sicht „alle Getränke mit Anzahl“ bleibt für die Erfassung von Hand. |
+| **Beleg daneben** | Die PDF-Vorschau steht dauerhaft rechts neben den Positionen, mit „In Paperless öffnen“. Auf schmalen Bildschirmen darunter. |
+| **Summenprüfung** | Brutto aus den Positionen gegen den Betrag des Belegs (Toleranz wie bei der Belegsuche, 5 Cent). Bei Abweichung bleibt die Rechnung „zu prüfen“ und nennt die Differenz. |
+| **Zahlstand** | Aus den FI-Belegen über dasselbe Paperless-Dokument (`tco.fipapermap`): *bezahlt am* mit FI-Beleg, sonst *noch nicht bezahlt*. Nur Anzeige, gebucht wird in den FI-Belegen. |
+| **Wirkung auf die Forderung** | Am Kopf der Rechnung steht, in welchem Monat sie zählt und mit welchem Verkaufswert. |
+| **Ablauf mit der Tastatur** | **Geprüft, nächste** (Enter) sichert und öffnet die nächste zu prüfende Rechnung – wie „Fehlende Belege“ in den FI-Belegen. |
+| **Lieferant** | Feld am Rechnungskopf, vorbelegt aus dem Korrespondenten in Paperless. Heute gibt es am Rechnungskopf keinen Lieferanten. |
+| **Vom Handy** | **Beleg scannen** nutzt den vorhandenen Scan-Baustein und legt das Foto in den Dokumenteneingang; die Rechnung entsteht mit dem nächsten Lauf. |
+
+Unverändert bleiben: die Reihenfolge der Zuordnung (Auswahl, gemerkte Zuordnung, Zeilenart, Stichwort, KI-Vorschlag nur als Vorschlag), die Umrechnung abweichender Gebinde, die Regeln für Pfand, Pfandrückgabe und Logistik, die Berechnung von Brutto und Verkaufswert sowie die Speicherung (`tco.werg`, `tco.werg_info`, `tco.werg_beleg`).
+
+### Zu klären
+
+- **Gutschriften der Lieferanten:** Heute werden sie nicht angelegt. Sollen sie als Rechnung mit negativen Mengen erfasst werden und die Forderung des Monats mindern? Das würde die Berechnung berühren (Entscheidung 4) – deshalb im Vorschlag nur die Aktion „von Hand erfassen“ wie bisher.
+- **Lieferanten ohne Getränke** (Speisen, Verbrauchsmaterial): gehören nicht in die Abrechnung mit der Wirtin. Sollen sie im Reiter „Einkauf“ nur sichtbar sein (für den Überblick über die Kosten des Clubhauses) oder gar nicht erscheinen?
+- **Lieferant am Rechnungskopf:** neue Spalte an der Rechnung; für alte Rechnungen aus dem verknüpften Beleg nachziehen oder leer lassen.
+
+## 6. Fachkonzept zu Schritt 1 und 2 (Rechenregel, Monat, Geldeingang)
+
+### Daten
+
+| Neu oder geändert | Zweck |
+| --- | --- |
+| `tco.su_auszahlungen.internenr` (neu) | FI-Beleg, mit dem die Sammelgutschrift gebucht wurde. Der Bankimport trägt ihn beim Buchen ein, wenn die Vorbelegung aus einer gespeicherten Auszahlung stammt (`sumupVorbelegung`); ein Storno des FI-Belegs leert ihn. |
+| `tco.forderungen.festgeschrieben_am` (neu) | Monat ist abgelegt und wird nicht mehr neu gerechnet. Gesetzt bei „In Paperless ablegen“. |
+| Vereinsdaten: `ch_zahlungstag_ab` (neu, bei den übrigen Clubhaus-Einstellungen) | erster Monat, ab dem Kartenzahlungen nach Zahlungstag zugeordnet werden. Davor gilt der Buchungsmonat. |
+| `tco.vz_kassenbericht.internenr` (neu, nur falls die Abgabe gebucht werden soll) | FI-Beleg der Kassenabgabe. |
+
+Keine neue Tabelle für den Geldeingang: Er wird aus FI-Buchungen, SumUp-Transaktionen, Auszahlungen, Thekenbelegen und Kassenberichten gelesen.
+
+### Rechenregel `geldeingangClubhaus(von, bis)`
+
+Liefert Zeilen mit: Weg (`KARTE`, `BAR`, `SONSTIG`), Tag, Betrag brutto, Gebühr, Stand, Thekenbeleg, SumUp-Code, Auszahlungstag, FI-Beleg, zählt-für-Monat.
+
+1. **Karte:** jede erfolgreiche Terminalzahlung aus `tco.su_transaktionen`, die nicht zu einer Online-Zahlung gehört (wie `abgleichen()` heute). Stand *kassiert* → *ausgezahlt* (Eintrag in `tco.su_auszahlungen`) → *gebucht* (dort `internenr` gesetzt). Für die Wirtin zählt sie nur im Stand *gebucht*, im Monat ihres Zahlungstags (deutsche Zeit).
+2. **Bar und Sonstiges:** FI-Buchungen auf dem Konto „Einzahlungen“, die nicht aus einer verknüpften SumUp-Gutschrift stammen – Buchungsmonat wie bisher.
+3. **SumUp-Gutschrift ohne Verknüpfung** (Ersatzregel, alte Belege): bleibt als eine Zeile im Buchungsmonat, mit Hinweis „ohne Auszahlungsdaten“.
+4. **Kontrolle:** Die Summe der gebuchten Kartenzahlungen einer Auszahlung muss dem Theke-Anteil ihres FI-Belegs auf dem Konto „Einzahlungen“ entsprechen. Weicht sie ab (z. B. Position im Bankimport von Hand geändert), zählt der FI-Betrag, verteilt im Verhältnis der Zahlungstage, und die Zeile bekommt einen Hinweis.
+
+`einzahlungenJeMonat` in `clubhaus/logik.ts` ruft diese Regel auf; `monatRechnen`, `forderungBerechnen` und `saldoAktuell` bleiben sonst unverändert. Die App Zahlungen (`summen()`, „davon Theke“) und der Bankimport (`aufteilen()`) nutzen dieselbe Abgrenzung „Terminalzahlung der Theke“.
+
+### Schnittstellen (alle lesend außer den genannten)
+
+| Route | Zweck | Recht |
+| --- | --- | --- |
+| `GET /clubhaus/monat?jahr&monat` | Abrechnung mit der Wirtin mit Herkunft je Zeile, SumUp im Monat, Barkasse, Aufgabenzahlen | `tco.clubhaus:display` |
+| `GET /clubhaus/geldeingang?von&bis&filter` | Zeilen der Rechenregel, Auszahlungen als Gruppe | `tco.clubhaus:display`; SumUp-Angaben nur mit `tco.onlinezahlung:display` |
+| `GET /clubhaus/geldeingang/auszahlung/:tag` | Aufteilung einer Sammelgutschrift wie im Bankimport | wie oben |
+| `GET /clubhaus/aufgaben` | Zahlen der Aufgabenleiste | `tco.clubhaus:display` |
+| `POST /clubhaus/geldeingang/klaeren` | Klärfall erledigen: Thekenbeleg nachtragen, Beleg zuordnen, „Kein Thekenumsatz“ mit Grund | `tco.verzehr:admin` |
+| `POST /verzehr/kassenberichte/:id/bestaetigen` (erweitert) | Abgabe bestätigen und, falls gewünscht, in FI buchen | wie heute |
+
+### Oberfläche
+
+- `modules/tco/web/clubhaus/neu/` mit `ClubhausNeu.tsx` (Reiter über die Adresse `?reiter=`), `Monat.tsx`, `Geldeingang.tsx`, später `Einkauf.tsx`; Regeln ohne Oberfläche in `neu/regeln.ts`. Umschalter wie in den FI-Belegen (persönliche Einstellung `clubhaus.ansicht`, Vorgabe `bisher`).
+- Bausteine wiederverwenden: Aufgabenleiste und Seitenbereich der FI-Belege (dafür aus `fi/neu/` in gemeinsame Bausteine heben), `BelegVorschau`, `PdfDialog`, `ResponsiveTable`, Scan-Knopf, Kassenberichte.
+- Handy: Reiter untereinander, Abrechnung als Karten, Seitenbereich als Dialog.
+- Arbeitsvorrat *Clubhaus*: zusätzlich „Kartenzahlung klären“ und „Kassenabgabe bestätigen“.
+
+### Tests
+
+- Rechenregel ohne Datenbank: Auszahlung über den Monatswechsel, Zahlung unterwegs, Rückfall ohne Auszahlungsdaten, von Hand geänderter Theke-Anteil, Stichtag `ch_zahlungstag_ab`.
+- Mit Datenbank: Bankimport setzt und Storno leert die Verknüpfung; Forderungsliste vor und nach dem Stichtag; festgeschriebener Monat bleibt.
+- Browser: Monat und Geldeingang am Rechner und am Handy, Klärfall erledigen.
