@@ -19,8 +19,8 @@ import { kurz, periodeText, STUFEN, verdichten, verlaufZeitraum, ZEITRAEUME, zei
  * Server: server/src/routes/kiverbrauch.ts, Daten von Anthropic (Usage-API) und OpenAI (Costs-API), je mit Admin-Schlüssel.
  */
 interface Summen { input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number; kosten: number | null; ohnePreis: number }
-interface GuthabenEinstellung {
-  startDatum: string | null; startBetrag: number | null; aufladungSchwelle: number | null; aufladungZiel: number | null;
+interface StartGuthaben { startDatum: string | null; startBetrag: number | null; aufladungSchwelle: number | null; aufladungZiel: number | null }
+interface GuthabenEinstellung extends StartGuthaben {
   saisonZuschlag: number | null; saisonVon: number | null; saisonBis: number | null; eurKurs: number | null;
 }
 interface Prognose {
@@ -31,7 +31,7 @@ interface Guthaben { startDatum: string; startBetrag: number; verbraucht: number
 type Anbieter = 'anthropic' | 'openai';
 const ANBIETER: Record<Anbieter, string> = { anthropic: 'Claude', openai: 'OpenAI' };
 interface Antwort {
-  zugang: { openai: { adminKey: string; auswahl: string[]; abgerufenAm: string | null; fehler: string | null }; adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
+  zugang: { openai: { adminKey: string; auswahl: string[]; abgerufenAm: string | null; fehler: string | null; ausgelassen: { id: string; name: string | null; kosten: number }[]; guthaben: StartGuthaben }; adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
   darfPflegen: boolean;
   von: string; bis: string;
   /** wirksamer Kurs für die Anzeige in Euro (eigener Wert oder Vorgabe) */
@@ -44,6 +44,8 @@ interface Antwort {
   ohnePreis: string[];
   guthaben: Guthaben | null;
   prognose: Prognose | null;
+  openaiGuthaben: Guthaben | null;
+  openaiPrognose: Prognose | null;
 }
 
 const zahl = (n: number) => Math.round(n).toLocaleString('de-DE');
@@ -74,6 +76,33 @@ const summenSpalten: AnalyticalTableColumnDefinition[] = [
       {usd(value)}{row.original.ohnePreis ? ' *' : ''}</span> },
 ];
 
+/** Stand des Guthabens und Prognose als Text – für Claude und OpenAI gleich */
+function GuthabenStandText({ g, p, ziel }: { g: Guthaben | null; p: Prognose | null; ziel: number | null }) {
+  if (!g) return <Text style={{ display: 'block', marginBottom: '0.75rem' }}>Noch kein Startguthaben eingetragen.</Text>;
+  const tage = p?.datenTage.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  return (
+    <>
+      <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
+        Start {usd(g.startBetrag)} am {datum(g.startDatum)} − Kosten seit Start {usd(g.verbraucht)}
+        {g.aufgeladen ? ` + automatisch aufgeladen ${usd(g.aufgeladen)} (${g.aufladungen.map((a) => `${datum(a.tag)}: ${usd(a.betrag)}`).join(', ')})` : ''}
+        {' = '}<b>{usd(g.stand)}</b>
+      </Text>
+      {p && (
+        <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
+          Prognose (Stand Abruf {zeit(p.stand)}): Verbrauch ø <b>{usd(p.jeTag)}</b> je Tag (≈ {usd(p.jeTag * 30.4)} je Monat) aus {tage} Tagen
+          {p.saison ? `, in der Saison ${MONATE[p.saison.von - 1]}–${MONATE[p.saison.bis - 1]} zusätzlich ${usd(p.saison.jeWoche)} je Woche` : ''}
+          {' → '}<b>{prognoseText(p, ziel)}</b>.
+        </Text>
+      )}
+      {p?.unsicher && (
+        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          Die Prognose beruht erst auf {tage} Tagen Verbrauch und wird mit jedem Abruf genauer.
+        </MessageStrip>
+      )}
+    </>
+  );
+}
+
 function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: string }) {
   const an = useFunktion();
   const [art, setArt] = useState<ZeitraumId>('monat');
@@ -86,9 +115,10 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const lv = useLoad(() => stufe === 'tag' ? Promise.resolve(null) : api.get<Antwort>(`/api/kiverbrauch/${modul}${qs(vz)}`), [modul, stufe, vz.von, vz.bis]);
   const [adminKey, setAdminKey] = useState('');
   const [apiKeys, setApiKeys] = useState('');
-  const [busy, setBusy] = useState<'sichern' | 'openai' | 'abrufen' | 'guthaben' | null>(null);
+  const [busy, setBusy] = useState<'sichern' | 'openai' | 'abrufen' | 'guthaben' | 'guthabenOpenai' | null>(null);
   const [g, setG] = useState({ startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '', saisonZuschlag: '', saisonVon: '', saisonBis: '', eurKurs: '' });
   const [openai, setOpenai] = useState({ adminKey: '', auswahl: '' });
+  const [og, setOg] = useState({ startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '' });
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!l.data) return;
@@ -99,6 +129,10 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   useEffect(() => {
     if (oz) setOpenai({ adminKey: oz.adminKey, auswahl: oz.auswahl.join(', ') });
   }, [oz?.adminKey, oz?.auswahl.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const oge = oz?.guthaben;
+  useEffect(() => {
+    if (oge) setOg({ startDatum: oge.startDatum ?? '', startBetrag: betragText(oge.startBetrag), aufladungSchwelle: betragText(oge.aufladungSchwelle), aufladungZiel: betragText(oge.aufladungZiel) });
+  }, [oge?.startDatum, oge?.startBetrag, oge?.aufladungSchwelle, oge?.aufladungZiel]); // eslint-disable-line react-hooks/exhaustive-deps
   const ge = l.data?.zugang.guthaben;
   useEffect(() => {
     if (!ge) return;
@@ -119,6 +153,18 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
         eurKurs: betragWert(g.eurKurs),
       });
       toast('Guthaben gesichert');
+      await l.reload();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+  }
+
+  async function guthabenOpenaiSichern() {
+    setBusy('guthabenOpenai'); setError(null);
+    try {
+      await api.put(`/api/kiverbrauch/${modul}/guthaben-openai`, {
+        startDatum: og.startDatum || null, startBetrag: betragWert(og.startBetrag),
+        aufladungSchwelle: betragWert(og.aufladungSchwelle), aufladungZiel: betragWert(og.aufladungZiel),
+      });
+      toast('Guthaben bei OpenAI gesichert');
       await l.reload();
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
   }
@@ -171,6 +217,13 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
       {(error || l.error) && <MessageStrip design="Negative" style={{ marginBottom: '1rem' }} onClose={() => setError(null)}>{error ?? l.error}</MessageStrip>}
       {d?.zugang.fehler && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '1rem' }}>Letzter Abruf fehlgeschlagen: {d.zugang.fehler}</MessageStrip>}
       {oz?.fehler && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '1rem' }}>Letzter Abruf bei OpenAI fehlgeschlagen: {oz.fehler}</MessageStrip>}
+      {!!oz?.auswahl.length && !!oz.ausgelassen.length && (
+        <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '1rem' }}>
+          Nicht mitgezählt: OpenAI meldet Kosten für API-Schlüssel, die nicht in deiner Auswahl stehen –{' '}
+          {oz.ausgelassen.map((a) => `${a.name ?? (a.id || 'ohne API-Schlüssel')} (${usd(a.kosten)})`).join(', ')}. Sollen sie zählen, trag sie unten bei
+          „Zugang zu OpenAI“ ein, sichere und rufe neu ab.
+        </MessageStrip>
+      )}
       {!an(abrufFunktion) && (
         <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '1rem' }}>
           Der tägliche Abruf ist abgeschaltet (Administration → Einstellungen → Funktionen) – der Verbrauch wird nur noch mit „Jetzt abrufen“ aktualisiert.
@@ -206,9 +259,14 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
               <span>Guthaben{mitOpenai ? ' Claude' : ''} (geschätzt)</span><b>{usd(d.guthaben.stand)}</b>
             </div>
           )}
+          {d?.openaiGuthaben && (
+            <div className="portal-ki__kachel" title={`Geschätzt: Startguthaben − Kosten seit dem Startdatum${d.openaiPrognose ? `. ${prognoseText(d.openaiPrognose, d.zugang.openai.guthaben.aufladungZiel)}` : ''}`}>
+              <span>Guthaben OpenAI (geschätzt)</span><b>{usd(d.openaiGuthaben.stand)}</b>
+            </div>
+          )}
           {d?.prognose && (d.prognose.leerAm || d.prognose.aufladungAm) && (
             <div className="portal-ki__kachel" title={`Hochrechnung aus dem bisherigen Verbrauch: ${prognoseText(d.prognose, d.zugang.guthaben.aufladungZiel)}`}>
-              <span>{d.prognose.aufladungAm ? 'Nächste Aufladung' : 'Reicht bis'}{d.prognose.unsicher ? ' (unsicher)' : ''}</span>
+              <span>{d.prognose.aufladungAm ? 'Nächste Aufladung' : 'Reicht bis'}{d.openaiGuthaben ? ' Claude' : ''}{d.prognose.unsicher ? ' (unsicher)' : ''}</span>
               <b>{datum((d.prognose.aufladungAm ?? d.prognose.leerAm)!)}</b>
             </div>
           )}
@@ -251,30 +309,7 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
 
       {(d?.guthaben || d?.darfPflegen) && (
         <Panel headerText={mitOpenai ? 'Guthaben bei Anthropic (Claude)' : 'Guthaben'} fixed style={{ marginTop: '1rem' }}>
-          {d?.guthaben ? (
-            <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
-              Start {usd(d.guthaben.startBetrag)} am {datum(d.guthaben.startDatum)} − Kosten seit Start {usd(d.guthaben.verbraucht)}
-              {d.guthaben.aufgeladen ? ` + automatisch aufgeladen ${usd(d.guthaben.aufgeladen)} (${d.guthaben.aufladungen.map((a) => `${datum(a.tag)}: ${usd(a.betrag)}`).join(', ')})` : ''}
-              {' = '}<b>{usd(d.guthaben.stand)}</b>
-            </Text>
-          ) : (
-            <Text style={{ display: 'block', marginBottom: '0.75rem' }}>Noch kein Startguthaben eingetragen.</Text>
-          )}
-          {d?.prognose && (
-            <>
-              <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
-                Prognose (Stand Abruf {zeit(d.prognose.stand)}): Verbrauch ø <b>{usd(d.prognose.jeTag)}</b> je Tag (≈ {usd(d.prognose.jeTag * 30.4)} je Monat)
-                aus {d.prognose.datenTage.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tagen
-                {d.prognose.saison ? `, in der Saison ${MONATE[d.prognose.saison.von - 1]}–${MONATE[d.prognose.saison.bis - 1]} zusätzlich ${usd(d.prognose.saison.jeWoche)} je Woche` : ''}
-                {' → '}<b>{prognoseText(d.prognose, d.zugang.guthaben.aufladungZiel)}</b>.
-              </Text>
-              {d.prognose.unsicher && (
-                <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-                  Die Prognose beruht erst auf {d.prognose.datenTage.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tagen Verbrauch und wird mit jedem Abruf genauer.
-                </MessageStrip>
-              )}
-            </>
-          )}
+          <GuthabenStandText g={d?.guthaben ?? null} p={d?.prognose ?? null} ziel={d?.zugang.guthaben.aufladungZiel ?? null} />
           {d?.darfPflegen && (<>
             <FormGrid>
               <FieldBox label="Startdatum (Kosten ab diesem Tag, UTC)">
@@ -307,6 +342,30 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
             </Text>
             <FussLeiste style={{ marginTop: '1rem' }} endContent={
               <Button design="Emphasized" loading={busy === 'guthaben'} disabled={!!busy} onClick={guthabenSichern}>Guthaben sichern</Button>
+            } />
+          </>)}
+        </Panel>
+      )}
+
+      {d && mitOpenai && (d.openaiGuthaben || d.darfPflegen) && (
+        <Panel headerText="Guthaben bei OpenAI" fixed style={{ marginTop: '1rem' }}>
+          <GuthabenStandText g={d.openaiGuthaben} p={d.openaiPrognose} ziel={d.zugang.openai.guthaben.aufladungZiel} />
+          {d.darfPflegen && (<>
+            <FormGrid>
+              <FieldBox label="Startdatum (Kosten ab diesem Tag, UTC)">
+                <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={og.startDatum} onChange={(e) => setOg({ ...og, startDatum: e.detail.value })} />
+              </FieldBox>
+              <TextField label="Startguthaben ($)" value={og.startBetrag} onChange={(v) => setOg({ ...og, startBetrag: v })} placeholder="z. B. 20" />
+              <TextField label="Automatisch aufladen, wenn das Guthaben erreicht ($)" value={og.aufladungSchwelle} onChange={(v) => setOg({ ...og, aufladungSchwelle: v })} placeholder="z. B. 10 – leer = keine Aufladung" />
+              <TextField label="Guthaben wieder auffüllen auf ($)" value={og.aufladungZiel} onChange={(v) => setOg({ ...og, aufladungZiel: v })} placeholder="z. B. 15" />
+            </FormGrid>
+            <Text style={{ display: 'block', marginTop: '0.5rem', color: 'var(--sapContent_LabelColor)' }}>
+              Das Portal schätzt das Guthaben: Startguthaben minus die von OpenAI berechneten Kosten der ausgewählten API-Schlüssel. Den aktuellen Stand und
+              die automatische Aufladung findest du auf platform.openai.com unter Settings → Billing. Kosten anderer Schlüssel, manuelle Käufe,
+              Steuern und ein monatliches Limit der Aufladung sind nicht enthalten. Bei Abweichung trägst du Startdatum und Betrag neu ein.
+            </Text>
+            <FussLeiste style={{ marginTop: '1rem' }} endContent={
+              <Button design="Emphasized" loading={busy === 'guthabenOpenai'} disabled={!!busy} onClick={guthabenOpenaiSichern}>Guthaben sichern</Button>
             } />
           </>)}
         </Panel>

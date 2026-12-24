@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, EUR_JE_USD, eurKurs, guthabenBerechnen, guthabenFehler, inSaison, kostenUsd, openaiPosten, openaiSchluesselFehler, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht, zeilenAusKosten } from '../src/lib/kiverbrauch-logik.js';
+import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, EUR_JE_USD, eurKurs, guthabenBerechnen, guthabenFehler, inSaison, kostenAusgelassen, kostenUsd, openaiPosten, openaiSchluesselFehler, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht, zeilenAusKosten } from '../src/lib/kiverbrauch-logik.js';
 import { euro, kachelInhalt, zeitraum, kurz, periodeText, verdichten, verlaufZeitraum } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
 import { achse } from '../../web/src/components/diagramm.js';
 
@@ -528,6 +528,12 @@ test('OpenAI: Posten, Admin-Schlüssel und Kostenzeilen', () => {
     [{ tag: '2026-12-01', api_key_id: 'proj_1', api_key_name: 'Verein', modell: 'web search', input: 0, output: 0, cache_schreiben: 0, cache_lesen: 0, kosten_usd: 0.1 }]);
   assert.deepEqual(zeilenAusKosten(eintrag('usd'), ohneNamen, ['Anderes']), []);
   assert.throws(() => zeilenAusKosten(eintrag('eur'), ohneNamen, []), /EUR/);
+  // Kosten außerhalb der Auswahl werden gemeldet, ohne Auswahl gibt es keine
+  assert.deepEqual(kostenAusgelassen(eintrag('usd'), ohneNamen, ['Anderes']), [{ id: 'proj_1', name: 'Verein', kosten: 0.1 }]);
+  assert.deepEqual(kostenAusgelassen(eintrag('usd'), ohneNamen, ['verein']), []);
+  assert.deepEqual(kostenAusgelassen(eintrag('usd'), ohneNamen, []), []);
+  // heutige Schreibweise der Posten
+  assert.deepEqual(openaiPosten('gpt-6.3-astra, output_tokens'), { modell: 'gpt-6.3-astra', art: 'output' });
 });
 
 test('OpenAI: Zugang maskiert, Kosten abrufen und mit Claude zusammenzählen, Guthaben bleibt bei Claude, Fehler getrennt', async () => {
@@ -552,7 +558,7 @@ test('OpenAI: Zugang maskiert, Kosten abrufen und mit Claude zusammenzählen, Gu
 
   r = await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /OpenAI 0,7500 \$/);
+  assert.match(r.body.text, /OpenAI 0,7500 \$.*7,00 \$ außerhalb der Auswahl/);
   assert.ok(openaiAufrufe.every((a) => a.auth === 'Bearer sk-admin-kvtest'));
   const kosten = openaiAufrufe.filter((a) => a.url.pathname.endsWith('/costs'));
   assert.equal(kosten.length, 2, 'zweite Seite geholt');
@@ -565,7 +571,16 @@ test('OpenAI: Zugang maskiert, Kosten abrufen und mit Claude zusammenzählen, Gu
   assert.ok(Math.abs(r.body.tage[0].kosten - r.body.kosten) < 1e-9);
   assert.deepEqual(r.body.schluessel.filter((s: any) => s.anbieter === 'openai').map((s: any) => [s.api_key_name, s.input, s.output, s.kosten]), [['n8n Paperless', 1000, 2000, 0.75]]);
   assert.deepEqual(r.body.ohnePreis, [], 'OpenAI liefert die Kosten selbst');
-  assert.equal(r.body.guthaben.stand, vorher.guthaben.stand, 'das Guthaben betrifft nur Anthropic');
+  assert.equal(r.body.guthaben.stand, vorher.guthaben.stand, 'das Guthaben von Claude bleibt unberührt');
+  assert.deepEqual(r.body.zugang.openai.ausgelassen, [{ id: 'key_fremd', name: null, kosten: 7 }]);
+
+  // eigenes Guthaben für OpenAI, getrennt von Claude
+  assert.equal(r.body.openaiGuthaben, null);
+  assert.equal((await admin('PUT', '/api/kiverbrauch/tco/guthaben-openai', { startDatum: GESTERN(), startBetrag: '' })).status, 400);
+  assert.equal((await admin('PUT', '/api/kiverbrauch/tco/guthaben-openai', { startDatum: GESTERN(), startBetrag: 20, aufladungSchwelle: 10, aufladungZiel: 15 })).status, 200);
+  r = await admin('GET', pfad);
+  assert.deepEqual([r.body.openaiGuthaben.stand, r.body.openaiGuthaben.verbraucht, r.body.guthaben.stand], [19.25, 0.75, vorher.guthaben.stand]);
+  assert.ok(r.body.openaiPrognose.aufladungAm);
 
   // OpenAI scheitert: Meldung, Daten beider Anbieter bleiben, Fehler steht nur bei OpenAI
   openaiStatus = 401;
@@ -583,7 +598,8 @@ test('OpenAI: Zugang maskiert, Kosten abrufen und mit Claude zusammenzählen, Gu
   assert.equal((await admin('PUT', '/api/kiverbrauch/tco/zugang-openai', { adminKey: '********', auswahl: '' })).status, 200);
   assert.equal((await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 })).status, 200);
   namenErlaubt = true;
-  assert.equal((await admin('GET', pfad)).body.kostenJe.openai, 7.75);
+  r = await admin('GET', pfad);
+  assert.deepEqual([r.body.kostenJe.openai, r.body.zugang.openai.ausgelassen], [7.75, []]);
 
   // nur OpenAI eingerichtet: täglicher Abruf läuft trotzdem
   assert.equal((await admin('PUT', '/api/kiverbrauch/tco/zugang', { adminKey: '', apiKeys: '' })).status, 200);
