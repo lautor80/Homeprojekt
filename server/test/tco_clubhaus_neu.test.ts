@@ -24,6 +24,9 @@ test('Verschieben: Anteil nach Zahlungstag, Stichtag, Buchungsmonat bleibt, unbe
   assert.deepEqual(verschieben([teil], null), [], 'ohne Stichtag immer Buchungsmonat');
   // von Hand geänderter Theke-Anteil im FI-Beleg: verteilt wird der FI-Betrag im Verhältnis der Zahlungen
   assert.equal(verschieben([{ ...teil, fiBetrag: 40 }], '2027-01')[0].betrag, 25);
+  // alles gehört in andere Monate: kein Rundungsrest im Buchungsmonat
+  const rest = verschieben([{ internenr: '9', buchJahr: 2027, buchMonat: 3, fiBetrag: 10.01, zahlungen: [{ tag: '2027-01-30', betrag: 5 }, { tag: '2027-02-02', betrag: 5 }] }], '2027-01');
+  assert.equal(Math.round(rest.reduce((s, x) => s + x.betrag, 0) * 100), 1001);
   // über den Jahreswechsel
   const jw = verschieben([{ internenr: '8', buchJahr: 2028, buchMonat: 1, fiBetrag: 30, zahlungen: [{ tag: '2027-12-30', betrag: 30 }] }], '2027-01');
   assert.deepEqual([jw[0].nachJahr, jw[0].nachMonat, jw[0].betrag], [2027, 12, 30]);
@@ -79,6 +82,9 @@ test('SumUp-Gutschrift buchen verknüpft die Auszahlung; Kartenzahlung zählt im
   }], 'Admin'));
   beleg = g.internenr;
   assert.deepEqual((await sql`select distinct internenr from tco.su_auszahlungen`).map((x) => x.internenr), [beleg]);
+  // die gespeicherte Forderungsliste folgt der Buchung von selbst – auch der frühere Monat, ohne „Berechnen“
+  const gespeichert = await sql`select monat::int as monat, einzahlungen::float8 as e from tco.forderungen where jahr = 2027 and monat in (1, 2) order by monat`;
+  assert.deepEqual(gespeichert.map((x) => [x.monat, x.e]), [[1, -50], [2, -30]]);
   // ohne Stichtag: alles im Februar (Buchungsmonat) – wie bisher
   const alt = await einzahlungenJahr(sql as any, '8005', 2027, null);
   assert.deepEqual([Math.abs(alt.gesamt.get(1) ?? 0), Math.abs(alt.gesamt.get(2) ?? 0)], [0, 80]);
@@ -93,10 +99,12 @@ test('SumUp-Gutschrift buchen verknüpft die Auszahlung; Kartenzahlung zählt im
   const f = (await call('GET', `${CH}/monat?jahr=2027&monat=2`)).body;
   assert.deepEqual([f.eingang.gesamt, f.eingang.karte], [30, 30]);
   assert.equal(f.vortrag, m.offen);
-  // die gespeicherte Forderungsliste rechnet genauso
-  assert.equal((await call('POST', `${CH}/berechnen`, { jahr: 2027, monat: 1 })).status, 200);
+  // „Berechnen“ nur ab Februar ändert daran nichts: Januar steht schon richtig in der Liste, der Vortrag stimmt
+  assert.equal((await call('POST', `${CH}/berechnen`, { jahr: 2027, monat: 2 })).status, 200);
   const liste = (await call('GET', `${CH}/init?jahr=2027`)).body.forderungen;
   assert.deepEqual([liste.find((x: any) => x.monat === 1).einzahlungen, liste.find((x: any) => x.monat === 2).einzahlungen], [-50, -30]);
+  assert.equal(liste.find((x: any) => x.monat === 2).offene_posten, f.offen);
+  assert.equal((await call('GET', `${CH}/saldo`)).status, 200);
 });
 
 test('Geldeingang: Kartenzahlungen mit Auszahlung und FI-Beleg, Buchungen des Kontos', async () => {
@@ -113,6 +121,38 @@ test('Storno des FI-Belegs löst die Verknüpfung, die Zahlung zählt nicht mehr
   assert.equal((await sql`select 1 from tco.su_auszahlungen where internenr is not null`).length, 0);
   const m = (await call('GET', `${CH}/monat?jahr=2027&monat=1`)).body;
   assert.deepEqual([m.eingang.gesamt, m.sumup.gebucht, m.sumup.kassiert], [0, 0, 50]);
+  // auch im Buchungsmonat zählt nichts mehr: Buchung und Storno heben sich auf (vorher zählten beide, also doppelt)
+  const f = (await call('GET', `${CH}/monat?jahr=2027&monat=2`)).body;
+  assert.deepEqual([f.eingang.gesamt, f.eingang.karte, f.eingang.sonst], [0, 0, 0]);
+  assert.equal((await call('GET', `${CH}/geldeingang?jahr=2027&monat=2`)).body.buchungen.length, 0);
+  const gespeichert = await sql`select monat::int as monat, einzahlungen::float8 as e from tco.forderungen where jahr = 2027 and monat in (1, 2) order by monat`;
+  assert.deepEqual(gespeichert.map((x) => [x.monat, x.e]), [[1, 0], [2, 0]], 'Liste folgt dem Storno');
+  // erneut buchen verknüpft wieder
+  const [g] = await sql.begin((tx) => umsaetzeBuchen(tx as any, [{
+    konto: '1200', datum: '2027-02-05', text: 'SUMUP PAYOUT', betrag: 79.2,
+    positionen: [{ gkonto: '8005', betrag: 80, text: 'SumUp Kartenzahlungen Theke', rgnr: null }, { gkonto: '4970', betrag: -0.8, text: 'SumUp Gebühren', rgnr: null }],
+  }], 'Admin'));
+  const neu = await einzahlungenJahr(sql as any, '8005', 2027, '2027-01');
+  assert.deepEqual([Math.abs(neu.gesamt.get(1) ?? 0), Math.abs(neu.gesamt.get(2) ?? 0)], [50, 30]);
+  assert.equal((await sql`select count(*)::int as n from tco.su_auszahlungen where internenr = ${g.internenr}`)[0].n, 2);
+});
+
+test('Jahreswechsel: Zahlung im Dezember, Gutschrift im Januar – Vorjahr, Endübertrag und Vortrag stimmen', async () => {
+  await sql`insert into tco.su_transaktionen (id, code, zeitpunkt, betrag, status, art, weg) values ('t3', 'C3', '2027-12-30T18:00:00Z', 40, 'SUCCESSFUL', 'PAYMENT', 'POS'),
+            ('t3r', 'C3', '2028-01-02T10:00:00Z', 5, 'SUCCESSFUL', 'REFUND', 'POS')`;
+  await sql`insert into tco.su_auszahlungen (id, typ, code, datum, betrag, gebuehr, status) values ('p3', 'PAYOUT', 'C3', '2028-01-04', 40, 0.4, 'SUCCESSFUL')`;
+  const vorher = (await call('GET', `${CH}/monat?jahr=2027&monat=12`)).body.offen;
+  await sql.begin((tx) => umsaetzeBuchen(tx as any, [{
+    konto: '1200', datum: '2028-01-05', text: 'SUMUP PAYOUT', betrag: 39.6,
+    positionen: [{ gkonto: '8005', betrag: 40, text: 'SumUp Kartenzahlungen Theke', rgnr: null }, { gkonto: '4970', betrag: -0.4, text: 'SumUp Gebühren', rgnr: null }],
+  }], 'Admin'));
+  const dez = (await call('GET', `${CH}/monat?jahr=2027&monat=12`)).body;
+  assert.deepEqual([dez.eingang.karte, dez.offen], [40, Math.round((vorher - 40) * 100) / 100]);
+  const jan = (await call('GET', `${CH}/monat?jahr=2028&monat=1`)).body;
+  assert.equal(jan.eingang.gesamt, 0, 'zählt im Dezember, nicht im Januar');
+  assert.equal(jan.vortrag, dez.offen, 'Vortrag des neuen Jahres enthält die Dezember-Zahlung');
+  const [ende] = await sql`select offene_posten::float8 as op from tco.forderungen where jahr = 2027 and monat = 13`;
+  assert.equal(ende.op, dez.offen);
 });
 
 test('Einkauf: Rechnungen mit Verkaufswert und Zahlstand; ohne Paperless keine Belegliste', async () => {

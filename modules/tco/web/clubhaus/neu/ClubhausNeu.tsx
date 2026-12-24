@@ -61,10 +61,10 @@ export function ClubhausNeu({ auswertung }: { auswertung: ReactNode }) {
     const n = jahr * 12 + (monat - 1) + d;
     setJahr(Math.floor(n / 12)); setMonat((n % 12) + 1);
   };
-  /** Drucken: vorher die gespeicherte Forderungsliste ab dem Monat fortschreiben, damit das PDF den Stand der Seite zeigt */
+  /** Drucken: vorher die gespeicherte Forderungsliste ab Januar fortschreiben, damit das PDF den Stand der Seite zeigt */
   async function drucken() {
     setBusy(true); setError(null);
-    try { if (edit) await api.post(`${CHN}/berechnen`, { jahr, monat }); setPdf(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { if (edit) await api.post(`${CHN}/berechnen`, { jahr, monat: 1 }); setPdf(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function ablegen() {
     setBusy(true);

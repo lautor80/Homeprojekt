@@ -131,7 +131,7 @@ export async function sumupVerknuepfen(tx: Db, internenr: string, datum: string,
                          order by datum desc`;
   for (const tag of [...new Set(rows.map((r) => r.datum as string))]) {
     if (!aufteilen(rows.filter((r) => r.datum === tag) as unknown as SuEintrag[], betrag, new Set())) continue;
-    await tx`update tco.su_auszahlungen set internenr = ${internenr} where datum = ${tag} and internenr is null`;
+    await tx`update tco.su_auszahlungen set internenr = ${internenr} where datum = ${tag} and internenr is null and status <> 'FAILED'`;
     return tag;
   }
   return null;

@@ -1,7 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, runden } from '../format.js';
 import type { Db, Verein } from '../verein.js';
-import { einzahlungenJahr } from './geldeingang.js';
+import { einzahlungenJahr, fruehesterZahlungsmonat, OHNE_STORNO } from './geldeingang.js';
 import { abweichendAbgerechnet, produktZuText, zeileZuordnen, zuordnungFinden, norm, type Zuordnung, type ZeileErgebnis, type ZuordnungKontext } from './zuordnung.js';
 
 /**
@@ -439,6 +439,18 @@ export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, abMona
 }
 
 /**
+ * Nach dem Buchen oder Stornieren einer SumUp-Sammelgutschrift: Die Kartenzahlungen zählen im Monat ihres Zahlungstags, also auch
+ * rückwirkend in einem früheren Monat oder im Vorjahr. Damit gespeicherte Liste, Endübertrag und Vortrag dazu passen, wird ab dem
+ * frühesten Zahlungsmonat bis zum Buchungsjahr fortgeschrieben. `von` vorher mit `fruehesterZahlungsmonat` ermitteln (beim Storno
+ * vor dem Lösen der Verknüpfung).
+ */
+export async function forderungNachSumup(tx: Db, v: Verein, von: { jahr: number; monat: number } | null, buchJahr: number): Promise<void> {
+  if (!von || !chCfg(v).zahlungstag_ab) return;
+  for (let j = von.jahr; j <= buchJahr; j++) await forderungBerechnen(tx, v, j, j === von.jahr ? von.monat : 1);
+}
+export { fruehesterZahlungsmonat };
+
+/**
  * Aktueller Saldo gegenüber der Wirtin zum laufenden Monat des Stichtags (Kachel der Startseite) – nur lesend.
  * Die Forderungsliste wird nur beim Sichern einer Rechnung oder über „Berechnen“ fortgeschrieben; Einzahlungen, die
  * danach in FI gebucht wurden, fehlen dort. Der Saldo nimmt deshalb den Stand der Liste und ersetzt die Einzahlungen
@@ -485,9 +497,9 @@ export async function forderungenLesen(db: Db, jahr: number): Promise<Ford[]> {
 
 export async function einzahlungenLesen(db: Db, v: Verein, jahr: number, bisMonat: number) {
   const manuell = (v.fi_manuell_konten ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-  const r = await db`select to_char(datum, 'YYYY-MM-DD') as datum, text, betrag::float8 as betrag, gkonto, internenr
-                       from tco.fibuchungen where konto = ${v.ch_konto_einnahmen} and jahr = ${jahr} and monat <= ${bisMonat}
-                      order by datum, internenr`;
+  const r = await db`select to_char(b.datum, 'YYYY-MM-DD') as datum, b.text, b.betrag::float8 as betrag, b.gkonto, b.internenr
+                       from tco.fibuchungen b where b.konto = ${v.ch_konto_einnahmen} and b.jahr = ${jahr} and b.monat <= ${bisMonat} and ${OHNE_STORNO(db)}
+                      order by b.datum, b.internenr`;
   return r.map((x) => ({ ...x, bar: manuell.includes(x.gkonto ?? '') })) as unknown as { datum: string; text: string; betrag: number; gkonto: string; internenr: string; bar: boolean }[];
 }
 

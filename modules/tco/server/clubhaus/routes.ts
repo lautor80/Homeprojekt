@@ -9,7 +9,7 @@ import {
   produktlisteExtern, rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
   NAH_TAGE, type PlDoc, einzahlungenLesen, getraenkAm, monatRechnen, montage, uebertrag,
 } from './logik.js';
-import { einzahlungenJahr } from './geldeingang.js';
+import { einzahlungenJahr, OHNE_STORNO } from './geldeingang.js';
 import { uebersichtLesen, type Zeile as ZahlZeile } from '../zahlung/uebersicht.js';
 import { kassenberichteLesen } from '../verzehr/logik.js';
 import { auftragsnummerLesen, type ZeileErgebnis } from './zuordnung.js';
@@ -399,16 +399,15 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
     const ej = await einzahlungenJahr(DB, cfg.konto_einnahmen, q.jahr, cfg.zahlungstag_ab);
     const einz = new Map([...ej.gesamt].map(([m, s]): [number, number] => [m, -runden(s)]));
     let op = await uebertrag(DB, q.jahr, 1), vortrag = op;
-    let x = await monatRechnen(DB, cfg, g, einz, q.jahr, 1);
+    let x = await monatRechnen(DB, cfg, g, einz, q.jahr, q.monat);
     for (let m = 1; m <= q.monat; m++) {
       vortrag = op;
-      x = await monatRechnen(DB, cfg, g, einz, q.jahr, m);
-      op = runden(op + x.forderung + x.einzahlungen);
+      if (m < q.monat) { const y = await monatRechnen(DB, cfg, g, einz, q.jahr, m); op = runden(op + y.forderung + y.einzahlungen); } else op = runden(op + x.forderung + x.einzahlungen);
     }
     const [von, bis] = monatsGrenzen(q.jahr, q.monat);
     const manuell = (v.fi_manuell_konten ?? '').split(',').map((k) => k.trim()).filter(Boolean);
-    const [bar] = await DB`select coalesce(sum(betrag), 0)::float8 as s from tco.fibuchungen
-                            where konto = ${cfg.konto_einnahmen} and jahr = ${q.jahr} and monat = ${q.monat} and gkonto = any(${manuell}::text[])`;
+    const [bar] = await DB`select coalesce(sum(b.betrag), 0)::float8 as s from tco.fibuchungen b
+                            where b.konto = ${cfg.konto_einnahmen} and b.jahr = ${q.jahr} and b.monat = ${q.monat} and b.gkonto = any(${manuell}::text[]) and ${OHNE_STORNO(DB)}`;
     const [rg] = await DB`select count(distinct rgnr)::int as n from tco.werg where datum between ${von} and ${bis}`;
     const [pruefen] = await DB`select count(*)::int as n from tco.werg_info where pruefen`;
     const [ablage] = await DB`select case when rechnung ~ '^[0-9]+$' then rechnung::int end as doc_id from tco.forderungen where jahr = ${q.jahr} and monat = ${q.monat}`;
@@ -532,7 +531,7 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
       const art = /"belegart"\s*:\s*"(gutschrift|lieferschein)"/i.exec(d.json)?.[1]?.toLowerCase();
       const pos = r.pos.filter((p) => p.anzahl > 0);
       const grund = art === 'lieferschein' ? 'Lieferschein – die Rechnung dazu wird angelegt, hier ist nichts zu tun'
-        : art === 'gutschrift' ? 'Gutschrift – bitte von Hand erfassen'
+        : art === 'gutschrift' ? 'Gutschrift – wird nicht als Rechnung angelegt'
           : !r.kopf.rgnr ? 'ohne Auftragsnummer – Rechnung von Hand anlegen und den Beleg zuordnen'
             : !/^\d{4}-\d{2}-\d{2}$/.test(r.kopf.datum) ? 'ohne Belegdatum – Rechnung von Hand anlegen'
               : vorhanden.has(r.kopf.rgnr) ? `Rechnung ${r.kopf.rgnr} gibt es schon – mit „Belege zuordnen“ verknüpfen`

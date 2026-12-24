@@ -63,7 +63,8 @@ export function Geldeingang({ jahr, monat, stand, onGeaendert }: { jahr: number;
     { Header: 'Datum', accessor: 'datum', width: 110, Cell: ({ value }: Cell) => dat(value) },
     { Header: 'Text', accessor: 'text', minWidth: 220 },
     { Header: 'Betrag', accessor: 'betrag', width: 120, hAlign: 'End', Cell: ({ value }: Cell) => <span className="portal-chn__zahl">{eur(value)}</span> },
-    { Header: 'Weg', id: 'weg', width: 170, accessor: (b: Record<string, any>) => (b.sumup ? 'Karte (SumUp-Gutschrift)' : b.bar ? 'Bar über die Kasse' : 'Bank'), },
+    { Header: 'Weg', id: 'weg', minWidth: 220, accessor: (b: Record<string, any>) => (b.sumup ? 'Karte (SumUp-Gutschrift), zählt nach Zahlungstag' : b.bar ? 'Bar über die Kasse'
+      : /sumup/i.test(b.text) ? 'SumUp-Gutschrift ohne Auszahlungsdaten, zählt im Buchungsmonat' : 'Bank') },
     { Header: 'FI-Beleg', accessor: 'internenr', width: 130, Cell: ({ value }: Cell) => fiLink(value) },
   ];
   const abgabeSpalten: AnalyticalTableColumnDefinition[] = [
@@ -133,7 +134,7 @@ export function Geldeingang({ jahr, monat, stand, onGeaendert }: { jahr: number;
                      onCancel={() => setAbgabe(null)}
                      onConfirm={async () => {
                        const a = abgabe!; setAbgabe(null);
-                       try { await api.post(`${TCO}/verzehr/kassenberichte/${a.id}/bestaetigen`, {}); toast('Abgabe bestätigt.'); laden(); onGeaendert(); } catch (e) { setError((e as Error).message); }
+                       try { await api.post(`${TCO}/verzehr/kassenberichte/${a.id}/bestaetigen`, {}); toast('Abgabe bestätigt.'); onGeaendert(); } catch (e) { setError((e as Error).message); }
                      }} />
     </div>
   );

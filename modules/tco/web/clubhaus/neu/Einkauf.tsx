@@ -101,9 +101,9 @@ export function Einkauf({ jahr, edit, start, onGeaendert }: { jahr: number; edit
         <RechnungDialog key={rg ?? 'neu'} rgnr={rg} jahr={jahr} edit={edit} paperless={d.paperless} vorschauDaneben
                         onNaechste={rg && alle.find((r) => r.rgnr === rg)?.pruefen ? async () => {
                           const r = await laden(); plLaden(); onGeaendert();
-                          const n2 = naechstePruefung(r?.rechnungen ?? [], rg);
+                          const n2 = r ? naechstePruefung(r.rechnungen, rg) : null;
                           setRg(n2 ?? undefined);
-                          if (!n2) toast('Alle Rechnungen sind geprüft.');
+                          if (r && !n2) toast('Alle Rechnungen sind geprüft.');
                         } : undefined}
                         onClose={(geaendert) => { setRg(undefined); if (geaendert) { void laden(); plLaden(); onGeaendert(); } }} />
       )}

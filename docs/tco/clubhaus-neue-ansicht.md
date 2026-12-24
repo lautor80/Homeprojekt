@@ -15,6 +15,9 @@ Torsten, 24.12.2026: „also umsetzen“ – das Konzept [clubhaus-neue-ansicht-
 3. `verschieben` (rein) verteilt den FI-Betrag im Verhältnis der Zahlungen auf die Monate der Zahlungstage. Zahlungen vor dem Stichtag, im Buchungsmonat oder ohne bekannten Tag bleiben im Buchungsmonat.
 4. `einzahlungenJahr` liefert je Monat die Summe und den Kartenanteil; `einzahlungenJeMonat` (`logik.ts`) nutzt sie – damit rechnen Forderungsliste, „Berechnen“, PDF, Startkachel und die neue Ansicht gleich.
 
+5. **Fortschreibung:** Weil eine Zahlung rückwirkend in einem früheren Monat oder im Vorjahr zählen kann, schreibt das Buchen bzw. Stornieren einer verknüpften Gutschrift die gespeicherte Forderungsliste ab dem frühesten Zahlungsmonat bis zum Buchungsjahr fort (`clubhausFortschreiben` in `fi/buchen.ts` → `forderungNachSumup`, in einem Sicherungspunkt – ein Fehler dort verhindert die Buchung nicht). So stimmen Liste, Endübertrag, Vortrag des Folgejahres, Startkachel und die neue Ansicht überein. „Drucken“ in der neuen Ansicht rechnet vorher ab Januar.
+6. **Stornos zählen nicht:** `OHNE_STORNO` lässt stornierte Buchungen und ihre Stornos aus Summe, Bar-Anteil und Einzelliste. Vorher zählte eine stornierte Einzahlung doppelt (Betrag ist in `tco.fibuchungen` immer positiv, das Storno steht im selben Monat) – das betraf auch die bisherige Ansicht.
+
 **Stichtag:** `tco.verein.ch_zahlungstag_ab` (JJJJ-MM, Vorgabe `2027-01`), Pflege unter *Einstellungen → Clubhaus und Verzehr → Clubhaus*. Leer = immer Buchungsmonat. Monate davor und Gutschriften ohne Verknüpfung (vor der Umstellung gebucht, Ersatzregel ohne Auszahlungsdaten) ändern sich nicht.
 
 ## Server
@@ -28,6 +31,17 @@ Torsten, 24.12.2026: „also umsetzen“ – das Konzept [clubhaus-neue-ansicht-
 | `PUT /clubhaus/cfg` | zusätzlich `zahlungstag_ab` (nicht mitgegeben = unverändert) | `tco.clubhaus:edit` |
 
 Der Rechnungsdialog (`RechnungDialog.tsx`) zeigt im Einkauf den ersten zugeordneten Beleg dauerhaft neben den Positionen (`vorschauDaneben`) und hat **Geprüft, nächste** (`onNaechste`): sichern und die nächste zu prüfende Rechnung öffnen.
+
+## Gegenprüfung (24.12.2026)
+
+Auf Wunsch von Torsten nach der Umsetzung von einem zweiten Agenten geprüft. Behoben: Teil-Neuberechnung verlor verschobene Anteile, Dezember-Zahlung mit Januar-Gutschrift fehlte im Vortrag (beides durch die Fortschreibung), stornierte Einzahlungen zählten doppelt, Rundungsrest im Buchungsmonat, mehrdeutiger Transaktionscode, fehlgeschlagene Auszahlungszeilen, „Geprüft, nächste“ bei Ladefehler. Offen geblieben, siehe unten.
+
+## Bekannte Grenzen
+
+- **Abgelegte Monate ab dem Stichtag:** Wird eine Gutschrift mit Zahlungen eines schon abgelegten Monats später gebucht, bekommt dieser Monat in Portal und Liste nachträglich die Zahlung. Das abgelegte PDF in Paperless bleibt, wie es ist; die nächste Abrechnung („bis Monat …“) zeigt den neuen Stand. Eine Festschreibung (`festgeschrieben_am` aus dem Konzept) gibt es nicht – Entscheidung von Torsten offen.
+- **Einzelnachweis im PDF und „In FI gebucht“ im Geldeingang** stehen nach Buchungsdatum; die Monatssumme zählt nach Zahlungstag. Eine Gutschrift vom Monatsanfang erscheint dort also im Folgemonat.
+- **Keine Nachverknüpfung:** Sind beim Buchen die Auszahlungsdaten von SumUp noch nicht abgeholt, bleibt der Beleg unverknüpft und zählt im Buchungsmonat (im Geldeingang gekennzeichnet). Zwei Auszahlungen mit gleicher Summe innerhalb von sieben Tagen können vertauscht verknüpft werden.
+- **Theke-Anteil des Belegs:** Verteilt wird die ganze Summe des Belegs auf dem Konto „Einzahlungen“ – auch ein Online-Ausgleich, falls das Verrechnungskonto SumUp fehlt.
 
 ## Bewusst nicht umgesetzt
 
