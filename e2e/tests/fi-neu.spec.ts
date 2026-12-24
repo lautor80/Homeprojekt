@@ -167,3 +167,37 @@ test('Handy: nichts ragt über den Bildschirm, die Buchung öffnet als Dialog', 
   await page.locator('.fi-n__haupt').nth(1).click();
   await expect(page.locator('ui5-dialog[open]')).toContainText('Passender Beleg gefunden');
 });
+
+test('Mehrere Gegenkonten: Unterzeilen mit Teilbetrag in Liste und Seitenbereich, ab sechs aufklappbar, auch am Handy', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await vorbereiten(page);
+  const teil = (konto: string, name: string, betrag: number) => ({ konto, name, betrag });
+  await page.route(`${F}/buchungen*`, (r) => r.fulfill({ json: { salden: null, rechnungen: [], rgStand: {}, zeilen: [
+    buchung('36720', '2026-12-21', 'Bareinzahlung', 50, { anhaenge: 1, gkonto: '1000', gkontoName: 'Kasse' }),
+    buchung('36719', '2026-12-21', 'Anna Beispiel Rechnung 2026129', 55.92, { anhaenge: 1, gegen: 3, gkonto: null, gkontoName: '', rechnungen: ['2026_129'], aufteilung: [teil('8003', 'HALLENMIETE', 48), teil('8009', 'SONST. ERLÖSE', 7.92)] }),
+    buchung('36718', '2026-12-21', 'SumUp Auszahlung', 66, { anhaenge: 1, gegen: 7, gkonto: null, gkontoName: '', aufteilung: [...[1, 2, 3, 4, 5, 6].map((n) => teil(`80${n}0`, `Erlös ${n}`, 12)), teil('4970', 'Gebühren', -6)] }),
+  ] } }));
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi');
+  const zeilen = page.locator('.fi-n__zeile');
+  await expect(zeilen).toHaveCount(3, { timeout: 20_000 });
+  await expect(zeilen.nth(0).locator('.fi-n__teil')).toHaveCount(0);
+  await expect(zeilen.nth(1)).toContainText('2 Gegenkonten');
+  await expect(zeilen.nth(1).locator('.fi-n__teil')).toHaveText(['8003 HALLENMIETE', '8009 SONST. ERLÖSE']);
+  await expect(zeilen.nth(1).locator('.fi-n__teilbetrag')).toHaveText([/^48,00/, /^7,92/]);
+  const mehr = zeilen.nth(2).locator('.fi-n__teilmehr');
+  await expect(zeilen.nth(2).locator('.fi-n__teilbetrag')).toHaveCount(5);
+  await expect(mehr).toHaveText('+ 2 weitere');
+  await mehr.click();
+  await expect(zeilen.nth(2).locator('.fi-n__teilbetrag').last()).toHaveText(/^−6,00/);
+  await expect(page.locator('.fi-n__detail')).toHaveCount(0);
+  await zeilen.nth(1).locator('.fi-n__teil').first().click();
+  await expect(page.locator('.fi-n__detail')).toContainText('Gegenkonten');
+  await expect(page.locator('.fi-n__detail .fi-n__angabe-teil')).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/fi-neu-gegenkonten.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Schließen' }).click();
+  for (const r of await page.locator('.fi-n__zeile, .fi-n__teilbetrag').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right))) expect(r).toBeLessThanOrEqual(390);
+  await zeilen.nth(1).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/fi-neu-gegenkonten-handy.png' });
+});

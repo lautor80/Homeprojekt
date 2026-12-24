@@ -1,4 +1,4 @@
-import { betragFarbe, rechnungsKonto, zeitraum, type RgStand, type Zeile } from '../typen';
+import { betragFarbe, rechnungsKonto, zeitraum, type Anteil, type RgStand, type Zeile } from '../typen';
 
 /** Neue Ansicht der FI-Belege: Regeln ohne Oberfläche (Test: server/test/tco_fi_neue_ansicht_regeln.test.ts) */
 export type Filter = 'alle' | 'ohne' | 'rechnung' | 'mit';
@@ -24,6 +24,13 @@ export const rechnungenVon = (z: Zeile): string[] => (z.rgnr_txt ? [z.rgnr_txt] 
 /** Rechnung fehlt noch oder ist erst teilweise bezahlt */
 export const rechnungOffen = (z: Zeile, stand: Record<string, RgStand>) => rechnungFehlt(z) || (!z.storniert && !z.stornoZu && rechnungenVon(z).some((r) => (stand[r]?.offen ?? 0) > 0));
 
+/** Gegenkonten der Buchung: bei einer Aufteilung alle, sonst das eine (mehrere Zeilen auf demselben Konto zählen als eins) */
+export const gegenkontenVon = (z: Zeile): Anteil[] => (z.aufteilung?.length ? z.aufteilung : [{ konto: z.gkonto ?? '', name: z.gkontoName, betrag: null }]);
+/** Teilbetrag ohne Plus; ein Minus nur, wenn der Teil gegen die Buchung läuft (z. B. Gebühr) */
+export const teilVorzeichen = (z: Zeile, betrag: number): '−' | '' => (betrag * (z.betrag < 0 ? -1 : 1) < 0 ? '−' : '');
+/** höchstens fünf Unterzeilen, bei mehr als fünf der Rest hinter „+ n weitere“ */
+export const UNTERZEILEN = 5;
+
 export function filtern(zeilen: Zeile[], filter: Filter, suche: string, stand: Record<string, RgStand>): Zeile[] {
   const worte = suche.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return zeilen.filter((z) => {
@@ -32,7 +39,8 @@ export function filtern(zeilen: Zeile[], filter: Filter, suche: string, stand: R
     if (filter === 'rechnung' && !rechnungOffen(z, stand)) return false;
     if (!worte.length) return true;
     const b = zahl(z.betrag);
-    const text = [z.text, z.gkonto, z.gkontoName, z.konto, z.belnr, z.internenr, ...rechnungenVon(z), z.letzteNotiz, z.projekt?.bezeichnung, z.keinBeleg?.grund,
+    const teile = (z.aufteilung ?? []).flatMap((a) => [a.konto, a.name, a.betrag === null ? '' : zahl(a.betrag).replace('.', ',')]);
+    const text = [z.text, z.gkonto, z.gkontoName, ...teile, z.konto, z.belnr, z.internenr, ...rechnungenVon(z), z.letzteNotiz, z.projekt?.bezeichnung, z.keinBeleg?.grund,
       b, b.replace('.', ','), Math.abs(z.betrag).toLocaleString('de-DE', { minimumFractionDigits: 2 })].filter(Boolean).join(' ').toLowerCase();
     return worte.every((w) => text.includes(w.replace(/^[+\-−]/, '')));
   });

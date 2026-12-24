@@ -12,7 +12,7 @@
 .fi-n__aufgaben { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.75rem; }
 .fi-n__aufgabe { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 1rem; min-height: 3.25rem; font: inherit; text-align: left; color: var(--sapTextColor); cursor: pointer; }
 .fi-n__aufgabe:hover { background: var(--sapList_Hover_Background, #eaecee); }
-.fi-n__aufgabe:focus-visible, .fi-n__haupt:focus-visible, .fi-n__wahl:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0032a5); outline-offset: -2px; }
+.fi-n__aufgabe:focus-visible, .fi-n__haupt:focus-visible, .fi-n__teilmehr:focus-visible, .fi-n__wahl:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0032a5); outline-offset: -2px; }
 .fi-n__zahl { font-size: var(--sapFontHeader2Size, 1.5rem); font-weight: 700; color: var(--sapCriticalTextColor, #a93e00); min-width: 1.5rem; }
 .fi-n__aufgabe--leer .fi-n__zahl { color: var(--sapPositiveTextColor, #256f3a); }
 .fi-n__aufgabe b, .fi-n__aufgabe small { display: block; }
@@ -29,6 +29,12 @@
 .fi-n__zeile--storno { opacity: 0.7; }
 .fi-n__haupt { font: inherit; color: inherit; background: none; border: 0; padding: 0.25rem 0; margin: 0; text-align: left; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
 .fi-n__zeile > .fi-n__betrag { text-align: right; }
+/* Unterzeilen: mehrere Gegenkonten mit Teilbetrag unter der Buchung */
+.fi-n__teil { grid-column: 2; box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; padding: 0.125rem 0 0.125rem 0.5rem; border-left: 2px solid var(--sapList_BorderColor, #e5e5e5); }
+.fi-n__teilbetrag { grid-column: 4; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fi-n__teilmehr { font: inherit; text-align: left; background: none; border-width: 0 0 0 2px; min-height: 1.5rem; cursor: pointer; color: var(--sapLinkColor); }
+.fi-n__angabe-teil { display: flex; justify-content: space-between; gap: 0.75rem; }
+.fi-n__zahlen { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fi-n__stand { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.625rem; min-width: 0; }
 .fi-n__marke { display: inline-block; padding: 0.0625rem 0.5rem; border-radius: 0.375rem; font-weight: 600; white-space: nowrap; background: var(--sapWarningBackground, #fff8d6); color: var(--sapCriticalTextColor, #a93e00); }
 .fi-n__detail { position: sticky; top: 0.5rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.875rem; }
@@ -95,6 +101,11 @@
   .fi-n__zeile { grid-template-columns: minmax(0, 1fr) auto; padding: 0.5rem 0.75rem; }
   .fi-n__zeile > .fi-n__betrag { grid-column: 2; grid-row: 1; }
   .fi-n__zeile > .fi-n__gegen, .fi-n__zeile > .fi-n__stand { grid-column: 1 / -1; }
+  /* Unterzeilen direkt unter „n Gegenkonten“, Beleg und Rechnung danach */
+  .fi-n__zeile > .fi-n__stand { order: 1; }
+  .fi-n__teil { grid-column: 1; }
+  .fi-n__teilbetrag { grid-column: 2; }
+  .fi-n__teilmehr { min-height: 2.75rem; }
   .fi-n__umsatz { grid-template-columns: minmax(0, 1fr) auto; }
   .fi-n__umsatz > :first-child { display: none; }
   .fi-n__umsatz > .fi-n__betrag { grid-column: 2; grid-row: 1; }
