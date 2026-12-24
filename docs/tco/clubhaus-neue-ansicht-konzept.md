@@ -142,23 +142,27 @@ Schwächen: Der Beleg ist im Dialog nicht neben den Positionen zu sehen. Belegze
 | --- | --- |
 | **Anlegen** | Der Job läuft jede Nacht (Vorschlag 06:20), der Knopf bleibt für „jetzt“. Niemand muss ans Anlegen denken. |
 | **Liste links** | Rechnungen je Monat mit Lieferant, Datum, Brutto und Stand: *zu prüfen* (mit Grund, z. B. „1 Zeile bestätigen“), *geprüft*, *bezahlt am …* bzw. *noch nicht bezahlt*. Filter: Zu prüfen, Nicht angelegt, Ohne Beleg, Noch nicht bezahlt, Alle. |
-| **Nicht angelegt** | Ausgelassene Belege bleiben als eigene Gruppe stehen, mit Grund und Aktion: Gutschrift → „von Hand erfassen“ oder „Betrifft das Clubhaus nicht“; Lieferschein → Hinweis, zu welcher Rechnung er gehört; ohne Auftragsnummer → Nummer nachtragen und anlegen. |
+| **Nicht angelegt** | Ausgelassene Getränkebelege bleiben als eigene Gruppe stehen, mit Grund und Aktion: Lieferschein → Hinweis, zu welcher Rechnung er gehört; ohne Auftragsnummer → Nummer nachtragen und anlegen. |
 | **Eine Tabelle statt zwei** | Je Belegzeile: Text laut Beleg, Menge, *abgerechnet als*, Kisten, EK netto, Betrag, Art der Zuordnung. Nur Zeilen mit Vorschlag oder ohne Zuordnung brauchen eine Auswahl; **Merken** ist dort vorbelegt. Der Schritt „Zuordnung übernehmen“ entfällt. Die Sicht „alle Getränke mit Anzahl“ bleibt für die Erfassung von Hand. |
 | **Beleg daneben** | Die PDF-Vorschau steht dauerhaft rechts neben den Positionen, mit „In Paperless öffnen“. Auf schmalen Bildschirmen darunter. |
 | **Summenprüfung** | Brutto aus den Positionen gegen den Betrag des Belegs (Toleranz wie bei der Belegsuche, 5 Cent). Bei Abweichung bleibt die Rechnung „zu prüfen“ und nennt die Differenz. |
 | **Zahlstand** | Aus den FI-Belegen über dasselbe Paperless-Dokument (`tco.fipapermap`): *bezahlt am* mit FI-Beleg, sonst *noch nicht bezahlt*. Nur Anzeige, gebucht wird in den FI-Belegen. |
 | **Wirkung auf die Forderung** | Am Kopf der Rechnung steht, in welchem Monat sie zählt und mit welchem Verkaufswert. |
 | **Ablauf mit der Tastatur** | **Geprüft, nächste** (Enter) sichert und öffnet die nächste zu prüfende Rechnung – wie „Fehlende Belege“ in den FI-Belegen. |
-| **Lieferant** | Feld am Rechnungskopf, vorbelegt aus dem Korrespondenten in Paperless. Heute gibt es am Rechnungskopf keinen Lieferanten. |
+| **Lieferant** | Nur Anzeige am Rechnungskopf und in der Liste: der Korrespondent des verknüpften Paperless-Dokuments. Kein eigenes Feld im Portal, nichts nachzuziehen. |
 | **Vom Handy** | **Beleg scannen** nutzt den vorhandenen Scan-Baustein und legt das Foto in den Dokumenteneingang; die Rechnung entsteht mit dem nächsten Lauf. |
 
 Unverändert bleiben: die Reihenfolge der Zuordnung (Auswahl, gemerkte Zuordnung, Zeilenart, Stichwort, KI-Vorschlag nur als Vorschlag), die Umrechnung abweichender Gebinde, die Regeln für Pfand, Pfandrückgabe und Logistik, die Berechnung von Brutto und Verkaufswert sowie die Speicherung (`tco.werg`, `tco.werg_info`, `tco.werg_beleg`).
 
-### Zu klären
+### Entscheidungen zum Einkauf
 
-- **Gutschriften der Lieferanten:** Heute werden sie nicht angelegt. Sollen sie als Rechnung mit negativen Mengen erfasst werden und die Forderung des Monats mindern? Das würde die Berechnung berühren (Entscheidung 4) – deshalb im Vorschlag nur die Aktion „von Hand erfassen“ wie bisher.
-- **Lieferanten ohne Getränke** (Speisen, Verbrauchsmaterial): gehören nicht in die Abrechnung mit der Wirtin. Sollen sie im Reiter „Einkauf“ nur sichtbar sein (für den Überblick über die Kosten des Clubhauses) oder gar nicht erscheinen?
-- **Lieferant am Rechnungskopf:** neue Spalte an der Rechnung; für alte Rechnungen aus dem verknüpften Beleg nachziehen oder leer lassen.
+Torsten, 24.12.2026:
+
+| Frage | Entscheidung |
+| --- | --- |
+| Gutschriften der Lieferanten | Kommen nur als **Pfandrückgabe** vor und werden direkt auf der Rechnung abgezogen. Das deckt die Position PFANDRÜCKGABE (negativ, ohne MwSt.) wie bisher ab. Eine eigene Erfassung von Gutschriften gibt es nicht. |
+| Rechnungen ohne Getränke (Speisen, Verbrauchsmaterial) | **Gehören nicht in den Einkauf** und erscheinen dort nicht. Im Reiter stehen nur Getränkebelege (gefülltes Paperless-Feld der Clubhausabrechnung bzw. Buchung auf dem Konto Getränke-Wareneingang). |
+| Lieferant | Ist in Paperless immer gepflegt (Korrespondent). Das Portal zeigt ihn nur an; kein neues Feld, keine Nacherfassung für alte Rechnungen. |
 
 ## 6. Fachkonzept zu Schritt 1 und 2 (Rechenregel, Monat, Geldeingang)
 
