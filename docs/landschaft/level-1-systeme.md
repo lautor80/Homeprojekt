@@ -241,7 +241,7 @@ flowchart LR
 | core:handbuch | 4 |
 | core:hilfe | 19 |
 | core:jobs | 7 |
-| core:kiverbrauch | 5 |
+| core:kiverbrauch | 6 |
 | core:kopia | 10 |
 | core:mail | 9 |
 | core:paperless | 5 |
