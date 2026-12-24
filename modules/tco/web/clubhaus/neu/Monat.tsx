@@ -15,7 +15,7 @@ export function MonatSicht({ m, gehe }: { m: Monat; gehe: (r: Reiter) => void })
     <div className="portal-chn__teilung">
       <section className="portal-chn__karte" aria-label="Abrechnung mit der Wirtin">
         <Title level="H5" style={{ padding: '0.875rem 0.875rem 0.5rem' }}>Abrechnung mit {m.wirt}</Title>
-        <div className="portal-chn__rahmen">
+        <div className="portal-tabrahmen">
           <table className="portal-chn__tab">
             <thead><tr><th scope="col">Position</th><th scope="col">Betrag</th><th scope="col">Woher</th></tr></thead>
             <tbody>
