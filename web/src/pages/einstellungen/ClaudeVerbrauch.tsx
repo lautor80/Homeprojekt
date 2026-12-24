@@ -7,10 +7,11 @@ import { FieldBox, FormGrid, TextField } from '../../components/FormFields';
 import { FussLeiste } from '../../components/DialogFuss';
 import { ChangeHistoryButton } from '../../components/ChangeHistory';
 import { ResponsiveTable } from '../../components/ResponsiveTable';
+import { FARBE } from '../../components/diagramm';
 import { Saeulen } from '../../components/Saeulen';
 import { useFunktion } from '../../session';
 import { toast } from '../../toast';
-import { kurz, periodeText, STUFEN, verdichten, verlaufZeitraum, ZEITRAEUME, zeitraum, type StufeId, type ZeitraumId } from './claudeZeitraum';
+import { anteilJePeriode, kurz, periodeText, STUFEN, verdichten, verlaufZeitraum, ZEITRAEUME, zeitraum, type StufeId, type ZeitraumId } from './claudeZeitraum';
 
 /**
  * Kapitel „Claude-Verbrauch“ der App Einstellungen – je Anwendung getrennt (eigener Admin-Schlüssel, eigene Auswahl der
@@ -30,6 +31,8 @@ interface Prognose {
 interface Guthaben { startDatum: string; startBetrag: number; verbraucht: number; aufgeladen: number; stand: number; aufladungen: { tag: string; betrag: number }[] }
 type Anbieter = 'anthropic' | 'openai';
 const ANBIETER: Record<Anbieter, string> = { anthropic: 'Claude', openai: 'OpenAI' };
+/** Farbe je Anbieter (Nummer der Diagrammpalette) – in Kennzahlen und Diagramm gleich */
+const ANBIETER_FARBE: Record<Anbieter, number> = { anthropic: 2, openai: 1 };
 interface Antwort {
   zugang: { openai: { adminKey: string; auswahl: string[]; abgerufenAm: string | null; fehler: string | null; ausgelassen: { id: string; name: string | null; kosten: number }[]; guthaben: StartGuthaben }; adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
   darfPflegen: boolean;
@@ -38,7 +41,7 @@ interface Antwort {
   eurKurs: number;
   schluessel: (Summen & { anbieter: Anbieter; api_key_id: string; api_key_name: string | null })[];
   modelle: (Summen & { anbieter: Anbieter; modell: string })[];
-  tage: { tag: string; summe: number; kosten: number }[];
+  tage: { tag: string; summe: number; kosten: number; je: Record<Anbieter, { summe: number; kosten: number }> }[];
   kosten: number;
   kostenJe: Record<Anbieter, number>;
   ohnePreis: string[];
@@ -75,6 +78,27 @@ const summenSpalten: AnalyticalTableColumnDefinition[] = [
     Cell: ({ value, row }: Cell) => <span title={row.original.ohnePreis ? `${zahl(row.original.ohnePreis)} Tokens ohne Preis nicht enthalten` : undefined}>
       {usd(value)}{row.original.ohnePreis ? ' *' : ''}</span> },
 ];
+
+/** Kennzahlen eines Anbieters: Verbrauch und Kosten im Zeitraum, Guthaben und Reichweite */
+function AnbieterBlock({ a, zeilen, kosten, g, p }: { a: Anbieter; zeilen: Summen[]; kosten: number; g: Guthaben | null; p: Prognose | null }) {
+  const summe = (f: 'summe' | 'input' | 'output' | 'cache_schreiben' | 'cache_lesen') => zeilen.reduce((s, x) => s + x[f], 0);
+  const termin = p?.aufladungAm ?? p?.leerAm;
+  const felder: [string, string, string][] = [
+    ['Kosten', usd(kosten), a === 'openai' ? 'von OpenAI berechnet' : 'zu Listenpreisen'],
+    ['Tokens', kurz(summe('summe')), `Input ${kurz(summe('input'))} · Output ${kurz(summe('output'))} · Cache ${kurz(summe('cache_schreiben') + summe('cache_lesen'))}`],
+    ['Guthaben (geschätzt)', g ? usd(g.stand) : '–', g ? `${usd(g.verbraucht)} verbraucht seit ${datum(g.startDatum)}` : 'kein Startguthaben eingetragen'],
+    ['Reichweite', termin ? `bis ${datum(termin)}` : g && p && (p.jeTag > 0 || p.saison) ? 'über 5 Jahre' : '–',
+      termin ? `${p!.tage} Tage, dann ${p!.aufladungAm ? 'automatische Aufladung' : 'aufgebraucht'}${p!.unsicher ? ' (unsicher)' : ''}` : g ? '' : 'braucht ein Startguthaben'],
+  ];
+  return (
+    <section className="portal-ki__block" aria-label={ANBIETER[a]}>
+      <h4><span className="portal-ki__farbe" style={{ background: FARBE(ANBIETER_FARBE[a]) }} aria-hidden="true" />{ANBIETER[a]}</h4>
+      <dl>
+        {felder.map(([name, wert, hinweis]) => <div key={name}><dt>{name}</dt><dd>{wert}</dd>{hinweis && <small>{hinweis}</small>}</div>)}
+      </dl>
+    </section>
+  );
+}
 
 /** Stand des Guthabens und Prognose als Text – für Claude und OpenAI gleich */
 function GuthabenStandText({ g, p, ziel }: { g: Guthaben | null; p: Prognose | null; ziel: number | null }) {
@@ -199,12 +223,17 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const eingerichtet = !!d?.zugang.adminKey || !!oz?.adminKey;
   const anbieterSpalte: AnalyticalTableColumnDefinition[] = mitOpenai
     ? [{ Header: 'Anbieter', accessor: (r: Record<string, any>) => ANBIETER[r.anbieter as Anbieter], id: 'anbieter', width: 110 }] : [];
-  const gesamt = (d?.schluessel ?? []).reduce((s, x) => ({
-    input: s.input + x.input, output: s.output + x.output, cache: s.cache + x.cache_schreiben + x.cache_lesen, summe: s.summe + x.summe,
-  }), { input: 0, output: 0, cache: 0, summe: 0 });
+  /** Anbieter, die das Kapitel zeigt – OpenAI erst, wenn eingerichtet */
+  const anbieter: Anbieter[] = mitOpenai ? ['anthropic', 'openai'] : ['anthropic'];
+  const nachAnbieter = <T extends { anbieter: Anbieter }>(l: T[] | undefined) => anbieter.flatMap((a) => (l ?? []).filter((x) => x.anbieter === a));
   const verlaufTage = stufe === 'tag' ? d?.tage : lv.data?.tage;
   const verlauf = verlaufTage ? verdichten(verlaufTage, stufe, vz.von, vz.bis) : [];
-  const verlaufWert = (p: { summe: number; kosten: number }) => wert === 'kosten' ? p.kosten : p.summe;
+  const stapel = anbieter.map((a) => ({ name: ANBIETER[a], farbe: ANBIETER_FARBE[a],
+    werte: anteilJePeriode(verlaufTage ?? [], a, stufe, verlauf.map((p) => p.periode), wert === 'kosten' ? 'kosten' : 'summe') }));
+  const verlaufTooltip = (i: number) => {
+    const p = verlauf[i], w = (n: number) => wert === 'kosten' ? usd(n) : `${zahl(n)} Tokens`;
+    return `${periodeText(p.periode, true)}: ${zahl(p.summe)} Tokens · ${usd(p.kosten)}${mitOpenai ? `\n${stapel.map((t) => `${t.name}: ${w(t.werte[i])}`).join('\n')}` : ''}`;
+  };
   const schluesselSpalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'API-Schlüssel', accessor: (r: Record<string, any>) => r.api_key_id ? (r.api_key_name ?? r.api_key_id) : r.anbieter === 'openai' ? 'ohne API-Schlüssel' : 'ohne API-Schlüssel (Console)', id: 'name', minWidth: 200 },
     ...anbieterSpalte,
@@ -244,33 +273,17 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
           </Text>
           {d?.darfPflegen && <Button icon="refresh" loading={busy === 'abrufen'} disabled={!eingerichtet || !!busy} onClick={abrufen}>Jetzt abrufen</Button>}
         </div>
-        <div className="portal-ki__kpi">
-          {[['Gesamt', gesamt.summe], ['Input', gesamt.input], ['Output', gesamt.output], ['Cache', gesamt.cache]].map(([t, n]) => (
-            <div key={t as string} className="portal-ki__kachel"><span>{t}</span><b>{kurz(n as number)}</b></div>
+        <div className="portal-ki__anbieter">
+          {d && anbieter.map((a) => (
+            <AnbieterBlock key={a} a={a} zeilen={d.schluessel.filter((x) => x.anbieter === a)} kosten={d.kostenJe[a]}
+                           g={a === 'openai' ? d.openaiGuthaben : d.guthaben} p={a === 'openai' ? d.openaiPrognose : d.prognose} />
           ))}
-          <div className="portal-ki__kachel" title={mitOpenai ? 'Claude zu Listenpreisen, OpenAI wie von OpenAI berechnet' : 'Kosten zu Listenpreisen der Claude API'}><span>Kosten</span><b>{usd(d?.kosten ?? 0)}</b></div>
-          {mitOpenai && d && (Object.keys(ANBIETER) as Anbieter[]).map((a) => (
-            <div key={a} className="portal-ki__kachel" title={a === 'openai' ? 'Von OpenAI berechnete Kosten' : 'Kosten zu Listenpreisen der Claude API'}>
-              <span>davon {ANBIETER[a]}</span><b>{usd(d.kostenJe[a])}</b>
-            </div>
-          ))}
-          {d?.guthaben && (
-            <div className="portal-ki__kachel" title="Geschätzt: Startguthaben − Kosten seit dem Startdatum, mit automatischer Aufladung">
-              <span>Guthaben{mitOpenai ? ' Claude' : ''} (geschätzt)</span><b>{usd(d.guthaben.stand)}</b>
-            </div>
-          )}
-          {d?.openaiGuthaben && (
-            <div className="portal-ki__kachel" title={`Geschätzt: Startguthaben − Kosten seit dem Startdatum${d.openaiPrognose ? `. ${prognoseText(d.openaiPrognose, d.zugang.openai.guthaben.aufladungZiel)}` : ''}`}>
-              <span>Guthaben OpenAI (geschätzt)</span><b>{usd(d.openaiGuthaben.stand)}</b>
-            </div>
-          )}
-          {d?.prognose && (d.prognose.leerAm || d.prognose.aufladungAm) && (
-            <div className="portal-ki__kachel" title={`Hochrechnung aus dem bisherigen Verbrauch: ${prognoseText(d.prognose, d.zugang.guthaben.aufladungZiel)}`}>
-              <span>{d.prognose.aufladungAm ? 'Nächste Aufladung' : 'Reicht bis'}{d.openaiGuthaben ? ' Claude' : ''}{d.prognose.unsicher ? ' (unsicher)' : ''}</span>
-              <b>{datum((d.prognose.aufladungAm ?? d.prognose.leerAm)!)}</b>
-            </div>
-          )}
         </div>
+        {mitOpenai && d && (
+          <Text style={{ display: 'block', marginBottom: '0.5rem' }}>
+            Zusammen im Zeitraum: <b>{usd(d.kosten)}</b> · {kurz(d.schluessel.reduce((x, y) => x + y.summe, 0))} Tokens
+          </Text>
+        )}
         {abgerufen && (
           <>
             <div className="portal-ki__verlauf">
@@ -288,10 +301,10 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
             {lv.error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{lv.error}</MessageStrip>}
             <Saeulen
               titel={`${mitOpenai ? 'Verbrauch Claude und OpenAI' : 'Claude-Verbrauch'} (${wert === 'kosten' ? 'Kosten in $' : 'Tokens'}) je ${STUFEN.find((x) => x.id === stufe)!.text}`}
-              punkte={verlauf.map((p) => ({ key: p.periode, label: periodeText(p.periode), wert: verlaufWert(p) }))}
+              punkte={verlauf.map((p) => ({ key: p.periode, label: periodeText(p.periode) }))}
+              stapel={stapel}
               achsenText={(v) => wert === 'kosten' ? `${v.toLocaleString('de-DE', { maximumFractionDigits: 2 })} $` : kurz(v)}
-              tooltip={(i) => `${periodeText(verlauf[i].periode, true)}: ${zahl(verlauf[i].summe)} Tokens · ${usd(verlauf[i].kosten)}`}
-              farbe={wert === 'kosten' ? 2 : 1}
+              tooltip={verlaufTooltip}
             />
           </>
         )}
@@ -301,10 +314,10 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
           </MessageStrip>
         )}
         <h4 style={{ margin: '1rem 0 0.5rem' }}>Je API-Schlüssel</h4>
-        <ResponsiveTable columns={schluesselSpalten} data={d?.schluessel ?? []} loading={l.loading} visibleRows={Math.max(d?.schluessel.length ?? 0, 1)}
+        <ResponsiveTable columns={schluesselSpalten} data={nachAnbieter(d?.schluessel)} loading={l.loading} visibleRows={Math.max(d?.schluessel.length ?? 0, 1)}
                          noDataText={eingerichtet ? 'Kein Verbrauch im Zeitraum' : 'Noch kein Admin-Schlüssel eingetragen'} />
         <h4 style={{ margin: '1rem 0 0.5rem' }}>Je Modell</h4>
-        <ResponsiveTable columns={modellSpalten} data={d?.modelle ?? []} loading={l.loading} visibleRows={Math.max(d?.modelle.length ?? 0, 1)} noDataText="Kein Verbrauch im Zeitraum" />
+        <ResponsiveTable columns={modellSpalten} data={nachAnbieter(d?.modelle)} loading={l.loading} visibleRows={Math.max(d?.modelle.length ?? 0, 1)} noDataText="Kein Verbrauch im Zeitraum" />
       </Panel>
 
       {(d?.guthaben || d?.darfPflegen) && (
@@ -337,8 +350,8 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
               (bis zur letzten vollen Minute beim Abruf); Anthropic meldet Verbrauch mit etwa 30 Minuten Verzögerung – für den
               aktuellen Stand „Jetzt abrufen“. Die Prognose rechnet mit jedem Abruf neu: Kosten seit dem Start ÷ Tage seit dem Start,
               in den Saison-Monaten zuzüglich Saisonzuschlag (z. B. Spielberichte im Sommer) – den Zuschlag leeren, sobald die
-              Datenbasis selbst eine Saison enthält. Die Kachel „Claude-Verbrauch“ auf der Startseite zeigt die Beträge in Euro, umgerechnet mit
-              dem festen Kurs oben (Anthropic rechnet in Dollar ab).
+              Datenbasis selbst eine Saison enthält. Die Kachel „KI-Verbrauch“ auf der Startseite zeigt die Beträge in Euro, umgerechnet mit
+              dem festen Kurs oben (beide Anbieter rechnen in Dollar ab).
             </Text>
             <FussLeiste style={{ marginTop: '1rem' }} endContent={
               <Button design="Emphasized" loading={busy === 'guthaben'} disabled={!!busy} onClick={guthabenSichern}>Guthaben sichern</Button>

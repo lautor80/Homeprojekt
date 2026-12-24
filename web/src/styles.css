@@ -290,6 +290,12 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   color: var(--sapTile_TextColor, var(--sapContent_LabelColor)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .portal-tile__zeile--Critical { color: var(--sapNegativeTextColor); font-weight: 700; }
+/* breite Zusatzkachel (StartKachel.breit): zwei Spalten im Raster, Blöcke nebeneinander (z. B. Claude und OpenAI) */
+.portal-tiles > .portal-tile-rahmen--breit, .portal-tiles > .portal-tile--breit, .portal-tiles > :has(> .portal-tile-rahmen--breit) { grid-column: span 2; }
+.portal-tile__bloecke { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.portal-tile__block { min-width: 0; }
+.portal-tile__block + .portal-tile__block { margin-left: 0.75rem; padding-left: 0.75rem; border-left: 1px solid var(--sapList_BorderColor, #d9d9d9); }
+.portal-tile__block-name { margin-bottom: 0.125rem; font-size: var(--sapFontSmallSize, 0.75rem); font-weight: 700; color: var(--sapTile_TitleTextColor, var(--sapTextColor)); }
 
 /* ---------------------------------------------------------------------------
    Abschnitt (weiße Karte mit Titelzeile) – ersetzt Panel + Toolbar
@@ -1193,6 +1199,14 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
   background: var(--sapTile_Background); border: 1px solid var(--sapTile_BorderColor); }
 .portal-ki__kachel span { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }
 .portal-ki__kachel b { font-size: 1.375rem; }
+.portal-ki__anbieter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.portal-ki__block { padding: 0.75rem 1rem; border-radius: 0.5rem; background: var(--sapTile_Background); border: 1px solid var(--sapTile_BorderColor); }
+.portal-ki__block h4 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.75rem; }
+.portal-ki__farbe { width: 0.75rem; height: 0.75rem; border-radius: 0.125rem; }
+.portal-ki__block dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.75rem; margin: 0; }
+.portal-ki__block dl > div { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.portal-ki__block dt, .portal-ki__block small { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }
+.portal-ki__block dd { margin: 0; font-size: 1.25rem; font-weight: 700; }
 .portal-ki__verlauf { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
 /* Säulendiagramm (components/Saeulen.tsx) */
 .portal-saeulen { max-width: 60rem; }

@@ -78,6 +78,15 @@ export function verdichten(tage: { tag: string; summe: number; kosten: number }[
   return out;
 }
 
+/** Werte eines Anbieters je Säule – passend zu den Säulen aus `verdichten` (gestapeltes Diagramm) */
+export function anteilJePeriode<A extends string>(
+  tage: { tag: string; je: Record<A, { summe: number; kosten: number }> }[], anbieter: A, stufe: StufeId, perioden: string[], wert: 'summe' | 'kosten',
+): number[] {
+  const summen = new Map<string, number>();
+  for (const t of tage) { const k = periode(t.tag, stufe); summen.set(k, (summen.get(k) ?? 0) + t.je[anbieter][wert]); }
+  return perioden.map((k) => summen.get(k) ?? 0);
+}
+
 const MONAT_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 /** Beschriftung einer Säule: 09.12. / Dez 26 / 2026 – lang (Tooltip): 09.12.2026 / Dezember 2026 / 2026 */
 export function periodeText(k: string, lang = false): string {
@@ -89,7 +98,7 @@ export function periodeText(k: string, lang = false): string {
   return k;
 }
 
-// ------------------------------------------------------------------ Kachel „Claude-Verbrauch“ auf der Startseite
+// ------------------------------------------------------------------ Kachel „KI-Verbrauch“ auf der Startseite
 
 /** Euro für die Kachel: unter 1.000 € mit Cent, sonst ganze Euro mit Tausenderpunkt */
 export function euro(n: number): string {
@@ -107,11 +116,12 @@ export const KNAPP_TAGE = 30;
  */
 export function kachelInhalt(
   g: { verbraucht: number; startBetrag: number; aufgeladen: number } | null, p: KachelPrognose | null, kurs: number,
-): { genutzt: string; vonGesamt: string; anteil: number; reichtBis: string | null; unsicher: boolean; knapp: boolean } | null {
+): { rest: string; genutzt: string; vonGesamt: string; anteil: number; reichtBis: string | null; unsicher: boolean; knapp: boolean } | null {
   if (!g) return null;
   const gesamt = g.startBetrag + g.aufgeladen;
   const termin = p?.aufladungAm ?? p?.leerAm ?? null;
   return {
+    rest: euro((gesamt - g.verbraucht) * kurs),
     genutzt: euro(g.verbraucht * kurs),
     vonGesamt: euro(gesamt * kurs),
     anteil: gesamt > 0 ? Math.min(1, Math.max(0, g.verbraucht / gesamt)) : 0,

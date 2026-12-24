@@ -345,7 +345,8 @@ type MitKosten = { kosten: number | null; ohnePreis: number };
 export interface Auswertung {
   schluessel: (Summen & MitKosten & { anbieter: Anbieter; api_key_id: string; api_key_name: string | null })[];
   modelle: (Summen & MitKosten & { anbieter: Anbieter; modell: string })[];
-  tage: { tag: string; summe: number; kosten: number }[];
+  /** je Tag die Summe und je Anbieter der Anteil (gestapeltes Diagramm) */
+  tage: { tag: string; summe: number; kosten: number; je: Record<Anbieter, { summe: number; kosten: number }> }[];
   kosten: number;
   /** davon Claude (Listenpreise) und OpenAI (von OpenAI berechnet) */
   kostenJe: Record<Anbieter, number>;
@@ -395,7 +396,10 @@ export async function auswerten(modul: string, von: string, bis: string, heute =
     .map((g) => ({ anbieter: g.erste.anbieter, api_key_id: g.erste.api_key_id, api_key_name: g.erste.api_key_name, ...ohne(g) }))
     .sort((a, b) => b.summe - a.summe);
   const modelle = gruppieren(roh, (x) => `${x.anbieter}|${x.modell}`).map((g) => ({ anbieter: g.erste.anbieter, modell: g.erste.modell, ...ohne(g) })).sort((a, b) => b.summe - a.summe);
-  const tage = gruppieren(roh, (x) => x.tag).map((g) => ({ tag: g.erste.tag, summe: g.summe, kosten: g.kosten ?? 0 }));
+  const jeTag = (a: Anbieter) => new Map(gruppieren(roh.filter((x) => x.anbieter === a), (x) => x.tag).map((g) => [g.erste.tag, { summe: g.summe, kosten: g.kosten ?? 0 }]));
+  const tageJe = { anthropic: jeTag('anthropic'), openai: jeTag('openai') }, nichts = { summe: 0, kosten: 0 };
+  const tage = gruppieren(roh, (x) => x.tag).map((g) => ({ tag: g.erste.tag, summe: g.summe, kosten: g.kosten ?? 0,
+    je: { anthropic: tageJe.anthropic.get(g.erste.tag) ?? nichts, openai: tageJe.openai.get(g.erste.tag) ?? nichts } }));
   const kostenJeTag = (zeilen: Roh[], a: Anbieter) => gruppieren(zeilen.filter((x) => x.anbieter === a), (x) => x.tag).map((g) => ({ tag: g.erste.tag, kosten: g.kosten ?? 0 }));
   const guthaben = guthabenBerechnen(z.guthaben, kostenJeTag(seitStart, 'anthropic'));
   const openaiGuthaben = guthabenBerechnen(z.openai.guthaben, kostenJeTag(seitStartOpenai, 'openai'));

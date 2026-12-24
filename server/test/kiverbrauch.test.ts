@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, EUR_JE_USD, eurKurs, guthabenBerechnen, guthabenFehler, inSaison, kostenAusgelassen, kostenUsd, openaiPosten, openaiSchluesselFehler, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht, zeilenAusKosten } from '../src/lib/kiverbrauch-logik.js';
-import { euro, kachelInhalt, zeitraum, kurz, periodeText, verdichten, verlaufZeitraum } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
+import { anteilJePeriode, euro, kachelInhalt, zeitraum, kurz, periodeText, verdichten, verlaufZeitraum } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
 import { achse } from '../../web/src/components/diagramm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -569,6 +569,10 @@ test('OpenAI: Zugang maskiert, Kosten abrufen und mit Claude zusammenzählen, Gu
   assert.equal(r.body.kostenJe.openai, 0.75);
   assert.ok(Math.abs(r.body.kosten - (vorher.kosten + 0.75)) < 1e-9);
   assert.ok(Math.abs(r.body.tage[0].kosten - r.body.kosten) < 1e-9);
+  // Diagramm gestapelt: je Tag der Anteil jedes Anbieters
+  assert.deepEqual(r.body.tage[0].je.openai, { summe: 3000, kosten: 0.75 });
+  assert.equal(r.body.tage[0].je.anthropic.summe + 3000, r.body.tage[0].summe);
+  assert.deepEqual(anteilJePeriode(r.body.tage, 'openai', 'monat', ['2000-01', GESTERN().slice(0, 7)], 'kosten'), [0, 0.75]);
   assert.deepEqual(r.body.schluessel.filter((s: any) => s.anbieter === 'openai').map((s: any) => [s.api_key_name, s.input, s.output, s.kosten]), [['n8n Paperless', 1000, 2000, 0.75]]);
   assert.deepEqual(r.body.ohnePreis, [], 'OpenAI liefert die Kosten selbst');
   assert.equal(r.body.guthaben.stand, vorher.guthaben.stand, 'das Guthaben von Claude bleibt unberührt');
@@ -627,6 +631,7 @@ test('Kachel: genutztes Guthaben in Euro, Anteil und Reichweite bis zum errechne
   assert.equal(k.genutzt, euro(0.5363 * 0.87));
   assert.equal(k.genutzt, '0,47 €');
   assert.equal(k.vonGesamt, '17,40 €');
+  assert.equal(k.rest, '16,93 €');
   assert.ok(Math.abs(k.anteil - 0.5363 / 20) < 1e-9);
   assert.equal(k.reichtBis, '16.09.2027');
   assert.equal(k.unsicher, true);
