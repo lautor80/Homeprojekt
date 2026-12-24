@@ -11,6 +11,7 @@ import { heute } from '@core/datum';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
 import { DIALOG_BREITE } from '@core/geraet';
+import { whatsappOeffnen, whatsappStarten, whatsappUeber, whatsappWaehlbar, type WhatsAppWeg } from '@core/whatsapp';
 
 const portal = (el: React.ReactElement) => createPortal(el, document.body);
 
@@ -310,6 +311,7 @@ export function WhatsAppDialog({ rgnrs, detail, onClose, onDone }: { rgnrs: stri
   const [text, setText] = useState('');
   const [neudruck, setNeudruck] = useState(true);
   const [ergebnis, setErgebnis] = useState<{ url: string; links: WaLinks } | null>(null);
+  const [weg, setWeg] = useState<WhatsAppWeg>('app');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -322,16 +324,15 @@ export function WhatsAppDialog({ rgnrs, detail, onClose, onDone }: { rgnrs: stri
   }, [rgnrs]);
 
   async function oeffnen() {
-    // Fenster sofort öffnen, sonst blockiert der Browser das Pop-up nach der Wartezeit
-    const win = window.open('about:blank', '_blank');
+    const wa = whatsappStarten({ hinweis: false });
     setBusy(true);
     setError(null);
     try {
       const r = await api.post<{ url: string; links: WaLinks }>(`${H}/whatsapp`, { rgnrs: auswahl, nummer, text, neudruck });
       setErgebnis(r);
-      if (win) win.location.href = r.url; else window.open(r.url, '_blank');
+      setWeg(wa.oeffnen(r.url));
     } catch (e) {
-      win?.close();
+      wa.abbrechen();
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -355,7 +356,7 @@ export function WhatsAppDialog({ rgnrs, detail, onClose, onDone }: { rgnrs: stri
             style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={ergebnis ? <>
               <Button design="Emphasized" icon="accept" loading={busy} onClick={bestaetigen}>Gesendet – als versendet markieren</Button>
-              <Button icon="refresh" onClick={() => window.open(ergebnis.url, '_blank')}>WhatsApp erneut öffnen</Button>
+              <Button icon="refresh" onClick={() => setWeg(whatsappOeffnen(ergebnis.url, { hinweis: false }))}>WhatsApp erneut öffnen</Button>
               <Button onClick={() => { onClose(); }}>Nicht gesendet</Button>
             </> : <>
               <Button design="Emphasized" icon="discussion" loading={busy} disabled={!auswahl.length || !nummer} onClick={oeffnen}>WhatsApp öffnen</Button>
@@ -364,7 +365,13 @@ export function WhatsAppDialog({ rgnrs, detail, onClose, onDone }: { rgnrs: stri
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       {ergebnis ? (
         <FlexBox direction="Column" style={{ gap: '0.5rem' }}>
-          <Text>WhatsApp wurde in einem neuen Fenster geöffnet. Wurde die Nachricht gesendet?</Text>
+          <Text>{weg === 'app' ? 'Die Nachricht steht in der WhatsApp-App bereit.' : 'Die Nachricht steht in WhatsApp bereit.'} Hast du sie dort gesendet?</Text>
+          {whatsappWaehlbar() && (
+            <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.5rem' }}>
+              <Text>{weg === 'app' ? 'Die App ist nicht aufgegangen?' : 'WhatsApp ist auf diesem Rechner installiert?'}</Text>
+              <Button onClick={() => setWeg(whatsappUeber(weg === 'app' ? 'browser' : 'app', ergebnis.url))}>{weg === 'app' ? 'Im Browser öffnen' : 'In der App öffnen'}</Button>
+            </FlexBox>
+          )}
           {ergebnis.links.map((l) => <Text key={l.rgnr}>Rechnung {l.rgnr}: <Link href={l.link} target="_blank">{l.link}</Link></Text>)}
           <Text style={{ color: 'var(--sapContent_LabelColor)' }}>„Nicht gesendet“ lässt den Status unverändert.</Text>
         </FlexBox>

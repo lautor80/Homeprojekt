@@ -14,7 +14,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Mein Bereich', app: 'Meine Aufgaben', tabellen: ['kal_helfer', 'kal_helfer_aufgaben'] },
   // Mitglieder
   { bereich: 'Mitglieder', app: 'Ankommen im Verein', tabellen: ['ea_*'] },
-  { bereich: 'Mitglieder', app: 'Mitglieder', tabellen: ['mitglieder', 'mitgliedera', 'mgnotiz', 'mg_aenderungen', 'mitglied_benutzer', 'kommpref', 'vorkasse_person', 'kuendigungen', 'einladungen',
+  { bereich: 'Mitglieder', app: 'Mitglieder', tabellen: ['mitglieder', 'bild_einwilligung*', 'mitgliedera', 'mgnotiz', 'mg_aenderungen', 'mitglied_benutzer', 'vorstand_rollen', 'kommpref', 'vorkasse_person', 'kuendigungen', 'einladungen',
     'vertraege', 'vertragsangebote', 'familienverknuepfungen', 'antrag_map', 'bankleitzahlen'] },
   { bereich: 'Mitglieder', app: 'Mitgliedsanträge', tabellen: ['mitgliedsantraege'] },
   { bereich: 'Mitglieder', app: 'Mitgliedsbeiträge', tabellen: ['beitrag', 'beitrag_pr', 'sepa'] },
@@ -25,7 +25,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Mitglieder', app: 'Mitglieder-Analyse', tabellen: ['rpt_variant'] },
   { bereich: 'Mitglieder', app: 'Rundschreiben', tabellen: ['rundschreiben*'] },
   { bereich: 'Mitglieder', app: 'Umfragen', tabellen: ['umfrage*'] },
-  { bereich: 'Mitglieder', app: 'Veröffentlichen', tabellen: ['pub_*'] },
+  { bereich: 'Mitglieder', app: 'Veröffentlichen', tabellen: ['pub_*', 'bild_schlagwort'] },
   { bereich: 'Mitglieder', app: 'Zugänge', tabellen: ['registrierungen'] },
   // Allgemein
   { bereich: 'Allgemein', app: 'Vereinskalender', tabellen: ['kal_*', 'spielorte', 'spielort_route', 'spielort_geocode', 'karten_kacheln'] },

@@ -11,12 +11,14 @@ export type Navigation = 'auto' | 'kacheln' | 'leiste';
 export interface Einstellungen {
   navigation: Navigation;
   'arbeitsvorrat.gesehen': string[] | null;
+  /** FI-Belege: bisherige oder neue Ansicht */
+  'fi.ansicht': 'bisher' | 'neu';
   /** angepinnte Apps (Pfade), siehe favoriten.ts */
   favoriten: string[];
   /** persönliche Anordnung der Kacheln (Reihenfolge, Ordner, Ausgeblendete), siehe anordnung-regel.ts */
   'startseite.anordnung': Anordnung;
 }
-const VORGABE: Einstellungen = { navigation: 'auto', 'arbeitsvorrat.gesehen': null, favoriten: [], 'startseite.anordnung': {} };
+const VORGABE: Einstellungen = { navigation: 'auto', 'arbeitsvorrat.gesehen': null, 'fi.ansicht': 'bisher', favoriten: [], 'startseite.anordnung': {} };
 const EREIGNIS = 'portal-benutzer-einstellung';
 
 let stand: Einstellungen = { ...VORGABE };

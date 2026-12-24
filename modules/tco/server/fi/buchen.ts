@@ -386,6 +386,8 @@ export async function belegeZuordnen(tx: Db, internenr: string, doks: number[]):
                         on conflict do nothing`;
     if (r.count) neu.push(d);
   }
+  // „Kein Beleg nötig“ entfällt, sobald doch ein Beleg da ist (fi/belegfehlt.ts)
+  if (neu.length) await tx`delete from tco.fi_kein_beleg where internenr = ${internenr}`;
   return neu;
 }
 

@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 20
 apps: /tco/halle, /tco/hallen-lastschrift
 fuer: Kassenwart, Hallenwart
-stand: 2026-12-22
+stand: 2026-12-24
 ---
 Aus den Platzbuchungen der Halle entstehen Hallenrechnungen. In der **Hallenabrechnung** ordnest du gespielte Buchungen den Rechnungen zu, ergänzt Positionen, druckst und versendest die Rechnungen und behältst offene Beträge im Blick. In der **Hallen-Lastschrift** ziehst du Rechnungen von Hallenbuchern mit SEPA-Mandat ein.
 
@@ -218,8 +218,11 @@ Die Rechnung bekommt den Status **Versendet**, der Versand wird als Notiz am Pap
 ### Per WhatsApp
 
 1. Wähle **Per WhatsApp senden** und prüfe die **Mobilnummer**.
-2. Klicke **WhatsApp öffnen**; WhatsApp öffnet sich mit fertiger Nachricht in einem neuen Fenster.
-3. Sende dort die Nachricht und bestätige im Portal **Gesendet – als versendet markieren**. Mit **Nicht gesendet** bleibt alles, wie es war.
+2. Klicke **WhatsApp öffnen**; am Rechner startet die installierte WhatsApp-App mit der fertigen Nachricht, am Handy ebenso.
+3. Geht die App nicht auf (z. B. weil sie nicht installiert ist), klicke im Dialog **Im Browser öffnen**. Dein Rechner merkt sich das; mit **In der App öffnen** wechselst du zurück. Mehr dazu unter [WhatsApp öffnen](kapitel:tco-bedienung).
+4. Sende dort die Nachricht und bestätige im Portal **Gesendet – als versendet markieren**. Mit **Nicht gesendet** bleibt alles, wie es war.
+
+![Nach „WhatsApp öffnen“: Versand bestätigen, bei Bedarf „Im Browser öffnen“ (erfundene Daten)](bilder/halle-whatsapp.png)
 
 ### Sammelversand
 
@@ -333,9 +336,9 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Per WhatsApp senden
 
-- **So geht es:** **Per WhatsApp senden**, Nummer prüfen, **WhatsApp öffnen**. Nach dem Senden in WhatsApp zurück ins Portal und **Gesendet – als versendet markieren**; ging etwas schief, **WhatsApp erneut öffnen** oder **Nicht gesendet**.
+- **So geht es:** **Per WhatsApp senden**, Nummer prüfen, **WhatsApp öffnen**. Nach dem Senden in WhatsApp zurück ins Portal und **Gesendet – als versendet markieren**; ging etwas schief, **Im Browser öffnen**, **WhatsApp erneut öffnen** oder **Nicht gesendet**.
 - **Wer darf:** Recht *drucken und versenden*; nur mit Handynummer und eingeschaltetem WhatsApp-Versand.
-- **Danach:** WhatsApp öffnet sich mit Nachricht und Link zur Rechnung. Erst **Gesendet – als versendet markieren** setzt den Status **Versendet**; **Nicht gesendet** lässt ihn unverändert.
+- **Danach:** Die WhatsApp-App (oder der Browser) öffnet sich mit Nachricht und Link zur Rechnung. Erst **Gesendet – als versendet markieren** setzt den Status **Versendet**; **Nicht gesendet** lässt ihn unverändert.
 
 ### E-Mail-Text anzeigen
 

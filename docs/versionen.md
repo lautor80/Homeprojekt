@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 23.12.2026 | KW 52 | 53 | 2 | 2 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 66 | 2 | 3 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,11 +19,11 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 23.12.2026 · KW 52 · 53 Änderungen
+21.12.2026 – 24.12.2026 · KW 52 · 66 Änderungen
 
-Schwerpunkte: TC Oberthal 28 · Euroflex 4 · Vermietung 2 · Portalbasis 19
+Schwerpunkte: TC Oberthal 37 · Euroflex 5 · Vermietung 2 · Portalbasis 22
 
-**Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940))
+**Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968))
 
 ### TC Oberthal
 
@@ -56,6 +56,15 @@ Schwerpunkte: TC Oberthal 28 · Euroflex 4 · Vermietung 2 · Portalbasis 19
 - 22.12.2026 [#959](https://github.com/lautor80/Homeprojekt/pull/959) Veröffentlichen: Aufbau der neuen Homepage, Kategorien aus WordPress mit Zuordnung
 - 22.12.2026 [#960](https://github.com/lautor80/Homeprojekt/pull/960) Vorstandssitzung: linke Seite lässt sich ausblenden
 - 23.12.2026 [#961](https://github.com/lautor80/Homeprojekt/pull/961) Ideenbox: eigene Ideen ändern und löschen, bis der Vorstand reagiert
+- 23.12.2026 [#963](https://github.com/lautor80/Homeprojekt/pull/963) Hallenauswertung: Abo-Preis je Serie nur einmal zählen
+- 23.12.2026 [#965](https://github.com/lautor80/Homeprojekt/pull/965) Platz buchen: freie Hallenstunden anbieten lassen (Opt-in) und Preisklasse für schwache Zeiten
+- 23.12.2026 [#967](https://github.com/lautor80/Homeprojekt/pull/967) FI-Belege: neue Belege automatisch zur gebuchten Zahlung zuordnen (Probelauf)
+- 23.12.2026 [#968](https://github.com/lautor80/Homeprojekt/pull/968) Bilder zu Veranstaltungen: Immich-Album je Event, App „Bilder hochladen“, Fotoauswahl beim Veröffentlichen
+- 23.12.2026 [#972](https://github.com/lautor80/Homeprojekt/pull/972) Foto-Einwilligung nachholen, Bilder einer Person finden und unkenntlich machen, Beiträge auf 1080 Pixel
+- 23.12.2026 [#975](https://github.com/lautor80/Homeprojekt/pull/975) feat: Nach dem Austritt Kontakt- und Bankdaten entfernen, Datensatz sperren, nach der Frist anonymisieren
+- 23.12.2026 [#976](https://github.com/lautor80/Homeprojekt/pull/976) Vorstandsamt gibt Portalrollen, Checkliste Vorstandswechsel
+- 23.12.2026 [#977](https://github.com/lautor80/Homeprojekt/pull/977) FI-Belege: neue Ansicht zum Umschalten
+- 24.12.2026 [#978](https://github.com/lautor80/Homeprojekt/pull/978) WhatsApp: am Rechner direkt die App öffnen, Browser als Ausweichweg
 
 **Fehlerbehebung**
 
@@ -69,6 +78,7 @@ Schwerpunkte: TC Oberthal 28 · Euroflex 4 · Vermietung 2 · Portalbasis 19
 - 21.12.2026 [#920](https://github.com/lautor80/Homeprojekt/pull/920) Euroflex: Posteingang-Vorschläge in der Auftragsliste bestätigen
 - 22.12.2026 [#924](https://github.com/lautor80/Homeprojekt/pull/924) Euroflex: Warnung beim Erstellen einer Sammelrechnung mit verschiedenen Rechnungsempfängern
 - 22.12.2026 [#934](https://github.com/lautor80/Homeprojekt/pull/934) Euroflex Posteingang: „Ablage in Paperless“, „E-Mail danach löschen“, „Auftrag ändern“ am Auftrag
+- 23.12.2026 [#966](https://github.com/lautor80/Homeprojekt/pull/966) Euroflex Baumansicht: Saldo aus Nettobetrag und Preis der Unternehmer
 
 ### Vermietung
 
@@ -103,6 +113,9 @@ Schwerpunkte: TC Oberthal 28 · Euroflex 4 · Vermietung 2 · Portalbasis 19
 - 22.12.2026 [#953](https://github.com/lautor80/Homeprojekt/pull/953) Claude-Zugriff (OAuth): Rechte nachträglich ändern
 - 22.12.2026 [#954](https://github.com/lautor80/Homeprojekt/pull/954) docs(landschaft): MCP-Server, Homepage und Instagram im Systemschaubild
 - 22.12.2026 [#956](https://github.com/lautor80/Homeprojekt/pull/956) Claude-Zugriff: Administratoren können fremde Zugriffe auch erweitern
+- 23.12.2026 [#964](https://github.com/lautor80/Homeprojekt/pull/964) Neues Recht „Claude verbinden“: Mitglieder können Claude nicht mehr verbinden
+- 23.12.2026 [#969](https://github.com/lautor80/Homeprojekt/pull/969) Claude-Verbrauch: Kosten von OpenAI mitzählen (Belege auslesen über n8n)
+- 23.12.2026 [#970](https://github.com/lautor80/Homeprojekt/pull/970) Vom Portal erzeugte Dokumente nicht mehr zum Auslesen an OpenAI schicken
 
 ## Version 0.7
 

@@ -1,5 +1,5 @@
 import { sql } from '../db.js';
-import type { Paperless, UploadMeta } from './paperless.js';
+import { customFeldWert, type CustomFeld, type Paperless, type UploadMeta } from './paperless.js';
 
 /**
  * Zentrale Paperless-Zuordnung („Mapping“) für alle Module.
@@ -53,6 +53,11 @@ export interface KontextDef {
   beschreibung?: string;
   platzhalter: Platzhalter[];
   standard: Regel;
+  /**
+   * Das Portal hat das Dokument selbst erzeugt und kennt alle Angaben: Es wird nicht zum Auslesen an die KI geschickt. Der n8n-Workflow
+   * „TCO Paperless Qualifizierung“ überspringt Dokumente mit gefüllter DOKID – darum steht sie schon beim Hochladen (erzeugtBeimUpload).
+   */
+  erzeugt?: boolean;
   /** Felder, die der Benutzer an dieser Stelle selbst wählt – Regel ist nur Vorbelegung */
   benutzerwahl?: ('titel' | 'dokumenttyp' | 'korrespondent' | 'speicherpfad' | 'tags' | 'datum' | 'notiz')[];
 }
@@ -225,6 +230,37 @@ export async function ablegen(pl: Paperless, z: Zuordnung, daten: Buffer, datei:
   return { id, warnungen, meta };
 }
 
+const FELD_DOKID = 'DOKID', FELD_DATUM = 'Ausstellungsdatum';
+/** Wert des Felds laut Regel, ohne Groß-/Kleinschreibung des Feldnamens */
+const feldLautRegel = (z: Zuordnung, name: string) => Object.entries(z.customFields).find(([k]) => k.trim().toLowerCase() === name.toLowerCase())?.[1];
+
+/**
+ * Custom Fields, die ein vom Portal erzeugtes Dokument schon beim Hochladen bekommt. Paperless meldet neue Dokumente sofort an n8n;
+ * erst danach gesetzte Felder kämen zu spät. Die Dokumentnummer gibt es noch nicht, darum steht in der DOKID bis zum Nachtragen ein
+ * Platzhalter. Liest Paperless die Feldliste nicht, wird ohne Felder hochgeladen.
+ */
+export async function erzeugtBeimUpload(pl: Paperless, def: KontextDef, z: Zuordnung): Promise<Record<string, unknown> | undefined> {
+  if (!def.erzeugt) return undefined;
+  try {
+    const f = await pl.feld(FELD_DOKID);
+    if (!f) return undefined;
+    const w = customFeldWert(f as CustomFeld, feldLautRegel(z, FELD_DOKID) || (['integer', 'float'].includes(f.data_type ?? '') ? 0 : 'Portal'));
+    return w.ok ? { [f.id]: w.wert } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** DOKID und Ausstellungsdatum eines erzeugten Dokuments ergänzen, soweit die Regel sie nicht setzt und Paperless die Felder hat */
+async function erzeugtErgaenzen(pl: Paperless, def: KontextDef, z: Zuordnung, dokid: string): Promise<void> {
+  if (!def.erzeugt) return;
+  for (const [name, wert] of [[FELD_DOKID, dokid], [FELD_DATUM, z.created]] as const) {
+    if (!wert || feldLautRegel(z, name)) continue;
+    const f = await pl.feld(name).catch(() => null);
+    if (f) z.customFields[f.name] = wert;
+  }
+}
+
 /** Custom Fields und Notiz an ein (neues oder bestehendes) Dokument schreiben */
 export async function nachtragen(pl: Paperless, id: number, z: Zuordnung, benutzer?: string, mitStandardfeldern = false): Promise<string[]> {
   const warnungen: string[] = [];
@@ -270,11 +306,13 @@ export async function kontextAblegen(pl: Paperless, def: KontextDef, modul: stri
   o: { mime?: string; benutzer?: string; ueberschreiben?: Partial<Zuordnung>; warteSekunden?: number; nachlauf?: Nachlauf } = {}) {
   const z = await zuordnen(def, modul, { ...werte, dokid: '' }, o.ueberschreiben);
   const { meta, warnungen } = await uploadMeta(pl, z, o.mime);
+  meta.customFields = await erzeugtBeimUpload(pl, def, z);
   const task = await pl.upload(daten, datei, meta);
   // Standardfelder nach dem Upload noch einmal setzen: Paperless-Zuordnungsregeln beim Einlesen
   // können Korrespondent/Typ/Pfad überschreiben – die Regel des Portals soll gelten
   const fertigstellen = async (id: number) => {
     const zuordnung = await zuordnen(def, modul, { ...werte, dokid: String(id).padStart(6, '0') }, o.ueberschreiben);
+    await erzeugtErgaenzen(pl, def, zuordnung, String(id).padStart(6, '0'));
     return { zuordnung, warnungen: await nachtragen(pl, id, zuordnung, o.benutzer, true) };
   };
   const id = await pl.warteAufDokument(task, o.warteSekunden ?? 30);
@@ -300,6 +338,7 @@ export async function kontextAblegen(pl: Paperless, def: KontextDef, modul: stri
 export async function kontextAktualisieren(pl: Paperless, def: KontextDef, modul: string, id: number, werte: Record<string, unknown>,
   o: { benutzer?: string; ueberschreiben?: Partial<Zuordnung>; ohneNotiz?: boolean } = {}) {
   const z = await zuordnen(def, modul, { ...werte, dokid: String(id).padStart(6, '0') }, o.ueberschreiben);
+  await erzeugtErgaenzen(pl, def, z, String(id).padStart(6, '0'));
   if (o.ohneNotiz) z.notiz = '';
   return { zuordnung: z, warnungen: await nachtragen(pl, id, z, o.benutzer, true) };
 }

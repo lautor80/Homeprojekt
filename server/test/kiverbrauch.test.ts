@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, EUR_JE_USD, eurKurs, guthabenBerechnen, guthabenFehler, inSaison, kostenUsd, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
+import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, EUR_JE_USD, eurKurs, guthabenBerechnen, guthabenFehler, inSaison, kostenUsd, openaiPosten, openaiSchluesselFehler, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht, zeilenAusKosten } from '../src/lib/kiverbrauch-logik.js';
 import { euro, kachelInhalt, zeitraum, kurz, periodeText, verdichten, verlaufZeitraum } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
 import { achse } from '../../web/src/components/diagramm.js';
 
@@ -257,6 +257,7 @@ function attrappe() {
   globalThis.fetch = (async (eingabe: string | URL | Request, init?: RequestInit) => {
     const u = new URL(String(eingabe));
     aufrufe.push({ url: u.toString(), key: new Headers(init?.headers).get('x-api-key') });
+    if (u.hostname === 'api.openai.com') return openaiAttrappe(u, new Headers(init?.headers).get('authorization'));
     if (antwortStatus !== 200) return new Response(JSON.stringify({ error: { message: 'invalid x-api-key' } }), { status: antwortStatus });
     if (u.pathname === '/v1/organizations/api_keys') {
       return new Response(JSON.stringify({ data: [...NAMEN].map(([id, name]) => ({ id, name })), has_more: false, last_id: 'apikey_kv_B' }));
@@ -484,6 +485,111 @@ test('Guthaben je Anwendung: Startguthaben und Aufladung sichern, Stand aus den 
   const leser = client();
   await leser('POST', '/api/auth/login', { username: 'kileser', password: 'neues-passwort' });
   assert.equal((await leser('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: gestern, startBetrag: 20 })).status, 403);
+});
+
+// ------------------------------------------------------------------ OpenAI
+
+/** Attrappe der Admin-API von OpenAI: Kosten auf zwei Seiten (gestern), Projekte und Schlüsselnamen; Beträge als Text wie in der echten API möglich */
+let openaiStatus = 200, namenErlaubt = true;
+const openaiAufrufe: { url: URL; auth: string | null }[] = [];
+function openaiAttrappe(u: URL, auth: string | null): Response {
+  openaiAufrufe.push({ url: u, auth });
+  const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status });
+  if (openaiStatus !== 200) return json({ error: { message: 'bad key' } }, openaiStatus);
+  if (u.pathname === '/v1/organization/costs') {
+    const start_time = Date.parse(`${GESTERN()}T00:00:00Z`) / 1000;
+    const usdBetrag = (value: number | string) => ({ value, currency: 'usd' });
+    return u.searchParams.get('page') === 'p2'
+      ? json({ data: [{ start_time, results: [{ amount: usdBetrag(0.5), line_item: 'gpt-4o-2024-08-06, output', project_id: 'proj_1', api_key_id: 'key_n8n', quantity: 2, quantity_unit: '1000_tokens' }] }], has_more: false, next_page: null })
+      : json({ data: [{ start_time, results: [
+        { amount: usdBetrag('0.25'), line_item: 'gpt-4o-2024-08-06, input', project_id: 'proj_1', api_key_id: 'key_n8n', quantity: 1000, quantity_unit: 'tokens' },
+        { amount: usdBetrag(7), line_item: 'gpt-4o-2024-08-06, input', project_id: 'proj_2', api_key_id: 'key_fremd', quantity: 9, quantity_unit: 'tokens' },
+      ] }], has_more: true, next_page: 'p2' });
+  }
+  if (!namenErlaubt) return json({ error: { message: 'missing scope' } }, 403);
+  if (u.pathname === '/v1/organization/projects') return json({ data: [{ id: 'proj_1', name: 'Verein' }, { id: 'proj_2', name: 'Anderes' }], has_more: false, last_id: 'proj_2' });
+  return json({ data: u.pathname.includes('proj_1') ? [{ id: 'key_n8n', name: 'n8n Paperless' }] : [], has_more: false, last_id: null });
+}
+
+test('OpenAI: Posten, Admin-Schlüssel und Kostenzeilen', () => {
+  assert.deepEqual(openaiPosten('gpt-4o-2024-08-06, cached input'), { modell: 'gpt-4o-2024-08-06', art: 'cache_lesen' });
+  assert.deepEqual(openaiPosten('gpt-4o, output'), { modell: 'gpt-4o', art: 'output' });
+  assert.deepEqual(openaiPosten('gpt-4o, cache write'), { modell: 'gpt-4o', art: 'cache_schreiben' });
+  assert.deepEqual(openaiPosten(null), { modell: 'unbekannt', art: 'input' });
+  assert.equal(openaiSchluesselFehler('sk-admin-abc'), null);
+  assert.match(openaiSchluesselFehler('sk-proj-abc') ?? '', /kein Admin-Schlüssel/);
+  assert.match(openaiSchluesselFehler('sk-ant-admin01-x') ?? '', /Anthropic/);
+
+  const ohneNamen = { schluessel: new Map<string, string>(), projekte: new Map([['proj_1', 'Verein']]) };
+  const eintrag = (waehrung: string) => [{ start_time: Date.UTC(2026, 11, 1) / 1000, results: [
+    { amount: { value: 0.1, currency: waehrung }, line_item: 'web search', project_id: 'proj_1', api_key_id: null, quantity: 5, quantity_unit: null }] }];
+  // ohne Token-Angabe zählen nur die Kosten; ohne API-Schlüssel steht das Projekt da und lässt sich auswählen
+  assert.deepEqual(zeilenAusKosten(eintrag('usd'), ohneNamen, ['verein']),
+    [{ tag: '2026-12-01', api_key_id: 'proj_1', api_key_name: 'Verein', modell: 'web search', input: 0, output: 0, cache_schreiben: 0, cache_lesen: 0, kosten_usd: 0.1 }]);
+  assert.deepEqual(zeilenAusKosten(eintrag('usd'), ohneNamen, ['Anderes']), []);
+  assert.throws(() => zeilenAusKosten(eintrag('eur'), ohneNamen, []), /EUR/);
+});
+
+test('OpenAI: Zugang maskiert, Kosten abrufen und mit Claude zusammenzählen, Guthaben bleibt bei Claude, Fehler getrennt', async () => {
+  const admin = client();
+  await admin('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' });
+  const pfad = `/api/kiverbrauch/tco?von=${GESTERN()}&bis=${GESTERN()}`;
+  assert.equal((await admin('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: GESTERN(), startBetrag: 20 })).status, 200);
+  assert.equal((await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 })).status, 200);
+  const vorher = (await admin('GET', pfad)).body;
+  assert.deepEqual([openaiAufrufe.length, vorher.kostenJe.openai], [0, 0], 'ohne Schlüssel wird OpenAI nicht gefragt');
+
+  let r = await admin('PUT', '/api/kiverbrauch/tco/zugang-openai', { adminKey: 'sk-proj-x', auswahl: '' });
+  assert.equal(r.status, 400);
+  r = await admin('PUT', '/api/kiverbrauch/tco/zugang-openai', { adminKey: 'sk-admin-kvtest', auswahl: 'n8n Paperless' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await admin('PUT', '/api/kiverbrauch/tco/zugang-openai', { adminKey: '********', auswahl: 'n8n Paperless' })).status, 200);
+  const [z] = await sql`select admin_secret, openai_admin_secret from core.ki_zugang where modul = 'tco'`;
+  assert.deepEqual([z.admin_secret, z.openai_admin_secret], ['sk-ant-admin01-kvtest', 'sk-admin-kvtest']);
+  const belege = await sql`select i.field, i.old_value, i.new_value from core.change_header h join core.change_item i on i.header_id = h.id where h.object_type = 'KI_ZUGANG'`;
+  assert.ok(belege.some((b) => b.field === 'openai_admin_secret'));
+  assert.ok(!JSON.stringify(belege).includes('kvtest'), 'beide Admin-Schlüssel im Beleg maskiert');
+
+  r = await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /OpenAI 0,7500 \$/);
+  assert.ok(openaiAufrufe.every((a) => a.auth === 'Bearer sk-admin-kvtest'));
+  const kosten = openaiAufrufe.filter((a) => a.url.pathname.endsWith('/costs'));
+  assert.equal(kosten.length, 2, 'zweite Seite geholt');
+  assert.deepEqual(kosten[0].url.searchParams.getAll('group_by[]'), ['project_id', 'api_key_id', 'line_item']);
+
+  r = await admin('GET', pfad);
+  assert.deepEqual([r.body.zugang.openai.adminKey, r.body.zugang.openai.auswahl, r.body.zugang.openai.fehler], ['********', ['n8n Paperless'], null]);
+  assert.equal(r.body.kostenJe.openai, 0.75);
+  assert.ok(Math.abs(r.body.kosten - (vorher.kosten + 0.75)) < 1e-9);
+  assert.ok(Math.abs(r.body.tage[0].kosten - r.body.kosten) < 1e-9);
+  assert.deepEqual(r.body.schluessel.filter((s: any) => s.anbieter === 'openai').map((s: any) => [s.api_key_name, s.input, s.output, s.kosten]), [['n8n Paperless', 1000, 2000, 0.75]]);
+  assert.deepEqual(r.body.ohnePreis, [], 'OpenAI liefert die Kosten selbst');
+  assert.equal(r.body.guthaben.stand, vorher.guthaben.stand, 'das Guthaben betrifft nur Anthropic');
+
+  // OpenAI scheitert: Meldung, Daten beider Anbieter bleiben, Fehler steht nur bei OpenAI
+  openaiStatus = 401;
+  r = await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 });
+  openaiStatus = 200;
+  assert.equal(r.status, 502);
+  assert.match(r.body.message, /OpenAI lehnt den Admin-Schlüssel ab.*Abgerufen:/);
+  r = await admin('GET', pfad);
+  assert.deepEqual([r.body.zugang.fehler, r.body.kostenJe.openai], [null, 0.75]);
+  assert.match(r.body.zugang.openai.fehler, /OpenAI lehnt/);
+
+  // Namen nicht lesbar: mit Auswahl ein Fehler, ohne Auswahl alle Kosten unter den Ids
+  namenErlaubt = false;
+  assert.equal((await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 })).status, 502);
+  assert.equal((await admin('PUT', '/api/kiverbrauch/tco/zugang-openai', { adminKey: '********', auswahl: '' })).status, 200);
+  assert.equal((await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 })).status, 200);
+  namenErlaubt = true;
+  assert.equal((await admin('GET', pfad)).body.kostenJe.openai, 7.75);
+
+  // nur OpenAI eingerichtet: täglicher Abruf läuft trotzdem
+  assert.equal((await admin('PUT', '/api/kiverbrauch/tco/zugang', { adminKey: '', apiKeys: '' })).status, 200);
+  assert.ok((await automatischAbrufbar()).includes('tco'));
+  assert.equal((await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 })).status, 200);
+  assert.ok((await admin('GET', pfad)).body.kostenJe.anthropic > 0, 'Daten von Anthropic bleiben');
 });
 
 // ------------------------------------------------------------------ Kachel „Claude-Verbrauch“ auf der Startseite

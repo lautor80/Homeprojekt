@@ -126,7 +126,7 @@ export const TRANSPORT_FUNKTIONEN: FunktionDef[] = [
   },
   {
     id: 'transport.kiverbrauch.abruf', app: 'Claude-Verbrauch', text: 'Täglicher Abruf',
-    beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch von Euroflex jede Nacht von Anthropic. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
+    beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch von Euroflex jede Nacht von Anthropic und, wenn eingerichtet, die Kosten von OpenAI. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
     hinweis: 'Den ganzen Claude-Verbrauch von Euroflex schaltet die App „Claude-Verbrauch“ ab.',
   },
 ];

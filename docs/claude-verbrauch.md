@@ -1,6 +1,6 @@
 # Claude-Verbrauch je API-Schlüssel
 
-Stand: 2026-12-07 · Ort: Administration → Einstellungen → *Anwendung* → **Claude-Verbrauch**
+Stand: 2026-12-23 · Ort: Administration → Einstellungen → *Anwendung* → **Claude-Verbrauch**
 
 ## Zweck
 
@@ -29,6 +29,31 @@ Gespeichert wird je Tag (UTC), API-Schlüssel und Modell: Input (ohne Cache), Ou
 Cache lesen. Ein Abruf ersetzt den abgerufenen Zeitraum vollständig – so wirkt auch eine geänderte Auswahl der Schlüssel.
 Verbrauch ohne API-Schlüssel (z. B. Workbench in der Console) erscheint als „ohne API-Schlüssel (Console)“, aber nur, wenn
 keine Auswahl eingetragen ist.
+
+## OpenAI
+
+Das Portal ruft OpenAI **nicht selbst** auf. Kosten entstehen im n8n-Workflow „TCO Paperless Qualifizierung“, der jedes neue
+Dokument in Paperless ausliest (Datum, Betrag, Positionen; `docs/n8n/QUALIFIZIERUNG.md`). Damit sie bei den KI-Kosten nicht
+fehlen, holt das Portal sie von OpenAI ab, sobald im Panel „Zugang zu OpenAI“ ein Admin-Schlüssel steht:
+
+- `GET https://api.openai.com/v1/organization/costs` mit `group_by[]=project_id`, `api_key_id`, `line_item`, Tagesbuckets
+  (UTC), seitenweise über `page`/`next_page`. Das sind die **von OpenAI berechneten Kosten** in USD, keine Listenpreise –
+  eine Preistabelle ist nicht nötig. Rechnet OpenAI nicht in USD ab, meldet der Abruf einen Fehler.
+- Der Posten („gpt-4o-2024-08-06, input“) wird in Modell und Token-Art zerlegt. Tokens zählen nur, wenn OpenAI die Menge in
+  Tokens angibt, die Kosten immer.
+- `GET /v1/organization/projects` und `…/projects/<id>/api_keys` für die Namen. Darf der Schlüssel sie nicht lesen, stehen
+  die Ids in der Tabelle; mit eingetragener Auswahl ist es ein Fehler. Gelöschte Schlüssel haben keinen Namen mehr –
+  in der Auswahl dann die Id oder das Projekt eintragen.
+- **Admin-Schlüssel** (`sk-admin-…`): platform.openai.com → Settings → Organization → Admin keys, nur als Inhaber der
+  Organisation. Der Projekt-Schlüssel, mit dem n8n arbeitet, reicht nicht.
+- **Auswahl:** Name oder Id von API-Schlüsseln oder Projekten; leer = alle Kosten der Organisation.
+- **Anzeige:** Kosten = Claude + OpenAI, daneben „davon Claude“ und „davon OpenAI“; Tabellen mit Spalte „Anbieter“;
+  Diagramm mit der Summe. Guthaben und Prognose betreffen weiter nur Anthropic. Die Kachel der Startseite zeigt zusätzlich
+  „OpenAI <Monat>: … €“.
+- Ein Abruf („Jetzt abrufen“, täglicher Job) holt beide Anbieter. Scheitert einer, bleiben die Daten des anderen aktuell;
+  der Fehler steht je Anbieter im Kapitel.
+- Ablage: `core.ki_verbrauch` mit `anbieter` und `kosten_usd`, Zugang in `core.ki_zugang` (`openai_admin_secret` maskiert und
+  verschlüsselt wie der von Anthropic), Migration `040_ki_openai.sql`, `PUT /api/kiverbrauch/:modul/zugang-openai`.
 
 ## Bedienung
 
@@ -66,8 +91,8 @@ Ohne solche Anwendung endet der Lauf leer (wird nicht aufbewahrt). Fehler einer 
 - `core.ki_zugang` (Schlüssel `modul`): Admin-Schlüssel in `admin_secret` – in Änderungsbelegen (Objekt `KI_ZUGANG`) und in
   der Tabellenansicht maskiert, in der Oberfläche nur als `********`. Beim Sichern bedeutet `********` „unverändert“,
   leer „entfernen“.
-- `core.ki_verbrauch` (Schlüssel `modul, tag, api_key_id, modell`): die Zahlen. Beide Tabellen sind Teil der Sicherung.
-- Nach außen geht nur der Abruf an `api.anthropic.com`; Inhalte von Nachrichten liefert die Usage-API nicht.
+- `core.ki_verbrauch` (Schlüssel `modul, anbieter, tag, api_key_id, modell`): die Zahlen. Beide Tabellen sind Teil der Sicherung.
+- Nach außen gehen nur die Abrufe an `api.anthropic.com` und, wenn eingerichtet, `api.openai.com`; Inhalte von Nachrichten liefert die Usage-API nicht.
 
 ## Kosten und Guthaben
 

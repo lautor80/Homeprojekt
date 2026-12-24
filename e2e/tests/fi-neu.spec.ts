@@ -1,0 +1,140 @@
+import { test, expect, type Page } from '@playwright/test';
+import { alsAdminAnmelden, seiteFertig } from './hilfen';
+
+/**
+ * FI-Belege, neue Ansicht (Torsten, 23.12.2026): umschalten, Aufgabenleiste, Suche, Seitenbereich, fehlende Belege mit der
+ * Tastatur und Bankumsätze nach Handlungsbedarf. Die Antworten des Servers sind nachgestellt – die Testdatenbank ist leer.
+ */
+const F = '**/api/m/tco/fi';
+const buchung = (nr: string, datum: string, text: string, betrag: number, mehr: object = {}) => ({
+  key: `${nr}|1200|0`, internenr: nr, konto: '1200', posnr: 0, datum, text, betrag, gkonto: '4900', gkontoName: 'Aufwendungen', kontoName: 'Bank', belnr: nr.slice(-3), rgnr_txt: null, split: null,
+  anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: 0, rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, gegen: 1, projekt: null, keinBeleg: null, ...mehr,
+});
+const huber = { internenr: '36712', konto: '1200', kontoName: 'Volksbank', datum: '2026-12-21', text: 'Getränke Huber RE 55213', betrag: -243.18, gkonto: '4900', gkontoName: 'Aufwendungen', belnr: '712', ziele: ['36712'],
+  vorschlaege: [{ id: 3348, titel: 'Rechnung 55213', korrespondent: 'Getränke Huber', datum: '2026-12-18', betrag: 243.18, genau: true, grund: 'Betrag, Absender und Rechnungsnummer stimmen' },
+    { id: 3340, titel: 'Lieferschein 8841', korrespondent: 'Getränke Huber', datum: '2026-12-17', betrag: null, genau: false, grund: 'nur der Absender stimmt, Beleg ohne Betrag' }] };
+const umbuchung = { ...huber, internenr: '36710', datum: '2026-12-18', text: 'Umbuchung vom Darlehen', betrag: 500, gkonto: '654', gkontoName: 'Darlehen', ziele: ['36710'], vorschlaege: [] };
+const umsatz = (id: number, name: string, zweck: string, betrag: number, mehr: object = {}) => ({
+  id, datum: '2026-12-23', valuta: null, name, zweck, buchungstext: '', betrag, saldo: null, status: 'neu', statusText: 'neu', positionen: [], herkunft: '', art: 'keine', belegVorschlag: null,
+  buchungsText: `${name} ${zweck}`, laufid: null, rueck: null, zahlerIban: null, zahler: null, zahlerText: null, quelle: null, sicher: false, sicherGrund: null, schluessel: String(id).padStart(32, '0'), entwurf: null, ...mehr,
+});
+
+async function vorbereiten(page: Page) {
+  const gesendet: { url: string; body: any }[] = [];
+  await alsAdminAnmelden(page);
+  await page.route(`${F}/init*`, (r) => r.fulfill({ json: {
+    konten: [{ konto: '1200', name: 'Volksbank', kennzahl: 'BA', gruppe: '1 · Bank', aktiv: true }, { konto: '4900', name: 'Aufwendungen', kennzahl: null, gruppe: '2 · Aufwand', aktiv: true }, { konto: '8003', name: 'Hallenmiete', kennzahl: null, gruppe: '3 · Erlös', aktiv: true }],
+    bankkonten: ['1200'], manuellKonten: [], paperless: true, abgeschlossenBis: '2026-11', projekte: [],
+  } }));
+  await page.route(`${F}/buchungen*`, (r) => r.fulfill({ json: {
+    zeilen: [buchung('36714', '2026-12-22', 'Lena Brandt Rechnung 2026_131', 42, { gkonto: '8003', gkontoName: 'Hallenmiete', anhaenge: 1, rechnungMoeglich: true, rgnr_txt: '2026_131', rechnungen: ['2026_131'] }), buchung('36712', '2026-12-21', huber.text, -243.18),
+      buchung('36711', '2026-12-21', 'Energie Saar Abschlag', -310, { anhaenge: 1, notizen: 1, letzteNotiz: 'Zähler geprüft' }), buchung('36710', '2026-12-18', umbuchung.text, 500, { gkonto: '654', gkontoName: 'Darlehen' }),
+      buchung('36705', '2026-12-17', 'Jonas Keller 2026_128', 60, { gkonto: '8003', gkontoName: 'Hallenmiete', anhaenge: 1, rechnungMoeglich: true, rgnr_txt: '2026_128', rechnungen: ['2026_128'] })],
+    salden: { art: 'bestand', jahresanfang: 1000, quelle: 'Vortrag', tag: { '2026-12-22': 8272.72, '2026-12-21': 8230.72, '2026-12-18': 8783.9, '2026-12-17': 8283.9 }, aktuell: 8272.72, aktuellDatum: '2026-12-22' },
+    rechnungen: [{ rgnr_txt: '2026_133', kunde: 'Karin Theis', betrag: 76, gezahlt: 0, offen: 76, status: '3' }, { rgnr_txt: '2026_127', kunde: 'Karin Theis', betrag: 76, gezahlt: 0, offen: 76, status: '3' }],
+    rgStand: { '2026_131': { betrag: 42, gezahlt: 42, offen: 0, zahlungen: 1, status: '4' }, '2026_128': { betrag: 84, gezahlt: 60, offen: 24, zahlungen: 1, status: '5' } },
+  } }));
+  await page.route(`${F}/buchung/*`, (r) => r.fulfill({ json: { internenr: '36712', zeilen: [], belege: [], notizen: [], storniertDurch: null, objekte: [], projekt: null } }));
+  await page.route(`${F}/aufgaben`, (r) => r.fulfill({ json: { bank: [{ konto: '1200', neu: 3, sicher: 1 }], ohneBeleg: 2, automatik: { zahlungen: 2, belege: 0 } } }));
+  await page.route(`${F}/aufgaben/ueberweisungen`, (r) => r.fulfill({ json: { anzahl: 1 } }));
+  await page.route(`${F}/belege/fehlend*`, (r) => r.fulfill({ json: r.request().url().includes('internenr') ? { anzahl: 1, buchungen: [huber], hinweis: null } : { anzahl: 2, buchungen: [huber, umbuchung], hinweis: null } }));
+  await page.route(`${F}/belege/*/pdf`, (r) => r.fulfill({ status: 404, json: { message: 'im Test ohne Vorschau' } }));
+  await page.route(`${F}/bank/abrufkonten`, (r) => r.fulfill({ json: { konten: [{ konto: '1200', iban: 'DE00', ibanRoh: 'DE00', zugang: 'tco.bank1' }] } }));
+  await page.route(`${F}/bank/eingang`, (r) => { gesendet.push({ url: 'eingang', body: r.request().postDataJSON() }); return r.fulfill({ json: {
+    konto: '1200', info: 'Abruf per FinTS, zuletzt 23.12.2026 06:30', iban: 'DE00', von: '2026-12-22', bis: '2026-12-23', endsaldo: 8321.82, saldoFi: 8272.72, hinweise: [], laeufe: [], automatik: null,
+    umsaetze: [umsatz(1, 'Gartencenter Lauer', 'Kartenzahlung Tannengrün', -64.9), umsatz(2, 'Karin Theis', 'Halle Dezember', 76, { positionen: [{ gkonto: '8003', betrag: 76 }], art: 'historie', herkunft: 'Historie (Name)' }),
+      umsatz(3, 'Tim Schorr', '2026_135', 38, { positionen: [{ gkonto: '8003', betrag: 38, rgnr: '2026_135' }], art: 'regel', sicher: true, sicherGrund: 'Rechnungsnummer genannt' })],
+  } }); });
+  for (const p of ['belege/zuordnen', 'kein-beleg', 'bank/entwurf', 'buchen']) {
+    await page.route(`${F}/${p}`, (r) => { gesendet.push({ url: p, body: r.request().postDataJSON() }); return r.fulfill({ json: { text: 'Gespeichert', warnungen: [] } }); });
+  }
+  return gesendet;
+}
+async function ansicht(page: Page, nach: 'neu' | 'bisher') {
+  const r = await page.request.put('/api/auth/einstellungen/fi.ansicht', { data: { wert: nach }, headers: { 'x-portal-request': '1' } });
+  expect(r.ok()).toBeTruthy();
+}
+test.afterEach(async ({ page }) => { await ansicht(page, 'bisher'); });
+
+test('Vorgabe ist die bisherige Ansicht; der Knopf schaltet um und wieder zurück', async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 950 });
+  await vorbereiten(page);
+  await ansicht(page, 'bisher');
+  await page.goto('/tco/fi');
+  await seiteFertig(page);
+  await expect(page.locator('.fi-n__aufgaben')).toHaveCount(0);
+  await page.locator('ui5-button', { hasText: 'Neue Ansicht' }).first().click();
+  await expect(page.locator('.fi-n__aufgabe')).toHaveCount(4);
+  await page.reload();
+  await expect(page.locator('.fi-n__aufgabe')).toHaveCount(4, { timeout: 20_000 });
+  await page.locator('ui5-button', { hasText: 'Bisherige Ansicht' }).first().click();
+  await expect(page.locator('.fi-n__aufgaben')).toHaveCount(0);
+});
+
+test('Liste: Suche, Filter, Vorzeichen und Beleg im Seitenbereich zuordnen', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const gesendet = await vorbereiten(page);
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi');
+  await expect(page.locator('.fi-n__zeile')).toHaveCount(5, { timeout: 20_000 });
+  await expect(page.locator('.fi-n__zeile').nth(1)).toContainText('−243,18');
+  await page.locator('ui5-segmented-button-item', { hasText: 'Rechnung offen (1)' }).click();
+  await expect(page.locator('.fi-n__zeile')).toHaveCount(1);
+  await page.locator('ui5-segmented-button-item', { hasText: 'Alle (5)' }).click();
+  await page.locator('ui5-input[accessible-name="Buchungen durchsuchen"]').locator('input').fill('243,18');
+  await expect(page.locator('.fi-n__zeile')).toHaveCount(1);
+  await page.locator('.fi-n__haupt').first().click();
+  await expect(page.locator('.fi-n__detail')).toContainText('Passender Beleg gefunden');
+  await page.locator('.fi-n__detail ui5-button', { hasText: /^Zuordnen$/ }).click();
+  await expect.poll(() => gesendet.find((g) => g.url === 'belege/zuordnen')?.body).toEqual({ internenr: ['36712'], doks: [3348], dauer: false });
+});
+
+test('Fehlende Belege: Enter ordnet den eindeutigen Treffer zu, danach „Kein Beleg nötig“ mit Grund', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const gesendet = await vorbereiten(page);
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi?seite=belege');
+  await expect(page.locator('.fi-n__reihe .fi-n__wahl')).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.locator('input[name="fi-n-beleg"]').first()).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fi-n__reihe .fi-n__wahl')).toHaveCount(1);
+  expect(gesendet.at(-1)).toEqual({ url: 'belege/zuordnen', body: { internenr: ['36712'], doks: [3348], dauer: false } });
+  // ohne Treffer tut Enter nichts
+  await page.keyboard.press('Enter');
+  expect(gesendet.filter((g) => g.url === 'belege/zuordnen')).toHaveLength(1);
+  await page.locator('ui5-button', { hasText: 'Kein Beleg nötig' }).click();
+  await page.locator('#fi-n-grund').locator('input').fill('Umbuchung vom Darlehen');
+  await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Übernehmen' }).click();
+  await expect(page.getByText('Alles erledigt')).toBeVisible();
+  expect(gesendet.at(-1)).toEqual({ url: 'kein-beleg', body: { internenr: ['36710'], grund: 'Umbuchung vom Darlehen' } });
+});
+
+test('Bankumsätze: ohne Automatik geladen, nach Handlungsbedarf sortiert, gebucht wird nur Bereites', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const gesendet = await vorbereiten(page);
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi?seite=bank');
+  await expect(page.locator('.fi-n__umsatz')).toHaveCount(3, { timeout: 20_000 });
+  expect(gesendet.find((g) => g.url === 'eingang')!.body.automatik).toBe(false);
+  await expect(page.locator('.fi-n__gruppe')).toHaveText([/Gegenkonto fehlt \(1\)/, /Bitte prüfen \(1\)/, /Bereit zum Buchen \(1\)/]);
+  await page.locator('.fi-n__umsatz', { hasText: 'Karin Theis' }).click();
+  await page.locator('.fi-n__detail label', { hasText: '2026_127' }).click();
+  await page.locator('.fi-n__detail ui5-button', { hasText: 'Passt, weiter' }).click();
+  await expect(page.locator('.fi-n__gruppe').last()).toContainText('Bereit zum Buchen (2)');
+  await expect.poll(() => gesendet.filter((g) => g.url === 'bank/entwurf').at(-1)?.body.daten).toMatchObject({ stand: 'bereit', positionen: [{ gkonto: '8003', rgnr: '2026_127' }] });
+  await page.locator('ui5-button', { hasText: '2 Umsätze buchen' }).click();
+  await expect.poll(() => gesendet.find((g) => g.url === 'buchen')?.body.umsaetze.map((u: any) => u.positionen[0].rgnr)).toEqual(['2026_127', '2026_135']);
+  await expect(page.locator('.fi-n__umsatz')).toHaveCount(1);
+});
+
+test('Handy: nichts ragt über den Bildschirm, die Buchung öffnet als Dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await vorbereiten(page);
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi');
+  await expect(page.locator('.fi-n__zeile')).toHaveCount(5, { timeout: 20_000 });
+  const rechts = await page.locator('.fi-n__zeile, .fi-n__aufgabe').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+  for (const r of rechts) expect(r).toBeLessThanOrEqual(390);
+  await page.locator('.fi-n__haupt').nth(1).click();
+  await expect(page.locator('ui5-dialog[open]')).toContainText('Passender Beleg gefunden');
+});

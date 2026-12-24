@@ -40,13 +40,15 @@ export const benachrichtigungSchema = z.object({
   absage: kanal,
   /** vorgemerkte Zeit ist frei geworden („Sag mir, wenn frei wird“, frei.ts); aus = kein Vormerken */
   frei: kanal,
+  /** freie Hallenstunden morgen – nur an Personen, die es selbst eingeschaltet haben (angebot.ts); aus = wird nicht angeboten */
+  angebot: kanal,
   /** Vorkasse (#558): reserviert – bitte bezahlen, bezahlt und gebucht, verfallen, Zahlung zu spät (vorkasse-mail.ts) */
   vorkasse: kanal,
 });
 export type Benachrichtigung = z.infer<typeof benachrichtigungSchema>;
 
 export const VORGABE: Benachrichtigung = {
-  bestaetigung: 'mail', aenderung: 'mail', erinnerung: 'push', erinnerung_stunden: 2, erinnerung_abo: false, absage: 'beide', frei: 'push_mail', vorkasse: 'mail',
+  bestaetigung: 'mail', aenderung: 'mail', erinnerung: 'push', erinnerung_stunden: 2, erinnerung_abo: false, absage: 'beide', frei: 'push_mail', angebot: 'push', vorkasse: 'mail',
 };
 
 export async function cfgLesen(db: Db = DB): Promise<Benachrichtigung> {
@@ -127,9 +129,9 @@ export function terminIcs(v: Pick<Verein, 'name' | 'strasse' | 'plz_ort'>, t: Te
 // Versand
 // ---------------------------------------------------------------------------
 
-export type Anlass = 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage' | 'frei' | 'vorkasse';
+export type Anlass = 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage' | 'frei' | 'angebot' | 'vorkasse';
 const PUSH_ART: Record<Anlass, string> = {
-  bestaetigung: PUSH.platzBuchung, aenderung: PUSH.platzBuchung, erinnerung: PUSH.platzErinnerung, absage: PUSH.platzAbsage, frei: PUSH.platzFrei,
+  bestaetigung: PUSH.platzBuchung, aenderung: PUSH.platzBuchung, erinnerung: PUSH.platzErinnerung, absage: PUSH.platzAbsage, frei: PUSH.platzFrei, angebot: PUSH.platzAngebot,
   vorkasse: PUSH.platzBuchung,
 };
 

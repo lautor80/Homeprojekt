@@ -112,8 +112,8 @@ test('Nutzung je Funktion: Klicks je App und Knopf sowie je Recht, mit Personen'
   assert.deepEqual(d.body.map((x: any) => [x.username, x.anzahl]), [['leser', 2]]);
 
   // je Recht: eine erfolgreiche Anfrage mit Recht zählt (Ansehen höchstens einmal je Minute), 403 zählt nicht
-  assert.equal((await leser('GET', '/api/admin/users')).status, 200);
-  assert.equal((await leser('GET', '/api/admin/users')).status, 200);
+  // gleichzeitig: der zweite Aufruf darf nicht zählen, während der Eintrag des ersten noch geschrieben wird (CI 23.12.2026: 2 statt 1)
+  for (const x of await Promise.all(Array.from({ length: 20 }, () => leser('GET', '/api/admin/users')))) assert.equal(x.status, 200);
   assert.equal((await leser('GET', '/api/statistik')).status, 403);
   // Erfasst wird im onResponse-Hook, also erst nachdem die Antwort beim Aufrufer ist – kurz warten, bis der Eintrag steht
   // (in der CI am 22.12.2026 einmal noch 0 statt 1)

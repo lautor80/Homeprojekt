@@ -143,6 +143,26 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.platz.angebot',
+    text: 'Platz buchen: freie Hallenstunden für morgen anbieten',
+    beschreibung: 'Schreibt am Vorabend allen, die es unter „Platz buchen → Freie Stunden anbieten lassen“ selbst eingeschaltet haben, wenn morgen zu ihren '
+      + 'Wunschzeiten die Halle frei ist – höchstens so oft je Woche, wie die Person gewählt hat, und nicht, wenn sie morgen schon spielt. Nur in der '
+      + 'Hallensaison (September bis April). Weg der Nachricht: Einstellungen → TC Oberthal → Tennishalle → Platzbuchung: Benachrichtigungen.',
+    bereich: 'Tennishalle → Platz buchen',
+    standardPlan: { art: 'taeglich', uhrzeit: '17:30', wochentage: [] },
+    recht: 'tco.platz:admin',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Platz buchen'));
+      if (aus) return aus;
+      const [{ angebotLauf }, { DB }] = await Promise.all([import('./platz/angebot.js'), import('./verein.js')]);
+      const r = await angebotLauf(DB);
+      if (!r.angeboten) return nichts(ctx, `Nichts angeboten (${r.geprueft} Person(en) mit passendem Wochentag, ${r.frei} freie Anfangszeiten morgen).`);
+      const t = `${r.angeboten} von ${r.geprueft} Person(en) freie Stunden angeboten.`;
+      ctx.log(t);
+      return t;
+    },
+  },
+  {
     id: 'tco.instandhaltung.lauf',
     text: 'Schadensmeldungen: Erinnerung bei Sicherheitsrisiko, Fotofrist, Platzampel',
     beschreibung: 'Erinnert Zuständige und Vorstand per E-Mail an Sicherheitsrisiken, die seit über 24 Stunden unverändert sind, und löscht Fotos '
@@ -199,7 +219,7 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.benutzer.rollenabgleich',
     text: 'Rollenabgleich der Vereinsbenutzer',
-    beschreibung: 'Mitglieder erhalten die Rollen „Mitglied“ und „Hallennutzer“, Nichtmitglieder verlieren „Mitglied“; Mannschaftsführer laut Gruppenzuordnung erhalten „Mannschaftsführer“, alle anderen verlieren sie. Wie der Knopf „Rollen prüfen“ '
+    beschreibung: 'Mitglieder erhalten die Rollen „Mitglied“ und „Hallennutzer“, Nichtmitglieder verlieren „Mitglied“; Mannschaftsführer laut Gruppenzuordnung erhalten „Mannschaftsführer“, alle anderen verlieren sie; Vorstandsämter erhalten die ihnen zugeordneten Rollen. Wie der Knopf „Rollen prüfen“ '
       + 'in der Benutzerverwaltung; ruht, wenn die Funktion „Rollenabgleich der Vereinsbenutzer“ abgeschaltet ist (auch von Hand).',
     bereich: 'Mitglieder → Zugänge',
     standardPlan: { art: 'intervall', minuten: 360 },
@@ -298,6 +318,19 @@ export const TCO_JOBS: JobDef[] = [
       if (!r.eingerichtet) return nichts(ctx, r.text);
       if (!r.ok) ctx.log(r.text, 'warnung');
       return r.ok ? r.text : `Facebook-Zugang nicht in Ordnung: ${r.text}`;
+    },
+  },
+  {
+    id: 'tco.bilder.verwendung',
+    text: 'Verwendete Bilder in Immich kennzeichnen',
+    beschreibung: 'Setzt in Immich das Schlagwort „Veröffentlicht“ mit dem Kanal (Homepage, Facebook, Instagram) an Fotos, die in einem veröffentlichten Beitrag stehen, und nimmt es wieder weg, wenn der Beitrag zurückgezogen ist.',
+    bereich: 'Mitglieder → Veröffentlichen',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.veroeffentlichen:edit',
+    ausfuehren: async (ctx) => {
+      const { schlagwoerterAbgleichen } = await import('./veroeffentlichen/bild-verwendung.js');
+      const r = await schlagwoerterAbgleichen();
+      return r.geaendert ? r.text : nichts(ctx, r.text);
     },
   },
   {
@@ -962,6 +995,24 @@ export const TCO_JOBS: JobDef[] = [
       const { withChange } = await db();
       const t = await autobuchenJob((fn) => withChange(aenderung(ctx, 'FI_AUTOMATIK'), (tx) => fn(tx)), (x) => ctx.log(x));
       return t ?? nichts(ctx, 'Keine sicheren Treffer in den abgerufenen Umsätzen (oder die Automatik ist aus).');
+    },
+  },
+  {
+    id: 'tco.fi.belegzuordnung',
+    text: 'Neue Belege der gebuchten Zahlung zuordnen',
+    beschreibung: 'Sucht zu jedem offenen Beleg in Paperless (z. B. aus dem Posteingang) die schon gebuchte Zahlung ohne Beleg. Nur wenn der Betrag genau '
+      + 'gleich ist und der Buchungstext den Absender nennt, wird zugeordnet – im Probelauf nur festgehalten. Passt nur der Betrag, steht der Treffer als '
+      + 'Vorschlag in der Liste. Gebucht wird nichts. Modus und Kontrollliste: FI-Belege → Automatik → Belege.',
+    bereich: 'Finanzen → FI-Belege',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.fi:buchen',
+    ausfuehren: async (ctx) => {
+      const { belegLauf, laufText } = await import('./fi/belegauto.js');
+      const { withChange } = await db();
+      const r = await belegLauf((fn) => withChange(aenderung(ctx, 'BELEG_ZUORDNEN'), (tx) => fn(tx)));
+      if (!r) return nichts(ctx, 'Ausgeschaltet oder Paperless nicht eingerichtet.');
+      for (const w of r.warnungen) ctx.log(w, 'warnung');
+      return laufText(r) || nichts(ctx, `${n(r.belege, 'offener Beleg', 'offene Belege')} geprüft – keine passende Zahlung ohne Beleg.`);
     },
   },
   {

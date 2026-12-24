@@ -37,7 +37,7 @@ export const K = {
     benutzerwahl: ['dokumenttyp', 'titel', 'notiz'],
   },
   mitgliedUnterlage: {
-    id: 'mitglied.unterlage', text: 'Mitglied – erzeugte Unterlage (Beitrittserklärung, SEPA-Mandat …)',
+    id: 'mitglied.unterlage', erzeugt: true, text: 'Mitglied – erzeugte Unterlage (Beitrittserklärung, SEPA-Mandat …)',
     beschreibung: 'PDFs, die das Portal aus den Mitgliedsdaten erzeugt und ablegt.',
     platzhalter: [...mitglied, { name: 'art', text: 'Art der Unterlage', beispiel: 'Beitrittserklaerung' }, { name: 'doktyp', text: 'Dokumenttyp laut Art', beispiel: 'Beitrittserklärung' }, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{art}_{nachname}_{vorname}', korrespondent: '{mitglied}', dokumenttyp: '{doktyp}', speicherpfad: 'Mitglieder', datum: '{heute}', notiz: '{art} erzeugt ({benutzer}, Vereinsportal)' },
@@ -48,13 +48,13 @@ export const K = {
     standard: { titel: '{datei|ohneEndung}', dokumenttyp: 'Aufnahmeantrag', speicherpfad: 'Mitglieder', datum: '{heute}' },
   },
   halleRechnung: {
-    id: 'halle.rechnung', text: 'Hallenrechnung',
+    id: 'halle.rechnung', erzeugt: true, text: 'Hallenrechnung',
     platzhalter: [{ name: 'rgnr', text: 'Rechnungsnummer', beispiel: '2026_015' }, { name: 'kunde', text: 'Kunde (Korrespondent)', beispiel: 'Meier Max' },
       { name: 'betrag', text: 'Rechnungsbetrag', beispiel: 160 }, { name: 'angelegt_am', text: 'Rechnungsdatum', beispiel: '2026-11-01' }, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: 'Hallenrechnung {rgnr}', korrespondent: '{kunde}', dokumenttyp: 'Hallenrechnung', speicherpfad: 'Buchhaltung', datum: '{angelegt_am}', felder: { Betrag: '{betrag}', DOKID: '{rgnr}' } },
   },
   fiKontoauszug: {
-    id: 'fi.kontoauszug', text: 'Kontoauszug (PDF per FinTS von der Bank abgerufen, FI-Belege)',
+    id: 'fi.kontoauszug', erzeugt: true, text: 'Kontoauszug (PDF per FinTS von der Bank abgerufen, FI-Belege)',
     beschreibung: 'PDF-Kontoauszüge, die der Bankabruf (Bankimport „Von der Bank abrufen“ bzw. Job „Kontoumsätze abrufen“) von der Bank holt. Eigener Dokumenttyp, damit sie nicht als offene FI-Belege im Bankimport erscheinen.',
     platzhalter: [{ name: 'iban', text: 'IBAN des Kontos', beispiel: 'DE02120300000000202051' }, { name: 'konto', text: 'Kontobezeichnung der Bank', beispiel: 'Girokonto' },
       { name: 'nummer', text: 'Auszugsnummer', beispiel: 12 }, { name: 'jahr', text: 'Jahr des Auszugs', beispiel: 2026 },
@@ -63,7 +63,7 @@ export const K = {
     standard: { titel: 'Kontoauszug {jahr}/{nummer} {konto}', dokumenttyp: 'Kontoauszug', speicherpfad: '{fi_belegpfad}', datum: '{bis}', notiz: 'Per FinTS abgerufen ({iban}, Vereinsportal)' },
   },
   fiKassensturz: {
-    id: 'fi.kassensturz', text: 'Kassensturz (Protokoll der Kassenzählung, FI-Belege)',
+    id: 'fi.kassensturz', erzeugt: true, text: 'Kassensturz (Protokoll der Kassenzählung, FI-Belege)',
     beschreibung: 'PDF, das beim Speichern eines Kassensturzes entsteht. Eigener Dokumenttyp, damit es nicht als offener FI-Beleg im Bankimport erscheint; „Differenz buchen“ verknüpft es mit der Differenzbuchung.',
     platzhalter: [{ name: 'konto', text: 'Kassenkonto', beispiel: '1000' }, { name: 'stichtag', text: 'Stichtag', beispiel: '2026-12-21' },
       { name: 'gezaehlt', text: 'gezähltes Bargeld', beispiel: 241 }, { name: 'differenz', text: 'Differenz zum Buchbestand', beispiel: -0.55 },
@@ -71,44 +71,44 @@ export const K = {
     standard: { titel: 'Kassensturz {konto} {stichtag}', dokumenttyp: 'Kassensturz', speicherpfad: '{fi_belegpfad}', datum: '{stichtag}', notiz: 'Kassensturz Nr. {nr}, Differenz {differenz} ({benutzer}, Vereinsportal)', felder: { Betrag: '{gezaehlt}' } },
   },
   jtNachweis: {
-    id: 'jt.nachweis', text: 'Zeitnachweis Jugendtraining',
+    id: 'jt.nachweis', erzeugt: true, text: 'Zeitnachweis Jugendtraining',
     platzhalter: [{ name: 'belegnr', text: 'Belegnummer', beispiel: 'JT_2026_10_MUSTER' }, { name: 'trainer', text: 'Trainer „Nachname Vorname“', beispiel: 'Muster Max' },
       { name: 'monat', text: 'Monat (JJJJMM)', beispiel: '202610' }, { name: 'betrag', text: 'Betrag', beispiel: 240 }, { name: 'stunden', text: 'Stunden', beispiel: 12 }, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{belegnr}', korrespondent: '{trainer}', dokumenttyp: 'Abrechnung Jugendtraining', speicherpfad: 'Buchhaltung', datum: '{heute}', felder: { Betrag: '{betrag}', DOKID: '{dokid}' } },
   },
   sollLauf: {
-    id: 'soll.lauf', text: 'Sollstellung (Lastschriftlauf)',
+    id: 'soll.lauf', erzeugt: true, text: 'Sollstellung (Lastschriftlauf)',
     platzhalter: [{ name: 'titel', text: 'Titel laut Lauf', beispiel: '2026_01_TCO_SOLLSTELLUNG_LAUF12' }, { name: 'laufid', text: 'Laufnummer', beispiel: '12' },
       { name: 'periode', text: 'Sollperiode (JJJJMM)', beispiel: '202601' }, { name: 'summe', text: 'Summe', beispiel: 12345.67 }, { name: 'anzahl', text: 'Anzahl Lastschriften', beispiel: 210 }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{titel}', korrespondent: '{verein}', dokumenttyp: 'Lastschrifteinzug', speicherpfad: 'Buchhaltung', datum: '{heute}', felder: { Betrag: '{summe}', DOKID: '{dokid}' } },
   },
   verzehr: {
-    id: 'clubhaus.verzehr', text: 'Verzehrbeleg Clubhaus (Gastbeleg / Sammelabrechnung)',
+    id: 'clubhaus.verzehr', erzeugt: true, text: 'Verzehrbeleg Clubhaus (Gastbeleg / Sammelabrechnung)',
     platzhalter: [{ name: 'rgnr', text: 'Belegnummer', beispiel: 'VZM-2026-11-0001' }, { name: 'person', text: 'Mitglied bzw. Gast „Nachname Vorname“ (Korrespondent)', beispiel: 'Muster Max' },
       { name: 'art', text: 'Gastbeleg / Sammelabrechnung', beispiel: 'Sammelabrechnung' }, { name: 'monat', text: 'Monat (JJJJMM, Sammelabrechnung)', beispiel: '202611' },
       { name: 'betrag', text: 'Betrag', beispiel: 38.5 }, { name: 'datum', text: 'Belegdatum', beispiel: '2026-11-30' }, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: 'Verzehr {rgnr}', korrespondent: '{person}', dokumenttyp: 'Verzehrbeleg', speicherpfad: 'Buchhaltung', datum: '{datum}', felder: { Betrag: '{betrag}', DOKID: '{rgnr}' } },
   },
   clubhaus: {
-    id: 'clubhaus.abrechnung', text: 'Clubhausabrechnung (Forderungsliste)',
+    id: 'clubhaus.abrechnung', erzeugt: true, text: 'Clubhausabrechnung (Forderungsliste)',
     platzhalter: [{ name: 'titel', text: 'Titel laut Abrechnung', beispiel: 'Clubhausabrechnung 2026_10' }, { name: 'jahr', text: 'Jahr', beispiel: 2026 }, { name: 'monat', text: 'Monat', beispiel: 10 },
       { name: 'kontostand', text: 'offener Betrag', beispiel: 1234.5 }, { name: 'wirt', text: 'Pächter (Korrespondent)', beispiel: 'Wirt Willi' }, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{titel}', korrespondent: '{wirt}', speicherpfad: 'Buchhaltung', datum: '{heute}', felder: { Betrag: '{kontostand}', DOKID: '{dokid}' } },
   },
   abschluss: {
-    id: 'abschluss.jahr', text: 'Jahresabschluss',
+    id: 'abschluss.jahr', erzeugt: true, text: 'Jahresabschluss',
     platzhalter: [{ name: 'titel', text: 'Titel laut Abschluss', beispiel: 'Jahresabschluss 2026' }, { name: 'jahr', text: 'Jahr', beispiel: 2026 }, { name: 'ergebnis', text: 'Ergebnis', beispiel: 4321 }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{titel}', korrespondent: '{verein}', speicherpfad: 'Buchhaltung', datum: '{jahr}-12-31', felder: { Betrag: '{ergebnis}', DOKID: '{dokid}' } },
   },
   haushalt: {
-    id: 'haushalt.plan', text: 'Haushaltsplan',
+    id: 'haushalt.plan', erzeugt: true, text: 'Haushaltsplan',
     beschreibung: 'PDF des Haushaltsplans für die Mitgliederversammlung (App Haushaltsplan → PDF → In Paperless ablegen).',
     platzhalter: [{ name: 'titel', text: 'Titel laut Plan', beispiel: 'Haushaltsplan 2027' }, { name: 'jahr', text: 'Geschäftsjahr des Plans', beispiel: 2027 }, { name: 'fassung', text: 'Fassung', beispiel: 1 },
       { name: 'status', text: 'Status der Fassung', beispiel: 'vom Vorstand beschlossen' }, { name: 'ergebnis', text: 'geplantes Ergebnis', beispiel: 4321 }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{titel}', korrespondent: '{verein}', speicherpfad: 'Buchhaltung', datum: '{heute}', felder: { Betrag: '{ergebnis}', DOKID: '{dokid}' } },
   },
   projekt: {
-    id: 'projekt.antrag', text: 'Projektantrag',
+    id: 'projekt.antrag', erzeugt: true, text: 'Projektantrag',
     beschreibung: 'PDF des Projektantrags mit Kosten, Finanzierung, Terminplan, Arbeitseinsatz und Material (App Projekte → Antrag → In Paperless ablegen).',
     platzhalter: [{ name: 'titel', text: 'Titel des Antrags', beispiel: 'Projektantrag Flutlicht Platz 3' }, { name: 'projekt', text: 'Bezeichnung des Projekts', beispiel: 'Flutlicht Platz 3' },
       { name: 'projektnr', text: 'Projektnummer der FI-Buchungen', beispiel: 'P2027-01' }, { name: 'status', text: 'Status des Projekts', beispiel: 'beantragt' },
@@ -116,7 +116,7 @@ export const K = {
     standard: { titel: '{titel}', korrespondent: '{verein}', speicherpfad: 'Buchhaltung', datum: '{heute}', felder: { Betrag: '{kosten}', DOKID: '{dokid}' } },
   },
   foerderung: {
-    id: 'projekt.foerderung', text: 'Förderschreiben (Antrag, Verwendungsnachweis)',
+    id: 'projekt.foerderung', erzeugt: true, text: 'Förderschreiben (Antrag, Verwendungsnachweis)',
     beschreibung: 'Fertige Fassung eines Förderschreibens zu einem Projekt (App Projekte → Reiter Förderung → Schreiben → In Paperless ablegen).',
     platzhalter: [{ name: 'titel', text: 'Titel des Schreibens', beispiel: 'Antrag Zuschuss Hallenbeleuchtung – Ministerium' }, { name: 'projekt', text: 'Bezeichnung des Projekts', beispiel: 'Hallenbeleuchtung' },
       { name: 'projektnr', text: 'Projektnummer der FI-Buchungen', beispiel: 'P2025-03' }, { name: 'foerderstelle', text: 'Förderstelle', beispiel: 'Ministerium für Inneres, Bauen und Sport' },
@@ -125,7 +125,7 @@ export const K = {
     standard: { titel: '{titel}', korrespondent: '{foerderstelle}', speicherpfad: 'Buchhaltung', datum: '{datum}', felder: { DOKID: '{dokid}' } },
   },
   lsvs: {
-    id: 'lsvs.bestandsmeldung', text: 'LSVS-Bestandsmeldung (Ausdruck eines Laufs)',
+    id: 'lsvs.bestandsmeldung', erzeugt: true, text: 'LSVS-Bestandsmeldung (Ausdruck eines Laufs)',
     beschreibung: 'Ausdruck der Zahlen, die mit einem Lauf der LSVS-Bestandsmeldung als Austauschdatei für das LSVSnet erzeugt wurden.',
     platzhalter: [{ name: 'titel', text: 'Titel laut Lauf', beispiel: 'LSVS-Bestandsmeldung 2027 (Lauf 3)' }, { name: 'jahr', text: 'Jahr des Stichtags', beispiel: 2027 },
       { name: 'stichtag', text: 'Stichtag', beispiel: '2027-01-01' }, { name: 'lauf', text: 'Laufnummer', beispiel: 3 }, { name: 'anzahl', text: 'gemeldete Mitglieder', beispiel: 312 },
@@ -133,7 +133,7 @@ export const K = {
     standard: { titel: '{titel}', korrespondent: '{verein}', speicherpfad: 'Mitglieder', datum: '{stichtag}', notiz: 'LSVS-Bestandsmeldung Lauf {lauf}: {anzahl} Mitglieder ({benutzer}, Vereinsportal)', felder: { DOKID: '{dokid}' } },
   },
   rundschreiben: {
-    id: 'rundschreiben', text: 'Rundschreiben (Ausdruck mit Versandprotokoll)',
+    id: 'rundschreiben', erzeugt: true, text: 'Rundschreiben (Ausdruck mit Versandprotokoll)',
     beschreibung: 'Ausdruck eines per E-Mail versandten Rundschreibens: Text, Anhänge, Versandprotokoll je Empfänger und die nicht per E-Mail Erreichten.',
     platzhalter: [{ name: 'titel', text: 'Titel „Rundschreiben <Nr.> – <Betreff>“', beispiel: 'Rundschreiben 12 – Einladung zur Mitgliederversammlung' },
       { name: 'nummer', text: 'Nummer des Rundschreibens', beispiel: 12 }, { name: 'betreff', text: 'Betreff', beispiel: 'Einladung zur Mitgliederversammlung' },
@@ -143,7 +143,7 @@ export const K = {
     standard: { titel: '{titel}', korrespondent: '{verein}', speicherpfad: 'Mitglieder', datum: '{datum}', notiz: 'Rundschreiben {nummer}: {gesendet} E-Mails gesendet, {fehler} Fehler, {ohne_mail} ohne E-Mail-Adresse ({benutzer}, Vereinsportal)', felder: { DOKID: '{dokid}' } },
   },
   zuwendung: {
-    id: 'zuwendung.bestaetigung', text: 'Zuwendungsbestätigung (Doppel)',
+    id: 'zuwendung.bestaetigung', erzeugt: true, text: 'Zuwendungsbestätigung (Doppel)',
     beschreibung: 'Doppel jeder ausgestellten Zuwendungsbestätigung (Einzel- bzw. Sammelbestätigung über Geldspenden) – es ist nach § 50 Abs. 7 EStDV aufzubewahren.',
     platzhalter: [{ name: 'nummer', text: 'Nummer der Bestätigung', beispiel: 'ZB-2026-0007' }, { name: 'spender', text: 'Spender „Nachname Vorname“ (Korrespondent)', beispiel: 'Muster Max' },
       { name: 'name', text: 'Spender, wie gedruckt', beispiel: 'Max Muster' }, { name: 'art', text: 'Einzelbestätigung / Sammelbestätigung', beispiel: 'Sammelbestätigung' },
@@ -155,7 +155,7 @@ export const K = {
     },
   },
   ihMeldung: {
-    id: 'instandhaltung.meldung', text: 'Schadensmeldung (Formular Instandhaltung)',
+    id: 'instandhaltung.meldung', erzeugt: true, text: 'Schadensmeldung (Formular Instandhaltung)',
     beschreibung: 'Formular einer Schadensmeldung mit Protokoll und Fotos – abgelegt beim Abschluss oder bei der Weitergabe (z. B. an eine Fremdfirma); jede weitere Ablage wird eine neue Version desselben Dokuments.',
     platzhalter: [{ name: 'nummer', text: 'Meldungsnummer', beispiel: 'SM-2026-0007' }, { name: 'anlage', text: 'Wo (Ort/Anlage)', beispiel: 'Platz 3' },
       { name: 'gruppe', text: 'Gruppe des Orts', beispiel: 'Außenplätze' }, { name: 'kategorie', text: 'Kategorie', beispiel: 'Netz/Pfosten' },
@@ -171,7 +171,7 @@ export const K = {
     },
   },
   vsProtokoll: {
-    id: 'vorstand.protokoll', text: 'Protokoll einer Vorstandssitzung (bei Freigabe)',
+    id: 'vorstand.protokoll', erzeugt: true, text: 'Protokoll einer Vorstandssitzung (bei Freigabe)',
     beschreibung: 'Das Protokoll-PDF mit Signaturen wird bei der Freigabe abgelegt; nach Rücknahme und erneuter Freigabe als neue Version desselben Dokuments. Korrespondent ist, wer freigibt; Datum ist der Tag der Sitzung.',
     platzhalter: [{ name: 'nummer', text: 'Sitzungsnummer', beispiel: 'VS 2026/06' }, { name: 'titel', text: 'Titel der Sitzung', beispiel: 'Vorstandssitzung Juni' },
       { name: 'art', text: 'Art der Sitzung', beispiel: 'Vorstandssitzung' }, { name: 'datum', text: 'Tag der Sitzung', beispiel: '2026-06-12' },
@@ -183,7 +183,7 @@ export const K = {
     },
   },
   vsUmlauf: {
-    id: 'vorstand.umlauf', text: 'Umlaufbeschluss des Vorstands (Stimmliste)',
+    id: 'vorstand.umlauf', erzeugt: true, text: 'Umlaufbeschluss des Vorstands (Stimmliste)',
     beschreibung: 'Nach dem Abschluss eines Umlaufbeschlusses wird die Stimmliste (Wortlaut, Stimme und Zeitpunkt je Vorstandsmitglied, Ergebnis) als PDF abgelegt. Datum ist der Tag des Abschlusses.',
     platzhalter: [{ name: 'nummer', text: 'Beschlussnummer (nur angenommen)', beispiel: 'B 2026/014' }, { name: 'titel', text: 'Titel des Umlaufs', beispiel: 'Neue Netze Platz 1–3' },
       { name: 'ergebnis', text: 'Ergebnis', beispiel: 'angenommen' }, { name: 'datum', text: 'Tag des Abschlusses', beispiel: '2026-12-19' },
@@ -207,7 +207,7 @@ export const K = {
     },
   },
   schluesselAusgabe: {
-    id: 'schluessel.ausgabe', text: 'Schlüsselausgabe (Hallenschlüssel)',
+    id: 'schluessel.ausgabe', erzeugt: true, text: 'Schlüsselausgabe (Hallenschlüssel)',
     beschreibung: 'Beleg zur Ausgabe eines Hallenschlüssels mit der Online-Quittung des Empfängers; nach der Quittung wird derselbe Beleg als neue Version abgelegt.',
     platzhalter: [{ name: 'nummer', text: 'Vorgangsnummer', beispiel: 'SV-2026-0007' }, { name: 'person', text: 'Person „Nachname Vorname“ (Korrespondent)', beispiel: 'Muster Max' },
       { name: 'name', text: 'Person „Vorname Nachname“', beispiel: 'Max Muster' }, { name: 'adrnr', text: 'Adressnummer', beispiel: '0000000042' },
@@ -221,7 +221,7 @@ export const K = {
     },
   },
   schluesselRueckgabe: {
-    id: 'schluessel.rueckgabe', text: 'Schlüsselrückgabe (Hallenschlüssel)',
+    id: 'schluessel.rueckgabe', erzeugt: true, text: 'Schlüsselrückgabe (Hallenschlüssel)',
     beschreibung: 'Beleg zur Rückgabe eines Hallenschlüssels mit der Empfangsbestätigung des TCO.',
     platzhalter: [{ name: 'nummer', text: 'Vorgangsnummer', beispiel: 'SV-2026-0007' }, { name: 'person', text: 'Person „Nachname Vorname“ (Korrespondent)', beispiel: 'Muster Max' },
       { name: 'name', text: 'Person „Vorname Nachname“', beispiel: 'Max Muster' }, { name: 'adrnr', text: 'Adressnummer', beispiel: '0000000042' },

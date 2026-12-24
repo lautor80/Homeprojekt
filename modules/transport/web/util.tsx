@@ -44,6 +44,8 @@ export interface Auftrag {
 export interface ListRow {
   auftragsnr: string; kennzeichen: string | null; art: string; anlagedatum: string | null; kunde: string; unternehmer: string;
   route: string; ladedatum: string | null; ek: number; vk: number; betrag: number; faktura: string | null;
+  /** Rechnungsbetrag ohne Mehrwertsteuer */
+  netto: number;
   fakturadatum: string | null; status: 'Offen' | 'Fakturiert' | 'Ohne Rechnung'; dokFehlen: boolean;
   /** Anzahl Fahrten (1 = nur der Auftrag selbst), alle Unternehmer für die Suche, Abschluss ohne Rechnung */
   fahrten: number; unternehmerNamen: string; abgeschlossenAm: string | null; abgeschlossenGrund: string | null;

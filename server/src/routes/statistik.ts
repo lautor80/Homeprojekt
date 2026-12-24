@@ -34,6 +34,8 @@ const NICHT_ZAEHLEN = /^\/api\/(statistik|nutzung)(\/|$)/;
  * Prüfungen innerhalb eines Handlers (can()) und Schnittstellen ohne Recht werden nicht erfasst.
  */
 export function registerFunktionsNutzung(app: FastifyInstance) {
+  // Ansehen, dessen Eintrag gerade geschrieben wird: Ein gleichzeitiger zweiter Aufruf sieht ihn in der Datenbank noch nicht
+  const unterwegs = new Set<string>();
   app.addHook('onResponse', async (req, reply) => {
     const recht = req.funktion;
     const userId = req.user?.id;
@@ -42,12 +44,18 @@ export function registerFunktionsNutzung(app: FastifyInstance) {
     if (!route || NICHT_ZAEHLEN.test(route)) return;
     const aendern = !['GET', 'HEAD'].includes(req.method);
     const pfad = `${req.method} ${route}`.slice(0, 200);
+    const schluessel = `${userId}|${recht}|${pfad}`;
+    if (!aendern) {
+      if (unterwegs.has(schluessel)) return;
+      unterwegs.add(schluessel);
+    }
     await sql`insert into core.nutzung (user_id, art, pfad, recht, aendern)
               select ${userId}::uuid, 'FUNKTION', ${pfad}, ${recht}, ${aendern}
                where exists (select 1 from core.users where id::text = ${userId})
                  and (${aendern} or not exists (select 1 from core.nutzung where art = 'FUNKTION' and recht = ${recht}
                         and user_id::text = ${userId} and pfad = ${pfad} and zeit > now() - interval '1 minute'))`
-      .catch((e) => req.log.warn({ err: e }, 'Nutzung je Funktion nicht erfasst'));
+      .catch((e) => req.log.warn({ err: e }, 'Nutzung je Funktion nicht erfasst'))
+      .finally(() => { if (!aendern) unterwegs.delete(schluessel); });
   });
 }
 

@@ -399,6 +399,19 @@ export const MAILTEXTE: MailtextDef[] = [
         + `Viele Grüße\n${v.name}`,
     }),
   },
+  {
+    schluessel: 'mitglied.fotoeinwilligung', bereich: 'Mitglieder', name: 'Foto-Einwilligung nachholen',
+    wann: 'Mitglieder → Foto-Einwilligungen → E-Mail senden – an Mitglieder, die noch nicht geantwortet haben, je Adresse eine E-Mail',
+    platzhalter: { Namen: 'Vornamen der Personen, um die es geht', Links: 'persönliche Links zum Antworten' }, pflicht: ['Links'],
+    standard: (v) => ({
+      betreff: `${v.name}: Dürfen wir Fotos mit dir zeigen?`,
+      text: 'Hallo {Namen},\n\nbei Turnieren, Festen und im Training entstehen Fotos, die wir gern auf der Homepage und in den sozialen Medien des Vereins zeigen. '
+        + 'Dafür brauchen wir deine Einwilligung, und von dir liegt uns noch keine Antwort vor.\n\nHier antwortest du mit Ja oder Nein, ohne Anmeldung:\n{Links}\n\n'
+        + 'Die Einwilligung ist freiwillig. Ein Nein hat keine Nachteile, und du kannst deine Antwort jederzeit ändern. Für Kinder antworten bitte die Eltern.\n'
+        + 'Der Link ist persönlich, bitte nicht weitergeben. Er gilt 90 Tage.\n\n'
+        + `Viele Grüße\n${v.name}`,
+    }),
+  },
   rahmen('schluessel.rahmen', 'Hallenschlüssel', 'Hallenschlüssel: Benachrichtigungen an Mitglied und Schlüsselwart zu Antrag, Ausgabe und Rückgabe'),
   rahmen('instandhaltung.rahmen', 'Instandhaltung', 'Schaden melden und Instandhaltung: Benachrichtigungen an Melder und Zuständige'),
   // ---- Verzehr (verzehr/beleg.ts)

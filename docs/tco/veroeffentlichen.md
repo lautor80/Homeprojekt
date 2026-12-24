@@ -14,11 +14,17 @@ auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/ve
    Das erste Bild steht oben im Beitrag und ist das Beitragsbild. Je Bild eine **Bildbeschreibung** (Alternativtext, leer = Titel). Statt leer zu beginnen: **Aus Termin / Spielbericht** (Termin des Vereinskalenders
    oder Mannschaftsergebnis eines Spieltags; bei Spielberichten nur das Mannschaftsergebnis, keine Einzelspieler).
    **Bilder** kommen auf drei Wegen: *Bild hinzufügen* (Datei vom Gerät), *Kamera* (am Handy direkt aufnehmen) oder
-   *Aus Immich*: „Aus den Alben wählen“ (Album, Miniaturen, Foto antippen – derselbe Dialog wie in den Folien) oder das Foto in Immich öffnen, die Adresse aus dem Browser kopieren (`…/photos/…`, auch aus einem Album
+   *Aus Immich*: „Aus den Alben wählen“ (Album, Miniaturen, **mehrere Fotos antippen**, sie kommen in dieser Reihenfolge in den Beitrag; höchstens so viele, wie noch frei sind) oder das Foto in Immich öffnen, die Adresse aus dem Browser kopieren (`…/photos/…`, auch aus einem Album
    oder einer Freigabe) und einfügen. Das Portal holt über die Schnittstelle Immich die verkleinerte Fassung und
    speichert sie am Beitrag; der Beitrag hängt danach nicht mehr an Immich. Der Knopf erscheint nur, wenn Immich unter
    *Administration → Schnittstellen → Immich* eingerichtet ist, und das Foto muss für den Benutzer des API-Schlüssels
-   sichtbar sein. Der Link auf ein ganzes Album oder ein Video wird mit einer Erklärung abgelehnt.
+   sichtbar sein. **Aus einem Termin** angelegt (23.12.2026): *Aus Immich* öffnet gleich das Album der Veranstaltung
+   ([Vereinskalender](vereinskalender.md), „Bilder zu Veranstaltungen“; Feld `immich_album` am Beitrag). Es geht nie ein ganzes Album
+   hinaus, nur die gewählten Fotos. **Schon verwendet** (23.12.2026, `veroeffentlichen/bild-verwendung.ts`): Das Portal merkt sich die Kennung des
+   Fotos am Bild (`pub_bilder.immich_id`), die Auswahl zeigt die Kanäle, und der stündliche Job `tco.bilder.verwendung` setzt in Immich das
+   Schlagwort „Veröffentlicht/<Kanal>“ (Rechte `tag.create`, `tag.asset`); früher übernommene Fotos sind nicht erfasst. Ob alle Abgebildeten zugestimmt haben, prüft der Pressewart von Hand,
+   eine Gesichtserkennung gibt es bewusst nicht. Instagram nimmt kein WebP: In Immich muss das Format der **Vorschau** JPEG sein (Standard).
+   Der Link auf ein ganzes Album oder ein Video wird mit einer Erklärung abgelehnt.
 2. **Bildrechte:** je Bild die Frage „Sind Personen erkennbar?“. Bei „Ja“ werden die Mitglieder markiert; das Portal
    liest die Einwilligung aus dem Mitgliedsstamm (Feld „Verwendung Bild/Name“ aus dem Mitgliedsantrag).
    - Fehlt bei einer markierten Person die Einwilligung, lässt sich der Beitrag **nicht einreichen**.
@@ -150,7 +156,7 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 
 ## 4. Was übertragen wird
 
-- Hochgeladene Bilder werden schon im Browser verkleinert (längste Seite 1600 px, JPEG), aus Immich kommt die Vorschau-Fassung (JPEG oder WebP). Alle werden auf dem Server ohne Ort (GPS) und
+- Hochgeladene Bilder werden schon im Browser verkleinert (längste Seite 1600 px, JPEG), aus Immich kommt die Vorschau-Fassung (JPEG oder WebP). Der Server rechnet beide auf höchstens **1080 Pixel Breite** herunter (`fuerBeitrag`, Torsten 23.12.2026; WebP bleibt), ebenso Instagram. Das Original liegt unverändert in Immich. Alle werden auf dem Server ohne Ort (GPS) und
   Kameradaten gespeichert. Höchstens 4 MB je Bild.
 - WordPress bekommt den Beitrag im **Aufbau der neuen Homepage** als Blöcke des Editors, dort also normal weiter bearbeitbar:
   erstes Bild (Fassung „large“), Absätze und Listen, Link „Mehr erfahren“, weitere Bilder als Galerie (2 oder 3 Spalten, ein

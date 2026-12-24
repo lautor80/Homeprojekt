@@ -13,7 +13,7 @@ import {
   abrufen, abrufKonten, auftraegeLesen, BANK_VERBINDUNGEN, eingangIban, eingangLesen, einrichten, sendeDatenLesen, senden, verfahrenSpeichern,
   vorgangAntworten, vorgangStarten, zugaengeLesen,
 } from './bankabruf.js';
-import { bankAbgleich } from './bank.js';
+import { mitEntwurf } from './entwurf.js';
 import { offeneBelege, type OffenerBeleg } from './belege.js';
 import { abgleichMitAutomatik, P_FI, sapNachziehen } from './routes.js';
 
@@ -113,8 +113,9 @@ export async function bankabrufRoutes(app: FastifyInstance) {
     }
     const { r, automatik } = await abgleichMitAutomatik(req, b.konto, d, offen, b.automatik);
     const sb = bankSchutz(req);
-    const umsaetze = sb.klar ? r.umsaetze
-      : r.umsaetze.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
+    const alle = await mitEntwurf(DB, b.konto, r.umsaetze);
+    const umsaetze = sb.klar ? alle
+      : alle.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
     return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise], automatik };
   });
 

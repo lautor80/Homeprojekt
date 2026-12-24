@@ -13,6 +13,7 @@ import { BusinessError } from '../../../server/src/errors.js';
 import { halleRoutes, P_HALLE } from './halle/routes.js';
 import { halleLastschriftRoutes, P_HALLE_LS } from './halle/lastschrift-routes.js';
 import { fiRoutes, P_FI } from './fi/routes.js';
+import { fiAnsichtRoutes } from './fi/ansicht-routes.js';
 import { kontenfindungRoutes } from './fi/kontenfindung.js';
 import { bankabrufRoutes } from './fi/bankabruf-routes.js';
 import { P_SOLL, sollRoutes } from './soll/routes.js';
@@ -220,6 +221,7 @@ async function routes(app: FastifyInstance) {
   await platzRoutes(app);
   await aushangRoutes(app);
   await fiRoutes(app);
+  await fiAnsichtRoutes(app);
   await kontenfindungRoutes(app);
   await bankabrufRoutes(app);
   await sollRoutes(app);
@@ -370,7 +372,7 @@ const tco: ServerModule = {
     { area: 'Einstellungen', app: 'Stammdaten', id: P.import, text: 'Übernahme der SAP-Tabellen (CSV)', requires: [P.stammdaten] },
     { area: 'Einstellungen', app: 'Online-Zahlung', id: P_OZ.admin, requires: [P_OZ.display], text: 'Online-Zahlung einrichten: Anbieter ein- und ausschalten, Verrechnungskonten, wofür online bezahlt werden kann (Hallenrechnung, Teilnahmegebühr, Gutschein-Kauf), Klärungsfälle als erledigt vermerken' },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:display', text: 'Claude-Verbrauch von TC Oberthal ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → TC Oberthal)' },
-    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:edit', text: 'Claude-Verbrauch von TC Oberthal: Admin-Schlüssel von Anthropic und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:edit', text: 'Claude-Verbrauch von TC Oberthal: Admin-Schlüssel von Anthropic und OpenAI und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
 
     { area: 'Mitglieder', app: 'Mitglieder', id: P_MG.display, text: 'Mitglieder anzeigen (Stammdaten, Verträge, SEPA, Dokumente)' },
     { area: 'Mitglieder', app: 'Mitglieder', id: P_MG.edit, text: 'Mitglieder pflegen: Neuanlage, Stammdaten, Verträge, Austritt, Gruppen zuordnen, Unterlagen ablegen und versenden (Bankverbindung ändern: siehe Datenschutz)' },
@@ -398,7 +400,8 @@ const tco: ServerModule = {
     { area: 'Mitglieder', app: 'Geburtstage und Jubiläen', id: P_JUB.display, text: 'Geburtstage und Jubiläen ansehen: Vereinsjubiläen nach Eintrittsdatum, Ehrungen, CSV und Druckliste – alle und runde Geburtstage, die Geburtstage der nächsten 30 Tage, Ehrungen zu Geburtstagen und gesendete Glückwünsche nur zusammen mit „Mitglieder anzeigen“', requires: [P_MG.display] },
     { area: 'Mitglieder', app: 'Geburtstage und Jubiläen', id: P_JUB.edit, text: 'Ehrungen festhalten, ändern und zurücknehmen (geehrt am, durch wen, Notiz), sonstige Ehrungen erfassen; Stufen der runden Geburtstage und der Vereinsjubiläen pflegen – Administration → Einstellungen → TC Oberthal', requires: [P_JUB.display] },
     { area: 'Mitglieder', app: 'Geburtstage und Jubiläen', id: P_JUB.gruss, text: 'Mitgliedern per E-Mail gratulieren (Geburtstag, Vereinsjubiläum): HTML-E-Mail mit Vereinslogo und änderbarem Text, Testmail, „Allen heute gratulieren“ – nur zusammen mit „Mitglieder anzeigen“', requires: [P_JUB.display, P_MG.display] },
-    { area: 'Mitglieder', app: 'Datenauskunft', id: P_DA.display, text: 'Datenauskunft (Art. 15 DSGVO) zu einem Mitglied erzeugen: alle zur Person gespeicherten Daten als Ansicht, PDF und JSON (Bankdaten nur mit der Bankdaten-Berechtigung im Klartext), Protokoll der Auskünfte; Übersicht der Löschfristen ausgetretener Mitglieder mit CSV – reine Auswertung, es wird nichts gelöscht' },
+    { area: 'Mitglieder', app: 'Datenauskunft', id: P_DA.display, text: 'Datenauskunft (Art. 15 DSGVO) zu einem Mitglied erzeugen: alle zur Person gespeicherten Daten als Ansicht, PDF und JSON (Bankdaten nur mit der Bankdaten-Berechtigung im Klartext), Protokoll der Auskünfte; Übersicht der Löschfristen ausgetretener Mitglieder mit CSV' },
+    { area: 'Mitglieder', app: 'Datenauskunft', id: P_DA.bereinigen, text: 'Daten ausgetretener Mitglieder endgültig entfernen: Kontakt- und Bankdaten, sobald nichts mehr offen ist, und nach Ablauf der Aufbewahrungsfrist auch Name und Nummer – lässt sich nicht rückgängig machen', requires: [P_DA.display] },
     { area: 'Mitglieder', app: 'Datenauskunft', id: P_DA.admin, text: 'Einstellungen der Datenauskunft pflegen: Aufbewahrungsfrist in Jahren, Texte des Deckblatts (Zwecke, Empfänger, Speicherdauer, Hinweis) – Administration → Einstellungen → TC Oberthal', requires: [P_DA.display] },
 
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.display, text: 'Spielerdaten anzeigen: ID-Nr. und LK der Mitglieder' },

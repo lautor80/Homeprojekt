@@ -1,0 +1,10 @@
+/* Bilder einer Person (BilderPerson) und Bild unkenntlich machen (BildUnkenntlich) */
+.portal-bp__raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; }
+.portal-bp__bild { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.portal-bp__bild img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.5rem; background: var(--sapNeutralBackground, #eff1f2); }
+.portal-bp__bild:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0032a5); outline-offset: 2px; border-radius: 0.5rem; }
+.portal-unk { position: relative; display: inline-block; max-width: 100%; line-height: 0; cursor: crosshair; touch-action: none; user-select: none; }
+.portal-unk img { max-width: 100%; max-height: 62vh; }
+.portal-unk__stelle { position: absolute; box-sizing: border-box; padding: 0; }
+.portal-unk__stelle { border: 2px solid var(--sapNegativeElementColor, #f53232); backdrop-filter: blur(12px); }
+.portal-unk__weg { position: absolute; top: -0.9rem; right: -0.9rem; width: 1.8rem; height: 1.8rem; line-height: 1; border: 0; border-radius: 50%; font-size: 1.1rem; cursor: pointer; color: #fff; background: var(--sapNegativeElementColor, #f53232); }

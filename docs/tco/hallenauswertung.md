@@ -15,6 +15,7 @@ Konzept 17.12.2026 (Mockup: Projektordner `Konzepte/hallenbuchung-auswertung/`),
 - Jugendtraining hat keinen Betrag, ist kein Bucher (nicht in Rangliste, aktiven Bucher, Neu/Fehlen, Konzentration, Storno-Quote) und erscheint als eigene Gruppe ohne Bucher.
 - Auslastung = belegte Platzminuten / buchbare Platzminuten (Wochentage und Buchungszeiten der aktiven Hallenplätze), je Wochentag und Stunde und gesamt.
 - Betrag = `bookings.preis`, sonst Summe aus `halle_preisteile`; Jugendtraining 0.
+- **Abo-Betrag (behoben 23.12.2026):** Der Abo-Preis gilt einmal für die ganze Serie, steht aber an jedem Termin. Er wird deshalb durch die Zahl der nicht stornierten Termine der Serie geteilt (vorher zählte er je Termin voll, der Umsatz war um ein Vielfaches zu hoch). Abo zum festen Betrag: der Einzelpreis am Termin; Abo mit Einzelabrechnung: der Einzelpreis aus `halle_preisteile` (0, bis der Job gelaufen ist). Test `server/test/tco_hallen_auswertung_abo.test.ts`.
 - Vorlauf = Spieltag − Tag der Buchung (`erstellt_um` in Europe/Berlin, sonst `erstellt`), nur Einzel. Verteilung (`vorlaufVerteilung`) für die Saison und je Heatmap-Feld; das Diagramm folgt dem angeklickten Feld.
 - Namen nur mit `tco.werte:einzeln`, sonst „Bucher n“; Liste der 25 aktivsten. „Fehlen“ = Vorsaison ≥ 10 Std, diese Saison noch keine Buchung.
 - Hinweise aus festen Regeln (≥ 90 %, < 15 %, ±5 % zum Vorjahr, Storno +2 Punkte).

@@ -8,11 +8,11 @@ flowchart LR
   subgraph CLIENT["Endnutzer · Client-Zugang"]
     BROWSER["Browser"]
     PHONE["Smartphone"]
-    OEFF["Öffentliche Seiten<br/>/beitritt · /schnuppertraining · /registrierung-bestaetigen · /einladung · /schluessel-quittung · /zahlung-ergebnis · /aufgabe · /notfall · /turnier · /turnier-live · /umfrage · /turnier-mein · /turnier-platz"]
+    OEFF["Öffentliche Seiten<br/>/beitritt · /schnuppertraining · /registrierung-bestaetigen · /einladung · /schluessel-quittung · /zahlung-ergebnis · /aufgabe · /notfall · /turnier · /turnier-live · /umfrage · /foto-einwilligung · /turnier-mein · /turnier-platz"]
   end
   subgraph STACK["Heimserver · Docker-Stack (Portainer)"]
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
-      B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Vereinshandbuch<br/>Fanshop"]
+      B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Bilder hochladen<br/>Vereinshandbuch<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Auswertungen<br/>Checklisten"]
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Ideenbox<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Fundsachen<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Ausleihe<br/>Meine Gutscheine<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Ankommen im Verein<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
@@ -83,6 +83,7 @@ flowchart LR
 | Allgemein | Vereinsübersicht | `/tco/uebersicht` | `tco.dashboard:display` | Kennzahlen Mitglieder, Clubhaus, Finanzen, Jugend, Halle, Instandhaltung |
 | Allgemein | Cockpits | `/tco/cockpits` | `tco.cockpit:display` | Eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen – mit Jahr als Filter |
 | Allgemein | Vereinskalender | `/tco/kalender` | `tco.kalender:anmelden\|tco.kalender:edit` | Veranstaltungen, Mannschaften, An- und Abmeldung |
+| Allgemein | Bilder hochladen | `/tco/bilder` | `tco.kalender:anmelden\|tco.kalender:edit` | Fotos zu einer Veranstaltung ins Album des Vereins – auch vom Handy |
 | Allgemein | Vereinshandbuch | `/tco/handbuch` | `tco.handbuch:display` | Zuständigkeiten, Abläufe und Notfallplan – mit Aushang und QR-Code |
 | Allgemein | Fanshop | `/tco/fanshop` | `` | Vereinskleidung und Teamausstattung im Onlineshop (öffnet in neuem Tab) |
 | Vorstand | Vorstandssitzungen | `/tco/vorstand` | `tco.vorstand:display` | Protokolle, Beschlüsse und Aufgaben des Vorstands |
@@ -163,7 +164,7 @@ flowchart LR
 | Dokumente | Dokumenten-Upload | `/tco/upload` | `tco.upload:execute` | Belege gesammelt nach Paperless |
 | Dokumente | Dokumentensuche | `/tco/dokumentsuche` | `tco.dokumentsuche:display` | Volltextsuche in Paperless |
 
-**Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/aufgabe`, `/notfall`, `/turnier`, `/turnier-live`, `/umfrage`, `/turnier-mein`, `/turnier-platz`
+**Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/aufgabe`, `/notfall`, `/turnier`, `/turnier-live`, `/umfrage`, `/foto-einwilligung`, `/turnier-mein`, `/turnier-platz`
 
 ## Schnittstellen (n8n-Workflows)
 
@@ -241,7 +242,7 @@ flowchart LR
 | core:handbuch | 4 |
 | core:hilfe | 19 |
 | core:jobs | 7 |
-| core:kiverbrauch | 4 |
+| core:kiverbrauch | 5 |
 | core:kopia | 10 |
 | core:mail | 9 |
 | core:paperless | 5 |
@@ -259,11 +260,11 @@ flowchart LR
 | core:weltenwandler | 2 |
 | core:zweifaktor | 6 |
 | dashboard | 15 |
-| datenauskunft | 12 |
+| datenauskunft | 13 |
 | dokumentsuche | 6 |
 | einarbeitung | 11 |
 | eingang | 30 |
-| fi | 53 |
+| fi | 63 |
 | finanz | 3 |
 | foerderung | 17 |
 | forecast | 1 |
@@ -281,14 +282,14 @@ flowchart LR
 | inventar | 10 |
 | jt | 34 |
 | jubilaeen | 15 |
-| kalender | 52 |
+| kalender | 62 |
 | kassenpruefung | 22 |
 | konten | 5 |
 | lsvs | 9 |
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
-| mitglieder | 85 |
-| platz | 107 |
+| mitglieder | 93 |
+| platz | 110 |
 | praesentation | 12 |
 | produkte | 6 |
 | projekte | 27 |

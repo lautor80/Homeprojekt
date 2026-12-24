@@ -17,6 +17,8 @@ import {
 } from './buchen.js';
 import { bankAbgleich } from './bank.js';
 import { autoLesen, autoPruefen, autoText, sichereBuchen, type Aendern } from './automatik.js';
+import { belegePruefen, belegListe, vorschlagUebernehmen } from './belegauto.js';
+import { entwuerfeLoeschen, mitEntwurf } from './entwurf.js';
 import { trefferDetails, trefferLesen, trefferSpeichern } from './treffer.js';
 import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
 import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './perioden.js';
@@ -98,6 +100,8 @@ const umsatzSchema = z.object({
   rueck: z.object({ laufid: z.string().regex(/^\d+$/), e2e: z.string().max(35) }).nullish(),
   /** IBAN des Zahlungsbeteiligten aus der Bankdatei (#813); maskierte (ohne Bankdaten-Recht) werden nicht gespeichert */
   zahlerIban: z.string().max(40).nullish(),
+  /** Bankimport: Schlüssel des Umsatzes – seine angefangene Kontierung (fi/entwurf.ts) ist mit dem Buchen erledigt */
+  schluessel: z.string().max(64).nullish(),
   /** Bankimport: ursprünglicher Kontierungsvorschlag (Quelle, Gegenkonten, Rechnungen) für die Trefferqualität (#815) */
   vorschlag: z.object({
     quelle: z.string().max(40).nullable(), konten: z.array(z.string().max(20)).max(50), rechnungen: z.array(z.string().max(20)).max(50),
@@ -170,6 +174,30 @@ export async function fiRoutes(app: FastifyInstance) {
     return { text: `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} als geprüft abgehakt.` };
   });
 
+  // Neue Belege zu schon gebuchten Zahlungen (23.12.2026, fi/belegauto.ts)
+  app.get('/fi/automatik/belege', { preHandler: requireAuth(P_FI.display) }, async (req) => {
+    const q = z.object({ alle: z.enum(['0', '1']).default('0') }).parse(req.query);
+    return belegListe(DB, q.alle === '1');
+  });
+  app.put('/fi/automatik/belege/cfg', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    if (req.user?.apiKey) throw new BusinessError('Die automatische Zuordnung schaltet nur ein Mensch um (Anmeldung mit Kennwort).', 403);
+    const c = z.object({ modus: z.enum(['AUS', 'PROBE', 'AN']) }).parse(req.body);
+    await change(req, (tx) => tx`update tco.fi_auto_cfg set belege_modus = ${c.modus}, geaendert_am = now(), geaendert_von = ${benutzer(req)} where id = 1`, { action: 'FI_AUTOMATIK_CFG' });
+    return { text: { AUS: 'Belegzuordnung ausgeschaltet.', PROBE: 'Probelauf: sichere Treffer werden nur festgehalten, nicht zugeordnet.', AN: 'Eingeschaltet: sichere Belege werden ab jetzt automatisch zugeordnet.' }[c.modus] };
+  });
+  app.post('/fi/automatik/belege/geprueft', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const b = z.object({ doks: z.array(z.coerce.number().int().positive()).min(1).max(300) }).parse(req.body);
+    const n = await change(req, (tx) => belegePruefen(tx, b.doks, benutzer(req)), { action: 'FI_AUTOMATIK_GEPRUEFT' });
+    return { text: `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} als geprüft abgehakt.` };
+  });
+  app.post('/fi/automatik/belege/:dok/zuordnen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const { dok } = z.object({ dok: z.coerce.number().int().positive() }).parse(req.params);
+    const v = await vereinLesen();
+    const internenr = await change(req, (tx) => vorschlagUebernehmen(tx, dok, benutzer(req)), { action: 'BELEG_ZUORDNEN' });
+    const warnungen = plAktiv(v) ? await zuordnungMelden(v, [dok], internenr) : [];
+    return { text: `Beleg ${dok} der Buchung ${Number(internenr)} zugeordnet.${warnungen.length ? ` ${warnungen.join(' ')}` : ''}` };
+  });
+
   app.get('/fi/buchungen', { preHandler: requireAuth(P_FI.display) }, async (req) => {
     const q = z.object({ von: datum, bis: datum, konto: z.string().optional() }).parse(req.query);
     if (q.von > q.bis) throw new BusinessError('Der Zeitraum ist vertauscht (Von nach Bis)');
@@ -206,6 +234,7 @@ export async function fiRoutes(app: FastifyInstance) {
     if (!zeilen.length) throw new BusinessError(`Buchung ${p.nr} nicht gefunden`);
     const belege = await DB`select ltrim(doknr, '0') as doknr from tco.fipapermap where internenr = ${p.nr} order by 1`;
     const notizen = await DB`select notiz_id as id, notiz, erstellt_von, erstellt_am from tco.finotiz where internenr = ${p.nr} order by erstellt_am desc`;
+    const [keinBeleg] = await DB`select grund, erstellt_von as von, erstellt_am as am from tco.fi_kein_beleg where internenr = ${p.nr}`;
     const [storno] = await DB`select internenr from tco.fibuchungen where storno_zu = ${p.nr} limit 1`;
     // verknüpfte Objekte über dieselben Paperless-Dokumente (z. B. Rechnung einer Schadensmeldung, #205)
     const ids = belege.map((b) => Number(b.doknr)).filter(Boolean);
@@ -216,7 +245,7 @@ export async function fiRoutes(app: FastifyInstance) {
        where d.doc_id = any(${ids}) order by m.nummer`).map((o) => ({
       art: 'Schadensmeldung', nummer: o.nummer as string, text: `${o.anlage} – ${o.kategorie}`, doc_id: o.doc_id as number, pfad: `/tco/instandhaltung?id=${o.id}`,
     })) : [];
-    return { internenr: p.nr, zeilen, belege: ids, notizen, storniertDurch: storno?.internenr ?? null, objekte, projekt: (await projekteZuBelegen(DB, [p.nr])).get(p.nr) ?? null };
+    return { internenr: p.nr, zeilen, belege: ids, notizen, storniertDurch: storno?.internenr ?? null, keinBeleg: keinBeleg ?? null, objekte, projekt: (await projekteZuBelegen(DB, [p.nr])).get(p.nr) ?? null };
   });
 
   app.get('/fi/zahlungen', { preHandler: requireAuth(P_FI.display) }, async (req) => {
@@ -346,8 +375,9 @@ export async function fiRoutes(app: FastifyInstance) {
     const { r, automatik } = await abgleichMitAutomatik(req, b.konto, buf, offen, b.automatik);
     // IBANs Dritter im Verwendungszweck nur mit Bankdaten-Berechtigung im Klartext (eigene Konto-IBAN bleibt)
     const sb = bankSchutz(req);
-    const umsaetze = sb.klar ? r.umsaetze
-      : r.umsaetze.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
+    const alle = await mitEntwurf(DB, b.konto, r.umsaetze);
+    const umsaetze = sb.klar ? alle
+      : alle.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
     return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise], automatik };
   });
 
@@ -393,6 +423,7 @@ export async function fiRoutes(app: FastifyInstance) {
           return { internenr: g.internenr, konto: b.konto, datum: u.datum, quelle: v?.quelle ?? null, vorschlag: v, gebucht };
         }), benutzer(req));
       }
+      if (modus === 'bank') await entwuerfeLoeschen(tx, b.konto, b.umsaetze.map((u) => u.schluessel ?? '').filter(Boolean));
       if (b.iban) {
         await tx`insert into tco.fibankiban (konto, iban) values (${b.konto}, ${b.iban.replace(/\s/g, '').toUpperCase()})
                  on conflict (konto) do nothing`;
@@ -446,6 +477,8 @@ export async function fiRoutes(app: FastifyInstance) {
   app.post('/fi/belege/zuordnen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
     const b = z.object({
       internenr: z.array(nr).min(1), doks: z.array(z.coerce.number().int().positive()).min(1, 'Bitte mindestens ein Dokument auswählen'),
+      /** Dauerbeleg (Vertrag): in Paperless bleibt die Belegnummer der ersten Buchung stehen */
+      dauer: z.boolean().default(false),
     }).parse(req.body);
     const v = await vereinLesen();
     const neu = await change(req, async (tx) => {
@@ -460,7 +493,7 @@ export async function fiRoutes(app: FastifyInstance) {
     const warnungen: string[] = [];
     // Belegnummer in Paperless je Ziel korrekt (E2); Mehrfachzuordnung: erste Buchung bleibt eingetragen
     if (plAktiv(v)) {
-      for (const [i, z] of neu.entries()) if (z.doks.length) warnungen.push(...(await zuordnungMelden(v, z.doks, z.internenr, i > 0)));
+      for (const [i, z] of neu.entries()) if (z.doks.length) warnungen.push(...(await zuordnungMelden(v, z.doks, z.internenr, b.dauer || i > 0)));
     }
     const n = neu.reduce((s, z) => s + z.doks.length, 0);
     return { text: `${n} Zuordnung(en) gespeichert`, warnungen };

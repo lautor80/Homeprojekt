@@ -1,0 +1,156 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title } from '@ui5/webcomponents-react';
+import { api, qs } from '@core/api';
+import { AblageFlaeche, ScanKnopf, useAblage, useAblageZiel } from '@core/ablage';
+import { AppPage } from '@core/components/AppPage';
+import { toast } from '@core/toast';
+import { dat, eur } from '../../util';
+import { BelegVorschau, ZuordnenDialog } from '../FiDialoge';
+import { fiBelegZiel } from '../ablage';
+import { F, type FehlendeBuchung } from '../typen';
+import { Betrag, KeinBelegDialog, mitSperre, type KeinBelegZiel } from './teile';
+
+/** Neue Ansicht: Buchungen ohne Beleg der Reihe nach – bester Treffer aus Paperless mit Vorschau, ein Klick, nächste Buchung */
+export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
+  buchen: boolean; /** Zeitraum und Konto der Liste, aus der man kommt */ liste: { von: string; bis: string; konto: string; text: string }; onZurueck: () => void; onWarnung: (t: string) => void;
+}) {
+  const [umfang, setUmfang] = useState<'jahr' | 'liste'>('jahr');
+  const [daten, setDaten] = useState<{ anzahl: number; buchungen: FehlendeBuchung[]; hinweis: string | null } | null>(null);
+  const [nr, setNr] = useState<string | null>(null);
+  const [wahl, setWahl] = useState<number | null>(null);
+  const [erledigt, setErledigt] = useState(0);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [suchen, setSuchen] = useState<FehlendeBuchung | null>(null);
+  const [keinBeleg, setKeinBeleg] = useState<KeinBelegZiel | null>(null);
+  const { ablegen } = useAblage();
+  const reihe = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    let weg = false;
+    setDaten(null); setFehler(null);
+    api.get<{ anzahl: number; buchungen: FehlendeBuchung[]; hinweis: string | null }>(`${F}/belege/fehlend${qs(umfang === 'liste' ? { von: liste.von, bis: liste.bis, konto: liste.konto || undefined } : {})}`)
+      .then((r) => { if (!weg) { setDaten(r); setNr(r.buchungen[0]?.internenr ?? null); } })
+      .catch((e) => { if (!weg) setFehler((e as Error).message); });
+    return () => { weg = true; };
+  }, [umfang]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const buchungen = useMemo(() => daten?.buchungen ?? [], [daten]);
+  const i = buchungen.findIndex((b) => b.internenr === nr);
+  const b = i >= 0 ? buchungen[i] : null;
+  // vorausgewählt ist nur ein eindeutiger Treffer – alles andere wählt ein Mensch
+  useEffect(() => { setWahl(b?.vorschlaege[0]?.genau ? b.vorschlaege[0].id : null); setFehler(null); }, [b]);
+  useEffect(() => { reihe.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' }); }, [nr]);
+
+  const gehe = (um: number) => { const n = buchungen[i + um]; if (n) setNr(n.internenr); };
+  /** Buchung(en) erledigt: aus der Liste nehmen und zur nächsten */
+  function fertig(ziele: string[]) {
+    const weg = new Set(ziele);
+    const danach = buchungen.slice(i + 1).find((x) => !weg.has(x.internenr)) ?? buchungen.filter((x) => !weg.has(x.internenr)).at(-1);
+    const n = buchungen.filter((x) => weg.has(x.internenr)).length;
+    setErledigt((e) => e + n);
+    // ein vergebener Beleg steht keiner anderen Buchung mehr offen
+    setDaten((d) => (d ? { ...d, anzahl: Math.max(0, d.anzahl - n), buchungen: d.buchungen.filter((x) => !weg.has(x.internenr)) } : d));
+    setNr(danach?.internenr ?? null);
+  }
+  async function zuordnen() {
+    if (!b || !wahl || busy || !buchen) return;
+    const v = b.vorschlaege.find((x) => x.id === wahl);
+    setBusy(true); setFehler(null);
+    try {
+      const r = await mitSperre(b.internenr, () => api.post<{ text: string; warnungen: string[] }>(`${F}/belege/zuordnen`, { internenr: b.ziele, doks: [wahl], dauer: !!v?.dauer }));
+      toast(`Beleg ${wahl} zugeordnet: ${b.text}`);
+      if (r.warnungen.length) onWarnung(r.warnungen.join('\n'));
+      if (!v?.dauer) setDaten((d) => (d ? { ...d, buchungen: d.buchungen.map((x) => ({ ...x, vorschlaege: x.vorschlaege.filter((y) => y.id !== wahl) })) } : d));
+      fertig(b.ziele);
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
+
+  // Tastatur: Enter ordnet zu, Pfeile wechseln die Buchung – nicht in Eingabefeldern, auf Knöpfen oder hinter einem Dialog
+  const taste = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  taste.current = (e) => {
+    if (suchen || keinBeleg || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const pfad = e.composedPath().filter((x): x is HTMLElement => x instanceof HTMLElement);
+    if (pfad.some((x) => /^(ui5-(input|select|combobox|dialog|button|link|toggle-button|menu|popover)(-.*)?|textarea|select|a)$/i.test(x.tagName) || x.getAttribute('role') === 'dialog' || x.getAttribute('role') === 'button'
+      || (x.tagName === 'BUTTON' && x.getAttribute('aria-current') !== 'true'))) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      // in der Belegauswahl wechseln die Pfeile den Beleg
+      if (pfad.some((x) => x.tagName === 'INPUT')) return;
+      e.preventDefault(); gehe(e.key === 'ArrowDown' ? 1 : -1);
+    }
+    if (e.key === 'Enter' && wahl) { e.preventDefault(); void zuordnen(); }
+  };
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => taste.current(e);
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, []);
+
+  const ziel = b ? fiBelegZiel(b.ziele, `Buchung ${b.internenr}`, (ids) => { if (ids.length) fertig(b.ziele); }) : null;
+  useAblageZiel(buchen ? ziel : null);
+  const vorschau = wahl ?? b?.vorschlaege[0]?.id ?? null;
+
+  return (
+    <AppPage title="Fehlende Belege" subtitle={daten ? `${daten.anzahl} ${daten.anzahl === 1 ? 'Buchung' : 'Buchungen'} ohne Beleg${erledigt ? ` · ${erledigt} erledigt` : ''}` : 'Buchungen werden gesucht …'}
+             actions={<Button icon="nav-back" onClick={onZurueck}>Zurück zur Liste</Button>}>
+      <div className="fi-n">
+        <div className="fi-n__knoepfe">
+          <Label for="fi-n-umfang">Zeitraum</Label>
+          <Select id="fi-n-umfang" style={{ width: '22rem', maxWidth: '100%' }} onChange={(e) => setUmfang((e.detail.selectedOption as HTMLElement).dataset.key as 'jahr' | 'liste')}>
+            <Option data-key="jahr" selected={umfang === 'jahr'}>Letzte 12 Monate, alle Konten</Option>
+            <Option data-key="liste" selected={umfang === 'liste'}>{`Wie in der Liste: ${liste.text}`}</Option>
+          </Select>
+          {buchen && <span className="fi-n__leise"><b>Enter</b> zuordnen und weiter · <b>↑ ↓</b> Buchung wechseln</span>}
+        </div>
+        {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
+        {daten?.hinweis && <MessageStrip design="Information" hideCloseButton>{daten.hinweis}</MessageStrip>}
+        {daten && daten.anzahl > buchungen.length && buchungen.length > 0 && <MessageStrip design="Information" hideCloseButton>Angezeigt werden die neuesten {buchungen.length} von {daten.anzahl} Buchungen.</MessageStrip>}
+        {!daten && !fehler && <Text>Lädt …</Text>}
+        {daten && !b && <MessageStrip design="Positive" hideCloseButton>Alles erledigt: In diesem Zeitraum hat jede Buchung einen Beleg oder braucht keinen.</MessageStrip>}
+        {b && (
+          <div className="fi-n__abarbeiten">
+            <nav className="fi-n__reihe" aria-label="Buchungen ohne Beleg" ref={reihe}>
+              {buchungen.map((x) => (
+                <button key={x.internenr} type="button" className={`fi-n__wahl${x.internenr === nr ? ' fi-n__wahl--an' : ''}`} aria-current={x.internenr === nr} onClick={() => setNr(x.internenr)}>
+                  <span><b>{x.text}</b><small>{dat(x.datum)} · {x.gkonto} {x.gkontoName}</small>
+                    <ObjectStatus state={x.vorschlaege[0]?.genau ? 'Positive' : x.vorschlaege.length ? 'Information' : 'None'}>
+                      {x.vorschlaege[0]?.genau ? 'Beleg gefunden' : x.vorschlaege[0]?.dauer ? 'wie frühere Zahlung' : x.vorschlaege.length ? 'möglicher Beleg' : 'kein Treffer'}
+                    </ObjectStatus></span>
+                  <Betrag konto={x.konto} betrag={x.betrag} />
+                </button>
+              ))}
+            </nav>
+            <section className="fi-n__karte fi-n__block" aria-label="Beleg zuordnen">
+              <div className="fi-n__kopf">
+                <div><Title level="H5" wrappingType="Normal">{b.text}</Title><span className="fi-n__leise">{dat(b.datum)} · {b.konto} {b.kontoName} · Gegenkonto {b.gkonto} {b.gkontoName}</span></div>
+                <Betrag konto={b.konto} betrag={b.betrag} gross />
+              </div>
+              {b.ziele.length > 1 && <Text className="fi-n__leise">Sammelbeleg: Der Beleg gilt für {b.ziele.length} Buchungen dieses Tages.</Text>}
+              <div className="fi-n__feld" role="radiogroup" aria-label="Beste Treffer aus Paperless">
+                <Label>{b.vorschlaege.length ? 'Beste Treffer aus Paperless' : 'Kein offener Beleg passt zu dieser Buchung.'}</Label>
+                {b.vorschlaege.map((v) => (
+                  <label key={v.id} className={`fi-n__wahl${wahl === v.id ? ' fi-n__wahl--an' : ''}`}>
+                    <input type="radio" name="fi-n-beleg" checked={wahl === v.id} onChange={() => setWahl(v.id)} />
+                    <span><b>{v.titel}</b><small>{[v.korrespondent, v.datum ? dat(v.datum) : '', v.betrag !== null ? eur(v.betrag) : '', `Dokument ${v.id}`].filter(Boolean).join(' · ')}</small>
+                      <ObjectStatus state={v.genau ? 'Positive' : 'Critical'}>{v.grund}</ObjectStatus></span>
+                  </label>
+                ))}
+              </div>
+              {buchen && ziel && <AblageFlaeche ziel={ziel} kompakt />}
+              {buchen && <div className="fi-n__knoepfe">
+                <Button design="Emphasized" disabled={!wahl} loading={busy} onClick={zuordnen}>Zuordnen und weiter</Button>
+                <Button disabled={i >= buchungen.length - 1} onClick={() => gehe(1)}>Überspringen</Button>
+                <Button onClick={() => setKeinBeleg({ internenr: b.ziele, datum: b.datum, text: b.text, konto: b.konto, betrag: b.betrag })}>Kein Beleg nötig</Button>
+                <Button design="Transparent" icon="search" onClick={() => setSuchen(b)}>In allen Belegen suchen</Button>
+                <ScanKnopf design="Transparent" titel={`Buchung ${b.internenr}`} onAblegen={(files) => { if (ziel) ablegen(files, ziel); }} />
+              </div>}
+            </section>
+            <section className="fi-n__karte" aria-label="Vorschau des Belegs" style={{ overflow: 'hidden' }}><BelegVorschau id={vorschau} hoehe="calc(100vh - 14rem)" /></section>
+          </div>
+        )}
+      </div>
+      <ZuordnenDialog open={!!suchen} ziele={suchen?.ziele ?? []} titel={suchen ? `Beleg suchen – ${dat(suchen.datum)} ${suchen.text}` : ''} onClose={() => setSuchen(null)} onDone={() => suchen && fertig(suchen.ziele)} />
+      <KeinBelegDialog ziel={keinBeleg} onClose={() => setKeinBeleg(null)} onDone={() => keinBeleg && fertig(keinBeleg.internenr)} />
+    </AppPage>
+  );
+}

@@ -1,0 +1,82 @@
+import { betragFarbe, rechnungsKonto, zeitraum, type RgStand, type Zeile } from '../typen';
+
+/** Neue Ansicht der FI-Belege: Regeln ohne Oberfläche (Test: server/test/tco_fi_neue_ansicht_regeln.test.ts) */
+export type Filter = 'alle' | 'ohne' | 'rechnung' | 'mit';
+
+const zahl = (n: number) => Math.abs(n).toFixed(2);
+
+/** Vorzeichen zur Betragsfarbe: + Geld kommt herein bzw. Erlös, − Geld geht hinaus bzw. Aufwand */
+export function vorzeichen(konto: string, betrag: number): '+' | '−' | '' {
+  const f = betragFarbe(konto, betrag);
+  return f === 'Positive' ? '+' : f === 'Negative' ? '−' : '';
+}
+
+/** Beleg fehlt: nicht storniert, kein Storno, keine Sammelposition, nicht „Kein Beleg nötig“ */
+export const belegFehlt = (z: Zeile) => !!z.internenr && !z.sammel && !z.anhaenge && !z.keinBeleg && !z.storniert && !z.stornoZu;
+
+/** Zahlungseingang, dem sich noch eine Hallenrechnung zuordnen lässt */
+export function rechnungFehlt(z: Zeile): boolean {
+  if (z.rgnr_txt || !z.rechnungMoeglich || !z.internenr || z.storniert || z.stornoZu || z.betrag === 0) return false;
+  if (z.rechnungen?.length && !z.rechnungFrei) return false;
+  return rechnungsKonto(z.konto) ? z.betrag < 0 : z.betrag > 0;
+}
+export const rechnungenVon = (z: Zeile): string[] => (z.rgnr_txt ? [z.rgnr_txt] : z.rechnungen ?? []);
+/** Rechnung fehlt noch oder ist erst teilweise bezahlt */
+export const rechnungOffen = (z: Zeile, stand: Record<string, RgStand>) => rechnungFehlt(z) || (!z.storniert && !z.stornoZu && rechnungenVon(z).some((r) => (stand[r]?.offen ?? 0) > 0));
+
+export function filtern(zeilen: Zeile[], filter: Filter, suche: string, stand: Record<string, RgStand>): Zeile[] {
+  const worte = suche.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return zeilen.filter((z) => {
+    if (filter === 'ohne' && !belegFehlt(z)) return false;
+    if (filter === 'mit' && !z.anhaenge) return false;
+    if (filter === 'rechnung' && !rechnungOffen(z, stand)) return false;
+    if (!worte.length) return true;
+    const b = zahl(z.betrag);
+    const text = [z.text, z.gkonto, z.gkontoName, z.konto, z.belnr, z.internenr, ...rechnungenVon(z), z.letzteNotiz, z.projekt?.bezeichnung, z.keinBeleg?.grund,
+      b, b.replace('.', ','), Math.abs(z.betrag).toLocaleString('de-DE', { minimumFractionDigits: 2 })].filter(Boolean).join(' ').toLowerCase();
+    return worte.every((w) => text.includes(w.replace(/^[+\-−]/, '')));
+  });
+}
+
+/** nach Tagen gruppiert, neuester Tag oben; Reihenfolge innerhalb des Tages bleibt */
+export function nachTagen(zeilen: Zeile[]): [string, Zeile[]][] {
+  const m = new Map<string, Zeile[]>();
+  for (const z of zeilen) m.set(z.datum, [...(m.get(z.datum) ?? []), z]);
+  return [...m].sort(([a], [b]) => (a < b ? 1 : -1));
+}
+
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const zwei = (n: number) => String(n).padStart(2, '0');
+/** ganzer Monat, `um` Monate neben dem Monat von `von` */
+export function monatVerschieben(von: string, um: number): [string, string] {
+  const [j, m] = von.split('-').map(Number);
+  const n = j * 12 + (m - 1) + um;
+  const jahr = Math.floor(n / 12), monat = n - jahr * 12;
+  return [`${jahr}-${zwei(monat + 1)}-01`, `${jahr}-${zwei(monat + 1)}-${zwei(new Date(jahr, monat + 1, 0).getDate())}`];
+}
+/** „November 2026“, wenn der Zeitraum genau ein Monat ist */
+export function monatText(von: string, bis: string): string | null {
+  if (!von || !bis) return null;
+  const [a, b] = monatVerschieben(von, 0);
+  return a === von && b === bis ? `${MONATE[Number(von.slice(5, 7)) - 1]} ${von.slice(0, 4)}` : null;
+}
+/** gespeicherte Ansicht: „Aktueller Monat“ usw. gilt ab heute, nur freie Zeiträume behalten ihre Tage */
+export const zeitraumVon = (zr: string, von: string, bis: string): [string, string] => zeitraum(zr) ?? [von, bis];
+
+/** Rechnungen für die Auswahl: genau der offene Betrag zuerst, sonst neueste zuerst */
+export function rechnungenSortiert<R extends { rgnr_txt: string; offen: number }>(rechnungen: R[], betrag: number): R[] {
+  const gleich = (r: R) => zahl(r.offen) === zahl(betrag);
+  return [...rechnungen].sort((a, b) => Number(gleich(b)) - Number(gleich(a)) || b.rgnr_txt.localeCompare(a.rgnr_txt));
+}
+
+// ---- Bankumsätze: Gruppen nach Handlungsbedarf
+export type Gruppe = 'fehlt' | 'pruefen' | 'bereit' | 'spaeter' | 'gebucht';
+interface ImportZeile { neu: boolean; laufid: string | null; rueck: unknown; sicher: boolean; art: string; text: string; stand: '' | 'bereit' | 'spaeter' }
+
+export function gruppeVon(r: ImportZeile, gegenkontoFehlt: boolean): Gruppe {
+  if (!r.neu) return 'gebucht';
+  if (r.stand === 'spaeter') return 'spaeter';
+  if ((gegenkontoFehlt && !r.laufid && !r.rueck) || !r.text.trim()) return 'fehlt';
+  // von Hand geändert: erst mit „Passt, weiter“ bereit
+  return r.stand === 'bereit' || (r.sicher && r.art !== 'hand') ? 'bereit' : 'pruefen';
+}

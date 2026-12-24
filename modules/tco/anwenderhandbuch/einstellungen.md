@@ -4,7 +4,7 @@ teil: 7
 reihenfolge: 20
 apps: /admin/einstellungen, /admin/funktionen, /admin/hilfe
 fuer: Administratoren, Vorstand
-stand: 2026-12-18
+stand: 2026-12-23
 ---
 In den Einstellungen steht alles, was der Verein selbst festlegt: Vereinsdaten, Bank, Preise der Abrechnung, Texte der E-Mails und vieles mehr. Unter **Funktionen** schaltest du ganze Apps ein oder aus. Unter **Hilfe und Neuigkeiten** pflegst du Erklärvideos und Meldungen.
 
@@ -29,6 +29,7 @@ Links stehen die Kapitel, gegliedert nach Fachbereich. Du siehst nur Kapitel, f�
 | Weitere | Vorstandssitzungen, Instandhaltung, Förderung. |
 | Kontenfindung | Welcher Vorgang welches Konto bebucht; die Konten pflegst du hier. |
 | E-Mail-Texte | Alle Texte der E-Mails des Portals an einer Stelle. |
+| Claude-Verbrauch | Was die KI kostet: Claude (Spielberichte lesen) und OpenAI (Belege in Paperless auslesen). |
 
 Was die wichtigsten Einstellungen technisch bewirken, steht im Anhang unter [Technik: Einstellungen und Schnittstellen](kapitel:tco-anhang-technik).
 
@@ -90,6 +91,18 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Kapitel **E-Mail-Texte** → Text wählen → Betreff und Text mit Platzhaltern ändern → **Sichern**.
 - **Wer darf:** wie Einstellung ändern.
 - **Danach:** Alle künftigen E-Mails dieser Art verwenden den neuen Text.
+
+### KI-Kosten ansehen und abrufen
+- **So geht es:** Kapitel **Claude-Verbrauch** → **Zeitraum** wählen. **Kosten** ist die Summe, daneben stehen **davon Claude** und **davon OpenAI**. **Jetzt abrufen** holt den aktuellen Stand, sonst geschieht das jede Nacht.
+- **Wer darf:** ansehen mit *Claude-Verbrauch ansehen*, abrufen mit dem Pflegerecht dazu (üblich: Administrator).
+- **Danach:** Diagramm und Tabellen zeigen den Verbrauch je Schlüssel und Modell in Dollar. Guthaben und Prognose gelten nur für Claude. Die Kachel auf der Startseite nennt zusätzlich die Kosten von OpenAI im laufenden Monat in Euro.
+
+![Claude-Verbrauch: Kosten gesamt, davon Claude und davon OpenAI (Testdaten)](bilder/einstellungen-ki-kosten.png)
+
+### Zugang zu OpenAI eintragen
+- **So geht es:** Auf platform.openai.com unter **Settings → Organization → Admin keys** einen Admin-Schlüssel anlegen. Im Portal: Kapitel **Claude-Verbrauch** → **Zugang zu OpenAI** → Schlüssel einfügen → **Sichern** → oben **Jetzt abrufen**. Nutzt du OpenAI auch privat, trage unter **Nur diese API-Schlüssel oder Projekte** den Schlüssel ein, mit dem n8n arbeitet.
+- **Wer darf:** mit dem Pflegerecht zum Claude-Verbrauch (üblich: Administrator).
+- **Danach:** Das Portal holt die von OpenAI berechneten Kosten. Der Schlüssel wird nur maskiert angezeigt. Ausgelesen (und berechnet) werden nur Belege, die jemand hochlädt oder die per E-Mail kommen. Was das Portal selbst erzeugt, etwa Hallenrechnungen, Kontoauszüge und Protokolle, geht nicht an OpenAI.
 
 ### Funktion oder App ein-/ausschalten
 - **So geht es:** **Funktionen** → Schalter beim Knoten; beim Abschalten **Abschalten** bestätigen.

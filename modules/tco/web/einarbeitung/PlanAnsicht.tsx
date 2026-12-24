@@ -1,5 +1,6 @@
 import { Button, CheckBox, Icon, ObjectStatus, ProgressIndicator, Text } from '@ui5/webcomponents-react';
 import { dat } from '../util';
+import { whatsappOeffnen } from '@core/whatsapp';
 
 /**
  * Startplan (Issue #811): Schritte eines Plans mit Stand, Fälligkeit, Historie und Ansprechpartnern (E-Mail,
@@ -42,7 +43,7 @@ function Kontakt({ a }: { a: Ansprechpartner }) {
       {a.email && <Button design="Transparent" icon="email" tooltip={`E-Mail an ${a.name}`} accessibleName={`E-Mail an ${a.name}`}
                           onClick={() => window.open(`mailto:${a.email}`, '_self')} />}
       {a.whatsapp && <Button design="Transparent" icon="discussion" tooltip={`WhatsApp an ${a.name}`} accessibleName={`WhatsApp an ${a.name}`}
-                             onClick={() => window.open(a.whatsapp!, '_blank', 'noopener')} />}
+                             onClick={() => whatsappOeffnen(a.whatsapp!)} />}
     </div>
   );
 }

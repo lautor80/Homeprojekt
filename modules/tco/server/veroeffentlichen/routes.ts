@@ -12,6 +12,7 @@ import {
   einreichen, facebookBereit, freigeben, IG_BILD_PFAD, igBildLesen, kanaeleVorgabe, liste, loeschen, personenAuswahl, uebertragen, ueberarbeiten, vorlagenAuswahl, wpJahr, zurueckgeben, zuruecknehmen, type Wer,
 } from './logik.js';
 import { BILD_MAX_BYTES, fbText, igText, immichFotoId, KANAELE, KANAELE_FERTIG, KANAL_TEXT, KANAL_TEXT_MAX, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen, wpText, wpVorschau, ZUORDNUNG_KEYS, zuordnungGueltig, type Zuordnung } from './regeln.js';
+import { BildFehler, fuerBeitrag } from './instagram-bild.js';
 import { kategorienLesen, V_WORDPRESS, WpFehler } from './wordpress.js';
 
 /**
@@ -80,6 +81,11 @@ export function ohneMetadaten(b: Buffer): Buffer {
   return Buffer.concat(teile);
 }
 
+/** auf 1080 Pixel Breite; ein Bild, das sich nicht umrechnen lässt, bleibt, wie es ist */
+function verkleinert(inhalt: Buffer, mime: string): { inhalt: Buffer; mime: string } {
+  try { return fuerBeitrag(inhalt, mime); } catch (e) { if (e instanceof BildFehler) return { inhalt, mime }; throw e; }
+}
+
 export async function veroeffentlichenRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_PUB.display) };
   const pflege = { preHandler: requireAuth(P_PUB.edit) };
@@ -87,8 +93,10 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
 
   const voll = async (req: FastifyRequest, id: number) => {
     const b = await beitragLesen(DB, id);
+    // aus einem Termin: das Album der Veranstaltung in Immich, die Auswahl „Aus Immich“ öffnet es zuerst
+    const [ev] = b.herkunft === 'TERMIN' && b.herkunft_id ? await DB`select immich_album from tco.kal_events where id = ${b.herkunft_id}` : [];
     return {
-      ...b,
+      ...b, immich_album: (ev?.immich_album as string | null) ?? null,
       // Text wie auf der Homepage (gesicherter Stand); Bilder, Kopfband und Kachel setzt die Vorschau darum herum
       html: wpVorschau(wpText(b.text)), jahr: wpJahr(b.veroeffentlicht_am ? new Date(b.veroeffentlicht_am) : new Date()),
       // Text, wie er (mit dem gesicherten Stand) auf Facebook steht – dort gibt es keine Formatierung
@@ -165,9 +173,9 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const d = z.object({ dateiname: z.string().trim().min(1).max(150), data: z.string().min(1) }).parse(req.body);
     const roh = Buffer.from(d.data.replace(/^data:[^,]*,/, ''), 'base64');
-    const mime = bildart(roh);
-    if (!mime) throw new BusinessError('Es gehen nur Bilder (JPG, PNG, WebP).');
-    const inhalt = mime === 'image/jpeg' ? ohneMetadaten(roh) : roh;
+    const art = bildart(roh);
+    if (!art) throw new BusinessError('Es gehen nur Bilder (JPG, PNG, WebP).');
+    const { inhalt, mime } = verkleinert(art === 'image/jpeg' ? ohneMetadaten(roh) : roh, art);
     if (inhalt.length > BILD_MAX_BYTES) throw new BusinessError(`Das Bild ist zu groß (höchstens ${BILD_MAX_BYTES / 1024 / 1024} MB).`);
     const dateiname = d.dateiname.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
     await change(req, (tx) => bildHinzufuegen(tx, id, { dateiname, mime, inhalt }, wer(req)));
@@ -196,13 +204,13 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
       }
       throw e;
     }
-    const mime = bildart(bild.inhalt);
-    if (!mime) throw new BusinessError('Immich hat kein verwendbares Bild geliefert (JPG, PNG oder WebP).');
-    const inhalt = mime === 'image/jpeg' ? ohneMetadaten(bild.inhalt) : bild.inhalt;
+    const art = bildart(bild.inhalt);
+    if (!art) throw new BusinessError('Immich hat kein verwendbares Bild geliefert (JPG, PNG oder WebP).');
+    const { inhalt, mime } = verkleinert(art === 'image/jpeg' ? ohneMetadaten(bild.inhalt) : bild.inhalt, art);
     if (inhalt.length > BILD_MAX_BYTES) throw new BusinessError(`Das Bild ist zu groß (höchstens ${BILD_MAX_BYTES / 1024 / 1024} MB).`);
     const endung = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
     const dateiname = `${(info.dateiname || 'immich').replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 140) || 'immich'}.${endung}`;
-    await change(req, (tx) => bildHinzufuegen(tx, id, { dateiname, mime, inhalt }, wer(req)));
+    await change(req, (tx) => bildHinzufuegen(tx, id, { dateiname, mime, inhalt, immich_id: foto }, wer(req)));
     return voll(req, id);
   });
 

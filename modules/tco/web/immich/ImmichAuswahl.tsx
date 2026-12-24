@@ -13,13 +13,18 @@ import './immich.css';
 
 const IM = `${TCO}/immich`;
 interface Album { id: string; name: string; anzahl: number }
-interface Foto { id: string; dateiname: string; datum: string | null }
+interface Foto { id: string; dateiname: string; datum: string | null; /** Kanäle, auf denen es schon steht */ verwendet?: string[] }
 const datumText = (iso: string | null) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 
-export function ImmichAuswahl({ onClose, onWahl, hinweis }: {
+export function ImmichAuswahl({ onClose, onWahl, onMehrere, max: hoechstens = 1, startAlbum, hinweis }: {
   onClose: () => void;
   /** Kennung und Dateiname des gewählten Fotos */
-  onWahl: (foto: { id: string; dateiname: string }) => void;
+  onWahl?: (foto: { id: string; dateiname: string }) => void;
+  /** mehrere Fotos auf einmal wählen (statt onWahl), in der Reihenfolge des Antippens; höchstens `max` */
+  onMehrere?: (fotos: { id: string; dateiname: string }[]) => void;
+  max?: number;
+  /** Kennung des Albums, das zuerst gezeigt wird (z. B. das der Veranstaltung) */
+  startAlbum?: string | null;
   /** Satz unter der Auswahl: was mit dem Foto geschieht */
   hinweis?: string;
 }) {
@@ -29,7 +34,13 @@ export function ImmichAuswahl({ onClose, onWahl, hinweis }: {
   const [fotos, setFotos] = useState<Foto[] | null>(null);
   const [max, setMax] = useState(200);
   const [suche, setSuche] = useState('');
-  const [wahl, setWahl] = useState<Foto | null>(null);
+  const [wahl, setWahl] = useState<Foto[]>([]);
+  /** antippen: bei Einzelwahl ersetzen, bei Mehrfachwahl dazu- bzw. wegnehmen */
+  const tippen = (f: Foto) => setWahl((w) => (!onMehrere ? [f] : w.some((x) => x.id === f.id) ? w.filter((x) => x.id !== f.id) : w.length < hoechstens ? [...w, f] : w));
+  const fertig = (l: Foto[]) => {
+    const fotos = l.map(({ id, dateiname }) => ({ id, dateiname }));
+    if (onMehrere) onMehrere(fotos); else if (fotos[0]) onWahl?.(fotos[0]);
+  };
   const [fehler, setFehler] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,19 +50,19 @@ export function ImmichAuswahl({ onClose, onWahl, hinweis }: {
       if (!r.eingerichtet) { setAlben([]); setFehler('Immich ist nicht eingerichtet (Administration → Schnittstellen → Immich).'); return; }
       setAlben(r.alben);
       // Vorgabe: das Album des Portals, wenn es Fotos hat – sonst die neuesten Fotos
-      setAlbum(r.alben.find((a) => a.name === r.album && a.anzahl > 0)?.id ?? '');
+      setAlbum(r.alben.find((a) => a.id === startAlbum)?.id ?? r.alben.find((a) => a.name === r.album && a.anzahl > 0)?.id ?? '');
     }).catch((e: Error) => { if (aktiv) { setAlben([]); setFehler(e.message); } });
     return () => { aktiv = false; };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- startAlbum gilt nur beim Öffnen
   useEffect(() => {
     if (album === null) return;
     let aktiv = true;
-    setFotos(null); setWahl(null);
+    setFotos(null); if (!onMehrere) setWahl([]);
     api.get<{ bilder: Foto[]; max: number }>(`${IM}/bilder${album ? `?album=${encodeURIComponent(album)}` : ''}`)
       .then((r) => { if (aktiv) { setFotos(r.bilder); setMax(r.max); } })
       .catch((e: Error) => { if (aktiv) { setFotos([]); setFehler(e.message); } });
     return () => { aktiv = false; };
-  }, [album]);
+  }, [album]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sichtbar = useMemo(() => {
     const s = suche.trim().toLowerCase();
@@ -59,9 +70,9 @@ export function ImmichAuswahl({ onClose, onWahl, hinweis }: {
   }, [fotos, suche]);
 
   return (
-    <Dialog open headerText="Foto aus Immich wählen" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
+    <Dialog open headerText={onMehrere ? 'Fotos aus Immich wählen' : 'Foto aus Immich wählen'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
-              <Button design="Emphasized" disabled={!wahl} onClick={() => wahl && onWahl({ id: wahl.id, dateiname: wahl.dateiname })}>Übernehmen</Button>
+              <Button design="Emphasized" disabled={!wahl.length} onClick={() => fertig(wahl)}>{onMehrere && wahl.length ? `${wahl.length} übernehmen` : 'Übernehmen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
@@ -78,18 +89,21 @@ export function ImmichAuswahl({ onClose, onWahl, hinweis }: {
           {!fotos ? <BusyIndicator active size="S" style={{ display: 'block' }} /> : !sichtbar.length ? (
             <div className="portal-empty">{fotos.length ? 'Kein Foto passt zum Filter.' : 'Hier gibt es keine Fotos, die der Immich-Zugang des Portals sehen darf.'}</div>
           ) : (
-            <div className="portal-immich__raster" role="listbox" aria-label="Fotos">
-              {sichtbar.map((f) => (
-                <button key={f.id} type="button" role="option" aria-selected={wahl?.id === f.id} title={`${f.dateiname}${f.datum ? ` · ${datumText(f.datum)}` : ''}`}
-                        className={`portal-immich__foto${wahl?.id === f.id ? ' portal-immich__foto--an' : ''}`}
-                        onClick={() => setWahl(f)} onDoubleClick={() => onWahl({ id: f.id, dateiname: f.dateiname })}>
+            <div className="portal-immich__raster" role="listbox" aria-label="Fotos" aria-multiselectable={!!onMehrere}>
+              {sichtbar.map((f) => { const nr = wahl.findIndex((x) => x.id === f.id) + 1; return (
+                <button key={f.id} type="button" role="option" aria-selected={nr > 0} title={`${f.dateiname}${f.datum ? ` · ${datumText(f.datum)}` : ''}`}
+                        className={`portal-immich__foto${nr ? ' portal-immich__foto--an' : ''}`}
+                        onClick={() => tippen(f)} onDoubleClick={onMehrere ? undefined : () => fertig([f])}>
+                  {onMehrere && nr > 0 && <span className="portal-immich__nr" aria-hidden="true">{nr}</span>}
                   <img src={`${IM}/bilder/${f.id}/miniatur`} alt={f.dateiname} loading="lazy" />
                   <span className="portal-immich__name">{f.dateiname}</span>
+                  {!!f.verwendet?.length && <span className="portal-immich__name portal-muted">schon verwendet: {f.verwendet.join(', ')}</span>}
                 </button>
-              ))}
+              ); })}
             </div>
           )}
           <Text className="portal-muted portal-small">
+            {onMehrere ? `Tippe die Fotos an, die in den Beitrag sollen – ${wahl.length} von höchstens ${hoechstens} gewählt, in dieser Reihenfolge. ` : ''}
             {fotos && fotos.length >= max ? `Gezeigt werden die neuesten ${max} Fotos. ` : ''}
             {hinweis ?? 'Das Portal holt eine verkleinerte Fassung ohne Orts- und Kameradaten.'}
           </Text>

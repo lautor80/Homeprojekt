@@ -16,7 +16,7 @@ Du findest die App im Menü unter **Euroflex → Aufträge** oder über die Kach
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf | Filter **Geschäftsjahr**, **Fakturadatum**, **Status**, **Zahlung** und **Suche**, rechts die Summen **Frachtpreis EK**, **Frachtpreis VK**, **Rechnungsbetrag** (in der Baumansicht zusätzlich **Saldo**) |
+| Kopf | Filter **Geschäftsjahr**, **Fakturadatum**, **Status**, **Zahlung** und **Suche**, rechts die Summen **Frachtpreis EK**, **Frachtpreis VK**, **Rechnungsbetrag** (in der Baumansicht zusätzlich **Saldo netto**) |
 | Kopf rechts | Auswahl und Speichern der **Ansicht** (Variante), **Hilfe** |
 | Leiste über der Tabelle | links **Aufträge (Anzahl)** und die Auswahl, rechts **Spalten**, **Ablageordner**, Umschalter **Liste / Baum**, **Neu**, **Auftrag**, **Einzelrechnungen**, **Sammelrechnung**, **Rechnung korrigieren**, **Rechnung entfernen**, **Zahlung**, **Drucken**, **Neu ablegen**, **Versenden…**, **E-Rechnung / Paperless** |
 | Tabelle | die Aufträge, neueste oben; je Zeile Status, Beteiligte, Route, Preise, Rechnung und Abrechnung |
@@ -72,7 +72,7 @@ Mit dem Recht **Tabellen anpassen** steht über der Tabelle der Knopf **Spalten*
 
 ![Baumansicht nach Auftragsart und Kunde mit Einnahmen, Ausgaben und Saldo (Testdaten)](bilder/auftraege-baum.png)
 
-Der Umschalter **Liste / Baum** (zwei Symbole rechts in der Leiste) zeigt die Aufträge als Baum: Auftragsart → Kunde → Auftrag. Je Ebene stehen **Einnahmen** (Rechnungsbetrag), **Ausgaben** (Fracht EK an den Unternehmer) und **Saldo**, im Kopf der **Saldo** aller angezeigten Aufträge.
+Der Umschalter **Liste / Baum** (zwei Symbole rechts in der Leiste) zeigt die Aufträge als Baum: Auftragsart → Kunde → Auftrag. Je Ebene stehen **Einnahmen netto** (Rechnungsbetrag ohne Mehrwertsteuer), **Ausgaben** (Frachtpreis VK aller Fahrten, also der Preis an die Unternehmer) und **Saldo**, im Kopf der **Saldo netto** aller angezeigten Aufträge. Fehlt bei einem Auftrag der Frachtpreis VK noch, ist sein Saldo entsprechend zu hoch.
 
 - **Alle aufklappen** und **Alle zuklappen** (zwei Symbole neben dem Umschalter) öffnen bzw. schließen alle Ebenen.
 - Das Kästchen vor einem Auftrag wählt ihn aus, die Nummer öffnet ihn. Unter der Nummer steht der Rechnungsstand.

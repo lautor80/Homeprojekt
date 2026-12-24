@@ -7,7 +7,7 @@ import { adrnrErmitteln, positionenLesen, statusSetzen } from './daten.js';
 import { rechnungPdf, type RechnungBezahlt } from './pdf.js';
 import { ANBIETER_TEXT, type Anbieter } from '../zahlung/anbieter.js';
 import { rechnungZahlart } from './lastschrift.js';
-import { kontextAktualisieren, uploadMeta, zuordnen } from '../../../../server/src/lib/paperless-mapping.js';
+import { erzeugtBeimUpload, kontextAktualisieren, uploadMeta, zuordnen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
 
 export interface DruckErgebnis {
@@ -130,7 +130,7 @@ export async function rechnungDrucken(db: Db, v: Verein, rgnr: string, w: Schrei
       const werte = { rgnr, kunde: korrespondentName(kontakt), betrag: k.betrag, angelegt_am: k.angelegt_am ?? heute(), heute: heute(), benutzer: '', verein: v.name };
       if (neu) {
         const z = await zuordnen(K.halleRechnung, 'tco', { ...werte, dokid: '' });
-        const task = await pl.upload(pdf, filename, (await uploadMeta(pl, z)).meta);
+        const task = await pl.upload(pdf, filename, { ...(await uploadMeta(pl, z)).meta, customFields: await erzeugtBeimUpload(pl, K.halleRechnung, z) });
         docId = await pl.warteAufDokument(task);
       }
       if (docId) {

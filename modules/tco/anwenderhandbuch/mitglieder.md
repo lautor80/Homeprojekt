@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 40
 apps: /tco/mitglieder, /tco/gruppen
 fuer: Vorstand, Kassenwart
-stand: 2026-12-15
+stand: 2026-12-23
 ---
 In der Mitgliederverwaltung pflegst du alle Personen des Vereins: Stammdaten, Bankverbindung und SEPA-Mandate, Verträge, Familie, Gruppen, Dokumente und Notizen. Über **Vorgang** erledigst du Beitragswechsel, Jugendtraining und Kündigungen mit allen Folgen in einem Schritt. In den **Mitgliedergruppen** ordnest du die Personen Mannschaften, Trainingsgruppen und dem Vorstand zu.
 
@@ -172,6 +172,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Reiter **Stammdaten** → **Bearbeiten** → **Sichern**.
 - **Wer darf:** wie Neues Mitglied.
 - **Danach:** Die Daten gelten sofort überall im Portal (Listen, Rechnungen, E-Mails).
+
+### Foto-Einwilligungen nachholen
+- **So geht es:** Oben auf **Foto-Einwilligungen**. **Offen**, **Ja** und **Nein** zeigen, wer was geantwortet hat; ein Klick auf den Namen öffnet das Mitglied. **Offene per E-Mail fragen** schreibt nach einer Rückfrage alle an, von denen noch keine Antwort vorliegt.
+- **Wer darf:** ansehen mit *Mitglieder anzeigen*, senden mit *Mitglieder pflegen*.
+- **Danach:** Jede Person bekommt einen persönlichen Link und antwortet ohne Anmeldung mit Ja oder Nein. Bei Kindern geht die E-Mail an die Person, die für sie zahlt. Der Link gilt 90 Tage, eine weitere E-Mail gibt es frühestens nach 14 Tagen. Die Antwort steht sofort in den Stammdaten (**Verwendung Bild/Name**) und gilt in [Veröffentlichen](kapitel:tco-veroeffentlichen).
+- **Gut zu wissen:** Wer im Portal angemeldet ist, wird nach der Anmeldung einmal gefragt. Ohne E-Mail-Adresse fragst du persönlich und trägst die Antwort in den Stammdaten ein. Neue Mitglieder antworten im Mitgliedsantrag.
 
 ### E-Mail als unzustellbar vermerken / Vermerk zurücknehmen
 - **So geht es:** Stammdaten → **Als unzustellbar vermerken** bzw. **Vermerk „unzustellbar“ zurücknehmen** → Begründung → **Vermerken** / **Zurücknehmen**.

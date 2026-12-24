@@ -11,6 +11,8 @@
  *
  * Sicherheit:
  *  - Tokens, Codes nur als SHA-256-Hash in der Datenbank. Code 5 Minuten, einmalig.
+ *  - Verbinden darf nur, wer das Recht core.claude:verbinden hat (Torsten 23.12.2026: Mitglieder vorerst nicht; anfangs nur Rollen mit „*“).
+ *    Geprüft bei der Freigabe, beim Ausstellen der Tokens und bei jedem Aufruf – Recht weg heißt Verbindung sofort wirkungslos.
  *  - Ein Token kann nie mehr als der Benutzer: dessen Rollen (bei jedem Aufruf frisch geladen), eingeschränkt auf die Freigabe.
  *  - Freigabe je Funktion (Berechtigungsobjekt, z. B. tco.zahlungslauf) und Art: GET = Anzeigen, POST = Anlegen, PUT/PATCH = Ändern,
  *    DELETE = Löschen. Geprüft in requireAuth() (auth.ts). Routen ohne Recht nur lesend. Nur Modul-Schnittstellen (/api/m/…).
@@ -60,6 +62,10 @@ export function artDerMethode(methode: string): Art {
   }
 }
 
+/** Recht, Claude mit dem eigenen Benutzer zu verbinden (permissions.ts) */
+export const RECHT_VERBINDEN = 'core.claude:verbinden';
+const OHNE_RECHT = 'Dein Benutzer darf Claude nicht mit dem Portal verbinden. Dafür braucht eine deiner Rollen das Recht „Claude verbinden“ – bitte wende dich an die Administration.';
+
 export const objektVon = (recht: string) => recht.split(':')[0];
 
 /**
@@ -95,7 +101,7 @@ export async function oauthBenutzer(token: string, ip: string): Promise<AuthUser
      where t.token_hash = ${sha256(token)} and t.art = 'access' and t.ablauf > now() and z.widerrufen_am is null`;
   if (!t) return null;
   const u = await loadUser(t.user_id as string);
-  if (!u) return null;
+  if (!u || !hasPermission(u.permissions, RECHT_VERBINDEN)) return null;
   const rechte = t.rechte as Rechte;
   await sql`update core.oauth_zugriffe set zuletzt_am = now(), zuletzt_ip = ${ip}
              where id = ${t.id} and (zuletzt_am is null or zuletzt_am < now() - interval '1 minute')`;
@@ -261,6 +267,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
     if (req.user!.apiKey) return reply.code(403).send({ message: 'Nur in einer Anmeldung mit Kennwort.' });
     const a = await anfrageLesen((req.params as { id: string }).id);
     if (!a) return reply.code(404).send({ message: 'Die Anfrage ist abgelaufen. Bitte in Claude erneut verbinden.' });
+    if (!hasPermission(req.user!.permissions, RECHT_VERBINDEN)) return reply.code(403).send({ message: OHNE_RECHT });
     const [vorher] = await sql`select z.rechte from core.oauth_zugriffe z join core.oauth_clients c on c.client_id = z.client_id
                                 where z.user_id = ${req.user!.id} and c.name = ${a.client} order by z.id desc limit 1`;
     let host = '';
@@ -273,6 +280,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
     if (!aktiv) return aus(reply);
     if (req.user!.apiKey) return reply.code(403).send({ message: 'Nur in einer Anmeldung mit Kennwort.' });
     const b = z.object({ erlauben: z.boolean(), rechte: rechteSchema.default({}) }).parse(req.body);
+    if (b.erlauben && !hasPermission(req.user!.permissions, RECHT_VERBINDEN)) return reply.code(403).send({ message: OHNE_RECHT });
     const id = (req.params as { id: string }).id;
     const a = await anfrageLesen(id);
     if (!a) return reply.code(404).send({ message: 'Die Anfrage ist abgelaufen. Bitte in Claude erneut verbinden.' });
@@ -323,8 +331,11 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
     } else {
       return oauthFehler(reply, 400, 'unsupported_grant_type', 'Nur authorization_code und refresh_token.');
     }
-    const [zg] = await sql`select id from core.oauth_zugriffe where id = ${zugriffId} and widerrufen_am is null`;
+    const [zg] = await sql`select id, user_id from core.oauth_zugriffe where id = ${zugriffId} and widerrufen_am is null`;
     if (!zg) return ungueltig('Der Zugriff wurde entzogen.');
+    // kein Fehlversuch im Sinne von Raten: nicht mitzählen (Claude ruft für alle Benutzer von denselben Adressen aus auf)
+    const besitzer = await loadUser(zg.user_id as string);
+    if (!besitzer || !hasPermission(besitzer.permissions, RECHT_VERBINDEN)) return oauthFehler(reply, 400, 'invalid_grant', 'Der Benutzer hat das Recht „Claude verbinden“ nicht.');
     const access = `${ACCESS_PRAEFIX}${zufall()}`;
     const refresh = `${REFRESH_PRAEFIX}${zufall()}`;
     await sql`delete from core.oauth_tokens where ablauf < now()`;
@@ -341,7 +352,7 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
   app.get('/api/oauth/zugriffe', { preHandler: requireAuth() }, async (req) => {
     const alle = hasPermission(req.user!.permissions, 'core.apikeys:display') && !req.user!.apiKey;
     const zeilen = await sql`
-      select z.id, c.name as client, (z.user_id = ${req.user!.id || null}) as eigen, u.username, u.display_name, z.rechte, z.erstellt_am, z.zuletzt_am, z.zuletzt_ip, z.widerrufen_am, z.widerrufen_von
+      select z.id, z.user_id, c.name as client, (z.user_id = ${req.user!.id || null}) as eigen, u.username, u.display_name, z.rechte, z.erstellt_am, z.zuletzt_am, z.zuletzt_ip, z.widerrufen_am, z.widerrufen_von
         from core.oauth_zugriffe z join core.oauth_clients c on c.client_id = z.client_id join core.users u on u.id = z.user_id
        where (${alle} or z.user_id = ${req.user!.id || null})
        order by (z.widerrufen_am is null) desc, coalesce(z.zuletzt_am, z.erstellt_am) desc limit 200`;
@@ -352,7 +363,13 @@ export function oauthRoutes(app: FastifyInstance, aktiv: boolean) {
     for (const f of gruppen) {
       for (const a of f.areas) for (const app2 of a.apps) for (const p of app2.permissions) namen.set(objektVon(p.id), gruppen.length > 1 ? `${f.name} · ${app2.name}` : app2.name);
     }
-    return { zeilen, namen: Object.fromEntries(namen), alle };
+    // aktive Zugriffe, deren Besitzer das Recht „Claude verbinden“ (nicht mehr) hat, sind wirkungslos – das soll man sehen
+    const darf = new Map<string, boolean>();
+    for (const id of new Set(zeilen.filter((x) => !x.widerrufen_am).map((x) => x.user_id as string))) {
+      const u = await loadUser(id);
+      darf.set(id, !!u && hasPermission(u.permissions, RECHT_VERBINDEN));
+    }
+    return { zeilen: zeilen.map(({ user_id, ...x }) => ({ ...x, ohne_recht: !x.widerrufen_am && !darf.get(user_id as string) })), namen: Object.fromEntries(namen), alle };
   });
 
   /**

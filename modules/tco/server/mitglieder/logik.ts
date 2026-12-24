@@ -79,6 +79,8 @@ export async function listeLesen(db: Db, f: {
   status: Status; datumTyp?: string; von?: string | null; bis?: string | null; suche?: string | null;
   /** nur diese Personen (Filter Mitgliedergruppe) */
   nur?: Set<string> | null;
+  /** auch nach dem Austritt bereinigte Datensätze zeigen – nur für die Buchhaltung (P_GESPERRT) */
+  gesperrte?: boolean;
 }) {
   const alle = await db`select m.adrnr, m.vorname, m.nachname, m.mitglnrn, m.plz, m.ort, m.eintritt, m.austritt, m.geburtsdatum, m.adrnrkih,
                                m.email_unzustellbar_seit is not null as unzustellbar,
@@ -88,6 +90,7 @@ export async function listeLesen(db: Db, f: {
                                s.nummer as st_nummer, s.status as st_status
                           from tco.mitglieder m left join tco.mitgliedera a on a.adrnr = m.adrnr
                           left join tco.schnupper s on s.adrnr = m.adrnr
+                        where ${!!f.gesperrte} or not exists (select 1 from tco.da_bereinigt d where d.adrnr = m.adrnr)
                          order by lower(m.nachname), lower(m.vorname), m.adrnr`;
   const anzahl: Record<Status, number> = { AKTIV: 0, AUSGETRETEN: 0, SCHNUPPER: 0, KUNDEN: 0, ELTERN: 0, UNZUSTELLBAR: 0, ALLE: alle.length };
   const passt = (m: (typeof alle)[number], s: Status) =>
@@ -125,6 +128,12 @@ export async function mitgliedLesen(db: Db, adrnr: string) {
   const [m] = await db`select * from tco.mitglieder where adrnr = ${adrnr}`;
   if (!m) throw new BusinessError(`Mitglied ${nr(adrnr)} nicht gefunden.`);
   return m;
+}
+
+/** Datensätze ausgetretener Mitglieder, deren Kontaktdaten entfernt sind, sieht nur noch die Buchhaltung (23.12.2026) */
+export const P_GESPERRT = 'tco.fi:display';
+export async function gesperrtPruefen(db: Db, adrnr: string, darf: boolean): Promise<void> {
+  if (!darf && (await db`select 1 from tco.da_bereinigt where adrnr = ${adrnr}`).length) throw new BusinessError('Dieser Datensatz ist nach dem Austritt gesperrt und nur noch für die Buchhaltung sichtbar.', 403);
 }
 
 /** Kontoinhaber ohne Anrede; passt der Freitext zum verknüpften Zahler, gilt dessen Stammname */
@@ -301,6 +310,12 @@ export interface Kopf {
 
 export const emailGueltig = (e: string) => !e || /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(e);
 
+export type EinwilligungQuelle = 'PORTAL' | 'LINK' | 'STAMM';
+/** Foto-Einwilligung: Antwort vermerken (einwilligung.ts); das Feld im Stamm (checkbox2) setzt der Aufrufer */
+export async function einwilligungMerken(tx: Db, adrnr: string, antwort: boolean, quelle: EinwilligungQuelle, von: string): Promise<void> {
+  await tx`insert into tco.bild_einwilligung (adrnr, antwort, quelle, am, von) values (${adrnr}, ${antwort}, ${quelle}, now(), ${von})
+           on conflict (adrnr) do update set antwort = excluded.antwort, quelle = excluded.quelle, am = excluded.am, von = excluded.von`;
+}
 export async function kopfSichern(tx: Db, adrnr: string, k: Kopf) {
   const m = await mitgliedLesen(tx, adrnr);
   if (!condense(k.nachname)) throw new BusinessError('Bitte einen Nachnamen angeben.');
@@ -315,6 +330,8 @@ export async function kopfSichern(tx: Db, adrnr: string, k: Kopf) {
              geschlecht = ${k.anrede === 'Herr' ? '1' : k.anrede === 'Frau' ? '2' : m.geschlecht},
              checkbox1 = ${k.datenschutz ? 'J' : 'N'}, checkbox2 = ${k.bildrechte ? 'J' : 'N'}
            where adrnr = ${adrnr}`;
+  // Foto-Einwilligung hier geändert (Mitgliederverwaltung oder „Meine Daten“): das ist eine Antwort, das Portal fragt nicht mehr
+  if (k.bildrechte !== (leer(m.checkbox2) === 'J')) await einwilligungMerken(tx, adrnr, k.bildrechte, 'STAMM', 'Mitgliedsstamm');
 }
 
 export interface Bank { zahlungsart: string; zahlungsweise: string; iban: string; bic: string; bank: string; abwkontoinh: string; adrnrkih: string }

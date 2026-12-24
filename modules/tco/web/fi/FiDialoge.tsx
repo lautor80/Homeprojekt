@@ -205,13 +205,14 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [
 }
 
 // ---------------------------------------------------------------- Belege einer Buchung (Vorschau, Notizen, entfernen)
-interface BuchungInfo {
+export interface BuchungInfo {
   internenr: string; belege: number[]; storniertDurch: string | null;
   zeilen: { konto: string; konto_name: string; posnr: number; datum: string; text: string; betrag: number; gkonto: string; belnr: string; rgnr_txt: string | null }[];
   notizen: { id: string; notiz: string; erstellt_von: string; erstellt_am: string }[];
   /** über dieselben Paperless-Dokumente verknüpfte Objekte (z. B. Schadensmeldung) */
   objekte?: { art: string; nummer: string; text: string; doc_id: number; pfad: string }[];
   projekt?: BelegProjekt | null;
+  keinBeleg?: { grund: string; von: string; am: string } | null;
 }
 
 export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
@@ -259,6 +260,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
               <Text>{dat(k.datum)} · Beleg {k.belnr || '–'} · Konto {k.konto} {k.konto_name}</Text><br />
               <ObjectStatus state={betragFarbe(k.konto, k.betrag)}>{eur(k.betrag)}</ObjectStatus>
               {b?.storniertDurch && <><br /><ObjectStatus state="Negative">storniert durch {b.storniertDurch}</ObjectStatus></>}
+              {b?.keinBeleg && <><br /><Label wrappingType="Normal">Kein Beleg nötig: {b.keinBeleg.grund} ({b.keinBeleg.von}, {dat(b.keinBeleg.am.slice(0, 10))})</Label></>}
               {b?.projekt && <><br /><Label>Projekt: </Label>{b.projekt.id ? <Link href={`/tco/projekte?id=${b.projekt.id}`}>{b.projekt.bezeichnung}</Link> : <Text>{b.projekt.projektnr}</Text>}</>}
             </div>
           )}

@@ -103,6 +103,10 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'bereinigung', gruppe: G.stamm, titel: 'Bereinigung nach dem Austritt', tabelle: 'tco.da_bereinigt', bezug: 'adrnr', art: 'adrnr',
+    felder: [{ spalte: 'bereinigt_am', titel: 'Kontakt- und Bankdaten entfernt am', art: 'zeitpunkt' }, { spalte: 'anonymisiert_am', titel: 'Anonymisiert am', art: 'zeitpunkt' }],
+  },
+  {
     id: 'notizen', gruppe: G.stamm, titel: 'Notizen zum Mitglied', tabelle: 'tco.mgnotiz', bezug: 'adrnr', art: 'adrnr', sortierung: 't.erstellt_am',
     nurVerwaltung: true, hinweis: 'Interne Notizen der Verwaltung – vor der Herausgabe sichten (Angaben über Dritte).',
     felder: [{ spalte: 'erstellt_am', titel: 'Erstellt am', art: 'zeitpunkt' }, { spalte: 'erstellt_von', titel: 'Erstellt von' }, { spalte: 'notiz', titel: 'Notiz' }],
@@ -525,6 +529,25 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'foto_einwilligung', gruppe: G.verein, titel: 'Foto-Einwilligung: letzte Antwort', tabelle: 'tco.bild_einwilligung', bezug: 'adrnr', art: 'adrnr', sortierung: 't.am',
+    felder: [
+      { spalte: 'antwort', titel: 'Veröffentlichung erlaubt', sql: "case when t.antwort then 'Ja' else 'Nein' end" }, { spalte: 'am', titel: 'Geantwortet am', art: 'zeitpunkt' },
+      { spalte: 'quelle', titel: 'Weg', sql: "case t.quelle when 'PORTAL' then 'im Portal' when 'LINK' then 'Link aus der E-Mail' else 'Mitgliedsstamm' end" },
+    ],
+  },
+  {
+    id: 'foto_anfrage', gruppe: G.verein, titel: 'Foto-Einwilligung: Anfrage per E-Mail', tabelle: 'tco.bild_einwilligung_anfrage', bezug: 'adrnr', art: 'adrnr', sortierung: 't.angefragt_am',
+    felder: [{ spalte: 'angefragt_am', titel: 'Angefragt am', art: 'zeitpunkt' }, { spalte: 'fehler', titel: 'Hinweis zum Versand' }],
+  },
+  {
+    id: 'kalender_bilder', gruppe: G.verein, titel: 'Vereinskalender: hochgeladene Bilder (liegen in Immich)', tabelle: 'tco.kal_bilder', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 't.am',
+    felder: [
+      { spalte: 'veranstaltung', titel: 'Veranstaltung', sql: 'e.titel' }, { spalte: 'beginn', titel: 'Beginn', art: 'zeitpunkt', sql: 'e.beginn' },
+      { spalte: 'dateiname', titel: 'Datei' }, { spalte: 'von', titel: 'Hochgeladen von' }, { spalte: 'am', titel: 'Hochgeladen am', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'kalender_fahrer', gruppe: G.verein, titel: 'Vereinskalender: angebotene Fahrten (Fahrgemeinschaft)', tabelle: 'tco.kal_fahrt', bezug: 'fahrer_adrnr', art: 'adrnr',
     join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 'e.beginn',
     felder: [
@@ -866,6 +889,7 @@ export const QUELLEN: Quelle[] = [
  */
 export const AUSNAHMEN: Record<string, string> = {
   'tco.vs_wahl_amt.bisher_adrnr': 'nur Vorbelegung der Vorstandswahl mit dem bisherigen Amtsinhaber – das Amt selbst steht in den Gruppenrollen (Quelle Mitgliedergruppen)',
+  'tco.bild_einwilligung_link.adrnr': 'technischer Schlüssel der persönlichen Links zur Foto-Einwilligung (nur Hash, nach 90 Tagen gelöscht) – Anfrage und Antwort stehen in der Auskunft',
   'tco.kal_fahrt_hinweis.adrnr': 'nur Merker, dass ein Push-Hinweis zur Fahrgemeinschaft schon verschickt wurde – Fahrten und Mitfahrten selbst stehen in der Auskunft',
   'tco.familienverknuepfungen.adrnr_b': 'von der Quelle „Familienverknüpfungen“ über die Bedingung (adrnr_a oder adrnr_b) erfasst',
   'tco.da_protokoll.adrnr': 'Protokoll der Datenauskünfte selbst – erscheint in der App „Datenauskunft“ (Reiter Protokoll), nicht in der Auskunft',

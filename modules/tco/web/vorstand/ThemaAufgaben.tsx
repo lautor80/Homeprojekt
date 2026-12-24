@@ -18,6 +18,7 @@ import {
 } from './typen';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AufgabeDialog, AufgabeZaehler } from './AufgabeDetail';
+import { whatsappOeffnen } from '@core/whatsapp';
 
 /**
  * Themenparkplatz – Bausteine für Anmerkungen (unveränderlicher Verlauf) und Checklistenschritte (Aufgaben) eines Themas.
@@ -229,7 +230,7 @@ export function SchritteListe({ themaId, schritte, pflege, bis, vorschlag, onGea
                 {!zu && <Button design="Transparent" icon="cancel" tooltip="entfällt" disabled={busy} onClick={() => setFrage({ titel: 'Aufgabe entfällt', text: `„${s.titel}“ auf „entfällt“ setzen? Der Link des Verantwortlichen erlaubt danach nur noch das Ansehen.`, tun: () => status(s, 'ENTFAELLT') })} />}
                 {zu && <Button design="Transparent" icon="undo" tooltip="wieder öffnen" disabled={busy} onClick={() => status(s, 'OFFEN')} />}
                 {s.link && <Button design="Transparent" icon="copy" tooltip="persönlichen Link kopieren" onClick={() => kopieren(s.link!)} />}
-                {s.whatsapp && !zu && <Button design="Transparent" icon="discussion" tooltip="per WhatsApp senden (öffnet WhatsApp mit Text und Link)" onClick={() => window.open(s.whatsapp!, '_blank', 'noopener')} />}
+                {s.whatsapp && !zu && <Button design="Transparent" icon="discussion" tooltip="per WhatsApp senden (öffnet WhatsApp mit Text und Link)" onClick={() => whatsappOeffnen(s.whatsapp!)} />}
                 {s.adrnr && !zu && <Button design="Transparent" icon="email" tooltip={s.email ? `per E-Mail benachrichtigen${s.benachrichtigt_am ? ' (erneut)' : ''}` : 'keine E-Mail-Adresse hinterlegt'} disabled={busy || !s.email}
                                             onClick={() => tun(() => api.post(`${VS}/schritte/${s.id}/benachrichtigen`))} />}
                 {s.adrnr && <Button design="Transparent" icon="refresh" tooltip="neuen Link erzeugen (der bisherige gilt dann nicht mehr)" disabled={busy}

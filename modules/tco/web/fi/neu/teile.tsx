@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button, Dialog, FlexBox, Input, Label, MessageStrip, Text } from '@ui5/webcomponents-react';
+import { ApiError, api } from '@core/api';
+import { einstellungSetzen } from '@core/benutzerEinstellungen';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { DIALOG_BREITE } from '@core/geraet';
+import { sperreSetzen } from '@core/sperre';
+import { toast } from '@core/toast';
+import { dat, eur } from '../../util';
+import { F } from '../typen';
+import { vorzeichen } from './regeln';
+import './neu.css';
+
+/** Umschalter zwischen bisheriger und neuer Ansicht – je Benutzer gemerkt, gilt auf allen Geräten */
+export function AnsichtKnopf({ nach }: { nach: 'neu' | 'bisher' }) {
+  return (
+    <Button icon="switch-views" tooltip={nach === 'neu' ? 'Zur neuen Ansicht mit Aufgabenleiste, Suche und Seitenbereich wechseln – zurück geht es jederzeit' : 'Zur bisherigen Ansicht der FI-Belege wechseln'}
+            onClick={() => { einstellungSetzen('fi.ansicht', nach).catch((e) => toast(`Ansicht nicht gespeichert: ${(e as Error).message}`, 7000)); }}>
+      {nach === 'neu' ? 'Neue Ansicht' : 'Bisherige Ansicht'}
+    </Button>
+  );
+}
+
+/** Betrag mit Vorzeichen und Farbe – der Eingang ist nicht nur an der Farbe zu erkennen */
+export function Betrag({ konto, betrag, gross }: { konto: string; betrag: number; gross?: boolean }) {
+  const v = vorzeichen(konto, betrag);
+  return <span className={`fi-n__betrag${v === '+' ? ' fi-n__betrag--ein' : v === '−' ? ' fi-n__betrag--aus' : ''}${gross ? ' fi-n__betrag--gross' : ''}`}>{v}{eur(Math.abs(betrag))}</span>;
+}
+
+/** kurze Aktion an einer Buchung: Sperre setzen, ausführen, freigeben (die Dialoge halten die Sperre, solange sie offen sind) */
+export async function mitSperre<T>(internenr: string, fn: () => Promise<T>): Promise<T> {
+  let frei: () => void = () => undefined;
+  try {
+    frei = await sperreSetzen('FIBELEG', internenr, { bezeichnung: `FI-Buchung ${internenr}` });
+  } catch (e) {
+    // ohne Sperrrecht nicht blockieren (wie useSperre), alles andere – vor allem „bearbeitet gerade …“ – melden
+    if (!(e instanceof ApiError && e.status === 403)) throw e;
+  }
+  try { return await fn(); } finally { frei(); }
+}
+
+const GRUENDE = ['Umbuchung zwischen eigenen Konten', 'Kontoführung der Bank', 'Zinsen der Bank', 'Kein Beleg erhalten'];
+
+export interface KeinBelegZiel { internenr: string[]; datum: string; text: string; konto: string; betrag: number }
+export function KeinBelegDialog({ ziel, onClose, onDone }: { ziel: KeinBelegZiel | null; onClose: () => void; onDone: () => void }) {
+  const [grund, setGrund] = useState('');
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setGrund(''); setFehler(null); }, [ziel]);
+  async function sichern() {
+    if (!ziel || !grund.trim() || busy) return;
+    setBusy(true); setFehler(null);
+    try {
+      const r = await mitSperre(ziel.internenr[0], () => api.post<{ text: string }>(`${F}/kein-beleg`, { internenr: ziel.internenr, grund }));
+      toast(r.text); onDone(); onClose();
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
+  return createPortal(
+    <Dialog open={!!ziel} headerText="Kein Beleg nötig" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" disabled={!grund.trim()} loading={busy} onClick={sichern}>Übernehmen</Button>
+              <Button onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
+      {ziel && <Text>{dat(ziel.datum)} · {ziel.text} · {eur(Math.abs(ziel.betrag))}{ziel.internenr.length > 1 ? ` · ${ziel.internenr.length} Buchungen (Sammelbeleg)` : ''}</Text>}
+      <FlexBox direction="Column" style={{ gap: '0.5rem', marginTop: '0.75rem' }}>
+        <Label required for="fi-n-grund">Grund</Label>
+        <Input id="fi-n-grund" value={grund} maxlength={200} placeholder="z. B. Umbuchung vom Darlehen auf das Bankkonto" style={{ width: '100%' }}
+               onInput={(e) => setGrund(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void sichern(); }} />
+        <FlexBox wrap="Wrap" style={{ gap: '0.25rem' }}>
+          {GRUENDE.map((g) => <Button key={g} design="Transparent" onClick={() => setGrund(g)}>{g}</Button>)}
+        </FlexBox>
+        <Text className="portal-muted portal-small">Die Buchung verschwindet aus „Ohne Beleg“. Grund, Name und Datum bleiben sichtbar, auch für die Kassenprüfer. Ordnest du später doch einen Beleg zu, entfällt die Markierung.</Text>
+      </FlexBox>
+    </Dialog>, document.body);
+}

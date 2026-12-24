@@ -76,8 +76,10 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.veroeffentlichen.planen': { aufgabe: 'PUB_FEHLER' },
   'job:tco.veroeffentlichen.facebook': { aufgabe: 'PUB_FACEBOOK' },
   'job:tco.vorstand.anlagen_ablage': { ohne: 'Ablage der Vorstands-Anlagen in Paperless – der Fehler steht an der Anlage (Warnsymbol), der Lauf wiederholt selbst; Störungen meldet der Planer (Quelle JOB)' },
+  'job:tco.bilder.verwendung': { ohne: 'Schlagwort „Veröffentlicht“ in Immich – der nächste Lauf holt nach; ist Immich gestört, meldet es die Schnittstelle (V_IMMICH), Störungen des Laufs der Planer (Quelle JOB)' },
   'job:tco.platz.erinnerung': { ohne: 'Nachricht an die Buchenden vor ihrem Termin – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll (core:MAIL_FEHLER), Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.platz.frei': { ohne: 'Nachricht an Mitglieder, deren vorgemerkte Zeit frei geworden ist – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll, Störungen des Laufs meldet der Planer (Quelle JOB)' },
+  'job:tco.platz.angebot': { ohne: 'Angebot freier Hallenstunden an Personen, die es selbst eingeschaltet haben – nichts zu erledigen; Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.mitglieder.austritt': { hinweis: 'MG_SPERRE' },
   'job:tco.benutzer.rollenabgleich': { ohne: 'Rollen nach Mitgliedschaft und Mannschaftsführer-Zuordnung angleichen – Änderungen stehen je Benutzer im Laufprotokoll und in den Änderungsbelegen; Rollen vergibt sonst der Administrator' },
   'job:tco.mahnung.automatik': { aufgabe: ['MAHN_VORSCHLAG', 'MAHN_KLAEREN', 'MAHN_UNERREICHBAR', 'MAHN_LAUF'] },
@@ -99,6 +101,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
   'job:tco.bank.abruf': { ohne: 'speichert nur abgerufene Umsätze und legt PDF-Kontoauszüge ab – gebucht wird im Bankimport; braucht die Bank eine TAN, scheitert der Lauf und der Planer meldet es (Quelle JOB), der Grund steht auch am Bankzugang' },
   'job:tco.bank.autobuchen': { aufgabe: 'FI_AUTO' },
+  'job:tco.fi.belegzuordnung': { aufgabe: 'FI_BELEG_AUTO' },
   'job:tco.sumup.abholen': { ohne: 'speichert nur die Transaktionen des SumUp-Kontos – Abweichungen zeigt die App „Zahlungen“ (Abgleich „zu klären“), Ergebnis und Fehler stehen im Laufprotokoll, Störungen meldet der Planer (Quelle JOB)' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
   // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)
@@ -138,6 +141,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:tco POST /sport/spielerdaten/eingang': { ohne: 'liefert nur die CSV-Datei für die Vorschau; das wartende Portal-Fenster zeigt sie an, übernommen wird erst nach Prüfung' },
   'eingang:tco POST /schluessel/quittung': { aufgabe: 'SCHLUESSEL' },
   // Themenparkplatz: Verantwortlicher meldet über seinen persönlichen Link Stand und Anmerkung
+  'eingang:tco POST /mitglieder/foto-einwilligung/link': { ohne: 'Antwort auf die Foto-Einwilligung über den persönlichen Link – gilt sofort, steht im Mitgliedsstamm und unter Mitglieder → Foto-Einwilligungen' },
   'eingang:tco POST /umfragen/teilnahme': { ohne: 'Antwort auf eine Umfrage – zählt sofort im Stand der Umfrage (App „Umfragen“); bei anonymen Umfragen bewusst ohne Meldung, die die Person verraten würde' },
   'eingang:tco POST /vorstand/aufgabe': { ohne: 'Stand und Anmerkung stehen unveränderlich im Verlauf des Themas; „erledigt“ meldet die E-Mail an den Betreuer, Überfälliges steht ohnehin im Arbeitsvorrat (VS_SCHRITT)' },
   'eingang:tco POST /platz/registrierung': { aufgabe: ['REG_MITGLIED', 'REGISTRIERUNG'] },

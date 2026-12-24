@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { rollenAbgleich, rollenText } from './rollen.js';
+import { amtRollenPruefen, rollenAbgleich, rollenText, vorstandsRollenLesen, vorstandsRollenSichern } from './rollen.js';
 import { familienVertraegePdf } from './vertraege-pdf.js';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { Bremse } from '../../../../server/src/bremse.js';
@@ -12,7 +12,7 @@ import { mitgliedDokumentPruefen } from '../dokumentfreigabe.js';
 import { condense, heute } from '../format.js';
 import { kontaktLesen, mailSenden, whatsappLink } from '../kommunikation.js';
 import {
-  austrittSichern, bankSichern, betragAm, DATUM_TYP, detailLesen, kanalSetzen, kopfSichern, leer, listeLesen, mitgliedLesen, mitgliedNeu,
+  austrittSichern, bankSichern, betragAm, DATUM_TYP, detailLesen, gesperrtPruefen, kanalSetzen, kopfSichern, leer, listeLesen, mitgliedLesen, mitgliedNeu, P_GESPERRT,
   normName, notizAnlegen, notizLoeschen, sepaManuell, STATUS, trainerSetzen, vertragAendern, vertragNeu, vertragsarten,
   vertragsbeginn, vertragsZahler, zahlerAuswahl, zahlerVorschlag, ZAHLUNGSARTEN, ZAHLUNGSWEISEN,
 } from './logik.js';
@@ -44,6 +44,7 @@ import { ablehnen, ablehnungMitteilen, abschliessen, bestaetigungPdf, bestaetigu
 import { emailUnzustellbarAufheben, emailUnzustellbarSetzen } from '../emailsperre.js';
 import * as aenderung from './aenderung.js';
 import { gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, manuellBestaetigen, mitgliedGruppen, personenDerGruppe, selbstSperre, zuordnenPruefen, zuordnenSperre, zuordnenText } from '../gruppen/logik.js';
+import { ABSTAND_TAGE, anfragenStarten, antwortImPortal, antwortUeberLink, linkLesen, offeneFuerBenutzer, uebersicht as fotoUebersicht, versandLaeuft } from './einwilligung.js';
 import { vorkassePersonSetzen } from '../platz/vorkasse-person.js';
 
 export const P_MG = { display: 'tco.mitglieder:display', edit: 'tco.mitglieder:edit' };
@@ -147,6 +148,14 @@ export async function mitgliederRoutes(app: FastifyInstance) {
     const l = await change(req, (tx) => rollenAbgleich(tx, { ausfuehren: true }), { action: 'ROLLENABGLEICH' });
     return { aenderungen: l, text: rollenText(l, true) };
   });
+  // Portalrollen je Vorstandsamt: ansehen, Vorschau, sichern (wirkt sofort)
+  app.get('/benutzer/vorstandsrollen', benutzerPflege, async () => vorstandsRollenLesen(DB));
+  app.put('/benutzer/vorstandsrollen', benutzerPflege, async (req) => {
+    const b = z.object({ vorschau: z.boolean().default(false), zuordnung: z.array(z.object({ amt: z.string().min(1).max(60), role_id: z.string().min(1).max(60) })).max(300) }).parse(req.body);
+    if (b.vorschau) { await amtRollenPruefen(DB, b.zuordnung); return { aenderungen: await rollenAbgleich(DB, { ausfuehren: false, nurVorstand: true, amtRollen: b.zuordnung }) }; }
+    const l = await change(req, (tx) => vorstandsRollenSichern(tx, b.zuordnung), { action: 'VORSTAND_ROLLEN' });
+    return { aenderungen: l, text: `Gesichert.${l.length ? ` ${l.length} ${l.length === 1 ? 'Benutzer' : 'Benutzer'} angepasst.` : ' Bei den Benutzern ändert sich nichts.'}` };
+  });
   const lesen = { preHandler: requireAuth(P_MG.display) };
   const schreiben = { preHandler: requireAuth(P_MG.edit) };
   const selbst = { preHandler: requireAuth(P_SELBST) };
@@ -175,6 +184,32 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       return text;
     }, { action: 'SELBSTAUSKUNFT' }) };
   });
+  // ---------------------------------------------------------------- Foto-Einwilligung nachholen (einwilligung.ts)
+  app.get('/mitglieder/foto-einwilligung/ich', selbst, async (req) => ({ verein: (await vereinLesen()).name, personen: req.user?.id ? await offeneFuerBenutzer(DB, req.user.id) : [] }));
+  app.post('/mitglieder/foto-einwilligung/ich', selbst, async (req) => {
+    const { antworten } = z.object({ antworten: z.array(z.object({ adrnr, antwort: z.boolean() })).min(1).max(20) }).parse(req.body);
+    return { text: await change(req, (tx) => antwortImPortal(tx, benutzerId(req), antworten, benutzer(req)), { action: 'FOTO_EINWILLIGUNG' }) };
+  });
+  /** persönlicher Link aus der E-Mail – ohne Anmeldung, zeigt nur den Vornamen */
+  const fotoBremse = new Bremse({ text: 'Zu viele Aufrufe. Bitte später erneut versuchen.' });
+  const linkK = z.string().trim().min(20).max(80);
+  app.get('/mitglieder/foto-einwilligung/link', async (req) => {
+    fotoBremse.pruefen(req, 60, 'foto');
+    const { k } = z.object({ k: linkK }).parse(req.query);
+    const { vorname, minderjaehrig, antwort } = await linkLesen(DB, k);
+    return { verein: (await vereinLesen()).name, vorname, minderjaehrig, antwort };
+  });
+  app.post('/mitglieder/foto-einwilligung/link', async (req) => {
+    fotoBremse.pruefen(req, 60, 'foto');
+    const b = z.object({ k: linkK, antwort: z.boolean() }).parse(req.body);
+    return { text: await change(req, (tx) => antwortUeberLink(tx, b.k, b.antwort), { action: 'FOTO_EINWILLIGUNG' }) };
+  });
+  app.get('/mitglieder/foto-einwilligung', lesen, async () => ({ zeilen: await fotoUebersicht(DB), laeuft: versandLaeuft(), abstand_tage: ABSTAND_TAGE }));
+  app.post('/mitglieder/foto-einwilligung/anfragen', schreiben, async (req) => {
+    const r = await anfragenStarten(benutzer(req));
+    return { ...r, text: r.mails ? `${r.mails} ${r.mails === 1 ? 'E-Mail wird' : 'E-Mails werden'} an ${r.personen} ${r.personen === 1 ? 'Person' : 'Personen'} gesendet.` : 'Zurzeit ist niemand anzuschreiben.' };
+  });
+
   app.put('/mitglieder/meine/bank', selbst, async (req) => {
     const b = z.object({ iban: z.string().min(1, 'Bitte die IBAN angeben.'), bic: txt, bank: txt }).parse(req.body);
     if (istMaskiert(b.iban)) throw new BusinessError('Bitte die vollständige neue IBAN eingeben.');
@@ -554,7 +589,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       // Mitgliedergruppe (einschließlich ihrer Untergruppen)
       gruppe: z.coerce.number().int().positive().optional(),
     }).parse(req.query);
-    return listeLesen(DB, { ...q, nur: q.gruppe ? await personenDerGruppe(DB, q.gruppe) : null });
+    return listeLesen(DB, { ...q, nur: q.gruppe ? await personenDerGruppe(DB, q.gruppe) : null, gesperrte: can(req, P_GESPERRT) });
   });
 
   app.get('/mitglieder/auswahl', lesen, async (req) => {
@@ -574,7 +609,11 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Objektseite
-  app.get('/mitglieder/m/:adrnr', lesen, async (req) => detailSchuetzen(await detailLesen(DB, pAdr.parse(req.params).adrnr, { verknuepfte: true }), bankSchutz(req)));
+  app.get('/mitglieder/m/:adrnr', lesen, async (req) => {
+    const { adrnr } = pAdr.parse(req.params);
+    await gesperrtPruefen(DB, adrnr, can(req, P_GESPERRT));
+    return detailSchuetzen(await detailLesen(DB, adrnr, { verknuepfte: true }), bankSchutz(req));
+  });
 
   /** Familienverknüpfung: zwei Personen ohne Zahlungsbezug zu einer Familie verbinden bzw. die Verknüpfung lösen */
   app.post('/mitglieder/m/:adrnr/familie', schreiben, async (req) => {

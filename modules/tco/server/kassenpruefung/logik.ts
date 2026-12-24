@@ -97,11 +97,13 @@ export async function pruefungLesen(db: Db, id: number) {
     });
   }
   const belege = (await db`select id, internenr, datum::text as datum, text, betrag::float8 as betrag, konto, grund, ergebnis, bemerkung, geprueft_von,
-                                   (select count(*)::int from tco.fipapermap m where m.internenr = kp_belege.internenr) as anhaenge
+                                   (select count(*)::int from tco.fipapermap m where m.internenr = kp_belege.internenr) as anhaenge,
+                                   (select concat(n.grund, ' (', n.erstellt_von, ', ', to_char(n.erstellt_am at time zone 'Europe/Berlin', 'DD.MM.YYYY'), ')') from tco.fi_kein_beleg n where n.internenr = kp_belege.internenr) as kein_beleg
                               from tco.kp_belege where pruefung_id = ${id} order by datum, internenr`)
     .map((b) => ({ id: Number(b.id), internenr: b.internenr as string, datum: (b.datum as string | null) ?? null, text: (b.text as string | null) ?? '', betrag: Number(b.betrag),
       konto: (b.konto as string | null) ?? '', grund: b.grund as Grund, grund_text: GRUND_TEXT[b.grund as Grund], ergebnis: b.ergebnis as Ergebnis, ergebnis_text: ERGEBNIS_TEXT[b.ergebnis as Ergebnis],
-      bemerkung: (b.bemerkung as string | null) ?? null, geprueft_von: (b.geprueft_von as string | null) ?? null, anhaenge: Number(b.anhaenge ?? 0) }));
+      bemerkung: (b.bemerkung as string | null) ?? null, geprueft_von: (b.geprueft_von as string | null) ?? null, anhaenge: Number(b.anhaenge ?? 0),
+      /** „Kein Beleg nötig“ mit Grund, Name und Datum (FI-Belege) */ kein_beleg: (b.kein_beleg as string | null) ?? null }));
   const feststellungen = (await db`select id, text, schwere, stellungnahme, erledigt, erfasst_von from tco.kp_feststellungen where pruefung_id = ${id} order by id`)
     .map((f) => ({ id: Number(f.id), text: f.text as string, schwere: f.schwere as 'HINWEIS' | 'MANGEL', stellungnahme: (f.stellungnahme as string | null) ?? null, erledigt: !!f.erledigt,
       erfasst_von: (f.erfasst_von as string | null) ?? null }));

@@ -4,7 +4,7 @@ teil: 8
 reihenfolge: 20
 apps: /admin/schnittstellen
 fuer: Administratoren
-stand: 2026-12-22
+stand: 2026-12-23
 ---
 Die App **Schnittstellen** verbindet das Portal mit anderen Systemen. Je System gibt es einen Reiter. In jedem Reiter trägst du den Zugang ein und prüfst ihn mit **Verbindung prüfen**. Zugangsdaten werden verschlüsselt gespeichert und nur maskiert angezeigt.
 
@@ -22,7 +22,7 @@ Du findest die App im Menü unter **Administration → Schnittstellen**.
 | Trainerstunden | Webhook, der die Stundenzettel der Trainer aus der Nextcloud liest. | Knopf „Importieren“ in der Abrechnung Jugendtraining. |
 | Schulferien | Webhook für Ferien und Feiertage des Saarlands. | Trainingsfreie Tage im Trainingsplan und in der Kalenderprüfung. |
 | Nextcloud | Adresse, Benutzer und App-Passwort (WebDAV). | Tägliche Sicherung in die Nextcloud, Arbeitsablage des Dokumenteneingangs. |
-| Immich | Adresse, API-Schlüssel und Album für neue Bilder. | Bilder aus Folien und Beiträgen liegen in Immich. Der Knopf „Aus Immich“ erscheint. |
+| Immich | Adresse, API-Schlüssel und Album für Folienbilder. Am besten ein eigener Immich-Benutzer „Vereinsportal“: er ist in Immich immer der Hochladende. | Bilder zu Veranstaltungen im Vereinskalender liegen in Immich, je Veranstaltung in einem eigenen Album. Bilder aus Folien liegen ebenfalls dort. Der Knopf „Aus Immich“ erscheint. |
 | Homepage | Adresse der WordPress-Seite, Benutzer „Portal“ (Rolle Autor) und ein Anwendungspasswort aus WordPress. | Freigegebene Beiträge aus „Veröffentlichen“ erscheinen auf der Homepage. |
 | Facebook | Seiten-Token der Facebook-Seite des Vereins; optional die Kennung des Instagram-Kontos (leer = das mit der Seite verknüpfte). | Beiträge gehen auch auf die Facebook-Seite und zu Instagram (Business-Konto, mit der Seite verknüpft; Rechte instagram_basic und instagram_content_publish). Der Token wird täglich geprüft. |
 | Online-Zahlung | Zugangsdaten von SumUp und PayPal. | Mitglieder können Rechnungen, Gebühren und Gutscheine sofort bezahlen. Eingeschaltet wird das in den Einstellungen. |
@@ -55,6 +55,7 @@ Claude: liest und ändert nur, was du angehakt hast; jede Änderung steht im Än
 
 ![Freigabeseite: Claude möchte zugreifen, je Funktion Anzeigen, Anlegen, Ändern, Löschen anhaken (Testdaten)](bilder/schnittstellen-claude-freigabe.png)
 
+- **Du brauchst das Recht „Claude verbinden“.** Anfangs haben es nur Administratoren, Mitglieder nicht. Ohne das Recht zeigt die Freigabeseite einen Hinweis statt der Auswahl.
 - **Standard ist nichts.** Hake nur an, was Claude wirklich braucht. „Überall Anzeigen“ setzt den Lesehaken bei allen Funktionen, die du selbst hast.
 - **Anlegen, Ändern, Löschen** schließen Anzeigen ein. Was du selbst nicht darfst, steht gar nicht erst zur Wahl.
 - **Zahlungen** kann Claude höchstens vorbereiten: Ein Zahlungslauf, den Claude anlegt, braucht immer die Freigabe eines Menschen (Vier-Augen-Prinzip, auch wenn es sonst ausgeschaltet ist). Freigeben und die Überweisungsdatei herunterladen kann Claude nie.
@@ -132,8 +133,15 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Claude-Zugriff erteilen
 - **So geht es:** In Claude den Konnektor mit der Adresse `https://<portal>/api/mcp` hinzufügen → **Verbinden** → im Portal anmelden → je Funktion **Anzeigen**, **Anlegen**, **Ändern**, **Löschen** anhaken → **Erlauben**. **Ablehnen** bricht ab.
-- **Wer darf:** jeder angemeldete Benutzer für seine eigenen Rechte.
+- **Wer darf:** wer das Recht *Claude verbinden* hat, und nur für seine eigenen Rechte. Anfangs sind das nur Administratoren.
 - **Danach:** Claude kann im Rahmen der Haken lesen und ändern. Der Zugriff steht im Reiter **Claude-Zugriff**.
+
+### Recht „Claude verbinden“ vergeben oder entziehen
+- **So geht es:** **Administration → Benutzer und Rechte → Rollen** → Rolle öffnen → unter **Schnittstellen** das Recht **Claude verbinden** an- oder abhaken → **Sichern**.
+- **Wer darf:** Administrator mit dem Recht *Rollen anlegen und ändern*.
+- **Danach:** Mit dem Recht können die Benutzer der Rolle Claude verbinden. Fehlt es, ist auch eine bestehende Verbindung sofort wirkungslos, und im Reiter **Claude-Zugriff** steht **gesperrt (Recht fehlt)**. Gibst du das Recht später wieder, muss die Person Claude meist neu verbinden.
+
+![Freigabeseite ohne das Recht „Claude verbinden“: Hinweis statt Auswahl (Testdaten)](bilder/schnittstellen-claude-ohne-recht.png)
 
 ### Rechte eines Claude-Zugriffs ändern
 - **So geht es:** Reiter **Claude-Zugriff** → in der Zeile **Rechte ändern** → Haken setzen oder entfernen, wie auf der Freigabeseite → **Sichern**. Was Claude heute darf, steht oben.
@@ -166,5 +174,6 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | E-Mails gehen nicht hinaus. | Prüfe im Reiter E-Mail den Test und im E-Mail-Protokoll die Fehlermeldung. Läuft der n8n-Ablauf? |
 | Facebook meldet einen abgelaufenen Zugang. | Die Person hinter dem Token hat ihr Passwort geändert. Erzeuge einen neuen Seiten-Token. |
 | Claude meldet beim Verbinden einen Fehler oder die Anmeldeseite kommt nicht. | Die Portal-Adresse muss aus dem Internet erreichbar sein (Pangolin), und der Reverse Proxy muss neben `/api/` auch `/.well-known/` durchreichen. |
+| Beim Verbinden steht „Dein Benutzer darf Claude nicht mit dem Portal verbinden“, oder eine Verbindung geht plötzlich nicht mehr. | Der Rolle des Benutzers fehlt das Recht **Claude verbinden**. |
 | Claude sagt, etwas sei „nicht freigegeben“. | Den Konnektor in Claude trennen, neu verbinden und die Funktion mit der nötigen Art anhaken. |
 | Instagram kann das Bild nicht laden. | Instagram holt die Bilder selbst aus dem Portal: Portal-Adresse unter Einstellungen eintragen, das Portal muss aus dem Internet erreichbar sein. |

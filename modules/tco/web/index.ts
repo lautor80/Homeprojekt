@@ -7,6 +7,7 @@ import { Ablage } from './upload/Ablage';
 import { tcoZusatz } from './dashboard/ArbeitsvorratZusatz';
 import { NaechsteTermine } from './kalender/NaechsteTermine';
 import { nurMitglied } from './kalender/nurMitglied';
+import { FotoWaechter } from './mitglieder/FotoWaechter';
 import { BuchungssperreWaechter } from './platz/Buchungssperre';
 import { api } from '@core/api';
 import type { EinstellungsGruppe, TileKpi } from '@core/platform';
@@ -46,6 +47,7 @@ const Jubilaeen = nachSeite(() => import('./jubilaeen/Jubilaeen'), 'Jubilaeen');
 const JubilaeenKapitel = nachSeite(() => import('./jubilaeen/Jubilaeen'), 'JubilaeenKapitel');
 const TurnierAnmeldung = nachSeite(() => import('./turnier/TurnierAnmeldung'), 'TurnierAnmeldung');
 const TurnierLive = nachSeite(() => import('./turnier/TurnierLive'), 'TurnierLive');
+const FotoLink = nachSeite(() => import('./mitglieder/FotoLink'), 'FotoLink');
 const UmfrageLink = nachSeite(() => import('./umfragen/UmfrageLink'), 'UmfrageLink');
 const TurnierMein = nachSeite(() => import('./turnier/TurnierMein'), 'TurnierMein');
 const SpassPlatz = nachSeite(() => import('./turnier/spass/SpassPlatz'), 'SpassPlatz');
@@ -82,6 +84,8 @@ const Jugendtraining = nachSeite(() => import('./jt/Jugendtraining'), 'Jugendtra
 const MeinVerzehr = nachSeite(() => import('./verzehr/MeinVerzehr'), 'MeinVerzehr');
 const Theke = nachSeite(() => import('./verzehr/Theke'), 'Theke');
 const Kalender = nachSeite(() => import('./kalender/Kalender'), 'Kalender');
+const BilderPerson = nachSeite(() => import('./kalender/BilderPerson'), 'BilderPerson');
+const BilderHochladen = nachSeite(() => import('./kalender/BilderHochladen'), 'BilderHochladen');
 const Handbuch = nachSeite(() => import('./handbuch/Handbuch'), 'Handbuch');
 const Checklisten = nachSeite(() => import('./checklisten/Checklisten'), 'Checklisten');
 const Trainingsplan = nachSeite(() => import('./trainingsplan/Trainingsplan'), 'Trainingsplan');
@@ -300,6 +304,8 @@ const mod: WebModule = {
     { component: BuchungssperreWaechter, permission: 'tco.platzbuchung:edit' },
     // Hallen-Lastschrift: einmalige Frage nach der Zahlart der Hallenrechnungen (nur eingeschaltet und bei Hallenbuchern)
     { component: ZahlartWaechter, permission: 'tco.platzbuchung:edit' },
+    // Foto-Einwilligung: einmalige Frage an Mitglieder, die noch nie geantwortet haben (für sich und ihre Kinder)
+    { component: FotoWaechter, permission: 'tco.meinedaten:edit' },
   ],
   // Arbeitsvorrat der Startseite (#232, V2): Knopf „Zahlungsdaten“ an Einträgen „Überweisung an Einreicher“, „Bearbeiten“ an Kündigungen.
   // Den Hinweis „n neu“ zeigt der Kern am Menüeintrag „Start“ (web/src/arbeitsvorrat.tsx).
@@ -369,6 +375,8 @@ const mod: WebModule = {
         // eigene Übersichten aus Bausteinen des Katalogs (BI B1) – Rechte je Baustein
         { text: 'Cockpits', icon: 'kpi-managing-my-area', path: '/tco/cockpits', permission: 'tco.cockpit:display' },
         { text: 'Vereinskalender', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
+        // Fotos zu einer Veranstaltung nach Immich – eigener Einstieg fürs Handy, dieselben Bilder wie im Kalender
+        { text: 'Bilder hochladen', icon: 'picture', path: '/tco/bilder', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
         // Organisation, Abläufe und Notfallplan (Issue 715) – öffentliche Kapitel zusätzlich ohne Anmeldung unter /notfall
         { text: 'Vereinshandbuch', icon: 'notes', path: '/tco/handbuch', permission: 'tco.handbuch:display' },
         // externer Onlineshop des Vereins: Menüpunkt und Kachel öffnen ihn in einem neuen Tab
@@ -436,7 +444,7 @@ const mod: WebModule = {
             { text: 'Mitglieder-Analyse', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
             // runde Geburtstage, Vereinsjubiläen und Ehrungen – Geburtsdaten nur mit „Mitglieder anzeigen“
             { text: 'Geburtstage und Jubiläen', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
-            // Auskunft nach Art. 15 DSGVO und Löschfristen – reine Auswertung, es wird nichts gelöscht
+            // Auskunft nach Art. 15 DSGVO, Löschfristen und Bereinigung nach dem Austritt
             { text: 'Datenauskunft', icon: 'shield', path: '/tco/datenauskunft', permission: 'tco.datenauskunft:display' },
           ],
         },
@@ -561,6 +569,9 @@ const mod: WebModule = {
     { path: '/tco/trainingsplan', component: Trainingsplan, permission: 'tco.trainingsplan:edit' },
     { path: '/tco/mein-trainingsplan', component: TrainingsplanAnsicht, permission: 'tco.trainingsplan:display' },
     { path: '/tco/clubhaus', component: Clubhaus, permission: 'tco.clubhaus:display' },
+    // Bilder einer Person finden (Widerruf, Austritt) – Knopf in „Bilder hochladen“
+    { path: '/tco/bilder/person', component: BilderPerson, permission: 'tco.kalender:edit' },
+    { path: '/tco/bilder', component: BilderHochladen, permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { path: '/tco/kalender', component: Kalender, permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { path: '/tco/handbuch', component: Handbuch, permission: 'tco.handbuch:display' },
     { path: '/tco/checklisten', component: Checklisten, permission: 'tco.checklisten:display' },
@@ -646,7 +657,7 @@ const mod: WebModule = {
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
   // QR-Code am Zähler (/tco/zaehler/erfassen?zaehler=…): nach der Anmeldung direkt zur Erfassung
-  nachAnmeldung: ['/tco/mein-einarbeitungsplan', '/tco/schaden', '/tco/fundsachen', '/tco/ausleihe', '/tco/ideen', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/protokoll-signieren', '/tco/beschluss', '/tco/umlauf', '/tco/meine-gutscheine', '/tco/meine-aufgaben', '/tco/meine-umfragen'],
+  nachAnmeldung: ['/tco/mein-einarbeitungsplan', '/tco/schaden', '/tco/fundsachen', '/tco/ausleihe', '/tco/ideen', '/tco/kalender', '/tco/bilder', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/protokoll-signieren', '/tco/beschluss', '/tco/umlauf', '/tco/meine-gutscheine', '/tco/meine-aufgaben', '/tco/meine-umfragen'],
   oeffentlich: [
     { pfad: '/beitritt', component: Beitritt },
     { pfad: '/schnuppertraining', component: Schnuppertraining },
@@ -662,6 +673,8 @@ const mod: WebModule = {
     { pfad: '/turnier-live', component: TurnierLive },
     // persönlicher Link aus der Einladung zu einer Umfrage
     { pfad: '/umfrage', component: UmfrageLink },
+    // persönlicher Link aus der E-Mail: Foto-Einwilligung ohne Anmeldung beantworten
+    { pfad: '/foto-einwilligung', component: FotoLink },
     { pfad: '/turnier-mein', component: TurnierMein },
     { pfad: '/turnier-platz', component: SpassPlatz },
   ],
@@ -705,6 +718,7 @@ const mod: WebModule = {
     { text: 'Platzverwaltung', subtitle: 'Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
     { text: 'Clubhausabrechnung', subtitle: 'Getränkerechnungen, Forderungsliste, Absatz', icon: 'meal', path: '/tco/clubhaus', permission: 'tco.clubhaus:display', kpi: kpiClubhaus },
     { text: 'Vereinskalender', subtitle: 'Veranstaltungen, Mannschaften, An- und Abmeldung', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
+    { text: 'Bilder hochladen', subtitle: 'Fotos zu einer Veranstaltung ins Album des Vereins – auch vom Handy', icon: 'picture', path: '/tco/bilder', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { text: 'Vereinshandbuch', subtitle: 'Zuständigkeiten, Abläufe und Notfallplan – mit Aushang und QR-Code', icon: 'notes', path: '/tco/handbuch', permission: 'tco.handbuch:display' },
     { text: 'Checklisten', subtitle: 'Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
     { text: 'Auswertungen', subtitle: 'Kennzahlen, Tabellen und Diagramme in einem Designer zusammenklicken – für Präsentationen und Folien', icon: 'line-chart-dual-axis', path: '/tco/auswertungen', permission: 'tco.werte:display|tco.baukasten:display' },

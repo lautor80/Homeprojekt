@@ -91,6 +91,7 @@ export function ZusatzTile({ kachel, onOpen, stern, zusatz, anker }: { kachel: S
           </div>
         )}
         {v?.zeile && <div className={`portal-tile__zeile portal-tile__zeile--${v.zeileState ?? 'None'}`}>{v.zeile}</div>}
+        {v?.zeile2 && <div className="portal-tile__zeile">{v.zeile2}</div>}
       </div>
     </button>
   );

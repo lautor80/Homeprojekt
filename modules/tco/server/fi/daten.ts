@@ -133,6 +133,8 @@ export interface Zeile {
   rechnungMoeglich: boolean;  // Rechnungszuordnung möglich: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto
   rechnungen: string[];       // alle Rechnungen der Buchung (über alle ihre Zeilen) – die Geldkonto-Zeile einer Aufteilung trägt selbst keine
   rechnungFrei: boolean;      // die Buchung hat noch eine Erlöszeile (8003/8009, Gutschein) ohne Rechnung – nur dann ist eine weitere zuordenbar
+  /** „Kein Beleg nötig“ mit Grund, Name und Zeitpunkt (fi/belegfehlt.ts) */
+  keinBeleg: { grund: string; von: string; am: string } | null;
   projekt: { projektnr: string; id: number | null; bezeichnung: string | null } | null;  // verknüpftes Projekt des Belegs
 }
 
@@ -153,6 +155,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
            (select trim(x.projekt) from tco.fibuchungen x where x.internenr = b.internenr and coalesce(trim(x.projekt), '') <> '' order by x.konto, x.posnr limit 1) as projekt,
            coalesce(k.name, '') as konto_name, coalesce(g.name, '') as gkonto_name,
            (select count(*)::int from tco.fipapermap m where m.internenr = b.internenr) as anhaenge,
+           (select json_build_object('grund', kb.grund, 'von', kb.erstellt_von, 'am', kb.erstellt_am) from tco.fi_kein_beleg kb where kb.internenr = b.internenr) as kein_beleg,
            (select count(*)::int from tco.finotiz n where n.internenr = b.internenr) as notizen,
            (select n.notiz from tco.finotiz n where n.internenr = b.internenr order by n.erstellt_am desc limit 1) as letzte_notiz,
            (select s.internenr from tco.fibuchungen s where s.storno_zu = b.internenr limit 1) as storniert,
@@ -175,6 +178,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
     split: r.pos_anz > 1 ? `Split ${r.pos_nr}/${r.pos_anz} · gesamt ${runden(r.pos_summe).toFixed(2).replace('.', ',')}` : null,
     anhaenge: r.anhaenge, notizen: r.notizen, letzteNotiz: r.letzte_notiz, storniert: r.storniert, stornoZu: r.storno_zu,
     sammel: 0, gegen: r.gegen, rechnungMoeglich: rk(r.konto) || rk(r.gkonto), rechnungen: r.rechnungen as string[], rechnungFrei: r.rechnung_frei as boolean,
+    keinBeleg: (r.kein_beleg as Zeile['keinBeleg']) ?? null,
     projekt: r.projekt ? { projektnr: r.projekt as string, id: pj.get(r.projekt as string)?.id ?? null, bezeichnung: pj.get(r.projekt as string)?.bezeichnung ?? null } : null,
   }));
   return sammelpositionen(zeilen);
@@ -201,7 +205,7 @@ function sammelpositionen(z: Zeile[]): Zeile[] {
       ...f, key: `S|${k}`, internenr: null, posnr: 0,
       text: `Sammelposition ${f.gkontoName || f.gkonto} (${g.length} Belege)`,
       betrag: runden(g.reduce((s, x) => s + x.betrag, 0)), gkonto: null, gkontoName: '', rgnr_txt: null, split: null,
-      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, gegen: 0, rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, projekt: null,
+      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, gegen: 0, rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, keinBeleg: null, projekt: null,
     });
   }
   return [...z.filter((r) => !weg.has(r.key)), ...neu]

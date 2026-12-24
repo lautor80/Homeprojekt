@@ -16,8 +16,8 @@ Das Bild dazu ist der untere Teil der [Systemlandschaft](../architektur/README.m
 | 3 | Claude → Homepage | Seiten, Beiträge, Bilder, Vorlagen und Menüs lesen und ändern | MCP: Plugins „MCP Adapter“ und „TCO Claude Seiten“, `/wp-json/tco-claude/mcp` | in Betrieb seit 22.12.2026, Standardweg für alle Änderungen durch Claude |
 | 4 | Homepage → Portal | Besucher wechseln ins Portal: Platzbuchung, Mitglied werden, Schnuppertraining, Anmeldung zu Terminen | Links; seit 23.12.2026 erklärt die Seite [Vereinsportal](https://www.tc-oberthal.de/vereinsportal/) Portal und Registrierung | in Betrieb |
 | 5 | Portal → Homepage (Homepage holt) | Termine, Mitmachen-Knöpfe, Ergebnisse, Sponsoren | Plugin „TCO Portal“, öffentliche Abfragen `/api/m/tco/homepage/…` | gebaut, alle vier Schalter im Portal aus (geprüft 23.12.2026) |
-| 6 | Portal → Homepage | freigegebene Beiträge mit Bildern | WordPress-REST `/wp-json/wp/v2/posts`, `/media` | Zugang eingerichtet, Aufbau und Kategorien wie auf der neuen Homepage (22.12.2026); noch kein echter Beitrag übertragen |
-| 7 | Portal → Instagram und Facebook | dieselben Beiträge | Graph-Schnittstelle von Meta | gebaut, Zugang nicht eingerichtet (Stand 21.12.2026), noch nicht mit echten Konten erprobt |
+| 6 | Portal → Homepage | freigegebene Beiträge mit Bildern, auch einzeln gewählt aus dem Immich-Album einer Veranstaltung | WordPress-REST `/wp-json/wp/v2/posts`, `/media` | Zugang eingerichtet, Aufbau und Kategorien wie auf der neuen Homepage (22.12.2026); noch kein echter Beitrag übertragen |
+| 7 | Portal → Instagram und Facebook | dieselben Beiträge mit denselben Bildern | Graph-Schnittstelle von Meta | gebaut, Zugang nicht eingerichtet (Stand 21.12.2026), noch nicht mit echten Konten erprobt |
 | 8 | Instagram → n8n → Homepage | neue Instagram-Beiträge mit allen Bildern | n8n-Ablauf, stündlich | Konzept, noch nicht gebaut |
 | 9 | Instagram → Homepage | Beiträge mit Text und Bildern | Claude liest das Vereinskonto im Chrome des Benutzers und legt die Beiträge über Weg 3 an | in Betrieb, nur auf Auftrag |
 

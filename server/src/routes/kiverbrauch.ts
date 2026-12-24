@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../auth.js';
 import { BusinessError } from '../errors.js';
 import { funktionAusText, rechtAbgeschaltet } from '../funktionsschalter.js';
-import { abrufen, auswerten, guthabenSpeichern, kiModulPruefen, MASKE, zugangLesen, zugangSpeichern } from '../lib/kiverbrauch.js';
+import { abrufen, auswerten, guthabenSpeichern, kiModulPruefen, MASKE, openaiZugangSpeichern, zugangLesen, zugangSpeichern } from '../lib/kiverbrauch.js';
 import { auswahlLesen, eurKurs, kiRecht } from '../lib/kiverbrauch-logik.js';
 
 /**
@@ -34,6 +34,10 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
       zugang: {
         adminKey: zg.admin_secret ? MASKE : '', apiKeys: zg.api_keys ?? [],
         abgerufenAm: zg.abgerufen_am, fehler: zg.abruf_fehler, guthaben: zg.guthaben,
+        openai: {
+          adminKey: zg.openai.admin_secret ? MASKE : '', auswahl: zg.openai.auswahl,
+          abgerufenAm: zg.openai.abgerufen_am, fehler: zg.openai.fehler,
+        },
       },
       darfPflegen: can(req, kiRecht(modul, 'edit')) && !rechtAbgeschaltet(kiRecht(modul, 'edit')),
       von: q.von, bis: q.bis,
@@ -52,6 +56,15 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  /** Zugang zu OpenAI: Admin-Schlüssel (MASKE = unverändert, leer = entfernen) und Auswahl der API-Schlüssel oder Projekte */
+  app.put('/api/kiverbrauch/:modul/zugang-openai', { preHandler: requireAuth() }, async (req) => {
+    const modul = pruefen(req, 'edit');
+    const b = z.object({ adminKey: z.string().max(500).nullish(), auswahl: z.string().max(5000).nullish() }).parse(req.body);
+    await change(req, (tx) => openaiZugangSpeichern(tx, modul, { adminKey: b.adminKey, auswahl: auswahlLesen(b.auswahl) }, req.user?.username ?? 'system'),
+      { reason: `Claude-Verbrauch ${modul}: OpenAI` });
+    return { ok: true };
+  });
+
   /** Startguthaben, automatische Aufladung, Saisonzuschlag der Prognose und Euro-Kurs sichern (Beträge in USD; alles leer = kein Guthaben führen) */
   app.put('/api/kiverbrauch/:modul/guthaben', { preHandler: requireAuth() }, async (req) => {
     const modul = pruefen(req, 'edit');
@@ -67,7 +80,7 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  /** Verbrauch jetzt von Anthropic holen (Vorgabe: letzte 31 Tage, höchstens ein Jahr) */
+  /** Verbrauch jetzt von Anthropic und OpenAI holen, soweit eingerichtet (Vorgabe: letzte 31 Tage, höchstens ein Jahr) */
   app.post('/api/kiverbrauch/:modul/abrufen', { preHandler: requireAuth() }, async (req) => {
     const modul = pruefen(req, 'edit');
     const b = z.object({ tage: z.coerce.number().int().min(1).max(366).default(31) }).parse(req.body ?? {});
