@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { BusyIndicator, Button, CheckBox, Dialog, Label, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { api } from '@core/api';
+import { AblageFlaeche } from '@core/ablage';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { DIALOG_BREITE } from '@core/geraet';
+import { useCan } from '@core/session';
+import { dat, dateiLesen, eur } from '../util';
+import { auszuegeGespeichert, auszugNr, auszugPdf, istPdf, useAuszuegeOeffnen } from './auszug';
+import { F } from './typen';
+import './neu/neu.css';
+
+interface Treffer { internenr: string[]; datum: string; text: string; stand: 'sicher' | 'pruefen'; tage: number }
+interface Zeile { pos: number; datum: string; betrag: number; text: string; blatt: number; gebuehr: boolean; treffer: Treffer | null }
+interface Offen { pos: number; datum: string; betrag: number; text: string; treffer: Treffer | null }
+interface Geprueft {
+  datei: string; erkannt: boolean; nummer: number; jahr: number; iban: string; konto: string | null; kontoBekannt: boolean; von: string; bis: string; endsaldo: number;
+  fehler: string | null; vorhanden: boolean; zeilen: Zeile[];
+}
+interface Abgelegt { id: number; konto: string | null; nummer: number | null; jahr: number | null; von: string | null; bis: string | null; endsaldo: number | null; doc_id: number | null; zeilen: number; offen: Offen[] }
+
+/** Dialog „Kontoauszüge“ (24.12.2026, docs/tco/kontoauszuege.md): hineingezogene Auszüge prüfen und ablegen, sonst die Übersicht */
+export function KontoauszuegeDialog() {
+  const buchen = useCan()('tco.fi:buchen');
+  const [offen, setOffen] = useState(false);
+  const [dateien, setDateien] = useState<Map<string, File>>(new Map());
+  const [geprueft, setGeprueft] = useState<Geprueft[] | null>(null);
+  const [konten, setKonten] = useState<string[]>([]);
+  const [konto, setKonto] = useState('');
+  const [passt, setPasst] = useState<Set<string>>(new Set());
+  const [liste, setListe] = useState<{ auszuege: Abgelegt[]; hinweise: string[] } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+
+  const listeLaden = () => api.get<typeof liste>(`${F}/auszuege`).then(setListe).catch((e) => setFehler((e as Error).message));
+  async function pruefen(map: Map<string, File>, k = konto) {
+    setBusy(map.size === 1 ? 'Auszug wird gelesen …' : `${map.size} Dateien werden gelesen …`); setFehler(null); setOk(null); setPasst(new Set()); setGeprueft(null);
+    try {
+      const d = await Promise.all([...map].map(async ([datei, f]) => ({ datei, inhalt: await dateiLesen(f) })));
+      const r = await api.post<{ auszuege: Geprueft[]; konten: string[] }>(`${F}/auszuege/pruefen`, { dateien: d, konto: k || null });
+      setGeprueft(r.auszuege.sort((a, b) => Number(b.erkannt) - Number(a.erkannt) || a.jahr - b.jahr || a.nummer - b.nummer)); setKonten(r.konten);
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(null); }
+  }
+  function annehmen(files: File[]) {
+    // gleiche Namen aus verschiedenen Ordnern bleiben unterscheidbar
+    const map = new Map<string, File>();
+    for (const f of files.filter(istPdf)) { let n = f.name; for (let i = 2; map.has(n); i++) n = `${f.name} (${i})`; map.set(n, f); }
+    if (!map.size) { setFehler('Kontoauszüge bitte als PDF ablegen.'); return; }
+    setDateien(map);
+    void pruefen(map);
+  }
+  useAuszuegeOeffnen((files) => {
+    setOffen(true); setFehler(null); setOk(null); setGeprueft(null); setKonto('');
+    if (files?.length) annehmen(files); else { setListe(null); void listeLaden(); }
+  });
+
+  const schluessel = (a: Geprueft, z: Zeile) => `${a.datei}|${z.pos}`;
+  const bereit = (geprueft ?? []).filter((a) => a.erkannt && !a.fehler && !a.vorhanden && a.konto);
+  const kontoFehlt = (geprueft ?? []).some((a) => a.erkannt && !a.kontoBekannt && !a.vorhanden);
+  const gebuehren = bereit.flatMap((a) => a.zeilen).filter((z) => z.gebuehr && z.treffer).length;
+  const wahl = (a: Geprueft) => a.zeilen.filter((z) => z.treffer && (z.treffer.stand === 'sicher' || passt.has(schluessel(a, z)))).map((z) => ({ pos: z.pos, internenr: z.treffer!.internenr }));
+
+  async function ablegen() {
+    const meldungen: string[] = []; const fehlt: string[] = []; const fertig = new Set<string>();
+    setFehler(null);
+    for (const [i, a] of bereit.entries()) {
+      setBusy(`Auszug ${auszugNr(a)} wird abgelegt (${i + 1} von ${bereit.length}) …`);
+      try {
+        const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/auszuege/ablegen`, { datei: a.datei, inhalt: await dateiLesen(dateien.get(a.datei)!), konto: a.konto, zuordnung: wahl(a) });
+        meldungen.push(r.text); fehlt.push(...r.warnungen); fertig.add(a.datei);
+      } catch (e) { fehlt.push(`Auszug ${auszugNr(a)}: ${(e as Error).message}`); }
+    }
+    setBusy(null);
+    if (meldungen.length) { setOk(meldungen.join('\n')); auszuegeGespeichert(); }
+    if (fehlt.length) setFehler(fehlt.join('\n'));
+    const rest = (geprueft ?? []).filter((a) => !fertig.has(a.datei) && bereit.includes(a));
+    setGeprueft(rest.length ? rest : null);
+    if (!rest.length) await listeLaden();
+  }
+  async function nachziehen() {
+    setBusy('Offene Zeilen werden abgeglichen …'); setFehler(null); setOk(null);
+    try { const r = await api.post<{ anzahl: number; text: string }>(`${F}/auszuege/nachziehen`, {}); setOk(r.text); if (r.anzahl) auszuegeGespeichert(); await listeLaden(); }
+    catch (e) { setFehler((e as Error).message); } finally { setBusy(null); }
+  }
+
+  async function bestaetigen(id: number, o: Offen) {
+    setFehler(null);
+    try { await api.post(`${F}/auszuege/${id}/zuordnen`, { pos: o.pos, internenr: o.treffer!.internenr }); auszuegeGespeichert(); await listeLaden(); } catch (e) { setFehler((e as Error).message); }
+  }
+
+  const zeitraum = (a: { von: string | null; bis: string | null }) => `${dat(a.von)} – ${dat(a.bis)}`;
+  const passtText = (t: Treffer) => `${t.text}, gebucht am ${dat(t.datum)}`;
+  /** Zeilen ohne Zuordnung; in der Übersicht (auszug gesetzt) lässt sich ein Treffer noch bestätigen */
+  const offeneZeilen = (l: Offen[], auszug?: number) => l.map((o) => (
+    <div key={o.pos} className="fi-n__auszugzeile"><span>{dat(o.datum)} · {o.text}</span><span className="fi-n__zahlen">{eur(o.betrag)}</span>
+      {auszug && o.treffer ? <span className="fi-n__knoepfe">{passtText(o.treffer)}{buchen && <Button disabled={!!busy} onClick={() => void bestaetigen(auszug, o)}>Passt</Button>}</span> : <span className="fi-n__leise">noch nicht gebucht</span>}</div>
+  ));
+
+  return createPortal(
+    <Dialog open={offen} headerText="Kontoauszüge" onClose={() => setOffen(false)} style={{ width: DIALOG_BREITE.XL }}
+            footer={<FussLeiste endContent={<>
+              {bereit.length > 0 && <Button design="Emphasized" disabled={!!busy} onClick={() => void ablegen()}>{bereit.length === 1 ? 'Auszug ablegen und zuordnen' : `${bereit.length} Auszüge ablegen und zuordnen`}</Button>}
+              {geprueft && <Button design="Transparent" disabled={!!busy} onClick={() => { setGeprueft(null); setFehler(null); void listeLaden(); }}>Zur Übersicht</Button>}
+              <Button onClick={() => setOffen(false)}>Schließen</Button>
+            </>} />}>
+      <div className="fi-n">
+        {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ whiteSpace: 'pre-line' }}>{fehler}</MessageStrip>}
+        {ok && <MessageStrip design="Positive" onClose={() => setOk(null)} style={{ whiteSpace: 'pre-line' }}>{ok}</MessageStrip>}
+        {busy && <div role="status" className="fi-n__knoepfe"><BusyIndicator active size="S" /><Text>{busy}</Text></div>}
+
+        {geprueft && <>
+          {kontoFehlt && <div className="fi-n__feld"><Label for="fi-auszug-konto">Zu welchem FI-Konto gehört dieses Bankkonto?</Label>
+            <Select id="fi-auszug-konto" disabled={!!busy} style={{ maxWidth: '16rem' }} onChange={(e) => { const k = (e.detail.selectedOption as HTMLElement).dataset.key ?? ''; setKonto(k); void pruefen(dateien, k); }}>
+              {!geprueft.find((a) => a.konto) && <Option data-key="" selected>Konto wählen …</Option>}
+              {konten.map((k) => <Option key={k} data-key={k} selected={geprueft.some((a) => a.konto === k)}>{k}</Option>)}
+            </Select></div>}
+          <div className="fi-n__karte">
+            {geprueft.map((a) => {
+              const da = a.erkannt ? wahl(a).length : 0;
+              const pruef = (a.zeilen ?? []).filter((z) => z.treffer?.stand === 'pruefen');
+              const ohne = (a.zeilen ?? []).filter((z) => !z.treffer);
+              return (
+                <div key={a.datei} className="fi-n__auszug">
+                  {!a.erkannt ? <div className="fi-n__auszugkopf"><b>{a.datei}</b><ObjectStatus state="Critical" showDefaultIcon>nicht als Kontoauszug erkannt</ObjectStatus></div> : <>
+                    <div className="fi-n__auszugkopf"><b>{auszugNr(a)}</b><span>{zeitraum(a)}</span><span className="fi-n__zahlen">Endsaldo {eur(a.endsaldo)}</span>
+                      {a.vorhanden ? <ObjectStatus state="Information" showDefaultIcon>schon abgelegt</ObjectStatus>
+                        : a.fehler ? <ObjectStatus state="Negative" showDefaultIcon>{a.fehler}</ObjectStatus>
+                          : !a.konto ? <ObjectStatus state="Critical" showDefaultIcon>Konto wählen</ObjectStatus>
+                            : <ObjectStatus state={da === a.zeilen.length ? 'Positive' : 'Critical'} showDefaultIcon>{da} von {a.zeilen.length} zugeordnet</ObjectStatus>}
+                    </div>
+                    {pruef.map((z) => (
+                      <div key={z.pos} className="fi-n__auszugzeile fi-n__auszugzeile--pruefen"><span>{dat(z.datum)} · {z.text}</span><span className="fi-n__zahlen">{eur(z.betrag)}</span>
+                        <CheckBox checked={passt.has(schluessel(a, z))} text={`Passt: ${passtText(z.treffer!)}`}
+                                  onChange={(e) => { const n = new Set(passt); if (e.target.checked) n.add(schluessel(a, z)); else n.delete(schluessel(a, z)); setPasst(n); }} /></div>
+                    ))}
+                    {offeneZeilen(ohne)}
+                  </>}
+                </div>
+              );
+            })}
+          </div>
+          {gebuehren > 0 && <Text>{gebuehren === 1 ? 'Für 1 Entgelt der Bank' : `Für ${gebuehren} Entgelte der Bank`} gilt der Auszug zugleich als Beleg.</Text>}
+        </>}
+
+        {!geprueft && !busy && <>
+          {buchen && <AblageFlaeche ziel={{ titel: 'Kontoauszüge', annehmen }} accept=".pdf,application/pdf" groesse="Dot" titel="Kontoauszüge hier ablegen" text="PDF-Auszüge der Bank hierher ziehen oder klicken, auch mehrere auf einmal" />}
+          {(liste?.hinweise ?? []).map((h) => <MessageStrip key={h} design="Information" hideCloseButton>{h}</MessageStrip>)}
+          {liste && !liste.auszuege.length && <Text>Noch kein Auszug abgelegt.</Text>}
+          {!!liste?.auszuege.length && <div className="fi-n__karte">
+            {liste.auszuege.map((a) => (
+              <div key={a.id} className="fi-n__auszug">
+                <div className="fi-n__auszugkopf"><b>{auszugNr(a)}</b><span>{zeitraum(a)}</span><span className="fi-n__zahlen">{a.endsaldo === null ? '' : `Endsaldo ${eur(a.endsaldo)}`}</span>
+                  {!a.zeilen ? <span className="fi-n__leise">nicht ausgelesen</span>
+                    : <ObjectStatus state={a.offen.length ? 'Critical' : 'Positive'} showDefaultIcon>{a.offen.length ? `${a.offen.length} von ${a.zeilen} offen` : `alle ${a.zeilen} zugeordnet`}</ObjectStatus>}
+                  {a.doc_id ? <Button design="Transparent" icon="pdf-attachment" onClick={() => window.open(auszugPdf(F, a.doc_id!), '_blank', 'noopener')}>Öffnen</Button> : <span className="fi-n__leise">Paperless verarbeitet noch</span>}
+                </div>
+                {offeneZeilen(a.offen, a.id)}
+              </div>
+            ))}
+          </div>}
+          {buchen && !!liste?.auszuege.some((a) => a.offen.length) && <div><Button icon="refresh" onClick={() => void nachziehen()}>Offene Zeilen erneut abgleichen</Button></div>}
+        </>}
+      </div>
+    </Dialog>, document.body);
+}

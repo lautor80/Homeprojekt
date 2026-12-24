@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 76 | 3 | 3 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 77 | 3 | 3 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 24.12.2026 · KW 52 · 76 Änderungen
+21.12.2026 – 24.12.2026 · KW 52 · 77 Änderungen
 
-Schwerpunkte: TC Oberthal 40 · Euroflex 5 · Vermietung 2 · Portalbasis 29
+Schwerpunkte: TC Oberthal 41 · Euroflex 5 · Vermietung 2 · Portalbasis 29
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968))
 
@@ -67,6 +67,7 @@ Schwerpunkte: TC Oberthal 40 · Euroflex 5 · Vermietung 2 · Portalbasis 29
 - 24.12.2026 [#978](https://github.com/lautor80/Homeprojekt/pull/978) WhatsApp: am Rechner direkt die App öffnen, Browser als Ausweichweg
 - 24.12.2026 [#980](https://github.com/lautor80/Homeprojekt/pull/980) feat(tco/fi): Liste rollt unabhängig vom Seitenbereich, Belegnummer öffnet Paperless
 - 24.12.2026 [#987](https://github.com/lautor80/Homeprojekt/pull/987) feat(tco/fi): mehrere Gegenkonten als Unterzeilen mit Teilbetrag (neue Ansicht)
+- 24.12.2026 [#988](https://github.com/lautor80/Homeprojekt/pull/988) feat(tco/fi): Kontoauszüge beim Hineinziehen erkennen, in Paperless ablegen und den Buchungen zuordnen
 
 **Fehlerbehebung**
 

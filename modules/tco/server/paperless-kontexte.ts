@@ -54,13 +54,13 @@ export const K = {
     standard: { titel: 'Hallenrechnung {rgnr}', korrespondent: '{kunde}', dokumenttyp: 'Hallenrechnung', speicherpfad: 'Buchhaltung', datum: '{angelegt_am}', felder: { Betrag: '{betrag}', DOKID: '{rgnr}' } },
   },
   fiKontoauszug: {
-    id: 'fi.kontoauszug', erzeugt: true, text: 'Kontoauszug (PDF per FinTS von der Bank abgerufen, FI-Belege)',
-    beschreibung: 'PDF-Kontoauszüge, die der Bankabruf (Bankimport „Von der Bank abrufen“ bzw. Job „Kontoumsätze abrufen“) von der Bank holt. Eigener Dokumenttyp, damit sie nicht als offene FI-Belege im Bankimport erscheinen.',
+    id: 'fi.kontoauszug', erzeugt: true, text: 'Kontoauszug (PDF hineingezogen oder von der Bank abgerufen, FI-Belege)',
+    beschreibung: 'PDF-Kontoauszüge, die in den FI-Belegen hineingezogen werden oder die der Bankabruf (Bankimport „Von der Bank abrufen“ bzw. Job „Kontoumsätze abrufen“) von der Bank holt. Eigener Dokumenttyp, damit sie nicht als offene FI-Belege im Bankimport erscheinen.',
     platzhalter: [{ name: 'iban', text: 'IBAN des Kontos', beispiel: 'DE02120300000000202051' }, { name: 'konto', text: 'Kontobezeichnung der Bank', beispiel: 'Girokonto' },
       { name: 'nummer', text: 'Auszugsnummer', beispiel: 12 }, { name: 'jahr', text: 'Jahr des Auszugs', beispiel: 2026 },
       { name: 'von', text: 'Zeitraum von', beispiel: '2026-11-01' }, { name: 'bis', text: 'Zeitraum bis (sonst Abrufdatum)', beispiel: '2026-11-30' },
       { name: 'fi_belegpfad', text: 'FI-Speicherpfad aus den Stammdaten', beispiel: 'Buchhaltung' }, PH.heute, PH.benutzer, PH_DOKID],
-    standard: { titel: 'Kontoauszug {jahr}/{nummer} {konto}', dokumenttyp: 'Kontoauszug', speicherpfad: '{fi_belegpfad}', datum: '{bis}', notiz: 'Per FinTS abgerufen ({iban}, Vereinsportal)' },
+    standard: { titel: 'Kontoauszug {jahr}/{nummer} {konto}', dokumenttyp: 'Kontoauszug', speicherpfad: '{fi_belegpfad}', datum: '{bis}', notiz: 'Kontoauszug zu {iban} (Vereinsportal)' },
   },
   fiKassensturz: {
     id: 'fi.kassensturz', erzeugt: true, text: 'Kassensturz (Protokoll der Kassenzählung, FI-Belege)',

@@ -8,6 +8,7 @@ import { dat, eur } from '../util';
 import { KontoBox, ZuordnenDialog } from './FiDialoge';
 import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
+import { auszuegeOeffnen, istPdf } from './auszug';
 import { betragParse, betragText, rechnungsKonto } from './typen';
 import { berechnet, pos, useBankimport, type BankimportProps, type Row } from './bankimport';
 import { anderweitigBelegt } from './belegwahl';
@@ -180,9 +181,9 @@ export function BankimportDialog(props: BankimportProps) {
 
       {!manuell && konto && (
         <div style={{ marginBottom: '0.75rem' }}>
-          <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${konto}`, annehmen: (fs) => { dateiLaden(fs[0]); } }} accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,text/csv,text/plain,text/xml,application/xml,application/zip" multiple={false}
+          <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${konto}`, annehmen: (fs) => { if (fs.some(istPdf)) auszuegeOeffnen(fs.filter(istPdf)); else dateiLaden(fs[0]); } }} accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,.pdf,text/csv,text/plain,text/xml,application/xml,application/zip,application/pdf"
                          groesse={datei ? 'Dot' : 'Spot'} titel="Bankdatei (CSV, camt oder MT940) hier ablegen"
-                         text="Umsatzexport der Bank hierher ziehen oder klicken zum Auswählen (CSV, camt.052/.053 als XML oder ZIP, MT940) – danach werden die Umsätze abgeglichen und Belege vorgeschlagen." />
+                         text="Umsatzexport der Bank hierher ziehen oder klicken zum Auswählen (CSV, camt.052/.053 als XML oder ZIP, MT940) – danach werden die Umsätze abgeglichen und Belege vorgeschlagen. Kontoauszüge als PDF werden abgelegt und den Buchungen zugeordnet." />
           {abrufAn && (
             <FlexBox wrap="Wrap" alignItems="End" style={{ gap: '0.75rem', marginTop: '0.5rem' }}>
               {!abrufPassend && abrufFrei.length > 1 && (

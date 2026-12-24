@@ -10,7 +10,7 @@ Torsten, 24.12.2026: „also umsetzen“ – das Konzept [clubhaus-neue-ansicht-
 
 `modules/tco/server/clubhaus/geldeingang.ts`. Die Forderung rechnet wie bisher (`monatRechnen`). Einzahlungen sind weiter die FI-Buchungen auf dem Konto „Einzahlungen“. Neu ist nur der Monat einer Kartenzahlung:
 
-1. Beim Buchen einer Bankgutschrift (`umsaetzeBuchen`) sucht `sumupVerknuepfen` (`fi/sumup-auszahlung.ts`) die gespeicherte SumUp-Auszahlung, deren Summe wie in der Vorbelegung zum Bankbetrag passt (Auszahlungstag bis 7 Tage vor dem Bankdatum), und trägt den FI-Beleg ein (`tco.su_auszahlungen.internenr`, Migration 262). Ein Storno leert die Verknüpfung (`sumupVerknuepfungLoesen`).
+1. Beim Buchen einer Bankgutschrift (`umsaetzeBuchen`) sucht `sumupVerknuepfen` (`fi/sumup-auszahlung.ts`) die gespeicherte SumUp-Auszahlung, deren Summe wie in der Vorbelegung zum Bankbetrag passt (Auszahlungstag bis 7 Tage vor dem Bankdatum), und trägt den FI-Beleg ein (`tco.su_auszahlungen.internenr`, Migration 263). Ein Storno leert die Verknüpfung (`sumupVerknuepfungLoesen`).
 2. `kartenTeile` liest je verknüpftem FI-Beleg dessen Summe auf dem Konto „Einzahlungen“ und die Kartenzahlungen der Auszahlung, die keine Online-Zahlung sind, mit ihrem Zahlungstag (deutsche Zeit).
 3. `verschieben` (rein) verteilt den FI-Betrag im Verhältnis der Zahlungen auf die Monate der Zahlungstage. Zahlungen vor dem Stichtag, im Buchungsmonat oder ohne bekannten Tag bleiben im Buchungsmonat.
 4. `einzahlungenJahr` liefert je Monat die Summe und den Kartenanteil; `einzahlungenJeMonat` (`logik.ts`) nutzt sie – damit rechnen Forderungsliste, „Berechnen“, PDF, Startkachel und die neue Ansicht gleich.
