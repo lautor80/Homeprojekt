@@ -9,6 +9,7 @@ import { RECHNUNGS_KONTEN, gutscheinKonten } from './daten.js';
 import { bestellungBezahlt, bestellungOffen } from '../gutschein/bestellung.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
 import { rechnungVorgemerkt, vormerkungVerbucht, vormerkungZurueck } from './vormerkung.js';
+import { sumupVerknuepfen, sumupVerknuepfungLoesen } from './sumup-auszahlung.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
 
@@ -219,6 +220,8 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
     }
     // SumUp-Zahlungen, die für die Auszahlung vorgemerkt waren, sind jetzt gebucht
     await vormerkungVerbucht(tx, internenr, u.positionen.map((p) => p.text));
+    // SumUp-Sammelgutschrift: die Auszahlung merkt sich den FI-Beleg (Clubhaus: Stand „gebucht“, Monat nach Zahlungstag)
+    if (u.betrag > 0 && (/sumup/i.test(u.text) || u.positionen.some((p) => /^SumUp /.test(p.text ?? '')))) await sumupVerknuepfen(tx, internenr, u.datum, u.betrag);
     // Rechnungs-PDFs (über die Rechnungsnummer verknüpft) gehören mit in die Meldung an Paperless (Belegnummer, SAP = X)
     const belege = [...new Set([...rgBelege, ...(u.belege?.length ? await belegeZuordnen(tx, internenr, u.belege) : [])])];
     if (u.notiz?.trim()) await notizAnlegen(tx, internenr, u.notiz, benutzer);
@@ -359,6 +362,7 @@ export async function stornieren(tx: Db, internenr: string, grund: string, benut
   for (const rg of rechnungen) await rechnungLoesen(tx, internenr, rg);
   // gebuchte SumUp-Vormerkungen warten wieder auf die Auszahlung; ihre Rechnungen bleiben bezahlt (SumUp hat bezahlt)
   const vorgemerkt = await vormerkungZurueck(tx, internenr);
+  await sumupVerknuepfungLoesen(tx, internenr);
   for (const rg of vorgemerkt) {
     const [d] = await tx`select coalesce(max((z.bezahlt_am at time zone 'Europe/Berlin')::date), current_date)::text as tag
                            from tco.oz_vormerkung v join tco.oz_zahlungen z on z.id = v.oz_id where v.rgnr = ${rg}`;

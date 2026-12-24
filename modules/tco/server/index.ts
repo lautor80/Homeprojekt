@@ -22,7 +22,7 @@ import { TCO_VERBINDUNGEN } from './verbindung.js';
 import { TCO_FUNKTIONEN, TCO_ZEITRAEUME } from './funktionen.js';
 import { TCO_JOBS } from './jobs.js';
 import { arbeitsvorrat } from './dashboard/arbeitsvorrat.js';
-import { clubhausRoutes, P_CH } from './clubhaus/routes.js';
+import { clubhausNeuRoutes, clubhausRoutes, P_CH } from './clubhaus/routes.js';
 import { mitgliederRoutes, P_MG } from './mitglieder/routes.js';
 import { gruppenRoutes, P_GR } from './gruppen/routes.js';
 import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
@@ -229,6 +229,7 @@ async function routes(app: FastifyInstance) {
   await zahlungslaufRoutes(app);
   await meineZeitenRoutes(app);
   await clubhausRoutes(app);
+  await clubhausNeuRoutes(app);
   await verzehrRoutes(app);
   await kalenderRoutes(app);
   await checklistenRoutes(app);

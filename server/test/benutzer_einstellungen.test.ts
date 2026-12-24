@@ -46,7 +46,7 @@ test('Begrüßung: „Laub, Torsten“ ergibt den Vornamen Torsten', async () =>
 
 test('Vorgaben, solange nichts gespeichert ist', async () => {
   const r = await admin('GET', '/api/auth/me');
-  assert.deepEqual(r.body.einstellungen, { navigation: 'auto', 'arbeitsvorrat.gesehen': null, 'fi.ansicht': 'bisher', favoriten: [], 'startseite.anordnung': {} });
+  assert.deepEqual(r.body.einstellungen, { navigation: 'auto', 'arbeitsvorrat.gesehen': null, 'fi.ansicht': 'bisher', 'clubhaus.ansicht': 'bisher', favoriten: [], 'startseite.anordnung': {} });
 });
 
 test('gespeichert auf dem einen Gerät, gültig auf dem anderen', async () => {

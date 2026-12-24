@@ -1,6 +1,6 @@
 # Clubhausabrechnung
 
-Alternativvorschlag (eine App „Clubhaus“ mit Geldeingang und SumUp, Konzept und Entscheidungen vom 24.12.2026, noch nicht umgesetzt): [clubhaus-neue-ansicht-konzept.md](clubhaus-neue-ansicht-konzept.md).
+Neue Ansicht „Clubhaus“ (Umschalter im Kopf, 24.12.2026): [clubhaus-neue-ansicht.md](clubhaus-neue-ansicht.md), Konzept und Entscheidungen: [clubhaus-neue-ansicht-konzept.md](clubhaus-neue-ansicht-konzept.md).
 
 fertig: Getränkerechnungen, Belegzuordnung, Forderungsliste berechnen und ablegen, Getränkepreise, Absatz und Diagramme.
 

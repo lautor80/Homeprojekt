@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 170
 apps: /tco/clubhaus, /tco/verzehrbuch
 fuer: Clubhauswart, Kassenwart
-stand: 2026-12-18
+stand: 2026-12-24
 ---
 Die **Clubhausabrechnung** erfasst die Getränkeeinkäufe des Clubhauswirts, rechnet Absatz, Provision und Forderung je Monat ab und zeigt die Entwicklung. Im **Verzehrbuch** rechnest du am Monatsende ab, was Mitglieder an der Theke angeschrieben haben.
 
@@ -21,6 +21,44 @@ Oben rechts: **Jahr** und das Zahnrad zu den Einstellungen. Links die **Rechnung
 | **Forderungsliste** | je **Monat** Reinigung, Provision, Forderung, Einzahlungen und **Offene Posten**; **Drucken** und **In Paperless ablegen**; darunter **Einnahmen und offene Posten** |
 | **Getränkeabsatz** | je Produkt und Jahr der Absatz, umschaltbar **Kisten** / **Flaschen**; Diagramm **Entwicklung Absatz und durchschnittlicher EK-Preis** |
 | **Getränke und Preise** | Getränkestamm (Gebinde, Preise) und die gemerkten Zuordnungen; **Speichern** |
+
+Mit **Neue Ansicht** im Kopf schaltest du auf die neue Darstellung um (nächster Abschnitt). Die übrigen Abschnitte beschreiben die bisherige Ansicht; gerechnet wird in beiden gleich.
+
+## Neue Ansicht „Clubhaus“
+
+Die neue Ansicht zeigt oben, was zu tun ist, und fasst Abrechnung, Geldeingang, Einkauf und Verzehrbuch auf einer Seite zusammen. Mit **Neue Ansicht** und **Bisherige Ansicht** wechselst du jederzeit hin und her. Das Portal merkt sich deine Wahl auf allen Geräten, andere Benutzer betrifft sie nicht.
+
+| Reiter | Inhalt |
+| --- | --- |
+| **Monat** | Abrechnung mit der Wirtin für den gewählten Monat mit Herkunft je Zeile, daneben **SumUp im Monat** und **Barkasse** |
+| **Geldeingang** | jede Kartenzahlung der Theke mit ihrem Stand, die Auszahlungen von SumUp, Kassenabschlüsse und die Buchungen auf dem Konto der Einzahlungen |
+| **Einkauf** | Rechnungen der Getränkelieferanten mit Lieferant, Stand und Zahlung; Getränkebelege ohne Rechnung |
+| **Verzehr der Mitglieder** | das Verzehrbuch |
+| **Auswertung** | Einnahmen und offene Posten, Getränkeabsatz |
+
+Die Felder oben zählen **Kartenzahlungen zu klären** (letzte 60 Tage), **Getränkerechnungen prüfen** und **Kassenabgaben bestätigen**. Eine grüne Null heißt: nichts zu tun. Ein Klick öffnet die Stelle.
+
+### Monat
+
+Mit den Pfeilen wählst du den Monat. Die Seite rechnet bei jedem Öffnen neu; **Berechnen** brauchst du hier nicht. Die Forderung entsteht wie bisher aus dem Verkaufswert der eingekauften Getränke abzüglich Reinigung und Provision. Darunter steht der Geldeingang getrennt nach **Karte am SumUp-Leser** und **Bar eingezahlt**.
+
+- Es zählt nur, was in den FI-Belegen gebucht ist. Eine Kartenzahlung zählt, sobald die Sammelgutschrift von SumUp gebucht ist – dann im Monat, in dem bezahlt wurde, nicht im Monat der Gutschrift. Das gilt ab dem Monat, der in den Einstellungen des Clubhauses steht (Vorgabe Januar 2027).
+- **Noch nicht gebucht** zeigt, was am Leser kassiert, aber noch nicht gebucht ist.
+- Die SumUp-Gebühren trägt der Verein; der Wirtin wird der volle Betrag angerechnet.
+- **Drucken** schreibt die Forderungsliste fort und zeigt das PDF; dort legst du sie mit **In Paperless ablegen** ab.
+
+### Geldeingang
+
+Jede Kartenzahlung hat einen Stand: **unterwegs bei SumUp**, **ausgezahlt, noch nicht gebucht** oder **gebucht** mit dem FI-Beleg. Unter **Zu klären** stehen Zahlungen, bei denen SumUp und Theke nicht zusammenpassen, mit dem Weg zur Theke, ins Verzehrbuch und in die App Zahlungen. Bei einem Kassenabschluss bestätigst du mit **Erhalten** die Abgabe. Gebucht wird weiterhin in den [FI-Belegen](kapitel:tco-fi-belege).
+
+### Einkauf
+
+1. **Zu prüfen** zeigt die Rechnungen, die aus Belegen angelegt wurden. Klicke eine an.
+2. Rechts neben den Positionen steht der Beleg. Vergleiche, ordne offene Zeilen zu und wähle **Geprüft, nächste**. Das Portal sichert und öffnet die nächste Rechnung.
+3. **Ohne Beleg** und **Noch nicht bezahlt** filtern die Liste. **Bezahlt** nennt das Datum und den FI-Beleg.
+4. Unter **Getränkebelege ohne Rechnung** steht, warum ein Beleg nicht angelegt wurde, z. B. weil die Auftragsnummer fehlt.
+
+Der Lieferant kommt aus Paperless. **Aus Belegen anlegen**, **Belege zuordnen** und **Rechnung von Hand** arbeiten wie in der bisherigen Ansicht.
 
 ### Getränkerechnungen erfassen
 

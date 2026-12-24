@@ -9,7 +9,8 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
-import { PdfDialog } from '@core/components/PdfDialog';
+import { PdfDialog, usePdf } from '@core/components/PdfDialog';
+import { PdfAnzeige } from '@core/components/PdfAnzeige';
 import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
@@ -47,7 +48,21 @@ function ZahlFeld({ wert, onSave, width = '6rem', disabled }: { wert: number; on
   return <Input value={v} disabled={disabled} style={{ width }} onInput={(e) => setV(e.target.value)} onChange={save} onKeyDown={(e) => e.key === 'Enter' && save()} />;
 }
 
-export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: { rgnr: string | null; jahr: number; edit: boolean; paperless: boolean; onClose: (geaendert: boolean) => void }) {
+/** Beleg neben den Positionen (neue Ansicht „Clubhaus“, Reiter Einkauf) */
+function BelegDaneben({ doknr }: { doknr: string }) {
+  const { blobUrl, error } = usePdf(`${CH}/belege/${doknr}/pdf`);
+  if (error) return <MessageStrip design="Critical" hideCloseButton>{error}</MessageStrip>;
+  return blobUrl ? <PdfAnzeige title={`Beleg ${doknr}`} src={blobUrl} style={{ width: '100%', height: '70vh', border: '1px solid var(--sapList_BorderColor)' }} /> : <Text>Beleg wird geladen …</Text>;
+}
+
+export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, vorschauDaneben, onNaechste, onClose }: {
+  rgnr: string | null; jahr: number; edit: boolean; paperless: boolean;
+  /** den ersten zugeordneten Paperless-Beleg dauerhaft neben den Positionen zeigen */
+  vorschauDaneben?: boolean;
+  /** „Geprüft, nächste“: nach dem Sichern statt zu schließen die nächste zu prüfende Rechnung öffnen */
+  onNaechste?: () => void;
+  onClose: (geaendert: boolean) => void;
+}) {
   const [nr, setNr] = useState(rgnr ?? '');
   const sperre = useSperre('GETRAENKERECHNUNG', rgnr, darf, { bezeichnung: `Getränkerechnung ${rgnr ?? ''}` });
   const edit = darf && sperre.eigen;
@@ -116,10 +131,13 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
     setPos(r.pos); setImp({ info: r.info, warn: r.warn }); setWahl({}); setAlle(true);
     if (l.some(({ w }) => w.merken)) toast('Zuordnung gemerkt – künftige Belege mit diesem Text werden automatisch so abgerechnet.', 5000);
   }
-  async function speichern() {
+  async function speichern(weiter = false) {
     const r = await run(() => api.post<{ text: string }>(`${CH}/rechnung`, { rgnrAlt: rgnr, rgnr: nr, datum, pos: pos.filter((p) => p.anzahl > 0), quelle: zeilen.length ? zeilen : undefined }));
-    if (r) { toast(r.text, 5000); onClose(true); }
+    if (!r) return;
+    toast(r.text, 5000);
+    if (weiter && onNaechste) onNaechste(); else onClose(true);
   }
+  const daneben = !!vorschauDaneben && paperless && belege.length > 0;
   async function zuordnen(art: 'AUTO' | 'M' | 'I', doknr?: string) {
     if (!rgnr) { setError('Bitte die Rechnung zuerst speichern.'); return; }
     const r = await run(() => api.post<{ text: string; json: string | null }>(`${CH}/belege/zuordnen`, { rgnr, art, doknr, datum, brutto, jahr: Number(datum.slice(0, 4)) }));
@@ -182,12 +200,15 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
 
   return createPortal(
     <Dialog open headerText={rgnr ? `Getränkerechnung ${rgnr}` : 'Neue Getränkerechnung'} onClose={() => onClose(geaendert)} resizable
-            style={{ width: DIALOG_BREITE.XL }}
+            style={{ width: daneben ? DIALOG_BREITE.XXL : DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {edit && rgnr && <Button design="Negative" icon="delete" onClick={() => setWeg(true)}>Löschen</Button>}
-              {edit && <Button design="Emphasized" icon="save" loading={busy} onClick={speichern}>Speichern</Button>}
+              {edit && onNaechste && <Button design="Emphasized" icon="accept" loading={busy} onClick={() => speichern(true)}>Geprüft, nächste</Button>}
+              {edit && <Button design={onNaechste ? 'Default' : 'Emphasized'} icon="save" loading={busy} onClick={() => speichern()}>Speichern</Button>}
               <Button onClick={() => onClose(geaendert)}>{edit ? 'Abbrechen' : 'Schließen'}</Button>
             </>} />}>
+      <div className={daneben ? 'portal-chn__rg' : undefined}>
+      <div>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <SperrHinweis s={sperre} />
       {info?.pruefen && (
@@ -257,6 +278,9 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
           )}
         </Panel>
       )}
+      </div>
+      {daneben && <div><BelegDaneben doknr={belege[0].doknr} /></div>}
+      </div>
       <PdfDialog url={vorschau ? `${CH}/belege/${vorschau}/pdf` : null} title={`Paperless-Dokument ${vorschau}`} filename={`Beleg_${vorschau}.pdf`} onClose={() => setVorschau(null)} />
       <ConfirmDialog open={weg} danger title={`Rechnung ${rgnr} löschen`} text={`Getränkerechnung ${rgnr} mit allen Positionen und Belegzuordnungen löschen? Die Forderungsliste wird nachgerechnet.`}
                      confirmText="Löschen" onCancel={() => setWeg(false)}

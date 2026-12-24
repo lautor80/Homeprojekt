@@ -1,14 +1,17 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { change, requireAuth } from '../../../../server/src/auth.js';
+import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
-import { heute } from '../format.js';
+import { addTage, heute, runden } from '../format.js';
 import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import {
   absatzLesen, belegtextUebernehmen, chCfg, forderungBerechnen, forderungenLesen, getraenkeLesen, getraenkSpeichern, infoLesen, infoSichern, kandidatenIds,
   produktlisteExtern, rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
-  NAH_TAGE, type PlDoc,
+  NAH_TAGE, type PlDoc, einzahlungenLesen, getraenkAm, monatRechnen, montage, uebertrag,
 } from './logik.js';
+import { einzahlungenJahr } from './geldeingang.js';
+import { uebersichtLesen, type Zeile as ZahlZeile } from '../zahlung/uebersicht.js';
+import { kassenberichteLesen } from '../verzehr/logik.js';
 import { auftragsnummerLesen, type ZeileErgebnis } from './zuordnung.js';
 import { chTitel, clubhausAblegen, clubhausPdf } from './pdf.js';
 
@@ -42,6 +45,7 @@ function plDoc(d: Record<string, any>, fB: PlFeld, fJ: PlFeld, internenr: string
   return {
     doknr: String(d.id), internenr, titel: d.title ?? `Dokument ${d.id}`, created: String(d.created ?? '').slice(0, 10) || null,
     betrag: Number(b) || 0, auftragsnr: auftragsnummerLesen(json ? String(json) : null), json: json ? String(json) : null,
+    korr: typeof d.correspondent === 'number' ? d.correspondent : null,
   };
 }
 
@@ -169,9 +173,12 @@ export async function clubhausRoutes(app: FastifyInstance) {
       konto_einnahmen: z.string().trim().min(1).max(10), konto_ware: z.string().trim().min(1).max(10),
       reinigung: z.coerce.number().min(0).max(999), provision: z.coerce.number().min(0).max(100),
       wirt: z.string().trim().min(1).max(60), feld_json: z.string().trim().min(1).max(40),
+      // Kartenzahlungen ab diesem Monat im Monat des Zahlungstags; leer = immer Buchungsmonat; nicht mitgegeben = unverändert
+      zahlungstag_ab: z.string().trim().regex(/^(\d{4}-(0[1-9]|1[0-2]))?$/, 'Monat im Format JJJJ-MM').optional(),
     }).parse(req.body);
     await change(req, (tx) => tx`update tco.verein set ch_konto_einnahmen = ${c.konto_einnahmen}, ch_konto_ware = ${c.konto_ware},
-      ch_reinigung = ${c.reinigung}, ch_provision = ${c.provision}, ch_wirt = ${c.wirt}, ch_feld_json = ${c.feld_json}, updated_at = now() where id = 1`);
+      ch_reinigung = ${c.reinigung}, ch_provision = ${c.provision}, ch_wirt = ${c.wirt}, ch_feld_json = ${c.feld_json},
+      ch_zahlungstag_ab = ${c.zahlungstag_ab === undefined ? tx`ch_zahlungstag_ab` : c.zahlungstag_ab || null}, updated_at = now() where id = 1`);
     return { text: 'Einstellungen gespeichert – Forderungsliste bitte neu berechnen.' };
   });
 
@@ -360,4 +367,179 @@ export async function clubhausRoutes(app: FastifyInstance) {
     return { text: await change(req, (tx) => getraenkSpeichern(tx, { ...b, prod_key: b.prod_key ?? null })) };
   });
 
+}
+
+// =====================================================================================================================
+// Neue Ansicht „Clubhaus“ (24.12.2026, docs/tco/clubhaus-neue-ansicht-konzept.md): Monat, Geldeingang, Einkauf – nur lesend
+// =====================================================================================================================
+const P_OZ_DISPLAY = 'tco.onlinezahlung:display';
+const P_VZ_LESEN = ['tco.verzehr:display', 'tco.verzehr:admin'];
+const monatsGrenzen = (j: number, m: number): [string, string] => [`${j}-${String(m).padStart(2, '0')}-01`, new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)];
+/** Kartenzahlung der Theke am SumUp-Leser (keine Online-Zahlung): erfolgreiche Zahlung mit Zweck Theke bzw. ohne Beleg im Portal */
+const thekeKarte = (z: ZahlZeile) => z.quelle === 'SUMUP' && z.status === 'SUCCESSFUL' && z.betrag > 0 && (z.zweck === 'THEKE' || z.zweck === 'OHNE');
+const zuKlaeren = (z: ZahlZeile) => (z.quelle === 'SUMUP' && z.abgleich === 'NUR_SUMUP' && z.status === 'SUCCESSFUL' && z.zweck === 'OHNE') || (z.quelle === 'THEKE' && z.abgleich === 'NUR_PORTAL');
+const summe = (l: { betrag: number }[]) => runden(l.reduce((s, x) => s + x.betrag, 0));
+
+/** FI-Beleg je Transaktionscode: gesetzt, sobald die Sammelgutschrift der Auszahlung gebucht ist */
+async function gebuchtJeCode(codes: string[]): Promise<Map<string, string>> {
+  if (!codes.length) return new Map();
+  const r = await DB`select code, max(internenr) as internenr from tco.su_auszahlungen where code = any(${codes}::text[]) and internenr is not null group by code`;
+  return new Map(r.map((x) => [x.code as string, x.internenr as string]));
+}
+
+export async function clubhausNeuRoutes(app: FastifyInstance) {
+  const lesen = { preHandler: requireAuth(P_CH.display) };
+
+  /** Abrechnung mit der Wirtin für einen Monat – bei jedem Aufruf frisch gerechnet, nichts wird gespeichert */
+  app.get('/clubhaus/monat', lesen, async (req) => {
+    const q = z.object({ jahr, monat }).parse(req.query);
+    const v = await vereinLesen();
+    const cfg = chCfg(v);
+    const g = await getraenkeLesen(DB);
+    const ej = await einzahlungenJahr(DB, cfg.konto_einnahmen, q.jahr, cfg.zahlungstag_ab);
+    const einz = new Map([...ej.gesamt].map(([m, s]): [number, number] => [m, -runden(s)]));
+    let op = await uebertrag(DB, q.jahr, 1), vortrag = op;
+    let x = await monatRechnen(DB, cfg, g, einz, q.jahr, 1);
+    for (let m = 1; m <= q.monat; m++) {
+      vortrag = op;
+      x = await monatRechnen(DB, cfg, g, einz, q.jahr, m);
+      op = runden(op + x.forderung + x.einzahlungen);
+    }
+    const [von, bis] = monatsGrenzen(q.jahr, q.monat);
+    const manuell = (v.fi_manuell_konten ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+    const [bar] = await DB`select coalesce(sum(betrag), 0)::float8 as s from tco.fibuchungen
+                            where konto = ${cfg.konto_einnahmen} and jahr = ${q.jahr} and monat = ${q.monat} and gkonto = any(${manuell}::text[])`;
+    const [rg] = await DB`select count(distinct rgnr)::int as n from tco.werg where datum between ${von} and ${bis}`;
+    const [pruefen] = await DB`select count(*)::int as n from tco.werg_info where pruefen`;
+    const [ablage] = await DB`select case when rechnung ~ '^[0-9]+$' then rechnung::int end as doc_id from tco.forderungen where jahr = ${q.jahr} and monat = ${q.monat}`;
+    const gesamt = -x.einzahlungen, karte = runden(ej.karte.get(q.monat) ?? 0), barSumme = runden(Number(bar.s));
+
+    let sumup = null, klaeren: number | null = null;
+    if (can(req, P_OZ_DISPLAY)) {
+      const u = await uebersichtLesen(DB, { von, bis });
+      const k = u.zeilen.filter(thekeKarte);
+      const fi = await gebuchtJeCode(k.map((z) => z.code).filter((c): c is string => !!c));
+      const offen = u.zeilen.filter(zuKlaeren);
+      sumup = {
+        da: u.sumup, hinweis: u.hinweis, anzahl: k.length, kassiert: summe(k), ausgezahlt: summe(k.filter((z) => z.ausgezahlt)),
+        gebucht: summe(k.filter((z) => z.code && fi.has(z.code))), gebuehren: runden(k.reduce((s, z) => s + (z.gebuehr ?? 0), 0)),
+        nurSumup: { anzahl: offen.filter((z) => z.quelle === 'SUMUP').length, summe: summe(offen.filter((z) => z.quelle === 'SUMUP')) },
+        nurPortal: { anzahl: offen.filter((z) => z.quelle === 'THEKE').length, summe: summe(offen.filter((z) => z.quelle === 'THEKE')) },
+      };
+      // Aufgabenleiste: Klärfälle der letzten 60 Tage, unabhängig vom gewählten Monat
+      klaeren = (await uebersichtLesen(DB, { von: addTage(heute(), -60), bis: heute() })).zeilen.filter(zuKlaeren).length;
+    }
+    let kasse = null;
+    if (P_VZ_LESEN.some((p) => can(req, p))) {
+      const ab = (await kassenberichteLesen(DB, 60)).filter((b) => b.art === 'ABSCHLUSS');
+      const l = ab[0];
+      kasse = {
+        letzter: l ? { id: l.id, datum: l.datum, differenz: l.differenz, abgabe: l.abgabe, bestaetigt: !!l.bestaetigt_am } : null,
+        offen: ab.filter((b) => b.abgabe > 0 && !b.bestaetigt_am).length,
+      };
+    }
+    return {
+      jahr: q.jahr, monat: q.monat, wirt: cfg.wirt, konto: cfg.konto_einnahmen, zahlungstagAb: cfg.zahlungstag_ab,
+      rechnungen: rg.n, montage: montage(q.jahr, q.monat), reinigungJe: cfg.reinigung, provisionProz: cfg.provision,
+      vk: x.vk, reinigung: x.reinigung, provision: x.provision, forderung: x.forderung,
+      eingang: { gesamt, karte, bar: barSumme, sonst: runden(gesamt - karte - barSumme) },
+      offenMonat: runden(x.forderung + x.einzahlungen), vortrag: runden(vortrag), offen: op, abgelegt: ablage?.doc_id ?? null,
+      sumup, kasse, aufgaben: { klaeren, pruefen: pruefen.n, abgaben: kasse?.offen ?? null },
+    };
+  });
+
+  /** Geldeingang eines Monats: Kartenzahlungen der Theke mit ihrem Weg bis zum FI-Beleg, Kassenabgaben, FI-Buchungen des Kontos */
+  app.get('/clubhaus/geldeingang', lesen, async (req) => {
+    const q = z.object({ jahr, monat }).parse(req.query);
+    const v = await vereinLesen();
+    const [von, bis] = monatsGrenzen(q.jahr, q.monat);
+    let karten = null, auszahlungen = null, hinweis: string | null = null;
+    if (can(req, P_OZ_DISPLAY)) {
+      const u = await uebersichtLesen(DB, { von, bis });
+      hinweis = u.hinweis;
+      const zeilen = u.zeilen.filter((z) => thekeKarte(z) || zuKlaeren(z));
+      const fi = await gebuchtJeCode(zeilen.map((z) => z.code).filter((c): c is string => !!c));
+      karten = zeilen.map((z) => ({
+        id: z.id, tag: z.tag, zeitpunkt: z.zeitpunkt, betrag: z.betrag, beleg: z.beleg, wofuer: z.wofuer, karte: z.karte, code: z.code,
+        abgleich: z.abgleich, abgleich_text: z.abgleich_text, hinweis: z.hinweis, klaeren: zuKlaeren(z),
+        gebuehr: z.gebuehr ?? null, ausgezahlt: z.ausgezahlt ?? null, internenr: (z.code && fi.get(z.code)) || null,
+      }));
+      const je = new Map<string, { tag: string; anzahl: number; brutto: number; gebuehr: number; internenr: string | null }>();
+      for (const k of karten) {
+        if (!k.ausgezahlt) continue;
+        const a = je.get(k.ausgezahlt) ?? { tag: k.ausgezahlt, anzahl: 0, brutto: 0, gebuehr: 0, internenr: null };
+        a.anzahl++; a.brutto = runden(a.brutto + k.betrag); a.gebuehr = runden(a.gebuehr + (k.gebuehr ?? 0)); a.internenr = a.internenr ?? k.internenr;
+        je.set(k.ausgezahlt, a);
+      }
+      auszahlungen = [...je.values()].sort((a, b) => b.tag.localeCompare(a.tag));
+    }
+    const bar = P_VZ_LESEN.some((p) => can(req, p))
+      ? (await kassenberichteLesen(DB, 200)).filter((b) => b.art === 'ABSCHLUSS' && b.datum >= von && b.datum <= bis)
+        .map((b) => ({ id: b.id, datum: b.datum, abgabe: b.abgabe, differenz: b.differenz, bestaetigt_von: b.bestaetigt_von, bestaetigt_am: b.bestaetigt_am }))
+      : null;
+    const sumupBelege = new Set((await DB`select distinct internenr from tco.su_auszahlungen where internenr is not null`).map((x) => x.internenr as string));
+    const buchungen = (await einzahlungenLesen(DB, v, q.jahr, q.monat)).filter((b) => b.datum >= von)
+      .map((b) => ({ ...b, sumup: sumupBelege.has(b.internenr) }));
+    return { jahr: q.jahr, monat: q.monat, konto: chCfg(v).konto_einnahmen, zahlungstagAb: chCfg(v).zahlungstag_ab, hinweis, karten, auszahlungen, bar, buchungen };
+  });
+
+  /** Einkauf: Getränkerechnungen des Jahres mit Stand, Verkaufswert und Zahlstand aus FI (über das verknüpfte Paperless-Dokument) */
+  app.get('/clubhaus/einkauf', lesen, async (req) => {
+    const q = z.object({ jahr }).parse(req.query);
+    const v = await vereinLesen();
+    const cfg = chCfg(v);
+    const g = await getraenkeLesen(DB);
+    const vk = new Map<string, number>();
+    for (const w of await DB`select rgnr, to_char(datum, 'YYYY-MM-DD') as datum, upper(produkt) as produkt, anzahl::float8 as anzahl from tco.werg
+                              where datum between ${`${q.jahr}-01-01`} and ${`${q.jahr}-12-31`}`) {
+      const p = getraenkAm(g, w.produkt, w.datum);
+      if (p) vk.set(w.rgnr, runden((vk.get(w.rgnr) ?? 0) + p.menge * p.preis * Number(w.anzahl)));
+    }
+    const hinweise = new Map((await DB`select rgnr, hinweis from tco.werg_info where pruefen`).map((x) => [x.rgnr as string, (x.hinweis as string | null) ?? '']));
+    const zahl = new Map((await DB`
+      select w.rgnr, to_char(min(b.datum), 'YYYY-MM-DD') as datum, min(b.internenr) as internenr
+        from tco.werg_beleg w join tco.fipapermap m on ltrim(m.doknr, '0') = w.doknr
+        join tco.fibuchungen b on b.internenr = m.internenr and b.konto = ${cfg.konto_ware} and b.storno_zu is null
+       where not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
+       group by w.rgnr`).map((x) => [x.rgnr as string, { datum: x.datum as string, internenr: x.internenr as string }]));
+    const rechnungen = (await rechnungenLesen(DB, q.jahr)).map((r) => ({
+      ...r, vk: vk.get(r.rgnr) ?? 0, hinweis: r.pruefen ? hinweise.get(r.rgnr) ?? '' : '', bezahlt: zahl.get(r.rgnr) ?? null,
+    }));
+    return { jahr: q.jahr, paperless: plAktiv(v), rechnungen };
+  });
+
+  /** Einkauf, Teil aus Paperless (langsamer, daher getrennt): Lieferant je Rechnung und Getränkebelege, die nicht angelegt wurden */
+  app.get('/clubhaus/einkauf/paperless', lesen, async (req) => {
+    const q = z.object({ jahr }).parse(req.query);
+    const v = await vereinLesen();
+    if (!plAktiv(v)) return { lieferant: {}, nichtAngelegt: [] };
+    const docs = await alleBelege(v, q.jahr);
+    const namen = new Map((await paperless(v).korrespondenten()).map((k) => [k.id, k.name]));
+    const verg = await vergeben();
+    const lieferant: Record<string, string> = {};
+    for (const d of docs) {
+      const rg = verg.get(d.doknr);
+      if (rg && !lieferant[rg] && d.korr && namen.has(d.korr)) lieferant[rg] = namen.get(d.korr)!;
+    }
+    const kontext = await zuordnungKontext(DB);
+    const vorlage = (await rechnungLesen(DB, null)).pos;
+    const vorhanden = new Set((await DB`select distinct rgnr from tco.werg`).map((x) => x.rgnr as string));
+    const nichtAngelegt = [];
+    for (const d of docs) {
+      if (!d.json || verg.has(d.doknr)) continue;
+      const r = belegtextUebernehmen(d.json, vorlage, { rgnr: '', datum: d.created ?? '' }, kontext);
+      if (r.kopf.datum && r.kopf.datum.slice(0, 4) !== String(q.jahr)) continue;
+      const art = /"belegart"\s*:\s*"(gutschrift|lieferschein)"/i.exec(d.json)?.[1]?.toLowerCase();
+      const pos = r.pos.filter((p) => p.anzahl > 0);
+      const grund = art === 'lieferschein' ? 'Lieferschein – die Rechnung dazu wird angelegt, hier ist nichts zu tun'
+        : art === 'gutschrift' ? 'Gutschrift – bitte von Hand erfassen'
+          : !r.kopf.rgnr ? 'ohne Auftragsnummer – Rechnung von Hand anlegen und den Beleg zuordnen'
+            : !/^\d{4}-\d{2}-\d{2}$/.test(r.kopf.datum) ? 'ohne Belegdatum – Rechnung von Hand anlegen'
+              : vorhanden.has(r.kopf.rgnr) ? `Rechnung ${r.kopf.rgnr} gibt es schon – mit „Belege zuordnen“ verknüpfen`
+                : !pos.length || pos.some((p) => !Number.isInteger(p.anzahl)) ? 'keine Position zuordenbar – bitte von Hand erfassen'
+                  : 'neu – wird mit dem nächsten Lauf angelegt („Aus Belegen anlegen“)';
+      nichtAngelegt.push({ doknr: d.doknr, titel: d.titel, datum: d.created, betrag: d.betrag, lieferant: (d.korr && namen.get(d.korr)) || '', grund, neu: grund.startsWith('neu') });
+    }
+    return { lieferant, nichtAngelegt };
+  });
 }

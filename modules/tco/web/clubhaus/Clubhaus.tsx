@@ -19,19 +19,42 @@ import { Getraenke } from './Getraenke';
 import { RechnungDialog } from './RechnungDialog';
 import { Zuordnungen } from './Zuordnungen';
 import { zahlLesen } from '@core/zahlen';
+import { useEinstellung } from '@core/benutzerEinstellungen';
+import { ClubhausAnsichtKnopf, ClubhausNeu } from './neu/ClubhausNeu';
 
 export const CH = `${TCO}/clubhaus`;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
-interface Cfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string }
+interface Cfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string; zahlungstag_ab: string | null }
 export interface RgKopf { rgnr: string; datum: string; brutto: number; positionen: number; belege: string[]; pruefen: boolean }
 interface Ford { jahr: number; monat: number; ekbrutto: number; vkbrutto: number; reinigung: number; provision: number; forderung: number; einzahlungen: number; offene_posten: number; doc_id: number | null }
 interface Init { jahr: number; jahre: number[]; cfg: Cfg; paperless: boolean; rechnungen: RgKopf[]; forderungen: Ford[] }
 
 const monatText = (f: Ford) => (f.monat === 0 ? `Eingangsübertrag ${f.jahr}` : f.monat === 13 ? `Endübertrag ${f.jahr}` : MONATE[f.monat - 1]);
 
+/** Bisherige oder neue Ansicht – jeder Benutzer schaltet selbst um (Knopf im Kopf), Vorgabe ist die bisherige */
 export function Clubhaus() {
+  return useEinstellung('clubhaus.ansicht') === 'neu' ? <ClubhausNeu auswertung={<Auswertung />} /> : <ClubhausBisher />;
+}
+
+/** Reiter „Auswertung“ der neuen Ansicht: Einnahmen und offene Posten des Jahres und der Getränkeabsatz – dieselben Bausteine wie bisher */
+function Auswertung() {
+  const [d, setD] = useState<Init | null>(null);
+  const jahr = new Date().getFullYear();
+  useEffect(() => { api.get<Init>(`${CH}/init?jahr=${jahr}`).then(setD).catch(() => setD(null)); }, [jahr]);
+  const punkte = (d?.forderungen ?? []).filter((x) => x.monat >= 1 && x.monat <= 12).map((x) => ({ label: MON_KURZ[x.monat - 1], einnahme: -x.einzahlungen, op: x.offene_posten }));
+  return (
+    <>
+      <Panel headerText={`Einnahmen und offene Posten ${jahr} (Stand der abgelegten Forderungsliste)`}>
+        <EinnahmenDiagramm punkte={punkte} zurFolie={{ titel: `Einnahmen und offene Posten ${jahr}`, quelle: 'Clubhausabrechnung' }} />
+      </Panel>
+      <Panel headerText="Getränkeabsatz" style={{ marginTop: '0.75rem' }}><Absatz /></Panel>
+    </>
+  );
+}
+
+function ClubhausBisher() {
   const can = useCan();
   const edit = can('tco.clubhaus:edit');
   const [jahr, setJahr] = useState(new Date().getFullYear());
@@ -52,6 +75,7 @@ export function Clubhaus() {
     <AppPage varianten={{ repid: 'tco.clubhaus', ansicht: { jahr, tab }, onAnwenden: (a) => { setJahr(feld(a, 'jahr', jahr)); setTab(feld(a, 'tab', tab)); } }} title={`Clubhausabrechnung ${jahr}`} subtitle={d ? `Getränkerechnungen, Forderungsliste gegenüber ${d.cfg.wirt} und Getränkeabsatz` : ''}
              actions={<>
                {edit && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Clubhaus und Verzehr → Clubhaus)" onClick={() => { window.location.assign(einstellungLink('tco', 'clubhaus')); }} />}
+               <ClubhausAnsichtKnopf nach="neu" />
                <Label>Jahr</Label>
                <Select style={{ width: '7rem' }} onChange={(e) => setJahr(Number((e.detail.selectedOption as HTMLElement).dataset.j))}>
                  {(d?.jahre ?? [jahr]).map((j) => <Option key={j} data-j={j} selected={j === jahr}>{j}</Option>)}
@@ -280,7 +304,7 @@ export function ClubhausPaperless() {
   async function sichern(c: Cfg) {
     setBusy(true); setError(null);
     try {
-      toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000);
+      toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, zahlungstag_ab: c.zahlungstag_ab ?? '', reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000);
       await laden();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -309,11 +333,12 @@ function Einstellungen({ cfg, edit, onSaved }: { cfg: Cfg; edit: boolean; onSave
         <TextField label="FI-Konto Getränke-Wareneingang" value={c.konto_ware} onChange={s('konto_ware')} readonly={!edit} />
         <TextField label="Reinigungspauschale je Montag (€)" value={String(c.reinigung)} onChange={s('reinigung')} readonly={!edit} />
         <TextField label="Provision (% vom VK)" value={String(c.provision)} onChange={s('provision')} readonly={!edit} />
+        <TextField label="Kartenzahlungen zählen am Zahlungstag ab Monat (JJJJ-MM, leer = Buchungsmonat)" value={c.zahlungstag_ab ?? ''} onChange={(v) => setC({ ...c, zahlungstag_ab: v })} readonly={!edit} />
       </FormGrid>
       {edit && <Toolbar design="Transparent"><ToolbarSpacer />
         <Button design="Emphasized" onClick={async () => {
           setError(null);
-          try { toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000); onSaved(); }
+          try { toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, zahlungstag_ab: c.zahlungstag_ab ?? '', reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000); onSaved(); }
           catch (e) { setError((e as Error).message); }
         }}>Speichern</Button>
       </Toolbar>}
