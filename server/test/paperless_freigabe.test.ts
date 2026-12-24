@@ -37,10 +37,12 @@ test('Freigabelink: eingestellte Adresse, sonst erste öffentliche Basis-URL, so
     // nur LAN-Adresse: wie bisher
     let pl = new Paperless({ url: lan, token: 't' });
     assert.equal(await pl.freigabelink(7), `${lan}/share/alt`);
+    assert.equal(await pl.ansichtUrl(7), `${lan}/documents/7/details`);
     assert.equal(await pl.freigabelink(8), `${lan}/share/neu8`);
     // Adresse für Freigabelinks: API weiter über das LAN, Link mit der öffentlichen Adresse – auch für vorhandene Links
     pl = new Paperless({ url: lan, token: 't', freigabeUrl: ' https://dokumente.example.org/ ' });
     assert.equal(await pl.baseUrl(), lan);
+    assert.equal(await pl.ansichtUrl(7), 'https://dokumente.example.org/documents/7/details', 'Sprung aus dem Browser: externe Adresse');
     assert.equal(await pl.freigabelink(7), 'https://dokumente.example.org/share/alt');
     assert.equal(await pl.freigabelinkAnlegen(8), 'https://dokumente.example.org/share/neu8');
     assert.deepEqual(await pl.freigabelinks(7), ['https://dokumente.example.org/share/alt']);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Input, Label, Link, MessageStrip, ObjectStatus, Text, Title } from '@ui5/webcomponents-react';
+import { Button, Input, Label, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, Title } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AblageFlaeche, ScanKnopf, useAblage } from '@core/ablage';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -18,9 +18,9 @@ export interface DetailAktionen {
 }
 
 /** Seitenbereich der neuen Ansicht: alles zur gewählten Buchung – Beleg, Rechnung, Notiz, Projekt, Storno */
-export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, gesperrt, paperless, aktionen, onChanged, onWarnung }: {
+export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, gesperrt, paperless, paperlessUrl, aktionen, onChanged, onWarnung }: {
   z: Zeile; /** Buchungen desselben Sammelbelegs */ ziele: string[]; stand: Record<string, RgStand>; rechnungen: OffeneRechnung[];
-  buchen: boolean; storno: boolean; gesperrt: boolean; paperless: boolean; aktionen: DetailAktionen; onChanged: () => void; onWarnung: (t: string) => void;
+  buchen: boolean; storno: boolean; gesperrt: boolean; paperless: boolean; paperlessUrl: string | null; aktionen: DetailAktionen; onChanged: () => void; onWarnung: (t: string) => void;
 }) {
   const [info, setInfo] = useState<BuchungInfo | null>(null);
   const [fehlend, setFehlend] = useState<{ buchung: FehlendeBuchung | null; hinweis: string | null } | null>(null);
@@ -84,10 +84,17 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
   ) : z.anhaenge > 0 ? (
     <div className="fi-n__feld">
       <div className="fi-n__knoepfe">
-        {(info?.belege ?? []).map((id) => <Button key={id} design={id === dok ? 'Default' : 'Transparent'} icon="attachment" onClick={() => setDok(id)}>{`Beleg ${id}`}</Button>)}
+        {(info?.belege ?? []).map((id) => <Button key={id} icon="attachment" accessibleRole="Link" tooltip="In Paperless öffnen" disabled={!paperlessUrl}
+                                                  onClick={() => window.open(`${paperlessUrl}/documents/${id}/details`, '_blank', 'noopener')}>{`Beleg ${id}`}</Button>)}
         <Button design="Transparent" onClick={() => aktionen.belege(z)}>Groß anzeigen</Button>
         {buchen && <Button design="Transparent" icon="add-document" onClick={() => aktionen.zuordnen(z)}>Weiterer Beleg</Button>}
       </div>
+      {/* mehrere Belege: Die Nummern oben führen nach Paperless, die Vorschau wechselt hier */}
+      {paperless && dok && info && info.belege.length > 1 && (
+        <SegmentedButton accessibleName="Vorschau" onSelectionChange={(e) => setDok(Number((e.detail.selectedItems[0] as HTMLElement).dataset.key))}>
+          {info.belege.map((id) => <SegmentedButtonItem key={id} data-key={id} selected={id === dok}>{`Vorschau ${id}`}</SegmentedButtonItem>)}
+        </SegmentedButton>
+      )}
       {paperless && dok && <BelegVorschau id={dok} hoehe="18rem" />}
     </div>
   ) : z.keinBeleg ? (

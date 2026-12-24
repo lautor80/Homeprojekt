@@ -635,9 +635,9 @@ export class Paperless {
     };
   }
 
-  /** Link zur Paperless-Oberfläche */
+  /** Link zur Paperless-Oberfläche – für den Browser, daher mit der externen Adresse, falls bekannt (die interne gilt nur im eigenen Netz) */
   async ansichtUrl(id: number): Promise<string> {
-    return `${await this.baseUrl()}/documents/${id}/details`;
+    return `${await this.freigabeBasis()}/documents/${id}/details`;
   }
 }
 

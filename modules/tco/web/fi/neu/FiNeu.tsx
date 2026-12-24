@@ -213,7 +213,7 @@ export function FiNeu() {
       ? <AblageFlaeche key={z.key} ziel={fiBelegZiel(ziele(z), `Buchung ${z.internenr}`, neuLaden)}>{inhalt}</AblageFlaeche> : <div key={z.key}>{inhalt}</div>;
   };
   const detail = akt && <BuchungsDetail key={akt.key} z={akt} ziele={ziele(akt)} stand={rgStand} rechnungen={liste?.rechnungen ?? []} buchen={buchen} storno={can('tco.fi:storno')}
-    gesperrt={gesperrt(akt.datum)} paperless={paperless} aktionen={aktionen} onChanged={neuLaden} onWarnung={warnen} />;
+    gesperrt={gesperrt(akt.datum)} paperless={paperless} paperlessUrl={init?.paperlessUrl ?? null} aktionen={aktionen} onChanged={neuLaden} onWarnung={warnen} />;
 
   const actions = <>
     {mitBank && <Button design="Emphasized" onClick={() => gehe('bank')}>{neu ? `Bankumsätze buchen (${neu})` : 'Bankumsätze buchen'}</Button>}
@@ -235,7 +235,7 @@ export function FiNeu() {
              varianten={{ repid: 'tco.fi.neu', ansicht: { zr, von, bis, konto, filter, sicht }, onAnwenden: (a) => {
                zeitraumSetzen(feld(a, 'zr', zr), feld(a, 'von', von), feld(a, 'bis', bis)); setKonto(feld(a, 'konto', konto)); setFilter(feld(a, 'filter', filter)); setSicht(feld(a, 'sicht', sicht));
              } }}>
-      <div className="fi-n">
+      <div className={`fi-n${!schmal && sicht === 'liste' ? ' fi-n--fest' : ''}`}>
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
         {ok && <MessageStrip design="Positive" onClose={() => setOk(null)}>{ok}</MessageStrip>}
         {warnungen.length > 0 && <MessageStrip design="Critical" onClose={schliessen} style={{ whiteSpace: 'pre-line' }}>{warnungen.join('\n')}</MessageStrip>}
