@@ -96,6 +96,7 @@ Die Buchung zählt nicht mehr als Buchung ohne Beleg, auch nicht in der Vereins�
 2. Links stehen die Buchungen, in der Mitte die besten Treffer, rechts die Vorschau. Vorausgewählt ist nur ein eindeutiger Treffer: Betrag und Zeitraum stimmen, dazu Absender oder Rechnungsnummer, und kein zweiter Beleg passt genauso gut.
 3. **Zuordnen und weiter** (oder **Enter**) hängt den Beleg an und springt zur nächsten Buchung. Mit den Pfeiltasten **↑ ↓** wechselst du die Buchung.
 4. **Überspringen**, **Kein Beleg nötig**, **In allen Belegen suchen** und **Scannen** stehen daneben.
+5. Brauchen mehrere Buchungen keinen Beleg, hake sie links an und wähle **Kein Beleg nötig (Anzahl)**. Ein **Grund** gilt dann für alle; der Dialog zeigt sie vorher zur Kontrolle. **Alle ohne Treffer** hakt alle Buchungen an, zu denen kein Beleg gefunden wurde, **Auswahl aufheben** nimmt die Haken zurück.
 
 Unter **Zeitraum** wählst du die letzten 12 Monate oder Konto und Zeitraum der Liste.
 
@@ -621,7 +622,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Der Beleg hängt an der Buchung (bei Sammelbeleg an allen Buchungen mit gleicher externer Nummer); neue Dateien werden vorher in Paperless abgelegt.
 
 ### Kein Beleg nötig setzen / aufheben
-- **So geht es:** neue Ansicht → Buchung wählen oder **Fehlende Belege** → **Kein Beleg nötig** → **Grund** → **Übernehmen**; zurück mit **Markierung aufheben**.
+- **So geht es:** neue Ansicht → Buchung wählen oder **Fehlende Belege** → **Kein Beleg nötig** → **Grund** → **Übernehmen**; mehrere auf einmal unter **Fehlende Belege** links anhaken; zurück mit **Markierung aufheben** (je Buchung).
 - **Wer darf:** wie Importieren.
 - **Danach:** Die Buchung zählt nicht mehr als Buchung ohne Beleg. Der Vorgang steht in der Änderungshistorie.
 

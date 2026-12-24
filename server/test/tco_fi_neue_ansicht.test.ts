@@ -122,6 +122,12 @@ test('Kein Beleg nötig: Grund ist Pflicht, zählt nicht mehr mit, bleibt sichtb
   await call('POST', `${F}/kein-beleg`, { internenr: ['2'], grund: 'Umbuchung' });
   assert.equal((await call('POST', `${F}/belege/zuordnen`, { internenr: ['2'], doks: [77] })).status, 200);
   assert.equal((await sql`select 1 from tco.fi_kein_beleg`).length, 0);
+  // gesammelt: ein Grund für mehrere Buchungen; ist eine davon schon belegt, bleibt alles, wie es war
+  assert.equal((await call('POST', `${F}/kein-beleg`, { internenr: ['1', '5', '3'], grund: 'Sammelgrund' })).status, 400);
+  assert.equal((await sql`select 1 from tco.fi_kein_beleg`).length, 0);
+  assert.equal((await call('POST', `${F}/kein-beleg`, { internenr: ['1', '5'], grund: 'Sammelgrund' })).status, 200);
+  assert.deepEqual((await sql`select internenr, grund from tco.fi_kein_beleg order by internenr`).map((x) => [x.internenr, x.grund]), [['1', 'Sammelgrund'], ['5', 'Sammelgrund']]);
+  for (const internenr of ['1', '5']) await call('POST', `${F}/kein-beleg/aufheben`, { internenr });
   // Änderungsbeleg an der Buchung
   const [h] = await sql`select count(*)::int as n from core.change_header where object_type = 'FIBELEG' and table_name = 'tco.fi_kein_beleg' and object_key = '2'`;
   assert.ok(h.n >= 3);
