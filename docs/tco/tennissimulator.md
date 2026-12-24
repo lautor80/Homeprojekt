@@ -1,0 +1,56 @@
+# Tennissimulator (Taktik üben)
+
+App **Mein Bereich → Tennissimulator** (`/tco/tennis`, Recht `tco.tennis:edit`). Ein Tennisspiel im Browser, das die
+**taktische Entscheidung** trainiert: Die Figur läuft und trifft von selbst, der Spieler wählt Schlagart, Ziel, den Weg ans Netz
+und die eigene Stellung. Bewertet wird die Entscheidung, nicht das Ergebnis.
+
+Das Recht ist neu und **keiner Rolle zugeordnet** (auch nicht der Rolle Mitglied): Zuerst sieht nur der Administrator die App.
+Freigabe für alle: Administration → Benutzer und Rollen → Rolle „Mitglied“ → Recht *Tennissimulator* einschalten.
+
+## Spielarten
+
+| Spielart | Ablauf |
+|---|---|
+| **Training** | acht Übungen zu typischen Lagen (Cross-Duell, kurzer Ball, Bedrängnis, Passierball, Volley, Stopp, Aufschlag plus eins, Return), je 8 Durchgänge. Das Spiel hält an, bewertet wird die Schlüsselentscheidung; Merksatz nach jedem Punkt, 0 bis 3 Sterne (ab 50, 70, 85) |
+| **Coaching** | Match mit Coach: hält vor jedem eigenen Schlag an, zeigt Ampel (Verteidigen, Aufbauen, Angreifen), Zielzonen auf dem Platz und bis zu drei Empfehlungen mit Begründung; „Noch einmal“ wiederholt den Punkt mit demselben Zufall |
+| **Match** | freies Spiel, Zeit zum Entscheiden wählbar (Anhalten, Zeitlupe, Echtzeit); der Coach bewertet im Hintergrund, Auswertung am Ende |
+
+Gegner: sieben erfundene Spieler von LK 21 bis LK 4 mit sechs Spielstilen, dazu ein **eigener Gegner** (Spielstärke, Schlaghand,
+Spielstil, Stärken und Schwächen). **Mein Profil** stellt die eigene Figur genauso ein. Plätze: Sandplatz, Tennishalle,
+Hartplatz am Abend (unterschiedlicher Absprung). Länge: Tiebreak bis 7, Kurzsatz bis 4, ein Satz, zwei Gewinnsätze mit Match-Tiebreak.
+
+## Aufbau
+
+Alles unter `modules/tco/web/tennis/`. Die Logik kennt weder Browser noch Bildschirm und wird in
+`server/test/tco_tennis.test.ts` geprüft.
+
+| Datei | Inhalt |
+|---|---|
+| `logik/platz.ts` | Maße, Beläge, reproduzierbarer Zufall |
+| `logik/flug.ts` | Ballflug mit Schwerkraft, Drall und Luftwiderstand (geschlossen gelöst), Absprung je Belag |
+| `logik/spieler.ts` | Profil (LK, Hand, Stärken −2 bis +2, Stil), Lauftempo, die sieben Gegner |
+| `logik/taktik.ts` | **Taktikbewertung**: Streuung und Chance „im Feld“ je Schlag, wo der Gegner den Ball erreicht (`abfangen`), seine beste Antwort gegen die eigene Stellung, daraus die Chance auf den Punkt (`bewerten`). Dieselbe Rechnung steuert den Computergegner (`gegnerWahl`) und würfelt den Schlag aus (`ausfuehren`) |
+| `logik/coach.ts` | Ampel, Zielzonen, Empfehlungen mit Begründung (`analysieren`), Urteil über die eigene Wahl (`urteilen`), Auswertung (`bilanz`) |
+| `logik/ablauf.ts` | ein Punkt in Echtzeit: wer wann schlägt, Laufwege, Aufsprung, Fehler, Punktende |
+| `logik/zaehlen.ts` | Zählweise |
+| `logik/uebungen.ts` | die Übungen (Zuspiel, Merksatz, Zahl der bewerteten Entscheidungen) |
+| `logik/spiel.ts` | Match, Coaching oder Training über mehrere Punkte |
+| `szene/` | 3D-Ansicht mit three.js: Platz und Umgebung (`welt.ts`), Spielfigur mit errechneter Bewegung (`figur.ts`), Kamera, Ball, Zielzonen (`szene.ts`) |
+| `Platz.tsx`, `Tennis.tsx` | Spielfeld mit Bedienung und Anzeigen, Startseite mit Profil und Auswertung |
+| `ton.ts` | Geräusche aus dem Browser erzeugt |
+
+**Nichts wird von außen geladen:** Oberflächen des Platzes werden beim Start gezeichnet, die Figuren bestehen aus einfachen
+Körpern, Geräusche entstehen im Browser. Die Content-Security-Policy bleibt unverändert. three.js (Entwicklungsabhängigkeit, wird
+mitgebaut) steckt nur im nachgeladenen Stück der App, nicht im Startpaket.
+
+## Server
+
+`GET` und `PUT /api/m/tco/tennis` (`modules/tco/server/tennis/routes.ts`): ein Dokument je Benutzer in `tco.tennis_stand`
+(Migration 265) mit Profil, eigenem Gegner, Einstellungen, Übungsständen und den letzten 30 Spielen. Geprüft mit zod, höchstens
+40 kB, ohne Änderungsbeleg (Spielstände, keine Vereinsdaten). Keine neue Schnittstelle nach außen, kein neuer Dienst.
+
+## Grenzen
+
+- Der Coach rechnet mit einem Modell: Streuung, Lauftempo und Fehlerquoten sind aus der LK geschätzt, nicht gemessen.
+- Einzel, kein Doppel. Kein Spiel zweier Menschen gegeneinander.
+- Die Figur trifft immer; Technik und Timing werden bewusst nicht geübt.

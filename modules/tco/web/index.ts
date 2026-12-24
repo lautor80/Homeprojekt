@@ -107,6 +107,7 @@ const Dokumentensuche = nachSeite(() => import('./dokumentsuche/Dokumentensuche'
 const LinkSuche = nachSeite(() => import('./dokumentsuche/LinkSuche'), 'LinkSuche');
 const Umfragen = nachSeite(() => import('./umfragen/Umfragen'), 'Umfragen');
 const Ideenbox = nachSeite(() => import('./ideen/Ideenbox'), 'Ideenbox');
+const Tennis = nachSeite(() => import('./tennis/Tennis'), 'Tennis');
 const Einarbeitung = nachSeite(() => import('./einarbeitung/Einarbeitung'), 'Einarbeitung');
 const MeinEinarbeitungsplan = nachSeite(() => import('./einarbeitung/MeinEinarbeitungsplan'), 'MeinEinarbeitungsplan');
 const MeineUmfragen = nachSeite(() => import('./umfragen/MeineUmfragen'), 'MeineUmfragen');
@@ -422,6 +423,8 @@ const mod: WebModule = {
             { text: 'Ausleihe', icon: 'tools-opportunity', path: '/tco/ausleihe', permission: 'tco.verleih:edit' },
             { text: 'Meine Gutscheine', icon: 'wallet', path: '/tco/meine-gutscheine', permission: 'tco.gutschein:einloesen' },
             { text: 'Spielpartner finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
+            // Tennissimulator: Taktik üben (Training, Coaching, Match) – rechnet im Browser, das Portal merkt nur den Stand
+            { text: 'Tennissimulator', icon: 'target-group', path: '/tco/tennis', permission: 'tco.tennis:edit' },
           ],
         },
         {
@@ -549,6 +552,7 @@ const mod: WebModule = {
     { path: '/tco/umfragen', component: Umfragen, permission: 'tco.umfragen:display' },
     { path: '/tco/meine-umfragen', component: MeineUmfragen, permission: 'tco.umfragemein:edit' },
     { path: '/tco/ideen', component: Ideenbox, permission: 'tco.ideen:edit' },
+    { path: '/tco/tennis', component: Tennis, permission: 'tco.tennis:edit' },
     { path: '/tco/einarbeitung', component: Einarbeitung, permission: 'tco.einarbeitung:display' },
     // eigener Plan bzw. der der Kinder – ohne Menüpunkt, Absprung von der Startseite (Meine Aufgaben)
     { path: '/tco/mein-einarbeitungsplan', component: MeinEinarbeitungsplan, permission: 'tco.meinedaten:edit' },
@@ -711,6 +715,7 @@ const mod: WebModule = {
     { text: 'Meine Turniere', subtitle: 'Eigene Spiele, Ergebnisse eintragen und bestätigen', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
     { text: 'Meine Umfragen', subtitle: 'Umfragen des Vereins beantworten, Ergebnis nach dem Ende', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
     { text: 'Ideenbox', subtitle: 'Ideen und Wünsche einreichen, zustimmen, Antworten des Vorstands', icon: 'lightbulb', path: '/tco/ideen', permission: 'tco.ideen:edit' },
+    { text: 'Tennissimulator', subtitle: 'Taktik üben: Training, Coaching und Match gegen Gegner mit eigenem Spielstil', icon: 'target-group', path: '/tco/tennis', permission: 'tco.tennis:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Hallenauswertung', subtitle: 'Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:auswertung' },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit', kpi: kpiAmpel },
