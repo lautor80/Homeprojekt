@@ -1,6 +1,6 @@
 /**
- * Clubhaus, neue Ansicht (24.12.2026): Kartenzahlungen zählen im Monat des Zahlungstags, sobald die SumUp-Sammelgutschrift
- * als FI-Beleg gebucht ist; Abfragen Monat, Geldeingang und Einkauf.
+ * Clubhaus, neue Ansicht (24.12.2026): Kartenzahlungen zählen erst mit der Auszahlung von SumUp, im Monat der gebuchten
+ * Sammelgutschrift, Bargeld direkt mit der Buchung; Abfragen Monat, Geldeingang und Einkauf.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,23 +14,8 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { verschieben, einzahlungenJahr } = await import('../../modules/tco/server/clubhaus/geldeingang.js');
+const { einzahlungenJahr } = await import('../../modules/tco/server/clubhaus/geldeingang.js');
 const { umsaetzeBuchen, stornieren } = await import('../../modules/tco/server/fi/buchen.js');
-
-test('Verschieben: Anteil nach Zahlungstag, Stichtag, Buchungsmonat bleibt, unbekannter Tag bleibt', () => {
-  const teil = { internenr: '7', buchJahr: 2027, buchMonat: 2, fiBetrag: 80, zahlungen: [{ tag: '2027-01-30', betrag: 50 }, { tag: '2027-02-02', betrag: 20 }, { tag: null, betrag: 10 }] };
-  assert.deepEqual(verschieben([teil], '2027-01'), [{ internenr: '7', vonJahr: 2027, vonMonat: 2, nachJahr: 2027, nachMonat: 1, betrag: 50 }]);
-  assert.deepEqual(verschieben([teil], '2027-02'), [], 'Zahlung vor dem Stichtag zählt im Buchungsmonat');
-  assert.deepEqual(verschieben([teil], null), [], 'ohne Stichtag immer Buchungsmonat');
-  // von Hand geänderter Theke-Anteil im FI-Beleg: verteilt wird der FI-Betrag im Verhältnis der Zahlungen
-  assert.equal(verschieben([{ ...teil, fiBetrag: 40 }], '2027-01')[0].betrag, 25);
-  // alles gehört in andere Monate: kein Rundungsrest im Buchungsmonat
-  const rest = verschieben([{ internenr: '9', buchJahr: 2027, buchMonat: 3, fiBetrag: 10.01, zahlungen: [{ tag: '2027-01-30', betrag: 5 }, { tag: '2027-02-02', betrag: 5 }] }], '2027-01');
-  assert.equal(Math.round(rest.reduce((s, x) => s + x.betrag, 0) * 100), 1001);
-  // über den Jahreswechsel
-  const jw = verschieben([{ internenr: '8', buchJahr: 2028, buchMonat: 1, fiBetrag: 30, zahlungen: [{ tag: '2027-12-30', betrag: 30 }] }], '2027-01');
-  assert.deepEqual([jw[0].nachJahr, jw[0].nachMonat, jw[0].betrag], [2027, 12, 30]);
-});
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let cookie = '';
@@ -60,99 +45,84 @@ before(async () => {
 });
 after(async () => { await app?.close(); await sql.end(); });
 
-test('Stichtag der Kartenzahlungen: Vorgabe Januar 2027, in den Einstellungen änderbar', async () => {
+const gutschrift = (datum: string, theke: number, gebuehr: number) => sql.begin((tx) => umsaetzeBuchen(tx as any, [{
+  konto: '1200', datum, text: 'SUMUP PAYOUT', betrag: Math.round((theke - gebuehr) * 100) / 100,
+  positionen: [{ gkonto: '8005', betrag: theke, text: 'SumUp Kartenzahlungen Theke', rgnr: null }, { gkonto: '4970', betrag: -gebuehr, text: 'SumUp Gebühren', rgnr: null }],
+}], 'Admin'));
+const monat = async (jahr: number, m: number) => (await call('GET', `${CH}/monat?jahr=${jahr}&monat=${m}`)).body;
+
+test('Einstellungen: kein Stichtag nach Zahlungstag mehr', async () => {
   const cfg = (await call('GET', `${CH}/init?jahr=2027`)).body.cfg;
-  assert.equal(cfg.zahlungstag_ab, '2027-01');
-  assert.equal((await call('PUT', `${CH}/cfg`, { ...cfg, zahlungstag_ab: '2027-13' })).status, 400);
-  // ohne die Angabe (bisheriger Dialog) bleibt der Stichtag
-  const { zahlungstag_ab: _weg, ...ohne } = cfg;
-  assert.equal((await call('PUT', `${CH}/cfg`, ohne)).status, 200);
-  assert.equal((await call('GET', `${CH}/init?jahr=2027`)).body.cfg.zahlungstag_ab, '2027-01');
+  assert.ok(!('zahlungstag_ab' in cfg));
+  assert.equal((await call('PUT', `${CH}/cfg`, cfg)).status, 200);
 });
 
-test('SumUp-Gutschrift buchen verknüpft die Auszahlung; Kartenzahlung zählt im Monat des Zahlungstags', async () => {
-  // noch nicht gebucht: nichts zählt
-  let m = (await call('GET', `${CH}/monat?jahr=2027&monat=1`)).body;
-  assert.equal(m.eingang.gesamt, 0);
-  assert.equal(m.sumup.kassiert, 50);
-  assert.equal(m.sumup.gebucht, 0);
-  const [g] = await sql.begin((tx) => umsaetzeBuchen(tx as any, [{
-    konto: '1200', datum: '2027-02-04', text: 'SUMUP PAYOUT', betrag: 79.2,
-    positionen: [{ gkonto: '8005', betrag: 80, text: 'SumUp Kartenzahlungen Theke', rgnr: null }, { gkonto: '4970', betrag: -0.8, text: 'SumUp Gebühren', rgnr: null }],
-  }], 'Admin'));
+test('Kartenzahlung ist erst mit der Auszahlung Umsatz und zählt im Monat der gebuchten Gutschrift', async () => {
+  // Januar: 50 € am Leser bezahlt, aber erst im Februar ausgezahlt – im Januar ist nichts zu sehen
+  const jan0 = await monat(2027, 1);
+  assert.deepEqual([jan0.eingang.gesamt, jan0.sumup.anzahl, jan0.sumup.ausgezahlt], [0, 0, 0]);
+  assert.deepEqual((await call('GET', `${CH}/geldeingang?jahr=2027&monat=1`)).body.karten, []);
+  // Februar: beide Zahlungen ausgezahlt, noch nicht gebucht
+  const feb0 = await monat(2027, 2);
+  assert.deepEqual([feb0.eingang.gesamt, feb0.sumup.anzahl, feb0.sumup.ausgezahlt, feb0.sumup.gebucht], [0, 2, 80, 0]);
+
+  const [g] = await gutschrift('2027-02-04', 80, 0.8);
   beleg = g.internenr;
   assert.deepEqual((await sql`select distinct internenr from tco.su_auszahlungen`).map((x) => x.internenr), [beleg]);
-  // die gespeicherte Forderungsliste folgt der Buchung von selbst – auch der frühere Monat, ohne „Berechnen“
-  const gespeichert = await sql`select monat::int as monat, einzahlungen::float8 as e from tco.forderungen where jahr = 2027 and monat in (1, 2) order by monat`;
-  assert.deepEqual(gespeichert.map((x) => [x.monat, x.e]), [[1, -50], [2, -30]]);
-  // ohne Stichtag: alles im Februar (Buchungsmonat) – wie bisher
-  const alt = await einzahlungenJahr(sql as any, '8005', 2027, null);
-  assert.deepEqual([Math.abs(alt.gesamt.get(1) ?? 0), Math.abs(alt.gesamt.get(2) ?? 0)], [0, 80]);
-  const neu = await einzahlungenJahr(sql as any, '8005', 2027, '2027-01');
-  assert.deepEqual([Math.abs(neu.gesamt.get(1) ?? 0), Math.abs(neu.gesamt.get(2) ?? 0)], [50, 30]);
-  assert.deepEqual([Math.abs(neu.karte.get(1) ?? 0), Math.abs(neu.karte.get(2) ?? 0)], [50, 30]);
-  m = (await call('GET', `${CH}/monat?jahr=2027&monat=1`)).body;
-  assert.deepEqual([m.eingang.gesamt, m.eingang.karte, m.eingang.bar, m.eingang.sonst], [50, 50, 0, 0]);
-  assert.equal(m.sumup.gebucht, 50);
-  assert.equal(m.sumup.gebuehren, 0.5);
-  assert.equal(m.offenMonat, m.forderung - 50);
-  const f = (await call('GET', `${CH}/monat?jahr=2027&monat=2`)).body;
-  assert.deepEqual([f.eingang.gesamt, f.eingang.karte], [30, 30]);
-  assert.equal(f.vortrag, m.offen);
-  // „Berechnen“ nur ab Februar ändert daran nichts: Januar steht schon richtig in der Liste, der Vortrag stimmt
-  assert.equal((await call('POST', `${CH}/berechnen`, { jahr: 2027, monat: 2 })).status, 200);
+  const ej = await einzahlungenJahr(sql as any, '8005', 2027);
+  assert.deepEqual([ej.gesamt.get(1) ?? 0, Math.abs(ej.gesamt.get(2) ?? 0), Math.abs(ej.karte.get(2) ?? 0)], [0, 80, 80]);
+  const jan = await monat(2027, 1), feb = await monat(2027, 2);
+  assert.equal(jan.eingang.gesamt, 0, 'Januar bleibt, wie er war');
+  assert.equal(jan.offen, jan0.offen);
+  assert.deepEqual([feb.eingang.gesamt, feb.eingang.karte, feb.eingang.bar, feb.eingang.sonst], [80, 80, 0, 0]);
+  assert.deepEqual([feb.sumup.gebucht, feb.sumup.gebuehren], [80, 0.8]);
+  assert.equal(feb.vortrag, jan.offen);
+  // gespeicherte Forderungsliste rechnet gleich
+  assert.equal((await call('POST', `${CH}/berechnen`, { jahr: 2027, monat: 1 })).status, 200);
   const liste = (await call('GET', `${CH}/init?jahr=2027`)).body.forderungen;
-  assert.deepEqual([liste.find((x: any) => x.monat === 1).einzahlungen, liste.find((x: any) => x.monat === 2).einzahlungen], [-50, -30]);
-  assert.equal(liste.find((x: any) => x.monat === 2).offene_posten, f.offen);
-  assert.equal((await call('GET', `${CH}/saldo`)).status, 200);
+  assert.equal(liste.find((x: any) => x.monat === 1).einzahlungen, 0);
+  assert.deepEqual([liste.find((x: any) => x.monat === 2).einzahlungen, liste.find((x: any) => x.monat === 2).offene_posten], [-80, feb.offen]);
 });
 
-test('Geldeingang: Kartenzahlungen mit Auszahlung und FI-Beleg, Buchungen des Kontos', async () => {
+test('Geldeingang: ausgezahlte Kartenzahlungen – auch aus dem Vormonat – mit FI-Beleg; Klärfälle nach Zahlungstag', async () => {
   const r = (await call('GET', `${CH}/geldeingang?jahr=2027&monat=2`)).body;
-  assert.deepEqual(r.karten.map((k: any) => [k.code, k.betrag, k.ausgezahlt, k.internenr]), [['B2', 30, '2027-02-03', beleg]]);
-  assert.deepEqual(r.auszahlungen, [{ tag: '2027-02-03', anzahl: 1, brutto: 30, gebuehr: 0.3, internenr: beleg }]);
+  assert.deepEqual(r.karten.map((k: any) => [k.code, k.betrag, k.ausgezahlt, k.internenr]).sort(), [['A1', 50, '2027-02-03', beleg], ['B2', 30, '2027-02-03', beleg]]);
+  assert.deepEqual(r.auszahlungen, [{ tag: '2027-02-03', anzahl: 2, brutto: 80, gebuehr: 0.8, internenr: beleg }]);
+  assert.ok(r.klaeren.every((k: any) => k.tag >= '2027-02-01'));
   assert.equal(r.buchungen.length, 1);
   assert.equal(r.buchungen[0].sumup, true);
   assert.equal(r.bar.length, 0);
 });
 
-test('Storno des FI-Belegs löst die Verknüpfung, die Zahlung zählt nicht mehr', async () => {
+test('Bargeld zählt direkt mit der Buchung über die Kasse', async () => {
+  const vorher = (await monat(2027, 3)).offen;
+  await sql.begin((tx) => umsaetzeBuchen(tx as any, [{ konto: '1000', datum: '2027-03-10', text: 'Einzahlung Wirtin', betrag: 120, positionen: [{ gkonto: '8005', betrag: 120, text: 'Einzahlung Wirtin', rgnr: null }] }], 'Admin'));
+  const m = await monat(2027, 3);
+  assert.deepEqual([m.eingang.gesamt, m.eingang.bar, m.eingang.karte], [120, 120, 0]);
+  assert.equal(m.offen, Math.round((vorher - 120) * 100) / 100);
+});
+
+test('Storno des FI-Belegs löst die Verknüpfung, die Gutschrift zählt nicht mehr; erneut buchen verknüpft wieder', async () => {
   await sql.begin((tx) => stornieren(tx as any, beleg, 'Test', 'Admin'));
   assert.equal((await sql`select 1 from tco.su_auszahlungen where internenr is not null`).length, 0);
-  const m = (await call('GET', `${CH}/monat?jahr=2027&monat=1`)).body;
-  assert.deepEqual([m.eingang.gesamt, m.sumup.gebucht, m.sumup.kassiert], [0, 0, 50]);
-  // auch im Buchungsmonat zählt nichts mehr: Buchung und Storno heben sich auf (vorher zählten beide, also doppelt)
-  const f = (await call('GET', `${CH}/monat?jahr=2027&monat=2`)).body;
-  assert.deepEqual([f.eingang.gesamt, f.eingang.karte, f.eingang.sonst], [0, 0, 0]);
+  const f = await monat(2027, 2);
+  assert.deepEqual([f.eingang.gesamt, f.eingang.karte, f.eingang.sonst, f.sumup.ausgezahlt, f.sumup.gebucht], [0, 0, 0, 80, 0]);
   assert.equal((await call('GET', `${CH}/geldeingang?jahr=2027&monat=2`)).body.buchungen.length, 0);
-  const gespeichert = await sql`select monat::int as monat, einzahlungen::float8 as e from tco.forderungen where jahr = 2027 and monat in (1, 2) order by monat`;
-  assert.deepEqual(gespeichert.map((x) => [x.monat, x.e]), [[1, 0], [2, 0]], 'Liste folgt dem Storno');
-  // erneut buchen verknüpft wieder
-  const [g] = await sql.begin((tx) => umsaetzeBuchen(tx as any, [{
-    konto: '1200', datum: '2027-02-05', text: 'SUMUP PAYOUT', betrag: 79.2,
-    positionen: [{ gkonto: '8005', betrag: 80, text: 'SumUp Kartenzahlungen Theke', rgnr: null }, { gkonto: '4970', betrag: -0.8, text: 'SumUp Gebühren', rgnr: null }],
-  }], 'Admin'));
-  const neu = await einzahlungenJahr(sql as any, '8005', 2027, '2027-01');
-  assert.deepEqual([Math.abs(neu.gesamt.get(1) ?? 0), Math.abs(neu.gesamt.get(2) ?? 0)], [50, 30]);
+  const [g] = await gutschrift('2027-02-05', 80, 0.8);
+  assert.equal((await monat(2027, 2)).eingang.karte, 80);
   assert.equal((await sql`select count(*)::int as n from tco.su_auszahlungen where internenr = ${g.internenr}`)[0].n, 2);
 });
 
-test('Jahreswechsel: Zahlung im Dezember, Gutschrift im Januar – Vorjahr, Endübertrag und Vortrag stimmen', async () => {
+test('Jahreswechsel: Zahlung im Dezember, Auszahlung im Januar zählt im Januar; fehlgeschlagene Auszahlung zählt nie', async () => {
   await sql`insert into tco.su_transaktionen (id, code, zeitpunkt, betrag, status, art, weg) values ('t3', 'C3', '2027-12-30T18:00:00Z', 40, 'SUCCESSFUL', 'PAYMENT', 'POS'),
-            ('t3r', 'C3', '2028-01-02T10:00:00Z', 5, 'SUCCESSFUL', 'REFUND', 'POS')`;
-  await sql`insert into tco.su_auszahlungen (id, typ, code, datum, betrag, gebuehr, status) values ('p3', 'PAYOUT', 'C3', '2028-01-04', 40, 0.4, 'SUCCESSFUL')`;
-  const vorher = (await call('GET', `${CH}/monat?jahr=2027&monat=12`)).body.offen;
-  await sql.begin((tx) => umsaetzeBuchen(tx as any, [{
-    konto: '1200', datum: '2028-01-05', text: 'SUMUP PAYOUT', betrag: 39.6,
-    positionen: [{ gkonto: '8005', betrag: 40, text: 'SumUp Kartenzahlungen Theke', rgnr: null }, { gkonto: '4970', betrag: -0.4, text: 'SumUp Gebühren', rgnr: null }],
-  }], 'Admin'));
-  const dez = (await call('GET', `${CH}/monat?jahr=2027&monat=12`)).body;
-  assert.deepEqual([dez.eingang.karte, dez.offen], [40, Math.round((vorher - 40) * 100) / 100]);
-  const jan = (await call('GET', `${CH}/monat?jahr=2028&monat=1`)).body;
-  assert.equal(jan.eingang.gesamt, 0, 'zählt im Dezember, nicht im Januar');
-  assert.equal(jan.vortrag, dez.offen, 'Vortrag des neuen Jahres enthält die Dezember-Zahlung');
-  const [ende] = await sql`select offene_posten::float8 as op from tco.forderungen where jahr = 2027 and monat = 13`;
-  assert.equal(ende.op, dez.offen);
+            ('t4', 'D4', '2027-12-29T18:00:00Z', 15, 'SUCCESSFUL', 'PAYMENT', 'POS')`;
+  await sql`insert into tco.su_auszahlungen (id, typ, code, datum, betrag, gebuehr, status) values ('p3', 'PAYOUT', 'C3', '2028-01-04', 40, 0.4, 'SUCCESSFUL'),
+            ('p4', 'PAYOUT', 'D4', '2028-01-04', 15, 0.1, 'FAILED')`;
+  const vorher = (await monat(2027, 12)).offen;
+  await gutschrift('2028-01-05', 40, 0.4);
+  const dez = await monat(2027, 12), jan = await monat(2028, 1);
+  assert.deepEqual([dez.eingang.gesamt, dez.sumup.ausgezahlt, dez.offen], [0, 0, vorher], 'Dezember bleibt unverändert');
+  assert.deepEqual([jan.eingang.karte, jan.sumup.ausgezahlt, jan.sumup.gebucht], [40, 40, 40]);
 });
 
 test('Einkauf: Rechnungen mit Verkaufswert und Zahlstand; ohne Paperless keine Belegliste', async () => {

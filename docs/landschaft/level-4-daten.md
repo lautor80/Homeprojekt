@@ -117,7 +117,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.mitgliedsantraege` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.oz_cfg` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.oz_vormerkung` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
-| `tco.oz_zahlungen` |  | ● | ● |  | ● | ● |  | ● | ● |  | ● |  |  | ● |
+| `tco.oz_zahlungen` |  | ● | ● |  |  | ● |  | ● | ● |  | ● |  |  | ● |
 | `tco.pauschale_erklaerung` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | `tco.plaetze` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.platz_absage` |  |  | ● |  |  |  |  |  | ● |  | ● |  |  | ● |

@@ -26,7 +26,7 @@ export const CH = `${TCO}/clubhaus`;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
-interface Cfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string; zahlungstag_ab: string | null }
+interface Cfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string }
 export interface RgKopf { rgnr: string; datum: string; brutto: number; positionen: number; belege: string[]; pruefen: boolean }
 interface Ford { jahr: number; monat: number; ekbrutto: number; vkbrutto: number; reinigung: number; provision: number; forderung: number; einzahlungen: number; offene_posten: number; doc_id: number | null }
 interface Init { jahr: number; jahre: number[]; cfg: Cfg; paperless: boolean; rechnungen: RgKopf[]; forderungen: Ford[] }
@@ -304,7 +304,7 @@ export function ClubhausPaperless() {
   async function sichern(c: Cfg) {
     setBusy(true); setError(null);
     try {
-      toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, zahlungstag_ab: c.zahlungstag_ab ?? '', reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000);
+      toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000);
       await laden();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -333,12 +333,11 @@ function Einstellungen({ cfg, edit, onSaved }: { cfg: Cfg; edit: boolean; onSave
         <TextField label="FI-Konto Getränke-Wareneingang" value={c.konto_ware} onChange={s('konto_ware')} readonly={!edit} />
         <TextField label="Reinigungspauschale je Montag (€)" value={String(c.reinigung)} onChange={s('reinigung')} readonly={!edit} />
         <TextField label="Provision (% vom VK)" value={String(c.provision)} onChange={s('provision')} readonly={!edit} />
-        <TextField label="Kartenzahlungen zählen am Zahlungstag ab Monat (JJJJ-MM, leer = Buchungsmonat)" value={c.zahlungstag_ab ?? ''} onChange={(v) => setC({ ...c, zahlungstag_ab: v })} readonly={!edit} />
       </FormGrid>
       {edit && <Toolbar design="Transparent"><ToolbarSpacer />
         <Button design="Emphasized" onClick={async () => {
           setError(null);
-          try { toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, zahlungstag_ab: c.zahlungstag_ab ?? '', reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000); onSaved(); }
+          try { toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000); onSaved(); }
           catch (e) { setError((e as Error).message); }
         }}>Speichern</Button>
       </Toolbar>}

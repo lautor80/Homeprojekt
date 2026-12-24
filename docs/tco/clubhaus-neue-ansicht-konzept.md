@@ -93,7 +93,7 @@ Torsten, 24.12.2026:
 | --- | --- | --- |
 | 1 | Wer trägt die SumUp-Gebühren? | **Der Verein** – wie heute schon umgesetzt: Der Wirtin wird der Bruttobetrag angerechnet, die Gebühr geht auf 4970. |
 | 2 | Zählt angeschriebener Verzehr der Mitglieder als Geldeingang der Wirtin? | **Nein.** Für die Wirtin zählt eine Kartenzahlung **erst mit der SumUp-Buchung im FI-Beleg**. Was noch nicht gebucht ist, steht als „unterwegs“ daneben und mindert die Forderung nicht. |
-| 3 | Kartenzahlung zum Zahlungstag statt zum Buchungstag? | **Ja.** Eine gebuchte Kartenzahlung zählt im Monat ihres Zahlungstags. |
+| 3 | Kartenzahlung zum Zahlungstag statt zum Buchungstag? | ~~Ja, im Monat des Zahlungstags.~~ **Geändert am 24.12.2026 abends:** Karte zählt erst mit der Auszahlung von SumUp, im Monat der gebuchten Gutschrift; Bargeld zählt direkt. Es gilt [clubhaus-neue-ansicht.md](clubhaus-neue-ansicht.md); die Abschnitte unten zu Zahlungstag, Stichtag und Festschreibung sind überholt. |
 | 4 | Forderung aus dem Einkauf oder aus dem tatsächlichen Verkauf? | **Die Berechnung bleibt, wie sie ist:** Verkaufswert der eingekauften Getränke − Reinigung − Provision. |
 
 ### Was sich daraus für die Rechnung ergibt
