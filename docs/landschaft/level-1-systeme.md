@@ -63,6 +63,7 @@ flowchart LR
   SAP -. ZIP/CSV .-> PORTAL
   LIGA -. Spielplan .-> PORTAL
   CLAUDE -- "MCP /api/mcp" --> PORTAL
+  CLAUDE -- "MCP: Seiten, Beiträge, Bilder" --> WP
   WP -- "Links, Bausteine" --> PORTAL
   PORTAL -. "Beiträge (REST)" .-> WP
   PORTAL -. "Beiträge (Graph)" .-> META

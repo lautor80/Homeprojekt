@@ -269,7 +269,7 @@ function level1(ctx) {
   }
   L.push(...kanten, '  PORTAL -- WebDAV --> NC', '  BANK -. CSV / pain.008 .- PORTAL', '  SAP -. ZIP/CSV .-> PORTAL', '  LIGA -. Spielplan .-> PORTAL');
   // Homepage, Instagram, Claude: Wege und Stand in docs/tco/homepage-datenaustausch.md
-  L.push('  CLAUDE -- "MCP /api/mcp" --> PORTAL', '  WP -- "Links, Bausteine" --> PORTAL', '  PORTAL -. "Beiträge (REST)" .-> WP', '  PORTAL -. "Beiträge (Graph)" .-> META');
+  L.push('  CLAUDE -- "MCP /api/mcp" --> PORTAL', '  CLAUDE -- "MCP: Seiten, Beiträge, Bilder" --> WP', '  WP -- "Links, Bausteine" --> PORTAL', '  PORTAL -. "Beiträge (REST)" .-> WP', '  PORTAL -. "Beiträge (Graph)" .-> META');
   L.push(...KLASSEN.map((k) => '  ' + k), '  class PORTAL,AUTH,ANB,RT portal', '  class N8N n8n', '  class EP3,MAIL,NC,BANK,SAP,OAI,LIGA,PL,WP,META,CLAUDE extern', '```');
 
   let s = KOPF('Level 1 – Systemlandschaft');

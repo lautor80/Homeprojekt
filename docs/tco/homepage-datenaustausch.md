@@ -1,6 +1,6 @@
 # Homepage, Instagram und Claude: Datenaustausch mit dem Portal
 
-Stand 22.12.2026. Gesamtüberblick, wie www.tc-oberthal.de (WordPress), das Portal, Instagram und Claude zusammenspielen.
+Stand 23.12.2026. Gesamtüberblick, wie www.tc-oberthal.de (WordPress), das Portal, Instagram und Claude zusammenspielen.
 Das Bild dazu ist der untere Teil der [Systemlandschaft](../architektur/README.md); die Nummern sind dieselben.
 
 ![Systemlandschaft mit Detail Homepage, Instagram und Claude](../architektur/systemlandschaft.png)
@@ -12,17 +12,27 @@ Das Bild dazu ist der untere Teil der [Systemlandschaft](../architektur/README.m
 | Nr. | Von → nach | Was | Technik | Stand |
 |---|---|---|---|---|
 | 1 | Claude → Portal | Claude liest Preise, Beiträge, Termine, Ergebnisse, Mitgliederzahl | MCP-Server `/api/mcp` | in Betrieb, Konnektor zurzeit nur lesend |
-| 2 | Claude → Homepage | Claude trägt diese Werte in die Seiten ein | WordPress-Editor im Chrome des Benutzers, mit dessen Anmeldung | in Betrieb, nur auf Auftrag |
-| 3 | Claude → Homepage | Seiten lesen, anlegen, ändern, veröffentlichen, auf privat stellen | MCP: Plugins „MCP Adapter“ und „TCO Claude Seiten“, `/wp-json/tco-claude/mcp` | Plugin in einem Test-WordPress geprüft, Einbau auf der Homepage nicht bestätigt |
-| 4 | Homepage → Portal | Besucher wechseln ins Portal: Platzbuchung, Mitglied werden, Schnuppertraining | Links | in Betrieb |
-| 5 | Portal → Homepage (Homepage holt) | Termine, Mitmachen-Knöpfe, Ergebnisse, Sponsoren | Plugin „TCO Portal“, öffentliche Abfragen `/api/m/tco/homepage/…` | gebaut, alle vier Schalter im Portal aus (geprüft 22.12.2026) |
+| 2 | Claude → Homepage | Claude trägt diese Werte in die Seiten ein | WordPress-Editor im Chrome des Benutzers, mit dessen Anmeldung | nur noch Ersatzweg, wenn Weg 3 nicht reicht |
+| 3 | Claude → Homepage | Seiten, Beiträge, Bilder, Vorlagen und Menüs lesen und ändern | MCP: Plugins „MCP Adapter“ und „TCO Claude Seiten“, `/wp-json/tco-claude/mcp` | in Betrieb seit 22.12.2026, Standardweg für alle Änderungen durch Claude |
+| 4 | Homepage → Portal | Besucher wechseln ins Portal: Platzbuchung, Mitglied werden, Schnuppertraining, Anmeldung zu Terminen | Links; seit 23.12.2026 erklärt die Seite [Vereinsportal](https://www.tc-oberthal.de/vereinsportal/) Portal und Registrierung | in Betrieb |
+| 5 | Portal → Homepage (Homepage holt) | Termine, Mitmachen-Knöpfe, Ergebnisse, Sponsoren | Plugin „TCO Portal“, öffentliche Abfragen `/api/m/tco/homepage/…` | gebaut, alle vier Schalter im Portal aus (geprüft 23.12.2026) |
 | 6 | Portal → Homepage | freigegebene Beiträge mit Bildern, auch einzeln gewählt aus dem Immich-Album einer Veranstaltung | WordPress-REST `/wp-json/wp/v2/posts`, `/media` | Zugang eingerichtet, Aufbau und Kategorien wie auf der neuen Homepage (22.12.2026); noch kein echter Beitrag übertragen |
 | 7 | Portal → Instagram und Facebook | dieselben Beiträge mit denselben Bildern | Graph-Schnittstelle von Meta | gebaut, Zugang nicht eingerichtet (Stand 21.12.2026), noch nicht mit echten Konten erprobt |
 | 8 | Instagram → n8n → Homepage | neue Instagram-Beiträge mit allen Bildern | n8n-Ablauf, stündlich | Konzept, noch nicht gebaut |
-| 9 | Instagram → Homepage | Beiträge mit Text und Bildern | Claude liest das Vereinskonto im Chrome des Benutzers und legt WordPress-Beiträge an | in Betrieb, nur auf Auftrag |
+| 9 | Instagram → Homepage | Beiträge mit Text und Bildern | Claude liest das Vereinskonto im Chrome des Benutzers und legt die Beiträge über Weg 3 an | in Betrieb, nur auf Auftrag |
 
-**Heute gilt also:** Laufende Zahlen kommen über Claude auf die Homepage (1 und 2), Instagram-Beiträge ebenso
-(9). Beides geschieht auf Auftrag, nicht automatisch.
+**Heute gilt also:** Laufende Zahlen kommen über Claude auf die Homepage (1 und 3), jeden Montag automatisch und
+zusätzlich auf Auftrag. Instagram-Beiträge (9) kommen nur auf Auftrag.
+
+## Automatischer Lauf am Montag
+
+| | |
+|---|---|
+| Wann | jeden Montag um 14 Uhr deutscher Zeit, zum ersten Mal am 28.12.2026 |
+| Womit | geplante Aufgabe in Claude, Skill „TCO Homepage aktualisieren“; kein Chrome und kein eingeschalteter Rechner nötig |
+| Was | gleicht die fünf Bereiche unten mit dem Portal ab (1) und trägt nur geänderte Werte ein (3), das Layout bleibt |
+| Was nicht | Instagram, neue Seiten, Löschen. Zweifelsfälle bleiben unverändert und werden gemeldet |
+| Datum | „Zuletzt aktualisiert am“ auf der Startseite und im Fuß aller Seiten, aus einer gemeinsamen Vorlage. Es wird nur gesetzt, wenn alle fünf Bereiche geprüft werden konnten |
 
 ## Die beiden MCP-Server
 
@@ -31,9 +41,9 @@ Das Bild dazu ist der untere Teil der [Systemlandschaft](../architektur/README.m
 | Adresse | `https://portal.tc-oberthal.de/api/mcp` | `https://www.tc-oberthal.de/wp-json/tco-claude/mcp` |
 | Läuft in | Portal-Container `app` (`server/src/mcp.ts`, `server/src/oauth.ts`) | WordPress, Plugins „MCP Adapter“ und „TCO Claude Seiten“ |
 | Anmeldung | OAuth mit Freigabe je Funktion oder API-Schlüssel je Modul | Schlüssel aus WordPress (Werkzeuge → Claude-Zugang) |
-| Darf | lesen; schreiben nur über OAuth, soweit freigegeben | nur Seiten; keine Beiträge, Bilder, Menüs, Benutzer oder Einstellungen, kein Löschen |
+| Darf | lesen; schreiben nur über OAuth, soweit freigegeben | Seiten, Beiträge, Bilder, Vorlagen und Menüs lesen und ändern (seit Plugin-Fassung 1.1.0); kein Löschen, keine Benutzer, Einstellungen, Plugins oder PDF-Dateien |
 | Rechte | die des Benutzers, eingeschränkt auf die Freigabe | die der Person, die den Schlüssel erzeugt hat |
-| Nachweis | Administration → Schnittstellen → Claude-Zugriff | Revisionen der Seiten in WordPress |
+| Nachweis | Administration → Schnittstellen → Claude-Zugriff | Revisionen der Seiten, Beiträge und Vorlagen in WordPress |
 | Abschalten | Zugriff entziehen oder `MCP=false` | Zugang löschen oder Plugin deaktivieren |
 
 Der Weg zum Portal führt wie bei jedem Browser über Pangolin (HTTPS, dann WireGuard-Tunnel ins Heimnetz). Die Homepage liegt
@@ -47,12 +57,12 @@ Claude gleicht diese Bereiche ab (Skill „TCO Homepage aktualisieren“):
 |---|---|---|
 | Hallenpreise | Halle | `/halle/preise` |
 | Mitgliedsbeiträge | Mitgliedschaft | `/antrag` |
-| Mitgliederzahlen | Startseite, Über Uns, Mitgliedschaft | `/analyse/export` |
-| Termine | Startseite | `/kalender`, nur mit „Auf der Vereinshomepage zeigen“ |
+| Mitgliederzahlen | Startseite, Über Uns, Mitgliedschaft | `/analyse/export`, Entwicklung aus `/dashboard/diagramm/MITGLIEDER` |
+| Termine | Startseite | `/kalender`: Mannschaftsspiele immer, andere Termine nur mit „Auf der Vereinshomepage zeigen“ |
 | Ergebnisse | Startseite, Spielbetrieb | `/sport/spielberichte/spieltage` |
 
 Namen von Mitgliedern, Teilnehmerlisten und Einzelergebnisse gehen nie auf die Homepage. Texte, Fotos und Layout werden
-in WordPress gepflegt. Werden die Bausteine (5) eingeschaltet, brauchen Termine und Ergebnisse keinen Abgleich über Claude mehr.
+in WordPress gepflegt, auf Auftrag auch von Claude über Weg 3. Werden die Bausteine (5) eingeschaltet, brauchen Termine und Ergebnisse keinen Abgleich über Claude mehr.
 
 ## Instagram: jetzt und später
 
@@ -73,9 +83,8 @@ in WordPress gepflegt. Werden die Bausteine (5) eingeschaltet, brauchen Termine 
 
 ## Was noch einzurichten ist
 
-1. Weg 3: beide Plugins für tc-oberthal.de aktivieren, Schlüssel erzeugen, Konnektor in Claude anlegen.
-2. Weg 5: Bausteine unter *Veröffentlichen → Homepage-Bausteine* einschalten, Plugin „TCO Portal“ in WordPress einrichten.
-3. Weg 8 oder gleich 6 und 7: entscheiden, ob sich der Zwischenschritt über n8n noch lohnt.
+1. Weg 5: Bausteine unter *Veröffentlichen → Homepage-Bausteine* einschalten, Plugin „TCO Portal“ in WordPress einrichten.
+2. Weg 8 oder gleich 6 und 7: entscheiden, ob sich der Zwischenschritt über n8n noch lohnt.
 
 Einrichtung im Einzelnen: [Veröffentlichen](veroeffentlichen.md), [Homepage-Bausteine](homepage-bausteine.md).
 
