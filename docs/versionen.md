@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 66 | 2 | 3 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 67 | 2 | 3 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 24.12.2026 · KW 52 · 66 Änderungen
+21.12.2026 – 24.12.2026 · KW 52 · 67 Änderungen
 
-Schwerpunkte: TC Oberthal 37 · Euroflex 5 · Vermietung 2 · Portalbasis 22
+Schwerpunkte: TC Oberthal 37 · Euroflex 5 · Vermietung 2 · Portalbasis 23
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968))
 
@@ -116,6 +116,7 @@ Schwerpunkte: TC Oberthal 37 · Euroflex 5 · Vermietung 2 · Portalbasis 22
 - 23.12.2026 [#964](https://github.com/lautor80/Homeprojekt/pull/964) Neues Recht „Claude verbinden“: Mitglieder können Claude nicht mehr verbinden
 - 23.12.2026 [#969](https://github.com/lautor80/Homeprojekt/pull/969) Claude-Verbrauch: Kosten von OpenAI mitzählen (Belege auslesen über n8n)
 - 23.12.2026 [#970](https://github.com/lautor80/Homeprojekt/pull/970) Vom Portal erzeugte Dokumente nicht mehr zum Auslesen an OpenAI schicken
+- 24.12.2026 [#979](https://github.com/lautor80/Homeprojekt/pull/979) feat(kiverbrauch): Guthaben für OpenAI und Hinweis auf nicht mitgezählte API-Schlüssel
 
 ## Version 0.7
 
