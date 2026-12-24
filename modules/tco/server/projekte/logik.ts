@@ -8,7 +8,7 @@ import type { Db } from '../verein.js';
 import { projektLesen, type Projekt } from '../haushalt/projekte.js';
 import { sitzungNr } from '../vorstand/regeln.js';
 import { zeitenLesen, zeitenSummen, type Zeit, type ZeitSummen } from './zeiten.js';
-import { vorgaengeLesen, vorgaengeSichern, type VorgangEingabe } from './vorgaenge.js';
+import { vorgabeDauer, vorgaengeLesen, vorgaengeSichern, type VorgangEingabe } from './vorgaenge.js';
 import {
   arbeitWert, materialSumme, PlanungFehler, ressourcenSummen, terminieren, type RessourcenSummen, type VorgangEin,
 } from './planung.js';
@@ -85,8 +85,11 @@ export async function projektDokumente(db: Db, projektId: number): Promise<Proje
  */
 export async function vorgaengeTerminiert(db: Db, projektId: number, beginnTag: string) {
   const { zeilen, vor: vorRoh } = await vorgaengeLesen(db, projektId);
+  // Sitzungsaufgabe mit gespeicherter Dauer 0, ohne Beginn und Vorgänger: steht ebenfalls an ihrem Termin (früher schrieb das
+  // Sichern der Planung die Vorgabe 0 fest, die Aufgabe rutschte auf den Projektbeginn)
+  const amTermin = (x: (typeof zeilen)[number]) => x.dauer == null || (x.dauer === 0 && !x.thema.nur_projekt && !vorRoh.some((v) => v.schritt_id === x.id));
   const vg = zeilen.map((x) => ({
-    id: x.id, bezeichnung: x.titel, beginn: x.beginn ?? (x.dauer == null && x.faellig ? x.faellig : null), dauer: x.dauer ?? (x.faellig ? 0 : 1),
+    id: x.id, bezeichnung: x.titel, beginn: x.beginn ?? (x.faellig && amTermin(x) ? x.faellig : null), dauer: x.dauer ?? vorgabeDauer(x.faellig),
     fertig: x.fertig, verantwortlich: x.verantwortlich, notiz: x.beschreibung, adrnr: x.adrnr, faellig: x.faellig, status: x.status, thema: x.thema,
     beginn_fix: x.beginn,
   }));
@@ -105,6 +108,8 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
   const ar = await db`select id, vorgang_id, adrnr, name, taetigkeit, personen, stunden::float8 as stunden, satz::float8 as satz from tco.hh_projekt_arbeit where projekt_id = ${p.id} order by id`;
   const ma = await db`select id, vorgang_id, bezeichnung, menge::float8 as menge, einheit, preis::float8 as preis, lieferant, beschafft from tco.hh_projekt_material where projekt_id = ${p.id} order by id`;
   const stundensatz = Number(kopf?.stundensatz ?? 0);
+  // Altbestand: Zeilen, deren Aufgabe inzwischen zu einem anderen Projekt gehört, stehen ohne Vorgang da
+  const eigener = (id: unknown) => (id != null && ids.includes(Number(id)) ? Number(id) : null);
   const nr = new Map(ids.map((id, i) => [id, i + 1]));
   const vorgaenge: Vorgang[] = vg.map((v, i) => {
     const t = plan.termine.get(String(v.id))!;
@@ -118,11 +123,11 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
   });
   const arbeit: Arbeit[] = ar.map((a) => {
     const z = { adrnr: a.adrnr ?? null, name: a.name as string, personen: Number(a.personen), stunden: Number(a.stunden), satz: a.satz === null ? null : Number(a.satz) };
-    return { id: Number(a.id), vorgang_id: a.vorgang_id === null ? null : Number(a.vorgang_id), taetigkeit: a.taetigkeit ?? null, ...z, satz_gilt: z.satz ?? stundensatz, wert: arbeitWert(z, stundensatz) };
+    return { id: Number(a.id), vorgang_id: eigener(a.vorgang_id), taetigkeit: a.taetigkeit ?? null, ...z, satz_gilt: z.satz ?? stundensatz, wert: arbeitWert(z, stundensatz) };
   });
   const material: Material[] = ma.map((m) => {
     const z = { menge: Number(m.menge), preis: Number(m.preis), beschafft: !!m.beschafft };
-    return { id: Number(m.id), vorgang_id: m.vorgang_id === null ? null : Number(m.vorgang_id), bezeichnung: m.bezeichnung, einheit: m.einheit ?? null, lieferant: m.lieferant ?? null, ...z, summe: materialSumme(z) };
+    return { id: Number(m.id), vorgang_id: eigener(m.vorgang_id), bezeichnung: m.bezeichnung, einheit: m.einheit ?? null, lieferant: m.lieferant ?? null, ...z, summe: materialSumme(z) };
   });
   const tage = vorgaenge.reduce((s, v) => s + Math.max(v.dauer, 1), 0);
   const zeiten = await zeitenLesen(db, { projekt: p.id });

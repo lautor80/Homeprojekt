@@ -34,6 +34,9 @@ export interface VorgangZeile {
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
 const offen = (s: SchrittStatus) => s === 'OFFEN' || s === 'IN_ARBEIT';
 
+/** Dauer einer noch nicht geplanten Aufgabe: mit Termin ein Meilenstein, sonst ein Tag */
+export const vorgabeDauer = (faellig: string | null) => (faellig ? 0 : 1);
+
 /** Projektthema des Projekts – wird beim ersten Vorgang angelegt */
 export async function projektThema(tx: Db, projektId: number, wer: { name: string; userId: string | null }): Promise<number> {
   const [t] = await tx`select id from tco.vs_themen where projekt_id = ${projektId} and nur_projekt`;
@@ -91,7 +94,7 @@ export async function vorgaengeSichern(tx: Db, projektId: number, eingaben: Vorg
   const h = heute();
   const [p] = await tx`select verantwortlich from tco.hh_projekt where id = ${projektId}`;
   const alt = new Map((await tx`
-    select s.id, s.titel, s.beschreibung, s.faellig::text as faellig, s.status, s.adrnr, s.verantwortlich, s.art, s.fertig, s.benachrichtigt_am, th.nur_projekt,
+    select s.id, s.titel, s.beschreibung, s.faellig::text as faellig, s.status, s.adrnr, s.verantwortlich, s.art, s.fertig, s.dauer, s.benachrichtigt_am, th.nur_projekt,
            (select count(*) from tco.vs_anmerkungen a where a.schritt_id = s.id)::int as notizen,
            (select count(*) from tco.vs_themen_anlagen a where a.schritt_id = s.id)::int as anlagen
       from tco.vs_schritte s join tco.vs_themen th on th.id = s.thema_id
@@ -142,7 +145,10 @@ export async function vorgaengeSichern(tx: Db, projektId: number, eingaben: Vorg
     const ist = (a?.status as SchrittStatus | undefined) ?? 'OFFEN';
     const ziel = zielStatus(ist, v.fertig);
     if (ziel) await statusSetzen(tx, id, ziel, wer, 'PFLEGE');
-    await tx`update tco.vs_schritte set projekt_pos = ${i + 1}, beginn = ${v.beginn || null}, dauer = ${v.dauer}, fertig = ${v.fertig} where id = ${id}`;
+    // noch nicht geplant (z. B. aus einer Sitzung): der angezeigte Vorgabewert wird nicht zur gespeicherten Dauer, sonst
+    // verlöre der Meilenstein seinen Termin und spränge auf den Projektbeginn
+    const dauer = a && a.dauer == null && v.dauer === vorgabeDauer(a.faellig as string | null) ? null : v.dauer;
+    await tx`update tco.vs_schritte set projekt_pos = ${i + 1}, beginn = ${v.beginn || null}, dauer = ${dauer}, fertig = ${v.fertig} where id = ${id}`;
     ids.set(v.key, id);
   }
   for (const v of eingaben) {

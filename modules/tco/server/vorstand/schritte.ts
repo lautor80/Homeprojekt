@@ -15,6 +15,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { addTage, dat } from '../format.js';
+import { vorgaengeUmziehen } from '../projekte/umzug.js';
 import type { Db } from '../verein.js';
 import { mobilnummer, whatsappLink } from '../kommunikation.js';
 import { cfgLesen, vorstandLesen } from './logik.js';
@@ -366,7 +367,13 @@ export async function schrittAendern(tx: Db, id: number, e: SchrittEingabe, z: Z
                                       geaendert_am = now(), geaendert_von = ${z.name}
             where id = ${id}`;
   if (e.aufwand_std !== undefined) await tx`update tco.vs_schritte set aufwand_std = ${e.aufwand_std} where id = ${id} and aufwand_std is distinct from ${e.aufwand_std}`;
-  if (e.projekt_id !== undefined) await tx`update tco.vs_schritte set projekt_id = ${await projektFuerSchritt(tx, Number(alt.thema_id), e.projekt_id)} where id = ${id}`;
+  if (e.projekt_id !== undefined) {
+    const projekt = await projektFuerSchritt(tx, Number(alt.thema_id), e.projekt_id);
+    if (projekt !== (alt.projekt_id == null ? null : Number(alt.projekt_id))) {
+      await tx`update tco.vs_schritte set projekt_id = ${projekt} where id = ${id}`;
+      await vorgaengeUmziehen(tx, [id], projekt);
+    }
+  }
   const text = aenderungText(titel, { titel: alt.titel, verantwortlich: alt.verantwortlich, faellig: alt.faellig ?? null, status: alt.status },
     { titel, verantwortlich: v.name, faellig, status: alt.status });
   if (text) await systemEintrag(tx, Number(alt.thema_id), text, z, { schritt_id: id, sichtbarkeit: 'GETEILT' });
