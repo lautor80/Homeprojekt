@@ -14,6 +14,7 @@ import { TCO, dat, eur } from '../util';
 import './meine.css';
 import { zahlLesen } from '@core/zahlen';
 import { FREI_STATE, freiAbschnitte, freiGruppe, type Trainingsfrei } from '../trainingsplan/frei';
+import { whatsappOeffnen } from '@core/whatsapp';
 
 /**
  * „Meine Trainingszeiten“ – Rückmeldung der Trainingszeiten durch den Trainer selbst, fürs Handy.
@@ -624,7 +625,7 @@ function SchnupperUebersicht({ sch }: { sch: Schnupper | null }) {
                   <div className="portal-mz__info">
                     {t.erziehungsberechtigt && <span>{t.erziehungsberechtigt}</span>}
                     {t.mobil && <Link href={`tel:${t.mobil}`}>{t.mobil}</Link>}
-                    {t.whatsapp && <Link href={`https://wa.me/${t.whatsapp}`} target="_blank">WhatsApp</Link>}
+                    {t.whatsapp && <Link href={`https://wa.me/${t.whatsapp}`} onClick={(e) => { e.preventDefault(); whatsappOeffnen(`https://wa.me/${t.whatsapp}`); }}>WhatsApp</Link>}
                     {t.email && <Link href={`mailto:${t.email}`}>E-Mail</Link>}
                   </div>
                 )}

@@ -16,6 +16,7 @@ import { portalAdresse } from '@core/branding';
 import { AngebotDialog } from '../antrag/Mitgliedsantraege';
 import { ANGEFANGEN_WAHL, AngefangenDialog, angefangenText, angefangenWahl, angefangenWert, type AngefangenWahl } from './AngefangenDialog';
 import { DIALOG_BREITE } from '@core/geraet';
+import { whatsappOeffnen } from '@core/whatsapp';
 
 /**
  * Schnuppertraining (#86) für Trainer: Anmeldungen aus /schnuppertraining mit Kontakt und Wunschterminen, Status und
@@ -135,7 +136,7 @@ export function SchnupperVerwaltung() {
                   {z.email && <Link href={`mailto:${z.email}`}>{z.email}</Link>}
                   {z.email && z.mobil && ' · '}
                   {z.mobil && <Link href={`tel:${z.mobil}`}>{z.mobil}</Link>}
-                  {z.whatsapp && <> · <Link href={`https://wa.me/${z.whatsapp}`} target="_blank">WhatsApp</Link></>}
+                  {z.whatsapp && <> · <Link href={`https://wa.me/${z.whatsapp}`} onClick={(e) => { e.preventDefault(); whatsappOeffnen(`https://wa.me/${z.whatsapp}`); }}>WhatsApp</Link></>}
                 </Text>
                 {z.erziehungsberechtigt && <><br /><Label>Erziehungsberechtigt</Label><br /><Text>{z.erziehungsberechtigt}</Text></>}
               </div>

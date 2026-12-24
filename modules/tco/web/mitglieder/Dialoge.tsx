@@ -11,6 +11,7 @@ import { MG, type Auswahl, type Detail } from './typen';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
 import { DIALOG_BREITE } from '@core/geraet';
+import { whatsappOeffnen } from '@core/whatsapp';
 
 export function Dlg({ titel, children, onClose, fuss, breite = DIALOG_BREITE.L }: { titel: string; children: ReactNode; onClose: () => void; fuss: ReactNode; breite?: string }) {
   return createPortal(
@@ -237,7 +238,7 @@ export function KommDialog({ d, art: artStart, unterlagen, docs, edit, onClose }
   return (
     <Dlg titel={`Kommunikation – ${d.titel}`} breite="min(900px, 95vw)" onClose={() => onClose(null)}
          fuss={<>
-           {mobil && <Button icon="discussion" onClick={() => window.open(`https://wa.me/${mobil}?text=${encodeURIComponent(text)}`, '_blank')}>WhatsApp öffnen</Button>}
+           {mobil && <Button icon="discussion" onClick={() => whatsappOeffnen(`https://wa.me/${mobil}?text=${encodeURIComponent(text)}`)}>WhatsApp öffnen</Button>}
            {an && <Button icon="email" onClick={() => { window.location.href = `mailto:${an}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}`; }}>E-Mail-Programm</Button>}
            {edit && k?.n8n && <Button design="Emphasized" icon="paper-plane" disabled={s.busy || !an} onClick={s.los}>E-Mail senden</Button>}
          </>}>

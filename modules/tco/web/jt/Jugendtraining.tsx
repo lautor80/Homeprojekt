@@ -20,6 +20,7 @@ import { Entgelte } from './Entgelte';
 import { Pruefung } from './Pruefung';
 import { belegZeilen, zeilenHoehe } from './belegZeilen';
 import { zahlLesen } from '@core/zahlen';
+import { whatsappStarten } from '@core/whatsapp';
 
 export const J = `${TCO}/jt`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
@@ -406,11 +407,11 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
     } catch (e) { onError((e as Error).message); } finally { setBusy(false); }
   }
   async function whatsapp(a: string) {
-    const win = window.open('about:blank', '_blank');
+    const wa = whatsappStarten();
     try {
       const r = await api.post<{ url: string }>(`${J}/nachweis/whatsapp`, { adrnr: a, monat: m.monat });
-      if (win) win.location.href = r.url; else window.open(r.url, '_blank');
-    } catch (e) { win?.close(); onError((e as Error).message); }
+      wa.oeffnen(r.url);
+    } catch (e) { wa.abbrechen(); onError((e as Error).message); }
   }
   const columns: AnalyticalTableColumnDefinition[] = [
     { Header: 'Trainer', accessor: 'trainer', minWidth: 170, Cell: ({ value }: Cell) => <Text style={{ fontWeight: 'bold' }}>{value}</Text> },
