@@ -4,6 +4,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, dat, heute } from '../format.js';
 import { ANBIETER_TEXT, SU_ART, SU_STATUS, SU_WEG, VERBINDUNG, sumupAuszahlungen, sumupTransaktionen, type SumupTransaktion } from './anbieter.js';
 import { ZIEL_TEXT, type Ziel } from './regeln.js';
+import { sumupNachverknuepfen } from '../fi/sumup-auszahlung.js';
 
 /**
  * App „Zahlungen“ (Finanzen → Zahlungen): alle Kartenzahlungen und Online-Zahlungen des Vereins in einer Tabelle, abgeglichen
@@ -214,6 +215,9 @@ export async function sumupAbholen(db: Db, z: { von: string; bis: string }, wer:
   } catch (e) {
     auszahlung = ` Auszahlungen nicht abgeholt: ${(e as Error).message} (der API-Schlüssel braucht das Recht für Auszahlungen, payouts.read).`;
   }
+  // Gutschriften, die vor ihren Auszahlungsdaten gebucht wurden, bekommen jetzt ihre Verknüpfung
+  const verknuepft = await sumupNachverknuepfen(db);
+  if (verknuepft) auszahlung += ` ${verknuepft} ${verknuepft === 1 ? 'Auszahlung' : 'Auszahlungen'} mit dem FI-Beleg verknüpft.`;
   const text = `SumUp: ${r.transaktionen.length} Transaktionen abgeholt, ${neu} neu, ${geaendert} mit neuem Stand.${r.mehr ? ' Es gibt noch mehr – bitte einen kürzeren Zeitraum abholen.' : ''}${auszahlung}`;
   await db`update tco.su_abholung set zuletzt_am = now(), zuletzt_von = ${wer}, ergebnis = ${text} where id = 1`;
   return { text, neu, geaendert, mehr: r.mehr };

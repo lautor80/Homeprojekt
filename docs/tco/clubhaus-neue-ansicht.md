@@ -15,7 +15,7 @@ Torsten, 24.12.2026 (nach der Umsetzung): „Ich möchte den Umsatz erst sehen, 
 1. **Karte** zählt mit der gebuchten Sammelgutschrift. Eine Zahlung vom 30.01., die im Februar ausgezahlt wird, zählt im Februar. Frühere und abgelegte Monate ändern sich dadurch nicht mehr.
 2. **Bar** zählt direkt mit der Buchung über die Kasse.
 3. `einzahlungenJahr` liefert je Monat die Summe und den Kartenanteil; Forderungsliste, „Berechnen“, PDF, Startkachel und die neue Ansicht rechnen damit gleich.
-4. **Verknüpfung:** Beim Buchen einer Bankgutschrift (`umsaetzeBuchen`) sucht `sumupVerknuepfen` (`fi/sumup-auszahlung.ts`) die gespeicherte SumUp-Auszahlung, deren Summe zum Bankbetrag passt (Auszahlungstag bis 7 Tage vor dem Bankdatum), und trägt den FI-Beleg ein (`tco.su_auszahlungen.internenr`, Migration 263). Ein Storno leert sie. Sie bestimmt nur den Kartenanteil und den Stand „gebucht“, nicht den Monat.
+4. **Verknüpfung:** Beim Buchen einer Bankgutschrift (`umsaetzeBuchen`) sucht `sumupVerknuepfen` (`fi/sumup-auszahlung.ts`) die gespeicherte SumUp-Auszahlung, deren Summe zum Bankbetrag passt (Auszahlungstag bis 7 Tage vor dem Bankdatum), und trägt den FI-Beleg ein (`tco.su_auszahlungen.internenr`, Migration 263). Fehlt sie – Gutschrift vor den Auszahlungsdaten oder vor Einführung der Verknüpfung gebucht –, holt `sumupNachverknuepfen` sie bei jedem Abholen von SumUp nach (Betrag auf dem Bankkonto, ohne Stornos). Ein Storno leert sie. Sie bestimmt nur den Kartenanteil und den Stand „gebucht“, nicht den Monat.
 5. **Stornos zählen nicht:** `OHNE_STORNO` lässt stornierte Buchungen und ihre Stornos aus Summe, Bar-Anteil und Einzelliste. Vorher zählte eine stornierte Einzahlung doppelt – das betraf auch die bisherige Ansicht.
 
 **Anzeige:** Monat und Geldeingang zeigen Kartenzahlungen nach dem Tag der Auszahlung (`kartenLesen` in `clubhaus/routes.ts`), nicht nach dem Tag der Zahlung. Was noch bei SumUp liegt, erscheint nicht als Umsatz. Klärfälle (SumUp und Theke passen nicht) stehen weiter nach dem Tag der Zahlung da, damit sie früh auffallen.
@@ -38,7 +38,7 @@ Auf Wunsch von Torsten nach der Umsetzung von einem zweiten Agenten geprüft. Be
 ## Bekannte Grenzen
 
 - **Monatsgrenze:** Es gilt das Datum der FI-Buchung. Wird am 31. ausgezahlt und am 1. gutgeschrieben, steht die Zahlung in der Anzeige im alten, in der Abrechnung im neuen Monat.
-- **Keine Nachverknüpfung:** Sind beim Buchen die Auszahlungsdaten von SumUp noch nicht abgeholt, bleibt der Beleg unverknüpft. Er zählt trotzdem im richtigen Monat, steht aber unter „Übrige Buchungen“ statt unter „Karte“.
+- **Verknüpfung erst mit dem nächsten Abholen:** Sind beim Buchen die Auszahlungsdaten von SumUp noch nicht abgeholt, bleibt der Beleg bis zum nächsten Lauf von „SumUp-Zahlungen abholen“ (stündlich) unverknüpft. Er zählt trotzdem im richtigen Monat, steht so lange aber unter „Übrige Buchungen“ statt unter „Karte“.
 - **Kartenanteil:** Als Karte gilt die ganze Summe des Belegs auf dem Konto „Einzahlungen“ – auch ein Online-Ausgleich, falls das Verrechnungskonto SumUp fehlt.
 
 ## Bewusst nicht umgesetzt

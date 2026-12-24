@@ -15,6 +15,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { einzahlungenJahr } = await import('../../modules/tco/server/clubhaus/geldeingang.js');
+const { sumupNachverknuepfen } = await import('../../modules/tco/server/fi/sumup-auszahlung.js');
 const { umsaetzeBuchen, stornieren } = await import('../../modules/tco/server/fi/buchen.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -123,6 +124,24 @@ test('Jahreswechsel: Zahlung im Dezember, Auszahlung im Januar zählt im Januar;
   const dez = await monat(2027, 12), jan = await monat(2028, 1);
   assert.deepEqual([dez.eingang.gesamt, dez.sumup.ausgezahlt, dez.offen], [0, 0, vorher], 'Dezember bleibt unverändert');
   assert.deepEqual([jan.eingang.karte, jan.sumup.ausgezahlt, jan.sumup.gebucht], [40, 40, 40]);
+});
+
+test('Gutschrift vor den Auszahlungsdaten gebucht: Nachverknüpfen findet den Beleg über den Bankbetrag, auch bei falsch aufgeteilten Gebühren', async () => {
+  const buchen = (datum: string, bank: number, theke: number) => sql.begin((tx) => umsaetzeBuchen(tx as any, [{
+    konto: '1200', datum, text: 'SUMUP LIMITED PAYOUT', betrag: bank,
+    positionen: [{ gkonto: '8005', betrag: theke, text: 'SUMUP LIMITED PAYOUT', rgnr: null }, { gkonto: '4970', betrag: -Math.round((theke - bank) * 100) / 100, text: 'SumUp Gebühren', rgnr: null }],
+  }], 'Admin'));
+  const [a] = await buchen('2028-03-01', 5.92, 6);
+  const [b] = await buchen('2028-03-08', 10.85, 21.85); // Gebühr von Hand falsch: 11,00 statt 0,15
+  const [c] = await buchen('2028-03-15', 5.92, 6); // gleicher Betrag wie a
+  const [d] = await buchen('2028-03-22', 12.82, 13);
+  await sql.begin((tx) => stornieren(tx as any, d.internenr, 'Test', 'Admin'));
+  await sql`insert into tco.su_auszahlungen (id, typ, code, datum, betrag, gebuehr, status) values
+            ('n1', 'PAYOUT', 'N1', '2028-03-01', 6, 0.08, 'SUCCESSFUL'), ('n2', 'PAYOUT', 'N2', '2028-03-08', 11, 0.15, 'SUCCESSFUL'),
+            ('n3', 'PAYOUT', 'N3', '2028-03-15', 6, 0.08, 'SUCCESSFUL'), ('n4', 'PAYOUT', 'N4', '2028-03-22', 13, 0.18, 'SUCCESSFUL')`;
+  assert.equal(await sumupNachverknuepfen(sql as any), 3);
+  assert.deepEqual((await sql`select internenr from tco.su_auszahlungen where id like 'n%' order by id`).map((x) => x.internenr), [a.internenr, b.internenr, c.internenr, null]);
+  assert.equal(await sumupNachverknuepfen(sql as any), 0, 'zweiter Lauf ändert nichts');
 });
 
 test('Einkauf: Rechnungen mit Verkaufswert und Zahlstand; ohne Paperless keine Belegliste', async () => {
