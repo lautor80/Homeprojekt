@@ -1,7 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, runden } from '../format.js';
 import type { Db, Verein } from '../verein.js';
-import { einzahlungenJahr, fruehesterZahlungsmonat, OHNE_STORNO } from './geldeingang.js';
+import { einzahlungenJahr, OHNE_STORNO } from './geldeingang.js';
 import { abweichendAbgerechnet, produktZuText, zeileZuordnen, zuordnungFinden, norm, type Zuordnung, type ZeileErgebnis, type ZuordnungKontext } from './zuordnung.js';
 
 /**
@@ -17,10 +17,10 @@ const MWST = 1.19;
 const TOL = 0.05;
 const MAX_TAGE = 60;
 
-export interface ChCfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string; /** Kartenzahlungen zählen ab diesem Monat (JJJJ-MM) am Zahlungstag, null = immer Buchungsmonat */ zahlungstag_ab: string | null }
+export interface ChCfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string; }
 export const chCfg = (v: Verein): ChCfg => ({
   konto_einnahmen: v.ch_konto_einnahmen, konto_ware: v.ch_konto_ware, reinigung: Number(v.ch_reinigung),
-  provision: Number(v.ch_provision), wirt: v.ch_wirt, feld_json: v.ch_feld_json, zahlungstag_ab: v.ch_zahlungstag_ab ?? null,
+  provision: Number(v.ch_provision), wirt: v.ch_wirt, feld_json: v.ch_feld_json,
 });
 
 // ---------------------------------------------------------------------------
@@ -396,8 +396,7 @@ export interface MonatWerte { ek: number; vk: number; reinigung: number; provisi
 
 /** Einzahlungen der Wirtin je Monat laut FI (Vorzeichen wie in der Forderungsliste: Einzahlung = negativ) */
 export async function einzahlungenJeMonat(db: Db, cfg: ChCfg, jahr: number): Promise<Map<number, number>> {
-  // Kartenzahlungen ab dem Stichtag im Monat des Zahlungstags statt im Buchungsmonat der Sammelgutschrift (clubhaus/geldeingang.ts)
-  const { gesamt } = await einzahlungenJahr(db, cfg.konto_einnahmen, jahr, cfg.zahlungstag_ab);
+  const { gesamt } = await einzahlungenJahr(db, cfg.konto_einnahmen, jahr);
   return new Map([...gesamt].map(([m, s]): [number, number] => [m, -runden(s)]));
 }
 
@@ -437,18 +436,6 @@ export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, abMona
   await tx`insert into tco.forderungen (jahr, monat, offene_posten, waers) values (${jahr}, 13, ${op}, 'EUR')
            on conflict (jahr, monat) do update set offene_posten = excluded.offene_posten`;
 }
-
-/**
- * Nach dem Buchen oder Stornieren einer SumUp-Sammelgutschrift: Die Kartenzahlungen zählen im Monat ihres Zahlungstags, also auch
- * rückwirkend in einem früheren Monat oder im Vorjahr. Damit gespeicherte Liste, Endübertrag und Vortrag dazu passen, wird ab dem
- * frühesten Zahlungsmonat bis zum Buchungsjahr fortgeschrieben. `von` vorher mit `fruehesterZahlungsmonat` ermitteln (beim Storno
- * vor dem Lösen der Verknüpfung).
- */
-export async function forderungNachSumup(tx: Db, v: Verein, von: { jahr: number; monat: number } | null, buchJahr: number): Promise<void> {
-  if (!von || !chCfg(v).zahlungstag_ab) return;
-  for (let j = von.jahr; j <= buchJahr; j++) await forderungBerechnen(tx, v, j, j === von.jahr ? von.monat : 1);
-}
-export { fruehesterZahlungsmonat };
 
 /**
  * Aktueller Saldo gegenüber der Wirtin zum laufenden Monat des Stichtags (Kachel der Startseite) – nur lesend.

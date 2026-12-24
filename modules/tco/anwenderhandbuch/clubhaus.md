@@ -30,8 +30,8 @@ Die neue Ansicht zeigt oben, was zu tun ist, und fasst Abrechnung, Geldeingang, 
 
 | Reiter | Inhalt |
 | --- | --- |
-| **Monat** | Abrechnung mit der Wirtin für den gewählten Monat mit Herkunft je Zeile, daneben **SumUp im Monat** und **Barkasse** |
-| **Geldeingang** | jede Kartenzahlung der Theke mit ihrem Stand, die Auszahlungen von SumUp, Kassenabschlüsse und die Buchungen auf dem Konto der Einzahlungen |
+| **Monat** | Abrechnung mit der Wirtin für den gewählten Monat mit Herkunft je Zeile, daneben **Auszahlungen von SumUp** und **Barkasse** |
+| **Geldeingang** | die von SumUp ausgezahlten Kartenzahlungen der Theke, die Auszahlungen, Kassenabschlüsse und die Buchungen auf dem Konto der Einzahlungen |
 | **Einkauf** | Rechnungen der Getränkelieferanten mit Lieferant, Stand und Zahlung; Getränkebelege ohne Rechnung |
 | **Verzehr der Mitglieder** | das Verzehrbuch |
 | **Auswertung** | Einnahmen und offene Posten, Getränkeabsatz |
@@ -42,14 +42,15 @@ Die Felder oben zählen **Kartenzahlungen zu klären** (letzte 60 Tage), **Getr�
 
 Mit den Pfeilen wählst du den Monat. Die Seite rechnet bei jedem Öffnen neu; **Berechnen** brauchst du hier nicht. Die Forderung entsteht wie bisher aus dem Verkaufswert der eingekauften Getränke abzüglich Reinigung und Provision. Darunter steht der Geldeingang getrennt nach **Karte am SumUp-Leser** und **Bar eingezahlt**.
 
-- Es zählt nur, was in den FI-Belegen gebucht ist. Eine Kartenzahlung zählt, sobald die Sammelgutschrift von SumUp gebucht ist – dann im Monat, in dem bezahlt wurde, nicht im Monat der Gutschrift. Das gilt ab dem Monat, der in den Einstellungen des Clubhauses steht (Vorgabe Januar 2027).
-- **Noch nicht gebucht** zeigt, was am Leser kassiert, aber noch nicht gebucht ist.
+- **Bar** zählt direkt, sobald die Einzahlung über die Kasse in den FI-Belegen gebucht ist.
+- **Karte** zählt erst, wenn SumUp ausgezahlt hat und die Gutschrift als FI-Beleg gebucht ist, und zwar im Monat der Gutschrift. Eine Zahlung vom 30. Januar, die im Februar ausgezahlt wird, zählt im Februar.
+- **Auszahlungen von SumUp** zeigt, was im Monat ausgezahlt und was davon noch nicht gebucht ist. Was noch bei SumUp liegt, erscheint hier nicht.
 - Die SumUp-Gebühren trägt der Verein; der Wirtin wird der volle Betrag angerechnet.
 - **Drucken** schreibt die Forderungsliste fort und zeigt das PDF; dort legst du sie mit **In Paperless ablegen** ab.
 
 ### Geldeingang
 
-Jede Kartenzahlung hat einen Stand: **unterwegs bei SumUp**, **ausgezahlt, noch nicht gebucht** oder **gebucht** mit dem FI-Beleg. Unter **Zu klären** stehen Zahlungen, bei denen SumUp und Theke nicht zusammenpassen, mit dem Weg zur Theke, ins Verzehrbuch und in die App Zahlungen. Bei einem Kassenabschluss bestätigst du mit **Erhalten** die Abgabe. Gebucht wird weiterhin in den [FI-Belegen](kapitel:tco-fi-belege).
+Hier stehen die Kartenzahlungen, die SumUp im gewählten Monat ausgezahlt hat, mit dem Tag der Zahlung, dem Tag der Auszahlung und dem FI-Beleg. Fehlt er, steht dort **noch nicht gebucht**. Unter **Zu klären** stehen Zahlungen, bei denen SumUp und Theke nicht zusammenpassen, mit dem Weg zur Theke, ins Verzehrbuch und in die App Zahlungen. Bei einem Kassenabschluss bestätigst du mit **Erhalten** die Abgabe. Gebucht wird weiterhin in den [FI-Belegen](kapitel:tco-fi-belege).
 
 ### Einkauf
 

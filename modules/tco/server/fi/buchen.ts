@@ -10,8 +10,6 @@ import { bestellungBezahlt, bestellungOffen } from '../gutschein/bestellung.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
 import { rechnungVorgemerkt, vormerkungVerbucht, vormerkungZurueck } from './vormerkung.js';
 import { sumupVerknuepfen, sumupVerknuepfungLoesen } from './sumup-auszahlung.js';
-import { forderungNachSumup, fruehesterZahlungsmonat } from '../clubhaus/logik.js';
-import { vereinLesen } from '../verein.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
 
@@ -90,23 +88,6 @@ function pruefen(u: Umsatz, nr: number): string[] {
     f.push(`${wo}: Summe der Positionen (${summe.toFixed(2)}) ≠ Betrag (${runden(u.betrag).toFixed(2)})`);
   }
   return f;
-}
-
-/**
- * Clubhaus: Die Forderungsliste folgt der SumUp-Gutschrift (Kartenzahlungen zählen im Monat des Zahlungstags, clubhaus/geldeingang.ts).
- * Läuft in einem Sicherungspunkt – ein Fehler dort verhindert weder die Buchung noch das Storno.
- */
-async function clubhausFortschreiben(tx: Db, internenr: string, buchJahr: number, loesen: boolean) {
-  try {
-    await (tx as unknown as { savepoint: (fn: (sp: Db) => Promise<void>) => Promise<void> }).savepoint(async (sp) => {
-      const v = await vereinLesen();
-      const von = await fruehesterZahlungsmonat(sp, internenr, v.ch_zahlungstag_ab ?? null);
-      if (loesen) await sumupVerknuepfungLoesen(sp, internenr);
-      await forderungNachSumup(sp, v, von, buchJahr);
-    });
-  } catch {
-    if (loesen) await sumupVerknuepfungLoesen(tx, internenr);
-  }
 }
 
 /**
@@ -239,9 +220,9 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
     }
     // SumUp-Zahlungen, die für die Auszahlung vorgemerkt waren, sind jetzt gebucht
     await vormerkungVerbucht(tx, internenr, u.positionen.map((p) => p.text));
-    // SumUp-Sammelgutschrift: die Auszahlung merkt sich den FI-Beleg (Clubhaus: Stand „gebucht“, Monat nach Zahlungstag)
-    if (u.betrag > 0 && (/sumup/i.test(u.text) || u.positionen.some((p) => /^SumUp /.test(p.text ?? ''))) && await sumupVerknuepfen(tx, internenr, u.datum, u.betrag)) {
-      await clubhausFortschreiben(tx, internenr, Number(u.datum.slice(0, 4)), false);
+    // SumUp-Sammelgutschrift: die Auszahlung merkt sich den FI-Beleg (Clubhaus: Stand „gebucht“)
+    if (u.betrag > 0 && (/sumup/i.test(u.text) || u.positionen.some((p) => /^SumUp /.test(p.text ?? '')))) {
+      await sumupVerknuepfen(tx, internenr, u.datum, u.betrag);
     }
     // Rechnungs-PDFs (über die Rechnungsnummer verknüpft) gehören mit in die Meldung an Paperless (Belegnummer, SAP = X)
     const belege = [...new Set([...rgBelege, ...(u.belege?.length ? await belegeZuordnen(tx, internenr, u.belege) : [])])];
@@ -383,7 +364,7 @@ export async function stornieren(tx: Db, internenr: string, grund: string, benut
   for (const rg of rechnungen) await rechnungLoesen(tx, internenr, rg);
   // gebuchte SumUp-Vormerkungen warten wieder auf die Auszahlung; ihre Rechnungen bleiben bezahlt (SumUp hat bezahlt)
   const vorgemerkt = await vormerkungZurueck(tx, internenr);
-  await clubhausFortschreiben(tx, internenr, Number(rows[0].jahr), true);
+  await sumupVerknuepfungLoesen(tx, internenr);
   for (const rg of vorgemerkt) {
     const [d] = await tx`select coalesce(max((z.bezahlt_am at time zone 'Europe/Berlin')::date), current_date)::text as tag
                            from tco.oz_vormerkung v join tco.oz_zahlungen z on z.id = v.oz_id where v.rgnr = ${rg}`;

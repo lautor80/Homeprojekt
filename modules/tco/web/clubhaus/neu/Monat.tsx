@@ -2,14 +2,11 @@ import { Button, Link, Title } from '@ui5/webcomponents-react';
 import { dat, eur } from '../../util';
 import { MONATE, type Monat, type Reiter } from './typen';
 
-const mm = (m: Monat) => `${m.jahr}-${String(m.monat).padStart(2, '0')}`;
-
 /** Reiter „Monat“: Abrechnung mit der Wirtin mit Herkunft je Zeile, daneben SumUp im Monat und die Barkasse */
 export function MonatSicht({ m, gehe }: { m: Monat; gehe: (r: Reiter) => void }) {
   const s = m.sumup;
-  const unterwegs = s ? Math.round((s.kassiert - s.gebucht) * 100) / 100 : 0;
+  const ungebucht = s ? Math.round((s.ausgezahlt - s.gebucht) * 100) / 100 : 0;
   const klaer = s ? s.nurSumup.anzahl + s.nurPortal.anzahl : 0;
-  const alt = !m.zahlungstagAb || mm(m) < m.zahlungstagAb;
   const ein = (b: number) => <td className="portal-chn__ein">{eur(-b)}</td>;
   return (
     <div className="portal-chn__teilung">
@@ -25,34 +22,32 @@ export function MonatSicht({ m, gehe }: { m: Monat; gehe: (r: Reiter) => void })
               <tr><th scope="row">Provision</th><td>{eur(m.provision)}</td><td>{m.provisionProz} % vom Verkaufswert</td></tr>
               <tr className="portal-chn__summe"><th scope="row">Forderung {MONATE[m.monat - 1]}</th><td>{eur(m.forderung)}</td><td /></tr>
               <tr><th scope="row"><Link onClick={() => gehe('geldeingang')}>Karte am SumUp-Leser</Link></th>{ein(m.eingang.karte)}
-                <td>als FI-Beleg gebucht{alt ? ', im Buchungsmonat' : ', im Monat des Zahlungstags'}, brutto</td></tr>
-              <tr><th scope="row"><Link onClick={() => gehe('geldeingang')}>Bar eingezahlt</Link></th>{ein(m.eingang.bar)}<td>Buchungen über die Kasse auf Konto {m.konto}</td></tr>
+                <td>von SumUp ausgezahlt und als FI-Beleg gebucht, brutto</td></tr>
+              <tr><th scope="row"><Link onClick={() => gehe('geldeingang')}>Bar eingezahlt</Link></th>{ein(m.eingang.bar)}<td>Buchungen über die Kasse auf Konto {m.konto}, zählen direkt</td></tr>
               {Math.abs(m.eingang.sonst) > 0.004 && <tr><th scope="row"><Link onClick={() => gehe('geldeingang')}>Übrige Buchungen</Link></th>{ein(m.eingang.sonst)}
                 <td>auf Konto {m.konto}, z. B. Überweisung oder SumUp-Gutschrift ohne Auszahlungsdaten</td></tr>}
               <tr className="portal-chn__summe"><th scope="row">Offen aus {MONATE[m.monat - 1]}</th><td>{eur(m.offenMonat)}</td><td /></tr>
               <tr><th scope="row">Vortrag</th><td>{eur(m.vortrag)}</td><td>offener Posten bis Ende {m.monat === 1 ? `${m.jahr - 1}` : MONATE[m.monat - 2]}</td></tr>
               <tr className="portal-chn__ende"><th scope="row">{m.offen < -0.004 ? `Offen zugunsten ${m.wirt}` : 'Offen zugunsten Verein'}</th><td>{eur(Math.abs(m.offen))}</td>
-                <td>{s && unterwegs > 0.004 ? `noch nicht gebucht: ${eur(unterwegs)} Karte` : ''}{m.abgelegt ? `${s && unterwegs > 0.004 ? ' · ' : ''}abgelegt als Dokument ${m.abgelegt}` : ''}</td></tr>
+                <td>{s && ungebucht > 0.004 ? `ausgezahlt, noch nicht gebucht: ${eur(ungebucht)} Karte` : ''}{m.abgelegt ? `${s && ungebucht > 0.004 ? ' · ' : ''}abgelegt als Dokument ${m.abgelegt}` : ''}</td></tr>
             </tbody>
           </table>
         </div>
         <div className="portal-chn__leise portal-chn__klein" style={{ padding: '0.625rem 0.875rem' }}>
-          Die Forderung rechnet wie bisher: Verkaufswert der eingekauften Getränke − Reinigung − Provision. Es zählt nur, was in FI auf Konto {m.konto} gebucht ist.
-          {alt ? ` Kartenzahlungen zählen${m.zahlungstagAb ? ` vor ${m.zahlungstagAb.slice(5)}/${m.zahlungstagAb.slice(0, 4)}` : ''} im Buchungsmonat der Sammelgutschrift.` : ''}
+          Die Forderung rechnet wie bisher: Verkaufswert der eingekauften Getränke − Reinigung − Provision. Es zählt, was in FI auf Konto {m.konto} gebucht ist: Bargeld direkt, Kartenzahlungen erst mit der Auszahlung von SumUp, im Monat der Gutschrift.
         </div>
       </section>
       <div className="portal-chn__spalte">
         {s && (
           <section className="portal-chn__karte portal-chn__block" aria-label="SumUp im Monat">
-            <Title level="H5">SumUp im {MONATE[m.monat - 1]}</Title>
+            <Title level="H5">Auszahlungen von SumUp im {MONATE[m.monat - 1]}</Title>
             {!s.da ? <span className="portal-chn__leise">{s.hinweis ?? 'SumUp ist nicht eingerichtet.'}</span> : <>
               <div className="portal-chn__drei">
-                <div><span className="portal-chn__leise portal-chn__klein">Kassiert</span><b className="portal-chn__zahl">{eur(s.kassiert)}</b></div>
                 <div><span className="portal-chn__leise portal-chn__klein">Ausgezahlt</span><b className="portal-chn__zahl">{eur(s.ausgezahlt)}</b></div>
                 <div><span className="portal-chn__leise portal-chn__klein">In FI gebucht</span><b className="portal-chn__zahl">{eur(s.gebucht)}</b></div>
+                <div><span className="portal-chn__leise portal-chn__klein">Noch nicht gebucht</span><b className="portal-chn__zahl">{eur(ungebucht)}</b></div>
               </div>
-              <div className="portal-chn__paar"><span>{s.anzahl === 1 ? '1 Kartenzahlung' : `${s.anzahl} Kartenzahlungen`} der Theke</span><b className="portal-chn__zahl">{eur(s.kassiert)}</b></div>
-              <div className="portal-chn__paar"><span>Noch nicht gebucht</span><b className="portal-chn__zahl">{eur(unterwegs)}</b></div>
+              <div className="portal-chn__paar"><span>{s.anzahl === 1 ? '1 Kartenzahlung' : `${s.anzahl} Kartenzahlungen`} der Theke ausgezahlt</span><b className="portal-chn__zahl">{eur(s.ausgezahlt)}</b></div>
               <div className="portal-chn__paar"><span>SumUp-Gebühren (trägt der Verein)</span><b className="portal-chn__zahl">{eur(s.gebuehren)}</b></div>
               {klaer > 0 && <div className="portal-chn__hinweis">
                 <span><b>{klaer} zu klären:</b> {[s.nurSumup.anzahl ? `${eur(s.nurSumup.summe)} nur bei SumUp` : '', s.nurPortal.anzahl ? `${eur(s.nurPortal.summe)} nur im Portal` : ''].filter(Boolean).join(', ')}</span>

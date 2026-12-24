@@ -122,8 +122,8 @@ export async function sumupErsatz(db: Db, datum: string, betrag: number, kontoSu
 
 /**
  * Beim Buchen einer Bankgutschrift: gehört sie zu einer gespeicherten SumUp-Auszahlung (Summe passt wie in der Vorbelegung),
- * merkt sich die Auszahlung den FI-Beleg. Damit kennt das Clubhaus den Stand „gebucht“ je Kartenzahlung und ordnet sie dem
- * Monat ihres Zahlungstags zu (clubhaus/geldeingang.ts). Liefert den Auszahlungstag oder null.
+ * merkt sich die Auszahlung den FI-Beleg. Damit kennt das Clubhaus den Stand „gebucht“ je Kartenzahlung und den
+ * Kartenanteil der Einzahlungen (clubhaus/geldeingang.ts). Liefert den Auszahlungstag oder null.
  */
 export async function sumupVerknuepfen(tx: Db, internenr: string, datum: string, betrag: number): Promise<string | null> {
   const rows = await tx`select typ, code, to_char(datum, 'YYYY-MM-DD') as datum, betrag::float8 as betrag, gebuehr::float8 as gebuehr

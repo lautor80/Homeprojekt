@@ -272,7 +272,7 @@ export async function gebuehrenErgaenzen(db: Db, zeilen: Zeile[]): Promise<Zeile
   const codes = [...new Set(zeilen.map((z) => z.code).filter((c): c is string => !!c))];
   if (!codes.length) return zeilen.map((z) => ({ ...z, gebuehr: null, ausgezahlt: null }));
   const a = await db`select code, sum(gebuehr)::float8 as gebuehr, to_char(max(datum), 'YYYY-MM-DD') as datum
-                       from tco.su_auszahlungen where code = any(${codes}::text[]) and typ = 'PAYOUT' group by code`;
+                       from tco.su_auszahlungen where code = any(${codes}::text[]) and typ = 'PAYOUT' and status <> 'FAILED' group by code`;
   const m = new Map(a.map((x) => [x.code as string, { gebuehr: Number(x.gebuehr), datum: x.datum as string }]));
   return zeilen.map((z) => {
     const x = z.code && (z.quelle === 'SUMUP' || z.quelle === 'THEKE' || z.quelle === 'PAYPAL') ? m.get(z.code) : undefined;

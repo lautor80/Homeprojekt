@@ -65,8 +65,6 @@ export interface Verein {
   ch_provision: number;
   ch_wirt: string;
   ch_feld_json: string;
-  /** Clubhaus: Kartenzahlungen zählen ab diesem Monat (JJJJ-MM) im Monat des Zahlungstags */
-  ch_zahlungstag_ab: string | null;
   /** Ansprechpartner-Zeilen für die Mitglieder-Mailtexte */
   mg_ansprechpartner: string;
   /** LSVS-Bestandsmeldung (Kopf der DOSB-Austauschdatei) */

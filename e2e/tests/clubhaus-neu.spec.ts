@@ -7,21 +7,21 @@ import { alsAdminAnmelden, seiteFertig } from './hilfen';
  */
 const C = '**/api/m/tco/clubhaus';
 const monat = {
-  jahr: 2027, monat: 5, wirt: 'Frau Kopp', konto: '8005', zahlungstagAb: '2027-01', rechnungen: 4, montage: 5, reinigungJe: 26, provisionProz: 20,
+  jahr: 2027, monat: 5, wirt: 'Frau Kopp', konto: '8005', rechnungen: 4, montage: 5, reinigungJe: 26, provisionProz: 20,
   vk: 2743.4, reinigung: -130, provision: -548.68, forderung: 2064.72, eingang: { gesamt: 1366, karte: 1046, bar: 320, sonst: 0 },
   offenMonat: 698.72, vortrag: 148.3, offen: 847.02, abgelegt: null,
-  sumup: { da: true, hinweis: null, anzahl: 37, kassiert: 1184.5, ausgezahlt: 1046, gebucht: 1046, gebuehren: 16.47, nurSumup: { anzahl: 1, summe: 18 }, nurPortal: { anzahl: 1, summe: 7.5 } },
+  sumup: { da: true, hinweis: null, anzahl: 37, ausgezahlt: 1184.5, gebucht: 1046, gebuehren: 16.47, nurSumup: { anzahl: 1, summe: 18 }, nurPortal: { anzahl: 1, summe: 7.5 } },
   kasse: { letzter: { id: 7, datum: '2027-05-30', differenz: 0, abgabe: 280, bestaetigt: false }, offen: 1 },
   aufgaben: { klaeren: 2, pruefen: 1, abgaben: 1 },
 };
 const karte = (id: string, tag: string, betrag: number, mehr: object = {}) => ({
   id, tag, zeitpunkt: `${tag}T17:42:00Z`, betrag, beleg: 'VZG-2027-0412', wofuer: 'Theke · Laufkundschaft', karte: 'VISA', code: id.toUpperCase(),
-  abgleich: 'ZUGEORDNET', abgleich_text: 'zugeordnet', hinweis: null, klaeren: false, gebuehr: 0.34, ausgezahlt: '2027-05-26', internenr: '0000036698', ...mehr,
+  abgleich: 'ZUGEORDNET', abgleich_text: 'zugeordnet', hinweis: null, gebuehr: 0.34, ausgezahlt: '2027-05-26', internenr: '0000036698', ...mehr,
 });
 const geldeingang = {
-  jahr: 2027, monat: 5, konto: '8005', zahlungstagAb: '2027-01', hinweis: null,
-  karten: [karte('t1', '2027-05-30', 18, { beleg: null, wofuer: null, abgleich: 'NUR_SUMUP', abgleich_text: 'nur bei SumUp', hinweis: 'Kartenzahlung ohne Thekenbeleg gleichen Betrags an diesem Tag', klaeren: true, gebuehr: null, ausgezahlt: null, internenr: null }),
-    karte('t2', '2027-05-30', 24.5, { gebuehr: null, ausgezahlt: null, internenr: null }), karte('t3', '2027-05-24', 31), karte('t4', '2027-05-23', 12.5)],
+  jahr: 2027, monat: 5, konto: '8005', hinweis: null,
+  klaeren: [karte('t1', '2027-05-30', 18, { beleg: null, wofuer: null, abgleich: 'NUR_SUMUP', abgleich_text: 'nur bei SumUp', hinweis: 'Kartenzahlung ohne Thekenbeleg gleichen Betrags an diesem Tag', gebuehr: null, ausgezahlt: null, internenr: null })],
+  karten: [karte('t2', '2027-04-29', 24.5, { ausgezahlt: '2027-05-31', internenr: null }), karte('t3', '2027-05-24', 31), karte('t4', '2027-05-23', 12.5)],
   auszahlungen: [{ tag: '2027-05-26', anzahl: 2, brutto: 43.5, gebuehr: 0.68, internenr: '0000036698' }],
   bar: [{ id: 7, datum: '2027-05-30', abgabe: 280, differenz: 0, bestaetigt_von: null, bestaetigt_am: null }],
   buchungen: [{ datum: '2027-05-27', text: 'SumUp Kartenzahlungen Theke', betrag: 43.5, gkonto: '1200', internenr: '0000036698', bar: false, sumup: true },
@@ -77,13 +77,15 @@ test('Monat: Abrechnung mit Herkunft, SumUp und Barkasse; Aufgabe führt in den 
   await expect(tab).toContainText('2.743,40', { timeout: 20_000 });
   await expect(tab.locator('tr', { hasText: 'Karte am SumUp-Leser' })).toContainText('-1.046,00');
   await expect(tab.locator('tr.portal-chn__ende')).toContainText('847,02');
-  await expect(tab.locator('tr.portal-chn__ende')).toContainText('noch nicht gebucht: 138,50');
+  await expect(tab.locator('tr.portal-chn__ende')).toContainText('ausgezahlt, noch nicht gebucht: 138,50');
   await expect(page.locator('section[aria-label="SumUp im Monat"]')).toContainText('2 zu klären');
   await expect(page.locator('section[aria-label="Barkasse"]')).toContainText('noch nicht bestätigt');
   await page.screenshot({ path: 'test-results/clubhaus-neu-monat.png' });
   await page.locator('.portal-chn__aufgabe', { hasText: 'Kartenzahlungen zu klären' }).click();
   await expect(page).toHaveURL(/reiter=geldeingang/);
   await expect(page.locator('section[aria-label="Zu klären"]')).toContainText('nur bei SumUp');
+  await expect(page.locator('section[aria-label="Kartenzahlungen der Theke"]')).toContainText('ausgezahlte Kartenzahlungen der Theke (3)');
+  await expect(page.locator('section[aria-label="Kartenzahlungen der Theke"]')).toContainText('Noch nicht gebucht (1)');
   await expect(page.locator('section[aria-label="Auszahlungen von SumUp"]')).toContainText('0000036698');
   await expect(page.locator('section[aria-label="Kassenabgaben"] ui5-button', { hasText: 'Erhalten' })).toBeVisible();
   await page.screenshot({ path: 'test-results/clubhaus-neu-geldeingang.png', fullPage: true });
