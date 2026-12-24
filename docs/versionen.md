@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 23.12.2026 | KW 52 | 65 | 2 | 3 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 66 | 2 | 3 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 23.12.2026 · KW 52 · 65 Änderungen
+21.12.2026 – 24.12.2026 · KW 52 · 66 Änderungen
 
-Schwerpunkte: TC Oberthal 36 · Euroflex 5 · Vermietung 2 · Portalbasis 22
+Schwerpunkte: TC Oberthal 37 · Euroflex 5 · Vermietung 2 · Portalbasis 22
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968))
 
@@ -64,6 +64,7 @@ Schwerpunkte: TC Oberthal 36 · Euroflex 5 · Vermietung 2 · Portalbasis 22
 - 23.12.2026 [#975](https://github.com/lautor80/Homeprojekt/pull/975) feat: Nach dem Austritt Kontakt- und Bankdaten entfernen, Datensatz sperren, nach der Frist anonymisieren
 - 23.12.2026 [#976](https://github.com/lautor80/Homeprojekt/pull/976) Vorstandsamt gibt Portalrollen, Checkliste Vorstandswechsel
 - 23.12.2026 [#977](https://github.com/lautor80/Homeprojekt/pull/977) FI-Belege: neue Ansicht zum Umschalten
+- 24.12.2026 [#978](https://github.com/lautor80/Homeprojekt/pull/978) WhatsApp: am Rechner direkt die App öffnen, Browser als Ausweichweg
 
 **Fehlerbehebung**
 
