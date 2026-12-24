@@ -78,6 +78,9 @@ export function verdichten(tage: { tag: string; summe: number; kosten: number }[
   return out;
 }
 
+/** Farbe je Anbieter (Nummer der Diagrammpalette) – in Kennzahlen, Diagramm und Karte der Startseite gleich */
+export const ANBIETER_FARBE = { anthropic: 2, openai: 1 } as const;
+
 /** Werte eines Anbieters je Säule – passend zu den Säulen aus `verdichten` (gestapeltes Diagramm) */
 export function anteilJePeriode<A extends string>(
   tage: { tag: string; je: Record<A, { summe: number; kosten: number }> }[], anbieter: A, stufe: StufeId, perioden: string[], wert: 'summe' | 'kosten',

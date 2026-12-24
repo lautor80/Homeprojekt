@@ -48,8 +48,8 @@ fehlen, holt das Portal sie von OpenAI ab, sobald im Panel „Zugang zu OpenAI�
   Organisation. Der Projekt-Schlüssel, mit dem n8n arbeitet, reicht nicht.
 - **Auswahl:** Name oder Id von API-Schlüsseln oder Projekten; leer = alle Kosten der Organisation.
 - **Anzeige:** Claude und OpenAI je in einem eigenen Block; Tabellen mit Spalte „Anbieter“;
-  Diagramm gestapelt. Die Kachel „KI-Verbrauch“ der Startseite ist doppelt breit und zeigt je Anbieter Restguthaben und Reichweite,
-  ohne Startguthaben die Kosten des Monats.
+  Diagramm gestapelt. Die Karte „KI-Verbrauch“ der Startseite zeigt je Anbieter Restguthaben und Reichweite (ohne
+  Startguthaben die Kosten der letzten 30 Tage) und darunter die Kosten je Tag der letzten 30 Tage, gestapelt nach Anbieter.
 - **Guthaben:** Panel „Guthaben bei OpenAI“ mit Startdatum, Startguthaben und automatischer Aufladung, getrennt von Claude. Rechnung und
   Prognose wie dort (`guthabenBerechnen`, `prognoseBerechnen`), ohne Saisonzuschlag. Abgezogen werden nur die Kosten der ausgewählten
   Schlüssel. Ein monatliches Limit der Aufladung bei OpenAI wird nicht berücksichtigt. `PUT /api/kiverbrauch/:modul/guthaben-openai`,

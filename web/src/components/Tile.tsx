@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '@ui5/webcomponents-react';
-import type { HomeTile, KachelBlock, KachelInhalt, StartKachel, TileKpi } from '../platform';
+import { FARBE } from './diagramm';
+import { Saeulen } from './Saeulen';
+import type { HomeTile, KachelInhalt, KachelKarte, StartKachel, TileKpi } from '../platform';
 
 /**
  * Kachel der Startseite im Stil des Fiori Launchpad (Horizon):
@@ -71,10 +73,10 @@ function BalkenZeile({ v }: { v: KachelInhalt }) {
 /**
  * Zusatzkachel (StartKachel) im Format der übrigen Kacheln: Titel und Untertitel oben, unten links das Symbol, rechts die
  * Kennzahl, darunter über die ganze Breite ein Balken (Anteil) und eine Zeile (z. B. Reichweite).
- * Mit `breit` doppelt so breit: statt einer Kennzahl stehen Blöcke nebeneinander (z. B. je Anbieter).
+ * Mit `karte` größer: Blöcke nebeneinander (z. B. je Anbieter), darunter ein gestapeltes Diagramm.
  */
 export function ZusatzTile({ kachel, onOpen, stern, zusatz, anker }: { kachel: StartKachel; onOpen: () => void; stern?: TileStern; zusatz?: string; anker?: string }) {
-  const [v, setV] = useState<KachelInhalt | KachelBlock[] | null | undefined>(undefined);
+  const [v, setV] = useState<KachelInhalt | KachelKarte | null | undefined>(undefined);
   const laden = kachel.inhalt;
   useEffect(() => {
     let aktiv = true;
@@ -82,26 +84,32 @@ export function ZusatzTile({ kachel, onOpen, stern, zusatz, anker }: { kachel: S
     return () => { aktiv = false; };
   }, [laden]);
 
-  const bloecke = Array.isArray(v) ? v : null, einzeln = v && !Array.isArray(v) ? v : null;
+  const karte = v && 'bloecke' in v ? v : null, einzeln = v && !('bloecke' in v) ? v : null;
   const kachelKnopf = (
-    <button type="button" className={`portal-tile${kachel.breit ? ' portal-tile--breit' : ''}`} onClick={onOpen} aria-label={kachel.text} data-start-anker={stern ? undefined : anker}>
+    <button type="button" className={`portal-tile${kachel.karte ? ' portal-tile--karte' : ''}`} onClick={onOpen} aria-label={kachel.text} data-start-anker={stern ? undefined : anker}>
       <div>
         <div className="portal-tile__title">{kachel.text}</div>
         {kachel.subtitle && <div className="portal-tile__subtitle">{kachel.subtitle}</div>}
         {zusatz && <div className="portal-tile__zusatz">{zusatz}</div>}
       </div>
-      {bloecke ? (
+      {karte ? (<>
         <div className="portal-tile__bloecke">
-          {bloecke.map((b) => (
+          {karte.bloecke.map((b) => (
             <div key={b.name} className="portal-tile__block">
-              <div className="portal-tile__block-name">{b.name}</div>
+              <div className="portal-tile__block-name">{b.farbe && <span style={{ background: FARBE(b.farbe) }} aria-hidden="true" />}{b.name}</div>
               <div className={`portal-tile__kpi-value portal-tile__kpi-value--${b.kpi.state ?? 'None'}`}>{b.kpi.value}</div>
               {b.kpi.label && <div className="portal-tile__kpi-label">{b.kpi.label}</div>}
               <BalkenZeile v={b} />
             </div>
           ))}
         </div>
-      ) : (
+        {karte.diagramm && (
+          <div className="portal-tile__diagramm">
+            <div className="portal-tile__kpi-label">{karte.diagramm.titel}</div>
+            <Saeulen {...karte.diagramm} hoehe={150} ohneLegende />
+          </div>
+        )}
+      </>) : (
         <div>
           <div className="portal-tile__foot">
             <Icon name={kachel.icon} className="portal-tile__icon" />
@@ -120,7 +128,7 @@ export function ZusatzTile({ kachel, onOpen, stern, zusatz, anker }: { kachel: S
   );
   if (!stern) return kachelKnopf;
   return (
-    <div className={`portal-tile-rahmen${kachel.breit ? ' portal-tile-rahmen--breit' : ''}`} data-start-anker={anker}>
+    <div className={`portal-tile-rahmen${kachel.karte ? ' portal-tile-rahmen--karte' : ''}`} data-start-anker={anker}>
       {kachelKnopf}
       <button type="button" className={`portal-tile__stern${stern.an ? ' portal-tile__stern--an' : ''}`} aria-pressed={stern.an} onClick={stern.onUmschalten}
               title={stern.an ? 'Aus den Favoriten lösen' : 'Als Favorit anpinnen'} aria-label={`${kachel.text}: ${stern.an ? 'aus den Favoriten lösen' : 'als Favorit anpinnen'}`}>

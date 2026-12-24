@@ -27,13 +27,13 @@ Admin-Schlüssel, eigene Auswahl der API-Schlüssel, eigene Daten, eigene Rechte
   Anbieter getrennt, das Diagramm gestapelt. Eigenes Panel „Guthaben bei OpenAI“ (Start,
   Aufladung, Prognose). Kosten von Schlüsseln außerhalb der Auswahl meldet das Kapitel als „Nicht mitgezählt“.
   Migrationen `040_ki_openai.sql`, `041_ki_openai_guthaben.sql`.
-- **Kachel auf der Startseite** (TC Oberthal): „KI-Verbrauch“ steht doppelt breit direkt hinter der Kachel *Einstellungen* und öffnet
+- **Karte auf der Startseite** (TC Oberthal): „KI-Verbrauch“ steht als größere Karte direkt hinter der Kachel *Einstellungen* und öffnet
   mit einem Klick das Kapitel (`/admin/einstellungen?kapitel=tco.claude`). Claude und OpenAI stehen nebeneinander, je mit
   **Restguthaben in Euro** („übrig von …“ = Startguthaben plus Aufladungen), Balken für den verbrauchten Anteil und **Reichweite**
   „reicht bis …“ = errechneter Termin der nächsten Aufladung bzw. „Guthaben leer“ (rot unter 30 Tagen). Ohne Startguthaben stehen die
-  Kosten des Monats da. Umgerechnet mit dem festen Kurs aus dem Panel Guthaben („Kachel auf der Startseite: 1 $ in €“,
+  Kosten der letzten 30 Tage da. Darunter ein Diagramm mit den Kosten je Tag der letzten 30 Tage, gestapelt nach Anbieter. Umgerechnet mit dem festen Kurs aus dem Panel Guthaben („Kachel auf der Startseite: 1 $ in €“,
   leer = Vorgabe 0,87; Migration `034_ki_eurkurs.sql`). Sichtbar mit `tco.kiverbrauch:display`, per Stern als Favorit anpinnbar.
-  Technisch eine *Zusatzkachel* (`WebModule.startKacheln` mit `breit`, `ZusatzTile` in `web/src/components/Tile.tsx`).
+  Technisch eine *Zusatzkachel* (`WebModule.startKacheln` mit `karte`, `ZusatzTile` in `web/src/components/Tile.tsx`).
 - **Täglicher Abruf:** Job `core.kiverbrauch.abruf` (Administration → System → Jobs, täglich 04:47) holt für jede Anwendung
   mit Admin-Schlüssel die letzten 7 Tage. Fehler stehen im Lauf und im Kapitel („Letzter Abruf fehlgeschlagen“).
 - **Rechte je Anwendung** (Bereich „Einstellungen“, App „Claude-Verbrauch“): `<modul>.kiverbrauch:display` (ansehen),

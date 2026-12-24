@@ -11,7 +11,7 @@ import { FARBE } from '../../components/diagramm';
 import { Saeulen } from '../../components/Saeulen';
 import { useFunktion } from '../../session';
 import { toast } from '../../toast';
-import { anteilJePeriode, kurz, periodeText, STUFEN, verdichten, verlaufZeitraum, ZEITRAEUME, zeitraum, type StufeId, type ZeitraumId } from './claudeZeitraum';
+import { ANBIETER_FARBE, anteilJePeriode, kurz, periodeText, STUFEN, verdichten, verlaufZeitraum, ZEITRAEUME, zeitraum, type StufeId, type ZeitraumId } from './claudeZeitraum';
 
 /**
  * Kapitel „Claude-Verbrauch“ der App Einstellungen – je Anwendung getrennt (eigener Admin-Schlüssel, eigene Auswahl der
@@ -31,8 +31,6 @@ interface Prognose {
 interface Guthaben { startDatum: string; startBetrag: number; verbraucht: number; aufgeladen: number; stand: number; aufladungen: { tag: string; betrag: number }[] }
 type Anbieter = 'anthropic' | 'openai';
 const ANBIETER: Record<Anbieter, string> = { anthropic: 'Claude', openai: 'OpenAI' };
-/** Farbe je Anbieter (Nummer der Diagrammpalette) – in Kennzahlen und Diagramm gleich */
-const ANBIETER_FARBE: Record<Anbieter, number> = { anthropic: 2, openai: 1 };
 interface Antwort {
   zugang: { openai: { adminKey: string; auswahl: string[]; abgerufenAm: string | null; fehler: string | null; ausgelassen: { id: string; name: string | null; kosten: number }[]; guthaben: StartGuthaben }; adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
   darfPflegen: boolean;
@@ -350,7 +348,7 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
               (bis zur letzten vollen Minute beim Abruf); Anthropic meldet Verbrauch mit etwa 30 Minuten Verzögerung – für den
               aktuellen Stand „Jetzt abrufen“. Die Prognose rechnet mit jedem Abruf neu: Kosten seit dem Start ÷ Tage seit dem Start,
               in den Saison-Monaten zuzüglich Saisonzuschlag (z. B. Spielberichte im Sommer) – den Zuschlag leeren, sobald die
-              Datenbasis selbst eine Saison enthält. Die Kachel „KI-Verbrauch“ auf der Startseite zeigt die Beträge in Euro, umgerechnet mit
+              Datenbasis selbst eine Saison enthält. Die Karte „KI-Verbrauch“ auf der Startseite zeigt die Beträge in Euro, umgerechnet mit
               dem festen Kurs oben (beide Anbieter rechnen in Dollar ab).
             </Text>
             <FussLeiste style={{ marginTop: '1rem' }} endContent={
