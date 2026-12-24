@@ -47,9 +47,9 @@ fehlen, holt das Portal sie von OpenAI ab, sobald im Panel „Zugang zu OpenAI�
 - **Admin-Schlüssel** (`sk-admin-…`): platform.openai.com → Settings → Organization → Admin keys, nur als Inhaber der
   Organisation. Der Projekt-Schlüssel, mit dem n8n arbeitet, reicht nicht.
 - **Auswahl:** Name oder Id von API-Schlüsseln oder Projekten; leer = alle Kosten der Organisation.
-- **Anzeige:** Kosten = Claude + OpenAI, daneben „davon Claude“ und „davon OpenAI“; Tabellen mit Spalte „Anbieter“;
-  Diagramm mit der Summe. Die Kachel der Startseite zeigt zusätzlich
-  „OpenAI <Monat>: … €“.
+- **Anzeige:** Claude und OpenAI je in einem eigenen Block; Tabellen mit Spalte „Anbieter“;
+  Diagramm gestapelt. Die Kachel „KI-Verbrauch“ der Startseite ist doppelt breit und zeigt je Anbieter Restguthaben und Reichweite,
+  ohne Startguthaben die Kosten des Monats.
 - **Guthaben:** Panel „Guthaben bei OpenAI“ mit Startdatum, Startguthaben und automatischer Aufladung, getrennt von Claude. Rechnung und
   Prognose wie dort (`guthabenBerechnen`, `prognoseBerechnen`), ohne Saisonzuschlag. Abgezogen werden nur die Kosten der ausgewählten
   Schlüssel. Ein monatliches Limit der Aufladung bei OpenAI wird nicht berücksichtigt. `PUT /api/kiverbrauch/:modul/guthaben-openai`,
@@ -67,8 +67,8 @@ fehlen, holt das Portal sie von OpenAI ab, sobald im Panel „Zugang zu OpenAI�
 | Bereich | Was |
 |---|---|
 | Zeitraum | Dieser Monat, Letzter Monat, Letzte 7 Tage, Letzte 30 Tage, Dieses Jahr |
-| Kennzahlen | Gesamt, Input, Output, Cache (schreiben + lesen) |
-| Diagramm mit Zeitleiste | Säulen je **Tag** (gewählter Zeitraum), je **Monat** (12 Monate bis zum Ende des Zeitraums) oder je **Jahr** (bis 5 Jahre, ab dem ersten Jahr mit Verbrauch), umschaltbar zwischen **Tokens** und **Kosten**; Tooltip mit Tokens und Kosten. Monat/Jahr zeigen, was gespeichert ist – ältere Daten mit „Jetzt abrufen“ bei Zeitraum „Dieses Jahr“ (bis 366 Tage) nachholen. Logik `verlaufZeitraum`/`verdichten` in `claudeZeitraum.ts`, Diagramm `web/src/components/Saeulen.tsx` (Farben und Achse aus `components/diagramm.ts`, auch von den Zählerständen genutzt) |
+| Kennzahlen | je Anbieter (Claude, OpenAI) ein eigener Block: Kosten, Tokens (Input, Output, Cache), Guthaben und Reichweite; darunter die Summe beider |
+| Diagramm mit Zeitleiste | Säulen, gestapelt nach Anbieter (Claude, OpenAI), je **Tag** (gewählter Zeitraum), je **Monat** (12 Monate bis zum Ende des Zeitraums) oder je **Jahr** (bis 5 Jahre, ab dem ersten Jahr mit Verbrauch), umschaltbar zwischen **Tokens** und **Kosten**; Tooltip mit Tokens und Kosten. Monat/Jahr zeigen, was gespeichert ist – ältere Daten mit „Jetzt abrufen“ bei Zeitraum „Dieses Jahr“ (bis 366 Tage) nachholen. Logik `verlaufZeitraum`/`verdichten` in `claudeZeitraum.ts`, Diagramm `web/src/components/Saeulen.tsx` (Farben und Achse aus `components/diagramm.ts`, auch von den Zählerständen genutzt) |
 | Je API-Schlüssel | Name (sonst Id), Input, Output, Cache schreiben, Cache lesen, Summe |
 | Je Modell | dieselben Spalten je Modell |
 | Jetzt abrufen | holt die letzten 62 Tage (beim Zeitraum „Dieses Jahr“ 366 Tage) – nur mit Recht „pflegen“ |
