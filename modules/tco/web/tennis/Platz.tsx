@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fehlerMelden } from '@core/fehler';
 import { Button, Icon, ObjectStatus } from '@ui5/webcomponents-react';
 import { useKlein } from '@core/geraet';
 import { AMPEL, type Analyse, type Note, type Urteil } from './logik/coach';
@@ -172,7 +173,7 @@ export function Platz({ opt, zeit, ton, verein, onFertig, onAbbruch }: {
   }, []);
 
   const sp = spiel.current, st = sp?.stand, pt = st ? punkteText(st) : ['', ''], gp = st && !hud.ende ? grosserPunkt(st) : null;
-  const vollbild = () => { const r = rahmen.current!; if (document.fullscreenElement) void document.exitFullscreen(); else void r.requestFullscreen?.().catch(() => {}); neu((x) => x + 1); };
+  const vollbild = () => { const r = rahmen.current!; if (document.fullscreenElement) void document.exitFullscreen(); else void r.requestFullscreen?.().catch(fehlerMelden('Vollbild')); neu((x) => x + 1); };
   const arten = hud.amZug && hud.aufschlag ? AUF.map((a) => ({ id: a, ...AUFSCHLAEGE[a], aktiv: auf === a })) : ARTEN.map((a) => ({ id: a, ...SCHLAGARTEN[a], aktiv: art === a }));
   const an = hud.analyse, ue = opt.uebung;
   return (
