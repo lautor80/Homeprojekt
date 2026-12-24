@@ -66,7 +66,7 @@ export async function mitSperre<T>(internenr: string, fn: () => Promise<T>): Pro
 
 const GRUENDE = ['Umbuchung zwischen eigenen Konten', 'Kontoführung der Bank', 'Zinsen der Bank', 'Kein Beleg erhalten'];
 
-export interface KeinBelegZiel { internenr: string[]; datum: string; text: string; konto: string; betrag: number }
+export interface KeinBelegZiel { internenr: string[]; datum: string; text: string; konto: string; betrag: number; /** mehrere Buchungen gesammelt: je Buchung eine Zeile zur Kontrolle */ auswahl?: string[] }
 export function KeinBelegDialog({ ziel, onClose, onDone }: { ziel: KeinBelegZiel | null; onClose: () => void; onDone: () => void }) {
   const [grund, setGrund] = useState('');
   const [fehler, setFehler] = useState<string | null>(null);
@@ -87,7 +87,11 @@ export function KeinBelegDialog({ ziel, onClose, onDone }: { ziel: KeinBelegZiel
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
-      {ziel && <Text>{dat(ziel.datum)} · {ziel.text} · {eur(Math.abs(ziel.betrag))}{ziel.internenr.length > 1 ? ` · ${ziel.internenr.length} Buchungen (Sammelbeleg)` : ''}</Text>}
+      {ziel?.auswahl && ziel.auswahl.length > 1 && <>
+        <Text>{ziel.auswahl.length} Buchungen bekommen denselben Grund:</Text>
+        <ul className="fi-n__auswahl" tabIndex={0} aria-label="Gewählte Buchungen">{ziel.auswahl.map((t, i) => <li key={i}>{t}</li>)}</ul>
+      </>}
+      {ziel && !(ziel.auswahl && ziel.auswahl.length > 1) && <Text>{dat(ziel.datum)} · {ziel.text} · {eur(Math.abs(ziel.betrag))}{ziel.internenr.length > 1 ? ` · ${ziel.internenr.length} Buchungen (Sammelbeleg)` : ''}</Text>}
       <FlexBox direction="Column" style={{ gap: '0.5rem', marginTop: '0.75rem' }}>
         <Label required for="fi-n-grund">Grund</Label>
         <Input id="fi-n-grund" value={grund} maxlength={200} placeholder="z. B. Umbuchung vom Darlehen auf das Bankkonto" style={{ width: '100%' }}
@@ -95,7 +99,7 @@ export function KeinBelegDialog({ ziel, onClose, onDone }: { ziel: KeinBelegZiel
         <FlexBox wrap="Wrap" style={{ gap: '0.25rem' }}>
           {GRUENDE.map((g) => <Button key={g} design="Transparent" onClick={() => setGrund(g)}>{g}</Button>)}
         </FlexBox>
-        <Text className="portal-muted portal-small">Die Buchung verschwindet aus „Ohne Beleg“. Grund, Name und Datum bleiben sichtbar, auch für die Kassenprüfer. Ordnest du später doch einen Beleg zu, entfällt die Markierung.</Text>
+        <Text className="portal-muted portal-small">{(ziel?.auswahl?.length ?? 0) > 1 ? 'Die Buchungen verschwinden' : 'Die Buchung verschwindet'} aus „Ohne Beleg“. Grund, Name und Datum bleiben sichtbar, auch für die Kassenprüfer. Ordnest du später doch einen Beleg zu, entfällt die Markierung.</Text>
       </FlexBox>
     </Dialog>, document.body);
 }

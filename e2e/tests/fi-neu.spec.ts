@@ -131,11 +131,30 @@ test('Fehlende Belege: Enter ordnet den eindeutigen Treffer zu, danach „Kein B
   // ohne Treffer tut Enter nichts
   await page.keyboard.press('Enter');
   expect(gesendet.filter((g) => g.url === 'belege/zuordnen')).toHaveLength(1);
-  await page.locator('ui5-button', { hasText: 'Kein Beleg nötig' }).click();
+  await page.locator('ui5-button', { hasText: /^Kein Beleg nötig$/ }).click();
   await page.locator('#fi-n-grund').locator('input').fill('Umbuchung vom Darlehen');
   await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Übernehmen' }).click();
   await expect(page.getByText('Alles erledigt')).toBeVisible();
   expect(gesendet.at(-1)).toEqual({ url: 'kein-beleg', body: { internenr: ['36710'], grund: 'Umbuchung vom Darlehen' } });
+});
+
+test('Fehlende Belege: mehrere anhaken und einen Grund gesammelt zuweisen', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const gesendet = await vorbereiten(page);
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi?seite=belege');
+  await expect(page.locator('.fi-n__reihe .fi-n__wahl')).toHaveCount(2, { timeout: 20_000 });
+  await page.locator('ui5-button', { hasText: 'Alle ohne Treffer (1)' }).click();
+  await expect(page.locator('ui5-button', { hasText: 'Kein Beleg nötig (1)' })).toBeVisible();
+  await page.locator('.fi-n__hakenzeile ui5-checkbox').first().click();
+  await page.screenshot({ path: 'test-results/fi-neu-gesammelt.png' });
+  await page.locator('ui5-button', { hasText: 'Kein Beleg nötig (2)' }).click();
+  await expect(page.locator('.fi-n__auswahl li')).toHaveCount(2);
+  await page.locator('#fi-n-grund').locator('input').fill('Kein Beleg erhalten');
+  await page.screenshot({ path: 'test-results/fi-neu-gesammelt-dialog.png' });
+  await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Übernehmen' }).click();
+  await expect(page.getByText('Alles erledigt')).toBeVisible();
+  expect(gesendet.at(-1)).toEqual({ url: 'kein-beleg', body: { internenr: ['36712', '36710'], grund: 'Kein Beleg erhalten' } });
 });
 
 test('Bankumsätze: ohne Automatik geladen, nach Handlungsbedarf sortiert, gebucht wird nur Bereites', async ({ page }) => {

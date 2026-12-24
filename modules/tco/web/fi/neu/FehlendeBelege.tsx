@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title } from '@ui5/webcomponents-react';
+import { Button, CheckBox, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AblageFlaeche, ScanKnopf, useAblage, useAblageZiel } from '@core/ablage';
 import { AppPage } from '@core/components/AppPage';
@@ -23,12 +23,14 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   const [busy, setBusy] = useState(false);
   const [suchen, setSuchen] = useState<FehlendeBuchung | null>(null);
   const [keinBeleg, setKeinBeleg] = useState<KeinBelegZiel | null>(null);
+  /** angehakte Buchungen für einen gemeinsamen Grund „Kein Beleg nötig“ */
+  const [haken, setHaken] = useState<Set<string>>(new Set());
   const { ablegen } = useAblage();
   const reihe = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let weg = false;
-    setDaten(null); setFehler(null);
+    setDaten(null); setFehler(null); setHaken(new Set());
     api.get<{ anzahl: number; buchungen: FehlendeBuchung[]; hinweis: string | null }>(`${F}/belege/fehlend${qs(umfang === 'liste' ? { von: liste.von, bis: liste.bis, konto: liste.konto || undefined } : {})}`)
       .then((r) => { if (!weg) { setDaten(r); setNr(r.buchungen[0]?.internenr ?? null); } })
       .catch((e) => { if (!weg) setFehler((e as Error).message); });
@@ -38,6 +40,15 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   const buchungen = useMemo(() => daten?.buchungen ?? [], [daten]);
   const i = buchungen.findIndex((b) => b.internenr === nr);
   const b = i >= 0 ? buchungen[i] : null;
+  // nur was noch in der Liste steht – erledigte Buchungen fallen von selbst aus der Auswahl
+  const gewaehlt = useMemo(() => buchungen.filter((x) => haken.has(x.internenr)), [buchungen, haken]);
+  const ohneTreffer = useMemo(() => buchungen.filter((x) => !x.vorschlaege.length), [buchungen]);
+  const umhaken = (x: string) => setHaken((h) => { const n = new Set(h); if (!n.delete(x)) n.add(x); return n; });
+  function gesammelt() {
+    if (!gewaehlt.length) return;
+    const [x] = gewaehlt;
+    setKeinBeleg({ internenr: [...new Set(gewaehlt.flatMap((y) => y.ziele))], datum: x.datum, text: x.text, konto: x.konto, betrag: x.betrag, auswahl: gewaehlt.map((y) => `${dat(y.datum)} · ${y.text} · ${eur(Math.abs(y.betrag))}`) });
+  }
   // vorausgewählt ist nur ein eindeutiger Treffer – alles andere wählt ein Mensch
   useEffect(() => { setWahl(b?.vorschlaege[0]?.genau ? b.vorschlaege[0].id : null); setFehler(null); }, [b]);
   useEffect(() => { reihe.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' }); }, [nr]);
@@ -71,7 +82,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   taste.current = (e) => {
     if (suchen || keinBeleg || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const pfad = e.composedPath().filter((x): x is HTMLElement => x instanceof HTMLElement);
-    if (pfad.some((x) => /^(ui5-(input|select|combobox|dialog|button|link|toggle-button|menu|popover)(-.*)?|textarea|select|a)$/i.test(x.tagName) || x.getAttribute('role') === 'dialog' || x.getAttribute('role') === 'button'
+    if (pfad.some((x) => /^(ui5-(input|checkbox|select|combobox|dialog|button|link|toggle-button|menu|popover)(-.*)?|textarea|select|a)$/i.test(x.tagName) || x.getAttribute('role') === 'dialog' || x.getAttribute('role') === 'button'
       || (x.tagName === 'BUTTON' && x.getAttribute('aria-current') !== 'true'))) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       // in der Belegauswahl wechseln die Pfeile den Beleg
@@ -109,17 +120,28 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
         {daten && !b && <MessageStrip design="Positive" hideCloseButton>Alles erledigt: In diesem Zeitraum hat jede Buchung einen Beleg oder braucht keinen.</MessageStrip>}
         {b && (
           <div className="fi-n__abarbeiten">
+            <div className="fi-n__feld">
+            {buchen && <div className="fi-n__knoepfe" role="group" aria-label="Gesammelt bearbeiten">
+              {gewaehlt.length > 0
+                ? <><Button design="Emphasized" onClick={gesammelt}>{`Kein Beleg nötig (${gewaehlt.length})`}</Button><Button design="Transparent" onClick={() => setHaken(new Set())}>Auswahl aufheben</Button></>
+                : <span className="fi-n__leise">Anhaken, um einen Grund gesammelt zuzuweisen</span>}
+              {ohneTreffer.some((x) => !haken.has(x.internenr)) && <Button design="Transparent" onClick={() => setHaken((h) => new Set([...h, ...ohneTreffer.map((x) => x.internenr)]))}>{`Alle ohne Treffer (${ohneTreffer.length})`}</Button>}
+            </div>}
             <nav className="fi-n__reihe" aria-label="Buchungen ohne Beleg" ref={reihe}>
               {buchungen.map((x) => (
-                <button key={x.internenr} type="button" className={`fi-n__wahl${x.internenr === nr ? ' fi-n__wahl--an' : ''}`} aria-current={x.internenr === nr} onClick={() => setNr(x.internenr)}>
+                <div key={x.internenr} className="fi-n__hakenzeile">
+                {buchen && <CheckBox checked={haken.has(x.internenr)} accessibleName={`${x.text}, ${dat(x.datum)} auswählen`} onChange={() => umhaken(x.internenr)} />}
+                <button type="button" className={`fi-n__wahl${x.internenr === nr ? ' fi-n__wahl--an' : ''}`} aria-current={x.internenr === nr} onClick={() => setNr(x.internenr)}>
                   <span><b>{x.text}</b><small>{dat(x.datum)} · {x.gkonto} {x.gkontoName}</small>
                     <ObjectStatus state={x.vorschlaege[0]?.genau ? 'Positive' : x.vorschlaege.length ? 'Information' : 'None'}>
                       {x.vorschlaege[0]?.genau ? 'Beleg gefunden' : x.vorschlaege[0]?.dauer ? 'wie frühere Zahlung' : x.vorschlaege.length ? 'möglicher Beleg' : 'kein Treffer'}
                     </ObjectStatus></span>
                   <Betrag konto={x.konto} betrag={x.betrag} />
                 </button>
+                </div>
               ))}
             </nav>
+            </div>
             <section className="fi-n__karte fi-n__block" aria-label="Beleg zuordnen">
               <div className="fi-n__kopf">
                 <div><Title level="H5" wrappingType="Normal">{b.text}</Title><span className="fi-n__leise">{dat(b.datum)} · {b.konto} {b.kontoName} · Gegenkonto {b.gkonto} {b.gkontoName}</span></div>
