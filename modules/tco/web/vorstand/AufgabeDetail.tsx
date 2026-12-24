@@ -14,6 +14,7 @@ import { FormatText } from './FormatText';
 import { SchrittDialog, TerminAnzeige, VerantwortlichAnzeige } from './ThemaAufgaben';
 import { SCHRITT_STATE, VS, zeitpunkt, type Anmerkung, type Schritt, type SchrittStatus, type ThemaAnlage } from './typen';
 import './vorstand.css';
+import { whatsappOeffnen } from '@core/whatsapp';
 
 /**
  * Aufgaben-Ansicht (Issue 643): ein Checklistenschritt mit allem, was dazu gehört – Beschreibung, Thema, Verlauf mit Antworten,
@@ -166,7 +167,7 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
         <span style={{ flex: 1 }} />
         {pflege && offen && <Button design="Transparent" icon="edit" tooltip="Titel, Verantwortlichen, Termin oder Beschreibung ändern" onClick={() => setAendern(true)}>Ändern</Button>}
         {pflege && s.link && <Button design="Transparent" icon="copy" tooltip="persönlichen Link kopieren" onClick={() => kopieren(s.link!)} />}
-        {pflege && s.whatsapp && offen && <Button design="Transparent" icon="discussion" tooltip="per WhatsApp senden (öffnet WhatsApp mit Text und Link)" onClick={() => window.open(s.whatsapp!, '_blank', 'noopener')} />}
+        {pflege && s.whatsapp && offen && <Button design="Transparent" icon="discussion" tooltip="per WhatsApp senden (öffnet WhatsApp mit Text und Link)" onClick={() => whatsappOeffnen(s.whatsapp!)} />}
         {pflege && s.adrnr && offen && (
           <Button design="Transparent" icon="email" disabled={busy || !s.email}
                   tooltip={s.email ? `per E-Mail benachrichtigen${s.benachrichtigt_am ? ' (erneut)' : ''}` : 'keine E-Mail-Adresse hinterlegt'}

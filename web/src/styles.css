@@ -1304,3 +1304,12 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
   border-left: 4px solid var(--sapPositiveColor); background: var(--sapList_Background); }
 .portal-pruefpunkt[data-stufe='hinweis'] { border-left-color: var(--sapInformativeColor); }
 .portal-pruefpunkt[data-stufe='warnung'] { border-left-color: var(--sapCriticalColor); }
+
+/* WhatsApp öffnen (whatsapp.ts): Hinweisleiste unten mit dem anderen Weg (App/Browser), liegt als Popover auch über Dialogen */
+.portal-whatsapp-leiste {
+  position: fixed; inset: auto auto 1.5rem 50%; transform: translateX(-50%); z-index: 1000; margin: 0; box-sizing: border-box;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; max-width: calc(100vw - 2rem); padding: 0.5rem 0.75rem 0.5rem 1rem;
+  border: 1px solid var(--sapGroup_TitleBorderColor, #d9d9d9); border-radius: var(--portal-radius, 0.75rem);
+  background: var(--sapGroup_ContentBackground, #fff); color: var(--sapTextColor); font-family: var(--sapFontFamily); font-size: var(--sapFontSize);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}

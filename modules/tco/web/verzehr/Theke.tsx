@@ -17,6 +17,7 @@ import { Preiswahl } from './Preiswahl';
 import { useZaehlung, Zaehlliste } from '../kasse/Zaehlliste';
 import { pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste, type Produkt, type Zahlart, type KasseStand, type Stueckelung, STUECKE } from './typen';
 import './verzehr.css';
+import { whatsappStarten } from '@core/whatsapp';
 
 /**
  * Theke: Gastbelege anlegen, erweitern und kassieren (Bar/Karte/PayPal, Gutschein, Rückgeld), Beleg als PDF, E-Mail oder WhatsApp;
@@ -261,9 +262,9 @@ export function Theke() {
                               onPdf={() => pdfZeigen(detail.beleg.rgnr)}
                               onMail={async (an) => { let t = ''; if (await aktion(async () => { const r = await api.post<{ text: string; warnungen: string[] }>(`${VZ}/belege/${detail.beleg.rgnr}/mail`, { an: an || null }); t = r.text; warnen(r.warnungen); })) { toast(t, 5000); setDetail(null); } }}
                               onWhatsapp={async (mobil) => {
-                                const win = window.open('about:blank', '_blank');
-                                try { const r = await api.post<{ url: string }>(`${VZ}/belege/${detail.beleg.rgnr}/whatsapp`, { mobil: mobil || null }); if (win) win.location.href = r.url; else window.open(r.url, '_blank'); laden(); }
-                                catch (e) { win?.close(); setError((e as Error).message); }
+                                const wa = whatsappStarten();
+                                try { const r = await api.post<{ url: string }>(`${VZ}/belege/${detail.beleg.rgnr}/whatsapp`, { mobil: mobil || null }); wa.oeffnen(r.url); laden(); }
+                                catch (e) { wa.abbrechen(); setError((e as Error).message); }
                               }}
                               onStorno={() => setStornoBeleg(detail.beleg)} />}
       <ConfirmDialog open={!!stornoPos} title="Position stornieren" confirmText="Stornieren" danger

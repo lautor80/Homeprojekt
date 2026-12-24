@@ -3,7 +3,7 @@ titel: Mit dem Portal arbeiten
 teil: 1
 reihenfolge: 30
 fuer: alle
-stand: 2026-12-15
+stand: 2026-12-24
 ---
 Viele Apps des Portals funktionieren gleich. Dieses Kapitel erklärt die Bedienung einmal für alle: Tabellen, Ansichten, Dialoge, PDFs, Dateien und Benachrichtigungen.
 
@@ -50,6 +50,17 @@ Rechnungen, Listen, Protokolle und dieses Handbuch öffnen sich im **PDF-Dialog*
 - **Teilen** (auf dem Handy, zum Beispiel per WhatsApp oder E-Mail)
 - **Herunterladen**
 - **Schließen**, um zurück ins Portal zu kommen.
+
+## WhatsApp öffnen
+
+An vielen Stellen (Hallenrechnung, Theke, Jugendtraining, Mitglieder, Aufgaben, Schnuppertraining, Startplan) öffnet ein Knopf **WhatsApp** mit der fertigen Nachricht. Auf **Senden** tippst du immer selbst in WhatsApp.
+
+- **Am Handy** öffnet sich deine WhatsApp-App.
+- **Am Rechner** startet die installierte WhatsApp-App ohne Browserfenster. Beim ersten Mal fragt der Browser, ob er WhatsApp öffnen darf: Setze den Haken **immer zulassen** und bestätige.
+- **Keine App installiert?** Unten erscheint ein Hinweis mit **Im Browser öffnen**. Dein Rechner merkt sich das und nimmt künftig gleich den Browser. Mit **Wieder die App verwenden** stellst du zurück.
+- **Sehr lange Nachrichten** kann die App am Rechner nicht übernehmen; sie öffnen sich im Browser.
+
+![Hinweis nach dem Öffnen von WhatsApp am Rechner mit dem Knopf „Im Browser öffnen“ (erfundene Daten)](bilder/whatsapp-oeffnen.png)
 
 ## Dateien hochladen
 

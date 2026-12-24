@@ -168,7 +168,7 @@ Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfasse
 ### WhatsApp an den Trainer
 - **So geht es:** **Zeitnachweis** → **WhatsApp**.
 - **Wer darf:** wie oben; nur mit abgelegtem Nachweis und Mobilnummer.
-- **Danach:** WhatsApp öffnet sich mit dem Link zur letzten Fassung; gesendet wird von deinem Gerät.
+- **Danach:** WhatsApp öffnet sich ([App oder Browser](kapitel:tco-bedienung)) mit dem Link zur letzten Fassung; gesendet wird von deinem Gerät.
 
 ### Bezahlt
 - **So geht es:** **Bezahlt** → Datum → **Bezahlt**.
