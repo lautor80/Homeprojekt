@@ -5,6 +5,7 @@
  * Projekt des Themas, ziehen die Aufgaben mit, die noch das alte (geerbte) Projekt hatten.
  */
 import { BusinessError } from '../../../../server/src/errors.js';
+import { vorgaengeUmziehen } from '../projekte/umzug.js';
 import type { Db } from '../verein.js';
 import { systemEintrag, type Wer } from './anmerkungen.js';
 import { themaFuerTop } from './schritte.js';
@@ -40,7 +41,8 @@ export async function themaProjektSetzen(tx: Db, themaId: number, projektId: num
   if (alt === projektId) return false;
   const neu = await projektPruefen(tx, projektId);
   await tx`update tco.vs_themen set projekt_id = ${projektId}, geaendert_am = now(), geaendert_von = ${wer.name} where id = ${themaId}`;
-  await tx`update tco.vs_schritte set projekt_id = ${projektId} where thema_id = ${themaId} and projekt_id is not distinct from ${alt}`;
+  const mit = await tx`update tco.vs_schritte set projekt_id = ${projektId} where thema_id = ${themaId} and projekt_id is not distinct from ${alt} returning id`;
+  await vorgaengeUmziehen(tx, mit.map((s) => Number(s.id)), projektId);
   await systemEintrag(tx, themaId, neu ? `Projekt „${projektText(neu)}“ zugeordnet` : 'Projekt gelöst', wer);
   return true;
 }

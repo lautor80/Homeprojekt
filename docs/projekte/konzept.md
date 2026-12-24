@@ -23,6 +23,8 @@ geleisteten Stunden** durch die Mitglieder selbst.
 ## 3. Rechenregeln
 
 - Ein Vorgang beginnt, sobald alle Vorgänger fertig sind (plus Abstand), ohne Vorgänger mit dem Projekt; Dauer 0 = Meilenstein.
+- Eine Aufgabe aus einer Sitzung ohne eigene Planung steht als Meilenstein an ihrer Fälligkeit und bleibt dort auch beim Sichern der Planung.
+- Wechselt eine Aufgabe (oder ihr Thema) das Projekt, ziehen geplante Arbeit, Material und Stunden mit. Wird das Projekt nur gelöst oder ist eines der beiden abgeschlossen, bleiben sie beim bisherigen Projekt, ohne Vorgang.
 - Puffer = Tage, um die sich ein Vorgang verschieben darf, ohne das Projektende zu verschieben; ohne Puffer = kritischer Weg.
 - Wert der Eigenleistung = Personen × Stunden × externer Verrechnungssatz (was die Arbeit kostete, wenn eine Firma sie ausführte).
 - Geleistete Eigenleistung = bestätigte Stunden × Satz der Planzeile der Person, sonst Vorgabe des Projekts.

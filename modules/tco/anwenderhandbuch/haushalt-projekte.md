@@ -117,6 +117,8 @@ Je Vorgang: Bezeichnung, Dauer, **nach** (Vorgänger, für Abhängigkeiten), Ver
 Im **Gantt-Diagramm** ziehst du den Balken (Beginn), den rechten Rand (Dauer) oder vom Punkt zu einem anderen Vorgang (Abhängigkeit); ein Klick öffnet den Vorgang. Der kritische Weg ist hervorgehoben.
 
 > Jeder Vorgang ist zugleich eine Aufgabe: Beschreibung, Verantwortlicher und „spätestens am“ sieht der Verantwortliche unter [Meine Aufgaben](kapitel:tco-meine-aufgaben).
+>
+> Eine Aufgabe aus einer Sitzung, die nur eine Fälligkeit hat, steht als Meilenstein an diesem Tag, bis du ihr Beginn oder Dauer gibst. Ordnest du eine Aufgabe einem anderen Projekt zu, ziehen geplante Arbeit, Material und Stunden mit. Löst du sie nur vom Projekt oder ist eines der Projekte abgeschlossen, bleiben sie beim bisherigen Projekt ohne Vorgang.
 
 ### Ressourcen
 
