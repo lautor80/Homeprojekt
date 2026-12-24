@@ -65,9 +65,10 @@ export interface KachelInhalt {
   /** Zeile unter dem Balken, z. B. „reicht bis 16.09.2027“; `zeileState` färbt sie (z. B. Critical, wenn knapp) */
   zeile?: string;
   zeileState?: TileKpi['state'];
-  /** zweite Zeile darunter, z. B. „OpenAI Dez: 1,20 €“ */
-  zeile2?: string;
 }
+
+/** Block einer breiten Zusatzkachel, z. B. ein Anbieter: Name, Kennzahl, Balken (Anteil 0–1) und eine Zeile (z. B. Reichweite) */
+export interface KachelBlock extends KachelInhalt { name: string }
 
 /**
  * Zusätzliche Kachel auf der Startseite, die keine eigene App ist, sondern in eine App springt (z. B. ein Kapitel der
@@ -82,7 +83,9 @@ export interface StartKachel {
   permission: string;
   /** Pfad der App, hinter deren Kachel diese steht */
   neben: string;
-  inhalt: () => Promise<KachelInhalt>;
+  inhalt: () => Promise<KachelInhalt | KachelBlock[]>;
+  /** doppelt breite Kachel; `inhalt` liefert dann Blöcke, die nebeneinander stehen */
+  breit?: boolean;
 }
 
 /** Kapitel der App „Einstellungen“ (#232, E1): Ein Modul meldet seine Einstellungen als Kapitel an, statt eine eigene App dafür zu führen */

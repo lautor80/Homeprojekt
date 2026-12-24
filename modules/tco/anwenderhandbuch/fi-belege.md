@@ -54,7 +54,9 @@ Eine grüne Null heißt: nichts zu tun. Bankumsätze erscheinen nur, wenn ein Ko
 
 ### Buchung im Seitenbereich
 
-Klicke auf eine Buchung. Rechts (auf schmalen Bildschirmen als Fenster) siehst du Beleg, Rechnung, Gegenkonto, Projekt und Notizen.
+Klicke auf eine Buchung. Rechts (auf schmalen Bildschirmen als Fenster) siehst du Beleg, Rechnung, Gegenkonto, Projekt und Notizen. Am Rechner bleiben Kopf, Filter und Seitenbereich stehen, nur die Liste der Buchungen rollt.
+
+Ein Klick auf den Knopf mit der Belegnummer (z. B. **Beleg 3440**) öffnet das Dokument in Paperless. Hängen mehrere Belege an der Buchung, wechselst du die Vorschau mit **Vorschau** und der Nummer.
 
 1. Fehlt der Beleg, steht dort der beste Treffer aus Paperless mit Vorschau und dem Grund, warum er passt. **Zuordnen** hängt ihn an.
 2. Sonst wählst du **Anderer Beleg** bzw. **Beleg suchen**, **Scannen**, **Wie frühere Zahlung** oder **Kein Beleg nötig**. Eine Datei kannst du auch auf die Zeile oder den Seitenbereich ziehen.

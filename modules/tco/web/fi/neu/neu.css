@@ -42,6 +42,19 @@
 .fi-n__knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .fi-n__mehr { font: inherit; padding: 0.625rem; cursor: pointer; color: var(--sapLinkColor); }
 
+/* Rechner (Torsten, 24.12.2026): Kopf, Aufgaben und Filter bleiben stehen, nur die Liste rollt; der Seitenbereich steht daneben und
+   rollt bei Bedarf für sich. Schmal (Klasse fehlt) oder niedrig: wie bisher rollt die Seite. */
+@media (min-height: 40rem) {
+  .portal-seite__inhalt:has(> .fi-n--fest) { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+  .portal-seite__inhalt:has(> .fi-n--fest) > * { flex-shrink: 0; }
+  .fi-n--fest { flex: 1 1 0; min-height: 0; }
+  .fi-n--fest > * { flex-shrink: 0; }
+  .fi-n--fest > .fi-n__teilung { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .fi-n--fest .fi-n__liste, .fi-n--fest .fi-n__detail { box-sizing: border-box; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .fi-n--fest .fi-n__detail { position: static; align-self: start; max-height: 100%; }
+  .fi-n--fest .fi-n__liste > *, .fi-n--fest .fi-n__detail > * { flex-shrink: 0; }
+}
+
 /* Auswahl mit Rahmen (Belege, Rechnungen, Buchungen ohne Beleg) */
 .fi-n__wahl { display: flex; gap: 0.625rem; align-items: flex-start; width: 100%; box-sizing: border-box; padding: 0.625rem 0.75rem; font: inherit; color: var(--sapTextColor); text-align: left; cursor: pointer; background: var(--sapList_Background, #fff); border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.5rem; }
 .fi-n__wahl:hover { background: var(--sapList_Hover_Background, #eaecee); }

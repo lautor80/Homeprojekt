@@ -23,16 +23,17 @@ Admin-Schlüssel, eigene Auswahl der API-Schlüssel, eigene Daten, eigene Rechte
   dem Start, mit jedem Abruf neu gerechnet; optional Saisonzuschlag ($ je Woche, Monat von–bis, z. B. Spielberichte Mai–Oktober).
   Unter 14 Tagen Datenbasis als „unsicher“ gekennzeichnet. Migration `023_ki_prognose.sql`.
 - **OpenAI:** Panel „Zugang zu OpenAI“ mit eigenem Admin-Schlüssel (`sk-admin-…`). Das Portal nutzt OpenAI nicht selbst, wohl aber
-  n8n beim Auslesen der Belege in Paperless. Abgeholt werden die von OpenAI berechneten Kosten; das Kapitel zeigt Summe, „davon
-  Claude“ und „davon OpenAI“, die Kachel „OpenAI <Monat>: … €“. Guthaben und Prognose bleiben bei Anthropic. Migration `040_ki_openai.sql`.
-- **Kachel auf der Startseite** (TC Oberthal): „Claude-Verbrauch“ steht direkt hinter der Kachel *Einstellungen* und öffnet
-  mit einem Klick das Kapitel (`/admin/einstellungen?kapitel=tco.claude`). Sie zeigt das **genutzte Guthaben in Euro** seit dem
-  Startdatum („genutzt von …“ = Startguthaben plus Aufladungen), darunter einen Balken für den verbrauchten Anteil und die
-  **Reichweite** „reicht bis …“ = errechneter Termin der nächsten Aufladung bzw. „Guthaben leer“ aus der Prognose (rot, wenn er
-  weniger als 30 Tage entfernt ist). Umgerechnet mit dem festen Kurs aus dem Panel Guthaben („Kachel auf der Startseite: 1 $ in €“,
+  n8n beim Auslesen der Belege in Paperless. Abgeholt werden die von OpenAI berechneten Kosten; das Kapitel zeigt beide
+  Anbieter getrennt, das Diagramm gestapelt. Eigenes Panel „Guthaben bei OpenAI“ (Start,
+  Aufladung, Prognose). Kosten von Schlüsseln außerhalb der Auswahl meldet das Kapitel als „Nicht mitgezählt“.
+  Migrationen `040_ki_openai.sql`, `041_ki_openai_guthaben.sql`.
+- **Kachel auf der Startseite** (TC Oberthal): „KI-Verbrauch“ steht doppelt breit direkt hinter der Kachel *Einstellungen* und öffnet
+  mit einem Klick das Kapitel (`/admin/einstellungen?kapitel=tco.claude`). Claude und OpenAI stehen nebeneinander, je mit
+  **Restguthaben in Euro** („übrig von …“ = Startguthaben plus Aufladungen), Balken für den verbrauchten Anteil und **Reichweite**
+  „reicht bis …“ = errechneter Termin der nächsten Aufladung bzw. „Guthaben leer“ (rot unter 30 Tagen). Ohne Startguthaben stehen die
+  Kosten des Monats da. Umgerechnet mit dem festen Kurs aus dem Panel Guthaben („Kachel auf der Startseite: 1 $ in €“,
   leer = Vorgabe 0,87; Migration `034_ki_eurkurs.sql`). Sichtbar mit `tco.kiverbrauch:display`, per Stern als Favorit anpinnbar.
-  Technisch eine *Zusatzkachel* (`WebModule.startKacheln`, `ZusatzTile` in `web/src/components/Tile.tsx`): keine eigene App,
-  sondern ein Absprung hinter der Kachel einer App (`neben`).
+  Technisch eine *Zusatzkachel* (`WebModule.startKacheln` mit `breit`, `ZusatzTile` in `web/src/components/Tile.tsx`).
 - **Täglicher Abruf:** Job `core.kiverbrauch.abruf` (Administration → System → Jobs, täglich 04:47) holt für jede Anwendung
   mit Admin-Schlüssel die letzten 7 Tage. Fehler stehen im Lauf und im Kapitel („Letzter Abruf fehlgeschlagen“).
 - **Rechte je Anwendung** (Bereich „Einstellungen“, App „Claude-Verbrauch“): `<modul>.kiverbrauch:display` (ansehen),

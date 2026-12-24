@@ -178,6 +178,25 @@ export function zeilenAusKosten(buckets: OpenaiBucket[], namen: OpenaiNamen, aus
   return [...out.values()].filter((z) => z.kosten_usd || z.input || z.output || z.cache_lesen || z.cache_schreiben);
 }
 
+export interface OpenaiAusgelassen { id: string; name: string | null; kosten: number }
+
+/**
+ * Kosten, die OpenAI meldet, die aber wegen der Auswahl nicht zählen – je API-Schlüssel (ohne Schlüssel: je Projekt), größte zuerst.
+ * Sonst fiele ein neuer, noch nicht eingetragener Schlüssel nicht auf: der Abruf gelingt, die Kosten stehen auf 0.
+ */
+export function kostenAusgelassen(buckets: OpenaiBucket[], namen: OpenaiNamen, auswahl: string[]): OpenaiAusgelassen[] {
+  if (!auswahl.length) return [];
+  const gezaehlt = new Set(zeilenAusKosten(buckets, namen, auswahl).map((z) => z.api_key_id));
+  const out = new Map<string, OpenaiAusgelassen>();
+  for (const z of zeilenAusKosten(buckets, namen, [])) {
+    if (gezaehlt.has(z.api_key_id) || !z.kosten_usd) continue;
+    const a = out.get(z.api_key_id) ?? { id: z.api_key_id, name: z.api_key_name, kosten: 0 };
+    a.kosten += z.kosten_usd;
+    out.set(z.api_key_id, a);
+  }
+  return [...out.values()].sort((a, b) => b.kosten - a.kosten);
+}
+
 /** Admin-Schlüssel von OpenAI plausibel? Liefert den Fehlertext oder null. */
 export function openaiSchluesselFehler(s: string): string | null {
   const t = s.trim();
