@@ -67,8 +67,20 @@ export interface KachelInhalt {
   zeileState?: TileKpi['state'];
 }
 
-/** Block einer breiten Zusatzkachel, z. B. ein Anbieter: Name, Kennzahl, Balken (Anteil 0–1) und eine Zeile (z. B. Reichweite) */
-export interface KachelBlock extends KachelInhalt { name: string }
+/** Block einer Karte, z. B. ein Anbieter: Name, Kennzahl, Balken (Anteil 0–1) und eine Zeile (z. B. Reichweite); `farbe` wie im Diagramm */
+export interface KachelBlock extends KachelInhalt { name: string; farbe?: number }
+
+/** Inhalt einer Karte auf der Startseite: Blöcke nebeneinander, darunter ein gestapeltes Säulendiagramm mit Überschrift */
+export interface KachelKarte {
+  bloecke: KachelBlock[];
+  diagramm?: {
+    titel: string;
+    punkte: { key: string; label: string }[];
+    stapel: { name: string; farbe: number; werte: number[] }[];
+    achsenText: (v: number) => string;
+    tooltip: (i: number) => string;
+  };
+}
 
 /**
  * Zusätzliche Kachel auf der Startseite, die keine eigene App ist, sondern in eine App springt (z. B. ein Kapitel der
@@ -83,9 +95,9 @@ export interface StartKachel {
   permission: string;
   /** Pfad der App, hinter deren Kachel diese steht */
   neben: string;
-  inhalt: () => Promise<KachelInhalt | KachelBlock[]>;
-  /** doppelt breite Kachel; `inhalt` liefert dann Blöcke, die nebeneinander stehen */
-  breit?: boolean;
+  inhalt: () => Promise<KachelInhalt | KachelKarte>;
+  /** Karte über zwei Spalten und zwei Zeilen; `inhalt` liefert dann eine KachelKarte */
+  karte?: boolean;
 }
 
 /** Kapitel der App „Einstellungen“ (#232, E1): Ein Modul meldet seine Einstellungen als Kapitel an, statt eine eigene App dafür zu führen */

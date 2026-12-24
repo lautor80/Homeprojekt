@@ -15,7 +15,7 @@ export interface SaeulenLinie { name: string; werte: (number | null)[] }
  * Eine Reihe: `wert` je Punkt. Gestapelt: `stapel` (Teile von unten nach oben, dann mit Legende); dazu optional eine `linie`
  * als gestrichelte Stufe (z. B. Kapazitätsplanung: Bedarf gestapelt, Angebot als Linie). `onKlick` macht die Säulen anklickbar.
  */
-export function Saeulen({ titel, punkte, achsenText, tooltip, farbe = 1, stapel, linie, onKlick, gewaehlt }: {
+export function Saeulen({ titel, punkte, achsenText, tooltip, farbe = 1, stapel, linie, onKlick, gewaehlt, hoehe, ohneLegende }: {
   titel: string;
   punkte: { key: string; label: string; wert?: number }[];
   /** Beschriftung der Werteachse (z. B. „12 Tsd.“) */
@@ -29,6 +29,10 @@ export function Saeulen({ titel, punkte, achsenText, tooltip, farbe = 1, stapel,
   onKlick?: (i: number) => void;
   /** hervorgehobene Säule */
   gewaehlt?: number | null;
+  /** Höhe der Zeichenfläche in Pixeln (Vorgabe 260, schmal 220) – kleiner z. B. in einer Karte der Startseite */
+  hoehe?: number;
+  /** ohne Legende, wenn die Farben schon daneben erklärt sind */
+  ohneLegende?: boolean;
 }) {
   const [ref, breite] = useBreite();
   const schmal = useUnterGrenze(zeichenBreite(breite, 960), 500);
@@ -38,8 +42,8 @@ export function Saeulen({ titel, punkte, achsenText, tooltip, farbe = 1, stapel,
   const W = zeichenBreite(breite, 960);
   const L = schmal ? 52 : 64, R = 10, T = 12, B = 30;
   const namen = [...(stapel ? teile.map((t) => t.name) : []), ...(linie ? [linie.name] : [])];
-  const leg = namen.length ? legende(namen, L, W - R, 0) : null;
-  const H0 = schmal ? 220 : 260, H = H0 + (leg ? leg.hoehe + 6 : 0);
+  const leg = namen.length && !ohneLegende ? legende(namen, L, W - R, 0) : null;
+  const H0 = hoehe ?? (schmal ? 220 : 260), H = H0 + (leg ? leg.hoehe + 6 : 0);
   const hoechst = Math.max(1e-9, ...punkte.map((_, i) => summe(i)), ...(linie?.werte.filter((v): v is number => v != null) ?? []));
   const a = achse(0, hoechst);
   const slot = (W - L - R) / punkte.length, bw = Math.max(1.5, slot * 0.72);
