@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../auth.js';
 import { BusinessError } from '../errors.js';
 import { funktionAusText, rechtAbgeschaltet } from '../funktionsschalter.js';
-import { abrufen, auswerten, guthabenSpeichern, kiModulPruefen, MASKE, openaiZugangSpeichern, zugangLesen, zugangSpeichern } from '../lib/kiverbrauch.js';
+import { abrufen, auswerten, guthabenSpeichern, kiModulPruefen, MASKE, openaiGuthabenSpeichern, openaiZugangSpeichern, zugangLesen, zugangSpeichern } from '../lib/kiverbrauch.js';
 import { auswahlLesen, eurKurs, kiRecht } from '../lib/kiverbrauch-logik.js';
 
 /**
@@ -12,6 +12,12 @@ import { auswahlLesen, eurKurs, kiRecht } from '../lib/kiverbrauch-logik.js';
  */
 const modulParam = z.object({ modul: z.string().regex(/^[a-z][a-z0-9]*$/) });
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum JJJJ-MM-TT');
+
+/** Betrag in USD, leer = null */
+const betrag = z.coerce.number().min(0).max(1_000_000).nullish().transform((v) => v ?? null);
+const startFelder = { startDatum: datum.nullish().transform((v) => v || null), startBetrag: betrag, aufladungSchwelle: betrag, aufladungZiel: betrag };
+/** leere Texte aus dem Formular als null */
+const leerAlsNull = (body: unknown) => Object.fromEntries(Object.entries((body ?? {}) as Record<string, unknown>).map(([k, v]) => [k, v === '' ? null : v]));
 
 function pruefen(req: FastifyRequest, art: 'display' | 'edit'): string {
   const { modul } = modulParam.parse(req.params);
@@ -37,6 +43,7 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
         openai: {
           adminKey: zg.openai.admin_secret ? MASKE : '', auswahl: zg.openai.auswahl,
           abgerufenAm: zg.openai.abgerufen_am, fehler: zg.openai.fehler,
+          ausgelassen: zg.openai.ausgelassen, guthaben: zg.openai.guthaben,
         },
       },
       darfPflegen: can(req, kiRecht(modul, 'edit')) && !rechtAbgeschaltet(kiRecht(modul, 'edit')),
@@ -68,15 +75,21 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
   /** Startguthaben, automatische Aufladung, Saisonzuschlag der Prognose und Euro-Kurs sichern (Beträge in USD; alles leer = kein Guthaben führen) */
   app.put('/api/kiverbrauch/:modul/guthaben', { preHandler: requireAuth() }, async (req) => {
     const modul = pruefen(req, 'edit');
-    const betrag = z.coerce.number().min(0).max(1_000_000).nullish().transform((v) => v ?? null);
     const monat = z.coerce.number().int().min(1, 'Monat 1–12').max(12, 'Monat 1–12').nullish().transform((v) => v ?? null);
     const b = z.object({
-      startDatum: datum.nullish().transform((v) => v || null),
-      startBetrag: betrag, aufladungSchwelle: betrag, aufladungZiel: betrag,
+      ...startFelder,
       saisonZuschlag: betrag, saisonVon: monat, saisonBis: monat,
       eurKurs: z.coerce.number().min(0).max(100).nullish().transform((v) => v ?? null),
-    }).parse(Object.fromEntries(Object.entries((req.body ?? {}) as Record<string, unknown>).map(([k, v]) => [k, v === '' ? null : v])));
+    }).parse(leerAlsNull(req.body));
     await change(req, (tx) => guthabenSpeichern(tx, modul, b, req.user?.username ?? 'system'), { reason: `Claude-Guthaben ${modul}` });
+    return { ok: true };
+  });
+
+  /** Startguthaben und automatische Aufladung bei OpenAI sichern */
+  app.put('/api/kiverbrauch/:modul/guthaben-openai', { preHandler: requireAuth() }, async (req) => {
+    const modul = pruefen(req, 'edit');
+    const b = z.object(startFelder).parse(leerAlsNull(req.body));
+    await change(req, (tx) => openaiGuthabenSpeichern(tx, modul, b, req.user?.username ?? 'system'), { reason: `OpenAI-Guthaben ${modul}` });
     return { ok: true };
   });
 

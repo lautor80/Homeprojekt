@@ -24,7 +24,9 @@ Admin-Schlüssel, eigene Auswahl der API-Schlüssel, eigene Daten, eigene Rechte
   Unter 14 Tagen Datenbasis als „unsicher“ gekennzeichnet. Migration `023_ki_prognose.sql`.
 - **OpenAI:** Panel „Zugang zu OpenAI“ mit eigenem Admin-Schlüssel (`sk-admin-…`). Das Portal nutzt OpenAI nicht selbst, wohl aber
   n8n beim Auslesen der Belege in Paperless. Abgeholt werden die von OpenAI berechneten Kosten; das Kapitel zeigt Summe, „davon
-  Claude“ und „davon OpenAI“, die Kachel „OpenAI <Monat>: … €“. Guthaben und Prognose bleiben bei Anthropic. Migration `040_ki_openai.sql`.
+  Claude“ und „davon OpenAI“, die Kachel „OpenAI <Monat>: … €“. Eigenes Panel „Guthaben bei OpenAI“ (Start,
+  Aufladung, Prognose). Kosten von Schlüsseln außerhalb der Auswahl meldet das Kapitel als „Nicht mitgezählt“.
+  Migrationen `040_ki_openai.sql`, `041_ki_openai_guthaben.sql`.
 - **Kachel auf der Startseite** (TC Oberthal): „Claude-Verbrauch“ steht direkt hinter der Kachel *Einstellungen* und öffnet
   mit einem Klick das Kapitel (`/admin/einstellungen?kapitel=tco.claude`). Sie zeigt das **genutzte Guthaben in Euro** seit dem
   Startdatum („genutzt von …“ = Startguthaben plus Aufladungen), darunter einen Balken für den verbrauchten Anteil und die

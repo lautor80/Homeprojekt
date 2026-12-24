@@ -1,6 +1,6 @@
 # Claude-Verbrauch je API-Schlüssel
 
-Stand: 2026-12-23 · Ort: Administration → Einstellungen → *Anwendung* → **Claude-Verbrauch**
+Stand: 2026-12-24 · Ort: Administration → Einstellungen → *Anwendung* → **Claude-Verbrauch**
 
 ## Zweck
 
@@ -48,8 +48,15 @@ fehlen, holt das Portal sie von OpenAI ab, sobald im Panel „Zugang zu OpenAI�
   Organisation. Der Projekt-Schlüssel, mit dem n8n arbeitet, reicht nicht.
 - **Auswahl:** Name oder Id von API-Schlüsseln oder Projekten; leer = alle Kosten der Organisation.
 - **Anzeige:** Kosten = Claude + OpenAI, daneben „davon Claude“ und „davon OpenAI“; Tabellen mit Spalte „Anbieter“;
-  Diagramm mit der Summe. Guthaben und Prognose betreffen weiter nur Anthropic. Die Kachel der Startseite zeigt zusätzlich
+  Diagramm mit der Summe. Die Kachel der Startseite zeigt zusätzlich
   „OpenAI <Monat>: … €“.
+- **Guthaben:** Panel „Guthaben bei OpenAI“ mit Startdatum, Startguthaben und automatischer Aufladung, getrennt von Claude. Rechnung und
+  Prognose wie dort (`guthabenBerechnen`, `prognoseBerechnen`), ohne Saisonzuschlag. Abgezogen werden nur die Kosten der ausgewählten
+  Schlüssel. Ein monatliches Limit der Aufladung bei OpenAI wird nicht berücksichtigt. `PUT /api/kiverbrauch/:modul/guthaben-openai`,
+  Migration `041_ki_openai_guthaben.sql`.
+- **Hinweis „Nicht mitgezählt“:** Meldet OpenAI Kosten für Schlüssel außerhalb der Auswahl, stehen sie nach dem Abruf mit Name und Betrag
+  oben im Kapitel (`kostenAusgelassen`, Spalte `openai_ausgelassen`). Anlass am 24.12.2026: OpenAI zeigte 1,11 $ für den neuen Schlüssel
+  „Paperless_GPT“, das Portal 0 $, weil nur ältere Schlüssel eingetragen waren.
 - Ein Abruf („Jetzt abrufen“, täglicher Job) holt beide Anbieter. Scheitert einer, bleiben die Daten des anderen aktuell;
   der Fehler steht je Anbieter im Kapitel.
 - Ablage: `core.ki_verbrauch` mit `anbieter` und `kosten_usd`, Zugang in `core.ki_zugang` (`openai_admin_secret` maskiert und

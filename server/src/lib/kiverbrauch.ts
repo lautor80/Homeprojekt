@@ -4,9 +4,9 @@ import { BusinessError } from '../errors.js';
 import { activeModules } from '../modules.js';
 import { rechtAbgeschaltet } from '../funktionsschalter.js';
 import {
-  abrufPlan, abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenUsd, openaiFehlerText, openaiSchluesselFehler, prognoseBerechnen,
+  abrufPlan, abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenAusgelassen, kostenUsd, openaiFehlerText, openaiSchluesselFehler, prognoseBerechnen,
   tokens, usd, zeilenAusBericht, zeilenAusKosten,
-  type Anbieter, type BerichtBucket, type BucketBreite, type GuthabenEinstellung, type GuthabenStand, type OpenaiBucket, type OpenaiNamen, type OpenaiZeile, type Prognose, type VerbrauchZeile,
+  type Anbieter, type BerichtBucket, type BucketBreite, type GuthabenEinstellung, type GuthabenStand, type OpenaiAusgelassen, type OpenaiBucket, type OpenaiNamen, type OpenaiZeile, type Prognose, type VerbrauchZeile,
 } from './kiverbrauch-logik.js';
 
 /**
@@ -19,7 +19,7 @@ import {
  * Der Admin-Schlüssel verlässt den Server nie (Oberfläche: maskiert).
  *
  * Dazu die Kosten von OpenAI (Costs-API, eigener Admin-Schlüssel): Das Portal ruft OpenAI selbst nicht auf, wohl aber n8n
- * beim Auslesen der Belege in Paperless (docs/n8n/QUALIFIZIERUNG.md). Das Guthaben betrifft nur Anthropic.
+ * beim Auslesen der Belege in Paperless (docs/n8n/QUALIFIZIERUNG.md). Das Guthaben wird je Anbieter getrennt geführt.
  */
 
 export const ANTHROPIC_API = 'https://api.anthropic.com';
@@ -38,7 +38,9 @@ export function kiModulPruefen(modul: string) {
 
 export interface Zugang {
   modul: string; admin_secret: string | null; api_keys: string[]; abgerufen_am: Date | null; abruf_fehler: string | null;
-  openai: { admin_secret: string | null; auswahl: string[]; abgerufen_am: Date | null; fehler: string | null };
+  openai: { admin_secret: string | null; auswahl: string[]; abgerufen_am: Date | null; fehler: string | null;
+    /** Kosten des letzten Abrufs außerhalb der Auswahl */
+    ausgelassen: OpenaiAusgelassen[]; guthaben: GuthabenEinstellung };
   guthaben: GuthabenEinstellung;
 }
 
@@ -47,17 +49,22 @@ export async function zugangLesen(modul: string, db: Tx = sql as unknown as Tx):
                               to_char(guthaben_start_datum, 'YYYY-MM-DD') as start_datum, guthaben_start_usd::float8 as start_betrag,
                               aufladung_schwelle_usd::float8 as schwelle, aufladung_ziel_usd::float8 as ziel,
                               saison_zuschlag_usd::float8 as saison_zuschlag, saison_von, saison_bis, eur_je_usd::float8 as eur_kurs,
-                              openai_admin_secret, openai_auswahl, openai_abgerufen_am, openai_fehler
+                              openai_admin_secret, openai_auswahl, openai_abgerufen_am, openai_fehler, openai_ausgelassen,
+                              to_char(openai_start_datum, 'YYYY-MM-DD') as openai_start_datum, openai_start_usd::float8 as openai_start,
+                              openai_schwelle_usd::float8 as openai_schwelle, openai_ziel_usd::float8 as openai_ziel
                        from core.ki_zugang where modul = ${modul}`;
   const r = zeile as Record<string, any> | undefined;  
   if (!r) {
     return { modul, admin_secret: null, api_keys: [], abgerufen_am: null, abruf_fehler: null,
-      openai: { admin_secret: null, auswahl: [], abgerufen_am: null, fehler: null },
+      openai: { admin_secret: null, auswahl: [], abgerufen_am: null, fehler: null, ausgelassen: [],
+        guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null } },
       guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null, saisonZuschlag: null, saisonVon: null, saisonBis: null, eurKurs: null } };
   }
   return {
     modul, admin_secret: entschluesseln(r.admin_secret), api_keys: r.api_keys, abgerufen_am: r.abgerufen_am, abruf_fehler: r.abruf_fehler,
-    openai: { admin_secret: entschluesseln(r.openai_admin_secret), auswahl: r.openai_auswahl, abgerufen_am: r.openai_abgerufen_am, fehler: r.openai_fehler },
+    openai: { admin_secret: entschluesseln(r.openai_admin_secret), auswahl: r.openai_auswahl, abgerufen_am: r.openai_abgerufen_am, fehler: r.openai_fehler,
+      ausgelassen: r.openai_ausgelassen ?? [],
+      guthaben: { startDatum: r.openai_start_datum ?? null, startBetrag: r.openai_start ?? null, aufladungSchwelle: r.openai_schwelle ?? null, aufladungZiel: r.openai_ziel ?? null } },
     guthaben: {
       startDatum: r.start_datum ?? null, startBetrag: r.start_betrag ?? null, aufladungSchwelle: r.schwelle ?? null, aufladungZiel: r.ziel ?? null,
       saisonZuschlag: r.saison_zuschlag ?? null, saisonVon: r.saison_von ?? null, saisonBis: r.saison_bis ?? null,
@@ -78,6 +85,17 @@ export async function guthabenSpeichern(tx: Tx, modul: string, g: GuthabenEinste
              aufladung_schwelle_usd = excluded.aufladung_schwelle_usd, aufladung_ziel_usd = excluded.aufladung_ziel_usd,
              saison_zuschlag_usd = excluded.saison_zuschlag_usd, saison_von = excluded.saison_von, saison_bis = excluded.saison_bis,
              eur_je_usd = excluded.eur_je_usd,
+             geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
+}
+
+/** Startguthaben und automatische Aufladung bei OpenAI sichern (alles leer = kein Guthaben führen) */
+export async function openaiGuthabenSpeichern(tx: Tx, modul: string, g: GuthabenEinstellung, wer: string): Promise<void> {
+  const f = guthabenFehler(g);
+  if (f) throw new BusinessError(f);
+  await tx`insert into core.ki_zugang (modul, openai_start_datum, openai_start_usd, openai_schwelle_usd, openai_ziel_usd, geaendert_am, geaendert_von)
+           values (${modul}, ${g.startDatum}::date, ${g.startBetrag}, ${g.aufladungSchwelle}, ${g.aufladungZiel}, now(), ${wer})
+           on conflict (modul) do update set openai_start_datum = excluded.openai_start_datum, openai_start_usd = excluded.openai_start_usd,
+             openai_schwelle_usd = excluded.openai_schwelle_usd, openai_ziel_usd = excluded.openai_ziel_usd,
              geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
 }
 
@@ -245,20 +263,25 @@ export interface AbrufErgebnis { zeilen: number; summe: number; text: string }
 async function abrufenOpenai(modul: string, tage: number, z: Zugang): Promise<AbrufErgebnis> {
   const { von } = abrufZeitraum(tage);
   const key = z.openai.admin_secret!;
-  let zeilen: OpenaiZeile[];
+  let zeilen: OpenaiZeile[], ausgelassen: OpenaiAusgelassen[];
   try {
     const buckets = await openaiKosten(key, von);
-    zeilen = zeilenAusKosten(buckets, await openaiNamen(key, buckets, z.openai.auswahl), z.openai.auswahl);
+    const namen = await openaiNamen(key, buckets, z.openai.auswahl);
+    zeilen = zeilenAusKosten(buckets, namen, z.openai.auswahl);
+    ausgelassen = kostenAusgelassen(buckets, namen, z.openai.auswahl);
   } catch (e) {
     await sql`update core.ki_zugang set openai_fehler = ${(e as Error).message} where modul = ${modul}`;
     throw e;
   }
   await sql.begin(async (tx) => {
     await zeilenErsetzen(tx as unknown as Tx, modul, 'openai', von, zeilen);
-    await tx`update core.ki_zugang set openai_abgerufen_am = now(), openai_fehler = null where modul = ${modul}`;
+    await tx`update core.ki_zugang set openai_abgerufen_am = now(), openai_fehler = null,
+               openai_ausgelassen = ${tx.json(ausgelassen as never)} where modul = ${modul}`;
   });
   const summe = zeilen.reduce((s, x) => s + x.input + x.output + x.cache_schreiben + x.cache_lesen, 0);
-  return { zeilen: zeilen.length, summe, text: `OpenAI ${usd(zeilen.reduce((s, x) => s + x.kosten_usd, 0))} seit ${von.toISOString().slice(0, 10)}` };
+  const fehlt = ausgelassen.reduce((s, a) => s + a.kosten, 0);
+  return { zeilen: zeilen.length, summe, text: `OpenAI ${usd(zeilen.reduce((s, x) => s + x.kosten_usd, 0))} seit ${von.toISOString().slice(0, 10)}`
+    + (fehlt ? ` (${usd(fehlt)} außerhalb der Auswahl)` : '') };
 }
 
 /**
@@ -330,6 +353,9 @@ export interface Auswertung {
   guthaben: GuthabenStand | null;
   /** Hochrechnung: wie lange reicht das Guthaben beim bisherigen Verbrauch (aus dem Stand des letzten Abrufs) */
   prognose: Prognose | null;
+  /** dasselbe für OpenAI */
+  openaiGuthaben: GuthabenStand | null;
+  openaiPrognose: Prognose | null;
 }
 
 interface Roh { anbieter: Anbieter; kosten_usd: number | null; tag: string; api_key_id: string; api_key_name: string | null; modell: string; input: number; output: number; cache_schreiben: number; cache_lesen: number }
@@ -357,23 +383,22 @@ const rohLesen = (modul: string, von: string, bis: string) => sql`
 
 /**
  * Verbrauch der Anwendung im Zeitraum [von, bis] (Tage einschließlich) – je Schlüssel, je Modell und je Tag, jeweils mit
- * Kosten in USD (Claude zu Listenpreisen, OpenAI wie berechnet). Dazu das geschätzte Guthaben bei Anthropic (unabhängig vom Zeitraum: vom Startdatum bis heute) und die
+ * Kosten in USD (Claude zu Listenpreisen, OpenAI wie berechnet). Dazu das geschätzte Guthaben je Anbieter (unabhängig vom Zeitraum: vom Startdatum bis heute) und die
  * Prognose, wie lange es reicht – gerechnet aus dem Stand des letzten Abrufs, also mit jedem Abruf neu.
  */
 export async function auswerten(modul: string, von: string, bis: string, heute = new Date().toISOString().slice(0, 10)): Promise<Auswertung> {
   const z = await zugangLesen(modul);
-  const [roh, seitStart] = await Promise.all([
-    rohLesen(modul, von, bis),
-    z.guthaben.startDatum ? rohLesen(modul, z.guthaben.startDatum, heute > z.guthaben.startDatum ? heute : z.guthaben.startDatum) : Promise.resolve([] as Roh[]),
-  ]);
+  const seit = (start: string | null) => start ? rohLesen(modul, start, heute > start ? heute : start) : Promise.resolve([] as Roh[]);
+  const [roh, seitStart, seitStartOpenai] = await Promise.all([rohLesen(modul, von, bis), seit(z.guthaben.startDatum), seit(z.openai.guthaben.startDatum)]);
   const ohne = ({ erste: _e, ...r }: Summen & MitKosten & { erste: Roh }) => r;
   const schluessel = gruppieren(roh, (x) => `${x.anbieter}|${x.api_key_id}`)
     .map((g) => ({ anbieter: g.erste.anbieter, api_key_id: g.erste.api_key_id, api_key_name: g.erste.api_key_name, ...ohne(g) }))
     .sort((a, b) => b.summe - a.summe);
   const modelle = gruppieren(roh, (x) => `${x.anbieter}|${x.modell}`).map((g) => ({ anbieter: g.erste.anbieter, modell: g.erste.modell, ...ohne(g) })).sort((a, b) => b.summe - a.summe);
   const tage = gruppieren(roh, (x) => x.tag).map((g) => ({ tag: g.erste.tag, summe: g.summe, kosten: g.kosten ?? 0 }));
-  const kostenJeTag = gruppieren(seitStart.filter((x) => x.anbieter === 'anthropic'), (x) => x.tag).map((g) => ({ tag: g.erste.tag, kosten: g.kosten ?? 0 }));
-  const guthaben = guthabenBerechnen(z.guthaben, kostenJeTag);
+  const kostenJeTag = (zeilen: Roh[], a: Anbieter) => gruppieren(zeilen.filter((x) => x.anbieter === a), (x) => x.tag).map((g) => ({ tag: g.erste.tag, kosten: g.kosten ?? 0 }));
+  const guthaben = guthabenBerechnen(z.guthaben, kostenJeTag(seitStart, 'anthropic'));
+  const openaiGuthaben = guthabenBerechnen(z.openai.guthaben, kostenJeTag(seitStartOpenai, 'openai'));
   const summeKosten = (a: Anbieter) => modelle.reduce((s, m) => s + (m.anbieter === a ? m.kosten ?? 0 : 0), 0);
   const kostenJe = { anthropic: summeKosten('anthropic'), openai: summeKosten('openai') };
   return {
@@ -382,5 +407,7 @@ export async function auswerten(modul: string, von: string, bis: string, heute =
     ohnePreis: modelle.filter((m) => m.ohnePreis > 0).map((m) => m.modell),
     guthaben,
     prognose: prognoseBerechnen(z.guthaben, guthaben, z.abgerufen_am),
+    openaiGuthaben,
+    openaiPrognose: prognoseBerechnen(z.openai.guthaben, openaiGuthaben, z.openai.abgerufen_am),
   };
 }
