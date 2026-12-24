@@ -119,3 +119,25 @@ export async function sumupErsatz(db: Db, datum: string, betrag: number, kontoSu
     herkunft: `Regel: SumUp-Auszahlung nicht gefunden – Online-Zahlungen bis ${dat(vortag)} (${eur(online)}) herausgerechnet, Rest Theke; bitte mit der SumUp-Auszahlung prüfen und Gebühren eintragen`,
   };
 }
+
+/**
+ * Beim Buchen einer Bankgutschrift: gehört sie zu einer gespeicherten SumUp-Auszahlung (Summe passt wie in der Vorbelegung),
+ * merkt sich die Auszahlung den FI-Beleg. Damit kennt das Clubhaus den Stand „gebucht“ je Kartenzahlung und ordnet sie dem
+ * Monat ihres Zahlungstags zu (clubhaus/geldeingang.ts). Liefert den Auszahlungstag oder null.
+ */
+export async function sumupVerknuepfen(tx: Db, internenr: string, datum: string, betrag: number): Promise<string | null> {
+  const rows = await tx`select typ, code, to_char(datum, 'YYYY-MM-DD') as datum, betrag::float8 as betrag, gebuehr::float8 as gebuehr
+                          from tco.su_auszahlungen where datum between ${addTage(datum, -7)} and ${datum} and status <> 'FAILED' and internenr is null
+                         order by datum desc`;
+  for (const tag of [...new Set(rows.map((r) => r.datum as string))]) {
+    if (!aufteilen(rows.filter((r) => r.datum === tag) as unknown as SuEintrag[], betrag, new Set())) continue;
+    await tx`update tco.su_auszahlungen set internenr = ${internenr} where datum = ${tag} and internenr is null and status <> 'FAILED'`;
+    return tag;
+  }
+  return null;
+}
+
+/** Storno des FI-Belegs: die Auszahlung ist wieder ungebucht */
+export async function sumupVerknuepfungLoesen(tx: Db, internenr: string): Promise<void> {
+  await tx`update tco.su_auszahlungen set internenr = null where internenr = ${internenr}`;
+}

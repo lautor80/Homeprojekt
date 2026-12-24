@@ -1,0 +1,39 @@
+/* Clubhaus, neue Ansicht (24.12.2026): Aufgabenleiste, Abrechnung mit der Wirtin, Geldeingang, Einkauf */
+.portal-chn { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; font-size: var(--sapFontSize, 0.875rem); }
+.portal-chn__karte { background: var(--sapList_Background, #fff); border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: var(--portal-radius, 0.75rem); min-width: 0; }
+.portal-chn__block { padding: 1rem; display: flex; flex-direction: column; gap: 0.625rem; }
+.portal-chn__leise { color: var(--sapContent_LabelColor); }
+.portal-chn__klein { font-size: var(--sapFontSmallSize, 0.75rem); }
+.portal-chn__zahl { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.portal-chn__aufgaben { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.75rem; }
+.portal-chn__aufgabe { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 1rem; min-height: 3.25rem; font: inherit; text-align: left; color: var(--sapTextColor); cursor: pointer; }
+.portal-chn__aufgabe:hover { background: var(--sapList_Hover_Background, #eaecee); }
+.portal-chn__aufgabe:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0032a5); outline-offset: -2px; }
+.portal-chn__aufgabe > :first-child { font-size: var(--sapFontHeader2Size, 1.5rem); font-weight: 700; color: var(--sapCriticalTextColor, #a93e00); min-width: 1.5rem; }
+.portal-chn__aufgabe--leer > :first-child { color: var(--sapPositiveTextColor, #256f3a); }
+.portal-chn__aufgabe b, .portal-chn__aufgabe small { display: block; }
+.portal-chn__leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.portal-chn__stand { margin-left: auto; text-align: right; }
+.portal-chn__stand b { display: block; font-size: var(--sapFontHeader4Size, 1.125rem); }
+.portal-chn__teilung { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+@media (min-width: 1101px) { .portal-chn__teilung { grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); } }
+.portal-chn__spalte { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.portal-chn__tab { width: 100%; border-collapse: collapse; }
+.portal-chn__tab th, .portal-chn__tab td { padding: 0.5rem 0.875rem; border-top: 1px solid var(--sapList_BorderColor, #e5e5e5); text-align: left; font-weight: 400; vertical-align: top; }
+.portal-chn__tab thead th { background: var(--sapNeutralBackground, #eff1f2); font-weight: 600; border-top: 0; }
+.portal-chn__tab td:nth-child(2), .portal-chn__tab th:nth-child(2) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.portal-chn__tab td:nth-child(3) { color: var(--sapContent_LabelColor); }
+.portal-chn__tab tr.portal-chn__summe > * { font-weight: 700; background: var(--sapNeutralBackground, #eff1f2); }
+.portal-chn__tab tr.portal-chn__ende > * { font-weight: 700; background: var(--sapWarningBackground, #fff8d6); }
+.portal-chn__ein { color: var(--sapPositiveTextColor, #256f3a); }
+.portal-chn__drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.portal-chn__drei > div { background: var(--sapNeutralBackground, #eff1f2); border-radius: 0.5rem; padding: 0.5rem 0.625rem; min-width: 0; }
+.portal-chn__drei b { display: block; }
+.portal-chn__paar { display: flex; justify-content: space-between; gap: 0.75rem; }
+.portal-chn__hinweis { background: var(--sapWarningBackground, #fff8d6); color: var(--sapCriticalTextColor, #a93e00); border-radius: 0.5rem; padding: 0.625rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.portal-chn__marke { display: inline-block; padding: 0.0625rem 0.5rem; border-radius: 0.375rem; font-weight: 600; white-space: nowrap; background: var(--sapWarningBackground, #fff8d6); color: var(--sapCriticalTextColor, #a93e00); }
+.portal-chn__knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.portal-chn__rg { display: flex; gap: 1rem; align-items: stretch; min-width: 0; }
+.portal-chn__rg > :first-child { flex: 1 1 36rem; min-width: 0; }
+.portal-chn__rg > :last-child { flex: 1 1 26rem; min-width: 0; position: sticky; top: 0; align-self: flex-start; }
+@media (max-width: 1100px) { .portal-chn__rg { flex-direction: column; } .portal-chn__rg > :last-child { position: static; align-self: stretch; } }

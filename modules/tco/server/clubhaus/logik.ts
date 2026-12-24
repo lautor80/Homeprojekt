@@ -1,6 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, runden } from '../format.js';
 import type { Db, Verein } from '../verein.js';
+import { einzahlungenJahr, fruehesterZahlungsmonat, OHNE_STORNO } from './geldeingang.js';
 import { abweichendAbgerechnet, produktZuText, zeileZuordnen, zuordnungFinden, norm, type Zuordnung, type ZeileErgebnis, type ZuordnungKontext } from './zuordnung.js';
 
 /**
@@ -16,10 +17,10 @@ const MWST = 1.19;
 const TOL = 0.05;
 const MAX_TAGE = 60;
 
-export interface ChCfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string }
+export interface ChCfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string; /** Kartenzahlungen zählen ab diesem Monat (JJJJ-MM) am Zahlungstag, null = immer Buchungsmonat */ zahlungstag_ab: string | null }
 export const chCfg = (v: Verein): ChCfg => ({
   konto_einnahmen: v.ch_konto_einnahmen, konto_ware: v.ch_konto_ware, reinigung: Number(v.ch_reinigung),
-  provision: Number(v.ch_provision), wirt: v.ch_wirt, feld_json: v.ch_feld_json,
+  provision: Number(v.ch_provision), wirt: v.ch_wirt, feld_json: v.ch_feld_json, zahlungstag_ab: v.ch_zahlungstag_ab ?? null,
 });
 
 // ---------------------------------------------------------------------------
@@ -378,30 +379,30 @@ export interface Ford {
   einzahlungen: number; offene_posten: number; doc_id: number | null;
 }
 
-const montage = (jahr: number, monat: number) => {
+export const montage = (jahr: number, monat: number) => {
   let n = 0;
   const tage = new Date(Date.UTC(jahr, monat, 0)).getUTCDate();
   for (let d = 1; d <= tage; d++) if (new Date(Date.UTC(jahr, monat - 1, d)).getUTCDay() === 1) n++;
   return n;
 };
 
-async function uebertrag(tx: Db, jahr: number, monat: number): Promise<number> {
+export async function uebertrag(tx: Db, jahr: number, monat: number): Promise<number> {
   const [vj, vm] = monat === 1 ? [jahr - 1, 12] : [jahr, monat - 1];
   const r = await tx`select monat, offene_posten::float8 as op from tco.forderungen where jahr = ${vj} and monat in (${vm}, 13) order by monat`;
   return Number(r.find((x) => x.monat === vm)?.op ?? (vm === 12 ? r.find((x) => x.monat === 13)?.op : 0) ?? 0);
 }
 
-interface MonatWerte { ek: number; vk: number; reinigung: number; provision: number; forderung: number; einzahlungen: number }
+export interface MonatWerte { ek: number; vk: number; reinigung: number; provision: number; forderung: number; einzahlungen: number }
 
 /** Einzahlungen der Wirtin je Monat laut FI (Vorzeichen wie in der Forderungsliste: Einzahlung = negativ) */
-async function einzahlungenJeMonat(db: Db, konto: string, jahr: number): Promise<Map<number, number>> {
-  const r = await db`select monat::int as monat, coalesce(sum(betrag), 0)::float8 as s from tco.fibuchungen
-                      where konto = ${konto} and jahr = ${jahr} group by monat`;
-  return new Map(r.map((x): [number, number] => [Number(x.monat), -runden(Number(x.s))]));
+export async function einzahlungenJeMonat(db: Db, cfg: ChCfg, jahr: number): Promise<Map<number, number>> {
+  // Kartenzahlungen ab dem Stichtag im Monat des Zahlungstags statt im Buchungsmonat der Sammelgutschrift (clubhaus/geldeingang.ts)
+  const { gesamt } = await einzahlungenJahr(db, cfg.konto_einnahmen, jahr, cfg.zahlungstag_ab);
+  return new Map([...gesamt].map(([m, s]): [number, number] => [m, -runden(s)]));
 }
 
 /** Werte eines Monats: VK der eingekauften Getränke, Reinigung, Provision, Einzahlungen */
-async function monatRechnen(db: Db, cfg: ChCfg, g: Getraenk[], einz: Map<number, number>, jahr: number, m: number): Promise<MonatWerte> {
+export async function monatRechnen(db: Db, cfg: ChCfg, g: Getraenk[], einz: Map<number, number>, jahr: number, m: number): Promise<MonatWerte> {
   const von = `${jahr}-${String(m).padStart(2, '0')}-01`;
   const bis = new Date(Date.UTC(jahr, m, 0)).toISOString().slice(0, 10);
   const w = await db`select to_char(datum, 'YYYY-MM-DD') as datum, upper(produkt) as produkt, anzahl::float8 as anzahl, ekpreis::float8 as ekpreis
@@ -422,7 +423,7 @@ async function monatRechnen(db: Db, cfg: ChCfg, g: Getraenk[], einz: Map<number,
 export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, abMonat: number): Promise<void> {
   const cfg = chCfg(v);
   const g = await getraenkeLesen(tx);
-  const einz = await einzahlungenJeMonat(tx, cfg.konto_einnahmen, jahr);
+  const einz = await einzahlungenJeMonat(tx, cfg, jahr);
   let op = await uebertrag(tx, jahr, abMonat);
   for (let m = abMonat; m <= 12; m++) {
     const x = await monatRechnen(tx, cfg, g, einz, jahr, m);
@@ -438,6 +439,18 @@ export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, abMona
 }
 
 /**
+ * Nach dem Buchen oder Stornieren einer SumUp-Sammelgutschrift: Die Kartenzahlungen zählen im Monat ihres Zahlungstags, also auch
+ * rückwirkend in einem früheren Monat oder im Vorjahr. Damit gespeicherte Liste, Endübertrag und Vortrag dazu passen, wird ab dem
+ * frühesten Zahlungsmonat bis zum Buchungsjahr fortgeschrieben. `von` vorher mit `fruehesterZahlungsmonat` ermitteln (beim Storno
+ * vor dem Lösen der Verknüpfung).
+ */
+export async function forderungNachSumup(tx: Db, v: Verein, von: { jahr: number; monat: number } | null, buchJahr: number): Promise<void> {
+  if (!von || !chCfg(v).zahlungstag_ab) return;
+  for (let j = von.jahr; j <= buchJahr; j++) await forderungBerechnen(tx, v, j, j === von.jahr ? von.monat : 1);
+}
+export { fruehesterZahlungsmonat };
+
+/**
  * Aktueller Saldo gegenüber der Wirtin zum laufenden Monat des Stichtags (Kachel der Startseite) – nur lesend.
  * Die Forderungsliste wird nur beim Sichern einer Rechnung oder über „Berechnen“ fortgeschrieben; Einzahlungen, die
  * danach in FI gebucht wurden, fehlen dort. Der Saldo nimmt deshalb den Stand der Liste und ersetzt die Einzahlungen
@@ -447,7 +460,7 @@ export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, abMona
 export async function saldoAktuell(db: Db, v: Verein, stichtag: string): Promise<{ saldo: number; jahr: number; monat: number }> {
   const jahr = Number(stichtag.slice(0, 4)), monat = Number(stichtag.slice(5, 7));
   const cfg = chCfg(v);
-  const einz = await einzahlungenJeMonat(db, cfg.konto_einnahmen, jahr);
+  const einz = await einzahlungenJeMonat(db, cfg, jahr);
   const liste = await db`select monat::int as monat, coalesce(einzahlungen, 0)::float8 as einzahlungen, coalesce(offene_posten, 0)::float8 as op
                            from tco.forderungen where jahr = ${jahr} and monat between 1 and ${monat} order by monat`;
   let op: number;
@@ -484,9 +497,9 @@ export async function forderungenLesen(db: Db, jahr: number): Promise<Ford[]> {
 
 export async function einzahlungenLesen(db: Db, v: Verein, jahr: number, bisMonat: number) {
   const manuell = (v.fi_manuell_konten ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-  const r = await db`select to_char(datum, 'YYYY-MM-DD') as datum, text, betrag::float8 as betrag, gkonto, internenr
-                       from tco.fibuchungen where konto = ${v.ch_konto_einnahmen} and jahr = ${jahr} and monat <= ${bisMonat}
-                      order by datum, internenr`;
+  const r = await db`select to_char(b.datum, 'YYYY-MM-DD') as datum, b.text, b.betrag::float8 as betrag, b.gkonto, b.internenr
+                       from tco.fibuchungen b where b.konto = ${v.ch_konto_einnahmen} and b.jahr = ${jahr} and b.monat <= ${bisMonat} and ${OHNE_STORNO(db)}
+                      order by b.datum, b.internenr`;
   return r.map((x) => ({ ...x, bar: manuell.includes(x.gkonto ?? '') })) as unknown as { datum: string; text: string; betrag: number; gkonto: string; internenr: string; bar: boolean }[];
 }
 
@@ -519,7 +532,7 @@ export async function absatzLesen(db: Db, provisionProz: number) {
 // Paperless-Belege (Kandidaten über die FI-Zuordnung auf dem Wareneingangskonto)
 // ---------------------------------------------------------------------------
 
-export interface PlDoc { doknr: string; internenr: string | null; titel: string; created: string | null; betrag: number; auftragsnr: string; json: string | null }
+export interface PlDoc { doknr: string; internenr: string | null; titel: string; created: string | null; betrag: number; auftragsnr: string; json: string | null; /** Korrespondent in Paperless (Lieferant) */ korr?: number | null }
 
 export async function kandidatenIds(db: Db, v: Verein, jahr: number): Promise<{ doknr: string; internenr: string }[]> {
   const r = await db`select distinct on (ltrim(m.doknr, '0')) ltrim(m.doknr, '0') as doknr, m.internenr

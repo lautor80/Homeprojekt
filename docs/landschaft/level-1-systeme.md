@@ -230,7 +230,7 @@ flowchart LR
 | baukasten | 7 |
 | beitraege | 8 |
 | checklisten | 25 |
-| clubhaus | 24 |
+| clubhaus | 28 |
 | cockpit | 12 |
 | core:admin | 17 |
 | core:apikeys | 6 |

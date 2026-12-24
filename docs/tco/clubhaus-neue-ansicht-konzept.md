@@ -1,6 +1,6 @@
 # Clubhaus: Alternativvorschlag (Konzept, 24.12.2026)
 
-Stand: **Konzept, nichts umgesetzt.** Torsten, 24.12.2026: „Mach auch mal noch einen Alternativvorschlag für die Clubhausabrechnung. Betrachte auch die Zahlungen über SumUp. Fasse im Vorschlag Logiken und Apps zusammen, wo es Sinn macht.“ Die Entscheidungen vom selben Tag stehen im Abschnitt [Entscheidungen](#entscheidungen).
+Stand: **umgesetzt am 24.12.2026 als umschaltbare Ansicht** – was gebaut ist und was noch fehlt: [clubhaus-neue-ansicht.md](clubhaus-neue-ansicht.md). Torsten, 24.12.2026: „Mach auch mal noch einen Alternativvorschlag für die Clubhausabrechnung. Betrachte auch die Zahlungen über SumUp. Fasse im Vorschlag Logiken und Apps zusammen, wo es Sinn macht.“ Die Entscheidungen vom selben Tag stehen im Abschnitt [Entscheidungen](#entscheidungen).
 
 Entwurf (drei Bilder, Beispielzahlen): <https://claude.ai/artifact/4RjM8wdr77CR5jFQfbZ5ou>
 Vorbild für das Vorgehen: [FI-Belege: neue Ansicht](fi-belege-neue-ansicht.md) – erst Entwurf, dann umschaltbare Ansicht neben der bisherigen.
