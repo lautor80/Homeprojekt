@@ -77,7 +77,7 @@ export async function fiAnsichtRoutes(app: FastifyInstance) {
   });
 
   app.post('/fi/kein-beleg', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
-    const b = z.object({ internenr: z.array(nr).min(1).max(200), grund: z.string().trim().min(1, 'Bitte einen kurzen Grund angeben').max(200) }).parse(req.body);
+    const b = z.object({ internenr: z.array(nr).min(1).max(1000), grund: z.string().trim().min(1, 'Bitte einen kurzen Grund angeben').max(200) }).parse(req.body);
     const n = await change(req, (tx) => keinBelegSetzen(tx, b.internenr, b.grund, wer(req)), { action: 'KEIN_BELEG', reason: b.grund });
     return { text: n === 1 ? `Buchung ${b.internenr[0]}: kein Beleg nötig.` : `${n} Buchungen: kein Beleg nötig.` };
   });
