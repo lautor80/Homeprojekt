@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 72 | 3 | 3 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 73 | 3 | 3 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 24.12.2026 · KW 52 · 72 Änderungen
+21.12.2026 – 24.12.2026 · KW 52 · 73 Änderungen
 
-Schwerpunkte: TC Oberthal 39 · Euroflex 5 · Vermietung 2 · Portalbasis 26
+Schwerpunkte: TC Oberthal 39 · Euroflex 5 · Vermietung 2 · Portalbasis 27
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968))
 
@@ -122,6 +122,7 @@ Schwerpunkte: TC Oberthal 39 · Euroflex 5 · Vermietung 2 · Portalbasis 26
 - 24.12.2026 [#979](https://github.com/lautor80/Homeprojekt/pull/979) feat(kiverbrauch): Guthaben für OpenAI und Hinweis auf nicht mitgezählte API-Schlüssel
 - 24.12.2026 [#981](https://github.com/lautor80/Homeprojekt/pull/981) feat(kiverbrauch): Claude und OpenAI getrennt mit Guthaben und Reichweite, Diagramm gestapelt, breite Kachel
 - 24.12.2026 [#984](https://github.com/lautor80/Homeprojekt/pull/984) docs(tco/clubhaus): Alternativvorschlag als Konzept mit Entscheidungen vom 24.12.2026
+- 24.12.2026 [#985](https://github.com/lautor80/Homeprojekt/pull/985) docs(tco/clubhaus): Konzept um Lieferantenrechnungen (Einkauf) und Fachkonzept zu Rechenregel, Monat und Geldeingang ergänzt
 
 ## Version 0.7
 
