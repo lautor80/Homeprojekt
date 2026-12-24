@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 79 | 3 | 3 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 24.12.2026 | KW 52 | 80 | 4 | 3 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 24.12.2026 · KW 52 · 79 Änderungen
+21.12.2026 – 24.12.2026 · KW 52 · 80 Änderungen
 
-Schwerpunkte: TC Oberthal 43 · Euroflex 5 · Vermietung 2 · Portalbasis 29
+Schwerpunkte: TC Oberthal 44 · Euroflex 5 · Vermietung 2 · Portalbasis 29
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968))
 
@@ -75,6 +75,7 @@ Schwerpunkte: TC Oberthal 43 · Euroflex 5 · Vermietung 2 · Portalbasis 29
 
 - 21.12.2026 [#908](https://github.com/lautor80/Homeprojekt/pull/908) fix(fi): Belegvorschlag im Bankimport – offener Beleg mit gleichem Betrag vor Dauerbeleg
 - 24.12.2026 [#983](https://github.com/lautor80/Homeprojekt/pull/983) fix(projekte): Aufgabe behält ihren Termin beim Sichern, Stunden ziehen beim Projektwechsel mit
+- 24.12.2026 [#991](https://github.com/lautor80/Homeprojekt/pull/991) fix(clubhaus): SumUp-Auszahlungen nachträglich mit dem FI-Beleg verknüpfen
 
 ### Euroflex
 
