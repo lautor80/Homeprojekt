@@ -55,6 +55,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
   const [fehler, setFehler] = useState<string | null>(null);
   const [, neu] = useState(0);
   const klein = useKlein();
+  const [mehr, setMehr] = useState(false);
   // aktuelle Werte für die Zeichenschleife (läuft außerhalb von React)
   const z = useRef({
     art, auf, vor, pause, tipp, ziel: null as Punkt2 | null, stellung: null as Punkt2 | null, weiterAb: 0, zonenVon: null as unknown,
@@ -264,8 +265,14 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
   const vollbild = () => { const r = rahmen.current!; if (document.fullscreenElement) void document.exitFullscreen(); else void r.requestFullscreen?.().catch(fehlerMelden('Vollbild')); neu((x) => x + 1); };
   const arten = hud.amZug && hud.aufschlag ? AUF.map((a) => ({ id: a, ...AUFSCHLAEGE[a], aktiv: auf === a })) : ARTEN.map((a) => ({ id: a, ...SCHLAGARTEN[a], aktiv: art === a }));
   const an = hud.analyse, ue = opt.uebung;
+  const ampelName = !an ? '' : hud.aufschlag ? (sp?.punkt.zweiter ? 'Zweiter Aufschlag' : 'Dein Aufschlag') : AMPEL[an.ampel].name;
+  const tippKnoepfe = an ? an.tipps.map((t, i) => (
+    <button key={i} type="button" className="tco-tennis__tipp" onClick={() => { const w = t.b.wahl; if (hud.aufschlag) setAuf(w.art as AufschlagArt); else setArt(w.art as SchlagArt); setVor(w.vor); Object.assign(z.current, hud.aufschlag ? { auf: w.art } : { art: w.art }, { vor: w.vor }); waehlen(w.ziel); }}>
+      <b>{i === 0 ? 'Empfehlung' : 'Auch gut'}: {t.name}</b><span>{t.grund}</span>
+    </button>
+  )) : null;
   return (
-    <div className="tco-tennis" ref={rahmen} data-uebung={!!ue && !lektion} data-lektion={!!lektion}>
+    <div className="tco-tennis" ref={rahmen} data-uebung={!!ue && !lektion} data-lektion={!!lektion} data-tipp={tipp}>
       <canvas ref={canvas} className="tco-tennis__bild" onPointerDown={tippen} aria-label="Tennisplatz: Ziel auf der gegnerischen Hälfte antippen" />
       {fehler && <div className="tco-tennis__mitte"><div className="tco-tennis__karte"><strong>Tennissimulator</strong><p>{fehler}</p><Button onClick={onAbbruch}>Zurück</Button></div></div>}
 
@@ -308,18 +315,17 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
           </div>
         )}
         {hud.amZug && an && !lektion && !hud.treffen && (
-          <div className="tco-tennis__karte" data-ampel={an.ampel}>
-            <div className="tco-tennis__ampel"><i /><i /><i /><strong>{hud.aufschlag ? (sp?.punkt.zweiter ? 'Zweiter Aufschlag' : 'Dein Aufschlag') : AMPEL[an.ampel].name}</strong></div>
+          <div className="tco-tennis__karte" data-ampel={an.ampel} data-offen={mehr}>
+            {/* kleine Bildschirme: nur die Ampel, damit der Platz frei bleibt – der Text klappt auf Antippen auf */}
+            {klein
+              ? <button type="button" className="tco-tennis__ampel" aria-expanded={mehr} title="Hinweise des Coachs ein- oder ausblenden" onClick={() => setMehr(!mehr)}><i /><i /><i /><strong>{ampelName}</strong><Icon name={mehr ? 'slim-arrow-up' : 'slim-arrow-down'} /></button>
+              : <div className="tco-tennis__ampel"><i /><i /><i /><strong>{ampelName}</strong></div>}
             {!hud.aufschlag && <p>{AMPEL[an.ampel].text}</p>}
             {ue && sp!.eintraege.filter((e) => e.punktNr === sp!.punktNr).length === 0 && <p className="tco-tennis__aufgabe">{ue.text}</p>}
             {ue && ue.schwerpunkt.regel && (sp!.punkt.eigene === 0
               ? <p className="tco-tennis__aufgabe"><b>Schwerpunkt {ue.schwerpunkt.name}:</b> {ue.schwerpunkt.regel} Sonst ist der Punkt weg.</p>
               : <p className="tco-tennis__aufgabe"><b>Schwerpunkt {ue.schwerpunkt.name}</b> gilt weiter.</p>)}
-            {tipp ? an.tipps.map((t, i) => (
-              <button key={i} type="button" className="tco-tennis__tipp" onClick={() => { const w = t.b.wahl; if (hud.aufschlag) setAuf(w.art as AufschlagArt); else setArt(w.art as SchlagArt); setVor(w.vor); Object.assign(z.current, hud.aufschlag ? { auf: w.art } : { art: w.art }, { vor: w.vor }); waehlen(w.ziel); }}>
-                <b>{i === 0 ? 'Empfehlung' : 'Auch gut'}: {t.name}</b><span>{t.grund}</span>
-              </button>
-            )) : <p className="tco-tennis__leise">Entscheide selbst. Mit dem Lampen-Knopf zeigt der Coach Zielzonen und Empfehlung.</p>}
+            {tipp ? !klein && tippKnoepfe : <p className="tco-tennis__leise">Entscheide selbst. Mit dem Lampen-Knopf zeigt der Coach Zielzonen und Empfehlung.</p>}
           </div>
         )}
         {!hud.amZug && hud.urteil && !hud.ende && !lektion && (
@@ -331,6 +337,8 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
         )}
       </div>
 
+      {/* kleine Bildschirme: Empfehlungen in einer Zeile über der Schlagwahl statt in der Karte */}
+      {klein && tipp && hud.amZug && an && !lektion && !hud.treffen && !pause && <div className="tco-tennis__tipps">{tippKnoepfe}</div>}
       {hud.meldung && !hud.ende && <div className="tco-tennis__meldung">{hud.meldung}</div>}
       {/* Schwierigkeitsgrad: loslaufen, treffen, Rückmeldung */}
       {hud.laufen && !hud.ende && !pause && <div className="tco-tennis__hinweis tco-tennis__hinweis--los" role="status">Lauf los: Tippe auf deine Hälfte, auf die Seite des Balls{klein ? '' : ' (Pfeiltasten)'}</div>}
@@ -348,7 +356,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
         </button>
       )}
       {hud.amZug && !hud.gewaehlt && !pause && (
-        <div className="tco-tennis__hinweis">{hud.aufschlag ? 'Aufschlag wählen und ins Aufschlagfeld tippen' : hud.volley ? 'Volley: Ziel auf der anderen Seite antippen' : 'Schlag wählen und Ziel auf der anderen Seite antippen'}</div>
+        <div className="tco-tennis__hinweis tco-tennis__hinweis--zug">{hud.aufschlag ? 'Aufschlag wählen und ins Aufschlagfeld tippen' : hud.volley ? 'Volley: Ziel auf der anderen Seite antippen' : 'Schlag wählen und Ziel auf der anderen Seite antippen'}</div>
       )}
       {hud.stellbar && !hud.ende && !hud.treff && opt.modus !== 'match' && lektion?.ziel !== 'stellung' && <div className="tco-tennis__hinweis tco-tennis__hinweis--klein">Eigene Hälfte antippen: dorthin stellst du dich</div>}
 

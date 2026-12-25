@@ -176,6 +176,15 @@ Beim **Aufschlag** wählst du **Gerade**, **Slice** oder **Kick** und tippst ins
 ![Coaching: Der Coach zeigt die Ampel und bis zu drei Empfehlungen mit Begründung](bilder/tennissimulator-coaching.png)
 
 - **So geht es:** Spielart **Coaching**, **Gegner**, **Platz** und **Länge** wählen, **Coaching starten**. Vor jedem Schlag zeigt der Coach die Ampel, die Zielzonen und bis zu drei Empfehlungen mit Begründung. Ein Klick auf eine Empfehlung wählt sie.
+
+### Der Coach auf dem Handy
+
+![Handy: Die Ampel des Coachs steht klein oben rechts, die Empfehlung in einer Zeile über der Schlagwahl, der Platz bleibt frei](bilder/tennissimulator-handy.png)
+
+- **Ampel:** Auf dem Handy zeigt der Coach nur die Ampel oben rechts. So bleibt der Platz frei und du kannst dein Ziel antippen.
+- **Mehr lesen:** Tippe auf die Ampel. Dann klappt der Text mit Aufgabe und Schwerpunkt auf. Ein zweites Tippen klappt ihn wieder zu.
+- **Empfehlung:** Mit dem Lampen-Knopf stehen bis zu zwei Empfehlungen in einer Zeile über der Schlagwahl. Antippen spielt sie.
+
 - **Danach:** Nach jedem Schlag steht links die Bewertung mit Begründung, am Ende die Auswertung.
 
 ### Match
@@ -205,7 +214,7 @@ Nach jedem Spiel siehst du den **Taktik-Wert**, wie oft du **stark**, **gut**, *
 
 - **Wer spielt:** Auf dem Platz steht deine Spielerin oder dein Spieler von der Club-Tour: mit Namen, Aussehen und Outfit, Schlaghand, Rückhand und Spielstil.
 - **Wie stark:** Die Figur spielt so sicher und so schnell, wie es ihre Fähigkeiten und Skills hergeben. Im Training ist sie immer ausgeruht.
-- **Ändern:** Fähigkeiten steigerst du im Reiter **Mein Spieler**, Name und Aussehen in der **Umkleide**.
+- **Ändern:** Fähigkeiten steigerst du im Reiter **Mein Spieler**, Name und Aussehen dort über **Umkleide**.
 - **Ohne eigene Figur:** Du übst mit einer Standardfigur, und Übungen bringen keine Trainingspunkte. **Spieler anlegen** führt zum Anlegen.
 
 ### Eigener Gegner
