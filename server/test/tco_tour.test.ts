@@ -5,9 +5,10 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ausspielen, type DuellOpt } from '../../modules/tco/web/tennis/tour/duell.js';
-import { PUNKTE, RUNDEN_NAME, neuerSpieler, punkteFuer, setzOrdnung, type TourSpieler } from '../../modules/tco/web/tennis/tour/regeln.js';
-import { CPU_NAMEN, berlinTag, berlinZeit, kostenBis, namePruefen, neuPruefen, wocheVon } from '../../modules/tco/server/tour/regeln.js';
+import { PUNKTE, RUNDEN_NAME, cpuAussehen, neuerSpieler, punkteFuer, setzOrdnung, type TourSpieler } from '../../modules/tco/web/tennis/tour/regeln.js';
+import { CPU_NAMEN, aussehenSchema, berlinTag, berlinZeit, kostenBis, namePruefen, neuPruefen, wocheVon } from '../../modules/tco/server/tour/regeln.js';
 import { TCO_JOBS } from '../../modules/tco/server/jobs.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -242,7 +243,10 @@ test('Auslosung: 8er-Feld, sechs Computergegner, Termine am Abend, idempotent', 
   const g = (await anna('GET', `${T}/spiel/${mein.meinSpiel.id}`)).body;
   assert.deepEqual([g.status, g.duell, g.ergebnis, g.runde, g.turnier.id], ['offen', null, null, 0, turnier]);
   assert.ok(g.namen.includes('Anna Aufsteigerin'));
-  assert.equal(g.aussehen.filter(Boolean).length, g.namen.includes('Ben Break-Ball') ? 2 : 1);
+  // beide Seiten haben ein Aussehen: der Tour-Spieler sein eigenes, ein Computergegner das aus seinem Namen
+  assert.equal(g.aussehen.filter(Boolean).length, 2);
+  const gegner = g.namen.findIndex((n: string) => n !== 'Anna Aufsteigerin');
+  if (CPU_NAMEN.includes(g.namen[gegner])) assert.deepEqual(g.aussehen[gegner], cpuAussehen(g.namen[gegner]));
 });
 
 test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, Sieger weiter, Punkte, Kraft und Form', async () => {
@@ -370,4 +374,55 @@ test('Ohne eingeplanten Job: GET /tour stößt die fälligen Schritte an; Job is
   assert.equal((await sql`select count(*)::int as n from tco.tour_turniere where woche = '2027-01-18'`)[0].n, 1, 'das nächste Turnier ist angelegt');
   const job = TCO_JOBS.find((j) => j.id === 'tco.tour.lauf');
   assert.deepEqual([job?.recht, job?.standardPlan, job?.bereich], ['tco.tour:pflege', { art: 'intervall', minuten: 5 }, 'Mein Bereich → Club-Tour']);
+});
+
+test('Spielerin: Geschlecht und Rock oder Hose sind wählbar, alte Spieler ohne die Angabe bleiben gültig', async () => {
+  // Ben wurde ohne Geschlecht angelegt (wie alle Spieler vor der Auswahl): Er bleibt gültig und lässt sich speichern
+  const b = (await ben('GET', T)).body.spieler as TourSpieler;
+  assert.deepEqual([b.aussehen.geschlecht, b.aussehen.unterteil], [undefined, undefined]);
+  assert.equal((await ben('PUT', `${T}/spieler`, { spieler: b })).status, 200);
+  assert.ok(aussehenSchema.safeParse(neuerSpieler('Alt').aussehen).success, 'Aussehen ohne Geschlecht');
+  // Cora wird zur Spielerin mit Pferdeschwanz und Rock, danach mit Hose
+  const c = (await cora('GET', T)).body.spieler as TourSpieler;
+  const frau = { ...c, aussehen: { ...c.aussehen, geschlecht: 'frau', unterteil: 'rock', frisur: 'pferdeschwanz' } };
+  assert.equal((await cora('PUT', `${T}/spieler`, { spieler: frau })).status, 200);
+  let a = (await cora('GET', T)).body.spieler.aussehen;
+  assert.deepEqual([a.geschlecht, a.unterteil, a.frisur], ['frau', 'rock', 'pferdeschwanz']);
+  assert.equal((await cora('PUT', `${T}/spieler`, { spieler: { ...frau, aussehen: { ...frau.aussehen, unterteil: 'hose', frisur: 'dutt' } } })).status, 200);
+  a = (await cora('GET', T)).body.spieler.aussehen;
+  assert.deepEqual([a.geschlecht, a.unterteil, a.frisur], ['frau', 'hose', 'dutt']);
+  for (const f of ['lang', 'bob']) assert.ok(aussehenSchema.safeParse({ ...frau.aussehen, frisur: f }).success, f);
+  for (const falsch of [{ geschlecht: 'x' }, { unterteil: 'kleid' }, { frisur: 'irokese' }]) {
+    assert.equal((await cora('PUT', `${T}/spieler`, { spieler: { ...frau, aussehen: { ...frau.aussehen, ...falsch } } })).status, 400, JSON.stringify(falsch));
+  }
+  // Computergegner: Aussehen fest aus dem Namen – Vera Volley ist eine Spielerin, Theo Topspin ein Spieler; alles gültige Werte
+  assert.deepEqual([cpuAussehen('Vera Volley').geschlecht, cpuAussehen('Theo Topspin').geschlecht], ['frau', 'mann']);
+  assert.deepEqual(cpuAussehen('Lina Links'), cpuAussehen('Lina Links'));
+  for (const n of CPU_NAMEN) assert.ok(aussehenSchema.safeParse(cpuAussehen(n)).success, n);
+  assert.equal(CPU_NAMEN.filter((n) => cpuAussehen(n).geschlecht === 'frau').length, 15);
+});
+
+test('Eine App: Der Simulator gehört zur Club-Tour – ein Recht, Migration 268 räumt das alte Recht ab', async () => {
+  // Simulator-Stand mit dem Recht der Club-Tour, auch ohne zugeordnetes Mitglied (Dora); ohne das Recht nicht
+  assert.deepEqual((await dora('GET', '/api/m/tco/tennis')).body, { daten: null });
+  assert.equal((await carl('GET', '/api/m/tco/tennis')).status, 403);
+  // Stand vor der Migration nachstellen: Rollen mit dem alten Recht, API-Schlüssel, Favorit, Funktionsschalter
+  await sql`insert into core.roles (id, name, description) values ('SIM', 'nur Simulator', ''), ('BEIDE', 'Simulator und Tour', '') on conflict do nothing`;
+  await sql`insert into core.role_permissions (role_id, permission) values ('SIM', 'tco.tennis:edit'), ('BEIDE', 'tco.tennis:edit'), ('BEIDE', 'tco.tour:edit') on conflict do nothing`;
+  await sql`insert into core.api_keys (module, name, prefix, key_hash, permissions, created_by) values ('tco', 'alt', 'pk_tco_alt', 'hash-alt', ${['tco.tennis:edit', 'tco.platz:display']}, 'test')`;
+  const fav = (pfade: string[]) => sql`insert into core.benutzer_einstellungen (user_id, schluessel, wert) select id, 'favoriten', ${sql.json(pfade)} from core.users where username = ${pfade[0] === '/tco/tennis' ? 'anna' : 'ben'}
+                                       on conflict (user_id, schluessel) do update set wert = excluded.wert`;
+  await fav(['/tco/tennis', '/tco/platz']);
+  await fav(['/tco/tour', '/tco/tennis', '/tco/platz']);
+  await sql`insert into core.funktionen (id, aktiv, geaendert_von) values ('a:tco:Tennissimulator', false, 'test') on conflict do nothing`;
+  const migration = readFileSync(new URL('../../modules/tco/server/migrations/268_tour_eine_app.sql', import.meta.url), 'utf8');
+  // zweimal: Die Migration darf beliebig oft laufen
+  for (let i = 0; i < 2; i++) await sql.unsafe(migration);
+  const rechte = async (rolle: string) => (await sql`select permission from core.role_permissions where role_id = ${rolle} order by permission`).map((r) => r.permission);
+  assert.deepEqual([await rechte('SIM'), await rechte('BEIDE')], [['tco.tour:edit'], ['tco.tour:edit']]);
+  assert.equal((await sql`select count(*)::int as n from core.role_permissions where permission = 'tco.tennis:edit'`)[0].n, 0);
+  assert.deepEqual((await sql`select permissions from core.api_keys where name = 'alt'`)[0].permissions, ['tco.platz:display'], 'ein Schlüssel bekommt kein neues Recht');
+  const favoriten = async (u: string) => (await sql`select e.wert from core.benutzer_einstellungen e join core.users b on b.id = e.user_id where b.username = ${u} and e.schluessel = 'favoriten'`)[0].wert;
+  assert.deepEqual([await favoriten('anna'), await favoriten('ben')], [['/tco/tour', '/tco/platz'], ['/tco/tour', '/tco/platz']]);
+  assert.equal((await sql`select count(*)::int as n from core.funktionen where id = 'a:tco:Tennissimulator'`)[0].n, 0);
 });

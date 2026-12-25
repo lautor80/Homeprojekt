@@ -10,8 +10,8 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Mein Bereich', app: 'Platz buchen', tabellen: ['bookings*', 'abo_*', 'aushaenge', 'aushang_*', 'buchungssperre_gesehen', 'platz_*', 'platzbelegung*'] },
   { bereich: 'Mein Bereich', app: 'Mannschaftsmeldung', tabellen: ['mm_*'] },
   { bereich: 'Mein Bereich', app: 'Ideenbox', tabellen: ['idee*'] },
-  { bereich: 'Mein Bereich', app: 'Tennissimulator', tabellen: ['tennis_*'] },
-  { bereich: 'Mein Bereich', app: 'Club-Tour', tabellen: ['tour_*'] },
+  // tennis_*: Stand des Tennissimulators (Reiter „Training“ der Club-Tour)
+  { bereich: 'Mein Bereich', app: 'Club-Tour', tabellen: ['tour_*', 'tennis_*'] },
   { bereich: 'Mein Bereich', app: 'Spielpartner finden', tabellen: ['sp_*'] },
   { bereich: 'Mein Bereich', app: 'Meine Aufgaben', tabellen: ['kal_helfer', 'kal_helfer_aufgaben'] },
   // Mitglieder

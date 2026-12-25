@@ -1,4 +1,4 @@
-import { RUNDEN_NAME, feldGroesse, turnierDerWoche, type Aussehen, type Kategorie, type TourSpieler } from '../../web/tennis/tour/regeln.js';
+import { RUNDEN_NAME, cpuAussehen, feldGroesse, turnierDerWoche, type Aussehen, type Kategorie, type TourSpieler } from '../../web/tennis/tour/regeln.js';
 import { MOTOR_VERSION, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
 import type { PlanId } from '../../web/tennis/logik/spieler.js';
 import { DB, type Db } from '../verein.js';
@@ -134,7 +134,8 @@ export async function spielLesen(id: string, ich: string | null, jetzt: Date, db
   const ids = [k.a ? g.a_spieler : null, k.b ? g.b_spieler : null].filter(Boolean) as string[];
   const bilder = new Map((ids.length ? await db`select id::text as id, daten from tco.tour_spieler where id = any(${ids}::bigint[])` : [])
     .map((s) => [s.id as string, (s.daten as TourSpieler).aussehen]));
-  const aussehen = (sp: unknown, da: SeiteKurz | null): Aussehen | null => (da && sp ? bilder.get(sp as string) ?? null : null);
+  // Computergegner: Aussehen fest aus dem Namen (Vera Volley ist eine Spielerin)
+  const aussehen = (sp: unknown, da: SeiteKurz | null): Aussehen | null => (!da ? null : da.cpu ? cpuAussehen(da.name) : sp ? bilder.get(sp as string) ?? null : null);
   const { runden: _r, ...t } = turnier;
   return {
     id: k.id, turnier: t as TurnierKurz, runde: k.runde, termin: k.termin, status: k.status,

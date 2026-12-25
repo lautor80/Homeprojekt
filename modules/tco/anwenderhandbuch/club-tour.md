@@ -6,12 +6,12 @@ apps: /tco/tour
 fuer: Mitglieder
 stand: 2026-12-25
 ---
-Auf der Club-Tour führst du einen eigenen Tennisspieler durch die Saison. Jede Woche gibt es ein Turnier im K.-o.-System. Du steuerst die Spiele nicht selbst: Du legst vorher einen Matchplan fest, dein Spieler tritt abends von selbst an. Du kannst live zuschauen oder das Spiel später ansehen. Für jede gewonnene Runde gibt es Punkte für die Rangliste des Vereins.
+Auf der Club-Tour führst du eine eigene Spielerin oder einen eigenen Spieler durch die Saison. Jede Woche gibt es ein Turnier im K.-o.-System. Du steuerst die Spiele nicht selbst: Du legst vorher einen Matchplan fest, deine Figur tritt abends von selbst an. Du kannst live zuschauen oder das Spiel später ansehen. Für jede gewonnene Runde gibt es Punkte für die Rangliste des Vereins.
 
-Du findest die App im Menü unter **Mein Bereich → Club-Tour**. Sie läuft auf dem PC, dem Tablet und dem Handy.
+Du findest die App im Menü unter **Mein Bereich → Club-Tour**. Sie läuft auf dem PC, dem Tablet und dem Handy. Der Tennissimulator gehört dazu: Er ist der Reiter **Training** (siehe [Club-Tour: Training](kapitel:tco-tennissimulator)).
 
 ```ablauf
-Du: Spieler anlegen (Name, Aussehen, Spielertyp)
+Du: Spielerin oder Spieler anlegen (Name, Aussehen, Spielertyp)
 Du: zum Turnier der Woche anmelden und Matchplan wählen
 Portal: Tableau auslosen und die Runden abends spielen
 Du: zuschauen, Trainingspunkte sammeln, Skills freischalten
@@ -19,21 +19,24 @@ Du: zuschauen, Trainingspunkte sammeln, Skills freischalten
 
 ## Spieler anlegen
 
-![Spieler anlegen, Schritt 2: Aussehen wählen, rechts dreht sich die Figur](bilder/club-tour-anlegen.png)
+![Spielerin oder Spieler anlegen, Schritt 1: Identität, rechts dreht sich die Figur](bilder/club-tour-anlegen.png)
 
-Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
+Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritten an. Die Reiter **Training**, **Turniere** und **Rangliste** kannst du schon vorher nutzen.
 
-1. **Identität:** **Spielername** (3 bis 24 Zeichen, jeder Name kommt nur einmal vor), **Schlaghand**, **Rückhand** und bis zu drei **Charakterzüge**. **Weiter**.
-2. **Aussehen:** **Hautton**, **Haarfarbe**, **Frisur**, **Statur**, **Größe**, **Outfit** und **Schläger**. Rechts dreht sich die Figur, jede Änderung siehst du sofort. Am Anfang sind zwei Outfits frei, die anderen tragen ein Schloss (siehe „Outfits freischalten“). **Weiter**.
-3. **Spielertyp:** **Spielstil** wählen und 40 Startpunkte auf die Fähigkeiten verteilen. **Spieler anlegen**.
+1. **Identität:** zuerst **Spielerin** oder **Spieler** wählen (Pflicht, ohne die Wahl geht es nicht weiter). Dann **Spielername** (3 bis 24 Zeichen, jeder Name kommt nur einmal vor), **Schlaghand**, **Rückhand** und bis zu drei **Charakterzüge**. **Weiter**.
+2. **Aussehen:** **Hautton**, **Haarfarbe**, **Frisur**, **Statur**, **Größe**, **Outfit** und **Schläger**. Eine Spielerin wählt beim **Unterteil** außerdem **Rock** oder **Hose**. Rechts dreht sich die Figur, jede Änderung siehst du sofort. Am Anfang sind zwei Outfits frei, die anderen tragen ein Schloss (siehe „Outfits freischalten“). **Weiter**.
+3. **Spielertyp:** **Spielstil** wählen und 40 Startpunkte auf die Fähigkeiten verteilen. **Spielerin anlegen** oder **Spieler anlegen**.
 
 | Feld | Bedeutung |
 |---|---|
+| **Spielerin** oder **Spieler** | bestimmt die Figur (Körperbau) und die Wörter im Portal, zum Beispiel „Rechtshänderin“ und „Meine Spielerin“. Auf die Spielstärke hat die Wahl keinen Einfluss |
+| **Frisur** | Kurz, Locken, Zopf, Pferdeschwanz, Schulterlang, Bob, Dutt, Stirnband oder Glatze. Alle Frisuren gibt es für Spielerin und Spieler |
+| **Unterteil** | nur bei einer Spielerin: **Rock** oder **Hose**. Den Rock gibt es zu Vereinsshirt, Trainingsshirt weiß, Polo navy und Meister-Trikot gold |
 | **Charakterzüge** | kleine Vorteile, zum Beispiel **Nervenstark** (besser im entscheidenden Match-Tiebreak), **Kämpfer** (besser bei Satzrückstand) oder **Erholt sich schnell** (Kraft kommt schneller zurück) |
-| **Spielstil** | so legt dein Spieler seine Punkte an: Allrounder, Topspin-Spieler, Konterspieler, Draufgänger, Netzstürmer oder Slice-Künstler |
+| **Spielstil** | so legt deine Figur ihre Punkte an: Allrounder, Topspin-Spieler, Konterspieler, Draufgänger, Netzstürmer oder Slice-Künstler. Bei einer Spielerin heißt es Allrounderin, Topspin-Spielerin, Konterspielerin, Draufgängerin, Netzstürmerin oder Slice-Künstlerin |
 | Startpunkte | Jede Fähigkeit beginnt bei 8 und geht bis 20. Die Stufen bis 12 kosten 1 Punkt, bis 16 kosten sie 2, darüber 3 Punkte |
 
-> Du hast genau einen Spieler. Er gehört fest zu deinem Mitgliedskonto. Name und Aussehen kannst du später ändern, Schlaghand, Rückhand, Spielstil und Charakterzüge nicht.
+> Du hast genau eine Figur: eine Spielerin oder einen Spieler. Sie gehört fest zu deinem Mitgliedskonto. Name und Aussehen kannst du später ändern, auch die Wahl Spielerin oder Spieler. Schlaghand, Rückhand, Spielstil und Charakterzüge bleiben.
 
 ## Mein Spieler
 
@@ -92,7 +95,7 @@ Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
 
 ### Trainingspunkte sammeln
 
-- **So geht es:** Im [Tennissimulator](kapitel:tco-tennissimulator) eine Übung des Trainings mit mindestens zwei Sternen abschließen. Das bringt einen Trainingspunkt. Der Simulator meldet ihn von selbst und zeigt kurz einen Hinweis.
+- **So geht es:** Reiter **Training** (der Tennissimulator, siehe [Club-Tour: Training](kapitel:tco-tennissimulator)). Dort eine Übung mit mindestens zwei Sternen abschließen. Das bringt einen Trainingspunkt. Das Portal schreibt ihn von selbst gut und zeigt kurz einen Hinweis. Auf **Mein Spieler** führt der Knopf **Zum Training** dorthin.
 - **Grenzen:** höchstens 6 Punkte in der Woche, je Übung ein Punkt am Tag.
 - **Danach:** Die freien Trainingspunkte stehen oben neben den Reitern.
 
@@ -160,7 +163,7 @@ Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal sc
 
 ![Umkleide: Name, Aussehen, Outfit und Schläger ändern, rechts die Vorschau](bilder/club-tour-umkleide.png)
 
-- **So geht es:** Reiter **Umkleide**, **Spielername** oder Aussehen ändern, **Speichern**.
+- **So geht es:** Reiter **Umkleide**, **Spielername** oder Aussehen ändern, **Speichern**. Hier wechselst du auch zwischen **Spielerin** und **Spieler** und wählst als Spielerin **Rock** oder **Hose**.
 - **Danach:** Der neue Name steht im Tableau und in der Rangliste.
 
 ### Outfits freischalten
@@ -189,12 +192,14 @@ Zwei Outfits sind von Anfang an frei. Die anderen verdienst du dir auf der Tour.
 
 ### Stadion-Ansicht
 
-- **So geht es:** Schalter **Stadion-Ansicht** rechts oben. Die App erscheint dann dunkel wie ein Stadion am Abend. Aufbau und Funktionen bleiben gleich.
+- **So geht es:** Die Club-Tour startet dunkel wie ein Stadion am Abend. Mit dem Schalter **Stadion-Ansicht** rechts oben wechselst du zur hellen Portal-Ansicht und zurück. Aufbau und Funktionen bleiben gleich.
 - **Danach:** Das Portal merkt sich deine Wahl auf diesem Gerät.
 
 ## Gut zu wissen
 
 - In der Rangliste stehen dein Spielername und dein Name als Mitglied. Der Vorstand kann einen unpassenden Spielernamen ändern.
-- Computergegner haben erfundene Namen und stehen als **CPU** im Tableau.
-- Ist deinem Benutzer kein Mitglied zugeordnet, kannst du keinen Spieler anlegen. Wende dich an den Vorstand.
+- Computergegner haben erfundene Namen und stehen als **CPU** im Tableau. Beim Zuschauen haben sie eine eigene Figur: Wer einen Frauennamen trägt (zum Beispiel Vera Volley), spielt als Spielerin.
+- Hast du deine Figur vor der Wahl „Spielerin oder Spieler“ angelegt, ist sie ein Spieler. In der **Umkleide** kannst du das ändern.
+- Der Reiter heißt **Mein Spieler** oder, bei einer Spielerin, **Meine Spielerin**.
+- Ist deinem Benutzer kein Mitglied zugeordnet, kannst du keinen Spieler anlegen. Wende dich an den Vorstand. Den Reiter **Training** kannst du trotzdem nutzen.
 - Die Club-Tour ist ein Spiel. Echtes Tennis bringt deinem Spieler Trainingspunkte und Form (siehe „Echtes Tennis“). Seine Stärke hängt aber nicht an deiner echten Leistungsklasse.

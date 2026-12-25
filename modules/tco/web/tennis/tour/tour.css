@@ -86,6 +86,7 @@
 .tco-tour-wahl { display: grid; gap: 0.375rem; }
 .tco-tour-wahl__titel { font-weight: 700; font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tt-leise); }
 .tco-tour-wahl__titel .tco-tour-leise { text-transform: none; letter-spacing: 0; }
+.tco-tour-pflicht { color: var(--tt-schlecht); }
 .tco-tour-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 .tco-tour-chip, .tco-tour-zug { font: inherit; color: var(--tt-text); background: var(--tt-flaeche); border: 1px solid var(--tt-rand-stark); border-radius: 0.5rem; padding: 0 0.875rem; min-height: 2.75rem; min-width: 2.75rem; cursor: pointer; }
 .tco-tour-chip:hover, .tco-tour-zug:hover:not(:disabled) { background: var(--tt-flaeche2); }

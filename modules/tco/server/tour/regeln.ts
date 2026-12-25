@@ -50,8 +50,10 @@ const ZUG_IDS = Object.keys(ZUEGE) as [ZugId, ...ZugId[]];
 const kennung = z.string().regex(/^[a-z0-9_-]{1,30}$/i, 'Unbekannte Auswahl.');
 export const aussehenSchema = z.object({
   haut: z.number().int().min(0).max(20), haar: z.number().int().min(0).max(20),
-  frisur: z.enum(['kurz', 'locken', 'zopf', 'glatze', 'stirnband']), statur: z.enum(['schmal', 'athletisch', 'kraeftig']),
+  frisur: z.enum(['kurz', 'locken', 'zopf', 'glatze', 'stirnband', 'pferdeschwanz', 'lang', 'bob', 'dutt']), statur: z.enum(['schmal', 'athletisch', 'kraeftig']),
   groesse: z.enum(['klein', 'mittel', 'gross']), outfit: kennung, schlaeger: kennung,
+  // Spielerin oder Spieler, Rock oder Hose: beides darf fehlen (Spieler von vor der Auswahl bleiben gültig)
+  geschlecht: z.enum(['frau', 'mann']).optional(), unterteil: z.enum(['rock', 'hose']).optional(),
 });
 const werteSchema = z.object(Object.fromEntries(ALLE_WERTE.map((w) => [w, z.number().int().min(START_WERT).max(HOECHST_WERT + 2)])) as Record<WertId, z.ZodNumber>);
 export const spielerSchema = z.object({

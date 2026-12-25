@@ -12,6 +12,7 @@ export interface FigurFarben {
   /** Kragen, Bündchen, Stirnband, Streifen am Schuh */ akzent?: number; griff?: number;
   frisur?: Aussehen['frisur']; statur?: Aussehen['statur']; groesse?: Aussehen['groesse'];
   aermelLang?: boolean; hoseLang?: boolean; kapuze?: boolean; stehkragen?: boolean;
+  /** Spielerin: schmalere Schultern, Taille, schlankere Arme und Beine */ frau?: boolean; /** Rock (Skort) statt Shorts */ rock?: boolean;
   /** Figur am Rand (Ballkind, Linienrichter): leere Hände, vor dem Körper gefaltet */ ohneSchlaeger?: boolean;
   /** einhändige Rückhand: Die freie Hand löst sich vor dem Treffen und schwingt als Gegengewicht nach hinten */ einhand?: boolean;
 }
@@ -30,14 +31,14 @@ export const HAUT_NAME = ['Hell', 'Leicht gebräunt', 'Mittel', 'Braun', 'Dunkel
 /** Haarfarben, Index 0–4 (`Aussehen.haar`) */
 export const HAAR = [0x3a2a1e, 0x16130f, 0x8b5e34, 0xd8b871, 0xb4b4ae];
 export const HAAR_NAME = ['Dunkelbraun', 'Schwarz', 'Hellbraun', 'Blond', 'Grau'];
-export interface Outfit { name: string; hemd: number; hose: number; akzent: number; aermelLang?: boolean; hoseLang?: boolean; kapuze?: boolean; stehkragen?: boolean }
+export interface Outfit { name: string; hemd: number; hose: number; akzent: number; aermelLang?: boolean; hoseLang?: boolean; kapuze?: boolean; stehkragen?: boolean; /** gibt es auch mit Rock */ rock?: boolean }
 export const OUTFITS: Record<string, Outfit> = {
-  vereinsshirt: { name: 'Vereinsshirt', hemd: 0xf28c00, hose: 0x1d2430, akzent: 0xffffff },
-  training: { name: 'Trainingsshirt weiß', hemd: 0xf4f4f0, hose: 0xf4f4f0, akzent: 0x1d2430 },
-  polo: { name: 'Polo navy', hemd: 0x1d3a6b, hose: 0xf4f4f0, akzent: 0xffffff },
+  vereinsshirt: { name: 'Vereinsshirt', hemd: 0xf28c00, hose: 0x1d2430, akzent: 0xffffff, rock: true },
+  training: { name: 'Trainingsshirt weiß', hemd: 0xf4f4f0, hose: 0xf4f4f0, akzent: 0x1d2430, rock: true },
+  polo: { name: 'Polo navy', hemd: 0x1d3a6b, hose: 0xf4f4f0, akzent: 0xffffff, rock: true },
   trainingsjacke: { name: 'Trainingsjacke', hemd: 0x1d3a6b, hose: 0x1d3a6b, akzent: 0xf28c00, aermelLang: true, hoseLang: true, stehkragen: true },
   hoodie: { name: 'Heavyweight Hoodie grau', hemd: 0x8c9198, hose: 0x1d2430, akzent: 0xdfe2e6, aermelLang: true, kapuze: true },
-  meister: { name: 'Meister-Trikot gold', hemd: 0xd9a514, hose: 0x16181d, akzent: 0xfff3c4 },
+  meister: { name: 'Meister-Trikot gold', hemd: 0xd9a514, hose: 0x16181d, akzent: 0xfff3c4, rock: true },
 };
 export const SCHLAEGER: Record<string, { name: string; farbe: number; griff: number }> = {
   schwarz: { name: 'Schwarz', farbe: 0x1d2430, griff: 0xffffff },
@@ -51,7 +52,9 @@ export const farbText = (c: number): string => `#${c.toString(16).padStart(6, '0
 export function farbenAus(a: Aussehen): FigurFarben {
   const o = OUTFITS[a.outfit] ?? OUTFITS.vereinsshirt, s = SCHLAEGER[a.schlaeger] ?? SCHLAEGER.schwarz;
   const i = (n: number, l: number) => Math.max(0, Math.min(l - 1, Math.round(Number(n) || 0)));
+  const frau = a.geschlecht === 'frau';
   return {
+    frau, rock: !!o.rock && (a.unterteil ?? (frau ? 'rock' : 'hose')) === 'rock',
     hemd: o.hemd, hose: o.hose, akzent: o.akzent, haut: HAUT[i(a.haut, HAUT.length)], haar: HAAR[i(a.haar, HAAR.length)], schlaeger: s.farbe, griff: s.griff,
     frisur: a.frisur, statur: a.statur, groesse: a.groesse, aermelLang: o.aermelLang, hoseLang: o.hoseLang, kapuze: o.kapuze, stehkragen: o.stehkragen,
   };
@@ -153,7 +156,9 @@ export class Figur {
 
   /** `blick`: +1 schaut nach +z, −1 nach −z; `links`: Linkshänder */
   constructor(f: FigurFarben, private blick: 1 | -1, private links: boolean) {
-    const st = STATUR[f.statur ?? 'athletisch'] ?? STATUR.athletisch, R = st.r, akz = f.akzent ?? 0xffffff;
+    const frau = !!f.frau, rock = !!f.rock && !f.hoseLang;
+    // Spielerin: Arme und Beine schlanker, Schultern schmaler
+    const st = STATUR[f.statur ?? 'athletisch'] ?? STATUR.athletisch, R = st.r * (frau ? 0.89 : 1), akz = f.akzent ?? 0xffffff;
     this.skala = GROESSE[f.groesse ?? 'mittel'] ?? 1; this.leer = !!f.ohneSchlaeger; this.einhand = !!f.einhand;
     const mat = (c: number, rau = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: rau });
     const haut = mat(f.haut, 0.62), hemd = mat(f.hemd, 0.78), hose = mat(f.hose, 0.82), schuh = mat(0xf6f6f2, 0.5), sohle = mat(0xe6e6e0, 0.8);
@@ -162,7 +167,7 @@ export class Figur {
     const teil = (g: THREE.BufferGeometry, m: THREE.Material, y = 0) => { const k = new THREE.Mesh(g, m); k.position.y = y; k.castShadow = true; return k; };
     const kapsel = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 6, 14);
     /** Drehkörper aus Stützpunkten (Radius, Höhe) */
-    const dreh = (p: number[][], r = 1) => new THREE.LatheGeometry(new THREE.SplineCurve(p.map(([a, y]) => new THREE.Vector2(a * r, y))).getPoints(26), 28);
+    const dreh = (p: number[][], r = 1, fein = false) => new THREE.LatheGeometry(new THREE.SplineCurve(p.map(([a, y]) => new THREE.Vector2(a * r, y))).getPoints(fein ? 44 : 26), fein ? 64 : 28);
     const glied = (oben: number, unten: number, l: number) => new THREE.CylinderGeometry(oben, unten, l, 18);
     const kugel = (r: number) => new THREE.SphereGeometry(r, 20, 14);
     const ring = (r: number, d: number) => new THREE.TorusGeometry(r, d, 8, 28);
@@ -171,21 +176,40 @@ export class Figur {
     this.koerper.add(this.rumpf);
 
     // Becken: läuft unten in die Hosenbeine aus, das Hemd fällt darüber
-    const becken = teil(dreh([[0.16, 0.12], [0.178, 0.05], [0.186, -0.03], [0.184, -0.085], [0.13, -0.125], [0.001, -0.132]], st.s), hose); becken.scale.set(1, 1, 0.56 * st.t / 0.62);
+    const becken = teil(dreh([[0.16, 0.12], [0.178, 0.05], [0.186, -0.03], [0.184, -0.085], [0.13, -0.125], [0.001, -0.132]], st.s), hose); becken.scale.set(frau ? 0.95 : 1, 1, (frau ? 0.53 : 0.56) * st.t / 0.62);
     this.koerper.add(becken);
+    if (rock) {
+      // Rock (Skort): setzt unter dem Hemdsaum an und fällt leicht ausgestellt; darunter bleibt eine kurze Hose
+      const r = teil(dreh([[0.196, -0.022], [0.207, -0.06], [0.229, -0.12], [0.252, -0.19], [0.264, -0.225]], st.s), hose); r.scale.set(1, 1, st.t * 1.06);
+      (hose as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+      const kante = teil(ring(0.264 * st.s, 0.004), akzent, -0.225); kante.rotation.x = Math.PI / 2; kante.scale.set(1, st.t * 1.06, 1);
+      this.koerper.add(r, kante);
+    }
     // Oberkörper: Schultern, Brust, Taille; unten offen mit Saum
-    const brust = teil(dreh([[0.208, -0.018], [0.198, 0.04], [0.172 + st.bauch, 0.15], [0.181 + st.bauch * 0.6, 0.27], [0.197, 0.37], [0.2, 0.43], [0.19, 0.485], [0.152, 0.53], [0.102, 0.57], [0.069, 0.598], [0.058, 0.616]], st.s), hemd);
+    const brust = teil(dreh(frau
+      ? [[0.202, -0.018], [0.194, 0.04], [0.158 + st.bauch, 0.16], [0.163 + st.bauch * 0.6, 0.26], [0.181, 0.35], [0.184, 0.41], [0.173, 0.475], [0.14, 0.525], [0.096, 0.568], [0.066, 0.598], [0.056, 0.616]]
+      : [[0.208, -0.018], [0.198, 0.04], [0.172 + st.bauch, 0.15], [0.181 + st.bauch * 0.6, 0.27], [0.197, 0.37], [0.2, 0.43], [0.19, 0.485], [0.152, 0.53], [0.102, 0.57], [0.069, 0.598], [0.058, 0.616]], st.s, frau), hemd);
     brust.scale.set(1, 1, st.t * 1.03); (brust.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-    const saum = teil(ring(0.208 * st.s, 0.006), hemd, -0.018); saum.rotation.x = Math.PI / 2; saum.scale.set(1, st.t * 1.03, 1);
-    const hals = teil(glied(0.052, 0.061, 0.13), haut, 0.65);
+    const saum = teil(ring((frau ? 0.202 : 0.208) * st.s, 0.006), hemd, -0.018); saum.rotation.x = Math.PI / 2; saum.scale.set(1, st.t * 1.03, 1);
+    const hals = teil(frau ? glied(0.046, 0.054, 0.13) : glied(0.052, 0.061, 0.13), haut, 0.65);
     const kragen = teil(f.stehkragen ? glied(0.062, 0.068, 0.05) : ring(0.062, 0.013), f.stehkragen ? hemd : akzent, f.stehkragen ? 0.63 : 0.612);
     if (!f.stehkragen) { kragen.rotation.x = Math.PI / 2; kragen.scale.set(1, 0.86, 1); }
-    const zeichen = teil(new THREE.CircleGeometry(0.022, 20), akzent, 0.4); zeichen.position.set(0.075 * st.s, 0.4, 0.183 * st.s * st.t + 0.004); zeichen.castShadow = false;
+    const zeichen = teil(new THREE.CircleGeometry(frau ? 0.019 : 0.022, 20), akzent, 0.4); zeichen.castShadow = false;
+    if (frau) { zeichen.position.set(0.068 * st.s, 0.452, 0.166 * st.s * st.t + 0.004); zeichen.rotation.x = -0.12; } else zeichen.position.set(0.075 * st.s, 0.4, 0.183 * st.s * st.t + 0.004);
     this.rumpf.add(brust, saum, hals, kragen, zeichen);
+    if (frau) {
+      // dezente Brust: die Vorderseite des Hemds wölbt sich an zwei Stellen weich nach vorn (kein eigener Körper, keine Kante)
+      const ort = brust.geometry.getAttribute('position');
+      for (let i = 0; i < ort.count; i++) {
+        const x = Math.abs(ort.getX(i)) - 0.068 * st.s, y = ort.getY(i) - 0.372;
+        if (ort.getZ(i) > 0) ort.setZ(i, ort.getZ(i) + 0.034 * Math.exp(-(x * x) / 0.0032 - (y * y) / 0.0036));
+      }
+      brust.geometry.computeVertexNormals();
+    }
     if (f.kapuze) { const k = teil(kugel(0.085), hemd, 0.6); k.position.z = -0.075 * st.t / 0.62; k.scale.set(1.3, 0.85, 0.75); this.rumpf.add(k); }
 
     // Kopf: Eiform, Gesicht, Ohren, Frisur
-    this.kopf.position.y = KOPF_Y;
+    this.kopf.position.y = KOPF_Y; if (frau) this.kopf.scale.setScalar(0.97);
     const schaedel = teil(dreh([[0.001, -0.108], [0.03, -0.105], [0.056, -0.085], [0.073, -0.045], [0.086, 0], [0.092, 0.04], [0.086, 0.07], [0.0695, 0.095], [0.051, 0.11], [0.028, 0.12], [0.001, 0.124]]), haut); schaedel.scale.set(0.9, 1, 1.04);
     const nase = teil(new THREE.ConeGeometry(0.016, 0.05, 10), haut, -0.006); nase.position.z = 0.091; nase.rotation.x = -0.35; nase.scale.x = 0.8;
     const mund = teil(new THREE.BoxGeometry(0.038, 0.006, 0.01), mat(new THREE.Color(f.haut).multiplyScalar(0.6).lerp(new THREE.Color(0x9a3d3d), 0.45).getHex(), 0.7), -0.06); mund.position.z = 0.068;
@@ -193,7 +217,7 @@ export class Figur {
     for (const sx of [-1, 1]) {
       const auge = teil(kugel(0.0135), weiss, 0.018); auge.position.set(0.034 * sx, 0.018, 0.08); auge.scale.set(1.05, 0.62, 0.5);
       const iris = teil(kugel(0.0082), dunkel, 0.018); iris.position.set(0.0335 * sx, 0.018, 0.0852); iris.scale.set(1, 1, 0.5);
-      const braue = teil(new THREE.BoxGeometry(0.036, 0.007, 0.012), haarM, 0.04); braue.position.set(0.035 * sx, 0.04, 0.083); braue.rotation.z = -0.1 * sx;
+      const braue = teil(new THREE.BoxGeometry(0.036, frau ? 0.005 : 0.007, 0.012), haarM, 0.04); braue.position.set(0.035 * sx, 0.04, 0.083); braue.rotation.z = -0.1 * sx;
       const ohr = teil(kugel(0.022), haut, 0); ohr.position.set(0.081 * sx, 0.004, -0.004); ohr.scale.set(0.4, 1, 0.7);
       this.kopf.add(auge, iris, braue, ohr);
     }
@@ -218,6 +242,27 @@ export class Figur {
         const band = teil(kugel(0.02), akzent, 0), strang = teil(glied(0.03, 0.01, 0.2), haarM, -0.1), knoten = teil(kugel(0.03), haarM, -0.012);
         z.add(band, knoten, strang); z.rotation.x = 0.5; this.kopf.add(z); this.zopf = z;
       }
+      /** Haare, die hinten und an den Seiten herabfallen; das Gesicht bleibt frei. `bogen`: Winkel um den Hinterkopf */
+      const vorhang = (bis: number, weit: number, bogen: number) => {
+        const g = new THREE.LatheGeometry(new THREE.SplineCurve([[0.05, 0.1], [0.08, 0.07], [0.095, 0.025], [0.099, -0.03], [weit, bis * 0.62], [weit * 0.95, bis]].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(18), 26, Math.PI - bogen / 2, bogen);
+        const v = teil(g, haarM, 0.012); v.scale.set(0.93, 1, 1.03); v.position.z = -0.006; this.kopf.add(v);
+      };
+      if (frisur === 'lang') vorhang(-0.215, 0.101, 3.9);
+      if (frisur === 'bob') vorhang(-0.105, 0.109, 4.25);
+      if (frisur === 'pferdeschwanz') {
+        // hoher Pferdeschwanz: Band am Hinterkopf, der Strang fällt im Bogen bis auf Schulterhöhe (steht still)
+        const z = new THREE.Group(); z.position.set(0, 0.092, -0.086);
+        const bahn = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.022, -0.05), new THREE.Vector3(0, -0.03, -0.092), new THREE.Vector3(0, -0.13, -0.1), new THREE.Vector3(0, -0.22, -0.084)]);
+        const strang = teil(new THREE.TubeGeometry(bahn, 18, 0.025, 10, false), haarM), spitze = teil(kugel(0.025), haarM, -0.22); spitze.position.z = -0.084; spitze.scale.set(1, 1.5, 1);
+        z.add(teil(kugel(0.03), haarM), strang, spitze);
+        const band = teil(ring(0.027, 0.008), akzent, 0.012); band.position.z = -0.028; band.rotation.x = 0.45; z.add(band);
+        this.kopf.add(z);
+      }
+      if (frisur === 'dutt') {
+        const d = teil(kugel(0.046), haarM, 0.128); d.position.z = -0.05; d.scale.set(1, 0.86, 1);
+        const band = teil(ring(0.034, 0.007), akzent, 0.104); band.position.z = -0.04; band.rotation.x = Math.PI / 2 - 0.5;
+        this.kopf.add(d, band);
+      }
       if (frisur === 'stirnband') {
         const b = teil(ring(0.0895, 0.012), akzent, 0.06); b.rotation.x = Math.PI / 2 - 0.12; b.scale.set(0.98, 1.1, 1.5); this.kopf.add(b);
       }
@@ -225,7 +270,7 @@ export class Figur {
     this.rumpf.add(this.kopf);
 
     // Arme: Schulterkugel und Ärmel im Hemd, Ellbogen so dick wie die Enden von Ober- und Unterarm (kein Wulst), Hand mit Fingern und Daumen
-    const sx0 = 0.19 * st.s;
+    const sx0 = (frau ? 0.171 : 0.19) * st.s;
     this.schulter = [new THREE.Vector3(-sx0, SCHULTER_Y, 0), new THREE.Vector3(sx0, SCHULTER_Y, 0)];
     const armBau = (s: 1 | -1, schlag: boolean): [THREE.Group, THREE.Group] => {
       const a = new THREE.Group(); a.position.copy(this.schulter[s === 1 ? 1 : 0]);
@@ -268,7 +313,7 @@ export class Figur {
       if (f.hoseLang) k.add(teil(glied(0.056 * R, 0.05 * R, WADE - 0.02), hose, -(WADE - 0.02) / 2));
       else k.add(teil(dreh([[0.054, 0], [0.062, -0.08], [0.064, -0.13], [0.056, -0.22], [0.043, -0.31], [0.038, -0.37]], R), haut), teil(glied(0.04, 0.041, 0.07), weiss, -0.355));
       b.add(teil(kugel(0.099 * R), hose), teil(glied((f.hoseLang ? 0.096 : 0.083) * R, 0.056 * R, SCHENKEL), beinM, -SCHENKEL / 2), k);
-      if (!f.hoseLang) b.add(teil(glied(0.1 * R, 0.104 * R, 0.2), hose, -0.155));
+      if (!f.hoseLang) b.add(rock ? teil(glied(0.1 * R, 0.094 * R, 0.13), hose, -0.12) : teil(glied(0.1 * R, 0.104 * R, 0.2), hose, -0.155));
       this.koerper.add(b);
       return [b, k];
     };

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Button, Icon, Input, Label, MessageStrip } from '@ui5/webcomponents-react';
 import { STILE, type StilId } from '../logik/spieler';
+import { OUTFITS } from '../szene/figur';
 import { fehlerText, tourApi } from './api';
-import { FRISUR, GROESSE, HAAR, HAND, HAUT, OUTFIT, RUECKHAND, SCHLAEGER, STATUR } from './aussehen';
+import { FRISUR, GROESSE, HAAR, HAUT, OUTFIT, RUECKHAND, SCHLAEGER, STATUR, UNTERTEIL } from './aussehen';
+import { GESCHLECHT, handWahl, istFrau, meinSpieler, spielerWort, stilName } from './geschlecht';
 import { FigurVorschau } from './FigurVorschau';
 import { GRUPPEN, HOECHST_WERT, OUTFIT_BEDINGUNG, START_PUNKTE, START_WERT, WERT_NAME, ZUEGE, neuerSpieler, preis, sterne, staerke, type Aussehen, type GruppeId, type TourSpieler, type WertId, type ZugId } from './regeln';
 import { Karte, Wahl } from './teile';
@@ -45,16 +47,23 @@ function OutfitWahl({ wert, frei, onWahl }: { wert: string; frei: string[]; onWa
   );
 }
 
-/** Aussehen der Figur einstellen – beim Anlegen und später in der Umkleide. `frei`: Kennungen der freigeschalteten Outfits */
-export function AussehenFelder({ a, frei, onChange }: { a: Aussehen; frei: string[]; onChange: (a: Aussehen) => void }) {
+/**
+ * Aussehen der Figur einstellen – beim Anlegen und später in der Umkleide. `frei`: Kennungen der freigeschalteten Outfits;
+ * `mitGeschlecht`: Auswahl „Spielerin oder Spieler“ hier zeigen (Umkleide; beim Anlegen steht sie im ersten Schritt).
+ * Rock oder Hose wird nur einer Spielerin angeboten, und nur zu Outfits, die es mit Rock gibt.
+ */
+export function AussehenFelder({ a, frei, mitGeschlecht, onChange }: { a: Aussehen; frei: string[]; mitGeschlecht?: boolean; onChange: (a: Aussehen) => void }) {
+  const frau = istFrau(a);
   return (
     <div className="tco-tour-felder">
+      {mitGeschlecht && <Wahl titel="Spielerin oder Spieler" wert={a.geschlecht ?? 'mann'} werte={paare(GESCHLECHT)} onWahl={(geschlecht) => onChange({ ...a, geschlecht, unterteil: undefined })} />}
       <Wahl titel="Hautton" wert={a.haut} werte={HAUT.map((h, i) => [i, h.name])} farben={HAUT.map((h) => h.farbe)} onWahl={(haut) => onChange({ ...a, haut })} />
       <Wahl titel="Haarfarbe" wert={a.haar} werte={HAAR.map((h, i) => [i, h.name])} farben={HAAR.map((h) => h.farbe)} onWahl={(haar) => onChange({ ...a, haar })} />
       <Wahl titel="Frisur" wert={a.frisur} werte={paare(FRISUR)} onWahl={(frisur) => onChange({ ...a, frisur })} />
       <Wahl titel="Statur" wert={a.statur} werte={paare(STATUR)} onWahl={(statur) => onChange({ ...a, statur })} />
       <Wahl titel="Größe" wert={a.groesse} werte={paare(GROESSE)} onWahl={(groesse) => onChange({ ...a, groesse })} />
       <OutfitWahl wert={a.outfit} frei={frei} onWahl={(outfit) => onChange({ ...a, outfit })} />
+      {frau && OUTFITS[a.outfit]?.rock && <Wahl titel="Unterteil" wert={a.unterteil ?? 'rock'} werte={paare(UNTERTEIL)} onWahl={(unterteil) => onChange({ ...a, unterteil })} />}
       <Wahl titel="Schläger" wert={a.schlaeger} werte={paare(SCHLAEGER)} onWahl={(schlaeger) => onChange({ ...a, schlaeger })} />
     </div>
   );
@@ -62,20 +71,20 @@ export function AussehenFelder({ a, frei, onChange }: { a: Aussehen; frei: strin
 
 const SCHRITTE = ['Identität', 'Aussehen', 'Spielertyp'];
 
-/** Spieler anlegen in drei Schritten: Identität, Aussehen, Spielertyp mit frei verteilten Startpunkten */
+/** Spielerin oder Spieler anlegen in drei Schritten: Identität, Aussehen, Spielertyp mit frei verteilten Startpunkten */
 export function Anlegen({ vorschlag, dunkel, onFertig }: { vorschlag: string; dunkel: boolean; onFertig: () => void }) {
   const [s, setS] = useState<TourSpieler>(() => neuerSpieler(vorschlag.slice(0, NAME_MAX)));
   const [schritt, setSchritt] = useState(0);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const verbraucht = (Object.keys(s.werte) as WertId[]).reduce((k, w) => k + kosten(s.werte[w]), 0), frei = START_PUNKTE - verbraucht;
-  const nf = nameFehler(s.name);
+  const nf = nameFehler(s.name), geschlecht = s.aussehen.geschlecht, frau = istFrau(s.aussehen);
   const zug = (z: ZugId) => setS({ ...s, zuege: s.zuege.includes(z) ? s.zuege.filter((x) => x !== z) : s.zuege.length < 3 ? [...s.zuege, z] : s.zuege });
   const wert = (w: WertId, d: 1 | -1) => setS({ ...s, werte: { ...s.werte, [w]: s.werte[w] + d } });
   const anlegen = () => {
     setLaeuft(true); setFehler(null);
     tourApi.spielerSichern({ ...s, name: s.name.trim(), skills: [] }).then(onFertig)
-      .catch((e) => { setFehler(`Dein Spieler konnte nicht angelegt werden: ${fehlerText(e)}`); setLaeuft(false); });
+      .catch((e) => { setFehler(`${meinSpieler(frau, 'Dein')} konnte nicht angelegt werden: ${fehlerText(e)}`); setLaeuft(false); });
   };
 
   return (
@@ -92,14 +101,15 @@ export function Anlegen({ vorschlag, dunkel, onFertig }: { vorschlag: string; du
 
         {schritt === 0 && (
           <div className="tco-tour-felder">
-            <p className="tco-tour-leise">Du spielst die Club-Tour mit genau einem Spieler. Er gehört fest zu deinem Mitgliedskonto. Den Namen wählst du frei, zum Beispiel einen Spitznamen.</p>
+            <p className="tco-tour-leise">Du spielst die Club-Tour mit genau einer Figur: einer Spielerin oder einem Spieler. Sie gehört fest zu deinem Mitgliedskonto. Den Namen wählst du frei, zum Beispiel einen Spitznamen.</p>
+            <Wahl titel="Spielerin oder Spieler" pflicht wert={geschlecht} werte={paare(GESCHLECHT)} onWahl={(g) => setS({ ...s, aussehen: { ...s.aussehen, geschlecht: g } })} />
             <div className="tco-tour-feld">
               <Label for="tt-name" required>Spielername</Label>
               <Input id="tt-name" value={s.name} maxlength={NAME_MAX} valueState={s.name && nf ? 'Negative' : 'None'} valueStateMessage={<span>{nf}</span>}
                      onInput={(e) => setS({ ...s, name: e.target.value })} />
               <span className="tco-tour-leise tco-tour-klein">{NAME_MIN} bis {NAME_MAX} Zeichen. Jeder Name kommt auf der Tour nur einmal vor.</span>
             </div>
-            <Wahl titel="Schlaghand" wert={s.hand} werte={paare(HAND)} onWahl={(hand) => setS({ ...s, hand })} />
+            <Wahl titel="Schlaghand" wert={s.hand} werte={handWahl(frau)} onWahl={(hand) => setS({ ...s, hand })} />
             <Wahl titel="Rückhand" wert={s.rueckhand} werte={paare(RUECKHAND)} onWahl={(rueckhand) => setS({ ...s, rueckhand })} />
             <div className="tco-tour-wahl">
               <span className="tco-tour-wahl__titel" id="tt-zuege">Charakterzüge <span className="tco-tour-leise">{s.zuege.length} von 3 gewählt</span></span>
@@ -127,7 +137,7 @@ export function Anlegen({ vorschlag, dunkel, onFertig }: { vorschlag: string; du
               <div className="tco-tour-zuege" role="radiogroup" aria-labelledby="tt-stil">
                 {(Object.keys(STILE) as StilId[]).map((st) => (
                   <button key={st} type="button" role="radio" aria-checked={s.stil === st} className="tco-tour-zug" onClick={() => setS({ ...s, stil: st })}>
-                    <b>{STILE[st].name}</b><span>{STILE[st].text}</span>
+                    <b>{stilName(st, frau)}</b><span>{STILE[st].text}</span>
                   </button>
                 ))}
               </div>
@@ -161,13 +171,14 @@ export function Anlegen({ vorschlag, dunkel, onFertig }: { vorschlag: string; du
         <div className="tco-tour-zeile tco-tour-zeile--enden">
           {schritt > 0 ? <Button onClick={() => setSchritt(schritt - 1)} disabled={laeuft}>Zurück</Button> : <span />}
           {schritt < 2
-            ? <Button design="Emphasized" disabled={schritt === 0 && !!nf} onClick={() => setSchritt(schritt + 1)}>Weiter</Button>
-            : <Button design="Emphasized" disabled={laeuft || !!nf || frei < 0} onClick={anlegen}>{laeuft ? 'Wird angelegt …' : 'Spieler anlegen'}</Button>}
+            ? <Button design="Emphasized" disabled={schritt === 0 && (!!nf || !geschlecht)} onClick={() => setSchritt(schritt + 1)}>Weiter</Button>
+            : <Button design="Emphasized" disabled={laeuft || !!nf || !geschlecht || frei < 0} onClick={anlegen}>{laeuft ? 'Wird angelegt …' : `${spielerWort(frau)} anlegen`}</Button>}
         </div>
+        {schritt === 0 && !geschlecht && <span className="tco-tour-leise tco-tour-klein" role="status">Wähle oben zuerst „Spielerin“ oder „Spieler“. Dann geht es weiter.</span>}
       </Karte>
       <Karte titel="Vorschau" className="tco-tour-anlegen__figur">
         <FigurVorschau aussehen={s.aussehen} links={s.hand === 'links'} hoehe={360} dunkel={dunkel} />
-        <b className="tco-tour-figurname">{s.name.trim() || 'Dein Spieler'}</b>
+        <b className="tco-tour-figurname">{s.name.trim() || (geschlecht ? meinSpieler(frau, 'Dein') : 'Deine Figur')}</b>
         <span className="tco-tour-leise tco-tour-klein">Die Figur dreht sich. Jede Änderung siehst du sofort.</span>
       </Karte>
     </div>
@@ -196,7 +207,7 @@ export function Umkleide({ spieler, frei, dunkel, onGesichert }: { spieler: Tour
             <Input id="tt-uname" value={name} maxlength={NAME_MAX} valueState={nf ? 'Negative' : 'None'} valueStateMessage={<span>{nf}</span>} onInput={(e) => setName(e.target.value)} />
           </div>
         </div>
-        <AussehenFelder a={a} frei={frei ?? OUTFITS_ANFANG} onChange={setA} />
+        <AussehenFelder a={a} frei={frei ?? OUTFITS_ANFANG} mitGeschlecht onChange={setA} />
         <p className="tco-tour-leise tco-tour-klein">Schlaghand, Rückhand, Spielstil und Charakterzüge bleiben, wie du sie beim Anlegen gewählt hast.</p>
         <div className="tco-tour-zeile tco-tour-zeile--enden">
           <Button disabled={!geaendert || laeuft} onClick={() => { setName(spieler.name); setA(spieler.aussehen); }}>Zurücksetzen</Button>

@@ -3,12 +3,13 @@ import { z } from 'zod';
 import { requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { sql } from '../../../../server/src/db.js';
+import { P_TOUR } from '../tour/regeln.js';
 
 /**
- * App „Tennissimulator“: Das Spiel rechnet im Browser. Der Server merkt je Benutzer nur den Stand (Profil, Einstellungen,
- * Übungsstände, letzte Spiele) – GET und PUT /tennis. Ohne Änderungsbeleg: Es sind Spielstände, keine Vereinsdaten.
+ * Tennissimulator (Reiter „Training“ der Club-Tour): Das Spiel rechnet im Browser. Der Server merkt je Benutzer nur den Stand
+ * (Profil, Einstellungen, Übungsstände, letzte Spiele) – GET und PUT /tennis. Ohne Änderungsbeleg: Es sind Spielstände, keine
+ * Vereinsdaten. Es gilt das Recht der Club-Tour (tco.tour:edit); ein eigenes Recht gibt es seit Migration 268 nicht mehr.
  */
-export const P_TENNIS = { edit: 'tco.tennis:edit' } as const;
 const GRENZE = 40_000;
 const profil = z.object({
   name: z.string().max(30), lk: z.number().min(1).max(25), hand: z.enum(['rechts', 'links']),
@@ -23,7 +24,7 @@ const daten = z.object({
 });
 
 export async function tennisRoutes(app: FastifyInstance) {
-  const recht = { preHandler: requireAuth(P_TENNIS.edit) };
+  const recht = { preHandler: requireAuth(P_TOUR.edit) };
   app.get('/tennis', recht, async (req) => {
     if (!req.user!.id || req.user!.apiKey) return { daten: null };
     const [r] = await sql`select daten from tco.tennis_stand where user_id = ${req.user!.id}`;

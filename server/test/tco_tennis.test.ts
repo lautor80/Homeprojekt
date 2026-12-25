@@ -204,9 +204,12 @@ before(async () => {
   await migrate(activeModules(), () => {});
   app = await buildApp({ logger: false });
   await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
-  await sql`insert into core.roles (id, name, description) values ('SPIEL', 'Tennissimulator', 'darf spielen') on conflict do nothing`;
-  await sql`insert into core.role_permissions (role_id, permission) values ('SPIEL', 'tco.tennis:edit') on conflict do nothing`;
-  for (const [u, rollen] of [['anna', ['SPIEL']], ['ben', ['SPIEL']], ['carl', ['MITGLIED']]] as const) {
+  await sql`insert into core.roles (id, name, description) values ('SPIEL', 'Club-Tour', 'darf spielen') on conflict do nothing`;
+  await sql`insert into core.role_permissions (role_id, permission) values ('SPIEL', 'tco.tour:edit') on conflict do nothing`;
+  // das frühere eigene Recht des Simulators öffnet nichts mehr
+  await sql`insert into core.roles (id, name, description) values ('ALT', 'altes Recht', 'früher Tennissimulator') on conflict do nothing`;
+  await sql`insert into core.role_permissions (role_id, permission) values ('ALT', 'tco.tennis:edit') on conflict do nothing`;
+  for (const [u, rollen] of [['anna', ['SPIEL']], ['ben', ['SPIEL']], ['carl', ['MITGLIED']], ['dirk', ['ALT']]] as const) {
     assert.equal((await admin('POST', '/api/admin/users', { username: u, displayName: u, password: 'start-passwort', roles: rollen })).status, 200);
   }
 });
@@ -215,6 +218,7 @@ after(async () => { await app?.close(); await sql.end(); });
 test('Spielstand: je Benutzer, geprüft, nur mit Recht', async () => {
   const [anna, ben, carl] = [await anmelden('anna'), await anmelden('ben'), await anmelden('carl')];
   assert.equal((await carl('GET', T)).status, 403, 'Mitglieder haben das Recht nicht von selbst');
+  assert.equal((await (await anmelden('dirk'))('GET', T)).status, 403, 'es gilt nur noch das Recht der Club-Tour (tco.tour:edit)');
   assert.deepEqual((await anna('GET', T)).body, { daten: null });
   const stand = zusammen('Anna', null);
   stand.uebungen.cross = { beste: 88, sterne: 3, versuche: 2 };

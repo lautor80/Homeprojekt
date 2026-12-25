@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button, Label, MessageStrip, Option, RatingIndicator, Select } from '@ui5/webcomponents-react';
-import { STILE, type PlanId } from '../logik/spieler';
+import type { PlanId } from '../logik/spieler';
 import { datum, fehlerText, STATUS_TEXT, tagKurz, termin, tourApi, wocheKurz, zahl, type EchtZeile, type SpielKurz, type TourStand, type TurnierKurz } from './api';
-import { HAND } from './aussehen';
+import { handName, istFrau, meinSpieler, stilName } from './geschlecht';
 import { FigurVorschau } from './FigurVorschau';
 import { BAUM, ECHT_WOCHE, FORM_MAX, GRUPPEN, HOECHST_WERT, PLAENE, TRAINER, TRAINER_SPERRE_TAGE, WERT_NAME, ZUEGE, gruppeVon, preis, sterne, staerke, werteMitSkills, type GruppeId, type TourSpieler, type TrainerId, type WertId } from './regeln';
 import { Balken, Karte, KatMarke } from './teile';
@@ -45,7 +44,7 @@ export function TurnierMeldung({ t, onGeaendert }: { t: TurnierKurz; onGeaendert
               : <Button design="Emphasized" disabled={laeuft || plan === t.meinPlan} onClick={() => tun('Der Matchplan wurde nicht gespeichert', () => tourApi.melden(id, plan))}>Matchplan speichern</Button>}
             {t.ichGemeldet && offen && <Button disabled={laeuft} onClick={() => tun('Abmelden hat nicht geklappt', () => tourApi.abmelden(id))}>Abmelden</Button>}
           </div>
-          <span className="tco-tour-leise tco-tour-klein">Dein Spieler spielt nach diesem Plan, auch wenn du nicht zuschaust. Vor jeder eigenen Runde kannst du den Plan bis zum Spielbeginn ändern.</span>
+          <span className="tco-tour-leise tco-tour-klein">Gespielt wird nach diesem Plan, auch wenn du nicht zuschaust. Vor jeder eigenen Runde kannst du den Plan bis zum Spielbeginn ändern.</span>
         </>
       )}
       {!planbar && t.status === 'geplant' && <span className="tco-tour-leise">Die Anmeldung öffnet in der Woche davor.</span>}
@@ -58,14 +57,14 @@ export function TurnierMeldung({ t, onGeaendert }: { t: TurnierKurz; onGeaendert
 }
 
 /** Gegner und Zeit des eigenen nächsten Spiels */
-function MeinSpiel({ s, onSpiel }: { s: SpielKurz; onSpiel: (id: string) => void }) {
+function MeinSpiel({ s, frau, onSpiel }: { s: SpielKurz; frau: boolean; onSpiel: (id: string) => void }) {
   const gegner = s.a?.ich ? s.b : s.a, name = gegner ? `${gegner.name}${gegner.cpu ? ' (Computer)' : ''}` : 'Gegner steht noch nicht fest';
   return (
     <Karte titel="Dein nächstes Spiel" className="tco-tour-spielkarte" rechts={s.status === 'laeuft' ? <span className="tco-tour-marke" data-art="live">Live</span> : undefined}>
       <b>{gegner ? `Gegen ${name}` : name}</b>
       <span className="tco-tour-leise">{s.status === 'offen' ? `Beginnt am ${termin(s.termin)}` : s.status === 'laeuft' ? 'Das Spiel läuft gerade. Du steigst mitten im Spiel ein.' : `Gespielt am ${termin(s.termin)}. Du kannst es dir noch einmal ansehen.`}</span>
       {s.status === 'offen'
-        ? <span className="tco-tour-leise tco-tour-klein">Dein Spieler tritt von selbst an. Du musst nicht dabei sein.</span>
+        ? <span className="tco-tour-leise tco-tour-klein">{meinSpieler(frau, 'Dein')} tritt von selbst an. Du musst nicht dabei sein.</span>
         : <div className="tco-tour-zeile"><Button design="Emphasized" icon="play" onClick={() => onSpiel(s.id)}>Zum Spiel</Button></div>}
     </Karte>
   );
@@ -133,14 +132,14 @@ function EchtKarte({ d }: { d: TourStand }) {
   return (
     <Karte titel="Echtes Tennis" zusatz={`${e.woche} von ${hoechstens} Punkten diese Woche`} className="tco-tour-zwei">
       <Balken name="Platzbuchungen und Trainerstunden" anteil={e.woche / hoechstens} text={`${e.woche} / ${hoechstens}`} art="gut" />
-      <span className="tco-tour-leise">Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal schreibt einmal am Tag von selbst gut:</span>
+      <span className="tco-tour-leise">Wer wirklich Tennis spielt, kommt auch auf der Club-Tour voran. Das Portal schreibt einmal am Tag von selbst gut:</span>
       <ul className="tco-tour-punkte tco-tour-leise">
         <li>gespielte Platzbuchung (Freiplatz oder Halle, als Bucher oder Mitspieler): 1 Trainingspunkt</li>
         <li>Trainerstunde als Teilnehmer: 1 Trainingspunkt</li>
         <li>Sieg in einem Spielbericht (Einzel oder Doppel): Form +2</li>
         <li>verbesserte Leistungsklasse: 2 Trainingspunkte</li>
       </ul>
-      <span className="tco-tour-leise tco-tour-klein">Buchungen und Trainerstunden bringen zusammen höchstens {hoechstens} Punkte in der Woche, zusätzlich zu den Punkten aus dem Simulator. Diese Liste siehst nur du.</span>
+      <span className="tco-tour-leise tco-tour-klein">Buchungen und Trainerstunden bringen zusammen höchstens {hoechstens} Punkte in der Woche, zusätzlich zu den Punkten aus dem Training. Diese Liste siehst nur du.</span>
       <h4 className="tco-tour-zwischentitel">Gutschriften der letzten 14 Tage</h4>
       {e.liste.length ? (
         <ul className="tco-tour-liste">
@@ -151,8 +150,8 @@ function EchtKarte({ d }: { d: TourStand }) {
   );
 }
 
-export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills }: { d: TourStand; spieler: TourSpieler; dunkel: boolean; onNeu: () => void; onSpiel: (id: string) => void; onSkills: () => void }) {
-  const navigate = useNavigate();
+export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, onTraining }: { d: TourStand; spieler: TourSpieler; dunkel: boolean; onNeu: () => void; onSpiel: (id: string) => void; onSkills: () => void; /** zum Reiter „Training“ */ onTraining: () => void }) {
+  const frau = istFrau(s.aussehen);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const w = werteMitSkills(s), st = sterne(staerke(s));
@@ -170,9 +169,9 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills }:
         <div className="tco-tour-spieler__figur"><FigurVorschau aussehen={s.aussehen} links={s.hand === 'links'} hoehe={200} dunkel={dunkel} /></div>
         <div className="tco-tour-spieler__wer">
           <h2>{s.name}</h2>
-          <span className="tco-tour-leise">{HAND[s.hand]} · {s.rueckhand === 'beid' ? 'beidhändige' : 'einhändige'} Rückhand</span>
+          <span className="tco-tour-leise">{handName(s.hand, frau)} · {s.rueckhand === 'beid' ? 'beidhändige' : 'einhändige'} Rückhand</span>
           <div className="tco-tour-chips">
-            <span className="tco-tour-marke" data-art="marke">{STILE[s.stil].name}</span>
+            <span className="tco-tour-marke" data-art="marke">{stilName(s.stil, frau)}</span>
             {s.zuege.map((z) => <span key={z} className="tco-tour-marke" title={ZUEGE[z].text}>{ZUEGE[z].name}</span>)}
           </div>
         </div>
@@ -220,7 +219,7 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills }:
 
       <TrainerKarte d={d} onNeu={onNeu} />
 
-      {d.meinSpiel && <MeinSpiel s={d.meinSpiel} onSpiel={onSpiel} />}
+      {d.meinSpiel && <MeinSpiel s={d.meinSpiel} frau={frau} onSpiel={onSpiel} />}
 
       {turniere.map((t) => (
         <Karte key={t.woche} titel={t.status === 'laeuft' ? 'Turnier dieser Woche' : 'Nächstes Turnier'}><TurnierMeldung key={`${t.id}-${t.meinPlan}`} t={t} onGeaendert={onNeu} /></Karte>
@@ -228,9 +227,9 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills }:
       {!turniere.length && <Karte titel="Nächstes Turnier"><span className="tco-tour-leise">Im Augenblick steht kein Turnier an.</span></Karte>}
 
       <Karte titel="Training diese Woche" zusatz={`${d.woche.gesammelt} von ${d.woche.hoechstens} Punkten`}>
-        <Balken name="Simulator-Übungen" anteil={d.woche.hoechstens ? d.woche.gesammelt / d.woche.hoechstens : 0} text={`${d.woche.gesammelt} / ${d.woche.hoechstens}`} art="ruhig" />
-        <span className="tco-tour-leise">Jede Übung im Tennissimulator mit mindestens {s.zuege.includes('trainingsfleissig') ? 'einem Stern' : 'zwei Sternen'} bringt einen Trainingspunkt, je Übung einmal am Tag. Mit Trainingspunkten steigerst du Fähigkeiten und schaltest Skills frei.</span>
-        <div className="tco-tour-zeile"><Button icon="target-group" onClick={() => navigate('/tco/tennis')}>Zum Tennissimulator</Button></div>
+        <Balken name="Übungen im Training" anteil={d.woche.hoechstens ? d.woche.gesammelt / d.woche.hoechstens : 0} text={`${d.woche.gesammelt} / ${d.woche.hoechstens}`} art="ruhig" />
+        <span className="tco-tour-leise">Jede Übung im Reiter „Training“ mit mindestens {s.zuege.includes('trainingsfleissig') ? 'einem Stern' : 'zwei Sternen'} bringt einen Trainingspunkt, je Übung einmal am Tag. Mit Trainingspunkten steigerst du Fähigkeiten und schaltest Skills frei.</span>
+        <div className="tco-tour-zeile"><Button icon="target-group" onClick={onTraining}>Zum Training</Button></div>
       </Karte>
 
       {d.echt && <EchtKarte d={d} />}

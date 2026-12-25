@@ -1,11 +1,18 @@
-# Tennissimulator (Taktik üben)
+# Tennissimulator (Taktik üben) – Reiter „Training“ der Club-Tour
 
-App **Mein Bereich → Tennissimulator** (`/tco/tennis`, Recht `tco.tennis:edit`). Ein Tennisspiel im Browser, das die
+Kein eigener Menüpunkt mehr: Der Simulator ist der Reiter **Training** der App **Mein Bereich → Club-Tour** (`/tco/tour`,
+Recht `tco.tour:edit`, siehe [club-tour.md](club-tour.md)). Ein Tennisspiel im Browser, das die
 **taktische Entscheidung** trainiert: Die Figur läuft und trifft von selbst, der Spieler wählt Schlagart, Ziel, den Weg ans Netz
 und die eigene Stellung. Bewertet wird die Entscheidung, nicht das Ergebnis.
 
-Das Recht ist neu und **keiner Rolle zugeordnet** (auch nicht der Rolle Mitglied): Zuerst sieht nur der Administrator die App.
-Freigabe für alle: Administration → Benutzer und Rollen → Rolle „Mitglied“ → Recht *Tennissimulator* einschalten.
+**Eine App, ein Recht (Migration `268_tour_eine_app.sql`):** Das frühere Recht `tco.tennis:edit` und die App
+„Tennissimulator“ in Menü, Kacheln und Rollenpflege gibt es nicht mehr. Die Migration gibt jeder Rolle mit dem alten Recht
+`tco.tour:edit` und löscht das alte; in API-Schlüsseln wird es nur entfernt (der Simulator war für Schlüssel nie nutzbar),
+ein angepinnter Favorit `/tco/tennis` zeigt danach auf `/tco/tour`, ein Funktionsschalter der alten App entfällt. Die
+Adresse `/tco/tennis` bleibt als Route bestehen (alte Links): Sie öffnet die Club-Tour im Reiter „Training“.
+
+Der Reiter ist auch ohne eigenen Tour-Spieler und ohne zugeordnetes Mitglied nutzbar; Trainingspunkte gibt es nur mit
+Tour-Spieler.
 
 ## Spielarten
 
@@ -36,7 +43,7 @@ Alles unter `modules/tco/web/tennis/`. Die Logik kennt weder Browser noch Bildsc
 | `logik/uebungen.ts` | die Übungen (Zuspiel, Merksatz, Zahl der bewerteten Entscheidungen) |
 | `logik/spiel.ts` | Match, Coaching oder Training über mehrere Punkte |
 | `szene/` | 3D-Ansicht mit three.js: Platz und Umgebung (`welt.ts`), Spielfigur mit errechneter Bewegung (`figur.ts`), Kamera, Ball, Zielzonen (`szene.ts`) |
-| `Platz.tsx`, `Tennis.tsx` | Spielfeld mit Bedienung und Anzeigen, Startseite mit Profil und Auswertung |
+| `Platz.tsx`, `Tennis.tsx` | Spielfeld mit Bedienung und Anzeigen, Startseite mit Profil und Auswertung. `Tennis` hat die Eigenschaften `eingebettet` (Reiter der Club-Tour: Baustein `Eingebettet` des Seitenrahmens – Untertitel, „Mein Profil“ und Ton stehen in einer Kopfzeile, ein laufendes Spiel nutzt die Resthöhe) und `onTrainingspunkt` (die Club-Tour lädt danach ihren Stand neu) |
 | `ton.ts` | Geräusche aus dem Browser erzeugt |
 
 **Nichts wird von außen geladen:** Oberflächen des Platzes werden beim Start gezeichnet, die Figuren bestehen aus einfachen
@@ -45,7 +52,7 @@ mitgebaut) steckt nur im nachgeladenen Stück der App, nicht im Startpaket.
 
 ## Server
 
-`GET` und `PUT /api/m/tco/tennis` (`modules/tco/server/tennis/routes.ts`): ein Dokument je Benutzer in `tco.tennis_stand`
+`GET` und `PUT /api/m/tco/tennis` (`modules/tco/server/tennis/routes.ts`, Recht `tco.tour:edit`): ein Dokument je Benutzer in `tco.tennis_stand`
 (Migration 265) mit Profil, eigenem Gegner, Einstellungen, Übungsständen und den letzten 30 Spielen. Geprüft mit zod, höchstens
 40 kB, ohne Änderungsbeleg (Spielstände, keine Vereinsdaten). Keine neue Schnittstelle nach außen, kein neuer Dienst.
 

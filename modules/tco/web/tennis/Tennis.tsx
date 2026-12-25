@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, RatingIndicator, Select, StepInput, Switch, Title } from '@ui5/webcomponents-react';
 import { api, ApiError } from '@core/api';
-import { AppPage } from '@core/components/AppPage';
+import { AppPage, Eingebettet } from '@core/components/AppPage';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { useRestHoehe } from '@core/components/restHoehe';
 import { DIALOG_BREITE } from '@core/geraet';
-import { useCan, useSession } from '@core/session';
+import { useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
 import { NOTEN, type Bilanz, type Note } from './logik/coach';
@@ -16,12 +16,16 @@ import { DURCHGAENGE, UEBUNGEN, type Uebung } from './logik/uebungen';
 import { FORMATE, type FormatId } from './logik/zaehlen';
 import { Platz } from './Platz';
 import { ZEITEN, zusammen, type Speicher, type Zeit } from './speicher';
+import { handName, stilName } from './tour/geschlecht';
+import { cpuFrau } from './tour/regeln';
 import './tennis.css';
 
 /**
- * App „Tennissimulator“: Taktik am Bildschirm üben. Match gegen Gegner mit eigenem Spielstil, Coaching (der Coach hält vor
+ * Tennissimulator – Reiter „Training“ der Club-Tour (`eingebettet`): Taktik am Bildschirm üben. Match gegen Gegner mit eigenem Spielstil, Coaching (der Coach hält vor
  * jedem Schlag an und zeigt die guten Lösungen) und Training (Übungen zu typischen Spielsituationen). Bewertet wird die
  * Entscheidung, nicht das Ergebnis. Läuft ganz im Browser; das Portal merkt nur Profil, Einstellungen und Übungsstände.
+ * Eingebettet gibt es keinen eigenen Seitenrahmen: „Mein Profil“ und der Ton stehen in einer Kopfzeile, ein laufendes Spiel nutzt die
+ * Resthöhe des Fensters. `onTrainingspunkt` meldet der Club-Tour, dass eine Übung einen Trainingspunkt gebracht hat.
  */
 const MODI: Record<Modus, { name: string; text: string; icon: string }> = {
   training: { name: 'Training', text: 'Übungen zu typischen Spielsituationen. Du entscheidest in Ruhe, der Coach bewertet die Schlüsselentscheidung.', icon: 'learning-assistant' },
@@ -32,16 +36,15 @@ const STAERKEN: [keyof Pick<Profil, 'vorhand' | 'rueckhand' | 'laufen' | 'netz' 
 const STUFE = ['sehr schwach', 'eher schwach', 'normal', 'eher stark', 'sehr stark'];
 interface Ergebnis { opt: SpielOpt; bilanz: Bilanz; titel: string; text: string; sterne: number | null; schnitt: number }
 
-export function Tennis() {
+export function Tennis({ eingebettet = false, onTrainingspunkt }: { eingebettet?: boolean; onTrainingspunkt?: () => void }) {
   const { me } = useSession();
-  const can = useCan();
   const [d, setD] = useState<Speicher | null>(null);
   const [modus, setModus] = useState<Modus>('training');
   const [spiel, setSpiel] = useState<{ opt: SpielOpt; nr: number } | null>(null);
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
   const [profil, setProfil] = useState<'ich' | 'gegner' | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  const { ref, hoehe } = useRestHoehe<HTMLDivElement>([!!spiel], { unten: 12, min: 360 });
+  const { ref, hoehe } = useRestHoehe<HTMLDivElement>([!!spiel], { unten: eingebettet ? 32 : 12, min: 360 });
   const name = me.user.vorname || me.user.displayName || 'Du';
   const verein = String(me.settings['org.name'] ?? 'Tennisclub');
 
@@ -54,7 +57,12 @@ export function Tennis() {
     api.put(`${TCO}/tennis`, { daten: neu }).catch((e) => toast(`Nicht gespeichert: ${(e as Error).message}`));
   };
   const gegnerListe = useMemo(() => [...GEGNER, ...(d?.eigener ? [{ id: 'eigener', ...d.eigener }] : [])], [d?.eigener]);
-  if (!d) return <AppPage title="Tennissimulator"><div /></AppPage>;
+  /** eigene Seite oder – im Reiter der Club-Tour – nur Kopfzeile und Inhalt (Baustein „Eingebettet“ des Seitenrahmens) */
+  const rahmen = (inhalt: ReactNode, untertitel?: string, knoepfe?: ReactNode) => {
+    const seite = <AppPage title="Tennissimulator" subtitle={untertitel} actions={knoepfe}>{inhalt}</AppPage>;
+    return eingebettet ? <Eingebettet>{seite}</Eingebettet> : seite;
+  };
+  if (!d) return rahmen(<div />);
   const gegner = gegnerListe.find((g) => g.id === d.einst.gegner) ?? GEGNER[0];
   const einst = (e: Partial<Speicher['einst']>) => sichern({ ...d, einst: { ...d.einst, ...e } });
   const starten = (m: Modus, uebung?: Uebung) => {
@@ -68,11 +76,11 @@ export function Tennis() {
       sichern({ ...d, uebungen: { ...d.uebungen, [o.uebung.id]: { beste: Math.max(alt?.beste ?? 0, s.schnitt), sterne: Math.max(alt?.sterne ?? 0, st), versuche: (alt?.versuche ?? 0) + 1 } } });
       setErgebnis({ opt: o, bilanz: b, titel: o.uebung.name, text: `${s.gewonnen} von ${DURCHGAENGE} Punkten gewonnen`, sterne: st, schnitt: s.schnitt });
       // Club-Tour: Übungen bringen Trainingspunkte. Ob es einen Punkt gibt (Sterne, Wochengrenze, einmal je Übung und Tag), entscheidet der Server.
-      if (st >= 1 && can('tco.tour:edit')) {
+      if (st >= 1) {
         api.post<{ punkt: boolean; gesammelt: number }>(`${TCO}/tour/training`, { uebung: o.uebung.id, sterne: st })
-          .then((r) => { if (r.punkt) toast(`Club-Tour: +1 Trainingspunkt (${r.gesammelt} von 6 in dieser Woche)`, 5000); })
+          .then((r) => { if (r.punkt) { toast(`Club-Tour: +1 Trainingspunkt (${r.gesammelt} von 6 in dieser Woche)`, 5000); onTrainingspunkt?.(); } })
           .catch((e) => {
-            // Wer noch keinen Tour-Spieler hat (oder das Recht gerade verloren hat), übt einfach ohne Trainingspunkte weiter
+            // Wer keinen Tour-Spieler anlegen kann (oder das Recht gerade verloren hat), übt einfach ohne Trainingspunkte weiter
             if (e instanceof ApiError && [403, 404, 409].includes(e.status)) return;
             toast(`Der Trainingspunkt für die Club-Tour wurde nicht gemeldet: ${(e as Error).message}`, 7000);
           });
@@ -86,18 +94,16 @@ export function Tennis() {
   };
 
   if (spiel) {
-    return (
-      <AppPage title="Tennissimulator" subtitle={spiel.opt.uebung ? `Training: ${spiel.opt.uebung.name}` : `${MODI[spiel.opt.modus].name} gegen ${gegner.name}`}>
-        <div ref={ref} style={{ height: hoehe }}>
-          <Platz key={spiel.nr} opt={spiel.opt} zeit={d.einst.zeit} ton={d.einst.ton} verein={verein} onFertig={fertig} onAbbruch={() => setSpiel(null)} />
-        </div>
-      </AppPage>
+    return rahmen(
+      <div ref={ref} style={{ height: hoehe }}>
+        <Platz key={spiel.nr} opt={spiel.opt} zeit={d.einst.zeit} ton={d.einst.ton} verein={verein} onFertig={fertig} onAbbruch={() => setSpiel(null)} />
+      </div>,
+      spiel.opt.uebung ? `Training: ${spiel.opt.uebung.name}` : `${MODI[spiel.opt.modus].name} gegen ${gegner.name}`,
     );
   }
   const sterneGesamt = UEBUNGEN.reduce((a, u) => a + (d.uebungen[u.id]?.sterne ?? 0), 0);
-  return (
-    <AppPage title="Tennissimulator" subtitle="Taktik üben: Du entscheidest, die Figur läuft und schlägt"
-             actions={<><Button icon="customer" onClick={() => setProfil('ich')}>Mein Profil</Button><Switch checked={d.einst.ton} onChange={(e) => einst({ ton: e.target.checked })} accessibleName="Ton" tooltip="Ton an oder aus" /></>}>
+  return rahmen(
+    <>
       {fehler && <MessageStrip design="Critical" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
       {ergebnis && <Auswertung e={ergebnis} onNochmal={() => starten(ergebnis.opt.modus, ergebnis.opt.uebung)} onZu={() => setErgebnis(null)} />}
       <div className="tco-tennis-start">
@@ -135,7 +141,7 @@ export function Tennis() {
             <div className="tco-tennis-gegner" role="radiogroup" aria-label="Gegner">
               {gegnerListe.map((g) => (
                 <button key={g.id} type="button" role="radio" aria-checked={g.id === gegner.id} className="tco-tennis-gegner__karte" onClick={() => einst({ gegner: g.id })}>
-                  <b>{g.name}</b><span>LK {g.lk} · {STILE[g.stil].name}{g.hand === 'links' ? ' · Linkshänder' : ''}</span><small>{STILE[g.stil].text}</small>
+                  <b>{g.name}</b><span>LK {g.lk} · {stilName(g.stil, cpuFrau(g.name))}{g.hand === 'links' ? ` · ${handName('links', cpuFrau(g.name))}` : ''}</span><small>{STILE[g.stil].text}</small>
                 </button>
               ))}
               <button type="button" className="tco-tennis-gegner__karte tco-tennis-gegner__karte--neu" onClick={() => setProfil('gegner')}>
@@ -184,7 +190,9 @@ export function Tennis() {
       {profil && <ProfilDialog art={profil} p={profil === 'ich' ? d.profil : d.eigener ?? { ...GEGNER[3], name: 'Mein Gegner' }} onClose={() => setProfil(null)}
                                onLoeschen={profil === 'gegner' && d.eigener ? () => { sichern({ ...d, eigener: null, einst: { ...d.einst, gegner: d.einst.gegner === 'eigener' ? 'bruno' : d.einst.gegner } }); setProfil(null); } : undefined}
                                onSichern={(p) => { sichern(profil === 'ich' ? { ...d, profil: p } : { ...d, eigener: p, einst: { ...d.einst, gegner: 'eigener' } }); setProfil(null); }} />}
-    </AppPage>
+    </>,
+    'Taktik üben: Du entscheidest, die Figur läuft und schlägt',
+    <><Button icon="customer" onClick={() => setProfil('ich')}>Mein Profil</Button><Label for="tn-ton" showColon={false}>Ton</Label><Switch id="tn-ton" checked={d.einst.ton} onChange={(e) => einst({ ton: e.target.checked })} accessibleName="Ton" tooltip="Ton an oder aus" /></>,
   );
 }
 

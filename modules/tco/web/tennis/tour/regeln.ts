@@ -62,15 +62,21 @@ export const ECHT_WOCHE = 3;
 
 export const ZUEGE = {
   ehrgeizig: { name: 'Ehrgeizig', text: 'Ein Trainingspunkt mehr pro vollständiger Trainingswoche.' },
-  nervenstark: { name: 'Nervenstark', text: 'Im entscheidenden Satz (Match-Tiebreak) spielt dein Spieler etwas besser.' },
+  nervenstark: { name: 'Nervenstark', text: 'Im entscheidenden Satz (Match-Tiebreak) spielst du etwas besser.' },
   erholt: { name: 'Erholt sich schnell', text: 'Kraft kommt pro Tag schneller zurück.' },
-  kaempfer: { name: 'Kämpfer', text: 'Liegt dein Spieler nach Sätzen zurück, spielt er etwas besser.' },
+  kaempfer: { name: 'Kämpfer', text: 'Liegst du nach Sätzen zurück, spielst du etwas besser.' },
   ruhig: { name: 'Ruhig', text: 'Die Form schwankt weniger: Niederlagen kosten weniger, Siege bringen weniger.' },
-  trainingsfleissig: { name: 'Trainingsfleißig', text: 'Übungen im Simulator zählen schon ab einem Stern.' },
+  trainingsfleissig: { name: 'Trainingsfleißig', text: 'Übungen im Training zählen schon ab einem Stern.' },
 } as const;
 export type ZugId = keyof typeof ZUEGE;
 
-export interface Aussehen { haut: number; haar: number; frisur: 'kurz' | 'locken' | 'zopf' | 'glatze' | 'stirnband'; statur: 'schmal' | 'athletisch' | 'kraeftig'; groesse: 'klein' | 'mittel' | 'gross'; outfit: string; schlaeger: string }
+export type Geschlecht = 'frau' | 'mann';
+export interface Aussehen {
+  haut: number; haar: number; frisur: 'kurz' | 'locken' | 'zopf' | 'glatze' | 'stirnband' | 'pferdeschwanz' | 'lang' | 'bob' | 'dutt';
+  statur: 'schmal' | 'athletisch' | 'kraeftig'; groesse: 'klein' | 'mittel' | 'gross'; outfit: string; schlaeger: string;
+  /** Spielerin oder Spieler; fehlt die Angabe (Spieler von vor der Auswahl), gilt 'mann' */ geschlecht?: Geschlecht;
+  /** Rock (Skort) oder Hose bei kurzen Outfits; fehlt die Angabe, trägt die Spielerin Rock, der Spieler Hose */ unterteil?: 'rock' | 'hose';
+}
 export interface TourSpieler {
   name: string; hand: 'rechts' | 'links'; rueckhand: 'ein' | 'beid'; stil: StilId; zuege: ZugId[];
   aussehen: Aussehen; werte: Record<WertId, number>; skills: string[];
@@ -193,6 +199,26 @@ export const rundenTage = (runden: number): number[] => (runden <= 3 ? [3, 5, 6]
 
 /** Computergegner zum Auffüllen: je Kategorie stärker */
 const CPU_NAMEN = ['Bruno Ballwand', 'Sven Slice', 'Vera Volley', 'Theo Topspin', 'Lina Links', 'Rico Risiko', 'Carla Center', 'Paul Passier', 'Nora Netz', 'Kai Kick', 'Greta Grundlinie', 'Otto Out', 'Ida Inside', 'Max Mondball', 'Tina Tiebreak', 'Leo Lob', 'Ella Ass', 'Finn Filz', 'Rosa Return', 'Emil Einstand', 'Hanna Halbvolley', 'Jonas Longline', 'Mara Matchball', 'Ben Break', 'Lotte Linie', 'Till Tempo', 'Pia Punkt', 'Uwe Unterschnitt', 'Vicky Vorteil', 'Wim Winkel', 'Zoe Zweiter', 'Anton Aufsteiger'];
+/** Vornamen der Computergegnerinnen – sie bekommen beim Zuschauen die Figur einer Spielerin */
+const CPU_FRAUEN = ['Vera', 'Lina', 'Carla', 'Nora', 'Greta', 'Ida', 'Tina', 'Ella', 'Rosa', 'Hanna', 'Mara', 'Lotte', 'Pia', 'Vicky', 'Zoe'];
+/** Trägt der Computergegner einen der weiblichen Vornamen? */
+export const cpuFrau = (name: string): boolean => CPU_FRAUEN.includes(name.split(' ')[0]);
+/**
+ * Aussehen eines Computergegners, fest aus dem Namen abgeleitet (eigene Prüfsumme, kein Zufall des Spielmotors):
+ * derselbe Name sieht immer gleich aus, und der Spielverlauf bleibt unberührt.
+ */
+export function cpuAussehen(name: string): Aussehen {
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619) >>> 0;
+  const zug = (n: number) => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h % n; };
+  const frau = cpuFrau(name);
+  const frisuren: Aussehen['frisur'][] = frau ? ['pferdeschwanz', 'lang', 'bob', 'dutt', 'zopf', 'locken'] : ['kurz', 'kurz', 'locken', 'stirnband', 'glatze'];
+  return {
+    geschlecht: frau ? 'frau' : 'mann', haut: zug(5), haar: zug(5), frisur: frisuren[zug(frisuren.length)],
+    statur: (['schmal', 'athletisch', 'athletisch', 'kraeftig'] as const)[zug(4)], groesse: (['klein', 'mittel', 'mittel', 'gross'] as const)[zug(4)],
+    outfit: ['training', 'polo', 'training', 'polo', 'hoodie'][zug(5)], schlaeger: ['schwarz', 'weiss', 'navy'][zug(3)],
+  };
+}
 const CPU_STILE: StilId[] = ['konter', 'slice', 'netz', 'grundlinie', 'allround', 'angriff', 'allround'];
 export function cpuSpieler(nr: number, kat: Kategorie, r: Zufall): Profil {
   const mitte = kat === 2000 ? 12 : kat === 1000 ? 14 : kat === 500 ? 16 : 18, w = () => Math.round((r() - 0.5) * 3);
