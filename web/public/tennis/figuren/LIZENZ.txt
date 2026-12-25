@@ -1,0 +1,33 @@
+Figuren des Tennissimulators (Club-Tour)
+========================================
+
+Die Dateien in diesem Ordner (Körper, Kleidung, Frisuren, Texturen, Bewegungen) sind erzeugt, nicht von Hand gebaut:
+mit dem Werkzeug "ara3d" 0.34.0 (https://www.npmjs.com/package/ara3d, MIT-Lizenz, Joshua Olatunde) und danach
+verkleinert und zerlegt mit scripts/tennis-figuren/bauen.mjs in diesem Projekt.
+
+Figurendaten
+------------
+Grundkörper, Skelett, Haut, Augen, Brauen, Wimpern, Haare und Kleidung stammen aus MakeHuman
+(http://www.makehumancommunity.org) und wurden im September 2020 ausdrücklich unter CC0 1.0 Universal
+(Verzicht auf alle Rechte, gemeinfrei) freigegeben von:
+
+  Data Collection AB, https://www.datacollection.se
+  Joel Palmius
+  Jonas Hauquier
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Einige Frisuren stammen aus Sammlungen der MakeHuman-Gemeinschaft, ebenfalls unter CC0 1.0, von Margaret Toigo,
+Elvaerwyn, culturalibre und RehmanPolanski (http://static.makehumancommunity.org/assets/assetpacks.html).
+
+Mit ara3d exportierte Figuren dürfen laut dessen Lizenztext ohne Namensnennung in kommerziellen und
+nicht kommerziellen Projekten verwendet werden.
+
+Bewegungen
+----------
+Gehen, Laufen und die Seitschritte sind von der CMU Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu)
+übertragen (BVH-Umsetzung von cgspeed). Bedingungen der CMU: Die Daten sind frei verwendbar, auch in verkauften
+Produkten, dürfen aber nicht selbst weiterverkauft werden, auch nicht umgewandelt. Anerkennung, wie verlangt:
+
+"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from
+NSF EIA-0196217."

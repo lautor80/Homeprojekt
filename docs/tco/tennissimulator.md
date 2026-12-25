@@ -42,12 +42,11 @@ Alles unter `modules/tco/web/tennis/`. Die Logik kennt weder Browser noch Bildsc
 | `logik/zaehlen.ts` | Zählweise |
 | `logik/uebungen.ts` | die Übungen (Zuspiel, Merksatz, Zahl der bewerteten Entscheidungen) |
 | `logik/spiel.ts` | Match, Coaching oder Training über mehrere Punkte |
-| `szene/` | 3D-Ansicht mit three.js: Platz und Umgebung (`welt.ts`), Spielfigur mit errechneter Bewegung (`figur.ts`), Kamera, Ball, Zielzonen (`szene.ts`) |
+| `szene/` | 3D-Ansicht mit three.js: Platz und Umgebung (`welt.ts`), Spielfigur aus Modelldateien mit aufgenommenen Bewegungen und errechneten Schlägen (`figur.ts`, Lader `figurLader.ts`; einfache errechnete Figur `figurEinfach.ts` für Ballkinder, Linienrichter und als Ersatz, solange oder falls das Modell nicht lädt), Kamera, Ball, Zielzonen (`szene.ts`) |
 | `Platz.tsx`, `Tennis.tsx` | Spielfeld mit Bedienung und Anzeigen, Startseite mit Profil und Auswertung. `Tennis` hat die Eigenschaften `eingebettet` (Reiter der Club-Tour: Baustein `Eingebettet` des Seitenrahmens – Untertitel, „Mein Profil“ und Ton stehen in einer Kopfzeile, ein laufendes Spiel nutzt die Resthöhe) und `onTrainingspunkt` (die Club-Tour lädt danach ihren Stand neu) |
 | `ton.ts` | Geräusche aus dem Browser erzeugt |
 
-**Nichts wird von außen geladen:** Oberflächen des Platzes werden beim Start gezeichnet, die Figuren bestehen aus einfachen
-Körpern, Geräusche entstehen im Browser. Die Content-Security-Policy bleibt unverändert. three.js (Entwicklungsabhängigkeit, wird
+**Nichts wird von außen geladen:** Oberflächen des Platzes werden beim Start gezeichnet, die Figuren kommen als Modelldateien vom Portal selbst (`web/public/tennis/figuren/`, zusammen rund 5 MB, erste Figur rund 1,4 MB; erzeugt mit `scripts/tennis-figuren/`, MakeHuman-Daten unter CC0, Lizenz liegt bei), Geräusche entstehen im Browser. Die Content-Security-Policy bleibt unverändert. three.js (Entwicklungsabhängigkeit, wird
 mitgebaut) steckt nur im nachgeladenen Stück der App, nicht im Startpaket.
 
 ## Server

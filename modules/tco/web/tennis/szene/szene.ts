@@ -7,6 +7,7 @@ import { BREITE, LAENGE, PFOSTEN, type BelagId, type Punkt2, type Punkt3 } from 
 import type { Zone } from '../logik/coach';
 import type { Aussehen } from '../tour/regeln';
 import { Figur, farbenAus, type FigurFarben, type FigurZustand } from './figur';
+import { FigurEinfach } from './figurEinfach';
 import { SCHAUPLATZ, weltBauen, type Welt } from './welt';
 
 /**
@@ -29,7 +30,7 @@ export class Szene {
   private welt!: Welt;
   private figuren!: [Figur, Figur];
   private links: [boolean, boolean]; private look: [Aussehen | null, Aussehen | null]; private einhand: [boolean, boolean] = [false, false];
-  private tv = false; private statisten: { f: Figur; z: FigurZustand }[] = [];
+  private tv = false; private statisten: { f: FigurEinfach; z: FigurZustand }[] = [];
   private ball: THREE.Mesh; private ballSchatten: THREE.Mesh;
   private schweif: THREE.Mesh[] = []; private schweifOrte: THREE.Vector3[] = [];
   private ziel: THREE.Group; private stellung: THREE.Mesh; private landung: THREE.Mesh; private treff: THREE.Mesh;
@@ -109,11 +110,11 @@ export class Szene {
     for (const s of this.statisten) { this.szene.remove(s.f.wurzel); s.f.entsorgen(); }
     this.statisten = [];
     if (!an) return;
-    // Ballkinder am Netz, Linienrichter an der hinteren Bande: stehen still und schauen dem Ball nach
+    // Ballkinder am Netz, Linienrichter an der hinteren Bande: stehen still und schauen dem Ball nach (weit weg: errechnete Figuren)
     const kind: FigurFarben = { hemd: 0x10233f, hose: 0x10233f, haut: 0xe2b38f, haar: 0x3a2a1e, schlaeger: 0, akzent: 0xf28c00, statur: 'schmal', groesse: 'klein', ohneSchlaeger: true };
     const richter: FigurFarben = { hemd: 0x2a3a55, hose: 0xd9d4c4, haut: 0xd9a47c, haar: 0xb4b4ae, schlaeger: 0, akzent: 0xffffff, hoseLang: true, stehkragen: true, ohneSchlaeger: true };
     const dazu = (f: FigurFarben, x: number, z: number, dreh: number, mass: number) => {
-      const fig = new Figur(f, 1, false); fig.wurzel.rotation.y = dreh; fig.wurzel.scale.setScalar(mass);
+      const fig = new FigurEinfach(f, 1, false); fig.wurzel.rotation.y = dreh; fig.wurzel.scale.setScalar(mass);
       this.szene.add(fig.wurzel); this.statisten.push({ f: fig, z: { x, z, vx: 0, vz: 0, schwung: null, bis: 0, hoehe: 1, jubel: 0, ruhig: true } });
     };
     dazu(kind, -PFOSTEN - 1.1, -0.55, Math.PI / 2, 0.8); dazu({ ...kind, haar: 0xd8b871, frisur: 'zopf', haut: 0xf1cfb4 }, -PFOSTEN - 1.1, 0.55, Math.PI / 2, 0.78);

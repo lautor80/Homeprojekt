@@ -5,7 +5,7 @@ import type { Aussehen } from './regeln';
 import '../tennis.css';
 
 /**
- * Club-Tour – kleine 3D-Bühne mit der eigenen Figur: steht in Grundhaltung auf einer Scheibe und dreht sich langsam.
+ * Club-Tour – kleine 3D-Bühne mit der eigenen Figur: steht ruhig mit dem Schläger auf einer Scheibe und dreht sich langsam.
  * Eigener Renderer mit durchsichtigem Hintergrund; hält an, solange die Bühne nicht zu sehen ist, und gibt beim Abbau alles frei.
  */
 const RUHE: FigurZustand = { x: 0, z: 0, vx: 0, vz: 0, schwung: null, bis: 0, hoehe: 1, jubel: 0, ruhig: true };
@@ -48,14 +48,16 @@ export function FigurVorschau(p: { aussehen: Aussehen; links?: boolean; hoehe?: 
       figur = new Figur(farbenAus(a), 1, li);
       buehne.add(figur.wurzel);
       zeichnen(0);
+      // das Modell lädt nach: neu zeichnen, sobald es steht (auch wenn die Bühne gerade ruht)
+      const f = figur; void f.bereit.then(() => { if (figur === f) zeichnen(0); });
     };
     const messen = () => {
       const b = Math.max(2, r.clientWidth), h = Math.max(2, r.clientHeight);
       renderer.setSize(b, h, false);
       kamera.aspect = b / h;
-      // Figur (rund 2 m mit Schläger) füllt die Höhe; bei schmaler Bühne weiter weg
-      const halb = Math.tan((kamera.fov * Math.PI) / 360), weit = Math.max(1.1 / halb, 0.85 / (halb * kamera.aspect));
-      kamera.position.set(0, 1.5, weit); kamera.lookAt(0, 0.94, 0); kamera.updateProjectionMatrix();
+      // Figur (1,55 bis 1,90 m, Schläger vor dem Körper) füllt die Höhe; bei schmaler Bühne weiter weg
+      const halb = Math.tan((kamera.fov * Math.PI) / 360), weit = Math.max(1.05 / halb, 0.8 / (halb * kamera.aspect));
+      kamera.position.set(0, 1.5, weit); kamera.lookAt(0, 0.93, 0); kamera.updateProjectionMatrix();
       zeichnen(0);
     };
     let winkel = 0.45, zuletzt = 0, lauf = 0, sichtbar = true, ruhe = 0, ruheUhr = 0;
