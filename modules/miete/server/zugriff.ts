@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { can } from '../../../server/src/auth.js';
 import { sql } from '../../../server/src/db.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
@@ -7,7 +8,8 @@ import { plusTage, ueberlappung } from './logik.js';
 /**
  * Zugriff je Haus bzw. Wohnung (20.12.2026, Torsten) – Tabelle miete.zugriff, gepflegt unter Haus und Mieter → Zugriff.
  *
- * - Benutzer ohne Eintrag (und API-Schlüssel): unbeschränkt, alle Häuser – wie bisher.
+ * - Benutzer ohne Eintrag (und API-Schlüssel): unbeschränkt, alle Häuser – wie bisher. Ausnahme: Mieter (Recht „Meine Wohnung“) sehen
+ *   ohne Eintrag nichts.
  * - Eintrag ohne Wohnung: das ganze Haus.
  * - Eintrag mit Wohnung: im Haus nur diese Wohnung(en) – ihre Zähler und die Zähler des Hauses ohne Wohnung (sehen und
  *   ablesen), Versorgungsverträge dieser Zähler, das eigene Mietverhältnis mit Mieteingängen und der eigene Anteil der
@@ -20,6 +22,10 @@ import { plusTage, ueberlappung } from './logik.js';
  * Was angesehen oder geändert werden darf, regelt weiter die Rolle; der Zugriff schränkt nur ein, worauf.
  * Durchgesetzt wird er zentral im preHandler `zugriffPruefen` (alle Routen unter /api/m/miete) und beim Lesen der Listen.
  */
+
+/** Recht der Mieterseite „Meine Wohnung“: Wer es hat (und nicht selbst pflegt), sieht nur, was ihm zugeordnet ist – ohne Zuordnung nichts */
+export const MEINE = 'miete.meine:display';
+export const nurZugeordnet = (darf: (p: string) => boolean) => darf(MEINE) && !darf('miete.stammdaten:edit');
 
 export interface Zeitspanne { von: string; bis: string | null }
 export interface Mietzeit extends Zeitspanne { vertrag_id: number }
@@ -85,7 +91,10 @@ const cache = new WeakMap<FastifyRequest, Promise<Bereich>>();
 /** Bereich des angemeldeten Benutzers (je Anfrage einmal gelesen) */
 export function bereichVon(req: FastifyRequest): Promise<Bereich> {
   let p = cache.get(req);
-  if (!p) { p = bereichFuerBenutzer(req.user?.id); cache.set(req, p); }
+  if (!p) {
+    p = bereichFuerBenutzer(req.user?.id).then((b) => b ?? (req.user && nurZugeordnet((r) => can(req, r)) ? new Map() : null));
+    cache.set(req, p);
+  }
   return p;
 }
 
@@ -113,7 +122,7 @@ export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig –
  * Routen selbst; Einträge mit :id prüft `zugriffPruefen` über `ZUORDNUNG`.
  */
 const NUR_WOHNUNG = new Set([
-  'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich',
+  'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich', 'GET /meine',
   'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'POST /zaehler/:id/ablesungen/pruefen', 'DELETE /ablesungen/:id',
   // Übersicht und Bestätigen gelten für alle Häuser: Die Routen lassen nur Häuser mit vollem Zugriff zu
   'GET /cockpit', 'POST /zahlungen/bestaetigen', 'GET /eingang', 'POST /eingang',

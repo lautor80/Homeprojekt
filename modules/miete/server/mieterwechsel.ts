@@ -49,7 +49,7 @@ type WZaehler = Awaited<ReturnType<typeof wechselZaehler>>[number];
 const standZum = (zz: WZaehler, ende: string) => zz.ablesungen.find((a) => a.datum === ende) ?? zz.ablesungen.find((a) => a.datum === plusTage(ende, 1)) ?? null;
 
 /** Abrechnungszeitraum, in dem ein Tag liegt */
-const zeitraumMit = (d: string, hinterlegt: Zeitraum[]): Zeitraum => {
+export const zeitraumMit = (d: string, hinterlegt: Zeitraum[]): Zeitraum => {
   const j = +d.slice(0, 4);
   return [zeitraumFuer(j, hinterlegt), zeitraumFuer(j + 1, hinterlegt)].find((x) => d >= x.von && d <= x.bis) ?? zeitraumFuer(j, hinterlegt);
 };

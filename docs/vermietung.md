@@ -64,7 +64,8 @@ seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter
   Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
   entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
   sich nicht löschen.
-- **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. **Mit Eintrag**: nur die eingetragenen Häuser –
+- **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. Ausnahme: Wer das Recht *Meine Wohnung* hat (Rolle *Mieter*) und
+  nicht selbst pflegt, sieht ohne Eintrag nichts. **Mit Eintrag**: nur die eingetragenen Häuser –
   Hausauswahl, Arbeitsvorrat und jede Anfrage.
 - **Ganzes Haus**: alle Apps im Haus, soweit die Rolle sie erlaubt.
 - **Mietverhältnis** (Vorgabe für Mieter, seit 25.12.2026): nur die eigene **Mietzeit**. Sichtbar sind die Zähler der Wohnung und die
@@ -318,6 +319,28 @@ Auszug, nach sechs Monaten orange – ein Richtwert, das Gesetz nennt keine fest
 
 Technik: `server/mieterwechsel.ts`, Migration `021_mieterwechsel.sql` (`kautionen`, `vertraege.kaution`, `zugriff.vertrag_id`), Aufteilung in
 `verteilen()` (`logik.ts`), Oberfläche `web/Mieterwechsel.tsx`, Test `server/test/miete_mieterwechsel.test.ts`.
+
+## Meine Wohnung (Seite für Mieter)
+
+Ein Mieter meldet sich selbst am Portal an und findet unter **Meine Wohnung** alles zu seiner Wohnung, nur aus seiner Mietzeit (25.12.2026,
+Torsten):
+
+![Meine Wohnung](miete/bilder/meine-wohnung.png)
+
+- **Zählerstände zum Jahreswechsel**: vom 20.12. bis Ende Februar, solange ein Stand um den 31.12. fehlt, mit Knopf zum Ablesen.
+- **Mein Verbrauch**: je Zähler der Wohnung und Monat mit Vorjahr und Prognose (dasselbe Diagramm wie bei den Versorgungsverträgen), dazu der
+  Vergleich mit derselben Zeit des Vorjahres. Stände des Vormieters fließen nicht ein. Zwischen zwei Ablesungen sind die Monate geschätzt.
+- **Meine Zähler**: letzter Stand, *Ablesen* für die eigenen Zähler (mit Foto). Gemeinsame Zähler des Hauses nur zur Ansicht.
+- **Nebenkosten**: bisher vorausgezahlt und bis zum Ende des Zeitraums vereinbart. **Voraussichtliche Kosten** erst, wenn du es je Haus
+  freigibst (*Haus und Mieter → Haus → Mieter sehen voraussichtliche Nebenkosten*) und eine frühere Abrechnung des Mieters verschickt ist: Je
+  Kostenart zählt, was schon bekannt ist, mindestens aber so viel je Tag wie in der letzten Abrechnung.
+- **Meine Abrechnungen**: verschickte Abrechnungen mit Ergebnis und PDF.
+
+**Einrichten:** Benutzer mit der Rolle *Mieter* anlegen, unter *Haus und Mieter → Zugriff* seinem Mietverhältnis zuordnen. Die Rolle braucht nur
+*Meine Wohnung* und *Nur Zählerstände erfassen*; weitere Rechte der Vermietung zeigen ihm zusätzlich die einzelnen Apps. Migration 022 gibt der
+Rolle *Mieter* das neue Recht. **Vorschau:** Mietverhältnis öffnen → *Ansicht Mieter* zeigt dieselbe Seite mit denselben Zahlen.
+
+Technik: `server/meine-wohnung.ts` (`GET /meine`), Oberfläche `web/MeineWohnung.tsx`, Test `server/test/miete_meine_wohnung.test.ts`.
 
 ## Balkonkraftwerk
 
@@ -641,7 +664,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 ## Nächste Ausbaustufen (nicht umgesetzt)
 
 1. **Bankimport** (CSV/CAMT) mit Zuordnung der Mieteingänge über Verwendungszweck/IBAN – Baustein wie *Bankimport* im Verein.
-2. Seite „Meine Wohnung“ für Mieter: Zähler, Verbrauch und Abrechnungen auf einen Blick (Zugang je Mietverhältnis: umgesetzt 25.12.2026).
+2. ~~Seite „Meine Wohnung“ für Mieter~~ – umgesetzt 25.12.2026, siehe oben.
 3. **Wiederkehrende Kosten** (Abschläge an Versorger automatisch je Monat anlegen) und Abgleich mit der Jahresendabrechnung des Versorgers – für Strom/Wärmepumpe mit Versorgungsvertrag erledigt (Kosten aus Vertrag), Abgleich mit der Versorgerrechnung offen.
 4. **Anlage V / Steuer**: Einnahmen-/Werbungskostenübersicht je Jahr (Kaltmiete, umgelegte Nebenkosten, Abschreibung, Zinsen).
 5. ~~Mehrere Häuser~~ – umgesetzt 20.12.2026 (vermietet oder selbst bewohnt). Offen: Rechte je Haus, Versorgungsverträge für Gas/Wasser/Internet.

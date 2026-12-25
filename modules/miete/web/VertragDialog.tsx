@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Dialog, MessageStrip } from '@ui5/webcomponents-react';
+import { useNavigate } from 'react-router-dom';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
@@ -17,6 +18,7 @@ export function VertragDialog({ v, einheiten, miete, onClose }: {
     einheit_id: v.einheit_id ?? einheiten.find((e) => !e.eigennutzung)?.id ?? null as number | null, name: v.name ?? '', email: v.email ?? '', telefon: v.telefon ?? '',
     anschrift: v.anschrift ?? '', beginn: v.beginn ?? heute(), ende: v.ende ?? '', personen: zahlText(v.personen ?? 1), notiz: v.notiz ?? '', kaltmiete: zahlText(miete?.kaltmiete), nk: zahlText(miete?.nk_abschlag), kaution: '', auto: v.id ? !!v.auto_ab : true,
   });
+  const navigate = useNavigate();
   const [fehler, setFehler] = useState<string | null>(null);
   const [loeschen, setLoeschen] = useState(false);
   async function sichern() {
@@ -35,7 +37,8 @@ export function VertragDialog({ v, einheiten, miete, onClose }: {
   }
   return (
     <Dialog open headerText={v.id ? `Mietverhältnis ${v.nummer}` : 'Mietverhältnis anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
-      footer={<FussLeiste startContent={v.id ? <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button> : undefined}
+      footer={<FussLeiste startContent={v.id ? <><Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button>
+        <Button design="Transparent" icon="show" tooltip="So sieht der Mieter seine Wohnung im Portal" onClick={() => navigate(`/miete/meine-wohnung?vertrag=${v.id}`)}>Ansicht Mieter</Button></> : undefined}
         endContent={<><Button design="Emphasized" disabled={!f.name.trim() || !f.einheit_id || !f.beginn} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>

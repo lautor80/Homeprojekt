@@ -84,7 +84,7 @@ function saisonSchaetzer(st: ReturnType<typeof preisStaende>, art: ReturnType<ty
 }
 
 /** Auswertung je Vertrag für ein Jahr: Fristen, Kosten aus Ablesungen, Hochrechnung */
-async function auswertung(o: number, jahr: number, w: Wohnbereich | null = null) {
+export async function auswertung(o: number, jahr: number, w: Wohnbereich | null = null) {
   const heute = tagHeute();
   const [alleVertraege, zaehler, shelly] = await Promise.all([versorgungLesen(o), zaehlerLesen(o), shellyTageHaus(o)]);
   // Mieter: Stände und Verträge nur aus ihrer Mietzeit – daraus rechnen sich Verbrauch, Kosten und Trend

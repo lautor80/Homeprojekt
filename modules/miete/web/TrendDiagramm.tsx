@@ -28,7 +28,7 @@ const dat = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 export const trendText = (t: Trend, einheit: string) => (t.prognose === null ? null
   : `≈ ${zahl(t.prognose)} ${einheit}${t.spanne ? ` (${zahl(t.spanne[0])} – ${zahl(t.spanne[1])})` : ''}`);
 
-export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch' }: { trend: Trend; einheit: string; farbe?: string; was?: string }) {
+export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch', einfach = false }: { trend: Trend; einheit: string; farbe?: string; was?: string; /** ohne die Erklärung des Saisonprofils (Seite für Mieter) */ einfach?: boolean }) {
   const [ref, breite] = useBreite();
   const [modus, setModus] = useState<'monat' | 'summe'>('monat');
   const fertig = t.bis === `${t.jahr}-12-31`;
@@ -114,13 +114,13 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
         {t.vorjahr !== null && <span><Punkt farbe={VJ} /> {t.jahr - 1}</span>}
         {t.plan !== null && <span><Punkt farbe={PLAN} /> Plan nach Saison verteilt</span>}
       </div>
-      <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.2rem' }}>
+      {!einfach && <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.2rem' }}>
         Saisonprofil: {t.erfahrungsjahre.length
           ? `eigene Jahre ${t.erfahrungsjahre.length > 2 ? `${t.erfahrungsjahre[0]}–${t.erfahrungsjahre.at(-1)}` : t.erfahrungsjahre.join(', ')}, ergänzt um ${STANDARD_TEXT[t.standard] ?? t.standard}`
           : `noch kein vollständiges eigenes Jahr – ${STANDARD_TEXT[t.standard] ?? t.standard}`}.
         {!fertig && t.entwicklung !== null && t.vorjahr !== null && ` Bis ${dat(t.bis!)} sind üblicherweise ${Math.round(t.anteil * 100)} % des Jahres erreicht; die Prognose gewichtet das laufende Jahr entsprechend, den Rest das Vorjahr.`}
         {pv && ' Der Zähler misst den Netzbezug – der Ertrag des Balkonkraftwerks ist darin schon abgezogen, deshalb zählen als Erfahrung nur Jahre seit dem Einbau.'}
-      </div>
+      </div>}
     </div>
   );
 }

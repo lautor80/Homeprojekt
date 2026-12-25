@@ -13,6 +13,7 @@ const VersorgungSeite = nachSeite(() => import('./Versorgung'), 'VersorgungSeite
 const BalkonkraftwerkSeite = nachSeite(() => import('./Balkonkraftwerk'), 'BalkonkraftwerkSeite');
 const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
 const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter');
+const MeineWohnung = nachSeite(() => import('./MeineWohnung'), 'MeineWohnung');
 const LinkSuche = nachSeite(() => import('./PaperlessSuche'), 'LinkSuche');
 
 /** Kachel Balkonkraftwerk: Erzeugung im Jahr der letzten Daten, Vergleich mit demselben Zeitraum im Vorjahr */
@@ -40,6 +41,8 @@ const mod: WebModule = {
       text: 'Vermietung',
       children: [
         { text: 'Übersicht', icon: 'bar-chart', path: '/miete/uebersicht', permission: 'miete.uebersicht:display' },
+        // Seite für Mieter; der Vermieter öffnet sie als Vorschau aus dem Mietverhältnis
+        { text: 'Meine Wohnung', icon: 'building', path: '/miete/meine-wohnung', permission: 'miete.meine:display', nurOhne: 'miete.stammdaten:edit' },
         { text: 'Mieteinnahmen', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display', buendel: 'Mieter und Mieten' },
         { text: 'Haus und Mieter', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display', buendel: 'Mieter und Mieten' },
         { text: 'Laufende Kosten', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display', buendel: 'Kosten und Verträge' },
@@ -56,6 +59,7 @@ const mod: WebModule = {
   ],
   routes: [
     { path: '/miete/uebersicht', component: Uebersicht, permission: 'miete.uebersicht:display' },
+    { path: '/miete/meine-wohnung', component: MeineWohnung, permission: 'miete.meine:display|miete.stammdaten:edit' },
     { path: '/miete/einnahmen', component: Einnahmen, permission: 'miete.zahlungen:display' },
     { path: '/miete/kosten', component: LaufendeKosten, permission: 'miete.kosten:display' },
     // „Nur Zählerstände erfassen“ kommt über dieselbe Kachel direkt zur Handy-Erfassung (keine eigene Kachel, Torsten 20.12.2026)
@@ -69,6 +73,7 @@ const mod: WebModule = {
   ],
   tiles: [
     { text: 'Vermietung', subtitle: 'Einnahmen gegen laufende Kosten je Monat', icon: 'bar-chart', path: '/miete/uebersicht', permission: 'miete.uebersicht:display' },
+    { text: 'Meine Wohnung', subtitle: 'Zähler, Verbrauch, Nebenkosten', icon: 'building', path: '/miete/meine-wohnung', permission: 'miete.meine:display' },
     { text: 'Mieteinnahmen', subtitle: 'Kaltmiete und Nebenkosten-Abschlag', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display' },
     { text: 'Haus und Mieter', subtitle: 'Wohnungen, Mietverhältnisse, Kostenarten', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
     { text: 'Laufende Kosten', subtitle: 'Rechnungen und Belege (Paperless)', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },

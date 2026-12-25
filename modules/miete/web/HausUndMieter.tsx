@@ -245,7 +245,7 @@ function KostenartDialog({ k, einheiten, zaehler, onClose }: { k: Partial<Kosten
 // ------------------------------------------------------------------ Haus
 interface Objekt {
   id: number; bezeichnung: string; nutzung: 'vermietet' | 'eigen'; strasse: string | null; plz: string | null; ort: string | null; vermieter: string | null;
-  vermieter_anschrift: string | null; iban: string | null; paperless_tag: string; sort: number;
+  vermieter_anschrift: string | null; iban: string | null; paperless_tag: string; sort: number; nk_prognose: boolean;
 }
 const NUTZUNG = [
   { key: 'vermietet' as const, text: 'Vermietet (Mieter, Mieteinnahmen, Nebenkostenabrechnung)' },
@@ -294,6 +294,7 @@ function Haus() {
         {!eigen && <TextField label="Vermieter (Absender der Abrechnung)" readonly={ro} value={f.vermieter} onChange={set('vermieter')} />}
         {!eigen && <TextField label="IBAN für Nachzahlungen" readonly={ro} value={f.iban} onChange={set('iban')} />}
         {!eigen && <TextField label="Anschrift des Vermieters" wide multiline readonly={ro} value={f.vermieter_anschrift} onChange={set('vermieter_anschrift')} />}
+        {!eigen && !ro && <CheckField label="Mieter sehen voraussichtliche Nebenkosten (Meine Wohnung)" checked={f.nk_prognose} onChange={(x) => setF({ ...f, nk_prognose: x })} />}
         <TextField label="Paperless-Schlagwort für neue Belege" readonly={ro} value={f.paperless_tag} onChange={set('paperless_tag')} placeholder="Nebenkosten" />
         {haeuser.length > 1 && <ZahlFeld label="Reihenfolge in der Hausauswahl" einheit="" value={String(f.sort)} onChange={(x) => setF({ ...f, sort: Math.round(zahl(x)) })} />}
       </FormGrid>

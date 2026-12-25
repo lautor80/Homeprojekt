@@ -17,6 +17,8 @@ export interface NavEntry {
   extern?: string;
   /** Eintrag nur sichtbar mit dieser Berechtigung */
   permission?: string;
+  /** Eintrag ausblenden, wenn man diese Berechtigung hat (z. B. „Meine Wohnung“ für den Vermieter, er öffnet sie als Vorschau) */
+  nurOhne?: string;
   /** weitere Suchbegriffe für die Portalsuche, z. B. „Berechtigungen“ für die App „Rollen“ (#693) */
   stichworte?: string;
   children?: NavEntry[];

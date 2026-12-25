@@ -14,12 +14,13 @@ import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { dauerkostenLesen, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraumLesen } from './daten.js';
 import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragHaus, vertragImHaus } from './haus.js';
-import { ablesungErlaubt, ablesungLoeschenErlaubt, belegErlaubt, bereichVon, eingangZugriff, inZeiten, paperlessFreiPruefen, sichtZeiten, vertragSichtbar, wohnungen, zaehlerSichtbar, zugriffPruefen, zugriffPflegen, ganzeHaeuser, type Zeitspanne } from './zugriff.js';
+import { MEINE, ablesungErlaubt, ablesungLoeschenErlaubt, belegErlaubt, bereichVon, eingangZugriff, inZeiten, paperlessFreiPruefen, sichtZeiten, vertragSichtbar, wohnungen, zaehlerSichtbar, zugriffPruefen, zugriffPflegen, ganzeHaeuser, type Zeitspanne } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
 import { zaehlerAusDateien } from './zaehler-import.js';
 import { abrechnungsFrist, aufteilen, monatsErster, r2, sollMonat, standAm, zaehlerKreis } from './logik.js';
 import { MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
 import { dokumentZugriffPruefen, dokumenteJeHaus, hausTagName, hausTagSetzen, paperlessIdSetzenPruefen } from './dokumentzugriff.js';
+import { benutzerMitRecht } from '../../../server/src/lib/push.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { portalUrl } from '../../../server/src/kennwort.js';
 import { pruefen, type PruefOptionen, type Stand, type StandArt } from '../../../server/src/zaehlerstand.js';
@@ -33,6 +34,7 @@ import { belegPruefen, dauerkostenAufgaben, dauerkostenRoutes } from './dauerkos
 import { ABLAGE_FREI, BODY_LIMIT, belegAblegen, eingangAblegen, eingangRoutes } from './eingang.js';
 import { cockpitRoutes } from './cockpit.js';
 import { abrechnungAufgaben, abrechnungRoutes } from './abrechnung-routes.js';
+import { meineWohnungRoutes } from './meine-wohnung.js';
 import { kautionenJeVertrag, mieterwechselRoutes, ueberschneidungPruefen, wechselAufgaben } from './mieterwechsel.js';
 
 /**
@@ -54,6 +56,8 @@ export const P = {
   abrechnungEdit: 'miete.abrechnung:edit',
   stammDisplay: 'miete.stammdaten:display',
   stammEdit: 'miete.stammdaten:edit',
+  /** Seite für Mieter: Zähler, Verbrauch, Nebenkosten und Abrechnungen der eigenen Mietzeit */
+  meine: MEINE,
   versorgungDisplay: PV.display,
   versorgungEdit: PV.edit,
   pvDisplay: 'miete.pv:display',
@@ -126,14 +130,16 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
     out.push(...await abrechnungAufgaben(o, name, q));
   }
   if (!w && h.nutzung === 'vermietet' && can(req, P.stammEdit)) out.push(...await wechselAufgaben(o, name, haeuser.length > 1 ? `&haus=${o}` : '', !(await bereichVon(req))));
-  if (can(req, P.zaehlerDisplay) && heute <= `${jahr}-02-28`) {
+  // Mieter: nur die Zähler der Wohnung, Absprung auf ihre Seite
+  const mieter = !!w && can(req, P.meine);
+  if ((mieter || can(req, P.zaehlerDisplay)) && heute <= `${jahr}-02-28`) {
     // Zum Jahreswechsel braucht die Abrechnung eine Ablesung je Zähler (bis zwei Wochen um den 31.12.)
-    for (const z of (await zaehlerLesen(o)).filter((x) => x.aktiv && zaehlerSichtbar(w, x.einheit_id) && inZeiten(sichtZeiten(w, x.einheit_id), heute) && inZeiten(sichtZeiten(w, x.einheit_id), `${jahr - 1}-12-31`))) {
+    for (const z of (await zaehlerLesen(o)).filter((x) => x.aktiv && (!mieter || x.einheit_id !== null) && zaehlerSichtbar(w, x.einheit_id) && inZeiten(sichtZeiten(w, x.einheit_id), heute) && inZeiten(sichtZeiten(w, x.einheit_id), `${jahr - 1}-12-31`))) {
       const nah = z.ablesungen.some((a) => a.datum >= `${jahr - 1}-12-17` && a.datum <= `${jahr}-01-14`);
       if (!nah && standAm(z.ablesungen, `${jahr - 1}-12-31`) === null) {
         out.push({ key: `MIETE_ABLESUNG:${z.id}`, bereich: A, icon: 'measure', state: 'Information', titel: `Zählerstand zum Jahreswechsel: ${z.bezeichnung}${name}`,
           text: h.nutzung === 'vermietet' ? 'Für die Abrechnung fehlt eine Ablesung um den 31.12.' : 'Für den Jahresverbrauch fehlt eine Ablesung um den 31.12.',
-          datum: `${jahr}-01-01`, pfad: `/miete/zaehler${q}` });
+          datum: `${jahr}-01-01`, pfad: `${mieter ? '/miete/meine-wohnung' : '/miete/zaehler'}${q}` });
       }
     }
   }
@@ -179,6 +185,7 @@ const mod: ServerModule = {
   kiAbrufAktiv: () => funktionAktiv('miete.kiverbrauch.abruf'),
   permissions: [
     { area: 'Vermietung', app: 'Übersicht', id: P.uebersicht, text: 'Monatsübersicht anzeigen: Mieteinnahmen (Kaltmiete und Abschläge) gegen laufende Kosten, offene Mieten' },
+    { area: 'Vermietung', app: 'Meine Wohnung', id: P.meine, text: 'Seite für Mieter: eigene Zähler, Verbrauch, Nebenkosten und verschickte Abrechnungen der eigenen Mietzeit. Zuordnung unter Haus und Mieter → Zugriff; zum Ablesen dazu „Nur Zählerstände erfassen“' },
     { area: 'Vermietung', app: 'Mieteinnahmen', id: P.zahlungenDisplay, text: 'Mieteingänge anzeigen' },
     { area: 'Vermietung', app: 'Mieteinnahmen', id: P.zahlungenEdit, text: 'Mieteingänge erfassen, aufteilen (Kaltmiete/Nebenkosten) und löschen', requires: [P.zahlungenDisplay] },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammDisplay, text: 'Haus, Wohnungen, Mietverhältnisse und Kostenarten anzeigen' },
@@ -238,12 +245,13 @@ const mod: ServerModule = {
     cockpitRoutes(app, mieteAufgaben);
     abrechnungRoutes(app);
     mieterwechselRoutes(app);
+    meineWohnungRoutes(app);
     // ------------------------------------------------------------------ Haus und Mieter
     // Häuser (20.12.2026): vermietet oder selbst bewohnt (nur Dokumentation von Verträgen und Verbräuchen)
     const hausBody = z.object({
       bezeichnung: z.string().trim().min(1).max(200), nutzung: z.enum(['vermietet', 'eigen']).default('vermietet'),
       strasse: opt(200), plz: opt(10), ort: opt(100), vermieter: opt(200),
-      vermieter_anschrift: opt(500), iban: opt(40), paperless_tag: z.string().trim().max(100).default(''), sort: z.coerce.number().int().default(0),
+      vermieter_anschrift: opt(500), iban: opt(40), paperless_tag: z.string().trim().max(100).default(''), sort: z.coerce.number().int().default(0), nk_prognose: z.boolean().optional(),
     });
     app.get('/haeuser', { preHandler: requireAuth() }, async (req) => {
       if (!Object.values(P).some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
@@ -322,7 +330,7 @@ const mod: ServerModule = {
         if (r.vertrag_id != null) e.mietverhaeltnisse.push({ vertrag_id: r.vertrag_id, gesperrt_ab: r.gesperrt_ab });
         else if (r.einheit_id == null) e.ganzesHaus = true; else e.einheiten.push(r.einheit_id);
       }
-      const b = new Set(beschraenkt.map((x) => x.user_id as string));
+      const b = new Set([...beschraenkt.map((x) => x.user_id as string), ...await benutzerMitRecht(MEINE)]); // Mieter sehen ohne Eintrag nichts
       return { eintraege: [...je.values()], benutzer: benutzer.map((u) => ({ ...u, beschraenkt: b.has(u.id as string) })) };
     });
     app.put('/zugriff/:userId', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
