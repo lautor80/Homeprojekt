@@ -328,7 +328,7 @@ Torsten):
 ![Meine Wohnung](miete/bilder/meine-wohnung.png)
 
 - **Zählerstände zum Jahreswechsel**: vom 20.12. bis Ende Februar, solange ein Stand um den 31.12. fehlt, mit Knopf zum Ablesen.
-- **Mein Verbrauch**: je Zähler der Wohnung und Monat mit Vorjahr und Prognose (dasselbe Diagramm wie bei den Versorgungsverträgen), dazu der
+- **Mein Verbrauch**: je Zähler der Wohnung und Monat mit Vorjahr und Schätzung für das Jahr (das Diagramm der Versorgungsverträge ohne errechnete Kurve), dazu der
   Vergleich mit derselben Zeit des Vorjahres (nur, wenn um die Grenzen beider Zeiträume wirklich abgelesen wurde). Stände des Vormieters fließen nicht ein. Zwischen zwei Ablesungen sind die Monate geschätzt.
 - **Meine Zähler**: letzter Stand, *Ablesen* für die eigenen Zähler (mit Foto). Den letzten selbst erfassten Stand kann der Mieter löschen, etwa nach einem
   Tippfehler. Gemeinsame Zähler des Hauses nur zur Ansicht.
@@ -492,6 +492,11 @@ das Jahr voraussichtlich entwickelt. Rechenkern `modules/miete/server/trend.ts`,
 - **Balkonkraftwerk im Haus** (Saarlouis): Der Stromzähler misst den Netzbezug, der Ertrag ist darin schon abgezogen. Als Erfahrung
   zählen deshalb nur Jahre nach dem Einbau (erstes volles Jahr nach dem ersten PV-Tag); im Diagramm steht der selbst genutzte
   Solarstrom grün auf dem Netzbezug (Monate mit Anker-Daten). Einspeisezähler und Häuser ohne Anlage (Oberthal) rechnen normal.
+- **Diagramm** (25.12.2026, Torsten): **Balken** = Verbrauch laut Ablesungen (mit Shelly fortgeschriebene Tage schraffiert), dagegen die
+  **errechnete Kurve** = Vorjahr (ohne volles Vorjahr der Plan des Vertrags) nach dem Saisonprofil verteilt. Sie kennt die Werte des
+  laufenden Jahres nicht und bleibt deshalb stehen; über dem Diagramm steht die Abweichung bis zur letzten Ablesung in Prozent.
+  Zuschaltbar (Vorgabe aus): Linie **aktualisierte Schätzung** = Prognose des Jahres nach demselben Saisonprofil; sie zeigt,
+  wie weit die Ablesungen die errechnete Kurve verschieben (aufgelaufen mit Spanne).
 - **Wirkung**: Diagramm *Trend <Jahr>* je Zählerkarte (je Monat / aufgelaufen, Vorjahr, Plan nach Saison verteilt); die
   **Hochrechnung** der Kosten schätzt den Rest des Jahres nach dem Trend statt gleichmäßig; **Verbrauch gegen Plan** vergleicht die
   Prognose des Jahres mit dem geplanten Jahresverbrauch (Warnung ab 10 %, von Torsten bestätigt). Balkonkraftwerk: Kennzahl

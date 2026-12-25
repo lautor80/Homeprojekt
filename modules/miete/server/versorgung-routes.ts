@@ -115,7 +115,7 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
     const neu = shellyFortschreiben([...st].sort((a, b) => a.datum.localeCompare(b.datum)).at(-1) ?? null, tageS, heute, saisonSchaetzer(st, profilArt(z.art, z.bezeichnung)));
     if (neu.length) fort.set(z.id, { staende: [...st, ...neu], bis: neu[neu.length - 1].datum });
   }
-  const trends = new Map<number, Trend & { pv: (number | null)[] | null }>();
+  const trends = new Map<number, Trend & { pv: (number | null)[] | null; shelly: number[] | null }>();
   for (const z of zaehler) {
     const plan = vertraege.find((v) => v.zaehler_id === z.id && liefernd(v) && v.beginn <= `${jahr}-12-31` && (!v.ende || v.ende >= `${jahr}-01-01`) && v.verbrauch_plan)?.verbrauch_plan ?? null;
     const art = profilArt(z.art, z.bezeichnung);
@@ -125,7 +125,10 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
     const mitPv = !!pvErster && z.art === 'strom' && art === 'strom' && !/einspeis/i.test(z.bezeichnung);
     const abJahr = mitPv ? +pvErster!.slice(0, 4) + (pvErster!.slice(5) > '01-01' ? 1 : 0) : undefined;
     const t = trendRechnen(m, art, jahr, { plan: plan === null ? null : Number(plan), abJahr });
-    trends.set(z.id, { ...t, pv: mitPv ? Array.from({ length: 12 }, (_, i) => pvMonat.get(`${jahr}-${String(i + 1).padStart(2, '0')}`) ?? null) : null });
+    // Teil der Monatswerte, der nicht abgelesen, sondern mit dem Shelly fortgeschrieben ist – im Diagramm heller
+    const abgelesen = fort.has(z.id) ? monateAusAblesungen(preisStaende(z), STANDARD[art])?.werte ?? new Map<string, number>() : null;
+    const shellyTeil = abgelesen && t.monate.map((x) => Math.max(0, (x.ist ?? 0) - (abgelesen.get(`${jahr}-${String(x.monat).padStart(2, '0')}`) ?? 0)));
+    trends.set(z.id, { ...t, shelly: shellyTeil?.some((x) => x > 0.001) ? shellyTeil : null, pv: mitPv ? Array.from({ length: 12 }, (_, i) => pvMonat.get(`${jahr}-${String(i + 1).padStart(2, '0')}`) ?? null) : null });
   }
   // alle Zähler – ausgeblendete (aktiv = false) blendet die Seite nur auf Wunsch ein
   const zs = zaehler.map((z) => {
