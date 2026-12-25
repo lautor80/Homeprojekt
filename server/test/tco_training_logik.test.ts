@@ -11,6 +11,7 @@ import { neuesTraining, spuren, teilen, trainingAus, verschieben, type Belegungs
 await import('../../modules/tco/server/index.js');
 const { abziehen, planTage, vereinigen } = await import('../../modules/tco/server/jt/plan.js');
 const { planerSaison, planerSaisonen } = await import('../../modules/tco/server/platz/planer.js');
+const { serieVerschieben } = await import('../../modules/tco/server/platz/weiterrollen.js');
 
 const A = '0000000001', B = '0000000002';
 const alle = { datum_von: null, datum_bis: null, zeit_von: null, zeit_bis: null };
@@ -96,4 +97,19 @@ test('Training aus Zeilen: Zeiträume derselben training_id gehören zusammen', 
 test('Spuren: nur überlappende Blöcke teilen sich die Breite', () => {
   const s = spuren([{ von: 900, bis: 1000 }, { von: 950, bis: 1020 }, { von: 1000, bis: 1060 }, { von: 1100, bis: 1200 }]);
   assert.deepEqual(s.map((x) => [x.von, x.spur, x.spuren]), [[900, 0, 2], [950, 1, 2], [1000, 0, 2], [1100, 0, 1]]);
+});
+
+test('Serie ins Folgejahr: Rhythmus, Wochentag und Saisongrenzen', () => {
+  const W27 = planerSaison('W2027'), S27 = planerSaison('S2027');
+  // wöchentlich mit ausgelassenen Ferien: der kleinste Abstand zählt
+  assert.deepEqual(serieVerschieben(['2026-09-21', '2026-09-28', '2026-10-19', '2027-04-26'], W27, '2026-12-25'), { ab: '2027-09-20', bis: '2028-04-24', rhythmus: 'WOECHENTLICH' });
+  // erster Termin läge vor Saisonbeginn: eine Woche später
+  assert.equal(serieVerschieben(['2026-05-01', '2026-05-08'], S27, '2026-12-25')!.ab, '2027-05-07');
+  assert.equal(serieVerschieben(['2026-09-21', '2026-10-05'], W27, '2026-12-25')!.rhythmus, 'ZWEIWOECHENTLICH');
+  // jeden 2. Montag im Monat bleibt der 2. Montag, der letzte bleibt der letzte
+  assert.equal(serieVerschieben(['2026-10-12', '2026-11-09', '2026-12-14'], W27, '2026-12-25')!.ab, '2027-10-11');
+  assert.equal(serieVerschieben(['2026-11-30', '2026-12-28'], W27, '2026-12-25')!.ab, '2027-11-29');
+  // Ziel läuft schon: ab dem nächsten Termin nach heute; alles vorbei: nichts
+  assert.equal(serieVerschieben(['2026-05-04', '2026-05-11', '2026-08-31'], S27, '2027-06-01')!.ab, '2027-06-07');
+  assert.equal(serieVerschieben(['2026-05-04', '2026-05-11'], S27, '2027-06-01'), null);
 });
