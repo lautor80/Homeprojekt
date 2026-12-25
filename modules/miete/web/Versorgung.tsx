@@ -44,7 +44,7 @@ const AMPEL: Record<'gruen' | 'gelb' | 'rot', { state: 'Positive' | 'Critical' |
 interface Preis { id: number; gueltig_ab: string; arbeitspreis: number; grundpreis: number; abschlag: number | null }
 interface Anlage { id: number; dateiname: string; url: string | null; groesse: number | null; paperless_id: number | null; ablage_fehler: string | null; erstellt_von: string | null; erstellt_am: string }
 interface Kosten { von: string; bis: string; tage: number; verbrauch: number | null; arbeit: number; grund: number; bonus: number; summe: number; abschlaege: number; effektivpreis: number | null; vollstaendig: boolean; geschaetzt?: boolean }
-interface Hochrechnung { von: string; bis: string; abgelesenBis: string | null; verbrauch: number | null; kosten: number; abschlaege: number; differenz: number; abschlagEmpfohlen: number | null; effektivpreis: number | null }
+interface Hochrechnung { von: string; bis: string; abgelesenBis: string | null; shellyBis: string | null; verbrauch: number | null; kosten: number; abschlaege: number; differenz: number; abschlagEmpfohlen: number | null; effektivpreis: number | null }
 interface Fristen { naechstesEnde: string | null; kuendigenBis: string | null; sonderkuendigung: { ab: string; bis: string; text: string } | null; ampel: 'gruen' | 'gelb' | 'rot' | null; texte: string[] }
 interface Vertrag {
   id: number; zaehler_id: number; zaehler: string; zaehlernummer: string | null; kostenart_id: number | null; kostenart: string | null; status: Status;
@@ -236,7 +236,7 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
         {aktuell && <Kachel titel="Aktueller Preis" wert={aktuellerPreis(aktuell, heuteTag) ? ct(aktuellerPreis(aktuell, heuteTag)!.arbeitspreis) : '–'}
           info={aktuellerPreis(aktuell, heuteTag) ? `Grundpreis ${eur(aktuellerPreis(aktuell, heuteTag)!.grundpreis)}/Monat${aktuellerPreis(aktuell, heuteTag)!.abschlag != null ? ` · Abschlag ${eur(aktuellerPreis(aktuell, heuteTag)!.abschlag)}` : ''}` : 'kein Preis hinterlegt'} />}
         {aktuell?.hochrechnung && <Kachel titel={`Hochrechnung ${jahr}`} wert={eur(aktuell.hochrechnung.kosten)}
-          info={`${aktuell.hochrechnung.differenz > 0 ? 'Nachzahlung' : 'Guthaben'} ca. ${eur(Math.abs(aktuell.hochrechnung.differenz))} · Abschläge ${eur(aktuell.hochrechnung.abschlaege)}`}
+          info={`${aktuell.hochrechnung.differenz > 0 ? 'Nachzahlung' : 'Guthaben'} ca. ${eur(Math.abs(aktuell.hochrechnung.differenz))} · Abschläge ${eur(aktuell.hochrechnung.abschlaege)}${aktuell.hochrechnung.shellyBis ? ` · mit Shelly bis ${dat(aktuell.hochrechnung.shellyBis)}` : ''}`}
           state={aktuell.hochrechnung.differenz > 0 ? 'Critical' : 'Positive'} />}
         {aktuell?.fristen.kuendigenBis && <Kachel titel="Kündbar bis" wert={dat(aktuell.fristen.kuendigenBis)} info={`zum ${dat(aktuell.fristen.naechstesEnde)}`} />}
         {plan && <Kachel titel="Verbrauch gegen Plan" wert={abw === null ? '–' : `${abw > 0 ? '+' : ''}${abw} %`}
@@ -454,7 +454,7 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
           ['Verbrauch', k ? `${kwh(k.verbrauch)}${k.vollstaendig ? '' : k.geschaetzt ? ' (teilweise geschätzt)' : ' (nicht ermittelbar – Ablesungen fehlen)'} · ${dat(k.von)} – ${dat(k.bis)}` : '–'],
           ['Arbeit + Grund − Bonus', k ? `${eur(k.arbeit)} + ${eur(k.grund)} − ${eur(k.bonus)} = ${eur(k.summe)}` : '–'],
           ['effektiv', k?.effektivpreis ? ct(k.effektivpreis) : '–'],
-          ['Hochrechnung', h ? `${eur(h.kosten)} bei ${kwh(h.verbrauch)}${h.abgelesenBis ? ` (abgelesen bis ${dat(h.abgelesenBis)}, danach Durchschnitt der letzten 12 Monate)` : ' (Durchschnitt der letzten 12 Monate)'}` : '–'],
+          ['Hochrechnung', h ? `${eur(h.kosten)} bei ${kwh(h.verbrauch)}${` (${[h.abgelesenBis && `abgelesen bis ${dat(h.abgelesenBis)}`, h.shellyBis && `Shelly-Tageswerte bis ${dat(h.shellyBis)}`, h.abgelesenBis || h.shellyBis ? 'danach geschätzt nach Saison' : 'geschätzt nach Saison'].filter(Boolean).join(', ')})`}` : '–'],
           ['Abschläge laut Vertrag', h ? eur(h.abschlaege) : '–'],
           ['Ergebnis', h ? <>{h.differenz > 0 ? 'Nachzahlung' : 'Guthaben'} ca. <Delta wert={h.differenz} />{h.abschlagEmpfohlen ? ` · kostendeckender Abschlag ${eur(h.abschlagEmpfohlen)}/Monat` : ''}</> : '–'],
         ]} />

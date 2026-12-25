@@ -17,6 +17,8 @@ import { vertragErkennen } from './versorgung-erkennung.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from './trend.js';
 import { hausId, hausVon, imHaus } from './haus.js';
 import { paperlessFreiPruefen, wohnungen, zaehlerSichtbar } from './zugriff.js';
+import { shellyFortschreiben } from './shelly.js';
+import { shellyTageHaus } from './shelly-routes.js';
 import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js';
 
 /**
@@ -77,10 +79,25 @@ const preisBody = z.object({
   abschlag: z.coerce.number().min(0).nullish().transform((v) => (v == null ? null : r2(v))),
 });
 
+/** Verbrauch nach der letzten Ablesung schätzen: je Kalenderjahr nach dem Trend, sonst mit dem Tagesverbrauch der letzten zwölf Monate */
+function saisonSchaetzer(st: ReturnType<typeof preisStaende>, art: ReturnType<typeof profilArt>): (von: string, bis: string) => number | null {
+  return (von, bis) => {
+    const m = monateAusAblesungen(st, STANDARD[art]), v12 = verbrauchLetzte12(st, '9999-12-31');
+    let s = 0;
+    for (let j = +von.slice(0, 4); j <= +bis.slice(0, 4); j++) {
+      const a = von > `${j}-01-01` ? von : `${j}-01-01`, b = bis < `${j}-12-31` ? bis : `${j}-12-31`;
+      const w = (m && trendSchaetzer(trendRechnen(m, art, j))?.(a, b)) ?? (v12 ? v12.rate * tage(a, b) : null);
+      if (w === null) return null;
+      s += w;
+    }
+    return s;
+  };
+}
+
 /** Auswertung je Vertrag für ein Jahr: Fristen, Kosten aus Ablesungen, Hochrechnung */
 async function auswertung(o: number, jahr: number) {
   const heute = tagHeute();
-  const [vertraege, zaehler] = await Promise.all([versorgungLesen(o), zaehlerLesen(o)]);
+  const [vertraege, zaehler, shelly] = await Promise.all([versorgungLesen(o), zaehlerLesen(o), shellyTageHaus(o)]);
   const anlagen = await sql`select id, versorgung_id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von,
                to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen
          where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;
@@ -93,11 +110,20 @@ async function auswertung(o: number, jahr: number) {
   const pvErster = pv[0]?.erster ?? null;
   const pvMonat = new Map(pv.map((x) => [x.monat, x.genutzt]));
   /** Trend des Zählers im Jahr: eigenes Saisonprofil + Standardprofil + aktuelle Entwicklung (trend.ts) */
+  // Zähler mit Shelly: letzte Ablesung mit dessen Tageswerten fortgeschrieben – nur für Trend und Hochrechnung
+  const fort = new Map<number, { staende: ReturnType<typeof preisStaende>; bis: string }>();
+  for (const z of zaehler) {
+    const tageS = shelly.get(z.id);
+    if (!tageS || z.art !== 'strom' || /einspeis/i.test(z.bezeichnung)) continue;
+    const st = preisStaende(z);
+    const neu = shellyFortschreiben([...st].sort((a, b) => a.datum.localeCompare(b.datum)).at(-1) ?? null, tageS, heute, saisonSchaetzer(st, profilArt(z.art, z.bezeichnung)));
+    if (neu.length) fort.set(z.id, { staende: [...st, ...neu], bis: neu[neu.length - 1].datum });
+  }
   const trends = new Map<number, Trend & { pv: (number | null)[] | null }>();
   for (const z of zaehler) {
     const plan = vertraege.find((v) => v.zaehler_id === z.id && liefernd(v) && v.beginn <= `${jahr}-12-31` && (!v.ende || v.ende >= `${jahr}-01-01`) && v.verbrauch_plan)?.verbrauch_plan ?? null;
     const art = profilArt(z.art, z.bezeichnung);
-    const m = monateAusAblesungen(preisStaende(z), STANDARD[art]);
+    const m = monateAusAblesungen(fort.get(z.id)?.staende ?? preisStaende(z), STANDARD[art]);
     if (!m) continue;
     // Haushaltsstrom mit Balkonkraftwerk: Erfahrung erst ab dem ersten vollen Jahr nach dem Einbau; Einspeisezähler nicht
     const mitPv = !!pvErster && z.art === 'strom' && art === 'strom' && !/einspeis/i.test(z.bezeichnung);
@@ -133,6 +159,14 @@ async function auswertung(o: number, jahr: number) {
       trend: trends.get(z.id) ?? null,
     };
   });
+  const hochgerechnet = (v: (typeof vertraege)[number]) => {
+    const t = trends.get(v.zaehler_id), f = fort.get(v.zaehler_id), st = ablesungen(v.zaehler_id);
+    const h = hochrechnung(v, f?.staende ?? st, jahr, heute, t ? trendSchaetzer(t) : null);
+    if (!h) return null;
+    // „abgelesen bis“ bleibt die letzte echte Ablesung; der Shelly reicht ggf. weiter
+    const letzte = st.map((a) => a.datum).sort().at(-1) ?? null;
+    return { ...h, abgelesenBis: letzte && letzte >= h.von ? (letzte < h.bis ? letzte : h.bis) : null, shellyBis: f && f.bis >= h.von && (letzte ?? '') < h.bis ? (f.bis < h.bis ? f.bis : h.bis) : null };
+  };
   /**
    * Verbrauch und Kosten ab Vertragsbeginn (20.12.2026, Torsten) bis zur letzten Ablesung im Vertrag bzw. Vertragsende –
    * ohne Schätzung über die letzte Ablesung hinaus.
@@ -151,7 +185,7 @@ async function auswertung(o: number, jahr: number) {
       fristen: fristen(v, heute),
       kosten: liefernd(v) ? versorgungKosten(v, ablesungen(v.zaehler_id), `${jahr}-01-01`, `${jahr}-12-31`) : null,
       kostenVorjahr: liefernd(v) ? versorgungKosten(v, ablesungen(v.zaehler_id), `${jahr - 1}-01-01`, `${jahr - 1}-12-31`) : null,
-      hochrechnung: liefernd(v) ? hochrechnung(v, ablesungen(v.zaehler_id), jahr, heute, (() => { const t = trends.get(v.zaehler_id); return t ? trendSchaetzer(t) : null; })()) : null,
+      hochrechnung: liefernd(v) ? hochgerechnet(v) : null,
       seitBeginn: seitBeginn(v),
       anlagen: anlagen.filter((a) => a.versorgung_id === v.id),
     })),

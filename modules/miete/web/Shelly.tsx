@@ -14,7 +14,7 @@ import { AuswahlFeld, dat, heute, M, monatText, Tabelle, type Zaehler } from './
 
 /**
  * Shelly-Stromzähler je Zähler (25.12.2026, Torsten): Zeile auf der Zählerkarte, Verlauf (Tag/Monat) und Einrichtung. Die Werte
- * stehen neben den Ablesungen, nicht darin: Kosten und Hochrechnung rechnen weiter nur mit dem Zähler des Versorgers.
+ * stehen neben den Ablesungen, nicht darin: Nur Trend und Hochrechnung schreiben die letzte Ablesung damit fort.
  */
 export interface ShellyKurz { zaehler_id: number; modell: string | null; aktiv: boolean; leistung: number | null; letzter_abruf: string | null; letzter_fehler: string | null; heute: number | null }
 interface Zugang { weg: 'lokal' | 'cloud'; aktiv: boolean; kanal: number | null; modell: string | null; leistung: number | null; letzter_abruf: string | null; letzter_fehler: string | null;
@@ -112,7 +112,7 @@ export function ShellyVerlauf({ z, pflegen, onEinrichten, onClose }: { z: Zaehle
           ]} />}
       </>}
       <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.5rem' }}>
-        Kosten und Hochrechnung rechnen weiter nur mit deinen abgelesenen Zählerständen. Der Shelly misst denselben Strom noch einmal und wird nicht dazugezählt.
+        Trend und Hochrechnung schreiben deine letzte Ablesung mit den Tageswerten des Shelly fort (Bezug minus Einspeisung je Tag); jede neue Ablesung ist der neue Startwert. Kosten und Nebenkosten rechnen weiter nur mit deinen abgelesenen Zählerständen.
       </div>
     </Dialog>
   );

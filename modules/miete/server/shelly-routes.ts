@@ -7,11 +7,12 @@ import { BusinessError } from '../../../server/src/errors.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js';
 import { hausId, imHaus } from './haus.js';
-import { ShellyFehler, adresseLokal, cloudServer, geraeteId, gleichesGeraet, shellyAbgleich, shellyLesen, shellyTage, type Holen, type ShellyMessung, type ShellyStand } from './shelly.js';
+import { ShellyFehler, adresseLokal, cloudServer, geraeteId, gleichesGeraet, shellyAbgleich, shellyLesen, shellyTage, type Holen, type ShellyMessung, type ShellyStand, type ShellyTag } from './shelly.js';
 
 /**
  * Shelly-Stromzähler je Zähler (25.12.2026, Torsten): Einrichtung, stündlicher Job, Verlauf. Die Werte bleiben getrennt von den
- * Ablesungen des Versorgerzählers (Begründung: Migration 016) – Kosten und Hochrechnung ändern sich durch den Shelly nicht.
+ * Ablesungen des Versorgerzählers (Begründung: Migration 016). Nur Trend und Hochrechnung der Versorgungsverträge schreiben die
+ * letzte Ablesung damit fort (shellyFortschreiben) – Kosten und Nebenkosten rechnen weiter nur mit den Ablesungen.
  */
 type App = Parameters<NonNullable<ServerModule['routes']>>[0];
 const R = { display: 'miete.zaehler:display', edit: 'miete.zaehler:edit' };
@@ -21,6 +22,15 @@ interface Zeile { id: number; zaehler_id: number; weg: 'lokal' | 'cloud'; adress
 const lesen = async (zaehlerId: number) => (await sql<Zeile[]>`select *, leistung::float8 as leistung from miete.shelly where zaehler_id = ${zaehlerId}`)[0] ?? null;
 const staende = async (shellyId: number) => await sql<ShellyStand[]>`
   select datum::text as datum, bezug::float8 as bezug, einspeisung::float8 as einspeisung, neustart from miete.shelly_tage where shelly_id = ${shellyId} order by datum`;
+/** Tageswerte aller Shelly eines Hauses je Zähler (für Trend und Hochrechnung) */
+export async function shellyTageHaus(o: number): Promise<Map<number, ShellyTag[]>> {
+  const l = await sql<(ShellyStand & { zaehler_id: number })[]>`
+    select s.zaehler_id, t.datum::text as datum, t.bezug::float8 as bezug, t.einspeisung::float8 as einspeisung, t.neustart
+      from miete.shelly_tage t join miete.shelly s on s.id = t.shelly_id join miete.zaehler z on z.id = s.zaehler_id where z.objekt_id = ${o} order by t.datum`;
+  const je = new Map<number, ShellyStand[]>();
+  for (const { zaehler_id, ...x } of l) je.set(zaehler_id, [...(je.get(zaehler_id) ?? []), x]);
+  return new Map([...je].map(([id, st]) => [id, shellyTage(st)]));
+}
 const pflicht = (c: Zeile | null) => { if (!c) throw new BusinessError('Für diesen Zähler ist kein Shelly eingerichtet.', 404); return c; };
 
 /** Gerät lesen; Fehler in der Einrichtung vermerken, damit die Karte ihn zeigt */
