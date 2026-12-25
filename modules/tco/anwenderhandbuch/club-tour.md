@@ -46,8 +46,8 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 |---|---|
 | Spielerkarte | deine Figur, dein Platz in der **Rangliste**, deine Punkte, die **Stärke** in Sternen, **Kraft** und **Form**, Titel und Bilanz |
 | **Fähigkeiten** | 17 Werte in den Gruppen **Technik**, **Körper** und **Kopf**. Der Knopf **+1** steigert einen Wert und zeigt, was das kostet |
-| **Trainer** | einer von drei Trainern. Seine Gruppe kostet beim Steigern weniger |
-| **Profil** | Netzdiagramm: Wo liegen die Stärken deines Spielers? |
+| **Profil** | Netzdiagramm: Wo liegen die Stärken deines Spielers? Darunter **Deine Figur im Training**: so stark steht sie im Reiter **Training** auf dem Platz |
+| **Coach** | dein Coach mit Spezialgebiet, Wirkung und einem Spruch. **Coach wechseln** zeigt alle zehn Coaches |
 | **Nächstes Turnier** | Anmelden, Abmelden und **Matchplan** |
 | **Training diese Woche** | so viele Trainingspunkte hast du in dieser Woche schon gesammelt |
 | **Echtes Tennis** | Gutschriften für Platzbuchungen, Trainerstunden, Siege und eine bessere Leistungsklasse |
@@ -89,35 +89,48 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 
 - **So geht es:** Dein eigenes Spiel läuft gerade: **Zum Spiel**. Über dem Stadion steht die Leiste **Matchplan**. Einen anderen Plan wählen, **Matchplan wechseln**.
 - **Ab wann er gilt:** ab dem nächsten Spiel (Game) nach der Stelle, an der die Live-Übertragung gerade ist. Das laufende Spiel wird noch nach dem alten Plan zu Ende gespielt.
-- **Wie oft:** höchstens dreimal je Spiel. In der Leiste steht, wie viele Wechsel du noch hast („noch 2 Wechsel“).
+- **Wie oft:** höchstens dreimal je Spiel, mit dem Coach **Viktor Variante** viermal. In der Leiste steht, wie viele Wechsel du noch hast („noch 2 Wechsel“).
 - **Danach:** Das Portal rechnet den Rest des Spiels neu und setzt die Übertragung an der Live-Stelle fort. Bis zum Wechsel bleibt jeder Punkt, wie er war. Zuschauer sehen kurz den Hinweis „Der Matchplan wurde gewechselt“.
 - **Gut zu wissen:** Der Wechsel geht nur im eigenen Spiel und nur, solange es live läuft. Ist das Spiel an der Live-Stelle schon zu Ende, ist kein Wechsel mehr möglich. Dein Gegner kann seinen Plan genauso wechseln.
 
 ### Trainingspunkte sammeln
 
-- **So geht es:** Reiter **Training** (der Tennissimulator, siehe [Club-Tour: Training](kapitel:tco-tennissimulator)). Dort eine Übung mit mindestens zwei Sternen abschließen. Das bringt einen Trainingspunkt. Das Portal schreibt ihn von selbst gut und zeigt kurz einen Hinweis. Auf **Mein Spieler** führt der Knopf **Zum Training** dorthin.
-- **Grenzen:** höchstens 6 Punkte in der Woche, je Übung ein Punkt am Tag.
+- **So geht es:** Reiter **Training** (der Tennissimulator, siehe [Club-Tour: Training](kapitel:tco-tennissimulator)). Dort eine Übung mit mindestens zwei Sternen abschließen. Das bringt einen Trainingspunkt. Auf dem Platz steht dabei deine eigene Figur von der Club-Tour. Das Portal schreibt ihn von selbst gut und zeigt kurz einen Hinweis. Auf **Mein Spieler** führt der Knopf **Zum Training** dorthin.
+- **Grenzen:** höchstens 6 Punkte in der Woche, je Übung ein Punkt am Tag. Zwei Coaches ändern das: Mit **Tessa Treffpunkt** sind es 7 Punkte, mit **Bodo Ballgefühl** genügt ein Stern.
 - **Danach:** Die freien Trainingspunkte stehen oben neben den Reitern.
 
 ### Fähigkeiten steigern
 
 - **So geht es:** Reiter **Mein Spieler**, bei einer Fähigkeit **+1**. Auf dem Knopf steht der Preis in Trainingspunkten.
-- **Rabatt:** Fähigkeiten aus der Gruppe deines Trainers kosten 1 Punkt weniger. Der alte Preis steht durchgestrichen daneben.
+- **Rabatt:** Fähigkeiten aus dem Spezialgebiet deines Coachs kosten 1 Punkt weniger. Der alte Preis steht durchgestrichen daneben.
 - **Danach:** Der Wert steigt sofort. Das lässt sich nicht rückgängig machen.
 
-### Trainer wählen
+### Coach wählen
 
-![Karte Trainer: drei Trainer zur Wahl, der gewählte ist hervorgehoben, darunter die Sperre bis zum Datum](bilder/club-tour-trainer.png)
+![Karte Coach: der eigene Coach mit Spezialgebiet, Wirkung und Spruch, darunter die Liste aller Coaches – gesperrte mit Schloss und Bedingung](bilder/club-tour-coach.png)
 
-- **So geht es:** Reiter **Mein Spieler**, Karte **Trainer**, einen der drei Trainer antippen. Dein Trainer ist hervorgehoben.
-- **Wirkung:** Das Steigern einer Fähigkeit aus seiner Gruppe kostet 1 Punkt weniger, mindestens aber 1 Punkt. Ohne Trainer gibt es keinen Rabatt.
-- **Wechseln:** frühestens 28 Tage nach der Wahl. Bis dahin steht unter den Trainern „Wechsel gesperrt bis“ mit dem Datum.
+- **So geht es:** Reiter **Mein Spieler**, Karte **Coach**, **Coach wählen** oder **Coach wechseln**. In der Liste einen Coach antippen, dann **… nehmen**.
+- **Spezialgebiet:** Das Steigern dieser Fähigkeiten kostet 1 Punkt weniger, mindestens aber 1 Punkt. Ohne Coach gibt es keinen Rabatt.
+- **Wirkung:** Jeder Coach bringt dazu eine kleine Wirkung mit, siehe Tabelle.
+- **Freischalten:** Drei Coaches sind von Anfang an frei. Die anderen zeigen ein Schloss und was du dafür erreichen musst. Es zählt, was im Tableau schon zu sehen ist.
+- **Wechseln:** frühestens 28 Tage nach der Wahl. So lohnt sich die Wahl, und niemand wechselt vor jedem Spiel. Bis dahin steht in der Karte „Wechsel gesperrt bis“ mit dem Datum. Die Liste kannst du dir trotzdem ansehen.
+- **Spruch:** Dein Coach hat jeden Tag einen Tipp für dich. Er steht in der Karte und über dem Training.
 
-| Trainer | Gruppe | Fähigkeiten |
-|---|---|---|
-| **Tessa Treffpunkt** | Technik | Aufschlag, Return, Vorhand, Rückhand, Volley, Topspin, Slice, Stopp |
-| **Kuno Kondition** | Körper | Tempo, Beinarbeit, Ausdauer, Erholung |
-| **Mira Matchball** | Kopf | Nerven, Übersicht, Taktik, Kampfgeist, Konzentration |
+| Coach | Spezialgebiet | Wirkung | So schaltest du ihn frei |
+|---|---|---|---|
+| **Tessa Treffpunkt**, Techniktrainerin | Aufschlag, Return, Vorhand, Rückhand, Volley, Topspin, Slice, Stopp | 7 statt 6 Trainingspunkte je Woche aus Übungen | von Anfang an frei |
+| **Kuno Kondition**, Fitnesstrainer | Tempo, Beinarbeit, Ausdauer, Erholung | Kraft kommt 15 % schneller zurück | von Anfang an frei |
+| **Mira Matchball**, Mentaltrainerin | Nerven, Übersicht, Taktik, Kampfgeist, Konzentration | Niederlage kostet Form 1 statt 1,5 | von Anfang an frei |
+| **Arno Ass**, Aufschlag-Coach | Aufschlag, Return, Topspin, Nerven | im Match-Tiebreak spielst du etwas besser | erstes Spiel gewinnen |
+| **Viktor Variante**, Taktik-Coach | Taktik, Übersicht, Slice, Stopp | Matchplan im laufenden Spiel 4-mal statt 3-mal wechseln | 3 Turniere spielen |
+| **Jule Laufweg**, Athletik-Coach | Tempo, Beinarbeit, Ausdauer, Return | jedes Spiel kostet 10 % weniger Kraft | 5 Spiele gewinnen |
+| **Bodo Ballgefühl**, Übungsleiter | Volley, Stopp, Slice, Konzentration | Übungen bringen schon ab einem Stern einen Trainingspunkt | 8 Turniere spielen |
+| **Rudi Rückstand**, Wettkampf-Coach | Kampfgeist, Ausdauer, Rückhand, Return | bei Satzrückstand spielst du etwas besser | ein Halbfinale erreichen |
+| **Hedi Henkelpott**, Turnier-Coach | Vorhand, Aufschlag, Nerven, Konzentration | ein Sieg hebt die Form um 2,5 statt 2 | ein Turnier gewinnen |
+| **Fred Feinschliff**, Spezial-Coach | Vorhand, Rückhand, Taktik, Volley | Spezial-Skills kosten 3 statt 4 Trainingspunkte | unter den besten 10 der Rangliste stehen |
+
+- **Gut zu wissen:** Die Wirkung von Arno Ass, Rudi Rückstand und Bodo Ballgefühl gibt es auch als Charakterzug (**Nervenstark**, **Kämpfer**, **Trainingsfleißig**). Hast du den Zug schon, kommt durch den Coach nichts dazu.
+- **Gut zu wissen:** Alle Coaches sind erfunden.
 
 ### Echtes Tennis
 

@@ -25,7 +25,7 @@ Recht *Club-Tour spielen* einschalten.
 | Computergegner beim Zuschauen | bekommen ein Aussehen fest aus dem Namen (`cpuAussehen` in `tour/regeln.ts`, eigene Prüfsumme – der Zufall des Spielmotors bleibt unberührt): weibliche Vornamen (`CPU_FRAUEN`, 15 der 32) spielen als Spielerin. `GET /tour/spiel/:id` liefert es in `aussehen`. |
 | Anlegen | 17 Werte in drei Gruppen (Technik, Körper, Kopf), jeder ab 8. Zum Start gibt es 40 Punkte; eine Stufe kostet 1 (bis 11), 2 (12–15) oder 3 (ab 16). Was übrig bleibt, sind freie Trainingspunkte. Höchstens drei Züge, keine Skills. Später ändert der Spieler nur noch **Name und Aussehen**. |
 | Steigern, Skills | mit Trainingspunkten: Wert um eine Stufe (Preis wie oben, höchstens 20) oder ein Knoten des Skill-Baums (sechs Äste, Knoten nur nach einem Vorgänger). |
-| Trainingspunkte | Übung im Reiter „Training“ (Tennissimulator) mit mindestens 2 Sternen = 1 Punkt (Zug „Trainingsfleißig“: ab 1 Stern); je Übung höchstens einer pro Tag, **höchstens 6 je Woche**. Zug „Ehrgeizig“: der sechste Punkt der Woche zählt doppelt. Dazu echtes Tennis (unten). |
+| Trainingspunkte | Übung im Reiter „Training“ (Tennissimulator) mit mindestens 2 Sternen = 1 Punkt (Zug „Trainingsfleißig“ oder Coach Bodo Ballgefühl: ab 1 Stern); je Übung höchstens einer pro Tag, **höchstens 6 je Woche** (mit Coach Tessa Treffpunkt 7). Zug „Ehrgeizig“: der letzte Punkt der Woche zählt doppelt. Dazu echtes Tennis (unten). |
 | Turnier der Woche | Kategorie (250, 500, 1000, 2000) und Name stehen im festen Kalender (`turnierDerWoche`). **Anmeldung bis Montag 20:00** (Europe/Berlin). |
 | Auslosung | Feld 8, 16 oder 32 (höchstens 32 Meldungen). Freie Plätze füllen **Computergegner** – jede Woche andere, je Kategorie stärker. Gesetzt wird das beste Viertel der Rangliste (nur wer Punkte hat), der Rest wird zugelost. Auch ohne Meldung findet das Turnier statt (acht Computergegner), damit die Rangliste lebt. |
 | Runden | abends 20:00: Feld 8 Donnerstag, Samstag, Sonntag; Feld 16 Dienstag, Donnerstag, Samstag, Sonntag; Feld 32 Dienstag bis Donnerstag, Samstag, Sonntag. Das Finale ist immer am Sonntag. |
@@ -34,23 +34,68 @@ Recht *Club-Tour spielen* einschalten.
 | Kraft und Form | jede Runde kostet Kraft (Länge des Spiels, Ausdauer), jeder Tag bringt Kraft zurück (Erholung); ein Sieg hebt die Form, eine Niederlage senkt sie. Beides fließt in das Profil ein, mit dem gerechnet wird. |
 | Punkte | nach ATP-Muster je Kategorie (`PUNKTE`): Wer in der ersten Runde verliert, bekommt 0 Punkte, das Turnier zählt trotzdem. |
 | Rangliste | Summe der **besten 18 Ergebnisse der letzten 52 Wochen**, mit Platz der Vorwoche. Computergegner stehen mit drin (Mitglied „CPU“). Einen Platz hat, wer in dieser Zeit mindestens ein Turnier gespielt hat. |
-| Taktikwechsel | während das eigene Spiel „läuft“, darf der Spieler **bis zu 3-mal** den Matchplan wechseln. Der Wechsel gilt ab dem nächsten Spiel (Game) nach der Stelle, an der die Live-Übertragung gerade ist; diese Stelle bestimmt der Server. Das Spiel wird neu gerechnet – bis zur Wechselstelle verläuft es wie zuvor. Nicht mehr möglich, wenn das Match an der Live-Stelle zu Ende oder im letzten Spiel ist. Der Matchplan der Meldung (für die nächsten Runden) bleibt, wie er ist. |
+| Taktikwechsel | während das eigene Spiel „läuft“, darf der Spieler **bis zu 3-mal** (mit Coach Viktor Variante 4-mal) den Matchplan wechseln. Der Wechsel gilt ab dem nächsten Spiel (Game) nach der Stelle, an der die Live-Übertragung gerade ist; diese Stelle bestimmt der Server. Das Spiel wird neu gerechnet – bis zur Wechselstelle verläuft es wie zuvor. Nicht mehr möglich, wenn das Match an der Live-Stelle zu Ende oder im letzten Spiel ist. Der Matchplan der Meldung (für die nächsten Runden) bleibt, wie er ist. |
 | Motor-Version | beim Einfrieren wird `MOTOR_VERSION` gespeichert. Ein Spiel mit anderer (oder ohne) Version wird nicht nachgespielt, sondern zeigt nur das gespeicherte Ergebnis. |
 | Echtes Tennis | bringt Trainingspunkte und Form – siehe „Echtes Tennis“. Die echte LK ist **nicht** die Grundstärke des Tour-Spielers. |
-| Trainer | einer von drei (`technik`, `koerper`, `kopf`): Steigern einer Fähigkeit dieser Gruppe kostet 1 Punkt weniger (mindestens 1). Wechsel frühestens nach 28 Tagen. Ohne Wahl kein Rabatt. |
+| Coach | einer von zehn (Abschnitt „Coaches“): Steigern in seinem Spezialgebiet kostet 1 Punkt weniger (mindestens 1), dazu eine kleine Nebenwirkung. Drei sind von Anfang an frei, sieben schalten Erfolge frei. Wechsel frühestens nach 28 Tagen. Ohne Wahl kein Rabatt. |
+| Ein Profil | Die Figur im Reiter „Training“ ist der Tour-Spieler (Abschnitt „Ein Profil“); ein zweites Profil gibt es nicht. |
 | Outfits | `vereinsshirt` und `training` sind frei; `polo` nach dem ersten Sieg, `trainingsjacke` nach 5 gespielten Turnieren, `hoodie` nach einem erreichten Halbfinale, `meister` nach einem Turniersieg (`OUTFIT_BEDINGUNG`). Es zählt nur, was im Tableau schon sichtbar ist. Der Server lehnt ein gesperrtes Outfit ab; ein schon getragenes darf bleiben. |
 | Pflege | der Vorstand kann den Namen eines Tour-Spielers ändern (unpassende Namen). |
+
+### Coaches
+
+`COACHES` in `regeln.ts`; gespeichert wird die Kennung in `tour_spieler.trainer` (API-Feld `trainer`). Jeder Coach macht sein
+Spezialgebiet beim Steigern 1 Punkt billiger (mindestens 1) und hat genau eine Nebenwirkung, die eine vorhandene Regel nutzt.
+Die Kennungen `technik`, `koerper`, `kopf` sind die drei Trainer der ersten Fassung – wer einen gewählt hatte, behält ihn.
+
+| Kennung | Coach | Spezialgebiet (1 Punkt billiger) | Wirkung (`CoachEffekt`) | frei durch |
+|---|---|---|---|---|
+| `technik` | Tessa Treffpunkt, Techniktrainerin | Gruppe Technik (8 Werte) | `trainingWoche`: 7 statt 6 Trainingspunkte je Woche aus Übungen | von Anfang an |
+| `koerper` | Kuno Kondition, Fitnesstrainer | Gruppe Körper (4 Werte) | `erholung`: Kraft je Tag × 1,15 | von Anfang an |
+| `kopf` | Mira Matchball, Mentaltrainerin | Gruppe Kopf (5 Werte) | `formNiederlage`: Niederlage kostet Form 1 statt 1,5 | von Anfang an |
+| `aufschlag` | Arno Ass, Aufschlag-Coach | Aufschlag, Return, Topspin, Nerven | `nervenstark`: Zusatz im Match-Tiebreak wie der Charakterzug (nicht doppelt) | 1 Sieg |
+| `taktik` | Viktor Variante, Taktik-Coach | Taktik, Übersicht, Slice, Stopp | `wechsel`: 4 statt 3 Matchplan-Wechsel im laufenden Spiel | 3 Turniere |
+| `athletik` | Jule Laufweg, Athletik-Coach | Tempo, Beinarbeit, Ausdauer, Return | `kraftKosten`: Kraft je Spiel × 0,9 | 5 Siege |
+| `gefuehl` | Bodo Ballgefühl, Übungsleiter | Volley, Stopp, Slice, Konzentration | `trainingStern`: Übungen zählen ab 1 Stern wie der Zug „Trainingsfleißig“ (nicht doppelt) | 8 Turniere |
+| `kampf` | Rudi Rückstand, Wettkampf-Coach | Kampfgeist, Ausdauer, Rückhand, Return | `kaempfer`: Zusatz bei Satzrückstand wie der Charakterzug (nicht doppelt) | 1 Halbfinale |
+| `titel` | Hedi Henkelpott, Turnier-Coach | Vorhand, Aufschlag, Nerven, Konzentration | `formSieg`: Sieg hebt die Form um 2,5 statt 2 | 1 Turniersieg |
+| `feinschliff` | Fred Feinschliff, Spezial-Coach | Vorhand, Rückhand, Taktik, Volley | `spezialSkill`: Spezial-Skills kosten 3 statt 4 Punkte | Rangliste Platz 1 bis 10 |
+
+- **Freischaltung:** `coachesFrei(CoachStand)` aus den Erfolgen (`erfolgeLesen`, nur was im Tableau sichtbar ist) und dem Platz der
+  Rangliste. `GET /tour` liefert die freien Kennungen (`coaches`); `POST /tour/trainer` prüft beim Wählen noch einmal (400 mit der
+  Bedingung). Wer einen Coach hat, behält ihn, auch wenn er später aus den besten 10 fällt.
+- **Sperrfrist:** 28 Tage ab der Wahl (`TRAINER_SPERRE_TAGE`). Beim Wechsel wird die Kraft bis heute fortgeschrieben, damit die
+  vergangenen Tage noch mit dem alten Coach zählen.
+- **Wo die Wirkungen greifen:** `preis` mit `coachRabatt` (`steigern`), `skillPreis` (`skillFreischalten`), `trainingSterne` und
+  `trainingWoche` (`trainingMelden`, `GET /tour`), `kraftProTag` (`kraftAm`), `kraftKosten` und `formNach` (`abschliessen`),
+  `profil()` beim Einfrieren (`nervenstark`, `kaempfer`, `wechselPlus` – der vierte Wechsel steht damit im eingefrorenen Profil,
+  `wechselMax`). Eine Kennung, die das Programm nicht kennt, wirkt wie kein Coach.
+- **Sprüche:** je Coach zwei bis drei (`tipps`); `coachTipp` zeigt je Tag einen – auf „Mein Spieler“ und über der Startseite des Trainings.
+- **Balance:** Die drei Start-Coaches haben das breiteste Spezialgebiet, die freigeschalteten ein schmales (vier Werte) und dafür
+  eine Wirkung im Spiel oder in der Laufbahn. Keine Wirkung ändert die Grundstärke.
+
+### Ein Profil
+
+Die Figur wird nur an einer Stelle festgelegt: beim Anlegen und danach auf „Mein Spieler“ (Fähigkeiten, Skills, Coach) und in der
+„Umkleide“ (Name, Aussehen). Der Reiter „Training“ hat kein eigenes „Mein Profil“ mehr: `Tour.tsx` gibt den Tour-Spieler an
+`Tennis` (`tourSpieler`), dort wird er mit `profil(spieler)` zur Figur – Name, Hand, Rückhand, Spielstil, Stärken aus den
+Fähigkeiten und Skills, ausgeruht (Kraft 100) und in normaler Form, damit Müdigkeit aus dem Turnier das Üben nicht verdirbt – und
+`Platz` zeigt sein Aussehen; die Gegner sehen aus wie auf der Tour (`cpuAussehen`). Was das alte Profil einstellte, hat überall ein
+Gegenstück: Name → Spielername, Schlaghand → Hand, Leistungsklasse → aus der Stärke, Stärken und Schwächen → aus den Fähigkeiten.
+Die Karte „Profil“ zeigt diese Werte unter „Deine Figur im Training“. Ohne Tour-Spieler übt man mit einer Standardfigur (LK 15,
+Allrounder) und sieht den Hinweis mit dem Knopf „Spieler anlegen“. Das gespeicherte Profil in `tco.tennis_stand` bleibt liegen
+und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keinen Menüpunkt mehr).
 
 ## Aufbau
 
 | Datei | Inhalt |
 |---|---|
-| `modules/tco/web/tennis/tour/regeln.ts` | Spielregeln ohne Datenbank, gleich im Browser und auf dem Server: Werte, Preise, Skill-Baum, Kalender, Feldgröße, Setzordnung, Punkte, Computergegner, Kraft und Form, `profil()` |
+| `modules/tco/web/tennis/tour/regeln.ts` | Spielregeln ohne Datenbank, gleich im Browser und auf dem Server: Werte, Preise, Skill-Baum, Kalender, Feldgröße, Setzordnung, Punkte, Computergegner, Kraft und Form, Coaches (`COACHES`, Freischaltung, Wirkungen), `profil()` |
 | `modules/tco/web/tennis/tour/geschlecht.ts` | Wörter für Spielerin und Spieler an einer Stelle: `istFrau`, `spielerWort`, `meinSpieler`, `handName`, `stilName` |
 | `modules/tco/web/tennis/szene/figur.ts` | 3D-Figur: `farbenAus(Aussehen)`; lädt über `figurLader.ts` ein Modell je Spielerin oder Spieler (Körper, Oberteil, Unterteil, Frisur als eigene Dateien unter `web/public/tennis/figuren/`), Hautton, Haar- und Outfitfarben werden beim Laden eingefärbt; Laufen, Stehen und Jubeln stammen aus Bewegungsaufnahmen, die Schläge werden auf dem Skelett errechnet. Dateien neu erzeugen: `scripts/tennis-figuren/README.md` |
 | `modules/tco/web/tennis/tour/duell.ts` | ein Spiel zweier Profile: `ausspielen(DuellOpt)` – das Ergebnis hängt nur von den Eingaben ab |
 | `modules/tco/server/tour/regeln.ts` | Rechte, Berliner Uhr (Meldeschluss, Termine, Woche), Prüfung von Tour-Spieler und Name |
-| `modules/tco/server/tour/spieler.ts` | anlegen, Name/Aussehen, steigern (mit Trainer-Rabatt), Skill, Trainingspunkte, Trainer wählen, Erfolge und freie Outfits |
+| `modules/tco/server/tour/spieler.ts` | anlegen, Name/Aussehen, steigern (mit Coach-Rabatt), Skill, Trainingspunkte, Coach wählen (`trainerWaehlen`, `coachStand`), Erfolge und freie Outfits |
 | `modules/tco/server/tour/ablauf.ts` | Turniere anlegen, Kraft erholen, auslosen, Spiele einfrieren und rechnen, Sieger weitertragen, Punkte; Taktikwechsel (`planWechseln`); `lauf()` und `anstossen()` |
 | `modules/tco/server/tour/echt.ts` | echtes Tennis: Quellen lesen, zuordnen, gutschreiben (`echtesTennis`), Liste für „Mein Spieler“ (`echtLesen`) |
 | `modules/tco/server/tour/rangliste.ts` | Rangliste und Platz der Vorwoche |
@@ -58,6 +103,7 @@ Recht *Club-Tour spielen* einschalten.
 | `modules/tco/server/tour/routes.ts` | API |
 | `server/test/tco_tour.test.ts` | Tests: Regeln, Rechte, Spieler, Training, Anmeldung, Auslosung, ganze Turnierwoche mit vorgestellter Uhr, Rangliste, Pflege, Anstoß, Job, Spielerin (Geschlecht, Rock oder Hose, alte Spieler bleiben gültig, Aussehen der Computergegner), eine App (Migration 268: Rollen, API-Schlüssel, Favoriten, Funktionsschalter) |
 | `server/test/tco_tour_teil2.test.ts` | Tests: Outfits, Trainer, Taktikwechsel (nichts doppelt gebucht, Folgerunde mit dem neuen Sieger), Motor-Version, echtes Tennis |
+| `server/test/tco_tour_coaches.test.ts` | Tests: zehn Coaches, jede Wirkung in den Regeln, im Spielmotor und auf dem Server, Freischaltung, Sperrfrist, Migration 270; die Figur im Training aus dem Tour-Spieler |
 
 ## Datenmodell
 
@@ -159,9 +205,9 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 
 | Aufruf | Zweck |
 |---|---|
-| `GET /tour` | Übersicht: `mitglied`, `spieler`, `kraft`, `form`, `punkteFrei`, `woche { gesammelt, hoechstens }`, `rang`, `ranglistenPunkte`, `titel`, `bilanz [Siege, Niederlagen]`, `turnier` (laufende Woche), `naechstes`, `meinSpiel`, `trainer`, `trainerWechselAb` (JJJJ-MM-TT oder `null`), `erfolge { siege, turniere, halbfinale, titel }`, `outfits` (freigeschaltete Kennungen), `echt { woche, hoechstens, liste: { art, tag, text, punkte, form }[] }` (letzte 14 Tage) |
+| `GET /tour` | Übersicht: `mitglied`, `spieler`, `kraft`, `form`, `punkteFrei`, `woche { gesammelt, hoechstens }`, `rang`, `ranglistenPunkte`, `titel`, `bilanz [Siege, Niederlagen]`, `turnier` (laufende Woche), `naechstes`, `meinSpiel`, `trainer` (Kennung des Coachs), `trainerWechselAb` (JJJJ-MM-TT oder `null`), `coaches` (Kennungen der wählbaren Coaches), `erfolge { siege, turniere, halbfinale, titel }`, `outfits` (freigeschaltete Kennungen), `echt { woche, hoechstens, liste: { art, tag, text, punkte, form }[] }` (letzte 14 Tage) |
 | `PUT /tour/spieler` `{ spieler }` | anlegen; später nur Name und Aussehen. Antwort `{ ok, spieler }`; 400 bei gesperrtem Outfit |
-| `POST /tour/trainer` `{ trainer }` | Trainer wählen. Antwort `{ ok, trainer, trainerWechselAb }`; 400, solange die Sperre läuft |
+| `POST /tour/trainer` `{ trainer }` | Coach wählen. Antwort `{ ok, trainer, trainerWechselAb }`; 400, solange die Sperre läuft oder der Coach noch nicht freigeschaltet ist |
 | `POST /tour/steigern` `{ wert }` | Wert um eine Stufe. Antwort `{ ok, spieler, punkteFrei }` |
 | `POST /tour/skill` `{ id }` | Skill freischalten. Antwort `{ ok, spieler, punkteFrei }` |
 | `POST /tour/training` `{ uebung, sterne }` | meldet der Simulator nach einer Übung. Antwort `{ punkt, gesammelt }`; ohne Tour-Spieler `{ punkt: false, gesammelt: 0 }` |

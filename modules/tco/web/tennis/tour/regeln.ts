@@ -31,20 +31,118 @@ export const LIVE_TEMPO = 2;
 /** So oft darf der Matchplan während des eigenen laufenden Spiels gewechselt werden */
 export const WECHSEL_MAX = 3;
 
-// ---------- Trainer ----------
-export type TrainerId = 'technik' | 'koerper' | 'kopf';
-/** Drei Trainer zur Wahl: Fähigkeiten der eigenen Gruppe kosten beim Steigern einen Punkt weniger (mindestens 1) */
-export const TRAINER: Record<TrainerId, { name: string; text: string }> = {
-  technik: { name: 'Tessa Treffpunkt', text: 'Techniktrainerin: Aufschlag, Return, Vorhand, Rückhand, Volley, Topspin, Slice und Stopp kosten beim Steigern 1 Punkt weniger.' },
-  koerper: { name: 'Kuno Kondition', text: 'Fitnesstrainer: Tempo, Beinarbeit, Ausdauer und Erholung kosten beim Steigern 1 Punkt weniger.' },
-  kopf: { name: 'Mira Matchball', text: 'Mentaltrainerin: Nerven, Übersicht, Taktik, Kampfgeist und Konzentration kosten beim Steigern 1 Punkt weniger.' },
-};
-/** Den Trainer darf man frühestens nach so vielen Tagen wieder wechseln */
+// ---------- Coaches ----------
+/**
+ * Was ein Coach nebenbei bewirkt – jede Wirkung nutzt eine Regel, die es ohnehin gibt:
+ * trainingWoche (ein Trainingspunkt mehr je Woche aus Übungen), erholung (Kraft je Tag), formNiederlage (Formverlust),
+ * nervenstark und kaempfer (Zusatz im Spielmotor wie die gleichnamigen Charakterzüge), wechsel (ein Matchplan-Wechsel mehr),
+ * kraftKosten (Kraft je Spiel), trainingStern (Übungen zählen ab einem Stern), formSieg (Formgewinn), spezialSkill (Preis).
+ */
+export type CoachEffekt = 'trainingWoche' | 'erholung' | 'formNiederlage' | 'nervenstark' | 'wechsel' | 'kraftKosten' | 'trainingStern' | 'kaempfer' | 'formSieg' | 'spezialSkill';
+/** Erfolge und Ranglistenplatz – daran hängt, welche Coaches frei sind */
+export interface CoachStand extends Erfolge { rang: number | null }
+export interface Coach {
+  name: string; /** z. B. „Techniktrainerin“ */ rolle: string; /** ein Satz zum Charakter */ art: string;
+  /** Spezialgebiet: Diese Fähigkeiten kosten beim Steigern 1 Punkt weniger (mindestens 1) */ werte: readonly WertId[];
+  effekt: CoachEffekt; /** die Nebenwirkung in Worten */ wirkung: string;
+  /** Sprüche des Coachs (Du-Form) für „Mein Spieler“ und das Training */ tipps: readonly string[];
+  /** Bedingung in Worten und Prüfung; die drei Start-Coaches sind immer frei */ bedingung: string; frei: (e: CoachStand) => boolean;
+}
+const immer = () => true;
+/**
+ * Zehn erfundene Coaches. Die Kennungen `technik`, `koerper` und `kopf` sind die drei Trainer der ersten Fassung – wer einen
+ * davon gewählt hat, behält ihn. Die übrigen schalten Erfolge frei (geprüft beim Wählen, auf dem Server).
+ */
+export const COACHES = {
+  technik: {
+    name: 'Tessa Treffpunkt', rolle: 'Techniktrainerin', art: 'Geduldig und genau. Sie hört am Klang, ob du den Ball sauber triffst.', werte: GRUPPEN.technik.werte,
+    effekt: 'trainingWoche', wirkung: 'Aus den Übungen im Training holst du 7 statt 6 Trainingspunkte je Woche.',
+    tipps: ['Erst der Treffpunkt, dann das Tempo. Triff den Ball vor dem Körper.', 'Schwing durch, auch wenn es eng wird. Ein halber Schlag ist ein ganzer Fehler.', 'Eine Übung mehr schadet nie. Sauber geht vor schnell.'],
+    bedingung: 'Von Anfang an frei', frei: immer,
+  },
+  koerper: {
+    name: 'Kuno Kondition', rolle: 'Fitnesstrainer', art: 'Immer gut gelaunt, auch beim zehnten Sprint. Pausen plant er wie Trainingseinheiten.', werte: GRUPPEN.koerper.werte,
+    effekt: 'erholung', wirkung: 'Deine Kraft kommt pro Tag um 15 % schneller zurück.',
+    tipps: ['Wer den ersten Schritt macht, hat den Ball schon halb.', 'Zurück in die Mitte, bevor du dem Ball nachschaust.', 'Pause ist auch Training. Morgen bist du wieder frisch.'],
+    bedingung: 'Von Anfang an frei', frei: immer,
+  },
+  kopf: {
+    name: 'Mira Matchball', rolle: 'Mentaltrainerin', art: 'Ruhig, klar, nie laut. Nach einer Niederlage fragt sie zuerst, was gut war.', werte: GRUPPEN.kopf.werte,
+    effekt: 'formNiederlage', wirkung: 'Eine Niederlage kostet dich weniger Form: 1 statt 1,5.',
+    tipps: ['Der letzte Punkt ist vorbei. Spiel den nächsten.', 'Atme aus, bevor du aufschlägst. Dann erst der Ballwurf.', 'Ein guter Plan bleibt gut, auch wenn der Ball knapp im Aus landet.'],
+    bedingung: 'Von Anfang an frei', frei: immer,
+  },
+  aufschlag: {
+    name: 'Arno Ass', rolle: 'Aufschlag-Coach', art: 'Redet wenig und zählt jeden ersten Aufschlag mit.', werte: ['aufschlag', 'return', 'topspin', 'nerven'],
+    effekt: 'nervenstark', wirkung: 'Im entscheidenden Satz (Match-Tiebreak) spielst du etwas besser – wie mit dem Zug „Nervenstark“. Hast du den Zug schon, kommt nichts dazu.',
+    tipps: ['Der zweite Aufschlag gewinnt das Spiel. Spiel ihn mit Drall, nicht mit Angst.', 'Beim Return: kurzer Ausholweg, lang in die Mitte.', 'Im Tiebreak zählt der erste Aufschlag doppelt. Nimm dir die Zeit.'],
+    bedingung: 'Gewinne dein erstes Spiel', frei: (e) => e.siege >= 1,
+  },
+  taktik: {
+    name: 'Viktor Variante', rolle: 'Taktik-Coach', art: 'Sieht das Spiel wie ein Schachbrett und hat immer einen zweiten Plan in der Tasche.', werte: ['taktik', 'uebersicht', 'slice', 'stopp'],
+    effekt: 'wechsel', wirkung: 'In deinem laufenden Spiel darfst du den Matchplan 4-mal statt 3-mal wechseln.',
+    tipps: ['Klappt Plan A nicht, wechsle. Stur verlieren kann jeder.', 'Spiel dorthin, wo dein Gegner nicht gern steht.', 'Nimm das Tempo raus, wenn er den Rhythmus gefunden hat.'],
+    bedingung: 'Spiele 3 Turniere', frei: (e) => e.turniere >= 3,
+  },
+  athletik: {
+    name: 'Jule Laufweg', rolle: 'Athletik-Coach', art: 'Früher Leichtathletin. Sie findet für jeden Ball den kürzeren Weg.', werte: ['tempo', 'beinarbeit', 'ausdauer', 'return'],
+    effekt: 'kraftKosten', wirkung: 'Jedes Spiel kostet dich 10 % weniger Kraft.',
+    tipps: ['Kleine Schritte vor dem Schlag, große Schritte auf dem Weg dorthin.', 'Lange Ballwechsel gewinnst du mit den Beinen.', 'Teil dir die Kraft ein. Das Turnier endet am Sonntag, nicht am Dienstag.'],
+    bedingung: 'Gewinne 5 Spiele', frei: (e) => e.siege >= 5,
+  },
+  gefuehl: {
+    name: 'Bodo Ballgefühl', rolle: 'Übungsleiter', art: 'Lobt zuerst und verbessert dann. Bei ihm üben auch die gern, die sonst nie üben.', werte: ['volley', 'stopp', 'slice', 'konzentration'],
+    effekt: 'trainingStern', wirkung: 'Übungen im Training bringen schon ab einem Stern einen Trainingspunkt – wie mit dem Zug „Trainingsfleißig“. Hast du den Zug schon, kommt nichts dazu.',
+    tipps: ['Weiche Hand am Netz. Der Ball soll sterben, nicht fliegen.', 'Der Stopp lohnt sich, wenn dein Gegner weit hinten steht.', 'Jede Übung zählt. Auch die, die heute nur halb geklappt hat.'],
+    bedingung: 'Spiele 8 Turniere', frei: (e) => e.turniere >= 8,
+  },
+  kampf: {
+    name: 'Rudi Rückstand', rolle: 'Wettkampf-Coach', art: 'Hat selbst mehr Spiele gedreht als glatt gewonnen. Aufgeben kennt er nicht.', werte: ['kampfgeist', 'ausdauer', 'rueckhand', 'return'],
+    effekt: 'kaempfer', wirkung: 'Liegst du nach Sätzen zurück, spielst du etwas besser – wie mit dem Zug „Kämpfer“. Hast du den Zug schon, kommt nichts dazu.',
+    tipps: ['Ein Satz Rückstand ist nur ein Satz. Der nächste beginnt bei null.', 'Mach den Ballwechsel lang, wenn es eng wird. Der andere wird auch nervös.', 'Hol dir erst dein Aufschlagspiel. Dann schauen wir weiter.'],
+    bedingung: 'Erreiche ein Halbfinale', frei: (e) => e.halbfinale >= 1,
+  },
+  titel: {
+    name: 'Hedi Henkelpott', rolle: 'Turnier-Coach', art: 'Kennt jede Siegerehrung der Region und weiß, wie man eine Serie am Laufen hält.', werte: ['vorhand', 'aufschlag', 'nerven', 'konzentration'],
+    effekt: 'formSieg', wirkung: 'Ein Sieg hebt deine Form stärker: um 2,5 statt 2.',
+    tipps: ['Nach dem Sieg ist vor der nächsten Runde. Bleib bei dem, was geklappt hat.', 'Geh mit deiner Vorhand in den Ball, wenn du vorn liegst.', 'Große Punkte spielst du auf deine sichere Seite.'],
+    bedingung: 'Gewinne ein Turnier', frei: (e) => e.titel >= 1,
+  },
+  feinschliff: {
+    name: 'Fred Feinschliff', rolle: 'Spezial-Coach', art: 'Arbeitet nur an Einzelheiten. Für ihn ist kein Schlag je ganz fertig.', werte: ['vorhand', 'rueckhand', 'taktik', 'volley'],
+    effekt: 'spezialSkill', wirkung: 'Spezial-Skills im Skill-Baum kosten 3 statt 4 Trainingspunkte.',
+    tipps: ['Das letzte bisschen macht den Unterschied. Übe, was schon gut ist.', 'Ein besonderer Schlag reicht. Du musst nur wissen, wann du ihn spielst.', 'Schau dir an, wie dein Gegner den Schläger hält. Dann weißt du, was kommt.'],
+    bedingung: 'Stehe unter den besten 10 der Rangliste', frei: (e) => e.rang !== null && e.rang <= 10,
+  },
+} as const satisfies Record<string, Coach>;
+export type CoachId = keyof typeof COACHES;
+/** frühere Bezeichnung in API und Datenbank (`trainer`) */
+export type TrainerId = CoachId;
+export const COACH_IDS = Object.keys(COACHES) as CoachId[];
+export const coach = (id: CoachId | null | undefined): Coach | null => (id ? COACHES[id] ?? null : null);
+/** Den Coach darf man frühestens nach so vielen Tagen wieder wechseln */
 export const TRAINER_SPERRE_TAGE = 28;
-/** Gruppe einer Fähigkeit – zugleich der Trainer, der sie billiger macht */
-export function gruppeVon(w: WertId): TrainerId {
+/** Gruppe einer Fähigkeit */
+export function gruppeVon(w: WertId): GruppeId {
   return (Object.keys(GRUPPEN) as GruppeId[]).find((g) => (GRUPPEN[g].werte as readonly WertId[]).includes(w)) ?? 'technik';
 }
+/** Macht der Coach diese Fähigkeit beim Steigern billiger? */
+export const coachRabatt = (id: CoachId | null | undefined, w: WertId): boolean => !!coach(id)?.werte.includes(w);
+/** Hat der Coach diese Nebenwirkung? */
+export const coachEffekt = (id: CoachId | null | undefined, e: CoachEffekt): boolean => coach(id)?.effekt === e;
+/** Kennungen der Coaches, die mit diesen Erfolgen wählbar sind */
+export const coachesFrei = (e: CoachStand): CoachId[] => COACH_IDS.filter((id) => COACHES[id].frei(e));
+/** Spruch des Tages: wechselt täglich, bleibt am selben Tag gleich */
+export const coachTipp = (id: CoachId, tag: number = Math.floor(Date.now() / 86400000)): string => { const t = COACHES[id].tipps; return t[((tag % t.length) + t.length) % t.length]; };
+/** Preis eines Skills: Spezial-Skills kosten mit dem passenden Coach einen Punkt weniger */
+export const skillPreis = (k: Knoten, id?: CoachId | null): number => (k.spezial && coachEffekt(id, 'spezialSkill') ? k.preis - 1 : k.preis);
+/** Ab so vielen Sternen bringt eine Übung einen Trainingspunkt */
+export const trainingSterne = (s: TourSpieler, id?: CoachId | null): number => (s.zuege.includes('trainingsfleissig') || coachEffekt(id, 'trainingStern') ? 1 : 2);
+/** Trainingspunkte aus Übungen: höchstens so viele je Woche */
+export const TRAINING_WOCHE = 6;
+export const trainingWoche = (id?: CoachId | null): number => TRAINING_WOCHE + (coachEffekt(id, 'trainingWoche') ? 1 : 0);
+/** So oft darf der Matchplan im eigenen laufenden Spiel gewechselt werden (`wechselPlus` friert `profil()` ein) */
+export const wechselMax = (p: Pick<Profil, 'wechselPlus'>): number => WECHSEL_MAX + (p.wechselPlus ?? 0);
 
 // ---------- Outfits durch Erfolge, echtes Tennis ----------
 export interface Erfolge { siege: number; turniere: number; halbfinale: number; titel: number }
@@ -133,9 +231,9 @@ export const sterne = (x: number): number => Math.round((0.5 + x * 4.5) * 2) / 2
 
 /**
  * Übersetzt den Tour-Spieler in das Profil, mit dem der Simulator rechnet. `kraft` 0..100, `form` −10..+10.
- * Müdigkeit kostet vor allem Beine, Form verschiebt die Spielstärke leicht.
+ * Müdigkeit kostet vor allem Beine, Form verschiebt die Spielstärke leicht. `coachId`: Nebenwirkung des Coachs im Spiel.
  */
-export function profil(s: TourSpieler, kraft = 100, form = 0, plan?: PlanId): Profil {
+export function profil(s: TourSpieler, kraft = 100, form = 0, plan?: PlanId, coachId?: CoachId | null): Profil {
   const w = werteMitSkills(s), st = staerke(s);
   const muede = klemme((70 - kraft) / 70, 0, 1);
   const rel = (v: number, mitte = 11) => klemme((v - mitte) / 2.6, -2, 2);
@@ -145,7 +243,8 @@ export function profil(s: TourSpieler, kraft = 100, form = 0, plan?: PlanId): Pr
   if (hat(s, 'gummiwand')) lk -= 0.3;
   return {
     name: s.name, lk: klemme(lk, 1, 25), hand: s.hand, stil: s.stil, plan,
-    nervenstark: s.zuege.includes('nervenstark'), kaempfer: s.zuege.includes('kaempfer'), rueckhandArt: s.rueckhand,
+    nervenstark: s.zuege.includes('nervenstark') || coachEffekt(coachId, 'nervenstark'), kaempfer: s.zuege.includes('kaempfer') || coachEffekt(coachId, 'kaempfer'), rueckhandArt: s.rueckhand,
+    ...(coachEffekt(coachId, 'wechsel') ? { wechselPlus: 1 } : {}),
     vorhand: klemme(rel((w.vorhand * 2 + w.topspin) / 3) + (hat(s, 'peitsche') ? 0.5 : 0) + (hat(s, 'oeffner') ? 0.2 : 0), -2, 2),
     rueckhand: klemme(rel((w.rueckhand * 2 + w.slice) / 3) + (hat(s, 'slicewand') ? 0.4 : 0) + (hat(s, 'passier') ? 0.2 : 0), -2, 2),
     laufen: klemme(rel((w.tempo + w.beinarbeit) / 2) - muede * 1.6 + (hat(s, 'sprinter') ? 0.5 : 0), -2, 2),
@@ -228,17 +327,18 @@ export function cpuSpieler(nr: number, kat: Kategorie, r: Zufall): Profil {
 // ---------- Kraft und Form ----------
 export const KRAFT_TAG = 7, FORM_MAX = 10;
 /** Kraftverlust eines Spiels: Grundpreis plus Länge */
-export function kraftKosten(saetze: number, spiele: number, s: TourSpieler): number {
+export function kraftKosten(saetze: number, spiele: number, s: TourSpieler, coachId?: CoachId | null): number {
   const w = werteMitSkills(s), k = (9 + saetze * 3 + spiele * 0.35) * misch(1.2, 0.75, klemme((w.ausdauer - 6) / 14, 0, 1));
-  return Math.round(k * (hat(s, 'marathon') ? 0.75 : 1));
+  return Math.round(k * (hat(s, 'marathon') ? 0.75 : 1) * (coachEffekt(coachId, 'kraftKosten') ? 0.9 : 1));
 }
-export function kraftProTag(s: TourSpieler): number {
+export function kraftProTag(s: TourSpieler, coachId?: CoachId | null): number {
   const w = werteMitSkills(s);
-  return Math.round(KRAFT_TAG * misch(0.8, 1.35, klemme((w.erholung - 6) / 14, 0, 1)) * (s.zuege.includes('erholt') ? 1.3 : 1));
+  return Math.round(KRAFT_TAG * misch(0.8, 1.35, klemme((w.erholung - 6) / 14, 0, 1)) * (s.zuege.includes('erholt') ? 1.3 : 1) * (coachEffekt(coachId, 'erholung') ? 1.15 : 1));
 }
-export function formNach(form: number, sieg: boolean, s: TourSpieler): number {
+export function formNach(form: number, sieg: boolean, s: TourSpieler, coachId?: CoachId | null): number {
   const f = s.zuege.includes('ruhig') ? 0.5 : 1;
-  return klemme(Math.round((form + (sieg ? 2 : -1.5) * f) * 10) / 10, -FORM_MAX, FORM_MAX);
+  const schritt = sieg ? (coachEffekt(coachId, 'formSieg') ? 2.5 : 2) : (coachEffekt(coachId, 'formNiederlage') ? -1 : -1.5);
+  return klemme(Math.round((form + schritt * f) * 10) / 10, -FORM_MAX, FORM_MAX);
 }
 /** Neuer Spieler mit Grundwerten; die Startpunkte verteilt der Mensch selbst */
 export function neuerSpieler(name: string): TourSpieler {

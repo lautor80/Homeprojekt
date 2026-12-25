@@ -23,7 +23,9 @@ Tour-Spieler.
 | **Match** | freies Spiel, Zeit zum Entscheiden wählbar (Anhalten, Zeitlupe, Echtzeit); der Coach bewertet im Hintergrund, Auswertung am Ende |
 
 Gegner: sieben erfundene Spieler von LK 21 bis LK 4 mit sechs Spielstilen, dazu ein **eigener Gegner** (Spielstärke, Schlaghand,
-Spielstil, Stärken und Schwächen). **Mein Profil** stellt die eigene Figur genauso ein. Plätze: Sandplatz, Tennishalle,
+Spielstil, Stärken und Schwächen). Die eigene Figur ist im Reiter „Training“ der Tour-Spieler: Name, Hand, Rückhand, Spielstil,
+Stärken aus den Fähigkeiten (`profil()` der Club-Tour) und Aussehen – ein eigenes „Mein Profil“ gibt es dort nicht mehr
+(siehe `docs/tco/club-tour.md`, „Ein Profil“). Ohne Tour-Spieler: Standardfigur und Hinweis „Spieler anlegen“. Plätze: Sandplatz, Tennishalle,
 Hartplatz am Abend (unterschiedlicher Absprung). Länge: Tiebreak bis 7, Kurzsatz bis 4, ein Satz, zwei Gewinnsätze mit Match-Tiebreak.
 
 ## Aufbau
@@ -43,7 +45,7 @@ Alles unter `modules/tco/web/tennis/`. Die Logik kennt weder Browser noch Bildsc
 | `logik/uebungen.ts` | die Übungen (Zuspiel, Merksatz, Zahl der bewerteten Entscheidungen) |
 | `logik/spiel.ts` | Match, Coaching oder Training über mehrere Punkte |
 | `szene/` | 3D-Ansicht mit three.js: Platz und Umgebung (`welt.ts`), Spielfigur aus Modelldateien mit aufgenommenen Bewegungen und errechneten Schlägen (`figur.ts`, Lader `figurLader.ts`; einfache errechnete Figur `figurEinfach.ts` für Ballkinder, Linienrichter und als Ersatz, solange oder falls das Modell nicht lädt), Kamera, Ball, Zielzonen (`szene.ts`) |
-| `Platz.tsx`, `Tennis.tsx` | Spielfeld mit Bedienung und Anzeigen, Startseite mit Profil und Auswertung. `Tennis` hat die Eigenschaften `eingebettet` (Reiter der Club-Tour: Baustein `Eingebettet` des Seitenrahmens – Untertitel, „Mein Profil“ und Ton stehen in einer Kopfzeile, ein laufendes Spiel nutzt die Resthöhe) und `onTrainingspunkt` (die Club-Tour lädt danach ihren Stand neu) |
+| `Platz.tsx`, `Tennis.tsx` | Spielfeld mit Bedienung und Anzeigen, Startseite mit Profil und Auswertung. `Tennis` hat die Eigenschaften `eingebettet` (Reiter der Club-Tour: Baustein `Eingebettet` des Seitenrahmens – Untertitel und Ton stehen in einer Kopfzeile, ein laufendes Spiel nutzt die Resthöhe), `onTrainingspunkt` (die Club-Tour lädt danach ihren Stand neu), `tourSpieler` (die eigene Figur; ersetzt eingebettet das gespeicherte Profil), `kopf` (Inhalt über der Startseite: Hinweis „Spieler anlegen“ oder Spruch des Coachs) und `wocheHoechstens` (Wochengrenze der Trainingspunkte). `Platz` bekommt mit `aussehen` das Aussehen der eigenen Figur. Knopf und Dialog „Mein Profil“ gibt es nur noch ohne `eingebettet` |
 | `ton.ts` | Geräusche aus dem Browser erzeugt |
 
 **Nichts wird von außen geladen:** Oberflächen des Platzes werden beim Start gezeichnet, die Figuren kommen als Modelldateien vom Portal selbst (`web/public/tennis/figuren/`, zusammen rund 5 MB, erste Figur rund 1,4 MB; erzeugt mit `scripts/tennis-figuren/`, MakeHuman-Daten unter CC0, Lizenz liegt bei), Geräusche entstehen im Browser. Die Content-Security-Policy bleibt unverändert. three.js (Entwicklungsabhängigkeit, wird
@@ -52,7 +54,8 @@ mitgebaut) steckt nur im nachgeladenen Stück der App, nicht im Startpaket.
 ## Server
 
 `GET` und `PUT /api/m/tco/tennis` (`modules/tco/server/tennis/routes.ts`, Recht `tco.tour:edit`): ein Dokument je Benutzer in `tco.tennis_stand`
-(Migration 265) mit Profil, eigenem Gegner, Einstellungen, Übungsständen und den letzten 30 Spielen. Geprüft mit zod, höchstens
+(Migration 265) mit Profil, eigenem Gegner, Einstellungen, Übungsständen und den letzten 30 Spielen. Das Profil darin wird im
+Reiter „Training“ nicht mehr benutzt (die Figur kommt vom Tour-Spieler); das Feld bleibt im Dokument, alte Stände bleiben gültig. Geprüft mit zod, höchstens
 40 kB, ohne Änderungsbeleg (Spielstände, keine Vereinsdaten). Keine neue Schnittstelle nach außen, kein neuer Dienst.
 
 ## Grenzen

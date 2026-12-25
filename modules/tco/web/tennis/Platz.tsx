@@ -12,6 +12,7 @@ import { figurenBild } from './szene/bild';
 import { Szene, type Bild } from './szene/szene';
 import type { Zeit } from './speicher';
 import { Ton } from './ton';
+import { cpuAussehen, type Aussehen } from './tour/regeln';
 
 /**
  * Tennissimulator – das Spielfeld: 3D-Ansicht, Bedienung (Ziel antippen, Schlagart wählen, Stellung setzen) und die
@@ -26,8 +27,10 @@ interface Hud {
 }
 const LEER: Hud = { amZug: false, aufschlag: false, wartet: false, gewaehlt: false, stellbar: false, volley: false, analyse: null, urteil: null, ende: null, meldung: null, fertig: false, nr: 0 };
 
-export function Platz({ opt, zeit, ton, verein, onFertig, onAbbruch }: {
-  opt: SpielOpt; zeit: Zeit; ton: boolean; verein: string; onFertig: (s: Spiel) => void; onAbbruch: () => void;
+export function Platz({ opt, zeit, ton, verein, aussehen, onFertig, onAbbruch }: {
+  opt: SpielOpt; zeit: Zeit; ton: boolean; verein: string;
+  /** Club-Tour (Reiter „Training“): Aussehen der eigenen Figur, null = Standardfigur. Der Gegner sieht dann aus wie auf der Tour. */ aussehen?: Aussehen | null;
+  onFertig: (s: Spiel) => void; onAbbruch: () => void;
 }) {
   const rahmen = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), frist = useRef<HTMLDivElement>(null);
   const spiel = useRef<Spiel | null>(null), szene = useRef<Szene | null>(null), klang = useRef(new Ton());
@@ -70,10 +73,11 @@ export function Platz({ opt, zeit, ton, verein, onFertig, onAbbruch }: {
     let s: Szene;
     const sp = new Spiel(opt);
     spiel.current = sp;
-    try { s = new Szene(c, opt.belag, verein, [opt.ich.hand === 'links', sp.gegner.hand === 'links']); } catch (e) {
+    try { s = new Szene(c, opt.belag, verein, [opt.ich.hand === 'links', sp.gegner.hand === 'links'], aussehen === undefined ? undefined : [aussehen, cpuAussehen(sp.gegner.name)]); } catch (e) {
       setFehler(`Die 3D-Ansicht startet in diesem Browser nicht (${(e as Error).message}).`);
       return;
     }
+    if (opt.ich.rueckhandArt === 'ein' || sp.gegner.rueckhandArt === 'ein') s.rueckhand([opt.ich.rueckhandArt === 'ein', sp.gegner.rueckhandArt === 'ein']);
     szene.current = s;
     setHud({ ...LEER, nr: 1 });
     const messen = () => s.groesse(r.clientWidth, r.clientHeight);

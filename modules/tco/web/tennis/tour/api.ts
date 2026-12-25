@@ -2,7 +2,7 @@ import { api } from '@core/api';
 import type { PlanId } from '../logik/spieler';
 import { TCO } from '../../util';
 import type { DuellErgebnis, DuellOpt } from './duell';
-import type { Aussehen, Erfolge, Kategorie, TourSpieler, TrainerId, WertId } from './regeln';
+import type { Aussehen, CoachId, Erfolge, Kategorie, TourSpieler, TrainerId, WertId } from './regeln';
 
 /**
  * Club-Tour – Antworten der Server-API (`${TCO}/tour`, Recht tco.tour:edit) und die Aufrufe dazu.
@@ -39,7 +39,8 @@ export interface TourStand {
   woche: { gesammelt: number; hoechstens: number }; rang: number | null; ranglistenPunkte: number; titel: number;
   bilanz: [number, number]; /** Turnier der laufenden Woche */ turnier: TurnierKurz | null; naechstes: TurnierKurz | null;
   /** nächstes oder gerade laufendes eigenes Spiel */ meinSpiel: SpielKurz | null;
-  trainer: TrainerId | null; /** ISO-Datum: frühestens dann darf der Trainer wieder gewechselt werden */ trainerWechselAb: string | null;
+  /** der eigene Coach */ trainer: TrainerId | null; /** ISO-Datum: frühestens dann darf der Coach wieder gewechselt werden */ trainerWechselAb: string | null;
+  /** Kennungen der Coaches, die mit den eigenen Erfolgen wählbar sind */ coaches: CoachId[];
   erfolge: Erfolge; /** Kennungen der freigeschalteten Outfits */ outfits: string[]; echt: EchtStand;
 }
 export interface TrainerAntwort { ok: boolean; trainer: TrainerId; trainerWechselAb: string | null }

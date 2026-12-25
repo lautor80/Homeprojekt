@@ -15,17 +15,21 @@ import { GEGNER, STILE, type Profil, type StilId } from './logik/spieler';
 import { DURCHGAENGE, UEBUNGEN, type Uebung } from './logik/uebungen';
 import { FORMATE, type FormatId } from './logik/zaehlen';
 import { Platz } from './Platz';
-import { ZEITEN, zusammen, type Speicher, type Zeit } from './speicher';
+import { ZEITEN, vorgabe, zusammen, type Speicher, type Zeit } from './speicher';
 import { handName, stilName } from './tour/geschlecht';
-import { cpuFrau } from './tour/regeln';
+import { cpuFrau, profil as tourProfil, type TourSpieler } from './tour/regeln';
 import './tennis.css';
 
 /**
  * Tennissimulator – Reiter „Training“ der Club-Tour (`eingebettet`): Taktik am Bildschirm üben. Match gegen Gegner mit eigenem Spielstil, Coaching (der Coach hält vor
  * jedem Schlag an und zeigt die guten Lösungen) und Training (Übungen zu typischen Spielsituationen). Bewertet wird die
  * Entscheidung, nicht das Ergebnis. Läuft ganz im Browser; das Portal merkt nur Profil, Einstellungen und Übungsstände.
- * Eingebettet gibt es keinen eigenen Seitenrahmen: „Mein Profil“ und der Ton stehen in einer Kopfzeile, ein laufendes Spiel nutzt die
- * Resthöhe des Fensters. `onTrainingspunkt` meldet der Club-Tour, dass eine Übung einen Trainingspunkt gebracht hat.
+ * Eingebettet gibt es keinen eigenen Seitenrahmen: Der Ton steht in einer Kopfzeile, ein laufendes Spiel nutzt die Resthöhe
+ * des Fensters. `onTrainingspunkt` meldet der Club-Tour, dass eine Übung einen Trainingspunkt gebracht hat.
+ * Eingebettet gibt es kein eigenes „Mein Profil“: Die Figur ist der Tour-Spieler (`tourSpieler`) – Name, Hand, Rückhand,
+ * Spielstil, Stärken aus den Fähigkeiten (`profil()` der Club-Tour, ausgeruht und in normaler Form) und sein Aussehen. Ohne
+ * Tour-Spieler übt man mit einer Standardfigur; `kopf` zeigt die Club-Tour über der Startseite (Hinweis „Spieler anlegen“
+ * oder der Spruch des eigenen Coachs). Das gespeicherte Profil aus tco.tennis_stand gilt nur noch ohne Einbettung.
  */
 const MODI: Record<Modus, { name: string; text: string; icon: string }> = {
   training: { name: 'Training', text: 'Übungen zu typischen Spielsituationen. Du entscheidest in Ruhe, der Coach bewertet die Schlüsselentscheidung.', icon: 'learning-assistant' },
@@ -36,7 +40,10 @@ const STAERKEN: [keyof Pick<Profil, 'vorhand' | 'rueckhand' | 'laufen' | 'netz' 
 const STUFE = ['sehr schwach', 'eher schwach', 'normal', 'eher stark', 'sehr stark'];
 interface Ergebnis { opt: SpielOpt; bilanz: Bilanz; titel: string; text: string; sterne: number | null; schnitt: number }
 
-export function Tennis({ eingebettet = false, onTrainingspunkt }: { eingebettet?: boolean; onTrainingspunkt?: () => void }) {
+export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = null, kopf, wocheHoechstens = 6 }: {
+  eingebettet?: boolean; onTrainingspunkt?: () => void; /** eingebettet: der Tour-Spieler als eigene Figur */ tourSpieler?: TourSpieler | null; /** eingebettet: Inhalt über der Startseite */ kopf?: ReactNode;
+  /** Trainingspunkte je Woche aus Übungen (Club-Tour: 6, mit dem passenden Coach 7) */ wocheHoechstens?: number;
+}) {
   const { me } = useSession();
   const [d, setD] = useState<Speicher | null>(null);
   const [modus, setModus] = useState<Modus>('training');
@@ -64,10 +71,12 @@ export function Tennis({ eingebettet = false, onTrainingspunkt }: { eingebettet?
   };
   if (!d) return rahmen(<div />);
   const gegner = gegnerListe.find((g) => g.id === d.einst.gegner) ?? GEGNER[0];
+  // eigene Figur: in der Club-Tour der Tour-Spieler (ohne ihn eine Standardfigur), sonst das gespeicherte Profil
+  const ich: Profil = !eingebettet ? d.profil : tourSpieler ? tourProfil(tourSpieler) : vorgabe(name).profil;
   const einst = (e: Partial<Speicher['einst']>) => sichern({ ...d, einst: { ...d.einst, ...e } });
   const starten = (m: Modus, uebung?: Uebung) => {
     setErgebnis(null);
-    setSpiel({ opt: { modus: m, ich: d.profil, gegner, belag: d.einst.belag, format: d.einst.format, uebung }, nr: Date.now() });
+    setSpiel({ opt: { modus: m, ich, gegner, belag: d.einst.belag, format: d.einst.format, uebung }, nr: Date.now() });
   };
   const fertig = (s: Spiel) => {
     const o = s.o, b = s.bilanz();
@@ -78,7 +87,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt }: { eingebettet?
       // Club-Tour: Übungen bringen Trainingspunkte. Ob es einen Punkt gibt (Sterne, Wochengrenze, einmal je Übung und Tag), entscheidet der Server.
       if (st >= 1) {
         api.post<{ punkt: boolean; gesammelt: number }>(`${TCO}/tour/training`, { uebung: o.uebung.id, sterne: st })
-          .then((r) => { if (r.punkt) { toast(`Club-Tour: +1 Trainingspunkt (${r.gesammelt} von 6 in dieser Woche)`, 5000); onTrainingspunkt?.(); } })
+          .then((r) => { if (r.punkt) { toast(`Club-Tour: +1 Trainingspunkt (${r.gesammelt} von ${wocheHoechstens} in dieser Woche)`, 5000); onTrainingspunkt?.(); } })
           .catch((e) => {
             // Wer keinen Tour-Spieler anlegen kann (oder das Recht gerade verloren hat), übt einfach ohne Trainingspunkte weiter
             if (e instanceof ApiError && [403, 404, 409].includes(e.status)) return;
@@ -96,7 +105,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt }: { eingebettet?
   if (spiel) {
     return rahmen(
       <div ref={ref} style={{ height: hoehe }}>
-        <Platz key={spiel.nr} opt={spiel.opt} zeit={d.einst.zeit} ton={d.einst.ton} verein={verein} onFertig={fertig} onAbbruch={() => setSpiel(null)} />
+        <Platz key={spiel.nr} opt={spiel.opt} zeit={d.einst.zeit} ton={d.einst.ton} verein={verein} aussehen={eingebettet ? tourSpieler?.aussehen ?? null : undefined} onFertig={fertig} onAbbruch={() => setSpiel(null)} />
       </div>,
       spiel.opt.uebung ? `Training: ${spiel.opt.uebung.name}` : `${MODI[spiel.opt.modus].name} gegen ${gegner.name}`,
     );
@@ -105,6 +114,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt }: { eingebettet?
   return rahmen(
     <>
       {fehler && <MessageStrip design="Critical" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
+      {eingebettet && kopf}
       {ergebnis && <Auswertung e={ergebnis} onNochmal={() => starten(ergebnis.opt.modus, ergebnis.opt.uebung)} onZu={() => setErgebnis(null)} />}
       <div className="tco-tennis-start">
         <div className="tco-tennis-modi" role="tablist" aria-label="Spielart">
@@ -192,7 +202,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt }: { eingebettet?
                                onSichern={(p) => { sichern(profil === 'ich' ? { ...d, profil: p } : { ...d, eigener: p, einst: { ...d.einst, gegner: 'eigener' } }); setProfil(null); }} />}
     </>,
     'Taktik üben: Du entscheidest, die Figur läuft und schlägt',
-    <><Button icon="customer" onClick={() => setProfil('ich')}>Mein Profil</Button><Label for="tn-ton" showColon={false}>Ton</Label><Switch id="tn-ton" checked={d.einst.ton} onChange={(e) => einst({ ton: e.target.checked })} accessibleName="Ton" tooltip="Ton an oder aus" /></>,
+    <>{!eingebettet && <Button icon="customer" onClick={() => setProfil('ich')}>Mein Profil</Button>}<Label for="tn-ton" showColon={false}>Ton</Label><Switch id="tn-ton" checked={d.einst.ton} onChange={(e) => einst({ ton: e.target.checked })} accessibleName="Ton" tooltip="Ton an oder aus" /></>,
   );
 }
 

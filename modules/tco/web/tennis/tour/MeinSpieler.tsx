@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Button, Label, MessageStrip, Option, RatingIndicator, Select } from '@ui5/webcomponents-react';
-import type { PlanId } from '../logik/spieler';
+import { Button, Icon, Label, MessageStrip, Option, RatingIndicator, Select } from '@ui5/webcomponents-react';
+import type { PlanId, Profil } from '../logik/spieler';
 import { datum, fehlerText, STATUS_TEXT, tagKurz, termin, tourApi, wocheKurz, zahl, type EchtZeile, type SpielKurz, type TourStand, type TurnierKurz } from './api';
 import { handName, istFrau, meinSpieler, stilName } from './geschlecht';
 import { FigurVorschau } from './FigurVorschau';
-import { BAUM, ECHT_WOCHE, FORM_MAX, GRUPPEN, HOECHST_WERT, PLAENE, TRAINER, TRAINER_SPERRE_TAGE, WERT_NAME, ZUEGE, gruppeVon, preis, sterne, staerke, werteMitSkills, type GruppeId, type TourSpieler, type TrainerId, type WertId } from './regeln';
+import { BAUM, COACHES, COACH_IDS, ECHT_WOCHE, FORM_MAX, GRUPPEN, HOECHST_WERT, PLAENE, TRAINER_SPERRE_TAGE, WERT_NAME, ZUEGE, coachRabatt, coachTipp, preis, profil, sterne, staerke, trainingSterne, werteMitSkills, type CoachId, type GruppeId, type TourSpieler, type WertId } from './regeln';
 import { Balken, Karte, KatMarke } from './teile';
 
 const punkte = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
@@ -91,36 +91,104 @@ function Netzdiagramm({ s }: { s: TourSpieler }) {
   );
 }
 
-/** Trainer wählen: einer von dreien, seine Gruppe wird beim Steigern billiger; Wechsel erst nach der Sperrfrist */
-function TrainerKarte({ d, onNeu }: { d: TourStand; onNeu: () => void }) {
+/** Emblem eines Coachs: die Anfangsbuchstaben im Kreis (keine Fotos) */
+function CoachBild({ id }: { id: CoachId }) {
+  return <span className="tco-tour-coach__bild" aria-hidden="true">{COACHES[id].name.split(' ').map((t) => t[0]).join('')}</span>;
+}
+const gebiet = (id: CoachId): string => (COACHES[id].werte as readonly WertId[]).map((w) => WERT_NAME[w]).join(', ');
+
+/**
+ * Coach: der eigene mit Emblem, Spezialgebiet, Wirkung und Spruch des Tages; „Coach wechseln“ klappt die Liste aller
+ * Coaches auf. Gesperrte zeigen ihre Bedingung. Welche frei sind und ob die Sperrfrist läuft, sagt und prüft der Server.
+ */
+function CoachKarte({ d, onNeu }: { d: TourStand; onNeu: () => void }) {
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
-  const ab = d.trainerWechselAb, gesperrt = !!d.trainer && !!ab && Date.parse(ab) > Date.now();
-  const waehlen = (t: TrainerId) => {
-    if (t === d.trainer || gesperrt) return;
+  const [offen, setOffen] = useState(!d.trainer);
+  const [wahl, setWahl] = useState<CoachId | null>(null);
+  const ab = d.trainerWechselAb, gesperrt = !!d.trainer && !!ab && Date.parse(ab) > Date.now(), frei = d.coaches ?? [];
+  const mein = d.trainer && COACHES[d.trainer] ? d.trainer : null, c = mein ? COACHES[mein] : null;
+  const nehmen = () => {
+    if (!wahl || gesperrt) return;
     setLaeuft(true); setFehler(null);
-    tourApi.trainer(t).then(onNeu).catch((e) => setFehler(`Der Trainer wurde nicht gewechselt: ${fehlerText(e)}`)).finally(() => setLaeuft(false));
+    tourApi.trainer(wahl).then(() => { setWahl(null); setOffen(false); onNeu(); })
+      .catch((e) => setFehler(`Der Coach wurde nicht gewechselt: ${fehlerText(e)}`)).finally(() => setLaeuft(false));
   };
   return (
-    <Karte titel="Trainer" zusatz={d.trainer ? TRAINER[d.trainer].name : 'noch keiner gewählt'} className="tco-tour-zwei">
+    <Karte titel="Coach" zusatz={c ? c.rolle : 'noch keiner gewählt'} className="tco-tour-zwei">
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
-      <div className="tco-tour-zuege" role="radiogroup" aria-label="Trainer wählen">
-        {(Object.keys(TRAINER) as TrainerId[]).map((t) => {
-          const an = d.trainer === t, zu = !an && (gesperrt || laeuft);
-          return (
-            <button key={t} type="button" role="radio" aria-checked={an} aria-disabled={zu} data-gesperrt={zu} className="tco-tour-zug" onClick={() => waehlen(t)}>
-              <b>{TRAINER[t].name}{an && <span className="tco-tour-marke" data-art="marke">dein Trainer</span>}</b>
-              <span>{TRAINER[t].text}</span>
-            </button>
-          );
-        })}
-      </div>
+      {mein && c ? (
+        <div className="tco-tour-coach">
+          <CoachBild id={mein} />
+          <div className="tco-tour-coach__wer">
+            <h4>{c.name}</h4>
+            <span className="tco-tour-leise">{c.art}</span>
+            <blockquote className="tco-tour-coach__spruch">„{coachTipp(mein)}“</blockquote>
+          </div>
+          <dl className="tco-tour-coach__was">
+            <dt>Spezialgebiet</dt><dd>{gebiet(mein)}: Steigern kostet 1 Punkt weniger.</dd>
+            <dt>Wirkung</dt><dd>{c.wirkung}</dd>
+          </dl>
+        </div>
+      ) : <span className="tco-tour-leise">Ein Coach macht sein Spezialgebiet beim Steigern günstiger und bringt eine kleine Wirkung mit. Drei Coaches sind von Anfang an frei, die anderen schaltest du mit Erfolgen frei.</span>}
       <span className="tco-tour-leise tco-tour-klein">
-        {!d.trainer ? `Ohne Trainer gibt es keinen Rabatt. Nach der Wahl kannst du frühestens nach ${TRAINER_SPERRE_TAGE} Tagen wechseln.`
-          : gesperrt && ab ? `Wechsel gesperrt bis ${datum(ab)}. Den Trainer kannst du frühestens ${TRAINER_SPERRE_TAGE} Tage nach der Wahl wechseln.`
-            : `Du kannst den Trainer jetzt wechseln. Danach bleibt er wieder ${TRAINER_SPERRE_TAGE} Tage.`}
+        {!mein ? `Nach der Wahl bleibt dein Coach mindestens ${TRAINER_SPERRE_TAGE} Tage. So lange kannst du nicht wechseln.`
+          : gesperrt && ab ? `Wechsel gesperrt bis ${datum(ab)}. Einen Coach behältst du mindestens ${TRAINER_SPERRE_TAGE} Tage, damit sich die Wahl lohnt.`
+            : `Du kannst den Coach jetzt wechseln. Der neue bleibt dann wieder mindestens ${TRAINER_SPERRE_TAGE} Tage.`}
       </span>
+      <div className="tco-tour-zeile">
+        <Button icon={offen ? 'navigation-up-arrow' : 'navigation-down-arrow'} aria-expanded={offen} aria-controls="tt-coaches" onClick={() => { setOffen(!offen); setWahl(null); }}>
+          {offen ? 'Liste schließen' : !mein ? 'Coach wählen' : gesperrt ? 'Alle Coaches ansehen' : 'Coach wechseln'}
+        </Button>
+        <span className="tco-tour-leise tco-tour-klein">{frei.length} von {COACH_IDS.length} Coaches frei</span>
+      </div>
+      {offen && (
+        <div id="tt-coaches" className="tco-tour-felder">
+          <div className="tco-tour-zuege tco-tour-coaches" role="radiogroup" aria-label="Coach wählen">
+            {COACH_IDS.map((id) => {
+              const x = COACHES[id], an = mein === id, zu = !frei.includes(id), fest = an || zu || gesperrt || laeuft;
+              return (
+                <button key={id} type="button" role="radio" aria-checked={wahl ? wahl === id : an} aria-disabled={fest} data-gesperrt={zu} className="tco-tour-zug tco-tour-coachwahl"
+                        title={zu ? `Noch gesperrt: ${x.bedingung}` : undefined} onClick={() => { if (!fest) setWahl(id); }}>
+                  <CoachBild id={id} />
+                  <b>{zu && <Icon name="locked" aria-hidden="true" />}{x.name}{an && <span className="tco-tour-marke" data-art="marke">dein Coach</span>}</b>
+                  <span>{x.rolle} · günstiger: {gebiet(id)}</span>
+                  <span>{x.wirkung}</span>
+                  <span>{zu ? `Gesperrt – so schaltest du ihn frei: ${x.bedingung}` : x.bedingung === 'Von Anfang an frei' ? x.bedingung : `Freigeschaltet: ${x.bedingung}`}</span>
+                </button>
+              );
+            })}
+          </div>
+          {wahl && (
+            <div className="tco-tour-zeile" role="status">
+              <Button design="Emphasized" disabled={laeuft} onClick={nehmen}>{COACHES[wahl].name} nehmen</Button>
+              <Button disabled={laeuft} onClick={() => setWahl(null)}>Abbrechen</Button>
+              <span className="tco-tour-leise tco-tour-klein">Die Wahl gilt mindestens {TRAINER_SPERRE_TAGE} Tage.</span>
+            </div>
+          )}
+        </div>
+      )}
     </Karte>
+  );
+}
+
+const STUFE = ['sehr schwach', 'eher schwach', 'normal', 'eher stark', 'sehr stark'];
+const SEITEN: [keyof Pick<Profil, 'vorhand' | 'rueckhand' | 'laufen' | 'netz' | 'aufschlag'>, string][] = [['aufschlag', 'Aufschlag'], ['vorhand', 'Vorhand'], ['rueckhand', 'Rückhand'], ['laufen', 'Laufen'], ['netz', 'Netzspiel']];
+/**
+ * So steht die Figur im Training auf dem Platz: Spielstärke und Stärken aus den Fähigkeiten (`profil()`), ausgeruht und in
+ * normaler Form. Ersetzt das frühere „Mein Profil“ des Simulators – eingestellt wird nur noch hier, über die Fähigkeiten.
+ */
+function TrainingsProfil({ s }: { s: TourSpieler }) {
+  const p = profil(s);
+  return (
+    <>
+      <h4 className="tco-tour-zwischentitel">Deine Figur im Training</h4>
+      <ul className="tco-tour-liste tco-tour-klein">
+        <li><span>Spielstärke</span><b>wie LK {Math.round(p.lk)}</b></li>
+        {SEITEN.map(([k, name]) => <li key={k}><span>{name}</span><b>{STUFE[Math.round(p[k]) + 2]}</b></li>)}
+      </ul>
+      <span className="tco-tour-leise tco-tour-klein">Mit diesen Werten spielt deine Figur im Reiter „Training“, und danach richtet der Coach dort seine Empfehlungen. Sie folgen deinen Fähigkeiten und Skills: Steigerst du die Vorhand, wird sie auch im Training stärker.</span>
+    </>
   );
 }
 
@@ -189,16 +257,16 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, o
         <div className="tco-tour-gruppen">
           {(Object.keys(GRUPPEN) as GruppeId[]).map((g) => (
             <div key={g} className="tco-tour-gruppe">
-              <h4>{GRUPPEN[g].name}{d.trainer === g && <span className="tco-tour-marke" data-art="marke">Trainer: 1 Punkt günstiger</span>}</h4>
+              <h4>{GRUPPEN[g].name}{GRUPPEN[g].werte.every((id) => coachRabatt(d.trainer, id)) && <span className="tco-tour-marke" data-art="marke">Coach: 1 Punkt günstiger</span>}</h4>
               {GRUPPEN[g].werte.map((id) => {
-                const rabatt = !!d.trainer && gruppeVon(id) === d.trainer;
+                const rabatt = coachRabatt(d.trainer, id);
                 const basis = s.werte[id], voll = basis >= HOECHST_WERT, voller = preis(basis), p = preis(basis, rabatt), billiger = !voll && p < voller;
                 return (
                   <div key={id} className="tco-tour-wert">
                     <span>{WERT_NAME[id]}</span><b>{w[id]}</b>
                     <Button design="Transparent" disabled={laeuft || voll || p > d.punkteFrei} onClick={() => steigern(id)}
-                            accessibleName={voll ? `${WERT_NAME[id]}: Höchstwert erreicht` : `${WERT_NAME[id]} um 1 steigern, kostet ${punkte(p)}${billiger ? ` statt ${voller} (Rabatt deines Trainers)` : ''}`}
-                            tooltip={voll ? 'Höchstwert erreicht' : `Kostet ${punkte(p)}${billiger ? ` statt ${voller} – Rabatt deines Trainers` : ''}${p > d.punkteFrei ? `. Du hast ${d.punkteFrei}.` : ''}`}>
+                            accessibleName={voll ? `${WERT_NAME[id]}: Höchstwert erreicht` : `${WERT_NAME[id]} um 1 steigern, kostet ${punkte(p)}${billiger ? ` statt ${voller} (Rabatt deines Coachs)` : ''}`}
+                            tooltip={voll ? 'Höchstwert erreicht' : `Kostet ${punkte(p)}${billiger ? ` statt ${voller} – Rabatt deines Coachs` : ''}${p > d.punkteFrei ? `. Du hast ${d.punkteFrei}.` : ''}`}>
                       {voll ? 'max.' : billiger ? <>+1 · <s className="tco-tour-alt">{voller}</s> {p} P.</> : `+1 · ${p} P.`}
                     </Button>
                     <div className="tco-tour-wert__bahn" aria-hidden="true"><div style={{ width: `${Math.min(100, (w[id] / (HOECHST_WERT + 2)) * 100)}%` }} data-hoch={w[id] >= 13} /></div>
@@ -215,9 +283,9 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, o
         </div>
       </Karte>
 
-      <Karte titel="Profil"><Netzdiagramm s={s} /></Karte>
+      <Karte titel="Profil"><Netzdiagramm s={s} /><TrainingsProfil s={s} /></Karte>
 
-      <TrainerKarte d={d} onNeu={onNeu} />
+      <CoachKarte key={d.trainer ?? ''} d={d} onNeu={onNeu} />
 
       {d.meinSpiel && <MeinSpiel s={d.meinSpiel} frau={frau} onSpiel={onSpiel} />}
 
@@ -228,7 +296,7 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, o
 
       <Karte titel="Training diese Woche" zusatz={`${d.woche.gesammelt} von ${d.woche.hoechstens} Punkten`}>
         <Balken name="Übungen im Training" anteil={d.woche.hoechstens ? d.woche.gesammelt / d.woche.hoechstens : 0} text={`${d.woche.gesammelt} / ${d.woche.hoechstens}`} art="ruhig" />
-        <span className="tco-tour-leise">Jede Übung im Reiter „Training“ mit mindestens {s.zuege.includes('trainingsfleissig') ? 'einem Stern' : 'zwei Sternen'} bringt einen Trainingspunkt, je Übung einmal am Tag. Mit Trainingspunkten steigerst du Fähigkeiten und schaltest Skills frei.</span>
+        <span className="tco-tour-leise">Jede Übung im Reiter „Training“ mit mindestens {trainingSterne(s, d.trainer) === 1 ? 'einem Stern' : 'zwei Sternen'} bringt einen Trainingspunkt, je Übung einmal am Tag. Mit Trainingspunkten steigerst du Fähigkeiten und schaltest Skills frei.</span>
         <div className="tco-tour-zeile"><Button icon="target-group" onClick={onTraining}>Zum Training</Button></div>
       </Karte>
 

@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { sql, type Tx } from '../../../../server/src/db.js';
-import { ALLE_WERTE, ECHT_WOCHE, TRAINER, type TourSpieler, type TrainerId, type WertId } from '../../web/tennis/tour/regeln.js';
+import { ALLE_WERTE, COACH_IDS, ECHT_WOCHE, coachesFrei, trainingWoche, type CoachId, type TourSpieler, type TrainerId, type WertId } from '../../web/tennis/tour/regeln.js';
 import { anstossen, einfrieren, kraftAm, planWechseln, uhr } from './ablauf.js';
 import { echtLesen } from './echt.js';
 import { rangliste } from './rangliste.js';
-import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, TRAINING_WOCHE, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
+import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
 import { geplant, kalender, meinSpiel, spielLesen, spieleLesen, turniereLesen, type TurnierKurz } from './sicht.js';
 import {
   KEINE_ERFOLGE, erfolgeLesen, gesammelt, mitgliedVon, nameSetzen, outfitsFrei, skillFreischalten, spielerLesen, spielerSichern, steigern, trainerWaehlen,
@@ -51,10 +51,11 @@ export async function tourRoutes(app: FastifyInstance) {
     const [da, rang] = await Promise.all([turniereLesen({ von: woche, bis: plusTage(woche, 7) }, s?.id ?? null, jetzt), s ? rangliste(jetzt) : []]);
     const t = (w: string): TurnierKurz | null => { const x = da.find((y) => y.woche === w); if (!x) return null; const { runden: _r, ...k } = x; return k; };
     const leer = {
-      mitglied: !!adrnr, spieler: null as TourSpieler | null, kraft: 100, form: 0, punkteFrei: 0, woche: { gesammelt: 0, hoechstens: TRAINING_WOCHE },
+      mitglied: !!adrnr, spieler: null as TourSpieler | null, kraft: 100, form: 0, punkteFrei: 0, woche: { gesammelt: 0, hoechstens: trainingWoche() },
       rang: null as number | null, ranglistenPunkte: 0, titel: 0, bilanz: [0, 0] as [number, number],
       turnier: t(woche), naechstes: t(plusTage(woche, 7)) ?? geplant(plusTage(woche, 7)), meinSpiel: null as Awaited<ReturnType<typeof meinSpiel>>,
       trainer: null as TrainerId | null, trainerWechselAb: null as string | null, erfolge: KEINE_ERFOLGE, outfits: outfitsFrei(KEINE_ERFOLGE),
+      coaches: coachesFrei({ ...KEINE_ERFOLGE, rang: null }) as CoachId[],
       echt: { woche: 0, hoechstens: ECHT_WOCHE, liste: [] } as Awaited<ReturnType<typeof echtLesen>>,
     };
     if (!s) return leer;
@@ -67,9 +68,10 @@ export async function tourRoutes(app: FastifyInstance) {
     const r = rang.find((x) => x.spielerId === s.id);
     return {
       ...leer, spieler: s.daten, kraft: Math.round(kraftAm(s, berlinTag(jetzt))), form: s.form, punkteFrei: s.punkte_frei,
-      woche: { gesammelt: woch, hoechstens: TRAINING_WOCHE }, rang: r?.platz ?? null, ranglistenPunkte: r?.punkte ?? 0, titel: erfolge.titel,
+      woche: { gesammelt: woch, hoechstens: trainingWoche(s.trainer) }, rang: r?.platz ?? null, ranglistenPunkte: r?.punkte ?? 0, titel: erfolge.titel,
       bilanz: [z.siege as number, (z.alle as number) - (z.siege as number)] as [number, number], meinSpiel: spiel,
       trainer: s.trainer, trainerWechselAb: trainerWechselAb(s), erfolge, outfits: outfitsFrei(erfolge), echt,
+      coaches: coachesFrei({ ...erfolge, rang: r?.platz ?? null }),
     };
   });
 
@@ -92,11 +94,11 @@ export async function tourRoutes(app: FastifyInstance) {
     const s = (await spielerLesen(adrnr))!;
     return { ok: true, spieler: s.daten, punkteFrei: s.punkte_frei };
   });
-  /** Trainer wählen (Technik, Körper, Kopf): Steigern in seiner Gruppe kostet einen Punkt weniger; Wechsel frühestens nach 28 Tagen */
+  /** Coach wählen: Steigern in seinem Spezialgebiet kostet einen Punkt weniger, dazu seine Nebenwirkung. Nur freigeschaltete Coaches; Wechsel frühestens nach 28 Tagen */
   app.post('/tour/trainer', recht, async (req) => {
     const adrnr = await mitglied(req);
-    const b = z.object({ trainer: z.enum(Object.keys(TRAINER) as [TrainerId, ...TrainerId[]], { message: 'Diesen Trainer gibt es nicht.' }) }).parse(req.body);
-    await trans((tx) => trainerWaehlen(tx, adrnr, b.trainer, berlinTag(uhr())));
+    const b = z.object({ trainer: z.enum(COACH_IDS as [CoachId, ...CoachId[]], { message: 'Diesen Coach gibt es nicht.' }) }).parse(req.body);
+    await trans((tx) => trainerWaehlen(tx, adrnr, b.trainer, berlinTag(uhr()), uhr()));
     const s = (await spielerLesen(adrnr))!;
     return { ok: true, trainer: s.trainer, trainerWechselAb: trainerWechselAb(s) };
   });
