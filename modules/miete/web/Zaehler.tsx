@@ -12,6 +12,7 @@ import { toast } from '@core/toast';
 import { AuswahlFeld, dat, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
 import { HausAuswahl, mitHaus, useEigen, useHaus } from './haus';
 import { ZaehlerImportDialog } from './ZaehlerImport';
+import { ShellyEinrichten, ShellyVerlauf, ShellyZeile, type ShellyKurz } from './Shelly';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AusgeblendeteSchalter, ZaehlerAktionen, ZaehlerLoeschen } from './ZaehlerAktionen';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -63,6 +64,9 @@ function ZaehlerInhalt() {
   const navigate = useNavigate();
   const versorgung = useLoad(() => (can('miete.versorgung:display')
     ? api.get<{ heute: string; vertraege: VertragKurz[] }>(`${M}/versorgung`).catch(() => null) : Promise.resolve(null)), []);
+  // ohne Zugriff auf das ganze Haus (Mieter) kommt keine Liste – dann entfällt die Zeile
+  const shellys = useLoad(() => api.get<ShellyKurz[]>(`${M}/zaehler/shelly`).catch(() => null), []);
+  const [shelly, setShelly] = useState<{ z: Zaehler; ansicht: 'verlauf' | 'einrichten' } | null>(null);
   const vertragFuer = (id: number) => {
     const h = versorgung.data?.heute ?? heute();
     return versorgung.data?.vertraege.find((v) => v.zaehler_id === id && v.status !== 'angebot' && v.beginn <= h && (!v.ende || v.ende >= h)) ?? null;
@@ -104,6 +108,8 @@ function ZaehlerInhalt() {
         actions={(can(EDIT) || can(ABLESEN)) && <>
           <Button icon="add" onClick={() => setAblesen({ z })}>Ablesung</Button>
           <Button design="Transparent" icon="qr-code" tooltip="QR-Code für den Zähler – öffnet am Handy die Erfassung" onClick={() => setQr(z)} />
+          {can(EDIT) && z.art === 'strom' && z.aktiv && shellys.data && !shellys.data.some((s) => s.zaehler_id === z.id)
+            && <Button design="Transparent" icon="connected" tooltip="Shelly-Stromzähler einrichten – liest den Verbrauch stündlich" onClick={() => setShelly({ z, ansicht: 'einrichten' })} />}
           {can(EDIT) && <><Button design="Transparent" icon="edit" tooltip="Zähler ändern" onClick={() => setDialog(z)} />
           <ZaehlerAktionen nurSymbol z={z} ablesungen={z.ablesungen.length} vertraege={vertraegeVon(z.id)}
             unter={alle.filter((u) => u.haupt_id === z.id).map((u) => u.bezeichnung)} onGeaendert={() => { zs.reload(); versorgung.reload(); }} /></>}
@@ -123,6 +129,7 @@ function ZaehlerInhalt() {
             </div>
           );
         })()}
+        {shellys.data?.filter((s) => s.zaehler_id === z.id).map((s) => <ShellyZeile key={s.zaehler_id} s={s} onVerlauf={() => setShelly({ z, ansicht: 'verlauf' })} />)}
         <AblesungenJeJahr z={z} onAendern={can(EDIT) ? (a) => setAblesen({ z, a }) : null} onLoeschen={can(EDIT) ? (a) => setLoeschenA({ z, a }) : null} />
       </Section>
     );
@@ -141,6 +148,9 @@ function ZaehlerInhalt() {
       {haupt.flatMap((h) => baum(h, 0))}
       {dialog && <ZaehlerDialog z={dialog} alle={alle} einheiten={einheiten.data ?? []}
         vertraege={dialog.id ? vertraegeVon(dialog.id) : 0} onClose={(neu) => { setDialog(null); if (neu) zs.reload(); }} />}
+      {shelly?.ansicht === 'verlauf' && <ShellyVerlauf z={shelly.z} pflegen={can(EDIT)} onEinrichten={() => setShelly({ ...shelly, ansicht: 'einrichten' })}
+        onClose={(neu) => { setShelly(null); if (neu) shellys.reload(); }} />}
+      {shelly?.ansicht === 'einrichten' && <ShellyEinrichten z={shelly.z} onClose={(neu) => { setShelly(null); if (neu) shellys.reload(); }} />}
       {importieren && <ZaehlerImportDialog onClose={(neu) => { setImportieren(false); if (neu) { zs.reload(); versorgung.reload(); } }} />}
       {ablesen && <StandErfassenDialog zaehler={alle.map((z) => erfassZaehler(z, einheiten.data ?? []))} adressen={ADRESSEN} arten={STAND_ARTEN}
         zaehlerId={ablesen.z.id} bearbeiten={ablesen.a ? { ...ablesen.a, zaehler_id: ablesen.z.id, art: ablesen.a.art ?? 'ABLESUNG', hatFoto: !!ablesen.a.hatFoto } : undefined}

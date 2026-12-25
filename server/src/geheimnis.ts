@@ -23,6 +23,7 @@ export const GEHEIME_SPALTEN = [
   { tabelle: 'core.ki_zugang', spalte: 'openai_admin_secret', id: 'modul' },
   { tabelle: 'core.zwei_faktor', spalte: 'totp_secret', id: 'user_id' },
   { tabelle: 'miete.versorgung', spalte: 'zugang_passwort', id: 'id' },
+  { tabelle: 'miete.shelly', spalte: 'cloud_token', id: 'id' },
 ] as const;
 
 let schluesselCache: { quelle: string | undefined; key: Buffer | null } | null = null;

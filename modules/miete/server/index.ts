@@ -31,6 +31,7 @@ import { FOTO_LIMIT, fotoLesen, pruefungDurchsetzen, standSchema } from '../../.
 import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js';
 import { pvRoutes } from './pv-routes.js';
 import { PV_ANKER_JOBS, pvAnkerRoutes } from './pv-anker.js';
+import { SHELLY_JOBS, shellyRoutes } from './shelly-routes.js';
 
 /**
  * Vermietung: Mieteinnahmen je Monat in Kaltmiete und Nebenkosten-Abschlag aufteilen, mit den laufenden Kosten
@@ -87,7 +88,7 @@ const mod: ServerModule = {
     { bereich: 'Vermietung', app: 'Laufende Kosten', tabellen: ['kosten*'] },
     { bereich: 'Vermietung', app: 'Mieteinnahmen', tabellen: ['zahlungen'] },
     { bereich: 'Vermietung', app: 'Nebenkostenabrechnung', tabellen: ['abrechnung*'] },
-    { bereich: 'Vermietung', app: 'Zähler', tabellen: ['zaehler', 'ablesungen'] },
+    { bereich: 'Vermietung', app: 'Zähler', tabellen: ['zaehler', 'ablesungen', 'shelly*'] },
     { bereich: 'Vermietung', app: 'Versorgungsverträge', tabellen: ['versorgung*'] },
   ],
   paperlessKontexte: MIETE_KONTEXTE,
@@ -101,7 +102,7 @@ const mod: ServerModule = {
     { area: 'Vermietung', app: 'Laufende Kosten', id: P.kostenDisplay, text: 'Laufende Kosten und Belege (Paperless) anzeigen' },
     { area: 'Vermietung', app: 'Laufende Kosten', id: P.kostenEdit, text: 'Kosten erfassen und ändern, Belege mit Paperless verknüpfen und hochladen', requires: [P.kostenDisplay] },
     { area: 'Vermietung', app: 'Zähler', id: P.zaehlerDisplay, text: 'Zähler und Ablesungen anzeigen' },
-    { area: 'Vermietung', app: 'Zähler', id: P.zaehlerEdit, text: 'Zähler anlegen, ändern und löschen; Zählerstände erfassen, ändern, löschen und importieren', requires: [P.zaehlerDisplay, P.ablesungEdit] },
+    { area: 'Vermietung', app: 'Zähler', id: P.zaehlerEdit, text: 'Zähler anlegen, ändern und löschen; Zählerstände erfassen, ändern, löschen und importieren; Shelly-Stromzähler einrichten', requires: [P.zaehlerDisplay, P.ablesungEdit] },
     { area: 'Vermietung', app: 'Zähler', id: P.ablesungEdit, text: 'Nur Zählerstände erfassen (am Handy per QR-Code oder über die Kachel „Zählerstand erfassen“), z. B. für einen Hausmeister: sieht je Zähler nur den letzten Stand, kann nichts ändern oder löschen und sieht keine Verträge oder Kosten' },
     { area: 'Vermietung', app: 'Versorgungsverträge', id: P.versorgungDisplay, text: 'Versorgungsverträge (Strom, Wärmepumpe) anzeigen: Fristen, Kosten je Jahr, Verbrauch der letzten zwölf Monate, Hochrechnung und Tarifvergleich' },
     { area: 'Vermietung', app: 'Versorgungsverträge', id: P.versorgungEdit, text: 'Versorgungsverträge und Preise pflegen, aus Auftragsbestätigungen vorbelegen, Anlagen in Paperless ablegen und verknüpfen', requires: [P.versorgungDisplay] },
@@ -135,7 +136,7 @@ const mod: ServerModule = {
     { type: 'VERSORGUNG', text: 'Versorgungsvertrag', permission: P.versorgungDisplay },
     { type: 'MIETZUGRIFF', text: 'Zugriff auf Haus bzw. Wohnung (Vermietung)', permission: P.stammEdit },
   ],
-  jobs: [...ABLESUNG_JOBS, ...PV_ANKER_JOBS],
+  jobs: [...ABLESUNG_JOBS, ...PV_ANKER_JOBS, ...SHELLY_JOBS],
   pushArten: ABLESUNG_PUSH,
 
   // Arbeitsvorrat: offene Mieten, fällige Abrechnung, fehlende Ablesung zum Jahreswechsel
@@ -205,6 +206,7 @@ const mod: ServerModule = {
     versorgungRoutes(app);
     pvRoutes(app);
     pvAnkerRoutes(app);
+    shellyRoutes(app);
     // ------------------------------------------------------------------ Haus und Mieter
     // Häuser (20.12.2026): vermietet oder selbst bewohnt (nur Dokumentation von Verträgen und Verbräuchen)
     const hausBody = z.object({
