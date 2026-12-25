@@ -4,19 +4,19 @@ import type { ServerModule } from '../../../server/src/module.js';
 import { sql } from '../../../server/src/db.js';
 import { can, change, requireAuth } from '../../../server/src/auth.js';
 import { BusinessError } from '../../../server/src/errors.js';
-import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
 import { pdfScanText, pdfText } from '../../../server/src/lib/texterkennung.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
 import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
-import { K, paperless } from './paperless.js';
-import { hausTagSetzen } from './dokumentzugriff.js';
+import { K } from './paperless.js';
+import { anlagenRoutes, dateiBody, dateiInhalt } from './anlagen.js';
+import { dauerkostenKonflikt } from './dauerkosten-routes.js';
 import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten, preisStaende, pruefen, ueberschneidung, verbrauchLetzte12, versorgungKosten } from './versorgung.js';
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from './trend.js';
 import { hausId, hausVon, imHaus } from './haus.js';
-import { paperlessFreiPruefen, wohnungen, zaehlerSichtbar } from './zugriff.js';
+import { wohnungen, zaehlerSichtbar } from './zugriff.js';
 import { shellyFortschreiben } from './shelly.js';
 import { shellyTageHaus } from './shelly-routes.js';
 import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js';
@@ -26,14 +26,6 @@ import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js
  * Auswertung (Kosten je Jahr, Verbrauch der letzten zwölf Monate, Hochrechnung, Tarifvergleich), Anlagen in Paperless und
  * Vorbelegung aus einer Auftrags-/Vertragsbestätigung (Text lokal per pdftotext, ohne KI).
  */
-/** Portal-Adresse eines Dokuments im Paperless der Vermietung (…/api/m/miete/paperless/<id>/datei) → Paperless-ID, sonst null */
-export function paperlessIdAusLink(url: string): number | null {
-  let pfad: string;
-  try { pfad = new URL(url, 'http://x').pathname; } catch { return null; }
-  const m = /^\/api\/m\/miete\/paperless\/(\d{1,8})\/datei$/.exec(pfad);
-  return m ? Number(m[1]) : null;
-}
-
 export const PV = { display: 'miete.versorgung:display', edit: 'miete.versorgung:edit' };
 
 type App = Parameters<NonNullable<ServerModule['routes']>>[0];
@@ -42,10 +34,7 @@ const opt = (max: number) => z.string().trim().max(max).nullish().transform((v) 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum JJJJ-MM-TT');
 const datumOpt = datum.nullish().or(z.literal('')).transform((v) => v || null);
 const idParam = z.object({ id: z.coerce.number().int().positive() });
-const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'Portal';
 const de = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
-const datei = z.object({ name: z.string().trim().min(1).max(200), data: z.string().regex(/^data:[^;]*;base64,/, 'Datei fehlt') });
-const inhalt = (d: string) => Buffer.from(d.slice(d.indexOf(',') + 1), 'base64');
 
 const vertragBody = z.object({
   zaehler_id: z.coerce.number().int().positive(),
@@ -272,6 +261,7 @@ export function versorgungRoutes(app: App) {
   async function pruefenUndVorgaenger(o: number, b: z.infer<typeof vertragBody>, id: number | null, vorgaengerBeenden: boolean) {
     await imHaus('zaehler', b.zaehler_id, o);
     await imHaus('kostenarten', b.kostenart_id, o);
+    if (liefernd(b)) await dauerkostenKonflikt(o, b);
     const alle = await versorgungLesen(o);
     const vorgaenger = vorgaengerBeenden && liefernd(b)
       ? alle.find((v) => v.id !== id && v.zaehler_id === b.zaehler_id && liefernd(v) && v.beginn < b.beginn && (!v.ende || v.ende >= b.beginn)) ?? null
@@ -378,8 +368,8 @@ export function versorgungRoutes(app: App) {
 
   // Vorbelegung aus einer Auftrags-/Vertragsbestätigung: Text lokal lesen (pdftotext, gescannt: tesseract), Muster erkennen
   app.post('/versorgung/auslesen', { preHandler: requireAuth(PV.edit) }, async (req) => {
-    const d = datei.parse(req.body);
-    const pdf = inhalt(d.data);
+    const d = dateiBody.parse(req.body);
+    const pdf = dateiInhalt(d.data);
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') return { erkannt: null, text: 'Nur PDFs werden ausgelesen – die Datei wird trotzdem abgelegt.' };
     let text = await pdfText(pdf, 6);
     if (text.replace(/\s/g, '').length < 50) text = await pdfScanText(pdf, 3);
@@ -408,69 +398,11 @@ export function versorgungRoutes(app: App) {
     if (!v) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
     return { v, h };
   };
-  app.post('/versorgung/:id/anlagen', { preHandler: requireAuth(PV.edit) }, async (req) => {
-    const { id } = idParam.parse(req.params);
-    const { dateien } = z.object({ dateien: z.array(datei).min(1).max(20) }).parse(req.body);
-    const { v, h: o } = await vertragKopf(req, id);
-    const pl = await paperless();
-    let ok = 0;
-    const warnungen: string[] = [];
-    for (const d of dateien) {
-      const daten = inhalt(d.data);
-      const mime = d.data.slice(5, d.data.indexOf(';')) || 'application/octet-stream';
-      const [row] = await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, groesse, erstellt_von, ablage_fehler)
-                                                  values (${id}, ${d.name}, ${daten.length}, ${benutzer(req)}, 'Paperless verarbeitet die Datei noch') returning id`);
-      const e = await kontextAblegen(pl, K.vertrag, 'miete', {
-        anbieter: v.anbieter, tarif: v.tarif ?? '', zaehler: v.zaehler, beginn: v.beginn, objekt: o?.bezeichnung ?? '',
-        datei: d.name, heute: tagHeute(), benutzer: benutzer(req),
-      }, daten, d.name, {
-        mime, benutzer: benutzer(req),
-        nachlauf: {
-          fertig: async (r) => {
-            await sql`update miete.versorgung_anlagen set paperless_id = ${r.id}, ablage_fehler = null where id = ${row.id}`;
-            if (o?.id) await hausTagSetzen(pl, r.id, o.id);
-          },
-          fehler: (f) => { void sql`update miete.versorgung_anlagen set ablage_fehler = ${String((f as Error)?.message ?? f).slice(0, 500)} where id = ${row.id}`; },
-        },
-      });
-      warnungen.push(...e.warnungen);
-      if (e.id) {
-        await sql`update miete.versorgung_anlagen set paperless_id = ${e.id}, ablage_fehler = null where id = ${row.id}`;
-        ok++;
-        const w = o?.id ? await hausTagSetzen(pl, e.id, o.id) : null;
-        if (w) warnungen.push(w);
-      }
-    }
-    const rest = dateien.length - ok;
-    return { text: `${ok ? `${ok} Datei${ok === 1 ? '' : 'en'} in Paperless abgelegt.` : ''}${rest ? ` ${rest} Datei${rest === 1 ? '' : 'en'} an Paperless übergeben – die Verknüpfung folgt nach der Verarbeitung.` : ''}`.trim(), warnungen };
-  });
-  app.post('/versorgung/:id/links', { preHandler: requireAuth(PV.edit) }, async (req) => {
-    const { id } = idParam.parse(req.params);
-    const b = z.object({ url: z.string().trim().url('Adresse ungültig').max(2000), bezeichnung: opt(200) }).parse(req.body);
-    await vertragKopf(req, id);
-    // Treffer der Paperless-Suche der Vermietung („Paperless-Dokument verknüpfen“): als Paperless-Dokument verknüpfen, nicht als Link
-    const plId = paperlessIdAusLink(b.url);
-    if (plId) {
-      await paperlessFreiPruefen(req);
-      await (await paperless()).dokument(plId).catch(() => { throw new BusinessError(`Dokument ${plId} gibt es im Paperless der Vermietung nicht.`, 404); });
-      await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, paperless_id, erstellt_von) values (${id}, ${b.bezeichnung ?? `Paperless-Dokument ${plId}`}, ${plId}, ${benutzer(req)})`);
-      return { text: 'Paperless-Dokument verknüpft.' };
-    }
-    await change(req, (tx) => tx`insert into miete.versorgung_anlagen (versorgung_id, dateiname, url, erstellt_von) values (${id}, ${b.bezeichnung ?? b.url}, ${b.url}, ${benutzer(req)})`);
-    return { text: 'Link verknüpft.' };
-  });
-  app.delete('/versorgung/anlagen/:id', { preHandler: requireAuth(PV.edit) }, async (req) => {
-    const { id } = idParam.parse(req.params);
-    await change(req, (tx) => tx`delete from miete.versorgung_anlagen where id = ${id}`, { action: 'LOESCHEN' });
-    return { text: 'Verknüpfung entfernt – das Dokument bleibt in Paperless.' };
-  });
-  app.get('/versorgung/anlagen/:id', { preHandler: requireAuth(PV.display) }, async (req, reply) => {
-    const { id } = idParam.parse(req.params);
-    const [a] = await sql`select url, paperless_id from miete.versorgung_anlagen where id = ${id}`;
-    if (!a) throw new BusinessError('Anlage nicht gefunden.', 404);
-    if (a.url) return reply.redirect(a.url);
-    if (!a.paperless_id) throw new BusinessError('Die Datei ist noch nicht in Paperless – bitte später öffnen.', 404);
-    const d = await (await paperless()).download(a.paperless_id);
-    return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
+  anlagenRoutes(app, {
+    pfad: 'versorgung', recht: PV, kontext: K.vertrag,
+    kopf: async (req, id) => {
+      const { v, h } = await vertragKopf(req, id);
+      return { haus: h, werte: { anbieter: v.anbieter, tarif: v.tarif ?? '', zaehler: v.zaehler, beginn: v.beginn } };
+    },
   });
 }

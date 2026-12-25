@@ -143,7 +143,7 @@ Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im 
 |---|---|---|
 | **Übersicht** | `miete.uebersicht:display` | Reiter **Zu erledigen**: alle Häuser auf einmal, siehe [Übersicht und automatische Mieten](#übersicht-und-automatische-mieten). Reiter **Jahr in Zahlen** (gewähltes Haus): je Monat Kaltmiete Soll/Ist, NK-Abschlag Soll/Ist, umlagefähige Kosten, davon Anteil der Mieter, **NK-Deckung** (Abschläge − Kostenanteil der Mieter), nicht umlagefähige Kosten, Ergebnis. Mietkonto je Mietverhältnis (Soll bis heute, gezahlt, davon angenommen, offen). |
 | **Mieteinnahmen** | `miete.zahlungen:display` / `:edit` | Eingang erfassen mit Leistungsmonat; Aufteilung wird aus dem Soll vorgeschlagen (Teilzahlung im Verhältnis, Überzahlung zur Miete) und lässt sich ändern. **Monat buchen**: für alle Mietverhältnisse den Eingang in Höhe des Solls erfassen (Dauerauftrag). **In den Folgemonat kopieren** (Kopiersymbol je Zeile): Leistungsmonat und Eingangsdatum +1 Monat, Betrag, Aufteilung und Notiz vorbelegt; ändert sich der Betrag, bleibt die Kaltmiete gleich und die Abweichung geht in den Nebenkosten-Abschlag. |
-| **Laufende Kosten** | `miete.kosten:display` / `:edit` | Zwei Reiter **Kosten** (Belege) und **Versorgungsverträge** (monatlich berechnet, nur wenn vorhanden) – es rollt nur die Tabelle im Reiter, nicht die Seite. Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
+| **Laufende Kosten** | `miete.kosten:display` / `:edit` | Reiter **Kosten** (Belege), **Wiederkehrend** (siehe *Wiederkehrende Kosten*) und **Versorgungsverträge** (monatlich berechnet, nur wenn vorhanden) – es rollt nur die Tabelle im Reiter, nicht die Seite. Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
 | **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
 | **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
 | **Balkonkraftwerk** | `miete.pv:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Reiter *Erzeugung / Netzbezug / Jahre / Monate / Trend / Tage*, **Anker-Export importieren**. Kachel auf der Startseite mit der Erzeugung des laufenden Jahres gegen das Vorjahr. |
@@ -171,6 +171,37 @@ Stufe 1 von „Alles an einem Ort“ (25.12.2026). Der Regelfall läuft von selb
 - Ist eine Miete gebucht worden, kommt ein Push an alle mit dem Recht *Mieteinnahmen erfassen* (abschaltbar unter *Benachrichtigungen*).
 
 ![Zahlung fehlt: ganz oder teilweise](miete/bilder/zahlung-fehlt.png)
+
+## Wiederkehrende Kosten (Verträge ohne Zähler, Bescheide)
+
+*Laufende Kosten → Reiter „Wiederkehrend“* (25.12.2026). Für alles, was regelmäßig anfällt und keinen Zähler hat: Versicherung,
+Grundsteuer, Müllabfuhr, Internet, Wartungsvertrag. Einmal anlegen, das Portal rechnet den Betrag tageweise in Übersicht und
+Nebenkostenabrechnung ein. Es legt dafür **keine** Buchungen an.
+
+![Reiter „Wiederkehrend“ mit drei Beispielen](miete/bilder/wiederkehrende-kosten.png)
+
+- **Betrag und Zahlung**: Betrag je Zahlung (monatlich bis jährlich). Ändert er sich, trägst du im Eintrag einen neuen Betrag mit
+  Stichtag ein. Der alte bleibt für die Zeit davor gültig.
+- **„Steht fest“ oder „geschätzt, Rechnung folgt“**: Feste Beträge brauchen keinen weiteren Beleg. Bei geschätzten erinnert der
+  Arbeitsvorrat ab Januar an die Rechnung des Vorjahres. Fehlt sie bei einer umlagefähigen Kostenart für einen Teil des Abrechnungszeitraums, lässt sich die
+  Nebenkostenabrechnung nicht festschreiben.
+- **Rechnung** (Knopf in der Zeile): Der Beleg gehört dann zum Eintrag und ersetzt den berechneten Betrag für die Tage seines
+  Leistungszeitraums. Trage den Gesamtbetrag des Zeitraums ein, nicht nur eine Nachzahlung. Die übrigen Tage rechnet das Portal weiter.
+- **„Doppelt?“**: Es gibt Belege derselben Kostenart ohne Zuordnung. Hake an, welche den
+  berechneten Betrag ersetzen. Die übrigen merkt sich das Portal als zusätzliche Kosten. Zwei Belege desselben Eintrags dürfen sich
+  zeitlich nicht überschneiden.
+- **Kündigungsfrist**: Mit *Vertrag mit Kündigungsfrist* gelten dieselben Regeln wie bei den Versorgungsverträgen (Mindestlaufzeit,
+  Verlängerung, *Kündbar bis*). Nahe Fristen und Erhöhungen dieser
+  Verträge stehen in der Übersicht unter *Zu erledigen*. Bei Bescheiden steht eine Erhöhung nur im Eintrag.
+- **Dokumente**: Vertrag oder Bescheid per Drag & Drop oder Link am Eintrag ablegen, Ablage in Paperless wie bei den Versorgungsverträgen.
+- **Eine Kostenart, eine Quelle**: Hat eine Kostenart schon einen Versorgungsvertrag, lehnt das Portal wiederkehrende Kosten dazu ab
+  und umgekehrt.
+
+![Rechnung zu wiederkehrenden Kosten erfassen](miete/bilder/wiederkehrend-rechnung.png)
+
+Technik: Tabellen `miete.dauerkosten`, `dauerkosten_betraege`, `dauerkosten_anlagen`, Zuordnung `kosten.dauerkosten_id` (Migration
+018). Rechenlogik ohne Datenbank in `server/dauerkosten.ts`, Routen in `dauerkosten-routes.ts`, gemeinsame Anlagen-Routen in
+`anlagen.ts`. Rechte: `miete.kosten:display` / `:edit`.
 
 ## Balkonkraftwerk
 

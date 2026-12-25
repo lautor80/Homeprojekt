@@ -48,6 +48,19 @@ export const K = {
     ],
     standard: { titel: 'Versorgungsvertrag {zaehler} – {anbieter} {tarif}', korrespondent: '{anbieter}', datum: '{heute}', tags: 'Versorgungsvertrag, {objekt}' },
   },
+  dauer: {
+    id: 'dauerkosten.vertrag', text: 'Wiederkehrende Kosten (Vertrag, Bescheid)',
+    beschreibung: 'Verträge und Bescheide, die in „Laufende Kosten → Wiederkehrend“ abgelegt werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
+    platzhalter: [
+      { name: 'bezeichnung', text: 'Bezeichnung', beispiel: 'Wohngebäudeversicherung' },
+      { name: 'anbieter', text: 'Anbieter/Behörde (Korrespondent)', beispiel: 'Musterversicherung' },
+      { name: 'kostenart', text: 'Kostenart', beispiel: 'Versicherungen' },
+      { name: 'beginn', text: 'Beginn', beispiel: '2026-02-01' },
+      { name: 'objekt', text: 'Haus', beispiel: 'Mein Haus' },
+      PH.datei, PH.heute, PH.benutzer, PH_DOKID,
+    ],
+    standard: { titel: '{bezeichnung} – {anbieter}', korrespondent: '{anbieter}', datum: '{heute}', tags: 'Vertrag, {objekt}' },
+  },
 } satisfies Record<string, KontextDef>;
 
 export const MIETE_KONTEXTE: KontextDef[] = Object.values(K);

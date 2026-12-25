@@ -22,7 +22,7 @@ import { bereichVon, type Bereich } from './zugriff.js';
  *     der Ablageregeln); ein Lauf legt fehlende Tags an und zieht sie für alle bisher verknüpften Dokumente nach.
  */
 
-export type Art = 'kosten' | 'abrechnung' | 'versorgung';
+export type Art = 'kosten' | 'abrechnung' | 'versorgung' | 'dauerkosten';
 export interface DokOrt { art: Art; objekt_id: number; einheit_id: number | null }
 
 /** Alle Stellen, an denen ein Paperless-Dokument in der Vermietung verknüpft ist */
@@ -34,7 +34,9 @@ export async function dokumentOrte(id: number): Promise<DokOrt[]> {
       join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id where a.paperless_id = ${id}
     union all
     select 'versorgung', z.objekt_id, z.einheit_id from miete.versorgung_anlagen va
-      join miete.versorgung vg on vg.id = va.versorgung_id join miete.zaehler z on z.id = vg.zaehler_id where va.paperless_id = ${id}`;
+      join miete.versorgung vg on vg.id = va.versorgung_id join miete.zaehler z on z.id = vg.zaehler_id where va.paperless_id = ${id}
+    union all
+    select 'dauerkosten', d.objekt_id, null::int from miete.dauerkosten_anlagen da join miete.dauerkosten d on d.id = da.dauerkosten_id where da.paperless_id = ${id}`;
   return rows.map((r) => ({ art: r.art as Art, objekt_id: Number(r.objekt_id), einheit_id: r.einheit_id == null ? null : Number(r.einheit_id) }));
 }
 
@@ -44,7 +46,7 @@ export function ortSichtbar(b: Bereich, o: DokOrt): boolean {
   if (!b.has(o.objekt_id)) return false;
   const w = b.get(o.objekt_id)!;
   if (!w) return true; // ganzes Haus
-  if (o.art === 'kosten') return false; // laufende Kosten brauchen das ganze Haus
+  if (o.art === 'kosten' || o.art === 'dauerkosten') return false; // laufende Kosten brauchen das ganze Haus
   if (o.art === 'abrechnung') return o.einheit_id != null && w.has(o.einheit_id);
   return o.einheit_id == null || w.has(o.einheit_id); // Versorgung: Zähler des Hauses oder der eigenen Wohnung
 }
@@ -98,7 +100,8 @@ export async function dokumenteJeHaus(): Promise<{ objekt_id: number; bezeichnun
       union select e.objekt_id, a.paperless_id from miete.abrechnungen a
         join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id where a.paperless_id is not null
       union select z.objekt_id, va.paperless_id from miete.versorgung_anlagen va
-        join miete.versorgung vg on vg.id = va.versorgung_id join miete.zaehler z on z.id = vg.zaehler_id where va.paperless_id is not null)
+        join miete.versorgung vg on vg.id = va.versorgung_id join miete.zaehler z on z.id = vg.zaehler_id where va.paperless_id is not null
+      union select dk.objekt_id, da.paperless_id from miete.dauerkosten_anlagen da join miete.dauerkosten dk on dk.id = da.dauerkosten_id where da.paperless_id is not null)
     select o.id as objekt_id, o.bezeichnung, coalesce(array_agg(distinct d.paperless_id) filter (where d.paperless_id is not null), '{}') as dokumente
       from miete.objekt o left join d on d.objekt_id = o.id group by o.id, o.bezeichnung order by o.id`;
   return rows.map((r) => ({ objekt_id: Number(r.objekt_id), bezeichnung: String(r.bezeichnung ?? ''), dokumente: (r.dokumente as number[]).map(Number) }));

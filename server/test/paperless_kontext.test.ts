@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bausteinImKontext, modulAusPfad } from '../../web/src/modul-pfad.js';
-import { paperlessIdAusLink } from '../../modules/miete/server/versorgung-routes.js';
+import { paperlessIdAusLink } from '../../modules/miete/server/anlagen.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const IDS = ['beispiel', 'transport', 'tco', 'miete', 'wca'];

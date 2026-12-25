@@ -83,6 +83,7 @@ interface Ort { objekt_id: number; einheit_id: number | null; zaehler?: boolean 
 const ueberVertrag = (id: number) => sql`select e.objekt_id, e.id as einheit_id from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id where v.id = ${id}`;
 const ueberZaehler = (id: number) => sql`select objekt_id, einheit_id, true as zaehler from miete.zaehler where id = ${id}`;
 const ueberVersorgung = (id: number) => sql`select z.objekt_id, z.einheit_id, true as zaehler from miete.versorgung v join miete.zaehler z on z.id = v.zaehler_id where v.id = ${id}`;
+const ueberDauerkosten = (id: number) => sql`select objekt_id, null::int as einheit_id from miete.dauerkosten where id = ${id}`;
 const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, unknown>[]>> = {
   '/haeuser/:id': (id) => sql`select id as objekt_id, null::int as einheit_id from miete.objekt where id = ${id}`,
   '/einheiten/:id': (id) => sql`select objekt_id, id as einheit_id from miete.einheiten where id = ${id}`,
@@ -93,6 +94,10 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/zahlungen/:id': async (id) => { const [z] = await sql`select vertrag_id from miete.zahlungen where id = ${id}`; return z ? ueberVertrag(z.vertrag_id as number) : []; },
   '/zahlungen/:id/fehlt': async (id) => { const [z] = await sql`select vertrag_id from miete.zahlungen where id = ${id}`; return z ? ueberVertrag(z.vertrag_id as number) : []; },
   '/kosten/:id': (id) => sql`select objekt_id, null::int as einheit_id from miete.kosten where id = ${id}`,
+  '/dauerkosten/:id': ueberDauerkosten, '/dauerkosten/:id/betraege': ueberDauerkosten, '/dauerkosten/:id/belege': ueberDauerkosten,
+  '/dauerkosten/:id/anlagen': ueberDauerkosten, '/dauerkosten/:id/links': ueberDauerkosten,
+  '/dauerkosten/betraege/:id': (id) => sql`select d.objekt_id, null::int as einheit_id from miete.dauerkosten_betraege b join miete.dauerkosten d on d.id = b.dauerkosten_id where b.id = ${id}`,
+  '/dauerkosten/anlagen/:id': (id) => sql`select d.objekt_id, null::int as einheit_id from miete.dauerkosten_anlagen a join miete.dauerkosten d on d.id = a.dauerkosten_id where a.id = ${id}`,
   '/kosten/:id/beleg': (id) => sql`select objekt_id, null::int as einheit_id from miete.kosten where id = ${id}`,
   '/zaehler/:id': ueberZaehler,
   '/zaehler/:id/aktiv': ueberZaehler,

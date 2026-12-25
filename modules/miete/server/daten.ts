@@ -1,3 +1,4 @@
+import { dauerName, kostenAusDauer, spannenText, type Dauerkosten } from './dauerkosten.js';
 import { sql } from '../../../server/src/db.js';
 import {
   abrechnen, monateDesJahres, monateImZeitraum, monatsErster, monatsLetzter, r2, sollMonat, verteilen, zeitraumFuer,
@@ -65,7 +66,7 @@ export async function zaehlerLesen(o: number): Promise<(Zaehler & { nummer: stri
 export async function kostenLesen(o: number, von: string, bis: string): Promise<(Kosten & Record<string, unknown>)[]> {
   return (await sql`
     select k.id, k.kostenart_id, a.bezeichnung as kostenart, a.umlagefaehig, k.datum::text as datum, k.von::text as von, k.bis::text as bis,
-           k.betrag::float8 as betrag, k.lieferant, k.belegnr, k.einheit_id, k.paperless_id, k.notiz
+           k.betrag::float8 as betrag, k.lieferant, k.belegnr, k.einheit_id, k.paperless_id, k.notiz, k.dauerkosten_id
       from miete.kosten k join miete.kostenarten a on a.id = k.kostenart_id
      where k.objekt_id = ${o}
        and ((k.von is null and k.datum between ${von} and ${bis}) or (k.von is not null and k.von <= ${bis} and k.bis >= ${von}))
@@ -95,15 +96,32 @@ export async function versorgungLesen(o: number): Promise<VersorgungZeile[]> {
   return vs;
 }
 
-/** Kosten eines Zeitraums samt der aus den Versorgungsverträgen berechneten (ersetzen Belege derselben Kostenart) */
-export function kostenMitVertraegen(kosten: Kosten[], versorgung: Versorgung[], zaehler: Zaehler[], von: string, bis: string) {
-  return kostenMitVersorgung(kosten, versorgung, zaehler, von, bis);
+export interface DauerkostenZeile extends Dauerkosten {
+  objekt_id: number; kostenart: string; umlagefaehig: boolean; vertragsnummer: string | null; notiz: string | null; betraege: (Dauerkosten['betraege'][number] & { id: number })[];
+}
+/** wiederkehrende Kosten eines Hauses mit ihren Beträgen ab Stichtag */
+export async function dauerkostenLesen(o: number): Promise<DauerkostenZeile[]> {
+  const ds = (await sql`select d.id, d.objekt_id, d.kostenart_id, k.bezeichnung as kostenart, k.umlagefaehig, d.einheit_id, d.bezeichnung, d.anbieter, d.vertragsnummer, d.geschaetzt, d.rhythmus,
+                               d.beginn::text as beginn, d.ende::text as ende, d.kuendbar, d.mindestlaufzeit_monate, d.frist_wert, d.frist_einheit, d.verlaengerung_monate, d.notiz
+                          from miete.dauerkosten d join miete.kostenarten k on k.id = d.kostenart_id where d.objekt_id = ${o} order by k.sort, d.bezeichnung, d.beginn`) as any as DauerkostenZeile[];
+  const bs = await sql`select id, dauerkosten_id, gueltig_ab::text as gueltig_ab, betrag::float8 as betrag from miete.dauerkosten_betraege
+                        where dauerkosten_id = any(${ds.map((d) => d.id)}::int[]) order by gueltig_ab`;
+  for (const d of ds) d.betraege = bs.filter((b) => b.dauerkosten_id === d.id).map(({ id, gueltig_ab, betrag }) => ({ id, gueltig_ab, betrag }) as any);
+  return ds;
+}
+
+/** Kosten eines Zeitraums samt wiederkehrender Kosten (soweit kein Beleg vorliegt) und der aus den Versorgungsverträgen berechneten (ersetzen Belege derselben Kostenart) */
+export function kostenMitVertraegen(kosten: Kosten[], versorgung: Versorgung[], zaehler: Zaehler[], von: string, bis: string, dauer: DauerkostenZeile[] = []) {
+  const d = kostenAusDauer(dauer, kosten, von, bis);
+  const v = kostenMitVersorgung([...kosten, ...d.kosten], versorgung, zaehler, von, bis);
+  return { ...v, hinweise: [...d.offen.map((x) => `${dauerName(x.d)}: Rechnung ${spannenText(x.spannen)} fehlt – geschätzter Betrag übernommen.`), ...v.hinweise],
+    offen: d.offen.map((x) => x.d as DauerkostenZeile) };
 }
 
 /** Verteilung aller Kosten eines Zeitraums auf Einheiten und Mieter */
 export async function verteilungFuer(o: number, von: string, bis: string): Promise<Verteilung> {
-  const [einheiten, vertraege, kostenarten, belege, zaehler, versorgung] = await Promise.all([einheitenLesen(o), vertraegeLesen(o), kostenartenLesen(o), kostenLesen(o, von, bis), zaehlerLesen(o), versorgungLesen(o)]);
-  const { kosten, hinweise } = kostenMitVertraegen(belege, versorgung, zaehler, von, bis);
+  const [einheiten, vertraege, kostenarten, belege, zaehler, versorgung, dauer] = await Promise.all([einheitenLesen(o), vertraegeLesen(o), kostenartenLesen(o), kostenLesen(o, von, bis), zaehlerLesen(o), versorgungLesen(o), dauerkostenLesen(o)]);
+  const { kosten, hinweise } = kostenMitVertraegen(belege, versorgung, zaehler, von, bis, dauer);
   const v = verteilen({ von, bis, einheiten, vertraege, kostenarten, kosten, zaehler });
   return hinweise.length ? { ...v, hinweise: [...hinweise, ...v.hinweise] } : v;
 }
@@ -151,7 +169,7 @@ export async function abrechnungJahr(o: number, jahr: number): Promise<{ zeitrau
 /** Monatsübersicht: Soll/Ist je Monat, Kosten (zeitanteilig) und der auf die Mieter entfallende Teil */
 export async function uebersicht(o: number, jahr: number) {
   const von = `${jahr}-01-01`, bis = `${jahr}-12-31`;
-  const [vertraege, einheiten, kostenarten, belege, zaehler, versorgung] = await Promise.all([vertraegeLesen(o), einheitenLesen(o), kostenartenLesen(o), kostenLesen(o, von, bis), zaehlerLesen(o), versorgungLesen(o)]);
+  const [vertraege, einheiten, kostenarten, belege, zaehler, versorgung, dauer] = await Promise.all([vertraegeLesen(o), einheitenLesen(o), kostenartenLesen(o), kostenLesen(o, von, bis), zaehlerLesen(o), versorgungLesen(o), dauerkostenLesen(o)]);
   const ist = await sql`select z.vertrag_id, z.monat::text as monat, sum(z.anteil_miete)::float8 as miete, sum(z.anteil_nk)::float8 as nk, sum(z.betrag)::float8 as betrag,
                                coalesce(sum(z.betrag) filter (where z.angenommen), 0)::float8 as angenommen
                           from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
@@ -160,7 +178,7 @@ export async function uebersicht(o: number, jahr: number) {
   const monate = monateDesJahres(jahr).map((m) => {
     const mBis = monatsLetzter(m);
     // Versorgungsverträge je Monat: Verbrauch des Monats × Preis (Belege derselben Kostenart werden ersetzt)
-    const { kosten } = kostenMitVertraegen(belege, versorgung, zaehler, m, mBis);
+    const { kosten } = kostenMitVertraegen(belege, versorgung, zaehler, m, mBis, dauer);
     const v = verteilen({ von: m, bis: mBis, einheiten, vertraege, kostenarten, kosten, zaehler });
     const soll = vertraege.map((x) => sollMonat(x, m));
     const im = ist.filter((x) => x.monat === m);
@@ -202,4 +220,10 @@ export async function uebersicht(o: number, jahr: number) {
         istMonat: r2(zeilen.filter((x) => x.monat === monatsErster(heute)).reduce((s, x) => s + x.betrag, 0)) };
     });
   return { jahr, monate, offen };
+}
+
+/** umlagefähige wiederkehrende Kosten, für die im Zeitraum die Rechnung fehlt (nur geschätzt) – vor dem Festschreiben zu erfassen */
+export async function fehlendeRechnungen(o: number, von: string, bis: string): Promise<string[]> {
+  const [dauer, belege] = await Promise.all([dauerkostenLesen(o), kostenLesen(o, von, bis)]);
+  return kostenAusDauer(dauer.filter((d) => d.umlagefaehig), belege, von, bis).offen.map((x) => `${dauerName(x.d)} (${spannenText(x.spannen)})`);
 }

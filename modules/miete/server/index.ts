@@ -15,7 +15,7 @@ import { paperlessFuer } from '../../../server/src/lib/verbindungen.js';
 import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../../../server/src/lib/paperless-volltext.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
-import { abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
+import { dauerkostenLesen, abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen, fehlendeRechnungen } from './daten.js';
 import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragHaus, vertragImHaus } from './haus.js';
 import { bereichVon, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen, ganzeHaeuser } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
@@ -33,6 +33,7 @@ import { pvRoutes } from './pv-routes.js';
 import { PV_ANKER_JOBS, pvAnkerRoutes } from './pv-anker.js';
 import { SHELLY_JOBS, shellyRoutes } from './shelly-routes.js';
 import { MIETE_AUTO_JOBS, MIETE_AUTO_PUSH, annahmenAbgleichen, nichtMehrAnnehmen, offeneAnnahmen } from './mieten-automatik.js';
+import { belegPruefen, dauerkostenAufgaben, dauerkostenRoutes } from './dauerkosten-routes.js';
 import { cockpitRoutes } from './cockpit.js';
 
 /**
@@ -146,7 +147,7 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
         pfad: `/miete/einnahmen?jahr=${jahr - 1}${haeuser.length > 1 ? `&haus=${o}` : ''}` });
     }
   }
-  if (!w) out.push(...await versorgungAufgaben(req, o, name, q));
+  if (!w) out.push(...await versorgungAufgaben(req, o, name, q), ...await dauerkostenAufgaben(req, h, name, haeuser.length > 1 ? `&haus=${o}` : ''));
   }
   return out;
 }
@@ -158,7 +159,7 @@ const mod: ServerModule = {
   // Baum der Tabellenansicht (#641): Bereich und App wie in der Rollenpflege
   tabellenBereiche: [
     { bereich: 'Vermietung', app: 'Haus und Mieter', tabellen: ['objekt', 'einheiten', 'vertraege', 'konditionen'] },
-    { bereich: 'Vermietung', app: 'Laufende Kosten', tabellen: ['kosten*'] },
+    { bereich: 'Vermietung', app: 'Laufende Kosten', tabellen: ['kosten*', 'dauerkosten*'] },
     { bereich: 'Vermietung', app: 'Mieteinnahmen', tabellen: ['zahlungen', 'zahlung_fehlt'] },
     { bereich: 'Vermietung', app: 'Nebenkostenabrechnung', tabellen: ['abrechnung*'] },
     { bereich: 'Vermietung', app: 'Zähler', tabellen: ['zaehler', 'ablesungen', 'shelly*'] },
@@ -206,6 +207,7 @@ const mod: ServerModule = {
     { type: 'ZAEHLER', text: 'Zähler', permission: P.zaehlerDisplay },
     { type: 'NKABRECHNUNG', text: 'Nebenkostenabrechnung', permission: P.abrechnungDisplay },
     { type: 'NKZEITRAUM', text: 'Abrechnungszeitraum (Nebenkosten)', permission: P.abrechnungDisplay },
+    { type: 'DAUERKOSTEN', text: 'Wiederkehrende Kosten (Vermietung)', permission: P.kostenDisplay },
     { type: 'VERSORGUNG', text: 'Versorgungsvertrag', permission: P.versorgungDisplay },
     { type: 'MIETZUGRIFF', text: 'Zugriff auf Haus bzw. Wohnung (Vermietung)', permission: P.stammEdit },
   ],
@@ -222,6 +224,7 @@ const mod: ServerModule = {
     pvRoutes(app);
     pvAnkerRoutes(app);
     shellyRoutes(app);
+    dauerkostenRoutes(app);
     cockpitRoutes(app, mieteAufgaben);
     // ------------------------------------------------------------------ Haus und Mieter
     // Häuser (20.12.2026): vermietet oder selbst bewohnt (nur Dokumentation von Verträgen und Verbräuchen)
@@ -256,7 +259,8 @@ const mod: ServerModule = {
       const { reason } = grund.parse(req.body ?? {});
       if ((await haeuserLesen()).length <= 1) throw new BusinessError('Das letzte Haus bleibt stehen.');
       await nichtVerwendet(sql`select (select count(*) from miete.einheiten where objekt_id = ${id}) + (select count(*) from miete.zaehler where objekt_id = ${id})
-                                      + (select count(*) from miete.kosten where objekt_id = ${id}) + (select count(*) from miete.zugriff where objekt_id = ${id}) as n` as any,
+                                      + (select count(*) from miete.kosten where objekt_id = ${id}) + (select count(*) from miete.zugriff where objekt_id = ${id})
+                                      + (select count(*) from miete.dauerkosten where objekt_id = ${id}) as n` as any,
       'Zum Haus gibt es Wohnungen, Zähler, Kosten oder Zugriffe von Benutzern – es kann nicht gelöscht werden.');
       await change(req, async (tx) => {
         await tx`delete from miete.kostenarten where objekt_id = ${id}`;
@@ -608,7 +612,10 @@ const mod: ServerModule = {
       kostenart_id: z.coerce.number().int().positive(), datum, von: datumOpt, bis: datumOpt, betrag,
       lieferant: opt(200), belegnr: opt(100), einheit_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
       paperless_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null), notiz: opt(2000),
-    }).refine((k) => !k.von === !k.bis, { message: 'Leistungszeitraum: Beginn und Ende angeben (oder beide leer lassen).', path: ['bis'] })
+      // zugeordnet: ersetzt den berechneten Betrag der wiederkehrenden Kosten; fehlt die Angabe, bleibt die Zuordnung beim Ändern
+      dauerkosten_id: z.coerce.number().int().positive().nullish(),
+    }).refine((k) => !k.dauerkosten_id || k.von, { message: 'Für die Zuordnung zu wiederkehrenden Kosten fehlt der Leistungszeitraum.', path: ['von'] })
+      .refine((k) => !k.von === !k.bis, { message: 'Leistungszeitraum: Beginn und Ende angeben (oder beide leer lassen).', path: ['bis'] })
       .refine((k) => !k.von || !k.bis || k.bis >= k.von, { message: 'Das Ende des Leistungszeitraums liegt vor dem Beginn.', path: ['bis'] });
     app.get('/kosten', { preHandler: requireAuth(P.kostenDisplay) }, async (req) => {
       const { jahr } = jahrQuery.parse(req.query);
@@ -617,23 +624,34 @@ const mod: ServerModule = {
     const kostenPruefen = async (b: z.infer<typeof kostenBody>, o: number) => {
       await imHaus('kostenarten', b.kostenart_id, o);
       await imHaus('einheiten', b.einheit_id, o);
+      await imHaus('dauerkosten', b.dauerkosten_id, o);
+    };
+    /** Zuordnung prüfen; „zusätzliche Kosten“ nur merken, wenn es zur Kostenart überhaupt wiederkehrende Kosten gibt */
+    const zuordnung = async (b: z.infer<typeof kostenBody>, o: number, id: number | null) => {
+      const passend = (await dauerkostenLesen(o)).filter((d) => d.kostenart_id === b.kostenart_id || d.id === b.dauerkosten_id);
+      const d = passend.find((x) => x.id === b.dauerkosten_id);
+      if (d) await belegPruefen(d, [{ id, kostenart_id: b.kostenart_id, von: b.von, bis: b.bis }]);
+      return { dauerkosten_id: b.dauerkosten_id ?? null, ...(b.dauerkosten_id === undefined ? {} : { dauerkosten_zusatz: b.dauerkosten_id === null && passend.length > 0 }) };
     };
     app.post('/kosten', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
       const b = kostenBody.parse(req.body);
       const o = await hausId(req);
       await kostenPruefen(b, o);
       await paperlessIdSetzenPruefen(req, b.paperless_id, null);
-      return change(req, async (tx) => (await tx`insert into miete.kosten ${tx({ ...b, objekt_id: o })} returning id`)[0]);
+      const zu = await zuordnung(b, o, null);
+      return change(req, async (tx) => (await tx`insert into miete.kosten ${tx({ ...b, ...zu, objekt_id: o })} returning id`)[0]);
     });
     app.put('/kosten/:id', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = kostenBody.parse(req.body);
       const o = await hausId(req);
       await kostenPruefen(b, o);
-      const [bisher] = await sql`select paperless_id from miete.kosten where id = ${id}`;
+      const [bisher] = await sql`select paperless_id, dauerkosten_id, kostenart_id from miete.kosten where id = ${id}`;
+      if (b.dauerkosten_id === undefined) b.dauerkosten_id = b.von && bisher?.kostenart_id === b.kostenart_id ? (bisher?.dauerkosten_id as number | null) ?? null : null;
       await paperlessIdSetzenPruefen(req, b.paperless_id, (bisher?.paperless_id as number | null) ?? null);
+      const zu = await zuordnung(b, o, id);
       await change(req, async (tx) => {
-        const r = await tx`update miete.kosten set ${tx(b)} where id = ${id} and objekt_id = ${o}`;
+        const r = await tx`update miete.kosten set ${tx({ ...b, ...zu })} where id = ${id} and objekt_id = ${o}`;
         if (r.count === 0) throw new BusinessError('Kostenposition nicht gefunden.', 404);
       });
       return { ok: true };
@@ -707,7 +725,7 @@ const mod: ServerModule = {
       const { id } = idParam.parse(req.params);
       // nur Dokumente, die in der Vermietung verknüpft sind (oder gesucht werden dürfen)
       const [{ n }] = await sql`select (select count(*) from miete.kosten where paperless_id = ${id}) + (select count(*) from miete.abrechnungen where paperless_id = ${id})
-                                     + (select count(*) from miete.versorgung_anlagen where paperless_id = ${id}) as n`;
+                                     + (select count(*) from miete.versorgung_anlagen where paperless_id = ${id}) + (select count(*) from miete.dauerkosten_anlagen where paperless_id = ${id}) as n`;
       // nicht verknüpft: nur, wer im Paperless der Vermietung suchen darf (Vorschau in der Suche)
       if (!Number(n)) {
         if (!can(req, P.kostenDisplay) && !can(req, P.versorgungDisplay)) throw new BusinessError('Dokument ist nicht verknüpft.', 404);
@@ -1035,6 +1053,8 @@ const mod: ServerModule = {
       if (zeitraum.bis >= tagHeute()) throw new BusinessError(`Der Abrechnungszeitraum ${b.jahr} ist noch nicht abgeschlossen.`);
       const annahmen = await offeneAnnahmen(b.vertrag_id, a.von, a.bis);
       if (annahmen) throw new BusinessError(`${annahmen} automatisch gebuchte Mieteingänge sind noch nicht bestätigt (Mieteinnahmen → „Angenommene bestätigen“). Die Abrechnung zählt nur tatsächliche Vorauszahlungen.`);
+      const ohne = await fehlendeRechnungen(o, zeitraum.von, zeitraum.bis);
+      if (ohne.length) throw new BusinessError(`Für ${ohne.join(', ')} fehlt noch die Rechnung (Laufende Kosten → Wiederkehrend). Erfasse sie, oder stelle den Betrag auf „steht fest“, wenn er stimmt.`);
       return change(req, async (tx) => {
         const [r] = await tx`insert into miete.abrechnungen (jahr, vertrag_id, von, bis, kosten, vorauszahlungen, ergebnis, daten, erstellt_von)
                              values (${b.jahr}, ${b.vertrag_id}, ${a.von}, ${a.bis}, ${a.kosten}, ${a.vorauszahlungen}, ${a.ergebnis},

@@ -19,11 +19,14 @@ import { HausAuswahl, mitHaus, useEigen } from './haus';
 import { DIALOG_BREITE } from '@core/geraet';
 import { MietePaperlessSuche } from './PaperlessSuche';
 import { dateiLesen } from '@core/datei';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { dauerText, rechnungVorlage, WiederkehrendeKosten, type Dauerkosten } from './Dauerkosten';
 
 interface Kosten {
   id: number; kostenart_id: number; kostenart: string; umlagefaehig: boolean; datum: string; von: string | null; bis: string | null; betrag: number;
   lieferant: string | null; belegnr: string | null; einheit_id: number | null; paperless_id: number | null; notiz: string | null;
+  /** wiederkehrende Kosten, deren berechneten Betrag der Beleg ersetzt */
+  dauerkosten_id: number | null;
 }
 /** Kosten der Versorgungsverträge je Monat (berechnet: Verbrauch × Arbeitspreis + Grundpreis − Bonus) */
 interface VertragsMonat {
@@ -41,7 +44,11 @@ export const LaufendeKosten = mitHaus(KostenSeite);
 function KostenSeite() {
   const eigen = useEigen();
   const can = useCan();
-  const [jahr, setJahr] = useState(new Date().getFullYear());
+  const [params] = useSearchParams();
+  const [jahr, setJahr] = useState(Number(params.get('jahr')) || new Date().getFullYear());
+  const dauer = useLoad(() => api.get<Dauerkosten[]>(`${M}/dauerkosten?jahr=${jahr}`), [jahr]);
+  const ds = dauer.data ?? [];
+  const [dauerNeu, setDauerNeu] = useState(false);
   const liste = useLoad(() => api.get<Kosten[]>(`${M}/kosten?jahr=${jahr}`), [jahr]);
   const arten = useLoad(() => api.get<Kostenart[]>(`${M}/kostenarten`), []);
   const einheiten = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
@@ -54,15 +61,18 @@ function KostenSeite() {
   /** was vom Beleg zählt: ganz, anteilig (Rest außerhalb des Vertrags) oder nichts (ersetzt) */
   const zaehlt = (x: Kosten) => ersetzt[x.id]?.rest ?? x.betrag;
   const [dialog, setDialog] = useState<Partial<Kosten> | null>(null);
-  const [reiter, setReiter] = useState('belege');
+  const [reiter, setReiter] = useState(params.get('reiter') ?? 'belege');
   const [loeschen, setLoeschen] = useState<Kosten | null>(null);
   const [eingang, setEingang] = useState(false);
   const k = liste.data ?? [];
+  /** berechneter Teil der wiederkehrenden Kosten im Jahr (Tage ohne Beleg) */
+  const dauerSumme = (f: (x: Dauerkosten) => boolean) => ds.filter(f).reduce((s, x) => s + x.berechnet, 0);
+  const neuLaden = () => { liste.reload(); dauer.reload(); };
 
   async function entfernen(reason: string) {
     const x = loeschen!;
     setLoeschen(null);
-    try { await api.del(`${M}/kosten/${x.id}`, { reason }); toast('Kostenposition gelöscht'); liste.reload(); } catch (e) { toast((e as Error).message); }
+    try { await api.del(`${M}/kosten/${x.id}`, { reason }); toast('Kostenposition gelöscht'); neuLaden(); } catch (e) { toast((e as Error).message); }
   }
 
   return (
@@ -70,13 +80,15 @@ function KostenSeite() {
       actions={<>
         <HausAuswahl />
         {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ datum: heute() })}>Kosten erfassen</Button>}
+        {can(EDIT) && <Button icon="synchronize" onClick={() => { setReiter('wiederkehrend'); setDauerNeu(true); }}>Wiederkehrende Kosten anlegen</Button>}
         {can(EDIT) && pl.data?.eingerichtet && <Button icon="inbox" onClick={() => setEingang(true)}>Aus Paperless übernehmen</Button>}
       </>}
       header={<Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
-        {eigen && <HeaderKpi label="Kosten gesamt" value={eur(k.reduce((s, x) => s + zaehlt(x), 0) + vz.reduce((s, x) => s + x.betrag, 0))} />}
-        {!eigen && <HeaderKpi label="Umlagefähig" value={eur(k.filter((x) => x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />}
-        {!eigen && <HeaderKpi label="Nicht umlagefähig" value={eur(k.filter((x) => !x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => !x.umlagefaehig).reduce((s, x) => s + x.betrag, 0))} />}
+        {eigen && <HeaderKpi label="Kosten gesamt" value={eur(k.reduce((s, x) => s + zaehlt(x), 0) + vz.reduce((s, x) => s + x.betrag, 0) + dauerSumme(() => true))} />}
+        {!eigen && <HeaderKpi label="Umlagefähig" value={eur(k.filter((x) => x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => x.umlagefaehig).reduce((s, x) => s + x.betrag, 0) + dauerSumme((x) => x.umlagefaehig))} />}
+        {!eigen && <HeaderKpi label="Nicht umlagefähig" value={eur(k.filter((x) => !x.umlagefaehig).reduce((s, x) => s + zaehlt(x), 0) + vz.filter((x) => !x.umlagefaehig).reduce((s, x) => s + x.betrag, 0) + dauerSumme((x) => !x.umlagefaehig))} />}
+        {ds.length > 0 && <HeaderKpi label="davon wiederkehrend" value={eur(dauerSumme(() => true))} />}
         {vz.length > 0 && <HeaderKpi label="davon Versorgungsverträge" value={eur(vz.reduce((s, x) => s + x.betrag, 0))} />}
         <HeaderKpi label="Ohne Beleg" value={String(k.filter((x) => !x.paperless_id).length)} state={k.some((x) => !x.paperless_id) ? 'Critical' : 'None'} />
       </Filters>}>
@@ -87,11 +99,11 @@ function KostenSeite() {
       {/* Belege und Versorgungsverträge als Reiter: So rollt nur die Tabelle, nicht die Seite (zwei Tabellen untereinander
           ergaben wieder einen Seitenscroll, 20.12.2026) – Reiter füllen den Platz bis unten und rollen innen (styles.css). */}
       <TabContainer onTabSelect={(e) => setReiter((e.detail.tab as HTMLElement).dataset.key ?? 'belege')}>
-      <Tab text={`Kosten (${k.length})`} data-key="belege" selected={reiter === 'belege' || !vz.length}>
+      <Tab text={`Kosten (${k.length})`} data-key="belege" selected={reiter !== 'wiederkehrend' && (reiter === 'belege' || !vz.length)}>
       <Section title="Kosten" count={k.length} flush>
         <Tabelle<Kosten> schluessel={(x) => x.id} zeilen={k} leer="Noch keine Kosten in diesem Jahr" onZeile={can(EDIT) ? (x) => setDialog(x) : undefined} spalten={[
           { titel: 'Datum', fest: true, wert: (x) => dat(x.datum), summe: () => 'Summe' },
-          { titel: 'Kostenart', wert: (x) => <>{x.kostenart}{!x.umlagefaehig && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>nicht umlagefähig</div>}</> },
+          { titel: 'Kostenart', wert: (x) => <>{x.kostenart}{x.dauerkosten_id && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>Rechnung zu {ds.find((d) => d.id === x.dauerkosten_id)?.bezeichnung ?? 'wiederkehrenden Kosten'}</div>}{!x.umlagefaehig && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>nicht umlagefähig</div>}</> },
           { titel: 'Leistungszeitraum', fest: true, wert: (x) => (x.von ? `${dat(x.von)} – ${dat(x.bis)}` : '') },
           { titel: 'Lieferant', wert: (x) => x.lieferant ?? '' },
           { titel: 'Betrag', rechts: true, wert: (x) => (ersetzt[x.id]
@@ -104,6 +116,11 @@ function KostenSeite() {
           ...(can(EDIT) ? [{ titel: '', wert: (x: Kosten) => <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={(e) => { e.stopPropagation(); setLoeschen(x); }} /> }] : []),
         ]} />
       </Section>
+      </Tab>
+      <Tab text={`Wiederkehrend (${ds.length})`} data-key="wiederkehrend" selected={reiter === 'wiederkehrend'}>
+        {dauer.error && <MessageStrip design="Negative" hideCloseButton>{dauer.error}</MessageStrip>}
+        {dauer.data && <WiederkehrendeKosten liste={ds} jahr={jahr} arten={(arten.data ?? []).filter((a) => a.aktiv || ds.some((d) => d.kostenart_id === a.id))} einheiten={einheiten.data ?? []} edit={can(EDIT)}
+          neu={dauerNeu} onNeuZu={() => setDauerNeu(false)} startId={Number(params.get('id')) || null} onGeaendert={neuLaden} onBeleg={(d) => setDialog(rechnungVorlage(d, jahr))} />}
       </Tab>
       {vz.length > 0 && <Tab text={`Versorgungsverträge (${vz.length})`} data-key="versorgung" selected={reiter === 'versorgung'}>
       <Section title="Versorgungsverträge (monatlich berechnet)" count={vz.length} flush
@@ -129,8 +146,8 @@ function KostenSeite() {
       </Section>
       </Tab>}
       </TabContainer>
-      {dialog && <KostenDialog k={dialog} arten={(arten.data ?? []).filter((a) => a.aktiv || a.id === dialog.kostenart_id)} einheiten={einheiten.data ?? []}
-        paperless={!!pl.data?.eingerichtet} onClose={(neu) => { setDialog(null); if (neu) liste.reload(); }} />}
+      {dialog && <KostenDialog k={dialog} dauer={ds} arten={(arten.data ?? []).filter((a) => a.aktiv || a.id === dialog.kostenart_id)} einheiten={einheiten.data ?? []}
+        paperless={!!pl.data?.eingerichtet} onClose={(neu) => { setDialog(null); if (neu) neuLaden(); }} />}
       {eingang && <EingangDialog onClose={() => setEingang(false)} onUebernehmen={(d) => { setEingang(false); setDialog({ datum: d.datum || heute(), lieferant: d.korrespondent || null, paperless_id: d.id, notiz: d.titel }); }} />}
       <ConfirmDialog open={!!loeschen} danger askReason title="Kostenposition löschen" confirmText="Löschen"
         text={loeschen ? `${loeschen.kostenart} vom ${dat(loeschen.datum)} über ${eur(loeschen.betrag)} löschen? Der Beleg in Paperless bleibt erhalten.` : ''}
@@ -139,11 +156,15 @@ function KostenSeite() {
   );
 }
 
-function KostenDialog({ k, arten, einheiten, paperless, onClose }: { k: Partial<Kosten>; arten: Kostenart[]; einheiten: Einheit[]; paperless: boolean; onClose: (neu: boolean) => void }) {
+function KostenDialog({ k, dauer, arten, einheiten, paperless, onClose }: { k: Partial<Kosten>; dauer: Dauerkosten[]; arten: Kostenart[]; einheiten: Einheit[]; paperless: boolean; onClose: (neu: boolean) => void }) {
   const [f, setF] = useState({
     kostenart_id: k.kostenart_id ?? null as number | null, datum: k.datum ?? heute(), von: k.von ?? '', bis: k.bis ?? '', betrag: zahlText(k.betrag),
     lieferant: k.lieferant ?? '', belegnr: k.belegnr ?? '', einheit_id: k.einheit_id ?? null as number | null, paperless_id: k.paperless_id ?? null as number | null, notiz: k.notiz ?? '',
+    dauerkosten_id: k.dauerkosten_id ?? null as number | null,
   });
+  /** wiederkehrende Kosten derselben Kostenart: Rechnung dazu oder zusätzliche Kosten? */
+  const passende = dauer.filter((d) => d.kostenart_id === f.kostenart_id || d.id === f.dauerkosten_id);
+  const zugeordnet = passende.find((d) => d.id === f.dauerkosten_id);
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [suche, setSuche] = useState(false);
@@ -198,12 +219,12 @@ function KostenDialog({ k, arten, einheiten, paperless, onClose }: { k: Partial<
   return (
     <Dialog open headerText={k.id ? 'Kosten ändern' : 'Kosten erfassen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<>
-        <Button design="Emphasized" loading={busy} disabled={!f.kostenart_id || !f.datum} onClick={sichern}>Sichern</Button>
+        <Button design="Emphasized" loading={busy} disabled={!f.kostenart_id || !f.datum || (!!f.dauerkosten_id && !(f.von && f.bis))} onClick={sichern}>Sichern</Button>
         <Button onClick={() => onClose(false)}>Abbrechen</Button>
       </>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
-        <AuswahlFeld label="Kostenart" required value={f.kostenart_id} leer="" onChange={(v) => setF({ ...f, kostenart_id: v })}
+        <AuswahlFeld label="Kostenart" required value={f.kostenart_id} leer="" onChange={(v) => { const p = dauer.filter((d) => d.kostenart_id === v); setF({ ...f, kostenart_id: v, dauerkosten_id: !k.id && p.length === 1 ? p[0].id : null }); }}
           optionen={arten.map((a) => ({ key: a.id, text: `${a.bezeichnung}${a.umlagefaehig ? '' : ' (nicht umlagefähig)'}` }))} />
         <ZahlFeld label="Betrag" required value={f.betrag} onChange={(v) => setF({ ...f, betrag: v })} />
         <DatumFeld label="Beleg-/Zahlungsdatum" required value={f.datum} onChange={(v) => setF({ ...f, datum: v })} />
@@ -212,9 +233,14 @@ function KostenDialog({ k, arten, einheiten, paperless, onClose }: { k: Partial<
         <DatumFeld label="Leistungszeitraum bis" value={f.bis} onChange={(v) => setF(rechne({ ...f, bis: v }))} />
         {art?.schluessel === 'direkt' && <AuswahlFeld label="Wohnung" value={f.einheit_id} leer="(nach Wohnfläche)" onChange={(v) => setF({ ...f, einheit_id: v })}
           optionen={einheiten.map((e) => ({ key: e.id, text: `${e.kuerzel} – ${e.bezeichnung}` }))} />}
+        {passende.length > 0 && <AuswahlFeld label="Gehört zu wiederkehrenden Kosten" value={f.dauerkosten_id} leer="nein, zusätzliche Kosten" onChange={(v) => setF({ ...f, dauerkosten_id: v })}
+          optionen={passende.map((d) => ({ key: d.id, text: dauerText(d) }))} />}
         <TextField label="Belegnummer" value={f.belegnr} onChange={(v) => setF({ ...f, belegnr: v })} />
         <TextField label="Notiz" wide value={f.notiz} onChange={(v) => setF({ ...f, notiz: v })} />
       </FormGrid>
+      {zugeordnet && <MessageStrip design={f.von && f.bis ? 'Information' : 'Critical'} hideCloseButton style={{ marginTop: '0.5rem' }}>
+        {f.von && f.bis ? `Der Beleg ersetzt den berechneten Betrag vom ${dat(f.von)} bis ${dat(f.bis)}. Trage den Gesamtbetrag dieses Zeitraums ein, nicht nur eine Nachzahlung.` : 'Bitte den Leistungszeitraum angeben, damit der Beleg den berechneten Betrag ersetzen kann.'}
+      </MessageStrip>}
       <div style={{ marginTop: '0.5rem' }}><Button design="Transparent" icon="calendar" onClick={ganzesJahr}>Ganzes Kalenderjahr</Button>
         <span className="portal-muted" style={{ fontSize: '0.8rem' }}> Mit Leistungszeitraum wird der Betrag tageweise auf die Monate verteilt (z. B. Jahresbescheid Grundsteuer).</span></div>
 
