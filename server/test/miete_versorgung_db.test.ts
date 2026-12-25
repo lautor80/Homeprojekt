@@ -78,6 +78,13 @@ test('Versorgungsverträge: anlegen, wechseln, auswerten und direkt in die Neben
   assert.equal(Math.round(z.verbrauch12.verbrauch), 3650);
   assert.equal(z.aktuell_id, s.id);
 
+  // App „Zähler“: derselbe Trend je Zähler, ohne Verträge und Preise
+  const tr = ok(await admin('GET', `${M}/zaehler/trends?jahr=2026`));
+  const t26 = tr.zaehler.find((x: any) => x.id === wp);
+  assert.deepEqual(Object.keys(t26).sort(), ['id', 'masseinheit', 'trend']);
+  assert.deepEqual(t26.trend, ok(await admin('GET', `${M}/versorgung?jahr=2026`)).zaehler.find((x: any) => x.id === wp).trend);
+  assert.deepEqual([t26.trend.erwartetAus, Math.round(t26.trend.erwartet), Math.round(t26.trend.ist)], ['vorjahr', 3650, 1810]);
+
   // Nebenkostenabrechnung 2025: Heizstrom = Beleg 01.01.–30.06. anteilig + Vertragskosten 01.07.–31.12.
   const abr = ok(await admin('GET', `${M}/abrechnung?jahr=2025`));
   const pos = abr.verteilung.positionen.find((p: any) => p.kostenart_id === heiz.id);

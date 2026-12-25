@@ -126,7 +126,7 @@ export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig –
 const NUR_WOHNUNG = new Set([
   'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich', 'GET /meine',
   // foto-lesen liest nur das mitgeschickte Foto; foto-ziele filtert selbst nach Haus und Wohnung
-  'GET /zaehler', 'POST /zaehler/foto-lesen', 'GET /zaehler/foto-ziele', 'POST /zaehler/:id/ablesungen', 'POST /zaehler/:id/ablesungen/pruefen', 'DELETE /ablesungen/:id',
+  'GET /zaehler', 'GET /zaehler/trends', 'POST /zaehler/foto-lesen', 'GET /zaehler/foto-ziele', 'POST /zaehler/:id/ablesungen', 'POST /zaehler/:id/ablesungen/pruefen', 'DELETE /ablesungen/:id',
   // Übersicht und Bestätigen gelten für alle Häuser: Die Routen lassen nur Häuser mit vollem Zugriff zu
   'GET /cockpit', 'POST /zahlungen/bestaetigen', 'GET /eingang', 'POST /eingang',
   'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status',

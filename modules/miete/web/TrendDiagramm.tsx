@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CheckBox, SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
+import { CheckBox, ObjectStatus, SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
+import { planStand } from './planStand';
 import { useBreite } from '@core/components/useBreite';
 import { DIAGRAMM_RAHMEN, FARBE, GRID, GUT, TEXT, achse, monatsNamen, zeichenBreite } from '@core/components/diagramm';
 
@@ -12,7 +13,7 @@ import { DIAGRAMM_RAHMEN, FARBE, GRID, GUT, TEXT, achse, monatsNamen, zeichenBre
 export interface TrendMonat { monat: number; ist: number | null; prognose: number | null; vorjahr: number | null; plan: number | null; erwartet: number | null; aktualisiert: number | null }
 export interface Trend {
   jahr: number; bis: string | null; ist: number; anteil: number; entwicklung: number | null; vorjahr: number | null; prognose: number | null;
-  spanne: [number, number] | null; plan: number | null; erwartet: number | null; erwartetBis: number | null; erfahrungsjahre: number[]; standard: string; profil: number[]; monate: TrendMonat[];
+  spanne: [number, number] | null; plan: number | null; erwartet: number | null; erwartetAus: 'vorjahr' | 'plan' | 'teilvorjahr' | null; erwartetBis: number | null; erfahrungsjahre: number[]; standard: string; profil: number[]; monate: TrendMonat[];
   /** selbst genutzter Solarstrom je Monat (Balkonkraftwerk im Haus), null = keine Daten für den Monat */
   pv?: (number | null)[] | null;
   /** Teil der Monatswerte, der seit der letzten Ablesung mit dem Shelly fortgeschrieben ist */
@@ -25,22 +26,29 @@ const STANDARD_TEXT: Record<string, string> = {
   pv: 'typischer PV-Jahresgang in Deutschland', gleich: 'gleichmäßig über das Jahr',
 };
 const zahl = (v: number) => Math.round(v).toLocaleString('de-DE');
+const prozent = (ist: number, soll: number) => { const p = Math.round((ist / soll - 1) * 100); return `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)} %`; };
 const dat = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 
 /** Kurztext zur Prognose, z. B. für Kacheln */
 export const trendText = (t: Trend, einheit: string) => (t.prognose === null ? null
   : `≈ ${zahl(t.prognose)} ${einheit}${t.spanne ? ` (${zahl(t.spanne[0])} – ${zahl(t.spanne[1])})` : ''}`);
 
-export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch', einfach = false }: { trend: Trend; einheit: string; farbe?: string; was?: string; /** Seite für Mieter: Balken und Vorjahr, ohne errechnete Kurve, zuschaltbare Schätzung und Erklärung des Saisonprofils */ einfach?: boolean }) {
+/** Gibt es etwas zu zeichnen? */
+export const trendZeigen = (t: Trend) => t.prognose !== null || t.erwartet !== null || t.monate.some((m) => m.ist);
+
+export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch', einfach = false, mitSchaetzung: vorgabe = false, ampel = false }: { trend: Trend; einheit: string; farbe?: string; was?: string; /** Seite für Mieter: Balken und Vorjahr, ohne errechnete Kurve, zuschaltbare Schätzung und Erklärung des Saisonprofils */ einfach?: boolean; /** Linie „aktualisierte Schätzung“ gleich eingeschaltet (App „Zähler“) */ mitSchaetzung?: boolean; /** Ampel, ob der Plan (sonst die errechnete Kurve) getroffen wird */ ampel?: boolean }) {
   const [ref, breite] = useBreite();
   const [modus, setModus] = useState<'monat' | 'summe'>('monat');
-  const [schaetzung, setSchaetzung] = useState(false);
+  const [schaetzung, setSchaetzung] = useState(vorgabe);
   const fertig = t.bis === `${t.jahr}-12-31`;
-  if (t.prognose === null && !t.monate.some((m) => m.ist)) return null;
+  if (einfach ? t.prognose === null && !t.monate.some((m) => m.ist) : !trendZeigen(t)) return null;
   const w = zeichenBreite(breite, 1400, 260);
   const links = 48, rechts = w - 8, oben = 10, hoehe = 150, unten = oben + hoehe;
   const feld = (rechts - links) / 12;
   const pv = t.pv ?? null;
+  const plan = ampel ? planStand(t) : null;
+  // letzter Wert am Monatsende: Der Monat ist vollständig und lässt sich mit der Kurve vergleichen
+  const monatVoll = !!t.bis && new Date(Date.parse(t.bis) + 86_400_000).getUTCDate() === 1;
   const VJ = 'var(--sapNeutralColor, #a9b4be)', PLAN = 'var(--sapCriticalColor, #e76500)', KURVE = FARBE(1), NEU = FARBE(6);
   const mitSchaetzung = schaetzung && !fertig && t.prognose !== null;
 
@@ -71,6 +79,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
     <div style={{ marginTop: '1rem' }}>
       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
         <h4 style={{ margin: 0 }}>Trend {t.jahr} ({einheit})</h4>
+        {plan && <ObjectStatus state={plan.state} showDefaultIcon>{plan.text}</ObjectStatus>}
         <SegmentedButton onSelectionChange={(e) => setModus((e.detail.selectedItems[0] as HTMLElement).dataset.m as 'monat' | 'summe')}>
           <SegmentedButtonItem data-m="monat" selected={modus === 'monat'}>je Monat</SegmentedButtonItem>
           <SegmentedButtonItem data-m="summe" selected={modus === 'summe'}>aufgelaufen</SegmentedButtonItem>
@@ -78,7 +87,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
         {!einfach && !fertig && t.prognose !== null && <CheckBox text="aktualisierte Schätzung" checked={schaetzung} onChange={(e) => setSchaetzung(e.target.checked)} />}
         <span className="portal-muted" style={{ fontSize: '0.85rem' }}>
           {t.bis ? `bisher ${zahl(t.ist)} ${einheit} (bis ${dat(t.bis)})` : 'noch keine Werte im Jahr'}
-          {!einfach && t.erwartetBis !== null && t.erwartetBis > 0 && ` · errechnet ${zahl(t.erwartetBis)} ${einheit} (${t.ist >= t.erwartetBis ? '+' : '−'}${Math.abs(Math.round((t.ist / t.erwartetBis - 1) * 100))} %)`}
+          {!einfach && t.erwartetBis !== null && t.erwartetBis > 0 && ` · errechnet ${zahl(t.erwartetBis)} ${einheit} (Abweichung ${prozent(t.ist, t.erwartetBis)})`}
           {!fertig && t.prognose !== null && <> · <b style={{ color: 'var(--sapTextColor)' }}>Schätzung {t.jahr} {trendText(t, einheit)}</b></>}
           {t.vorjahr !== null && ` · Vorjahr ${zahl(t.vorjahr)} ${einheit}`}
           {t.plan !== null && ` · Plan ${zahl(t.plan)} ${einheit}`}
@@ -103,6 +112,8 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
               m.ist !== null && `${was} ${zahl(gesamt)} ${einheit}${i === letzterIst && !fertig ? ` (bis ${dat(t.bis!)})` : ''}`,
               shelly > 0 && `davon mit Shelly fortgeschrieben ${zahl(shelly)}`,
               kurve[i] !== null && `errechnet ${zahl(kurve[i]!)}`,
+              // angebrochener Monat: kein Vergleich mit dem ganzen Monat
+              m.ist !== null && kurve[i] !== null && kurve[i]! >= 1 && (i < letzterIst || monatVoll) && `Abweichung ${prozent(gesamt, kurve[i]!)}`,
               mitSchaetzung && neu[i] !== null && `aktualisierte Schätzung ${zahl(neu[i]!)}`,
               sonne > 0 && `Balkonkraftwerk ${zahl(sonne)} kWh`,
               (modus === 'monat' ? m.vorjahr : vjKum[i]) !== null && `Vorjahr ${zahl((modus === 'monat' ? m.vorjahr : vjKum[i])!)}`,
@@ -134,8 +145,8 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
       </div>
       {!einfach && <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.2rem' }}>
         {t.erwartet !== null
-          ? `Errechnete Kurve: ${t.vorjahr !== null ? `${was} ${t.jahr - 1}` : 'Plan des Vertrags'} (${zahl(t.erwartet)} ${einheit}) nach Saisonprofil verteilt, ohne die Werte aus ${t.jahr}. `
-          : 'Eine errechnete Kurve gibt es, sobald ein volles Vorjahr oder ein geplanter Jahresverbrauch vorliegt. '}
+          ? `Errechnete Kurve: ${t.erwartetAus === 'vorjahr' ? `${was} ${t.jahr - 1}` : t.erwartetAus === 'plan' ? 'Plan des Vertrags' : `${was} ${t.jahr - 1}, nur teilweise abgelesen und auf das ganze Jahr hochgerechnet`} (${zahl(t.erwartet)} ${einheit}) nach Saisonprofil verteilt, ohne die Werte aus ${t.jahr}. `
+          : 'Eine errechnete Kurve gibt es, sobald Ablesungen über einige Monate des Vorjahres oder ein geplanter Jahresverbrauch im Versorgungsvertrag vorliegen. '}
         Saisonprofil: {t.erfahrungsjahre.length
           ? `eigene Jahre ${t.erfahrungsjahre.length > 2 ? `${t.erfahrungsjahre[0]}–${t.erfahrungsjahre.at(-1)}` : t.erfahrungsjahre.join(', ')}, ergänzt um ${STANDARD_TEXT[t.standard] ?? t.standard}`
           : `noch kein vollständiges eigenes Jahr – ${STANDARD_TEXT[t.standard] ?? t.standard}`}.

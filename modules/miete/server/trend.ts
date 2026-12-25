@@ -8,9 +8,10 @@ import type { Ablesung } from './logik.js';
  * 1. Saisonprofil = Mittel der eigenen Jahre × n/(n+1) + Standardprofil × 1/(n+1) – je mehr eigene Jahre, desto stärker zählen sie.
  * 2. Aktuelle Entwicklung: bisher im Jahr ÷ Anteil, der laut Profil bis zum letzten Wert üblich ist.
  * 3. Prognose = Anteil × aktuelle Entwicklung + (1 − Anteil) × Vorjahr: früh im Jahr zählt das Vorjahr, später das Jahr selbst.
- * 4. Spanne: dieselbe Hochrechnung mit dem Profil jedes einzelnen Erfahrungsjahres.
+ * 4. Spanne: dieselbe Prognose (samt Anteil des Vorjahres) mit dem Profil jedes einzelnen Erfahrungsjahres; sie schließt die Prognose ein.
  * 5. Errechnete Kurve (25.12.2026, Torsten): was ohne die Werte des laufenden Jahres zu erwarten war – Vorjahr (sonst Plan) nach
- *    dem Saisonprofil verteilt. Sie bleibt das Jahr über stehen; die Ablesungen zeigen sich dagegen.
+ *    dem Saisonprofil verteilt. Sie bleibt das Jahr über stehen; die Ablesungen zeigen sich dagegen. Fehlt beides, wird ein nur
+ *    teilweise abgelesenes Vorjahr nach dem Profil auf zwölf Monate hochgerechnet – nur für die Kurve, nicht für Prognose und Kosten.
  * Zwischen zwei Ablesungen wird der Verbrauch nach dem Standardprofil auf die Tage verteilt (nicht gleichmäßig).
  */
 
@@ -118,14 +119,27 @@ export interface Trend {
   prognose: number | null;
   spanne: [number, number] | null;
   plan: number | null;
-  /** errechneter Jahreswert ohne die Werte des laufenden Jahres: Vorjahr, sonst Plan */
+  /** errechneter Jahreswert ohne die Werte des laufenden Jahres: Vorjahr, sonst Plan, sonst hochgerechnetes Teil-Vorjahr */
   erwartet: number | null;
+  /** Grundlage der errechneten Kurve */
+  erwartetAus: 'vorjahr' | 'plan' | 'teilvorjahr' | null;
   /** davon üblicherweise bis `bis` erreicht (null ohne Werte ab Jahresbeginn) – Vergleich mit `ist` */
   erwartetBis: number | null;
   erfahrungsjahre: number[];
   standard: ProfilArt;
   profil: number[];
   monate: TrendMonat[];
+}
+
+/** Teilweise abgelesenes Jahr muss mindestens diesen Anteil des üblichen Jahresverbrauchs abdecken, um hochgerechnet zu werden */
+const TEILJAHR_MIN = 0.25;
+
+/** Jahreswert aus einem teilweise abgelesenen Jahr: Verbrauch ÷ Anteil, der laut Profil auf den abgelesenen Zeitraum entfällt */
+function teilJahr(m: Monatswerte, profil: number[], jahr: number, summe: number): number | null {
+  const von = m.von > `${jahr}-01-01` ? m.von : `${jahr}-01-01`, bis = m.bis < `${jahr}-12-31` ? m.bis : `${jahr}-12-31`;
+  if (bis < von) return null;
+  const anteil = anteilBis(profil, bis) - (von === `${jahr}-01-01` ? 0 : anteilBis(profil, iso(ms(von) - TAG)));
+  return anteil >= TEILJAHR_MIN ? summe / anteil : null;
 }
 
 /**
@@ -150,10 +164,10 @@ export function trendRechnen(m: Monatswerte, standard: ProfilArt, jahr: number, 
   const abJahresbeginn = m.von <= `${jahr}-01-01`;
   const entwicklung = bis && abJahresbeginn && anteil >= 0.02 ? ist / anteil : null;
   const vorjahr = vollstaendig(jahr - 1) ? summeJahr(jahr - 1) : null;
-  const prognose = bis === `${jahr}-12-31` && abJahresbeginn ? ist
-    : entwicklung !== null && vorjahr !== null ? anteil * entwicklung + (1 - anteil) * vorjahr : entwicklung ?? vorjahr;
-  const spanne = entwicklung !== null && eigen.length > 1 && bis
-    ? ((w) => [Math.min(...w), Math.max(...w)] as [number, number])(eigen.map((e) => { const a = anteilBis(e, bis); return a > 0.02 ? ist / a : entwicklung; }))
+  const mitVorjahr = (e: number) => (vorjahr !== null ? anteil * e + (1 - anteil) * vorjahr : e);
+  const prognose = bis === `${jahr}-12-31` && abJahresbeginn ? ist : entwicklung !== null ? mitVorjahr(entwicklung) : vorjahr;
+  const spanne = entwicklung !== null && prognose !== null && eigen.length > 1 && bis
+    ? ((w) => [Math.min(...w), Math.max(...w)] as [number, number])([prognose, ...eigen.map((e) => { const a = anteilBis(e, bis); return mitVorjahr(a > 0.02 ? ist / a : entwicklung); })])
     : null;
 
   // Monate: Ist bis `bis`, Rest nach Profil verteilt
@@ -162,7 +176,9 @@ export function trendRechnen(m: Monatswerte, standard: ProfilArt, jahr: number, 
   const restSumme = restAnteil.reduce((a, b) => a + b, 0);
   const rest = prognose !== null ? Math.max(0, prognose - ist) : null;
   const plan = o.plan ?? null;
-  const erwartet = vorjahr ?? plan;
+  const teil = vorjahr === null && plan === null ? teilJahr(m, profil, jahr - 1, summeJahr(jahr - 1)) : null;
+  const erwartet = vorjahr ?? plan ?? teil;
+  const erwartetAus = vorjahr !== null ? 'vorjahr' : plan !== null ? 'plan' : teil !== null ? 'teilvorjahr' : null;
   const erwartetBis = erwartet !== null && bis && abJahresbeginn ? erwartet * anteil : null;
   const monate = profil.map((p, i) => ({
     monat: i + 1,
@@ -173,7 +189,7 @@ export function trendRechnen(m: Monatswerte, standard: ProfilArt, jahr: number, 
     erwartet: erwartet !== null ? erwartet * p : null,
     aktualisiert: prognose !== null ? prognose * p : null,
   }));
-  return { jahr, bis, ist, anteil, entwicklung, vorjahr, prognose, spanne, plan, erwartet, erwartetBis, erfahrungsjahre, standard, profil, monate };
+  return { jahr, bis, ist, anteil, entwicklung, vorjahr, prognose, spanne, plan, erwartet, erwartetAus, erwartetBis, erfahrungsjahre, standard, profil, monate };
 }
 
 /**

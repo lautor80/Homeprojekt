@@ -9,11 +9,12 @@ import { Empty, Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
-import { AuswahlFeld, dat, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
+import { AuswahlFeld, dat, heute, JahrAuswahl, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
 import { HausAuswahl, mitHaus, useEigen, useHaus } from './haus';
 import { ZaehlerFotos } from './ZaehlerFotos';
 import { ZaehlerImportDialog } from './ZaehlerImport';
 import { ShellyEinrichten, ShellyVerlauf, ShellyZeile, type ShellyKurz } from './Shelly';
+import { TrendDiagramm, trendZeigen, type Trend } from './TrendDiagramm';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AusgeblendeteSchalter, ZaehlerAktionen, ZaehlerLoeschen } from './ZaehlerAktionen';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -23,6 +24,9 @@ import { ADRESSEN, ARTEN as STAND_ARTEN, ERFASSEN_PFAD, QR_URL, erfassZaehler } 
 
 /** laufender Versorgungsvertrag je Zähler (Kurzform aus /versorgung) */
 interface VertragKurz { id: number; zaehler_id: number; status: string; anbieter: string; tarif: string | null; beginn: string; ende: string | null; fristen: { ampel: 'gruen' | 'gelb' | 'rot' | null; kuendigenBis: string | null; naechstesEnde: string | null } }
+
+/** Trend je Zähler eines Jahres (GET /zaehler/trends) */
+interface Trends { jahr: number; zaehler: { id: number; masseinheit: string; trend: Trend | null }[] }
 
 const EDIT = 'miete.zaehler:edit';
 /** nur Zählerstände erfassen (Hausmeister) – Pfleger haben es immer mit */
@@ -67,6 +71,9 @@ function ZaehlerInhalt() {
     ? api.get<{ heute: string; vertraege: VertragKurz[] }>(`${M}/versorgung`).catch(() => null) : Promise.resolve(null)), []);
   // ohne Zugriff auf das ganze Haus (Mieter) kommt keine Liste – dann entfällt die Zeile
   const shellys = useLoad(() => api.get<ShellyKurz[]>(`${M}/zaehler/shelly`).catch(() => null), []);
+  const [jahr, setJahr] = useState(() => +heute().slice(0, 4));
+  // Verbrauchsdiagramm je Zähler; rechnet mit den Ablesungen, deshalb nach jeder Änderung neu laden
+  const trends = useLoad(() => (zs.data ? api.get<Trends>(`${M}/zaehler/trends?jahr=${jahr}`) : Promise.resolve(null)), [jahr, zs.data]);
   const [shelly, setShelly] = useState<{ z: Zaehler; ansicht: 'verlauf' | 'einrichten' } | null>(null);
   const vertragFuer = (id: number) => {
     const h = versorgung.data?.heute ?? heute();
@@ -131,6 +138,7 @@ function ZaehlerInhalt() {
           );
         })()}
         {shellys.data?.filter((s) => s.zaehler_id === z.id).map((s) => <ShellyZeile key={s.zaehler_id} s={s} onVerlauf={() => setShelly({ z, ansicht: 'verlauf' })} />)}
+        {trends.data && <Verbrauchsdiagramm key={trends.data.jahr} jahr={trends.data.jahr} ablesungen={z.ablesungen.length} einspeisung={/einspeis/i.test(z.bezeichnung)} werte={trends.data.zaehler.find((t) => t.id === z.id) ?? null} />}
         <AblesungenJeJahr z={z} onAendern={can(EDIT) ? (a) => setAblesen({ z, a }) : null} onLoeschen={can(EDIT) ? (a) => setLoeschenA({ z, a }) : null} />
       </Section>
     );
@@ -138,10 +146,11 @@ function ZaehlerInhalt() {
 
   return (
     <AppPage title="Zähler" subtitle={`${alle.length} Zähler`}
-      actions={<><HausAuswahl /><AusgeblendeteSchalter anzahl={nAus} an={mitAusgeblendeten} onChange={setMitAusgeblendeten} />{can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}
+      actions={<><HausAuswahl />{alle.length > 0 && <JahrAuswahl jahr={jahr} onChange={setJahr} />}<AusgeblendeteSchalter anzahl={nAus} an={mitAusgeblendeten} onChange={setMitAusgeblendeten} />{can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}
         {(can(EDIT) || can(ABLESEN)) && <Button icon="iphone" tooltip="Rundgang am Handy: Zähler für Zähler erfassen, mit Foto" onClick={() => navigate(ERFASSEN_PFAD(alle.find((z) => z.aktiv)?.id ?? 0, haus?.id).replace(/&?zaehler=0$/, ''))}>Am Handy erfassen</Button>}
         {can(EDIT) && <Button icon="upload" onClick={() => setImportieren(true)}>Zählerstände importieren</Button>}</>}>
       {zs.error && <MessageStrip design="Negative" hideCloseButton>{zs.error}</MessageStrip>}
+      {trends.error && <MessageStrip design="Negative" hideCloseButton>Verbrauchsdiagramme nicht geladen: {trends.error}</MessageStrip>}
       {!eigen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
         Zu Beginn und Ende jedes Abrechnungszeitraums (in der Regel zum Jahreswechsel am 31.12.) und bei jedem Mieterwechsel alle Zähler ablesen. Fehlen Stände, werden Zwischenstände linear geschätzt; ohne eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche.
       </MessageStrip>}
@@ -212,6 +221,21 @@ function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<
       {z.id && <ZaehlerLoeschen z={{ id: z.id, bezeichnung: z.bezeichnung ?? '' }} ablesungen={z.ablesungen?.length ?? 0} vertraege={vertraege} open={loeschen}
         onGeloescht={() => onClose(true)} onCancel={() => setLoeschen(false)} onFehler={setFehler} />}
     </Dialog>
+  );
+}
+
+/** Diagramm auf der Zählerkarte: errechnete Kurve, Balken aus Ablesungen, um die Abweichung aktualisierte Kurve – oder was dafür fehlt */
+function Verbrauchsdiagramm({ jahr, ablesungen, einspeisung, werte }: { jahr: number; ablesungen: number; /** mehr ist hier besser – keine Ampel */ einspeisung: boolean; werte: { masseinheit: string; trend: Trend | null } | null }) {
+  const t = werte?.trend ?? null;
+  return (
+    <div style={{ padding: '0 0.75rem 0.75rem' }}>
+      {t && trendZeigen(t) ? <TrendDiagramm trend={t} einheit={werte!.masseinheit} mitSchaetzung ampel={!einspeisung} />
+        : <p className="portal-muted" style={{ fontSize: '0.85rem', margin: '0.5rem 0' }}>
+          {ablesungen < 2
+            ? `Verbrauchsdiagramm: Es ${ablesungen ? 'fehlt noch eine zweite Ablesung' : 'fehlen noch zwei Ablesungen'}. Die errechnete Kurve kommt dazu, sobald Stände über einige Monate des Vorjahres oder ein geplanter Jahresverbrauch im Versorgungsvertrag vorliegen.`
+            : `Verbrauchsdiagramm: Für ${jahr} gibt es keine Ablesungen und keine Werte des Vorjahres.`}
+        </p>}
+    </div>
   );
 }
 

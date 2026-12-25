@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STANDARD, anteilBis, monateAusAblesungen, monateAusTagen, profilArt, trendRechnen, trendSchaetzer } from '../../modules/miete/server/trend.js';
+import { planStand } from '../../modules/miete/web/planStand.js';
 import { hochrechnung, type Versorgung } from '../../modules/miete/server/versorgung.js';
 
 const nah = (a: number | null, b: number, tol = 0.5) => assert.ok(a !== null && Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
@@ -52,8 +53,9 @@ test('Trend: eigenes Profil mischt sich mit dem Standard, Prognose aus Entwicklu
   nah(t.entwicklung, 1080 / anteil, 1e-6);
   nah(t.vorjahr, 1200, 1e-6);
   nah(t.prognose, anteil * (1080 / anteil) + (1 - anteil) * 1200, 1e-6);
-  // Spanne: eigene Jahre haben beide 75 % im ersten Halbjahr → 1440
-  nah(t.spanne![0], 1440, 1e-6);
+  // Spanne: eigene Jahre haben beide 75 % im ersten Halbjahr → 1440, wie die Prognose mit dem Vorjahr gemischt; die Prognose liegt immer darin
+  nah(t.spanne![0], anteil * 1440 + (1 - anteil) * 1200, 1e-6);
+  nah(t.spanne![1], t.prognose!, 1e-6);
   // Monate: Ist bis Juni, Prognose ab Juli, Summe = Prognose
   assert.equal(t.monate[5].prognose, null);
   assert.equal(t.monate[6].ist, null);
@@ -95,6 +97,40 @@ test('Erfahrung erst ab einem Jahr (Balkonkraftwerk eingebaut), ohne eigenes Jah
   assert.equal(neu.erwartet, null);
   // ohne volles Vorjahr gilt der Plan des Vertrags
   nah(trendRechnen(monateAusAblesungen([{ datum: '2025-05-01', stand: 0 }, { datum: '2025-08-01', stand: 100 }], STANDARD.strom)!, 'strom', 2025, { plan: 900 }).erwartet, 900, 1e-6);
+});
+
+test('Errechnete Kurve aus einem teilweise abgelesenen Vorjahr: hochgerechnet, Prognose bleibt unberührt', () => {
+  const kurve = (ab: { datum: string; stand: number }[], o = {}) => trendRechnen(monateAusAblesungen(ab, STANDARD.gleich)!, 'gleich', 2025, o);
+  // Juli bis Dezember 2024 = halbes Jahr mit 600 → 1200 im Jahr; 2025 bis Ende Juni 720
+  const t = kurve([{ datum: '2024-06-30', stand: 0 }, { datum: '2024-12-31', stand: 600 }, { datum: '2025-06-30', stand: 1320 }]);
+  assert.equal(t.vorjahr, null);
+  assert.equal(t.erwartetAus, 'teilvorjahr');
+  nah(t.erwartet, 1200, 1e-6);
+  nah(t.erwartetBis, 600, 1e-6);
+  nah(t.prognose, t.entwicklung!, 1e-9);
+  // Plan des Vertrags geht vor, volles Vorjahr erst recht
+  assert.equal(kurve([{ datum: '2024-06-30', stand: 0 }, { datum: '2025-06-30', stand: 1320 }], { plan: 900 }).erwartetAus, 'plan');
+  assert.equal(kurve([{ datum: '2023-12-31', stand: 0 }, { datum: '2025-06-30', stand: 1320 }], { plan: 900 }).erwartetAus, 'vorjahr');
+  // Jahresmitte endend (Lücke bis heute) rechnet nur mit dem abgelesenen Teil
+  nah(kurve([{ datum: '2023-12-31', stand: 0 }, { datum: '2024-06-30', stand: 600 }]).erwartet, 1200, 1e-6);
+  // zu wenig Vorjahr (Dezember) oder gar keins: keine Kurve
+  assert.equal(kurve([{ datum: '2024-11-30', stand: 0 }, { datum: '2025-06-30', stand: 700 }]).erwartet, null);
+  assert.equal(kurve([{ datum: '2025-01-31', stand: 0 }, { datum: '2025-06-30', stand: 700 }]).erwartetAus, null);
+});
+
+test('Ampel: Schätzung gegen den Plan, ohne Plan gegen die errechnete Kurve', () => {
+  const w = { jahr: 2025, bis: '2025-06-30', ist: 500, prognose: 1000, plan: null as number | null, erwartetBis: 500 as number | null };
+  const st = (o: Partial<typeof w>) => { const x = planStand({ ...w, ...o }); return x && [x.state, x.text]; };
+  assert.deepEqual(st({ plan: 1000 }), ['Positive', 'Plan wird voraussichtlich eingehalten']);
+  assert.deepEqual(st({ plan: 1250 }), ['Positive', 'Plan wird voraussichtlich eingehalten (20 % darunter)']);
+  assert.deepEqual(st({ plan: 950 }), ['Critical', 'Plan wird voraussichtlich überschritten (+5 %)']);
+  assert.deepEqual(st({ plan: 800 }), ['Negative', 'Plan wird voraussichtlich überschritten (+25 %)']);
+  assert.deepEqual(st({ plan: 400, prognose: null as unknown as number }), ['Negative', 'Plan schon überschritten']);
+  assert.deepEqual(st({ plan: 800, bis: '2025-12-31', ist: 1000 }), ['Negative', 'Plan überschritten (+25 %)']);
+  assert.deepEqual(st({}), ['Positive', 'wie errechnet']);
+  assert.deepEqual(st({ ist: 600 }), ['Negative', '20 % über der errechneten Kurve']);
+  assert.equal(st({ erwartetBis: null }), null);
+  assert.equal(planStand({ ...w, bis: null, plan: 800 }), null);
 });
 
 test('Balkonkraftwerk: Tageswerte, Prognose folgt dem PV-Jahresgang', () => {
