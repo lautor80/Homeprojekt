@@ -381,7 +381,7 @@ test('Kalenderprüfung: abgerechnete Stunden gegen Jugendtraining im Buchungskal
   ]);
   assert.equal(r.body.tage[1].zeiten, '15:00–17:00');
   assert.equal(r.body.tage[4].hinweis, 'Vorabreservierung Wintertraining');
-  assert.deepEqual(r.body.summe, { abgerechnet: 8, gebucht: 7, abgerechnetPruefbar: 6, klaerung: 2, hinweise: 1, nichtPruefbar: 1, andereArten: 0 });
+  assert.deepEqual(r.body.summe, { abgerechnet: 8, gebucht: 7, geplant: null, abgerechnetPruefbar: 6, klaerung: 2, hinweise: 1, nichtPruefbar: 1, andereArten: 0 });
   assert.equal(r.body.ergebnis.state, 'Negative');
   assert.equal((await call('GET', `${J}/pruefung?monat=202603&adrnr=9999999999`)).status, 400);
   assert.equal((await call('GET', `${J}/pruefung?monat=2026-3&adrnr=${A}`)).status, 400);

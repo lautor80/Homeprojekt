@@ -19,6 +19,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { TCO, dat, eur } from '../util';
 import { FEST_ARTEN, Kalender, hhmm, min, tagPlus, tagText, type AboWunschInfo, type Belegt, type FestArt, type TagPlatz } from './PlatzBuchen';
 import { FesteBelegungen } from './FesteBelegungen';
+import { Trainingsplaner } from './Trainingsplaner';
 import './platz.css';
 import { heute as isoHeute } from '@core/datum';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -156,10 +157,28 @@ function AbosReiter({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: bool
   );
 }
 
+/**
+ * Reiter „Training & Sperrzeiten“ (25.12.2026): Wochenplan (Training, Serien und Abos je Saison im Raster, planen und verschieben)
+ * und Liste (alle festen Belegungen, auch einzelne Tage). Beide öffnen denselben Dialog.
+ */
+type FesteAnsicht = 'plan' | 'liste';
 function FesteTab({ aktion }: { aktion: Aktion }) {
   const [plaetze, setPlaetze] = useState<{ id: number; name: string }[]>([]);
+  const [ansicht, setAnsicht] = useState<FesteAnsicht>(() => {
+    const a = new URLSearchParams(window.location.search).get('ansicht') ?? localStorage.getItem('tco.platz.feste.ansicht');
+    return a === 'liste' ? 'liste' : 'plan';
+  });
+  useEffect(() => { try { localStorage.setItem('tco.platz.feste.ansicht', ansicht); } catch { /* egal */ } }, [ansicht]);
   useEffect(() => { api.get<{ plaetze: Platz[] }>(`${PA}/plaetze`).then((r) => setPlaetze(r.plaetze.map((p) => ({ id: p.id, name: p.name })))); }, []);
-  return <FesteBelegungen aktion={aktion} plaetze={plaetze} />;
+  return (
+    <>
+      <SegmentedButton accessibleName="Ansicht" style={{ marginBottom: '0.75rem' }} onSelectionChange={(e) => setAnsicht((e.detail.selectedItems[0] as HTMLElement).dataset.k as FesteAnsicht)}>
+        <SegmentedButtonItem data-k="plan" icon="calendar" selected={ansicht === 'plan'}>Wochenplan</SegmentedButtonItem>
+        <SegmentedButtonItem data-k="liste" icon="list" selected={ansicht === 'liste'}>Liste</SegmentedButtonItem>
+      </SegmentedButton>
+      {ansicht === 'plan' ? <Trainingsplaner aktion={aktion} /> : <FesteBelegungen aktion={aktion} plaetze={plaetze} />}
+    </>
+  );
 }
 
 // ---------------------------------------------------------------- Plätze

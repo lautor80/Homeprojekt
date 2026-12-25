@@ -37,7 +37,7 @@ async function geblockt(db: Db, s: Saison, plaetze: Platz[], heute = jetzt().dat
   if (von > s.bis) return out;
   const wochen = Math.max(1, Math.floor((Date.parse(`${s.bis}T12:00:00Z`) - Date.parse(`${von}T12:00:00Z`)) / 604_800_000));
   const n = new Map<string, { n: number; text: string }>();
-  for (const t of festeTermine(await festeLesen(db, von, s.bis, true), plaetze.map((p) => p.id), von, s.bis)) {
+  for (const t of festeTermine(await festeLesen(db, von, s.bis, true, true), plaetze.map((p) => p.id), von, s.bis)) {
     for (let h = Math.floor(t.von / 60) * 60; h < t.bis; h += 60) {
       const k = `${t.platzId}|${isoWochentag(t.datum)}|${h}`;
       const e = n.get(k) ?? { n: 0, text: t.bezeichnung };

@@ -21,6 +21,8 @@ import {
   ablehnen, benutzernameFrei, bestaetigen, bestandFinden, emailBestaetigen, EMAIL_STUNDEN, geschlechtVon, ROLLE, ROLLE_MITGLIED, ep3Abgleich, ep3Anlegen, ep3BenutzerAnlegen, ep3Mitglied, ep3Verknuepfen, registrieren, registrierungenLesen, rolleSicherstellen,
 } from './registrierung.js';
 import { vereinLesen } from '../verein.js';
+import { trainerLesen } from '../jt/logik.js';
+import { entwuerfeVeroeffentlichen, ferienfreigabeEinrichten, planerLesen, trainingLoeschen, trainingPruefen, trainingSpeichern, vorsaisonUebernehmen } from './planer.js';
 import { BELEGUNG_ARTEN, festeAbsagen, festeLesen, festeLoeschen, festeSpeichern } from './belegungen.js';
 import { mailProtokoll, mailSenden } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
@@ -142,6 +144,7 @@ const serieAnfrage = z.object({
   anzahl: z.coerce.number().int().min(1).max(20),
   art: z.enum(['HALLE', 'FREI']).nullish(),
   plaetze: z.array(z.coerce.number().int().positive()).default([]),
+  ferien_auslassen: z.boolean().default(false),
 });
 
 /** Registrierung: Schutz gegen Massenanmeldungen und Kennwort-Raten je IP */
@@ -1020,7 +1023,7 @@ export async function platzRoutes(app: FastifyInstance) {
     datum_von: datum, datum_bis: datum, zeit_von: uhr, zeit_bis: uhr, hinweis: z.string().max(300).nullish().transform((x) => x ?? null),
     aktiv: z.boolean().default(true),
   });
-  app.get('/platz/admin/feste', admin, async () => ({ liste: await festeLesen(DB), arten: BELEGUNG_ARTEN }));
+  app.get('/platz/admin/feste', admin, async () => ({ liste: await festeLesen(DB), arten: BELEGUNG_ARTEN, trainer: (await trainerLesen(DB)).map((t) => ({ adrnr: t.adrnr, name: t.name })) }));
   app.post('/platz/admin/feste', admin, async (req) => change(req, (tx) => festeSpeichern(tx, null, fest.parse(req.body)), { action: 'PLATZBELEGUNG' }));
   app.put('/platz/admin/feste/:id', admin, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
@@ -1031,6 +1034,50 @@ export async function platzRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.coerce.number().int() }).parse(req.params);
     const b = z.object({ platz_id: z.coerce.number().int(), datum, grund: z.string().trim().max(200).nullish(), zuruecknehmen: z.boolean().default(false) }).parse(req.body);
     return { text: await change(req, (tx) => festeAbsagen(tx, id, b.platz_id, b.datum, { grund: b.grund, wer: req.user?.username ?? 'Portal', zuruecknehmen: b.zuruecknehmen }), { action: 'PLATZ_AUSFALL', reason: `${id} ${b.datum}` }) };
+  });
+
+  // ------------------------------------------------------------------ Trainingsplaner (planer.ts): Wochenplan je Saison, Training mit Zeiträumen und Trainern
+  app.get('/platz/admin/planer', admin, async (req) => {
+    const q = z.object({ saison: z.string().regex(/^[WS]\d{4}$/).optional(), art: z.enum(['HALLE', 'FREI']).default('HALLE') }).parse(req.query);
+    return planerLesen(DB, q.saison ?? null, q.art);
+  });
+  const uhrLeer = uhr.nullish().transform((x) => x || null);
+  const datumLeer = datum.nullish().transform((x) => x || null);
+  const training = z.object({
+    ids: z.array(z.coerce.number().int().positive()).max(60).default([]),
+    bezeichnung: z.string().trim().min(1, 'Bitte eine Bezeichnung angeben.').max(80), art: z.enum(['TRAINING', 'SCHNUPPER', 'SPERRE', 'VERANSTALTUNG']),
+    gruppe: z.string().trim().max(80).nullish().transform((x) => x || null), hinweis: z.string().trim().max(300).nullish().transform((x) => x || null),
+    ferien_frei: z.boolean(), status: z.enum(['AKTIV', 'ENTWURF', 'INAKTIV']),
+    zeitraeume: z.array(z.object({
+      id: z.coerce.number().int().positive().nullish(), datum_von: datum, datum_bis: datum,
+      wochentage: z.string().regex(/^[1-7]{1,7}$/, 'Bitte mindestens einen Wochentag wählen.'), zeit_von: uhr, zeit_bis: uhr,
+      plaetze: z.array(z.coerce.number().int().positive()).default([]),
+      trainer: z.array(z.object({ adrnr: z.string().min(1, 'Bitte einen Trainer wählen.').max(20), datum_von: datumLeer, datum_bis: datumLeer, zeit_von: uhrLeer, zeit_bis: uhrLeer })).max(20).default([]),
+    })).min(1, 'Bitte mindestens einen Zeitraum angeben.').max(60),
+  });
+  /** Vorschau zum Dialog: frei werdende Termine und Überschneidungen – sichert nichts */
+  app.post('/platz/admin/planer/pruefen', admin, async (req) => trainingPruefen(DB, training.parse(req.body)));
+  app.post('/platz/admin/planer/training', admin, async (req) => {
+    const e = training.parse(req.body);
+    return change(req, (tx) => trainingSpeichern(tx, e), { action: 'PLATZBELEGUNG', reason: e.bezeichnung });
+  });
+  app.post('/platz/admin/planer/training/loeschen', admin, async (req) => {
+    const { ids } = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(60) }).parse(req.body);
+    return { text: await change(req, (tx) => trainingLoeschen(tx, ids), { action: 'PLATZBELEGUNG' }) };
+  });
+  const saisonArt = z.object({ saison: z.string().regex(/^[WS]\d{4}$/), art: z.enum(['HALLE', 'FREI']) });
+  app.post('/platz/admin/planer/vorsaison', admin, async (req) => {
+    const e = saisonArt.parse(req.body);
+    return { text: await change(req, (tx) => vorsaisonUebernehmen(tx, e.saison, e.art), { action: 'PLATZBELEGUNG', reason: `Vorsaison → ${e.saison}` }) };
+  });
+  app.post('/platz/admin/planer/veroeffentlichen', admin, async (req) => {
+    const e = saisonArt.parse(req.body);
+    return { text: await change(req, (tx) => entwuerfeVeroeffentlichen(tx, e.saison, e.art), { action: 'PLATZBELEGUNG', reason: `Entwürfe ${e.saison}` }) };
+  });
+  /** Ferienfreigabe einrichten: Schalter setzen und doppelte alte Abos „Jugendtraining“ beenden (ohne Nachrichten – vereinsintern) */
+  app.post('/platz/admin/planer/ferienfreigabe', admin, async (req) => {
+    const e = z.object({ belegungen: z.array(z.coerce.number().int().positive()).max(200).default([]), abos: z.array(z.string().min(1).max(40)).max(100).default([]) }).parse(req.body);
+    return { text: await change(req, (tx) => ferienfreigabeEinrichten(tx, e), { action: 'PLATZBELEGUNG', reason: 'Ferienfreigabe' }) };
   });
 
   app.delete('/platz/admin/feste/:id', admin, async (req) => {

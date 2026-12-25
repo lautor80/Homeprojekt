@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 150
 apps: /tco/platzverwaltung
 fuer: Hallenwart, Sportwart, Kassenwart
-stand: 2026-12-20
+stand: 2026-12-25
 ---
 In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Belegung, Serien und Abos, feste Belegungen wie Training und Sperrzeiten, die Plätze selbst mit ihren Buchungsregeln, die Abo-Saison mit dem Saisonplan der Halle und Aushänge. Mit **Serie buchen** buchst du viele Termine auf einmal – vor allem für den Spielbetrieb im Sommer auf den Freiplätzen 1 bis 5, etwa für Medenspiele oder das Mannschaftstraining.
 
@@ -20,7 +20,7 @@ Du findest die App im Menü unter **Tennishalle**. Hallenwart und Sportwart arbe
 | --- | --- |
 | **Plätze** | Öffnungszeiten, Raster, Dauer, Vorlauf, Stornofrist und Preis je Platz |
 | **Belegung** | Kalender aller Plätze mit Namen, 1 bis 7 Tage nebeneinander |
-| **Training & Sperrzeiten** | feste Belegungen wie Jugendtraining, Veranstaltungen und Sperrzeiten |
+| **Training & Sperrzeiten** | **Wochenplan** für Jugendtraining und Serien je Saison, dazu die **Liste** aller festen Belegungen (Training, Veranstaltungen, Sperrzeiten) |
 | **Abos** | drei Ansichten: **Saisonplan Halle** (Wochenraster mit Namen, Warteliste und Reservieren), **Abo-Liste** (alle gebuchten Abos, auch Freiplätze; **Abo anlegen**, **Verlängern**) und **Saison & Fristen** (Abo-Saison mit Bestätigungen und Warteliste als Tabelle) |
 | **Aushang** | Hinweise, die beim Öffnen von „Platz buchen“ erscheinen |
 
@@ -57,9 +57,54 @@ Am Rechner rollt nur der Kalender: Die Zeile mit den Platznamen bleibt beim Blä
 
 ## Training & Sperrzeiten
 
-Feste Belegungen blockieren Buchungen: **Bezeichnung**, **Art** (Training, Schnuppertraining, Veranstaltung, Sperrzeit …), **Plätze**, **Zeitraum**, **Tage**, **Uhrzeit**, **Quelle**, **Aktiv**. **Neue feste Belegung** legt eine an, **Auch vergangene** zeigt abgelaufene.
+Hier planst du Jugendtraining und andere feste Belegungen. Oben wählst du zwischen **Wochenplan** und **Liste**; beide zeigen dieselben Daten, das Portal merkt sich deine Wahl.
 
-![Reiter Training & Sperrzeiten: feste Belegungen mit Plätzen, Zeitraum, Tagen, Uhrzeit und Quelle](bilder/platzverwaltung-training.png)
+### Wochenplan
+
+![Wochenplan der Halle: Training mit Trainern, ein Entwurf, Serien der Mannschaften, Mitglieder-Abos und eine Überschneidung (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-wochenplan.png)
+
+Der Wochenplan zeigt eine Saison (**Winter** 16.09. bis 30.04., **Sommer** 01.05. bis 15.09.) für **Halle** oder **Freiplätze**. Mit der Auswahl **Alle Trainer** siehst du nur die Stunden eines Trainers. Die Kacheln darüber nennen die Trainingsstunden der Woche, die in den Ferien freien Stunden, die Zahl der Serien und die Zeiten mit Überschneidung.
+
+| Block | Bedeutung |
+| --- | --- |
+| grün | Training mit Gruppe und eingeteilten Trainern |
+| gestrichelter Rand | **Entwurf**: nur hier sichtbar, der Platz bleibt buchbar |
+| lila | Serie einer Mannschaft oder des Vereins |
+| grau | Mitglieder-Abo |
+| grau schraffiert | Sperrzeit oder Veranstaltung an mehreren Terminen |
+| orange mit Warnzeichen | Überschneidung mit einer Buchung, Serie oder anderen Belegung |
+
+- **Klick auf ein Training** öffnet Zeiträume und Trainer, Klick auf eine Serie oder ein Abo dessen Termine.
+- **Ziehen mit der Maus** verschiebt ein Training auf einen anderen Tag oder eine andere Uhrzeit, Ziehen am unteren Rand verlängert oder verkürzt es. Danach öffnet sich der Dialog; gesichert wird erst mit **Sichern**.
+- **Doppelklick auf eine freie Zeit** legt dort ein Training an, ebenso **Training hinzufügen**.
+- Am Handy siehst du einen Tag nach dem anderen. Tag und Uhrzeit änderst du dort im Dialog.
+
+Läuft ein Training schon, gilt eine gezogene Änderung **ab morgen**: Die bisherige Zeit bleibt bis heute stehen, damit Statistik und Abrechnung der Vergangenheit stimmen.
+
+### Training mit Zeiträumen und Trainern
+
+![Dialog eines Trainings mit zwei Zeiträumen: bis Jahresende ein Trainer, ab Januar zwei Trainer mit eigener Uhrzeit (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-training-dialog.png)
+
+- **Oben** stehen die Angaben für alle Zeiträume: **Bezeichnung** (sehen alle im Kalender), **Gruppe** (nur für die Verwaltung), **Status** und **In den Ferien Platz freigeben**.
+- **Zeitraum**: Laufzeit, Uhrzeit, Wochentage und Plätze. **Weiterer Zeitraum** legt einen zweiten an, etwa eine andere Uhrzeit ab Januar. **Ab morgen ändern** teilt einen laufenden Zeitraum: Der alte Teil endet heute, der neue beginnt morgen.
+- **Trainer hinzufügen**: beliebig viele Trainer je Zeitraum. Ohne weitere Angaben gilt die ganze Zeit; mit **ab/bis Datum** und **von/bis Uhr** teilst du Trainer für einen Teil ein.
+- Unter jedem Zeitraum steht gleich, wie viele Termine es sind, welche Tage in den Ferien frei werden und wo es Überschneidungen gibt.
+
+Die eingeteilten Trainer sind die **Vorgabe für die Stundenprüfung** in der [Abrechnung Jugendtraining](kapitel:tco-trainingsplan). Zur Auswahl stehen alle, die dort als Trainer geführt sind.
+
+### In den Ferien freigeben
+
+Ist **In den Ferien Platz freigeben** eingeschaltet, ist der Platz an trainingsfreien Tagen laut **Trainingsplan** (Schulferien, Feiertage, freie Samstage) nicht belegt. Mitglieder können dann in **Platz buchen** normal buchen. Neue Trainings haben die Freigabe von Anfang an. Für Bewerbungen auf ein Abo bleibt die Stunde als Trainingszeit gesperrt.
+
+![Dialog „Ferienfreigabe einrichten“: Trainings freigeben und doppelte alte Abos beenden](bilder/platzverwaltung-ferienfreigabe.png)
+
+**Ferienfreigabe einrichten …** erscheint über dem Wochenplan, solange Trainings den Platz auch in den Ferien belegen oder alte Abos „Jugendtraining“ dieselben Stunden noch einmal belegen. Solange ein solches Abo läuft, bleibt der Platz auch in den Ferien belegt.
+
+### Liste
+
+![Liste Training & Sperrzeiten: feste Belegungen mit Gruppe, Plätzen, Zeitraum, Tagen, Uhrzeit, Trainern und Ferienfreigabe](bilder/platzverwaltung-training.png)
+
+Die Liste enthält alle festen Belegungen, auch einzelne Tage wie Veranstaltungen: **Bezeichnung**, **Gruppe**, **Art** (Training, Schnuppertraining, Veranstaltung, Sperrzeit), **Plätze**, **Zeitraum**, **Tage**, **Uhrzeit**, **Trainer**, **In den Ferien** und **Aktiv**. **Neue Belegung** legt eine an, **Auch vergangene** zeigt abgelaufene.
 
 ## Abos
 
@@ -181,7 +226,7 @@ Der Dialog öffnet sich über **Serie buchen** im Kopf der App, über **Als Seri
 ![Dialog „Serie buchen“: für wen, wie viele Plätze und welche Platzart, dann Wiederholung, Termine und Uhrzeit, Verfügbarkeit prüfen](bilder/platzverwaltung-serie.png)
 
 1. **Was wird gebraucht?** Platzart (**Alle**, **Halle**, **Freiplätze**) und Anzahl Plätze.
-2. **Wann?** Datum, Uhrzeit, Dauer, Wiederholung (einmalig, wöchentlich …) und letzter Termin.
+2. **Wann?** Datum, Uhrzeit, Dauer, Wiederholung (einmalig, wöchentlich …) und letzter Termin. Mit **Termine auslassen** unter **Ferien und Feiertage** fallen Termine an trainingsfreien Tagen laut Trainingsplan weg und der Platz bleibt dort frei.
 3. **Verfügbarkeit prüfen** zeigt die Übersicht Termine mal Plätze. Plätze wählst du im Kopf an oder ab; belegte Termine sind markiert.
 4. Wähle, für wen gebucht wird: **Mitglied** (mit Rechnung), **Mannschaft / Gruppe** oder **Verein (ohne Rechnung)**. Die Zusammenfassung zeigt **Gebucht für**, **Plätze**, **Art** und **Buchungen**.
    - **Mannschaft / Gruppe:** Such die Mannschaft oder Mitgliedergruppe (z. B. „Herren 40“). Mannschaften aus nuLiga (Spielberichte → Mannschaften) stehen oben, daneben ihr Name in nuLiga und der Pfad im Gruppenbaum. Gebucht wird für die Mannschaft, nicht für ein Mitglied: ohne Rechnung, mit dem Gruppennamen als Buchendem. Im Reiter **Abos** erkennst du solche Serien am Gruppen-Symbol; **Verlängern** wählt die Mannschaft wieder aus. Inaktive Gruppen lassen sich nicht wählen.
@@ -247,11 +292,35 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Recht *Serie buchen*.
 - **Danach:** Es entsteht eine neue Abo-Serie im Anschluss an die alte; die alte bleibt unverändert.
 
-### Feste Belegung anlegen, kopieren, löschen
+### Training oder feste Belegung anlegen, ändern, kopieren, löschen
 
-- **So geht es:** Reiter **Training & Sperrzeiten**: **Neue feste Belegung**, Felder ausfüllen und speichern; das Kopier-Symbol übernimmt eine Belegung als Vorlage; **Löschen** (Rückfrage **Belegung löschen**). **Auch vergangene** zeigt abgelaufene.
+- **So geht es:** Reiter **Training & Sperrzeiten**. Im **Wochenplan** **Training hinzufügen** oder einen Block anklicken, in der **Liste** **Neue Belegung** oder das Stift-Symbol. Felder ausfüllen und **Sichern**. Das Kopier-Symbol der Liste übernimmt eine Belegung als Vorlage. **Löschen** entfernt im Dialog das ganze Training, in der Liste nur diesen Zeitraum.
 - **Wer darf:** *Platzverwaltung*.
-- **Danach:** Die Zeiten sind in **Platz buchen** für alle mit der Bezeichnung belegt; vorhandene Buchungen in der Zeit werden dabei abgelehnt (Hinweis im Dialog). Gelöscht: Die Zeiten werden wieder buchbar.
+- **Danach:** Die Zeiten sind in **Platz buchen** für alle mit der Bezeichnung belegt. Bestehende Buchungen bleiben und stehen als Überschneidung im Dialog; du verlegst oder stornierst sie selbst. Gelöscht: Die Zeiten werden wieder buchbar und verschwinden auch rückwirkend aus Statistik und Stundenprüfung. Soll ein Training nur enden, ändere das Bis-Datum.
+
+### Training verschieben oder verlängern
+
+- **So geht es:** Im **Wochenplan** den Block mit der Maus ziehen bzw. am unteren Rand ziehen, im Dialog prüfen und **Sichern**. Am Handy Tag und Uhrzeit im Dialog ändern.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Ein laufendes Training bekommt einen neuen Zeitraum ab morgen. Gilt es an mehreren Wochentagen, ändert sich nur der gezogene Tag. Es geht keine Nachricht an Trainer oder Eltern hinaus.
+
+### Weiteren Zeitraum oder Trainer hinzufügen
+
+- **So geht es:** Training öffnen, **Weiterer Zeitraum** bzw. **Trainer hinzufügen**, Daten und Uhrzeiten eintragen, **Sichern**.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Der Kalender zeigt jeden Zeitraum mit seinen Zeiten. Die Stundenprüfung der Abrechnung vergleicht die Stunden jedes Trainers mit seiner Einteilung.
+
+### Vorsaison übernehmen und Entwürfe veröffentlichen
+
+- **So geht es:** Im **Wochenplan** oben die neue Saison wählen, **Vorsaison übernehmen**. Entwürfe anpassen, dann **Entwürfe veröffentlichen**.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Die Trainings der gleichen Saison des Vorjahres stehen als Entwürfe für die ganze neue Saison im Plan, samt Trainern. Trainings, die ohnehin weiterlaufen, werden ausgelassen. Erst mit dem Veröffentlichen sind die Plätze belegt. Änderungen an schon veröffentlichten Trainings gelten sofort mit **Sichern**.
+
+### Ferienfreigabe einrichten
+
+- **So geht es:** Im **Wochenplan** im blauen Hinweis **Ferienfreigabe einrichten …**, Trainings und alte Abos an- oder abwählen, **Übernehmen**.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Die gewählten Trainings geben den Platz an trainingsfreien Tagen frei. Gewählte alte Abos „Jugendtraining“ werden ab heute beendet, vergangene Termine bleiben. Eine Warnung zeigt, wenn für ein altes Abo kein Training im Plan steht; dann würde die Zeit ganz frei. Es geht keine Nachricht hinaus.
 
 ### Plätze sperren
 
@@ -380,4 +449,6 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Die Folgesaison fehlt. | Sie entsteht, sobald eine Saison läuft – beim Öffnen von **Abos** oder mit dem nächsten stündlichen Lauf. |
 | **Reservieren** meldet „bereits vergeben“. | Die Stunde hat einen Inhaber. Im Saisonplan die Stunde öffnen und zuerst **Ablehnen** bzw. **Vormerkung aufheben**. |
 | Die Bestätigungsphase ist nicht gestartet. | **Bestätigung startet am** leer oder E-Mail-Pause aktiv – Datum setzen oder **Bestätigungsphase jetzt starten**. |
+| Ein Trainingsplatz ist in den Ferien trotzdem belegt. | Im **Wochenplan** **Ferienfreigabe einrichten …** öffnen: Freigabe einschalten und das doppelte alte Abo beenden. Prüfe auch, ob die Ferien im Trainingsplan geladen sind. |
+| Eine Person fehlt in der Trainer-Auswahl. | Sie ist noch nicht als Trainer geführt. Anlegen unter **Abrechnung Jugendtraining**, Reiter **Trainer**. |
 | **Serie buchen** bucht weniger Plätze. | Einige Termine sind belegt. Die Übersicht zeigt, welche. |

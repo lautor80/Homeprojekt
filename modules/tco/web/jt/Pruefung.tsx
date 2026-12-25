@@ -7,12 +7,12 @@ import { TCO, dat } from '../util';
 
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
 interface Tag {
-  datum: string; abgerechnet: number; gebucht: number; differenz: number; zeiten: string; andere: number;
+  datum: string; abgerechnet: number; gebucht: number; geplant: number | null; differenz: number; zeiten: string; andere: number;
   status: string; state: State; text: string; hinweis: string | null; frei: string | null;
 }
 interface Erg {
   titel: string; trainer: string; tage: Tag[]; kalenderAb: string | null; ergebnis: { text: string; state: State };
-  summe: { abgerechnet: number; gebucht: number; abgerechnetPruefbar: number; klaerung: number; hinweise: number; nichtPruefbar: number; andereArten: number };
+  summe: { abgerechnet: number; gebucht: number; geplant: number | null; abgerechnetPruefbar: number; klaerung: number; hinweise: number; nichtPruefbar: number; andereArten: number };
 }
 
 const WT_LANG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -45,9 +45,10 @@ export function Pruefung({ monat, adrnr, aktiv, stand }: { monat: string; adrnr:
     { Header: 'Datum', accessor: 'datum', width: 120, Cell: ({ value }: Cell) => dat(value) },
     { Header: 'Wochentag', id: 'wt', width: 110, accessor: (t: Record<string, any>) => wt(t.datum) },
     { Header: 'Abgerechnet', accessor: 'abgerechnet', width: 110, hAlign: 'End', Cell: ({ value }: Cell) => (value ? zahl(value) : '') },
+    ...(e?.summe.geplant != null ? [{ Header: 'Geplant', accessor: 'geplant', width: 95, hAlign: 'End' as const, Cell: ({ value }: Cell) => (value ? zahl(value) : value === 0 ? '–' : '') }] : []),
     { Header: 'Kalender', accessor: 'gebucht', width: 100, hAlign: 'End', Cell: ({ value }: Cell) => (value ? zahl(value) : '') },
     { Header: 'Differenz', accessor: 'differenz', width: 100, hAlign: 'End', Cell: ({ row }: Cell) => (row.original.status === 'OHNE_KALENDER' || !row.original.differenz ? '' : `${row.original.differenz > 0 ? '+' : ''}${zahl(row.original.differenz)}`) },
-    { Header: 'Zeiten im Kalender', accessor: 'zeiten', width: 200 },
+    { Header: e?.summe.geplant != null ? 'Zeiten (Plan bzw. Kalender)' : 'Zeiten im Kalender', accessor: 'zeiten', width: 200 },
     { Header: 'Ergebnis', accessor: 'text', minWidth: 320, Cell: ({ row }: Cell) => <ObjectStatus state={row.original.state}>{row.original.text}</ObjectStatus> },
     { Header: 'Vermerk im Kalender', accessor: 'hinweis', minWidth: 240, Cell: ({ value }: Cell) => <Text>{value ?? ''}</Text> },
   ];
@@ -72,8 +73,9 @@ export function Pruefung({ monat, adrnr, aktiv, stand }: { monat: string; adrnr:
                        noDataText={e?.tage.length ? 'Keine Abweichungen – alle Tage stimmen mit dem Kalender überein' : 'Keine Trainingszeiten und kein Jugendtraining im Kalender'}
                        withRowHighlight highlightField={(r: Record<string, any>) => r.state} />
       <Text style={{ display: 'block', marginTop: '0.5rem', color: 'var(--sapContent_LabelColor)' }}>
-        Geprüft wird die Trainingsart „Jugendtraining“ gegen Buchungen, Abos und feste Belegungen mit „Jugend…“ im Namen. Mehr abgerechnet als gebucht gilt als Klärungsbedarf,
-        weniger nur als Hinweis – der Block im Kalender ist oft länger als die Stunden eines Trainers.
+        Vorgabe sind die geplanten Stunden des Trainers aus dem Wochenplan (Platzverwaltung → Training &amp; Sperrzeiten). An Tagen ohne eingeteilten Trainer zählt der Kalender:
+        Geprüft wird dann die Trainingsart „Jugendtraining“ gegen Buchungen, Abos und feste Belegungen mit „Jugend…“ im Namen. Mehr abgerechnet als geplant bzw. gebucht gilt als Klärungsbedarf,
+        weniger oder „nicht eingeteilt“ nur als Hinweis – der Block im Kalender ist oft länger als die Stunden eines Trainers.
       </Text>
     </>
   );

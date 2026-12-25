@@ -9,6 +9,7 @@
 import type { Db } from '../verein.js';
 import { JUGEND_KUNDE } from '../dashboard/charts.js';
 import { auswerten, einmalZaehlen, minutenVon, plusTage, saison, saisonVon, vollHinweise, vorhersagen, wtIndex, type HbArt, type HbAuswertung, type HbBuchung, type HbPlatz, type HbVorhersage } from './auswertung-regeln.js';
+import { freieTage } from '../platz/belegungen.js';
 
 const ART: Record<string, HbArt> = { '1': 'EINZEL', '5': 'EINZEL', '3': 'ABO', '2': 'STORNO', '4': 'ENTFALLEN' };
 
@@ -51,17 +52,20 @@ export async function hallenBuchungen(db: Db, von: string, bis: string): Promise
 
   // feste Belegungen (Training, Schnuppertraining, Veranstaltung) auf Hallenplätzen; leere Platzliste = alle Hallenplätze
   if (!halle.length) return out;
-  const fest = await db`select id, quelle, ext_id, plaetze, wochentage, datum_von::text as dv, datum_bis::text as db,
+  const fest = await db`select id, quelle, ext_id, plaetze, wochentage, ferien_frei, datum_von::text as dv, datum_bis::text as db,
                                to_char(zeit_von, 'HH24:MI') as von, to_char(zeit_bis, 'HH24:MI') as bis
                           from tco.platzbelegungen where aktiv and art in ('TRAINING', 'SCHNUPPER', 'VERANSTALTUNG') and datum_bis >= ${von} and datum_von <= ${bis}`;
   const ausfall = new Set((await db`select schluessel, platz_id, datum::text as datum from tco.platzbelegung_ausfall where datum between ${von} and ${bis}`)
     .map((a) => `${a.schluessel}|${a.platz_id}|${a.datum}`));
+  // trainingsfreie Tage laut Trainingsplan (nur nötig, wenn eine Belegung in den Ferien freigegeben ist)
+  const ferien = fest.some((f) => f.ferien_frei) ? await freieTage(db, von, bis) : new Set<string>();
   for (const f of fest) {
     const k = f.quelle === 'EP3' && f.ext_id ? `EP3:${f.ext_id}` : String(f.id);
     const ziel = f.plaetze?.length ? halle.filter((p) => f.plaetze.includes(p.id)) : halle;
     const a = minutenVon(f.von), e = minutenVon(f.bis, true);
     if (!ziel.length || e <= a) continue;
     for (let d = f.dv > von ? f.dv : von; d <= (f.db < bis ? f.db : bis); d = plusTage(d, 1)) {
+      if (f.ferien_frei && f.dv !== f.db && ferien.has(d)) continue; // Ferienfreigabe: kein Training, Platz war buchbar
       // einmalige Belegung (von = bis) gilt an ihrem Tag unabhängig von den Wochentagen (#672)
       if (f.dv !== f.db && !String(f.wochentage).includes(String(wtIndex(d) + 1))) continue;
       for (const p of ziel) {

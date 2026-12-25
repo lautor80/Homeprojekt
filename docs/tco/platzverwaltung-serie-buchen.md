@@ -16,7 +16,7 @@ Ein Vorbelegungsdatum in der Vergangenheit oder heute wird auf morgen gesetzt. N
 
 ## Ablauf im Dialog
 
-Unverändert gegenüber der früheren App: 1 · Was wird gebraucht (Mitglied, Mannschaft / Gruppe oder Verein ohne Rechnung, Anzahl Plätze, Platzart, Kandidaten) → 2 · Wann (einmalig, wöchentlich, 2-wöchentlich, monatlich; erster/letzter Termin, Uhrzeit, Notiz) → **Verfügbarkeit prüfen** → 3 · Vorschläge (Platzkombinationen) → 4 · Übersicht Termine × Plätze → 5 · Zusammenfassung. Gebucht wird über den Knopf im Dialogfuß (**Verbindlich buchen** bzw. **n Abo-Serie(n) anlegen**). Belegte Termine nur mit „belegte Termine auslassen“.
+Unverändert gegenüber der früheren App: 1 · Was wird gebraucht (Mitglied, Mannschaft / Gruppe oder Verein ohne Rechnung, Anzahl Plätze, Platzart, Kandidaten) → 2 · Wann (einmalig, wöchentlich, 2-wöchentlich, monatlich; erster/letzter Termin, Uhrzeit, Notiz) → **Verfügbarkeit prüfen** → 3 · Vorschläge (Platzkombinationen) → 4 · Übersicht Termine × Plätze → 5 · Zusammenfassung. Gebucht wird über den Knopf im Dialogfuß (**Verbindlich buchen** bzw. **n Abo-Serie(n) anlegen**). Belegte Termine nur mit „belegte Termine auslassen“. Seit 25.12.2026 lässt **Ferien und Feiertage → Termine auslassen** trainingsfreie Tage weg ([Trainingsplaner](platzverwaltung-trainingsplaner.md)).
 
 ## Mannschaft / Gruppe (15.12.2026)
 

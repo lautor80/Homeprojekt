@@ -1,0 +1,48 @@
+# Platzverwaltung → Trainingsplaner (Wochenplan)
+
+Seit 25.12.2026. Jugendtraining, Serien und Abos einer Saison in einem Wochenbild planen, Hallenstunden in den Ferien automatisch freigeben und die Einteilung der Trainer als Vorgabe für die Stundenprüfung nutzen. Torsten hat die ausführliche Variante gewählt, mit weiteren Zeiträumen und Trainern im Detaildialog.
+
+## Datenmodell
+
+Keine zweite Datenhaltung: Ein **Zeitraum** ist eine Zeile in `tco.platzbelegungen` (feste Belegung). Kalender, Platz buchen, Statistiken und Abrechnung lesen dieselben Zeilen wie bisher. Migration `269_trainingsplaner.sql`:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `training_id` | verbindet die Zeiträume eines Trainings (kleinste id); leer bei nur einem Zeitraum |
+| `ferien_frei` | an trainingsfreien Tagen belegt die Zeile den Platz nicht; Bestand: aus |
+| `entwurf` | nur im Wochenplan sichtbar; dann ist `aktiv` immer falsch, alle Leser überspringen die Zeile |
+| `gruppe` | interne Bezeichnung (U12); Mitglieder bekommen sie nicht ausgeliefert |
+| `tco.platzbelegung_trainer` | Einteilung je Zeitraum: `adrnr`, optional eigenes Datum und eigene Uhrzeit (leer = ganzer Zeitraum) |
+
+## Ferienfreigabe
+
+- Quelle ist der Trainingsplan (`trainingsfreiLesen`: Schulferien, Feiertage, freie Samstage). `festeLesen` hängt die freien Tage an (`frei`), `festeTermine` lässt sie aus.
+- Leser mit eigenem SQL beachten `ferien_frei` ebenso: `halle/auswertung.ts`, `dashboard/kpi.ts`, `dashboard/charts.ts`.
+- Ausnahme Abo-Bewerbung (`abowunsch.ts → geblockt`): Trainingszeiten bleiben gesperrt, sonst könnte sich jemand auf eine Trainingsstunde bewerben.
+- **Alte Abos „JUGENDTRAINING“** (Status 3, aus der Zeit vor den festen Belegungen) belegen dieselben Stunden ein zweites Mal. Der Dialog **Ferienfreigabe einrichten** beendet sie über `aboBeenden` ab heute. Vorausgewählt sind nur Abos, deren Termine vollständig von Trainings gedeckt sind (`ohneTraining = 0`).
+
+## Verhalten
+
+- **Ziehen** (`verschieben` in `web/platz/training.ts`): Ein laufender Zeitraum wird geteilt, die Änderung gilt ab morgen. Bei mehreren Wochentagen ändert sich nur der gezogene. Am Touchgerät gibt es kein Ziehen (die Seite rollt), dort dient der Dialog.
+- **Überschneidungen** sind ein Hinweis, kein Verbot: Bestehende Buchungen bleiben. Alte Abos „Jugendtraining“ zählen nicht als Überschneidung.
+- **Vorsaison übernehmen** nimmt je Training die Zeiträume, die am Ende der Vorsaison galten, und legt sie als Entwurf über die ganze neue Saison an.
+- **Entwurf** gibt es für neue und kopierte Trainings. Änderungen an veröffentlichten gelten sofort.
+
+## Stundenprüfung der Abrechnung
+
+`jt/plan.ts → planLesen` rechnet je Tag die Stunden jedes eingeteilten Trainers (Überschneidungen einmal) und die nicht besetzten Stunden. `stundenPruefen` (`jt/pruefung.ts`) nimmt sie als Vorgabe; ohne Einteilung bleibt es beim Vergleich mit dem Kalender. Neuer Hinweis `NICHT_EINGETEILT` (Vertretung?). Es zählen nur aktive Belegungen mit „Jugend…“ in der Bezeichnung, wie bisher.
+
+## Serie buchen
+
+`ferien_auslassen` in der Anfrage: Termine an trainingsfreien Tagen fallen weg, die Antwort nennt sie in `ausgelassen`.
+
+## Technik
+
+- Server: `platz/planer.ts`, Routen `/platz/admin/planer…` (`GET`, `pruefen`, `training`, `training/loeschen`, `vorsaison`, `veroeffentlichen`, `ferienfreigabe`), Recht `tco.platz:admin`.
+- Oberfläche: `web/platz/Trainingsplaner.tsx`, gemeinsamer Dialog `TrainingDialog.tsx` für Wochenplan und Liste.
+- Datenauskunft: `training_einteilung` im Register.
+- Tests: `tco_training_logik.test.ts` (reine Rechnung), `tco_trainingsplaner.test.ts` (Datenbank).
+
+## Nicht enthalten
+
+Teilnehmerliste je Training, Nachricht an Trainer oder Eltern bei Änderungen, Prüfung, ob ein Trainer an zwei Orten gleichzeitig eingeteilt ist.
