@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { sql, type Tx } from '../../../../server/src/db.js';
-import { ALLE_WERTE, COACH_IDS, ECHT_WOCHE, coachesFrei, trainingWoche, type CoachId, type TourSpieler, type TrainerId, type WertId } from '../../web/tennis/tour/regeln.js';
+import { ALLE_WERTE, COACH_IDS, ECHT_WOCHE, FORDERUNG, coachesFrei, trainingWoche, type CoachId, type TourSpieler, type TrainerId, type WertId } from '../../web/tennis/tour/regeln.js';
 import { anstossen, einfrieren, kraftAm, planWechseln, uhr } from './ablauf.js';
 import { echtLesen } from './echt.js';
+import { ablehnen, absagen, annehmen, fordern, forderungStand, forderungenLesen, forderungenPflege, forderungenWerten, zurueckziehen } from './forderung.js';
 import { rangliste } from './rangliste.js';
 import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
 import { geplant, kalender, meinSpiel, spielLesen, spieleLesen, turniereLesen, type TurnierKurz } from './sicht.js';
@@ -20,7 +21,10 @@ import {
  *  - tco.tour:edit   – GET /tour, PUT /tour/spieler, POST /tour/(steigern|skill|training|trainer), GET /tour/turniere,
  *                      GET /tour/turnier/:id, POST und DELETE /tour/turnier/:id/meldung, GET /tour/spiel/:id,
  *                      (GET /tour nennt auch die freien Outfits und Kopfbedeckungen und die gewonnenen Tassen), GET /tour/spiel/:id/stand, POST /tour/spiel/:id/wechsel, GET /tour/rangliste
- *  - tco.tour:pflege – GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern)
+ *                      Forderungsspiele (forderung.ts): GET /tour/forderungen, POST /tour/forderung, POST /tour/forderung/:id/(annehmen|ablehnen),
+ *                      DELETE /tour/forderung/:id (zurückziehen)
+ *  - tco.tour:pflege – GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern),
+ *                      GET /tour/pflege/forderungen, POST /tour/pflege/forderung/:id/absagen
  * Keine Route nimmt für das eigene Spiel eine Adressnummer entgegen: Der Tour-Spieler hängt am Mitglied des Benutzers.
  */
 export { P_TOUR };
@@ -58,13 +62,15 @@ export async function tourRoutes(app: FastifyInstance) {
       kopf: kopfFrei(KEINE_ERFOLGE), tassen: [] as TasseZeile[],
       coaches: coachesFrei({ ...KEINE_ERFOLGE, rang: null }) as CoachId[],
       echt: { woche: 0, hoechstens: ECHT_WOCHE, liste: [] } as Awaited<ReturnType<typeof echtLesen>>,
+      /** Forderungsspiele: eingegangene offene Forderungen (Zähler am Reiter) und gewertete Spiele dieser Woche */
+      forderungen: { offen: 0, gewertet: 0, hoechstens: FORDERUNG.jeWoche as number },
     };
     if (!s) return leer;
     const sichtbar = new Date(jetzt.getTime() - SPIEL_MINUTEN * 60000);
-    const [[z], erfolge, woch, spiel, echt, tassen] = await Promise.all([
+    const [[z], erfolge, woch, spiel, echt, tassen, forderungen] = await Promise.all([
       sql`select count(*) filter (where case when a_spieler = ${s.id} then sieger = 0 else sieger = 1 end)::int as siege, count(*)::int as alle
-            from tco.tour_spiele where status = 'fertig' and termin <= ${sichtbar} and (a_spieler = ${s.id} or b_spieler = ${s.id})`,
-      erfolgeLesen(s.id, jetzt), gesammelt(s.id, jetzt), meinSpiel(s.id, jetzt), echtLesen(s.id, jetzt), tassenLesen(s.id, jetzt),
+            from tco.tour_spiele where status = 'fertig' and turnier_id is not null and termin <= ${sichtbar} and (a_spieler = ${s.id} or b_spieler = ${s.id})`,
+      erfolgeLesen(s.id, jetzt), gesammelt(s.id, jetzt), meinSpiel(s.id, jetzt), echtLesen(s.id, jetzt), tassenLesen(s.id, jetzt), forderungStand(s.id, jetzt),
     ]);
     const r = rang.find((x) => x.spielerId === s.id), stand = { ...erfolge, rang: r?.platz ?? null };
     return {
@@ -72,7 +78,7 @@ export async function tourRoutes(app: FastifyInstance) {
       woche: { gesammelt: woch, hoechstens: trainingWoche(s.trainer) }, rang: r?.platz ?? null, ranglistenPunkte: r?.punkte ?? 0, titel: erfolge.titel,
       bilanz: [z.siege as number, (z.alle as number) - (z.siege as number)] as [number, number], meinSpiel: spiel,
       trainer: s.trainer, trainerWechselAb: trainerWechselAb(s), erfolge, outfits: outfitsFrei(stand), kopf: kopfFrei(stand), tassen, echt,
-      coaches: coachesFrei({ ...erfolge, rang: r?.platz ?? null }),
+      coaches: coachesFrei({ ...erfolge, rang: r?.platz ?? null }), forderungen,
     };
   });
 
@@ -198,13 +204,58 @@ export async function tourRoutes(app: FastifyInstance) {
 
   app.get('/tour/rangliste', recht, async (req) => {
     const jetzt = uhr(), s = await spielerLesen(await adrnrVon(req));
-    return (await rangliste(jetzt)).map((r) => ({ platz: r.platz, vorher: r.vorher, name: r.name, mitglied: r.mitglied, punkte: r.punkte, turniere: r.turniere, tassen: r.tassen, ich: !!s && r.spielerId === s.id }));
+    return (await rangliste(jetzt)).map((r) => ({ platz: r.platz, vorher: r.vorher, name: r.name, mitglied: r.mitglied, punkte: r.punkte, turniere: r.turniere, tassen: r.tassen, ich: !!s && r.spielerId === s.id,
+      /** Nummer des Tour-Spielers zum Fordern – nur bei Spielern von Mitgliedern, nicht bei Computergegnern und nicht bei sich selbst */
+      spieler: s && r.spielerId && r.spielerId !== s.id ? r.spielerId : null,
+    }));
+  });
+
+  // ---------- Forderungsspiele außer der Reihe (forderung.ts) ----------
+  const planBody = z.object({ plan: z.enum(PLAN_IDS, { message: 'Bitte einen Matchplan wählen.' }) });
+  /** der eigene Tour-Spieler – ohne ihn gibt es keine Forderung */
+  const ichSpieler = async (req: FastifyRequest) => {
+    const s = await spielerLesen(await mitglied(req));
+    if (!s) throw new BusinessError('Lege zuerst deinen Tour-Spieler an.');
+    return s;
+  };
+  app.get('/tour/forderungen', recht, async (req) => {
+    const jetzt = uhr(), s = await spielerLesen(await adrnrVon(req));
+    // Verfallenes und sichtbar gewordene Ergebnisse sofort nachziehen – nicht erst mit dem nächsten Lauf
+    await forderungenWerten(jetzt);
+    faul(req);
+    return forderungenLesen(s ? { id: s.id, kraft: kraftAm(s, berlinTag(jetzt)) } : null, jetzt);
+  });
+  app.post('/tour/forderung', recht, async (req) => {
+    const b = planBody.extend({ gegner: pId.shape.id }).parse(req.body), s = await ichSpieler(req), jetzt = uhr();
+    const id = await trans((tx) => fordern(tx, s.id, b.gegner, b.plan, jetzt));
+    return { ok: true, id };
+  });
+  app.post('/tour/forderung/:id/annehmen', recht, async (req) => {
+    const { id } = pId.parse(req.params), b = planBody.parse(req.body), s = await ichSpieler(req), jetzt = uhr();
+    const r = await trans((tx) => annehmen(tx, s.id, id, b.plan, jetzt));
+    return { ok: true, spiel: r.spiel, termin: r.termin.toISOString() };
+  });
+  app.post('/tour/forderung/:id/ablehnen', recht, async (req) => {
+    const { id } = pId.parse(req.params), s = await ichSpieler(req), jetzt = uhr();
+    await trans((tx) => ablehnen(tx, s.id, id, jetzt));
+    return { ok: true };
+  });
+  app.delete('/tour/forderung/:id', recht, async (req) => {
+    const { id } = pId.parse(req.params), s = await ichSpieler(req), jetzt = uhr();
+    await trans((tx) => zurueckziehen(tx, s.id, id, jetzt));
+    return { ok: true };
   });
 
   // ---------- Pflege durch den Vorstand ----------
   app.get('/tour/pflege/spieler', pflege, async () => sql`
     select s.adrnr as mitglied_id, nullif(trim(coalesce(m.vorname, '') || ' ' || coalesce(m.nachname, '')), '') as mitglied, s.name, s.angelegt_am
       from tco.tour_spieler s left join tco.mitglieder m on m.adrnr = s.adrnr order by lower(s.name)`);
+  app.get('/tour/pflege/forderungen', pflege, async () => forderungenPflege(uhr()));
+  app.post('/tour/pflege/forderung/:id/absagen', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    await trans((tx) => absagen(tx, id, uhr()));
+    return { ok: true };
+  });
   app.put('/tour/pflege/name', pflege, async (req) => {
     const b = z.object({ mitglied_id: z.string().min(1).max(20), name: z.string().max(60) }).parse(req.body);
     const name = await change(req, (tx) => nameSetzen(tx, b.mitglied_id, b.name), { action: 'TOUR_NAME' }).catch(doppelt);

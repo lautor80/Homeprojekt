@@ -1038,7 +1038,8 @@ export const TCO_JOBS: JobDef[] = [
     text: 'Club-Tour: Turniere auslosen und Spiele rechnen',
     beschreibung: 'Legt das Turnier der nächsten Woche an, lost nach dem Meldeschluss (Montag 20:00) aus – Setzung nach Rangliste, freie Plätze '
       + 'füllen Computergegner –, rechnet die fälligen Spiele der Runden, trägt Sieger weiter, vergibt Ranglistenpunkte und schreibt Kraft und Form '
-      + 'der Tour-Spieler fort. Jeder Lauf holt nach, was fällig ist; „Jetzt ausführen“ tut dasselbe sofort.',
+      + 'der Tour-Spieler fort. Rechnet auch angenommene Forderungsspiele, lässt unbeantwortete Forderungen verfallen und schreibt deren Trainingspunkte gut. '
+      + 'Jeder Lauf holt nach, was fällig ist; „Jetzt ausführen“ tut dasselbe sofort.',
     bereich: 'Mein Bereich → Club-Tour',
     standardPlan: { art: 'intervall', minuten: 5 },
     recht: 'tco.tour:pflege',

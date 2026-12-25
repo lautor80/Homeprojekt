@@ -3,13 +3,14 @@ import { sql, type Tx } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { MOTOR_VERSION, ausspielen, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
 import {
-  FORM_MAX, LIVE_TEMPO, PLAENE, cpuSpieler, feldGroesse, formNach, kraftKosten, kraftProTag, profil, punkteFuer, rundenTage, setzOrdnung,
+  FORM_MAX, LIVE_TEMPO, PLAENE, cpuSpieler, feldGroesse, forderungForm, forderungKraft, formNach, kraftKosten, kraftProTag, profil, punkteFuer, rundenTage, setzOrdnung,
   turnierDerWoche, wechselMax, zufall, type CoachId, type Kategorie, type TourSpieler,
 } from '../../web/tennis/tour/regeln.js';
 import type { PlanId, Profil } from '../../web/tennis/logik/spieler.js';
 import type { FormatId } from '../../web/tennis/logik/zaehlen.js';
 import { DB, type Db } from '../verein.js';
 import { echtesTennis } from './echt.js';
+import { forderungenWerten } from './forderung.js';
 import { punkteStand } from './rangliste.js';
 import { CPU_NAMEN, berlinTag, berlinZeit, meldeschluss, nachSpiel, plusTage, tageZwischen, wocheVon } from './regeln.js';
 
@@ -20,7 +21,9 @@ import { CPU_NAMEN, berlinTag, berlinZeit, meldeschluss, nachSpiel, plusTage, ta
  *  3. Meldeschluss (Montag 20:00): auslosen – Setzung nach Rangliste, freie Plätze füllen Computergegner.
  *  4. Fällige Spiele: Eingaben einfrieren (Profile aus Spieler, Kraft, Form und Matchplan; Saat, Belag, Format),
  *     rechnen (`ausspielen`, nach jedem Punkt eine Pause für andere Anfragen), Sieger weitertragen, Punkte vergeben,
- *     Kraft und Form fortschreiben. Mit dem Finale ist das Turnier fertig.
+ *     Kraft und Form fortschreiben. Mit dem Finale ist das Turnier fertig. Auch das Spiel einer angenommenen Forderung
+ *     (forderung.ts) ist ein solches Spiel – ohne Turnier: halbe Kraft, Form als Fleißpunkte, keine Ranglistenpunkte.
+ *  4a. Forderungen: unbeantwortete verfallen lassen, Trainingspunkte gutschreiben, sobald das Ergebnis sichtbar ist.
  *  5. Echtes Tennis gutschreiben (echt.ts) – je Spieler höchstens einmal am Tag.
  * Dazu der Taktikwechsel im laufenden Spiel (`planWechseln`): hängt den Wechsel an die eingefrorenen Eingaben, rechnet das
  * Spiel neu und ersetzt alles, was das erste Rechnen bewirkt hat. Er reiht sich in dieselbe Kette ein wie die Läufe.
@@ -139,7 +142,7 @@ const seiten = (g: Record<string, unknown>): [SeiteDb, SeiteDb] => [
   { spieler: g.a_spieler as string | null, cpu: g.a_cpu as Profil | null, name: g.a_name as string | null, gesetzt: g.a_gesetzt as number | null },
   { spieler: g.b_spieler as string | null, cpu: g.b_cpu as Profil | null, name: g.b_name as string | null, gesetzt: g.b_gesetzt as number | null },
 ];
-const SPIEL = sql`id::text as id, turnier_id::text as turnier_id, runde, pos, a_spieler::text as a_spieler, a_cpu, a_name, a_gesetzt,
+const SPIEL = sql`id::text as id, turnier_id::text as turnier_id, forderung_id::text as forderung_id, runde, pos, a_spieler::text as a_spieler, a_cpu, a_name, a_gesetzt,
   b_spieler::text as b_spieler, b_cpu, b_name, b_gesetzt, termin, saat, duell, ergebnis, sieger, status, stand, gebucht`;
 /** was das Rechnen bei einem Tour-Spieler gebucht hat: abgezogene Kraft und Änderung der Form */
 interface Gebucht { kraft: number; form: number }
@@ -160,14 +163,17 @@ export async function einfrieren(id: string, jetzt: Date, format: FormatId = ein
                             and pos in (${pos * 2}, ${pos * 2 + 1}) and status <> 'fertig'`;
     if (vor.n) return false;
     const heute = berlinTag(jetzt), profile: (Profil | null)[] = [], namen: (string | null)[] = [];
-    for (const s of seiten(g)) {
+    // Forderungsspiel: Der Matchplan je Seite steht an der Forderung, nicht an einer Turniermeldung
+    const [fo] = g.forderung_id ? await tx`select plan_von, plan_an from tco.tour_forderungen where id = ${g.forderung_id}` : [];
+    for (const [i, s] of seiten(g).entries()) {
       if (s.spieler) {
         const [p] = await tx`select s.name, s.daten, s.kraft, s.form, s.kraft_stand::text as kraft_stand, s.trainer,
                                     (select m.plan from tco.tour_meldungen m where m.turnier_id = ${g.turnier_id} and m.spieler_id = s.id) as plan
                                from tco.tour_spieler s where s.id = ${s.spieler} for update`;
         const kraft = kraftAm(p as never, heute);
         await tx`update tco.tour_spieler set kraft = ${kraft}, kraft_stand = greatest(kraft_stand, ${heute}::date) where id = ${s.spieler}`;
-        profile.push(profil({ ...(p.daten as TourSpieler), name: p.name as string }, kraft, p.form as number, ((p.plan as PlanId | null) ?? 'sicher'), p.trainer as CoachId | null));
+        const plan = ((fo ? (i === 0 ? fo.plan_von : fo.plan_an) : p.plan) as PlanId | null) ?? 'sicher';
+        profile.push(profil({ ...(p.daten as TourSpieler), name: p.name as string }, kraft, p.form as number, plan, p.trainer as CoachId | null));
         namen.push(p.name as string);
       } else {
         profile.push(s.cpu);
@@ -190,10 +196,17 @@ async function abschliessen(id: string, ergebnis: DuellErgebnis | null, sieger: 
   return trans(async (tx) => {
     const [g] = await tx`select ${SPIEL} from tco.tour_spiele where id = ${id} for update`;
     if (!g || (ersatz ? g.status !== 'fertig' || g.stand !== ersatz.stand : g.status === 'fertig')) return null;
-    const [t] = await tx`select id::text as id, woche::text as woche, kategorie, runden from tco.tour_turniere where id = ${g.turnier_id}`;
+    // Forderungsspiel: kein Turnier – halbe Kraft, Form als Fleißpunkte, keine Punkte und keine nächste Runde
+    const fo = g.forderung_id !== null;
+    const [t] = fo ? [{ id: null, woche: null, kategorie: 250, runden: 1 }] : await tx`select id::text as id, woche::text as woche, kategorie, runden from tco.tour_turniere where id = ${g.turnier_id}`;
     const runde = g.runde as number, runden = t.runden as number, kat = t.kategorie as Kategorie, sichtbar = nachSpiel(g.termin as Date), paar = seiten(g);
     const ziel = Math.floor((g.pos as number) / 2);
-    if (ersatz) {
+    if (ersatz && fo) {
+      // sind die Trainingspunkte schon gutgeschrieben (Ergebnis sichtbar), bleibt das Ergebnis, wie es ist
+      const [f] = await tx`select status from tco.tour_forderungen where id = ${g.forderung_id} for update`;
+      if (f?.status !== 'angenommen') throw new BusinessError('Das Spiel ist schon gewertet – der Matchplan lässt sich nicht mehr wechseln.');
+    }
+    if (ersatz && !fo) {
       const [folge] = await tx`select status from tco.tour_spiele where turnier_id = ${t.id} and runde = ${runde + 1} and pos = ${ziel} for update`;
       if (folge && folge.status !== 'offen') throw new BusinessError('Die nächste Runde hat schon begonnen – der Matchplan lässt sich nicht mehr wechseln.');
       // Punkte aus dem ersten Rechnen: die des Verlierers, im Finale auch die des Siegers
@@ -211,7 +224,8 @@ async function abschliessen(id: string, ergebnis: DuellErgebnis | null, sieger: 
         // Stand ohne dieses Spiel (beim ersten Rechnen ist nichts zurückzunehmen)
         const kraft0 = Math.min(100, (p.kraft as number) + (alt[i]?.kraft ?? 0));
         const form0 = Math.max(-FORM_MAX, Math.min(FORM_MAX, zehntel((p.form as number) - (alt[i]?.form ?? 0))));
-        const kraft = Math.max(0, kraft0 - kraftKosten(ergebnis.saetze.length, ergebnis.spiele, d, c)), form = formNach(form0, i === sieger, d, c);
+        const kosten = (fo ? forderungKraft : kraftKosten)(ergebnis.saetze.length, ergebnis.spiele, d, c);
+        const kraft = Math.max(0, kraft0 - kosten), form = (fo ? forderungForm : formNach)(form0, i === sieger, d, c);
         await tx`update tco.tour_spieler set kraft = ${kraft}, form = ${form} where id = ${s.spieler}`;
         gebucht[i] = { kraft: kraft0 - kraft, form: zehntel(form - form0) };
       }
@@ -219,6 +233,7 @@ async function abschliessen(id: string, ergebnis: DuellErgebnis | null, sieger: 
     await tx`update tco.tour_spiele set status = 'fertig', sieger = ${sieger}, ergebnis = ${ergebnis ? tx.json(ergebnis as never) : null},
                                         gebucht = ${tx.json(gebucht as never)} where id = ${id}`;
     if (ersatz) await tx`update tco.tour_spiele set duell = ${tx.json(ersatz.duell as never)}, stand = stand + 1 where id = ${id}`;
+    if (fo) return { fertig: false };
     const werten = async (s: SeiteDb, gewonnen: number) => {
       if (!s.spieler && !s.cpu) return;
       await tx`insert into tco.tour_punkte (turnier_id, woche, spieler_id, cpu_name, punkte, runden_gewonnen, sieg, sichtbar_ab)
@@ -329,6 +344,7 @@ async function schritte(jetzt: Date, opt: LaufOpt): Promise<LaufErgebnis> {
   await erholen(jetzt);
   const ausgelost = await auslosen(jetzt);
   const { gerechnet, fertig } = await spieleRechnen(jetzt, opt);
+  await forderungenWerten(jetzt);
   // zuletzt: Ein Fehler in einer fremden Quelle (Buchungen, Spielberichte) hält die Turniere nicht auf
   const echt = (await echtesTennis(jetzt)).gutschriften;
   if (opt.log && (angelegt || ausgelost || gerechnet || echt)) opt.log(`${angelegt} Turnier(e) angelegt, ${ausgelost} ausgelost, ${gerechnet} Spiel(e) gerechnet, ${fertig} Turnier(e) beendet, ${echt} Gutschrift(en) aus echtem Tennis.`);

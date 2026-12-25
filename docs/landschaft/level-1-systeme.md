@@ -307,7 +307,7 @@ flowchart LR
 | sport | 44 |
 | teilnehmer | 7 |
 | tennis | 2 |
-| tour | 16 |
+| tour | 23 |
 | trainingsplan | 4 |
 | turnier | 45 |
 | umfragen | 13 |

@@ -1,0 +1,38 @@
+Geräusche des Tennissimulators (Schlag und Aufsprung)
+=====================================================
+
+Stand: 25.12.2026
+
+Echte Aufnahmen vom Tennisplatz, alle unter Creative Commons Zero (CC0 1.0, gemeinfrei gestellt:
+kopieren, ändern, weitergeben, auch gewerblich, ohne Nennung) – https://creativecommons.org/publicdomain/zero/1.0/deed.de
+Bezogen am 25.12.2026 von Freesound (https://freesound.org), jeweils die Vorhör-Datei (MP3) der genannten Seite.
+Die Lizenz steht auf der jeweiligen Seite.
+
+Dateien
+-------
+Datei             Quelle                                                                  Urheber     Ausschnitt
+schlag-1.wav      "Tennis Ball being hit"  https://freesound.org/people/jacklilley/sounds/338122/   jacklilley  Schlag bei 4,05 s
+schlag-2.wav      "Tennis Ball being hit"  https://freesound.org/people/jacklilley/sounds/338122/   jacklilley  Schlag bei 7,85 s
+schlag-3.wav      "Tennis Ball being hit"  https://freesound.org/people/jacklilley/sounds/338122/   jacklilley  Schlag bei 11,74 s
+schlag-4.wav      "Tennis-Ball-Hit"        https://freesound.org/people/kletton97/sounds/710041/    kletton97   Schlag bei 0,48 s
+aufsprung-1.wav   "TennisBallBounce.wav"   https://freesound.org/people/drivr3joe/sounds/533410/    drivr3joe   Aufsprung bei 0,73 s
+aufsprung-2.wav   "TennisBallBounce.wav"   https://freesound.org/people/drivr3joe/sounds/533410/    drivr3joe   Aufsprung bei 2,56 s
+aufsprung-3.wav   "TennisBallBounce.wav"   https://freesound.org/people/drivr3joe/sounds/533410/    drivr3joe   Aufsprung bei 4,58 s
+aufsprung-4.wav   "TennisBallBounce.wav"   https://freesound.org/people/drivr3joe/sounds/533410/    drivr3joe   Aufsprung bei 6,52 s
+
+Geändert (für alle Dateien gleich, mit ffmpeg und Python/numpy):
+- nach Mono, 44,1 kHz, 16 Bit PCM (WAV) gewandelt – WAV, weil es jeder Browser liest (auch Safari auf dem iPhone)
+  und anders als MP3 keine Stille am Anfang mitbringt
+- einzelner Schlag bzw. Aufsprung herausgeschnitten: Beginn 1 ms vor dem Einsatz, 0,5 ms eingeblendet,
+  Länge 0,30 s (Schlag) bzw. 0,25 s (Aufsprung), die letzten 40 ms ausgeblendet
+- Spitze auf -1 dBFS gebracht
+Sonst nichts: keine Filter, kein Hall, nichts gemischt. Alle Beläge nutzen dieselben Aufsprünge; Lautstärke,
+Tonhöhe und Dämpfung je Schlag und Belag stellt erst der Simulator beim Abspielen ein
+(modules/tco/web/tennis/tonRegeln.ts). Auf welchem Belag der Aufsprung aufgenommen wurde, nennt die Quelle nicht.
+
+Ersetzen
+--------
+Eine bessere Aufnahme unter demselben Namen ablegen (kurz, Mono, Einsatz gleich am Anfang, unter 100 kB) oder
+weitere Namen in modules/tco/web/tennis/tonRegeln.ts eintragen, und hier Quelle, Urheber, Lizenz, Datum und
+Änderungen nennen. Nur Aufnahmen mit CC0 oder gemeinfrei; CC BY nur mit genauer Nennung hier. Der Test "Ton" in
+server/test/tco_tennis.test.ts prüft, dass jede Datei hier genannt ist.

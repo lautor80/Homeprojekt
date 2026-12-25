@@ -135,10 +135,27 @@ Alles unter `modules/tco/web/tennis/`. Die Logik kennt weder Browser noch Bildsc
 | `logik/spiel.ts` | Match, Coaching oder Training über mehrere Punkte |
 | `szene/` | 3D-Ansicht mit three.js: Platz und Umgebung (`welt.ts`), Spielfigur aus Modelldateien mit aufgenommenen Bewegungen und errechneten Schlägen (`figur.ts`, Lader `figurLader.ts`; einfache errechnete Figur `figurEinfach.ts` für Ballkinder, Linienrichter und als Ersatz, solange oder falls das Modell nicht lädt), Kamera, Ball, Zielzonen (`szene.ts`) |
 | `Platz.tsx`, `Tennis.tsx` | Spielfeld mit Bedienung und Anzeigen, Startseite mit Profil und Auswertung. `Tennis` hat die Eigenschaften `eingebettet` (Reiter der Club-Tour: Baustein `Eingebettet` des Seitenrahmens – Untertitel und Ton stehen in einer Kopfzeile, ein laufendes Spiel nutzt die Resthöhe), `onTrainingspunkt` (die Club-Tour lädt danach ihren Stand neu), `tourSpieler` (die eigene Figur; ersetzt eingebettet das gespeicherte Profil), `kopf` (Inhalt über der Startseite: Hinweis „Spieler anlegen“ oder Spruch des Coachs) und `wocheHoechstens` (Wochengrenze der Trainingspunkte). `Platz` bekommt mit `aussehen` das Aussehen der eigenen Figur. Knopf und Dialog „Mein Profil“ gibt es nur noch ohne `eingebettet` |
-| `ton.ts` | Geräusche aus dem Browser erzeugt |
+| `ton.ts`, `tonRegeln.ts` | Geräusche: Schlag und Aufsprung als kurze Aufnahmen, Netz, Punkt und Auswahl im Browser erzeugt (siehe „Geräusche“) |
 
-**Nichts wird von außen geladen:** Oberflächen des Platzes werden beim Start gezeichnet, die Figuren kommen als Modelldateien vom Portal selbst (`web/public/tennis/figuren/`, zusammen rund 5 MB, erste Figur rund 1,4 MB; erzeugt mit `scripts/tennis-figuren/`, MakeHuman-Daten unter CC0, Lizenz liegt bei), Geräusche entstehen im Browser. Die Content-Security-Policy bleibt unverändert. three.js (Entwicklungsabhängigkeit, wird
+**Nichts wird von außen geladen:** Oberflächen des Platzes werden beim Start gezeichnet, die Figuren kommen als Modelldateien vom Portal selbst (`web/public/tennis/figuren/`, zusammen rund 5 MB, erste Figur rund 1,4 MB; erzeugt mit `scripts/tennis-figuren/`, MakeHuman-Daten unter CC0, Lizenz liegt bei), die Aufnahmen für Schlag und Aufsprung ebenso (`web/public/tennis/ton/`, 11 Dateien, zusammen rund 120 kB, CC0), die übrigen Geräusche entstehen im Browser. Die Content-Security-Policy bleibt unverändert. three.js (Entwicklungsabhängigkeit, wird
 mitgebaut) steckt nur im nachgeladenen Stück der App, nicht im Startpaket.
+
+
+### Geräusche
+
+| Geräusch | Woher |
+|---|---|
+| Schlag | Aufnahmen vom Tennisplatz: `schlag-1.wav` bis `schlag-4.wav` |
+| Aufsprung | Aufnahmen vom Tennisplatz: `aufsprung-1.wav` bis `aufsprung-4.wav`, für alle Beläge; je Belag anders abgespielt |
+| Netz, Punkt gewonnen oder verloren, Auswahl | im Browser erzeugt (WebAudio) |
+
+- **Stand der Aufnahmen (25.12.2026):** echte Aufnahmen vom Tennisplatz von Freesound, alle CC0 1.0: vier Schläge (jacklilley, kletton97) und vier Aufsprünge (drivr3joe). Alle Beläge nutzen dieselben Aufsprünge, den Unterschied macht `aufsprungKlang` (Sand tiefer und gedämpft). Quelle, Urheber und Ausschnitt je Datei: `web/public/tennis/ton/LIZENZ.txt`.
+- **Ersetzen:** bessere Aufnahme unter demselben Namen ablegen und `LIZENZ.txt` ergänzen; weitere Aufnahmen in `TON_DATEIEN` (`tonRegeln.ts`) eintragen, sie wechseln sich ab. Nur CC0 oder gemeinfrei (CC BY nur mit genauer Nennung), kurz, Mono, Einsatz gleich am Anfang, unter 100 kB. WAV liest jeder Browser und hat keine Stille am Anfang; MP3 und M4A gehen auch, Ogg nicht verlässlich (Safari auf dem iPhone).
+- **Laden:** Die Dateien werden beim Betreten des Platzes geholt und gelesen (`Ton.vorladen`, nur bei eingeschaltetem Ton; ohne `vorladen` beim ersten Geräusch). Die Tonausgabe entsteht erst beim ersten Geräusch, weil der Browser Ton erst nach einer Eingabe erlaubt. Tonausgabe und Aufnahmen teilen sich alle Plätze.
+- **Abwechslung** (`tonRegeln.ts`, `Ton.probe`): Aufnahmen wechseln sich ab, Tempo ±5 %, Lautstärke ±10 %. Der Schlag wird mit der Abfluggeschwindigkeit lauter und heller; Aufschlag und Druckschlag lauter, Slice und Stopp leiser und gedämpft, Volley kürzer und heller, Rahmentreffer tief und dumpf. Der Aufsprung richtet sich nach dem Belag (`Ton.belag`): Sand gedämpft, Halle und Hartplatz hell und kurz.
+- **Ersatz:** Fehlt eine Datei oder lässt sie sich nicht lesen, erzeugt der Browser Schlag und Aufsprung wie früher. Das wird einmal gemeldet (`fehlerMelden`).
+- **Zuschauen in der Club-Tour** (`tour/Zuschauen.tsx`) nutzt dieselbe Klasse, übergibt aber noch keine Schlagart und keinen Belag (Aufsprung klingt dort wie auf Sand).
+- Der Test „Ton“ in `server/test/tco_tennis.test.ts` prüft Dateien, Lizenzeintrag und die Regeln.
 
 ## Server
 

@@ -65,7 +65,8 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
   });
   const [bereit, setBereit] = useState(!lektion);
   Object.assign(z.current, { art, auf, vor, pause, tipp });
-  klang.current.an = ton;
+  klang.current.an = ton; klang.current.belag = opt.belag;
+  useEffect(() => { klang.current.vorladen(); }, [ton]);
   const halten = opt.modus !== 'match' || zeit === 'halt';
   const grad = GRADE[opt.grad ?? 'einsteiger'], istLektion = !!lektion;
   const geschafft = () => {
@@ -180,7 +181,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
       if (dt > 0 || p.ereignisse.length) {
         for (const e of sp.weiter(dt)) {
           if (e.typ === 'schlag') {
-            klang.current.schlag(e.hart);
+            klang.current.schlag(e.hart, { art: e.art, aufschlag: e.aufschlag, volley: e.kontakt.volley, rahmen: e.treff === 'rahmen' });
             if (e.seite === 0) {
               zc.stellung = null;
               setHud((h) => ({ ...h, amZug: false, gewaehlt: false, analyse: null, urteil: sp.letztes, stellbar: true, meldung: null, treffen: false, treff: e.treff ?? null, lauf: null, warnung: null }));

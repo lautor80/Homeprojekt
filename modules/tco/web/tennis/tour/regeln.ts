@@ -336,6 +336,33 @@ export function formNach(form: number, sieg: boolean, s: TourSpieler, coachId?: 
   const schritt = sieg ? (coachEffekt(coachId, 'formSieg') ? 2.5 : 2) : (coachEffekt(coachId, 'formNiederlage') ? -1 : -1.5);
   return klemme(Math.round((form + schritt * f) * 10) / 10, -FORM_MAX, FORM_MAX);
 }
+// ---------- Forderungsspiele ----------
+/**
+ * Forderungsspiel außer der Reihe: zählt für Form, Kraft und Trainingspunkte, nie für die Rangliste.
+ *  - jeWoche: so viele gewertete Forderungsspiele hat ein Spieler höchstens je Woche (als Fordernder und Geforderter zusammen);
+ *    gegen denselben Gegner höchstens eines je Woche
+ *  - offenMax: so viele eigene Forderungen dürfen zugleich auf Antwort warten; tageOffen: danach verfällt eine Forderung
+ *  - kraftMin: Kraft in Prozent, die man zum Fordern und zum Annehmen mindestens braucht
+ *  - kraft: Anteil der Kraft, die ein gleich langes Turnierspiel kostet
+ *  - formSieg / formNiederlage: Fleißpunkte für die Form – auch die Niederlage bringt etwas (Turnier: +2 / −1,5)
+ *  - punkteSieg / punkteNiederlage: Trainingspunkte, gutgeschrieben sobald das Ergebnis sichtbar ist
+ *  - vorlaufMin: frühestens so viele Minuten nach dem Annehmen beginnt das Spiel (zur nächsten vollen Viertelstunde)
+ */
+export const FORDERUNG = {
+  jeWoche: 2, offenMax: 3, tageOffen: 3, kraftMin: 30, kraft: 0.5, formSieg: 1, formNiederlage: 0.3, punkteSieg: 2, punkteNiederlage: 1, vorlaufMin: 10,
+} as const;
+/** Kraftverlust eines Forderungsspiels: die Hälfte eines gleich langen Turnierspiels (mit Ausdauer, Skill und Coach), mindestens 1 */
+export const forderungKraft = (saetze: number, spiele: number, s: TourSpieler, coachId?: CoachId | null): number =>
+  Math.max(1, Math.round(kraftKosten(saetze, spiele, s, coachId) * FORDERUNG.kraft));
+/** Form nach einem Forderungsspiel: Sieg +1 (mit dem Coach für Formgewinn ein Viertel mehr), Niederlage +0,3; „Ruhig“ halbiert beides */
+export function forderungForm(form: number, sieg: boolean, s: TourSpieler, coachId?: CoachId | null): number {
+  const f = s.zuege.includes('ruhig') ? 0.5 : 1;
+  const schritt = sieg ? FORDERUNG.formSieg * (coachEffekt(coachId, 'formSieg') ? 1.25 : 1) : FORDERUNG.formNiederlage;
+  return klemme(Math.round((form + schritt * f) * 10) / 10, -FORM_MAX, FORM_MAX);
+}
+/** Trainingspunkte für ein Forderungsspiel */
+export const forderungPunkte = (sieg: boolean): number => (sieg ? FORDERUNG.punkteSieg : FORDERUNG.punkteNiederlage);
+
 /** Neuer Spieler mit Grundwerten; die Startpunkte verteilt der Mensch selbst */
 export function neuerSpieler(name: string): TourSpieler {
   return {

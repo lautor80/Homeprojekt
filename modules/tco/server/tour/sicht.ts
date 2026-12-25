@@ -3,7 +3,7 @@ import { MOTOR_VERSION, type DuellErgebnis, type DuellOpt } from '../../web/tenn
 import type { PlanId } from '../../web/tennis/logik/spieler.js';
 import { DB, type Db } from '../verein.js';
 import { liveStelle, naechstesSpiel, planVon, wechselUebrig } from './ablauf.js';
-import { SPIEL_MINUTEN, meldeschluss, nachSpiel, plusTage } from './regeln.js';
+import { SPIEL_MINUTEN, meldeschluss, nachSpiel, plusTage, wocheVon } from './regeln.js';
 
 /**
  * Club-Tour – was die Oberfläche sieht (TurnierKurz, SpielKurz, Spiel). Ein Spiel gilt ab dem Termin für die Dauer des
@@ -18,6 +18,7 @@ export interface SeiteKurz { name: string; cpu: boolean; ich: boolean; gesetzt: 
 export interface SpielKurz {
   id: string; runde: number; pos: number; termin: string; status: 'offen' | 'laeuft' | 'fertig';
   a: SeiteKurz | null; b: SeiteKurz | null; saetze: [number, number][] | null; sieger: 0 | 1 | null;
+  /** true: Forderungsspiel außer der Reihe (kein Turnier) */ forderung?: boolean;
 }
 type Zeile = Record<string, unknown>;
 
@@ -67,7 +68,7 @@ export async function kalender(woche: string, zurueck: number, voraus: number, i
   return l;
 }
 
-export const spielFelder = () => DB`g.id::text as id, g.turnier_id::text as turnier_id, g.runde, g.pos, g.a_spieler::text as a_spieler, g.a_cpu, g.a_name, g.a_gesetzt,
+export const spielFelder = () => DB`g.id::text as id, g.turnier_id::text as turnier_id, g.forderung_id::text as forderung_id, g.runde, g.pos, g.a_spieler::text as a_spieler, g.a_cpu, g.a_name, g.a_gesetzt,
   g.b_spieler::text as b_spieler, g.b_cpu, g.b_name, g.b_gesetzt, g.termin, g.duell, g.ergebnis, g.sieger, g.status, g.stand`;
 const sichtbarFertig = (g: Zeile, jetzt: Date) => g.status === 'fertig' && nachSpiel(g.termin as Date) <= jetzt;
 /** Ist die Seite eines Spiels schon zu sehen? In späteren Runden erst, wenn das Spiel davor im Tableau entschieden ist. */
@@ -87,6 +88,7 @@ function spielKurz(g: Zeile, alle: Map<string, Zeile>, ich: string | null, jetzt
   return {
     id: g.id as string, runde: g.runde as number, pos: g.pos as number, termin: (g.termin as Date).toISOString(), status: spielStatus(g, jetzt),
     a: seite(g, 0, alle, ich, jetzt), b: seite(g, 1, alle, ich, jetzt), saetze: fertig && e ? e.saetze : null, sieger: fertig ? (g.sieger as 0 | 1 | null) : null,
+    ...(g.forderung_id ? { forderung: true } : {}),
   };
 }
 async function spieleRoh(turnierId: string, db: Db): Promise<{ liste: Zeile[]; alle: Map<string, Zeile> }> {
@@ -99,10 +101,12 @@ export async function spieleLesen(turnierId: string, ich: string | null, jetzt: 
 }
 /** nächstes oder gerade laufendes eigenes Spiel */
 export async function meinSpiel(ich: string, jetzt: Date, db: Db = DB): Promise<SpielKurz | null> {
-  const [g] = await db`select g.id::text as id, g.turnier_id::text as turnier_id from tco.tour_spiele g
+  const [g] = await db`select ${spielFelder()} from tco.tour_spiele g
                         where (g.a_spieler = ${ich} or g.b_spieler = ${ich}) and (g.status <> 'fertig' or g.termin > ${new Date(jetzt.getTime() - SPIEL_MINUTEN * 60000)})
-                        order by g.termin, g.runde limit 1`;
+                        order by g.termin, g.runde limit 1` as unknown as Zeile[];
   if (!g) return null;
+  // Forderungsspiel: steht für sich, beide Seiten sind von Anfang an bekannt
+  if (!g.turnier_id) return spielKurz(g, new Map(), ich, jetzt);
   const { liste, alle } = await spieleRoh(g.turnier_id as string, db);
   const z = liste.find((x) => x.id === g.id)!, k = spielKurz(z, alle, ich, jetzt);
   // das eigene Weiterkommen ist erst zu sehen, wenn das Spiel davor im Tableau entschieden ist
@@ -121,6 +125,14 @@ function wechselSicht(g: Zeile, k: SpielKurz, jetzt: Date): { uebrig: number; mo
   return { uebrig, moeglich: uebrig > 0 && duell.version === MOTOR_VERSION && offen, plan: planVon(duell, seite) };
 }
 
+/** Ein Forderungsspiel gehört zu keinem Turnier – für die Bühne steht an dessen Stelle nur der Name „Forderungsspiel“ */
+function forderungsTurnier(g: Zeile, jetzt: Date): TurnierKurz {
+  return {
+    id: null, woche: wocheVon(g.termin as Date), name: 'Forderungsspiel', kategorie: 250, status: sichtbarFertig(g, jetzt) ? 'fertig' : 'laeuft', feld: 2, gemeldet: 2,
+    ichGemeldet: false, meinPlan: null, meldeschluss: (g.termin as Date).toISOString(), meinErgebnis: null, sieger: null,
+  };
+}
+
 /**
  * Ein Spiel zum Zuschauen: Eingaben des Duells ab Spielbeginn, Ergebnis sobald gerechnet. `stand` zählt jedes Neurechnen
  * (Taktikwechsel); `nachspielbar` ist false, wenn das Spiel mit einer anderen Version des Motors gerechnet wurde – dann
@@ -129,7 +141,9 @@ function wechselSicht(g: Zeile, k: SpielKurz, jetzt: Date): { uebrig: number; mo
 export async function spielLesen(id: string, ich: string | null, jetzt: Date, db: Db = DB) {
   const [g] = await db`select ${spielFelder()} from tco.tour_spiele g where g.id = ${id}` as unknown as Zeile[];
   if (!g) return null;
-  const [[turnier], { alle }] = await Promise.all([turniereLesen({ id: g.turnier_id as string }, ich, jetzt, db), spieleRoh(g.turnier_id as string, db)]);
+  const [[turnier], { alle }] = g.turnier_id
+    ? await Promise.all([turniereLesen({ id: g.turnier_id as string }, ich, jetzt, db), spieleRoh(g.turnier_id as string, db)])
+    : [[{ ...forderungsTurnier(g, jetzt), runden: 1 }], { alle: new Map<string, Zeile>() }];
   const k = spielKurz(g, alle, ich, jetzt), begonnen = (g.termin as Date) <= jetzt;
   const ids = [k.a ? g.a_spieler : null, k.b ? g.b_spieler : null].filter(Boolean) as string[];
   const bilder = new Map((ids.length ? await db`select id::text as id, daten from tco.tour_spieler where id = any(${ids}::bigint[])` : [])

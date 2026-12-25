@@ -15,6 +15,9 @@ import { GRADE, TIMING, laufGuete, treffGuete } from '../../modules/tco/web/tenn
 import type { Punkt } from '../../modules/tco/web/tennis/logik/ablauf.js';
 import { grosserPunkt, neuerStand, punkt, punkteText } from '../../modules/tco/web/tennis/logik/zaehlen.js';
 import { zusammen } from '../../modules/tco/web/tennis/speicher.js';
+import { TON_DATEIEN, aufsprungKlang, schlagKlang } from '../../modules/tco/web/tennis/tonRegeln.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const U: Umfeld = { profile: [EIGENES_PROFIL, GEGNER[3]], belag: BELAEGE.sand };
 const lage = (o: Partial<Lage['kontakt']>, gegner: [number, number]): Lage => ({
@@ -559,4 +562,32 @@ test('Spielstand: je Benutzer, geprüft, nur mit Recht', async () => {
   assert.equal((await anna('PUT', T, { daten: { ...neu, einst: { ...neu.einst, grad: 'weltmeister' } } })).status, 400);
   assert.equal((await anna('PUT', T, { daten: { ...neu, tutorial: 'ja' } })).status, 400);
   assert.equal((await anna('PUT', T, { daten: { ...neu, uebungen: { cross: { beste: 88, sterne: 3, versuche: 3, grad: 3 } } } })).status, 400);
+});
+
+test('Ton: jede Aufnahme liegt vor (kurz, Mono, WAV), steht mit Quelle in LIZENZ.txt, und harte Schläge klingen lauter als Slice und Stopp', () => {
+  const ort = path.join(import.meta.dirname, '../../web/public/tennis/ton'), lizenz = fs.readFileSync(path.join(ort, 'LIZENZ.txt'), 'utf8');
+  const namen = [...new Set(Object.values(TON_DATEIEN).flat())];
+  assert.deepEqual(fs.readdirSync(ort).filter((n) => n !== 'LIZENZ.txt').sort(), [...namen].sort(), 'keine Datei ohne Eintrag, kein Eintrag ohne Datei');
+  for (const n of namen) {
+    const d = fs.readFileSync(path.join(ort, n));
+    assert.ok(lizenz.includes(n), `${n} steht in LIZENZ.txt`);
+    assert.ok(d.length < 100_000, `${n} ist klein`);
+    if (!n.endsWith('.wav')) continue;
+    assert.equal(d.toString('latin1', 0, 4) + d.toString('latin1', 8, 12), 'RIFFWAVE', `${n} ist WAV`);
+    assert.deepEqual([d.readUInt16LE(20), d.readUInt16LE(22), d.readUInt16LE(34)], [1, 1, 16], `${n}: PCM, Mono, 16 Bit`);
+    const sek = (d.length - 44) / 2 / d.readUInt32LE(24);
+    assert.ok(sek > 0.05 && sek < 0.5, `${n}: ${sek} s`);
+    // Einsatz gleich am Anfang (sonst kommt das Geräusch nach dem Bild), keine Übersteuerung
+    let spitze = 0, einsatz = -1;
+    for (let i = 44; i + 1 < d.length; i += 2) { const v = Math.abs(d.readInt16LE(i)) / 32768; if (v > spitze) spitze = v; if (einsatz < 0 && v > 0.1) einsatz = (i - 44) / 2 / d.readUInt32LE(24); }
+    assert.ok(spitze > 0.5 && spitze < 0.999, `${n}: Spitze ${spitze}`);
+    assert.ok(einsatz >= 0 && einsatz < 0.005, `${n}: Einsatz nach ${einsatz} s`);
+  }
+  const hart = schlagKlang(34, { art: 'druck' }), slice = schlagKlang(20, { art: 'slice' }), stopp = schlagKlang(12, { art: 'stopp' });
+  assert.ok(hart.laut > slice.laut && slice.laut > stopp.laut && hart.rate > slice.rate);
+  assert.ok(hart.tiefpass === 0 && slice.tiefpass > 0, 'Slice klingt dumpfer');
+  assert.ok(schlagKlang(60, { aufschlag: true }).laut <= 1 && schlagKlang(0).laut > 0.2, 'nie übersteuert, nie stumm');
+  assert.ok(schlagKlang(25, { art: 'topspin', rahmen: true }).rate < schlagKlang(25, { art: 'topspin' }).rate, 'Rahmentreffer klingt tiefer');
+  assert.ok(aufsprungKlang('sand').tiefpass > 0 && aufsprungKlang('hart').tiefpass === 0, 'Sand dumpfer als Hartplatz');
+  for (const b of ['sand', 'halle', 'hart'] as const) assert.ok(aufsprungKlang(b).laut < schlagKlang(25).laut, 'Aufsprung leiser als der Schlag');
 });
