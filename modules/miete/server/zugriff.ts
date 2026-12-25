@@ -50,6 +50,12 @@ export async function wohnungen(req: FastifyRequest, o: number): Promise<Set<num
   return b.has(o) ? b.get(o)! : new Set();
 }
 
+/** aus den zugänglichen Häusern die ohne Beschränkung auf einzelne Wohnungen */
+export async function ganzeHaeuser<T extends { id: number }>(req: FastifyRequest, hs: T[]): Promise<T[]> {
+  const b = await bereichVon(req);
+  return b ? hs.filter((h) => b.get(h.id) === null) : hs;
+}
+
 /** Zähler sichtbar: ganzes Haus, Zähler einer erlaubten Wohnung oder Zähler des Hauses ohne Wohnung */
 export const zaehlerSichtbar = (w: Set<number> | null, einheitId: number | null) => !w || einheitId == null || w.has(einheitId);
 
@@ -62,6 +68,8 @@ export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig –
 const NUR_WOHNUNG = new Set([
   'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich',
   'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'DELETE /ablesungen/:id',
+  // Übersicht und Bestätigen gelten für alle Häuser: Die Routen lassen nur Häuser mit vollem Zugriff zu
+  'GET /cockpit', 'POST /zahlungen/bestaetigen',
   'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status',
   // Datei eines verknüpften Paperless-Dokuments: die Prüfung je Dokument macht dokumentzugriff.ts (eigene Abrechnung, Verträge eigener Zähler)
   'GET /paperless/:id/datei',
@@ -83,6 +91,7 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/konditionen/:id': async (id) => { const [k] = await sql`select vertrag_id from miete.konditionen where id = ${id}`; return k ? ueberVertrag(k.vertrag_id as number) : []; },
   '/kostenarten/:id': (id) => sql`select objekt_id, null::int as einheit_id from miete.kostenarten where id = ${id}`,
   '/zahlungen/:id': async (id) => { const [z] = await sql`select vertrag_id from miete.zahlungen where id = ${id}`; return z ? ueberVertrag(z.vertrag_id as number) : []; },
+  '/zahlungen/:id/fehlt': async (id) => { const [z] = await sql`select vertrag_id from miete.zahlungen where id = ${id}`; return z ? ueberVertrag(z.vertrag_id as number) : []; },
   '/kosten/:id': (id) => sql`select objekt_id, null::int as einheit_id from miete.kosten where id = ${id}`,
   '/kosten/:id/beleg': (id) => sql`select objekt_id, null::int as einheit_id from miete.kosten where id = ${id}`,
   '/zaehler/:id': ueberZaehler,

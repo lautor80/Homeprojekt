@@ -38,6 +38,8 @@ export interface Kondition { id: number; gueltig_ab: string; kaltmiete: number; 
 export interface Vertrag {
   id: number; nummer: string; einheit_id: number; einheit: string; name: string; email: string | null; telefon: string | null; anschrift: string | null;
   beginn: string; ende: string | null; personen: number; notiz: string | null; konditionen: Kondition[];
+  /** erster Monat mit automatisch gebuchter Miete; null = aus */
+  auto_ab?: string | null;
 }
 export interface Kostenart { id: number; bezeichnung: string; umlagefaehig: boolean; schluessel: Schluessel; zaehler_id: number | null; grundanteil: number; rest_einheit_id: number | null; gemeinsam_schluessel: GemeinsamSchluessel; anteile: Record<number, number>; p35a: boolean; sort: number; aktiv: boolean }
 export interface Ablesung { id: number; datum: string; stand: number; notiz: string | null;

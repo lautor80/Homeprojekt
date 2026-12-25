@@ -73,7 +73,7 @@ export interface AufteilungDruck {
   /** Kostenart → Teilung des gemeinsamen Verbrauchs (nur Schlüssel „verbrauch“) und Grundkosten in % */
   arten: Record<number, { gemeinsam: GemeinsamSchluessel | null; grundanteil: number }>;
   positionen: Position[];
-  abrechnungen: { name: string; einheit: string; von: string; bis: string; kosten: number; vorauszahlungen: number; ergebnis: number; neuerAbschlag: number }[];
+  abrechnungen: { name: string; einheit: string; von: string; bis: string; kosten: number; vorauszahlungen: number; angenommenNk?: number; ergebnis: number; neuerAbschlag: number }[];
   hinweise: string[];
 }
 
@@ -148,7 +148,7 @@ export function aufteilungHtml(a: AufteilungDruck, farbe = '#0a6ed1'): string {
       ${a.abrechnungen.length ? `<div><h2>Abrechnung je Mietverhältnis</h2><table class="abr">
         <thead><tr><th>Mieter</th><th>Zeitraum</th><th class="b">Nebenkosten</th><th class="b">Vorauszahlungen</th><th class="b">Ergebnis</th><th class="b">Vorschlag Abschlag</th></tr></thead>
         <tbody>${a.abrechnungen.map((x) => `<tr><td>${esc(x.name)} <span class="klein">${esc(x.einheit)}</span></td><td style="white-space:nowrap">${dat(x.von)} – ${dat(x.bis)}</td><td class="b">${eur(x.kosten)}</td>
-          <td class="b">${eur(x.vorauszahlungen)}</td><td class="b"><b>${x.ergebnis > 0.005 ? `Nachzahlung ${eur(x.ergebnis)}` : x.ergebnis < -0.005 ? `Guthaben ${eur(-x.ergebnis)}` : 'ausgeglichen'}</b></td>
+          <td class="b">${eur(x.vorauszahlungen)}${x.angenommenNk ? `<br><small>davon angenommen ${eur(x.angenommenNk)}</small>` : ''}</td><td class="b"><b>${x.ergebnis > 0.005 ? `Nachzahlung ${eur(x.ergebnis)}` : x.ergebnis < -0.005 ? `Guthaben ${eur(-x.ergebnis)}` : 'ausgeglichen'}</b></td>
           <td class="b">${eur(x.neuerAbschlag)} / Monat</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div><h2>Verteilerschlüssel</h2><ul>${verwendete.map((s) => `<li><b>${esc(SCHLUESSEL_TEXT[s])}:</b> ${esc(SCHLUESSEL_ERKLAERUNG[s])}</li>`).join('')}</ul></div>
     </div>

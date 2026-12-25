@@ -70,7 +70,7 @@ function Eintrag({ a, ebene = 1, ...akt }: { a: Aufgabe; ebene?: number } & Akti
   );
 }
 
-export function ArbeitsvorratBaum({ liste, titel = 'Arbeitsvorrat', speicher = 'tco.arbeitsvorrat.offen', aktionen, ...akt }: { liste: Aufgabe[]; titel?: string; speicher?: string; aktionen?: ReactNode } & Aktionen) {
+export function ArbeitsvorratBaum({ liste, titel = 'Arbeitsvorrat', speicher = 'tco.arbeitsvorrat.offen', aktionen, flach = false, ...akt }: { liste: Aufgabe[]; titel?: string; speicher?: string; /** ohne Gruppenzeile – für Seiten eines einzigen Bereichs */ flach?: boolean; aktionen?: ReactNode } & Aktionen) {
   // Gruppen in der Reihenfolge des ersten Auftretens; Farbe = dringendster Eintrag
   const gruppen = useMemo(() => {
     const m = new Map<string, Aufgabe[]>();
@@ -93,13 +93,13 @@ export function ArbeitsvorratBaum({ liste, titel = 'Arbeitsvorrat', speicher = '
     <Section title={titel} count={liste.length} actions={aktionen} flush>
       <div className="portal-av" role="tree">
         {gruppen.map((g) => (
-          <div key={g.bereich} role="treeitem" aria-expanded={auf(g.bereich)}>
-            <button type="button" className={`portal-av__eintrag portal-av__gruppe portal-av__eintrag--${g.state}`} onClick={() => umschalten(g.bereich)}>
+          <div key={g.bereich} role="treeitem" aria-expanded={flach || auf(g.bereich)}>
+            {!flach && <button type="button" className={`portal-av__eintrag portal-av__gruppe portal-av__eintrag--${g.state}`} onClick={() => umschalten(g.bereich)}>
               <Icon name={auf(g.bereich) ? 'navigation-down-arrow' : 'navigation-right-arrow'} className="portal-av__icon" />
               <div className="portal-av__inhalt"><div className="portal-av__titel">{g.bereich}</div></div>
               <span className="portal-av__anzahl">{g.eintraege.length}</span>
-            </button>
-            {auf(g.bereich) && <div role="group">{g.eintraege.map((a) => <Eintrag key={a.key} a={a} {...akt} />)}</div>}
+            </button>}
+            {(flach || auf(g.bereich)) && <div role="group">{g.eintraege.map((a) => <Eintrag key={a.key} a={a} ebene={flach ? 0 : 1} {...akt} />)}</div>}
           </div>
         ))}
       </div>

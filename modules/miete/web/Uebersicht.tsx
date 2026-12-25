@@ -1,28 +1,118 @@
 import { useState } from 'react';
-import { MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
+import { Button, Link, MessageStrip, ObjectStatus, Tab, TabContainer } from '@ui5/webcomponents-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
+import { ArbeitsvorratBaum, type Aufgabe } from '@core/components/Arbeitsvorrat';
+import { DIAGRAMM_RAHMEN } from '@core/components/diagramm';
 import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
+import { useCan } from '@core/session';
+import { toast } from '@core/toast';
 import { eur, JahrAuswahl, M, monatText, summe, Tabelle } from './util';
-import { HausAuswahl, mitHaus, useEigen } from './haus';
+import { HausAuswahl, hausText, mitHaus, useEigen, useHaus, useZugriff } from './haus';
+import { ZahlungFehltDialog } from './ZahlungFehlt';
 
 interface Monat {
   monat: string; vergangen: boolean; sollMiete: number; sollNk: number; istMiete: number; istNk: number;
   kosten: number; umlagefaehig: number; nichtUmlagefaehig: number; mieteranteil: number; nkSaldo: number; ergebnis: number;
 }
-interface Offen { vertrag_id: number; nummer: string; name: string; einheit: string; soll: number; ist: number; offen: number }
+interface Offen { vertrag_id: number; nummer: string; name: string; einheit: string; soll: number; ist: number; offen: number; angenommen: number }
 
 const betragStatus = (v: number) => <ObjectStatus state={v < -0.005 ? 'Negative' : v > 0.005 ? 'Positive' : 'None'}>{eur(v)}</ObjectStatus>;
+
+interface HausZahlen { id: number; bezeichnung: string; nutzung: 'vermietet' | 'eigen'; monat: string; soll: number; ist: number; angenommen: number; nkDeckung: number; kostenMonat: number }
+interface Automatisch { id: number; haus_id: number; haus: string; name: string; einheit: string; monat: string; datum: string; betrag: number }
+interface Cockpit { haeuser: HausZahlen[]; aufgaben: Aufgabe[]; automatisch: Automatisch[] }
+
+/** Was der Knopf am Eintrag tut – nach der Art des offenen Punkts */
+const KNOPF: [string, string][] = [['MIETE_OFFEN', 'Mietkonto öffnen'], ['MIETE_ANGENOMMEN', 'Bestätigen'], ['MIETE_ABRECHNUNG', 'Abrechnen'], ['MIETE_ABLESUNG', 'Ablesen'], ['MIETE_VERSORGUNG_ABLESUNG', 'Ablesen'], ['MIETE_VERSORGUNG', 'Vertrag öffnen']];
+
+/**
+ * Übersicht (25.12.2026): „Zu erledigen“ zeigt alle Häuser auf einmal – offene Punkte mit direktem Sprung, die wichtigsten
+ * Zahlen je Haus und die automatisch gebuchten Mieten. „Jahr in Zahlen“ ist die Monatsübersicht des gewählten Hauses.
+ */
+export const Uebersicht = mitHaus(UebersichtSeite);
+
+function UebersichtSeite() {
+  const [params, setParams] = useSearchParams();
+  const zugriff = useZugriff();
+  const { wechseln } = useHaus();
+  const zahlen = params.get('tab') === 'zahlen' && zugriff.ganzesHaus;
+  const eigen = useEigen();
+  const gehe = (t: string) => setParams(t === 'zahlen' ? { tab: t } : {}, { replace: true });
+  return (
+    <AppPage title="Vermietung – Übersicht" subtitle={zahlen ? (eigen ? 'Laufende Kosten' : 'Einnahmen und laufende Kosten') : 'Alle Häuser'} actions={zahlen ? <HausAuswahl /> : undefined}>
+      <TabContainer onTabSelect={(e) => gehe((e.detail.tab as HTMLElement).dataset.key ?? 'offen')}>
+        <Tab text="Zu erledigen" data-key="offen" selected={!zahlen}>{!zahlen && <ZuErledigen onHaus={(id) => { wechseln(id); gehe('zahlen'); }} />}</Tab>
+        {zugriff.ganzesHaus && <Tab text="Jahr in Zahlen" data-key="zahlen" selected={zahlen}>{zahlen && <JahrInZahlen />}</Tab>}
+      </TabContainer>
+    </AppPage>
+  );
+}
+
+function ZuErledigen({ onHaus }: { onHaus: (id: number) => void }) {
+  const navigate = useNavigate();
+  const can = useCan();
+  const edit = can('miete.zahlungen:edit');
+  const d = useLoad(() => api.get<Cockpit>(`${M}/cockpit`), []);
+  const [fehlt, setFehlt] = useState<Automatisch | null>(null);
+  if (d.error) return <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>;
+  if (!d.data) return null;
+  const { aufgaben, haeuser, automatisch } = d.data;
+  async function erledigen(a: Aufgabe) {
+    if (!a.erledigen) return;
+    try { const r = await api.post<{ text?: string }>(a.erledigen.url, a.erledigen.body); toast(r.text ?? 'Erledigt.'); } catch (e) { toast((e as Error).message, 6000); }
+    d.reload();
+  }
+  async function bestaetigen(x: Automatisch) {
+    try { await api.post(`${M}/zahlungen/bestaetigen`, { ids: [x.id] }); toast('Eingang bestätigt'); d.reload(); } catch (e) { toast((e as Error).message); }
+  }
+  const monat = haeuser[0]?.monat;
+  return (
+    <div style={DIAGRAMM_RAHMEN}>
+      {aufgaben.length
+        ? <ArbeitsvorratBaum liste={aufgaben} titel="Zu erledigen" flach onOeffnen={(a) => navigate(a.pfad)} onErledigen={erledigen} onNeuLaden={d.reload}
+            zusatz={(a) => { const k = KNOPF.find(([art]) => a.key.startsWith(art)); return k ? <Button style={{ marginInlineEnd: '0.5rem' }} onClick={() => navigate(a.pfad)}>{k[1]}</Button> : null; }} />
+        : <Section title="Zu erledigen"><p style={{ margin: 0 }}>Nichts offen – alles andere läuft von selbst.</p></Section>}
+      {haeuser.length > 0 && <div style={DIAGRAMM_RAHMEN}><Section title="Häuser" count={haeuser.length} flush>
+        <Tabelle<HausZahlen> schluessel={(h) => h.id} zeilen={haeuser} onZeile={(h) => onHaus(h.id)} spalten={[
+          { titel: 'Haus', wert: (h) => <Link onClick={(e) => { e.stopPropagation(); onHaus(h.id); }}>{hausText({ ...h, sort: 0 })}</Link> },
+          { titel: `Miete ${monat ? monatText(monat) : ''}`, rechts: true, wert: (h) => (h.nutzung === 'eigen' || !h.soll ? '–' : <MieteStatus h={h} />) },
+          { titel: 'Deckung Nebenkosten', rechts: true, wert: (h) => (h.nutzung === 'eigen' ? '–' : betragStatus(h.nkDeckung)) },
+          { titel: 'Kosten je Monat (Ø)', rechts: true, wert: (h) => eur(h.kostenMonat) },
+        ]} />
+      </Section></div>}
+      {automatisch.length > 0 && <Section title="Automatisch gebucht" flush
+        actions={<Button design="Transparent" onClick={() => navigate('/miete/einnahmen')}>Alle Mieteinnahmen</Button>}>
+        <Tabelle<Automatisch> schluessel={(x) => x.id} zeilen={automatisch} spalten={[
+          { titel: 'Mieter', wert: (x) => <>{x.name} ({x.einheit})<div className="portal-muted" style={{ fontSize: '0.8rem' }}>{monatText(x.monat)}{haeuser.length > 1 ? ` · ${x.haus}` : ''}</div></> },
+          { titel: 'Miete', rechts: true, wert: (x) => eur(x.betrag) },
+          ...(edit ? [{ titel: '', wert: (x: Automatisch) => <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '0.25rem' }}>
+            <Button onClick={() => setFehlt(x)}>Zahlung fehlt</Button>
+            <Button design="Transparent" icon="accept" tooltip="Eingang bestätigen" onClick={() => bestaetigen(x)} />
+          </div> }] : []),
+        ]} />
+        <p className="portal-muted" style={{ fontSize: '0.8rem', margin: '0.5rem 1rem' }}>
+          Das Portal nimmt an, dass die vereinbarte Miete eingegangen ist. Melde nur, wenn eine Zahlung fehlt. Vor der Nebenkostenabrechnung bestätigst du alle zusammen.
+        </p>
+      </Section>}
+      {fehlt && <ZahlungFehltDialog z={fehlt} onClose={(neu) => { setFehlt(null); if (neu) d.reload(); }} />}
+    </div>
+  );
+}
+
+function MieteStatus({ h }: { h: HausZahlen }) {
+  if (h.ist < h.soll - 0.005) return <ObjectStatus state={h.ist > 0 || new Date().getDate() >= 6 ? 'Critical' : 'None'}>{h.ist > 0 ? `${eur(h.soll - h.ist)} offen` : 'noch offen'}</ObjectStatus>;
+  return h.angenommen > 0 ? <ObjectStatus state="Information">angenommen</ObjectStatus> : <ObjectStatus state="Positive">eingegangen</ObjectStatus>;
+}
 
 /**
  * Monatsübersicht: Mieteinnahmen getrennt nach Kaltmiete und Nebenkosten-Abschlag, gegenübergestellt den laufenden
  * Kosten (zeitanteilig nach Leistungszeitraum). „NK-Deckung“ = Abschläge der Mieter minus ihr Anteil an den umlagefähigen Kosten.
  */
-export const Uebersicht = mitHaus(UebersichtSeite);
-
-function UebersichtSeite() {
+function JahrInZahlen() {
   const eigen = useEigen();
   const [jahr, setJahr] = useState(new Date().getFullYear());
   const d = useLoad(() => api.get<{ monate: Monat[]; offen: Offen[] }>(`${M}/uebersicht?jahr=${jahr}`), [jahr]);
@@ -32,9 +122,8 @@ function UebersichtSeite() {
   const offen = (d.data?.offen ?? []).reduce((s, o) => s + o.offen, 0);
 
   return (
-    <AppPage title={eigen ? 'Übersicht' : 'Vermietung – Übersicht'} subtitle={eigen ? `Laufende Kosten ${jahr}` : `Einnahmen und laufende Kosten ${jahr}`}
-      actions={<HausAuswahl />}
-      header={eigen ? <Filters>
+    <>
+      <div style={{ margin: '0.5rem 0 1rem' }}>{eigen ? <Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
         <HeaderKpi label="Kosten gesamt" value={eur(sum((m) => m.kosten))} />
         <HeaderKpi label="Kosten je Monat (Ø bisher)" value={eur(sum((m) => (m.vergangen ? m.kosten : 0)) / Math.max(1, ms.filter((m) => m.vergangen).length))} />
@@ -45,7 +134,7 @@ function UebersichtSeite() {
         <HeaderKpi label="Kosten gesamt" value={eur(sum((m) => m.kosten))} />
         <HeaderKpi label="NK-Deckung" value={eur(nkSaldo)} state={nkSaldo < 0 ? 'Negative' : 'Positive'} />
         <HeaderKpi label="Offene Mieten" value={eur(offen)} state={offen > 0.005 ? 'Critical' : 'None'} />
-      </Filters>}>
+      </Filters>}</div>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
       {eigen ? <Section title="Monate" flush>
         <Tabelle<Monat> schluessel={(m) => m.monat} zeilen={ms} spalten={[
@@ -71,7 +160,7 @@ function UebersichtSeite() {
         <Tabelle<Offen> schluessel={(o) => o.vertrag_id} zeilen={d.data?.offen ?? []} leer="Keine Mietverhältnisse in diesem Jahr" spalten={[
           { titel: 'Mieter', wert: (o) => `${o.name} (${o.einheit})` },
           { titel: 'Soll bis heute', rechts: true, wert: (o) => eur(o.soll) },
-          { titel: 'Gezahlt', rechts: true, wert: (o) => eur(o.ist) },
+          { titel: 'Gezahlt', rechts: true, wert: (o) => <>{eur(o.ist)}{o.angenommen > 0 && <div className="portal-muted" style={{ fontSize: '0.8rem' }}>davon angenommen {eur(o.angenommen)}</div>}</> },
           { titel: 'Offen', rechts: true, wert: (o) => <ObjectStatus state={o.offen > 0.005 ? 'Critical' : o.offen < -0.005 ? 'Information' : 'Positive'}>{o.offen < -0.005 ? `Überzahlt ${eur(-o.offen)}` : eur(o.offen)}</ObjectStatus> },
         ]} />
       </Section>
@@ -81,6 +170,6 @@ function UebersichtSeite() {
         {!eigen && <>„davon Mieter“ ist der Anteil der vermieteten Wohnungen nach den Verteilerschlüsseln; der Rest (Eigennutzung, Leerstand) bleibt beim Vermieter.</>}
         {eigen && 'Versorgungsverträge zählen mit ihren aus den Ablesungen berechneten Kosten.'}
       </p>
-    </AppPage>
+    </>
   );
 }
