@@ -430,6 +430,9 @@ function ZugriffDialog({ e, daten, einheiten, onClose }: { e: Partial<ZEintrag>;
         <CheckField label="Ganzes Haus" checked={f.ganzesHaus} onChange={(x) => setF({ ...f, ganzesHaus: x })} />
         {!f.ganzesHaus && einheiten.map((w) => <CheckField key={w.id} label={`Wohnung ${w.kuerzel} – ${w.bezeichnung}`} checked={f.einheiten.includes(w.id)} onChange={(x) => umschalten(w.id, x)} />)}
       </FormGrid>
+      {!e.user_id && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>
+        {benutzer.length ? 'Zur Auswahl stehen Benutzer mit der Rolle „Mieter“.' : 'Kein weiterer Benutzer mit der Rolle „Mieter“ vorhanden.'} Die Rolle vergibst du unter Administration → Benutzer.
+      </p>}
       {neu && <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.75rem' }}>
         Dieser Benutzer sieht bisher alle Häuser. Mit dem Sichern sieht er in der Vermietung nur noch, was hier eingetragen ist.
       </MessageStrip>}
