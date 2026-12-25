@@ -17,7 +17,8 @@ import { wartung } from './wartung.js';
  *     Zeilen zählen – das sind die Sollwerte für die spätere Prüfung.
  *  2. pg_dump schreibt genau diesen Schnappschuss als Abzug (Format custom, ungepackt – gepackt würde jede kleine Änderung
  *     den ganzen Rest verschieben und Kopia fände keine gleichen Blöcke mehr) und reicht ihn als Strom an Kopia weiter.
- *  3. Kopia lädt nur neue Blöcke hoch; Aufbewahrung und Aufräumen erledigt es selbst (Tage/Wochen/Monate).
+ *  3. Kopia lädt nur neue Blöcke hoch und wendet die Aufbewahrung an (Tage/Wochen/Monate).
+ *  4. Danach – der Stand ist schon vermerkt – räumt Kopia nicht mehr benötigte Blöcke auf.
  * Prüfung (wöchentlich): Stichprobe der Blöcke zurückladen und den jüngsten Stand in eine eigene Prüf-Datenbank einspielen,
  * Zeilen und Migrationen vergleichen, Prüf-Datenbank wieder löschen – die echte Datenbank bleibt unberührt.
  * Rücksicherung: erst ein Sicherheitsstand von jetzt, dann Wartungsmodus und in **einer** Transaktion alles ersetzen
@@ -250,6 +251,10 @@ async function sicherungIntern(o: { art: SicherungsArt; von: string; ausloeser: 
       details: { tabellen: ergebnis.z.tabellen, migrationen: ergebnis.z.migrationen, ohne, belegt: nachher, art: o.art },
     });
     standCache = null;
+    // Aufräumen erst, wenn der Stand sicher ist: Misslingt es, bleibt die Sicherung gültig und der nächste Lauf holt es nach
+    if (o.art !== 'vor-ruecksicherung') {
+      try { await kopia.wartung(true); log('Nicht mehr benötigte Blöcke aufgeräumt.'); } catch (e) { log(`Aufräumen nicht abgeschlossen (die Sicherung ist gültig): ${(e as Error).message}`, 'warnung'); }
+    }
     return { id: ergebnis.stand.id, groesse: ergebnis.stand.groesse, neu, belegt: nachher, text: meldung };
   } catch (e) {
     const meldung = (e as Error).message;
@@ -260,6 +265,8 @@ async function sicherungIntern(o: { art: SicherungsArt; von: string; ausloeser: 
 
 // ---------------------------------------------------------------- Stände (mit kurzem Zwischenspeicher – jede Liste fragt die Nextcloud)
 let standCache: { zeit: number; staende: Stand[] } | null = null;
+/** zuletzt gelesene Stände, ohne die Nextcloud zu fragen (null = noch nie gelesen) */
+export const staendeGemerkt = (): Stand[] | null => standCache?.staende ?? null;
 export async function staende(frisch = false): Promise<Stand[]> {
   if (!frisch && standCache && Date.now() - standCache.zeit < 120_000) return standCache.staende;
   const c = await cfgLesen();
