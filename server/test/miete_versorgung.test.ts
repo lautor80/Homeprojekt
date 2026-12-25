@@ -50,6 +50,29 @@ test('Kosten eines Jahres: Verbrauch × Arbeitspreis je Preisperiode, Grundpreis
   assert.equal(versorgungKosten(vertrag({ beginn: '2027-01-01' }), ABL, '2025-01-01', '2025-12-31'), null, 'Vertrag außerhalb');
 });
 
+test('Kosten im laufenden Jahr: bis zur letzten Ablesung gemessen, nur der Rest geschätzt', () => {
+  // Sommer 5 kWh, ab Oktober 9 kWh je Tag; letzte Ablesung am 20.12.
+  const abl = [{ datum: '2025-12-20', stand: 0 }, { datum: '2026-09-30', stand: 1420 }, { datum: '2026-12-20', stand: 2149 }];
+  const v = vertrag({ beginn: '2026-10-01', preise: [{ gueltig_ab: '2026-10-01', arbeitspreis: 30, grundpreis: 10, abschlag: 60 }] });
+  const rate = verbrauchLetzte12(abl, '2026-12-25')!.rate;
+  const bisher = versorgungKosten(v, abl, '2026-10-01', '2026-12-20')!;
+  assert.deepEqual([bisher.verbrauch, bisher.geschaetzt], [729, false]);
+  const k = versorgungKosten(v, abl, '2026-01-01', '2026-12-31')!;
+  assert.ok(Math.abs(k.verbrauch! - (729 + 11 * rate)) < 0.01, 'elf Tage geschätzt');
+  assert.deepEqual([k.geschaetzt, k.vollstaendig], [true, false]);
+  // Dezember: 20 Tage gemessen, 11 geschätzt; Summe der Monate = Jahreswert
+  const m = monatsKosten(v, abl, 2026);
+  assert.ok(Math.abs(m[2].verbrauch! - (180 + 11 * rate)) < 0.01);
+  assert.ok(Math.abs(m.reduce((s, x) => s + x.verbrauch!, 0) - k.verbrauch!) < 0.01);
+  // Zeitraum beginnt vor der ersten Ablesung: nur die Tage davor geschätzt
+  const frueh = [{ datum: '2026-10-10', stand: 100 }, { datum: '2026-12-31', stand: 838 }];
+  const f = versorgungKosten(v, frueh, '2026-10-01', '2026-12-31')!;
+  assert.ok(Math.abs(f.verbrauch! - (738 + 10 * 9)) < 0.01);
+  // Zeitraum ganz nach der letzten Ablesung: nur Schätzung
+  const n = versorgungKosten(v, abl, '2027-01-01', '2027-01-31')!;
+  assert.ok(Math.abs(n.verbrauch! - 31 * rate) < 0.01);
+});
+
 test('Laufende Kosten: je Monat berechnet, abgelesene und geschätzte Monate', () => {
   const m = monatsKosten(vertrag(), ABL, 2026);
   assert.equal(m.length, 12);

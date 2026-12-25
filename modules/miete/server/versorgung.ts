@@ -145,19 +145,26 @@ export function kostenMit(v: Versorgung, von: string, bis: string, vfn: Verbrauc
 }
 
 /**
- * Kosten eines Vertrags im Zeitraum aus den Ablesungen des Zählers. Wo keine Ablesungen den Zeitraum eingrenzen (laufender
- * Monat, Jahresende vor der Ablesung), wird der Verbrauch mit dem Tagesdurchschnitt der letzten zwölf Monate geschätzt.
+ * Kosten eines Vertrags im Zeitraum aus den Ablesungen des Zählers. Nur die Tage vor der ersten und nach der letzten
+ * Ablesung (laufender Monat, Jahresende vor der Ablesung) werden mit dem Tagesdurchschnitt der letzten zwölf Monate
+ * geschätzt – der abgelesene Teil des Zeitraums zählt immer mit seinen Zählerständen.
  */
 export function versorgungKosten(v: Versorgung, ablesungen: Ablesung[], von: string, bis: string): VersorgungKosten | null {
   let v12: Verbrauch12 | null | undefined;
   let geschaetzt = false;
+  const daten = ablesungen.map((x) => x.datum).sort();
+  const erste = daten[0], letzte = daten[daten.length - 1];
   const k = kostenMit(v, von, bis, (a, b) => {
     const m = verbrauch(ablesungen, a, b);
     if (m !== null) return m;
     if (v12 === undefined) v12 = verbrauchLetzte12(ablesungen, '9999-12-31');
     if (!v12) return null;
     geschaetzt = true;
-    return v12.rate * tage(a, b);
+    // abgelesener Teil: ab dem Tag nach der ersten bis zur letzten Ablesung
+    const ab = erste > a ? plusTage(erste, 1) : a;
+    const ende = minDatum(letzte, b);
+    const gemessen = ab <= ende ? verbrauch(ablesungen, ab, ende) : null;
+    return gemessen === null ? v12.rate * tage(a, b) : gemessen + v12.rate * (tage(a, b) - tage(ab, ende));
   });
   return k && { ...k, vollstaendig: k.vollstaendig && !geschaetzt, geschaetzt };
 }
