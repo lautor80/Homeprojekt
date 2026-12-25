@@ -138,4 +138,4 @@
 /* Zuschauen auf dem Handy: Die fünf Knöpfe brauchen die ganze Breite, die Tafel rückt darunter */
 @media (max-width: 700px) { .tco-tennis--zuschauen .tco-tennis__stand { top: 3.75rem; } }
 /* Statistik in der dunklen Ergebnis-Karte: Kopfzeile ohne den hellen Grund der Portal-Tabellen */
-.portal-tabrahmen > table.tco-tennis__statistik > thead th { background: transparent; box-shadow: none; }
+div > table.tco-tennis__statistik.tco-tennis__statistik > thead th { background: transparent; box-shadow: none; }
