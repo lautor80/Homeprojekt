@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 25.12.2026 | KW 52 | 106 | 6 | 7 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 25.12.2026 | KW 52 | 107 | 6 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 25.12.2026 · KW 52 · 106 Änderungen
+21.12.2026 – 25.12.2026 · KW 52 · 107 Änderungen
 
-Schwerpunkte: TC Oberthal 55 · Euroflex 6 · Vermietung 13 · Portalbasis 32
+Schwerpunkte: TC Oberthal 56 · Euroflex 6 · Vermietung 13 · Portalbasis 32
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968)) · Tennissimulator (`/tco/tennis`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Club-Tour (`/tco/tour`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Doppel-Check (`/tco/doppel-check`, [#994](https://github.com/lautor80/Homeprojekt/pull/994)) · Meine Wohnung (`/miete/meine-wohnung`, [#1013](https://github.com/lautor80/Homeprojekt/pull/1013))
 
@@ -81,6 +81,7 @@ Schwerpunkte: TC Oberthal 55 · Euroflex 6 · Vermietung 13 · Portalbasis 32
 - 25.12.2026 [#1011](https://github.com/lautor80/Homeprojekt/pull/1011) feat(tco): Portalrollen je Mitgliedergruppe, mehrere Ämter je Person
 - 25.12.2026 [#1014](https://github.com/lautor80/Homeprojekt/pull/1014) feat(platz): Trainings und Serien ins Folgejahr weiterrollen
 - 25.12.2026 [#1015](https://github.com/lautor80/Homeprojekt/pull/1015) feat(tco): Club-Tour – Vereinskollektion, Sammeltassen, Schwerpunkt im Training, Schwierigkeitsgrade, Anleitung
+- 25.12.2026 [#1017](https://github.com/lautor80/Homeprojekt/pull/1017) feat(tco): Club-Tour – Forderungsspiele, echte Aufnahmen für Schlag und Aufsprung
 
 **Fehlerbehebung**
 
