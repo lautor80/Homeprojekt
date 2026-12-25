@@ -223,6 +223,45 @@ selbst – Knopf **Anker-Abruf** in der App *Balkonkraftwerk* (Recht `miete.pv:e
   Fehler, der CSV-Import bleibt. Aus der Entwicklungsumgebung ist die Anker-Cloud nicht erreichbar: getestet gegen eine
   nachgestellte Cloud (`server/test/miete_pv_anker.test.ts`), **der erste echte Abruf ist im Live-Portal zu prüfen**.
 
+## Shelly-Stromzähler auslesen
+
+Stand 25.12.2026 (Torsten, für das Haus Saarlouis, Luxemburger Ring 1; geht bei jedem Stromzähler jedes Hauses). Das Portal liest einen
+Shelly mit Stromzähler jede Stunde und zeigt in der App *Zähler* Leistung und Verbrauch des Tages auf der Karte des Zählers.
+
+![Zählerkarte mit Shelly-Zeile](miete/bilder/shelly-karte.png)
+
+### Einrichten
+
+In der App *Zähler* das Haus wählen und beim Stromzähler auf das Stecker-Symbol tippen (Recht `miete.zaehler:edit`), Weg wählen,
+**Verbindung testen**, Werte mit der Shelly-App vergleichen, **Sichern**.
+
+![Shelly einrichten](miete/bilder/shelly-einrichten.png)
+
+| Weg | Wann | Angaben |
+|---|---|---|
+| **Direkt im Heimnetz** | Shelly und Portal-Server sind im selben Netz (oder per VPN verbunden) | Adresse, z. B. `192.168.178.50`. Nur private Adressen und Heimnetz-Namen. Der Kennwortschutz am Gerät muss aus sein. |
+| **Über die Shelly-Cloud** | Shelly hängt in einem anderen Netz | Server und Autorisierungsschlüssel aus der Shelly-App (Benutzereinstellungen → Autorisierungs-Cloud-Schlüssel) und Geräte-ID. Ein Passwortwechsel in der Shelly-App macht den Schlüssel ungültig. |
+
+- **Geräte**: 3EM und EM (erste Generation), Pro 3EM, 3EM Gen3, Pro EM, dazu Steckdosen und Relais mit Messung. *Messung*: alle Phasen
+  zusammen oder nur ein Kanal.
+- **Schlüssel** der Cloud: verschlüsselt mit `PORTAL_SCHLUESSEL` (`geheimnis.ts`), im Änderungsbeleg maskiert, nie an die Oberfläche.
+
+### Verlauf und Abgleich
+
+![Verlauf je Tag](miete/bilder/shelly-verlauf.png)
+
+- Gespeichert wird je Tag der letzte Stand des Zählwerks (`miete.shelly_tage`). Verbrauch = Differenz zum vorigen Tag. Fällt ein Abruf
+  aus, holt der nächste ihn nach; nach mehreren Tagen Lücke steht die Summe mit der Zahl der Tage dabei.
+- Der erste Tag und der Tag nach einem Gerätetausch sind **Anfangsstand** ohne Verbrauch. Ein zurückgesetztes Zählwerk zählt ab 0.
+- **Keine doppelte Zählung**: Der Shelly misst denselben Strom wie der Zähler des Versorgers (und der Netzbezug der Anker-App). Seine Werte
+  stehen deshalb getrennt; Kosten, Hochrechnung, Trend, Nebenkosten und Balkonkraftwerk rechnen nicht damit.
+- **Abgleich**: Ab zwei echten Ablesungen mit mindestens sieben Tagen Abstand vergleicht der Verlauf den Zähler mit dem Shelly.
+- **Balkonkraftwerk**: Der Shelly zählt je Phase. Speist eine Phase ein, während eine andere Strom bezieht, zählt er Bezug und
+  Einspeisung, der saldierende Zähler nur den Unterschied. Der Shelly kann dann mehr Bezug zeigen als der Zähler.
+- **Job** *Zähler: Shelly-Stromzähler auslesen* (`miete.shelly`, alle 60 Minuten). Fehler stehen auf der Karte und im Protokoll des Jobs.
+- **Grenze**: Getestet gegen einen nachgestellten Shelly und eine nachgestellte Cloud (`server/test/miete_shelly.test.ts`); der erste
+  Abruf vom echten Gerät ist im Live-Portal zu prüfen.
+
 ## Trend (Prognose mit Saisonprofil)
 
 Stand 20.12.2026 (Torsten, Mockup `Konzepte/trend/`). Zeigt je Zähler (Versorgungsverträge) und für das Balkonkraftwerk, wie sich
@@ -402,6 +441,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/ablese-erinnerung.ts` | Job und Push-Art der monatlichen Erinnerung an die Zählerstände |
 | `server/test/miete_zugriff_db.test.ts` | Mieter auf seine Wohnung beschränkt: Sichtbarkeit, Ablesungen, Abrechnungsanteil, ganzes Haus, Pflege, Erinnerung |
 | `server/test/miete_abrechnungszeitraum.test.ts` | Abrechnungszeitraum: Prüfregeln, Verbrauch ab Einzugsablesung, erstes Jahr ab Einzug mit Wärmepumpe zu gleichen Teilen |
+| `modules/miete/server/migrations/016_shelly.sql`, `shelly.ts`, `shelly-routes.ts`, `modules/miete/web/Shelly.tsx` | Shelly-Stromzähler: Tabellen `shelly`, `shelly_tage`; Lesen (Heimnetz, Cloud), Tageswerte, Abgleich; Routen `/zaehler/:id/shelly…`, Job; Karte, Verlauf, Einrichtung |
 
 ## Nächste Ausbaustufen (nicht umgesetzt)
 
