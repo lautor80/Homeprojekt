@@ -59,7 +59,8 @@ seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter
 *worauf*.
 
 - **Pflege**: *Haus und Mieter* → Reiter **Zugriff** (nur mit „Haus und Mieter pflegen“ und ohne eigene Beschränkung) →
-  *Benutzer berechtigen*: Benutzer, **Ganzes Haus** oder einzelne **Wohnungen**. Gilt für das oben gewählte Haus; für weitere
+  *Benutzer berechtigen*: Benutzer, **Ganzes Haus** oder einzelne **Wohnungen**. Zur Auswahl stehen nur aktive Benutzer mit der
+  Rolle **Mieter** (`MIETER`, 25.12.2026, Torsten); schon eingetragene Benutzer bleiben änderbar. Gilt für das oben gewählte Haus; für weitere
   Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
   entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
   sich nicht löschen.
@@ -208,7 +209,10 @@ selbst – Knopf **Anker-Abruf** in der App *Balkonkraftwerk* (Recht `miete.pv:e
   Anlage in der Anker-App freigegeben ist – eine Anmeldung mit dem Hauptkonto meldet es in der App ab. Das Passwort liegt wie die
   übrigen Server-Zugänge in der Datenbank (`miete.pv_anker`) und wird nie an die Oberfläche ausgeliefert.
 - **Verbindung testen**: meldet an, zeigt die Anlage(n) und die Werte von gestern – bitte einmal mit der Anker-App vergleichen.
-  Bei mehreren Anlagen im Konto eine auswählen.
+- **Anlage dem Haus zuordnen** (25.12.2026): Nach dem Test die Anlage wählen, die zum gewählten Haus gehört – das Portal ordnet nie
+  selbst zu, auch nicht bei nur einer Anlage im Konto. Ohne Zuordnung wird nichts abgerufen; eine Anlage gehört zu genau einem Haus.
+- **Anderem Haus zuordnen**: Zugang und abgerufene Tage (`quelle = 'anker'`) ziehen ins andere Haus um. Dort vorhandene Tage bleiben
+  unverändert, importierte CSV-Tage bleiben im bisherigen Haus (`POST /pv/anker/umziehen`).
 - **Jetzt abrufen**: die letzten 14 Tage bis gestern (der laufende Tag ist unvollständig).
 - **Job** *Balkonkraftwerk: Tageswerte aus der Anker-Cloud* (täglich 04:37, Administration → Jobs): ab dem Tag nach dem letzten
   gespeicherten bis gestern, füllt Lücken bis 400 Tage zurück (in Wochenabschnitten mit Pausen, Anker begrenzt die Anfragen).
@@ -384,8 +388,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 - **Laufende Kosten**: eigener Abschnitt *Versorgungsverträge (monatlich berechnet)* je Vertrag und Monat (Verbrauch, Arbeit,
   Grundpreis, Bonus, Betrag, Abschlag; *abgelesen* oder *geschätzt*), in den Kennzahlen enthalten. Belege derselben Kostenart
   sind durchgestrichen bzw. mit dem Anteil markiert, der außerhalb des Vertrags weiter zählt (`GET /api/m/miete/kosten/versorgung`).
-- **Schätzung**: Wo keine Ablesung den Zeitraum eingrenzt (laufender Monat, Jahresende vor der Ablesung), rechnet das Portal den
-  Verbrauch mit dem Tagesdurchschnitt der letzten 12 Monate – in Übersicht, laufenden Kosten und Abrechnung (dort mit Hinweis).
+- **Schätzung**: Bis zur letzten Ablesung zählen immer die Zählerstände. Nur die Tage danach (laufender Monat, Jahresende vor der
+  Ablesung) bzw. vor der ersten Ablesung rechnet das Portal mit dem Tagesdurchschnitt der letzten 12 Monate – in der Vertragsliste
+  („*“), Übersicht, laufenden Kosten und Abrechnung (dort mit Hinweis).
 
 ## Arbeitsvorrat (Startseite, Block „Vermietung“)
 
