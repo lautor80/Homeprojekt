@@ -135,3 +135,7 @@
 .tco-tennis__statistik thead th:last-child, .tco-tennis__statistik td:last-child { text-align: right; width: 30%; }
 .tco-tennis__statistik tbody th { font-weight: 400; color: rgba(255, 255, 255, 0.75); text-align: center; }
 @media (max-width: 700px) { .tco-tennis__tafel { min-width: 0; } .tco-tennis__tafel .tco-tennis__name { max-width: 7.5rem; } }
+/* Zuschauen auf dem Handy: Die fünf Knöpfe brauchen die ganze Breite, die Tafel rückt darunter */
+@media (max-width: 700px) { .tco-tennis--zuschauen .tco-tennis__stand { top: 3.75rem; } }
+/* Statistik in der dunklen Ergebnis-Karte: Kopfzeile ohne den hellen Grund der Portal-Tabellen */
+div > table.tco-tennis__statistik.tco-tennis__statistik > thead th { background: transparent; box-shadow: none; }

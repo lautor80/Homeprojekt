@@ -11,10 +11,10 @@ import '../tennis.css';
 
 /**
  * Club-Tour – ein Spiel in 3D nachspielen: Center Court am Abend, beide Seiten spielt der Computer nach den Matchplänen.
- * Der Verlauf steht mit den Eingaben fest (`Duell`); hier wird er nur gezeigt. `ab`: Sekunden, die das Spiel schon läuft –
- * so weit wird beim Einstieg vorgespult.
+ * Der Verlauf steht mit den Eingaben fest (`Duell`); hier wird er nur gezeigt. `ab`: Sekunden Spielzeit, die das Spiel
+ * schon läuft – so weit wird beim Einstieg vorgespult. Die Spielzeit samt Pause zwischen den Punkten (`PUNKT_PAUSE`)
+ * zählt `Duell` selbst, damit die Stelle hier dieselbe ist, die der Server für einen Matchplan-Wechsel ausrechnet.
  */
-const PAUSE = 2.2; // Sekunden zwischen zwei Punkten (Spielzeit)
 const TEMPI = [1, 2, 4];
 interface Anzeige { stand: Stand; grund: string | null; sieger: 0 | 1 | null; ergebnis: DuellErgebnis | null }
 
@@ -39,28 +39,26 @@ export function Zuschauen(p: { duell: DuellOpt; namen: [string, string]; aussehe
       setFehler(`Die 3D-Ansicht startet in diesem Browser nicht (${(e as Error).message}).`);
       return;
     }
+    s.rueckhand([d.u.profile[0].rueckhandArt === 'ein', d.u.profile[1].rueckhandArt === 'ein']);
     s.fernsehen(true);
     const messen = () => s.groesse(r.clientWidth, r.clientHeight);
     messen();
     const ro = new ResizeObserver(messen); ro.observe(r);
     let lauf = 0, frist = 0, zuletzt = 0, weg = false, gemeldet = false;
-    let jubel: [number, number] = [0, 0], /** Spielzeit seit dem Ende des Punkts */ nach = -1;
+    let jubel: [number, number] = [0, 0];
     const zeigen = (grund: string | null = null, sieger: 0 | 1 | null = null) => setAn({ stand: d.stand, grund, sieger, ergebnis: d.fertig ? d.ergebnis() : null });
     const fertig = () => { if (!gemeldet) { gemeldet = true; z.current.onEnde?.(d.ergebnis()); } };
     /** Spielzeit weiterdrehen; `still`: ohne Ton und Bild (Vorspulen) */
     const schritt = (dt: number, still: boolean) => {
       for (const e of d.weiter(dt)) {
-        if (e.typ === 'ende') { nach = 0; jubel = e.sieger === 0 ? [0.01, 0] : [0, 0.01]; if (!still) { klang.current.punkt(true); zeigen(e.grund, e.sieger); } }
+        if (e.typ === 'ende') { jubel = e.sieger === 0 ? [0.01, 0] : [0, 0.01]; if (!still) { klang.current.punkt(true); zeigen(e.grund, e.sieger); } }
+        else if (e.typ === 'neu') { jubel = [0, 0]; if (!still) zeigen(); }
         else if (still) continue;
         else if (e.typ === 'schlag') klang.current.schlag(e.hart);
         else if (e.typ === 'aufsprung') { klang.current.aufsprung(); s.aufsprung(e.ort, e.gut); }
         else if (e.typ === 'netz') klang.current.netz();
       }
       for (const i of [0, 1]) if (jubel[i] > 0) jubel[i] = jubel[i] > 1.2 ? 0 : jubel[i] + dt;
-      if (nach >= 0) {
-        nach += dt;
-        if (nach >= PAUSE && !d.fertig) { nach = -1; jubel = [0, 0]; d.neuerPunkt(); if (!still) zeigen(); }
-      }
     };
     const bild = (dt: number) => s.zeichnen({ ball: d.punkt.ball(), ballSichtbar: true, figuren: figurenBild(d.punkt, jubel), ziel: null, stellung: null, landung: null, treffpunkt: null }, dt);
     const schleife = (jetzt: number) => {

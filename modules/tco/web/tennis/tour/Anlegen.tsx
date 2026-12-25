@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Button, Input, Label, MessageStrip } from '@ui5/webcomponents-react';
+import { Button, Icon, Input, Label, MessageStrip } from '@ui5/webcomponents-react';
 import { STILE, type StilId } from '../logik/spieler';
 import { fehlerText, tourApi } from './api';
 import { FRISUR, GROESSE, HAAR, HAND, HAUT, OUTFIT, RUECKHAND, SCHLAEGER, STATUR } from './aussehen';
 import { FigurVorschau } from './FigurVorschau';
-import { GRUPPEN, HOECHST_WERT, START_PUNKTE, START_WERT, WERT_NAME, ZUEGE, neuerSpieler, preis, sterne, staerke, type Aussehen, type GruppeId, type TourSpieler, type WertId, type ZugId } from './regeln';
+import { GRUPPEN, HOECHST_WERT, OUTFIT_BEDINGUNG, START_PUNKTE, START_WERT, WERT_NAME, ZUEGE, neuerSpieler, preis, sterne, staerke, type Aussehen, type GruppeId, type TourSpieler, type WertId, type ZugId } from './regeln';
 import { Karte, Wahl } from './teile';
 
 const paare = <K extends string>(o: Record<K, string>) => Object.entries(o) as [K, string][];
@@ -16,8 +16,37 @@ export const nameFehler = (name: string): string | null => {
 /** Trainingspunkte, die es kostet, einen Wert vom Startwert auf `v` zu heben */
 const kosten = (v: number): number => { let k = 0; for (let i = START_WERT; i < v; i++) k += preis(i); return k; };
 
-/** Aussehen der Figur einstellen – beim Anlegen und später in der Umkleide */
-export function AussehenFelder({ a, onChange }: { a: Aussehen; onChange: (a: Aussehen) => void }) {
+export const FANSHOP = 'https://tc-oberthal.fan12.de/';
+/** Outfits, die ein neuer Spieler ohne Erfolge tragen darf */
+const OUTFITS_ANFANG = Object.keys(OUTFIT).filter((id) => OUTFIT_BEDINGUNG[id]?.frei({ siege: 0, turniere: 0, halbfinale: 0, titel: 0 }) ?? true);
+
+/** Outfit wählen: Gesperrte Outfits zeigen ein Schloss und die Bedingung und lassen sich nicht wählen */
+function OutfitWahl({ wert, frei, onWahl }: { wert: string; frei: string[]; onWahl: (id: string) => void }) {
+  return (
+    <div className="tco-tour-wahl">
+      <span className="tco-tour-wahl__titel" id="tt-outfit">Outfit aus der Vereinskollektion</span>
+      <div className="tco-tour-zuege" role="radiogroup" aria-labelledby="tt-outfit">
+        {paare(OUTFIT).map(([id, name]) => {
+          const offen = frei.includes(id), text = OUTFIT_BEDINGUNG[id]?.text ?? '';
+          return (
+            <button key={id} type="button" role="radio" aria-checked={wert === id} aria-disabled={!offen} data-gesperrt={!offen} className="tco-tour-zug tco-tour-outfit"
+                    title={offen ? undefined : `Noch gesperrt: ${text}`} onClick={() => { if (offen) onWahl(id); }}>
+              <b>{!offen && <Icon name="locked" aria-hidden="true" />}{name}</b>
+              <span>{offen ? (OUTFIT_BEDINGUNG[id]?.frei({ siege: 0, turniere: 0, halbfinale: 0, titel: 0 }) ?? true) ? text : `Freigeschaltet: ${text}` : `Gesperrt – so schaltest du es frei: ${text}`}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="tco-tour-klein tco-tour-leise">
+        Vier Outfits verdienst du dir auf der Tour. Die echte Kollektion gibt es im Fanshop des Vereins:{' '}
+        <a className="tco-tour-link" href={FANSHOP} target="_blank" rel="noopener noreferrer">Im Fanshop ansehen<span className="tco-tour-nurlesen"> (öffnet in einem neuen Tab)</span></a>
+      </span>
+    </div>
+  );
+}
+
+/** Aussehen der Figur einstellen – beim Anlegen und später in der Umkleide. `frei`: Kennungen der freigeschalteten Outfits */
+export function AussehenFelder({ a, frei, onChange }: { a: Aussehen; frei: string[]; onChange: (a: Aussehen) => void }) {
   return (
     <div className="tco-tour-felder">
       <Wahl titel="Hautton" wert={a.haut} werte={HAUT.map((h, i) => [i, h.name])} farben={HAUT.map((h) => h.farbe)} onWahl={(haut) => onChange({ ...a, haut })} />
@@ -25,7 +54,7 @@ export function AussehenFelder({ a, onChange }: { a: Aussehen; onChange: (a: Aus
       <Wahl titel="Frisur" wert={a.frisur} werte={paare(FRISUR)} onWahl={(frisur) => onChange({ ...a, frisur })} />
       <Wahl titel="Statur" wert={a.statur} werte={paare(STATUR)} onWahl={(statur) => onChange({ ...a, statur })} />
       <Wahl titel="Größe" wert={a.groesse} werte={paare(GROESSE)} onWahl={(groesse) => onChange({ ...a, groesse })} />
-      <Wahl titel="Outfit aus der Vereinskollektion" wert={a.outfit} werte={paare(OUTFIT)} onWahl={(outfit) => onChange({ ...a, outfit })} />
+      <OutfitWahl wert={a.outfit} frei={frei} onWahl={(outfit) => onChange({ ...a, outfit })} />
       <Wahl titel="Schläger" wert={a.schlaeger} werte={paare(SCHLAEGER)} onWahl={(schlaeger) => onChange({ ...a, schlaeger })} />
     </div>
   );
@@ -89,7 +118,7 @@ export function Anlegen({ vorschlag, dunkel, onFertig }: { vorschlag: string; du
           </div>
         )}
 
-        {schritt === 1 && <AussehenFelder a={s.aussehen} onChange={(aussehen) => setS({ ...s, aussehen })} />}
+        {schritt === 1 && <AussehenFelder a={s.aussehen} frei={OUTFITS_ANFANG} onChange={(aussehen) => setS({ ...s, aussehen })} />}
 
         {schritt === 2 && (
           <div className="tco-tour-felder">
@@ -146,7 +175,7 @@ export function Anlegen({ vorschlag, dunkel, onFertig }: { vorschlag: string; du
 }
 
 /** Umkleide: Name und Aussehen später ändern */
-export function Umkleide({ spieler, dunkel, onGesichert }: { spieler: TourSpieler; dunkel: boolean; onGesichert: () => void }) {
+export function Umkleide({ spieler, frei, dunkel, onGesichert }: { spieler: TourSpieler; /** freigeschaltete Outfits */ frei?: string[]; dunkel: boolean; onGesichert: () => void }) {
   const [name, setName] = useState(spieler.name);
   const [a, setA] = useState<Aussehen>(spieler.aussehen);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -167,7 +196,7 @@ export function Umkleide({ spieler, dunkel, onGesichert }: { spieler: TourSpiele
             <Input id="tt-uname" value={name} maxlength={NAME_MAX} valueState={nf ? 'Negative' : 'None'} valueStateMessage={<span>{nf}</span>} onInput={(e) => setName(e.target.value)} />
           </div>
         </div>
-        <AussehenFelder a={a} onChange={setA} />
+        <AussehenFelder a={a} frei={frei ?? OUTFITS_ANFANG} onChange={setA} />
         <p className="tco-tour-leise tco-tour-klein">Schlaghand, Rückhand, Spielstil und Charakterzüge bleiben, wie du sie beim Anlegen gewählt hast.</p>
         <div className="tco-tour-zeile tco-tour-zeile--enden">
           <Button disabled={!geaendert || laeuft} onClick={() => { setName(spieler.name); setA(spieler.aussehen); }}>Zurücksetzen</Button>

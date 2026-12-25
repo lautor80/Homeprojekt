@@ -13,6 +13,7 @@ export interface FigurFarben {
   frisur?: Aussehen['frisur']; statur?: Aussehen['statur']; groesse?: Aussehen['groesse'];
   aermelLang?: boolean; hoseLang?: boolean; kapuze?: boolean; stehkragen?: boolean;
   /** Figur am Rand (Ballkind, Linienrichter): leere Hände, vor dem Körper gefaltet */ ohneSchlaeger?: boolean;
+  /** einhändige Rückhand: Die freie Hand löst sich vor dem Treffen und schwingt als Gegengewicht nach hinten */ einhand?: boolean;
 }
 export type Schwung = 'VH' | 'RH' | 'aufschlag' | 'volleyVH' | 'volleyRH' | 'schmetter';
 export interface FigurZustand {
@@ -35,7 +36,7 @@ export const OUTFITS: Record<string, Outfit> = {
   training: { name: 'Trainingsshirt weiß', hemd: 0xf4f4f0, hose: 0xf4f4f0, akzent: 0x1d2430 },
   polo: { name: 'Polo navy', hemd: 0x1d3a6b, hose: 0xf4f4f0, akzent: 0xffffff },
   trainingsjacke: { name: 'Trainingsjacke', hemd: 0x1d3a6b, hose: 0x1d3a6b, akzent: 0xf28c00, aermelLang: true, hoseLang: true, stehkragen: true },
-  hoodie: { name: 'Hoodie grau', hemd: 0x8c9198, hose: 0x1d2430, akzent: 0xdfe2e6, aermelLang: true, kapuze: true },
+  hoodie: { name: 'Heavyweight Hoodie grau', hemd: 0x8c9198, hose: 0x1d2430, akzent: 0xdfe2e6, aermelLang: true, kapuze: true },
   meister: { name: 'Meister-Trikot gold', hemd: 0xd9a514, hose: 0x16181d, akzent: 0xfff3c4 },
 };
 export const SCHLAEGER: Record<string, { name: string; farbe: number; griff: number }> = {
@@ -140,7 +141,7 @@ export class Figur {
   private bein: [THREE.Group, THREE.Group]; private knie: [THREE.Group, THREE.Group]; private fuss: [THREE.Group, THREE.Group];
   private schulter: [THREE.Vector3, THREE.Vector3];
   private schlaeger = new THREE.Group();
-  private zopf: THREE.Object3D | null = null; private leer: boolean;
+  private zopf: THREE.Object3D | null = null; private leer: boolean; private einhand: boolean;
   private skala: number;
   private phase = 0; private drehung = 0; private stuetz = 1; private blickY = 0; private blickX = 0;
   private wert: Wert = [...BEREIT]; private versatz: Wert = new Array<number>(11).fill(0); private zuletzt: Wert | null = null;
@@ -153,7 +154,7 @@ export class Figur {
   /** `blick`: +1 schaut nach +z, −1 nach −z; `links`: Linkshänder */
   constructor(f: FigurFarben, private blick: 1 | -1, private links: boolean) {
     const st = STATUR[f.statur ?? 'athletisch'] ?? STATUR.athletisch, R = st.r, akz = f.akzent ?? 0xffffff;
-    this.skala = GROESSE[f.groesse ?? 'mittel'] ?? 1; this.leer = !!f.ohneSchlaeger;
+    this.skala = GROESSE[f.groesse ?? 'mittel'] ?? 1; this.leer = !!f.ohneSchlaeger; this.einhand = !!f.einhand;
     const mat = (c: number, rau = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: rau });
     const haut = mat(f.haut, 0.62), hemd = mat(f.hemd, 0.78), hose = mat(f.hose, 0.82), schuh = mat(0xf6f6f2, 0.5), sohle = mat(0xe6e6e0, 0.8);
     const akzent = mat(akz, 0.7), weiss = mat(0xffffff, 0.75), haarM = mat(f.haar, 0.95), dunkel = mat(0x1a1410, 0.4);
@@ -383,6 +384,10 @@ export class Figur {
       if (oben) {
         const wurf = glatt(-0.95, -0.5, t) * (1 - glatt(-0.12, 0.12, t));
         stuetz = 1 - glatt(-0.98, -0.86, t) + glatt(0.5, 0.72, t); fx = -0.5 - 2.5 * wurf; fe = -1.25 + 1.2 * wurf;
+      } else if (rh && this.einhand && art === 'RH') {
+        // einhändig: beim Ausholen führt die freie Hand den Schlägerhals, löst sich kurz vor dem Treffen und streckt sich nach hinten
+        const frei = glatt(-0.3, -0.12, t) * (1 - glatt(0.45, 0.72, t));
+        stuetz = 1 - frei; fx = -0.35 + 1.25 * frei; fz = -h * (0.2 + 0.4 * frei); fe = -1.25 + 1.0 * frei;
       } else if (rh) { stuetz = 1; griff = 0.25 - 0.14 * glatt(-0.62, -0.42, t) * (1 - glatt(0.42, 0.7, t)); }
       else { const frei = glatt(-0.7, -0.5, t) * (1 - glatt(0.4, 0.7, t)); stuetz = 1 - frei; fx = -0.9 * frei - 0.35; fz = -h * (0.2 + 0.45 * frei * (1 - glatt(-0.1, 0.2, t))); fe = -1.25 + 0.6 * frei; }
     }

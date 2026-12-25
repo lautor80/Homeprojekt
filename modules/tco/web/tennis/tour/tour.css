@@ -28,7 +28,7 @@
   --sapButton_Emphasized_Active_Background: #ffc978; --sapButton_Emphasized_Active_BorderColor: #ffc978; --sapButton_Emphasized_Active_TextColor: #14100a;
   --sapField_Background: #0b152e; --sapField_TextColor: #f2f5fb; --sapField_BorderColor: #6a7fb5; --sapField_Hover_Background: #0f1b38; --sapField_Hover_BorderColor: #8da0d0;
   --sapField_Focus_Background: #0b152e; --sapField_PlaceholderTextColor: #b3bfdb; --sapField_ReadOnly_Background: #0f1b38;
-  --sapContent_RatedColor: #f59a1b; --sapContent_UnratedColor: #6a7fb5; --sapContent_BusyColor: #f59a1b;
+  --sapPageHeader_TextColor: #f2f5fb; --sapList_HeaderBackground: #16264d; --sapContent_RatedColor: #f59a1b; --sapContent_UnratedColor: #6a7fb5; --sapContent_BusyColor: #f59a1b;
 }
 /* Meldungsstreifen behalten ihren hellen Grund – darin gelten wieder die dunklen Schriftfarben */
 .tco-tour[data-ansicht="dunkel"] ui5-message-strip { --sapTextColor: #1d2d3e; --sapContent_IconColor: #1d2d3e; --sapButton_Lite_TextColor: #0064d9; --sapButton_Lite_Hover_TextColor: #0064d9; --sapButton_Lite_Hover_Background: #eaecee; --sapLinkColor: #0064d9; }
@@ -201,7 +201,7 @@ button.tco-tour-spiel:hover { border-color: var(--tt-marke); }
 .tco-tour-rangliste { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: 1rem; align-items: start; }
 .tco-tour-tabelle { overflow-x: auto; }
 .tco-tour-tabelle table { width: 100%; border-collapse: collapse; }
-.tco-tour-tabelle th, .tco-tour-tabelle td { text-align: left; padding: 0.625rem 0.5rem; border-bottom: 1px solid var(--tt-rand); vertical-align: middle; }
+.tco-tour-tabelle th, .tco-tour-tabelle td { overflow-wrap: anywhere; text-align: left; padding: 0.625rem 0.5rem; border-bottom: 1px solid var(--tt-rand); vertical-align: middle; }
 .tco-tour-tabelle thead th { font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tt-leise); font-weight: 700; }
 .tco-tour-tabelle tbody th { font-weight: 700; }
 .tco-tour-tabelle tbody th .tco-tour-marke { margin-left: 0.5rem; }
@@ -212,9 +212,36 @@ button.tco-tour-spiel:hover { border-color: var(--tt-marke); }
 .tco-tour-bewegung[data-richtung="ab"] { color: var(--tt-schlecht); }
 .tco-tour-nur-handy { display: none; }
 
+/* ---------- Trainer, Outfits, echtes Tennis, Pflege ---------- */
+.tco-tour-zug b { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
+.tco-tour-zug[data-gesperrt="true"] { cursor: not-allowed; border-style: dashed; background: var(--tt-flaeche2); }
+.tco-tour-zug[data-gesperrt="true"]:hover { background: var(--tt-flaeche2); }
+.tco-tour-zug[data-gesperrt="true"] b { color: var(--tt-leise); }
+.tco-tour-outfit [ui5-icon] { color: var(--tt-leise); width: 1rem; height: 1rem; flex: 0 0 auto; }
+.tco-tour-link { color: var(--sapLinkColor, #0064d9); font-weight: 700; display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: 0.2em; }
+.tco-tour-link:focus-visible { outline: 2px solid var(--tt-fokus); outline-offset: 2px; border-radius: 0.25rem; }
+.tco-tour-gruppe h4 { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.tco-tour-gruppe h4 .tco-tour-marke { text-transform: none; letter-spacing: 0; }
+.tco-tour-alt { color: var(--tt-leise); font-weight: 400; }
+.tco-tour-punkte { margin: 0; padding-left: 1.125rem; display: grid; gap: 0.125rem; line-height: 1.45; }
+.tco-tour h4.tco-tour-zwischentitel { font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tt-leise); }
+.tco-tour-liste li > span { min-width: 0; overflow-wrap: anywhere; }
+.tco-tour-plus { color: var(--tt-gut); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tco-tour-dialog { padding: 0.5rem 0; }
+
 /* ---------- Spiel ansehen: Überlagerung über die ganze Fläche ---------- */
-.tco-tour-buehne { position: fixed; inset: 0; z-index: 1000; background: #0a1226; display: grid; outline: none; }
-.tco-tour-buehne > * { width: 100%; height: 100%; min-height: 0; border-radius: 0; }
+.tco-tour-buehne { position: fixed; inset: 0; z-index: 1000; background: #0a1226; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); outline: none; }
+.tco-tour-buehne > .tco-tennis { grid-row: 2; width: 100%; height: 100%; min-height: 0; border-radius: 0; }
+/* Leiste „Matchplan wechseln“ über dem Spiel – liegt außerhalb von .tco-tour, deshalb eigene (dunkle) Farben */
+.tco-tour-wechsel { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 0.75rem; background: #0f1b38; color: #f2f5fb; border-bottom: 1px solid #2a3b66; --sapContent_LabelColor: #f2f5fb; --sapContent_IconColor: #f2f5fb; --sapButton_Lite_TextColor: #ffc978; }
+.tco-tour-wechsel ui5-select { flex: 1 1 12rem; max-width: 20rem; min-width: 0; }
+.tco-tour-wechsel ui5-button, .tco-tour-wechsel ui5-select { min-height: 2.75rem; }
+.tco-tour-wechsel__text { color: #b3bfdb; }
+.tco-tour-wechsel__text b { color: #f2f5fb; }
+.tco-tour-wechsel__meldung { flex: 1 1 12rem; min-width: 0; color: #ffc978; font-weight: 700; overflow-wrap: anywhere; }
+.tco-tour-wechsel__meldung:empty { display: none; }
+.tco-tour-buehne__karte { display: grid; place-items: center; overflow: auto; touch-action: auto; padding: 1rem; box-sizing: border-box; }
+.tco-tour-buehne__karte .tco-tennis__karte { position: static; max-width: min(28rem, 100%); }
 
 /* ---------- Tablet und Handy ---------- */
 @media (max-width: 1100px) {

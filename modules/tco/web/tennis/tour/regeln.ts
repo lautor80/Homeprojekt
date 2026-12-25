@@ -20,13 +20,51 @@ export const WERT_NAME: Record<WertId, string> = {
 export const ALLE_WERTE = Object.values(GRUPPEN).flatMap((g) => [...g.werte]) as WertId[];
 export const START_WERT = 8, HOECHST_WERT = 20, START_PUNKTE = 40;
 /** Preis der nächsten Stufe in Trainingspunkten: je höher, desto teurer */
-export const preis = (wert: number): number => (wert >= HOECHST_WERT ? Infinity : wert < 12 ? 1 : wert < 16 ? 2 : 3);
+export const preis = (wert: number, rabatt = false): number => {
+  if (wert >= HOECHST_WERT) return Infinity;
+  const p = wert < 12 ? 1 : wert < 16 ? 2 : 3;
+  return rabatt ? Math.max(1, p - 1) : p;
+};
+
+/** Live läuft ein Spiel in doppeltem Tempo, damit es in das Zeitfenster des Servers (30 Minuten) passt */
+export const LIVE_TEMPO = 2;
+/** So oft darf der Matchplan während des eigenen laufenden Spiels gewechselt werden */
+export const WECHSEL_MAX = 3;
+
+// ---------- Trainer ----------
+export type TrainerId = 'technik' | 'koerper' | 'kopf';
+/** Drei Trainer zur Wahl: Fähigkeiten der eigenen Gruppe kosten beim Steigern einen Punkt weniger (mindestens 1) */
+export const TRAINER: Record<TrainerId, { name: string; text: string }> = {
+  technik: { name: 'Tessa Treffpunkt', text: 'Techniktrainerin: Aufschlag, Return, Vorhand, Rückhand, Volley, Topspin, Slice und Stopp kosten beim Steigern 1 Punkt weniger.' },
+  koerper: { name: 'Kuno Kondition', text: 'Fitnesstrainer: Tempo, Beinarbeit, Ausdauer und Erholung kosten beim Steigern 1 Punkt weniger.' },
+  kopf: { name: 'Mira Matchball', text: 'Mentaltrainerin: Nerven, Übersicht, Taktik, Kampfgeist und Konzentration kosten beim Steigern 1 Punkt weniger.' },
+};
+/** Den Trainer darf man frühestens nach so vielen Tagen wieder wechseln */
+export const TRAINER_SPERRE_TAGE = 28;
+/** Gruppe einer Fähigkeit – zugleich der Trainer, der sie billiger macht */
+export function gruppeVon(w: WertId): TrainerId {
+  return (Object.keys(GRUPPEN) as GruppeId[]).find((g) => (GRUPPEN[g].werte as readonly WertId[]).includes(w)) ?? 'technik';
+}
+
+// ---------- Outfits durch Erfolge, echtes Tennis ----------
+export interface Erfolge { siege: number; turniere: number; halbfinale: number; titel: number }
+/** Bedingung je Outfit (Kennung wie in szene/figur.ts): Text für die Umkleide und Prüfung gegen die Erfolge */
+export const OUTFIT_BEDINGUNG: Record<string, { text: string; frei: (e: Erfolge) => boolean }> = {
+  vereinsshirt: { text: 'Von Anfang an frei', frei: () => true },
+  training: { text: 'Von Anfang an frei', frei: () => true },
+  polo: { text: 'Gewinne dein erstes Spiel', frei: (e) => e.siege >= 1 },
+  trainingsjacke: { text: 'Spiele 5 Turniere', frei: (e) => e.turniere >= 5 },
+  hoodie: { text: 'Erreiche ein Halbfinale', frei: (e) => e.halbfinale >= 1 },
+  meister: { text: 'Gewinne ein Turnier', frei: (e) => e.titel >= 1 },
+};
+/** Höchstzahl der Trainingspunkte je Woche aus echtem Tennis (Platzbuchung, Trainerstunde) */
+export const ECHT_WOCHE = 3;
 
 export const ZUEGE = {
   ehrgeizig: { name: 'Ehrgeizig', text: 'Ein Trainingspunkt mehr pro vollständiger Trainingswoche.' },
-  nervenstark: { name: 'Nervenstark', text: 'Im dritten Satz und im Tiebreak spielt dein Spieler eine Stufe besser.' },
+  nervenstark: { name: 'Nervenstark', text: 'Im entscheidenden Satz (Match-Tiebreak) spielt dein Spieler etwas besser.' },
   erholt: { name: 'Erholt sich schnell', text: 'Kraft kommt pro Tag schneller zurück.' },
-  kaempfer: { name: 'Kämpfer', text: 'Nach verlorenem ersten Satz steigt die Form für den Rest des Spiels.' },
+  kaempfer: { name: 'Kämpfer', text: 'Liegt dein Spieler nach Sätzen zurück, spielt er etwas besser.' },
   ruhig: { name: 'Ruhig', text: 'Die Form schwankt weniger: Niederlagen kosten weniger, Siege bringen weniger.' },
   trainingsfleissig: { name: 'Trainingsfleißig', text: 'Übungen im Simulator zählen schon ab einem Stern.' },
 } as const;
@@ -101,6 +139,7 @@ export function profil(s: TourSpieler, kraft = 100, form = 0, plan?: PlanId): Pr
   if (hat(s, 'gummiwand')) lk -= 0.3;
   return {
     name: s.name, lk: klemme(lk, 1, 25), hand: s.hand, stil: s.stil, plan,
+    nervenstark: s.zuege.includes('nervenstark'), kaempfer: s.zuege.includes('kaempfer'), rueckhandArt: s.rueckhand,
     vorhand: klemme(rel((w.vorhand * 2 + w.topspin) / 3) + (hat(s, 'peitsche') ? 0.5 : 0) + (hat(s, 'oeffner') ? 0.2 : 0), -2, 2),
     rueckhand: klemme(rel((w.rueckhand * 2 + w.slice) / 3) + (hat(s, 'slicewand') ? 0.4 : 0) + (hat(s, 'passier') ? 0.2 : 0), -2, 2),
     laufen: klemme(rel((w.tempo + w.beinarbeit) / 2) - muede * 1.6 + (hat(s, 'sprinter') ? 0.5 : 0), -2, 2),

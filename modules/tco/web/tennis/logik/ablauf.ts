@@ -29,6 +29,7 @@ export class Punkt {
   wahl: Wahl | null = null;
   ereignisse: Ereignis[] = [];
   ende: { sieger: Seite; grund: string } | null = null;
+  /** Zeitpunkt des Punktendes (Sekunden seit Punktbeginn) */ endeT = 0;
   zweiter = false;
   /** Zahl der gültigen Schläge im Ballwechsel */ laenge = 0;
   letzter: [{ t: number; kontakt: Kontakt; art: Wahl['art']; aufschlag: boolean } | null, { t: number; kontakt: Kontakt; art: Wahl['art']; aufschlag: boolean } | null] = [null, null];
@@ -88,23 +89,28 @@ export class Punkt {
     return { x: k.stand.x, y: 0.9, z: k.stand.z - vz(this.lage!.schlaeger) * 0.4 };
   }
 
+  /**
+   * Zeit weiterdrehen. Schläge und das Punktende geschehen genau zu ihrer Zeit, auch wenn `dt` darüber hinausreicht –
+   * der Verlauf hängt deshalb nicht von der Schrittweite ab (Server rechnet grob, der Browser fein).
+   */
   weiter(dt: number) {
     if (this.wartet) return;
-    this.t += dt;
-    for (let i = 0; i < 4; i++) {
+    const bis = this.t + dt;
+    for (let i = 0; i < 8; i++) {
       const s = this.schlag;
-      if (s && !this.gemeldet && s.ausgang !== 'netz' && this.t >= s.weg.t0 + s.weg.bogen.dauer && !(s.naechste?.kontakt.volley)) {
+      if (s && !this.gemeldet && s.ausgang !== 'netz' && bis >= s.weg.t0 + s.weg.bogen.dauer && !(s.naechste?.kontakt.volley)) {
         this.gemeldet = true;
         this.ereignisse.push({ typ: 'aufsprung', ort: s.landung, gut: s.ausgang === 'imSpiel' || s.ausgang === 'gewinner' });
       }
-      if (s && !this.gemeldet && s.ausgang === 'netz' && this.t >= s.weg.t0 + s.weg.bogen.dauer) {
+      if (s && !this.gemeldet && s.ausgang === 'netz' && bis >= s.weg.t0 + s.weg.bogen.dauer) {
         this.gemeldet = true;
         this.ereignisse.push({ typ: 'netz', ort: ballOrt(s.weg, s.weg.t0 + s.weg.bogen.dauer) });
       }
-      if (this.lage && this.t >= this.lage.kontakt.t) { this.schlagen(); continue; }
-      if (!this.lage && !this.ende && this.t >= this.endeZeit) this.abschluss();
+      if (this.lage && bis >= this.lage.kontakt.t) { this.t = Math.max(this.t, this.lage.kontakt.t); this.schlagen(); continue; }
+      if (!this.lage && !this.ende && bis >= this.endeZeit) { this.t = Math.max(this.t, this.endeZeit); this.abschluss(); continue; }
       break;
     }
+    this.t = bis;
   }
 
   private schlagen() {
@@ -158,6 +164,7 @@ export class Punkt {
   }
   private fertig(sieger: Seite, grund: string) {
     this.ende = { sieger, grund };
+    this.endeT = this.t;
     this.ereignisse.push({ typ: 'ende', sieger, grund });
   }
 }

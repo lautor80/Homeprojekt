@@ -190,8 +190,8 @@ test('Trainingspunkte: ab zwei Sternen, je Übung einer pro Tag, höchstens sech
 
 let turnier = '';
 test('Anmeldung: Turnier der Woche, Plan ändern, abmelden, Meldeschluss', async () => {
-  assert.deepEqual(await lauf(zeit), { angelegt: 1, ausgelost: 0, gerechnet: 0, fertig: 0 }, 'laufende Woche ist schon vorbei: nur das Turnier der nächsten Woche');
-  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0 }, 'idempotent');
+  assert.deepEqual(await lauf(zeit), { angelegt: 1, ausgelost: 0, gerechnet: 0, fertig: 0, echt: 0 }, 'laufende Woche ist schon vorbei: nur das Turnier der nächsten Woche');
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0, echt: 0 }, 'idempotent');
   let r = await anna('GET', T);
   const n = r.body.naechstes;
   turnier = n.id;
@@ -222,8 +222,8 @@ test('Anmeldung: Turnier der Woche, Plan ändern, abmelden, Meldeschluss', async
 
 interface Spiel { id: string; runde: number; pos: number; termin: string; status: string; a: { name: string; cpu: boolean; ich: boolean } | null; b: { name: string; cpu: boolean; ich: boolean } | null; saetze: [number, number][] | null; sieger: 0 | 1 | null }
 test('Auslosung: 8er-Feld, sechs Computergegner, Termine am Abend, idempotent', async () => {
-  assert.deepEqual(await lauf(zeit), { angelegt: 1, ausgelost: 1, gerechnet: 0, fertig: 0 }, 'auslosen und das Turnier der Folgewoche anlegen');
-  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0 });
+  assert.deepEqual(await lauf(zeit), { angelegt: 1, ausgelost: 1, gerechnet: 0, fertig: 0, echt: 0 }, 'auslosen und das Turnier der Folgewoche anlegen');
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0, echt: 0 });
   const r = await anna('GET', `${T}/turnier/${turnier}`);
   assert.deepEqual([r.body.status, r.body.feld, r.body.runden, r.body.spiele.length, r.body.sieger], ['laeuft', 8, 3, 7, null]);
   const spiele = r.body.spiele as Spiel[], erste = spiele.filter((s) => s.runde === 0), seiten = erste.flatMap((s) => [s.a!, s.b!]);
@@ -253,8 +253,8 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
   assert.deepEqual([g.status, g.ergebnis], ['laeuft', null]);
   const duell = g.duell as DuellOpt, ich = g.namen.indexOf('Anna Aufsteigerin');
   assert.deepEqual([duell.belag, duell.format, duell.profile[ich].name, duell.profile[ich].plan, duell.profile[ich].hand], ['hart', 'tiebreak', 'Anna Aufsteigerin', 'druckRH', 'links']);
-  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 4, fertig: 0 });
-  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0 }, 'idempotent');
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 4, fertig: 0, echt: 0 });
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0, echt: 0 }, 'idempotent');
   g = (await anna('GET', `${T}/spiel/${meinId}`)).body;
   assert.deepEqual(g.duell, duell, 'Eingaben bleiben eingefroren');
   assert.deepEqual(await ausspielen(duell), g.ergebnis, 'das Nachspielen im Browser ergibt dasselbe Ergebnis');
@@ -289,7 +289,7 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
   assert.ok((await anna('GET', T)).body.kraft > Math.round(annaKraft));
   // Samstag fällt der Lauf aus – am Sonntagabend holt er Halbfinale und Finale nach
   zeit = B('2027-01-10', 20, 30);
-  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 3, fertig: 1 });
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 3, fertig: 1, echt: 0 });
   t = (await anna('GET', `${T}/turnier/${turnier}`)).body;
   const finale = (t.spiele as Spiel[]).find((s) => s.runde === 2)!, sieger = finale.sieger === 0 ? finale.a!.name : finale.b!.name;
   assert.deepEqual([t.status, t.sieger, (t.spiele as Spiel[]).every((s) => s.status === 'fertig')], ['fertig', sieger, true]);
