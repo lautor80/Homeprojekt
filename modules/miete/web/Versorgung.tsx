@@ -274,7 +274,8 @@ function ZaehlerInhalt({ z, jahr, heuteTag, vertraege, mitVorkasse, setMitVorkas
         { titel: 'Nebenkosten', wert: (v) => v.kostenart ?? <span className="portal-muted">nur Auswertung</span> },
         { titel: '', wert: (v) => (v.anlagen.length ? <span title={`${v.anlagen.length} Anlage(n)`}><Icon name="attachment" /> {v.anlagen.length}</span> : '') },
       ]} />
-      {liefernd.some((v) => v.kosten && !v.kosten.vollstaendig) && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>* Verbrauch nicht vollständig ermittelbar (Ablesungen fehlen) – nur Grundpreis gerechnet.</p>}
+      {liefernd.some((v) => v.kosten?.geschaetzt || v.seitBeginn?.geschaetzt) && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>* Teilweise geschätzt: Tage ohne Ablesung zählen mit dem Tagesdurchschnitt der letzten 12 Monate.</p>}
+      {liefernd.some((v) => v.kosten?.verbrauch === null || v.seitBeginn?.verbrauch === null) && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>* Verbrauch nicht ermittelbar (mindestens zwei Ablesungen nötig) – nur Grundpreis gerechnet.</p>}
 
       {z.verbrauch12 && (vergleich.length > 1 || angebote.length > 0) && <>
         <h4 style={{ margin: '1rem 0 0.4rem' }}>Tarifvergleich bei {kwh(z.verbrauch12.verbrauch, z.masseinheit)} im Jahr</h4>
@@ -450,7 +451,7 @@ function DetailDialog({ v, jahr, edit, onGeaendert, onAendern, onClose, erkanntS
       {v.status !== 'angebot' && <>
         <h4 style={{ margin: '1rem 0 0.4rem' }}>Kosten {jahr}</h4>
         <Felder zeilen={[
-          ['Verbrauch', k ? `${kwh(k.verbrauch)}${k.vollstaendig ? '' : ' (unvollständig – Ablesungen fehlen)'} · ${dat(k.von)} – ${dat(k.bis)}` : '–'],
+          ['Verbrauch', k ? `${kwh(k.verbrauch)}${k.vollstaendig ? '' : k.geschaetzt ? ' (teilweise geschätzt)' : ' (nicht ermittelbar – Ablesungen fehlen)'} · ${dat(k.von)} – ${dat(k.bis)}` : '–'],
           ['Arbeit + Grund − Bonus', k ? `${eur(k.arbeit)} + ${eur(k.grund)} − ${eur(k.bonus)} = ${eur(k.summe)}` : '–'],
           ['effektiv', k?.effektivpreis ? ct(k.effektivpreis) : '–'],
           ['Hochrechnung', h ? `${eur(h.kosten)} bei ${kwh(h.verbrauch)}${h.abgelesenBis ? ` (abgelesen bis ${dat(h.abgelesenBis)}, danach Durchschnitt der letzten 12 Monate)` : ' (Durchschnitt der letzten 12 Monate)'}` : '–'],

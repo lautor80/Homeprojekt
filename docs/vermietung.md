@@ -384,8 +384,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 - **Laufende Kosten**: eigener Abschnitt *Versorgungsverträge (monatlich berechnet)* je Vertrag und Monat (Verbrauch, Arbeit,
   Grundpreis, Bonus, Betrag, Abschlag; *abgelesen* oder *geschätzt*), in den Kennzahlen enthalten. Belege derselben Kostenart
   sind durchgestrichen bzw. mit dem Anteil markiert, der außerhalb des Vertrags weiter zählt (`GET /api/m/miete/kosten/versorgung`).
-- **Schätzung**: Wo keine Ablesung den Zeitraum eingrenzt (laufender Monat, Jahresende vor der Ablesung), rechnet das Portal den
-  Verbrauch mit dem Tagesdurchschnitt der letzten 12 Monate – in Übersicht, laufenden Kosten und Abrechnung (dort mit Hinweis).
+- **Schätzung**: Bis zur letzten Ablesung zählen immer die Zählerstände. Nur die Tage danach (laufender Monat, Jahresende vor der
+  Ablesung) bzw. vor der ersten Ablesung rechnet das Portal mit dem Tagesdurchschnitt der letzten 12 Monate – in der Vertragsliste
+  („*“), Übersicht, laufenden Kosten und Abrechnung (dort mit Hinweis).
 
 ## Arbeitsvorrat (Startseite, Block „Vermietung“)
 
