@@ -113,7 +113,7 @@ function UmzugDialog({ abgerufen, onClose }: { abgerufen: number; onClose: (fert
     } catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
   return (
-    <Dialog open headerText="Anlage einem anderen Haus zuordnen" className="portal-dialog--klein" onClose={(e) => { e.stopPropagation(); onClose(false); }}
+    <Dialog open headerText="Anlage einem anderen Haus zuordnen" style={{ width: DIALOG_BREITE.S }} onClose={(e) => { e.stopPropagation(); onClose(false); }}
       footer={<FussLeiste endContent={<>
         <Button design="Emphasized" disabled={busy || !ziel} onClick={umziehen}>Zuordnen</Button>
         <Button disabled={busy} onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
