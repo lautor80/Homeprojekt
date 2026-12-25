@@ -9,6 +9,7 @@ Stand: 17.11.2026 · Modul `modules/transport` · Migration `012_abrechnungsstat
 | Spalte **Route · Laden / Entladen** | Zeile 1: Orte wie bisher (Ladestelle → Entladestelle 1 → Entladestelle 2). Zeile 2: **Laden** = Datum und Zeit des ersten Stops, **Entladen** = Datum und Zeit der letzten Entladestelle, z. B. `↑ Mi 18.11. 07:00–08:30 · ↓ Mi 18.11. 12:30`. Die Zeit ist das freie Zeitfeld des Stops (Uhrzeit oder Zeitfenster). Die eigene Spalte „Ladedatum“ entfällt dann. |
 | Spalte **Abrechnung** | Drei Symbole in einer Zelle: **angelegt · abgerechnet · bezahlt**, darunter ein kurzer Hinweis („fällig 01.12.“, „bezahlt 16.11.“, „5 Tage überfällig“, „ohne Rechnung“). Der Tooltip nennt Datum bzw. Rechnungsnummer. |
 | Spalte **Auftrag** – Belege | Neben der Auftragsnummer kleine Marken, **nur wenn Belege da sind**: Eingangskorb + Zahl = Dokumente in Paperless, die aus dem **Posteingang** (E-Mails) am Auftrag abgelegt wurden; Dokumente-Symbol + Zahl = **eigene Ablage** in Paperless (gedruckte/versendete Transportaufträge, Lieferscheine, Rechnungen, von Hand abgelegte Dokumente). Tooltip mit beiden Zahlen. Der lokale Ablageordner zählt nicht – Ziel ist Paperless; Altaufträge mit lokaler Ablage bleiben ohne Marke. |
+| **Grüne Zeile** „bereit“ | Papiere aus dem Posteingang geprüft und in Paperless, siehe „Bereit zur Rechnung“. Filter *Status → Bereit zur Rechnung*. |
 | Filter **Zahlung** | Alle · Nur angelegt · Abgerechnet, nicht bezahlt · Zahlung überfällig · Bezahlt. Wird in Varianten gespeichert. |
 | Menü **Zahlung** | *Als bezahlt markieren …* (Datum wählen, Vorgabe heute) und *Zahlung zurücknehmen* für die ausgewählten fakturierten Aufträge. |
 
@@ -60,3 +61,17 @@ Migration 012 gibt die beiden Anzeigerechte jeder Rolle, die Aufträge sieht, un
   Sie erscheinen weiterhin im Auftrag unter „Dokumente“.
 - Code: `modules/transport/server/belege.ts`, `modules/transport/web/belege.ts`, Test `transport_auftragsliste_belege`.
 
+
+## Bereit zur Rechnung (grüne Zeile)
+
+Stand 25.12.2026. `GET /auftraege` liefert mit dem Recht `transport.belege:display` je Auftrag `bereit: { rechnungen, belege } | null`.
+
+- **Bereit** = offen (keine Rechnung, keine in Korrektur, nicht abgeschlossen), „Dokumente fehlen“ aus, mindestens ein mit dem Auftrag
+  verknüpftes Paperless-Dokument aus dem Posteingang mit `eing_dokumente.rolle` *rechnung* oder *ablieferbeleg*, keine offene E-Mail.
+- **Offene E-Mail** = Vorschlag ab der Schwelle (wie die orange Marke), vorgemerkt, Status *fehler* oder erst teilweise abgelegt.
+  Unsichere Vorschläge halten den Auftrag nicht auf.
+- Die Bestellung des Kunden zählt nicht (sonst wäre jeder „Auftrag aus Posteingang“ sofort grün), ebenso E-Mail-PDF, eigene Ausdrucke
+  und von Hand hochgeladene Dateien. Ein Scan ohne lesbaren Text zählt wie in `rechnungspruefung.ts` als Ablieferbeleg.
+- Nur Anzeige, keine Sperre. Nie nur Farbe: dazu Häkchen und Text in der Spalte Rechnung, in der Baumansicht unter der Nummer.
+- Code: `server/fakturabereit.ts`, `web/bereit.ts` (Plugin für die Zeilenklasse), `web/bereit.css`. Test `transport_datev_bereit`.
+- Die Spalte Auftrag ist breiter und bricht die Marken nicht mehr um (die Zeile war bei drei Marken abgeschnitten).

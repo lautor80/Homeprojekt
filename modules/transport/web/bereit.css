@@ -1,0 +1,4 @@
+/* Auftragsliste: Aufträge, die bereit zur Rechnung sind, grün (nie nur Farbe: dazu Text und Symbol in der Spalte „Rechnung“).
+   Markierte Zeilen behalten die Auswahlfarbe des Themes. */
+[role='row'].ef-bereit:not([data-is-selected]) { background-color: color-mix(in srgb, var(--sapSuccessBackground) 88%, var(--sapPositiveColor)); }
+[role='row'].ef-bereit:not([data-is-selected]):hover { background-color: color-mix(in srgb, var(--sapSuccessBackground) 78%, var(--sapPositiveColor)); }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, CheckBox, FlexBox, Input, Label, MessageStrip, Option, Select, Text } from '@ui5/webcomponents-react';
+import { Button, CheckBox, FlexBox, Input, Label, MessageStrip, Option, Select, Text, Title } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
@@ -40,7 +40,9 @@ interface Postfach { adresse: string; bezeichnung: string }
 interface Firmierung { name: string; ustid: string }
 /** je Dokumentart: Vorauswahl, Modus, festes Absender-Postfach und BCC (BCC nur bei Rechnung angeboten; Funktion transport.versand.rechnung) */
 interface ArtEinstellung { vorauswahl: boolean; modus: 'entwurf' | 'senden'; absender: string; bcc: string }
-interface Einstellungen { eingang: Eingang; versand: Record<Art, ArtEinstellung> }
+/** Eingangsrechnungen der Unternehmer an DATEV (Dialog „Versenden…“, weitere Auftragsdateien); an leer = nicht angeboten */
+interface Datev { an: string; absender: string; modus: 'entwurf' | 'senden' }
+interface Einstellungen { eingang: Eingang; versand: Record<Art, ArtEinstellung>; datev?: Datev }
 
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 const adressenOk = (s: string) => s.split(/[,;\s]+/).filter(Boolean).every((a) => EMAIL_RE.test(a));
@@ -93,7 +95,10 @@ export function MailWorkflowsTab() {
   const firmierungen = e.eingang.fruehereFirmierungen ?? [];
   const setFirmierungen = (l: Firmierung[]) => setE({ ...e, eingang: { ...e.eingang, fruehereFirmierungen: l } });
   const firmierungenOk = firmierungen.every((f) => f.name.trim() || f.ustid.trim());
-  const versandOk = ARTEN.every(({ art: a }) => (!e.versand[a].absender?.trim() || EMAIL_RE.test(e.versand[a].absender.trim())) && adressenOk(e.versand[a].bcc ?? ''));
+  const datev: Datev = e.datev ?? { an: '', absender: '', modus: 'entwurf' };
+  const setDatev = (x: Partial<Datev>) => setE({ ...e, datev: { ...datev, ...x } });
+  const datevOk = (s: string) => !s.trim() || EMAIL_RE.test(s.trim());
+  const versandOk = datevOk(datev.an) && datevOk(datev.absender) && ARTEN.every(({ art: a }) => (!e.versand[a].absender?.trim() || EMAIL_RE.test(e.versand[a].absender.trim())) && adressenOk(e.versand[a].bcc ?? ''));
 
   async function speichern() {
     if (!e || !schwelleOk || !warnOk || !tageOk || !postfaecherOk || !firmierungenOk || !versandOk) return;
@@ -305,6 +310,29 @@ export function MailWorkflowsTab() {
             })}
           </div>
         </div>
+        <Title level="H6" style={{ marginTop: '1.25rem' }}>Eingangsrechnungen an DATEV</Title>
+        <Text className="portal-muted" style={{ display: 'block', margin: '0.25rem 0 0.75rem' }}>
+          Wählst du im Dialog „Versenden…“ unter „Weitere Auftragsdateien“ die Rechnung des Unternehmers, geht sie als eigene E-Mail an diese Adresse.
+          Hast du bei DATEV für Eingangs- und Ausgangsrechnungen verschiedene Upload-Adressen, gehört hier die für Eingangsrechnungen hinein. Lässt DATEV
+          nur bestimmte Absender zu, muss das Absender-Postfach dabei sein. Ohne Adresse wird DATEV im Dialog nicht angeboten.
+        </Text>
+        <FormGrid>
+          <FieldBox label="DATEV-Upload-Adresse">
+            <Input style={{ width: '100%' }} type="Email" value={datev.an} readonly={ro} data-kein-autofill placeholder="…@uploadmail.datev.de"
+                   accessibleName="DATEV-Upload-Adresse für Eingangsrechnungen" valueState={datevOk(datev.an) ? 'None' : 'Negative'} onInput={(x) => setDatev({ an: x.target.value })} />
+          </FieldBox>
+          <FieldBox label="Modus">
+            <Select disabled={ro} accessibleName="Modus Eingangsrechnungen an DATEV"
+                    onChange={(x) => setDatev({ modus: ((x.detail.selectedOption as HTMLElement).dataset.k ?? 'entwurf') as Datev['modus'] })}>
+              <Option data-k="entwurf" selected={datev.modus === 'entwurf'}>Entwurf in Outlook</Option>
+              <Option data-k="senden" selected={datev.modus === 'senden'}>Senden</Option>
+            </Select>
+          </FieldBox>
+          <FieldBox label="Absender-Postfach">
+            <Input style={{ width: '100%' }} type="Email" value={datev.absender} readonly={ro} data-kein-autofill placeholder="wie bei Rechnungen"
+                   accessibleName="Absender-Postfach Eingangsrechnungen an DATEV" valueState={datevOk(datev.absender) ? 'None' : 'Negative'} onInput={(x) => setDatev({ absender: x.target.value })} />
+          </FieldBox>
+        </FormGrid>
         <MessageStrip hideCloseButton design={automatischSenden ? 'Information' : 'Critical'} style={{ marginTop: '0.75rem' }}>
           „Senden“ greift nur, wenn die Funktion „Automatisch senden“ an ist (und der Benutzer das Recht dazu hat).
           {!automatischSenden && ' Die Funktion ist zurzeit aus (Administration → Funktionen) – alle E-Mails werden als Entwurf in Outlook abgelegt.'}

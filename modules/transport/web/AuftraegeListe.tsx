@@ -32,6 +32,8 @@ import { nachSeite } from '@core/nachladen';
 import { auswahlVorschlaege, hinderungsgrund, jeAuftrag, markenText, type AuftragVorschlag } from './eingang/auftragsvorschlag';
 import { bestaetigen, vorschlaegeLaden } from './eingang/auftragsvorschlag-laden';
 import { eingangInOrdner, uebernahmeText } from './eingang/uebernahme';
+import { bereitZeilen, papiereText, type Papiere } from './bereit';
+import './bereit.css';
 
 // Detailansicht des Posteingangs für die Marke „Posteingang“ – erst beim ersten Öffnen geladen (eigenes Stück wie die App Posteingang)
 const VorschlagDialog = nachSeite(() => import('./eingang/VorschlagDialog'), 'VorschlagDialog');
@@ -40,7 +42,7 @@ const VorschlagDialog = nachSeite(() => import('./eingang/VorschlagDialog'), 'Vo
 const merk = {
   jahr: String(new Date().getFullYear()),
   fakt: 'ALL',
-  status: 'OPEN' as 'ALL' | 'OPEN' | 'DONE' | 'CLOSED',
+  status: 'OPEN' as 'ALL' | 'OPEN' | 'READY' | 'DONE' | 'CLOSED',
   suche: '',
   ansicht: 'LIST' as 'LIST' | 'TREE',
   zahlung: 'ALL' as ZahlungFilter,
@@ -138,7 +140,7 @@ function AuftragZelle({ r }: { r: ListRow }) {
   const b = r.belege;
   return (
     <div data-auftrag={r.auftragsnr}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }} title={b ? belegeText(b) : undefined}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }} title={b ? belegeText(b) : undefined}>
         <b>{r.auftragsnr}</b>
         {b && <BelegMarke icon="inbox" anzahl={b.eingang} text={`Posteingang: ${b.eingang} ${b.eingang === 1 ? 'Beleg' : 'Belege'} in Paperless`} />}
         {b && <BelegMarke icon="documents" anzahl={b.eigen} text={`Eigene Ablage: ${b.eigen} ${b.eigen === 1 ? 'Beleg' : 'Belege'} in Paperless`} />}
@@ -189,6 +191,7 @@ interface TreeRow {
   einnahmen: number | null;
   ausgaben: number | null;
   saldo: number;
+  bereit?: Papiere | null;
   subRows?: TreeRow[];
 }
 
@@ -233,8 +236,9 @@ function baum(list: ListRow[]): { rows: TreeRow[]; saldo: number } {
           unternehmer: p.unternehmer,
           route: p.route,
           ladedatum: p.ladedatum,
-          rechnung: p.faktura ? `Rechnung ${p.faktura} vom ${dat(p.fakturadatum)}` : p.fakturaReserviert ? `Rechnung ${p.fakturaReserviert} zur Korrektur geöffnet` : p.status === 'Ohne Rechnung' ? `Ohne Rechnung abgeschlossen am ${dat(p.abgeschlossenAm)}` : 'Rechnung offen',
-          rechnungState: p.faktura ? 'Positive' as const : p.fakturaReserviert ? 'Critical' as const : p.status === 'Ohne Rechnung' ? 'Information' as const : 'Critical' as const,
+          rechnung: p.faktura ? `Rechnung ${p.faktura} vom ${dat(p.fakturadatum)}` : p.fakturaReserviert ? `Rechnung ${p.fakturaReserviert} zur Korrektur geöffnet` : p.status === 'Ohne Rechnung' ? `Ohne Rechnung abgeschlossen am ${dat(p.abgeschlossenAm)}` : p.bereit ? 'Bereit zur Rechnung' : 'Rechnung offen',
+          rechnungState: p.faktura ? 'Positive' as const : p.fakturaReserviert ? 'Critical' as const : p.status === 'Ohne Rechnung' ? 'Information' as const : p.bereit ? 'Positive' as const : 'Critical' as const,
+          bereit: p.bereit,
           einnahmen: p.netto || null,
           ausgaben: p.vk || null,
           saldo: p.netto - p.vk,
@@ -357,6 +361,7 @@ export function AuftraegeListe() {
     return basis.filter((r) => {
       // „Offen“ = weder Rechnung noch ohne Rechnung abgeschlossen (ersetzt das frühere Ausbuchen mit 0 Euro)
       if (status === 'OPEN' && r.status !== 'Offen') return false;
+      if (status === 'READY' && (mitBelege ? !r.bereit : r.status !== 'Offen')) return false;
       if (status === 'DONE' && !r.faktura) return false;
       if (status === 'CLOSED' && r.status !== 'Ohne Rechnung') return false;
       if (mitAbrechnung && zahlung !== 'ALL' && r.abrechnung) {
@@ -370,7 +375,7 @@ export function AuftraegeListe() {
       if (q && !`${r.auftragsnr} ${r.kennzeichen ?? ''} ${r.kunde} ${r.unternehmer} ${r.unternehmerNamen ?? ''} ${r.route} ${r.faktura ?? r.fakturaReserviert ?? ''}`.toUpperCase().includes(q)) return false;
       return true;
     });
-  }, [basis, status, suche, zahlung, mitAbrechnung, mitPosteingang, posteingang, je]);
+  }, [basis, status, suche, zahlung, mitBelege, mitAbrechnung, mitPosteingang, posteingang, je]);
 
   const summe = useMemo(() => liste.reduce((s, r) => ({ ek: s.ek + r.ek, vk: s.vk + r.vk, betrag: s.betrag + r.betrag }), { ek: 0, vk: 0, betrag: 0 }), [liste]);
   const sel = useMemo(() => liste.filter((r) => auswahl.has(r.auftragsnr)), [liste, auswahl]);
@@ -711,7 +716,7 @@ export function AuftraegeListe() {
   const columns: AnalyticalTableColumnDefinition[] = useMemo(() => [
     { Header: 'Status', accessor: 'status', id: 'status', width: 110, disableGroupBy: false },
     {
-      Header: 'Auftrag', accessor: 'auftragsnr', width: (mitBelege ? 150 : 120) + (mitPosteingang ? 40 : 0), disableGroupBy: true,
+      Header: 'Auftrag', accessor: 'auftragsnr', width: (mitBelege ? 175 : 120) + (mitPosteingang ? 50 : 0), disableGroupBy: true,
       ...(mitBelege || mitPosteingang ? { headerTooltip: [mitBelege ? 'Belege in Paperless: Posteingang (Eingangskorb) · eigene Ablage (Dokumente)' : '', mitPosteingang ? 'Orange Marke: E-Mail im Posteingang passt sicher zu diesem Auftrag – klicken zum Prüfen' : ''].filter(Boolean).join(' – ') } : {}),
       Cell: ({ row }: Cell) => row.isGrouped ? null : <AuftragZelle r={row.original} />,
     },
@@ -732,11 +737,12 @@ export function AuftraegeListe() {
       Header: 'Rechnung', accessor: 'faktura', width: 175, disableGroupBy: true,
       Cell: ({ row }: Cell) => row.isGrouped ? null : (
         <FlexBox direction="Column">
-          <ObjectStatus state={row.original.faktura ? 'Positive' : row.original.status === 'Ohne Rechnung' ? 'Information' : 'Critical'}
-                        title={row.original.abgeschlossenGrund ?? row.original.rechnungVermerk ?? undefined}>
+          <ObjectStatus state={row.original.faktura || row.original.bereit ? 'Positive' : row.original.status === 'Ohne Rechnung' ? 'Information' : 'Critical'}
+                        icon={row.original.bereit ? <Icon name="accept" /> : undefined}
+                        title={row.original.bereit ? `Bereit zur Rechnung – Papiere geprüft und in Paperless: ${papiereText(row.original.bereit)}` : row.original.abgeschlossenGrund ?? row.original.rechnungVermerk ?? undefined}>
             {row.original.faktura ? `${row.original.faktura} vom ${dat(row.original.fakturadatum)}`
               : row.original.fakturaReserviert ? `${row.original.fakturaReserviert} in Korrektur`
-              : row.original.status === 'Ohne Rechnung' ? `ohne Rechnung, ${dat(row.original.abgeschlossenAm)}` : 'offen'}
+              : row.original.status === 'Ohne Rechnung' ? `ohne Rechnung, ${dat(row.original.abgeschlossenAm)}` : row.original.bereit ? 'bereit' : 'offen'}
           </ObjectStatus>
           {row.original.dokFehlen && <ObjectStatus state="Critical" icon={<Icon name="alert" />}>Dokumente fehlen</ObjectStatus>}
         </FlexBox>
@@ -774,7 +780,7 @@ export function AuftraegeListe() {
             {r.icon && <Icon name={r.icon} style={{ marginRight: '0.25rem' }} />}
             <FlexBox direction="Column">
               {r.isPos ? <Link onClick={() => navigate(`/transport/auftraege/${r.auftragsnr}`)}>{r.text}</Link> : <Text><b>{r.text}</b></Text>}
-              {r.rechnung && <ObjectStatus state={r.rechnungState} icon={<Icon name={r.rechnungState === 'Positive' ? 'receipt' : 'money-bills'} />}>{r.rechnung}</ObjectStatus>}
+              {r.rechnung && <ObjectStatus state={r.rechnungState} icon={<Icon name={r.bereit ? 'accept' : r.rechnungState === 'Positive' ? 'receipt' : 'money-bills'} />}>{r.rechnung}</ObjectStatus>}
             </FlexBox>
           </FlexBox>
         );
@@ -798,6 +804,9 @@ export function AuftraegeListe() {
 
   const tListe = useTabellenAnsicht({ spalten: columns, stand: spaltenListe, onStand: setSpaltenListe, aktiv: anpassen, pflicht: ['status', 'auftragsnr'], titel: 'Auftragsliste anpassen' });
   const tBaum = useTabellenAnsicht({ spalten: treeColumns, stand: spaltenBaum, onStand: setSpaltenBaum, aktiv: anpassen, pflicht: ['text'], titel: 'Baumansicht anpassen' });
+  // Zeilenfarbe „bereit zur Rechnung“ zusätzlich zum Plugin der Tabellenansicht (feste Listen: die Tabelle darf ihre Hooks nicht wechseln)
+  const [hooksListe] = useState(() => [...tListe.tabelle.tableHooks, bereitZeilen as never]);
+  const [hooksBaum] = useState(() => [...tBaum.tabelle.tableHooks, bereitZeilen as never]);
   const tAktiv = ansicht === 'LIST' ? tListe : tBaum;
   const listeOptionen = useMemo(() => ({ ...tableOptions, ...tListe.optionen }), [tableOptions]); // eslint-disable-line react-hooks/exhaustive-deps
   const baumOptionen = useMemo(() => ({ ...treeOptions, ...tBaum.optionen }), [treeOptions]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -821,6 +830,8 @@ export function AuftraegeListe() {
         <SegmentedButton onSelectionChange={(e) => setStatus((e.detail.selectedItems[0] as HTMLElement).dataset.key as typeof status)}>
           <SegmentedButtonItem data-key="ALL" selected={status === 'ALL'}>Alle</SegmentedButtonItem>
           <SegmentedButtonItem data-key="OPEN" selected={status === 'OPEN'}>Offen</SegmentedButtonItem>
+          {mitBelege && <SegmentedButtonItem data-key="READY" selected={status === 'READY'}
+                                             tooltip="Offene Aufträge, deren Papiere geprüft und in Paperless abgelegt sind">Bereit zur Rechnung</SegmentedButtonItem>}
           <SegmentedButtonItem data-key="DONE" selected={status === 'DONE'}>Fakturiert</SegmentedButtonItem>
           <SegmentedButtonItem data-key="CLOSED" selected={status === 'CLOSED'}>Ohne Rechnung</SegmentedButtonItem>
         </SegmentedButton>
@@ -986,6 +997,7 @@ export function AuftraegeListe() {
           sortable
           filterable
           {...tListe.tabelle}
+          tableHooks={hooksListe}
           selectionMode="Multiple"
           selectionBehavior="RowSelector"
           selectedRowIds={selectedRowIds}
@@ -1008,6 +1020,7 @@ export function AuftraegeListe() {
           isTreeTable
           loading={loading}
           {...tBaum.tabelle}
+          tableHooks={hooksBaum}
           reactTableOptions={baumOptionen}
           rowHeight={52}
           visibleRowCountMode="Auto"

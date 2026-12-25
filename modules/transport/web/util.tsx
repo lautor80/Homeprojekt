@@ -57,6 +57,8 @@ export interface ListRow {
   abrechnung?: Abrechnung;
   /** nur mit Recht transport.belege:display: Belege in Paperless – aus dem Posteingang bzw. eigene Ablage */
   belege?: { eingang: number; eigen: number };
+  /** nur mit Recht transport.belege:display: bereit zur Rechnung (Papiere aus dem Posteingang in Paperless, nichts mehr zu prüfen) */
+  bereit?: { rechnungen: number; belege: number } | null;
 }
 export interface KeyText { key: string; text: string; aktiv?: boolean }
 export interface AdrDD { key: string; text: string; zusatz: string }

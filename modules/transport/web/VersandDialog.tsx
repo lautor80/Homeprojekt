@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Bar, BusyIndicator, Button, CheckBox, Dialog, Input, Label, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, TextArea, Title,
+  Bar, BusyIndicator, Button, CheckBox, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Text, TextArea, Title,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { toast } from '@core/toast';
@@ -15,14 +15,18 @@ import { dateiLesen as alsDataUrl } from '@core/datei';
 
 /**
  * Dialog „Versenden…“ (Sammelversand über Outlook 365 und n8n) – Vertrag: docs/euroflex-mailworkflows.md, „Ausgang (Sammelversand)“.
- * Links Dokumentarten (und bei einem Auftrag weitere Dateien), rechts die Vorschau: eine E-Mail je Auftrag und Empfänger.
+ * Links Dokumentarten und bei einem Auftrag weitere Dateien (an die Empfänger oder als Eingangsrechnung an DATEV), rechts die Vorschau: eine E-Mail je Auftrag und Empfänger.
  * Der Server erzeugt die PDFs und entscheidet über den Modus; die Oberfläche zeigt ihn nur an.
  */
 type Art = 'T' | 'L' | 'R';
 type Modus = 'entwurf' | 'senden';
-type Rolle = 'unternehmer' | 'kunde' | 'rechnungsempfaenger';
+type Rolle = 'unternehmer' | 'kunde' | 'rechnungsempfaenger' | 'datev';
+/** Ziel einer weiteren Auftragsdatei: an jede E-Mail des Auftrags oder als Eingangsrechnung an DATEV (eigene E-Mail) */
+type Ziel = 'empfaenger' | 'datev';
 interface Einstellungen {
   vorauswahl: Art[]; modus: Record<Art, Modus>; senden_erlaubt: boolean; eingerichtet: boolean; postfach: string | null; kopie_an: string; max_mb: number;
+  /** DATEV-Upload-Adresse für Eingangsrechnungen ist eingetragen */
+  datev?: boolean;
 }
 interface VorschauMail {
   schluessel: string; auftragsnr: string; fahrt?: number; rolle: Rolle; empfaenger_name: string | null;
@@ -34,14 +38,14 @@ interface VorschauMail {
 interface Vorschau { mails: VorschauMail[]; senden_erlaubt: boolean }
 interface Ergebnis { schluessel: string; status: 'entwurf' | 'gesendet' | 'fehler'; text: string }
 type Bearbeitung = Pick<VorschauMail, 'an' | 'cc' | 'betreff' | 'text'>;
-interface Weitere { key: string; name: string; quelle: 'ORDNER' | 'PAPERLESS'; docId?: number; groesse?: number }
+interface Weitere { key: string; name: string; quelle: 'ORDNER' | 'PAPERLESS'; docId?: number; groesse?: number; eingangsrechnung?: boolean }
 
 const ARTEN: { art: Art; text: string; an: string }[] = [
   { art: 'T', text: 'Transportauftrag', an: 'je Fahrt → Unternehmer' },
   { art: 'L', text: 'Lieferschein', an: '→ Kunde' },
   { art: 'R', text: 'Rechnung + ZUGFeRD', an: '→ Rechnungsempfänger (sonst Kunde)' },
 ];
-const ROLLE_TEXT: Record<Rolle, string> = { unternehmer: 'Unternehmer', kunde: 'Kunde', rechnungsempfaenger: 'Rechnungsempfänger' };
+const ROLLE_TEXT: Record<Rolle, string> = { unternehmer: 'Unternehmer', kunde: 'Kunde', rechnungsempfaenger: 'Rechnungsempfänger', datev: 'DATEV (Eingangsrechnung)' };
 const STANDARD: Einstellungen = { vorauswahl: ['T', 'L'], modus: { T: 'entwurf', L: 'entwurf', R: 'entwurf' }, senden_erlaubt: false, eingerichtet: false, postfach: null, kopie_an: '', max_mb: 10 };
 const groesse = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
 const datenUrl = alsDataUrl;
@@ -73,6 +77,8 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
   const [busy, setBusy] = useState(false);
   const [weitere, setWeitere] = useState<Weitere[] | null>(null);
   const [wahl, setWahl] = useState<Set<string>>(new Set());
+  // je Datei von Hand gewähltes Ziel; ohne Wahl: erkannte Eingangsrechnungen an DATEV, alles andere an die Empfänger
+  const [ziele, setZiele] = useState<Record<string, Ziel>>({});
   const anfrage = useRef(0);
   // Recht transport.dialoge:execute (Funktionsschalter transport.dialoge.schliessen): Versand auslösen schließt den Dialog sofort, Ergebnis kommt als Meldung
   const direkt = useCan()('transport.dialoge:execute');
@@ -84,7 +90,7 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
   // fakturierte Aufträge (Versand der Rechnung) ohne Transportauftrag
   useEffect(() => {
     if (!open) return;
-    setVorschau(null); setError(null); setAenderungen({}); setErgebnisse({}); setAktiv(null); setXrechnung(false); setWahl(new Set()); setWeitere(null);
+    setVorschau(null); setError(null); setAenderungen({}); setErgebnisse({}); setAktiv(null); setXrechnung(false); setWahl(new Set()); setZiele({}); setWeitere(null);
     let aus = false;
     api.get<Einstellungen>(`${T}/versand/einstellungen`)
       .then((e) => { if (aus) return; setEinst(e); setArten(new Set(vorauswahlFuer(e.vorauswahl, fakturiert))); setWeg(e.senden_erlaubt ? 'einstellung' : 'entwurf'); })
@@ -98,12 +104,12 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
     let aus = false;
     (async () => {
       const ordner = await dateienImOrdner(einzel).catch(() => null);
-      const pl = await api.get<{ dokumente: { doc_id: number; titel: string | null; datei: string | null }[] }>(`${T}/auftraege/${encodeURIComponent(einzel)}/dokumente`)
+      const pl = await api.get<{ dokumente: { doc_id: number; titel: string | null; datei: string | null; eingangsrechnung?: boolean }[] }>(`${T}/auftraege/${encodeURIComponent(einzel)}/dokumente`)
         .catch(() => ({ dokumente: [] }));
       if (aus) return;
       setWeitere([
         ...(ordner?.dateien ?? []).filter((f) => !/\.eml$/i.test(f.name)).map((f) => ({ key: `O:${f.name}`, name: f.name, quelle: 'ORDNER' as const, groesse: f.groesse })),
-        ...pl.dokumente.map((d) => ({ key: `P:${d.doc_id}`, name: d.datei || d.titel || `Dokument_${d.doc_id}.pdf`, quelle: 'PAPERLESS' as const, docId: d.doc_id })),
+        ...pl.dokumente.map((d) => ({ key: `P:${d.doc_id}`, name: d.datei || d.titel || `Dokument_${d.doc_id}.pdf`, quelle: 'PAPERLESS' as const, docId: d.doc_id, eingangsrechnung: !!d.eingangsrechnung })),
       ]);
     })();
     return () => { aus = true; };
@@ -113,20 +119,26 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Aufträge über ihren Schlüssel, nicht über die Array-Identität
   const auswahl = useMemo(() => ({ auftraege, arten: artenListe, xrechnung: xrechnung && artenListe.includes('R') }), [schluessel, artenListe, xrechnung]);
 
+  const zielVon = (x: Weitere): Ziel => (!einst?.datev ? 'empfaenger' : ziele[x.key] ?? (x.eingangsrechnung ? 'datev' : 'empfaenger'));
+  const gewaehlt = (weitere ?? []).filter((x) => wahl.has(x.key));
+  const anDatev = gewaehlt.filter((x) => zielVon(x) === 'datev');
+  const anEmpfaenger = gewaehlt.length - anDatev.length;
+  const datevNamen = JSON.stringify(anDatev.map((x) => x.name.slice(0, 200)));
+
   // Vorschau neu rechnen, sobald sich die Auswahl ändert (Bearbeitungen je Schlüssel bleiben erhalten)
   useEffect(() => {
     if (!open || !einst) return;
-    if (!artenListe.length) { setVorschau({ mails: [], senden_erlaubt: einst.senden_erlaubt }); return; }
+    if (!artenListe.length && datevNamen === '[]') { anfrage.current++; setLaden(false); setVorschau({ mails: [], senden_erlaubt: einst.senden_erlaubt }); return; }
     const nr = ++anfrage.current;
     setLaden(true); setError(null);
     const t = setTimeout(() => {
-      api.post<Vorschau>(`${T}/versand/vorschau`, auswahl)
+      api.post<Vorschau>(`${T}/versand/vorschau`, { ...auswahl, datev: JSON.parse(datevNamen) as string[] })
         .then((v) => { if (nr === anfrage.current) { setVorschau(v); setErgebnisse({}); } })
         .catch((e) => { if (nr === anfrage.current) setError((e as Error).message); })
         .finally(() => { if (nr === anfrage.current) setLaden(false); });
     }, 250);
     return () => clearTimeout(t);
-  }, [open, einst, auswahl, artenListe.length]);
+  }, [open, einst, auswahl, artenListe.length, datevNamen]);
 
   const mails = vorschau?.mails ?? [];
   const sendenErlaubt = !!vorschau?.senden_erlaubt;
@@ -150,19 +162,21 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
 
   /** Dateien aus dem Ablageordner (Base64) und Paperless-Ids für den einen Auftrag */
   async function zusatzLaden() {
-    const zusatz: { name: string; mime: string; inhalt_base64: string }[] = [];
-    const paperless: number[] = [];
-    if (!einzel || !weitere) return { zusatz, paperless };
+    type Dateien = { zusatz: { name: string; mime: string; inhalt_base64: string }[]; paperless: number[] };
+    const empfaenger: Dateien = { zusatz: [], paperless: [] };
+    const datev: Dateien = { zusatz: [], paperless: [] };
+    if (!einzel) return { ...empfaenger, datev };
     let bytes = 0;
-    for (const x of weitere.filter((y) => wahl.has(y.key))) {
-      if (x.quelle === 'PAPERLESS') { paperless.push(x.docId!); continue; }
+    for (const x of gewaehlt) {
+      const ziel = zielVon(x) === 'datev' ? datev : empfaenger;
+      if (x.quelle === 'PAPERLESS') { ziel.paperless.push(x.docId!); continue; }
       const f = await dateiLesen(einzel, x.name);
       if (!f) throw new Error(`${x.name} ist im Ablageordner nicht mehr vorhanden.`);
       bytes += f.size;
       if (einst && bytes > einst.max_mb * 1024 * 1024) throw new Error(`Die zusätzlichen Dateien sind zusammen größer als ${einst.max_mb} MB – bitte weniger Dateien wählen.`);
-      zusatz.push({ name: x.name, mime: f.type, inhalt_base64: await datenUrl(f) });
+      ziel.zusatz.push({ name: x.name, mime: f.type, inhalt_base64: await datenUrl(f) });
     }
-    return { zusatz, paperless };
+    return { ...empfaenger, datev };
   }
 
   async function ausfuehren() {
@@ -170,9 +184,9 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
     setBusy(true); setError(null);
     if (direkt) { onClose(); toast(`${offen.length} ${offen.length === 1 ? 'E-Mail wird' : 'E-Mails werden'} erzeugt …`, 4000); }
     try {
-      const { zusatz, paperless } = await zusatzLaden();
+      const dateien = await zusatzLaden();
       const r = await api.post<{ ergebnisse: Ergebnis[] }>(`${T}/versand/ausfuehren`, {
-        ...auswahl, nur_entwurf: weg === 'entwurf', zusatz, paperless,
+        ...auswahl, nur_entwurf: weg === 'entwurf', ...dateien,
         mails: offen.map((m) => ({ schluessel: m.schluessel, ...wert(m) })),
       });
       const neu = { ...ergebnisse };
@@ -196,9 +210,9 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
     setBusy(true); setError(null);
     if (direkt) onClose();
     try {
-      const { zusatz, paperless } = await zusatzLaden();
+      const dateien = await zusatzLaden();
       const r = await api.post<{ dateien: { name: string; inhalt_base64: string }[] }>(`${T}/versand/eml`, {
-        ...auswahl, zusatz, paperless, mails: liste.map((m) => ({ schluessel: m.schluessel, ...wert(m) })),
+        ...auswahl, ...dateien, mails: liste.map((m) => ({ schluessel: m.schluessel, ...wert(m) })),
       });
       for (const d of r.dateien) emlHerunterladen(base64Blob(d.inhalt_base64, 'message/rfc822'), d.name.replace(/\.eml$/i, ''));
       toast(`${r.dateien.length} E-Mail-Datei(en) heruntergeladen – in den Downloads öffnen.`, 6000);
@@ -247,11 +261,26 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
               <div key={x.key} style={{ display: 'flex', flexDirection: 'column' }}>
                 <CheckBox text={x.name} checked={wahl.has(x.key)} disabled={busy} onChange={(e) => wahlUmschalten(x.key, e.target.checked)} />
                 <Text className="portal-muted portal-small" style={{ paddingLeft: '2.25rem', marginTop: '-0.5rem' }}>
-                  {x.quelle === 'ORDNER' ? `Ablageordner${x.groesse ? ` · ${groesse(x.groesse)}` : ''}` : `Paperless ${x.docId}`}
+                  {x.eingangsrechnung ? 'Eingangsrechnung · ' : ''}{x.quelle === 'ORDNER' ? `Ablageordner${x.groesse ? ` · ${groesse(x.groesse)}` : ''}` : `Paperless ${x.docId}`}
                 </Text>
+                {wahl.has(x.key) && einst?.datev && (
+                  <Select style={{ marginLeft: '2.25rem', maxWidth: 'calc(100% - 2.25rem)' }} disabled={busy} accessibleName={`Ziel für ${x.name}`}
+                          onChange={(e) => { const z = (e.detail.selectedOption as HTMLElement).dataset.k as Ziel; setZiele((s) => ({ ...s, [x.key]: z })); }}>
+                    <Option data-k="datev" selected={zielVon(x) === 'datev'}>An DATEV</Option>
+                    <Option data-k="empfaenger" selected={zielVon(x) === 'empfaenger'}>An die Empfänger</Option>
+                  </Select>
+                )}
               </div>
             ))}
-            {!!wahl.size && <Text className="portal-muted portal-small">Gewählte Dateien hängen an jeder E-Mail dieses Auftrags.</Text>}
+            {anEmpfaenger > 0 && (artenListe.length
+              ? <Text className="portal-muted portal-small">{anDatev.length ? 'Die übrigen gewählten Dateien' : 'Gewählte Dateien'} hängen an jeder E-Mail dieses Auftrags.</Text>
+              : <Text className="portal-small" style={{ color: 'var(--sapCriticalTextColor)' }}>Für Dateien an die Empfänger bitte oben mindestens ein Dokument wählen – sonst gehen sie nicht hinaus.</Text>)}
+            {anDatev.length > 0 && <Text className="portal-muted portal-small">Eingangsrechnungen gehen als eigene E-Mail nur an DATEV.</Text>}
+            {einst && !einst.datev && gewaehlt.some((x) => x.eingangsrechnung) && (
+              <Text className="portal-small" style={{ color: 'var(--sapCriticalTextColor)' }}>
+                Für den Versand an DATEV fehlt die Upload-Adresse (Einstellungen → Euroflex → Mail-Workflows → Versand).
+              </Text>
+            )}
           </>}
         </div>
 
@@ -296,8 +325,8 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
                       <td style={td}><Text>{w.betreff}</Text></td>
                       <td style={td}>
                         {kaputt ? <Text style={{ color: 'var(--sapNegativeTextColor)' }}>{m.fehler ?? 'fehlt'}</Text>
-                          : m.anhaenge.map((a) => <Text key={a.name} className="portal-small" style={{ display: 'block' }}>{a.name} ({groesse(a.groesse)})</Text>)}
-                        {!!wahl.size && !kaputt && <Text className="portal-muted portal-small" style={{ display: 'block' }}>+ {wahl.size} weitere Datei(en)</Text>}
+                          : m.anhaenge.map((a) => <Text key={a.name} className="portal-small" style={{ display: 'block' }}>{a.name}{a.groesse ? ` (${groesse(a.groesse)})` : ''}</Text>)}
+                        {anEmpfaenger > 0 && m.rolle !== 'datev' && !kaputt && <Text className="portal-muted portal-small" style={{ display: 'block' }}>+ {anEmpfaenger} weitere Datei(en)</Text>}
                         {(m.absender || m.bcc) && <Text className="portal-small portal-muted" style={{ display: 'block' }}>{m.absender ? `von ${m.absender}` : ''}{m.absender && m.bcc ? ' · ' : ''}{m.bcc ? `BCC ${m.bcc}` : ''}</Text>}
                         {m.hinweis && <Text className="portal-small" style={{ display: 'block', color: 'var(--sapCriticalTextColor)' }}>{m.hinweis}</Text>}
                       </td>
@@ -314,16 +343,16 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
                   );
                 })}
                 {!mails.length && !laden && (
-                  <tr><td style={td} colSpan={6}><Text className="portal-muted">{artenListe.length ? 'Keine E-Mails für diese Auswahl.' : 'Bitte mindestens eine Dokumentart wählen.'}</Text></td></tr>
+                  <tr><td style={td} colSpan={6}><Text className="portal-muted">{artenListe.length ? 'Keine E-Mails für diese Auswahl.' : 'Bitte links mindestens ein Dokument wählen.'}</Text></td></tr>
                 )}
               </tbody>
             </table>
           </div>
           {aktivMail ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(14rem, 100%), 1fr))', gap: '0.5rem', borderTop: '1px solid var(--sapList_BorderColor)', paddingTop: '0.5rem' }}>
-              <div><Label required>An</Label><Input style={{ width: '100%' }} value={wert(aktivMail).an} disabled={busy || !!erledigt(aktivMail)} placeholder="E-Mail-Adresse, mehrere durch Komma"
+              <div><Label required>An</Label><Input style={{ width: '100%' }} value={wert(aktivMail).an} readonly={aktivMail.rolle === 'datev'} disabled={busy || !!erledigt(aktivMail)} placeholder="E-Mail-Adresse, mehrere durch Komma"
                                                   onInput={(e) => aendern(aktivMail, 'an', e.target.value)} /></div>
-              <div><Label>CC</Label><Input style={{ width: '100%' }} value={wert(aktivMail).cc} disabled={busy || !!erledigt(aktivMail)} placeholder="weitere Empfänger, durch Komma getrennt"
+              <div><Label>CC</Label><Input style={{ width: '100%' }} value={wert(aktivMail).cc} readonly={aktivMail.rolle === 'datev'} disabled={busy || !!erledigt(aktivMail)} placeholder="weitere Empfänger, durch Komma getrennt"
                                            onInput={(e) => aendern(aktivMail, 'cc', e.target.value)} /></div>
               <div style={{ gridColumn: '1 / -1' }}><Label required>Betreff</Label><Input style={{ width: '100%' }} maxlength={200} value={wert(aktivMail).betreff} disabled={busy || !!erledigt(aktivMail)}
                                                                                            onInput={(e) => aendern(aktivMail, 'betreff', e.target.value)} /></div>

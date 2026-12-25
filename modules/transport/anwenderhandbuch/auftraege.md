@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 10
 apps: /transport/auftraege
 fuer: Disposition und Buchhaltung
-stand: 2026-12-21
+stand: 2026-12-25
 ---
 Die Auftragsliste ist der Arbeitsplatz von Euroflex: Hier siehst du alle Fracht- und Holzträgeraufträge eines Jahres, legst neue an, wählst Aufträge aus und rechnest sie ab, druckst und versendest die Dokumente. Ein Klick auf eine Zeile öffnet den Auftrag.
 
@@ -31,7 +31,7 @@ Welche Knöpfe und Spalten du siehst, hängt von deinen Rechten und den eingesch
 | --- | --- |
 | **Geschäftsjahr** | Jahr der Auftragsnummer; **Alle Jahre** zeigt alles |
 | **Fakturadatum** | **Alle**, **Seit Vortag**, **Letzte 30 Tage**, **Letzte 3 Monate** – nur Aufträge, deren Rechnung in diesem Zeitraum erstellt wurde |
-| **Status** | **Alle**, **Offen** (weder Rechnung noch ohne Rechnung abgeschlossen), **Fakturiert**, **Ohne Rechnung** |
+| **Status** | **Alle**, **Offen** (weder Rechnung noch ohne Rechnung abgeschlossen), **Bereit zur Rechnung** (offene Aufträge, deren Papiere geprüft und in Paperless sind, siehe unten), **Fakturiert**, **Ohne Rechnung** |
 | **Zahlung** | **Alle**, **Nur angelegt**, **Abgerechnet, nicht bezahlt**, **Zahlung überfällig**, **Bezahlt** |
 | **Posteingang** | **Alle** oder **Mit Vorschlag** – nur Aufträge, zu denen eine E-Mail im Posteingang sicher passt (siehe Abschnitt „Vorschläge aus dem Posteingang“); nur mit Funktion und Recht **Posteingang** |
 | **Suche** | Auftragsnummer, Kennzeichen, Kunde, Unternehmer, Ort der Route oder Rechnungsnummer – sofort beim Tippen; das **x** leert das Feld |
@@ -55,7 +55,7 @@ Die Summen rechts im Kopf rechnen immer über die Aufträge, die gerade angezeig
 | **Fracht EK** | Preis des Kunden (geht in die Rechnung) | – |
 | **Fracht VK** | Preis des Unternehmers (steht im Transportauftrag) | – |
 | **Betrag** | Rechnungsbetrag (Fracht EK bzw. Holzträger) | – |
-| **Rechnung** | Rechnungsnummer und Datum, „… in Korrektur“, „ohne Rechnung, Datum“ oder „offen“; darunter ggf. **Dokumente fehlen** | Mauszeiger: Grund bzw. Vermerk |
+| **Rechnung** | Rechnungsnummer und Datum, „… in Korrektur“, „ohne Rechnung, Datum“, „offen“ oder grün **bereit** (bereit zur Rechnung); darunter ggf. **Dokumente fehlen** | Mauszeiger: Grund bzw. Vermerk |
 | **Abrechnung** | drei Symbole **angelegt · abgerechnet · bezahlt**, darunter z. B. „fällig 05.01.“, „12 Tage überfällig“, „bezahlt 03.01.“ | Mauszeiger: Datum bzw. Rechnungsnummer |
 
 Gestrichelte Symbole sind noch offen, ein farbiges Symbol ist erledigt. **Überfällig** (orange) zeigt die Liste erst drei Tage nach der Fälligkeit; ohne Rechnung abgeschlossene Aufträge gelten als bezahlt.
@@ -98,6 +98,21 @@ Auftragsliste: orange Marke am Auftrag
 Du: Marke anklicken und prüfen – oder mehrere markieren und bestätigen
 Portal: Dateien am Auftrag ablegen (Paperless bzw. Ablageordner), Marke verschwindet
 ```
+
+## Grüne Zeilen: bereit zur Rechnung
+
+![Grüne Zeilen mit „bereit“ in der Spalte Rechnung; Aufträge mit oranger Marke sind noch nicht bereit (Testdaten)](bilder/auftraege-bereit.png)
+
+Eine Zeile wird **grün**, sobald du den Auftrag fakturieren kannst. In der Spalte **Rechnung** steht dann mit Häkchen **bereit**; der Mauszeiger nennt die Papiere, z. B. „1 Eingangsrechnung, 2 Ablieferbelege“. Dafür muss alles zutreffen:
+
+- Der Auftrag ist **offen**: keine Rechnung, auch keine zur Korrektur geöffnete, und nicht ohne Rechnung abgeschlossen.
+- Aus dem Posteingang liegt mindestens eine **Eingangsrechnung oder ein Ablieferbeleg** (CMR, Lieferschein) am Auftrag in **Paperless**.
+- Es wartet **keine E-Mail** mehr auf deine Prüfung: keine orange Marke, nichts vorgemerkt, keine gescheiterte Ablage.
+- Im Auftrag ist **Dokumente fehlen** nicht eingeschaltet.
+
+Mit **Status → Bereit zur Rechnung** siehst du nur diese Aufträge, markierst sie und klickst **Einzelrechnungen**. Nach dem Fakturieren ist die Zeile nicht mehr grün. Grün ist ein Hinweis, keine Sperre: Rechnungen kannst du weiter für jeden offenen Auftrag erstellen.
+
+> Hat ein Auftrag mehrere Fahrten oder fehlt noch ein Beleg, schalte im Auftrag **Dokumente fehlen** ein – dann bleibt er weiß, bis du den Schalter wieder ausschaltest.
 
 ## Funktionen im Einzelnen
 
@@ -186,6 +201,7 @@ Diese Knöpfe erklärt das Kapitel [Drucken, Ablage und Versand](kapitel:transpo
 | --- | --- |
 | Keine orange Marke, obwohl im Posteingang eine E-Mail wartet | Die Marke gibt es nur für eindeutige Vorschläge ab der Schwelle und für Aufträge im gewählten Geschäftsjahr und Status. Unsichere E-Mails prüfst du in der Prüfliste des Posteingangs. Ohne Funktion oder Rechte **Posteingang** fehlt die Marke ganz. |
 | **Vorschläge bestätigen** ist grau | Unter den markierten Aufträgen ist keine E-Mail, die ohne Prüfung abgelegt werden darf – die orange Marke anklicken. |
+| Ein Auftrag wird nicht grün | Offene E-Mail (orange Marke, Vormerkung) erledigen und **Dokumente fehlen** prüfen. Von Hand hochgeladene Dateien und eigene Ausdrucke zählen nicht, ebenso die Bestellung des Kunden – nur Rechnung und Ablieferbelege aus dem Posteingang in Paperless. |
 | Ein Auftrag fehlt | **Geschäftsjahr**, **Status**, **Zahlung** und **Suche** prüfen; ein Spaltenfilter steht als Zeile über der Tabelle. |
 | Knopf ist grau | Die Auswahl passt nicht, z. B. **Einzelrechnungen** nur für offene Aufträge, **Zahlung** nur für fakturierte. |
 | „Zusammenführen nicht möglich“ | Die Meldung nennt den Grund, z. B. anderer Kunde, andere Route, Holzträger oder schon eine Rechnung. |
