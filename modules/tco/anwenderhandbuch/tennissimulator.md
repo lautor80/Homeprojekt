@@ -25,8 +25,8 @@ Du: Auswertung lesen, noch einmal spielen
 | **Training** | acht Übungen zu typischen Spielsituationen, mit deinen Sternen und deinem Bestwert |
 | **Coaching** | ein Match, in dem der Coach vor jedem deiner Schläge anhält und Zielzonen zeigt |
 | **Match** | freies Spiel gegen einen Gegner deiner Wahl |
-| **Mein Profil** | Knopf rechts über den Spielarten: So stellst du die Figur auf dein eigenes Spiel ein |
-| Schalter **Ton** | rechts daneben: Ton an oder aus |
+| Hinweis über den Spielarten | wer auf dem Platz steht, und der Tipp deines Coachs. Ohne eigene Spielerin oder eigenen Spieler steht dort der Knopf **Spieler anlegen** |
+| Schalter **Ton** | rechts oben: Ton an oder aus |
 
 ## So spielst du
 
@@ -75,10 +75,12 @@ Beim **Aufschlag** wählst du **Gerade**, **Slice** oder **Kick** und tippst ins
 
 Nach jedem Spiel siehst du den **Taktik-Wert**, wie oft du **stark**, **gut**, **geht besser** oder **falsch** entschieden hast, und unter **Das nimmst du mit** bis zu vier Hinweise: zum Beispiel, dass du in Bedrängnis zu oft den direkten Punkt suchst, und wie du gegen diesen Gegner spielen solltest.
 
-### Mein Profil
+### Deine Figur
 
-- **So geht es:** **Mein Profil**, **Name**, **Leistungsklasse**, **Schlaghand** und deine Stärken bei **Vorhand**, **Rückhand**, **Laufen**, **Netzspiel** und **Aufschlag** einstellen, **Speichern**.
-- **Danach:** Die Figur spielt so sicher und so schnell, wie es zu dir passt. Die Empfehlungen des Coachs richten sich danach.
+- **Wer spielt:** Auf dem Platz steht deine Spielerin oder dein Spieler von der Club-Tour: mit Namen, Aussehen und Outfit, Schlaghand, Rückhand und Spielstil. Ein eigenes Profil für das Training gibt es nicht mehr.
+- **Wie stark:** Die Figur spielt so sicher und so schnell, wie es ihre Fähigkeiten und Skills hergeben. Die Empfehlungen des Coachs richten sich danach. Im Training ist sie immer ausgeruht, auch nach einem langen Turnier.
+- **Ändern:** Fähigkeiten steigerst du im Reiter **Mein Spieler**. Dort zeigt die Karte **Profil** unter **Deine Figur im Training**, wie stark Aufschlag, Vorhand, Rückhand, Laufen und Netzspiel gerade sind. Name und Aussehen änderst du in der **Umkleide**.
+- **Ohne eigene Figur:** Du übst mit einer Standardfigur, und Übungen bringen keine Trainingspunkte. **Spieler anlegen** über den Spielarten führt zum Anlegen.
 
 ### Eigener Gegner
 
@@ -93,6 +95,6 @@ Nach jedem Spiel siehst du den **Taktik-Wert**, wie oft du **stark**, **gut**, *
 
 ## Gut zu wissen
 
-- Das Portal merkt sich dein Profil, deine Einstellungen, deine Sterne und die letzten 30 Spiele. Du findest sie auf jedem Gerät wieder. Andere sehen deinen Stand nicht.
+- Das Portal merkt sich deine Einstellungen, deinen eigenen Gegner, deine Sterne und die letzten 30 Spiele. Du findest sie auf jedem Gerät wieder. Andere sehen deinen Stand nicht.
 - Die Gegner sind erfunden. Es werden keine Daten von Mitgliedern verwendet.
 - Der Simulator ersetzt kein Training auf dem Platz: Technik und Timing übt er nicht. Er schult den Blick dafür, welcher Ball in welcher Lage der richtige ist.

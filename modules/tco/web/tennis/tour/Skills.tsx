@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Icon, MessageStrip } from '@ui5/webcomponents-react';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { fehlerText, tourApi } from './api';
-import { AESTE, BAUM, WERT_NAME, freischaltbar, knoten, type AstId, type Knoten, type TourSpieler } from './regeln';
+import { AESTE, BAUM, WERT_NAME, freischaltbar, knoten, skillPreis, trainingSterne, type AstId, type CoachId, type Knoten, type TourSpieler } from './regeln';
 import { Karte } from './teile';
 
 type Stand = 'frei' | 'moeglich' | 'gesperrt';
@@ -14,13 +14,13 @@ const X = (k: Knoten) => 50 + k.spalte * 100, Y = (k: Knoten) => 44 + k.zeile * 
 const punkte = (n: number) => `${n} ${n === 1 ? 'Trainingspunkt' : 'Trainingspunkte'}`;
 
 /** Skill-Baum: je Ast zehn Knoten, die Rauten am Ende sind Spezial-Skills */
-export function Skills({ spieler: s, punkteFrei, onNeu }: { spieler: TourSpieler; punkteFrei: number; onNeu: () => void }) {
+export function Skills({ spieler: s, punkteFrei, coach, wocheHoechstens, onNeu }: { spieler: TourSpieler; punkteFrei: number; /** eigener Coach: kann Spezial-Skills billiger machen */ coach: CoachId | null; /** Trainingspunkte je Woche aus Übungen */ wocheHoechstens: number; onNeu: () => void }) {
   const [ast, setAst] = useState<AstId>('aufschlag');
   const [wahl, setWahl] = useState<string>('aufschlag.start');
   const [frage, setFrage] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
-  const liste = BAUM.filter((k) => k.ast === ast), k = knoten(wahl) ?? liste[0], ks = stand(s, k);
+  const liste = BAUM.filter((k) => k.ast === ast), k = knoten(wahl) ?? liste[0], ks = stand(s, k), kp = skillPreis(k, coach);
   const aeste = Object.keys(AESTE) as AstId[];
   const astWahl = (a: AstId) => { setAst(a); setWahl(`${a}.start`); };
   const taste = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -80,17 +80,18 @@ export function Skills({ spieler: s, punkteFrei, onNeu }: { spieler: TourSpieler
           {k.wert && <span className="tco-tour-leise">Wirkt auf: {WERT_NAME[k.wert]} +{k.plus ?? 1}</span>}
           {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
           {ks === 'gesperrt' && <span className="tco-tour-leise">Schalte zuerst frei: {k.nach.map((n) => knoten(n)?.name).filter(Boolean).join(' oder ')}.</span>}
-          {ks === 'moeglich' && punkteFrei < k.preis && <span className="tco-tour-leise">Dir fehlen noch {punkte(k.preis - punkteFrei)}.</span>}
+          {ks !== 'frei' && kp < k.preis && <span className="tco-tour-leise">Dein Coach macht diesen Spezial-Skill günstiger: {kp} statt {k.preis} Trainingspunkte.</span>}
+          {ks === 'moeglich' && punkteFrei < kp && <span className="tco-tour-leise">Dir fehlen noch {punkte(kp - punkteFrei)}.</span>}
           {ks !== 'frei' && (
             <div className="tco-tour-zeile">
-              <Button design="Emphasized" disabled={laeuft || ks !== 'moeglich' || punkteFrei < k.preis} onClick={() => setFrage(true)}>Freischalten für {punkte(k.preis)}</Button>
+              <Button design="Emphasized" disabled={laeuft || ks !== 'moeglich' || punkteFrei < kp} onClick={() => setFrage(true)}>Freischalten für {punkte(kp)}</Button>
             </div>
           )}
         </Karte>
         <Karte titel="So bekommst du Trainingspunkte">
           <ul className="tco-tour-liste">
-            <li><span>Übung im Reiter „Training“ mit mindestens {s.zuege.includes('trainingsfleissig') ? 'einem Stern' : 'zwei Sternen'}</span><b>+1 Punkt</b></li>
-            <li><span>Höchstens je Woche</span><b>6 Punkte</b></li>
+            <li><span>Übung im Reiter „Training“ mit mindestens {trainingSterne(s, coach) === 1 ? 'einem Stern' : 'zwei Sternen'}</span><b>+1 Punkt</b></li>
+            <li><span>Höchstens je Woche</span><b>{wocheHoechstens} Punkte</b></li>
             <li><span>Jede Übung zählt</span><b>einmal am Tag</b></li>
           </ul>
           <span className="tco-tour-leise tco-tour-klein">Mit denselben Punkten steigerst du auf „Mein Spieler“ einzelne Fähigkeiten.</span>
@@ -98,7 +99,7 @@ export function Skills({ spieler: s, punkteFrei, onNeu }: { spieler: TourSpieler
       </div>
 
       <ConfirmDialog open={frage} title="Skill freischalten" confirmText="Freischalten" onCancel={() => setFrage(false)} onConfirm={freischalten}
-                     text={`„${k.name}“ für ${punkte(k.preis)} freischalten? Das lässt sich nicht rückgängig machen. Du hast danach noch ${punkte(Math.max(0, punkteFrei - k.preis))}.`} />
+                     text={`„${k.name}“ für ${punkte(kp)} freischalten? Das lässt sich nicht rückgängig machen. Du hast danach noch ${punkte(Math.max(0, punkteFrei - kp))}.`} />
     </div>
   );
 }

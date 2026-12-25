@@ -1,16 +1,17 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Tx } from '../../../../server/src/db.js';
 import {
-  HOECHST_WERT, OUTFIT_BEDINGUNG, TRAINER, TRAINER_SPERRE_TAGE, WERT_NAME, freischaltbar, gruppeVon, knoten, preis,
-  type Aussehen, type Erfolge, type TourSpieler, type TrainerId, type WertId,
+  COACHES, HOECHST_WERT, OUTFIT_BEDINGUNG, TRAINER_SPERRE_TAGE, WERT_NAME, coachRabatt, coachesFrei, freischaltbar, knoten, kraftProTag, preis, skillPreis,
+  trainingSterne, trainingWoche, type Aussehen, type CoachId, type CoachStand, type Erfolge, type TourSpieler, type TrainerId, type WertId,
 } from '../../web/tennis/tour/regeln.js';
 import { UEBUNGEN } from '../../web/tennis/logik/uebungen.js';
 import { DB, type Db } from '../verein.js';
-import { SPIEL_MINUTEN, TRAINING_WOCHE, berlinTag, namePruefen, neuPruefen, plusTage, wocheVon } from './regeln.js';
+import { rangliste } from './rangliste.js';
+import { SPIEL_MINUTEN, berlinTag, namePruefen, neuPruefen, plusTage, tageZwischen, wocheVon } from './regeln.js';
 
 /**
  * Club-Tour – der Tour-Spieler eines Mitglieds: anlegen, Name und Aussehen ändern, Werte steigern, Skills freischalten,
- * Trainingspunkte aus Übungen, Trainer wählen, Erfolge und freigeschaltete Outfits. Genau ein Spieler je Mitglied
+ * Trainingspunkte aus Übungen, Coach wählen (Spalte `trainer`), Erfolge und freigeschaltete Outfits und Coaches. Genau ein Spieler je Mitglied
  * (Adressnummer aus tco.mitglied_benutzer).
  */
 export interface SpielerZeile {
@@ -108,8 +109,8 @@ export async function nameSetzen(tx: Tx, adrnr: string, roh: string): Promise<st
 export async function steigern(tx: Tx, adrnr: string, wert: WertId): Promise<void> {
   const s = braucht(await spielerLesen(adrnr, tx, true)), jetzt = s.daten.werte[wert];
   if (jetzt >= HOECHST_WERT) throw new BusinessError(`${WERT_NAME[wert]} ist schon auf dem Höchstwert.`);
-  // der eigene Trainer macht Fähigkeiten seiner Gruppe einen Punkt billiger
-  const p = preis(jetzt, !!s.trainer && gruppeVon(wert) === s.trainer);
+  // der eigene Coach macht die Fähigkeiten seines Spezialgebiets einen Punkt billiger
+  const p = preis(jetzt, coachRabatt(s.trainer, wert));
   if (p > s.punkte_frei) throw new BusinessError(`Dafür brauchst du ${p} Trainingspunkt${p === 1 ? '' : 'e'} – du hast ${s.punkte_frei}.`);
   const daten = { ...s.daten, werte: { ...s.daten.werte, [wert]: jetzt + 1 } };
   await tx`update tco.tour_spieler set daten = ${tx.json(daten as never)}, punkte_frei = punkte_frei - ${p}, geaendert_am = now() where id = ${s.id}`;
@@ -118,15 +119,28 @@ export async function steigern(tx: Tx, adrnr: string, wert: WertId): Promise<voi
 /** frühester Tag für einen Trainerwechsel (JJJJ-MM-TT); null ohne Trainer */
 export const trainerWechselAb = (s: Pick<SpielerZeile, 'trainer' | 'trainer_seit'> | null): string | null =>
   (s?.trainer && s.trainer_seit ? plusTage(s.trainer_seit, TRAINER_SPERRE_TAGE) : null);
-/** Trainer wählen; ein anderer Trainer geht frühestens 28 Tage nach der letzten Wahl */
-export async function trainerWaehlen(tx: Tx, adrnr: string, trainer: TrainerId, heute: string): Promise<void> {
+/** Erfolge und Ranglistenplatz eines Spielers – daran hängt, welche Coaches er wählen darf */
+export async function coachStand(spielerId: string, jetzt: Date, db: Db = DB): Promise<CoachStand> {
+  const [e, rang] = await Promise.all([erfolgeLesen(spielerId, jetzt, db), rangliste(jetzt, db)]);
+  return { ...e, rang: rang.find((x) => x.spielerId === spielerId)?.platz ?? null };
+}
+/**
+ * Coach wählen: nur einen, den die eigenen Erfolge freigeschaltet haben; ein anderer Coach geht frühestens 28 Tage nach der
+ * letzten Wahl. Die Kraft wird vorher bis heute fortgeschrieben, damit die Erholung der vergangenen Tage noch nach dem
+ * alten Coach zählt.
+ */
+export async function trainerWaehlen(tx: Tx, adrnr: string, trainer: CoachId, heute: string, jetzt: Date = new Date()): Promise<void> {
   const s = braucht(await spielerLesen(adrnr, tx, true));
   if (s.trainer === trainer) return;
   const ab = trainerWechselAb(s);
   if (ab && heute < ab) {
-    throw new BusinessError(`Deinen Trainer (${TRAINER[s.trainer!].name}) kannst du erst ab dem ${ab.slice(8, 10)}.${ab.slice(5, 7)}.${ab.slice(0, 4)} wechseln.`);
+    const alt = s.trainer ? COACHES[s.trainer]?.name : null;
+    throw new BusinessError(`Deinen Coach${alt ? ` (${alt})` : ''} kannst du erst ab dem ${ab.slice(8, 10)}.${ab.slice(5, 7)}.${ab.slice(0, 4)} wechseln.`);
   }
-  await tx`update tco.tour_spieler set trainer = ${trainer}, trainer_seit = ${heute}::date, geaendert_am = now() where id = ${s.id}`;
+  const c = COACHES[trainer];
+  if (!coachesFrei(await coachStand(s.id, jetzt, tx)).includes(trainer)) throw new BusinessError(`${c.name} ist noch gesperrt: ${c.bedingung}.`);
+  const tage = Math.max(0, tageZwischen(s.kraft_stand, heute)), kraft = Math.min(100, s.kraft + tage * kraftProTag(s.daten, s.trainer));
+  await tx`update tco.tour_spieler set trainer = ${trainer}, trainer_seit = ${heute}::date, kraft = ${kraft}, kraft_stand = greatest(kraft_stand, ${heute}::date), geaendert_am = now() where id = ${s.id}`;
 }
 
 export async function skillFreischalten(tx: Tx, adrnr: string, id: string): Promise<void> {
@@ -134,9 +148,11 @@ export async function skillFreischalten(tx: Tx, adrnr: string, id: string): Prom
   if (!k) throw new BusinessError('Diesen Skill gibt es nicht.');
   if (s.daten.skills.includes(k.id)) throw new BusinessError(`„${k.name}“ hast du schon freigeschaltet.`);
   if (!freischaltbar(s.daten, k)) throw new BusinessError(`„${k.name}“ kannst du erst freischalten, wenn du den Skill davor hast.`);
-  if (k.preis > s.punkte_frei) throw new BusinessError(`Dafür brauchst du ${k.preis} Trainingspunkt${k.preis === 1 ? '' : 'e'} – du hast ${s.punkte_frei}.`);
+  // Spezial-Skills kosten mit dem passenden Coach einen Punkt weniger
+  const p = skillPreis(k, s.trainer);
+  if (p > s.punkte_frei) throw new BusinessError(`Dafür brauchst du ${p} Trainingspunkt${p === 1 ? '' : 'e'} – du hast ${s.punkte_frei}.`);
   const daten = { ...s.daten, skills: [...s.daten.skills, k.id] };
-  await tx`update tco.tour_spieler set daten = ${tx.json(daten as never)}, punkte_frei = punkte_frei - ${k.preis}, geaendert_am = now() where id = ${s.id}`;
+  await tx`update tco.tour_spieler set daten = ${tx.json(daten as never)}, punkte_frei = punkte_frei - ${p}, geaendert_am = now() where id = ${s.id}`;
 }
 
 /** in dieser Woche (Montag bis Sonntag, Berliner Kalender) mit Übungen gesammelte Trainingspunkte */
@@ -146,16 +162,18 @@ export async function gesammelt(spielerId: string, jetzt: Date, db: Db = DB): Pr
   return z.n as number;
 }
 /**
- * Übung im Simulator beendet: ab zwei Sternen (mit dem Zug „Trainingsfleißig“ ab einem) gibt es einen Trainingspunkt –
- * je Übung höchstens einen pro Tag, höchstens sechs je Woche. Der Zug „Ehrgeizig“ bringt mit dem sechsten einen dazu.
+ * Übung im Simulator beendet: ab zwei Sternen (mit dem Zug „Trainingsfleißig“ oder dem passenden Coach ab einem) gibt es
+ * einen Trainingspunkt – je Übung höchstens einen pro Tag, höchstens sechs je Woche (mit dem passenden Coach sieben). Der
+ * Zug „Ehrgeizig“ bringt mit dem letzten der Woche einen dazu.
  */
 export async function trainingMelden(tx: Tx, adrnr: string, uebung: string, sterne: number, jetzt: Date): Promise<{ punkt: boolean; gesammelt: number }> {
   const s = await spielerLesen(adrnr, tx, true);
   if (!s) return { punkt: false, gesammelt: 0 };
+  const hoechstens = trainingWoche(s.trainer);
   if (!UEBUNGEN.some((u) => u.id === uebung)) throw new BusinessError('Diese Übung gibt es nicht.');
   const bisher = await gesammelt(s.id, jetzt, tx);
-  if (sterne < (s.daten.zuege.includes('trainingsfleissig') ? 1 : 2) || bisher >= TRAINING_WOCHE) return { punkt: false, gesammelt: bisher };
-  const punkte = bisher + 1 === TRAINING_WOCHE && s.daten.zuege.includes('ehrgeizig') ? 2 : 1;
+  if (sterne < trainingSterne(s.daten, s.trainer) || bisher >= hoechstens) return { punkt: false, gesammelt: bisher };
+  const punkte = bisher + 1 === hoechstens && s.daten.zuege.includes('ehrgeizig') ? 2 : 1;
   const neu = await tx`insert into tco.tour_training (spieler_id, tag, uebung, punkt) values (${s.id}, ${berlinTag(jetzt)}::date, ${uebung}, ${punkte})
                        on conflict (spieler_id, tag, uebung) do nothing returning id`;
   if (!neu.length) return { punkt: false, gesammelt: bisher };

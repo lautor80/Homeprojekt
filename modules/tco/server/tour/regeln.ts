@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  ALLE_WERTE, HOECHST_WERT, START_PUNKTE, START_WERT, ZUEGE, cpuSpieler, montag, preis, zufall, type TourSpieler, type WertId, type ZugId,
+  ALLE_WERTE, HOECHST_WERT, START_PUNKTE, START_WERT, TRAINING_WOCHE, ZUEGE, cpuSpieler, montag, preis, zufall, type TourSpieler, type WertId, type ZugId,
 } from '../../web/tennis/tour/regeln.js';
 
 /**
@@ -10,8 +10,8 @@ import {
  */
 export const P_TOUR = { edit: 'tco.tour:edit', pflege: 'tco.tour:pflege' } as const;
 
-/** Trainingspunkte aus Übungen: höchstens so viele je Woche */
-export const TRAINING_WOCHE = 6;
+/** Trainingspunkte aus Übungen: höchstens so viele je Woche (ein Coach kann einen dazugeben: `trainingWoche`) */
+export { TRAINING_WOCHE };
 /** Echtes Tennis: so viele Tage zurück sieht der Lauf nach */
 export const ECHT_TAGE = 14;
 /** Echtes Tennis: Form für einen Sieg im Spielbericht, Trainingspunkte für eine verbesserte LK */

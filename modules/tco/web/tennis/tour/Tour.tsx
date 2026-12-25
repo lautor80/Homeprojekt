@@ -12,7 +12,7 @@ import { MeinSpieler } from './MeinSpieler';
 import { Rangliste } from './Rangliste';
 import type { PlanId } from '../logik/spieler';
 import { Pflege } from './Pflege';
-import { LIVE_TEMPO, PLAENE } from './regeln';
+import { COACHES, LIVE_TEMPO, PLAENE, coachTipp } from './regeln';
 import { Skills } from './Skills';
 import { Tennis } from '../Tennis';
 import { Karte } from './teile';
@@ -23,8 +23,9 @@ import './tour.css';
 /**
  * App „Club-Tour“: Jedes Mitglied führt genau einen Tour-Spieler durch eine Saison mit einem Turnier pro Woche. Gespielt wird
  * nicht selbst: Der Matchplan steht vorab, der Server rechnet das Spiel, der Browser spielt es in 3D nach. Im Reiter „Training“
- * steckt der Tennissimulator (Training, Coaching, Match) – auch ohne eigenen Tour-Spieler nutzbar; Trainingspunkte aus seinen
- * Übungen steigern Fähigkeiten und schalten Skills frei. Die alte Adresse /tco/tennis öffnet die Club-Tour in diesem Reiter. Zwei Darstellungen mit gleichem Aufbau: hell im
+ * steckt der Tennissimulator (Training, Coaching, Match). Auf dem Platz steht dort der eigene Tour-Spieler – ein zweites Profil
+ * gibt es nicht; ohne Tour-Spieler übt man mit einer Standardfigur und sieht den Hinweis „Spieler anlegen“. Trainingspunkte aus
+ * seinen Übungen steigern Fähigkeiten und schalten Skills frei. Die alte Adresse /tco/tennis öffnet die Club-Tour in diesem Reiter. Zwei Darstellungen mit gleichem Aufbau: hell im
  * Portal-Look und dunkel als „Stadion-Ansicht“ – umgeschaltet nur über CSS-Variablen am Wurzel-Element.
  */
 const REITER = { spieler: 'Mein Spieler', training: 'Training', skills: 'Skills', turniere: 'Turniere', rangliste: 'Rangliste', umkleide: 'Umkleide', pflege: 'Pflege' } as const;
@@ -154,6 +155,30 @@ function Buehne({ v: anfang, onZu }: { v: SpielVoll; onZu: () => void }) {
   );
 }
 
+/**
+ * Über der Startseite des Trainings: ohne Tour-Spieler der Hinweis mit dem Weg zum Anlegen (ein eigenes Profil hat das
+ * Training nicht mehr), mit Coach dessen Spruch des Tages.
+ */
+function TrainingKopf({ d, onAnlegen }: { d: TourStand; onAnlegen: () => void }) {
+  const s = d.spieler, c = d.trainer && COACHES[d.trainer] ? d.trainer : null;
+  if (!s) {
+    return (
+      <Karte titel="Du übst mit einer Standardfigur">
+        {d.mitglied
+          ? <><span>Im Training steht deine Spielerin oder dein Spieler von der Club-Tour auf dem Platz: mit deinem Namen, deinem Outfit und deinen Stärken. Du hast noch keinen angelegt. Bis dahin übst du mit einer Standardfigur, und Übungen bringen noch keine Trainingspunkte.</span>
+            <div className="tco-tour-zeile"><Button design="Emphasized" icon="add-employee" onClick={onAnlegen}>Spieler anlegen</Button></div></>
+          : <span>Im Training steht sonst die eigene Spielerin oder der eigene Spieler von der Club-Tour auf dem Platz. Deinem Benutzer ist noch kein Mitglied zugeordnet, deshalb übst du mit einer Standardfigur. Melde dich beim Vorstand, wenn du mitspielen möchtest.</span>}
+      </Karte>
+    );
+  }
+  return (
+    <Karte>
+      <span><b>{s.name}</b> steht auf dem Platz. <span className="tco-tour-leise">Name, Aussehen und Stärken sind die von der Club-Tour. Du änderst sie im Reiter „{meinSpieler(istFrau(s.aussehen), 'Mein')}“ und in der „Umkleide“.</span></span>
+      {c && <span className="tco-tour-leise">{COACHES[c].name}, dein Coach: „{coachTipp(c)}“</span>}
+    </Karte>
+  );
+}
+
 export function Tour() {
   const { me } = useSession();
   const [d, setD] = useState<TourStand | null>(null);
@@ -235,8 +260,8 @@ export function Tour() {
                 </>
               )}
               {reiter === 'spieler' && s && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} onTraining={() => setReiter('training')} />}
-              {reiter === 'training' && <Tennis eingebettet onTrainingspunkt={laden} />}
-              {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} onNeu={laden} />}
+              {reiter === 'training' && <Tennis eingebettet onTrainingspunkt={laden} tourSpieler={s} wocheHoechstens={d.woche.hoechstens} kopf={<TrainingKopf d={d} onAnlegen={() => setReiter('spieler')} />} />}
+              {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} coach={d.trainer} wocheHoechstens={d.woche.hoechstens} onNeu={laden} />}
               {reiter === 'turniere' && <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} />}
               {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} />}
               {reiter === 'umkleide' && s && <Umkleide key={stand} spieler={s} frei={d.outfits} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}

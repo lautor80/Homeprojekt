@@ -3,8 +3,8 @@ import { sql, type Tx } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { MOTOR_VERSION, ausspielen, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
 import {
-  FORM_MAX, LIVE_TEMPO, PLAENE, WECHSEL_MAX, cpuSpieler, feldGroesse, formNach, kraftKosten, kraftProTag, profil, punkteFuer, rundenTage, setzOrdnung,
-  turnierDerWoche, zufall, type Kategorie, type TourSpieler,
+  FORM_MAX, LIVE_TEMPO, PLAENE, cpuSpieler, feldGroesse, formNach, kraftKosten, kraftProTag, profil, punkteFuer, rundenTage, setzOrdnung,
+  turnierDerWoche, wechselMax, zufall, type CoachId, type Kategorie, type TourSpieler,
 } from '../../web/tennis/tour/regeln.js';
 import type { PlanId, Profil } from '../../web/tennis/logik/spieler.js';
 import type { FormatId } from '../../web/tennis/logik/zaehlen.js';
@@ -47,9 +47,9 @@ export function tourStellen(o: Partial<typeof einst>): void { Object.assign(eins
 
 
 /** Kraft mit der täglichen Erholung bis `heute` (Berliner Kalendertag) */
-export function kraftAm(s: { daten: TourSpieler; kraft: number; kraft_stand: string }, heute: string): number {
+export function kraftAm(s: { daten: TourSpieler; kraft: number; kraft_stand: string; trainer?: CoachId | null }, heute: string): number {
   const tage = Math.max(0, tageZwischen(s.kraft_stand, heute));
-  return Math.min(100, s.kraft + tage * kraftProTag(s.daten));
+  return Math.min(100, s.kraft + tage * kraftProTag(s.daten, s.trainer));
 }
 
 // ---------- 1. Turniere anlegen ----------
@@ -69,7 +69,7 @@ export async function turniereAnlegen(jetzt: Date, db: Db = DB): Promise<number>
 export async function erholen(jetzt: Date, db: Db = DB): Promise<void> {
   const heute = berlinTag(jetzt);
   await db`update tco.tour_spieler set kraft_stand = ${heute}::date where kraft_stand < ${heute}::date and kraft >= 100`;
-  const l = await db`select id::text as id, daten, kraft, kraft_stand::text as kraft_stand from tco.tour_spieler where kraft_stand < ${heute}::date`;
+  const l = await db`select id::text as id, daten, kraft, kraft_stand::text as kraft_stand, trainer from tco.tour_spieler where kraft_stand < ${heute}::date`;
   for (const s of l) {
     await db`update tco.tour_spieler set kraft = ${kraftAm(s as never, heute)}, kraft_stand = ${heute}::date where id = ${s.id} and kraft_stand < ${heute}::date`;
   }
@@ -162,12 +162,12 @@ export async function einfrieren(id: string, jetzt: Date, format: FormatId = ein
     const heute = berlinTag(jetzt), profile: (Profil | null)[] = [], namen: (string | null)[] = [];
     for (const s of seiten(g)) {
       if (s.spieler) {
-        const [p] = await tx`select s.name, s.daten, s.kraft, s.form, s.kraft_stand::text as kraft_stand,
+        const [p] = await tx`select s.name, s.daten, s.kraft, s.form, s.kraft_stand::text as kraft_stand, s.trainer,
                                     (select m.plan from tco.tour_meldungen m where m.turnier_id = ${g.turnier_id} and m.spieler_id = s.id) as plan
                                from tco.tour_spieler s where s.id = ${s.spieler} for update`;
         const kraft = kraftAm(p as never, heute);
         await tx`update tco.tour_spieler set kraft = ${kraft}, kraft_stand = greatest(kraft_stand, ${heute}::date) where id = ${s.spieler}`;
-        profile.push(profil({ ...(p.daten as TourSpieler), name: p.name as string }, kraft, p.form as number, ((p.plan as PlanId | null) ?? 'sicher')));
+        profile.push(profil({ ...(p.daten as TourSpieler), name: p.name as string }, kraft, p.form as number, ((p.plan as PlanId | null) ?? 'sicher'), p.trainer as CoachId | null));
         namen.push(p.name as string);
       } else {
         profile.push(s.cpu);
@@ -206,12 +206,12 @@ async function abschliessen(id: string, ergebnis: DuellErgebnis | null, sieger: 
     if (ergebnis) {
       for (const [i, s] of paar.entries()) {
         if (!s.spieler) continue;
-        const [p] = await tx`select daten, kraft, form from tco.tour_spieler where id = ${s.spieler} for update`;
-        const d = p.daten as TourSpieler;
+        const [p] = await tx`select daten, kraft, form, trainer from tco.tour_spieler where id = ${s.spieler} for update`;
+        const d = p.daten as TourSpieler, c = p.trainer as CoachId | null;
         // Stand ohne dieses Spiel (beim ersten Rechnen ist nichts zurückzunehmen)
         const kraft0 = Math.min(100, (p.kraft as number) + (alt[i]?.kraft ?? 0));
         const form0 = Math.max(-FORM_MAX, Math.min(FORM_MAX, zehntel((p.form as number) - (alt[i]?.form ?? 0))));
-        const kraft = Math.max(0, kraft0 - kraftKosten(ergebnis.saetze.length, ergebnis.spiele, d)), form = formNach(form0, i === sieger, d);
+        const kraft = Math.max(0, kraft0 - kraftKosten(ergebnis.saetze.length, ergebnis.spiele, d, c)), form = formNach(form0, i === sieger, d, c);
         await tx`update tco.tour_spieler set kraft = ${kraft}, form = ${form} where id = ${s.spieler}`;
         gebucht[i] = { kraft: kraft0 - kraft, form: zehntel(form - form0) };
       }
@@ -290,7 +290,8 @@ export function naechstesSpiel(e: Pick<DuellErgebnis, 'spielEnde'>, stelle: numb
 }
 /** Matchplan, den eine Seite zuletzt spielt (nach allen Wechseln) */
 export const planVon = (d: DuellOpt, seite: 0 | 1): PlanId => (d.wechsel ?? []).filter((w) => w.seite === seite).at(-1)?.plan ?? d.profile[seite].plan ?? 'sicher';
-export const wechselUebrig = (d: DuellOpt, seite: 0 | 1): number => Math.max(0, WECHSEL_MAX - (d.wechsel ?? []).filter((w) => w.seite === seite).length);
+/** Wechsel, die eine Seite noch hat: drei, mit dem Taktik-Coach vier (im Profil eingefroren) */
+export const wechselUebrig = (d: DuellOpt, seite: 0 | 1): number => Math.max(0, wechselMax(d.profile[seite]) - (d.wechsel ?? []).filter((w) => w.seite === seite).length);
 
 async function wechselSchritt(id: string, spielerId: string, plan: PlanId, jetzt: Date): Promise<void> {
   // noch nicht gerechnet (Spielbeginn gerade eben): erst das Spiel rechnen – der Wechsel braucht den Verlauf
@@ -303,7 +304,7 @@ async function wechselSchritt(id: string, spielerId: string, plan: PlanId, jetzt
   const duell = g.duell as DuellOpt | null, ergebnis = g.ergebnis as DuellErgebnis | null;
   if (!duell || !ergebnis) throw new BusinessError('Dieses Spiel wurde kampflos gewertet.');
   if (duell.version !== MOTOR_VERSION || !Array.isArray(ergebnis.spielEnde)) throw new BusinessError('Dieses Spiel wurde mit einer älteren Version gerechnet – ein Wechsel ist hier nicht möglich.');
-  if (!wechselUebrig(duell, seite)) throw new BusinessError(`Du hast den Matchplan in diesem Spiel schon ${WECHSEL_MAX}-mal gewechselt.`);
+  if (!wechselUebrig(duell, seite)) throw new BusinessError(`Du hast den Matchplan in diesem Spiel schon ${wechselMax(duell.profile[seite])}-mal gewechselt.`);
   if (planVon(duell, seite) === plan) throw new BusinessError(`„${PLAENE[plan].name}“ spielst du schon.`);
   const abSpiel = naechstesSpiel(ergebnis, liveStelle(termin, jetzt));
   if (abSpiel === null) throw new BusinessError('Das Spiel ist an dieser Stelle schon entschieden – ein Wechsel wirkt nicht mehr.');

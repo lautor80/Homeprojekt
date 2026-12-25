@@ -98,6 +98,21 @@
 .tco-tour-zug span { font-weight: 400; font-size: var(--sapFontSmallSize, 0.75rem); line-height: 1.4; color: var(--tt-leise); }
 .tco-tour-zug:disabled { opacity: 0.55; cursor: not-allowed; }
 
+/* ---------- Coach: Emblem (Anfangsbuchstaben), eigener Coach, Liste zur Wahl ---------- */
+.tco-tour-coach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem 1rem; align-items: start; }
+.tco-tour-coach__bild { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; border: 2px solid var(--tt-marke); background: color-mix(in srgb, var(--tt-marke) 16%, var(--tt-flaeche)); color: var(--tt-akzent-text); font-weight: 700; font-size: 1.125rem; letter-spacing: 0.04em; }
+.tco-tour-coach__wer { display: grid; gap: 0.25rem; }
+.tco-tour-coach__spruch { margin: 0.25rem 0 0; padding-left: 0.75rem; border-left: 3px solid var(--tt-marke); font-style: italic; }
+.tco-tour-coach__was { grid-column: 1 / -1; margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.375rem 0.75rem; }
+.tco-tour-coach__was dt { color: var(--tt-leise); font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.06em; padding-top: 0.125rem; }
+.tco-tour-coach__was dd { margin: 0; line-height: 1.4; }
+.tco-tour-coaches { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.tco-tour-coachwahl { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; }
+.tco-tour-coachwahl .tco-tour-coach__bild { grid-row: 1 / span 4; width: 2.75rem; height: 2.75rem; font-size: 0.9375rem; color: var(--tt-akzent-text); font-weight: 700; }
+.tco-tour-coachwahl > b, .tco-tour-coachwahl > span:not(.tco-tour-coach__bild) { grid-column: 2; }
+.tco-tour-coachwahl > b { display: flex; gap: 0.375rem; align-items: center; flex-wrap: wrap; }
+.tco-tour-coachwahl[data-gesperrt="true"] .tco-tour-coach__bild { border-color: var(--tt-rand-stark); color: var(--tt-leise); background: var(--tt-flaeche); }
+
 /* ---------- Spieler anlegen, Umkleide ---------- */
 .tco-tour-anlegen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem); gap: 1rem; align-items: start; }
 .tco-tour-anlegen__figur { justify-items: center; text-align: center; position: sticky; top: 0.5rem; }
