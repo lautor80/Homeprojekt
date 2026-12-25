@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 25.12.2026 | KW 52 | 95 | 5 | 6 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 25.12.2026 | KW 52 | 96 | 5 | 6 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 25.12.2026 · KW 52 · 95 Änderungen
+21.12.2026 – 25.12.2026 · KW 52 · 96 Änderungen
 
-Schwerpunkte: TC Oberthal 50 · Euroflex 5 · Vermietung 10 · Portalbasis 30
+Schwerpunkte: TC Oberthal 51 · Euroflex 5 · Vermietung 10 · Portalbasis 30
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968)) · Tennissimulator (`/tco/tennis`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Club-Tour (`/tco/tour`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Doppel-Check (`/tco/doppel-check`, [#994](https://github.com/lautor80/Homeprojekt/pull/994))
 
@@ -76,6 +76,7 @@ Schwerpunkte: TC Oberthal 50 · Euroflex 5 · Vermietung 10 · Portalbasis 30
 - 25.12.2026 [#995](https://github.com/lautor80/Homeprojekt/pull/995) feat(tco): Club-Tour Teil 2 – Matchplan live, echtes Tennis, Trainer, Outfits
 - 25.12.2026 [#996](https://github.com/lautor80/Homeprojekt/pull/996) feat(tco): Club-Tour – eine App mit Training, Spielerinnen, flüssigere Vorschau, dunkle Ansicht
 - 25.12.2026 [#1002](https://github.com/lautor80/Homeprojekt/pull/1002) feat(platz): Trainingsplaner – Wochenplan mit Zeiträumen, Trainern und Ferienfreigabe
+- 25.12.2026 [#1010](https://github.com/lautor80/Homeprojekt/pull/1010) feat(tco): Kassenprüfer als eigene Gruppe mit eigenen Portalrollen, getrennt vom Vorstand
 
 **Fehlerbehebung**
 
