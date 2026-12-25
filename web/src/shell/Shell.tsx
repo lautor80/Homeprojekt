@@ -12,6 +12,7 @@ import { SeitenRahmen } from './SeitenRahmen';
 import { coreRoutes } from './core';
 import { useNavHinweise } from '../navhinweis';
 import { abgeschaltetePfade, behaelterEintraege, navAnordnen, navAufbauen, pfadAbgeschaltet, pfadAusserhalbZeitraum } from './nav';
+import { buendelZuPfad, navBuendeln } from './nav-buendel';
 import { tagAnzeige } from '../datum';
 import { ArbeitsvorratWaechter } from '../arbeitsvorrat';
 import { enabledModules, imKontext } from '../modules';
@@ -149,7 +150,9 @@ export function Shell() {
   const { favoriten } = useFavoriten(nav);
   // persönliche Anordnung der Startseite (Reihenfolge, Ordner, ausgeblendete Apps) gilt auch hier
   const anordnung = useEinstellung('startseite.anordnung');
-  const navGeordnet = useMemo(() => navAnordnen(nav, anordnung), [nav, anordnung]);
+  const navGeordnet = useMemo(() => navBuendeln(navAnordnen(nav, anordnung)), [nav, anordnung]);
+  // Reiter über Seiten, die sich einen Menüeintrag teilen (z. B. Zähler und Balkonkraftwerk)
+  const buendel = useMemo(() => buendelZuPfad(navGeordnet, location.pathname), [navGeordnet, location.pathname]);
   const favGeordnet = useMemo(() => behaelterEintraege(favoriten.map((f) => ({ ...f.eintrag, children: undefined, trenner: false })), 'Favoriten', anordnung, true),
     [favoriten, anordnung]);
   // Funktionsschalter (#232, F1): Seiten abgeschalteter Apps gibt es nicht – auch nicht über die Adresszeile
@@ -162,7 +165,7 @@ export function Shell() {
   const waechter = modules.flatMap((m) => m.waechter ?? []).filter((w) => can(w.permission));
   // Hinweise an Menüeinträgen („3 neu“) – am Eintrag selbst und, solange eingeklappt, an der Gruppe darüber
   const hinweise = useNavHinweise();
-  const neu = (e: NavEntry): number => (e.path ? hinweise[e.path] ?? 0 : 0) + (e.children ?? []).reduce((n, c) => n + neu(c), 0);
+  const neu = (e: NavEntry): number => (e.seiten ? e.seiten.reduce((n, s) => n + neu(s), 0) : e.path ? hinweise[e.path] ?? 0 : 0) + (e.children ?? []).reduce((n, c) => n + neu(c), 0);
   // roter Tag am Eintrag (CSS: [data-neu]::after); Tooltip nennt die Anzahl
   const tag = (e: NavEntry) => { const n = neu(e); return n ? { 'data-neu': n > 99 ? '99+' : String(n), tooltip: `${e.text} – ${n} neue Aufgabe${n === 1 ? '' : 'n'}` } : {}; };
 
@@ -179,20 +182,22 @@ export function Shell() {
   const isSelected = (path?: string) =>
     !!path && (path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(path + '/'));
 
+  const istGewaehlt = (e: NavEntry) => (e.seiten ? e.seiten.some((s) => isSelected(s.path)) : isSelected(e.path));
+
   // Stufe 2: Eintrag (direkt aufrufbar oder mit Stufe 3 aufklappbar), Stufe 3: Untereintrag
   const seiteEingeklappt = nurKacheln ? false : collapsed;
   const eingerueckt = seiteEingeklappt ? undefined : { display: 'block', marginInlineStart: '1.5rem' };
   const sub = (e: NavEntry) => (
-    <SideNavigationSubItem key={e.path ?? e.text} text={e.text} icon={e.icon} {...tag(e)} selected={isSelected(e.path)}
+    <SideNavigationSubItem key={e.path ?? e.text} text={e.text} icon={e.icon} {...tag(e)} selected={istGewaehlt(e)}
                            style={eingerueckt} className={e.trenner ? 'portal-side__trenner' : undefined}
                            onClick={() => oeffne(e)} />
   );
   // Stufe-2-Gruppen sind eingeklappt; nur die Gruppe mit der geöffneten Seite klappt automatisch auf.
   // Der Benutzer kann jede Gruppe selbst auf- und zuklappen (der Zustand bleibt bis zum Seitenwechsel in eine andere Gruppe).
-  const enthaeltAktiv = (e: NavEntry): boolean => !!e.children?.some((c) => isSelected(c.path) || enthaeltAktiv(c));
+  const enthaeltAktiv = (e: NavEntry): boolean => !!e.children?.some((c) => istGewaehlt(c) || enthaeltAktiv(c));
   // `favorit`: Eintrag der Gruppe „Favoriten“ – ohne Auswahlmarke, die trägt der Eintrag an seinem Platz im Menü
   const item = (e: NavEntry, einruecken = false, favorit = false) => (
-    <SideNavigationItem key={e.path ?? e.text} text={e.text} icon={e.icon} {...tag(e)} selected={!favorit && !e.children && isSelected(e.path)}
+    <SideNavigationItem key={e.path ?? e.text} text={e.text} icon={e.icon} {...tag(e)} selected={!favorit && !e.children && istGewaehlt(e)}
                         style={einruecken ? eingerueckt : undefined}
                         expanded={e.children ? enthaeltAktiv(e) : undefined} unselectable={!!e.children}
                         onClick={() => !e.children && oeffne(e)}>
@@ -278,6 +283,13 @@ export function Shell() {
         <div className="portal-content">
           {/* saisonale Leiste unter der Kopfzeile (im Advent die Lichterkette) – Einstellung „Saisonale Gestaltung“ */}
           <SaisonKopf />
+          {buendel && (
+            <nav className="portal-buendel" aria-label={buendel.text}>
+              {buendel.seiten!.map((s) => (
+                <button key={s.path} type="button" className="portal-buendel__reiter" aria-current={s.path === location.pathname ? 'page' : undefined} onClick={() => oeffne(s)}>{s.text}</button>
+              ))}
+            </nav>
+          )}
           <Routes>
             {routes.map((r) => {
               const C = r.component;

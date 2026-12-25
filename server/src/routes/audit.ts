@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { sql } from '../db.js';
 import { can, requireAuth } from '../auth.js';
-import { auditModule, sensitiveFields } from '../modules.js';
+import { activeModules, auditModule, sensitiveFields } from '../modules.js';
 import { moduleFreieSuche, moduleFuerObjekt, sichtbareTypen } from '../audit-sicht.js';
 import { maskieren } from '../schutz.js';
 
@@ -61,6 +61,12 @@ async function loadDocs(req: FastifyRequest, where: { module: string[]; type?: s
   return headers.map((h) => ({ ...h, id: String(h.id), items: byHeader.get(String(h.id)) ?? [] }));
 }
 
+/** Module, die ihre Belege enger schützen als über das Recht (auditErlaubt, z. B. Vermietung je Haus) */
+async function eingegrenzt(req: FastifyRequest, module: string[], objekt?: { type: string; key: string }) {
+  const erlaubt = await Promise.all(module.map((id) => activeModules().find((m) => m.id === id)?.auditErlaubt?.(req, objekt) ?? true));
+  return module.filter((_, i) => erlaubt[i]);
+}
+
 const rechte = (req: FastifyRequest) => req.user?.permissions ?? new Set<string>();
 
 export async function auditRoutes(app: FastifyInstance) {
@@ -78,7 +84,7 @@ export async function auditRoutes(app: FastifyInstance) {
       to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       limit: z.coerce.number().int().min(1).max(2000).default(500),
     }).parse(req.query);
-    const erlaubt = moduleFreieSuche(rechte(req), auditModule());
+    const erlaubt = await eingegrenzt(req, moduleFreieSuche(rechte(req), auditModule()));
     // Eingrenzung auf eine Anwendung: nie über die eigene Sicht hinaus
     const module = q.modul ? erlaubt.filter((m) => m === q.modul) : erlaubt;
     return loadDocs(req, { module, type: q.objectType, key: q.objectKey, username: q.username, from: q.from, to: q.to, limit: q.limit });
@@ -87,7 +93,7 @@ export async function auditRoutes(app: FastifyInstance) {
   /** Historie eines einzelnen Objekts – Button "Änderungshistorie" in den Fachanwendungen. */
   app.get('/api/audit/object/:type/:key', { preHandler: requireAuth() }, async (req, reply) => {
     const { type, key } = z.object({ type: z.string(), key: z.string() }).parse(req.params);
-    const module = moduleFuerObjekt(rechte(req), auditModule(), type);
+    const module = await eingegrenzt(req, moduleFuerObjekt(rechte(req), auditModule(), type), { type, key });
     if (!module.length) return reply.code(403).send({ message: 'Keine Berechtigung für diese Historie.' });
     return loadDocs(req, { module, type, key, limit: 1000 });
   });

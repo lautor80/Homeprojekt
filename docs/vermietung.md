@@ -59,21 +59,31 @@ seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter
 *worauf*.
 
 - **Pflege**: *Haus und Mieter* → Reiter **Zugriff** (nur mit „Haus und Mieter pflegen“ und ohne eigene Beschränkung) →
-  *Benutzer berechtigen*: Benutzer, **Ganzes Haus** oder einzelne **Wohnungen**. Zur Auswahl stehen nur aktive Benutzer mit der
+  *Benutzer berechtigen*: Benutzer, dazu sein **Mietverhältnis**, **Ganzes Haus** oder einzelne **Wohnungen**. Zur Auswahl stehen nur aktive Benutzer mit der
   Rolle **Mieter** (`MIETER`, 25.12.2026, Torsten); schon eingetragene Benutzer bleiben änderbar. Gilt für das oben gewählte Haus; für weitere
   Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
   entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
   sich nicht löschen.
-- **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. **Mit Eintrag**: nur die eingetragenen Häuser –
+- **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. Ausnahme: Ein Benutzer mit dem Recht *Meine Wohnung* (Rolle *Mieter*), der
+  nicht selbst pflegt, sieht ohne Eintrag nichts. **Mit Eintrag**: nur die eingetragenen Häuser –
   Hausauswahl, Arbeitsvorrat und jede Anfrage.
 - **Ganzes Haus**: alle Apps im Haus, soweit die Rolle sie erlaubt.
-- **Wohnung**: *Zähler* der Wohnung und Zähler des Hauses ohne Wohnung (Hauptzähler, Allgemeinstrom) – ansehen und ablesen;
-  *Versorgungsverträge* dieser Zähler; *Haus und Mieter* mit der eigenen Wohnung und dem eigenen *Mietverhältnis*;
-  *Mieteinnahmen* des eigenen Mietverhältnisses; *Nebenkostenabrechnung* mit den Gesamtkosten je Kostenart und nur dem Anteil
-  der eigenen Wohnung (ohne Vermieteranteil und Kostenaufteilung). *Übersicht*, *Laufende Kosten*, Kostenaufteilung, Import und
-  die Pflege von Haus, Wohnungen, Kostenarten und Zählern melden „Dafür ist der Zugriff auf das ganze Haus nötig“. Im
-  Arbeitsvorrat nur *Zählerstand zum Jahreswechsel* für die eigenen Zähler.
-- Technik: Tabelle `miete.zugriff` (Benutzer, Haus, Wohnung oder leer = ganzes Haus; Änderungsbeleg `MIETZUGRIFF`);
+- **Mietverhältnis** (Vorgabe für Mieter, seit 25.12.2026): nur die eigene **Mietzeit**. Sichtbar sind die Zähler der Wohnung und die
+  Hauszähler ohne Wohnung mit den Ständen vom Einzug bis zum Auszug, die Versorgungsverträge der eigenen Zähler, die in dieser Zeit begonnen haben, die laufenden Verträge der Hauszähler (nur
+  ansehen, ohne Zugangsdaten), das eigene *Mietverhältnis*
+  (ohne die Notiz des Vermieters) mit seinen *Mieteingängen* und die eigene *Nebenkostenabrechnung*, **sobald sie verschickt ist** – genau
+  wie festgeschrieben, ohne nicht umlagefähige Kosten. Vom Vormieter und Nachmieter ist nichts zu sehen. Stände erfassen geht für Tage der
+  Mietzeit und bis zwei Wochen nach dem Auszug, löschen nur, was der Mieter selbst erfasst hat. Passt ein neuer Stand nicht zu einem Stand des
+  Vormieters, meldet das Portal das ohne dessen Zahl. *Zugang beenden ab*: Ab diesem Tag sieht der Benutzer nichts mehr; der Eintrag bleibt
+  stehen (ohne Eintrag sähe er alle Häuser).
+- **Wohnung, alle Jahre**: wie oben, aber ohne Zeitgrenze, z. B. für Angehörige in einer selbst genutzten Wohnung. Nicht zusammen mit einem
+  Mietverhältnis derselben Wohnung. Bestehende Einträge von Benutzern mit der Rolle *Mieter* hat Migration 021 an das Mietverhältnis der
+  Wohnung gebunden, wenn es dort nur eines gab. Sonst bittet der Arbeitsvorrat mit *Zugriff prüfen* um die Zuordnung.
+- **Änderungshistorie**: Belege zeigen auch, was die Listen ausblenden. Wer auf Mietverhältnisse oder Wohnungen beschränkt ist, sieht deshalb
+  keine; wer auf ganze Häuser beschränkt ist, nur die einzelner Objekte dieser Häuser (`auditErlaubt` im Modul).
+- *Übersicht*, *Laufende Kosten*, Kostenaufteilung, Import und die Pflege von Haus, Wohnungen, Kostenarten und Zählern melden in beiden
+  Fällen „Dafür ist der Zugriff auf das ganze Haus nötig“.
+- Technik: Tabelle `miete.zugriff` (Benutzer, Haus, Wohnung oder leer = ganzes Haus, `vertrag_id` = nur dieses Mietverhältnis, `gesperrt_ab`; Änderungsbeleg `MIETZUGRIFF`);
   `modules/miete/server/zugriff.ts` prüft zentral in einem preHandler aller Routen `/api/m/miete`: Objekte mit `:id` über
   ihren Ort (Haus, Wohnung), alle übrigen über das gewählte Haus; Routen, die auch mit Wohnungszugriff gehen, stehen in
   `NUR_WOHNUNG`, die Listen filtern selbst. Oberfläche: `useZugriff()` in `web/haus.tsx`.
@@ -138,6 +148,10 @@ Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im 
 - Die Werte gelten je Zähler für alle Jahre (sie schwanken jährlich nur leicht); für die Dokumentation und den Tarifvergleich reicht das.
 
 ## Apps und Funktionen
+
+In der Seitenleiste stehen fünf Einträge: *Übersicht*, *Mieter und Mieten*, *Kosten und Verträge*, *Zähler und Energie* und
+*Nebenkostenabrechnung*. Verwandte Apps teilen sich einen Eintrag, oben auf der Seite wechselst du über Reiter. Adressen, Rechte, Kacheln und
+Favoriten bleiben je App; wer nur eine davon sehen darf, sieht sie unter ihrem eigenen Namen (`NavEntry.buendel`, `web/src/shell/nav-buendel.ts`).
 
 | App | Recht | Funktionen |
 |---|---|---|
@@ -272,6 +286,65 @@ Technik: `server/abrechnung-routes.ts` (Prüfpunkte, Festschreiben, Abschlag, Ve
 E-Mail; ohne Datenbank), Tabelle `miete.abrechnung_versand` und `abrechnungen.abschlag_*` (Migration 020),
 `web/AbrechnungSchritte.tsx`, Schrittleiste `web/src/components/Schritte.tsx` (auch für Importe). Test
 `server/test/miete_jahresabrechnung.test.ts`.
+
+## Mieterwechsel
+
+*Haus und Mieter → Mietverhältnisse → **Mieterwechsel*** führt durch alles, was zu einem Auszug gehört. Die Schritte gehen in beliebiger
+Reihenfolge; ob einer erledigt ist, liest das Portal aus den Daten.
+
+![Mieterwechsel: Zählerstände zum Auszug](miete/bilder/mieterwechsel-zaehler.png)
+
+1. **Auszug**: letzter Miettag, neue Anschrift, E-Mail. Danach bucht das Portal keine Miete mehr, der letzte Monat zählt tageweise.
+2. **Zählerstände**: die Zähler der Wohnung und die direkt dahinter (bei Differenzmessung auch der Hauptzähler mit allen dahinter), *Ablesen* mit dem Auszugstag
+   vorbelegt. Es zählt eine Ablesung am letzten Miettag oder am Tag danach. Darunter stehen Versorgungsverträge der Wohnung,
+   die nach dem Auszug weiterlaufen.
+3. **Nachmieter**: anlegen mit Wohnung, Beginn und bisheriger Miete als Vorschlag, oder Leerstand. Nach einem Leerstand fragt der Schritt die Stände
+   zum Einzug ab, damit der Nachmieter den Verbrauch der leeren Zeit nicht mitzahlt. Zwei Mietverhältnisse derselben Wohnung
+   dürfen sich nicht überschneiden, auch beim Anlegen und Ändern unter *Mietverhältnisse*.
+4. **Abrechnung**: Stand der letzten Nebenkostenabrechnung und ihre Frist.
+5. **Kaution**: vereinbarter Betrag, Anlageort und jede Bewegung (Eingang, Zinsen, Abzug mit Grund, Rückzahlung). Mehr als vorhanden geht
+   nicht zurück. Hinweis, wenn mehr als drei Kaltmieten vereinbart sind (§ 551 BGB). Auch während der Mietzeit über die Spalte *Kaution*.
+6. **Zugang**: Tag, ab dem der Mieter im Portal nichts mehr sieht. Vorschlag: der Tag nach der Frist der letzten Abrechnung.
+   Benutzer mit Zugriff auf die ganze Wohnung stehen gesondert da und lassen sich auf das Mietverhältnis begrenzen.
+
+![Kaution eines Mietverhältnisses](miete/bilder/mieterwechsel-kaution.png)
+
+**Verbrauch bei einem Wechsel im Jahr:** Beim Schlüssel *Verbrauch* zahlt jeder Mieter, was in seiner Mietzeit gemessen wurde. Gemeinsamer
+Verbrauch geht nach Tagen (Teilung *nach Personen*: nach Personentagen), Grundkosten nach Tagen. Fehlt der Zwischenstand, schätzt das Portal
+gleichmäßig nach Tagen und schreibt einen Hinweis in die Prüfung vor dem Festschreiben. Leerstand trägt der Vermieter. Vor dem 25.12.2026
+teilte das Portal auch gemessenen Verbrauch nach Tagen.
+
+**Zu erledigen:** *Zählerstände zum Auszug* (ab sieben Tage vorher, bis die Abrechnung festgeschrieben ist) und *Kaution abrechnen* (nach dem
+Auszug, nach sechs Monaten orange – ein Richtwert, das Gesetz nennt keine feste Frist).
+
+Technik: `server/mieterwechsel.ts`, Migration `021_mieterwechsel.sql` (`kautionen`, `vertraege.kaution`, `zugriff.vertrag_id`), Aufteilung in
+`verteilen()` (`logik.ts`), Oberfläche `web/Mieterwechsel.tsx`, Test `server/test/miete_mieterwechsel.test.ts`.
+
+## Meine Wohnung (Seite für Mieter)
+
+Ein Mieter meldet sich selbst am Portal an und findet unter **Meine Wohnung** alles zu seiner Wohnung, nur aus seiner Mietzeit (25.12.2026,
+Torsten):
+
+![Meine Wohnung](miete/bilder/meine-wohnung.png)
+
+- **Zählerstände zum Jahreswechsel**: vom 20.12. bis Ende Februar, solange ein Stand um den 31.12. fehlt, mit Knopf zum Ablesen.
+- **Mein Verbrauch**: je Zähler der Wohnung und Monat mit Vorjahr und Schätzung für das Jahr (das Diagramm der Versorgungsverträge ohne errechnete Kurve), dazu der
+  Vergleich mit derselben Zeit des Vorjahres (nur, wenn um die Grenzen beider Zeiträume wirklich abgelesen wurde). Stände des Vormieters fließen nicht ein. Zwischen zwei Ablesungen sind die Monate geschätzt.
+- **Meine Zähler**: letzter Stand, *Ablesen* für die eigenen Zähler (mit Foto). Den letzten selbst erfassten Stand kann der Mieter löschen, etwa nach einem
+  Tippfehler. Gemeinsame Zähler des Hauses nur zur Ansicht.
+- **Nebenkosten**: bisher vorausgezahlt (automatisch gebuchte, noch nicht bestätigte Mieten sind ausgewiesen) und bis zum Ende des Zeitraums
+  vereinbart. Der vorige Zeitraum bleibt stehen, bis seine Abrechnung verschickt ist, höchstens bis zum Ende der Abrechnungsfrist. **Voraussichtliche Kosten** erst, wenn du es je Haus
+  freigibst (*Haus und Mieter → Haus → Mieter sehen voraussichtliche Nebenkosten*) und eine frühere Abrechnung des Mieters verschickt ist: Je
+  Kostenart zählt, was schon bekannt ist, mindestens aber so viel je Tag wie in der letzten Abrechnung. Ausgeblendete Kostenarten zählen nicht
+  weiter; ein einmaliger Posten des Vorjahres kann die Schätzung zu hoch machen.
+- **Meine Abrechnungen**: verschickte Abrechnungen mit Ergebnis und PDF.
+
+**Einrichten:** Benutzer mit der Rolle *Mieter* anlegen, unter *Haus und Mieter → Zugriff* seinem Mietverhältnis zuordnen. Die Rolle braucht nur
+*Meine Wohnung* und *Nur Zählerstände erfassen*; weitere Rechte der Vermietung zeigen ihm zusätzlich die einzelnen Apps. Migration 022 gibt der
+Rolle *Mieter* das neue Recht. Wer nur der ganzen Wohnung oder dem ganzen Haus zugeordnet ist, sieht die Seite nicht, sondern einen Hinweis: Sie
+zeigt ausschließlich das eigene Mietverhältnis. **Vorschau:** Mietverhältnis öffnen → *Ansicht Mieter* zeigt dieselbe Seite mit denselben Zahlen.
+
+Technik: `server/meine-wohnung.ts` (`GET /meine`), Oberfläche `web/MeineWohnung.tsx`, Test `server/test/miete_meine_wohnung.test.ts`.
 
 ## Balkonkraftwerk
 
@@ -540,6 +613,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 - **Mieten <Vorjahr> bestätigen** – solange automatisch gebuchte Mieten des Vorjahres nicht bestätigt sind.
 - **Nebenkostenabrechnung <Vorjahr> erstellen** – solange ein Mietverhältnis des Vorjahres nicht festgeschrieben ist; ab Oktober rot (Frist § 556 Abs. 3 BGB: 12 Monate nach Ende des Abrechnungszeitraums).
 - **Nebenkostenabrechnung <Jahr> versenden** bzw. **weicht ab** – festgeschrieben, aber noch nicht verschickt, oder Daten danach geändert (bis zur Frist).
+- **Zählerstände zum Auszug**, **Zählerstände zum Einzug** (nach Leerstand), **Kaution abrechnen**, **Mietzeiten überschneiden sich** und
+  **Zugriff prüfen** (Mieter sieht die ganze Wohnung) – siehe [Mieterwechsel](#mieterwechsel).
 - **Zählerstand zum Jahreswechsel** – im Januar/Februar je Zähler ohne Ablesung um den 31.12.
 - **Versorgungsvertrag** – Kündigungsfrist in den nächsten acht Wochen, Ende der Preisgarantie, Preiserhöhung (Sonderkündigung),
   Lücke ohne Vertrag und **Ablesung zum Vertragswechsel** (ab 14 Tage vor dem Stichtag, solange am Vortag/Stichtag keine Ablesung vorliegt).
@@ -598,7 +673,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 ## Nächste Ausbaustufen (nicht umgesetzt)
 
 1. **Bankimport** (CSV/CAMT) mit Zuordnung der Mieteingänge über Verwendungszweck/IBAN – Baustein wie *Bankimport* im Verein.
-2. Mieterportal (Selbstbedienung) mit Zugang zur eigenen Abrechnung.
+2. ~~Seite „Meine Wohnung“ für Mieter~~ – umgesetzt 25.12.2026, siehe oben.
 3. **Wiederkehrende Kosten** (Abschläge an Versorger automatisch je Monat anlegen) und Abgleich mit der Jahresendabrechnung des Versorgers – für Strom/Wärmepumpe mit Versorgungsvertrag erledigt (Kosten aus Vertrag), Abgleich mit der Versorgerrechnung offen.
 4. **Anlage V / Steuer**: Einnahmen-/Werbungskostenübersicht je Jahr (Kaltmiete, umgelegte Nebenkosten, Abschreibung, Zinsen).
 5. ~~Mehrere Häuser~~ – umgesetzt 20.12.2026 (vermietet oder selbst bewohnt). Offen: Rechte je Haus, Versorgungsverträge für Gas/Wasser/Internet.

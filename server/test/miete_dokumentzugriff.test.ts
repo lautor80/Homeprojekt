@@ -90,8 +90,8 @@ test('Datenbank: Belege anderer Häuser/Wohnungen weder öffnen noch an eigene K
 
   // Dokumente: 901 Kosten Haus 1, 902 Kosten Haus 2, 903 Abrechnung EG, 904 Abrechnung OG
   await sql`insert into miete.kosten (kostenart_id, datum, betrag, paperless_id, objekt_id) values (${ka1}, '2026-01-01', 10, 901, 1), (${ka1}, '2026-01-01', 20, 902, ${h2})`;
-  const abrZeile = (v: number, pid: number) => sql`insert into miete.abrechnungen (jahr, vertrag_id, von, bis, kosten, vorauszahlungen, ergebnis, daten, paperless_id)
-                                                    values (2025, ${v}, '2025-01-01', '2025-12-31', 0, 0, 0, '{}', ${pid})`;
+  const abrZeile = (v: number, pid: number) => sql`insert into miete.abrechnungen (jahr, vertrag_id, von, bis, kosten, vorauszahlungen, ergebnis, daten, paperless_id, versendet_am)
+                                                    values (2025, ${v}, '2025-01-01', '2025-12-31', 0, 0, 0, '{}', ${pid}, '2026-03-01')`;
   await abrZeile(vEg, 903);
   await abrZeile(vOg, 904);
 

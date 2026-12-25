@@ -28,7 +28,7 @@ interface Automatisch { id: number; haus_id: number; haus: string; name: string;
 interface Cockpit { haeuser: HausZahlen[]; aufgaben: Aufgabe[]; automatisch: Automatisch[] }
 
 /** Was der Knopf am Eintrag tut – nach der Art des offenen Punkts */
-const KNOPF: [string, string][] = [['MIETE_OFFEN', 'Mietkonto öffnen'], ['MIETE_ANGENOMMEN', 'Bestätigen'], ['MIETE_ABRECHNUNG', 'Abrechnen'], ['MIETE_NKVERSAND', 'Versenden'], ['MIETE_NKABWEICHUNG', 'Ansehen'], ['MIETE_ABLESUNG', 'Ablesen'], ['MIETE_VERSORGUNG_ABLESUNG', 'Ablesen'], ['MIETE_VERSORGUNG', 'Vertrag öffnen'], ['MIETE_VERTRAG', 'Vertrag öffnen'], ['MIETE_BELEGE', 'Erfassen']];
+const KNOPF: [string, string][] = [['MIETE_OFFEN', 'Mietkonto öffnen'], ['MIETE_ANGENOMMEN', 'Bestätigen'], ['MIETE_ABRECHNUNG', 'Abrechnen'], ['MIETE_NKVERSAND', 'Versenden'], ['MIETE_NKABWEICHUNG', 'Ansehen'], ['MIETE_ABLESUNG', 'Ablesen'], ['MIETE_AUSZUG', 'Ablesen'], ['MIETE_EINZUG', 'Ablesen'], ['MIETE_ZUGRIFF', 'Zuordnen'], ['MIETE_UEBERSCHNEIDUNG', 'Ansehen'], ['MIETE_KAUTION', 'Abrechnen'], ['MIETE_VERSORGUNG_ABLESUNG', 'Ablesen'], ['MIETE_VERSORGUNG', 'Vertrag öffnen'], ['MIETE_VERTRAG', 'Vertrag öffnen'], ['MIETE_BELEGE', 'Erfassen']];
 
 /**
  * Übersicht (25.12.2026): „Zu erledigen“ zeigt alle Häuser auf einmal – offene Punkte mit direktem Sprung, die wichtigsten

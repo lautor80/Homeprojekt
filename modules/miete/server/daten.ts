@@ -12,11 +12,13 @@ import { kostenMitVersorgung, type Versorgung } from './versorgung.js';
 export interface Haus {
   id: number; bezeichnung: string; nutzung: 'vermietet' | 'eigen'; strasse: string | null; plz: string | null; ort: string | null;
   vermieter: string | null; vermieter_anschrift: string | null; iban: string | null; paperless_tag: string; sort: number;
+  /** Mieter sehen die voraussichtlichen Nebenkosten (Meine Wohnung) */
+  nk_prognose: boolean;
 }
 
 /** alle Häuser (vermietet oder selbst bewohnt) */
 export async function haeuserLesen(): Promise<Haus[]> {
-  return (await sql`select id, bezeichnung, nutzung, strasse, plz, ort, vermieter, vermieter_anschrift, iban, paperless_tag, sort
+  return (await sql`select id, bezeichnung, nutzung, strasse, plz, ort, vermieter, vermieter_anschrift, iban, paperless_tag, sort, nk_prognose
                       from miete.objekt order by sort, id`) as any;
 }
 

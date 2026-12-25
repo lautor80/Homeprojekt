@@ -31,7 +31,7 @@ const dat = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 export const trendText = (t: Trend, einheit: string) => (t.prognose === null ? null
   : `≈ ${zahl(t.prognose)} ${einheit}${t.spanne ? ` (${zahl(t.spanne[0])} – ${zahl(t.spanne[1])})` : ''}`);
 
-export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch' }: { trend: Trend; einheit: string; farbe?: string; was?: string }) {
+export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch', einfach = false }: { trend: Trend; einheit: string; farbe?: string; was?: string; /** Seite für Mieter: Balken und Vorjahr, ohne errechnete Kurve, zuschaltbare Schätzung und Erklärung des Saisonprofils */ einfach?: boolean }) {
   const [ref, breite] = useBreite();
   const [modus, setModus] = useState<'monat' | 'summe'>('monat');
   const [schaetzung, setSchaetzung] = useState(false);
@@ -48,14 +48,14 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
   const kum = (f: (m: TrendMonat) => number | null) => { let s = 0; return t.monate.map((m) => { const v = f(m); if (v === null) return null; s += v; return s; }); };
   const istKum = kum((m) => m.ist);
   const shellyKum = (() => { let s = 0; return t.monate.map((_, i) => (s += t.shelly?.[i] ?? 0)); })();
-  const kurve = modus === 'monat' ? t.monate.map((m) => m.erwartet) : kum((m) => m.erwartet);
+  const kurve = einfach ? t.monate.map(() => null) : modus === 'monat' ? t.monate.map((m) => m.erwartet) : kum((m) => m.erwartet);
   const vjKum = kum((m) => m.vorjahr), planKum = kum((m) => m.plan);
   const letzterIst = istKum.reduce<number>((a, v, i) => (v !== null ? i : a), -1);
   // aktualisierte Schätzung: Jahresprognose nach demselben Saisonprofil wie die errechnete Kurve, über das ganze Jahr
   const neu = modus === 'monat' ? t.monate.map((m) => m.aktualisiert) : kum((m) => m.aktualisiert);
 
   const max = modus === 'monat'
-    ? Math.max(1, ...t.monate.map((m, i) => Math.max((m.ist ?? 0) + (pv?.[i] ?? 0), mitSchaetzung ? m.aktualisiert ?? 0 : 0, m.vorjahr ?? 0, m.plan ?? 0, m.erwartet ?? 0)))
+    ? Math.max(1, ...t.monate.map((m, i) => Math.max((m.ist ?? 0) + (pv?.[i] ?? 0), mitSchaetzung ? m.aktualisiert ?? 0 : 0, m.vorjahr ?? 0, m.plan ?? 0, einfach ? 0 : m.erwartet ?? 0)))
     : Math.max(1, ...(mitSchaetzung ? [t.prognose ?? 0, t.spanne?.[1] ?? 0] : []), t.erwartet ?? 0, t.vorjahr ?? 0, t.plan ?? 0, t.ist);
   const a = achse(0, max);
   const y = (v: number) => unten - (v / a.hi) * hoehe;
@@ -75,10 +75,10 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
           <SegmentedButtonItem data-m="monat" selected={modus === 'monat'}>je Monat</SegmentedButtonItem>
           <SegmentedButtonItem data-m="summe" selected={modus === 'summe'}>aufgelaufen</SegmentedButtonItem>
         </SegmentedButton>
-        {!fertig && t.prognose !== null && <CheckBox text="aktualisierte Schätzung" checked={schaetzung} onChange={(e) => setSchaetzung(e.target.checked)} />}
+        {!einfach && !fertig && t.prognose !== null && <CheckBox text="aktualisierte Schätzung" checked={schaetzung} onChange={(e) => setSchaetzung(e.target.checked)} />}
         <span className="portal-muted" style={{ fontSize: '0.85rem' }}>
           {t.bis ? `bisher ${zahl(t.ist)} ${einheit} (bis ${dat(t.bis)})` : 'noch keine Werte im Jahr'}
-          {t.erwartetBis !== null && t.erwartetBis > 0 && ` · errechnet ${zahl(t.erwartetBis)} ${einheit} (${t.ist >= t.erwartetBis ? '+' : '−'}${Math.abs(Math.round((t.ist / t.erwartetBis - 1) * 100))} %)`}
+          {!einfach && t.erwartetBis !== null && t.erwartetBis > 0 && ` · errechnet ${zahl(t.erwartetBis)} ${einheit} (${t.ist >= t.erwartetBis ? '+' : '−'}${Math.abs(Math.round((t.ist / t.erwartetBis - 1) * 100))} %)`}
           {!fertig && t.prognose !== null && <> · <b style={{ color: 'var(--sapTextColor)' }}>Schätzung {t.jahr} {trendText(t, einheit)}</b></>}
           {t.vorjahr !== null && ` · Vorjahr ${zahl(t.vorjahr)} ${einheit}`}
           {t.plan !== null && ` · Plan ${zahl(t.plan)} ${einheit}`}
@@ -126,13 +126,13 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
       <div className="portal-muted" style={{ fontSize: '0.8rem', display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
         <span><Punkt farbe={farbe} /> {was} {t.jahr}{t.standard === 'pv' ? '' : ' laut Ablesungen'}</span>
         {t.shelly && <span><Punkt farbe={farbe} hell /> seit der letzten Ablesung laut Shelly</span>}
-        {t.erwartet !== null && <span><Punkt farbe={KURVE} /> errechnete Kurve</span>}
+        {!einfach && t.erwartet !== null && <span><Punkt farbe={KURVE} /> errechnete Kurve</span>}
         {mitSchaetzung && <span><Punkt farbe={NEU} /> aktualisierte Schätzung{modus === 'summe' && t.spanne ? ' mit Spanne' : ''}</span>}
         {pv && modus === 'monat' && <span><Punkt farbe={GUT} /> vom Balkonkraftwerk selbst genutzt</span>}
         {t.vorjahr !== null && <span><Punkt farbe={VJ} /> {t.jahr - 1}</span>}
         {t.plan !== null && <span><Punkt farbe={PLAN} /> Plan nach Saison verteilt</span>}
       </div>
-      <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.2rem' }}>
+      {!einfach && <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.2rem' }}>
         {t.erwartet !== null
           ? `Errechnete Kurve: ${t.vorjahr !== null ? `${was} ${t.jahr - 1}` : 'Plan des Vertrags'} (${zahl(t.erwartet)} ${einheit}) nach Saisonprofil verteilt, ohne die Werte aus ${t.jahr}. `
           : 'Eine errechnete Kurve gibt es, sobald ein volles Vorjahr oder ein geplanter Jahresverbrauch vorliegt. '}
@@ -141,7 +141,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
           : `noch kein vollständiges eigenes Jahr – ${STANDARD_TEXT[t.standard] ?? t.standard}`}.
         {!fertig && t.entwicklung !== null && t.vorjahr !== null && ` Bis ${dat(t.bis!)} sind üblicherweise ${Math.round(t.anteil * 100)} % des Jahres erreicht; die aktualisierte Schätzung (${zahl(t.prognose!)} ${einheit}) gewichtet das laufende Jahr entsprechend, den Rest das Vorjahr.`}
         {pv && ' Der Zähler misst den Netzbezug – der Ertrag des Balkonkraftwerks ist darin schon abgezogen, deshalb zählen als Erfahrung nur Jahre seit dem Einbau.'}
-      </div>
+      </div>}
     </div>
   );
 }

@@ -13,6 +13,7 @@ const VersorgungSeite = nachSeite(() => import('./Versorgung'), 'VersorgungSeite
 const BalkonkraftwerkSeite = nachSeite(() => import('./Balkonkraftwerk'), 'BalkonkraftwerkSeite');
 const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
 const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter');
+const MeineWohnung = nachSeite(() => import('./MeineWohnung'), 'MeineWohnung');
 const LinkSuche = nachSeite(() => import('./PaperlessSuche'), 'LinkSuche');
 
 /** Kachel Balkonkraftwerk: Erzeugung im Jahr der letzten Daten, Vergleich mit demselben Zeitraum im Vorjahr */
@@ -34,18 +35,21 @@ const mod: WebModule = {
   id: 'miete',
   name: 'Vermietung',
   icon: 'home',
+  // acht Apps, fünf Einträge in der Seitenleiste (`buendel`, 25.12.2026) – Rechte, Kacheln und Adressen bleiben je App
   nav: [
     {
       text: 'Vermietung',
       children: [
         { text: 'Übersicht', icon: 'bar-chart', path: '/miete/uebersicht', permission: 'miete.uebersicht:display' },
-        { text: 'Mieteinnahmen', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display' },
-        { text: 'Laufende Kosten', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },
-        { text: 'Zähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit' },
-        { text: 'Versorgungsverträge', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display' },
-        { text: 'Balkonkraftwerk', icon: 'energy-saving-lightbulb', path: '/miete/balkonkraftwerk', permission: 'miete.pv:display' },
+        // Seite für Mieter; der Vermieter öffnet sie als Vorschau aus dem Mietverhältnis
+        { text: 'Meine Wohnung', icon: 'building', path: '/miete/meine-wohnung', permission: 'miete.meine:display', nurOhne: 'miete.stammdaten:edit' },
+        { text: 'Mieteinnahmen', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display', buendel: 'Mieter und Mieten' },
+        { text: 'Haus und Mieter', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display', buendel: 'Mieter und Mieten' },
+        { text: 'Laufende Kosten', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display', buendel: 'Kosten und Verträge' },
+        { text: 'Versorgungsverträge', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display', buendel: 'Kosten und Verträge' },
+        { text: 'Zähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit', buendel: 'Zähler und Energie' },
+        { text: 'Balkonkraftwerk', icon: 'energy-saving-lightbulb', path: '/miete/balkonkraftwerk', permission: 'miete.pv:display', buendel: 'Zähler und Energie' },
         { text: 'Nebenkostenabrechnung', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
-        { text: 'Haus und Mieter', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
       ],
     },
   ],
@@ -55,6 +59,7 @@ const mod: WebModule = {
   ],
   routes: [
     { path: '/miete/uebersicht', component: Uebersicht, permission: 'miete.uebersicht:display' },
+    { path: '/miete/meine-wohnung', component: MeineWohnung, permission: 'miete.meine:display|miete.stammdaten:edit' },
     { path: '/miete/einnahmen', component: Einnahmen, permission: 'miete.zahlungen:display' },
     { path: '/miete/kosten', component: LaufendeKosten, permission: 'miete.kosten:display' },
     // „Nur Zählerstände erfassen“ kommt über dieselbe Kachel direkt zur Handy-Erfassung (keine eigene Kachel, Torsten 20.12.2026)
@@ -68,13 +73,14 @@ const mod: WebModule = {
   ],
   tiles: [
     { text: 'Vermietung', subtitle: 'Einnahmen gegen laufende Kosten je Monat', icon: 'bar-chart', path: '/miete/uebersicht', permission: 'miete.uebersicht:display' },
+    { text: 'Meine Wohnung', subtitle: 'Zähler, Verbrauch, Nebenkosten', icon: 'building', path: '/miete/meine-wohnung', permission: 'miete.meine:display' },
     { text: 'Mieteinnahmen', subtitle: 'Kaltmiete und Nebenkosten-Abschlag', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display' },
+    { text: 'Haus und Mieter', subtitle: 'Wohnungen, Mietverhältnisse, Kostenarten', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
     { text: 'Laufende Kosten', subtitle: 'Rechnungen und Belege (Paperless)', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },
-    { text: 'Zähler', subtitle: 'Heizstrom, Hausstrom, Unterzähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit' },
     { text: 'Versorgungsverträge', subtitle: 'Strom, Wärmepumpe: Fristen, Kosten, Tarifvergleich', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display' },
+    { text: 'Zähler', subtitle: 'Heizstrom, Hausstrom, Unterzähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit' },
     { text: 'Balkonkraftwerk', subtitle: 'Erzeugung, Eigenverbrauch, Ersparnis über die Jahre', icon: 'energy-saving-lightbulb', path: '/miete/balkonkraftwerk', permission: 'miete.pv:display', kpi: kpiPv },
     { text: 'Nebenkostenabrechnung', subtitle: 'Jährlich je Mietverhältnis', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
-    { text: 'Haus und Mieter', subtitle: 'Wohnungen, Mietverhältnisse, Kostenarten', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
   ],
   // „Paperless-Dokument verknüpfen“ im Anlagen-Rahmen der Vermietung: sucht im Paperless der Vermietung (nicht im TCO)
   anlagenLinkSuche: { knopf: 'Paperless-Dokument verknüpfen', icon: 'search', permission: 'miete.versorgung:display|miete.kosten:display', component: LinkSuche },

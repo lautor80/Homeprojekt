@@ -17,11 +17,20 @@ export interface NavEntry {
   extern?: string;
   /** Eintrag nur sichtbar mit dieser Berechtigung */
   permission?: string;
+  /** Eintrag ausblenden, wenn man diese Berechtigung hat (z. B. „Meine Wohnung“ für den Vermieter, er öffnet sie als Vorschau) */
+  nurOhne?: string;
   /** weitere Suchbegriffe für die Portalsuche, z. B. „Berechtigungen“ für die App „Rollen“ (#693) */
   stichworte?: string;
   children?: NavEntry[];
   /** Trennlinie in der Seitenleiste über diesem Eintrag (Stufe 3) – entfällt von selbst, wenn darüber nichts sichtbar ist */
   trenner?: boolean;
+  /**
+   * Verwandte Apps unter einem gemeinsamen Eintrag der Seitenleiste (Name des Eintrags); auf der Seite wechselt man über
+   * Reiter. Adressen, Rechte, Kacheln und Favoriten bleiben je App. Sieht man nur eine davon, steht sie unter ihrem eigenen Namen.
+   */
+  buendel?: string;
+  /** vom Bündeln gesetzt: die Apps hinter dem Eintrag */
+  seiten?: NavEntry[];
   /** Stufe 1: Einträge darunter in der Seitenleiste einrücken */
   einruecken?: boolean;
 }

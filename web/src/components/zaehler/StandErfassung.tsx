@@ -69,6 +69,8 @@ interface Optionen {
   adressen: ErfassAdressen;
   arten?: { key: StandArt; text: string }[];
   zaehlerId?: number;
+  /** Vorgabe für das Datum statt heute (z. B. Auszugstag) */
+  datum?: string;
   bearbeiten?: ErfassStand;
   onGespeichert: (g: Gespeichert) => void;
 }
@@ -95,9 +97,9 @@ export function standLesen(s: string): number | null {
 }
 const standEingabe = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
 
-export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE, zaehlerId, bearbeiten, onGespeichert }: Optionen) {
+export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE, zaehlerId, datum: datumVorgabe, bearbeiten, onGespeichert }: Optionen) {
   const [zid, setZid] = useState<number>(bearbeiten?.zaehler_id ?? zaehlerId ?? 0);
-  const [datum, setDatum] = useState(bearbeiten?.datum ?? heute());
+  const [datum, setDatum] = useState(bearbeiten?.datum ?? datumVorgabe ?? heute());
   const [stand, setStand] = useState(bearbeiten ? standEingabe(bearbeiten.stand) : '');
   const [art, setArt] = useState<StandArt>(bearbeiten?.art ?? 'ABLESUNG');
   const [notiz, setNotiz] = useState(bearbeiten?.notiz ?? '');

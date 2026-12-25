@@ -2,7 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import { sql } from '../../../server/src/db.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import type { Paperless } from '../../../server/src/lib/paperless.js';
-import { bereichVon, type Bereich } from './zugriff.js';
+import { bereichVon, versorgungSichtbar, vertragSichtbar, type Bereich } from './zugriff.js';
 
 /**
  * Paperless-Dokumente der Vermietung je Haus absichern (22.12.2026, Konzept „Sicherheit und Claude-Zugriff“, Abschnitt 4).
@@ -23,21 +23,24 @@ import { bereichVon, type Bereich } from './zugriff.js';
  */
 
 export type Art = 'kosten' | 'abrechnung' | 'versorgung' | 'dauerkosten';
-export interface DokOrt { art: Art; objekt_id: number; einheit_id: number | null }
+export interface DokOrt { art: Art; objekt_id: number; einheit_id: number | null;
+  /** Abrechnung: Mietverhältnis und ob sie schon verschickt ist; Versorgung: Laufzeit des Vertrags */
+  vertrag_id?: number | null; versendet?: boolean; von?: string | null; bis?: string | null }
 
 /** Alle Stellen, an denen ein Paperless-Dokument in der Vermietung verknüpft ist */
 export async function dokumentOrte(id: number): Promise<DokOrt[]> {
   const rows = await sql`
-    select 'kosten' as art, k.objekt_id, null::int as einheit_id from miete.kosten k where k.paperless_id = ${id}
+    select 'kosten' as art, k.objekt_id, null::int as einheit_id, null::int as vertrag_id, true as versendet, null::text as von, null::text as bis from miete.kosten k where k.paperless_id = ${id}
     union all
-    select 'abrechnung', e.objekt_id, e.id from miete.abrechnungen a
+    select 'abrechnung', e.objekt_id, e.id, v.id, a.versendet_am is not null, null, null from miete.abrechnungen a
       join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id where a.paperless_id = ${id}
     union all
-    select 'versorgung', z.objekt_id, z.einheit_id from miete.versorgung_anlagen va
+    select 'versorgung', z.objekt_id, z.einheit_id, null, true, vg.beginn::text, vg.ende::text from miete.versorgung_anlagen va
       join miete.versorgung vg on vg.id = va.versorgung_id join miete.zaehler z on z.id = vg.zaehler_id where va.paperless_id = ${id}
     union all
-    select 'dauerkosten', d.objekt_id, null::int from miete.dauerkosten_anlagen da join miete.dauerkosten d on d.id = da.dauerkosten_id where da.paperless_id = ${id}`;
-  return rows.map((r) => ({ art: r.art as Art, objekt_id: Number(r.objekt_id), einheit_id: r.einheit_id == null ? null : Number(r.einheit_id) }));
+    select 'dauerkosten', d.objekt_id, null::int, null, true, null, null from miete.dauerkosten_anlagen da join miete.dauerkosten d on d.id = da.dauerkosten_id where da.paperless_id = ${id}`;
+  return rows.map((r) => ({ art: r.art as Art, objekt_id: Number(r.objekt_id), einheit_id: r.einheit_id == null ? null : Number(r.einheit_id),
+    vertrag_id: r.vertrag_id == null ? null : Number(r.vertrag_id), versendet: !!r.versendet, von: r.von as string | null, bis: r.bis as string | null }));
 }
 
 /** Darf ein Benutzer mit diesem Bereich einen Ort sehen? (Regeln wie zugriff.ts) */
@@ -47,8 +50,10 @@ export function ortSichtbar(b: Bereich, o: DokOrt): boolean {
   const w = b.get(o.objekt_id)!;
   if (!w) return true; // ganzes Haus
   if (o.art === 'kosten' || o.art === 'dauerkosten') return false; // laufende Kosten brauchen das ganze Haus
-  if (o.art === 'abrechnung') return o.einheit_id != null && w.has(o.einheit_id);
-  return o.einheit_id == null || w.has(o.einheit_id); // Versorgung: Zähler des Hauses oder der eigenen Wohnung
+  // Abrechnung: nur das eigene Mietverhältnis und erst, wenn sie verschickt ist
+  if (o.art === 'abrechnung') return o.einheit_id != null && o.versendet !== false && (o.vertrag_id == null ? w.has(o.einheit_id) : vertragSichtbar(w, { id: o.vertrag_id, einheit_id: o.einheit_id }));
+  // Versorgung: Zähler des Hauses oder der eigenen Wohnung, Vertrag in der Mietzeit
+  return (o.einheit_id == null || w.has(o.einheit_id)) && (!o.von || versorgungSichtbar(w, o.einheit_id, o.von, o.bis ?? null));
 }
 
 /** Sichtbar, wenn mindestens ein Ort im Bereich liegt; ohne Ort nur für unbeschränkte Benutzer */

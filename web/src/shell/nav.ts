@@ -19,7 +19,7 @@ export function navAufbauen(modules: WebModule[], can: (p?: string) => boolean, 
       // App „Einstellungen“ (#232, E1): sichtbar, sobald man eines ihrer Kapitel sehen darf – nicht nur mit dem Recht des Portals
       // „Schnittstellen“ (S1) ebenso: sichtbar mit einem Zugang, den API-Schlüsseln oder einem Abschnitt eines Moduls (z. B. Übernahme aus SAP)
       .filter((e) => (e.path === EINSTELLUNGEN_PFAD ? kapitelGruppen(modules, can).length > 0 : e.path === SCHNITTSTELLEN_PFAD ? schnittstellenSichtbar(modules, can) : can(e.permission))
-        && (!e.path || an(appId(modul, e.text))))
+        && !(e.nurOhne && can(e.nurOhne)) && (!e.path || an(appId(modul, e.text))))
       .map((e) => (e.children ? { ...e, children: filter(e.children, modul) } : e))
       .filter((e) => !e.children || e.children.length > 0)
       // Trennlinie nur zwischen zwei sichtbaren Einträgen: am ersten Eintrag einer Liste entfällt sie

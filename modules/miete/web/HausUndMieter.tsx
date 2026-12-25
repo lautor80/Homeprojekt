@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Button, Dialog, MessageStrip, ObjectStatus, Tab, TabContainer } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { useSearchParams } from 'react-router-dom';
@@ -12,10 +12,12 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import {
-  aktuell, AuswahlFeld, type Spalte, dat, DatumFeld, eur, heute, GEMEINSAM, M, SCHLUESSEL, Tabelle, zahl, zahlText, ZahlFeld,
+  aktuell, AuswahlFeld, type Spalte, dat, DatumFeld, eur, heute, GEMEINSAM, M, SCHLUESSEL, Tabelle, TEXT_IN_TABELLENKARTE, zahl, zahlText, ZahlFeld,
   type Einheit, type Kostenart, type Vertrag, type Zaehler,
 } from './util';
 import { DIALOG_BREITE } from '@core/geraet';
+import { VertragDialog } from './VertragDialog';
+import { KautionPflege, Mieterwechsel } from './Mieterwechsel';
 import { HausAuswahl, mitHaus, useEigen, useHaus, useZugriff } from './haus';
 
 const EDIT = 'miete.stammdaten:edit';
@@ -51,73 +53,33 @@ function Mietverhaeltnisse() {
   const es = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
   const [dialog, setDialog] = useState<Partial<Vertrag> | null>(null);
   const [kondition, setKondition] = useState<Vertrag | null>(null);
+  const [kaution, setKaution] = useState<Vertrag | null>(null);
+  const [params, setParams] = useSearchParams();
+  const wechsel = Number(params.get('wechsel')) || null;
+  if (wechsel) return <Mieterwechsel key={wechsel} id={wechsel} zurueck={() => { setParams({ tab: 'mieter' }, { replace: true }); vs.reload(); }} />;
   return (
     <Section title="Mietverhältnisse" count={vs.data?.length} flush
       actions={can(EDIT) && <Button icon="add" design="Emphasized" disabled={!es.data?.length} onClick={() => setDialog({ beginn: heute(), personen: 1 })}>Mietverhältnis anlegen</Button>}>
       {vs.error && <MessageStrip design="Negative" hideCloseButton>{vs.error}</MessageStrip>}
       {es.data && !es.data.length && <MessageStrip design="Information" hideCloseButton>Zuerst unter „Wohnungen“ die Wohnungen des Hauses anlegen.</MessageStrip>}
       <Tabelle<Vertrag> schluessel={(v) => v.id} zeilen={vs.data ?? []} leer="Noch keine Mietverhältnisse" onZeile={can(EDIT) ? (v) => setDialog(v) : undefined} spalten={[
-        { titel: 'Nr.', wert: (v) => v.nummer },
-        { titel: 'Mieter', wert: (v) => v.name },
+        { titel: 'Mieter', wert: (v) => <>{v.name}<div className="portal-muted" style={{ fontSize: '0.75rem' }}>{v.nummer} · {zahlText(v.personen)} {v.personen === 1 ? 'Person' : 'Personen'}</div></> },
         { titel: 'Wohnung', wert: (v) => v.einheit },
         { titel: 'Zeitraum', wert: (v) => `${dat(v.beginn)} – ${v.ende ? dat(v.ende) : 'unbefristet'}` },
-        { titel: 'Personen', rechts: true, wert: (v) => zahlText(v.personen) },
         { titel: 'Kaltmiete', rechts: true, wert: (v) => eur(aktuell(v)?.kaltmiete) },
         { titel: 'NK-Abschlag', rechts: true, wert: (v) => eur(aktuell(v)?.nk_abschlag) },
+        ...(can(EDIT) || vs.data?.some((v) => v.kautionSaldo) ? [{ titel: 'Kaution', rechts: true, wert: (v: Vertrag) => (can(EDIT) ? <Button design="Transparent" tooltip={`Kaution ${v.name}`} onClick={(e) => { e.stopPropagation(); setKaution(v); }}>{v.kautionSaldo ? eur(v.kautionSaldo) : 'erfassen'}</Button> : v.kautionSaldo ? eur(v.kautionSaldo) : '') }] : []),
         { titel: 'Status', wert: (v) => (v.ende && v.ende < heute() ? <ObjectStatus>beendet</ObjectStatus> : v.beginn > heute() ? <ObjectStatus state="Information">künftig</ObjectStatus> : <ObjectStatus state="Positive">aktiv</ObjectStatus>) },
-        { titel: '', wert: (v) => <Button design="Transparent" icon="lead" onClick={(e) => { e.stopPropagation(); setKondition(v); }}>Miete/Abschlag</Button> },
+        { titel: '', wert: (v) => <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start' }} onClick={(e) => e.stopPropagation()}>
+          <Button design="Transparent" icon="lead" onClick={() => setKondition(v)}>Miete/Abschlag</Button>
+          {can(EDIT) && <Button design="Transparent" icon="journey-change" onClick={() => setParams({ tab: 'mieter', wechsel: String(v.id) })}>Mieterwechsel</Button>}
+        </span> },
       ]} />
       {dialog && <VertragDialog v={dialog} einheiten={es.data ?? []} onClose={(neu) => { setDialog(null); if (neu) vs.reload(); }} />}
+      {kaution && <Dialog open headerText={`Kaution – ${kaution.name}`} style={{ width: DIALOG_BREITE.M }} onClose={() => { setKaution(null); vs.reload(); }}
+        footer={<FussLeiste endContent={<Button onClick={() => { setKaution(null); vs.reload(); }}>Schließen</Button>} />}><KautionPflege id={kaution.id} /></Dialog>}
       {kondition && <KonditionenDialog v={(vs.data ?? []).find((x) => x.id === kondition.id) ?? kondition} edit={can(EDIT)} onClose={() => setKondition(null)} onGeaendert={vs.reload} />}
     </Section>
-  );
-}
-
-function VertragDialog({ v, einheiten, onClose }: { v: Partial<Vertrag>; einheiten: Einheit[]; onClose: (neu: boolean) => void }) {
-  const [f, setF] = useState({
-    einheit_id: v.einheit_id ?? einheiten.find((e) => !e.eigennutzung)?.id ?? null as number | null, name: v.name ?? '', email: v.email ?? '', telefon: v.telefon ?? '',
-    anschrift: v.anschrift ?? '', beginn: v.beginn ?? heute(), ende: v.ende ?? '', personen: zahlText(v.personen ?? 1), notiz: v.notiz ?? '', kaltmiete: '', nk: '', auto: v.id ? !!v.auto_ab : true,
-  });
-  const [fehler, setFehler] = useState<string | null>(null);
-  const [loeschen, setLoeschen] = useState(false);
-  async function sichern() {
-    try {
-      const body = { einheit_id: f.einheit_id, name: f.name, email: f.email, telefon: f.telefon, anschrift: f.anschrift, beginn: f.beginn, ende: f.ende || null, personen: zahl(f.personen), notiz: f.notiz,
-        // unverändert weglassen; neu eingeschaltet gilt ab dem laufenden Monat
-        ...(v.id && f.auto === !!v.auto_ab ? {} : { auto_ab: f.auto ? [`${heute().slice(0, 7)}-01`, f.beginn].sort()[1] : null }) };
-      if (v.id) await api.put(`${M}/vertraege/${v.id}`, body);
-      else await api.post(`${M}/vertraege`, { ...body, kondition: { kaltmiete: zahl(f.kaltmiete), nk_abschlag: zahl(f.nk) } });
-      toast('Mietverhältnis gesichert'); onClose(true);
-    } catch (e) { setFehler((e as Error).message); }
-  }
-  async function entfernen(reason: string) {
-    setLoeschen(false);
-    try { await api.del(`${M}/vertraege/${v.id}`, { reason }); toast('Mietverhältnis gelöscht'); onClose(true); } catch (e) { setFehler((e as Error).message); }
-  }
-  return (
-    <Dialog open headerText={v.id ? `Mietverhältnis ${v.nummer}` : 'Mietverhältnis anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
-      footer={<FussLeiste startContent={v.id ? <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button> : undefined}
-        endContent={<><Button design="Emphasized" disabled={!f.name.trim() || !f.einheit_id || !f.beginn} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
-      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
-      <FormGrid>
-        <TextField label="Mieter (Name)" required value={f.name} onChange={(x) => setF({ ...f, name: x })} />
-        <AuswahlFeld label="Wohnung" required value={f.einheit_id} onChange={(x) => setF({ ...f, einheit_id: x })}
-          optionen={einheiten.map((e) => ({ key: e.id, text: `${e.kuerzel} – ${e.bezeichnung}${e.eigennutzung ? ' (Eigennutzung)' : ''}` }))} />
-        <DatumFeld label="Mietbeginn" required value={f.beginn} onChange={(x) => setF({ ...f, beginn: x })} />
-        <DatumFeld label="Mietende (leer = unbefristet)" value={f.ende} onChange={(x) => setF({ ...f, ende: x })} />
-        <ZahlFeld label="Personen" einheit="" value={f.personen} onChange={(x) => setF({ ...f, personen: x })} />
-        <TextField label="E-Mail" type="Email" value={f.email} onChange={(x) => setF({ ...f, email: x })} />
-        <TextField label="Telefon" type="Tel" value={f.telefon} onChange={(x) => setF({ ...f, telefon: x })} />
-        {!v.id && <ZahlFeld label="Kaltmiete monatlich" required value={f.kaltmiete} onChange={(x) => setF({ ...f, kaltmiete: x })} />}
-        {!v.id && <ZahlFeld label="Nebenkosten-Abschlag monatlich" required value={f.nk} onChange={(x) => setF({ ...f, nk: x })} />}
-        <CheckField label="Miete automatisch buchen (ab dem 3. des Monats, bis zur Bestätigung als angenommen)" checked={f.auto} onChange={(x) => setF({ ...f, auto: x })} />
-        <TextField label="Postanschrift (falls abweichend, z. B. nach Auszug)" wide multiline value={f.anschrift} onChange={(x) => setF({ ...f, anschrift: x })} />
-        <TextField label="Notiz" wide value={f.notiz} onChange={(x) => setF({ ...f, notiz: x })} />
-      </FormGrid>
-      {v.id && <div style={{ marginTop: '0.75rem' }}><ChangeHistoryButton objectType="MIETVERTRAG" objectKey={String(v.id)} /></div>}
-      <ConfirmDialog open={loeschen} danger askReason title="Mietverhältnis löschen" confirmText="Löschen"
-        text="Nur möglich, solange es keine Mieteingänge und Abrechnungen gibt – sonst ein Mietende eintragen." onConfirm={entfernen} onCancel={() => setLoeschen(false)} />
-    </Dialog>
   );
 }
 
@@ -283,7 +245,7 @@ function KostenartDialog({ k, einheiten, zaehler, onClose }: { k: Partial<Kosten
 // ------------------------------------------------------------------ Haus
 interface Objekt {
   id: number; bezeichnung: string; nutzung: 'vermietet' | 'eigen'; strasse: string | null; plz: string | null; ort: string | null; vermieter: string | null;
-  vermieter_anschrift: string | null; iban: string | null; paperless_tag: string; sort: number;
+  vermieter_anschrift: string | null; iban: string | null; paperless_tag: string; sort: number; nk_prognose: boolean;
 }
 const NUTZUNG = [
   { key: 'vermietet' as const, text: 'Vermietet (Mieter, Mieteinnahmen, Nebenkostenabrechnung)' },
@@ -332,6 +294,7 @@ function Haus() {
         {!eigen && <TextField label="Vermieter (Absender der Abrechnung)" readonly={ro} value={f.vermieter} onChange={set('vermieter')} />}
         {!eigen && <TextField label="IBAN für Nachzahlungen" readonly={ro} value={f.iban} onChange={set('iban')} />}
         {!eigen && <TextField label="Anschrift des Vermieters" wide multiline readonly={ro} value={f.vermieter_anschrift} onChange={set('vermieter_anschrift')} />}
+        {!eigen && !ro && <CheckField label="Mieter sehen voraussichtliche Nebenkosten (Meine Wohnung)" checked={f.nk_prognose} onChange={(x) => setF({ ...f, nk_prognose: x })} />}
         <TextField label="Paperless-Schlagwort für neue Belege" readonly={ro} value={f.paperless_tag} onChange={set('paperless_tag')} placeholder="Nebenkosten" />
         {haeuser.length > 1 && <ZahlFeld label="Reihenfolge in der Hausauswahl" einheit="" value={String(f.sort)} onChange={(x) => setF({ ...f, sort: Math.round(zahl(x)) })} />}
       </FormGrid>
@@ -375,7 +338,9 @@ function HausNeuDialog({ onClose }: { onClose: (id: number | null) => void }) {
 }
 
 // ------------------------------------------------------------------ Zugriff je Haus bzw. Wohnung
-interface ZEintrag { user_id: string; name: string; username: string; aktiv: boolean; ganzesHaus: boolean; einheiten: number[] }
+interface ZEintrag { user_id: string; name: string; username: string; aktiv: boolean; ganzesHaus: boolean; einheiten: number[];
+  /** Mieter: nur die Zeit dieser Mietverhältnisse, ab gesperrt_ab nichts mehr */
+  mietverhaeltnisse: { vertrag_id: number; gesperrt_ab: string | null }[] }
 interface ZDaten { eintraege: ZEintrag[]; benutzer: { id: string; name: string; username: string; beschraenkt: boolean }[] }
 
 /**
@@ -386,7 +351,9 @@ interface ZDaten { eintraege: ZEintrag[]; benutzer: { id: string; name: string; 
 function ZugriffPflege() {
   const z = useLoad(() => api.get<ZDaten>(`${M}/zugriff`), []);
   const es = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
+  const vs = useLoad(() => api.get<Vertrag[]>(`${M}/vertraege`), []);
   const [dialog, setDialog] = useState<Partial<ZEintrag> | null>(null);
+  const mieter = (id: number) => { const v = vs.data?.find((x) => x.id === id); return v ? `${v.name} (${v.einheit})` : '?'; };
   const kuerzel = (ids: number[]) => ids.map((id) => es.data?.find((e) => e.id === id)?.kuerzel ?? '?').join(', ');
   return (
     <Section title="Zugriff auf dieses Haus" count={z.data?.eintraege.length} flush
@@ -394,22 +361,24 @@ function ZugriffPflege() {
       {z.error && <MessageStrip design="Negative" hideCloseButton>{z.error}</MessageStrip>}
       <Tabelle<ZEintrag> schluessel={(e) => e.user_id} zeilen={z.data?.eintraege ?? []} leer="Niemand ist auf dieses Haus beschränkt" onZeile={(e) => setDialog(e)} spalten={[
         { titel: 'Benutzer', wert: (e) => <>{e.name}<div className="portal-muted" style={{ fontSize: '0.75rem' }}>{e.username}</div></> },
-        { titel: 'Zugriff auf', wert: (e) => (e.ganzesHaus ? <ObjectStatus state="Positive">ganzes Haus</ObjectStatus> : <ObjectStatus state="Information">Wohnung {kuerzel(e.einheiten)}</ObjectStatus>) },
+        { titel: 'Zugriff auf', wert: (e) => (e.ganzesHaus ? <ObjectStatus state="Positive">ganzes Haus</ObjectStatus> : <>
+          {e.einheiten.length > 0 && <div><ObjectStatus state="Information">Wohnung {kuerzel(e.einheiten)}</ObjectStatus></div>}
+          {e.mietverhaeltnisse.map((m) => <div key={m.vertrag_id}><ObjectStatus state={m.gesperrt_ab && m.gesperrt_ab <= heute() ? 'None' : 'Information'}>Mietverhältnis {mieter(m.vertrag_id)}
+            {m.gesperrt_ab && (m.gesperrt_ab <= heute() ? ' – beendet' : ` – endet am ${dat(m.gesperrt_ab)}`)}</ObjectStatus></div>)}</>) },
         { titel: 'Status', wert: (e) => (e.aktiv ? '' : <ObjectStatus state="Critical">Benutzer inaktiv</ObjectStatus>) },
       ]} />
-      <p className="portal-muted" style={{ fontSize: '0.8rem', padding: '0 0.75rem' }}>
-        Benutzer ohne Eintrag sehen in der Vermietung alle Häuser. Wer hier eingetragen ist, sieht nur noch seine Häuser bzw. Wohnungen –
-        bei einer Wohnung: ihre Zähler und die Zähler des Hauses ohne Wohnung (ansehen und ablesen), die Versorgungsverträge dazu,
-        das eigene Mietverhältnis mit den Mieteingängen und den eigenen Anteil der Nebenkostenabrechnung. Was er ansehen oder ändern darf,
-        regelt weiter seine Rolle (z. B. „Zähler anlegen und Zählerstände erfassen“).
+      <p className="portal-muted" style={{ fontSize: '0.8rem', padding: '0 0.75rem', ...TEXT_IN_TABELLENKARTE }}>
+        Benutzer ohne Eintrag sehen in der Vermietung alle Häuser. Wer hier eingetragen ist, sieht nur noch, was angehakt ist.
+        Ein Mieter sieht mit seinem Mietverhältnis nur die eigene Mietzeit: Zählerstände (auch der Hauszähler), Versorgungsverträge,
+        Mieteingänge und die eigene Abrechnung, sobald sie verschickt ist. Was er ansehen oder ändern darf, regelt weiter seine Rolle.
       </p>
-      {dialog && <ZugriffDialog e={dialog} daten={z.data} einheiten={es.data ?? []} onClose={(neu) => { setDialog(null); if (neu) z.reload(); }} />}
+      {dialog && <ZugriffDialog e={dialog} daten={z.data} einheiten={es.data ?? []} vertraege={vs.data ?? []} onClose={(neu) => { setDialog(null); if (neu) z.reload(); }} />}
     </Section>
   );
 }
 
-function ZugriffDialog({ e, daten, einheiten, onClose }: { e: Partial<ZEintrag>; daten: ZDaten | null; einheiten: Einheit[]; onClose: (neu: boolean) => void }) {
-  const [f, setF] = useState({ user_id: e.user_id ?? null as string | null, ganzesHaus: e.ganzesHaus ?? false, einheiten: e.einheiten ?? [] });
+function ZugriffDialog({ e, daten, einheiten, vertraege, onClose }: { e: Partial<ZEintrag>; daten: ZDaten | null; einheiten: Einheit[]; vertraege: Vertrag[]; onClose: (neu: boolean) => void }) {
+  const [f, setF] = useState({ user_id: e.user_id ?? null as string | null, ganzesHaus: e.ganzesHaus ?? false, einheiten: e.einheiten ?? [], mv: e.mietverhaeltnisse ?? [] });
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const benutzer = (daten?.benutzer ?? []).filter((u) => e.user_id ? u.id === e.user_id : !daten?.eintraege.some((x) => x.user_id === u.id));
@@ -417,21 +386,30 @@ function ZugriffDialog({ e, daten, einheiten, onClose }: { e: Partial<ZEintrag>;
   async function sichern(leeren = false) {
     setBusy(true); setFehler(null);
     try {
-      const r = await api.put<{ text: string }>(`${M}/zugriff/${f.user_id}`, leeren ? { ganzesHaus: false, einheiten: [] } : { ganzesHaus: f.ganzesHaus, einheiten: f.ganzesHaus ? [] : f.einheiten });
+      const r = await api.put<{ text: string }>(`${M}/zugriff/${f.user_id}`, leeren ? { ganzesHaus: false } : { ganzesHaus: f.ganzesHaus, einheiten: f.ganzesHaus ? [] : f.einheiten, mietverhaeltnisse: f.ganzesHaus ? [] : f.mv });
       toast(r.text, 5000); onClose(true);
     } catch (x) { setFehler((x as Error).message); } finally { setBusy(false); }
   }
-  const umschalten = (id: number, an: boolean) => setF({ ...f, einheiten: an ? [...f.einheiten, id] : f.einheiten.filter((x) => x !== id) });
+  const umschalten = (id: number, an: boolean) => setF({ ...f, einheiten: an ? [...f.einheiten, id] : f.einheiten.filter((x) => x !== id),
+    // die ganze Wohnung oder ein Mietverhältnis darin, nie beides
+    mv: an ? f.mv.filter((m) => vertraege.find((v) => v.id === m.vertrag_id)?.einheit_id !== id) : f.mv });
   return (
     <Dialog open headerText={e.user_id ? `Zugriff – ${e.name}` : 'Benutzer berechtigen'} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
       footer={<FussLeiste startContent={e.user_id ? <Button design="Transparent" icon="delete" disabled={busy} onClick={() => sichern(true)}>Zugriff entfernen</Button> : undefined}
-        endContent={<><Button design="Emphasized" disabled={busy || !f.user_id || (!f.ganzesHaus && !f.einheiten.length)} onClick={() => sichern()}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
+        endContent={<><Button design="Emphasized" disabled={busy || !f.user_id || (!f.ganzesHaus && !f.einheiten.length && !f.mv.length)} onClick={() => sichern()}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
         <AuswahlFeld label="Benutzer" required value={f.user_id} onChange={(x) => setF({ ...f, user_id: x })}
           optionen={benutzer.map((u) => ({ key: u.id, text: `${u.name} (${u.username})` }))} />
+        {!f.ganzesHaus && vertraege.filter((v) => !v.ende || v.ende >= heute() || f.mv.some((m) => m.vertrag_id === v.id)).map((v) => {
+          const m = f.mv.find((x) => x.vertrag_id === v.id);
+          return <Fragment key={`v${v.id}`}>
+            <CheckField label={`Mietverhältnis ${v.name} (${v.einheit}, seit ${dat(v.beginn)})`} checked={!!m} onChange={(an) => setF({ ...f, einheiten: an ? f.einheiten.filter((x) => x !== v.einheit_id) : f.einheiten, mv: an ? [...f.mv, { vertrag_id: v.id, gesperrt_ab: null }] : f.mv.filter((x) => x.vertrag_id !== v.id) })} />
+            {m && <DatumFeld label={`Zugang ${v.name} beenden ab (leer = offen)`} value={m.gesperrt_ab} onChange={(d) => setF({ ...f, mv: f.mv.map((x) => (x === m ? { ...x, gesperrt_ab: d || null } : x)) })} />}
+          </Fragment>;
+        })}
         <CheckField label="Ganzes Haus" checked={f.ganzesHaus} onChange={(x) => setF({ ...f, ganzesHaus: x })} />
-        {!f.ganzesHaus && einheiten.map((w) => <CheckField key={w.id} label={`Wohnung ${w.kuerzel} – ${w.bezeichnung}`} checked={f.einheiten.includes(w.id)} onChange={(x) => umschalten(w.id, x)} />)}
+        {!f.ganzesHaus && einheiten.map((w) => <CheckField key={w.id} label={`Wohnung ${w.kuerzel} – ${w.bezeichnung}, alle Jahre`} checked={f.einheiten.includes(w.id)} onChange={(x) => umschalten(w.id, x)} />)}
       </FormGrid>
       {!e.user_id && <p className="portal-muted" style={{ fontSize: '0.8rem' }}>
         {benutzer.length ? 'Zur Auswahl stehen Benutzer mit der Rolle „Mieter“.' : 'Kein weiterer Benutzer mit der Rolle „Mieter“ vorhanden.'} Die Rolle vergibst du unter Administration → Benutzer.

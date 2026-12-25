@@ -56,6 +56,13 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   background: var(--sapBackgroundColor);
 }
 
+/* Reiter über Seiten mit gemeinsamem Menüeintrag (NavEntry.buendel) */
+.portal-buendel { display: flex; gap: 0.25rem; overflow-x: auto; padding: 0 1rem; background: var(--sapObjectHeader_Background); border-block-end: 1px solid var(--sapObjectHeader_BorderColor); }
+.portal-buendel__reiter { min-height: 2.75rem; padding: 0 0.75rem; border: 0; border-block-end: 3px solid transparent; background: none; color: var(--sapTextColor); font: inherit; font-size: var(--sapFontSize); white-space: nowrap; cursor: pointer; }
+.portal-buendel__reiter:hover { background: var(--sapList_Hover_Background); }
+.portal-buendel__reiter:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -3px; }
+.portal-buendel__reiter[aria-current] { color: var(--sapSelectedColor); font-weight: bold; border-block-end-color: var(--sapSelectedColor); }
+
 /* Nur ein Rollbereich je Seite (09.12.2026): Vorher rollten auf Seiten mit Reitern (z. B. Vereinskalender) drei Bereiche
    übereinander – der Inhaltsbereich (Lichterkette 24 px + DynamicPage mit voller Höhe), die DynamicPage (Reiter ragten unten
    aus dem Bild) und der Inhalt des Reiters selbst.

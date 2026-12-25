@@ -16,7 +16,7 @@ import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten,
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from './trend.js';
 import { hausId, hausVon, imHaus } from './haus.js';
-import { wohnungen, zaehlerSichtbar } from './zugriff.js';
+import { inZeiten, sichtZeiten, versorgungSichtbar, wohnungen, zaehlerSichtbar, zugangsdatenPruefen, type Wohnbereich } from './zugriff.js';
 import { shellyFortschreiben } from './shelly.js';
 import { shellyTageHaus } from './shelly-routes.js';
 import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js';
@@ -84,9 +84,16 @@ function saisonSchaetzer(st: ReturnType<typeof preisStaende>, art: ReturnType<ty
 }
 
 /** Auswertung je Vertrag für ein Jahr: Fristen, Kosten aus Ablesungen, Hochrechnung */
-async function auswertung(o: number, jahr: number) {
+export async function auswertung(o: number, jahr: number, w: Wohnbereich | null = null) {
   const heute = tagHeute();
-  const [vertraege, zaehler, shelly] = await Promise.all([versorgungLesen(o), zaehlerLesen(o), shellyTageHaus(o)]);
+  const [alleVertraege, zaehler, shelly] = await Promise.all([versorgungLesen(o), zaehlerLesen(o), shellyTageHaus(o)]);
+  // Mieter: Stände und Verträge nur aus ihrer Mietzeit – daraus rechnen sich Verbrauch, Kosten und Trend
+  const zeiten = new Map(zaehler.map((z) => [z.id, sichtZeiten(w, z.einheit_id)]));
+  for (const z of zaehler) if (zeiten.get(z.id)) { z.ablesungen = z.ablesungen.filter((a) => inZeiten(zeiten.get(z.id)!, a.datum)); shelly.delete(z.id); }
+  const wohnungVon = (v: VersorgungZeile) => zaehler.find((z) => z.id === v.zaehler_id)?.einheit_id ?? null;
+  const vertraege = w ? alleVertraege.filter((v) => versorgungSichtbar(w, wohnungVon(v), v.beginn, v.ende))
+    // Zugang zum Versorger des Hauses: nur für den Vermieter
+    .map((v) => (w.mietzeiten && wohnungVon(v) === null ? { ...v, zugang_url: null, zugang_benutzer: null, zugang_passwort_gesetzt: false } : v)) : alleVertraege;
   const anlagen = await sql`select id, versorgung_id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von,
                to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen
          where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;
@@ -245,7 +252,8 @@ export function versorgungRoutes(app: App) {
   app.get('/versorgung', { preHandler: requireAuth(PV.display) }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
     const o = await hausId(req);
-    const [d, w] = await Promise.all([auswertung(o, jahr), wohnungen(req, o)]);
+    const w = await wohnungen(req, o);
+    const d = await auswertung(o, jahr, w);
     if (!w) return d;
     // auf Wohnungen beschränkt: Zähler der Wohnung und des Hauses ohne Wohnung mit ihren Verträgen
     // Balkonkraftwerk gehört dem ganzen Haus – auf Wohnungen beschränkt nicht im Trend
@@ -261,15 +269,21 @@ export function versorgungRoutes(app: App) {
   }
 
   /** neuer Vertrag beendet den laufenden Vertrag desselben Zählers zum Vortag (auf Wunsch) */
-  async function pruefenUndVorgaenger(o: number, b: z.infer<typeof vertragBody>, id: number | null, vorgaengerBeenden: boolean) {
+  async function pruefenUndVorgaenger(req: FastifyRequest, o: number, b: z.infer<typeof vertragBody>, id: number | null, vorgaengerBeenden: boolean) {
     await imHaus('zaehler', b.zaehler_id, o);
     await imHaus('kostenarten', b.kostenart_id, o);
     if (liefernd(b)) await dauerkostenKonflikt(o, b);
     const alle = await versorgungLesen(o);
+    // Mieter: nur Verträge der eigenen Mietzeit anlegen, ändern und beenden; fremde nicht beim Namen nennen
+    const w = await wohnungen(req, o);
+    const einheitId = w ? (await zaehlerLesen(o)).find((z) => z.id === b.zaehler_id)?.einheit_id ?? null : null;
+    const sichtbar = (v: { beginn: string; ende: string | null }) => !w || versorgungSichtbar(w, einheitId, v.beginn, v.ende);
+    if (!sichtbar(b)) throw new BusinessError('Der Vertrag muss in deiner Mietzeit beginnen.', 403);
     const vorgaenger = vorgaengerBeenden && liefernd(b)
-      ? alle.find((v) => v.id !== id && v.zaehler_id === b.zaehler_id && liefernd(v) && v.beginn < b.beginn && (!v.ende || v.ende >= b.beginn)) ?? null
+      ? alle.find((v) => sichtbar(v) && v.id !== id && v.zaehler_id === b.zaehler_id && liefernd(v) && v.beginn < b.beginn && (!v.ende || v.ende >= b.beginn)) ?? null
       : null;
     const pruefliste = vorgaenger ? alle.map((v) => (v.id === vorgaenger.id ? { ...v, ende: plusTage(b.beginn, -1) } : v)) : alle;
+    if (ueberschneidung({ ...b, id: id ?? 0 }, pruefliste.filter((v) => !sichtbar(v)))) throw new BusinessError('Für diesen Zähler läuft in der Zeit noch ein früherer Vertrag. Bitte wende dich an deinen Vermieter.');
     const fehler = ueberschneidung({ ...b, id: id ?? 0 }, pruefliste);
     if (fehler) throw new BusinessError(fehler);
     return vorgaenger;
@@ -295,7 +309,7 @@ export function versorgungRoutes(app: App) {
     const pw = passwortWert(passwortBody.parse(rest).zugang_passwort);
     const o = await hausId(req);
     if (!b.kostenart_id && b.status !== 'angebot' && (req.body as { kostenart_id?: unknown })?.kostenart_id === undefined) b.kostenart_id = await kostenartFuer(o, b.zaehler_id);
-    const vorgaenger = await pruefenUndVorgaenger(o, b, null, vorgaengerBeenden);
+    const vorgaenger = await pruefenUndVorgaenger(req, o, b, null, vorgaengerBeenden);
     return change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
       const [v] = await tx`insert into miete.versorgung ${tx({ ...b, zugang_passwort: verschluesseln(pw ?? null) })} returning id`;
@@ -308,7 +322,7 @@ export function versorgungRoutes(app: App) {
     const { vorgaengerBeenden, ...rest } = z.object({ vorgaengerBeenden: z.boolean().default(false) }).passthrough().parse(req.body);
     const b = vertragBody.parse(rest);
     const pw = passwortWert(passwortBody.parse(rest).zugang_passwort);
-    const vorgaenger = await pruefenUndVorgaenger(await hausId(req), b, id, vorgaengerBeenden);
+    const vorgaenger = await pruefenUndVorgaenger(req, await hausId(req), b, id, vorgaengerBeenden);
     await change(req, async (tx) => {
       if (vorgaenger) await vorgaengerSetzen(tx, vorgaenger, b.beginn);
       const [alt] = await tx`select beginn::text as beginn from miete.versorgung where id = ${id}`;
@@ -330,6 +344,7 @@ export function versorgungRoutes(app: App) {
   /** Passwort des Online-Zugangs auf Abruf (Anzeigen/Kopieren im Detail) – nur mit Pflegerecht, nie in der Liste */
   app.get('/versorgung/:id/zugang', { preHandler: requireAuth(PV.edit) }, async (req) => {
     const { id } = idParam.parse(req.params);
+    await zugangsdatenPruefen(req, id);
     const [v] = await sql`select zugang_url, zugang_benutzer, zugang_passwort from miete.versorgung where id = ${id}`;
     if (!v) throw new BusinessError('Versorgungsvertrag nicht gefunden.', 404);
     return { url: v.zugang_url as string | null, benutzer: v.zugang_benutzer as string | null, passwort: entschluesseln(v.zugang_passwort as string | null) };
@@ -379,14 +394,15 @@ export function versorgungRoutes(app: App) {
     if (!text.trim()) return { erkannt: null, text: 'Im PDF wurde kein Text erkannt.' };
     const e = vertragErkennen(text);
     const o = await hausId(req);
-    const zaehler = await zaehlerLesen(o);
+    const w = await wohnungen(req, o);
+    const zaehler = (await zaehlerLesen(o)).filter((x) => zaehlerSichtbar(w, x.einheit_id));
     const norm = (s: string | null | undefined) => (s ?? '').replace(/[\s-]/g, '').toUpperCase();
     // Zähler: über die erkannte Zählernummer, sonst eine im Text vorkommende Zählernummer des Hauses
     const z = (e.zaehlernummer ? zaehler.find((x) => x.nummer && norm(x.nummer) === norm(e.zaehlernummer)) : undefined)
       ?? zaehler.find((x) => x.nummer && norm(x.nummer).length >= 6 && norm(text).includes(norm(x.nummer))) ?? null;
     if (z) e.belege.push(`→ Zähler „${z.bezeichnung}“`);
     else if (e.zaehlernummer) e.hinweise.push(`Zählernummer ${e.zaehlernummer} ist keinem Zähler zugeordnet – Zähler wählen.`);
-    const laufend = z ? (await versorgungLesen(o)).find((v) => v.zaehler_id === z.id && liefernd(v) && (!v.ende || v.ende >= tagHeute())) ?? null : null;
+    const laufend = z ? (await versorgungLesen(o)).find((v) => v.zaehler_id === z.id && liefernd(v) && (!v.ende || v.ende >= tagHeute()) && versorgungSichtbar(w, z.einheit_id, v.beginn, v.ende)) ?? null : null;
     return {
       erkannt: e, zaehler_id: z?.id ?? null, kostenart_id: z ? await kostenartFuer(o, z.id) : null,
       laufend: laufend ? { id: laufend.id, anbieter: laufend.anbieter, tarif: laufend.tarif } : null,
