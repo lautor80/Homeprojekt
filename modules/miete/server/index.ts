@@ -267,6 +267,8 @@ const mod: ServerModule = {
       const w = b ? await wohnungen(req, await hausId(req)) : null;
       return { eingeschraenkt: !!b, ganzesHaus: !w, einheiten: [...(w ?? [])] };
     });
+    /** Rolle, deren Benutzer unter „Benutzer berechtigen“ zur Auswahl stehen */
+    const ROLLE_MIETER = 'MIETER';
     /** pflegen darf nur, wer Haus und Mieter pflegt und selbst nicht beschränkt ist */
     const zugriffPflege = async (req: Parameters<typeof can>[0]) => {
       if (await bereichVon(req as never)) throw new BusinessError('Den Zugriff pflegen nur Benutzer ohne eigene Beschränkung auf Häuser oder Wohnungen.', 403);
@@ -277,7 +279,11 @@ const mod: ServerModule = {
       const [rows, benutzer, beschraenkt] = await Promise.all([
         sql`select z.user_id::text as user_id, z.einheit_id, u.display_name as name, u.username, u.active
               from miete.zugriff z join core.users u on u.id = z.user_id where z.objekt_id = ${o} order by u.display_name`,
-        sql`select id::text as id, display_name as name, username from core.users where active order by display_name`,
+        // zur Auswahl stehen nur Benutzer mit der Rolle Mieter (25.12.2026, Torsten); wer schon eingetragen ist, bleibt änderbar
+        sql`select u.id::text as id, u.display_name as name, u.username from core.users u
+              where (u.active and exists (select 1 from core.user_roles ur where ur.user_id = u.id and ur.role_id = ${ROLLE_MIETER}))
+                 or exists (select 1 from miete.zugriff z where z.user_id = u.id and z.objekt_id = ${o})
+              order by u.display_name`,
         sql`select distinct user_id::text as user_id from miete.zugriff`,
       ]);
       const je = new Map<string, { user_id: string; name: string; username: string; aktiv: boolean; ganzesHaus: boolean; einheiten: number[] }>();

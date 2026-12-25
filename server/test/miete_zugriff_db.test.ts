@@ -88,6 +88,11 @@ test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine
   assert.equal(ok(await nils('GET', `${M}/haeuser`)).length, 2);
   assert.deepEqual(ok(await nils('GET', `${M}/zugriff/ich`)), { eingeschraenkt: false, ganzesHaus: true, einheiten: [] });
 
+  // Auswahl „Benutzer berechtigen“: nur Benutzer mit der Rolle Mieter – weder der Admin noch Benutzer mit anderer Rolle
+  await sql`insert into core.roles (id, name) values ('ANDERE', 'Andere')`;
+  ok(await admin('POST', '/api/admin/users', { username: 'otto', displayName: 'Otto', password: 'start-passwort', roles: ['ANDERE'] }));
+  assert.deepEqual(ok(await admin('GET', `${M}/zugriff`)).benutzer.map((u: any) => u.username), ['nils']);
+
   // Pflege: Admin beschränkt Nils auf die Wohnung EG; sich selbst kann man nicht beschränken; letzter Eintrag bleibt
   const [{ id: adminId }] = await sql`select id::text as id from core.users where username = 'admin'`;
   assert.equal((await admin('PUT', `${M}/zugriff/${adminId}`, { einheiten: [eg] })).status, 400);
@@ -95,6 +100,11 @@ test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine
   const liste = ok(await admin('GET', `${M}/zugriff`));
   assert.deepEqual(liste.eintraege.map((e: any) => [e.name, e.ganzesHaus, e.einheiten]), [['Nils', false, [eg]]]);
   assert.match(JSON.stringify(await admin('PUT', `${M}/zugriff/${nilsId}`, { einheiten: [] })), /letzte Zugriff/);
+  // Eintrag eines Benutzers ohne die Rolle Mieter bleibt änderbar (steht weiter in der Liste)
+  const [{ id: ottoId }] = await sql`select id::text as id from core.users where username = 'otto'`;
+  ok(await admin('PUT', `${M}/zugriff/${ottoId}`, { einheiten: [og] }));
+  assert.deepEqual(ok(await admin('GET', `${M}/zugriff`)).benutzer.map((u: any) => u.username).sort(), ['nils', 'otto']);
+  await sql`delete from miete.zugriff where user_id = ${ottoId}`;
   // Wohnung mit Zugriff lässt sich nicht löschen (sonst wäre der Benutzer wieder unbeschränkt)
   assert.equal((await admin('DELETE', `${M}/einheiten/${eg}`, { reason: 'Test' })).status, 400);
 

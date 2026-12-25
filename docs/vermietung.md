@@ -59,7 +59,8 @@ seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter
 *worauf*.
 
 - **Pflege**: *Haus und Mieter* → Reiter **Zugriff** (nur mit „Haus und Mieter pflegen“ und ohne eigene Beschränkung) →
-  *Benutzer berechtigen*: Benutzer, **Ganzes Haus** oder einzelne **Wohnungen**. Gilt für das oben gewählte Haus; für weitere
+  *Benutzer berechtigen*: Benutzer, **Ganzes Haus** oder einzelne **Wohnungen**. Zur Auswahl stehen nur aktive Benutzer mit der
+  Rolle **Mieter** (`MIETER`, 25.12.2026, Torsten); schon eingetragene Benutzer bleiben änderbar. Gilt für das oben gewählte Haus; für weitere
   Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
   entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
   sich nicht löschen.
