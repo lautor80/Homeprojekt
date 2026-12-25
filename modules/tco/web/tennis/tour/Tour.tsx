@@ -220,7 +220,7 @@ export function Tour() {
     const knopf = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[i];
     knopf?.focus(); knopf?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
-  const s = d?.spieler ?? null, frau = istFrau(s?.aussehen);
+  const s = d?.spieler ?? null, frau = istFrau(s?.aussehen), gefordert = d?.forderungen?.offen ?? 0;
   // ohne eigenen Spieler: anlegen, dazu Training, Turniere und Rangliste
   const ids = (Object.keys(REITER) as ReiterId[]).filter((r) => (r !== 'pflege' || darfPflegen) && (s || (r !== 'skills' && r !== 'umkleide')));
   const vorschlag = me.user.vorname || me.user.displayName || '';
@@ -236,7 +236,7 @@ export function Tour() {
           <>
             <div className="tco-tour-kopf">
               <div className="tco-tour-reiter" role="tablist" aria-label="Bereiche der Club-Tour" onKeyDown={taste}>
-                {ids.map((r) => <button key={r} type="button" role="tab" id={`tt-reiter-${r}`} aria-selected={r === reiter} aria-controls="tt-inhalt" tabIndex={r === reiter ? 0 : -1} onClick={() => setReiter(r)}>{r !== 'spieler' ? REITER[r] : !s ? 'Spieler anlegen' : meinSpieler(frau, 'Mein')}</button>)}
+                {ids.map((r) => <button key={r} type="button" role="tab" id={`tt-reiter-${r}`} aria-selected={r === reiter} aria-controls="tt-inhalt" tabIndex={r === reiter ? 0 : -1} onClick={() => setReiter(r)}>{r !== 'spieler' ? REITER[r] : !s ? 'Spieler anlegen' : meinSpieler(frau, 'Mein')}{r === 'turniere' && gefordert > 0 && <span className="tco-tour-marke" data-art="marke" title="Offene Forderungen an dich" aria-label={`${gefordert} offene ${gefordert === 1 ? 'Forderung' : 'Forderungen'} an dich`}>{gefordert}</span>}</button>)}
               </div>
               {s && (
                 <div className="tco-tour-stand" aria-label="Dein Stand">
@@ -264,8 +264,8 @@ export function Tour() {
               {reiter === 'spieler' && s && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} onTraining={() => setReiter('training')} />}
               {reiter === 'training' && <Tennis eingebettet onTrainingspunkt={laden} tourSpieler={s} wocheHoechstens={d.woche.hoechstens} kopf={<TrainingKopf d={d} onAnlegen={() => setReiter('spieler')} />} />}
               {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} coach={d.trainer} wocheHoechstens={d.woche.hoechstens} onNeu={laden} />}
-              {reiter === 'turniere' && <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} />}
-              {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} />}
+              {reiter === 'turniere' && <Turniere stand={stand} spieler={!!s} onSpiel={spielOeffnen} onNeu={laden} />}
+              {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} onNeu={laden} />}
               {reiter === 'umkleide' && s && <Umkleide key={stand} spieler={s} frei={d.outfits} kopfFrei={d.kopf} stand={{ ...d.erfolge, rang: d.rang }} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
               {reiter === 'pflege' && darfPflegen && <Pflege onGeaendert={laden} />}
             </div>

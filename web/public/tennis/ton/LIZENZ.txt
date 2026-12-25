@@ -1,0 +1,52 @@
+Geräusche des Tennissimulators (Schlag und Aufsprung)
+=====================================================
+
+Stand: 25.12.2026
+
+WICHTIG: Das sind aufgenommene Aufprallgeräusche aus einem freien Geräuschpaket, KEINE Aufnahmen von einem
+Tennisplatz. Sie stehen hier, bis echte Tennisaufnahmen abgelegt sind (siehe "Ersetzen" unten).
+
+Quelle
+------
+Paket:    "Impact Sounds" von Kenney (Kenney Vleugels), https://kenney.nl/assets/impact-sounds
+Lizenz:   Creative Commons Zero, CC0 1.0 – https://creativecommons.org/publicdomain/zero/1.0/deed.de
+          (gemeinfrei gestellt: kopieren, ändern, weitergeben, auch gewerblich, ohne Nennung)
+Bezogen:  am 25.12.2026 aus dem npm-Paket "game-sound-effects" 0.2.5
+          https://registry.npmjs.org/game-sound-effects/-/game-sound-effects-0.2.5.tgz
+          (sha256 f789b6f9c019bfb1801b1591e60114787862545b33eb167e1fea387f3ce057b7)
+          Ordner public/sounds/impact-sounds/. Lizenzangabe im Paket (LICENSE): "The sounds in public/sounds are
+          CC0 1.0, not MIT." README des Pakets: 606 der Geräusche stammen von Kenney; der Paketautor hat Stille
+          abgeschnitten, die Lautstärke angeglichen und als Mono-MP3 gespeichert.
+          Nicht geprüft werden konnte: die Originalseite bei kenney.nl (von hier nicht erreichbar) und ob die
+          Geräusche dort mit dem Mikrofon aufgenommen oder nachbearbeitet sind.
+
+Dateien
+-------
+Datei                   aus (impact-sounds/)            Länge
+schlag-1.wav            impactGeneric_light_000.mp3     150 ms
+schlag-2.wav            impactGeneric_light_002.mp3     150 ms
+aufsprung-sand-1.wav    footstep_carpet_000.mp3         140 ms
+aufsprung-sand-2.wav    footstep_carpet_001.mp3         140 ms
+aufsprung-sand-3.wav    footstep_carpet_003.mp3         140 ms
+aufsprung-halle-1.wav   impactGeneric_light_001.mp3     110 ms
+aufsprung-halle-2.wav   impactGeneric_light_003.mp3     130 ms
+aufsprung-halle-3.wav   impactGeneric_light_004.mp3     130 ms
+aufsprung-hart-1.wav    footstep_concrete_000.mp3       100 ms
+aufsprung-hart-2.wav    footstep_concrete_001.mp3       100 ms
+aufsprung-hart-3.wav    footstep_concrete_003.mp3       100 ms
+
+Geändert (für alle Dateien gleich, mit ffmpeg und Python/numpy):
+- nach Mono, 44,1 kHz, 16 Bit PCM (WAV) gewandelt – WAV, weil es jeder Browser liest (auch Safari auf dem iPhone)
+  und anders als MP3 keine Stille am Anfang mitbringt
+- Anfang bis 1 ms vor dem Einsatz abgeschnitten, 0,5 ms eingeblendet
+- auf die Länge oben gekürzt, die letzten 30 ms ausgeblendet
+- Spitze auf -1 dBFS gebracht
+Sonst nichts: keine Filter, kein Hall, nichts gemischt. Lautstärke, Tonhöhe und Dämpfung je Schlag und Belag
+stellt erst der Simulator beim Abspielen ein (modules/tco/web/tennis/tonRegeln.ts).
+
+Ersetzen
+--------
+Eine bessere Aufnahme unter demselben Namen ablegen (kurz, Mono, Einsatz gleich am Anfang, unter 100 kB; WAV oder
+MP3/M4A – dann den Namen in modules/tco/web/tennis/tonRegeln.ts anpassen) und hier Quelle, Urheber, Lizenz, Datum
+und Änderungen eintragen. Nur Aufnahmen mit CC0 oder gemeinfrei; CC BY nur mit genauer Nennung hier. Der Test
+"Ton" in server/test/tco_tennis.test.ts prüft, dass jede Datei hier genannt ist.

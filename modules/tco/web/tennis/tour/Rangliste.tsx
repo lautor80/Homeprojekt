@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BusyIndicator, MessageStrip } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, MessageStrip } from '@ui5/webcomponents-react';
 import { fehlerText, tourApi, wocheKurz, zahl, type RangZeile, type TurnierKurz } from './api';
+import { FordernDialog } from './Forderungen';
 import { GEWERTET, WOCHEN_GUELTIG } from './regeln';
 import { Karte, KatMarke } from './teile';
 
@@ -11,10 +12,12 @@ function Bewegung({ z }: { z: RangZeile }) {
   return <span className="tco-tour-bewegung" data-richtung={d > 0 ? 'auf' : 'ab'} aria-label={`${Math.abs(d)} ${Math.abs(d) === 1 ? 'Platz' : 'Plätze'} ${d > 0 ? 'gestiegen' : 'gefallen'}`}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</span>;
 }
 
-export function Rangliste({ stand, punkte }: { stand: number; punkte: number }) {
+export function Rangliste({ stand, punkte, onNeu }: { stand: number; punkte: number; /** nach einer Forderung: Stand neu laden */ onNeu: () => void }) {
   const [zeilen, setZeilen] = useState<RangZeile[] | null>(null);
   const [turniere, setTurniere] = useState<TurnierKurz[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Zeile, deren Spieler gerade gefordert wird (Dialog) */
+  const [fordern, setFordern] = useState<RangZeile | null>(null);
   useEffect(() => {
     let alt = false;
     tourApi.rangliste().then((r) => { if (!alt) setZeilen(r); }).catch((e) => { if (!alt) setFehler(`Die Rangliste konnte nicht geladen werden: ${fehlerText(e)}`); });
@@ -22,7 +25,7 @@ export function Rangliste({ stand, punkte }: { stand: number; punkte: number }) 
     return () => { alt = true; };
   }, [stand]);
   const meine = turniere.filter((t) => t.meinErgebnis).sort((a, b) => b.woche.localeCompare(a.woche));
-  const ich = zeilen?.find((z) => z.ich);
+  const ich = zeilen?.find((z) => z.ich), forderbar = !!zeilen?.some((z) => z.spieler);
 
   return (
     <div className="tco-tour-rangliste">
@@ -33,13 +36,14 @@ export function Rangliste({ stand, punkte }: { stand: number; punkte: number }) 
         {zeilen && zeilen.length > 0 && (
           <div className="tco-tour-tabelle" tabIndex={0} role="group" aria-label="Rangliste">
             <div className="portal-tabrahmen"><table>
-              <thead><tr><th scope="col">Platz</th><th scope="col"><span className="tco-tour-nurlesen">Veränderung</span></th><th scope="col">Spieler</th><th scope="col" className="tco-tour-ab-tablet">Mitglied</th><th scope="col" className="tco-tour-zahl">Punkte</th><th scope="col" className="tco-tour-zahl">Turniere</th><th scope="col" className="tco-tour-zahl tco-tour-ab-tablet" title="Sammelstücke: eine Tasse je Turniersieg">Tassen</th></tr></thead>
+              <thead><tr><th scope="col">Platz</th><th scope="col"><span className="tco-tour-nurlesen">Veränderung</span></th><th scope="col">Spieler</th><th scope="col" className="tco-tour-ab-tablet">Mitglied</th><th scope="col" className="tco-tour-zahl">Punkte</th><th scope="col" className="tco-tour-zahl">Turniere</th><th scope="col" className="tco-tour-zahl tco-tour-ab-tablet" title="Sammelstücke: eine Tasse je Turniersieg">Tassen</th>{forderbar && <th scope="col"><span className="tco-tour-nurlesen">Fordern</span></th>}</tr></thead>
               <tbody>
                 {zeilen.map((z) => (
                   <tr key={`${z.platz}-${z.name}`} data-ich={z.ich} aria-current={z.ich ? 'true' : undefined}>
                     <td><b>{z.platz}</b></td><td><Bewegung z={z} /></td>
                     <th scope="row">{z.name}{z.ich && <span className="tco-tour-marke" data-art="marke">du</span>}<span className="tco-tour-leise tco-tour-klein tco-tour-nur-handy">{z.mitglied}</span></th>
                     <td className="tco-tour-leise tco-tour-ab-tablet">{z.mitglied}</td><td className="tco-tour-zahl"><b>{zahl(z.punkte)}</b></td><td className="tco-tour-zahl">{z.turniere}</td><td className="tco-tour-zahl tco-tour-ab-tablet">{z.tassen || '–'}</td>
+                    {forderbar && <td className="tco-tour-fordern-zelle">{z.spieler && <Button className="tco-tour-fordern" icon="competitor" design="Transparent" accessibleName={`${z.name} fordern`} tooltip={`${z.name} zu einem Spiel außer der Reihe fordern`} onClick={() => setFordern(z)} />}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -60,6 +64,7 @@ export function Rangliste({ stand, punkte }: { stand: number; punkte: number }) 
           <span className="tco-tour-leise tco-tour-klein">Punkte je Runde und Kategorie nach dem Muster der ATP-Tour. Ein Ergebnis zählt {WOCHEN_GUELTIG} Wochen lang.</span>
         </Karte>
       </div>
+      {fordern?.spieler && <FordernDialog gegnerId={fordern.spieler} onClose={() => setFordern(null)} onFertig={() => { setFordern(null); onNeu(); }} />}
     </div>
   );
 }

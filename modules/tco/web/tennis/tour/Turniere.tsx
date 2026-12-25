@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BusyIndicator, Button, MessageStrip } from '@ui5/webcomponents-react';
 import { fehlerText, STATUS_TEXT, tagKurz, tourApi, wocheKurz, type SpielKurz, type SpielSeite, type TurnierKurz, type TurnierVoll } from './api';
+import { Forderungen } from './Forderungen';
 import { TurnierMeldung } from './MeinSpieler';
 import { PUNKTE, RUNDEN_NAME } from './regeln';
 import { Karte, KatMarke } from './teile';
@@ -45,7 +46,7 @@ function Tableau({ t, onSpiel }: { t: TurnierVoll; onSpiel: (id: string) => void
   );
 }
 
-export function Turniere({ stand, onSpiel, onNeu }: { /** ändert sich, wenn neu geladen werden soll */ stand: number; onSpiel: (id: string) => void; onNeu: () => void }) {
+export function Turniere({ stand, spieler, onSpiel, onNeu }: { /** ändert sich, wenn neu geladen werden soll */ stand: number; /** false: noch kein eigener Tour-Spieler */ spieler: boolean; onSpiel: (id: string) => void; onNeu: () => void }) {
   const [liste, setListe] = useState<TurnierKurz[] | null>(null);
   const [woche, setWoche] = useState<string | null>(null);
   const [voll, setVoll] = useState<TurnierVoll | null>(null);
@@ -108,6 +109,7 @@ export function Turniere({ stand, onSpiel, onNeu }: { /** ändert sich, wenn neu
           </div>
         </div>
       )}
+      <Forderungen stand={stand} spieler={spieler} onSpiel={onSpiel} onNeu={onNeu} />
     </div>
   );
 }

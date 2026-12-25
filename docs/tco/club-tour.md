@@ -41,7 +41,8 @@ Recht *Club-Tour spielen* einschalten.
 | Ein Profil | Die Figur im Reiter „Training“ ist der Tour-Spieler (Abschnitt „Ein Profil“); ein zweites Profil gibt es nicht. |
 | Vereinskollektion | 26 Outfits, 4 Kopfbedeckungen und die lange Hose nach dem Vorbild des Fanshops; zwei Shirts sind frei, alles andere schalten Erfolge frei (Abschnitt „Vereinskollektion und Sammelstücke“). Es zählt nur, was im Tableau schon sichtbar ist. Der Server lehnt ein gesperrtes Stück ab; ein schon getragenes darf bleiben. |
 | Sammelstücke | je Turniersieg eine Tasse – nur so zu bekommen. Abgeleitet aus den gewerteten Siegen, nichts wird eigens gespeichert. |
-| Pflege | der Vorstand kann den Namen eines Tour-Spielers ändern (unpassende Namen). |
+| Forderungsspiel | Spiel außer der Reihe gegen den Tour-Spieler eines anderen Mitglieds (Abschnitt „Forderungsspiele“): wird wie ein Turnierspiel gerechnet, zählt für Kraft, Form und Trainingspunkte, **nie für die Rangliste**. Höchstens 2 gewertete je Spieler und Woche, gegen denselben Gegner eines je Woche. |
+| Pflege | der Vorstand kann den Namen eines Tour-Spielers ändern (unpassende Namen) und eine Forderung absagen, solange ihr Spiel nicht begonnen hat. |
 
 ### Coaches
 
@@ -108,26 +109,27 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 | `server/test/tco_tour.test.ts` | Tests: Regeln, Rechte, Spieler, Training, Anmeldung, Auslosung, ganze Turnierwoche mit vorgestellter Uhr, Rangliste, Pflege, Anstoß, Job, Spielerin (Geschlecht, Rock oder Hose, alte Spieler bleiben gültig, Aussehen der Computergegner), eine App (Migration 268: Rollen, API-Schlüssel, Favoriten, Funktionsschalter) |
 | `server/test/tco_tour_kollektion.test.ts` | Tests ohne Datenbank: Umfang und Leiter der Kollektion, Texte und Fortschritt, alte Aussehen bleiben gültig, Tassen je Turniersieg |
 | `server/test/tco_tour_teil2.test.ts` | Tests: Outfits, Kopfbedeckung, lange Hose und Tassen über die API, Trainer, Taktikwechsel (nichts doppelt gebucht, Folgerunde mit dem neuen Sieger), Motor-Version, echtes Tennis |
-| `server/test/tco_tour_coaches.test.ts` | Tests: zehn Coaches, jede Wirkung in den Regeln, im Spielmotor und auf dem Server, Freischaltung, Sperrfrist, Migration 270; die Figur im Training aus dem Tour-Spieler |
+| `server/test/tco_tour_coaches.test.ts` | Tests: zehn Coaches, jede Wirkung in den Regeln, im Spielmotor und auf dem Server, Freischaltung, Sperrfrist, Migration 269; die Figur im Training aus dem Tour-Spieler |
 
 ## Datenmodell
 
-Migrationen `266_tour.sql`, `267_tour_teil2.sql` und `268_tour_eine_app.sql` (nur Rechte, keine Tabellen), Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
+Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) und `271_tour_forderung.sql`, Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
 
 | Tabelle | Inhalt |
 |---|---|
 | `tour_spieler` | `adrnr` (eindeutig, Mitglied), `name` (eindeutig über `lower(name)`), `daten` (jsonb = `TourSpieler`: Hand, Rückhand, Stil, Züge, Aussehen, Werte, Skills), `kraft` 0–100, `form` −10 bis +10, `punkte_frei`, `kraft_stand` (bis zu diesem Tag ist die Erholung eingerechnet), `trainer` und `trainer_seit` (Tag der Wahl), `echt_stand` (bis zu diesem Tag wurde echtes Tennis geprüft), `echt_lk` (zuletzt gesehene LK, nur Vergleichswert) |
 | `tour_turniere` | `woche` (Montag, eindeutig), `kategorie`, `name`, `status` (`anmeldung`, `laeuft`, `fertig`), `feld`, `runden`, `ende` (ab dann ist das Finale im Tableau sichtbar) |
 | `tour_meldungen` | Turnier, Spieler, `plan` (Matchplan) |
-| `tour_spiele` | Turnier, `runde` (0 = erste), `pos`; je Seite `*_spieler` **oder** `*_cpu` (Profil), dazu `*_name` und `*_gesetzt`; `termin`, `saat`, `duell` (eingefrorene Eingaben samt `version` und `wechsel`), `ergebnis`, `sieger`, `status` (`offen`, `laeuft`, `fertig`), `stand` (zählt jedes Neurechnen), `gebucht` (je Seite `{ kraft, form }`: was das Rechnen beim Tour-Spieler gebucht hat) |
+| `tour_spiele` | Turnier **oder** Forderung (`turnier_id` oder `forderung_id`, genau eines), `runde` (0 = erste), `pos`; je Seite `*_spieler` **oder** `*_cpu` (Profil), dazu `*_name` und `*_gesetzt`; `termin`, `saat`, `duell` (eingefrorene Eingaben samt `version` und `wechsel`), `ergebnis`, `sieger`, `status` (`offen`, `laeuft`, `fertig`), `stand` (zählt jedes Neurechnen), `gebucht` (je Seite `{ kraft, form }`: was das Rechnen beim Tour-Spieler gebucht hat) |
 | `tour_punkte` | je Turnier und Teilnehmer (Spieler **oder** `cpu_name`): `punkte`, `runden_gewonnen`, `sieg`, `sichtbar_ab` |
 | `tour_training` | Spieler, `tag`, `uebung`, `punkt` – eindeutig je Spieler, Tag und Übung |
+| `tour_forderungen` | `von_spieler`, `an_spieler` (Tour-Spieler, nie dieselben), `plan_von`, `plan_an` (Matchplan je Seite), `status` (`offen`, `angenommen`, `gespielt`, `abgelehnt`, `zurueckgezogen`, `verfallen`, `abgesagt`), `angelegt_am`, `verfaellt_am`, `beantwortet_am`, `woche` (Montag der Woche des Annehmens, nur bei `angenommen` und `gespielt`), `punkte` (gutgeschriebene Trainingspunkte `[Fordernder, Geforderter]`). Eindeutig: je Paar eine offene Forderung und ein gewertetes Spiel je Woche. Das Spiel steht in `tour_spiele` (`forderung_id`). |
 | `tour_echt` | Gutschriften aus echtem Tennis: Spieler, `art` (`buchung`, `trainer`, `sieg`, `lk`), `quelle` (Schlüssel des Ereignisses), `tag` (Tag des Ereignisses), `text`, `punkte`, `form` – eindeutig je Spieler, Art und Quelle |
 
 Änderungsbelege gibt es nur für den Tour-Spieler selbst (Objekt `TOUR_SPIELER`: Anlage, Name, Löschung). Kraft, Form,
 Trainingspunkte, Meldungen, Spiele und Punkte sind Spielstände und werden nicht protokolliert. Die Datenauskunft nennt den
-Tour-Spieler (Quelle `tour_spieler`). Wird ein Mitglied gelöscht, verschwinden sein Tour-Spieler, seine Meldungen und
-Punkte; in gespielten Tableaus bleibt der Name stehen, ein noch offenes Spiel gewinnt der Gegner kampflos.
+Tour-Spieler (Quelle `tour_spieler`); `tour_forderungen` hängt nur am Tour-Spieler und hat keine eigene Adressnummer. Wird ein Mitglied gelöscht, verschwinden sein Tour-Spieler, seine Meldungen,
+Punkte und Forderungen samt deren Spielen; in gespielten Tableaus bleibt der Name stehen, ein noch offenes Spiel gewinnt der Gegner kampflos.
 
 ## Ablauf
 
@@ -148,7 +150,11 @@ laufen, und ein ausgefallener Lauf wird beim nächsten nachgeholt (auch mehrere 
    - **Abschluss** in einer Transaktion: Ergebnis, Kraft und Form der beiden Tour-Spieler, Punkte des Verlierers, Sieger
      in die nächste Runde. Nach dem Finale: Punkte des Siegers, Turnier `fertig`.
 
-5. **Echtes Tennis** gutschreiben (`echt.ts`), je Spieler höchstens einmal am Tag. Der Schritt steht am Ende: Ein Fehler in
+   Das Spiel einer Forderung läuft durch dieselben Schritte (`forderung_id` statt `turnier_id`): Matchplan aus der
+   Forderung, halbe Kraft, Form als Fleißpunkte, keine Punkte, keine nächste Runde.
+5. **Forderungen** (`forderungenWerten` in `forderung.ts`): unbeantwortete verfallen lassen; ist das Ergebnis eines
+   Forderungsspiels sichtbar, die Trainingspunkte gutschreiben und die Forderung auf `gespielt` setzen.
+6. **Echtes Tennis** gutschreiben (`echt.ts`), je Spieler höchstens einmal am Tag. Der Schritt steht am Ende: Ein Fehler in
    einer fremden Quelle hält die Turniere nicht auf.
 
 Läufe und Taktikwechsel im selben Prozess warten aufeinander (eine Kette). Dass ein Spiel doppelt gewertet wird, verhindert außerdem die Datenbank
@@ -192,6 +198,33 @@ Weggelassen wird, was sich nicht eindeutig einem Mitglied zuordnen lässt (`ausg
 Buchungen aus EP3 ohne Benutzer (`kunde` ist dort nur der Name auf der Rechnung), „gebucht für“-Namen, die es bei den
 Mitgliedern nicht genau einmal gibt, Spieler im Spielbericht ohne ID-Nr. oder mit einer ID-Nr., die an mehreren Mitgliedern
 steht. Mitspieler einer Buchung kennt das Portal nicht – außer der Person, für die gebucht wurde.
+
+## Forderungsspiele
+
+Außer der Reihe kann ein Mitglied den Tour-Spieler eines anderen Mitglieds fordern (`forderung.ts`, Regeln und Zahlen in
+`FORDERUNG` in `tour/regeln.ts`). Niemand muss online sein oder selbst spielen: Das Spiel rechnet der Lauf wie ein
+Turnierspiel, beide können live zuschauen, das Ergebnis steht nach denselben 30 Minuten fest.
+
+| Thema | Regel |
+|---|---|
+| Fordern | Gegner (Tour-Spieler eines Mitglieds, nicht man selbst, kein Computergegner) und eigener Matchplan. Die Forderung ist **3 Tage** offen, danach verfällt sie. Der Fordernde kann sie zurückziehen, solange sie offen ist. |
+| Antwort | Der Geforderte nimmt an (mit seinem Matchplan) oder lehnt ab. Ablehnen, Zurückziehen und Verfallen kosten niemanden etwas. |
+| Termin | mit dem Annehmen: die nächste volle Viertelstunde, frühestens 10 Minuten später (`forderungTermin`). |
+| Rechnen | wie ein Turnierspiel aus Fähigkeiten, Skills, Coach, Kraft, Form und Matchplan (`einfrieren`, `ausspielen`, `abschliessen`). Zuschauen, Wartezeit und Matchplan-Wechsel im laufenden Spiel sind dieselben. |
+| Kraft | die **Hälfte** dessen, was ein gleich langes Turnierspiel kostet (`forderungKraft`, mindestens 1; Ausdauer, Skill „Marathon“ und Coach wirken wie sonst). |
+| Form | Fleißpunkte: **Sieg +1, Niederlage +0,3** (`forderungForm`; Turnier: +2 und −1,5). Der Coach für Formgewinn gibt beim Sieg ein Viertel mehr, der Zug „Ruhig“ halbiert beides. |
+| Trainingspunkte | **Sieg 2, Niederlage 1** – gutgeschrieben, sobald das Ergebnis sichtbar ist (danach ändert kein Matchplan-Wechsel mehr das Ergebnis). Sie stehen neben dem Deckel der Übungen (6 je Woche): Gedeckelt sind sie durch die Zahl der Spiele, also höchstens 4 je Woche. Turnierspiele bringen keine Trainingspunkte, sondern Ranglistenpunkte. |
+| Rangliste | bleibt unberührt: keine Punkte, keine Bilanz, keine Erfolge für Outfits, Coaches und Tassen. |
+| Grenze je Woche | je Spieler höchstens **2 gewertete Forderungsspiele** (Montag bis Sonntag, Woche des Annehmens; als Fordernder und Geforderter zusammen). Wer voll ist, kann nicht fordern und nicht gefordert werden. |
+| Grenze je Gegner | gegen denselben Gegner höchstens **eines je Woche**; zwischen zwei Spielern höchstens eine offene Forderung. |
+| Weitere Grenzen | höchstens 3 eigene offene Forderungen; mindestens 30 % Kraft zum Fordern und zum Annehmen; kein anderes eigenes Spiel (Turnier oder Forderung) im Abstand von weniger als 30 Minuten zum Termin. |
+| Absage | der Vorstand (`tco.tour:pflege`) kann eine offene oder angenommene Forderung absagen, solange das Spiel nicht begonnen hat. Das Spiel entfällt, die Woche wird wieder frei. |
+| Hinweis | keine Mail und keine Meldung: Am Reiter „Turniere“ steht die Zahl der offenen Forderungen an einen selbst (`GET /tour` → `forderungen.offen`); ein angesetztes Spiel steht auf „Mein Spieler“ unter „Dein nächstes Spiel“. |
+
+Genau einmal: Kraft und Form bucht `abschliessen` mit dem Spiel (bei einem Matchplan-Wechsel ersetzt, nicht doppelt – wie im
+Turnier über `gebucht`). Die Trainingspunkte vergibt `forderungenWerten` unter einer Sperre auf der Forderung und nur im
+Status `angenommen`; danach lehnt `abschliessen` ein Neurechnen ab. Die Grenzen prüft der Server beim Fordern und noch
+einmal beim Annehmen (beide Tour-Spieler werden dafür gesperrt); zusätzlich sichern zwei eindeutige Indizes das Paar ab.
 
 ## Job
 
@@ -279,7 +312,7 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 
 | Aufruf | Zweck |
 |---|---|
-| `GET /tour` | Übersicht: `mitglied`, `spieler`, `kraft`, `form`, `punkteFrei`, `woche { gesammelt, hoechstens }`, `rang`, `ranglistenPunkte`, `titel`, `bilanz [Siege, Niederlagen]`, `turnier` (laufende Woche), `naechstes`, `meinSpiel`, `trainer` (Kennung des Coachs), `trainerWechselAb` (JJJJ-MM-TT oder `null`), `coaches` (Kennungen der wählbaren Coaches), `erfolge { siege, turniere, halbfinale, titel, finale, echt, dezember }`, `outfits` und `kopf` (freigeschaltete Kennungen), `tassen` (`{ ausgabe, name, motiv, farbe, druck, henkel, turnier, kategorie, woche, am }[]`, neueste zuerst), `echt { woche, hoechstens, liste: { art, tag, text, punkte, form }[] }` (letzte 14 Tage) |
+| `GET /tour` | Übersicht: `mitglied`, `spieler`, `kraft`, `form`, `punkteFrei`, `woche { gesammelt, hoechstens }`, `rang`, `ranglistenPunkte`, `titel`, `bilanz [Siege, Niederlagen]`, `turnier` (laufende Woche), `naechstes`, `meinSpiel`, `trainer` (Kennung des Coachs), `trainerWechselAb` (JJJJ-MM-TT oder `null`), `coaches` (Kennungen der wählbaren Coaches), `erfolge { siege, turniere, halbfinale, titel, finale, echt, dezember }`, `outfits` und `kopf` (freigeschaltete Kennungen), `tassen` (`{ ausgabe, name, motiv, farbe, druck, henkel, turnier, kategorie, woche, am }[]`, neueste zuerst), `echt { woche, hoechstens, liste: { art, tag, text, punkte, form }[] }` (letzte 14 Tage), `forderungen { offen, gewertet, hoechstens }` (offene Forderungen an einen selbst, gewertete Forderungsspiele der Woche). `meinSpiel.forderung` ist `true`, wenn das nächste Spiel ein Forderungsspiel ist; `bilanz` zählt nur Turnierspiele |
 | `PUT /tour/spieler` `{ spieler }` | anlegen; später nur Name und Aussehen. Antwort `{ ok, spieler }`; 400 bei gesperrtem Outfit, gesperrter oder unbekannter Kopfbedeckung (`aussehen.kopf`) und gesperrter langer Hose (`aussehen.unterteil = 'lang'`) |
 | `POST /tour/trainer` `{ trainer }` | Coach wählen. Antwort `{ ok, trainer, trainerWechselAb }`; 400, solange die Sperre läuft oder der Coach noch nicht freigeschaltet ist |
 | `POST /tour/steigern` `{ wert }` | Wert um eine Stufe. Antwort `{ ok, spieler, punkteFrei }` |
@@ -292,11 +325,18 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 | `GET /tour/spiel/:id` | `{ id, turnier, runde, termin, status, namen, aussehen, duell, ergebnis }` – `aussehen` je Seite: das des Tour-Spielers, bei einem Computergegner das aus dem Namen; `duell` ab Spielbeginn (vorher `null`), `ergebnis` sobald gerechnet; bei einem kampflosen Spiel bleiben beide `null`. Dazu `stand`, `nachspielbar` und `wechsel { uebrig, moeglich, plan }` (nur für das eigene laufende Spiel, sonst `null`) |
 | `POST /tour/spiel/:id/wechsel` `{ plan }` | Taktikwechsel; Antwort wie `GET /tour/spiel/:id` (neues `duell`, `stand` + 1). 400, wenn nicht das eigene Spiel, nicht live, kein Wechsel übrig, derselbe Plan oder an der Live-Stelle schon entschieden |
 | `GET /tour/spiel/:id/stand` | `{ stand }` – leicht, zum Nachfragen beim Zuschauen |
-| `GET /tour/rangliste` | `{ platz, vorher, name, mitglied, punkte, turniere, ich }[]` |
+| `GET /tour/rangliste` | `{ platz, vorher, name, mitglied, punkte, turniere, tassen, ich, spieler }[]` – `spieler` ist die Nummer des Tour-Spielers zum Fordern (`null` bei Computergegnern und bei sich selbst) |
+| `GET /tour/forderungen` | `{ woche { gewertet, hoechstens }, kraft, kraftMin, offenMax, gegner: { id, name, sperre }[], liste: ForderungZeile[] }` – eigene laufende Forderungen und die erledigten der letzten vier Wochen; `sperre` nennt den Grund, warum ein Gegner gerade nicht gefordert werden kann. Nur Spielernamen. |
+| `POST /tour/forderung` `{ gegner, plan }` | fordern (`gegner` = Nummer des Tour-Spielers). Antwort `{ ok, id }`; 400 bei jeder verletzten Grenze, 404 bei unbekanntem Gegner |
+| `POST /tour/forderung/:id/annehmen` `{ plan }` | annehmen: setzt das Spiel an. Antwort `{ ok, spiel, termin }` |
+| `POST /tour/forderung/:id/ablehnen` | ablehnen (nur der Geforderte, nur solange offen) |
+| `DELETE /tour/forderung/:id` | zurückziehen (nur der Fordernde, nur solange offen) |
+| `GET /tour/pflege/forderungen` | Pflege: `{ id, von, an, status, angelegt, termin, absagbar }[]` |
+| `POST /tour/pflege/forderung/:id/absagen` | Pflege: Forderung absagen, solange das Spiel nicht begonnen hat |
 | `GET /tour/pflege/spieler` | Pflege: `{ mitglied_id, mitglied, name, angelegt_am }[]` |
 | `PUT /tour/pflege/name` `{ mitglied_id, name }` | Pflege: Namen ändern (`mitglied_id` = Adressnummer). Antwort `{ ok, name }` |
 
-Die Typen `TurnierKurz` und `SpielKurz` stehen in `modules/tco/server/tour/sicht.ts`.
+Die Typen `TurnierKurz` und `SpielKurz` stehen in `modules/tco/server/tour/sicht.ts`, `ForderungZeile` in `forderung.ts`. Bei einem Forderungsspiel nennt `GET /tour/spiel/:id` als `turnier` nur den Namen „Forderungsspiel“ (`id: null`).
 
 ## Grenzen
 
@@ -308,4 +348,7 @@ Die Typen `TurnierKurz` und `SpielKurz` stehen in `modules/tco/server/tour/sicht
 - Spiele, die vor Teil 2 eingefroren wurden, haben keine Motor-Version und gelten als nicht nachspielbar.
 - Trainerstunden zählen nach der festen Trainingszeit und dem Trainingsplan – eine Anwesenheit je Stunde wird im Portal
   nicht erfasst.
+- Forderungen melden sich nur in der App (Zahl am Reiter „Turniere“). Wer selten hineinschaut, lässt eine Forderung verfallen – das kostet nichts.
+- Die Grenzen je Woche gelten für die Woche des Annehmens. Eine am Sonntag gestellte Forderung, die am Montag angenommen wird, zählt für die neue Woche.
+- Die Mindestkraft gilt für den, der gerade handelt: beim Fordern für den Fordernden, beim Annehmen für den Geforderten.
 - Echtes Tennis wird je Spieler einmal am Tag geprüft: Eine Buchung vom Abend erscheint am nächsten Tag.

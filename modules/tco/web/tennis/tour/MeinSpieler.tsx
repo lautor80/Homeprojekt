@@ -61,7 +61,7 @@ export function TurnierMeldung({ t, onGeaendert }: { t: TurnierKurz; onGeaendert
 function MeinSpiel({ s, frau, onSpiel }: { s: SpielKurz; frau: boolean; onSpiel: (id: string) => void }) {
   const gegner = s.a?.ich ? s.b : s.a, name = gegner ? `${gegner.name}${gegner.cpu ? ' (Computer)' : ''}` : 'Gegner steht noch nicht fest';
   return (
-    <Karte titel="Dein nächstes Spiel" className="tco-tour-spielkarte" rechts={s.status === 'laeuft' ? <span className="tco-tour-marke" data-art="live">Live</span> : undefined}>
+    <Karte titel="Dein nächstes Spiel" zusatz={s.forderung ? 'Forderungsspiel außer der Reihe' : undefined} className="tco-tour-spielkarte" rechts={s.status === 'laeuft' ? <span className="tco-tour-marke" data-art="live">Live</span> : undefined}>
       <b>{gegner ? `Gegen ${name}` : name}</b>
       <span className="tco-tour-leise">{s.status === 'offen' ? `Beginnt am ${termin(s.termin)}` : s.status === 'laeuft' ? 'Das Spiel läuft gerade. Du steigst mitten im Spiel ein.' : `Gespielt am ${termin(s.termin)}. Du kannst es dir noch einmal ansehen.`}</span>
       {s.status === 'offen'

@@ -30,7 +30,7 @@ export function Zuschauen(p: { duell: DuellOpt; namen: [string, string]; aussehe
   const [fehler, setFehler] = useState<string | null>(null);
   const z = useRef({ pause, tempo, onEnde: p.onEnde });
   Object.assign(z.current, { pause, tempo, onEnde: p.onEnde });
-  klang.current.an = ton && spulen === null;
+  klang.current.an = ton && spulen === null; klang.current.belag = 'hart';
 
   useEffect(() => {
     const c = canvas.current!, r = rahmen.current!, d = new Duell(p.duell);
@@ -54,7 +54,7 @@ export function Zuschauen(p: { duell: DuellOpt; namen: [string, string]; aussehe
         if (e.typ === 'ende') { jubel = e.sieger === 0 ? [0.01, 0] : [0, 0.01]; if (!still) { klang.current.punkt(true); zeigen(e.grund, e.sieger); } }
         else if (e.typ === 'neu') { jubel = [0, 0]; if (!still) zeigen(); }
         else if (still) continue;
-        else if (e.typ === 'schlag') klang.current.schlag(e.hart);
+        else if (e.typ === 'schlag') klang.current.schlag(e.hart, { art: e.art, aufschlag: e.aufschlag, volley: e.kontakt.volley });
         else if (e.typ === 'aufsprung') { klang.current.aufsprung(); s.aufsprung(e.ort, e.gut); }
         else if (e.typ === 'netz') klang.current.netz();
       }

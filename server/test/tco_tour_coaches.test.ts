@@ -85,7 +85,7 @@ test('Coaches: zehn erfundene, drei von Anfang an frei, die alten Kennungen blei
   assert.equal(new Set(effekte).size, 10, 'jeder Coach hat eine eigene Wirkung');
   for (const id of COACH_IDS) {
     const c: Coach = COACHES[id];
-    assert.match(id, /^[a-z]{1,20}$/, 'passt zur Prüfung in der Datenbank (Migration 270)');
+    assert.match(id, /^[a-z]{1,20}$/, 'passt zur Prüfung in der Datenbank (Migration 269)');
     assert.ok(!CPU_NAMEN.includes(c.name), `${c.name} ist kein Computergegner`);
     assert.ok(c.tipps.length >= 2 && c.tipps.length <= 3 && c.werte.length >= 4 && c.art && c.rolle && c.wirkung && c.bedingung, id);
     assert.ok(c.tipps.every((t) => !/\bSie\b|\bIhr/.test(t)), `${id}: Du-Form`);
@@ -320,7 +320,7 @@ test('Turnier: Taktik-Coach friert den vierten Wechsel ein; Kraft und Form werde
   assert.ok(b.kraft > 100 - kraftKosten(eb.saetze.length, eb.spiele, db), 'weniger Kraft verbraucht als ohne Coach');
 });
 
-test('Migration 270: Die alten Trainer bleiben gültig, neue Kennungen passen, Unsinn lehnt die Datenbank ab', async () => {
+test('Migration 269: Die alten Trainer bleiben gültig, neue Kennungen passen, Unsinn lehnt die Datenbank ab', async () => {
   for (const id of COACH_IDS) await sql`update tco.tour_spieler set trainer = ${id} where id = ${benId}`;
   await assert.rejects(sql`update tco.tour_spieler set trainer = 'Kein Coach!' where id = ${benId}`);
   // eine Kennung, die das Programm nicht (mehr) kennt, wirkt wie kein Coach

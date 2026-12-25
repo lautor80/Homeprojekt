@@ -84,6 +84,23 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 - **Ältere Spiele:** Wird die Spielberechnung überarbeitet, lassen sich Spiele von davor nicht mehr nachspielen. Du siehst dann das Ergebnis mit der Statistik und dem Hinweis „Dieses Spiel stammt aus einer älteren Fassung und kann nicht mehr nachgespielt werden.“
 - **Gut zu wissen:** Du musst nicht dabei sein. Das Spiel findet auch ohne Zuschauer statt, und du kannst es dir später ansehen.
 
+### Jemanden fordern
+
+![Karte Forderungen im Reiter Turniere: oben der Knopf Jemanden fordern, darunter eine offene Forderung, eine Forderung an dich und ein gespieltes Spiel](bilder/club-tour-forderungen.png)
+
+Außer der Reihe kannst du die Spielerin oder den Spieler eines anderen Mitglieds fordern. Das Portal rechnet das Spiel von selbst, wie ein Turnierspiel. Niemand muss online sein, niemand muss selbst spielen.
+
+- **So geht es:** Reiter **Turniere**, Karte **Forderungen**, **Jemanden fordern**. Gegner und Matchplan wählen, **Fordern**. In der **Rangliste** geht es auch: der Pokal-Knopf am Ende der Zeile.
+- **Antwort:** Dein Gegner hat 3 Tage Zeit. Er nimmt an oder lehnt ab. Ohne Antwort verfällt die Forderung. Ablehnen und Verfallen kosten niemanden etwas. Solange die Forderung offen ist, kannst du sie **Zurückziehen**.
+- **Du wirst gefordert:** Am Reiter **Turniere** steht eine Zahl. In der Karte **Forderungen** wählst du **Annehmen** und deinen Matchplan, oder **Ablehnen**.
+- **Das Spiel:** Es beginnt zur nächsten vollen Viertelstunde nach dem Annehmen, frühestens 10 Minuten später. Du kannst live zuschauen und den Matchplan live wechseln. Das Ergebnis steht eine halbe Stunde nach Spielbeginn in der Karte. Mit **Spiel ansehen** siehst du es dir später an.
+- **Was es bringt:** Form: +1 für den Sieg, +0,3 für die Niederlage. Trainingspunkte: 2 für den Sieg, 1 für die Niederlage. Sie kommen, sobald das Ergebnis feststeht.
+- **Was es kostet:** halb so viel Kraft wie ein gleich langes Turnierspiel.
+- **Rangliste:** Ein Forderungsspiel zählt nicht für die Rangliste. Es gibt keine Punkte, keine Tasse und keinen Erfolg für Outfits oder Coaches.
+- **Grenzen:** höchstens 2 gewertete Forderungsspiele in der Woche, egal ob du forderst oder gefordert wirst. Gegen dieselbe Person geht eines je Woche. Du kannst höchstens 3 Forderungen zugleich offen haben. Zum Fordern und zum Annehmen brauchst du mindestens 30 % Kraft.
+- **Wer darf:** wer einen eigenen Tour-Spieler hat. Fordern kannst du nur Spieler von Mitgliedern, keine Computergegner.
+- **Gut zu wissen:** In der Karte stehen nur Spielernamen. Hat einer von euch um die Zeit schon ein anderes Spiel, nimmst du die Forderung etwas später an.
+
 ### Matchplan live wechseln
 
 ![Eigenes laufendes Spiel: oben die Leiste Matchplan mit Auswahl, Knopf und „noch 2 Wechsel“](bilder/club-tour-wechsel.png)
@@ -173,6 +190,7 @@ Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal sc
 - **So wird gezählt:** Punkte je Runde und Kategorie nach dem Muster der ATP-Tour. Es zählen deine besten 18 Turniere der letzten 52 Wochen. Wer in der ersten Runde verliert, bekommt keine Punkte.
 - **Rechts:** deine Punkte und deine Ergebnisse der letzten Wochen.
 - **Tassen:** Die Spalte zeigt, wie viele Turniere ein Spieler gewonnen hat. Auf dem Handy fehlt die Spalte.
+- **Fordern:** Der Pokal-Knopf am Ende einer Zeile fordert diesen Spieler zu einem Spiel außer der Reihe (siehe „Jemanden fordern“). Bei Computergegnern und in deiner eigenen Zeile fehlt er.
 
 ### Umkleide
 
@@ -260,6 +278,7 @@ Tassen sind Sammelstücke. Du bekommst sie nur, wenn du ein Turnier gewinnst. Ka
 - **So geht es:** Reiter **Pflege**. Die Tabelle zeigt alle Tour-Spieler mit ihrem Mitglied. **Name ändern**, neuen Namen eintragen, **Speichern**.
 - **Wer darf:** wer das Recht *Club-Tour: Pflege* hat. Ohne dieses Recht fehlt der Reiter.
 - **Danach:** Der neue Name steht sofort im Tableau und in der Rangliste. Werte, Punkte und Ergebnisse bleiben, wie sie sind.
+- **Forderungen:** Unter der Tabelle steht die Karte **Forderungen** mit den laufenden Forderungen und denen der letzten vier Wochen. Mit **Absagen** nimmst du eine Forderung zurück, solange das Spiel nicht begonnen hat. Das kostet niemanden etwas.
 
 ### Stadion-Ansicht
 

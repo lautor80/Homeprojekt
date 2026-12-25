@@ -15,12 +15,13 @@ export const TOUR_ABLAUF: Erklaerung[] = [
   { titel: 'Anmelden', text: 'Melde dich bis Montag, 20 Uhr an: im Reiter „Mein Spieler“ oder „Turniere“. Bis dahin kannst du dich auch wieder abmelden.' },
   { titel: 'Matchplan', text: 'Bei der Anmeldung wählst du einen Matchplan, zum Beispiel „Sicher von hinten“ oder „Ans Netz“. Er sagt deinem Spieler, wie er spielen soll. Vor jeder Runde kannst du ihn ändern.' },
   { titel: 'Die Spiele werden gerechnet', text: 'Die Turnierspiele rechnet das Portal von selbst: nach deinem Matchplan und den Fähigkeiten deines Spielers. Niemand muss dafür online sein. Niemand muss selbst spielen. Du kannst live zuschauen oder das Spiel später ansehen.' },
+  { titel: 'Forderungen außer der Reihe', text: 'Im Reiter „Turniere“ oder in der Rangliste kannst du die Spielerin oder den Spieler eines anderen Mitglieds fordern. Nimmt die Person an, rechnet das Portal auch dieses Spiel von selbst. Es bringt Form und Trainingspunkte, aber keine Punkte für die Rangliste. Fordern ist freiwillig, Ablehnen kostet nichts.' },
   { titel: 'Selbst spielen ist freiwillig', text: 'Im Reiter „Training“ kannst du selbst spielen und üben. Das ist eine Möglichkeit, keine Pflicht. Die Turniere laufen auch ohne dich.' },
 ];
 export const TOUR_STAERKE: Erklaerung[] = [
   { titel: 'Kraft', text: 'Jede Runde kostet Kraft, lange Spiele mehr. Jeden Tag kommt etwas zurück. Ein müder Spieler läuft schlechter. Eine Woche Pause kann sich lohnen.' },
-  { titel: 'Form', text: 'Siege heben die Form, Niederlagen senken sie. Gute Form macht deinen Spieler etwas stärker.' },
-  { titel: 'Trainingspunkte', text: 'Du bekommst sie für Übungen im Training: ein Punkt für eine Übung mit mindestens zwei Sternen, je Übung einer am Tag, höchstens 6 in der Woche. Auch echtes Tennis im Verein zählt: eine gespielte Platzbuchung, eine Trainerstunde oder eine bessere Leistungsklasse.' },
+  { titel: 'Form', text: 'Siege im Turnier heben die Form, Niederlagen senken sie. Forderungsspiele heben sie ein wenig, der Sieg mehr als die Niederlage. Gute Form macht deinen Spieler etwas stärker.' },
+  { titel: 'Trainingspunkte', text: 'Du bekommst sie für Übungen im Training: ein Punkt für eine Übung mit mindestens zwei Sternen, je Übung einer am Tag, höchstens 6 in der Woche. Auch echtes Tennis im Verein zählt: eine gespielte Platzbuchung, eine Trainerstunde oder eine bessere Leistungsklasse. Ein Forderungsspiel bringt 2 Punkte für den Sieg und 1 für die Niederlage.' },
   { titel: 'Fähigkeiten und Skills', text: 'Mit Trainingspunkten steigerst du Fähigkeiten wie Aufschlag oder Beinarbeit (Reiter „Mein Spieler“) und schaltest Skills frei (Reiter „Skills“).' },
   { titel: 'Coach', text: 'Ein Coach macht das Steigern in seinem Spezialgebiet billiger und bringt eine kleine Wirkung mit. Drei Coaches sind von Anfang an frei, die anderen verdienst du dir.' },
   { titel: 'Outfits', text: 'Zwei Outfits sind von Anfang an frei. Weitere verdienst du dir auf der Tour. Du wechselst sie im Reiter „Umkleide“.' },

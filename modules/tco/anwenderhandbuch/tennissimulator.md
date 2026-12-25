@@ -192,6 +192,13 @@ Beim **Aufschlag** wählst du **Gerade**, **Slice** oder **Kick** und tippst ins
 
 Nach jedem Spiel siehst du den **Taktik-Wert**, wie oft du **stark**, **gut**, **geht besser** oder **falsch** entschieden hast, und unter **Das nimmst du mit** bis zu vier Hinweise. Hast du in einer Übung den Schwerpunkt verlassen, steht das dort zuerst. Ganz unten steht, auf welchem Schwierigkeitsgrad du gespielt hast.
 
+### Ton
+
+- **Ein und aus:** Schalter **Ton** rechts oben auf der Startseite. Das Portal merkt sich die Einstellung.
+- **Schlag:** ein kurzes aufgenommenes Geräusch. Harte Schläge und Aufschläge klingen lauter und heller, Slice und Stopp leiser und weicher. Ein Treffer mit dem Rahmen klingt dumpf.
+- **Aufsprung:** klingt je nach Platz anders: auf Sand gedämpft, in der Halle und auf dem Hartplatz kurz und hell.
+- **Gut zu wissen:** Auf dem Handy hörst du nichts, solange es stumm geschaltet ist. Lassen sich die Aufnahmen nicht laden, erscheint einmal eine Meldung und der Simulator erzeugt die Geräusche selbst.
+
 ### Deine Figur
 
 ![Über der Startseite: wer auf dem Platz steht, und der Tipp des eigenen Coachs](bilder/tennissimulator-figur.png)
