@@ -571,6 +571,7 @@ const tco: ServerModule = {
     { a: 'tco.verzehr:theke', b: 'tco.verzehr:admin', text: 'an der Theke kassieren und Verzehr stornieren bzw. abschließen' },
     // Kassenprüfung: wer die Kasse führt, prüft sie nicht selbst
     { a: P_KP.pruefen, b: 'tco.fi:buchen', text: 'in FI buchen und die Kasse selbst prüfen' },
+    { a: P_KP.pruefen, b: 'tco.vorstand:approve', text: 'im Vorstand mitentscheiden und dessen Kasse prüfen' },
     { a: P_KP.pruefen, b: 'tco.soll:edit', text: 'Lastschriften einziehen und die Kasse selbst prüfen' },
     { a: P_KP.pruefen, b: P_KP.stellung, text: 'Feststellungen der Kassenprüfung treffen und selbst dazu Stellung nehmen' },
   ],

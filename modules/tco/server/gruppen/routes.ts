@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { zuordenbareRollen } from '../mitglieder/rollen.js';
 import { rollenwerteLesen, rollenwerteSpeichern } from './rollenwerte.js';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
@@ -62,6 +63,8 @@ export async function gruppenRoutes(app: FastifyInstance) {
       zuordnenAendern: pflegt && can(req, P_ADMIN),
       // Auswahl für „Selbsteintrag nur für Berechtigungsgruppen“ im Dialog der Gruppe
       rollen: pflegt ? (await DB`select id, name from core.roles order by lower(name), id`).map((r) => ({ id: r.id as string, name: r.name as string })) : [],
+      // Auswahl „Portalrollen der Mitglieder“ (nur Administrator)
+      portalRollen: pflegt && can(req, P_ADMIN) ? await zuordenbareRollen(DB) : [],
     };
   });
 
@@ -114,6 +117,8 @@ export async function gruppenRoutes(app: FastifyInstance) {
       nur_rollen: z.array(z.string().min(1).max(60)).max(30).optional(),
       // Zuordnung nur durch diese Berechtigungsgruppen (leer = keine Beschränkung); weglassen = nicht ändern
       zuordnen_rollen: z.array(z.string().min(1).max(60)).max(30).optional(),
+      // Portalrollen, die Mitglieder der Gruppe bekommen; weglassen = nicht ändern
+      portal_rollen: z.array(z.string().min(1).max(60)).max(30).optional(),
     }).parse(req.body);
     await gruppePflegePruefen(req, [b.id, b.parent_id]);
     if (b.zuordnen_rollen !== undefined && !can(req, P_ADMIN)) {
@@ -124,6 +129,7 @@ export async function gruppenRoutes(app: FastifyInstance) {
       if (!bisher.length && neu.length) throw new BusinessError('Die Beschränkung „Zuordnung nur durch“ stellt ein Administrator ein (Berechtigung core.users:edit).', 403);
       if (!bisher.length) delete b.zuordnen_rollen;
     }
+    if (b.portal_rollen !== undefined && !can(req, P_ADMIN)) throw new BusinessError('Portalrollen einer Gruppe legt ein Administrator fest (Berechtigung core.users:edit).', 403);
     const n = await change(req, (tx) => gruppeSpeichern(tx, b.id ?? null, b), { action: 'GRUPPE' });
     return { id: n, text: `Gruppe „${b.name.trim()}“ gespeichert.` };
   });
@@ -156,7 +162,7 @@ export async function gruppenRoutes(app: FastifyInstance) {
     const { id: gid } = id.parse(req.params);
     const b = z.object({
       adrnrs: z.array(z.string().min(1).max(20)).min(1, 'Bitte mindestens ein Mitglied wählen.').max(500),
-      rolle: z.string().max(60).nullish(), entfernen: z.boolean().default(false),
+      rolle: z.string().max(400).nullish(), entfernen: z.boolean().default(false),
     }).parse(req.body);
     // geschützte Gruppe (z. B. „Vorstand“): aufnehmen, Rolle setzen und entfernen nur mit der Berechtigungsgruppe
     await zuordnenPruefen(DB, [gid], rollenVon(req));

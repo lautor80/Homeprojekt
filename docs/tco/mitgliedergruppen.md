@@ -29,4 +29,13 @@ Benutzerverwaltung → *Rollen prüfen* → **Vorstandsämter** (Recht `core.use
 - **Wirkung:** Wer in der Vorstandsgruppe (Einstellung der App Vorstandssitzungen, samt Untergruppen) ein Amt bekommt, erhält dessen Rollen sofort; wechselt oder endet das Amt, entfallen sie und die Sitzungen des Benutzers enden. *Mitglied* und *Hallennutzer* bleiben. Gilt für Mitgliedergruppen, Mitgliedsstamm, Vereinskalender und die Übernahme der Vorstandswahl; der Job `tco.benutzer.rollenabgleich` fängt den Rest ab (z. B. Austritt).
 - **Nur zugeordnete Rollen:** Eine Rolle, die einem Amt zugeordnet ist, verliert auch, wer sie ohne Amt hatte – die **Vorschau** vor dem Sichern zeigt das. Andere Rollen bleiben.
 - **Schutz:** nur bei geschützter Gruppe (*Zuordnung nur durch Berechtigungsgruppen*). Rollen mit Benutzer- oder Rollenpflege (Administrator) lassen sich nicht zuordnen.
+- **Mehrere Ämter:** Eine Person kann in einer Gruppe mehrere Rollen haben (Plus-Knopf neben der Rolle); gespeichert durch Komma getrennt in `kal_gruppe_mitglieder.rolle`, wie es die Vorstandswahl schon tat. Die Portalrollen aller Ämter gelten zusammen.
 - Code `mitglieder/rollen.ts`, `web/benutzer/Rollenabgleich.tsx`, Test `server/test/tco_vorstand_rollen.test.ts`.
+
+## Portalrollen je Gruppe (25.12.2026)
+
+*Gruppe ändern → Portalrollen der Mitglieder* (Recht `core.users:edit`, Feld `kal_gruppen.portal_rollen`, Migration 270): Wer in der Gruppe oder einer Untergruppe ist, bekommt diese Rollen sofort und verliert sie beim Verlassen. Es gelten dieselben Regeln wie bei den Ämtern: nur geschützte Gruppen, keine Administratorrechte, die Rolle verliert auch, wer sie ohne die Gruppe hatte.
+
+- **Vorstand → Vorstand Basis:** alle Vorstandsmitglieder, auch ohne Amt.
+- **Funktionen** (eigene Gruppe neben dem Vorstand) mit den Untergruppen **Kassenprüfer** und **Platzwart**: Aufgaben außerhalb des Vorstands. Kassenprüfer bekommen darüber die Rolle Kassenprüfer. Sitzt ein Kassenprüfer zugleich im Vorstand, warnt die Rollenmatrix (Funktionstrennung).
+

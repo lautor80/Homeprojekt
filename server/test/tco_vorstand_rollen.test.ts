@@ -93,3 +93,47 @@ test('Umbenannte Schreibweise eines Amts behält die Rollen; Checkliste „Vorst
   const l = await sql`select s.titel, s.parent_id from tco.cl_schritte s join tco.cl_checklisten c on c.id = s.checkliste_id where c.titel = 'Vorstandswechsel'`;
   assert.deepEqual([l.filter((s) => !s.parent_id).length, l.filter((s) => s.parent_id).length], [4, 16]);
 });
+
+test('Portalrollen je Gruppe: alle Mitglieder samt Untergruppen, nur geschützt, ohne Administratorrechte; mehrere Ämter zählen zusammen', async () => {
+  const G = `${T}/gruppen`;
+  const neu = async (id: string) => assert.equal((await admin('POST', '/api/admin/roles', { id, name: id, permissions: ['tco.fi:display'] })).status, 200);
+  for (const r of ['BASIS', 'PRUEFER', 'SPORT']) await neu(r);
+  const g = (await sql`select name, parent_id from tco.kal_gruppen where id = ${gruppe}`)[0];
+  const speichern = (id: number | null, name: string, x: object, parent_id: number | null = null) => admin('POST', G, { ...(id ? { id } : {}), name, parent_id, ...x });
+  // Vorstand gibt BASIS – auch ohne Amt
+  assert.equal((await speichern(gruppe, g.name, { portal_rollen: ['ADMIN'] }, g.parent_id)).status, 400);
+  assert.equal((await speichern(gruppe, g.name, { portal_rollen: ['BASIS'] }, g.parent_id)).status, 200);
+  assert.deepEqual(await rollen('bert'), ['BASIS', 'HALLENNUTZER', 'MITGLIED'], 'schon im Vorstand');
+  assert.equal((await setzen(BERT, { entfernen: true })).status, 200);
+  assert.deepEqual(await rollen('bert'), ['HALLENNUTZER', 'MITGLIED']);
+  assert.equal((await setzen(ANNA, {})).status, 200);
+  assert.deepEqual(await rollen('anna'), ['BASIS', 'HALLENNUTZER', 'MITGLIED']);
+  // zwei Ämter in derselben Gruppe
+  assert.equal((await admin('PUT', V, { zuordnung: [{ amt: 'Kassenwartin', role_id: 'KASSE' }, { amt: 'SportwartIn', role_id: 'SPORT' }] })).status, 200);
+  assert.equal((await setzen(ANNA, { rolle: 'sportwartin, Kassenwartin, SportwartIn' })).status, 200);
+  assert.equal((await sql`select rolle from tco.kal_gruppe_mitglieder where gruppe_id = ${gruppe} and adrnr = ${ANNA}`)[0].rolle, 'SportwartIn, Kassenwartin');
+  assert.deepEqual(await rollen('anna'), ['BASIS', 'HALLENNUTZER', 'KASSE', 'MITGLIED', 'SPORT']);
+  assert.equal((await setzen(ANNA, { rolle: 'SportwartIn, Gibtesnicht' })).status, 400);
+  assert.deepEqual((await admin('GET', V)).body.aemter.filter((a: any) => a.personen.includes('Anna Amt')).map((a: any) => a.amt).sort(), ['Kassenwartin', 'SportwartIn']);
+  // Wert in Verwendung lässt sich nicht entfernen, Umbenennen zieht auch das zweite Amt mit
+  const werte = (await admin('GET', `${G}/rollenwerte`)).body as string[];
+  assert.equal((await admin('PUT', `${G}/rollenwerte`, { werte: werte.filter((w) => w !== 'Kassenwartin') })).status, 400);
+  assert.equal((await admin('PUT', `${G}/rollenwerte`, { werte: werte.map((w) => (w === 'Kassenwartin' ? 'KassenwartIn' : w)) })).status, 200);
+  assert.equal((await sql`select rolle from tco.kal_gruppe_mitglieder where gruppe_id = ${gruppe} and adrnr = ${ANNA}`)[0].rolle, 'SportwartIn, KassenwartIn');
+
+  // Funktionen › Kassenprüfer neben dem Vorstand: ungeschützt abgelehnt, geschützt über die obere Gruppe
+  assert.equal((await speichern(null, 'Offen', { portal_rollen: ['PRUEFER'] })).status, 400);
+  const f = (await speichern(null, 'Funktionen', { zuordnen_rollen: ['ADMIN'] })).body.id as number;
+  const k = (await speichern(null, 'Kassenprüfer', { portal_rollen: ['PRUEFER'] }, f)).body.id as number;
+  assert.equal((await admin('POST', `${G}/${k}/mitglieder`, { adrnrs: [ANNA, BERT] })).status, 200);
+  assert.deepEqual(await rollen('bert'), ['HALLENNUTZER', 'MITGLIED', 'PRUEFER']);
+  assert.ok((await rollen('anna')).includes('PRUEFER') && (await rollen('anna')).includes('BASIS'));
+  // Schutz lässt sich nicht entfernen, solange Portalrollen daran hängen
+  assert.equal((await speichern(k, 'Kassenprüfer', {}, null)).status, 400);
+  assert.equal((await admin('POST', `${G}/${k}/mitglieder`, { adrnrs: [BERT], entfernen: true })).status, 200);
+  assert.deepEqual(await rollen('bert'), ['HALLENNUTZER', 'MITGLIED']);
+  // Vorstand verlassen: Basis und Ämter weg, Kassenprüfer bleibt
+  assert.equal((await setzen(ANNA, { entfernen: true })).status, 200);
+  assert.deepEqual(await rollen('anna'), ['HALLENNUTZER', 'MITGLIED', 'PRUEFER']);
+  assert.deepEqual((await admin('GET', `${T}/benutzer/rollenabgleich`)).body.aenderungen, []);
+});

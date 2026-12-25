@@ -665,7 +665,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
   });
   app.post('/kalender/pflege/gruppen/:id/mitglieder', pflege, async (req) => {
     const { id: gid } = id.parse(req.params);
-    const b = z.object({ adrnr: z.string().min(1), rolle: z.string().max(60).nullish(), entfernen: z.boolean().default(false) }).parse(req.body);
+    const b = z.object({ adrnr: z.string().min(1), rolle: z.string().max(400).nullish(), entfernen: z.boolean().default(false) }).parse(req.body);
     await zuordnenPruefen(DB, [gid], req.user?.roles ?? []);
     await change(req, async (tx) => { if (b.entfernen) await gruppenMitgliedEntfernen(tx, gid, b.adrnr); else await gruppenMitgliedSetzen(tx, gid, b.adrnr, b.rolle ?? null); }, { action: 'KAL_GRUPPE' });
     return { text: b.entfernen ? 'Aus der Gruppe entfernt.' : 'Gespeichert.' };
