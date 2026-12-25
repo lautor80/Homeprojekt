@@ -21,7 +21,7 @@ interface APos { kostenart_id: number; bezeichnung: string; schluessel: Schluess
 interface Fest { id: number; kosten: number; vorauszahlungen: number; ergebnis: number; erstellt_von: string; erstellt_am: string; versendet_am: string | null; paperless_id: number | null }
 interface Abr {
   vertrag_id: number; nummer: string; name: string; einheit: string; von: string; bis: string; tage: number; positionen: APos[];
-  kosten: number; vorauszahlungen: number; sollNk: number; ergebnis: number; p35a: number; neuerAbschlag: number; festgeschrieben: Fest | null;
+  kosten: number; vorauszahlungen: number; sollNk: number; angenommenNk: number; ergebnis: number; p35a: number; neuerAbschlag: number; festgeschrieben: Fest | null;
 }
 interface Daten {
   jahr: number; von: string; bis: string; kalenderjahr: boolean; frist: string; einheiten: Einheit[]; verteilung: { positionen: Position[]; hinweise: string[] }; abrechnungen: Abr[];
@@ -115,7 +115,7 @@ function AbrechnungSeite() {
               { titel: 'Anteil Mieter', rechts: true, wert: (p) => eur(p.anteil), summe: summe((p) => p.anteil) },
             ]} />
             <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', padding: '0.5rem 0.75rem', justifyContent: 'flex-end' }}>
-              <span>Vorauszahlungen geleistet: <b>{eur(a.vorauszahlungen)}</b> <span className="portal-muted">(Soll {eur(a.sollNk)})</span></span>
+              <span>Vorauszahlungen geleistet: <b>{eur(a.vorauszahlungen)}</b> <span className="portal-muted">(Soll {eur(a.sollNk)}{!a.festgeschrieben && a.angenommenNk > 0 ? `, davon ${eur(a.angenommenNk)} nur angenommen – vor dem Festschreiben unter Mieteinnahmen bestätigen` : ''})</span></span>
               <span>Ergebnis: <b>{ergebnisStatus(a.ergebnis)}</b></span>
               {a.p35a > 0 && <span>* davon § 35a EStG: {eur(a.p35a)}</span>}
               <span>Vorschlag neuer Abschlag: <b>{eur(a.neuerAbschlag)}</b> / Monat</span>

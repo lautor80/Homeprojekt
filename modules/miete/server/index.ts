@@ -100,7 +100,7 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
     for (const o of offen) {
       const s = sollMonat(vertraege.find((v) => v.id === o.vertrag_id)!, monatsErster(heute));
       // der laufende Monat zählt erst ab dem 6. als fällig
-      const faellig = heute.slice(8) >= '06' ? o.offen : o.offen - s.miete - s.nk;
+      const faellig = heute.slice(8) >= '06' ? o.offen : o.offen - Math.max(0, s.miete + s.nk - o.istMonat);
       if (faellig > 0.005) {
         out.push({ key: `MIETE_OFFEN:${o.vertrag_id}`, bereich: A, icon: 'lead', state: 'Critical', titel: `Miete offen: ${o.name} (${o.einheit})`,
           text: `Seit Jahresbeginn sind ${r2(faellig).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € offen.`, datum: heute, pfad: `/miete/einnahmen${q}`, betrag: r2(faellig),
@@ -494,8 +494,11 @@ const mod: ServerModule = {
       const { monat } = z.object({ monat: datum.transform(monatsErster) }).parse(req.query);
       const ist = await sql`select vertrag_id, coalesce(sum(betrag) filter (where not angenommen), 0)::float8 as betrag, bool_or(angenommen) as angenommen
                               from miete.zahlungen where monat = ${monat} group by vertrag_id`;
+      const fehlt = new Set((await sql`select vertrag_id from miete.zahlung_fehlt where monat = ${monat}`).map((r) => r.vertrag_id as number));
       return (await vertraegeLesen(await hausId(req))).map((v) => ({ vertrag_id: v.id, nummer: v.nummer, name: v.name, einheit: v.einheit, ...sollMonat(v, monat), bezahlt: ist.find((x) => x.vertrag_id === v.id)?.betrag ?? 0,
-        angenommen: !!ist.find((x) => x.vertrag_id === v.id)?.angenommen }))
+        angenommen: !!ist.find((x) => x.vertrag_id === v.id)?.angenommen,
+        /** als fehlend gemeldet – „Monat buchen“ wählt das Mietverhältnis nicht vor */
+        fehlt: fehlt.has(v.id) }))
         .filter((x) => x.miete + x.nk > 0);
     });
     const zahlungBody = z.object({
@@ -552,9 +555,10 @@ const mod: ServerModule = {
       const b = zahlungBody.parse(req.body);
       const a = await anteile(b, await hausId(req));
       await change(req, async (tx) => {
-        const [alt] = await tx`select vertrag_id, monat::text as monat from miete.zahlungen where id = ${id} for update`;
-        // auf einen anderen Monat oder Mieter umgebucht: eine Annahme dort ersetzen, den bisherigen Monat nicht erneut annehmen
-        if (alt && (alt.vertrag_id !== b.vertrag_id || alt.monat !== b.monat)) await nichtMehrAnnehmen(tx, alt.vertrag_id, alt.monat);
+        await tx`select id from miete.vertraege where id = ${b.vertrag_id} for update`; // nicht gleichzeitig mit dem Job
+        const [alt] = await tx`select vertrag_id, monat::text as monat, angenommen from miete.zahlungen where id = ${id} for update`;
+        // auf einen anderen Monat oder Mieter umgebucht: eine Annahme dort ersetzen, eine umgebuchte Annahme im bisherigen Monat nicht wiederholen
+        if (alt?.angenommen && (alt.vertrag_id !== b.vertrag_id || alt.monat !== b.monat)) await nichtMehrAnnehmen(tx, alt.vertrag_id, alt.monat);
         await tx`delete from miete.zahlungen where vertrag_id = ${b.vertrag_id} and monat = ${b.monat} and angenommen and id <> ${id}`;
         // wer den Eingang ändert, hat ihn geprüft: gilt damit als bestätigt
         const r = await tx`update miete.zahlungen set angenommen = false, vertrag_id = ${b.vertrag_id}, datum = ${b.datum}, monat = ${b.monat}, betrag = ${b.betrag},
@@ -1073,7 +1077,7 @@ const mod: ServerModule = {
         }),
         arten: Object.fromEntries(arten.map((k) => [k.id, { gemeinsam: k.schluessel === 'verbrauch' ? (k.gemeinsam_schluessel ?? 'flaeche') : null, grundanteil: Number(k.grundanteil) || 0 }])),
         positionen: verteilung.positionen, hinweise: verteilung.hinweise,
-        abrechnungen: abrechnungen.map((x) => ({ name: x.name, einheit: x.einheit, von: x.von, bis: x.bis, kosten: x.kosten, vorauszahlungen: x.vorauszahlungen, ergebnis: x.ergebnis, neuerAbschlag: x.neuerAbschlag })),
+        abrechnungen: abrechnungen.map((x) => ({ name: x.name, einheit: x.einheit, von: x.von, bis: x.bis, kosten: x.kosten, vorauszahlungen: x.vorauszahlungen, angenommenNk: x.angenommenNk, ergebnis: x.ergebnis, neuerAbschlag: x.neuerAbschlag })),
       };
       const pdf = await htmlToPdf(aufteilungHtml(d, (s['org.color'] as string) ?? undefined), { landscape: true, margin: 0.35 });
       return reply.type('application/pdf').header('content-disposition', `inline; filename="Kostenaufteilung_${jahr}.pdf"`).send(pdf);

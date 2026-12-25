@@ -158,16 +158,16 @@ Stufe 1 von „Alles an einem Ort“ (25.12.2026). Der Regelfall läuft von selb
 
 - **Zu erledigen** zeigt die offenen Punkte aller Häuser, auf die du Zugriff hast. Der Knopf rechts springt zur Erledigung und wählt das Haus gleich mit. Es sind dieselben Einträge wie auf der Startseite; fehlende Zählerstände sind je Haus zusammengefasst.
 - **Häuser**: Miete des laufenden Monats (eingegangen, angenommen, offen), Deckung der Nebenkosten im Jahr, Kosten je Monat. Ein Klick öffnet *Jahr in Zahlen* für dieses Haus.
-- **Automatisch gebucht**: die letzten angenommenen Mieten, mit **Zahlung fehlt** und Bestätigen.
+- **Automatisch gebucht**: die angenommenen Mieten des laufenden und des letzten Monats, mit **Zahlung fehlt** und Bestätigen.
 
 ### Mieten automatisch buchen
 
-- Der Job *Mieten: Eingänge automatisch buchen* (täglich 06:12, Administration → Jobs) bucht ab dem **3. des Monats** je Mietverhältnis die vereinbarte Miete, wenn für den Monat noch nichts erfasst ist. Schalter je Mietverhältnis: *Haus und Mieter → Mietverhältnis → Miete automatisch buchen*. Bestehende Mietverhältnisse starten im Folgemonat der Einführung, neue im laufenden Monat. Vergangene Monate werden nie nachträglich angenommen.
+- Der Job *Mieten: Eingänge automatisch buchen* (täglich 06:12, Administration → Jobs) bucht ab dem **3. des Monats** je Mietverhältnis die vereinbarte Miete, wenn für den Monat noch nichts erfasst ist. Schalter je Mietverhältnis: *Haus und Mieter → Mietverhältnis → Miete automatisch buchen*. Bestehende Mietverhältnisse starten im Folgemonat der Einführung, neue im laufenden Monat. Monate davor werden nie angenommen; fällt der Job aus, holt er die Monate seit dem Start nach.
 - Eine solche Buchung ist eine **Annahme**, kein Zahlungseingang. Sie ist überall als „angenommen“ gekennzeichnet und im Mietkonto getrennt ausgewiesen.
-- **Zahlung fehlt**: nimmt die Annahme zurück; ein Teilbetrag bleibt als Eingang stehen, der Rest ist offen. Der Job bucht diesen Monat nicht noch einmal (auch nicht nach dem Löschen einer Annahme).
+- **Zahlung fehlt**: nimmt die Annahme zurück; ein Teilbetrag bleibt als Eingang stehen, der Rest ist offen. Der Job bucht diesen Monat nicht noch einmal (auch nicht nach dem Löschen eines Eingangs), und *Monat buchen* wählt ihn nicht vor.
 - Wer einen **tatsächlichen Eingang** erfasst (auch über *In den Folgemonat kopieren* oder *Monat buchen*), ersetzt oder bestätigt damit die Annahme. Ein Monat zählt nie doppelt.
 - Ändert sich Miete, Abschlag oder Mietende rückwirkend, folgen die Annahmen. Bestätigte Eingänge und festgeschriebene Abrechnungen bleiben unberührt.
-- **Angenommene bestätigen** (Mieteinnahmen) bestätigt alle Annahmen des Jahres auf einmal. Im Januar erinnert *Zu erledigen* daran. **Festschreiben** der Nebenkostenabrechnung geht erst danach, denn sie darf nur tatsächliche Vorauszahlungen anrechnen.
+- **Angenommene bestätigen** (Mieteinnahmen) bestätigt alle Annahmen des Jahres auf einmal. Ab Januar erinnert *Zu erledigen* daran. Die Vorschau der Abrechnung weist angenommene Vorauszahlungen aus. **Festschreiben** der Nebenkostenabrechnung geht erst danach, denn sie darf nur tatsächliche Vorauszahlungen anrechnen.
 - Ist eine Miete gebucht worden, kommt ein Push an alle mit dem Recht *Mieteinnahmen erfassen* (abschaltbar unter *Benachrichtigungen*).
 
 ![Zahlung fehlt: ganz oder teilweise](miete/bilder/zahlung-fehlt.png)

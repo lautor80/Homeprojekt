@@ -19,7 +19,7 @@ import { ZahlungFehltDialog } from './ZahlungFehlt';
 import { DIALOG_BREITE } from '@core/geraet';
 
 interface Zahlung { id: number; vertrag_id: number; nummer: string; name: string; einheit: string; datum: string; monat: string; betrag: number; anteil_miete: number; anteil_nk: number; notiz: string | null; angenommen: boolean }
-interface Soll { vertrag_id: number; name: string; einheit: string; miete: number; nk: number; bezahlt: number; angenommen: boolean }
+interface Soll { vertrag_id: number; name: string; einheit: string; miete: number; nk: number; bezahlt: number; angenommen: boolean; fehlt: boolean }
 
 const EDIT = 'miete.zahlungen:edit';
 
@@ -78,12 +78,13 @@ function EinnahmenSeite() {
           { titel: 'NK-Abschlag', rechts: true, wert: (x) => eur(x.anteil_nk), summe: summe((x) => x.anteil_nk) },
           { titel: 'Notiz', wert: (x) => x.notiz ?? '' },
           ...(can(EDIT) ? [{ titel: '', wert: (x: Zahlung) => <>
-            {x.angenommen && <>
+            {x.angenommen ? <>
               <Button design="Transparent" icon="accept" tooltip="Eingang bestätigen" onClick={(e) => { e.stopPropagation(); void best([x.id]); }} />
               <Button design="Transparent" onClick={(e) => { e.stopPropagation(); setFehlt(x); }}>Zahlung fehlt</Button>
-            </>}
+            </> : <>
             <Button design="Transparent" icon="copy" tooltip="In den Folgemonat kopieren" onClick={(e) => { e.stopPropagation(); oeffnen(folgemonatVorlage(x), true); }} />
             <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={(e) => { e.stopPropagation(); setLoeschen(x); }} />
+            </>}
           </> }] : []),
         ]} />
       </Section>
@@ -184,7 +185,7 @@ function MonatslaufDialog({ onClose }: { onClose: (neu: boolean) => void }) {
   const [wahl, setWahl] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  useEffect(() => { setWahl(new Set((soll.data ?? []).filter((s) => !s.bezahlt).map((s) => s.vertrag_id))); }, [soll.data]);
+  useEffect(() => { setWahl(new Set((soll.data ?? []).filter((s) => !s.bezahlt && !s.fehlt).map((s) => s.vertrag_id))); }, [soll.data]);
 
   async function buchen() {
     setBusy(true); setFehler(null);
@@ -213,7 +214,7 @@ function MonatslaufDialog({ onClose }: { onClose: (neu: boolean) => void }) {
           { titel: 'Mieter', wert: (s) => `${s.name} (${s.einheit})` },
           { titel: 'Kaltmiete', rechts: true, wert: (s) => eur(s.miete) },
           { titel: 'Abschlag', rechts: true, wert: (s) => eur(s.nk) },
-          { titel: 'Erfasst', rechts: true, wert: (s) => (s.bezahlt ? eur(s.bezahlt) : s.angenommen ? 'angenommen' : '') },
+          { titel: 'Erfasst', rechts: true, wert: (s) => (s.bezahlt ? eur(s.bezahlt) : s.angenommen ? 'angenommen' : s.fehlt ? 'als fehlend gemeldet' : '') },
         ]} />
       </div>
     </Dialog>

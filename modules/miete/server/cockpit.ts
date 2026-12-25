@@ -16,7 +16,7 @@ import { ganzeHaeuser } from './zugriff.js';
 type App = Parameters<NonNullable<ServerModule['routes']>>[0];
 
 /** Mehrere gleichartige Einträge (Zählerstände je Zähler) zu einem Punkt zusammenfassen */
-export function buendeln(liste: Aufgabe[]): Aufgabe[] {
+export function buendeln(liste: Aufgabe[], hausImTitel = true): Aufgabe[] {
   const ablesungen = new Map<string, Aufgabe[]>();
   const out: Aufgabe[] = [];
   for (const a of liste) {
@@ -29,7 +29,7 @@ export function buendeln(liste: Aufgabe[]): Aufgabe[] {
   return out.map((a) => {
     const g = a.key.startsWith('MIETE_ABLESUNG:') ? ablesungen.get(a.pfad)! : [a];
     if (g.length < 2) return a;
-    const haus = a.titel.match(/ – [^–]*$/)?.[0] ?? '';
+    const haus = hausImTitel ? a.titel.match(/ – [^–]*$/)?.[0] ?? '' : '';
     return { ...a, titel: `Zählerstände zum Jahreswechsel: ${g.length} Zähler${haus}`, text: 'Je Zähler fehlt eine Ablesung um den 31.12.' };
   });
 }
@@ -39,8 +39,9 @@ export function cockpitRoutes(app: App, aufgaben: (req: FastifyRequest) => Promi
     const heute = tagHeute();
     const jahr = Number(heute.slice(0, 4));
     const monat = monatsErster(heute);
+    const alle = await haeuserFuer(req);
     // nur Häuser mit Zugriff auf das ganze Haus – die Zahlen gelten nie nur für eine Wohnung
-    const haeuser = await ganzeHaeuser(req, await haeuserFuer(req));
+    const haeuser = await ganzeHaeuser(req, alle);
     const zahlen = await Promise.all(haeuser.map(async (h) => {
       const u = await uebersicht(h.id, jahr);
       const m = u.monate.find((x) => x.monat === monat)!;
@@ -53,9 +54,10 @@ export function cockpitRoutes(app: App, aufgaben: (req: FastifyRequest) => Promi
       };
     }));
     const automatisch = can(req, 'miete.zahlungen:display') ? await sql`
-      select z.id, e.objekt_id as haus_id, v.name, e.kuerzel as einheit, z.monat::text as monat, z.datum::text as datum, z.betrag::float8 as betrag
-        from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
-       where z.angenommen and e.objekt_id = any(${haeuser.map((h) => h.id)}::int[]) order by z.monat desc, v.name limit 6` : [];
-    return { heute, haeuser: zahlen, aufgaben: buendeln(await aufgaben(req)), automatisch };
+      select z.id, e.objekt_id as haus_id, o.bezeichnung as haus, v.name, e.kuerzel as einheit, z.monat::text as monat, z.datum::text as datum, z.betrag::float8 as betrag
+        from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id join miete.objekt o on o.id = e.objekt_id
+       where z.angenommen and e.objekt_id = any(${haeuser.map((h) => h.id)}::int[])
+         and z.monat >= date_trunc('month', ${heute}::date) - interval '1 month' order by z.monat desc, o.sort, v.name` : [];
+    return { heute, haeuser: zahlen, aufgaben: buendeln(await aufgaben(req), alle.length > 1), automatisch };
   });
 }

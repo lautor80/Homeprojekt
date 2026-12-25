@@ -23,7 +23,7 @@ interface Offen { vertrag_id: number; nummer: string; name: string; einheit: str
 const betragStatus = (v: number) => <ObjectStatus state={v < -0.005 ? 'Negative' : v > 0.005 ? 'Positive' : 'None'}>{eur(v)}</ObjectStatus>;
 
 interface HausZahlen { id: number; bezeichnung: string; nutzung: 'vermietet' | 'eigen'; monat: string; soll: number; ist: number; angenommen: number; nkDeckung: number; kostenMonat: number }
-interface Automatisch { id: number; haus_id: number; name: string; einheit: string; monat: string; datum: string; betrag: number }
+interface Automatisch { id: number; haus_id: number; haus: string; name: string; einheit: string; monat: string; datum: string; betrag: number }
 interface Cockpit { haeuser: HausZahlen[]; aufgaben: Aufgabe[]; automatisch: Automatisch[] }
 
 /** Was der Knopf am Eintrag tut – nach der Art des offenen Punkts */
@@ -76,18 +76,18 @@ function ZuErledigen({ onHaus }: { onHaus: (id: number) => void }) {
         ? <ArbeitsvorratBaum liste={aufgaben} titel="Zu erledigen" flach onOeffnen={(a) => navigate(a.pfad)} onErledigen={erledigen} onNeuLaden={d.reload}
             zusatz={(a) => { const k = KNOPF.find(([art]) => a.key.startsWith(art)); return k ? <Button style={{ marginInlineEnd: '0.5rem' }} onClick={() => navigate(a.pfad)}>{k[1]}</Button> : null; }} />
         : <Section title="Zu erledigen"><p style={{ margin: 0 }}>Nichts offen – alles andere läuft von selbst.</p></Section>}
-      {haeuser.length > 0 && <Section title="Häuser" count={haeuser.length} flush>
+      {haeuser.length > 0 && <div style={DIAGRAMM_RAHMEN}><Section title="Häuser" count={haeuser.length} flush>
         <Tabelle<HausZahlen> schluessel={(h) => h.id} zeilen={haeuser} onZeile={(h) => onHaus(h.id)} spalten={[
           { titel: 'Haus', wert: (h) => <Link onClick={(e) => { e.stopPropagation(); onHaus(h.id); }}>{hausText({ ...h, sort: 0 })}</Link> },
           { titel: `Miete ${monat ? monatText(monat) : ''}`, rechts: true, wert: (h) => (h.nutzung === 'eigen' || !h.soll ? '–' : <MieteStatus h={h} />) },
           { titel: 'Deckung Nebenkosten', rechts: true, wert: (h) => (h.nutzung === 'eigen' ? '–' : betragStatus(h.nkDeckung)) },
           { titel: 'Kosten je Monat (Ø)', rechts: true, wert: (h) => eur(h.kostenMonat) },
         ]} />
-      </Section>}
+      </Section></div>}
       {automatisch.length > 0 && <Section title="Automatisch gebucht" flush
         actions={<Button design="Transparent" onClick={() => navigate('/miete/einnahmen')}>Alle Mieteinnahmen</Button>}>
         <Tabelle<Automatisch> schluessel={(x) => x.id} zeilen={automatisch} spalten={[
-          { titel: 'Mieter', wert: (x) => <>{x.name} ({x.einheit})<div className="portal-muted" style={{ fontSize: '0.8rem' }}>{monatText(x.monat)}</div></> },
+          { titel: 'Mieter', wert: (x) => <>{x.name} ({x.einheit})<div className="portal-muted" style={{ fontSize: '0.8rem' }}>{monatText(x.monat)}{haeuser.length > 1 ? ` · ${x.haus}` : ''}</div></> },
           { titel: 'Miete', rechts: true, wert: (x) => eur(x.betrag) },
           ...(edit ? [{ titel: '', wert: (x: Automatisch) => <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '0.25rem' }}>
             <Button onClick={() => setFehlt(x)}>Zahlung fehlt</Button>
@@ -104,7 +104,7 @@ function ZuErledigen({ onHaus }: { onHaus: (id: number) => void }) {
 }
 
 function MieteStatus({ h }: { h: HausZahlen }) {
-  if (h.ist < h.soll - 0.005) return <ObjectStatus state="Critical">{h.ist > 0 ? `${eur(h.soll - h.ist)} offen` : 'noch offen'}</ObjectStatus>;
+  if (h.ist < h.soll - 0.005) return <ObjectStatus state={h.ist > 0 || new Date().getDate() >= 6 ? 'Critical' : 'None'}>{h.ist > 0 ? `${eur(h.soll - h.ist)} offen` : 'noch offen'}</ObjectStatus>;
   return h.angenommen > 0 ? <ObjectStatus state="Information">angenommen</ObjectStatus> : <ObjectStatus state="Positive">eingegangen</ObjectStatus>;
 }
 
@@ -122,7 +122,7 @@ function JahrInZahlen() {
   const offen = (d.data?.offen ?? []).reduce((s, o) => s + o.offen, 0);
 
   return (
-    <div style={DIAGRAMM_RAHMEN}>
+    <>
       <div style={{ margin: '0.5rem 0 1rem' }}>{eigen ? <Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
         <HeaderKpi label="Kosten gesamt" value={eur(sum((m) => m.kosten))} />
@@ -170,6 +170,6 @@ function JahrInZahlen() {
         {!eigen && <>„davon Mieter“ ist der Anteil der vermieteten Wohnungen nach den Verteilerschlüsseln; der Rest (Eigennutzung, Leerstand) bleibt beim Vermieter.</>}
         {eigen && 'Versorgungsverträge zählen mit ihren aus den Ablesungen berechneten Kosten.'}
       </p>
-    </div>
+    </>
   );
 }

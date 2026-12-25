@@ -109,14 +109,16 @@ export async function verteilungFuer(o: number, von: string, bis: string): Promi
 }
 
 /** geleistete Nebenkosten-Abschläge je Mietverhältnis (Leistungsmonat im Zeitraum) */
-export async function vorauszahlungen(o: number, von: string, bis: string): Promise<Map<number, number>> {
-  const rows = await sql`select z.vertrag_id, sum(z.anteil_nk)::float8 as nk
+export async function vorauszahlungen(o: number, von: string, bis: string): Promise<Map<number, { nk: number; angenommen: number }>> {
+  const rows = await sql`select z.vertrag_id, sum(z.anteil_nk)::float8 as nk, coalesce(sum(z.anteil_nk) filter (where z.angenommen), 0)::float8 as angenommen
                            from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
                           where e.objekt_id = ${o} and z.monat between ${von} and ${bis} group by z.vertrag_id`;
-  return new Map(rows.map((r) => [r.vertrag_id as number, r.nk as number]));
+  return new Map(rows.map((r) => [r.vertrag_id as number, { nk: r.nk as number, angenommen: r.angenommen as number }]));
 }
 
-export interface AbrechnungVorschau extends Abrechnung { nummer: string; name: string; einheit: string; sollNk: number }
+export interface AbrechnungVorschau extends Abrechnung { nummer: string; name: string; einheit: string; sollNk: number;
+  /** Teil der Vorauszahlungen, der nur angenommen ist (automatisch gebucht, nicht bestätigt) – sperrt das Festschreiben */
+  angenommenNk: number }
 
 /** hinterlegte Abrechnungszeiträume (Jahre ohne Eintrag = Kalenderjahr) */
 export async function zeitraeumeLesen(o: number): Promise<Zeitraum[]> {
@@ -140,7 +142,7 @@ export async function abrechnungJahr(o: number, jahr: number): Promise<{ zeitrau
   const abrechnungen = vertraege
     .filter((v) => v.beginn <= bis && (!v.ende || v.ende >= von))
     .map((v) => ({
-      ...abrechnen(verteilung, v, vz.get(v.id) ?? 0), nummer: v.nummer, name: v.name, einheit: v.einheit,
+      ...abrechnen(verteilung, v, vz.get(v.id)?.nk ?? 0), angenommenNk: r2(vz.get(v.id)?.angenommen ?? 0), nummer: v.nummer, name: v.name, einheit: v.einheit,
       sollNk: r2(monate.reduce((s, m) => s + sollMonat(v, m).nk, 0)),
     }));
   return { zeitraum, verteilung, abrechnungen };
@@ -195,7 +197,9 @@ export async function uebersicht(o: number, jahr: number) {
       const zeilen = ist.filter((x) => x.vertrag_id === v.id && x.monat <= stichtag);
       const bezahlt = zeilen.reduce((s, x) => s + x.betrag, 0);
       return { vertrag_id: v.id, nummer: v.nummer, name: v.name, einheit: v.einheit, soll: r2(soll), ist: r2(bezahlt), offen: r2(soll - bezahlt),
-        angenommen: r2(zeilen.reduce((s, x) => s + x.angenommen, 0)) };
+        angenommen: r2(zeilen.reduce((s, x) => s + x.angenommen, 0)),
+        /** Eingang des laufenden Monats – vor dem 6. gilt dessen Miete noch nicht als offen */
+        istMonat: r2(zeilen.filter((x) => x.monat === monatsErster(heute)).reduce((s, x) => s + x.betrag, 0)) };
     });
   return { jahr, monate, offen };
 }

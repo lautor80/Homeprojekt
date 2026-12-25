@@ -26,7 +26,8 @@ export function faelligeMonate(v: Pick<VertragZeile, 'beginn' | 'ende' | 'kondit
   if (!v.auto_ab || v.auto_ab > heute) return [];
   return monateImZeitraum(v.auto_ab, heute).filter((m) => {
     const s = sollMonat(v as VertragZeile, m);
-    return buchungstag(m) <= heute && !erledigt.has(m) && s.miete + s.nk > 0;
+    // im ersten Monat nicht vor dem Mietbeginn
+    return buchungstag(m) <= heute && v.beginn <= heute && !erledigt.has(m) && s.miete + s.nk > 0;
   });
 }
 
@@ -89,12 +90,15 @@ export const MIETE_AUTO_JOBS: JobDef[] = [{
   ausfuehren: async (ctx) => {
     const gebucht: Gebucht[] = [];
     let angepasst = 0;
+    const fehler: string[] = [];
     for (const h of (await haeuserLesen()).filter((x) => x.nutzung === 'vermietet')) {
-      const r = await withChange({ userId: ctx.von.id, username: ctx.von.name }, (tx) => mietenAnnehmen(tx, h.id, tagHeute()));
-      gebucht.push(...r.gebucht);
-      angepasst += r.angepasst;
+      try {
+        const r = await withChange({ userId: ctx.von.id, username: ctx.von.name }, (tx) => mietenAnnehmen(tx, h.id, tagHeute()));
+        gebucht.push(...r.gebucht);
+        angepasst += r.angepasst;
+      } catch (e) { fehler.push(`${h.bezeichnung}: ${(e as Error).message}`); } // die anderen Häuser trotzdem buchen
     }
-    if (!gebucht.length && !angepasst) { ctx.leer(); return 'Nichts zu buchen.'; }
+    if (!gebucht.length && !angepasst && !fehler.length) { ctx.leer(); return 'Nichts zu buchen.'; }
     for (const g of gebucht) ctx.log(`${g.name}, ${g.monat.slice(5, 7)}/${g.monat.slice(0, 4)}: ${g.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € angenommen`);
     if (gebucht.length) {
       for (const userId of await benutzerMitRecht(RECHT)) {
@@ -108,6 +112,7 @@ export const MIETE_AUTO_JOBS: JobDef[] = [{
         });
       }
     }
+    if (fehler.length) throw new Error(`Nicht gebucht: ${fehler.join('; ')}`);
     return `${gebucht.length} Mieteingänge angenommen${angepasst ? `, ${angepasst} an die geänderte Miete angepasst` : ''}`;
   },
 }];

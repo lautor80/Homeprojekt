@@ -53,6 +53,7 @@ test('Fällige Monate: ab dem 3., erst ab Automatik-Beginn, nicht doppelt, nicht
   assert.deepEqual(faelligeMonate(v as never, new Set(), '2025-03-02'), ['2025-02-01']);
   assert.deepEqual(faelligeMonate(v as never, new Set(), '2025-03-03'), ['2025-02-01', '2025-03-01']);
   assert.deepEqual(faelligeMonate(v as never, new Set(['2025-02-01']), '2025-07-10'), ['2025-03-01', '2025-04-01']);
+  assert.deepEqual(faelligeMonate({ ...v, auto_ab: '2025-01-01' } as never, new Set(), '2025-01-14'), [], 'nicht vor dem Mietbeginn');
   assert.deepEqual(faelligeMonate({ ...v, auto_ab: null } as never, new Set(), '2025-07-10'), []);
 });
 
@@ -103,6 +104,8 @@ test('Automatische Mieten von der Annahme bis zur Abrechnung', async () => {
   const april = (await im('2025-04-01'))[0].id;
   ok(await c('POST', `${M}/zahlungen/${april}/fehlt`, {}));
   await lauf('2025-04-11');
+  const soll = ok(await c('GET', `${M}/soll?monat=2025-04-01`))[0];
+  assert.deepEqual([soll.bezahlt, soll.angenommen, soll.fehlt], [0, false, true], '„Monat buchen“ wählt den Monat nicht vor');
   assert.equal((await im('2025-04-01')).length, 0);
   // gelöschte Annahme kommt ebenfalls nicht wieder
   await lauf('2025-05-03');
@@ -118,11 +121,12 @@ test('Automatische Mieten von der Annahme bis zur Abrechnung', async () => {
   // Übersicht: offene Punkte, Mietkonto weist die Annahmen getrennt aus
   const ck = ok(await c('GET', `${M}/cockpit`));
   assert.equal(ck.haeuser.length, 1);
-  assert.equal(ck.automatisch.length, 6);
+  assert.equal(ck.automatisch.length, 0, 'ältere Annahmen stehen nur in den Mieteinnahmen');
   assert.ok(ck.aufgaben.some((a: { key: string }) => a.key === 'MIETE_ANGENOMMEN:1'));
   assert.equal(ok(await c('GET', `${M}/uebersicht?jahr=2025`)).offen[0].angenommen, 5400);
 
   // Festschreiben erst nach dem Bestätigen
+  assert.equal(ok(await c('GET', `${M}/abrechnung?jahr=2025`)).abrechnungen[0].angenommenNk, 1200);
   const zu = () => c('POST', `${M}/abrechnung/festschreiben`, { jahr: 2025, vertrag_id: v });
   const gesperrt = await zu();
   assert.equal(gesperrt.status, 400);
