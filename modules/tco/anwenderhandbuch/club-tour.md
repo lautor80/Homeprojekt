@@ -24,7 +24,7 @@ Du: zuschauen, Trainingspunkte sammeln, Skills freischalten
 Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritten an. Die Reiter **Training**, **Turniere** und **Rangliste** kannst du schon vorher nutzen.
 
 1. **Identität:** zuerst **Spielerin** oder **Spieler** wählen (Pflicht, ohne die Wahl geht es nicht weiter). Dann **Spielername** (3 bis 24 Zeichen, jeder Name kommt nur einmal vor), **Schlaghand**, **Rückhand** und bis zu drei **Charakterzüge**. **Weiter**.
-2. **Aussehen:** **Hautton**, **Haarfarbe**, **Frisur**, **Statur**, **Größe**, **Outfit** und **Schläger**. Eine Spielerin wählt beim **Unterteil** außerdem **Rock** oder **Hose**. Rechts dreht sich die Figur, jede Änderung siehst du sofort. Am Anfang sind zwei Outfits frei, die anderen tragen ein Schloss (siehe „Outfits freischalten“). **Weiter**.
+2. **Aussehen:** **Hautton**, **Haarfarbe**, **Frisur**, **Statur**, **Größe**, ein Outfit aus der **Vereinskollektion** und **Schläger**. Eine Spielerin wählt beim **Unterteil** außerdem **Rock** oder **Kurze Hose**. Rechts dreht sich die Figur, jede Änderung siehst du sofort. Am Anfang sind zwei Shirts frei, die anderen Stücke tragen ein Schloss (siehe „Vereinskollektion freischalten“). **Weiter**.
 3. **Spielertyp:** **Spielstil** wählen und 40 Startpunkte auf die Fähigkeiten verteilen. **Spielerin anlegen** oder **Spieler anlegen**.
 
 | Feld | Bedeutung |
@@ -44,13 +44,14 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 
 | Bereich | Was du siehst |
 |---|---|
-| Spielerkarte | deine Figur, dein Platz in der **Rangliste**, deine Punkte, die **Stärke** in Sternen, **Kraft** und **Form**, Titel und Bilanz |
+| Spielerkarte | deine Figur, dein Platz in der **Rangliste**, deine Punkte, die **Stärke** in Sternen, **Kraft** und **Form**, Titel, Tassen und Bilanz |
 | **Fähigkeiten** | 17 Werte in den Gruppen **Technik**, **Körper** und **Kopf**. Der Knopf **+1** steigert einen Wert und zeigt, was das kostet |
 | **Profil** | Netzdiagramm: Wo liegen die Stärken deines Spielers? Darunter **Deine Figur im Training**: so stark steht sie im Reiter **Training** auf dem Platz |
 | **Coach** | dein Coach mit Spezialgebiet, Wirkung und einem Spruch. **Coach wechseln** zeigt alle zehn Coaches |
 | **Nächstes Turnier** | Anmelden, Abmelden und **Matchplan** |
 | **Training diese Woche** | so viele Trainingspunkte hast du in dieser Woche schon gesammelt |
 | **Echtes Tennis** | Gutschriften für Platzbuchungen, Trainerstunden, Siege und eine bessere Leistungsklasse |
+| **Sammelstücke** | das Regal mit deinen Tassen (siehe „Sammelstücke“) |
 | **Dein nächstes Spiel** | Gegner und Beginn. Läuft das Spiel oder ist es vorbei, öffnet **Zum Spiel** die 3D-Ansicht |
 
 - **Kraft:** Jede Runde kostet Kraft, lange Spiele mehr. Jeden Tag kommt etwas zurück. Ein müder Spieler läuft schlechter. Eine Woche Pause kann sich also lohnen.
@@ -171,29 +172,86 @@ Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal sc
 - **So geht es:** Reiter **Rangliste**. Deine Zeile ist hervorgehoben. Der Pfeil zeigt, um wie viele Plätze sich ein Spieler seit der letzten Woche bewegt hat.
 - **So wird gezählt:** Punkte je Runde und Kategorie nach dem Muster der ATP-Tour. Es zählen deine besten 18 Turniere der letzten 52 Wochen. Wer in der ersten Runde verliert, bekommt keine Punkte.
 - **Rechts:** deine Punkte und deine Ergebnisse der letzten Wochen.
+- **Tassen:** Die Spalte zeigt, wie viele Turniere ein Spieler gewonnen hat. Auf dem Handy fehlt die Spalte.
 
 ### Umkleide
 
-![Umkleide: Name, Aussehen, Outfit und Schläger ändern, rechts die Vorschau](bilder/club-tour-umkleide.png)
+![Umkleide: Name und Aussehen ändern, darunter die Vereinskollektion, rechts die Vorschau](bilder/club-tour-umkleide.png)
 
-- **So geht es:** Reiter **Umkleide**, **Spielername** oder Aussehen ändern, **Speichern**. Hier wechselst du auch zwischen **Spielerin** und **Spieler** und wählst als Spielerin **Rock** oder **Hose**.
+- **So geht es:** Reiter **Umkleide**, **Spielername** oder Aussehen ändern, **Speichern**. Hier wechselst du auch zwischen **Spielerin** und **Spieler** und wählst als Spielerin **Rock** oder **Kurze Hose**.
 - **Danach:** Der neue Name steht im Tableau und in der Rangliste.
 
-### Outfits freischalten
+### Vereinskollektion freischalten
 
-![Umkleide: freie Outfits und gesperrte Outfits mit Schloss und Bedingung](bilder/club-tour-umkleide.png)
+![Umkleide: die Vereinskollektion in Gruppen, freie Stücke und gesperrte Stücke mit Schloss, Bedingung und Fortschritt](bilder/club-tour-kollektion.png)
 
-Zwei Outfits sind von Anfang an frei. Die anderen verdienst du dir auf der Tour. Ein gesperrtes Outfit trägt ein Schloss, darunter steht die Bedingung. Es lässt sich nicht wählen.
+Deine Figur trägt Stücke nach dem Vorbild des Fanshops. Die Drucke sind nachgezeichnet. Zwei Shirts sind von Anfang an frei. Alle anderen Stücke verdienst du dir auf der Tour.
 
-| Outfit | So schaltest du es frei |
+- **So geht es:** Reiter **Umkleide**, unter **Vereinskollektion** ein Stück anklicken, **Speichern**. Die Stücke stehen in den Gruppen **Shirts**, **Hoodies & Sweatshirts**, **Jacken** und **Kopfbedeckung**.
+- **Gesperrte Stücke:** Sie tragen ein Schloss. Darunter steht, wie du sie freischaltest und was noch fehlt, zum Beispiel „noch 2 Turniere“.
+- **Anprobe:** Klickst du ein gesperrtes Stück an, trägt es deine Figur in der Vorschau. Gespeichert wird es nicht. Ein zweiter Klick beendet die Anprobe.
+- **Rücken:** Manche Stücke haben den Druck auf dem Rücken. Die Figur dreht sich, so siehst du beide Seiten.
+- **Kopfbedeckung:** **Ohne** oder eine Mütze. Die Mütze passt zu jeder Frisur.
+- **Unterteil:** Nach 4 gespielten Turnieren gibt es beim **Unterteil** zusätzlich die lange Hose **Sweatpants Slim**. Die Jacke **Zipper Basic** hat immer die lange Hose.
+- **Fanshop:** Der Link **Im Fanshop ansehen** unter der Kollektion öffnet den Fanshop des Vereins in einem neuen Tab. Dort gibt es die echten Stücke.
+
+| Stück | Gruppe | Druck | So schaltest du es frei |
+|---|---|---|---|
+| **Shirt Glory** | Shirts | Vereinslogo in Weiß | Von Anfang an frei |
+| **Trainingsshirt** | Shirts | Emblem in Rot, Kragen neongelb | Von Anfang an frei |
+| **T-Shirt Oversized Light** | Shirts | kleines Emblem in Schwarz | Spiele dein erstes Turnier |
+| **Poloshirt Regular Basic** | Shirts | Emblem in Weiß, weißer Kragen | Gewinne dein erstes Spiel |
+| **T-Shirt Regular Established** | Shirts | „1971“ in Weiß und Rot | Spiele 2 Turniere |
+| **T-Shirt Boxy Hype** | Shirts | rotes Oval mit Schriftzug | Gewinne 3 Spiele |
+| **T-Shirt Regular Classic** | Shirts | großes Emblem in Weiß | Gewinne 5 Spiele |
+| **T-Shirt Regular Urban** | Shirts | „TENNIS CLUB“ in Rot auf dem Rücken | Spiele 6 Turniere |
+| **T-Shirt Oversized Pitch** | Shirts | Sandplatz auf dem Rücken | Spiele 9 Turniere |
+| **T-Shirt Regular Joachim** | Shirts | rote Querstreifen | Gewinne 12 Spiele |
+| **T-Shirt Regular Adrian** | Shirts | große „71“ in Weiß | Gewinne 20 Spiele |
+| **T-Shirt Oversized Club** | Shirts | „Sunday Tennis Club“ auf dem Rücken | Hol dir eine Gutschrift aus echtem Tennis |
+| **Shirt Liebe** | Shirts | „Oberthal Liebe“ in Weiß | Sammle 10 Gutschriften aus echtem Tennis |
+| **Meister-Trikot** | Shirts | Gold mit Pokal – nur auf der Tour | Gewinne ein Turnier |
+| **Sweatshirt Regular Origin** | Hoodies & Sweatshirts | kleines Emblem in Weiß | Spiele 3 Turniere |
+| **Hoodie Regular Hype** | Hoodies & Sweatshirts | rotes Oval mit Schriftzug | Gewinne 8 Spiele |
+| **Hoodie Heavyweight Signature** | Hoodies & Sweatshirts | „Since 1971“ auf dem Rücken | Erreiche ein Halbfinale |
+| **Sweatshirt Oversized Wavy** | Hoodies & Sweatshirts | Schriftzug in Wellen auf dem Rücken | Erreiche 3-mal ein Halbfinale |
+| **Hoodie Glory** | Hoodies & Sweatshirts | Vereinslogo in Weiß | Erreiche ein Finale |
+| **Hoodie Regular Classic** | Hoodies & Sweatshirts | großes Emblem in Weiß | Gewinne ein Turnier |
+| **Hoodie Regular Core** | Hoodies & Sweatshirts | Schrift im Kreis auf dem Rücken | Gewinne 3 Turniere |
+| **Sweatshirt Christmas** | Hoodies & Sweatshirts | Strickmuster in Weiß | Spiele ein Turnier im Dezember |
+| **Zipper Basic** | Jacken | Emblem in Weiß, mit langer Hose | Spiele 5 Turniere |
+| **Fleecejacke Explore** | Jacken | Emblem in Weiß | Spiele 12 Turniere |
+| **Softshelljacke Regular Basic** | Jacken | Emblem in Weiß, roter Reißverschluss | Stehe unter den besten 10 der Rangliste |
+| **Windbreaker** | Jacken | großes Emblem Ton in Ton auf dem Rücken | Stehe unter den besten 3 der Rangliste |
+| **Beanie All Black** | Kopfbedeckung | schwarz | Spiele 2 Turniere |
+| **Beanie Grau** | Kopfbedeckung | grau | Gewinne 6 Spiele |
+| **Beanie Sticklogo** | Kopfbedeckung | rot mit Emblem | Erreiche 2-mal ein Halbfinale |
+| **Bommelmütze Patch** | Kopfbedeckung | rot-weiß mit Bommel | Spiele 15 Turniere |
+| **Sweatpants Slim** | Unterteil | lange Hose, schwarz | Spiele 4 Turniere |
+
+- **Was zählt:** Ein Turnier zählt als gespielt, sobald dein Ergebnis im Tableau steht. „Im Dezember“ heißt: Die Turnierwoche beginnt im Dezember. Gutschriften aus echtem Tennis stehen auf **Mein Spieler** in der Karte **Echtes Tennis**.
+- **Früher gewählte Outfits:** Wer schon ein Outfit trug, trägt jetzt das Stück der Kollektion an seiner Stelle. Niemand verliert etwas.
+
+![Anprobe: Ein gesperrter Hoodie an der Figur, darunter der Hinweis, dass er nicht gespeichert wird](bilder/club-tour-anprobe.png)
+
+### Sammelstücke
+
+![Karte Sammelstücke auf Mein Spieler: gewonnene Tassen im Regal, daneben leere Plätze mit dem Weg zur Tasse](bilder/club-tour-sammelstuecke.png)
+
+Tassen sind Sammelstücke. Du bekommst sie nur, wenn du ein Turnier gewinnst. Kaufen oder im Training verdienen kannst du sie nicht.
+
+- **So geht es:** Reiter **Mein Spieler**, ganz unten die Karte **Sammelstücke**. Unter jeder Tasse stehen ihr Name, das Turnier und der Tag des Sieges.
+- **Leere Plätze:** Sie zeigen, welche Tassen dir noch fehlen und wie du sie gewinnst.
+
+| Tasse | So gewinnst du sie |
 |---|---|
-| **Vereinsshirt**, **Trainingsshirt weiß** | von Anfang an frei |
-| **Polo navy** | dein erstes Spiel gewinnen |
-| **Trainingsjacke** | 5 Turniere spielen |
-| **Heavyweight Hoodie grau** | ein Halbfinale erreichen |
-| **Meister-Trikot gold** | ein Turnier gewinnen |
+| **Tasse** mit dem Namen des Turniers (weiß, rot oder schwarz) | ein 250er-, 500er- oder 1000er-Turnier gewinnen |
+| **Sammlertasse** mit Jahr | ein 2000er-Turnier gewinnen |
+| **Weihnachtstasse** mit Jahr | das Turnier in der Woche mit dem 24. Dezember gewinnen |
 
-- **Fanshop:** Der Link **Im Fanshop ansehen** unter den Outfits öffnet den Fanshop des Vereins in einem neuen Tab. Dort gibt es die echte Vereinskollektion.
+- **Jeder Sieg zählt:** Für jeden Turniersieg gibt es eine Tasse, auch für Siege aus früheren Wochen. Gewinnst du dasselbe Turnier noch einmal, kommt eine weitere Tasse dazu.
+- **Finale verloren:** Dann gibt es keine Tasse.
+- **Wann sie erscheint:** sobald das Finale im Tableau steht, also eine halbe Stunde nach Spielbeginn.
 
 ### Spielernamen pflegen (Vorstand)
 

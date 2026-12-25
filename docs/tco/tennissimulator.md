@@ -3,7 +3,9 @@
 Kein eigener Menüpunkt mehr: Der Simulator ist der Reiter **Training** der App **Mein Bereich → Club-Tour** (`/tco/tour`,
 Recht `tco.tour:edit`, siehe [club-tour.md](club-tour.md)). Ein Tennisspiel im Browser, das die
 **taktische Entscheidung** trainiert: Die Figur läuft und trifft von selbst, der Spieler wählt Schlagart, Ziel, den Weg ans Netz
-und die eigene Stellung. Bewertet wird die Entscheidung, nicht das Ergebnis.
+und die eigene Stellung. Bewertet wird die Entscheidung, nicht das Ergebnis. Auf den Schwierigkeitsgraden „Fortgeschritten“
+und „Profi“ trifft und läuft der Spieler zusätzlich selbst (siehe unten). Die Turnierspiele der Club-Tour rechnet weiterhin
+der Server; selbst zu spielen ist eine Möglichkeit, keine Pflicht.
 
 **Eine App, ein Recht (Migration `268_tour_eine_app.sql`):** Das frühere Recht `tco.tennis:edit` und die App
 „Tennissimulator“ in Menü, Kacheln und Rollenpflege gibt es nicht mehr. Die Migration gibt jeder Rolle mit dem alten Recht
@@ -18,7 +20,7 @@ Tour-Spieler.
 
 | Spielart | Ablauf |
 |---|---|
-| **Training** | acht Übungen zu typischen Lagen (Cross-Duell, kurzer Ball, Bedrängnis, Passierball, Volley, Stopp, Aufschlag plus eins, Return), je 8 Durchgänge. Das Spiel hält an, bewertet wird die Schlüsselentscheidung; Merksatz nach jedem Punkt, 0 bis 3 Sterne (ab 50, 70, 85) |
+| **Training** | acht Übungen zu typischen Lagen (Cross-Duell, kurzer Ball, Bedrängnis, Passierball, Volley, Stopp, Aufschlag plus eins, Return), je 8 Durchgänge, jede mit einem **Schwerpunkt** (siehe unten). Das Spiel hält an, bewertet wird die Schlüsselentscheidung; Merksatz nach jedem Punkt, 0 bis 3 Sterne (ab 50, 70, 85) |
 | **Coaching** | Match mit Coach: hält vor jedem eigenen Schlag an, zeigt Ampel (Verteidigen, Aufbauen, Angreifen), Zielzonen auf dem Platz und bis zu drei Empfehlungen mit Begründung; „Noch einmal“ wiederholt den Punkt mit demselben Zufall |
 | **Match** | freies Spiel, Zeit zum Entscheiden wählbar (Anhalten, Zeitlupe, Echtzeit); der Coach bewertet im Hintergrund, Auswertung am Ende |
 
@@ -27,6 +29,91 @@ Spielstil, Stärken und Schwächen). Die eigene Figur ist im Reiter „Training�
 Stärken aus den Fähigkeiten (`profil()` der Club-Tour) und Aussehen – ein eigenes „Mein Profil“ gibt es dort nicht mehr
 (siehe `docs/tco/club-tour.md`, „Ein Profil“). Ohne Tour-Spieler: Standardfigur und Hinweis „Spieler anlegen“. Plätze: Sandplatz, Tennishalle,
 Hartplatz am Abend (unterschiedlicher Absprung). Länge: Tiebreak bis 7, Kurzsatz bis 4, ein Satz, zwei Gewinnsätze mit Match-Tiebreak.
+
+## Schwerpunkte der Übungen
+
+Jede Übung hat einen Schwerpunkt (`Schwerpunkt` in `logik/uebungen.ts`) mit fester Regel für den **ganzen Ballwechsel**:
+
+- **Partner:** `gegnerWahl(l, u, r, nur)` wählt nur unter den Schlägen, die `schwerpunkt.partner` zulässt (bleibt keiner übrig,
+  gelten alle); `partnerStellung` setzt bei Bedarf seine Stellung. Vorher hielt sich nur das Zuspiel an die Übung, danach
+  spielte der Partner frei.
+- **Spieler:** `schwerpunkt.pruefen` prüft die gewählte Lösung (Schlagart, Ziel, Netz) im Augenblick des Treffens,
+  `schwerpunkt.stellung` die gewählte Stellung. Bei Missachtung endet der Punkt sofort für den Partner (`Punkt.verstoss`,
+  Ereignis `verstoss`, Punktende „Schwerpunkt Cross: Dein Ball ging longline – Punkt weg.“). Geprüft wird die **Entscheidung**,
+  nicht wo der Ball durch die Streuung landet.
+- **Bewertung:** Der Verstoß zählt als Schlüsselentscheidung mit 0 Punkten (`Urteil` „Schwerpunkt verlassen“, `ausgang:
+  'verstoss'`), die Auswertung nennt die Zahl der Verstöße. Der Coach rechnet in einer Übung nur mit Lösungen innerhalb des
+  Schwerpunkts (`analysieren(l, u, nur)` über `Punkt.erlaubt`): Empfehlung, Zielzonen und Bestwert widersprechen der Regel nie.
+- **Warnung:** Nach der Wahl zeigt der Platz „Außerhalb des Schwerpunkts: …“ (`Punkt.verstossBei`); bis zum Treffen lässt sich
+  die Wahl noch ändern.
+
+| Übung | Schwerpunkt | Partner (jeder Schlag) | Punkt weg, wenn |
+|---|---|---|---|
+| Cross-Duell | Cross | lang cross in die Ecke des Zuspiels (Topspin oder Slice, Ziel mindestens 2,4 m seitlich und 9 m tief), nie ans Netz | Ziel nicht in der Cross-Hälfte (weniger als 1,1 m jenseits der Mitte: „durch die Mitte“, sonst „longline“), Stopp oder „Ans Netz“ – bei **jedem** eigenen Schlag. Fünf eigene Bälle im Schwerpunkt gewinnen den Punkt („Schwerpunkt gehalten“) |
+| Der kurze Ball | Angriff | verteidigt von der Grundlinie: nie ans Netz, kein Stopp | erster Schlag ist Stopp, Lob oder kürzer als 7 m |
+| In Bedrängnis | Befreien | greift weiter an: Topspin oder Druckschlag lang in die Ecken, nie ans Netz | beim ersten Schlag und solange die Ampel auf „Verteidigen“ steht: Druckschlag, Stopp oder kürzer als 7 m |
+| Passierball | Passierball | rückt mit jedem Ball ans Netz auf (außer aus dem Volley oder von weiter als 10,4 m), kein Stopp, kein Lob | solange der Partner am Netz steht (Ziel seiner Laufbahn näher als 7 m): Stopp oder „Ans Netz“ |
+| Am Netz | Am Netz | bleibt hinten und passiert (auch Lob), kein Stopp | eigene Stellung vom Netz hinter 7 m getippt |
+| Stopp erkennen | Stopp | nur Topspin, Slice, Lob, nie ans Netz; stellt sich nach Schlägen von hinter der Grundlinie wieder auf 14,6 m | erster Schlag ist kein Stopp |
+| Aufschlag plus eins | Aufschlag plus eins | bleibt hinten, kein Stopp | erster Schlag nach dem Aufschlag ist Stopp, Lob oder (außer als Volley) kürzer als 7 m |
+| Return | Return | schlägt auf, bleibt danach hinten, kein Stopp | Return ist ein Stopp oder kürzer als 8 m |
+
+Dieselbe Tabelle zeigt die Startseite („Alle Regeln ansehen“, aus `partnerText` und `verstossText`). Tests: je Übung über
+mehrere Saaten jeder Schlag des Partners gegen eine zweite, im Test aufgeschriebene Regel; je Übung jeder Verstoß mit Meldung,
+Punktverlust und 0 Punkten.
+
+## Schwierigkeitsgrad
+
+`logik/grad.ts`, gewählt auf der Startseite, je Benutzer gemerkt (`einst.grad`), gilt für Training, Coaching und Match.
+
+| Grad | Zusätzlich zur Entscheidung |
+|---|---|
+| **Einsteiger** (Vorgabe) | nichts: Die Figur läuft und trifft von selbst. Der Ablauf ist Bit für Bit der bisherige (Test mit festem Fingerabdruck) |
+| **Fortgeschritten** | **Treffen:** Nach der Entscheidung im Treffmoment tippen (Platz, Kreis „Treffen“ oder Leertaste) |
+| **Profi** | Treffen und **Loslaufen:** nach dem Schlag des Gegners die eigene Hälfte auf der Seite des Balls antippen (Pfeiltasten) |
+
+Beides sind ausdrückliche Eingaben in den Motor; ohne sie rechnet er unverändert. Die Spiele der Club-Tour (`tour/duell.ts`,
+Server) setzen sie nie.
+
+**Treffen** (`treffGuete(delta)` → `ausfuehren(…, treffen)`; `delta` = Sekunden zu früh oder zu spät):
+
+| Abstand zum Treffmoment | Stufe | Tempo | Streuung | Länge |
+|---|---|---|---|---|
+| bis 0,08 s | perfekt | × 1,08 | × 0,8 | × 1 |
+| bis 0,18 s | gut | × 1 | × 1 | × 1 (genau der Schlag von selbst) |
+| bis 0,45 s | zu früh / zu spät | × 0,9 bis × 0,7 | × 1,3 bis × 1,9 | × 0,94 bis × 0,8 (gleitend, nicht beim Stopp) |
+| darüber oder gar nicht | Rahmen | Ball ins Netz, Punktende „Nicht getroffen“ (erster Aufschlag: zweiter Aufschlag) | | |
+
+Fair auf dem Handy: Die Entscheidung fällt wie bisher vorher (das Spiel hält dafür an). Danach bleiben mindestens 0,75 s bis
+zum Treffmoment – ist der Ball schon näher, läuft das Spiel so lange langsamer (`TIMING_VORLAUF`). Im Treffmoment wartet der
+Ball bis zu 0,45 s auf ein spätes Tippen. Gemessen wird in Spielzeit je Bild (höchstens 50 ms je Bild): Ein langsames Gerät
+verengt das Fenster nicht. Die Hilfe ist sichtbar, nicht hörbar: ein Ring schrumpft auf den Kreis „Treffen“, der im Fenster
+die Farbe wechselt; mit `prefers-reduced-motion` zählen stattdessen vier Punkte in Schritten herunter. Das Urteil des Coachs
+hängt nicht vom Treffen ab.
+
+**Loslaufen** (`Punkt.laufen(seite)` → `laufGuete(start, zeit, weg, druck, werte)`): Schlägt der Gegner, bleibt die eigene
+Figur auf ihrem Weg, bis der Spieler startet. Kommt der Ball mehr als 1 m neben die Figur, muss die Seite stimmen (sonst
+„Andere Seite!“, kein Start). Die ersten 0,25 s zählen nicht. Wer danach nicht später startet als die Figur von selbst (ihre
+Reaktionszeit, 0,2 bis 0,3 s), trifft unverändert; früher: bis 0,1 weniger Bedrängnis. Jede Verspätung von 4 % der Flugzeit
+kostet 0,1 Bedrängnis (`Kontakt.druck`) – damit rechnen Streuung, Tempo, Ampel und die Empfehlung des Coachs von selbst. Reicht
+die Zeit nicht mehr für den Weg (abzüglich 0,6 m Reichweite) oder startet der Spieler gar nicht, ist der Ball vorbei. Bei
+Flugzeiten unter 1 s (Volley, Reflex) und beim Return läuft die Figur von selbst. Solange nicht gestartet ist, hält das Spiel
+nicht für die Entscheidung an. „Eigene Hälfte antippen = Stellung nach dem eigenen Schlag“ bleibt.
+
+**Sterne und Trainingspunkte** gelten auf jedem Grad nach denselben Regeln (Taktik-Wert der Entscheidungen; der Server prüft
+wie bisher). Einen Bonus gibt es nicht: Das Treffen kostet auf den höheren Graden Punkte im Ballwechsel, aber nie Taktik-Wert.
+Gemerkt wird je Übung der höchste Grad, auf dem sie mit mindestens zwei Sternen gelang (`uebungen.<id>.grad`, Anzeige
+„geschafft als Profi“).
+
+## Anleitung
+
+`anleitung.ts` (Texte, Schritte, Zuspiele), `Anleitung.tsx` (Textseiten, Regeltabelle), `Platz` mit `lektion`. Startet beim
+ersten Besuch des Trainings von selbst (`tutorial` im Stand fehlt oder ist `false`) und jederzeit über „Anleitung“. Zwölf
+Schritte, jeder überspringbar: Willkommen – Schlag und Ziel – Was der Coach dir sagt – Ans Netz – Wo du stehst – Übungen und
+Schwerpunkt (Cross) – Drei Schwierigkeitsgrade – Selbst treffen – Selbst loslaufen – Die Club-Tour in Kürze – So wird dein
+Spieler stärker – Los geht es. Schritte auf dem Platz sind erfüllt mit dem ersten passenden Zug (`Lektion.ziel`); danach hält
+das Spiel an. „Fertig“, „Überspringen“ und „Anleitung beenden“ setzen `tutorial: true`. Die beiden Seiten zur Club-Tour stehen
+auch im Dialog „So funktioniert die Club-Tour“ (`tour/Hilfe.tsx`, Hilfe-Knopf im Kopf der Club-Tour).
 
 ## Aufbau
 
@@ -42,7 +129,9 @@ Alles unter `modules/tco/web/tennis/`. Die Logik kennt weder Browser noch Bildsc
 | `logik/coach.ts` | Ampel, Zielzonen, Empfehlungen mit Begründung (`analysieren`), Urteil über die eigene Wahl (`urteilen`), Auswertung (`bilanz`) |
 | `logik/ablauf.ts` | ein Punkt in Echtzeit: wer wann schlägt, Laufwege, Aufsprung, Fehler, Punktende |
 | `logik/zaehlen.ts` | Zählweise |
-| `logik/uebungen.ts` | die Übungen (Zuspiel, Merksatz, Zahl der bewerteten Entscheidungen) |
+| `logik/uebungen.ts` | die Übungen (Zuspiel, Merksatz, Zahl der bewerteten Entscheidungen) und ihre Schwerpunkte |
+| `logik/grad.ts` | Schwierigkeitsgrade: Güte des Treffens und des Loslaufens |
+| `anleitung.ts`, `Anleitung.tsx` | Anleitung und Kurzerklärung der Club-Tour |
 | `logik/spiel.ts` | Match, Coaching oder Training über mehrere Punkte |
 | `szene/` | 3D-Ansicht mit three.js: Platz und Umgebung (`welt.ts`), Spielfigur aus Modelldateien mit aufgenommenen Bewegungen und errechneten Schlägen (`figur.ts`, Lader `figurLader.ts`; einfache errechnete Figur `figurEinfach.ts` für Ballkinder, Linienrichter und als Ersatz, solange oder falls das Modell nicht lädt), Kamera, Ball, Zielzonen (`szene.ts`) |
 | `Platz.tsx`, `Tennis.tsx` | Spielfeld mit Bedienung und Anzeigen, Startseite mit Profil und Auswertung. `Tennis` hat die Eigenschaften `eingebettet` (Reiter der Club-Tour: Baustein `Eingebettet` des Seitenrahmens – Untertitel und Ton stehen in einer Kopfzeile, ein laufendes Spiel nutzt die Resthöhe), `onTrainingspunkt` (die Club-Tour lädt danach ihren Stand neu), `tourSpieler` (die eigene Figur; ersetzt eingebettet das gespeicherte Profil), `kopf` (Inhalt über der Startseite: Hinweis „Spieler anlegen“ oder Spruch des Coachs) und `wocheHoechstens` (Wochengrenze der Trainingspunkte). `Platz` bekommt mit `aussehen` das Aussehen der eigenen Figur. Knopf und Dialog „Mein Profil“ gibt es nur noch ohne `eingebettet` |
@@ -54,7 +143,9 @@ mitgebaut) steckt nur im nachgeladenen Stück der App, nicht im Startpaket.
 ## Server
 
 `GET` und `PUT /api/m/tco/tennis` (`modules/tco/server/tennis/routes.ts`, Recht `tco.tour:edit`): ein Dokument je Benutzer in `tco.tennis_stand`
-(Migration 265) mit Profil, eigenem Gegner, Einstellungen, Übungsständen und den letzten 30 Spielen. Das Profil darin wird im
+(Migration 265) mit Profil, eigenem Gegner, Einstellungen (darin `grad`: `einsteiger`, `fortgeschritten`, `profi`),
+Übungsständen (je Übung wahlweise `grad` 0 bis 2), den letzten 30 Spielen und `tutorial` (Anleitung gesehen). Die neuen Felder
+sind im Schema freiwillig: Ältere Stände bleiben gültig, eine Migration gibt es nicht. Das Profil darin wird im
 Reiter „Training“ nicht mehr benutzt (die Figur kommt vom Tour-Spieler); das Feld bleibt im Dokument, alte Stände bleiben gültig. Geprüft mit zod, höchstens
 40 kB, ohne Änderungsbeleg (Spielstände, keine Vereinsdaten). Keine neue Schnittstelle nach außen, kein neuer Dienst.
 
@@ -62,4 +153,6 @@ Reiter „Training“ nicht mehr benutzt (die Figur kommt vom Tour-Spieler); das
 
 - Der Coach rechnet mit einem Modell: Streuung, Lauftempo und Fehlerquoten sind aus der LK geschätzt, nicht gemessen.
 - Einzel, kein Doppel. Kein Spiel zweier Menschen gegeneinander.
-- Die Figur trifft immer; Technik und Timing werden bewusst nicht geübt.
+- Auf „Einsteiger“ trifft die Figur immer. Das Treffen der höheren Grade ist ein Geschicklichkeitsteil am Bildschirm, kein Techniktraining.
+- Beim Loslaufen zählt der Zeitpunkt und die Seite, nicht die genaue Stelle.
+- Der Schwerpunkt prüft die gewählte Lösung, nicht den tatsächlichen Aufsprung.

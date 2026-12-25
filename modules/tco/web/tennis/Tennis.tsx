@@ -8,11 +8,14 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
+import { ANLEITUNG } from './anleitung';
+import { AnleitungSeite, SchwerpunktRegeln } from './Anleitung';
 import { NOTEN, type Bilanz, type Note } from './logik/coach';
+import { GRADE, GRAD_IDS, gradNr, type GradId } from './logik/grad';
 import { BELAEGE, type BelagId } from './logik/platz';
 import type { Modus, Spiel, SpielOpt } from './logik/spiel';
 import { GEGNER, STILE, type Profil, type StilId } from './logik/spieler';
-import { DURCHGAENGE, UEBUNGEN, type Uebung } from './logik/uebungen';
+import { DURCHGAENGE, UEBUNGEN, uebungsGegner, type Uebung } from './logik/uebungen';
 import { FORMATE, type FormatId } from './logik/zaehlen';
 import { Platz } from './Platz';
 import { ZEITEN, vorgabe, zusammen, type Speicher, type Zeit } from './speicher';
@@ -30,6 +33,8 @@ import './tennis.css';
  * Spielstil, Stärken aus den Fähigkeiten (`profil()` der Club-Tour, ausgeruht und in normaler Form) und sein Aussehen. Ohne
  * Tour-Spieler übt man mit einer Standardfigur; `kopf` zeigt die Club-Tour über der Startseite (Hinweis „Spieler anlegen“
  * oder der Spruch des eigenen Coachs). Das gespeicherte Profil aus tco.tennis_stand gilt nur noch ohne Einbettung.
+ * Schwierigkeitsgrad (Einsteiger, Fortgeschritten, Profi) für alle drei Spielarten: auf der Startseite gewählt, je Benutzer
+ * gemerkt. Die Anleitung (`anleitung.ts`) startet beim ersten Besuch von selbst und jederzeit über den Knopf „Anleitung“.
  */
 const MODI: Record<Modus, { name: string; text: string; icon: string }> = {
   training: { name: 'Training', text: 'Übungen zu typischen Spielsituationen. Du entscheidest in Ruhe, der Coach bewertet die Schlüsselentscheidung.', icon: 'learning-assistant' },
@@ -51,12 +56,17 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
   const [profil, setProfil] = useState<'ich' | 'gegner' | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  const { ref, hoehe } = useRestHoehe<HTMLDivElement>([!!spiel], { unten: eingebettet ? 32 : 12, min: 360 });
+  /** Anleitung: laufender Schritt (null: keine Anleitung) */
+  const [anl, setAnl] = useState<number | null>(null);
+  const [regeln, setRegeln] = useState(false);
+  const aufPlatz = !!spiel || (anl !== null && !!ANLEITUNG[anl]?.platz);
+  const { ref, hoehe } = useRestHoehe<HTMLDivElement>([aufPlatz], { unten: eingebettet ? 32 : 12, min: 360 });
   const name = me.user.vorname || me.user.displayName || 'Du';
   const verein = String(me.settings['org.name'] ?? 'Tennisclub');
 
   useEffect(() => {
-    api.get<{ daten: Partial<Speicher> | null }>(`${TCO}/tennis`).then((r) => setD(zusammen(name, r.daten)))
+    // beim ersten Besuch (noch keine Anleitung gesehen) startet die Anleitung von selbst
+    api.get<{ daten: Partial<Speicher> | null }>(`${TCO}/tennis`).then((r) => { const neu = zusammen(name, r.daten); setD(neu); if (!neu.tutorial) setAnl(0); })
       .catch((e) => { setFehler(`Dein Stand konnte nicht geladen werden: ${(e as Error).message}`); setD(zusammen(name, null)); });
   }, [name]);
   const sichern = (neu: Speicher) => {
@@ -76,13 +86,15 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
   const einst = (e: Partial<Speicher['einst']>) => sichern({ ...d, einst: { ...d.einst, ...e } });
   const starten = (m: Modus, uebung?: Uebung) => {
     setErgebnis(null);
-    setSpiel({ opt: { modus: m, ich, gegner, belag: d.einst.belag, format: d.einst.format, uebung }, nr: Date.now() });
+    setSpiel({ opt: { modus: m, ich, gegner, belag: d.einst.belag, format: d.einst.format, uebung, grad: d.einst.grad }, nr: Date.now() });
   };
   const fertig = (s: Spiel) => {
     const o = s.o, b = s.bilanz();
     if (o.uebung) {
       const alt = d.uebungen[o.uebung.id], st = s.sterne;
-      sichern({ ...d, uebungen: { ...d.uebungen, [o.uebung.id]: { beste: Math.max(alt?.beste ?? 0, s.schnitt), sterne: Math.max(alt?.sterne ?? 0, st), versuche: (alt?.versuche ?? 0) + 1 } } });
+      // gemerkt wird auch der höchste Schwierigkeitsgrad, auf dem die Übung mit mindestens zwei Sternen gelang
+      const g = Math.max(alt?.grad ?? -1, st >= 2 ? gradNr(o.grad ?? 'einsteiger') : -1);
+      sichern({ ...d, uebungen: { ...d.uebungen, [o.uebung.id]: { beste: Math.max(alt?.beste ?? 0, s.schnitt), sterne: Math.max(alt?.sterne ?? 0, st), versuche: (alt?.versuche ?? 0) + 1, ...(g >= 0 ? { grad: g } : {}) } } });
       setErgebnis({ opt: o, bilanz: b, titel: o.uebung.name, text: `${s.gewonnen} von ${DURCHGAENGE} Punkten gewonnen`, sterne: st, schnitt: s.schnitt });
       // Club-Tour: Übungen bringen Trainingspunkte. Ob es einen Punkt gibt (Sterne, Wochengrenze, einmal je Übung und Tag), entscheidet der Server.
       if (st >= 1) {
@@ -102,6 +114,23 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
     setSpiel(null);
   };
 
+  const anlEnde = () => { setAnl(null); if (!d.tutorial) sichern({ ...d, tutorial: true }); };
+  const anlWeiter = () => setAnl((n) => (n === null || n >= ANLEITUNG.length - 1 ? n : n + 1));
+  if (anl !== null && !spiel) {
+    const sch = ANLEITUNG[anl], pl = sch.platz;
+    if (pl) {
+      return rahmen(
+        <div ref={ref} style={{ height: hoehe }}>
+          <Platz key={`anleitung-${anl}`} opt={{ modus: 'training', ich, gegner: uebungsGegner(pl.uebung), belag: d.einst.belag, format: 'kurz', uebung: pl.uebung, grad: pl.grad }} zeit="halt" ton={d.einst.ton} verein={verein}
+                 aussehen={eingebettet ? tourSpieler?.aussehen ?? null : undefined}
+                 lektion={{ schritt: `Schritt ${anl + 1} von ${ANLEITUNG.length}`, titel: sch.titel, text: pl.aufgabe, kurz: pl.kurz, ziel: pl.ziel, geschafft: pl.geschafft }}
+                 onLektion={anlWeiter} onFertig={anlWeiter} onAbbruch={anlEnde} />
+        </div>,
+        `Anleitung: ${sch.titel}`,
+      );
+    }
+    return rahmen(<AnleitungSeite nr={anl} onWeiter={anlWeiter} onZurueck={() => setAnl(Math.max(0, anl - 1))} onEnde={anlEnde} />, 'Anleitung');
+  }
   if (spiel) {
     return rahmen(
       <div ref={ref} style={{ height: hoehe }}>
@@ -125,9 +154,21 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
           ))}
         </div>
 
+        <section className="tco-tennis-block">
+          <Title level="H5">Schwierigkeitsgrad <span className="portal-muted portal-small">gilt für Training, Coaching und Match</span></Title>
+          <div className="tco-tennis-grade" role="radiogroup" aria-label="Schwierigkeitsgrad">
+            {GRAD_IDS.map((g: GradId) => (
+              <button key={g} type="button" role="radio" aria-checked={d.einst.grad === g} className="tco-tennis-grad" onClick={() => einst({ grad: g })}>
+                <b>{GRADE[g].name} <span>· {GRADE[g].kurz}</span></b><span>{GRADE[g].text}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
         {modus === 'training' ? (
           <section className="tco-tennis-block">
             <Title level="H5">Übungen <span className="portal-muted portal-small">{sterneGesamt} von {UEBUNGEN.length * 3} Sternen</span></Title>
+            <p className="portal-muted">Jede Übung hat einen Schwerpunkt. Dein Partner hält sich den ganzen Ballwechsel daran. Verlässt du ihn, ist der Punkt weg. <Button design="Transparent" onClick={() => setRegeln(true)}>Alle Regeln ansehen</Button></p>
             <div className="tco-tennis-uebungen">
               {UEBUNGEN.map((u) => {
                 const st = d.uebungen[u.id];
@@ -135,9 +176,10 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
                   <div key={u.id} className="tco-tennis-uebung">
                     <div><b>{u.name}</b><span className="portal-muted portal-small"> · {u.kurz} · Stufe {u.stufe}</span></div>
                     <p>{u.text}</p>
+                    <p className="portal-small"><b>Schwerpunkt {u.schwerpunkt.name}:</b> {u.schwerpunkt.regel}</p>
                     <div className="tco-tennis-uebung__fuss">
                       <RatingIndicator readonly max={3} value={st?.sterne ?? 0} accessibleName={`${st?.sterne ?? 0} von 3 Sternen`} />
-                      <span className="portal-muted portal-small">{st ? `Bestwert ${st.beste} · ${st.versuche}× gespielt` : 'noch nicht gespielt'}</span>
+                      <span className="portal-muted portal-small">{st ? `Bestwert ${st.beste} · ${st.versuche}× gespielt${st.grad !== undefined && GRAD_IDS[st.grad] ? ` · geschafft als ${GRADE[GRAD_IDS[st.grad]].name}` : ''}` : 'noch nicht gespielt'}</span>
                       <Button design="Emphasized" onClick={() => starten('training', u)}>Üben</Button>
                     </div>
                   </div>
@@ -193,16 +235,23 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
             <li><b>Ziel antippen:</b> auf die Hälfte des Gegners. Laufen und Treffen übernimmt deine Figur.</li>
             <li><b>Ans Netz:</b> einschalten, wenn du dem Ball nachrücken willst (Leertaste).</li>
             <li><b>Stellung:</b> Fliegt der Ball zum Gegner, tippst du auf deine Hälfte, wohin du dich stellst.</li>
+            <li><b>Fortgeschritten und Profi:</b> Du triffst selbst (auf den Platz oder den Kreis tippen, Leertaste), als Profi läufst du auch selbst los (eigene Hälfte antippen, Pfeiltasten).</li>
           </ol>
+          <div className="tco-tennis-zeile" style={{ justifyContent: 'flex-start' }}><Button icon="sys-help" onClick={() => setAnl(0)}>Anleitung am Platz starten</Button></div>
           <p className="portal-muted">Der Coach bewertet deine Entscheidung, nicht das Ergebnis: Ein guter Plan bleibt gut, auch wenn der Ball knapp im Aus landet.</p>
         </section>
       </div>
+      {regeln && (
+        <Dialog open headerText="Schwerpunkte der Übungen" onClose={() => setRegeln(false)} style={{ width: DIALOG_BREITE.L }} footer={<FussLeiste endContent={<Button design="Emphasized" onClick={() => setRegeln(false)}>Schließen</Button>} />}>
+          <SchwerpunktRegeln />
+        </Dialog>
+      )}
       {profil && <ProfilDialog art={profil} p={profil === 'ich' ? d.profil : d.eigener ?? { ...GEGNER[3], name: 'Mein Gegner' }} onClose={() => setProfil(null)}
                                onLoeschen={profil === 'gegner' && d.eigener ? () => { sichern({ ...d, eigener: null, einst: { ...d.einst, gegner: d.einst.gegner === 'eigener' ? 'bruno' : d.einst.gegner } }); setProfil(null); } : undefined}
                                onSichern={(p) => { sichern(profil === 'ich' ? { ...d, profil: p } : { ...d, eigener: p, einst: { ...d.einst, gegner: 'eigener' } }); setProfil(null); }} />}
     </>,
     'Taktik üben: Du entscheidest, die Figur läuft und schlägt',
-    <>{!eingebettet && <Button icon="customer" onClick={() => setProfil('ich')}>Mein Profil</Button>}<Label for="tn-ton" showColon={false}>Ton</Label><Switch id="tn-ton" checked={d.einst.ton} onChange={(e) => einst({ ton: e.target.checked })} accessibleName="Ton" tooltip="Ton an oder aus" /></>,
+    <><Button icon="sys-help" onClick={() => setAnl(0)}>Anleitung</Button>{!eingebettet && <Button icon="customer" onClick={() => setProfil('ich')}>Mein Profil</Button>}<Label for="tn-ton" showColon={false}>Ton</Label><Switch id="tn-ton" checked={d.einst.ton} onChange={(e) => einst({ ton: e.target.checked })} accessibleName="Ton" tooltip="Ton an oder aus" /></>,
   );
 }
 
@@ -224,7 +273,7 @@ function Auswertung({ e, onNochmal, onZu }: { e: Ergebnis; onNochmal: () => void
       <ul>{b.hinweise.map((h, i) => <li key={i}>{h}</li>)}</ul>
       {e.opt.uebung && <p><b>Merksatz:</b> {e.opt.uebung.merksatz}</p>}
       <div className="tco-tennis-zeile"><Button design="Emphasized" onClick={onNochmal}>Noch einmal</Button><Button onClick={onZu}>Schließen</Button></div>
-      <span className="portal-muted portal-small">{b.schlaege} Entscheidungen bewertet. Der Taktik-Wert (0 bis 100) sagt, wie nah deine Wahl an der besten Lösung war. {e.opt.uebung ? 'Ab 50 gibt es einen Stern, ab 70 zwei, ab 85 drei.' : ''}</span>
+      <span className="portal-muted portal-small">{b.schlaege} Entscheidungen bewertet. Der Taktik-Wert (0 bis 100) sagt, wie nah deine Wahl an der besten Lösung war. {e.opt.uebung ? 'Ab 50 gibt es einen Stern, ab 70 zwei, ab 85 drei.' : ''} Gespielt als {GRADE[e.opt.grad ?? 'einsteiger'].name}.</span>
     </section>
   );
 }

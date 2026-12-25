@@ -3,6 +3,7 @@ import {
   abstand, andere, AUFSCHLAG, BREITE, klemme, LAENGE, LINIE, misch, netzHoehe, normal, phi, vz,
   type Belag, type Punkt2, type Punkt3, type Seite, type Zufall,
 } from './platz';
+import type { Treffen } from './grad';
 import { bahnOrt, bahnTempo, laufZeit, werte, type Bahn, type Profil, type Werte } from './spieler';
 
 /**
@@ -136,8 +137,8 @@ export function returnStand(s: Seite, feld: 'einstand' | 'vorteil'): Punkt2 {
   return { x: (feld === 'einstand' ? 1 : -1) * vz(s) * 3.35, z: vz(s) * (LAENGE + 1.1) };
 }
 
-export function ballweg(l: Lage, wahl: Wahl, prof: Profil, belag: Belag): Ballweg {
-  const a = artWerte(l, wahl.art, W(prof), prof);
+export function ballweg(l: Lage, wahl: Wahl, prof: Profil, belag: Belag, tempo = 1): Ballweg {
+  const a0 = artWerte(l, wahl.art, W(prof), prof), a = tempo === 1 ? a0 : { ...a0, schnitt: a0.schnitt * tempo };
   let sicher = a.sicher;
   // Passierball: gegen einen Netzspieler so flach wie möglich
   if (wahl.art === 'lob') sicher = klemme(Math.abs(wahl.ziel.z) * 0.36, 2.2, 4.2);
@@ -311,8 +312,11 @@ export function moeglichkeiten(l: Lage): Wahl[] {
   return out;
 }
 
-export function alleBewerten(l: Lage, u: Umfeld): Bewertung[] {
-  return moeglichkeiten(l).map((w) => bewerten(l, w, u)).sort((a, b) => b.wert - a.wert);
+/** `nur`: nur diese Möglichkeiten (Schwerpunkt einer Übung); bleibt keine übrig, gelten alle */
+export function alleBewerten(l: Lage, u: Umfeld, nur?: (w: Wahl) => boolean): Bewertung[] {
+  let m = moeglichkeiten(l);
+  if (nur) { const e = m.filter(nur); if (e.length) m = e; }
+  return m.map((w) => bewerten(l, w, u)).sort((a, b) => b.wert - a.wert);
 }
 
 export type Ampel = 'verteidigung' | 'neutral' | 'angriff';
@@ -325,11 +329,14 @@ export function ampel(l: Lage): Ampel {
   return 'neutral';
 }
 
-/** Wahl des Computergegners: beste Werte, gefärbt durch Spielstil, verwackelt nach Spielstärke */
-export function gegnerWahl(l: Lage, u: Umfeld, r: Zufall): Wahl {
+/**
+ * Wahl des Computergegners: beste Werte, gefärbt durch Spielstil, verwackelt nach Spielstärke.
+ * `nur` (Übungen): Der Trainingspartner wählt nur unter den Schlägen, die zum Schwerpunkt passen.
+ */
+export function gegnerWahl(l: Lage, u: Umfeld, r: Zufall, nur?: (w: Wahl) => boolean): Wahl {
   const p = u.profile[l.schlaeger], w = W(p), rauschen = misch(0.085, 0.02, w.koennen);
   let best: Wahl | null = null, b0 = -Infinity;
-  for (const b of alleBewerten(l, u)) {
+  for (const b of alleBewerten(l, u, nur)) {
     const { art, vor } = b.wahl;
     let bonus = 0;
     if (!l.aufschlag) {
@@ -362,19 +369,26 @@ export interface Schlag {
   tatsaechlich: Wahl; naechste: Lage | null; /** Laufbahnen ab diesem Schlag */ bahnSchlaeger: Bahn; bahnGegner: Bahn; imFeld: number;
 }
 
-/** Schlag ausführen: Streuung würfeln, Ausgang bestimmen, Lage für den nächsten Schlag */
-export function ausfuehren(l: Lage, wahl: Wahl, u: Umfeld, r: Zufall, ruhe = 1): Schlag {
+/**
+ * Schlag ausführen: Streuung würfeln, Ausgang bestimmen, Lage für den nächsten Schlag.
+ * `treffen` (Schwierigkeitsgrad Fortgeschritten und Profi): Güte des selbst getroffenen Balls – Tempo, Streuung und
+ * Länge als Faktoren, `rahmen` schickt den Ball ins Netz. Ohne `treffen` rechnet der Schlag unverändert.
+ */
+export function ausfuehren(l: Lage, wahl0: Wahl, u: Umfeld, r: Zufall, ruhe = 1, treffen?: Treffen): Schlag {
   const s = l.schlaeger, g = andere(s), ich = u.profile[s], er = u.profile[g];
+  const tempo = treffen?.tempo ?? 1, fs = ruhe * (treffen?.streu ?? 1);
+  // schlecht getroffen: Der Ball gerät kürzer als gezielt (nicht beim Stopp)
+  const wahl: Wahl = treffen && treffen.laenge !== 1 && wahl0.art !== 'stopp' ? { ...wahl0, ziel: { x: wahl0.ziel.x, z: wahl0.ziel.z * treffen.laenge } } : wahl0;
   const st0 = streuung(l, wahl, ich);
-  const st = { quer: st0.quer * ruhe, laengs: st0.laengs * ruhe, netz: st0.netz * ruhe };
-  const plan = ballweg(l, wahl, ich, u.belag);
+  const st = { quer: st0.quer * fs, laengs: st0.laengs * fs, netz: st0.netz * fs };
+  const plan = ballweg(l, wahl, ich, u.belag, tempo);
   const imFeld = chanceImFeld(l, wahl, plan.bogen, st);
   const v = -vz(s);
   const ziel = { x: wahl.ziel.x + normal(r) * st.quer, z: v * Math.max(0.6, Math.abs(wahl.ziel.z) + normal(r) * st.laengs) };
   const wirklich: Wahl = { ...wahl, ziel };
-  let weg = ballweg(l, wirklich, ich, u.belag);
+  let weg = ballweg(l, wirklich, ich, u.belag, tempo);
   const n = netzAbstand(weg.bogen), nPlan = netzAbstand(plan.bogen);
-  const ab = (nPlan ? nPlan.abstand : -1) + normal(r) * st.netz;
+  const ab = treffen?.rahmen ? -0.4 : (nPlan ? nPlan.abstand : -1) + normal(r) * st.netz;
   const steht: Bahn = { ...l.gegner };
   if (ab < 0 || !n) {
     // ins Netz: flacher geschlagen, Bogen endet an der Netzkante
@@ -384,7 +398,7 @@ export function ausfuehren(l: Lage, wahl: Wahl, u: Umfeld, r: Zufall, ruhe = 1):
     const fall: Bogen = { von: { x: nx, y: h, z: -v * 0.06 }, v: { x: 0, y: 0.2, z: -v * 0.7 }, g: 9.81, dauer: 0 };
     fall.dauer = (0.2 + Math.sqrt(0.04 + 2 * 9.81 * Math.max(0, h - 0.03))) / 9.81;
     weg = { bogen: b, sprung: fall, t0: l.kontakt.t };
-    return { lage: l, wahl, weg, ausgang: 'netz', landung: { x: nx, z: 0 }, tatsaechlich: wirklich, naechste: null, bahnSchlaeger: { von: l.kontakt.stand, nach: l.kontakt.stand, t0: l.kontakt.t, warten: 0 }, bahnGegner: steht, imFeld };
+    return { lage: l, wahl: wahl0, weg, ausgang: 'netz', landung: { x: nx, z: 0 }, tatsaechlich: wirklich, naechste: null, bahnSchlaeger: { von: l.kontakt.stand, nach: l.kontakt.stand, t0: l.kontakt.t, warten: 0 }, bahnGegner: steht, imFeld };
   }
   const tief = Math.abs(ziel.z);
   let gut: boolean;
@@ -396,16 +410,16 @@ export function ausfuehren(l: Lage, wahl: Wahl, u: Umfeld, r: Zufall, ruhe = 1):
   const wg = W(er), von = bahnOrt(l.gegner, wg, l.kontakt.t);
   if (!gut) {
     const bg: Bahn = kontakt ? { von, nach: misch2(von, kontakt.stand, 0.7), t0: l.kontakt.t, warten: wg.reaktion } : { von, nach: von, t0: l.kontakt.t, warten: 0 };
-    return { lage: l, wahl, weg, ausgang: 'aus', landung: ziel, tatsaechlich: wirklich, naechste: null, bahnSchlaeger, bahnGegner: bg, imFeld };
+    return { lage: l, wahl: wahl0, weg, ausgang: 'aus', landung: ziel, tatsaechlich: wirklich, naechste: null, bahnSchlaeger, bahnGegner: bg, imFeld };
   }
   if (!kontakt) {
     // Richtung Ball laufen, auch wenn es nicht reicht
     const t = weg.t0 + weg.bogen.dauer + weg.sprung.dauer * 0.6, b = ballOrt(weg, t);
-    return { lage: l, wahl, weg, ausgang: 'gewinner', landung: ziel, tatsaechlich: wirklich, naechste: null, bahnSchlaeger, bahnGegner: { von, nach: { x: b.x, z: b.z }, t0: l.kontakt.t, warten: wg.reaktion }, imFeld };
+    return { lage: l, wahl: wahl0, weg, ausgang: 'gewinner', landung: ziel, tatsaechlich: wirklich, naechste: null, bahnSchlaeger, bahnGegner: { von, nach: { x: b.x, z: b.z }, t0: l.kontakt.t, warten: wg.reaktion }, imFeld };
   }
   const bahnGegner: Bahn = { von, nach: kontakt.stand, t0: l.kontakt.t, warten: wg.reaktion, bis: kontakt.t - 0.05 };
   return {
-    lage: l, wahl, weg, ausgang: 'imSpiel', landung: ziel, tatsaechlich: wirklich, bahnSchlaeger, bahnGegner, imFeld,
+    lage: l, wahl: wahl0, weg, ausgang: 'imSpiel', landung: ziel, tatsaechlich: wirklich, bahnSchlaeger, bahnGegner, imFeld,
     naechste: { schlaeger: g, kontakt, gegner: bahnSchlaeger, nr: l.nr + 1 },
   };
 }

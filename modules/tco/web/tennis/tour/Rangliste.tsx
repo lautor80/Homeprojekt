@@ -33,13 +33,13 @@ export function Rangliste({ stand, punkte }: { stand: number; punkte: number }) 
         {zeilen && zeilen.length > 0 && (
           <div className="tco-tour-tabelle" tabIndex={0} role="group" aria-label="Rangliste">
             <div className="portal-tabrahmen"><table>
-              <thead><tr><th scope="col">Platz</th><th scope="col"><span className="tco-tour-nurlesen">Veränderung</span></th><th scope="col">Spieler</th><th scope="col" className="tco-tour-ab-tablet">Mitglied</th><th scope="col" className="tco-tour-zahl">Punkte</th><th scope="col" className="tco-tour-zahl">Turniere</th></tr></thead>
+              <thead><tr><th scope="col">Platz</th><th scope="col"><span className="tco-tour-nurlesen">Veränderung</span></th><th scope="col">Spieler</th><th scope="col" className="tco-tour-ab-tablet">Mitglied</th><th scope="col" className="tco-tour-zahl">Punkte</th><th scope="col" className="tco-tour-zahl">Turniere</th><th scope="col" className="tco-tour-zahl tco-tour-ab-tablet" title="Sammelstücke: eine Tasse je Turniersieg">Tassen</th></tr></thead>
               <tbody>
                 {zeilen.map((z) => (
                   <tr key={`${z.platz}-${z.name}`} data-ich={z.ich} aria-current={z.ich ? 'true' : undefined}>
                     <td><b>{z.platz}</b></td><td><Bewegung z={z} /></td>
                     <th scope="row">{z.name}{z.ich && <span className="tco-tour-marke" data-art="marke">du</span>}<span className="tco-tour-leise tco-tour-klein tco-tour-nur-handy">{z.mitglied}</span></th>
-                    <td className="tco-tour-leise tco-tour-ab-tablet">{z.mitglied}</td><td className="tco-tour-zahl"><b>{zahl(z.punkte)}</b></td><td className="tco-tour-zahl">{z.turniere}</td>
+                    <td className="tco-tour-leise tco-tour-ab-tablet">{z.mitglied}</td><td className="tco-tour-zahl"><b>{zahl(z.punkte)}</b></td><td className="tco-tour-zahl">{z.turniere}</td><td className="tco-tour-zahl tco-tour-ab-tablet">{z.tassen || '–'}</td>
                   </tr>
                 ))}
               </tbody>
