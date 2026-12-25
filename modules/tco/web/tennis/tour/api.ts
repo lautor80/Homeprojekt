@@ -2,6 +2,7 @@ import { api } from '@core/api';
 import type { PlanId } from '../logik/spieler';
 import { TCO } from '../../util';
 import type { DuellErgebnis, DuellOpt } from './duell';
+import type { Tasse } from './kollektion';
 import type { Aussehen, CoachId, Erfolge, Kategorie, TourSpieler, TrainerId, WertId } from './regeln';
 
 /**
@@ -42,11 +43,14 @@ export interface TourStand {
   /** der eigene Coach */ trainer: TrainerId | null; /** ISO-Datum: frühestens dann darf der Coach wieder gewechselt werden */ trainerWechselAb: string | null;
   /** Kennungen der Coaches, die mit den eigenen Erfolgen wählbar sind */ coaches: CoachId[];
   erfolge: Erfolge; /** Kennungen der freigeschalteten Outfits */ outfits: string[]; echt: EchtStand;
+  /** Kennungen der freigeschalteten Kopfbedeckungen */ kopf: string[]; /** Sammelstücke: je Turniersieg eine Tasse, neueste zuerst */ tassen: TasseZeile[];
 }
+/** Tasse zu einem Turniersieg */
+export interface TasseZeile extends Tasse { turnier: string; kategorie: Kategorie; /** Montag der Turnierwoche, JJJJ-MM-TT */ woche: string; /** ISO-Zeit */ am: string }
 export interface TrainerAntwort { ok: boolean; trainer: TrainerId; trainerWechselAb: string | null }
 /** Zeile der Pflege (Recht tco.tour:pflege): Tour-Spieler mit seinem Mitglied */
 export interface PflegeSpieler { mitglied_id: string; mitglied: string | null; name: string; angelegt_am: string }
-export interface RangZeile { platz: number; vorher: number | null; name: string; /** Anzeigename des Mitglieds oder „CPU“ */ mitglied: string; punkte: number; turniere: number; ich: boolean }
+export interface RangZeile { platz: number; vorher: number | null; name: string; /** Anzeigename des Mitglieds oder „CPU“ */ mitglied: string; punkte: number; turniere: number; /** gewonnene Tassen (Turniersiege insgesamt) */ tassen: number; ich: boolean }
 export interface TrainingAntwort { punkt: boolean; gesammelt: number }
 
 const T = `${TCO}/tour`;

@@ -3,6 +3,7 @@ import { Button, Icon, Label, MessageStrip, Option, RatingIndicator, Select } fr
 import type { PlanId, Profil } from '../logik/spieler';
 import { datum, fehlerText, STATUS_TEXT, tagKurz, termin, tourApi, wocheKurz, zahl, type EchtZeile, type SpielKurz, type TourStand, type TurnierKurz } from './api';
 import { handName, istFrau, meinSpieler, stilName } from './geschlecht';
+import { Sammelregal } from './KollektionWahl';
 import { FigurVorschau } from './FigurVorschau';
 import { BAUM, COACHES, COACH_IDS, ECHT_WOCHE, FORM_MAX, GRUPPEN, HOECHST_WERT, PLAENE, TRAINER_SPERRE_TAGE, WERT_NAME, ZUEGE, coachRabatt, coachTipp, preis, profil, sterne, staerke, trainingSterne, werteMitSkills, type CoachId, type GruppeId, type TourSpieler, type WertId } from './regeln';
 import { Balken, Karte, KatMarke } from './teile';
@@ -244,7 +245,7 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, o
           </div>
         </div>
         <div className="tco-tour-kennzahl"><span>Rangliste</span><b>{d.rang ?? '–'}</b><span>{zahl(d.ranglistenPunkte)} Punkte</span></div>
-        <div className="tco-tour-kennzahl"><span>Stärke</span><RatingIndicator readonly max={5} value={st} accessibleName={`Stärke ${st.toLocaleString('de-DE')} von 5 Sternen`} /><span>Titel {d.titel} · Bilanz {d.bilanz[0]}:{d.bilanz[1]}</span></div>
+        <div className="tco-tour-kennzahl"><span>Stärke</span><RatingIndicator readonly max={5} value={st} accessibleName={`Stärke ${st.toLocaleString('de-DE')} von 5 Sternen`} /><span>Titel {d.titel} · Tassen {d.tassen?.length ?? 0} · Bilanz {d.bilanz[0]}:{d.bilanz[1]}</span></div>
         <div className="tco-tour-spieler__balken">
           <Balken name="Kraft" anteil={d.kraft / 100} text={`${Math.round(d.kraft)} %`} art="gut" />
           <Balken name="Form" anteil={(d.form + FORM_MAX) / (2 * FORM_MAX)} text={form} />
@@ -301,6 +302,8 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, o
       </Karte>
 
       {d.echt && <EchtKarte d={d} />}
+
+      <Karte titel="Sammelstücke" zusatz={`${d.tassen?.length ?? 0} ${(d.tassen?.length ?? 0) === 1 ? 'Tasse' : 'Tassen'}`} className="tco-tour-breit"><Sammelregal tassen={d.tassen ?? []} /></Karte>
     </div>
   );
 }

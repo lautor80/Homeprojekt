@@ -248,46 +248,6 @@ export async function planerLesen(db: Db, key: string | null, art: PlanerArt) {
   };
 }
 
-/**
- * Trainings der gleichen Saison des Vorjahres als Entwürfe übernehmen. Trainings, die ohnehin bis in die neue Saison laufen,
- * werden ausgelassen; übernommen wird je Training der Stand am Ende der Vorsaison (samt der dann eingeteilten Trainer).
- */
-export async function vorsaisonUebernehmen(tx: Db, key: string, art: PlanerArt): Promise<string> {
-  const ziel = planerSaison(key);
-  const alt = planerSaison(`${key[0]}${Number(key.slice(1)) - 1}`);
-  const ids = (await plaetzeLesen(tx, true)).filter((p) => p.art === art).map((p) => p.id);
-  const passend = (f: FesteBelegung) => wiederkehrend(f) && ['TRAINING', 'SCHNUPPER'].includes(f.art) && (!f.plaetze.length || f.plaetze.some((p) => ids.includes(p)));
-  const quelle = (await festeLesen(tx, alt.von, alt.bis, true)).filter(passend);
-  const schon = (await festeLesen(tx, ziel.von, ziel.bis)).filter((f) => passend(f) && (f.aktiv || f.entwurf));
-  const laufen = quelle.filter((f) => f.datum_bis >= ziel.von).length;
-  const gleich = (a: FesteBelegung, b: FesteBelegung) => a.wochentage === b.wochentage && a.zeit_von === b.zeit_von && a.zeit_bis === b.zeit_bis && a.plaetze.join() === b.plaetze.join() && a.gruppe === b.gruppe;
-  // Trainings nach training_id zusammenhalten; Zeiträume, die schon während der Vorsaison endeten, gelten nicht mehr
-  const gruppen = new Map<string, FesteBelegung[]>();
-  for (const f of quelle) gruppen.set(f.training_id ? `t${f.training_id}` : `b${f.id}`, [...(gruppen.get(f.training_id ? `t${f.training_id}` : `b${f.id}`) ?? []), f]);
-  let n = 0;
-  for (const g of gruppen.values()) {
-    const letzter = g.map((f) => f.datum_bis).sort().pop()!;
-    const neu = g.filter((f) => f.datum_bis >= addTage(letzter, -14) && f.datum_bis < ziel.von && !schon.some((s) => gleich(s, f)));
-    if (!neu.length) continue;
-    await trainingSpeichern(tx, {
-      ids: [], bezeichnung: neu[0].bezeichnung, art: neu[0].art, gruppe: neu[0].gruppe, hinweis: neu[0].hinweis, ferien_frei: neu[0].ferien_frei, status: 'ENTWURF',
-      zeitraeume: await Promise.all(neu.map(async (f) => ({
-        datum_von: ziel.von, datum_bis: ziel.bis, wochentage: f.wochentage, zeit_von: f.zeit_von, zeit_bis: f.zeit_bis, plaetze: f.plaetze,
-        trainer: (await aktiveTrainer(tx, f.trainer.filter((t) => (t.datum_bis ?? f.datum_bis) >= addTage(f.datum_bis, -14)))).map((t) => ({ ...t, datum_von: null, datum_bis: null })),
-      }))),
-    });
-    n++;
-  }
-  if (!n) throw new BusinessError(laufen ? `Nichts zu übernehmen: ${laufen} Zeitraum/Zeiträume aus ${alt.name} laufen ohnehin bis in ${ziel.name}.` : `In ${alt.name} gibt es kein Training, das noch nicht in ${ziel.name} steht.`);
-  return `${n} Training(s) aus ${alt.name} als Entwurf übernommen${laufen ? `; ${laufen} laufen ohnehin weiter` : ''}. Prüfen, anpassen und dann veröffentlichen.`;
-}
-
-async function aktiveTrainer(db: Db, l: TrainerEinteilung[]) {
-  if (!l.length) return l;
-  const aktiv = new Set((await trainerLesen(db)).map((t) => t.adrnr));
-  return l.filter((t) => aktiv.has(t.adrnr));
-}
-
 /** Entwürfe der Saison gelten ab jetzt: Sie belegen die Plätze im Buchungskalender */
 export async function entwuerfeVeroeffentlichen(tx: Db, key: string, art: PlanerArt): Promise<string> {
   const s = planerSaison(key);

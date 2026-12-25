@@ -70,8 +70,9 @@ function grund(l: Lage, b: Bewertung, u: Umfeld, a: Ampel): string {
   return teile.slice(0, 3).join(' ');
 }
 
-export function analysieren(l: Lage, u: Umfeld): Analyse {
-  const alle = alleBewerten(l, u), beste = alle[0], er = u.profile[l.schlaeger === 0 ? 1 : 0];
+/** `nur` (Übungen): nur Schläge innerhalb des Schwerpunkts – Empfehlung, Zielzonen und Bestwert richten sich danach */
+export function analysieren(l: Lage, u: Umfeld, nur?: (w: Wahl) => boolean): Analyse {
+  const alle = alleBewerten(l, u, nur), beste = alle[0], er = u.profile[l.schlaeger === 0 ? 1 : 0];
   // Steht der Gegner so schlecht, dass ein Schlag den Punkt wahrscheinlich bringt, ist es eine Gelegenheit
   const a0 = ampel(l), a: Ampel = a0 === 'neutral' && !l.aufschlag && beste.wert > 0.6 ? 'angriff' : a0;
   // Zonen: je Ziel der beste Wert (ohne Netzangriff doppelt zu zählen)
@@ -135,6 +136,8 @@ export function bilanz(urteile: { u: Urteil; ampel: Ampel; art: Wahl['art']; imF
   const noten: Record<Note, number> = { stark: 0, gut: 0, ok: 0, schwach: 0 };
   for (const x of urteile) noten[x.u.note]++;
   const n = urteile.length, schnitt = n ? Math.round(urteile.reduce((a, x) => a + x.u.punkte, 0) / n) : 0, h: string[] = [];
+  const weg = urteile.filter((x) => x.ausgang === 'verstoss').length;
+  if (weg) h.push(`Du hast den Schwerpunkt der Übung ${weg === 1 ? 'einmal' : `${weg}-mal`} verlassen. Das kostet jedes Mal den Punkt und zählt mit 0 in den Taktik-Wert.`);
   const anteil = (f: (x: (typeof urteile)[number]) => boolean, von = urteile) => (von.length ? von.filter(f).length / von.length : 0);
   const vert = urteile.filter((x) => x.ampel === 'verteidigung'), ang = urteile.filter((x) => x.ampel === 'angriff');
   if (vert.length >= 3 && anteil((x) => x.art === 'druck' || x.imFeld < 0.6, vert) > 0.34) h.push('In Bedrängnis suchst du zu oft den direkten Punkt. Spiel dort hoch und lang cross und komm zurück in die Mitte.');

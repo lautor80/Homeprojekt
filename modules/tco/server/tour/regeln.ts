@@ -53,7 +53,9 @@ export const aussehenSchema = z.object({
   frisur: z.enum(['kurz', 'locken', 'zopf', 'glatze', 'stirnband', 'pferdeschwanz', 'lang', 'bob', 'dutt']), statur: z.enum(['schmal', 'athletisch', 'kraeftig']),
   groesse: z.enum(['klein', 'mittel', 'gross']), outfit: kennung, schlaeger: kennung,
   // Spielerin oder Spieler, Rock oder Hose: beides darf fehlen (Spieler von vor der Auswahl bleiben gültig)
-  geschlecht: z.enum(['frau', 'mann']).optional(), unterteil: z.enum(['rock', 'hose']).optional(),
+  geschlecht: z.enum(['frau', 'mann']).optional(), unterteil: z.enum(['rock', 'hose', 'lang']).optional(),
+  // Kopfbedeckung der Vereinskollektion: darf fehlen (keine); ob sie freigeschaltet ist, prüft spieler.ts
+  kopf: kennung.optional(),
 });
 const werteSchema = z.object(Object.fromEntries(ALLE_WERTE.map((w) => [w, z.number().int().min(START_WERT).max(HOECHST_WERT + 2)])) as Record<WertId, z.ZodNumber>);
 export const spielerSchema = z.object({

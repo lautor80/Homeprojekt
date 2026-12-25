@@ -25,7 +25,7 @@ Keine zweite Datenhaltung: Ein **Zeitraum** ist eine Zeile in `tco.platzbelegung
 
 - **Ziehen** (`verschieben` in `web/platz/training.ts`): Ein laufender Zeitraum wird geteilt, die Änderung gilt ab morgen. Bei mehreren Wochentagen ändert sich nur der gezogene. Am Touchgerät gibt es kein Ziehen (die Seite rollt), dort dient der Dialog.
 - **Überschneidungen** sind ein Hinweis, kein Verbot: Bestehende Buchungen bleiben. Alte Abos „Jugendtraining“ zählen nicht als Überschneidung.
-- **Vorsaison übernehmen** nimmt je Training die Zeiträume, die am Ende der Vorsaison galten, und legt sie als Entwurf über die ganze neue Saison an.
+- **Ins Folgejahr weiterrollen** (`platz/weiterrollen.ts`, ersetzt „Vorsaison übernehmen“): Trainings, Stand am Ende der alten Saison, als Entwurf über die ganze neue Saison; Serien ohne Rechnung (Mannschaft, Verein) über `serieBuchen` gleich gebucht, 52 Wochen später, belegte Termine bleiben aus. Den Rhythmus ergibt der kleinste Abstand der Termine (`serieVerschieben`), monatliche Serien behalten den n-ten Wochentag. Mitglieder-Abos (`benutzer_id` oder Rechnung) sind ausgenommen, sie laufen über die Abo-Saison. Serien brauchen `tco.platz:serie`.
 - **Entwurf** gibt es für neue und kopierte Trainings. Änderungen an veröffentlichten gelten sofort.
 
 ## Stundenprüfung der Abrechnung
@@ -38,7 +38,7 @@ Keine zweite Datenhaltung: Ein **Zeitraum** ist eine Zeile in `tco.platzbelegung
 
 ## Technik
 
-- Server: `platz/planer.ts`, Routen `/platz/admin/planer…` (`GET`, `pruefen`, `training`, `training/loeschen`, `vorsaison`, `veroeffentlichen`, `ferienfreigabe`), Recht `tco.platz:admin`.
+- Server: `platz/planer.ts`, Routen `/platz/admin/planer…` (`GET`, `pruefen`, `training`, `training/loeschen`, `weiterrollen` (GET Vorschau, POST), `veroeffentlichen`, `ferienfreigabe`), Recht `tco.platz:admin`.
 - Oberfläche: `web/platz/Trainingsplaner.tsx`, gemeinsamer Dialog `TrainingDialog.tsx` für Wochenplan und Liste.
 - Datenauskunft: `training_einteilung` im Register.
 - Tests: `tco_training_logik.test.ts` (reine Rechnung), `tco_trainingsplaner.test.ts` (Datenbank).

@@ -10,8 +10,8 @@ import { rangliste } from './rangliste.js';
 import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
 import { geplant, kalender, meinSpiel, spielLesen, spieleLesen, turniereLesen, type TurnierKurz } from './sicht.js';
 import {
-  KEINE_ERFOLGE, erfolgeLesen, gesammelt, mitgliedVon, nameSetzen, outfitsFrei, skillFreischalten, spielerLesen, spielerSichern, steigern, trainerWaehlen,
-  trainerWechselAb, trainingMelden,
+  KEINE_ERFOLGE, erfolgeLesen, gesammelt, kopfFrei, mitgliedVon, nameSetzen, outfitsFrei, skillFreischalten, spielerLesen, spielerSichern, steigern, trainerWaehlen,
+  tassenLesen, trainerWechselAb, trainingMelden, type TasseZeile,
 } from './spieler.js';
 
 /**
@@ -19,7 +19,7 @@ import {
  * meldet sich an und legt den Matchplan fest; der Server rechnet die Spiele (ablauf.ts), der Browser spielt sie nach.
  *  - tco.tour:edit   – GET /tour, PUT /tour/spieler, POST /tour/(steigern|skill|training|trainer), GET /tour/turniere,
  *                      GET /tour/turnier/:id, POST und DELETE /tour/turnier/:id/meldung, GET /tour/spiel/:id,
- *                      GET /tour/spiel/:id/stand, POST /tour/spiel/:id/wechsel, GET /tour/rangliste
+ *                      (GET /tour nennt auch die freien Outfits und Kopfbedeckungen und die gewonnenen Tassen), GET /tour/spiel/:id/stand, POST /tour/spiel/:id/wechsel, GET /tour/rangliste
  *  - tco.tour:pflege – GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern)
  * Keine Route nimmt für das eigene Spiel eine Adressnummer entgegen: Der Tour-Spieler hängt am Mitglied des Benutzers.
  */
@@ -55,22 +55,23 @@ export async function tourRoutes(app: FastifyInstance) {
       rang: null as number | null, ranglistenPunkte: 0, titel: 0, bilanz: [0, 0] as [number, number],
       turnier: t(woche), naechstes: t(plusTage(woche, 7)) ?? geplant(plusTage(woche, 7)), meinSpiel: null as Awaited<ReturnType<typeof meinSpiel>>,
       trainer: null as TrainerId | null, trainerWechselAb: null as string | null, erfolge: KEINE_ERFOLGE, outfits: outfitsFrei(KEINE_ERFOLGE),
+      kopf: kopfFrei(KEINE_ERFOLGE), tassen: [] as TasseZeile[],
       coaches: coachesFrei({ ...KEINE_ERFOLGE, rang: null }) as CoachId[],
       echt: { woche: 0, hoechstens: ECHT_WOCHE, liste: [] } as Awaited<ReturnType<typeof echtLesen>>,
     };
     if (!s) return leer;
     const sichtbar = new Date(jetzt.getTime() - SPIEL_MINUTEN * 60000);
-    const [[z], erfolge, woch, spiel, echt] = await Promise.all([
+    const [[z], erfolge, woch, spiel, echt, tassen] = await Promise.all([
       sql`select count(*) filter (where case when a_spieler = ${s.id} then sieger = 0 else sieger = 1 end)::int as siege, count(*)::int as alle
             from tco.tour_spiele where status = 'fertig' and termin <= ${sichtbar} and (a_spieler = ${s.id} or b_spieler = ${s.id})`,
-      erfolgeLesen(s.id, jetzt), gesammelt(s.id, jetzt), meinSpiel(s.id, jetzt), echtLesen(s.id, jetzt),
+      erfolgeLesen(s.id, jetzt), gesammelt(s.id, jetzt), meinSpiel(s.id, jetzt), echtLesen(s.id, jetzt), tassenLesen(s.id, jetzt),
     ]);
-    const r = rang.find((x) => x.spielerId === s.id);
+    const r = rang.find((x) => x.spielerId === s.id), stand = { ...erfolge, rang: r?.platz ?? null };
     return {
       ...leer, spieler: s.daten, kraft: Math.round(kraftAm(s, berlinTag(jetzt))), form: s.form, punkteFrei: s.punkte_frei,
       woche: { gesammelt: woch, hoechstens: trainingWoche(s.trainer) }, rang: r?.platz ?? null, ranglistenPunkte: r?.punkte ?? 0, titel: erfolge.titel,
       bilanz: [z.siege as number, (z.alle as number) - (z.siege as number)] as [number, number], meinSpiel: spiel,
-      trainer: s.trainer, trainerWechselAb: trainerWechselAb(s), erfolge, outfits: outfitsFrei(erfolge), echt,
+      trainer: s.trainer, trainerWechselAb: trainerWechselAb(s), erfolge, outfits: outfitsFrei(stand), kopf: kopfFrei(stand), tassen, echt,
       coaches: coachesFrei({ ...erfolge, rang: r?.platz ?? null }),
     };
   });
@@ -197,7 +198,7 @@ export async function tourRoutes(app: FastifyInstance) {
 
   app.get('/tour/rangliste', recht, async (req) => {
     const jetzt = uhr(), s = await spielerLesen(await adrnrVon(req));
-    return (await rangliste(jetzt)).map((r) => ({ platz: r.platz, vorher: r.vorher, name: r.name, mitglied: r.mitglied, punkte: r.punkte, turniere: r.turniere, ich: !!s && r.spielerId === s.id }));
+    return (await rangliste(jetzt)).map((r) => ({ platz: r.platz, vorher: r.vorher, name: r.name, mitglied: r.mitglied, punkte: r.punkte, turniere: r.turniere, tassen: r.tassen, ich: !!s && r.spielerId === s.id }));
   });
 
   // ---------- Pflege durch den Vorstand ----------

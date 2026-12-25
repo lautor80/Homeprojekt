@@ -9,6 +9,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { Section } from '@core/components/Section';
 import { TCO, dat } from '../util';
 import { WT_KURZ, WT_LANG } from './AboRaster';
+import { WeiterrollenDialog } from './WeiterrollenDialog';
 import { AboTermineDialog } from './AboTermine';
 import { TrainingDialog } from './TrainingDialog';
 import { min, neuesTraining, spuren, trainingAus, uhr, verschieben, type Belegungszeile, type Training, type TrainerWahl } from './training';
@@ -46,6 +47,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
   const [trainer, setTrainer] = useState('');
   const [form, setForm] = useState<{ t: Training; hinweis?: string } | null>(null);
   const [ferien, setFerien] = useState(false);
+  const [rollen, setRollen] = useState(false);
   const [abo, setAbo] = useState<string | null>(null);
   const [zug, setZug] = useState<Zug | null>(null);
   const [tag, setTag] = useState(() => ((new Date().getDay() + 6) % 7) + 1);
@@ -170,7 +172,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
       )}
       {p.ferienFehlen && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Für {s.name} sind noch keine Schulferien geladen – bis dahin wird in den Ferien nichts frei. Laden: Jugend → Trainingsplan erstellen.</MessageStrip>}
       <Section title={`Wochenplan ${s.name}`} flush actions={<>
-        <Button icon="copy" tooltip="Trainings der gleichen Saison des Vorjahres als Entwürfe übernehmen" onClick={() => aktion(() => api.post(`${PL}/vorsaison`, { saison: s.key, art }), laden)}>Vorsaison übernehmen</Button>
+        <Button icon="forward" tooltip="Trainings und Serien in die gleiche Saison des nächsten Jahres übernehmen" onClick={() => setRollen(true)}>Ins Folgejahr weiterrollen</Button>
         <Button icon="add" onClick={() => neu()}>Training hinzufügen</Button>
         {entwuerfe > 0 && <Button design="Emphasized" icon="accept" onClick={() => aktion(() => api.post(`${PL}/veroeffentlichen`, { saison: s.key, art }), laden)}>Entwürfe veröffentlichen ({entwuerfe})</Button>}
       </>}>
@@ -220,6 +222,8 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
       {form && <TrainingDialog start={form.t} hinweis={form.hinweis} plaetze={p.allePlaetze} trainer={p.trainer} onClose={() => setForm(null)} onFertig={() => { setForm(null); laden(); }} />}
       {ferien && <FerienfreigabeDialog trainings={ohneFreigabe} altabos={p.altabos} moeglich={p.kennzahlen.ferienMoeglich} bis={s.bis} onClose={() => setFerien(false)}
                                        onSichern={async (e) => { if (await aktion(() => api.post(`${PL}/ferienfreigabe`, e), laden)) setFerien(false); }} />}
+      {rollen && <WeiterrollenDialog art={art} saison={s} saisonen={p.saisonen} leer={!p.bloecke.length && !p.serien.some((x) => x.serie)} onClose={() => setRollen(false)}
+                                     onFertig={(ziel) => { setRollen(false); if (ziel === s.key) laden(); else setSaison(ziel); }} />}
       {abo && <AboTermineDialog bid={abo} onClose={() => setAbo(null)} onGeaendert={() => laden()} />}
     </>
   );

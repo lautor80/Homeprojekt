@@ -13,5 +13,5 @@ export const STATUR: Record<Aussehen['statur'], string> = { schmal: 'Schmal', at
 export const GROESSE: Record<Aussehen['groesse'], string> = { klein: 'Klein', mittel: 'Mittel', gross: 'Groß' };
 export const OUTFIT: Record<string, string> = namen(OUTFITS);
 export const SCHLAEGER: Record<string, string> = namen(SCHLAEGER_LISTE);
-export const UNTERTEIL = { rock: 'Rock', hose: 'Hose' } as const;
+export const UNTERTEIL = { rock: 'Rock', hose: 'Kurze Hose', lang: 'Sweatpants Slim' } as const;
 export const RUECKHAND = { beid: 'Beidhändig', ein: 'Einhändig' } as const;

@@ -111,6 +111,54 @@
 }
 @media (prefers-reduced-motion: reduce) { .tco-tennis__frist > div { transition: none; } }
 
+/* ---------- Schwierigkeitsgrad: Treffen (Timing), Loslaufen, Schwerpunkt, Anleitung ---------- */
+.tco-tennis__treffen { position: absolute; right: max(1.5rem, 9%); bottom: 7.5rem; width: 6rem; height: 6rem; border-radius: 50%; display: none; place-items: center; align-content: center; gap: 0.25rem;
+  font: inherit; color: #fff; cursor: pointer; background: rgba(12, 20, 28, 0.78); border: 3px solid #fff; padding: 0; touch-action: none; }
+.tco-tennis__treffen[data-an="true"] { display: grid; }
+.tco-tennis__treffen:focus-visible { outline: 2px solid #d8ee32; outline-offset: 4px; }
+.tco-tennis__treffen-ring { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #d8ee32; transform: scale(var(--tn-ring, 1)); pointer-events: none; }
+.tco-tennis__treffen-punkte { display: none; gap: 0.25rem; }
+.tco-tennis__treffen-punkte i { width: 0.625rem; height: 0.625rem; border-radius: 50%; border: 2px solid #fff; }
+.tco-tennis__treffen[data-schritt="1"] .tco-tennis__treffen-punkte i:nth-child(-n+1), .tco-tennis__treffen[data-schritt="2"] .tco-tennis__treffen-punkte i:nth-child(-n+2),
+.tco-tennis__treffen[data-schritt="3"] .tco-tennis__treffen-punkte i:nth-child(-n+3), .tco-tennis__treffen[data-schritt="jetzt"] .tco-tennis__treffen-punkte i { background: #fff; }
+.tco-tennis__treffen[data-schritt="jetzt"] { background: #d8ee32; color: #111; border-color: #111; }
+.tco-tennis__treffen[data-schritt="jetzt"] .tco-tennis__treffen-punkte i { background: #111; border-color: #111; }
+.tco-tennis__treffen-text { font-size: 0.875rem; }
+/* reduzierte Bewegung: kein schrumpfender Ring, stattdessen zählen vier Punkte in Schritten herunter */
+@media (prefers-reduced-motion: reduce) { .tco-tennis__treffen-ring { display: none; } .tco-tennis__treffen-punkte { display: flex; } }
+.tco-tennis__hinweis--los { font-weight: 700; border-color: #d8ee32; white-space: normal; text-align: center; }
+.tco-tennis__hinweis--warnung { top: 22%; bottom: auto; white-space: normal; text-align: center; border-radius: 0.625rem; border-color: #ff5a4f; border-left: 4px solid #ff5a4f; }
+.tco-tennis__hinweis--guete { top: 22%; bottom: auto; font-weight: 700; border-left: 4px solid #ff5a4f; border-radius: 0.5rem; }
+.tco-tennis__hinweis--guete[data-gut="true"] { border-left-color: #4fd36b; }
+.tco-tennis__hinweis--oben { top: 16%; }
+/* Übung: Der Spielstand hat eine Zeile mehr (Schwerpunkt), die Karte des Coachs rückt darunter */
+@media (min-width: 701px) { .tco-tennis[data-uebung="true"] .tco-tennis__coach { top: 7.5rem; } }
+.tco-tennis__karte--lektion { border-left: 3px solid var(--sapBrandColor, #f28c00); }
+.tco-tennis__karte--lektion strong { font-size: 1rem; }
+/* kleine Bildschirme: Die Aufgabe der Anleitung steht vor dem Start in der Mitte und danach in einer Zeile im Spielstand – die Karte würde die eigene Hälfte verdecken */
+@media (max-width: 700px) { .tco-tennis__karte--lektion { display: none; } }
+.tco-tennis__karte--start { text-align: left; justify-items: start; }
+@media (max-width: 700px) { .tco-tennis[data-lektion="true"] .tco-tennis__stand { top: 3.75rem; right: 0.75rem; } }
+@media (max-width: 700px) { .tco-tennis__treffen { bottom: 6.5rem; right: 1.75rem; } .tco-tennis__hinweis--los, .tco-tennis__hinweis--warnung { font-size: 0.75rem; } }
+
+/* Startseite: Schwierigkeitsgrad, Anleitung */
+.tco-tennis-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.tco-tennis-grad { font: inherit; color: var(--sapTextColor); text-align: left; cursor: pointer; display: grid; gap: 0.125rem; align-content: start; min-height: 2.75rem;
+  background: var(--sapTile_Background, #fff); border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+.tco-tennis-grad span { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); line-height: 1.35; }
+.tco-tennis-grad:hover { background: var(--sapTile_Hover_Background, var(--sapList_Hover_Background)); }
+.tco-tennis-grad:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0032a5); outline-offset: 2px; }
+.tco-tennis-grad[aria-checked="true"] { border-color: var(--sapBrandColor); box-shadow: inset 0 0 0 1px var(--sapBrandColor); background: color-mix(in srgb, var(--sapBrandColor) 8%, var(--sapTile_Background, #fff)); }
+.tco-tennis-anleitung { display: grid; gap: 0.75rem; max-width: 46rem; }
+.tco-tennis-anleitung__fuss { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.tco-tennis-anleitung__fuss > span { margin-right: auto; }
+.tco-tennis-anleitung dl { margin: 0; display: grid; gap: 0.5rem; }
+.tco-tennis-anleitung dt { font-weight: 700; }
+.tco-tennis-anleitung dd { margin: 0; line-height: 1.45; }
+.tco-tennis-regeln { width: 100%; border-collapse: collapse; }
+.tco-tennis-regeln th, .tco-tennis-regeln td { text-align: left; vertical-align: top; padding: 0.375rem 0.5rem; }
+@media (max-width: 700px) { .tco-tennis-grade { grid-template-columns: minmax(0, 1fr); } }
+
 /* ---------- Club-Tour: Figur-Vorschau und Zuschauen (3D) ---------- */
 .tco-tour-figur { position: relative; width: 100%; min-width: 8rem; }
 .tco-tour-figur > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

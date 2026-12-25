@@ -92,6 +92,16 @@ Läuft ein Training schon, gilt eine gezogene Änderung **ab morgen**: Die bishe
 
 Die eingeteilten Trainer sind die **Vorgabe für die Stundenprüfung** in der [Abrechnung Jugendtraining](kapitel:tco-trainingsplan). Zur Auswahl stehen alle, die dort als Trainer geführt sind.
 
+### Ins Folgejahr weiterrollen
+
+![Dialog „Ins Folgejahr weiterrollen“: Trainings als Entwürfe und Serien der Mannschaften mit Terminen (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-weiterrollen.png)
+
+**Ins Folgejahr weiterrollen** übernimmt den Plan in die gleiche Saison des nächsten Jahres, also Winter in Winter und Sommer in Sommer:
+
+- **Trainings** werden Entwürfe über die ganze neue Saison, mit den Zeiten und Trainern vom Ende der alten Saison. Trainings, die ohnehin weiterlaufen, fehlen in der Auswahl. Der Dialog nennt dir die, die vor dem neuen Saisonende auslaufen.
+- **Serien** von Mannschaften und Verein behalten Wochentag, Uhrzeit, Platz und Rhythmus. Die Vorschau zeigt Zahl und Zeitraum der Termine und welche wegen einer anderen Belegung ausbleiben. **Ferien und Feiertage auslassen** lässt den Platz dann frei.
+- **Mitglieder-Abos** gehen über die **Abo-Saison** weiter, mit Bestätigung und Warteliste.
+
 ### In den Ferien freigeben
 
 Ist **In den Ferien Platz freigeben** eingeschaltet, ist der Platz an trainingsfreien Tagen laut **Trainingsplan** (Schulferien, Feiertage, freie Samstage) nicht belegt. Mitglieder können dann in **Platz buchen** normal buchen. Neue Trainings haben die Freigabe von Anfang an. Für Bewerbungen auf ein Abo bleibt die Stunde als Trainingszeit gesperrt.
@@ -310,11 +320,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** *Platzverwaltung*.
 - **Danach:** Der Kalender zeigt jeden Zeitraum mit seinen Zeiten. Die Stundenprüfung der Abrechnung vergleicht die Stunden jedes Trainers mit seiner Einteilung.
 
-### Vorsaison übernehmen und Entwürfe veröffentlichen
+### Ins Folgejahr weiterrollen und Entwürfe veröffentlichen
 
-- **So geht es:** Im **Wochenplan** oben die neue Saison wählen, **Vorsaison übernehmen**. Entwürfe anpassen, dann **Entwürfe veröffentlichen**.
-- **Wer darf:** *Platzverwaltung*.
-- **Danach:** Die Trainings der gleichen Saison des Vorjahres stehen als Entwürfe für die ganze neue Saison im Plan, samt Trainern. Trainings, die ohnehin weiterlaufen, werden ausgelassen. Erst mit dem Veröffentlichen sind die Plätze belegt. Änderungen an schon veröffentlichten Trainings gelten sofort mit **Sichern**.
+- **So geht es:** Im **Wochenplan** **Ins Folgejahr weiterrollen**, die Saison wählen (z. B. **Winter 2026/27 → Winter 2027/28**), Trainings und Serien an- oder abwählen, **Übernehmen**. Danach die Entwürfe anpassen und **Entwürfe veröffentlichen**.
+- **Wer darf:** *Platzverwaltung*; für Serien zusätzlich *Serie buchen*.
+- **Danach:** Der Plan springt in die neue Saison. Trainings stehen dort als Entwürfe, die Plätze sind erst mit dem Veröffentlichen belegt. Serien sind gleich gebucht, ohne Rechnung und ohne Nachricht. Was es dort schon gibt, wird nicht doppelt angelegt.
 
 ### Ferienfreigabe einrichten
 
