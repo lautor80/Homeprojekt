@@ -148,12 +148,14 @@ export async function mitgliederRoutes(app: FastifyInstance) {
     const l = await change(req, (tx) => rollenAbgleich(tx, { ausfuehren: true }), { action: 'ROLLENABGLEICH' });
     return { aenderungen: l, text: rollenText(l, true) };
   });
-  // Portalrollen je Vorstandsamt: ansehen, Vorschau, sichern (wirkt sofort)
+  // Portalrollen je Vorstandsamt und je geschützter Gruppe: ansehen, Vorschau, sichern (wirkt sofort)
   app.get('/benutzer/vorstandsrollen', benutzerPflege, async () => vorstandsRollenLesen(DB));
   app.put('/benutzer/vorstandsrollen', benutzerPflege, async (req) => {
-    const b = z.object({ vorschau: z.boolean().default(false), zuordnung: z.array(z.object({ amt: z.string().min(1).max(60), role_id: z.string().min(1).max(60) })).max(300) }).parse(req.body);
-    if (b.vorschau) { await amtRollenPruefen(DB, b.zuordnung); return { aenderungen: await rollenAbgleich(DB, { ausfuehren: false, nurVorstand: true, amtRollen: b.zuordnung }) }; }
-    const l = await change(req, (tx) => vorstandsRollenSichern(tx, b.zuordnung), { action: 'VORSTAND_ROLLEN' });
+    const b = z.object({ vorschau: z.boolean().default(false), zuordnung: z.array(z.object({ amt: z.string().min(1).max(60), role_id: z.string().min(1).max(60) })).max(300),
+      // weglassen = die Portalrollen der Gruppen nicht ändern
+      gruppen: z.array(z.object({ gruppe_id: z.number().int().positive(), role_id: z.string().min(1).max(60) })).max(300).optional() }).parse(req.body);
+    if (b.vorschau) { await amtRollenPruefen(DB, b.zuordnung, b.gruppen); return { aenderungen: await rollenAbgleich(DB, { ausfuehren: false, nurVorstand: true, amtRollen: b.zuordnung, gruppenRollen: b.gruppen }) }; }
+    const l = await change(req, (tx) => vorstandsRollenSichern(tx, b.zuordnung, b.gruppen), { action: 'VORSTAND_ROLLEN' });
     return { aenderungen: l, text: `Gesichert.${l.length ? ` ${l.length} ${l.length === 1 ? 'Benutzer' : 'Benutzer'} angepasst.` : ' Bei den Benutzern ändert sich nichts.'}` };
   });
   const lesen = { preHandler: requireAuth(P_MG.display) };

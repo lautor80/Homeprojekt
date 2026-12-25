@@ -93,3 +93,46 @@ test('Umbenannte Schreibweise eines Amts behält die Rollen; Checkliste „Vorst
   const l = await sql`select s.titel, s.parent_id from tco.cl_schritte s join tco.cl_checklisten c on c.id = s.checkliste_id where c.titel = 'Vorstandswechsel'`;
   assert.deepEqual([l.filter((s) => !s.parent_id).length, l.filter((s) => s.parent_id).length], [4, 16]);
 });
+
+test('Eigene Gruppe außerhalb des Vorstands gibt ihre Rollen zusätzlich, ohne Vorstandsrechte', async () => {
+  await sql`insert into core.roles (id, name) values ('PRUEFER', 'Prüfer')`;
+  const g = Number((await sql`insert into tco.kal_gruppen (name) values ('Prüfgruppe') returning id`)[0].id);
+  const pfad = `${T}/gruppen/${g}/mitglieder`;
+  const amt = [{ amt: 'Kassenwartin', role_id: 'KASSE' }], gr = [{ gruppe_id: g, role_id: 'PRUEFER' }];
+  assert.equal((await admin('PUT', V, { zuordnung: amt, gruppen: gr })).status, 400, 'ungeschützt');
+  await sql`update tco.kal_gruppen set zuordnen_rollen = '{ADMIN}' where id = ${g}`;
+  assert.equal((await admin('PUT', V, { zuordnung: amt, gruppen: [{ gruppe_id: g, role_id: 'ADMIN' }] })).status, 400, 'keine Administratorrechte');
+  await sql`insert into core.user_roles (user_id, role_id) values (${ids.bert}, 'PRUEFER')`;
+  let r = await admin('PUT', V, { vorschau: true, zuordnung: amt, gruppen: gr });
+  assert.deepEqual(r.body.aenderungen.map((a: any) => [a.username, a.entzogen]), [['bert', ['Prüfer']]]);
+  // Aufnahme ohne Rolle in der Gruppe genügt; Bert behält die Rolle
+  assert.equal((await admin('POST', pfad, { adrnrs: [BERT] })).status, 200);
+  r = await admin('PUT', V, { zuordnung: amt, gruppen: gr });
+  assert.deepEqual([r.status, r.body.aenderungen], [200, []]);
+  assert.equal((await admin('POST', pfad, { adrnrs: [ANNA] })).status, 200);
+  assert.deepEqual(await rollen('anna'), ['HALLENNUTZER', 'MITGLIED', 'PRUEFER'], 'sofort bei der Aufnahme');
+  r = await admin('GET', V);
+  assert.deepEqual(r.body.gruppen.find((x: any) => x.id === g), { id: g, name: 'Prüfgruppe', geschuetzt: true, rollen: ['PRUEFER'], personen: ['Anna Amt', 'Bert Bisher'] });
+  assert.ok(!r.body.aemter.some((a: any) => /kassenprüfer/i.test(a.amt)), 'Kassenprüfer ist kein Vorstandsamt');
+  assert.equal((await admin('DELETE', `${T}/gruppen/${g}`)).status, 400, 'Gruppe mit Portalrollen');
+  assert.equal((await admin('POST', pfad, { adrnrs: [ANNA], entfernen: true })).status, 200);
+  assert.deepEqual(await rollen('anna'), ['HALLENNUTZER', 'MITGLIED']);
+  // ohne „gruppen“ bleibt die Zuordnung stehen
+  assert.equal((await admin('PUT', V, { zuordnung: amt })).status, 200);
+  assert.deepEqual(await rollen('bert'), ['HALLENNUTZER', 'MITGLIED', 'PRUEFER']);
+});
+
+test('Migration: Kassenprüfer kommen in eine eigene geschützte Gruppe und behalten ihre Rolle', async () => {
+  const { readFile } = await import('node:fs/promises');
+  await sql`insert into core.roles (id, name) values ('TCO_KASSENPRUEFER', 'Kassenprüfer') on conflict do nothing`;
+  await sql`insert into core.user_roles (user_id, role_id) values (${ids.anna}, 'TCO_KASSENPRUEFER')`;
+  await sql`insert into tco.vorstand_rollen (amt, role_id) values ('KassenprüferIn', 'TCO_KASSENPRUEFER')`;
+  const m = await readFile(new URL('../../modules/tco/server/migrations/270_gruppe_portalrollen.sql', import.meta.url), 'utf8');
+  await sql.unsafe(m.slice(m.indexOf('do $$')));
+  const [g] = await sql`select id, zuordnen_rollen from tco.kal_gruppen where name = 'Kassenprüfer'`;
+  assert.deepEqual([...g.zuordnen_rollen], ['ADMIN']);
+  assert.deepEqual((await sql`select adrnr from tco.kal_gruppe_mitglieder where gruppe_id = ${g.id}`).map((x) => x.adrnr), [ANNA]);
+  assert.equal((await sql`select 1 from tco.vorstand_rollen where role_id = 'TCO_KASSENPRUEFER'`).length, 0);
+  await admin('POST', `${T}/benutzer/rollenabgleich`);
+  assert.deepEqual(await rollen('anna'), ['HALLENNUTZER', 'MITGLIED', 'TCO_KASSENPRUEFER']);
+});
