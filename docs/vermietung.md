@@ -208,7 +208,10 @@ selbst – Knopf **Anker-Abruf** in der App *Balkonkraftwerk* (Recht `miete.pv:e
   Anlage in der Anker-App freigegeben ist – eine Anmeldung mit dem Hauptkonto meldet es in der App ab. Das Passwort liegt wie die
   übrigen Server-Zugänge in der Datenbank (`miete.pv_anker`) und wird nie an die Oberfläche ausgeliefert.
 - **Verbindung testen**: meldet an, zeigt die Anlage(n) und die Werte von gestern – bitte einmal mit der Anker-App vergleichen.
-  Bei mehreren Anlagen im Konto eine auswählen.
+- **Anlage dem Haus zuordnen** (25.12.2026): Nach dem Test die Anlage wählen, die zum gewählten Haus gehört – das Portal ordnet nie
+  selbst zu, auch nicht bei nur einer Anlage im Konto. Ohne Zuordnung wird nichts abgerufen; eine Anlage gehört zu genau einem Haus.
+- **Anderem Haus zuordnen**: Zugang und abgerufene Tage (`quelle = 'anker'`) ziehen ins andere Haus um. Dort vorhandene Tage bleiben
+  unverändert, importierte CSV-Tage bleiben im bisherigen Haus (`POST /pv/anker/umziehen`).
 - **Jetzt abrufen**: die letzten 14 Tage bis gestern (der laufende Tag ist unvollständig).
 - **Job** *Balkonkraftwerk: Tageswerte aus der Anker-Cloud* (täglich 04:37, Administration → Jobs): ab dem Tag nach dem letzten
   gespeicherten bis gestern, füllt Lücken bis 400 Tage zurück (in Wochenabschnitten mit Pausen, Anker begrenzt die Anfragen).

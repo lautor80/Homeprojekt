@@ -115,6 +115,11 @@ test('Abruf speichert Tage bis gestern, CSV bleibt maßgeblich, Token wird wiede
   await assert.rejects(ankerAbrufen(o, { holen: cloud().holen }), /kein Anker-Zugang/);
   assert.equal((await admin('PUT', `${M}/pv/anker`, { email: 'zweit@example.org' })).status >= 400, true);
   ok(await admin('PUT', `${M}/pv/anker`, { email: 'zweit@example.org', passwort: 'geheim', server: 'eu', land: 'de' }));
+  // ohne Zuordnung kein Abruf – auch nicht bei nur einer Anlage im Konto
+  const c0 = cloud();
+  await assert.rejects(ankerAbrufen(o, { holen: c0.holen, von: '2026-04-01', heute: '2026-04-10' }), /keine Anlage zugeordnet/);
+  assert.equal(ok(await admin('GET', `${M}/pv`)).tage.length, 0);
+  ok(await admin('PUT', `${M}/pv/anker`, { email: 'zweit@example.org', site_id: 's1' }));
   const z = ok(await admin('GET', `${M}/pv/anker`)).zugang;
   assert.deepEqual([z.email, z.land, z.aktiv, 'passwort' in z, 'token' in z], ['zweit@example.org', 'DE', true, false, false]);
 
@@ -161,9 +166,45 @@ test('Abruf speichert Tage bis gestern, CSV bleibt maßgeblich, Token wird wiede
   assert.equal(am('2026-04-05').erzeugung, 5.5);
 
   // falsches Konto: Fehler wird vermerkt und erscheint in der App
-  ok(await admin('PUT', `${M}/pv/anker`, { email: 'falsch@example.org', passwort: 'x' }));
+  ok(await admin('PUT', `${M}/pv/anker`, { email: 'falsch@example.org', passwort: 'x', site_id: 's1' }));
   await assert.rejects(ankerAbrufen(o, { holen: cloud().holen, heute: '2026-04-20' }), /Anmeldung bei Anker fehlgeschlagen/);
   assert.match(ok(await admin('GET', `${M}/pv/anker`)).zugang.letzter_fehler, /Anmeldung/);
   ok(await admin('DELETE', `${M}/pv/anker`, { reason: 'Test' }));
   assert.equal(ok(await admin('GET', `${M}/pv/anker`)).zugang, null);
+});
+
+test('Anlage gehört zu genau einem Haus; Umzug nimmt Zugang und abgerufene Tage mit, CSV-Tage bleiben', async () => {
+  const admin = client();
+  assert.equal((await admin('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' })).status, 200);
+  const M = '/api/m/miete';
+  const ok = (r: { status: number; body: any }) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+  const [{ id: a }] = await sql`insert into miete.objekt (bezeichnung) values ('Oberthal') returning id`;
+  const [{ id: b }] = await sql`insert into miete.objekt (bezeichnung) values ('Saarlouis') returning id`;
+  const [{ id: c }] = await sql`insert into miete.objekt (bezeichnung) values ('Drittes') returning id`;
+  const zugang = { email: 'zweit@example.org', passwort: 'geheim', site_id: 's1', site_name: 'Home' };
+  ok(await admin('PUT', `${M}/pv/anker`, zugang, a));
+  const doppelt = await admin('PUT', `${M}/pv/anker`, zugang, b);
+  assert.equal(doppelt.status >= 400, true);
+  assert.match(JSON.stringify(doppelt.body), /schon dem Haus „Oberthal“ zugeordnet/);
+
+  await ankerAbrufen(a, { holen: cloud().holen, von: '2026-04-01', heute: '2026-04-06' }); // 01.–05.04.
+  await sql`insert into miete.pv_tage (objekt_id, datum, erzeugung, quelle) values (${a}, '2026-03-01', 7, 'csv'), (${b}, '2026-04-02', 99, 'csv')`;
+  assert.deepEqual(ok(await admin('GET', `${M}/pv/anker`, undefined, a)).abgerufen, { tage: 5, von: '2026-04-01', bis: '2026-04-05' });
+
+  assert.equal((await admin('POST', `${M}/pv/anker/umziehen`, { ziel: a }, a)).status >= 400, true);
+  assert.deepEqual(ok(await admin('POST', `${M}/pv/anker/umziehen`, { ziel: b }, a)), { haus: 'Saarlouis', umgezogen: 4, vorhanden: 1 });
+  assert.deepEqual(ok(await admin('GET', `${M}/pv`, undefined, a)).tage.map((t: any) => t.datum), ['2026-03-01']);
+  const dort = ok(await admin('GET', `${M}/pv`, undefined, b)).tage;
+  assert.deepEqual(dort.map((t: any) => [t.datum, t.erzeugung, t.quelle]), [['2026-04-01', 1, 'anker'], ['2026-04-02', 99, 'csv'], ['2026-04-03', 3, 'anker'], ['2026-04-04', 4, 'anker'], ['2026-04-05', 5, 'anker']]);
+  assert.equal(ok(await admin('GET', `${M}/pv/anker`, undefined, a)).zugang, null);
+  assert.equal(ok(await admin('GET', `${M}/pv/anker`, undefined, b)).zugang.site_id, 's1');
+
+  // Altbestand: dieselbe Anlage an zwei Häusern – kein Abruf; der Umzug löst es auf, der Zugang des Zielhauses bleibt
+  await sql`insert into miete.pv_anker (objekt_id, email, passwort, site_id) values (${a}, 'alt@example.org', 'x', 's1')`;
+  await assert.rejects(ankerAbrufen(a, { holen: cloud().holen, heute: '2026-04-10' }), /schon dem Haus „Saarlouis“/);
+  ok(await admin('POST', `${M}/pv/anker/umziehen`, { ziel: b }, a));
+  assert.equal(ok(await admin('GET', `${M}/pv/anker`, undefined, b)).zugang.email, 'zweit@example.org');
+  // Zielhaus mit anderer Anlage: abgelehnt
+  await sql`insert into miete.pv_anker (objekt_id, email, passwort, site_id) values (${c}, 'c@example.org', 'x', 's2')`;
+  assert.match(JSON.stringify((await admin('POST', `${M}/pv/anker/umziehen`, { ziel: b }, c)).body), /andere Anlage/);
 });

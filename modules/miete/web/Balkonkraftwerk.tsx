@@ -16,7 +16,7 @@ import { toast } from '@core/toast';
 import { dat, eur, M, monatText, Tabelle, type Spalte } from './util';
 import { HausAuswahl, hausText, mitHaus, useHaus } from './haus';
 import { TrendDiagramm, type Trend } from './TrendDiagramm';
-import { PvAnkerDialog, type AnkerZugang } from './PvAnker';
+import { PvAnkerDialog, type AnkerStand } from './PvAnker';
 import { PvNetzDiagramm } from './PvNetzDiagramm';
 import { anteil, eigenbedarf, jahresSummen, monatsReihe, monatsSummen, spitze, vorjahrVergleich, type PvSumme, type PvTagW } from './pvAuswertung';
 
@@ -47,7 +47,7 @@ function BalkonkraftwerkInhalt() {
   const [importOffen, setImportOffen] = useState(false);
   const [ankerOffen, setAnkerOffen] = useState(false);
   // Zugang zur Anker-Cloud (nur mit Pflegerecht): für den Knopf und den Hinweis auf einen fehlgeschlagenen Abruf
-  const anker = useLoad(() => (can(EDIT) ? api.get<{ zugang: AnkerZugang | null }>(`${P}/anker`) : Promise.resolve({ zugang: null })), []);
+  const anker = useLoad(() => (can(EDIT) ? api.get<AnkerStand>(`${P}/anker`) : Promise.resolve(null)), []);
   const tage = useMemo(() => d.data?.tage ?? [], [d.data]);
   const jahre = useMemo(() => jahresSummen(tage), [tage]);
   const monate = useMemo(() => monatsSummen(tage), [tage]);
@@ -127,7 +127,7 @@ function BalkonkraftwerkInhalt() {
           </Tab>
         </TabContainer>
       </>}
-      {ankerOffen && <PvAnkerDialog zugang={anker.data?.zugang ?? null} onClose={(neu) => { setAnkerOffen(false); if (neu) { anker.reload(); d.reload(); } }} />}
+      {ankerOffen && <PvAnkerDialog stand={anker.data ?? null} onClose={(neu) => { setAnkerOffen(false); if (neu) { anker.reload(); d.reload(); } }} />}
       {importOffen && <PvImportDialog onClose={(neu) => { setImportOffen(false); if (neu) d.reload(); }} />}
     </AppPage>
   );
