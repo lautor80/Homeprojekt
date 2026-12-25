@@ -207,7 +207,8 @@ export function fotoAuswerten(gelesen: BildZeile[], zaehler: FotoZaehler[], gewa
     nummer: treffer[0]?.geraetNr ?? freieNummer(zeilen, new Set(k?.teile)),
     zaehlerId: passend?.id ?? null,
     stand: k?.wert ?? null,
-    standSicher: !!k?.sicher,
+    // ein großer Sprung kann stimmen, soll aber angesehen werden – bei fast neuen Zählern „passt“ sonst jede Zahl vom Typenschild
+    standSicher: !!k?.sicher && (vorher === null || k.wert <= vorher * 2 + 1000),
     einspeisung: !!kz && /^2/.test(ohneLuecken(kz)),
   };
 }

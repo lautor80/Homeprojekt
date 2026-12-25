@@ -34,6 +34,7 @@ test('Zählerfoto: fehlt das Komma, entscheidet der vorige Stand', () => {
 test('Zählerfoto: passt der Stand nicht oder wackelt eine Ziffer, gilt er als unsicher', () => {
   assert.deepEqual([fotoAuswerten([zeile('0187', { h: 0.04 })], [gas], 1)].map((w) => [w.stand, w.standSicher]), [[187, false]]);
   assert.equal(fotoAuswerten([zeile('026199', { h: 0.04, schwach: 0.65 })], [strom], 2).standSicher, false);
+  assert.equal(fotoAuswerten([zeile('4300')], [{ ...strom, letzte: { stand: 0 } }], 2).standSicher, false, 'großer Sprung bei neuem Zähler');
 });
 
 test('Zählerfoto: ein Lesefehler in der Nummer schadet nicht, zwei passende Zähler schon', () => {
