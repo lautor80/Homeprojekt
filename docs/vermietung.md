@@ -203,6 +203,31 @@ Technik: Tabellen `miete.dauerkosten`, `dauerkosten_betraege`, `dauerkosten_anla
 018). Rechenlogik ohne Datenbank in `server/dauerkosten.ts`, Routen in `dauerkosten-routes.ts`, gemeinsame Anlagen-Routen in
 `anlagen.ts`. Rechte: `miete.kosten:display` / `:edit`.
 
+## Belege ablegen und bestätigen
+
+*Übersicht → Zu erledigen → Belege* (25.12.2026). Rechnung oder Bescheid hineinziehen, anklicken, mit Strg+V einfügen oder am Handy
+scannen, egal für welches Haus. Das Portal liest die Datei und schlägt die Kostenposition vor. Du bestätigst.
+
+![Belege in der Übersicht](miete/bilder/belege-bestaetigen.png)
+
+- **Erkannt werden** Betrag, Datum, Leistungszeitraum, Lieferant, Belegnummer, Kostenart, Haus und die passenden wiederkehrenden
+  Kosten. E-Rechnungen (ZUGFeRD, XRechnung) liest das Portal aus ihren Daten, alles andere aus dem Text. Das geschieht auf dem eigenen
+  Server, ohne KI und ohne fremden Dienst.
+- **Es lernt mit**: Hast du einen Lieferanten schon einmal gebucht, schlägt das Portal beim nächsten Beleg dieselbe Kostenart vor.
+- **„Buchen“** steht nur bei eindeutigen Vorschlägen. Sonst steht dabei, was zu prüfen ist (zum Beispiel *Haus prüfen* oder
+  *Mehrere Kostenarten im Beleg: Betrag aufteilen*). **„Prüfen“** öffnet den Kostendialog mit den erkannten Werten.
+- **Haus ändern**: Die Kostenarten sind je Haus verschieden, der Vorschlag entsteht nach dem Wechsel neu.
+- **Nicht doppelt**: Dieselbe Datei nimmt das Portal kein zweites Mal an. Gleicher Betrag mit gleicher Belegnummer oder gleichem Datum
+  und Lieferanten gibt einen Hinweis.
+- **Ablage in Paperless** beim Buchen. Bis dahin liegt die Datei im Portal. Klappt die Ablage nicht, bleibt die Datei erhalten und du
+  kannst sie *Erneut ablegen*. Löschst du die Position vorher, kommt der Beleg zurück in den Eingang. Ohne eingerichtetes Paperless gibt es die Ablagefläche nicht.
+- **Verträge** (Police, Auftragsbestätigung) legst du weiter direkt am Vertrag oder an den wiederkehrenden Kosten ab.
+
+![Unklaren Beleg prüfen](miete/bilder/beleg-pruefen.png)
+
+Technik: Tabelle `miete.eingang` (Migration 019, Datei höchstens 20 MB, Prüfsumme SHA-256), Erkennung ohne Datenbank in
+`server/kosten-erkennung.ts`, Routen in `server/eingang.ts`. Recht: `miete.kosten:edit` und Zugriff auf das ganze Haus.
+
 ## Balkonkraftwerk
 
 Stand 20.12.2026 (Torsten, Mockup `Konzepte/balkonkraftwerk/` abgenommen). Für das Haus Saarlouis (Anker Solarbank 2 E1600 Pro,

@@ -12,6 +12,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { eur, JahrAuswahl, M, monatText, summe, Tabelle } from './util';
 import { HausAuswahl, hausText, mitHaus, useEigen, useHaus, useZugriff } from './haus';
+import { BelegEingang } from './BelegEingang';
 import { ZahlungFehltDialog } from './ZahlungFehlt';
 
 interface Monat {
@@ -58,6 +59,7 @@ function ZuErledigen({ onHaus }: { onHaus: (id: number) => void }) {
   const edit = can('miete.zahlungen:edit');
   const d = useLoad(() => api.get<Cockpit>(`${M}/cockpit`), []);
   const [fehlt, setFehlt] = useState<Automatisch | null>(null);
+  const belege = can('miete.kosten:edit');
   if (d.error) return <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>;
   if (!d.data) return null;
   const { aufgaben, haeuser, automatisch } = d.data;
@@ -72,6 +74,7 @@ function ZuErledigen({ onHaus }: { onHaus: (id: number) => void }) {
   const monat = haeuser[0]?.monat;
   return (
     <div style={DIAGRAMM_RAHMEN}>
+      {belege && haeuser.length > 0 && <BelegEingang onGebucht={d.reload} />}
       {aufgaben.length
         ? <ArbeitsvorratBaum liste={aufgaben} titel="Zu erledigen" flach onOeffnen={(a) => navigate(a.pfad)} onErledigen={erledigen} onNeuLaden={d.reload}
             zusatz={(a) => { const k = KNOPF.find(([art]) => a.key.startsWith(art)); return k ? <Button style={{ marginInlineEnd: '0.5rem' }} onClick={() => navigate(a.pfad)}>{k[1]}</Button> : null; }} />
