@@ -32,6 +32,6 @@ test('erste passende Datei wird übernommen, Übergangenes wird gemeldet', () =>
 test('Kostendialog nutzt die Ablagefläche statt des Datei-Buttons', () => {
   const src = readFileSync(path.join(ROOT, 'modules/miete/web/Kosten.tsx'), 'utf8');
   assert.match(src, /<AblageFlaeche ziel=\{belegZiel\}/);
-  assert.match(src, /useAblageZiel\(paperless \? belegZiel : null\)/);
+  assert.match(src, /useAblageZiel\(paperless && !beleg \? belegZiel : null\)/);
   assert.doesNotMatch(src, /<input type="file"/);
 });

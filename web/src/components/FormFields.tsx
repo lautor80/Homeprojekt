@@ -33,14 +33,16 @@ interface TextFieldProps {
   type?: 'Text' | 'Email' | 'Tel' | 'Password' | 'Number';
   wide?: boolean;
   multiline?: boolean;
+  /** Zeilen bei `multiline` */
+  rows?: number;
   placeholder?: string;
 }
 
-export function TextField({ label, value, onChange, required, readonly, type = 'Text', wide, multiline, placeholder }: TextFieldProps) {
+export function TextField({ label, value, onChange, required, readonly, type = 'Text', wide, multiline, rows = 4, placeholder }: TextFieldProps) {
   return (
     <FieldBox label={label} required={required} wide={wide}>
       {multiline ? (
-        <TextArea rows={4} value={value ?? ''} readonly={readonly} placeholder={placeholder}
+        <TextArea rows={rows} value={value ?? ''} readonly={readonly} placeholder={placeholder}
                   onInput={(e) => onChange?.(e.target.value)} />
       ) : (
         <Input style={{ width: '100%' }} type={type} value={value ?? ''} readonly={readonly} placeholder={placeholder} data-kein-autofill

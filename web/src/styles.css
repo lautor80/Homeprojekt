@@ -1044,6 +1044,11 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-import__schritt--aktiv { color: var(--sapTextColor); font-weight: bold; }
 .portal-import__schritt--aktiv .portal-import__nr { background: var(--sapBrandColor); border-color: var(--sapBrandColor); color: var(--sapContent_ContrastTextColor, #fff); }
 .portal-import__schritt--fertig .portal-import__nr { border-color: var(--sapPositiveColor); color: var(--sapPositiveColor); }
+.portal-import__schritt--aktiv.portal-import__schritt--fertig .portal-import__nr { color: var(--sapContent_ContrastTextColor, #fff); border-color: var(--sapBrandColor); }
+.portal-import__schritt--knopf { background: none; border: 0; border-radius: var(--sapElement_BorderCornerRadius); padding: 0 0.5rem 0 0; min-height: 2.75rem; font: inherit; font-size: var(--sapFontSmallSize); cursor: pointer; text-align: left; }
+.portal-import__schritt--knopf.portal-import__schritt--aktiv { font-weight: bold; }
+.portal-import__schritt--knopf:hover { background: var(--sapList_Hover_Background); }
+.portal-import__schritt--knopf:focus-visible { outline: 2px solid var(--sapContent_FocusColor); }
 .portal-import__inhalt { color: var(--sapTextColor); }
 
 /* Kopfzeile: Logo und aktive Version (Uhrzeit des Codes) – web/src/version.ts */

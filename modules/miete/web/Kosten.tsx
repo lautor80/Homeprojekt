@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Dialog, Icon, Link, MessageStrip, ObjectStatus, Tab, TabContainer } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
@@ -15,11 +15,13 @@ import { toast } from '@core/toast';
 import { BELEG_ACCEPT, belegWaehlen } from './belegDatei';
 import { jahrAufMonat, jahrAufZeitraum, monate, monatZeitraum, type JahreswertModus } from './jahreswert';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, summe, Tabelle, zahl, zahlText, ZahlFeld, type Einheit, type Kostenart } from './util';
+import { FestHinweis } from './festgeschrieben';
 import { HausAuswahl, mitHaus, useEigen } from './haus';
 import { DIALOG_BREITE } from '@core/geraet';
 import { MietePaperlessSuche } from './PaperlessSuche';
 import { dateiLesen } from '@core/datei';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { eingangDatei, type EingangZeile } from './BelegEingang';
 import { dauerText, rechnungVorlage, WiederkehrendeKosten, type Dauerkosten } from './Dauerkosten';
 
 interface Kosten {
@@ -61,6 +63,17 @@ function KostenSeite() {
   /** was vom Beleg zählt: ganz, anteilig (Rest außerhalb des Vertrags) oder nichts (ersetzt) */
   const zaehlt = (x: Kosten) => ersetzt[x.id]?.rest ?? x.betrag;
   const [dialog, setDialog] = useState<Partial<Kosten> | null>(null);
+  /** aus dem Belegeingang der Übersicht: Kostendialog mit den erkannten Werten, danach zurück */
+  const [beleg, setBeleg] = useState<EingangZeile | null>(null);
+  const eingangId = Number(params.get('eingang')) || null;
+  useEffect(() => {
+    if (!eingangId) return;
+    api.get<EingangZeile>(`${M}/eingang/${eingangId}`).then((x) => {
+      const e = x.erkannt;
+      setBeleg(x);
+      setDialog({ kostenart_id: e.kostenart_id ?? undefined, dauerkosten_id: e.dauerkosten_id, einheit_id: e.einheit_id, lieferant: e.lieferant, belegnr: e.belegnr, datum: e.datum ?? heute(), von: e.von, bis: e.bis, betrag: e.betrag ?? undefined });
+    }).catch((e: Error) => toast(e.message, 5000));
+  }, [eingangId]);
   const [reiter, setReiter] = useState(params.get('reiter') ?? 'belege');
   const [loeschen, setLoeschen] = useState<Kosten | null>(null);
   const [eingang, setEingang] = useState(false);
@@ -146,8 +159,8 @@ function KostenSeite() {
       </Section>
       </Tab>}
       </TabContainer>
-      {dialog && <KostenDialog k={dialog} dauer={ds} arten={(arten.data ?? []).filter((a) => a.aktiv || a.id === dialog.kostenart_id)} einheiten={einheiten.data ?? []}
-        paperless={!!pl.data?.eingerichtet} onClose={(neu) => { setDialog(null); if (neu) neuLaden(); }} />}
+      {dialog && dauer.data && arten.data && <KostenDialog k={dialog} beleg={beleg} dauer={ds} arten={(arten.data ?? []).filter((a) => a.aktiv || a.id === dialog.kostenart_id)} einheiten={einheiten.data ?? []}
+        paperless={!!pl.data?.eingerichtet} onClose={(neu) => { setDialog(null); if (beleg) { navigate('/miete/uebersicht'); return; } if (neu) neuLaden(); }} />}
       {eingang && <EingangDialog onClose={() => setEingang(false)} onUebernehmen={(d) => { setEingang(false); setDialog({ datum: d.datum || heute(), lieferant: d.korrespondent || null, paperless_id: d.id, notiz: d.titel }); }} />}
       <ConfirmDialog open={!!loeschen} danger askReason title="Kostenposition löschen" confirmText="Löschen"
         text={loeschen ? `${loeschen.kostenart} vom ${dat(loeschen.datum)} über ${eur(loeschen.betrag)} löschen? Der Beleg in Paperless bleibt erhalten.` : ''}
@@ -156,7 +169,7 @@ function KostenSeite() {
   );
 }
 
-function KostenDialog({ k, dauer, arten, einheiten, paperless, onClose }: { k: Partial<Kosten>; dauer: Dauerkosten[]; arten: Kostenart[]; einheiten: Einheit[]; paperless: boolean; onClose: (neu: boolean) => void }) {
+function KostenDialog({ k, beleg, dauer, arten, einheiten, paperless, onClose }: { k: Partial<Kosten>; beleg: EingangZeile | null; dauer: Dauerkosten[]; arten: Kostenart[]; einheiten: Einheit[]; paperless: boolean; onClose: (neu: boolean) => void }) {
   const [f, setF] = useState({
     kostenart_id: k.kostenart_id ?? null as number | null, datum: k.datum ?? heute(), von: k.von ?? '', bis: k.bis ?? '', betrag: zahlText(k.betrag),
     lieferant: k.lieferant ?? '', belegnr: k.belegnr ?? '', einheit_id: k.einheit_id ?? null as number | null, paperless_id: k.paperless_id ?? null as number | null, notiz: k.notiz ?? '',
@@ -180,7 +193,7 @@ function KostenDialog({ k, dauer, arten, einheiten, paperless, onClose }: { k: P
       return `„${d.name}“ wird beim Sichern in Paperless abgelegt.${hinweis ? ` ${hinweis}` : ''}`;
     },
   };
-  useAblageZiel(paperless ? belegZiel : null);
+  useAblageZiel(paperless && !beleg ? belegZiel : null);
   // Hilfe: Betrag aus einem Jahreswert (wird nicht gespeichert)
   const [jw, setJw] = useState('');
   const [modus, setModus] = useState<JahreswertModus>('zeitraum');
@@ -202,6 +215,12 @@ function KostenDialog({ k, dauer, arten, einheiten, paperless, onClose }: { k: P
     setBusy(true); setFehler(null);
     try {
       const body = { ...f, betrag: zahl(f.betrag), von: f.von || null, bis: f.bis || null };
+      if (beleg) {
+        const r = await api.post<{ text: string }>(`${M}/kosten`, { ...body, eingang_id: beleg.id });
+        toast(`Gebucht. ${r.text}`, 5000);
+        onClose(true);
+        return;
+      }
       const id = k.id ?? (await api.post<{ id: number }>(`${M}/kosten`, body)).id;
       if (k.id) await api.put(`${M}/kosten/${k.id}`, body);
       if (datei) {
@@ -219,10 +238,14 @@ function KostenDialog({ k, dauer, arten, einheiten, paperless, onClose }: { k: P
   return (
     <Dialog open headerText={k.id ? 'Kosten ändern' : 'Kosten erfassen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<>
-        <Button design="Emphasized" loading={busy} disabled={!f.kostenart_id || !f.datum || (!!f.dauerkosten_id && !(f.von && f.bis))} onClick={sichern}>Sichern</Button>
+        <Button design="Emphasized" loading={busy} disabled={!f.kostenart_id || !f.datum || (!!beleg && !zahl(f.betrag)) || (!!f.dauerkosten_id && !(f.von && f.bis))} onClick={sichern}>Sichern</Button>
         <Button onClick={() => onClose(false)}>Abbrechen</Button>
       </>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
+      {beleg && <MessageStrip design={beleg.erkannt.hinweise.length ? 'Critical' : 'Information'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        <Link href={eingangDatei(beleg.id)} target="_blank">Beleg ansehen</Link>{beleg.erkannt.hinweise.length ? ` – ${beleg.erkannt.hinweise.join(' · ')}` : ' – Werte aus dem Beleg übernommen'}
+      </MessageStrip>}
+      <FestHinweis von={f.von && f.bis ? f.von : f.datum} bis={f.von && f.bis ? f.bis : f.datum} />
       <FormGrid>
         <AuswahlFeld label="Kostenart" required value={f.kostenart_id} leer="" onChange={(v) => { const p = dauer.filter((d) => d.kostenart_id === v); setF({ ...f, kostenart_id: v, dauerkosten_id: !k.id && p.length === 1 ? p[0].id : null }); }}
           optionen={arten.map((a) => ({ key: a.id, text: `${a.bezeichnung}${a.umlagefaehig ? '' : ' (nicht umlagefähig)'}` }))} />
@@ -256,9 +279,9 @@ function KostenDialog({ k, dauer, arten, einheiten, paperless, onClose }: { k: P
           : `${zahlText(zahl(jw))} € ÷ 12 × ${zahlText(Math.round(n * 100) / 100)} Monate = ${zahlText(jahrAufZeitraum(zahl(jw), f.von, f.bis))} € (angebrochene Monate tageweise).`}
         {' '}Der Jahreswert selbst wird nicht gespeichert – gesichert wird der Betrag.</p>}
 
-      <h4 style={{ margin: '1rem 0 0.5rem' }}>Beleg in Paperless</h4>
-      {!paperless && <MessageStrip design="Information" hideCloseButton>Paperless ist für die Vermietung noch nicht eingerichtet.</MessageStrip>}
-      {paperless && <FormGrid>
+      {!beleg && <h4 style={{ margin: '1rem 0 0.5rem' }}>Beleg in Paperless</h4>}
+      {!paperless && !beleg && <MessageStrip design="Information" hideCloseButton>Paperless ist für die Vermietung noch nicht eingerichtet.</MessageStrip>}
+      {paperless && !beleg && <FormGrid>
         <FieldBox label="Verknüpftes Dokument">
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             {f.paperless_id ? <Link onClick={() => oeffnen(f.paperless_id!)}>Dokument {f.paperless_id}</Link> : <span className="portal-muted">keins</span>}
@@ -274,7 +297,7 @@ function KostenDialog({ k, dauer, arten, einheiten, paperless, onClose }: { k: P
           </div>
         </FieldBox>
       </FormGrid>}
-      {paperless && <div style={{ marginTop: '0.5rem' }}>
+      {paperless && !beleg && <div style={{ marginTop: '0.5rem' }}>
         <AblageFlaeche ziel={belegZiel} accept={BELEG_ACCEPT} multiple={false} groesse="Dot" deaktiviert={busy}
                        titel={datei ? 'Andere Datei hier ablegen' : 'Beleg hier ablegen'}
                        text={`PDF oder Bild hierher ziehen, klicken zum Auswählen oder Screenshot mit Strg+V einfügen – Ablage beim Sichern in Paperless${f.paperless_id ? ' (ersetzt die Verknüpfung)' : ''}.`} />

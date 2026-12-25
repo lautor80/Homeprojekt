@@ -8,22 +8,18 @@ import { APP_ROOT } from '../../../server/src/config.js';
 import { sql } from '../../../server/src/db.js';
 import { can, change, requireAuth } from '../../../server/src/auth.js';
 import { BusinessError } from '../../../server/src/errors.js';
-import { htmlToPdf } from '../../../server/src/pdf.js';
-import { getPublicSettings } from '../../../server/src/routes/settings.js';
-import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
 import { paperlessFuer } from '../../../server/src/lib/verbindungen.js';
 import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../../../server/src/lib/paperless-volltext.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
-import { dauerkostenLesen, abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen, fehlendeRechnungen } from './daten.js';
+import { dauerkostenLesen, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraumLesen } from './daten.js';
 import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragHaus, vertragImHaus } from './haus.js';
-import { bereichVon, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen, ganzeHaeuser } from './zugriff.js';
+import { bereichVon, eingangZugriff, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen, ganzeHaeuser } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
 import { zaehlerAusDateien } from './zaehler-import.js';
-import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
-import { K, MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
+import { abrechnungsFrist, aufteilen, monatsErster, r2, sollMonat, standAm, zaehlerKreis } from './logik.js';
+import { MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
 import { dokumentZugriffPruefen, dokumenteJeHaus, hausTagName, hausTagSetzen, paperlessIdSetzenPruefen } from './dokumentzugriff.js';
-import { abrechnungHtml, aufteilungHtml, type AbrechnungDruck, type AufteilungDruck } from './pdf.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { portalUrl } from '../../../server/src/kennwort.js';
 import { pruefen, type PruefOptionen, type Stand, type StandArt } from '../../../server/src/zaehlerstand.js';
@@ -32,9 +28,11 @@ import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js
 import { pvRoutes } from './pv-routes.js';
 import { PV_ANKER_JOBS, pvAnkerRoutes } from './pv-anker.js';
 import { SHELLY_JOBS, shellyRoutes } from './shelly-routes.js';
-import { MIETE_AUTO_JOBS, MIETE_AUTO_PUSH, annahmenAbgleichen, nichtMehrAnnehmen, offeneAnnahmen } from './mieten-automatik.js';
+import { MIETE_AUTO_JOBS, MIETE_AUTO_PUSH, annahmenAbgleichen, nichtMehrAnnehmen } from './mieten-automatik.js';
 import { belegPruefen, dauerkostenAufgaben, dauerkostenRoutes } from './dauerkosten-routes.js';
+import { ABLAGE_FREI, BODY_LIMIT, belegAblegen, eingangAblegen, eingangRoutes } from './eingang.js';
 import { cockpitRoutes } from './cockpit.js';
+import { abrechnungAufgaben, abrechnungRoutes } from './abrechnung-routes.js';
 
 /**
  * Vermietung: Mieteinnahmen je Monat in Kaltmiete und Nebenkosten-Abschlag aufteilen, mit den laufenden Kosten
@@ -74,7 +72,6 @@ const ABLESUNG_ARTEN = ['ABLESUNG', 'SCHAETZUNG'] as const;
 const PRUEF_OPTIONEN: PruefOptionen = { eineJeTag: true, wechselText: 'Wurde der Zähler getauscht? Dann einen neuen Zähler anlegen und den alten ausblenden.' };
 /** Handy-Seite zum Erfassen (Inhalt der QR-Codes) */
 export const ERFASSEN_SEITE = '/miete/zaehler/erfassen';
-const benutzer = (req: { user: { displayName: string; username: string } | null }) => req.user?.displayName || req.user?.username || 'Portal';
 
 async function nichtVerwendet(frage: Promise<{ n: number }[]>, text: string) {
   const [{ n }] = await frage;
@@ -125,6 +122,7 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
         titel: `Nebenkostenabrechnung ${vorjahr} erstellen${name}`, text: `${n} Mietverhältnis(se) noch nicht abgerechnet – Frist bis ${frist.slice(8)}.${frist.slice(5, 7)}.${frist.slice(0, 4)} (§ 556 Abs. 3 BGB).`,
         datum: `${jahr}-01-01`, pfad: `/miete/abrechnung${q}` });
     }
+    out.push(...await abrechnungAufgaben(o, name, q));
   }
   if (can(req, P.zaehlerDisplay) && heute <= `${jahr}-02-28`) {
     // Zum Jahreswechsel braucht die Abrechnung eine Ablesung je Zähler (bis zwei Wochen um den 31.12.)
@@ -147,6 +145,14 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
         pfad: `/miete/einnahmen?jahr=${jahr - 1}${haeuser.length > 1 ? `&haus=${o}` : ''}` });
     }
   }
+  if (!w && can(req, P.kostenEdit)) {
+    const [{ n, fehler }] = await sql`select count(*) filter (where kosten_id is null)::int as n, count(*) filter (where kosten_id is not null)::int as fehler
+                                        from miete.eingang where objekt_id = ${o} and inhalt is not null and (kosten_id is null or ${sql.unsafe(ABLAGE_FREI)})`;
+    if (n + fehler > 0) {
+      out.push({ key: `MIETE_EINGANG:${o}`, bereich: A, icon: 'inbox', state: fehler ? 'Critical' : 'Information', titel: n ? `${n} ${n === 1 ? 'Beleg' : 'Belege'} bestätigen${name}` : `Ablage in Paperless prüfen${name}`,
+        text: fehler ? `${fehler} gebuchte ${fehler === 1 ? 'Beleg ist' : 'Belege sind'} noch nicht in Paperless.` : 'Das Portal hat sie gelesen. Prüfe den Vorschlag und buche ihn.', datum: heute, stand: `${n}:${fehler}`, pfad: '/miete/uebersicht' });
+    }
+  }
   if (!w) out.push(...await versorgungAufgaben(req, o, name, q), ...await dauerkostenAufgaben(req, h, name, haeuser.length > 1 ? `&haus=${o}` : ''));
   }
   return out;
@@ -159,7 +165,7 @@ const mod: ServerModule = {
   // Baum der Tabellenansicht (#641): Bereich und App wie in der Rollenpflege
   tabellenBereiche: [
     { bereich: 'Vermietung', app: 'Haus und Mieter', tabellen: ['objekt', 'einheiten', 'vertraege', 'konditionen'] },
-    { bereich: 'Vermietung', app: 'Laufende Kosten', tabellen: ['kosten*', 'dauerkosten*'] },
+    { bereich: 'Vermietung', app: 'Laufende Kosten', tabellen: ['kosten*', 'dauerkosten*', 'eingang'] },
     { bereich: 'Vermietung', app: 'Mieteinnahmen', tabellen: ['zahlungen', 'zahlung_fehlt'] },
     { bereich: 'Vermietung', app: 'Nebenkostenabrechnung', tabellen: ['abrechnung*'] },
     { bereich: 'Vermietung', app: 'Zähler', tabellen: ['zaehler', 'ablesungen', 'shelly*'] },
@@ -183,7 +189,7 @@ const mod: ServerModule = {
     { area: 'Vermietung', app: 'Balkonkraftwerk', id: P.pvDisplay, text: 'Balkonkraftwerk anzeigen: Erzeugung, Eigenverbrauch, Deckung, Ersparnis je Jahr, Monat und Tag' },
     { area: 'Vermietung', app: 'Balkonkraftwerk', id: P.pvEdit, text: 'Tageswerte der Anker-App (Energiedetails, CSV/ZIP) importieren', requires: [P.pvDisplay] },
     { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungDisplay, text: 'Nebenkostenabrechnung berechnen und ansehen (Verteilung auf die Parteien)' },
-    { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungEdit, text: 'Abrechnungszeitraum (Start- und Enddatum) festlegen, Abrechnung festschreiben, wieder öffnen, als PDF erzeugen und in Paperless ablegen', requires: [P.abrechnungDisplay] },
+    { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungEdit, text: 'Abrechnungszeitraum (Start- und Enddatum) festlegen, Abrechnung festschreiben, wieder öffnen, per E-Mail an den Mieter senden und in Paperless ablegen; den neuen Abschlag festlegen nur zusammen mit „Haus, Wohnungen, Mietverhältnisse pflegen“', requires: [P.abrechnungDisplay] },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammDisplay, text: 'Haus, Wohnungen, Mietverhältnisse und Kostenarten anzeigen' },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammEdit, text: 'Haus, Wohnungen, Mietverhältnisse (Miete und Abschlag) und Kostenarten (Verteilerschlüssel) pflegen', requires: [P.stammDisplay] },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'miete.kiverbrauch:display', text: 'Claude-Verbrauch der Vermietung ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → Vermietung)' },
@@ -208,6 +214,7 @@ const mod: ServerModule = {
     { type: 'NKABRECHNUNG', text: 'Nebenkostenabrechnung', permission: P.abrechnungDisplay },
     { type: 'NKZEITRAUM', text: 'Abrechnungszeitraum (Nebenkosten)', permission: P.abrechnungDisplay },
     { type: 'DAUERKOSTEN', text: 'Wiederkehrende Kosten (Vermietung)', permission: P.kostenDisplay },
+    { type: 'BELEGEINGANG', text: 'Beleg im Eingang (Vermietung)', permission: P.kostenDisplay },
     { type: 'VERSORGUNG', text: 'Versorgungsvertrag', permission: P.versorgungDisplay },
     { type: 'MIETZUGRIFF', text: 'Zugriff auf Haus bzw. Wohnung (Vermietung)', permission: P.stammEdit },
   ],
@@ -226,6 +233,7 @@ const mod: ServerModule = {
     shellyRoutes(app);
     dauerkostenRoutes(app);
     cockpitRoutes(app, mieteAufgaben);
+    abrechnungRoutes(app);
     // ------------------------------------------------------------------ Haus und Mieter
     // Häuser (20.12.2026): vermietet oder selbst bewohnt (nur Dokumentation von Verträgen und Verbräuchen)
     const hausBody = z.object({
@@ -260,7 +268,8 @@ const mod: ServerModule = {
       if ((await haeuserLesen()).length <= 1) throw new BusinessError('Das letzte Haus bleibt stehen.');
       await nichtVerwendet(sql`select (select count(*) from miete.einheiten where objekt_id = ${id}) + (select count(*) from miete.zaehler where objekt_id = ${id})
                                       + (select count(*) from miete.kosten where objekt_id = ${id}) + (select count(*) from miete.zugriff where objekt_id = ${id})
-                                      + (select count(*) from miete.dauerkosten where objekt_id = ${id}) as n` as any,
+                                      + (select count(*) from miete.dauerkosten where objekt_id = ${id})
+                                      + (select count(*) from miete.eingang where objekt_id = ${id}) as n` as any,
       'Zum Haus gibt es Wohnungen, Zähler, Kosten oder Zugriffe von Benutzern – es kann nicht gelöscht werden.');
       await change(req, async (tx) => {
         await tx`delete from miete.kostenarten where objekt_id = ${id}`;
@@ -420,7 +429,7 @@ const mod: ServerModule = {
     app.delete('/vertraege/:id', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const { reason } = grund.parse(req.body ?? {});
-      await nichtVerwendet(sql`select (select count(*) from miete.zahlungen where vertrag_id = ${id} and not angenommen) + (select count(*) from miete.abrechnungen where vertrag_id = ${id}) as n` as any,
+      await nichtVerwendet(sql`select (select count(*) from miete.zahlungen where vertrag_id = ${id} and not angenommen) + (select count(*) from miete.abrechnungen where vertrag_id = ${id}) + (select count(*) from miete.abrechnung_versand where vertrag_id = ${id}) as n` as any,
         'Zum Mietverhältnis gibt es Mieteingänge oder Abrechnungen – stattdessen ein Ende eintragen.');
       await change(req, async (tx) => {
         await tx`delete from miete.zahlungen where vertrag_id = ${id} and angenommen`; // nur angenommen, nie tatsächlich eingegangen
@@ -633,13 +642,27 @@ const mod: ServerModule = {
       if (d) await belegPruefen(d, [{ id, kostenart_id: b.kostenart_id, von: b.von, bis: b.bis }]);
       return { dauerkosten_id: b.dauerkosten_id ?? null, ...(b.dauerkosten_id === undefined ? {} : { dauerkosten_zusatz: b.dauerkosten_id === null && passend.length > 0 }) };
     };
-    app.post('/kosten', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
-      const b = kostenBody.parse(req.body);
-      const o = await hausId(req);
+    /** Kostenposition anlegen; aus dem Belegeingang wird der Beleg in derselben Transaktion verbraucht (nie zweimal gebucht) */
+    const kostenAnlegen = async (req: FastifyRequest, b: z.infer<typeof kostenBody>, o: number, eingangId: number | null) => {
       await kostenPruefen(b, o);
       await paperlessIdSetzenPruefen(req, b.paperless_id, null);
       const zu = await zuordnung(b, o, null);
-      return change(req, async (tx) => (await tx`insert into miete.kosten ${tx({ ...b, ...zu, objekt_id: o })} returning id`)[0]);
+      return change(req, async (tx) => {
+        const [k] = await tx`insert into miete.kosten ${tx({ ...b, ...zu, objekt_id: o })} returning id`;
+        if (eingangId) {
+          const r = await tx`update miete.eingang set kosten_id = ${k.id}, objekt_id = ${o} where id = ${eingangId} and kosten_id is null and inhalt is not null`;
+          if (!r.count) throw new BusinessError('Der Beleg ist schon gebucht oder verworfen.');
+        }
+        return { id: k.id as number };
+      });
+    };
+    eingangRoutes(app, kostenAnlegen);
+    app.post('/kosten', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
+      const b = kostenBody.parse(req.body);
+      const { eingang_id } = z.object({ eingang_id: z.coerce.number().int().positive().nullish() }).parse(req.body);
+      if (eingang_id) await eingangZugriff(req, eingang_id);
+      const k = await kostenAnlegen(req, b, await hausId(req), eingang_id ?? null);
+      return eingang_id ? { ...k, text: await eingangAblegen(req, eingang_id) } : k;
     });
     app.put('/kosten/:id', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
@@ -659,30 +682,18 @@ const mod: ServerModule = {
     app.delete('/kosten/:id', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const { reason } = grund.parse(req.body ?? {});
-      await change(req, (tx) => tx`delete from miete.kosten where id = ${id}`, { action: 'LOESCHEN', reason });
+      await change(req, async (tx) => {
+        // Beleg noch nicht in Paperless: zurück in den Eingang statt mit der Position zu verschwinden
+        await tx`update miete.eingang set kosten_id = null, ablage_fehler = null, ablage_seit = null where kosten_id = ${id} and inhalt is not null`;
+        await tx`delete from miete.kosten where id = ${id}`;
+      }, { action: 'LOESCHEN', reason });
       return { ok: true };
     });
     /** Beleg (Datei als data-URL) nach Paperless hochladen und mit der Kostenposition verknüpfen */
-    app.post('/kosten/:id/beleg', { preHandler: requireAuth(P.kostenEdit) }, async (req) => {
+    app.post('/kosten/:id/beleg', { preHandler: requireAuth(P.kostenEdit), bodyLimit: BODY_LIMIT }, async (req) => {
       const { id } = idParam.parse(req.params);
       const b = z.object({ datei: z.string().trim().min(1).max(200), inhalt: z.string().regex(/^data:[^;]+;base64,/, 'Datei fehlt') }).parse(req.body);
-      const [k] = await sql`select k.datum::text as datum, k.von::text as von, k.bis::text as bis, k.betrag::float8 as betrag, k.lieferant, a.bezeichnung as kostenart, k.objekt_id
-                              from miete.kosten k join miete.kostenarten a on a.id = k.kostenart_id where k.id = ${id}`;
-      if (!k) throw new BusinessError('Kostenposition nicht gefunden.', 404);
-      const [o] = await sql`select bezeichnung from miete.objekt where id = ${k.objekt_id}`;
-      const mime = b.inhalt.slice(5, b.inhalt.indexOf(';'));
-      const daten = Buffer.from(b.inhalt.slice(b.inhalt.indexOf(',') + 1), 'base64');
-      const d = (x: string) => `${x.slice(8, 10)}.${x.slice(5, 7)}.${x.slice(0, 4)}`;
-      const e = await kontextAblegen(await paperless(), K.beleg, 'miete', {
-        kostenart: k.kostenart, lieferant: k.lieferant ?? '', datum: k.datum, betrag: k.betrag, zeitraum: k.von ? `${d(k.von)}–${d(k.bis)}` : '',
-        objekt: o?.bezeichnung ?? '', datei: b.datei, heute: tagHeute(), benutzer: benutzer(req),
-      }, daten, b.datei, { mime, benutzer: benutzer(req) });
-      if (e.id) {
-        await change(req, (tx) => tx`update miete.kosten set paperless_id = ${e.id} where id = ${id}`);
-        const w = await hausTagSetzen(await paperless(), e.id, k.objekt_id as number);
-        if (w) e.warnungen.push(w);
-      }
-      return { id: e.id, warnungen: e.warnungen, text: e.id ? `In Paperless abgelegt (Dokument ${e.id}).` : 'An Paperless übergeben – die Verarbeitung läuft noch; bitte später verknüpfen.' };
+      return belegAblegen(req, id, b.datei, b.inhalt.slice(5, b.inhalt.indexOf(';')), Buffer.from(b.inhalt.slice(b.inhalt.indexOf(',') + 1), 'base64'));
     });
 
     // ------------------------------------------------------------------ Paperless
@@ -716,7 +727,7 @@ const mod: ServerModule = {
       const tag = await pl.tag(o.paperless_tag, false);
       if (!tag) return { tag: o.paperless_tag, dokumente: [], hinweis: `Das Schlagwort „${o.paperless_tag}“ gibt es in Paperless nicht.` };
       const docs = await pl.dokumenteErsteSeite({ tags__id__all: String(tag), ordering: '-created' }, 100);
-      const verknuepft = new Set((await sql`select paperless_id from miete.kosten where paperless_id = any(${docs.map((d) => Number(d.id))}::int[])`).map((r) => r.paperless_id as number));
+      const verknuepft = new Set((await dokumenteJeHaus()).flatMap((h) => h.dokumente));
       const frei = docs.filter((d) => !verknuepft.has(Number(d.id)));
       return { tag: o.paperless_tag, dokumente: await Promise.all(frei.map((d) => dokumentKurz(pl, d))) };
     });
@@ -987,155 +998,6 @@ const mod: ServerModule = {
       return { ...await uebersicht(h.id, jahr), nutzung: h.nutzung };
     });
 
-    // ------------------------------------------------------------------ Nebenkostenabrechnung
-    app.get('/abrechnung', { preHandler: requireAuth(P.abrechnungDisplay) }, async (req) => {
-      const { jahr } = jahrQuery.parse(req.query);
-      const h = await hausVon(req);
-      nurVermietet(h, 'die Nebenkostenabrechnung');
-      const o = h.id;
-      const [{ zeitraum, verteilung, abrechnungen }, einheiten, fest] = await Promise.all([
-        abrechnungJahr(o, jahr), einheitenLesen(o),
-        sql`select a.id, a.vertrag_id, a.kosten::float8 as kosten, a.vorauszahlungen::float8 as vorauszahlungen, a.ergebnis::float8 as ergebnis,
-                   a.erstellt_von, to_char(a.erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am, a.versendet_am::text as versendet_am, a.paperless_id
-              from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id
-             where a.jahr = ${jahr} and e.objekt_id = ${o}`,
-      ]);
-      const eigen = new Set(einheiten.filter((e) => e.eigennutzung).map((e) => e.id));
-      const w = await wohnungen(req, o);
-      if (w) {
-        // auf Wohnungen beschränkt: Gesamtkosten je Kostenart (stehen auch in der eigenen Abrechnung), aber nur der eigene Anteil
-        const vs = await vertraegeLesen(o);
-        const eigene = new Set(vs.filter((v) => w.has(v.einheit_id)).map((v) => v.id));
-        return {
-          jahr, von: zeitraum.von, bis: zeitraum.bis, kalenderjahr: zeitraum.von === `${jahr}-01-01` && zeitraum.bis === `${jahr}-12-31`,
-          einheiten: einheiten.filter((e) => w.has(e.id)), frist: abrechnungsFrist(zeitraum.bis), nurEigene: true,
-          verteilung: {
-            hinweise: [],
-            positionen: verteilung.positionen.map((p) => ({ ...p, anteile: p.anteile.filter((a) => w.has(a.einheit_id)),
-              einheiten: Object.fromEntries(Object.entries(p.einheiten).filter(([id]) => w.has(Number(id)))) })),
-          },
-          abrechnungen: abrechnungen.filter((a) => eigene.has(a.vertrag_id)).map((a) => ({ ...a, festgeschrieben: fest.find((f) => f.vertrag_id === a.vertrag_id) ?? null })),
-          vermieter: null,
-        };
-      }
-      return {
-        jahr, von: zeitraum.von, bis: zeitraum.bis, kalenderjahr: zeitraum.von === `${jahr}-01-01` && zeitraum.bis === `${jahr}-12-31`,
-        einheiten, verteilung, frist: abrechnungsFrist(zeitraum.bis),
-        abrechnungen: abrechnungen.map((a) => ({ ...a, festgeschrieben: fest.find((f) => f.vertrag_id === a.vertrag_id) ?? null })),
-        vermieter: r2(verteilung.positionen.filter((p) => p.umlagefaehig).flatMap((p) => p.anteile).filter((a) => a.art !== 'miete' || eigen.has(a.einheit_id)).reduce((s, a) => s + a.betrag, 0)),
-      };
-    });
-    // Abrechnungszeitraum des Jahres (Start- und Enddatum); 01.01.–31.12. = Voreinstellung, dann ohne Eintrag
-    app.put('/abrechnung/zeitraum', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
-      const b = z.object({ jahr: z.coerce.number().int().min(2000).max(2100), von: datum, bis: datum }).parse(req.body);
-      const h = await hausVon(req);
-      nurVermietet(h, 'die Nebenkostenabrechnung');
-      const o = h.id;
-      const fehler = zeitraumPruefen(b, await zeitraeumeLesen(o));
-      if (fehler) throw new BusinessError(fehler);
-      await nichtVerwendet(sql`select count(*)::int as n from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id
-                                where a.jahr = ${b.jahr} and e.objekt_id = ${o}` as any,
-        `Für ${b.jahr} ist bereits eine Abrechnung festgeschrieben – zum Ändern des Zeitraums erst wieder öffnen.`);
-      const k = kalenderjahr(b.jahr);
-      await change(req, (tx) => (b.von === k.von && b.bis === k.bis
-        ? tx`delete from miete.abrechnungszeitraeume where objekt_id = ${o} and jahr = ${b.jahr}`
-        : tx`insert into miete.abrechnungszeitraeume (objekt_id, jahr, von, bis) values (${o}, ${b.jahr}, ${b.von}, ${b.bis})
-             on conflict (objekt_id, jahr) do update set von = excluded.von, bis = excluded.bis`));
-      return { jahr: b.jahr, von: b.von, bis: b.bis };
-    });
-    app.post('/abrechnung/festschreiben', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
-      const b = z.object({ jahr: z.coerce.number().int(), vertrag_id: z.coerce.number().int().positive() }).parse(req.body);
-      const o = await hausId(req);
-      await vertragImHaus(b.vertrag_id, o);
-      const { zeitraum, verteilung, abrechnungen } = await abrechnungJahr(o, b.jahr);
-      const a = abrechnungen.find((x) => x.vertrag_id === b.vertrag_id);
-      if (!a) throw new BusinessError('Das Mietverhältnis liegt nicht im Abrechnungszeitraum.');
-      if (zeitraum.bis >= tagHeute()) throw new BusinessError(`Der Abrechnungszeitraum ${b.jahr} ist noch nicht abgeschlossen.`);
-      const annahmen = await offeneAnnahmen(b.vertrag_id, a.von, a.bis);
-      if (annahmen) throw new BusinessError(`${annahmen} automatisch gebuchte Mieteingänge sind noch nicht bestätigt (Mieteinnahmen → „Angenommene bestätigen“). Die Abrechnung zählt nur tatsächliche Vorauszahlungen.`);
-      const ohne = await fehlendeRechnungen(o, zeitraum.von, zeitraum.bis);
-      if (ohne.length) throw new BusinessError(`Für ${ohne.join(', ')} fehlt noch die Rechnung (Laufende Kosten → Wiederkehrend). Erfasse sie, oder stelle den Betrag auf „steht fest“, wenn er stimmt.`);
-      return change(req, async (tx) => {
-        const [r] = await tx`insert into miete.abrechnungen (jahr, vertrag_id, von, bis, kosten, vorauszahlungen, ergebnis, daten, erstellt_von)
-                             values (${b.jahr}, ${b.vertrag_id}, ${a.von}, ${a.bis}, ${a.kosten}, ${a.vorauszahlungen}, ${a.ergebnis},
-                                     ${tx.json({ abrechnung: a, hinweise: verteilung.hinweise, zeitraum: { von: zeitraum.von, bis: zeitraum.bis } } as any)}, ${benutzer(req)})
-                             on conflict (jahr, vertrag_id) do nothing returning id`;
-        if (!r) throw new BusinessError('Die Abrechnung ist bereits festgeschrieben – zum Neuberechnen erst wieder öffnen.');
-        return r;
-      });
-    });
-    app.delete('/abrechnungen/:id', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
-      const { id } = idParam.parse(req.params);
-      const { reason } = grund.parse(req.body ?? {});
-      await change(req, (tx) => tx`delete from miete.abrechnungen where id = ${id}`, { action: 'LOESCHEN', reason });
-      return { ok: true };
-    });
-    app.post('/abrechnungen/:id/versendet', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
-      const { id } = idParam.parse(req.params);
-      const b = z.object({ datum: datumOpt }).parse(req.body);
-      await change(req, (tx) => tx`update miete.abrechnungen set versendet_am = ${b.datum} where id = ${id}`);
-      return { ok: true };
-    });
-
-    // Kostenaufteilung des Jahres auf alle Wohnungen als PDF im Querformat
-    app.get('/abrechnung/aufteilung/pdf', { preHandler: requireAuth(P.abrechnungDisplay) }, async (req, reply) => {
-      const { jahr } = jahrQuery.parse(req.query);
-      const h = await hausVon(req);
-      nurVermietet(h, 'die Nebenkostenabrechnung');
-      const [{ zeitraum: { von, bis }, verteilung, abrechnungen }, einheiten, vertraege, arten, s] = await Promise.all([
-        abrechnungJahr(h.id, jahr), einheitenLesen(h.id), vertraegeLesen(h.id), kostenartenLesen(h.id), getPublicSettings(),
-      ]);
-      const o = { bezeichnung: h.bezeichnung, strasse: h.strasse, plz: h.plz, ort: h.ort, vermieter: h.vermieter };
-      const im = vertraege.filter((v) => v.beginn <= bis && (!v.ende || v.ende >= von)).sort((a, b) => a.beginn.localeCompare(b.beginn));
-      const d: AufteilungDruck = {
-        jahr, von, bis, objekt: (o ?? { bezeichnung: '', strasse: null, plz: null, ort: null, vermieter: null }) as any,
-        erstellt: new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }),
-        einheiten: einheiten.map((e) => {
-          const vs = im.filter((v) => v.einheit_id === e.id);
-          return { id: e.id, kuerzel: e.kuerzel, bezeichnung: e.bezeichnung, flaeche: Number(e.flaeche), eigennutzung: e.eigennutzung,
-            personen: vs.length ? Number(vs[vs.length - 1].personen) : e.eigennutzung ? Number(e.personen) : 0, nutzer: vs.map((v) => v.name) };
-        }),
-        arten: Object.fromEntries(arten.map((k) => [k.id, { gemeinsam: k.schluessel === 'verbrauch' ? (k.gemeinsam_schluessel ?? 'flaeche') : null, grundanteil: Number(k.grundanteil) || 0 }])),
-        positionen: verteilung.positionen, hinweise: verteilung.hinweise,
-        abrechnungen: abrechnungen.map((x) => ({ name: x.name, einheit: x.einheit, von: x.von, bis: x.bis, kosten: x.kosten, vorauszahlungen: x.vorauszahlungen, angenommenNk: x.angenommenNk, ergebnis: x.ergebnis, neuerAbschlag: x.neuerAbschlag })),
-      };
-      const pdf = await htmlToPdf(aufteilungHtml(d, (s['org.color'] as string) ?? undefined), { landscape: true, margin: 0.35 });
-      return reply.type('application/pdf').header('content-disposition', `inline; filename="Kostenaufteilung_${jahr}.pdf"`).send(pdf);
-    });
-
-    async function druck(id: number): Promise<{ html: string; d: AbrechnungDruck; datei: string }> {
-      const [r] = await sql`select a.jahr, a.daten, a.vertrag_id, to_char(a.erstellt_am at time zone 'Europe/Berlin', 'DD.MM.YYYY') as erstellt,
-                                   v.name, v.anschrift, e.kuerzel as einheit, e.objekt_id
-                              from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id where a.id = ${id}`;
-      if (!r) throw new BusinessError('Abrechnung nicht gefunden.', 404);
-      const [o] = await sql`select bezeichnung, strasse, plz, ort, vermieter, vermieter_anschrift, iban from miete.objekt where id = ${r.objekt_id}`;
-      const x = r.daten.abrechnung;
-      const d: AbrechnungDruck = { ...x, jahr: r.jahr, zeitraum: r.daten.zeitraum ?? kalenderjahr(r.jahr), objekt: o as any, mieter: { name: r.name, anschrift: r.anschrift, einheit: r.einheit }, erstellt: `${o?.ort ?? ''}${o?.ort ? ', ' : ''}${r.erstellt}` };
-      const s = await getPublicSettings();
-      return { d, html: abrechnungHtml(d, (s['org.color'] as string) ?? undefined), datei: `Nebenkostenabrechnung_${r.jahr}_${r.einheit}.pdf` };
-    }
-    app.get('/abrechnungen/:id/pdf', { preHandler: requireAuth(P.abrechnungDisplay) }, async (req, reply) => {
-      const { id } = idParam.parse(req.params);
-      const { html, datei } = await druck(id);
-      return reply.type('application/pdf').header('content-disposition', `inline; filename="${datei}"`).send(await htmlToPdf(html));
-    });
-    app.post('/abrechnungen/:id/paperless', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
-      const { id } = idParam.parse(req.params);
-      const { html, d, datei } = await druck(id);
-      const pdf = await htmlToPdf(html);
-      const e = await kontextAblegen(await paperless(), K.abrechnung, 'miete', {
-        jahr: String(d.jahr), mieter: d.mieter.name, einheit: d.mieter.einheit, ergebnis: d.ergebnis, objekt: d.objekt.bezeichnung,
-        heute: tagHeute(), benutzer: benutzer(req),
-      }, pdf, datei, { mime: 'application/pdf', benutzer: benutzer(req) });
-      if (e.id) {
-        await change(req, (tx) => tx`update miete.abrechnungen set paperless_id = ${e.id} where id = ${id}`);
-        const [ort] = await sql`select e.objekt_id from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id
-                                  join miete.einheiten e on e.id = v.einheit_id where a.id = ${id}`;
-        const w = ort ? await hausTagSetzen(await paperless(), e.id, ort.objekt_id as number) : null;
-        if (w) e.warnungen.push(w);
-      }
-      return { id: e.id, warnungen: e.warnungen, text: e.id ? `In Paperless abgelegt (Dokument ${e.id}).` : 'An Paperless übergeben – die Verarbeitung läuft noch.' };
-    });
   },
 };
 

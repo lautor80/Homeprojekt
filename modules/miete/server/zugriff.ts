@@ -69,7 +69,7 @@ const NUR_WOHNUNG = new Set([
   'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich',
   'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'DELETE /ablesungen/:id',
   // Übersicht und Bestätigen gelten für alle Häuser: Die Routen lassen nur Häuser mit vollem Zugriff zu
-  'GET /cockpit', 'POST /zahlungen/bestaetigen',
+  'GET /cockpit', 'POST /zahlungen/bestaetigen', 'GET /eingang', 'POST /eingang',
   'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status',
   // Datei eines verknüpften Paperless-Dokuments: die Prüfung je Dokument macht dokumentzugriff.ts (eigene Abrechnung, Verträge eigener Zähler)
   'GET /paperless/:id/datei',
@@ -98,6 +98,7 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/dauerkosten/:id/anlagen': ueberDauerkosten, '/dauerkosten/:id/links': ueberDauerkosten,
   '/dauerkosten/betraege/:id': (id) => sql`select d.objekt_id, null::int as einheit_id from miete.dauerkosten_betraege b join miete.dauerkosten d on d.id = b.dauerkosten_id where b.id = ${id}`,
   '/dauerkosten/anlagen/:id': (id) => sql`select d.objekt_id, null::int as einheit_id from miete.dauerkosten_anlagen a join miete.dauerkosten d on d.id = a.dauerkosten_id where a.id = ${id}`,
+  ...Object.fromEntries(['', '/datei', '/haus', '/buchen', '/ablegen'].map((x) => [`/eingang/:id${x}`, (id: number) => sql`select objekt_id, null::int as einheit_id from miete.eingang where id = ${id}`])),
   '/kosten/:id/beleg': (id) => sql`select objekt_id, null::int as einheit_id from miete.kosten where id = ${id}`,
   '/zaehler/:id': ueberZaehler,
   '/zaehler/:id/aktiv': ueberZaehler,
@@ -107,6 +108,7 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/zaehler/:id/shelly/abruf': ueberZaehler,
   '/ablesungen/:id': async (id) => { const [a] = await sql`select zaehler_id from miete.ablesungen where id = ${id}`; return a ? ueberZaehler(a.zaehler_id as number) : []; },
   '/abrechnungen/:id': async (id) => { const [a] = await sql`select vertrag_id from miete.abrechnungen where id = ${id}`; return a ? ueberVertrag(a.vertrag_id as number) : []; },
+  '/abrechnung/versand/:id/pdf': async (id) => { const [a] = await sql`select vertrag_id from miete.abrechnung_versand where id = ${id}`; return a ? ueberVertrag(a.vertrag_id as number) : []; },
   '/versorgung/:id': ueberVersorgung,
   '/versorgung/:id/zugang': ueberVersorgung,
   '/versorgung/:id/preise': ueberVersorgung,
@@ -115,9 +117,17 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/versorgung/preise/:id': async (id) => { const [p] = await sql`select versorgung_id from miete.versorgung_preise where id = ${id}`; return p ? ueberVersorgung(p.versorgung_id as number) : []; },
   '/versorgung/anlagen/:id': async (id) => { const [a] = await sql`select versorgung_id from miete.versorgung_anlagen where id = ${id}`; return a ? ueberVersorgung(a.versorgung_id as number) : []; },
 };
-for (const p of ['/abrechnungen/:id/versendet', '/abrechnungen/:id/pdf', '/abrechnungen/:id/paperless']) ZUORDNUNG[p] = ZUORDNUNG['/abrechnungen/:id'];
+for (const p of ['/abrechnungen/:id/versendet', '/abrechnungen/:id/senden', '/abrechnungen/:id/abschlag', '/abrechnungen/:id/pdf', '/abrechnungen/:id/paperless']) ZUORDNUNG[p] = ZUORDNUNG['/abrechnungen/:id'];
 
 const verboten = (text: string) => new BusinessError(text, 403);
+
+/** Beleg aus dem Eingang beim Buchen (steht im Rumpf, nicht im Pfad): nur aus einem Haus, das der Benutzer ganz sehen darf */
+export async function eingangZugriff(req: FastifyRequest, id: number): Promise<void> {
+  const b = await bereichVon(req);
+  if (!b) return;
+  const [x] = await sql`select objekt_id from miete.eingang where id = ${id}`;
+  if (x && b.get(x.objekt_id as number) !== null) throw verboten('Kein Zugriff auf diesen Beleg.');
+}
 
 /**
  * Das private Paperless der Vermietung hält die Dokumente aller Häuser (auch des selbst bewohnten). Frei darin suchen, beliebige

@@ -147,7 +147,7 @@ Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im 
 | **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
 | **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
 | **Balkonkraftwerk** | `miete.pv:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Reiter *Erzeugung / Netzbezug / Zusammen / Jahre / Monate / Trend / Tage*, **Anker-Export importieren**. Kachel auf der Startseite mit der Erzeugung des laufenden Jahres gegen das Vorjahr. |
-| **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG, Vorschlag neuer Abschlag. **Festschreiben** (nur abgeschlossene Zeiträume; Stand wird gespeichert), **PDF**, **In Paperless ablegen** (Regel *Nebenkostenabrechnung*), **Versendet** vermerken, **Wieder öffnen** mit Begründung. |
+| **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG. Der Ablauf vom Prüfen bis zum Versand: siehe [Jahresabrechnung in fünf Schritten](#jahresabrechnung-in-fünf-schritten). |
 | **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Bezeichnung, **Nutzung** vermietet/selbst bewohnt, Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort; **Weiteres Haus**, **Haus löschen**). |
 
 ## Übersicht und automatische Mieten
@@ -202,6 +202,76 @@ Nebenkostenabrechnung ein. Es legt dafür **keine** Buchungen an.
 Technik: Tabellen `miete.dauerkosten`, `dauerkosten_betraege`, `dauerkosten_anlagen`, Zuordnung `kosten.dauerkosten_id` (Migration
 018). Rechenlogik ohne Datenbank in `server/dauerkosten.ts`, Routen in `dauerkosten-routes.ts`, gemeinsame Anlagen-Routen in
 `anlagen.ts`. Rechte: `miete.kosten:display` / `:edit`.
+
+## Belege ablegen und bestätigen
+
+*Übersicht → Zu erledigen → Belege* (25.12.2026). Rechnung oder Bescheid hineinziehen, anklicken, mit Strg+V einfügen oder am Handy
+scannen, egal für welches Haus. Das Portal liest die Datei und schlägt die Kostenposition vor. Du bestätigst.
+
+![Belege in der Übersicht](miete/bilder/belege-bestaetigen.png)
+
+- **Erkannt werden** Betrag, Datum, Leistungszeitraum, Lieferant, Belegnummer, Kostenart, Haus und die passenden wiederkehrenden
+  Kosten. E-Rechnungen (ZUGFeRD, XRechnung) liest das Portal aus ihren Daten, alles andere aus dem Text. Das geschieht auf dem eigenen
+  Server, ohne KI und ohne fremden Dienst.
+- **Es lernt mit**: Hast du einen Lieferanten schon einmal gebucht, schlägt das Portal beim nächsten Beleg dieselbe Kostenart vor.
+- **„Buchen“** steht nur bei eindeutigen Vorschlägen. Sonst steht dabei, was zu prüfen ist (zum Beispiel *Haus prüfen* oder
+  *Mehrere Kostenarten im Beleg: Betrag aufteilen*). **„Prüfen“** öffnet den Kostendialog mit den erkannten Werten.
+- **Haus ändern**: Die Kostenarten sind je Haus verschieden, der Vorschlag entsteht nach dem Wechsel neu.
+- **Nicht doppelt**: Dieselbe Datei nimmt das Portal kein zweites Mal an. Gleicher Betrag mit gleicher Belegnummer oder gleichem Datum
+  und Lieferanten gibt einen Hinweis.
+- **Ablage in Paperless** beim Buchen. Bis dahin liegt die Datei im Portal. Klappt die Ablage nicht, bleibt die Datei erhalten und du
+  kannst sie *Erneut ablegen*. Löschst du die Position vorher, kommt der Beleg zurück in den Eingang. Ohne eingerichtetes Paperless gibt es die Ablagefläche nicht.
+- **Verträge** (Police, Auftragsbestätigung) legst du weiter direkt am Vertrag oder an den wiederkehrenden Kosten ab.
+
+![Unklaren Beleg prüfen](miete/bilder/beleg-pruefen.png)
+
+Technik: Tabelle `miete.eingang` (Migration 019, Datei höchstens 20 MB, Prüfsumme SHA-256), Erkennung ohne Datenbank in
+`server/kosten-erkennung.ts`, Routen in `server/eingang.ts`. Recht: `miete.kosten:edit` und Zugriff auf das ganze Haus.
+
+## Jahresabrechnung in fünf Schritten
+
+*Nebenkostenabrechnung* (25.12.2026). Die Leiste oben zeigt, was erledigt ist. Die Seite öffnet beim ersten offenen Schritt; du kannst
+jederzeit in jeden Schritt springen.
+
+1. **Vollständig?** Rot sperrt das Festschreiben: Der Zeitraum läuft noch, angenommene Mieteingänge sind nicht bestätigt oder eine
+   Rechnung fehlt. Gelb solltest du ansehen: zu wenig gezahlte Abschläge, ungebuchte Belege, fehlende oder geschätzte Zählerstände,
+   Vermieter oder IBAN fehlen. Der Knopf rechts führt zur passenden Stelle.
+2. **Vergleich.** Kosten je Kostenart gegen das Vorjahr. Sind die Zeiträume verschieden lang (zum Beispiel erstes Jahr ab Februar),
+   rechnet das Portal das Vorjahr auf die Tage dieses Jahres um. Auffällig ist eine Abweichung ab 20 % und 20 €, eine neue oder eine
+   fehlende Kostenart.
+3. **Festschreiben.** Alle Mietverhältnisse zusammen, damit für alle derselbe Stand gilt. Darunter stehen die Verteilung und jede
+   einzelne Abrechnung. **Wieder öffnen** geht mit Begründung.
+4. **Neuer Abschlag.** Vorschlag sind die Kosten des Zeitraums je Monat, aufgerundet. Du übernimmst ihn, änderst ihn oder lässt den
+   Abschlag, wie er ist. Er gilt ab einem künftigen Monatsersten, voreingestellt mit mindestens zwei Wochen Vorlauf. Eingetragen
+   wird er unter *Haus und Mieter* erst mit dem Versand, denn vorher kennt ihn der Mieter nicht. Dafür brauchst du auch das Recht, Mietverhältnisse zu pflegen.
+5. **Versenden.** Als E-Mail mit PDF oder auf Papier (*Übergeben* mit Datum). In der Abrechnung und in der E-Mail steht der neue
+   Abschlag. *Probe an mich* schickt dir dieselbe E-Mail vorab.
+
+![Vergleich mit dem Vorjahr](miete/bilder/abrechnung-vergleich.png)
+
+![Neuer Abschlag](miete/bilder/abrechnung-abschlag.png)
+
+![Abrechnung per E-Mail senden](miete/bilder/abrechnung-versenden.png)
+
+- **Absender:** Die E-Mail geht über den E-Mail-Versand des Portals. Darf deine Adresse dort nicht senden, nimmt er einen
+  Ersatzabsender, im Vereinsportal also eine Vereinsadresse, und Antworten gehen an dich. Eine eigene Adresse für die Vermietung trägst
+  du unter *Administration → Schnittstellen → E-Mail-Versand* als Ersatzabsender der Anwendung `Nebenkostenabrechnung` ein. Sie braucht
+  ein Konto im n8n-Workflow. Prüfe es vor dem ersten Versand mit *Probe an mich*.
+- **Keine Antwort vom E-Mail-Versand:** Dann ist das Ergebnis unklar, die E-Mail kann trotzdem angekommen sein. Kläre das, bevor du noch
+  einmal sendest.
+- **Nachweis:** Datum, Empfänger, Absender und genau das verschickte PDF bleiben im Portal, auch wenn du die Abrechnung wieder öffnest.
+  Mit eingerichtetem Paperless legt das Portal das PDF nach dem Versand dort ab. Im E-Mail-Protokoll steht keine Kopie der Abrechnung.
+- **Später geändert:** Beim Erfassen von Kosten und Mieteingängen warnt der Dialog, wenn der Zeitraum schon festgeschrieben ist. Weicht
+  eine Neuberechnung danach um mindestens 1 € ab, auch durch geänderte Fläche oder Personenzahl, steht die Abrechnung unter *Zu
+  erledigen*, bis die Frist vorbei ist. Dort steht auch eine festgeschriebene, die noch nicht verschickt ist. Eine korrigierte Fassung
+  übernimmt den schon mitgeteilten Abschlag.
+- **Frist:** Die Abrechnung muss zwölf Monate nach Ende des Zeitraums beim Mieter sein, sonst entfällt eine Nachzahlung (§ 556 Abs. 3 BGB).
+- Wer nur auf seine Wohnung Zugriff hat, sieht die Abrechnung ohne die Schritte.
+
+Technik: `server/abrechnung-routes.ts` (Prüfpunkte, Festschreiben, Abschlag, Versand), `server/jahresvergleich.ts` (Vergleich, Text der
+E-Mail; ohne Datenbank), Tabelle `miete.abrechnung_versand` und `abrechnungen.abschlag_*` (Migration 020),
+`web/AbrechnungSchritte.tsx`, Schrittleiste `web/src/components/Schritte.tsx` (auch für Importe). Test
+`server/test/miete_jahresabrechnung.test.ts`.
 
 ## Balkonkraftwerk
 
@@ -464,6 +534,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 - **Miete offen** je Mietverhältnis (Soll seit Jahresbeginn − Eingänge; der laufende Monat zählt ab dem 6.).
 - **Mieten <Vorjahr> bestätigen** – solange automatisch gebuchte Mieten des Vorjahres nicht bestätigt sind.
 - **Nebenkostenabrechnung <Vorjahr> erstellen** – solange ein Mietverhältnis des Vorjahres nicht festgeschrieben ist; ab Oktober rot (Frist § 556 Abs. 3 BGB: 12 Monate nach Ende des Abrechnungszeitraums).
+- **Nebenkostenabrechnung <Jahr> versenden** bzw. **weicht ab** – festgeschrieben, aber noch nicht verschickt, oder Daten danach geändert (bis zur Frist).
 - **Zählerstand zum Jahreswechsel** – im Januar/Februar je Zähler ohne Ablesung um den 31.12.
 - **Versorgungsvertrag** – Kündigungsfrist in den nächsten acht Wochen, Ende der Preisgarantie, Preiserhöhung (Sonderkündigung),
   Lücke ohne Vertrag und **Ablesung zum Vertragswechsel** (ab 14 Tage vor dem Stichtag, solange am Vortag/Stichtag keine Ablesung vorliegt).
@@ -522,7 +593,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 ## Nächste Ausbaustufen (nicht umgesetzt)
 
 1. **Bankimport** (CSV/CAMT) mit Zuordnung der Mieteingänge über Verwendungszweck/IBAN – Baustein wie *Bankimport* im Verein.
-2. **Versand der Abrechnung** per E-Mail (n8n) mit Freigabelink aus Paperless; Mieterportal (Selbstbedienung) mit Zugang zur eigenen Abrechnung.
+2. Mieterportal (Selbstbedienung) mit Zugang zur eigenen Abrechnung.
 3. **Wiederkehrende Kosten** (Abschläge an Versorger automatisch je Monat anlegen) und Abgleich mit der Jahresendabrechnung des Versorgers – für Strom/Wärmepumpe mit Versorgungsvertrag erledigt (Kosten aus Vertrag), Abgleich mit der Versorgerrechnung offen.
 4. **Anlage V / Steuer**: Einnahmen-/Werbungskostenübersicht je Jahr (Kaltmiete, umgelegte Nebenkosten, Abschreibung, Zinsen).
 5. ~~Mehrere Häuser~~ – umgesetzt 20.12.2026 (vermietet oder selbst bewohnt). Offen: Rechte je Haus, Versorgungsverträge für Gas/Wasser/Internet.
