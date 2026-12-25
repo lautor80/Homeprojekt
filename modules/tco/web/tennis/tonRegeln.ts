@@ -9,11 +9,11 @@ import type { BelagId } from './logik/platz';
 
 export const TON_ORT = '/tennis/ton/';
 export type TonGruppe = 'schlag' | BelagId;
+const AUFSPRUNG = ['aufsprung-1.wav', 'aufsprung-2.wav', 'aufsprung-3.wav', 'aufsprung-4.wav'];
+/** Alle Beläge nutzen dieselben Aufnahmen vom Aufsprung; den Unterschied macht `aufsprungKlang` */
 export const TON_DATEIEN: Record<TonGruppe, string[]> = {
-  schlag: ['schlag-1.wav', 'schlag-2.wav'],
-  sand: ['aufsprung-sand-1.wav', 'aufsprung-sand-2.wav', 'aufsprung-sand-3.wav'],
-  halle: ['aufsprung-halle-1.wav', 'aufsprung-halle-2.wav', 'aufsprung-halle-3.wav'],
-  hart: ['aufsprung-hart-1.wav', 'aufsprung-hart-2.wav', 'aufsprung-hart-3.wav'],
+  schlag: ['schlag-1.wav', 'schlag-2.wav', 'schlag-3.wav', 'schlag-4.wav'],
+  sand: AUFSPRUNG, halle: AUFSPRUNG, hart: AUFSPRUNG,
 };
 
 /** So wird eine Aufnahme abgespielt: Lautstärke 0–1, Abspieltempo (1 = wie aufgenommen), Tiefpass in Hz (0 = keiner) */
@@ -37,5 +37,5 @@ export function schlagKlang(hart: number, wie: SchlagWie = {}): Klang {
 
 /** Aufsprung je Belag: Sand dumpf, Halle und Hartplatz hell und kurz – immer leiser als der Schlag */
 export function aufsprungKlang(belag: BelagId): Klang {
-  return belag === 'sand' ? { laut: 0.5, rate: 1, tiefpass: 3200 } : belag === 'halle' ? { laut: 0.5, rate: 1, tiefpass: 0 } : { laut: 0.55, rate: 1.04, tiefpass: 0 };
+  return belag === 'sand' ? { laut: 0.5, rate: 0.94, tiefpass: 2400 } : belag === 'halle' ? { laut: 0.55, rate: 1, tiefpass: 0 } : { laut: 0.55, rate: 1.05, tiefpass: 0 };
 }

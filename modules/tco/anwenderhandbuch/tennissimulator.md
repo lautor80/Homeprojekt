@@ -195,8 +195,8 @@ Nach jedem Spiel siehst du den **Taktik-Wert**, wie oft du **stark**, **gut**, *
 ### Ton
 
 - **Ein und aus:** Schalter **Ton** rechts oben auf der Startseite. Das Portal merkt sich die Einstellung.
-- **Schlag:** ein kurzes aufgenommenes Geräusch. Harte Schläge und Aufschläge klingen lauter und heller, Slice und Stopp leiser und weicher. Ein Treffer mit dem Rahmen klingt dumpf.
-- **Aufsprung:** klingt je nach Platz anders: auf Sand gedämpft, in der Halle und auf dem Hartplatz kurz und hell.
+- **Schlag:** eine echte Aufnahme vom Tennisplatz. Harte Schläge und Aufschläge klingen lauter und heller, Slice und Stopp leiser und weicher. Ein Treffer mit dem Rahmen klingt dumpf.
+- **Aufsprung:** ebenfalls eine echte Aufnahme. Sie klingt je nach Platz anders: auf Sand gedämpft, in der Halle und auf dem Hartplatz kurz und hell.
 - **Gut zu wissen:** Auf dem Handy hörst du nichts, solange es stumm geschaltet ist. Lassen sich die Aufnahmen nicht laden, erscheint einmal eine Meldung und der Simulator erzeugt die Geräusche selbst.
 
 ### Deine Figur

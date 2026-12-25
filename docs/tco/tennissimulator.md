@@ -145,11 +145,11 @@ mitgebaut) steckt nur im nachgeladenen Stück der App, nicht im Startpaket.
 
 | Geräusch | Woher |
 |---|---|
-| Schlag | Aufnahme `schlag-1.wav`, `schlag-2.wav` |
-| Aufsprung | Aufnahme je Belag: `aufsprung-sand-…`, `aufsprung-halle-…`, `aufsprung-hart-…` (je drei) |
+| Schlag | Aufnahmen vom Tennisplatz: `schlag-1.wav` bis `schlag-4.wav` |
+| Aufsprung | Aufnahmen vom Tennisplatz: `aufsprung-1.wav` bis `aufsprung-4.wav`, für alle Beläge; je Belag anders abgespielt |
 | Netz, Punkt gewonnen oder verloren, Auswahl | im Browser erzeugt (WebAudio) |
 
-- **Stand der Aufnahmen (25.12.2026):** aufgenommene Aufprallgeräusche aus dem Paket „Impact Sounds“ von Kenney (CC0 1.0), bezogen aus dem npm-Paket `game-sound-effects` 0.2.5 – **keine Tennisaufnahmen**. Echte Tennisaufnahmen waren aus der Entwicklungsumgebung nicht erreichbar. Quelle, Urheber, Lizenz, Datum und Bearbeitung je Datei: `web/public/tennis/ton/LIZENZ.txt`.
+- **Stand der Aufnahmen (25.12.2026):** echte Aufnahmen vom Tennisplatz von Freesound, alle CC0 1.0: vier Schläge (jacklilley, kletton97) und vier Aufsprünge (drivr3joe). Alle Beläge nutzen dieselben Aufsprünge, den Unterschied macht `aufsprungKlang` (Sand tiefer und gedämpft). Quelle, Urheber und Ausschnitt je Datei: `web/public/tennis/ton/LIZENZ.txt`.
 - **Ersetzen:** bessere Aufnahme unter demselben Namen ablegen und `LIZENZ.txt` ergänzen; weitere Aufnahmen in `TON_DATEIEN` (`tonRegeln.ts`) eintragen, sie wechseln sich ab. Nur CC0 oder gemeinfrei (CC BY nur mit genauer Nennung), kurz, Mono, Einsatz gleich am Anfang, unter 100 kB. WAV liest jeder Browser und hat keine Stille am Anfang; MP3 und M4A gehen auch, Ogg nicht verlässlich (Safari auf dem iPhone).
 - **Laden:** Die Dateien werden beim Betreten des Platzes geholt und gelesen (`Ton.vorladen`, nur bei eingeschaltetem Ton; ohne `vorladen` beim ersten Geräusch). Die Tonausgabe entsteht erst beim ersten Geräusch, weil der Browser Ton erst nach einer Eingabe erlaubt. Tonausgabe und Aufnahmen teilen sich alle Plätze.
 - **Abwechslung** (`tonRegeln.ts`, `Ton.probe`): Aufnahmen wechseln sich ab, Tempo ±5 %, Lautstärke ±10 %. Der Schlag wird mit der Abfluggeschwindigkeit lauter und heller; Aufschlag und Druckschlag lauter, Slice und Stopp leiser und gedämpft, Volley kürzer und heller, Rahmentreffer tief und dumpf. Der Aufsprung richtet sich nach dem Belag (`Ton.belag`): Sand gedämpft, Halle und Hartplatz hell und kurz.

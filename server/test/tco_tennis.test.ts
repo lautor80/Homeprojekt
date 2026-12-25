@@ -566,7 +566,7 @@ test('Spielstand: je Benutzer, geprüft, nur mit Recht', async () => {
 
 test('Ton: jede Aufnahme liegt vor (kurz, Mono, WAV), steht mit Quelle in LIZENZ.txt, und harte Schläge klingen lauter als Slice und Stopp', () => {
   const ort = path.join(import.meta.dirname, '../../web/public/tennis/ton'), lizenz = fs.readFileSync(path.join(ort, 'LIZENZ.txt'), 'utf8');
-  const namen = Object.values(TON_DATEIEN).flat();
+  const namen = [...new Set(Object.values(TON_DATEIEN).flat())];
   assert.deepEqual(fs.readdirSync(ort).filter((n) => n !== 'LIZENZ.txt').sort(), [...namen].sort(), 'keine Datei ohne Eintrag, kein Eintrag ohne Datei');
   for (const n of namen) {
     const d = fs.readFileSync(path.join(ort, n));
