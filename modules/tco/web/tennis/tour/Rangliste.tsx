@@ -32,7 +32,7 @@ export function Rangliste({ stand, punkte }: { stand: number; punkte: number }) 
         {zeilen && !zeilen.length && <span className="tco-tour-leise">Noch hat niemand Punkte gesammelt. Melde dich zum nächsten Turnier an.</span>}
         {zeilen && zeilen.length > 0 && (
           <div className="tco-tour-tabelle" tabIndex={0} role="group" aria-label="Rangliste">
-            <table>
+            <div className="portal-tabrahmen"><table>
               <thead><tr><th scope="col">Platz</th><th scope="col"><span className="tco-tour-nurlesen">Veränderung</span></th><th scope="col">Spieler</th><th scope="col" className="tco-tour-ab-tablet">Mitglied</th><th scope="col" className="tco-tour-zahl">Punkte</th><th scope="col" className="tco-tour-zahl">Turniere</th></tr></thead>
               <tbody>
                 {zeilen.map((z) => (
@@ -43,7 +43,7 @@ export function Rangliste({ stand, punkte }: { stand: number; punkte: number }) 
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </Karte>

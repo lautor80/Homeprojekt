@@ -146,12 +146,12 @@ export function Zuschauen(p: { duell: DuellOpt; namen: [string, string]; aussehe
           <span className="tco-tennis__leise">Spiel, Satz und Sieg</span>
           <strong>{p.namen[e.sieger]}</strong>
           <p className="tco-tennis__ergebnis">{e.saetze.map((x) => `${x[0]}:${x[1]}`).join('  ')}</p>
-          <table className="tco-tennis__statistik">
+          <div className="portal-tabrahmen"><table className="tco-tennis__statistik">
             <thead><tr><th scope="col">{p.namen[0]}</th><td /><th scope="col">{p.namen[1]}</th></tr></thead>
             <tbody>
               {zeile('Punkte', e.punkte)}{zeile('Asse', e.asse)}{zeile('Doppelfehler', e.doppelfehler)}{zeile('Gewinnschläge', e.gewinner)}{zeile('Fehler', e.fehler)}{zeile('Lange Ballwechsel', e.lange)}
             </tbody>
-          </table>
+          </table></div>
           <span className="tco-tennis__leise">{st.format === 'tiebreak' ? '' : `${e.spiele} Spiele · `}{e.schlaege} Schläge</span>
           <Button design="Emphasized" onClick={p.onSchliessen}>Schließen</Button>
         </div></div>

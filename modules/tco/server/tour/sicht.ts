@@ -66,7 +66,7 @@ export async function kalender(woche: string, zurueck: number, voraus: number, i
   return l;
 }
 
-export const SPIEL_FELDER = DB`g.id::text as id, g.turnier_id::text as turnier_id, g.runde, g.pos, g.a_spieler::text as a_spieler, g.a_cpu, g.a_name, g.a_gesetzt,
+export const spielFelder = () => DB`g.id::text as id, g.turnier_id::text as turnier_id, g.runde, g.pos, g.a_spieler::text as a_spieler, g.a_cpu, g.a_name, g.a_gesetzt,
   g.b_spieler::text as b_spieler, g.b_cpu, g.b_name, g.b_gesetzt, g.termin, g.duell, g.ergebnis, g.sieger, g.status`;
 const sichtbarFertig = (g: Zeile, jetzt: Date) => g.status === 'fertig' && nachSpiel(g.termin as Date) <= jetzt;
 /** Ist die Seite eines Spiels schon zu sehen? In späteren Runden erst, wenn das Spiel davor im Tableau entschieden ist. */
@@ -89,7 +89,7 @@ function spielKurz(g: Zeile, alle: Map<string, Zeile>, ich: string | null, jetzt
   };
 }
 async function spieleRoh(turnierId: string, db: Db): Promise<{ liste: Zeile[]; alle: Map<string, Zeile> }> {
-  const liste = await db`select ${SPIEL_FELDER} from tco.tour_spiele g where g.turnier_id = ${turnierId} order by g.runde, g.pos` as unknown as Zeile[];
+  const liste = await db`select ${spielFelder()} from tco.tour_spiele g where g.turnier_id = ${turnierId} order by g.runde, g.pos` as unknown as Zeile[];
   return { liste, alle: new Map(liste.map((g) => [`${g.runde}:${g.pos}`, g])) };
 }
 export async function spieleLesen(turnierId: string, ich: string | null, jetzt: Date, db: Db = DB): Promise<SpielKurz[]> {
@@ -110,7 +110,7 @@ export async function meinSpiel(ich: string, jetzt: Date, db: Db = DB): Promise<
 
 /** Ein Spiel zum Zuschauen: Eingaben des Duells ab Spielbeginn, Ergebnis sobald gerechnet */
 export async function spielLesen(id: string, ich: string | null, jetzt: Date, db: Db = DB) {
-  const [g] = await db`select ${SPIEL_FELDER} from tco.tour_spiele g where g.id = ${id}` as unknown as Zeile[];
+  const [g] = await db`select ${spielFelder()} from tco.tour_spiele g where g.id = ${id}` as unknown as Zeile[];
   if (!g) return null;
   const [[turnier], { alle }] = await Promise.all([turniereLesen({ id: g.turnier_id as string }, ich, jetzt, db), spieleRoh(g.turnier_id as string, db)]);
   const k = spielKurz(g, alle, ich, jetzt), begonnen = (g.termin as Date) <= jetzt;

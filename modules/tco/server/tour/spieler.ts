@@ -10,7 +10,8 @@ import { TRAINING_WOCHE, berlinTag, namePruefen, neuPruefen, plusTage, wocheVon 
  * Trainingspunkte aus Übungen. Genau ein Spieler je Mitglied (Adressnummer aus tco.mitglied_benutzer).
  */
 export interface SpielerZeile { id: string; adrnr: string; name: string; daten: TourSpieler; kraft: number; form: number; punkte_frei: number; kraft_stand: string }
-const FELDER = DB`id::text as id, adrnr, name, daten, kraft, form, punkte_frei, kraft_stand::text as kraft_stand`;
+// als Funktion: beim Laden des Moduls ist DB (verein.ts) im Importkreis noch nicht bereit
+const felder = () => DB`id::text as id, adrnr, name, daten, kraft, form, punkte_frei, kraft_stand::text as kraft_stand`;
 
 /** Adressnummer des Mitglieds, dem der Benutzer zugeordnet ist */
 export async function mitgliedVon(benutzerId: string | null, db: Db = DB): Promise<string | null> {
@@ -20,7 +21,7 @@ export async function mitgliedVon(benutzerId: string | null, db: Db = DB): Promi
 }
 export async function spielerLesen(adrnr: string | null, db: Db = DB, sperren = false): Promise<SpielerZeile | null> {
   if (!adrnr) return null;
-  const [s] = await db`select ${FELDER} from tco.tour_spieler where adrnr = ${adrnr} ${sperren ? db`for update` : db``}`;
+  const [s] = await db`select ${felder()} from tco.tour_spieler where adrnr = ${adrnr} ${sperren ? db`for update` : db``}`;
   return s ? { ...(s as unknown as SpielerZeile), daten: { ...(s.daten as TourSpieler), name: s.name as string } } : null;
 }
 const braucht = (s: SpielerZeile | null): SpielerZeile => {
