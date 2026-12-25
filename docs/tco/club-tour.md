@@ -1,12 +1,19 @@
 # Club-Tour
 
-App **Mein Bereich → Club-Tour** (Recht `tco.tour:edit`, Pflege `tco.tour:pflege`). Eine Saison mit **einem K.-o.-Turnier
-pro Woche**: Jedes Mitglied hat genau einen Tour-Spieler, meldet sich je Woche an und legt den Matchplan fest. Die Spiele
+App **Mein Bereich → Club-Tour** (`/tco/tour`, Recht `tco.tour:edit`, Pflege `tco.tour:pflege`). Eine Saison mit **einem K.-o.-Turnier
+pro Woche**: Jedes Mitglied hat genau einen Tour-Spieler (Spielerin oder Spieler), meldet sich je Woche an und legt den Matchplan fest. Die Spiele
 steuert niemand selbst – der **Server rechnet** sie am Abend, der **Browser spielt sie in 3D nach**. So muss niemand am
 Rechner sitzen, wenn das Spiel stattfindet.
 
-Die Rechte sind neu und **nicht in der Rolle Mitglied**: Zuerst sieht nur der Administrator die App; die Migration gibt
-beide Rechte außerdem der Rolle „Vorstand“. Freigabe für alle: Administration → Benutzer und Rollen → Rolle „Mitglied“ →
+**Eine App mit dem Tennissimulator:** Der Simulator (Training, Coaching, Match – [tennissimulator.md](tennissimulator.md)) ist
+der Reiter **Training**, gleich nach „Mein Spieler“. Reihenfolge der Reiter: Mein Spieler, Training, Skills, Turniere,
+Rangliste, Umkleide, Pflege. „Training“ ist auch ohne eigenen Tour-Spieler und ohne zugeordnetes Mitglied nutzbar. Es gibt nur
+noch **ein Recht**: `tco.tour:edit` gilt auch für die Routen des Simulators (`/api/m/tco/tennis`); `tco.tennis:edit` hat die
+Migration `268_tour_eine_app.sql` in `tco.tour:edit` überführt. Die frühere Adresse `/tco/tennis` öffnet die Club-Tour im
+Reiter „Training“. Nach einer Übung mit Trainingspunkt lädt die Club-Tour ihren Stand neu (Trainingspunkte in der Kopfzeile).
+
+Die Rechte sind **nicht in der Rolle Mitglied**: Zuerst sieht nur der Administrator die App, die Rechte stehen
+bewusst in keiner Rolle. Freigabe für alle: Administration → Benutzer und Rollen → Rolle „Mitglied“ →
 Recht *Club-Tour spielen* einschalten.
 
 ## Fachlich
@@ -14,9 +21,11 @@ Recht *Club-Tour spielen* einschalten.
 | Thema | Regel |
 |---|---|
 | Tour-Spieler | genau **einer je Mitglied**, fest am Mitglied des Benutzers (`tco.mitglied_benutzer`). Benutzer ohne zugeordnetes Mitglied können zusehen, aber nicht mitspielen. Der Name ist frei wählbar: 3–24 Zeichen, eindeutig ohne Groß/Klein, nicht der Name eines Computergegners, Sperrliste. |
+| Spielerin oder Spieler | `Aussehen.geschlecht` (`'frau'` oder `'mann'`): Pflicht beim Anlegen (Schritt Identität, keine Vorauswahl), änderbar in der Umkleide. Fehlt das Feld (Spieler von vor der Auswahl), gilt `'mann'`. Es bestimmt nur Figur und Wörter („Rechtshänderin“, „Meine Spielerin“, „Draufgängerin“ – `tour/geschlecht.ts`), nicht die Spielstärke. `Aussehen.unterteil` (`'rock'` oder `'hose'`): Rock (Skort) statt Shorts bei `vereinsshirt`, `training`, `polo`, `meister`; technisch für beide erlaubt, angeboten nur der Spielerin (ohne Angabe: Spielerin Rock, Spieler Hose). Frisuren für alle: `kurz`, `locken`, `zopf`, `pferdeschwanz`, `lang`, `bob`, `dutt`, `stirnband`, `glatze`. |
+| Computergegner beim Zuschauen | bekommen ein Aussehen fest aus dem Namen (`cpuAussehen` in `tour/regeln.ts`, eigene Prüfsumme – der Zufall des Spielmotors bleibt unberührt): weibliche Vornamen (`CPU_FRAUEN`, 15 der 32) spielen als Spielerin. `GET /tour/spiel/:id` liefert es in `aussehen`. |
 | Anlegen | 17 Werte in drei Gruppen (Technik, Körper, Kopf), jeder ab 8. Zum Start gibt es 40 Punkte; eine Stufe kostet 1 (bis 11), 2 (12–15) oder 3 (ab 16). Was übrig bleibt, sind freie Trainingspunkte. Höchstens drei Züge, keine Skills. Später ändert der Spieler nur noch **Name und Aussehen**. |
 | Steigern, Skills | mit Trainingspunkten: Wert um eine Stufe (Preis wie oben, höchstens 20) oder ein Knoten des Skill-Baums (sechs Äste, Knoten nur nach einem Vorgänger). |
-| Trainingspunkte | Übung im Tennissimulator mit mindestens 2 Sternen = 1 Punkt (Zug „Trainingsfleißig“: ab 1 Stern); je Übung höchstens einer pro Tag, **höchstens 6 je Woche**. Zug „Ehrgeizig“: der sechste Punkt der Woche zählt doppelt. Dazu echtes Tennis (unten). |
+| Trainingspunkte | Übung im Reiter „Training“ (Tennissimulator) mit mindestens 2 Sternen = 1 Punkt (Zug „Trainingsfleißig“: ab 1 Stern); je Übung höchstens einer pro Tag, **höchstens 6 je Woche**. Zug „Ehrgeizig“: der sechste Punkt der Woche zählt doppelt. Dazu echtes Tennis (unten). |
 | Turnier der Woche | Kategorie (250, 500, 1000, 2000) und Name stehen im festen Kalender (`turnierDerWoche`). **Anmeldung bis Montag 20:00** (Europe/Berlin). |
 | Auslosung | Feld 8, 16 oder 32 (höchstens 32 Meldungen). Freie Plätze füllen **Computergegner** – jede Woche andere, je Kategorie stärker. Gesetzt wird das beste Viertel der Rangliste (nur wer Punkte hat), der Rest wird zugelost. Auch ohne Meldung findet das Turnier statt (acht Computergegner), damit die Rangliste lebt. |
 | Runden | abends 20:00: Feld 8 Donnerstag, Samstag, Sonntag; Feld 16 Dienstag, Donnerstag, Samstag, Sonntag; Feld 32 Dienstag bis Donnerstag, Samstag, Sonntag. Das Finale ist immer am Sonntag. |
@@ -37,6 +46,8 @@ Recht *Club-Tour spielen* einschalten.
 | Datei | Inhalt |
 |---|---|
 | `modules/tco/web/tennis/tour/regeln.ts` | Spielregeln ohne Datenbank, gleich im Browser und auf dem Server: Werte, Preise, Skill-Baum, Kalender, Feldgröße, Setzordnung, Punkte, Computergegner, Kraft und Form, `profil()` |
+| `modules/tco/web/tennis/tour/geschlecht.ts` | Wörter für Spielerin und Spieler an einer Stelle: `istFrau`, `spielerWort`, `meinSpieler`, `handName`, `stilName` |
+| `modules/tco/web/tennis/szene/figur.ts` | 3D-Figur: `farbenAus(Aussehen)`; Spielerin mit eigener Körperform (schmalere Schultern, Taille, schlankere Arme und Beine, dezente Brust), Rock, Frisuren |
 | `modules/tco/web/tennis/tour/duell.ts` | ein Spiel zweier Profile: `ausspielen(DuellOpt)` – das Ergebnis hängt nur von den Eingaben ab |
 | `modules/tco/server/tour/regeln.ts` | Rechte, Berliner Uhr (Meldeschluss, Termine, Woche), Prüfung von Tour-Spieler und Name |
 | `modules/tco/server/tour/spieler.ts` | anlegen, Name/Aussehen, steigern (mit Trainer-Rabatt), Skill, Trainingspunkte, Trainer wählen, Erfolge und freie Outfits |
@@ -45,12 +56,12 @@ Recht *Club-Tour spielen* einschalten.
 | `modules/tco/server/tour/rangliste.ts` | Rangliste und Platz der Vorwoche |
 | `modules/tco/server/tour/sicht.ts` | was die Oberfläche sieht: `TurnierKurz`, `SpielKurz`, Spiel zum Zuschauen (mit der 30-Minuten-Regel) |
 | `modules/tco/server/tour/routes.ts` | API |
-| `server/test/tco_tour.test.ts` | Tests: Regeln, Rechte, Spieler, Training, Anmeldung, Auslosung, ganze Turnierwoche mit vorgestellter Uhr, Rangliste, Pflege, Anstoß, Job |
+| `server/test/tco_tour.test.ts` | Tests: Regeln, Rechte, Spieler, Training, Anmeldung, Auslosung, ganze Turnierwoche mit vorgestellter Uhr, Rangliste, Pflege, Anstoß, Job, Spielerin (Geschlecht, Rock oder Hose, alte Spieler bleiben gültig, Aussehen der Computergegner), eine App (Migration 268: Rollen, API-Schlüssel, Favoriten, Funktionsschalter) |
 | `server/test/tco_tour_teil2.test.ts` | Tests: Outfits, Trainer, Taktikwechsel (nichts doppelt gebucht, Folgerunde mit dem neuen Sieger), Motor-Version, echtes Tennis |
 
 ## Datenmodell
 
-Migrationen `266_tour.sql` und `267_tour_teil2.sql`, Schema `tco`. In der Tabellenansicht: Mein Bereich → Club-Tour.
+Migrationen `266_tour.sql`, `267_tour_teil2.sql` und `268_tour_eine_app.sql` (nur Rechte, keine Tabellen), Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
 
 | Tabelle | Inhalt |
 |---|---|
@@ -158,7 +169,7 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 | `GET /tour/turnier/:id` | `TurnierKurz` mit `runden` und `spiele: SpielKurz[]` |
 | `POST /tour/turnier/:id/meldung` `{ plan }` | anmelden oder Plan ändern. Antwort `{ ok, turnier }` |
 | `DELETE /tour/turnier/:id/meldung` | abmelden bis zum Meldeschluss |
-| `GET /tour/spiel/:id` | `{ id, turnier, runde, termin, status, namen, aussehen, duell, ergebnis }` – `duell` ab Spielbeginn (vorher `null`), `ergebnis` sobald gerechnet; bei einem kampflosen Spiel bleiben beide `null`. Dazu `stand`, `nachspielbar` und `wechsel { uebrig, moeglich, plan }` (nur für das eigene laufende Spiel, sonst `null`) |
+| `GET /tour/spiel/:id` | `{ id, turnier, runde, termin, status, namen, aussehen, duell, ergebnis }` – `aussehen` je Seite: das des Tour-Spielers, bei einem Computergegner das aus dem Namen; `duell` ab Spielbeginn (vorher `null`), `ergebnis` sobald gerechnet; bei einem kampflosen Spiel bleiben beide `null`. Dazu `stand`, `nachspielbar` und `wechsel { uebrig, moeglich, plan }` (nur für das eigene laufende Spiel, sonst `null`) |
 | `POST /tour/spiel/:id/wechsel` `{ plan }` | Taktikwechsel; Antwort wie `GET /tour/spiel/:id` (neues `duell`, `stand` + 1). 400, wenn nicht das eigene Spiel, nicht live, kein Wechsel übrig, derselbe Plan oder an der Live-Stelle schon entschieden |
 | `GET /tour/spiel/:id/stand` | `{ stand }` – leicht, zum Nachfragen beim Zuschauen |
 | `GET /tour/rangliste` | `{ platz, vorher, name, mitglied, punkte, turniere, ich }[]` |

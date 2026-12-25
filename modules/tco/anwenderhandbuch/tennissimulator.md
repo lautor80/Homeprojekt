@@ -1,14 +1,13 @@
 ---
-titel: Tennissimulator
+titel: Club-Tour: Training (Tennissimulator)
 teil: 2
 reihenfolge: 108
-apps: /tco/tennis
 fuer: Mitglieder
-stand: 2026-12-24
+stand: 2026-12-25
 ---
-Im Tennissimulator übst du Taktik am Bildschirm. Deine Figur läuft und trifft von selbst. Du entscheidest, was ein Spiel gewinnt: welcher Schlag, wohin, wann ans Netz und wo du dich danach hinstellst. Ein Coach bewertet jede Entscheidung und erklärt, was besser gewesen wäre.
+Im Reiter **Training** der Club-Tour steckt der Tennissimulator. Dort übst du Taktik am Bildschirm. Deine Figur läuft und trifft von selbst. Du entscheidest, was ein Spiel gewinnt: welcher Schlag, wohin, wann ans Netz und wo du dich danach hinstellst. Ein Coach bewertet jede Entscheidung und erklärt, was besser gewesen wäre.
 
-Du findest die App im Menü unter **Mein Bereich → Tennissimulator**. Sie läuft auf dem PC, dem Tablet und dem Handy.
+Du findest ihn im Menü unter **Mein Bereich → Club-Tour**, Reiter **Training**. Er läuft auf dem PC, dem Tablet und dem Handy. Du kannst ihn auch nutzen, wenn du noch keine Spielerin und keinen Spieler angelegt hast. Eine eigene App „Tennissimulator“ gibt es nicht mehr. Alte Links dorthin öffnen die Club-Tour gleich im Reiter **Training**.
 
 ```ablauf
 Du: Spielart wählen (Training, Coaching oder Match)
@@ -26,8 +25,8 @@ Du: Auswertung lesen, noch einmal spielen
 | **Training** | acht Übungen zu typischen Spielsituationen, mit deinen Sternen und deinem Bestwert |
 | **Coaching** | ein Match, in dem der Coach vor jedem deiner Schläge anhält und Zielzonen zeigt |
 | **Match** | freies Spiel gegen einen Gegner deiner Wahl |
-| **Mein Profil** | so stellst du die Figur auf dein eigenes Spiel ein |
-| Schalter rechts oben | Ton an oder aus |
+| **Mein Profil** | Knopf rechts über den Spielarten: So stellst du die Figur auf dein eigenes Spiel ein |
+| Schalter **Ton** | rechts daneben: Ton an oder aus |
 
 ## So spielst du
 
@@ -54,11 +53,11 @@ Beim **Aufschlag** wählst du **Gerade**, **Slice** oder **Kick** und tippst ins
 
 ### Training
 
-- **So geht es:** Spielart **Training**, bei einer Übung **Üben**. Jede Übung hat 8 Durchgänge. Das Spiel hält an, sobald du am Zug bist. Nach dem Punkt liest du die Bewertung und den Merksatz, dann **Weiter** oder **Noch einmal** (dieselbe Lage wird wiederholt).
+- **So geht es:** Reiter **Training** der Club-Tour, Spielart **Training**, bei einer Übung **Üben**. Jede Übung hat 8 Durchgänge. Das Spiel hält an, sobald du am Zug bist. Nach dem Punkt liest du die Bewertung und den Merksatz, dann **Weiter** oder **Noch einmal** (dieselbe Lage wird wiederholt).
 - **Übungen:** Cross-Duell, Der kurze Ball, In Bedrängnis, Passierball, Am Netz, Stopp erkennen, Aufschlag plus eins, Return.
 - **Tipp zeigen:** Der Lampen-Knopf oben rechts blendet Zielzonen und Empfehlung ein (Taste T). Ohne Tipp lernst du mehr.
-- **Wer darf:** wer das Recht *Tennissimulator* hat.
-- **Danach:** Du bekommst bis zu drei Sterne (ab Taktik-Wert 50, 70 und 85). Bestwert und Sterne stehen an der Übung.
+- **Wer darf:** wer die Club-Tour spielen darf (Recht *Club-Tour spielen*). Ein eigenes Recht für den Simulator gibt es nicht mehr.
+- **Danach:** Du bekommst bis zu drei Sterne (ab Taktik-Wert 50, 70 und 85). Bestwert und Sterne stehen an der Übung. Hast du auf der Club-Tour eine Spielerin oder einen Spieler angelegt, gibt es mit mindestens zwei Sternen einen Trainingspunkt (siehe [Club-Tour](kapitel:tco-club-tour)). Die Zahl oben neben den Reitern steigt sofort.
 
 ### Coaching
 
@@ -90,6 +89,7 @@ Nach jedem Spiel siehst du den **Taktik-Wert**, wie oft du **stark**, **gut**, *
 ### Pause, Vollbild, Beenden
 
 - **So geht es:** Knöpfe oben rechts im Spielfeld: **Pause** (Taste P), **Vollbild**, **Spiel beenden**.
+- **Gut zu wissen:** Wechselst du während eines Spiels in einen anderen Reiter der Club-Tour, ist das laufende Spiel beendet.
 
 ## Gut zu wissen
 

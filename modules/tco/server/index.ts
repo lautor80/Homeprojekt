@@ -30,7 +30,7 @@ import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { umfragenRoutes } from './umfragen/routes.js';
 import { ideenRoutes } from './ideen/routes.js';
-import { P_TENNIS, tennisRoutes } from './tennis/routes.js';
+import { tennisRoutes } from './tennis/routes.js';
 import { P_TOUR, tourRoutes } from './tour/routes.js';
 import { einarbeitungRoutes } from './einarbeitung/routes.js';
 import { P_EA } from './einarbeitung/regeln.js';
@@ -377,10 +377,8 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Meine Gutscheine', id: P_GS.einloesen, eigeneDaten: true, text: 'Eigene Gutscheine und Zehnerkarten: Guthaben und Verbrauch sehen, einen Gutschein mit dem Code einlösen – verrechnet wird automatisch mit den Hallenbuchungen' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.nutzen, text: 'Spielpartner finden: Gesuche aufgeben und darauf zusagen, eigenes Spielerprofil mit Wochenzeiten, Spieler anfragen – Halle für Mitglieder und Hallennutzer, Freiplatz nur Mitglieder untereinander' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.verwalten, requires: [P_SP.nutzen], text: 'Verwaltung in „Spielpartner finden“: unpassende Gesuche anderer entfernen' },
-    { area: 'Mein Bereich', app: 'Tennissimulator', id: P_TENNIS.edit,
-      text: 'Tennissimulator spielen: Taktik im Training, im Coaching und im Match üben; eigenes Spielerprofil, eigener Gegner, Übungsstände und letzte Spiele (nur der eigene Stand)' },
     { area: 'Mein Bereich', app: 'Club-Tour', id: P_TOUR.edit,
-      text: 'Club-Tour spielen: eigenen Tour-Spieler anlegen (einer je Mitglied, Name frei wählbar), Werte steigern und Skills freischalten, sich zum Turnier der Woche anmelden und den Matchplan festlegen, Tableaus, Spiele und Rangliste ansehen (nur der Spieler des dem Benutzer zugeordneten Mitglieds)' },
+      text: 'Club-Tour spielen: eigene Spielerin oder eigenen Spieler anlegen (eine Figur je Mitglied, Name frei wählbar), Werte steigern und Skills freischalten, sich zum Turnier der Woche anmelden und den Matchplan festlegen, Tableaus, Spiele und Rangliste ansehen (nur die Figur des dem Benutzer zugeordneten Mitglieds); Reiter „Training“ (Tennissimulator): Taktik im Training, im Coaching und im Match üben, eigenes Spielerprofil, eigener Gegner, Übungsstände und letzte Spiele (nur der eigene Stand, auch ohne zugeordnetes Mitglied)' },
     { area: 'Mein Bereich', app: 'Club-Tour', id: P_TOUR.pflege, requires: [P_TOUR.edit],
       text: 'Pflege der Club-Tour: Namen von Tour-Spielern ändern (z. B. bei unpassenden Namen); Ausführungsrecht für den Job „Club-Tour: Turniere auslosen und Spiele rechnen“' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.stammdaten, text: 'Vereinsdaten und Einstellungen des Vereins pflegen (Rechnungssteller, Bank, Logo, Hallenabrechnung, FI-Belege) – Administration → Einstellungen → TC Oberthal' },

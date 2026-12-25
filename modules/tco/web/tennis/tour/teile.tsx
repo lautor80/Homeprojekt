@@ -12,22 +12,23 @@ export function Karte({ titel, zusatz, children, className = '', rechts }: { tit
 }
 
 /** Auswahl genau eines Werts als Chips (Radiogruppe, mit Pfeiltasten bedienbar) */
-export function Wahl<T extends string | number>({ titel, wert, werte, onWahl, farben }: { titel: string; wert: T; werte: [T, string][]; onWahl: (w: T) => void; /** Farbfelder statt Text */ farben?: string[] }) {
+export function Wahl<T extends string | number>({ titel, wert, werte, onWahl, farben, pflicht }: { titel: string; /** `undefined`: noch nichts gewählt */ wert: T | undefined; werte: [T, string][]; onWahl: (w: T) => void; /** Farbfelder statt Text */ farben?: string[]; /** Pflichtangabe: Sternchen am Titel */ pflicht?: boolean }) {
+  const gewaehlt = werte.findIndex(([w]) => w === wert);
   const taste = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const i = werte.findIndex(([w]) => w === wert), n = werte[(i + d + werte.length) % werte.length];
-    onWahl(n[0]);
-    const knoepfe = e.currentTarget.querySelectorAll<HTMLButtonElement>('button');
-    knoepfe[(i + d + werte.length) % werte.length]?.focus();
+    // noch nichts gewählt: Pfeil nach rechts nimmt den ersten, nach links den letzten Wert
+    const ziel = gewaehlt < 0 ? (d > 0 ? 0 : werte.length - 1) : (gewaehlt + d + werte.length) % werte.length;
+    onWahl(werte[ziel][0]);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('button')[ziel]?.focus();
   };
   return (
     <div className="tco-tour-wahl">
-      <span className="tco-tour-wahl__titel">{titel}</span>
-      <div role="radiogroup" aria-label={titel} className="tco-tour-chips" onKeyDown={taste}>
+      <span className="tco-tour-wahl__titel">{titel}{pflicht && <span className="tco-tour-pflicht" aria-hidden="true"> *</span>}</span>
+      <div role="radiogroup" aria-label={titel} aria-required={pflicht || undefined} className="tco-tour-chips" onKeyDown={taste}>
         {werte.map(([w, text], i) => (
-          <button key={String(w)} type="button" role="radio" aria-checked={w === wert} tabIndex={w === wert ? 0 : -1} title={farben ? text : undefined} aria-label={farben ? text : undefined}
+          <button key={String(w)} type="button" role="radio" aria-checked={w === wert} tabIndex={w === wert || (gewaehlt < 0 && i === 0) ? 0 : -1} title={farben ? text : undefined} aria-label={farben ? text : undefined}
                   className={farben ? 'tco-tour-farbe' : 'tco-tour-chip'} style={farben ? { background: farben[i] } : undefined} onClick={() => onWahl(w)}>
             {farben ? null : text}
           </button>

@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 import { BusyIndicator, Button, Label, MessageStrip, Option, Select, Switch } from '@ui5/webcomponents-react';
 import { AppPage } from '@core/components/AppPage';
 import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { Anlegen, Umkleide } from './Anlegen';
 import { fehlerText, termin, tourApi, type SpielVoll, type TourStand } from './api';
+import { istFrau, meinSpieler } from './geschlecht';
 import { MeinSpieler } from './MeinSpieler';
 import { Rangliste } from './Rangliste';
 import type { PlanId } from '../logik/spieler';
 import { Pflege } from './Pflege';
 import { LIVE_TEMPO, PLAENE } from './regeln';
 import { Skills } from './Skills';
+import { Tennis } from '../Tennis';
 import { Karte } from './teile';
 import { Turniere } from './Turniere';
 import { Zuschauen } from './Zuschauen';
@@ -19,11 +22,14 @@ import './tour.css';
 
 /**
  * App „Club-Tour“: Jedes Mitglied führt genau einen Tour-Spieler durch eine Saison mit einem Turnier pro Woche. Gespielt wird
- * nicht selbst: Der Matchplan steht vorab, der Server rechnet das Spiel, der Browser spielt es in 3D nach. Trainingspunkte aus
- * dem Tennissimulator steigern Fähigkeiten und schalten Skills frei. Zwei Darstellungen mit gleichem Aufbau: hell im
+ * nicht selbst: Der Matchplan steht vorab, der Server rechnet das Spiel, der Browser spielt es in 3D nach. Im Reiter „Training“
+ * steckt der Tennissimulator (Training, Coaching, Match) – auch ohne eigenen Tour-Spieler nutzbar; Trainingspunkte aus seinen
+ * Übungen steigern Fähigkeiten und schalten Skills frei. Die alte Adresse /tco/tennis öffnet die Club-Tour in diesem Reiter. Zwei Darstellungen mit gleichem Aufbau: hell im
  * Portal-Look und dunkel als „Stadion-Ansicht“ – umgeschaltet nur über CSS-Variablen am Wurzel-Element.
  */
-const REITER = { spieler: 'Mein Spieler', skills: 'Skills', turniere: 'Turniere', rangliste: 'Rangliste', umkleide: 'Umkleide', pflege: 'Pflege' } as const;
+const REITER = { spieler: 'Mein Spieler', training: 'Training', skills: 'Skills', turniere: 'Turniere', rangliste: 'Rangliste', umkleide: 'Umkleide', pflege: 'Pflege' } as const;
+/** frühere Adresse des Tennissimulators (alte Links, Favoriten): öffnet den Reiter „Training“ */
+const PFAD_TRAINING = '/tco/tennis';
 /** Recht des Vorstands: Spielernamen ändern (Reiter „Pflege“) */
 const RECHT_PFLEGE = 'tco.tour:pflege';
 type ReiterId = keyof typeof REITER;
@@ -152,7 +158,9 @@ export function Tour() {
   const { me } = useSession();
   const [d, setD] = useState<TourStand | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [reiter, setReiter] = useState<ReiterId>('spieler');
+  const training = useLocation().pathname.startsWith(PFAD_TRAINING);
+  const [reiter, setReiter] = useState<ReiterId>(training ? 'training' : 'spieler');
+  useEffect(() => { if (training) setReiter('training'); }, [training]);
   const [ansicht, setAnsicht] = useState<Ansicht>(ansichtLesen);
   const [stand, setStand] = useState(0);
   const [spiel, setSpiel] = useState<SpielVoll | null>(null);
@@ -185,13 +193,13 @@ export function Tour() {
     const knopf = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[i];
     knopf?.focus(); knopf?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
-  const s = d?.spieler ?? null;
-  // ohne eigenen Spieler: anlegen, dazu Turniere und Rangliste zum Ansehen
+  const s = d?.spieler ?? null, frau = istFrau(s?.aussehen);
+  // ohne eigenen Spieler: anlegen, dazu Training, Turniere und Rangliste
   const ids = (Object.keys(REITER) as ReiterId[]).filter((r) => (r !== 'pflege' || darfPflegen) && (s || (r !== 'skills' && r !== 'umkleide')));
   const vorschlag = me.user.vorname || me.user.displayName || '';
 
   return (
-    <AppPage title="Club-Tour" subtitle="Dein Spieler, ein Turnier pro Woche, eine Rangliste für den ganzen Verein"
+    <AppPage title="Club-Tour" subtitle="Eigene Spielerin oder eigener Spieler, Training, ein Turnier pro Woche, eine Rangliste für den ganzen Verein"
              actions={<><Label for="tt-ansicht" showColon={false}>Stadion-Ansicht</Label><Switch id="tt-ansicht" checked={dunkel} onChange={(e) => umschalten(e.target.checked)} accessibleName="Stadion-Ansicht" tooltip="Dunkle Stadion-Ansicht an oder aus" /></>}>
       <div className="tco-tour" data-ansicht={ansicht}>
         {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler} <Button design="Transparent" onClick={laden}>Noch einmal versuchen</Button></MessageStrip>}
@@ -201,7 +209,7 @@ export function Tour() {
           <>
             <div className="tco-tour-kopf">
               <div className="tco-tour-reiter" role="tablist" aria-label="Bereiche der Club-Tour" onKeyDown={taste}>
-                {ids.map((r) => <button key={r} type="button" role="tab" id={`tt-reiter-${r}`} aria-selected={r === reiter} aria-controls="tt-inhalt" tabIndex={r === reiter ? 0 : -1} onClick={() => setReiter(r)}>{r === 'spieler' && !s ? 'Spieler anlegen' : REITER[r]}</button>)}
+                {ids.map((r) => <button key={r} type="button" role="tab" id={`tt-reiter-${r}`} aria-selected={r === reiter} aria-controls="tt-inhalt" tabIndex={r === reiter ? 0 : -1} onClick={() => setReiter(r)}>{r !== 'spieler' ? REITER[r] : !s ? 'Spieler anlegen' : meinSpieler(frau, 'Mein')}</button>)}
               </div>
               {s && (
                 <div className="tco-tour-stand" aria-label="Dein Stand">
@@ -220,13 +228,14 @@ export function Tour() {
               )}
               {reiter === 'spieler' && !s && d.mitglied && (
                 <>
-                  <Karte titel="Spieler anlegen" zusatz="in drei Schritten">
-                    <p>Willkommen auf der Club-Tour. Leg zuerst deinen Spieler an: Name, Aussehen und Spielertyp. Danach meldest du ihn zu den Turnieren an. Gespielt wird von selbst nach deinem Matchplan, du kannst live zuschauen oder das Spiel später ansehen. Turniere und Rangliste findest du schon jetzt in den Reitern oben.</p>
+                  <Karte titel="Spielerin oder Spieler anlegen" zusatz="in drei Schritten">
+                    <p>Willkommen auf der Club-Tour. Leg zuerst deine Spielerin oder deinen Spieler an: Name, Aussehen und Spielertyp. Danach meldest du dich zu den Turnieren an. Gespielt wird von selbst nach deinem Matchplan, du kannst live zuschauen oder das Spiel später ansehen. Turniere und Rangliste findest du schon jetzt in den Reitern oben.</p>
                   </Karte>
                   <Anlegen vorschlag={vorschlag} dunkel={dunkel} onFertig={laden} />
                 </>
               )}
-              {reiter === 'spieler' && s && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} />}
+              {reiter === 'spieler' && s && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} onTraining={() => setReiter('training')} />}
+              {reiter === 'training' && <Tennis eingebettet onTrainingspunkt={laden} />}
               {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} onNeu={laden} />}
               {reiter === 'turniere' && <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} />}
               {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} />}

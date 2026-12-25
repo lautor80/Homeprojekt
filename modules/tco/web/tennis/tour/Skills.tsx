@@ -89,7 +89,7 @@ export function Skills({ spieler: s, punkteFrei, onNeu }: { spieler: TourSpieler
         </Karte>
         <Karte titel="So bekommst du Trainingspunkte">
           <ul className="tco-tour-liste">
-            <li><span>Übung im Tennissimulator mit mindestens {s.zuege.includes('trainingsfleissig') ? 'einem Stern' : 'zwei Sternen'}</span><b>+1 Punkt</b></li>
+            <li><span>Übung im Reiter „Training“ mit mindestens {s.zuege.includes('trainingsfleissig') ? 'einem Stern' : 'zwei Sternen'}</span><b>+1 Punkt</b></li>
             <li><span>Höchstens je Woche</span><b>6 Punkte</b></li>
             <li><span>Jede Übung zählt</span><b>einmal am Tag</b></li>
           </ul>
