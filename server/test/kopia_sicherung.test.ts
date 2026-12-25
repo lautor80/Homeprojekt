@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough, Readable } from 'node:stream';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
@@ -26,7 +27,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { kopiaHinweis, vergleichen, vorspann, neustartSetzen, pgPasst } = await import('../src/kopia-sicherung.js');
-const { kopiaMeldung, webdavUrl } = await import('../src/lib/kopia.js');
+const { Kopia, kopiaMeldung, webdavUrl } = await import('../src/lib/kopia.js');
 const { wartung } = await import('../src/wartung.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -76,6 +77,9 @@ test('Hilfsfunktionen: WebDAV-Adresse, Fehlermeldung ohne Kennwort, Vergleich, V
   assert.throws(() => webdavUrl('https://cloud.x.de', 'a', '/50% Rabatt'), /Zielordner/);
   assert.match(kopiaMeldung('ERROR failed: invalid repository password'), /Sicherungs-Passwort passt nicht/);
   assert.equal(kopiaMeldung('ERROR boom geheim123 kaputt', ['geheim123']), 'boom *** kaputt');
+  // Statuszeilen des Aufräumens sind keine Fehlermeldung (Nacht zum 25.12.2026)
+  assert.equal(kopiaMeldung('ERROR boom\nRunning full maintenance...\nGC undeleted 0 contents (0 B)'), 'boom');
+  assert.match(kopiaMeldung('GC undeleted 0 contents (0 B)'), /ohne Text/);
   assert.deepEqual(vergleichen({ 'a.x': 2, 'a.y': 5, 'core.change_item': 9 }, { 'a.x': 2, 'a.y': 4, 'core.change_item': 0, 'a.z': 1 }, ['core.change_item']),
     ['a.y: 4 statt 5 Zeilen', 'a.z ist zusätzlich vorhanden']);
   assert.match(vorspann(['core', 'tco']), /drop schema if exists "core" cascade;\ndrop schema if exists "tco" cascade;\ndrop table if exists public.schema_migrations/);
@@ -138,6 +142,8 @@ test('Sicherung, Delta, Rücksicherungstest und Rücksicherung', { skip: !mitKop
   r = await admin('GET', `${K}?frisch=1`);
   assert.equal(r.body.staende.length, 2);
   const [neuester, aelterer] = r.body.staende;
+  // schnell: gemerkte Stände, ohne das Ziel zu fragen
+  assert.equal((await admin('GET', `${K}?schnell=1`)).body.staende.length, 2);
   assert.equal(neuester.tags.art, 'von-hand');
   // Sollwerte reisen mit dem Stand
   assert.ok(Number(neuester.tags.zeilen) > 0 && Number(neuester.tags.tabellen) > 100 && Number(neuester.tags.migrationen) > 100);
@@ -195,4 +201,22 @@ test('Wartungsmodus: API antwortet 503, Status bleibt erreichbar', async () => {
     assert.equal(s.statusCode, 200);
     assert.equal(JSON.parse(s.body).wartung, 'Test.');
   } finally { wartung.aus(); }
+});
+
+test('fälliges Aufräumen hält das Sichern nicht auf; Zeitlimit wird als solches gemeldet', { skip: !mitKopia }, async () => {
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'kopia-fd-'));
+  const k = new Kopia({ art: 'dateisystem', pfad: ordner }, 'ein-langes-passwort-2', fs.mkdtempSync(path.join(os.tmpdir(), 'kopia-ad-')));
+  await k.verbinden(true);
+  const laeufe = async () => { const runs = Object.values((JSON.parse((await k.lauf(['maintenance', 'info', '--json'])).out).schedule?.runs ?? {}) as { start: string }[][]).flat(); return runs.map((r) => r.start).sort().at(-1) ?? ''; };
+  await k.lauf(['maintenance', 'set', '--full-interval=1s', '--quick-interval=1s']);
+  await k.wartung(true);
+  await new Promise((r) => setTimeout(r, 1500)); // jetzt fällig
+  const vorher = await laeufe();
+  assert.ok(vorher);
+  await k.richtlinie({ tage: 14, wochen: 8, monate: 12 });
+  await k.sichern(Readable.from(['abc']), { beschreibung: 'x', tags: {} });
+  assert.equal(await laeufe(), vorher);
+  await k.wartung(true);
+  assert.notEqual(await laeufe(), vorher);
+  await assert.rejects(k.lauf(['snapshot', 'create', '--stdin-file=x', '--override-source=tco@portal:/x', '-'], { stdin: new PassThrough(), timeoutMs: 300 }), /Zeitlimit überschritten: Kopia war nach 0 s mit „snapshot create“/);
 });

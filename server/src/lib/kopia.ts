@@ -57,7 +57,7 @@ export function webdavUrl(url: string, benutzer: string, ordner: string): string
 
 /** Fehlermeldung von Kopia in Worten (die letzte aussagekräftige Zeile, Kennwörter entfernt) */
 export function kopiaMeldung(stderr: string, geheim: string[] = []): string {
-  let t = stderr.split('\n').map((z) => z.trim()).filter((z) => z && !/^(Snapshotting|Connected to|NOTICE|Listed \d+ blobs|Cleaned up)/.test(z));
+  let t = stderr.split('\n').map((z) => z.trim()).filter((z) => z && !/^(Snapshotting|Connected to|NOTICE|Listed \d+ blobs|Cleaned up|GC |Running (full|quick) maintenance|Finished (full|quick) maintenance|Looking for |Setting policy|- setting )/.test(z));
   // Kennwörter zuerst entfernen – nur aus dem Text von Kopia, nicht aus den eigenen Meldungen
   t = t.map((z) => geheim.reduce((x, g) => (g ? x.split(g).join('***') : x), z.replace(/^ERROR\s+/, '')));
   const m = t.find((z) => /invalid repository password/i.test(z)) ? 'Das Sicherungs-Passwort passt nicht zu den vorhandenen Sicherungen im Zielordner.'
@@ -68,6 +68,13 @@ export function kopiaMeldung(stderr: string, geheim: string[] = []): string {
 }
 
 const BIN = () => process.env.KOPIA_BIN ?? 'kopia';
+
+/**
+ * Kopia räumt nach schreibenden Befehlen (policy set, snapshot create/delete) von selbst auf, sobald es fällig ist – über WebDAV
+ * dauert das leicht länger als eine Minute. In der Nacht zum 25.12.2026 lief es in das Zeitlimit von „policy set“ (60 s): Der Lauf
+ * scheiterte, bevor etwas gesichert war. Deshalb räumt nur noch wartung() auf, nach dem Sichern und mit eigenem Zeitlimit.
+ */
+const OHNE_AUFRAEUMEN = '--no-auto-maintenance';
 
 export class Kopia {
   readonly ordner: string;
@@ -108,8 +115,11 @@ export class Kopia {
       kind.stdin!.on('error', () => undefined); // Kopia beendet → Schreibfehler am Rohr ist Folge, nicht Ursache
     }
     // beenden und die Ausgabe leerlaufen lassen: hängt sie an einem Rohr, das niemand mehr liest, käme sonst nie „close“
-    const abbruch = () => { kind.kill('SIGTERM'); kind.stdout!.unpipe(); kind.stdout!.resume(); };
-    const zeit = o.timeoutMs ? setTimeout(abbruch, o.timeoutMs) : null;
+    // reagiert Kopia nicht (z. B. weil es auf Daten wartet), nach fünf Sekunden hart beenden – sonst hinge der Lauf für immer
+    let hart: NodeJS.Timeout | null = null;
+    const abbruch = () => { kind.kill('SIGTERM'); kind.stdout!.unpipe(); kind.stdout!.resume(); hart ??= setTimeout(() => kind.kill('SIGKILL'), 5_000); };
+    let abgelaufen = false;
+    const zeit = o.timeoutMs ? setTimeout(() => { abgelaufen = true; abbruch(); }, o.timeoutMs) : null;
     o.signal?.addEventListener('abort', abbruch);
     try {
       const code = await new Promise<number | null>((ok, fehler) => {
@@ -118,10 +128,12 @@ export class Kopia {
           : e));
         kind.on('close', ok);
       });
+      if (abgelaufen) throw new KopiaFehler(`Zeitlimit überschritten: Kopia war nach ${Math.round(o.timeoutMs! / 1000)} s mit „${args.filter((a) => !a.startsWith('-')).slice(0, 2).join(' ')}“ nicht fertig und wurde abgebrochen.`);
       if (code !== 0) throw new KopiaFehler(kopiaMeldung(err, this.geheim()));
       return { out, err, kind };
     } finally {
       if (zeit) clearTimeout(zeit);
+      if (hart) clearTimeout(hart);
       o.signal?.removeEventListener('abort', abbruch);
     }
   }
@@ -165,13 +177,13 @@ export class Kopia {
   /** Aufbewahrung und Kompression festlegen (idempotent, bei jedem Lauf) */
   async richtlinie(a: Aufbewahrung): Promise<void> {
     await this.lauf(['policy', 'set', '--global', '--keep-latest=3', '--keep-hourly=0', `--keep-daily=${a.tage}`, `--keep-weekly=${a.wochen}`,
-      `--keep-monthly=${a.monate}`, '--keep-annual=0', '--compression=zstd'], { timeoutMs: 60_000 });
+      `--keep-monthly=${a.monate}`, '--keep-annual=0', '--compression=zstd', OHNE_AUFRAEUMEN], { timeoutMs: 60_000 });
   }
 
   /** Strom als Stand sichern (Datei DATEI in QUELLE); Rückgabe: Kennung und Größe des Stands */
   async sichern(quelle: Readable, o: { beschreibung: string; tags: Record<string, string>; signal?: AbortSignal }): Promise<{ id: string; groesse: number }> {
     const tags = Object.entries(o.tags).map(([k, v]) => `--tags=${k}:${v}`);
-    const { out } = await this.lauf(['snapshot', 'create', `--stdin-file=${DATEI}`, `--override-source=${QUELLE}`, `--description=${o.beschreibung}`, ...tags, '--json', '-'],
+    const { out } = await this.lauf(['snapshot', 'create', `--stdin-file=${DATEI}`, `--override-source=${QUELLE}`, `--description=${o.beschreibung}`, ...tags, OHNE_AUFRAEUMEN, '--json', '-'],
       { stdin: quelle, signal: o.signal, timeoutMs: 4 * 3600_000 });
     const s = JSON.parse(out) as { id: string; rootEntry: { summ?: { size?: number } } };
     return { id: s.id, groesse: s.rootEntry.summ?.size ?? 0 };
@@ -179,7 +191,7 @@ export class Kopia {
 
   /** Stand löschen (z. B. wenn der Abzug unvollständig war) */
   async loeschen(id: string): Promise<void> {
-    await this.lauf(['snapshot', 'delete', id, '--delete'], { timeoutMs: 120_000 });
+    await this.lauf(['snapshot', 'delete', id, '--delete', OHNE_AUFRAEUMEN], { timeoutMs: 120_000 });
   }
 
   /** alle Stände der Datenbank, jüngster zuerst */

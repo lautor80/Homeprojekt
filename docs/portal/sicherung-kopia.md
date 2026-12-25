@@ -21,9 +21,15 @@ Variablen des Server-Stacks.
    gleiche Blöcke ergeben.
 5. Der Stand (`portal.dump`) bekommt die Sollwerte als Tags; danach gilt die Aufbewahrung (Standard 14 Tages-, 8 Wochen-,
    12 Monatsstände, dazu immer die 3 jüngsten).
-6. Der Lauf steht in `core.kopia_laeufe` (Größe des Abzugs, neu übertragene Menge, Dauer, belegter Platz).
+6. Erst danach räumt Kopia nicht mehr benötigte Blöcke auf (`maintenance run --full`). Misslingt das, bleibt der Stand gültig und der
+   nächste Lauf holt es nach. Das automatische Aufräumen von Kopia ist abgeschaltet (`--no-auto-maintenance`): Es lief in der Nacht zum
+   25.12.2026 in das Zeitlimit eines vorbereitenden Befehls, und der Lauf scheiterte, bevor etwas gesichert war.
+7. Der Lauf steht in `core.kopia_laeufe` (Größe des Abzugs, neu übertragene Menge, Dauer, belegter Platz).
 
 Gemessen auf einer Testdatenbank (527 MB Abzug): erster Lauf 174 MB, Folgetage 0,8 bis 2 MB.
+
+Die Seite zeigt Kennzahlen und letzte Läufe sofort (`GET /api/backup/kopia?schnell=1`, nur Datenbank) und lädt die Liste der Stände aus der
+Nextcloud nach (einige Sekunden).
 
 ## Prüfen und Rücksicherung testen
 

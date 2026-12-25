@@ -8,7 +8,7 @@ import { nextcloudZugang } from '../lib/nextcloud.js';
 import { Kopia, ORDNER_VERBOTEN } from '../lib/kopia.js';
 import { wartung } from '../wartung.js';
 import {
-  cfgFehlt, cfgLesen, kopiaFuer, laufendeArbeit, pruefungAusfuehren, ruecksicherungAusfuehren, sicherungAusfuehren, staende, standLesen, testAusfuehren,
+  cfgFehlt, cfgLesen, kopiaFuer, laufendeArbeit, pruefungAusfuehren, ruecksicherungAusfuehren, sicherungAusfuehren, staende, staendeGemerkt, standLesen, testAusfuehren,
 } from '../kopia-sicherung.js';
 import { P_BACKUP } from './backup.js';
 
@@ -49,7 +49,8 @@ export async function kopiaRoutes(app: FastifyInstance) {
   app.get('/api/backup/kopia/status', async () => ({ wartung: wartung.grund, laufend: laufendeArbeit() }));
 
   app.get('/api/backup/kopia', erstellen, async (req) => {
-    const { frisch } = z.object({ frisch: z.string().optional() }).parse(req.query);
+    // schnell: nur aus der Datenbank, ohne die Nextcloud zu fragen (Stände: gemerkte oder null) – damit steht die Seite sofort
+    const { frisch, schnell } = z.object({ frisch: z.string().optional(), schnell: z.string().optional() }).parse(req.query);
     const c = await cfgLesen();
     const nc = await nextcloudZugang();
     const fehlt = cfgFehlt(c, nc);
@@ -57,10 +58,11 @@ export async function kopiaRoutes(app: FastifyInstance) {
                                     (details->>'belegt')::float8 as belegt
                                from core.kopia_laeufe order by id desc limit 60`;
     const [job] = await sql`select eingeplant, plan from core.jobs where id = ${KOPIA_JOB}`;
-    let liste: Awaited<ReturnType<typeof staende>> = [];
+    let liste: Awaited<ReturnType<typeof staende>> | null = [];
     let staendeFehler: string | null = null;
     if (!fehlt.length && c.repository_id) {
-      try { liste = await staende(!!frisch); } catch (e) { staendeFehler = (e as Error).message; }
+      if (schnell) liste = staendeGemerkt();
+      else try { liste = await staende(!!frisch); } catch (e) { staendeFehler = (e as Error).message; }
     }
     return {
       einrichtung: {

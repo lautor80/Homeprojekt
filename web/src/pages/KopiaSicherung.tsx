@@ -9,6 +9,7 @@ import { download } from '../components/PdfDialog';
 import { useCan } from '../session';
 import { schnittstelleLink } from '../schnittstellen';
 import { toast } from '../toast';
+import { fehlerMelden } from '../fehler';
 import { DIALOG_BREITE } from '../geraet';
 import { ART_TEXT, behaltenText, deltaAnteil, mbText, notfallblattHtml, passwortVorschlag, verbindungsStatus, zeitText } from './kopiaLogik';
 
@@ -32,6 +33,9 @@ interface Daten {
   laeufe: Lauf[]; laufend: string | null; wartung: string | null; job: { eingeplant: boolean; plan: { art: string; uhrzeit?: string } } | null;
 }
 
+/** mit ?schnell=1 fehlen die Stände, solange sie noch nie gelesen wurden */
+type Antwort = Omit<Daten, 'staende'> & { staende: Stand[] | null };
+
 const BESTAETIGUNG = 'WIEDERHERSTELLEN';
 
 export function KopiaSicherung({ onError }: { onError: (t: string | null) => void }) {
@@ -44,8 +48,13 @@ export function KopiaSicherung({ onError }: { onError: (t: string | null) => voi
   const [wartet, setWartet] = useState<string | null>(null);
   const letzterLauf = useRef<number | null>(null);
 
-  const laden = (frisch = false) => api.get<Daten>(`/api/backup/kopia${frisch ? '?frisch=1' : ''}`).then((r) => { setD(r); return r; }).catch((e) => { onError(e.message); return null; });
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [staendeLaden, setStaendeLaden] = useState(true);
+  const laden = (frisch = false) => api.get<Daten>(`/api/backup/kopia${frisch ? '?frisch=1' : ''}`).then((r) => { setD(r); return r; }).catch((e) => { onError(e.message); return null; }).finally(() => setStaendeLaden(false));
+  // erst alles aus der Datenbank (sofort), dann die Stände aus der Nextcloud (dauert einige Sekunden)
+  useEffect(() => {
+    api.get<Antwort>('/api/backup/kopia?schnell=1').then((r) => setD((alt) => alt ?? { ...r, staende: r.staende ?? [] })).catch(fehlerMelden('Sicherung'));
+    void laden();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // solange etwas läuft: nachfragen; ist es fertig, Ergebnis des jüngsten Laufs melden und Stände frisch lesen
   useEffect(() => {
@@ -79,7 +88,15 @@ export function KopiaSicherung({ onError }: { onError: (t: string | null) => voi
     return () => clearInterval(t);
   }, [wartet]);
 
-  if (!d) return null;
+  if (!d) {
+    return (
+      <Section title="Sicherung in die Nextcloud">
+        <div className="portal-kennzahlen" style={{ marginBottom: '1rem' }} aria-busy="true">
+          {['Verbindung zur Nextcloud', 'Letzte Sicherung', 'Zuletzt übertragen (nur Änderungen)', 'Belegt in der Nextcloud', 'Letzte Prüfung'].map((t) => <Kennzahl key={t} titel={t} wert="…" />)}
+        </div>
+      </Section>
+    );
+  }
   const e = d.einrichtung;
   const sicherungen = d.laeufe.filter((l) => l.art === 'SICHERUNG');
   const letzte = sicherungen.find((l) => l.ok);
@@ -152,13 +169,13 @@ export function KopiaSicherung({ onError }: { onError: (t: string | null) => voi
                   text={letzte ? `Dauer ${letzte.dauer_s ?? 0} s${d.job?.eingeplant && d.job.plan.uhrzeit ? ` · täglich ${d.job.plan.uhrzeit}` : ''}` : 'noch kein Stand gesichert'} />
         <Kennzahl titel="Zuletzt übertragen (nur Änderungen)" wert={letzte?.neu != null ? mbText(letzte.neu) : '–'}
                   text={letzte?.gesamt ? `von ${mbText(letzte.gesamt)} Abzug · ${deltaAnteil(letzte.neu, letzte.gesamt)}` : ''} />
-        <Kennzahl titel="Belegt in der Nextcloud" wert={letzte?.belegt != null ? mbText(letzte.belegt) : '–'} text={`für ${d.staende.length} Stand/Stände · gepackt und verschlüsselt`} />
+        <Kennzahl titel="Belegt in der Nextcloud" wert={letzte?.belegt != null ? mbText(letzte.belegt) : '–'} text={staendeLaden && !d.staende.length ? 'gepackt und verschlüsselt' : `für ${d.staende.length} Stand/Stände · gepackt und verschlüsselt`} />
         <Kennzahl titel="Letzte Prüfung" wert={pruefung ? zeitText(pruefung.beendet_am ?? pruefung.gestartet_am) : '–'} state={pruefung ? (pruefung.ok ? 'Positive' : 'Negative') : undefined}
                   text={pruefung ? (pruefung.ok ? (pruefung.art === 'TEST' ? 'Rücksicherungstest bestanden' : 'Stichprobe ohne Fehler') : pruefung.meldung ?? 'gescheitert') : 'noch nicht geprüft · sonntags automatisch'} />
       </div>
 
       <ResponsiveTable columns={columns} data={d.staende} visibleRows={Math.min(Math.max(d.staende.length, 1), 10)} minRows={1}
-                       noDataText={e.angelegt ? 'Noch kein Stand – „Jetzt sichern“ legt den ersten an' : 'Noch nicht eingerichtet'} />
+                       noDataText={staendeLaden ? 'Stände werden aus der Nextcloud gelesen …' : e.angelegt ? 'Noch kein Stand – „Jetzt sichern“ legt den ersten an' : 'Noch nicht eingerichtet'} />
       <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
         Jeder Stand ist für sich vollständig, übertragen werden aber nur die Änderungen; alles ist mit dem Sicherungs-Passwort verschlüsselt. Aufbewahrt werden {e.behalten_tage} Tagesstände, {e.behalten_wochen} Wochenstände und {e.behalten_monate} Monatsstände in
         {' '}{e.ordner} – dort liegen nur verschlüsselte Pakete. Dokumente in Paperless sind nicht enthalten.
