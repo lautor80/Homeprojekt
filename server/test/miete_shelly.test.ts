@@ -5,7 +5,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { adresseLokal, cloudServer, geraeteId, kanaele, messung, shellyAbgleich, shellyLesen, shellyTage, type Holen, type ShellyZugang } from '../../modules/miete/server/shelly.js';
+import { adresseLokal, cloudServer, geraeteId, kanaele, messung, shellyAbgleich, shellyFortschreiben, shellyLesen, shellyTage, type Holen, type ShellyZugang } from '../../modules/miete/server/shelly.js';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder Datenbankname enthält nicht "test".');
@@ -80,6 +80,23 @@ test('Tageswerte: Lücke, Zurücksetzen, Gerätetausch; Abgleich mit dem Zähler
   assert.equal(shellyAbgleich(l, [{ datum: '2026-12-01', stand: 1 }, { datum: '2026-12-04', stand: 30 }]), null); // zu kurz
 });
 
+test('Fortschreiben: Tagesbasis mit Verrechnung, Startwert, Lücken, laufender Tag', () => {
+  const st = (datum: string, bezug: number, einspeisung = 0, neustart = false) => ({ datum, bezug, einspeisung, neustart });
+  const tage = shellyTage([st('2027-01-01', 100), st('2027-01-02', 110, 2), st('2027-01-03', 111, 5), st('2027-01-05', 121, 5), st('2027-01-06', 125, 5)]);
+  const nie = () => { throw new Error('keine Schätzung erwartet'); };
+  // Ablesung am ersten Shelly-Tag: 10 − 2 = 8; 1 − 3 → 0; zwei Tage 10; der laufende Tag (06.01.) fehlt
+  assert.deepEqual(shellyFortschreiben({ datum: '2027-01-01', stand: 5000 }, tage, '2027-01-06', nie),
+    [{ datum: '2027-01-02', stand: 5008 }, { datum: '2027-01-03', stand: 5008 }, { datum: '2027-01-05', stand: 5018 }]);
+  // Ablesung mitten in einer Lücke: nur der Anteil danach; neue Ablesung = neuer Startwert
+  assert.deepEqual(shellyFortschreiben({ datum: '2027-01-04', stand: 6000 }, tage, '2027-01-06', nie), [{ datum: '2027-01-05', stand: 6005 }]);
+  // Ablesung vor dem ersten Shelly-Tag: Zeit bis einschließlich Anfangsstand geschätzt
+  const fragen: string[][] = [];
+  const r = shellyFortschreiben({ datum: '2026-12-22', stand: 4900 }, tage, '2027-01-03', (a, b) => { fragen.push([a, b]); return 40; });
+  assert.deepEqual([fragen, r], [[['2026-12-23', '2027-01-01']], [{ datum: '2027-01-01', stand: 4940 }, { datum: '2027-01-02', stand: 4948 }]]);
+  assert.deepEqual(shellyFortschreiben({ datum: '2026-12-22', stand: 4900 }, tage, '2027-01-03', () => null), []);
+  assert.deepEqual(shellyFortschreiben(null, tage, '2027-01-06', nie), []);
+});
+
 const ALLE = ['tco', 'transport', 'beispiel', 'miete', 'core'];
 type App = Awaited<ReturnType<typeof buildApp>>;
 let app: App;
@@ -152,4 +169,36 @@ test('Einrichten, abrufen, Verlauf – Ablesungen bleiben unberührt', async () 
   ok(await admin('DELETE', S, { reason: 'Test' }));
   assert.equal((await sql`select count(*)::int as n from miete.shelly_tage`)[0].n, 0);
   assert.equal((await client()('GET', S)).status, 401);
+});
+
+test('Hochrechnung nutzt den Shelly nur beim Zähler mit Shelly; Kosten und Ablesungen bleiben', async () => {
+  const admin = client(), M = '/api/m/miete';
+  const ok = (r: { status: number; body: any }) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+  ok(await admin('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' }));
+  const heute = (await import('../src/datum.js')).heute(), jahr = +heute.slice(0, 4);
+  const vor = (n: number) => new Date(Date.parse(heute) - n * 86_400_000).toISOString().slice(0, 10);
+  const ids: number[] = [];
+  for (const name of ['Strom mit Shelly', 'Strom ohne Shelly']) {
+    const id = ok(await admin('POST', `${M}/zaehler`, { bezeichnung: name, art: 'strom' })).id as number;
+    ids.push(id);
+    await sql`insert into miete.ablesungen (zaehler_id, datum, stand) values (${id}, ${vor(410)}, 0), (${id}, ${vor(10)}, 4000)`; // 10 kWh je Tag
+    const [v] = await sql`insert into miete.versorgung (zaehler_id, anbieter, beginn, status) values (${id}, 'Test', ${vor(410)}, 'aktiv') returning id`;
+    await sql`insert into miete.versorgung_preise (versorgung_id, gueltig_ab, arbeitspreis, grundpreis) values (${v.id}, ${vor(410)}, 30, 0)`;
+  }
+  const lesen = async () => { const a = ok(await admin('GET', `${M}/versorgung?jahr=${jahr}`)); return ids.map((id) => a.vertraege.find((v: any) => v.zaehler_id === id)); };
+  const [a0, b0] = await lesen();
+  assert.equal(a0.hochrechnung.shellyBis, null);
+  assert.equal(a0.hochrechnung.kosten, b0.hochrechnung.kosten);
+  // seit der Ablesung 50 kWh je Tag statt 10
+  const [s] = await sql`insert into miete.shelly (zaehler_id, weg, adresse) values (${ids[0]}, 'lokal', '192.168.178.50') returning id`;
+  for (let n = 10; n >= 0; n--) await sql`insert into miete.shelly_tage (shelly_id, datum, bezug) values (${s.id}, ${vor(n)}, ${(10 - n) * 50})`;
+  const [a1, b1] = await lesen();
+  assert.deepEqual(b1, b0);
+  assert.deepEqual(a1.kosten, a0.kosten);
+  assert.equal(a1.hochrechnung.abgelesenBis, a0.hochrechnung.abgelesenBis);
+  if (vor(1).slice(0, 4) === String(jahr)) {
+    assert.equal(a1.hochrechnung.shellyBis, vor(1));
+    assert.ok(a1.hochrechnung.verbrauch > a0.hochrechnung.verbrauch, `${a1.hochrechnung.verbrauch} > ${a0.hochrechnung.verbrauch}`);
+  }
+  assert.equal((await sql`select count(*)::int as n from miete.ablesungen where zaehler_id = ${ids[0]}`)[0].n, 2);
 });

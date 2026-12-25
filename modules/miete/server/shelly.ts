@@ -169,3 +169,34 @@ export function shellyAbgleich(tage: ShellyTag[], ablesungen: { datum: string; s
   if (Date.parse(bis.datum) - Date.parse(von.datum) < 7 * 86_400_000) return null;
   return { von: von.datum, bis: bis.datum, zaehler: r3(bis.stand - von.stand), shelly: r3(l.filter((t) => t.datum > von.datum && t.datum <= bis.datum).reduce((s, t) => s + (t.bezug ?? 0), 0)) };
 }
+
+/**
+ * Zählerstände für die Hochrechnung (25.12.2026, Torsten): Die letzte echte Ablesung wird mit den Tageswerten des Shelly
+ * fortgeschrieben – je Tag Bezug − Einspeisung, nie unter 0 (Phasen verrechnet, wie es ein saldierender Zähler ungefähr tut). Jede
+ * neue Ablesung ist damit der neue Startwert. Der laufende Tag fehlt (unvollständig). Zeiten ohne Messung (zwischen Ablesung und
+ * erstem Shelly-Tag, Gerätetausch) füllt `schaetzen`; ohne Schätzung endet die Fortschreibung dort.
+ * Ergebnis: nur die berechneten Stände; sie werden nirgends gespeichert.
+ */
+export function shellyFortschreiben(letzte: { datum: string; stand: number } | null, tage: ShellyTag[], heute: string,
+  schaetzen: (von: string, bis: string) => number | null): { datum: string; stand: number }[] {
+  if (!letzte) return [];
+  const T = 86_400_000, plus = (d: string, n: number) => new Date(Date.parse(d) + n * T).toISOString().slice(0, 10);
+  const out: { datum: string; stand: number }[] = [];
+  let stand = Number(letzte.stand), bis = letzte.datum;
+  for (const t of tage) {
+    if (t.datum <= bis || t.datum >= heute) continue;
+    const offen = Math.round((Date.parse(t.datum) - Date.parse(bis)) / T);
+    // gemessen sind die letzten `tage` Tage; liegt die Ablesung mitten darin, zählt der Anteil danach
+    const gemessen = t.bezug === null ? 0 : Math.min(offen, t.tage);
+    let v = gemessen ? Math.max(0, t.bezug! - (t.einspeisung ?? 0)) * gemessen / t.tage : 0;
+    if (offen > gemessen) {
+      const s = schaetzen(plus(bis, 1), plus(t.datum, -gemessen));
+      if (s === null) break;
+      v += s;
+    }
+    stand = r3(stand + v);
+    bis = t.datum;
+    out.push({ datum: bis, stand });
+  }
+  return out;
+}

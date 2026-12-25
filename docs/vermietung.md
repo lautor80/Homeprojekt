@@ -258,7 +258,11 @@ In der App *Zähler* das Haus wählen und beim Stromzähler auf das Stecker-Symb
   aus, holt der nächste ihn nach; nach mehreren Tagen Lücke steht die Summe mit der Zahl der Tage dabei.
 - Der erste Tag und der Tag nach einem Gerätetausch sind **Anfangsstand** ohne Verbrauch. Ein zurückgesetztes Zählwerk zählt ab 0.
 - **Keine doppelte Zählung**: Der Shelly misst denselben Strom wie der Zähler des Versorgers (und der Netzbezug der Anker-App). Seine Werte
-  stehen deshalb getrennt; Kosten, Hochrechnung, Trend, Nebenkosten und Balkonkraftwerk rechnen nicht damit.
+  stehen deshalb getrennt; Kosten, Nebenkosten und Balkonkraftwerk rechnen nicht damit.
+- **Trend und Hochrechnung** (Versorgungsverträge, Entscheidung Torsten 25.12.2026) schreiben die letzte echte Ablesung mit den
+  Tageswerten fort (`shellyFortschreiben`): je Tag Bezug − Einspeisung, nie unter 0, ohne den laufenden Tag. Jede neue Ablesung ist der
+  neue Startwert. Tage ohne Messung (zwischen Ablesung und erstem Shelly-Tag, Gerätetausch) werden nach Saison geschätzt. Die Stände
+  werden nur gerechnet, nicht als Ablesung gespeichert. Zähler ohne Shelly (Oberthal): Saisonprofil und erfasste Zählerstände wie bisher.
 - **Abgleich**: Ab zwei echten Ablesungen mit mindestens sieben Tagen Abstand vergleicht der Verlauf den Zähler mit dem Shelly.
 - **Balkonkraftwerk**: Der Shelly zählt je Phase. Speist eine Phase ein, während eine andere Strom bezieht, zählt er Bezug und
   Einspeisung, der saldierende Zähler nur den Unterschied. Der Shelly kann dann mehr Bezug zeigen als der Zähler.
@@ -351,8 +355,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   Jahresrechnung des Versorgers zählen also nicht doppelt. Verteilt wird wie bisher nach dem Schlüssel der Kostenart.
 - **Verbrauch der letzten 12 Monate**: bis zur letzten Ablesung; mit kürzerer Historie aus der Rate zwischen erster und letzter
   Ablesung hochgerechnet (gekennzeichnet). Grundlage für Tarifvergleich und Hochrechnung.
-- **Hochrechnung je Vertrag und Jahr**: bis zur letzten Ablesung gemessen, danach Tagesdurchschnitt der letzten 12 Monate
-  (gleichmäßiger Verbrauch angenommen) – Kosten, Abschläge laut Vertrag, Nachzahlung/Guthaben, kostendeckender Abschlag.
+- **Hochrechnung je Vertrag und Jahr**: bis zur letzten Ablesung gemessen (mit Shelly bis gestern fortgeschrieben), danach nach dem
+  Saisonprofil, ohne Trend mit dem Tagesdurchschnitt der letzten 12 Monate – Kosten, Abschläge laut Vertrag, Nachzahlung/Guthaben, kostendeckender Abschlag.
 - **Fristen**: nächstes mögliches Ende (Mindestlaufzeit, danach Verlängerung bzw. jederzeit mit Frist), *kündbar bis*
   (Eingang beim Anbieter), Ampel gelb ab acht Wochen vor Frist bzw. Ende der Preisgarantie, rot bei angekündigter
   **Preiserhöhung** (Sonderkündigung bis zum Vortag des Wirksamwerdens) oder abgelaufenem Ende bei Status *aktiv*.
