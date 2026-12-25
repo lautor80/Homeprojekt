@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 25.12.2026 | KW 52 | 111 | 9 | 7 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 25.12.2026 | KW 52 | 112 | 9 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 25.12.2026 · KW 52 · 111 Änderungen
+21.12.2026 – 25.12.2026 · KW 52 · 112 Änderungen
 
-Schwerpunkte: TC Oberthal 58 · Euroflex 6 · Vermietung 14 · Portalbasis 33
+Schwerpunkte: TC Oberthal 58 · Euroflex 6 · Vermietung 15 · Portalbasis 33
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968)) · Tennissimulator (`/tco/tennis`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Club-Tour (`/tco/tour`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Doppel-Check (`/tco/doppel-check`, [#994](https://github.com/lautor80/Homeprojekt/pull/994)) · Meine Wohnung (`/miete/meine-wohnung`, [#1013](https://github.com/lautor80/Homeprojekt/pull/1013))
 
@@ -118,6 +118,7 @@ Schwerpunkte: TC Oberthal 58 · Euroflex 6 · Vermietung 14 · Portalbasis 33
 - 25.12.2026 [#1012](https://github.com/lautor80/Homeprojekt/pull/1012) feat(miete): Verbrauchsgrafik mit errechneter Kurve, Balken aus Ablesungen und aktualisierter Schätzung
 - 25.12.2026 [#1013](https://github.com/lautor80/Homeprojekt/pull/1013) Vermietung: Mieterwechsel (Stufe 5) und „Meine Wohnung“ für Mieter (Stufe 6)
 - 25.12.2026 [#1022](https://github.com/lautor80/Homeprojekt/pull/1022) feat(miete): mehrere Zählerfotos auf einmal hochladen und zuordnen
+- 25.12.2026 [#1023](https://github.com/lautor80/Homeprojekt/pull/1023) feat(miete): Verbrauchsdiagramm je Zähler in der App Zähler, Ampel gegen den Plan
 
 **Fehlerbehebung**
 
