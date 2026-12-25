@@ -7,8 +7,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOTOR_VERSION, ausspielen, type DuellErgebnis, type DuellOpt } from '../../modules/tco/web/tennis/tour/duell.js';
 import {
-  ECHT_WOCHE, OUTFIT_BEDINGUNG, TRAINER_SPERRE_TAGE, WECHSEL_MAX, formNach, gruppeVon, kraftKosten, neuerSpieler, preis, type TourSpieler,
+  ECHT_WOCHE, TRAINER_SPERRE_TAGE, WECHSEL_MAX, formNach, gruppeVon, kraftKosten, neuerSpieler, preis, type TourSpieler,
 } from '../../modules/tco/web/tennis/tour/regeln.js';
+import { OUTFIT_BEDINGUNG } from '../../modules/tco/web/tennis/tour/kollektion.js';
 import type { PlanId } from '../../modules/tco/web/tennis/logik/spieler.js';
 import { berlinZeit, plusTage } from '../../modules/tco/server/tour/regeln.js';
 
@@ -87,14 +88,20 @@ const ANNA = spieler('Anna Aufsteigerin', { vorhand: 12 });
 test('Outfits: beim Anlegen nur die freien, nach Erfolgen mehr – gesperrte lehnt der Server ab', async () => {
   let r = (await anna('GET', T)).body;
   assert.deepEqual([r.spieler, r.trainer, r.trainerWechselAb, r.erfolge, r.outfits, r.echt],
-    [null, null, null, { siege: 0, turniere: 0, halbfinale: 0, titel: 0 }, ['vereinsshirt', 'training'], { woche: 0, hoechstens: ECHT_WOCHE, liste: [] }]);
+    [null, null, null, { siege: 0, turniere: 0, halbfinale: 0, titel: 0, finale: 0, echt: 0, dezember: 0 }, ['vereinsshirt', 'training'], { woche: 0, hoechstens: ECHT_WOCHE, liste: [] }]);
+  assert.deepEqual([r.kopf, r.tassen], [[], []], 'ohne Erfolge keine Kopfbedeckung und keine Tasse');
   let a = await anna('PUT', `${T}/spieler`, { spieler: mitOutfit(ANNA, 'polo') });
   assert.equal(a.status, 400);
   assert.match(a.body.message, /gesperrt/);
   assert.equal((await anna('PUT', `${T}/spieler`, { spieler: mitOutfit(ANNA, 'training') })).status, 200);
   assert.equal((await ben('PUT', `${T}/spieler`, { spieler: spieler('Ben Break-Ball') })).status, 200);
   [{ id: annaId }] = await sql`select id::text as id from tco.tour_spieler where adrnr = ${ANNA_NR}` as unknown as { id: string }[];
-  for (const o of ['polo', 'trainingsjacke', 'hoodie', 'meister']) assert.equal((await anna('PUT', `${T}/spieler`, { spieler: mitOutfit(ANNA, o) })).status, 400, o);
+  // Kopfbedeckung und lange Hose sind ebenfalls gesperrt; eine unbekannte Kopfbedeckung gibt es nicht
+  for (const mehr of [{ kopf: 'beanie-schwarz' }, { kopf: 'zylinder' }, { unterteil: 'lang' as const }]) {
+    const x = await anna('PUT', `${T}/spieler`, { spieler: { ...ANNA, aussehen: { ...ANNA.aussehen, outfit: 'training', ...mehr } } });
+    assert.equal(x.status, 400, JSON.stringify(mehr));
+  }
+  for (const o of ['polo', 'trainingsjacke', 'hoodie', 'meister', 'light', 'glory', 'christmas', 'softshell']) assert.equal((await anna('PUT', `${T}/spieler`, { spieler: mitOutfit(ANNA, o) })).status, 400, o);
 
   // ein früheres Turnier, das Anna gewonnen hat (drei Runden) – und ein Sieg, der im Tableau noch nicht zu sehen ist
   const [t] = await sql`insert into tco.tour_turniere (woche, kategorie, name, status, feld, runden, ende) values ('2026-12-21', 250, 'Probe-Cup', 'fertig', 8, 3, '2026-12-27 20:30+01') returning id::text as id`;
@@ -107,14 +114,39 @@ test('Outfits: beim Anlegen nur die freien, nach Erfolgen mehr – gesperrte leh
   await sql`insert into tco.tour_spiele (turnier_id, runde, pos, a_spieler, a_name, b_cpu, b_name, termin, saat, sieger, status)
             values (${u.id}, 0, 0, ${annaId}, 'Anna Aufsteigerin', '{"name":"Probe Gegner"}', 'Probe Gegner', ${new Date(zeit.getTime() - 10 * 60000)}, 1, 0, 'fertig')`;
   r = (await anna('GET', T)).body;
-  assert.deepEqual(r.erfolge, { siege: 3, turniere: 1, halbfinale: 1, titel: 1 }, 'nur was im Tableau schon sichtbar ist');
-  assert.deepEqual(r.outfits, ['vereinsshirt', 'training', 'polo', 'hoodie', 'meister']);
-  assert.deepEqual(r.outfits, Object.keys(OUTFIT_BEDINGUNG).filter((k) => OUTFIT_BEDINGUNG[k].frei(r.erfolge)));
+  assert.deepEqual(r.erfolge, { siege: 3, turniere: 1, halbfinale: 1, titel: 1, finale: 1, echt: 0, dezember: 1 }, 'nur was im Tableau schon sichtbar ist');
+  // ein Turnier im Dezember gespielt und gewonnen, damit Platz 1 der Rangliste
+  assert.deepEqual(r.outfits, ['vereinsshirt', 'training', 'light', 'polo', 'hype', 'meister', 'hoodie', 'glory', 'classichoodie', 'christmas', 'softshell', 'windbreaker']);
+  assert.deepEqual(r.outfits, Object.keys(OUTFIT_BEDINGUNG).filter((k) => OUTFIT_BEDINGUNG[k].frei({ ...r.erfolge, rang: r.rang })));
+  assert.deepEqual(r.kopf, [], 'für die erste Mütze fehlt noch ein Turnier');
+  // Sammelstück: der Sieg in der Weihnachtswoche bringt die Weihnachtstasse – der noch nicht sichtbare Sieg nichts
+  assert.deepEqual(r.tassen, [{ ausgabe: 'weihnacht', name: 'Weihnachtstasse 2026', motiv: 'stern', farbe: 0xc8102e, druck: 0xf4f4f0, henkel: 0xf4f4f0, turnier: 'Probe-Cup', kategorie: 250, woche: '2026-12-21', am: new Date('2026-12-27T20:30:00+01:00').toISOString() }]);
+  const rang = (await anna('GET', `${T}/rangliste`)).body as { name: string; tassen: number }[];
+  assert.deepEqual(rang.map((z) => [z.name, z.tassen]), [['Anna Aufsteigerin', 1]]);
   a = await anna('PUT', `${T}/spieler`, { spieler: mitOutfit(ANNA, 'trainingsjacke') });
   assert.equal(a.status, 400, 'fünf Turniere fehlen noch');
   a = await anna('PUT', `${T}/spieler`, { spieler: mitOutfit(ANNA, 'meister') });
   assert.deepEqual([a.status, a.body.spieler.aussehen.outfit], [200, 'meister']);
   assert.deepEqual((await ben('GET', T)).body.outfits, ['vereinsshirt', 'training'], 'Erfolge gelten nur für den eigenen Spieler');
+  assert.deepEqual((await ben('GET', T)).body.tassen, [], 'Tassen ebenso');
+  // zwei gespielte Turniere schalten die erste Mütze frei, vier die lange Hose
+  const mehr: string[] = [];
+  for (const [i, woche] of ['2026-11-30', '2026-12-07', '2026-12-14'].entries()) {
+    const [x] = await sql`insert into tco.tour_turniere (woche, kategorie, name, status, feld, runden, ende) values (${woche}, 500, ${`Vor-Cup ${i}`}, 'fertig', 8, 3, ${`${woche} 20:30+01`}) returning id::text as id`;
+    await sql`insert into tco.tour_punkte (turnier_id, woche, spieler_id, punkte, runden_gewonnen, sieg, sichtbar_ab) values (${x.id}, ${woche}, ${annaId}, 0, 0, false, ${`${woche} 20:30+01`})`;
+    mehr.push(x.id as string);
+    const k = await anna('PUT', `${T}/spieler`, { spieler: { ...ANNA, aussehen: { ...ANNA.aussehen, outfit: 'meister', kopf: 'beanie-schwarz' } } });
+    assert.equal(k.status, i === 0 ? 200 : 200, 'ab dem zweiten Turnier frei, danach getragen');
+    const l = await anna('PUT', `${T}/spieler`, { spieler: { ...ANNA, aussehen: { ...ANNA.aussehen, outfit: 'meister', kopf: 'beanie-schwarz', unterteil: 'lang' } } });
+    assert.equal(l.status, i === 2 ? 200 : 400, `lange Hose nach ${i + 2} Turnieren`);
+  }
+  r = (await anna('GET', T)).body;
+  assert.deepEqual([r.kopf, r.spieler.aussehen.kopf, r.spieler.aussehen.unterteil, r.erfolge.turniere], [['beanie-schwarz'], 'beanie-schwarz', 'lang', 4]);
+  assert.equal(r.tassen.length, 1, 'gespielte Turniere ohne Sieg bringen keine Tasse');
+  // Kopfbedeckung wieder ablegen: das Feld fehlt dann
+  a = await anna('PUT', `${T}/spieler`, { spieler: mitOutfit(ANNA, 'meister') });
+  assert.deepEqual([a.status, a.body.spieler.aussehen.kopf, a.body.spieler.aussehen.unterteil], [200, undefined, undefined]);
+  await sql`delete from tco.tour_turniere where id in ${sql(mehr)}`;
   // die Probe-Turniere wieder weg: Die Turnierwoche unten beginnt ohne Vorgeschichte
   await sql`delete from tco.tour_turniere where id in (${t.id}, ${u.id})`;
   assert.equal((await anna('PUT', `${T}/spieler`, { spieler: mitOutfit({ ...ANNA, name: 'Anna Aufsteigerin' }, 'meister') })).status, 200, 'ein schon getragenes Outfit darf bleiben');

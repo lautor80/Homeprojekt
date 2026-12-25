@@ -39,7 +39,8 @@ Recht *Club-Tour spielen* einschalten.
 | Echtes Tennis | bringt Trainingspunkte und Form – siehe „Echtes Tennis“. Die echte LK ist **nicht** die Grundstärke des Tour-Spielers. |
 | Coach | einer von zehn (Abschnitt „Coaches“): Steigern in seinem Spezialgebiet kostet 1 Punkt weniger (mindestens 1), dazu eine kleine Nebenwirkung. Drei sind von Anfang an frei, sieben schalten Erfolge frei. Wechsel frühestens nach 28 Tagen. Ohne Wahl kein Rabatt. |
 | Ein Profil | Die Figur im Reiter „Training“ ist der Tour-Spieler (Abschnitt „Ein Profil“); ein zweites Profil gibt es nicht. |
-| Outfits | `vereinsshirt` und `training` sind frei; `polo` nach dem ersten Sieg, `trainingsjacke` nach 5 gespielten Turnieren, `hoodie` nach einem erreichten Halbfinale, `meister` nach einem Turniersieg (`OUTFIT_BEDINGUNG`). Es zählt nur, was im Tableau schon sichtbar ist. Der Server lehnt ein gesperrtes Outfit ab; ein schon getragenes darf bleiben. |
+| Vereinskollektion | 26 Outfits, 4 Kopfbedeckungen und die lange Hose nach dem Vorbild des Fanshops; zwei Shirts sind frei, alles andere schalten Erfolge frei (Abschnitt „Vereinskollektion und Sammelstücke“). Es zählt nur, was im Tableau schon sichtbar ist. Der Server lehnt ein gesperrtes Stück ab; ein schon getragenes darf bleiben. |
+| Sammelstücke | je Turniersieg eine Tasse – nur so zu bekommen. Abgeleitet aus den gewerteten Siegen, nichts wird eigens gespeichert. |
 | Pflege | der Vorstand kann den Namen eines Tour-Spielers ändern (unpassende Namen). |
 
 ### Coaches
@@ -91,18 +92,22 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 | Datei | Inhalt |
 |---|---|
 | `modules/tco/web/tennis/tour/regeln.ts` | Spielregeln ohne Datenbank, gleich im Browser und auf dem Server: Werte, Preise, Skill-Baum, Kalender, Feldgröße, Setzordnung, Punkte, Computergegner, Kraft und Form, Coaches (`COACHES`, Freischaltung, Wirkungen), `profil()` |
+| `modules/tco/web/tennis/tour/kollektion.ts` | Vereinskollektion und Sammelstücke ohne Datenbank, gleich im Browser und auf dem Server: Artikel (`KOLLEKTION`), Kopfbedeckungen (`KOPF`), lange Hose (`SWEATPANTS`), Bedingungen mit Text und Fortschritt, `gesperrt()`, Tassen (`tasseFuer`) |
+| `modules/tco/web/tennis/tour/KollektionWahl.tsx` | Auswahl der Kollektion in der Umkleide (Gruppen, Bild, Sperre, Fortschritt, Anprobe) und das Regal der Sammelstücke |
+| `modules/tco/web/tennis/szene/druck.ts` | zeichnet die Drucke der Outfits auf eine Zeichenfläche (Vereinslogo aus `web/public/tennis/vereinslogo.png`, sonst Schrift und Formen) |
 | `modules/tco/web/tennis/tour/geschlecht.ts` | Wörter für Spielerin und Spieler an einer Stelle: `istFrau`, `spielerWort`, `meinSpieler`, `handName`, `stilName` |
 | `modules/tco/web/tennis/szene/figur.ts` | 3D-Figur: `farbenAus(Aussehen)`; lädt über `figurLader.ts` ein Modell je Spielerin oder Spieler (Körper, Oberteil, Unterteil, Frisur als eigene Dateien unter `web/public/tennis/figuren/`), Hautton, Haar- und Outfitfarben werden beim Laden eingefärbt; Laufen, Stehen und Jubeln stammen aus Bewegungsaufnahmen, die Schläge werden auf dem Skelett errechnet. Dateien neu erzeugen: `scripts/tennis-figuren/README.md` |
 | `modules/tco/web/tennis/tour/duell.ts` | ein Spiel zweier Profile: `ausspielen(DuellOpt)` – das Ergebnis hängt nur von den Eingaben ab |
 | `modules/tco/server/tour/regeln.ts` | Rechte, Berliner Uhr (Meldeschluss, Termine, Woche), Prüfung von Tour-Spieler und Name |
-| `modules/tco/server/tour/spieler.ts` | anlegen, Name/Aussehen, steigern (mit Coach-Rabatt), Skill, Trainingspunkte, Coach wählen (`trainerWaehlen`, `coachStand`), Erfolge und freie Outfits |
+| `modules/tco/server/tour/spieler.ts` | anlegen, Name/Aussehen, steigern (mit Coach-Rabatt), Skill, Trainingspunkte, Coach wählen (`trainerWaehlen`, `coachStand`), Erfolge, freie Outfits und Kopfbedeckungen (Prüfung beim Speichern), Tassen (`tassenLesen`) |
 | `modules/tco/server/tour/ablauf.ts` | Turniere anlegen, Kraft erholen, auslosen, Spiele einfrieren und rechnen, Sieger weitertragen, Punkte; Taktikwechsel (`planWechseln`); `lauf()` und `anstossen()` |
 | `modules/tco/server/tour/echt.ts` | echtes Tennis: Quellen lesen, zuordnen, gutschreiben (`echtesTennis`), Liste für „Mein Spieler“ (`echtLesen`) |
-| `modules/tco/server/tour/rangliste.ts` | Rangliste und Platz der Vorwoche |
+| `modules/tco/server/tour/rangliste.ts` | Rangliste und Platz der Vorwoche, Zahl der Tassen (Turniersiege insgesamt) |
 | `modules/tco/server/tour/sicht.ts` | was die Oberfläche sieht: `TurnierKurz`, `SpielKurz`, Spiel zum Zuschauen (mit der 30-Minuten-Regel) |
 | `modules/tco/server/tour/routes.ts` | API |
 | `server/test/tco_tour.test.ts` | Tests: Regeln, Rechte, Spieler, Training, Anmeldung, Auslosung, ganze Turnierwoche mit vorgestellter Uhr, Rangliste, Pflege, Anstoß, Job, Spielerin (Geschlecht, Rock oder Hose, alte Spieler bleiben gültig, Aussehen der Computergegner), eine App (Migration 268: Rollen, API-Schlüssel, Favoriten, Funktionsschalter) |
-| `server/test/tco_tour_teil2.test.ts` | Tests: Outfits, Trainer, Taktikwechsel (nichts doppelt gebucht, Folgerunde mit dem neuen Sieger), Motor-Version, echtes Tennis |
+| `server/test/tco_tour_kollektion.test.ts` | Tests ohne Datenbank: Umfang und Leiter der Kollektion, Texte und Fortschritt, alte Aussehen bleiben gültig, Tassen je Turniersieg |
+| `server/test/tco_tour_teil2.test.ts` | Tests: Outfits, Kopfbedeckung, lange Hose und Tassen über die API, Trainer, Taktikwechsel (nichts doppelt gebucht, Folgerunde mit dem neuen Sieger), Motor-Version, echtes Tennis |
 | `server/test/tco_tour_coaches.test.ts` | Tests: zehn Coaches, jede Wirkung in den Regeln, im Spielmotor und auf dem Server, Freischaltung, Sperrfrist, Migration 270; die Figur im Training aus dem Tour-Spieler |
 
 ## Datenmodell
@@ -199,14 +204,83 @@ ohne die Anfrage aufzuhalten (höchstens ein Lauf zugleich, frühestens alle 15 
 eingeplanten Job weiter, sobald jemand die App öffnet. `GET /tour/spiel/:id` friert die Eingaben eines fälligen Spiels
 sofort ein, damit das Nachspielen ohne Wartezeit beginnt.
 
+## Vereinskollektion und Sammelstücke
+
+Quelle der Wahrheit ist `modules/tco/web/tennis/tour/kollektion.ts` (Browser und Server). Vorbild sind die Artikel des
+Fanshops; Namen, Schnitt und Farben folgen dem Shop, die Drucke sind **nachgezeichnet**. Im Repo liegen keine Bilder aus
+dem Shop. Das Vereinslogo ist die Datei, die das Portal schon für Druckstücke nutzt (`modules/tco/server/assets/logo_weiss.png`,
+Kopie unter `web/public/tennis/vereinslogo.png`).
+
+**Bedingungen.** Jede Bedingung ist ein Paar aus Maß und Zahl: `siege`, `turniere`, `halbfinale`, `finale`, `titel`,
+`echt` (Gutschriften aus echtem Tennis, alle Arten), `dezember` (gespielte Turniere, deren Montag im Dezember liegt) –
+jeweils „mindestens n“ – und `rang` (Platz der Rangliste höchstens n). `erfolgeLesen` liefert die Zahlen, der Rang kommt
+aus der Rangliste (`coachStand`). `bedingungText` und `fortschritt` („noch 2 Turniere“) machen daraus die Texte der Umkleide.
+
+| Kennung | Artikel | Schnitt | Druck (Motiv) | Bedingung |
+|---|---|---|---|---|
+| `vereinsshirt` | Shirt Glory | Shirt (kurzer Arm) | vorn `logo` | frei |
+| `training` | Trainingsshirt | Shirt (kurzer Arm) | vorn `emblemKlein` | frei |
+| `light` | T-Shirt Oversized Light | Shirt (kurzer Arm) | vorn `emblemKlein` | `turniere` ≥ 1 |
+| `polo` | Poloshirt Regular Basic | Shirt (kurzer Arm) | vorn `emblemKlein` | `siege` ≥ 1 |
+| `established` | T-Shirt Regular Established | Shirt (kurzer Arm) | vorn `jahr` | `turniere` ≥ 2 |
+| `hype` | T-Shirt Boxy Hype | Shirt (kurzer Arm) | vorn `oval` | `siege` ≥ 3 |
+| `classic` | T-Shirt Regular Classic | Shirt (kurzer Arm) | vorn `emblem` | `siege` ≥ 5 |
+| `urban` | T-Shirt Regular Urban | Shirt (kurzer Arm) | vorn `emblemKlein`, hinten `tennisclub` | `turniere` ≥ 6 |
+| `pitch` | T-Shirt Oversized Pitch | Shirt (kurzer Arm) | vorn `emblemKlein`, hinten `platz` | `turniere` ≥ 9 |
+| `joachim` | T-Shirt Regular Joachim | Shirt (kurzer Arm) | vorn `streifen` | `siege` ≥ 12 |
+| `adrian` | T-Shirt Regular Adrian | Shirt (kurzer Arm) | vorn `zahl71` | `siege` ≥ 20 |
+| `club` | T-Shirt Oversized Club | Shirt (kurzer Arm) | vorn `emblemKlein`, hinten `sunday` | `echt` ≥ 1 |
+| `liebe` | Shirt Liebe | Shirt (kurzer Arm) | vorn `liebe` | `echt` ≥ 10 |
+| `meister` | Meister-Trikot | Shirt (kurzer Arm) | vorn `meister` | `titel` ≥ 1 |
+| `origin` | Sweatshirt Regular Origin | Sweatshirt (langer Arm) | vorn `emblemKlein` | `turniere` ≥ 3 |
+| `hypehoodie` | Hoodie Regular Hype | Hoodie (langer Arm, Kapuze) | vorn `oval` | `siege` ≥ 8 |
+| `hoodie` | Hoodie Heavyweight Signature | Hoodie (langer Arm, Kapuze) | vorn `emblemKlein`, hinten `since` | `halbfinale` ≥ 1 |
+| `wavy` | Sweatshirt Oversized Wavy | Sweatshirt (langer Arm) | vorn `emblemKlein`, hinten `welle` | `halbfinale` ≥ 3 |
+| `glory` | Hoodie Glory | Hoodie (langer Arm, Kapuze) | vorn `logo` | `finale` ≥ 1 |
+| `classichoodie` | Hoodie Regular Classic | Hoodie (langer Arm, Kapuze) | vorn `emblem` | `titel` ≥ 1 |
+| `core` | Hoodie Regular Core | Hoodie (langer Arm, Kapuze) | vorn `emblemKlein`, hinten `kreis` | `titel` ≥ 3 |
+| `christmas` | Sweatshirt Christmas | Sweatshirt (langer Arm) | vorn `strick` | `dezember` ≥ 1 |
+| `trainingsjacke` | Zipper Basic | Jacke (Reißverschluss) | vorn `emblemKlein` | `turniere` ≥ 5 |
+| `fleece` | Fleecejacke Explore | Jacke (Reißverschluss) | vorn `emblemKlein` | `turniere` ≥ 12 |
+| `softshell` | Softshelljacke Regular Basic | Jacke (Reißverschluss) | vorn `emblemKlein` | `rang` ≤ 10 |
+| `windbreaker` | Windbreaker | Jacke (Reißverschluss) | hinten `emblem` | `rang` ≤ 3 |
+
+Dazu die Kopfbedeckungen `beanie-schwarz` (`turniere` ≥ 2), `beanie-grau` (`siege` ≥ 6), `beanie-rot` (`halbfinale` ≥ 2),
+`bommel` (`turniere` ≥ 15) im freiwilligen Feld `Aussehen.kopf` und die lange Hose `Aussehen.unterteil = 'lang'`
+(`turniere` ≥ 4). Die Kennungen `vereinsshirt`, `training`, `polo`, `trainingsjacke`, `hoodie` und `meister` gab es schon
+vorher; sie tragen jetzt den Artikel mit derselben Bedingung. Unbekannte Outfit-Kennungen bleiben erlaubt und sehen aus wie
+`vereinsshirt`. Computergegner tragen acht Stücke der Kollektion (`cpuAussehen`).
+
+**Prüfung.** `spielerSichern` prüft nur, was sich gegenüber dem gespeicherten Aussehen ändert (`gesperrt('outfit' | 'kopf' |
+'unterteil', …)`). Die Umkleide zeigt gesperrte Stücke mit Schloss; ein Klick probiert sie nur in der Vorschau an.
+
+**Figur.** `figurLader.ts` legt den Druck als gezeichnete Fläche (1024 × 512: links vorn, rechts Rücken) über das Material
+des Oberteils. Der Ort auf der Fläche kommt aus der Ruhelage des Eckpunkts und die Seite aus seiner Normale, beides vor dem
+Verformen durch das Skelett – deshalb wandert der Druck bei keiner Bewegung und kann nicht durchstechen. Kapuze (Hoodies)
+und Mütze sind erzeugte Körper am Knochen `Spine2` bzw. `Head`; das Haarmaterial zeichnet nichts oberhalb des Mützenrands.
+Die errechnete Ersatzfigur (`figurEinfach.ts`) zeigt nur die Farben.
+
+**Tassen.** Jeder gewertete Turniersieg (`tco.tour_punkte.sieg`, sichtbar ab `sichtbar_ab`) ist eine Tasse; `tassenLesen`
+leitet sie beim Lesen ab, eine eigene Tabelle gibt es nicht. So zählen auch Siege von vor dieser Fassung, und ein
+Matchplan-Wechsel, der den Sieg zurücknimmt, nimmt die Tasse mit. `tasseFuer(woche, kategorie, name)`:
+
+| Sieg | Tasse |
+|---|---|
+| in der Weihnachtswoche (Turnierwoche mit dem 24.12.), jede Kategorie | „Weihnachtstasse JJJJ“, rot mit Stern |
+| 2000er-Turnier | „Sammlertasse JJJJ“, schwarz-gold mit Pokal |
+| 1000er, 500er, 250er | „Tasse <Turniername>“, schwarz/rot/weiß; Motiv (Schläger, Ball, Platz, 71) wechselt mit der Woche |
+
+Wer das Finale verliert, bekommt keine Tasse. „Mein Spieler“ zeigt das Regal, leere Plätze nennen den Weg zu jeder der
+fünf Ausgaben. Die Rangliste zeigt je Zeile die Zahl der Tassen (Turniersiege insgesamt, auch der Computergegner).
+
 ## API
 
 Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fachliche Fehler kommen als 400 mit `message`.
 
 | Aufruf | Zweck |
 |---|---|
-| `GET /tour` | Übersicht: `mitglied`, `spieler`, `kraft`, `form`, `punkteFrei`, `woche { gesammelt, hoechstens }`, `rang`, `ranglistenPunkte`, `titel`, `bilanz [Siege, Niederlagen]`, `turnier` (laufende Woche), `naechstes`, `meinSpiel`, `trainer` (Kennung des Coachs), `trainerWechselAb` (JJJJ-MM-TT oder `null`), `coaches` (Kennungen der wählbaren Coaches), `erfolge { siege, turniere, halbfinale, titel }`, `outfits` (freigeschaltete Kennungen), `echt { woche, hoechstens, liste: { art, tag, text, punkte, form }[] }` (letzte 14 Tage) |
-| `PUT /tour/spieler` `{ spieler }` | anlegen; später nur Name und Aussehen. Antwort `{ ok, spieler }`; 400 bei gesperrtem Outfit |
+| `GET /tour` | Übersicht: `mitglied`, `spieler`, `kraft`, `form`, `punkteFrei`, `woche { gesammelt, hoechstens }`, `rang`, `ranglistenPunkte`, `titel`, `bilanz [Siege, Niederlagen]`, `turnier` (laufende Woche), `naechstes`, `meinSpiel`, `trainer` (Kennung des Coachs), `trainerWechselAb` (JJJJ-MM-TT oder `null`), `coaches` (Kennungen der wählbaren Coaches), `erfolge { siege, turniere, halbfinale, titel, finale, echt, dezember }`, `outfits` und `kopf` (freigeschaltete Kennungen), `tassen` (`{ ausgabe, name, motiv, farbe, druck, henkel, turnier, kategorie, woche, am }[]`, neueste zuerst), `echt { woche, hoechstens, liste: { art, tag, text, punkte, form }[] }` (letzte 14 Tage) |
+| `PUT /tour/spieler` `{ spieler }` | anlegen; später nur Name und Aussehen. Antwort `{ ok, spieler }`; 400 bei gesperrtem Outfit, gesperrter oder unbekannter Kopfbedeckung (`aussehen.kopf`) und gesperrter langer Hose (`aussehen.unterteil = 'lang'`) |
 | `POST /tour/trainer` `{ trainer }` | Coach wählen. Antwort `{ ok, trainer, trainerWechselAb }`; 400, solange die Sperre läuft oder der Coach noch nicht freigeschaltet ist |
 | `POST /tour/steigern` `{ wert }` | Wert um eine Stufe. Antwort `{ ok, spieler, punkteFrei }` |
 | `POST /tour/skill` `{ id }` | Skill freischalten. Antwort `{ ok, spieler, punkteFrei }` |

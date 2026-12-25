@@ -14,7 +14,7 @@ export function FigurVorschau(p: { aussehen: Aussehen; links?: boolean; hoehe?: 
   const rahmen = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const setzen = useRef<((a: Aussehen, links: boolean) => void) | null>(null);
   const [fehler, setFehler] = useState(false);
-  const { haut, haar, frisur, statur, groesse, outfit, schlaeger, geschlecht, unterteil } = p.aussehen, links = !!p.links, dunkel = !!p.dunkel;
+  const { haut, haar, frisur, statur, groesse, outfit, schlaeger, geschlecht, unterteil, kopf } = p.aussehen, links = !!p.links, dunkel = !!p.dunkel;
 
   useEffect(() => {
     const c = canvas.current!, r = rahmen.current!;
@@ -105,8 +105,8 @@ export function FigurVorschau(p: { aussehen: Aussehen; links?: boolean; hoehe?: 
 
   // Figur neu bauen, sobald sich das Aussehen oder die Schlaghand ändert
   useEffect(() => {
-    setzen.current?.({ haut, haar, frisur, statur, groesse, outfit, schlaeger, geschlecht, unterteil }, links);
-  }, [haut, haar, frisur, statur, groesse, outfit, schlaeger, geschlecht, unterteil, links, dunkel]);
+    setzen.current?.({ haut, haar, frisur, statur, groesse, outfit, schlaeger, geschlecht, unterteil, kopf }, links);
+  }, [haut, haar, frisur, statur, groesse, outfit, schlaeger, geschlecht, unterteil, kopf, links, dunkel]);
 
   return (
     <div ref={rahmen} className="tco-tour-figur" data-dunkel={dunkel} style={{ height: p.hoehe ?? 280 }}>

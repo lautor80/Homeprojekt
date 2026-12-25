@@ -15,6 +15,7 @@ import { Pflege } from './Pflege';
 import { COACHES, LIVE_TEMPO, PLAENE, coachTipp } from './regeln';
 import { Skills } from './Skills';
 import { Tennis } from '../Tennis';
+import { TourHilfe } from './Hilfe';
 import { Karte } from './teile';
 import { Turniere } from './Turniere';
 import { Zuschauen } from './Zuschauen';
@@ -189,6 +190,7 @@ export function Tour() {
   const [ansicht, setAnsicht] = useState<Ansicht>(ansichtLesen);
   const [stand, setStand] = useState(0);
   const [spiel, setSpiel] = useState<SpielVoll | null>(null);
+  const [hilfe, setHilfe] = useState(false);
   const dunkel = ansicht === 'dunkel';
 
   const laden = useCallback(() => {
@@ -225,7 +227,7 @@ export function Tour() {
 
   return (
     <AppPage title="Club-Tour" subtitle="Eigene Spielerin oder eigener Spieler, Training, ein Turnier pro Woche, eine Rangliste für den ganzen Verein"
-             actions={<><Label for="tt-ansicht" showColon={false}>Stadion-Ansicht</Label><Switch id="tt-ansicht" checked={dunkel} onChange={(e) => umschalten(e.target.checked)} accessibleName="Stadion-Ansicht" tooltip="Dunkle Stadion-Ansicht an oder aus" /></>}>
+             actions={<><Button icon="sys-help" tooltip="So funktioniert die Club-Tour" accessibleName="So funktioniert die Club-Tour" onClick={() => setHilfe(true)} /><Label for="tt-ansicht" showColon={false}>Stadion-Ansicht</Label><Switch id="tt-ansicht" checked={dunkel} onChange={(e) => umschalten(e.target.checked)} accessibleName="Stadion-Ansicht" tooltip="Dunkle Stadion-Ansicht an oder aus" /></>}>
       <div className="tco-tour" data-ansicht={ansicht}>
         {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler} <Button design="Transparent" onClick={laden}>Noch einmal versuchen</Button></MessageStrip>}
         {!d && !fehler && <BusyIndicator active delay={300} />}
@@ -264,13 +266,14 @@ export function Tour() {
               {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} coach={d.trainer} wocheHoechstens={d.woche.hoechstens} onNeu={laden} />}
               {reiter === 'turniere' && <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} />}
               {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} />}
-              {reiter === 'umkleide' && s && <Umkleide key={stand} spieler={s} frei={d.outfits} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
+              {reiter === 'umkleide' && s && <Umkleide key={stand} spieler={s} frei={d.outfits} kopfFrei={d.kopf} stand={{ ...d.erfolge, rang: d.rang }} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
               {reiter === 'pflege' && darfPflegen && <Pflege onGeaendert={laden} />}
             </div>
           </>
         )}
       </div>
       {spiel && <Buehne v={spiel} onZu={spielZu} />}
+      {hilfe && <TourHilfe onClose={() => setHilfe(false)} />}
     </AppPage>
   );
 }

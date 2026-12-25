@@ -1,9 +1,10 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Tx } from '../../../../server/src/db.js';
 import {
-  COACHES, HOECHST_WERT, OUTFIT_BEDINGUNG, TRAINER_SPERRE_TAGE, WERT_NAME, coachRabatt, coachesFrei, freischaltbar, knoten, kraftProTag, preis, skillPreis,
-  trainingSterne, trainingWoche, type Aussehen, type CoachId, type CoachStand, type Erfolge, type TourSpieler, type TrainerId, type WertId,
+  COACHES, HOECHST_WERT, TRAINER_SPERRE_TAGE, WERT_NAME, coachRabatt, coachesFrei, freischaltbar, knoten, kraftProTag, preis, skillPreis,
+  trainingSterne, trainingWoche, type Aussehen, type CoachId, type CoachStand, type Erfolge, type Kategorie, type TourSpieler, type TrainerId, type WertId,
 } from '../../web/tennis/tour/regeln.js';
+import { gesperrt, kopfFrei, outfitsFrei, tasseFuer, type KollektionStand, type Tasse } from '../../web/tennis/tour/kollektion.js';
 import { UEBUNGEN } from '../../web/tennis/logik/uebungen.js';
 import { DB, type Db } from '../verein.js';
 import { rangliste } from './rangliste.js';
@@ -53,42 +54,59 @@ async function umbenennen(tx: Tx, s: SpielerZeile, name: string, daten: TourSpie
 }
 
 // ---------- Erfolge und Outfits ----------
-export const KEINE_ERFOLGE: Erfolge = { siege: 0, turniere: 0, halbfinale: 0, titel: 0 };
+export const KEINE_ERFOLGE: Required<Erfolge> = { siege: 0, turniere: 0, halbfinale: 0, titel: 0, finale: 0, echt: 0, dezember: 0 };
 /**
  * Erfolge eines Spielers – nur was im Tableau schon sichtbar ist (wie Bilanz und Rangliste): gewonnene Spiele, gespielte
- * Turniere (mit Wertung), erreichte Halbfinals (Sieg in der Runde davor) und Turniersiege.
+ * Turniere (mit Wertung), erreichte Halbfinals und Finals (Sieg in der Runde davor) und Turniersiege. Für die
+ * Vereinskollektion dazu: gespielte Turniere im Dezember (Montag der Turnierwoche) und Gutschriften aus echtem Tennis.
  */
-export async function erfolgeLesen(spielerId: string, jetzt: Date, db: Db = DB): Promise<Erfolge> {
+export async function erfolgeLesen(spielerId: string, jetzt: Date, db: Db = DB): Promise<Required<Erfolge>> {
   const sichtbar = new Date(jetzt.getTime() - SPIEL_MINUTEN * 60000);
-  const [[g], [p]] = await Promise.all([
-    db`select count(*)::int as siege, count(distinct g.turnier_id) filter (where g.runde >= t.runden - 3)::int as halbfinale
+  const [[g], [p], [x]] = await Promise.all([
+    db`select count(*)::int as siege, count(distinct g.turnier_id) filter (where g.runde >= t.runden - 3)::int as halbfinale,
+              count(distinct g.turnier_id) filter (where g.runde >= t.runden - 2)::int as finale
          from tco.tour_spiele g join tco.tour_turniere t on t.id = g.turnier_id
         where g.status = 'fertig' and g.termin <= ${sichtbar} and ((g.a_spieler = ${spielerId} and g.sieger = 0) or (g.b_spieler = ${spielerId} and g.sieger = 1))`,
-    db`select count(*)::int as turniere, count(*) filter (where sieg)::int as titel from tco.tour_punkte where spieler_id = ${spielerId} and sichtbar_ab <= ${jetzt}`,
+    db`select count(*)::int as turniere, count(*) filter (where sieg)::int as titel, count(*) filter (where extract(month from woche) = 12)::int as dezember
+         from tco.tour_punkte where spieler_id = ${spielerId} and sichtbar_ab <= ${jetzt}`,
+    db`select count(*)::int as echt from tco.tour_echt where spieler_id = ${spielerId}`,
   ]);
-  return { siege: g.siege as number, turniere: p.turniere as number, halbfinale: g.halbfinale as number, titel: p.titel as number };
+  return {
+    siege: g.siege as number, turniere: p.turniere as number, halbfinale: g.halbfinale as number, titel: p.titel as number,
+    finale: g.finale as number, echt: x.echt as number, dezember: p.dezember as number,
+  };
 }
-/** Kennungen der freigeschalteten Outfits */
-export const outfitsFrei = (e: Erfolge): string[] => Object.keys(OUTFIT_BEDINGUNG).filter((k) => OUTFIT_BEDINGUNG[k].frei(e));
-/** Fehlertext, wenn das Outfit eine Bedingung hat, die noch nicht erfüllt ist */
-function outfitGesperrt(outfit: string, e: Erfolge): string | null {
-  const b = OUTFIT_BEDINGUNG[outfit];
-  return b && !b.frei(e) ? `Dieses Outfit ist noch gesperrt: ${b.text}.` : null;
+export { kopfFrei, outfitsFrei };
+
+/** Sammelstück: die Tasse zu einem Turniersieg mit Turnier und Tag */
+export interface TasseZeile extends Tasse { turnier: string; kategorie: Kategorie; /** Montag der Turnierwoche */ woche: string; /** ISO-Zeit, ab der der Sieg im Tableau stand */ am: string }
+/**
+ * Die Tassen eines Spielers: je gewertetem Turniersieg eine – nichts wird eigens gespeichert. Ein Sieg zählt wie in
+ * Rangliste und Bilanz erst, wenn das Finale im Tableau sichtbar ist; nimmt ein Matchplan-Wechsel den Sieg zurück,
+ * ist auch die Tasse wieder weg. Neueste zuerst.
+ */
+export async function tassenLesen(spielerId: string, jetzt: Date, db: Db = DB): Promise<TasseZeile[]> {
+  const l = await db`select p.woche::text as woche, p.sichtbar_ab, t.name, t.kategorie from tco.tour_punkte p join tco.tour_turniere t on t.id = p.turnier_id
+                      where p.spieler_id = ${spielerId} and p.sieg and p.sichtbar_ab <= ${jetzt} order by p.woche desc`;
+  return l.map((z) => ({ ...tasseFuer(z.woche as string, z.kategorie as Kategorie, z.name as string), turnier: z.name as string, kategorie: z.kategorie as Kategorie, woche: z.woche as string, am: (z.sichtbar_ab as Date).toISOString() }));
 }
 
 /**
  * Anlegen (Werte ab dem Startwert, Steigerungen aus dem Startguthaben, keine Skills, höchstens drei Züge) oder – wenn es
- * den Spieler schon gibt – nur Name und Aussehen ändern. Ein Outfit, das erst durch Erfolge frei wird, lehnt der Server
- * ab; beim Anlegen sind deshalb nur die freien wählbar. Ein schon getragenes Outfit darf bleiben.
+ * den Spieler schon gibt – nur Name und Aussehen ändern. Outfit, Kopfbedeckung und lange Hose, die erst durch Erfolge frei
+ * werden (kollektion.ts), lehnt der Server ab; beim Anlegen ist deshalb nur das Freie wählbar. Schon Getragenes darf bleiben.
  */
 export async function spielerSichern(tx: Tx, adrnr: string, eingabe: TourSpieler, heute: string, jetzt: Date = new Date()): Promise<void> {
   // zwei gleichzeitige Anlagen desselben Mitglieds nacheinander
   await tx`select pg_advisory_xact_lock(hashtext(${`tco.tour:${adrnr}`}))`;
   const alt = await spielerLesen(adrnr, tx, true);
   const name = await nameFrei(tx, eingabe.name, alt?.id ?? null);
-  if (eingabe.aussehen.outfit !== alt?.daten.aussehen.outfit) {
-    const gesperrt = outfitGesperrt(eingabe.aussehen.outfit, alt ? await erfolgeLesen(alt.id, jetzt, tx) : KEINE_ERFOLGE);
-    if (gesperrt) throw new BusinessError(gesperrt);
+  // Outfit, Kopfbedeckung und lange Hose: nur prüfen, was sich ändert – was schon getragen wird, darf bleiben
+  const neu = eingabe.aussehen, war = alt?.daten.aussehen;
+  const teile = ([['outfit', neu.outfit, war?.outfit], ['kopf', neu.kopf, war?.kopf], ['unterteil', neu.unterteil, war?.unterteil]] as const).filter(([, n, w]) => n !== w);
+  if (teile.length) {
+    const stand: KollektionStand = alt ? await coachStand(alt.id, jetzt, tx) : { ...KEINE_ERFOLGE, rang: null };
+    for (const [teil, wert] of teile) { const f = gesperrt(teil, wert, stand); if (f) throw new BusinessError(f); }
   }
   if (alt) return umbenennen(tx, alt, name, { ...alt.daten, aussehen: eingabe.aussehen as Aussehen });
   const p = neuPruefen(eingabe);

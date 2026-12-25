@@ -1,5 +1,6 @@
 import { Punkt, type Ereignis } from './ablauf';
-import { analysieren, bilanz, urteilen, type Analyse, type Bilanz, type Urteil } from './coach';
+import { analysieren, bilanz, urteilen, wahlName, type Analyse, type Bilanz, type Urteil } from './coach';
+import { GRADE, type GradId } from './grad';
 import { BELAEGE, zufall, type BelagId, type Seite, type Zufall } from './platz';
 import type { Profil } from './spieler';
 import { ampel, type Ampel, type Lage, type Umfeld, type Wahl } from './taktik';
@@ -11,7 +12,10 @@ import { feld, neuerStand, punkt, type FormatId, type Stand } from './zaehlen';
  * Training (eine Übung in mehreren Durchgängen). Hält Spielstand, Urteile des Coachs und den laufenden Punkt.
  */
 export type Modus = 'match' | 'coach' | 'training';
-export interface SpielOpt { modus: Modus; ich: Profil; gegner: Profil; belag: BelagId; format: FormatId; uebung?: Uebung; saat?: number }
+export interface SpielOpt {
+  modus: Modus; ich: Profil; gegner: Profil; belag: BelagId; format: FormatId; uebung?: Uebung; saat?: number;
+  /** Schwierigkeitsgrad (ohne Angabe: Einsteiger – die Figur läuft und trifft von selbst) */ grad?: GradId;
+}
 export interface Eintrag { u: Urteil; ampel: Ampel; art: Wahl['art']; imFeld: number; ausgang: string; punktNr: number; schluessel: boolean }
 
 export class Spiel {
@@ -53,11 +57,23 @@ export class Spiel {
     this.imPunkt = 0;
     this.letztes = null;
     this.analyseVon = null;
-    const ue = this.o.uebung;
+    const ue = this.o.uebung, start = ue?.aufbau?.(this.r), grad = GRADE[this.o.grad ?? 'einsteiger'];
     const auf: Seite = ue ? (ue.aufschlag ?? 0) : this.stand.aufschlag;
     this.punkt = new Punkt(this.u, this.r, {
       mensch: 0, aufschlag: auf, feld: ue ? (this.punktNr % 2 ? 'einstand' : 'vorteil') : feld(this.stand),
-      start: ue?.aufbau?.(this.r),
+      start, timing: grad.timing, laufen: grad.laufen,
+      regel: ue ? { sp: ue.schwerpunkt, seite: start?.seite ?? 0 } : undefined,
+      // Schwerpunkt verlassen: zählt als Schlüsselentscheidung mit 0 Punkten
+      beiVerstoss: (text, l, w) => {
+        const er = this.gegner, an = l ? this.analyse(l) : null;
+        const ur: Urteil = {
+          note: 'schwach', punkte: 0, wert: 0, bestWert: an?.beste.wert ?? 0, titel: 'Schwerpunkt verlassen', text,
+          empfehlung: an && l ? wahlName(l, an.beste.wahl, er) : 'Bleib beim Schwerpunkt der Übung', grund: an?.tipps[0]?.grund ?? '',
+          deine: l && w ? wahlName(l, w, er) : 'Stellung hinter der Aufschlaglinie', entschieden: true,
+        };
+        this.letztes = ur;
+        this.eintraege.push({ u: ur, ampel: l ? ampel(l) : 'neutral', art: w?.art ?? 'topspin', imFeld: 1, ausgang: 'verstoss', punktNr: this.punktNr, schluessel: true });
+      },
       beiSchlag: (l, w, entschieden, sch) => {
         const an = this.analyse(l), ur = urteilen(l, w, an, this.u, entschieden);
         this.imPunkt++;
@@ -70,7 +86,8 @@ export class Spiel {
   analyse(l: Lage | null = this.punkt.amZug ? this.punkt.lage : null): Analyse {
     if (l && this.analyseVon === l && this.analyseWert) return this.analyseWert;
     this.analyseVon = l;
-    this.analyseWert = analysieren(l!, this.u);
+    // in einer Übung nur Schläge innerhalb des Schwerpunkts
+    this.analyseWert = analysieren(l!, this.u, l === this.punkt?.lage ? this.punkt.erlaubt : undefined);
     return this.analyseWert;
   }
   weiter(dt: number): Ereignis[] {

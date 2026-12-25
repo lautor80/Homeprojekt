@@ -144,17 +144,12 @@ export const trainingWoche = (id?: CoachId | null): number => TRAINING_WOCHE + (
 /** So oft darf der Matchplan im eigenen laufenden Spiel gewechselt werden (`wechselPlus` friert `profil()` ein) */
 export const wechselMax = (p: Pick<Profil, 'wechselPlus'>): number => WECHSEL_MAX + (p.wechselPlus ?? 0);
 
-// ---------- Outfits durch Erfolge, echtes Tennis ----------
-export interface Erfolge { siege: number; turniere: number; halbfinale: number; titel: number }
-/** Bedingung je Outfit (Kennung wie in szene/figur.ts): Text für die Umkleide und Prüfung gegen die Erfolge */
-export const OUTFIT_BEDINGUNG: Record<string, { text: string; frei: (e: Erfolge) => boolean }> = {
-  vereinsshirt: { text: 'Von Anfang an frei', frei: () => true },
-  training: { text: 'Von Anfang an frei', frei: () => true },
-  polo: { text: 'Gewinne dein erstes Spiel', frei: (e) => e.siege >= 1 },
-  trainingsjacke: { text: 'Spiele 5 Turniere', frei: (e) => e.turniere >= 5 },
-  hoodie: { text: 'Erreiche ein Halbfinale', frei: (e) => e.halbfinale >= 1 },
-  meister: { text: 'Gewinne ein Turnier', frei: (e) => e.titel >= 1 },
-};
+// ---------- Erfolge (Outfits dazu: kollektion.ts), echtes Tennis ----------
+/**
+ * Erfolge eines Spielers. Die letzten vier Zahlen kamen mit der Vereinskollektion dazu (`kollektion.ts`): erreichte Finals,
+ * Gutschriften aus echtem Tennis, gespielte Turniere im Dezember. Fehlen sie (ältere Aufrufer), gelten sie als 0.
+ */
+export interface Erfolge { siege: number; turniere: number; halbfinale: number; titel: number; finale?: number; echt?: number; dezember?: number }
 /** Höchstzahl der Trainingspunkte je Woche aus echtem Tennis (Platzbuchung, Trainerstunde) */
 export const ECHT_WOCHE = 3;
 
@@ -173,7 +168,8 @@ export interface Aussehen {
   haut: number; haar: number; frisur: 'kurz' | 'locken' | 'zopf' | 'glatze' | 'stirnband' | 'pferdeschwanz' | 'lang' | 'bob' | 'dutt';
   statur: 'schmal' | 'athletisch' | 'kraeftig'; groesse: 'klein' | 'mittel' | 'gross'; outfit: string; schlaeger: string;
   /** Spielerin oder Spieler; fehlt die Angabe (Spieler von vor der Auswahl), gilt 'mann' */ geschlecht?: Geschlecht;
-  /** Rock (Skort) oder Hose bei kurzen Outfits; fehlt die Angabe, trägt die Spielerin Rock, der Spieler Hose */ unterteil?: 'rock' | 'hose';
+  /** Rock (Skort), kurze Hose oder lange Hose (Sweatpants); fehlt die Angabe, trägt die Spielerin Rock, der Spieler Hose */ unterteil?: 'rock' | 'hose' | 'lang';
+  /** Kopfbedeckung aus der Vereinskollektion (Kennung aus `KOPF` in kollektion.ts); fehlt die Angabe: keine */ kopf?: string;
 }
 export interface TourSpieler {
   name: string; hand: 'rechts' | 'links'; rueckhand: 'ein' | 'beid'; stil: StilId; zuege: ZugId[];
@@ -315,7 +311,7 @@ export function cpuAussehen(name: string): Aussehen {
   return {
     geschlecht: frau ? 'frau' : 'mann', haut: zug(5), haar: zug(5), frisur: frisuren[zug(frisuren.length)],
     statur: (['schmal', 'athletisch', 'athletisch', 'kraeftig'] as const)[zug(4)], groesse: (['klein', 'mittel', 'mittel', 'gross'] as const)[zug(4)],
-    outfit: ['training', 'polo', 'training', 'polo', 'hoodie'][zug(5)], schlaeger: ['schwarz', 'weiss', 'navy'][zug(3)],
+    outfit: ['training', 'polo', 'vereinsshirt', 'light', 'established', 'hype', 'origin', 'hoodie'][zug(8)], schlaeger: ['schwarz', 'weiss', 'navy'][zug(3)],
   };
 }
 const CPU_STILE: StilId[] = ['konter', 'slice', 'netz', 'grundlinie', 'allround', 'angriff', 'allround'];

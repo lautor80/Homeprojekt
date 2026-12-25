@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { fehlerMelden } from '@core/fehler';
+import { KOLLEKTION, SWEATPANTS } from '../tour/kollektion';
 import type { Aussehen } from '../tour/regeln';
 import { BEREIT, FigurEinfach, bahn, freigeben, glatt, klemme, kurve, schlaegerBauen, type Bahn, type Wert } from './figurEinfach';
 import { figurLaden, type ClipName, type GeladeneFigur } from './figurLader';
@@ -16,6 +17,7 @@ export interface FigurFarben {
   /** Kragen, Bündchen, Stirnband, Streifen am Schuh */ akzent?: number; griff?: number;
   frisur?: Aussehen['frisur']; statur?: Aussehen['statur']; groesse?: Aussehen['groesse'];
   aermelLang?: boolean; hoseLang?: boolean; kapuze?: boolean; stehkragen?: boolean;
+  /** Artikel der Vereinskollektion (Kennung): Druck auf Brust und Rücken, Kapuze */ outfit?: string; /** Kopfbedeckung (Kennung) */ kopf?: string;
   /** Spielerin: schmalere Schultern, Taille, schlankere Arme und Beine */ frau?: boolean; /** Rock (Skort) statt Shorts */ rock?: boolean;
   /** Figur am Rand (Ballkind, Linienrichter): leere Hände, vor dem Körper gefaltet */ ohneSchlaeger?: boolean;
   /** einhändige Rückhand: Die freie Hand löst sich vor dem Treffen und schwingt als Gegengewicht nach hinten */ einhand?: boolean;
@@ -36,14 +38,10 @@ export const HAUT_NAME = ['Hell', 'Leicht gebräunt', 'Mittel', 'Braun', 'Dunkel
 export const HAAR = [0x3a2a1e, 0x16130f, 0x8b5e34, 0xd8b871, 0xb4b4ae];
 export const HAAR_NAME = ['Dunkelbraun', 'Schwarz', 'Hellbraun', 'Blond', 'Grau'];
 export interface Outfit { name: string; hemd: number; hose: number; akzent: number; aermelLang?: boolean; hoseLang?: boolean; kapuze?: boolean; stehkragen?: boolean; /** gibt es auch mit Rock */ rock?: boolean }
-export const OUTFITS: Record<string, Outfit> = {
-  vereinsshirt: { name: 'Vereinsshirt', hemd: 0xf28c00, hose: 0x1d2430, akzent: 0xffffff, rock: true },
-  training: { name: 'Trainingsshirt weiß', hemd: 0xf4f4f0, hose: 0xf4f4f0, akzent: 0x1d2430, rock: true },
-  polo: { name: 'Polo navy', hemd: 0x1d3a6b, hose: 0xf4f4f0, akzent: 0xffffff, rock: true },
-  trainingsjacke: { name: 'Trainingsjacke', hemd: 0x1d3a6b, hose: 0x1d3a6b, akzent: 0xf28c00, aermelLang: true, hoseLang: true, stehkragen: true },
-  hoodie: { name: 'Heavyweight Hoodie grau', hemd: 0x8c9198, hose: 0x1d2430, akzent: 0xdfe2e6, aermelLang: true, kapuze: true },
-  meister: { name: 'Meister-Trikot gold', hemd: 0xd9a514, hose: 0x16181d, akzent: 0xfff3c4, rock: true },
-};
+/** Die Outfits der Figur: die Artikel der Vereinskollektion (tour/kollektion.ts), auf das übersetzt, was die Figur zum Bauen braucht */
+export const OUTFITS: Record<string, Outfit> = Object.fromEntries(Object.entries(KOLLEKTION).map(([id, a]) => [id, {
+  name: a.name, hemd: a.hemd, hose: a.hose, akzent: a.akzent, aermelLang: a.schnitt !== 'shirt', hoseLang: 'hoseLang' in a && a.hoseLang, kapuze: a.schnitt === 'hoodie', stehkragen: a.schnitt === 'jacke', rock: !('hoseLang' in a && a.hoseLang),
+}]));
 export const SCHLAEGER: Record<string, { name: string; farbe: number; griff: number }> = {
   schwarz: { name: 'Schwarz', farbe: 0x1d2430, griff: 0xffffff },
   weiss: { name: 'Weiß', farbe: 0xf2f2ee, griff: 0x1d2430 },
@@ -54,13 +52,14 @@ export const SCHLAEGER: Record<string, { name: string; farbe: number; griff: num
 export const farbText = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 /** Farben und Körperbau der Figur aus dem Aussehen eines Tour-Spielers; unbekannte Werte fallen auf den Standard zurück */
 export function farbenAus(a: Aussehen): FigurFarben {
-  const o = OUTFITS[a.outfit] ?? OUTFITS.vereinsshirt, s = SCHLAEGER[a.schlaeger] ?? SCHLAEGER.schwarz;
+  const id = OUTFITS[a.outfit] ? a.outfit : 'vereinsshirt', o = OUTFITS[id], s = SCHLAEGER[a.schlaeger] ?? SCHLAEGER.schwarz;
+  const lang = !!o.hoseLang || a.unterteil === 'lang';
   const i = (n: number, l: number) => Math.max(0, Math.min(l - 1, Math.round(Number(n) || 0)));
   const frau = a.geschlecht === 'frau';
   return {
-    frau, rock: !!o.rock && (a.unterteil ?? (frau ? 'rock' : 'hose')) === 'rock',
-    hemd: o.hemd, hose: o.hose, akzent: o.akzent, haut: HAUT[i(a.haut, HAUT.length)], haar: HAAR[i(a.haar, HAAR.length)], schlaeger: s.farbe, griff: s.griff,
-    frisur: a.frisur, statur: a.statur, groesse: a.groesse, aermelLang: o.aermelLang, hoseLang: o.hoseLang, kapuze: o.kapuze, stehkragen: o.stehkragen,
+    frau, rock: !!o.rock && (a.unterteil ?? (frau ? 'rock' : 'hose')) === 'rock', outfit: id, kopf: a.kopf,
+    hemd: o.hemd, hose: a.unterteil === 'lang' ? SWEATPANTS.farbe : o.hose, akzent: o.akzent, haut: HAUT[i(a.haut, HAUT.length)], haar: HAAR[i(a.haar, HAAR.length)], schlaeger: s.farbe, griff: s.griff,
+    frisur: a.frisur, statur: a.statur, groesse: a.groesse, aermelLang: o.aermelLang, hoseLang: lang, kapuze: o.kapuze, stehkragen: o.stehkragen,
   };
 }
 
