@@ -115,7 +115,7 @@ export function anzeigeFeld(zeilen: BildZeile[]): { x: number; y: number; b: num
 }
 
 /**
- * Dieselbe Stelle kann mehrfach gelesen sein: Bruchstücke („648“) weichen der längeren Lesung („176486“), und Lesungen,
+ * Dieselbe Stelle kann mehrfach gelesen sein: Bruchstücke („345“) weichen der längeren Lesung („012345“), und Lesungen,
  * die Kennzahl und Stand zusammenziehen („18.00010“), fallen weg.
  */
 function ohneDoppelte(zeilen: BildZeile[], kz: BildZeile | null): BildZeile[] {
