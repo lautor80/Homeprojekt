@@ -69,7 +69,7 @@ function AbrechnungSeite() {
         {!x?.nurEigene && <HeaderKpi label="Vermieteranteil" value={eur(x?.vermieter ?? 0)} />}
       </Filters>}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
-      {!abgeschlossen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Der Abrechnungszeitraum {jahr} ist noch nicht abgeschlossen – Vorschau. Festschreiben geht erst nach dem {dat(bis)}.</MessageStrip>}
+      {!abgeschlossen && !x?.nurEigene && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Der Abrechnungszeitraum {jahr} ist noch nicht abgeschlossen – Vorschau. Festschreiben geht erst nach dem {dat(bis)}.</MessageStrip>}
       {x && !x.nurEigene && <Schritte name="Jahresabrechnung" aktiv={schritt} onWahl={gehe} schritte={SCHRITTE.map((text, i) => ({ text, fertig: fertig[i] }))} />}
       {x && schritt === 1 && <SchrittVollstaendig x={x} />}
       {x && schritt === 2 && <SchrittVergleich x={x} />}
@@ -80,7 +80,7 @@ function AbrechnungSeite() {
       {x && !x.nurEigene && <FestschreibenLeiste x={x} neu={() => { setGewaehlt(null); d.reload(); }} />}
       {(x?.verteilung.hinweise ?? []).map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
 
-      {x?.nurEigene && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Du siehst die Gesamtkosten je Kostenart und den Anteil deiner Wohnung.</MessageStrip>}
+      {x?.nurEigene && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>{x.abrechnungen.length ? 'Du siehst die Gesamtkosten je Kostenart und den Anteil deiner Wohnung.' : `Für ${jahr} hast du noch keine Abrechnung bekommen. Sie erscheint hier, sobald sie verschickt ist.`}</MessageStrip>}
       <Section title={x?.nurEigene ? 'Gesamtkosten und dein Anteil' : 'Verteilung auf die Wohnungen'} flush
         actions={!x?.nurEigene && <Button icon="print" disabled={!x?.verteilung.positionen.length} onClick={() => window.open(`${M}/abrechnung/aufteilung/pdf?jahr=${jahr}&${hausParam()}`, '_blank')}>Kostenaufteilung drucken</Button>}>
         <Tabelle<Position> schluessel={(p) => p.kostenart_id} zeilen={x?.verteilung.positionen ?? []} leer="Keine Kosten in diesem Jahr" spalten={[

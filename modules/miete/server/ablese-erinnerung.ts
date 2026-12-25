@@ -3,7 +3,7 @@ import type { PushArt } from '../../../server/src/lib/push.js';
 import { benutzerMitRecht, pushAnBenutzer } from '../../../server/src/lib/push.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { haeuserLesen, zaehlerLesen } from './daten.js';
-import { bereichFuerBenutzer, zaehlerSichtbar } from './zugriff.js';
+import { bereichFuerBenutzer, sichtZeiten, zaehlerSichtbar } from './zugriff.js';
 
 /**
  * Monatliche Erinnerung an die Zählerstände (20.12.2026, Torsten): am 1. jedes Monats eine Push-Nachricht an jeden, der
@@ -37,7 +37,9 @@ export async function erinnerungen(heute = tagHeute()): Promise<Erinnerung[]> {
   const out: Erinnerung[] = [];
   for (const userId of await benutzerMitRecht(RECHT)) {
     const b = await bereichFuerBenutzer(userId);
-    const seine = offen.filter((z) => !b || (b.has(z.haus_id) && zaehlerSichtbar(b.get(z.haus_id)!, z.einheit_id)));
+    const seine = offen.filter((z) => !b || (b.has(z.haus_id) && zaehlerSichtbar(b.get(z.haus_id)!, z.einheit_id)
+      // Mieter nur, solange sie dort wohnen
+      && (sichtZeiten(b.get(z.haus_id)!, z.einheit_id)?.some((x) => x.von <= heute && (!x.bis || x.bis >= heute)) ?? true)));
     if (seine.length) out.push({ userId, zaehler: seine.map(({ haus_id, bezeichnung }) => ({ haus_id, bezeichnung })) });
   }
   return out;

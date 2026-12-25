@@ -34,18 +34,19 @@ const mod: WebModule = {
   id: 'miete',
   name: 'Vermietung',
   icon: 'home',
+  // acht Apps, fünf Einträge in der Seitenleiste (`buendel`, 25.12.2026) – Rechte, Kacheln und Adressen bleiben je App
   nav: [
     {
       text: 'Vermietung',
       children: [
         { text: 'Übersicht', icon: 'bar-chart', path: '/miete/uebersicht', permission: 'miete.uebersicht:display' },
-        { text: 'Mieteinnahmen', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display' },
-        { text: 'Laufende Kosten', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },
-        { text: 'Zähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit' },
-        { text: 'Versorgungsverträge', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display' },
-        { text: 'Balkonkraftwerk', icon: 'energy-saving-lightbulb', path: '/miete/balkonkraftwerk', permission: 'miete.pv:display' },
+        { text: 'Mieteinnahmen', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display', buendel: 'Mieter und Mieten' },
+        { text: 'Haus und Mieter', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display', buendel: 'Mieter und Mieten' },
+        { text: 'Laufende Kosten', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display', buendel: 'Kosten und Verträge' },
+        { text: 'Versorgungsverträge', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display', buendel: 'Kosten und Verträge' },
+        { text: 'Zähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit', buendel: 'Zähler und Energie' },
+        { text: 'Balkonkraftwerk', icon: 'energy-saving-lightbulb', path: '/miete/balkonkraftwerk', permission: 'miete.pv:display', buendel: 'Zähler und Energie' },
         { text: 'Nebenkostenabrechnung', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
-        { text: 'Haus und Mieter', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
       ],
     },
   ],
@@ -69,12 +70,12 @@ const mod: WebModule = {
   tiles: [
     { text: 'Vermietung', subtitle: 'Einnahmen gegen laufende Kosten je Monat', icon: 'bar-chart', path: '/miete/uebersicht', permission: 'miete.uebersicht:display' },
     { text: 'Mieteinnahmen', subtitle: 'Kaltmiete und Nebenkosten-Abschlag', icon: 'lead', path: '/miete/einnahmen', permission: 'miete.zahlungen:display' },
+    { text: 'Haus und Mieter', subtitle: 'Wohnungen, Mietverhältnisse, Kostenarten', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
     { text: 'Laufende Kosten', subtitle: 'Rechnungen und Belege (Paperless)', icon: 'receipt', path: '/miete/kosten', permission: 'miete.kosten:display' },
-    { text: 'Zähler', subtitle: 'Heizstrom, Hausstrom, Unterzähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit' },
     { text: 'Versorgungsverträge', subtitle: 'Strom, Wärmepumpe: Fristen, Kosten, Tarifvergleich', icon: 'document-text', path: '/miete/versorgung', permission: 'miete.versorgung:display' },
+    { text: 'Zähler', subtitle: 'Heizstrom, Hausstrom, Unterzähler', icon: 'measure', path: '/miete/zaehler', permission: 'miete.zaehler:display|miete.ablesung:edit' },
     { text: 'Balkonkraftwerk', subtitle: 'Erzeugung, Eigenverbrauch, Ersparnis über die Jahre', icon: 'energy-saving-lightbulb', path: '/miete/balkonkraftwerk', permission: 'miete.pv:display', kpi: kpiPv },
     { text: 'Nebenkostenabrechnung', subtitle: 'Jährlich je Mietverhältnis', icon: 'accounting-document-verification', path: '/miete/abrechnung', permission: 'miete.abrechnung:display' },
-    { text: 'Haus und Mieter', subtitle: 'Wohnungen, Mietverhältnisse, Kostenarten', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
   ],
   // „Paperless-Dokument verknüpfen“ im Anlagen-Rahmen der Vermietung: sucht im Paperless der Vermietung (nicht im TCO)
   anlagenLinkSuche: { knopf: 'Paperless-Dokument verknüpfen', icon: 'search', permission: 'miete.versorgung:display|miete.kosten:display', component: LinkSuche },

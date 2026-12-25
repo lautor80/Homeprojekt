@@ -8,6 +8,7 @@
  *  - Zählerstände: Stand an einem Stichtag (linear zwischen zwei Ablesungen) und Verbrauch im Zeitraum
  *  - Verteilung der Kosten auf Einheiten und Nutzer nach Verteilerschlüssel (Fläche, Personen, Einheiten,
  *    fester Anteil, Verbrauch über Haupt- und Unterzähler, direkte Zuordnung)
+ *  - Mieterwechsel: Zwischenstände teilen den gemessenen Verbrauch auf die Mietzeiten auf, alles andere geht nach Tagen
  *  - Zählerbaum: Unterzähler können hinter anderen Unterzählern liegen; Gemeinschaftszähler (ohne Wohnung, z. B.
  *    Waschküche/Keller oder Heizungsstrom im Zähler einer Partei) werden vom übergeordneten Zähler abgezogen und
  *    nach Fläche, Personen oder zu gleichen Teilen auf alle Wohnungen geteilt
@@ -301,6 +302,7 @@ export interface Position {
 }
 export interface Verteilung { von: string; bis: string; positionen: Position[]; hinweise: string[] }
 
+const de = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 const zahl = (x: number, nk = 2) => x.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk });
 
 export interface VerteilungEingabe {
@@ -328,6 +330,8 @@ export function verteilen(x: VerteilungEingabe): Verteilung {
     const ph: string[] = [];
     // Anteil (0…1) und Erläuterung je Einheit
     let quote = new Map<number, { f: number; basis: string }>();
+    // Verbrauch bei Mieterwechsel: Anteil je Nutzungsabschnitt nach dem Zwischenstand statt nach Tagen
+    const jeAbschnitt = new Map<Segment, { f: number; basis: string }>();
     const nachFlaeche = () => new Map(x.einheiten.map((e) => [e.id, { f: F ? Number(e.flaeche) / F : 1 / x.einheiten.length, basis: `${zahl(Number(e.flaeche))} m² von ${zahl(F)} m²` }]));
 
     // nach Personentagen je Nutzungsabschnitt verteilen (Schlüssel „Personen“ oder Rückfall beim Verbrauch)
@@ -372,6 +376,7 @@ export function verteilen(x: VerteilungEingabe): Verteilung {
       if (!h) rueckfall('kein Hauptzähler hinterlegt');
       else if (fehlt.length) rueckfall(`Zählerstände fehlen (${fehlt.map((z) => z.bezeichnung).join(', ')}), Ablesungen zu Beginn und Ende des Zeitraums erfassen`);
       else {
+        const restBei = ka.rest_einheit_id && x.einheiten.some((e) => e.id === ka.rest_einheit_id) ? ka.rest_einheit_id : null;
         // Nettoverbrauch je Zähler = eigene Messung minus die Messungen der direkt dahinter liegenden Zähler
         const kinder = (id: number) => unter.filter((z) => z.haupt_id === id);
         const netto = (id: number, brutto: number, name: string) => {
@@ -380,6 +385,12 @@ export function verteilen(x: VerteilungEingabe): Verteilung {
           return Math.max(0, brutto - k);
         };
         const je = new Map<number, number>();
+        /** eigener Verbrauch einer Wohnung in einem Teil des Zeitraums (Zwischenstände, sonst linear geschätzt) */
+        const eigenIn = (e: number, von: string, bis: string) => {
+          const mess = (z: Zaehler) => verbrauch(z.ablesungen, von, bis) ?? 0;
+          const nettoIn = (z: Zaehler) => Math.max(0, mess(z) - kinder(z.id).reduce((s, k) => s + mess(k), 0));
+          return unter.filter((z) => z.einheit_id === e).reduce((s, z) => s + nettoIn(z), 0) + (restBei === e ? nettoIn(h) : 0);
+        };
         let gemessenGemeinsam = 0;
         for (const z of unter) {
           const n = netto(z.id, vu.get(z.id) ?? 0, z.bezeichnung);
@@ -391,7 +402,6 @@ export function verteilen(x: VerteilungEingabe): Verteilung {
         if (direktUnter > V + 0.001) { ph.push(`${ka.bezeichnung}: Unterzähler (${zahl(direktUnter, 1)}) zeigen mehr als der Hauptzähler (${zahl(V, 1)}) – Hauptzähler prüfen.`); V = direktUnter; }
         const ohneZaehler = Math.max(0, V - direktUnter);
         // Summe aller Nettoverbräuche (bei Messfehlern hinter Unterzählern kleiner als der Hauptzähler)
-        const restBei = ka.rest_einheit_id && x.einheiten.some((e) => e.id === ka.rest_einheit_id) ? ka.rest_einheit_id : null;
         if (restBei) je.set(restBei, (je.get(restBei) ?? 0) + ohneZaehler);
         const G = gemessenGemeinsam + (restBei ? 0 : ohneZaehler);
         V = [...je.values()].reduce((s, v) => s + v, 0) + G;
@@ -414,8 +424,28 @@ export function verteilen(x: VerteilungEingabe): Verteilung {
             const f = g * fl + (1 - g) * (eigen + gemeinsam) / V;
             const teile = [`${zahl(eigen, 1)} ${restBei === e.id ? 'Verbrauch (Hauptzähler minus Unterzähler)' : 'eigener Verbrauch'}`];
             if (gemeinsam > 0) teile.push(`${zahl(gemeinsam, 1)} Anteil Gemeinschaft (${nach})`);
-            const basis = `${teile.join(' + ')} von ${zahl(V, 1)} gesamt${g ? `, ${zahl(g * 100, 0)} % Grundkosten nach Fläche` : ''}`;
-            return [e.id, { f, basis }];
+            const text = (t: string[]) => `${t.join(' + ')} von ${zahl(V, 1)} gesamt${g ? `, ${zahl(g * 100, 0)} % Grundkosten nach Fläche` : ''}`;
+            // mehrere Abschnitte: eigener Verbrauch nach Zwischenstand, Gemeinschaft nach Tagen bzw. Personentagen, Grundkosten nach Tagen
+            const sgs = segmente.filter((sg) => sg.einheit_id === e.id);
+            if (sgs.length > 1) {
+              const roh = sgs.map((sg) => eigenIn(e.id, sg.von, sg.bis));
+              const summeRoh = roh.reduce((s, v) => s + v, 0);
+              const pt = personentage.get(e.id) ?? 0;
+              sgs.forEach((sg, i) => {
+                const zeit = sg.tage / gesamtTage;
+                const eigenS = eigen * (summeRoh > 0 ? roh[i] / summeRoh : zeit);
+                const gemeinsamS = gemeinsam * (gs === 'personen' && pt > 0 ? sg.personen * sg.tage / pt : zeit);
+                const t = [`${zahl(eigenS, 1)} eigener Verbrauch vom ${de(sg.von)} bis ${de(sg.bis)}`];
+                if (gemeinsamS > 0) t.push(`${zahl(gemeinsamS, 1)} Anteil Gemeinschaft (${nach})`);
+                jeAbschnitt.set(sg, { f: g * fl * zeit + (1 - g) * (eigenS + gemeinsamS) / V, basis: text(t) });
+              });
+              const messend = [...unter.filter((z) => z.einheit_id === e.id), ...(restBei === e.id ? [h] : [])];
+              for (const sg of sgs.slice(1)) {
+                const ohne = messend.filter((z) => abgelesenAm(z.ablesungen, plusTage(sg.von, -1)) === null && abgelesenAm(z.ablesungen, sg.von) === null);
+                if (ohne.length) ph.push(`${ka.bezeichnung}: kein Zwischenstand zum Wechsel am ${de(sg.von)} (${ohne.map((z) => z.bezeichnung).join(', ')}) – geschätzt.`);
+              }
+            }
+            return [e.id, { f, basis: text(teile) }];
           }));
         }
       }
@@ -437,6 +467,8 @@ export function verteilen(x: VerteilungEingabe): Verteilung {
     }
     if (!anteile.length) {
       for (const sg of segmente) {
+        const s = jeAbschnitt.get(sg);
+        if (s) { anteile.push({ einheit_id: sg.einheit_id, vertrag_id: sg.vertrag_id, art: sg.art, tage: sg.tage, betrag: rest * s.f, basis: s.basis }); continue; }
         const q = quote.get(sg.einheit_id) ?? { f: 0, basis: '' };
         const d = (direkt.get(sg.einheit_id) ?? 0) * sg.tage / gesamtTage;
         anteile.push({ einheit_id: sg.einheit_id, vertrag_id: sg.vertrag_id, art: sg.art, tage: sg.tage,

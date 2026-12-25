@@ -16,7 +16,7 @@ import { fristen, hochrechnung, jahresKosten, kwhFaktor, liefernd, monatsKosten,
 import { vertragErkennen } from './versorgung-erkennung.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from './trend.js';
 import { hausId, hausVon, imHaus } from './haus.js';
-import { wohnungen, zaehlerSichtbar } from './zugriff.js';
+import { beruehrtZeiten, inZeiten, sichtZeiten, wohnungen, zaehlerSichtbar, type Wohnbereich } from './zugriff.js';
 import { shellyFortschreiben } from './shelly.js';
 import { shellyTageHaus } from './shelly-routes.js';
 import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js';
@@ -84,9 +84,13 @@ function saisonSchaetzer(st: ReturnType<typeof preisStaende>, art: ReturnType<ty
 }
 
 /** Auswertung je Vertrag für ein Jahr: Fristen, Kosten aus Ablesungen, Hochrechnung */
-async function auswertung(o: number, jahr: number) {
+async function auswertung(o: number, jahr: number, w: Wohnbereich | null = null) {
   const heute = tagHeute();
-  const [vertraege, zaehler, shelly] = await Promise.all([versorgungLesen(o), zaehlerLesen(o), shellyTageHaus(o)]);
+  const [alleVertraege, zaehler, shelly] = await Promise.all([versorgungLesen(o), zaehlerLesen(o), shellyTageHaus(o)]);
+  // Mieter: Stände und Verträge nur aus ihrer Mietzeit – daraus rechnen sich Verbrauch, Kosten und Trend
+  const zeiten = new Map(zaehler.map((z) => [z.id, sichtZeiten(w, z.einheit_id)]));
+  for (const z of zaehler) if (zeiten.get(z.id)) { z.ablesungen = z.ablesungen.filter((a) => inZeiten(zeiten.get(z.id)!, a.datum)); shelly.delete(z.id); }
+  const vertraege = alleVertraege.filter((v) => beruehrtZeiten(zeiten.get(v.zaehler_id) ?? null, v.beginn, v.ende));
   const anlagen = await sql`select id, versorgung_id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von,
                to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen
          where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;
@@ -242,7 +246,8 @@ export function versorgungRoutes(app: App) {
   app.get('/versorgung', { preHandler: requireAuth(PV.display) }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
     const o = await hausId(req);
-    const [d, w] = await Promise.all([auswertung(o, jahr), wohnungen(req, o)]);
+    const w = await wohnungen(req, o);
+    const d = await auswertung(o, jahr, w);
     if (!w) return d;
     // auf Wohnungen beschränkt: Zähler der Wohnung und des Hauses ohne Wohnung mit ihren Verträgen
     // Balkonkraftwerk gehört dem ganzen Haus – auf Wohnungen beschränkt nicht im Trend

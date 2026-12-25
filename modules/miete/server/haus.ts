@@ -16,7 +16,7 @@ export async function hausVon(req: FastifyRequest): Promise<Haus> {
   const kopf = req.headers[HAUS_KOPF];
   const roh = (Array.isArray(kopf) ? kopf[0] : kopf) ?? (req.query as Record<string, unknown> | undefined)?.haus;
   const hs = await haeuserFuer(req);
-  if (!hs.length) throw new BusinessError('Es ist noch kein Haus angelegt.');
+  if (!hs.length) throw await bereichVon(req) ? new BusinessError('Dein Zugang zur Vermietung ist beendet.', 403) : new BusinessError('Es ist noch kein Haus angelegt.');
   if (roh === undefined || roh === null || roh === '') return hs[0];
   const h = hs.find((x) => x.id === Number(roh));
   if (!h) throw new BusinessError('Das gewählte Haus gibt es nicht mehr – bitte die Seite neu laden.', 404);

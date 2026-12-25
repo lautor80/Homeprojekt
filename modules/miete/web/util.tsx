@@ -40,6 +40,8 @@ export interface Vertrag {
   beginn: string; ende: string | null; personen: number; notiz: string | null; konditionen: Kondition[];
   /** erster Monat mit automatisch gebuchter Miete; null = aus */
   auto_ab?: string | null;
+  /** gehaltene Kaution (nur für den Vermieter) */
+  kautionSaldo?: number;
 }
 export interface Kostenart { id: number; bezeichnung: string; umlagefaehig: boolean; schluessel: Schluessel; zaehler_id: number | null; grundanteil: number; rest_einheit_id: number | null; gemeinsam_schluessel: GemeinsamSchluessel; anteile: Record<number, number>; p35a: boolean; sort: number; aktiv: boolean }
 export interface Ablesung { id: number; datum: string; stand: number; notiz: string | null;
@@ -124,5 +126,8 @@ export function Tabelle<T>({ spalten, zeilen, leer = 'Keine Einträge', onZeile,
     </div>
   );
 }
+
+/** Fließtext in einer Karte mit Tabelle: bricht um, statt die Karte zu verbreitern (Karten in Reitern sind so breit wie ihr Inhalt) */
+export const TEXT_IN_TABELLENKARTE = { width: 0, minWidth: '100%', boxSizing: 'border-box' as const };
 
 export const summe = <T,>(f: (z: T) => number) => (zeilen: T[]) => eur(zeilen.reduce((s, z) => s + f(z), 0));

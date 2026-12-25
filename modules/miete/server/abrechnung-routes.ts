@@ -16,7 +16,7 @@ import { mailTippfehlerPruefen } from '../../../server/src/lib/mailtippfehler.js
 import { paperlessFuer } from '../../../server/src/lib/verbindungen.js';
 import { abrechnungJahr, einheitenLesen, fehlendeRechnungen, kostenartenLesen, vertraegeLesen, verteilungFuer, zaehlerLesen, zeitraeumeLesen, zeitraumLesen, type AbrechnungVorschau } from './daten.js';
 import { hausId, hausVon, nurVermietet, vertragImHaus } from './haus.js';
-import { wohnungen } from './zugriff.js';
+import { vertragSichtbar, wohnungen } from './zugriff.js';
 import { abrechnungsFrist, kalenderjahr, konditionAm, plusTage, r2, standAm, unterzaehler, zeitraumPruefen, type Kondition, type Verteilung, type Zeitraum } from './logik.js';
 import { abschlagBeginn, mailVorschlag, vergleichen, type Vergleich } from './jahresvergleich.js';
 import { K, paperless } from './paperless.js';
@@ -192,18 +192,24 @@ export function abrechnungRoutes(app: App) {
     const eigen = new Set(einheiten.filter((e) => e.eigennutzung).map((e) => e.id));
     const w = await wohnungen(req, o);
     if (w) {
-      // auf Wohnungen beschränkt: Gesamtkosten je Kostenart (stehen auch in der eigenen Abrechnung), aber nur der eigene Anteil
-      const vs = await vertraegeLesen(o);
-      const eigene = new Set(vs.filter((v) => w.has(v.einheit_id)).map((v) => v.id));
+      // Mieter: nur die eigene, schon verschickte Abrechnung – genau so, wie sie festgeschrieben wurde (kein Entwurf, keine nicht umlagefähigen Kosten)
+      const eigene = (await sql`select a.vertrag_id, v.einheit_id, a.daten from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id
+                                 where a.jahr = ${jahr} and e.objekt_id = ${o} and a.versendet_am is not null order by a.von`)
+        .filter((a) => vertragSichtbar(w, { id: a.vertrag_id as number, einheit_id: a.einheit_id as number }))
+        .map((a) => ({ einheit_id: a.einheit_id as number, a: (a.daten as { abrechnung: AbrechnungVorschau }).abrechnung }));
+      const positionen = new Map<number, Verteilung['positionen'][number]>();
+      for (const { einheit_id, a } of eigene) {
+        for (const p of a.positionen) {
+          const x = positionen.get(p.kostenart_id) ?? positionen.set(p.kostenart_id, { kostenart_id: p.kostenart_id, bezeichnung: p.bezeichnung, umlagefaehig: true, schluessel: p.schluessel, p35a: p.p35a, gesamt: p.gesamt, einheiten: {}, anteile: [], hinweise: [] }).get(p.kostenart_id)!;
+          x.einheiten[einheit_id] = r2((x.einheiten[einheit_id] ?? 0) + p.anteil);
+          x.anteile.push({ einheit_id, vertrag_id: a.vertrag_id, art: 'miete', tage: a.tage, betrag: p.anteil, basis: p.basis });
+        }
+      }
       return {
         jahr, von: zeitraum.von, bis: zeitraum.bis, kalenderjahr: zeitraum.von === `${jahr}-01-01` && zeitraum.bis === `${jahr}-12-31`,
         einheiten: einheiten.filter((e) => w.has(e.id)), frist: abrechnungsFrist(zeitraum.bis), nurEigene: true,
-        verteilung: {
-          hinweise: [],
-          positionen: verteilung.positionen.map((p) => ({ ...p, anteile: p.anteile.filter((a) => w.has(a.einheit_id)),
-            einheiten: Object.fromEntries(Object.entries(p.einheiten).filter(([id]) => w.has(Number(id)))) })),
-        },
-        abrechnungen: abrechnungen.filter((a) => eigene.has(a.vertrag_id)).map((a) => ({ ...a, festgeschrieben: fest.find((f) => f.vertrag_id === a.vertrag_id) ?? null })),
+        verteilung: { hinweise: [], positionen: [...positionen.values()] },
+        abrechnungen: eigene.map(({ a }) => ({ ...a, festgeschrieben: fest.find((f) => f.vertrag_id === a.vertrag_id) ?? null })),
         vermieter: null,
       };
     }

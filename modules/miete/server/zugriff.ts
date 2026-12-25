@@ -1,6 +1,8 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { sql } from '../../../server/src/db.js';
 import { BusinessError } from '../../../server/src/errors.js';
+import { heute as tagHeute } from '../../../server/src/datum.js';
+import { plusTage, ueberlappung } from './logik.js';
 
 /**
  * Zugriff je Haus bzw. Wohnung (20.12.2026, Torsten) – Tabelle miete.zugriff, gepflegt unter Haus und Mieter → Zugriff.
@@ -12,27 +14,62 @@ import { BusinessError } from '../../../server/src/errors.js';
  *   Nebenkostenabrechnung. Alles andere (laufende Kosten, Übersicht, Pflege von Haus, Wohnungen, Kostenarten …) braucht
  *   das ganze Haus.
  *
+ * - Eintrag mit Mietverhältnis (25.12.2026): wie die Wohnung, aber nur für die Mietzeit – Stände und Verträge des Vorgängers und
+ *   Nachfolgers bleiben verborgen. Ab `gesperrt_ab` sieht der Benutzer nichts mehr.
+ *
  * Was angesehen oder geändert werden darf, regelt weiter die Rolle; der Zugriff schränkt nur ein, worauf.
  * Durchgesetzt wird er zentral im preHandler `zugriffPruefen` (alle Routen unter /api/m/miete) und beim Lesen der Listen.
  */
 
+export interface Zeitspanne { von: string; bis: string | null }
+export interface Mietzeit extends Zeitspanne { vertrag_id: number }
+/** erlaubte Wohnungen; `mietzeiten` für Wohnungen, die der Benutzer nur als Mieter sieht (sonst ohne Zeitgrenze) */
+export type Wohnbereich = Set<number> & { mietzeiten?: Map<number, Mietzeit[]> };
 /** Haus-id → null (ganzes Haus) oder die erlaubten Wohnungen; null insgesamt = unbeschränkt */
-export type Bereich = Map<number, Set<number> | null> | null;
+export type Bereich = Map<number, Wohnbereich | null> | null;
 
 export async function bereichFuerBenutzer(userId: string | null | undefined): Promise<Bereich> {
   if (!userId) return null;
-  const rows = await sql`select objekt_id, einheit_id from miete.zugriff where user_id = ${userId}`;
+  const rows = await sql`select z.objekt_id, coalesce(v.einheit_id, z.einheit_id) as einheit_id, z.vertrag_id, v.beginn::text as von, v.ende::text as bis,
+                                coalesce(z.gesperrt_ab <= ${tagHeute()}, false) as gesperrt
+                           from miete.zugriff z left join miete.vertraege v on v.id = z.vertrag_id where z.user_id = ${userId}
+                          order by z.vertrag_id nulls first`;
   if (!rows.length) return null;
-  const b = new Map<number, Set<number> | null>();
-  for (const r of rows) {
+  // beendete Zugänge zählen nicht mehr – ohne weiteren Eintrag bleibt der Bereich leer (nicht unbeschränkt)
+  const b = new Map<number, Wohnbereich | null>();
+  for (const r of rows.filter((x) => !x.gesperrt)) {
     const o = r.objekt_id as number;
     if (r.einheit_id == null) { b.set(o, null); continue; }
-    const vorher = b.get(o);
-    if (vorher === null) continue; // ganzes Haus schlägt einzelne Wohnungen
-    (vorher ?? b.set(o, new Set()).get(o)!).add(r.einheit_id as number);
+    if (b.get(o) === null) continue; // ganzes Haus schlägt einzelne Wohnungen
+    const w = b.get(o) ?? b.set(o, new Set<number>()).get(o)!;
+    const e = r.einheit_id as number;
+    if (r.vertrag_id == null) { w.add(e); continue; }
+    if (w.has(e) && !w.mietzeiten?.has(e)) continue; // die ganze Wohnung schlägt ein Mietverhältnis darin
+    w.add(e);
+    w.mietzeiten ??= new Map();
+    (w.mietzeiten.get(e) ?? w.mietzeiten.set(e, []).get(e)!).push({ vertrag_id: r.vertrag_id as number, von: r.von as string, bis: (r.bis as string | null) ?? null });
   }
   return b;
 }
+
+/** Mietverhältnis sichtbar: ganzes Haus, freie Wohnung oder das eigene Mietverhältnis */
+export function vertragSichtbar(w: Wohnbereich | null, v: { id: number; einheit_id: number }): boolean {
+  if (!w) return true;
+  const zeiten = w.mietzeiten?.get(v.einheit_id);
+  return w.has(v.einheit_id) && (!zeiten || zeiten.some((z) => z.vertrag_id === v.id));
+}
+/** Zeiten, für die Zähler einer Wohnung (null = Zähler des Hauses) sichtbar sind; null = ohne Grenze */
+export function sichtZeiten(w: Wohnbereich | null, einheitId: number | null): Zeitspanne[] | null {
+  if (!w?.mietzeiten) return null;
+  if (einheitId != null) return w.mietzeiten.get(einheitId) ?? null;
+  return [...w].every((e) => w.mietzeiten!.has(e)) ? [...w.mietzeiten.values()].flat() : null;
+}
+/** Ablesung in der Mietzeit: vom Vortag des Einzugs bis zum Tag nach dem Auszug (so rechnet auch die Abrechnung) */
+export const inZeiten = (zeiten: Zeitspanne[] | null, datum: string) =>
+  !zeiten || zeiten.some((z) => datum >= plusTage(z.von, -1) && (!z.bis || datum <= plusTage(z.bis, 1)));
+/** überschneidet ein Zeitraum (Versorgungsvertrag) die Mietzeit? */
+export const beruehrtZeiten = (zeiten: Zeitspanne[] | null, von: string, bis: string | null) =>
+  !zeiten || zeiten.some((z) => ueberlappung(z.von, z.bis, von, bis));
 
 const cache = new WeakMap<FastifyRequest, Promise<Bereich>>();
 /** Bereich des angemeldeten Benutzers (je Anfrage einmal gelesen) */
@@ -43,7 +80,7 @@ export function bereichVon(req: FastifyRequest): Promise<Bereich> {
 }
 
 /** Wohnungen, auf die der Benutzer im Haus beschränkt ist; null = ganzes Haus */
-export async function wohnungen(req: FastifyRequest, o: number): Promise<Set<number> | null> {
+export async function wohnungen(req: FastifyRequest, o: number): Promise<Wohnbereich | null> {
   const b = await bereichVon(req);
   if (!b) return null;
   // Haus ohne Eintrag: nichts sichtbar (hausVon lässt es ohnehin nicht zu)
@@ -57,7 +94,7 @@ export async function ganzeHaeuser<T extends { id: number }>(req: FastifyRequest
 }
 
 /** Zähler sichtbar: ganzes Haus, Zähler einer erlaubten Wohnung oder Zähler des Hauses ohne Wohnung */
-export const zaehlerSichtbar = (w: Set<number> | null, einheitId: number | null) => !w || einheitId == null || w.has(einheitId);
+export const zaehlerSichtbar = (w: Wohnbereich | null, einheitId: number | null) => !w || einheitId == null || w.has(einheitId);
 
 export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig – du bist auf deine Wohnung beschränkt.';
 
@@ -67,7 +104,7 @@ export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig –
  */
 const NUR_WOHNUNG = new Set([
   'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich',
-  'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'DELETE /ablesungen/:id',
+  'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'POST /zaehler/:id/ablesungen/pruefen', 'DELETE /ablesungen/:id',
   // Übersicht und Bestätigen gelten für alle Häuser: Die Routen lassen nur Häuser mit vollem Zugriff zu
   'GET /cockpit', 'POST /zahlungen/bestaetigen', 'GET /eingang', 'POST /eingang',
   'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status',
@@ -79,16 +116,18 @@ const NUR_WOHNUNG = new Set([
 ]);
 
 /** Ort eines Objekts: Haus und Wohnung (null = gehört dem ganzen Haus); zaehler = Hauszähler ohne Wohnung zählt als sichtbar */
-interface Ort { objekt_id: number; einheit_id: number | null; zaehler?: boolean }
-const ueberVertrag = (id: number) => sql`select e.objekt_id, e.id as einheit_id from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id where v.id = ${id}`;
+interface Ort { objekt_id: number; einheit_id: number | null; zaehler?: boolean; vertrag_id?: number; von?: string; bis?: string | null; /** noch nicht verschickte Abrechnung */ entwurf?: boolean }
+const ueberVertrag = (id: number) => sql`select e.objekt_id, e.id as einheit_id, v.id as vertrag_id from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id where v.id = ${id}`;
 const ueberZaehler = (id: number) => sql`select objekt_id, einheit_id, true as zaehler from miete.zaehler where id = ${id}`;
-const ueberVersorgung = (id: number) => sql`select z.objekt_id, z.einheit_id, true as zaehler from miete.versorgung v join miete.zaehler z on z.id = v.zaehler_id where v.id = ${id}`;
+const ueberVersorgung = (id: number) => sql`select z.objekt_id, z.einheit_id, true as zaehler, v.beginn::text as von, v.ende::text as bis from miete.versorgung v join miete.zaehler z on z.id = v.zaehler_id where v.id = ${id}`;
 const ueberDauerkosten = (id: number) => sql`select objekt_id, null::int as einheit_id from miete.dauerkosten where id = ${id}`;
 const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, unknown>[]>> = {
   '/haeuser/:id': (id) => sql`select id as objekt_id, null::int as einheit_id from miete.objekt where id = ${id}`,
   '/einheiten/:id': (id) => sql`select objekt_id, id as einheit_id from miete.einheiten where id = ${id}`,
   '/vertraege/:id': ueberVertrag,
   '/vertraege/:id/konditionen': ueberVertrag,
+  '/vertraege/:id/wechsel': ueberVertrag, '/vertraege/:id/auszug': ueberVertrag, '/vertraege/:id/kaution': ueberVertrag, '/vertraege/:id/zugang': ueberVertrag,
+  '/kautionen/:id': async (id) => { const [k] = await sql`select vertrag_id from miete.kautionen where id = ${id}`; return k ? ueberVertrag(k.vertrag_id as number) : []; },
   '/konditionen/:id': async (id) => { const [k] = await sql`select vertrag_id from miete.konditionen where id = ${id}`; return k ? ueberVertrag(k.vertrag_id as number) : []; },
   '/kostenarten/:id': (id) => sql`select objekt_id, null::int as einheit_id from miete.kostenarten where id = ${id}`,
   '/zahlungen/:id': async (id) => { const [z] = await sql`select vertrag_id from miete.zahlungen where id = ${id}`; return z ? ueberVertrag(z.vertrag_id as number) : []; },
@@ -103,11 +142,12 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/zaehler/:id': ueberZaehler,
   '/zaehler/:id/aktiv': ueberZaehler,
   '/zaehler/:id/ablesungen': ueberZaehler,
+  '/zaehler/:id/ablesungen/pruefen': ueberZaehler,
   '/zaehler/:id/shelly': ueberZaehler,
   '/zaehler/:id/shelly/test': ueberZaehler,
   '/zaehler/:id/shelly/abruf': ueberZaehler,
   '/ablesungen/:id': async (id) => { const [a] = await sql`select zaehler_id from miete.ablesungen where id = ${id}`; return a ? ueberZaehler(a.zaehler_id as number) : []; },
-  '/abrechnungen/:id': async (id) => { const [a] = await sql`select vertrag_id from miete.abrechnungen where id = ${id}`; return a ? ueberVertrag(a.vertrag_id as number) : []; },
+  '/abrechnungen/:id': (id) => sql`select e.objekt_id, e.id as einheit_id, v.id as vertrag_id, a.versendet_am is null as entwurf from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id where a.id = ${id}`,
   '/abrechnung/versand/:id/pdf': async (id) => { const [a] = await sql`select vertrag_id from miete.abrechnung_versand where id = ${id}`; return a ? ueberVertrag(a.vertrag_id as number) : []; },
   '/versorgung/:id': ueberVersorgung,
   '/versorgung/:id/zugang': ueberVersorgung,
@@ -137,13 +177,25 @@ export async function paperlessFreiPruefen(req: FastifyRequest): Promise<void> {
   if (await bereichVon(req)) throw verboten('Die Suche im Paperless der Vermietung gibt es nur mit Zugriff auf alle Häuser – du bist auf einzelne Häuser oder Wohnungen beschränkt.');
 }
 
-function ortPruefen(b: Map<number, Set<number> | null>, ort: Ort, schluessel: string) {
+function ortPruefen(b: Map<number, Wohnbereich | null>, ort: Ort, schluessel: string) {
   if (!b.has(ort.objekt_id)) throw verboten('Kein Zugriff auf dieses Haus.');
   const w = b.get(ort.objekt_id)!;
   if (!w) return;
   if (!NUR_WOHNUNG.has(schluessel)) throw verboten(GANZES_HAUS);
   const sichtbar = ort.einheit_id == null ? !!ort.zaehler : w.has(ort.einheit_id);
   if (!sichtbar) throw verboten('Kein Zugriff – das gehört zu einer anderen Wohnung.');
+  if (ort.vertrag_id != null && !vertragSichtbar(w, { id: ort.vertrag_id, einheit_id: ort.einheit_id! })) throw verboten('Kein Zugriff – das gehört zu einem anderen Mietverhältnis.');
+  if (ort.entwurf) throw verboten('Die Abrechnung ist noch nicht verschickt.');
+  if (ort.von && !beruehrtZeiten(sichtZeiten(w, ort.einheit_id), ort.von, ort.bis ?? null)) throw verboten('Kein Zugriff – der Vertrag liegt außerhalb deiner Mietzeit.');
+}
+
+/** Stand erfassen: Mieter nur für Tage ihrer Mietzeit und höchstens zwei Wochen nach dem Auszug */
+export async function ablesungErlaubt(req: FastifyRequest, o: number, zaehlerId: number, datum: string): Promise<void> {
+  const w = await wohnungen(req, o);
+  if (!w) return;
+  const [z] = await sql`select einheit_id from miete.zaehler where id = ${zaehlerId}`;
+  const zeiten = sichtZeiten(w, (z?.einheit_id as number | null) ?? null);
+  if (!inZeiten(zeiten?.filter((x) => !x.bis || plusTage(x.bis, 14) >= tagHeute()) ?? null, datum)) throw verboten('Zählerstände erfasst du nur für deine Mietzeit.');
 }
 
 /**
@@ -175,7 +227,7 @@ export function zugriffPruefen(hausVon: (req: FastifyRequest) => Promise<{ id: n
   };
 }
 
-async function rumpfPruefen(req: FastifyRequest, b: Map<number, Set<number> | null>, schluessel: string) {
+async function rumpfPruefen(req: FastifyRequest, b: Map<number, Wohnbereich | null>, schluessel: string) {
   const zid = Number((req.body as Record<string, unknown> | undefined)?.zaehler_id);
   if (!zid || !['POST /versorgung', 'PUT /versorgung/:id'].includes(schluessel)) return;
   const [ort] = await ueberZaehler(zid);
