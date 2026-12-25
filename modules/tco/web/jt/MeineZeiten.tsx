@@ -74,20 +74,6 @@ function monatVerschieben(m: string, n: number) {
   return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Auf dem Handy PDFs im neuen Tab öffnen (eingebettete PDFs zeigen mobile Browser oft nicht an) */
-async function pdfOeffnen(url: string, onError: (t: string) => void) {
-  const w = window.open('', '_blank');
-  try {
-    const r = await fetch(url, { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(JSON.parse((await r.text()) || '{}').message ?? `Fehler ${r.status}`);
-    const blobUrl = URL.createObjectURL(await r.blob());
-    if (w) w.location.href = blobUrl; else window.location.href = blobUrl;
-  } catch (e) {
-    w?.close();
-    onError((e as Error).message);
-  }
-}
-
 export function MeineZeiten() {
   const [monat, setMonat] = useState(aktMonat);
   const [m, setM] = useState<Monat | null>(null);
@@ -121,7 +107,7 @@ export function MeineZeiten() {
 
   const bearbeiten = (z: Zeit) => !m?.gesperrt && setForm({ datum: z.datum, trainingsart: z.trainingsart, anzahl: z.anzahl ? String(z.anzahl).replace('.', ',') : '', altArt: z.trainingsart });
 
-  const pdfZeigen = (url: string, titel: string) => (istKlein() ? pdfOeffnen(url, setError) : setPdf({ url, titel }));
+  const pdfZeigen = (url: string, titel: string) => setPdf({ url, titel });
 
   if (kein) {
     return (

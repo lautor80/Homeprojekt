@@ -14,6 +14,8 @@ import { heute } from '@core/datum';
 import { fotoVerkleinern } from '@core/foto';
 import { DIALOG_BREITE } from '@core/geraet';
 import { toast } from '@core/toast';
+import { alsAppGeoeffnet } from '@core/push';
+import { druckFenster } from '@core/dateiAnsicht';
 import { fotoAuswerten, istEinspeisung, type BildZeile, type FotoWerte } from '../../../../server/src/zaehlerfoto';
 import type { Pruefung, StandArt } from '../../../../server/src/zaehlerstand';
 
@@ -525,7 +527,7 @@ export function QrDialog({ qrUrl, pfad, titel, untertitel, onClose }: {
 }) {
   const link = `${portalAdresse()}${pfad}`;
   function drucken() {
-    const w = window.open('', '_blank', 'width=480,height=640');
+    const w = druckFenster('width=480,height=640');
     if (!w) { toast('Bitte Pop-ups für das Portal erlauben, um den QR-Code zu drucken.'); return; }
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR-Code ${esc(titel)}</title>
@@ -547,7 +549,7 @@ export function QrDialog({ qrUrl, pfad, titel, untertitel, onClose }: {
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', textAlign: 'center' }}>
         <img src={qrUrl} alt={`QR-Code für ${titel}`} style={{ width: '10rem', height: '10rem', background: '#fff', padding: '0.5rem', borderRadius: '0.5rem' }} />
         <Text><Icon name="hint" style={{ verticalAlign: 'middle', marginRight: '0.25rem' }} />QR-Code am Zähler anbringen: Wer ihn scannt, landet nach der Anmeldung direkt bei der Erfassung dieses Zählers.</Text>
-        <Link href={link} target="_blank" wrappingType="Normal">{link}</Link>
+        <Link href={link} target={alsAppGeoeffnet() ? undefined : '_blank'} wrappingType="Normal">{link}</Link>
       </div>
     </Dialog>
   );

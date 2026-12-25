@@ -6,6 +6,7 @@ import { ResponsiveTable } from '../components/ResponsiveTable';
 import { FussLeiste } from '../components/DialogFuss';
 import { Section } from '../components/Section';
 import { download } from '../components/PdfDialog';
+import { druckFenster } from '../dateiAnsicht';
 import { useCan } from '../session';
 import { schnittstelleLink } from '../schnittstellen';
 import { toast } from '../toast';
@@ -250,7 +251,7 @@ function EinrichtenDialog({ d, darfPasswort, onClose, onDone, onSaved }: { d: Da
   const drucken = () => lauf('Notfallblatt wird vorbereitet …', async () => {
     const passwort = pw && !pwFehler ? pw : darfPasswort ? (await api.get<{ passwort: string }>('/api/backup/kopia/passwort')).passwort : '';
     if (!passwort) throw new Error('Bitte zuerst ein Sicherungs-Passwort eingeben.');
-    const w = window.open('', '_blank', 'width=860,height=1000');
+    const w = druckFenster('width=860,height=1000');
     if (!w) throw new Error('Das Druckfenster wurde vom Browser blockiert – bitte Pop-ups für das Portal erlauben.');
     w.document.write(notfallblattHtml({ passwort, url: d.nextcloud.url, benutzer: d.nextcloud.benutzer, ordner: c.ordner, tage: c.behalten_tage, wochen: c.behalten_wochen, monate: c.behalten_monate, portal: window.location.origin }));
     w.document.close();

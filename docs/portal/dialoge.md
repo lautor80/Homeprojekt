@@ -1,6 +1,6 @@
 # Dialoge: Breiten am Rechner, Vollbild auf dem Handy
 
-**Stand:** 08.12.2026
+**Stand:** 25.12.2026
 
 ## Breiten am Rechner
 
@@ -32,3 +32,19 @@ wurden eng.
 - `stretch={klein()}` ist dafür nicht mehr nötig.
 - Kurze Rückfragen bleiben ein Fenster: Klasse `portal-dialog--klein` (setzt `ConfirmDialog` selbst).
 - Browser-Test: `e2e/tests/dialoge.spec.ts` (360 px Vollbild, 1440 px Fenster und Breite M).
+
+## Fotos und PDFs in der installierten App
+
+Liegt das Portal als App auf dem Home-Bildschirm, hat ein neues Fenster dort weder Zurück noch Schließen. Wer ein Foto öffnete,
+musste die App beenden (25.12.2026, Torsten). Deshalb zeigt das Portal seine Dateien dort selbst, mit **Schließen**,
+**Herunterladen** und, wo das Gerät es kann, **Teilen** (dort steht auch Drucken).
+
+![Foto in der installierten App mit Herunterladen und Schließen (Testdaten)](bilder/datei-ansicht-handy.png)
+
+- `dateiAnsehen(url, titel)` (`web/src/dateiAnsicht.ts`, in Modulen `@core/dateiAnsicht`) öffnet Foto, PDF, Text oder gespeicherte Mail im
+  Dialog, am Rechner wie am Handy. Für neue Stellen bitte diesen Weg nehmen statt `window.open`. Für PDFs mit eigenen Knöpfen bleibt `PdfDialog`.
+- Bestehende Links mit `target="_blank"` und `window.open` auf `/api/…` oder `blob:` lenkt `neueFensterAbfangen` in der installierten App
+  von selbst in diese Ansicht. Im Browser öffnen sie wie bisher einen neuen Tab.
+- Fremde Seiten (Google Maps, Paperless, Fanshop) öffnen weiter außerhalb; das iPhone zeigt dort selbst „Fertig“.
+- Eigene Druckseiten (QR-Code, Notfallblatt) laufen über `druckFenster`: in der App ein unsichtbarer Rahmen statt eines Fensters.
+- Tests: `server/test/datei_ansicht.test.ts`, `e2e/tests/datei-ansicht.spec.ts`.

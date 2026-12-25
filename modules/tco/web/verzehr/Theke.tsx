@@ -15,7 +15,7 @@ import { useCan } from '@core/session';
 import { dat, eur } from '../util';
 import { Preiswahl } from './Preiswahl';
 import { useZaehlung, Zaehlliste } from '../kasse/Zaehlliste';
-import { pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste, type Produkt, type Zahlart, type KasseStand, type Stueckelung, STUECKE } from './typen';
+import { STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste, type Produkt, type Zahlart, type KasseStand, type Stueckelung, STUECKE } from './typen';
 import './verzehr.css';
 import { whatsappStarten } from '@core/whatsapp';
 
@@ -61,7 +61,7 @@ export function Theke() {
     setBusy(true); setError(null);
     try { await fn(); if (meldung) toast(meldung, 5000); await laden(); kasseLaden(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
-  const pdfZeigen = (rgnr: string) => (istKlein() ? pdfOeffnen(`${VZ}/belege/${rgnr}/pdf`, setError) : setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel: `Beleg ${rgnr}` }));
+  const pdfZeigen = (rgnr: string) => setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel: `Beleg ${rgnr}` });
   const belegOeffnen = (rgnr: string) => api.get<{ beleg: Beleg; posten: Posten[] }>(`${VZ}/belege/${rgnr}`).then(setDetail).catch((e) => setError(e.message));
   const warnen = (w: string[]) => { if (w?.length) setError(w.join('\n')); };
 

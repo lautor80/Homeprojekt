@@ -16,6 +16,7 @@ import { PdfDialog, download } from '@core/components/PdfDialog';
 import { Empty, Section } from '@core/components/Section';
 import { feld } from '@core/components/Varianten';
 import { useCan, useFunktion } from '@core/session';
+import { dateiAnsehen } from '@core/dateiAnsicht';
 import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import {
@@ -365,7 +366,6 @@ function Ablesungen({ zeilen, stand, onGeaendert, onError }: { zeilen: ZaehlerZe
   const [zaehlerFilter, setZaehlerFilter] = useState(0);
   const [aendern, setAendern] = useState<AbleseZeile | null>(null);
   const [loeschen, setLoeschen] = useState<AbleseZeile | null>(null);
-  const [foto, setFoto] = useState<AbleseZeile | null>(null);
 
   // Es gibt keinen Listen-Endpunkt über alle Zähler: die Stände kommen aus den Detailseiten der Zähler (GET /zaehler/:id)
   useEffect(() => {
@@ -412,7 +412,7 @@ function Ablesungen({ zeilen, stand, onGeaendert, onError }: { zeilen: ZaehlerZe
                     <td className="zahl">{mitEinheit(s.verbrauch, vEinheit(s.zaehler))}</td>
                     <td className="umbruch">{s.notiz ?? ''}</td>
                     <td>{s.erfasstVon ?? ''}</td>
-                    <td>{s.hatFoto && <Button design="Transparent" icon="camera" tooltip="Foto ansehen" onClick={(e) => { e.stopPropagation(); setFoto(s); }} />}</td>
+                    <td>{s.hatFoto && <Button design="Transparent" icon="camera" tooltip="Foto ansehen" onClick={(e) => { e.stopPropagation(); dateiAnsehen(FOTO_URL(s.id), `${s.zaehler.nummer} · Ablesung vom ${dat(s.datum)}`); }} />}</td>
                     {edit && (
                       <td><IconAktionen items={[
                         { text: 'Ändern', icon: 'edit', onClick: () => setAendern(s) },
@@ -433,12 +433,6 @@ function Ablesungen({ zeilen, stand, onGeaendert, onError }: { zeilen: ZaehlerZe
       <ConfirmDialog open={!!loeschen} danger askReason title="Zählerstand löschen" confirmText="Löschen"
                      text={loeschen ? `Ablesung ${loeschen.zaehler.nummer} vom ${dat(loeschen.datum)} (${standText(loeschen.stand)} ${loeschen.zaehler.einheit}) löschen?` : ''}
                      onConfirm={standLoeschen} onCancel={() => setLoeschen(null)} />
-      {foto && (
-        <Dialog open headerText={`${foto.zaehler.nummer} · Ablesung vom ${dat(foto.datum)}`} onClose={() => setFoto(null)} style={{ width: DIALOG_BREITE.L }}
-                footer={<FussLeiste endContent={<Button onClick={() => setFoto(null)}>Schließen</Button>} />}>
-          <img src={FOTO_URL(foto.id)} alt={`Zählwerk am ${dat(foto.datum)}`} style={{ display: 'block', maxWidth: '100%', maxHeight: '70vh', margin: '0 auto' }} />
-        </Dialog>
-      )}
     </>
   );
 }

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BusyIndicator, Button, Dialog, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
-import { FussLeiste } from '@core/components/DialogFuss';
+import { BusyIndicator, Button, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { Attribute, Attributes } from '@core/components/Attributes';
@@ -12,6 +11,7 @@ import { ObjectHeader } from '@core/components/ObjectHeader';
 import { Empty, Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
+import { dateiAnsehen } from '@core/dateiAnsicht';
 import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import {
@@ -24,7 +24,6 @@ import { StandErfassenDialog } from './StandErfassen';
 import { ZaehlerStammDialog } from './Zaehlerstaende';
 import type { Auswertung, Jahresvergleich, Kennzahlen, ZaehlerDetail as Detail, ZaehlerZeile, Zaehlerstand } from './typen';
 import './zaehler.css';
-import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Objektseite eines Zählers (/tco/zaehler/:id): Kopf mit Fälligkeit, Kennzahlen, Diagramme (Zählerstand-Verlauf mit
@@ -43,7 +42,6 @@ export function ZaehlerDetail() {
   const mv = useLoad(() => api.get<Auswertung>(`${Z}/auswertung?ids=${zid}&von=${von}&bis=${bis}&raster=monat`), [zid, von, bis]);
   const [erfassen, setErfassen] = useState<Zaehlerstand | 'neu' | null>(null);
   const [loeschen, setLoeschen] = useState<Zaehlerstand | null>(null);
-  const [foto, setFoto] = useState<Zaehlerstand | null>(null);
   const [qr, setQr] = useState(false);
   const [stamm, setStamm] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -155,7 +153,7 @@ export function ZaehlerDetail() {
                     <td className="zahl">{zahl(s.tagesverbrauch)}</td>
                     <td className="umbruch">{s.notiz ?? ''}</td>
                     <td>{s.erfasstVon ?? ''}</td>
-                    <td>{s.hatFoto && <Button design="Transparent" icon="camera" tooltip="Foto ansehen" onClick={() => setFoto(s)} />}</td>
+                    <td>{s.hatFoto && <Button design="Transparent" icon="camera" tooltip="Foto ansehen" onClick={() => dateiAnsehen(FOTO_URL(s.id), `Foto der Ablesung vom ${dat(s.datum)}`)} />}</td>
                     {darfErfassen && (
                       <td><IconAktionen items={[
                         { text: 'Ändern', icon: 'edit', onClick: () => setErfassen(s) },
@@ -177,15 +175,6 @@ export function ZaehlerDetail() {
       <ConfirmDialog open={!!loeschen} danger askReason title="Zählerstand löschen" confirmText="Löschen"
                      text={loeschen ? `Ablesung vom ${dat(loeschen.datum)} (${standText(loeschen.stand)} ${z.einheit}) löschen? Der Verbrauch wird ohne sie neu berechnet; die Löschung bleibt im Änderungsbeleg nachvollziehbar.` : ''}
                      onConfirm={standLoeschen} onCancel={() => setLoeschen(null)} />
-      {foto && (
-        <Dialog open headerText={`Foto der Ablesung vom ${dat(foto.datum)}`} onClose={() => setFoto(null)} style={{ width: DIALOG_BREITE.L }}
-                footer={<FussLeiste endContent={<>
-                  <Button icon="action" onClick={() => window.open(FOTO_URL(foto.id), '_blank', 'noopener')}>In neuem Tab</Button>
-                  <Button onClick={() => setFoto(null)}>Schließen</Button>
-                </>} />}>
-          <img src={FOTO_URL(foto.id)} alt={`Zählwerk am ${dat(foto.datum)}`} style={{ display: 'block', maxWidth: '100%', maxHeight: '70vh', margin: '0 auto' }} />
-        </Dialog>
-      )}
       {qr && <QrDialog id={z.id} nummer={z.nummer} bezeichnung={z.bezeichnung} standort={z.standort} onClose={() => setQr(false)} />}
       {stamm && <ZaehlerStammDialog zaehler={z} onClose={() => setStamm(false)} onGesichert={() => { setStamm(false); allesNeu(); }} />}
     </AppPage>

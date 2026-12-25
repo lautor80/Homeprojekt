@@ -18,7 +18,7 @@ import { einstellungLink } from '@core/einstellungen';
 import { useCan } from '@core/session';
 import { dat, eur } from '../util';
 import {
-  aktMonat, isoHeute, monatsname, monatVerschieben, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, ZAHLART_TEXT, type Beleg, type Posten, type Zahlart,
+  aktMonat, isoHeute, monatsname, monatVerschieben, STATUS_STATE, STATUS_TEXT, VZ, ZAHLART_TEXT, type Beleg, type Posten, type Zahlart,
 } from './typen';
 import { Preise } from './Sortiment';
 import { Kassenberichte } from './Kassenberichte';
@@ -56,8 +56,8 @@ export function Verzehrbuch() {
     setBusy(true); setError(null);
     try { await fn(); if (meldung) toast(meldung, 5000); setNeu((n) => n + 1); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
-  const pdfZeigen = (rgnr: string, titel = `Beleg ${rgnr}`) => (istKlein() ? pdfOeffnen(`${VZ}/belege/${rgnr}/pdf`, setError) : setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel }));
-  const pdfUrl = (url: string, titel: string) => (istKlein() ? pdfOeffnen(url, setError) : setPdf({ url, titel }));
+  const pdfZeigen = (rgnr: string, titel = `Beleg ${rgnr}`) => setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel });
+  const pdfUrl = (url: string, titel: string) => setPdf({ url, titel });
   const warnen = (w?: string[]) => { if (w?.length) setError(w.join('\n')); };
 
   return (

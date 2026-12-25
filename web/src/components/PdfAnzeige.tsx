@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react';
 import { Button, Text } from '@ui5/webcomponents-react';
 import { nachgeladen } from '../nachladen';
+import { alsAppGeoeffnet } from '../push';
 
 /**
  * PDF-Anzeige für alle Vorschauen im Portal (12.12.2026): Am Rechner zeigt der Browser das PDF selbst im Rahmen (Suchen,
@@ -96,10 +97,11 @@ function PdfSeiten({ src, title, style }: { src: string; title: string; style?: 
         <span style={{ flex: 1 }} />
         <Button design="Transparent" icon="zoom-out" tooltip="Verkleinern" accessibleName="Verkleinern" disabled={zoom <= MIN_ZOOM} onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z / 1.25))} />
         <Button design="Transparent" icon="zoom-in" tooltip="Vergrößern" accessibleName="Vergrößern" disabled={zoom >= MAX_ZOOM} onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z * 1.25))} />
-        <Button design="Transparent" icon="action" tooltip="Im Gerät öffnen" accessibleName="Im Gerät öffnen" onClick={() => window.open(src, '_blank')} />
+        {/* nicht in der installierten App: Das neue Fenster hätte dort kein Zurück (web/src/dateiAnsicht.ts) */}
+        {!alsAppGeoeffnet() && <Button design="Transparent" icon="action" tooltip="Im Gerät öffnen" accessibleName="Im Gerät öffnen" onClick={() => window.open(src, '_blank')} />}
       </div>
       <div ref={bereich} className="portal-pdf__seiten">
-        {fehler && <Text>PDF kann hier nicht gezeichnet werden ({fehler}) – bitte „Im Gerät öffnen“ verwenden.</Text>}
+        {fehler && <Text>PDF kann hier nicht gezeichnet werden ({fehler}) – bitte {alsAppGeoeffnet() ? 'herunterladen' : '„Im Gerät öffnen“ verwenden'}.</Text>}
         {doc && breite > 0 && seiten.map((s, i) => (
           <PdfSeite key={`${i}-${zoom}`} doc={doc} nr={i + 1} breite={Math.max(120, (breite - 16) * zoom)} hoehe={((breite - 16) * zoom * s.h) / s.b} wurzel={bereich} />
         ))}

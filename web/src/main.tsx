@@ -8,6 +8,8 @@ import '@ui5/webcomponents-react/dist/Assets.js';
 import '@ui5/webcomponents-icons/dist/AllIcons.js';
 import '@ui5/webcomponents-fiori/dist/illustrations/AllIllustrations.js';
 import { App } from './App';
+import { DateiAnsicht } from './components/DateiAnsicht';
+import { neueFensterAbfangen } from './dateiAnsicht';
 import { autofillSperren } from './autofill';
 import { erscheinungInitialisieren } from './theme';
 import { dichteInitialisieren } from './dichte';
@@ -20,12 +22,14 @@ setDefaultFontLoading(false);
 erscheinungInitialisieren();
 dichteInitialisieren();
 seitentitelAnpassen();
+neueFensterAbfangen();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <BrowserRouter>
         <App />
+        <DateiAnsicht />
       </BrowserRouter>
     </ThemeProvider>
   </StrictMode>,

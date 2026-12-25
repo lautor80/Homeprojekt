@@ -79,14 +79,3 @@ export const wuensche = (mengen: Mengen) => Object.entries(mengen).filter(([, n]
   const { prod_key, optionen } = korbZerlegen(k);
   return optionen.length ? { prod_key, anzahl, optionen } : { prod_key, anzahl };
 });
-
-/** Auf dem Handy PDFs im neuen Tab öffnen */
-export async function pdfOeffnen(url: string, onError: (t: string) => void) {
-  const w = window.open('', '_blank');
-  try {
-    const r = await fetch(url, { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(JSON.parse((await r.text()) || '{}').message ?? `Fehler ${r.status}`);
-    const blobUrl = URL.createObjectURL(await r.blob());
-    if (w) w.location.href = blobUrl; else window.location.href = blobUrl;
-  } catch (e) { w?.close(); onError((e as Error).message); }
-}

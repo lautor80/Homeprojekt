@@ -8,6 +8,7 @@ import { CheckField, FormGrid, TextField } from '@core/components/FormFields';
 import { Empty, Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
+import { dateiAnsehen } from '@core/dateiAnsicht';
 import { toast } from '@core/toast';
 import { AuswahlFeld, dat, heute, JahrAuswahl, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
 import { HausAuswahl, mitHaus, useEigen, useHaus } from './haus';
@@ -264,7 +265,7 @@ function AblesungenJeJahr({ z, onAendern, onLoeschen }: { z: Zaehler; onAendern:
               { titel: 'Verbrauch seit Vorablesung', rechts: true, wert: (a) => (a.verbrauch === null ? '' : stand(a.verbrauch)) },
               { titel: 'Notiz', wert: (a) => <>{a.art === 'SCHAETZUNG' && <ObjectStatus state="Critical">Schätzung</ObjectStatus>}{a.art === 'SCHAETZUNG' && a.notiz ? ' ' : ''}{a.notiz ?? ''}</> },
               { titel: 'Erfasst von', wert: (a) => a.erfasstVon ?? '' },
-              { titel: 'Foto', fest: true, wert: (a) => (a.hatFoto ? <Button design="Transparent" icon="camera" tooltip="Foto vom Zählwerk ansehen" onClick={() => window.open(ADRESSEN.foto(a.id), '_blank')} /> : '') },
+              { titel: 'Foto', fest: true, wert: (a) => (a.hatFoto ? <Button design="Transparent" icon="camera" tooltip="Foto vom Zählwerk ansehen" onClick={() => dateiAnsehen(ADRESSEN.foto(a.id), `Zählerfoto vom ${dat(a.datum)}`)} /> : '') },
               ...(onAendern || onLoeschen ? [{ titel: '', fest: true, wert: (a: Ablesung) => <>
                 {onAendern && <Button design="Transparent" icon="edit" tooltip="Ändern" onClick={() => onAendern(a)} />}
                 {onLoeschen && <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => onLoeschen(a)} />}
