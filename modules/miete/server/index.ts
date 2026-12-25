@@ -150,7 +150,7 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
                                         from miete.eingang where objekt_id = ${o} and inhalt is not null and (kosten_id is null or ${sql.unsafe(ABLAGE_FREI)})`;
     if (n + fehler > 0) {
       out.push({ key: `MIETE_EINGANG:${o}`, bereich: A, icon: 'inbox', state: fehler ? 'Critical' : 'Information', titel: n ? `${n} ${n === 1 ? 'Beleg' : 'Belege'} bestätigen${name}` : `Ablage in Paperless prüfen${name}`,
-        text: fehler ? `${fehler} gebuchte ${fehler === 1 ? 'Beleg ist' : 'Belege sind'} noch nicht in Paperless.` : 'Das Portal hat sie gelesen. Prüfe den Vorschlag und buche ihn.', datum: heute, pfad: '/miete/uebersicht' });
+        text: fehler ? `${fehler} gebuchte ${fehler === 1 ? 'Beleg ist' : 'Belege sind'} noch nicht in Paperless.` : 'Das Portal hat sie gelesen. Prüfe den Vorschlag und buche ihn.', datum: heute, stand: `${n}:${fehler}`, pfad: '/miete/uebersicht' });
     }
   }
   if (!w) out.push(...await versorgungAufgaben(req, o, name, q), ...await dauerkostenAufgaben(req, h, name, haeuser.length > 1 ? `&haus=${o}` : ''));

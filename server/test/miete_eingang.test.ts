@@ -2,6 +2,7 @@
  * Belegeingang der Vermietung (25.12.2026): Erkennung aus dem Text (Betrag, Zeitraum, Kostenart, Haus) und der Weg von der Ablage
  * über „Buchen“ bis Paperless – nie doppelt, ohne Verlust der Datei bei einem Fehler, nur in den eigenen Häusern.
  */
+import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test, before, after } from 'node:test';
@@ -112,6 +113,8 @@ const server = http.createServer((req, res) => {
     return send(200, req.method === 'GET' ? { results: [], next: null } : {});
   });
 });
+/** In der CI fehlt pdftotext: Dort kommt der gelesene Text direkt in den Eingang, alles danach läuft gleich. */
+const pdftotext = (() => { try { execFileSync('pdftotext', ['-v'], { stdio: 'ignore' }); return true; } catch { return false; } })();
 type App = Awaited<ReturnType<typeof buildApp>>;
 let app: App;
 const M = '/api/m/miete';
@@ -154,8 +157,10 @@ test('Ablegen, buchen, Paperless: einmal gebucht, Datei bis zur Ablage sicher, Z
   const arten = ok(await c('GET', `${M}/kostenarten`)) as { id: number; bezeichnung: string }[];
   const muell = arten.find((a) => a.bezeichnung === 'Müllabfuhr')!.id;
   const dauer = ok(await c('POST', `${M}/dauerkosten`, { kostenart_id: muell, bezeichnung: 'Müllabfuhr', anbieter: 'Abfallbetrieb Muster', geschaetzt: true, rhythmus: 12, beginn: '2025-01-01', betrag: 200 })).id;
-  const datei = await pdf(['Abfallbetrieb Muster', 'Bescheid vom 10.01.2026', 'Kalenderjahr 2025', 'Gesamtbetrag 228,00 EUR']);
-  ok(await c('POST', `${M}/eingang`, datei));
+  const text = ['Abfallbetrieb Muster', 'Bescheid vom 10.01.2026', 'Kalenderjahr 2025', 'Gesamtbetrag 228,00 EUR'];
+  const datei = await pdf(text);
+  const { id: erster } = ok(await c('POST', `${M}/eingang`, datei));
+  if (!pdftotext) await sql`update miete.eingang set text = ${text.join('\n')} where id = ${erster}`;
   nein(await c('POST', `${M}/eingang`, datei), /schon im Eingang/);
   nein(await c('POST', `${M}/eingang`, { name: 'x.txt', data: `data:text/plain;base64,${Buffer.from('hallo').toString('base64')}` }), /weder PDF noch Bild/);
   const liste = async () => ok(await c('GET', `${M}/eingang`)).zeilen;
