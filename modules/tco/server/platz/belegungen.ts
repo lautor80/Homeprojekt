@@ -2,6 +2,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { addTage, condense, dat } from '../format.js';
 import { minuten } from '../halle/preis.js';
+import { trainingsfreiLesen } from '../trainingsplan/logik.js';
 
 /**
  * Feste Platzbelegungen ohne Buchung (Jugendtraining, Schnuppertraining, Sperrzeiten, Veranstaltungen). Sie belegen die Plätze im
@@ -15,11 +16,34 @@ export interface FesteBelegung {
   zeit_von: string; zeit_bis: string; hinweis: string | null; aktiv: boolean; quelle: string; ext_id: string | null;
   /** abgesagte Termine „platzId|datum“ (tco.platzbelegung_ausfall) */
   ausfall?: string[];
+  /** an trainingsfreien Tagen laut Trainingsplan (Ferien, Feiertage …) ist der Platz frei – nur bei wiederkehrenden Belegungen */
+  ferien_frei: boolean;
+  /** geplant, noch nicht veröffentlicht (aktiv = false) */
+  entwurf: boolean;
+  /** Trainingsgruppe – nur in der Verwaltung sichtbar */
+  gruppe: string | null;
+  /** gleiche Nummer = Zeiträume desselben Trainings */
+  training_id: number | null;
+  /** eingeteilte Trainer (tco.platzbelegung_trainer) */
+  trainer: TrainerEinteilung[];
+  /** Tage im gelesenen Zeitraum, an denen die Belegung wegen ferien_frei entfällt */
+  frei?: Set<string>;
 }
+
+/** Trainer eines Zeitraums; leere Angaben = ganze Laufzeit bzw. ganze Uhrzeit */
+export interface TrainerEinteilung { adrnr: string; datum_von: string | null; datum_bis: string | null; zeit_von: string | null; zeit_bis: string | null }
 
 /** stabiler Schlüssel einer Belegung für Absagen – EP3-Belegungen bekommen bei jedem Import eine neue id */
 export const ausfallSchluessel = (f: { id: number; quelle: string; ext_id: string | null }) => (f.quelle === 'EP3' && f.ext_id ? `EP3:${f.ext_id}` : String(f.id));
-export type BelegungEingabe = Omit<FesteBelegung, 'id' | 'quelle' | 'ext_id'>;
+type PlanFelder = 'ferien_frei' | 'entwurf' | 'gruppe' | 'training_id';
+/** Planerfelder sind wahlfrei: Fehlen sie, bleiben sie beim Ändern stehen. Trainer schreibt der Trainingsplaner (planer.ts). */
+export type BelegungEingabe = Omit<FesteBelegung, 'id' | 'quelle' | 'ext_id' | 'ausfall' | 'frei' | 'trainer' | PlanFelder> & Partial<Pick<FesteBelegung, PlanFelder>>;
+
+/** wiederkehrend (nicht nur ein einzelner Tag) – nur dann greift die Ferienfreigabe: ein Ferienkurs an einem Tag bleibt belegt */
+export const wiederkehrend = (f: { datum_von: string; datum_bis: string }) => f.datum_von !== f.datum_bis;
+
+/** trainingsfreie Tage laut Trainingsplan als Menge */
+export const freieTage = async (db: Db, von: string, bis: string) => new Set((await trainingsfreiLesen(db, von, bis)).map((t) => t.datum));
 
 const isoWt = (iso: string) => ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
@@ -31,10 +55,15 @@ const isoWt = (iso: string) => ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) %
 const findetStatt = (f: { wochentage: string; datum_von: string; datum_bis: string }, iso: string) =>
   iso >= f.datum_von && iso <= f.datum_bis && (f.datum_von === f.datum_bis || String(f.wochentage).includes(String(isoWt(iso))));
 
-export async function festeLesen(db: Db, von?: string, bis?: string, nurAktiv = false): Promise<FesteBelegung[]> {
+/**
+ * Feste Belegungen (mit Trainern und abgesagten Terminen). Mit Zeitraum sind auch die Ferientage gesetzt, an denen die Belegung
+ * entfällt; `ohneFerien` lässt das weg (z. B. für die Abo-Bewerbung: Die Stunde gehört dem Training, auch wenn sie in den Ferien frei ist).
+ */
+export async function festeLesen(db: Db, von?: string, bis?: string, nurAktiv = false, ohneFerien = false): Promise<FesteBelegung[]> {
   const rows = await db`
     select id, bezeichnung, art, plaetze, wochentage, datum_von::text, datum_bis::text,
-           to_char(zeit_von, 'HH24:MI') as zeit_von, to_char(zeit_bis, 'HH24:MI') as zeit_bis, hinweis, aktiv, quelle, ext_id
+           to_char(zeit_von, 'HH24:MI') as zeit_von, to_char(zeit_bis, 'HH24:MI') as zeit_bis, hinweis, aktiv, quelle, ext_id,
+           ferien_frei, entwurf, gruppe, training_id
       from tco.platzbelegungen
      where true ${nurAktiv ? db`and aktiv` : db``}
        ${von && bis ? db`and datum_von <= ${bis} and datum_bis >= ${von}` : db``}
@@ -43,9 +72,20 @@ export async function festeLesen(db: Db, von?: string, bis?: string, nurAktiv = 
                         ${von && bis ? db`where datum between ${von} and ${bis}` : db``}`;
   const jeBelegung = new Map<string, string[]>();
   for (const a of aus) jeBelegung.set(a.schluessel, [...(jeBelegung.get(a.schluessel) ?? []), `${a.platz_id}|${a.datum}`]);
+  const trainer = new Map<number, TrainerEinteilung[]>();
+  if (rows.length) {
+    for (const t of await db`
+      select belegung_id, adrnr, datum_von::text as datum_von, datum_bis::text as datum_bis, to_char(zeit_von, 'HH24:MI') as zeit_von,
+             case when to_char(zeit_bis, 'HH24:MI') = '00:00' then '24:00' else to_char(zeit_bis, 'HH24:MI') end as zeit_bis
+        from tco.platzbelegung_trainer where belegung_id = any(${rows.map((r) => r.id as number)}::int[]) order by id`) {
+      const { belegung_id: id, ...e } = t;
+      trainer.set(id, [...(trainer.get(id) ?? []), e as TrainerEinteilung]);
+    }
+  }
+  const frei = von && bis && !ohneFerien && rows.some((r) => r.ferien_frei && wiederkehrend(r as never)) ? await freieTage(db, von, bis) : undefined;
   return rows.map((r) => {
     const f = { ...r, plaetze: (r.plaetze ?? []).map(Number), zeit_bis: r.zeit_bis === '00:00' ? '24:00' : r.zeit_bis } as FesteBelegung;
-    return { ...f, ausfall: jeBelegung.get(ausfallSchluessel(f)) ?? [] };
+    return { ...f, ausfall: jeBelegung.get(ausfallSchluessel(f)) ?? [], trainer: trainer.get(f.id) ?? [], ...(frei && f.ferien_frei && wiederkehrend(f) ? { frei } : {}) };
   });
 }
 
@@ -82,7 +122,7 @@ export function festeTermine(liste: FesteBelegung[], platzIds: number[], von: st
     const start = f.datum_von > von ? f.datum_von : von;
     const ende = f.datum_bis < bis ? f.datum_bis : bis;
     for (let d = start; d <= ende; d = addTage(d, 1)) {
-      if (!findetStatt(f, d)) continue;
+      if (!findetStatt(f, d) || f.frei?.has(d)) continue; // Ferienfreigabe: Platz ist frei
       for (const p of ziele) {
         if (f.ausfall?.includes(`${p}|${d}`)) continue; // abgesagt
         out.push({ id: f.id, platzId: p, datum: d, von: minuten(f.zeit_von), bis: f.zeit_bis === '24:00' ? 1440 : minuten(f.zeit_bis) || 1440, bezeichnung: f.bezeichnung, art: f.art,
@@ -116,7 +156,9 @@ export async function festeSpeichern(tx: Db, id: number | null, eingabe: Belegun
   const zeitBis = e.zeit_bis === '24:00' ? '00:00' : e.zeit_bis;
   const werte = {
     bezeichnung: condense(e.bezeichnung), art: e.art, plaetze: e.plaetze, wochentage: e.wochentage,
-    datum_von: e.datum_von, datum_bis: e.datum_bis, zeit_von: e.zeit_von, zeit_bis: zeitBis, hinweis: e.hinweis?.trim() || null, aktiv: e.aktiv,
+    datum_von: e.datum_von, datum_bis: e.datum_bis, zeit_von: e.zeit_von, zeit_bis: zeitBis, hinweis: e.hinweis?.trim() || null, aktiv: e.aktiv && !e.entwurf,
+    ...(e.ferien_frei !== undefined ? { ferien_frei: e.ferien_frei } : {}), ...(e.entwurf !== undefined ? { entwurf: e.entwurf } : {}),
+    ...(e.gruppe !== undefined ? { gruppe: e.gruppe?.trim() || null } : {}), ...(e.training_id !== undefined ? { training_id: e.training_id } : {}),
   };
   if (id) {
     const [alt] = await tx`select quelle, ext_id from tco.platzbelegungen where id = ${id}`;

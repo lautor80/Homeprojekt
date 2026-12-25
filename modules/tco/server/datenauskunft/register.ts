@@ -435,6 +435,15 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'training_einteilung', gruppe: G.sport, titel: 'Trainingsplaner: Einteilung als Trainer', tabelle: 'tco.platzbelegung_trainer', bezug: 'adrnr', art: 'adrnr',
+    join: 'join tco.platzbelegungen b on b.id = t.belegung_id', sortierung: 'b.datum_von',
+    felder: [
+      { spalte: 'bezeichnung', titel: 'Training', sql: 'b.bezeichnung' }, { spalte: 'von', titel: 'Von', art: 'datum', sql: 'coalesce(t.datum_von, b.datum_von)' },
+      { spalte: 'bis', titel: 'Bis', art: 'datum', sql: 'coalesce(t.datum_bis, b.datum_bis)' },
+      { spalte: 'uhrzeit', titel: 'Uhrzeit', sql: "to_char(coalesce(t.zeit_von, b.zeit_von), 'HH24:MI') || '–' || to_char(coalesce(t.zeit_bis, b.zeit_bis), 'HH24:MI')" },
+    ],
+  },
+  {
     id: 'trainerentgelt', gruppe: G.sport, titel: 'Trainerentgelt', tabelle: 'tco.trentgelt', bezug: 'adrnr', art: 'adrnr', sortierung: 't.valid_to',
     felder: [{ spalte: 'valid_to', titel: 'Gültig bis', art: 'datum' }, { spalte: 'betrag', titel: 'Entgelt je Stunde', art: 'betrag' }],
   },

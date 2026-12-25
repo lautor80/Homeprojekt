@@ -4,6 +4,7 @@
  */
 import type { Db } from '../verein.js';
 import { heute, nameSchoen, runden } from '../format.js';
+import { freieTage } from '../platz/belegungen.js';
 
 export interface KeyText { key: string; text: string }
 /** Linien-/Punktdiagramm: zwei Reihen je Beschriftung */
@@ -266,7 +267,7 @@ const zeitMin = (t: string, ende: boolean) => { const [hh, mm] = t.split(':').ma
 export async function festeTrainingStunden(db: Db, von: string, bis: string): Promise<{ jahr: number; monat: number; stunden: number }[]> {
   const halle = await db`select id, gueltig_bis::text as gb from tco.plaetze where art = 'HALLE'`;
   if (!halle.length) return [];
-  const fest = await db`select id, quelle, ext_id, plaetze, wochentage, datum_von::text as dv, datum_bis::text as db,
+  const fest = await db`select id, quelle, ext_id, plaetze, wochentage, ferien_frei, datum_von::text as dv, datum_bis::text as db,
                                to_char(zeit_von, 'HH24:MI') as von, to_char(zeit_bis, 'HH24:MI') as bis
                           from tco.platzbelegungen where aktiv and art = 'TRAINING' and datum_bis >= ${von} and datum_von <= ${bis}`;
   if (!fest.length) return [];
@@ -296,6 +297,8 @@ export async function festeTrainingStunden(db: Db, von: string, bis: string): Pr
   };
   const ausfall = new Set((await db`select schluessel, platz_id, datum::text as datum from tco.platzbelegung_ausfall where datum between ${von} and ${bis}`)
     .map((a) => `${a.schluessel}|${a.platz_id}|${a.datum}`));
+  // trainingsfreie Tage laut Trainingsplan (nur nötig, wenn eine Belegung in den Ferien freigegeben ist)
+  const ferien = fest.some((f) => f.ferien_frei) ? await freieTage(db, von, bis) : new Set<string>();
   const summe = new Map<string, number>();
   for (const f of fest) {
     const dauer = zeitMin(f.bis, true) - zeitMin(f.von, false);
@@ -306,6 +309,7 @@ export async function festeTrainingStunden(db: Db, von: string, bis: string): Pr
     const ab = f.dv > von ? f.dv : von, ende = f.db < bis ? f.db : bis;
     for (let x = new Date(`${ab}T12:00:00Z`); isoTag(x) <= ende; x.setUTCDate(x.getUTCDate() + 1)) {
       const d = isoTag(x);
+      if (f.ferien_frei && f.dv !== f.db && ferien.has(d)) continue; // Ferienfreigabe: kein Training, Platz war buchbar
       if (f.dv !== f.db && !String(f.wochentage).includes(String(((x.getUTCDay() + 6) % 7) + 1))) continue;
       for (const p of ziel) {
         if ((p.gb && d > p.gb) || ausfall.has(`${k}|${p.id}|${d}`)) continue;

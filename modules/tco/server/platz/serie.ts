@@ -4,6 +4,7 @@ import { addTage, condense, dat } from '../format.js';
 import { gruppenLesen } from '../gruppen/logik.js';
 import { abrechnungGesperrt, einzelSetzen } from './aboabrechnung.js';
 import { minuten, preiseLesen } from '../halle/preis.js';
+import { freieTage } from './belegungen.js';
 import {
   belegungLesen, hhmm, isoWochentag, jetzt, plaetzeLesen, preisVon, QUELLE, regelnPruefen, wochentagText, type Platz, type Preis,
 } from './logik.js';
@@ -26,6 +27,8 @@ export const RHYTHMEN: Record<Rhythmus, string> = {
 export interface SerienAnfrage {
   ab: string; bis_datum?: string | null; von: string; bis: string; rhythmus: Rhythmus;
   anzahl: number; art?: 'HALLE' | 'FREI' | null; plaetze?: number[];
+  /** Termine an trainingsfreien Tagen laut Trainingsplan (Ferien, Feiertage …) weglassen */
+  ferien_auslassen?: boolean;
 }
 
 const MAX_TERMINE = 60;
@@ -89,7 +92,10 @@ export interface Kombination { plaetze: number[]; namen: string[]; frei: number;
 
 /** Verfügbarkeit aller passenden Plätze je Termin und die besten Platzkombinationen */
 export async function verfuegbarkeit(db: Db, a: SerienAnfrage) {
-  const termine = termineBerechnen(a.ab, a.bis_datum, a.rhythmus);
+  const alle = termineBerechnen(a.ab, a.bis_datum, a.rhythmus);
+  const frei = a.ferien_auslassen && a.rhythmus !== 'EINMALIG' ? await freieTage(db, alle[0], alle[alle.length - 1]) : null;
+  const termine = frei ? alle.filter((d) => !frei.has(d)) : alle;
+  if (!termine.length) throw new BusinessError('Alle Termine liegen in den Ferien oder auf Feiertagen – bitte den Zeitraum ändern.');
   const von = minuten(a.von);
   const bis = a.bis === '24:00' ? 1440 : minuten(a.bis);
   if (bis <= von) throw new BusinessError('Das Ende liegt vor dem Beginn.');
@@ -116,6 +122,8 @@ export async function verfuegbarkeit(db: Db, a: SerienAnfrage) {
 
   return {
     termine: termine.map((d) => ({ datum: d, wochentag: wochentagText(d) })),
+    /** wegen Ferien bzw. Feiertagen ausgelassene Termine */
+    ausgelassen: alle.filter((d) => frei?.has(d)),
     rhythmus: rhythmusText(a.ab, a.rhythmus),
     plaetze: liste,
     kombinationen: kombinationen(liste, a.anzahl, termine.length),
@@ -253,6 +261,7 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
     bids,
     text: `${anzahl} Buchung(en) für ${gruppe ? `die Mannschaft ${gruppe}` : condense(e.adrnr ? kunde : e.intern!)} angelegt: ${gewaehlt.map((p) => p.name).join(', ')}, `
       + `${v.rhythmus} ${hhmm(von)}–${hhmm(bis)} Uhr${status === '3' ? ` (${bids.length} Abo-Serie(n))` : ''}`
-      + (belegt.length ? `, ${belegt.length} belegte Termin(e) ausgelassen` : '') + '.',
+      + (belegt.length ? `, ${belegt.length} belegte Termin(e) ausgelassen` : '')
+      + (v.ausgelassen.length ? `, ${v.ausgelassen.length} Termin(e) in den Ferien ausgelassen` : '') + '.',
   };
 }

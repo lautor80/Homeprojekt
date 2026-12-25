@@ -47,7 +47,7 @@ interface Stamm { plaetze: StammPlatz[]; mitglieder: { adrnr: string; name: stri
 interface Preis { betrag: number | null; kostenfrei: boolean; fehler: string | null; text: string }
 interface PlatzV { id: number; name: string; art: string; abrechnen: boolean; termine: (string | null)[]; frei: number; preis: Preis }
 interface Kombi { plaetze: number[]; namen: string[]; frei: number; vollstaendig: boolean; text: string }
-interface Pruefung { termine: { datum: string; wochentag: string }[]; rhythmus: string; plaetze: PlatzV[]; kombinationen: Kombi[] }
+interface Pruefung { termine: { datum: string; wochentag: string }[]; ausgelassen?: string[]; rhythmus: string; plaetze: PlatzV[]; kombinationen: Kombi[] }
 
 const zeiten = () => { const o: string[] = []; for (let m = 6 * 60; m <= 24 * 60; m += 30) o.push(m === 1440 ? '24:00' : hhmm(m)); return o; };
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -75,6 +75,8 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
   const [rhythmus, setRhythmus] = useState<Rhythmus>('WOECHENTLICH');
   /** Feld „Abrechnung“ (20.12.2026): Abo der Folgesaison je Termin abrechnen – in der laufenden Saison lehnt der Server ab */
   const [einzel, setEinzel] = useState(false);
+  /** Termine in den Ferien und an Feiertagen (laut Trainingsplan) weglassen */
+  const [ferienAus, setFerienAus] = useState(false);
   const [text, setText] = useState('');
   const [pruefung, setPruefung] = useState<Pruefung | null>(null);
   const [auswahl, setAuswahl] = useState<number[]>([]);
@@ -109,10 +111,10 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
     if (gruppe) { setFuer('MANNSCHAFT'); setGruppeId(String(gruppe.id)); } else if (mitglied) { setFuer('MITGLIED'); setAdrnr(mitglied.adrnr); } else if (v.intern || v.kunde) { setFuer('INTERN'); setIntern((v.intern || v.kunde)!.slice(0, 60)); }
   }
   // jede Änderung der Anfrage macht die Prüfung ungültig
-  useEffect(() => { setPruefung(null); setAuswahl([]); }, [anzahl, art, kandidaten, ab, bisDatum, von, bis, rhythmus]);
+  useEffect(() => { setPruefung(null); setAuswahl([]); }, [anzahl, art, kandidaten, ab, bisDatum, von, bis, rhythmus, ferienAus]);
 
   const anfrage = () => ({
-    ab, bis_datum: rhythmus === 'EINMALIG' ? null : bisDatum, von, bis, rhythmus, anzahl, art: art || null, plaetze: kandidaten,
+    ab, bis_datum: rhythmus === 'EINMALIG' ? null : bisDatum, von, bis, rhythmus, anzahl, art: art || null, plaetze: kandidaten, ferien_auslassen: rhythmus !== 'EINMALIG' && ferienAus,
   });
   async function pruefen() {
     setBusy(true); setError(null);
@@ -231,6 +233,11 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
               <Text className="portal-muted">{dauer > 0 ? `${dauer / 60} Std.` : 'Ende vor Beginn'}</Text>
             </div>
           </FieldBox>
+          {rhythmus !== 'EINMALIG' && (
+            <FieldBox label="Ferien und Feiertage">
+              <CheckBox text="Termine auslassen – der Platz bleibt frei" checked={ferienAus} onChange={(e) => setFerienAus(e.target.checked)} />
+            </FieldBox>
+          )}
           <FieldBox label="Notiz"><Input value={text} maxlength={200} onInput={(e) => setText(e.target.value)} /></FieldBox>
         </FormGrid>
         <div className="portal-row" style={{ marginTop: '1rem' }}>
@@ -243,7 +250,8 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
         <>
           <Section title={`3 · Vorschläge für ${anzahl} Platz/Plätze`} count={pruefung.kombinationen.length}>
             <Text className="portal-muted">{pruefung.rhythmus}, {von}–{bis} Uhr · {pruefung.termine.length} Termin(e)
-              {pruefung.termine.length > 1 ? ` (${dat(pruefung.termine[0].datum)} – ${dat(pruefung.termine[pruefung.termine.length - 1].datum)})` : ''}</Text>
+              {pruefung.termine.length > 1 ? ` (${dat(pruefung.termine[0].datum)} – ${dat(pruefung.termine[pruefung.termine.length - 1].datum)})` : ''}
+              {pruefung.ausgelassen?.length ? ` · ausgelassen (Ferien, Feiertage): ${pruefung.ausgelassen.map((d) => dat(d).slice(0, 6)).join(', ')}` : ''}</Text>
             <div className="portal-sb__kombis">
               {pruefung.kombinationen.map((k, i) => {
                 const aktiv = k.plaetze.length === auswahl.length && k.plaetze.every((id) => auswahl.includes(id));

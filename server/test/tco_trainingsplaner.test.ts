@@ -1,0 +1,215 @@
+/**
+ * Trainingsplaner (Platzverwaltung → Training & Sperrzeiten → Wochenplan): Ferienfreigabe im Buchungskalender, Zeiträume und Trainer,
+ * Entwürfe, Vorsaison, alte Abos „Jugendtraining“, Serie ohne Ferien und die Vorgabe der Stundenprüfung.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+function client() {
+  let cookie = '';
+  return async (method: string, path: string, payload?: unknown) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    const ct = String(res.headers['content-type'] ?? '');
+    return { status: res.statusCode, body: ct.includes('json') ? JSON.parse(res.body) : res.body };
+  };
+}
+const admin = client();
+const P = '/api/m/tco/platz';
+const A = `${P}/admin`;
+const ANNA = '0000000401';
+
+/** heute in Oberthal + n Tage */
+function tag(n: number) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const d = new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + n, 12));
+  return d.toISOString().slice(0, 10);
+}
+
+async function anmelden(name: string) {
+  const c = client();
+  assert.equal((await c('POST', '/api/auth/login', { username: name, password: 'start-passwort' })).status, 200);
+  assert.equal((await c('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+  return c;
+}
+const userId = async (name: string) => (await sql`select id::text as id from core.users where username = ${name}`)[0].id as string;
+const TRAINER = '0000000402';
+const wt = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() || 7;
+const plus = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** nächster Mittwoch ab übermorgen (im Buchungsfenster) = Ferientag; die Woche danach wieder Training */
+const FERIEN = (() => { let d = tag(2); while (wt(d) !== 3) d = plus(d, 1); return d; })();
+const NORMAL = plus(FERIEN, 7);
+const HALLE = {
+  name: 'Halle', art: 'HALLE', aliase: 'Tennishalle', sort: 1, gueltig_von: '2026-01-01', gueltig_bis: '9999-12-31', wochentage: '1234567',
+  zeit_von: '08:00', zeit_bis: '22:00', raster: 60, dauer_min: 60, dauer_max: 120, vorlauf_min: 1, vorlauf_max: 30, storno_frist: 24,
+  max_offen: 0, abrechnen: false, aktiv: true, hinweis: null,
+};
+let halle = 0;
+let anna: ReturnType<typeof client>;
+const leer = { datum_von: null, datum_bis: null, zeit_von: null, zeit_bis: null };
+const eingabe = (x: Record<string, unknown> = {}, z: Record<string, unknown> = {}) => ({
+  ids: [], bezeichnung: 'Jugendtraining', art: 'TRAINING', gruppe: 'U12', hinweis: null, ferien_frei: true, status: 'AKTIV',
+  zeitraeume: [{ id: null, datum_von: tag(0), datum_bis: plus(NORMAL, 7), wochentage: '3', zeit_von: '15:00', zeit_bis: '18:00', plaetze: [halle], trainer: [{ adrnr: TRAINER, ...leer }], ...z }], ...x,
+});
+const buchen = (c: ReturnType<typeof client>, datum: string, von = '16:00', bis = '17:00') => c('POST', `${P}/buchungen`, { platz_id: halle, datum, von, bis });
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values (${ANNA}, 'Anna', 'Spielerin', '2020-01-01'), (${TRAINER}, 'Tom', 'Trainer', '2020-01-01')`;
+  await sql`insert into tco.mitgliedera (adrnr, trainer) values (${TRAINER}, true) on conflict (adrnr) do update set trainer = true`;
+  await sql`insert into tco.ferien (datum, jahr, ferien) values (${FERIEN}, ${Number(FERIEN.slice(0, 4))}, 'Testferien')`;
+  await admin('POST', '/api/admin/roles', { id: 'SPIELER', name: 'Spieler', permissions: ['tco.platzbuchung:edit'] });
+  await admin('POST', '/api/admin/users', { username: 'anna', displayName: 'anna', password: 'start-passwort', roles: ['SPIELER'] });
+  await sql`insert into tco.mitgliedera (adrnr) values (${ANNA}) on conflict (adrnr) do nothing`;
+  await sql`insert into tco.mitglied_benutzer (adrnr, benutzer_id) values (${ANNA}, ${await userId('anna')})`;
+  anna = await anmelden('anna');
+  assert.equal((await admin('POST', `${A}/plaetze`, HALLE)).status, 200);
+  halle = (await sql`select id from tco.plaetze where name = 'Halle'`)[0].id;
+});
+after(async () => { await app.close(); await sql.end(); });
+
+let id = 0;
+/** Plan der Saison, in der der Tag liegt */
+async function plan(datum = NORMAL) {
+  const erst = (await admin('GET', `${A}/planer`)).body;
+  const s = erst.saisonen.find((x: { von: string; bis: string }) => x.von <= datum && datum <= x.bis);
+  return (await admin('GET', `${A}/planer?saison=${s.key}`)).body;
+}
+
+test('Rechte: nur die Platzverwaltung plant', async () => {
+  assert.equal((await anna('GET', `${A}/planer`)).status, 403);
+  assert.equal((await anna('POST', `${A}/planer/training`, eingabe())).status, 403);
+});
+
+test('Training mit Ferienfreigabe: in den Ferien buchbar, sonst belegt', async () => {
+  const p = await admin('POST', `${A}/planer/pruefen`, eingabe());
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual(p.body.zeitraeume[0].frei, [{ datum: FERIEN, grund: 'Testferien', stunden: 3 }]);
+  assert.equal((await sql`select 1 from tco.platzbelegungen`).length, 0, 'Prüfen sichert nichts');
+  const r = await admin('POST', `${A}/planer/training`, eingabe());
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  id = r.body.id;
+  assert.equal((await buchen(anna, NORMAL)).status, 400);
+  const b = await buchen(anna, FERIEN);
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  const block = (await plan()).bloecke.find((x: { id: number }) => x.id === id);
+  assert.equal(block.konflikte.length, 0, 'die Buchung in den Ferien ist kein Konflikt');
+  assert.deepEqual([block.gruppe, block.trainer[0].adrnr], ['U12', TRAINER]);
+  // ohne Freigabe wäre sie einer
+  const ohne = await admin('POST', `${A}/planer/pruefen`, eingabe({ ids: [id], ferien_frei: false }, { id }));
+  assert.deepEqual(ohne.body.zeitraeume[0].konflikte.map((k: { datum: string }) => k.datum), [FERIEN]);
+});
+
+test('Mitglieder sehen weder Gruppe noch Trainer', async () => {
+  const r = await anna('GET', `${P}/tag?datum=${NORMAL}`);
+  assert.equal(r.status, 200);
+  assert.match(JSON.stringify(r.body), /Jugendtraining/);
+  assert.doesNotMatch(JSON.stringify(r.body), /U12|Trainer, Tom|Tom Trainer/);
+});
+
+test('Weitere Zeiträume und Trainer: gemeinsam gesichert, entfernte Zeiträume fallen weg', async () => {
+  const z = eingabe().zeitraeume[0];
+  const spaeter = { ...z, datum_von: plus(NORMAL, 8), datum_bis: plus(NORMAL, 60), zeit_von: '17:00', zeit_bis: '19:00', trainer: [{ adrnr: TRAINER, ...leer, zeit_von: '17:00', zeit_bis: '18:00' }] };
+  const e = eingabe({ ids: [id], zeitraeume: [{ ...z, id }, spaeter] });
+  assert.equal((await admin('POST', `${A}/planer/training`, e)).status, 200);
+  let rows = await sql`select id, training_id from tco.platzbelegungen order by datum_von`;
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((r) => r.training_id === id));
+  // Überschneidung mit sich selbst wird gemeldet (Enddatum vergessen)
+  const doppelt = await admin('POST', `${A}/planer/pruefen`, eingabe({ ids: [id, rows[1].id], zeitraeume: [{ ...z, id }, { ...z, id: rows[1].id }] }));
+  assert.match(doppelt.body.zeitraeume[1].konflikte[0].mit, /Zeitraum 1 desselben Trainings/);
+  // Fehler im Trainer: nichts wird gesichert
+  for (const [t, wort] of [[{ adrnr: ANNA, ...leer }, /Trainer/], [{ adrnr: TRAINER, ...leer, zeit_von: '10:00', zeit_bis: '16:00' }, /Uhrzeit/], [{ adrnr: TRAINER, ...leer, datum_bis: plus(NORMAL, 300) }, /Datum/]] as const) {
+    const f = await admin('POST', `${A}/planer/training`, eingabe({ ids: [id, rows[1].id], zeitraeume: [{ ...z, id, trainer: [t] }] }));
+    assert.equal(f.status, 400); assert.match(f.body.error ?? f.body.message, wort);
+  }
+  assert.equal((await sql`select 1 from tco.platzbelegungen`).length, 2);
+  // veralteter Stand
+  assert.equal((await admin('POST', `${A}/planer/training`, eingabe({ ids: [id, 99999] }, { id }))).status, 400);
+  assert.equal((await admin('POST', `${A}/planer/training`, eingabe({ ids: [id, rows[1].id] }, { id }))).status, 200);
+  rows = await sql`select id, training_id from tco.platzbelegungen`;
+  assert.deepEqual(rows.map((r) => [r.id, r.training_id]), [[id, null]]);
+});
+
+test('Entwurf belegt nichts, bis er veröffentlicht ist', async () => {
+  const r = await admin('POST', `${A}/planer/training`, eingabe({ status: 'ENTWURF' }, { zeit_von: '19:00', zeit_bis: '20:00' }));
+  const p = await plan();
+  assert.equal(p.bloecke.find((x: { id: number }) => x.id === r.body.id).entwurf, true);
+  const [vor] = await sql`select aktiv from tco.platzbelegungen where id = ${r.body.id}`;
+  assert.equal(vor.aktiv, false);
+  assert.equal((await admin('POST', `${A}/planer/veroeffentlichen`, { saison: p.saison.key, art: 'HALLE' })).status, 200);
+  assert.equal((await buchen(anna, NORMAL, '19:00', '20:00')).status, 400);
+  assert.equal((await admin('POST', `${A}/planer/veroeffentlichen`, { saison: p.saison.key, art: 'HALLE' })).status, 400);
+  assert.equal((await admin('POST', `${A}/planer/training/loeschen`, { ids: [r.body.id] })).status, 200);
+  assert.equal((await sql`select 1 from tco.platzbelegung_trainer where belegung_id = ${r.body.id}`).length, 0);
+});
+
+test('Vorsaison übernehmen: Entwürfe über die ganze neue Saison', async () => {
+  const p = await plan(tag(0));
+  const ziel = p.saisonen[2], alt = p.saisonen[0];
+  const q = await admin('POST', `${A}/planer/training`, eingabe({ gruppe: 'U15' }, { datum_von: alt.von, datum_bis: alt.bis, wochentage: '5' }));
+  assert.equal(q.status, 200);
+  const r = await admin('POST', `${A}/planer/vorsaison`, { saison: ziel.key, art: 'HALLE' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const neu = (await admin('GET', `${A}/planer?saison=${ziel.key}`)).body.bloecke.filter((x: { gruppe: string }) => x.gruppe === 'U15');
+  assert.deepEqual(neu.map((x: Record<string, unknown>) => [x.entwurf, x.datum_von, x.datum_bis, (x.trainer as unknown[]).length]), [[true, ziel.von, ziel.bis, 1]]);
+  // zweiter Aufruf legt nichts doppelt an
+  assert.equal((await admin('POST', `${A}/planer/vorsaison`, { saison: ziel.key, art: 'HALLE' })).status, 400);
+  await admin('POST', `${A}/planer/training/loeschen`, { ids: [neu[0].id] });
+  await admin('POST', `${A}/planer/training/loeschen`, { ids: [q.body.id] });
+});
+
+test('Alte Abos „Jugendtraining“: Vorschau, beenden, danach sind die Ferien frei', async () => {
+  await sql`update tco.platzbelegungen set ferien_frei = false`;
+  await sql`delete from tco.bookings`;
+  for (const d of [FERIEN, NORMAL]) {
+    await sql`insert into tco.bookings (bid, datum, kunde, platz, time_start, time_ende, status, assigned, preis)
+              values ('7001', ${d}, 'JUGENDTRAINING', 'Halle', '15:00', '18:00', '3', '', 0), ('7002', ${d}, 'JUGENDTRAINING', 'Halle', '20:00', '21:00', '3', '', 0)`;
+  }
+  const p = await plan();
+  assert.deepEqual(p.altabos.map((a: Record<string, unknown>) => [a.bid, a.termine, a.ohneTraining]), [['7001', 2, 0], ['7002', 2, 2]]);
+  assert.equal(p.bloecke.find((x: { id: number }) => x.id === id).konflikte.length, 0, 'die eigenen Stunden sind kein Konflikt');
+  assert.equal((await buchen(anna, FERIEN)).status, 400);
+  assert.equal((await admin('POST', `${A}/planer/ferienfreigabe`, { belegungen: [id], abos: ['7001'] })).status, 200);
+  assert.equal((await buchen(anna, FERIEN)).status, 200);
+  assert.equal((await buchen(anna, NORMAL)).status, 400);
+  // fremdes Abo lässt sich hier nicht beenden
+  await sql`update tco.bookings set kunde = 'MUSTER, MAX' where bid = '7002'`;
+  assert.equal((await admin('POST', `${A}/planer/ferienfreigabe`, { belegungen: [], abos: ['7002'] })).status, 400);
+});
+
+test('Serie ohne Ferien: Termine an trainingsfreien Tagen fallen weg', async () => {
+  const e = { art: 'HALLE', plaetze: [halle], rhythmus: 'WOECHENTLICH', anzahl: 1, ab: FERIEN, bis_datum: NORMAL, von: '09:00', bis: '10:00' };
+  const mit = await admin('POST', `${P}/serie/pruefen`, e);
+  assert.equal(mit.status, 200, JSON.stringify(mit.body));
+  assert.equal(mit.body.termine.length, 2);
+  const ohne = await admin('POST', `${P}/serie/pruefen`, { ...e, ferien_auslassen: true });
+  assert.deepEqual([ohne.body.termine.map((t: { datum: string }) => t.datum), ohne.body.ausgelassen], [[NORMAL], [FERIEN]]);
+});
+
+test('Stundenprüfung der Abrechnung: Vorgabe kommt aus dem Plan', async () => {
+  const { pruefungLesen } = await import('../../modules/tco/server/jt/pruefung-daten.js');
+  await sql`update tco.platzbelegung_trainer set zeit_von = '15:00', zeit_bis = '17:00' where belegung_id = ${id}`;
+  const p = await pruefungLesen(sql as never, NORMAL.slice(0, 7).replace('-', ''), TRAINER);
+  const t = p.tage.find((x) => x.datum === NORMAL)!;
+  assert.deepEqual([t.geplant, t.gebucht, t.zeiten], [2, 3, '15:00–17:00']);
+  assert.ok(!p.tage.some((x) => x.datum === FERIEN && x.geplant));
+});

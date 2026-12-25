@@ -48,7 +48,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.einladungen` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.erechnungen` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
 | `tco.familienverknuepfungen` | ● | ● |  |  |  |  |  |  |  |  |  |  | ● |  |
-| `tco.ferien` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
+| `tco.ferien` |  |  | ● | ● |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.fi_auto` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fi_auto_cfg` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fi_beleg_auto` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
@@ -129,6 +129,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.platz_vorkasse` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platz_vormerkung` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platzbelegung_ausfall` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
+| `tco.platzbelegung_trainer` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.platzbelegungen` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.prmatrix` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
 | `tco.produkte` |  | ● | ● |  | ● | ● |  | ● |  | ● |  |  |  | ● |

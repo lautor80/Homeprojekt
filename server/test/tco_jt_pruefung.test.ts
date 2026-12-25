@@ -63,7 +63,7 @@ test('Abgleich je Tag: Klärungsbedarf, Hinweise, nicht prüfbar', () => {
   assert.match(t('2026-11-14').text, /5 Std\. weniger abgerechnet als gebucht \(andere Trainer: 3 Std\.\)/);
   assert.equal(t('2026-11-09').abgerechnet, 5);
   assert.equal(t('2026-11-30').text, 'Heute – noch nicht erfasst');
-  assert.deepEqual(p.summe, { abgerechnet: 23, gebucht: 33, abgerechnetPruefbar: 18, klaerung: 3, hinweise: 3, nichtPruefbar: 1, andereArten: 2 });
+  assert.deepEqual(p.summe, { abgerechnet: 23, gebucht: 33, geplant: null, abgerechnetPruefbar: 18, klaerung: 3, hinweise: 3, nichtPruefbar: 1, andereArten: 2 });
   const e = pruefungText(p);
   assert.equal(e.state, 'Negative');
   assert.match(e.text, /3 Tag\(e\) mit Klärungsbedarf · 3 Hinweis\(e\) · 1 Tag\(e\) nicht prüfbar · 2 Std\. anderer Trainingsarten nicht geprüft/);

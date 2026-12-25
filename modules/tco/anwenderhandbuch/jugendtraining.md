@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 140
 apps: /tco/trainingsplan, /tco/jugendtraining
 fuer: Jugendwart, Kassenwart
-stand: 2026-12-22
+stand: 2026-12-25
 ---
 Hier erstellt der Jugendwart den **Trainingsplan** für das Jahr (wann trainiert wird und wann nicht) und rechnet in der **Abrechnung Jugendtraining** die Stunden der Honorartrainer ab – mit Prüfung gegen Hallenbuchungen und Trainingsplan, Zeitnachweis in Paperless und Zahlungsvermerk.
 
@@ -50,9 +50,13 @@ Je Kalenderwoche eine Zeile je Trainingsart und Tag; trage die Dauer direkt ein.
 
 ### Kalenderprüfung
 
-![Reiter Kalenderprüfung](bilder/jugendtraining-kalenderpruefung.png)
+![Reiter Kalenderprüfung mit geplanten Stunden aus dem Wochenplan (Beispiel mit erfundenen Namen)](bilder/jugendtraining-kalenderpruefung.png)
 
-Je Tag: **Abgerechnet**, **Kalender** (gebuchte Stunden), **Differenz**, **Zeiten im Kalender**, **Ergebnis** und **Vermerk im Kalender**. Rot heißt Klärungsbedarf, etwa Training an einem trainingsfreien Tag oder ohne Hallenbuchung; gelb ist nur ein Hinweis. Die Prüfung ändert nichts.
+Je Tag: **Abgerechnet**, **Geplant** (Stunden dieses Trainers laut Wochenplan), **Kalender** (gebuchte Stunden), **Differenz**, **Zeiten**, **Ergebnis** und **Vermerk im Kalender**.
+
+**Womit wird verglichen?** Sind im Wochenplan der [Platzverwaltung](kapitel:tco-platzverwaltung) Trainer eingeteilt, zählen die geplanten Stunden dieses Trainers. Teilen sich zwei Trainer einen Nachmittag, wird so jeder mit seinen eigenen Stunden geprüft. Rechnet jemand Stunden ab, für die laut Plan andere eingeteilt sind, steht dort **Nicht eingeteilt – Vertretung für …?** als Hinweis. An Tagen ohne eingeteilten Trainer zählen wie bisher alle Jugendtraining-Stunden im Kalender; die Spalte **Geplant** erscheint nur, wenn es im Monat eine Einteilung gibt.
+
+Rot heißt Klärungsbedarf, etwa Training an einem trainingsfreien Tag oder ohne Hallenbuchung; gelb ist nur ein Hinweis. Die Prüfung ändert nichts.
 
 ### Abrechnung
 
@@ -153,7 +157,7 @@ Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfasse
 ### Kalenderprüfung
 - **So geht es:** Reiter **Kalenderprüfung**; Symbol **Erneut prüfen**.
 - **Wer darf:** alle mit Leserecht.
-- **Danach:** nur Anzeige; rote Tage klärst du in Zeiten oder Platzbuchung.
+- **Danach:** nur Anzeige; rote Tage klärst du in Zeiten oder Platzbuchung. Stimmt die Vorgabe nicht, ändere die Einteilung unter **Platzverwaltung → Training & Sperrzeiten → Wochenplan**.
 
 ### Freigabe setzen / aufheben
 - **So geht es:** Reiter **Abrechnung** → **Freigabe** → **Freigegeben – gesperrt** bzw. **Offen – Trainer kann ändern**.
