@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Dialog, MessageStrip, Text, TextArea } from '@ui5/webcomponents-react';
+import { Button, CheckBox, Dialog, MessageStrip, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { toast } from '@core/toast';
@@ -25,14 +25,37 @@ export function useRollenwerte(): [string[], () => void] {
 export function RolleAuswahl({ wert, werte, disabled, onWahl, label }: {
   wert: string | null; werte: string[]; disabled?: boolean; onWahl: (rolle: string) => void; label: string;
 }) {
+  // mehrere Rollen bzw. Ämter einer Person stehen durch Komma getrennt in einem Feld
+  const teile = (wert ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  const [mehr, setMehr] = useState(false);
   const fremd = !!wert && !werte.includes(wert);
-  return (
+  return (<div style={{ display: 'flex', alignItems: 'center', gap: '0.125rem', width: '100%' }}>
     <select className="portal-gr__rolle" value={wert ?? ''} disabled={disabled} aria-label={label}
             onChange={(e) => { if (e.target.value !== (wert ?? '')) onWahl(e.target.value); }}>
       <option value="">– keine Rolle –</option>
-      {fremd && <option value={wert!}>{wert} (nicht mehr in der Liste)</option>}
+      {fremd && <option value={wert!}>{wert}{teile.every((t) => werte.includes(t)) ? '' : ' (nicht mehr in der Liste)'}</option>}
       {werte.map((w) => <option key={w} value={w}>{w}</option>)}
     </select>
+    {teile.length > 0 && <Button icon="add" design="Transparent" disabled={disabled} tooltip={`${label}: mehrere Rollen wählen`} accessibleName={`${label}: mehrere Rollen wählen`} onClick={() => setMehr(true)} />}
+    {mehr && <MehrereRollen titel={label} gewaehlt={teile} werte={[...new Set([...werte, ...teile])]} onClose={() => setMehr(false)} onWahl={(l) => { setMehr(false); if (l.join(', ') !== teile.join(', ')) onWahl(l.join(', ')); }} />}
+  </div>);
+}
+
+/** Mehrere Rollen bzw. Ämter einer Person in derselben Gruppe, z. B. Vizepräsident und Sportwart */
+function MehrereRollen({ titel, gewaehlt, werte, onClose, onWahl }: { titel: string; gewaehlt: string[]; werte: string[]; onClose: () => void; onWahl: (l: string[]) => void }) {
+  const [l, setL] = useState(gewaehlt);
+  return createPortal(
+    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.S }}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" onClick={() => onWahl(l)}>Übernehmen</Button>
+              <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>Eine Person kann mehrere Rollen bzw. Ämter haben. Die Portalrollen aller Ämter gelten zusammen.</Text>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {werte.map((w) => <CheckBox key={w} text={w} checked={l.includes(w)} onChange={(e) => setL(e.target.checked ? [...l, w] : l.filter((x) => x !== w))} />)}
+      </div>
+    </Dialog>,
+    document.body,
   );
 }
 

@@ -123,7 +123,7 @@ function AemterDialog({ onClose, onGeaendert }: { onClose: () => void; onGeaende
         <>
           <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
             Wer in der Gruppe „{d.gruppe ?? 'Vorstand'}“ ein Amt hat, bekommt die hier gewählten Rollen. Endet das Amt, entfallen sie sofort; „Mitglied“ und „Hallennutzer“ bleiben.
-            Dasselbe gilt für die Gruppen darunter: Wer in der Gruppe steht, bekommt ihre Rollen zusätzlich zu seinen Mitgliedsrechten, aber keine Vorstandsrechte.
+            Dasselbe gilt für die Gruppen darunter: Wer in der Gruppe steht, bekommt ihre Rollen zusätzlich zu seinen Mitgliedsrechten. Bei „{d.gruppe ?? 'Vorstand'}“ gilt das für alle Vorstandsmitglieder, auch ohne Amt.
             Eine hier gewählte Rolle verliert auch, wer sie bisher ohne Amt oder Gruppe hatte. Administratorrechte vergibst du weiter von Hand.
           </Text>
           {!d.geschuetzt && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Lege zuerst in den Mitgliedergruppen fest, wer die Gruppe „{d.gruppe ?? 'Vorstand'}“ pflegen darf (Zuordnung nur durch Berechtigungsgruppen). Sonst könnte sich jeder, der Gruppen pflegt, Rechte geben.</MessageStrip>}
@@ -132,7 +132,7 @@ function AemterDialog({ onClose, onGeaendert }: { onClose: () => void; onGeaende
           <div style={{ display: 'grid', gap: '0.75rem', marginTop: vorschau ? '1rem' : 0 }}>
             <Title level="H5">Ämter im Vorstand</Title>
             {d.aemter.map((a) => <RollenWahl key={a.amt} name={a.amt} personen={a.personen} rollen={a.rollen} auswahl={d.rollen} gesperrt={!d.geschuetzt} onChange={(r) => setzen(a.amt, r)} />)}
-            <Title level="H5" style={{ marginTop: '0.5rem' }}>Eigene Gruppen (nicht Vorstand)</Title>
+            <Title level="H5" style={{ marginTop: '0.5rem' }}>Ganze Gruppen</Title>
             {d.gruppen.map((g) => <RollenWahl key={g.id} name={g.name} personen={g.personen} rollen={g.rollen} auswahl={d.rollen} gesperrt={!g.geschuetzt} onChange={(r) => setzenGruppe(g.id, r)} />)}
             <Text className="portal-muted portal-small">
               Hier erscheinen Mitgliedergruppen, die geschützt sind (Mitgliedergruppen → Gruppe ändern → „Zuordnung nur durch Berechtigungsgruppen“).

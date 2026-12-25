@@ -120,7 +120,9 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Benutzerliste → **Rollen prüfen** → **Ämter und Gruppen** → je Amt bzw. Gruppe die Rollen wählen → **Vorschau** → **Sichern**.
 - **Wer darf:** wer Benutzer pflegen darf. Vorher muss die Gruppe („Vorstand“ bzw. die eigene Gruppe) geschützt sein (Mitgliedergruppen → Gruppe **Ändern** → **Zuordnung nur durch Berechtigungsgruppen**).
 - **Danach:** Änderst du in der Gruppe „Vorstand“ ein Amt, ändern sich die Rollen sofort mit. Wer ausscheidet, behält nur **Mitglied** und **Hallennutzer** und Rollen, die keinem Amt zugeordnet sind. Administratorrechte vergibst und entziehst du von Hand. Für alles Weitere gibt es die Checkliste **Vorstandswechsel**.
-- **Kassenprüfer und andere Gruppen außerhalb des Vorstands:** Unter **Eigene Gruppen (nicht Vorstand)** gibst du einer geschützten Mitgliedergruppe eigene Rollen. Wer in der Gruppe steht, bekommt sie zusätzlich zu **Mitglied** und **Hallennutzer**, aber keine Vorstandsrechte; wer ausgetragen wird, verliert sie sofort. Die Gruppe **Kassenprüfer** pflegst du unter Mitgliedergruppen; eine Rolle in der Gruppe brauchst du dort nicht zu wählen.
+- **Mehrere Ämter:** Hat jemand zwei Ämter, z. B. Vizepräsident und Sportwart, wählst du sie in den Mitgliedergruppen über das **Plus** neben der Rolle. Die Rollen beider Ämter gelten zusammen.
+- **Alle Vorstandsmitglieder:** Unter **Ganze Gruppen** gibst du der Gruppe „Vorstand“ Rollen, die jeder im Vorstand bekommt, auch ohne Amt.
+- **Kassenprüfer und andere Gruppen außerhalb des Vorstands:** Unter **Ganze Gruppen** gibst du einer geschützten Mitgliedergruppe eigene Rollen. Wer in der Gruppe steht, bekommt sie zusätzlich zu **Mitglied** und **Hallennutzer**, aber keine Vorstandsrechte; wer ausgetragen wird, verliert sie sofort. Die Gruppe **Kassenprüfer** pflegst du unter Mitgliedergruppen; eine Rolle in der Gruppe brauchst du dort nicht zu wählen.
 
 ### Benutzer ändern / sperren
 - **So geht es:** Benutzer öffnen → Felder, Rollen, **Aktiv** → **Sichern**.

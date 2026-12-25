@@ -720,7 +720,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   /** Mitgliedergruppen: Mitglied einer Gruppe zuordnen (mit Rolle, z. B. Mannschaftsführer) oder daraus entfernen */
   app.post('/mitglieder/m/:adrnr/gruppen', schreiben, async (req) => {
     const { adrnr: a } = pAdr.parse(req.params);
-    const b = z.object({ gruppe: z.coerce.number().int().positive(), rolle: z.string().max(60).nullish(), entfernen: z.boolean().default(false) }).parse(req.body);
+    const b = z.object({ gruppe: z.coerce.number().int().positive(), rolle: z.string().max(400).nullish(), entfernen: z.boolean().default(false) }).parse(req.body);
     await zuordnenPruefen(DB, [b.gruppe], req.user?.roles ?? []);
     if (b.entfernen) {
       await change(req, (tx) => gruppenMitgliedEntfernen(tx, b.gruppe, a), { action: 'GRUPPE' });

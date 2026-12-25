@@ -28,6 +28,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { funktionAktiv } from '../../../../server/src/funktionsschalter.js';
 import type { Db } from '../verein.js';
 import { cfgLesen } from '../vorstand/logik.js';
+import { rollenTeile } from '../gruppen/rollenwerte.js';
 import { rolleSicherstellen, ROLLE, ROLLE_MITGLIED } from '../platz/registrierung.js';
 
 /** Rolle aus Migration 137 (Spielberichte der eigenen Mannschaft) */
@@ -59,8 +60,8 @@ async function vorstandsGruppe(db: Db): Promise<{ id: number | null; name: strin
 const amtRollenLesen = async (db: Db): Promise<AmtRollen> => (await db`select amt, role_id from tco.vorstand_rollen order by amt, role_id`) as unknown as AmtRollen;
 
 interface RollenGruppe { id: number; name: string; geschuetzt: boolean; vorstand: boolean; /** die Gruppe und ihre Untergruppen */ ids: number[] }
-/** Geschützte Gruppen außerhalb des Vorstands und alle, die schon eigene Portalrollen haben */
-async function rollenGruppen(db: Db, vorstand: number[], mit: number[]): Promise<RollenGruppe[]> {
+/** Geschützte Gruppen außerhalb des Vorstands, die Vorstandsgruppe selbst (Rollen für alle Vorstandsmitglieder, auch ohne Amt) und alle, die schon eigene Portalrollen haben */
+async function rollenGruppen(db: Db, vorstand: number[], mit: number[], vorstandsgruppe: number | null = null): Promise<RollenGruppe[]> {
   const alle = (await db`select id, parent_id, name, zuordnen_rollen from tco.kal_gruppen order by lower(name), id`)
     .map((g) => ({ id: Number(g.id), parent_id: g.parent_id == null ? null : Number(g.parent_id), name: g.name as string, schutz: ((g.zuordnen_rollen as string[] | null) ?? []).length > 0 }));
   const je = new Map(alle.map((g) => [g.id, g]));
@@ -69,7 +70,7 @@ async function rollenGruppen(db: Db, vorstand: number[], mit: number[]): Promise
   return alle.map((g) => ({
     id: g.id, name: g.name, geschuetzt: linien.get(g.id)!.some((x) => x.schutz), vorstand: vorstand.includes(g.id),
     ids: alle.filter((x) => linien.get(x.id)!.includes(g)).map((x) => x.id),
-  })).filter((g) => mit.includes(g.id) || (g.geschuetzt && !g.vorstand));
+  })).filter((g) => mit.includes(g.id) || (g.geschuetzt && (!g.vorstand || g.id === vorstandsgruppe)));
 }
 const gruppenRollenLesen = async (db: Db): Promise<GruppenRollen> => (await db`select gruppe_id, role_id from tco.gruppe_portalrollen order by gruppe_id, role_id`).map((r) => ({ gruppe_id: Number(r.gruppe_id), role_id: r.role_id as string }));
 
@@ -80,13 +81,13 @@ export async function vorstandsRollenLesen(db: Db) {
   const personen = await db`select x.rolle, trim(concat_ws(' ', m.vorname, m.nachname)) as name from tco.kal_gruppe_mitglieder x join tco.mitglieder m on m.adrnr = x.adrnr
                              where x.gruppe_id = any(${g.ids}) and x.rolle is not null order by m.nachname, m.vorname`;
   const gz = await gruppenRollenLesen(db);
-  const gruppen = await rollenGruppen(db, g.ids, gz.map((z) => z.gruppe_id));
+  const gruppen = await rollenGruppen(db, g.ids, gz.map((z) => z.gruppe_id), g.id);
   const inGruppen = await db`select x.gruppe_id, x.adrnr, trim(concat_ws(' ', m.vorname, m.nachname)) as name from tco.kal_gruppe_mitglieder x join tco.mitglieder m on m.adrnr = x.adrnr
                               where x.gruppe_id = any(${gruppen.flatMap((x) => x.ids)}) order by m.nachname, m.vorname`;
   const aemter = (await db`select name from tco.gruppen_rollen order by position, lower(name)`).map((r) => r.name as string).filter((n) => !KEIN_VORSTANDSAMT.test(n));
   return {
     gruppe: g.name, geschuetzt: g.geschuetzt,
-    aemter: aemter.map((amt) => ({ amt, rollen: zu.filter((z) => z.amt === amt).map((z) => z.role_id), personen: personen.filter((p) => p.rolle === amt).map((p) => p.name as string) })),
+    aemter: aemter.map((amt) => ({ amt, rollen: zu.filter((z) => z.amt === amt).map((z) => z.role_id), personen: personen.filter((p) => rollenTeile(p.rolle as string).includes(amt)).map((p) => p.name as string) })),
     gruppen: gruppen.map((x) => ({
       id: x.id, name: x.name, geschuetzt: x.geschuetzt, rollen: gz.filter((z) => z.gruppe_id === x.id).map((z) => z.role_id),
       personen: [...new Map(inGruppen.filter((p) => x.ids.includes(Number(p.gruppe_id))).map((p) => [p.adrnr as string, p.name as string])).values()],
@@ -171,7 +172,8 @@ export async function rollenAbgleich(tx: Db, o: { ausfuehren: boolean; /** nur d
   const out: RollenAenderung[] = [];
   for (const u of rows) {
     const rollen = new Set(u.rollen as string[]);
-    const aemter = u.aemter as string[];
+    // mehrere Ämter einer Person stehen durch Komma getrennt in einem Feld; ihre Rollen addieren sich
+    const aemter = [...new Set((u.aemter as string[]).flatMap(rollenTeile))];
     const inGruppen = gruppen.filter((g) => (u.gruppen as unknown[]).some((x) => g.ids.includes(Number(x))));
     const soll = o.nurVorstand ? [] : u.mitglied ? [ROLLE_MITGLIED, ROLLE] : [ROLLE];
     // Amt und Gruppe zählen nur bei Mitgliedern

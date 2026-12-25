@@ -136,3 +136,34 @@ test('Migration: Kassenprüfer kommen in eine eigene geschützte Gruppe und beha
   await admin('POST', `${T}/benutzer/rollenabgleich`);
   assert.deepEqual(await rollen('anna'), ['HALLENNUTZER', 'MITGLIED', 'TCO_KASSENPRUEFER']);
 });
+
+test('Mehrere Ämter je Person zählen zusammen; die Vorstandsgruppe gibt Rollen auch ohne Amt', async () => {
+  const G = `${T}/gruppen`;
+  await sql`insert into core.roles (id, name) values ('BASIS', 'Basis'), ('SPORT', 'Sport')`;
+  await sql`delete from tco.gruppe_portalrollen`;
+  await sql`delete from core.user_roles where role_id not in ('MITGLIED', 'HALLENNUTZER', 'ADMIN')`;
+  for (const a of [ANNA, BERT]) await setzen(a, { entfernen: true });
+  const zuordnung = [{ amt: 'Kassenwartin', role_id: 'KASSE' }, { amt: 'SportwartIn', role_id: 'SPORT' }];
+  assert.ok((await admin('GET', V)).body.gruppen.some((x: any) => x.id === gruppe), 'Vorstandsgruppe steht zur Auswahl');
+  assert.equal((await admin('PUT', V, { zuordnung, gruppen: [{ gruppe_id: gruppe, role_id: 'BASIS' }] })).status, 200);
+  assert.equal((await setzen(ANNA, {})).status, 200);
+  assert.deepEqual(await rollen('anna'), ['BASIS', 'HALLENNUTZER', 'MITGLIED'], 'ohne Amt');
+
+  assert.equal((await setzen(ANNA, { rolle: 'sportwartin, Kassenwartin, SportwartIn' })).status, 200);
+  const gespeichert = async () => (await sql`select rolle from tco.kal_gruppe_mitglieder where gruppe_id = ${gruppe} and adrnr = ${ANNA}`)[0].rolle;
+  assert.equal(await gespeichert(), 'SportwartIn, Kassenwartin');
+  assert.deepEqual(await rollen('anna'), ['BASIS', 'HALLENNUTZER', 'KASSE', 'MITGLIED', 'SPORT']);
+  assert.deepEqual((await admin('GET', V)).body.aemter.filter((a: any) => a.personen.includes('Anna Amt')).map((a: any) => a.amt).sort(), ['Kassenwartin', 'SportwartIn']);
+  assert.equal((await setzen(ANNA, { rolle: 'SportwartIn, Gibtesnicht' })).status, 400);
+  // Werteliste: ein zweites Amt gilt als verwendet, Umbenennen zieht es mit, Komma ist nicht erlaubt
+  const werte = (await admin('GET', `${G}/rollenwerte`)).body as string[];
+  assert.equal((await admin('PUT', `${G}/rollenwerte`, { werte: werte.filter((w) => w !== 'Kassenwartin') })).status, 400);
+  assert.equal((await admin('PUT', `${G}/rollenwerte`, { werte: [...werte, 'A, B'] })).status, 400);
+  assert.equal((await admin('PUT', `${G}/rollenwerte`, { werte: werte.map((w) => (w === 'Kassenwartin' ? 'KassenwartIn' : w)) })).status, 200);
+  assert.equal(await gespeichert(), 'SportwartIn, KassenwartIn');
+  // ein Amt abgeben, dann den Vorstand verlassen
+  assert.equal((await setzen(ANNA, { rolle: 'SportwartIn' })).status, 200);
+  assert.deepEqual(await rollen('anna'), ['BASIS', 'HALLENNUTZER', 'MITGLIED', 'SPORT']);
+  assert.equal((await setzen(ANNA, { entfernen: true })).status, 200);
+  assert.deepEqual(await rollen('anna'), ['HALLENNUTZER', 'MITGLIED']);
+});

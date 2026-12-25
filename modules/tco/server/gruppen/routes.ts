@@ -156,7 +156,7 @@ export async function gruppenRoutes(app: FastifyInstance) {
     const { id: gid } = id.parse(req.params);
     const b = z.object({
       adrnrs: z.array(z.string().min(1).max(20)).min(1, 'Bitte mindestens ein Mitglied wählen.').max(500),
-      rolle: z.string().max(60).nullish(), entfernen: z.boolean().default(false),
+      rolle: z.string().max(400).nullish(), entfernen: z.boolean().default(false),
     }).parse(req.body);
     // geschützte Gruppe (z. B. „Vorstand“): aufnehmen, Rolle setzen und entfernen nur mit der Berechtigungsgruppe
     await zuordnenPruefen(DB, [gid], rollenVon(req));

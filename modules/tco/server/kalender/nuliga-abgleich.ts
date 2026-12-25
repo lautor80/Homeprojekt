@@ -328,7 +328,7 @@ export async function mannschaftenLernen(tx: Db, stand: NuligaStand, vereine: st
       const g = zuordnung.get(k);
       if (g == null) continue;
       const da = await tx`select m.vorname, m.nachname from tco.kal_gruppe_mitglieder x join tco.mitglieder m on m.adrnr = x.adrnr
-                           where x.gruppe_id = ${g} and lower(x.rolle) = any(${MF_ROLLEN_KLEIN})`;
+                           where x.gruppe_id = ${g} and exists (select 1 from unnest(string_to_array(lower(x.rolle), ',')) t where trim(t) = any(${MF_ROLLEN_KLEIN}))`;
       const p = mitgliedZumNamen(f.name, mitglieder);
       if (da.length) {
         if (p && !da.some((d) => condense(`${d.vorname} ${d.nachname}`).toLowerCase() === condense(`${p.vorname} ${p.nachname}`).toLowerCase())) {
