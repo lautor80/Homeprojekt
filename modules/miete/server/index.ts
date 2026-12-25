@@ -24,7 +24,7 @@ import { benutzerMitRecht } from '../../../server/src/lib/push.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { portalUrl } from '../../../server/src/kennwort.js';
 import { pruefen, type PruefOptionen, type Stand, type StandArt } from '../../../server/src/zaehlerstand.js';
-import { FOTO_LIMIT, fotoLesen, pruefungDurchsetzen, standSchema } from '../../../server/src/lib/zaehlerstand.js';
+import { FOTO_LIMIT, fotoErkennen, fotoLesen, pruefungDurchsetzen, standSchema } from '../../../server/src/lib/zaehlerstand.js';
 import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js';
 import { pvRoutes } from './pv-routes.js';
 import { PV_ANKER_JOBS, pvAnkerRoutes } from './pv-anker.js';
@@ -929,6 +929,11 @@ const mod: ServerModule = {
       if (![P.zaehlerEdit, P.ablesungEdit].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung (Zählerstände erfassen).', 403);
     };
     const ich = (req: FastifyRequest) => (req.user?.apiKey ? null : req.user?.id ?? null);
+    /** Zählernummer und Stand aus einem Foto lesen (Vorschlag, speichert nichts) */
+    app.post('/zaehler/foto-lesen', { preHandler: requireAuth(), bodyLimit: FOTO_LIMIT }, async (req) => {
+      darfErfassen(req);
+      return fotoErkennen(req.body);
+    });
     app.post('/zaehler/:id/ablesungen/pruefen', { preHandler: requireAuth() }, async (req) => {
       darfErfassen(req);
       const { id } = idParam.parse(req.params);

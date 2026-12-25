@@ -317,7 +317,7 @@ flowchart LR
 | verzehr | 51 |
 | vorstand | 156 |
 | werte | 15 |
-| zaehler | 16 |
+| zaehler | 17 |
 | zahlung | 19 |
 | zahlungslauf | 14 |
 | zuwendung | 18 |

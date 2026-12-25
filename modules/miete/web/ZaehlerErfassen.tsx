@@ -20,6 +20,7 @@ export const ADRESSEN: ErfassAdressen = {
   pruefen: (id) => `${M}/zaehler/${id}/ablesungen/pruefen`,
   anlegen: (id) => `${M}/zaehler/${id}/ablesungen`,
   aendern: (sid) => `${M}/ablesungen/${sid}`,
+  erkennen: `${M}/zaehler/foto-lesen`,
   foto: (sid) => mitHausParam(`${M}/ablesungen/${sid}/foto`),
 };
 export const QR_URL = (id: number) => mitHausParam(`${M}/zaehler/${id}/qr`);

@@ -14,6 +14,7 @@ import { heute } from '@core/datum';
 import { fotoVerkleinern } from '@core/foto';
 import { DIALOG_BREITE } from '@core/geraet';
 import { toast } from '@core/toast';
+import { fotoAuswerten, type BildZeile, type FotoWerte } from '../../../../server/src/zaehlerfoto';
 import type { Pruefung, StandArt } from '../../../../server/src/zaehlerstand';
 
 /**
@@ -23,6 +24,8 @@ import type { Pruefung, StandArt } from '../../../../server/src/zaehlerstand';
  * höchstens 1600 px verkleinert und als JPEG-data:-URL gesendet. Während der Eingabe prüft der Server entprellt
  * (`adressen.pruefen`): Verbrauch seit der vorigen Ablesung, Fehler (Speichern gesperrt) und Warnung (Speichern nur nach
  * Bestätigung, dann mit `bestaetigt: true`; der Server antwortet ohne Bestätigung mit 409).
+ * Foto zuerst: Der Server liest Zählernummer und Stand aus dem Foto (`adressen.erkennen`, lokal ohne KI-Dienst), die
+ * Auswertung gegen die sichtbaren Zähler steht in server/src/zaehlerfoto.ts. Die Werte sind ein Vorschlag zum Prüfen.
  * Server-Seite: server/src/zaehlerstand.ts (Prüfregeln) und server/src/lib/zaehlerstand.ts (Eingabe, Foto).
  */
 
@@ -52,6 +55,8 @@ export interface ErfassAdressen {
   anlegen: (zaehlerId: number) => string;
   aendern: (standId: number) => string;
   foto: (standId: number) => string;
+  /** Foto lesen (Zählernummer, Stand) */
+  erkennen: string;
 }
 
 export interface Gespeichert { id: number; zaehlerId: number; verbrauch: number | null }
@@ -111,10 +116,40 @@ export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lauf = useRef(0);
+  /** Textstellen des neuen Fotos; `liest` = der Server liest gerade */
+  const [fotoText, setFotoText] = useState<BildZeile[] | null>(null);
+  const [liest, setLiest] = useState(false);
+  const [fotoFehler, setFotoFehler] = useState<string | null>(null);
+  const fotoLauf = useRef(0);
+  /** aktuelle Eingabe für die Antwort des Servers – was selbst eingetippt ist, überschreibt das Foto nicht */
+  const eingabe = useRef({ stand, ausFoto: '' });
+  eingabe.current.stand = stand;
+  const zidJetzt = useRef(zid);
+  zidJetzt.current = zid;
 
   useEffect(() => { if (!bearbeiten && zaehlerId) setZid(zaehlerId); }, [zaehlerId, bearbeiten]);
   const wert = standLesen(stand);
   const z = zaehler.find((x) => x.id === zid) ?? null;
+  const gelesen: FotoWerte | null = fotoText ? fotoAuswerten(fotoText, zaehler, zid || null) : null;
+
+  /** Vorschlag aus dem Foto übernehmen: den Zähler nur, wenn noch keiner gewählt ist, den Stand nur in ein leeres Feld */
+  function uebernehmen(zeilen: BildZeile[], gewaehlt: number) {
+    const w = fotoAuswerten(zeilen, zaehler, gewaehlt || null);
+    if (!gewaehlt && w.zaehlerId) setZid(w.zaehlerId);
+    const fremd = !!gewaehlt && !!w.zaehlerId && w.zaehlerId !== gewaehlt;   // Foto eines anderen Zählers: Stand nicht eintragen
+    if (eingabe.current.stand.trim() && eingabe.current.stand !== eingabe.current.ausFoto) return;
+    eingabe.current.ausFoto = fremd ? '' : standEingabe(w.stand);
+    setStand(eingabe.current.ausFoto);
+  }
+  /** Zähler von Hand wechseln – das Komma im Stand hängt am vorigen Stand des Zählers, deshalb neu auswerten */
+  function zaehlerWechseln(id: number) {
+    setZid(id);
+    if (fotoText && id) uebernehmen(fotoText, id);
+  }
+  function fotoVergessen() {
+    fotoLauf.current++;
+    setFotoText(null); setLiest(false); setFotoFehler(null);
+  }
 
   // Live-Prüfung, entprellt (nur bei neuen Ständen – beim Ändern prüft der Server beim Sichern)
   useEffect(() => {
@@ -134,12 +169,31 @@ export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE,
   function zuruecksetzen(naechster?: number) {
     if (naechster !== undefined) setZid(naechster);
     setDatum(heute()); setStand(''); setArt('ABLESUNG'); setNotiz(''); setFoto(undefined); setPruefung(null); setError(null); setFrage(null);
+    eingabe.current.ausFoto = ''; fotoVergessen();
   }
 
   async function fotoWaehlen(f: File | undefined) {
     if (!f) return;
     setError(null);
-    try { setFoto((await fotoVerkleinern(f)).data); } catch (e) { setError((e as Error).message); }
+    let data: string;
+    try { data = (await fotoVerkleinern(f)).data; } catch (e) { setError((e as Error).message); return; }
+    setFoto(data);
+    fotoVergessen();
+    if (bearbeiten) return;   // beim Ändern steht der Stand schon da
+    const n = fotoLauf.current;
+    setLiest(true);
+    try {
+      const { zeilen } = await api.post<{ zeilen: BildZeile[] }>(adressen.erkennen, { foto: data });
+      if (n !== fotoLauf.current) return;
+      setFotoText(zeilen);
+      uebernehmen(zeilen, zidJetzt.current);
+    } catch (e) {
+      if (n === fotoLauf.current) setFotoFehler((e as Error).message);
+    } finally { if (n === fotoLauf.current) setLiest(false); }
+  }
+  function fotoEntfernen() {
+    setFoto(bearbeiten?.hatFoto ? null : undefined);
+    fotoVergessen();
   }
 
   async function speichern(bestaetigt = false) {
@@ -169,7 +223,7 @@ export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE,
 
   const gesperrt = busy || !zid || wert === null || !!pruefung?.fehler;
   return {
-    zid, setZid, datum, setDatum, stand, setStand, art, setArt, notiz, setNotiz, foto, setFoto, fotoWaehlen, arten, adressen,
+    zid, zaehlerWechseln, datum, setDatum, stand, setStand, art, setArt, notiz, setNotiz, foto, fotoWaehlen, fotoEntfernen, liest, gelesen, fotoFehler, arten, adressen,
     pruefung, prueft, frage, setFrage, busy, error, setError, speichern, zuruecksetzen, gesperrt, wert, z, zaehler, bearbeiten,
   };
 }
@@ -186,6 +240,43 @@ function nachOben(el: HTMLElement | null) {
 }
 
 const nachOrt = (a: ErfassZaehler, b: ErfassZaehler) => (a.ort ?? '').localeCompare(b.ort ?? '', 'de') || a.titel.localeCompare(b.titel, 'de');
+
+/** Was auf dem Foto gelesen wurde – mit Warnung, wenn es zu einem anderen Zähler gehört */
+function FotoErgebnis({ s, waehlbar }: { s: StandErfassung; waehlbar: boolean }) {
+  const abstand = { marginTop: '0.5rem' };
+  if (s.liest) return <div className="portal-row" style={abstand}><BusyIndicator active size="S" /><Text>Zählernummer und Stand werden gelesen …</Text></div>;
+  if (s.fotoFehler) return <MessageStrip design="Critical" hideCloseButton style={abstand}>{s.fotoFehler}</MessageStrip>;
+  const g = s.gelesen;
+  if (!g) return null;
+  const anderer = g.zaehlerId && g.zaehlerId !== s.zid ? s.zaehler.find((x) => x.id === g.zaehlerId) ?? null : null;
+  const fremd = !anderer && !g.zaehlerId && !!g.nummer && !!s.z?.geraetNr;
+  const stand = g.stand === null ? null : `${standText(g.stand)} ${s.z?.einheit ?? ''}`.trim();
+  const nichtUebernommen = g.stand !== null && s.wert !== null && s.wert !== g.stand;
+  if (anderer) {
+    return (
+      <MessageStrip design="Critical" hideCloseButton style={abstand}>
+        {`Das Foto zeigt die Zählernummer ${g.nummer}. Sie gehört zu „${anderer.titel}“, gewählt ist „${s.z?.titel ?? 'kein Zähler'}“.`}
+        {waehlbar && <div style={abstand}><Button onClick={() => s.zaehlerWechseln(anderer.id)}>{`Zu „${anderer.titel}“ wechseln`}</Button></div>}
+      </MessageStrip>
+    );
+  }
+  return (
+    <>
+      {fremd && (
+        <MessageStrip design="Critical" hideCloseButton style={abstand}>
+          {`Auf dem Foto steht die Zählernummer ${g.nummer}, hinterlegt ist ${s.z!.geraetNr}. Bitte prüfe, ob es der richtige Zähler ist.`}
+        </MessageStrip>
+      )}
+      <MessageStrip design={g.stand !== null && g.standSicher ? 'Information' : 'Critical'} hideCloseButton style={abstand}>
+        {g.nummer && !fremd && `Zählernummer ${g.nummer}${!g.zaehlerId && s.z ? ' (bei diesem Zähler noch nicht hinterlegt)' : ''}. `}
+        {stand === null ? 'Den Stand konnte das Portal nicht lesen. Bitte tippe ihn ein oder mach ein neues Foto.'
+          : g.standSicher ? `Gelesener Stand: ${stand}. Bitte vergleiche ihn mit dem Zählwerk.`
+            : `Gelesener Stand: ${stand}, aber unsicher. Bitte prüfe jede Ziffer.`}
+        {nichtUebernommen && ' Deine Eingabe bleibt stehen.'}
+      </MessageStrip>
+    </>
+  );
+}
 
 /** Die Eingabefelder (ohne Knöpfe) – Zähler wählbar, wenn kein fester Zähler vorgegeben ist */
 export function StandFelder({ s, zaehlerWaehlbar = true, reihenfolge }: { s: StandErfassung; zaehlerWaehlbar?: boolean; reihenfolge?: (a: ErfassZaehler, b: ErfassZaehler) => number }) {
@@ -206,12 +297,28 @@ export function StandFelder({ s, zaehlerWaehlbar = true, reihenfolge }: { s: Sta
   const auswahl = s.zaehler.filter((x) => x.aktiv || x.id === s.zid).sort(reihenfolge ?? nachOrt);
   const fotoAnzeige = s.foto ? s.foto : s.foto === undefined && s.bearbeiten?.hatFoto ? s.adressen.foto(s.bearbeiten.id) : null;
   const p = s.pruefung;
+  // Neue Ablesung: Foto zuerst, daraus kommen Zähler und Stand; beim Ändern steht es wie bisher am Ende
+  const fotoFeld = (
+    <FieldBox label="Foto vom Zählwerk">
+      <input ref={datei} type="file" accept="image/*" capture="environment" style={{ display: 'none' }}
+             onChange={(e) => { s.fotoWaehlen(e.target.files?.[0]); e.target.value = ''; }} />
+      <div className="portal-row">
+        {fotoAnzeige && <img src={fotoAnzeige} alt="Foto vom Zählwerk" style={{ width: '6rem', height: '6rem', objectFit: 'cover', borderRadius: '0.5rem' }} />}
+        <Button icon="camera" onClick={() => datei.current?.click()}>{fotoAnzeige ? 'Anderes Foto' : 'Foto aufnehmen / wählen'}</Button>
+        {fotoAnzeige && <Button design="Transparent" icon="delete" onClick={s.fotoEntfernen}>Foto entfernen</Button>}
+      </div>
+      <Text className="portal-muted portal-small">{s.bearbeiten ? 'Optional – hilft bei Rückfragen. Das Foto wird vor dem Hochladen verkleinert.'
+        : 'Optional – das Portal liest Zählernummer und Stand aus dem Foto. Am besten gerade von vorn, ohne Blitz, das Zählwerk groß im Bild.'}</Text>
+      {!s.bearbeiten && <FotoErgebnis s={s} waehlbar={zaehlerWaehlbar} />}
+    </FieldBox>
+  );
   return (
     <FormGrid columns={1}>
       {s.error && <MessageStrip design="Negative" onClose={() => s.setError(null)}>{s.error}</MessageStrip>}
+      {!s.bearbeiten && fotoFeld}
       {zaehlerWaehlbar && !s.bearbeiten ? (
         <FieldBox label="Zähler" required>
-          <Select style={{ width: '100%' }} onChange={(e) => s.setZid(Number((e.detail.selectedOption as HTMLElement).dataset.id))}>
+          <Select style={{ width: '100%' }} onChange={(e) => s.zaehlerWechseln(Number((e.detail.selectedOption as HTMLElement).dataset.id))}>
             <Option data-id="0" selected={!s.zid}>Bitte wählen …</Option>
             {auswahl.map((x) => (
               <Option key={x.id} data-id={x.id} selected={x.id === s.zid}>{`${x.titel}${x.ort ? ` (${x.ort})` : ''}`}</Option>
@@ -258,16 +365,7 @@ export function StandFelder({ s, zaehlerWaehlbar = true, reihenfolge }: { s: Sta
       <FieldBox label="Notiz">
         <TextArea rows={2} maxlength={500} value={s.notiz} placeholder="optional, z. B. Jahresablesung, Mieterwechsel" onInput={(e) => s.setNotiz(e.target.value)} />
       </FieldBox>
-      <FieldBox label="Foto vom Zählwerk">
-        <input ref={datei} type="file" accept="image/*" capture="environment" style={{ display: 'none' }}
-               onChange={(e) => { s.fotoWaehlen(e.target.files?.[0]); e.target.value = ''; }} />
-        <div className="portal-row">
-          {fotoAnzeige && <img src={fotoAnzeige} alt="Foto vom Zählwerk" style={{ width: '6rem', height: '6rem', objectFit: 'cover', borderRadius: '0.5rem' }} />}
-          <Button icon="camera" onClick={() => datei.current?.click()}>{fotoAnzeige ? 'Anderes Foto' : 'Foto aufnehmen / wählen'}</Button>
-          {fotoAnzeige && <Button design="Transparent" icon="delete" onClick={() => s.setFoto(s.bearbeiten?.hatFoto ? null : undefined)}>Foto entfernen</Button>}
-        </div>
-        <Text className="portal-muted portal-small">Optional – hilft bei Rückfragen. Das Foto wird vor dem Hochladen verkleinert.</Text>
-      </FieldBox>
+      {s.bearbeiten && fotoFeld}
     </FormGrid>
   );
 }
@@ -372,6 +470,38 @@ export function ZaehlerRundgang({ titelSeite, zaehler, laden, error, adressen, a
       )}
       <WarnungBestaetigen s={s} />
     </AppPage>
+  );
+}
+
+/** Zählernummer mit Kamera-Knopf für die Stammdaten eines Zählers: liest die Nummer vom Foto des Typenschilds */
+export function NummerFeld({ label, value, onChange, erkennen, placeholder }: {
+  label: string; value: string; onChange: (v: string) => void;
+  /** Adresse wie ErfassAdressen.erkennen */
+  erkennen: string; placeholder?: string;
+}) {
+  const datei = useRef<HTMLInputElement>(null);
+  const [liest, setLiest] = useState(false);
+  const [hinweis, setHinweis] = useState<string | null>(null);
+  async function lesen(f: File | undefined) {
+    if (!f) return;
+    setHinweis(null); setLiest(true);
+    try {
+      const { zeilen } = await api.post<{ zeilen: BildZeile[] }>(erkennen, { foto: (await fotoVerkleinern(f)).data });
+      const { nummer } = fotoAuswerten(zeilen, []);
+      if (nummer) onChange(nummer);
+      setHinweis(nummer ? 'Vom Foto gelesen. Bitte mit dem Typenschild vergleichen.' : 'Auf dem Foto war keine Zählernummer zu lesen.');
+    } catch (e) { setHinweis((e as Error).message); } finally { setLiest(false); }
+  }
+  return (
+    <FieldBox label={label}>
+      <input ref={datei} type="file" accept="image/*" capture="environment" style={{ display: 'none' }}
+             onChange={(e) => { void lesen(e.target.files?.[0]); e.target.value = ''; }} />
+      <div style={{ display: 'flex', gap: '0.25rem' }}>
+        <Input style={{ flex: 1, minWidth: 0 }} value={value} placeholder={placeholder} data-kein-autofill onInput={(e) => onChange(e.target.value)} />
+        <Button icon="camera" design="Transparent" tooltip="Nummer vom Foto lesen" accessibleName="Nummer vom Foto lesen" loading={liest} onClick={() => datei.current?.click()} />
+      </div>
+      {hinweis && <Text className="portal-muted portal-small">{hinweis}</Text>}
+    </FieldBox>
   );
 }
 

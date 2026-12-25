@@ -97,6 +97,17 @@ Benutzer (Benutzermenü → Benachrichtigungen → *Vermietung*). Job **Zählers
 (`miete.ablesung.erinnerung`, Administration → System → Jobs): läuft täglich um 08:47, sendet nur am 1.; *Jetzt ausführen*
 sendet sofort.
 
+## Zählernummer und Stand aus dem Foto
+
+Stand 25.12.2026 (Torsten). Wer einen Stand erfasst (App *Zähler*, *Am Handy erfassen*, *Meine Wohnung*, *Mieterwechsel*), macht zuerst
+das Foto. Das Portal liest Zählernummer und Stand, wählt den passenden Zähler aus und trägt den Stand ein. Bitte vergleichen, dann
+sichern. Gehört das Foto zu einem anderen Zähler des Hauses, erscheint eine Warnung mit Knopf zum Wechseln.
+
+![Zählernummer im Dialog „Zähler ändern“ vom Foto gelesen (Testdaten)](miete/bilder/zaehler-nummer-foto.png)
+
+Damit das Portal den Zähler erkennt, muss seine **Zählernummer** hinterlegt sein: *Zähler ändern* → Kamera-Symbol neben *Zählernummer*.
+Gelesen wird lokal auf dem Portal-Server (kein fremder Dienst, keine Kosten). Technik und Grenzen: [Zählerstände](tco/zaehlerstaende.md).
+
 ## Zählerstände importieren
 
 Stand 20.12.2026 (Torsten): App *Zähler* → **Zählerstände importieren** (Pflegerecht `miete.zaehler:edit`). Ziel ist das oben
