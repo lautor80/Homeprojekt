@@ -1,0 +1,174 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { change, requireAuth } from '../../../../server/src/auth.js';
+import { BusinessError } from '../../../../server/src/errors.js';
+import { sql, type Tx } from '../../../../server/src/db.js';
+import { ALLE_WERTE, type TourSpieler, type WertId } from '../../web/tennis/tour/regeln.js';
+import { anstossen, einfrieren, kraftAm, uhr } from './ablauf.js';
+import { rangliste } from './rangliste.js';
+import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, TRAINING_WOCHE, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
+import { geplant, kalender, meinSpiel, spielLesen, spieleLesen, turniereLesen, type TurnierKurz } from './sicht.js';
+import { gesammelt, mitgliedVon, nameSetzen, skillFreischalten, spielerLesen, spielerSichern, steigern, trainingMelden } from './spieler.js';
+
+/**
+ * App „Club-Tour“ (Mein Bereich): Saison mit einem K.-o.-Turnier je Woche. Jedes Mitglied hat genau einen Tour-Spieler,
+ * meldet sich an und legt den Matchplan fest; der Server rechnet die Spiele (ablauf.ts), der Browser spielt sie nach.
+ *  - tco.tour:edit   – GET /tour, PUT /tour/spieler, POST /tour/(steigern|skill|training), GET /tour/turniere,
+ *                      GET /tour/turnier/:id, POST und DELETE /tour/turnier/:id/meldung, GET /tour/spiel/:id, GET /tour/rangliste
+ *  - tco.tour:pflege – GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern)
+ * Keine Route nimmt für das eigene Spiel eine Adressnummer entgegen: Der Tour-Spieler hängt am Mitglied des Benutzers.
+ */
+export { P_TOUR };
+const pId = z.object({ id: z.string().regex(/^\d{1,15}$/, 'Unbekannte Nummer.') });
+const trans = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => sql.begin((tx) => fn(tx as unknown as Tx)) as Promise<T>;
+const OHNE_MITGLIED = 'Die Club-Tour spielst du mit deinem Mitgliedskonto – deinem Benutzer ist kein Mitglied zugeordnet.';
+
+/** Mitglied (Adressnummer) des angemeldeten Benutzers; API-Schlüssel spielen nicht mit */
+const adrnrVon = (req: FastifyRequest) => mitgliedVon(req.user!.apiKey ? null : req.user!.id || null);
+async function mitglied(req: FastifyRequest): Promise<string> {
+  const a = await adrnrVon(req);
+  if (!a) throw new BusinessError(OHNE_MITGLIED);
+  return a;
+}
+/** Name ist über den Index eindeutig – zwei gleichzeitige Anfragen landen hier */
+const doppelt = (e: unknown): never => {
+  if ((e as { code?: string })?.code === '23505') throw new BusinessError('Diesen Namen gibt es schon in der Club-Tour – bitte wähle einen anderen.');
+  throw e;
+};
+
+export async function tourRoutes(app: FastifyInstance) {
+  const recht = { preHandler: requireAuth(P_TOUR.edit) }, pflege = { preHandler: requireAuth(P_TOUR.pflege) };
+  const faul = (req: FastifyRequest) => { void anstossen((t) => req.log.warn(t)); };
+
+  app.get('/tour', recht, async (req) => {
+    const jetzt = uhr(), woche = wocheVon(jetzt), adrnr = await adrnrVon(req), s = await spielerLesen(adrnr);
+    faul(req);
+    const [da, rang] = await Promise.all([turniereLesen({ von: woche, bis: plusTage(woche, 7) }, s?.id ?? null, jetzt), s ? rangliste(jetzt) : []]);
+    const t = (w: string): TurnierKurz | null => { const x = da.find((y) => y.woche === w); if (!x) return null; const { runden: _r, ...k } = x; return k; };
+    const leer = {
+      mitglied: !!adrnr, spieler: null as TourSpieler | null, kraft: 100, form: 0, punkteFrei: 0, woche: { gesammelt: 0, hoechstens: TRAINING_WOCHE },
+      rang: null as number | null, ranglistenPunkte: 0, titel: 0, bilanz: [0, 0] as [number, number],
+      turnier: t(woche), naechstes: t(plusTage(woche, 7)) ?? geplant(plusTage(woche, 7)), meinSpiel: null as Awaited<ReturnType<typeof meinSpiel>>,
+    };
+    if (!s) return leer;
+    const sichtbar = new Date(jetzt.getTime() - SPIEL_MINUTEN * 60000);
+    const [[z], [ti], woch, spiel] = await Promise.all([
+      sql`select count(*) filter (where case when a_spieler = ${s.id} then sieger = 0 else sieger = 1 end)::int as siege, count(*)::int as alle
+            from tco.tour_spiele where status = 'fertig' and termin <= ${sichtbar} and (a_spieler = ${s.id} or b_spieler = ${s.id})`,
+      sql`select count(*)::int as n from tco.tour_punkte where spieler_id = ${s.id} and sieg and sichtbar_ab <= ${jetzt}`,
+      gesammelt(s.id, jetzt), meinSpiel(s.id, jetzt),
+    ]);
+    const r = rang.find((x) => x.spielerId === s.id);
+    return {
+      ...leer, spieler: s.daten, kraft: Math.round(kraftAm(s, berlinTag(jetzt))), form: s.form, punkteFrei: s.punkte_frei,
+      woche: { gesammelt: woch, hoechstens: TRAINING_WOCHE }, rang: r?.platz ?? null, ranglistenPunkte: r?.punkte ?? 0, titel: ti.n as number,
+      bilanz: [z.siege as number, (z.alle as number) - (z.siege as number)] as [number, number], meinSpiel: spiel,
+    };
+  });
+
+  app.put('/tour/spieler', recht, async (req) => {
+    const adrnr = await mitglied(req), b = z.object({ spieler: spielerSchema }).parse(req.body);
+    // nur Werte, die es gibt (zod lässt Unbekanntes fallen)
+    const spieler = { ...b.spieler, werte: Object.fromEntries(ALLE_WERTE.map((w) => [w, b.spieler.werte[w]])) } as TourSpieler;
+    await change(req, (tx) => spielerSichern(tx, adrnr, spieler, berlinTag(uhr())), { action: 'TOUR_SPIELER' }).catch(doppelt);
+    return { ok: true, spieler: (await spielerLesen(adrnr))!.daten };
+  });
+  app.post('/tour/steigern', recht, async (req) => {
+    const adrnr = await mitglied(req), b = z.object({ wert: z.enum(ALLE_WERTE as [WertId, ...WertId[]], { message: 'Diesen Wert gibt es nicht.' }) }).parse(req.body);
+    await trans((tx) => steigern(tx, adrnr, b.wert));
+    const s = (await spielerLesen(adrnr))!;
+    return { ok: true, spieler: s.daten, punkteFrei: s.punkte_frei };
+  });
+  app.post('/tour/skill', recht, async (req) => {
+    const adrnr = await mitglied(req), b = z.object({ id: z.string().max(40) }).parse(req.body);
+    await trans((tx) => skillFreischalten(tx, adrnr, b.id));
+    const s = (await spielerLesen(adrnr))!;
+    return { ok: true, spieler: s.daten, punkteFrei: s.punkte_frei };
+  });
+  // meldet der Simulator nach jeder Übung – ohne Tour-Spieler gibt es schlicht keinen Punkt
+  app.post('/tour/training', recht, async (req) => {
+    const b = z.object({ uebung: z.string().max(20), sterne: z.number().int().min(0).max(3) }).parse(req.body), adrnr = await adrnrVon(req);
+    if (!adrnr) return { punkt: false, gesammelt: 0 };
+    return trans((tx) => trainingMelden(tx, adrnr, b.uebung, b.sterne, uhr()));
+  });
+
+  app.get('/tour/turniere', recht, async (req) => {
+    const jetzt = uhr(), s = await spielerLesen(await adrnrVon(req));
+    return kalender(wocheVon(jetzt), 6, 8, s?.id ?? null, jetzt);
+  });
+  app.get('/tour/turnier/:id', recht, async (req) => {
+    const { id } = pId.parse(req.params), jetzt = uhr(), s = await spielerLesen(await adrnrVon(req));
+    faul(req);
+    const [t] = await turniereLesen({ id }, s?.id ?? null, jetzt);
+    if (!t) throw new BusinessError('Dieses Turnier gibt es nicht.', 404);
+    return { ...t, runden: t.runden ?? Math.log2(t.feld), spiele: await spieleLesen(id, s?.id ?? null, jetzt) };
+  });
+
+  /** Anmelden oder Matchplan ändern: bis zum Meldeschluss frei, danach nur noch der Plan für die eigenen nächsten Runden */
+  app.post('/tour/turnier/:id/meldung', recht, async (req) => {
+    const { id } = pId.parse(req.params), b = z.object({ plan: z.enum(PLAN_IDS, { message: 'Bitte einen Matchplan wählen.' }) }).parse(req.body);
+    const adrnr = await mitglied(req), jetzt = uhr();
+    const ich = await trans(async (tx) => {
+      const s = await spielerLesen(adrnr, tx);
+      if (!s) throw new BusinessError('Lege zuerst deinen Tour-Spieler an.');
+      const [t] = await tx`select woche::text as woche, status from tco.tour_turniere where id = ${id} for update`;
+      if (!t) throw new BusinessError('Dieses Turnier gibt es nicht.', 404);
+      const [m] = await tx`select 1 from tco.tour_meldungen where turnier_id = ${id} and spieler_id = ${s.id}`;
+      if (t.status === 'anmeldung' && jetzt < meldeschluss(t.woche as string)) {
+        if (!m) {
+          const [n] = await tx`select count(*)::int as n from tco.tour_meldungen where turnier_id = ${id}`;
+          if ((n.n as number) >= FELD_MAX) throw new BusinessError(`Das Turnier ist voll (${FELD_MAX} Meldungen).`);
+        }
+        await tx`insert into tco.tour_meldungen (turnier_id, spieler_id, plan) values (${id}, ${s.id}, ${b.plan})
+                 on conflict (turnier_id, spieler_id) do update set plan = excluded.plan`;
+        return s.id;
+      }
+      if (!m) throw new BusinessError('Die Anmeldung für dieses Turnier ist geschlossen.');
+      if (t.status === 'fertig') throw new BusinessError('Dieses Turnier ist beendet.');
+      // ausgeschieden – gesagt wird das erst, wenn das Spiel im Tableau entschieden ist
+      const [raus] = await tx`select 1 from tco.tour_punkte where turnier_id = ${id} and spieler_id = ${s.id} and sichtbar_ab <= ${jetzt}`;
+      if (raus) throw new BusinessError('Du bist in diesem Turnier ausgeschieden.');
+      await tx`update tco.tour_meldungen set plan = ${b.plan} where turnier_id = ${id} and spieler_id = ${s.id}`;
+      return s.id;
+    });
+    const [t] = await turniereLesen({ id }, ich, jetzt);
+    const { runden: _r, ...turnier } = t;
+    return { ok: true, turnier };
+  });
+  app.delete('/tour/turnier/:id/meldung', recht, async (req) => {
+    const { id } = pId.parse(req.params), adrnr = await mitglied(req), jetzt = uhr();
+    await trans(async (tx) => {
+      const s = await spielerLesen(adrnr, tx);
+      const [t] = await tx`select woche::text as woche, status from tco.tour_turniere where id = ${id} for update`;
+      if (!t) throw new BusinessError('Dieses Turnier gibt es nicht.', 404);
+      if (t.status !== 'anmeldung' || jetzt >= meldeschluss(t.woche as string)) throw new BusinessError('Abmelden kannst du dich nur bis zum Meldeschluss.');
+      if (s) await tx`delete from tco.tour_meldungen where turnier_id = ${id} and spieler_id = ${s.id}`;
+    });
+    return { ok: true };
+  });
+
+  app.get('/tour/spiel/:id', recht, async (req) => {
+    const { id } = pId.parse(req.params), jetzt = uhr(), s = await spielerLesen(await adrnrVon(req));
+    // Spielbeginn: Eingaben sofort einfrieren, damit das Nachspielen beginnen kann – gerechnet wird im Hintergrund
+    await einfrieren(id, jetzt);
+    faul(req);
+    const g = await spielLesen(id, s?.id ?? null, jetzt);
+    if (!g) throw new BusinessError('Dieses Spiel gibt es nicht.', 404);
+    return g;
+  });
+
+  app.get('/tour/rangliste', recht, async (req) => {
+    const jetzt = uhr(), s = await spielerLesen(await adrnrVon(req));
+    return (await rangliste(jetzt)).map((r) => ({ platz: r.platz, vorher: r.vorher, name: r.name, mitglied: r.mitglied, punkte: r.punkte, turniere: r.turniere, ich: !!s && r.spielerId === s.id }));
+  });
+
+  // ---------- Pflege durch den Vorstand ----------
+  app.get('/tour/pflege/spieler', pflege, async () => sql`
+    select s.adrnr as mitglied_id, nullif(trim(coalesce(m.vorname, '') || ' ' || coalesce(m.nachname, '')), '') as mitglied, s.name, s.angelegt_am
+      from tco.tour_spieler s left join tco.mitglieder m on m.adrnr = s.adrnr order by lower(s.name)`);
+  app.put('/tour/pflege/name', pflege, async (req) => {
+    const b = z.object({ mitglied_id: z.string().min(1).max(20), name: z.string().max(60) }).parse(req.body);
+    const name = await change(req, (tx) => nameSetzen(tx, b.mitglied_id, b.name), { action: 'TOUR_NAME' }).catch(doppelt);
+    return { ok: true, name };
+  });
+}

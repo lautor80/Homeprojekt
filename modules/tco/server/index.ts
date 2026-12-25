@@ -30,6 +30,8 @@ import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { umfragenRoutes } from './umfragen/routes.js';
 import { ideenRoutes } from './ideen/routes.js';
+import { P_TENNIS, tennisRoutes } from './tennis/routes.js';
+import { P_TOUR, tourRoutes } from './tour/routes.js';
 import { einarbeitungRoutes } from './einarbeitung/routes.js';
 import { P_EA } from './einarbeitung/regeln.js';
 import { P_IDEE } from './ideen/regeln.js';
@@ -246,6 +248,8 @@ async function routes(app: FastifyInstance) {
   await rundschreibenRoutes(app);
   await umfragenRoutes(app);
   await ideenRoutes(app);
+  await tennisRoutes(app);
+  await tourRoutes(app);
   await einarbeitungRoutes(app);
   await veroeffentlichenRoutes(app);
   await homepageRoutes(app);
@@ -373,6 +377,12 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Meine Gutscheine', id: P_GS.einloesen, eigeneDaten: true, text: 'Eigene Gutscheine und Zehnerkarten: Guthaben und Verbrauch sehen, einen Gutschein mit dem Code einlösen – verrechnet wird automatisch mit den Hallenbuchungen' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.nutzen, text: 'Spielpartner finden: Gesuche aufgeben und darauf zusagen, eigenes Spielerprofil mit Wochenzeiten, Spieler anfragen – Halle für Mitglieder und Hallennutzer, Freiplatz nur Mitglieder untereinander' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.verwalten, requires: [P_SP.nutzen], text: 'Verwaltung in „Spielpartner finden“: unpassende Gesuche anderer entfernen' },
+    { area: 'Mein Bereich', app: 'Tennissimulator', id: P_TENNIS.edit,
+      text: 'Tennissimulator spielen: Taktik im Training, im Coaching und im Match üben; eigenes Spielerprofil, eigener Gegner, Übungsstände und letzte Spiele (nur der eigene Stand)' },
+    { area: 'Mein Bereich', app: 'Club-Tour', id: P_TOUR.edit,
+      text: 'Club-Tour spielen: eigenen Tour-Spieler anlegen (einer je Mitglied, Name frei wählbar), Werte steigern und Skills freischalten, sich zum Turnier der Woche anmelden und den Matchplan festlegen, Tableaus, Spiele und Rangliste ansehen (nur der Spieler des dem Benutzer zugeordneten Mitglieds)' },
+    { area: 'Mein Bereich', app: 'Club-Tour', id: P_TOUR.pflege, requires: [P_TOUR.edit],
+      text: 'Pflege der Club-Tour: Namen von Tour-Spielern ändern (z. B. bei unpassenden Namen); Ausführungsrecht für den Job „Club-Tour: Turniere auslosen und Spiele rechnen“' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.stammdaten, text: 'Vereinsdaten und Einstellungen des Vereins pflegen (Rechnungssteller, Bank, Logo, Hallenabrechnung, FI-Belege) – Administration → Einstellungen → TC Oberthal' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.import, text: 'Übernahme der SAP-Tabellen (CSV)', requires: [P.stammdaten] },
     { area: 'Einstellungen', app: 'Online-Zahlung', id: P_OZ.admin, requires: [P_OZ.display], text: 'Online-Zahlung einrichten: Anbieter ein- und ausschalten, Verrechnungskonten, wofür online bezahlt werden kann (Hallenrechnung, Teilnahmegebühr, Gutschein-Kauf), Klärungsfälle als erledigt vermerken' },
@@ -673,6 +683,7 @@ const tco: ServerModule = {
     { type: 'KAL_EINLADUNG', text: 'Einladung zu einer Veranstaltung (Versand)', permission: P_KAL.edit },
     { type: 'ARBEITSSTUNDEN', text: 'Arbeitsstunden eines Mitglieds (Stunden, Befreiungen, Forderungen für Fehlstunden)', permission: P_AS.display },
     { type: 'AS_CFG', text: 'Einstellungen Arbeitsstunden (je Jahr)', permission: P_AS.display },
+    { type: 'TOUR_SPIELER', text: 'Club-Tour: Tour-Spieler eines Mitglieds (Anlage, Name)', permission: P_TOUR.pflege },
     { type: 'MITGLIED', text: 'Mitglied', permission: P_MG.display, sperrtAuch: ['SCHLUESSEL', 'KOMMPREF'] },
     { type: 'MG_FAMILIE', text: 'Familienverknüpfung zwischen zwei Personen', permission: P_MG.display },
     { type: 'RUNDSCHREIBEN', text: 'Rundschreiben an Mitglieder', permission: P_RS.display },

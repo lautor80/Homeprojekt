@@ -1,0 +1,137 @@
+/* App „Tennissimulator“ – Startseite im Portal-Look, Anzeigen über dem Spielfeld */
+.tco-tennis-start { display: grid; gap: 1rem; max-width: 72rem; }
+.tco-tennis-modi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.tco-tennis-modus, .tco-tennis-gegner__karte { font: inherit; color: var(--sapTextColor); text-align: left; cursor: pointer; display: grid; gap: 0.25rem; align-content: start;
+  background: var(--sapTile_Background, #fff); border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.75rem; padding: 0.875rem 1rem; min-height: 2.75rem; }
+.tco-tennis-modus [ui5-icon] { width: 1.5rem; height: 1.5rem; color: var(--sapBrandColor); }
+.tco-tennis-modus b { font-size: var(--sapFontHeader5Size, 1rem); }
+.tco-tennis-modus span, .tco-tennis-gegner__karte small { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); line-height: 1.35; }
+.tco-tennis-modus:hover, .tco-tennis-gegner__karte:hover { background: var(--sapTile_Hover_Background, var(--sapList_Hover_Background)); }
+.tco-tennis-modus:focus-visible, .tco-tennis-gegner__karte:focus-visible, .tco-tennis__art:focus-visible, .tco-tennis__tipp:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0032a5); outline-offset: 2px; }
+.tco-tennis-modus[aria-selected="true"], .tco-tennis-gegner__karte[aria-checked="true"] { border-color: var(--sapBrandColor); box-shadow: inset 0 0 0 1px var(--sapBrandColor); background: color-mix(in srgb, var(--sapBrandColor) 8%, var(--sapTile_Background, #fff)); }
+.tco-tennis-block { background: var(--sapTile_Background, #fff); border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.75rem; padding: 1rem; display: grid; gap: 0.75rem; }
+.tco-tennis-block p, .tco-tennis-block ol, .tco-tennis-block ul { margin: 0; line-height: 1.45; }
+.tco-tennis-block ol, .tco-tennis-block ul { padding-left: 1.25rem; display: grid; gap: 0.25rem; }
+.tco-tennis-uebungen { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem; }
+.tco-tennis-uebung { border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.5rem; padding: 0.75rem; display: grid; gap: 0.5rem; align-content: space-between; }
+.tco-tennis-uebung__fuss { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.tco-tennis-uebung__fuss ui5-button { margin-left: auto; }
+.tco-tennis-gegner { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; }
+.tco-tennis-gegner__karte { padding: 0.625rem 0.75rem; }
+.tco-tennis-gegner__karte span { font-size: var(--sapFontSmallSize, 0.75rem); }
+.tco-tennis-gegner__karte--neu { border-style: dashed; }
+.tco-tennis-wahl { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+.tco-tennis-wahl > div { display: grid; gap: 0.125rem; min-width: 11rem; }
+.tco-tennis-spiele { list-style: none; padding: 0 !important; }
+.tco-tennis-zeile, .tco-tennis__zeile { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
+.tco-tennis-auswertung { border-color: var(--sapBrandColor); }
+.tco-tennis-auswertung__kopf { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.tco-tennis-auswertung__kopf > div:first-child { flex: 1; min-width: 12rem; }
+.tco-tennis-wert { display: grid; justify-items: center; }
+.tco-tennis-wert b { font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.tco-tennis-wert span { font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
+.tco-tennis-noten { display: flex; gap: 2px; border-radius: 0.375rem; overflow: hidden; }
+.tco-tennis-noten > div { padding: 0.375rem 0.5rem; font-size: var(--sapFontSmallSize, 0.75rem); min-width: max-content; flex-basis: 0; }
+[data-note="stark"] { --tn-note: var(--sapPositiveColor, #256f3a); }
+[data-note="gut"] { --tn-note: var(--sapInformativeColor, #0070f2); }
+[data-note="ok"] { --tn-note: var(--sapCriticalColor, #e76500); }
+[data-note="schwach"] { --tn-note: var(--sapNegativeColor, #aa0808); }
+.tco-tennis-noten > div { background: color-mix(in srgb, var(--tn-note) 16%, transparent); border-bottom: 3px solid var(--tn-note); }
+.tco-tennis-form { display: grid; gap: 0.375rem; }
+.tco-tennis-form ui5-input, .tco-tennis-form ui5-select, .tco-tennis-form ui5-step-input { width: 100%; }
+.tco-tennis-form__zeile { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+@media (max-width: 700px) { .tco-tennis-modi { grid-template-columns: minmax(0, 1fr); } .tco-tennis-wahl > div, .tco-tennis-wahl > ui5-button { flex: 1 1 100%; } }
+
+/* ---------- Spielfeld ---------- */
+.tco-tennis { position: relative; width: 100%; height: 100%; min-height: 20rem; overflow: hidden; border-radius: 0.75rem; background: #10202c; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+.tco-tennis:fullscreen { border-radius: 0; }
+.tco-tennis__bild { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.tco-tennis__stand, .tco-tennis__karte, .tco-tennis__hinweis, .tco-tennis__meldung, .tco-tennis__arten { background: rgba(12, 20, 28, 0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.14); }
+.tco-tennis__stand { position: absolute; top: 0.75rem; left: 0.75rem; border-radius: 0.5rem; padding: 0.375rem 0.625rem; display: grid; gap: 0.125rem; min-width: 11rem; font-variant-numeric: tabular-nums; }
+.tco-tennis__stand-titel { font-weight: 700; }
+.tco-tennis__stand-zeile { display: flex; align-items: center; gap: 0.5rem; }
+.tco-tennis__stand-zeile > span:not(.tco-tennis__auf) { flex: 1; }
+.tco-tennis__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 10rem; }
+.tco-tennis__auf { color: #d8ee32; font-size: 0.6rem; visibility: hidden; flex: 0 !important; }
+.tco-tennis__auf[data-an="true"] { visibility: visible; }
+.tco-tennis__satz { min-width: 1.1rem; text-align: center; }
+.tco-tennis__punkte { min-width: 2.6rem; text-align: center; background: var(--sapBrandColor, #f28c00); color: #111; border-radius: 0.25rem; padding: 0 0.25rem; }
+.tco-tennis__stand-fuss { font-size: 0.75rem; color: rgba(255, 255, 255, 0.75); border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 0.125rem; margin-top: 0.125rem; }
+.tco-tennis__knoepfe { position: absolute; top: 0.75rem; right: 0.75rem; display: flex; gap: 0.375rem; }
+.tco-tennis__coach { position: absolute; top: 5.75rem; left: 0.75rem; width: min(22rem, calc(100% - 1.5rem)); display: grid; gap: 0.5rem; pointer-events: none; }
+.tco-tennis__coach > * { pointer-events: auto; }
+.tco-tennis__karte { border-radius: 0.625rem; padding: 0.625rem 0.75rem; display: grid; gap: 0.375rem; font-size: 0.875rem; line-height: 1.4; }
+.tco-tennis__karte p { margin: 0; }
+.tco-tennis__leise { color: rgba(255, 255, 255, 0.7); }
+.tco-tennis__aufgabe { border-left: 3px solid var(--sapBrandColor, #f28c00); padding-left: 0.5rem; }
+.tco-tennis__ampel { display: flex; align-items: center; gap: 0.3rem; }
+.tco-tennis__ampel i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
+.tco-tennis__ampel strong { margin-left: 0.25rem; font-size: 1rem; }
+[data-ampel="verteidigung"] .tco-tennis__ampel i:nth-child(1) { background: #ff5a4f; box-shadow: 0 0 8px #ff5a4f; }
+[data-ampel="neutral"] .tco-tennis__ampel i:nth-child(2) { background: #ffd24a; box-shadow: 0 0 8px #ffd24a; }
+[data-ampel="angriff"] .tco-tennis__ampel i:nth-child(3) { background: #4fd36b; box-shadow: 0 0 8px #4fd36b; }
+.tco-tennis__tipp { font: inherit; color: inherit; text-align: left; cursor: pointer; display: grid; gap: 0.125rem; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 0.5rem; padding: 0.375rem 0.5rem; min-height: 2.75rem; }
+.tco-tennis__tipp:hover { background: rgba(255, 255, 255, 0.16); }
+.tco-tennis__tipp span { color: rgba(255, 255, 255, 0.78); font-size: 0.8125rem; }
+.tco-tennis__hinweis, .tco-tennis__meldung { position: absolute; left: 50%; transform: translateX(-50%); bottom: 6.25rem; border-radius: 999px; padding: 0.375rem 0.875rem; font-size: 0.875rem; white-space: nowrap; max-width: calc(100% - 1.5rem); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.tco-tennis__hinweis--klein { font-size: 0.75rem; opacity: 0.85; }
+.tco-tennis__meldung { bottom: auto; top: 30%; font-weight: 700; font-size: 1rem; }
+.tco-tennis__mitte { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; pointer-events: none; }
+.tco-tennis__mitte > * { pointer-events: auto; }
+.tco-tennis__karte--ende { width: min(30rem, 100%); text-align: center; justify-items: center; padding: 1rem 1.25rem; border-top: 3px solid #ff5a4f; }
+.tco-tennis__karte--ende[data-sieg="true"] { border-top-color: #4fd36b; }
+.tco-tennis__karte--ende > strong { font-size: 1.375rem; }
+.tco-tennis__urteil { text-align: left; display: grid; gap: 0.375rem; justify-items: start; border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 0.5rem; width: 100%; }
+.tco-tennis__merksatz { text-align: left; background: rgba(255, 255, 255, 0.08); border-radius: 0.5rem; padding: 0.5rem 0.625rem; }
+.tco-tennis__merksatz ui5-icon { color: #ffd24a; vertical-align: -0.15em; }
+.tco-tennis__leiste { position: absolute; left: 0; right: 0; bottom: 0.75rem; display: grid; justify-items: center; gap: 0.25rem; pointer-events: none; padding: 0 0.5rem; }
+.tco-tennis__frist { width: min(34rem, 100%); height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.tco-tennis__frist > div { height: 100%; background: #d8ee32; transform-origin: left; transform: scaleX(0); }
+.tco-tennis__arten { pointer-events: auto; display: flex; gap: 0.25rem; padding: 0.25rem; border-radius: 0.75rem; max-width: 100%; }
+.tco-tennis__art { font: inherit; color: #fff; cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: 0.5rem; padding: 0.375rem 0.75rem; min-width: 4.5rem; min-height: 2.75rem; display: grid; justify-items: center; position: relative; }
+.tco-tennis__art span { font-size: 0.6875rem; color: rgba(255, 255, 255, 0.7); }
+.tco-tennis__art kbd { position: absolute; top: 0.125rem; right: 0.25rem; font: inherit; font-size: 0.625rem; color: rgba(255, 255, 255, 0.5); }
+.tco-tennis__art:hover { background: rgba(255, 255, 255, 0.1); }
+.tco-tennis__art[aria-pressed="true"] { background: var(--sapBrandColor, #f28c00); color: #111; }
+.tco-tennis__art[aria-pressed="true"] span, .tco-tennis__art[aria-pressed="true"] kbd { color: rgba(0, 0, 0, 0.7); }
+.tco-tennis__art--netz { margin-left: 0.375rem; border-color: rgba(255, 255, 255, 0.25); }
+@media (max-width: 700px), (pointer: coarse) { .tco-tennis__art kbd { display: none; } }
+@media (max-width: 700px) {
+  .tco-tennis__art { min-width: 0; flex: 1; padding: 0.375rem 0.125rem; font-size: 0.6875rem; overflow: hidden; }
+  .tco-tennis__art span { display: none; }
+  .tco-tennis__art--netz { margin-left: 0; }
+  .tco-tennis__knoepfe { gap: 0.25rem; }
+  .tco-tennis__karte--ende { padding: 0.75rem; font-size: 0.8125rem; }
+  .tco-tennis__arten { width: 100%; }
+  .tco-tennis__stand { min-width: 0; font-size: 0.8125rem; }
+  .tco-tennis__coach { top: auto; bottom: 7.25rem; }
+  .tco-tennis__hinweis { bottom: 5.25rem; font-size: 0.75rem; }
+  .tco-tennis__coach .tco-tennis__karte { font-size: 0.8125rem; padding: 0.5rem; }
+  .tco-tennis__hinweis--klein { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .tco-tennis__frist > div { transition: none; } }
+
+/* ---------- Club-Tour: Figur-Vorschau und Zuschauen (3D) ---------- */
+.tco-tour-figur { position: relative; width: 100%; min-width: 8rem; }
+.tco-tour-figur > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tco-tour-figur__fehler { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0.5rem; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
+.tco-tennis__tafel { min-width: 14rem; padding: 0; overflow: hidden; gap: 0; }
+.tco-tennis__tafel-kopf { display: flex; justify-content: space-between; gap: 1rem; padding: 0.125rem 0.625rem; background: var(--sapBrandColor, #f28c00); color: #111; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.tco-tennis__tafel .tco-tennis__stand-zeile { padding: 0.1875rem 0.625rem; }
+.tco-tennis__tafel .tco-tennis__stand-zeile + .tco-tennis__stand-zeile { border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.tco-tennis__tafel .tco-tennis__stand-zeile[data-sieger="true"] .tco-tennis__name { font-weight: 700; }
+.tco-tennis__tafel .tco-tennis__name { max-width: 13rem; }
+.tco-tennis__tafel .tco-tennis__satz { color: rgba(255, 255, 255, 0.7); }
+.tco-tennis__tafel .tco-tennis__satz[data-gewonnen="true"], .tco-tennis__tafel .tco-tennis__satz--laeuft { color: #fff; }
+.tco-tennis__tafel .tco-tennis__stand-fuss { padding: 0.125rem 0.625rem 0.25rem; margin: 0; }
+.tco-tennis__tempo { display: flex; gap: 0.125rem; }
+.tco-tennis__spulen { height: 0.375rem; border-radius: 0.1875rem; background: rgba(255, 255, 255, 0.18); overflow: hidden; min-width: 14rem; }
+.tco-tennis__spulen > div { height: 100%; background: var(--sapBrandColor, #f28c00); transform-origin: left; }
+.tco-tennis__ergebnis { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.tco-tennis__statistik { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tco-tennis__statistik td, .tco-tennis__statistik th { padding: 0.1875rem 0.375rem; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.tco-tennis__statistik thead th, .tco-tennis__statistik thead td { border-top: 0; font-size: 0.75rem; color: rgba(255, 255, 255, 0.75); }
+.tco-tennis__statistik thead th:first-child, .tco-tennis__statistik td:first-child { text-align: left; width: 30%; }
+.tco-tennis__statistik thead th:last-child, .tco-tennis__statistik td:last-child { text-align: right; width: 30%; }
+.tco-tennis__statistik tbody th { font-weight: 400; color: rgba(255, 255, 255, 0.75); text-align: center; }
+@media (max-width: 700px) { .tco-tennis__tafel { min-width: 0; } .tco-tennis__tafel .tco-tennis__name { max-width: 7.5rem; } }

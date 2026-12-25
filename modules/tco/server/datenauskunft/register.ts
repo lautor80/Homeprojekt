@@ -369,6 +369,16 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'tour_spieler', gruppe: G.sport, titel: 'Club-Tour: Tour-Spieler', tabelle: 'tco.tour_spieler', bezug: 'adrnr', art: 'adrnr',
+    felder: [
+      { spalte: 'name', titel: 'Name des Tour-Spielers' }, { spalte: 'angelegt_am', titel: 'Angelegt am', art: 'zeitpunkt' },
+      { spalte: 'punkte_frei', titel: 'Freie Trainingspunkte' },
+      { spalte: 'turniere', titel: 'Gespielte Turniere', sql: '(select count(*) from tco.tour_punkte p where p.spieler_id = t.id)' },
+      { spalte: 'ranglistenpunkte', titel: 'Ranglistenpunkte (alle Turniere)', sql: '(select coalesce(sum(p.punkte), 0) from tco.tour_punkte p where p.spieler_id = t.id)' },
+    ],
+    hinweis: 'Spielstand der Club-Tour (Simulator): Fähigkeiten, Aussehen, Meldungen und Spiele des Tour-Spielers stehen in der App „Club-Tour“.',
+  },
+  {
     id: 'spielpartner_anfragen', gruppe: G.platz, titel: 'Spielpartner: gesendete Anfragen', tabelle: 'tco.sp_anfragen', bezug: 'von_benutzer', art: 'benutzer', sortierung: 't.id',
     felder: [{ spalte: 'created_at', titel: 'Gesendet am', art: 'zeitpunkt' }, { spalte: 'nachricht', titel: 'Nachricht' }],
   },

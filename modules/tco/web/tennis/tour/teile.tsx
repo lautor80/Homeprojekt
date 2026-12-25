@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react';
+import type { Kategorie } from './regeln';
+
+/** Club-Tour – kleine Bausteine, die mehrere Reiter brauchen: Karte, Auswahl-Chips, Balken, Turnier-Marke */
+export function Karte({ titel, zusatz, children, className = '', rechts }: { titel?: string; zusatz?: string; children: ReactNode; className?: string; rechts?: ReactNode }) {
+  return (
+    <section className={`tco-tour-karte ${className}`} aria-label={titel}>
+      {titel && <header className="tco-tour-karte__kopf"><h3>{titel}</h3>{zusatz && <span className="tco-tour-leise">{zusatz}</span>}{rechts && <span className="tco-tour-karte__rechts">{rechts}</span>}</header>}
+      {children}
+    </section>
+  );
+}
+
+/** Auswahl genau eines Werts als Chips (Radiogruppe, mit Pfeiltasten bedienbar) */
+export function Wahl<T extends string | number>({ titel, wert, werte, onWahl, farben }: { titel: string; wert: T; werte: [T, string][]; onWahl: (w: T) => void; /** Farbfelder statt Text */ farben?: string[] }) {
+  const taste = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const i = werte.findIndex(([w]) => w === wert), n = werte[(i + d + werte.length) % werte.length];
+    onWahl(n[0]);
+    const knoepfe = e.currentTarget.querySelectorAll<HTMLButtonElement>('button');
+    knoepfe[(i + d + werte.length) % werte.length]?.focus();
+  };
+  return (
+    <div className="tco-tour-wahl">
+      <span className="tco-tour-wahl__titel">{titel}</span>
+      <div role="radiogroup" aria-label={titel} className="tco-tour-chips" onKeyDown={taste}>
+        {werte.map(([w, text], i) => (
+          <button key={String(w)} type="button" role="radio" aria-checked={w === wert} tabIndex={w === wert ? 0 : -1} title={farben ? text : undefined} aria-label={farben ? text : undefined}
+                  className={farben ? 'tco-tour-farbe' : 'tco-tour-chip'} style={farben ? { background: farben[i] } : undefined} onClick={() => onWahl(w)}>
+            {farben ? null : text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Balken 0..1 mit Beschriftung; `art` färbt ihn */
+export function Balken({ name, anteil, text, art = 'marke' }: { name: string; anteil: number; text: string; art?: 'marke' | 'gut' | 'ruhig' }) {
+  const a = Math.max(0, Math.min(1, anteil));
+  return (
+    <div className="tco-tour-balken" role="meter" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(a * 100)} aria-valuetext={text}>
+      <span className="tco-tour-balken__name">{name}</span><span className="tco-tour-balken__text">{text}</span>
+      <div className="tco-tour-balken__bahn"><div data-art={art} style={{ width: `${a * 100}%` }} /></div>
+    </div>
+  );
+}
+
+/** Turnierkategorie als Marke (250, 500, 1000, 2000) */
+export function KatMarke({ kat }: { kat: Kategorie }) {
+  return <span className="tco-tour-kat" data-kat={kat} aria-label={`Kategorie ${kat}`}>{kat}</span>;
+}
