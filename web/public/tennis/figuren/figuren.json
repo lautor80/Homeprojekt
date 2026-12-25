@@ -1,0 +1,72 @@
+{
+ "quelle": "ara3d 0.34.0 (MakeHuman, CC0)",
+ "hoehe": {
+  "mann": 1.799,
+  "frau": 1.675
+ },
+ "haut": {
+  "mann": [
+   {
+    "datei": "haut-mann-hell",
+    "farbe": "#d7977c"
+   },
+   {
+    "datei": "haut-mann-mittel",
+    "farbe": "#c38f79"
+   },
+   {
+    "datei": "haut-mann-dunkel",
+    "farbe": "#674635"
+   }
+  ],
+  "frau": [
+   {
+    "datei": "haut-frau-hell",
+    "farbe": "#d39e85"
+   },
+   {
+    "datei": "haut-frau-mittel",
+    "farbe": "#d19a86"
+   },
+   {
+    "datei": "haut-frau-dunkel",
+    "farbe": "#6b4635"
+   }
+  ]
+ },
+ "frisuren": {
+  "mann": [
+   "kurz",
+   "locken",
+   "zopf",
+   "pferdeschwanz",
+   "lang",
+   "bob",
+   "dutt"
+  ],
+  "frau": [
+   "kurz",
+   "locken",
+   "zopf",
+   "pferdeschwanz",
+   "lang",
+   "bob",
+   "dutt"
+  ]
+ },
+ "teile": {
+  "mann": [
+   "kurzarm",
+   "langarm",
+   "shorts",
+   "hose"
+  ],
+  "frau": [
+   "kurzarm",
+   "langarm",
+   "shorts",
+   "hose",
+   "rock"
+  ]
+ }
+}

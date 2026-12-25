@@ -1,0 +1,40 @@
+{
+  "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "name": "frau",
+    "gender": 0,
+    "seed": 7,
+    "age": 0.42,
+    "muscle": 0.62,
+    "weight": 0.42,
+    "height": 0.6,
+    "proportions": 0.8,
+    "african": 0,
+    "asian": 0,
+    "caucasian": 1,
+    "skin": "auto",
+    "eyes": "brown",
+    "hairTint": "#ffffff",
+    "hair": "none",
+    "outfit": "none",
+    "underwear": false,
+    "top": "none",
+    "bottom": "none",
+    "shoes": "sneakers",
+    "accessories": [],
+    "garmentStyles": {
+      "sneakers": {
+        "pattern": "nappa",
+        "color": "#ffffff",
+        "color2": "#ffffff"
+      }
+    },
+    "detail": "medium",
+    "rig": "game",
+    "faceBones": false,
+    "faceShapes": false,
+    "expression": "neutral"
+  }
+}
