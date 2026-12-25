@@ -118,6 +118,7 @@ const Spielberichte = nachSeite(() => import('./sport/Spielberichte'), 'Spielber
 const Spielbericht = nachSeite(() => import('./sport/Spielbericht'), 'Spielbericht');
 const MeineMannschaftsmeldung = nachSeite(() => import('./mannschaftsmeldung/MeineMannschaftsmeldung'), 'MeineMannschaftsmeldung');
 const Anmeldematrix = nachSeite(() => import('./mannschaftsmeldung/Anmeldematrix'), 'Anmeldematrix');
+const DoppelCheck = nachSeite(() => import('./doppel/DoppelCheck'), 'DoppelCheck');
 const Rueckmeldungen = nachSeite(() => import('./rueckmeldungen/Rueckmeldungen'), 'Rueckmeldungen');
 const SpielpartnerFinden = nachSeite(() => import('./spielpartner/SpielpartnerFinden'), 'SpielpartnerFinden');
 const Arbeitsstunden = nachSeite(() => import('./arbeitsstunden/Arbeitsstunden'), 'Arbeitsstunden');
@@ -458,6 +459,7 @@ const mod: WebModule = {
             { text: 'Spielberichte', icon: 'form', path: '/tco/spielberichte', permission: 'tco.spielbericht:display' },
             { text: 'Anmeldematrix', icon: 'table-view', path: '/tco/anmeldematrix', permission: 'tco.anmeldematrix:display' },
             { text: 'Rückmeldungen', icon: 'employee-approvals', path: '/tco/rueckmeldungen', permission: 'tco.rueckmeldungen:display' },
+            { text: 'Doppel-Check', icon: 'compare', path: '/tco/doppel-check', permission: 'tco.doppelcheck:display' },
           ],
         },
         {
@@ -614,6 +616,7 @@ const mod: WebModule = {
     { path: '/tco/meine-arbeitsstunden', component: MeineArbeitsstunden, permission: 'tco.arbeitsstunden:melden' },
     { path: '/tco/meine-aufgaben', component: MeineAufgaben, permission: 'tco.vorstand:helfer|tco.vorstand:display' },
     { path: '/tco/anmeldematrix', component: Anmeldematrix, permission: 'tco.anmeldematrix:display' },
+    { path: '/tco/doppel-check', component: DoppelCheck, permission: 'tco.doppelcheck:display' },
     { path: '/tco/rueckmeldungen', component: Rueckmeldungen, permission: 'tco.rueckmeldungen:display' },
     { path: '/tco/teilnehmer', component: Teilnehmer, permission: 'tco.teilnehmer:display' },
     { path: '/tco/upload', component: Upload, permission: 'tco.upload:execute' },
@@ -702,6 +705,7 @@ const mod: WebModule = {
     { text: 'Spielberichte', subtitle: 'Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU, Spielbericht erfassen, freigeben, einreichen', icon: 'form', path: '/tco/spielberichte', permission: 'tco.spielbericht:display' },
     { text: 'Anmeldematrix', subtitle: 'Mannschaftsmeldung je Saison: fest, Ersatz oder nicht – je Mitglied und Mannschaft', icon: 'table-view', path: '/tco/anmeldematrix', permission: 'tco.anmeldematrix:display' },
     { text: 'Rückmeldungen', subtitle: 'Wer kommt? Zu- und Absagen zu Medenspielen, Mannschafts- und Jugendterminen, Events – erinnern, Ersatz anfragen', icon: 'employee-approvals', path: '/tco/rueckmeldungen', permission: 'tco.rueckmeldungen:display' },
+    { text: 'Doppel-Check', subtitle: 'Bisherige Doppel des Gegners mit Bilanz und wahrscheinlicher Aufstellung – nach Anwesenden und Spielstand', icon: 'compare', path: '/tco/doppel-check', permission: 'tco.doppelcheck:display' },
     { text: 'Teilnehmer Jugendtraining', subtitle: 'Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display', kpi: kpiTeilnehmer },
     { text: 'Schnuppertraining', subtitle: 'Anmeldungen, Einheiten, Beitrittslink', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display', kpi: kpiSchnupper },
     { text: 'Trainingsplan erstellen', subtitle: 'Jahreskalender Jugendtraining: Vorgaben, Sondertermine, Freigabe, Ausdruck', icon: 'date-time', path: '/tco/trainingsplan', permission: 'tco.trainingsplan:edit' },

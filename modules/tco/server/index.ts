@@ -83,6 +83,7 @@ import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
 import { gutscheinRoutes, P_GS } from './gutschein/routes.js';
 import { P_OZ, zahlungRoutes } from './zahlung/routes.js';
 import { P_RM, rueckmeldungenRoutes } from './rueckmeldungen/routes.js';
+import { P_DC, doppelCheckRoutes } from './doppel/routes.js';
 import { lsvsRoutes, P_LSVS } from './lsvs/routes.js';
 import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
 import { P_SB, spielberichtRoutes } from './sport/spielbericht-routes.js';
@@ -265,6 +266,7 @@ async function routes(app: FastifyInstance) {
   await spielberichtRoutes(app);
   await mannschaftsmeldungRoutes(app);
   await rueckmeldungenRoutes(app);
+  await doppelCheckRoutes(app);
   await spielpartnerRoutes(app);
   await arbeitsstundenRoutes(app);
   await analyseRoutes(app);
@@ -427,6 +429,8 @@ const tco: ServerModule = {
     { area: 'Sport', app: 'Rückmeldungen', id: P_RM.mannschaften, text: 'Rückmeldungen aller Mannschaften (Sportwart, Jugendwart): Medenspiele und Mannschaftstermine der Erwachsenen und der Jugend, Ansicht je Person, automatische Erinnerung einstellen', requires: [P_RM.display] },
     { area: 'Sport', app: 'Rückmeldungen', id: P_RM.jugend, text: 'Rückmeldungen zu Jugendtraining und Jugend-Events (Jugendwart)', requires: [P_RM.display] },
     { area: 'Sport', app: 'Rückmeldungen', id: P_RM.alle, text: 'Rückmeldungen zu allen Terminen des Vereinskalenders (Vorstand): auch Veranstaltungen, Arbeitseinsätze und Sitzungen, automatische Erinnerung einstellen', requires: [P_RM.display] },
+    { area: 'Sport', app: 'Doppel-Check', id: P_DC.display, text: 'Doppel-Check öffnen: bisherige Doppel des Gegners mit Bilanz und wahrscheinlicher Aufstellung – Mannschaftsführer sehen die Gegner ihrer eigenen Mannschaften (Rolle „Mannschaftsführer“ in der Mitgliedergruppe); neue Spielberichte aus nuLiga laden' },
+    { area: 'Sport', app: 'Doppel-Check', id: P_DC.alle, text: 'Doppel-Check für die Gegner aller Mannschaften der Aktiven und Senioren (Sportwart), geladene Doppel eines Gegners oder alle löschen', requires: [P_DC.display] },
 
     { area: 'Jugend', app: 'Teilnehmer Jugendtraining', id: P_TN.display, text: 'Teilnehmer Jugendtraining anzeigen' },
     { area: 'Jugend', app: 'Teilnehmer Jugendtraining', id: P_TN.edit, text: 'Trainingszeiten der Teilnehmer je Saison (Sommer/Winter) pflegen: Wochentage Mo–So mit Uhrzeit, Zeiten aus einer anderen Saison übernehmen', requires: [P_TN.display] },

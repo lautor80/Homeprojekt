@@ -63,6 +63,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Jugend', app: 'Schnuppertraining', tabellen: ['schnupper*'] },
   // Sport
   { bereich: 'Sport', app: 'Spielberichte', tabellen: ['sb_*'] },
+  { bereich: 'Sport', app: 'Doppel-Check', tabellen: ['dc_*'] },
   { bereich: 'Sport', app: 'Spielerdaten (nuLiga)', tabellen: ['nuliga_*', 'mitglieder_lk'] },
   { bereich: 'Sport', app: 'LSVS-Bestandsmeldung', tabellen: ['lsvs_*'] },
   { bereich: 'Sport', app: 'Turniere', tabellen: ['turnier*'] },
