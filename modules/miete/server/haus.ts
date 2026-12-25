@@ -6,7 +6,8 @@ import { bereichVon } from './zugriff.js';
 
 /**
  * Gewähltes Haus einer Anfrage (20.12.2026): Die Oberfläche schickt es je Browser-Tab im Kopf `x-miete-haus` mit
- * (Links zum Öffnen in neuem Tab als `?haus=`). Ohne Angabe gilt das erste Haus – so bleibt alles wie bisher, solange es
+ * (Links zum Öffnen in neuem Tab als `?haus=`; steht es in der Adresse, gilt es vor dem Kopf – so sichert die Übersicht
+ * Zählerstände mehrerer Häuser auf einmal). Ohne Angabe gilt das erste Haus – so bleibt alles wie bisher, solange es
  * nur ein Haus gibt. Ein angegebenes, nicht (mehr) vorhandenes Haus ist ein Fehler statt eines stillen Wechsels, damit nichts
  * im falschen Haus landet.
  */
@@ -14,7 +15,7 @@ export const HAUS_KOPF = 'x-miete-haus';
 
 export async function hausVon(req: FastifyRequest): Promise<Haus> {
   const kopf = req.headers[HAUS_KOPF];
-  const roh = (Array.isArray(kopf) ? kopf[0] : kopf) ?? (req.query as Record<string, unknown> | undefined)?.haus;
+  const roh = (req.query as Record<string, unknown> | undefined)?.haus || (Array.isArray(kopf) ? kopf[0] : kopf);
   const hs = await haeuserFuer(req);
   if (!hs.length) throw await bereichVon(req) ? new BusinessError('Du siehst hier nichts: Dein Zugang ist beendet, oder du bist noch keinem Mietverhältnis zugeordnet. Bei Fragen wende dich an deinen Vermieter.', 403) : new BusinessError('Es ist noch kein Haus angelegt.');
   if (roh === undefined || roh === null || roh === '') return hs[0];

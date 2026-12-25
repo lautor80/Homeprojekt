@@ -14,7 +14,7 @@ import { heute } from '@core/datum';
 import { fotoVerkleinern } from '@core/foto';
 import { DIALOG_BREITE } from '@core/geraet';
 import { toast } from '@core/toast';
-import { fotoAuswerten, type BildZeile, type FotoWerte } from '../../../../server/src/zaehlerfoto';
+import { fotoAuswerten, istEinspeisung, type BildZeile, type FotoWerte } from '../../../../server/src/zaehlerfoto';
 import type { Pruefung, StandArt } from '../../../../server/src/zaehlerstand';
 
 /**
@@ -133,7 +133,7 @@ export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE,
   const gelesen: FotoWerte | null = fotoText ? fotoAuswerten(fotoText, zaehler, zid || null) : null;
 
   /** Anzeige zeigt die Einspeisung, der Zähler ist aber keiner für Einspeisung: Stand nicht eintragen */
-  const falschesRegister = (w: FotoWerte, id: number) => w.einspeisung && !/einspeis/i.test(zaehler.find((x) => x.id === id)?.titel ?? '');
+  const falschesRegister = (w: FotoWerte, id: number) => w.einspeisung && !istEinspeisung(zaehler.find((x) => x.id === id)?.titel);
 
   /** Vorschlag aus dem Foto übernehmen: den Zähler nur, wenn noch keiner gewählt ist, den Stand nur in ein leeres Feld */
   function uebernehmen(zeilen: BildZeile[], gewaehlt: number) {
