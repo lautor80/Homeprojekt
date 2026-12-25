@@ -191,6 +191,11 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
   };
 }
 
+/** Ausgewertete Zähler, die der Benutzer sehen darf. Das Balkonkraftwerk gehört dem ganzen Haus – auf Wohnungen beschränkt nicht im Trend. */
+function zaehlerFuerSicht<T extends { einheit_id: number | null; trend: (Trend & { pv: (number | null)[] | null }) | null }>(zs: T[], w: Wohnbereich | null): T[] {
+  return w ? zs.filter((z) => zaehlerSichtbar(w, z.einheit_id)).map((z) => ({ ...z, trend: z.trend ? { ...z.trend, pv: null } : null })) : zs;
+}
+
 /** Arbeitsvorrat: Kündigungsfristen, Preiserhöhungen, Lücken und fehlende Ablesungen zum Wechselstichtag */
 export async function versorgungAufgaben(req: FastifyRequest, o: number, name = '', q = ''): Promise<Aufgabe[]> {
   if (!can(req, PV.display)) return [];
@@ -249,17 +254,26 @@ export function versorgungRoutes(app: App) {
     return { zeilen, ersetzt };
   });
 
+  const jahrVon = (req: FastifyRequest) => z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query).jahr;
   app.get('/versorgung', { preHandler: requireAuth(PV.display) }, async (req) => {
-    const { jahr } = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(+tagHeute().slice(0, 4)) }).parse(req.query);
+    const jahr = jahrVon(req);
     const o = await hausId(req);
     const w = await wohnungen(req, o);
     const d = await auswertung(o, jahr, w);
     if (!w) return d;
     // auf Wohnungen beschränkt: Zähler der Wohnung und des Hauses ohne Wohnung mit ihren Verträgen
-    // Balkonkraftwerk gehört dem ganzen Haus – auf Wohnungen beschränkt nicht im Trend
-    const zs = d.zaehler.filter((z) => zaehlerSichtbar(w, z.einheit_id)).map((z) => ({ ...z, trend: z.trend ? { ...z.trend, pv: null } : null }));
+    const zs = zaehlerFuerSicht(d.zaehler, w);
     const ids = new Set(zs.map((z) => z.id));
     return { ...d, zaehler: zs, vertraege: d.vertraege.filter((v) => ids.has(v.zaehler_id)) };
+  });
+
+  /** App „Zähler“ (25.12.2026, Torsten): Verbrauchsdiagramm je Zähler – derselbe Trend wie bei den Versorgungsverträgen, ohne Verträge und Preise */
+  app.get('/zaehler/trends', { preHandler: requireAuth('miete.zaehler:display') }, async (req) => {
+    const jahr = jahrVon(req);
+    const o = await hausId(req);
+    const w = await wohnungen(req, o);
+    const d = await auswertung(o, jahr, w);
+    return { jahr, zaehler: zaehlerFuerSicht(d.zaehler, w).map((x) => ({ id: x.id, masseinheit: x.masseinheit, trend: x.trend })) };
   });
 
   /** Kostenart des Zählers vorschlagen: die Kostenart, deren Hauptzähler er ist */

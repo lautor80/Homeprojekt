@@ -199,7 +199,7 @@ Favoriten bleiben je App; wer nur eine davon sehen darf, sieht sie unter ihrem e
 | **Übersicht** | `miete.uebersicht:display` | Reiter **Zu erledigen**: alle Häuser auf einmal, siehe [Übersicht und automatische Mieten](#übersicht-und-automatische-mieten). Reiter **Jahr in Zahlen** (gewähltes Haus): je Monat Kaltmiete Soll/Ist, NK-Abschlag Soll/Ist, umlagefähige Kosten, davon Anteil der Mieter, **NK-Deckung** (Abschläge − Kostenanteil der Mieter), nicht umlagefähige Kosten, Ergebnis. Mietkonto je Mietverhältnis (Soll bis heute, gezahlt, davon angenommen, offen). |
 | **Mieteinnahmen** | `miete.zahlungen:display` / `:edit` | Eingang erfassen mit Leistungsmonat; Aufteilung wird aus dem Soll vorgeschlagen (Teilzahlung im Verhältnis, Überzahlung zur Miete) und lässt sich ändern. **Monat buchen**: für alle Mietverhältnisse den Eingang in Höhe des Solls erfassen (Dauerauftrag). **In den Folgemonat kopieren** (Kopiersymbol je Zeile): Leistungsmonat und Eingangsdatum +1 Monat, Betrag, Aufteilung und Notiz vorbelegt; ändert sich der Betrag, bleibt die Kaltmiete gleich und die Abweichung geht in den Nebenkosten-Abschlag. |
 | **Laufende Kosten** | `miete.kosten:display` / `:edit` | Reiter **Kosten** (Belege), **Wiederkehrend** (siehe *Wiederkehrende Kosten*) und **Versorgungsverträge** (monatlich berechnet, nur wenn vorhanden) – es rollt nur die Tabelle im Reiter, nicht die Seite. Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
-| **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
+| **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand; **Verbrauchsdiagramm** je Zähler (siehe [Diagramm in der App Zähler](#diagramm-in-der-app-zähler)). |
 | **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
 | **Balkonkraftwerk** | `miete.pv:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Reiter *Erzeugung / Netzbezug / Zusammen / Jahre / Monate / Trend / Tage*, **Anker-Export importieren**. Kachel auf der Startseite mit der Erzeugung des laufenden Jahres gegen das Vorjahr. |
 | **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG. Der Ablauf vom Prüfen bis zum Versand: siehe [Jahresabrechnung in fünf Schritten](#jahresabrechnung-in-fünf-schritten). |
@@ -520,7 +520,7 @@ In der App *Zähler* das Haus wählen und beim Stromzähler auf das Stecker-Symb
 
 ## Trend (Prognose mit Saisonprofil)
 
-Stand 20.12.2026 (Torsten, Mockup `Konzepte/trend/`). Zeigt je Zähler (Versorgungsverträge) und für das Balkonkraftwerk, wie sich
+Stand 25.12.2026 (Torsten, Mockup `Konzepte/trend/`). Zeigt je Zähler (Apps *Zähler* und *Versorgungsverträge*) und für das Balkonkraftwerk, wie sich
 das Jahr voraussichtlich entwickelt. Rechenkern `modules/miete/server/trend.ts`, Diagramm `modules/miete/web/TrendDiagramm.tsx`.
 
 - **Eigene Erfahrung zuerst**: Saisonprofil (Anteil je Monat) aus den vollständigen eigenen Jahren, gemischt mit einem
@@ -529,7 +529,7 @@ das Jahr voraussichtlich entwickelt. Rechenkern `modules/miete/server/trend.ts`,
   das BDEW-Standardlastprofil Haushalt, Balkonkraftwerk = typischer PV-Jahresgang, sonst gleichmäßig (`profilArt`).
 - **Aktuelle Entwicklung**: bisher im Jahr ÷ Anteil, der laut Profil bis zur letzten Ablesung üblich ist.
 - **Prognose** = Anteil × aktuelle Entwicklung + (1 − Anteil) × Vorjahr – früh im Jahr zählt das Vorjahr, später das Jahr selbst.
-  **Spanne**: dieselbe Hochrechnung mit dem Profil jedes einzelnen Erfahrungsjahres (ab zwei Jahren).
+  **Spanne**: dieselbe Prognose mit dem Profil jedes einzelnen Erfahrungsjahres (ab zwei Jahren); die Prognose liegt immer darin.
 - Zwischen zwei Ablesungen wird der Verbrauch für den Trend nach dem Standardprofil auf die Tage verteilt (nicht gleichmäßig).
 - **Balkonkraftwerk im Haus** (Saarlouis): Der Stromzähler misst den Netzbezug, der Ertrag ist darin schon abgezogen. Als Erfahrung
   zählen deshalb nur Jahre nach dem Einbau (erstes volles Jahr nach dem ersten PV-Tag); im Diagramm steht der selbst genutzte
@@ -539,11 +539,31 @@ das Jahr voraussichtlich entwickelt. Rechenkern `modules/miete/server/trend.ts`,
   laufenden Jahres nicht und bleibt deshalb stehen; über dem Diagramm steht die Abweichung bis zur letzten Ablesung in Prozent.
   Zuschaltbar (Vorgabe aus): Linie **aktualisierte Schätzung** = Prognose des Jahres nach demselben Saisonprofil; sie zeigt,
   wie weit die Ablesungen die errechnete Kurve verschieben (aufgelaufen mit Spanne).
+  Gibt es weder ein volles Vorjahr noch einen Plan, wird ein nur teilweise abgelesenes Vorjahr nach dem Saisonprofil auf das ganze Jahr
+  hochgerechnet, sofern die Ablesungen mindestens ein Viertel des üblichen Jahresverbrauchs abdecken. Das gilt nur für die Kurve;
+  Prognose, Hochrechnung und Kosten bleiben davon unberührt.
 - **Wirkung**: Diagramm *Trend <Jahr>* je Zählerkarte (je Monat / aufgelaufen, Vorjahr, Plan nach Saison verteilt); die
   **Hochrechnung** der Kosten schätzt den Rest des Jahres nach dem Trend statt gleichmäßig; **Verbrauch gegen Plan** vergleicht die
   Prognose des Jahres mit dem geplanten Jahresverbrauch (Warnung ab 10 %, von Torsten bestätigt). Balkonkraftwerk: Kennzahl
   *Prognose* und Reiter *Trend*.
 - Tests: `server/test/miete_trend.test.ts`.
+
+### Diagramm in der App Zähler
+
+Jede Zählerkarte (auch Unter- und Gemeinschaftszähler) zeigt über den Ablesungen dasselbe Diagramm wie die Versorgungsverträge:
+
+![Zählerkarte mit errechneter Kurve, Verbrauch laut Ablesungen und aktualisierter Schätzung](miete/bilder/zaehler-diagramm.png)
+
+- **Errechnete Kurve** (durchgezogen): was zu erwarten war. **Balken**: Verbrauch laut deinen Ablesungen. **Aktualisierte Schätzung**
+  (gestrichelt): die Kurve, angepasst um die bisherige Abweichung. Sie ist hier gleich eingeschaltet und lässt sich abwählen.
+- Über dem Diagramm steht die **Abweichung** bis zur letzten Ablesung in Prozent, im Hinweis zum Balken die des Monats (nur für
+  vollständige Monate). *Aufgelaufen* summiert die Monate.
+- Das **Jahr** wählst du oben auf der Seite; es gilt für alle Zähler. Gaszähler mit Brennwert und Zustandszahl rechnen in kWh.
+- **Fehlt etwas**, sagt die Karte, was: Balken brauchen zwei Ablesungen; die Kurve braucht Ablesungen über einige Monate des Vorjahres oder
+  einen geplanten Jahresverbrauch im Versorgungsvertrag.
+- **Rechte**: `miete.zaehler:display` genügt. Wer auf Wohnungen beschränkt ist, sieht nur deren Zähler und die des Hauses, ohne Balkonkraftwerk;
+  wer nur Zählerstände erfassen darf, sieht keine Diagramme.
+- Technik: `GET /zaehler/trends?jahr=` (`versorgung-routes.ts`), Tests `miete_versorgung_db.test.ts` und `miete_zugriff_db.test.ts`.
 
 ## Verteilerschlüssel
 

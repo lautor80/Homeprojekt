@@ -116,6 +116,10 @@ test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine
   assert.deepEqual(ok(await nils('GET', `${M}/vertraege`)).map((v: any) => v.id), [vEg]);
   assert.deepEqual(ok(await nils('GET', `${M}/zahlungen?jahr=2026`)).map((z: any) => z.vertrag_id), [vEg]);
   const vs = ok(await nils('GET', `${M}/versorgung?jahr=2026`));
+  // Verbrauchsdiagramme der App „Zähler“: dieselben Zähler wie in der Liste, ohne das Balkonkraftwerk des Hauses
+  const tr = ok(await nils('GET', `${M}/zaehler/trends?jahr=2026`)).zaehler;
+  assert.deepEqual(tr.map((x: any) => x.id).sort(), ok(await nils('GET', `${M}/zaehler`)).map((x: any) => x.id).sort());
+  assert.ok(tr.every((x: any) => !x.trend?.pv));
   assert.deepEqual(vs.zaehler.map((z: any) => z.id).sort(), [zEg, zHaus].sort());
   assert.equal(vs.vertraege.length, 0, 'Vertrag des OG bleibt verborgen');
 
