@@ -234,8 +234,7 @@ export function mieterwechselRoutes(app: App) {
   app.put('/vertraege/:id/zugang', { preHandler: requireAuth(STAMM.edit) }, async (req) => {
     const { id } = idParam.parse(req.params);
     const { gesperrt_ab } = z.object({ gesperrt_ab: datumOpt }).parse(req.body);
-    await zugriffPflegen(req);
-    await vertragHaus(id);
+    await vertragHaus(id); // wer das Haus ganz sieht, darf den Zugang des Mieters beenden (geprüft in zugriffPruefen)
     await change(req, (tx) => tx`update miete.zugriff set gesperrt_ab = ${gesperrt_ab} where vertrag_id = ${id}`);
     return { ok: true };
   });

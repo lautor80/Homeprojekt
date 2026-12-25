@@ -131,7 +131,7 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
   }
   if (!w && h.nutzung === 'vermietet' && can(req, P.stammEdit)) out.push(...await wechselAufgaben(o, name, haeuser.length > 1 ? `&haus=${o}` : '', !(await bereichVon(req))));
   // Mieter: nur die Zähler der Wohnung, Absprung auf ihre Seite
-  const mieter = !!w && can(req, P.meine);
+  const mieter = !!w?.mietzeiten && can(req, P.meine);
   if ((mieter || can(req, P.zaehlerDisplay)) && heute <= `${jahr}-02-28`) {
     // Zum Jahreswechsel braucht die Abrechnung eine Ablesung je Zähler (bis zwei Wochen um den 31.12.)
     for (const z of (await zaehlerLesen(o)).filter((x) => x.aktiv && (!mieter || x.einheit_id !== null) && zaehlerSichtbar(w, x.einheit_id) && inZeiten(sichtZeiten(w, x.einheit_id), heute) && inZeiten(sichtZeiten(w, x.einheit_id), `${jahr - 1}-12-31`))) {
@@ -185,7 +185,7 @@ const mod: ServerModule = {
   kiAbrufAktiv: () => funktionAktiv('miete.kiverbrauch.abruf'),
   permissions: [
     { area: 'Vermietung', app: 'Übersicht', id: P.uebersicht, text: 'Monatsübersicht anzeigen: Mieteinnahmen (Kaltmiete und Abschläge) gegen laufende Kosten, offene Mieten' },
-    { area: 'Vermietung', app: 'Meine Wohnung', id: P.meine, text: 'Seite für Mieter: eigene Zähler, Verbrauch, Nebenkosten und verschickte Abrechnungen der eigenen Mietzeit. Zuordnung unter Haus und Mieter → Zugriff; zum Ablesen dazu „Nur Zählerstände erfassen“' },
+    { area: 'Vermietung', app: 'Meine Wohnung', id: P.meine, text: 'Seite für Mieter: eigene Zähler, Verbrauch, Nebenkosten und verschickte Abrechnungen der eigenen Mietzeit. Wer dieses Recht hat und nicht selbst pflegt, sieht in der Vermietung nur, was ihm unter Haus und Mieter → Zugriff zugeordnet ist, ohne Zuordnung nichts; zum Ablesen dazu „Nur Zählerstände erfassen“' },
     { area: 'Vermietung', app: 'Mieteinnahmen', id: P.zahlungenDisplay, text: 'Mieteingänge anzeigen' },
     { area: 'Vermietung', app: 'Mieteinnahmen', id: P.zahlungenEdit, text: 'Mieteingänge erfassen, aufteilen (Kaltmiete/Nebenkosten) und löschen', requires: [P.zahlungenDisplay] },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammDisplay, text: 'Haus, Wohnungen, Mietverhältnisse und Kostenarten anzeigen' },
@@ -1032,7 +1032,7 @@ const mod: ServerModule = {
         return { ergebnis };
       });
     });
-    app.delete('/ablesungen/:id', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
+    app.delete('/ablesungen/:id', { preHandler: requireAuth() }, async (req) => {
       const { id } = idParam.parse(req.params);
       const { reason } = grund.parse(req.body ?? {});
       const o = await hausId(req);

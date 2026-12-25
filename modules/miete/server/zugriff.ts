@@ -64,6 +64,8 @@ export function vertragSichtbar(w: Wohnbereich | null, v: { id: number; einheit_
   const zeiten = w.mietzeiten?.get(v.einheit_id);
   return w.has(v.einheit_id) && (!zeiten || zeiten.some((z) => z.vertrag_id === v.id));
 }
+/** Mietverhältnisse, denen der Benutzer selbst zugeordnet ist (nicht: ganze Wohnung oder ganzes Haus) */
+export const eigeneVertraege = (w: Wohnbereich | null): number[] => [...(w?.mietzeiten?.values() ?? [])].flat().map((z) => z.vertrag_id);
 /** Zeiten, für die Zähler einer Wohnung (null = Zähler des Hauses) sichtbar sind; null = ohne Grenze */
 export function sichtZeiten(w: Wohnbereich | null, einheitId: number | null): Zeitspanne[] | null {
   if (!w?.mietzeiten) return null;
@@ -92,7 +94,7 @@ const cache = new WeakMap<FastifyRequest, Promise<Bereich>>();
 export function bereichVon(req: FastifyRequest): Promise<Bereich> {
   let p = cache.get(req);
   if (!p) {
-    p = bereichFuerBenutzer(req.user?.id).then((b) => b ?? (req.user && nurZugeordnet((r) => can(req, r)) ? new Map() : null));
+    p = bereichFuerBenutzer(req.user?.id).then((b) => b ?? (req.user && !req.user.apiKey && nurZugeordnet((r) => can(req, r)) ? new Map() : null));
     cache.set(req, p);
   }
   return p;
@@ -225,6 +227,8 @@ function ortPruefen(b: Map<number, Wohnbereich | null>, ort: Ort, schluessel: st
   const sichtbar = ort.einheit_id == null ? !!ort.zaehler : w.has(ort.einheit_id);
   if (!sichtbar) throw verboten('Kein Zugriff – das gehört zu einer anderen Wohnung.');
   if (ort.vertrag_id != null && !vertragSichtbar(w, { id: ort.vertrag_id, einheit_id: ort.einheit_id! })) throw verboten('Kein Zugriff – das gehört zu einem anderen Mietverhältnis.');
+  // Verträge am Hauszähler gehören dem Vermieter: Mieter sehen sie nur
+  if (ort.zaehler && ort.einheit_id == null && w.mietzeiten && /^(POST|PUT|DELETE) \/versorgung/.test(schluessel)) throw verboten('Den Vertrag am Zähler des Hauses pflegt dein Vermieter.');
   if (ort.entwurf) throw verboten('Die Abrechnung ist noch nicht verschickt.');
   if (ort.von && !versorgungSichtbar(w, ort.einheit_id, ort.von, ort.bis ?? null)) throw verboten('Kein Zugriff – der Vertrag liegt außerhalb deiner Mietzeit.');
 }
@@ -238,9 +242,14 @@ export async function zugangsdatenPruefen(req: FastifyRequest, versorgungId: num
   if ((await wohnungen(req, v.objekt_id as number))?.mietzeiten) throw verboten('Die Zugangsdaten für den Vertrag des Hauses hat dein Vermieter.');
 }
 
-/** Ablesung löschen: auf Wohnungen beschränkte Benutzer nur selbst erfasste, Mieter nur in ihrer Mietzeit */
+/**
+ * Ablesung löschen: auf Wohnungen beschränkte Benutzer nur selbst erfasste, Mieter nur in ihrer Mietzeit. „Nur Zählerstände erfassen“
+ * genügt dafür dem Mieter (Tippfehler), nicht dem Hausmeister.
+ */
 export async function ablesungLoeschenErlaubt(req: FastifyRequest, o: number, a: { zaehler_id: number; datum: string; erfasst_von: string | null }): Promise<void> {
-  if (!(await wohnungen(req, o))) return;
+  const w = await wohnungen(req, o);
+  if (!can(req, 'miete.zaehler:edit') && !(w?.mietzeiten && can(req, 'miete.ablesung:edit'))) throw verboten('Keine Berechtigung, Zählerstände zu löschen.');
+  if (!w) return;
   await ablesungErlaubt(req, o, a.zaehler_id, a.datum);
   if (!a.erfasst_von || a.erfasst_von !== req.user?.id) throw verboten('Du kannst nur Zählerstände löschen, die du selbst erfasst hast.');
 }

@@ -16,7 +16,7 @@ import { mailTippfehlerPruefen } from '../../../server/src/lib/mailtippfehler.js
 import { paperlessFuer } from '../../../server/src/lib/verbindungen.js';
 import { abrechnungJahr, einheitenLesen, fehlendeRechnungen, kostenartenLesen, vertraegeLesen, verteilungFuer, zaehlerLesen, zeitraeumeLesen, zeitraumLesen, type AbrechnungVorschau } from './daten.js';
 import { hausId, hausVon, nurVermietet, vertragImHaus } from './haus.js';
-import { MEINE, vertragSichtbar, wohnungen } from './zugriff.js';
+import { MEINE, eigeneVertraege, vertragSichtbar, wohnungen } from './zugriff.js';
 import { abrechnungsFrist, kalenderjahr, konditionAm, plusTage, r2, standAm, unterzaehler, zeitraumPruefen, type Kondition, type Verteilung, type Zeitraum } from './logik.js';
 import { abschlagBeginn, mailVorschlag, vergleichen, type Vergleich } from './jahresvergleich.js';
 import { K, paperless } from './paperless.js';
@@ -468,9 +468,13 @@ export function abrechnungRoutes(app: App) {
     return { d, html: abrechnungHtml(d, (s['org.color'] as string) ?? undefined), datei: `Nebenkostenabrechnung_${r.jahr}_${r.einheit}.pdf` };
   }
   app.get('/abrechnungen/:id/pdf', { preHandler: requireAuth() }, async (req, reply) => {
-    // „Meine Wohnung“ genügt für die eigene, verschickte Abrechnung (geprüft in zugriffPruefen)
-    if (!can(req, P.display) && !can(req, MEINE)) throw new BusinessError('Keine Berechtigung.', 403);
     const { id } = idParam.parse(req.params);
+    // „Meine Wohnung“ genügt nur für die verschickte Abrechnung des eigenen Mietverhältnisses
+    if (!can(req, P.display)) {
+      const [a] = await sql`select e.objekt_id, a.vertrag_id, a.versendet_am from miete.abrechnungen a join miete.vertraege v on v.id = a.vertrag_id join miete.einheiten e on e.id = v.einheit_id where a.id = ${id}`;
+      const w = a && can(req, MEINE) ? await wohnungen(req, a.objekt_id as number) : null;
+      if (!a?.versendet_am || !eigeneVertraege(w).includes(a.vertrag_id as number)) throw new BusinessError('Keine Berechtigung.', 403);
+    }
     const { pdf, datei } = await dokument(id);
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${datei}"`).send(pdf);
   });

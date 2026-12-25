@@ -90,7 +90,10 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
   // Mieter: Stände und Verträge nur aus ihrer Mietzeit – daraus rechnen sich Verbrauch, Kosten und Trend
   const zeiten = new Map(zaehler.map((z) => [z.id, sichtZeiten(w, z.einheit_id)]));
   for (const z of zaehler) if (zeiten.get(z.id)) { z.ablesungen = z.ablesungen.filter((a) => inZeiten(zeiten.get(z.id)!, a.datum)); shelly.delete(z.id); }
-  const vertraege = w ? alleVertraege.filter((v) => versorgungSichtbar(w, zaehler.find((z) => z.id === v.zaehler_id)?.einheit_id ?? null, v.beginn, v.ende)) : alleVertraege;
+  const wohnungVon = (v: VersorgungZeile) => zaehler.find((z) => z.id === v.zaehler_id)?.einheit_id ?? null;
+  const vertraege = w ? alleVertraege.filter((v) => versorgungSichtbar(w, wohnungVon(v), v.beginn, v.ende))
+    // Zugang zum Versorger des Hauses: nur für den Vermieter
+    .map((v) => (w.mietzeiten && wohnungVon(v) === null ? { ...v, zugang_url: null, zugang_benutzer: null, zugang_passwort_gesetzt: false } : v)) : alleVertraege;
   const anlagen = await sql`select id, versorgung_id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von,
                to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am from miete.versorgung_anlagen
          where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;

@@ -64,13 +64,13 @@ seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter
   Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
   entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
   sich nicht löschen.
-- **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. Ausnahme: Wer das Recht *Meine Wohnung* hat (Rolle *Mieter*) und
+- **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. Ausnahme: Ein Benutzer mit dem Recht *Meine Wohnung* (Rolle *Mieter*), der
   nicht selbst pflegt, sieht ohne Eintrag nichts. **Mit Eintrag**: nur die eingetragenen Häuser –
   Hausauswahl, Arbeitsvorrat und jede Anfrage.
 - **Ganzes Haus**: alle Apps im Haus, soweit die Rolle sie erlaubt.
 - **Mietverhältnis** (Vorgabe für Mieter, seit 25.12.2026): nur die eigene **Mietzeit**. Sichtbar sind die Zähler der Wohnung und die
-  Hauszähler ohne Wohnung mit den Ständen vom Einzug bis zum Auszug, die Versorgungsverträge der eigenen Zähler, die in dieser Zeit begonnen haben, die laufenden Verträge der Hauszähler (ohne
-  deren Zugangsdaten), das eigene *Mietverhältnis*
+  Hauszähler ohne Wohnung mit den Ständen vom Einzug bis zum Auszug, die Versorgungsverträge der eigenen Zähler, die in dieser Zeit begonnen haben, die laufenden Verträge der Hauszähler (nur
+  ansehen, ohne Zugangsdaten), das eigene *Mietverhältnis*
   (ohne die Notiz des Vermieters) mit seinen *Mieteingängen* und die eigene *Nebenkostenabrechnung*, **sobald sie verschickt ist** – genau
   wie festgeschrieben, ohne nicht umlagefähige Kosten. Vom Vormieter und Nachmieter ist nichts zu sehen. Stände erfassen geht für Tage der
   Mietzeit und bis zwei Wochen nach dem Auszug, löschen nur, was der Mieter selbst erfasst hat. Passt ein neuer Stand nicht zu einem Stand des
@@ -329,16 +329,20 @@ Torsten):
 
 - **Zählerstände zum Jahreswechsel**: vom 20.12. bis Ende Februar, solange ein Stand um den 31.12. fehlt, mit Knopf zum Ablesen.
 - **Mein Verbrauch**: je Zähler der Wohnung und Monat mit Vorjahr und Prognose (dasselbe Diagramm wie bei den Versorgungsverträgen), dazu der
-  Vergleich mit derselben Zeit des Vorjahres. Stände des Vormieters fließen nicht ein. Zwischen zwei Ablesungen sind die Monate geschätzt.
-- **Meine Zähler**: letzter Stand, *Ablesen* für die eigenen Zähler (mit Foto). Gemeinsame Zähler des Hauses nur zur Ansicht.
-- **Nebenkosten**: bisher vorausgezahlt und bis zum Ende des Zeitraums vereinbart. **Voraussichtliche Kosten** erst, wenn du es je Haus
+  Vergleich mit derselben Zeit des Vorjahres (nur, wenn um die Grenzen beider Zeiträume wirklich abgelesen wurde). Stände des Vormieters fließen nicht ein. Zwischen zwei Ablesungen sind die Monate geschätzt.
+- **Meine Zähler**: letzter Stand, *Ablesen* für die eigenen Zähler (mit Foto). Den letzten selbst erfassten Stand kann der Mieter löschen, etwa nach einem
+  Tippfehler. Gemeinsame Zähler des Hauses nur zur Ansicht.
+- **Nebenkosten**: bisher vorausgezahlt (automatisch gebuchte, noch nicht bestätigte Mieten sind ausgewiesen) und bis zum Ende des Zeitraums
+  vereinbart. Der vorige Zeitraum bleibt stehen, bis seine Abrechnung verschickt ist, höchstens bis zum Ende der Abrechnungsfrist. **Voraussichtliche Kosten** erst, wenn du es je Haus
   freigibst (*Haus und Mieter → Haus → Mieter sehen voraussichtliche Nebenkosten*) und eine frühere Abrechnung des Mieters verschickt ist: Je
-  Kostenart zählt, was schon bekannt ist, mindestens aber so viel je Tag wie in der letzten Abrechnung.
+  Kostenart zählt, was schon bekannt ist, mindestens aber so viel je Tag wie in der letzten Abrechnung. Ausgeblendete Kostenarten zählen nicht
+  weiter; ein einmaliger Posten des Vorjahres kann die Schätzung zu hoch machen.
 - **Meine Abrechnungen**: verschickte Abrechnungen mit Ergebnis und PDF.
 
 **Einrichten:** Benutzer mit der Rolle *Mieter* anlegen, unter *Haus und Mieter → Zugriff* seinem Mietverhältnis zuordnen. Die Rolle braucht nur
 *Meine Wohnung* und *Nur Zählerstände erfassen*; weitere Rechte der Vermietung zeigen ihm zusätzlich die einzelnen Apps. Migration 022 gibt der
-Rolle *Mieter* das neue Recht. **Vorschau:** Mietverhältnis öffnen → *Ansicht Mieter* zeigt dieselbe Seite mit denselben Zahlen.
+Rolle *Mieter* das neue Recht. Wer nur der ganzen Wohnung oder dem ganzen Haus zugeordnet ist, sieht die Seite nicht, sondern einen Hinweis: Sie
+zeigt ausschließlich das eigene Mietverhältnis. **Vorschau:** Mietverhältnis öffnen → *Ansicht Mieter* zeigt dieselbe Seite mit denselben Zahlen.
 
 Technik: `server/meine-wohnung.ts` (`GET /meine`), Oberfläche `web/MeineWohnung.tsx`, Test `server/test/miete_meine_wohnung.test.ts`.
 
