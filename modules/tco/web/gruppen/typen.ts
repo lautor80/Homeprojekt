@@ -11,8 +11,6 @@ export interface Gruppe {
   nur_rollen: string[];
   /** Zuordnung nur durch Benutzer dieser Berechtigungsgruppen (Rollen-IDs), z. B. „Vorstand“ nur durch Kassenwart oder Präsident; leer = keine Beschränkung */
   zuordnen_rollen: string[];
-  /** Portalrollen, die Mitglieder der Gruppe und ihrer Untergruppen bekommen (Rollen-IDs) */
-  portal_rollen: string[];
   /** Der angemeldete Benutzer darf dieser (geschützten) Gruppe niemanden zuordnen und sie nicht ändern */
   gesperrt?: boolean;
   /** aktive Regeln des Regelwerks als Text; null = keine Regel */
@@ -37,8 +35,6 @@ export interface GruppenDaten {
   regelwerk?: boolean;
   /** Berechtigungsgruppen (Rollen) zur Auswahl „Selbsteintrag nur für“ – nur bei Pflege */
   rollen?: { id: string; name: string }[];
-  /** Rollen zur Auswahl „Portalrollen der Mitglieder“ (nur Administrator) */
-  portalRollen?: { id: string; name: string }[];
   /** Beschränkung „Zuordnung nur durch“ neu einstellen (Administrator) */
   zuordnenAendern?: boolean;
 }

@@ -16,7 +16,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Mein Bereich', app: 'Meine Aufgaben', tabellen: ['kal_helfer', 'kal_helfer_aufgaben'] },
   // Mitglieder
   { bereich: 'Mitglieder', app: 'Ankommen im Verein', tabellen: ['ea_*'] },
-  { bereich: 'Mitglieder', app: 'Mitglieder', tabellen: ['mitglieder', 'bild_einwilligung*', 'mitgliedera', 'mgnotiz', 'mg_aenderungen', 'mitglied_benutzer', 'vorstand_rollen', 'kommpref', 'vorkasse_person', 'kuendigungen', 'einladungen',
+  { bereich: 'Mitglieder', app: 'Mitglieder', tabellen: ['mitglieder', 'bild_einwilligung*', 'mitgliedera', 'mgnotiz', 'mg_aenderungen', 'mitglied_benutzer', 'vorstand_rollen', 'gruppe_portalrollen', 'kommpref', 'vorkasse_person', 'kuendigungen', 'einladungen',
     'vertraege', 'vertragsangebote', 'familienverknuepfungen', 'antrag_map', 'bankleitzahlen'] },
   { bereich: 'Mitglieder', app: 'Mitgliedsanträge', tabellen: ['mitgliedsantraege'] },
   { bereich: 'Mitglieder', app: 'Mitgliedsbeiträge', tabellen: ['beitrag', 'beitrag_pr', 'sepa'] },

@@ -24,8 +24,6 @@ export interface Gruppe {
    * Vereinskalender, „Meine Mitgliedschaft“, Regelwerk) und auch für die Untergruppen.
    */
   zuordnen_rollen: string[];
-  /** Portalrollen, die Mitglieder der Gruppe und ihrer Untergruppen bekommen (mitglieder/rollen.ts); nur bei geschützten Gruppen */
-  portal_rollen: string[];
   /** aktive Regeln des Regelwerks als Text, z. B. „6–7 Jahre (Kalenderjahr zählt) · weiblich“; null = keine Regel */
   regel: string | null;
   /** Namen von der obersten Ebene bis zur Gruppe, z. B. „Spielbetrieb › Mannschaften › Herren 40“ */
@@ -61,7 +59,7 @@ export async function aufnahmeMitglieder(db: Db): Promise<AufnahmeMitglied[]> {
 
 /** Alle Gruppen in Baumreihenfolge (Eltern vor Kindern, je Ebene nach Name) mit den direkt zugeordneten Mitgliedern */
 export async function gruppenLesen(db: Db): Promise<Gruppe[]> {
-  const g = await db`select id, parent_id, name, beschreibung, aktiv, position, nur_rollen, zuordnen_rollen, portal_rollen from tco.kal_gruppen`;
+  const g = await db`select id, parent_id, name, beschreibung, aktiv, position, nur_rollen, zuordnen_rollen from tco.kal_gruppen`;
   const regeln = new Map<number, string[]>();
   for (const r of await db`select gruppe_id, alter_von, alter_bis, jahrgang, geschlecht, andere_entfernen from tco.kal_gruppen_regeln where aktiv order by id`) {
     const text = regelText({
@@ -84,8 +82,7 @@ export async function gruppenLesen(db: Db): Promise<Gruppe[]> {
   const alle = g.map((x) => ({
     id: Number(x.id), parent_id: x.parent_id == null ? null : Number(x.parent_id), name: x.name as string,
     beschreibung: (x.beschreibung as string | null) ?? null, aktiv: !!x.aktiv,
-    position: x.position == null ? null : Number(x.position), nur_rollen: [...((x.nur_rollen as string[] | null) ?? [])], zuordnen_rollen: [...((x.zuordnen_rollen as string[] | null) ?? [])],
-    portal_rollen: [...((x.portal_rollen as string[] | null) ?? [])], regel: regeln.get(Number(x.id))?.join(' oder ') ?? null,
+    position: x.position == null ? null : Number(x.position), nur_rollen: [...((x.nur_rollen as string[] | null) ?? [])], zuordnen_rollen: [...((x.zuordnen_rollen as string[] | null) ?? [])], regel: regeln.get(Number(x.id))?.join(' oder ') ?? null,
   }));
   const ids = new Set(alle.map((x) => x.id));
   const kinder = new Map<number | null, typeof alle>();
@@ -256,7 +253,7 @@ async function gruppeHolen(tx: Db, id: number) {
  * Gruppe anlegen oder ändern. parent_id: undefined = übergeordnete Gruppe nicht ändern (bei Neuanlage: oberste Ebene),
  * null = oberste Ebene. Eine Gruppe kann nicht unter sich selbst oder eine ihrer Untergruppen gehängt werden.
  */
-export async function gruppeSpeichern(tx: Db, id: number | null, d: { name: string; beschreibung?: string | null; aktiv: boolean; parent_id?: number | null; position?: number | null; nur_rollen?: string[]; zuordnen_rollen?: string[]; portal_rollen?: string[] }) {
+export async function gruppeSpeichern(tx: Db, id: number | null, d: { name: string; beschreibung?: string | null; aktiv: boolean; parent_id?: number | null; position?: number | null; nur_rollen?: string[]; zuordnen_rollen?: string[] }) {
   const name = condense(d.name);
   if (!name) throw new BusinessError('Bitte einen Namen angeben.');
   const alt = id ? await gruppeHolen(tx, id) : null;
@@ -274,13 +271,6 @@ export async function gruppeSpeichern(tx: Db, id: number | null, d: { name: stri
   const rollenNeu = d.nur_rollen === undefined ? null : [...new Set(d.nur_rollen)];
   // Zuordnung nur durch Berechtigungsgruppen: undefined = nicht ändern
   const zuordnenNeu = d.zuordnen_rollen === undefined ? null : [...new Set(d.zuordnen_rollen)];
-  // Portalrollen der Mitglieder: undefined = nicht ändern; keine Administratorrechte
-  const portalNeu = d.portal_rollen === undefined ? null : [...new Set(d.portal_rollen)];
-  if (portalNeu?.length) {
-    const erlaubt = new Set((await (await import('../mitglieder/rollen.js')).zuordenbareRollen(tx)).map((x) => x.id));
-    const falsch = portalNeu.find((x) => !erlaubt.has(x));
-    if (falsch) throw new BusinessError(`Die Rolle „${falsch}“ lässt sich keiner Gruppe zuordnen (Administratorrechte vergibst du von Hand).`);
-  }
   const pruefen = [...new Set([...(rollenNeu ?? []), ...(zuordnenNeu ?? [])])];
   if (pruefen.length) {
     const da = new Set((await tx`select id from core.roles where id = any(${pruefen})`).map((r) => r.id as string));
@@ -294,25 +284,13 @@ export async function gruppeSpeichern(tx: Db, id: number | null, d: { name: stri
     await tx`update tco.kal_gruppen set name = ${name}, beschreibung = ${d.beschreibung?.trim() || null}, aktiv = ${d.aktiv}, parent_id = ${parent}, position = ${position} where id = ${id}`;
     if (rollenNeu) await tx`update tco.kal_gruppen set nur_rollen = ${rollenNeu}::text[] where id = ${id}`;
     if (zuordnenNeu) await tx`update tco.kal_gruppen set zuordnen_rollen = ${zuordnenNeu}::text[] where id = ${id}`;
-    if (portalNeu) await tx`update tco.kal_gruppen set portal_rollen = ${portalNeu}::text[] where id = ${id}`;
     // verschoben: Mitglieder der Gruppe (und ihrer Untergruppen) stehen nicht noch einmal in den neuen Gruppen darüber
     if (parent !== (alt?.parent_id ?? null)) await hierarchieBereinigen(tx);
-    await portalSchutzPruefen(tx, id);
-    await rollenNachziehen(tx, [id]);
     return id;
   }
-  const [n] = await tx`insert into tco.kal_gruppen (name, beschreibung, aktiv, parent_id, position, nur_rollen, zuordnen_rollen, portal_rollen)
-                       values (${name}, ${d.beschreibung?.trim() || null}, ${d.aktiv}, ${parent}, ${position}, ${rollenNeu ?? []}::text[], ${zuordnenNeu ?? []}::text[], ${portalNeu ?? []}::text[]) returning id`;
-  await portalSchutzPruefen(tx, Number(n.id));
+  const [n] = await tx`insert into tco.kal_gruppen (name, beschreibung, aktiv, parent_id, position, nur_rollen, zuordnen_rollen)
+                       values (${name}, ${d.beschreibung?.trim() || null}, ${d.aktiv}, ${parent}, ${position}, ${rollenNeu ?? []}::text[], ${zuordnenNeu ?? []}::text[]) returning id`;
   return Number(n.id);
-}
-
-/** Portalrollen nur bei geschützter Gruppe – sonst könnte sich jeder mit Gruppenpflege darüber Rechte geben */
-async function portalSchutzPruefen(tx: Db, id: number): Promise<void> {
-  const [g] = await tx`select portal_rollen from tco.kal_gruppen where id = ${id}`;
-  if (!(g?.portal_rollen as string[] | undefined)?.length) return;
-  const [s] = await tx`select 1 from tco.kal_gruppen where id = any(${[id, ...(await vorfahren(tx, id))]}) and cardinality(zuordnen_rollen) > 0 limit 1`;
-  if (!s) throw new BusinessError('Portalrollen gibt es nur für geschützte Gruppen. Lege zuerst fest, wer Personen zuordnen darf („Zuordnung nur durch Berechtigungsgruppen“).');
 }
 
 export async function gruppeLoeschen(tx: Db, id: number) {
@@ -321,6 +299,9 @@ export async function gruppeLoeschen(tx: Db, id: number) {
   if (Number(k.n)) throw new BusinessError(`„${g.name}“ hat noch ${k.n} Untergruppe${Number(k.n) === 1 ? '' : 'n'} – bitte zuerst diese löschen oder verschieben.`);
   const [n] = await tx`select count(*)::int as n from tco.kal_events where ${id} = any(gruppen) and beginn >= now()`;
   if (Number(n.n)) throw new BusinessError(`Die Gruppe ist noch ${n.n} kommenden Veranstaltung(en) zugeordnet.`);
+  const [p] = await tx`select count(*)::int as n from tco.gruppe_portalrollen where gruppe_id = ${id}`;
+  // sonst blieben die Rollen bei den Mitgliedern der Gruppe stehen
+  if (Number(p.n)) throw new BusinessError(`„${g.name}“ gibt ihren Mitgliedern Portalrollen – bitte zuerst alle Mitglieder austragen und dann die Rollen unter Benutzer → Rollen prüfen → Ämter und Gruppen entfernen.`);
   await tx`delete from tco.kal_gruppen where id = ${id}`;
   return g.name;
 }
@@ -370,7 +351,7 @@ export async function hierarchieBereinigen(tx: Db): Promise<number> {
                    returning gm.adrnr`).length;
 }
 
-/** Portalrollen der Vorstandsämter und Gruppen folgen der Zuordnung sofort (mitglieder/rollen.ts; spät geladen gegen einen Importzyklus) */
+/** Portalrollen der Vorstandsämter und der Gruppen folgen der Gruppe sofort (mitglieder/rollen.ts; spät geladen gegen einen Importzyklus) */
 const rollenNachziehen = async (tx: Db, gruppen: number[]) => (await import('../mitglieder/rollen.js')).vorstandsRollenNachziehen(tx, gruppen);
 
 /**
@@ -394,7 +375,7 @@ export async function gruppenMitgliedSetzen(tx: Db, gruppeId: number, adrnr: str
            on conflict (gruppe_id, adrnr) do update set rolle = excluded.rolle, regel = false`;
   await ausschlussAufheben(tx, gruppeId, [adrnr]);
   const n = await ausUebergeordnetenEntfernen(tx, gruppeId, [adrnr]);
-  await rollenNachziehen(tx, [gruppeId, ...(await vorfahren(tx, gruppeId))]);
+  await rollenNachziehen(tx, [gruppeId]);
   return n;
 }
 
@@ -420,7 +401,7 @@ export async function gruppenMitgliederAufnehmen(tx: Db, gruppeId: number, adrnr
   if (rest.length) await tx`update tco.kal_gruppe_mitglieder set regel = false where gruppe_id = ${gruppeId} and adrnr = any(${rest}) and regel`;
   await ausschlussAufheben(tx, gruppeId, rest);
   const ausUebergeordneter = await ausUebergeordnetenEntfernen(tx, gruppeId, rest);
-  await rollenNachziehen(tx, [gruppeId, ...(await vorfahren(tx, gruppeId))]);
+  await rollenNachziehen(tx, [gruppeId]);
   return { neu, ueberUntergruppe: unter.size, ausUebergeordneter };
 }
 

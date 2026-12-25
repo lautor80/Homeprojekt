@@ -197,11 +197,6 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
                 Zuordnung nur durch {z.g.zuordnen_rollen.map((r) => rollenName.get(r) ?? r).join(' oder ')}
               </ObjectStatus>
             )}
-            {z.g.portal_rollen.length > 0 && (
-              <ObjectStatus state="Positive" icon={<Icon name="key" />} title="Portalrollen: Mitglieder dieser Gruppe und ihrer Untergruppen bekommen diese Rollen automatisch und verlieren sie beim Verlassen">
-                gibt {z.g.portal_rollen.map((r) => rollenName.get(r) ?? r).join(', ')}
-              </ObjectStatus>
-            )}
             {!z.g.aktiv && <ObjectStatus state="Critical">inaktiv</ObjectStatus>}
           </div>
         );
@@ -311,7 +306,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
       {rollenDlg && <RollenPflegen onClose={() => setRollenDlg(false)} onDone={rollenNeu} />}
       {regelwerk && <RegelwerkDialog gruppen={gruppen} gruppe={regelwerk === true ? null : regelwerk} onClose={(geaendert) => { setRegelwerk(null); if (geaendert) lauf(async () => undefined); }} />}
       {berechnen && <BerechnenDialog gruppe={berechnen === 'ALLE' ? null : berechnen} onClose={() => { setBerechnen(null); lauf(async () => undefined); }} />}
-      {form && <GruppeDialog form={form} gruppen={gruppen} rollen={d?.rollen ?? []} portalRollen={d?.portalRollen ?? []} zuordnenAendern={!!d?.zuordnenAendern} onClose={(text) => { setForm(null); if (text) lauf(async () => ({ text })); }} />}
+      {form && <GruppeDialog form={form} gruppen={gruppen} rollen={d?.rollen ?? []} zuordnenAendern={!!d?.zuordnenAendern} onClose={(text) => { setForm(null); if (text) lauf(async () => ({ text })); }} />}
       {aufnehmen && <AufnehmenDialog gruppe={aufnehmen} gruppen={gruppen} onClose={(text) => { setAufnehmen(null); if (text) lauf(async () => ({ text })); }} />}
       <ConfirmDialog open={!!weg} title="Gruppe löschen" danger confirmText="Löschen"
                      text={weg ? `Gruppe „${weg.pfad}“ löschen?${weg.mitglieder.length ? ` Die Zuordnung von ${weg.mitglieder.length} Mitglied${weg.mitglieder.length === 1 ? '' : 'ern'} entfällt.` : ''}` : ''}
@@ -324,12 +319,11 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
 }
 
 // ---------------------------------------------------------------- Gruppe anlegen / ändern / verschieben
-function GruppeDialog({ form, gruppen, rollen, portalRollen, zuordnenAendern, onClose }: { form: Form; gruppen: Gruppe[]; rollen: { id: string; name: string }[]; portalRollen: { id: string; name: string }[]; zuordnenAendern: boolean; onClose: (text?: string) => void }) {
+function GruppeDialog({ form, gruppen, rollen, zuordnenAendern, onClose }: { form: Form; gruppen: Gruppe[]; rollen: { id: string; name: string }[]; zuordnenAendern: boolean; onClose: (text?: string) => void }) {
   const [f, setF] = useState(form);
   // „Zuordnung nur durch“: einstellbar für Administratoren – und für alle, die die Beschränkung einer geschützten Gruppe erfüllen
   const bisher = gruppen.find((g) => g.id === form.id)?.zuordnen_rollen ?? [];
   const [zuordnen, setZuordnen] = useState<string[]>(bisher);
-  const [portal, setPortal] = useState<string[]>(gruppen.find((g) => g.id === form.id)?.portal_rollen ?? []);
   const zuordnenEdit = zuordnenAendern || bisher.length > 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -343,7 +337,7 @@ function GruppeDialog({ form, gruppen, rollen, portalRollen, zuordnenAendern, on
     try {
       const r = await api.post<{ text: string }>(GR, {
         id: f.id, parent_id: f.parent_id, name: f.name, beschreibung: f.beschreibung, aktiv: f.aktiv, position: f.position.trim() === '' ? null : Number(f.position.trim()), nur_rollen: f.nur_rollen,
-        ...(zuordnenEdit ? { zuordnen_rollen: zuordnen } : {}), ...(zuordnenAendern ? { portal_rollen: portal } : {}),
+        ...(zuordnenEdit ? { zuordnen_rollen: zuordnen } : {}),
       });
       onClose(r.text);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -381,15 +375,6 @@ function GruppeDialog({ form, gruppen, rollen, portalRollen, zuordnenAendern, on
               {rollen.map((r) => <MultiComboBoxItem key={r.id} data-key={r.id} text={r.name} selected={zuordnen.includes(r.id)} />)}
             </MultiComboBox>
             <span className="portal-muted portal-small">Geschützte Gruppe (z. B. „Vorstand“ nur durch Kassenwart oder Präsident): Nur Benutzer mit einer dieser Berechtigungsgruppen können Personen zuordnen, austragen oder die Gruppe ändern – in jeder App und auch in den Untergruppen. Für alle anderen ist die Gruppe gesperrt, auch in „Meine Mitgliedschaft“. Leer = keine Beschränkung.</span>
-          </FieldBox>
-        )}
-        {zuordnenAendern && (
-          <FieldBox label="Portalrollen der Mitglieder">
-            <MultiComboBox style={{ width: '100%' }} placeholder="keine"
-                           onSelectionChange={(e) => setPortal(e.detail.items.map((i) => (i as HTMLElement).dataset.key!))}>
-              {portalRollen.map((r) => <MultiComboBoxItem key={r.id} data-key={r.id} text={r.name} selected={portal.includes(r.id)} />)}
-            </MultiComboBox>
-            <span className="portal-muted portal-small">Wer in der Gruppe oder einer Untergruppe ist, bekommt diese Rollen automatisch und verliert sie beim Verlassen. Sie kommen zu Mitglied, Hallennutzer und den Rollen eines Amts dazu. Nur bei geschützten Gruppen.</span>
           </FieldBox>
         )}
         {f.id && <CheckBox text="Aktiv (inaktive Gruppen stehen im Kalender nicht mehr zur Auswahl)" checked={f.aktiv} onChange={(e) => setF({ ...f, aktiv: e.target.checked })} />}
