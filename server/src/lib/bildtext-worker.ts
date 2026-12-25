@@ -7,6 +7,9 @@
  * Ablauf: JPEG/PNG → Netz 1 findet Textstellen (Wahrscheinlichkeitskarte → schräge Rechtecke) → jede Stelle wird gerade
  * gedreht und auf 48 px Höhe gebracht → Netz 2 liest sie. Zusätzlich wird jede Stelle „nur als Ziffern“ gelesen: Bei
  * Siebensegment-Anzeigen hält das Netz sonst eine 4 für ein h oder eine 0 für ein D.
+ * Die Suche läuft zweimal: fein (kleine Schrift) und grob, denn weit auseinanderstehende Ziffern eines Rollenzählwerks
+ * findet das Netz nur im stark verkleinerten Bild als eine Zeile. Findet es bei einer digitalen Anzeige nur die Kennzahl
+ * links und die Einheit rechts (Schatten auf der Anzeige), wird das Feld dazwischen gezielt gelesen.
  */
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +18,7 @@ import { parentPort } from 'node:worker_threads';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 import * as ort from 'onnxruntime-web';
-import type { BildZeile } from '../zaehlerfoto.js';
+import { anzeigeFeld, type BildZeile } from '../zaehlerfoto.js';
 
 /** Bild als RGBA, Zeile für Zeile */
 interface Bild { breite: number; hoehe: number; px: Uint8Array }
@@ -23,10 +26,12 @@ interface Bild { breite: number; hoehe: number; px: Uint8Array }
 interface Kasten { cx: number; cy: number; ux: number; uy: number; b: number; h: number }
 
 /** längste Kante für die Suche nach Textstellen; gelesen wird aus dem Originalbild */
-const SUCHE_MAX = 1280;
+const SUCHE_FEIN = 1280;
+const SUCHE_GROB = 480;
 const ZEILE_HOEHE = 48;
-/** höchstens so viele Textstellen lesen (die größten zuerst) – ein Zähler hat etwa 10 bis 30 */
-const ZEILEN_MAX = 50;
+/** höchstens so viele Textstellen lesen (die größten zuerst) – ein Zähler hat etwa 10 bis 30, Aufkleber kommen dazu */
+const ZEILEN_MAX = 70;
+const ZEILEN_GROB_MAX = 15;
 
 function lesenBild(daten: Uint8Array): Bild {
   const b = Buffer.from(daten.buffer, daten.byteOffset, daten.byteLength);
@@ -52,8 +57,8 @@ function laden() {
 }
 
 /** verkleinern mit Mittelwert über die Quellfläche (sonst verschwinden dünne Ziffern), Ergebnis als Eingabe für Netz 1 */
-function sucheEingabe(bild: Bild): { daten: Float32Array; b: number; h: number } {
-  const f = Math.min(1, SUCHE_MAX / Math.max(bild.breite, bild.hoehe));
+function sucheEingabe(bild: Bild, max: number): { daten: Float32Array; b: number; h: number } {
+  const f = Math.min(1, max / Math.max(bild.breite, bild.hoehe));
   const b = Math.max(32, Math.round((bild.breite * f) / 32) * 32), h = Math.max(32, Math.round((bild.hoehe * f) / 32) * 32);
   const daten = new Float32Array(3 * b * h), n = b * h;
   const mittel = [0.485, 0.456, 0.406], streu = [0.229, 0.224, 0.225];
@@ -146,10 +151,10 @@ function ausschnitt(bild: Bild, k: Kasten): { breite: number; px: Float32Array }
   return { breite, px };
 }
 
-/** Anteil deutlich roter Punkte in den Spalten [x0, x1) – Nachkommastellen sind bei Zählwerken rot unterlegt oder umrandet */
-function rotAnteil(a: { breite: number; px: Float32Array }, x0: number, x1: number): number {
+/** Anteil deutlich roter Punkte im Rechteck [x0, x1) × [y0, y1) */
+function rotAnteil(a: { breite: number; px: Float32Array }, x0: number, x1: number, y0: number, y1: number): number {
   let rot = 0, n = 0;
-  for (let y = 6; y < ZEILE_HOEHE - 6; y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(a.breite, x1); x++) {
+  for (let y = y0; y < y1; y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(a.breite, x1); x++) {
     const i = (y * a.breite + x) * 3, r = a.px[i], g = a.px[i + 1], b = a.px[i + 2];
     n++;
     if (r > 45 && r > 1.6 * g && r > 1.6 * b) rot++;
@@ -157,47 +162,91 @@ function rotAnteil(a: { breite: number; px: Float32Array }, x0: number, x1: numb
   return n ? rot / n : 0;
 }
 
+/** Nachkommastellen sind bei Zählwerken rot unterlegt oder rot umrandet; `mitten`/`schritt` in Bruchteilen der Breite */
+function roteZiffern(bild: Bild, k: Kasten, a: { breite: number; px: Float32Array }, mitten: number[], schritt: number): boolean[] {
+  // Rahmen: etwas höherer Ausschnitt, darin waagerechte Streifen über und unter der Ziffer
+  const hoch = ausschnitt(bild, { ...k, h: k.h * 1.6 });
+  const streifen = [0, 6, 12, 30, 36, 42];
+  return mitten.map((m) => rotAnteil(a, (m - schritt * 0.45) * a.breite, (m + schritt * 0.45) * a.breite, 6, ZEILE_HOEHE - 6) > 0.3
+    || streifen.some((y) => rotAnteil(hoch, (m - schritt * 0.25) * hoch.breite, (m + schritt * 0.25) * hoch.breite, y, y + 6) > 0.4));
+}
+
+/** hellste und dunkelste Stellen auf den vollen Bereich ziehen – für Anzeigen im Schatten */
+function kontrast(px: Float32Array): void {
+  const s = Float32Array.from(px).sort(), u = s[Math.floor(s.length * 0.02)], o = s[Math.floor(s.length * 0.98)];
+  for (let i = 0; i < px.length; i++) px[i] = Math.min(255, Math.max(0, ((px[i] - u) / (o - u + 1)) * 255));
+}
+
+async function suchen(bild: Bild, max: number): Promise<Kasten[]> {
+  const { suchen: netz } = await laden();
+  const e = sucheEingabe(bild, max);
+  const karte = Object.values(await netz.run({ [netz.inputNames[0]]: new ort.Tensor('float32', e.daten, [1, 3, e.h, e.b]) }))[0].data as Float32Array;
+  const fx = bild.breite / e.b, fy = bild.hoehe / e.h, f = (fx + fy) / 2;   // durch das Runden auf 32 minimal verschieden
+  return kaesten(karte, e.b, e.h).sort((a, b) => b.b * b.h - a.b * a.h).map((k) => ({ ...k, cx: k.cx * fx, cy: k.cy * fy, b: k.b * f, h: k.h * f }));
+}
+
+/** eine Textstelle lesen; null, wenn dort nichts Lesbares steht */
+async function lies(bild: Bild, k: Kasten, schatten = false): Promise<BildZeile | null> {
+  const { lesen, zeichen } = await laden();
+  const a = ausschnitt(bild, k);
+  if (schatten) kontrast(a.px);
+  const n = a.breite * ZEILE_HOEHE, ein = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) ein[c * n + i] = a.px[i * 3 + 2 - c] / 127.5 - 1;
+  const erg = Object.values(await lesen.run({ [lesen.inputNames[0]]: new ort.Tensor('float32', ein, [1, 3, ZEILE_HOEHE, a.breite]) }))[0];
+  const w = erg.data as Float32Array, schritte = erg.dims[1], arten = erg.dims[2];
+  /** je Schritt das wahrscheinlichste Zeichen (aus allen oder nur aus `nur`); Wiederholungen und Leerstellen fallen weg */
+  const entziffern = (nur?: number[]) => {
+    let text = '', summe = 0, schwach = 1, vorher = 0;
+    const mitten: number[] = [];
+    for (let t = 0; t < schritte; t++) {
+      let best = 0, p = -1;
+      if (nur) { for (const i of nur) if (w[t * arten + i] > p) { p = w[t * arten + i]; best = i; } }
+      else for (let i = 0; i < arten; i++) if (w[t * arten + i] > p) { p = w[t * arten + i]; best = i; }
+      if (best && best !== vorher) { text += zeichen[best]; summe += p; schwach = Math.min(schwach, p); mitten.push((t + 0.5) / schritte); }
+      vorher = best;
+    }
+    return { text, sicher: mitten.length ? summe / mitten.length : 0, schwach, mitten };
+  };
+  const alles = entziffern();
+  if (!alles.text.trim() || alles.sicher < 0.4) return null;
+  const z = entziffern(zeichen.map((c, i) => (/^[0-9.,]?$/.test(c) ? i : -1)).filter((i) => i >= 0));
+  const mitten = z.mitten.filter((_, i) => /\d/.test(z.text[i]));
+  const schritt = mitten.length > 1 ? (mitten[mitten.length - 1] - mitten[0]) / (mitten.length - 1) : 24 / a.breite;
+  return {
+    text: alles.text.trim(), sicher: alles.sicher, schwach: z.schwach, ziffern: z.text,
+    rot: roteZiffern(bild, k, a, mitten, schritt),
+    x: k.cx / bild.hoehe, y: k.cy / bild.hoehe, b: k.b / bild.hoehe, h: k.h / bild.hoehe,
+  };
+}
+
+/** Feld zwischen Kennzahl und Einheit in mehreren Ausschnitten lesen; sicher ist nur, worin sich alle einig sind */
+async function anzeigeLesen(bild: Bild, feld: { x: number; y: number; b: number; h: number }): Promise<BildZeile | null> {
+  const stimmen = new Map<string, BildZeile[]>();
+  const arten: [number, number][] = [[1.7, -0.3], [1.7, -0.15], [2, -0.3], [2, -0.15]];   // Höhe und Versatz in Höhen der Kennzahl
+  for (const [hoch, versatz] of arten) {
+    const f = bild.hoehe;
+    const z = await lies(bild, { cx: feld.x * f, cy: (feld.y + versatz * feld.h) * f, ux: 1, uy: 0, b: feld.b * f, h: hoch * feld.h * f }, true);
+    const text = z?.ziffern.replace(/[.,]+$/, '');
+    if (z && text && text.length >= 4) stimmen.set(text, [...(stimmen.get(text) ?? []), { ...z, text, ziffern: text, rot: [] }]);
+  }
+  const beste = [...stimmen.values()].sort((a, b) => b.length - a.length)[0];
+  if (!beste || beste.length < 2) return null;
+  const z = beste.sort((a, b) => b.schwach - a.schwach)[0];
+  return beste.length === arten.length ? z : { ...z, schwach: Math.min(z.schwach, 0.5) };
+}
+
 async function zeilen(daten: Uint8Array): Promise<BildZeile[]> {
   const bild = lesenBild(daten);
-  const { suchen, lesen, zeichen } = await laden();
-  const e = sucheEingabe(bild);
-  const karte = Object.values(await suchen.run({ [suchen.inputNames[0]]: new ort.Tensor('float32', e.daten, [1, 3, e.h, e.b]) }))[0].data as Float32Array;
-  const fx = bild.breite / e.b, fy = bild.hoehe / e.h;   // durch das Runden auf 32 minimal verschieden
-  const ks = kaesten(karte, e.b, e.h).sort((a, b) => b.b * b.h - a.b * a.h).slice(0, ZEILEN_MAX);
-  const ziffern = zeichen.map((z, i) => (/^[0-9.,]?$/.test(z) ? i : -1)).filter((i) => i >= 0);
+  // sehr lange Zeilen sind Fließtext auf Aufklebern: langsam zu lesen und nie Nummer oder Stand
+  const fein = (await suchen(bild, SUCHE_FEIN)).filter((k) => k.b < 18 * k.h).slice(0, ZEILEN_MAX);
+  // aus der groben Suche nur, was wie ein Zählwerk aussieht (breit) und nicht schon genauso gefunden ist
+  const grob = (await suchen(bild, SUCHE_GROB)).filter((k) => k.b > 2 * k.h
+    && !fein.some((q) => Math.abs(q.cx - k.cx) < k.h * 0.3 && Math.abs(q.cy - k.cy) < k.h * 0.3 && Math.abs(q.b - k.b) < k.h * 0.4)).slice(0, ZEILEN_GROB_MAX);
   const out: BildZeile[] = [];
-  for (const k0 of ks) {
-    const f = (fx + fy) / 2;
-    const k = { ...k0, cx: k0.cx * fx, cy: k0.cy * fy, b: k0.b * f, h: k0.h * f };
-    const a = ausschnitt(bild, k);
-    const n = a.breite * ZEILE_HOEHE, ein = new Float32Array(3 * n);
-    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) ein[c * n + i] = a.px[i * 3 + 2 - c] / 127.5 - 1;
-    const erg = Object.values(await lesen.run({ [lesen.inputNames[0]]: new ort.Tensor('float32', ein, [1, 3, ZEILE_HOEHE, a.breite]) }))[0];
-    const w = erg.data as Float32Array, schritte = erg.dims[1], arten = erg.dims[2];
-    /** je Schritt das wahrscheinlichste Zeichen (aus allen oder nur aus `nur`); Wiederholungen und Leerstellen fallen weg */
-    const entziffern = (nur?: number[]) => {
-      let text = '', summe = 0, schwach = 1, vorher = 0;
-      const mitten: number[] = [];
-      for (let t = 0; t < schritte; t++) {
-        let best = 0, p = -1;
-        if (nur) { for (const i of nur) if (w[t * arten + i] > p) { p = w[t * arten + i]; best = i; } }
-        else for (let i = 0; i < arten; i++) if (w[t * arten + i] > p) { p = w[t * arten + i]; best = i; }
-        if (best && best !== vorher) { text += zeichen[best]; summe += p; schwach = Math.min(schwach, p); mitten.push(((t + 0.5) / schritte) * a.breite); }
-        vorher = best;
-      }
-      return { text, sicher: mitten.length ? summe / mitten.length : 0, schwach, mitten };
-    };
-    const alles = entziffern();
-    if (!alles.text.trim() || alles.sicher < 0.4) continue;
-    const z = entziffern(ziffern);
-    const nurZiffern = [...z.text].map((c, i) => ({ c, x: z.mitten[i] })).filter((q) => /\d/.test(q.c));
-    const schritt = nurZiffern.length > 1 ? (nurZiffern[nurZiffern.length - 1].x - nurZiffern[0].x) / (nurZiffern.length - 1) : 24;
-    out.push({
-      text: alles.text.trim(), sicher: alles.sicher, schwach: z.schwach, ziffern: z.text,
-      rot: nurZiffern.map((q) => rotAnteil(a, q.x - schritt * 0.45, q.x + schritt * 0.45) > 0.3),
-      x: k.cx / bild.hoehe, y: k.cy / bild.hoehe, b: k.b / bild.hoehe, h: k.h / bild.hoehe,
-    });
-  }
+  for (const k of fein) { const z = await lies(bild, k); if (z) out.push(z); }
+  for (const k of grob) { const z = await lies(bild, k); if (z && (z.ziffern.match(/\d/g) ?? []).length >= 4) out.push(z); }
+  const feld = anzeigeFeld(out);
+  if (feld) { const z = await anzeigeLesen(bild, feld); if (z) out.push(z); }
   return out;
 }
 

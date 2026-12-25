@@ -132,13 +132,16 @@ export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE,
   const z = zaehler.find((x) => x.id === zid) ?? null;
   const gelesen: FotoWerte | null = fotoText ? fotoAuswerten(fotoText, zaehler, zid || null) : null;
 
+  /** Anzeige zeigt die Einspeisung, der Zähler ist aber keiner für Einspeisung: Stand nicht eintragen */
+  const falschesRegister = (w: FotoWerte, id: number) => w.einspeisung && !/einspeis/i.test(zaehler.find((x) => x.id === id)?.titel ?? '');
+
   /** Vorschlag aus dem Foto übernehmen: den Zähler nur, wenn noch keiner gewählt ist, den Stand nur in ein leeres Feld */
   function uebernehmen(zeilen: BildZeile[], gewaehlt: number) {
     const w = fotoAuswerten(zeilen, zaehler, gewaehlt || null);
     if (!gewaehlt && w.zaehlerId) setZid(w.zaehlerId);
     const fremd = !!gewaehlt && !!w.zaehlerId && w.zaehlerId !== gewaehlt;   // Foto eines anderen Zählers: Stand nicht eintragen
     if (eingabe.current.stand.trim() && eingabe.current.stand !== eingabe.current.ausFoto) return;
-    eingabe.current.ausFoto = fremd ? '' : standEingabe(w.stand);
+    eingabe.current.ausFoto = fremd || falschesRegister(w, gewaehlt || w.zaehlerId || 0) ? '' : standEingabe(w.stand);
     setStand(eingabe.current.ausFoto);
   }
   /** Zähler von Hand wechseln – das Komma im Stand hängt am vorigen Stand des Zählers, deshalb neu auswerten */
@@ -223,7 +226,7 @@ export function useStandErfassung({ zaehler, adressen, arten = STAND_ARTEN_ALLE,
 
   const gesperrt = busy || !zid || wert === null || !!pruefung?.fehler;
   return {
-    zid, zaehlerWechseln, datum, setDatum, stand, setStand, art, setArt, notiz, setNotiz, foto, fotoWaehlen, fotoEntfernen, liest, gelesen, fotoFehler, arten, adressen,
+    zid, zaehlerWechseln, datum, setDatum, stand, setStand, art, setArt, notiz, setNotiz, foto, fotoWaehlen, fotoEntfernen, liest, gelesen, nurEinspeisung: !!gelesen && falschesRegister(gelesen, zid), fotoFehler, arten, adressen,
     pruefung, prueft, frage, setFrage, busy, error, setError, speichern, zuruecksetzen, gesperrt, wert, z, zaehler, bearbeiten,
   };
 }
@@ -257,6 +260,13 @@ function FotoErgebnis({ s, waehlbar }: { s: StandErfassung; waehlbar: boolean })
       <MessageStrip design="Critical" hideCloseButton style={abstand}>
         {`Das Foto zeigt die Zählernummer ${g.nummer}. Sie gehört zu „${anderer.titel}“, gewählt ist „${s.z?.titel ?? 'kein Zähler'}“.`}
         {waehlbar && <div style={abstand}><Button onClick={() => s.zaehlerWechseln(anderer.id)}>{`Zu „${anderer.titel}“ wechseln`}</Button></div>}
+      </MessageStrip>
+    );
+  }
+  if (s.nurEinspeisung) {
+    return (
+      <MessageStrip design="Critical" hideCloseButton style={abstand}>
+        Die Anzeige zeigt gerade die Einspeisung (Kennzahl 2.8.0), nicht den Bezug. Warte, bis links 1.8.0 steht, und mach dann ein neues Foto.
       </MessageStrip>
     );
   }

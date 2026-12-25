@@ -79,7 +79,12 @@ Ohne QR-Code reicht das Foto: Steht die Zählernummer in den Stammdaten, wählt 
 | „Gelesener Stand: … Bitte vergleiche ihn mit dem Zählwerk.“ | Ziffern vergleichen, dann sichern |
 | „… aber unsicher. Bitte prüfe jede Ziffer.“ | Eine Ziffer war schlecht zu lesen oder der Stand passt nicht zum vorigen. Korrigieren oder neues Foto |
 | „Das Foto zeigt die Zählernummer … Sie gehört zu …“ | Du stehst an einem anderen Zähler als gewählt. **Zu … wechseln** oder neues Foto |
+| „Die Anzeige zeigt gerade die Einspeisung (Kennzahl 2.8.0) …“ | Warten, bis links **1.8.0** steht (Bezug), dann neues Foto |
 | „Den Stand konnte das Portal nicht lesen.“ | Stand eintippen oder neues Foto |
+
+![Hinweis bei einem Foto, auf dem der digitale Zähler gerade die Einspeisung zeigt (Testdaten)](bilder/zaehler-foto-einspeisung.png)
+
+Digitale Zweirichtungszähler wechseln alle paar Sekunden zwischen Bezug (1.8.0) und Einspeisung (2.8.0). Hast du für die Einspeisung einen eigenen Zähler angelegt, muss „Einspeisung“ in seiner Bezeichnung stehen; dann trägt das Portal den Wert dort ein. Wähle diesen Zähler vor dem Foto aus.
 
 So gelingt das Foto: gerade von vorn, ohne Blitz und Spiegelung, Zählwerk und Zählernummer groß im Bild. Was du selbst eingetippt hast, überschreibt das Foto nicht. Gelesen wird auf dem Portal-Server; das Foto geht an keinen fremden Dienst und kostet nichts. Gespeichert wird erst mit **Sichern**.
 
