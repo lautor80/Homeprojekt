@@ -60,6 +60,16 @@ test('Trend: eigenes Profil mischt sich mit dem Standard, Prognose aus Entwicklu
   nah(summe(t.monate.map((x) => (x.ist ?? 0) + (x.prognose ?? 0))), t.prognose!, 1e-6);
   nah(summe(t.monate.map((x) => x.plan!)), 1200, 1e-6);
   assert.ok(t.monate[0].plan! > t.monate[11].plan!);
+  // errechnete Kurve: Vorjahr nach Saisonprofil, unabhängig von den Werten des Jahres; Vergleich bis zum letzten Wert
+  nah(t.erwartet, 1200, 1e-6);
+  nah(summe(t.monate.map((x) => x.erwartet!)), 1200, 1e-6);
+  nah(t.erwartetBis, 1200 * anteil, 1e-6);
+  // aktualisierte Schätzung: gleiche Form, aber auf die Prognose bezogen
+  nah(summe(t.monate.map((x) => x.aktualisiert!)), t.prognose!, 1e-6);
+  nah(t.monate[6].aktualisiert! / t.monate[6].erwartet!, t.prognose! / 1200, 1e-9);
+  const ohneJahr = trendRechnen(monateAusAblesungen(ab.filter((x) => x.datum < '2025'), STANDARD.gleich)!, 'gleich', 2025);
+  assert.deepEqual(ohneJahr.monate.map((x) => x.erwartet), t.monate.map((x) => x.erwartet));
+  assert.equal(ohneJahr.erwartetBis, null);
   // Schätzer: Rest des Jahres verteilt sich vollständig; vor der letzten Ablesung null
   const s = trendSchaetzer(t)!;
   nah(s('2025-07-01', '2025-12-31'), t.prognose! - 1080, 1e-6);
@@ -82,6 +92,9 @@ test('Erfahrung erst ab einem Jahr (Balkonkraftwerk eingebaut), ohne eigenes Jah
   // Zähler erst im Jahr begonnen: keine Hochrechnung aus dem Jahr, kein Vorjahr
   const neu = trendRechnen(monateAusAblesungen([{ datum: '2025-05-01', stand: 0 }, { datum: '2025-08-01', stand: 100 }], STANDARD.strom)!, 'strom', 2025);
   assert.equal(neu.prognose, null);
+  assert.equal(neu.erwartet, null);
+  // ohne volles Vorjahr gilt der Plan des Vertrags
+  nah(trendRechnen(monateAusAblesungen([{ datum: '2025-05-01', stand: 0 }, { datum: '2025-08-01', stand: 100 }], STANDARD.strom)!, 'strom', 2025, { plan: 900 }).erwartet, 900, 1e-6);
 });
 
 test('Balkonkraftwerk: Tageswerte, Prognose folgt dem PV-Jahresgang', () => {
