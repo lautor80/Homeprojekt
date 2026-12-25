@@ -102,6 +102,8 @@ sendet sofort.
 Stand 25.12.2026 (Torsten). Wer einen Stand erfasst (App *Zähler*, *Am Handy erfassen*, *Meine Wohnung*, *Mieterwechsel*), macht zuerst
 das Foto. Das Portal liest Zählernummer und Stand, wählt den passenden Zähler aus und trägt den Stand ein. Bitte vergleichen, dann
 sichern. Gehört das Foto zu einem anderen Zähler des Hauses, erscheint eine Warnung mit Knopf zum Wechseln.
+Zeigt ein digitaler Zähler gerade die Einspeisung (Kennzahl 2.8.0), trägt das Portal den Stand nur bei einem Zähler ein, der
+„Einspeisung“ in der Bezeichnung hat; sonst bittet es um ein neues Foto bei 1.8.0.
 
 ![Zählernummer im Dialog „Zähler ändern“ vom Foto gelesen (Testdaten)](miete/bilder/zaehler-nummer-foto.png)
 
