@@ -22,7 +22,8 @@ import {
 } from './registrierung.js';
 import { vereinLesen } from '../verein.js';
 import { trainerLesen } from '../jt/logik.js';
-import { entwuerfeVeroeffentlichen, ferienfreigabeEinrichten, planerLesen, trainingLoeschen, trainingPruefen, trainingSpeichern, vorsaisonUebernehmen } from './planer.js';
+import { entwuerfeVeroeffentlichen, ferienfreigabeEinrichten, planerLesen, trainingLoeschen, trainingPruefen, trainingSpeichern } from './planer.js';
+import { weiterrollen, weiterrollenVorschau } from './weiterrollen.js';
 import { BELEGUNG_ARTEN, festeAbsagen, festeLesen, festeLoeschen, festeSpeichern } from './belegungen.js';
 import { mailProtokoll, mailSenden } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
@@ -1066,9 +1067,18 @@ export async function platzRoutes(app: FastifyInstance) {
     return { text: await change(req, (tx) => trainingLoeschen(tx, ids), { action: 'PLATZBELEGUNG' }) };
   });
   const saisonArt = z.object({ saison: z.string().regex(/^[WS]\d{4}$/), art: z.enum(['HALLE', 'FREI']) });
-  app.post('/platz/admin/planer/vorsaison', admin, async (req) => {
-    const e = saisonArt.parse(req.body);
-    return { text: await change(req, (tx) => vorsaisonUebernehmen(tx, e.saison, e.art), { action: 'PLATZBELEGUNG', reason: `Vorsaison → ${e.saison}` }) };
+  /** Ins Folgejahr weiterrollen: `saison` ist die neue Saison, Vorlage die gleiche ein Jahr davor. Serien nur mit dem Recht „Serie buchen“ */
+  const ohneFerien = z.enum(['0', '1']).default('0').transform((x) => x === '1');
+  app.get('/platz/admin/planer/weiterrollen', admin, async (req) => {
+    const q = saisonArt.extend({ ferien_auslassen: ohneFerien }).parse(req.query);
+    return weiterrollenVorschau(DB, q.saison, q.art, { ferienAuslassen: q.ferien_auslassen, mitSerien: can(req, P_PLATZ.serie) });
+  });
+  app.post('/platz/admin/planer/weiterrollen', admin, async (req) => {
+    const e = saisonArt.extend({
+      trainings: z.array(z.string().regex(/^[tb]\d+$/)).max(200).default([]), serien: z.array(z.string().min(1).max(40)).max(200).default([]), ferien_auslassen: z.boolean().default(false),
+    }).parse(req.body);
+    if (e.serien.length && !can(req, P_PLATZ.serie)) throw new BusinessError('Für Serien fehlt dir das Recht „Serie buchen“.', 403);
+    return { text: await change(req, (tx) => weiterrollen(tx, e.saison, e.art, e), { action: 'PLATZBELEGUNG', reason: `Weiterrollen → ${e.saison}` }) };
   });
   app.post('/platz/admin/planer/veroeffentlichen', admin, async (req) => {
     const e = saisonArt.parse(req.body);

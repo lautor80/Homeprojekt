@@ -1,10 +1,9 @@
 /**
  * Trainingsplaner (Platzverwaltung → Training & Sperrzeiten → Wochenplan): Ferienfreigabe im Buchungskalender, Zeiträume und Trainer,
- * Entwürfe, Vorsaison, alte Abos „Jugendtraining“, Serie ohne Ferien und die Vorgabe der Stundenprüfung.
+ * Entwürfe, Weiterrollen ins Folgejahr, alte Abos „Jugendtraining“, Serie ohne Ferien und die Vorgabe der Stundenprüfung.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
@@ -162,17 +161,38 @@ test('Entwurf belegt nichts, bis er veröffentlicht ist', async () => {
   assert.equal((await sql`select 1 from tco.platzbelegung_trainer where belegung_id = ${r.body.id}`).length, 0);
 });
 
-test('Vorsaison übernehmen: Entwürfe über die ganze neue Saison', async () => {
+test('Ins Folgejahr weiterrollen: Trainings als Entwürfe, Serien gebucht, nichts doppelt', async () => {
   const p = await plan(tag(0));
   const ziel = p.saisonen[2], alt = p.saisonen[0];
+  const W = `${A}/planer/weiterrollen`;
   const q = await admin('POST', `${A}/planer/training`, eingabe({ gruppe: 'U15' }, { datum_von: alt.von, datum_bis: alt.bis, wochentage: '5' }));
   assert.equal(q.status, 200);
-  const r = await admin('POST', `${A}/planer/vorsaison`, { saison: ziel.key, art: 'HALLE' });
+  // Serie des Vereins ohne Rechnung und ein Mitglieder-Abo (benutzer_id gesetzt), je drei Wochen am Dienstag
+  let di = alt.von; while (wt(di) !== 2) di = plus(di, 1);
+  for (const d of [di, plus(di, 7), plus(di, 14)]) {
+    await sql`insert into tco.bookings (bid, datum, kunde, platz, time_start, time_ende, status, assigned, preis, benutzer_id)
+              values ('8001', ${d}, 'BOULEGRUPPE', 'Halle', '20:00', '21:00', '3', 'X', 0, null), ('8002', ${d}, 'SPIELERIN, ANNA', 'Halle', '21:00', '22:00', '3', 'X', 0, ${await userId('anna')})`;
+  }
+  // im Ziel ist der zweite Termin schon anders belegt
+  await sql`insert into tco.bookings (bid, datum, kunde, platz, time_start, time_ende, status, assigned, preis) values ('8003', ${plus(di, 371)}, 'FEST', 'Halle', '20:00', '21:00', '1', 'X', 0)`;
+  assert.equal((await anna('GET', `${W}?saison=${ziel.key}&art=HALLE`)).status, 403);
+  const v = (await admin('GET', `${W}?saison=${ziel.key}&art=HALLE`)).body;
+  const t = v.trainings.find((x: { name: string }) => x.name === 'U15');
+  assert.ok(t, JSON.stringify(v));
+  assert.deepEqual(v.serien.map((x: Record<string, unknown>) => [x.bid, x.ab, x.letzter, x.termine, (x.belegt as unknown[]).length]), [['8001', plus(di, 364), plus(di, 378), 2, 1]]);
+  const r = await admin('POST', W, { saison: ziel.key, art: 'HALLE', trainings: [t.schluessel], serien: ['8001'] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /1 Training\(s\) als Entwurf angelegt, 1 Serie\(n\) mit 2 Terminen gebucht/);
   const neu = (await admin('GET', `${A}/planer?saison=${ziel.key}`)).body.bloecke.filter((x: { gruppe: string }) => x.gruppe === 'U15');
   assert.deepEqual(neu.map((x: Record<string, unknown>) => [x.entwurf, x.datum_von, x.datum_bis, (x.trainer as unknown[]).length]), [[true, ziel.von, ziel.bis, 1]]);
+  const gebucht = await sql`select datum::text as datum, assigned, preis::int as preis from tco.bookings where kunde = 'BOULEGRUPPE' and datum >= ${ziel.von} order by datum`;
+  assert.deepEqual(gebucht.map((x) => [x.datum, x.assigned, x.preis]), [[plus(di, 364), 'X', 0], [plus(di, 378), 'X', 0]]);
   // zweiter Aufruf legt nichts doppelt an
-  assert.equal((await admin('POST', `${A}/planer/vorsaison`, { saison: ziel.key, art: 'HALLE' })).status, 400);
+  const v2 = (await admin('GET', `${W}?saison=${ziel.key}&art=HALLE`)).body;
+  assert.ok(!v2.trainings.some((x: { name: string }) => x.name === 'U15'));
+  assert.equal(v2.serien[0].grund, 'steht schon in der neuen Saison');
+  assert.equal((await admin('POST', W, { saison: ziel.key, art: 'HALLE', trainings: [t.schluessel] })).status, 400);
+  assert.equal((await admin('POST', W, { saison: ziel.key, art: 'HALLE', serien: ['8001'] })).status, 400);
   await admin('POST', `${A}/planer/training/loeschen`, { ids: [neu[0].id] });
   await admin('POST', `${A}/planer/training/loeschen`, { ids: [q.body.id] });
 });
