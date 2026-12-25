@@ -67,6 +67,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.fipapermap` |  | ● | ● |  | ● | ● |  | ● | ● | ● |  |  |  |  |
 | `tco.fiperioden` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.forderungen` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
+| `tco.gruppe_portalrollen` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.gruppen_rollen` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.gs_bewegungen` |  |  | ● |  | ● |  |  |  |  |  |  |  |  | ● |
 | `tco.gs_cfg` |  | ● | ● |  | ● | ● |  | ● |  |  |  |  |  |  |

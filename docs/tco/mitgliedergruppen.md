@@ -24,9 +24,15 @@ Vorschau ohne Änderung, Ergebnis als Tabelle. Für einen Job (z. B. n8n, tägli
 
 ## Vorstandsamt gibt Portalrollen (23.12.2026)
 
-Benutzerverwaltung → *Rollen prüfen* → **Vorstandsämter** (Recht `core.users:edit`): je Amt der Werteliste die Portalrollen (`tco.vorstand_rollen`, Migration `259_vorstand_rollen.sql`; anfangs leer, dann ändert sich nichts).
+Benutzerverwaltung → *Rollen prüfen* → **Ämter und Gruppen** (Recht `core.users:edit`): je Amt der Werteliste die Portalrollen (`tco.vorstand_rollen`, Migration `259_vorstand_rollen.sql`; anfangs leer, dann ändert sich nichts).
 
 - **Wirkung:** Wer in der Vorstandsgruppe (Einstellung der App Vorstandssitzungen, samt Untergruppen) ein Amt bekommt, erhält dessen Rollen sofort; wechselt oder endet das Amt, entfallen sie und die Sitzungen des Benutzers enden. *Mitglied* und *Hallennutzer* bleiben. Gilt für Mitgliedergruppen, Mitgliedsstamm, Vereinskalender und die Übernahme der Vorstandswahl; der Job `tco.benutzer.rollenabgleich` fängt den Rest ab (z. B. Austritt).
 - **Nur zugeordnete Rollen:** Eine Rolle, die einem Amt zugeordnet ist, verliert auch, wer sie ohne Amt hatte – die **Vorschau** vor dem Sichern zeigt das. Andere Rollen bleiben.
 - **Schutz:** nur bei geschützter Gruppe (*Zuordnung nur durch Berechtigungsgruppen*). Rollen mit Benutzer- oder Rollenpflege (Administrator) lassen sich nicht zuordnen.
 - Code `mitglieder/rollen.ts`, `web/benutzer/Rollenabgleich.tsx`, Test `server/test/tco_vorstand_rollen.test.ts`.
+
+## Eigene Portalrollen einer Gruppe (25.12.2026)
+
+Derselbe Dialog, Abschnitt **Eigene Gruppen (nicht Vorstand)**: je geschützter Gruppe außerhalb des Vorstands Portalrollen (`tco.gruppe_portalrollen`, Migration `270_gruppe_portalrollen.sql`). Es zählt die Zugehörigkeit samt Untergruppen, nicht die Rolle in der Gruppe. Schutz, Vorschau, Entzug und sofortige Wirkung wie bei den Vorstandsämtern; das Regelwerk zieht erst der Job nach. Eine Gruppe mit Portalrollen lässt sich nicht löschen.
+
+**Kassenprüfer** sind kein Vorstandsamt mehr: Die Migration legt neben der Vorstandsgruppe die Gruppe „Kassenprüfer“ an (Schutz wie Vorstand), nimmt die bisherigen Inhaber der Rolle `TCO_KASSENPRUEFER` auf und löst die Zuordnung zum Amt. *KassenprüferIn* steht im Dialog nicht mehr bei den Ämtern.

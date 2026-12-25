@@ -15,6 +15,11 @@
  * (zuordnen_rollen) – sonst könnte sich jeder mit Pflege der Gruppen über ein Amt Rechte geben. Angefasst werden nur Rollen, die einem Amt
  * zugeordnet sind; Administratorrechte lassen sich nicht zuordnen (vorstandsRollenSichern). Jede Änderung an der Gruppe wirkt sofort.
  *
+ *   in einer geschützten Gruppe mit eigenen Portalrollen               →  diese Rollen (tco.gruppe_portalrollen), sonst werden sie entzogen
+ *
+ * Eigene Portalrollen einer Gruppe (25.12.2026, z. B. „Kassenprüfer“ neben dem Vorstand): Es zählt die Zugehörigkeit samt Untergruppen,
+ * die Rolle in der Gruppe spielt keine Rolle. Schutz, Ausnahmen und sofortige Wirkung wie bei den Vorstandsämtern.
+ *
  * Betroffen sind aktive Benutzer, die einem Mitglied (tco.mitgliedera) oder einem Hallenkunden (tco.kunden) zugeordnet
  * sind. Weitere Rollen (Vorstand, Trainer, Administrator …) vergibt ein Administrator – der Abgleich lässt sie stehen.
  * Benutzer ohne Zuordnung (z. B. Euroflex) bleiben unberührt. Gesperrte Benutzer auch (Sperre nach Austritt).
@@ -30,11 +35,14 @@ export const ROLLE_MANNSCHAFTSFUEHRER = 'MANNSCHAFTSFUEHRER';
 /** Zuordnungsrolle in der Gruppe, die als Mannschaftsführer zählt (auch „Mannschaftsführerin“) */
 export const MF_MUSTER = '%mannschaftsf%';
 
-export interface RollenAenderung { username: string; name: string; mitglied: boolean; mannschaftsfuehrer: boolean; /** Ämter im Vorstand */ aemter: string[]; ergaenzt: string[]; entzogen: string[] }
+export interface RollenAenderung { username: string; name: string; mitglied: boolean; mannschaftsfuehrer: boolean; /** Ämter im Vorstand */ aemter: string[]; /** Gruppen mit eigenen Portalrollen */ gruppen: string[]; ergaenzt: string[]; entzogen: string[] }
 
 const ROLLENNAME: Record<string, string> = { [ROLLE_MITGLIED]: 'Mitglied', [ROLLE]: 'Hallennutzer', [ROLLE_MANNSCHAFTSFUEHRER]: 'Mannschaftsführer' };
 
 export type AmtRollen = { amt: string; role_id: string }[];
+export type GruppenRollen = { gruppe_id: number; role_id: string }[];
+/** Kassenprüfer gehören nicht zum Vorstand – sie haben eine eigene Gruppe und stehen deshalb nicht bei den Ämtern */
+const KEIN_VORSTANDSAMT = /mannschaftsf|kassenprüfer/i;
 /** nicht zuordenbar: Rollen, die der Abgleich selbst führt, und alles, womit man sich weitere Rechte geben könnte */
 const NICHT_ZUORDENBAR = [ROLLE_MITGLIED, ROLLE, ROLLE_MANNSCHAFTSFUEHRER];
 
@@ -50,16 +58,39 @@ async function vorstandsGruppe(db: Db): Promise<{ id: number | null; name: strin
 }
 const amtRollenLesen = async (db: Db): Promise<AmtRollen> => (await db`select amt, role_id from tco.vorstand_rollen order by amt, role_id`) as unknown as AmtRollen;
 
-/** Pflege „Vorstandsämter“ (Benutzerverwaltung → Rollen prüfen) */
+interface RollenGruppe { id: number; name: string; geschuetzt: boolean; vorstand: boolean; /** die Gruppe und ihre Untergruppen */ ids: number[] }
+/** Geschützte Gruppen außerhalb des Vorstands und alle, die schon eigene Portalrollen haben */
+async function rollenGruppen(db: Db, vorstand: number[], mit: number[]): Promise<RollenGruppe[]> {
+  const alle = (await db`select id, parent_id, name, zuordnen_rollen from tco.kal_gruppen order by lower(name), id`)
+    .map((g) => ({ id: Number(g.id), parent_id: g.parent_id == null ? null : Number(g.parent_id), name: g.name as string, schutz: ((g.zuordnen_rollen as string[] | null) ?? []).length > 0 }));
+  const je = new Map(alle.map((g) => [g.id, g]));
+  const linie = (id: number) => { const l: typeof alle = []; for (let g = je.get(id); g && !l.includes(g); g = g.parent_id == null ? undefined : je.get(g.parent_id)) l.push(g); return l; };
+  const linien = new Map(alle.map((g) => [g.id, linie(g.id)]));
+  return alle.map((g) => ({
+    id: g.id, name: g.name, geschuetzt: linien.get(g.id)!.some((x) => x.schutz), vorstand: vorstand.includes(g.id),
+    ids: alle.filter((x) => linien.get(x.id)!.includes(g)).map((x) => x.id),
+  })).filter((g) => mit.includes(g.id) || (g.geschuetzt && !g.vorstand));
+}
+const gruppenRollenLesen = async (db: Db): Promise<GruppenRollen> => (await db`select gruppe_id, role_id from tco.gruppe_portalrollen order by gruppe_id, role_id`).map((r) => ({ gruppe_id: Number(r.gruppe_id), role_id: r.role_id as string }));
+
+/** Pflege „Ämter und Gruppen“ (Benutzerverwaltung → Rollen prüfen) */
 export async function vorstandsRollenLesen(db: Db) {
   const g = await vorstandsGruppe(db);
   const zu = await amtRollenLesen(db);
   const personen = await db`select x.rolle, trim(concat_ws(' ', m.vorname, m.nachname)) as name from tco.kal_gruppe_mitglieder x join tco.mitglieder m on m.adrnr = x.adrnr
                              where x.gruppe_id = any(${g.ids}) and x.rolle is not null order by m.nachname, m.vorname`;
-  const aemter = (await db`select name from tco.gruppen_rollen order by position, lower(name)`).map((r) => r.name as string).filter((n) => !/mannschaftsf/i.test(n));
+  const gz = await gruppenRollenLesen(db);
+  const gruppen = await rollenGruppen(db, g.ids, gz.map((z) => z.gruppe_id));
+  const inGruppen = await db`select x.gruppe_id, x.adrnr, trim(concat_ws(' ', m.vorname, m.nachname)) as name from tco.kal_gruppe_mitglieder x join tco.mitglieder m on m.adrnr = x.adrnr
+                              where x.gruppe_id = any(${gruppen.flatMap((x) => x.ids)}) order by m.nachname, m.vorname`;
+  const aemter = (await db`select name from tco.gruppen_rollen order by position, lower(name)`).map((r) => r.name as string).filter((n) => !KEIN_VORSTANDSAMT.test(n));
   return {
     gruppe: g.name, geschuetzt: g.geschuetzt,
     aemter: aemter.map((amt) => ({ amt, rollen: zu.filter((z) => z.amt === amt).map((z) => z.role_id), personen: personen.filter((p) => p.rolle === amt).map((p) => p.name as string) })),
+    gruppen: gruppen.map((x) => ({
+      id: x.id, name: x.name, geschuetzt: x.geschuetzt, rollen: gz.filter((z) => z.gruppe_id === x.id).map((z) => z.role_id),
+      personen: [...new Map(inGruppen.filter((p) => x.ids.includes(Number(p.gruppe_id))).map((p) => [p.adrnr as string, p.name as string])).values()],
+    })),
     rollen: await zuordenbareRollen(db),
   };
 }
@@ -68,31 +99,49 @@ async function zuordenbareRollen(db: Db): Promise<{ id: string; name: string }[]
                       and not exists (select 1 from core.role_permissions p where p.role_id = r.id and (p.permission like '%*%' or p.permission like 'core.users:%' or p.permission like 'core.roles:%'))
                     order by lower(r.name)`).map((r) => ({ id: r.id as string, name: r.name as string }));
 }
-export async function amtRollenPruefen(db: Db, l: AmtRollen): Promise<void> {
+export async function amtRollenPruefen(db: Db, l: AmtRollen, gruppen: GruppenRollen = []): Promise<void> {
   const erlaubt = new Set((await zuordenbareRollen(db)).map((r) => r.id));
-  const falsch = l.find((z) => !erlaubt.has(z.role_id));
-  if (falsch) throw new BusinessError(`Die Rolle „${falsch.role_id}“ lässt sich keinem Amt zuordnen (Administratorrechte vergibst du von Hand).`);
+  const falsch = [...l, ...gruppen].find((z) => !erlaubt.has(z.role_id));
+  if (falsch) throw new BusinessError(`Die Rolle „${falsch.role_id}“ lässt sich keinem Amt und keiner Gruppe zuordnen (Administratorrechte vergibst du von Hand).`);
   if (l.length && !(await vorstandsGruppe(db)).geschuetzt) throw new BusinessError('Die Vorstandsgruppe ist nicht geschützt. Lege zuerst in den Mitgliedergruppen fest, wer sie pflegen darf („Zuordnung nur durch Berechtigungsgruppen“).');
+  if (!gruppen.length) return;
+  const da = new Map((await rollenGruppen(db, [], gruppen.map((z) => z.gruppe_id))).map((g) => [g.id, g]));
+  for (const z of gruppen) {
+    const g = da.get(z.gruppe_id);
+    if (!g) throw new BusinessError('Die Gruppe gibt es nicht mehr – bitte den Dialog neu öffnen.');
+    if (!g.geschuetzt) throw new BusinessError(`Die Gruppe „${g.name}“ ist nicht geschützt. Lege zuerst in den Mitgliedergruppen fest, wer sie pflegen darf („Zuordnung nur durch Berechtigungsgruppen“).`);
+  }
 }
-export async function vorstandsRollenSichern(tx: Db, l: AmtRollen): Promise<RollenAenderung[]> {
-  await amtRollenPruefen(tx, l);
+/** gruppen weglassen = die Portalrollen der Gruppen nicht ändern */
+export async function vorstandsRollenSichern(tx: Db, l: AmtRollen, gruppen?: GruppenRollen): Promise<RollenAenderung[]> {
+  await amtRollenPruefen(tx, l, gruppen);
   // Rollen, die gar keinem Amt mehr zugeordnet sind, bleiben bei den Benutzern stehen: Der Abgleich führt sie dann nicht mehr
   await tx`delete from tco.vorstand_rollen`;
   for (const z of l) await tx`insert into tco.vorstand_rollen (amt, role_id) values (${z.amt}, ${z.role_id}) on conflict do nothing`;
+  if (gruppen) {
+    await tx`delete from tco.gruppe_portalrollen`;
+    for (const z of gruppen) await tx`insert into tco.gruppe_portalrollen (gruppe_id, role_id) values (${z.gruppe_id}, ${z.role_id}) on conflict do nothing`;
+  }
   return rollenAbgleich(tx, { ausfuehren: true, nurVorstand: true });
 }
 /** nach jeder Änderung an einer Gruppe, in derselben Transaktion; ohne Zuordnung oder bei abgeschalteter Funktion geschieht nichts */
 export async function vorstandsRollenNachziehen(tx: Db, gruppen: number[]): Promise<void> {
-  if (!funktionAktiv('tco.benutzer.rollenabgleich') || !(await tx`select 1 from tco.vorstand_rollen limit 1`).length) return;
-  const g = await vorstandsGruppe(tx);
-  if (gruppen.some((x) => g.ids.includes(x))) await rollenAbgleich(tx, { ausfuehren: true, nurVorstand: true });
+  if (!funktionAktiv('tco.benutzer.rollenabgleich') ) return;
+  const mit = [...new Set((await gruppenRollenLesen(tx)).map((z) => z.gruppe_id))];
+  const ids = (await tx`select 1 from tco.vorstand_rollen limit 1`).length ? (await vorstandsGruppe(tx)).ids : [];
+  if (mit.length) ids.push(...(await rollenGruppen(tx, [], mit)).filter((g) => mit.includes(g.id)).flatMap((g) => g.ids));
+  if (gruppen.some((x) => ids.includes(x))) await rollenAbgleich(tx, { ausfuehren: true, nurVorstand: true });
 }
 
 /** Abgleich berechnen und – mit ausfuehren – durchführen. Liefert je Benutzer, was sich ändert (bzw. geändert hat). */
-export async function rollenAbgleich(tx: Db, o: { ausfuehren: boolean; /** nur die Rollen der Vorstandsämter */ nurVorstand?: boolean; /** Vorschau mit dieser Zuordnung statt der gespeicherten */ amtRollen?: AmtRollen }): Promise<RollenAenderung[]> {
+export async function rollenAbgleich(tx: Db, o: { ausfuehren: boolean; /** nur die Rollen der Vorstandsämter und Gruppen */ nurVorstand?: boolean; /** Vorschau mit dieser Zuordnung statt der gespeicherten */ amtRollen?: AmtRollen; gruppenRollen?: GruppenRollen }): Promise<RollenAenderung[]> {
   const vg = await vorstandsGruppe(tx);
   const amtRollen = vg.geschuetzt ? o.amtRollen ?? await amtRollenLesen(tx) : [];
-  const gefuehrt = new Set(amtRollen.map((z) => z.role_id));
+  const gz = o.gruppenRollen ?? await gruppenRollenLesen(tx);
+  // wie beim Vorstand: ungeschützte Gruppen geben und nehmen keine Rechte
+  const gruppen = gz.length ? (await rollenGruppen(tx, [], gz.map((z) => z.gruppe_id))).filter((g) => g.geschuetzt && gz.some((z) => z.gruppe_id === g.id)) : [];
+  const gruppenRollen = gz.filter((z) => gruppen.some((g) => g.id === z.gruppe_id));
+  const gefuehrt = new Set([...amtRollen, ...gruppenRollen].map((z) => z.role_id));
   const namen = new Map((await tx`select id, name from core.roles`).map((r) => [r.id as string, r.name as string]));
   if (o.ausfuehren && !o.nurVorstand) await rolleSicherstellen(tx);
   const mfRolle = (await tx`select 1 from core.roles where id = ${ROLLE_MANNSCHAFTSFUEHRER}`).length > 0;
@@ -110,6 +159,8 @@ export async function rollenAbgleich(tx: Db, o: { ausfuehren: boolean; /** nur d
                     where b.benutzer_id = u.id and g.rolle ilike ${MF_MUSTER}) as mf,
            array(select distinct g.rolle from tco.mitglied_benutzer b join tco.kal_gruppe_mitglieder g on g.adrnr = b.adrnr
                   where b.benutzer_id = u.id and g.gruppe_id = any(${vg.ids}) and g.rolle is not null) as aemter,
+           array(select distinct g.gruppe_id from tco.mitglied_benutzer b join tco.kal_gruppe_mitglieder g on g.adrnr = b.adrnr
+                  where b.benutzer_id = u.id and g.gruppe_id = any(${gruppen.flatMap((g) => g.ids)})) as gruppen,
            coalesce(array_agg(distinct ur.role_id) filter (where ur.role_id is not null), '{}') as rollen
       from zuordnung z join core.users u on u.id = z.id
       left join core.user_roles ur on ur.user_id = u.id
@@ -121,9 +172,12 @@ export async function rollenAbgleich(tx: Db, o: { ausfuehren: boolean; /** nur d
   for (const u of rows) {
     const rollen = new Set(u.rollen as string[]);
     const aemter = u.aemter as string[];
+    const inGruppen = gruppen.filter((g) => (u.gruppen as unknown[]).some((x) => g.ids.includes(Number(x))));
     const soll = o.nurVorstand ? [] : u.mitglied ? [ROLLE_MITGLIED, ROLLE] : [ROLLE];
-    // ein Amt zählt nur bei Mitgliedern
-    if (u.mitglied) soll.push(...new Set(amtRollen.filter((z) => aemter.includes(z.amt)).map((z) => z.role_id)));
+    // Amt und Gruppe zählen nur bei Mitgliedern
+    if (u.mitglied) {
+      soll.push(...new Set([...amtRollen.filter((z) => aemter.includes(z.amt)), ...gruppenRollen.filter((z) => inGruppen.some((g) => g.id === z.gruppe_id))].map((z) => z.role_id)));
+    }
     if (!o.nurVorstand && mfRolle && u.mf) soll.push(ROLLE_MANNSCHAFTSFUEHRER);
     const ergaenzt = soll.filter((r) => !rollen.has(r));
     const entzogen = !o.nurVorstand && !u.mitglied && rollen.has(ROLLE_MITGLIED) ? [ROLLE_MITGLIED] : [];
@@ -135,7 +189,7 @@ export async function rollenAbgleich(tx: Db, o: { ausfuehren: boolean; /** nur d
       for (const r of entzogen) await tx`delete from core.user_roles where user_id = ${u.id} and role_id = ${r}`;
       if (entzogen.length) await tx`delete from core.sessions where user_id = ${u.id}`; // Rechte gelten sofort
     }
-    out.push({ username: u.username, name: u.name, mitglied: !!u.mitglied, mannschaftsfuehrer: !!u.mf, aemter, ergaenzt: ergaenzt.map(anzeige), entzogen: entzogen.map(anzeige) });
+    out.push({ username: u.username, name: u.name, mitglied: !!u.mitglied, mannschaftsfuehrer: !!u.mf, aemter, gruppen: inGruppen.map((g) => g.name), ergaenzt: ergaenzt.map(anzeige), entzogen: entzogen.map(anzeige) });
   }
   return out;
 }
@@ -150,7 +204,7 @@ export function rollenText(l: RollenAenderung[], ausgefuehrt: boolean): string {
     erg && `${erg} ${erg === 1 ? 'Benutzer erhält' : 'Benutzer erhalten'} fehlende Rollen`,
     ent && `${ent} ${ent === 1 ? 'Nichtmitglied verliert' : 'Nichtmitglieder verlieren'} die Rolle „Mitglied“`,
     mfEnt && `${mfEnt} ${mfEnt === 1 ? 'Benutzer verliert' : 'Benutzer verlieren'} die Rolle „Mannschaftsführer“ (keine Gruppenzuordnung als Mannschaftsführer)`,
-    amtEnt && `${amtEnt} ${amtEnt === 1 ? 'Benutzer verliert' : 'Benutzer verlieren'} Rollen eines Vorstandsamts`,
+    amtEnt && `${amtEnt} ${amtEnt === 1 ? 'Benutzer verliert' : 'Benutzer verlieren'} Rollen eines Vorstandsamts oder einer Gruppe`,
   ].filter(Boolean);
   return `${teile.join(', ')}${ausgefuehrt ? ' – angepasst.' : '.'}`;
 }

@@ -299,6 +299,9 @@ export async function gruppeLoeschen(tx: Db, id: number) {
   if (Number(k.n)) throw new BusinessError(`„${g.name}“ hat noch ${k.n} Untergruppe${Number(k.n) === 1 ? '' : 'n'} – bitte zuerst diese löschen oder verschieben.`);
   const [n] = await tx`select count(*)::int as n from tco.kal_events where ${id} = any(gruppen) and beginn >= now()`;
   if (Number(n.n)) throw new BusinessError(`Die Gruppe ist noch ${n.n} kommenden Veranstaltung(en) zugeordnet.`);
+  const [p] = await tx`select count(*)::int as n from tco.gruppe_portalrollen where gruppe_id = ${id}`;
+  // sonst blieben die Rollen bei den Mitgliedern der Gruppe stehen
+  if (Number(p.n)) throw new BusinessError(`„${g.name}“ gibt ihren Mitgliedern Portalrollen – bitte zuerst alle Mitglieder austragen und dann die Rollen unter Benutzer → Rollen prüfen → Ämter und Gruppen entfernen.`);
   await tx`delete from tco.kal_gruppen where id = ${id}`;
   return g.name;
 }
@@ -348,7 +351,7 @@ export async function hierarchieBereinigen(tx: Db): Promise<number> {
                    returning gm.adrnr`).length;
 }
 
-/** Portalrollen der Vorstandsämter folgen der Gruppe sofort (mitglieder/rollen.ts; spät geladen gegen einen Importzyklus) */
+/** Portalrollen der Vorstandsämter und der Gruppen folgen der Gruppe sofort (mitglieder/rollen.ts; spät geladen gegen einen Importzyklus) */
 const rollenNachziehen = async (tx: Db, gruppen: number[]) => (await import('../mitglieder/rollen.js')).vorstandsRollenNachziehen(tx, gruppen);
 
 /**
@@ -397,7 +400,9 @@ export async function gruppenMitgliederAufnehmen(tx: Db, gruppeId: number, adrnr
   // schon (über das Regelwerk) zugeordnet: jetzt von Hand bestätigt – das Regelwerk nimmt die Zuordnung nicht mehr zurück
   if (rest.length) await tx`update tco.kal_gruppe_mitglieder set regel = false where gruppe_id = ${gruppeId} and adrnr = any(${rest}) and regel`;
   await ausschlussAufheben(tx, gruppeId, rest);
-  return { neu, ueberUntergruppe: unter.size, ausUebergeordneter: await ausUebergeordnetenEntfernen(tx, gruppeId, rest) };
+  const ausUebergeordneter = await ausUebergeordnetenEntfernen(tx, gruppeId, rest);
+  await rollenNachziehen(tx, [gruppeId]);
+  return { neu, ueberUntergruppe: unter.size, ausUebergeordneter };
 }
 
 /**
