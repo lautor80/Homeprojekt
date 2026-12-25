@@ -91,6 +91,10 @@ verengt das Fenster nicht. Die Hilfe ist sichtbar, nicht hörbar: ein Ring schru
 die Farbe wechselt; mit `prefers-reduced-motion` zählen stattdessen vier Punkte in Schritten herunter. Das Urteil des Coachs
 hängt nicht vom Treffen ab.
 
+Kleine Bildschirme (bis 700 px): Die Karte des Coachs zeigt nur die Ampel oben rechts (`Platz.tsx`, Zustand `mehr`; Antippen
+klappt den Text auf), die Empfehlungen stehen als `.tco-tennis__tipps` in einer Zeile über der Schlagwahl. Grund: Die Karte lag
+sonst über der eigenen Platzhälfte und der Zielfläche (Rückmeldung vom 25.12.2026).
+
 **Loslaufen** (`Punkt.laufen(seite)` → `laufGuete(start, zeit, weg, druck, werte)`): Schlägt der Gegner, bleibt die eigene
 Figur auf ihrem Weg, bis der Spieler startet. Kommt der Ball mehr als 1 m neben die Figur, muss die Seite stimmen (sonst
 „Andere Seite!“, kein Start). Die ersten 0,25 s zählen nicht. Wer danach nicht später startet als die Figur von selbst (ihre

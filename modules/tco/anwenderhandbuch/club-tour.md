@@ -196,7 +196,7 @@ Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal sc
 
 ![Umkleide: Name und Aussehen ändern, darunter die Vereinskollektion, rechts die Vorschau](bilder/club-tour-umkleide.png)
 
-- **So geht es:** Reiter **Umkleide**, **Spielername** oder Aussehen ändern, **Speichern**. Hier wechselst du auch zwischen **Spielerin** und **Spieler** und wählst als Spielerin **Rock** oder **Kurze Hose**.
+- **So geht es:** Reiter **Mein Spieler**, in der Spielerkarte **Umkleide**. **Spielername** oder Aussehen ändern, **Speichern**. **Zurück** führt wieder zur Übersicht. Hier wechselst du auch zwischen **Spielerin** und **Spieler** und wählst als Spielerin **Rock** oder **Kurze Hose**.
 - **Danach:** Der neue Name steht im Tableau und in der Rangliste.
 
 ### Vereinskollektion freischalten
@@ -205,7 +205,7 @@ Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal sc
 
 Deine Figur trägt Stücke nach dem Vorbild des Fanshops. Die Drucke sind nachgezeichnet. Zwei Shirts sind von Anfang an frei. Alle anderen Stücke verdienst du dir auf der Tour.
 
-- **So geht es:** Reiter **Umkleide**, unter **Vereinskollektion** ein Stück anklicken, **Speichern**. Die Stücke stehen in den Gruppen **Shirts**, **Hoodies & Sweatshirts**, **Jacken** und **Kopfbedeckung**.
+- **So geht es:** Reiter **Mein Spieler**, **Umkleide**, unter **Vereinskollektion** ein Stück anklicken, **Speichern**. Die Stücke stehen in den Gruppen **Shirts**, **Hoodies & Sweatshirts**, **Jacken** und **Kopfbedeckung**.
 - **Gesperrte Stücke:** Sie tragen ein Schloss. Darunter steht, wie du sie freischaltest und was noch fehlt, zum Beispiel „noch 2 Turniere“.
 - **Anprobe:** Klickst du ein gesperrtes Stück an, trägt es deine Figur in der Vorschau. Gespeichert wird es nicht. Ein zweiter Klick beendet die Anprobe.
 - **Rücken:** Manche Stücke haben den Druck auf dem Rücken. Die Figur dreht sich, so siehst du beide Seiten.
@@ -289,7 +289,7 @@ Tassen sind Sammelstücke. Du bekommst sie nur, wenn du ein Turnier gewinnst. Ka
 
 - In der Rangliste stehen dein Spielername und dein Name als Mitglied. Der Vorstand kann einen unpassenden Spielernamen ändern.
 - Computergegner haben erfundene Namen und stehen als **CPU** im Tableau. Beim Zuschauen haben sie eine eigene Figur: Wer einen Frauennamen trägt (zum Beispiel Vera Volley), spielt als Spielerin.
-- Hast du deine Figur vor der Wahl „Spielerin oder Spieler“ angelegt, ist sie ein Spieler. In der **Umkleide** kannst du das ändern.
+- Hast du deine Figur vor der Wahl „Spielerin oder Spieler“ angelegt, ist sie ein Spieler. In der **Umkleide** (Reiter **Mein Spieler**) kannst du das ändern.
 - Der Reiter heißt **Mein Spieler** oder, bei einer Spielerin, **Meine Spielerin**.
 - Ist deinem Benutzer kein Mitglied zugeordnet, kannst du keinen Spieler anlegen. Wende dich an den Vorstand. Den Reiter **Training** kannst du trotzdem nutzen.
 - Die Club-Tour ist ein Spiel. Echtes Tennis bringt deinem Spieler Trainingspunkte und Form (siehe „Echtes Tennis“). Seine Stärke hängt aber nicht an deiner echten Leistungsklasse.

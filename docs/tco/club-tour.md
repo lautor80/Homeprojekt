@@ -7,7 +7,7 @@ Rechner sitzen, wenn das Spiel stattfindet.
 
 **Eine App mit dem Tennissimulator:** Der Simulator (Training, Coaching, Match – [tennissimulator.md](tennissimulator.md)) ist
 der Reiter **Training**, gleich nach „Mein Spieler“. Reihenfolge der Reiter: Mein Spieler, Training, Skills, Turniere,
-Rangliste, Umkleide, Pflege. „Training“ ist auch ohne eigenen Tour-Spieler und ohne zugeordnetes Mitglied nutzbar. Es gibt nur
+Rangliste, Pflege. Die Umkleide (Name, Aussehen, Outfit) öffnet sich im Reiter „Mein Spieler“ über einen Knopf in der Spielerkarte. „Training“ ist auch ohne eigenen Tour-Spieler und ohne zugeordnetes Mitglied nutzbar. Es gibt nur
 noch **ein Recht**: `tco.tour:edit` gilt auch für die Routen des Simulators (`/api/m/tco/tennis`); `tco.tennis:edit` hat die
 Migration `268_tour_eine_app.sql` in `tco.tour:edit` überführt. Die frühere Adresse `/tco/tennis` öffnet die Club-Tour im
 Reiter „Training“. Nach einer Übung mit Trainingspunkt lädt die Club-Tour ihren Stand neu (Trainingspunkte in der Kopfzeile).

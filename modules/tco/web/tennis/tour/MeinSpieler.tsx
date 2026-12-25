@@ -219,7 +219,7 @@ function EchtKarte({ d }: { d: TourStand }) {
   );
 }
 
-export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, onTraining }: { d: TourStand; spieler: TourSpieler; dunkel: boolean; onNeu: () => void; onSpiel: (id: string) => void; onSkills: () => void; /** zum Reiter „Training“ */ onTraining: () => void }) {
+export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, onTraining, onUmkleide }: { d: TourStand; spieler: TourSpieler; dunkel: boolean; onNeu: () => void; onSpiel: (id: string) => void; onSkills: () => void; /** zum Reiter „Training“ */ onTraining: () => void; /** Umkleide öffnen: Name, Aussehen, Outfit */ onUmkleide: () => void }) {
   const frau = istFrau(s.aussehen);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
@@ -243,6 +243,7 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, o
             <span className="tco-tour-marke" data-art="marke">{stilName(s.stil, frau)}</span>
             {s.zuege.map((z) => <span key={z} className="tco-tour-marke" title={ZUEGE[z].text}>{ZUEGE[z].name}</span>)}
           </div>
+          <div><Button icon="edit" tooltip="Name, Aussehen und Outfit ändern" onClick={onUmkleide}>Umkleide</Button></div>
         </div>
         <div className="tco-tour-kennzahl"><span>Rangliste</span><b>{d.rang ?? '–'}</b><span>{zahl(d.ranglistenPunkte)} Punkte</span></div>
         <div className="tco-tour-kennzahl"><span>Stärke</span><RatingIndicator readonly max={5} value={st} accessibleName={`Stärke ${st.toLocaleString('de-DE')} von 5 Sternen`} /><span>Titel {d.titel} · Tassen {d.tassen?.length ?? 0} · Bilanz {d.bilanz[0]}:{d.bilanz[1]}</span></div>

@@ -29,7 +29,7 @@ import './tour.css';
  * seinen Übungen steigern Fähigkeiten und schalten Skills frei. Die alte Adresse /tco/tennis öffnet die Club-Tour in diesem Reiter. Zwei Darstellungen mit gleichem Aufbau: hell im
  * Portal-Look und dunkel als „Stadion-Ansicht“ – umgeschaltet nur über CSS-Variablen am Wurzel-Element.
  */
-const REITER = { spieler: 'Mein Spieler', training: 'Training', skills: 'Skills', turniere: 'Turniere', rangliste: 'Rangliste', umkleide: 'Umkleide', pflege: 'Pflege' } as const;
+const REITER = { spieler: 'Mein Spieler', training: 'Training', skills: 'Skills', turniere: 'Turniere', rangliste: 'Rangliste', pflege: 'Pflege' } as const;
 /** frühere Adresse des Tennissimulators (alte Links, Favoriten): öffnet den Reiter „Training“ */
 const PFAD_TRAINING = '/tco/tennis';
 /** Recht des Vorstands: Spielernamen ändern (Reiter „Pflege“) */
@@ -186,6 +186,8 @@ export function Tour() {
   const [fehler, setFehler] = useState<string | null>(null);
   const training = useLocation().pathname.startsWith(PFAD_TRAINING);
   const [reiter, setReiter] = useState<ReiterId>(training ? 'training' : 'spieler');
+  /** Umkleide (Name, Aussehen, Outfit) statt der Übersicht im Reiter „Mein Spieler“ */
+  const [umkleide, setUmkleide] = useState(false);
   useEffect(() => { if (training) setReiter('training'); }, [training]);
   const [ansicht, setAnsicht] = useState<Ansicht>(ansichtLesen);
   const [stand, setStand] = useState(0);
@@ -222,7 +224,7 @@ export function Tour() {
   };
   const s = d?.spieler ?? null, frau = istFrau(s?.aussehen), gefordert = d?.forderungen?.offen ?? 0;
   // ohne eigenen Spieler: anlegen, dazu Training, Turniere und Rangliste
-  const ids = (Object.keys(REITER) as ReiterId[]).filter((r) => (r !== 'pflege' || darfPflegen) && (s || (r !== 'skills' && r !== 'umkleide')));
+  const ids = (Object.keys(REITER) as ReiterId[]).filter((r) => (r !== 'pflege' || darfPflegen) && (s || r !== 'skills'));
   const vorschlag = me.user.vorname || me.user.displayName || '';
 
   return (
@@ -261,12 +263,12 @@ export function Tour() {
                   <Anlegen vorschlag={vorschlag} dunkel={dunkel} onFertig={laden} />
                 </>
               )}
-              {reiter === 'spieler' && s && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} onTraining={() => setReiter('training')} />}
+              {reiter === 'spieler' && s && !umkleide && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} onTraining={() => setReiter('training')} onUmkleide={() => setUmkleide(true)} />}
+              {reiter === 'spieler' && s && umkleide && <Umkleide key={stand} spieler={s} frei={d.outfits} kopfFrei={d.kopf} stand={{ ...d.erfolge, rang: d.rang }} dunkel={dunkel} onZurueck={() => setUmkleide(false)} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
               {reiter === 'training' && <Tennis eingebettet onTrainingspunkt={laden} tourSpieler={s} wocheHoechstens={d.woche.hoechstens} kopf={<TrainingKopf d={d} onAnlegen={() => setReiter('spieler')} />} />}
               {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} coach={d.trainer} wocheHoechstens={d.woche.hoechstens} onNeu={laden} />}
               {reiter === 'turniere' && <Turniere stand={stand} spieler={!!s} onSpiel={spielOeffnen} onNeu={laden} />}
               {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} onNeu={laden} />}
-              {reiter === 'umkleide' && s && <Umkleide key={stand} spieler={s} frei={d.outfits} kopfFrei={d.kopf} stand={{ ...d.erfolge, rang: d.rang }} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
               {reiter === 'pflege' && darfPflegen && <Pflege onGeaendert={laden} />}
             </div>
           </>

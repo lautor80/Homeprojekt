@@ -104,7 +104,16 @@
   .tco-tennis__karte--ende { padding: 0.75rem; font-size: 0.8125rem; }
   .tco-tennis__arten { width: 100%; }
   .tco-tennis__stand { min-width: 0; font-size: 0.8125rem; }
-  .tco-tennis__coach { top: auto; bottom: 7.25rem; }
+  /* Der Coach darf den Platz nicht verdecken: oben rechts nur die Ampel, die Empfehlungen in einer Zeile über der Schlagwahl. Der Text klappt auf Antippen auf. */
+  .tco-tennis__coach { top: 3.75rem; left: 0.75rem; right: 0.75rem; width: auto; justify-items: end; }
+  .tco-tennis__coach .tco-tennis__karte[data-offen="false"] > p, .tco-tennis__coach .tco-tennis__karte--urteil > p { display: none; }
+  .tco-tennis__coach .tco-tennis__karte[data-offen="true"] { width: 100%; box-sizing: border-box; max-height: 14rem; overflow-y: auto; }
+  .tco-tennis__ampel strong { font-size: 0.875rem; }
+  button.tco-tennis__ampel { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 1.75rem; cursor: pointer; }
+  .tco-tennis__tipps { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 5.25rem; display: flex; gap: 0.375rem; }
+  .tco-tennis__tipps .tco-tennis__tipp { flex: 1 1 0; min-width: 0; min-height: 2.5rem; font-size: 0.75rem; background: rgba(12, 20, 28, 0.85); align-content: center; }
+  .tco-tennis__tipps .tco-tennis__tipp:nth-child(n+3), .tco-tennis__tipps .tco-tennis__tipp span { display: none; }
+  .tco-tennis[data-tipp="true"] .tco-tennis__hinweis--zug { display: none; }
   .tco-tennis__hinweis { bottom: 5.25rem; font-size: 0.75rem; }
   .tco-tennis__coach .tco-tennis__karte { font-size: 0.8125rem; padding: 0.5rem; }
   .tco-tennis__hinweis--klein { display: none; }

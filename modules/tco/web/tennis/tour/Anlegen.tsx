@@ -179,7 +179,7 @@ export function Anlegen({ vorschlag, dunkel, onFertig }: { vorschlag: string; du
 }
 
 /** Umkleide: Name und Aussehen später ändern */
-export function Umkleide({ spieler, frei, kopfFrei, stand, dunkel, onGesichert }: { spieler: TourSpieler; /** freigeschaltete Outfits und Kopfbedeckungen */ frei?: string[]; kopfFrei?: string[]; /** Erfolge und Ranglistenplatz */ stand?: KollektionStand; dunkel: boolean; onGesichert: () => void }) {
+export function Umkleide({ spieler, frei, kopfFrei, stand, dunkel, onGesichert, onZurueck }: { spieler: TourSpieler; /** freigeschaltete Outfits und Kopfbedeckungen */ frei?: string[]; kopfFrei?: string[]; /** Erfolge und Ranglistenplatz */ stand?: KollektionStand; dunkel: boolean; onGesichert: () => void; /** zurück zur Übersicht „Mein Spieler“ */ onZurueck: () => void }) {
   const [name, setName] = useState(spieler.name);
   const [a, setA] = useState<Aussehen>(spieler.aussehen);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -192,8 +192,10 @@ export function Umkleide({ spieler, frei, kopfFrei, stand, dunkel, onGesichert }
       .catch((e) => setFehler(`Nicht gespeichert: ${fehlerText(e)}`)).finally(() => setLaeuft(false));
   };
   return (
+    <>
+    <div className="tco-tour-zeile"><Button icon="nav-back" onClick={onZurueck}>Zurück zu {name.trim() || spieler.name}</Button></div>
     <div className="tco-tour-anlegen">
-      <Karte titel="Umkleide" zusatz="Name und Aussehen ändern" className="tco-tour-anlegen__form">
+      <Karte titel="Umkleide" zusatz="Name, Aussehen und Outfit ändern" className="tco-tour-anlegen__form">
         {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
         <div className="tco-tour-felder">
           <div className="tco-tour-feld">
@@ -215,5 +217,6 @@ export function Umkleide({ spieler, frei, kopfFrei, stand, dunkel, onGesichert }
         <span className="tco-tour-leise tco-tour-klein">Die Figur dreht sich. So siehst du auch den Druck auf dem Rücken.</span>
       </Karte>
     </div>
+    </>
   );
 }

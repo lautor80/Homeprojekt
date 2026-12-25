@@ -24,7 +24,7 @@ export const TOUR_STAERKE: Erklaerung[] = [
   { titel: 'Trainingspunkte', text: 'Du bekommst sie für Übungen im Training: ein Punkt für eine Übung mit mindestens zwei Sternen, je Übung einer am Tag, höchstens 6 in der Woche. Auch echtes Tennis im Verein zählt: eine gespielte Platzbuchung, eine Trainerstunde oder eine bessere Leistungsklasse. Ein Forderungsspiel bringt 2 Punkte für den Sieg und 1 für die Niederlage.' },
   { titel: 'Fähigkeiten und Skills', text: 'Mit Trainingspunkten steigerst du Fähigkeiten wie Aufschlag oder Beinarbeit (Reiter „Mein Spieler“) und schaltest Skills frei (Reiter „Skills“).' },
   { titel: 'Coach', text: 'Ein Coach macht das Steigern in seinem Spezialgebiet billiger und bringt eine kleine Wirkung mit. Drei Coaches sind von Anfang an frei, die anderen verdienst du dir.' },
-  { titel: 'Outfits', text: 'Zwei Outfits sind von Anfang an frei. Weitere verdienst du dir auf der Tour. Du wechselst sie im Reiter „Umkleide“.' },
+  { titel: 'Outfits', text: 'Zwei Outfits sind von Anfang an frei. Weitere verdienst du dir auf der Tour. Du wechselst sie im Reiter „Mein Spieler“ über den Knopf „Umkleide“.' },
 ];
 
 const seite = (r: () => number) => (r() < 0.5 ? 1 : -1);
