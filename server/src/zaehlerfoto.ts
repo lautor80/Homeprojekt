@@ -21,7 +21,13 @@ export interface BildZeile {
 }
 
 /** was die Auswertung von einem bekannten Zähler braucht */
-export interface FotoZaehler { id: number; geraetNr?: string | null; letzte: { stand: number } | null }
+export interface FotoZaehler {
+  id: number; geraetNr?: string | null; letzte: { stand: number } | null;
+  /** Bezeichnung – daran erkennt die Auswertung Zähler für die Einspeisung (gleiches Gerät, gleiche Nummer wie der Bezug) */
+  titel?: string;
+}
+/** Zähler für die Einspeisung (Kennzahl 2.8.0), erkennbar an der Bezeichnung */
+export const istEinspeisung = (titel: string | null | undefined) => /einspeis/i.test(titel ?? '');
 
 export interface FotoWerte {
   /** Zählernummer vom Typenschild (Schreibweise des Portals, wenn der Zähler bekannt ist) */
@@ -75,7 +81,7 @@ const anzahlZiffern = (z: BildZeile) => (z.ziffern.match(/\d/g) ?? []).length;
 const links = (z: BildZeile) => z.x - z.b / 2;
 const rechts = (z: BildZeile) => z.x + z.b / 2;
 /** Einheit hinter der Anzeige, auch halb gelesen („wh“, „lkWh“) */
-const EINHEIT = /[iIlLT1|]?(k?wh?|kw[a-z]{0,2}|mwh|m[³3²2]?)$/i;
+const EINHEIT = /[iIlLT1|]?(k?w{1,2}h?|kw[a-z]{0,2}|mwh|m[³3²2]?)$/i;
 const NUR_EINHEIT = /^[iIlLT1|]?kwh$/i;
 
 /** beginnt `z` rechts von `a` auf gleicher Höhe? */
@@ -95,7 +101,7 @@ function getrennt(zeilen: BildZeile[]): BildZeile[] {
   return zeilen.flatMap((z) => {
     const m = /^[12]([.,]?)8([.,]?)0[.,]?/.exec(z.ziffern), t = /^[12][.,]?8[.,]?[0oO][.,]?/.exec(ohneLuecken(z));
     const rest = anzahlZiffern(z) - 3;
-    if (!m || !t || rest < 5 || !(m[1] || m[2] || (rest >= 6 && NUR_EINHEIT.test(ohneLuecken(z).replace(/^.*\d/, ''))))) return [z];
+    if (!m || !t || rest < 5 || !(m[1] || m[2] || (rest >= 6 && /^[iIlLT|]?k?w{1,2}h?$/i.test(ohneLuecken(z).replace(/^.*\d/, ''))))) return [z];
     const anteil = 3 / ohneLuecken(z).length * z.b;
     return [
       { ...z, text: t[0], ziffern: m[0], rot: z.rot.slice(0, 3), x: links(z) + anteil / 2, b: anteil },
@@ -189,13 +195,17 @@ function kandidat(z: BildZeile, teile: BildZeile[], vorher: number | null): Kand
  */
 export function fotoAuswerten(gelesen: BildZeile[], zaehler: FotoZaehler[], gewaehlt?: number | null): FotoWerte {
   const zeilen = getrennt(gelesen);
-  const treffer = bekannte(zeilen, zaehler);
-  // zwei Zähler mit gleicher Nummer (z. B. Bezug und Einspeisung in einem Gerät): nur der gewählte ist eindeutig
+  const kz = kennzahl(zeilen);
+  const einspeisung = !!kz && /^2/.test(ohneLuecken(kz));
+  const alle = bekannte(zeilen, zaehler);
+  // Bezug und Einspeisung in einem Gerät: Die Kennzahl der Anzeige sagt, welcher der beiden Zähler gemeint ist
+  const nachKennzahl = kz && alle.length > 1 ? alle.filter((q) => istEinspeisung(q.titel) === einspeisung) : [];
+  const treffer = nachKennzahl.length ? nachKennzahl : alle;
+  // zwei Zähler mit gleicher Nummer: nur der gewählte ist eindeutig
   const passend = treffer.length === 1 ? treffer[0] : treffer.find((z) => z.id === gewaehlt) ?? null;
   const z = passend ?? zaehler.find((q) => q.id === gewaehlt) ?? null;
   const vorher = z?.letzte?.stand ?? null;
   const nummern = new Set(treffer.map((q) => falten(q.geraetNr ?? '')));
-  const kz = kennzahl(zeilen);
   // steht eine Kennzahl da, ist nur der Wert rechts daneben der Stand – nicht Aufkleber oder Typenschild
   const ks = verbunden(ohneDoppelte(zeilen, kz).filter((q) => !kz || (q !== kz && danebenRechts(kz, q))))
     .filter((q) => ![...nummern].some((n) => falten(q.z.text).includes(n) || fastGleich(falten(q.z.text), n)))
@@ -209,6 +219,6 @@ export function fotoAuswerten(gelesen: BildZeile[], zaehler: FotoZaehler[], gewa
     stand: k?.wert ?? null,
     // ein großer Sprung kann stimmen, soll aber angesehen werden – bei fast neuen Zählern „passt“ sonst jede Zahl vom Typenschild
     standSicher: !!k?.sicher && (vorher === null || k.wert <= vorher * 2 + 1000),
-    einspeisung: !!kz && /^2/.test(ohneLuecken(kz)),
+    einspeisung,
   };
 }

@@ -75,6 +75,9 @@ test('Zählerfoto: Kennzahl 2.8.0 = Einspeisung, auch wenn sie mit dem Stand zus
   assert.deepEqual(werte([kz, zeile('00u0uukwh', { ziffern: '000000', x: 0.3, b: 0.14, schwach: 0.3 })]), [0, true]);
   assert.deepEqual(werte([zeile('280000123kWh', { ziffern: '280000123' })]), [123, true]);
   assert.deepEqual(werte([zeile('1.8.0004567kWh', { ziffern: '1.8.0004567' })]), [4567, false]);
+  // Einheit halb gelesen („wwh“, „wh“)
+  assert.deepEqual(werte([zeile('180004567wh', { ziffern: '180004567' })]), [4567, false]);
+  assert.deepEqual(werte([zeile('004567wwh', { ziffern: '004567' })]), [4567, false]);
 });
 
 test('Zählerfoto: Bruchstücke weichen der ganzen Zahl, schlecht Gelesenes ohne Bezug zum vorigen Stand fällt weg', () => {

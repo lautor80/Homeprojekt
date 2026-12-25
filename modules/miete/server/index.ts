@@ -838,9 +838,8 @@ const mod: ServerModule = {
       brennwert: z.coerce.number().positive().max(20).nullish().transform((v) => v ?? null),
       zustandszahl: z.coerce.number().positive().max(2).nullish().transform((v) => v ?? null),
     });
-    app.get('/zaehler', { preHandler: requireAuth() }, async (req) => {
-      if (![P.zaehlerDisplay, P.stammDisplay, P.ablesungEdit].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
-      const o = await hausId(req);
+    /** Zähler eines Hauses mit den Ständen, die der Benutzer sehen darf */
+    const zaehlerFuer = async (req: FastifyRequest, o: number) => {
       const w = await wohnungen(req, o);
       const zs = (await zaehlerLesen(o)).filter((z) => zaehlerSichtbar(w, z.einheit_id));
       // Mieter: nur Stände ihrer Mietzeit
@@ -848,6 +847,22 @@ const mod: ServerModule = {
       // Nur-Erfassen (Hausmeister): je Zähler nur der letzte Stand – genug für Rundgang und Prüfung, keine Verbrauchshistorie
       if (![P.zaehlerDisplay, P.stammDisplay].some((p) => can(req, p))) for (const z of zs) z.ablesungen = z.ablesungen.slice(-1);
       return zs;
+    };
+    app.get('/zaehler', { preHandler: requireAuth() }, async (req) => {
+      if (![P.zaehlerDisplay, P.stammDisplay, P.ablesungEdit].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
+      return zaehlerFuer(req, await hausId(req));
+    });
+    /** Zählerfotos sammeln (25.12.2026): Zähler aller zugänglichen Häuser, denen die Oberfläche die Fotos zuordnet */
+    app.get('/zaehler/foto-ziele', { preHandler: requireAuth() }, async (req) => {
+      darfErfassen(req);
+      const hs = await haeuserFuer(req);
+      return (await Promise.all(hs.map(async (h) => {
+        const wohnung = new Map((await einheitenLesen(h.id)).map((e) => [e.id, e.kuerzel]));
+        return (await zaehlerFuer(req, h.id)).map((z) => ({
+          id: z.id, haus_id: h.id, haus: h.bezeichnung, bezeichnung: z.bezeichnung, nummer: z.nummer, masseinheit: z.masseinheit, aktiv: z.aktiv,
+          wohnung: z.einheit_id ? wohnung.get(z.einheit_id) ?? null : null, staende: z.ablesungen.map((a) => ({ datum: a.datum, stand: a.stand })),
+        }));
+      }))).flat();
     });
     const zaehlerPruefen = async (b: z.infer<typeof zaehlerBody>, o: number) => {
       await imHaus('einheiten', b.einheit_id, o);
@@ -898,6 +913,13 @@ const mod: ServerModule = {
       await imHaus('zaehler', id, await hausId(req));
       await change(req, (tx) => tx`update miete.zaehler set aktiv = ${aktiv} where id = ${id}`);
       return { ok: true };
+    });
+    /** Zählernummer vom Foto hinterlegen – nur, wenn der Zähler noch keine hat (überschreiben geht über „Zähler ändern“) */
+    app.post('/zaehler/:id/nummer', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
+      const { id } = idParam.parse(req.params);
+      const { nummer } = z.object({ nummer: z.string().trim().min(5).max(100) }).parse(req.body);
+      await imHaus('zaehler', id, await hausId(req));
+      return change(req, async (tx) => ({ ok: (await tx`update miete.zaehler set nummer = ${nummer} where id = ${id} and coalesce(nummer, '') = '' returning id`).length > 0 }));
     });
     // ------------------------------------------------------------------ Ablesungen (wie TCO Zählerstände, 20.12.2026)
     // Gemeinsame Bausteine: Prüfregeln server/src/zaehlerstand.ts, Eingabe/Foto server/src/lib/zaehlerstand.ts,

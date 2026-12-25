@@ -11,6 +11,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { AuswahlFeld, dat, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
 import { HausAuswahl, mitHaus, useEigen, useHaus } from './haus';
+import { ZaehlerFotos } from './ZaehlerFotos';
 import { ZaehlerImportDialog } from './ZaehlerImport';
 import { ShellyEinrichten, ShellyVerlauf, ShellyZeile, type ShellyKurz } from './Shelly';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -144,6 +145,7 @@ function ZaehlerInhalt() {
       {!eigen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
         Zu Beginn und Ende jedes Abrechnungszeitraums (in der Regel zum Jahreswechsel am 31.12.) und bei jedem Mieterwechsel alle Zähler ablesen. Fehlen Stände, werden Zwischenstände linear geschätzt; ohne eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche.
       </MessageStrip>}
+      <ZaehlerFotos onGesichert={zs.reload} />
       {!alle.length && <Empty>Noch keine Zähler. Beispiel: Hauptzähler „Heizstrom“ (Wärmepumpe) und je Wohnung ein Unterzähler.</Empty>}
       {haupt.flatMap((h) => baum(h, 0))}
       {dialog && <ZaehlerDialog z={dialog} alle={alle} einheiten={einheiten.data ?? []}

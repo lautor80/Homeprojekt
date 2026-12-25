@@ -124,6 +124,20 @@ test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine
   ok(await nils('POST', `${M}/zaehler/${zHaus}/ablesungen`, { datum: '2026-12-01', stand: 50 }));
   nein(await nils('POST', `${M}/zaehler/${zOg}/ablesungen`, { datum: '2026-12-01', stand: 70 }), /anderen Wohnung/);
   nein(await nils('POST', `${M}/zaehler/${z2}/ablesungen`, { datum: '2026-12-01', stand: 70 }), /Haus/);
+  // Zählerfotos sammeln: nur die eigenen Ziele; ein Foto lesen darf auch, wer auf seine Wohnung beschränkt ist (hier: kein Bild → 400 statt 403)
+  assert.deepEqual(ok(await nils('GET', `${M}/zaehler/foto-ziele`)).map((z: any) => z.id).sort(), [zEg, zHaus].sort());
+  assert.equal((await nils('POST', `${M}/zaehler/foto-lesen`, { foto: 'x' })).status, 400);
+  nein(await nils('POST', `${M}/zaehler/${zOg}/nummer`, { nummer: '123456' }));
+  // Admin: Zähler aller Häuser; das Haus in der Adresse geht dem gewählten vor
+  const ziele = ok(await admin('GET', `${M}/zaehler/foto-ziele`));
+  assert.deepEqual(ziele.map((z: any) => z.id).sort(), [zEg, zOg, zHaus, z2].sort());
+  assert.deepEqual([ziele.find((z: any) => z.id === zEg).wohnung, ziele.find((z: any) => z.id === zEg).staende.length, ziele.find((z: any) => z.id === z2).haus], ['EG', 1, 'Wohnhaus']);
+  admin.haus(1);
+  assert.equal((await admin('POST', `${M}/zaehler/${z2}/ablesungen`, { datum: '2026-12-01', stand: 10 })).status, 400);
+  ok(await admin('POST', `${M}/zaehler/${z2}/ablesungen?haus=${h2}`, { datum: '2026-12-01', stand: 10 }));
+  assert.deepEqual(ok(await admin('POST', `${M}/zaehler/${z2}/nummer?haus=${h2}`, { nummer: 'WP 4711' })), { ok: true });
+  assert.deepEqual(ok(await admin('POST', `${M}/zaehler/${z2}/nummer?haus=${h2}`, { nummer: 'WP 9999' })), { ok: false }, 'vorhandene Nummer bleibt');
+  admin.haus(null);
   const [{ id: ablOg }] = await sql`insert into miete.ablesungen (zaehler_id, datum, stand) values (${zOg}, '2026-11-01', 60) returning id`;
   nein(await nils('DELETE', `${M}/ablesungen/${ablOg}`));
   // Vertrag eines fremden Zählers: weder lesen noch anlegen

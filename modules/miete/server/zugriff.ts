@@ -125,7 +125,8 @@ export const GANZES_HAUS = 'Dafür ist der Zugriff auf das ganze Haus nötig –
  */
 const NUR_WOHNUNG = new Set([
   'GET /haeuser', 'GET /objekt', 'GET /einheiten', 'GET /vertraege', 'GET /kostenarten', 'GET /zugriff/ich', 'GET /meine',
-  'GET /zaehler', 'POST /zaehler/:id/ablesungen', 'POST /zaehler/:id/ablesungen/pruefen', 'DELETE /ablesungen/:id',
+  // foto-lesen liest nur das mitgeschickte Foto; foto-ziele filtert selbst nach Haus und Wohnung
+  'GET /zaehler', 'POST /zaehler/foto-lesen', 'GET /zaehler/foto-ziele', 'POST /zaehler/:id/ablesungen', 'POST /zaehler/:id/ablesungen/pruefen', 'DELETE /ablesungen/:id',
   // Übersicht und Bestätigen gelten für alle Häuser: Die Routen lassen nur Häuser mit vollem Zugriff zu
   'GET /cockpit', 'POST /zahlungen/bestaetigen', 'GET /eingang', 'POST /eingang',
   'GET /zahlungen', 'GET /abrechnung', 'GET /abrechnungen/:id/pdf', 'GET /paperless/status',
@@ -162,6 +163,7 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/kosten/:id/beleg': (id) => sql`select objekt_id, null::int as einheit_id from miete.kosten where id = ${id}`,
   '/zaehler/:id': ueberZaehler,
   '/zaehler/:id/aktiv': ueberZaehler,
+  '/zaehler/:id/nummer': ueberZaehler,
   '/zaehler/:id/ablesungen': ueberZaehler,
   '/zaehler/:id/ablesungen/pruefen': ueberZaehler,
   '/zaehler/:id/shelly': ueberZaehler,

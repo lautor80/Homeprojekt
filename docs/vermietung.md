@@ -110,6 +110,34 @@ Zeigt ein digitaler Zähler gerade die Einspeisung (Kennzahl 2.8.0), trägt das 
 Damit das Portal den Zähler erkennt, muss seine **Zählernummer** hinterlegt sein: *Zähler ändern* → Kamera-Symbol neben *Zählernummer*.
 Gelesen wird lokal auf dem Portal-Server (kein fremder Dienst, keine Kosten). Technik und Grenzen: [Zählerstände](tco/zaehlerstaende.md).
 
+### Mehrere Fotos auf einmal
+
+*Übersicht → Zu erledigen → Zählerfotos* und oben auf der Seite *Zähler* (25.12.2026, Torsten). Du musst keinen Zähler und kein Haus
+auswählen:
+
+1. Zieh alle Fotos in das Feld oder klick darauf (am Handy: aus der Fotomediathek, bis zu 40 Stück).
+2. Das Portal liest sie nacheinander, je Foto etwa 3 bis 9 Sekunden, und ordnet jedes über die Zählernummer zu, auch über mehrere Häuser.
+3. Vergleiche die Stände mit den Fotos; ein Klick auf das Foto zeigt es groß. Dann **Stände sichern**.
+
+![Zählerfotos: vier zugeordnet, eins braucht noch den Zähler (Testdaten)](miete/bilder/zaehlerfotos-sammeln.png)
+
+| Anzeige | Bedeutung |
+|---|---|
+| **bereit** | Zähler und Stand sind klar, wird mit **Stände sichern** übernommen |
+| **bitte prüfen** | unsicher gelesen, andere Zählernummer oder ungewöhnlicher Verbrauch; nach dem Vergleich **Stimmt so** anhaken oder korrigieren |
+| **Angabe fehlt** | Zähler wählen oder Stand eintippen; die Wahl gilt auch für andere Fotos mit derselben Nummer |
+| **so nicht möglich** | z. B. Stand kleiner als der vorige oder an dem Tag schon erfasst |
+
+- **Datum** ist das Aufnahmedatum des Fotos. Fehlt es (weitergeleitete Fotos), gilt heute; das Feld oben ändert es für alle diese Fotos.
+  Ältere Fotos werden mit dem Stand von damals verglichen.
+- Hat ein Zähler noch keine Nummer, hinterlegt das Portal beim Sichern die gelesene (abwählbar). Beim nächsten Mal klappt die Zuordnung von allein.
+- Bezug und Einspeisung mit derselben Zählernummer trennt die Kennzahl der Anzeige (1.8.0 oder 2.8.0). Der Zähler für die Einspeisung
+  braucht dafür „Einspeisung“ in der Bezeichnung.
+- Bis zum Sichern liegen die Fotos nur im Browser: Ein Wechsel im Portal ist möglich, beim Neuladen der Seite sind sie weg.
+- Recht: *Zähler pflegen* oder *Nur Zählerstände erfassen*; Nummern hinterlegen nur mit *Zähler pflegen*. Beschränkte Benutzer sehen nur ihre Häuser und Wohnungen.
+- Technik: Baustein `web/src/components/zaehler/FotoSammlung.tsx`, Regeln `sammelRegeln.ts`, `GET /zaehler/foto-ziele`, `POST /zaehler/:id/nummer`;
+  Tests `server/test/zaehlerfoto_sammlung.test.ts`, `miete_zugriff_db.test.ts`.
+
 ## Zählerstände importieren
 
 Stand 20.12.2026 (Torsten): App *Zähler* → **Zählerstände importieren** (Pflegerecht `miete.zaehler:edit`). Ziel ist das oben
@@ -184,6 +212,7 @@ Stufe 1 von „Alles an einem Ort“ (25.12.2026). Der Regelfall läuft von selb
 ![Übersicht: Zu erledigen, Häuser und automatisch gebuchte Mieten](miete/bilder/uebersicht-zu-erledigen.png)
 
 - **Zu erledigen** zeigt die offenen Punkte aller Häuser, auf die du Zugriff hast. Der Knopf rechts springt zur Erledigung und wählt das Haus gleich mit. Es sind dieselben Einträge wie auf der Startseite; fehlende Zählerstände sind je Haus zusammengefasst.
+- **Zählerfotos**: mehrere Fotos auf einmal ablegen, siehe [Mehrere Fotos auf einmal](#mehrere-fotos-auf-einmal).
 - **Häuser**: Miete des laufenden Monats (eingegangen, angenommen, offen), Deckung der Nebenkosten im Jahr, Kosten je Monat. Ein Klick öffnet *Jahr in Zahlen* für dieses Haus.
 - **Automatisch gebucht**: die angenommenen Mieten des laufenden und des letzten Monats, mit **Zahlung fehlt** und Bestätigen.
 
