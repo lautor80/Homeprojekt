@@ -9,6 +9,8 @@ import type { Ablesung } from './logik.js';
  * 2. Aktuelle Entwicklung: bisher im Jahr ÷ Anteil, der laut Profil bis zum letzten Wert üblich ist.
  * 3. Prognose = Anteil × aktuelle Entwicklung + (1 − Anteil) × Vorjahr: früh im Jahr zählt das Vorjahr, später das Jahr selbst.
  * 4. Spanne: dieselbe Hochrechnung mit dem Profil jedes einzelnen Erfahrungsjahres.
+ * 5. Errechnete Kurve (25.12.2026, Torsten): was ohne die Werte des laufenden Jahres zu erwarten war – Vorjahr (sonst Plan) nach
+ *    dem Saisonprofil verteilt. Sie bleibt das Jahr über stehen; die Ablesungen zeigen sich dagegen.
  * Zwischen zwei Ablesungen wird der Verbrauch nach dem Standardprofil auf die Tage verteilt (nicht gleichmäßig).
  */
 
@@ -98,6 +100,10 @@ export interface TrendMonat {
   vorjahr: number | null;
   /** Plan des Jahres nach Saisonprofil verteilt */
   plan: number | null;
+  /** errechnete Kurve: erwarteter Jahreswert nach Saisonprofil verteilt */
+  erwartet: number | null;
+  /** aktualisierte Schätzung: Prognose des Jahres nach demselben Saisonprofil verteilt – zeigt, wie sich die errechnete Kurve verschiebt */
+  aktualisiert: number | null;
 }
 export interface Trend {
   jahr: number;
@@ -112,6 +118,10 @@ export interface Trend {
   prognose: number | null;
   spanne: [number, number] | null;
   plan: number | null;
+  /** errechneter Jahreswert ohne die Werte des laufenden Jahres: Vorjahr, sonst Plan */
+  erwartet: number | null;
+  /** davon üblicherweise bis `bis` erreicht (null ohne Werte ab Jahresbeginn) – Vergleich mit `ist` */
+  erwartetBis: number | null;
   erfahrungsjahre: number[];
   standard: ProfilArt;
   profil: number[];
@@ -152,14 +162,18 @@ export function trendRechnen(m: Monatswerte, standard: ProfilArt, jahr: number, 
   const restSumme = restAnteil.reduce((a, b) => a + b, 0);
   const rest = prognose !== null ? Math.max(0, prognose - ist) : null;
   const plan = o.plan ?? null;
+  const erwartet = vorjahr ?? plan;
+  const erwartetBis = erwartet !== null && bis && abJahresbeginn ? erwartet * anteil : null;
   const monate = profil.map((p, i) => ({
     monat: i + 1,
     ist: i + 1 <= bm ? imJahr(i) ?? 0 : null,
     prognose: rest !== null && restAnteil[i] > 0 && restSumme > 0 ? rest * restAnteil[i] / restSumme : null,
     vorjahr: vorjahr !== null ? m.werte.get(schluessel(jahr - 1, i + 1)) ?? 0 : null,
     plan: plan !== null ? plan * p : null,
+    erwartet: erwartet !== null ? erwartet * p : null,
+    aktualisiert: prognose !== null ? prognose * p : null,
   }));
-  return { jahr, bis, ist, anteil, entwicklung, vorjahr, prognose, spanne, plan, erfahrungsjahre, standard, profil, monate };
+  return { jahr, bis, ist, anteil, entwicklung, vorjahr, prognose, spanne, plan, erwartet, erwartetBis, erfahrungsjahre, standard, profil, monate };
 }
 
 /**
