@@ -181,6 +181,7 @@ Beim **Aufschlag** wählst du **Gerade**, **Slice** oder **Kick** und tippst ins
 
 ![Handy: Die Ampel des Coachs steht klein oben rechts, die Empfehlung in einer Zeile über der Schlagwahl, der Platz bleibt frei](bilder/tennissimulator-handy.png)
 
+- **Blick:** Im Hochformat siehst du den Platz steil von oben. So ist die gegnerische Hälfte groß genug zum Antippen.
 - **Ampel:** Auf dem Handy zeigt der Coach nur die Ampel oben rechts. So bleibt der Platz frei und du kannst dein Ziel antippen.
 - **Mehr lesen:** Tippe auf die Ampel. Dann klappt der Text mit Aufgabe und Schwerpunkt auf. Ein zweites Tippen klappt ihn wieder zu.
 - **Empfehlung:** Mit dem Lampen-Knopf stehen bis zu zwei Empfehlungen in einer Zeile über der Schlagwahl. Antippen spielt sie.

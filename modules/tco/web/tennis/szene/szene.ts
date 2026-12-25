@@ -127,8 +127,8 @@ export class Szene {
     const a = b / Math.max(1, h);
     this.hoch = a < 1;
     this.kamera.aspect = a;
-    // Hochformat (Handy): höher und weiter weg, damit beide Hälften ins Bild passen
-    if (a < 1) { this.kamera.fov = 50; this.kamera.position.set(0, 14 + (1 - a) * 9, 27 + (1 - a) * 6); }
+    // Hochformat (Handy): steil von oben, damit die gegnerische Hälfte groß genug zum Antippen ist
+    if (a < 1) { this.kamera.fov = 56; this.kamera.position.set(0, 30, 20); }
     else if (this.tv) { this.kamera.fov = a > 1.9 ? 26 : 30; this.kamera.position.set(0, 6.6, 26.5); }
     else { this.kamera.fov = a > 1.9 ? 30 : 34; this.kamera.position.set(0, 9.6, 28); }
     this.kamera.updateProjectionMatrix();
