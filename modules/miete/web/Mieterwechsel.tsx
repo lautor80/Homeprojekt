@@ -20,12 +20,17 @@ const KAUTION_ARTEN: { key: KautionArt; text: string }[] = [
   { key: 'eingang', text: 'Eingang' }, { key: 'zinsen', text: 'Zinsen' }, { key: 'abzug', text: 'Abzug' }, { key: 'rueckzahlung', text: 'Rückzahlung' },
 ];
 interface KautionBuchung { id: number; datum: string; art: KautionArt; betrag: number; notiz: string | null }
+interface WZaehler { id: number; bezeichnung: string; nummer: string | null; masseinheit: string; stand: { datum: string; stand: number } | null; geschaetzt: number | null }
 interface Wechsel {
   vertrag: Vertrag; heute: string;
   kaution: { soll: number | null; anlage: string | null; buchungen: KautionBuchung[]; saldo: number; hoechstens: number };
   zugang: { user_id: string; name: string; gesperrt_ab: string | null }[];
-  zaehler: { id: number; bezeichnung: string; nummer: string | null; masseinheit: string; stand: { datum: string; stand: number } | null; geschaetzt: number | null }[];
-  nachmieter: { id: number; name: string; beginn: string; leerTage: number } | null;
+  /** Benutzer, die die ganze Wohnung sehen statt nur dieses Mietverhältnis */
+  wohnungsZugang: { user_id: string; name: string; mieter: boolean }[];
+  zaehler: WZaehler[];
+  /** Versorgungsverträge der Wohnungszähler, die über den Auszug hinaus laufen */
+  versorgung: { id: number; anbieter: string; zaehler: string }[];
+  nachmieter: { id: number; name: string; beginn: string; leerTage: number; zaehler: WZaehler[] } | null;
   abrechnung: { jahr: number; bis: string; frist: string; stand: 'offen' | 'festgeschrieben' | 'versendet'; versendet_am: string | null } | null;
 }
 
@@ -38,10 +43,10 @@ function erledigt(x: Wechsel): boolean[] {
   return [
     !!v.ende,
     !!v.ende && x.zaehler.every((z) => z.stand),
-    !!x.nachmieter,
+    !!x.nachmieter && x.nachmieter.zaehler.every((z) => z.stand),
     x.abrechnung?.stand === 'versendet',
     k.buchungen.length ? k.saldo === 0 : k.soll === 0,
-    !!v.ende && x.zugang.every((z) => z.gesperrt_ab),
+    !!v.ende && x.zugang.every((z) => z.gesperrt_ab) && !x.wohnungsZugang.some((z) => z.mieter),
   ];
 }
 
@@ -105,22 +110,38 @@ function Auszug({ x, neu }: { x: Wechsel; neu: () => void }) {
 }
 
 function Staende({ x, neu }: { x: Wechsel; neu: () => void }) {
-  const ende = x.vertrag.ende!;
-  const can = useCan();
-  const [ablesen, setAblesen] = useState<Wechsel['zaehler'][number] | null>(null);
-  const kuenftig = ende > heute();
+  const navigate = useNavigate();
   return (
-    <Section title={`Zählerstände am ${dat(ende)}`} flush>
-      <div style={{ padding: '0.75rem 0.75rem 0', ...TEXT_IN_TABELLENKARTE }}><Text>Mit einem abgelesenen Stand zahlt jeder Mieter genau seinen Verbrauch. Ohne Zwischenstand schätzt die Abrechnung gleichmäßig nach Tagen.
-        {kuenftig && ' Eintragen kannst du die Stände ab dem Auszugstag.'}</Text></div>
-      <Tabelle schluessel={(z) => z.id} zeilen={x.zaehler} leer="Zu dieser Wohnung gibt es keine Zähler" spalten={[
+    <>
+      <StaendeTabelle tag={x.vertrag.ende!} zaehler={x.zaehler} ort={x.vertrag.einheit} neu={neu}
+        text="Mit einem abgelesenen Stand zahlt jeder Mieter genau seinen Verbrauch. Ohne Zwischenstand schätzt die Abrechnung gleichmäßig nach Tagen." />
+      {x.versorgung.length > 0 && (
+        <Section title="Laufende Verträge der Wohnung">
+          <Text>{x.versorgung.map((s) => `${s.anbieter} (${s.zaehler})`).join(', ')} {x.versorgung.length === 1 ? 'läuft' : 'laufen'} nach dem Auszug weiter. Gehört der Vertrag {x.vertrag.name}, trage dort das Ende ein. Dein eigener Vertrag läuft einfach weiter.</Text>
+          <Button onClick={() => navigate('/miete/versorgung')}>Versorgungsverträge öffnen</Button>
+        </Section>
+      )}
+    </>
+  );
+}
+
+/** Stände zu einem Stichtag (Auszug oder Einzug nach Leerstand) mit „Ablesen“ */
+function StaendeTabelle({ tag, zaehler, ort, text, neu }: { tag: string; zaehler: WZaehler[]; ort: string; text: string; neu: () => void }) {
+  const can = useCan();
+  const [ablesen, setAblesen] = useState<WZaehler | null>(null);
+  const kuenftig = tag > heute();
+  return (
+    <Section title={`Zählerstände am ${dat(tag)}`} flush>
+      <div style={{ padding: '0.75rem 0.75rem 0', ...TEXT_IN_TABELLENKARTE }}><Text>{text}
+        {kuenftig && ` Eintragen kannst du die Stände ab dem ${dat(tag)}.`}</Text></div>
+      <Tabelle schluessel={(z) => z.id} zeilen={zaehler} leer="Zu dieser Wohnung gibt es keine Zähler" spalten={[
         { titel: 'Zähler', wert: (z) => <>{z.bezeichnung}{z.nummer && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>Nr. {z.nummer}</div>}</> },
         { titel: 'Stand', wert: (z) => (z.stand ? <ObjectStatus state="Positive">{zahlText(z.stand.stand)} {z.masseinheit} am {dat(z.stand.datum)}</ObjectStatus>
           : <ObjectStatus state="Critical">{z.geschaetzt === null ? 'fehlt' : `geschätzt ${Math.round(z.geschaetzt).toLocaleString('de-DE')} ${z.masseinheit}`}</ObjectStatus>) },
         { titel: '', rechts: true, wert: (z) => !z.stand && (can('miete.zaehler:edit') || can('miete.ablesung:edit')) && <Button icon="add" disabled={kuenftig} onClick={() => setAblesen(z)}>Ablesen</Button> },
       ]} />
-      {ablesen && <StandErfassenDialog zaehler={[{ id: ablesen.id, titel: ablesen.bezeichnung, ort: x.vertrag.einheit, geraetNr: ablesen.nummer, einheit: ablesen.masseinheit, aktiv: true, letzte: null }]}
-        zaehlerId={ablesen.id} datum={ende} adressen={ADRESSEN} arten={ARTEN} onClose={() => setAblesen(null)} onGespeichert={() => { setAblesen(null); neu(); }} />}
+      {ablesen && <StandErfassenDialog zaehler={[{ id: ablesen.id, titel: ablesen.bezeichnung, ort, geraetNr: ablesen.nummer, einheit: ablesen.masseinheit, aktiv: true, letzte: null }]}
+        zaehlerId={ablesen.id} datum={tag} adressen={ADRESSEN} arten={ARTEN} onClose={() => setAblesen(null)} onGespeichert={() => { setAblesen(null); neu(); }} />}
     </Section>
   );
 }
@@ -129,14 +150,15 @@ function Nachmieter({ x, neu }: { x: Wechsel; neu: () => void }) {
   const v = x.vertrag, n = x.nachmieter, a = aktuell(v, v.ende!);
   const es = useLoad(() => api.get<Einheit[]>(`${M}/einheiten`), []);
   const [dialog, setDialog] = useState(false);
-  return (
+  return (<>
     <Section title="Nachmieter">
       {n ? <p style={{ margin: 0 }}><b>{n.name}</b> zieht am {dat(n.beginn)} ein.{n.leerTage > 0 && ` Dazwischen steht die Wohnung ${n.leerTage} ${n.leerTage === 1 ? 'Tag' : 'Tage'} leer; diese Kosten trägst du.`}</p>
         : <><Text>Ohne Nachmieter steht die Wohnung ab dem {dat(plusTag(v.ende!))} leer. Die Nebenkosten dieser Zeit trägst du.</Text>
           <Button design="Emphasized" icon="add" disabled={!es.data} onClick={() => setDialog(true)}>Nachmieter anlegen</Button></>}
       {dialog && <VertragDialog v={{ einheit_id: v.einheit_id, beginn: plusTag(v.ende!), personen: 1 }} miete={a} einheiten={es.data ?? []} onClose={(ok) => { setDialog(false); if (ok) neu(); }} />}
     </Section>
-  );
+    {n && n.leerTage > 0 && <StaendeTabelle tag={n.beginn} zaehler={n.zaehler} ort={v.einheit} neu={neu} text={`Lies zum Einzug noch einmal ab. Dann zahlt ${n.name} nicht mit, was in der leeren Wohnung verbraucht wurde.`} />}
+  </>);
 }
 
 function Schlussabrechnung({ a, name }: { a: NonNullable<Wechsel['abrechnung']>; name: string }) {
@@ -179,6 +201,8 @@ function KautionInhalt({ x, neu }: { x: Wechsel; neu: () => void }) {
       </FormGrid>
       {zuHoch && <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.5rem' }}>Erlaubt sind höchstens drei Kaltmieten, hier {eur(k.hoechstens)} (§ 551 BGB).</MessageStrip>}
       <Button style={{ margin: '0.5rem 0 1rem' }} onClick={() => tun(() => api.put(url, { kaution: soll.kaution.trim() ? zahl(soll.kaution) : null, kaution_anlage: soll.anlage }), 'Kaution gesichert')}>Sichern</Button>
+      {k.soll === null && !k.buchungen.length && <Button design="Transparent" style={{ margin: '0.5rem 0 1rem 0.5rem' }}
+        onClick={() => tun(() => api.put(url, { kaution: 0, kaution_anlage: null }), 'Vermerkt: keine Kaution')}>Es gibt keine Kaution</Button>}
       <Tabelle schluessel={(z) => z.id} zeilen={k.buchungen} leer="Noch keine Zahlung erfasst" spalten={[
         { titel: 'Datum', fest: true, wert: (z) => dat(z.datum), summe: () => 'Du hältst noch' },
         { titel: 'Art', wert: (z) => <>{KAUTION_ARTEN.find((a) => a.key === z.art)?.text}{z.notiz && <div className="portal-muted" style={{ fontSize: '0.75rem' }}>{z.notiz}</div>}</> },
@@ -209,8 +233,20 @@ function Zugang({ x, neu }: { x: Wechsel; neu: () => void }) {
     setFehler(null);
     try { await api.put(`${M}/vertraege/${v.id}/zugang`, { gesperrt_ab: d }); toast(d === null ? 'Zugang bleibt offen' : d <= heute() ? 'Zugang beendet' : `Zugang endet am ${dat(d)}`); neu(); } catch (e) { setFehler((e as Error).message); }
   }
-  if (!x.zugang.length) return <Section title="Zugang zum Portal"><Text>{v.name} hat keinen Zugang zum Portal. Hier ist nichts zu tun.</Text></Section>;
-  return (
+  async function binden(user_id: string) {
+    setFehler(null);
+    try { await api.post(`${M}/vertraege/${v.id}/zugang/binden`, { user_id }); toast(`Sieht jetzt nur noch das Mietverhältnis ${v.name}`); neu(); } catch (e) { setFehler((e as Error).message); }
+  }
+  // sehen die ganze Wohnung: das Ende unten wirkt für sie nicht
+  const ganz = x.wohnungsZugang.length > 0 && (
+    <Section title="Sehen die ganze Wohnung">
+      <Text>Diese Benutzer sehen die Wohnung für alle Jahre, auch die Zeit anderer Mieter. Gehört einer davon zu {v.name}, begrenze ihn auf dieses Mietverhältnis.</Text>
+      {x.wohnungsZugang.map((z) => <div key={z.user_id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+        <span>{z.name}</span><Button accessibleName={`${z.name} auf ${v.name} begrenzen`} onClick={() => binden(z.user_id)}>Auf {v.name} begrenzen</Button></div>)}
+    </Section>
+  );
+  if (!x.zugang.length) return ganz ? <><Fehler text={fehler} />{ganz}</> : <Section title="Zugang zum Portal"><Text>{v.name} hat keinen Zugang zum Portal. Hier ist nichts zu tun.</Text></Section>;
+  return (<>{ganz}
     <Section title="Zugang zum Portal" status={bisher && <ObjectStatus state={bisher <= heute() ? 'None' : 'Information'}>{bisher <= heute() ? 'beendet' : `endet am ${dat(bisher)}`}</ObjectStatus>}>
       <Fehler text={fehler} />
       <Text>{x.zugang.map((z) => z.name).join(', ')} {x.zugang.length === 1 ? 'sieht' : 'sehen'} nur die eigene Mietzeit, nichts vom Nachmieter. Der Vorschlag lässt den Zugang offen, bis die letzte Abrechnung da sein muss.</Text>
@@ -221,5 +257,5 @@ function Zugang({ x, neu }: { x: Wechsel; neu: () => void }) {
         {bisher && <Button design="Transparent" onClick={() => sichern(null)}>Wieder öffnen</Button>}
       </div>
     </Section>
-  );
+  </>);
 }

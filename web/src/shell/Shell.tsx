@@ -152,7 +152,7 @@ export function Shell() {
   const anordnung = useEinstellung('startseite.anordnung');
   const navGeordnet = useMemo(() => navBuendeln(navAnordnen(nav, anordnung)), [nav, anordnung]);
   // Reiter über Seiten, die sich einen Menüeintrag teilen (z. B. Zähler und Balkonkraftwerk)
-  const buendel = useMemo(() => buendelZuPfad(nav, location.pathname), [nav, location.pathname]);
+  const buendel = useMemo(() => buendelZuPfad(navGeordnet, location.pathname), [navGeordnet, location.pathname]);
   const favGeordnet = useMemo(() => behaelterEintraege(favoriten.map((f) => ({ ...f.eintrag, children: undefined, trenner: false })), 'Favoriten', anordnung, true),
     [favoriten, anordnung]);
   // Funktionsschalter (#232, F1): Seiten abgeschalteter Apps gibt es nicht – auch nicht über die Adresszeile

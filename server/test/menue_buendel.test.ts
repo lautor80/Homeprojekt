@@ -16,11 +16,17 @@ test('ein Eintrag je Bündel an der Stelle der ersten App, die übrigen bleiben 
 test('nur eine App sichtbar: eigener Name, keine Reiter', () => {
   const eins = [{ ...nav[0], children: nav[0].children.filter((c) => c.path !== '/z') }];
   assert.deepEqual(navBuendeln(eins)[0].children!.map((e) => e.text), ['Übersicht', 'Abrechnung', 'Balkonkraftwerk']);
-  assert.equal(buendelZuPfad(eins, '/b'), null);
+  assert.equal(buendelZuPfad(navBuendeln(eins), '/b'), null);
 });
 
 test('Reiter nur auf den Seiten des Bündels, nicht auf Unterseiten', () => {
-  assert.deepEqual(buendelZuPfad(nav, '/b')?.seiten!.map((s) => s.path), ['/z', '/b']);
-  assert.equal(buendelZuPfad(nav, '/a'), null);
-  assert.equal(buendelZuPfad(nav, '/z/erfassen'), null);
+  assert.deepEqual(buendelZuPfad(navBuendeln(nav), '/b')?.seiten!.map((s) => s.path), ['/z', '/b']);
+  assert.equal(buendelZuPfad(navBuendeln(nav), '/a'), null);
+  assert.equal(buendelZuPfad(navBuendeln(nav), '/z/erfassen'), null);
+});
+
+test('Reiter folgen dem sichtbaren Menü: ausgeblendete App oder andere Reihenfolge', () => {
+  const [z, b] = [nav[0].children[1], nav[0].children[3]];
+  assert.equal(buendelZuPfad(navBuendeln([{ ...nav[0], children: [z] }]), '/z'), null);
+  assert.deepEqual(buendelZuPfad(navBuendeln([{ ...nav[0], children: [b, z] }]), '/z')?.seiten!.map((s) => s.path), ['/b', '/z']);
 });

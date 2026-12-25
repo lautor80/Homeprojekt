@@ -71,6 +71,11 @@ export interface ServerModule {
    */
   sperreErlaubt?: (req: import('fastify').FastifyRequest, objekt: string, schluessel: string) => Promise<boolean>;
   /**
+   * Zusätzliche Schranke für Änderungsbelege des Moduls, wenn sein Zugriff enger ist als das Recht (z. B. Vermietung je Haus bzw.
+   * Mietverhältnis). Ohne `objekt` die freie Suche. false = keine Belege dieses Moduls.
+   */
+  auditErlaubt?: (req: import('fastify').FastifyRequest, objekt?: { type: string; key: string }) => Promise<boolean>;
+  /**
    * Vor dem Löschen eines Benutzers (Administration → Benutzer und Rechte → Benutzer): Grund, warum er nicht gelöscht werden darf
    * (z. B. „3 Platzbuchungen vorhanden“), sonst null. Läuft in der Lösch-Transaktion.
    */

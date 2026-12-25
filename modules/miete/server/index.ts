@@ -14,7 +14,7 @@ import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { dauerkostenLesen, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraumLesen } from './daten.js';
 import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragHaus, vertragImHaus } from './haus.js';
-import { ablesungErlaubt, bereichVon, eingangZugriff, inZeiten, paperlessFreiPruefen, sichtZeiten, vertragSichtbar, wohnungen, zaehlerSichtbar, zugriffPruefen, ganzeHaeuser } from './zugriff.js';
+import { ablesungErlaubt, ablesungLoeschenErlaubt, belegErlaubt, bereichVon, eingangZugriff, inZeiten, paperlessFreiPruefen, sichtZeiten, vertragSichtbar, wohnungen, zaehlerSichtbar, zugriffPruefen, zugriffPflegen, ganzeHaeuser, type Zeitspanne } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
 import { zaehlerAusDateien } from './zaehler-import.js';
 import { abrechnungsFrist, aufteilen, monatsErster, r2, sollMonat, standAm, zaehlerKreis } from './logik.js';
@@ -125,7 +125,7 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
     }
     out.push(...await abrechnungAufgaben(o, name, q));
   }
-  if (!w && h.nutzung === 'vermietet' && can(req, P.stammEdit)) out.push(...await wechselAufgaben(o, name, haeuser.length > 1 ? `&haus=${o}` : ''));
+  if (!w && h.nutzung === 'vermietet' && can(req, P.stammEdit)) out.push(...await wechselAufgaben(o, name, haeuser.length > 1 ? `&haus=${o}` : '', !(await bereichVon(req))));
   if (can(req, P.zaehlerDisplay) && heute <= `${jahr}-02-28`) {
     // Zum Jahreswechsel braucht die Abrechnung eine Ablesung je Zähler (bis zwei Wochen um den 31.12.)
     for (const z of (await zaehlerLesen(o)).filter((x) => x.aktiv && zaehlerSichtbar(w, x.einheit_id) && inZeiten(sichtZeiten(w, x.einheit_id), heute) && inZeiten(sichtZeiten(w, x.einheit_id), `${jahr - 1}-12-31`))) {
@@ -205,6 +205,7 @@ const mod: ServerModule = {
       hinweis: 'Den ganzen Claude-Verbrauch der Vermietung schaltet die App „Claude-Verbrauch“ ab.',
     },
   ],
+  auditErlaubt: belegErlaubt,
   auditObjects: [
     { type: 'MIETOBJEKT', text: 'Haus (Vermietung)', permission: P.stammDisplay },
     { type: 'MIETEINHEIT', text: 'Wohnung', permission: P.stammDisplay },
@@ -302,11 +303,8 @@ const mod: ServerModule = {
     /** Rolle, deren Benutzer unter „Benutzer berechtigen“ zur Auswahl stehen */
     const ROLLE_MIETER = 'MIETER';
     /** pflegen darf nur, wer Haus und Mieter pflegt und selbst nicht beschränkt ist */
-    const zugriffPflege = async (req: Parameters<typeof can>[0]) => {
-      if (await bereichVon(req as never)) throw new BusinessError('Den Zugriff pflegen nur Benutzer ohne eigene Beschränkung auf Häuser oder Wohnungen.', 403);
-    };
     app.get('/zugriff', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
-      await zugriffPflege(req);
+      await zugriffPflegen(req);
       const o = await hausId(req);
       const [rows, benutzer, beschraenkt] = await Promise.all([
         sql`select z.user_id::text as user_id, z.einheit_id, z.vertrag_id, z.gesperrt_ab::text as gesperrt_ab, u.display_name as name, u.username, u.active
@@ -328,7 +326,7 @@ const mod: ServerModule = {
       return { eintraege: [...je.values()], benutzer: benutzer.map((u) => ({ ...u, beschraenkt: b.has(u.id as string) })) };
     });
     app.put('/zugriff/:userId', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
-      await zugriffPflege(req);
+      await zugriffPflegen(req);
       const { userId } = z.object({ userId: z.string().uuid('Benutzer ungültig') }).parse(req.params);
       const b = z.object({ ganzesHaus: z.boolean().default(false), einheiten: z.array(z.coerce.number().int().positive()).max(100).default([]),
         // Mieter: nur die Zeit ihres Mietverhältnisses, auf Wunsch bis zu einem Tag
@@ -342,6 +340,7 @@ const mod: ServerModule = {
       const mv = [...new Map(b.mietverhaeltnisse.map((m) => [m.vertrag_id, m])).values()].map((m) => {
         const v = vs.find((x) => x.id === m.vertrag_id);
         if (!v) throw new BusinessError('Das Mietverhältnis gehört zu einem anderen Haus.');
+        if (b.einheiten.includes(v.einheit_id)) throw new BusinessError(`Wähle entweder die ganze Wohnung ${v.einheit} oder das Mietverhältnis ${v.name}. Beides zusammen zeigt auch die Zeit anderer Mieter.`);
         return { ...m, einheit_id: v.einheit_id, name: v.name };
       });
       await change(req, async (tx) => {
@@ -442,7 +441,9 @@ const mod: ServerModule = {
       await imHaus('einheiten', b.einheit_id, await hausId(req));
       const { auto_ab } = autoAb.parse(req.body);
       await change(req, async (tx) => {
-        await ueberschneidungPruefen(tx, { ...b, id });
+        const [alt] = await tx`select einheit_id, beginn::text as beginn, ende::text as ende from miete.vertraege where id = ${id} for update`;
+        // nur bei geänderter Mietzeit: Alte Überschneidungen sperren sonst jede andere Änderung (sie stehen im Arbeitsvorrat)
+        if (alt && (alt.einheit_id !== b.einheit_id || alt.beginn !== b.beginn || (alt.ende ?? null) !== (b.ende ?? null))) await ueberschneidungPruefen(tx, { ...b, id });
         const r = await tx`update miete.vertraege set ${tx(auto_ab === undefined ? b : { ...b, auto_ab })} where id = ${id}`;
         if (r.count === 0) throw new BusinessError('Mietverhältnis nicht gefunden.', 404);
       });
@@ -896,16 +897,24 @@ const mod: ServerModule = {
     const ablesungBody = standSchema(ABLESUNG_ARTEN);
     const sidParam = z.object({ sid: z.coerce.number().int().positive() });
     /** Prüfung gegen die übrigen Stände des Zählers (beim Ändern ohne den Satz selbst) */
-    const ablesungPruefen = async (db: typeof sql, zaehlerId: number, e: { datum: string; stand: number; art: StandArt }, ohne: number | null = null) => {
+    const ablesungPruefen = async (db: typeof sql, zaehlerId: number, e: { datum: string; stand: number; art: StandArt }, ohne: number | null = null, zeiten: Zeitspanne[] | null = null) => {
       const st = (await db`select id, datum::text as datum, stand::float8 as stand, art from miete.ablesungen where zaehler_id = ${zaehlerId} and id <> ${ohne ?? 0}`) as unknown as Stand[];
-      return pruefen({ faktor: 1, stellen: null }, st, { id: ohne ?? undefined, ...e }, tagHeute(), PRUEF_OPTIONEN);
+      const alle = pruefen({ faktor: 1, stellen: null }, st, { id: ohne ?? undefined, ...e }, tagHeute(), PRUEF_OPTIONEN);
+      if (!zeiten) return alle;
+      // Mieter: Stände des Vor- oder Nachmieters prüfen mit, erscheinen aber nicht in der Meldung
+      const eigene = pruefen({ faktor: 1, stellen: null }, st.filter((x) => inZeiten(zeiten, x.datum)), e, tagHeute(), PRUEF_OPTIONEN);
+      return { ...eigene, fehler: eigene.fehler ?? (alle.fehler && 'Der Stand passt nicht zu den bisherigen Ständen dieses Zählers. Bitte prüfe die Zahl und den Tag.') };
+    };
+    const zeitenFuer = async (req: FastifyRequest, o: number, zaehlerId: number) => {
+      const w = await wohnungen(req, o);
+      return w ? sichtZeiten(w, (await zaehlerLesen(o)).find((x) => x.id === zaehlerId)?.einheit_id ?? null) : null;
     };
     /** Ablesung im gewählten Haus (über den Zähler) */
     const ablesungImHaus = async (sid: number, o: number) => {
-      const [a] = await sql`select zaehler_id, datum::text as datum from miete.ablesungen where id = ${sid}`;
+      const [a] = await sql`select zaehler_id, datum::text as datum, erfasst_von::text as erfasst_von from miete.ablesungen where id = ${sid}`;
       if (!a) throw new BusinessError('Ablesung nicht gefunden.', 404);
       await imHaus('zaehler', a.zaehler_id as number, o);
-      return a as unknown as { zaehler_id: number; datum: string };
+      return a as unknown as { zaehler_id: number; datum: string; erfasst_von: string | null };
     };
     /** Erfassen dürfen Pfleger (Zähler pflegen) und „Nur Zählerstände erfassen“ */
     const darfErfassen = (req: FastifyRequest) => {
@@ -919,7 +928,7 @@ const mod: ServerModule = {
       const o = await hausId(req);
       await imHaus('zaehler', id, o);
       await ablesungErlaubt(req, o, id, b.datum);
-      return ablesungPruefen(sql, id, b);
+      return ablesungPruefen(sql, id, b, null, await zeitenFuer(req, o, id));
     });
     app.post('/zaehler/:id/ablesungen', { preHandler: requireAuth(), bodyLimit: FOTO_LIMIT }, async (req) => {
       darfErfassen(req);
@@ -929,9 +938,10 @@ const mod: ServerModule = {
       await imHaus('zaehler', id, o);
       await ablesungErlaubt(req, o, id, b.datum);
       const f = b.foto ? fotoLesen(b.foto) : null;
+      const zeiten = await zeitenFuer(req, o, id);
       return change(req, async (tx) => {
         await tx`select id from miete.zaehler where id = ${id} for update`; // gleichzeitige Erfassung am selben Zähler nacheinander
-        const p = await ablesungPruefen(tx as unknown as typeof sql, id, b);
+        const p = await ablesungPruefen(tx as unknown as typeof sql, id, b, null, zeiten);
         pruefungDurchsetzen(p, b.bestaetigt);
         const [r] = await tx`insert into miete.ablesungen (zaehler_id, datum, stand, notiz, art, foto, foto_typ, erfasst_von)
                              values (${id}, ${b.datum}, ${b.stand}, ${b.notiz}, ${b.art}, ${f?.daten ?? null}, ${f?.typ ?? null}, ${ich(req)}) returning id`;
@@ -1017,7 +1027,8 @@ const mod: ServerModule = {
     app.delete('/ablesungen/:id', { preHandler: requireAuth(P.zaehlerEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const { reason } = grund.parse(req.body ?? {});
-      await ablesungImHaus(id, await hausId(req));
+      const o = await hausId(req);
+      await ablesungLoeschenErlaubt(req, o, await ablesungImHaus(id, o));
       await change(req, (tx) => tx`delete from miete.ablesungen where id = ${id}`, { action: 'LOESCHEN', reason });
       return { ok: true };
     });

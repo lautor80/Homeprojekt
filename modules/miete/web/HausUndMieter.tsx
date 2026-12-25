@@ -389,7 +389,9 @@ function ZugriffDialog({ e, daten, einheiten, vertraege, onClose }: { e: Partial
       toast(r.text, 5000); onClose(true);
     } catch (x) { setFehler((x as Error).message); } finally { setBusy(false); }
   }
-  const umschalten = (id: number, an: boolean) => setF({ ...f, einheiten: an ? [...f.einheiten, id] : f.einheiten.filter((x) => x !== id) });
+  const umschalten = (id: number, an: boolean) => setF({ ...f, einheiten: an ? [...f.einheiten, id] : f.einheiten.filter((x) => x !== id),
+    // die ganze Wohnung oder ein Mietverhältnis darin, nie beides
+    mv: an ? f.mv.filter((m) => vertraege.find((v) => v.id === m.vertrag_id)?.einheit_id !== id) : f.mv });
   return (
     <Dialog open headerText={e.user_id ? `Zugriff – ${e.name}` : 'Benutzer berechtigen'} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
       footer={<FussLeiste startContent={e.user_id ? <Button design="Transparent" icon="delete" disabled={busy} onClick={() => sichern(true)}>Zugriff entfernen</Button> : undefined}
@@ -401,7 +403,7 @@ function ZugriffDialog({ e, daten, einheiten, vertraege, onClose }: { e: Partial
         {!f.ganzesHaus && vertraege.filter((v) => !v.ende || v.ende >= heute() || f.mv.some((m) => m.vertrag_id === v.id)).map((v) => {
           const m = f.mv.find((x) => x.vertrag_id === v.id);
           return <Fragment key={`v${v.id}`}>
-            <CheckField label={`Mietverhältnis ${v.name} (${v.einheit}, seit ${dat(v.beginn)})`} checked={!!m} onChange={(an) => setF({ ...f, mv: an ? [...f.mv, { vertrag_id: v.id, gesperrt_ab: null }] : f.mv.filter((x) => x.vertrag_id !== v.id) })} />
+            <CheckField label={`Mietverhältnis ${v.name} (${v.einheit}, seit ${dat(v.beginn)})`} checked={!!m} onChange={(an) => setF({ ...f, einheiten: an ? f.einheiten.filter((x) => x !== v.einheit_id) : f.einheiten, mv: an ? [...f.mv, { vertrag_id: v.id, gesperrt_ab: null }] : f.mv.filter((x) => x.vertrag_id !== v.id) })} />
             {m && <DatumFeld label={`Zugang ${v.name} beenden ab (leer = offen)`} value={m.gesperrt_ab} onChange={(d) => setF({ ...f, mv: f.mv.map((x) => (x === m ? { ...x, gesperrt_ab: d || null } : x)) })} />}
           </Fragment>;
         })}

@@ -68,13 +68,18 @@ seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter
   Hausauswahl, Arbeitsvorrat und jede Anfrage.
 - **Ganzes Haus**: alle Apps im Haus, soweit die Rolle sie erlaubt.
 - **Mietverhältnis** (Vorgabe für Mieter, seit 25.12.2026): nur die eigene **Mietzeit**. Sichtbar sind die Zähler der Wohnung und die
-  Hauszähler ohne Wohnung mit den Ständen vom Einzug bis zum Auszug, die Versorgungsverträge dieser Zeit, das eigene *Mietverhältnis*
+  Hauszähler ohne Wohnung mit den Ständen vom Einzug bis zum Auszug, die Versorgungsverträge der eigenen Zähler, die in dieser Zeit begonnen haben, die laufenden Verträge der Hauszähler (ohne
+  deren Zugangsdaten), das eigene *Mietverhältnis*
   (ohne die Notiz des Vermieters) mit seinen *Mieteingängen* und die eigene *Nebenkostenabrechnung*, **sobald sie verschickt ist** – genau
   wie festgeschrieben, ohne nicht umlagefähige Kosten. Vom Vormieter und Nachmieter ist nichts zu sehen. Stände erfassen geht für Tage der
-  Mietzeit und bis zwei Wochen nach dem Auszug. *Zugang beenden ab*: Ab diesem Tag sieht der Benutzer nichts mehr; der Eintrag bleibt
+  Mietzeit und bis zwei Wochen nach dem Auszug, löschen nur, was der Mieter selbst erfasst hat. Passt ein neuer Stand nicht zu einem Stand des
+  Vormieters, meldet das Portal das ohne dessen Zahl. *Zugang beenden ab*: Ab diesem Tag sieht der Benutzer nichts mehr; der Eintrag bleibt
   stehen (ohne Eintrag sähe er alle Häuser).
-- **Wohnung, alle Jahre**: wie oben, aber ohne Zeitgrenze, z. B. für Angehörige in einer selbst genutzten Wohnung. Bestehende Einträge von
-  Benutzern mit der Rolle *Mieter* hat Migration 021 an ihr laufendes Mietverhältnis gebunden.
+- **Wohnung, alle Jahre**: wie oben, aber ohne Zeitgrenze, z. B. für Angehörige in einer selbst genutzten Wohnung. Nicht zusammen mit einem
+  Mietverhältnis derselben Wohnung. Bestehende Einträge von Benutzern mit der Rolle *Mieter* hat Migration 021 an das Mietverhältnis der
+  Wohnung gebunden, wenn es dort nur eines gab. Sonst bittet der Arbeitsvorrat mit *Zugriff prüfen* um die Zuordnung.
+- **Änderungshistorie**: Belege zeigen auch, was die Listen ausblenden. Wer auf Mietverhältnisse oder Wohnungen beschränkt ist, sieht deshalb
+  keine; wer auf ganze Häuser beschränkt ist, nur die einzelner Objekte dieser Häuser (`auditErlaubt` im Modul).
 - *Übersicht*, *Laufende Kosten*, Kostenaufteilung, Import und die Pflege von Haus, Wohnungen, Kostenarten und Zählern melden in beiden
   Fällen „Dafür ist der Zugriff auf das ganze Haus nötig“.
 - Technik: Tabelle `miete.zugriff` (Benutzer, Haus, Wohnung oder leer = ganzes Haus, `vertrag_id` = nur dieses Mietverhältnis, `gesperrt_ab`; Änderungsbeleg `MIETZUGRIFF`);
@@ -289,14 +294,17 @@ Reihenfolge; ob einer erledigt ist, liest das Portal aus den Daten.
 ![Mieterwechsel: Zählerstände zum Auszug](miete/bilder/mieterwechsel-zaehler.png)
 
 1. **Auszug**: letzter Miettag, neue Anschrift, E-Mail. Danach bucht das Portal keine Miete mehr, der letzte Monat zählt tageweise.
-2. **Zählerstände**: die Zähler der Wohnung (bei Differenzmessung auch der Hauptzähler mit allen dahinter), *Ablesen* mit dem Auszugstag
-   vorbelegt. Es zählt eine Ablesung am letzten Miettag oder am Tag danach.
-3. **Nachmieter**: anlegen mit Wohnung, Beginn und bisheriger Miete als Vorschlag, oder Leerstand. Zwei Mietverhältnisse derselben Wohnung
+2. **Zählerstände**: die Zähler der Wohnung und die direkt dahinter (bei Differenzmessung auch der Hauptzähler mit allen dahinter), *Ablesen* mit dem Auszugstag
+   vorbelegt. Es zählt eine Ablesung am letzten Miettag oder am Tag danach. Darunter stehen Versorgungsverträge der Wohnung,
+   die nach dem Auszug weiterlaufen.
+3. **Nachmieter**: anlegen mit Wohnung, Beginn und bisheriger Miete als Vorschlag, oder Leerstand. Nach einem Leerstand fragt der Schritt die Stände
+   zum Einzug ab, damit der Nachmieter den Verbrauch der leeren Zeit nicht mitzahlt. Zwei Mietverhältnisse derselben Wohnung
    dürfen sich nicht überschneiden, auch beim Anlegen und Ändern unter *Mietverhältnisse*.
 4. **Abrechnung**: Stand der letzten Nebenkostenabrechnung und ihre Frist.
 5. **Kaution**: vereinbarter Betrag, Anlageort und jede Bewegung (Eingang, Zinsen, Abzug mit Grund, Rückzahlung). Mehr als vorhanden geht
    nicht zurück. Hinweis, wenn mehr als drei Kaltmieten vereinbart sind (§ 551 BGB). Auch während der Mietzeit über die Spalte *Kaution*.
 6. **Zugang**: Tag, ab dem der Mieter im Portal nichts mehr sieht. Vorschlag: der Tag nach der Frist der letzten Abrechnung.
+   Benutzer mit Zugriff auf die ganze Wohnung stehen gesondert da und lassen sich auf das Mietverhältnis begrenzen.
 
 ![Kaution eines Mietverhältnisses](miete/bilder/mieterwechsel-kaution.png)
 
@@ -573,7 +581,8 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 - **Mieten <Vorjahr> bestätigen** – solange automatisch gebuchte Mieten des Vorjahres nicht bestätigt sind.
 - **Nebenkostenabrechnung <Vorjahr> erstellen** – solange ein Mietverhältnis des Vorjahres nicht festgeschrieben ist; ab Oktober rot (Frist § 556 Abs. 3 BGB: 12 Monate nach Ende des Abrechnungszeitraums).
 - **Nebenkostenabrechnung <Jahr> versenden** bzw. **weicht ab** – festgeschrieben, aber noch nicht verschickt, oder Daten danach geändert (bis zur Frist).
-- **Zählerstände zum Auszug** und **Kaution abrechnen** – siehe [Mieterwechsel](#mieterwechsel).
+- **Zählerstände zum Auszug**, **Zählerstände zum Einzug** (nach Leerstand), **Kaution abrechnen**, **Mietzeiten überschneiden sich** und
+  **Zugriff prüfen** (Mieter sieht die ganze Wohnung) – siehe [Mieterwechsel](#mieterwechsel).
 - **Zählerstand zum Jahreswechsel** – im Januar/Februar je Zähler ohne Ablesung um den 31.12.
 - **Versorgungsvertrag** – Kündigungsfrist in den nächsten acht Wochen, Ende der Preisgarantie, Preiserhöhung (Sonderkündigung),
   Lücke ohne Vertrag und **Ablesung zum Vertragswechsel** (ab 14 Tage vor dem Stichtag, solange am Vortag/Stichtag keine Ablesung vorliegt).

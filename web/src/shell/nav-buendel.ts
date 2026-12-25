@@ -11,9 +11,9 @@ export function navBuendeln(nav: NavEntry[]): NavEntry[] {
   });
 }
 
-/** Bündel der geöffneten Seite für die Reiter darüber; null, wenn die Seite allein steht (oder eine Unterseite ist) */
+/** Bündel der geöffneten Seite für die Reiter darüber (aus dem gebündelten Menü, also in der persönlichen Anordnung); null, wenn die Seite dort allein steht oder eine Unterseite ist */
 export function buendelZuPfad(nav: NavEntry[], pfad: string): NavEntry | null {
-  for (const e of navBuendeln(nav)) {
+  for (const e of nav) {
     if (e.seiten?.some((s) => s.path === pfad)) return e;
     const tiefer = e.children && buendelZuPfad(e.children, pfad);
     if (tiefer) return tiefer;

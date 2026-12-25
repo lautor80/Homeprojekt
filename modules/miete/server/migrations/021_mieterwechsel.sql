@@ -10,13 +10,13 @@ alter table miete.zugriff
 drop index miete.zugriff_eindeutig;
 create unique index zugriff_eindeutig on miete.zugriff (user_id, objekt_id, coalesce(einheit_id, 0), coalesce(vertrag_id, 0));
 
--- Bestand: Benutzer mit der Rolle Mieter an das heute laufende Mietverhältnis ihrer Wohnung binden
+-- Bestand: Benutzer mit der Rolle Mieter an das Mietverhältnis ihrer Wohnung binden, wenn es dort nur eines gab. Bei mehreren ist nicht
+-- sicher, wem der Benutzer gehört – dann bleibt der Zugriff, und das Portal bittet im Arbeitsvorrat um die Zuordnung.
 update miete.zugriff z set vertrag_id = v.id
   from miete.vertraege v
- where v.einheit_id = z.einheit_id and v.beginn <= current_date and (v.ende is null or v.ende >= current_date)
+ where v.einheit_id = z.einheit_id
    and exists (select 1 from core.user_roles r where r.user_id = z.user_id and r.role_id = 'MIETER')
-   and not exists (select 1 from miete.vertraege w where w.einheit_id = v.einheit_id and w.id <> v.id
-                    and w.beginn <= current_date and (w.ende is null or w.ende >= current_date));
+   and not exists (select 1 from miete.vertraege w where w.einheit_id = v.einheit_id and w.id <> v.id);
 
 -- Kaution: vereinbarter Betrag und Anlageort am Mietverhältnis, Bewegungen einzeln
 alter table miete.vertraege

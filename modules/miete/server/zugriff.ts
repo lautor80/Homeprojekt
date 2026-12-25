@@ -71,6 +71,16 @@ export const inZeiten = (zeiten: Zeitspanne[] | null, datum: string) =>
 export const beruehrtZeiten = (zeiten: Zeitspanne[] | null, von: string, bis: string | null) =>
   !zeiten || zeiten.some((z) => ueberlappung(z.von, z.bis, von, bis));
 
+/**
+ * Versorgungsvertrag sichtbar: Am Zähler einer Wohnung nur Verträge, die in der eigenen Mietzeit begonnen haben – ein nicht beendeter
+ * Vertrag des Vormieters liefe sonst samt Zugangsdaten in die Mietzeit des Nachfolgers hinein. Am Hauszähler zählt die Überschneidung.
+ */
+export function versorgungSichtbar(w: Wohnbereich | null, einheitId: number | null, von: string, bis: string | null): boolean {
+  if (!zaehlerSichtbar(w, einheitId)) return false;
+  const zeiten = sichtZeiten(w, einheitId);
+  return einheitId == null ? beruehrtZeiten(zeiten, von, bis) : !zeiten || zeiten.some((z) => von >= z.von && (!z.bis || von <= z.bis));
+}
+
 const cache = new WeakMap<FastifyRequest, Promise<Bereich>>();
 /** Bereich des angemeldeten Benutzers (je Anfrage einmal gelesen) */
 export function bereichVon(req: FastifyRequest): Promise<Bereich> {
@@ -126,7 +136,7 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/einheiten/:id': (id) => sql`select objekt_id, id as einheit_id from miete.einheiten where id = ${id}`,
   '/vertraege/:id': ueberVertrag,
   '/vertraege/:id/konditionen': ueberVertrag,
-  '/vertraege/:id/wechsel': ueberVertrag, '/vertraege/:id/auszug': ueberVertrag, '/vertraege/:id/kaution': ueberVertrag, '/vertraege/:id/zugang': ueberVertrag,
+  '/vertraege/:id/wechsel': ueberVertrag, '/vertraege/:id/auszug': ueberVertrag, '/vertraege/:id/kaution': ueberVertrag, '/vertraege/:id/zugang': ueberVertrag, '/vertraege/:id/zugang/binden': ueberVertrag,
   '/kautionen/:id': async (id) => { const [k] = await sql`select vertrag_id from miete.kautionen where id = ${id}`; return k ? ueberVertrag(k.vertrag_id as number) : []; },
   '/konditionen/:id': async (id) => { const [k] = await sql`select vertrag_id from miete.konditionen where id = ${id}`; return k ? ueberVertrag(k.vertrag_id as number) : []; },
   '/kostenarten/:id': (id) => sql`select objekt_id, null::int as einheit_id from miete.kostenarten where id = ${id}`,
@@ -159,6 +169,22 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
 };
 for (const p of ['/abrechnungen/:id/versendet', '/abrechnungen/:id/senden', '/abrechnungen/:id/abschlag', '/abrechnungen/:id/pdf', '/abrechnungen/:id/paperless']) ZUORDNUNG[p] = ZUORDNUNG['/abrechnungen/:id'];
 
+/** Objekttypen der Änderungsbelege, deren Schlüssel eine Nummer ist, mit der Route zum Auffinden des Hauses */
+const BELEG_ORT: Record<string, string> = { MIETOBJEKT: '/haeuser/:id', MIETVERTRAG: '/vertraege/:id', MIETZAHLUNG: '/zahlungen/:id', ZAEHLER: '/zaehler/:id', VERSORGUNG: '/versorgung/:id',
+  MIETKOSTEN: '/kosten/:id', DAUERKOSTEN: '/dauerkosten/:id', BELEGEINGANG: '/eingang/:id' };
+/**
+ * Änderungsbelege (25.12.2026): Sie zeigen auch, was die Listen ausblenden (Vormieter, Notiz, Kaution, alte Stände). Beschränkte
+ * Benutzer sehen deshalb nur Belege einzelner Objekte aus Häusern, die sie ganz sehen; Mieter und die freie Suche: keine.
+ */
+export async function belegErlaubt(req: FastifyRequest, objekt?: { type: string; key: string }): Promise<boolean> {
+  const b = await bereichVon(req);
+  if (!b) return true;
+  const zu = objekt && ZUORDNUNG[BELEG_ORT[objekt.type] ?? ''], id = Number(objekt?.key);
+  if (!zu || !Number.isInteger(id) || id <= 0 || id > 2_147_483_647) return false;
+  const [ort] = await zu(id);
+  return !!ort && b.get(ort.objekt_id as number) === null;
+}
+
 const verboten = (text: string) => new BusinessError(text, 403);
 
 /** Beleg aus dem Eingang beim Buchen (steht im Rumpf, nicht im Pfad): nur aus einem Haus, das der Benutzer ganz sehen darf */
@@ -177,6 +203,11 @@ export async function paperlessFreiPruefen(req: FastifyRequest): Promise<void> {
   if (await bereichVon(req)) throw verboten('Die Suche im Paperless der Vermietung gibt es nur mit Zugriff auf alle Häuser – du bist auf einzelne Häuser oder Wohnungen beschränkt.');
 }
 
+/** Zugriffe pflegen (wer welches Haus, welche Wohnung, welches Mietverhältnis sieht) */
+export async function zugriffPflegen(req: FastifyRequest): Promise<void> {
+  if (await bereichVon(req)) throw verboten('Den Zugriff pflegen nur Benutzer ohne eigene Beschränkung auf Häuser oder Wohnungen.');
+}
+
 function ortPruefen(b: Map<number, Wohnbereich | null>, ort: Ort, schluessel: string) {
   if (!b.has(ort.objekt_id)) throw verboten('Kein Zugriff auf dieses Haus.');
   const w = b.get(ort.objekt_id)!;
@@ -186,7 +217,23 @@ function ortPruefen(b: Map<number, Wohnbereich | null>, ort: Ort, schluessel: st
   if (!sichtbar) throw verboten('Kein Zugriff – das gehört zu einer anderen Wohnung.');
   if (ort.vertrag_id != null && !vertragSichtbar(w, { id: ort.vertrag_id, einheit_id: ort.einheit_id! })) throw verboten('Kein Zugriff – das gehört zu einem anderen Mietverhältnis.');
   if (ort.entwurf) throw verboten('Die Abrechnung ist noch nicht verschickt.');
-  if (ort.von && !beruehrtZeiten(sichtZeiten(w, ort.einheit_id), ort.von, ort.bis ?? null)) throw verboten('Kein Zugriff – der Vertrag liegt außerhalb deiner Mietzeit.');
+  if (ort.von && !versorgungSichtbar(w, ort.einheit_id, ort.von, ort.bis ?? null)) throw verboten('Kein Zugriff – der Vertrag liegt außerhalb deiner Mietzeit.');
+}
+
+/**
+ * Zugangsdaten zum Versorger: Mieter nur für ihre eigenen Zähler. Verträge am Hauszähler gehören dem Vermieter.
+ */
+export async function zugangsdatenPruefen(req: FastifyRequest, versorgungId: number): Promise<void> {
+  const [v] = await ueberVersorgung(versorgungId);
+  if (!v || v.einheit_id != null) return;
+  if ((await wohnungen(req, v.objekt_id as number))?.mietzeiten) throw verboten('Die Zugangsdaten für den Vertrag des Hauses hat dein Vermieter.');
+}
+
+/** Ablesung löschen: auf Wohnungen beschränkte Benutzer nur selbst erfasste, Mieter nur in ihrer Mietzeit */
+export async function ablesungLoeschenErlaubt(req: FastifyRequest, o: number, a: { zaehler_id: number; datum: string; erfasst_von: string | null }): Promise<void> {
+  if (!(await wohnungen(req, o))) return;
+  await ablesungErlaubt(req, o, a.zaehler_id, a.datum);
+  if (!a.erfasst_von || a.erfasst_von !== req.user?.id) throw verboten('Du kannst nur Zählerstände löschen, die du selbst erfasst hast.');
 }
 
 /** Stand erfassen: Mieter nur für Tage ihrer Mietzeit und höchstens zwei Wochen nach dem Auszug */

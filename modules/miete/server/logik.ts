@@ -439,7 +439,9 @@ export function verteilen(x: VerteilungEingabe): Verteilung {
                 if (gemeinsamS > 0) t.push(`${zahl(gemeinsamS, 1)} Anteil Gemeinschaft (${nach})`);
                 jeAbschnitt.set(sg, { f: g * fl * zeit + (1 - g) * (eigenS + gemeinsamS) / V, basis: text(t) });
               });
-              const messend = [...unter.filter((z) => z.einheit_id === e.id), ...(restBei === e.id ? [h] : [])];
+              // alle Zähler, die in die Rechnung eingehen: die der Wohnung und die direkt dahinter (sie werden abgezogen)
+              const eigene = [...unter.filter((z) => z.einheit_id === e.id), ...(restBei === e.id ? [h] : [])];
+              const messend = [...new Set([...eigene, ...eigene.flatMap((z) => kinder(z.id))])];
               for (const sg of sgs.slice(1)) {
                 const ohne = messend.filter((z) => abgelesenAm(z.ablesungen, plusTage(sg.von, -1)) === null && abgelesenAm(z.ablesungen, sg.von) === null);
                 if (ohne.length) ph.push(`${ka.bezeichnung}: kein Zwischenstand zum Wechsel am ${de(sg.von)} (${ohne.map((z) => z.bezeichnung).join(', ')}) – geschätzt.`);

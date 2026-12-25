@@ -2,7 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import { sql } from '../../../server/src/db.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import type { Paperless } from '../../../server/src/lib/paperless.js';
-import { beruehrtZeiten, bereichVon, sichtZeiten, vertragSichtbar, type Bereich } from './zugriff.js';
+import { bereichVon, versorgungSichtbar, vertragSichtbar, type Bereich } from './zugriff.js';
 
 /**
  * Paperless-Dokumente der Vermietung je Haus absichern (22.12.2026, Konzept „Sicherheit und Claude-Zugriff“, Abschnitt 4).
@@ -53,7 +53,7 @@ export function ortSichtbar(b: Bereich, o: DokOrt): boolean {
   // Abrechnung: nur das eigene Mietverhältnis und erst, wenn sie verschickt ist
   if (o.art === 'abrechnung') return o.einheit_id != null && o.versendet !== false && (o.vertrag_id == null ? w.has(o.einheit_id) : vertragSichtbar(w, { id: o.vertrag_id, einheit_id: o.einheit_id }));
   // Versorgung: Zähler des Hauses oder der eigenen Wohnung, Vertrag in der Mietzeit
-  return (o.einheit_id == null || w.has(o.einheit_id)) && (!o.von || beruehrtZeiten(sichtZeiten(w, o.einheit_id), o.von, o.bis ?? null));
+  return (o.einheit_id == null || w.has(o.einheit_id)) && (!o.von || versorgungSichtbar(w, o.einheit_id, o.von, o.bis ?? null));
 }
 
 /** Sichtbar, wenn mindestens ein Ort im Bereich liegt; ohne Ort nur für unbeschränkte Benutzer */

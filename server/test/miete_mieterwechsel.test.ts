@@ -87,6 +87,14 @@ test('Verteilung: Differenzmessung und gemeinsamer Verbrauch nach Personen bei M
   for (const x of v.positionen[0].anteile) assert.ok(Math.abs(x.betrag - 1000 * soll[x.vertrag_id as 1 | 2 | 3] / 1500) < 0.02, `${x.vertrag_id}: ${x.betrag}`);
 });
 
+test('Verteilung: fehlender Zwischenstand an einem Zähler hinter dem Wohnungszähler wird genannt', () => {
+  const v = verteilen({ von: '2026-01-01', bis: '2026-12-31', einheiten: [einheit(1)], vertraege: [vertrag(1, 1, '2020-01-01', '2026-06-30'), vertrag(3, 1, '2026-07-01', null)], kostenarten: [strom()], kosten,
+    zaehler: [{ id: 1, bezeichnung: 'Haupt', einheit_id: null, haupt_id: null, ablesungen: a(['2025-12-31', 0], ['2026-12-31', 1200]) },
+      { id: 2, bezeichnung: 'EG', einheit_id: 1, haupt_id: 1, ablesungen: a(['2025-12-31', 0], ['2026-06-30', 900], ['2026-12-31', 1200]) },
+      { id: 3, bezeichnung: 'Heizung', einheit_id: null, haupt_id: 2, ablesungen: a(['2025-12-31', 0], ['2026-12-31', 800]) }] });
+  assert.match(v.hinweise.join(), /kein Zwischenstand zum Wechsel am 01\.07\.2026 \(Heizung\)/);
+});
+
 test('Kautionssaldo', () => {
   assert.equal(kautionSaldo([{ art: 'eingang', betrag: 1500 }, { art: 'zinsen', betrag: 12.5 }, { art: 'abzug', betrag: 200 }, { art: 'rueckzahlung', betrag: 1312.5 }]), 0);
 });
@@ -190,11 +198,75 @@ test('Auszug: Mietzeit trennt die Daten, Schritte und Aufgaben, Kaution, Zugang 
   nein(await mieter('GET', `${M}/vertraege/${nina}/wechsel`), 403);
   nein(await admin('DELETE', `${M}/vertraege/${nina}`, { reason: 'Test' }), 400, /Kaution/);
 
+  // Prüfbefunde 25.12.2026 – Änderungsbelege zeigen nicht, was die Listen ausblenden
+  for (const [typ, key] of [['MIETVERTRAG', alt], ['MIETVERTRAG', nina], ['ZAEHLER', zEg]] as const) nein(await mieter('GET', `/api/audit/object/${typ}/${key}`), 403);
+  assert.ok(ok(await admin('GET', `/api/audit/object/MIETVERTRAG/${nina}`)).length > 0);
+  // Stände des Vormieters und fremd erfasste löscht der Mieter nicht, den eigenen schon
+  await sql`insert into core.role_permissions (role_id, permission) values ('MIETER', 'miete.zaehler:edit'), ('MIETER', 'miete.versorgung:edit')`;
+  const ablesung = async (d: string) => (await sql`select id from miete.ablesungen where zaehler_id = ${zEg} and datum = ${d}`)[0].id as number;
+  nein(await mieter('DELETE', `${M}/ablesungen/${await ablesung(`${jahr - 2}-06-01`)}`, { reason: 'x' }), 403, /Mietzeit/);
+  nein(await mieter('DELETE', `${M}/ablesungen/${await ablesung(ende)}`, { reason: 'x' }), 403, /selbst erfasst/);
+  const vorher = plusTage(ende, -1);
+  const eigen = ok(await mieter('POST', `${M}/zaehler/${zEg}/ablesungen`, { datum: vorher, stand: 399, bestaetigt: true }));
+  ok(await mieter('DELETE', `${M}/ablesungen/${eigen.id}`, { reason: 'x' }));
+  // Live-Prüfung nennt keinen Stand des Vormieters
+  await sql`delete from miete.ablesungen where zaehler_id = ${zEg} and datum = ${`${jahr - 1}-12-31`}`;
+  const p = ok(await mieter('POST', `${M}/zaehler/${zEg}/ablesungen/pruefen`, { datum: `${jahr}-01-01`, stand: 5, art: 'ABLESUNG', notiz: null }));
+  assert.equal(p.vorher, null);
+  assert.match(p.fehler, /passt nicht zu den bisherigen/);
+  // Versorgungsverträge nur in der eigenen Mietzeit; ein nicht beendeter Vertrag des Vormieters bleibt verborgen und unverändert
+  await sql`update miete.versorgung set ende = null where id = ${vsAlt}`;
+  await sql`delete from miete.versorgung where id = ${vsNeu}`;
+  const neuerVertrag = (beginn: string) => ({ zaehler_id: zEg, anbieter: 'Meiner', beginn, vorgaengerBeenden: true, frist_wert: 1, frist_einheit: 'monate', preis: { arbeitspreis: 30 } });
+  assert.deepEqual(ok(await mieter('GET', `${M}/versorgung`)).vertraege, []);
+  nein(await mieter('GET', `${M}/versorgung/${vsAlt}/zugang`), 403);
+  nein(await mieter('POST', `${M}/versorgung`, neuerVertrag(`${jahr - 1}-06-01`)), 403, /Mietzeit/);
+  const r = await mieter('POST', `${M}/versorgung`, neuerVertrag(`${jahr}-01-01`));
+  nein(r, 400, /früherer Vertrag/);
+  assert.ok(!JSON.stringify(r.body).includes('Alt'));
+  assert.equal((await sql`select ende from miete.versorgung where id = ${vsAlt}`)[0].ende, null);
+  const vsHaus = ok(await admin('POST', `${M}/versorgung`, { ...neuerVertrag(`${jahr - 2}-01-01`), zaehler_id: zHaus, anbieter: 'Hausstrom' })).id;
+  nein(await mieter('GET', `${M}/versorgung/${vsHaus}/zugang`), 403, /Vermieter/);
+  assert.deepEqual((await wechsel()).versorgung.map((x: any) => x.anbieter), ['Alt']);
+
+  // Kaution: Rückzahlung nicht vor dem Eingang, nichts in der Zukunft; nur Mietende ändern lässt Anschrift und E-Mail stehen
+  nein(await admin('POST', k, { datum: plusTage(h, 1), art: 'eingang', betrag: 5 }), 400, /Zukunft/);
+  const zinsen = ok(await admin('POST', k, { datum: h, art: 'zinsen', betrag: 5 })).id;
+  nein(await admin('POST', k, { datum: `${jahr - 1}-12-30`, art: 'rueckzahlung', betrag: 5 }), 400, /Prüfe das Datum/);
+  ok(await admin('DELETE', `${M}/kautionen/${zinsen}`, { reason: 'Test' }));
+  nein(await admin('PUT', `${M}/vertraege/9999/kaution`, { kaution: 1 }), 404);
+  ok(await admin('PUT', `${M}/vertraege/${nina}/auszug`, { ende }));
+  assert.deepEqual([(await wechsel()).vertrag.anschrift, (await wechsel()).vertrag.email], ['Neue Str. 1', 'nina@example.org']);
+
+  // alte Überschneidung (Übergabetag doppelt): sperrt keine anderen Änderungen, steht aber im Arbeitsvorrat
+  await sql`update miete.vertraege set ende = ${`${jahr}-01-01`} where id = ${alt}`;
+  ok(await admin('PUT', `${M}/vertraege/${alt}`, { einheit_id: eg, name: 'Vorher', email: 'v@example.org', beginn: `${jahr - 2}-01-01`, ende: `${jahr}-01-01`, personen: 1 }));
+  nein(await admin('PUT', `${M}/vertraege/${alt}`, { einheit_id: eg, name: 'Vorher', beginn: `${jahr - 2}-01-02`, ende: `${jahr}-01-01`, personen: 1 }), 400, /Beide zählen den 01\.01\./);
+  assert.ok((await aufgaben()).includes('MIETE_UEBERSCHNEIDUNG'));
+  await sql`update miete.vertraege set ende = ${`${jahr - 1}-12-31`} where id = ${alt}`;
+
+  // Zugriff auf die ganze Wohnung: Hinweis und im Schritt „Zugang“ auf das Mietverhältnis begrenzen; beides zugleich geht nicht
+  nein(await admin('PUT', `${M}/zugriff/${uid}`, { einheiten: [eg], mietverhaeltnisse: [{ vertrag_id: nina, gesperrt_ab: null }] }), 400, /entweder/);
+  ok(await admin('PUT', `${M}/zugriff/${uid}`, { einheiten: [eg] }));
+  assert.ok((await aufgaben()).includes('MIETE_ZUGRIFF'));
+  assert.deepEqual([(await wechsel()).zugang, (await wechsel()).wohnungsZugang.map((x: any) => x.mieter)], [[], [true]]);
+  ok(await admin('POST', `${M}/vertraege/${nina}/zugang/binden`, { user_id: uid }));
+  assert.ok(!(await aufgaben()).includes('MIETE_ZUGRIFF'));
+  assert.deepEqual((await wechsel()).zugang.map((x: any) => x.name), ['Nina']);
+
   // Zugang beenden: sieht nichts mehr – und wird nicht wieder unbeschränkt
   ok(await admin('PUT', `${M}/vertraege/${nina}/zugang`, { gesperrt_ab: plusTage(h, 1) }));
   assert.equal(ok(await mieter('GET', `${M}/haeuser`)).length, 1);
   ok(await admin('PUT', `${M}/vertraege/${nina}/zugang`, { gesperrt_ab: h }));
   assert.equal(ok(await mieter('GET', `${M}/haeuser`)).length, 0);
   nein(await mieter('GET', `${M}/zaehler`), 403, /beendet/);
-  nein(await mieter('GET', `${M}/versorgung/${vsNeu}/zugang`), 403);
+  nein(await mieter('GET', `${M}/versorgung/${vsAlt}/zugang`), 403);
+
+  // Einzug nach Leerstand: eigener Stand zum Einzug
+  await sql`update miete.vertraege set ende = ${plusTage(ende, -5)} where id = ${nina}`;
+  assert.ok((await wechsel()).nachmieter.zaehler.length === 1);
+  await sql`delete from miete.ablesungen where zaehler_id = ${zEg} and datum = ${ende}`;
+  assert.ok((await aufgaben()).includes('MIETE_EINZUG'));
+  ok(await admin('POST', `${M}/zaehler/${zEg}/ablesungen`, { datum: start, stand: 401, bestaetigt: true }));
+  assert.ok(!(await aufgaben()).includes('MIETE_EINZUG'));
 });
