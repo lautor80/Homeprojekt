@@ -1016,6 +1016,26 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.tour.lauf',
+    text: 'Club-Tour: Turniere auslosen und Spiele rechnen',
+    beschreibung: 'Legt das Turnier der nächsten Woche an, lost nach dem Meldeschluss (Montag 20:00) aus – Setzung nach Rangliste, freie Plätze '
+      + 'füllen Computergegner –, rechnet die fälligen Spiele der Runden, trägt Sieger weiter, vergibt Ranglistenpunkte und schreibt Kraft und Form '
+      + 'der Tour-Spieler fort. Jeder Lauf holt nach, was fällig ist; „Jetzt ausführen“ tut dasselbe sofort.',
+    bereich: 'Mein Bereich → Club-Tour',
+    standardPlan: { art: 'intervall', minuten: 5 },
+    recht: 'tco.tour:pflege',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Club-Tour'));
+      if (aus) return aus;
+      const { lauf } = await import('./tour/ablauf.js');
+      const r = await lauf(undefined, { signal: ctx.signal });
+      if (!r.angelegt && !r.ausgelost && !r.gerechnet) return nichts(ctx, 'Nichts fällig (kein Meldeschluss erreicht, kein Spiel zu rechnen).');
+      const t = `${n(r.angelegt, 'Turnier', 'Turniere')} angelegt, ${r.ausgelost} ausgelost, ${n(r.gerechnet, 'Spiel', 'Spiele')} gerechnet, ${r.fertig} beendet.`;
+      ctx.log(t);
+      return t;
+    },
+  },
+  {
     id: 'tco.cockpit.abos',
     text: 'Cockpit-Abos und Alarme prüfen',
     beschreibung: 'Schickt abonnierte Cockpits als persönliche Meldung unter die Glocke „Was ist neu“ (wöchentlich montags oder monatlich am 1.) '

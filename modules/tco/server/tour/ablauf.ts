@@ -1,0 +1,278 @@
+import { randomInt } from 'node:crypto';
+import { sql, type Tx } from '../../../../server/src/db.js';
+import { ausspielen, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
+import {
+  cpuSpieler, feldGroesse, formNach, kraftKosten, kraftProTag, profil, punkteFuer, rundenTage, setzOrdnung, turnierDerWoche, zufall,
+  type Kategorie, type TourSpieler,
+} from '../../web/tennis/tour/regeln.js';
+import type { PlanId, Profil } from '../../web/tennis/logik/spieler.js';
+import type { FormatId } from '../../web/tennis/logik/zaehlen.js';
+import { DB, type Db } from '../verein.js';
+import { punkteStand } from './rangliste.js';
+import { CPU_NAMEN, berlinTag, berlinZeit, meldeschluss, nachSpiel, plusTage, tageZwischen, wocheVon } from './regeln.js';
+
+/**
+ * Club-Tour – Ablauf mit Datenbank. Jeder Schritt bekommt „jetzt“ als Parameter und darf beliebig oft laufen:
+ *  1. Turnier der nächsten Woche anlegen (Anmeldung offen), das der laufenden Woche nur vor dem Meldeschluss.
+ *  2. Kraft erholen (je Tag nach Berliner Kalender).
+ *  3. Meldeschluss (Montag 20:00): auslosen – Setzung nach Rangliste, freie Plätze füllen Computergegner.
+ *  4. Fällige Spiele: Eingaben einfrieren (Profile aus Spieler, Kraft, Form und Matchplan; Saat, Belag, Format),
+ *     rechnen (`ausspielen`, nach jedem Punkt eine Pause für andere Anfragen), Sieger weitertragen, Punkte vergeben,
+ *     Kraft und Form fortschreiben. Mit dem Finale ist das Turnier fertig.
+ * Aufrufer: Job `tco.tour.lauf` und – ohne die Anfrage aufzuhalten – GET /tour und GET /tour/turnier/:id (`anstossen`).
+ */
+export interface LaufOpt {
+  /** Zählweise der Spiele; Tests verkürzen auf 'tiebreak' */
+  format?: FormatId;
+  signal?: AbortSignal;
+  log?: (text: string) => void;
+}
+export interface LaufErgebnis { angelegt: number; ausgelost: number; gerechnet: number; fertig: number }
+
+const trans = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => sql.begin((tx) => fn(tx as unknown as Tx)) as Promise<T>;
+const pause = () => new Promise<void>((r) => { setImmediate(r); });
+export const BELAG = 'hart' as const;
+
+// ---------- Uhr und Einstellungen ----------
+const einst = { uhr: () => new Date(), format: 'match' as FormatId, faul: true, abstandMs: 15_000 };
+/** die Uhr der Club-Tour (in Tests verstellbar) */
+export const uhr = (): Date => einst.uhr();
+/** Für Tests: Uhr vorstellen, Spiele verkürzen, den Anstoß aus der Oberfläche abschalten */
+export function tourStellen(o: Partial<typeof einst>): void { Object.assign(einst, o); }
+
+
+/** Kraft mit der täglichen Erholung bis `heute` (Berliner Kalendertag) */
+export function kraftAm(s: { daten: TourSpieler; kraft: number; kraft_stand: string }, heute: string): number {
+  const tage = Math.max(0, tageZwischen(s.kraft_stand, heute));
+  return Math.min(100, s.kraft + tage * kraftProTag(s.daten));
+}
+
+// ---------- 1. Turniere anlegen ----------
+export async function turniereAnlegen(jetzt: Date, db: Db = DB): Promise<number> {
+  const woche = wocheVon(jetzt);
+  // die laufende Woche nur, solange die Anmeldung noch möglich ist – sonst begänne die Tour mit einem Turnier ohne Meldungen
+  const wochen = [...(jetzt < meldeschluss(woche) ? [woche] : []), plusTage(woche, 7)];
+  let n = 0;
+  for (const w of wochen) {
+    const t = turnierDerWoche(w);
+    n += (await db`insert into tco.tour_turniere (woche, kategorie, name) values (${w}::date, ${t.kategorie}, ${t.name}) on conflict (woche) do nothing returning id`).length;
+  }
+  return n;
+}
+
+// ---------- 2. Kraft ----------
+export async function erholen(jetzt: Date, db: Db = DB): Promise<void> {
+  const heute = berlinTag(jetzt);
+  await db`update tco.tour_spieler set kraft_stand = ${heute}::date where kraft_stand < ${heute}::date and kraft >= 100`;
+  const l = await db`select id::text as id, daten, kraft, kraft_stand::text as kraft_stand from tco.tour_spieler where kraft_stand < ${heute}::date`;
+  for (const s of l) {
+    await db`update tco.tour_spieler set kraft = ${kraftAm(s as never, heute)}, kraft_stand = ${heute}::date where id = ${s.id} and kraft_stand < ${heute}::date`;
+  }
+}
+
+// ---------- 3. Auslosung ----------
+interface Teilnehmer { spieler: string | null; cpu: Profil | null; name: string; punkte: number; gesetzt: number | null }
+/** mischen mit dem gegebenen Zufall (Fisher-Yates) */
+function mischen<T>(l: T[], r: () => number): T[] {
+  const a = [...l];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+/**
+ * Tableau der ersten Runde: die besten der Rangliste (ein Viertel des Feldes, nur wer Punkte hat) werden gesetzt und
+ * nach `setzOrdnung` verteilt, alle anderen zugelost. Rückgabe: Teilnehmer je Platz 0..feld−1.
+ */
+export function tableau(teilnehmer: Teilnehmer[], feld: number, r: () => number): Teilnehmer[] {
+  const nachRang = [...teilnehmer].sort((a, b) => b.punkte - a.punkte);
+  const gesetzt = nachRang.filter((t) => t.punkte > 0).slice(0, feld / 4).map((t, i) => ({ ...t, gesetzt: i + 1 }));
+  const rest = mischen(nachRang.slice(gesetzt.length), r);
+  const reihe = [...gesetzt, ...rest];
+  return setzOrdnung(feld).map((i) => reihe[i]);
+}
+
+/** Lost ein Turnier aus, dessen Meldeschluss vorbei ist. false: nicht (mehr) in der Anmeldung. */
+export async function turnierAuslosen(id: string, jetzt: Date): Promise<boolean> {
+  return trans(async (tx) => {
+    const [t] = await tx`select id::text as id, woche::text as woche, kategorie, status from tco.tour_turniere where id = ${id} for update`;
+    if (!t || t.status !== 'anmeldung' || jetzt < meldeschluss(t.woche as string)) return false;
+    const woche = t.woche as string, kat = t.kategorie as Kategorie;
+    const gemeldet = await tx`select s.id::text as id, s.name from tco.tour_meldungen m join tco.tour_spieler s on s.id = m.spieler_id
+                               where m.turnier_id = ${id} order by m.gemeldet_am, s.id`;
+    const feld = feldGroesse(gemeldet.length), runden = Math.log2(feld), r = zufall(randomInt(1, 2 ** 31 - 1));
+    const punkte = await punkteStand(jetzt, tx);
+    const teilnehmer: Teilnehmer[] = gemeldet.slice(0, feld).map((s) => ({ spieler: s.id as string, cpu: null, name: s.name as string, punkte: punkte.get(`s${s.id}`) ?? 0, gesetzt: null }));
+    // Computergegner: jede Woche andere, damit die Rangliste lebt
+    const nummern = mischen(CPU_NAMEN.map((_, i) => i), r);
+    for (let i = 0; teilnehmer.length < feld; i++) {
+      const cpu = cpuSpieler(nummern[i % nummern.length], kat, r);
+      teilnehmer.push({ spieler: null, cpu, name: cpu.name, punkte: punkte.get(`c${cpu.name}`) ?? 0, gesetzt: null });
+    }
+    const plaetze = tableau(teilnehmer, feld, r), tage = rundenTage(runden);
+    for (let runde = 0; runde < runden; runde++) {
+      const termin = berlinZeit(plusTage(woche, tage[runde]));
+      for (let pos = 0; pos < feld / 2 ** (runde + 1); pos++) {
+        const a = runde === 0 ? plaetze[pos * 2] : null, b = runde === 0 ? plaetze[pos * 2 + 1] : null;
+        await tx`insert into tco.tour_spiele (turnier_id, runde, pos, a_spieler, a_cpu, a_name, a_gesetzt, b_spieler, b_cpu, b_name, b_gesetzt, termin, saat)
+                 values (${id}, ${runde}, ${pos}, ${a?.spieler ?? null}, ${a?.cpu ? tx.json(a.cpu as never) : null}, ${a?.name ?? null}, ${a?.gesetzt ?? null},
+                         ${b?.spieler ?? null}, ${b?.cpu ? tx.json(b.cpu as never) : null}, ${b?.name ?? null}, ${b?.gesetzt ?? null}, ${termin}, ${randomInt(1, 2 ** 31 - 1)})`;
+      }
+    }
+    await tx`update tco.tour_turniere set status = 'laeuft', feld = ${feld}, runden = ${runden} where id = ${id}`;
+    return true;
+  });
+}
+export async function auslosen(jetzt: Date): Promise<number> {
+  const offen = await sql`select id::text as id, woche::text as woche from tco.tour_turniere where status = 'anmeldung' order by woche`;
+  let n = 0;
+  for (const t of offen) if (jetzt >= meldeschluss(t.woche as string) && await turnierAuslosen(t.id as string, jetzt)) n++;
+  return n;
+}
+
+// ---------- 4. Spiele ----------
+interface SeiteDb { spieler: string | null; cpu: Profil | null; name: string | null; gesetzt: number | null }
+const seiten = (g: Record<string, unknown>): [SeiteDb, SeiteDb] => [
+  { spieler: g.a_spieler as string | null, cpu: g.a_cpu as Profil | null, name: g.a_name as string | null, gesetzt: g.a_gesetzt as number | null },
+  { spieler: g.b_spieler as string | null, cpu: g.b_cpu as Profil | null, name: g.b_name as string | null, gesetzt: g.b_gesetzt as number | null },
+];
+const SPIEL = sql`id::text as id, turnier_id::text as turnier_id, runde, pos, a_spieler::text as a_spieler, a_cpu, a_name, a_gesetzt,
+  b_spieler::text as b_spieler, b_cpu, b_name, b_gesetzt, termin, saat, duell, ergebnis, sieger, status`;
+
+/**
+ * Spielbeginn: Eingaben des Duells einfrieren und speichern – daraus rechnet der Server, und der Browser spielt genau
+ * dieses Spiel nach. Fehlt eine Seite (Spieler gelöscht), bleibt `duell` leer und das Spiel wird kampflos gewertet.
+ * false: Spiel noch nicht fällig oder schon begonnen.
+ */
+export async function einfrieren(id: string, jetzt: Date, format: FormatId = einst.format): Promise<boolean> {
+  return trans(async (tx) => {
+    const [g] = await tx`select ${SPIEL} from tco.tour_spiele where id = ${id} for update`;
+    if (!g || g.status !== 'offen' || (g.termin as Date) > jetzt) return false;
+    // erst wenn beide Spiele der Vorrunde entschieden sind (beim Nachholen können mehrere Runden zugleich fällig sein)
+    const pos = g.pos as number;
+    const [vor] = await tx`select count(*)::int as n from tco.tour_spiele where turnier_id = ${g.turnier_id} and runde = ${(g.runde as number) - 1}
+                            and pos in (${pos * 2}, ${pos * 2 + 1}) and status <> 'fertig'`;
+    if (vor.n) return false;
+    const heute = berlinTag(jetzt), profile: (Profil | null)[] = [], namen: (string | null)[] = [];
+    for (const s of seiten(g)) {
+      if (s.spieler) {
+        const [p] = await tx`select s.name, s.daten, s.kraft, s.form, s.kraft_stand::text as kraft_stand,
+                                    (select m.plan from tco.tour_meldungen m where m.turnier_id = ${g.turnier_id} and m.spieler_id = s.id) as plan
+                               from tco.tour_spieler s where s.id = ${s.spieler} for update`;
+        const kraft = kraftAm(p as never, heute);
+        await tx`update tco.tour_spieler set kraft = ${kraft}, kraft_stand = greatest(kraft_stand, ${heute}::date) where id = ${s.spieler}`;
+        profile.push(profil({ ...(p.daten as TourSpieler), name: p.name as string }, kraft, p.form as number, ((p.plan as PlanId | null) ?? 'sicher')));
+        namen.push(p.name as string);
+      } else {
+        profile.push(s.cpu);
+        namen.push(s.cpu?.name ?? s.name);
+      }
+    }
+    const duell: DuellOpt | null = profile[0] && profile[1] ? { saat: g.saat as number, profile: [profile[0], profile[1]], belag: BELAG, format } : null;
+    await tx`update tco.tour_spiele set status = 'laeuft', duell = ${duell ? tx.json(duell as never) : null}, a_name = ${namen[0]}, b_name = ${namen[1]} where id = ${id}`;
+    return true;
+  });
+}
+
+/** Ergebnis eintragen und alles Folgende in einer Transaktion: Kraft, Form, Punkte, nächste Runde bzw. Turnierende */
+async function abschliessen(id: string, ergebnis: DuellErgebnis | null, sieger: 0 | 1): Promise<{ fertig: boolean } | null> {
+  return trans(async (tx) => {
+    const [g] = await tx`update tco.tour_spiele set status = 'fertig', sieger = ${sieger}, ergebnis = ${ergebnis ? tx.json(ergebnis as never) : null}
+                          where id = ${id} and status <> 'fertig' returning ${SPIEL}`;
+    if (!g) return null;
+    const [t] = await tx`select id::text as id, woche::text as woche, kategorie, runden from tco.tour_turniere where id = ${g.turnier_id}`;
+    const runde = g.runde as number, runden = t.runden as number, kat = t.kategorie as Kategorie, sichtbar = nachSpiel(g.termin as Date), paar = seiten(g);
+    if (ergebnis) {
+      for (const [i, s] of paar.entries()) {
+        if (!s.spieler) continue;
+        const [p] = await tx`select daten, kraft, form from tco.tour_spieler where id = ${s.spieler} for update`;
+        const d = p.daten as TourSpieler;
+        await tx`update tco.tour_spieler set kraft = ${Math.max(0, (p.kraft as number) - kraftKosten(ergebnis.saetze.length, ergebnis.spiele, d))},
+                                             form = ${formNach(p.form as number, i === sieger, d)} where id = ${s.spieler}`;
+      }
+    }
+    const werten = async (s: SeiteDb, gewonnen: number) => {
+      if (!s.spieler && !s.cpu) return;
+      await tx`insert into tco.tour_punkte (turnier_id, woche, spieler_id, cpu_name, punkte, runden_gewonnen, sieg, sichtbar_ab)
+               values (${t.id}, ${t.woche}::date, ${s.spieler}, ${s.spieler ? null : s.cpu!.name}, ${punkteFuer(kat, runden, gewonnen)}, ${gewonnen}, ${gewonnen === runden}, ${sichtbar})
+               on conflict do nothing`;
+    };
+    const gewinner = paar[sieger];
+    await werten(paar[sieger === 0 ? 1 : 0], runde);
+    if (runde < runden - 1) {
+      const oben = (g.pos as number) % 2 === 0, ziel = Math.floor((g.pos as number) / 2), cpu = gewinner.cpu ? tx.json(gewinner.cpu as never) : null;
+      if (oben) await tx`update tco.tour_spiele set a_spieler = ${gewinner.spieler}, a_cpu = ${cpu}, a_name = ${gewinner.name}, a_gesetzt = ${gewinner.gesetzt} where turnier_id = ${t.id} and runde = ${runde + 1} and pos = ${ziel}`;
+      else await tx`update tco.tour_spiele set b_spieler = ${gewinner.spieler}, b_cpu = ${cpu}, b_name = ${gewinner.name}, b_gesetzt = ${gewinner.gesetzt} where turnier_id = ${t.id} and runde = ${runde + 1} and pos = ${ziel}`;
+      return { fertig: false };
+    }
+    await werten(gewinner, runden);
+    await tx`update tco.tour_turniere set status = 'fertig', ende = ${sichtbar} where id = ${t.id}`;
+    return { fertig: true };
+  });
+}
+
+/** Ein fälliges Spiel rechnen. null: nichts getan (nicht fällig oder schon fertig). */
+export async function spielRechnen(id: string, jetzt: Date, format: FormatId = einst.format): Promise<{ fertig: boolean } | null> {
+  await einfrieren(id, jetzt, format);
+  const [g] = await sql`select status, duell, a_spieler, a_cpu, b_spieler, b_cpu from tco.tour_spiele where id = ${id}`;
+  if (!g || g.status !== 'laeuft') return null;
+  const duell = g.duell as DuellOpt | null;
+  if (duell) {
+    const e = await ausspielen(duell, pause);
+    return abschliessen(id, e, e.sieger);
+  }
+  // kampflos: weiter kommt, wer da ist
+  return abschliessen(id, null, g.a_spieler || g.a_cpu || !(g.b_spieler || g.b_cpu) ? 0 : 1);
+}
+
+/** Alle fälligen Spiele: erst einfrieren (damit das Nachspielen sofort beginnen kann), dann der Reihe nach rechnen */
+export async function spieleRechnen(jetzt: Date, opt: LaufOpt = {}): Promise<{ gerechnet: number; fertig: number }> {
+  const format = opt.format ?? einst.format;
+  const faellig = () => sql`select id::text as id from tco.tour_spiele where status <> 'fertig' and termin <= ${jetzt} order by termin, turnier_id, runde, pos`;
+  for (const g of await sql`select id::text as id from tco.tour_spiele where status = 'offen' and termin <= ${jetzt}
+                              and (a_spieler is not null or a_cpu is not null) and (b_spieler is not null or b_cpu is not null) order by termin, turnier_id, runde, pos`) {
+    await einfrieren(g.id as string, jetzt, format);
+  }
+  let gerechnet = 0, fertig = 0;
+  // nach jedem Spiel neu lesen: Sieger rücken in die nächste Runde, die beim Nachholen ebenfalls schon fällig sein kann
+  for (let sicher = 0; sicher < 500 && !opt.signal?.aborted; sicher++) {
+    const [g] = await faellig();
+    if (!g) break;
+    const r = await spielRechnen(g.id as string, jetzt, format);
+    if (!r) break;
+    gerechnet++;
+    if (r.fertig) fertig++;
+  }
+  return { gerechnet, fertig };
+}
+
+// ---------- Lauf ----------
+async function schritte(jetzt: Date, opt: LaufOpt): Promise<LaufErgebnis> {
+  const angelegt = await turniereAnlegen(jetzt);
+  await erholen(jetzt);
+  const ausgelost = await auslosen(jetzt);
+  const { gerechnet, fertig } = await spieleRechnen(jetzt, opt);
+  if (opt.log && (angelegt || ausgelost || gerechnet)) opt.log(`${angelegt} Turnier(e) angelegt, ${ausgelost} ausgelost, ${gerechnet} Spiel(e) gerechnet, ${fertig} Turnier(e) beendet.`);
+  return { angelegt, ausgelost, gerechnet, fertig };
+}
+
+let kette: Promise<unknown> = Promise.resolve();
+/** Alle fälligen Schritte – idempotent; Läufe in diesem Prozess warten aufeinander (Job und Anstoß aus der Oberfläche) */
+export function lauf(jetzt: Date = uhr(), opt: LaufOpt = {}): Promise<LaufErgebnis> {
+  const p = kette.then(() => schritte(jetzt, { format: einst.format, ...opt }));
+  kette = p.then(() => undefined, () => undefined);
+  return p;
+}
+/** wartet, bis kein Lauf mehr unterwegs ist (Tests, Herunterfahren) */
+export const tourRuhe = (): Promise<unknown> => kette;
+
+// ---------- Anstoß aus der Oberfläche ----------
+let beschaeftigt = false, zuletzt = 0;
+/**
+ * Fällige Schritte anstoßen, ohne die Anfrage aufzuhalten – damit die Tour auch ohne eingeplanten Job weiterläuft.
+ * Höchstens ein Lauf zugleich und nicht öfter als alle paar Sekunden. Rückgabe (für Tests): der gestartete Lauf.
+ */
+export function anstossen(warnen: (text: string) => void = (t) => console.warn(t)): Promise<void> | null {
+  if (!einst.faul || beschaeftigt || Date.now() - zuletzt < einst.abstandMs) return null;
+  beschaeftigt = true;
+  zuletzt = Date.now();
+  return lauf().then(() => undefined, (e: unknown) => warnen(`Club-Tour: Lauf fehlgeschlagen – ${e instanceof Error ? e.message : String(e)}`)).finally(() => { beschaeftigt = false; });
+}

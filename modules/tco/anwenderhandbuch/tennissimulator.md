@@ -31,7 +31,7 @@ Du: Auswertung lesen, noch einmal spielen
 
 ## So spielst du
 
-![Coaching: Der Coach begründet sein Urteil zu deinem Schlag, unten die Schlagarten(bilder/tennissimulator-coaching.png)
+![Coaching: Der Coach begründet sein Urteil zu deinem Schlag, unten die Schlagarten](bilder/tennissimulator-coaching.png)
 
 1. Wähle unten die **Schlagart**: **Topspin** (sicher), **Druckschlag** (schnell), **Slice** (flach), **Stopp** (kurz) oder **Lob** (hoch). Am PC gehen auch die Tasten 1 bis 5.
 2. Tippe auf der Hälfte des Gegners auf dein **Ziel**. Ein weißer Ring zeigt es an. Bis du triffst, kannst du Ziel und Schlagart noch ändern.

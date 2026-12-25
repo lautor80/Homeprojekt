@@ -9,7 +9,7 @@ export interface Schauplatz { feld: string; rand: string; linie: string; himmel:
 export const SCHAUPLATZ: Record<BelagId, Schauplatz> = {
   sand: { feld: '#c4592f', rand: '#b54f2a', linie: '#f6f1e7', himmel: ['#3f8fd6', '#cfe6f5'], licht: 0xfff1d6, sonne: 2.6, umgebung: 1.15, nebel: 0xcfe6f5, plane: '#1f5a3a', halle: false, nacht: false, staub: 0xd9794d },
   halle: { feld: '#2f6f9f', rand: '#3c8a5d', linie: '#ffffff', himmel: ['#d9dde0', '#eef0f1'], licht: 0xffffff, sonne: 1.5, umgebung: 1.7, nebel: 0xe6e9eb, plane: '#24476b', halle: true, nacht: false, staub: null },
-  hart: { feld: '#2b5f9e', rand: '#2e7d5b', linie: '#ffffff', himmel: ['#0b1730', '#27406b'], licht: 0xdfe9ff, sonne: 2.2, umgebung: 0.55, nebel: 0x16264a, plane: '#10233f', halle: false, nacht: true, staub: null },
+  hart: { feld: '#1f4f96', rand: '#12634a', linie: '#ffffff', himmel: ['#050a16', '#14233f'], licht: 0xe6eeff, sonne: 2.0, umgebung: 0.3, nebel: 0x16264a, plane: '#10233f', halle: false, nacht: true, staub: null },
 };
 const RAND_X = 9.2, RAND_Z = 18.3;
 
@@ -114,6 +114,11 @@ export function weltBauen(szene: THREE.Scene, belag: BelagId, verein: string): W
   boden.rotation.x = -Math.PI / 2;
   const aussen = netz(new THREE.PlaneGeometry(260, 260), std({ color: s.halle ? 0x8c9296 : s.nacht ? 0x15202e : 0x5d8f4a, roughness: 1 }), false, true);
   aussen.rotation.x = -Math.PI / 2; aussen.position.y = -0.02;
+  if (s.nacht) {
+    sonne.position.set(-9, 30, 10); sonne.shadow.radius = 5;
+    // Aufhellung von vorn und hinten, damit Gesichter im Flutlicht nicht absaufen
+    for (const z of [26, -26]) { const auf = new THREE.DirectionalLight(0xdfe9ff, 0.75); auf.position.set(8, 16, z); gruppe.add(auf); }
+  }
 
   // Netz mit Durchhang
   const seg = 32, geo = new THREE.PlaneGeometry(PFOSTEN * 2, 1, seg, 1), pos = geo.attributes.position;
@@ -128,6 +133,7 @@ export function weltBauen(szene: THREE.Scene, belag: BelagId, verein: string): W
   for (const x of [-PFOSTEN, PFOSTEN]) netz(new THREE.CylinderGeometry(0.04, 0.04, NETZ_PFOSTEN + 0.03, 12), stahl).position.set(x, (NETZ_PFOSTEN + 0.03) / 2, 0);
   netz(new THREE.BoxGeometry(0.05, NETZ_MITTE, 0.012), std({ color: 0xffffff, roughness: 0.8 }), false).position.set(0, NETZ_MITTE / 2, 0);
 
+  if (!s.nacht) {
   // Zaun mit Sichtschutz und Vereinsname
   const plane = merk(planeTextur(s.plane, verein)), pm = std({ map: plane, roughness: 0.9, side: THREE.DoubleSide });
   const zaunM = std({ color: s.halle ? 0xd7dadd : 0x3b4a44, roughness: 0.7, transparent: !s.halle, opacity: s.halle ? 1 : 0.55, side: THREE.DoubleSide });
@@ -143,6 +149,7 @@ export function weltBauen(szene: THREE.Scene, belag: BelagId, verein: string): W
   }
   if (!s.halle) for (let x = -RAND_X; x <= RAND_X + 0.01; x += RAND_X / 3) for (const z of [-RAND_Z]) netz(new THREE.CylinderGeometry(0.045, 0.045, 3.6, 8), stahl).position.set(x, 1.8, z);
 
+  }
   // Schiedsrichterstuhl und Bank
   const holz = std({ color: 0x8a6a48, roughness: 0.8 }), weiss = std({ color: 0xf2f2ee, roughness: 0.7 });
   const stuhl = new THREE.Group();
@@ -168,10 +175,12 @@ export function weltBauen(szene: THREE.Scene, belag: BelagId, verein: string): W
     const lampe = merk(new THREE.MeshBasicMaterial({ color: 0xffffff }));
     for (const x of [-7.6, 7.6]) for (let z = -15; z <= 15; z += 6) netz(new THREE.BoxGeometry(0.5, 0.08, 2.6), lampe, false).position.set(x, 7.4, z);
     for (const z of [-RAND_Z - 0.6]) netz(new THREE.PlaneGeometry(40, 14), std({ color: 0xe4e6e8, roughness: 1, side: THREE.DoubleSide }), false).position.set(0, 7, z);
+  } else if (s.nacht) {
+    stadionBauen(gruppe, merk, verein, r);
   } else {
-    // Bäume und Hecke, bei Nacht Flutlichtmasten
+    // Bäume und Hecke
     const stamm = std({ color: 0x5b4636, roughness: 1 });
-    const laub = [0x2f6b35, 0x3d7d3c, 0x2a5c31].map((c) => std({ color: s.nacht ? new THREE.Color(c).multiplyScalar(0.35) : c, roughness: 1, flatShading: true }));
+    const laub = [0x2f6b35, 0x3d7d3c, 0x2a5c31].map((c) => std({ color: c, roughness: 1, flatShading: true }));
     const baum = (x: number, z: number, h: number) => {
       netz(new THREE.CylinderGeometry(0.22, 0.32, h * 0.5, 7), stamm).position.set(x, h * 0.25, z);
       for (let i = 0; i < 3; i++) {
@@ -181,13 +190,7 @@ export function weltBauen(szene: THREE.Scene, belag: BelagId, verein: string): W
     };
     for (let i = 0; i < 30; i++) { const x = -62 + i * 4.3 + r() * 2; baum(x, -RAND_Z - 9 - r() * 16, 5.5 + r() * 4); }
     for (let i = 0; i < 7; i++) { baum(-RAND_X - 9 - r() * 9, -18 + i * 6 + r() * 2, 5 + r() * 3); baum(RAND_X + 9 + r() * 9, -18 + i * 6 + r() * 2, 5 + r() * 3); }
-    if (s.nacht) {
-      for (const [x, z] of [[-RAND_X - 1, -12], [RAND_X + 1, -12], [-RAND_X - 1, 12], [RAND_X + 1, 12]]) {
-        netz(new THREE.CylinderGeometry(0.09, 0.13, 11, 8), stahl).position.set(x, 5.5, z);
-        const kopf = netz(new THREE.BoxGeometry(1.6, 0.5, 0.3), merk(new THREE.MeshBasicMaterial({ color: 0xfffbe8 })), false); kopf.position.set(x, 11, z); kopf.lookAt(0, 0, z * 0.3);
-        const p = new THREE.PointLight(0xdfe9ff, 60, 45, 1.6); p.position.set(x * 0.9, 10.5, z); gruppe.add(p);
-      }
-    } else {
+    {
       // Wolken
       const wm = merk(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false }));
       for (let i = 0; i < 9; i++) {
@@ -199,4 +202,96 @@ export function weltBauen(szene: THREE.Scene, belag: BelagId, verein: string): W
   }
   szene.add(gruppe);
   return { gruppe, sonne, entsorgen: () => { szene.remove(gruppe); weg.forEach((x) => x.dispose()); } };
+}
+
+/** Leuchtbande rund um den Platz: Vereinsname und Turnier im Wechsel */
+function bandeTextur(verein: string): THREE.CanvasTexture {
+  const [c, g] = leinwand(4096, 128), texte = [verein.toUpperCase(), 'CLUB TOUR', verein.toUpperCase(), 'CENTER COURT'];
+  for (let i = 0; i < 4; i++) {
+    const hell = i % 2 === 0;
+    g.fillStyle = hell ? '#f28c00' : '#0d1b33'; g.fillRect(i * 1024, 0, 1024, 128);
+    g.fillStyle = hell ? '#101820' : '#ffffff'; g.font = '800 74px "72", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(texte[i], i * 1024 + 512, 68);
+  }
+  return textur(c);
+}
+function anzeigeTextur(verein: string): THREE.CanvasTexture {
+  const [c, g] = leinwand(1024, 384);
+  g.fillStyle = '#060b16'; g.fillRect(0, 0, 1024, 384);
+  g.fillStyle = '#f28c00'; g.fillRect(0, 0, 1024, 14);
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '800 96px "72", Arial, sans-serif'; g.fillText(verein.toUpperCase(), 512, 130);
+  g.fillStyle = '#f28c00'; g.font = '700 64px "72", Arial, sans-serif'; g.fillText('CLUB TOUR', 512, 250);
+  return textur(c);
+}
+function scheinTextur(): THREE.CanvasTexture {
+  const [c, g] = leinwand(128, 128), v = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(0.25, 'rgba(225,235,255,0.55)'); v.addColorStop(1, 'rgba(200,220,255,0)');
+  g.fillStyle = v; g.fillRect(0, 0, 128, 128);
+  return textur(c, 1);
+}
+
+/** Center Court am Abend: Ränge mit Publikum auf drei Seiten, Leuchtbanden, Anzeigetafel, Flutlicht */
+function stadionBauen(gruppe: THREE.Group, merk: <T extends { dispose: () => void }>(x: T) => T, verein: string, r: () => number): void {
+  const dazu = (geo: THREE.BufferGeometry, m: THREE.Material) => { const k = new THREE.Mesh(merk(geo), m); gruppe.add(k); return k; };
+  const beton = merk(new THREE.MeshStandardMaterial({ color: 0x16233b, roughness: 0.95 }));
+  const dunkel = merk(new THREE.MeshStandardMaterial({ color: 0x0b1424, roughness: 1 }));
+  const STUFEN = 14, HOCH = 0.5, TIEF = 0.85, SOCKEL = 1.1, X0 = RAND_X + 0.6, Z0 = RAND_Z + 0.6;
+  // Leuchtbanden
+  const bt = merk(bandeTextur(verein)); bt.wrapS = THREE.RepeatWrapping;
+  const bm = (wdh: number) => { const t = merk(bt.clone()); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.repeat.set(wdh, 1); return merk(new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); };
+  dazu(new THREE.PlaneGeometry(X0 * 2, 0.95), bm(0.5)).position.set(0, 0.5, -Z0 + 0.05);
+  for (const v of [-1, 1]) { const b = dazu(new THREE.PlaneGeometry(Z0 * 2, 0.95), bm(1)); b.position.set(v * (X0 - 0.05), 0.5, 0); b.rotation.y = -v * Math.PI / 2; }
+  // Ränge: hinten und an beiden Seiten
+  const plaetze: { x: number; y: number; z: number; dreh: number }[] = [];
+  for (let i = 0; i < STUFEN; i++) {
+    const y = SOCKEL + i * HOCH, a = i * TIEF, bx = X0 + a, bz = Z0 + a;
+    const h = dazu(new THREE.BoxGeometry((bx + TIEF) * 2, y, TIEF), i % 2 ? beton : dunkel); h.position.set(0, y / 2, -bz - TIEF / 2);
+    for (const v of [-1, 1]) { const st = dazu(new THREE.BoxGeometry(TIEF, y, bz + Z0 + 2), i % 2 ? beton : dunkel); st.position.set(v * (bx + TIEF / 2), y / 2, (2 - a) / 2 - 0.0); }
+    for (let x = -bx; x <= bx; x += 0.56) if (r() < 0.9) plaetze.push({ x: x + (r() - 0.5) * 0.12, y, z: -bz - TIEF * 0.45, dreh: 0 });
+    for (const v of [-1, 1]) for (let z = -bz; z <= Z0 + 1.5; z += 0.56) if (r() < 0.9) plaetze.push({ x: v * (bx + TIEF * 0.45), y, z: z + (r() - 0.5) * 0.12, dreh: v });
+  }
+  // Publikum: ein Körper und ein Kopf je Platz, als Instanzen
+  const koerper = new THREE.InstancedMesh(merk(new THREE.CapsuleGeometry(0.17, 0.3, 3, 8)), merk(new THREE.MeshStandardMaterial({ roughness: 0.9 })), plaetze.length);
+  const koepfe = new THREE.InstancedMesh(merk(new THREE.SphereGeometry(0.105, 10, 8)), merk(new THREE.MeshStandardMaterial({ roughness: 0.8 })), plaetze.length);
+  const m = new THREE.Matrix4(), f = new THREE.Color();
+  const kleider = [0xf28c00, 0xf28c00, 0xffffff, 0xe8e2d4, 0x1d3a6b, 0x8a1c2b, 0x2f6fb5, 0x3c8a5d, 0xd9c14a, 0x555c66, 0xb8552f, 0x222a36];
+  const haut = [0xe2b38f, 0xd9a47c, 0xc68e68, 0xf0c7a4, 0x8d5a3c];
+  plaetze.forEach((p, i) => {
+    const hk = 0.9 + r() * 0.2;
+    m.makeScale(1, hk, 1).setPosition(p.x, p.y + 0.34 * hk, p.z); koerper.setMatrixAt(i, m);
+    m.makeScale(1, 1, 1).setPosition(p.x, p.y + 0.34 * hk + 0.42, p.z); koepfe.setMatrixAt(i, m);
+    koerper.setColorAt(i, f.setHex(kleider[Math.floor(r() * kleider.length)]).multiplyScalar(0.3 + r() * 0.25));
+    koepfe.setColorAt(i, f.setHex(haut[Math.floor(r() * haut.length)]).multiplyScalar(0.45));
+  });
+  koerper.instanceMatrix.needsUpdate = true; koepfe.instanceMatrix.needsUpdate = true;
+  gruppe.add(koerper, koepfe);
+  // Oberer Rand mit Dachkante und Lichtband
+  const oben = SOCKEL + STUFEN * HOCH, aus = STUFEN * TIEF;
+  const band = merk(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.9, 2.6), toneMapped: false }));
+  const dach = merk(new THREE.MeshStandardMaterial({ color: 0x0a1220, roughness: 0.8, metalness: 0.3 }));
+  const hd = dazu(new THREE.BoxGeometry((X0 + aus) * 2 + 6, 0.5, 7), dach); hd.position.set(0, oben + 4.2, -Z0 - aus + 1.2);
+  dazu(new THREE.BoxGeometry((X0 + aus) * 2, 0.08, 0.35), band).position.set(0, oben + 3.92, -Z0 - aus + 4.2);
+  dazu(new THREE.BoxGeometry((X0 + aus) * 2 + 6, 4.2, 0.6), dunkel).position.set(0, oben + 2.1, -Z0 - aus - 1.2);
+  for (const v of [-1, 1]) {
+    const sd = dazu(new THREE.BoxGeometry(7, 0.5, (Z0 + aus) * 2 + 6), dach); sd.position.set(v * (X0 + aus - 1.2), oben + 4.2, 0);
+    dazu(new THREE.BoxGeometry(0.35, 0.08, (Z0 + aus) * 2), band).position.set(v * (X0 + aus - 4.2), oben + 3.92, 0);
+    dazu(new THREE.BoxGeometry(0.6, 4.2, (Z0 + aus) * 2 + 6), dunkel).position.set(v * (X0 + aus + 1.2), oben + 2.1, 0);
+  }
+  // Anzeigetafel über dem hinteren Rang
+  const tafel = dazu(new THREE.PlaneGeometry(11, 4.1), merk(new THREE.MeshBasicMaterial({ map: merk(anzeigeTextur(verein)), toneMapped: false })));
+  tafel.position.set(0, oben + 2.0, -Z0 - aus - 0.85);
+  // Flutlicht: vier Lampenfelder an den Dachecken, mit Schein
+  const lampe = merk(new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 4.2, 4.6), toneMapped: false })), schein = merk(scheinTextur());
+  const sm = merk(new THREE.SpriteMaterial({ map: schein, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+  for (const [vx, vz] of [[-1, -1], [1, -1], [-1, 0.25], [1, 0.25]]) {
+    const x = vx * (X0 + aus - 3.4), z = vz * (Z0 + aus - 3.4), y = oben + 6.6;
+    dazu(new THREE.CylinderGeometry(0.16, 0.2, 3, 8), dach).position.set(x, oben + 5.2, z);
+    const feld = new THREE.Group();
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const l = new THREE.Mesh(merk(new THREE.CircleGeometry(0.2, 12)), lampe); l.position.set((i - 1.5) * 0.52, (j - 1) * 0.52, 0.06); feld.add(l); }
+    const rahmen = new THREE.Mesh(merk(new THREE.BoxGeometry(2.3, 1.8, 0.1)), dach); feld.add(rahmen);
+    feld.position.set(x, y, z); feld.lookAt(0, 0, z * 0.2); gruppe.add(feld);
+    const sp = new THREE.Sprite(sm); sp.scale.set(9, 9, 1); sp.position.set(x * 0.985, y, z * 0.985); gruppe.add(sp);
+    const p = new THREE.PointLight(0xdfe9ff, 55, 90, 1.6); p.position.set(x * 0.8, y - 1, z * 0.8); gruppe.add(p);
+  }
 }

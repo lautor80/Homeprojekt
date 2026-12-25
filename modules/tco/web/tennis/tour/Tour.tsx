@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { BusyIndicator, Button, Label, MessageStrip, Switch } from '@ui5/webcomponents-react';
+import { AppPage } from '@core/components/AppPage';
+import { useSession } from '@core/session';
+import { toast } from '@core/toast';
+import { Anlegen, Umkleide } from './Anlegen';
+import { fehlerText, termin, tourApi, type SpielVoll, type TourStand } from './api';
+import { MeinSpieler } from './MeinSpieler';
+import { Rangliste } from './Rangliste';
+import { Skills } from './Skills';
+import { Karte } from './teile';
+import { Turniere } from './Turniere';
+import { Zuschauen } from './Zuschauen';
+import './tour.css';
+
+/**
+ * App „Club-Tour“: Jedes Mitglied führt genau einen Tour-Spieler durch eine Saison mit einem Turnier pro Woche. Gespielt wird
+ * nicht selbst: Der Matchplan steht vorab, der Server rechnet das Spiel, der Browser spielt es in 3D nach. Trainingspunkte aus
+ * dem Tennissimulator steigern Fähigkeiten und schalten Skills frei. Zwei Darstellungen mit gleichem Aufbau: hell im
+ * Portal-Look und dunkel als „Stadion-Ansicht“ – umgeschaltet nur über CSS-Variablen am Wurzel-Element.
+ */
+const REITER = { spieler: 'Mein Spieler', skills: 'Skills', turniere: 'Turniere', rangliste: 'Rangliste', umkleide: 'Umkleide' } as const;
+type ReiterId = keyof typeof REITER;
+const MERKER = 'tco.tour.ansicht';
+/** Live läuft ein Spiel in doppeltem Tempo, damit es in das Zeitfenster des Servers (30 Minuten) passt */
+const LIVE_TEMPO = 2;
+type Ansicht = 'hell' | 'dunkel';
+function ansichtLesen(): Ansicht {
+  try { return localStorage.getItem(MERKER) === 'dunkel' ? 'dunkel' : 'hell'; } catch { return 'hell'; }
+}
+
+/** Spiel als Überlagerung über die ganze Fläche; Esc schließt */
+function Buehne({ v, onZu }: { v: SpielVoll; onZu: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Einstieg in ein laufendes Spiel: so viele Sekunden sind seit dem Beginn vergangen (einmal beim Öffnen bestimmt)
+  const [ab] = useState(() => (v.status === 'laeuft' ? Math.max(0, ((Date.now() - Date.parse(v.termin)) / 1000) * LIVE_TEMPO) : undefined));
+  useEffect(() => {
+    ref.current?.focus();
+    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') onZu(); };
+    document.addEventListener('keydown', taste);
+    return () => document.removeEventListener('keydown', taste);
+  }, [onZu]);
+  if (!v.duell) return null;
+  return createPortal(
+    <div ref={ref} className="tco-tour-buehne" role="dialog" aria-modal="true" tabIndex={-1} aria-label={`${v.turnier.name}: ${v.namen[0]} gegen ${v.namen[1]}`}>
+      <Zuschauen duell={v.duell} namen={v.namen} aussehen={v.aussehen} ab={ab} tempo={ab === undefined ? 1 : LIVE_TEMPO} onSchliessen={onZu} />
+    </div>,
+    document.body,
+  );
+}
+
+export function Tour() {
+  const { me } = useSession();
+  const [d, setD] = useState<TourStand | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [reiter, setReiter] = useState<ReiterId>('spieler');
+  const [ansicht, setAnsicht] = useState<Ansicht>(ansichtLesen);
+  const [stand, setStand] = useState(0);
+  const [spiel, setSpiel] = useState<SpielVoll | null>(null);
+  const dunkel = ansicht === 'dunkel';
+
+  const laden = useCallback(() => {
+    tourApi.stand().then((r) => { setD(r); setFehler(null); setStand((n) => n + 1); })
+      .catch((e) => setFehler(`Die Club-Tour konnte nicht geladen werden: ${fehlerText(e)}`));
+  }, []);
+  useEffect(laden, [laden]);
+  const umschalten = (an: boolean) => {
+    const neu: Ansicht = an ? 'dunkel' : 'hell';
+    setAnsicht(neu);
+    try { localStorage.setItem(MERKER, neu); } catch { /* privater Modus: die Wahl gilt dann nur für diesen Besuch */ }
+  };
+  const spielOeffnen = useCallback((id: string) => {
+    tourApi.spiel(id).then((v) => {
+      if (v.duell) setSpiel(v);
+      else toast(`Das Spiel hat noch nicht begonnen. Es beginnt am ${termin(v.termin)}.`, 5000);
+    }).catch((e) => toast(`Das Spiel konnte nicht geöffnet werden: ${fehlerText(e)}`, 7000));
+  }, []);
+  const spielZu = useCallback(() => { setSpiel(null); laden(); }, [laden]);
+  const ids = Object.keys(REITER) as ReiterId[];
+  const taste = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    const i = (ids.indexOf(reiter) + dir + ids.length) % ids.length;
+    setReiter(ids[i]);
+    const knopf = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[i];
+    knopf?.focus(); knopf?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  const s = d?.spieler ?? null;
+  const vorschlag = me.user.vorname || me.user.displayName || '';
+
+  return (
+    <AppPage title="Club-Tour" subtitle="Dein Spieler, ein Turnier pro Woche, eine Rangliste für den ganzen Verein"
+             actions={<><Label for="tt-ansicht" showColon={false}>Stadion-Ansicht</Label><Switch id="tt-ansicht" checked={dunkel} onChange={(e) => umschalten(e.target.checked)} accessibleName="Stadion-Ansicht" tooltip="Dunkle Stadion-Ansicht an oder aus" /></>}>
+      <div className="tco-tour" data-ansicht={ansicht}>
+        {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler} <Button design="Transparent" onClick={laden}>Noch einmal versuchen</Button></MessageStrip>}
+        {!d && !fehler && <BusyIndicator active delay={300} />}
+
+        {d && !d.mitglied && (
+          <Karte titel="Noch kein Mitglied zugeordnet">
+            <p>Auf der Club-Tour spielt jedes Mitglied mit genau einem eigenen Spieler. Deinem Benutzer ist im Portal noch kein Mitglied zugeordnet, deshalb kannst du noch keinen Spieler anlegen.</p>
+            <p className="tco-tour-leise">Melde dich beim Vorstand. Sobald dein Benutzer mit deinem Mitgliedskonto verbunden ist, kannst du hier loslegen. Die Rangliste und die Turniere kannst du dir schon ansehen.</p>
+            <div className="tco-tour-zeile"><Button onClick={() => setReiter(reiter === 'rangliste' ? 'turniere' : 'rangliste')}>{reiter === 'rangliste' ? 'Turniere zeigen' : 'Rangliste zeigen'}</Button></div>
+          </Karte>
+        )}
+        {d && !d.mitglied && (reiter === 'rangliste' ? <Rangliste stand={stand} punkte={0} /> : reiter === 'turniere' ? <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} /> : null)}
+
+        {d && d.mitglied && !s && (
+          <>
+            <Karte titel="Spieler anlegen" zusatz="in drei Schritten">
+              <p>Willkommen auf der Club-Tour. Leg zuerst deinen Spieler an: Name, Aussehen und Spielertyp. Danach meldest du ihn zu den Turnieren an. Gespielt wird von selbst nach deinem Matchplan, du kannst live zuschauen oder das Spiel später ansehen.</p>
+            </Karte>
+            <Anlegen vorschlag={vorschlag} dunkel={dunkel} onFertig={laden} />
+          </>
+        )}
+
+        {d && s && (
+          <>
+            <div className="tco-tour-kopf">
+              <div className="tco-tour-reiter" role="tablist" aria-label="Bereiche der Club-Tour" onKeyDown={taste}>
+                {ids.map((r) => <button key={r} type="button" role="tab" id={`tt-reiter-${r}`} aria-selected={r === reiter} aria-controls="tt-inhalt" tabIndex={r === reiter ? 0 : -1} onClick={() => setReiter(r)}>{REITER[r]}</button>)}
+              </div>
+              <div className="tco-tour-stand" aria-label="Dein Stand">
+                <span className="tco-tour-marke">Kraft {Math.round(d.kraft)} %</span>
+                <span className="tco-tour-marke">Form {d.form > 0 ? '+' : d.form < 0 ? '−' : ''}{Math.abs(d.form).toLocaleString('de-DE')}</span>
+                <span className="tco-tour-marke" data-art="marke">{d.punkteFrei} {d.punkteFrei === 1 ? 'Trainingspunkt' : 'Trainingspunkte'}</span>
+              </div>
+            </div>
+            <div id="tt-inhalt" role="tabpanel" aria-labelledby={`tt-reiter-${reiter}`}>
+              {reiter === 'spieler' && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} />}
+              {reiter === 'skills' && <Skills spieler={s} punkteFrei={d.punkteFrei} onNeu={laden} />}
+              {reiter === 'turniere' && <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} />}
+              {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} />}
+              {reiter === 'umkleide' && <Umkleide key={stand} spieler={s} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
+            </div>
+          </>
+        )}
+      </div>
+      {spiel && <Buehne v={spiel} onZu={spielZu} />}
+    </AppPage>
+  );
+}

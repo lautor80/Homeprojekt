@@ -112,6 +112,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'selbst:tco DELETE /verleih/meine/:id': { ohne: 'Mitglied storniert die eigene Reservierung – nichts zu tun' },
   'selbst:tco POST /verleih/meine/:id/zurueck': { aufgabe: 'SCHADEN' },
   'job:tco.fundsachen.lauf': { aufgabe: 'FUND' },
+  'job:tco.tour.lauf': { ohne: 'Club-Tour ist ein Spiel: legt Turniere an, lost aus und rechnet Spiele – niemand muss etwas tun; das Ergebnis steht im Laufprotokoll, ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)' },
   'job:tco.kalender.nuliga': { ohne: 'Ergebnis und Platzkonflikte je Spiel stehen im Laufprotokoll; scheitert der Abruf, meldet der Planer die Störung (Quelle JOB) – Buchungen werden nie storniert' },
 
   // ---------------------------------------------------------------- Eingänge ohne Anmeldung: Kern

@@ -1,0 +1,237 @@
+/* App „Club-Tour“ – zwei Darstellungen mit gleichem Aufbau: hell im Portal-Look (Standard) und dunkel als „Stadion-Ansicht“.
+   Umgeschaltet wird NUR über die CSS-Variablen am Wurzel-Element; die UI5-Bedienelemente folgen, weil sie dieselben --sap…-Variablen lesen. */
+.tco-tour {
+  --tt-grund: transparent; --tt-flaeche: var(--sapTile_Background, #fff); --tt-flaeche2: var(--sapList_Hover_Background, #f5f6f7); --tt-rand: var(--sapList_BorderColor, #e5e5e5);
+  --tt-rand-stark: var(--sapField_BorderColor, #556b81); --tt-text: var(--sapTextColor, #1d2d3e); --tt-leise: var(--sapContent_LabelColor, #556b82);
+  --tt-marke: var(--sapBrandColor, #f28c00); --tt-akzent-text: var(--sapTextColor, #1d2d3e);
+  --tt-gut: var(--sapPositiveColor, #256f3a); --tt-schlecht: var(--sapNegativeColor, #aa0808); --tt-info: var(--sapInformativeColor, #0070f2);
+  --tt-fokus: var(--sapContent_FocusColor, #0032a5); --tt-bahn: color-mix(in srgb, var(--tt-text) 14%, transparent);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; color: var(--tt-text); background: var(--tt-grund); max-width: 96rem;
+}
+.tco-tour[data-ansicht="dunkel"] {
+  --tt-grund: linear-gradient(160deg, #0a1226, #0d1b3d 55%, #081022); --tt-flaeche: #0f1b38; --tt-flaeche2: #16264d; --tt-rand: #2a3b66; --tt-rand-stark: #6a7fb5;
+  --tt-text: #f2f5fb; --tt-leise: #b3bfdb; --tt-marke: #f59a1b; --tt-akzent-text: #ffc978; --tt-gut: #5fdb97; --tt-schlecht: #ff8a8a; --tt-info: #7dbbff; --tt-fokus: #ffd08a;
+  padding: 1rem; border-radius: 0.75rem;
+  /* UI5-Bedienelemente auf dunklem Grund */
+  --sapTextColor: #f2f5fb; --sapTitleColor: #f2f5fb; --sapContent_LabelColor: #b3bfdb; --sapContent_IconColor: #f2f5fb; --sapContent_FocusColor: #ffd08a;
+  --sapBrandColor: #f59a1b; --sapPositiveColor: #5fdb97; --sapNegativeColor: #ff8a8a; --sapInformativeColor: #7dbbff; --sapLinkColor: #9fccff;
+  --sapTile_Background: #0f1b38; --sapList_BorderColor: #2a3b66; --sapList_Background: #0f1b38; --sapList_TextColor: #f2f5fb; --sapList_Hover_Background: #16264d;
+  --sapList_SelectionBackgroundColor: #1e3263; --sapList_Hover_SelectionBackground: #27407c; --sapList_SelectionBorderColor: #f59a1b;
+  --sapGroup_ContentBackground: #0f1b38; --sapGroup_TitleTextColor: #f2f5fb; --sapPageHeader_Background: #0f1b38; --sapPageFooter_Background: #0f1b38; --sapPageFooter_BorderColor: #2a3b66;
+  --sapButton_Background: #16264d; --sapButton_BorderColor: #6a7fb5; --sapButton_TextColor: #f2f5fb; --sapButton_IconColor: #f2f5fb;
+  --sapButton_Hover_Background: #1e3263; --sapButton_Hover_BorderColor: #8da0d0; --sapButton_Hover_TextColor: #fff;
+  --sapButton_Active_Background: #27407c; --sapButton_Active_BorderColor: #8da0d0; --sapButton_Active_TextColor: #fff;
+  --sapButton_Lite_Background: transparent; --sapButton_Lite_BorderColor: transparent; --sapButton_Lite_TextColor: #ffc978; --sapButton_Lite_Hover_Background: #1e3263;
+  --sapButton_Lite_Hover_BorderColor: #6a7fb5; --sapButton_Lite_Hover_TextColor: #ffd9a0; --sapButton_Lite_Active_Background: #27407c;
+  --sapButton_Emphasized_Background: #f59a1b; --sapButton_Emphasized_BorderColor: #f59a1b; --sapButton_Emphasized_TextColor: #14100a;
+  --sapButton_Emphasized_Hover_Background: #ffb347; --sapButton_Emphasized_Hover_BorderColor: #ffb347; --sapButton_Emphasized_Hover_TextColor: #14100a;
+  --sapButton_Emphasized_Active_Background: #ffc978; --sapButton_Emphasized_Active_BorderColor: #ffc978; --sapButton_Emphasized_Active_TextColor: #14100a;
+  --sapField_Background: #0b152e; --sapField_TextColor: #f2f5fb; --sapField_BorderColor: #6a7fb5; --sapField_Hover_Background: #0f1b38; --sapField_Hover_BorderColor: #8da0d0;
+  --sapField_Focus_Background: #0b152e; --sapField_PlaceholderTextColor: #b3bfdb; --sapField_ReadOnly_Background: #0f1b38;
+  --sapContent_RatedColor: #f59a1b; --sapContent_UnratedColor: #6a7fb5; --sapContent_BusyColor: #f59a1b;
+}
+/* Meldungsstreifen behalten ihren hellen Grund – darin gelten wieder die dunklen Schriftfarben */
+.tco-tour[data-ansicht="dunkel"] ui5-message-strip { --sapTextColor: #1d2d3e; --sapContent_IconColor: #1d2d3e; --sapButton_Lite_TextColor: #0064d9; --sapButton_Lite_Hover_TextColor: #0064d9; --sapButton_Lite_Hover_Background: #eaecee; --sapLinkColor: #0064d9; }
+.tco-tour p { margin: 0; line-height: 1.45; }
+.tco-tour h2, .tco-tour h3, .tco-tour h4 { margin: 0; font: inherit; font-weight: 700; color: var(--tt-text); }
+.tco-tour h2 { font-size: var(--sapFontHeader3Size, 1.25rem); overflow-wrap: anywhere; }
+.tco-tour-leise { color: var(--tt-leise); font-weight: 400; }
+.tco-tour-klein { font-size: var(--sapFontSmallSize, 0.75rem); line-height: 1.4; }
+.tco-tour-nurlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tco-tour button:focus-visible, .tco-tour [tabindex="0"]:focus-visible { outline: 2px solid var(--tt-fokus); outline-offset: 2px; }
+
+/* ---------- Karten und Raster ---------- */
+.tco-tour-karte { background: var(--tt-flaeche); border: 1px solid var(--tt-rand); border-radius: 0.75rem; padding: 1rem; display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.tco-tour-karte__kopf { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.tco-tour-karte__kopf h3 { font-size: var(--sapFontHeader5Size, 1rem); }
+.tco-tour-karte__rechts { margin-left: auto; align-self: center; }
+.tco-tour-raster { display: grid; gap: 1rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tco-tour-breit { grid-column: 1 / -1; }
+.tco-tour-zwei { grid-column: span 2; }
+.tco-tour-spalte { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.tco-tour-zeile { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.tco-tour-zeile--enden { justify-content: space-between; }
+.tco-tour-zeile--mitte { align-items: center; }
+.tco-tour-liste { list-style: none; margin: 0; padding: 0; display: grid; }
+.tco-tour-liste li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--tt-rand); }
+.tco-tour-liste li:last-child { border-bottom: 0; }
+
+/* ---------- Marken ---------- */
+.tco-tour-marke { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.625rem; border-radius: 999px; border: 1px solid var(--tt-rand-stark); color: var(--tt-text); font-size: var(--sapFontSmallSize, 0.75rem); font-weight: 400; line-height: 1.5; white-space: nowrap; }
+.tco-tour-marke[data-art="marke"] { border-color: var(--tt-marke); color: var(--tt-akzent-text); background: color-mix(in srgb, var(--tt-marke) 16%, transparent); }
+.tco-tour-marke[data-art="gut"] { border-color: var(--tt-gut); color: var(--tt-gut); background: color-mix(in srgb, var(--tt-gut) 12%, transparent); justify-self: start; }
+.tco-tour-marke[data-art="live"] { border-color: #c8102e; background: #c8102e; color: #fff; font-weight: 700; text-transform: uppercase; justify-self: start; }
+.tco-tour-kat { display: inline-block; min-width: 2.75rem; text-align: center; padding: 0.0625rem 0.375rem; border-radius: 0.375rem; font-weight: 700; font-size: var(--sapFontSmallSize, 0.75rem); font-variant-numeric: tabular-nums; background: #2d3f73; color: #fff; }
+.tco-tour-kat[data-kat="500"] { background: #1d5fd6; }
+.tco-tour-kat[data-kat="1000"] { background: #f28c00; color: #14100a; }
+.tco-tour-kat[data-kat="2000"] { background: #f7c948; color: #14100a; }
+
+/* ---------- Reiter ---------- */
+.tco-tour-kopf { display: flex; gap: 0.75rem 1rem; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--tt-rand); }
+.tco-tour-reiter, .tco-tour-unterreiter { display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: thin; flex: 1 1 auto; min-width: 0; padding: 2px; }
+.tco-tour-reiter button, .tco-tour-unterreiter button { font: inherit; color: var(--tt-leise); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 0 0.875rem; min-height: 2.75rem; cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
+.tco-tour-reiter button { font-weight: 700; }
+.tco-tour-reiter button:hover, .tco-tour-unterreiter button:hover { color: var(--tt-text); background: var(--tt-flaeche2); }
+.tco-tour-reiter button[aria-selected="true"] { color: var(--tt-text); border-bottom-color: var(--tt-marke); }
+.tco-tour-unterreiter { align-items: center; }
+.tco-tour-unterreiter button { border: 1px solid transparent; border-radius: 999px; }
+.tco-tour-unterreiter button[aria-selected="true"] { color: var(--tt-text); border-color: var(--tt-marke); background: color-mix(in srgb, var(--tt-marke) 16%, transparent); font-weight: 700; }
+.tco-tour-unterreiter__rechts { margin-left: auto; flex: 0 0 auto; }
+.tco-tour-stand { display: flex; gap: 0.375rem; flex-wrap: wrap; padding-bottom: 0.375rem; }
+
+/* ---------- Auswahl (Chips, Farbfelder, Kacheln) ---------- */
+.tco-tour-felder { display: grid; gap: 0.875rem; }
+.tco-tour-feld { display: grid; gap: 0.25rem; max-width: 28rem; }
+.tco-tour-feld ui5-input, .tco-tour-feld ui5-select { width: 100%; }
+.tco-tour-wahl { display: grid; gap: 0.375rem; }
+.tco-tour-wahl__titel { font-weight: 700; font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tt-leise); }
+.tco-tour-wahl__titel .tco-tour-leise { text-transform: none; letter-spacing: 0; }
+.tco-tour-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.tco-tour-chip, .tco-tour-zug { font: inherit; color: var(--tt-text); background: var(--tt-flaeche); border: 1px solid var(--tt-rand-stark); border-radius: 0.5rem; padding: 0 0.875rem; min-height: 2.75rem; min-width: 2.75rem; cursor: pointer; }
+.tco-tour-chip:hover, .tco-tour-zug:hover:not(:disabled) { background: var(--tt-flaeche2); }
+.tco-tour-chip[aria-checked="true"], .tco-tour-zug[aria-checked="true"], .tco-tour-zug[aria-pressed="true"] { border-color: var(--tt-marke); box-shadow: inset 0 0 0 1px var(--tt-marke); background: color-mix(in srgb, var(--tt-marke) 16%, var(--tt-flaeche)); color: var(--tt-akzent-text); font-weight: 700; }
+.tco-tour-farbe { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 2px solid var(--tt-rand-stark); cursor: pointer; padding: 0; }
+.tco-tour-farbe[aria-checked="true"] { border-color: var(--tt-flaeche); box-shadow: 0 0 0 3px var(--tt-marke), 0 0 0 5px var(--tt-text); }
+.tco-tour-zuege { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.5rem; }
+.tco-tour-zug { display: grid; gap: 0.125rem; text-align: left; align-content: start; padding: 0.625rem 0.75rem; }
+.tco-tour-zug span { font-weight: 400; font-size: var(--sapFontSmallSize, 0.75rem); line-height: 1.4; color: var(--tt-leise); }
+.tco-tour-zug:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- Spieler anlegen, Umkleide ---------- */
+.tco-tour-anlegen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem); gap: 1rem; align-items: start; }
+.tco-tour-anlegen__figur { justify-items: center; text-align: center; position: sticky; top: 0.5rem; }
+.tco-tour-anlegen__figur > .tco-tour-figur, .tco-tour-spieler__figur > .tco-tour-figur { width: 100%; }
+.tco-tour-figurname { font-size: var(--sapFontHeader4Size, 1.125rem); overflow-wrap: anywhere; }
+.tco-tour-schritte { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.tco-tour-schritte li { padding: 0.5rem 0.75rem; border-radius: 0.5rem; border: 1px solid var(--tt-rand); color: var(--tt-leise); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tco-tour-schritte li[data-stand="jetzt"] { border-color: var(--tt-marke); box-shadow: inset 0 0 0 1px var(--tt-marke); color: var(--tt-akzent-text); background: color-mix(in srgb, var(--tt-marke) 16%, transparent); }
+.tco-tour-schritte li[data-stand="fertig"] { color: var(--tt-gut); border-color: var(--tt-gut); }
+.tco-tour-punktestand { padding: 0.5rem 0.75rem; border-radius: 0.5rem; border: 1px solid var(--tt-marke); background: color-mix(in srgb, var(--tt-marke) 12%, transparent); position: sticky; top: 0; z-index: 1; backdrop-filter: blur(6px); }
+.tco-tour-punktestand b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+
+/* ---------- Fähigkeiten ---------- */
+.tco-tour-gruppen { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 1.5rem; align-items: start; }
+.tco-tour-gruppe { display: grid; gap: 0.25rem; }
+.tco-tour-gruppe h4 { font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tt-leise); }
+.tco-tour-wert { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 0.5rem; }
+.tco-tour-wert > span { overflow-wrap: anywhere; }
+.tco-tour-wert b, .tco-tour-verteilen b { font-variant-numeric: tabular-nums; min-width: 1.5rem; text-align: right; }
+.tco-tour-wert ui5-button { min-width: 5.5rem; min-height: 2.75rem; }
+.tco-tour-wert__bahn { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--tt-bahn); overflow: hidden; margin-bottom: 0.25rem; }
+.tco-tour-wert__bahn > div { height: 100%; background: var(--tt-info); border-radius: 2px; }
+.tco-tour-wert__bahn > div[data-hoch="true"] { background: var(--tt-marke); }
+.tco-tour-verteilen { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; column-gap: 0.25rem; border-bottom: 1px solid var(--tt-rand); }
+.tco-tour-verteilen ui5-button { min-width: 2.75rem; min-height: 2.75rem; }
+.tco-tour-verteilen b { text-align: center; min-width: 2rem; }
+
+/* ---------- Spielerkarte ---------- */
+.tco-tour-spieler { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; }
+.tco-tour-spieler__figur { flex: 0 0 11rem; border-radius: 0.75rem; overflow: hidden; background: var(--tt-flaeche2); }
+.tco-tour-spieler__wer { flex: 1 1 14rem; display: grid; gap: 0.5rem; min-width: 0; }
+.tco-tour-spieler__balken { flex: 1 1 14rem; display: grid; gap: 0.5rem; }
+.tco-tour-kennzahl { display: grid; gap: 0.125rem; justify-items: start; }
+.tco-tour-kennzahl > span { color: var(--tt-leise); font-size: var(--sapFontSmallSize, 0.75rem); }
+.tco-tour-kennzahl > b { font-size: 2.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.tco-tour-kennzahl--gross > b { font-size: 2.75rem; }
+.tco-tour-balken { display: grid; grid-template-columns: 1fr auto; gap: 0.125rem 0.5rem; }
+.tco-tour-balken__name { color: var(--tt-leise); font-size: var(--sapFontSmallSize, 0.75rem); }
+.tco-tour-balken__text { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tco-tour-balken__bahn { grid-column: 1 / -1; height: 0.5rem; border-radius: 999px; background: var(--tt-bahn); overflow: hidden; }
+.tco-tour-balken__bahn > div { height: 100%; border-radius: 999px; background: var(--tt-marke); }
+.tco-tour-balken__bahn > div[data-art="gut"] { background: var(--tt-gut); }
+.tco-tour-balken__bahn > div[data-art="ruhig"] { background: var(--tt-info); }
+.tco-tour-netz { width: 100%; max-width: 20rem; justify-self: center; overflow: visible; }
+.tco-tour-netz__ring { fill: none; stroke: var(--tt-rand-stark); stroke-width: 0.6; opacity: 0.7; }
+.tco-tour-netz__flaeche { fill: color-mix(in srgb, var(--tt-marke) 35%, transparent); stroke: var(--tt-marke); stroke-width: 2; stroke-linejoin: round; }
+.tco-tour-netz text { fill: var(--tt-text); font-size: 10px; }
+.tco-tour-meldung { display: grid; gap: 0.5rem; }
+.tco-tour-turnierkopf { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; font-size: var(--sapFontHeader5Size, 1rem); }
+.tco-tour-spielkarte { border-color: var(--tt-marke); }
+
+/* ---------- Skills ---------- */
+.tco-tour-skills { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+.tco-tour-skills > .tco-tour-unterreiter { grid-column: 1 / -1; }
+.tco-tour-baum { position: relative; width: min(100%, 22rem); aspect-ratio: 300 / 440; justify-self: center; }
+.tco-tour-baum svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tco-tour-baum line { stroke: var(--tt-rand-stark); stroke-width: 3; opacity: 0.6; }
+.tco-tour-baum line[data-an="true"] { stroke: var(--tt-info); opacity: 1; }
+.tco-tour-knoten { position: absolute; transform: translate(-50%, -50%); width: 3rem; height: 3rem; border-radius: 0.625rem; padding: 0; cursor: pointer; display: grid; place-items: center;
+  background: var(--tt-flaeche); border: 2px solid var(--tt-rand-stark); color: var(--tt-leise); }
+.tco-tour-knoten > span { display: grid; place-items: center; }
+.tco-tour-knoten [ui5-icon] { color: inherit; width: 1.125rem; height: 1.125rem; }
+.tco-tour-knoten[data-spezial="true"] { transform: translate(-50%, -50%) rotate(45deg); }
+.tco-tour-knoten[data-spezial="true"] > span { transform: rotate(-45deg); }
+.tco-tour-knoten[data-stand="frei"] { border-color: var(--tt-info); background: color-mix(in srgb, var(--tt-info) 22%, var(--tt-flaeche)); color: var(--tt-text); }
+.tco-tour-knoten[data-stand="moeglich"] { border-color: var(--tt-marke); border-style: dashed; color: var(--tt-akzent-text); background: color-mix(in srgb, var(--tt-marke) 14%, var(--tt-flaeche)); }
+.tco-tour-knoten[data-stand="gesperrt"] { border-style: dotted; }
+.tco-tour-knoten[data-spezial="true"][data-stand="frei"] { border-color: var(--tt-marke); background: color-mix(in srgb, var(--tt-marke) 30%, var(--tt-flaeche)); }
+.tco-tour-knoten[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--tt-flaeche), 0 0 0 5px var(--tt-text); }
+.tco-tour-knoten--klein { position: static; transform: none; width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; cursor: default; flex: 0 0 auto; }
+.tco-tour-knoten--klein[data-spezial="true"] { transform: rotate(45deg) scale(0.8); }
+.tco-tour-knoten--klein [ui5-icon] { width: 0.75rem; height: 0.75rem; }
+.tco-tour-legende { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.5rem 1rem; flex-wrap: wrap; color: var(--tt-leise); font-size: var(--sapFontSmallSize, 0.75rem); }
+.tco-tour-legende li { display: flex; align-items: center; gap: 0.375rem; }
+.tco-tour-skill { justify-items: start; }
+
+/* ---------- Turniere ---------- */
+.tco-tour-turniere { display: grid; gap: 1rem; }
+.tco-tour-kalender { display: flex; gap: 0.5rem; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+.tco-tour-woche { font: inherit; color: var(--tt-text); text-align: left; cursor: pointer; flex: 0 0 11rem; display: grid; gap: 0.25rem; justify-items: start; align-content: start; background: var(--tt-flaeche); border: 1px solid var(--tt-rand); border-radius: 0.75rem; padding: 0.625rem 0.75rem; min-height: 2.75rem; }
+.tco-tour-woche:hover { background: var(--tt-flaeche2); }
+.tco-tour-woche[aria-checked="true"] { border-color: var(--tt-marke); box-shadow: inset 0 0 0 1px var(--tt-marke); }
+.tco-tour-woche .tco-tour-leise { font-size: var(--sapFontSmallSize, 0.75rem); }
+.tco-tour-turnier { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); gap: 1rem; align-items: start; }
+.tco-tour-tableau { display: flex; gap: 1rem; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+.tco-tour-runde { flex: 1 0 12.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.tco-tour-runde h4 { font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tt-leise); }
+.tco-tour-runde h4 .tco-tour-leise { text-transform: none; letter-spacing: 0; }
+.tco-tour-runde__spiele { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 0.5rem; }
+.tco-tour-spiel { font: inherit; color: var(--tt-text); text-align: left; display: grid; gap: 0.125rem; width: 100%; box-sizing: border-box; background: var(--tt-flaeche2); border: 1px solid var(--tt-rand); border-radius: 0.5rem; padding: 0.375rem 0.625rem; min-height: 3.5rem; }
+button.tco-tour-spiel { cursor: pointer; border-color: var(--tt-rand-stark); }
+button.tco-tour-spiel:hover { border-color: var(--tt-marke); }
+.tco-tour-spiel[data-ich="true"] { border-color: var(--tt-marke); box-shadow: inset 0 0 0 1px var(--tt-marke); }
+.tco-tour-seite { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--tt-leise); }
+.tco-tour-seite[data-sieger="true"] { color: var(--tt-text); font-weight: 700; }
+.tco-tour-seite[data-ich="true"] .tco-tour-seite__name { text-decoration: underline; text-decoration-color: var(--tt-marke); text-underline-offset: 0.2em; }
+.tco-tour-seite__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tco-tour-seite__name small { font-weight: 400; color: var(--tt-leise); }
+.tco-tour-seite__saetze { display: flex; gap: 0.375rem; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+
+/* ---------- Rangliste ---------- */
+.tco-tour-rangliste { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: 1rem; align-items: start; }
+.tco-tour-tabelle { overflow-x: auto; }
+.tco-tour-tabelle table { width: 100%; border-collapse: collapse; }
+.tco-tour-tabelle th, .tco-tour-tabelle td { text-align: left; padding: 0.625rem 0.5rem; border-bottom: 1px solid var(--tt-rand); vertical-align: middle; }
+.tco-tour-tabelle thead th { font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tt-leise); font-weight: 700; }
+.tco-tour-tabelle tbody th { font-weight: 700; }
+.tco-tour-tabelle tbody th .tco-tour-marke { margin-left: 0.5rem; }
+.tco-tour-tabelle tr[data-ich="true"] { background: color-mix(in srgb, var(--tt-marke) 14%, transparent); box-shadow: inset 4px 0 0 var(--tt-marke); }
+.tco-tour-zahl { text-align: right !important; font-variant-numeric: tabular-nums; }
+.tco-tour-bewegung { color: var(--tt-leise); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tco-tour-bewegung[data-richtung="auf"] { color: var(--tt-gut); }
+.tco-tour-bewegung[data-richtung="ab"] { color: var(--tt-schlecht); }
+.tco-tour-nur-handy { display: none; }
+
+/* ---------- Spiel ansehen: Überlagerung über die ganze Fläche ---------- */
+.tco-tour-buehne { position: fixed; inset: 0; z-index: 1000; background: #0a1226; display: grid; outline: none; }
+.tco-tour-buehne > * { width: 100%; height: 100%; min-height: 0; border-radius: 0; }
+
+/* ---------- Tablet und Handy ---------- */
+@media (max-width: 1100px) {
+  .tco-tour-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tco-tour-skills, .tco-tour-turnier, .tco-tour-rangliste { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .tco-tour-raster, .tco-tour-anlegen, .tco-tour-gruppen { grid-template-columns: minmax(0, 1fr); }
+  .tco-tour-zwei { grid-column: auto; }
+  .tco-tour[data-ansicht="dunkel"] { padding: 0.5rem; }
+  .tco-tour-karte { padding: 0.75rem; }
+  .tco-tour-anlegen__figur { position: static; order: -1; }
+  .tco-tour-spieler__figur { flex-basis: 8rem; }
+  .tco-tour-spieler__wer { flex-basis: 9rem; }
+  .tco-tour-ab-tablet { display: none; }
+  .tco-tour-nur-handy { display: block; }
+  .tco-tour-zeile ui5-button { min-height: 2.75rem; }
+  .tco-tour-runde { flex-basis: 11rem; }
+  .tco-tour-stand { width: 100%; }
+}

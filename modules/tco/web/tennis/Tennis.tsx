@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, RatingIndicator, Select, StepInput, Switch, Title } from '@ui5/webcomponents-react';
-import { api } from '@core/api';
+import { api, ApiError } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { useRestHoehe } from '@core/components/restHoehe';
 import { DIALOG_BREITE } from '@core/geraet';
-import { useSession } from '@core/session';
+import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
 import { NOTEN, type Bilanz, type Note } from './logik/coach';
@@ -34,6 +34,7 @@ interface Ergebnis { opt: SpielOpt; bilanz: Bilanz; titel: string; text: string;
 
 export function Tennis() {
   const { me } = useSession();
+  const can = useCan();
   const [d, setD] = useState<Speicher | null>(null);
   const [modus, setModus] = useState<Modus>('training');
   const [spiel, setSpiel] = useState<{ opt: SpielOpt; nr: number } | null>(null);
@@ -66,6 +67,16 @@ export function Tennis() {
       const alt = d.uebungen[o.uebung.id], st = s.sterne;
       sichern({ ...d, uebungen: { ...d.uebungen, [o.uebung.id]: { beste: Math.max(alt?.beste ?? 0, s.schnitt), sterne: Math.max(alt?.sterne ?? 0, st), versuche: (alt?.versuche ?? 0) + 1 } } });
       setErgebnis({ opt: o, bilanz: b, titel: o.uebung.name, text: `${s.gewonnen} von ${DURCHGAENGE} Punkten gewonnen`, sterne: st, schnitt: s.schnitt });
+      // Club-Tour: Übungen bringen Trainingspunkte. Ob es einen Punkt gibt (Sterne, Wochengrenze, einmal je Übung und Tag), entscheidet der Server.
+      if (st >= 1 && can('tco.tour:edit')) {
+        api.post<{ punkt: boolean; gesammelt: number }>(`${TCO}/tour/training`, { uebung: o.uebung.id, sterne: st })
+          .then((r) => { if (r.punkt) toast(`Club-Tour: +1 Trainingspunkt (${r.gesammelt} von 6 in dieser Woche)`, 5000); })
+          .catch((e) => {
+            // Wer noch keinen Tour-Spieler hat (oder das Recht gerade verloren hat), übt einfach ohne Trainingspunkte weiter
+            if (e instanceof ApiError && [403, 404, 409].includes(e.status)) return;
+            toast(`Der Trainingspunkt für die Club-Tour wurde nicht gemeldet: ${(e as Error).message}`, 7000);
+          });
+      }
     } else {
       const sieg = s.stand.sieger === 0, satz = s.stand.saetze.map((x) => `${x[0]}:${x[1]}`).join(' ');
       sichern({ ...d, spiele: [{ am: new Date().toISOString(), modus: o.modus as 'match' | 'coach', gegner: s.gegner.name, ergebnis: satz, sieg, taktik: s.schnitt }, ...d.spiele].slice(0, 30) });

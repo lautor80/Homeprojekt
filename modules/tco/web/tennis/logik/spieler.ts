@@ -1,6 +1,8 @@
 import { abstand, klemme, misch, type Punkt2 } from './platz';
 
 /** Spielerprofil: Leistungsklasse als Grundlage, dazu Stärken und Schwächen von −2 bis +2 */
+/** Matchpläne der Club-Tour */
+export type PlanId = 'sicher' | 'druckRH' | 'netz' | 'tempo' | 'variation';
 export type StilId = 'allround' | 'grundlinie' | 'konter' | 'angriff' | 'netz' | 'slice';
 export interface Profil {
   name: string;
@@ -9,6 +11,7 @@ export interface Profil {
   hand: 'rechts' | 'links';
   vorhand: number; rueckhand: number; laufen: number; netz: number; aufschlag: number;
   stil: StilId;
+  /** Matchplan (Club-Tour): färbt die Schlagwahl des Computers */ plan?: PlanId;
 }
 export const STILE: Record<StilId, { name: string; text: string; tipp: string }> = {
   allround: { name: 'Allrounder', text: 'Spielt alles ordentlich, nichts überragend.', tipp: 'Finde früh heraus, welche Seite fehleranfälliger ist, und spiele die großen Punkte dorthin.' },

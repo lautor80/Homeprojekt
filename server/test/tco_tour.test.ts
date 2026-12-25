@@ -1,0 +1,373 @@
+/**
+ * Club-Tour: Tour-Spieler (einer je Mitglied, Startguthaben, Name eindeutig), Steigern und Skills, Trainingspunkte mit
+ * Deckel, Anmeldung, Auslosung mit Computergegnern, eine ganze Turnierwoche mit vorgestellter Uhr (Spiele verkürzt auf
+ * Tiebreak), Punkte und Rangliste, Kraft und Form, Pflege, Rechte, Anstoß aus der Oberfläche und Job.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { ausspielen, type DuellOpt } from '../../modules/tco/web/tennis/tour/duell.js';
+import { PUNKTE, RUNDEN_NAME, neuerSpieler, punkteFuer, setzOrdnung, type TourSpieler } from '../../modules/tco/web/tennis/tour/regeln.js';
+import { CPU_NAMEN, berlinTag, berlinZeit, kostenBis, namePruefen, neuPruefen, wocheVon } from '../../modules/tco/server/tour/regeln.js';
+import { TCO_JOBS } from '../../modules/tco/server/jobs.js';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+const { lauf, tableau, tourRuhe, tourStellen } = await import('../../modules/tco/server/tour/ablauf.js');
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+function client() {
+  let cookie = '';
+  return async (method: string, path: string, payload?: unknown) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    return { status: res.statusCode, body: String(res.headers['content-type'] ?? '').includes('json') ? JSON.parse(res.body) : res.body };
+  };
+}
+type Client = ReturnType<typeof client>;
+const admin = client();
+const T = '/api/m/tco/tour';
+async function anmelden(name: string) {
+  const c = client();
+  assert.equal((await c('POST', '/api/auth/login', { username: name, password: 'start-passwort' })).status, 200);
+  assert.equal((await c('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+  return c;
+}
+
+// ---------- Uhr: Die Tour beginnt am Samstag, 02.01.2027; gespielt wird das Turnier der Woche ab Montag, 04.01.2027 ----------
+const B = (tag: string, stunde: number, minute = 0) => new Date(berlinZeit(tag, stunde).getTime() + minute * 60000);
+let zeit = B('2027-01-02', 10);
+const WOCHE = '2027-01-04';
+
+const MITGLIEDER: [string, string, string, string][] = [['anna', '0000000801', 'Anna', 'Aufschlag'], ['ben', '0000000802', 'Ben', 'Beispiel'], ['cora', '0000000803', 'Cora', 'Cross']];
+let anna: Client, ben: Client, cora: Client, dora: Client, carl: Client, vera: Client;
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  tourStellen({ uhr: () => zeit, format: 'tiebreak', faul: false });
+  await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  await sql`insert into core.roles (id, name, description) values ('TOUR', 'Club-Tour', 'darf mitspielen'), ('TOURPFLEGE', 'Club-Tour Pflege', 'darf Namen ändern') on conflict do nothing`;
+  await sql`insert into core.role_permissions (role_id, permission) values ('TOUR', 'tco.tour:edit'), ('TOURPFLEGE', 'tco.tour:edit'), ('TOURPFLEGE', 'tco.tour:pflege') on conflict do nothing`;
+  for (const [u, rollen] of [['anna', ['TOUR']], ['ben', ['TOUR']], ['cora', ['TOUR']], ['dora', ['TOUR']], ['carl', ['MITGLIED']], ['vera', ['TOURPFLEGE']]] as const) {
+    assert.equal((await admin('POST', '/api/admin/users', { username: u, displayName: u, password: 'start-passwort', roles: rollen })).status, 200);
+  }
+  for (const [u, adrnr, vorname, nachname] of MITGLIEDER) {
+    await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values (${adrnr}, ${vorname}, ${nachname}, '2020-01-01')`;
+    await sql`insert into tco.mitgliedera (adrnr) values (${adrnr}) on conflict do nothing`;
+    await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, ${adrnr} from core.users where username = ${u}`;
+  }
+  [anna, ben, cora, dora, carl, vera] = [await anmelden('anna'), await anmelden('ben'), await anmelden('cora'), await anmelden('dora'), await anmelden('carl'), await anmelden('vera')];
+});
+after(async () => { await tourRuhe(); await app?.close(); await sql.end(); });
+
+const spieler = (name: string, werte: Partial<TourSpieler['werte']> = {}, mehr: Partial<TourSpieler> = {}): TourSpieler => {
+  const s = neuerSpieler(name);
+  return { ...s, ...mehr, werte: { ...s.werte, ...werte } };
+};
+const ANNA = spieler('Anna Ass', { aufschlag: 12, vorhand: 14, tempo: 10 }, { zuege: ['ehrgeizig'], hand: 'links' });
+
+test('Regeln ohne Datenbank: Berliner Uhr, Startguthaben, Namen, Setzung', () => {
+  assert.equal(berlinZeit('2027-01-04').toISOString(), '2027-01-04T19:00:00.000Z', 'Winterzeit');
+  assert.equal(berlinZeit('2027-07-05').toISOString(), '2027-07-05T18:00:00.000Z', 'Sommerzeit');
+  assert.equal(wocheVon(new Date('2027-01-03T23:30:00Z')), '2027-01-04', 'Montag 00:30 in Berlin zählt schon zur neuen Woche');
+  assert.equal(berlinTag(new Date('2027-01-03T22:59:00Z')), '2027-01-03');
+  assert.deepEqual([kostenBis(8), kostenBis(12), kostenBis(14), kostenBis(17)], [0, 4, 8, 15]);
+  assert.deepEqual(neuPruefen(ANNA), { rest: 26 });
+  assert.ok('fehler' in neuPruefen(spieler('Zu Viel', { aufschlag: 20, vorhand: 20, tempo: 20 })));
+  assert.deepEqual(namePruefen('  Mia   Muster '), { name: 'Mia Muster' });
+  for (const n of ['ab', 'x'.repeat(25), 'Theo Topspin', 'theo topspin', 'CPU', 'Mia <b>', 'A.r.s.c.h Geige']) assert.ok('fehler' in namePruefen(n), n);
+  assert.equal(CPU_NAMEN.length, 32);
+  // 8er-Feld: zwei Gesetzte (nur wer Punkte hat), Nr. 1 oben, Nr. 2 in der anderen Hälfte; alle acht stehen im Tableau
+  const feld = Array.from({ length: 8 }, (_, i) => ({ spieler: `${i}`, cpu: null, name: `S${i}`, punkte: [0, 500, 0, 90, 250, 0, 0, 10][i], gesetzt: null }));
+  const t = tableau(feld, 8, () => 0.42);
+  assert.deepEqual(t.map((x) => x.name).sort(), feld.map((x) => x.name).sort());
+  assert.deepEqual(t.filter((x) => x.gesetzt).map((x) => [x.name, x.gesetzt]).sort(), [['S1', 1], ['S4', 2]]);
+  assert.equal(t[0].name, 'S1');
+  assert.ok(t.findIndex((x) => x.name === 'S4') >= 4);
+  assert.deepEqual(setzOrdnung(8), [0, 7, 3, 4, 1, 6, 2, 5]);
+  assert.equal(tableau(feld.map((x) => ({ ...x, punkte: 0 })), 8, () => 0.1).filter((x) => x.gesetzt).length, 0, 'ohne Punkte wird niemand gesetzt');
+});
+
+test('Rechte: nur mit tco.tour:edit, Pflege nur mit tco.tour:pflege', async () => {
+  assert.equal((await client()('GET', T)).status, 401);
+  for (const pfad of ['', '/turniere', '/rangliste', '/turnier/1', '/spiel/1']) assert.equal((await carl('GET', T + pfad)).status, 403, `Mitglied ohne Recht: ${pfad}`);
+  assert.equal((await carl('PUT', `${T}/spieler`, { spieler: ANNA })).status, 403);
+  assert.equal((await anna('PUT', `${T}/pflege/name`, { mitglied_id: '0000000802', name: 'Fremd' })).status, 403);
+  assert.equal((await anna('GET', `${T}/pflege/spieler`)).status, 403);
+  assert.deepEqual((await sql`select permission from core.role_permissions where role_id = 'MITGLIED' and permission like 'tco.tour:%'`).length, 0, 'nicht in der Rolle MITGLIED');
+});
+
+test('Tour-Spieler anlegen: Startguthaben, ein Spieler je Mitglied, ohne Mitglied abgelehnt, Name eindeutig', async () => {
+  let r = await anna('GET', T);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.mitglied, r.body.spieler, r.body.rang, r.body.meinSpiel, r.body.turnier], [true, null, null, null, null]);
+  assert.deepEqual([r.body.naechstes.id, r.body.naechstes.status, r.body.naechstes.woche, r.body.naechstes.kategorie], [null, 'geplant', WOCHE, 1000]);
+  // ohne zugeordnetes Mitglied
+  r = await dora('GET', T);
+  assert.deepEqual([r.status, r.body.mitglied, r.body.spieler], [200, false, null]);
+  r = await dora('PUT', `${T}/spieler`, { spieler: spieler('Dora Draussen') });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /kein Mitglied zugeordnet/);
+  // ungültig: über dem Startguthaben, unter dem Startwert, Skills, vier Züge, gesperrter Name
+  const viel = Object.fromEntries(Object.keys(ANNA.werte).map((w) => [w, 12]));
+  for (const [s, grund] of [
+    [spieler('Anna Ass', viel), 'Startguthaben'], [spieler('Anna Ass', { volley: 7 }), 'unter Startwert'], [{ ...ANNA, skills: ['aufschlag.start'] }, 'Skills'],
+    [{ ...ANNA, zuege: ['ehrgeizig', 'ruhig', 'erholt', 'kaempfer'] }, 'vier Züge'], [{ ...ANNA, name: 'Vera Volley' }, 'CPU-Name'], [{ ...ANNA, name: 'Al' }, 'zu kurz'],
+    [{ ...ANNA, aussehen: { ...ANNA.aussehen, frisur: 'irokese' } }, 'Frisur'],
+  ] as const) assert.equal((await anna('PUT', `${T}/spieler`, { spieler: s })).status, 400, grund);
+  r = await anna('PUT', `${T}/spieler`, { spieler: ANNA });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await anna('GET', T);
+  assert.deepEqual([r.body.spieler.name, r.body.spieler.hand, r.body.spieler.werte.vorhand, r.body.punkteFrei, r.body.kraft, r.body.form], ['Anna Ass', 'links', 14, 26, 100, 0]);
+  // Name eindeutig ohne Groß/Klein
+  r = await ben('PUT', `${T}/spieler`, { spieler: spieler('anna ASS') });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /gibt es schon/);
+  // Ben gibt genau das Startguthaben aus
+  const zehn = Object.fromEntries(Object.keys(ANNA.werte).slice(0, 10).map((w) => [w, 12]));
+  assert.equal((await ben('PUT', `${T}/spieler`, { spieler: spieler('Ben Break-Ball', zehn) })).status, 200);
+  assert.equal((await ben('GET', T)).body.punkteFrei, 0);
+  assert.equal((await cora('PUT', `${T}/spieler`, { spieler: spieler('Cora Cross') })).status, 200);
+  // später: nur Name und Aussehen – Werte, Hand, Züge und Skills bleiben
+  r = await anna('PUT', `${T}/spieler`, { spieler: { ...spieler('Anna Aufsteigerin', { aufschlag: 20, volley: 20 }), hand: 'rechts', skills: ['netz.start'], aussehen: { ...ANNA.aussehen, frisur: 'zopf', outfit: 'rot' } } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const s = (await anna('GET', T)).body;
+  assert.deepEqual([s.spieler.name, s.spieler.aussehen.frisur, s.spieler.aussehen.outfit, s.spieler.hand, s.spieler.werte.aufschlag, s.spieler.werte.volley, s.spieler.skills, s.spieler.zuege, s.punkteFrei],
+    ['Anna Aufsteigerin', 'zopf', 'rot', 'links', 12, 8, [], ['ehrgeizig'], 26]);
+  assert.equal((await ben('PUT', `${T}/spieler`, { spieler: spieler('ANNA AUFSTEIGERIN') })).status, 400, 'auch beim Umbenennen eindeutig');
+  assert.deepEqual((await sql`select adrnr, name from tco.tour_spieler order by adrnr`).map((x) => [x.adrnr, x.name]),
+    [['0000000801', 'Anna Aufsteigerin'], ['0000000802', 'Ben Break-Ball'], ['0000000803', 'Cora Cross']], 'ein Spieler je Mitglied');
+  // Änderungsbeleg nur für Anlage und Name
+  const belege = await sql`select change_ind, count(*)::int as n from core.change_header where object_type = 'TOUR_SPIELER' group by 1 order by 1`;
+  assert.deepEqual(belege.map((b) => [b.change_ind, b.n]), [['I', 3], ['U', 1]]);
+});
+
+test('Steigern und Skills: kosten Trainingspunkte, Skill nur nach dem Vorgänger', async () => {
+  let r = await anna('POST', `${T}/steigern`, { wert: 'aufschlag' });
+  assert.deepEqual([r.status, r.body.spieler.werte.aufschlag, r.body.punkteFrei], [200, 13, 24], 'Stufe 12 → 13 kostet 2');
+  assert.equal((await anna('POST', `${T}/steigern`, { wert: 'zauberei' })).status, 400);
+  r = await ben('POST', `${T}/steigern`, { wert: 'nerven' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /brauchst du 1 Trainingspunkt – du hast 0/);
+  assert.equal((await anna('POST', `${T}/skill`, { id: 'aufschlag.l2' })).status, 400, 'Vorgänger fehlt');
+  assert.equal((await anna('POST', `${T}/skill`, { id: 'gibt.es.nicht' })).status, 400);
+  r = await anna('POST', `${T}/skill`, { id: 'aufschlag.start' });
+  assert.deepEqual([r.status, r.body.spieler.skills, r.body.punkteFrei], [200, ['aufschlag.start'], 23]);
+  assert.equal((await anna('POST', `${T}/skill`, { id: 'aufschlag.start' })).status, 400, 'schon freigeschaltet');
+  assert.equal((await ben('POST', `${T}/skill`, { id: 'netz.start' })).status, 400, 'ohne Punkte');
+  assert.equal((await dora('POST', `${T}/steigern`, { wert: 'volley' })).status, 400, 'ohne Mitglied');
+});
+
+test('Trainingspunkte: ab zwei Sternen, je Übung einer pro Tag, höchstens sechs je Woche', async () => {
+  const melde = async (c: Client, uebung: string, sterne: number) => (await c('POST', `${T}/training`, { uebung, sterne })).body;
+  assert.deepEqual(await melde(anna, 'cross', 2), { punkt: true, gesammelt: 1 });
+  assert.deepEqual(await melde(anna, 'cross', 3), { punkt: false, gesammelt: 1 }, 'dieselbe Übung am selben Tag');
+  assert.deepEqual(await melde(anna, 'kurz', 1), { punkt: false, gesammelt: 1 }, 'ein Stern reicht nicht');
+  assert.equal((await anna('POST', `${T}/training`, { uebung: 'erfunden', sterne: 3 })).status, 400);
+  assert.equal((await anna('POST', `${T}/training`, { uebung: 'kurz', sterne: 9 })).status, 400);
+  for (const [i, u] of ['kurz', 'not', 'passier', 'volley', 'stopp'].entries()) assert.deepEqual(await melde(anna, u, 3), { punkt: true, gesammelt: i + 2 });
+  assert.deepEqual(await melde(anna, 'aufschlag', 3), { punkt: false, gesammelt: 6 }, 'Deckel');
+  let r = (await anna('GET', T)).body;
+  assert.deepEqual([r.woche, r.punkteFrei], [{ gesammelt: 6, hoechstens: 6 }, 23 + 6 + 1], 'sechs Punkte, „Ehrgeizig“ bringt mit dem sechsten einen dazu');
+  assert.deepEqual(await melde(dora, 'cross', 3), { punkt: false, gesammelt: 0 }, 'ohne Mitglied kein Punkt, kein Fehler');
+  // neue Woche (Montag, vor dem Meldeschluss)
+  zeit = B(WOCHE, 9);
+  assert.deepEqual(await melde(anna, 'cross', 2), { punkt: true, gesammelt: 1 });
+  r = (await anna('GET', T)).body;
+  assert.deepEqual([r.woche.gesammelt, r.punkteFrei], [1, 31]);
+  zeit = B('2027-01-02', 11);
+});
+
+let turnier = '';
+test('Anmeldung: Turnier der Woche, Plan ändern, abmelden, Meldeschluss', async () => {
+  assert.deepEqual(await lauf(zeit), { angelegt: 1, ausgelost: 0, gerechnet: 0, fertig: 0 }, 'laufende Woche ist schon vorbei: nur das Turnier der nächsten Woche');
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0 }, 'idempotent');
+  let r = await anna('GET', T);
+  const n = r.body.naechstes;
+  turnier = n.id;
+  assert.deepEqual([n.woche, n.name, n.kategorie, n.status, n.feld, n.gemeldet, n.ichGemeldet, n.meinPlan, n.meldeschluss], [WOCHE, 'Oberthal-Masters', 1000, 'anmeldung', 8, 0, false, null, '2027-01-04T19:00:00.000Z']);
+  r = await anna('GET', `${T}/turniere`);
+  assert.deepEqual(r.body.map((t: { woche: string; status: string; id: string | null }) => [t.woche, t.status, t.id !== null]).slice(0, 3),
+    [[WOCHE, 'anmeldung', true], ['2027-01-11', 'geplant', false], ['2027-01-18', 'geplant', false]]);
+  assert.equal(r.body.length, 8, 'die laufende Woche hat kein Turnier mehr: nächste Woche und sieben geplante');
+  const M = `${T}/turnier/${turnier}/meldung`;
+  assert.equal((await anna('POST', M, { plan: 'zaubern' })).status, 400);
+  assert.equal((await dora('POST', M, { plan: 'netz' })).status, 400, 'ohne Mitglied');
+  r = await anna('POST', M, { plan: 'netz' });
+  assert.deepEqual([r.status, r.body.turnier.gemeldet, r.body.turnier.ichGemeldet, r.body.turnier.meinPlan], [200, 1, true, 'netz']);
+  assert.equal((await ben('POST', M, { plan: 'sicher' })).status, 200);
+  assert.equal((await ben('POST', M, { plan: 'tempo' })).status, 200, 'Plan ändern');
+  assert.equal((await cora('POST', M, { plan: 'variation' })).status, 200);
+  assert.equal((await cora('DELETE', M)).status, 200);
+  r = await ben('GET', `${T}/turnier/${turnier}`);
+  assert.deepEqual([r.body.gemeldet, r.body.meinPlan, r.body.status, r.body.runden, r.body.spiele], [2, 'tempo', 'anmeldung', 3, []]);
+  assert.equal((await anna('POST', `${T}/turnier/999999/meldung`, { plan: 'netz' })).status, 404);
+  // Meldeschluss: Montag 20:00
+  zeit = B(WOCHE, 20, 1);
+  r = await cora('POST', M, { plan: 'netz' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /geschlossen/);
+  assert.equal((await ben('DELETE', M)).status, 400);
+});
+
+interface Spiel { id: string; runde: number; pos: number; termin: string; status: string; a: { name: string; cpu: boolean; ich: boolean } | null; b: { name: string; cpu: boolean; ich: boolean } | null; saetze: [number, number][] | null; sieger: 0 | 1 | null }
+test('Auslosung: 8er-Feld, sechs Computergegner, Termine am Abend, idempotent', async () => {
+  assert.deepEqual(await lauf(zeit), { angelegt: 1, ausgelost: 1, gerechnet: 0, fertig: 0 }, 'auslosen und das Turnier der Folgewoche anlegen');
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0 });
+  const r = await anna('GET', `${T}/turnier/${turnier}`);
+  assert.deepEqual([r.body.status, r.body.feld, r.body.runden, r.body.spiele.length, r.body.sieger], ['laeuft', 8, 3, 7, null]);
+  const spiele = r.body.spiele as Spiel[], erste = spiele.filter((s) => s.runde === 0), seiten = erste.flatMap((s) => [s.a!, s.b!]);
+  assert.equal(seiten.length, 8);
+  assert.equal(new Set(seiten.map((s) => s.name)).size, 8, 'jeder steht einmal im Tableau');
+  assert.deepEqual(seiten.filter((s) => !s.cpu).map((s) => s.name).sort(), ['Anna Aufsteigerin', 'Ben Break-Ball']);
+  assert.ok(seiten.filter((s) => s.cpu).every((s) => CPU_NAMEN.includes(s.name)));
+  assert.equal(seiten.filter((s) => s.ich).length, 1);
+  assert.deepEqual([...new Set(erste.map((s) => s.termin))], ['2027-01-07T19:00:00.000Z'], 'Viertelfinale Donnerstag 20:00');
+  assert.deepEqual(spiele.filter((s) => s.runde > 0).map((s) => [s.runde, s.pos, s.termin, s.a, s.b, s.status]),
+    [[1, 0, '2027-01-09T19:00:00.000Z', null, null, 'offen'], [1, 1, '2027-01-09T19:00:00.000Z', null, null, 'offen'], [2, 0, '2027-01-10T19:00:00.000Z', null, null, 'offen']]);
+  const mein = (await anna('GET', T)).body;
+  assert.deepEqual([mein.turnier.id, mein.turnier.status, mein.naechstes.status, mein.naechstes.woche, mein.meinSpiel.runde, mein.meinSpiel.status], [turnier, 'laeuft', 'anmeldung', '2027-01-11', 0, 'offen']);
+  // Plan vor der eigenen Runde noch änderbar; das Spiel verrät vor dem Beginn keine Eingaben
+  assert.equal((await anna('POST', `${T}/turnier/${turnier}/meldung`, { plan: 'druckRH' })).status, 200);
+  const g = (await anna('GET', `${T}/spiel/${mein.meinSpiel.id}`)).body;
+  assert.deepEqual([g.status, g.duell, g.ergebnis, g.runde, g.turnier.id], ['offen', null, null, 0, turnier]);
+  assert.ok(g.namen.includes('Anna Aufsteigerin'));
+  assert.equal(g.aussehen.filter(Boolean).length, g.namen.includes('Ben Break-Ball') ? 2 : 1);
+});
+
+test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, Sieger weiter, Punkte, Kraft und Form', async () => {
+  const meinId = (await anna('GET', T)).body.meinSpiel.id as string;
+  // Donnerstag 20:05 – Spielbeginn: Eingaben eingefroren (mit dem zuletzt gewählten Plan), Ergebnis noch nicht da
+  zeit = B('2027-01-07', 20, 5);
+  let g = (await anna('GET', `${T}/spiel/${meinId}`)).body;
+  assert.deepEqual([g.status, g.ergebnis], ['laeuft', null]);
+  const duell = g.duell as DuellOpt, ich = g.namen.indexOf('Anna Aufsteigerin');
+  assert.deepEqual([duell.belag, duell.format, duell.profile[ich].name, duell.profile[ich].plan, duell.profile[ich].hand], ['hart', 'tiebreak', 'Anna Aufsteigerin', 'druckRH', 'links']);
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 4, fertig: 0 });
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0 }, 'idempotent');
+  g = (await anna('GET', `${T}/spiel/${meinId}`)).body;
+  assert.deepEqual(g.duell, duell, 'Eingaben bleiben eingefroren');
+  assert.deepEqual(await ausspielen(duell), g.ergebnis, 'das Nachspielen im Browser ergibt dasselbe Ergebnis');
+  // im Tableau läuft das Spiel noch: kein Ergebnis, nächste Runde noch leer, Rangliste verrät nichts
+  let t = (await anna('GET', `${T}/turnier/${turnier}`)).body;
+  assert.ok((t.spiele as Spiel[]).filter((s) => s.runde === 0).every((s) => s.status === 'laeuft' && s.saetze === null && s.sieger === null));
+  assert.ok((t.spiele as Spiel[]).filter((s) => s.runde === 1).every((s) => s.a === null && s.b === null));
+  assert.deepEqual((await anna('GET', `${T}/rangliste`)).body, []);
+  assert.equal((await anna('GET', T)).body.meinSpiel.id, meinId);
+  // 30 Minuten nach dem Termin steht es im Tableau
+  zeit = B('2027-01-07', 20, 31);
+  t = (await anna('GET', `${T}/turnier/${turnier}`)).body;
+  const erste = (t.spiele as Spiel[]).filter((s) => s.runde === 0), zweite = (t.spiele as Spiel[]).filter((s) => s.runde === 1);
+  assert.ok(erste.every((s) => s.status === 'fertig' && s.saetze!.length === 1 && s.sieger !== null));
+  assert.deepEqual(zweite.flatMap((s) => [s.a!.name, s.b!.name]), erste.map((s) => (s.sieger === 0 ? s.a!.name : s.b!.name)), 'Sieger stehen in der nächsten Runde');
+  // Kraft und Form der beiden Tour-Spieler; Verlierer der ersten Runde: 0 Punkte, aber ein gewertetes Turnier
+  const stand = await sql`select s.name, s.kraft, s.form, (select p.punkte from tco.tour_punkte p where p.spieler_id = s.id) as punkte,
+                                 exists (select 1 from tco.tour_spiele g where g.runde = 1 and (g.a_spieler = s.id or g.b_spieler = s.id)) as weiter
+                            from tco.tour_spieler s where s.name <> 'Cora Cross' order by s.name`;
+  for (const s of stand) {
+    assert.ok(s.kraft < 100 && s.kraft >= 70, `${s.name}: Kraft ${s.kraft}`);
+    assert.equal(s.form, s.weiter ? 2 : -1.5, `${s.name}: Form`);
+    assert.equal(s.punkte, s.weiter ? null : 0, `${s.name}: Punkte`);
+  }
+  const annaWeiter = stand[0].weiter as boolean, annaKraft = stand[0].kraft as number;
+  let mein = (await anna('GET', T)).body;
+  assert.deepEqual([mein.bilanz, mein.kraft, mein.form], [annaWeiter ? [1, 0] : [0, 1], Math.round(annaKraft), annaWeiter ? 2 : -1.5]);
+  assert.deepEqual([mein.meinSpiel?.runde ?? null, mein.turnier.meinErgebnis], annaWeiter ? [1, null] : [null, { runde: 'Viertelfinale', punkte: 0 }]);
+  assert.equal((await anna('POST', `${T}/turnier/${turnier}/meldung`, { plan: 'sicher' })).status, annaWeiter ? 200 : 400, 'Plan nur, solange man im Turnier ist');
+  // Erholung: am nächsten Tag ist Kraft zurück
+  zeit = B('2027-01-08', 12);
+  assert.ok((await anna('GET', T)).body.kraft > Math.round(annaKraft));
+  // Samstag fällt der Lauf aus – am Sonntagabend holt er Halbfinale und Finale nach
+  zeit = B('2027-01-10', 20, 30);
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 3, fertig: 1 });
+  t = (await anna('GET', `${T}/turnier/${turnier}`)).body;
+  const finale = (t.spiele as Spiel[]).find((s) => s.runde === 2)!, sieger = finale.sieger === 0 ? finale.a!.name : finale.b!.name;
+  assert.deepEqual([t.status, t.sieger, (t.spiele as Spiel[]).every((s) => s.status === 'fertig')], ['fertig', sieger, true]);
+  // Punkte nach ATP-Muster: 1000er mit drei Runden
+  const punkte = await sql`select coalesce(s.name, p.cpu_name) as name, p.punkte, p.runden_gewonnen, p.sieg from tco.tour_punkte p left join tco.tour_spieler s on s.id = p.spieler_id order by p.punkte desc, 1`;
+  assert.deepEqual(punkte.map((p) => p.punkte), [1000, 650, 400, 400, 0, 0, 0, 0]);
+  assert.deepEqual([punkte[0].name, punkte[0].sieg, punkte[0].runden_gewonnen], [sieger, true, 3]);
+  for (const p of punkte) assert.equal(p.punkte, punkteFuer(1000, 3, p.runden_gewonnen as number));
+  assert.deepEqual([PUNKTE[1000][0], RUNDEN_NAME(3, 2), RUNDEN_NAME(3, 0)], [1000, 'Finale', 'Viertelfinale']);
+  mein = (await anna('GET', T)).body;
+  const meine = punkte.find((p) => p.name === 'Anna Aufsteigerin')!;
+  assert.deepEqual([mein.turnier.meinErgebnis.punkte, mein.ranglistenPunkte, mein.titel, mein.bilanz, mein.meinSpiel],
+    [meine.punkte, meine.punkte, meine.sieg ? 1 : 0, [meine.runden_gewonnen, meine.sieg ? 0 : 1], null]);
+  assert.equal(mein.turnier.meinErgebnis.runde, meine.sieg ? 'Sieg' : RUNDEN_NAME(3, meine.runden_gewonnen as number));
+  assert.equal((await anna('POST', `${T}/turnier/${turnier}/meldung`, { plan: 'sicher' })).status, 400, 'Turnier beendet');
+});
+
+test('Rangliste: Punkte der letzten 52 Wochen, Computergegner stehen mit drin, Platz der Vorwoche', async () => {
+  let r = (await anna('GET', `${T}/rangliste`)).body as { platz: number; vorher: number | null; name: string; mitglied: string; punkte: number; turniere: number; ich: boolean }[];
+  assert.equal(r.length, 8);
+  assert.deepEqual(r.map((z) => z.platz), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(r.map((z) => z.punkte), [1000, 650, 400, 400, 0, 0, 0, 0]);
+  assert.ok(r.every((z) => z.vorher === null && z.turniere === 1));
+  const a = r.find((z) => z.name === 'Anna Aufsteigerin')!, b = r.find((z) => z.name === 'Ben Break-Ball')!;
+  assert.deepEqual([a.mitglied, a.ich, b.mitglied, b.ich], ['Anna Aufschlag', true, 'Ben Beispiel', false]);
+  assert.equal(r.filter((z) => z.mitglied === 'CPU').length, 6);
+  assert.equal((await anna('GET', T)).body.rang, a.platz);
+  assert.equal((await cora('GET', T)).body.rang, null, 'ohne Turnier kein Platz');
+  // eine Woche später: der Platz der Vorwoche steht dabei
+  zeit = B('2027-01-12', 12);
+  r = (await ben('GET', `${T}/rangliste`)).body;
+  assert.deepEqual(r.map((z) => [z.platz, z.vorher]), [1, 2, 3, 4, 5, 6, 7, 8].map((p) => [p, p]));
+  assert.equal(r.find((z) => z.ich)!.name, 'Ben Break-Ball');
+  // nur die besten 18 Ergebnisse, nur 52 Wochen
+  const [s] = await sql`select id from tco.tour_spieler where name = 'Cora Cross'`;
+  for (let i = 0; i < 20; i++) {
+    const [t] = await sql`insert into tco.tour_turniere (woche, kategorie, name, status, feld, runden) values (${'2026-06-01'}::date + ${7 * i}::int, 250, 'Alt', 'fertig', 8, 3) returning id, woche::text as woche`;
+    await sql`insert into tco.tour_punkte (turnier_id, woche, spieler_id, punkte, runden_gewonnen, sichtbar_ab) values (${t.id}, ${t.woche}::date, ${s.id}, ${i < 2 ? 5 : 100}, 1, ${t.woche}::date)`;
+  }
+  const [alt] = await sql`insert into tco.tour_turniere (woche, kategorie, name, status, feld, runden) values ('2026-01-12', 2000, 'Zu alt', 'fertig', 8, 3) returning id, woche::text as woche`;
+  await sql`insert into tco.tour_punkte (turnier_id, woche, spieler_id, punkte, runden_gewonnen, sieg, sichtbar_ab) values (${alt.id}, ${alt.woche}::date, ${s.id}, 2000, 3, true, ${alt.woche}::date)`;
+  const c = (await cora('GET', `${T}/rangliste`)).body.find((z: { ich: boolean }) => z.ich);
+  assert.deepEqual([c.name, c.punkte, c.turniere, c.platz, c.vorher], ['Cora Cross', 1800, 20, 1, 1]);
+});
+
+test('Pflege: Vorstand ändert den Namen, er steht danach in Tableau und Rangliste', async () => {
+  let r = await vera('GET', `${T}/pflege/spieler`);
+  assert.deepEqual(r.body.map((s: { mitglied_id: string; mitglied: string; name: string }) => [s.mitglied_id, s.mitglied, s.name]),
+    [['0000000801', 'Anna Aufschlag', 'Anna Aufsteigerin'], ['0000000802', 'Ben Beispiel', 'Ben Break-Ball'], ['0000000803', 'Cora Cross', 'Cora Cross']]);
+  assert.equal((await vera('PUT', `${T}/pflege/name`, { mitglied_id: '0000000802', name: 'Cora cross' })).status, 400, 'vergeben');
+  assert.equal((await vera('PUT', `${T}/pflege/name`, { mitglied_id: '0000000999', name: 'Niemand Da' })).status, 404);
+  r = await vera('PUT', `${T}/pflege/name`, { mitglied_id: '0000000802', name: ' Ben  Beispielhaft ' });
+  assert.deepEqual([r.status, r.body.name], [200, 'Ben Beispielhaft']);
+  assert.equal((await ben('GET', T)).body.spieler.name, 'Ben Beispielhaft');
+  const namen = ((await ben('GET', `${T}/turnier/${turnier}`)).body.spiele as Spiel[]).flatMap((s) => [s.a!.name, s.b!.name]);
+  assert.ok(namen.includes('Ben Beispielhaft') && !namen.includes('Ben Break-Ball'));
+  assert.ok((await ben('GET', `${T}/rangliste`)).body.some((z: { name: string; ich: boolean }) => z.name === 'Ben Beispielhaft' && z.ich));
+  const [b] = await sql`select username, action from core.change_header where object_type = 'TOUR_SPIELER' order by id desc limit 1`;
+  assert.deepEqual([b.username, b.action], ['vera', 'TOUR_NAME']);
+});
+
+test('Ohne eingeplanten Job: GET /tour stößt die fälligen Schritte an; Job ist angemeldet', async () => {
+  // Montag der Folgewoche nach dem Meldeschluss: Cora ist gemeldet, niemand hat den Lauf gestartet
+  zeit = B('2027-01-11', 12);
+  const n = (await cora('GET', T)).body.turnier;
+  assert.deepEqual([n.woche, n.status], ['2027-01-11', 'anmeldung']);
+  assert.equal((await cora('POST', `${T}/turnier/${n.id}/meldung`, { plan: 'variation' })).status, 200);
+  zeit = B('2027-01-11', 20, 2);
+  tourStellen({ faul: true, abstandMs: 0 });
+  assert.equal((await cora('GET', T)).status, 200);
+  await tourRuhe();
+  tourStellen({ faul: false });
+  const t = (await cora('GET', `${T}/turnier/${n.id}`)).body;
+  assert.deepEqual([t.status, t.spiele.length, t.name, t.kategorie], ['laeuft', 7, 'Sandplatz-Open', 250]);
+  // Cora führt die Rangliste an und ist deshalb an Nummer 1 gesetzt (oben im Tableau)
+  const oben = (t.spiele as (Spiel & { a: { gesetzt: number | null } })[])[0].a;
+  assert.deepEqual([oben.name, oben.gesetzt, oben.ich], ['Cora Cross', 1, true]);
+  assert.equal((await sql`select count(*)::int as n from tco.tour_turniere where woche = '2027-01-18'`)[0].n, 1, 'das nächste Turnier ist angelegt');
+  const job = TCO_JOBS.find((j) => j.id === 'tco.tour.lauf');
+  assert.deepEqual([job?.recht, job?.standardPlan, job?.bereich], ['tco.tour:pflege', { art: 'intervall', minuten: 5 }, 'Mein Bereich → Club-Tour']);
+});
