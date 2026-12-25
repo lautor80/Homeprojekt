@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CheckBox, SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
+import { CheckBox, ObjectStatus, SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
+import { planStand } from './planStand';
 import { useBreite } from '@core/components/useBreite';
 import { DIAGRAMM_RAHMEN, FARBE, GRID, GUT, TEXT, achse, monatsNamen, zeichenBreite } from '@core/components/diagramm';
 
@@ -35,7 +36,7 @@ export const trendText = (t: Trend, einheit: string) => (t.prognose === null ? n
 /** Gibt es etwas zu zeichnen? */
 export const trendZeigen = (t: Trend) => t.prognose !== null || t.erwartet !== null || t.monate.some((m) => m.ist);
 
-export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch', einfach = false, mitSchaetzung: vorgabe = false }: { trend: Trend; einheit: string; farbe?: string; was?: string; /** Seite für Mieter: Balken und Vorjahr, ohne errechnete Kurve, zuschaltbare Schätzung und Erklärung des Saisonprofils */ einfach?: boolean; /** Linie „aktualisierte Schätzung“ gleich eingeschaltet (App „Zähler“) */ mitSchaetzung?: boolean }) {
+export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch', einfach = false, mitSchaetzung: vorgabe = false, ampel = false }: { trend: Trend; einheit: string; farbe?: string; was?: string; /** Seite für Mieter: Balken und Vorjahr, ohne errechnete Kurve, zuschaltbare Schätzung und Erklärung des Saisonprofils */ einfach?: boolean; /** Linie „aktualisierte Schätzung“ gleich eingeschaltet (App „Zähler“) */ mitSchaetzung?: boolean; /** Ampel, ob der Plan (sonst die errechnete Kurve) getroffen wird */ ampel?: boolean }) {
   const [ref, breite] = useBreite();
   const [modus, setModus] = useState<'monat' | 'summe'>('monat');
   const [schaetzung, setSchaetzung] = useState(vorgabe);
@@ -45,6 +46,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
   const links = 48, rechts = w - 8, oben = 10, hoehe = 150, unten = oben + hoehe;
   const feld = (rechts - links) / 12;
   const pv = t.pv ?? null;
+  const plan = ampel ? planStand(t) : null;
   // letzter Wert am Monatsende: Der Monat ist vollständig und lässt sich mit der Kurve vergleichen
   const monatVoll = !!t.bis && new Date(Date.parse(t.bis) + 86_400_000).getUTCDate() === 1;
   const VJ = 'var(--sapNeutralColor, #a9b4be)', PLAN = 'var(--sapCriticalColor, #e76500)', KURVE = FARBE(1), NEU = FARBE(6);
@@ -77,6 +79,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
     <div style={{ marginTop: '1rem' }}>
       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
         <h4 style={{ margin: 0 }}>Trend {t.jahr} ({einheit})</h4>
+        {plan && <ObjectStatus state={plan.state} showDefaultIcon>{plan.text}</ObjectStatus>}
         <SegmentedButton onSelectionChange={(e) => setModus((e.detail.selectedItems[0] as HTMLElement).dataset.m as 'monat' | 'summe')}>
           <SegmentedButtonItem data-m="monat" selected={modus === 'monat'}>je Monat</SegmentedButtonItem>
           <SegmentedButtonItem data-m="summe" selected={modus === 'summe'}>aufgelaufen</SegmentedButtonItem>

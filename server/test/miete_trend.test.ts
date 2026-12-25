@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STANDARD, anteilBis, monateAusAblesungen, monateAusTagen, profilArt, trendRechnen, trendSchaetzer } from '../../modules/miete/server/trend.js';
+import { planStand } from '../../modules/miete/web/planStand.js';
 import { hochrechnung, type Versorgung } from '../../modules/miete/server/versorgung.js';
 
 const nah = (a: number | null, b: number, tol = 0.5) => assert.ok(a !== null && Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
@@ -115,6 +116,21 @@ test('Errechnete Kurve aus einem teilweise abgelesenen Vorjahr: hochgerechnet, P
   // zu wenig Vorjahr (Dezember) oder gar keins: keine Kurve
   assert.equal(kurve([{ datum: '2024-11-30', stand: 0 }, { datum: '2025-06-30', stand: 700 }]).erwartet, null);
   assert.equal(kurve([{ datum: '2025-01-31', stand: 0 }, { datum: '2025-06-30', stand: 700 }]).erwartetAus, null);
+});
+
+test('Ampel: Schätzung gegen den Plan, ohne Plan gegen die errechnete Kurve', () => {
+  const w = { jahr: 2025, bis: '2025-06-30', ist: 500, prognose: 1000, plan: null as number | null, erwartetBis: 500 as number | null };
+  const st = (o: Partial<typeof w>) => { const x = planStand({ ...w, ...o }); return x && [x.state, x.text]; };
+  assert.deepEqual(st({ plan: 1000 }), ['Positive', 'Plan wird voraussichtlich eingehalten']);
+  assert.deepEqual(st({ plan: 1250 }), ['Positive', 'Plan wird voraussichtlich eingehalten (20 % darunter)']);
+  assert.deepEqual(st({ plan: 950 }), ['Critical', 'Plan wird voraussichtlich überschritten (+5 %)']);
+  assert.deepEqual(st({ plan: 800 }), ['Negative', 'Plan wird voraussichtlich überschritten (+25 %)']);
+  assert.deepEqual(st({ plan: 400, prognose: null as unknown as number }), ['Negative', 'Plan schon überschritten']);
+  assert.deepEqual(st({ plan: 800, bis: '2025-12-31', ist: 1000 }), ['Negative', 'Plan überschritten (+25 %)']);
+  assert.deepEqual(st({}), ['Positive', 'wie errechnet']);
+  assert.deepEqual(st({ ist: 600 }), ['Negative', '20 % über der errechneten Kurve']);
+  assert.equal(st({ erwartetBis: null }), null);
+  assert.equal(planStand({ ...w, bis: null, plan: 800 }), null);
 });
 
 test('Balkonkraftwerk: Tageswerte, Prognose folgt dem PV-Jahresgang', () => {

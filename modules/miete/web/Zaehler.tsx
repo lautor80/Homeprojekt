@@ -138,7 +138,7 @@ function ZaehlerInhalt() {
           );
         })()}
         {shellys.data?.filter((s) => s.zaehler_id === z.id).map((s) => <ShellyZeile key={s.zaehler_id} s={s} onVerlauf={() => setShelly({ z, ansicht: 'verlauf' })} />)}
-        {trends.data && <Verbrauchsdiagramm key={trends.data.jahr} jahr={trends.data.jahr} ablesungen={z.ablesungen.length} werte={trends.data.zaehler.find((t) => t.id === z.id) ?? null} />}
+        {trends.data && <Verbrauchsdiagramm key={trends.data.jahr} jahr={trends.data.jahr} ablesungen={z.ablesungen.length} einspeisung={/einspeis/i.test(z.bezeichnung)} werte={trends.data.zaehler.find((t) => t.id === z.id) ?? null} />}
         <AblesungenJeJahr z={z} onAendern={can(EDIT) ? (a) => setAblesen({ z, a }) : null} onLoeschen={can(EDIT) ? (a) => setLoeschenA({ z, a }) : null} />
       </Section>
     );
@@ -225,11 +225,11 @@ function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<
 }
 
 /** Diagramm auf der Zählerkarte: errechnete Kurve, Balken aus Ablesungen, um die Abweichung aktualisierte Kurve – oder was dafür fehlt */
-function Verbrauchsdiagramm({ jahr, ablesungen, werte }: { jahr: number; ablesungen: number; werte: { masseinheit: string; trend: Trend | null } | null }) {
+function Verbrauchsdiagramm({ jahr, ablesungen, einspeisung, werte }: { jahr: number; ablesungen: number; /** mehr ist hier besser – keine Ampel */ einspeisung: boolean; werte: { masseinheit: string; trend: Trend | null } | null }) {
   const t = werte?.trend ?? null;
   return (
     <div style={{ padding: '0 0.75rem 0.75rem' }}>
-      {t && trendZeigen(t) ? <TrendDiagramm trend={t} einheit={werte!.masseinheit} mitSchaetzung />
+      {t && trendZeigen(t) ? <TrendDiagramm trend={t} einheit={werte!.masseinheit} mitSchaetzung ampel={!einspeisung} />
         : <p className="portal-muted" style={{ fontSize: '0.85rem', margin: '0.5rem 0' }}>
           {ablesungen < 2
             ? `Verbrauchsdiagramm: Es ${ablesungen ? 'fehlt noch eine zweite Ablesung' : 'fehlen noch zwei Ablesungen'}. Die errechnete Kurve kommt dazu, sobald Stände über einige Monate des Vorjahres oder ein geplanter Jahresverbrauch im Versorgungsvertrag vorliegen.`

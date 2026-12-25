@@ -19,6 +19,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, Tabelle, zahl, ZahlFeld, type Kostenart, type Zaehler } from './util';
 import { HausAuswahl, mitHaus } from './haus';
 import { AusgeblendeteSchalter, ZaehlerAktionen } from './ZaehlerAktionen';
+import { PLAN_SCHWELLE } from './planStand';
 import { TrendDiagramm, trendText, type Trend } from './TrendDiagramm';
 
 /**
@@ -88,8 +89,6 @@ const plusMonate = (d: string, n: number) => {
   return `${y}-${String(m).padStart(2, '0')}-${String(Math.min(+d.slice(8, 10), letzter)).padStart(2, '0')}`;
 };
 const vortag = (d: string) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) - 1)).toISOString().slice(0, 10);
-/** ab dieser Abweichung (Prozent über Plan) warnt die Karte */
-const PLAN_SCHWELLE = 10;
 const folgetag = (d: string) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + 1)).toISOString().slice(0, 10);
 /**
  * Folgevertrag (20.12.2026, Torsten): abgeschlossen, Lieferbeginn in der Zukunft. Kein eigener gespeicherter Status – ergibt sich

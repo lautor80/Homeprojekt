@@ -556,6 +556,9 @@ Jede Zählerkarte (auch Unter- und Gemeinschaftszähler) zeigt über den Ablesun
 
 - **Errechnete Kurve** (durchgezogen): was zu erwarten war. **Balken**: Verbrauch laut deinen Ablesungen. **Aktualisierte Schätzung**
   (gestrichelt): die Kurve, angepasst um die bisherige Abweichung. Sie ist hier gleich eingeschaltet und lässt sich abwählen.
+- **Plan getroffen?** Die Ampel neben der Überschrift vergleicht die Schätzung des Jahres mit dem geplanten Jahresverbrauch im
+  Versorgungsvertrag: grün = Plan wird eingehalten, orange = bis 10 % darüber, rot = mehr als 10 % darüber oder schon verbraucht. Ohne Plan im
+  Vertrag vergleicht sie den bisherigen Verbrauch mit der errechneten Kurve. Einspeisezähler haben keine Ampel.
 - Über dem Diagramm steht die **Abweichung** bis zur letzten Ablesung in Prozent, im Hinweis zum Balken die des Monats (nur für
   vollständige Monate). *Aufgelaufen* summiert die Monate.
 - Das **Jahr** wählst du oben auf der Seite; es gilt für alle Zähler. Gaszähler mit Brennwert und Zustandszahl rechnen in kWh.
