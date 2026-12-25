@@ -14,7 +14,7 @@ import { DOKUMENTARTEN, F_MW, P_MW, versandRegeln, type VersandRegeln, workflowE
 import {
   artenOrdnen, emlBauen, emlDateiname, mailsPlanen, modusFuer, regelSchluessel,
   type Art, type Empfaenger, type GeplanteMail, type MailtextVorlage, type Modus, type VersandDokument,
-  zusatzVerteilen,
+  zusatzVerteilen, datevSchluessel, datevText,
 } from './sammelversand-logik.js';
 
 /**
@@ -31,8 +31,15 @@ const ERLAUBT = [...DATEITYPEN, 'xml', 'zip'];
 
 const auswahlSchema = z.object({
   auftraege: z.array(z.string().trim().min(1).max(40)).min(1, 'Bitte mindestens einen Auftrag auswählen.').max(200),
-  arten: z.array(z.enum(['T', 'L', 'R'])).min(1, 'Bitte mindestens eine Dokumentart wählen.'),
+  arten: z.array(z.enum(['T', 'L', 'R'])),
   xrechnung: z.boolean().default(false),
+});
+const ETWAS = 'Bitte mindestens eine Dokumentart oder eine Eingangsrechnung für DATEV wählen.';
+/** Vorschau: Namen der Dateien, die als Eingangsrechnung an DATEV gehen */
+const vorschauSchema = auswahlSchema.extend({ datev: z.array(z.string().trim().min(1).max(200)).max(30).default([]) })
+  .refine((b) => b.arten.length || b.datev.length, ETWAS);
+const dateiSchema = z.object({
+  name: z.string().trim().min(1).max(200), mime: z.string().max(200).default(''), inhalt_base64: z.string().min(1, 'Die Datei ist leer.'),
 });
 const ausfuehrenSchema = auswahlSchema.extend({
   mails: z.array(z.object({
@@ -42,13 +49,14 @@ const ausfuehrenSchema = auswahlSchema.extend({
     betreff: z.string().trim().max(200).default(''),
     text: z.string().max(20_000).default(''),
   })).min(1, 'Es ist keine E-Mail ausgewählt.').max(500),
-  zusatz: z.array(z.object({
-    name: z.string().trim().min(1).max(200), mime: z.string().max(200).default(''), inhalt_base64: z.string().min(1, 'Die Datei ist leer.'),
-  })).max(30).default([]),
+  zusatz: z.array(dateiSchema).max(30).default([]),
   paperless: z.array(z.coerce.number().int().positive()).max(30).default([]),
+  /** Eingangsrechnungen an DATEV: Dateien aus dem Ablageordner und Paperless-Dokumente – eigene E-Mail, nicht an Kunde/Unternehmer */
+  datev: z.object({ zusatz: z.array(dateiSchema).max(30).default([]), paperless: z.array(z.coerce.number().int().positive()).max(30).default([]) })
+    .default({ zusatz: [], paperless: [] }),
   /** Erweiterung zum Vertrag: true = alle E-Mails nur als Entwurf (Schalter „In Outlook-Entwürfe legen“) */
   nur_entwurf: z.boolean().default(false),
-});
+}).refine((b) => b.arten.length || b.datev.zusatz.length || b.datev.paperless.length, ETWAS);
 type Auswahl = z.infer<typeof auswahlSchema>;
 
 const empfaenger = (a: Adresse | null): Empfaenger | null => (a ? {
@@ -121,7 +129,7 @@ function anlagenErzeuger(xrechnung: boolean) {
 }
 
 interface VorschauMail {
-  schluessel: string; auftragsnr: string; fahrt?: number; rolle: GeplanteMail['rolle']; empfaenger_name: string | null;
+  schluessel: string; auftragsnr: string; fahrt?: number; rolle: GeplanteMail['rolle'] | 'datev'; empfaenger_name: string | null;
   an: string; cc: string; betreff: string; text: string; arten: Art[]; anhaenge: { name: string; groesse: number }[]; modus: Modus;
   fehler?: string; hinweis?: string;
   /** festes Absender-Postfach und BCC der Dokumentart (Funktion „Versand: Absender je Dokumentart und BCC“) */
@@ -167,8 +175,33 @@ async function vorschauRechnen(req: FastifyRequest, b: Auswahl, nurEntwurf: bool
   return { mails, senden_erlaubt: erlaubt, regeln };
 }
 
+/**
+ * Eingangsrechnungen des Unternehmers: eine eigene E-Mail nur mit diesen Dateien an die DATEV-Upload-Adresse aus den Einstellungen.
+ * Die Adresse kommt immer vom Server (im Dialog nicht änderbar); Absender ist das eigene Postfach dafür, sonst das der Rechnungen.
+ */
+async function datevPlanen(req: FastifyRequest, auftraege: string[], dateien: { name: string; groesse: number }[], nurEntwurf: boolean): Promise<VorschauMail | null> {
+  if (!dateien.length) return null;
+  const nrs = [...new Set(auftraege)];
+  if (nrs.length !== 1) throw new BusinessError('Eingangsrechnungen gehen nur beim Versand eines einzelnen Auftrags an DATEV.');
+  const { datev } = await workflowEinstellungen();
+  if (!datev.an) throw new BusinessError('Die DATEV-Upload-Adresse für Eingangsrechnungen fehlt (Einstellungen → Euroflex → Mail-Workflows → Versand).');
+  const a = await auftragLesen(nrs[0]);
+  const absender = datev.absender || (await versandRegeln()).R.absender;
+  // schon einmal übergeben? Hinweis statt Sperre – z. B. kommt später eine zweite Rechnung (weitere Fahrt)
+  const [schon] = await sql`
+    select to_char(zeit at time zone 'Europe/Berlin', 'DD.MM.YYYY HH24:MI') as am, status from core.mail_protokoll
+     where anwendung = 'Euroflex' and objekt = ${nrs[0]} and lower(an) = ${datev.an.toLowerCase()} and status in ('gesendet', 'entwurf') order by id desc limit 1`;
+  return {
+    schluessel: datevSchluessel(nrs[0]), auftragsnr: nrs[0], rolle: 'datev', empfaenger_name: null, an: datev.an, cc: '',
+    ...datevText(nrs[0], a.unternehmerAdr?.kundenname ?? null, dateien.map((d) => d.name)), arten: [], anhaenge: dateien,
+    modus: datev.modus === 'senden' && sendenErlaubt(req) && !nurEntwurf ? 'senden' : 'entwurf',
+    ...(schon ? { hinweis: `Zu diesem Auftrag gibt es schon eine E-Mail an DATEV (${schon.status === 'gesendet' ? 'gesendet' : 'Entwurf'} am ${schon.am}) – bitte nicht doppelt übergeben.` } : {}),
+    ...(absender ? { absender } : {}),
+  };
+}
+
 /** Dateien aus dem Ablageordner (Browser, Base64) und Paperless-Dokumente des einen Auftrags */
-async function zusatzLaden(b: z.infer<typeof ausfuehrenSchema>): Promise<VersandDatei[]> {
+async function zusatzLaden(b: Pick<z.infer<typeof ausfuehrenSchema>, 'auftraege' | 'zusatz' | 'paperless'>): Promise<VersandDatei[]> {
   const dateien: VersandDatei[] = b.zusatz.map((d) => {
     const name = d.name.split(/[\\/]/).pop()!.trim();
     if (!ERLAUBT.includes(endung(name))) throw new BusinessError(`„${name}“: Dateityp wird als Anhang nicht unterstützt (erlaubt: ${ERLAUBT.join(', ')}).`);
@@ -203,7 +236,9 @@ export async function sammelversandRoutes(app: FastifyInstance) {
     const { versand } = await workflowEinstellungen();
     const info = await mailInfo();
     const regeln = await versandRegeln();
+    const { datev } = await workflowEinstellungen();
     return {
+      datev: !!datev.an,
       vorauswahl: DOKUMENTARTEN.filter((a) => versand[a].vorauswahl),
       modus: Object.fromEntries(DOKUMENTARTEN.map((a) => [a, versand[a].modus])) as Record<Art, Modus>,
       senden_erlaubt: sendenErlaubt(req),
@@ -214,9 +249,10 @@ export async function sammelversandRoutes(app: FastifyInstance) {
   });
 
   app.post('/versand/vorschau', { preHandler: requireAuth(P_VERSAND) }, async (req) => {
-    const b = auswahlSchema.parse(req.body);
+    const b = vorschauSchema.parse(req.body);
+    const datev = await datevPlanen(req, b.auftraege, b.datev.map((name) => ({ name, groesse: 0 })), false);
     const r = await vorschauRechnen(req, b, false);
-    return { mails: r.mails.map((m) => m.vorschau), senden_erlaubt: r.senden_erlaubt };
+    return { mails: [...r.mails.map((m) => m.vorschau), ...(datev ? [datev] : [])], senden_erlaubt: r.senden_erlaubt };
   });
 
   app.post('/versand/ausfuehren', { preHandler: requireAuth(P_VERSAND), bodyLimit: 40 * 1024 * 1024 }, async (req) => {
@@ -226,13 +262,27 @@ export async function sammelversandRoutes(app: FastifyInstance) {
     // Einrichtung und Postfach zuerst. Haben alle gewählten Arten ein festes Absender-Postfach, braucht der Benutzer kein eigenes
     const regelnVorab = await versandRegeln();
     const arten = artenOrdnen(b.arten);
-    const alleFest = arten.length > 0 && arten.every((a) => !!regelnVorab[a].absender);
-    await versandBereit(alleFest ? regelnVorab[arten[0]].absender : undefined);
+    const datevDateien = await zusatzLaden({ auftraege: b.auftraege, ...b.datev });
+    const datev = await datevPlanen(req, b.auftraege, datevDateien.map((d) => ({ name: d.name, groesse: d.daten.length })), b.nur_entwurf);
+    const absender = [...arten.map((a) => regelnVorab[a].absender), ...(datev ? [datev.absender ?? null] : [])];
+    await versandBereit(absender.every(Boolean) ? absender[0] : undefined);
     const zusatz = await zusatzLaden(b);
     const plan = await vorschauRechnen(req, b, b.nur_entwurf);
     const ergebnisse: { schluessel: string; status: 'entwurf' | 'gesendet' | 'fehler'; text: string }[] = [];
     const versendet: ReturnType<typeof versendeteBelege> = [];
     for (const w of b.mails) {
+      if (datev && w.schluessel === datev.schluessel) {
+        try {
+          // ohne Kopie an die feste zweite Adresse: Die Datei liegt schon am Auftrag
+          const r = await euroflexMailSenden({
+            nr: datev.auftragsnr, modus: datev.modus, an: datev.an, cc: '', betreff: w.betreff || datev.betreff, text: w.text,
+            dateien: datevDateien, benutzer: benutzerName(req), absender: datev.absender, nur: ['kunde'],
+          });
+          const s = r.mails[0]?.status ?? 'fehler';
+          ergebnisse.push({ schluessel: w.schluessel, status: s, text: r.text });
+        } catch (e) { ergebnisse.push({ schluessel: w.schluessel, status: 'fehler', text: fehlerText(e) }); }
+        continue;
+      }
       const m = plan.mails.find((x) => x.plan.schluessel === w.schluessel);
       if (!m) { ergebnisse.push({ schluessel: w.schluessel, status: 'fehler', text: 'Diese E-Mail gehört nicht (mehr) zur Auswahl – bitte die Vorschau neu laden.' }); continue; }
       if (!w.an) { ergebnisse.push({ schluessel: w.schluessel, status: 'fehler', text: 'Empfänger fehlt – übersprungen.' }); continue; }
@@ -276,11 +326,19 @@ export async function sammelversandRoutes(app: FastifyInstance) {
   app.post('/versand/eml', { preHandler: requireAuth(P_VERSAND), bodyLimit: 40 * 1024 * 1024 }, async (req) => {
     const b = ausfuehrenSchema.parse(req.body);
     const zusatz = await zusatzLaden(b);
+    const datevDateien = await zusatzLaden({ auftraege: b.auftraege, ...b.datev });
+    const datev = await datevPlanen(req, b.auftraege, datevDateien.map((d) => ({ name: d.name, groesse: d.daten.length })), true);
     const plan = await vorschauRechnen(req, b, true);
     const vergeben = new Set<string>();
     const versendet: ReturnType<typeof versendeteBelege> = [];
     const dateien: { schluessel: string; name: string; inhalt_base64: string }[] = [];
     for (const w of b.mails) {
+      if (datev && w.schluessel === datev.schluessel) {
+        const betreff = w.betreff || datev.betreff;
+        const eml = emlBauen({ an: datev.an, betreff, text: w.text, anhaenge: datevDateien, ...(datev.absender ? { von: datev.absender } : {}) });
+        dateien.push({ schluessel: w.schluessel, name: emlDateiname(betreff, vergeben), inhalt_base64: Buffer.from(eml, 'utf8').toString('base64') });
+        continue;
+      }
       const m = plan.mails.find((x) => x.plan.schluessel === w.schluessel);
       if (!m) throw new BusinessError('Eine E-Mail gehört nicht (mehr) zur Auswahl – bitte die Vorschau neu laden.');
       if (!m.anlagen) throw new BusinessError(`${m.plan.auftragsnr}: ${m.vorschau.fehler ?? 'Dokument konnte nicht erzeugt werden.'}`);

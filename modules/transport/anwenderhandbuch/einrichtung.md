@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 10
 sichtbar: /admin/einstellungen, /admin/schnittstellen, /admin/funktionen
 fuer: Administratoren
-stand: 2026-12-21
+stand: 2026-12-25
 ---
 Dieses Kapitel erklärt für Administratoren, wo Euroflex eingerichtet wird: Firmendaten und Bank für die Rechnungen, E-Mail-Texte, die Regeln für Posteingang und Versand, die Leseprofile für „Auftrag aus Beleg“, die Anbindungen an Paperless, Outlook 365 und SAP, die abschaltbaren Funktionen und die Rechte. Für die tägliche Arbeit brauchst du es nicht.
 
@@ -61,6 +61,14 @@ Je Dokumentart (Transportauftrag, Lieferschein, Rechnung) ein deutscher und ein 
 | **Zugeordnete Dateien aufbewahren** | **Dauerhaft** oder n **Tage, danach löschen**; **In Paperless abgelegte Dateien im Portal löschen** (erst, wenn Paperless sie bestätigt hat) |
 
 **Versand** – je Dokumentart: **Vorausgewählt** im Dialog „Versenden…“, **Modus** (**Entwurf in Outlook** oder **Senden**), **Absender-Postfach** (leer = Postfach des Benutzers) und bei Rechnungen **BCC** (z. B. Upload-Adresse von DATEV). Eine Rechnung mit eigenem Absender oder BCC geht immer als eigene E-Mail. **Sichern**.
+
+**Eingangsrechnungen an DATEV**
+
+![Abschnitt „Versand“ mit „Eingangsrechnungen an DATEV“: Upload-Adresse, Modus, Absender-Postfach (Testdaten)](bilder/einrichtung-datev.png)
+
+- **DATEV-Upload-Adresse**: dorthin gehen Rechnungen der Unternehmer aus dem Dialog „Versenden…“. Leer = DATEV wird nicht angeboten. Die Adresse ist ein Zugang zu deinem Belegeingang, gib sie nicht weiter.
+- **Modus**: **Entwurf in Outlook** oder **Senden** (nur mit der Funktion **Automatisch senden** und dem Recht dazu).
+- **Absender-Postfach**: leer = wie bei Rechnungen, sonst das Postfach des Benutzers. Lässt DATEV nur bestimmte Absender zu, muss es dort freigegeben sein.
 
 ## Leseprofile (Auftrag aus Beleg)
 

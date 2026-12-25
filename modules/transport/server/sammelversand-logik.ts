@@ -159,6 +159,19 @@ export function zusatzVerteilen<D>(belege: D[], zusatz: D[], bcc: string[]): { d
   return { dateien: [...belege, ...zusatz], bcc: [], beleg: { an: bcc.join(', '), dateien: belege } };
 }
 
+// ---------------------------------------------------------------- Eingangsrechnung an DATEV
+/** Schlüssel der E-Mail an DATEV (eigene E-Mail, nie zusammen mit Dokumenten an Kunde oder Unternehmer) */
+export const datevSchluessel = (auftragsnr: string) => `${auftragsnr}||datev`;
+
+/** Betreff und Text der E-Mail an die DATEV-Upload-Adresse; DATEV übernimmt nur die Anhänge, der Text ist für den Ordner „Gesendet“ */
+export function datevText(auftragsnr: string, unternehmer: string | null, dateien: string[]): { betreff: string; text: string } {
+  const von = unternehmer?.trim() ? ` – ${condense(unternehmer)}` : '';
+  return {
+    betreff: `Eingangsrechnung ${auftragsnr}${von}`.slice(0, 200),
+    text: `${dateien.length === 1 ? 'Eingangsrechnung' : 'Eingangsrechnungen'} zum Auftrag ${auftragsnr}${von}:\n${dateien.map((d) => `- ${d}`).join('\n')}`,
+  };
+}
+
 // ---------------------------------------------------------------- .eml (wie MailEntwurf.emlErzeugen, serverseitig)
 const b64Zeilen = (b: Uint8Array) => Buffer.from(b).toString('base64').replace(/.{1,76}/g, '$&\r\n');
 /** Kopfzeile mit Umlauten: RFC 2047 (UTF-8, Base64) */

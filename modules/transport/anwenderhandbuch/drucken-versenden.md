@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 40
 sichtbar: /transport/auftraege
 fuer: Disposition und Buchhaltung
-stand: 2026-12-21
+stand: 2026-12-25
 ---
 Zu jedem Auftrag gibt es drei Dokumente: den **Transportauftrag** an den Unternehmer (je Fahrt einer), den **Lieferschein** für den Kunden und die **Rechnung** an den Rechnungsempfänger. Du druckst sie als PDF, speicherst sie im Ablageordner und in Paperless und versendest sie per E-Mail – einzeln aus dem Auftrag oder gesammelt aus der Auftragsliste.
 
@@ -52,6 +52,14 @@ Ist der Versand über Outlook 365 eingerichtet, steht neben **Drucken** der Knop
 - **Danach:** Die E-Mails liegen in deinem Outlook-Postfach unter **Entwürfe** bzw. **Gesendete Elemente**, jede steht im E-Mail-Protokoll. Rechnungen gehen je nach Einstellung aus einem festen Absender-Postfach und mit BCC (z. B. an DATEV). Schlägt etwas fehl, zeigt die Tabelle den Grund; **Fehlgeschlagene erneut senden** wiederholt nur diese. **Als EML herunterladen** erzeugt stattdessen je E-Mail eine Datei für dein Mailprogramm.
 
 > Steht oben „Für deinen Benutzer ist kein Postfach hinterlegt“, trägt der Administrator dein Postfach in der Anbindung ein.
+
+### Eingangsrechnung an DATEV
+
+![Dialog „Versenden“: Die Rechnung des Unternehmers ist angehakt und geht als eigene E-Mail an DATEV (Testdaten)](bilder/versand-datev.png)
+
+- **So geht es:** **einen** Auftrag öffnen oder markieren, **Versenden…**, unter **Weitere Auftragsdateien** die Rechnung des Unternehmers anhaken. Rechnungen, die der Posteingang erkannt hat, tragen den Zusatz **Eingangsrechnung** und stehen gleich auf **An DATEV**; bei jeder anderen Datei wählst du das Ziel darunter selbst. Rechts erscheint eine eigene E-Mail an die DATEV-Adresse. Soll nur sie hinaus, nimm oben die Häkchen bei den Dokumenten weg.
+- **Wer darf:** Recht **Versenden (E-Mail, Paperless)**. Der Administrator muss die DATEV-Adresse eingetragen haben (siehe [Einrichtung von Euroflex](kapitel:transport-einrichtung)).
+- **Danach:** Die E-Mail liegt als Entwurf in Outlook oder ist gesendet, je nach Einstellung. Sie enthält nur die gewählten Eingangsrechnungen; Kunde und Unternehmer bekommen sie nicht. Gab es zu diesem Auftrag schon eine E-Mail an DATEV, steht das orange in der Vorschau, damit du nichts doppelt übergibst. Dateien mit Ziel **An die Empfänger** hängen wie bisher an den anderen E-Mails.
 
 ## Versenden ohne Outlook-Anbindung
 

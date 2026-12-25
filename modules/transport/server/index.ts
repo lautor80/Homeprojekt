@@ -15,6 +15,7 @@ import { fahrtenBereinigen, routenSchluessel, unternehmerText, zusammenfuehrenPr
 import { condense, heute, netto } from './format.js';
 import { abrechnungsStatus, ladeTermine } from './abrechnung.js';
 import { belegeJeAuftrag } from './belege.js';
+import { auftraegeMitOffenerMail, bereitZurRechnung, papiereJeAuftrag } from './fakturabereit.js';
 import { rechnungPdf } from './pdf/rechnung.js';
 import { dokumentPdf } from './pdf/erzeugen.js';
 import { xrechnungErzeugen } from './xrechnung.js';
@@ -24,7 +25,7 @@ import { DATEITYPEN, dokumentAblegen, dubletteUebernehmen, endung, mimeTyp, pape
 import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../../../server/src/lib/paperless-volltext.js';
 import { adressenPruefen, euroflexMailSenden, mailInfo, TRANSPORT_VERBINDUNGEN, versandBereit, type VersandDatei } from './mailversand.js';
 import { TRANSPORT_FUNKTIONEN } from './funktionen.js';
-import { mailworkflowRoutes, P_MW, versandRegeln } from './mailworkflows.js';
+import { mailworkflowRoutes, P_MW, versandRegeln, workflowEinstellungen } from './mailworkflows.js';
 import { eingangRoutes } from './eingang/routes.js';
 import { belegRoutes, P_BELEG } from './beleg/routes.js';
 import { sammelversandRoutes } from './sammelversand.js';
@@ -294,6 +295,11 @@ async function routes(app: FastifyInstance) {
         left join (select distinct paperless_id as doc_id from transport.eing_dokumente where paperless_id is not null) e on e.doc_id = ad.doc_id
        where ad.auftragsnr = any(${rows.map((r) => r.auftragsnr as string)})
        group by ad.auftragsnr` as unknown as { auftragsnr: string; eingang: number; eigen: number }[]) : null;
+    // bereit zur Rechnung: Papiere aus dem Posteingang in Paperless und keine E-Mail mehr zu prüfen (Recht wie die Belege)
+    const offeneNrs = belege ? rows.filter((r) => !r.faktura && !r.abgeschlossen_am).map((r) => r.auftragsnr as string) : [];
+    const [papiere, mailOffen] = offeneNrs.length
+      ? await Promise.all([papiereJeAuftrag(offeneNrs), workflowEinstellungen().then((e) => auftraegeMitOffenerMail(e.eingang.schwelle))])
+      : [null, null];
     const tag = heute();
     return rows.map((r) => {
       const w = weitere.get(r.auftragsnr);
@@ -333,6 +339,7 @@ async function routes(app: FastifyInstance) {
         dokFehlen: r.dok_fehlen,
         ...(termine ? { laden: termine.laden, entladen: termine.entladen } : {}),
         ...(belege ? { belege: belege.get(r.auftragsnr) ?? { eingang: 0, eigen: 0 } } : {}),
+        ...(belege ? { bereit: bereitZurRechnung({ faktura: r.faktura, inKorrektur: !!r.faktura_reserviert, abgeschlossen: !!r.abgeschlossen_am, dokFehlen: !!r.dok_fehlen }, papiere?.get(r.auftragsnr), !!mailOffen?.has(r.auftragsnr)) } : {}),
         ...(mitAbrechnung ? {
           abrechnung: abrechnungsStatus({
             faktura: r.faktura, fakturadatum: isoDate(r.fakturadatum), abgeschlossenAm: isoDate(r.abgeschlossen_am), bezahltAm: isoDate(r.bezahlt_am),
@@ -763,7 +770,11 @@ async function routes(app: FastifyInstance) {
         docs = [...t.docs, ...(fehlt.length ? await pl.dokumenteSuchen({ id__in: fehlt.join(',') }) : [])];
       } catch (e) { warnung = `Paperless: ${(e as Error).message}`; }
     }
-    return { paperless, warnung, dokumente: zeilenZusammenfuehren(rows as unknown as PortalDok[], docs, { nr, feldId, basis }) };
+    const dokumente = zeilenZusammenfuehren(rows as unknown as PortalDok[], docs, { nr, feldId, basis });
+    // Eingangsrechnung des Unternehmers (laut Posteingang): „Versenden…“ schlägt dafür DATEV als Ziel vor
+    const rechnungen = new Set((dokumente.length ? await sql`select distinct paperless_id from transport.eing_dokumente
+      where rolle = 'rechnung' and paperless_id = any(${dokumente.map((d) => d.doc_id)}::int[])` : []).map((r) => r.paperless_id as number));
+    return { paperless, warnung, dokumente: dokumente.map((d) => ({ ...d, eingangsrechnung: rechnungen.has(d.doc_id) })) };
   });
 
   /** Dokument gehört zum Auftrag: im Portal verknüpft oder Custom Field „Auftrag“ nennt die Nummer */

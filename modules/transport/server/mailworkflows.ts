@@ -112,6 +112,13 @@ export const VERSAND_STANDARD: VersandEinstellungen = {
  */
 export interface RechnungEinstellungen { absender: string; bcc: string }
 export const RECHNUNG_STANDARD: RechnungEinstellungen = { absender: '', bcc: '' };
+/**
+ * Eingangsrechnungen der Unternehmer an DATEV: Im Dialog „Versenden…“ gewählte Auftragsdateien gehen als eigene E-Mail an diese
+ * Upload-Adresse (gespeichert in der Spalte `versand` unter `datev`). an leer = nicht angeboten; absender leer = Absender-Postfach
+ * der Rechnungen, sonst Postfach des Benutzers. Die Adresse ist ein Zugang zum Belegeingang – nie ins Repository schreiben.
+ */
+export interface DatevEinstellungen { an: string; absender: string; modus: 'entwurf' | 'senden' }
+export const DATEV_STANDARD: DatevEinstellungen = { an: '', absender: '', modus: 'entwurf' };
 /** Funktionsschalter „Versand: Absender-Postfach je Dokumentart und BCC“ (früher nur für Rechnungen) */
 export const F_RECHNUNG = 'transport.versand.rechnung';
 
@@ -155,10 +162,11 @@ const artSchema = z.object({
   vorauswahl: z.boolean(), modus: z.enum(['entwurf', 'senden']),
   absender: emailFeld('Absender').default(''), bcc: bccFeld.default(''),
 });
+const datevSchema = z.object({ an: emailFeld('DATEV-Upload-Adresse').default(''), absender: emailFeld('Absender (DATEV)').default(''), modus: z.enum(['entwurf', 'senden']).default('entwurf') });
 const versandSchema = z.object({ T: artSchema, L: artSchema, R: artSchema });
 
 /** Gespeicherte Werte über die Standardwerte legen – fehlende oder ungültige Felder fallen auf den Standard zurück */
-export function einstellungenMischen(eingang: unknown, versand: unknown, rechnung?: unknown): { eingang: EingangEinstellungen; versand: VersandEinstellungen; rechnung: RechnungEinstellungen } {
+export function einstellungenMischen(eingang: unknown, versand: unknown, rechnung?: unknown): { eingang: EingangEinstellungen; versand: VersandEinstellungen; rechnung: RechnungEinstellungen; datev: DatevEinstellungen } {
   const e = { ...EINGANG_STANDARD, ...(typeof eingang === 'object' && eingang ? eingang : {}) };
   const ep = eingangSchema.safeParse(e);
   const rp = rechnungSchema.safeParse({ ...RECHNUNG_STANDARD, ...(typeof rechnung === 'object' && rechnung ? rechnung : {}) });
@@ -178,10 +186,14 @@ export function einstellungenMischen(eingang: unknown, versand: unknown, rechnun
   }
   const vp = versandSchema.safeParse(v);
   const versandOk = vp.success ? vp.data : VERSAND_STANDARD;
-  return { eingang: ep.success ? ep.data : EINGANG_STANDARD, versand: versandOk, rechnung: { absender: versandOk.R.absender, bcc: versandOk.R.bcc } };
+  const dp = datevSchema.safeParse((versand as { datev?: unknown } | null)?.datev ?? {});
+  return {
+    eingang: ep.success ? ep.data : EINGANG_STANDARD, versand: versandOk, rechnung: { absender: versandOk.R.absender, bcc: versandOk.R.bcc },
+    datev: dp.success ? dp.data : DATEV_STANDARD,
+  };
 }
 
-export async function workflowEinstellungen(): Promise<{ eingang: EingangEinstellungen; versand: VersandEinstellungen; rechnung: RechnungEinstellungen }> {
+export async function workflowEinstellungen(): Promise<ReturnType<typeof einstellungenMischen>> {
   const [r] = await sql`select eingang, versand, rechnung from transport.workflow_einstellungen where id = 1`;
   return einstellungenMischen(r?.eingang, r?.versand, r?.rechnung);
 }
@@ -207,11 +219,13 @@ export async function mailworkflowRoutes(app: FastifyInstance, stammdaten: strin
     // rechnung fehlt bei älteren Oberflächen: dann bleiben die gespeicherten Werte
     // rechnung (ältere Oberfläche): Absender/BCC der Rechnung, wenn versand.R sie nicht mitbringt
     const roh = req.body as { versand?: { R?: Record<string, unknown> } };
-    const b = z.object({ eingang: eingangSchema, versand: versandSchema, rechnung: rechnungSchema.optional() }).parse(req.body);
+    const b = z.object({ eingang: eingangSchema, versand: versandSchema, rechnung: rechnungSchema.optional(), datev: datevSchema.optional() }).parse(req.body);
     if (b.rechnung && !(roh.versand?.R && 'absender' in roh.versand.R)) b.versand.R = { ...b.versand.R, absender: b.rechnung.absender, bcc: b.rechnung.bcc };
+    // datev fehlt bei älteren Oberflächen: gespeicherte Werte behalten
+    const versand = { ...b.versand, datev: b.datev ?? (await workflowEinstellungen()).datev };
     const rechnung = { absender: b.versand.R.absender, bcc: b.versand.R.bcc };
     await change(req, async (tx) => {
-      await tx`update transport.workflow_einstellungen set eingang = ${tx.json(b.eingang as never)}, versand = ${tx.json(b.versand as never)},
+      await tx`update transport.workflow_einstellungen set eingang = ${tx.json(b.eingang as never)}, versand = ${tx.json(versand as never)},
                       rechnung = ${tx.json(rechnung as never)} where id = 1`;
     });
     return { ok: true };

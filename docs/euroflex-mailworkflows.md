@@ -234,6 +234,19 @@ Für jede E-Mail mit einer Rechnung gilt zusätzlich:
 - Hinweis XRechnung: Wird im Dialog „XRechnung zusätzlich“ gewählt, geht die XML-Datei ebenfalls an die BCC-Adresse. Die
   ZUGFeRD-PDF enthält die Rechnungsdaten bereits – für DATEV genügt sie.
 
+### Eingangsrechnung an DATEV
+
+Stand 25.12.2026. Unter „Weitere Auftragsdateien“ hat jede gewählte Datei ein Ziel: *An die Empfänger* (wie bisher) oder *An DATEV*.
+Vom Posteingang erkannte Rechnungen (`eing_dokumente.rolle = 'rechnung'`, in `GET /auftraege/:nr/dokumente` als `eingangsrechnung`)
+stehen auf *An DATEV*, alles andere auf *An die Empfänger*.
+
+- Eigene E-Mail (Schlüssel `<Auftrag>||datev`, Rolle `datev`) nur mit diesen Dateien, auch ohne gewählte Dokumentart; nur bei einem Auftrag.
+- Adresse, Modus und Absender: *Einstellungen → Euroflex → Mail-Workflows → Versand → Eingangsrechnungen an DATEV*, gespeichert in
+  `workflow_einstellungen.versand.datev`. Die Adresse setzt immer der Server; An und CC aus der Anfrage werden ignoriert.
+- Absender leer = Absender-Postfach der Rechnungen, sonst Postfach des Benutzers. Keine Kopie an die feste zweite Adresse.
+- Gibt es im E-Mail-Protokoll schon eine E-Mail zu diesem Auftrag an die Adresse, nennt die Vorschau das (Hinweis, keine Sperre).
+- `POST /versand/vorschau` nimmt `datev: string[]` (Dateinamen), `ausfuehren` und `eml` `datev: { zusatz, paperless }`.
+
 ### Modus
 
 Je Mail gilt der Modus der (ersten) Dokumentart aus den Einstellungen. `senden` nur, wenn Funktion

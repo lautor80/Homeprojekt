@@ -6,7 +6,7 @@ Rechnung, Lieferschein und Transportauftrag werden per Code (PDFKit) erzeugt. **
 
 **Anwenderhandbuch** (seit 21.12.2026): Bedienung für Disposition und Buchhaltung in `modules/transport/anwenderhandbuch/` (9 Kapitel, Knopf „Hilfe“ in jeder App, PDF unter Hilfe und Videos) – wer eine Euroflex-App ändert, passt im selben Pull Request ihr Kapitel an. Details: `docs/portal/anwenderhandbuch.md`, Abschnitt „Euroflex“.
 
-Die einzelnen Funktionen stehen je in einer eigenen Datei in diesem Ordner (45 Dateien, alphabetisch nach Thema).
+Die einzelnen Funktionen stehen je in einer eigenen Datei in diesem Ordner (51 Dateien, alphabetisch nach Thema).
 
 Berechtigungen: `transport.auftraege:display|edit`, `transport.rechnungen:create`, `transport.versand:execute`,
 `transport.kontakte:edit`, `transport.stammdaten:edit`, `transport.import:execute`.
