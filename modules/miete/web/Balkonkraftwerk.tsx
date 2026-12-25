@@ -17,13 +17,14 @@ import { dat, eur, M, monatText, Tabelle, type Spalte } from './util';
 import { HausAuswahl, hausText, mitHaus, useHaus } from './haus';
 import { TrendDiagramm, type Trend } from './TrendDiagramm';
 import { PvAnkerDialog, type AnkerStand } from './PvAnker';
+import { PvKombiDiagramm } from './PvKombiDiagramm';
 import { PvNetzDiagramm } from './PvNetzDiagramm';
 import { anteil, eigenbedarf, jahresSummen, monatsReihe, monatsSummen, spitze, vorjahrVergleich, type PvSumme, type PvTagW } from './pvAuswertung';
 
 /**
  * Balkonkraftwerk (20.12.2026, Torsten): Leistung der Anlage über mehrere Jahre – Tageswerte aus dem Export „Energiedetails“
  * der Anker-App (Solarbank), je Haus. Kennzahlen des gewählten Jahres, Erzeugung je Monat aller Jahre im Vergleich, Reiter
- * Erzeugung / Netzbezug / Jahre / Monate / Trend / Tage – auch die Diagramme stehen in Reitern, damit nur der Reiter rollt und die Seite nicht. Die Ersparnis rechnet mit dem Arbeitspreis des Stromvertrags
+ * Erzeugung / Netzbezug / Zusammen / Jahre / Monate / Trend / Tage – auch die Diagramme stehen in Reitern, damit nur der Reiter rollt und die Seite nicht. Die Ersparnis rechnet mit dem Arbeitspreis des Stromvertrags
  * (Versorgungsverträge) am jeweiligen Tag. Eigene Rechte (vorbelegt aus den Zählerrechten).
  */
 const P = `${M}/pv`;
@@ -111,6 +112,9 @@ function BalkonkraftwerkInhalt() {
           </Tab>
           <Tab text={`Netzbezug ${jahr}`} data-key="netz" selected={reiter === 'netz'}>
             <Section title={`Netzbezug ${jahr} (kWh)`}><PvNetzDiagramm tage={tage} jahr={jahr} /></Section>
+          </Tab>
+          <Tab text={`Zusammen ${jahr}`} data-key="kombi" selected={reiter === 'kombi'}>
+            <Section title={`Erzeugung und Netzbezug ${jahr} (kWh)`}><PvKombiDiagramm tage={tage} jahr={jahr} /></Section>
           </Tab>
           <Tab text={`Jahre (${jahre.length})`} data-key="jahre" selected={reiter === 'jahre'}>
             <Section title="Je Jahr (Werte in kWh)"><Tabelle spalten={summenSpalten('Jahr', (s) => s.schluessel, !!daten?.strompreis, true)} zeilen={jahre} schluessel={(s) => s.schluessel}

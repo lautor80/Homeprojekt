@@ -41,6 +41,33 @@ export function netzMonate(tage: PvTagW[], jahr: number): (NetzMonat | null)[] {
   return r;
 }
 
+/** Monat im Diagramm „Zusammen“: Bilanz und Deckung nur über Tage mit gemessenem Netzbezug (sonst null) */
+export interface KombiMonat { erzeugung: number; netz: number; bilanz: number | null; deckung: number | null }
+export interface KombiJahr {
+  monate: (KombiMonat | null)[];
+  /** erster Tag des Jahres mit gemessenem Netzbezug (davor steht im Export 0); null = im ganzen Jahr nicht gemessen */
+  ab: string | null;
+  /** Tage seit `ab`, davon Tage mit mehr Erzeugung als Netzbezug, Summe Erzeugung − Netzbezug */
+  gemessen: number; plusTage: number; bilanz: number;
+}
+/** Erzeugung gegen Netzbezug eines Jahres. Hing der Zähler schon im Vorjahr an der Anlage, zählen auch Tage mit 0 kWh Netzbezug ab Jahresbeginn. */
+export function kombiJahr(tage: PvTagW[], jahr: number): KombiJahr {
+  const l = tage.filter((t) => +t.datum.slice(0, 4) === jahr);
+  const start = tage.reduce<string | null>((a, t) => (t.netzimport > 0 && (!a || t.datum < a) ? t.datum : a), null);
+  const mess = start ? l.filter((t) => t.datum >= start) : [];
+  const summe = (x: PvTagW[], f: (t: PvTagW) => number) => x.reduce((a, t) => a + f(t), 0);
+  const diff = (t: PvTagW) => t.erzeugung - t.netzimport;
+  const monate = Array.from({ length: 12 }, (_, i) => {
+    const im = (t: PvTagW) => +t.datum.slice(5, 7) === i + 1;
+    const alle = l.filter(im), m = mess.filter(im);
+    if (!alle.length) return null;
+    return { erzeugung: summe(alle, (t) => t.erzeugung), netz: summe(m, (t) => t.netzimport), bilanz: m.length ? summe(m, diff) : null,
+      deckung: anteil(summe(m, (t) => t.genutzt), summe(m, (t) => t.genutzt + t.netzimport)) };
+  });
+  return { monate, ab: mess.reduce<string | null>((a, t) => (!a || t.datum < a ? t.datum : a), null), gemessen: mess.length,
+    plusTage: mess.filter((t) => diff(t) > 0).length, bilanz: summe(mess, diff) };
+}
+
 /** gleitendes Mittel über sieben Tage (drei davor, drei danach) */
 export const mittel7 = (werte: number[]): number[] => werte.map((_, i) => { const s = werte.slice(Math.max(0, i - 3), i + 4); return s.reduce((a, v) => a + v, 0) / s.length; });
 

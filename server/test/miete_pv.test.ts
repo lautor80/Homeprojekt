@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { preisAm, pvCsvLesen, pvZusammenfuehren } from '../../modules/miete/server/pv.js';
-import { eigenbedarf, mittel7, netzMonate, jahresSummen, monatsReihe, monatsSummen, vorjahrVergleich, type PvTagW } from '../../modules/miete/web/pvAuswertung.js';
+import { eigenbedarf, kombiJahr, mittel7, netzMonate, jahresSummen, monatsReihe, monatsSummen, vorjahrVergleich, type PvTagW } from '../../modules/miete/web/pvAuswertung.js';
 
 const KOPF = '\uFEFF"Definition: Netzimport = Netzstrom zu Haushalt + Netzstrom zu Speicher; CO₂\u2011Reduktion = Gesamte Solarstromerzeugung × 0,363"\n'
   + 'Datum,Eigenverbrauch (kWh),Verbrauch über Smart Plug (kWh),Netzimport (kWh),Netzstrom zu Haushalt (kWh),Solarstrom zu Haushalt (kWh),'
@@ -93,4 +93,18 @@ test('Netzbezug: Eigenbedarf der Anlage = Erzeugung − selbst genutzt − Einsp
   assert.ok(Math.abs(m[4]!.einspeisung - 0.07) < 1e-9);
   assert.ok(Math.abs(jahresSummen(tage)[0].eigenbedarf - 3.64) < 1e-9);
   assert.deepEqual(mittel7([7, 7, 7, 7, 0, 0, 0, 0]).map((v) => Math.round(v * 100) / 100), [7, 5.6, 4.67, 4, 3, 2.33, 1.4, 0]);
+});
+
+test('Zusammen: Bilanz und Deckung erst ab gemessenem Netzbezug', () => {
+  const t = (datum: string, erzeugung: number, genutzt: number, netzimport: number) => ({ datum, erzeugung, genutzt, netzimport }) as PvTagW;
+  const tage = [t('2025-06-29', 5, 4, 0), t('2025-06-30', 6, 4, 4), t('2025-07-01', 2, 2, 6), t('2026-01-01', 1, 1, 0), t('2026-01-02', 1, 1, 9)];
+  const k = kombiJahr(tage, 2025);
+  assert.deepEqual([k.ab, k.gemessen, k.plusTage, k.bilanz], ['2025-06-30', 2, 1, -2]);
+  assert.deepEqual(k.monate[5], { erzeugung: 11, netz: 4, bilanz: 2, deckung: 0.5 });
+  assert.deepEqual(k.monate[6], { erzeugung: 2, netz: 6, bilanz: -4, deckung: 0.25 });
+  assert.equal(k.monate[7], null);
+  // Folgejahr: der Zähler hängt schon an der Anlage – 0 kWh Netzbezug am 01.01. ist ein echter Wert
+  assert.deepEqual([kombiJahr(tage, 2026).ab, kombiJahr(tage, 2026).plusTage], ['2026-01-01', 1]);
+  const ohne = kombiJahr([t('2024-08-19', 3, 2, 0)], 2024);
+  assert.deepEqual([ohne.ab, ohne.monate[7]], [null, { erzeugung: 3, netz: 0, bilanz: null, deckung: null }]);
 });
