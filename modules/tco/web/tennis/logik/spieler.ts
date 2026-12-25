@@ -12,6 +12,9 @@ export interface Profil {
   vorhand: number; rueckhand: number; laufen: number; netz: number; aufschlag: number;
   stil: StilId;
   /** Matchplan (Club-Tour): färbt die Schlagwahl des Computers */ plan?: PlanId;
+  /** Charakterzug (Club-Tour): spielt im entscheidenden Satz (Match-Tiebreak) etwas besser */ nervenstark?: boolean;
+  /** Charakterzug (Club-Tour): spielt bei Satzrückstand etwas besser */ kaempfer?: boolean;
+  /** Rückhand ein- oder beidhändig – nur für die Darstellung in 3D */ rueckhandArt?: 'ein' | 'beid';
 }
 export const STILE: Record<StilId, { name: string; text: string; tipp: string }> = {
   allround: { name: 'Allrounder', text: 'Spielt alles ordentlich, nichts überragend.', tipp: 'Finde früh heraus, welche Seite fehleranfälliger ist, und spiele die großen Punkte dorthin.' },

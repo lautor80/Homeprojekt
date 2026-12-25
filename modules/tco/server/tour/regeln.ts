@@ -12,6 +12,10 @@ export const P_TOUR = { edit: 'tco.tour:edit', pflege: 'tco.tour:pflege' } as co
 
 /** Trainingspunkte aus Übungen: höchstens so viele je Woche */
 export const TRAINING_WOCHE = 6;
+/** Echtes Tennis: so viele Tage zurück sieht der Lauf nach */
+export const ECHT_TAGE = 14;
+/** Echtes Tennis: Form für einen Sieg im Spielbericht, Trainingspunkte für eine verbesserte LK */
+export const ECHT_SIEG_FORM = 2, ECHT_LK_PUNKTE = 2;
 /** So lange gilt ein Spiel nach dem Termin als „läuft“ (Dauer des Nachspielens); erst danach steht das Ergebnis im Tableau */
 export const SPIEL_MINUTEN = 30;
 /** Uhrzeit (Europe/Berlin) für Meldeschluss am Montag und für die Spiele der Runden */
@@ -26,6 +30,8 @@ const BERLIN = new Intl.DateTimeFormat('sv-SE', {
 });
 /** Kalendertag in Berlin als JJJJ-MM-TT */
 export const berlinTag = (d: Date): string => BERLIN.format(d).slice(0, 10);
+/** Uhrzeit in Berlin als HH:MM */
+export const berlinUhrzeit = (d: Date): string => BERLIN.format(d).slice(11, 16);
 /** Zeitpunkt „Tag, volle Stunde“ nach Berliner Uhr (Sommer- und Winterzeit) */
 export function berlinZeit(tag: string, stunde = ABEND): Date {
   const roh = Date.parse(`${tag}T${String(stunde).padStart(2, '0')}:00:00Z`);

@@ -1,7 +1,8 @@
 import { RUNDEN_NAME, feldGroesse, turnierDerWoche, type Aussehen, type Kategorie, type TourSpieler } from '../../web/tennis/tour/regeln.js';
-import type { DuellErgebnis, DuellOpt } from '../../web/tennis/tour/duell.js';
+import { MOTOR_VERSION, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
 import type { PlanId } from '../../web/tennis/logik/spieler.js';
 import { DB, type Db } from '../verein.js';
+import { liveStelle, naechstesSpiel, planVon, wechselUebrig } from './ablauf.js';
 import { SPIEL_MINUTEN, meldeschluss, nachSpiel, plusTage } from './regeln.js';
 
 /**
@@ -67,7 +68,7 @@ export async function kalender(woche: string, zurueck: number, voraus: number, i
 }
 
 export const spielFelder = () => DB`g.id::text as id, g.turnier_id::text as turnier_id, g.runde, g.pos, g.a_spieler::text as a_spieler, g.a_cpu, g.a_name, g.a_gesetzt,
-  g.b_spieler::text as b_spieler, g.b_cpu, g.b_name, g.b_gesetzt, g.termin, g.duell, g.ergebnis, g.sieger, g.status`;
+  g.b_spieler::text as b_spieler, g.b_cpu, g.b_name, g.b_gesetzt, g.termin, g.duell, g.ergebnis, g.sieger, g.status, g.stand`;
 const sichtbarFertig = (g: Zeile, jetzt: Date) => g.status === 'fertig' && nachSpiel(g.termin as Date) <= jetzt;
 /** Ist die Seite eines Spiels schon zu sehen? In späteren Runden erst, wenn das Spiel davor im Tableau entschieden ist. */
 function seiteSichtbar(g: Zeile, seite: 0 | 1, alle: Map<string, Zeile>, jetzt: Date): boolean {
@@ -108,7 +109,23 @@ export async function meinSpiel(ich: string, jetzt: Date, db: Db = DB): Promise<
   return k.a?.ich || k.b?.ich ? k : null;
 }
 
-/** Ein Spiel zum Zuschauen: Eingaben des Duells ab Spielbeginn, Ergebnis sobald gerechnet */
+/**
+ * Taktikwechsel – nur für das eigene laufende Spiel: wie viele Wechsel übrig sind, ob an der Live-Stelle noch einer wirkt,
+ * und der Matchplan, der zuletzt gilt. Solange das Ergebnis noch gerechnet wird, gilt der Wechsel als möglich.
+ */
+function wechselSicht(g: Zeile, k: SpielKurz, jetzt: Date): { uebrig: number; moeglich: boolean; plan: PlanId } | null {
+  const seite = k.a?.ich ? 0 : k.b?.ich ? 1 : null, duell = g.duell as DuellOpt | null;
+  if (seite === null || k.status !== 'laeuft' || !duell) return null;
+  const e = g.status === 'fertig' ? (g.ergebnis as DuellErgebnis | null) : null, uebrig = wechselUebrig(duell, seite);
+  const offen = !e || (Array.isArray(e.spielEnde) && naechstesSpiel(e, liveStelle(g.termin as Date, jetzt)) !== null);
+  return { uebrig, moeglich: uebrig > 0 && duell.version === MOTOR_VERSION && offen, plan: planVon(duell, seite) };
+}
+
+/**
+ * Ein Spiel zum Zuschauen: Eingaben des Duells ab Spielbeginn, Ergebnis sobald gerechnet. `stand` zählt jedes Neurechnen
+ * (Taktikwechsel); `nachspielbar` ist false, wenn das Spiel mit einer anderen Version des Motors gerechnet wurde – dann
+ * gilt nur das gespeicherte Ergebnis.
+ */
 export async function spielLesen(id: string, ich: string | null, jetzt: Date, db: Db = DB) {
   const [g] = await db`select ${spielFelder()} from tco.tour_spiele g where g.id = ${id}` as unknown as Zeile[];
   if (!g) return null;
@@ -125,5 +142,8 @@ export async function spielLesen(id: string, ich: string | null, jetzt: Date, db
     aussehen: [aussehen(g.a_spieler, k.a), aussehen(g.b_spieler, k.b)] as [Aussehen | null, Aussehen | null],
     duell: begonnen ? (g.duell as DuellOpt | null) : null,
     ergebnis: begonnen && g.status === 'fertig' ? (g.ergebnis as DuellErgebnis | null) : null,
+    stand: g.stand as number,
+    nachspielbar: !begonnen || !g.duell || (g.duell as DuellOpt).version === MOTOR_VERSION,
+    wechsel: wechselSicht(g, k, jetzt),
   };
 }

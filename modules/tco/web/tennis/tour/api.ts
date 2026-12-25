@@ -2,7 +2,7 @@ import { api } from '@core/api';
 import type { PlanId } from '../logik/spieler';
 import { TCO } from '../../util';
 import type { DuellErgebnis, DuellOpt } from './duell';
-import type { Aussehen, Kategorie, TourSpieler, WertId } from './regeln';
+import type { Aussehen, Erfolge, Kategorie, TourSpieler, TrainerId, WertId } from './regeln';
 
 /**
  * Club-Tour – Antworten der Server-API (`${TCO}/tour`, Recht tco.tour:edit) und die Aufrufe dazu.
@@ -25,14 +25,26 @@ export interface TurnierVoll extends TurnierKurz { runden: number; spiele: Spiel
 export interface SpielVoll {
   id: string; turnier: TurnierKurz; runde: number; termin: string; status: SpielStatus; namen: [string, string];
   aussehen: [Aussehen | null, Aussehen | null]; /** erst ab Spielbeginn */ duell: DuellOpt | null; ergebnis: DuellErgebnis | null;
+  /** zählt bei jedem Neurechnen hoch (Matchplan-Wechsel) */ stand: number;
+  /** false: mit einer älteren Fassung des Motors gerechnet – nur das gespeicherte Ergebnis zeigen */ nachspielbar: boolean;
+  /** nur für das eigene laufende Spiel: Wechsel des Matchplans */ wechsel: SpielWechsel | null;
 }
+export interface SpielWechsel { /** so viele Wechsel sind noch übrig */ uebrig: number; /** false: keiner übrig oder das Spiel ist an der Live-Stelle schon vorbei */ moeglich: boolean; /** Plan, der gerade gilt */ plan: PlanId }
+/** Gutschrift aus echtem Tennis: gespielte Platzbuchung, Trainerstunde, Sieg im Spielbericht, verbesserte LK */
+export interface EchtZeile { art: 'buchung' | 'trainer' | 'sieg' | 'lk'; /** JJJJ-MM-TT */ tag: string; text: string; /** Trainingspunkte */ punkte: number; form: number }
+export interface EchtStand { /** Trainingspunkte dieser Woche aus Buchungen und Trainerstunden */ woche: number; hoechstens: number; /** letzte 14 Tage */ liste: EchtZeile[] }
 export interface TourStand {
   /** false: dem Benutzer ist kein Mitglied zugeordnet – er kann nicht mitspielen */ mitglied: boolean;
   spieler: TourSpieler | null; /** 0..100 */ kraft: number; /** −10..+10 */ form: number; punkteFrei: number;
   woche: { gesammelt: number; hoechstens: number }; rang: number | null; ranglistenPunkte: number; titel: number;
   bilanz: [number, number]; /** Turnier der laufenden Woche */ turnier: TurnierKurz | null; naechstes: TurnierKurz | null;
   /** nächstes oder gerade laufendes eigenes Spiel */ meinSpiel: SpielKurz | null;
+  trainer: TrainerId | null; /** ISO-Datum: frühestens dann darf der Trainer wieder gewechselt werden */ trainerWechselAb: string | null;
+  erfolge: Erfolge; /** Kennungen der freigeschalteten Outfits */ outfits: string[]; echt: EchtStand;
 }
+export interface TrainerAntwort { ok: boolean; trainer: TrainerId; trainerWechselAb: string | null }
+/** Zeile der Pflege (Recht tco.tour:pflege): Tour-Spieler mit seinem Mitglied */
+export interface PflegeSpieler { mitglied_id: string; mitglied: string | null; name: string; angelegt_am: string }
 export interface RangZeile { platz: number; vorher: number | null; name: string; /** Anzeigename des Mitglieds oder „CPU“ */ mitglied: string; punkte: number; turniere: number; ich: boolean }
 export interface TrainingAntwort { punkt: boolean; gesammelt: number }
 
@@ -48,6 +60,12 @@ export const tourApi = {
   melden: (id: string, plan: PlanId) => api.post<unknown>(`${T}/turnier/${encodeURIComponent(id)}/meldung`, { plan }),
   abmelden: (id: string) => api.del<unknown>(`${T}/turnier/${encodeURIComponent(id)}/meldung`),
   spiel: (id: string) => api.get<SpielVoll>(`${T}/spiel/${encodeURIComponent(id)}`),
+  spielStand: (id: string) => api.get<{ stand: number }>(`${T}/spiel/${encodeURIComponent(id)}/stand`),
+  /** Matchplan im eigenen laufenden Spiel wechseln; die Antwort ist das neu gerechnete Spiel */
+  wechsel: (id: string, plan: PlanId) => api.post<SpielVoll>(`${T}/spiel/${encodeURIComponent(id)}/wechsel`, { plan }),
+  trainer: (trainer: TrainerId) => api.post<TrainerAntwort>(`${T}/trainer`, { trainer }),
+  pflegeSpieler: () => api.get<PflegeSpieler[]>(`${T}/pflege/spieler`),
+  pflegeName: (mitglied_id: string, name: string) => api.put<{ ok: boolean; name: string }>(`${T}/pflege/name`, { mitglied_id, name }),
   rangliste: () => api.get<RangZeile[]>(`${T}/rangliste`),
 };
 
@@ -60,6 +78,9 @@ const KURZ = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit'
 export const termin = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${TAG.format(d)} Uhr`; };
 /** „Mo., 28.12.“ */
 export const tagKurz = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : KURZ.format(d); };
+const DATUM = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
+/** „28.12.2026“ aus einem ISO-Datum oder einer ISO-Zeit */
+export const datum = (iso: string): string => { const d = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso); return Number.isNaN(d.getTime()) ? '' : DATUM.format(d); };
 /** „21.12.“ aus JJJJ-MM-TT */
 export const wocheKurz = (mo: string): string => `${mo.slice(8, 10)}.${mo.slice(5, 7)}.`;
 /** Punkte mit Tausenderpunkt */

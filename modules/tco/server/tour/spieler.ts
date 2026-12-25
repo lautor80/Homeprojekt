@@ -1,17 +1,24 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Tx } from '../../../../server/src/db.js';
-import { HOECHST_WERT, WERT_NAME, freischaltbar, knoten, preis, type Aussehen, type TourSpieler, type WertId } from '../../web/tennis/tour/regeln.js';
+import {
+  HOECHST_WERT, OUTFIT_BEDINGUNG, TRAINER, TRAINER_SPERRE_TAGE, WERT_NAME, freischaltbar, gruppeVon, knoten, preis,
+  type Aussehen, type Erfolge, type TourSpieler, type TrainerId, type WertId,
+} from '../../web/tennis/tour/regeln.js';
 import { UEBUNGEN } from '../../web/tennis/logik/uebungen.js';
 import { DB, type Db } from '../verein.js';
-import { TRAINING_WOCHE, berlinTag, namePruefen, neuPruefen, plusTage, wocheVon } from './regeln.js';
+import { SPIEL_MINUTEN, TRAINING_WOCHE, berlinTag, namePruefen, neuPruefen, plusTage, wocheVon } from './regeln.js';
 
 /**
  * Club-Tour – der Tour-Spieler eines Mitglieds: anlegen, Name und Aussehen ändern, Werte steigern, Skills freischalten,
- * Trainingspunkte aus Übungen. Genau ein Spieler je Mitglied (Adressnummer aus tco.mitglied_benutzer).
+ * Trainingspunkte aus Übungen, Trainer wählen, Erfolge und freigeschaltete Outfits. Genau ein Spieler je Mitglied
+ * (Adressnummer aus tco.mitglied_benutzer).
  */
-export interface SpielerZeile { id: string; adrnr: string; name: string; daten: TourSpieler; kraft: number; form: number; punkte_frei: number; kraft_stand: string }
+export interface SpielerZeile {
+  id: string; adrnr: string; name: string; daten: TourSpieler; kraft: number; form: number; punkte_frei: number; kraft_stand: string;
+  trainer: TrainerId | null; trainer_seit: string | null;
+}
 // als Funktion: beim Laden des Moduls ist DB (verein.ts) im Importkreis noch nicht bereit
-const felder = () => DB`id::text as id, adrnr, name, daten, kraft, form, punkte_frei, kraft_stand::text as kraft_stand`;
+const felder = () => DB`id::text as id, adrnr, name, daten, kraft, form, punkte_frei, kraft_stand::text as kraft_stand, trainer, trainer_seit::text as trainer_seit`;
 
 /** Adressnummer des Mitglieds, dem der Benutzer zugeordnet ist */
 export async function mitgliedVon(benutzerId: string | null, db: Db = DB): Promise<string | null> {
@@ -44,15 +51,44 @@ async function umbenennen(tx: Tx, s: SpielerZeile, name: string, daten: TourSpie
   await tx`update tco.tour_spiele set b_name = ${name} where b_spieler = ${s.id}`;
 }
 
+// ---------- Erfolge und Outfits ----------
+export const KEINE_ERFOLGE: Erfolge = { siege: 0, turniere: 0, halbfinale: 0, titel: 0 };
+/**
+ * Erfolge eines Spielers – nur was im Tableau schon sichtbar ist (wie Bilanz und Rangliste): gewonnene Spiele, gespielte
+ * Turniere (mit Wertung), erreichte Halbfinals (Sieg in der Runde davor) und Turniersiege.
+ */
+export async function erfolgeLesen(spielerId: string, jetzt: Date, db: Db = DB): Promise<Erfolge> {
+  const sichtbar = new Date(jetzt.getTime() - SPIEL_MINUTEN * 60000);
+  const [[g], [p]] = await Promise.all([
+    db`select count(*)::int as siege, count(distinct g.turnier_id) filter (where g.runde >= t.runden - 3)::int as halbfinale
+         from tco.tour_spiele g join tco.tour_turniere t on t.id = g.turnier_id
+        where g.status = 'fertig' and g.termin <= ${sichtbar} and ((g.a_spieler = ${spielerId} and g.sieger = 0) or (g.b_spieler = ${spielerId} and g.sieger = 1))`,
+    db`select count(*)::int as turniere, count(*) filter (where sieg)::int as titel from tco.tour_punkte where spieler_id = ${spielerId} and sichtbar_ab <= ${jetzt}`,
+  ]);
+  return { siege: g.siege as number, turniere: p.turniere as number, halbfinale: g.halbfinale as number, titel: p.titel as number };
+}
+/** Kennungen der freigeschalteten Outfits */
+export const outfitsFrei = (e: Erfolge): string[] => Object.keys(OUTFIT_BEDINGUNG).filter((k) => OUTFIT_BEDINGUNG[k].frei(e));
+/** Fehlertext, wenn das Outfit eine Bedingung hat, die noch nicht erfüllt ist */
+function outfitGesperrt(outfit: string, e: Erfolge): string | null {
+  const b = OUTFIT_BEDINGUNG[outfit];
+  return b && !b.frei(e) ? `Dieses Outfit ist noch gesperrt: ${b.text}.` : null;
+}
+
 /**
  * Anlegen (Werte ab dem Startwert, Steigerungen aus dem Startguthaben, keine Skills, höchstens drei Züge) oder – wenn es
- * den Spieler schon gibt – nur Name und Aussehen ändern.
+ * den Spieler schon gibt – nur Name und Aussehen ändern. Ein Outfit, das erst durch Erfolge frei wird, lehnt der Server
+ * ab; beim Anlegen sind deshalb nur die freien wählbar. Ein schon getragenes Outfit darf bleiben.
  */
-export async function spielerSichern(tx: Tx, adrnr: string, eingabe: TourSpieler, heute: string): Promise<void> {
+export async function spielerSichern(tx: Tx, adrnr: string, eingabe: TourSpieler, heute: string, jetzt: Date = new Date()): Promise<void> {
   // zwei gleichzeitige Anlagen desselben Mitglieds nacheinander
   await tx`select pg_advisory_xact_lock(hashtext(${`tco.tour:${adrnr}`}))`;
   const alt = await spielerLesen(adrnr, tx, true);
   const name = await nameFrei(tx, eingabe.name, alt?.id ?? null);
+  if (eingabe.aussehen.outfit !== alt?.daten.aussehen.outfit) {
+    const gesperrt = outfitGesperrt(eingabe.aussehen.outfit, alt ? await erfolgeLesen(alt.id, jetzt, tx) : KEINE_ERFOLGE);
+    if (gesperrt) throw new BusinessError(gesperrt);
+  }
   if (alt) return umbenennen(tx, alt, name, { ...alt.daten, aussehen: eingabe.aussehen as Aussehen });
   const p = neuPruefen(eingabe);
   if ('fehler' in p) throw new BusinessError(p.fehler);
@@ -72,10 +108,25 @@ export async function nameSetzen(tx: Tx, adrnr: string, roh: string): Promise<st
 export async function steigern(tx: Tx, adrnr: string, wert: WertId): Promise<void> {
   const s = braucht(await spielerLesen(adrnr, tx, true)), jetzt = s.daten.werte[wert];
   if (jetzt >= HOECHST_WERT) throw new BusinessError(`${WERT_NAME[wert]} ist schon auf dem Höchstwert.`);
-  const p = preis(jetzt);
+  // der eigene Trainer macht Fähigkeiten seiner Gruppe einen Punkt billiger
+  const p = preis(jetzt, !!s.trainer && gruppeVon(wert) === s.trainer);
   if (p > s.punkte_frei) throw new BusinessError(`Dafür brauchst du ${p} Trainingspunkt${p === 1 ? '' : 'e'} – du hast ${s.punkte_frei}.`);
   const daten = { ...s.daten, werte: { ...s.daten.werte, [wert]: jetzt + 1 } };
   await tx`update tco.tour_spieler set daten = ${tx.json(daten as never)}, punkte_frei = punkte_frei - ${p}, geaendert_am = now() where id = ${s.id}`;
+}
+
+/** frühester Tag für einen Trainerwechsel (JJJJ-MM-TT); null ohne Trainer */
+export const trainerWechselAb = (s: Pick<SpielerZeile, 'trainer' | 'trainer_seit'> | null): string | null =>
+  (s?.trainer && s.trainer_seit ? plusTage(s.trainer_seit, TRAINER_SPERRE_TAGE) : null);
+/** Trainer wählen; ein anderer Trainer geht frühestens 28 Tage nach der letzten Wahl */
+export async function trainerWaehlen(tx: Tx, adrnr: string, trainer: TrainerId, heute: string): Promise<void> {
+  const s = braucht(await spielerLesen(adrnr, tx, true));
+  if (s.trainer === trainer) return;
+  const ab = trainerWechselAb(s);
+  if (ab && heute < ab) {
+    throw new BusinessError(`Deinen Trainer (${TRAINER[s.trainer!].name}) kannst du erst ab dem ${ab.slice(8, 10)}.${ab.slice(5, 7)}.${ab.slice(0, 4)} wechseln.`);
+  }
+  await tx`update tco.tour_spieler set trainer = ${trainer}, trainer_seit = ${heute}::date, geaendert_am = now() where id = ${s.id}`;
 }
 
 export async function skillFreischalten(tx: Tx, adrnr: string, id: string): Promise<void> {

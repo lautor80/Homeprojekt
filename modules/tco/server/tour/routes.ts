@@ -3,18 +3,23 @@ import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { sql, type Tx } from '../../../../server/src/db.js';
-import { ALLE_WERTE, type TourSpieler, type WertId } from '../../web/tennis/tour/regeln.js';
-import { anstossen, einfrieren, kraftAm, uhr } from './ablauf.js';
+import { ALLE_WERTE, ECHT_WOCHE, TRAINER, type TourSpieler, type TrainerId, type WertId } from '../../web/tennis/tour/regeln.js';
+import { anstossen, einfrieren, kraftAm, planWechseln, uhr } from './ablauf.js';
+import { echtLesen } from './echt.js';
 import { rangliste } from './rangliste.js';
 import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, TRAINING_WOCHE, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
 import { geplant, kalender, meinSpiel, spielLesen, spieleLesen, turniereLesen, type TurnierKurz } from './sicht.js';
-import { gesammelt, mitgliedVon, nameSetzen, skillFreischalten, spielerLesen, spielerSichern, steigern, trainingMelden } from './spieler.js';
+import {
+  KEINE_ERFOLGE, erfolgeLesen, gesammelt, mitgliedVon, nameSetzen, outfitsFrei, skillFreischalten, spielerLesen, spielerSichern, steigern, trainerWaehlen,
+  trainerWechselAb, trainingMelden,
+} from './spieler.js';
 
 /**
  * App „Club-Tour“ (Mein Bereich): Saison mit einem K.-o.-Turnier je Woche. Jedes Mitglied hat genau einen Tour-Spieler,
  * meldet sich an und legt den Matchplan fest; der Server rechnet die Spiele (ablauf.ts), der Browser spielt sie nach.
- *  - tco.tour:edit   – GET /tour, PUT /tour/spieler, POST /tour/(steigern|skill|training), GET /tour/turniere,
- *                      GET /tour/turnier/:id, POST und DELETE /tour/turnier/:id/meldung, GET /tour/spiel/:id, GET /tour/rangliste
+ *  - tco.tour:edit   – GET /tour, PUT /tour/spieler, POST /tour/(steigern|skill|training|trainer), GET /tour/turniere,
+ *                      GET /tour/turnier/:id, POST und DELETE /tour/turnier/:id/meldung, GET /tour/spiel/:id,
+ *                      GET /tour/spiel/:id/stand, POST /tour/spiel/:id/wechsel, GET /tour/rangliste
  *  - tco.tour:pflege – GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern)
  * Keine Route nimmt für das eigene Spiel eine Adressnummer entgegen: Der Tour-Spieler hängt am Mitglied des Benutzers.
  */
@@ -49,20 +54,22 @@ export async function tourRoutes(app: FastifyInstance) {
       mitglied: !!adrnr, spieler: null as TourSpieler | null, kraft: 100, form: 0, punkteFrei: 0, woche: { gesammelt: 0, hoechstens: TRAINING_WOCHE },
       rang: null as number | null, ranglistenPunkte: 0, titel: 0, bilanz: [0, 0] as [number, number],
       turnier: t(woche), naechstes: t(plusTage(woche, 7)) ?? geplant(plusTage(woche, 7)), meinSpiel: null as Awaited<ReturnType<typeof meinSpiel>>,
+      trainer: null as TrainerId | null, trainerWechselAb: null as string | null, erfolge: KEINE_ERFOLGE, outfits: outfitsFrei(KEINE_ERFOLGE),
+      echt: { woche: 0, hoechstens: ECHT_WOCHE, liste: [] } as Awaited<ReturnType<typeof echtLesen>>,
     };
     if (!s) return leer;
     const sichtbar = new Date(jetzt.getTime() - SPIEL_MINUTEN * 60000);
-    const [[z], [ti], woch, spiel] = await Promise.all([
+    const [[z], erfolge, woch, spiel, echt] = await Promise.all([
       sql`select count(*) filter (where case when a_spieler = ${s.id} then sieger = 0 else sieger = 1 end)::int as siege, count(*)::int as alle
             from tco.tour_spiele where status = 'fertig' and termin <= ${sichtbar} and (a_spieler = ${s.id} or b_spieler = ${s.id})`,
-      sql`select count(*)::int as n from tco.tour_punkte where spieler_id = ${s.id} and sieg and sichtbar_ab <= ${jetzt}`,
-      gesammelt(s.id, jetzt), meinSpiel(s.id, jetzt),
+      erfolgeLesen(s.id, jetzt), gesammelt(s.id, jetzt), meinSpiel(s.id, jetzt), echtLesen(s.id, jetzt),
     ]);
     const r = rang.find((x) => x.spielerId === s.id);
     return {
       ...leer, spieler: s.daten, kraft: Math.round(kraftAm(s, berlinTag(jetzt))), form: s.form, punkteFrei: s.punkte_frei,
-      woche: { gesammelt: woch, hoechstens: TRAINING_WOCHE }, rang: r?.platz ?? null, ranglistenPunkte: r?.punkte ?? 0, titel: ti.n as number,
+      woche: { gesammelt: woch, hoechstens: TRAINING_WOCHE }, rang: r?.platz ?? null, ranglistenPunkte: r?.punkte ?? 0, titel: erfolge.titel,
       bilanz: [z.siege as number, (z.alle as number) - (z.siege as number)] as [number, number], meinSpiel: spiel,
+      trainer: s.trainer, trainerWechselAb: trainerWechselAb(s), erfolge, outfits: outfitsFrei(erfolge), echt,
     };
   });
 
@@ -70,7 +77,7 @@ export async function tourRoutes(app: FastifyInstance) {
     const adrnr = await mitglied(req), b = z.object({ spieler: spielerSchema }).parse(req.body);
     // nur Werte, die es gibt (zod lässt Unbekanntes fallen)
     const spieler = { ...b.spieler, werte: Object.fromEntries(ALLE_WERTE.map((w) => [w, b.spieler.werte[w]])) } as TourSpieler;
-    await change(req, (tx) => spielerSichern(tx, adrnr, spieler, berlinTag(uhr())), { action: 'TOUR_SPIELER' }).catch(doppelt);
+    await change(req, (tx) => spielerSichern(tx, adrnr, spieler, berlinTag(uhr()), uhr()), { action: 'TOUR_SPIELER' }).catch(doppelt);
     return { ok: true, spieler: (await spielerLesen(adrnr))!.daten };
   });
   app.post('/tour/steigern', recht, async (req) => {
@@ -84,6 +91,14 @@ export async function tourRoutes(app: FastifyInstance) {
     await trans((tx) => skillFreischalten(tx, adrnr, b.id));
     const s = (await spielerLesen(adrnr))!;
     return { ok: true, spieler: s.daten, punkteFrei: s.punkte_frei };
+  });
+  /** Trainer wählen (Technik, Körper, Kopf): Steigern in seiner Gruppe kostet einen Punkt weniger; Wechsel frühestens nach 28 Tagen */
+  app.post('/tour/trainer', recht, async (req) => {
+    const adrnr = await mitglied(req);
+    const b = z.object({ trainer: z.enum(Object.keys(TRAINER) as [TrainerId, ...TrainerId[]], { message: 'Diesen Trainer gibt es nicht.' }) }).parse(req.body);
+    await trans((tx) => trainerWaehlen(tx, adrnr, b.trainer, berlinTag(uhr())));
+    const s = (await spielerLesen(adrnr))!;
+    return { ok: true, trainer: s.trainer, trainerWechselAb: trainerWechselAb(s) };
   });
   // meldet der Simulator nach jeder Übung – ohne Tour-Spieler gibt es schlicht keinen Punkt
   app.post('/tour/training', recht, async (req) => {
@@ -153,6 +168,27 @@ export async function tourRoutes(app: FastifyInstance) {
     await einfrieren(id, jetzt);
     faul(req);
     const g = await spielLesen(id, s?.id ?? null, jetzt);
+    if (!g) throw new BusinessError('Dieses Spiel gibt es nicht.', 404);
+    return g;
+  });
+
+  /** leicht: zählt jedes Neurechnen – wer zuschaut, fragt regelmäßig nach und lädt das Spiel bei einer Änderung neu */
+  app.get('/tour/spiel/:id/stand', recht, async (req) => {
+    const { id } = pId.parse(req.params);
+    const [g] = await sql`select stand from tco.tour_spiele where id = ${id}`;
+    if (!g) throw new BusinessError('Dieses Spiel gibt es nicht.', 404);
+    return { stand: g.stand as number };
+  });
+  /**
+   * Taktikwechsel im eigenen laufenden Spiel (höchstens drei je Spiel): gilt ab dem nächsten Spiel (Game) nach der Stelle,
+   * an der die Live-Übertragung gerade ist – die bestimmt der Server. Das Spiel wird neu gerechnet; Antwort wie GET /tour/spiel/:id.
+   */
+  app.post('/tour/spiel/:id/wechsel', recht, async (req) => {
+    const { id } = pId.parse(req.params), b = z.object({ plan: z.enum(PLAN_IDS, { message: 'Bitte einen Matchplan wählen.' }) }).parse(req.body);
+    const s = await spielerLesen(await mitglied(req));
+    if (!s) throw new BusinessError('Lege zuerst deinen Tour-Spieler an.');
+    await planWechseln(id, s.id, b.plan, uhr());
+    const g = await spielLesen(id, s.id, uhr());
     if (!g) throw new BusinessError('Dieses Spiel gibt es nicht.', 404);
     return g;
   });

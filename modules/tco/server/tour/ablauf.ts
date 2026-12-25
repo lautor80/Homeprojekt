@@ -1,13 +1,15 @@
 import { randomInt } from 'node:crypto';
 import { sql, type Tx } from '../../../../server/src/db.js';
-import { ausspielen, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
+import { BusinessError } from '../../../../server/src/errors.js';
+import { MOTOR_VERSION, ausspielen, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
 import {
-  cpuSpieler, feldGroesse, formNach, kraftKosten, kraftProTag, profil, punkteFuer, rundenTage, setzOrdnung, turnierDerWoche, zufall,
-  type Kategorie, type TourSpieler,
+  FORM_MAX, LIVE_TEMPO, PLAENE, WECHSEL_MAX, cpuSpieler, feldGroesse, formNach, kraftKosten, kraftProTag, profil, punkteFuer, rundenTage, setzOrdnung,
+  turnierDerWoche, zufall, type Kategorie, type TourSpieler,
 } from '../../web/tennis/tour/regeln.js';
 import type { PlanId, Profil } from '../../web/tennis/logik/spieler.js';
 import type { FormatId } from '../../web/tennis/logik/zaehlen.js';
 import { DB, type Db } from '../verein.js';
+import { echtesTennis } from './echt.js';
 import { punkteStand } from './rangliste.js';
 import { CPU_NAMEN, berlinTag, berlinZeit, meldeschluss, nachSpiel, plusTage, tageZwischen, wocheVon } from './regeln.js';
 
@@ -19,6 +21,9 @@ import { CPU_NAMEN, berlinTag, berlinZeit, meldeschluss, nachSpiel, plusTage, ta
  *  4. Fällige Spiele: Eingaben einfrieren (Profile aus Spieler, Kraft, Form und Matchplan; Saat, Belag, Format),
  *     rechnen (`ausspielen`, nach jedem Punkt eine Pause für andere Anfragen), Sieger weitertragen, Punkte vergeben,
  *     Kraft und Form fortschreiben. Mit dem Finale ist das Turnier fertig.
+ *  5. Echtes Tennis gutschreiben (echt.ts) – je Spieler höchstens einmal am Tag.
+ * Dazu der Taktikwechsel im laufenden Spiel (`planWechseln`): hängt den Wechsel an die eingefrorenen Eingaben, rechnet das
+ * Spiel neu und ersetzt alles, was das erste Rechnen bewirkt hat. Er reiht sich in dieselbe Kette ein wie die Läufe.
  * Aufrufer: Job `tco.tour.lauf` und – ohne die Anfrage aufzuhalten – GET /tour und GET /tour/turnier/:id (`anstossen`).
  */
 export interface LaufOpt {
@@ -27,7 +32,7 @@ export interface LaufOpt {
   signal?: AbortSignal;
   log?: (text: string) => void;
 }
-export interface LaufErgebnis { angelegt: number; ausgelost: number; gerechnet: number; fertig: number }
+export interface LaufErgebnis { angelegt: number; ausgelost: number; gerechnet: number; fertig: number; echt: number }
 
 const trans = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => sql.begin((tx) => fn(tx as unknown as Tx)) as Promise<T>;
 const pause = () => new Promise<void>((r) => { setImmediate(r); });
@@ -135,7 +140,10 @@ const seiten = (g: Record<string, unknown>): [SeiteDb, SeiteDb] => [
   { spieler: g.b_spieler as string | null, cpu: g.b_cpu as Profil | null, name: g.b_name as string | null, gesetzt: g.b_gesetzt as number | null },
 ];
 const SPIEL = sql`id::text as id, turnier_id::text as turnier_id, runde, pos, a_spieler::text as a_spieler, a_cpu, a_name, a_gesetzt,
-  b_spieler::text as b_spieler, b_cpu, b_name, b_gesetzt, termin, saat, duell, ergebnis, sieger, status`;
+  b_spieler::text as b_spieler, b_cpu, b_name, b_gesetzt, termin, saat, duell, ergebnis, sieger, status, stand, gebucht`;
+/** was das Rechnen bei einem Tour-Spieler gebucht hat: abgezogene Kraft und Änderung der Form */
+interface Gebucht { kraft: number; form: number }
+const zehntel = (x: number) => Math.round(x * 10) / 10;
 
 /**
  * Spielbeginn: Eingaben des Duells einfrieren und speichern – daraus rechnet der Server, und der Browser spielt genau
@@ -166,29 +174,51 @@ export async function einfrieren(id: string, jetzt: Date, format: FormatId = ein
         namen.push(s.cpu?.name ?? s.name);
       }
     }
-    const duell: DuellOpt | null = profile[0] && profile[1] ? { saat: g.saat as number, profile: [profile[0], profile[1]], belag: BELAG, format } : null;
+    const duell: DuellOpt | null = profile[0] && profile[1] ? { saat: g.saat as number, profile: [profile[0], profile[1]], belag: BELAG, format, version: MOTOR_VERSION } : null;
     await tx`update tco.tour_spiele set status = 'laeuft', duell = ${duell ? tx.json(duell as never) : null}, a_name = ${namen[0]}, b_name = ${namen[1]} where id = ${id}`;
     return true;
   });
 }
 
-/** Ergebnis eintragen und alles Folgende in einer Transaktion: Kraft, Form, Punkte, nächste Runde bzw. Turnierende */
-async function abschliessen(id: string, ergebnis: DuellErgebnis | null, sieger: 0 | 1): Promise<{ fertig: boolean } | null> {
+/**
+ * Ergebnis eintragen und alles Folgende in einer Transaktion: Kraft, Form, Punkte, nächste Runde bzw. Turnierende.
+ * Mit `ersatz` (Taktikwechsel) wird ein schon gerechnetes Spiel ersetzt: Die gebuchte Kraft und Form des ersten Rechnens
+ * werden zurückgenommen, die Punkte der beiden Seiten gelöscht und der Platz in der nächsten Runde neu besetzt. Das geht
+ * nur, solange der Stand noch der gelesene ist und das Folgespiel nicht begonnen hat. null: nichts getan.
+ */
+async function abschliessen(id: string, ergebnis: DuellErgebnis | null, sieger: 0 | 1, ersatz?: { duell: DuellOpt; stand: number }): Promise<{ fertig: boolean } | null> {
   return trans(async (tx) => {
-    const [g] = await tx`update tco.tour_spiele set status = 'fertig', sieger = ${sieger}, ergebnis = ${ergebnis ? tx.json(ergebnis as never) : null}
-                          where id = ${id} and status <> 'fertig' returning ${SPIEL}`;
-    if (!g) return null;
+    const [g] = await tx`select ${SPIEL} from tco.tour_spiele where id = ${id} for update`;
+    if (!g || (ersatz ? g.status !== 'fertig' || g.stand !== ersatz.stand : g.status === 'fertig')) return null;
     const [t] = await tx`select id::text as id, woche::text as woche, kategorie, runden from tco.tour_turniere where id = ${g.turnier_id}`;
     const runde = g.runde as number, runden = t.runden as number, kat = t.kategorie as Kategorie, sichtbar = nachSpiel(g.termin as Date), paar = seiten(g);
+    const ziel = Math.floor((g.pos as number) / 2);
+    if (ersatz) {
+      const [folge] = await tx`select status from tco.tour_spiele where turnier_id = ${t.id} and runde = ${runde + 1} and pos = ${ziel} for update`;
+      if (folge && folge.status !== 'offen') throw new BusinessError('Die nächste Runde hat schon begonnen – der Matchplan lässt sich nicht mehr wechseln.');
+      // Punkte aus dem ersten Rechnen: die des Verlierers, im Finale auch die des Siegers
+      for (const s of paar) {
+        if (s.spieler) await tx`delete from tco.tour_punkte where turnier_id = ${t.id} and spieler_id = ${s.spieler}`;
+        else if (s.cpu) await tx`delete from tco.tour_punkte where turnier_id = ${t.id} and cpu_name = ${s.cpu.name}`;
+      }
+    }
+    const alt = (g.gebucht as (Gebucht | null)[] | null) ?? [null, null], gebucht: (Gebucht | null)[] = [null, null];
     if (ergebnis) {
       for (const [i, s] of paar.entries()) {
         if (!s.spieler) continue;
         const [p] = await tx`select daten, kraft, form from tco.tour_spieler where id = ${s.spieler} for update`;
         const d = p.daten as TourSpieler;
-        await tx`update tco.tour_spieler set kraft = ${Math.max(0, (p.kraft as number) - kraftKosten(ergebnis.saetze.length, ergebnis.spiele, d))},
-                                             form = ${formNach(p.form as number, i === sieger, d)} where id = ${s.spieler}`;
+        // Stand ohne dieses Spiel (beim ersten Rechnen ist nichts zurückzunehmen)
+        const kraft0 = Math.min(100, (p.kraft as number) + (alt[i]?.kraft ?? 0));
+        const form0 = Math.max(-FORM_MAX, Math.min(FORM_MAX, zehntel((p.form as number) - (alt[i]?.form ?? 0))));
+        const kraft = Math.max(0, kraft0 - kraftKosten(ergebnis.saetze.length, ergebnis.spiele, d)), form = formNach(form0, i === sieger, d);
+        await tx`update tco.tour_spieler set kraft = ${kraft}, form = ${form} where id = ${s.spieler}`;
+        gebucht[i] = { kraft: kraft0 - kraft, form: zehntel(form - form0) };
       }
     }
+    await tx`update tco.tour_spiele set status = 'fertig', sieger = ${sieger}, ergebnis = ${ergebnis ? tx.json(ergebnis as never) : null},
+                                        gebucht = ${tx.json(gebucht as never)} where id = ${id}`;
+    if (ersatz) await tx`update tco.tour_spiele set duell = ${tx.json(ersatz.duell as never)}, stand = stand + 1 where id = ${id}`;
     const werten = async (s: SeiteDb, gewonnen: number) => {
       if (!s.spieler && !s.cpu) return;
       await tx`insert into tco.tour_punkte (turnier_id, woche, spieler_id, cpu_name, punkte, runden_gewonnen, sieg, sichtbar_ab)
@@ -198,7 +228,7 @@ async function abschliessen(id: string, ergebnis: DuellErgebnis | null, sieger: 
     const gewinner = paar[sieger];
     await werten(paar[sieger === 0 ? 1 : 0], runde);
     if (runde < runden - 1) {
-      const oben = (g.pos as number) % 2 === 0, ziel = Math.floor((g.pos as number) / 2), cpu = gewinner.cpu ? tx.json(gewinner.cpu as never) : null;
+      const oben = (g.pos as number) % 2 === 0, cpu = gewinner.cpu ? tx.json(gewinner.cpu as never) : null;
       if (oben) await tx`update tco.tour_spiele set a_spieler = ${gewinner.spieler}, a_cpu = ${cpu}, a_name = ${gewinner.name}, a_gesetzt = ${gewinner.gesetzt} where turnier_id = ${t.id} and runde = ${runde + 1} and pos = ${ziel}`;
       else await tx`update tco.tour_spiele set b_spieler = ${gewinner.spieler}, b_cpu = ${cpu}, b_name = ${gewinner.name}, b_gesetzt = ${gewinner.gesetzt} where turnier_id = ${t.id} and runde = ${runde + 1} and pos = ${ziel}`;
       return { fertig: false };
@@ -244,17 +274,66 @@ export async function spieleRechnen(jetzt: Date, opt: LaufOpt = {}): Promise<{ g
   return { gerechnet, fertig };
 }
 
+/** Läufe und Taktikwechsel in diesem Prozess nacheinander */
+let kette: Promise<unknown> = Promise.resolve();
+
+// ---------- Taktikwechsel im laufenden Spiel ----------
+/** Stelle der Live-Übertragung in Sekunden Spielzeit: seit dem Termin vergangene Zeit mal Tempo des Nachspielens */
+export const liveStelle = (termin: Date, jetzt: Date): number => Math.max(0, (jetzt.getTime() - termin.getTime()) / 1000) * LIVE_TEMPO;
+/**
+ * Nummer des Spiels (Game), ab dem ein Wechsel an dieser Stelle gilt: das nächste nach dem gerade laufenden.
+ * null: Dann ist das Match zu Ende oder im letzten Spiel – ein Wechsel hätte keine Wirkung mehr.
+ */
+export function naechstesSpiel(e: Pick<DuellErgebnis, 'spielEnde'>, stelle: number): number | null {
+  const vorbei = e.spielEnde.filter((ende) => ende <= stelle).length;
+  return vorbei + 1 < e.spielEnde.length ? vorbei + 1 : null;
+}
+/** Matchplan, den eine Seite zuletzt spielt (nach allen Wechseln) */
+export const planVon = (d: DuellOpt, seite: 0 | 1): PlanId => (d.wechsel ?? []).filter((w) => w.seite === seite).at(-1)?.plan ?? d.profile[seite].plan ?? 'sicher';
+export const wechselUebrig = (d: DuellOpt, seite: 0 | 1): number => Math.max(0, WECHSEL_MAX - (d.wechsel ?? []).filter((w) => w.seite === seite).length);
+
+async function wechselSchritt(id: string, spielerId: string, plan: PlanId, jetzt: Date): Promise<void> {
+  // noch nicht gerechnet (Spielbeginn gerade eben): erst das Spiel rechnen – der Wechsel braucht den Verlauf
+  await spielRechnen(id, jetzt);
+  const [g] = await sql`select ${SPIEL} from tco.tour_spiele where id = ${id}`;
+  if (!g) throw new BusinessError('Dieses Spiel gibt es nicht.', 404);
+  const seite = g.a_spieler === spielerId ? 0 : g.b_spieler === spielerId ? 1 : null, termin = g.termin as Date;
+  if (seite === null) throw new BusinessError('Den Matchplan wechselst du nur in deinem eigenen Spiel.');
+  if (g.status !== 'fertig' || termin > jetzt || nachSpiel(termin) <= jetzt) throw new BusinessError('Dein Spiel läuft gerade nicht – den Matchplan wechselst du nur, solange es übertragen wird.');
+  const duell = g.duell as DuellOpt | null, ergebnis = g.ergebnis as DuellErgebnis | null;
+  if (!duell || !ergebnis) throw new BusinessError('Dieses Spiel wurde kampflos gewertet.');
+  if (duell.version !== MOTOR_VERSION || !Array.isArray(ergebnis.spielEnde)) throw new BusinessError('Dieses Spiel wurde mit einer älteren Version gerechnet – ein Wechsel ist hier nicht möglich.');
+  if (!wechselUebrig(duell, seite)) throw new BusinessError(`Du hast den Matchplan in diesem Spiel schon ${WECHSEL_MAX}-mal gewechselt.`);
+  if (planVon(duell, seite) === plan) throw new BusinessError(`„${PLAENE[plan].name}“ spielst du schon.`);
+  const abSpiel = naechstesSpiel(ergebnis, liveStelle(termin, jetzt));
+  if (abSpiel === null) throw new BusinessError('Das Spiel ist an dieser Stelle schon entschieden – ein Wechsel wirkt nicht mehr.');
+  const neu: DuellOpt = { ...duell, wechsel: [...(duell.wechsel ?? []), { seite, abSpiel, plan }] };
+  // gleiche Saat: bis zur Wechselstelle verläuft das Spiel wie zuvor
+  const e = await ausspielen(neu, pause);
+  if (!await abschliessen(id, e, e.sieger, { duell: neu, stand: g.stand as number })) throw new BusinessError('Das Spiel wurde gerade neu gerechnet – bitte versuche es noch einmal.');
+}
+/**
+ * Matchplan im eigenen laufenden Spiel wechseln – gilt ab dem nächsten Spiel (Game) nach der Stelle, an der die
+ * Live-Übertragung zum Zeitpunkt `jetzt` ist. Wartet auf laufende Läufe und andere Wechsel (dieselbe Kette).
+ */
+export function planWechseln(id: string, spielerId: string, plan: PlanId, jetzt: Date = uhr()): Promise<void> {
+  const p = kette.then(() => wechselSchritt(id, spielerId, plan, jetzt));
+  kette = p.then(() => undefined, () => undefined);
+  return p;
+}
+
 // ---------- Lauf ----------
 async function schritte(jetzt: Date, opt: LaufOpt): Promise<LaufErgebnis> {
   const angelegt = await turniereAnlegen(jetzt);
   await erholen(jetzt);
   const ausgelost = await auslosen(jetzt);
   const { gerechnet, fertig } = await spieleRechnen(jetzt, opt);
-  if (opt.log && (angelegt || ausgelost || gerechnet)) opt.log(`${angelegt} Turnier(e) angelegt, ${ausgelost} ausgelost, ${gerechnet} Spiel(e) gerechnet, ${fertig} Turnier(e) beendet.`);
-  return { angelegt, ausgelost, gerechnet, fertig };
+  // zuletzt: Ein Fehler in einer fremden Quelle (Buchungen, Spielberichte) hält die Turniere nicht auf
+  const echt = (await echtesTennis(jetzt)).gutschriften;
+  if (opt.log && (angelegt || ausgelost || gerechnet || echt)) opt.log(`${angelegt} Turnier(e) angelegt, ${ausgelost} ausgelost, ${gerechnet} Spiel(e) gerechnet, ${fertig} Turnier(e) beendet, ${echt} Gutschrift(en) aus echtem Tennis.`);
+  return { angelegt, ausgelost, gerechnet, fertig, echt };
 }
 
-let kette: Promise<unknown> = Promise.resolve();
 /** Alle fälligen Schritte – idempotent; Läufe in diesem Prozess warten aufeinander (Job und Anstoß aus der Oberfläche) */
 export function lauf(jetzt: Date = uhr(), opt: LaufOpt = {}): Promise<LaufErgebnis> {
   const p = kette.then(() => schritte(jetzt, { format: einst.format, ...opt }));

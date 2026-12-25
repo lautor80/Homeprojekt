@@ -24,12 +24,12 @@ Du: zuschauen, Trainingspunkte sammeln, Skills freischalten
 Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
 
 1. **Identität:** **Spielername** (3 bis 24 Zeichen, jeder Name kommt nur einmal vor), **Schlaghand**, **Rückhand** und bis zu drei **Charakterzüge**. **Weiter**.
-2. **Aussehen:** **Hautton**, **Haarfarbe**, **Frisur**, **Statur**, **Größe**, **Outfit** und **Schläger**. Rechts dreht sich die Figur, jede Änderung siehst du sofort. **Weiter**.
+2. **Aussehen:** **Hautton**, **Haarfarbe**, **Frisur**, **Statur**, **Größe**, **Outfit** und **Schläger**. Rechts dreht sich die Figur, jede Änderung siehst du sofort. Am Anfang sind zwei Outfits frei, die anderen tragen ein Schloss (siehe „Outfits freischalten“). **Weiter**.
 3. **Spielertyp:** **Spielstil** wählen und 40 Startpunkte auf die Fähigkeiten verteilen. **Spieler anlegen**.
 
 | Feld | Bedeutung |
 |---|---|
-| **Charakterzüge** | kleine Vorteile, zum Beispiel **Nervenstark** (besser im dritten Satz) oder **Erholt sich schnell** (Kraft kommt schneller zurück) |
+| **Charakterzüge** | kleine Vorteile, zum Beispiel **Nervenstark** (besser im entscheidenden Match-Tiebreak), **Kämpfer** (besser bei Satzrückstand) oder **Erholt sich schnell** (Kraft kommt schneller zurück) |
 | **Spielstil** | so legt dein Spieler seine Punkte an: Allrounder, Topspin-Spieler, Konterspieler, Draufgänger, Netzstürmer oder Slice-Künstler |
 | Startpunkte | Jede Fähigkeit beginnt bei 8 und geht bis 20. Die Stufen bis 12 kosten 1 Punkt, bis 16 kosten sie 2, darüber 3 Punkte |
 
@@ -43,9 +43,11 @@ Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
 |---|---|
 | Spielerkarte | deine Figur, dein Platz in der **Rangliste**, deine Punkte, die **Stärke** in Sternen, **Kraft** und **Form**, Titel und Bilanz |
 | **Fähigkeiten** | 17 Werte in den Gruppen **Technik**, **Körper** und **Kopf**. Der Knopf **+1** steigert einen Wert und zeigt, was das kostet |
+| **Trainer** | einer von drei Trainern. Seine Gruppe kostet beim Steigern weniger |
 | **Profil** | Netzdiagramm: Wo liegen die Stärken deines Spielers? |
 | **Nächstes Turnier** | Anmelden, Abmelden und **Matchplan** |
 | **Training diese Woche** | so viele Trainingspunkte hast du in dieser Woche schon gesammelt |
+| **Echtes Tennis** | Gutschriften für Platzbuchungen, Trainerstunden, Siege und eine bessere Leistungsklasse |
 | **Dein nächstes Spiel** | Gegner und Beginn. Läuft das Spiel oder ist es vorbei, öffnet **Zum Spiel** die 3D-Ansicht |
 
 - **Kraft:** Jede Runde kostet Kraft, lange Spiele mehr. Jeden Tag kommt etwas zurück. Ein müder Spieler läuft schlechter. Eine Woche Pause kann sich also lohnen.
@@ -57,7 +59,7 @@ Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
 
 - **So geht es:** Reiter **Mein Spieler** oder **Turniere**, beim Turnier einen **Matchplan** wählen, **Anmelden**.
 - **Bis wann:** Die Anmeldung ist bis Montag, 20 Uhr offen. Bis dahin kannst du dich mit **Abmelden** wieder austragen.
-- **Matchplan:** **Sicher von hinten**, **Druck auf die Rückhand**, **Ans Netz**, **Tempo machen** oder **Tempo rausnehmen**. Unter der Auswahl steht, was der Plan bewirkt. Vor jeder eigenen Runde kannst du ihn bis zum Spielbeginn ändern: **Matchplan speichern**.
+- **Matchplan:** **Sicher von hinten**, **Druck auf die Rückhand**, **Ans Netz**, **Tempo machen** oder **Tempo rausnehmen**. Unter der Auswahl steht, was der Plan bewirkt. Vor jeder eigenen Runde kannst du ihn bis zum Spielbeginn ändern: **Matchplan speichern**. Läuft dein Spiel schon, wechselst du ihn live (siehe „Matchplan live wechseln“).
 - **Wer darf:** wer das Recht *Club-Tour* hat und im Portal einem Mitglied zugeordnet ist.
 - **Danach:** Nach dem Meldeschluss wird ausgelost. Gesetzt wird nach der Rangliste. Freie Plätze im Tableau füllt der Computer mit erfundenen Gegnern (CPU).
 
@@ -74,8 +76,19 @@ Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
 ![Ein Spiel im Stadion: oben links der Spielstand, oben rechts Tempo, Pause, Ton und Schließen](bilder/club-tour-zuschauen.png)
 
 - **So geht es:** Im Tableau auf ein laufendes oder beendetes Spiel tippen, oder auf **Mein Spieler** bei deinem Spiel **Zum Spiel**. Das Spiel läuft in 3D über die ganze Fläche. Du kannst es anhalten und schneller laufen lassen. **Schließen** oder die Taste Esc bringt dich zurück.
-- **Live:** Läuft ein Spiel gerade, steigst du an der Stelle ein, an der es jetzt ist. Das Ergebnis steht erst nach dem Ende im Tableau.
+- **Live:** Läuft ein Spiel gerade, steigst du an der Stelle ein, an der es jetzt ist. Live läuft das Spiel in doppeltem Tempo, damit es in das Zeitfenster von 30 Minuten ab Spielbeginn passt. Das Ergebnis steht erst nach dem Ende im Tableau.
+- **Ältere Spiele:** Wird die Spielberechnung überarbeitet, lassen sich Spiele von davor nicht mehr nachspielen. Du siehst dann das Ergebnis mit der Statistik und dem Hinweis „Dieses Spiel stammt aus einer älteren Fassung und kann nicht mehr nachgespielt werden.“
 - **Gut zu wissen:** Du musst nicht dabei sein. Das Spiel findet auch ohne Zuschauer statt, und du kannst es dir später ansehen.
+
+### Matchplan live wechseln
+
+![Eigenes laufendes Spiel: oben die Leiste Matchplan mit Auswahl, Knopf und „noch 2 Wechsel“](bilder/club-tour-wechsel.png)
+
+- **So geht es:** Dein eigenes Spiel läuft gerade: **Zum Spiel**. Über dem Stadion steht die Leiste **Matchplan**. Einen anderen Plan wählen, **Matchplan wechseln**.
+- **Ab wann er gilt:** ab dem nächsten Spiel (Game) nach der Stelle, an der die Live-Übertragung gerade ist. Das laufende Spiel wird noch nach dem alten Plan zu Ende gespielt.
+- **Wie oft:** höchstens dreimal je Spiel. In der Leiste steht, wie viele Wechsel du noch hast („noch 2 Wechsel“).
+- **Danach:** Das Portal rechnet den Rest des Spiels neu und setzt die Übertragung an der Live-Stelle fort. Bis zum Wechsel bleibt jeder Punkt, wie er war. Zuschauer sehen kurz den Hinweis „Der Matchplan wurde gewechselt“.
+- **Gut zu wissen:** Der Wechsel geht nur im eigenen Spiel und nur, solange es live läuft. Ist das Spiel an der Live-Stelle schon zu Ende, ist kein Wechsel mehr möglich. Dein Gegner kann seinen Plan genauso wechseln.
 
 ### Trainingspunkte sammeln
 
@@ -86,7 +99,39 @@ Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
 ### Fähigkeiten steigern
 
 - **So geht es:** Reiter **Mein Spieler**, bei einer Fähigkeit **+1**. Auf dem Knopf steht der Preis in Trainingspunkten.
+- **Rabatt:** Fähigkeiten aus der Gruppe deines Trainers kosten 1 Punkt weniger. Der alte Preis steht durchgestrichen daneben.
 - **Danach:** Der Wert steigt sofort. Das lässt sich nicht rückgängig machen.
+
+### Trainer wählen
+
+![Karte Trainer: drei Trainer zur Wahl, der gewählte ist hervorgehoben, darunter die Sperre bis zum Datum](bilder/club-tour-trainer.png)
+
+- **So geht es:** Reiter **Mein Spieler**, Karte **Trainer**, einen der drei Trainer antippen. Dein Trainer ist hervorgehoben.
+- **Wirkung:** Das Steigern einer Fähigkeit aus seiner Gruppe kostet 1 Punkt weniger, mindestens aber 1 Punkt. Ohne Trainer gibt es keinen Rabatt.
+- **Wechseln:** frühestens 28 Tage nach der Wahl. Bis dahin steht unter den Trainern „Wechsel gesperrt bis“ mit dem Datum.
+
+| Trainer | Gruppe | Fähigkeiten |
+|---|---|---|
+| **Tessa Treffpunkt** | Technik | Aufschlag, Return, Vorhand, Rückhand, Volley, Topspin, Slice, Stopp |
+| **Kuno Kondition** | Körper | Tempo, Beinarbeit, Ausdauer, Erholung |
+| **Mira Matchball** | Kopf | Nerven, Übersicht, Taktik, Kampfgeist, Konzentration |
+
+### Echtes Tennis
+
+![Karte Echtes Tennis: Stand der Woche, was zählt, und die Gutschriften der letzten 14 Tage](bilder/club-tour-echt.png)
+
+Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal schreibt einmal am Tag von selbst gut. Du musst nichts melden.
+
+| Was zählt | Gutschrift |
+|---|---|
+| gespielte Platzbuchung (Freiplatz oder Halle), als Bucher oder Mitspieler | 1 Trainingspunkt |
+| Trainerstunde als Teilnehmer | 1 Trainingspunkt |
+| Sieg in einem Spielbericht (Einzel oder Doppel) | Form +2, einmal je Spiel |
+| verbesserte Leistungsklasse | 2 Trainingspunkte |
+
+- **Wo du es siehst:** Reiter **Mein Spieler**, Karte **Echtes Tennis**: die Gutschriften der letzten 14 Tage und der Stand der Woche („2 von 3 Punkten diese Woche“).
+- **Grenzen:** Buchungen und Trainerstunden bringen zusammen höchstens 3 Punkte in der Woche. Sie kommen zu den 6 Punkten aus dem Simulator dazu.
+- **Gut zu wissen:** Nur du siehst deine Gutschriften. Deine echte Leistungsklasse bestimmt nicht die Stärke deines Tour-Spielers.
 
 ### Skills freischalten
 
@@ -118,6 +163,30 @@ Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
 - **So geht es:** Reiter **Umkleide**, **Spielername** oder Aussehen ändern, **Speichern**.
 - **Danach:** Der neue Name steht im Tableau und in der Rangliste.
 
+### Outfits freischalten
+
+![Umkleide: freie Outfits und gesperrte Outfits mit Schloss und Bedingung](bilder/club-tour-umkleide.png)
+
+Zwei Outfits sind von Anfang an frei. Die anderen verdienst du dir auf der Tour. Ein gesperrtes Outfit trägt ein Schloss, darunter steht die Bedingung. Es lässt sich nicht wählen.
+
+| Outfit | So schaltest du es frei |
+|---|---|
+| **Vereinsshirt**, **Trainingsshirt weiß** | von Anfang an frei |
+| **Polo navy** | dein erstes Spiel gewinnen |
+| **Trainingsjacke** | 5 Turniere spielen |
+| **Heavyweight Hoodie grau** | ein Halbfinale erreichen |
+| **Meister-Trikot gold** | ein Turnier gewinnen |
+
+- **Fanshop:** Der Link **Im Fanshop ansehen** unter den Outfits öffnet den Fanshop des Vereins in einem neuen Tab. Dort gibt es die echte Vereinskollektion.
+
+### Spielernamen pflegen (Vorstand)
+
+![Reiter Pflege: Tabelle der Tour-Spieler mit Mitglied und dem Knopf Name ändern](bilder/club-tour-pflege.png)
+
+- **So geht es:** Reiter **Pflege**. Die Tabelle zeigt alle Tour-Spieler mit ihrem Mitglied. **Name ändern**, neuen Namen eintragen, **Speichern**.
+- **Wer darf:** wer das Recht *Club-Tour: Pflege* hat. Ohne dieses Recht fehlt der Reiter.
+- **Danach:** Der neue Name steht sofort im Tableau und in der Rangliste. Werte, Punkte und Ergebnisse bleiben, wie sie sind.
+
 ### Stadion-Ansicht
 
 - **So geht es:** Schalter **Stadion-Ansicht** rechts oben. Die App erscheint dann dunkel wie ein Stadion am Abend. Aufbau und Funktionen bleiben gleich.
@@ -128,4 +197,4 @@ Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
 - In der Rangliste stehen dein Spielername und dein Name als Mitglied. Der Vorstand kann einen unpassenden Spielernamen ändern.
 - Computergegner haben erfundene Namen und stehen als **CPU** im Tableau.
 - Ist deinem Benutzer kein Mitglied zugeordnet, kannst du keinen Spieler anlegen. Wende dich an den Vorstand.
-- Die Club-Tour ist ein Spiel. Mit deiner echten Leistungsklasse und den Medenspielen hat sie nichts zu tun.
+- Die Club-Tour ist ein Spiel. Echtes Tennis bringt deinem Spieler Trainingspunkte und Form (siehe „Echtes Tennis“). Seine Stärke hängt aber nicht an deiner echten Leistungsklasse.

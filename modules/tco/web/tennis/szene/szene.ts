@@ -28,7 +28,7 @@ export class Szene {
   private kamera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
   private welt!: Welt;
   private figuren!: [Figur, Figur];
-  private links: [boolean, boolean]; private look: [Aussehen | null, Aussehen | null];
+  private links: [boolean, boolean]; private look: [Aussehen | null, Aussehen | null]; private einhand: [boolean, boolean] = [false, false];
   private tv = false; private statisten: { f: Figur; z: FigurZustand }[] = [];
   private ball: THREE.Mesh; private ballSchatten: THREE.Mesh;
   private schweif: THREE.Mesh[] = []; private schweifOrte: THREE.Vector3[] = [];
@@ -94,11 +94,13 @@ export class Szene {
   }
   private figurenBauen() {
     for (const f of this.figuren ?? []) { this.szene.remove(f.wurzel); f.entsorgen(); }
-    const f = (i: 0 | 1) => new Figur(this.look[i] ? farbenAus(this.look[i]) : FARBEN[i], i === 0 ? -1 : 1, this.links[i]);
+    const f = (i: 0 | 1) => new Figur({ ...(this.look[i] ? farbenAus(this.look[i]) : FARBEN[i]), einhand: this.einhand[i] }, i === 0 ? -1 : 1, this.links[i]);
     this.figuren = [f(0), f(1)];
     this.szene.add(this.figuren[0].wurzel, this.figuren[1].wurzel);
   }
   haende(links: [boolean, boolean]) { this.links = links; this.figurenBauen(); }
+  /** einhändige Rückhand je Seite (Club-Tour) – nur Darstellung */
+  rueckhand(ein: [boolean, boolean]) { this.einhand = ein; this.figurenBauen(); }
   /** Aussehen beider Figuren neu setzen (null: Standardfigur) */
   aussehen(a: [Aussehen | null, Aussehen | null]) { this.look = a; this.figurenBauen(); }
   /** Fernsehkamera für das Zuschauen: tiefer und näher, schwenkt ruhig mit dem Ballwechsel mit */

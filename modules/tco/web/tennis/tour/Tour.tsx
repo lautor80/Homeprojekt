@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BusyIndicator, Button, Label, MessageStrip, Switch } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Label, MessageStrip, Option, Select, Switch } from '@ui5/webcomponents-react';
 import { AppPage } from '@core/components/AppPage';
-import { useSession } from '@core/session';
+import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { Anlegen, Umkleide } from './Anlegen';
 import { fehlerText, termin, tourApi, type SpielVoll, type TourStand } from './api';
 import { MeinSpieler } from './MeinSpieler';
 import { Rangliste } from './Rangliste';
+import type { PlanId } from '../logik/spieler';
+import { Pflege } from './Pflege';
+import { LIVE_TEMPO, PLAENE } from './regeln';
 import { Skills } from './Skills';
 import { Karte } from './teile';
 import { Turniere } from './Turniere';
@@ -20,31 +23,125 @@ import './tour.css';
  * dem Tennissimulator steigern Fähigkeiten und schalten Skills frei. Zwei Darstellungen mit gleichem Aufbau: hell im
  * Portal-Look und dunkel als „Stadion-Ansicht“ – umgeschaltet nur über CSS-Variablen am Wurzel-Element.
  */
-const REITER = { spieler: 'Mein Spieler', skills: 'Skills', turniere: 'Turniere', rangliste: 'Rangliste', umkleide: 'Umkleide' } as const;
+const REITER = { spieler: 'Mein Spieler', skills: 'Skills', turniere: 'Turniere', rangliste: 'Rangliste', umkleide: 'Umkleide', pflege: 'Pflege' } as const;
+/** Recht des Vorstands: Spielernamen ändern (Reiter „Pflege“) */
+const RECHT_PFLEGE = 'tco.tour:pflege';
 type ReiterId = keyof typeof REITER;
 const MERKER = 'tco.tour.ansicht';
-/** Live läuft ein Spiel in doppeltem Tempo, damit es in das Zeitfenster des Servers (30 Minuten) passt */
-const LIVE_TEMPO = 2;
 type Ansicht = 'hell' | 'dunkel';
 function ansichtLesen(): Ansicht {
   try { return localStorage.getItem(MERKER) === 'dunkel' ? 'dunkel' : 'hell'; } catch { return 'hell'; }
 }
 
-/** Spiel als Überlagerung über die ganze Fläche; Esc schließt */
-function Buehne({ v, onZu }: { v: SpielVoll; onZu: () => void }) {
+/** Spielzeit in Sekunden, die ein laufendes Spiel jetzt schon dauert (so rechnet auch der Server die Live-Stelle) */
+const liveStelle = (v: SpielVoll): number | undefined => (v.status === 'laeuft' ? Math.max(0, ((Date.now() - Date.parse(v.termin)) / 1000) * LIVE_TEMPO) : undefined);
+const STAND_FRAGEN_MS = 20_000;
+
+/** Ergebnis eines Spiels, das sich nicht mehr nachspielen lässt (ältere Fassung des Motors) */
+function ErgebnisKarte({ v, onZu }: { v: SpielVoll; onZu: () => void }) {
+  const e = v.ergebnis;
+  const zeile = (name: string, w: [number, number]) => <tr><td>{w[0]}</td><th scope="row">{name}</th><td>{w[1]}</td></tr>;
+  return (
+    <div className="tco-tennis tco-tour-buehne__karte">
+      <div className="tco-tennis__karte tco-tennis__karte--ende" data-sieg="true">
+        <span className="tco-tennis__leise">{v.turnier.name}</span>
+        {e ? (
+          <>
+            <strong>{v.namen[e.sieger]}</strong>
+            <span className="tco-tennis__leise">Sieg gegen {v.namen[e.sieger === 0 ? 1 : 0]}</span>
+            <p className="tco-tennis__ergebnis">{e.saetze.map((x) => `${x[0]}:${x[1]}`).join('  ')}</p>
+            <div className="portal-tabrahmen"><table className="tco-tennis__statistik">
+              <thead><tr><th scope="col">{v.namen[0]}</th><td /><th scope="col">{v.namen[1]}</th></tr></thead>
+              <tbody>
+                {zeile('Punkte', e.punkte)}{zeile('Asse', e.asse)}{zeile('Doppelfehler', e.doppelfehler)}{zeile('Gewinnschläge', e.gewinner)}{zeile('Fehler', e.fehler)}{zeile('Lange Ballwechsel', e.lange)}
+              </tbody>
+            </table></div>
+          </>
+        ) : <strong>{v.namen[0]} gegen {v.namen[1]}</strong>}
+        <p>Dieses Spiel stammt aus einer älteren Fassung und kann nicht mehr nachgespielt werden.</p>
+        <Button design="Emphasized" onClick={onZu}>Schließen</Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Spiel als Überlagerung über die ganze Fläche; Esc schließt. Läuft das Spiel gerade, fragt die Bühne alle 20 Sekunden nach,
+ * ob es neu gerechnet wurde (Matchplan-Wechsel), lädt es dann neu und setzt an der Live-Stelle fort. Im eigenen laufenden
+ * Spiel steht darüber die Leiste „Matchplan wechseln“. `Zuschauen` selbst weiß davon nichts: Es startet über `key` neu.
+ */
+function Buehne({ v: anfang, onZu }: { v: SpielVoll; onZu: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  // Einstieg in ein laufendes Spiel: so viele Sekunden sind seit dem Beginn vergangen (einmal beim Öffnen bestimmt)
-  const [ab] = useState(() => (v.status === 'laeuft' ? Math.max(0, ((Date.now() - Date.parse(v.termin)) / 1000) * LIVE_TEMPO) : undefined));
+  // `ab`: Einstieg in ein laufendes Spiel – einmal je Start bestimmt; `lauf` zählt die Neustarts (Schlüssel für Zuschauen)
+  const [s, setS] = useState(() => ({ v: anfang, ab: liveStelle(anfang), lauf: 0 }));
+  const [plan, setPlan] = useState<PlanId>(anfang.wechsel?.plan ?? 'sicher');
+  const [hinweis, setHinweis] = useState<string | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [laeuft, setLaeuft] = useState(false);
+  const [vorbei, setVorbei] = useState(false);
+  const { v } = s, live = v.status === 'laeuft', w = v.wechsel;
+  const neu = useCallback((n: SpielVoll, text: string) => {
+    setS((alt) => ({ v: n, ab: liveStelle(n), lauf: alt.lauf + 1 }));
+    if (n.wechsel) setPlan(n.wechsel.plan);
+    setVorbei(false); setHinweis(text);
+  }, []);
+
   useEffect(() => {
     ref.current?.focus();
     const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') onZu(); };
     document.addEventListener('keydown', taste);
     return () => document.removeEventListener('keydown', taste);
   }, [onZu]);
-  if (!v.duell) return null;
+  // Nachfragen, solange das Spiel läuft: Hat der Server neu gerechnet, das Spiel neu laden
+  useEffect(() => {
+    if (!live) return;
+    let weg = false;
+    const fragen = () => {
+      tourApi.spielStand(v.id).then((r) => {
+        if (weg || r.stand === v.stand) return undefined;
+        return tourApi.spiel(v.id).then((n) => { if (!weg) neu(n, 'Der Matchplan wurde gewechselt.'); });
+      }).catch((e) => { if (!weg) setFehler(`Der Stand des Spiels konnte nicht abgefragt werden: ${fehlerText(e)}`); });
+    };
+    const takt = window.setInterval(fragen, STAND_FRAGEN_MS);
+    return () => { weg = true; window.clearInterval(takt); };
+  }, [live, v.id, v.stand, neu]);
+  useEffect(() => {
+    if (!hinweis) return;
+    const frist = window.setTimeout(() => setHinweis(null), 8000);
+    return () => window.clearTimeout(frist);
+  }, [hinweis]);
+
+  const wechseln = () => {
+    setLaeuft(true); setFehler(null);
+    tourApi.wechsel(v.id, plan).then((n) => neu(n, `Neuer Matchplan: ${PLAENE[plan].name}. Er gilt ab dem nächsten Spiel.`))
+      .catch((e) => setFehler(`Der Matchplan wurde nicht gewechselt: ${fehlerText(e)}`)).finally(() => setLaeuft(false));
+  };
+  const nachspielbar = v.nachspielbar !== false && !!v.duell;
+  const moeglich = !!w && w.moeglich && !vorbei;
   return createPortal(
     <div ref={ref} className="tco-tour-buehne" role="dialog" aria-modal="true" tabIndex={-1} aria-label={`${v.turnier.name}: ${v.namen[0]} gegen ${v.namen[1]}`}>
-      <Zuschauen duell={v.duell} namen={v.namen} aussehen={v.aussehen} ab={ab} tempo={ab === undefined ? 1 : LIVE_TEMPO} onSchliessen={onZu} />
+      {nachspielbar && (w || hinweis || fehler) && (
+        <div className="tco-tour-wechsel">
+          {w && (
+            <>
+              <Label for="tt-wechsel" showColon={false}>Matchplan</Label>
+              <Select id="tt-wechsel" disabled={laeuft || !moeglich} accessibleName="Matchplan für den Rest des Spiels" onChange={(e) => setPlan(e.detail.selectedOption.dataset.id as PlanId)}>
+                {(Object.keys(PLAENE) as PlanId[]).map((p) => <Option key={p} data-id={p} selected={plan === p}>{PLAENE[p].name}</Option>)}
+              </Select>
+              <Button design="Emphasized" disabled={laeuft || !moeglich || plan === w.plan} onClick={wechseln}>Matchplan wechseln</Button>
+              <span className="tco-tour-wechsel__text">
+                <b>{w.uebrig > 0 ? `noch ${w.uebrig} Wechsel` : 'kein Wechsel mehr übrig'}</b>
+                {moeglich ? ' · gilt ab dem nächsten Spiel' : w.uebrig > 0 ? ' · das Spiel ist schon zu Ende' : ''}
+              </span>
+            </>
+          )}
+          <span className="tco-tour-wechsel__meldung" role="status">{fehler ?? hinweis ?? ''}</span>
+          {fehler && <Button design="Transparent" icon="decline" accessibleName="Meldung schließen" tooltip="Meldung schließen" onClick={() => setFehler(null)} />}
+        </div>
+      )}
+      {nachspielbar && v.duell
+        ? <Zuschauen key={s.lauf} duell={v.duell} namen={v.namen} aussehen={v.aussehen} ab={s.ab} tempo={s.ab === undefined ? 1 : LIVE_TEMPO} onEnde={() => setVorbei(true)} onSchliessen={onZu} />
+        : <ErgebnisKarte v={v} onZu={onZu} />}
     </div>,
     document.body,
   );
@@ -72,12 +169,13 @@ export function Tour() {
   };
   const spielOeffnen = useCallback((id: string) => {
     tourApi.spiel(id).then((v) => {
-      if (v.duell) setSpiel(v);
+      if (v.duell || v.nachspielbar === false) setSpiel(v);
       else toast(`Das Spiel hat noch nicht begonnen. Es beginnt am ${termin(v.termin)}.`, 5000);
     }).catch((e) => toast(`Das Spiel konnte nicht geöffnet werden: ${fehlerText(e)}`, 7000));
   }, []);
   const spielZu = useCallback(() => { setSpiel(null); laden(); }, [laden]);
-  const ids = Object.keys(REITER) as ReiterId[];
+  const darfPflegen = useCan()(RECHT_PFLEGE);
+  const ids = (Object.keys(REITER) as ReiterId[]).filter((r) => r !== 'pflege' || darfPflegen);
   const taste = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!dir) return;
@@ -115,6 +213,8 @@ export function Tour() {
           </>
         )}
 
+        {d && !s && darfPflegen && <Pflege onGeaendert={laden} />}
+
         {d && s && (
           <>
             <div className="tco-tour-kopf">
@@ -132,7 +232,8 @@ export function Tour() {
               {reiter === 'skills' && <Skills spieler={s} punkteFrei={d.punkteFrei} onNeu={laden} />}
               {reiter === 'turniere' && <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} />}
               {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} />}
-              {reiter === 'umkleide' && <Umkleide key={stand} spieler={s} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
+              {reiter === 'umkleide' && <Umkleide key={stand} spieler={s} frei={d.outfits} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
+              {reiter === 'pflege' && darfPflegen && <Pflege onGeaendert={laden} />}
             </div>
           </>
         )}
