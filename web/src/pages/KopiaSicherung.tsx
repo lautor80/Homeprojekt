@@ -9,6 +9,7 @@ import { download } from '../components/PdfDialog';
 import { useCan } from '../session';
 import { schnittstelleLink } from '../schnittstellen';
 import { toast } from '../toast';
+import { fehlerMelden } from '../fehler';
 import { DIALOG_BREITE } from '../geraet';
 import { ART_TEXT, behaltenText, deltaAnteil, mbText, notfallblattHtml, passwortVorschlag, verbindungsStatus, zeitText } from './kopiaLogik';
 
@@ -51,7 +52,7 @@ export function KopiaSicherung({ onError }: { onError: (t: string | null) => voi
   const laden = (frisch = false) => api.get<Daten>(`/api/backup/kopia${frisch ? '?frisch=1' : ''}`).then((r) => { setD(r); return r; }).catch((e) => { onError(e.message); return null; }).finally(() => setStaendeLaden(false));
   // erst alles aus der Datenbank (sofort), dann die Stände aus der Nextcloud (dauert einige Sekunden)
   useEffect(() => {
-    api.get<Antwort>('/api/backup/kopia?schnell=1').then((r) => setD((alt) => alt ?? { ...r, staende: r.staende ?? [] })).catch(() => undefined);
+    api.get<Antwort>('/api/backup/kopia?schnell=1').then((r) => setD((alt) => alt ?? { ...r, staende: r.staende ?? [] })).catch(fehlerMelden('Sicherung'));
     void laden();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
