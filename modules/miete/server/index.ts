@@ -16,8 +16,8 @@ import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../../..
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { abrechnungJahr, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
-import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragImHaus } from './haus.js';
-import { bereichVon, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen } from './zugriff.js';
+import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragHaus, vertragImHaus } from './haus.js';
+import { bereichVon, paperlessFreiPruefen, wohnungen, zaehlerSichtbar, zugriffPruefen, ganzeHaeuser } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
 import { zaehlerAusDateien } from './zaehler-import.js';
 import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
@@ -32,6 +32,8 @@ import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js
 import { pvRoutes } from './pv-routes.js';
 import { PV_ANKER_JOBS, pvAnkerRoutes } from './pv-anker.js';
 import { SHELLY_JOBS, shellyRoutes } from './shelly-routes.js';
+import { MIETE_AUTO_JOBS, MIETE_AUTO_PUSH, annahmenAbgleichen, nichtMehrAnnehmen, offeneAnnahmen } from './mieten-automatik.js';
+import { cockpitRoutes } from './cockpit.js';
 
 /**
  * Vermietung: Mieteinnahmen je Monat in Kaltmiete und Nebenkosten-Abschlag aufteilen, mit den laufenden Kosten
@@ -78,6 +80,77 @@ async function nichtVerwendet(frage: Promise<{ n: number }[]>, text: string) {
   if (n > 0) throw new BusinessError(text);
 }
 
+/** offene Punkte der Vermietung über alle Häuser des Benutzers – für die Startseite und die Übersicht der Vermietung */
+async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
+  const out: Aufgabe[] = await hinweisAufgaben(req, 'miete');
+  const heute = tagHeute();
+  const jahr = +heute.slice(0, 4);
+  // je Haus; bei mehreren Häusern steht der Name im Titel, der Pfad wählt das Haus (?haus=)
+  const haeuser = await haeuserFuer(req);
+  const bereich = await bereichVon(req);
+  for (const h of haeuser) {
+  // auf Wohnungen beschränkt: nur die fehlenden Ablesungen der eigenen Zähler (Miete, Abrechnung, Verträge sind Sache des Vermieters)
+  const w = bereich?.get(h.id) ?? null;
+  const name = haeuser.length > 1 ? ` – ${h.bezeichnung}` : '';
+  const q = haeuser.length > 1 ? `?haus=${h.id}` : '';
+  const o = h.id;
+  if (!w && h.nutzung === 'vermietet' && can(req, P.zahlungenDisplay)) {
+    // Monat gilt nach dem 5. Werktag als fällig – vereinfacht: ab dem 6. des Monats
+    const [{ offen }, vertraege] = await Promise.all([uebersicht(o, jahr), vertraegeLesen(o)]);
+    for (const o of offen) {
+      const s = sollMonat(vertraege.find((v) => v.id === o.vertrag_id)!, monatsErster(heute));
+      // der laufende Monat zählt erst ab dem 6. als fällig
+      const faellig = heute.slice(8) >= '06' ? o.offen : o.offen - s.miete - s.nk;
+      if (faellig > 0.005) {
+        out.push({ key: `MIETE_OFFEN:${o.vertrag_id}`, bereich: A, icon: 'lead', state: 'Critical', titel: `Miete offen: ${o.name} (${o.einheit})`,
+          text: `Seit Jahresbeginn sind ${r2(faellig).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € offen.`, datum: heute, pfad: `/miete/einnahmen${q}`, betrag: r2(faellig),
+          // Datum ist „heute“ – neu ist der Eintrag erst, wenn sich der offene Betrag ändert (#646)
+          stand: String(r2(faellig)) });
+      }
+    }
+  }
+  if (!w && h.nutzung === 'vermietet' && can(req, P.abrechnungDisplay)) {
+    const vorjahr = jahr - 1;
+    const zr = await zeitraumLesen(o, vorjahr);
+    const [{ n }] = await sql`select count(*)::int as n from miete.vertraege v
+                                where v.beginn <= ${zr.bis} and (v.ende is null or v.ende >= ${zr.von})
+                                  and exists (select 1 from miete.einheiten e where e.id = v.einheit_id and e.objekt_id = ${o})
+                                  and not exists (select 1 from miete.einheiten e where e.id = v.einheit_id and e.eigennutzung)
+                                  and not exists (select 1 from miete.abrechnungen a where a.jahr = ${vorjahr} and a.vertrag_id = v.id)`;
+    if (n > 0) {
+      const frist = abrechnungsFrist(zr.bis);
+      const knapp = heute >= `${jahr}-10-01`;
+      out.push({ key: o === 1 ? `MIETE_ABRECHNUNG:${vorjahr}` : `MIETE_ABRECHNUNG:${o}:${vorjahr}`, bereich: A, icon: 'receipt', state: knapp ? 'Negative' : 'Information',
+        titel: `Nebenkostenabrechnung ${vorjahr} erstellen${name}`, text: `${n} Mietverhältnis(se) noch nicht abgerechnet – Frist bis ${frist.slice(8)}.${frist.slice(5, 7)}.${frist.slice(0, 4)} (§ 556 Abs. 3 BGB).`,
+        datum: `${jahr}-01-01`, pfad: `/miete/abrechnung${q}` });
+    }
+  }
+  if (can(req, P.zaehlerDisplay) && heute <= `${jahr}-02-28`) {
+    // Zum Jahreswechsel braucht die Abrechnung eine Ablesung je Zähler (bis zwei Wochen um den 31.12.)
+    for (const z of (await zaehlerLesen(o)).filter((x) => x.aktiv && zaehlerSichtbar(w, x.einheit_id))) {
+      const nah = z.ablesungen.some((a) => a.datum >= `${jahr - 1}-12-17` && a.datum <= `${jahr}-01-14`);
+      if (!nah && standAm(z.ablesungen, `${jahr - 1}-12-31`) === null) {
+        out.push({ key: `MIETE_ABLESUNG:${z.id}`, bereich: A, icon: 'measure', state: 'Information', titel: `Zählerstand zum Jahreswechsel: ${z.bezeichnung}${name}`,
+          text: h.nutzung === 'vermietet' ? 'Für die Abrechnung fehlt eine Ablesung um den 31.12.' : 'Für den Jahresverbrauch fehlt eine Ablesung um den 31.12.',
+          datum: `${jahr}-01-01`, pfad: `/miete/zaehler${q}` });
+      }
+    }
+  }
+  if (!w && h.nutzung === 'vermietet' && can(req, P.zahlungenEdit)) {
+    // automatisch gebuchte Mieten des Vorjahres einmal bestätigen: Die Abrechnung zählt nur echte Vorauszahlungen
+    const [{ n }] = await sql`select count(*)::int as n from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
+                               where e.objekt_id = ${o} and z.angenommen and z.monat < ${`${jahr}-01-01`}`;
+    if (n > 0) {
+      out.push({ key: `MIETE_ANGENOMMEN:${o}`, bereich: A, icon: 'accept', state: 'Information', titel: `Mieten ${jahr - 1} bestätigen${name}`,
+        text: `${n} automatisch gebuchte Eingänge sind noch nicht bestätigt – nötig vor der Nebenkostenabrechnung.`, datum: `${jahr}-01-01`,
+        pfad: `/miete/einnahmen?jahr=${jahr - 1}${haeuser.length > 1 ? `&haus=${o}` : ''}` });
+    }
+  }
+  if (!w) out.push(...await versorgungAufgaben(req, o, name, q));
+  }
+  return out;
+}
+
 const mod: ServerModule = {
   id: 'miete',
   name: 'Vermietung',
@@ -86,7 +159,7 @@ const mod: ServerModule = {
   tabellenBereiche: [
     { bereich: 'Vermietung', app: 'Haus und Mieter', tabellen: ['objekt', 'einheiten', 'vertraege', 'konditionen'] },
     { bereich: 'Vermietung', app: 'Laufende Kosten', tabellen: ['kosten*'] },
-    { bereich: 'Vermietung', app: 'Mieteinnahmen', tabellen: ['zahlungen'] },
+    { bereich: 'Vermietung', app: 'Mieteinnahmen', tabellen: ['zahlungen', 'zahlung_fehlt'] },
     { bereich: 'Vermietung', app: 'Nebenkostenabrechnung', tabellen: ['abrechnung*'] },
     { bereich: 'Vermietung', app: 'Zähler', tabellen: ['zaehler', 'ablesungen', 'shelly*'] },
     { bereich: 'Vermietung', app: 'Versorgungsverträge', tabellen: ['versorgung*'] },
@@ -136,69 +209,11 @@ const mod: ServerModule = {
     { type: 'VERSORGUNG', text: 'Versorgungsvertrag', permission: P.versorgungDisplay },
     { type: 'MIETZUGRIFF', text: 'Zugriff auf Haus bzw. Wohnung (Vermietung)', permission: P.stammEdit },
   ],
-  jobs: [...ABLESUNG_JOBS, ...PV_ANKER_JOBS, ...SHELLY_JOBS],
-  pushArten: ABLESUNG_PUSH,
+  jobs: [...MIETE_AUTO_JOBS, ...ABLESUNG_JOBS, ...PV_ANKER_JOBS, ...SHELLY_JOBS],
+  pushArten: [...ABLESUNG_PUSH, ...MIETE_AUTO_PUSH],
 
   // Arbeitsvorrat: offene Mieten, fällige Abrechnung, fehlende Ablesung zum Jahreswechsel
-  arbeitsvorrat: async (req) => {
-    const out: Aufgabe[] = await hinweisAufgaben(req, 'miete');
-    const heute = tagHeute();
-    const jahr = +heute.slice(0, 4);
-    // je Haus; bei mehreren Häusern steht der Name im Titel, der Pfad wählt das Haus (?haus=)
-    const haeuser = await haeuserFuer(req);
-    const bereich = await bereichVon(req);
-    for (const h of haeuser) {
-    // auf Wohnungen beschränkt: nur die fehlenden Ablesungen der eigenen Zähler (Miete, Abrechnung, Verträge sind Sache des Vermieters)
-    const w = bereich?.get(h.id) ?? null;
-    const name = haeuser.length > 1 ? ` – ${h.bezeichnung}` : '';
-    const q = haeuser.length > 1 ? `?haus=${h.id}` : '';
-    const o = h.id;
-    if (!w && h.nutzung === 'vermietet' && can(req, P.zahlungenDisplay)) {
-      // Monat gilt nach dem 5. Werktag als fällig – vereinfacht: ab dem 6. des Monats
-      const [{ offen }, vertraege] = await Promise.all([uebersicht(o, jahr), vertraegeLesen(o)]);
-      for (const o of offen) {
-        const s = sollMonat(vertraege.find((v) => v.id === o.vertrag_id)!, monatsErster(heute));
-        // der laufende Monat zählt erst ab dem 6. als fällig
-        const faellig = heute.slice(8) >= '06' ? o.offen : o.offen - s.miete - s.nk;
-        if (faellig > 0.005) {
-          out.push({ key: `MIETE_OFFEN:${o.vertrag_id}`, bereich: A, icon: 'lead', state: 'Critical', titel: `Miete offen: ${o.name} (${o.einheit})`,
-            text: `Seit Jahresbeginn sind ${r2(faellig).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € offen.`, datum: heute, pfad: `/miete/einnahmen${q}`, betrag: r2(faellig),
-            // Datum ist „heute“ – neu ist der Eintrag erst, wenn sich der offene Betrag ändert (#646)
-            stand: String(r2(faellig)) });
-        }
-      }
-    }
-    if (!w && h.nutzung === 'vermietet' && can(req, P.abrechnungDisplay)) {
-      const vorjahr = jahr - 1;
-      const zr = await zeitraumLesen(o, vorjahr);
-      const [{ n }] = await sql`select count(*)::int as n from miete.vertraege v
-                                  where v.beginn <= ${zr.bis} and (v.ende is null or v.ende >= ${zr.von})
-                                    and exists (select 1 from miete.einheiten e where e.id = v.einheit_id and e.objekt_id = ${o})
-                                    and not exists (select 1 from miete.einheiten e where e.id = v.einheit_id and e.eigennutzung)
-                                    and not exists (select 1 from miete.abrechnungen a where a.jahr = ${vorjahr} and a.vertrag_id = v.id)`;
-      if (n > 0) {
-        const frist = abrechnungsFrist(zr.bis);
-        const knapp = heute >= `${jahr}-10-01`;
-        out.push({ key: o === 1 ? `MIETE_ABRECHNUNG:${vorjahr}` : `MIETE_ABRECHNUNG:${o}:${vorjahr}`, bereich: A, icon: 'receipt', state: knapp ? 'Negative' : 'Information',
-          titel: `Nebenkostenabrechnung ${vorjahr} erstellen${name}`, text: `${n} Mietverhältnis(se) noch nicht abgerechnet – Frist bis ${frist.slice(8)}.${frist.slice(5, 7)}.${frist.slice(0, 4)} (§ 556 Abs. 3 BGB).`,
-          datum: `${jahr}-01-01`, pfad: `/miete/abrechnung${q}` });
-      }
-    }
-    if (can(req, P.zaehlerDisplay) && heute <= `${jahr}-02-28`) {
-      // Zum Jahreswechsel braucht die Abrechnung eine Ablesung je Zähler (bis zwei Wochen um den 31.12.)
-      for (const z of (await zaehlerLesen(o)).filter((x) => x.aktiv && zaehlerSichtbar(w, x.einheit_id))) {
-        const nah = z.ablesungen.some((a) => a.datum >= `${jahr - 1}-12-17` && a.datum <= `${jahr}-01-14`);
-        if (!nah && standAm(z.ablesungen, `${jahr - 1}-12-31`) === null) {
-          out.push({ key: `MIETE_ABLESUNG:${z.id}`, bereich: A, icon: 'measure', state: 'Information', titel: `Zählerstand zum Jahreswechsel: ${z.bezeichnung}${name}`,
-            text: h.nutzung === 'vermietet' ? 'Für die Abrechnung fehlt eine Ablesung um den 31.12.' : 'Für den Jahresverbrauch fehlt eine Ablesung um den 31.12.',
-            datum: `${jahr}-01-01`, pfad: `/miete/zaehler${q}` });
-        }
-      }
-    }
-    if (!w) out.push(...await versorgungAufgaben(req, o, name, q));
-    }
-    return out;
-  },
+  arbeitsvorrat: mieteAufgaben,
 
   routes(app) {
     // Zugriff je Haus bzw. Wohnung (miete.zugriff) – vor allen Routen, auch denen der Versorgungsverträge
@@ -207,6 +222,7 @@ const mod: ServerModule = {
     pvRoutes(app);
     pvAnkerRoutes(app);
     shellyRoutes(app);
+    cockpitRoutes(app, mieteAufgaben);
     // ------------------------------------------------------------------ Haus und Mieter
     // Häuser (20.12.2026): vermietet oder selbst bewohnt (nur Dokumentation von Verträgen und Verbräuchen)
     const hausBody = z.object({
@@ -355,6 +371,13 @@ const mod: ServerModule = {
     }).refine((v) => !v.ende || v.ende >= v.beginn, { message: 'Das Ende liegt vor dem Beginn.', path: ['ende'] });
     const konditionBody = z.object({ gueltig_ab: datum, kaltmiete: betrag.pipe(z.number().min(0)), nk_abschlag: betrag.pipe(z.number().min(0)) });
 
+    /** erster Monat der automatischen Buchung; fehlt die Angabe, bleibt sie beim Ändern unverändert */
+    const autoAb = z.object({ auto_ab: datum.transform(monatsErster).nullish() });
+    /** nach geänderter Miete oder geändertem Zeitraum: angenommene Eingänge folgen dem neuen Soll */
+    const annahmenNachziehen = async (req: FastifyRequest, vertragId: number) => {
+      const v = (await vertraegeLesen(await vertragHaus(vertragId))).filter((x) => x.id === vertragId);
+      await change(req, (tx) => annahmenAbgleichen(tx, v));
+    };
     app.get('/vertraege', { preHandler: requireAuth() }, async (req) => {
       if (![P.stammDisplay, P.zahlungenDisplay, P.abrechnungDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
       const o = await hausId(req);
@@ -364,13 +387,16 @@ const mod: ServerModule = {
     app.post('/vertraege', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const { kondition, ...rest } = z.object({ kondition: konditionBody.omit({ gueltig_ab: true }) }).passthrough().parse(req.body);
       const b = vertragBody.parse(rest);
+      const { auto_ab } = autoAb.parse(req.body);
+      // Vorgabe: automatisch ab dem laufenden Monat bzw. dem Mietbeginn – Vergangenes wird nie angenommen
+      const ab = auto_ab === undefined ? [monatsErster(tagHeute()), monatsErster(b.beginn)].sort()[1] : auto_ab;
       const h = await hausVon(req);
       nurVermietet(h, 'Mietverhältnisse');
       await imHaus('einheiten', b.einheit_id, h.id);
       return change(req, async (tx) => {
         const [{ n }] = await tx`select core.next_number('MIETVERTRAG') as n`;
         const nummer = 'MV' + String(n).padStart(4, '0');
-        const [v] = await tx`insert into miete.vertraege ${tx({ ...b, nummer })} returning id, nummer`;
+        const [v] = await tx`insert into miete.vertraege ${tx({ ...b, nummer, auto_ab: ab })} returning id, nummer`;
         await tx`insert into miete.konditionen (vertrag_id, gueltig_ab, kaltmiete, nk_abschlag) values (${v.id}, ${b.beginn}, ${kondition.kaltmiete}, ${kondition.nk_abschlag})`;
         return v;
       });
@@ -379,18 +405,23 @@ const mod: ServerModule = {
       const { id } = idParam.parse(req.params);
       const b = vertragBody.parse(req.body);
       await imHaus('einheiten', b.einheit_id, await hausId(req));
+      const { auto_ab } = autoAb.parse(req.body);
       await change(req, async (tx) => {
-        const r = await tx`update miete.vertraege set ${tx(b)} where id = ${id}`;
+        const r = await tx`update miete.vertraege set ${tx(auto_ab === undefined ? b : { ...b, auto_ab })} where id = ${id}`;
         if (r.count === 0) throw new BusinessError('Mietverhältnis nicht gefunden.', 404);
       });
+      await annahmenNachziehen(req, id);
       return { ok: true };
     });
     app.delete('/vertraege/:id', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const { reason } = grund.parse(req.body ?? {});
-      await nichtVerwendet(sql`select (select count(*) from miete.zahlungen where vertrag_id = ${id}) + (select count(*) from miete.abrechnungen where vertrag_id = ${id}) as n` as any,
+      await nichtVerwendet(sql`select (select count(*) from miete.zahlungen where vertrag_id = ${id} and not angenommen) + (select count(*) from miete.abrechnungen where vertrag_id = ${id}) as n` as any,
         'Zum Mietverhältnis gibt es Mieteingänge oder Abrechnungen – stattdessen ein Ende eintragen.');
-      await change(req, (tx) => tx`delete from miete.vertraege where id = ${id}`, { action: 'LOESCHEN', reason });
+      await change(req, async (tx) => {
+        await tx`delete from miete.zahlungen where vertrag_id = ${id} and angenommen`; // nur angenommen, nie tatsächlich eingegangen
+        await tx`delete from miete.vertraege where id = ${id}`;
+      }, { action: 'LOESCHEN', reason });
       return { ok: true };
     });
     app.post('/vertraege/:id/konditionen', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
@@ -398,17 +429,20 @@ const mod: ServerModule = {
       const b = konditionBody.parse(req.body);
       await change(req, (tx) => tx`insert into miete.konditionen (vertrag_id, gueltig_ab, kaltmiete, nk_abschlag) values (${id}, ${b.gueltig_ab}, ${b.kaltmiete}, ${b.nk_abschlag})
                                    on conflict (vertrag_id, gueltig_ab) do update set kaltmiete = excluded.kaltmiete, nk_abschlag = excluded.nk_abschlag`);
+      await annahmenNachziehen(req, id);
       return { ok: true };
     });
     app.delete('/konditionen/:id', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
-      await change(req, async (tx) => {
+      const vertragId = await change(req, async (tx) => {
         const [k] = await tx`select vertrag_id from miete.konditionen where id = ${id}`;
         if (!k) throw new BusinessError('Kondition nicht gefunden.', 404);
         const [{ n }] = await tx`select count(*)::int as n from miete.konditionen where vertrag_id = ${k.vertrag_id}`;
         if (n <= 1) throw new BusinessError('Die letzte Kondition eines Mietverhältnisses bleibt stehen – ändern statt löschen.');
         await tx`delete from miete.konditionen where id = ${id}`;
+        return k.vertrag_id as number;
       });
+      await annahmenNachziehen(req, vertragId);
       return { ok: true };
     });
 
@@ -450,7 +484,7 @@ const mod: ServerModule = {
       const o = await hausId(req);
       const w = await wohnungen(req, o);
       return sql`select z.id, z.vertrag_id, v.nummer, v.name, e.kuerzel as einheit, z.datum::text as datum, z.monat::text as monat,
-                        z.betrag::float8 as betrag, z.anteil_miete::float8 as anteil_miete, z.anteil_nk::float8 as anteil_nk, z.notiz
+                        z.betrag::float8 as betrag, z.anteil_miete::float8 as anteil_miete, z.anteil_nk::float8 as anteil_nk, z.notiz, z.angenommen
                    from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
                   where e.objekt_id = ${o} and extract(year from z.monat) = ${jahr}
                     and (${!w} or e.id = any(${[...(w ?? [])]}::int[])) order by z.monat desc, z.datum desc, z.id desc`;
@@ -458,8 +492,10 @@ const mod: ServerModule = {
     /** Soll und bereits Gezahltes je Mietverhältnis für einen Monat – Vorbelegung der Erfassung */
     app.get('/soll', { preHandler: requireAuth(P.zahlungenDisplay) }, async (req) => {
       const { monat } = z.object({ monat: datum.transform(monatsErster) }).parse(req.query);
-      const ist = await sql`select vertrag_id, sum(betrag)::float8 as betrag from miete.zahlungen where monat = ${monat} group by vertrag_id`;
-      return (await vertraegeLesen(await hausId(req))).map((v) => ({ vertrag_id: v.id, nummer: v.nummer, name: v.name, einheit: v.einheit, ...sollMonat(v, monat), bezahlt: ist.find((x) => x.vertrag_id === v.id)?.betrag ?? 0 }))
+      const ist = await sql`select vertrag_id, coalesce(sum(betrag) filter (where not angenommen), 0)::float8 as betrag, bool_or(angenommen) as angenommen
+                              from miete.zahlungen where monat = ${monat} group by vertrag_id`;
+      return (await vertraegeLesen(await hausId(req))).map((v) => ({ vertrag_id: v.id, nummer: v.nummer, name: v.name, einheit: v.einheit, ...sollMonat(v, monat), bezahlt: ist.find((x) => x.vertrag_id === v.id)?.betrag ?? 0,
+        angenommen: !!ist.find((x) => x.vertrag_id === v.id)?.angenommen }))
         .filter((x) => x.miete + x.nk > 0);
     });
     const zahlungBody = z.object({
@@ -482,8 +518,13 @@ const mod: ServerModule = {
     app.post('/zahlungen', { preHandler: requireAuth(P.zahlungenEdit) }, async (req) => {
       const b = zahlungBody.parse(req.body);
       const a = await anteile(b, await hausId(req));
-      return change(req, async (tx) => (await tx`insert into miete.zahlungen (vertrag_id, datum, monat, betrag, anteil_miete, anteil_nk, notiz)
-                                                 values (${b.vertrag_id}, ${b.datum}, ${b.monat}, ${b.betrag}, ${a.anteil_miete}, ${a.anteil_nk}, ${b.notiz}) returning id`)[0]);
+      return change(req, async (tx) => {
+        await tx`select id from miete.vertraege where id = ${b.vertrag_id} for update`;
+        // Der tatsächliche Eingang ersetzt den angenommenen – sonst zählte der Monat doppelt
+        await tx`delete from miete.zahlungen where vertrag_id = ${b.vertrag_id} and monat = ${b.monat} and angenommen`;
+        return (await tx`insert into miete.zahlungen (vertrag_id, datum, monat, betrag, anteil_miete, anteil_nk, notiz)
+                         values (${b.vertrag_id}, ${b.datum}, ${b.monat}, ${b.betrag}, ${a.anteil_miete}, ${a.anteil_nk}, ${b.notiz}) returning id`)[0];
+      });
     });
     /** Monatslauf: für alle gewählten Mietverhältnisse den Eingang in Höhe des Solls erfassen (bereits erfasste bleiben unberührt) */
     app.post('/zahlungen/monat', { preHandler: requireAuth(P.zahlungenEdit) }, async (req) => {
@@ -492,6 +533,10 @@ const mod: ServerModule = {
       return change(req, async (tx) => {
         let n = 0;
         for (const v of vs) {
+          await tx`select id from miete.vertraege where id = ${v.id} for update`;
+          // automatisch gebucht: Der Monatslauf bestätigt den Eingang
+          const best = await tx`update miete.zahlungen set angenommen = false, datum = ${b.datum} where vertrag_id = ${v.id} and monat = ${b.monat} and angenommen`;
+          if (best.count) { n++; continue; }
           const [{ da }] = await tx`select count(*)::int as da from miete.zahlungen where vertrag_id = ${v.id} and monat = ${b.monat}`;
           const s = sollMonat(v, b.monat);
           if (da || s.miete + s.nk <= 0) continue;
@@ -507,7 +552,12 @@ const mod: ServerModule = {
       const b = zahlungBody.parse(req.body);
       const a = await anteile(b, await hausId(req));
       await change(req, async (tx) => {
-        const r = await tx`update miete.zahlungen set vertrag_id = ${b.vertrag_id}, datum = ${b.datum}, monat = ${b.monat}, betrag = ${b.betrag},
+        const [alt] = await tx`select vertrag_id, monat::text as monat from miete.zahlungen where id = ${id} for update`;
+        // auf einen anderen Monat oder Mieter umgebucht: eine Annahme dort ersetzen, den bisherigen Monat nicht erneut annehmen
+        if (alt && (alt.vertrag_id !== b.vertrag_id || alt.monat !== b.monat)) await nichtMehrAnnehmen(tx, alt.vertrag_id, alt.monat);
+        await tx`delete from miete.zahlungen where vertrag_id = ${b.vertrag_id} and monat = ${b.monat} and angenommen and id <> ${id}`;
+        // wer den Eingang ändert, hat ihn geprüft: gilt damit als bestätigt
+        const r = await tx`update miete.zahlungen set angenommen = false, vertrag_id = ${b.vertrag_id}, datum = ${b.datum}, monat = ${b.monat}, betrag = ${b.betrag},
                              anteil_miete = ${a.anteil_miete}, anteil_nk = ${a.anteil_nk}, notiz = ${b.notiz} where id = ${id}`;
         if (r.count === 0) throw new BusinessError('Mieteingang nicht gefunden.', 404);
       });
@@ -516,7 +566,36 @@ const mod: ServerModule = {
     app.delete('/zahlungen/:id', { preHandler: requireAuth(P.zahlungenEdit) }, async (req) => {
       const { id } = idParam.parse(req.params);
       const { reason } = grund.parse(req.body ?? {});
-      await change(req, (tx) => tx`delete from miete.zahlungen where id = ${id}`, { action: 'LOESCHEN', reason });
+      await change(req, async (tx) => {
+        const [z] = await tx`delete from miete.zahlungen where id = ${id} returning vertrag_id, monat::text as monat`;
+        if (z) await nichtMehrAnnehmen(tx, z.vertrag_id, z.monat);
+      }, { action: 'LOESCHEN', reason });
+      return { ok: true };
+    });
+    /** Automatisch gebuchte Eingänge bestätigen – auch über Häuser hinweg (Übersicht), nur in Häusern mit vollem Zugriff */
+    app.post('/zahlungen/bestaetigen', { preHandler: requireAuth(P.zahlungenEdit) }, async (req) => {
+      const { ids } = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(500) }).parse(req.body);
+      const hs = (await ganzeHaeuser(req, await haeuserFuer(req))).map((h) => h.id);
+      return change(req, async (tx) => {
+        const r = await tx`update miete.zahlungen z set angenommen = false from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id
+                            where v.id = z.vertrag_id and e.objekt_id = any(${hs}::int[]) and z.angenommen and z.id = any(${ids}::int[])`;
+        return { bestaetigt: r.count };
+      });
+    });
+    /** „Zahlung fehlt“: Annahme zurücknehmen; kam nur ein Teil, bleibt dieser als bestätigter Eingang stehen */
+    app.post('/zahlungen/:id/fehlt', { preHandler: requireAuth(P.zahlungenEdit) }, async (req) => {
+      const { id } = idParam.parse(req.params);
+      const b = z.object({ eingegangen: betrag.pipe(z.number().min(0)).default(0), datum: datumOpt }).parse(req.body ?? {});
+      await change(req, async (tx) => {
+        const [zl] = await tx`select vertrag_id, monat::text as monat, betrag::float8 as betrag, anteil_miete::float8 as miete, anteil_nk::float8 as nk
+                                from miete.zahlungen where id = ${id} and angenommen for update`;
+        if (!zl) throw new BusinessError('Dieser Eingang ist nicht (mehr) als angenommen gebucht.', 404);
+        if (b.eingegangen >= zl.betrag) throw new BusinessError('Der eingegangene Betrag deckt die Miete – dann den Eingang bestätigen.');
+        await nichtMehrAnnehmen(tx, zl.vertrag_id, zl.monat);
+        if (!b.eingegangen) { await tx`delete from miete.zahlungen where id = ${id}`; return; }
+        const t = aufteilen(b.eingegangen, zl.miete, zl.nk);
+        await tx`update miete.zahlungen set angenommen = false, betrag = ${b.eingegangen}, anteil_miete = ${t.miete}, anteil_nk = ${t.nk}, datum = ${b.datum ?? tagHeute()} where id = ${id}`;
+      });
       return { ok: true };
     });
 
@@ -950,6 +1029,8 @@ const mod: ServerModule = {
       const a = abrechnungen.find((x) => x.vertrag_id === b.vertrag_id);
       if (!a) throw new BusinessError('Das Mietverhältnis liegt nicht im Abrechnungszeitraum.');
       if (zeitraum.bis >= tagHeute()) throw new BusinessError(`Der Abrechnungszeitraum ${b.jahr} ist noch nicht abgeschlossen.`);
+      const annahmen = await offeneAnnahmen(b.vertrag_id, a.von, a.bis);
+      if (annahmen) throw new BusinessError(`${annahmen} automatisch gebuchte Mieteingänge sind noch nicht bestätigt (Mieteinnahmen → „Angenommene bestätigen“). Die Abrechnung zählt nur tatsächliche Vorauszahlungen.`);
       return change(req, async (tx) => {
         const [r] = await tx`insert into miete.abrechnungen (jahr, vertrag_id, von, bis, kosten, vorauszahlungen, ergebnis, daten, erstellt_von)
                              values (${b.jahr}, ${b.vertrag_id}, ${a.von}, ${a.bis}, ${a.kosten}, ${a.vorauszahlungen}, ${a.ergebnis},

@@ -43,11 +43,16 @@ export async function imHaus(tabelle: Tabelle, id: number | null | undefined, o:
   if (r.objekt_id !== o) throw new BusinessError(`${TEXT[tabelle]} gehört zu einem anderen Haus.`);
 }
 
-/** Mietverhältnis im gewählten Haus (über die Wohnung) */
-export async function vertragImHaus(id: number, o: number): Promise<void> {
+/** Haus eines Mietverhältnisses */
+export async function vertragHaus(id: number): Promise<number> {
   const [r] = await sql`select e.objekt_id from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id where v.id = ${id}`;
   if (!r) throw new BusinessError('Mietverhältnis nicht gefunden.', 404);
-  if (r.objekt_id !== o) throw new BusinessError('Das Mietverhältnis gehört zu einem anderen Haus.');
+  return r.objekt_id as number;
+}
+
+/** Mietverhältnis im gewählten Haus (über die Wohnung) */
+export async function vertragImHaus(id: number, o: number): Promise<void> {
+  if (await vertragHaus(id) !== o) throw new BusinessError('Das Mietverhältnis gehört zu einem anderen Haus.');
 }
 
 /** Ein selbst bewohntes Haus hat keine Mieter, Mieteingänge und Nebenkostenabrechnung */

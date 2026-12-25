@@ -30,11 +30,13 @@ export async function einheitenLesen(o: number): Promise<(Einheit & { bezeichnun
 
 export interface VertragZeile extends Vertrag {
   nummer: string; email: string | null; telefon: string | null; anschrift: string | null; notiz: string | null; einheit: string;
+  /** erster Monat, in dem die Miete automatisch gebucht wird; null = aus */
+  auto_ab: string | null;
 }
 
 export async function vertraegeLesen(o: number): Promise<VertragZeile[]> {
   const vs = (await sql`select v.id, v.nummer, v.einheit_id, e.kuerzel as einheit, v.name, v.email, v.telefon, v.anschrift, v.notiz,
-                               v.beginn::text as beginn, v.ende::text as ende, v.personen::float8 as personen
+                               v.beginn::text as beginn, v.ende::text as ende, v.personen::float8 as personen, v.auto_ab::text as auto_ab
                           from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id
                          where e.objekt_id = ${o}
                          order by v.beginn desc, v.nummer`) as any as VertragZeile[];
@@ -148,7 +150,8 @@ export async function abrechnungJahr(o: number, jahr: number): Promise<{ zeitrau
 export async function uebersicht(o: number, jahr: number) {
   const von = `${jahr}-01-01`, bis = `${jahr}-12-31`;
   const [vertraege, einheiten, kostenarten, belege, zaehler, versorgung] = await Promise.all([vertraegeLesen(o), einheitenLesen(o), kostenartenLesen(o), kostenLesen(o, von, bis), zaehlerLesen(o), versorgungLesen(o)]);
-  const ist = await sql`select z.vertrag_id, z.monat::text as monat, sum(z.anteil_miete)::float8 as miete, sum(z.anteil_nk)::float8 as nk, sum(z.betrag)::float8 as betrag
+  const ist = await sql`select z.vertrag_id, z.monat::text as monat, sum(z.anteil_miete)::float8 as miete, sum(z.anteil_nk)::float8 as nk, sum(z.betrag)::float8 as betrag,
+                               coalesce(sum(z.betrag) filter (where z.angenommen), 0)::float8 as angenommen
                           from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id
                          where e.objekt_id = ${o} and z.monat between ${von} and ${bis} group by z.vertrag_id, z.monat`;
   const heute = tagHeute();
@@ -170,6 +173,8 @@ export async function uebersicht(o: number, jahr: number) {
       sollMiete: r2(soll.reduce((s, x) => s + x.miete, 0)),
       sollNk: r2(soll.reduce((s, x) => s + x.nk, 0)),
       istMiete, istNk,
+      /** davon nur angenommen (automatisch gebucht, noch nicht bestätigt) */
+      angenommen: r2(im.reduce((s, x) => s + x.angenommen, 0)),
       kosten: kostenGesamt,
       umlagefaehig,
       nichtUmlagefaehig: r2(kostenGesamt - umlagefaehig),
@@ -187,8 +192,10 @@ export async function uebersicht(o: number, jahr: number) {
     .map((v) => {
       const ms = monateDesJahres(jahr).filter((m) => m <= stichtag);
       const soll = ms.reduce((s, m) => { const x = sollMonat(v, m); return s + x.miete + x.nk; }, 0);
-      const bezahlt = ist.filter((x) => x.vertrag_id === v.id && x.monat <= stichtag).reduce((s, x) => s + x.betrag, 0);
-      return { vertrag_id: v.id, nummer: v.nummer, name: v.name, einheit: v.einheit, soll: r2(soll), ist: r2(bezahlt), offen: r2(soll - bezahlt) };
+      const zeilen = ist.filter((x) => x.vertrag_id === v.id && x.monat <= stichtag);
+      const bezahlt = zeilen.reduce((s, x) => s + x.betrag, 0);
+      return { vertrag_id: v.id, nummer: v.nummer, name: v.name, einheit: v.einheit, soll: r2(soll), ist: r2(bezahlt), offen: r2(soll - bezahlt),
+        angenommen: r2(zeilen.reduce((s, x) => s + x.angenommen, 0)) };
     });
   return { jahr, monate, offen };
 }

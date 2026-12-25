@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button, CheckBox, Dialog, MessageStrip } from '@ui5/webcomponents-react';
+import { useSearchParams } from 'react-router-dom';
+import { Button, CheckBox, Dialog, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -14,10 +15,11 @@ import { toast } from '@core/toast';
 import { aufteilungFesteMiete, folgemonatVorlage } from './folgemonat';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, monatText, summe, Tabelle, zahl, zahlText, ZahlFeld, type Vertrag } from './util';
 import { HausAuswahl, mitHaus } from './haus';
+import { ZahlungFehltDialog } from './ZahlungFehlt';
 import { DIALOG_BREITE } from '@core/geraet';
 
-interface Zahlung { id: number; vertrag_id: number; nummer: string; name: string; einheit: string; datum: string; monat: string; betrag: number; anteil_miete: number; anteil_nk: number; notiz: string | null }
-interface Soll { vertrag_id: number; name: string; einheit: string; miete: number; nk: number; bezahlt: number }
+interface Zahlung { id: number; vertrag_id: number; nummer: string; name: string; einheit: string; datum: string; monat: string; betrag: number; anteil_miete: number; anteil_nk: number; notiz: string | null; angenommen: boolean }
+interface Soll { vertrag_id: number; name: string; einheit: string; miete: number; nk: number; bezahlt: number; angenommen: boolean }
 
 const EDIT = 'miete.zahlungen:edit';
 
@@ -26,7 +28,8 @@ export const Einnahmen = mitHaus(EinnahmenSeite, { titel: 'Mieteinnahmen', text:
 
 function EinnahmenSeite() {
   const can = useCan();
-  const [jahr, setJahr] = useState(new Date().getFullYear());
+  const [params] = useSearchParams();
+  const [jahr, setJahr] = useState(Number(params.get('jahr')) || new Date().getFullYear());
   const liste = useLoad(() => api.get<Zahlung[]>(`${M}/zahlungen?jahr=${jahr}`), [jahr]);
   const vertraege = useLoad(() => api.get<Vertrag[]>(`${M}/vertraege`), []);
   const [dialog, setDialog] = useState<Partial<Zahlung> | null>(null);
@@ -36,6 +39,13 @@ function EinnahmenSeite() {
   const [monatslauf, setMonatslauf] = useState(false);
   const [loeschen, setLoeschen] = useState<Zahlung | null>(null);
   const z = liste.data ?? [];
+  const annahmen = z.filter((x) => x.angenommen);
+  const [fehlt, setFehlt] = useState<Zahlung | null>(null);
+  const [bestaetigen, setBestaetigen] = useState(false);
+  async function best(ids: number[]) {
+    setBestaetigen(false);
+    try { const r = await api.post<{ bestaetigt: number }>(`${M}/zahlungen/bestaetigen`, { ids }); toast(r.bestaetigt === 1 ? 'Eingang bestätigt' : `${r.bestaetigt} Eingänge bestätigt`); liste.reload(); } catch (e) { toast((e as Error).message); }
+  }
 
   async function entfernen(reason: string) {
     const x = loeschen!;
@@ -48,24 +58,30 @@ function EinnahmenSeite() {
       actions={<><HausAuswahl />{can(EDIT) && <>
         <Button icon="add" design="Emphasized" onClick={() => oeffnen({ datum: heute(), monat: `${heute().slice(0, 7)}-01` })}>Eingang erfassen</Button>
         <Button icon="activity-items" onClick={() => setMonatslauf(true)}>Monat buchen</Button>
+        {annahmen.length > 0 && <Button icon="accept" onClick={() => setBestaetigen(true)}>Angenommene bestätigen ({annahmen.length})</Button>}
       </>}</>}
       header={<Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
         <HeaderKpi label="Kaltmiete" value={eur(z.reduce((s, x) => s + x.anteil_miete, 0))} />
         <HeaderKpi label="Nebenkosten-Abschläge" value={eur(z.reduce((s, x) => s + x.anteil_nk, 0))} />
         <HeaderKpi label="Gesamt" value={eur(z.reduce((s, x) => s + x.betrag, 0))} />
+        {annahmen.length > 0 && <HeaderKpi label="davon angenommen" value={eur(annahmen.reduce((s, x) => s + x.betrag, 0))} />}
       </Filters>}>
       {liste.error && <MessageStrip design="Negative" hideCloseButton>{liste.error}</MessageStrip>}
       <Section title="Eingänge" count={z.length} flush>
         <Tabelle<Zahlung> schluessel={(x) => x.id} zeilen={z} leer="Noch keine Mieteingänge in diesem Jahr" onZeile={can(EDIT) ? (x) => oeffnen(x) : undefined} spalten={[
           { titel: 'Monat', fest: true, wert: (x) => monatText(x.monat), summe: () => 'Summe' },
-          { titel: 'Eingang', fest: true, wert: (x) => dat(x.datum) },
+          { titel: 'Eingang', fest: true, wert: (x) => (x.angenommen ? <ObjectStatus state="Information">angenommen</ObjectStatus> : dat(x.datum)) },
           { titel: 'Mieter', wert: (x) => `${x.name} (${x.einheit})` },
           { titel: 'Betrag', rechts: true, wert: (x) => eur(x.betrag), summe: summe((x) => x.betrag) },
           { titel: 'Kaltmiete', rechts: true, wert: (x) => eur(x.anteil_miete), summe: summe((x) => x.anteil_miete) },
           { titel: 'NK-Abschlag', rechts: true, wert: (x) => eur(x.anteil_nk), summe: summe((x) => x.anteil_nk) },
           { titel: 'Notiz', wert: (x) => x.notiz ?? '' },
           ...(can(EDIT) ? [{ titel: '', wert: (x: Zahlung) => <>
+            {x.angenommen && <>
+              <Button design="Transparent" icon="accept" tooltip="Eingang bestätigen" onClick={(e) => { e.stopPropagation(); void best([x.id]); }} />
+              <Button design="Transparent" onClick={(e) => { e.stopPropagation(); setFehlt(x); }}>Zahlung fehlt</Button>
+            </>}
             <Button design="Transparent" icon="copy" tooltip="In den Folgemonat kopieren" onClick={(e) => { e.stopPropagation(); oeffnen(folgemonatVorlage(x), true); }} />
             <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={(e) => { e.stopPropagation(); setLoeschen(x); }} />
           </> }] : []),
@@ -73,6 +89,10 @@ function EinnahmenSeite() {
       </Section>
       {dialog && <ZahlungDialog z={dialog} kopie={kopie} vertraege={vertraege.data ?? []} onClose={(neu) => { setDialog(null); if (neu) liste.reload(); }} />}
       {monatslauf && <MonatslaufDialog onClose={(neu) => { setMonatslauf(false); if (neu) liste.reload(); }} />}
+      {fehlt && <ZahlungFehltDialog z={fehlt} onClose={(neu) => { setFehlt(null); if (neu) liste.reload(); }} />}
+      <ConfirmDialog open={bestaetigen} title="Angenommene Mieten bestätigen" confirmText="Bestätigen"
+        text={`${annahmen.length} automatisch gebuchte Eingänge ${jahr} über ${eur(annahmen.reduce((s, x) => s + x.betrag, 0))}: Sind alle Zahlungen auf dem Konto eingegangen?`}
+        onConfirm={() => best(annahmen.map((x) => x.id))} onCancel={() => setBestaetigen(false)} />
       <ConfirmDialog open={!!loeschen} danger askReason title="Mieteingang löschen" confirmText="Löschen"
         text={loeschen ? `Eingang vom ${dat(loeschen.datum)} über ${eur(loeschen.betrag)} (${loeschen.name}) löschen?` : ''}
         onConfirm={entfernen} onCancel={() => setLoeschen(null)} />
@@ -145,6 +165,8 @@ function ZahlungDialog({ z, kopie = false, vertraege, onClose }: { z: Partial<Za
         <ZahlFeld label="davon Nebenkosten-Abschlag" value={f.nk} onChange={(v) => setF({ ...f, nk: v, miete: zahlText(Math.round((zahl(f.betrag) - zahl(v)) * 100) / 100) })} />
         <TextField label="Notiz" wide value={f.notiz} onChange={(v) => setF({ ...f, notiz: v })} />
       </FormGrid>
+      {z.angenommen && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>Automatisch gebucht und noch nicht bestätigt. Mit „Sichern“ gilt der Eingang als bestätigt.</MessageStrip>}
+      {!z.id && soll?.angenommen && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>Für diesen Monat ist ein Eingang angenommen – dein Eintrag ersetzt ihn.</MessageStrip>}
       {soll && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
         Soll {monatText(f.monat)}: Kaltmiete {eur(soll.miete)} + Abschlag {eur(soll.nk)} = {eur(soll.miete + soll.nk)}{soll.bezahlt ? ` · bereits erfasst ${eur(soll.bezahlt)}` : ''}
       </MessageStrip>}
@@ -179,7 +201,7 @@ function MonatslaufDialog({ onClose }: { onClose: (neu: boolean) => void }) {
         <Button design="Emphasized" loading={busy} disabled={!wahl.size} onClick={buchen}>{wahl.size} Eingänge erfassen</Button>
         <Button onClick={() => onClose(false)}>Abbrechen</Button>
       </>} />}>
-      <p className="portal-muted" style={{ marginTop: 0 }}>Erfasst für jedes gewählte Mietverhältnis einen Eingang in Höhe des Solls (Kaltmiete und Abschlag). Bereits erfasste Monate bleiben unberührt.</p>
+      <p className="portal-muted" style={{ marginTop: 0 }}>Erfasst für jedes gewählte Mietverhältnis einen Eingang in Höhe des Solls (Kaltmiete und Abschlag). Bereits erfasste Monate bleiben unberührt, automatisch angenommene Eingänge gelten danach als bestätigt.</p>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
         <DatumFeld label="Leistungsmonat" required value={monat} onChange={(v) => setMonat(v ? `${v.slice(0, 7)}-01` : monat)} />
@@ -191,7 +213,7 @@ function MonatslaufDialog({ onClose }: { onClose: (neu: boolean) => void }) {
           { titel: 'Mieter', wert: (s) => `${s.name} (${s.einheit})` },
           { titel: 'Kaltmiete', rechts: true, wert: (s) => eur(s.miete) },
           { titel: 'Abschlag', rechts: true, wert: (s) => eur(s.nk) },
-          { titel: 'Erfasst', rechts: true, wert: (s) => (s.bezahlt ? eur(s.bezahlt) : '') },
+          { titel: 'Erfasst', rechts: true, wert: (s) => (s.bezahlt ? eur(s.bezahlt) : s.angenommen ? 'angenommen' : '') },
         ]} />
       </div>
     </Dialog>

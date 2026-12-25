@@ -141,7 +141,7 @@ Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im 
 
 | App | Recht | Funktionen |
 |---|---|---|
-| **Übersicht** | `miete.uebersicht:display` | Je Monat: Kaltmiete Soll/Ist, NK-Abschlag Soll/Ist, umlagefähige Kosten, davon Anteil der Mieter, **NK-Deckung** (Abschläge − Kostenanteil der Mieter), nicht umlagefähige Kosten, Ergebnis. Mietkonto je Mietverhältnis (Soll bis heute, gezahlt, offen). |
+| **Übersicht** | `miete.uebersicht:display` | Reiter **Zu erledigen**: alle Häuser auf einmal, siehe [Übersicht und automatische Mieten](#übersicht-und-automatische-mieten). Reiter **Jahr in Zahlen** (gewähltes Haus): je Monat Kaltmiete Soll/Ist, NK-Abschlag Soll/Ist, umlagefähige Kosten, davon Anteil der Mieter, **NK-Deckung** (Abschläge − Kostenanteil der Mieter), nicht umlagefähige Kosten, Ergebnis. Mietkonto je Mietverhältnis (Soll bis heute, gezahlt, davon angenommen, offen). |
 | **Mieteinnahmen** | `miete.zahlungen:display` / `:edit` | Eingang erfassen mit Leistungsmonat; Aufteilung wird aus dem Soll vorgeschlagen (Teilzahlung im Verhältnis, Überzahlung zur Miete) und lässt sich ändern. **Monat buchen**: für alle Mietverhältnisse den Eingang in Höhe des Solls erfassen (Dauerauftrag). **In den Folgemonat kopieren** (Kopiersymbol je Zeile): Leistungsmonat und Eingangsdatum +1 Monat, Betrag, Aufteilung und Notiz vorbelegt; ändert sich der Betrag, bleibt die Kaltmiete gleich und die Abweichung geht in den Nebenkosten-Abschlag. |
 | **Laufende Kosten** | `miete.kosten:display` / `:edit` | Zwei Reiter **Kosten** (Belege) und **Versorgungsverträge** (monatlich berechnet, nur wenn vorhanden) – es rollt nur die Tabelle im Reiter, nicht die Seite. Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
 | **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand. |
@@ -149,6 +149,28 @@ Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im 
 | **Balkonkraftwerk** | `miete.pv:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Reiter *Erzeugung / Netzbezug / Jahre / Monate / Trend / Tage*, **Anker-Export importieren**. Kachel auf der Startseite mit der Erzeugung des laufenden Jahres gegen das Vorjahr. |
 | **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG, Vorschlag neuer Abschlag. **Festschreiben** (nur abgeschlossene Zeiträume; Stand wird gespeichert), **PDF**, **In Paperless ablegen** (Regel *Nebenkostenabrechnung*), **Versendet** vermerken, **Wieder öffnen** mit Begründung. |
 | **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Bezeichnung, **Nutzung** vermietet/selbst bewohnt, Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort; **Weiteres Haus**, **Haus löschen**). |
+
+## Übersicht und automatische Mieten
+
+Stufe 1 von „Alles an einem Ort“ (25.12.2026). Der Regelfall läuft von selbst, gemeldet wird nur die Ausnahme.
+
+![Übersicht: Zu erledigen, Häuser und automatisch gebuchte Mieten](miete/bilder/uebersicht-zu-erledigen.png)
+
+- **Zu erledigen** zeigt die offenen Punkte aller Häuser, auf die du Zugriff hast. Der Knopf rechts springt zur Erledigung und wählt das Haus gleich mit. Es sind dieselben Einträge wie auf der Startseite; fehlende Zählerstände sind je Haus zusammengefasst.
+- **Häuser**: Miete des laufenden Monats (eingegangen, angenommen, offen), Deckung der Nebenkosten im Jahr, Kosten je Monat. Ein Klick öffnet *Jahr in Zahlen* für dieses Haus.
+- **Automatisch gebucht**: die letzten angenommenen Mieten, mit **Zahlung fehlt** und Bestätigen.
+
+### Mieten automatisch buchen
+
+- Der Job *Mieten: Eingänge automatisch buchen* (täglich 06:12, Administration → Jobs) bucht ab dem **3. des Monats** je Mietverhältnis die vereinbarte Miete, wenn für den Monat noch nichts erfasst ist. Schalter je Mietverhältnis: *Haus und Mieter → Mietverhältnis → Miete automatisch buchen*. Bestehende Mietverhältnisse starten im Folgemonat der Einführung, neue im laufenden Monat. Vergangene Monate werden nie nachträglich angenommen.
+- Eine solche Buchung ist eine **Annahme**, kein Zahlungseingang. Sie ist überall als „angenommen“ gekennzeichnet und im Mietkonto getrennt ausgewiesen.
+- **Zahlung fehlt**: nimmt die Annahme zurück; ein Teilbetrag bleibt als Eingang stehen, der Rest ist offen. Der Job bucht diesen Monat nicht noch einmal (auch nicht nach dem Löschen einer Annahme).
+- Wer einen **tatsächlichen Eingang** erfasst (auch über *In den Folgemonat kopieren* oder *Monat buchen*), ersetzt oder bestätigt damit die Annahme. Ein Monat zählt nie doppelt.
+- Ändert sich Miete, Abschlag oder Mietende rückwirkend, folgen die Annahmen. Bestätigte Eingänge und festgeschriebene Abrechnungen bleiben unberührt.
+- **Angenommene bestätigen** (Mieteinnahmen) bestätigt alle Annahmen des Jahres auf einmal. Im Januar erinnert *Zu erledigen* daran. **Festschreiben** der Nebenkostenabrechnung geht erst danach, denn sie darf nur tatsächliche Vorauszahlungen anrechnen.
+- Ist eine Miete gebucht worden, kommt ein Push an alle mit dem Recht *Mieteinnahmen erfassen* (abschaltbar unter *Benachrichtigungen*).
+
+![Zahlung fehlt: ganz oder teilweise](miete/bilder/zahlung-fehlt.png)
 
 ## Balkonkraftwerk
 
@@ -395,6 +417,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 ## Arbeitsvorrat (Startseite, Block „Vermietung“)
 
 - **Miete offen** je Mietverhältnis (Soll seit Jahresbeginn − Eingänge; der laufende Monat zählt ab dem 6.).
+- **Mieten <Vorjahr> bestätigen** – solange automatisch gebuchte Mieten des Vorjahres nicht bestätigt sind.
 - **Nebenkostenabrechnung <Vorjahr> erstellen** – solange ein Mietverhältnis des Vorjahres nicht festgeschrieben ist; ab Oktober rot (Frist § 556 Abs. 3 BGB: 12 Monate nach Ende des Abrechnungszeitraums).
 - **Zählerstand zum Jahreswechsel** – im Januar/Februar je Zähler ohne Ablesung um den 31.12.
 - **Versorgungsvertrag** – Kündigungsfrist in den nächsten acht Wochen, Ende der Preisgarantie, Preiserhöhung (Sonderkündigung),
@@ -446,6 +469,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/ablese-erinnerung.ts` | Job und Push-Art der monatlichen Erinnerung an die Zählerstände |
 | `server/test/miete_zugriff_db.test.ts` | Mieter auf seine Wohnung beschränkt: Sichtbarkeit, Ablesungen, Abrechnungsanteil, ganzes Haus, Pflege, Erinnerung |
 | `server/test/miete_abrechnungszeitraum.test.ts` | Abrechnungszeitraum: Prüfregeln, Verbrauch ab Einzugsablesung, erstes Jahr ab Einzug mit Wärmepumpe zu gleichen Teilen |
+| `modules/miete/server/migrations/017_mieten_automatik.sql`, `mieten-automatik.ts`, `modules/miete/web/ZahlungFehlt.tsx` | Automatische Mieten: `zahlungen.angenommen`, `vertraege.auto_ab`, `zahlung_fehlt`; Job, Abgleich mit der Miethöhe; Dialog |
+| `modules/miete/server/cockpit.ts` | `GET /cockpit`: offene Punkte, Zahlen je Haus und Annahmen über alle Häuser |
+| `server/test/miete_automatik.test.ts` | Annahme, Ersetzen, fehlende Zahlung, geänderte Miete, Sperre beim Festschreiben, Zugriff |
 | `modules/miete/server/migrations/016_shelly.sql`, `shelly.ts`, `shelly-routes.ts`, `modules/miete/web/Shelly.tsx` | Shelly-Stromzähler: Tabellen `shelly`, `shelly_tage`; Lesen (Heimnetz, Cloud), Tageswerte, Abgleich; Routen `/zaehler/:id/shelly…`, Job; Karte, Verlauf, Einrichtung |
 
 ## Nächste Ausbaustufen (nicht umgesetzt)
