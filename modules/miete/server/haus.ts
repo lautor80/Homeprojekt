@@ -32,8 +32,8 @@ export async function haeuserFuer(req: FastifyRequest): Promise<Haus[]> {
 /** id des gewählten Hauses */
 export const hausId = async (req: FastifyRequest) => (await hausVon(req)).id;
 
-type Tabelle = 'einheiten' | 'zaehler' | 'kostenarten';
-const TEXT: Record<Tabelle, string> = { einheiten: 'Die Wohnung', zaehler: 'Der Zähler', kostenarten: 'Die Kostenart' };
+type Tabelle = 'einheiten' | 'zaehler' | 'kostenarten' | 'dauerkosten';
+const TEXT: Record<Tabelle, string> = { einheiten: 'Die Wohnung', zaehler: 'Der Zähler', kostenarten: 'Die Kostenart', dauerkosten: 'Der Eintrag „Wiederkehrende Kosten“' };
 
 /** Verweise (Wohnung, Zähler, Kostenart) müssen zum selben Haus gehören – nie über Hausgrenzen verknüpfen */
 export async function imHaus(tabelle: Tabelle, id: number | null | undefined, o: number): Promise<void> {
