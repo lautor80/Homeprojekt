@@ -69,8 +69,9 @@ export function kannTeilen(): boolean {
 /** Datei einer Blob-Adresse über das Teilen-Menü des Geräts weitergeben; Abbrechen ist kein Fehler */
 export async function dateiTeilen(blobUrl: string, filename: string, title: string): Promise<void> {
   const inhalt = await (await fetch(blobUrl)).blob();
+  const datei = new File([inhalt], filename, { type: inhalt.type });
   try {
-    await navigator.share({ files: [new File([inhalt], filename, { type: inhalt.type })], title });
+    await navigator.share({ files: [datei], title });
   } catch (e) { if ((e as Error).name !== 'AbortError') throw e; }
 }
 
