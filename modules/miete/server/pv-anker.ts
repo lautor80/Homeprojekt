@@ -5,7 +5,8 @@ import { sql } from '../../../server/src/db.js';
 import { change, requireAuth } from '../../../server/src/auth.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
-import { hausId } from './haus.js';
+import { haeuserFuer, hausId } from './haus.js';
+import { bereichVon } from './zugriff.js';
 import { haeuserLesen } from './daten.js';
 import { plusTage } from './logik.js';
 import { PV_FELDER } from './pv.js';
@@ -13,7 +14,8 @@ import { AnkerFehler, abschnitte, ankerEnergie, ankerLogin, ankerSites, ankerTag
 
 /**
  * Balkonkraftwerk: Abruf der Tageswerte aus der Anker-Cloud (20.12.2026, Torsten) – Zugang je Haus, Knopf „Jetzt abrufen“
- * und nächtlicher Job. Abgerufene Tage tragen quelle = 'anker'; ein CSV-Import ersetzt sie, sie ersetzen nie importierte Tage.
+ * und nächtlicher Job. Welche Anlage zum Haus gehört, wählt der Benutzer ausdrücklich (25.12.2026) – nie automatisch, auch nicht
+ * bei nur einer Anlage im Konto; eine Anlage gehört zu genau einem Haus. Abgerufene Tage tragen quelle = 'anker'; ein CSV-Import ersetzt sie, sie ersetzen nie importierte Tage.
  */
 type App = Parameters<NonNullable<ServerModule['routes']>>[0];
 const R = { display: 'miete.pv:display', edit: 'miete.pv:edit' };
@@ -43,11 +45,20 @@ async function mitAnmeldung<T>(c: Zeile, holen: Holen | undefined, fn: (t: Anker
   }
 }
 
+/** Häuser, denen Anlagen schon zugeordnet sind (ohne das eigene): site_id → Bezeichnung */
+async function vergeben(o: number): Promise<Map<string, string>> {
+  const r = await sql<{ site_id: string; haus: string }[]>`select a.site_id, h.bezeichnung as haus from miete.pv_anker a join miete.objekt h on h.id = a.objekt_id
+    where a.site_id is not null and a.objekt_id <> ${o}`;
+  return new Map(r.map((x) => [x.site_id, x.haus]));
+}
+const schonVergeben = (haus: string) => new BusinessError(`Diese Anlage ist schon dem Haus „${haus}“ zugeordnet. Eine Anlage gehört zu genau einem Haus.`);
+
 async function siteFuer(c: Zeile, t: AnkerToken, holen?: Holen): Promise<{ site_id: string; site_name: string }> {
+  if (!c.site_id) throw new BusinessError('Diesem Haus ist noch keine Anlage zugeordnet – unter „Anker-Abruf“ die Verbindung testen und die Anlage wählen.');
   const sites = await ankerSites(zugang(c), t, holen);
   if (!sites.length) throw new BusinessError('Im Anker-Konto ist keine Anlage sichtbar – die Anlage in der Anker-App für dieses Konto freigeben.');
-  const s = c.site_id ? sites.find((x) => x.site_id === c.site_id) : sites.length === 1 ? sites[0] : null;
-  if (!s) throw new BusinessError(c.site_id ? 'Die gewählte Anlage ist im Anker-Konto nicht mehr sichtbar.' : `Im Anker-Konto sind ${sites.length} Anlagen – bitte eine auswählen: ${sites.map((x) => x.site_name).join(', ')}.`);
+  const s = sites.find((x) => x.site_id === c.site_id);
+  if (!s) throw new BusinessError('Die zugeordnete Anlage ist im Anker-Konto nicht mehr sichtbar.');
   return s;
 }
 
@@ -86,11 +97,13 @@ export async function ankerAbrufen(o: number, opt: { von?: string; maxTage?: num
   if (von < fruehest) von = fruehest;
   try {
     if (von > gestern) { await sql`update miete.pv_anker set letzter_abruf = now(), letzter_fehler = null where objekt_id = ${o}`; return null; }
+    const anderes = c.site_id ? (await vergeben(o)).get(c.site_id) : undefined;
+    if (anderes) throw schonVergeben(anderes);
     const teile = abschnitte(von, gestern);
     let tage = 0, gespeichert = 0;
     await mitAnmeldung(c, opt.holen, async (t) => {
       const site = await siteFuer(c, t, opt.holen);
-      if (site.site_id !== c.site_id || site.site_name !== c.site_name) await sql`update miete.pv_anker set site_id = ${site.site_id}, site_name = ${site.site_name} where objekt_id = ${o}`;
+      if (site.site_name !== c.site_name) await sql`update miete.pv_anker set site_name = ${site.site_name} where objekt_id = ${o}`;
       const [{ geraet }] = await sql<{ geraet: string | null }[]>`select (select geraet from miete.pv_tage where objekt_id = ${o} and geraet is not null order by datum desc limit 1) as geraet`;
       for (const [i, teil] of teile.entries()) {
         if (i > 0 && opt.pauseMs) await new Promise((r) => setTimeout(r, opt.pauseMs));
@@ -142,6 +155,7 @@ const body = z.object({
   server: z.enum(['eu', 'com']).default('eu'),
   land: z.string().trim().regex(/^[A-Za-z]{2}$/, 'Land als zwei Buchstaben, z. B. DE').default('DE').transform((v) => v.toUpperCase()),
   site_id: z.string().trim().max(100).nullish().transform((v) => v || null),
+  site_name: z.string().trim().max(200).nullish().transform((v) => v || null),
   aktiv: z.boolean().default(true),
 });
 
@@ -149,7 +163,12 @@ export function pvAnkerRoutes(app: App) {
   const sicht = (c: Zeile | null) => (c ? { email: c.email, server: c.server, land: c.land, site_id: c.site_id, site_name: c.site_name, aktiv: c.aktiv,
     letzter_abruf: c.letzter_abruf, letzter_fehler: c.letzter_fehler } : null);
 
-  app.get('/pv/anker', { preHandler: requireAuth(R.edit) }, async (req) => ({ zugang: sicht(await lesen(await hausId(req))) }));
+  app.get('/pv/anker', { preHandler: requireAuth(R.edit) }, async (req) => {
+    const o = await hausId(req);
+    const [abgerufen] = await sql<{ tage: number; von: string | null; bis: string | null }[]>`
+      select count(*)::int as tage, min(datum)::text as von, max(datum)::text as bis from miete.pv_tage where objekt_id = ${o} and quelle = 'anker'`;
+    return { zugang: sicht(await lesen(o)), abgerufen };
+  });
 
   app.put('/pv/anker', { preHandler: requireAuth(R.edit) }, async (req) => {
     const b = body.parse(req.body);
@@ -157,11 +176,16 @@ export function pvAnkerRoutes(app: App) {
     const alt = await lesen(o);
     if (!alt && !b.passwort) throw new BusinessError('Passwort fehlt.');
     const neuerZugang = !alt || alt.email !== b.email || !!b.passwort || alt.server !== b.server;
+    if (b.site_id && b.site_id !== alt?.site_id) {
+      const haus = (await vergeben(o)).get(b.site_id);
+      if (haus) throw schonVergeben(haus);
+    }
+    const siteName = b.site_name ?? (b.site_id && b.site_id === alt?.site_id ? alt.site_name : null);
     return change(req, async (tx) => {
-      await tx`insert into miete.pv_anker (objekt_id, email, passwort, server, land, site_id, aktiv)
-               values (${o}, ${b.email}, ${b.passwort ?? alt!.passwort}, ${b.server}, ${b.land}, ${b.site_id}, ${b.aktiv})
+      await tx`insert into miete.pv_anker (objekt_id, email, passwort, server, land, site_id, site_name, aktiv)
+               values (${o}, ${b.email}, ${b.passwort ?? alt!.passwort}, ${b.server}, ${b.land}, ${b.site_id}, ${siteName}, ${b.aktiv})
                on conflict (objekt_id) do update set email = excluded.email, passwort = excluded.passwort, server = excluded.server, land = excluded.land,
-                 site_id = excluded.site_id, aktiv = excluded.aktiv, updated_at = now()`;
+                 site_id = excluded.site_id, site_name = excluded.site_name, aktiv = excluded.aktiv, updated_at = now()`;
       if (neuerZugang) await tx`update miete.pv_anker set token = null, user_id = null, token_bis = null, letzter_fehler = null where objekt_id = ${o}`;
       return { ok: true };
     });
@@ -172,7 +196,36 @@ export function pvAnkerRoutes(app: App) {
     return change(req, async (tx) => { await tx`delete from miete.pv_anker where objekt_id = ${o}`; return { ok: true }; });
   });
 
-  /** Verbindung testen: anmelden, Anlagen zeigen, Werte von gestern zum Vergleich mit der App – speichert nichts außer Token/Anlage */
+  /**
+   * Anlage einem anderen Haus zuordnen (25.12.2026): Zugang und abgerufene Tage ziehen um. Im Zielhaus vorhandene Tage bleiben
+   * unverändert (derselbe Tag wird dann nur hier entfernt), importierte CSV-Tage bleiben im bisherigen Haus. Hat das Zielhaus schon
+   * einen Zugang, bleibt dieser und der hiesige entfällt; gehört er zu einer anderen Anlage, wird abgelehnt.
+   */
+  app.post('/pv/anker/umziehen', { preHandler: requireAuth(R.edit) }, async (req) => {
+    const { ziel } = z.object({ ziel: z.number().int().positive() }).parse(req.body);
+    const o = await hausId(req);
+    if (ziel === o) throw new BusinessError('Bitte ein anderes Haus wählen.');
+    const [haus, bereich] = [(await haeuserFuer(req)).find((h) => h.id === ziel), await bereichVon(req)];
+    if (!haus || (bereich && bereich.get(ziel) !== null)) throw new BusinessError('Kein Zugriff auf das Zielhaus.', 403);
+    return change(req, async (tx) => {
+      const zeilen = await tx<Zeile[]>`select * from miete.pv_anker where objekt_id in (${o}, ${ziel}) order by objekt_id for update`;
+      const hier = zeilen.find((x) => x.objekt_id === o), dort = zeilen.find((x) => x.objekt_id === ziel);
+      if (hier?.site_id && dort?.site_id && hier.site_id !== dort.site_id) throw new BusinessError(`Dem Haus „${haus.bezeichnung}“ ist schon eine andere Anlage zugeordnet (${dort.site_name ?? dort.site_id}).`);
+      const spalten = tx.unsafe(['datum', 'geraet', 'quelle', 'erfasst_am', ...PV_FELDER].join(', '));
+      const neu = await tx`insert into miete.pv_tage (objekt_id, ${spalten}) select ${ziel}::int, ${spalten} from miete.pv_tage
+        where objekt_id = ${o} and quelle = 'anker' on conflict (objekt_id, datum) do nothing`;
+      const weg = await tx`delete from miete.pv_tage where objekt_id = ${o} and quelle = 'anker'`;
+      if (!hier && !weg.count) throw new BusinessError('In diesem Haus gibt es weder einen Anker-Zugang noch abgerufene Tage.');
+      if (hier && !dort) await tx`update miete.pv_anker set objekt_id = ${ziel}, letzter_fehler = null, updated_at = now() where objekt_id = ${o}`;
+      else if (hier) {
+        await tx`delete from miete.pv_anker where objekt_id = ${o}`;
+        if (!dort!.site_id && hier.site_id) await tx`update miete.pv_anker set site_id = ${hier.site_id}, site_name = ${hier.site_name}, updated_at = now() where objekt_id = ${ziel}`;
+      }
+      return { haus: haus.bezeichnung, umgezogen: neu.count, vorhanden: weg.count - neu.count };
+    });
+  });
+
+  /** Verbindung testen: anmelden, Anlagen zeigen (mit dem Haus, dem sie schon zugeordnet sind), Werte von gestern der zugeordneten Anlage – ordnet nichts zu */
   app.post('/pv/anker/test', { preHandler: requireAuth(R.edit) }, async (req) => {
     const o = await hausId(req);
     const c = await lesen(o);
@@ -180,12 +233,13 @@ export function pvAnkerRoutes(app: App) {
     try {
       return await mitAnmeldung(c, undefined, async (t) => {
         const sites = await ankerSites(zugang(c), t);
-        const s = c.site_id ? sites.find((x) => x.site_id === c.site_id) : sites.length === 1 ? sites[0] : null;
-        if (s && (s.site_id !== c.site_id || s.site_name !== c.site_name)) await sql`update miete.pv_anker set site_id = ${s.site_id}, site_name = ${s.site_name} where objekt_id = ${o}`;
+        const belegt = await vergeben(o);
+        const s = sites.find((x) => x.site_id === c.site_id);
+        if (s && s.site_name !== c.site_name) await sql`update miete.pv_anker set site_name = ${s.site_name} where objekt_id = ${o}`;
         const gestern = plusTage(tagHeute(), -1);
         const tag = s ? (await tageHolen(c, t, s.site_id, gestern, gestern))[0] ?? null : null;
         await sql`update miete.pv_anker set letzter_fehler = null where objekt_id = ${o}`;
-        return { sites, site: s ?? null, gestern, tag };
+        return { sites: sites.map((x) => ({ ...x, haus: belegt.get(x.site_id) ?? null })), site: s ?? null, gestern, tag };
       });
     } catch (e) {
       await sql`update miete.pv_anker set letzter_fehler = ${(e as Error).message.slice(0, 500)} where objekt_id = ${o}`;
