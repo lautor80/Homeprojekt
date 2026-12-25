@@ -23,7 +23,8 @@ import {
   zahl, zahlEingabe, zahlLesen,
 } from './format';
 import { SaeulenDiagramm, Sparkline } from './Diagramme';
-import { StandErfassenDialog } from './StandErfassen';
+import { NummerFeld } from '@core/components/zaehler/StandErfassung';
+import { ADRESSEN, StandErfassenDialog } from './StandErfassen';
 import { QrDialog } from './QrCode';
 import {
   MEDIEN, type Auswertung, type ImportErgebnis, type Medium, type Raster, type Zaehler, type ZaehlerDetail, type ZaehlerStamm, type ZaehlerZeile,
@@ -585,7 +586,7 @@ export function ZaehlerStammDialog({ zaehler, onClose, onGesichert }: { zaehler:
           </Select>
         </FieldBox>
         <TextField label="Standort" value={f.standort} onChange={set('standort')} placeholder="z. B. Clubhaus Keller" />
-        <TextField label="Zählernummer (Gerät)" value={f.zaehlernummer} onChange={set('zaehlernummer')} placeholder="Nummer auf dem Typenschild" />
+        <NummerFeld label="Zählernummer (Gerät)" value={f.zaehlernummer} onChange={set('zaehlernummer')} erkennen={ADRESSEN.erkennen} placeholder="Nummer auf dem Typenschild" />
         <FieldBox label="Einheit (Ablesung)">
           <Input style={{ width: '100%' }} value={f.einheit} onInput={(e) => set('einheit')(e.target.value)} />
           {hilfe('Einheit des Zählwerks, wird nach dem Medium vorbelegt.')}

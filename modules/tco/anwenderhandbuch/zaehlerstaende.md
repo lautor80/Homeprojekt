@@ -4,7 +4,7 @@ teil: 3
 reihenfolge: 40
 apps: /tco/zaehler
 fuer: Platzwart, Vorstand
-stand: 2026-12-20
+stand: 2026-12-25
 ---
 Hier erfasst du die Stände von Strom, Gas, Wasser, Wärme und Photovoltaik und siehst, wie sich der Verbrauch entwickelt.
 
@@ -56,16 +56,32 @@ Die Liste zeigt dieselben Werte in Spalten: **Zähler**, **Standort**, **Status*
 
 ## Am Zähler ablesen
 
-![Erfassung auf dem Handy nach dem QR-Code: Zähler vorbelegt, voriger Stand, Foto vom Zählwerk, Zählerstand sichern und Nächster Zähler (Testdaten)](bilder/zaehler-handy.png)
+![Erfassung auf dem Handy: Aus dem Foto sind Zählernummer und Stand gelesen, der Zähler ist gewählt und der Stand eingetragen (Testdaten)](bilder/zaehler-handy.png)
 
 1. Scanne den QR-Code am Zähler mit dem Handy. Die Erfassung öffnet sich mit dem richtigen Zähler.
-2. Trag den Stand ein und mach ein Foto vom Zählwerk.
+2. Mach ein Foto vom Zählwerk. Das Portal liest nach wenigen Sekunden Zählernummer und Stand und trägt den Stand ein.
+   Vergleiche ihn mit dem Zählwerk. Ohne Foto tippst du den Stand ein.
 3. Tippe **Zählerstand sichern**. Oben erscheint die Bestätigung mit **Weiter: <nächster Zähler>** – so geht der Rundgang
    weiter. **Nächster Zähler** unter dem Formular überspringt einen Zähler, **Alle Zähler** führt zur Übersicht.
 
 Das Feld *Stand* öffnet am Handy die Zahlentastatur mit Komma. Dieselbe Erfassung gibt es in der Vermietung (App **Zähler**).
 
 Ohne QR-Code klickst du **Zählerstand erfassen** oder öffnest den Zähler und erfasst dort. Für einen Rundgang auf Papier gibt es den **Ablesebogen**.
+
+### Zählernummer und Stand aus dem Foto
+
+Ohne QR-Code reicht das Foto: Steht die Zählernummer in den Stammdaten, wählt das Portal den passenden Zähler selbst aus.
+
+![Hinweis bei einem Foto vom falschen Zähler, mit Knopf zum Wechseln (Testdaten)](bilder/zaehler-foto-falsch.png)
+
+| Hinweis | Was du tust |
+| --- | --- |
+| „Gelesener Stand: … Bitte vergleiche ihn mit dem Zählwerk.“ | Ziffern vergleichen, dann sichern |
+| „… aber unsicher. Bitte prüfe jede Ziffer.“ | Eine Ziffer war schlecht zu lesen oder der Stand passt nicht zum vorigen. Korrigieren oder neues Foto |
+| „Das Foto zeigt die Zählernummer … Sie gehört zu …“ | Du stehst an einem anderen Zähler als gewählt. **Zu … wechseln** oder neues Foto |
+| „Den Stand konnte das Portal nicht lesen.“ | Stand eintippen oder neues Foto |
+
+So gelingt das Foto: gerade von vorn, ohne Blitz und Spiegelung, Zählwerk und Zählernummer groß im Bild. Was du selbst eingetippt hast, überschreibt das Foto nicht. Gelesen wird auf dem Portal-Server; das Foto geht an keinen fremden Dienst und kostet nichts. Gespeichert wird erst mit **Sichern**.
 
 ### Der Dialog Zählerstand erfassen
 
@@ -75,7 +91,7 @@ Ohne QR-Code klickst du **Zählerstand erfassen** oder öffnest den Zähler und 
 | **Datum** | Tag der Ablesung, nicht in der Zukunft |
 | **Art** | **Ablesung**, **Schätzung**, **Zählerwechsel: Ausbau (Endstand alt)** oder **Zählerwechsel: Einbau (Anfangsstand neu)** |
 | Stand | nur Ziffern und ein Komma, z. B. 12345,6 |
-| **Foto vom Zählwerk** | optional; hilft bei Rückfragen, wird vor dem Hochladen verkleinert; **Foto entfernen** |
+| **Foto vom Zählwerk** | optional; daraus liest das Portal Zählernummer und Stand (siehe oben), hilft bei Rückfragen, wird vor dem Hochladen verkleinert; **Foto entfernen** |
 | **Notiz** | optional, z. B. „Zähler schwer zugänglich“ |
 
 Beim **Sichern** prüft das Portal den Stand („Wird geprüft …“). Ist der Verbrauch seit der letzten Ablesung ungewöhnlich hoch, erscheint **Zählerstand prüfen** mit dem Grund; mit **Trotzdem sichern** übernimmst du ihn, mit **Abbrechen** korrigierst du.
@@ -119,7 +135,7 @@ Nur wer die Instandhaltung verwaltet. **Zähler anlegen** bzw. Klick auf eine Ze
 | **Bezeichnung** | z. B. „Strom Clubhaus“ |
 | **Medium** | Strom, Gas, Wasser, Wärme, PV-Erzeugung, Heizöl oder Sonstiges |
 | **Standort** | z. B. „Clubhaus Keller“ |
-| **Zählernummer (Gerät)** | Nummer auf dem Typenschild |
+| **Zählernummer (Gerät)** | Nummer auf dem Typenschild; das Kamera-Symbol liest sie vom Foto. Damit erkennt das Portal den Zähler später am Foto |
 | **Einheit (Ablesung)**, **Verbrauchseinheit**, **Faktor** | z. B. Gas: abgelesen in m³, Verbrauch in kWh mit Faktor |
 | **Vorkommastellen des Zählwerks** | damit das Portal einen Überlauf (999999 → 000000) erkennt |
 | **Ableseintervall (Tage)** | z. B. 30; daraus die Fälligkeit |
@@ -146,9 +162,14 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ![Dialog „Zählerstand erfassen“ mit Zähler, Datum, Stand, Art, Notiz und Foto (Testdaten)](bilder/zaehler-erfassen.png)
 
 ### Zählerstand erfassen
-- **So geht es:** **Zählerstand erfassen** (oder QR-Code am Zähler) → Zähler, Datum, Art, Stand, Foto, Notiz → **Sichern**; bei Warnung **Trotzdem sichern**.
+- **So geht es:** **Zählerstand erfassen** (oder QR-Code am Zähler) → Foto (füllt Zähler und Stand) oder von Hand Zähler, Datum, Art, Stand, Notiz → **Sichern**; bei Warnung **Trotzdem sichern**.
 - **Wer darf:** Platzwart, Helfer mit dem Erfassungsrecht.
 - **Danach:** Verbrauch, Prognose und Fälligkeit werden neu gerechnet; eine überfällige Ablesung verschwindet aus dem Arbeitsvorrat.
+
+### Zählernummer und Stand aus dem Foto lesen
+- **So geht es:** beim Erfassen **Foto aufnehmen / wählen** → Vorschlag vergleichen → **Sichern**. Für die Stammdaten: Kamera-Symbol neben **Zählernummer (Gerät)**.
+- **Wer darf:** wie Erfassen; in den Stammdaten Verwalter mit *Zähler pflegen*.
+- **Danach:** Zähler und Stand sind vorgeschlagen, gespeichert ist noch nichts.
 
 ### Zählerstand ändern / löschen
 - **So geht es:** Detailseite oder Reiter **Ablesungen** → Menü **Ändern** bzw. **Löschen** (mit Grund).
@@ -199,4 +220,6 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Der Zähler ist übergelaufen, zum Beispiel von 999999 auf 000000. | Das erkennt das Portal anhand der Vorkommastellen des Zählwerks. Trag den Stand einfach ein. |
 | Der QR-Code öffnet die Anmeldung. | Melde dich an. Danach geht es mit dem Zähler weiter. |
 | „Der Zähler aus dem QR-Code ist nicht (mehr) vorhanden“. | Wähle den Zähler unten aus und lass den QR-Code neu drucken. |
+| Der Stand aus dem Foto ist falsch. | Korrigiere ihn im Feld. Bei Anzeigen mit Strichziffern und bei Ziffern, die gerade weiterrollen, passiert das am ehesten. |
+| Das Foto wählt keinen Zähler aus. | In den Stammdaten fehlt die Zählernummer, oder sie ist auf dem Foto nicht zu lesen. |
 | Keine Kosten sichtbar. | Im Zähler fehlen Arbeits- oder Grundpreis. |

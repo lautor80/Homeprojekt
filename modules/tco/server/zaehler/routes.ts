@@ -12,7 +12,7 @@ import {
   uebersicht, vergleich, zaehlerAendern, zaehlerAnlegen, zaehlerEins, zaehlerLoeschen, zeitraum, type Ich,
 } from './daten.js';
 import { MEDIEN_KEYS, STAND_ARTEN_KEYS } from './logik.js';
-import { FOTO_LIMIT, standSchema as standSchemaFuer } from '../../../../server/src/lib/zaehlerstand.js';
+import { FOTO_LIMIT, fotoErkennen, standSchema as standSchemaFuer } from '../../../../server/src/lib/zaehlerstand.js';
 import { ablesebogenPdf } from './pdf.js';
 
 export { P_ZAEHLER };
@@ -135,6 +135,9 @@ export async function zaehlerRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Stände
+  /** Zählernummer und Stand aus einem Foto lesen (Vorschlag, speichert nichts) */
+  app.post('/zaehler/foto-lesen', { ...erfassen, bodyLimit: FOTO_LIMIT }, async (req) => fotoErkennen(req.body));
+
   app.post('/zaehler/:id/staende/pruefen', erfassen, async (req) => {
     const { id } = pId.parse(req.params);
     const b = standSchema.omit({ foto: true }).parse(req.body);

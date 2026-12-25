@@ -17,7 +17,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { AusgeblendeteSchalter, ZaehlerAktionen, ZaehlerLoeschen } from './ZaehlerAktionen';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
-import { QrDialog, StandErfassenDialog } from '@core/components/zaehler/StandErfassung';
+import { NummerFeld, QrDialog, StandErfassenDialog } from '@core/components/zaehler/StandErfassung';
 import { ADRESSEN, ARTEN as STAND_ARTEN, ERFASSEN_PFAD, QR_URL, erfassZaehler } from './ZaehlerErfassen';
 
 /** laufender Versorgungsvertrag je Zähler (Kurzform aus /versorgung) */
@@ -187,7 +187,7 @@ function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
         <TextField label="Bezeichnung" required value={f.bezeichnung} onChange={(v) => setF({ ...f, bezeichnung: v })} placeholder="z. B. Heizstrom Wärmepumpe" />
-        <TextField label="Zählernummer" value={f.nummer} onChange={(v) => setF({ ...f, nummer: v })} />
+        <NummerFeld label="Zählernummer" value={f.nummer} onChange={(v) => setF({ ...f, nummer: v })} erkennen={ADRESSEN.erkennen} />
         <AuswahlFeld label="Art" value={f.art} optionen={ARTEN} onChange={(v) => setF({ ...f, art: v ?? 'strom' })} />
         <TextField label="Maßeinheit" value={f.masseinheit} onChange={(v) => setF({ ...f, masseinheit: v })} />
         <AuswahlFeld label="Wohnung (Unterzähler)" value={f.einheit_id} leer="(keine – Haupt- oder Gemeinschaftszähler)" onChange={(v) => setF({ ...f, einheit_id: v })}

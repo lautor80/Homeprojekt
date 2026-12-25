@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { BusinessError } from '../errors.js';
+import type { BildZeile } from '../zaehlerfoto.js';
 import type { Pruefung } from '../zaehlerstand.js';
+import { bildZeilen } from './bildtext.js';
 
 /**
  * Zählerstände – gemeinsame Server-Bausteine aller Zähler-Apps (TCO Zählerstände, Vermietung Zähler; 20.12.2026):
@@ -32,6 +34,15 @@ export function fotoLesen(data: string): { daten: Buffer; typ: string } {
   if (!daten.length) throw new BusinessError('Das Foto ist leer.');
   if (daten.length > 3 * 1024 * 1024) throw new BusinessError('Das Foto ist zu groß (höchstens 3 MB).');
   return { daten, typ: m[1] === 'image/jpg' ? 'image/jpeg' : m[1] };
+}
+
+/**
+ * Zählernummer und Stand aus dem Foto (POST …/foto-lesen): liefert die gelesenen Textstellen, ausgewertet werden sie in der
+ * Oberfläche gegen die dort sichtbaren Zähler (server/src/zaehlerfoto.ts). Läuft lokal, gespeichert wird nichts.
+ */
+export async function fotoErkennen(body: unknown): Promise<{ zeilen: BildZeile[] }> {
+  const { foto } = z.object({ foto: z.string().max(4_500_000, 'Das Foto ist zu groß (höchstens 3 MB).') }).parse(body);
+  return { zeilen: await bildZeilen(fotoLesen(foto).daten) };
 }
 
 /** Fehler verhindern das Speichern (400), eine Warnung nur ohne Bestätigung (409 – die Oberfläche fragt dann nach) */

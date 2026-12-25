@@ -5,6 +5,11 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+# Texterkennung für Zählerfotos (server/src/lib/bildtext-worker.ts): von onnxruntime-web nur die Node-Fassung behalten (145 → 15 MB)
+# und prüfen, dass sie damit noch startet
+RUN cd node_modules/onnxruntime-web/dist \
+    && find . -type f ! -name 'ort.node.min.mjs' ! -name 'ort-wasm-simd-threaded.mjs' ! -name 'ort-wasm-simd-threaded.wasm' -delete \
+    && cd /app && node scripts/bildtext-pruefen.mjs
 # Kopia (Sicherung mit Delta-Load, docs/portal/sicherung-kopia.md): feste Version, Prüfsumme der Veröffentlichung geprüft.
 # Geladen mit Node (das Image hat weder curl noch wget). Neue Version: beide Werte aus checksums.txt der Veröffentlichung übernehmen.
 ARG KOPIA_VERSION=0.23.1

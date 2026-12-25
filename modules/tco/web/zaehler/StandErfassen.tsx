@@ -15,6 +15,7 @@ export const ADRESSEN: ErfassAdressen = {
   anlegen: (id) => `${Z}/${id}/staende`,
   aendern: (sid) => `${Z}/staende/${sid}`,
   foto: FOTO_URL,
+  erkennen: `${Z}/foto-lesen`,
 };
 
 /** Zähler der Übersicht → Form der Erfassung (Titel „Z0001 · Strom Clubhaus“, Rundgang nach Standort und Nummer) */
