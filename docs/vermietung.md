@@ -741,7 +741,7 @@ einmal im Kern (Wiederverwendung statt Kopie):
   Zähler getauscht? Dann einen neuen Zähler anlegen und den alten ausblenden.“), größer als der folgende, ein Datum in der
   Zukunft und ein zweiter Stand am selben Tag (bisher wurde der alte still überschrieben). **Warnung** mit *Trotzdem sichern* bei
   mehr als dreimal so hohem Verbrauch wie üblich (ab drei bisherigen Abschnitten) oder über 60 Tagen ohne Verbrauch.
-- Tabelle je Jahr: Schätzungen gelb markiert, neue Spalten **Erfasst von** und **Foto** (Kamera-Symbol öffnet das Foto), je Zeile
+- Tabelle je Jahr: Schätzungen gelb markiert, neue Spalten **Erfasst von** und **Foto** (Kamera-Symbol zeigt das Foto im Portal, mit **Schließen**), je Zeile
   **Ändern** (Stift, gleicher Dialog, Foto ersetzen oder entfernen) und **Löschen** (mit Begründung im Änderungsprotokoll).
 - **QR-Code** im Kartenkopf (neben *Ablesung*): zum Ausdrucken und Aufkleben; er öffnet am Handy
   `/miete/zaehler/erfassen?haus=<Haus>&zaehler=<Zähler>` – das Haus steckt im Code, auch bei mehreren Häusern.

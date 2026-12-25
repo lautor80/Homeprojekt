@@ -3,7 +3,8 @@ import { BREITE, istKlein, DIALOG_BREITE } from '../geraet';
 import { Button, Dialog, MessageStrip } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
 import { createPortal } from 'react-dom';
-import { PdfAnzeige } from './PdfAnzeige';
+import { alsAppGeoeffnet } from '../push';
+import { kannPdfEinbetten, PdfAnzeige } from './PdfAnzeige';
 
 /** Blob mit PDF-Inhalt („%PDF-“ in den ersten 1024 Bytes) als application/pdf; sonst null */
 export async function alsPdf(b: Blob): Promise<Blob | null> {
@@ -65,6 +66,14 @@ export function kannTeilen(): boolean {
   } catch { return false; }
 }
 
+/** Datei einer Blob-Adresse über das Teilen-Menü des Geräts weitergeben; Abbrechen ist kein Fehler */
+export async function dateiTeilen(blobUrl: string, filename: string, title: string): Promise<void> {
+  const inhalt = await (await fetch(blobUrl)).blob();
+  try {
+    await navigator.share({ files: [new File([inhalt], filename, { type: inhalt.type })], title });
+  } catch (e) { if ((e as Error).name !== 'AbortError') throw e; }
+}
+
 /** PDF der Blob-Adresse drucken: über den Rahmen im Dialog; geht das nicht (Handy, Sperre), in einem neuen Fenster öffnen */
 export function pdfDrucken(rahmen: HTMLIFrameElement | null, blobUrl: string): void {
   try {
@@ -84,19 +93,15 @@ export function PdfDialog({ url, title, filename, actions, onClose }: {
   const { blobUrl, error } = usePdf(url);
   const [dlError, setDlError] = useState<string | null>(null);
   const rahmen = useRef<HTMLIFrameElement>(null);
-  const teilen = async () => {
-    if (!blobUrl) return;
-    try {
-      const datei = new File([await (await fetch(blobUrl)).blob()], filename, { type: 'application/pdf' });
-      await navigator.share({ files: [datei], title });
-    } catch (e) { if ((e as Error).name !== 'AbortError') setDlError((e as Error).message); }
-  };
+  const teilen = () => { if (blobUrl) dateiTeilen(blobUrl, filename, title).catch((e) => setDlError((e as Error).message)); };
+  // installierte App am Handy: Drucken ginge nur über ein Fenster ohne Rückweg – dort steht es im Teilen-Menü des Geräts
+  const ohneDrucken = alsAppGeoeffnet() && !kannPdfEinbetten();
   return createPortal(
     <Dialog open={!!url} headerText={title} onClose={onClose} resizable stretch={istKlein(BREITE.handy)}
             style={istKlein(BREITE.handy) ? undefined : { width: DIALOG_BREITE.XL, height: '88vh' }}
             footer={<FussLeiste endContent={<>
               {actions}
-              <Button icon="print" disabled={!blobUrl} onClick={() => blobUrl && pdfDrucken(rahmen.current, blobUrl)}>Drucken</Button>
+              {!ohneDrucken && <Button icon="print" disabled={!blobUrl} onClick={() => blobUrl && pdfDrucken(rahmen.current, blobUrl)}>Drucken</Button>}
               {kannTeilen() && <Button icon="share-2" disabled={!blobUrl} onClick={teilen}>Teilen</Button>}
               <Button icon="download" disabled={!url} onClick={() => url && download(url, filename).catch((e) => setDlError(e.message))}>Herunterladen</Button>
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
