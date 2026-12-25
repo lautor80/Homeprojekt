@@ -18,16 +18,18 @@ export function FigurVorschau(p: { aussehen: Aussehen; links?: boolean; hoehe?: 
 
   useEffect(() => {
     const c = canvas.current!, r = rahmen.current!;
+    // Auf dichten Handy-Bildschirmen sparsam zeichnen: Die Vorschau teilt sich die Rechenzeit mit dem Scrollen der Seite.
+    const dichte = window.devicePixelRatio || 1;
     let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); } catch { setFehler(true); return; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    try { renderer = new THREE.WebGLRenderer({ canvas: c, antialias: dichte < 2, alpha: true, powerPreference: 'low-power' }); } catch { setFehler(true); return; }
+    renderer.setPixelRatio(Math.min(dichte, 1.5));
     renderer.setClearColor(0x000000, 0);
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
     const szene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(24, 1, 0.5, 30);
     // weiches Licht: Himmel/Boden, Hauptlicht von vorn oben mit Schatten, Aufhellung, Kante von hinten
     const haupt = new THREE.DirectionalLight(0xfff4e6, 2.3); haupt.position.set(2.2, 4.5, 3.4); haupt.castShadow = true;
-    haupt.shadow.mapSize.set(1024, 1024); haupt.shadow.radius = 6; haupt.shadow.bias = -0.0005; haupt.shadow.normalBias = 0.02;
+    haupt.shadow.mapSize.set(512, 512); haupt.shadow.radius = 6; haupt.shadow.bias = -0.0005; haupt.shadow.normalBias = 0.02;
     const sk = haupt.shadow.camera; sk.left = -1.6; sk.right = 1.6; sk.top = 2.4; sk.bottom = -0.6; sk.near = 1; sk.far = 12;
     const auf = new THREE.DirectionalLight(0xdfe9ff, 0.7); auf.position.set(-3, 2.2, 2.5);
     const kante = new THREE.DirectionalLight(0xffffff, 1.1); kante.position.set(-1.5, 3, -4);
@@ -56,7 +58,9 @@ export function FigurVorschau(p: { aussehen: Aussehen; links?: boolean; hoehe?: 
       kamera.position.set(0, 1.5, weit); kamera.lookAt(0, 0.94, 0); kamera.updateProjectionMatrix();
       zeichnen(0);
     };
-    let winkel = 0.45, zuletzt = 0, lauf = 0, sichtbar = true;
+    let winkel = 0.45, zuletzt = 0, lauf = 0, sichtbar = true, ruhe = 0, ruheUhr = 0;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const TAKT = 1000 / 30; // 30 Bilder je Sekunde reichen für die langsame Drehung
     const zeichnen = (dt: number) => {
       if (!figur) return;
       winkel += dt * 0.5; buehne.rotation.y = winkel;
@@ -65,19 +69,30 @@ export function FigurVorschau(p: { aussehen: Aussehen; links?: boolean; hoehe?: 
     };
     const bild = (jetzt: number) => {
       lauf = requestAnimationFrame(bild);
+      if (jetzt - zuletzt < TAKT - 2) return;
       const dt = Math.min(0.05, (jetzt - zuletzt) / 1000); zuletzt = jetzt;
       zeichnen(dt);
     };
     const schalten = () => {
-      const an = sichtbar && !document.hidden;
+      const an = sichtbar && !document.hidden && !still && !ruhe;
       if (an && !lauf) { zuletzt = performance.now(); lauf = requestAnimationFrame(bild); }
       else if (!an && lauf) { cancelAnimationFrame(lauf); lauf = 0; }
     };
     const ro = new ResizeObserver(messen); ro.observe(r);
     const io = new IntersectionObserver((e) => { sichtbar = e[e.length - 1].isIntersecting; schalten(); }); io.observe(r);
     document.addEventListener('visibilitychange', schalten);
+    // Solange gescrollt oder getippt wird (Seite, Menü), steht die Figur: Sonst hakt das Bild auf dem Handy.
+    const pause = () => {
+      ruhe = 1; window.clearTimeout(ruheUhr);
+      ruheUhr = window.setTimeout(() => { ruhe = 0; schalten(); }, 350);
+      schalten();
+    };
+    const EREIGNISSE = ['scroll', 'touchstart', 'touchmove', 'wheel'] as const;
+    for (const e of EREIGNISSE) window.addEventListener(e, pause, { capture: true, passive: true });
     messen(); schalten();
     return () => {
+      window.clearTimeout(ruheUhr);
+      for (const e of EREIGNISSE) window.removeEventListener(e, pause, { capture: true });
       cancelAnimationFrame(lauf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', schalten);
       setzen.current = null;
       figur?.entsorgen();

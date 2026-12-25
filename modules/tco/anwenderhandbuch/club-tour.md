@@ -21,7 +21,7 @@ Du: zuschauen, Trainingspunkte sammeln, Skills freischalten
 
 ![Spieler anlegen, Schritt 2: Aussehen wählen, rechts dreht sich die Figur](bilder/club-tour-anlegen.png)
 
-Beim ersten Öffnen legst du deinen Spieler in drei Schritten an.
+Beim ersten Öffnen legst du deinen Spieler in drei Schritten an. Die Reiter **Turniere** und **Rangliste** kannst du dir schon vorher ansehen.
 
 1. **Identität:** **Spielername** (3 bis 24 Zeichen, jeder Name kommt nur einmal vor), **Schlaghand**, **Rückhand** und bis zu drei **Charakterzüge**. **Weiter**.
 2. **Aussehen:** **Hautton**, **Haarfarbe**, **Frisur**, **Statur**, **Größe**, **Outfit** und **Schläger**. Rechts dreht sich die Figur, jede Änderung siehst du sofort. Am Anfang sind zwei Outfits frei, die anderen tragen ein Schloss (siehe „Outfits freischalten“). **Weiter**.
@@ -189,7 +189,7 @@ Zwei Outfits sind von Anfang an frei. Die anderen verdienst du dir auf der Tour.
 
 ### Stadion-Ansicht
 
-- **So geht es:** Schalter **Stadion-Ansicht** rechts oben. Die App erscheint dann dunkel wie ein Stadion am Abend. Aufbau und Funktionen bleiben gleich.
+- **So geht es:** Die Club-Tour startet dunkel wie ein Stadion am Abend. Mit dem Schalter **Stadion-Ansicht** rechts oben wechselst du zur hellen Portal-Ansicht und zurück. Aufbau und Funktionen bleiben gleich.
 - **Danach:** Das Portal merkt sich deine Wahl auf diesem Gerät.
 
 ## Gut zu wissen

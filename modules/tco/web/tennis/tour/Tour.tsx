@@ -30,7 +30,8 @@ type ReiterId = keyof typeof REITER;
 const MERKER = 'tco.tour.ansicht';
 type Ansicht = 'hell' | 'dunkel';
 function ansichtLesen(): Ansicht {
-  try { return localStorage.getItem(MERKER) === 'dunkel' ? 'dunkel' : 'hell'; } catch { return 'hell'; }
+  // Standard ist die dunkle Stadion-Ansicht; wer umschaltet, behält die helle Portal-Ansicht
+  try { return localStorage.getItem(MERKER) === 'hell' ? 'hell' : 'dunkel'; } catch { return 'dunkel'; }
 }
 
 /** Spielzeit in Sekunden, die ein laufendes Spiel jetzt schon dauert (so rechnet auch der Server die Live-Stelle) */
@@ -175,7 +176,6 @@ export function Tour() {
   }, []);
   const spielZu = useCallback(() => { setSpiel(null); laden(); }, [laden]);
   const darfPflegen = useCan()(RECHT_PFLEGE);
-  const ids = (Object.keys(REITER) as ReiterId[]).filter((r) => r !== 'pflege' || darfPflegen);
   const taste = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!dir) return;
@@ -186,6 +186,8 @@ export function Tour() {
     knopf?.focus(); knopf?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
   const s = d?.spieler ?? null;
+  // ohne eigenen Spieler: anlegen, dazu Turniere und Rangliste zum Ansehen
+  const ids = (Object.keys(REITER) as ReiterId[]).filter((r) => (r !== 'pflege' || darfPflegen) && (s || (r !== 'skills' && r !== 'umkleide')));
   const vorschlag = me.user.vorname || me.user.displayName || '';
 
   return (
@@ -195,44 +197,40 @@ export function Tour() {
         {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler} <Button design="Transparent" onClick={laden}>Noch einmal versuchen</Button></MessageStrip>}
         {!d && !fehler && <BusyIndicator active delay={300} />}
 
-        {d && !d.mitglied && (
-          <Karte titel="Noch kein Mitglied zugeordnet">
-            <p>Auf der Club-Tour spielt jedes Mitglied mit genau einem eigenen Spieler. Deinem Benutzer ist im Portal noch kein Mitglied zugeordnet, deshalb kannst du noch keinen Spieler anlegen.</p>
-            <p className="tco-tour-leise">Melde dich beim Vorstand. Sobald dein Benutzer mit deinem Mitgliedskonto verbunden ist, kannst du hier loslegen. Die Rangliste und die Turniere kannst du dir schon ansehen.</p>
-            <div className="tco-tour-zeile"><Button onClick={() => setReiter(reiter === 'rangliste' ? 'turniere' : 'rangliste')}>{reiter === 'rangliste' ? 'Turniere zeigen' : 'Rangliste zeigen'}</Button></div>
-          </Karte>
-        )}
-        {d && !d.mitglied && (reiter === 'rangliste' ? <Rangliste stand={stand} punkte={0} /> : reiter === 'turniere' ? <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} /> : null)}
-
-        {d && d.mitglied && !s && (
-          <>
-            <Karte titel="Spieler anlegen" zusatz="in drei Schritten">
-              <p>Willkommen auf der Club-Tour. Leg zuerst deinen Spieler an: Name, Aussehen und Spielertyp. Danach meldest du ihn zu den Turnieren an. Gespielt wird von selbst nach deinem Matchplan, du kannst live zuschauen oder das Spiel später ansehen.</p>
-            </Karte>
-            <Anlegen vorschlag={vorschlag} dunkel={dunkel} onFertig={laden} />
-          </>
-        )}
-
-        {d && !s && darfPflegen && <Pflege onGeaendert={laden} />}
-
-        {d && s && (
+        {d && (
           <>
             <div className="tco-tour-kopf">
               <div className="tco-tour-reiter" role="tablist" aria-label="Bereiche der Club-Tour" onKeyDown={taste}>
-                {ids.map((r) => <button key={r} type="button" role="tab" id={`tt-reiter-${r}`} aria-selected={r === reiter} aria-controls="tt-inhalt" tabIndex={r === reiter ? 0 : -1} onClick={() => setReiter(r)}>{REITER[r]}</button>)}
+                {ids.map((r) => <button key={r} type="button" role="tab" id={`tt-reiter-${r}`} aria-selected={r === reiter} aria-controls="tt-inhalt" tabIndex={r === reiter ? 0 : -1} onClick={() => setReiter(r)}>{r === 'spieler' && !s ? 'Spieler anlegen' : REITER[r]}</button>)}
               </div>
-              <div className="tco-tour-stand" aria-label="Dein Stand">
-                <span className="tco-tour-marke">Kraft {Math.round(d.kraft)} %</span>
-                <span className="tco-tour-marke">Form {d.form > 0 ? '+' : d.form < 0 ? '−' : ''}{Math.abs(d.form).toLocaleString('de-DE')}</span>
-                <span className="tco-tour-marke" data-art="marke">{d.punkteFrei} {d.punkteFrei === 1 ? 'Trainingspunkt' : 'Trainingspunkte'}</span>
-              </div>
+              {s && (
+                <div className="tco-tour-stand" aria-label="Dein Stand">
+                  <span className="tco-tour-marke">Kraft {Math.round(d.kraft)} %</span>
+                  <span className="tco-tour-marke">Form {d.form > 0 ? '+' : d.form < 0 ? '−' : ''}{Math.abs(d.form).toLocaleString('de-DE')}</span>
+                  <span className="tco-tour-marke" data-art="marke">{d.punkteFrei} {d.punkteFrei === 1 ? 'Trainingspunkt' : 'Trainingspunkte'}</span>
+                </div>
+              )}
             </div>
             <div id="tt-inhalt" role="tabpanel" aria-labelledby={`tt-reiter-${reiter}`}>
-              {reiter === 'spieler' && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} />}
-              {reiter === 'skills' && <Skills spieler={s} punkteFrei={d.punkteFrei} onNeu={laden} />}
+              {reiter === 'spieler' && !s && !d.mitglied && (
+                <Karte titel="Noch kein Mitglied zugeordnet">
+                  <p>Auf der Club-Tour spielt jedes Mitglied mit genau einem eigenen Spieler. Deinem Benutzer ist im Portal noch kein Mitglied zugeordnet, deshalb kannst du noch keinen Spieler anlegen.</p>
+                  <p className="tco-tour-leise">Melde dich beim Vorstand. Sobald dein Benutzer mit deinem Mitgliedskonto verbunden ist, kannst du hier loslegen. Die Turniere und die Rangliste kannst du dir schon ansehen.</p>
+                </Karte>
+              )}
+              {reiter === 'spieler' && !s && d.mitglied && (
+                <>
+                  <Karte titel="Spieler anlegen" zusatz="in drei Schritten">
+                    <p>Willkommen auf der Club-Tour. Leg zuerst deinen Spieler an: Name, Aussehen und Spielertyp. Danach meldest du ihn zu den Turnieren an. Gespielt wird von selbst nach deinem Matchplan, du kannst live zuschauen oder das Spiel später ansehen. Turniere und Rangliste findest du schon jetzt in den Reitern oben.</p>
+                  </Karte>
+                  <Anlegen vorschlag={vorschlag} dunkel={dunkel} onFertig={laden} />
+                </>
+              )}
+              {reiter === 'spieler' && s && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} />}
+              {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} onNeu={laden} />}
               {reiter === 'turniere' && <Turniere stand={stand} onSpiel={spielOeffnen} onNeu={laden} />}
               {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} />}
-              {reiter === 'umkleide' && <Umkleide key={stand} spieler={s} frei={d.outfits} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
+              {reiter === 'umkleide' && s && <Umkleide key={stand} spieler={s} frei={d.outfits} dunkel={dunkel} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
               {reiter === 'pflege' && darfPflegen && <Pflege onGeaendert={laden} />}
             </div>
           </>
