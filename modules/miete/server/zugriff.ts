@@ -108,6 +108,7 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/zaehler/:id/shelly/abruf': ueberZaehler,
   '/ablesungen/:id': async (id) => { const [a] = await sql`select zaehler_id from miete.ablesungen where id = ${id}`; return a ? ueberZaehler(a.zaehler_id as number) : []; },
   '/abrechnungen/:id': async (id) => { const [a] = await sql`select vertrag_id from miete.abrechnungen where id = ${id}`; return a ? ueberVertrag(a.vertrag_id as number) : []; },
+  '/abrechnung/versand/:id/pdf': async (id) => { const [a] = await sql`select vertrag_id from miete.abrechnung_versand where id = ${id}`; return a ? ueberVertrag(a.vertrag_id as number) : []; },
   '/versorgung/:id': ueberVersorgung,
   '/versorgung/:id/zugang': ueberVersorgung,
   '/versorgung/:id/preise': ueberVersorgung,
@@ -116,7 +117,7 @@ const ZUORDNUNG: Record<string, (id: number) => Promise<readonly Record<string, 
   '/versorgung/preise/:id': async (id) => { const [p] = await sql`select versorgung_id from miete.versorgung_preise where id = ${id}`; return p ? ueberVersorgung(p.versorgung_id as number) : []; },
   '/versorgung/anlagen/:id': async (id) => { const [a] = await sql`select versorgung_id from miete.versorgung_anlagen where id = ${id}`; return a ? ueberVersorgung(a.versorgung_id as number) : []; },
 };
-for (const p of ['/abrechnungen/:id/versendet', '/abrechnungen/:id/pdf', '/abrechnungen/:id/paperless']) ZUORDNUNG[p] = ZUORDNUNG['/abrechnungen/:id'];
+for (const p of ['/abrechnungen/:id/versendet', '/abrechnungen/:id/senden', '/abrechnungen/:id/abschlag', '/abrechnungen/:id/pdf', '/abrechnungen/:id/paperless']) ZUORDNUNG[p] = ZUORDNUNG['/abrechnungen/:id'];
 
 const verboten = (text: string) => new BusinessError(text, 403);
 

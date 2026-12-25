@@ -15,6 +15,7 @@ import { toast } from '@core/toast';
 import { BELEG_ACCEPT, belegWaehlen } from './belegDatei';
 import { jahrAufMonat, jahrAufZeitraum, monate, monatZeitraum, type JahreswertModus } from './jahreswert';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, summe, Tabelle, zahl, zahlText, ZahlFeld, type Einheit, type Kostenart } from './util';
+import { FestHinweis } from './festgeschrieben';
 import { HausAuswahl, mitHaus, useEigen } from './haus';
 import { DIALOG_BREITE } from '@core/geraet';
 import { MietePaperlessSuche } from './PaperlessSuche';
@@ -244,6 +245,7 @@ function KostenDialog({ k, beleg, dauer, arten, einheiten, paperless, onClose }:
       {beleg && <MessageStrip design={beleg.erkannt.hinweise.length ? 'Critical' : 'Information'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
         <Link href={eingangDatei(beleg.id)} target="_blank">Beleg ansehen</Link>{beleg.erkannt.hinweise.length ? ` – ${beleg.erkannt.hinweise.join(' · ')}` : ' – Werte aus dem Beleg übernommen'}
       </MessageStrip>}
+      <FestHinweis von={f.von && f.bis ? f.von : f.datum} bis={f.von && f.bis ? f.bis : f.datum} />
       <FormGrid>
         <AuswahlFeld label="Kostenart" required value={f.kostenart_id} leer="" onChange={(v) => { const p = dauer.filter((d) => d.kostenart_id === v); setF({ ...f, kostenart_id: v, dauerkosten_id: !k.id && p.length === 1 ? p[0].id : null }); }}
           optionen={arten.map((a) => ({ key: a.id, text: `${a.bezeichnung}${a.umlagefaehig ? '' : ' (nicht umlagefähig)'}` }))} />

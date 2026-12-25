@@ -14,6 +14,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { aufteilungFesteMiete, folgemonatVorlage } from './folgemonat';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, monatText, summe, Tabelle, zahl, zahlText, ZahlFeld, type Vertrag } from './util';
+import { FestHinweis } from './festgeschrieben';
 import { HausAuswahl, mitHaus } from './haus';
 import { ZahlungFehltDialog } from './ZahlungFehlt';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -156,6 +157,7 @@ function ZahlungDialog({ z, kopie = false, vertraege, onClose }: { z: Partial<Za
       </>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       {kopie && <p className="portal-muted" style={{ marginTop: 0 }}>Kopie des Vormonats. Ändert sich der Betrag, bleibt die Kaltmiete gleich – die Abweichung geht in den Nebenkosten-Abschlag.</p>}
+      <FestHinweis von={f.monat} bis={f.monat ? `${f.monat.slice(0, 7)}-28` : ''} vertragId={f.vertrag_id} />
       <FormGrid>
         <AuswahlFeld label="Mietverhältnis" required value={f.vertrag_id} onChange={(v) => setF({ ...f, vertrag_id: v })}
           optionen={vertraege.map((v) => ({ key: v.id, text: `${v.name} (${v.einheit})${v.ende && v.ende < heute() ? ' – beendet' : ''}` }))} />

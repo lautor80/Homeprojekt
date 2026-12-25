@@ -77,6 +77,6 @@ test('Ausdruck ohne Kosten und ohne Mietverhältnis', () => {
 });
 
 test('Route und Knopf vorhanden', () => {
-  assert.ok(readFileSync(path.join(ROOT, 'modules/miete/server/index.ts'), 'utf8').includes("'/abrechnung/aufteilung/pdf'"));
+  assert.ok(readFileSync(path.join(ROOT, 'modules/miete/server/abrechnung-routes.ts'), 'utf8').includes("'/abrechnung/aufteilung/pdf'"));
   assert.ok(readFileSync(path.join(ROOT, 'modules/miete/web/Abrechnung.tsx'), 'utf8').includes('Kostenaufteilung drucken'));
 });

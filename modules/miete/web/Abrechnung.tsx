@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Dialog, Link, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
+import { useSearchParams } from 'react-router-dom';
+import { Button, Dialog, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { FormGrid } from '@core/components/FormFields';
 import { api } from '@core/api';
@@ -8,41 +9,32 @@ import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { Section } from '@core/components/Section';
+import { Schritte } from '@core/components/Schritte';
 import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
-import { dat, DatumFeld, eur, JahrAuswahl, M, SCHLUESSEL, summe, Tabelle, type Einheit, type Schluessel } from './util';
+import type { Abr, APos, Daten, Position } from './abrechnungTypen';
+import { erledigt, ergebnisStatus, FestschreibenLeiste, SCHRITTE, SchrittAbschlag, SchrittVergleich, SchrittVersenden, SchrittVollstaendig } from './AbrechnungSchritte';
+import { dat, DatumFeld, eur, JahrAuswahl, M, SCHLUESSEL, summe, Tabelle, type Schluessel } from './util';
 import { HausAuswahl, hausParam, mitHaus } from './haus';
 import { heute } from '@core/datum';
 import { DIALOG_BREITE } from '@core/geraet';
 
-interface Position { kostenart_id: number; bezeichnung: string; umlagefaehig: boolean; schluessel: Schluessel; gesamt: number; einheiten: Record<number, number>; hinweise: string[] }
-interface APos { kostenart_id: number; bezeichnung: string; schluessel: Schluessel; gesamt: number; anteil: number; basis: string; p35a: boolean }
-interface Fest { id: number; kosten: number; vorauszahlungen: number; ergebnis: number; erstellt_von: string; erstellt_am: string; versendet_am: string | null; paperless_id: number | null }
-interface Abr {
-  vertrag_id: number; nummer: string; name: string; einheit: string; von: string; bis: string; tage: number; positionen: APos[];
-  kosten: number; vorauszahlungen: number; sollNk: number; angenommenNk: number; ergebnis: number; p35a: number; neuerAbschlag: number; festgeschrieben: Fest | null;
-}
-interface Daten {
-  jahr: number; von: string; bis: string; kalenderjahr: boolean; frist: string; einheiten: Einheit[]; verteilung: { positionen: Position[]; hinweise: string[] }; abrechnungen: Abr[];
-  /** null, wenn auf Wohnungen beschränkt (nurEigene) */
-  vermieter: number | null; nurEigene?: boolean;
-}
-
 const EDIT = 'miete.abrechnung:edit';
 const schluesselText = (s: Schluessel) => SCHLUESSEL.find((x) => x.key === s)?.text ?? s;
-const ergebnisStatus = (v: number) => <ObjectStatus state={v > 0.005 ? 'Critical' : v < -0.005 ? 'Positive' : 'None'}>{v > 0.005 ? `Nachzahlung ${eur(v)}` : v < -0.005 ? `Guthaben ${eur(-v)}` : 'ausgeglichen'}</ObjectStatus>;
 
 /**
  * Nebenkostenabrechnung je Abrechnungsjahr mit Start- und Enddatum (Voreinstellung 01.01.–31.12., z. B. erstes Jahr ab
  * Einzug): Verteilung aller Kosten auf die Wohnungen, je Mietverhältnis die Abrechnung
- * gegen die geleisteten Abschläge. Festschreiben speichert den Stand; danach PDF und Ablage in Paperless.
+ * gegen die geleisteten Abschläge. Fünf Schritte: Vollständig? · Vergleich mit dem Vorjahr · Festschreiben · Neuer Abschlag ·
+ * Versenden (AbrechnungSchritte.tsx). Wer nur seine Wohnung sieht, bekommt die Abrechnung ohne Schritte.
  */
 export const Abrechnung = mitHaus(AbrechnungSeite, { titel: 'Nebenkostenabrechnung', text: 'Eine Nebenkostenabrechnung gibt es nur für vermietete Häuser.' });
 
 function AbrechnungSeite() {
   const can = useCan();
-  const [jahr, setJahr] = useState(new Date().getFullYear() - 1);
+  const [params] = useSearchParams();
+  const [jahr, setJahr] = useState(Number(params.get('jahr')) || new Date().getFullYear() - 1);
   const d = useLoad(() => api.get<Daten>(`${M}/abrechnung?jahr=${jahr}`), [jahr]);
   const [oeffnen, setOeffnen] = useState<Abr | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -52,17 +44,18 @@ function AbrechnungSeite() {
   const abgeschlossen = bis < heute();
   const fest = (x?.abrechnungen ?? []).some((a) => a.festgeschrieben);
 
-  async function aktion(a: Abr, f: () => Promise<unknown>) {
-    setBusy(a.vertrag_id);
-    try { await f(); d.reload(); } catch (e) { toast((e as Error).message, 5000); } finally { setBusy(null); }
-  }
-  const festschreiben = (a: Abr) => aktion(a, async () => { await api.post(`${M}/abrechnung/festschreiben`, { jahr, vertrag_id: a.vertrag_id }); toast('Abrechnung festgeschrieben'); });
-  const paperless = (a: Abr) => aktion(a, async () => { const r = await api.post<{ text: string; warnungen: string[] }>(`${M}/abrechnungen/${a.festgeschrieben!.id}/paperless`); toast([r.text, ...r.warnungen].join(' '), 5000); });
-  const versendet = (a: Abr) => aktion(a, async () => { await api.post(`${M}/abrechnungen/${a.festgeschrieben!.id}/versendet`, { datum: heute() }); toast('Als versendet vermerkt'); });
+  /** vom Benutzer gewählter Schritt; ohne Wahl der erste, der noch nicht erledigt ist */
+  const [gewaehlt, setGewaehlt] = useState<number | null>(null);
+  const [angesehen, setAngesehen] = useState(false);
+  const fertig = x && !x.nurEigene ? erledigt(x, angesehen) : [];
+  const schritt = !x || x.nurEigene ? 3 : gewaehlt ?? (fertig.indexOf(false) + 1 || SCHRITTE.length);
+  const gehe = (n: number) => { if (schritt === 2) setAngesehen(true); setGewaehlt(n); };
+  const pdf = (id: number) => window.open(`${M}/abrechnungen/${id}/pdf`, '_blank');
   async function wiederOeffnen(reason: string) {
     const a = oeffnen!;
     setOeffnen(null);
-    await aktion(a, async () => { await api.del(`${M}/abrechnungen/${a.festgeschrieben!.id}`, { reason }); toast('Abrechnung wieder geöffnet'); });
+    setBusy(a.vertrag_id);
+    try { await api.del(`${M}/abrechnungen/${a.festgeschrieben!.id}`, { reason }); toast('Abrechnung wieder geöffnet'); d.reload(); } catch (e) { toast((e as Error).message, 5000); } finally { setBusy(null); }
   }
 
   const einheiten = x?.einheiten ?? [];
@@ -70,13 +63,21 @@ function AbrechnungSeite() {
     <AppPage title="Nebenkostenabrechnung" subtitle={x ? `Abrechnungszeitraum ${dat(von)} – ${dat(bis)} · Frist ${dat(x.frist)}` : undefined}
       actions={<><HausAuswahl />{can(EDIT) && x && <Button icon="date-time" disabled={fest} tooltip={fest ? 'Zum Ändern erst die festgeschriebenen Abrechnungen wieder öffnen' : 'Start- und Enddatum der Abrechnung'} onClick={() => setZeitraum(true)}>Zeitraum</Button>}</>}
       header={<Filters>
-        <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
+        <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={(j) => { setJahr(j); setGewaehlt(null); setAngesehen(false); }} /></Filter>
         <HeaderKpi label="Kosten umlagefähig" value={eur((x?.verteilung.positionen ?? []).filter((p) => p.umlagefaehig).reduce((s, p) => s + p.gesamt, 0))} />
         <HeaderKpi label={x?.nurEigene ? 'Dein Anteil' : 'Auf Mieter umgelegt'} value={eur((x?.abrechnungen ?? []).reduce((s, a) => s + a.kosten, 0))} />
         {!x?.nurEigene && <HeaderKpi label="Vermieteranteil" value={eur(x?.vermieter ?? 0)} />}
       </Filters>}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
       {!abgeschlossen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Der Abrechnungszeitraum {jahr} ist noch nicht abgeschlossen – Vorschau. Festschreiben geht erst nach dem {dat(bis)}.</MessageStrip>}
+      {x && !x.nurEigene && <Schritte name="Jahresabrechnung" aktiv={schritt} onWahl={gehe} schritte={SCHRITTE.map((text, i) => ({ text, fertig: fertig[i] }))} />}
+      {x && schritt === 1 && <SchrittVollstaendig x={x} />}
+      {x && schritt === 2 && <SchrittVergleich x={x} />}
+      {x && schritt === 4 && <SchrittAbschlag x={x} neu={d.reload} />}
+      {x && schritt === 5 && <SchrittVersenden x={x} neu={d.reload} pdf={pdf} />}
+
+      {schritt === 3 && <>
+      {x && !x.nurEigene && <FestschreibenLeiste x={x} neu={() => { setGewaehlt(null); d.reload(); }} />}
       {(x?.verteilung.hinweise ?? []).map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
 
       {x?.nurEigene && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Du siehst die Gesamtkosten je Kostenart und den Anteil deiner Wohnung.</MessageStrip>}
@@ -98,15 +99,11 @@ function AbrechnungSeite() {
             {f?.versendet_am && <ObjectStatus state="Positive">versendet {dat(f.versendet_am)}</ObjectStatus>}</>}
             actions={<>
               <ChangeHistoryButton objectType="NKABRECHNUNG" objectKey={`${jahr}/${a.vertrag_id}`} />
-              {can(EDIT) && !f && <Button design="Emphasized" icon="locked" disabled={!abgeschlossen} loading={busy === a.vertrag_id} onClick={() => festschreiben(a)}>Festschreiben</Button>}
-              {f && <Button icon="pdf-attachment" onClick={() => window.open(`${M}/abrechnungen/${f.id}/pdf`, '_blank')}>PDF</Button>}
-              {f && can(EDIT) && !f.paperless_id && <Button icon="upload-to-cloud" loading={busy === a.vertrag_id} onClick={() => paperless(a)}>In Paperless ablegen</Button>}
-              {f?.paperless_id && <Link onClick={() => window.open(`${M}/paperless/${f.paperless_id}/datei`, '_blank')}>Paperless {f.paperless_id}</Link>}
-              {f && can(EDIT) && !f.versendet_am && <Button icon="paper-plane" onClick={() => versendet(a)}>Versendet</Button>}
-              {f && can(EDIT) && <Button design="Transparent" icon="unlocked" onClick={() => setOeffnen(a)}>Wieder öffnen</Button>}
+              {f && <Button icon="pdf-attachment" onClick={() => pdf(f.id)}>PDF</Button>}
+              {f && can(EDIT) && <Button design="Transparent" icon="unlocked" loading={busy === a.vertrag_id} onClick={() => setOeffnen(a)}>Wieder öffnen</Button>}
             </>} flush>
             <div className="portal-muted" style={{ padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}>
-              {a.nummer} · Nutzungszeitraum {dat(a.von)} – {dat(a.bis)} ({a.tage} Tage){f && f.kosten !== a.kosten ? ` · Achtung: Neu berechnet ergäbe sich ${eur(a.kosten)} statt ${eur(f.kosten)} – Daten wurden nach dem Festschreiben geändert.` : ''}
+              {a.nummer} · Nutzungszeitraum {dat(a.von)} – {dat(a.bis)} ({a.tage} Tage){f && f.ergebnis !== a.ergebnis ? ` · Achtung: Neu berechnet ergäbe sich ${eur(a.kosten)} Kosten und ${eur(a.vorauszahlungen)} Vorauszahlung statt ${eur(f.kosten)} und ${eur(f.vorauszahlungen)}. Die Daten wurden nach dem Festschreiben geändert.` : ''}
             </div>
             <Tabelle<APos> schluessel={(p) => p.kostenart_id} zeilen={a.positionen} leer="Keine umlagefähigen Kosten" spalten={[
               { titel: 'Kostenart', wert: (p) => `${p.bezeichnung}${p.p35a ? ' *' : ''}`, summe: () => 'Kosten des Mieters' },
@@ -118,14 +115,19 @@ function AbrechnungSeite() {
               <span>Vorauszahlungen geleistet: <b>{eur(a.vorauszahlungen)}</b> <span className="portal-muted">(Soll {eur(a.sollNk)}{!a.festgeschrieben && a.angenommenNk > 0 ? `, davon ${eur(a.angenommenNk)} nur angenommen – vor dem Festschreiben unter Mieteinnahmen bestätigen` : ''})</span></span>
               <span>Ergebnis: <b>{ergebnisStatus(a.ergebnis)}</b></span>
               {a.p35a > 0 && <span>* davon § 35a EStG: {eur(a.p35a)}</span>}
-              <span>Vorschlag neuer Abschlag: <b>{eur(a.neuerAbschlag)}</b> / Monat</span>
+              <span>{f?.abschlag_ab ? <>Neuer Abschlag ab {dat(f.abschlag_ab)}: <b>{eur(f.abschlag_neu ?? 0)}</b> / Monat</> : <>Kosten je Monat: <b>{eur(a.neuerAbschlag)}</b></>}</span>
             </div>
           </Section>
         );
       })}
+      </>}
+      {x && !x.nurEigene && <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', margin: '0.75rem 0' }}>
+        <span>{schritt > 1 && <Button icon="slim-arrow-left" onClick={() => gehe(schritt - 1)}>{SCHRITTE[schritt - 2]}</Button>}</span>
+        {schritt < SCHRITTE.length && <Button design={fertig[schritt - 1] || schritt === 2 ? 'Emphasized' : 'Default'} endIcon="slim-arrow-right" onClick={() => gehe(schritt + 1)}>Weiter: {SCHRITTE[schritt]}</Button>}
+      </div>}
       {zeitraum && <ZeitraumDialog jahr={jahr} von={von} bis={bis} onClose={(neu) => { setZeitraum(false); if (neu) d.reload(); }} />}
       <ConfirmDialog open={!!oeffnen} askReason title="Abrechnung wieder öffnen" confirmText="Wieder öffnen"
-        text="Der festgeschriebene Stand wird verworfen und die Abrechnung neu berechnet. Ein bereits in Paperless abgelegtes PDF bleibt dort erhalten."
+        text="Der festgeschriebene Stand wird verworfen und die Abrechnung neu berechnet. Eine schon verschickte Fassung bleibt im Portal und in Paperless erhalten; schicke dem Mieter danach die korrigierte Abrechnung."
         onConfirm={wiederOeffnen} onCancel={() => setOeffnen(null)} />
     </AppPage>
   );

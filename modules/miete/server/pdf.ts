@@ -21,6 +21,8 @@ export interface AbrechnungDruck {
   ergebnis: number;
   p35a: number;
   neuerAbschlag: number;
+  /** mit der Abrechnung festgelegter Abschlag (ab = null: bleibt wie bisher); null = noch nicht entschieden, dann der Vorschlag */
+  abschlag?: { neu: number; ab: string | null } | null;
   erstellt: string;
 }
 
@@ -56,7 +58,8 @@ export function abrechnungHtml(a: AbrechnungDruck, farbe = '#0a6ed1'): string {
       <tr><td>abzüglich geleistete Vorauszahlungen</td><td class="b">− ${eur(a.vorauszahlungen)}</td></tr>
       <tr><td><b>${a.ergebnis >= 0 ? 'Nachzahlung' : 'Guthaben'}</b></td><td class="b"><b>${eur(Math.abs(a.ergebnis))}</b></td></tr>
     </table>
-    <div class="ergebnis">${ergebnisText}${a.neuerAbschlag ? `<br>Vorschlag für die monatliche Vorauszahlung ab sofort: <b>${eur(a.neuerAbschlag)}</b>.` : ''}</div>
+    <div class="ergebnis">${ergebnisText}${a.abschlag ? `<br>${a.abschlag.ab ? `Ihre monatliche Vorauszahlung beträgt ab dem ${dat(a.abschlag.ab)} <b>${eur(a.abschlag.neu)}</b> (Anpassung nach § 560 Abs. 4 BGB).` : `Ihre monatliche Vorauszahlung bleibt bei <b>${eur(a.abschlag.neu)}</b>.`}`
+      : a.neuerAbschlag ? `<br>Vorschlag für die monatliche Vorauszahlung ab sofort: <b>${eur(a.neuerAbschlag)}</b>.` : ''}</div>
     ${a.p35a ? `<p class="klein">* Darin enthaltene Aufwendungen für haushaltsnahe Dienstleistungen bzw. Handwerkerleistungen nach § 35a EStG (Ihr Anteil): ${eur(a.p35a)}.</p>` : ''}
     <p class="klein">Die Belege können nach Absprache eingesehen werden. Einwendungen gegen die Abrechnung sind spätestens bis zum Ablauf des zwölften Monats nach Zugang mitzuteilen (§ 556 Abs. 3 BGB).</p>
   </body></html>`;

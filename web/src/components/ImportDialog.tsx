@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button, Dialog } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
+import { Schritte } from './Schritte';
 import { DIALOG_BREITE } from '../geraet';
 
 /**
@@ -22,16 +23,7 @@ export function ImportKnopf({ onClick, tooltip, disabled }: { onClick: () => voi
 
 /** Schrittleiste – auch für Importe mit eigenem Dialog, damit alle denselben Ablauf zeigen */
 export function ImportSchritte({ schritt }: { schritt?: ImportSchritt }) {
-  return (
-    <ol className="portal-import__schritte" aria-label="Ablauf des Imports">
-      {IMPORT_SCHRITTE.map((s, i) => (
-        <li key={s} className={`portal-import__schritt${schritt === i + 1 ? ' portal-import__schritt--aktiv' : ''}${schritt && i + 1 < schritt ? ' portal-import__schritt--fertig' : ''}`}
-            aria-current={schritt === i + 1 ? 'step' : undefined}>
-          <span className="portal-import__nr">{i + 1}</span>{s}
-        </li>
-      ))}
-    </ol>
-  );
+  return <Schritte name="Ablauf des Imports" aktiv={schritt} schritte={IMPORT_SCHRITTE.map((text, i) => ({ text, fertig: !!schritt && i + 1 < schritt }))} />;
 }
 
 export function ImportDialog({ open, was, schritt, breit, onClose, children }: {
