@@ -12,12 +12,15 @@ import { WT_KURZ, WT_LANG } from './AboRaster';
 import { WeiterrollenDialog } from './WeiterrollenDialog';
 import { AboTermineDialog } from './AboTermine';
 import { TrainingDialog } from './TrainingDialog';
-import { min, neuesTraining, spuren, trainingAus, uhr, verschieben, type Belegungszeile, type Training, type TrainerWahl } from './training';
+import type { FesteZeitVorgabe } from './FesteZeitDialog';
+import { min, spuren, trainingAus, uhr, verschieben, type Belegungszeile, type Training, type TrainerWahl } from './training';
 
 /**
- * Trainingsplaner (Platzverwaltung → Training & Sperrzeiten → Wochenplan, 25.12.2026): Training, Serien der Mannschaften und
+ * Trainingsplaner (Platzverwaltung → Feste Zeiten → Wochenplan, 25.12.2026): Training, Serien der Mannschaften und
  * Mitglieder-Abos einer Saison in einem Wochenbild. Block anklicken = Detaildialog (Zeiträume, Trainer, Ferien); mit der Maus
  * ziehen = verschieben, unteren Rand ziehen = verlängern – danach öffnet sich der Dialog, gesichert wird erst dort.
+ * Neues entsteht über „Feste Zeit anlegen“ (Kopf der App bzw. Doppelklick auf eine freie Zeit): `onNeu` öffnet den Dialog,
+ * `onKontext` meldet Saison und Plätze nach oben, damit der Knopf im Kopf sie vorbelegt.
  */
 const PL = `${TCO}/platz/admin/planer`;
 type Aktion = (fn: () => Promise<unknown>, nachher?: () => unknown) => Promise<boolean>;
@@ -39,7 +42,11 @@ const STUNDE = 2.75;
 const zahl = (n: number) => n.toLocaleString('de-DE');
 const tage = [1, 2, 3, 4, 5, 6, 7];
 
-export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
+export function Trainingsplaner({ aktion, neu, onNeu, onKontext }: {
+  aktion: Aktion;
+  /** zählt hoch, wenn über „Feste Zeit anlegen“ etwas gesichert wurde – dann neu laden */
+  neu: number; onNeu: (v: FesteZeitVorgabe) => void; onKontext: (v: FesteZeitVorgabe | null) => void;
+}) {
   const [p, setP] = useState<Plan | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [art, setArt] = useState<'HALLE' | 'FREI'>('HALLE');
@@ -55,7 +62,14 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
   const klein = useKlein();
   const darfTermine = useCan()('tco.platz:abotermine');
   const laden = () => api.get<Plan>(`${PL}?art=${art}${saison ? `&saison=${saison}` : ''}`).then((x) => { setP(x); setFehler(null); }).catch((e) => setFehler((e as Error).message));
-  useEffect(() => { laden(); }, [art, saison]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, [art, saison, neu]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Vorbelegung für „Feste Zeit anlegen“: Saison, Plätze der gewählten Platzart; künftige Saison = Entwurf */
+  const vorgabe = (x: Plan, wochentag?: number, von?: number): FesteZeitVorgabe => ({
+    was: 'TRAINING', ab: x.saison.von > x.heute ? x.saison.von : x.heute, bis_datum: x.saison.bis, wochentage: wochentag ? String(wochentag) : undefined,
+    von: von !== undefined ? uhr(von) : undefined, bis: von !== undefined ? uhr(Math.min(von + 60, 1440)) : undefined,
+    plaetze: x.plaetze.length === 1 ? [x.plaetze[0].id] : [], status: x.saison.von > x.heute ? 'ENTWURF' : 'AKTIV',
+  });
+  useEffect(() => { onKontext(p ? vorgabe(p) : null); return () => onKontext(null); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!p) return fehler ? <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip> : <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />;
 
@@ -74,10 +88,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
   const ohneFreigabe = p.bloecke.filter((b) => b.aktiv && !b.ferien_frei && b.frei.length && (b.art === 'TRAINING' || b.art === 'SCHNUPPER'));
 
   const oeffnen = (b: Block) => setForm({ t: trainingAus(b, p.bloecke) });
-  const neu = (wochentag?: number, von?: number) => setForm({ t: neuesTraining(p.heute, {
-    von: s.von > p.heute ? s.von : p.heute, bis: s.bis, wochentag, zeit_von: von !== undefined ? uhr(von) : undefined, zeit_bis: von !== undefined ? uhr(Math.min(von + 60, 1440)) : undefined,
-    plaetze: p.plaetze.length === 1 ? [p.plaetze[0].id] : [], status: s.von > p.heute ? 'ENTWURF' : 'AKTIV',
-  }) });
+  const anlegen = (wochentag: number, von: number) => onNeu(vorgabe(p, wochentag, von));
 
   // ---- Ziehen mit der Maus (am Touchgerät rollt die Seite; dort ändert der Dialog die Zeiten)
   const pxJeMinute = () => (raster.current?.querySelector('.portal-tp__spalte')?.getBoundingClientRect().height ?? 1) / (schluss - beginn);
@@ -148,7 +159,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
     const ziel = zug?.bewegt && zug.tag === t && zug.vonTag !== t ? zug : null;
     return (
       <div key={t} data-tag={t} className={`portal-tp__spalte${ziel ? ' portal-tp__spalte--ziel' : ''}`} style={{ height: `${((schluss - beginn) / 60) * STUNDE}rem` }}
-           onDoubleClick={(e) => { if (e.target === e.currentTarget) neu(t, beginn + Math.floor(e.nativeEvent.offsetY / pxJeMinute() / 30) * 30); }}>
+           onDoubleClick={(e) => { if (e.target === e.currentTarget) anlegen(t, beginn + Math.floor(e.nativeEvent.offsetY / pxJeMinute() / 30) * 30); }}>
         {liste.map(kachel)}
         {ziel && <div className="portal-tp__ziel" style={{ top: `${((ziel.von - beginn) / 60) * STUNDE}rem`, height: `${((ziel.bis - ziel.von) / 60) * STUNDE}rem` }}>{uhr(ziel.von)}–{uhr(ziel.bis)}</div>}
       </div>
@@ -173,7 +184,6 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
       {p.ferienFehlen && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Für {s.name} sind noch keine Schulferien geladen – bis dahin wird in den Ferien nichts frei. Laden: Jugend → Trainingsplan erstellen.</MessageStrip>}
       <Section title={`Wochenplan ${s.name}`} flush actions={<>
         <Button icon="forward" tooltip="Trainings und Serien in die gleiche Saison des nächsten Jahres übernehmen" onClick={() => setRollen(true)}>Ins Folgejahr weiterrollen</Button>
-        <Button icon="add" onClick={() => neu()}>Training hinzufügen</Button>
         {entwuerfe > 0 && <Button design="Emphasized" icon="accept" onClick={() => aktion(() => api.post(`${PL}/veroeffentlichen`, { saison: s.key, art }), laden)}>Entwürfe veröffentlichen ({entwuerfe})</Button>}
       </>}>
         <div className="portal-abo__kopfzeile">
@@ -216,7 +226,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
           </div>
         )}
         <Text className="portal-muted portal-small" style={{ display: 'block', padding: '0 0.75rem 0.75rem' }}>
-          Klick öffnet Zeiträume und Trainer.{klein ? '' : ' Mit der Maus ziehen verschiebt, am unteren Rand ziehen verlängert; Doppelklick auf eine freie Zeit legt ein Training an.'} Einzelne Tage (z. B. Veranstaltungen) stehen in der Liste und in der Belegung.
+          Klick öffnet Zeiträume und Trainer.{klein ? '' : ' Mit der Maus ziehen verschiebt, am unteren Rand ziehen verlängert; Doppelklick auf eine freie Zeit öffnet dort „Feste Zeit anlegen“.'} Neues legst du über „Feste Zeit anlegen“ oben an. Einzelne Tage (z. B. Veranstaltungen) stehen in der Liste und in der Belegung.
         </Text>
       </Section>
       {form && <TrainingDialog start={form.t} hinweis={form.hinweis} plaetze={p.allePlaetze} trainer={p.trainer} onClose={() => setForm(null)} onFertig={() => { setForm(null); laden(); }} />}

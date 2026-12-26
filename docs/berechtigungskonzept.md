@@ -407,7 +407,7 @@ Administrator. Kl. = Klasse nach 4.2.
 | `tco.halle:edit` – Buchungen zuordnen, Rechnungen bearbeiten, EP3-Import | F |  |  |  |  |  |  |  |  |  | ● |  |  |
 | `tco.halle:send` – Hallenrechnungen drucken und versenden | F |  |  |  |  |  |  |  |  |  | ● |  |  |
 | `tco.hallenpreise:edit` – Hallenpreise pflegen | F |  |  |  |  |  |  |  |  |  | ● |  |  |
-| `tco.serienbuchung:edit` – Serie buchen in der Platzverwaltung (Abos anlegen, verlängern) | F |  |  |  |  |  |  |  |  | ● | ● |  |  |
+| `tco.serienbuchung:edit` – Serie buchen in der Platzverwaltung (Feste Zeit anlegen → Mannschaft, Mitglied; Abos anlegen, verlängern) | F |  |  |  |  |  |  |  |  | ● | ● |  |  |
 | `tco.platz:admin` – Platzverwaltung: Plätze, Regeln, Belegung mit Namen, Freigabe externer Registrierungen | F |  |  |  |  |  |  |  |  | ● | ● |  |  |
 | `tco.platz:abotermine` – Abos: einzelne Termine einer Serie stornieren (setzt `tco.platz:admin` voraus; abschaltbar als Funktion `tco.platz.abotermine`) | F |  |  |  |  |  |  |  |  | ● | ● |  |  |
 | **Clubhaus** | | | | | | | | | | | | | |

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stundenPruefen, type KalenderEintrag, type PruefZeit } from '../../modules/tco/server/jt/pruefung.js';
 import type { FesteBelegung } from '../../modules/tco/server/platz/belegungen.js';
-import { neuesTraining, spuren, teilen, trainingAus, verschieben, type Belegungszeile, type Training } from '../../modules/tco/web/platz/training.js';
+import { ausgeben, einzelTermine, neuesTraining, spuren, teilen, trainingAus, verschieben, type Belegungszeile, type Training } from '../../modules/tco/web/platz/training.js';
 
 // über das Modul laden: so ist die Reihenfolge der sich gegenseitig nutzenden Dateien dieselbe wie im Portal
 await import('../../modules/tco/server/index.js');
@@ -112,4 +112,24 @@ test('Serie ins Folgejahr: Rhythmus, Wochentag und Saisongrenzen', () => {
   // Ziel läuft schon: ab dem nächsten Termin nach heute; alles vorbei: nichts
   assert.equal(serieVerschieben(['2026-05-04', '2026-05-11', '2026-08-31'], S27, '2027-06-01')!.ab, '2027-06-07');
   assert.equal(serieVerschieben(['2026-05-04', '2026-05-11'], S27, '2027-06-01'), null);
+});
+
+test('Feste Zeit alle zwei Wochen oder monatlich: wird zu einzelnen Terminen', () => {
+  // 05.01.2027 ist ein Dienstag (1. Dienstag im Monat)
+  const z = { datum_von: '2027-01-05', datum_bis: '2027-03-31', wochentage: '2' };
+  assert.deepEqual(einzelTermine(z, '2W'), ['2027-01-05', '2027-01-19', '2027-02-02', '2027-02-16', '2027-03-02', '2027-03-16', '2027-03-30']);
+  assert.deepEqual(einzelTermine(z, 'M'), ['2027-01-05', '2027-02-02', '2027-03-02']);
+  // zwei Wochentage: jeder ab seinem ersten Tag; beginnt der Zeitraum mitten in der Woche, zählt der nächste passende Tag
+  assert.deepEqual(einzelTermine({ datum_von: '2027-01-06', datum_bis: '2027-01-31', wochentage: '24' }, '2W'), ['2027-01-07', '2027-01-12', '2027-01-21', '2027-01-26']);
+  // letzter Wochentag im Monat (5. Vorkommen) bleibt „der letzte“
+  assert.deepEqual(einzelTermine({ datum_von: '2027-01-29', datum_bis: '2027-04-30', wochentage: '5' }, 'M'), ['2027-01-29', '2027-02-26', '2027-03-26', '2027-04-30']);
+
+  const t = training({ id: null, datum_von: '2027-01-05', datum_bis: '2027-02-28', wochentage: '2', wiederholung: 'M', trainer: [{ adrnr: A, ...alle, datum_bis: '2027-01-31' }] });
+  const { training: aus, herkunft } = ausgeben({ ...t, zeitraeume: [...t.zeitraeume, { ...t.zeitraeume[0], wiederholung: 'W', wochentage: '4' }] });
+  assert.deepEqual(herkunft, [0, 0, 1]);
+  assert.deepEqual(aus.zeitraeume.map((x) => [x.datum_von, x.datum_bis, x.wochentage, 'wiederholung' in x]), [
+    ['2027-01-05', '2027-01-05', '2', false], ['2027-02-02', '2027-02-02', '2', false], ['2027-01-05', '2027-02-28', '4', false],
+  ]);
+  // einzelne Tage tragen den Trainer ohne eigenes Datum
+  assert.deepEqual(aus.zeitraeume[1].trainer, [{ adrnr: A, ...alle }]);
 });

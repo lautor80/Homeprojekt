@@ -11,7 +11,7 @@ import { heute } from '@core/datum';
 import { TCO, dat, eur } from '../util';
 import { AboRaster, SaisonUmschalter, WT_LANG, hm, type SaisonInfo, type ZellAnsicht } from './AboRaster';
 import { REIHENFOLGE, STATUS } from './AboBewerbung';
-import type { SerienVorgabe } from './Serienbuchung';
+import type { FesteZeitVorgabe } from './FesteZeitDialog';
 import { AboTermineDialog } from './AboTermine';
 import { AbrechnungFeld } from './AboAbrechnung';
 
@@ -19,7 +19,7 @@ import { AbrechnungFeld } from './AboAbrechnung';
  * Saisonplan (Platzverwaltung → Abos, 20.12.2026): das Wochenraster der Abo-Bewerbung für Kassenwart und Hallenwart – mit Namen,
  * Stand und Warteliste je Stunde. Klick auf eine Stunde: Inhaber, Warteliste (Reihenfolge Mitglied → Hallenumsatz → Eingang) und alle
  * Aktionen an einer Stelle: freigeben, ablehnen, anbieten (auch an einen Späteren, mit Grund), für ein Mitglied reservieren,
- * vereinsintern vormerken, Abo sofort als Serie buchen.
+ * vereinsintern vormerken, Abo sofort anlegen (Feste Zeit anlegen).
  */
 const PB = `${TCO}/platz`;
 
@@ -49,7 +49,7 @@ const FARBE: Record<string, { klasse: string; text: string }> = {
   gesperrt: { klasse: 'gesperrt', text: '' },
 };
 
-export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => void }) {
+export function AboSaisonplan({ onSerie }: { onSerie?: (v: FesteZeitVorgabe) => void }) {
   const [p, setP] = useState<Plan | null>(null);
   const [saisonId, setSaisonId] = useState<number | null>(null);
   const [platz, setPlatz] = useState<number | null>(null);
@@ -280,9 +280,9 @@ export function AboSaisonplan({ onSerie }: { onSerie?: (v: SerienVorgabe) => voi
                   {wahl.warteliste[0] && <Button design="Emphasized" disabled={busy} onClick={() => setAnbieten({ w: wahl.warteliste[0], grund: '', mail: true })}>Ersten der Warteliste anbieten ({wahl.warteliste[0].name})</Button>}
                   <Button icon="add-employee" disabled={busy} onClick={() => setReservieren({ feld: wahl })}>Für Mitglied reservieren …</Button>
                   {onSerie && (
-                    <Button icon="repost" design="Transparent" tooltip="Abo sofort buchen (Serie buchen, vorbelegt) – ohne Abo-Saison, ohne Warteliste"
-                            onClick={() => { onSerie({ plaetze: [wahl.platz_id], ab: s.von > heute() ? s.von : undefined, von: hm(wahl.von), bis: hm(wahl.bis), rhythmus: 'WOECHENTLICH' }); setWahl(null); }}>
-                      Abo sofort anlegen (Serie buchen)
+                    <Button icon="repost" design="Transparent" tooltip="Abo sofort buchen („Feste Zeit anlegen“, vorbelegt) – ohne Abo-Saison, ohne Warteliste"
+                            onClick={() => { onSerie({ was: 'MITGLIED', plaetze: [wahl.platz_id], ab: s.von > heute() ? s.von : undefined, von: hm(wahl.von), bis: hm(wahl.bis), rhythmus: 'WOECHENTLICH' }); setWahl(null); }}>
+                      Abo sofort anlegen
                     </Button>
                   )}
                 </span>

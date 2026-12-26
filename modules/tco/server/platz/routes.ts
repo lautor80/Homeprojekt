@@ -22,7 +22,7 @@ import {
 } from './registrierung.js';
 import { vereinLesen } from '../verein.js';
 import { trainerLesen } from '../jt/logik.js';
-import { entwuerfeVeroeffentlichen, ferienfreigabeEinrichten, planerLesen, trainingLoeschen, trainingPruefen, trainingSpeichern } from './planer.js';
+import { entwuerfeVeroeffentlichen, ferienfreigabeEinrichten, freiePlaetzeSuchen, planerLesen, planerStamm, trainingLoeschen, trainingPruefen, trainingSpeichern } from './planer.js';
 import { weiterrollen, weiterrollenVorschau } from './weiterrollen.js';
 import { BELEGUNG_ARTEN, festeAbsagen, festeLesen, festeLoeschen, festeSpeichern } from './belegungen.js';
 import { mailProtokoll, mailSenden } from '../kommunikation.js';
@@ -146,6 +146,7 @@ const serieAnfrage = z.object({
   art: z.enum(['HALLE', 'FREI']).nullish(),
   plaetze: z.array(z.coerce.number().int().positive()).default([]),
   ferien_auslassen: z.boolean().default(false),
+  wochentage: z.string().regex(/^[1-7]{0,7}$/).nullish(),
 });
 
 /** Registrierung: Schutz gegen Massenanmeldungen und Kennwort-Raten je IP */
@@ -954,7 +955,7 @@ export async function platzRoutes(app: FastifyInstance) {
     const e = zielTermin.parse(req.body);
     return change(req, (tx) => verwaltungKopieren(tx, bid, e.alt_datum, e), { action: 'PLATZ_BUCHEN', reason: `Kopie ${bid} ${e.alt_datum} → ${e.datum} ${e.von}–${e.bis}` });
   });
-  /** feste Belegung eines einzelnen Tages ändern (wiederkehrende unter „Training & Sperrzeiten“) */
+  /** feste Belegung eines einzelnen Tages ändern (wiederkehrende unter „Feste Zeiten“) */
   app.put('/platz/admin/belegung/:id', admin, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
     const e = buchung.extend({
@@ -965,7 +966,7 @@ export async function platzRoutes(app: FastifyInstance) {
       const [alt] = (await festeLesen(tx)).filter((f) => f.id === id);
       if (!alt) throw new BusinessError('Belegung nicht gefunden.', 404);
       if (alt.datum_von !== alt.datum_bis || alt.plaetze.length !== 1) {
-        throw new BusinessError(`„${alt.bezeichnung}“ ist wiederkehrend bzw. für mehrere Plätze – bitte unter „Training & Sperrzeiten“ ändern (kopieren geht).`);
+        throw new BusinessError(`„${alt.bezeichnung}“ ist wiederkehrend bzw. für mehrere Plätze – bitte unter „Feste Zeiten“ ändern (kopieren geht).`);
       }
       const p = await platzLesen(tx, e.platz_id);
       const von = minuten(e.von);
@@ -1058,6 +1059,15 @@ export async function platzRoutes(app: FastifyInstance) {
   });
   /** Vorschau zum Dialog: frei werdende Termine und Überschneidungen – sichert nichts */
   app.post('/platz/admin/planer/pruefen', admin, async (req) => trainingPruefen(DB, training.parse(req.body)));
+  /** „Feste Zeit anlegen“: Plätze, Trainer und laufende Saison für den Dialog außerhalb des Wochenplans */
+  app.get('/platz/admin/planer/stamm', admin, async () => planerStamm(DB));
+  /** „Freie Plätze suchen“: Vorschläge für n Plätze, die im Zeitraum frei sind – sichert nichts */
+  app.post('/platz/admin/planer/freie-plaetze', admin, async (req) => freiePlaetzeSuchen(DB, z.object({
+    ids: z.array(z.coerce.number().int().positive()).max(60).default([]),
+    zeitraum: z.object({ datum_von: datum, datum_bis: datum, wochentage: z.string().regex(/^[1-7]{1,7}$/, 'Bitte mindestens einen Wochentag wählen.'), zeit_von: uhr, zeit_bis: uhr }),
+    ferien_frei: z.boolean().default(false), art: z.enum(['HALLE', 'FREI']).nullish().transform((x) => x ?? null), anzahl: z.coerce.number().int().min(1).max(20),
+    nur: z.array(datum).max(60).nullish(),
+  }).parse(req.body)));
   app.post('/platz/admin/planer/training', admin, async (req) => {
     const e = training.parse(req.body);
     return change(req, (tx) => trainingSpeichern(tx, e), { action: 'PLATZBELEGUNG', reason: e.bezeichnung });

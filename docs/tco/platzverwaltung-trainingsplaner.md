@@ -1,5 +1,7 @@
 # Platzverwaltung → Trainingsplaner (Wochenplan)
 
+> **Stand 26.12.2026:** Der Reiter heißt **Feste Zeiten**. Neues entsteht über [Feste Zeit anlegen](platzverwaltung-feste-zeit-anlegen.md) im Kopf der App oder per Doppelklick im Wochenplan; den Knopf **Training hinzufügen** gibt es nicht mehr. Der Dialog zum Ändern ist derselbe wie bisher.
+
 Seit 25.12.2026. Jugendtraining, Serien und Abos einer Saison in einem Wochenbild planen, Hallenstunden in den Ferien automatisch freigeben und die Einteilung der Trainer als Vorgabe für die Stundenprüfung nutzen. Torsten hat die ausführliche Variante gewählt, mit weiteren Zeiträumen und Trainern im Detaildialog.
 
 ## Datenmodell
@@ -34,7 +36,7 @@ Keine zweite Datenhaltung: Ein **Zeitraum** ist eine Zeile in `tco.platzbelegung
 
 ## Serie buchen
 
-`ferien_auslassen` in der Anfrage: Termine an trainingsfreien Tagen fallen weg, die Antwort nennt sie in `ausgelassen`.
+`ferien_auslassen` in der Anfrage: Termine an trainingsfreien Tagen fallen weg, die Antwort nennt sie in `ausgelassen`. Im Dialog heißt der Schalter seit 26.12.2026 **In den Ferien frei**, wie beim Training.
 
 ## Technik
 

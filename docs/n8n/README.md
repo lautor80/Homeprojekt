@@ -32,7 +32,7 @@ u.pw AS PW
 
 EP3-Events (`bs_events`, Name aus `bs_events_meta.name`) werden als **feste Platzbelegungen** übernommen und ersetzen bei jedem Import die
 zuvor aus EP3 übernommenen. Platz über Bezeichnung/Alias; Events ohne Platz gelten für alle Plätze. Eigene Belegungen pflegt die
-Platzverwaltung unter „Training & Sperrzeiten“ – sie bleiben vom Import unberührt.
+Platzverwaltung unter „Feste Zeiten“ – sie bleiben vom Import unberührt.
 
 ## Hinweise
 

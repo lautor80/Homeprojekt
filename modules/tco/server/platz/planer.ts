@@ -7,9 +7,10 @@ import { trainerLesen } from '../jt/logik.js';
 import { trainingsfreiLesen } from '../trainingsplan/logik.js';
 import { festeLesen, festeLoeschen, festeSpeichern, festeTermine, wiederkehrend, type BelegungArt, type FesteBelegung, type TrainerEinteilung } from './belegungen.js';
 import { aboBeenden, belegungLesen, hhmm, isoWochentag, jetzt, plaetzeLesen, type Belegung, type Platz } from './logik.js';
+import { kombinationen } from './serie.js';
 
 /**
- * Trainingsplaner (Platzverwaltung → Training & Sperrzeiten → Wochenplan): Jugendtraining und andere wiederkehrende
+ * Trainingsplaner (Platzverwaltung → Feste Zeiten → Wochenplan): Jugendtraining und andere wiederkehrende
  * Belegungen je Saison im Wochenbild planen, zusammen mit Serien der Mannschaften und Mitglieder-Abos.
  *
  * Ein Training besteht aus einem oder mehreren Zeiträumen – jeder ist eine Zeile in tco.platzbelegungen, verbunden über
@@ -163,6 +164,61 @@ export async function trainingPruefen(db: Db, e: TrainingEingabe) {
   return { bis, zeitraeume: erg };
 }
 
+export interface PlatzSuche {
+  /** Zeiträume des Trainings, das gerade bearbeitet wird – zählen nicht als belegt */
+  ids: number[];
+  zeitraum: Pick<TrainingEingabe['zeitraeume'][number], 'datum_von' | 'datum_bis' | 'wochentage' | 'zeit_von' | 'zeit_bis'>;
+  ferien_frei: boolean; art: PlanerArt | null; anzahl: number;
+  /** nur diese Tage prüfen – für „alle zwei Wochen“ und „monatlich“, die als einzelne Termine angelegt werden */
+  nur?: string[] | null;
+}
+
+/**
+ * „Freie Plätze suchen“ im Dialog „Feste Zeit anlegen“ (26.12.2026): Für eine Veranstaltung, Sperrzeit oder ein Training, das n Plätze
+ * braucht, aber keine bestimmten – z. B. ein Medenspiel auf drei Freiplätzen. Zeigt je Platz, an wie vielen Terminen er frei ist, und
+ * schlägt Kombinationen vor (dieselbe Rechnung wie bei der Serie). Sichert nichts; die Auswahl landet als feste Plätze im Zeitraum.
+ */
+export async function freiePlaetzeSuchen(db: Db, e: PlatzSuche) {
+  const heute = jetzt().datum;
+  const z = e.zeitraum;
+  const plaetze = (await plaetzeLesen(db, true)).filter((p) => !e.art || p.art === e.art);
+  if (!plaetze.length) throw new BusinessError('Keine passenden aktiven Plätze.');
+  if (e.anzahl > plaetze.length) throw new BusinessError(`Es gibt nur ${plaetze.length} passende Plätze.`);
+  const von = z.datum_von > heute ? z.datum_von : heute;
+  const grenze = addTage(von, VORSCHAU_TAGE);
+  const bis = z.datum_bis < grenze ? z.datum_bis : grenze;
+  if (bis < von) throw new BusinessError('Der Zeitraum liegt in der Vergangenheit.');
+  const [belegt, ferien] = [await belegungLesen(db, plaetze, von, bis), await ferienMap(db, von, bis)];
+  const f = { ...z, id: -1, plaetze: [], bezeichnung: '', art: 'VERANSTALTUNG', hinweis: null, quelle: 'PORTAL', ferien_frei: e.ferien_frei, ausfall: [] } as Fest;
+  const serie = wiederkehrend(f);
+  const termine = alleTermine(f, plaetze.map((p) => p.id), von, bis).filter((t) => !(serie && e.ferien_frei && ferien.has(t.datum)));
+  const tage = [...new Set(termine.map((t) => t.datum))].filter((d) => !e.nur?.length || e.nur.includes(d)).sort();
+  if (!tage.length) throw new BusinessError('Im Zeitraum liegt kein Termin.');
+  const liste = plaetze.map((p) => {
+    const t = tage.map((d) => {
+      const x = termine.find((y) => y.platzId === p.id && y.datum === d)!;
+      const b = belegt.find((y) => y.platzId === p.id && y.datum === d && y.von < x.bis && y.bis > x.von && !zaehltNicht(y) && !(y.fest && e.ids.includes(y.fest.id)));
+      return b ? `${hhmm(b.von)}–${hhmm(b.bis)} ${b.fest ? b.fest.bezeichnung : b.kunde || 'Buchung'}` : null;
+    });
+    return { id: p.id, name: p.name, art: p.art, termine: t, frei: t.filter((x) => !x).length };
+  });
+  return {
+    termine: tage.length, bis,
+    plaetze: liste.map((p) => ({ id: p.id, name: p.name, art: p.art, frei: p.frei, belegt: p.termine.map((k, i) => (k ? `${dat(tage[i])} ${k}` : null)).filter(Boolean).slice(0, 3) })),
+    kombinationen: kombinationen(liste, e.anzahl, tage.length),
+  };
+}
+
+/** Stammdaten für „Feste Zeit anlegen“ außerhalb des Wochenplans: Plätze, Trainer und die laufende Saison als Vorgabe für das Ende */
+export async function planerStamm(db: Db) {
+  const heute = jetzt().datum;
+  return {
+    heute, saison: planerSaisonen(heute)[0],
+    plaetze: (await plaetzeLesen(db, true)).map((p) => ({ id: p.id, name: p.name, art: p.art })),
+    trainer: (await trainerLesen(db)).map((t) => ({ adrnr: t.adrnr, name: t.name })),
+  };
+}
+
 /** alte Abos „Jugendtraining“ (aus der Zeit vor den festen Belegungen): belegen die Halle zusätzlich, auch in den Ferien */
 async function altAbos(db: Db, plaetze: Platz[], heute: string) {
   const rows = (await db`
@@ -269,7 +325,7 @@ export async function ferienfreigabeEinrichten(tx: Db, e: { belegungen: number[]
   for (const bid of e.abos) {
     const [b] = await tx`select kunde from tco.bookings where bid = ${bid} and status = '3' and datum >= ${jetzt().datum} limit 1`;
     if (!b || !istJugendtraining(b.kunde)) throw new BusinessError(`Abo ${bid} ist kein laufendes Abo „Jugendtraining“ – bitte neu laden.`);
-    await aboBeenden(tx, bid, jetzt().datum, 'Ersetzt durch Training & Sperrzeiten (Trainingsplaner)');
+    await aboBeenden(tx, bid, jetzt().datum, 'Ersetzt durch die feste Belegung (Trainingsplaner)');
   }
   if (e.abos.length) teile.push(`${e.abos.length} doppelte(s) Abo(s) „Jugendtraining“ ab heute beendet`);
   return `${teile.join(', ')}.`;

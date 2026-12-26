@@ -6,7 +6,13 @@ export type BelegungsArt = 'TRAINING' | 'SCHNUPPER' | 'SPERRE' | 'VERANSTALTUNG'
 export interface TrainerWahl { adrnr: string; name: string }
 /** eingeteilter Trainer; leer = ganze Laufzeit bzw. ganze Uhrzeit des Zeitraums */
 export interface Einteilung { adrnr: string; datum_von: string | null; datum_bis: string | null; zeit_von: string | null; zeit_bis: string | null }
-export interface Zeitraum { id: number | null; datum_von: string; datum_bis: string; wochentage: string; zeit_von: string; zeit_bis: string; plaetze: number[]; trainer: Einteilung[] }
+/** Wiederholung im Dialog: wöchentlich (Vorgabe), alle zwei Wochen oder monatlich am gleichen Wochentag (z. B. jeder 2. Dienstag) */
+export type Wiederholung = 'W' | '2W' | 'M';
+export interface Zeitraum {
+  id: number | null; datum_von: string; datum_bis: string; wochentage: string; zeit_von: string; zeit_bis: string; plaetze: number[]; trainer: Einteilung[];
+  /** nur im Dialog: „2W“ und „M“ werden beim Sichern zu einzelnen Terminen (`ausgeben`), gespeichert wird das Feld nicht */
+  wiederholung?: Wiederholung;
+}
 export interface Training {
   ids: number[]; bezeichnung: string; art: BelegungsArt; gruppe: string | null; hinweis: string | null; ferien_frei: boolean;
   status: 'AKTIV' | 'ENTWURF' | 'INAKTIV'; zeitraeume: Zeitraum[];
@@ -31,11 +37,73 @@ export function trainingAus(f: Belegungszeile, alle: Belegungszeile[]): Training
   };
 }
 
-export function neuesTraining(heute: string, v: { von?: string; bis: string; wochentag?: number; zeit_von?: string; zeit_bis?: string; plaetze?: number[]; status?: Training['status'] }): Training {
+export function neuesTraining(heute: string, v: {
+  von?: string; bis: string; wochentag?: number; wochentage?: string; zeit_von?: string; zeit_bis?: string; plaetze?: number[]; status?: Training['status'];
+  /** Vorgabe „Sperrzeit / Veranstaltung“ statt Training: ohne Ferienfreigabe, eigene Bezeichnung */
+  art?: BelegungsArt; bezeichnung?: string; hinweis?: string | null;
+}): Training {
+  const art = v.art ?? 'TRAINING';
+  const training = art === 'TRAINING' || art === 'SCHNUPPER';
   return {
-    ids: [], bezeichnung: 'Jugendtraining', art: 'TRAINING', gruppe: null, hinweis: null, ferien_frei: true, status: v.status ?? 'AKTIV',
-    zeitraeume: [{ id: null, datum_von: v.von ?? heute, datum_bis: v.bis, wochentage: String(v.wochentag ?? 1), zeit_von: v.zeit_von ?? '16:00', zeit_bis: v.zeit_bis ?? '18:00', plaetze: v.plaetze ?? [], trainer: [] }],
+    ids: [], bezeichnung: v.bezeichnung ?? BEZEICHNUNG[art], art, gruppe: null, hinweis: v.hinweis ?? null, ferien_frei: training, status: v.status ?? 'AKTIV',
+    zeitraeume: [{ id: null, datum_von: v.von ?? heute, datum_bis: v.bis, wochentage: v.wochentage || String(v.wochentag ?? 1), zeit_von: v.zeit_von ?? '16:00', zeit_bis: v.zeit_bis ?? '18:00', plaetze: v.plaetze ?? [], trainer: [] }],
   };
+}
+/** Vorgabe der Bezeichnung je Art – wird mitgeführt, solange sie noch nicht überschrieben ist */
+export const BEZEICHNUNG: Record<BelegungsArt, string> = { TRAINING: 'Jugendtraining', SCHNUPPER: 'Schnuppertraining', SPERRE: 'Sperrzeit', VERANSTALTUNG: 'Veranstaltung' };
+
+const isoWt = (iso: string) => ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+/** n-ter Wochentag im Monat (1–4, 5 = letzter) – wie in der Serienbuchung */
+function nterWochentag(jahr: number, monat: number, wt: number, n: number): string | null {
+  const versatz = (wt - isoWt(new Date(Date.UTC(jahr, monat, 1, 12)).toISOString().slice(0, 10)) + 7) % 7;
+  const tage = new Date(Date.UTC(jahr, monat + 1, 0, 12)).getUTCDate();
+  let d = 1 + versatz + (Math.min(n, 4) - 1) * 7;
+  if (n >= 5) while (d + 7 <= tage) d += 7;
+  return d <= tage ? new Date(Date.UTC(jahr, monat, d, 12)).toISOString().slice(0, 10) : null;
+}
+
+/**
+ * Einzelne Termine eines Zeitraums, der nicht jede Woche gilt: alle zwei Wochen ab dem ersten passenden Tag bzw. monatlich am
+ * gleichen Wochentag im Monat wie der erste Termin. Feste Belegungen kennen nur „jede Woche“ – solche Zeiten werden darum als
+ * einzelne Tage gespeichert (ein Zeitraum je Termin, verbunden über das Training).
+ */
+export function einzelTermine(z: Pick<Zeitraum, 'datum_von' | 'datum_bis' | 'wochentage'>, w: Wiederholung): string[] {
+  const out = new Set<string>();
+  for (const k of new Set(z.wochentage)) {
+    const erster = plusTage(z.datum_von, (Number(k) - isoWt(z.datum_von) + 7) % 7);
+    if (w === 'M') {
+      const n = Math.ceil(Number(erster.slice(8, 10)) / 7);
+      let j = Number(erster.slice(0, 4)), m = Number(erster.slice(5, 7)) - 1;
+      for (let i = 0; i < 60 && `${j}-${String(m + 1).padStart(2, '0')}-01` <= z.datum_bis; i++) {
+        const d = nterWochentag(j, m, Number(k), n);
+        if (d && d >= erster && d <= z.datum_bis) out.add(d);
+        m++; if (m > 11) { m = 0; j++; }
+      }
+    } else {
+      for (let d = erster; d <= z.datum_bis; d = plusTage(d, w === '2W' ? 14 : 7)) out.add(d);
+    }
+  }
+  return [...out].sort();
+}
+
+/** höchstens so viele einzelne Termine entstehen aus einem Zeitraum (der Server nimmt 60 Zeiträume je Training) */
+export const MAX_EINZEL = 40;
+
+/**
+ * Training, wie es der Server bekommt: Zeiträume mit „alle zwei Wochen“ oder „monatlich“ werden zu einzelnen Terminen. `herkunft`
+ * nennt zu jedem ausgegebenen Zeitraum den Index im Dialog (für die Vorschau).
+ */
+export function ausgeben(t: Training): { training: Training; herkunft: number[] } {
+  const herkunft: number[] = [];
+  const zeitraeume = t.zeitraeume.flatMap((z, i) => {
+    const { wiederholung: w, ...rest } = z;
+    if (!w || w === 'W' || z.datum_von === z.datum_bis) { herkunft.push(i); return [rest]; }
+    return einzelTermine(z, w).slice(0, MAX_EINZEL).map((d, n) => {
+      herkunft.push(i);
+      return { ...rest, id: n === 0 ? rest.id : null, datum_von: d, datum_bis: d, wochentage: String(isoWt(d)), trainer: rest.trainer.map((x) => ({ ...x, datum_von: null, datum_bis: null })) };
+    });
+  });
+  return { training: { ...t, zeitraeume }, herkunft };
 }
 
 /** Trainer auf einen kürzeren Zeitraum begrenzen; wer dort nicht eingeteilt ist, fällt weg */

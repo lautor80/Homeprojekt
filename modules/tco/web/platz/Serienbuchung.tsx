@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Navigate } from 'react-router-dom';
 import {
   Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem,
-  ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, StepInput, Text,
+  ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, StepInput, Switch, Text, ToggleButton,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
@@ -15,14 +15,18 @@ import { hhmm, min, tagPlus } from './PlatzBuchen';
 import './platz.css';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { AbrechnungFeld } from './AboAbrechnung';
+import { WT_KURZ } from './AboRaster';
+import { FERIEN_LABEL, FERIEN_TEXT, type GemeinsamerStand } from './TrainingDialog';
 
 /**
  * Serienbuchung: mehrere Plätze über mehrere Stunden, einmalig oder wiederholt (wöchentlich, zweiwöchentlich, monatlich) –
  * vor allem für den Spielbetrieb im Sommer auf den Freiplätzen. Vorab Übersicht Termine × Plätze und Vorschläge,
  * welche Plätze gemeinsam frei sind (z. B. „Platz 1, 2, 5 – an allen Terminen frei“).
  *
- * Seit 15.12.2026 keine eigene App mehr, sondern ein Dialog der Platzverwaltung (Kopf „Serie buchen“, Reiter Belegung
- * und Abos). Die alte Adresse /tco/serienbuchung führt dorthin und öffnet den Dialog.
+ * Seit 15.12.2026 keine eigene App mehr, sondern ein Dialog der Platzverwaltung. Seit 26.12.2026 der Teil „Mannschaft“ bzw.
+ * „Mitglied“ von „Feste Zeit anlegen“ (FesteZeitDialog): Für wen gebucht wird, wählt dort die Kachel „Was ist es?“. Die frühere Wahl
+ * „Verein (ohne Rechnung)“ gibt es nicht mehr – Vereinseigenes ist eine Sperrzeit bzw. Veranstaltung (`onIntern` wechselt dorthin).
+ * Neu: mehrere Wochentage auf einmal (je Platz und Wochentag eine Abo-Serie). Die alte Adresse /tco/serienbuchung öffnet den Dialog.
  */
 const S = `${TCO}/platz/serie`;
 export type Rhythmus = 'EINMALIG' | 'WOECHENTLICH' | 'ZWEIWOECHENTLICH' | 'MONATLICH';
@@ -39,8 +43,10 @@ export interface SerienVorgabe {
   /** Mannschaft bzw. Mitgliedergruppe (Abo einer Mannschaft verlängern) */
   gruppe_id?: number | null;
   text?: string | null;
+  /** Ende der Serie und Wochentage (ISO 1–7) – beim Wechsel aus „Training“ bzw. „Sperrzeit / Veranstaltung“ */
+  bis_datum?: string; wochentage?: string;
 }
-type Fuer = 'MITGLIED' | 'MANNSCHAFT' | 'INTERN';
+export type Fuer = 'MITGLIED' | 'MANNSCHAFT';
 interface StammGruppe { id: number; name: string; pfad: string; mannschaft: string | null }
 interface StammPlatz { id: number; name: string; art: 'HALLE' | 'FREI'; raster: number; zeit_von: string; zeit_bis: string; abrechnen: boolean }
 interface Stamm { plaetze: StammPlatz[]; mitglieder: { adrnr: string; name: string }[]; gruppen: StammGruppe[]; rhythmen: Record<Rhythmus, string>; heute: string }
@@ -58,13 +64,29 @@ export function Serienbuchung() {
   return <Navigate to="/tco/platzverwaltung?tab=belegung&serie=1" replace />;
 }
 
-export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: SerienVorgabe; onClose: () => void; onFertig: (text: string) => void }) {
+const isoWt = (iso: string) => ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+/** Uhrzeit auf das Raster der Serie (halbe Stunden ab 06:00) bringen – z. B. beim Wechsel aus dem Training (Viertelstunden) */
+const aufRaster = (z: string, mindestens: number) => { const m = Math.max(mindestens, Math.min(1440, Math.round(min(z === '24:00' ? '23:59' : z) / 30) * 30)); return z === '24:00' || m === 1440 ? '24:00' : hhmm(m); };
+
+export function SerienbuchungDialog({ vorgabe, fuer, kopf, onFuer, onIntern, onStand, onClose, onFertig }: {
+  vorgabe?: SerienVorgabe;
+  /** für wen gebucht wird – die Kachel in „Feste Zeit anlegen“ */
+  fuer: Fuer;
+  /** Auswahl „Was ist es?“ über den Feldern */
+  kopf?: ReactNode;
+  /** die Vorbelegung gehört zu einer Mannschaft bzw. einem Mitglied: Kachel umstellen */
+  onFuer?: (f: Fuer) => void;
+  /** die Vorbelegung ist vereinsintern (kein Mitglied, keine Mannschaft): als Sperrzeit / Veranstaltung weiter */
+  onIntern?: (bezeichnung: string) => void;
+  onStand?: (g: GemeinsamerStand) => void;
+  onClose: () => void; onFertig: (text: string) => void;
+}) {
   const [stamm, setStamm] = useState<Stamm | null>(null);
-  const [fuer, setFuer] = useState<Fuer>('MITGLIED');
   const [adrnr, setAdrnr] = useState('');
   const [gruppeId, setGruppeId] = useState('');
-  const [intern, setIntern] = useState('');
   const [anzahl, setAnzahl] = useState(1);
+  /** Wochentage (ISO 1–7) – nur wöchentlich und zweiwöchentlich; leer = Wochentag des ersten Termins */
+  const [tage, setTage] = useState('');
   // Spielbetrieb im Sommer: Freiplätze (Platz 1–5) als Vorgabe
   const [art, setArt] = useState<'' | 'HALLE' | 'FREI'>('FREI');
   const [kandidaten, setKandidaten] = useState<number[]>([]);
@@ -92,9 +114,10 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
   function vorbelegen(s: Stamm) {
     const v = vorgabe ?? {};
     const start = v.ab && v.ab > s.heute ? v.ab : tagPlus(s.heute, 1);
-    setAb(start); setBisDatum(tagPlus(start, 7 * 12));
-    if (v.von) setVon(v.von);
-    if (v.bis) setBis(v.bis);
+    setAb(start); setBisDatum(v.bis_datum && v.bis_datum > start ? v.bis_datum : tagPlus(start, 7 * 12));
+    if (v.von) setVon(aufRaster(v.von, 6 * 60));
+    if (v.bis) setBis(aufRaster(v.bis, 6 * 60 + 30));
+    if (v.wochentage) setTage(v.wochentage);
     if (v.rhythmus) setRhythmus(v.rhythmus);
     if (v.text) setText(v.text);
     const ids = v.plaetze?.length ? v.plaetze
@@ -107,14 +130,25 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
       setAnzahl(gewaehlte.length);
     }
     const gruppe = v.gruppe_id ? s.gruppen.find((g) => g.id === v.gruppe_id) : undefined;
-    const mitglied = v.adrnr ? s.mitglieder.find((m) => m.adrnr === v.adrnr) : v.kunde ? s.mitglieder.find((m) => m.name === v.kunde) : undefined;
-    if (gruppe) { setFuer('MANNSCHAFT'); setGruppeId(String(gruppe.id)); } else if (mitglied) { setFuer('MITGLIED'); setAdrnr(mitglied.adrnr); } else if (v.intern || v.kunde) { setFuer('INTERN'); setIntern((v.intern || v.kunde)!.slice(0, 60)); }
+    // Abo-Liste: der Buchende steht dort in Großschrift („ANNA ACKER“), das Mitglied als „Anna Acker“ – ohne Vergleich in gleicher
+    // Schreibweise galt jedes Mitglieder-Abo beim Verlängern als vereinsintern (ohne Rechnung)
+    const gleich = (x: string) => x.trim().replace(/\s+/g, ' ').toLocaleUpperCase('de');
+    const mitglied = v.adrnr ? s.mitglieder.find((m) => m.adrnr === v.adrnr) : v.kunde ? s.mitglieder.find((m) => gleich(m.name) === gleich(v.kunde!)) : undefined;
+    if (gruppe) { onFuer?.('MANNSCHAFT'); setGruppeId(String(gruppe.id)); } else if (mitglied) { onFuer?.('MITGLIED'); setAdrnr(mitglied.adrnr); } else if (v.intern || v.kunde) onIntern?.((v.intern || v.kunde)!.slice(0, 80));
   }
+  // mehrere Wochentage gibt es wöchentlich und zweiwöchentlich; gewählt ist immer mindestens der Wochentag des ersten Termins
+  const mitTagen = rhythmus === 'WOECHENTLICH' || rhythmus === 'ZWEIWOECHENTLICH';
+  const tagWahl = mitTagen && ab ? (tage || String(isoWt(ab))) : '';
+  const mehrereTage = tagWahl.length > 1;
   // jede Änderung der Anfrage macht die Prüfung ungültig
-  useEffect(() => { setPruefung(null); setAuswahl([]); }, [anzahl, art, kandidaten, ab, bisDatum, von, bis, rhythmus, ferienAus]);
+  useEffect(() => { setPruefung(null); setAuswahl([]); }, [anzahl, art, kandidaten, ab, bisDatum, von, bis, rhythmus, ferienAus, tagWahl]);
+  useEffect(() => {
+    if (ab) onStand?.({ ab, bis_datum: rhythmus === 'EINMALIG' ? ab : bisDatum, von, bis, wochentage: rhythmus === 'EINMALIG' ? '' : tagWahl || String(isoWt(ab)), plaetze: kandidaten });
+  }, [ab, bisDatum, von, bis, rhythmus, tagWahl, kandidaten.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const anfrage = () => ({
     ab, bis_datum: rhythmus === 'EINMALIG' ? null : bisDatum, von, bis, rhythmus, anzahl, art: art || null, plaetze: kandidaten, ferien_auslassen: rhythmus !== 'EINMALIG' && ferienAus,
+    wochentage: mitTagen && ab && tagWahl !== String(isoWt(ab)) ? tagWahl : null,
   });
   async function pruefen() {
     setBusy(true); setError(null);
@@ -128,7 +162,7 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
     setBusy(true); setError(null);
     try {
       const r = await api.post<{ text: string }>(S, {
-        ...anfrage(), plaetze: auswahl, adrnr: fuer === 'MITGLIED' ? adrnr : null, intern: fuer === 'INTERN' ? intern : null,
+        ...anfrage(), plaetze: auswahl, adrnr: fuer === 'MITGLIED' ? adrnr : null, intern: null,
         gruppe_id: fuer === 'MANNSCHAFT' ? Number(gruppeId) : null,
         text: text.trim() || null, ueberspringen, einzel: rhythmus !== 'EINMALIG' && fuer === 'MITGLIED' && einzel,
       });
@@ -142,67 +176,46 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
   const ohneRechnung = fuer !== 'MITGLIED';
   const summe = ohneRechnung ? 0 : gewaehlt.reduce((s, p) => s + (p.preis.betrag ?? 0), 0);
   const gruppe = stamm?.gruppen.find((g) => String(g.id) === gruppeId);
-  const kunde = fuer === 'MITGLIED' ? stamm?.mitglieder.find((m) => m.adrnr === adrnr)?.name : fuer === 'MANNSCHAFT' ? gruppe?.name : intern.trim();
+  const kunde = fuer === 'MITGLIED' ? stamm?.mitglieder.find((m) => m.adrnr === adrnr)?.name : gruppe?.name;
+  const serien = gewaehlt.length * (mehrereTage ? tagWahl.length : 1);
   const dauer = (bis === '24:00' ? 1440 : min(bis)) - min(von);
   const plaetzeFilter = (stamm?.plaetze ?? []).filter((p) => !art || p.art === art);
 
-  const buchbar = !busy && !!auswahl.length && (fuer === 'MITGLIED' ? !!adrnr : fuer === 'MANNSCHAFT' ? !!gruppe : !!intern.trim()) && !(belegt > 0 && !ueberspringen);
+  const buchbar = !busy && !!auswahl.length && (fuer === 'MITGLIED' ? !!adrnr : !!gruppe) && !(belegt > 0 && !ueberspringen);
   return createPortal(
-    <Dialog open headerText="Serie buchen" style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
+    <Dialog open headerText="Feste Zeit anlegen" style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {pruefung && (
                 <Button design="Emphasized" icon="accept" disabled={!buchbar} onClick={buchen}>
-                  {rhythmus === 'EINMALIG' ? 'Verbindlich buchen' : `${gewaehlt.length} Abo-Serie(n) anlegen`}
+                  {rhythmus === 'EINMALIG' ? 'Verbindlich buchen' : `${serien} Abo-Serie(n) anlegen`}
                 </Button>
               )}
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
 
-      <Section title="1 · Was wird gebraucht?">
+      <Section title="1 · Was ist es?">
+        {kopf}
         <FormGrid>
-          <FieldBox label="Gebucht für" required>
-            <SegmentedButton onSelectionChange={(e) => setFuer((e.detail.selectedItems[0] as HTMLElement).dataset.k as Fuer)}>
-              <SegmentedButtonItem data-k="MITGLIED" selected={fuer === 'MITGLIED'} icon="person-placeholder">Mitglied</SegmentedButtonItem>
-              <SegmentedButtonItem data-k="MANNSCHAFT" selected={fuer === 'MANNSCHAFT'} icon="group">Mannschaft / Gruppe</SegmentedButtonItem>
-              <SegmentedButtonItem data-k="INTERN" selected={fuer === 'INTERN'} icon="building">Verein (ohne Rechnung)</SegmentedButtonItem>
-            </SegmentedButton>
-          </FieldBox>
           {fuer === 'MITGLIED'
-            ? <FieldBox label="Mitglied" required>
-                <AuswahlBox wert={adrnr} placeholder="Mitglied suchen"
+            ? <FieldBox label="Mitglied" required wide>
+                <AuswahlBox wert={adrnr} placeholder="Mitglied suchen" style={{ width: '100%' }}
                             eintraege={(stamm?.mitglieder ?? []).map((m) => ({ key: m.adrnr, text: m.name, zusatz: m.adrnr }))}
                             onWaehle={(k) => setAdrnr(k ?? '')} />
               </FieldBox>
-            : fuer === 'MANNSCHAFT'
-            ? <FieldBox label="Mannschaft / Gruppe" required>
-                <AuswahlBox wert={gruppeId} placeholder="Mannschaft oder Mitgliedergruppe suchen"
+            : <FieldBox label="Mannschaft / Gruppe" required wide>
+                <AuswahlBox wert={gruppeId} placeholder="Mannschaft oder Mitgliedergruppe suchen" style={{ width: '100%' }}
                             eintraege={(stamm?.gruppen ?? []).map((g) => ({ key: String(g.id), text: g.name, zusatz: g.mannschaft ? `${g.mannschaft} · ${g.pfad}` : g.pfad }))}
                             onWaehle={(k) => setGruppeId(k ?? '')} />
-              </FieldBox>
-            : <FieldBox label="Bezeichnung" required>
-                <Input value={intern} maxlength={60} placeholder="z. B. Medenspiel Herren 40, Jugendtraining" onInput={(e) => setIntern(e.target.value)} />
               </FieldBox>}
-          <FieldBox label="Anzahl Plätze" required>
-            <StepInput value={anzahl} min={1} max={Math.max(1, plaetzeFilter.length)} onChange={(e) => setAnzahl(Number(e.target.value))} />
-          </FieldBox>
-          <FieldBox label="Platzart">
-            <SegmentedButton onSelectionChange={(e) => { setArt((e.detail.selectedItems[0] as HTMLElement).dataset.k as ''); setKandidaten([]); }}>
-              <SegmentedButtonItem data-k="" selected={art === ''}>Alle</SegmentedButtonItem>
-              <SegmentedButtonItem data-k="HALLE" selected={art === 'HALLE'}>Halle</SegmentedButtonItem>
-              <SegmentedButtonItem data-k="FREI" selected={art === 'FREI'}>Freiplätze</SegmentedButtonItem>
-            </SegmentedButton>
-          </FieldBox>
-          <FieldBox label="Nur diese Plätze berücksichtigen (leer = alle)" wide>
-            <MultiComboBox placeholder="alle passenden Plätze"
-                           onSelectionChange={(e) => setKandidaten(e.detail.items.map((i) => Number((i as HTMLElement).dataset.id)))}>
-              {plaetzeFilter.map((p) => <MultiComboBoxItem key={p.id} data-id={p.id} text={p.name} selected={kandidaten.includes(p.id)} />)}
-            </MultiComboBox>
-          </FieldBox>
+          <FieldBox label="Notiz"><Input style={{ width: '100%' }} value={text} maxlength={200} onInput={(e) => setText(e.target.value)} /></FieldBox>
         </FormGrid>
+        <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
+          {fuer === 'MITGLIED' ? 'Es entstehen Buchungen mit Rechnung (Abo-Preis je Serie). Gebucht wird nur, was frei ist.' : 'Es entstehen Buchungen ohne Rechnung auf den Namen der Mannschaft. Gebucht wird nur, was frei ist.'}
+        </Text>
       </Section>
 
-      <Section title="2 · Wann?">
+      <Section title="2 · Wann und wo?">
         <FormGrid>
           <FieldBox label="Wiederholung" required wide>
             <SegmentedButton onSelectionChange={(e) => setRhythmus((e.detail.selectedItems[0] as HTMLElement).dataset.k as Rhythmus)}>
@@ -213,8 +226,8 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
               ))}
             </SegmentedButton>
           </FieldBox>
-          <FieldBox label={rhythmus === 'EINMALIG' ? 'Datum' : 'Erster Termin (legt den Wochentag fest)'} required>
-            <DatePicker formatPattern="EEEE, dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={ab} onChange={(e) => e.detail.value && setAb(e.detail.value)} />
+          <FieldBox label={rhythmus === 'EINMALIG' ? 'Datum' : mitTagen ? 'Ab (Datum)' : 'Erster Termin (legt den Wochentag fest)'} required>
+            <DatePicker formatPattern="EEEE, dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={ab} onChange={(e) => { if (e.detail.value) { setAb(e.detail.value); if (tage.length < 2) setTage(''); } }} />
           </FieldBox>
           {rhythmus !== 'EINMALIG' && (
             <FieldBox label="Letzter Termin spätestens" required>
@@ -226,29 +239,59 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
               <Select style={{ width: '7rem' }} onChange={(e) => setVon((e.detail.selectedOption as HTMLElement).dataset.k!)}>
                 {zeiten().slice(0, -1).map((z) => <Option key={z} data-k={z} selected={von === z}>{z}</Option>)}
               </Select>
-              <Text>bis</Text>
+              <Text style={{ whiteSpace: 'nowrap' }}>bis</Text>
               <Select style={{ width: '7rem' }} onChange={(e) => setBis((e.detail.selectedOption as HTMLElement).dataset.k!)}>
                 {zeiten().slice(1).map((z) => <Option key={z} data-k={z} selected={bis === z}>{z}</Option>)}
               </Select>
               <Text className="portal-muted">{dauer > 0 ? `${dauer / 60} Std.` : 'Ende vor Beginn'}</Text>
             </div>
           </FieldBox>
-          {rhythmus !== 'EINMALIG' && (
-            <FieldBox label="Ferien und Feiertage">
-              <CheckBox text="Termine auslassen – der Platz bleibt frei" checked={ferienAus} onChange={(e) => setFerienAus(e.target.checked)} />
+          {mitTagen && (
+            <FieldBox label="Wochentage" required>
+              <div className="portal-row">
+                {[1, 2, 3, 4, 5, 6, 7].map((w) => {
+                  const k = String(w), an = tagWahl.includes(k);
+                  // der letzte gewählte Tag bleibt: ohne Wochentag gäbe es keinen Termin
+                  return <ToggleButton key={k} pressed={an} onClick={() => { const n = an ? tagWahl.replace(k, '') : [...tagWahl, k].sort().join(''); if (n) setTage(n); }}>{WT_KURZ[w]}</ToggleButton>;
+                })}
+              </div>
             </FieldBox>
           )}
-          <FieldBox label="Notiz"><Input value={text} maxlength={200} onInput={(e) => setText(e.target.value)} /></FieldBox>
+          <FieldBox label="Anzahl Plätze" required>
+            <StepInput value={anzahl} min={1} max={Math.max(1, plaetzeFilter.length)} onChange={(e) => setAnzahl(Number(e.target.value))} />
+          </FieldBox>
+          <FieldBox label="Platzart">
+            <SegmentedButton accessibleName="Platzart" onSelectionChange={(e) => { setArt((e.detail.selectedItems[0] as HTMLElement).dataset.k as ''); setKandidaten([]); }}>
+              <SegmentedButtonItem data-k="" selected={art === ''}>Alle</SegmentedButtonItem>
+              <SegmentedButtonItem data-k="HALLE" selected={art === 'HALLE'}>Halle</SegmentedButtonItem>
+              <SegmentedButtonItem data-k="FREI" selected={art === 'FREI'}>Freiplätze</SegmentedButtonItem>
+            </SegmentedButton>
+          </FieldBox>
+          <FieldBox label="Nur diese Plätze berücksichtigen (leer = alle)">
+            <MultiComboBox style={{ width: '100%' }} placeholder="alle passenden Plätze"
+                           onSelectionChange={(e) => setKandidaten(e.detail.items.map((i) => Number((i as HTMLElement).dataset.id)))}>
+              {plaetzeFilter.map((p) => <MultiComboBoxItem key={p.id} data-id={p.id} text={p.name} selected={kandidaten.includes(p.id)} />)}
+            </MultiComboBox>
+          </FieldBox>
+          {rhythmus !== 'EINMALIG' && (
+            <FieldBox label={FERIEN_LABEL} wide>
+              <div className="portal-row">
+                <Switch accessibleName={FERIEN_LABEL} checked={ferienAus} onChange={(e) => setFerienAus(e.target.checked)} />
+                <Text className="portal-muted">{FERIEN_TEXT}</Text>
+              </div>
+            </FieldBox>
+          )}
         </FormGrid>
         <div className="portal-row" style={{ marginTop: '1rem' }}>
           <Button design="Emphasized" icon="search" disabled={busy || dauer <= 0 || !ab} onClick={pruefen}>Verfügbarkeit prüfen</Button>
           {rhythmus === 'MONATLICH' && ab && <Text className="portal-muted">Monatlich = gleicher Wochentag im Monat (z. B. jeder 2. Dienstag), wie der erste Termin.</Text>}
+          {mehrereTage && <Text className="portal-muted">Je Platz und Wochentag entsteht eine eigene Abo-Serie.</Text>}
         </div>
       </Section>
 
       {pruefung && (
         <>
-          <Section title={`3 · Vorschläge für ${anzahl} Platz/Plätze`} count={pruefung.kombinationen.length}>
+          <Section title={`3 · Prüfung: Vorschläge für ${anzahl} Platz/Plätze`} count={pruefung.kombinationen.length}>
             <Text className="portal-muted">{pruefung.rhythmus}, {von}–{bis} Uhr · {pruefung.termine.length} Termin(e)
               {pruefung.termine.length > 1 ? ` (${dat(pruefung.termine[0].datum)} – ${dat(pruefung.termine[pruefung.termine.length - 1].datum)})` : ''}
               {pruefung.ausgelassen?.length ? ` · ausgelassen (Ferien, Feiertage): ${pruefung.ausgelassen.map((d) => dat(d).slice(0, 6)).join(', ')}` : ''}</Text>
@@ -272,7 +315,7 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
             )}
           </Section>
 
-          <Section title="4 · Übersicht Termine × Plätze" flush status={<Text className="portal-muted">Platz per Klick im Kopf an- oder abwählen</Text>}>
+          <Section title="Übersicht Termine × Plätze" flush status={<Text className="portal-muted">Platz per Klick im Kopf an- oder abwählen</Text>}>
             <div className="portal-sb__matrix-scroll">
               <table className="portal-sb__matrix">
                 <thead>
@@ -317,13 +360,13 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
             </div>
           </Section>
 
-          <Section title="5 · Buchen">
+          <Section title="4 · Buchen">
             <div className="portal-sb__summe">
-              <div><Label>Gebucht für</Label><Text>{kunde || '–'}{fuer === 'INTERN' ? ' (vereinsintern, ohne Rechnung)' : fuer === 'MANNSCHAFT' ? ' (Mannschaft, ohne Rechnung)' : ''}</Text></div>
+              <div><Label>Gebucht für</Label><Text>{kunde || '–'}{fuer === 'MANNSCHAFT' ? ' (Mannschaft, ohne Rechnung)' : ''}</Text></div>
               <div><Label>Plätze</Label><Text>{gewaehlt.map((p) => p.name).join(', ') || '–'}</Text></div>
               <div><Label>Art</Label><Text>{rhythmus === 'EINMALIG' ? 'Einzelbuchung' : `Abo – ${pruefung.rhythmus}`}</Text></div>
               <div><Label>Buchungen</Label><Text>{anzahlBuchungen}{belegt ? ` (+ ${belegt} belegt)` : ''}</Text></div>
-              <div><Label>{rhythmus === 'EINMALIG' ? 'Preis gesamt' : 'Abo-Preis je Serie (Summe)'}</Label><Text>{ohneRechnung ? 'ohne Rechnung' : eur(summe)}</Text></div>
+              <div><Label>{rhythmus === 'EINMALIG' ? 'Preis gesamt' : `Abo-Preis (Summe über ${serien} Serie${serien === 1 ? '' : 'n'})`}</Label><Text>{ohneRechnung ? 'ohne Rechnung' : eur(summe)}</Text></div>
             </div>
             {rhythmus !== 'EINMALIG' && fuer === 'MITGLIED' && (
               <div style={{ margin: '0.5rem 0' }}>
