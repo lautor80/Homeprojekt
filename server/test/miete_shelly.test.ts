@@ -5,7 +5,8 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { adresseLokal, cloudServer, geraeteId, kanaele, messung, shellyAbgleich, shellyFortschreiben, shellyLesen, shellyTage, type Holen, type ShellyZugang } from '../../modules/miete/server/shelly.js';
+import { adresseLokal, cloudServer, geraeteId, kanaele, messung, shellyAbgleich, shellyFortschreiben, shellyLesen, shellyStunden, shellyTage, type Holen, type ShellyZugang } from '../../modules/miete/server/shelly.js';
+import { balken, jeTag, kalenderwoche, zeitraum } from '../../modules/miete/web/shellyAuswertung.js';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder Datenbankname enthält nicht "test".');
@@ -122,6 +123,31 @@ after(async () => {
   await sql.end();
 });
 
+test('Stunden: Stände zwischen den vollen Stunden, Lücke gemittelt, neues Gerät, Zeitumstellung', () => {
+  const w = (zeit: string, bezug: number, neustart = false) => ({ zeit: new Date(`2026-12-20T${zeit}:00Z`), bezug, einspeisung: 0, neustart });
+  const t0 = new Date('2026-12-20T00:00:00Z'), t24 = new Date('2026-12-21T00:00:00Z');
+  const s = shellyStunden([w('00:30', 100), w('01:30', 102), w('05:30', 110), w('06:00', 5, true), w('06:30', 6)], t0, t24);
+  assert.equal(s.length, 24);
+  assert.deepEqual(s.slice(0, 8).map((x) => x.bezug), [1, 2, 2, 2, 2, 1, 1, null]);
+  assert.deepEqual(s.slice(0, 8).map((x) => x.gemittelt), [false, true, true, true, true, true, false, false]);
+  // Stand vom Vortag und vom Folgetag: nur der Anteil im Tag
+  const rand = shellyStunden([{ ...w('00:00', 10), zeit: new Date('2026-12-19T23:30:00Z') }, w('00:30', 12), w('23:30', 35), { ...w('00:00', 37), zeit: new Date('2026-12-21T00:30:00Z') }], t0, t24);
+  assert.equal(Math.round(rand.reduce((a, x) => a + x.bezug!, 0) * 1000) / 1000, 25);
+});
+
+test('Zeiträume: Woche, Monat, Jahr, Jahre; Lücke über den Monatswechsel verteilt', () => {
+  assert.deepEqual(zeitraum('woche', '2026-12-27'), { von: '2026-12-21', bis: '2026-12-27' });
+  assert.deepEqual(zeitraum('monat', '2028-02-10'), { von: '2028-02-01', bis: '2028-02-29' });
+  assert.deepEqual(['2026-12-31', '2027-01-01', '2027-01-04', '2026-01-01'].map(kalenderwoche), [53, 53, 1, 1]);
+  const t = (datum: string, bezug: number | null, tage = 1) => ({ datum, bezug, tage, einspeisung: 0, standBezug: 0 });
+  const m = jeTag([t('2026-12-29', null), t('2026-12-30', 8), t('2027-01-03', 40, 4), t('2027-01-04', 9)]);
+  assert.deepEqual(balken('woche', '2026-12-29', m).map((b) => b.bezug), [null, null, 8, 10, 10, 10, 10]);
+  assert.deepEqual(balken('jahr', '2026-06-01', m).map((b) => b.bezug).slice(10), [null, 18]);
+  assert.deepEqual(balken('jahre', '2026-06-01', m).map((b) => [b.key, b.bezug, b.tage, b.gemittelt]), [['2026', 18, 2, true], ['2027', 39, 4, true]]);
+  assert.equal(balken('monat', '2027-01-15', m).length, 31);
+  assert.deepEqual(balken('jahre', '2026-06-01', jeTag([])), []);
+});
+
 test('Einrichten, abrufen, Verlauf – Ablesungen bleiben unberührt', async () => {
   const admin = client(), M = '/api/m/miete';
   const ok = (r: { status: number; body: any }) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
@@ -129,7 +155,7 @@ test('Einrichten, abrufen, Verlauf – Ablesungen bleiben unberührt', async () 
   const z = ok(await admin('POST', `${M}/zaehler`, { bezeichnung: 'Strom', art: 'strom' })).id as number;
   const gas = ok(await admin('POST', `${M}/zaehler`, { bezeichnung: 'Gas', art: 'gas', masseinheit: 'm³' })).id as number;
   const S = `${M}/zaehler/${z}/shelly`;
-  assert.deepEqual(ok(await admin('GET', S)), { zugang: null, tage: [], abgleich: null });
+  assert.deepEqual(ok(await admin('GET', S)), { zugang: null, tage: [], stundenAb: null, abgleich: null });
   assert.equal((await admin('PUT', S, { weg: 'lokal', adresse: '8.8.8.8' })).status >= 400, true);
   assert.equal((await admin('PUT', `${M}/zaehler/${gas}/shelly`, { weg: 'lokal', adresse: '192.168.178.50' })).status >= 400, true);
 
@@ -148,17 +174,28 @@ test('Einrichten, abrufen, Verlauf – Ablesungen bleiben unberührt', async () 
   ok(await admin('PUT', S, { weg: 'lokal', adresse: '192.168.178.50' }));
   assert.equal((await sql`select cloud_token from miete.shelly`)[0].cloud_token, null);
   const vorher = (await sql`select count(*)::int as n from core.change_header`)[0].n;
-  await shellyAbrufen(z, { holen: geraet(5000), heute: '2026-12-01' });
-  await shellyAbrufen(z, { holen: geraet(7000), heute: '2026-12-01' }); // späterer Stand des Tages gilt
-  await shellyAbrufen(z, { holen: geraet(15000, 300), heute: '2026-12-02' });
+  await shellyAbrufen(z, { holen: geraet(5000), heute: '2026-12-01', zeit: new Date('2026-12-01T10:00:00+01:00') });
+  await shellyAbrufen(z, { holen: geraet(7000), heute: '2026-12-01', zeit: new Date('2026-12-01T11:00:00+01:00') }); // späterer Stand des Tages gilt
+  await shellyAbrufen(z, { holen: geraet(15000, 300), heute: '2026-12-02', zeit: new Date('2026-12-02T01:00:00+01:00') });
   assert.equal((await sql`select count(*)::int as n from core.change_header`)[0].n, vorher); // Messwerte erzeugen keine Belege
   let d = ok(await admin('GET', S));
   assert.deepEqual(d.tage.map((t: any) => [t.datum, t.bezug, t.einspeisung, t.standBezug]), [['2026-12-01', null, null, 8], ['2026-12-02', 8, 0.3, 16]]);
   // anderes Gerät: neuer Anfangsstand, auch nach einem zweiten Abruf am selben Tag
-  await shellyAbrufen(z, { holen: geraet(90000, 0, '112233445566'), heute: '2026-12-03' });
-  await shellyAbrufen(z, { holen: geraet(91000, 0, '112233445566'), heute: '2026-12-03' });
+  await shellyAbrufen(z, { holen: geraet(90000, 0, '112233445566'), heute: '2026-12-03', zeit: new Date('2026-12-03T10:00:00+01:00') });
+  await shellyAbrufen(z, { holen: geraet(91000, 0, '112233445566'), heute: '2026-12-03', zeit: new Date('2026-12-03T10:15:00+01:00') });
   d = ok(await admin('GET', S));
   assert.equal(d.tage[2].bezug, null);
+
+  // Stunden in Vereinszeit: 14 h Lücke über Mitternacht gemittelt, nach dem Gerätetausch kein Verbrauch zum alten Zählwerk
+  assert.equal(d.stundenAb, '2026-12-01');
+  const std = async (t: string) => ok(await admin('GET', `${S}/stunden?datum=${t}`));
+  const h1 = await std('2026-12-01');
+  assert.equal(h1.length, 24);
+  assert.deepEqual([h1[9].bezug, h1[10].bezug, h1[10].gemittelt, h1[23].bezug, h1[23].gemittelt], [null, 2, false, 0.571, true]);
+  assert.equal((await std('2026-12-02'))[0].bezug, 0.571);
+  assert.deepEqual((await std('2026-12-03')).filter((x: any) => x.bezug !== null).map((x: any) => x.bezug), [1]);
+  assert.deepEqual([(await std('2026-03-29')).length, (await std('2026-10-25')).length], [23, 25]);
+  assert.equal((await admin('GET', `${S}/stunden?datum=x`)).status, 400);
 
   // Fehler wird vermerkt und erscheint auf der Karte; der Zähler selbst bleibt ohne Ablesungen
   await assert.rejects(shellyAbrufen(z, { holen: async () => { throw new Error('x'); } }), /nicht erreichbar/);
@@ -201,4 +238,20 @@ test('Hochrechnung nutzt den Shelly nur beim Zähler mit Shelly; Kosten und Able
     assert.ok(a1.hochrechnung.verbrauch > a0.hochrechnung.verbrauch, `${a1.hochrechnung.verbrauch} > ${a0.hochrechnung.verbrauch}`);
   }
   assert.equal((await sql`select count(*)::int as n from miete.ablesungen where zaehler_id = ${ids[0]}`)[0].n, 2);
+
+  // Karte: Stand jetzt = letzte Ablesung + Shelly, einschließlich des laufenden Tages; eine neue Ablesung ist der neue Startwert
+  const karte = async () => ok(await admin('GET', `${M}/zaehler/shelly`)).find((x: any) => x.zaehler_id === ids[0]);
+  assert.deepEqual((await karte()).stand, { stand: 4500, datum: heute, ablesung: vor(10), luecke: 0 });
+  await sql`insert into miete.ablesungen (zaehler_id, datum, stand) values (${ids[0]}, ${vor(2)}, 4390)`;
+  assert.deepEqual((await karte()).stand, { stand: 4490, datum: heute, ablesung: vor(2), luecke: 0 });
+  // Shelly erst später eingebaut: die Tage davor sind geschätzt und gezählt
+  await sql`delete from miete.ablesungen where zaehler_id = ${ids[0]} and datum = ${vor(2)}`;
+  await sql`delete from miete.shelly_tage where shelly_id = ${s.id} and datum < ${vor(3)}`;
+  const spaet = (await karte()).stand;
+  assert.equal(spaet.luecke, 7);
+  assert.ok(spaet.stand > 4150 && spaet.stand < 4300, String(spaet.stand));
+  // ohne Ablesung kein Stand, sondern der Hinweis
+  await sql`delete from miete.ablesungen where zaehler_id = ${ids[0]}`;
+  const ohne = await karte();
+  assert.deepEqual([ohne.stand, ohne.ablesungFehlt], [null, true]);
 });

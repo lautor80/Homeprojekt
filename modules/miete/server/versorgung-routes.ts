@@ -18,7 +18,7 @@ import { vertragErkennen } from './versorgung-erkennung.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from './trend.js';
 import { hausId, hausVon, imHaus } from './haus.js';
 import { inZeiten, sichtZeiten, versorgungSichtbar, wohnungen, zaehlerSichtbar, zugangsdatenPruefen, type Wohnbereich } from './zugriff.js';
-import { shellyFortschreiben } from './shelly.js';
+import { shellyStaende } from './saison.js';
 import { shellyTageHaus } from './shelly-routes.js';
 import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js';
 
@@ -69,21 +69,6 @@ const preisBody = z.object({
   abschlag: z.coerce.number().min(0).nullish().transform((v) => (v == null ? null : r2(v))),
 });
 
-/** Verbrauch nach der letzten Ablesung schätzen: je Kalenderjahr nach dem Trend, sonst mit dem Tagesverbrauch der letzten zwölf Monate */
-function saisonSchaetzer(st: ReturnType<typeof preisStaende>, art: ReturnType<typeof profilArt>): (von: string, bis: string) => number | null {
-  return (von, bis) => {
-    const m = monateAusAblesungen(st, STANDARD[art]), v12 = verbrauchLetzte12(st, '9999-12-31');
-    let s = 0;
-    for (let j = +von.slice(0, 4); j <= +bis.slice(0, 4); j++) {
-      const a = von > `${j}-01-01` ? von : `${j}-01-01`, b = bis < `${j}-12-31` ? bis : `${j}-12-31`;
-      const w = (m && trendSchaetzer(trendRechnen(m, art, j))?.(a, b)) ?? (v12 ? v12.rate * tage(a, b) : null);
-      if (w === null) return null;
-      s += w;
-    }
-    return s;
-  };
-}
-
 /** Auswertung je Vertrag für ein Jahr: Fristen, Kosten aus Ablesungen, Hochrechnung */
 export async function auswertung(o: number, jahr: number, w: Wohnbereich | null = null) {
   const heute = tagHeute();
@@ -112,10 +97,9 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
   const fort = new Map<number, { staende: ReturnType<typeof preisStaende>; bis: string }>();
   for (const z of zaehler) {
     const tageS = shelly.get(z.id);
-    if (!tageS || z.art !== 'strom' || /einspeis/i.test(z.bezeichnung)) continue;
-    const st = preisStaende(z);
-    const neu = shellyFortschreiben([...st].sort((a, b) => a.datum.localeCompare(b.datum)).at(-1) ?? null, tageS, heute, saisonSchaetzer(st, profilArt(z.art, z.bezeichnung)));
-    if (neu.length) fort.set(z.id, { staende: [...st, ...neu], bis: neu[neu.length - 1].datum });
+    if (!tageS) continue;
+    const neu = shellyStaende(z, tageS, heute);
+    if (neu.length) fort.set(z.id, { staende: [...preisStaende(z), ...neu], bis: neu[neu.length - 1].datum });
   }
   const trends = new Map<number, Trend & { pv: (number | null)[] | null; shelly: number[] | null }>();
   for (const z of zaehler) {

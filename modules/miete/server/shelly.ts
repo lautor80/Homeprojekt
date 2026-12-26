@@ -200,3 +200,30 @@ export function shellyFortschreiben(letzte: { datum: string; stand: number } | n
   }
   return out;
 }
+
+export interface ShellyMesswert { zeit: Date; bezug: number; einspeisung: number; neustart: boolean }
+/** Verbrauch einer Stunde; null = nicht gemessen, `gemittelt` = aus einer Lücke von mehr als 90 Minuten gleichmäßig verteilt */
+export interface ShellyStunde { beginn: string; bezug: number | null; einspeisung: number | null; gemittelt: boolean }
+const STUNDE = 3_600_000;
+
+/**
+ * Stundenwerte von `von` bis `bis` (ganze Stunden; ein Tag der Zeitumstellung hat 23 oder 25). Gelesen wird nicht genau zur vollen
+ * Stunde: Der Verbrauch zwischen zwei Ständen verteilt sich nach der Zeit auf die Stunden, die er berührt.
+ */
+export function shellyStunden(werte: ShellyMesswert[], von: Date, bis: Date): ShellyStunde[] {
+  const out: ShellyStunde[] = [];
+  for (let t = von.getTime(); t < bis.getTime(); t += STUNDE) out.push({ beginn: new Date(t).toISOString(), bezug: null, einspeisung: null, gemittelt: false });
+  for (let i = 1; i < werte.length; i++) {
+    const a = werte[i - 1], b = werte[i], ta = a.zeit.getTime(), tb = b.zeit.getTime();
+    if (b.neustart || tb <= ta) continue;
+    const bezug = diff(b.bezug, a.bezug), einspeisung = diff(b.einspeisung, a.einspeisung);
+    for (let n = Math.max(0, Math.floor((ta - von.getTime()) / STUNDE)); n < out.length; n++) {
+      const s = von.getTime() + n * STUNDE, anteil = (Math.min(tb, s + STUNDE) - Math.max(ta, s)) / (tb - ta);
+      if (anteil <= 0) break;
+      out[n].bezug = (out[n].bezug ?? 0) + bezug * anteil;
+      out[n].einspeisung = (out[n].einspeisung ?? 0) + einspeisung * anteil;
+      if (tb - ta > 1.5 * STUNDE) out[n].gemittelt = true;
+    }
+  }
+  return out.map((s) => ({ ...s, bezug: s.bezug === null ? null : r3(s.bezug), einspeisung: s.einspeisung === null ? null : r3(s.einspeisung) }));
+}
