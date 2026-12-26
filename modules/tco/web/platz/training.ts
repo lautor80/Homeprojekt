@@ -26,6 +26,9 @@ export const min = (z: string) => Number(z.slice(0, 2)) * 60 + Number(z.slice(3,
 export const uhr = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export const plusTage = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** Montag der Woche, in der der Tag liegt */
+export const montagVon = (iso: string) => plusTage(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
+
 /** Training einer Zeile samt aller Zeiträume, die dazugehören */
 export function trainingAus(f: Belegungszeile, alle: Belegungszeile[]): Training {
   const zeilen = f.training_id === null ? [f] : alle.filter((x) => x.training_id === f.training_id);

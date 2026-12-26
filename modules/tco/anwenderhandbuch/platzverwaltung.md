@@ -109,7 +109,7 @@ Hier planst du Jugendtraining und andere feste Belegungen. Oben wählst du zwisc
 
 ### Wochenplan
 
-![Wochenplan der Halle: Training mit Trainern, eine Sperrzeit, die Serie einer Mannschaft und Mitglieder-Abos (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-wochenplan.png)
+![Wochenplan der Halle: Training mit Trainern, ein Entwurf, eine Überschneidung, Serien der Mannschaften und Mitglieder-Abos (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-wochenplan.png)
 
 Der Wochenplan zeigt eine Saison (**Winter** 16.09. bis 30.04., **Sommer** 01.05. bis 15.09.) für **Halle** oder **Freiplätze**. Mit der Auswahl **Alle Trainer** siehst du nur die Stunden eines Trainers. Die Kacheln darüber nennen die Trainingsstunden der Woche, die in den Ferien freien Stunden, die Zahl der Serien und die Zeiten mit Überschneidung.
 
@@ -126,6 +126,18 @@ Der Wochenplan zeigt eine Saison (**Winter** 16.09. bis 30.04., **Sommer** 01.05
 - **Ziehen mit der Maus** verschiebt ein Training auf einen anderen Tag oder eine andere Uhrzeit, Ziehen am unteren Rand verlängert oder verkürzt es. Danach öffnet sich der Dialog; gesichert wird erst mit **Sichern**.
 - **Doppelklick auf eine freie Zeit** öffnet **Feste Zeit anlegen** mit Wochentag und Uhrzeit dieser Stelle. Sonst legst du Neues über **Feste Zeit anlegen** im Kopf der App an.
 - Am Handy siehst du einen Tag nach dem anderen. Tag und Uhrzeit änderst du dort im Dialog.
+
+#### Einzelbuchungen einer Woche einblenden
+
+![Wochenplan mit eingeblendeten Einzelbuchungen in der Woche vom 21.12.: Einzelbuchungen und ein Turnier hellblau, Training in den Ferien nur als gepunkteter Rahmen (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-wochenplan-einzelbuchungen.png)
+
+Der Wochenplan zeigt sonst nur, was sich jede Woche wiederholt. Mit **Einzelbuchungen zeigen** legst du eine bestimmte Woche darüber und siehst alles, was in ihr belegt ist. Die Woche wählst du mit den Pfeilen oder im Datumsfeld, dort geht jeder Tag der Saison. **Heute** führt zurück zur laufenden Woche.
+
+- **Hellblau** sind Einzelbuchungen, einzelne Tage wie ein Turnier, verlegte Termine eines Abos und Stunden, die für ein Abo reserviert sind. Ein Klick öffnet die Buchung; du kannst sie dort bearbeiten oder stornieren wie in der **Belegung**.
+- **Gepunkteter Rahmen**: Dieses Training oder Abo findet in der gewählten Woche nicht statt, zum Beispiel wegen der Ferien. Der Grund steht dabei, die Zeit ist frei.
+- Zeiträume, die in dieser Woche noch nicht oder nicht mehr gelten, sind ausgeblendet.
+
+Das Portal merkt sich auf deinem Gerät, ob die Einzelbuchungen eingeblendet sind.
 
 Läuft ein Training schon, gilt eine gezogene Änderung **ab morgen**: Die bisherige Zeit bleibt bis heute stehen, damit Statistik und Abrechnung der Vergangenheit stimmen.
 
@@ -362,6 +374,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Im **Wochenplan** den Block mit der Maus ziehen bzw. am unteren Rand ziehen, im Dialog prüfen und **Sichern**. Am Handy Tag und Uhrzeit im Dialog ändern.
 - **Wer darf:** *Platzverwaltung*.
 - **Danach:** Ein laufendes Training bekommt einen neuen Zeitraum ab morgen. Gilt es an mehreren Wochentagen, ändert sich nur der gezogene Tag. Es geht keine Nachricht an Trainer oder Eltern hinaus.
+
+### Einzelbuchungen im Wochenplan zeigen
+
+- **So geht es:** **Feste Zeiten → Wochenplan**, Haken bei **Einzelbuchungen zeigen**, Woche mit den Pfeilen oder im Datumsfeld wählen. Eine hellblaue Zeit anklicken öffnet die Buchung.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** nur Anzeige, es ändert sich nichts. Ohne Haken steht wieder der reine Plan der Saison da.
 
 ### Weiteren Zeitraum oder Trainer hinzufügen
 

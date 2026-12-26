@@ -19,7 +19,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { TCO, dat, eur } from '../util';
 import { FEST_ARTEN, Kalender, hhmm, min, tagPlus, tagText, type AboWunschInfo, type Belegt, type FestArt, type TagPlatz } from './PlatzBuchen';
 import { FesteBelegungen } from './FesteBelegungen';
-import { Trainingsplaner } from './Trainingsplaner';
+import { Trainingsplaner, type WochenTermin } from './Trainingsplaner';
 import './platz.css';
 import { heute as isoHeute } from '@core/datum';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -174,13 +174,27 @@ function FesteTab({ aktion, neu, onNeu, onKontext }: { aktion: Aktion; neu: numb
   });
   useEffect(() => { try { localStorage.setItem('tco.platz.feste.ansicht', ansicht); } catch { /* egal */ } }, [ansicht]);
   useEffect(() => { api.get<{ plaetze: Platz[] }>(`${PA}/plaetze`).then((r) => setPlaetze(r.plaetze.map((p) => ({ id: p.id, name: p.name })))); }, []);
+  // Einzelbuchung im Wochenplan angeklickt: dieselben Dialoge wie in der Belegung
+  const [offen, setOffen] = useState<{ p: TagPlatz; b: Belegt; datum: string; modus: 'DETAILS' | 'AENDERN' | 'KOPIEREN' } | null>(null);
+  const [geaendert, setGeaendert] = useState(0);
+  const onTermin = (t: WochenTermin) => aktion(async () => {
+    const tag = await api.get<{ plaetze: TagPlatz[] }>(`${PA}/tag?datum=${t.datum}`);
+    const p = tag.plaetze.find((x) => x.id === t.platzId);
+    const b = p?.belegt.find((x) => x.von === t.von && (t.fest ? x.fest?.id === t.fest : t.bid ? x.bid === t.bid : !!x.abo));
+    if (!p || !b) { setGeaendert((n) => n + 1); throw new Error('Der Termin wurde zwischenzeitlich geändert – der Wochenplan ist neu geladen.'); }
+    setOffen({ p, b, datum: t.datum, modus: b.fest ? 'AENDERN' : 'DETAILS' });
+  });
   return (
     <>
       <SegmentedButton accessibleName="Ansicht" style={{ marginBottom: '0.75rem' }} onSelectionChange={(e) => setAnsicht((e.detail.selectedItems[0] as HTMLElement).dataset.k as FesteAnsicht)}>
         <SegmentedButtonItem data-k="plan" icon="calendar" selected={ansicht === 'plan'}>Wochenplan</SegmentedButtonItem>
         <SegmentedButtonItem data-k="liste" icon="list" selected={ansicht === 'liste'}>Liste</SegmentedButtonItem>
       </SegmentedButton>
-      {ansicht === 'plan' ? <Trainingsplaner aktion={aktion} neu={neu} onNeu={onNeu} onKontext={onKontext} /> : <FesteBelegungen aktion={aktion} plaetze={plaetze} neu={neu} />}
+      {ansicht === 'plan' ? <Trainingsplaner aktion={aktion} neu={neu + geaendert} onNeu={onNeu} onKontext={onKontext} onTermin={onTermin} /> : <FesteBelegungen aktion={aktion} plaetze={plaetze} neu={neu} />}
+      {offen?.modus === 'DETAILS' && <TerminDetails p={offen.p} b={offen.b} datum={offen.datum} onClose={() => setOffen(null)} onAendern={(modus) => setOffen({ ...offen, modus })} />}
+      {offen && offen.modus !== 'DETAILS' && <TerminDialog key={offen.modus} p={offen.p} b={offen.b} datum={offen.datum} modus={offen.modus} onModus={(modus) => setOffen({ ...offen, modus })} onClose={() => setOffen(null)}
+                                                           onDetails={offen.b.bid ? () => setOffen({ ...offen, modus: 'DETAILS' }) : undefined}
+                                                           onFertig={(text) => { setOffen(null); if (text) toast(text, 5000); setGeaendert((n) => n + 1); }} />}
     </>
   );
 }
@@ -686,7 +700,7 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
     if (b.bid) api.get<BuchungDetails>(`${PA}/buchung/${encodeURIComponent(b.bid)}?datum=${datum}`).then(setD).catch((e) => setFehler((e as Error).message));
   }, [b.bid, datum]);
   const w: AboWunschInfo | undefined = b.wunsch;
-  const kopf = `${tagText(datum)}, ${dat(datum)} · ${b.von}–${b.bis} Uhr · ${p.name}`;
+  const kopf = `${tagText(datum)} · ${b.von}–${b.bis} Uhr · ${p.name}`;
   const grid = { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '0.25rem 0.75rem', alignItems: 'baseline' } as const;
   const abschnitt = (t: string) => <Title level="H6" style={{ gridColumn: '1 / -1', marginTop: '0.5rem' }}>{t}</Title>;
 

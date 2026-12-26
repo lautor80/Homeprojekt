@@ -197,6 +197,35 @@ test('Ins Folgejahr weiterrollen: Trainings als Entwürfe, Serien gebucht, nicht
   await admin('POST', `${A}/planer/training/loeschen`, { ids: [q.body.id] });
 });
 
+test('Einzelbuchungen zeigen: Woche mit einzelnen Terminen, Training ruht in den Ferien', async () => {
+  const montag = (d: string) => plus(d, 1 - wt(d));
+  const p = await plan(FERIEN);
+  await sql`delete from tco.bookings`;
+  const neu = (bid: string, datum: string, kunde: string, von: string, bis: string, status: string) =>
+    sql`insert into tco.bookings (bid, datum, kunde, platz, time_start, time_ende, status, preis) values (${bid}, ${datum}, ${kunde}, 'Halle', ${von}, ${bis}, ${status}, 10)`;
+  await neu('9001', FERIEN, 'EINZEL, EVA', '16:00', '17:00', '1');
+  await neu('9002', FERIEN, 'WEG, WILLI', '19:00', '20:00', '2');
+  for (const d of [FERIEN, NORMAL]) { await neu('9003', d, 'ABO, ANNE', '20:00', '21:00', '3'); await neu('9004', d, 'JUGENDTRAINING', '15:00', '18:00', '3'); }
+  const tagX = await admin('POST', `${A}/planer/training`, eingabe({ bezeichnung: 'Turnier', art: 'VERANSTALTUNG', gruppe: null, ferien_frei: false }, { datum_von: FERIEN, datum_bis: FERIEN, zeit_von: '10:00', zeit_bis: '12:00', trainer: [] }));
+  assert.equal(tagX.status, 200, JSON.stringify(tagX.body));
+  const woche = async (d: string, s = p.saison.key) => admin('GET', `${A}/planer/woche?art=HALLE&saison=${s}&montag=${montag(d)}`);
+  const kurz = (l: { titel: string; art: string; von: string }[]) => l.map((t) => `${t.von} ${t.titel} ${t.art}`).sort();
+  const f = await woche(FERIEN);
+  assert.equal(f.status, 200, JSON.stringify(f.body));
+  // Ferien: das Training ruht – dann zeigt sich auch das alte Abo, das die Halle weiter belegt
+  assert.deepEqual(kurz(f.body.termine), ['10:00 Turnier TAG', '15:00 JUGENDTRAINING ABO', '16:00 EINZEL, EVA BUCHUNG']);
+  assert.ok(!f.body.laeuft.feste.includes(`${id}|${FERIEN}`));
+  assert.deepEqual(f.body.laeuft.serien, [`9003|${FERIEN}|20:00`]);
+  assert.ok(f.body.frei[FERIEN]);
+  const n = await woche(NORMAL, (await plan(NORMAL)).saison.key);
+  assert.deepEqual(n.body.termine, [], 'Training, Serie und altes Abo stehen schon im Plan');
+  assert.ok(n.body.laeuft.feste.includes(`${id}|${NORMAL}`));
+  assert.equal((await admin('GET', `${A}/planer/woche?art=HALLE&saison=${p.saison.key}&montag=${plus(montag(FERIEN), 1)}`)).status, 400);
+  assert.equal((await woche(plus(p.saison.bis, 14))).status, 400);
+  assert.equal((await anna('GET', `${A}/planer/woche?art=HALLE&saison=${p.saison.key}&montag=${montag(FERIEN)}`)).status, 403);
+  await admin('POST', `${A}/planer/training/loeschen`, { ids: [tagX.body.id] });
+});
+
 test('Alte Abos „Jugendtraining“: Vorschau, beenden, danach sind die Ferien frei', async () => {
   await sql`update tco.platzbelegungen set ferien_frei = false`;
   await sql`delete from tco.bookings`;

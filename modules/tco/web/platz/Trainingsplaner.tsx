@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { BusyIndicator, Button, CheckBox, Dialog, MessageStrip, Option, SegmentedButton, SegmentedButtonItem, Select, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, MessageStrip, Option, SegmentedButton, SegmentedButtonItem, Select, Text } from '@ui5/webcomponents-react';
 import './platz.css';
 import { api } from '@core/api';
 import { useKlein, DIALOG_BREITE } from '@core/geraet';
@@ -13,13 +13,16 @@ import { WeiterrollenDialog } from './WeiterrollenDialog';
 import { AboTermineDialog } from './AboTermine';
 import { TrainingDialog } from './TrainingDialog';
 import type { FesteZeitVorgabe } from './FesteZeitDialog';
-import { min, spuren, trainingAus, uhr, verschieben, type Belegungszeile, type Training, type TrainerWahl } from './training';
+import { datumLesen } from './belegungDatum';
+import { min, montagVon, plusTage, spuren, trainingAus, uhr, verschieben, type Belegungszeile, type Training, type TrainerWahl } from './training';
 
 /**
  * Trainingsplaner (Platzverwaltung → Feste Zeiten → Wochenplan, 25.12.2026): Training, Serien der Mannschaften und
  * Mitglieder-Abos einer Saison in einem Wochenbild. Block anklicken = Detaildialog (Zeiträume, Trainer, Ferien); mit der Maus
  * ziehen = verschieben, unteren Rand ziehen = verlängern – danach öffnet sich der Dialog, gesichert wird erst dort.
  * Neues entsteht über „Feste Zeit anlegen“ (Kopf der App bzw. Doppelklick auf eine freie Zeit): `onNeu` öffnet den Dialog,
+ * „Einzelbuchungen zeigen“ (26.12.2026) legt eine Kalenderwoche über den Plan: Einzelbuchungen und einzelne Tage heller dazu, Blöcke,
+ * die in dieser Woche nicht stattfinden (Ferien, abgesagt), blass.
  * `onKontext` meldet Saison und Plätze nach oben, damit der Knopf im Kopf sie vorbelegt.
  */
 const PL = `${TCO}/platz/admin/planer`;
@@ -32,8 +35,11 @@ interface Plan {
   heute: string; saison: Saison; saisonen: Saison[]; art: 'HALLE' | 'FREI'; plaetze: { id: number; name: string; zeit_von: string; zeit_bis: string }[]; allePlaetze: { id: number; name: string }[];
   kennzahlen: { woche: number; ferien: number; ferienMoeglich: number }; trainer: TrainerWahl[]; bloecke: Block[]; serien: Serie[]; altabos: AltAbo[]; ferienFehlen: boolean;
 }
-/** Kachel im Raster: Training (ziehbar) oder Serie/Abo aus dem Buchungskalender */
-interface Kachel { schluessel: string; tag: number; von: number; bis: number; block?: Block; serie?: Serie }
+/** Termin der gewählten Woche außerhalb der wiederkehrenden Blöcke (Server: planerWoche) */
+export interface WochenTermin { schluessel: string; bid: string | null; fest: number | null; datum: string; platzId: number; platz: string; von: string; bis: string; titel: string; art: 'BUCHUNG' | 'ABO' | 'TAG' | 'RESERVIERT' }
+interface Woche { montag: string; sonntag: string; termine: WochenTermin[]; laeuft: { feste: string[]; serien: string[] }; frei: Record<string, string> }
+/** Kachel im Raster: Training (ziehbar), Serie/Abo aus dem Buchungskalender oder Termin der gewählten Woche; `ruht` = fällt in dieser Woche aus */
+interface Kachel { schluessel: string; tag: number; von: number; bis: number; block?: Block; serie?: Serie; termin?: WochenTermin; ruht?: string }
 interface Zug { schluessel: string; vonTag: number; tag: number; von: number; bis: number; art: 'schieben' | 'dehnen'; startY: number; startX: number; startVon: number; startBis: number; bewegt: boolean }
 
 const RASTER = 15;
@@ -41,11 +47,15 @@ const RASTER = 15;
 const STUNDE = 2.75;
 const zahl = (n: number) => n.toLocaleString('de-DE');
 const tage = [1, 2, 3, 4, 5, 6, 7];
+const TERMIN_ART: Record<WochenTermin['art'], string> = { BUCHUNG: 'Einzelbuchung', ABO: 'Abo', TAG: 'einzelner Tag', RESERVIERT: 'für ein Abo reserviert' };
+const WOCHE_AN = 'tco.platz.planer.woche';
 
-export function Trainingsplaner({ aktion, neu, onNeu, onKontext }: {
+export function Trainingsplaner({ aktion, neu, onNeu, onKontext, onTermin }: {
   aktion: Aktion;
   /** zählt hoch, wenn über „Feste Zeit anlegen“ etwas gesichert wurde – dann neu laden */
   neu: number; onNeu: (v: FesteZeitVorgabe) => void; onKontext: (v: FesteZeitVorgabe | null) => void;
+  /** Einzelbuchung bzw. einzelner Tag angeklickt: Details wie in der Belegung */
+  onTermin: (t: WochenTermin) => void;
 }) {
   const [p, setP] = useState<Plan | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -58,6 +68,9 @@ export function Trainingsplaner({ aktion, neu, onNeu, onKontext }: {
   const [abo, setAbo] = useState<string | null>(null);
   const [zug, setZug] = useState<Zug | null>(null);
   const [tag, setTag] = useState(() => ((new Date().getDay() + 6) % 7) + 1);
+  const [einzeln, setEinzeln] = useState(() => localStorage.getItem(WOCHE_AN) === '1');
+  const [montag, setMontag] = useState<string | null>(null);
+  const [woche, setWoche] = useState<Woche | null>(null);
   const raster = useRef<HTMLDivElement>(null);
   /** nach dem Ziehen folgt noch ein Klick – der öffnet nichts. Der Klick selbst sagt nicht überall, ob er vom Finger kommt (iPhone) */
   const gezogen = useRef(false);
@@ -65,6 +78,17 @@ export function Trainingsplaner({ aktion, neu, onNeu, onKontext }: {
   const darfTermine = useCan()('tco.platz:abotermine');
   const laden = () => api.get<Plan>(`${PL}?art=${art}${saison ? `&saison=${saison}` : ''}`).then((x) => { setP(x); setFehler(null); }).catch((e) => setFehler((e as Error).message));
   useEffect(() => { laden(); }, [art, saison, neu]); // eslint-disable-line react-hooks/exhaustive-deps
+  // gewählte Woche: bleibt in der Saison; ohne Wahl die laufende bzw. die erste der Saison
+  const ersteWoche = p ? montagVon(p.saison.von) : '', letzteWoche = p ? montagVon(p.saison.bis) : '';
+  const dieseWoche = p ? montagVon(p.heute) : '';
+  const inSaison = (m: string) => (m < ersteWoche ? ersteWoche : m > letzteWoche ? letzteWoche : m);
+  const mo = p ? inSaison(montag ?? dieseWoche) : '';
+  useEffect(() => {
+    if (!einzeln || !p) { setWoche(null); return undefined; }
+    let gilt = true; // nur die Antwort auf die jüngste Wahl zählt
+    api.get<Woche>(`${PL}/woche?art=${p.art}&saison=${p.saison.key}&montag=${mo}`).then((x) => { if (gilt) setWoche(x); }).catch((e) => { if (gilt) setFehler((e as Error).message); });
+    return () => { gilt = false; };
+  }, [einzeln, mo, p]);
   /** Vorbelegung für „Feste Zeit anlegen“: Saison, Plätze der gewählten Platzart; künftige Saison = Entwurf */
   const vorgabe = (x: Plan, wochentag?: number, von?: number): FesteZeitVorgabe => ({
     was: 'TRAINING', ab: x.saison.von > x.heute ? x.saison.von : x.heute, bis_datum: x.saison.bis, wochentage: wochentag ? String(wochentag) : undefined,
@@ -80,10 +104,26 @@ export function Trainingsplaner({ aktion, neu, onNeu, onKontext }: {
   const beginn = Math.floor(Math.min(...p.plaetze.map((x) => min(x.zeit_von)), 8 * 60) / 60) * 60;
   const schluss = Math.ceil(Math.max(...p.plaetze.map((x) => min(x.zeit_bis)), 21 * 60) / 60) * 60;
   const platzText = (ids: number[]) => (p.plaetze.length < 2 ? '' : ids.length ? p.plaetze.filter((x) => ids.includes(x.id)).map((x) => x.name.replace(/^Platz /, 'P')).join(', ') : 'alle Plätze');
+  const w = einzeln && woche?.montag === mo ? woche : null;
+  const tagDatum = (t: number) => plusTage(mo, t - 1);
+  /** Woche gewählt: Block außerhalb seiner Laufzeit ausblenden (false), sonst Grund, warum er in dieser Woche ruht */
+  const inWoche = (t: number, von: string, bis: string, laeuft: (datum: string) => boolean): { zeigen: boolean; ruht?: string } => {
+    if (!w) return { zeigen: true };
+    const d = tagDatum(t);
+    if (d < von || d > bis) return { zeigen: false };
+    return { zeigen: true, ruht: laeuft(d) ? undefined : w.frei[d] ?? 'fällt aus' };
+  };
   const kacheln: Kachel[] = [
     ...p.bloecke.filter((b) => !trainer || b.trainer.some((t) => t.adrnr === trainer))
-      .flatMap((b) => [...b.wochentage].map((w) => ({ schluessel: `b${b.id}-${w}`, tag: Number(w), von: min(b.zeit_von), bis: min(b.zeit_bis) || 1440, block: b }))),
-    ...(trainer ? [] : p.serien.map((x, i) => ({ schluessel: `s${i}`, tag: x.wochentag, von: min(x.von), bis: min(x.bis), serie: x }))),
+      .flatMap((b) => [...b.wochentage].flatMap((x): Kachel[] => {
+        const i = inWoche(Number(x), b.datum_von, b.datum_bis, (d) => b.entwurf || w!.laeuft.feste.includes(`${b.id}|${d}`));
+        return i.zeigen ? [{ schluessel: `b${b.id}-${x}`, tag: Number(x), von: min(b.zeit_von), bis: min(b.zeit_bis) || 1440, block: b, ruht: i.ruht }] : [];
+      })),
+    ...(trainer ? [] : p.serien.flatMap((x, n): Kachel[] => {
+      const i = inWoche(x.wochentag, x.erster, x.letzter, (d) => w!.laeuft.serien.includes(`${x.bid}|${d}|${x.von}`));
+      return i.zeigen ? [{ schluessel: `s${n}`, tag: x.wochentag, von: min(x.von), bis: min(x.bis), serie: x, ruht: i.ruht }] : [];
+    })),
+    ...(w?.termine ?? []).map((x): Kachel => ({ schluessel: x.schluessel, tag: tage.find((t) => tagDatum(t) === x.datum) ?? 1, von: min(x.von), bis: min(x.bis), termin: x })),
   ];
   const entwuerfe = p.bloecke.filter((b) => b.entwurf).length;
   const konflikte = p.bloecke.filter((b) => b.konflikte.length).length;
@@ -129,28 +169,38 @@ export function Trainingsplaner({ aktion, neu, onNeu, onKontext }: {
       top: `${((von - beginn) / 60) * STUNDE}rem`, height: `calc(${((bis - von) / 60) * STUNDE}rem - 3px)`,
       left: z ? 0 : `${(k.spur / k.spuren) * 100}%`, width: `calc(${z ? 100 : 100 / k.spuren}% - 2px)`,
     };
+    if (k.termin) {
+      const x = k.termin;
+      const text = `${TERMIN_ART[x.art]}: ${x.titel}, ${WT_LANG[k.tag]} ${dat(x.datum)}, ${x.von}–${x.bis} Uhr, ${x.platz}`;
+      return (
+        <button key={k.schluessel} type="button" className="portal-tp__block portal-tp__block--einzel" style={stil} title={text} aria-label={text} onClick={() => onTermin(x)}>
+          <b>{x.titel}</b><span>{TERMIN_ART[x.art]}{p.plaetze.length > 1 ? ` · ${x.platz.replace(/Platz /g, 'P')}` : ''}</span>
+        </button>
+      );
+    }
+    const ruht = k.ruht ? ' portal-tp__block--ruht' : '';
     if (k.serie) {
       const x = k.serie;
-      const text = `${x.kunde}, ${WT_LANG[x.wochentag]} ${x.von}–${x.bis} Uhr, ${x.platz}, ${x.termine} Termine vom ${dat(x.erster)} bis ${dat(x.letzter)}`;
+      const text = `${x.kunde}, ${WT_LANG[x.wochentag]} ${x.von}–${x.bis} Uhr, ${x.platz}, ${x.termine} Termine vom ${dat(x.erster)} bis ${dat(x.letzter)}${k.ruht ? `, in dieser Woche frei (${k.ruht})` : ''}`;
       return (
-        <button key={k.schluessel} type="button" className={`portal-tp__block portal-tp__block--${x.serie ? 'serie' : 'abo'}`} style={stil} title={text} aria-label={`${x.serie ? 'Serie' : 'Abo'} ${text}`}
+        <button key={k.schluessel} type="button" className={`portal-tp__block portal-tp__block--${x.serie ? 'serie' : 'abo'}${ruht}`} style={stil} title={text} aria-label={`${x.serie ? 'Serie' : 'Abo'} ${text}`}
                 disabled={!darfTermine} onClick={() => setAbo(x.bid)}>
-          <b>{x.kunde}</b><span>{x.serie ? 'Serie' : 'Abo'}{p.plaetze.length > 1 ? ` · ${x.platz.replace(/^Platz /, 'P')}` : ''}</span>
+          <b>{x.kunde}</b><span>{k.ruht ? `frei (${k.ruht})` : x.serie ? 'Serie' : 'Abo'}{p.plaetze.length > 1 ? ` · ${x.platz.replace(/^Platz /, 'P')}` : ''}</span>
         </button>
       );
     }
     const b = k.block!;
     const wer = [...new Set(b.trainer.map((t) => name(t.adrnr)))];
     const teil = b.datum_von > s.von || b.datum_bis < s.bis;
-    const text = [`${b.gruppe ? `${b.gruppe}, ` : ''}${b.bezeichnung}, ${WT_LANG[k.tag]} ${uhr(k.von)}–${uhr(k.bis)} Uhr`, wer.length ? `Trainer: ${wer.join(', ')}` : 'kein Trainer eingeteilt', `${dat(b.datum_von)} bis ${dat(b.datum_bis)}`,
+    const text = [`${b.gruppe ? `${b.gruppe}, ` : ''}${b.bezeichnung}, ${WT_LANG[k.tag]} ${uhr(k.von)}–${uhr(k.bis)} Uhr`, ...(k.ruht ? [`in dieser Woche frei (${k.ruht})`] : []), wer.length ? `Trainer: ${wer.join(', ')}` : 'kein Trainer eingeteilt', `${dat(b.datum_von)} bis ${dat(b.datum_bis)}`,
       b.ferien_frei ? 'in den Ferien frei' : 'auch in den Ferien belegt', ...(b.konflikte.length ? [`${b.konflikte.length} Überschneidung(en), z. B. ${dat(b.konflikte[0].datum)} ${b.konflikte[0].mit}`] : [])].join('\n');
     const klasse = b.konflikte.length ? 'konflikt' : b.entwurf ? 'entwurf' : b.art === 'TRAINING' || b.art === 'SCHNUPPER' ? 'training' : 'sperre';
     return (
-      <button key={k.schluessel} type="button" className={`portal-tp__block portal-tp__block--${klasse}${z ? ' portal-tp__block--zug' : ''}`} style={stil} title={z ? undefined : text} aria-label={text}
+      <button key={k.schluessel} type="button" className={`portal-tp__block portal-tp__block--${klasse}${ruht}${z ? ' portal-tp__block--zug' : ''}`} style={stil} title={z ? undefined : text} aria-label={text}
               onPointerDown={runter(k, 'schieben')} onPointerMove={bewegen} onPointerUp={hoch(b)} onPointerCancel={() => setZug(null)}
               onClick={() => { if (gezogen.current) gezogen.current = false; else oeffnen(b); }}>
         <b>{b.konflikte.length ? '⚠ ' : ''}{b.gruppe || b.bezeichnung}</b>
-        <span>{z ? `${uhr(von)}–${uhr(bis)}` : wer.length ? wer.join(', ') : 'ohne Trainer'}</span>
+        <span>{z ? `${uhr(von)}–${uhr(bis)}` : k.ruht ? `frei (${k.ruht})` : wer.length ? wer.join(', ') : 'ohne Trainer'}</span>
         {(platzText(b.plaetze) || teil || b.entwurf) && <span>{[b.entwurf ? 'Entwurf' : '', platzText(b.plaetze), teil ? `${dat(b.datum_von).slice(0, 6)}–${dat(b.datum_bis).slice(0, 6)}` : ''].filter(Boolean).join(' · ')}</span>}
         <i className="portal-tp__griff" onPointerDown={runter(k, 'dehnen')} />
       </button>
@@ -203,6 +253,19 @@ export function Trainingsplaner({ aktion, neu, onNeu, onKontext }: {
           </Select>
           <Text className="portal-muted">{dat(s.von)} bis {dat(s.bis)}</Text>
         </div>
+        <div className="portal-pv-leiste portal-tp__woche">
+          <CheckBox checked={einzeln} text="Einzelbuchungen zeigen" onChange={(e) => { setEinzeln(e.target.checked); try { localStorage.setItem(WOCHE_AN, e.target.checked ? '1' : '0'); } catch { /* egal */ } }} />
+          {einzeln && (
+            <div className="portal-pv-leiste__datum">
+              <Button icon="navigation-left-arrow" design="Transparent" tooltip="Woche zurück" disabled={mo <= ersteWoche} onClick={() => setMontag(plusTage(mo, -7))} />
+              <DatePicker formatPattern="EEE, dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={mo} className="portal-pv-leiste__picker" accessibleName="Woche ab Montag"
+                          onChange={(e) => { const d = datumLesen(e.detail.value || (e.target as unknown as { value?: string }).value); if (d) setMontag(inSaison(montagVon(d))); }} />
+              <Button icon="navigation-right-arrow" design="Transparent" tooltip="Woche weiter" disabled={mo >= letzteWoche} onClick={() => setMontag(plusTage(mo, 7))} />
+              {mo !== inSaison(dieseWoche) && <Button design="Transparent" onClick={() => setMontag(null)}>Heute</Button>}
+            </div>
+          )}
+          {w && <Text className="portal-muted">Woche bis {dat(w.sonntag)}: {w.termine.length ? `${w.termine.length} ${w.termine.length === 1 ? 'Termin' : 'Termine'} zusätzlich zum Plan` : 'keine Termine zusätzlich zum Plan'}</Text>}
+        </div>
         <div className="portal-abo__kpis">
           <div className="portal-abo__kpi"><b>{zahl(p.kennzahlen.woche)} Std.</b>Training in der Woche</div>
           <div className="portal-abo__kpi"><b>{zahl(p.kennzahlen.ferien)} Std.</b>in den Ferien frei bis {dat(s.bis).slice(0, 6)}</div>
@@ -212,24 +275,26 @@ export function Trainingsplaner({ aktion, neu, onNeu, onKontext }: {
         <div className="portal-abo__legende">
           <span><i className="portal-tp__block--training" />Training</span><span><i className="portal-tp__block--entwurf" />Entwurf</span><span><i className="portal-tp__block--serie" />Serie (Mannschaft, Verein)</span>
           <span><i className="portal-tp__block--abo" />Mitglieder-Abo</span><span><i className="portal-tp__block--sperre" />Sperrzeit, Veranstaltung</span><span><i className="portal-tp__block--konflikt" />Überschneidung</span>
+          {einzeln && <><span><i className="portal-tp__block--einzel" />Einzelbuchung, einzelner Tag</span><span><i className="portal-tp__block--training portal-tp__block--ruht" />in dieser Woche frei</span></>}
         </div>
         {klein ? (
           <div style={{ padding: '0.5rem 0.75rem 0.75rem' }}>
             <SegmentedButton accessibleName="Wochentag" className="portal-abo__tagwahl" onSelectionChange={(e) => setTag(Number((e.detail.selectedItems[0] as HTMLElement).dataset.tag))}>
               {tage.map((t) => <SegmentedButtonItem key={t} data-tag={t} selected={t === tag} tooltip={WT_LANG[t]}>{WT_KURZ[t]}</SegmentedButtonItem>)}
             </SegmentedButton>
+            {einzeln && <Text style={{ display: 'block', marginTop: '0.5rem', fontWeight: 600 }}>{WT_LANG[tag]}, {dat(tagDatum(tag))}{w?.frei[tagDatum(tag)] ? ` · ${w.frei[tagDatum(tag)]}` : ''}</Text>}
             <div className="portal-tp__raster portal-tp__raster--tag" ref={raster}>{achse}{spalte(tag)}</div>
           </div>
         ) : (
           <div className="portal-tp__rollen">
             <div className="portal-tp__raster" ref={raster}>
-              <div />{tage.map((t) => <div key={t} className="portal-abo__kopf">{WT_KURZ[t]}</div>)}
+              <div />{tage.map((t) => <div key={t} className="portal-abo__kopf" title={w?.frei[tagDatum(t)]}>{WT_KURZ[t]}{einzeln ? ` ${dat(tagDatum(t)).slice(0, 6)}` : ''}</div>)}
               {achse}{tage.map(spalte)}
             </div>
           </div>
         )}
         <Text className="portal-muted portal-small" style={{ display: 'block', padding: '0 0.75rem 0.75rem' }}>
-          Klick öffnet Zeiträume und Trainer.{klein ? '' : ' Mit der Maus ziehen verschiebt, am unteren Rand ziehen verlängert; Doppelklick auf eine freie Zeit öffnet dort „Feste Zeit anlegen“.'} Neues legst du über „Feste Zeit anlegen“ oben an. Einzelne Tage (z. B. Veranstaltungen) stehen in der Liste und in der Belegung.
+          Klick öffnet Zeiträume und Trainer.{klein ? '' : ' Mit der Maus ziehen verschiebt, am unteren Rand ziehen verlängert; Doppelklick auf eine freie Zeit öffnet dort „Feste Zeit anlegen“.'} Neues legst du über „Feste Zeit anlegen“ oben an. {einzeln ? 'Blasse Zeiten sind in der gewählten Woche frei.' : 'Einzelbuchungen und einzelne Tage (z. B. Veranstaltungen) blendest du oben mit „Einzelbuchungen zeigen“ ein.'}
         </Text>
       </Section>
       {form && <TrainingDialog start={form.t} hinweis={form.hinweis} plaetze={p.allePlaetze} trainer={p.trainer} onClose={() => setForm(null)} onFertig={() => { setForm(null); laden(); }} />}
