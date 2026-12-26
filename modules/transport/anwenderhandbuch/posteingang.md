@@ -4,7 +4,7 @@ teil: 3
 reihenfolge: 10
 apps: /transport/posteingang
 fuer: Disposition und Buchhaltung
-stand: 2026-12-21
+stand: 2026-12-26
 ---
 Im Posteingang landen die E-Mails aus den Outlook-Postfächern von Euroflex samt Anhängen – Ablieferbelege, CMR, Rechnungen der Unternehmer, Bestellungen der Kunden. Das Portal schlägt zu jeder E-Mail den passenden Auftrag vor; du prüfst den Vorschlag und legst die Dateien am Auftrag ab. **Nichts wird automatisch abgelegt.**
 
@@ -140,6 +140,7 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 ## Gut zu wissen
 
 - Sichere Vorschläge (eindeutig, ab der Schwelle) zeigt auch die [Auftragsliste](kapitel:transport-auftraege) als orange Marke am Auftrag. Ein Klick öffnet dort genau diese Detailansicht; markierte Aufträge lassen sich mit **Vorschläge bestätigen** gemeinsam ablegen. Es sind dieselben E-Mails wie hier unter „Zu prüfen“.
+- Während eine Ablage oder die gesammelte Übergabe läuft, kannst du schon die nächste E-Mail bearbeiten: Auswahl und Eingaben bleiben erhalten.
 - Einstellungen wie Ablageziel (Ablageordner oder Paperless), **Schwelle** für einen sicheren Vorschlag, Eingangspostfächer, frühere Firmierungen und wie lange das Portal zugeordnete Dateien behält, stehen unter [Einrichtung von Euroflex](kapitel:transport-einrichtung).
 - Abgelegte Dateien bleiben je nach Einstellung im Portal herunterladbar; fehlt der Inhalt, lädt das Portal ihn aus Paperless.
 - Steht „Inhalt nicht mehr im Portal“, verschiebe die E-Mail in Outlook zurück in den Posteingang und markiere sie als ungelesen – dann wird sie neu eingelesen.

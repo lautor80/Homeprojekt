@@ -20,6 +20,7 @@ import { entfernenUnterordner, ordnerMoeglich, UNTERORDNER_EINGANG } from '../or
 import { eingangName } from '../ordner-schluessel';
 import { F_BELEG_EINGANG, KEIN_FRACHTAUFTRAG, R_BELEG_EINGANG, belegAusEingang, istBelegDatei } from '../beleg/api';
 import { belegMerken, type BelegState } from '../beleg/vormerkung';
+import { useLebt } from './lebt';
 import { ladeZaehler, nachAktion, naechsteAuswahl, statusAus } from './listenstand';
 import { OHNE_ADRESSE, absenderFiltern, filterGueltig, gleicherFilter, postfachBaum, type AbsenderFilter, type PostfachKnoten } from './absenderbaum';
 import {
@@ -81,6 +82,8 @@ export function Posteingang() {
   const [letzterAbruf, setLetzterAbruf] = useState<string | null>(null);
   const [schwelle, setSchwelle] = useState(SCHWELLE_STANDARD);
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
+  const gewaehltRef = useRef(gewaehlt);
+  gewaehltRef.current = gewaehlt;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stand, setStand] = useState(0);
@@ -127,7 +130,7 @@ export function Posteingang() {
    * Nach einer Aktion in der E-Mail: passt der neue Status (Antwort des Servers) nicht mehr zur Ansicht, verschwindet die E-Mail
    * sofort aus der Liste und die nächste wird gewählt; direkt danach wird die Liste neu geladen.
    */
-  const geaendert = useCallback(async (id?: number, neuerStatus?: string | null) => {
+  const nachAblage = useCallback(async (id?: number, neuerStatus?: string | null) => {
     const z = zeilenRef.current;
     const neu = id != null ? nachAktion(z, id, neuerStatus, status) : z;
     if (neu !== z) {
@@ -138,6 +141,10 @@ export function Posteingang() {
     }
     await laden();
   }, [laden, status, klein, ladeNr]);
+  // Ablagen laufen im Hintergrund weiter: gerechnet wird mit der Ansicht (Status, Postfach), die beim Fertigwerden offen ist
+  const nachAblageRef = useRef(nachAblage);
+  nachAblageRef.current = nachAblage;
+  const geaendert = useCallback((id?: number, neuerStatus?: string | null) => { void nachAblageRef.current(id, neuerStatus); }, []);
 
   async function abrufen() {
     setBusy(true); setError(null);
@@ -156,7 +163,13 @@ export function Posteingang() {
       const r = await api.post<{ text?: string; fehler?: number }>(`${EING}/uebergabe`, {});
       if (r.fehler) setError(antwortText(r, 'Nicht alle E-Mails konnten übergeben werden.'));
       else toast(antwortText(r, 'Vorgemerkte E-Mails übergeben.'), 8000);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); await laden(); setStand((s) => s + 1); }
+    } catch (e) { setError((e as Error).message); } finally {
+      setBusy(false);
+      // die offene E-Mail nur neu laden, wenn sie selbst übergeben wurde – sonst gingen dort begonnene Eingaben verloren
+      const betroffen = zeilenRef.current?.some((z) => z.id === gewaehltRef.current && z.vorgemerkt);
+      await nachAblageRef.current();
+      if (betroffen) setStand((s) => s + 1);
+    }
   }
   const zielText = ablageziel === 'paperless' ? 'An Paperless übergeben' : 'Gesammelt am Auftrag ablegen';
 
@@ -408,6 +421,7 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
   onGeaendert: (id?: number, status?: string | null) => void; onFehler: (t: string) => void;
 }) {
   const [v, setV] = useState<Vorgang | null>(null);
+  const lebt = useLebt();
   const [error, setError] = useState<string | null>(null);
   const [nr, setNr] = useState('');
   const [auswahl, setAuswahl] = useState<Set<number>>(new Set());
@@ -460,6 +474,13 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
   const nrGueltig = !!nr && (!auftraege || !auftraege.length || auftraege.some((a) => a.auftragsnr === nr));
   const nrNeuGueltig = !!nrNeu && nrNeu !== v.auftragsnr && (!auftraege || !auftraege.length || auftraege.some((a) => a.auftragsnr === nrNeu));
 
+  /** Fehler melden – hat man die E-Mail inzwischen verlassen, mit ihrem Betreff und zusätzlich als Kurzmeldung */
+  function melden(t: string) {
+    if (lebt.current) return onFehler(t);
+    const text = `E-Mail „${v!.betreff || '(ohne Betreff)'}“: ${t}`;
+    toast(text, 8000);
+    onFehler(text);
+  }
   async function aktion(f: () => Promise<unknown>, sonst: string, danach: 'neu' | 'liste'): Promise<boolean> {
     setBusy(true); setError(null);
     try {
@@ -468,7 +489,7 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
       onGeaendert(v!.id, statusAus(r));
       if (danach === 'neu') await laden();
       return true;
-    } catch (e) { onFehler((e as Error).message); return false; } finally { setBusy(false); }
+    } catch (e) { melden((e as Error).message); return false; } finally { setBusy(false); }
   }
   /** wartende Dateien (Ablageziel lokal) in den Ordner des Auftrags schreiben und als übernommen melden */
   async function uebertragen(auftragsnr: string, nur?: number[], leise = false, erneut = false) {
@@ -476,11 +497,11 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
     try {
       const e = await eingangInOrdner(auftragsnr, null, { anfordern: true, nur, ...(erneut ? { erneut: true, paperless: true } : {}) });
       const t = uebernahmeText(e);
-      if (e.fehler.length) onFehler(`In den Auftragsordner ${auftragsnr} nicht vollständig übertragen – ${e.fehler.join('; ')}`);
+      if (e.fehler.length) melden(`In den Auftragsordner ${auftragsnr} nicht vollständig übertragen – ${e.fehler.join('; ')}`);
       else if (t || !leise) toast(t ? `Auftrag ${auftragsnr}: ${t} (Ablageordner, Unterordner „Eingang“)` : 'Nichts zu übertragen.', 6000);
-      onGeaendert();
+      onGeaendert(v!.id);
       await laden();
-    } catch (x) { onFehler((x as Error).message); } finally { setBusy(false); }
+    } catch (x) { melden((x as Error).message); } finally { setBusy(false); }
   }
   /** am Auftrag ablegen und – mit Ablageziel „lokal“ – die Dateien sofort in den Auftragsordner übertragen */
   const ablegen = async () => {
@@ -507,8 +528,8 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
       r = await api.post<Umhaengen>(`${EING}/vorgaenge/${v.id}/auftrag`, { auftragsnr: ziel });
       toast(antwortText(r, `An Auftrag ${ziel} umgehängt`), 6000);
       setAendern(false);
-      onGeaendert();
-    } catch (e) { onFehler((e as Error).message); } finally { setBusy(false); }
+      onGeaendert(v!.id);
+    } catch (e) { melden((e as Error).message); } finally { setBusy(false); }
     if (!r) return;
     if (darfUebertragen) {
       const offen: string[] = [];
@@ -518,11 +539,11 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
           if (ok === null) offen.push(eingangName(d));
         } catch { offen.push(eingangName(d)); }
       }
-      if (offen.length) onFehler(`Aus dem Ordner von Auftrag ${r.alt} (Unterordner „${UNTERORDNER_EINGANG}“) nicht entfernt: ${offen.join(', ')} – bitte von Hand löschen.`);
+      if (offen.length) melden(`Aus dem Ordner von Auftrag ${r.alt} (Unterordner „${UNTERORDNER_EINGANG}“) nicht entfernt: ${offen.join(', ')} – bitte von Hand löschen.`);
       await uebertragen(ziel, undefined, true);
     } else {
       await laden();
-      if (r.entfernen?.length) onFehler(`Bitte ${r.entfernen.map(eingangName).join(', ')} von Hand aus dem Ordner von Auftrag ${r.alt} (Unterordner „${UNTERORDNER_EINGANG}“) entfernen.`);
+      if (r.entfernen?.length) melden(`Bitte ${r.entfernen.map(eingangName).join(', ')} von Hand aus dem Ordner von Auftrag ${r.alt} (Unterordner „${UNTERORDNER_EINGANG}“) entfernen.`);
     }
   };
   /**
@@ -535,10 +556,12 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
     setBusy(true);
     try {
       const vorschlag = await belegAusEingang(d.id);
-      if (!vorschlag.istFrachtauftrag) { onFehler(`${d.datei}: ${KEIN_FRACHTAUFTRAG}`); return; }
+      if (!vorschlag.istFrachtauftrag) { melden(`${d.datei}: ${KEIN_FRACHTAUFTRAG}`); return; }
+      // inzwischen woanders: nicht aus der aktuellen Maske springen
+      if (!lebt.current) { toast(`${d.datei} ist gelesen. Zum Anlegen öffne die E-Mail und wähle „Auftrag daraus anlegen“ noch einmal.`, 8000); return; }
       const state: BelegState = { beleg: belegMerken({ vorschlag, dateiName: d.datei, datei: null, eingang: { vorgang: v.id, dokument: d.id, betreff: v.betreff } }) };
       navigate('/transport/auftraege/neu/F', { state });
-    } catch (e) { onFehler((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { melden((e as Error).message); } finally { setBusy(false); }
   };
   const neuBewerten = () => aktion(() => api.post(`${EING}/vorgaenge/${v.id}/neu-bewerten`), 'Zuordnung neu berechnet', 'neu');
   const ignorieren = () => aktion(() => api.post(`${EING}/vorgaenge/${v.id}/ignorieren`), 'E-Mail ignoriert', 'neu');
@@ -584,7 +607,7 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
                          onWahl={(an) => umschalten(d, an)} vorschau={darfLaden(d) ? () => vorschau(d) : null}
                          beleg={belegMoeglich(d) ? () => { void auftragAusBeleg(d); } : null} gesperrt={busy}
                          aufteilen={teilbar(d) ? () => setTeilen(d) : null} zuruecknehmen={teilbar(d) && d.rolle === 'original' ? () => { void aufteilungZurueck(d); } : null}
-                         herunterladen={darfLaden(d) ? () => download(dateiUrl(d.id), d.datei || `Dokument_${d.id}`).catch((x) => onFehler((x as Error).message)) : null} />
+                         herunterladen={darfLaden(d) ? () => download(dateiUrl(d.id), d.datei || `Dokument_${d.id}`).catch((x) => melden((x as Error).message)) : null} />
         ))}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0 }}>
@@ -727,7 +750,7 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
                      onCancel={() => setAendernFrage(false)} onConfirm={() => { setAendernFrage(false); auftragAendern(); }} />
       {pdf && <PdfDialog url={dateiUrl(pdf.id)} title={pdf.datei} filename={pdf.datei || 'dokument.pdf'} onClose={() => setPdf(null)} />}
       {teilen && <AufteilenDialog id={teilen.id} datei={teilen.datei} onClose={() => setTeilen(null)}
-                                  onFertig={(t) => { setTeilen(null); toast(t, 6000); onGeaendert(); void laden(); }} />}
+                                  onFertig={(t) => { setTeilen(null); toast(t, 6000); onGeaendert(v!.id); void laden(); }} />}
     </Section>
   );
 }

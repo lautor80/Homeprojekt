@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 10
 apps: /transport/auftraege
 fuer: Disposition und Buchhaltung
-stand: 2026-12-25
+stand: 2026-12-26
 ---
 Die Auftragsliste ist der Arbeitsplatz von Euroflex: Hier siehst du alle Fracht- und Holzträgeraufträge eines Jahres, legst neue an, wählst Aufträge aus und rechnest sie ab, druckst und versendest die Dokumente. Ein Klick auf eine Zeile öffnet den Auftrag.
 
@@ -147,6 +147,7 @@ Mit **Status → Bereit zur Rechnung** siehst du nur diese Aufträge, markierst 
 - **So geht es:** In der Spalte **Auftrag** auf die **orange Marke** klicken (der Mauszeiger zeigt Betreff und Trefferwert). Es öffnet sich die Detailansicht der E-Mail – genau dieselbe wie in der Prüfliste des Posteingangs: Anhänge mit **Vorschau**, **Aufteilen…**, **Auftrag daraus anlegen**, die Begründung des Vorschlags und der Auftrag. Dort **Ablage in Paperless** bzw. **Ablage bestätigen und in Ordner übertragen** (je nach Ablageziel, mit **E-Mail danach löschen** für nicht gewählte Dateien), den Auftrag ändern, **Ignorieren** oder **Neu bewerten**. Hat der Auftrag mehrere E-Mails, wählst du sie oben im Dialog; nach jeder erledigten E-Mail kommt die nächste, nach der letzten schließt der Dialog. **Im Posteingang öffnen** wechselt in die App Posteingang.
 - **Wer darf:** Funktion **Posteingang** eingeschaltet, Rechte **Posteingang bearbeiten** und **Aufträge anzeigen und drucken**. Ohne diese Rechte gibt es keine Marke.
 - **Danach:** Abgelegte oder ignorierte E-Mails verschwinden aus der Marke und aus „Zu prüfen“ im Posteingang. Die Liste lädt beim Schließen des Dialogs einmal neu (Belege in Paperless).
+- **Du musst nicht warten:** Die Ablage in Paperless dauert einige Sekunden. Du kannst den Dialog schließen und gleich den nächsten Auftrag bearbeiten – er bleibt offen, wenn die Ablage fertig wird. Unten erscheint nur eine kurze Meldung. Klappt eine Ablage nicht, steht der Fehler mit dem Betreff der E-Mail über der Liste.
 
 ### Vorschläge bestätigen
 
