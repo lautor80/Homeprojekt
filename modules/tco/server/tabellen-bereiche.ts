@@ -47,7 +47,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Finanzen', app: 'Sponsoren', tabellen: ['spo_*'] },
   { bereich: 'Finanzen', app: 'Zuwendungsbestätigungen', tabellen: ['zuw_*'] },
   // Tennishalle
-  { bereich: 'Tennishalle', app: 'Hallenabrechnung', tabellen: ['kunden', 'rgkopf', 'rgpos', 'rgtz', 'halle_*'] },
+  { bereich: 'Tennishalle', app: 'Rechnungen verwalten', tabellen: ['kunden', 'rgkopf', 'rgpos', 'rgtz', 'halle_*'] },
   { bereich: 'Tennishalle', app: 'Hallen-Lastschrift', tabellen: ['halle_ls_cfg', 'halle_zahlart'] },
   { bereich: 'Tennishalle', app: 'Hallenpreise', tabellen: ['prmatrix'] },
   { bereich: 'Tennishalle', app: 'Produkte und Preise', tabellen: ['produkte'] },

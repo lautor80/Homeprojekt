@@ -240,7 +240,7 @@ test('Erstkunde: vorläufig reserviert, belegt für andere, Ändern erst nach Za
   const [k] = await sql`select status, adrnr, kunde, betrag::float8 as betrag from tco.rgkopf where rgnr_txt = ${v.rgnr_txt}`;
   assert.deepEqual([k.status, k.adrnr, k.kunde, k.betrag], ['4', '9900000501', 'ERIK ERST', 20]);
   assert.deepEqual((await sql`select bid from tco.rgpos where rgnr_txt = ${v.rgnr_txt}`).map((x) => x.bid), [erikBid]);
-  assert.equal((await bookings(erikBid)).assigned, 'Y', 'die Hallenabrechnung rechnet sie nicht noch einmal ab');
+  assert.equal((await bookings(erikBid)).assigned, 'Y', 'die App „Rechnungen verwalten“ rechnet sie nicht noch einmal ab');
   const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr = ${z.internenr} order by konto`;
   assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1361', 20, 0], ['8003', 0, 20]]);
   // eine Mail „Zahlung erhalten – Platz gebucht“ mit Kalendereintrag und Rechnung (bezahlt) statt der normalen Bestätigung
@@ -440,7 +440,7 @@ test('Storno einer offenen Vorkasse beendet die Bezahlseite sofort (SumUp-Checko
   await admin('POST', `/api/m/tco/mitglieder/m/${ANNA}/vorkasse`, { art: 'STANDARD' });
 });
 
-test('Hallenabrechnung zeigt die Vorkasse: offene Buchung „kommt per Vorkasse“ (nicht zuordenbar), Rechnung „Vorkasse · SumUp“, Filter Zahlweg', async () => {
+test('Rechnungen verwalten zeigt die Vorkasse: offene Buchung „kommt per Vorkasse“ (nicht zuordenbar), Rechnung „Vorkasse · SumUp“, Filter Zahlweg', async () => {
   const H = '/api/m/tco/halle';
   await admin('PUT', `${Z}/einstellungen`, { sumup_aktiv: true, paypal_aktiv: false, konto_sumup: '1361', konto_paypal: null, rechnung: true, gutschein: false, veranstaltung: true,
     gutschein_min: 10, gutschein_max: 300, vorkasse: 'EXTERN', vorkasse_minuten: 30 });

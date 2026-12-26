@@ -94,9 +94,9 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.rundschreiben.wiederaufnahme': { ohne: 'setzt nur einen bereits ausgelösten Versand fort – Stand und Fehler je Empfänger stehen in der App „Rundschreiben“, ein angehaltener Versand mit Grund' },
   // TC Oberthal: Stapelfunktionen, bisher nur per Knopf (Vorgabe nicht eingeplant)
   'job:tco.jt.ferien': { ohne: 'Abruf überwacht (V_FERIEN, Schnittstelle „Schulferien“): Störungen stehen im Arbeitsvorrat; fehlende Ferien zeigt die Abrechnung Jugendtraining' },
-  'job:tco.halle.ep3import': { ohne: 'Abruf überwacht (V_EP3): Störungen stehen im Arbeitsvorrat; das Ergebnis je Datei steht im Laufprotokoll, offene Buchungen in der Hallenabrechnung' },
-  'job:tco.halle.sammelversand': { ohne: 'versendet Hallenrechnungen ab dem Mindestbetrag je Empfänger – je Empfänger eine Zeile im Laufprotokoll; nicht Versendbares (keine E-Mail-Adresse, kein Absender) steht als Warnung im Lauf, die Rechnungen bleiben „In Bearbeitung“ in der Hallenabrechnung' },
-  'job:tco.halle.autozuordnung': { ohne: 'ordnet nur offene, bereits gespielte Buchungen zu – je Kunde und Ziel im Laufprotokoll, Ergebnis in der Hallenabrechnung; Übersprungenes steht als Warnung im Lauf' },
+  'job:tco.halle.ep3import': { ohne: 'Abruf überwacht (V_EP3): Störungen stehen im Arbeitsvorrat; das Ergebnis je Datei steht im Laufprotokoll, offene Buchungen in der App „Rechnungen verwalten“' },
+  'job:tco.halle.sammelversand': { ohne: 'versendet Hallenrechnungen ab dem Mindestbetrag je Empfänger – je Empfänger eine Zeile im Laufprotokoll; nicht Versendbares (keine E-Mail-Adresse, kein Absender) steht als Warnung im Lauf, die Rechnungen bleiben „In Bearbeitung“ in der App „Rechnungen verwalten“' },
+  'job:tco.halle.autozuordnung': { ohne: 'ordnet nur offene, bereits gespielte Buchungen zu – je Kunde und Ziel im Laufprotokoll, Ergebnis in der App „Rechnungen verwalten“; Übersprungenes steht als Warnung im Lauf' },
   'job:tco.clubhaus.belege': { aufgabe: 'CH_RG_PRUEFEN' },
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
   'job:tco.bank.abruf': { ohne: 'speichert nur abgerufene Umsätze und legt PDF-Kontoauszüge ab – gebucht wird im Bankimport; braucht die Bank eine TAN, scheitert der Lauf und der Planer meldet es (Quelle JOB), der Grund steht auch am Bankzugang' },

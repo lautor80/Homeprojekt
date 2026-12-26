@@ -38,7 +38,7 @@ export interface KontrollEinsatz {
   betrag: number | null; rgnr: string | null; rgStatus: string | null; bezahlt: string | null;
   /** Rechnungsempfänger und ob er ein Hauptzahler (nicht der Spieler selbst) ist */
   an: string | null; hauptzahler: boolean;
-  /** Kunde der Rechnung, wie in der Hallenabrechnung (Absprung /tco/halle?kunde=…&rgnr=…) */
+  /** Kunde der Rechnung, wie in der App „Rechnungen verwalten“ (Absprung /tco/halle?kunde=…&rgnr=…) */
   kunde: string | null;
   grund: string | null;
   /** Preis ohne Rechnung: Anteil am Hallenpreis des Spieltags nach Einsätzen – nur gesetzt, wenn der Einsatz nicht abgerechnet ist */

@@ -292,7 +292,7 @@ export function Sponsoren() {
           </Section>
           <Text className="portal-muted portal-small" style={{ display: 'block', margin: '0.25rem 0 1rem' }}>
             „Laut Vertrag“ zählt jeden Vertrag, der im Abrechnungsmonat des Jahres läuft; Verträge mit automatischer Verlängerung zählen weiter, bis sie gekündigt sind.
-            „Abgerechnet“ und „bezahlt“ kommen aus der Rechnung (Hallenabrechnung) oder aus dem Vermerk von Hand; Spenden bekommen keine Rechnung.
+            „Abgerechnet“ und „bezahlt“ kommen aus der Rechnung (Rechnungen verwalten) oder aus dem Vermerk von Hand; Spenden bekommen keine Rechnung.
           </Text>
           </>}
 
@@ -590,7 +590,7 @@ function RechnungDialog({ jahr, halle, onClose, onFertig }: { jahr: number; hall
   return (
     <Dialog open headerText={`Rechnungen erstellen – Sponsoring ${jahr}`} onClose={() => (ergebnis ? onFertig(ergebnis.text) : onClose())} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={ergebnis ? <>
-              {halle && <Button design="Emphasized" icon="sales-order" onClick={() => navigate('/tco/halle')}>Zur Hallenabrechnung</Button>}
+              {halle && <Button design="Emphasized" icon="sales-order" onClick={() => navigate('/tco/halle')}>Zu „Rechnungen verwalten“</Button>}
               <Button onClick={() => onFertig(ergebnis.text)}>Schließen</Button>
             </> : <>
               <Button design="Emphasized" icon="sales-order" loading={busy} disabled={!gewaehlt.length || !!konto.fehler} onClick={erstellen}>
@@ -609,7 +609,7 @@ function RechnungDialog({ jahr, halle, onClose, onFertig }: { jahr: number; hall
             ))}
           </div>
           <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.75rem' }}>
-            Die Rechnungen stehen „In Bearbeitung“ in der Hallenabrechnung – dort drucken und versenden (auch per Sammelversand). Der Zahlungseingang wird wie bei jeder Hallenrechnung gebucht.
+            Die Rechnungen stehen „In Bearbeitung“ in der App „Rechnungen verwalten“ – dort drucken und versenden (auch per Sammelversand). Der Zahlungseingang wird wie bei jeder Hallenrechnung gebucht.
           </Text>
         </>
       )}

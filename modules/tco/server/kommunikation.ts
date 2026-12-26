@@ -8,7 +8,7 @@ import { condense } from './format.js';
 
 export interface Kontakt {
   adrnr: string;
-  /** Verein/Firma (nur Kunden, z. B. Einmalkunden der Hallenabrechnung) – erste Anschriftszeile */
+  /** Verein/Firma (nur Kunden, z. B. Einmalkunden der App „Rechnungen verwalten“) – erste Anschriftszeile */
   firma: string;
   anrede: string;
   vorname: string;

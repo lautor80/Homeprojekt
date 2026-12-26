@@ -20,7 +20,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Hallenschlüssel (#215): Ausgabe und Rückgabe dokumentieren – wer hat vom TCO ausgegeben bzw. empfangen, Online-Quittung des Kunden,
- * Empfangsbestätigung des TCO, Beleg in Paperless, Pfand als Rechnungsposition bzw. Gutschrift in der Hallenabrechnung.
+ * Empfangsbestätigung des TCO, Beleg in Paperless, Pfand als Rechnungsposition bzw. Gutschrift in der App „Rechnungen verwalten“.
  * Altfälle per Copy & Paste (Buchung direkt auf das Kassenkonto). Liste filter- und sortierbar, Varianten je Benutzer.
  */
 const S = `${TCO}/schluessel`;

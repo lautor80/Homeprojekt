@@ -18,7 +18,7 @@ flowchart LR
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Ankommen im Verein<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix<br/>Rückmeldungen<br/>Doppel-Check"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
-      B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenauswertung<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
+      B_Tennishalle["<b>Tennishalle</b><br/>Rechnungen verwalten<br/>Hallen-Lastschrift<br/>Hallenauswertung<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch<br/>Fundsachen verwalten"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
       B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Zahlungslauf<br/>Zahlungen<br/>Zahlungsauswertung<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
@@ -133,7 +133,7 @@ flowchart LR
 | Jugend | Trainingsplan erstellen | `/tco/trainingsplan` | `tco.trainingsplan:edit` | Jahreskalender Jugendtraining: Vorgaben, Sondertermine, Freigabe, Ausdruck |
 | Jugend | Abrechnung Jugendtraining | `/tco/jugendtraining` | `tco.jt:display` | Trainingszeiten, Zeitnachweise, Trainerentgelte |
 | Jugend | Altersklassen Folgejahr | `/tco/altersklassen` | `tco.altersklassen:display` | Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter |
-| Tennishalle | Hallenabrechnung | `/tco/halle` | `tco.halle:display` | EP3-Buchungen abrechnen |
+| Tennishalle | Rechnungen verwalten | `/tco/halle` | `tco.halle:display` | Halle, Winterrunde, Sponsoren, Gutscheine: abrechnen, versenden, Zahlung verfolgen |
 | Tennishalle | Hallen-Lastschrift | `/tco/hallen-lastschrift` | `tco.halle:lastschrift` |  |
 | Tennishalle | Hallenauswertung | `/tco/hallenauswertung` | `tco.halle:auswertung` | Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf |
 | Tennishalle | Hallenschlüssel | `/tco/hallenschluessel` | `tco.schluessel:display` |  |

@@ -190,7 +190,7 @@ Drei Rechte steuern die App (Administration → Rollen): **Mahnwesen ansehen** (
 - Unter dem Mindestbetrag je Schuldner wird nicht gemahnt.
 - Ab einer Stufe mit Buchungssperre kann der Schuldner bis zur Zahlung keine neuen Hallenstunden buchen, auch nicht über einen abweichenden Zahler.
 - Ab einer Stufe mit der Folge **Vorkasse** bucht der Schuldner neue Hallenstunden nur noch mit Online-Zahlung (SumUp/PayPal). Dabei bezahlt er die angemahnten Hallenrechnungen in derselben Zahlung mit; danach bucht er wieder auf Rechnung. Er kann die angemahnte Rechnung auch einzeln unter **Meine Rechnungen** online bezahlen, selbst wenn „Hallenrechnungen online bezahlen“ ausgeschaltet ist. Nichts wird am Mitglied gespeichert: Mit der Zahlung endet die Vorkasse von selbst, eine Mahnsperre (z. B. Ratenzahlung) hebt sie auf. Das Kennzeichen **Vorkasse Hallenbuchung** am Mitglied bzw. Hallenkunden schlägt die Mahnung: *nie Vorkasse* schaltet sie ab, *immer Vorkasse* gilt auch ohne Mahnung. Eine Buchungssperre einer höheren Stufe geht vor.
-- Die Mahnstufe erscheint auch in der [Hallenabrechnung](kapitel:tco-hallenabrechnung) bei der Rechnung.
+- Die Mahnstufe erscheint auch in der App [Rechnungen verwalten](kapitel:tco-hallenabrechnung) bei der Rechnung.
 
 ## Wenn etwas nicht klappt
 

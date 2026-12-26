@@ -2,7 +2,7 @@
  * Spielbericht aus nuLiga holen (stb.liga.nu, öffentlich, ohne Anmeldung) – zwei Wege, ein Lesecode (`nuliga-spielbericht.ts`):
  *
  * Auswärtsspiele werden im Portal nicht erfasst: Den Spielbericht trägt der Gastgeber in nuLiga ein, das Portal übernimmt
- * ihn schreibgeschützt (Status „in nuLiga“, Herkunft nuLiga) – zum Anzeigen und für die Hallenabrechnung der Winterrunde.
+ * ihn schreibgeschützt (Status „in nuLiga“, Herkunft nuLiga) – zum Anzeigen und für die App „Rechnungen verwalten“ der Winterrunde.
  *
  *  - Job „Medenspiele aus nuLiga übernehmen“ (`auswaertsImportieren`): neue Ergebnisse und Korrekturen der letzten zwei Wochen.
  *  - Knopf „Auswärtsspiele aus nuLiga laden“ (Spieltage): dasselbe für die ganze laufende Runde (Nachholen).

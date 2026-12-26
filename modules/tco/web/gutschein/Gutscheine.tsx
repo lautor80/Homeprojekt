@@ -20,7 +20,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 /**
  * Tennishalle → Gutscheine: Gutscheine (Wert in Euro) und Zehnerkarten (Stunden) ausstellen – mit Nummer, Einlösecode und
  * Gutschein als PDF im Vereinslayout –, einer Person zuordnen, Zahlung vermerken, stornieren. Die Liste zeigt Rest, Inhaber
- * und Gültigkeit; im Detail steht der Verbrauch je Rechnung. Verrechnet wird automatisch in der Hallenabrechnung.
+ * und Gültigkeit; im Detail steht der Verbrauch je Rechnung. Verrechnet wird automatisch in der App „Rechnungen verwalten“.
  */
 interface Zehnerkarte { prod_key: string | null; text: string | null; preis: number | null; konto: string | null }
 interface Daten { gutscheine: Gutschein[]; einstellung: { konto: string | null; theke: boolean; zehnerkarte: Zehnerkarte }; pflege: boolean; zahlarten: string[]; gueltig_bis: string; personen: { adrnr: string; name: string }[] }

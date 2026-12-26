@@ -74,11 +74,11 @@ test('Verzeichnis: Anwendung → Bereich → App → Funktion, alles an, Adminis
   assert.equal(tco.art, 'modul');
   const halle = tco.kinder.find((k) => k.id === bereichId('tco', 'Tennishalle'))!;
   assert.equal(halle.art, 'bereich');
-  const abr = halle.kinder.find((k) => k.id === appId('tco', 'Hallenabrechnung'))!;
+  const abr = halle.kinder.find((k) => k.id === appId('tco', 'Rechnungen verwalten'))!;
   assert.equal(abr.art, 'app');
   assert.deepEqual(abr.kinder.map((k) => [k.id, k.art, k.text])[0], [EP3, 'funktion', 'EP3-Import']);
-  assert.ok(abr.kinder.every((k) => k.art === 'funktion' && k.id.startsWith('tco.halle.')), 'Funktionen der Hallenabrechnung');
-  assert.ok(abr.folgen.includes('Hallenpreise'), `Hallenpreise setzt „Hallenabrechnung anzeigen“ voraus: ${abr.folgen}`);
+  assert.ok(abr.kinder.every((k) => k.art === 'funktion' && k.id.startsWith('tco.halle.')), 'Funktionen der App „Rechnungen verwalten“');
+  assert.ok(abr.folgen.includes('Hallenpreise'), `Hallenpreise setzt „Rechnungen verwalten anzeigen“ voraus: ${abr.folgen}`);
   const fi = alle.find((k) => k.id === appId('tco', 'FI-Belege'))!;
   assert.deepEqual(fi.kinder.map((k) => k.id), ['tco.fi.bankimport', 'tco.fi.bankabruf', 'tco.fi.banksenden', 'tco.fi.manuell', 'tco.fi.geldkonto', 'tco.fi.storno', 'tco.fi.periode']);
 
@@ -114,7 +114,7 @@ test('Funktion abschalten: Route wird abgewiesen, Sitzung meldet es, der Rest de
   assert.ok(me.aus.ids.includes(EP3));
   assert.deepEqual(me.aus.rechte, [], 'EP3-Import hat kein eigenes Recht');
   assert.notEqual((await call('GET', '/api/m/tco/fi/init')).status, 403);
-  assert.equal(appAktiv('tco', 'Hallenabrechnung'), true);
+  assert.equal(appAktiv('tco', 'Rechnungen verwalten'), true);
 
   // Änderungsbeleg
   const belege = await sql`select h.action, h.reason, i.field, i.new_value from core.change_item i join core.change_header h on h.id = i.header_id
@@ -151,14 +151,14 @@ test('Funktion mit eigenem Recht: das Recht hat niemand mehr – auch der Admini
 });
 
 test('App abschalten: alle Rechte der App, alles darunter und was ihre Rechte voraussetzt', async () => {
-  const id = appId('tco', 'Hallenabrechnung');
+  const id = appId('tco', 'Rechnungen verwalten');
   const r = await schalten(id, false);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const me = await ich();
   assert.ok(me.aus.ids.includes(id) && me.aus.ids.includes(EP3), 'App und ihre Funktion sind aus');
   assert.ok(me.aus.rechte.includes('tco.halle:display') && me.aus.rechte.includes('tco.halle:edit'));
-  assert.ok(me.aus.rechte.includes('tco.halle:preise'), 'Hallenpreise pflegen setzt Hallenabrechnung anzeigen voraus');
-  assert.equal(appAktiv('tco', 'Hallenabrechnung'), false);
+  assert.ok(me.aus.rechte.includes('tco.halle:preise'), 'Hallenpreise pflegen setzt Rechnungen verwalten anzeigen voraus');
+  assert.equal(appAktiv('tco', 'Rechnungen verwalten'), false);
   assert.equal(funktionAktiv(EP3), false);
 
   // Funktion darunter: eigener Schalter unverändert, aber nicht wirksam

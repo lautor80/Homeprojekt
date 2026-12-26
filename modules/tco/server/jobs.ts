@@ -578,13 +578,13 @@ export const TCO_JOBS: JobDef[] = [
     id: 'tco.halle.ep3import',
     text: 'EP3-Import über n8n',
     beschreibung: 'Holt Kunden, Texte, Buchungen und Events aus EP3 über n8n (Standardzeitraum des Workflows) und übernimmt sie in die '
-      + 'Hallenabrechnung – wie „Import über n8n“ dort. Ruht, wenn die Funktion „EP3-Import“ abgeschaltet ist.',
-    bereich: 'Finanzen → Hallenabrechnung',
+      + 'Rechnungen verwalten – wie „Import über n8n“ dort. Ruht, wenn die Funktion „EP3-Import“ abgeschaltet ist.',
+    bereich: 'Finanzen → Rechnungen verwalten',
     standardPlan: { art: 'taeglich', uhrzeit: '05:40', wochentage: [] },
     standardEingeplant: false,
     recht: 'tco.halle:edit',
     ausfuehren: async (ctx) => {
-      const aus = abgeschaltet(ctx, appAus('Hallenabrechnung') ?? funktionAus(F_EP3_IMPORT, 'EP3-Import'));
+      const aus = abgeschaltet(ctx, appAus('Rechnungen verwalten') ?? funktionAus(F_EP3_IMPORT, 'EP3-Import'));
       if (aus) return aus;
       const { vereinLesen } = await import('./verein.js');
       const { ep3Importieren, ep3UeberN8n, zeitraumDerBuchungen } = await import('./halle/ep3.js');
@@ -616,7 +616,7 @@ export const TCO_JOBS: JobDef[] = [
     beschreibung: 'Zerlegt alle Hallenbuchungen (Einzel und Abo) in ihre Preisklassen – mit derselben Preislogik wie die Hallenrechnung – '
       + 'und ergänzt Rechnung und Mitglied abgerechneter Buchungen. Datenquelle „Hallenstunden je Preisklasse“ der Auswertungen (#656). '
       + 'Ändert keine Buchungen und keine Rechnungen.',
-    bereich: 'Finanzen → Hallenabrechnung',
+    bereich: 'Finanzen → Rechnungen verwalten',
     standardPlan: { art: 'taeglich', uhrzeit: '04:30', wochentage: [] },
     recht: 'tco.halle:edit',
     ausfuehren: async (ctx) => {
@@ -630,15 +630,15 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.halle.autozuordnung',
     text: 'Hallenbuchungen automatisch zuordnen',
-    beschreibung: 'Ordnet alle erlaubten offenen Hallenbuchungen den Rechnungen zu – wie „Automatisch zuordnen“ in der Hallenabrechnung mit der '
+    beschreibung: 'Ordnet alle erlaubten offenen Hallenbuchungen den Rechnungen zu – wie „Automatisch zuordnen“ in der App „Rechnungen verwalten“ mit der '
       + 'Vorauswahl dort: nur bereits gespielte Termine ohne Preisfehler, Ziel ist die offene Rechnung „In Bearbeitung“ des Kunden, sonst eine '
       + 'neue Rechnung. Ruht, wenn die Funktion „Automatisch zuordnen“ abgeschaltet ist.',
-    bereich: 'Finanzen → Hallenabrechnung',
+    bereich: 'Finanzen → Rechnungen verwalten',
     standardPlan: { art: 'taeglich', uhrzeit: '06:05', wochentage: [] },
     standardEingeplant: false,
     recht: 'tco.halle:edit',
     ausfuehren: async (ctx) => {
-      const aus = abgeschaltet(ctx, appAus('Hallenabrechnung') ?? funktionAus(F_HALLE_AUTO, 'Automatisch zuordnen'));
+      const aus = abgeschaltet(ctx, appAus('Rechnungen verwalten') ?? funktionAus(F_HALLE_AUTO, 'Automatisch zuordnen'));
       if (aus) return aus;
       const { DB, vereinLesen } = await import('./verein.js');
       const { autoVorschau, autoBuchen } = await import('./halle/daten.js');
@@ -660,17 +660,17 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.halle.sammelversand',
     text: 'Hallenrechnungen: Sammelversand per E-Mail',
-    beschreibung: 'Versendet die Hallenrechnungen „In Bearbeitung“ per E-Mail – wie der Dialog „Sammelversand“ der Hallenabrechnung: je Empfänger eine '
+    beschreibung: 'Versendet die Hallenrechnungen „In Bearbeitung“ per E-Mail – wie der Dialog „Sammelversand“ der App „Rechnungen verwalten“: je Empfänger eine '
       + 'E-Mail mit allen seinen Rechnungen, Neudruck nach Paperless, Status „Versendet“. Ein Empfänger ist erst an der Reihe, wenn die Summe seiner '
       + 'offenen Rechnungen den Mindestbetrag erreicht oder die älteste Rechnung die Altersgrenze überschreitet; gesperrte Kunden bleiben aus. '
       + 'Mindestbetrag, Altersgrenze, Sperren, Probelauf („nur prüfen“), Absender und Text stehen unter '
       + 'Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand.',
-    bereich: 'Finanzen → Hallenabrechnung',
+    bereich: 'Finanzen → Rechnungen verwalten',
     standardPlan: { art: 'taeglich', uhrzeit: '09:00', wochentage: [1] },
     standardEingeplant: false,
     recht: 'tco.halle:versand',
     ausfuehren: async (ctx) => {
-      const aus = abgeschaltet(ctx, appAus('Hallenabrechnung') ?? funktionAus('tco.halle.sammelversand', 'Sammelversand'));
+      const aus = abgeschaltet(ctx, appAus('Rechnungen verwalten') ?? funktionAus('tco.halle.sammelversand', 'Sammelversand'));
       if (aus) return aus;
       const { DB, vereinLesen } = await import('./verein.js');
       const { versandVorschlag, sammelversand } = await import('./halle/sammelversand.js');
@@ -803,7 +803,7 @@ export const TCO_JOBS: JobDef[] = [
       + '„Medenspiel <Altersklasse>“ – nur vom 1. Mai bis 30. September und nur die Freiplätze 1–5, nie die Halle: '
       + '4er-Mannschaft 2 Plätze für 5 Stunden, 6er-Mannschaft 3 Plätze für 6 Stunden. Verlegungen werden nachgeführt, Buchungen nie storniert (Konflikte im Protokoll). '
       + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Vereine (auch der Gäste) aus der nuLiga-Vereinsmeldeliste der Konkurrenz (alle Spieler, Mannschaft aus den Mannschaftsportraits) in die Meldelisten. '
-      + 'Auswärtsspiele: Den Spielbericht (Aufstellung und Sätze) trägt der Gastgeber in nuLiga ein – er wird schreibgeschützt übernommen (für Anzeige und Hallenabrechnung), Korrekturen zwei Wochen lang nachgezogen.',
+      + 'Auswärtsspiele: Den Spielbericht (Aufstellung und Sätze) trägt der Gastgeber in nuLiga ein – er wird schreibgeschützt übernommen (für Anzeige und Abrechnung), Korrekturen zwei Wochen lang nachgezogen.',
     bereich: 'Allgemein → Vereinskalender',
     standardPlan: { art: 'taeglich', uhrzeit: '04:20', wochentage: [] },
     recht: 'tco.kalender:edit',
@@ -817,7 +817,7 @@ export const TCO_JOBS: JobDef[] = [
       const [v] = await sql`select nuliga_vereine from tco.verein where id = 1`;
       const text = await nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'),
         nuligaVereine(v?.nuliga_vereine as string | null), sql as never);
-      // Spieltage, die schon in Rechnungen übernommen sind, als abgerechnet vermerken (Spielbericht, Hallenabrechnung)
+      // Spieltage, die schon in Rechnungen übernommen sind, als abgerechnet vermerken (Spielbericht, Rechnungen verwalten)
       try {
         const { abgerechneteErkennen } = await import('./halle/winterkontrolle.js');
         const n = await abgerechneteErkennen(sql as never);

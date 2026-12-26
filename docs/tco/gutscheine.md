@@ -2,7 +2,7 @@
 
 fertig (Menü **Tennishalle → Gutscheine**, `/tco/gutscheine`, und **Mein Bereich → Meine Gutscheine**, `/tco/meine-gutscheine`; Migrationen `156_gutscheine.sql` und `157_zehnerkarte_produkt.sql`, Code `modules/tco/server/gutschein` und `modules/tco/web/gutschein`; Änderungsbelege unter *Gutschein bzw. Zehnerkarte*, der Einlösecode erscheint dort nur maskiert).
 
-**Rechte:** `tco.gutschein:display` ansehen – vorbelegt für alle, die die Hallenabrechnung sehen –, `tco.gutschein:edit` ausstellen, zuordnen, Zahlung vermerken, stornieren, Erlöskonto festlegen – vorbelegt für alle mit `tco.halle:edit` –, `tco.gutschein:einloesen` eigenes Guthaben sehen und Codes einlösen – vorbelegt für die Rollen *Mitglied* und *Hallennutzer* und jede Rolle, die Plätze bucht.
+**Rechte:** `tco.gutschein:display` ansehen – vorbelegt für alle, die die App „Rechnungen verwalten“ sehen –, `tco.gutschein:edit` ausstellen, zuordnen, Zahlung vermerken, stornieren, Erlöskonto festlegen – vorbelegt für alle mit `tco.halle:edit` –, `tco.gutschein:einloesen` eigenes Guthaben sehen und Codes einlösen – vorbelegt für die Rollen *Mitglied* und *Hallennutzer* und jede Rolle, die Plätze bucht.
 
 **Zwei Arten:** **Gutschein** (Wert in Euro, Nummer `G-JJJJ-nnn`) – gilt für **alles** auf der Hallenrechnung – und **Zehnerkarte** (10 Stunden, Nummer `Z-JJJJ-nnn`) – gilt **nur für Hallenstunden**, egal zu welchem Tarif.
 

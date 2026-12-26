@@ -95,7 +95,7 @@ function Pflege({ q, rechte, onClose }: { q: Dq; rechte: Antwort['rechte']; onCl
   );
 }
 
-/** „TC Oberthal › Hallenabrechnung: Hallenabrechnung anzeigen: …“ → „Hallenabrechnung: Hallenabrechnung anzeigen“ */
+/** „TC Oberthal › Rechnungen verwalten: Rechnungen verwalten anzeigen: …“ → „Rechnungen verwalten: Rechnungen verwalten anzeigen“ */
 const kurz = (t: string) => t.replace(/^[^›]*›\s*/, '').split(/:|\s[–(]/).slice(0, 2).join(':');
 
 /** Bestätigung „Bereich freigeben“: zeigt, welche Tabellen mit welchem Leserecht freigegeben werden */

@@ -39,7 +39,7 @@ export const P_HALLE = {
   auswertung: 'tco.halle:auswertung',
 };
 
-/** Kunde der Hallenabrechnung (Neuanlage im Dialog „Rechnung ohne Buchung“, Anschrift bearbeiten) – Nachname oder Firma Pflicht */
+/** Kunde der App „Rechnungen verwalten“ (Neuanlage im Dialog „Rechnung ohne Buchung“, Anschrift bearbeiten) – Nachname oder Firma Pflicht */
 const kundeSchema = z.object({
   firma: z.string().max(80).nullish(), vorname: z.string().max(60).nullish(), nachname: z.string().max(60).nullish(),
   email: z.string().max(120).nullish(), telefon: z.string().max(40).nullish(),

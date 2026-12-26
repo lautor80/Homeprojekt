@@ -312,7 +312,7 @@ export async function kundeAnlegen(tx: Db, n: NeuerKunde): Promise<Kandidat> {
 /**
  * Anschrift eines im Portal angelegten Kunden (Nummernkreis ab 90.000.000, z. B. Einmalkunde) ändern – EP3-Kunden kommen aus
  * dem Buchungssystem und Mitglieder aus der Mitgliederverwaltung, sie werden dort gepflegt. Der Name, unter dem die Person in
- * der Hallenabrechnung geführt wird (Rechnungen), bleibt; Rechnungen lesen die Anschrift beim Druck.
+ * der App „Rechnungen verwalten“ geführt wird (Rechnungen), bleibt; Rechnungen lesen die Anschrift beim Druck.
  */
 export async function kundeAendern(tx: Db, adrnr: string, n: NeuerKunde) {
   if (!/^99\d{8}$/.test(adrnr) || Number(adrnr.slice(2)) < 90_000_000) {

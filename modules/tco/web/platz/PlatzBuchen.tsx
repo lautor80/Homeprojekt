@@ -1050,7 +1050,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
                   {sperre.zustand === 'eigen' ? 'für dich reserviert' : sperre.zustand === 'fremd' ? 'wird gerade gebucht' : 'frei'}
                 </ObjectStatus>
                 <div className="portal-pb__preis-wert">{preisText(pruefung.preis)}</div>
-                <div className="portal-muted portal-small">{pruefung.preis.kostenfrei ? 'Freiplatz ohne Gebühr' : pruefung.preis.fehler ? 'Preis ermittelt die Hallenabrechnung' : pruefung.preis.text}</div>
+                <div className="portal-muted portal-small">{pruefung.preis.kostenfrei ? 'Freiplatz ohne Gebühr' : pruefung.preis.fehler ? 'Preis ermittelt die App „Rechnungen verwalten“' : pruefung.preis.text}</div>
                 <PreisAufschluesselung preis={pruefung.preis} />
               </div>
             </>

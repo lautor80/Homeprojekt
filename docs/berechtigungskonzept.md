@@ -242,7 +242,7 @@ Vorgeschlagene Rollen für den Verein (Kürzel wie in Anhang A):
 | `KASSENWART` | KW | Finanzen vollständig, Beiträge, Bankdaten, Lastschrift |
 | `JUGENDWART` | JW | Jugendtraining erfassen und abrechnen, Teilnehmer |
 | `SPORTWART` | SW | Kalender, Mannschaften, Platzverwaltung mit Serienbuchung |
-| `HALLENWART` | HW | Hallenabrechnung, Preise, Platzverwaltung mit Serienbuchung |
+| `HALLENWART` | HW | Rechnungen verwalten, Preise, Platzverwaltung mit Serienbuchung |
 | `CLUBHAUSWART` | CW | Clubhausabrechnung, Verzehrbuch, Theke |
 | `KASSENPRUEFER` | KP | alles Finanzielle lesend samt Änderungsbelegen; befristet |
 
@@ -350,7 +350,7 @@ Empfohlene Reihenfolge: 1 sofort, 2 und 3 gemeinsam in einem Update (eine Durchs
 
 1. **Ämter:** Passen die Rollen aus 4.5 zu den tatsächlichen Ämtern? Gibt es einen eigenen Mitgliederwart, oder
    liegt das beim Kassenwart (dann entfällt `MITGLIEDERWART`)?
-2. **Hallenabrechnung:** Rechnet der Hallenwart ab (Vorschlag) oder der Kassenwart? Davon hängen `tco.halle:edit`
+2. **Rechnungen verwalten:** Rechnet der Hallenwart ab (Vorschlag) oder der Kassenwart? Davon hängen `tco.halle:edit`
    und `tco.halle:send` ab.
 3. **Trainerentgelte:** Der Vorschlag legt sie zum Kassenwart; der Jugendwart erfasst und rechnet ab, setzt aber
    keine Sätze. Gewünscht?
@@ -403,7 +403,7 @@ Administrator. Kl. = Klasse nach 4.2.
 | `tco.jt:edit` – Zeiten erfassen, Nachweise, bezahlt kennzeichnen | F |  |  |  |  |  |  | ● | ● |  |  |  |  |
 | `tco.trainerentgelte:edit` – Trainer und Trainerentgelte pflegen | F |  |  |  |  |  |  | ● |  |  |  |  |  |
 | **Tennishalle** | | | | | | | | | | | | | |
-| `tco.halle:display` – Hallenabrechnung anzeigen | F |  |  |  |  | ● |  | ● |  |  | ● |  | ● |
+| `tco.halle:display` – Rechnungen verwalten anzeigen | F |  |  |  |  | ● |  | ● |  |  | ● |  | ● |
 | `tco.halle:edit` – Buchungen zuordnen, Rechnungen bearbeiten, EP3-Import | F |  |  |  |  |  |  |  |  |  | ● |  |  |
 | `tco.halle:send` – Hallenrechnungen drucken und versenden | F |  |  |  |  |  |  |  |  |  | ● |  |  |
 | `tco.hallenpreise:edit` – Hallenpreise pflegen | F |  |  |  |  |  |  |  |  |  | ● |  |  |

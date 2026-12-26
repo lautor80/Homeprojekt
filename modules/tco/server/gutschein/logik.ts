@@ -6,7 +6,7 @@ import { offeneRechnungenVerrechnen } from '../halle/daten.js';
 import { ZEHNERKARTE_STUNDEN, artText, cent, codeBilden, codeNormal, gueltigBisVorschlag, type Art } from './regeln.js';
 
 /**
- * Gutscheine und Zehnerkarten – Datenbankzugriffe. Verrechnet wird in der Hallenabrechnung (halle/daten.ts,
+ * Gutscheine und Zehnerkarten – Datenbankzugriffe. Verrechnet wird in der App „Rechnungen verwalten“ (halle/daten.ts,
  * gutscheineVerrechnen) nach den Regeln in regeln.ts.
  *
  * Lebenslauf: AUSGESTELLT (Nummer, Code, PDF) → EINGELOEST (hängt an einer Person: selbst mit dem Code eingelöst oder von

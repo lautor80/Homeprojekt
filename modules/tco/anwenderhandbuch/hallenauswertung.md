@@ -67,7 +67,7 @@ Du findest die App im Menü unter **Tennishalle**.
 
 | Problem | Lösung |
 | --- | --- |
-| Die App fehlt im Menü | Das Recht *Hallenauswertung ansehen* fehlt. Rollen, die die Hallenabrechnung sehen, haben es von Anfang an; andere bekommen es in der Rollenpflege. |
+| Die App fehlt im Menü | Das Recht *Hallenauswertung ansehen* fehlt. Rollen, die die App „Rechnungen verwalten“ sehen, haben es von Anfang an; andere bekommen es in der Rollenpflege. |
 | Auslastung zeigt „–“ | In der Platzverwaltung bei den Hallenplätzen Wochentage und Buchungszeiten pflegen. |
 | Nur „Bucher 1, 2 …“ statt Namen | Das Recht *Einzelwerte sehen* fehlt – ein Administrator kann es der Rolle geben. |
 | Vorhersage zeigt „Zu wenig Daten“ | Es fehlen Einzelbuchungen aus zwei früheren Saisons. Das löst sich mit der Zeit von selbst. |

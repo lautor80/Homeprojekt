@@ -1,4 +1,4 @@
-# Hallenabrechnung: Einmalkunde mit Verein/Firma und Anschrift
+# Rechnungen verwalten: Einmalkunde mit Verein/Firma und Anschrift
 
 Für Rechnungen an Empfänger, die weder Mitglied noch EP3-Kunde sind (z. B. ein anderer Verein, der ein Gerät kauft), lässt sich ein
 **Einmalkunde** mit vollständiger Anschrift erfassen:

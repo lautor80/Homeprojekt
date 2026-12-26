@@ -24,7 +24,7 @@ import { heute } from '../format.js';
  *  - Mein Bereich → Meine Gutscheine (tco.gutschein:einloesen): eigenes Guthaben sehen, Code einlösen.
  *    Die Person kommt allein aus der Anmeldung (Mitglied bzw. Hallennutzer), nie aus der Anfrage.
  *
- * Verrechnet wird automatisch in der Hallenabrechnung (halle/daten.ts, gutscheineVerrechnen).
+ * Verrechnet wird automatisch in der App „Rechnungen verwalten“ (halle/daten.ts, gutscheineVerrechnen).
  */
 export const P_GS = { display: 'tco.gutschein:display', edit: 'tco.gutschein:edit', einloesen: 'tco.gutschein:einloesen' };
 

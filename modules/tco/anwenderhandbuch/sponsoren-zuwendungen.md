@@ -60,7 +60,7 @@ Name (Pflicht), Ansprechpartner, Anschrift, Telefon, E-Mail, optional ein **Mitg
 
 1. Klicke auf **Rechnungen erstellen**. Der Dialog zeigt alle Verträge mit Abwicklung „Rechnung“, deren Abrechnung im Jahr fällig ist, gruppiert nach Sponsor.
 2. Setze die Haken bei den Verträgen, die du abrechnen willst. Hinweise nennen fehlende Angaben, z. B. ein fehlendes Erlöskonto.
-3. Bestätige. Die Rechnungen entstehen in der [Hallenabrechnung](kapitel:tco-hallenabrechnung); **Zur Hallenabrechnung** springt dorthin zum Drucken und Versenden.
+3. Bestätige. Die Rechnungen entstehen in der App [Rechnungen verwalten](kapitel:tco-hallenabrechnung); **Zu „Rechnungen verwalten“** springt dorthin zum Drucken und Versenden.
 
 Wurde außerhalb des Portals abgerechnet, vermerkst du das mit **Abrechnung … von Hand vermerken**: **abgerechnet am** und **bezahlt am**, jeweils mit **Heute** oder dem Datum.
 
@@ -158,12 +158,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Vertrag löschen
 - **So geht es:** Menü **Vertrag löschen** → Grund → **Löschen**.
 - **Wer darf:** wie oben.
-- **Danach:** Vertrag und Merkliste sind entfernt; schon erstellte Rechnungen bleiben in der Hallenabrechnung.
+- **Danach:** Vertrag und Merkliste sind entfernt; schon erstellte Rechnungen bleiben in der App „Rechnungen verwalten“.
 
 ### Rechnungen erstellen
-- **So geht es:** **Rechnungen erstellen** → Verträge anhaken → bestätigen → **Zur Hallenabrechnung**.
+- **So geht es:** **Rechnungen erstellen** → Verträge anhaken → bestätigen → **Zu „Rechnungen verwalten“**.
 - **Wer darf:** mit dem Recht zum Abrechnen.
-- **Danach:** Je Sponsor entsteht eine Hallenrechnung (Produkt „Sponsoring“, normaler Nummernkreis); Druck und Versand machst du in der Hallenabrechnung. Der Vertrag gilt für das Jahr als abgerechnet.
+- **Danach:** Je Sponsor entsteht eine Hallenrechnung (Produkt „Sponsoring“, normaler Nummernkreis); Druck und Versand machst du in der App „Rechnungen verwalten“. Der Vertrag gilt für das Jahr als abgerechnet.
 
 ### Abrechnung von Hand vermerken
 - **So geht es:** Menü **Abrechnung … von Hand vermerken** → **abgerechnet am** / **bezahlt am** (**Heute**, Symbol **Vermerk entfernen**) → **Sichern**.

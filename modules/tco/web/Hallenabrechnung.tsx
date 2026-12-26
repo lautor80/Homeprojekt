@@ -19,6 +19,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { IconAktionen, iconSpalte } from '@core/components/IconAktionen';
+import { MenuButton } from '@core/components/MenuButton';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { Section } from '@core/components/Section';
 import { Attribute, Attributes } from '@core/components/Attributes';
@@ -273,26 +274,30 @@ export function Hallenabrechnung() {
 
   return (
     <AppPage varianten={{ repid: 'tco.halle', ansicht: { status, von, bis, mitBuchungen, suche, sort, zahlweg }, onAnwenden: (a) => { setStatus(feld(a, 'status', status)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setMitBuchungen(feld(a, 'mitBuchungen', mitBuchungen)); setSuche(feld(a, 'suche', suche)); setSort(feld(a, 'sort', sort)); setZahlweg(feld(a, 'zahlweg', '' as Zahlweg)); } }}
-      title="Hallenabrechnung"
+      title="Rechnungen verwalten" subtitle="Halle, Winterrunde, Sponsoren, Gutscheine: abrechnen, versenden, Zahlung verfolgen"
       header={header}
       actions={<>
         {edit && abgleichLaeuft && <BusyIndicator active size="S" title="EP3 wird abgeglichen" />}
         {edit && !abgleichLaeuft && abgleich?.pruefbar && !abgleich.fehlend.length && (
           <ObjectStatus state="Positive" showDefaultIcon title={abgleich.text}>EP3 abgeglichen</ObjectStatus>
         )}
-        {edit && <Button icon="synchronize" design="Transparent" disabled={abgleichLaeuft} tooltip={abgleich?.text ?? 'EP3 abgleichen (nur prüfen, nichts wird importiert)'} onClick={abgleichen} />}
+        {/* EP3 ist abgeschaltet (17.12.2026): Abgleich und Import erscheinen nur noch, solange die Funktion „EP3-Import“ an ist */}
+        {edit && ep3An && <Button icon="synchronize" design="Transparent" disabled={abgleichLaeuft} tooltip={abgleich?.text ?? 'EP3 abgleichen (nur prüfen, nichts wird importiert)'} onClick={abgleichen} />}
         {edit && importNoetig && <ImportKnopf tooltip="EP3-Buchungen über n8n importieren" onClick={() => setEp3Dlg(true)} />}
         {edit && importNoetig && <Button icon="upload" onClick={() => setCsvAblage(true)}>CSV-Datei</Button>}
         {edit && an('tco.halle.auto') && <Button icon="add-process" onClick={() => setAuto(true)}>Automatisch zuordnen</Button>}
         {edit && an('tco.halle.sammelrechnung') && <Button icon="create-form" onClick={() => setSammel(true)}>Rechnung ohne Buchung</Button>}
-        {an('tco.halle.winterkontrolle') && <Button icon="checklist" tooltip="Alle eingesetzten Spieler der Winterhallenrunde: abgerechnet, offen oder ausgelassen – mit Rechnung und Zahler" onClick={() => setWinter(true)}>Kontrolle Winterhallenrunde</Button>}
         {versand && an('tco.halle.sammelversand') && <Button icon="paper-plane" tooltip="Rechnungen „In Bearbeitung“ gesammelt drucken und per E-Mail versenden" onClick={() => setSammelVersand(true)}>Sammelversand</Button>}
-        <Button icon="lead" onClick={() => navigate('/tco/hallenpreise')}>Hallenpreise</Button>
+        {/* Kopf aufgeräumt (26.12.2026): die drei täglichen Wege stehen als Knopf da, Seltenes unter „Mehr“ */}
+        <MenuButton text="Mehr" items={[
+          { text: 'Kontrolle Winterhallenrunde', icon: 'checklist', hidden: !an('tco.halle.winterkontrolle'), onClick: () => setWinter(true) },
+          { text: 'Hallenpreise', icon: 'lead', onClick: () => navigate('/tco/hallenpreise') },
+        ]} />
       </>}
     >
       <AblageDialog open={csvAblage} titel="EP3-Export einlesen (CSV)" onClose={() => setCsvAblage(false)} accept=".csv,.txt,text/csv,text/plain"
                     feldTitel="CSV-Dateien hier ablegen" text="Buchungs- und Kundenexport aus EP3 hierher ziehen oder klicken zum Auswählen – das Ergebnis erscheint als Protokoll."
-                    ziel={{ titel: 'Hallenabrechnung (CSV-Import)', annehmen: (f) => { csvImport(f); } }} />
+                    ziel={{ titel: 'Rechnungen verwalten (CSV-Import)', annehmen: (f) => { csvImport(f); } }} />
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {edit && abgleich && importNoetig && (
         <MessageStrip design={abgleich.pruefbar ? 'Critical' : 'Information'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
@@ -736,7 +741,7 @@ function PersonPanel(props: {
               text: 'Zahlungseingang bestätigen (Vorkasse, z. B. bar bezahlt)', icon: 'paid-leave', hidden: b.vorkasse?.status !== 'OFFEN' || !ozAdmin,
               onClick: () => props.onConfirm({
                 titel: 'Zahlungseingang bestätigen', ok: 'Bestätigen', grund: true,
-                text: `Die Vorkasse der Buchung ${bidText(b.bid)} vom ${dat(b.datum)} (${eur(b.betrag)}) ist bezahlt, z. B. bar. Die Buchung gilt dann und wird wie üblich über die Hallenabrechnung abgerechnet. Bitte kurz vermerken, wie bezahlt wurde.`,
+                text: `Die Vorkasse der Buchung ${bidText(b.bid)} vom ${dat(b.datum)} (${eur(b.betrag)}) ist bezahlt, z. B. bar. Die Buchung gilt dann und wird wie üblich über die App „Rechnungen verwalten“ abgerechnet. Bitte kurz vermerken, wie bezahlt wurde.`,
                 run: async (grund) => { const x = await api.post<{ text: string }>(`${TCO}/zahlung/vorkasse/${encodeURIComponent(b.bid)}/bestaetigen`, { bemerkung: grund }); toast(x.text, 5000); },
               }),
             },
@@ -763,7 +768,7 @@ function PersonPanel(props: {
       <ObjectHeader
         title={d.name}
         icon="customer"
-        subtitle={d.adrnr ? `Adressnummer ${d.adrnr}` : 'Kein Mitglied / EP3-Kunde zugeordnet'}
+        subtitle={d.adrnr ? `Adressnummer ${d.adrnr}` : 'Kein Mitglied oder Kunde zugeordnet'}
         status={<>
           <ObjectStatus state={d.offeneRechnungen ? 'Critical' : 'None'} inverted={!!d.offeneRechnungen}>{d.offeneRechnungen} offene Rechnung(en)</ObjectStatus>
           <ObjectStatus state="Information">{d.buchungen.length} offene Buchung(en)</ObjectStatus>

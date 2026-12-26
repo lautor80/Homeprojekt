@@ -1,5 +1,5 @@
 /**
- * Hallenabrechnung → Automatische Zuordnung: Summen je Tag und Person (modules/tco/web/autoSummen.ts),
+ * Rechnungen verwalten → Automatische Zuordnung: Summen je Tag und Person (modules/tco/web/autoSummen.ts),
  * reine Funktionen ohne Datenbank. Der erwartete Betrag zählt alle angezeigten Buchungen – auch nicht gewählte künftige.
  */
 import { test } from 'node:test';

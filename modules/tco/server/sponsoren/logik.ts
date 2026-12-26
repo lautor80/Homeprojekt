@@ -352,7 +352,7 @@ export async function aufgaben(db: Db, stichtag: string): Promise<Aufgabe[]> {
     out.push({
       key: 'SPONSOR_ABRECHNUNG', bereich: 'Kassenwart', icon: 'money-bills', state: 'Critical',
       titel: abr.length === 1 ? `Sponsoring ${jahr} abrechnen: ${text(abr[0])}` : `${abr.length} Sponsorenverträge ${jahr} abrechnen`,
-      text: `${abr.length === 1 ? '' : `${namen(abr.map(text))} · `}${eur(summe)} – in der App Sponsoren „Rechnungen erstellen“; Druck und Versand danach in der Hallenabrechnung.`,
+      text: `${abr.length === 1 ? '' : `${namen(abr.map(text))} · `}${eur(summe)} – in der App Sponsoren „Rechnungen erstellen“; Druck und Versand danach in der App „Rechnungen verwalten“.`,
       datum: null, pfad: `${SPO_SEITE}?filter=abrechnung`, betrag: summe,
     });
   }

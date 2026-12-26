@@ -188,7 +188,7 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 ![Preisliste der Halle für eine Woche](bilder/platz-buchen-preisliste.png)
 
 - **So geht es:** Im Kalender der Halle **Preisliste**. Der Dialog **Preisliste Halle – Woche vom …** zeigt alle Hallenpreise der Woche je Stunde. **Hallenpreise öffnen** springt in die Pflege der Preise.
-- **Wer darf:** ansehen alle; **Hallenpreise öffnen** nur mit *Hallenabrechnung anzeigen*.
+- **Wer darf:** ansehen alle; **Hallenpreise öffnen** nur mit *Rechnungen verwalten anzeigen*.
 - **Danach:** nur Anzeige, nichts wird geändert.
 
 ### Rechnung öffnen und online bezahlen

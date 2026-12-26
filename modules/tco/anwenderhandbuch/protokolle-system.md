@@ -66,7 +66,7 @@ Oben wählst du den Zeitraum (**letzte 3, 6, 12 oder 24 Monate**) und ob **Admin
 | --- | --- |
 | Anmeldungen je Benutzer und Monat | Wie oft sich jemand angemeldet hat. **Funktionen → anzeigen** listet, welche Knöpfe, Menüeinträge und Reiter diese Person in welcher App genutzt hat. |
 | Aufrufe je App | Wie oft eine App geöffnet wurde und von wie vielen Benutzern. |
-| Nutzung je Funktion | Jeder Knopf, Menüeintrag, Reiter und Umschalter je App, benannt mit dem Text, den du in der App siehst, zum Beispiel **Hallenabrechnung → Als Einzelabrechnung**. Spalten **App**, **Funktion**, **Art**, **Aufrufe**, **Benutzer** und je Monat. |
+| Nutzung je Funktion | Jeder Knopf, Menüeintrag, Reiter und Umschalter je App, benannt mit dem Text, den du in der App siehst, zum Beispiel **Rechnungen verwalten → Als Einzelabrechnung**. Spalten **App**, **Funktion**, **Art**, **Aufrufe**, **Benutzer** und je Monat. |
 | Nutzung je Recht | Gröbere Sicht über die Rechte der Rollenpflege, mit **davon Ändern**. **Ungenutzte Funktionen zeigen** blendet auch Rechte ein, die im Zeitraum niemand genutzt hat. |
 
 Ein Klick auf eine Zahl zeigt, wer die Funktion wie oft und zuletzt wann genutzt hat.

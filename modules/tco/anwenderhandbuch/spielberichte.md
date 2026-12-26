@@ -20,7 +20,7 @@ Du findest die App im Menü unter **Sport → Spielberichte**.
 
 | Reiter | Inhalt |
 | --- | --- |
-| **Spieltage** | alle Spieltage mit **Datum**, **Liga**, **Heim**, **Gast**, **Ort**, **Meldelisten**, **Spielbericht** (Stand, grün **abgerechnet**, wenn der Spieltag in der Hallenabrechnung in Rechnungen übernommen ist), **Ergebnis**; der Pfeil öffnet den Bericht |
+| **Spieltage** | alle Spieltage mit **Datum**, **Liga**, **Heim**, **Gast**, **Ort**, **Meldelisten**, **Spielbericht** (Stand, grün **abgerechnet**, wenn der Spieltag in der App „Rechnungen verwalten“ in Rechnungen übernommen ist), **Ergebnis**; der Pfeil öffnet den Bericht |
 | **Prüfung** | nur für den Sportwart: eingereichte und geprüfte Berichte |
 | **Mannschaften** | die Mannschaften mit Mannschaftsführern |
 | **Meldelisten** | je Verein und Konkurrenz die gemeldeten Spieler (aufklappen) |
@@ -119,8 +119,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Abgerechnet (Winterhallenrunde)
 - **Was du siehst:** Oben im Bericht der grüne Hinweis **Abgerechnet** mit Datum, wer abgerechnet hat (oder „über Rechnung erkannt“) und den Rechnungsnummern.
-- **Wann:** Sobald der Spieltag in der Hallenabrechnung in Rechnungen übernommen ist – über **Rechnung ohne Buchung → Aus Spielbericht** oder auf anderem Weg (eine Rechnungsposition, die die Kontrolle Winterhallenrunde dem Spieltag zuordnet). Schon eine Position für einen Spieler genügt.
-- **Danach:** Der Spieltag wird in der Hallenabrechnung nicht mehr zur Abrechnung angeboten, und die Aufstellung ist fest. Korrigiert der Gastgeber in nuLiga nur das **Ergebnis**, übernimmt es der nächtliche Abgleich (zwei Wochen lang) oder **Jetzt aus nuLiga laden** weiterhin; die Rechnungen bleiben unverändert. Hat sich in nuLiga die **Aufstellung unserer Mannschaft** geändert, bleibt der Bericht gesperrt und das Portal meldet das – dann bitte die Rechnungen prüfen.
+- **Wann:** Sobald der Spieltag in der App „Rechnungen verwalten“ in Rechnungen übernommen ist – über **Rechnung ohne Buchung → Aus Spielbericht** oder auf anderem Weg (eine Rechnungsposition, die die Kontrolle Winterhallenrunde dem Spieltag zuordnet). Schon eine Position für einen Spieler genügt.
+- **Danach:** Der Spieltag wird in der App „Rechnungen verwalten“ nicht mehr zur Abrechnung angeboten, und die Aufstellung ist fest. Korrigiert der Gastgeber in nuLiga nur das **Ergebnis**, übernimmt es der nächtliche Abgleich (zwei Wochen lang) oder **Jetzt aus nuLiga laden** weiterhin; die Rechnungen bleiben unverändert. Hat sich in nuLiga die **Aufstellung unserer Mannschaft** geändert, bleibt der Bericht gesperrt und das Portal meldet das – dann bitte die Rechnungen prüfen.
 
 ### Spielplan / Meldeliste importieren
 - **So geht es:** Reiter **Spieltage** bzw. **Meldelisten** → **Importieren** → einfügen → **Prüfen** → übernehmen bzw. **Speichern** (**Weitere Meldeliste einfügen**, **Zurück**).

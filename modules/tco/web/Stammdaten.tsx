@@ -134,7 +134,7 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
       )}
 
       {mit('halle') && (
-      <Panel headerText="Hallenabrechnung" fixed>
+      <Panel headerText="Rechnungen verwalten" fixed>
         <FormGrid>
           <FieldBox label="Buchungen abrechnen ab (Datum nach)">
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={t('halle_stichtag')} readonly={ro} onChange={(e) => setV({ ...v, halle_stichtag: e.detail.value })} />
@@ -155,7 +155,7 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
         return (
           <>
             <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-              Der Job „Hallenrechnungen: Sammelversand per E-Mail“ verschickt die Rechnungen „In Bearbeitung“ wie der Dialog „Sammelversand“ der Hallenabrechnung –
+              Der Job „Hallenrechnungen: Sammelversand per E-Mail“ verschickt die Rechnungen „In Bearbeitung“ wie der Dialog „Sammelversand“ der App „Rechnungen verwalten“ –
               je Empfänger eine E-Mail mit allen seinen Rechnungen. Ein Empfänger ist erst an der Reihe, wenn die Summe seiner offenen Rechnungen den Mindestbetrag
               erreicht; darunter bleibt alles liegen und wächst bis zum nächsten Lauf – längstens bis zur Altersgrenze. Wann der Job läuft, steht unter{' '}
               <Link onClick={() => { window.location.assign('/admin/jobs'); }}>Administration → System → Jobs</Link> (Vorgabe: montags 09:00, nicht eingeplant).
@@ -224,7 +224,7 @@ interface Sperre { adrnr: string; name: string; grund: string; gesperrt_am: stri
 
 /**
  * Sperre je Kunde im Abschnitt „Rechnungsversand“: Empfänger, die der Job nie automatisch anschreibt. Gesetzt wird die
- * Sperre im Dialog „Sammelversand“ der Hallenabrechnung (Schloss am Empfänger) – hier steht die Liste zum Aufheben.
+ * Sperre im Dialog „Sammelversand“ der App „Rechnungen verwalten“ (Schloss am Empfänger) – hier steht die Liste zum Aufheben.
  */
 function VersandSperren() {
   const can = useCan();
@@ -239,7 +239,7 @@ function VersandSperren() {
       <div className="portal-schnitt__bereich">Nie automatisch versenden</div>
       <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>
         Diese Empfänger lässt der Job aus – unabhängig von Betrag und Alter. Im Dialog „Sammelversand“ und einzeln bleiben ihre Rechnungen versendbar.
-        Gesperrt wird im Dialog „Sammelversand“ der Hallenabrechnung über das Schloss am Empfänger.
+        Gesperrt wird im Dialog „Sammelversand“ der App „Rechnungen verwalten“ über das Schloss am Empfänger.
       </Text>
       {!darf && <Text className="portal-muted">Die Liste sieht, wer Hallenrechnungen versenden darf.</Text>}
       {darf && !liste.length && <Text className="portal-muted">Kein Empfänger gesperrt.</Text>}

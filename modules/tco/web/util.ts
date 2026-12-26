@@ -1,4 +1,4 @@
-/** Vorkasse je Person (tco.vorkasse_person) – Auswahl in Mitgliederanzeige und Hallenabrechnung */
+/** Vorkasse je Person (tco.vorkasse_person) – Auswahl in Mitgliederanzeige und Rechnungen verwalten */
 export const VORKASSE_PERSON = [['STANDARD', 'Standard (laut Einstellung)'], ['IMMER', 'immer Vorkasse'], ['NIE', 'nie Vorkasse']] as const;
 
 export const TCO = '/api/m/tco';

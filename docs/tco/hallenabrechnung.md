@@ -1,4 +1,6 @@
-# Hallenabrechnung
+# Rechnungen verwalten
+
+**Umbenannt am 26.12.2026 (früher „Hallenabrechnung“):** Die App rechnet längst auch Winterhallenrunde, Sponsoring, Gutscheine und Schlüsselpfand ab. Geändert sind Menü, Kachel (Unterzeile „Halle, Winterrunde, Sponsoren, Gutscheine: abrechnen, versenden, Zahlung verfolgen“), Seitentitel, Rechte- und Funktionsverzeichnis, Jobs-Bereich und alle Verweise in anderen Apps. Unverändert: Pfad `/tco/halle`, Rechte `tco.halle:*`, Tabellen, Ansichtsvarianten (`tco.halle`), Datei `Hallenabrechnung.tsx`. Die Portalsuche findet die App weiter unter „Hallenabrechnung“ (Stichworte am Menüeintrag). Migration 272 zieht einen gesetzten Funktionsschalter (`a:tco:Hallenabrechnung`) auf den neuen Namen um. Kopf aufgeräumt: sichtbar sind **Automatisch zuordnen**, **Rechnung ohne Buchung**, **Sammelversand**; **Kontrolle Winterhallenrunde** und **Hallenpreise** stehen unter **Mehr**. Der EP3-Abgleich (Symbol mit zwei Pfeilen) erscheint nur noch, wenn die Funktion „EP3-Import“ eingeschaltet ist. Vorschläge für weitere Vereinfachungen: Projektdateien `Konzepte/rechnungen-verwalten/`.
 
 fertig: EP3-Import (n8n-Workflow `docs/n8n/tco-ep3-import.json` oder CSV), **EP3-Abgleich** (#20, `GET /halle/import/abgleich`): beim Öffnen simuliert das Portal den Import über n8n (Buchungen ab heute − 5 Tagen angefordert, es wird nichts geschrieben) und sucht Buchungen, die in den letzten 5 Tagen in EP3 angelegt wurden (Spalte `ERSTELLT`, sonst Buchungsdatum) und im Portal fehlen (BID + Datum; Stornos zählen nicht) – ohne Abweichung sind „EP3 importieren“ und „CSV-Datei“ ausgeblendet („EP3 abgeglichen“, Abgleich per Knopf wiederholbar), mit Abweichung erscheinen sie mit Hinweis und Liste der fehlenden Buchungen; ist n8n nicht eingerichtet oder nicht erreichbar, bleiben die Knöpfe sichtbar, Preisfindung je Buchungsminute, Zuordnen einzeln/gesammelt/automatisch, manuelle Positionen inkl.
 
@@ -10,7 +12,7 @@ Schlüsselliste (Text, Menge, Einzelpreis und Konto nachträglich änderbar, sol
 
 ## Sammelversand als Job (Issue 680)
 
-Der Job **„Hallenrechnungen: Sammelversand per E-Mail“** (`tco.halle.sammelversand`, *Administration → System → Jobs*, Bereich *Finanzen → Hallenabrechnung*) verschickt
+Der Job **„Hallenrechnungen: Sammelversand per E-Mail“** (`tco.halle.sammelversand`, *Administration → System → Jobs*, Bereich *Finanzen → Rechnungen verwalten*) verschickt
 die Rechnungen „In Bearbeitung“ ohne Dialog. Er verwendet dieselben Funktionen wie der Dialog *Sammelversand* (`versandVorschlag`, `sammelversand` in
 `modules/tco/server/halle/sammelversand.ts`): gleiche Prüfungen, Neudruck nach Paperless mit Notiz, Status „Versendet“, je Empfänger **eine** E-Mail mit allen seinen Rechnungen.
 
@@ -19,7 +21,7 @@ E-Mail hinaus; darunter bleibt alles liegen und wächst bis zum nächsten Lauf w
 
 **Was sich nicht versenden lässt** (keine E-Mail-Adresse, keine Kundendaten, keine Positionen): unter der Grenze erscheint es nur in der Summenzeile, **ab der Grenze als
 Warnung** im Protokoll (der Lauf endet mit „Warnung“). So gibt es keine Dauerwarnung für Kleinbeträge; die Rechnung bleibt „In Bearbeitung“ und kann in der
-Hallenabrechnung gedruckt oder nach Pflege der Adresse versendet werden.
+Rechnungen verwalten gedruckt oder nach Pflege der Adresse versendet werden.
 
 **Einstellungen** (*Administration → Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand*, Recht `tco.stammdaten:edit`, gespeichert in `tco.verein`,
 Migration `196_halle_rechnungsversand.sql`):
@@ -40,9 +42,9 @@ Protokoll des Probelaufs prüfen, wer eine E-Mail bekäme. 3. Haken „Nur prüf
 
 **Verhalten im Lauf:** Abbruch in der Jobs-App wirkt zwischen zwei Empfängern; der Fehler eines Empfängers hält die übrigen nicht auf (Warnzeile). Ist nichts fällig,
 wird ein Planlauf nicht aufbewahrt. Die E-Mails gehen mit dem gewählten Absender hinaus (nicht mit der Adresse dessen, der den Job startet) und stehen im Mailprotokoll
-unter der Anwendung `HALLENRECHNUNG`. Ist die App *Hallenabrechnung* oder die Funktion *Sammelversand* abgeschaltet (Einstellungen → Funktionen), ruht der Job.
+unter der Anwendung `HALLENRECHNUNG`. Ist die App *Rechnungen verwalten* oder die Funktion *Sammelversand* abgeschaltet (Einstellungen → Funktionen), ruht der Job.
 
-**Sperre je Kunde („nie automatisch versenden“).** Im Dialog *Sammelversand* der Hallenabrechnung nimmt das Schloss am Empfänger ihn vom Job aus (Recht
+**Sperre je Kunde („nie automatisch versenden“).** Im Dialog *Sammelversand* der App „Rechnungen verwalten“ nimmt das Schloss am Empfänger ihn vom Job aus (Recht
 `tco.halle:versand`, Tabelle `tco.halle_versand_sperre`, `GET /halle/sammelversand/sperren`, `PUT /halle/sammelversand/sperren/:adrnr`). Der Job lässt gesperrte
 Empfänger unabhängig von Betrag und Alter aus und nennt sie im Protokoll als Info, nicht als Warnung. Im Dialog und im Einzelversand bleiben ihre Rechnungen
 versendbar. Die Liste der Sperren mit „Sperre aufheben“ steht im Abschnitt *Rechnungsversand* der Einstellungen. Sperren lassen sich nur für Empfänger mit

@@ -52,7 +52,7 @@ test('Katalog: jede Berechtigung genau einmal, mit Bereich/App, Voraussetzungen 
   assert.deepEqual(tco.areas.map((a) => a.name), ['Allgemein', 'Vorstand', 'Mein Bereich', 'Einstellungen', 'Mitglieder', 'Sport', 'Jugend', 'Tennishalle', 'Clubhaus', 'Instandhaltung', 'Finanzen', 'Dokumente', 'Datenschutz']);
   const bank = tco.areas.find((a) => a.name === 'Datenschutz')!.apps[0].permissions;
   assert.deepEqual(bank.find((p) => p.id === 'tco.bankdaten:edit')!.requires.sort(), ['tco.bankdaten:display', 'tco.mitglieder:edit']);
-  const halle = tco.areas.find((a) => a.name === 'Tennishalle')!.apps.find((a) => a.name === 'Hallenabrechnung')!;
+  const halle = tco.areas.find((a) => a.name === 'Tennishalle')!.apps.find((a) => a.name === 'Rechnungen verwalten')!;
   assert.deepEqual(halle.permissions.find((p) => p.id === 'tco.halle:versand')!.requires, ['tco.halle:display']);
   const preise = tco.areas.find((a) => a.name === 'Tennishalle')!.apps.find((a) => a.name === 'Hallenpreise')!;
   assert.deepEqual(preise.permissions[0].requires, ['tco.halle:display']);

@@ -91,7 +91,7 @@ test('Auswärtsspiel: Bericht aus nuLiga übernommen, Heimspiel und Spiel ohne E
   assert.equal(b.status, 'uebertragen');
   assert.equal(b.quelle, 'nuliga');
   assert.equal(b.nuligaMeeting, '5001');
-  assert.equal(b.daten.einzel[0].b[0]?.id_nr, '99001', 'eigene Spieler aus der Meldeliste (für die Hallenabrechnung)');
+  assert.equal(b.daten.einzel[0].b[0]?.id_nr, '99001', 'eigene Spieler aus der Meldeliste (für die App „Rechnungen verwalten“)');
   assert.equal(b.daten.einzel[0].a[0]?.name, 'Anton Fern', 'Gastgeber ohne Meldeliste: Name aus nuLiga');
   assert.match(b.nuliga?.hinweis ?? '', /keine Meldeliste/);
   assert.equal((await berichtLesen(sql as never, ids['12'])).quelle, 'portal', 'im Portal erfasstes Heimspiel unberührt');

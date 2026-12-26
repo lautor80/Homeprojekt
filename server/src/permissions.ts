@@ -7,11 +7,11 @@ export interface PermissionDef {
   text: string;
   /** Menübereich wie in der Navigation, z. B. "Abrechnungen". Ohne Angabe: Bereich = Modulname. */
   area?: string;
-  /** App bzw. Menüeintrag, z. B. "Hallenabrechnung". Ohne Angabe: „Allgemein“. */
+  /** App bzw. Menüeintrag, z. B. "Rechnungen verwalten". Ohne Angabe: „Allgemein“. */
   app?: string;
   /**
    * Weitere Berechtigungen, ohne die diese nicht nutzbar ist (z. B. Hallenpreise pflegen →
-   * Hallenabrechnung anzeigen). Die Anzeigeberechtigung desselben Objekts ("x:display")
+   * Rechnungen verwalten anzeigen). Die Anzeigeberechtigung desselben Objekts ("x:display")
    * gilt automatisch als Voraussetzung jeder anderen Aktivität dieses Objekts.
    */
   requires?: string[];

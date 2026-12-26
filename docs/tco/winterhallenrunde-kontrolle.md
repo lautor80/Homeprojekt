@@ -1,6 +1,6 @@
 # Kontrolle Winterhallenrunde
 
-**Wo:** Tennishalle → Hallenabrechnung, Schaltfläche **Kontrolle Winterhallenrunde** (Funktion `tco.halle.winterkontrolle`, Recht `tco.halle:display`).
+**Wo:** Tennishalle → Rechnungen verwalten, Menü **Mehr → Kontrolle Winterhallenrunde** (Funktion `tco.halle.winterkontrolle`, Recht `tco.halle:display`).
 
 Die Kontrolle zeigt **alle eingesetzten Spieler** der eigenen Mannschaften in der Winterhallenrunde (1.10. bis 30.4.) – auch gemeldete
 Spieler, die **kein Mitglied** sind (gekennzeichnet). Spieler des Gegners und Jugendmannschaften erscheinen nie (dieselbe Logik wie
@@ -10,7 +10,7 @@ Gezählt werden Spieltage mit Spielbericht und – ohne Bericht – Spieltage, d
 ## Aufbau (Torsten 13.12.2026: „erst je Spieler, dann je Spieltag“)
 
 1. **Alle Einsätze je Spieler:** Mannschaft, Spieltage, Einzel, Doppel, davon abgerechnet / offen / ausgelassen / keine Rechnung gefunden, Betrag, bezahlt und die
-   Rechnungen (Klick öffnet die Rechnung in der Hallenabrechnung; „an …“ nennt den Hauptzahler). Darunter die Gesamtsumme.
+   Rechnungen (Klick öffnet die Rechnung in der App „Rechnungen verwalten“; „an …“ nennt den Hauptzahler). Darunter die Gesamtsumme.
 2. **Je Spieltag mit Status:** Kopf mit Datum, Mannschaft, Begegnung und Stand des Spieltags (noch nicht / teilweise abgerechnet,
    abgerechnet, abgerechnet und bezahlt), Absprung zum Spielbericht und – solange offen – „jetzt abrechnen“. Je Spieler: Einsätze,
    Betrag, Rechnung, Rechnung an (mit „(Hauptzahler)“), Status der Rechnung (In Bearbeitung, Versendet, Bezahlt …) bzw. *offen* oder

@@ -17,7 +17,7 @@ Mahnwesen-Einstellungen gilt zusätzlich zum Job-Plan), `tco.rundschreiben.wiede
 Nicht eingeplant (nur von Hand bzw.
 bewusst einplanen): `tco.jt.ferien` (Schulferien laufendes und nächstes Jahr, `tco.jt:edit`), `tco.halle.ep3import` (EP3-Import über n8n, `tco.halle:edit`),
 `tco.halle.autozuordnung` (Hallenbuchungen automatisch zuordnen – alle erlaubten Zuordnungen wie die Vorauswahl im Dialog *Automatisch zuordnen*, `tco.halle:edit`),
-`tco.eingang.mailabruf` (Posteingang abrufen, `tco.eingang:edit`), `tco.halle.sammelversand` (Hallenrechnungen: Sammelversand per E-Mail ab einem Mindestbetrag je Empfänger, Vorgabe montags 09:00, `tco.halle:versand` – siehe [Hallenabrechnung](hallenabrechnung.md)). Abgeschaltete Apps laufen nach Plan nicht; von Hand nur das Sperren ausgetretener Mitglieder (Schutzfunktion).
+`tco.eingang.mailabruf` (Posteingang abrufen, `tco.eingang:edit`), `tco.halle.sammelversand` (Hallenrechnungen: Sammelversand per E-Mail ab einem Mindestbetrag je Empfänger, Vorgabe montags 09:00, `tco.halle:versand` – siehe [Rechnungen verwalten](hallenabrechnung.md)). Abgeschaltete Apps laufen nach Plan nicht; von Hand nur das Sperren ausgetretener Mitglieder (Schutzfunktion).
 Das Datenmodell (Schema `tco`) enthält alle Vereinstabellen aus SAP; alle Apps der SAP-Navigation (`Z2UI5_TCO_MAINPAGE_V2`) sind übernommen.
 
 Die einzelnen Funktionen stehen je in einer eigenen Datei in diesem Ordner (56 Dateien, alphabetisch nach Thema).
