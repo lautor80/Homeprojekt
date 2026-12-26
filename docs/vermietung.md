@@ -478,7 +478,7 @@ selbst – Knopf **Anker-Abruf** in der App *Balkonkraftwerk* (Recht `miete.pv:e
 ## Shelly-Stromzähler auslesen
 
 Stand 25.12.2026 (Torsten, für das Haus Saarlouis, Luxemburger Ring 1; geht bei jedem Stromzähler jedes Hauses). Das Portal liest einen
-Shelly mit Stromzähler jede Stunde und zeigt in der App *Zähler* Leistung und Verbrauch des Tages auf der Karte des Zählers.
+Shelly mit Stromzähler alle 15 Minuten und zeigt in der App *Zähler* Leistung und Verbrauch des Tages auf der Karte des Zählers.
 
 ![Zählerkarte mit Shelly-Zeile](miete/bilder/shelly-karte.png)
 
@@ -500,10 +500,21 @@ In der App *Zähler* das Haus wählen und beim Stromzähler auf das Stecker-Symb
 
 ### Verlauf und Abgleich
 
-![Verlauf je Tag](miete/bilder/shelly-verlauf.png)
+Der Knopf **Verlauf** in der Shelly-Zeile zeigt den Verbrauch als Diagramm mit Tabelle (26.12.2026, Torsten): **Tag** (Stunden), **Woche**,
+**Monat**, **Jahr** und alle **Jahre**. Mit den Pfeilen blätterst du, ein Klick auf eine Säule öffnet den kleineren Zeitraum.
+
+![Ein Tag nach Stunden](miete/bilder/shelly-tag.png)
+
+![Ein Jahr nach Monaten](miete/bilder/shelly-jahr.png)
+
+- **Stunden** entstehen aus jedem gelesenen Stand (`miete.shelly_messwerte`, `shellyStunden`): Der Verbrauch zwischen zwei Ständen verteilt
+  sich nach der Zeit auf die berührten Stunden. Es gibt sie erst seit dem ersten Abruf mit dieser Version. Lücken über 90 Minuten sind
+  gemittelt und mit Ø gekennzeichnet, ebenso mehrere Tage ohne Abruf. Die Stunden eines Tages können um den Verbrauch zwischen dem letzten
+  Abruf vor und dem ersten nach Mitternacht vom Tageswert abweichen.
+- **Abruf alle 15 Minuten** (Job `miete.shelly`; vorher stündlich). Ein selbst geänderter Plan unter *Jobs* bleibt.
 
 - Gespeichert wird je Tag der letzte Stand des Zählwerks (`miete.shelly_tage`). Verbrauch = Differenz zum vorigen Tag. Fällt ein Abruf
-  aus, holt der nächste ihn nach; nach mehreren Tagen Lücke steht die Summe mit der Zahl der Tage dabei.
+  aus, holt der nächste ihn nach; nach mehreren Tagen Lücke verteilt der Verlauf die Summe gleichmäßig.
 - Der erste Tag und der Tag nach einem Gerätetausch sind **Anfangsstand** ohne Verbrauch. Ein zurückgesetztes Zählwerk zählt ab 0.
 - **Keine doppelte Zählung**: Der Shelly misst denselben Strom wie der Zähler des Versorgers (und der Netzbezug der Anker-App). Seine Werte
   stehen deshalb getrennt; Kosten, Nebenkosten und Balkonkraftwerk rechnen nicht damit.
@@ -511,6 +522,10 @@ In der App *Zähler* das Haus wählen und beim Stromzähler auf das Stecker-Symb
   Tageswerten fort (`shellyFortschreiben`): je Tag Bezug − Einspeisung, nie unter 0, ohne den laufenden Tag. Jede neue Ablesung ist der
   neue Startwert. Tage ohne Messung (zwischen Ablesung und erstem Shelly-Tag, Gerätetausch) werden nach Saison geschätzt. Die Stände
   werden nur gerechnet, nicht als Ablesung gespeichert. Zähler ohne Shelly (Oberthal): Saisonprofil und erfasste Zählerstände wie bisher.
+- **Zählerstand jetzt** (26.12.2026, Torsten): Den eigenen Stand über *+ Ablesung* am Zähler eingeben. Die Shelly-Zeile der Karte rechnet ihn
+  mit dem Shelly bis zum letzten Abruf weiter (`saison.ts`, `shellyStandJetzt`), auf ganze kWh gerundet und als **Schätzung** mit dem Datum
+  der Ablesung gekennzeichnet. Tage ohne Messung werden nach Saison geschätzt und genannt. Der Stand wird nur angezeigt, nie gespeichert:
+  Kosten, Nebenkosten und die Erinnerung zur Ablesung bleiben davon unberührt.
 - **Abgleich**: Ab zwei echten Ablesungen mit mindestens sieben Tagen Abstand vergleicht der Verlauf den Zähler mit dem Shelly.
 - **Balkonkraftwerk**: Der Shelly zählt je Phase. Speist eine Phase ein, während eine andere Strom bezieht, zählt er Bezug und
   Einspeisung, der saldierende Zähler nur den Unterschied. Der Shelly kann dann mehr Bezug zeigen als der Zähler.
@@ -733,7 +748,7 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/migrations/017_mieten_automatik.sql`, `mieten-automatik.ts`, `modules/miete/web/ZahlungFehlt.tsx` | Automatische Mieten: `zahlungen.angenommen`, `vertraege.auto_ab`, `zahlung_fehlt`; Job, Abgleich mit der Miethöhe; Dialog |
 | `modules/miete/server/cockpit.ts` | `GET /cockpit`: offene Punkte, Zahlen je Haus und Annahmen über alle Häuser |
 | `server/test/miete_automatik.test.ts` | Annahme, Ersetzen, fehlende Zahlung, geänderte Miete, Sperre beim Festschreiben, Zugriff |
-| `modules/miete/server/migrations/016_shelly.sql`, `shelly.ts`, `shelly-routes.ts`, `modules/miete/web/Shelly.tsx` | Shelly-Stromzähler: Tabellen `shelly`, `shelly_tage`; Lesen (Heimnetz, Cloud), Tageswerte, Abgleich; Routen `/zaehler/:id/shelly…`, Job; Karte, Verlauf, Einrichtung |
+| `modules/miete/server/migrations/016_shelly.sql`, `023_shelly_messwerte.sql`, `shelly.ts`, `shelly-routes.ts`, `saison.ts`, `modules/miete/web/Shelly.tsx` | Shelly-Stromzähler: Tabellen `shelly`, `shelly_tage`; Lesen (Heimnetz, Cloud), Tageswerte, Abgleich; Routen `/zaehler/:id/shelly…`, Job; Karte, Verlauf, Einrichtung |
 
 ## Nächste Ausbaustufen (nicht umgesetzt)
 

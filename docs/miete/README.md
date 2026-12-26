@@ -18,4 +18,4 @@ Entwurf, Rechenregeln und Ausbaustufen: [docs/vermietung.md](../vermietung.md).
 
 **Paperless-Dokumente je Haus** (22.12.2026): Zugriffsprüfung beim Abruf und Haus-Tags – [dokumentzugriff-und-haus-tags.md](dokumentzugriff-und-haus-tags.md).
 
-**Shelly-Stromzähler** (25.12.2026): stündlicher Abruf je Stromzähler im Heimnetz oder über die Shelly-Cloud – [docs/vermietung.md](../vermietung.md#shelly-stromzähler-auslesen).
+**Shelly-Stromzähler** (25.12.2026): Abruf alle 15 Minuten je Stromzähler im Heimnetz oder über die Shelly-Cloud – [docs/vermietung.md](../vermietung.md#shelly-stromzähler-auslesen).
