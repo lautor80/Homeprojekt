@@ -1,0 +1,37 @@
+/* „Rechnungen verwalten“, neue Ansicht: Reiter, Arbeitsvorrat, nächster Schritt – Farben und Maße aus dem Portal (UI5-Variablen) */
+.portal-rv__reiter { margin-bottom: 0.75rem; overflow-x: auto; }
+.portal-rv__vorrat { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.portal-rv__kacheln { display: flex; flex-wrap: wrap; gap: 0.5rem; flex: 1 1 auto; min-width: 0; }
+.portal-rv__kachel {
+  font: inherit; color: var(--sapTextColor); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 0.125rem;
+  min-width: 8.5rem; min-height: 2.75rem; padding: 0.5rem 0.875rem; background: var(--sapGroup_ContentBackground, #fff);
+  border: 1px solid var(--sapList_BorderColor, #d9d9d9); border-radius: var(--portal-radius, 0.75rem);
+}
+.portal-rv__kachel:hover { background: var(--sapList_Hover_Background, #eaecee); }
+.portal-rv__kachel:focus-visible { outline: var(--sapContent_FocusWidth, 0.125rem) solid var(--sapContent_FocusColor, #0032a5); outline-offset: 0.125rem; }
+.portal-rv__kachel b { font-size: 1.25rem; line-height: 1.5rem; font-variant-numeric: tabular-nums; }
+.portal-rv__kachel span { font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
+.portal-rv__kachel--an { border: 2px solid var(--sapBrandColor, #0070f2); padding: calc(0.5rem - 1px) calc(0.875rem - 1px); background: var(--sapList_SelectionBackgroundColor, #ebf8ff); }
+.portal-rv__kachel--wartet b { color: var(--sapCriticalTextColor, #a93e00); }
+.portal-rv__kachel--problem b { color: var(--sapNegativeTextColor, #aa0808); }
+.portal-rv__kachel--erledigt b { color: var(--sapPositiveTextColor, #256f3a); }
+.portal-rv__kachel--leer b { color: var(--sapContent_LabelColor); }
+.portal-rv__suche { flex: 0 1 16rem; min-width: 11rem; align-self: center; }
+
+.portal-rv__naechster {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0 0 0.75rem; padding: 0.75rem 1rem;
+  background: var(--sapInformationBackground, #e8f3ff); border-radius: var(--portal-radius, 0.75rem);
+}
+.portal-rv__naechster--ruhig { background: var(--sapNeutralBackground, #eff1f2); }
+.portal-rv__naechster > :first-child { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+.portal-rv__knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.portal-rv__schritt { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.25rem; width: 100%; }
+
+/* Handy: Kacheln in einer Reihe zum Wischen, Suche darunter über die ganze Breite, Knöpfe mit voller Breite und 44 px Höhe */
+@media (max-width: 600px) {
+  .portal-rv__kacheln { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.25rem; scroll-snap-type: x proximity; }
+  .portal-rv__kachel { flex: 0 0 auto; min-width: 7rem; scroll-snap-align: start; }
+  .portal-rv__suche { flex: 1 1 100%; }
+  .portal-rv__knoepfe { width: 100%; }
+  .portal-rv__knoepfe > * { flex: 1 1 100%; min-height: 2.75rem; }
+}

@@ -26,7 +26,8 @@ type Daten = Pick<Winterkontrolle, 'saison' | 'saisons' | 'spieltage' | 'spieler
 const OFFEN_HINWEIS = 'Noch offen: unbezahlte Rechnungen (Betrag − bezahlt) plus Preis laut Hallenpreis für Einsätze, die noch nicht abgerechnet sind. Ausgelassene Einsätze und „keine Rechnung gefunden“ zählen nicht.';
 const RICHT_HINWEIS = 'Ohne Rechnung: Preis des Spieltags laut Hallenpreis (Produkt für Spieltage der Winterhallenrunde), nach Einsätzen auf die Spieler verteilt. Zählt nicht zu „abgerechnet“.';
 
-export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: boolean; onClose: () => void; onAbrechnen?: () => void }) {
+/** `alsSeite`: derselbe Inhalt als Reiter der neuen Ansicht von „Rechnungen verwalten“ statt als Dialog (26.12.2026) */
+export function WinterKontrolleDialog({ open, onClose, onAbrechnen, alsSeite }: { open: boolean; onClose: () => void; onAbrechnen?: () => void; alsSeite?: boolean }) {
   const navigate = useNavigate();
   const [saison, setSaison] = useState('');
   const [d, setD] = useState<Daten | null>(null);
@@ -50,7 +51,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
   const titel = `Kontrolle Winterhallenrunde${d?.saison ? ` ${d.saison}` : ''}`;
   const rechnung = (e: Einsatz) => {
     if (!e.rgnr) return;
-    onClose();
+    if (!alsSeite) onClose();
     navigate(`/tco/halle${qs({ kunde: e.kunde ?? undefined, rgnr: e.rgnr })}`);
   };
 
@@ -74,14 +75,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
   }
 
   const s = sicht?.summe;
-  return createPortal(
-    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XL }} resizable
-            footer={<FussLeiste startContent={<Text className="portal-muted portal-small">Gezählt werden die Spieler der eigenen Seite (auch SG, auch Nichtmitglieder), ohne Gegner und ohne Jugend.</Text>}
-                                endContent={<>
-                                  <Button icon="excel-attachment" disabled={!sicht?.spieltage.length} onClick={excel}>Excel</Button>
-                                  <Button icon="print" design="Emphasized" disabled={!sicht?.spieltage.length} onClick={drucken}>Drucken</Button>
-                                  <Button onClick={onClose}>Schließen</Button>
-                                </>} />}>
+  const inhalt = (
       <div className="portal-wk">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
         <div className="portal-wk__leiste">
@@ -185,7 +179,34 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
           </div>
         </>) : null}
       </div>
+  );
+  const pdfDialog = (
       <PdfDialog url={pdf} title={`${titel} (${filterTextBilden({ mannschaften, nurOffen, nurGaeste })})`} filename={`${titel.replace(/\//g, '-')}.pdf`} onClose={() => setPdf(null)} />
+  );
+  const hinweis = 'Gezählt werden die Spieler der eigenen Seite (auch SG, auch Nichtmitglieder), ohne Gegner und ohne Jugend.';
+  if (alsSeite) {
+    return (
+      <div className="portal-wk-seite">
+        <FussLeiste startContent={<Text className="portal-muted portal-small">{hinweis}</Text>}
+                    endContent={<>
+                      <Button icon="excel-attachment" disabled={!sicht?.spieltage.length} onClick={excel}>Excel</Button>
+                      <Button icon="print" design="Emphasized" disabled={!sicht?.spieltage.length} onClick={drucken}>Drucken</Button>
+                    </>} />
+        {inhalt}
+        {pdfDialog}
+      </div>
+    );
+  }
+  return createPortal(
+    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XL }} resizable
+            footer={<FussLeiste startContent={<Text className="portal-muted portal-small">{hinweis}</Text>}
+                                endContent={<>
+                                  <Button icon="excel-attachment" disabled={!sicht?.spieltage.length} onClick={excel}>Excel</Button>
+                                  <Button icon="print" design="Emphasized" disabled={!sicht?.spieltage.length} onClick={drucken}>Drucken</Button>
+                                  <Button onClick={onClose}>Schließen</Button>
+                                </>} />}>
+      {inhalt}
+      {pdfDialog}
     </Dialog>,
     document.body,
   );
