@@ -20,6 +20,7 @@ export const EINSTELLUNGEN = {
   /** FI-Belege: bisherige oder neue Ansicht (Aufgabenleiste, Seitenbereich) – Umschalter im Kopf der App */
   'fi.ansicht': { schema: z.enum(['bisher', 'neu']), vorgabe: 'bisher' },
   'clubhaus.ansicht': { schema: z.enum(['bisher', 'neu']), vorgabe: 'bisher' },
+  'halle.ansicht': { schema: z.enum(['bisher', 'neu']), vorgabe: 'bisher' },
   /** Favoriten: angepinnte Apps (Pfade aus dem Menü) in der Reihenfolge des Anpinnens – Startseite und Seitenleiste */
   favoriten: { schema: z.array(PFAD).max(24), vorgabe: [] },
   /**

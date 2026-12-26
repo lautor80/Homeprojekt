@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { feld } from '@core/components/Varianten';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AblageDialog } from '@core/ablage';
@@ -19,6 +19,8 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { IconAktionen, iconSpalte } from '@core/components/IconAktionen';
+import { MenuButton } from '@core/components/MenuButton';
+import { useEinstellung } from '@core/benutzerEinstellungen';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { Section } from '@core/components/Section';
 import { Attribute, Attributes } from '@core/components/Attributes';
@@ -40,6 +42,9 @@ import { ZusammenfassenDialog } from './ZusammenfassenDialog';
 import './halle.css';
 import { AnschriftDialog, istPortalKunde, MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
 import { DIALOG_BREITE } from '@core/geraet';
+import { HalleAnsichtKnopf, NaechsterSchritt, RechnungenNeu, VorratKacheln } from './halle/neu/RechnungenNeu';
+import { VORRAT, naechsterSchritt, personZeile, vorratAbfrage, vorratBetrag, vorratKennzahlen, vorratListe, type Vorrat } from './halle/neu/regeln';
+import './halle/neu/neu.css';
 
 /** Filter bleiben beim Wechsel zwischen Seiten erhalten */
 const merk = {
@@ -68,7 +73,20 @@ const RG_SYMBOL: Record<string, { icon: string; klasse: string }> = {
 const GRUPPE_KLASSE: Record<string, string> = { '0': 'ohne', '1': 'offen', '2': 'offen', '3': 'versendet', '4': 'bezahlt', '5': 'teil', '6': 'ausgefallen', '7': 'bezahlt' };
 const ZU_SCHLUESSEL = 'tco.halle.gruppenZu';
 
+/** Bisherige oder neue Ansicht – jeder Benutzer schaltet selbst um (Knopf im Kopf), Vorgabe ist die bisherige */
 export function Hallenabrechnung() {
+  return useEinstellung('halle.ansicht') === 'neu' ? <RechnungenNeu rechnungen={(leiste) => <HallenSeite neu leiste={leiste} />} /> : <HallenSeite />;
+}
+
+/** Arbeitsvorrat der neuen Ansicht bleibt beim Wechsel zwischen Seiten erhalten */
+const merkNeu = { vorrat: 'abrechnen' as Vorrat, suche: '' };
+
+/**
+ * Die Seite in beiden Ansichten: `neu` zeigt statt der Filter den Arbeitsvorrat, eine Liste in Klartext und je Rechnung den
+ * nächsten Schritt (26.12.2026, Torsten: „als neue Version zur Auswahl, die alte Logik und Optik bleibt bestehen“). Daten,
+ * Dialoge und Abläufe sind dieselben – nur die Darstellung unterscheidet sich.
+ */
+function HallenSeite({ neu = false, leiste }: { neu?: boolean; leiste?: ReactNode }) {
   const can = useCan();
   const navigate = useNavigate();
   // Absprung aus anderen Apps (z. B. Sponsoren): ?kunde=NAME&rgnr=JJJJ_nnn öffnet die Person mit der Rechnung – alle Status
@@ -88,6 +106,10 @@ export function Hallenabrechnung() {
   const [sort, setSort] = useState(merk.sort);
   const [zahlweg, setZahlweg] = useState<Zahlweg>(merk.zahlweg);
   const [kunde, setKunde] = useState<string | null>(merk.kunde);
+  /** neue Ansicht: gewählter Arbeitsvorrat und Suche */
+  const [vorrat, setVorrat] = useState<Vorrat>(ziel ? 'erledigt' : merkNeu.vorrat);
+  const [sucheNeu, setSucheNeu] = useState(merkNeu.suche);
+  Object.assign(merkNeu, { vorrat, suche: sucheNeu });
   const [liste, setListe] = useState<{ personen: Person[]; gesamtOffen: number } | null>(null);
   const [detail, setDetail] = useState<PersonDetail | null>(null);
   const [rgnr, setRgnr] = useState<string | null>(ziel);
@@ -125,7 +147,9 @@ export function Hallenabrechnung() {
   const [protokoll, setProtokoll] = useState<Protokoll | null>(null);
 
   Object.assign(merk, { status, von, bis, buchungen: mitBuchungen, suche, sort, kunde, zahlweg });
-  const selQs = qs({ status: status.join(','), von, bis, buchungen: mitBuchungen ? '1' : '0', zahlweg });
+  // neue Ansicht: Der Arbeitsvorrat bestimmt die Auswahl – alles Offene mit Buchungen, Erledigtes erst beim Öffnen. Mit Absprung (?kunde=…&rgnr=…) alle Status.
+  const selQs = neu ? qs(ziel ? { status: '1,2,3,4,5,6,7', buchungen: '1' } : vorratAbfrage(vorrat))
+    : qs({ status: status.join(','), von, bis, buchungen: mitBuchungen ? '1' : '0', zahlweg });
 
   const ladeListe = useCallback(async () => {
     try {
@@ -234,6 +258,14 @@ export function Hallenabrechnung() {
   });
 
   const rechnung = detail?.rechnungen.find((r) => r.rgnr_txt === rgnr) ?? null;
+  // neue Ansicht: Kennzahlen und Liste des Arbeitsvorrats
+  const alle = useMemo(() => liste?.personen ?? [], [liste]);
+  const kennzahlen = useMemo(() => vorratKennzahlen(alle), [alle]);
+  // „Erledigt“ lädt eine andere Auswahl: die Zahlen der übrigen Kacheln bleiben so lange stehen
+  const kennzahlenGemerkt = useRef<typeof kennzahlen | null>(null);
+  if (liste && vorrat !== 'erledigt') kennzahlenGemerkt.current = kennzahlen;
+  const imVorrat = useMemo(() => vorratListe(alle, vorrat, sucheNeu), [alle, vorrat, sucheNeu]);
+  const vorratText = VORRAT.find((v) => v.key === vorrat)!;
 
   const header = (
     <Filters>
@@ -272,10 +304,21 @@ export function Hallenabrechnung() {
   );
 
   return (
-    <AppPage varianten={{ repid: 'tco.halle', ansicht: { status, von, bis, mitBuchungen, suche, sort, zahlweg }, onAnwenden: (a) => { setStatus(feld(a, 'status', status)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setMitBuchungen(feld(a, 'mitBuchungen', mitBuchungen)); setSuche(feld(a, 'suche', suche)); setSort(feld(a, 'sort', sort)); setZahlweg(feld(a, 'zahlweg', '' as Zahlweg)); } }}
-      title="Rechnungen verwalten"
-      header={header}
-      actions={<>
+    <AppPage varianten={neu ? undefined : { repid: 'tco.halle', ansicht: { status, von, bis, mitBuchungen, suche, sort, zahlweg }, onAnwenden: (a) => { setStatus(feld(a, 'status', status)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setMitBuchungen(feld(a, 'mitBuchungen', mitBuchungen)); setSuche(feld(a, 'suche', suche)); setSort(feld(a, 'sort', sort)); setZahlweg(feld(a, 'zahlweg', '' as Zahlweg)); } }}
+      title="Rechnungen verwalten" subtitle={neu ? 'Halle, Winterrunde, Sponsoren, Gutscheine: abrechnen, versenden, Zahlung verfolgen' : undefined}
+      header={neu ? undefined : header}
+      actions={neu ? <>
+        {edit && an('tco.halle.auto') && <Button icon="add-process" design="Emphasized" tooltip="Alle gespielten Buchungen in einem Lauf den Rechnungen zuordnen – mit Vorschau" onClick={() => setAuto(true)}>Alle abrechnen</Button>}
+        {edit && an('tco.halle.sammelrechnung') && <Button icon="create-form" onClick={() => setSammel(true)}>Rechnung ohne Buchung</Button>}
+        {versand && an('tco.halle.sammelversand') && <Button icon="paper-plane" tooltip="Rechnungen „In Bearbeitung“ gesammelt drucken und per E-Mail versenden" onClick={() => setSammelVersand(true)}>Sammelversand</Button>}
+        <MenuButton text="Mehr" items={[
+          { text: 'Hallenpreise', icon: 'lead', onClick: () => navigate('/tco/hallenpreise') },
+          { text: 'EP3 abgleichen', icon: 'synchronize', hidden: !edit || !ep3An, disabled: abgleichLaeuft, onClick: abgleichen },
+          { text: 'EP3-Buchungen importieren', icon: 'upload', hidden: !edit || !ep3An || !importNoetig, onClick: () => setEp3Dlg(true) },
+          { text: 'EP3-Export einlesen (CSV)', icon: 'upload', hidden: !edit || !ep3An || !importNoetig, onClick: () => setCsvAblage(true) },
+        ]} />
+        <HalleAnsichtKnopf nach="bisher" />
+      </> : <>
         {edit && abgleichLaeuft && <BusyIndicator active size="S" title="EP3 wird abgeglichen" />}
         {edit && !abgleichLaeuft && abgleich?.pruefbar && !abgleich.fehlend.length && (
           <ObjectStatus state="Positive" showDefaultIcon title={abgleich.text}>EP3 abgeglichen</ObjectStatus>
@@ -288,12 +331,16 @@ export function Hallenabrechnung() {
         {an('tco.halle.winterkontrolle') && <Button icon="checklist" tooltip="Alle eingesetzten Spieler der Winterhallenrunde: abgerechnet, offen oder ausgelassen – mit Rechnung und Zahler" onClick={() => setWinter(true)}>Kontrolle Winterhallenrunde</Button>}
         {versand && an('tco.halle.sammelversand') && <Button icon="paper-plane" tooltip="Rechnungen „In Bearbeitung“ gesammelt drucken und per E-Mail versenden" onClick={() => setSammelVersand(true)}>Sammelversand</Button>}
         <Button icon="lead" onClick={() => navigate('/tco/hallenpreise')}>Hallenpreise</Button>
+        <HalleAnsichtKnopf nach="neu" />
       </>}
     >
       <AblageDialog open={csvAblage} titel="EP3-Export einlesen (CSV)" onClose={() => setCsvAblage(false)} accept=".csv,.txt,text/csv,text/plain"
                     feldTitel="CSV-Dateien hier ablegen" text="Buchungs- und Kundenexport aus EP3 hierher ziehen oder klicken zum Auswählen – das Ergebnis erscheint als Protokoll."
                     ziel={{ titel: 'Rechnungen verwalten (CSV-Import)', annehmen: (f) => { csvImport(f); } }} />
+      {leiste}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {neu && <VorratKacheln kennzahlen={kennzahlenGemerkt.current} vorrat={vorrat} suche={sucheNeu} setSuche={setSucheNeu}
+                             onWahl={(v) => { setVorrat(v); if (v !== vorrat) { setKunde(null); setRgnr(null); } }} />}
       {edit && abgleich && importNoetig && (
         <MessageStrip design={abgleich.pruefbar ? 'Critical' : 'Information'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
           {abgleich.text}
@@ -309,7 +356,7 @@ export function Hallenabrechnung() {
           masterWidth="26rem" gleicheHoehe
           emptyTitle="Keine Person ausgewählt" emptyText="Links eine Person wählen, um Buchungen und Rechnungen zu bearbeiten."
           onBack={() => { setKunde(null); setRgnr(null); }}
-          masterHead={
+          masterHead={neu ? <Title level="H5">{vorratText.text} <span className="portal-muted">({imVorrat.length})</span></Title> : (
             <FlexBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" style={{ gap: '0.5rem' }}>
               <Title level="H5">Personen <span className="portal-muted">({personen.length})</span></Title>
               <SegmentedButton onSelectionChange={(e) => setSort((e.detail.selectedItems[0] as HTMLElement).dataset.key as typeof sort)}>
@@ -318,8 +365,35 @@ export function Hallenabrechnung() {
                 <SegmentedButtonItem data-key="betrag" selected={sort === 'betrag'}>Betrag</SegmentedButtonItem>
               </SegmentedButton>
             </FlexBox>
-          }
-          master={
+          )}
+          master={neu ? (
+            <List selectionMode="Single" noDataText={liste ? vorratText.leer : 'Wird geladen …'}
+                  onItemClick={(e) => { const k = (e.detail.item as HTMLElement).dataset.kunde; if (k) { setKunde(k); setRgnr(null); } }}>
+              {imVorrat.map((p) => (
+                <ListItemCustom key={p.kunde} data-kunde={p.kunde} selected={p.kunde === kunde} className="portal-hp-eintrag">
+                  <div className="portal-hp">
+                    <div className="portal-hp__kopf">
+                      <span className="portal-hp__name">{p.name}</span>
+                      <span className="portal-hp__summe">{eur(vorratBetrag(p, vorrat))}</span>
+                    </div>
+                    <span className="portal-muted portal-small">{personZeile(p)}</span>
+                    {p.probleme?.map((x) => (
+                      <div key={x.art} className={`portal-hp__problem portal-hp__problem--${x.schwere}`} title={x.text}>
+                        <Icon name={PROBLEM_ICON[x.art]} className="portal-hp__symbol" />
+                        <span>{x.text}</span>
+                      </div>
+                    ))}
+                    {(p.vorkasseOffen ?? 0) > 0 && (
+                      <div className="portal-hp__problem portal-hp__problem--Information">
+                        <Icon name="credit-card" className="portal-hp__symbol" />
+                        <span>{p.vorkasseOffen}× Vorkasse offen – Zahlung läuft</span>
+                      </div>
+                    )}
+                  </div>
+                </ListItemCustom>
+              ))}
+            </List>
+          ) : (
             <List selectionMode="Single" noDataText={liste ? 'Keine Personen in der Selektion' : 'Wird geladen …'}
                   onItemClick={(e) => {
                     // Klick auf einen Gruppenkopf (Auf-/Zuklappen) darf die gewählte Person nicht abwählen
@@ -405,10 +479,10 @@ export function Hallenabrechnung() {
                 );
               })}
             </List>
-          }
+          )}
           detail={detail ? (
             <PersonPanel
-              d={detail} rgnr={rgnr} setRgnr={setRgnr} rechnung={rechnung} edit={edit} versand={versand} tun={tun}
+              neu={neu} d={detail} rgnr={rgnr} setRgnr={setRgnr} rechnung={rechnung} edit={edit} versand={versand} tun={tun}
               onSchliessen={() => { setKunde(null); setRgnr(null); }}
               onPdf={(nr) => setPdf(nr)} onPosition={() => setPosDlg(true)} onMail={(nrs) => setMail(nrs)} onWa={(nrs) => setWa(nrs)}
               onMailtext={(nr) => setMailtext(nr)} onZahlungen={setZahlungen} onVersionen={setVersionen} onConfirm={setConfirm}
@@ -456,6 +530,8 @@ export function Hallenabrechnung() {
 // ===========================================================================
 
 function PersonPanel(props: {
+  /** neue Ansicht: je Rechnung ein Knopf für den nächsten Schritt, Rest im Menü „…“; darüber der nächste Schritt der Person */
+  neu?: boolean;
   d: PersonDetail; rgnr: string | null; setRgnr: (r: string | null) => void; rechnung: Rechnung | null; edit: boolean; versand: boolean;
   tun: (fn: () => Promise<{ text?: string; warnungen?: string[] } | void>) => Promise<void>;
   onSchliessen: () => void; onPdf: (nr: string) => void; onPosition: () => void; onMail: (nrs: string[]) => void; onWa: (nrs: string[]) => void;
@@ -537,7 +613,75 @@ function PersonPanel(props: {
       }),
     },
   ];
-  const rgCols: AnalyticalTableColumnDefinition[] = [
+  // ---- neue Ansicht: ein Knopf je Rechnung, „Abrechnen und senden“ in einem Zug
+  /** Versand auf dem bevorzugten Weg der Person; ohne E-Mail und Mobilnummer bleibt der Ausdruck (Druckvoransicht) */
+  const senden = (nr: string) => {
+    if (d.kanal === 'W' && waAn && k?.mobil) props.onWa([nr]);
+    else if (k?.email) props.onMail([nr]);
+    else if (waAn && k?.mobil) props.onWa([nr]);
+    else props.onPdf(nr);
+  };
+  const sendenText = d.kanal === 'W' && waAn && k?.mobil ? 'per WhatsApp' : k?.email ? 'per E-Mail' : waAn && k?.mobil ? 'per WhatsApp' : 'als Ausdruck';
+  const schrittKnopf = (r: Rechnung) => {
+    const menu = rgMenu(r);
+    const art = naechsterSchritt(r.status, { edit, versand });
+    const gezahlt = menu.find((x) => x.text === 'Gezahlt');
+    const haupt = art === 'senden' ? { text: k?.email || (waAn && k?.mobil) ? 'Senden' : 'Drucken', icon: 'paper-plane', stark: true, onClick: () => senden(r.rgnr_txt) }
+      : art === 'gezahlt' && gezahlt ? { text: 'Gezahlt', icon: 'paid-leave', stark: false, onClick: gezahlt.onClick }
+      : art ? { text: 'Ansehen', icon: 'show', stark: false, onClick: () => props.onPdf(r.rgnr_txt) } : null;
+    const rest = [
+      ...menu.filter((x) => !(haupt && ((haupt.text === 'Gezahlt' && x.text === 'Gezahlt') || (haupt.text === 'Ansehen' && x.text === 'Druckvoransicht')))),
+      { text: 'Dokument in Paperless öffnen', icon: 'pdf-attachment', hidden: !r.doknr, onClick: () => { window.open(`${H}/paperless/${r.doknr}/pdf`, '_blank'); } },
+    ];
+    return (
+      <span className="portal-rv__schritt" onClick={(e) => e.stopPropagation()}>
+        {haupt && <Button design={haupt.stark ? 'Emphasized' : 'Default'} onClick={haupt.onClick}>{haupt.text}</Button>}
+        <MenuButton icon="overflow" design="Transparent" items={rest} />
+      </span>
+    );
+  };
+  const rgColsNeu: AnalyticalTableColumnDefinition[] = [
+    {
+      Header: 'Rechnung', accessor: 'rgnr_txt', minWidth: 150,
+      Cell: ({ row }: Cell) => (
+        <FlexBox direction="Column">
+          <Text style={{ fontWeight: row.original.rgnr_txt === rgnr ? 'bold' : undefined }}>{row.original.rgnr_txt}</Text>
+          <Text className="portal-small portal-muted">{row.original.anzahl} {Number(row.original.anzahl) === 1 ? 'Position' : 'Positionen'} · erstellt {dat(row.original.angelegt_am)}</Text>
+        </FlexBox>
+      ),
+    },
+    {
+      Header: 'Betrag', accessor: 'betrag', width: 130, hAlign: 'End',
+      Cell: ({ row }: Cell) => {
+        const r = row.original as Rechnung;
+        return (
+          <FlexBox direction="Column" alignItems="End">
+            <Text>{eur(r.betrag)}</Text>
+            {r.gezahlt > 0 && r.status !== '4' && <Text className="portal-small portal-muted">{r.betrag - r.gezahlt < 0 ? `überzahlt ${eur(r.gezahlt - r.betrag)}` : `offen ${eur(r.offen)}`}</Text>}
+          </FlexBox>
+        );
+      },
+    },
+    {
+      Header: 'Stand', accessor: 'status', minWidth: 170,
+      Cell: ({ row }: Cell) => {
+        const r = row.original as Rechnung;
+        return (
+          <span>
+            <ObjectStatus state={RG_STATE[r.status]}>
+              {RG_STATUS[r.status]}{r.status === '7' && r.zusammengefasst_in ? ` in ${r.zusammengefasst_in}` : ''}{r.versendet && r.status !== '7' ? ` am ${dat(r.versendet)}` : ''}
+            </ObjectStatus>
+            {(r.aufgenommen ?? []).length > 0 && <Text className="portal-small portal-muted" style={{ display: 'block' }}>enthält {(r.aufgenommen ?? []).map((q) => `${q.rgnr} (${q.name})`).join(', ')}</Text>}
+            {r.mahnstufe && r.offen > 0 && <ObjectStatus state="Negative" title={`${r.mahnstufe} zugestellt am ${dat(r.gemahnt_am)} (App „Mahnwesen“)`} style={{ marginLeft: '0.5rem' }}>{r.mahnstufe}</ObjectStatus>}
+            {r.online && <OnlineTag z={r.online} />}
+          </span>
+        );
+      },
+    },
+    { Header: 'Nächster Schritt', id: 'schritt', width: 190, hAlign: 'End', disableSortBy: true, Cell: ({ row }: Cell) => schrittKnopf(row.original as Rechnung) },
+  ];
+
+  const rgCols: AnalyticalTableColumnDefinition[] = props.neu ? rgColsNeu : [
     { Header: 'Rechnung', accessor: 'rgnr_txt', width: 110, Cell: ({ row }: Cell) => <Text style={{ fontWeight: row.original.rgnr_txt === rgnr ? 'bold' : undefined }}>{row.original.rgnr_txt}</Text> },
     { Header: 'Pos.', accessor: 'anzahl', width: 60, hAlign: 'End' },
     {
@@ -759,6 +903,43 @@ function PersonPanel(props: {
 
   return (
     <div className="portal-stack" style={{ gap: 0 }}>
+      {/* neue Ansicht: der nächste Schritt der Person in Klartext – ganz oben, damit er auch auf dem Handy ohne Rollen zu sehen ist */}
+      {props.neu && (() => {
+        const zielRg = rechnung?.aenderbar && rgEdit ? rechnung.rgnr_txt : null;
+        const offen = d.rechnungen.find((r) => r.status === '1' || r.status === '2');
+        const wartet = d.rechnungen.filter((r) => r.status === '3' || r.status === '5');
+        const summe = vergangene.reduce((x, b) => x + b.betrag, 0);
+        if (edit && vergangene.length > 0 && (!rechnung?.aenderbar || rgEdit)) {
+          const los = async (danach: boolean) => {
+            let nr = '';
+            await tun(async () => {
+              const r = await api.post<{ rgnr_txt: string; text: string }>(`${H}/zuordnen`, { rgnr: zielRg ?? 'NEU', kunde: d.kunde, buchungen: vergangene.map((b) => ({ bid: b.bid, datum: b.datum })) });
+              nr = r.rgnr_txt; setRgnr(nr);
+              return r;
+            });
+            if (danach && nr) senden(nr);
+          };
+          return (
+            <NaechsterSchritt titel={`${vergangene.length} gespielte ${vergangene.length === 1 ? 'Buchung' : 'Buchungen'} abrechnen (${eur(summe)})`}
+                              text={`${zielRg ? `Kommt auf die Rechnung ${zielRg}` : 'Es entsteht eine neue Rechnung'}${versand ? `, danach Versand ${sendenText} mit Voransicht.` : '.'}`}>
+              {versand && <Button design="Emphasized" icon="paper-plane" onClick={() => los(true)}>Abrechnen und senden</Button>}
+              <Button design={versand ? 'Default' : 'Emphasized'} icon="add-process" onClick={() => los(false)}>Nur abrechnen</Button>
+            </NaechsterSchritt>
+          );
+        }
+        if (versand && offen) {
+          return (
+            <NaechsterSchritt titel={`Rechnung ${offen.rgnr_txt} versenden (${eur(offen.betrag)})`} text={`Versand ${sendenText}; die Rechnung wird dabei gedruckt und abgelegt.`}>
+              <Button design="Emphasized" icon="paper-plane" onClick={() => senden(offen.rgnr_txt)}>Senden</Button>
+            </NaechsterSchritt>
+          );
+        }
+        if (wartet.length) {
+          return <NaechsterSchritt ruhig titel={`Wartet auf Zahlung: ${eur(wartet.reduce((x, r) => x + r.offen, 0))}`}
+                                   text={`${wartet.map((r) => r.rgnr_txt).join(', ')} – Zahlungen ordnet der Bankimport zu; bei Barzahlung „Gezahlt“ an der Rechnung.`} />;
+        }
+        return null;
+      })()}
       {/* Objektkopf */}
       <ObjectHeader
         title={d.name}
@@ -867,7 +1048,7 @@ function PersonPanel(props: {
 
       {/* Offene Buchungen */}
       <Section title="Offene Buchungen" count={d.buchungen.length} flush
-               actions={edit && vergangene.length > 0 && (!rechnung?.aenderbar || rgEdit) ? (
+               actions={!props.neu && edit && vergangene.length > 0 && (!rechnung?.aenderbar || rgEdit) ? (
                  <Button icon="add-process" design="Emphasized"
                          onClick={() => zuordnen(rechnung?.aenderbar ? rechnung.rgnr_txt : 'NEU', vergangene)}>
                    {rechnung?.aenderbar ? `Vergangene zu ${rechnung.rgnr_txt} (${vergangene.length})` : `Vergangene auf neue Rechnung (${vergangene.length})`}

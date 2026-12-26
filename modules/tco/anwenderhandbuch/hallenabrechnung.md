@@ -14,6 +14,59 @@ Du findest beide Apps im Menü unter **Tennishalle**.
 
 ![Rechnungen verwalten: links die Personen mit Rechnungen und offenen Buchungen, rechts die gewählte Person (Testdaten)](bilder/hallenabrechnung.png)
 
+## Neue Ansicht
+
+Mit **Neue Ansicht** im Kopf schaltest du auf eine vereinfachte Darstellung um, mit **Bisherige Ansicht** wieder zurück. Das Portal merkt sich deine Wahl auf allen Geräten, andere Benutzer betrifft sie nicht. Gerechnet, gedruckt und versendet wird in beiden Ansichten gleich, es sind dieselben Rechnungen. Die übrigen Abschnitte dieses Kapitels beschreiben die bisherige Ansicht; die Dialoge (Automatisch zuordnen, Rechnung ohne Buchung, Sammelversand, Versand per E-Mail) sind in beiden dieselben.
+
+![Neue Ansicht: oben die Reiter und der Arbeitsvorrat, links die Personen, rechts der nächste Schritt für die gewählte Person (Testdaten)](bilder/halle-neu.png)
+
+Im Kopf stehen nur noch **Alle abrechnen** (der Dialog „Automatisch zuordnen“), **Rechnung ohne Buchung** und **Sammelversand**. Die **Hallenpreise** liegen im Menü **Mehr**.
+
+### Arbeitsvorrat statt Statusnummern
+
+![Die fünf Kacheln des Arbeitsvorrats mit Anzahl der Personen und Betrag (Testdaten)](bilder/halle-neu-vorrat.png)
+
+Die Kacheln sagen, was zu tun ist. Ein Tipp auf eine Kachel zeigt links die Personen dazu, der größte Betrag steht oben.
+
+| Kachel | Wer dort steht |
+| --- | --- |
+| **Abzurechnen** | Personen mit gespielten Buchungen, die noch auf keiner Rechnung stehen |
+| **Zu versenden** | Rechnungen „In Bearbeitung“ oder „Gedruckt“, die noch nicht beim Empfänger sind |
+| **Wartet auf Zahlung** | versendete oder teilbezahlte Rechnungen |
+| **Mit Problem** | Personen, bei denen Anschrift, Kontakt oder Preis fehlen |
+| **Erledigt** | bezahlte, ausgefallene und zusammengefasste Rechnungen, sie werden erst beim Öffnen geladen |
+
+Eine Person kann in mehreren Kacheln stehen, zum Beispiel mit neuen Buchungen und einer versendeten Rechnung. Das Feld **Name oder Rechnungsnummer** sucht in der gewählten Kachel.
+
+### Der nächste Schritt
+
+![Hinweis „Nächster Schritt“ über der Person mit den Knöpfen „Abrechnen und senden“ und „Nur abrechnen“ (Testdaten)](bilder/halle-neu-schritt.png)
+
+Über der gewählten Person steht in einem Satz, was als Nächstes ansteht, und der passende Knopf:
+
+- **Abrechnen und senden** setzt alle gespielten Buchungen auf eine Rechnung und öffnet gleich den Versand auf dem bevorzugten Weg der Person (E-Mail, WhatsApp, sonst die Druckvoransicht). Gesendet wird erst, wenn du im Versanddialog bestätigst.
+- **Nur abrechnen** setzt die Buchungen auf die Rechnung, ohne zu versenden.
+- **Senden** erscheint, wenn eine Rechnung fertig ist und noch nicht versendet wurde.
+- **Wartet auf Zahlung** ist nur ein Hinweis mit dem offenen Betrag.
+
+Gibt es schon eine änderbare Rechnung, kommen die Buchungen dorthin, sonst entsteht eine neue. Künftige Buchungen bleiben offen, bis sie gespielt sind.
+
+![Rechnung mit dem Knopf „Senden“ und dem Menü „…“ mit allen übrigen Aktionen (Testdaten)](bilder/halle-neu-rechnung.png)
+
+In der Tabelle **Rechnungen** hat jede Rechnung genau einen Knopf: **Senden** (ohne E-Mail und Mobilnummer **Drucken**), **Gezahlt** oder **Ansehen**. Alles andere (Druckvoransicht, als versendet markieren, zusammenfassen, wieder eröffnen, Dokument in Paperless) liegt im Menü **…** daneben. Die Spalte **Stand** nennt den Status in Worten.
+
+### Reiter Lastschrift und Winterhallenrunde
+
+![Reiter „Lastschrift“ in der neuen Ansicht: die Hallen-Lastschrift ohne App-Wechsel (Testdaten)](bilder/halle-neu-lastschrift.png)
+
+Die Reiter unter dem Kopf holen zwei Dinge auf dieselbe Seite: **Lastschrift** zeigt die App Hallen-Lastschrift (nur mit dem Recht dazu), **Winterhallenrunde** die Kontrolle Winterhallenrunde (nur wenn die Funktion eingeschaltet ist). Beide arbeiten wie weiter unten beschrieben. Der Menüeintrag **Hallen-Lastschrift** bleibt bestehen.
+
+### Auf dem Handy
+
+![Neue Ansicht auf dem Handy: Kacheln zum Wischen, darunter der nächste Schritt mit großen Knöpfen (Testdaten)](bilder/halle-neu-handy.png)
+
+Auf dem Handy wischst du die Kacheln zur Seite. Nach der Wahl einer Person steht der nächste Schritt ganz oben, mit **Zur Liste** kommst du zurück.
+
 ## Die Seite auf einen Blick
 
 ![Kopf der App „Rechnungen verwalten“ mit den Knöpfen, den Filtern und der Kennzahl „Gesamt offen“ (Testdaten)](bilder/halle-kopf.png)
@@ -275,6 +328,36 @@ Ein Klick auf einen Lauf zeigt seine Rechnungen mit Stand. Dort lädst du die Da
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen*, *bearbeiten* („Buchungen zuordnen, Rechnungen anlegen und bearbeiten“) und *drucken und versenden*.
 
 ![Dialog „Neue Position“: Produkt, Beschreibung, Menge und Einzelpreis](bilder/halle-position.png)
+
+### Ansicht umschalten
+
+- **So geht es:** Im Kopf **Neue Ansicht** wählen, in der neuen Ansicht **Bisherige Ansicht**.
+- **Wer darf:** jeder mit Zugriff auf die App.
+- **Danach:** Das Portal merkt sich die Wahl für dich auf allen Geräten. An den Rechnungen ändert sich nichts.
+
+### Arbeitsvorrat wählen (neue Ansicht)
+
+- **So geht es:** Auf eine der Kacheln **Abzurechnen**, **Zu versenden**, **Wartet auf Zahlung**, **Mit Problem** oder **Erledigt** tippen, bei Bedarf Name oder Rechnungsnummer suchen.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *anzeigen*).
+- **Danach:** Links stehen die Personen dieser Kachel, der größte Betrag zuerst.
+
+### Abrechnen und senden (neue Ansicht)
+
+- **So geht es:** Person wählen, im Hinweis **Nächster Schritt** auf **Abrechnen und senden** oder **Nur abrechnen** tippen.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*; für das Senden zusätzlich *drucken und versenden*).
+- **Danach:** Alle gespielten Buchungen stehen auf der änderbaren Rechnung der Person oder auf einer neuen. Bei **Abrechnen und senden** öffnet sich der Versand auf dem bevorzugten Weg; versendet wird erst nach deiner Bestätigung dort.
+
+### Nächster Schritt an der Rechnung (neue Ansicht)
+
+- **So geht es:** In der Tabelle **Rechnungen** den Knopf **Senden**, **Drucken**, **Gezahlt** oder **Ansehen** wählen; alle übrigen Aktionen im Menü **…**.
+- **Wer darf:** **Senden** und **Drucken** mit dem Recht *drucken und versenden*, **Gezahlt** mit *bearbeiten*, **Ansehen** mit *anzeigen*.
+- **Danach:** Wie bei den gleichnamigen Funktionen weiter unten (Per E-Mail senden, Als gezahlt abschließen, Druckvoransicht).
+
+### Reiter Lastschrift und Winterhallenrunde (neue Ansicht)
+
+- **So geht es:** Unter dem Kopf den Reiter **Lastschrift** oder **Winterhallenrunde** wählen, mit **Rechnungen** zurück.
+- **Wer darf:** **Lastschrift** mit dem Recht der App Hallen-Lastschrift; **Winterhallenrunde**, wenn die Funktion eingeschaltet ist.
+- **Danach:** Du arbeitest in der Hallen-Lastschrift oder der Kontrolle Winterhallenrunde, ohne die App zu wechseln.
 
 ### Vorkasse-Rechnungen im Nachgang finden
 
