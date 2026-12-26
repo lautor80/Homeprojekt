@@ -359,7 +359,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
       {hud.amZug && !hud.gewaehlt && !pause && (
         <div className="tco-tennis__hinweis tco-tennis__hinweis--zug">{hud.aufschlag ? 'Aufschlag wählen und ins Aufschlagfeld tippen' : hud.volley ? 'Volley: Ziel auf der anderen Seite antippen' : 'Schlag wählen und Ziel auf der anderen Seite antippen'}</div>
       )}
-      {hud.stellbar && !hud.ende && !hud.treff && opt.modus !== 'match' && lektion?.ziel !== 'stellung' && <div className="tco-tennis__hinweis tco-tennis__hinweis--klein">Eigene Hälfte antippen: dorthin stellst du dich</div>}
+      {hud.stellbar && !hud.ende && !hud.treff && opt.modus !== 'match' && lektion?.ziel !== 'stellung' && <div className="tco-tennis__hinweis tco-tennis__hinweis--klein">{klein ? 'Deine Hälfte antippen: Dorthin stellst du dich' : 'Eigene Hälfte antippen: dorthin stellst du dich'}</div>}
 
       {/* Anleitung: Aufgabe lesen, dann geht es los */}
       {lektion && !bereit && !fehler && (
