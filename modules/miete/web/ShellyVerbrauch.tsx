@@ -9,7 +9,8 @@ import { dat, heute, M, monatText, Tabelle } from './util';
 
 /**
  * Verbrauch laut Shelly als Diagramm (26.12.2026, Torsten): Tag (Stunden), Woche, Monat, Jahr und alle Jahre, mit den Pfeilen
- * blättern, ein Klick auf eine Säule öffnet den kleineren Zeitraum. Darunter dieselben Werte als Tabelle.
+ * blättern, ein Klick auf eine Säule öffnet den kleineren Zeitraum. Darunter dieselben Werte als Tabelle in
+ * derselben Reihenfolge (aufsteigend nach der Zeit), so knapp beschriftet, dass sie auf ein Handy passt.
  */
 interface Stunde { beginn: string; bezug: number | null; einspeisung: number | null; gemittelt: boolean }
 const ANSICHTEN: [Ansicht, string][] = [['tag', 'Tag'], ['woche', 'Woche'], ['monat', 'Monat'], ['jahr', 'Jahr'], ['jahre', 'Jahre']];
@@ -72,13 +73,14 @@ export function ShellyVerbrauch({ zaehlerId, tage, stundenAb, stand, mitEinspeis
           achsenText={(v) => v.toLocaleString('de-DE')} onKlick={ansicht === 'tag' ? undefined : oeffnen}
           tooltip={(i) => `${name(reihe[i])}: ${reihe[i].bezug === null ? 'nicht gemessen' : `${zahl(reihe[i].bezug!, stellen)} kWh${reihe[i].gemittelt ? ' (teils gemittelt)' : ''}`}`} />
       </div>
-      <Tabelle<Balken> schluessel={(b) => b.key} zeilen={[...gemessen].reverse()} spalten={[
-        { titel: ansicht === 'tag' ? 'Uhrzeit' : ansicht === 'jahr' ? 'Monat' : ansicht === 'jahre' ? 'Jahr' : 'Tag', fest: true, wert: (b) => `${name(b)}${b.key === heute() ? ' (bis jetzt)' : ''}` },
-        { titel: 'Bezug (kWh)', rechts: true, wert: (b) => `${b.gemittelt ? 'Ø ' : ''}${zahl(b.bezug!, stellen)}` },
-        ...(mitEinspeisung ? [{ titel: 'Einspeisung (kWh)', rechts: true, wert: (b: Balken) => zahl(b.einspeisung, stellen) }] : []),
-        ...(ansicht === 'woche' || ansicht === 'monat' ? [{ titel: 'Zählwerk Shelly', rechts: true, wert: (b: Balken) => (b.stand === undefined ? '' : zahl(b.stand, 1)) }] : []),
+      <Tabelle<Balken> schluessel={(b) => b.key} zeilen={gemessen} spalten={[
+        { titel: ansicht === 'tag' ? 'Uhrzeit' : ansicht === 'jahr' ? 'Monat' : ansicht === 'jahre' ? 'Jahr' : 'Tag', fest: true, wert: (b) => (ansicht === 'tag' ? `${+uhr(b.key).slice(0, 2)} – ${+uhr(b.key, 1).slice(0, 2) || 24} Uhr` : b.key === heute() ? 'heute' : b.key.length === 10 ? `${wochentag(b.key)} ${dat(b.key).slice(0, 6)}` : ansicht === 'jahr' ? monatText(b.key).slice(0, -5) : b.key) },
+        { titel: 'Bezug', rechts: true, wert: (b) => `${b.gemittelt ? 'Ø ' : ''}${zahl(b.bezug!, stellen)}` },
+        ...(mitEinspeisung ? [{ titel: 'Einspeisung', rechts: true, wert: (b: Balken) => zahl(b.einspeisung, stellen) }] : []),
+        ...(ansicht === 'woche' || ansicht === 'monat' ? [{ titel: 'Zählwerk', rechts: true, wert: (b: Balken) => (b.stand === undefined ? '' : zahl(b.stand, 1)) }] : []),
         ...(ansicht === 'jahr' || ansicht === 'jahre' ? [{ titel: 'Tage', rechts: true, wert: (b: Balken) => b.tage }] : []),
       ]} />
+      <div className="portal-muted" style={{ fontSize: '0.8rem' }}>Alle Werte in kWh.{ansicht === 'woche' || ansicht === 'monat' ? ' Zählwerk: Stand im Shelly am Ende des Tages.' : ''}</div>
       {gemessen.some((b) => b.gemittelt) && <div className="portal-muted" style={{ fontSize: '0.8rem' }}>Ø: Der Shelly war zeitweise nicht erreichbar. Der Verbrauch dieser Zeit ist gleichmäßig verteilt, die Summe stimmt.</div>}
     </>}
     {!gemessen.length && !st.loading && <div className="portal-muted" style={{ padding: '1rem 0' }}>
