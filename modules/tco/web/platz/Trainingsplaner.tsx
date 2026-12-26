@@ -52,6 +52,8 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
   const [zug, setZug] = useState<Zug | null>(null);
   const [tag, setTag] = useState(() => ((new Date().getDay() + 6) % 7) + 1);
   const raster = useRef<HTMLDivElement>(null);
+  /** nach dem Ziehen folgt noch ein Klick – der öffnet nichts. Der Klick selbst sagt nicht überall, ob er vom Finger kommt (iPhone) */
+  const gezogen = useRef(false);
   const klein = useKlein();
   const darfTermine = useCan()('tco.platz:abotermine');
   const laden = () => api.get<Plan>(`${PL}?art=${art}${saison ? `&saison=${saison}` : ''}`).then((x) => { setP(x); setFehler(null); }).catch((e) => setFehler((e as Error).message));
@@ -82,6 +84,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
   // ---- Ziehen mit der Maus (am Touchgerät rollt die Seite; dort ändert der Dialog die Zeiten)
   const pxJeMinute = () => (raster.current?.querySelector('.portal-tp__spalte')?.getBoundingClientRect().height ?? 1) / (schluss - beginn);
   const runter = (k: Kachel, artZug: Zug['art']) => (e: PointerEvent<HTMLElement>) => {
+    gezogen.current = false;
     if (e.pointerType === 'touch' || e.button !== 0 || !k.block) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -91,6 +94,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
     if (!zug) return;
     const bewegt = zug.bewegt || Math.abs(e.clientY - zug.startY) > 5 || Math.abs(e.clientX - zug.startX) > 5;
     if (!bewegt) return;
+    gezogen.current = true;
     const delta = Math.round((e.clientY - zug.startY) / pxJeMinute() / RASTER) * RASTER;
     if (zug.art === 'dehnen') { setZug({ ...zug, bewegt, bis: Math.min(schluss, Math.max(zug.startVon + RASTER, zug.startBis + delta)) }); return; }
     const dauer = zug.startBis - zug.startVon;
@@ -101,8 +105,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
   const hoch = (b: Block) => () => {
     const z = zug;
     setZug(null);
-    if (!z) return;
-    if (!z.bewegt || (z.tag === z.vonTag && z.von === z.startVon && z.bis === z.startBis)) { if (!z.bewegt) oeffnen(b); return; }
+    if (!z?.bewegt || (z.tag === z.vonTag && z.von === z.startVon && z.bis === z.startBis)) return;
     const t = trainingAus(b, p.bloecke);
     const n = verschieben(t, t.zeitraeume.findIndex((x) => x.id === b.id), { vonTag: z.vonTag, tag: z.tag, zeit_von: uhr(z.von), zeit_bis: uhr(z.bis) }, p.heute);
     setForm({ t: n, hinweis: `Neu: ${WT_LANG[z.tag]} ${uhr(z.von)}–${uhr(z.bis)} Uhr (bisher ${WT_LANG[z.vonTag]} ${uhr(z.startVon)}–${uhr(z.startBis)} Uhr).${b.datum_von <= p.heute ? ' Das Training läuft schon, darum gilt die Änderung ab morgen in einem eigenen Zeitraum.' : ''} Gesichert wird erst mit „Sichern“.` });
@@ -134,7 +137,7 @@ export function Trainingsplaner({ aktion }: { aktion: Aktion }) {
     return (
       <button key={k.schluessel} type="button" className={`portal-tp__block portal-tp__block--${klasse}${z ? ' portal-tp__block--zug' : ''}`} style={stil} title={z ? undefined : text} aria-label={text}
               onPointerDown={runter(k, 'schieben')} onPointerMove={bewegen} onPointerUp={hoch(b)} onPointerCancel={() => setZug(null)}
-              onClick={(e) => { if (e.detail === 0 || (e.nativeEvent as unknown as globalThis.PointerEvent).pointerType === 'touch') oeffnen(b); }}>
+              onClick={() => { if (gezogen.current) gezogen.current = false; else oeffnen(b); }}>
         <b>{b.konflikte.length ? '⚠ ' : ''}{b.gruppe || b.bezeichnung}</b>
         <span>{z ? `${uhr(von)}–${uhr(bis)}` : wer.length ? wer.join(', ') : 'ohne Trainer'}</span>
         {(platzText(b.plaetze) || teil || b.entwurf) && <span>{[b.entwurf ? 'Entwurf' : '', platzText(b.plaetze), teil ? `${dat(b.datum_von).slice(0, 6)}–${dat(b.datum_bis).slice(0, 6)}` : ''].filter(Boolean).join(' · ')}</span>}
