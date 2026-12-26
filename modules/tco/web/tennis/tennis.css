@@ -116,7 +116,6 @@
   .tco-tennis[data-tipp="true"] .tco-tennis__hinweis--zug { display: none; }
   .tco-tennis__hinweis { bottom: 5.25rem; font-size: 0.75rem; }
   .tco-tennis__coach .tco-tennis__karte { font-size: 0.8125rem; padding: 0.5rem; }
-  .tco-tennis__hinweis--klein { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tco-tennis__frist > div { transition: none; } }
 

@@ -187,6 +187,7 @@ Beim **Aufschlag** wählst du **Gerade**, **Slice** oder **Kick** und tippst ins
 - **Ampel:** Der Coach zeigt nur die Ampel. Tippst du darauf, klappt der Text mit Aufgabe und Schwerpunkt auf. Ein zweites Tippen klappt ihn wieder zu.
 - **Empfehlung:** Mit dem Lampen-Knopf stehen bis zu zwei Empfehlungen in einer Zeile über der Schlagwahl. Antippen spielt sie.
 - **Treffen:** Der Knopf **Treffen** steht rechts unten neben dem Platz.
+- **Ins Feld gehen:** Tippe vor deinem Schlag auf **Ans Netz**, dann rückt deine Figur nach dem Schlag auf. Oder tippe nach deinem Schlag, solange der Ball unterwegs ist, auf deine eigene Hälfte: Dorthin stellt sich deine Figur. Unter dem Platz steht dann der Hinweis „Deine Hälfte antippen“. Das geht auf jedem Schwierigkeitsgrad.
 - **Vollbild:** Den Knopf gibt es auf dem Handy nicht, der Platz füllt den Bildschirm von selbst.
 
 ### Match
