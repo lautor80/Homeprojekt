@@ -1,6 +1,6 @@
 # Kontrolle Winterhallenrunde
 
-**Wo:** Tennishalle → Rechnungen verwalten, Menü **Mehr → Kontrolle Winterhallenrunde** (Funktion `tco.halle.winterkontrolle`, Recht `tco.halle:display`).
+**Wo:** Tennishalle → Rechnungen verwalten, Schaltfläche **Kontrolle Winterhallenrunde** (Funktion `tco.halle.winterkontrolle`, Recht `tco.halle:display`).
 
 Die Kontrolle zeigt **alle eingesetzten Spieler** der eigenen Mannschaften in der Winterhallenrunde (1.10. bis 30.4.) – auch gemeldete
 Spieler, die **kein Mitglied** sind (gekennzeichnet). Spieler des Gegners und Jugendmannschaften erscheinen nie (dieselbe Logik wie

@@ -16,11 +16,11 @@ Du findest beide Apps im Menü unter **Tennishalle**.
 
 ## Die Seite auf einen Blick
 
-![Kopf der App „Rechnungen verwalten“ mit den drei Knöpfen für den Alltag, dem geöffneten Menü „Mehr“ und den Filtern (Testdaten)](bilder/halle-kopf.png)
+![Kopf der App „Rechnungen verwalten“ mit den Knöpfen, den Filtern und der Kennzahl „Gesamt offen“ (Testdaten)](bilder/halle-kopf.png)
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf rechts | **Automatisch zuordnen**, **Rechnung ohne Buchung**, **Sammelversand** und das Menü **Mehr** mit **Kontrolle Winterhallenrunde** und **Hallenpreise** |
+| Kopf rechts | Abgleich mit dem früheren Buchungssystem EP3 (Symbol mit den zwei Pfeilen, ohne Bedeutung, seit EP3 abgeschaltet ist), **Automatisch zuordnen**, **Rechnung ohne Buchung**, **Kontrolle Winterhallenrunde**, **Sammelversand**, **Hallenpreise**. Bei wenig Platz wandern die hinteren Knöpfe in das Menü **…** |
 | Filter | **Status** der Rechnungen, **Druckdatum**, **Person / Rechnung**, **Zahlweg**, Schalter **Offene Buchungen**, Kennzahl **Gesamt offen** |
 | Links | Liste **Personen**, sortierbar nach **Buchungen**, **Name** oder **Betrag** |
 | Rechts | die gewählte Person: Kopfdaten, **Rechnungen**, **Positionen**, **Teilzahlungen**, **Offene Buchungen**, **Irrelevant gesetzte Buchungen** |
@@ -203,8 +203,6 @@ Für Rechnungen ohne Hallenbuchung, z. B. die Teilnahme an der Winterhallenrunde
 
 ## Kontrolle Winterhallenrunde
 
-Du öffnest sie über **Mehr → Kontrolle Winterhallenrunde**.
-
 Zeigt alle eingesetzten Spieler der eigenen Mannschaften (auch Spielgemeinschaft und Nichtmitglieder) in der gewählten **Saison**: Spieltage, Einzel, Doppel, abgerechnet, offen, ausgelassen und Richtpreis. Ein grüner Haken heißt: alle Rechnungen bezahlt. Filter: **Mannschaften**, **nur offene**, **nur Nichtmitglieder**. Ein Klick auf einen Spieler zeigt seine Einsätze mit Rechnung und Zahler. **Drucken** erzeugt die Liste als PDF für die Mannschaftsführer, **Excel** als Tabelle. Von hier aus springst du in **Rechnung ohne Buchung**, um offene Spieler abzurechnen.
 
 ![Kontrolle Winterhallenrunde: fehlende Spielberichte, Kennzahlen und alle Einsätze je Spieler, grüner Haken = alles bezahlt (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/halle-winterhallenrunde.png)
@@ -241,7 +239,7 @@ Für alle Rechnungen im Status **In Bearbeitung** auf einmal.
 
 ## Hallenpreise
 
-**Mehr → Hallenpreise** springt zu den Preisen der Halle je Zeitraum, Wochentag und Uhrzeit. Siehe [Konten, Produkte und Preise](kapitel:tco-konten-produkte).
+**Hallenpreise** springt zu den Preisen der Halle je Zeitraum, Wochentag und Uhrzeit. Siehe [Konten, Produkte und Preise](kapitel:tco-konten-produkte).
 
 ![Hallenpreise als Wochenplan: Preisgruppe und Zeitraum wählen, Preise der Gruppe links, Belegung des Wochenplans rechts](bilder/hallenpreise-wochenplan.png)
 
@@ -388,7 +386,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Buchungen importieren und abgleichen
 
-- **So geht es:** Nur noch, wenn die Funktion **EP3-Import** unter **Administration → Einstellungen → Funktionen** eingeschaltet ist (im Verein seit Dezember 2026 aus). Dann erscheint im Kopf das Symbol mit den zwei Pfeilen und gleicht mit dem Buchungssystem ab. Fehlen Buchungen, erscheinen **Importieren** (Dialog **Importieren: EP3-Buchungen (n8n)**: Standard 18 Monate oder **Ab Datum nachladen**) und **CSV-Datei** (Datei aus einem Export hochladen). Ist die Funktion aus, siehst du keinen dieser Knöpfe.
+- **So geht es:** Nur noch, wenn die Funktion **EP3-Import** unter **Administration → Einstellungen → Funktionen** eingeschaltet ist (im Verein seit Dezember 2026 aus). Dann gleicht das Symbol mit den zwei Pfeilen mit dem Buchungssystem ab. Fehlen Buchungen, erscheinen **Importieren** (Dialog **Importieren: EP3-Buchungen (n8n)**: Standard 18 Monate oder **Ab Datum nachladen**) und **CSV-Datei** (Datei aus einem Export hochladen). Ist die Funktion aus, erscheinen **Importieren** und **CSV-Datei** nicht.
 - **Wer darf:** Recht *bearbeiten*.
 - **Danach:** Fehlende Buchungen werden übernommen; der Hinweis zeigt neu angelegte Kunden und ergänzte Buchungen. Bestehende Buchungen werden nicht doppelt angelegt.
 

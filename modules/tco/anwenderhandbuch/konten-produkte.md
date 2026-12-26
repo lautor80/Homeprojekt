@@ -86,7 +86,7 @@ Die Preise der Halle hängen von Wochentag und Uhrzeit ab.
 3. Im **Wochenplan** stehen die Preise als farbige Blöcke je Tag. Klicke in einen Tag, um einen Block anzulegen, oder auf einen Block, um ihn zu ändern: **Preis**, **Von**, **Bis**. Mit **Übernehmen auf** **Mo–Fr**, **Sa/So** oder **alle Tage** kopierst du ihn; vorhandene Zuordnungen in dieser Zeit werden ersetzt. **Löschen** entfernt den Block, **Fertig** schließt.
 4. Klicke oben **Prüfen**. Erst wenn die Prüfung keine Fehler meldet, ist **Speichern** frei. Änderst du danach noch etwas, prüfe erneut.
 
-Der Eintrag **Mehr → Hallenpreise** in der App [Rechnungen verwalten](kapitel:tco-hallenabrechnung) führt direkt hierher.
+Der Knopf **Hallenpreise** in der App [Rechnungen verwalten](kapitel:tco-hallenabrechnung) führt direkt hierher.
 
 ### Speisen und Gästepreise (Sortiment der Theke)
 
