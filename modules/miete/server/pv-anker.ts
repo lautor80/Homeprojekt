@@ -91,16 +91,18 @@ export async function ankerAbrufen(o: number, opt: { von?: string; maxTage?: num
   const c = await lesen(o);
   if (!c) throw new BusinessError('Für dieses Haus ist kein Anker-Zugang hinterlegt.');
   const heute = opt.heute ?? tagHeute();
-  const gestern = plusTage(heute, -1);
+  // nur bis zum Abbau (Einstellungen des Hauses)
+  const [{ pv_bis }] = await sql<{ pv_bis: string | null }[]>`select pv_bis::text as pv_bis from miete.objekt where id = ${o}`;
+  const gestern = plusTage(heute, -1), letzterTag = pv_bis && pv_bis < gestern ? pv_bis : gestern;
   const [{ letzter }] = await sql<{ letzter: string | null }[]>`select max(datum)::text as letzter from miete.pv_tage where objekt_id = ${o}`;
   const fruehest = plusTage(heute, -(opt.maxTage ?? ANKER_MAX_TAGE));
   let von = opt.von ?? (letzter ? plusTage(letzter, 1) : fruehest);
   if (von < fruehest) von = fruehest;
   try {
-    if (von > gestern) { await sql`update miete.pv_anker set letzter_abruf = now(), letzter_fehler = null where objekt_id = ${o}`; return null; }
+    if (von > letzterTag) { await sql`update miete.pv_anker set letzter_abruf = now(), letzter_fehler = null where objekt_id = ${o}`; return null; }
     const anderes = c.site_id ? (await vergeben(o)).get(c.site_id) : undefined;
     if (anderes) throw schonVergeben(anderes);
-    const teile = abschnitte(von, gestern);
+    const teile = abschnitte(von, letzterTag);
     let tage = 0, gespeichert = 0;
     await mitAnmeldung(c, opt.holen, async (t) => {
       const site = await siteFuer(c, t, opt.holen);
@@ -115,7 +117,7 @@ export async function ankerAbrufen(o: number, opt: { von?: string; maxTage?: num
       }
     });
     await sql`update miete.pv_anker set letzter_abruf = now(), letzter_fehler = null where objekt_id = ${o}`;
-    return { von, bis: gestern, tage, gespeichert };
+    return { von, bis: letzterTag, tage, gespeichert };
   } catch (e) {
     await sql`update miete.pv_anker set letzter_fehler = ${(e as Error).message.slice(0, 500)} where objekt_id = ${o}`;
     throw e instanceof AnkerFehler ? new BusinessError(e.message) : e;
@@ -233,7 +235,7 @@ export function pvAnkerRoutes(app: App) {
 
   /** Verbindung testen: anmelden, Anlagen zeigen (mit dem Haus, dem sie schon zugeordnet sind), Werte von gestern der zugeordneten Anlage – ordnet nichts zu */
   app.post('/pv/anker/test', { preHandler: requireAuth(R.edit) }, async (req) => {
-    const o = await hausId(req);
+    const o = pvHaus(await hausVon(req));
     const c = await lesen(o);
     if (!c) throw new BusinessError('Zuerst den Zugang sichern.');
     try {
@@ -255,7 +257,7 @@ export function pvAnkerRoutes(app: App) {
 
   /** Jetzt abrufen: die letzten 14 Tage (längere Lücken füllt der Job mit Pausen) */
   app.post('/pv/anker/abruf', { preHandler: requireAuth(R.edit) }, async (req) => {
-    const o = await hausId(req);
+    const o = pvHaus(await hausVon(req));
     const r = await ankerAbrufen(o, { maxTage: 14 });
     return r ?? { von: null, bis: null, tage: 0, gespeichert: 0 };
   });

@@ -9,7 +9,7 @@ import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { hausLesen, kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
 import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
-import { pvErfahrungAb, pvImJahr, pvZeit } from './pv.js';
+import { pvImJahr, pvVergleichbar, pvZeit } from './pv.js';
 import { K } from './paperless.js';
 import { anlagenRoutes, dateiBody, dateiInhalt } from './anlagen.js';
 import { dauerkostenKonflikt } from './dauerkosten-routes.js';
@@ -104,7 +104,7 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
   const zeit = pvZeit(await hausLesen(o));
   const pv = !zeit ? [] : await sql<{ monat: string; genutzt: number; erster: string }[]>`
     select to_char(datum, 'YYYY-MM') as monat, sum(genutzt)::float8 as genutzt, min(min(datum)) over ()::text as erster
-      from miete.pv_tage where objekt_id = ${o} group by 1 order by 1`;
+      from miete.pv_tage where objekt_id = ${o} and datum <= ${zeit.bis ?? '9999-12-31'} group by 1 order by 1`;
   const pvLauf = zeit && { ...zeit, seit: zeit.seit ?? pv[0]?.erster ?? null };
   const pvMonat = new Map(pv.map((x) => [x.monat, x.genutzt]));
   /** Trend des Zählers im Jahr: eigenes Saisonprofil + Standardprofil + aktuelle Entwicklung (trend.ts) */
@@ -123,10 +123,9 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
     const art = profilArt(z.art, z.bezeichnung);
     const m = monateAusAblesungen(fort.get(z.id)?.staende ?? preisStaende(z), STANDARD[art]);
     if (!m) continue;
-    // Haushaltsstrom mit Balkonkraftwerk: Erfahrung erst ab dem ersten vollen Jahr nach dem Einbau; Einspeisezähler nicht
+    // Haushaltsstrom mit Balkonkraftwerk: Erfahrung nur aus Jahren mit demselben Stand (ganz mit oder ganz ohne); Einspeisezähler nicht
     const mitPv = !!pvLauf && z.art === 'strom' && art === 'strom' && !/einspeis/i.test(z.bezeichnung);
-    const abJahr = mitPv ? pvErfahrungAb(pvLauf, jahr) : undefined;
-    const t = trendRechnen(m, art, jahr, { plan: plan === null ? null : Number(plan), abJahr });
+    const t = trendRechnen(m, art, jahr, { plan: plan === null ? null : Number(plan), taugt: mitPv ? (j) => pvVergleichbar(pvLauf, j, jahr) : undefined });
     // Teil der Monatswerte, der nicht abgelesen, sondern mit dem Shelly fortgeschrieben ist – im Diagramm heller
     const abgelesen = fort.has(z.id) ? monateAusAblesungen(preisStaende(z), STANDARD[art])?.werte ?? new Map<string, number>() : null;
     const shellyTeil = abgelesen && t.monate.map((x) => Math.max(0, (x.ist ?? 0) - (abgelesen.get(`${jahr}-${String(x.monat).padStart(2, '0')}`) ?? 0)));

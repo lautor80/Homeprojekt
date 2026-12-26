@@ -140,11 +140,14 @@ export const pvZeit = (h: { pv: boolean; pv_seit: string | null; pv_bis: string 
 /** Lief es in diesem Jahr (auch nur zeitweise)? */
 export const pvImJahr = (z: PvZeit | null, jahr: number): boolean => !!z && (!z.seit || +z.seit.slice(0, 4) <= jahr) && (!z.bis || +z.bis.slice(0, 4) >= jahr);
 /**
- * Erstes Jahr, dessen Netzbezug als Erfahrung für `jahr` taugt: Mit Balkonkraftwerk zählen nur volle Jahre mit ihm, nach dem Abbau
- * nur Jahre danach. undefined = keine Grenze (keins vorhanden oder vor dem Einbau).
+ * Taugt der Netzbezug des Jahres `j` als Erfahrung für `jahr`? Nur, wenn beide ganz mit oder ganz ohne Balkonkraftwerk liefen. Das Jahr
+ * des Einbaus oder Abbaus ist gemischt und mit keinem vergleichbar.
  */
-export function pvErfahrungAb(z: PvZeit | null, jahr: number): number | undefined {
-  if (z?.bis && +z.bis.slice(0, 4) < jahr) return +z.bis.slice(0, 4) + 1;
-  if (!z?.seit || +z.seit.slice(0, 4) > jahr) return undefined;
-  return +z.seit.slice(0, 4) + (z.seit.slice(5) > '01-01' ? 1 : 0);
+export function pvVergleichbar(z: PvZeit | null, j: number, jahr: number): boolean {
+  if (!z) return true;
+  const stand = (x: number) => {
+    if (!pvImJahr(z, x)) return 'ohne';
+    return (!z.seit || z.seit <= `${x}-01-01`) && (!z.bis || z.bis >= `${x}-12-31`) ? 'mit' : 'gemischt';
+  };
+  return stand(jahr) !== 'gemischt' && stand(j) === stand(jahr);
 }

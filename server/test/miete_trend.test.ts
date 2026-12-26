@@ -83,7 +83,7 @@ test('Erfahrung erst ab einem Jahr (Balkonkraftwerk eingebaut), ohne eigenes Jah
   const ab = [{ datum: '2022-12-31', stand: 0 }, { datum: '2023-12-31', stand: 3000 }, { datum: '2024-12-31', stand: 6000 }, { datum: '2025-03-31', stand: 6600 }];
   const m = monateAusAblesungen(ab, STANDARD.strom)!;
   assert.deepEqual(trendRechnen(m, 'strom', 2025).erfahrungsjahre, [2023, 2024]);
-  const t = trendRechnen(m, 'strom', 2025, { abJahr: 2025 });
+  const t = trendRechnen(m, 'strom', 2025, { taugt: (j) => j >= 2025 });
   assert.deepEqual(t.erfahrungsjahre, []);
   assert.deepEqual(t.profil, STANDARD.strom);
   assert.equal(t.spanne, null);

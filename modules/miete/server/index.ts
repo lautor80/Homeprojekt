@@ -333,7 +333,8 @@ const mod: ServerModule = {
               from miete.zugriff z join core.users u on u.id = z.user_id where z.objekt_id = ${o} order by u.display_name`,
         sql`select u.id::text as id, u.display_name as name, u.username, u.active as aktiv,
                    exists (select 1 from core.user_roles ur where ur.user_id = u.id and ur.role_id = ${ROLLE_MIETER}) as mieter,
-                   exists (select 1 from miete.zugriff z where z.user_id = u.id and z.objekt_id = ${o}) as eingetragen
+                   exists (select 1 from miete.zugriff z where z.user_id = u.id and z.objekt_id = ${o}) as eingetragen,
+                   (select count(distinct z.objekt_id)::int from miete.zugriff z where z.user_id = u.id) as haeuser
               from core.users u order by u.display_name`,
         sql`select distinct user_id::text as user_id from miete.zugriff`,
         benutzerMitRecht(P.ablesungEdit), benutzerMitRecht(P.zaehlerEdit), benutzerMitRecht(P.stammEdit), benutzerMitRecht(MEINE),
@@ -345,13 +346,15 @@ const mod: ServerModule = {
         else if (r.einheit_id == null) e.ganzesHaus = true; else e.einheiten.push(r.einheit_id);
       }
       const b = new Set([...beschraenkt.map((x) => x.user_id as string), ...mieter]); // Mieter sehen ohne Eintrag nichts
-      const liest = new Set([...ableser, ...zaehlerPfleger]), pflegt = new Set(pfleger);
+      const meine = new Set(mieter), liest = new Set([...ableser, ...zaehlerPfleger]), pflegt = new Set(pfleger);
       return {
         eintraege: [...je.values()].map((e) => ({ ...e, liestAb: liest.has(e.user_id) })),
         // zur Auswahl: die Rolle Mieter (25.12.2026, Torsten) und wer Zählerstände erfassen darf, z. B. der Hausmeister (26.12.2026) – nicht,
         // wer die Vermietung selbst pflegt: Der sähe danach die anderen Häuser nicht mehr. Wer schon eingetragen ist, bleibt änderbar
         benutzer: benutzer.filter((u) => u.eingetragen || (u.aktiv && !pflegt.has(u.id as string) && (u.mieter || liest.has(u.id as string))))
-          .map((u) => ({ id: u.id, name: u.name, username: u.username, liestAb: liest.has(u.id as string), beschraenkt: b.has(u.id as string) })),
+          .map((u) => ({ id: u.id, name: u.name, username: u.username, liestAb: liest.has(u.id as string), beschraenkt: b.has(u.id as string),
+            // ohne diesen Eintrag wieder für alle Häuser frei – nie für Mieter
+            befreibar: !!u.eingetragen && u.haeuser === 1 && !u.mieter && !meine.has(u.id as string) })),
         // ohne Eintrag: alle Häuser
         frei: benutzer.filter((u) => u.aktiv && liest.has(u.id as string) && !b.has(u.id as string)).map((u) => u.name as string),
       };
@@ -361,11 +364,14 @@ const mod: ServerModule = {
       const { userId } = z.object({ userId: z.string().uuid('Benutzer ungültig') }).parse(req.params);
       const b = z.object({ ganzesHaus: z.boolean().default(false), einheiten: z.array(z.coerce.number().int().positive()).max(100).default([]),
         // Mieter: nur die Zeit ihres Mietverhältnisses, auf Wunsch bis zu einem Tag
-        mietverhaeltnisse: z.array(z.object({ vertrag_id: z.coerce.number().int().positive(), gesperrt_ab: datumOpt })).max(100).default([]) }).parse(req.body);
+        mietverhaeltnisse: z.array(z.object({ vertrag_id: z.coerce.number().int().positive(), gesperrt_ab: datumOpt })).max(100).default([]),
+        // letzten Eintrag bewusst entfernen: danach sieht der Benutzer alle Häuser (z. B. ein Hausmeister)
+        alleHaeuser: z.boolean().default(false) }).parse(req.body);
       if (userId === req.user?.id) throw new BusinessError('Den eigenen Zugriff kann man nicht beschränken – sonst sähe man die übrigen Häuser nicht mehr.');
       const o = await hausId(req);
-      const [u] = await sql`select display_name from core.users where id = ${userId}`;
+      const [u] = await sql`select display_name, exists (select 1 from core.user_roles ur where ur.user_id = u.id and ur.role_id = ${ROLLE_MIETER}) as mieter from core.users u where id = ${userId}`;
       if (!u) throw new BusinessError('Benutzer nicht gefunden.', 404);
+      if (b.alleHaeuser && (u.mieter || (await benutzerMitRecht(MEINE)).includes(userId))) throw new BusinessError(`${u.display_name} ist Mieter und darf nicht alle Häuser sehen.`);
       for (const e of b.einheiten) await imHaus('einheiten', e, o);
       const vs = await vertraegeLesen(o);
       const mv = [...new Map(b.mietverhaeltnisse.map((m) => [m.vertrag_id, m])).values()].map((m) => {
@@ -383,12 +389,12 @@ const mod: ServerModule = {
         }
         // ohne jeden Eintrag wäre der Benutzer wieder unbeschränkt – das nie still, sondern über die Rolle
         const [{ n }] = await tx`select count(*)::int as n from miete.zugriff where user_id = ${userId}`;
-        if (!n) throw new BusinessError(`Das ist der letzte Zugriff von ${u.display_name} – ohne Eintrag sähe er alle Häuser. Um ihm die Vermietung ganz zu nehmen, die Rolle entziehen.`);
+        if (!n && !b.alleHaeuser) throw new BusinessError(`Das ist der letzte Zugriff von ${u.display_name} – ohne Eintrag sähe er alle Häuser. Um ihm die Vermietung ganz zu nehmen, die Rolle entziehen.`);
       });
       const text = b.ganzesHaus ? `${u.display_name} darf auf das ganze Haus zugreifen.`
         : b.einheiten.length ? `${u.display_name} ist in diesem Haus auf ${b.einheiten.length === 1 ? 'eine Wohnung' : `${b.einheiten.length} Wohnungen`} beschränkt.`
           : mv.length ? `${u.display_name} sieht nur ${mv.length === 1 ? `das Mietverhältnis ${mv[0].name}` : `${mv.length} Mietverhältnisse`}.`
-            : `${u.display_name} hat keinen Zugriff mehr auf dieses Haus.`;
+            : b.alleHaeuser ? `${u.display_name} sieht wieder alle Häuser.` : `${u.display_name} hat keinen Zugriff mehr auf dieses Haus.`;
       return { text };
     });
 

@@ -1062,7 +1062,7 @@ ui5-busy-indicator { max-width: 100%; }
 
 /* App als Reiter in einer anderen App (#232, S1): ohne eigenen Seitenrahmen */
 /* Filter der eingebetteten App über ihrem Inhalt */
-.portal-eingebettet__filter { margin-bottom: 1rem; }
+.portal-objekt .portal-eingebettet__filter { margin-bottom: 1rem; }
 .portal-eingebettet__kopf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
 /* App „Schnittstellen“: je Bereich ein Block innerhalb eines Reiters */
 .portal-schnitt__bereich { margin: 1.25rem 0 0.5rem; padding-bottom: 0.25rem; border-bottom: 2px solid var(--sapGroup_TitleBorderColor); font-weight: bold; color: var(--sapGroup_TitleTextColor); }
@@ -1370,6 +1370,7 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
 
 /* Vermietung „Alle Häuser“: je Haus eine Karte, darin wenige Zeilen Text links, Wert rechts */
 .portal-hauskarten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.portal-hauskarten__stand { padding: 0 1rem 1rem; cursor: pointer; }
 .portal-hausstand { margin: 0; }
 .portal-hausstand > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; }
 .portal-hausstand > div + div { border-top: 1px solid var(--sapList_BorderColor); }

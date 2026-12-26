@@ -23,8 +23,8 @@ apiKoepfe(M, (): Record<string, string> => (gewaehlt ? { 'x-miete-haus': String(
 export const zuletztGewaehlt = () => gewaehlt;
 
 function merken(id: number | null) {
-  if (id === gewaehlt) return;
   gewaehlt = id;
+  // auch ein unverändertes Haus festhalten: ein neuer Tab hat es nur aus der gemeinsamen Vorgabe und verlöre es beim Neuladen
   try {
     if (id) { sessionStorage.setItem(K, String(id)); localStorage.setItem(K, String(id)); }
   } catch { /* privater Modus */ }

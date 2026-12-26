@@ -107,7 +107,7 @@ function BalkonkraftwerkInhalt() {
               <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
                 {top ? `Bester Tag ${jahr}: ${kwh(top.erzeugung, 1)} am ${dat(top.datum)}. ` : ''}{`CO₂ vermieden seit Beginn: ${kg(co2)}. `}
                 {daten?.strompreis ? `Ersparnis = selbst genutzter Solarstrom × Arbeitspreis des Stromvertrags am Tag${ctAktuell !== null ? ` (zuletzt ${ctAktuell.toLocaleString('de-DE')} ct/kWh)` : ''}${daten.preisGeschaetzt ? `; für ${daten.preisGeschaetzt} Tage ohne laufenden Vertrag mit dem nächstgelegenen Preis` : ''}.`
-                  : 'Für die Ersparnis unter „Versorgungsverträge“ einen Stromvertrag dieses Hauses mit Arbeitspreis anlegen.'}
+                  : 'Für die Ersparnis unter „Kosten → Verträge“ einen Stromvertrag dieses Hauses mit Arbeitspreis anlegen.'}
               </div>
             </Section>
           ) },

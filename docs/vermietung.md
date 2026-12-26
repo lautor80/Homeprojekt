@@ -62,7 +62,7 @@ Stand 26.12.2026 (Torsten: Der Wechsel zwischen den Häusern in jeder App und ac
 Stand 20.12.2026 (Torsten): Neben dem vermieteten Haus lassen sich weitere Häuser anlegen, z. B. das **eigene Wohnhaus**, in
 dem keine Mieter wohnen. Es dient nur der **Dokumentation der aktuellen Verträge und Verbräuche** (und der laufenden Kosten).
 
-- **Haus anlegen**: *Alle Häuser* → **Weiteres Haus**: Bezeichnung, **Nutzung**, Anschrift. Das neue Haus
+- **Haus anlegen**: *Alle Häuser* → **Weiteres Haus** (beim ersten weiteren Haus: Zahnrad → *Haus*): Bezeichnung, **Nutzung**, Anschrift. Das neue Haus
   bekommt die Kostenarten des ersten Hauses als Vorlage (ohne Zähler, Anteile und Wohnungsbezug; Schlüssel *Verbrauch*,
   *Fester Anteil* und *Direkt* werden zu *Wohnfläche*). Paperless-Schlagwort = Bezeichnung, änderbar.
 - **Nutzung** *vermietet*: alles wie bisher. *selbst bewohnt* (nur Dokumentation): **Zähler** mit Ablesungen,
@@ -90,8 +90,8 @@ Stand 20.12.2026 (Torsten): Ein Benutzer kann auf einzelne Häuser oder Wohnunge
 seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter, *was* er darf (ansehen, erfassen …), der Zugriff,
 *worauf*.
 
-- **Pflege**: siehe [Wer liest ab und sieht das Haus](#wer-liest-ab-und-sieht-das-haus). Gilt für dieses Haus; für weitere Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
-  entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
+- **Pflege**: siehe [Wer liest ab und sieht das Haus](#wer-liest-ab-und-sieht-das-haus). Gilt für dieses Haus; für weitere Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Mieters lässt sich nicht
+  entfernen (ohne Eintrag sähe er womöglich alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
   sich nicht löschen.
 - **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. Ausnahme: Ein Benutzer mit dem Recht *Meine Wohnung* (Rolle *Mieter*), der
   nicht selbst pflegt, sieht ohne Eintrag nichts. **Mit Eintrag**: nur die eingetragenen Häuser –
@@ -130,6 +130,7 @@ Mieter pflegen*, ohne eigene Beschränkung.
 
 - *Liest Zähler ab* zeigt, ob die Rolle das Erfassen erlaubt. Ändern kannst du das in der Rollenpflege.
 - Wer Zählerstände erfassen darf und nirgends eingetragen ist, sieht alle Häuser. Die Seite nennt diese Personen.
+- Einen Hausmeister gibst du mit **Wieder alle Häuser erlauben** (im Eintrag) erneut für alle Häuser frei. Bei Mietern gibt es das nicht.
 - Wer die Vermietung selbst pflegt, steht nicht zur Auswahl: Mit einem Eintrag sähe er die anderen Häuser nicht mehr. Schon eingetragene
   Benutzer bleiben änderbar.
 
@@ -446,13 +447,15 @@ Einstellungen des Hauses (Zahnrad) → **Balkonkraftwerk vorhanden** (26.12.2026
 | | Eingeschaltet | Ausgeschaltet |
 |---|---|---|
 | Reiter *Zähler* | Teil *Balkonkraftwerk* erscheint | nur Zähler |
-| Diagramm und Hochrechnung des Stromzählers | Solaranteil sichtbar, frühere Jahre zählen erst ab dem ersten vollen Jahr mit Anlage | rechnet wie ohne Anlage, alle Jahre zählen |
+| Diagramm und Hochrechnung des Stromzählers | Solaranteil sichtbar; verglichen wird nur mit Jahren, die ganz mit Anlage liefen | rechnet wie ohne Anlage, alle Jahre zählen |
 | Import und Anker-Abruf | möglich, nächtlicher Abruf läuft | abgelehnt, kein Abruf |
 
 ![Schalter in den Einstellungen des Hauses](miete/bilder/haus-balkonkraftwerk.png)
 
-- **In Betrieb seit**: Ohne Datum übernimmt das Portal den ersten importierten Tag. **Abgebaut am**: Danach endet der Abruf; bis dahin bleiben
-  die Werte in der Statistik.
+- **In Betrieb seit**: Ohne Datum trägt der CSV-Import den ersten Tag ein. **Abgebaut am**: Spätere Tage werden weder
+  abgerufen noch übernommen oder gezählt, und die Prognose endet dort. Die Werte bis dahin bleiben in der Statistik.
+- Das Jahr des Einbaus und des Abbaus ist gemischt. Es dient der Hochrechnung des Stromzählers nicht als Erfahrung; nach dem Abbau zählen
+  wieder die Jahre vor dem Einbau.
 - Ausschalten löscht nichts. Nach dem Einschalten sind alle Tageswerte wieder da.
 - Häuser, die schon Tageswerte oder einen Anker-Zugang hatten, sind bei der Einführung eingeschaltet worden (Migration 024).
 

@@ -116,6 +116,13 @@ test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine
   assert.deepEqual(auswahl.benutzer.map((u: any) => [u.username, u.liestAb]), [['hilda', true], ['nils', true]]);
   assert.ok(auswahl.frei.includes('Hilda') && auswahl.frei.includes('Vera') && !auswahl.frei.includes('Nils'));
   assert.equal(auswahl.eintraege.find((e: any) => e.name === 'Nils').liestAb, true);
+  // Hausmeister eintragen und wieder für alle Häuser freigeben – nur ausdrücklich, und nie bei einem Mieter
+  const hildaId = auswahl.benutzer.find((u: any) => u.username === 'hilda').id;
+  ok(await admin('PUT', `${M}/zugriff/${hildaId}`, { ganzesHaus: true }));
+  assert.deepEqual(ok(await admin('GET', `${M}/zugriff`)).benutzer.map((u: any) => [u.username, u.befreibar]), [['hilda', true], ['nils', false]]);
+  assert.match(JSON.stringify(await admin('PUT', `${M}/zugriff/${hildaId}`, {})), /letzte Zugriff/);
+  assert.match(ok(await admin('PUT', `${M}/zugriff/${hildaId}`, { alleHaeuser: true })).text, /wieder alle Häuser/);
+  assert.match(JSON.stringify(await admin('PUT', `${M}/zugriff/${nilsId}`, { alleHaeuser: true })), /ist Mieter/);
   // Wohnung mit Zugriff lässt sich nicht löschen (sonst wäre der Benutzer wieder unbeschränkt)
   assert.equal((await admin('DELETE', `${M}/einheiten/${eg}`, { reason: 'Test' })).status, 400);
 

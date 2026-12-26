@@ -5,7 +5,7 @@ import { BereichsSeite } from '@core/components/BereichsSeite';
 import { nachSeite } from '@core/nachladen';
 import { useCan } from '@core/session';
 import { Nachladen } from '@core/shell/SeitenRahmen';
-import { alteAdresse, bereichWaehlen, einstellungenFuer, hausEinstieg, hausPfad, reiterFuer } from './bereiche';
+import { alteAdresse, appPfad, bereichWaehlen, einstellungenFuer, hausEinstieg, hausPfad, reiterFuer } from './bereiche';
 import { HausRahmen, hausText, useHaeuser, zuletztGewaehlt } from './haus';
 
 const HausUeberblick = nachSeite(() => import('./Uebersicht'), 'HausUeberblick');
@@ -27,13 +27,15 @@ const INHALT: Record<string, ComponentType> = {
 /** Ein Haus mit allem, was dazugehört: /miete/h/<Haus>/<Bereich> */
 export function HausSeite() {
   const { haus: id, bereich } = useParams();
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const can = useCan();
   const { haeuser, neuLaden } = useHaeuser();
   const oeffnen = useCallback((h: number, b?: string) => navigate(hausPfad(h, b)), [navigate]);
   const nachladen = useCallback(async (waehlen?: number) => { await neuLaden(); if (waehlen) oeffnen(waehlen, 'haus'); }, [neuLaden, oeffnen]);
   if (!haeuser) return null;
+  // Mieter kennen nur ihre eigenen Seiten – eine Hausadresse führt dorthin
+  if (!hausEinstieg(can)) return <Navigate to={`${appPfad(pathname) ?? '/'}?haus=${Number(id)}`} replace />;
   const haus = haeuser.find((h) => h.id === Number(id));
   // gelöscht oder kein Zugriff (mehr)
   if (!haus) return <IllustratedMessage name="NoData" titleText="Haus nicht gefunden" subtitleText="Das Haus gibt es nicht mehr, oder du hast keinen Zugriff darauf.">

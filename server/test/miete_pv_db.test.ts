@@ -137,7 +137,16 @@ test('Balkonkraftwerk: Import je Haus, nichts überschreiben, Ersparnis aus dem 
   assert.equal(ok(await admin('GET', `${M}/pv`, undefined, sls)).tage.length, 6);
   // abgebaut vor Inbetriebnahme: abgelehnt
   assert.equal((await admin('PUT', `${M}/objekt`, { ...stamm, pv_bis: '2024-12-01' }, sls)).status, 400);
-  ok(await admin('PUT', `${M}/objekt`, { ...stamm, pv_bis: '2025-06-30' }, sls));
+  // abgebaut am 05.01.2025: spätere Tage zählen nicht, werden nicht übernommen, und die Prognose endet mit dem Ertrag bis dahin
+  ok(await admin('PUT', `${M}/objekt`, { ...stamm, pv_bis: '2025-01-05' }, sls));
+  const ab = ok(await admin('GET', `${M}/pv`, undefined, sls));
+  assert.equal(ab.tage.at(-1).datum, '2025-01-05');
+  assert.equal(ab.trends.find((t: any) => t.jahr === 2025).prognose, 3 + 4 + 5);
+  assert.deepEqual([ok(await admin('GET', `${M}/pv/kpi`)).wert, ok(await admin('GET', `${M}/pv/kpi`)).letzter], [12, '2025-01-05']);
+  const spaet = csv([['04/01/2025', 1, 1], ['06/01/2025', 6, 5], ['07/01/2025', 6, 5]]);
+  const v3 = ok(await admin('POST', `${M}/pv/import/vorschau`, { dateien: [datei('neu.csv', spaet)] }, sls));
+  assert.deepEqual([v3.tage, v3.bis], [1, '2025-01-04']);
+  assert.match(v3.fehler.join(), /2 Tage nach dem Abbau/);
   ok(await admin('PUT', `${M}/objekt`, { ...stamm, pv_bis: '' }, sls));
   assert.equal((await haus()).pv_bis, null);
 });

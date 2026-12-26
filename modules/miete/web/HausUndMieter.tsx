@@ -334,7 +334,7 @@ interface ZEintrag { user_id: string; name: string; username: string; aktiv: boo
   liestAb: boolean;
   /** Mieter: nur die Zeit dieser Mietverhältnisse, ab gesperrt_ab nichts mehr */
   mietverhaeltnisse: { vertrag_id: number; gesperrt_ab: string | null }[] }
-interface ZDaten { eintraege: ZEintrag[]; benutzer: { id: string; name: string; username: string; liestAb: boolean; beschraenkt: boolean }[]; /** erfassen ohne Eintrag, also in allen Häusern */ frei: string[] }
+interface ZDaten { eintraege: ZEintrag[]; benutzer: { id: string; name: string; username: string; liestAb: boolean; beschraenkt: boolean; befreibar: boolean }[]; /** erfassen ohne Eintrag, also in allen Häusern */ frei: string[] }
 
 /**
  * Wer darf auf dieses Haus bzw. einzelne Wohnungen zugreifen (20.12.2026): Benutzer ohne Eintrag sehen alle Häuser; mit Eintrag
@@ -378,10 +378,12 @@ function ZugriffDialog({ e, daten, einheiten, vertraege, onClose }: { e: Partial
   const [busy, setBusy] = useState(false);
   const benutzer = (daten?.benutzer ?? []).filter((u) => e.user_id ? u.id === e.user_id : !daten?.eintraege.some((x) => x.user_id === u.id));
   const neu = !e.user_id && f.user_id && !benutzer.find((u) => u.id === f.user_id)?.beschraenkt;
+  /** einziger Eintrag einer Person, die kein Mieter ist: ohne ihn sieht sie wieder alle Häuser */
+  const befreibar = !!e.user_id && !!benutzer[0]?.befreibar;
   async function sichern(leeren = false) {
     setBusy(true); setFehler(null);
     try {
-      const r = await api.put<{ text: string }>(`${M}/zugriff/${f.user_id}`, leeren ? { ganzesHaus: false } : { ganzesHaus: f.ganzesHaus, einheiten: f.ganzesHaus ? [] : f.einheiten, mietverhaeltnisse: f.ganzesHaus ? [] : f.mv });
+      const r = await api.put<{ text: string }>(`${M}/zugriff/${f.user_id}`, leeren ? { ganzesHaus: false, alleHaeuser: befreibar } : { ganzesHaus: f.ganzesHaus, einheiten: f.ganzesHaus ? [] : f.einheiten, mietverhaeltnisse: f.ganzesHaus ? [] : f.mv });
       toast(r.text, 5000); onClose(true);
     } catch (x) { setFehler((x as Error).message); } finally { setBusy(false); }
   }
@@ -390,7 +392,7 @@ function ZugriffDialog({ e, daten, einheiten, vertraege, onClose }: { e: Partial
     mv: an ? f.mv.filter((m) => vertraege.find((v) => v.id === m.vertrag_id)?.einheit_id !== id) : f.mv });
   return (
     <Dialog open headerText={e.user_id ? `Zugriff – ${e.name}` : 'Person hinzufügen'} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
-      footer={<FussLeiste startContent={e.user_id ? <Button design="Transparent" icon="delete" disabled={busy} onClick={() => sichern(true)}>Zugriff entfernen</Button> : undefined}
+      footer={<FussLeiste startContent={e.user_id ? <Button design="Transparent" icon="delete" disabled={busy} onClick={() => sichern(true)}>{befreibar ? 'Wieder alle Häuser erlauben' : 'Zugriff entfernen'}</Button> : undefined}
         endContent={<><Button design="Emphasized" disabled={busy || !f.user_id || (!f.ganzesHaus && !f.einheiten.length && !f.mv.length)} onClick={() => sichern()}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>

@@ -36,7 +36,7 @@ async function kpiPv(): Promise<TileKpi> {
 /** offene Punkte für die Kacheln – alle Häuser teilen sich eine Anfrage */
 let offen: { zeit: number; liste: Promise<{ pfad: string }[]> } | null = null;
 const kennzahl = (haeuser: number) => (haus: number | null) => async (): Promise<TileKpi> => {
-  if (!offen || Date.now() - offen.zeit > 10_000) offen = { zeit: Date.now(), liste: api.get<{ aufgaben: { pfad: string }[] }>('/api/m/miete/cockpit').then((c) => c.aufgaben) };
+  if (!offen || Date.now() - offen.zeit > 10_000) offen = { zeit: Date.now(), liste: api.get<{ aufgaben: { pfad: string }[]; belege: { pfad: string }[] }>('/api/m/miete/cockpit').then((c) => [...c.aufgaben, ...c.belege]) };
   const liste = await offen.liste;
   const n = haus === null ? liste.length : imHaus(liste, haus, haeuser).length;
   return { value: String(n), label: n ? 'zu erledigen' : 'nichts offen', state: n ? 'Critical' : 'Positive' };

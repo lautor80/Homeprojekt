@@ -58,6 +58,8 @@ export function cockpitRoutes(app: App, aufgaben: (req: FastifyRequest) => Promi
         from miete.zahlungen z join miete.vertraege v on v.id = z.vertrag_id join miete.einheiten e on e.id = v.einheit_id join miete.objekt o on o.id = e.objekt_id
        where z.angenommen and e.objekt_id = any(${haeuser.map((h) => h.id)}::int[])
          and z.monat >= date_trunc('month', ${heute}::date) - interval '1 month' order by z.monat desc, o.sort, v.name` : [];
-    return { heute, haeuser: zahlen, aufgaben: buendeln((await aufgaben(req)).filter((a) => !a.key.startsWith('MIETE_EINGANG:')), alle.length > 1), automatisch };
+    // wartende Belege haben auf den Seiten einen eigenen Abschnitt; die Kacheln zählen sie mit
+    const liste = await aufgaben(req), beleg = (a: Aufgabe) => a.key.startsWith('MIETE_EINGANG:');
+    return { heute, haeuser: zahlen, aufgaben: buendeln(liste.filter((a) => !beleg(a)), alle.length > 1), belege: liste.filter(beleg), automatisch };
   });
 }

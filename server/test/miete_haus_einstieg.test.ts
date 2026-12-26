@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alteAdresse, appPfad, bereichWaehlen, einstellungenFuer, hausEinstieg, hausPfad, imHaus, menueBauen, reiterFuer, type HausKurz } from '../../modules/miete/web/bereiche.js';
-import { pvErfahrungAb, pvImJahr, pvZeit } from '../../modules/miete/server/pv.js';
+import { pvImJahr, pvVergleichbar, pvZeit } from '../../modules/miete/server/pv.js';
 
 const VOLL = { eingeschraenkt: false, ganzesHaus: true, einheiten: [] };
 const haus = (x: Partial<HausKurz> = {}): HausKurz => ({ id: 1, bezeichnung: 'Haus A', nutzung: 'vermietet', sort: 0, pv: false, zugriff: VOLL, ...x });
@@ -85,16 +85,18 @@ test('offene Punkte je Haus: der Link nennt das Haus, sobald es mehrere gibt', (
   assert.equal(imHaus(l, 1, 1).length, 3);
 });
 
-test('Balkonkraftwerk: Erfahrung nur aus vergleichbaren Jahren', () => {
+test('Balkonkraftwerk: Erfahrung nur aus Jahren mit demselben Stand', () => {
+  const taugen = (z: ReturnType<typeof pvZeit>, jahr: number) => [2021, 2022, 2023, 2024, 2025, 2026, 2027].filter((j) => j < jahr && pvVergleichbar(z, j, jahr));
   const z = pvZeit({ pv: true, pv_seit: '2024-08-19', pv_bis: null });
-  assert.equal(pvErfahrungAb(z, 2026), 2025);
-  assert.equal(pvErfahrungAb(z, 2023), undefined, 'vor dem Einbau zählen alle Jahre davor');
-  assert.equal(pvImJahr(z, 2023), false);
-  assert.equal(pvImJahr(z, 2024), true);
-  const weg = pvZeit({ pv: true, pv_seit: '2024-01-01', pv_bis: '2026-05-31' });
-  assert.equal(pvErfahrungAb(weg, 2026), 2024);
-  assert.equal(pvErfahrungAb(weg, 2028), 2027, 'nach dem Abbau nur Jahre ohne Balkonkraftwerk');
-  assert.equal(pvImJahr(weg, 2027), false);
+  assert.deepEqual(taugen(z, 2026), [2025]);
+  assert.deepEqual(taugen(z, 2023), [2021, 2022]);
+  assert.deepEqual(taugen(z, 2024), [], 'Jahr des Einbaus ist gemischt');
+  assert.deepEqual([pvImJahr(z, 2023), pvImJahr(z, 2024)], [false, true]);
+  const weg = pvZeit({ pv: true, pv_seit: '2023-01-01', pv_bis: '2025-05-31' });
+  assert.deepEqual(taugen(weg, 2024), [2023]);
+  assert.deepEqual(taugen(weg, 2025), [], 'Jahr des Abbaus ist gemischt');
+  assert.deepEqual(taugen(weg, 2026), [2021, 2022], 'danach zählen wieder die Jahre vor dem Einbau');
+  assert.equal(pvImJahr(weg, 2026), false);
   assert.equal(pvZeit({ pv: false, pv_seit: '2024-08-19', pv_bis: null }), null);
-  assert.equal(pvErfahrungAb(null, 2026), undefined);
+  assert.deepEqual(taugen(null, 2023), [2021, 2022]);
 });

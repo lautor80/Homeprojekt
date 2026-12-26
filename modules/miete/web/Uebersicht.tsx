@@ -120,7 +120,8 @@ function HausKarten({ haeuser, offen, onHaus }: { haeuser: HausZahlen[]; offen: 
         return (
           <Card key={h.id} accessibleName={h.bezeichnung} header={<CardHeader interactive titleText={h.bezeichnung} subtitleText={h.nutzung === 'eigen' ? 'Selbst bewohnt' : 'Vermietet'}
             avatar={<Icon name={h.nutzung === 'eigen' ? 'home' : 'building'} />} additionalText={n ? `${n} offen` : undefined} onClick={() => onHaus(h.id)} />}>
-            <div style={{ padding: '0 1rem 1rem' }}><HausStand h={h} /></div>
+            {/* der Kopf ist der Knopf (Tastatur, Vorlesen); die Zahlen darunter reagieren auf Klick und Tipp genauso */}
+            <div className="portal-hauskarten__stand" onClick={() => onHaus(h.id)}><HausStand h={h} /></div>
           </Card>
         );
       })}
