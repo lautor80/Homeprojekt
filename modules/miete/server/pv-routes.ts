@@ -4,7 +4,8 @@ import { sql } from '../../../server/src/db.js';
 import { change, requireAuth } from '../../../server/src/auth.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
-import { haeuserFuer, hausId, hausVon } from './haus.js';
+import type { Haus } from './daten.js';
+import { haeuserFuer, hausVon } from './haus.js';
 import { csvDateien } from './zaehler-import.js';
 import { monateAusTagen, trendRechnen } from './trend.js';
 import { PV_FELDER, preisAm, pvZusammenfuehren, type StromPreis } from './pv.js';
@@ -40,16 +41,34 @@ async function stromPreise(o: number): Promise<StromPreis[]> {
 
 const SPALTEN = PV_FELDER.map((f) => `${f}::float8 as ${f}`).join(', ');
 
-export async function pvTage(o: number) {
-  return sql.unsafe(`select datum::text, ${SPALTEN}, geraet, quelle from miete.pv_tage where objekt_id = $1 order by datum`, [o]) as unknown as
+/** gespeicherte Tageswerte, auf Wunsch nur bis zum Abbau */
+export async function pvTage(o: number, bis: string | null = null) {
+  return sql.unsafe(`select datum::text, ${SPALTEN}, geraet, quelle from miete.pv_tage where objekt_id = $1 and ($2::date is null or datum <= $2::date) order by datum`, [o, bis]) as unknown as
     ({ datum: string; geraet: string | null; quelle: 'csv' | 'anker' } & Record<(typeof PV_FELDER)[number], number | null>)[];
+}
+
+/** Haus mit eingeschaltetem Balkonkraftwerk – sonst lägen Werte dort, wo sie niemand sieht */
+export function pvHaus(h: Haus): number {
+  if (!h.pv) throw new BusinessError(`Für „${h.bezeichnung}“ ist kein Balkonkraftwerk eingeschaltet. Schalte es in den Einstellungen des Hauses ein.`);
+  return h.id;
+}
+
+/** Export lesen; Tage nach dem Abbau gehören nicht mehr dazu */
+function exportLesen(h: Haus, dateien: z.infer<typeof dateienBody>['dateien']) {
+  const o = pvHaus(h);
+  const r = pvZusammenfuehren(texte(dateien));
+  if (!r.tage.length) throw new BusinessError(r.fehler.join(' ') || 'Keine Tageswerte gefunden.');
+  const tage = h.pv_bis ? r.tage.filter((t) => t.datum <= h.pv_bis!) : r.tage;
+  if (!tage.length) throw new BusinessError('Alle Tage liegen nach dem Abbau des Balkonkraftwerks (Einstellungen des Hauses).');
+  if (tage.length < r.tage.length) r.fehler.push(`${r.tage.length - tage.length} Tage nach dem Abbau werden nicht übernommen.`);
+  return { o, r: { ...r, tage } };
 }
 
 export function pvRoutes(app: App) {
   /** alle Tage des gewählten Hauses mit Ersparnis je Tag (selbst genutzt × Arbeitspreis des Stromvertrags) */
   app.get('/pv', { preHandler: requireAuth(R.display) }, async (req) => {
-    const o = await hausId(req);
-    const [tage, preise] = await Promise.all([pvTage(o), stromPreise(o)]);
+    const haus = await hausVon(req), o = haus.id;
+    const [tage, preise] = await Promise.all([haus.pv ? pvTage(o, haus.pv_bis) : [], stromPreise(o)]);
     let geschaetzt = 0;
     const mit = tage.map((t) => {
       const p = preisAm(preise, t.datum);
@@ -57,7 +76,9 @@ export function pvRoutes(app: App) {
       return { ...t, ct: p?.ct ?? null, ersparnis: p ? Math.round((t.genutzt ?? 0) * p.ct) / 100 : null };
     });
     // Trend je Jahr mit Daten: eigenes Profil (volle Jahre) + typischer PV-Jahresgang + bisheriger Ertrag des Jahres
-    const m = monateAusTagen(tage.map((t) => ({ datum: t.datum, wert: t.erzeugung ?? 0 })));
+    // nach dem Abbau kommt nichts mehr: das Jahr gilt als fertig, sonst rechnete die Prognose den Ertrag aufs ganze Jahr hoch
+    const ende = haus.pv_bis && haus.pv_bis < tagHeute() && tage.length ? [{ datum: `${haus.pv_bis.slice(0, 4)}-12-31`, wert: 0 }] : [];
+    const m = monateAusTagen([...tage.map((t) => ({ datum: t.datum, wert: t.erzeugung ?? 0 })), ...ende]);
     const jahre = [...new Set(tage.map((t) => +t.datum.slice(0, 4)))];
     return {
       trends: m ? jahre.map((j) => trendRechnen(m, 'pv', j)) : [],
@@ -71,9 +92,7 @@ export function pvRoutes(app: App) {
   /** Vorschau: Dateien lesen, mit dem Bestand vergleichen (neu / schon da / abweichend) */
   app.post('/pv/import/vorschau', { preHandler: requireAuth(R.edit) }, async (req) => {
     const { dateien } = dateienBody.parse(req.body);
-    const o = await hausId(req);
-    const r = pvZusammenfuehren(texte(dateien));
-    if (!r.tage.length) throw new BusinessError(r.fehler.join(' ') || 'Keine Tageswerte gefunden.');
+    const { o, r } = exportLesen(await hausVon(req), dateien);
     // aus der Anker-Cloud abgerufene Tage ersetzt der Export – sie zählen hier als neu
     const bestand = new Map((await pvTage(o)).filter((t) => t.quelle === 'csv').map((t) => [t.datum, t]));
     const schonDa = r.tage.filter((t) => bestand.has(t.datum));
@@ -89,9 +108,7 @@ export function pvRoutes(app: App) {
   /** Übernahme ins gewählte Haus – importierte Tage bleiben unverändert; aus der Anker-Cloud abgerufene Tage ersetzt der Export (maßgeblich) */
   app.post('/pv/import', { preHandler: requireAuth(R.edit) }, async (req) => {
     const { dateien } = dateienBody.parse(req.body);
-    const o = await hausId(req);
-    const r = pvZusammenfuehren(texte(dateien));
-    if (!r.tage.length) throw new BusinessError(r.fehler.join(' ') || 'Keine Tageswerte gefunden.');
+    const { o, r } = exportLesen(await hausVon(req), dateien);
     return change(req, async (tx) => {
       let neu = 0;
       for (let i = 0; i < r.tage.length; i += 500) {
@@ -100,21 +117,23 @@ export function pvRoutes(app: App) {
           ${tx.unsafe(PV_FELDER.map((f) => `${f} = excluded.${f}`).join(', '))}, geraet = excluded.geraet, quelle = 'csv', erfasst_am = now() where miete.pv_tage.quelle = 'anker'`;
         neu += x.count;
       }
+      // „In Betrieb seit“ noch leer: der erste Tageswert
+      await tx`update miete.objekt set pv_seit = ${r.tage[0].datum} where id = ${o} and pv_seit is null`;
       return { neu, vorhanden: r.tage.length - neu, von: r.tage[0].datum, bis: r.tage[r.tage.length - 1].datum };
     });
   });
 
   /** Kennzahl der Startseiten-Kachel: Erzeugung im laufenden Jahr gegen denselben Zeitraum im Vorjahr (gewähltes Haus, sonst das erste mit Daten) */
   app.get('/pv/kpi', { preHandler: requireAuth(R.display) }, async (req) => {
-    const ids = (await haeuserFuer(req)).map((h) => h.id);
+    const ids = (await haeuserFuer(req)).filter((h) => h.pv).map((h) => h.id);
     let o: number | null = null;
     try { o = (await hausVon(req)).id; } catch { /* kein Haus gewählt */ }
     const [mitDaten] = await sql<{ objekt_id: number }[]>`
-      select objekt_id from miete.pv_tage where objekt_id = any(${ids}::int[]) group by objekt_id order by (objekt_id = ${o ?? 0}) desc, objekt_id limit 1`;
+      select p.objekt_id from miete.pv_tage p join miete.objekt h on h.id = p.objekt_id where h.id = any(${ids}::int[]) and p.datum <= coalesce(h.pv_bis, 'infinity'::date) group by p.objekt_id order by (p.objekt_id = ${o ?? 0}) desc, p.objekt_id limit 1`;
     if (!mitDaten) return { wert: null };
     // Vorjahr nur über Tage, die in beiden Jahren vorhanden sind (wie die Kennzahl der App) – eine Datenlücke ist kein Einbruch
     const [z] = await sql<{ letzter: string; jahr: number; vorjahr: number | null }[]>`
-      with l as (select max(datum) as d from miete.pv_tage where objekt_id = ${mitDaten.objekt_id})
+      with l as (select max(p.datum) as d from miete.pv_tage p join miete.objekt h on h.id = p.objekt_id where h.id = ${mitDaten.objekt_id} and p.datum <= coalesce(h.pv_bis, 'infinity'::date))
       select l.d::text as letzter,
              coalesce(sum(t.erzeugung), 0)::float8 as jahr,
              sum(v.erzeugung) filter (where v.datum is not null)::float8 as vorjahr

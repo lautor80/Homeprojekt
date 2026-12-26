@@ -33,6 +33,8 @@ export interface NavEntry {
   seiten?: NavEntry[];
   /** Stufe 1: Einträge darunter in der Seitenleiste einrücken */
   einruecken?: boolean;
+  /** Eintrag aus Daten (`WebModule.navDaten`): Untertitel und Kennzahl seiner Kachel – feste Apps melden sie unter `tiles` an */
+  kachel?: Pick<HomeTile, 'subtitle' | 'kpi'>;
 }
 
 export interface RouteDef {
@@ -161,6 +163,13 @@ export interface WebModule {
   icon?: string;
   nav: NavEntry[];
   routes: RouteDef[];
+  /**
+   * Menü und Kacheln nach Daten (shell/navDaten.ts), z. B. je Haus ein Eintrag statt der festen Apps: `bauen` bekommt die
+   * sichtbaren Einträge des Moduls und die Daten (undefined = noch nicht geladen, null = nicht lesbar).
+   */
+  navDaten?: { permission: string; laden: () => Promise<unknown>; bauen: (eintraege: NavEntry[], daten: any, can: (p?: string) => boolean) => NavEntry[] };
+  /** App, zu der eine Adresse gehört, die nicht mit deren Pfad beginnt (z. B. der Reiter „Zähler“ eines Hauses) – für Hilfe und Statistik */
+  appPfad?: (adresse: string) => string | null;
   tiles?: HomeTile[];
   /** Zusatzkacheln der Startseite (StartKachel), z. B. „Claude-Verbrauch“ hinter „Einstellungen“ */
   startKacheln?: StartKachel[];

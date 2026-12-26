@@ -2,17 +2,20 @@ import { nachSeite } from '@core/nachladen';
 import { claudeVerbrauch } from '@core/pages/einstellungen/ClaudeVerbrauch';
 import { api } from '@core/api';
 import type { TileKpi, WebModule } from '@core/platform';
+import { appPfad, HAUS_RECHTE, imHaus, menueBauen, type HausKurz } from './bereiche';
 
 // Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
-const Uebersicht = nachSeite(() => import('./Uebersicht'), 'Uebersicht');
-const Einnahmen = nachSeite(() => import('./Einnahmen'), 'Einnahmen');
-const LaufendeKosten = nachSeite(() => import('./Kosten'), 'LaufendeKosten');
-const ZaehlerSeite = nachSeite(() => import('./Zaehler'), 'ZaehlerSeite');
+const HausSeite = nachSeite(() => import('./HausSeite'), 'HausSeite');
+// bisherige Adressen der Apps: führen in das Haus (HausSeite.tsx)
+const Uebersicht = nachSeite(() => import('./HausSeite'), 'UebersichtAdresse');
+const Einnahmen = nachSeite(() => import('./HausSeite'), 'EinnahmenAdresse');
+const LaufendeKosten = nachSeite(() => import('./HausSeite'), 'KostenAdresse');
+const ZaehlerSeite = nachSeite(() => import('./HausSeite'), 'ZaehlerAdresse');
+const VersorgungSeite = nachSeite(() => import('./HausSeite'), 'VersorgungAdresse');
+const BalkonkraftwerkSeite = nachSeite(() => import('./HausSeite'), 'BalkonkraftwerkAdresse');
+const Abrechnung = nachSeite(() => import('./HausSeite'), 'AbrechnungAdresse');
+const HausUndMieter = nachSeite(() => import('./HausSeite'), 'HausUndMieterAdresse');
 const ZaehlerErfassenSeite = nachSeite(() => import('./ZaehlerErfassen'), 'ZaehlerErfassenSeite');
-const VersorgungSeite = nachSeite(() => import('./Versorgung'), 'VersorgungSeite');
-const BalkonkraftwerkSeite = nachSeite(() => import('./Balkonkraftwerk'), 'BalkonkraftwerkSeite');
-const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
-const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter');
 const MeineWohnung = nachSeite(() => import('./MeineWohnung'), 'MeineWohnung');
 const LinkSuche = nachSeite(() => import('./PaperlessSuche'), 'LinkSuche');
 
@@ -30,12 +33,22 @@ async function kpiPv(): Promise<TileKpi> {
   };
 }
 
+/** offene Punkte für die Kacheln – alle Häuser teilen sich eine Anfrage */
+let offen: { zeit: number; liste: Promise<{ pfad: string }[]> } | null = null;
+const kennzahl = (haeuser: number) => (haus: number | null) => async (): Promise<TileKpi> => {
+  if (!offen || Date.now() - offen.zeit > 10_000) offen = { zeit: Date.now(), liste: api.get<{ aufgaben: { pfad: string }[]; belege: { pfad: string }[] }>('/api/m/miete/cockpit').then((c) => [...c.aufgaben, ...c.belege]) };
+  const liste = await offen.liste;
+  const n = haus === null ? liste.length : imHaus(liste, haus, haeuser).length;
+  return { value: String(n), label: n ? 'zu erledigen' : 'nichts offen', state: n ? 'Critical' : 'Positive' };
+};
+
 /** Vermietung: Mieteinnahmen, laufende Kosten, Zähler und Nebenkostenabrechnung eines Hauses */
 const mod: WebModule = {
   id: 'miete',
   name: 'Vermietung',
   icon: 'home',
-  // acht Apps, fünf Einträge in der Seitenleiste (`buendel`, 25.12.2026) – Rechte, Kacheln und Adressen bleiben je App
+  // Feste Apps: Grundlage für Rechte, Funktionsschalter, Hilfe und Statistik; Mieter und reine Ableser sehen sie im Menü.
+  // Alle anderen sehen stattdessen „Alle Häuser“ und je Haus einen Eintrag (`navDaten`, 26.12.2026)
   nav: [
     {
       text: 'Vermietung',
@@ -53,11 +66,20 @@ const mod: WebModule = {
       ],
     },
   ],
+  navDaten: {
+    permission: `${HAUS_RECHTE}|miete.ablesung:edit`,
+    laden: () => api.get<HausKurz[]>('/api/m/miete/haeuser').then((hs) => hs.map(({ id, bezeichnung, nutzung, sort, pv, zugriff }) => ({ id, bezeichnung, nutzung, sort, pv, zugriff }))),
+    bauen: (eintraege, haeuser: HausKurz[] | null | undefined, can) => menueBauen(eintraege, haeuser, can, kennzahl(haeuser?.length ?? 0)),
+  },
+  appPfad,
   // Kapitel „Vermietung“ der App Einstellungen (Administration → Einstellungen)
   einstellungen: [
     { id: 'claude', text: 'Claude-Verbrauch', icon: 'line-chart', permission: 'miete.kiverbrauch:display', component: claudeVerbrauch('miete', 'miete.kiverbrauch.abruf') },
   ],
   routes: [
+    // ein Haus mit allem, was dazugehört; die einzelnen Rechte prüft die Seite je Bereich
+    { path: '/miete/h/:haus', component: HausSeite, permission: HAUS_RECHTE },
+    { path: '/miete/h/:haus/:bereich', component: HausSeite, permission: HAUS_RECHTE },
     { path: '/miete/uebersicht', component: Uebersicht, permission: 'miete.uebersicht:display' },
     { path: '/miete/meine-wohnung', component: MeineWohnung, permission: 'miete.meine:display|miete.stammdaten:edit' },
     { path: '/miete/einnahmen', component: Einnahmen, permission: 'miete.zahlungen:display' },

@@ -55,7 +55,7 @@ export function TextField({ label, value, onChange, required, readonly, type = '
 export function CheckField({ label, checked, onChange, readonly }: { label: string; checked: boolean; onChange?: (v: boolean) => void; readonly?: boolean }) {
   return (
     <FieldBox label={label}>
-      <CheckBox checked={checked} readonly={readonly} onChange={(e) => onChange?.(e.target.checked)} />
+      <CheckBox accessibleName={label} checked={checked} readonly={readonly} onChange={(e) => onChange?.(e.target.checked)} />
     </FieldBox>
   );
 }

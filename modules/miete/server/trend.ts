@@ -143,15 +143,15 @@ function teilJahr(m: Monatswerte, profil: number[], jahr: number, summe: number)
 }
 
 /**
- * Trend eines Jahres. `abJahr`: erst ab diesem Jahr zählen eigene Jahre als Erfahrung (z. B. Netzbezug nach dem Einbau
- * eines Balkonkraftwerks – davor sah das Saisonprofil anders aus).
+ * Trend eines Jahres. `taugt`: Zählt ein eigenes Jahr als Erfahrung und als Vorjahr für die Prognose? (Netzbezug vor und nach
+ * dem Einbau eines Balkonkraftwerks ist nicht vergleichbar.) Ohne Angabe alle.
  */
-export function trendRechnen(m: Monatswerte, standard: ProfilArt, jahr: number, o: { plan?: number | null; abJahr?: number } = {}): Trend {
+export function trendRechnen(m: Monatswerte, standard: ProfilArt, jahr: number, o: { plan?: number | null; taugt?: (jahr: number) => boolean } = {}): Trend {
   const std = STANDARD[standard];
   const summeJahr = (j: number) => Array.from({ length: 12 }, (_, i) => m.werte.get(schluessel(j, i + 1)) ?? 0).reduce((a, b) => a + b, 0);
   const vollstaendig = (j: number) => m.von <= `${j}-01-01` && m.bis >= `${j}-12-31`;
   const erfahrungsjahre: number[] = [];
-  for (let j = Math.max(+m.von.slice(0, 4), o.abJahr ?? 0); j < jahr; j++) if (vollstaendig(j) && summeJahr(j) > 0) erfahrungsjahre.push(j);
+  for (let j = +m.von.slice(0, 4); j < jahr; j++) if ((o.taugt?.(j) ?? true) && vollstaendig(j) && summeJahr(j) > 0) erfahrungsjahre.push(j);
   const eigen = erfahrungsjahre.map((j) => { const s = summeJahr(j); return Array.from({ length: 12 }, (_, i) => (m.werte.get(schluessel(j, i + 1)) ?? 0) / s); });
   const n = eigen.length;
   const profil = std.map((p, i) => (n ? (eigen.reduce((s, e) => s + e[i], 0) / n) * n / (n + 1) + p / (n + 1) : p));
@@ -164,7 +164,8 @@ export function trendRechnen(m: Monatswerte, standard: ProfilArt, jahr: number, 
   const abJahresbeginn = m.von <= `${jahr}-01-01`;
   const entwicklung = bis && abJahresbeginn && anteil >= 0.02 ? ist / anteil : null;
   const vorjahr = vollstaendig(jahr - 1) ? summeJahr(jahr - 1) : null;
-  const mitVorjahr = (e: number) => (vorjahr !== null ? anteil * e + (1 - anteil) * vorjahr : e);
+  const vergleichbar = vorjahr !== null && (o.taugt?.(jahr - 1) ?? true) ? vorjahr : null;
+  const mitVorjahr = (e: number) => (vergleichbar !== null ? anteil * e + (1 - anteil) * vergleichbar : e);
   const prognose = bis === `${jahr}-12-31` && abJahresbeginn ? ist : entwicklung !== null ? mitVorjahr(entwicklung) : vorjahr;
   const spanne = entwicklung !== null && prognose !== null && eigen.length > 1 && bis
     ? ((w) => [Math.min(...w), Math.max(...w)] as [number, number])([prognose, ...eigen.map((e) => { const a = anteilBis(e, bis); return mitVorjahr(a > 0.02 ? ist / a : entwicklung); })])

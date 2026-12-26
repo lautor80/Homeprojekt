@@ -51,7 +51,7 @@ function MeineWohnungSeite() {
   const [ablesen, setAblesen] = useState<MZaehler | null>(null);
   const [weg, setWeg] = useState<MZaehler | null>(null);
   const x = d.data;
-  const zurueck = <Button icon="nav-back" design="Transparent" onClick={() => navigate('/miete/haus?tab=mieter')}>Haus und Mieter</Button>;
+  const zurueck = <Button icon="nav-back" design="Transparent" onClick={() => navigate('/miete/haus?tab=mieter')}>Mieter</Button>;
   if (d.error || !x || x.leer !== null) {
     return <AppPage title="Meine Wohnung" actions={<>{x?.vorschau && zurueck}<HausAuswahl /></>}>
       {(d.error || x?.leer) && <MessageStrip design={d.error ? 'Negative' : 'Information'} hideCloseButton>{d.error ?? x?.leer}</MessageStrip>}
@@ -145,7 +145,7 @@ function Nebenkosten({ n, vorschau }: { n: Meine['nebenkosten'][number]; vorscha
       {n.unbestaetigt > 0.005 && <Text>Davon hat dein Vermieter {eur(n.unbestaetigt)} noch nicht bestätigt.</Text>}
       <Text>{n.vorbei && 'Der Zeitraum ist zu Ende, die Abrechnung ist noch nicht verschickt. '}{n.prognose !== null ? 'Geschätzt aus den bekannten Kosten und deiner letzten Abrechnung. Verbindlich ist nur die Abrechnung.'
         : n.vorbei ? 'Die tatsächlichen Kosten stehen dann darin.' : 'Die tatsächlichen Kosten stehen in deiner Abrechnung nach dem Ende des Zeitraums.'}</Text>
-      {vorschau && n.prognose === null && <Text>{n.freigegeben ? 'Voraussichtliche Kosten erscheinen, sobald eine frühere Abrechnung verschickt ist.' : 'Voraussichtliche Kosten zeigst du über Haus und Mieter → Haus → „Mieter sehen voraussichtliche Nebenkosten“.'}</Text>}
+      {vorschau && n.prognose === null && <Text>{n.freigegeben ? 'Voraussichtliche Kosten erscheinen, sobald eine frühere Abrechnung verschickt ist.' : 'Voraussichtliche Kosten zeigst du über die Einstellungen des Hauses (Zahnrad) → „Mieter sehen voraussichtliche Nebenkosten“.'}</Text>}
     </Section>
   );
 }

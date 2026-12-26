@@ -56,12 +56,12 @@ async function sperrgruende(o: number, z: Zeitraum, abrechnungen: AbrechnungVors
   let annahmen = 0;
   for (const a of abrechnungen) annahmen += await offeneAnnahmen(a.vertrag_id, a.von, a.bis);
   if (annahmen) {
-    out.push({ stand: 'offen', titel: 'Mieteingänge bestätigen', text: `${annahmen} automatisch gebuchte Mieteingänge sind noch nicht bestätigt (Mieteinnahmen → „Angenommene bestätigen“). Die Abrechnung zählt nur tatsächliche Vorauszahlungen.`,
+    out.push({ stand: 'offen', titel: 'Mieteingänge bestätigen', text: `${annahmen} automatisch gebuchte Mieteingänge sind noch nicht bestätigt (Mieter → Mieteingänge → „Angenommene bestätigen“). Die Abrechnung zählt nur tatsächliche Vorauszahlungen.`,
       pfad: `/miete/einnahmen?jahr=${z.jahr}`, knopf: 'Bestätigen', recht: 'miete.zahlungen:edit' });
   }
   const ohne = await fehlendeRechnungen(o, z.von, z.bis);
   if (ohne.length) {
-    out.push({ stand: 'offen', titel: 'Rechnung fehlt', text: `Für ${ohne.join(', ')} fehlt noch die Rechnung (Laufende Kosten → Wiederkehrend). Erfasse sie, oder stelle den Betrag auf „steht fest“, wenn er stimmt.`,
+    out.push({ stand: 'offen', titel: 'Rechnung fehlt', text: `Für ${ohne.join(', ')} fehlt noch die Rechnung (Kosten → Wiederkehrend). Erfasse sie, oder stelle den Betrag auf „steht fest“, wenn er stimmt.`,
       pfad: '/miete/kosten', knopf: 'Erfassen', recht: 'miete.kosten:edit' });
   }
   return out;
@@ -304,13 +304,13 @@ export function abrechnungRoutes(app: App) {
     if (b.ab && (!b.ab.endsWith('-01') || b.ab <= tagHeute())) throw new BusinessError('Der neue Abschlag gilt ab einem künftigen Monatsersten.');
     return change(req, async (tx) => {
       const a = await abrechnungSperren(tx, id);
-      if (a.versendet_am) throw new BusinessError('Die Abrechnung ist schon versendet. Ändere den Abschlag jetzt unter Haus und Mieter und teile ihn dem Mieter gesondert mit.');
+      if (a.versendet_am) throw new BusinessError('Die Abrechnung ist schon versendet. Ändere den Abschlag jetzt beim Mietverhältnis (Reiter Mieter) und teile ihn dem Mieter gesondert mit.');
       const ks = await konditionen(tx, a.vertrag_id);
       const spaeter = ks.find((k) => k.gueltig_ab > (b.ab ?? tagHeute()) && k.nk_abschlag !== (b.ab ? b.betrag : konditionAm(ks, tagHeute())?.nk_abschlag));
       if (!b.ab) {
         const jetzt = konditionAm(ks, tagHeute());
         if (!jetzt) throw new BusinessError('Zum Mietverhältnis ist noch keine Miete hinterlegt.');
-        if (spaeter) throw new BusinessError(`Ab ${de(spaeter.gueltig_ab)} sind unter Haus und Mieter schon ${betragText(spaeter.nk_abschlag)} € hinterlegt. Trage diesen Abschlag mit diesem Beginn ein oder ändere ihn dort.`);
+        if (spaeter) throw new BusinessError(`Ab ${de(spaeter.gueltig_ab)} sind beim Mietverhältnis schon ${betragText(spaeter.nk_abschlag)} € hinterlegt. Trage diesen Abschlag mit diesem Beginn ein oder ändere ihn dort.`);
         await tx`update miete.abrechnungen set abschlag_neu = ${jetzt.nk_abschlag}, abschlag_ab = null where id = ${id}`;
         return { hinweis: null };
       }
@@ -318,7 +318,7 @@ export function abrechnungRoutes(app: App) {
       if (v.ende && v.ende < b.ab) throw new BusinessError('Das Mietverhältnis endet vorher.');
       if (!konditionAm(ks, b.ab)) throw new BusinessError('Zum Mietverhältnis ist noch keine Miete hinterlegt.');
       await tx`update miete.abrechnungen set abschlag_neu = ${b.betrag}, abschlag_ab = ${b.ab} where id = ${id}`;
-      return { hinweis: spaeter ? `Ab ${de(spaeter.gueltig_ab)} ist schon ein anderer Abschlag hinterlegt (${betragText(spaeter.nk_abschlag)} €). Passe ihn unter Haus und Mieter an, wenn der neue weiter gelten soll.` : null };
+      return { hinweis: spaeter ? `Ab ${de(spaeter.gueltig_ab)} ist schon ein anderer Abschlag hinterlegt (${betragText(spaeter.nk_abschlag)} €). Passe ihn beim Mietverhältnis (Reiter Mieter) an, wenn der neue weiter gelten soll.` : null };
     });
   });
 

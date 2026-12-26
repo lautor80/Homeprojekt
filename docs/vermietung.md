@@ -22,30 +22,62 @@ danach `./update.sh`. Anschließend in der Rollenpflege (Bereich *Vermietung*) d
 *Administration → Schnittstellen → Paperless* den Zugang **Paperless-ngx Vermietung** eintragen (eigenes Paperless oder eigener
 Zugang – nie dieselbe Adresse wie ein anderer Bereich).
 
+## Haus als Einstieg
+
+Stand 26.12.2026 (Torsten: Der Wechsel zwischen den Häusern in jeder App und acht Kacheln waren zu viel). Startseite und Seitenleiste zeigen
+**Alle Häuser** und **je Haus einen Eintrag**. Alles, was zu einem Haus gehört, liegt auf seiner Seite.
+
+![Am Handy: Startseite, Alle Häuser, ein Haus im Überblick und bei den Zählern](miete/bilder/haus-handy.png)
+
+**Alle Häuser** beantwortet: Was ist zu tun, egal in welchem Haus? Oben stehen die Häuser mit Miete, Deckung und Kosten, darunter
+*Zu erledigen*, die Ablageflächen für Zählerfotos und Belege und die automatisch gebuchten Mieten.
+
+**Die Seite eines Hauses** hat vier Reiter, beim selbst bewohnten Haus drei (ohne *Mieter*). Die Schalter darunter wechseln zwischen den Teilen.
+
+| Reiter | Teile |
+|---|---|
+| **Überblick** | *Aktuell*: offene Punkte, Zählerfotos und Belege dieses Hauses. *Jahr in Zahlen*: Einnahmen und Kosten je Monat |
+| **Zähler** | *Zähler* mit Ablagefläche für Fotos, Ständen und Diagrammen. *Balkonkraftwerk*, wenn es eingeschaltet ist |
+| **Kosten** | *Rechnungen* mit Ablagefläche für Belege, *Wiederkehrend*, *Verträge* (Strom, Wärmepumpe, Gas) |
+| **Mieter** | *Mieter* mit Mieterwechsel und [wer abliest](#wer-liest-ab-und-sieht-das-haus), *Mieteingänge*, *Abrechnung* |
+| Zahnrad | Einstellungen: *Haus*, *Wohnungen*, *Kostenarten* |
+
+![Überblick eines Hauses](miete/bilder/haus-ueberblick.png)
+
+**Haus wechseln:** Tippe auf den Namen des Hauses. Du bleibst auf derselben Seite, nur im anderen Haus. Gibt es sie dort nicht (zum Beispiel
+*Mieter* beim eigenen Haus), öffnet sich der passende erste Teil.
+
+![Haus über den Namen wechseln](miete/bilder/haus-wechsel.png)
+
+- **Rechte** bleiben wie bisher je App in der Rollenpflege. Wer nur einen Teil sehen darf, sieht nur diesen Teil. Wer kein Haus als Ganzes
+  sieht (Mieter, reine Ableser), behält seine Einträge *Meine Wohnung* und *Zähler*.
+- **Alte Links, QR-Codes und Hinweise** führen weiter ans Ziel. Als Favorit gemerkte Kacheln der alten Apps entfallen; ein Haus lässt sich
+  genauso als Favorit merken.
+- Technik: Kern `web/src/components/BereichsSeite.tsx` (Seite eines Objekts mit Reitern), `web/src/shell/navDaten.ts` (Menü aus Daten,
+  `WebModule.navDaten`). Vermietung `web/bereiche.ts` (Reiter, Rechte, Adressen `/miete/h/<haus>/<teil>`), `HausSeite.tsx`, `HausNeu.tsx`,
+  `Ansichten.tsx`; Test `server/test/miete_haus_einstieg.test.ts`.
+
 ## Mehrere Häuser – vermietet oder selbst bewohnt
 
 Stand 20.12.2026 (Torsten): Neben dem vermieteten Haus lassen sich weitere Häuser anlegen, z. B. das **eigene Wohnhaus**, in
 dem keine Mieter wohnen. Es dient nur der **Dokumentation der aktuellen Verträge und Verbräuche** (und der laufenden Kosten).
 
-- **Haus anlegen**: *Haus und Mieter* → Reiter *Haus* → **Weiteres Haus**: Bezeichnung, **Nutzung**, Anschrift. Das neue Haus
+- **Haus anlegen**: *Alle Häuser* → **Weiteres Haus** (beim ersten weiteren Haus: Zahnrad → *Haus*): Bezeichnung, **Nutzung**, Anschrift. Das neue Haus
   bekommt die Kostenarten des ersten Hauses als Vorlage (ohne Zähler, Anteile und Wohnungsbezug; Schlüssel *Verbrauch*,
   *Fester Anteil* und *Direkt* werden zu *Wohnfläche*). Paperless-Schlagwort = Bezeichnung, änderbar.
 - **Nutzung** *vermietet*: alles wie bisher. *selbst bewohnt* (nur Dokumentation): **Zähler** mit Ablesungen,
   **Versorgungsverträge** (Fristen, Kündbar bis, Hochrechnung, Tarifvergleich, Online-Zugang, Anlagen), **Laufende Kosten**
-  mit Belegen in Paperless und eine **Übersicht** nur mit den Kosten je Monat. Es gibt keine Mietverhältnisse, keine
-  Mieteinnahmen und keine Nebenkostenabrechnung – diese Apps zeigen beim Wohnhaus einen Hinweis; der Reiter
-  *Mietverhältnisse* entfällt, die App heißt dann *Haus*. Kostenarten ohne Verteilerschlüssel und Umlage (§ 35a bleibt –
+  mit Belegen in Paperless und ein **Überblick** nur mit den Kosten je Monat. Es gibt keine Mietverhältnisse, keine
+  Mieteingänge und keine Nebenkostenabrechnung; der Reiter *Mieter* entfällt. Kostenarten ohne Verteilerschlüssel und Umlage (§ 35a bleibt –
   für die eigene Steuererklärung). Ein Haus mit Mietverhältnissen lässt sich nicht auf *selbst bewohnt* stellen.
-- **Hausauswahl**: Sobald es mehr als ein Haus gibt, steht in **jeder App der Vermietung** oben rechts die Auswahl des Hauses
-  (Wohnhaus mit Zusatz *(selbst bewohnt)*). Die Wahl gilt für den Browser-Tab und ist die Vorgabe für neue Tabs; bei nur einem
-  Haus ist sie unsichtbar. Reihenfolge in der Auswahl: Feld *Reihenfolge in der Hausauswahl* im Reiter *Haus*.
+- **Haus wechseln**: über den Namen des Hauses, siehe [Haus als Einstieg](#haus-als-einstieg). Reihenfolge der Häuser: Feld *Reihenfolge der Häuser* in den Einstellungen.
 - **Getrennt je Haus**: Wohnungen, Zähler, Kostenarten, laufende Kosten, Abrechnungszeiträume; Mietverhältnisse, Mieteingänge,
   Abrechnungen und Versorgungsverträge hängen über Wohnung bzw. Zähler am Haus. Verknüpfungen über Hausgrenzen (z. B. Kosten
   eines Hauses mit der Kostenart eines anderen, Unterzähler hinter dem Zähler eines anderen Hauses) lehnt der Server ab.
-- **Arbeitsvorrat**: je Haus; bei mehreren Häusern steht der Name im Titel und der Eintrag öffnet die App mit diesem Haus.
+- **Arbeitsvorrat**: je Haus; bei mehreren Häusern steht der Name im Titel und der Eintrag öffnet die Seite dieses Hauses.
   Für ein selbst bewohntes Haus nur Versorgungsverträge (Fristen, Preiserhöhung, Lücke, Ablesung zum Wechsel) und
   *Zählerstand zum Jahreswechsel* („für den Jahresverbrauch“), nie *Miete offen* oder *Nebenkostenabrechnung erstellen*.
-- **Löschen**: Reiter *Haus* → *Haus löschen* (mit Begründung), nur solange das Haus keine Wohnungen, Zähler, Kosten und
+- **Löschen**: Einstellungen (Zahnrad) → *Haus löschen* (mit Begründung), nur solange das Haus keine Wohnungen, Zähler, Kosten und
   Zugriffe von Benutzern hat; das letzte Haus bleibt.
 - **Rechte**: je App über die Rolle; *worauf* sie wirken, regelt der **Zugriff je Haus bzw. Wohnung** (nächster Abschnitt).
 - Technik: Die Oberfläche schickt das gewählte Haus im Kopf `x-miete-haus` (Links in einem neuen Tab als `?haus=`); ohne
@@ -58,15 +90,12 @@ Stand 20.12.2026 (Torsten): Ein Benutzer kann auf einzelne Häuser oder Wohnunge
 seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter, *was* er darf (ansehen, erfassen …), der Zugriff,
 *worauf*.
 
-- **Pflege**: *Haus und Mieter* → Reiter **Zugriff** (nur mit „Haus und Mieter pflegen“ und ohne eigene Beschränkung) →
-  *Benutzer berechtigen*: Benutzer, dazu sein **Mietverhältnis**, **Ganzes Haus** oder einzelne **Wohnungen**. Zur Auswahl stehen nur aktive Benutzer mit der
-  Rolle **Mieter** (`MIETER`, 25.12.2026, Torsten); schon eingetragene Benutzer bleiben änderbar. Gilt für das oben gewählte Haus; für weitere
-  Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Benutzers lässt sich nicht
-  entfernen (ohne Eintrag sähe er wieder alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
+- **Pflege**: siehe [Wer liest ab und sieht das Haus](#wer-liest-ab-und-sieht-das-haus). Gilt für dieses Haus; für weitere Häuser dort wechseln. Den eigenen Zugriff kann man nicht beschränken; der letzte Eintrag eines Mieters lässt sich nicht
+  entfernen (ohne Eintrag sähe er womöglich alle Häuser – dann die Rolle entziehen). Wohnungen und Häuser mit Zugriffen lassen
   sich nicht löschen.
 - **Ohne Eintrag** (Vorgabe, auch API-Schlüssel): alle Häuser wie bisher. Ausnahme: Ein Benutzer mit dem Recht *Meine Wohnung* (Rolle *Mieter*), der
   nicht selbst pflegt, sieht ohne Eintrag nichts. **Mit Eintrag**: nur die eingetragenen Häuser –
-  Hausauswahl, Arbeitsvorrat und jede Anfrage.
+  Menü, Arbeitsvorrat und jede Anfrage.
 - **Ganzes Haus**: alle Apps im Haus, soweit die Rolle sie erlaubt.
 - **Mietverhältnis** (Vorgabe für Mieter, seit 25.12.2026): nur die eigene **Mietzeit**. Sichtbar sind die Zähler der Wohnung und die
   Hauszähler ohne Wohnung mit den Ständen vom Einzug bis zum Auszug, die Versorgungsverträge der eigenen Zähler, die in dieser Zeit begonnen haben, die laufenden Verträge der Hauszähler (nur
@@ -87,6 +116,23 @@ seine Wohnung sieht und dort die Zählerstände erfasst. Die Rolle regelt weiter
   `modules/miete/server/zugriff.ts` prüft zentral in einem preHandler aller Routen `/api/m/miete`: Objekte mit `:id` über
   ihren Ort (Haus, Wohnung), alle übrigen über das gewählte Haus; Routen, die auch mit Wohnungszugriff gehen, stehen in
   `NUR_WOHNUNG`, die Listen filtern selbst. Oberfläche: `useZugriff()` in `web/haus.tsx`.
+
+### Wer liest ab und sieht das Haus
+
+*Haus → Mieter → Mieter*, unter den Mietverhältnissen (26.12.2026, Torsten); beim selbst bewohnten Haus in den Einstellungen. Recht: *Haus und
+Mieter pflegen*, ohne eigene Beschränkung.
+
+![Wer liest ab: ein Mieter und ein Hausmeister](miete/bilder/haus-ableser.png)
+
+1. **Person hinzufügen** und den Benutzer wählen. Zur Auswahl stehen Benutzer mit der Rolle *Mieter* und alle, die Zählerstände erfassen
+   dürfen, zum Beispiel ein Hausmeister mit dem Recht *Nur Zählerstände erfassen*.
+2. Festlegen, was er sieht: sein **Mietverhältnis**, das **ganze Haus** oder einzelne **Wohnungen**.
+
+- *Liest Zähler ab* zeigt, ob die Rolle das Erfassen erlaubt. Ändern kannst du das in der Rollenpflege.
+- Wer Zählerstände erfassen darf und nirgends eingetragen ist, sieht alle Häuser. Die Seite nennt diese Personen.
+- Einen Hausmeister gibst du mit **Wieder alle Häuser erlauben** (im Eintrag) erneut für alle Häuser frei. Bei Mietern gibt es das nicht.
+- Wer die Vermietung selbst pflegt, steht nicht zur Auswahl: Mit einem Eintrag sähe er die anderen Häuser nicht mehr. Schon eingetragene
+  Benutzer bleiben änderbar.
 
 ### Erinnerung an die Zählerstände (Push)
 
@@ -112,7 +158,7 @@ Gelesen wird lokal auf dem Portal-Server (kein fremder Dienst, keine Kosten). Te
 
 ### Mehrere Fotos auf einmal
 
-*Übersicht → Zu erledigen → Zählerfotos* und oben auf der Seite *Zähler* (25.12.2026, Torsten). Du musst keinen Zähler und kein Haus
+*Alle Häuser*, Überblick eines Hauses und oben im Reiter *Zähler* (25.12.2026, Torsten). Du musst keinen Zähler und kein Haus
 auswählen:
 
 1. Zieh alle Fotos in das Feld oder klick darauf (am Handy: aus der Fotomediathek, bis zu 40 Stück).
@@ -140,8 +186,7 @@ auswählen:
 
 ## Zählerstände importieren
 
-Stand 20.12.2026 (Torsten): App *Zähler* → **Zählerstände importieren** (Pflegerecht `miete.zaehler:edit`). Ziel ist das oben
-gewählte Haus.
+Stand 20.12.2026 (Torsten): *Haus → Zähler* → **Zählerstände importieren** (Pflegerecht `miete.zaehler:edit`). Ziel ist dieses Haus.
 
 - **Dateien**: CSV einzeln oder in **ZIP-Archiven**, mehrere auf einmal, z. B. der Export der **Energy-Tracker-App**
   (je Zähler eine Datei „<Zähler> - Zählerstände.csv“ mit `Datum;Zählerstand;Beschreibung`, Datum `JJJJ-MM-TT hh:mm:ss`,
@@ -174,9 +219,11 @@ Stand 20.12.2026 (Torsten). Recht `miete.zaehler:edit`, auf beiden Seiten *Zähl
   (samt Preisen; Dokumente bleiben in Paperless). Die Abfrage nennt die Anzahl. **Gesperrt**, solange Zähler dahinter liegen
   (Unterzähler zuerst löschen oder umhängen) oder eine Kostenart ihn als Hauptzähler nutzt. Festgeschriebene Abrechnungen bleiben
   unverändert. Einzelne **Verträge** löscht *Löschen* im Vertragsdetail oder im Dialog *Vertrag ändern*.
-- **Zählerstände je Jahr**: Auf der Seite *Zähler* stehen die Ablesungen jedes Zählers nach Jahren getrennt, das neueste Jahr offen,
-  ältere zugeklappt. Die Jahreszeile zeigt Anzahl, **Verbrauch** (Summe *seit Vorablesung*, also ab der letzten Ablesung des
+- **Zählerstände je Jahr**: Im Reiter *Zähler* stehen die Ablesungen jedes Zählers nach Jahren getrennt. Alle Jahre sind zugeklappt, auch das
+  neueste (26.12.2026, Torsten); ein Klick öffnet sie. Die Jahreszeile zeigt Anzahl, **Verbrauch** (Summe *seit Vorablesung*, also ab der letzten Ablesung des
   Vorjahres) und den Zeitraum dazu.
+
+![Reiter Zähler: Fotofeld, Diagramm und eingeklappte Jahre](miete/bilder/zaehler-jahre.png)
 
 ## Gaszähler: m³ in kWh umrechnen
 
@@ -190,51 +237,50 @@ Stand 20.12.2026 (Torsten). Gaszähler zählen m³, Gaspreise gelten je kWh. Im 
 
 ## Apps und Funktionen
 
-In der Seitenleiste stehen fünf Einträge: *Übersicht*, *Mieter und Mieten*, *Kosten und Verträge*, *Zähler und Energie* und
-*Nebenkostenabrechnung*. Verwandte Apps teilen sich einen Eintrag, oben auf der Seite wechselst du über Reiter. Adressen, Rechte, Kacheln und
-Favoriten bleiben je App; wer nur eine davon sehen darf, sieht sie unter ihrem eigenen Namen (`NavEntry.buendel`, `web/src/shell/nav-buendel.ts`).
+Die Apps sind die Grundlage für Rechte, Funktionsschalter, Hilfe und Suche. In der Oberfläche stehen sie als Teile auf der
+[Seite des Hauses](#haus-als-einstieg); wo, sagt die Spalte *Zu finden unter*.
 
-| App | Recht | Funktionen |
-|---|---|---|
-| **Übersicht** | `miete.uebersicht:display` | Reiter **Zu erledigen**: alle Häuser auf einmal, siehe [Übersicht und automatische Mieten](#übersicht-und-automatische-mieten). Reiter **Jahr in Zahlen** (gewähltes Haus): je Monat Kaltmiete Soll/Ist, NK-Abschlag Soll/Ist, umlagefähige Kosten, davon Anteil der Mieter, **NK-Deckung** (Abschläge − Kostenanteil der Mieter), nicht umlagefähige Kosten, Ergebnis. Mietkonto je Mietverhältnis (Soll bis heute, gezahlt, davon angenommen, offen). |
-| **Mieteinnahmen** | `miete.zahlungen:display` / `:edit` | Eingang erfassen mit Leistungsmonat; Aufteilung wird aus dem Soll vorgeschlagen (Teilzahlung im Verhältnis, Überzahlung zur Miete) und lässt sich ändern. **Monat buchen**: für alle Mietverhältnisse den Eingang in Höhe des Solls erfassen (Dauerauftrag). **In den Folgemonat kopieren** (Kopiersymbol je Zeile): Leistungsmonat und Eingangsdatum +1 Monat, Betrag, Aufteilung und Notiz vorbelegt; ändert sich der Betrag, bleibt die Kaltmiete gleich und die Abweichung geht in den Nebenkosten-Abschlag. |
-| **Laufende Kosten** | `miete.kosten:display` / `:edit` | Reiter **Kosten** (Belege), **Wiederkehrend** (siehe *Wiederkehrende Kosten*) und **Versorgungsverträge** (monatlich berechnet, nur wenn vorhanden) – es rollt nur die Tabelle im Reiter, nicht die Seite. Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
-| **Zähler** | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand; **Verbrauchsdiagramm** je Zähler (siehe [Diagramm in der App Zähler](#diagramm-in-der-app-zähler)). |
-| **Versorgungsverträge** | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
-| **Balkonkraftwerk** | `miete.pv:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Reiter *Erzeugung / Netzbezug / Zusammen / Jahre / Monate / Trend / Tage*, **Anker-Export importieren**. Kachel auf der Startseite mit der Erzeugung des laufenden Jahres gegen das Vorjahr. |
-| **Nebenkostenabrechnung** | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG. Der Ablauf vom Prüfen bis zum Versand: siehe [Jahresabrechnung in fünf Schritten](#jahresabrechnung-in-fünf-schritten). |
-| **Haus und Mieter** | `miete.stammdaten:display` / `:edit` | Reiter *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Bezeichnung, **Nutzung** vermietet/selbst bewohnt, Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort; **Weiteres Haus**, **Haus löschen**). |
+| App | Zu finden unter | Recht | Funktionen |
+|---|---|---|---|
+| **Übersicht** | *Alle Häuser*, *Überblick* | `miete.uebersicht:display` | **Zu erledigen**: alle Häuser auf einmal, siehe [Alle Häuser und automatische Mieten](#alle-häuser-und-automatische-mieten). **Jahr in Zahlen** (je Haus): je Monat Kaltmiete Soll/Ist, NK-Abschlag Soll/Ist, umlagefähige Kosten, davon Anteil der Mieter, **NK-Deckung** (Abschläge − Kostenanteil der Mieter), nicht umlagefähige Kosten, Ergebnis. Mietkonto je Mietverhältnis (Soll bis heute, gezahlt, davon angenommen, offen). |
+| **Mieteinnahmen** | *Mieter → Mieteingänge* | `miete.zahlungen:display` / `:edit` | Eingang erfassen mit Leistungsmonat; Aufteilung wird aus dem Soll vorgeschlagen (Teilzahlung im Verhältnis, Überzahlung zur Miete) und lässt sich ändern. **Monat buchen**: für alle Mietverhältnisse den Eingang in Höhe des Solls erfassen (Dauerauftrag). **In den Folgemonat kopieren** (Kopiersymbol je Zeile): Leistungsmonat und Eingangsdatum +1 Monat, Betrag, Aufteilung und Notiz vorbelegt; ändert sich der Betrag, bleibt die Kaltmiete gleich und die Abweichung geht in den Nebenkosten-Abschlag. |
+| **Laufende Kosten** | *Kosten → Rechnungen*, *Wiederkehrend* | `miete.kosten:display` / `:edit` | **Rechnungen** mit den Belegen, darunter die Kosten der Versorgungsverträge (monatlich berechnet, nur wenn vorhanden); **Wiederkehrend** siehe [dort](#wiederkehrende-kosten-verträge-ohne-zähler-bescheide). Rechnungen, Bescheide, Abschläge an Versorger mit Kostenart, Leistungszeitraum (tageweise auf Monate/Jahre verteilt), Lieferant. **Betrag aus Jahreswert**: auf den Leistungszeitraum (je Monat 1/12, angebrochene Monate tageweise) oder auf einen Monat (1/12, Leistungszeitraum = Kalendermonat); gespeichert wird der Betrag. **Paperless**: Dokument suchen und verknüpfen, Beleg per **Drag&Drop** in die Ablagefläche des Dialogs ziehen, klicken zum Auswählen oder Screenshot mit Strg+V (PDF oder Bild, eine Datei; Upload beim *Sichern* mit Regel *Kostenbeleg*, die Position wird mit dem neuen Dokument verknüpft; `belegDatei.ts`), Beleg öffnen, **Aus Paperless übernehmen** (Dokumente mit dem Schlagwort des Hauses, die noch keiner Position zugeordnet sind). |
+| **Zähler** | *Zähler* | `miete.zaehler:display` / `:edit` | **Zählerstände importieren** (CSV/ZIP, siehe oben); Hauptzähler (Versorger), Unterzähler je Wohnung und **Gemeinschaftszähler** (ohne Wohnung, z. B. Waschküche, Keller, Heizungsstrom) – auch hintereinander (*Liegt hinter Zähler*), als Baum angezeigt; Ablesungen mit Verbrauch seit Vorablesung, Warnung bei fallendem Stand; **Verbrauchsdiagramm** je Zähler (siehe [Diagramm in der App Zähler](#diagramm-in-der-app-zähler)). |
+| **Versorgungsverträge** | *Kosten → Verträge* | `miete.versorgung:display` / `:edit` | Je Zähler **ein** Liefervertrag (Strom, Wärmepumpe) – siehe [Versorgungsverträge](#versorgungsverträge). Je Zähler eine Karte: Verbrauch der letzten 12 Monate, aktueller Preis, **Hochrechnung** des Jahres (Nachzahlung/Guthaben gegen die Abschläge), *Kündbar bis*, Hinweise (Frist naht, Preiserhöhung mit Sonderkündigung, Lücke, fehlende Ablesung zum Wechsel), **Zeitstrahl** (Vorjahre bis Folgejahr, Preiswechsel gestrichelt), Vertragsliste mit Verbrauch, Kosten, Effektivpreis und Vorjahr, **Tarifvergleich** mit Angeboten (Vorkasse ausgeblendet, zuschaltbar), **Verbrauch je Monat** gegen das Vorjahr. Detail: Fristen, **Online-Zugang** (Kundenportal, Benutzer, Passwort auf Abruf), Kosten und Hochrechnung, **Preise ab Stichtag**, Anlagen. |
+| **Balkonkraftwerk** | *Zähler → Balkonkraftwerk* | `miete.pv:display` / `:edit` | Leistung der Anlage über mehrere Jahre – siehe [Balkonkraftwerk](#balkonkraftwerk). Kennzahlen des gewählten Jahres, Ansichten *Erzeugung / Netzbezug / Zusammen / Jahre / Monate / Trend / Tage*, **Anker-Export importieren**. |
+| **Nebenkostenabrechnung** | *Mieter → Abrechnung* | `miete.abrechnung:display` / `:edit` | Verteilung aller Kosten eines Abrechnungsjahres auf die Wohnungen. **Zeitraum** (Knopf oben rechts): Start- und Enddatum je Jahr, Voreinstellung 01.01.–31.12.; z. B. erstes Jahr ab Einzug 01.02.–31.12. Kosten (zeitanteilig), Zählerverbrauch und Vorauszahlungen zählen nur im Zeitraum; das Ende liegt im Abrechnungsjahr, höchstens zwölf Monate, keine Überschneidung mit dem Vor- oder Folgejahr; nicht änderbar, solange eine Abrechnung des Jahres festgeschrieben ist. Zählerstand zu Beginn = Ablesung am Vortag oder am ersten Tag (Einzugsablesung), sonst linear geschätzt – **Kostenaufteilung drucken** (PDF quer: je Kostenart Gesamtbetrag, Verteilerschlüssel, je Wohnung Betrag, Prozent und Rechenweg; Summen pro Jahr/Monat, nicht umgelegte Kosten getrennt, Ergebnis je Mietverhältnis, Erläuterung der Schlüssel; auch als Vorschau im laufenden Jahr); je Mietverhältnis Kosten, Vorauszahlungen (Ist), Nachzahlung/Guthaben, Ausweis § 35a EStG. Der Ablauf vom Prüfen bis zum Versand: siehe [Jahresabrechnung in fünf Schritten](#jahresabrechnung-in-fünf-schritten). |
+| **Haus und Mieter** | *Mieter → Mieter*, Einstellungen | `miete.stammdaten:display` / `:edit` | *Mietverhältnisse* (Mieter, Wohnung, Zeitraum, Personen; **Miete/Abschlag ab Stichtag** für Mieterhöhung und neuen Abschlag), *Wohnungen* (Fläche, Eigennutzung), *Kostenarten* (umlagefähig, Verteilerschlüssel, § 35a), *Haus* (Bezeichnung, **Nutzung** vermietet/selbst bewohnt, **Balkonkraftwerk vorhanden**, Anschrift, Vermieter, IBAN für Nachzahlungen, Paperless-Schlagwort; **Weiteres Haus**, **Haus löschen**). |
 
-## Übersicht und automatische Mieten
+## Alle Häuser und automatische Mieten
 
 Stufe 1 von „Alles an einem Ort“ (25.12.2026). Der Regelfall läuft von selbst, gemeldet wird nur die Ausnahme.
 
-![Übersicht: Zu erledigen, Häuser und automatisch gebuchte Mieten](miete/bilder/uebersicht-zu-erledigen.png)
+![Alle Häuser: Hauskarten, Zu erledigen und Ablageflächen](miete/bilder/uebersicht-zu-erledigen.png)
 
 - **Zu erledigen** zeigt die offenen Punkte aller Häuser, auf die du Zugriff hast. Der Knopf rechts springt zur Erledigung und wählt das Haus gleich mit. Es sind dieselben Einträge wie auf der Startseite; fehlende Zählerstände sind je Haus zusammengefasst.
 - **Zählerfotos**: mehrere Fotos auf einmal ablegen, siehe [Mehrere Fotos auf einmal](#mehrere-fotos-auf-einmal).
-- **Häuser**: Miete des laufenden Monats (eingegangen, angenommen, offen), Deckung der Nebenkosten im Jahr, Kosten je Monat. Ein Klick öffnet *Jahr in Zahlen* für dieses Haus.
+- **Häuser**: Miete des laufenden Monats (eingegangen, angenommen, offen), Deckung der Nebenkosten im Jahr, Kosten je Monat. Ein Klick öffnet die Seite des Hauses.
 - **Automatisch gebucht**: die angenommenen Mieten des laufenden und des letzten Monats, mit **Zahlung fehlt** und Bestätigen.
 
 ### Mieten automatisch buchen
 
-- Der Job *Mieten: Eingänge automatisch buchen* (täglich 06:12, Administration → Jobs) bucht ab dem **3. des Monats** je Mietverhältnis die vereinbarte Miete, wenn für den Monat noch nichts erfasst ist. Schalter je Mietverhältnis: *Haus und Mieter → Mietverhältnis → Miete automatisch buchen*. Bestehende Mietverhältnisse starten im Folgemonat der Einführung, neue im laufenden Monat. Monate davor werden nie angenommen; fällt der Job aus, holt er die Monate seit dem Start nach.
+- Der Job *Mieten: Eingänge automatisch buchen* (täglich 06:12, Administration → Jobs) bucht ab dem **3. des Monats** je Mietverhältnis die vereinbarte Miete, wenn für den Monat noch nichts erfasst ist. Schalter je Mietverhältnis: *Mieter → Mietverhältnis → Miete automatisch buchen*. Bestehende Mietverhältnisse starten im Folgemonat der Einführung, neue im laufenden Monat. Monate davor werden nie angenommen; fällt der Job aus, holt er die Monate seit dem Start nach.
 - Eine solche Buchung ist eine **Annahme**, kein Zahlungseingang. Sie ist überall als „angenommen“ gekennzeichnet und im Mietkonto getrennt ausgewiesen.
 - **Zahlung fehlt**: nimmt die Annahme zurück; ein Teilbetrag bleibt als Eingang stehen, der Rest ist offen. Der Job bucht diesen Monat nicht noch einmal (auch nicht nach dem Löschen eines Eingangs), und *Monat buchen* wählt ihn nicht vor.
 - Wer einen **tatsächlichen Eingang** erfasst (auch über *In den Folgemonat kopieren* oder *Monat buchen*), ersetzt oder bestätigt damit die Annahme. Ein Monat zählt nie doppelt.
 - Ändert sich Miete, Abschlag oder Mietende rückwirkend, folgen die Annahmen. Bestätigte Eingänge und festgeschriebene Abrechnungen bleiben unberührt.
-- **Angenommene bestätigen** (Mieteinnahmen) bestätigt alle Annahmen des Jahres auf einmal. Ab Januar erinnert *Zu erledigen* daran. Die Vorschau der Abrechnung weist angenommene Vorauszahlungen aus. **Festschreiben** der Nebenkostenabrechnung geht erst danach, denn sie darf nur tatsächliche Vorauszahlungen anrechnen.
+- **Angenommene bestätigen** (*Mieter → Mieteingänge*) bestätigt alle Annahmen des Jahres auf einmal. Ab Januar erinnert *Zu erledigen* daran. Die Vorschau der Abrechnung weist angenommene Vorauszahlungen aus. **Festschreiben** der Nebenkostenabrechnung geht erst danach, denn sie darf nur tatsächliche Vorauszahlungen anrechnen.
 - Ist eine Miete gebucht worden, kommt ein Push an alle mit dem Recht *Mieteinnahmen erfassen* (abschaltbar unter *Benachrichtigungen*).
 
 ![Zahlung fehlt: ganz oder teilweise](miete/bilder/zahlung-fehlt.png)
 
 ## Wiederkehrende Kosten (Verträge ohne Zähler, Bescheide)
 
-*Laufende Kosten → Reiter „Wiederkehrend“* (25.12.2026). Für alles, was regelmäßig anfällt und keinen Zähler hat: Versicherung,
+*Haus → Kosten → Wiederkehrend* (25.12.2026). Für alles, was regelmäßig anfällt und keinen Zähler hat: Versicherung,
 Grundsteuer, Müllabfuhr, Internet, Wartungsvertrag. Einmal anlegen, das Portal rechnet den Betrag tageweise in Übersicht und
 Nebenkostenabrechnung ein. Es legt dafür **keine** Buchungen an.
 
-![Reiter „Wiederkehrend“ mit drei Beispielen](miete/bilder/wiederkehrende-kosten.png)
+![Wiederkehrende Kosten mit drei Beispielen](miete/bilder/wiederkehrende-kosten.png)
 
 - **Betrag und Zahlung**: Betrag je Zahlung (monatlich bis jährlich). Ändert er sich, trägst du im Eintrag einen neuen Betrag mit
   Stichtag ein. Der alte bleibt für die Zeit davor gültig.
@@ -261,10 +307,10 @@ Technik: Tabellen `miete.dauerkosten`, `dauerkosten_betraege`, `dauerkosten_anla
 
 ## Belege ablegen und bestätigen
 
-*Übersicht → Zu erledigen → Belege* (25.12.2026). Rechnung oder Bescheid hineinziehen, anklicken, mit Strg+V einfügen oder am Handy
+*Alle Häuser*, Überblick eines Hauses und *Kosten → Rechnungen* (25.12.2026). Rechnung oder Bescheid hineinziehen, anklicken, mit Strg+V einfügen oder am Handy
 scannen, egal für welches Haus. Das Portal liest die Datei und schlägt die Kostenposition vor. Du bestätigst.
 
-![Belege in der Übersicht](miete/bilder/belege-bestaetigen.png)
+![Belege unter Kosten → Rechnungen](miete/bilder/belege-bestaetigen.png)
 
 - **Erkannt werden** Betrag, Datum, Leistungszeitraum, Lieferant, Belegnummer, Kostenart, Haus und die passenden wiederkehrenden
   Kosten. E-Rechnungen (ZUGFeRD, XRechnung) liest das Portal aus ihren Daten, alles andere aus dem Text. Das geschieht auf dem eigenen
@@ -286,7 +332,7 @@ Technik: Tabelle `miete.eingang` (Migration 019, Datei höchstens 20 MB, Prüfsu
 
 ## Jahresabrechnung in fünf Schritten
 
-*Nebenkostenabrechnung* (25.12.2026). Die Leiste oben zeigt, was erledigt ist. Die Seite öffnet beim ersten offenen Schritt; du kannst
+*Haus → Mieter → Abrechnung* (25.12.2026). Die Leiste oben zeigt, was erledigt ist. Die Seite öffnet beim ersten offenen Schritt; du kannst
 jederzeit in jeden Schritt springen.
 
 1. **Vollständig?** Rot sperrt das Festschreiben: Der Zeitraum läuft noch, angenommene Mieteingänge sind nicht bestätigt oder eine
@@ -299,7 +345,7 @@ jederzeit in jeden Schritt springen.
    einzelne Abrechnung. **Wieder öffnen** geht mit Begründung.
 4. **Neuer Abschlag.** Vorschlag sind die Kosten des Zeitraums je Monat, aufgerundet. Du übernimmst ihn, änderst ihn oder lässt den
    Abschlag, wie er ist. Er gilt ab einem künftigen Monatsersten, voreingestellt mit mindestens zwei Wochen Vorlauf. Eingetragen
-   wird er unter *Haus und Mieter* erst mit dem Versand, denn vorher kennt ihn der Mieter nicht. Dafür brauchst du auch das Recht, Mietverhältnisse zu pflegen.
+   wird er beim Mietverhältnis erst mit dem Versand, denn vorher kennt ihn der Mieter nicht. Dafür brauchst du auch das Recht, Mietverhältnisse zu pflegen.
 5. **Versenden.** Als E-Mail mit PDF oder auf Papier (*Übergeben* mit Datum). In der Abrechnung und in der E-Mail steht der neue
    Abschlag. *Probe an mich* schickt dir dieselbe E-Mail vorab.
 
@@ -331,7 +377,7 @@ E-Mail; ohne Datenbank), Tabelle `miete.abrechnung_versand` und `abrechnungen.ab
 
 ## Mieterwechsel
 
-*Haus und Mieter → Mietverhältnisse → **Mieterwechsel*** führt durch alles, was zu einem Auszug gehört. Die Schritte gehen in beliebiger
+*Haus → Mieter → **Mieterwechsel*** führt durch alles, was zu einem Auszug gehört. Die Schritte gehen in beliebiger
 Reihenfolge; ob einer erledigt ist, liest das Portal aus den Daten.
 
 ![Mieterwechsel: Zählerstände zum Auszug](miete/bilder/mieterwechsel-zaehler.png)
@@ -376,12 +422,12 @@ Torsten):
   Tippfehler. Gemeinsame Zähler des Hauses nur zur Ansicht.
 - **Nebenkosten**: bisher vorausgezahlt (automatisch gebuchte, noch nicht bestätigte Mieten sind ausgewiesen) und bis zum Ende des Zeitraums
   vereinbart. Der vorige Zeitraum bleibt stehen, bis seine Abrechnung verschickt ist, höchstens bis zum Ende der Abrechnungsfrist. **Voraussichtliche Kosten** erst, wenn du es je Haus
-  freigibst (*Haus und Mieter → Haus → Mieter sehen voraussichtliche Nebenkosten*) und eine frühere Abrechnung des Mieters verschickt ist: Je
+  freigibst (Einstellungen des Hauses → *Mieter sehen voraussichtliche Nebenkosten*) und eine frühere Abrechnung des Mieters verschickt ist: Je
   Kostenart zählt, was schon bekannt ist, mindestens aber so viel je Tag wie in der letzten Abrechnung. Ausgeblendete Kostenarten zählen nicht
   weiter; ein einmaliger Posten des Vorjahres kann die Schätzung zu hoch machen.
 - **Meine Abrechnungen**: verschickte Abrechnungen mit Ergebnis und PDF.
 
-**Einrichten:** Benutzer mit der Rolle *Mieter* anlegen, unter *Haus und Mieter → Zugriff* seinem Mietverhältnis zuordnen. Die Rolle braucht nur
+**Einrichten:** Benutzer mit der Rolle *Mieter* anlegen, unter *Haus → Mieter → Person hinzufügen* seinem Mietverhältnis zuordnen. Die Rolle braucht nur
 *Meine Wohnung* und *Nur Zählerstände erfassen*; weitere Rechte der Vermietung zeigen ihm zusätzlich die einzelnen Apps. Migration 022 gibt der
 Rolle *Mieter* das neue Recht. Wer nur der ganzen Wohnung oder dem ganzen Haus zugeordnet ist, sieht die Seite nicht, sondern einen Hinweis: Sie
 zeigt ausschließlich das eigene Mietverhältnis. **Vorschau:** Mietverhältnis öffnen → *Ansicht Mieter* zeigt dieselbe Seite mit denselben Zahlen.
@@ -389,6 +435,31 @@ zeigt ausschließlich das eigene Mietverhältnis. **Vorschau:** Mietverhältnis 
 Technik: `server/meine-wohnung.ts` (`GET /meine`), Oberfläche `web/MeineWohnung.tsx`, Test `server/test/miete_meine_wohnung.test.ts`.
 
 ## Balkonkraftwerk
+
+*Haus → Zähler → Balkonkraftwerk*, sobald es eingeschaltet ist.
+
+![Balkonkraftwerk mit Kennzahlen und Erzeugung je Monat](miete/bilder/balkonkraftwerk.png)
+
+### Ein- und ausschalten
+
+Einstellungen des Hauses (Zahnrad) → **Balkonkraftwerk vorhanden** (26.12.2026, Torsten). Der Schalter gilt überall:
+
+| | Eingeschaltet | Ausgeschaltet |
+|---|---|---|
+| Reiter *Zähler* | Teil *Balkonkraftwerk* erscheint | nur Zähler |
+| Diagramm und Hochrechnung des Stromzählers | Solaranteil sichtbar; verglichen wird nur mit Jahren, die ganz mit Anlage liefen | rechnet wie ohne Anlage, alle Jahre zählen |
+| Import und Anker-Abruf | möglich, nächtlicher Abruf läuft | abgelehnt, kein Abruf |
+
+![Schalter in den Einstellungen des Hauses](miete/bilder/haus-balkonkraftwerk.png)
+
+- **In Betrieb seit**: Ohne Datum trägt der CSV-Import den ersten Tag ein. **Abgebaut am**: Spätere Tage werden weder
+  abgerufen noch übernommen oder gezählt, und die Prognose endet dort. Die Werte bis dahin bleiben in der Statistik.
+- Das Jahr des Einbaus und des Abbaus ist gemischt. Es dient der Hochrechnung des Stromzählers nicht als Erfahrung; nach dem Abbau zählen
+  wieder die Jahre vor dem Einbau.
+- Ausschalten löscht nichts. Nach dem Einschalten sind alle Tageswerte wieder da.
+- Häuser, die schon Tageswerte oder einen Anker-Zugang hatten, sind bei der Einführung eingeschaltet worden (Migration 024).
+
+### Daten und Kennzahlen
 
 Stand 20.12.2026 (Torsten, Mockup `Konzepte/balkonkraftwerk/` abgenommen). Für das Haus Saarlouis (Anker Solarbank 2 E1600 Pro,
 4 Module); funktioniert je Haus. Rechte `miete.pv:display` (ansehen) und `miete.pv:edit` (importieren), bei der Einführung vorbelegt
@@ -410,15 +481,13 @@ für alle Rollen mit dem entsprechenden Zählerrecht.
   ein Jahr aus. Einklappbar, damit die Reiter mehr Platz haben.
 - **Reiter** *Jahre* (Klick → Tage des Jahres), *Monate*, *Tage <Jahr>*; unvollständige Zeiträume mit „n von m Tagen“. Nur der Reiter
   rollt, die Seite nicht (Regel in `web/src/styles.css`).
-- **Kachel** auf der Startseite: Erzeugung im Jahr der letzten Daten und Abweichung zum Vorjahr (gleiche Tage); Haus = gewähltes Haus,
-  sonst das erste mit Daten.
 - Zugriff je Wohnung (Mieter) sieht das Balkonkraftwerk nicht – es gehört dem ganzen Haus.
 - Stand der Daten von Torsten: 19.08.2024–31.03.2026 (541 Tage), Lücken 14.11.–26.12.2024, 05.–09.01.2026, 09.02.2026. Neuere Werte
   einfach wieder exportieren und importieren.
 
 ### Netzbezug, Eigenbedarf der Anlage und Einspeisung
 
-Stand 20.12.2026 (Torsten). Reiter **Netzbezug <Jahr>** in der App *Balkonkraftwerk*, Kennzahl *Netzbezug <Jahr>* im Kopf,
+Stand 20.12.2026 (Torsten). Reiter **Netzbezug <Jahr>** im Teil *Balkonkraftwerk*, Kennzahl *Netzbezug <Jahr>* im Kopf,
 Spalte *Eigenbedarf* (der Anlage) in den Tabellen Jahre, Monate und Tage.
 
 - **Je Monat** zwei Säulen: links der **Hausverbrauch** = Netzbezug (rot) + selbst genutzter Solarstrom (grün); rechts der
@@ -440,7 +509,7 @@ Spalte *Eigenbedarf* (der Anlage) in den Tabellen Jahre, Monate und Tage.
 
 ### Erzeugung und Netzbezug zusammen
 
-Stand 25.12.2026 (Torsten). Reiter **Zusammen <Jahr>** in der App *Balkonkraftwerk* (`PvKombiDiagramm.tsx`, Rechnung `kombiJahr`).
+Stand 25.12.2026 (Torsten). Reiter **Zusammen <Jahr>** im Teil *Balkonkraftwerk* (`PvKombiDiagramm.tsx`, Rechnung `kombiJahr`).
 
 - **Je Monat**: Erzeugung nach oben, Netzbezug nach unten, gleiche Skala. Die Linie ist die **Bilanz** = Erzeugung − Netzbezug, unter dem
   Monat steht die **Deckung** = selbst genutzt / (selbst genutzt + Netzbezug). **Je Tag**: dasselbe mit gleitendem Mittel über sieben Tage.
@@ -451,13 +520,13 @@ Stand 25.12.2026 (Torsten). Reiter **Zusammen <Jahr>** in der App *Balkonkraftwe
 ### Abruf aus der Anker-Cloud
 
 Stand 20.12.2026 (Torsten: „Bau alternativ auch den Weg über die APIs“). Zusätzlich zum CSV-Import holt das Portal die Tageswerte
-selbst – Knopf **Anker-Abruf** in der App *Balkonkraftwerk* (Recht `miete.pv:edit`).
+selbst – Knopf **Anker-Abruf** im Teil *Balkonkraftwerk* (Recht `miete.pv:edit`).
 
 - **Einrichten**: E-Mail und Passwort eines Anker-Kontos, Region (Europa), Land. Empfohlen ist ein **zweites Anker-Konto**, dem die
   Anlage in der Anker-App freigegeben ist – eine Anmeldung mit dem Hauptkonto meldet es in der App ab. Das Passwort liegt wie die
   übrigen Server-Zugänge in der Datenbank (`miete.pv_anker`) und wird nie an die Oberfläche ausgeliefert.
 - **Verbindung testen**: meldet an, zeigt die Anlage(n) und die Werte von gestern – bitte einmal mit der Anker-App vergleichen.
-- **Anlage dem Haus zuordnen** (25.12.2026): Nach dem Test die Anlage wählen, die zum gewählten Haus gehört – das Portal ordnet nie
+- **Anlage dem Haus zuordnen** (25.12.2026): Nach dem Test die Anlage wählen, die zu diesem Haus gehört – das Portal ordnet nie
   selbst zu, auch nicht bei nur einer Anlage im Konto. Ohne Zuordnung wird nichts abgerufen; eine Anlage gehört zu genau einem Haus.
 - **Anderem Haus zuordnen**: Zugang und abgerufene Tage (`quelle = 'anker'`) ziehen ins andere Haus um. Dort vorhandene Tage bleiben
   unverändert, importierte CSV-Tage bleiben im bisherigen Haus (`POST /pv/anker/umziehen`).
@@ -478,13 +547,13 @@ selbst – Knopf **Anker-Abruf** in der App *Balkonkraftwerk* (Recht `miete.pv:e
 ## Shelly-Stromzähler auslesen
 
 Stand 25.12.2026 (Torsten, für das Haus Saarlouis, Luxemburger Ring 1; geht bei jedem Stromzähler jedes Hauses). Das Portal liest einen
-Shelly mit Stromzähler alle 15 Minuten und zeigt in der App *Zähler* Leistung und Verbrauch des Tages auf der Karte des Zählers.
+Shelly mit Stromzähler alle 15 Minuten und zeigt im Reiter *Zähler* Leistung und Verbrauch des Tages auf der Karte des Zählers.
 
 ![Zählerkarte mit Shelly-Zeile](miete/bilder/shelly-karte.png)
 
 ### Einrichten
 
-In der App *Zähler* das Haus wählen und beim Stromzähler auf das Stecker-Symbol tippen (Recht `miete.zaehler:edit`), Weg wählen,
+Im Haus den Reiter *Zähler* öffnen und beim Stromzähler auf das Stecker-Symbol tippen (Recht `miete.zaehler:edit`), Weg wählen,
 **Verbindung testen**, Werte mit der Shelly-App vergleichen, **Sichern**.
 
 ![Shelly einrichten](miete/bilder/shelly-einrichten.png)
@@ -730,12 +799,14 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/versorgung.ts` | Rechenlogik Versorgungsverträge: Kosten, Fristen, letzte 12 Monate, Hochrechnung, Tarifvergleich, Prüfungen, Übernahme in die Nebenkosten |
 | `modules/miete/server/versorgung-erkennung.ts` | Vorbelegung aus Auftrags-/Vertragsbestätigung (Mustererkennung, ohne KI) |
 | `modules/miete/server/versorgung-routes.ts` | Routen `/api/m/miete/versorgung…`, Arbeitsvorrat |
-| `modules/miete/web/Versorgung.tsx`, `AblageZiel.tsx` | App *Versorgungsverträge*; Zählerkarte als Ablageziel |
+| `modules/miete/web/Versorgung.tsx`, `AblageZiel.tsx` | *Kosten → Verträge*; Zählerkarte als Ablageziel |
 | `modules/miete/server/migrations/009_gas_umrechnung.sql` | `zaehler.brennwert`, `zaehler.zustandszahl`; Umrechnung `kwhFaktor`/`preisStaende` in `versorgung.ts` |
 | `modules/miete/web/ZaehlerAktionen.tsx` | Zähler ausblenden/einblenden, löschen und Schalter *Ausgeblendete anzeigen* – gemeinsam für *Zähler* und *Versorgungsverträge*; Routen `POST /zaehler/:id/aktiv`, `DELETE /zaehler/:id` |
 | `server/test/miete_versorgung.test.ts`, `miete_versorgung_db.test.ts` | Logik und Erkennung; Durchlauf mit Datenbank (Wechsel, Übernahme in die Abrechnung) |
 | `modules/miete/server/migrations/008_mehrere_haeuser.sql` | Mehrere Häuser: `objekt.nutzung` (vermietet/eigen), `objekt.sort`; `objekt_id` an Wohnungen, Zählern, Kostenarten, Kosten, Abrechnungszeiträumen; Bestand = Haus 1 |
-| `modules/miete/server/haus.ts`, `modules/miete/web/haus.tsx` | Gewähltes Haus je Anfrage (`x-miete-haus`), Prüfung „gleiches Haus“; Hausauswahl, `mitHaus()` je App |
+| `modules/miete/server/haus.ts`, `modules/miete/web/haus.tsx` | Gewähltes Haus je Anfrage (`x-miete-haus`), Prüfung „gleiches Haus“; Haus der Hausseite, `mitHaus()` je App |
+| `modules/miete/web/bereiche.ts`, `HausSeite.tsx`, `HausNeu.tsx`, `Ansichten.tsx` | Seite eines Hauses: Reiter, Rechte, Adressen, Weiterleitung alter Links, Menü |
+| `modules/miete/server/migrations/024_balkonkraftwerk_schalter.sql` | `objekt.pv`, `pv_seit`, `pv_bis` |
 | `server/test/miete_haeuser.test.ts` | Wohnhaus neben dem Mietshaus: getrennte Daten, Versorgungsvertrag und Kosten, keine Mieter/Abrechnung, Hausgrenzen, Löschen |
 | `modules/miete/server/migrations/013_balkonkraftwerk.sql` | Tabelle `pv_tage` (Tageswerte der Anker-App je Haus) |
 | `modules/miete/server/pv.ts`, `pv-routes.ts` | Anker-CSV lesen und zusammenführen, Strompreis am Tag; Routen `GET /pv`, `POST /pv/import/vorschau`, `POST /pv/import`, `GET /pv/kpi` |

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, Dialog, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer } from '@ui5/webcomponents-react';
+import { Button, Dialog, MessageStrip, ObjectStatus, Option, Select } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AblageFlaeche } from '@core/ablage';
@@ -15,6 +15,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, eur, M, monatText, Tabelle, type Spalte } from './util';
 import { HausAuswahl, hausText, mitHaus, useHaus } from './haus';
+import { Ansichten } from './Ansichten';
 import { TrendDiagramm, type Trend } from './TrendDiagramm';
 import { PvAnkerDialog, type AnkerStand } from './PvAnker';
 import { PvKombiDiagramm } from './PvKombiDiagramm';
@@ -99,37 +100,27 @@ function BalkonkraftwerkInhalt() {
           : <div style={{ marginTop: '0.75rem' }}>Zum Importieren fehlt dir das Recht zum Import beim Balkonkraftwerk (miete.pv:edit) – unter Administration → Rollen vergeben.</div>}
       </Empty>}
       {tage.length > 0 && <>
-        <TabContainer onTabSelect={(e) => setReiter((e.detail.tab as HTMLElement).dataset.key ?? 'erzeugung')}>
-          <Tab text="Erzeugung" data-key="erzeugung" selected={reiter === 'erzeugung'}>
+        <Ansichten offen={reiter} onWahl={setReiter} liste={[
+          { key: 'erzeugung', text: 'Erzeugung', inhalt: (
             <Section title="Erzeugung je Monat (kWh)">
               <MonatsDiagramm tage={tage} jahre={jahre.map((j) => +j.schluessel)} gewaehlt={jahr} />
               <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
                 {top ? `Bester Tag ${jahr}: ${kwh(top.erzeugung, 1)} am ${dat(top.datum)}. ` : ''}{`CO₂ vermieden seit Beginn: ${kg(co2)}. `}
                 {daten?.strompreis ? `Ersparnis = selbst genutzter Solarstrom × Arbeitspreis des Stromvertrags am Tag${ctAktuell !== null ? ` (zuletzt ${ctAktuell.toLocaleString('de-DE')} ct/kWh)` : ''}${daten.preisGeschaetzt ? `; für ${daten.preisGeschaetzt} Tage ohne laufenden Vertrag mit dem nächstgelegenen Preis` : ''}.`
-                  : 'Für die Ersparnis unter „Versorgungsverträge“ einen Stromvertrag dieses Hauses mit Arbeitspreis anlegen.'}
+                  : 'Für die Ersparnis unter „Kosten → Verträge“ einen Stromvertrag dieses Hauses mit Arbeitspreis anlegen.'}
               </div>
             </Section>
-          </Tab>
-          <Tab text={`Netzbezug ${jahr}`} data-key="netz" selected={reiter === 'netz'}>
-            <Section title={`Netzbezug ${jahr} (kWh)`}><PvNetzDiagramm tage={tage} jahr={jahr} /></Section>
-          </Tab>
-          <Tab text={`Zusammen ${jahr}`} data-key="kombi" selected={reiter === 'kombi'}>
-            <Section title={`Erzeugung und Netzbezug ${jahr} (kWh)`}><PvKombiDiagramm tage={tage} jahr={jahr} /></Section>
-          </Tab>
-          <Tab text={`Jahre (${jahre.length})`} data-key="jahre" selected={reiter === 'jahre'}>
+          ) },
+          { key: 'netz', text: `Netzbezug ${jahr}`, inhalt: <Section title={`Netzbezug ${jahr} (kWh)`}><PvNetzDiagramm tage={tage} jahr={jahr} /></Section> },
+          { key: 'kombi', text: `Zusammen ${jahr}`, inhalt: <Section title={`Erzeugung und Netzbezug ${jahr} (kWh)`}><PvKombiDiagramm tage={tage} jahr={jahr} /></Section> },
+          { key: 'jahre', text: `Jahre (${jahre.length})`, inhalt: (
             <Section title="Je Jahr (Werte in kWh)"><Tabelle spalten={summenSpalten('Jahr', (s) => s.schluessel, !!daten?.strompreis, true)} zeilen={jahre} schluessel={(s) => s.schluessel}
               onZeile={(s) => { setJahr(+s.schluessel); setReiter('tage'); }} /></Section>
-          </Tab>
-          <Tab text={`Monate (${monate.length})`} data-key="monate" selected={reiter === 'monate'}>
-            <Section title="Je Monat (Werte in kWh)"><Tabelle spalten={summenSpalten('Monat', (s) => monatText(`${s.schluessel}-01`), !!daten?.strompreis)} zeilen={monate} schluessel={(s) => s.schluessel} /></Section>
-          </Tab>
-          {trend && trend.prognose !== null && <Tab text={`Trend ${jahr}`} data-key="trend" selected={reiter === 'trend'}>
-            <Section><TrendDiagramm trend={trend} einheit="kWh" farbe={FARBE(2)} was="Ertrag" /></Section>
-          </Tab>}
-          <Tab text={`Tage ${jahr} (${tageJahr.length})`} data-key="tage" selected={reiter === 'tage'}>
-            <Section title={`Je Tag ${jahr} (Werte in kWh)`}><Tabelle spalten={TAG_SPALTEN} zeilen={tageJahr} schluessel={(t) => t.datum} /></Section>
-          </Tab>
-        </TabContainer>
+          ) },
+          { key: 'monate', text: `Monate (${monate.length})`, inhalt: <Section title="Je Monat (Werte in kWh)"><Tabelle spalten={summenSpalten('Monat', (s) => monatText(`${s.schluessel}-01`), !!daten?.strompreis)} zeilen={monate} schluessel={(s) => s.schluessel} /></Section> },
+          ...(trend && trend.prognose !== null ? [{ key: 'trend', text: `Trend ${jahr}`, inhalt: <Section><TrendDiagramm trend={trend} einheit="kWh" farbe={FARBE(2)} was="Ertrag" /></Section> }] : []),
+          { key: 'tage', text: `Tage ${jahr} (${tageJahr.length})`, inhalt: <Section title={`Je Tag ${jahr} (Werte in kWh)`}><Tabelle spalten={TAG_SPALTEN} zeilen={tageJahr} schluessel={(t) => t.datum} /></Section> },
+        ]} />
       </>}
       {ankerOffen && <PvAnkerDialog stand={anker.data ?? null} onClose={(neu) => { setAnkerOffen(false); if (neu) { anker.reload(); d.reload(); } }} />}
       {importOffen && <PvImportDialog onClose={(neu) => { setImportOffen(false); if (neu) d.reload(); }} />}

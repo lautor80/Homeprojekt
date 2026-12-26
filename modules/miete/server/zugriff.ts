@@ -6,7 +6,7 @@ import { heute as tagHeute } from '../../../server/src/datum.js';
 import { plusTage, ueberlappung } from './logik.js';
 
 /**
- * Zugriff je Haus bzw. Wohnung (20.12.2026, Torsten) – Tabelle miete.zugriff, gepflegt unter Haus und Mieter → Zugriff.
+ * Zugriff je Haus bzw. Wohnung (20.12.2026, Torsten) – Tabelle miete.zugriff, gepflegt beim Haus im Reiter Mieter.
  *
  * - Benutzer ohne Eintrag (und API-Schlüssel): unbeschränkt, alle Häuser – wie bisher. Ausnahme: Mieter (Recht „Meine Wohnung“) sehen
  *   ohne Eintrag nichts.

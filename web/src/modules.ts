@@ -1,4 +1,5 @@
 import type { WebModule } from './platform';
+import { appAdressenAus } from './appAdresse';
 import { bausteinImKontext, modulAusPfad } from './modul-pfad';
 
 // ---------------------------------------------------------------------------
@@ -12,6 +13,7 @@ import miete from '@modules/miete/web';
 import wca from '@modules/wca/web';
 
 const available: WebModule[] = [beispiel, transport, tco, miete, wca];
+appAdressenAus(available);
 
 export function enabledModules(ids: string[]): WebModule[] {
   return available.filter((m) => ids.includes(m.id));

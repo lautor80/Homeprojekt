@@ -118,7 +118,7 @@ function ZaehlerInhalt() {
           <Button icon="add" onClick={() => setAblesen({ z })}>Ablesung</Button>
           <Button design="Transparent" icon="qr-code" tooltip="QR-Code für den Zähler – öffnet am Handy die Erfassung" onClick={() => setQr(z)} />
           {can(EDIT) && z.art === 'strom' && z.aktiv && shellys.data && !shellys.data.some((s) => s.zaehler_id === z.id)
-            && <Button design="Transparent" icon="connected" tooltip="Shelly-Stromzähler einrichten – liest den Verbrauch stündlich" onClick={() => setShelly({ z, ansicht: 'einrichten' })} />}
+            && <Button design="Transparent" icon="connected" tooltip="Shelly-Stromzähler einrichten – liest den Verbrauch alle 15 Minuten" onClick={() => setShelly({ z, ansicht: 'einrichten' })} />}
           {can(EDIT) && <><Button design="Transparent" icon="edit" tooltip="Zähler ändern" onClick={() => setDialog(z)} />
           <ZaehlerAktionen nurSymbol z={z} ablesungen={z.ablesungen.length} vertraege={vertraegeVon(z.id)}
             unter={alle.filter((u) => u.haupt_id === z.id).map((u) => u.bezeichnung)} onGeaendert={() => { zs.reload(); versorgung.reload(); }} /></>}
@@ -152,12 +152,12 @@ function ZaehlerInhalt() {
         {can(EDIT) && <Button icon="upload" onClick={() => setImportieren(true)}>Zählerstände importieren</Button>}</>}>
       {zs.error && <MessageStrip design="Negative" hideCloseButton>{zs.error}</MessageStrip>}
       {trends.error && <MessageStrip design="Negative" hideCloseButton>Verbrauchsdiagramme nicht geladen: {trends.error}</MessageStrip>}
-      {!eigen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-        Zu Beginn und Ende jedes Abrechnungszeitraums (in der Regel zum Jahreswechsel am 31.12.) und bei jedem Mieterwechsel alle Zähler ablesen. Fehlen Stände, werden Zwischenstände linear geschätzt; ohne eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche.
-      </MessageStrip>}
       <ZaehlerFotos onGesichert={zs.reload} />
       {!alle.length && <Empty>Noch keine Zähler. Beispiel: Hauptzähler „Heizstrom“ (Wärmepumpe) und je Wohnung ein Unterzähler.</Empty>}
       {haupt.flatMap((h) => baum(h, 0))}
+      {!eigen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        Zu Beginn und Ende jedes Abrechnungszeitraums (in der Regel zum Jahreswechsel am 31.12.) und bei jedem Mieterwechsel alle Zähler ablesen. Fehlen Stände, werden Zwischenstände linear geschätzt; ohne eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche.
+      </MessageStrip>}
       {dialog && <ZaehlerDialog z={dialog} alle={alle} einheiten={einheiten.data ?? []}
         vertraege={dialog.id ? vertraegeVon(dialog.id) : 0} onClose={(neu) => { setDialog(null); if (neu) zs.reload(); }} />}
       {shelly?.ansicht === 'verlauf' && <ShellyVerlauf z={shelly.z} pflegen={can(EDIT)} onEinrichten={() => setShelly({ ...shelly, ansicht: 'einrichten' })}
@@ -241,7 +241,7 @@ function Verbrauchsdiagramm({ jahr, ablesungen, einspeisung, werte }: { jahr: nu
 }
 
 /**
- * Ablesungen eines Zählers je Jahr getrennt und zusammenklappbar (20.12.2026), neuestes Jahr oben und offen.
+ * Ablesungen eines Zählers je Jahr getrennt und zusammenklappbar (20.12.2026), neuestes Jahr oben, alle zunächst zu (26.12.2026).
  * Der Verbrauch je Zeile zählt seit der Vorablesung – auch über den Jahreswechsel; die Jahressumme ist die Summe dieser Zeilen.
  */
 function AblesungenJeJahr({ z, onAendern, onLoeschen }: { z: Zaehler; onAendern: ((a: Ablesung) => void) | null; onLoeschen: ((a: Ablesung) => void) | null }) {
@@ -251,13 +251,13 @@ function AblesungenJeJahr({ z, onAendern, onLoeschen }: { z: Zaehler; onAendern:
   const jahre = [...new Set(zeilen.map((a) => a.datum.slice(0, 4)))];
   return (
     <div style={{ padding: '0 0.75rem 0.5rem' }}>
-      {jahre.map((j, i) => {
+      {jahre.map((j) => {
         const imJahr = zeilen.filter((a) => a.datum.startsWith(j));
         const summe = imJahr.reduce((s, a) => s + (a.verbrauch ?? 0), 0);
         // Zeitraum ab der Vorablesung (meist im Vorjahr), damit Verbrauch und Zeitraum zusammenpassen
         const vor = zeilen[zeilen.indexOf(imJahr[imJahr.length - 1]) + 1] ?? imJahr[imJahr.length - 1];
         return (
-          <Section key={j} plain einklappbar anfangsOffen={i === 0} title={j} count={imJahr.length}
+          <Section key={j} plain einklappbar title={j} count={imJahr.length}
             status={<span className="portal-muted" style={{ fontSize: '0.85rem' }}>Verbrauch {stand(summe)} {z.masseinheit}{faktor ? ` ≈ ${stand(Math.round(summe * faktor))} kWh` : ''} · {dat(vor.datum)} – {dat(imJahr[0].datum)}</span>}>
             <Tabelle<Ablesung & { verbrauch: number | null }> schluessel={(a) => a.id} zeilen={imJahr} spalten={[
               { titel: 'Datum', wert: (a) => dat(a.datum) },

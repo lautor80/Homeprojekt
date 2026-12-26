@@ -4,6 +4,7 @@ import { FussLeiste } from './DialogFuss';
 import { PdfDialog } from './PdfDialog';
 import './hilfe.css';
 import { useHilfe } from '../hilfeKontext';
+import { appAdresse } from '../appAdresse';
 import { hinweisSchluessel, type HilfeVideo } from '../hilfe';
 import type { KapitelKopf } from '../handbuch';
 import { HandbuchDialog } from './Handbuch';
@@ -83,7 +84,7 @@ export function HilfeZurSeite({ kapitel, videos, onClose }: { kapitel: KapitelKo
  */
 export function useHilfeKnopf() {
   const hilfe = useHilfe();
-  const seite = window.location.pathname;
+  const seite = appAdresse(window.location.pathname);
   const videos = hilfe?.videosZurSeite(seite) ?? [];
   const kapitel = hilfe?.kapitelZurSeite(seite) ?? null;
   return videos.length || kapitel ? <HilfeKnopf videos={videos} kapitel={kapitel} data-hilfe /> : null;
@@ -109,7 +110,7 @@ export function HilfeHinweis() {
   const hilfe = useHilfe();
   const [offen, setOffen] = useState<HilfeVideo[] | null>(null);
   const [pdf, setPdf] = useState<HilfeVideo | null>(null);
-  const h = hilfe && !navigator.webdriver ? hilfe.hinweis(window.location.pathname) : null;
+  const h = hilfe && !navigator.webdriver ? hilfe.hinweis(appAdresse(window.location.pathname)) : null;
   if (!h && !offen && !pdf) return null;
   const erledigt = () => h && hilfe?.gelesen([hinweisSchluessel(h.app)]);
   const mitVideo = h?.videos.some((v) => v.datei);

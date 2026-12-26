@@ -133,3 +133,21 @@ export function preisAm(preise: StromPreis[], tag: string): { ct: number; gescha
   if (davor.length) return { ct: best(davor).ct, geschaetzt: true };
   return { ct: preise.reduce((a, b) => (b.gueltig_ab < a.gueltig_ab ? b : a)).ct, geschaetzt: true };
 }
+
+/** Betriebszeit des Balkonkraftwerks laut Einstellungen des Hauses; null = keins vorhanden (Schalter aus) */
+export interface PvZeit { seit: string | null; bis: string | null }
+export const pvZeit = (h: { pv: boolean; pv_seit: string | null; pv_bis: string | null } | null | undefined): PvZeit | null => (h?.pv ? { seit: h.pv_seit, bis: h.pv_bis } : null);
+/** Lief es in diesem Jahr (auch nur zeitweise)? */
+export const pvImJahr = (z: PvZeit | null, jahr: number): boolean => !!z && (!z.seit || +z.seit.slice(0, 4) <= jahr) && (!z.bis || +z.bis.slice(0, 4) >= jahr);
+/**
+ * Taugt der Netzbezug des Jahres `j` als Erfahrung für `jahr`? Nur, wenn beide ganz mit oder ganz ohne Balkonkraftwerk liefen. Das Jahr
+ * des Einbaus oder Abbaus ist gemischt und mit keinem vergleichbar.
+ */
+export function pvVergleichbar(z: PvZeit | null, j: number, jahr: number): boolean {
+  if (!z) return true;
+  const stand = (x: number) => {
+    if (!pvImJahr(z, x)) return 'ohne';
+    return (!z.seit || z.seit <= `${x}-01-01`) && (!z.bis || z.bis >= `${x}-12-31`) ? 'mit' : 'gemischt';
+  };
+  return stand(jahr) !== 'gemischt' && stand(j) === stand(jahr);
+}

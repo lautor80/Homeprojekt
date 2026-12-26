@@ -7,8 +7,9 @@ import { BusinessError } from '../../../server/src/errors.js';
 import { pdfScanText, pdfText } from '../../../server/src/lib/texterkennung.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
-import { kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
+import { hausLesen, kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
 import { plusTage, r2, tage, ueberlappung, verbrauch } from './logik.js';
+import { pvImJahr, pvVergleichbar, pvZeit } from './pv.js';
 import { K } from './paperless.js';
 import { anlagenRoutes, dateiBody, dateiInhalt } from './anlagen.js';
 import { dauerkostenKonflikt } from './dauerkosten-routes.js';
@@ -84,11 +85,12 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
          where versorgung_id = any(${vertraege.map((v) => v.id)}::int[]) order by id`;
   // Kosten, Verbrauch und Vergleich in der Preiseinheit (Gas m³ → kWh)
   const ablesungen = (id: number) => { const z = zaehler.find((x) => x.id === id); return z ? preisStaende(z) : []; };
-  // Balkonkraftwerk im Haus: erster Tag und selbst genutzter Solarstrom je Monat (Netzbezug enthält ihn schon, Torsten 20.12.2026)
-  const pv = await sql<{ monat: string; genutzt: number; erster: string }[]>`
+  // Balkonkraftwerk im Haus (Schalter in den Einstellungen): Betriebszeit und selbst genutzter Solarstrom je Monat (Netzbezug enthält ihn schon, Torsten 20.12.2026)
+  const zeit = pvZeit(await hausLesen(o));
+  const pv = !zeit ? [] : await sql<{ monat: string; genutzt: number; erster: string }[]>`
     select to_char(datum, 'YYYY-MM') as monat, sum(genutzt)::float8 as genutzt, min(min(datum)) over ()::text as erster
-      from miete.pv_tage where objekt_id = ${o} group by 1 order by 1`;
-  const pvErster = pv[0]?.erster ?? null;
+      from miete.pv_tage where objekt_id = ${o} and datum <= ${zeit.bis ?? '9999-12-31'} group by 1 order by 1`;
+  const pvLauf = zeit && { ...zeit, seit: zeit.seit ?? pv[0]?.erster ?? null };
   const pvMonat = new Map(pv.map((x) => [x.monat, x.genutzt]));
   /** Trend des Zählers im Jahr: eigenes Saisonprofil + Standardprofil + aktuelle Entwicklung (trend.ts) */
   // Zähler mit Shelly: letzte Ablesung mit dessen Tageswerten fortgeschrieben – nur für Trend und Hochrechnung
@@ -105,14 +107,13 @@ export async function auswertung(o: number, jahr: number, w: Wohnbereich | null 
     const art = profilArt(z.art, z.bezeichnung);
     const m = monateAusAblesungen(fort.get(z.id)?.staende ?? preisStaende(z), STANDARD[art]);
     if (!m) continue;
-    // Haushaltsstrom mit Balkonkraftwerk: Erfahrung erst ab dem ersten vollen Jahr nach dem Einbau; Einspeisezähler nicht
-    const mitPv = !!pvErster && z.art === 'strom' && art === 'strom' && !/einspeis/i.test(z.bezeichnung);
-    const abJahr = mitPv ? +pvErster!.slice(0, 4) + (pvErster!.slice(5) > '01-01' ? 1 : 0) : undefined;
-    const t = trendRechnen(m, art, jahr, { plan: plan === null ? null : Number(plan), abJahr });
+    // Haushaltsstrom mit Balkonkraftwerk: Erfahrung nur aus Jahren mit demselben Stand (ganz mit oder ganz ohne); Einspeisezähler nicht
+    const mitPv = !!pvLauf && z.art === 'strom' && art === 'strom' && !/einspeis/i.test(z.bezeichnung);
+    const t = trendRechnen(m, art, jahr, { plan: plan === null ? null : Number(plan), taugt: mitPv ? (j) => pvVergleichbar(pvLauf, j, jahr) : undefined });
     // Teil der Monatswerte, der nicht abgelesen, sondern mit dem Shelly fortgeschrieben ist – im Diagramm heller
     const abgelesen = fort.has(z.id) ? monateAusAblesungen(preisStaende(z), STANDARD[art])?.werte ?? new Map<string, number>() : null;
     const shellyTeil = abgelesen && t.monate.map((x) => Math.max(0, (x.ist ?? 0) - (abgelesen.get(`${jahr}-${String(x.monat).padStart(2, '0')}`) ?? 0)));
-    trends.set(z.id, { ...t, shelly: shellyTeil?.some((x) => x > 0.001) ? shellyTeil : null, pv: mitPv ? Array.from({ length: 12 }, (_, i) => pvMonat.get(`${jahr}-${String(i + 1).padStart(2, '0')}`) ?? null) : null });
+    trends.set(z.id, { ...t, shelly: shellyTeil?.some((x) => x > 0.001) ? shellyTeil : null, pv: mitPv && pvImJahr(pvLauf, jahr) ? Array.from({ length: 12 }, (_, i) => pvMonat.get(`${jahr}-${String(i + 1).padStart(2, '0')}`) ?? null) : null });
   }
   // alle Zähler – ausgeblendete (aktiv = false) blendet die Seite nur auf Wunsch ein
   const zs = zaehler.map((z) => {
