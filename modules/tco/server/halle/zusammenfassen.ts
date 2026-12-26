@@ -25,13 +25,13 @@ import { adrnrPerson, gutscheineVerrechnen, kopfLesen, rechnungAnlegen, rgAender
 export interface Hauptzahler {
   adrnr: string;
   name: string;
-  /** Name, unter dem die Rechnungen des Zahlers in der Hallenabrechnung stehen */
+  /** Name, unter dem die Rechnungen des Zahlers in der App „Rechnungen verwalten“ stehen */
   kunde: string;
   /** Rechnungen des Zahlers, die noch Positionen aufnehmen */
   rechnungen: { rgnr: string; status: string; betrag: number; positionen: number }[];
 }
 
-/** Hauptzahler (abweichender Zahler laut Mitgliederstamm) einer Person der Hallenabrechnung – null, wenn sie selbst zahlt */
+/** Hauptzahler (abweichender Zahler laut Mitgliederstamm) einer Person der App „Rechnungen verwalten“ – null, wenn sie selbst zahlt */
 export async function hauptzahler(db: Db, kunde: string, adrnr?: string | null): Promise<Hauptzahler | null> {
   const a = adrnr ?? await adrnrPerson(db, kunde);
   if (!a) return null;
@@ -146,7 +146,7 @@ async function bezuegeUmhaengen(tx: Db, von: { rgnr: string; rgpos: number }, na
               and t.bid = p.bid and t.datum = p.datum and t.rgnr_txt = ${von.rgnr}`;
 }
 
-export interface ZusammenfassenErgebnis { rgnr: string; /** Person der Rechnung rgnr (Hallenabrechnung) */ kunde: string; betrag: number; text: string; notizen: { doknr: string; text: string }[]; warnungen: string[] }
+export interface ZusammenfassenErgebnis { rgnr: string; /** Person der Rechnung rgnr (Rechnungen verwalten) */ kunde: string; betrag: number; text: string; notizen: { doknr: string; text: string }[]; warnungen: string[] }
 
 /** Rechnungen `quellen` in die Rechnung `ziel` zusammenfassen */
 export async function zusammenfassen(tx: Db, ziel: string, quellen: string[], benutzer: string): Promise<ZusammenfassenErgebnis> {
@@ -220,7 +220,7 @@ export async function zuruecknehmen(tx: Db, quelle: string, benutzer: string): P
 }
 
 /**
- * Hinweis in der Person der Hallenabrechnung: Hauptzahler und offene Rechnungen der Familie, in die sich die eigenen
+ * Hinweis in der Person der App „Rechnungen verwalten“: Hauptzahler und offene Rechnungen der Familie, in die sich die eigenen
  * zusammenfassen ließen (nur solange die Person selbst eine Rechnung hat, die abgeben darf).
  */
 export async function familienHinweis(db: Db, kunde: string, adrnr: string | null, eigene: { rgnr_txt: string; status: string; versendet: string | null }[]) {

@@ -221,8 +221,8 @@ export function Spielbericht() {
         <MessageStrip design={r.quelle === 'nuliga' ? (r.nuliga?.hinweis ? 'Critical' : 'Information') : 'Critical'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
           <div>
             {r.auswaerts
-              ? <><b>Auswärtsspiel:</b> Den Spielbericht trägt der Gastgeber in nuLiga ein – hier wird er nur angezeigt und für die Hallenabrechnung genutzt.{' '}</>
-              : <><b>Aus nuLiga:</b> Dieser Spielbericht wurde direkt in nuLiga erfasst – hier wird er nur angezeigt und für die Hallenabrechnung genutzt.{' '}</>}
+              ? <><b>Auswärtsspiel:</b> Den Spielbericht trägt der Gastgeber in nuLiga ein – hier wird er nur angezeigt und für die App „Rechnungen verwalten“ genutzt.{' '}</>
+              : <><b>Aus nuLiga:</b> Dieser Spielbericht wurde direkt in nuLiga erfasst – hier wird er nur angezeigt und für die App „Rechnungen verwalten“ genutzt.{' '}</>}
             {r.quelle === 'nuliga' && r.nuliga?.am
               ? <>Aus nuLiga übernommen am {zeitpunkt(r.nuliga.am)}{r.nuliga.von ? ` (${r.nuliga.von})` : ''}; Korrekturen holt der nächtliche Abgleich zwei Wochen lang nach.</>
               : <>Noch nicht aus nuLiga übernommen – der nächtliche Abgleich holt ihn, sobald der Gastgeber das Ergebnis eingetragen hat.</>}
@@ -236,7 +236,7 @@ export function Spielbericht() {
       )}
       {r.abgerechnet && (
         <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-          <b>Abgerechnet:</b> In der Hallenabrechnung in Rechnungen übernommen am {zeitpunkt(r.abgerechnet.am)}{r.abgerechnet.von ? ` (${r.abgerechnet.von})` : ''}
+          <b>Abgerechnet:</b> In der App „Rechnungen verwalten“ in Rechnungen übernommen am {zeitpunkt(r.abgerechnet.am)}{r.abgerechnet.von ? ` (${r.abgerechnet.von})` : ''}
           {r.abgerechnet.rechnungen.length ? <> · Rechnung{r.abgerechnet.rechnungen.length > 1 ? 'en' : ''} {r.abgerechnet.rechnungen.join(', ')}</> : null}.
           {' '}Der Spieltag wird unter „Rechnung ohne Buchung“ nicht mehr angeboten.
           {r.quelle === 'nuliga' && <>{' '}Ergebnis-Korrekturen aus nuLiga gehen noch, solange die Aufstellung unserer Mannschaft gleich bleibt.</>}

@@ -86,7 +86,7 @@ Die Preise der Halle hängen von Wochentag und Uhrzeit ab.
 3. Im **Wochenplan** stehen die Preise als farbige Blöcke je Tag. Klicke in einen Tag, um einen Block anzulegen, oder auf einen Block, um ihn zu ändern: **Preis**, **Von**, **Bis**. Mit **Übernehmen auf** **Mo–Fr**, **Sa/So** oder **alle Tage** kopierst du ihn; vorhandene Zuordnungen in dieser Zeit werden ersetzt. **Löschen** entfernt den Block, **Fertig** schließt.
 4. Klicke oben **Prüfen**. Erst wenn die Prüfung keine Fehler meldet, ist **Speichern** frei. Änderst du danach noch etwas, prüfe erneut.
 
-Der Knopf **Hallenpreise** in der [Hallenabrechnung](kapitel:tco-hallenabrechnung) führt direkt hierher.
+Der Knopf **Hallenpreise** in der App [Rechnungen verwalten](kapitel:tco-hallenabrechnung) führt direkt hierher.
 
 ### Speisen und Gästepreise (Sortiment der Theke)
 
@@ -137,7 +137,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Produkt anlegen
 - **So geht es:** Produkte und Preise → **Alle Produkte** → **+ Produkt anlegen …** → Bereich → Bezeichnung, Preis, Gästepreis, Erlöskonto, Gültig ab → **Speichern**.
 - **Wer darf:** mit dem Recht *Produkte pflegen …*.
-- **Danach:** Das Produkt ist ab dem Stichtag in Theke, Verzehrbuch bzw. Hallenabrechnung wählbar. Hallenprodukte bekommen ihre Uhrzeiten im Wochenplan.
+- **Danach:** Das Produkt ist ab dem Stichtag in Theke, Verzehrbuch bzw. Rechnungen verwalten wählbar. Hallenprodukte bekommen ihre Uhrzeiten im Wochenplan.
 
 ### Zeitraum ändern
 - **So geht es:** in der Zeile Symbol **Zeitraum ändern** → Werte ändern → **Speichern**.
@@ -173,7 +173,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** Sicht **Hallenpreise (Wochenplan)** → Preisgruppe und Zeitraum → Blöcke anlegen, ändern, mit **Mo–Fr**/**Sa/So**/**alle Tage** übernehmen oder **Löschen** → **Fertig** → oben **Prüfen** → **Speichern**. Statt des Wochenplans kannst du mit **Tabellen** die Zeitfenster als Liste bearbeiten.
 - **Günstiger Preis für schwache Zeiten:** Bei **Einzelbuchung Winter** zuerst einen neuen Zeitraum anlegen, dann **Preis** (Schlüssel 013), Bezeichnung und Preis eintragen und die schwach gebuchten Zeiten im Plan markieren. Der Preis hängt an der Uhrzeit, nicht daran, wie kurzfristig gebucht wird.
 - **Wer darf:** Hallenwart oder Kassenwart mit dem Recht *Hallenpreise pflegen*.
-- **Danach:** **Speichern** ist erst nach einer fehlerfreien **Prüfung** frei; nach jeder Änderung musst du erneut prüfen. Die Hallenabrechnung rechnet neue Buchungen mit den neuen Preisen, bestehende Rechnungen bleiben.
+- **Danach:** **Speichern** ist erst nach einer fehlerfreien **Prüfung** frei; nach jeder Änderung musst du erneut prüfen. Die App „Rechnungen verwalten“ rechnet neue Buchungen mit den neuen Preisen, bestehende Rechnungen bleiben.
 
 ### Neuer Preiszeitraum
 - **So geht es:** Wochenplan → **Neuer Zeitraum ab** Datum → **Anlegen** (in der Tabellenansicht **Neuer Zeitraum** beim Produkt) → anpassen → **Prüfen** → **Speichern**.
@@ -197,5 +197,5 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Problem | Lösung |
 | --- | --- |
 | Ein Konto fehlt in den FI-Belegen. | Im Kontenstamm für das Jahr **verwenden** anhaken und **Speichern**. |
-| In der Hallenabrechnung steht ein Preisfehler. | Im Wochenplan fehlt für Tag und Uhrzeit ein Block, oder es gibt für das Datum keinen Zeitraum. |
+| In der App „Rechnungen verwalten“ steht ein Preisfehler. | Im Wochenplan fehlt für Tag und Uhrzeit ein Block, oder es gibt für das Datum keinen Zeitraum. |
 | Der Anfangsbestand stimmt nicht. | Unter **Anfangsbestände Geldkonten** den Wert prüfen; die **Differenz Endbestand** zeigt Abweichungen zum Vorjahr. |

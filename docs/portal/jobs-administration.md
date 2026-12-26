@@ -5,7 +5,7 @@ Module – als **Jobs**. Ein Job ist eine Funktion, die als einzelner **Lauf** a
 
 **Gliederung:** je **Kategorie** eine Tabelle (Teil des Job-Bereichs vor „→“), darin die Spalte *Bereich* mit dem
 Unterbereich (`web/src/pages/jobsKategorien.ts`, Test `server/test/jobs_kategorien.test.ts`): **Finanzen** (Mahnwesen,
-Hallenabrechnung), **Mitglieder** (Ausgetretene Mitglieder, Geburtstage, Rundschreiben, Zugänge), **System** (Jobs, Sicherung,
+Rechnungen verwalten), **Mitglieder** (Ausgetretene Mitglieder, Geburtstage, Rundschreiben, Zugänge), **System** (Jobs, Sicherung,
 Claude-Verbrauch); übrige Jobs unter ihrem Menübereich (Allgemein, Dokumente, Instandhaltung, Jugend, Tennishalle).
 
 **Bedienung:**

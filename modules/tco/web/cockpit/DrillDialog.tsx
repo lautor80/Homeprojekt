@@ -24,7 +24,7 @@ export const DIAGRAMM_ZIEL: Record<string, { app: string; pfad: string; recht: s
     ...z('Einnahmen und Ausgaben', '/tco/finanz', 'tco.finanz:display', ['FIN_MONATE', 'FIN_BESTAND', 'FIN_KOMBI']),
     ...z('Haushaltsplan', '/tco/haushalt', 'tco.haushalt:display', ['HH_SOLLIST', 'HH_LIQ']),
     ...z('Clubhausabrechnung', '/tco/clubhaus', 'tco.clubhaus:display', ['CLUBHAUS']),
-    ...z('Hallenabrechnung', '/tco/halle', 'tco.halle:display', ['HAL_JAHRE']),
+    ...z('Rechnungen verwalten', '/tco/halle', 'tco.halle:display', ['HAL_JAHRE']),
     ...z('Auswertungen', '/tco/auswertungen', 'tco.werte:display|tco.baukasten:display', []),
   };
 })();

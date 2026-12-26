@@ -1,5 +1,5 @@
 /**
- * Verleih an Mitglieder (Issue #810): Reservieren, Ausleihe und Rückgabe per QR-Code, Gebühr in der Hallenabrechnung.
+ * Verleih an Mitglieder (Issue #810): Reservieren, Ausleihe und Rückgabe per QR-Code, Gebühr in der App „Rechnungen verwalten“.
  *
  *  - Ausleihbar sind Inventargegenstände mit dem Schalter „für Mitglieder ausleihbar“ (inv_gegenstand.ausleihbar), mit Ablageort,
  *    Produkt (Preis 0 oder höher, zeitabhängig über Produkte und Preise) und Standarddauer.

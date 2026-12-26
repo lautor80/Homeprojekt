@@ -110,7 +110,7 @@ export async function spieltageLesen(db: Db) {
         /** Bericht aus nuLiga übernommen (Auswärtsspiel) */
         quelle: (r.quelle ?? null) as 'portal' | 'nuliga' | null,
         auswaerts: istAuswaerts(r as never, verein),
-        /** in der Hallenabrechnung abgerechnet (Datum) */
+        /** in der App „Rechnungen verwalten“ abgerechnet (Datum) */
         abgerechnet: (r.verrechnet_am ?? null) as string | null,
       };
     }),
@@ -239,7 +239,7 @@ export async function berichtLesen(db: Db, id: number) {
     geprueft: b?.geprueft_am ? { am: b.geprueft_am as string, von: b.geprueft_von as string } : null,
     nuliga: b?.nuliga_am || b?.nuliga_hinweis ? { am: (b.nuliga_am ?? null) as string | null, von: (b.nuliga_von ?? null) as string | null, hinweis: (b.nuliga_hinweis ?? null) as string | null } : null,
     rueckgabe: b?.rueckgabe_text ? { text: b.rueckgabe_text as string, am: b.rueckgabe_am as string, von: b.rueckgabe_von as string } : null,
-    /** in der Hallenabrechnung abgerechnet (Übernahme in Rechnungen) – mit Rechnungsnummern */
+    /** in der App „Rechnungen verwalten“ abgerechnet (Übernahme in Rechnungen) – mit Rechnungsnummern */
     abgerechnet: v?.am ? { am: v.am as string, von: (v.von ?? null) as string | null, rechnungen: (v.rgnr ?? []) as string[] } : null,
   };
 }
@@ -351,7 +351,7 @@ export const AUSWAERTS_TEXT = 'Auswärtsspiele werden im Portal nicht erfasst �
 
 /** Auswärtsspiel: nur der Gast gehört zum eigenen Verein bzw. einer SG mit ihm (Vereinsduell und unbekannter Verein zählen als Heimspiel) */
 export function istAuswaerts(st: { heim: string; gast: string }, verein: string | null): boolean {
-  // eigene Mannschaft auch als Spielgemeinschaft („SG Altenk./Oberthal 2“) – wie in der Hallenabrechnung
+  // eigene Mannschaft auch als Spielgemeinschaft („SG Altenk./Oberthal 2“) – wie in der App „Rechnungen verwalten“
   return istEigeneMannschaft(st.gast, verein) && !istEigeneMannschaft(st.heim, verein);
 }
 
@@ -366,11 +366,11 @@ export async function nuligaBerichtSpeichern(tx: Db, id: number, daten: SbDaten,
   if (alt.gleich && alt.quelle === 'nuliga' && (alt.nuliga_hinweis ?? null) === hinweis) return 'gleich';
   if (alt.verrechnet_am && alt.quelle) {
     // abgerechnet: Korrekturen am Ergebnis gehen noch, solange die Einsätze unserer Spieler (Kostenaufteilung) gleich bleiben
-    if (alt.quelle !== 'nuliga') throw new BusinessError('Der Spieltag ist bereits in der Hallenabrechnung verrechnet – der im Portal erfasste Spielbericht wird nicht mehr geändert.');
+    if (alt.quelle !== 'nuliga') throw new BusinessError('Der Spieltag ist bereits in der App „Rechnungen verwalten“ verrechnet – der im Portal erfasste Spielbericht wird nicht mehr geändert.');
     const teams = await tx`select heim, gast from tco.sb_spieltage`;
     const eigene = eigeneSeiten(alt.heim as string, alt.gast as string, eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string])));
     if (!gleicheEinsaetze(alt.alt_daten as SbDaten, daten, eigene.length ? eigene : ['a', 'b'])) {
-      throw new BusinessError('Der Spieltag ist bereits in der Hallenabrechnung verrechnet, und in nuLiga hat sich die Aufstellung unserer Mannschaft geändert – der Spielbericht wird nicht geändert. Bitte die Rechnungen prüfen.');
+      throw new BusinessError('Der Spieltag ist bereits in der App „Rechnungen verwalten“ verrechnet, und in nuLiga hat sich die Aufstellung unserer Mannschaft geändert – der Spielbericht wird nicht geändert. Bitte die Rechnungen prüfen.');
     }
   }
   await tx`

@@ -90,7 +90,7 @@ export function AboTermineDialog({ bid, datum, onClose, onGeaendert }: {
                     <div style={{ display: 'grid', gap: '0.4rem', marginTop: '0.4rem' }}>
                       {kommentarNoetig(t) && (
                         <MessageStrip design="Critical" hideCloseButton>
-                          Der Termin ist {t.rechnung ? `in der Rechnung ${t.rechnung} enthalten` : 'bereits abgerechnet'}: bitte einen Kommentar angeben und die Rechnung in der Hallenabrechnung prüfen.
+                          Der Termin ist {t.rechnung ? `in der Rechnung ${t.rechnung} enthalten` : 'bereits abgerechnet'}: bitte einen Kommentar angeben und die Rechnung in der App „Rechnungen verwalten“ prüfen.
                         </MessageStrip>
                       )}
                       <Input style={{ width: '100%' }} value={kommentar} maxlength={500} placeholder={kommentarNoetig(t) ? 'Kommentar (nötig)' : 'Kommentar (freiwillig), z. B. Absage wegen Krankheit'}

@@ -1,5 +1,5 @@
 /**
- * Hallenschlüssel (#215): Vorgang und Protokoll anlegen – ohne Abhängigkeit zur Hallenabrechnung, damit auch
+ * Hallenschlüssel (#215): Vorgang und Protokoll anlegen – ohne Abhängigkeit zur App „Rechnungen verwalten“, damit auch
  * halle/daten.ts (manuelle Position 008/009) Vorgänge schreiben kann.
  */
 import { randomBytes } from 'node:crypto';

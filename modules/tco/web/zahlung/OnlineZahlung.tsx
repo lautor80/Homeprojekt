@@ -252,7 +252,7 @@ export function OnlineZahlungKapitel() {
       </MessageStrip>
       {!admin && <Text className="portal-muted portal-small">Einstellungen pflegt, wer „Online-Zahlung einrichten“ darf.</Text>}
       <ConfirmDialog open={!!bestaetigen} title="Zahlungseingang bestätigen" askReason confirmText="Bestätigen"
-                     text={bestaetigen ? `Hallenbuchung ${dat(bestaetigen.datum)} ${bestaetigen.von ?? ''} Uhr von ${bestaetigen.kunde} über ${eur(bestaetigen.betrag)}: Die Buchung gilt damit und wird wie jede andere über die Hallenabrechnung abgerechnet – eine Online-Zahlung ist dann nicht mehr möglich.\n\nBitte angeben, wie bezahlt wurde (z. B. „bar beim Hallenwart“).` : ''}
+                     text={bestaetigen ? `Hallenbuchung ${dat(bestaetigen.datum)} ${bestaetigen.von ?? ''} Uhr von ${bestaetigen.kunde} über ${eur(bestaetigen.betrag)}: Die Buchung gilt damit und wird wie jede andere über die App „Rechnungen verwalten“ abgerechnet – eine Online-Zahlung ist dann nicht mehr möglich.\n\nBitte angeben, wie bezahlt wurde (z. B. „bar beim Hallenwart“).` : ''}
                      onCancel={() => setBestaetigen(null)}
                      onConfirm={(grund) => { const v = bestaetigen!; setBestaetigen(null); lauf(() => api.post<{ text: string }>(`${OZ}/vorkasse/${v.bid}/bestaetigen`, { bemerkung: grund })); }} />
     </div>

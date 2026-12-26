@@ -52,7 +52,7 @@ export interface Rechnung {
   aufgenommen: { rgnr: string; name: string }[];
 }
 
-/** Wie ist eine Rechnung online bezahlt worden? (Hallenabrechnung: Kennzeichen und Filter „Zahlweg“) */
+/** Wie ist eine Rechnung online bezahlt worden? (Rechnungen verwalten: Kennzeichen und Filter „Zahlweg“) */
 export interface OnlineZahlweg {
   art: 'VORKASSE' | 'MAHNUNG' | 'JETZT';
   anbieter: string;            // SumUp, PayPal
@@ -222,7 +222,7 @@ export async function adrnrErmitteln(db: Db, kunde: string): Promise<string | nu
 }
 
 /**
- * Adressnummer zu einer Person der Hallenabrechnung: Namensabgleich (adrnrErmitteln), sonst die an einer
+ * Adressnummer zu einer Person der App „Rechnungen verwalten“: Namensabgleich (adrnrErmitteln), sonst die an einer
  * Rechnung der Person hinterlegte Adressnummer (z. B. Sammelrechnung mit ausgewähltem/neu angelegtem Kunden).
  */
 export async function adrnrPerson(db: Db, kunde: string): Promise<string | null> {
@@ -583,7 +583,7 @@ export async function rechnungAnlegen(tx: Db, kunde: string): Promise<string> {
   return rgnr;
 }
 
-/** dieselbe Person der Hallenabrechnung (Buchungsname bzw. Rechnungsempfänger), unabhängig von Groß-/Kleinschreibung */
+/** dieselbe Person der App „Rechnungen verwalten“ (Buchungsname bzw. Rechnungsempfänger), unabhängig von Groß-/Kleinschreibung */
 export const gleicheKunden = (a: string | null | undefined, b: string | null | undefined) =>
   condense(a ?? '').toUpperCase() === condense(b ?? '').toUpperCase();
 
@@ -846,14 +846,14 @@ export async function positionAendern(tx: Db, rgnr: string, rgpos: number,
 }
 
 /**
- * Schlüsselposition direkt in der Hallenabrechnung erfasst: Bestand fortschreiben und einen Vorgang der App „Hallenschlüssel“
+ * Schlüsselposition direkt in der App „Rechnungen verwalten“ erfasst: Bestand fortschreiben und einen Vorgang der App „Hallenschlüssel“
  * anlegen (#215) – die Ausgabe wartet dort auf die Quittung des Kunden, die Rückgabe auf die Empfangsbestätigung des TCO.
  */
 async function schluesselFortschreiben(tx: Db, adrnr: string, key: string, rgnr: string, p: { kunde: string; rgpos: number; pfand: number }): Promise<string> {
   const vorgang = (art: 'AUSGABE' | 'RUECKGABE', datum: string) => vorgangAnlegen(tx, {
     art, adrnr, person: nameSchoen(p.kunde) || p.kunde, datum, pfand: p.pfand, rgnr, rgpos: p.rgpos, quelle: 'RECHNUNG', mitToken: art === 'AUSGABE',
-    angelegt_von: 'Hallenabrechnung',
-  }).then((v) => protokoll(tx, v.id, { id: null, name: 'Hallenabrechnung' }, 'ANGELEGT', `${art === 'AUSGABE' ? 'Ausgabe' : 'Rückgabe'} über Rechnung ${rgnr} erfasst`));
+    angelegt_von: 'Rechnungen verwalten',
+  }).then((v) => protokoll(tx, v.id, { id: null, name: 'Rechnungen verwalten' }, 'ANGELEGT', `${art === 'AUSGABE' ? 'Ausgabe' : 'Rückgabe'} über Rechnung ${rgnr} erfasst`));
   const [{ datum }] = await tx`select angelegt_am::text as datum from tco.rgkopf where rgnr_txt = ${rgnr}`;
   const [s] = await tx`select counter, ausgabe::text, ruecknahme::text from tco.schluessel where adrnr = ${adrnr}`;
   if (key === KEY_SCHLUESSEL_RUECKNAHME) {

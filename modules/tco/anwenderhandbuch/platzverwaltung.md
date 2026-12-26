@@ -337,7 +337,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** Termin öffnen und stornieren. Die Rückfrage heißt je nach Termin **Termin stornieren** (Buchung, Abo-Termin), **Termin absagen** (ein Termin einer wiederkehrenden Belegung, z. B. Training) oder **Belegung löschen** (einmalige Belegung).
 - **Wer darf:** *Platzverwaltung*. Bei schon abgerechneten Buchungen ist ein Kommentar Pflicht.
-- **Danach:** Die Zeit ist frei und zählt in den Statistiken nicht mehr als belegt. Bei Abos und wiederkehrenden Belegungen entfällt nur dieser eine Termin. Eine bereits erstellte Rechnung bleibt unverändert: prüfe sie in der [Hallenabrechnung](kapitel:tco-hallenabrechnung) und erfasse bei Bedarf eine Gutschrift.
+- **Danach:** Die Zeit ist frei und zählt in den Statistiken nicht mehr als belegt. Bei Abos und wiederkehrenden Belegungen entfällt nur dieser eine Termin. Eine bereits erstellte Rechnung bleibt unverändert: prüfe sie in der App [Rechnungen verwalten](kapitel:tco-hallenabrechnung) und erfasse bei Bedarf eine Gutschrift.
 
 ### Andere Termine eines Abos stornieren
 
@@ -349,7 +349,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** Reiter **Abos**, Symbol **Ganze Serie ab einem Datum beenden**. Im Dialog **Abo … beenden** **Alle Termine stornieren ab** wählen, **Kommentar** eingeben (Pflicht, wenn schon abgerechnet) und bestätigen.
 - **Wer darf:** *Platzverwaltung*.
-- **Danach:** Alle Termine ab dem Datum sind storniert und die Zeiten frei. Ist das Abo schon abgerechnet (z. B. als ganze Serie), bleibt die Rechnung; korrigiere sie in der Hallenabrechnung mit einer Gutschrift.
+- **Danach:** Alle Termine ab dem Datum sind storniert und die Zeiten frei. Ist das Abo schon abgerechnet (z. B. als ganze Serie), bleibt die Rechnung; korrigiere sie in der App „Rechnungen verwalten“ mit einer Gutschrift.
 
 ### Abo anlegen
 

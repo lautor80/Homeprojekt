@@ -7,13 +7,13 @@
  *  1. Buchen: Die Buchung entsteht wie jede Einzelbuchung (der Platz ist damit für andere belegt), dazu eine Vorkasse OFFEN mit
  *     Frist (Einstellung, Vorgabe 30 Minuten). Der Kunde wird direkt zur Bezahlseite geleitet (Online-Zahlung, Ziel BUCHUNG).
  *  2. Bezahlt (Online-Zahlung bestätigt den Betrag beim Anbieter): In derselben Transaktion entsteht die Hallenrechnung mit
- *     genau dieser Buchung (vor dem Spieltermin – Ausnahme von der Regel der Hallenabrechnung), sie wird wie „Jetzt bezahlen“
- *     in FI gebucht und ist bezahlt. Die Hallenabrechnung rechnet die Stunde nicht noch einmal ab.
+ *     genau dieser Buchung (vor dem Spieltermin – Ausnahme von der Regel der App „Rechnungen verwalten“), sie wird wie „Jetzt bezahlen“
+ *     in FI gebucht und ist bezahlt. Die App „Rechnungen verwalten“ rechnet die Stunde nicht noch einmal ab.
  *  3. Nicht bezahlt: Nach der Frist storniert der Job „Online-Zahlungen prüfen“ die Buchung (Grund „Vorkasse nicht bezahlt“) –
  *     erst nachdem er laufende Zahlungen beim Anbieter abgefragt hat und nie, solange die Bezahlseite noch gültig ist.
  *     Ohne begonnene Zahlung gibt auch das Öffnen des Kalenders die Stunde sofort frei (vorkasseFreigeben, ohne Anbieter).
  *  4. Zahlungseingang bestätigen (Kassenwart, z. B. bar bezahlt): Die Vorkasse ist erledigt, die Buchung gilt und wird wie jede
- *     andere über die Hallenabrechnung abgerechnet.
+ *     andere über die App „Rechnungen verwalten“ abgerechnet.
  *  5. Storno durch den Kunden: offen → Buchung storniert, nichts zu erstatten; bezahlt → Buchung storniert, die Zahlung wird zum
  *     Klärungsfall „Online-Zahlung klären“ (Kassenwart erstattet beim Anbieter oder verrechnet als Guthaben).
  *  Kommt eine Zahlung erst, nachdem die Stunde freigegeben oder storniert wurde, bleibt sie ebenfalls ein Klärungsfall.
@@ -205,7 +205,7 @@ export async function vorkasseBestaetigen(tx: Db, bid: string, wer: string, beme
   const [b] = await tx`select status from tco.bookings where bid = ${bid} and datum = ${v.datum}`;
   if (b?.status !== '1') throw new BusinessError('Die Buchung ist nicht mehr aktiv.');
   await tx`update tco.platz_vorkasse set status = 'BESTAETIGT', erledigt_am = now(), erledigt_von = ${wer}, bemerkung = ${bemerkung?.trim() || null} where bid = ${bid}`;
-  return `Zahlungseingang für die Hallenbuchung vom ${dat(v.datum)} (${v.kunde}) bestätigt – die Buchung gilt und wird über die Hallenabrechnung abgerechnet.`;
+  return `Zahlungseingang für die Hallenbuchung vom ${dat(v.datum)} (${v.kunde}) bestätigt – die Buchung gilt und wird über die App „Rechnungen verwalten“ abgerechnet.`;
 }
 
 export interface VorkasseZeile extends VorkasseInfo {

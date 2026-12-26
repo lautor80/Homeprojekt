@@ -125,7 +125,7 @@ flowchart LR
   S2 --> S3
   S4["Abo / Serie durch den Hallenwart<br/><small>Hallenwart · Vereinsportal (Modul tco)</small>"]:::portal
   S3 --> S4
-  S5["Abrechnung in der Hallenabrechnung<br/><small>Kassenwart · Vereinsportal (Modul tco)</small>"]:::portal
+  S5["Abrechnung in der App „Rechnungen verwalten“<br/><small>Kassenwart · Vereinsportal (Modul tco)</small>"]:::portal
   S4 --> S5
   classDef portal fill:#ffffff,stroke:#1f5fa8,stroke-width:2px,color:#1f5fa8
   classDef n8n fill:#ffffff,stroke:#2e7d32,stroke-width:2px,color:#2e7d32
@@ -140,4 +140,4 @@ flowchart LR
 | 3 | Buchung speichern | Hallennutzer | Vereinsportal (Modul tco) | `POST /api/m/tco/platz/buchungen` | `tco.platzbuchung:edit` |  |  |
 | 4 | Ändern oder stornieren | Hallennutzer | Vereinsportal (Modul tco) | `DELETE /api/m/tco/platz/buchungen/:bid` | `tco.platzbuchung:edit` |  |  |
 | 5 | Abo / Serie durch den Hallenwart | Hallenwart | Vereinsportal (Modul tco) | `POST /api/m/tco/platz/admin/abos` | `tco.platz:admin` | `/tco/platzverwaltung` |  |
-| 6 | Abrechnung in der Hallenabrechnung | Kassenwart | Vereinsportal (Modul tco) | `POST /api/m/tco/halle/rechnungen` | `tco.halle:edit` | `/tco/halle` |  |
+| 6 | Abrechnung in der App „Rechnungen verwalten“ | Kassenwart | Vereinsportal (Modul tco) | `POST /api/m/tco/halle/rechnungen` | `tco.halle:edit` | `/tco/halle` |  |

@@ -419,7 +419,7 @@ Wurde die Differenz schon gebucht, rechnet die Korrektur diese Buchung im Buchbe
 
 ## Teilzahlungen
 
-Teilzahlungen stehen direkt in der Zeile mit der zugeordneten Rechnung: In der Spalte **Rechnung** steht unter der Rechnungsnummer **Teilzahlung · offen …** (orange), **Überzahlung …** (blau) oder **bezahlt in n Zahlungen** (grün); eine Rechnung, die mit einer einzigen Zahlung bezahlt ist, bleibt ohne Zusatz. Der Mauszeiger auf der Nummer zeigt Gesamtbetrag, gezahlt und Anzahl der Zahlungen. Ein Klick auf die Rechnungsnummer öffnet **Zahlungen zu Rechnung …** mit Kunde, Gesamtbetrag, gezahlt, offen (oder Überzahlung) und jeder einzelnen Zahlung mit Beleg, Datum und Text. Im Dialog wird nichts geändert; er hilft beim Nachfassen offener Beträge. Siehe auch [Hallenabrechnung](kapitel:tco-hallenabrechnung).
+Teilzahlungen stehen direkt in der Zeile mit der zugeordneten Rechnung: In der Spalte **Rechnung** steht unter der Rechnungsnummer **Teilzahlung · offen …** (orange), **Überzahlung …** (blau) oder **bezahlt in n Zahlungen** (grün); eine Rechnung, die mit einer einzigen Zahlung bezahlt ist, bleibt ohne Zusatz. Der Mauszeiger auf der Nummer zeigt Gesamtbetrag, gezahlt und Anzahl der Zahlungen. Ein Klick auf die Rechnungsnummer öffnet **Zahlungen zu Rechnung …** mit Kunde, Gesamtbetrag, gezahlt, offen (oder Überzahlung) und jeder einzelnen Zahlung mit Beleg, Datum und Text. Im Dialog wird nichts geändert; er hilft beim Nachfassen offener Beträge. Siehe auch [Rechnungen verwalten](kapitel:tco-hallenabrechnung).
 
 ![Teilzahlungen: eine Hallenrechnung mit fünf Zahlungen (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/fi-teilzahlungen.png)
 

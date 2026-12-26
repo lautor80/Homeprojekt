@@ -255,7 +255,7 @@
         { "text": "Buchung speichern", "akteur": "HN", "system": "portal", "route": "POST /platz/buchungen", "recht": "tco.platzbuchung:edit" },
         { "text": "Ändern oder stornieren", "akteur": "HN", "system": "portal", "route": "DELETE /platz/buchungen/:bid", "recht": "tco.platzbuchung:edit" },
         { "text": "Abo / Serie durch den Hallenwart", "akteur": "HW", "system": "portal", "route": "POST /platz/admin/abos", "recht": "tco.platz:admin", "app": "/tco/platzverwaltung" },
-        { "text": "Abrechnung in der Hallenabrechnung", "akteur": "KW", "system": "portal", "route": "POST /halle/rechnungen", "recht": "tco.halle:edit", "app": "/tco/halle" }
+        { "text": "Abrechnung in der App „Rechnungen verwalten“", "akteur": "KW", "system": "portal", "route": "POST /halle/rechnungen", "recht": "tco.halle:edit", "app": "/tco/halle" }
       ]
     }
   ]

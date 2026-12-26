@@ -1,4 +1,4 @@
-# Hallenabrechnung: abgerechnet wird erst nach dem Spieltermin (Prüfung 07.12.2026)
+# Rechnungen verwalten: abgerechnet wird erst nach dem Spieltermin (Prüfung 07.12.2026)
 
 Eine Buchung lässt sich einer Rechnung erst zuordnen, wenn ihr **Spieltermin vorbei** ist (Ende der Buchung erreicht; bei Abos der erste offene Termin der Serie).
 

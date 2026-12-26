@@ -1,4 +1,4 @@
-/* Hallenabrechnung – Dialog „Automatische Zuordnung“ */
+/* Rechnungen verwalten – Dialog „Automatische Zuordnung“ */
 .portal-az { display: flex; flex-direction: column; gap: 0.75rem; }
 .portal-az__fuss { white-space: normal; }
 
@@ -86,7 +86,7 @@
   .portal-az__leiste-rechts { margin-left: 0; }
 }
 
-/* Hallenabrechnung – Personenliste: Statusgruppen als einklappbare Baumknoten mit Führungslinie */
+/* Rechnungen verwalten – Personenliste: Statusgruppen als einklappbare Baumknoten mit Führungslinie */
 .portal-hp-gruppe { --hp-linie: var(--sapNeutralElementColor, #788fa6); }
 .portal-hp-gruppe--offen { --hp-linie: var(--sapBrandColor, #0070f2); }
 .portal-hp-gruppe--versendet { --hp-linie: var(--sapCriticalElementColor, #e76500); }
@@ -105,7 +105,7 @@
 /* Einträge eingerückt, senkrechte Linie in Statusfarbe zeigt die Zugehörigkeit */
 .portal-hp-gruppe > .portal-hp-eintrag { margin-left: 1.125rem; border-left: 0.125rem solid var(--hp-linie); }
 
-/* Hallenabrechnung – Personenliste: jede Rechnung mit Status und offenem Betrag */
+/* Rechnungen verwalten – Personenliste: jede Rechnung mit Status und offenem Betrag */
 .portal-hp { width: 100%; min-width: 0; padding: 0.5rem 0; display: flex; flex-direction: column; gap: 0.25rem; }
 .portal-hp__kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
 .portal-hp__name { font-weight: 700; color: var(--sapTextColor); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -174,7 +174,7 @@
 .portal-sr__sperre { position: sticky; bottom: 0; z-index: 2; }
 .portal-az__name--person:hover { background: none; }
 
-/* Hallenabrechnung – Dialog „Sammelversand“ (nutzt Kennzahlen und Leiste der automatischen Zuordnung) */
+/* Rechnungen verwalten – Dialog „Sammelversand“ (nutzt Kennzahlen und Leiste der automatischen Zuordnung) */
 .portal-sv__grenze { width: 9rem; }
 .portal-sv__tabelle-rahmen { overflow-x: auto; border: 1px solid var(--sapList_BorderColor); border-radius: var(--portal-radius, 0.75rem); }
 .portal-sv__tabelle { border-collapse: collapse; width: 100%; }

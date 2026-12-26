@@ -12,7 +12,7 @@ import { mitgliedBenutzerVerknuepfen } from './registrierung.js';
  * Plätze mit Gültigkeit, Öffnungszeiten, Zeitraster, Mindest-/Höchstdauer, Vorlauf und Stornofrist.
  *
  * Buchungen stehen wie die EP3-Buchungen in tco.bookings (Status 1 Einzel, 2 storniert, 3 Abo),
- * damit die Hallenabrechnung sie mit abrechnet. Portalbuchungen tragen quelle = 'PORTAL',
+ * damit die App „Rechnungen verwalten“ sie mit abrechnet. Portalbuchungen tragen quelle = 'PORTAL',
  * den buchenden Benutzer (benutzer_id) und eine BID aus eigenem Nummernkreis (9 + 9 Stellen),
  * die mit EP3-Nummern nicht kollidiert. Kostenfreie Plätze werden mit ASSIGNED = 'X' (ohne Rechnung) angelegt.
  */
@@ -302,7 +302,7 @@ export interface Preis {
 export function preisVon(p: Platz | undefined, datum: string, von: number, bis: number, status: '1' | '3', preise: Preise): Preis {
   if (p && !p.abrechnen) return { betrag: 0, kostenfrei: true, fehler: null, text: 'kostenfrei', teile: [] };
   const r = preisBerechnen({ datum, time_start: hhmm(von), time_ende: bis >= 1440 ? '24:00' : hhmm(bis), status }, preise);
-  if (r.fehler) return { betrag: null, kostenfrei: false, fehler: r.fehler, text: 'Preis laut Hallenabrechnung', teile: [] };
+  if (r.fehler) return { betrag: null, kostenfrei: false, fehler: r.fehler, text: 'Preis laut Hallenpreisen', teile: [] };
   const teile = (r.teile ?? []).map(({ prodKey: _k, ...t }) => t);
   const mehrere = new Set(teile.map((t) => t.text)).size > 1;
   return {
@@ -842,7 +842,7 @@ export async function aboTerminVerwaltungStornieren(tx: Db, bid: string, datum: 
  * Abo ab einem Datum beenden (Termine stornieren). Auch aus EP3 übernommene Abos; storno_portal: ein erneuter EP3-Import
  * setzt die Stornos nicht zurück. Bereits abgerechnete Termine (EP3-Abos werden als ganze Serie abgerechnet, alle Termine
  * sind dann gekennzeichnet) nur mit Kommentar – wie beim einzelnen Storno; die Rechnung selbst bleibt unverändert und muss
- * bei Bedarf in der Hallenabrechnung korrigiert werden (Gutschrift).
+ * bei Bedarf in der App „Rechnungen verwalten“ korrigiert werden (Gutschrift).
  */
 export async function aboBeenden(tx: Db, bid: string, ab: string, grund?: string | null): Promise<string> {
   const kommentar = grund?.trim() || null;
@@ -856,14 +856,14 @@ export async function aboBeenden(tx: Db, bid: string, ab: string, grund?: string
                       where bid = ${bid} and status = '3' and datum >= ${ab}
                       returning datum`;
   return `Abo ${bid}: ${r.length} Termin(e) ab ${dat(ab)} storniert.`
-    + (z.abgerechnet ? ` ${z.abgerechnet} davon waren bereits abgerechnet – die Rechnung bitte in der Hallenabrechnung prüfen.` : '');
+    + (z.abgerechnet ? ` ${z.abgerechnet} davon waren bereits abgerechnet – die Rechnung bitte in der App „Rechnungen verwalten“ prüfen.` : '');
 }
 
 /**
  * Verwaltung: einzelnen Termin stornieren – ohne Fristen, auch nachträglich und auch aus EP3 übernommene Buchungen
  * (storno_portal: der EP3-Import setzt sie nicht zurück). Storniert zählt nicht mehr in Statistiken und Abrechnung.
  * Auch abgerechnete Termine (in einer Hallenrechnung enthalten) – dann nur mit Kommentar; die Rechnung selbst bleibt
- * unverändert und muss bei Bedarf in der Hallenabrechnung korrigiert werden (Gutschrift). Der Kommentar steht an der
+ * unverändert und muss bei Bedarf in der App „Rechnungen verwalten“ korrigiert werden (Gutschrift). Der Kommentar steht an der
  * Buchung (storno_grund).
  */
 export async function verwaltungStornieren(tx: Db, bid: string, datum: string, grund?: string | null): Promise<string> {
@@ -879,7 +879,7 @@ export async function verwaltungStornieren(tx: Db, bid: string, datum: string, g
   await tx`update tco.bookings set status = '2', geaendert = ${jetzt().datum}, storno_portal = now(), storno_grund = ${kommentar}
             where bid = ${bid} and datum = ${datum}`;
   return `Buchung ${bid} am ${dat(datum)} storniert${b.quelle !== QUELLE ? ' – bleibt auch beim nächsten EP3-Import storniert' : ''}.`
-    + (abgerechnet ? ` Sie ist ${rg ? `in der Rechnung ${rg.rgnr_txt}` : 'bereits abgerechnet'} – die Rechnung bitte in der Hallenabrechnung prüfen.` : '');
+    + (abgerechnet ? ` Sie ist ${rg ? `in der Rechnung ${rg.rgnr_txt}` : 'bereits abgerechnet'} – die Rechnung bitte in der App „Rechnungen verwalten“ prüfen.` : '');
 }
 
 /** Buchung aus der Verwaltung: vereinsintern (ohne Rechnung) bleibt ohne Preis, sonst Preis laut Hallenpreisen */

@@ -72,7 +72,7 @@ der ShellBar, `ort="start"` in `pages/HomePage.tsx`). Ab zwei Zeichen, Enter öf
 | Mitglieder (Name, Nummer, Ort) | Modul tco | `tco.mitglieder:display` |
 | Vorstandssitzungen, Beschlüsse, Vorstandsthemen | Modul tco | `tco.vorstand:display` |
 | Aufgaben (Titel, Beschreibung, Verantwortlich; öffnet die Aufgabe) | Modul tco | `tco.vorstand:display` alle, `tco.vorstand:helfer` nur die eigenen (Meine Aufgaben) |
-| Rechnungen (Nummer JJJJ_nnn, auch „2026/052“ oder „2026-052“; öffnet die Rechnung in der Hallenabrechnung) | Modul tco | `tco.halle:display` |
+| Rechnungen (Nummer JJJJ_nnn, auch „2026/052“ oder „2026-052“; öffnet die Rechnung in der App „Rechnungen verwalten“) | Modul tco | `tco.halle:display` |
 | Hallenbenutzer ohne Mitgliedschaft (Namen aus Buchungen und Rechnungen) | Modul tco | `tco.halle:display` |
 | Schadensmeldungen | Modul tco | `tco.instandhaltung:display` |
 | Inventar | Modul tco | `tco.inventar:display` |

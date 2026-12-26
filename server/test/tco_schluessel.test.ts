@@ -1,6 +1,6 @@
 /**
  * Integrationstest Hallenschlüssel (#215): Ausgabe mit Rechnungsposition, Beleg in Paperless und Quittungslink; Online-Quittung
- * des Kunden; Rückgabe mit Gutschrift (negativer Betrag) und Empfangsbestätigung des TCO; Storno; Vorgang aus der Hallenabrechnung;
+ * des Kunden; Rückgabe mit Gutschrift (negativer Betrag) und Empfangsbestätigung des TCO; Storno; Vorgang aus der App „Rechnungen verwalten“;
  * Altdaten per Copy & Paste mit Buchung auf das Kassenkonto und Belegverknüpfung; Arbeitsvorrat; Berechtigungen;
  * Abgleich mit früheren Kontobewegungen (FI-Belege) auf zwei Konten.
  */
@@ -229,7 +229,7 @@ test('Ohne E-Mail: Link im Vorgang; Storno setzt den Bestand zurück', async () 
 });
 
 let t1 = 0;
-test('Position 008 direkt in der Hallenabrechnung legt den Vorgang an; Arbeitsvorrat: Quittung überfällig, ausgetreten', async () => {
+test('Position 008 direkt in der App „Rechnungen verwalten“ legt den Vorgang an; Arbeitsvorrat: Quittung überfällig, ausgetreten', async () => {
   const ctx = { userId: null, username: 'test', action: 'TEST' };
   const hinweise = await withChange(ctx, async (tx) => {
     const rgnr = await halle.rechnungAnlegen(tx as never, 'TOM TIEBREAK');

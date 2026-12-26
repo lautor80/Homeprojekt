@@ -273,7 +273,7 @@ export function Hallenabrechnung() {
 
   return (
     <AppPage varianten={{ repid: 'tco.halle', ansicht: { status, von, bis, mitBuchungen, suche, sort, zahlweg }, onAnwenden: (a) => { setStatus(feld(a, 'status', status)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setMitBuchungen(feld(a, 'mitBuchungen', mitBuchungen)); setSuche(feld(a, 'suche', suche)); setSort(feld(a, 'sort', sort)); setZahlweg(feld(a, 'zahlweg', '' as Zahlweg)); } }}
-      title="Hallenabrechnung"
+      title="Rechnungen verwalten"
       header={header}
       actions={<>
         {edit && abgleichLaeuft && <BusyIndicator active size="S" title="EP3 wird abgeglichen" />}
@@ -292,7 +292,7 @@ export function Hallenabrechnung() {
     >
       <AblageDialog open={csvAblage} titel="EP3-Export einlesen (CSV)" onClose={() => setCsvAblage(false)} accept=".csv,.txt,text/csv,text/plain"
                     feldTitel="CSV-Dateien hier ablegen" text="Buchungs- und Kundenexport aus EP3 hierher ziehen oder klicken zum Auswählen – das Ergebnis erscheint als Protokoll."
-                    ziel={{ titel: 'Hallenabrechnung (CSV-Import)', annehmen: (f) => { csvImport(f); } }} />
+                    ziel={{ titel: 'Rechnungen verwalten (CSV-Import)', annehmen: (f) => { csvImport(f); } }} />
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {edit && abgleich && importNoetig && (
         <MessageStrip design={abgleich.pruefbar ? 'Critical' : 'Information'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
@@ -736,7 +736,7 @@ function PersonPanel(props: {
               text: 'Zahlungseingang bestätigen (Vorkasse, z. B. bar bezahlt)', icon: 'paid-leave', hidden: b.vorkasse?.status !== 'OFFEN' || !ozAdmin,
               onClick: () => props.onConfirm({
                 titel: 'Zahlungseingang bestätigen', ok: 'Bestätigen', grund: true,
-                text: `Die Vorkasse der Buchung ${bidText(b.bid)} vom ${dat(b.datum)} (${eur(b.betrag)}) ist bezahlt, z. B. bar. Die Buchung gilt dann und wird wie üblich über die Hallenabrechnung abgerechnet. Bitte kurz vermerken, wie bezahlt wurde.`,
+                text: `Die Vorkasse der Buchung ${bidText(b.bid)} vom ${dat(b.datum)} (${eur(b.betrag)}) ist bezahlt, z. B. bar. Die Buchung gilt dann und wird wie üblich über die App „Rechnungen verwalten“ abgerechnet. Bitte kurz vermerken, wie bezahlt wurde.`,
                 run: async (grund) => { const x = await api.post<{ text: string }>(`${TCO}/zahlung/vorkasse/${encodeURIComponent(b.bid)}/bestaetigen`, { bemerkung: grund }); toast(x.text, 5000); },
               }),
             },
@@ -763,7 +763,7 @@ function PersonPanel(props: {
       <ObjectHeader
         title={d.name}
         icon="customer"
-        subtitle={d.adrnr ? `Adressnummer ${d.adrnr}` : 'Kein Mitglied / EP3-Kunde zugeordnet'}
+        subtitle={d.adrnr ? `Adressnummer ${d.adrnr}` : 'Kein Mitglied oder Kunde zugeordnet'}
         status={<>
           <ObjectStatus state={d.offeneRechnungen ? 'Critical' : 'None'} inverted={!!d.offeneRechnungen}>{d.offeneRechnungen} offene Rechnung(en)</ObjectStatus>
           <ObjectStatus state="Information">{d.buchungen.length} offene Buchung(en)</ObjectStatus>

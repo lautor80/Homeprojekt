@@ -286,7 +286,7 @@ export function Wochenplan({ produkte, fenster, gruppen, edit, setProdukte, setF
       </div>
       {ohnePreis > 0 && preise.length > 0 && (
         <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-          Im angezeigten Zeitraster gibt es schraffierte Zeiten ohne Preis. Buchungen dort ergeben in der Hallenabrechnung einen Preisfehler.
+          Im angezeigten Zeitraster gibt es schraffierte Zeiten ohne Preis. Buchungen dort ergeben in der App „Rechnungen verwalten“ einen Preisfehler.
         </MessageStrip>
       )}
 

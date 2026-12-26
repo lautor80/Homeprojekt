@@ -3,7 +3,7 @@
  *
  *  - Ein Schlüssel je Person; tco.schluessel bleibt der aktuelle Stand (Platz buchen „Halle aufsperren“, Arbeitsvorrat, Mitgliederstamm)
  *    und wird hier fortgeschrieben. Schlüssel sind nicht nummeriert – die Schlüsselnummer ist ein freies Feld.
- *  - Neue Vorgänge laufen über die Hallenabrechnung: Ausgabe = Rechnungsposition 008, Rückgabe = Gutschrift 009 (negativer Betrag);
+ *  - Neue Vorgänge laufen über die App „Rechnungen verwalten“: Ausgabe = Rechnungsposition 008, Rückgabe = Gutschrift 009 (negativer Betrag);
  *    Pfandhöhe und Konto kommen aus dem Hallenprodukt. Zahlung/Erstattung über die Bankbewegungen wie bei jeder Hallenrechnung.
  *  - Der Kunde quittiert die Ausgabe online (Link mit Token), der TCO bestätigt den Empfang bei der Rückgabe.
  *  - Altfälle kommen per Copy & Paste (regeln.ts → altdatenLesen): erst Vorschau (lesen, Person zuweisen), dann Übernahme;
@@ -295,7 +295,7 @@ export async function stornieren(tx: Db, id: number, grund: string, ich: Ich): P
       await protokoll(tx, id, ich, 'RECHNUNG', `Position ${v.rgpos} aus Rechnung ${v.rgnr} entfernt`);
     } catch (e) {
       if (!(e instanceof BusinessError)) throw e;
-      hinweise.push(`Die Position in Rechnung ${v.rgnr} konnte nicht entfernt werden (${e.message}) – bitte in der Hallenabrechnung mit einer Gegenposition korrigieren.`);
+      hinweise.push(`Die Position in Rechnung ${v.rgnr} konnte nicht entfernt werden (${e.message}) – bitte in der App „Rechnungen verwalten“ mit einer Gegenposition korrigieren.`);
     }
   }
   if (v.internenr) hinweise.push(`Die FI-Buchung ${v.internenr} bleibt bestehen – bitte bei Bedarf in FI-Belege stornieren.`);

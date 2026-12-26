@@ -166,7 +166,7 @@ export function JobsPage() {
   }, [jobs.data, s]);
 
   const jobSpalten: AnalyticalTableColumnDefinition[] = [
-    // Die Tabellen sind nach Kategorie gegliedert; die Spalte zeigt den Unterbereich (z. B. Mahnwesen, Hallenabrechnung)
+    // Die Tabellen sind nach Kategorie gegliedert; die Spalte zeigt den Unterbereich (z. B. Mahnwesen, Rechnungen verwalten)
     { Header: 'Bereich', id: 'unterbereich', width: 170, accessor: (j: Record<string, any>) => bereichTeile((j as JobSicht).bereich).unterbereich },
     {
       Header: 'Job', accessor: 'text', minWidth: 280,

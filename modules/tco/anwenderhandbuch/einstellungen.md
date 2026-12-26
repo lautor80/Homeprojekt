@@ -59,7 +59,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Einstellung ändern
 - **So geht es:** **Einstellungen** → Kapitel links → Werte ändern → **Sichern** im Kapitel.
-- **Wer darf:** Kapitel „Portal“ mit *Systemeinstellungen ändern*; die Fachkapitel mit dem Pflegerecht der jeweiligen App (z. B. Hallenabrechnung, Mahnwesen).
+- **Wer darf:** Kapitel „Portal“ mit *Systemeinstellungen ändern*; die Fachkapitel mit dem Pflegerecht der jeweiligen App (z. B. Rechnungen verwalten, Mahnwesen).
 - **Danach:** Die Einstellung gilt sofort für alle; was sie bewirkt, steht im Kapitel selbst und im [Anhang Technik](kapitel:tco-anhang-technik). Die Änderung steht in den Änderungsbelegen.
 
 ### Vorkasse für Hallenbuchungen einstellen
@@ -70,7 +70,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Zahlungseingang einer Vorkasse bestätigen
 - **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Liste **Vorkasse Hallenbuchungen**: bei einer Buchung mit **Zahlung offen bis …** **Zahlungseingang bestätigen**, im Dialog eine Begründung eintragen (z. B. „bar beim Hallenwart“) → **Bestätigen**.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf. Die Liste sehen alle mit *Online-Zahlungen ansehen*.
-- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben; abgerechnet wird sie wie jede andere über die Hallenabrechnung, eine Online-Zahlung ist nicht mehr möglich. Eine bezahlte und danach stornierte Buchung oder eine Zahlung nach Fristende erscheint als **Online-Zahlung klären** im Arbeitsvorrat: beim Anbieter erstatten oder als Guthaben verrechnen, dann **Geklärt**.
+- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben; abgerechnet wird sie wie jede andere über die App „Rechnungen verwalten“, eine Online-Zahlung ist nicht mehr möglich. Eine bezahlte und danach stornierte Buchung oder eine Zahlung nach Fristende erscheint als **Online-Zahlung klären** im Arbeitsvorrat: beim Anbieter erstatten oder als Guthaben verrechnen, dann **Geklärt**.
 
 ### Konten in der Kontenfindung pflegen
 - **So geht es:** **Einstellungen → Kontenfindung**: in der Zeile des Vorgangs ein Konto aus dem Kontenstamm wählen. Gespeichert wird sofort, die Meldung oben bestätigt es. Die Zeilen sind gruppiert (Finanzen, Online-Zahlung und SumUp, Halle und Platz, Clubhaus und Theke, Gutscheine und Veranstaltungen). Neu hier und nur hier gepflegt: **SumUp-Auszahlung: Kartenzahlungen der Theke** (Vorgabe 8005), **SumUp-Auszahlung: Gebühren** (Vorgabe 4970) und **Teilnahmegebühren: Standardkonto** (gilt, wenn eine Veranstaltung kein eigenes Erlöskonto hat).

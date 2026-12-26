@@ -282,7 +282,7 @@ function Plaetze({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
                        noDataText="Noch keine Plätze – z. B. „Halle“ (Hallenpreise) und „Platz 1“ … (kostenfrei) anlegen"
                        onRowClick={(e) => setForm({ ...(e.detail.row.original as Platz) })} />
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
-        Buchungen landen wie die EP3-Buchungen in der Hallenabrechnung. Plätze mit „Preise aus Hallenpreisen“ werden dort abgerechnet
+        Buchungen landen wie die EP3-Buchungen in der App „Rechnungen verwalten“. Plätze mit „Preise aus Hallenpreisen“ werden dort abgerechnet
         (Einzel- bzw. Abo-Preise), kostenfreie Plätze nicht. Über „Weitere Bezeichnungen“ belegen auch EP3-Buchungen den Platz.
       </MessageStrip>
 
@@ -437,7 +437,7 @@ function PlatzFormular({ f, setF, massen }: { f: Omit<Platz, 'id'>; setF: (x: Pa
       <FieldBox label="Kommende Buchungen je Mitglied"><Zahl wert={f.max_offen} max={100} einheit="(0 = unbegrenzt)" onChange={(n) => setF({ max_offen: n })} /></FieldBox>
       <FieldBox label="Preise aus Hallenpreisen">
         <div className="portal-row"><Switch checked={f.abrechnen} onChange={(e) => setF({ abrechnen: e.target.checked })} />
-          <Text className="portal-muted portal-small">{f.abrechnen ? 'Einzel-/Abo-Preise, Abrechnung über die Hallenabrechnung' : 'kostenfrei, keine Rechnung'}</Text></div>
+          <Text className="portal-muted portal-small">{f.abrechnen ? 'Einzel-/Abo-Preise, Abrechnung über die App „Rechnungen verwalten“' : 'kostenfrei, keine Rechnung'}</Text></div>
       </FieldBox>
       <FieldBox label="Aktiv">
         <div className="portal-row"><Switch checked={f.aktiv} onChange={(e) => setF({ aktiv: e.target.checked })} />
@@ -942,7 +942,7 @@ function TerminDialog({ p, b, datum, modus, onModus, onClose, onFertig, onDetail
                      text={`${p.name}, ${tagText(datum)} ${b.von}–${b.bis} Uhr (${titel}) ${absagbar ? 'absagen' : b.fest ? 'löschen' : 'stornieren'}?`
                        + (absagbar ? ' Nur dieser Termin – die übrigen Termine der Belegung bleiben.' : b.art === 'Abo' ? ' Nur dieser Termin – das Abo läuft weiter (ganze Serie beenden: Reiter „Abos“).' : '')
                        + ' Die Zeit ist danach frei und zählt in den Statistiken nicht mehr als belegt.'
-                       + (!b.fest && b.abgerechnet ? ' Die Buchung ist bereits abgerechnet: bitte einen Kommentar angeben und die Rechnung in der Hallenabrechnung prüfen.' : '')}
+                       + (!b.fest && b.abgerechnet ? ' Die Buchung ist bereits abgerechnet: bitte einen Kommentar angeben und die Rechnung in der App „Rechnungen verwalten“ prüfen.' : '')}
                      onCancel={() => setWeg(false)} onConfirm={entfernen} />
     </>,
     document.body,
@@ -1050,7 +1050,7 @@ function Abos({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; n
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage. Neue Abos entstehen über „Feste Zeit anlegen“ bzw. „Abo anlegen“
         (auch mehrere Plätze, zweiwöchentlich oder monatlich); „Verlängern“ setzt eine Serie mit gleichem Platz, gleicher Uhrzeit und gleichem Buchenden fort. Mitglieder sehen ihre Abos mit Preis in „Platz buchen“, können sie aber nicht ändern;
-        für andere erscheinen die Termine als „belegt“. Abgerechnet wird wie bei EP3-Abos einmal je Serie über die Hallenabrechnung.
+        für andere erscheinen die Termine als „belegt“. Abgerechnet wird wie bei EP3-Abos einmal je Serie über die App „Rechnungen verwalten“.
         {darfTermine && ' Einen einzelnen Termin stornierst du über „Termine“ – das Abo läuft weiter; „Beenden“ storniert alle Termine ab einem Datum.'}
       </MessageStrip>
 
@@ -1070,7 +1070,7 @@ function Abos({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; n
             {ende.abgerechnet && (
               <MessageStrip design="Critical" hideCloseButton>
                 Das Abo ist bereits abgerechnet (EP3-Abos als ganze Serie). Die Termine werden trotzdem storniert; die Rechnung bleibt unverändert –
-                bei Bedarf in der Hallenabrechnung korrigieren (Gutschrift).
+                bei Bedarf in der App „Rechnungen verwalten“ korrigieren (Gutschrift).
               </MessageStrip>
             )}
           </div>

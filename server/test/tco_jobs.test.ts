@@ -95,10 +95,10 @@ test('Funktionsschalter: abgeschaltete App läuft nach Plan nicht (Lauf verworfe
     ['tco.jt.ferien', [appId('tco', 'Abrechnung Jugendtraining')]],
     ['tco.halle.ep3import', ['tco.halle.ep3import']],
     ['tco.halle.autozuordnung', ['tco.halle.auto']],
-    ['tco.halle.autozuordnung', [appId('tco', 'Hallenabrechnung')]],
+    ['tco.halle.autozuordnung', [appId('tco', 'Rechnungen verwalten')]],
     ['tco.eingang.mailabruf', [appId('tco', 'Dokumenteneingang')]],
     ['tco.halle.sammelversand', ['tco.halle.sammelversand']],
-    ['tco.halle.sammelversand', [appId('tco', 'Hallenabrechnung')]],
+    ['tco.halle.sammelversand', [appId('tco', 'Rechnungen verwalten')]],
     ['tco.clubhaus.belege', [appId('tco', 'Clubhausabrechnung')]],
   ];
   for (const [id, ids] of faelle) {
@@ -128,7 +128,7 @@ test('Job „Hallenbuchungen automatisch zuordnen“: nur erlaubte Buchungen (Vo
   ]);
   const j = TCO_JOBS.find((x) => x.id === 'tco.halle.autozuordnung');
   assert.equal(j?.recht, 'tco.halle:edit');
-  assert.equal(j?.bereich, 'Finanzen → Hallenabrechnung');
+  assert.equal(j?.bereich, 'Finanzen → Rechnungen verwalten');
 });
 
 test('Sammelversand der Hallenrechnungen als Job (Issue 680): Auswahl nach Mindestbetrag je Empfänger, Jobdefinition', async () => {
@@ -173,7 +173,7 @@ test('Sammelversand der Hallenrechnungen als Job (Issue 680): Auswahl nach Minde
   const j = TCO_JOBS.find((x) => x.id === 'tco.halle.sammelversand');
   assert.ok(j, 'Job fehlt');
   assert.equal(j!.recht, 'tco.halle:versand', 'Recht wie der Dialog Sammelversand');
-  assert.equal(j!.bereich, 'Finanzen → Hallenabrechnung');
+  assert.equal(j!.bereich, 'Finanzen → Rechnungen verwalten');
   assert.deepEqual(j!.standardPlan, { art: 'taeglich', uhrzeit: '09:00', wochentage: [1] }, 'montags 09:00');
 });
 

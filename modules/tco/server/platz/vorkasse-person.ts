@@ -5,7 +5,7 @@ import { VORKASSE_PERSON_TEXT, type VorkassePerson } from '../zahlung/regeln.js'
 
 /**
  * Kennzeichen „Vorkasse“ je Person (Migration 223, tco.vorkasse_person): gepflegt in der Mitgliederanzeige und im Personendetail
- * der Hallenabrechnung, ausgewertet in vorkassePflicht (platz/vorkasse.ts). Eigene Datei, damit Hallenabrechnung und Mitglieder
+ * der App „Rechnungen verwalten“, ausgewertet in vorkassePflicht (platz/vorkasse.ts). Eigene Datei, damit Rechnungen verwalten und Mitglieder
  * es ohne den Buchungsablauf einbinden.
  */
 

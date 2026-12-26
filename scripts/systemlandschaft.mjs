@@ -35,7 +35,7 @@ const BEREICHE = [
   ['Mitglieder', 'Stammdaten, Beiträge, Rundschreiben, Umfragen', [3, 4, 5, 6, 7, 8], ''],
   ['Sport', 'Spielberichte, Turniere, Rückmeldungen, LSVS', [4, 5, 6, 7], 'nuLiga, Claude, LSVSnet'],
   ['Jugend', 'Teilnehmer, Trainingsplan, Abrechnung', [4, 6, 7], 'Nextcloud'],
-  ['Tennishalle', 'Hallenabrechnung, Platzverwaltung, Abos', [4, 5, 6, 7], 'SumUp'],
+  ['Tennishalle', 'Rechnungen verwalten, Platzverwaltung, Abos', [4, 5, 6, 7], 'SumUp'],
   ['Clubhaus', 'Theke, Verzehrbuch, Fundsachen', [3, 4, 6, 7], 'SumUp'],
   ['Finanzen', 'FI-Belege, SEPA, Mahnwesen, Abschluss', [4, 5, 6, 7], 'Bank (FinTS)'],
   ['Instandhaltung', 'Schäden, Zählerstände, Inventar', [2, 4, 6, 7, 8], ''],

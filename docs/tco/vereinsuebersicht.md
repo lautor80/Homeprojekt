@@ -25,7 +25,7 @@ Server `modules/tco/server/dashboard/`.
 | Gewinn, Saldo Konten | Einnahmen und Ausgaben |
 | Trainingsstunden | Abrechnung Jugendtraining |
 | Belegungsquote | Platzverwaltung |
-| Offene Hallenstunden | Hallenabrechnung |
+| Offene Hallenstunden | Rechnungen verwalten |
 | Offenes Gutschein-Guthaben (Wertgutscheine in Euro, Zehnerkarten-Stunden in der Fußzeile; siehe [Gutscheine](gutscheine.md)) | Gutscheine |
 | Offene Schäden, Sicherheitsrisiken, Gesperrte Plätze, Erledigte Schäden | Schadensmeldungen |
 

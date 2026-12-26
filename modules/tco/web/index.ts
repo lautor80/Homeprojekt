@@ -479,7 +479,8 @@ const mod: WebModule = {
         {
           text: 'Tennishalle', icon: 'building',
           children: [
-            { text: 'Hallenabrechnung', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display' },
+            // 26.12.2026 umbenannt (früher „Hallenabrechnung“): die App rechnet längst auch Winterrunde, Sponsoren und Gutscheine ab – Pfad und Rechte bleiben
+            { text: 'Rechnungen verwalten', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', stichworte: 'Hallenabrechnung Hallenrechnung Rechnung Ausgangsrechnung abrechnen Sammelversand Winterhallenrunde' },
             { text: 'Hallen-Lastschrift', icon: 'batch-payments', path: '/tco/hallen-lastschrift', permission: 'tco.halle:lastschrift' },
             { text: 'Hallenauswertung', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:auswertung' },
             { text: 'Hallenschlüssel', icon: 'key', path: '/tco/hallenschluessel', permission: 'tco.schluessel:display' },
@@ -723,7 +724,7 @@ const mod: WebModule = {
     { text: 'Meine Umfragen', subtitle: 'Umfragen des Vereins beantworten, Ergebnis nach dem Ende', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
     { text: 'Ideenbox', subtitle: 'Ideen und Wünsche einreichen, zustimmen, Antworten des Vorstands', icon: 'lightbulb', path: '/tco/ideen', permission: 'tco.ideen:edit' },
     { text: 'Club-Tour', subtitle: 'Eigene Spielerin oder eigener Spieler, Taktik-Training im Tennissimulator, ein Turnier pro Woche, Rangliste des Vereins', icon: 'goal', path: '/tco/tour', permission: 'tco.tour:edit' },
-    { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
+    { text: 'Rechnungen verwalten', subtitle: 'Halle, Winterrunde, Sponsoren, Gutscheine: abrechnen, versenden, Zahlung verfolgen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Hallenauswertung', subtitle: 'Wer bucht wann die Halle: Auslastung, Heatmap, Bucher, Verlauf', icon: 'heatmap-chart', path: '/tco/hallenauswertung', permission: 'tco.halle:auswertung' },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit', kpi: kpiAmpel },
     { text: 'Meine Daten', subtitle: 'Kontakt, Bankverbindung, Verträge, Kündigung', icon: 'customer', path: '/tco/meine-daten', permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },

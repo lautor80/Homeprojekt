@@ -187,7 +187,7 @@ function ersterTermin(s: Saison, wochentag: number, heute = jetzt().datum): stri
 /**
  * Unterjährig (Saison läuft schon): Einheiten bis zum Saisonende × Einzelpreis der jeweiligen Stunde.
  * Der Betrag steht mit der Freigabe fest (tco.bookings_ch.festpreis) und wird einmalig abgerechnet – kein Abo mit Einzelabrechnung.
- * Vor Saisonbeginn gilt der Abo-Preis der Hallenabrechnung – dann null.
+ * Vor Saisonbeginn gilt der Abo-Preis der App „Rechnungen verwalten“ – dann null.
  */
 type Einzel = { platzId: number; datum: string; von: number; bis: number }[];
 /** Einzelbuchungen der Halle im Rest der Saison – ein Abo beginnt erst in der Woche nach der letzten Einzelbuchung auf seiner Zeit */
@@ -366,7 +366,7 @@ async function zellen(db: Db, s: Saison, laufende: Saison | null, plaetze: Platz
         // Preis je Einheit: vor der Saison der Abo-Preis, unterjährig der Einzelpreis der Stunde
         const preis = preisVon(p, ersterTermin(s, wt), von, von + 60, unterj ? '1' : '3', preise);
         // Gesamtwert: unterjährig Einheiten bis zum Saisonende × Einzelpreis der jeweiligen Stunde (Festbetrag);
-        // vor Saisonbeginn gilt der Abo-Preis einmal für die ganze Saison – so rechnet die Hallenabrechnung ein Abo ab (eine Position)
+        // vor Saisonbeginn gilt der Abo-Preis einmal für die ganze Saison – so rechnet die App „Rechnungen verwalten“ ein Abo ab (eine Position)
         let einheiten = 0, gesamt = 0;
         for (let d = beginn(s, f, einzel).ab; d <= s.bis; d = addTage(d, 7)) { einheiten++; if (unterj) gesamt += preisVon(p, d, von, von + 60, '1', preise).betrag ?? 0; }
         if (!unterj) gesamt = preis.kostenfrei ? 0 : preis.betrag ?? 0;
@@ -825,7 +825,7 @@ export async function freigabeZuruecknehmen(tx: Db, id: number, ziel: 'RESERVIER
              count(*) filter (where b.status = '3' and b.datum < ${heute})::int as vergangen,
              count(*) filter (where b.status = '3' and (b.assigned = 'Y' or exists (select 1 from tco.rgpos r where r.bid = b.bid and (r.datum = b.datum or r.datum is null))))::int as abgerechnet
         from tco.bookings b where b.bid = ${w0.abo_bid}`;
-    if (z.abgerechnet) throw new BusinessError(`Abo ${w0.abo_bid}: ${z.abgerechnet} Termin(e) sind bereits abgerechnet – bitte in der Abo-Liste „Beenden“ und die Rechnung in der Hallenabrechnung prüfen.`);
+    if (z.abgerechnet) throw new BusinessError(`Abo ${w0.abo_bid}: ${z.abgerechnet} Termin(e) sind bereits abgerechnet – bitte in der Abo-Liste „Beenden“ und die Rechnung in der App „Rechnungen verwalten“ prüfen.`);
     if (z.vergangen) throw new BusinessError(`Abo ${w0.abo_bid} läuft bereits (${z.vergangen} Termin(e) liegen zurück) – bitte in der Abo-Liste „Beenden“.`);
     const kommentar = grund?.trim() || (ziel === 'RESERVIERT' ? 'Freigabe zurückgenommen – wieder reserviert' : 'Freigabe zurückgenommen – gelöscht');
     const r = await tx`update tco.bookings set status = '2', geaendert = ${heute}, storno_portal = now(), storno_grund = ${kommentar}

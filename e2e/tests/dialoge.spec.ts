@@ -35,7 +35,7 @@ test('Rechner (1440 px): Dialog bleibt ein Fenster in Größe XL (64 rem)', asyn
 });
 
 /**
- * „Rechnungen ohne Hallenbuchung“ (Hallenabrechnung, 16.12.2026): Die UI5-Felder füllten ihre Rasterspalten nicht, Menge und
+ * „Rechnungen ohne Hallenbuchung“ (Rechnungen verwalten, 16.12.2026): Die UI5-Felder füllten ihre Rasterspalten nicht, Menge und
  * Preis liefen bei 1400 px über den Rand – der Dialog ließ sich seitlich verschieben. Der Inhalt muss in die Breite passen.
  */
 for (const breite of [1400, 1024]) {

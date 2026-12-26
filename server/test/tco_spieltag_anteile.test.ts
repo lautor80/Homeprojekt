@@ -71,12 +71,12 @@ test('Mannschaft aus der Liga: Konkurrenz vor Spielklasse bzw. Runde', () => {
   assert.equal(konkurrenzAusLiga('Mixed'), 'Mixed', 'ohne Spielklasse die ganze Liga');
 });
 
-test('Hallenabrechnung: Jugendmannschaften werden nie abgerechnet', () => {
+test('Rechnungen verwalten: Jugendmannschaften werden nie abgerechnet', () => {
   for (const l of ['Ju U15 Bezirksliga', 'Junioren U18 Verbandsliga', 'Juniorinnen U12', 'Mäd U14 BL', 'Midcourt U10 Bezirksliga', 'U12 Mixed Kleinfeld', 'Knaben Bezirksliga']) assert.ok(istJugend(l), l);
   for (const l of ['Herren 40 Verbandsliga VL 2', 'Damen Landesliga LL', 'Mixed Aktive LL', 'Herren VL', 'Herren 30 SL', 'H50 BL']) assert.ok(!istJugend(l), l);
 });
 
-test('Hallenabrechnung: Spieler aus der Meldeliste des Gegners zählen nie', () => {
+test('Rechnungen verwalten: Spieler aus der Meldeliste des Gegners zählen nie', () => {
   const sp = (name: string, id: string | null) => ({ rang: 1, name, id_nr: id, mannschaft: 1 });
   const d = leererBericht('4er');
   d.einzel[0].a = [sp('Fritz Gegner', 'G1')]; d.einzel[0].b = [sp('Otto Unser', 'U1')];

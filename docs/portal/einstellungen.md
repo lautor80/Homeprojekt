@@ -19,7 +19,7 @@ Kapitel des TC Oberthal (`modules/tco/web/index.ts`):
 | Kapitel | Abschnitte |
 |---|---|
 | Verein und Bank | – |
-| **Tennishalle** | Abrechnung (mit dem Zahlungsziel der Hallenrechnung, bisher unter *Verein und Bank*) · Rechnungsversand (neu, siehe [Hallenabrechnung](../tco/hallenabrechnung.md)) · Platzbuchung: Benachrichtigungen · Hallenschlüssel |
+| **Tennishalle** | Abrechnung (mit dem Zahlungsziel der Hallenrechnung, bisher unter *Verein und Bank*) · Rechnungsversand (neu, siehe [Rechnungen verwalten](../tco/hallenabrechnung.md)) · Platzbuchung: Benachrichtigungen · Hallenschlüssel |
 | **Finanzen** | Konten und Bank (bisher Kapitel *Finanzen*) · Beitragseinzug · Mahnwesen · Online-Zahlung · Zuwendungsbestätigungen · Haushaltsplan |
 | **Clubhaus und Verzehr** | Clubhaus · Verzehr |
 | **Mitglieder** | Geburtstage und Jubiläen · LSVS-Bestandsmeldung · Datenauskunft |

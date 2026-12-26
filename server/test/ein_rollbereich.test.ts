@@ -29,7 +29,7 @@ test('Reiter füllen den sichtbaren Bereich und rollen innen', () => {
   assert.match(block![1], /> ui5-tabcontainer \{ flex: 0 1 auto; min-height: 0; \}/);
 });
 
-test('Master/Detail mit gleicher Höhe füllt den Rest der Seite, die Seite rollt nicht mit (Hallenabrechnung)', () => {
+test('Master/Detail mit gleicher Höhe füllt den Rest der Seite, die Seite rollt nicht mit (Rechnungen verwalten)', () => {
   const css = lies('web/src/styles.css');
   const block = /@media \(min-width: 1025px\) and \(min-height: 34\.0625rem\) \{([\s\S]*?)\n\}/.exec(css);
   assert.ok(block, 'Media-Block für Master/Detail');

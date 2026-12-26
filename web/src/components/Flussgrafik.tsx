@@ -12,7 +12,7 @@ export interface FlussGrafikKnoten {
   id: string;
   /** Spalte von links nach rechts (darf negativ sein) */
   stufe: number;
-  /** kleine Kopfzeile, z. B. „Hallenabrechnung · rgkopf“ */
+  /** kleine Kopfzeile, z. B. „Rechnungen verwalten · rgkopf“ */
   kopf: string;
   /** Hauptzeile (fett), z. B. Schlüssel */
   titel: string;

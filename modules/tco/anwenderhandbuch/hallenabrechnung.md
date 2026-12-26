@@ -1,24 +1,26 @@
 ---
-titel: Hallenabrechnung und Hallen-Lastschrift
+titel: Rechnungen verwalten und Hallen-Lastschrift
 teil: 5
 reihenfolge: 20
 apps: /tco/halle, /tco/hallen-lastschrift
 fuer: Kassenwart, Hallenwart
-stand: 2026-12-24
+stand: 2026-12-26
 ---
-Aus den Platzbuchungen der Halle entstehen Hallenrechnungen. In der **Hallenabrechnung** ordnest du gespielte Buchungen den Rechnungen zu, ergänzt Positionen, druckst und versendest die Rechnungen und behältst offene Beträge im Blick. In der **Hallen-Lastschrift** ziehst du Rechnungen von Hallenbuchern mit SEPA-Mandat ein.
+Die App **Rechnungen verwalten** hieß bis Dezember 2026 „Hallenabrechnung“. Sie führt alle Rechnungen des Vereins an Mitglieder und Kunden: Hallenstunden, Winterhallenrunde, Sponsoring, Gutscheine, Schlüsselpfand und Bälle. Die Suche im Portal findet sie weiter unter dem alten Namen, Lesezeichen und Rechte gelten unverändert.
+
+Aus den Platzbuchungen der Halle entstehen Hallenrechnungen. In **Rechnungen verwalten** ordnest du gespielte Buchungen den Rechnungen zu, ergänzt Positionen, druckst und versendest die Rechnungen und behältst offene Beträge im Blick. In der **Hallen-Lastschrift** ziehst du Rechnungen von Hallenbuchern mit SEPA-Mandat ein.
 
 Du findest beide Apps im Menü unter **Tennishalle**.
 
-![Hallenabrechnung: links die Personen mit Rechnungen und offenen Buchungen, rechts die gewählte Person (Beispiel mit erfundenen Namen)](bilder/hallenabrechnung.png)
+![Rechnungen verwalten: links die Personen mit Rechnungen und offenen Buchungen, rechts die gewählte Person (Testdaten)](bilder/hallenabrechnung.png)
 
 ## Die Seite auf einen Blick
 
-![Kopf der Hallenabrechnung mit Filtern, Gesamt offen und dem Menü „…“ für Kontrolle Winterhallenrunde, Sammelversand und Hallenpreise (Betrag verfremdet)](bilder/halle-kopf.png)
+![Kopf der App „Rechnungen verwalten“ mit den Knöpfen, den Filtern und der Kennzahl „Gesamt offen“ (Testdaten)](bilder/halle-kopf.png)
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf rechts | Abgleich mit dem Buchungssystem (Symbol mit den zwei Pfeilen), **Importieren**, **CSV-Datei**, **Automatisch zuordnen**, **Rechnung ohne Buchung**, **Kontrolle Winterhallenrunde**, **Sammelversand**, **Hallenpreise** |
+| Kopf rechts | Abgleich mit dem früheren Buchungssystem EP3 (Symbol mit den zwei Pfeilen, ohne Bedeutung, seit EP3 abgeschaltet ist), **Automatisch zuordnen**, **Rechnung ohne Buchung**, **Kontrolle Winterhallenrunde**, **Sammelversand**, **Hallenpreise**. Bei wenig Platz wandern die hinteren Knöpfe in das Menü **…** |
 | Filter | **Status** der Rechnungen, **Druckdatum**, **Person / Rechnung**, **Zahlweg**, Schalter **Offene Buchungen**, Kennzahl **Gesamt offen** |
 | Links | Liste **Personen**, sortierbar nach **Buchungen**, **Name** oder **Betrag** |
 | Rechts | die gewählte Person: Kopfdaten, **Rechnungen**, **Positionen**, **Teilzahlungen**, **Offene Buchungen**, **Irrelevant gesetzte Buchungen** |
@@ -135,7 +137,7 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 
 ![Eine neue Rechnung „In Bearbeitung“ mit ihren Aktionen, darunter Positionen und die offenen Buchungen, die nach dem Termin zugeordnet werden (Beispiel mit erfundenen Namen)](bilder/halle-entstehung.png)
 
-1. Neue Buchungen kommen aus dem Buchungssystem. Das Portal gleicht automatisch ab; das Symbol mit den zwei Pfeilen startet den Abgleich von Hand. **EP3 abgeglichen** (grün) heißt: alles da. Fehlen Buchungen, nennt ein Hinweis sie, und du lädst sie mit **Importieren** (Standard: letzte 18 Monate, oder **Ab Datum nachladen**) oder mit **CSV-Datei** aus einem Export nach.
+1. Neue Buchungen kommen aus **Platz buchen** und der **Platzverwaltung** und stehen sofort hier. Einen Import brauchst du nicht mehr: Das frühere Buchungssystem EP3 ist abgeschaltet.
 2. Ordne die gespielten Buchungen zu – je Person über **Zuordnen zu** oder für alle über **Automatisch zuordnen**.
 3. Ergänze weitere Positionen wie Bälle oder Schlüssel. Gutscheine und Zehnerkarten werden automatisch als Minusposition verrechnet. Gebühren aus der [Ausleihe](kapitel:tco-ausleihe) (z. B. Ballmaschine) kommen nach der Rückgabe von selbst als Position auf die noch nicht versendete Rechnung des Mitglieds.
 4. Drucke und versende die Rechnung, einzeln oder im **Sammelversand**.
@@ -270,7 +272,7 @@ Ein Klick auf einen Lauf zeigt seine Rechnungen mit Stand. Dort lädst du die Da
 
 ## Funktionen im Einzelnen
 
-Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen*, *bearbeiten* („Buchungen zuordnen, Rechnungen bearbeiten, EP3 importieren“) und *drucken und versenden*.
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen*, *bearbeiten* („Buchungen zuordnen, Rechnungen anlegen und bearbeiten“) und *drucken und versenden*.
 
 ![Dialog „Neue Position“: Produkt, Beschreibung, Menge und Einzelpreis](bilder/halle-position.png)
 
@@ -384,7 +386,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Buchungen importieren und abgleichen
 
-- **So geht es:** Das Symbol mit den zwei Pfeilen gleicht mit dem Buchungssystem ab. Fehlen Buchungen, erscheinen **Importieren** (Dialog **Importieren: EP3-Buchungen (n8n)**: Standard 18 Monate oder **Ab Datum nachladen**) und **CSV-Datei** (Datei aus einem Export hochladen).
+- **So geht es:** Nur noch, wenn die Funktion **EP3-Import** unter **Administration → Einstellungen → Funktionen** eingeschaltet ist (im Verein seit Dezember 2026 aus). Dann gleicht das Symbol mit den zwei Pfeilen mit dem Buchungssystem ab. Fehlen Buchungen, erscheinen **Importieren** (Dialog **Importieren: EP3-Buchungen (n8n)**: Standard 18 Monate oder **Ab Datum nachladen**) und **CSV-Datei** (Datei aus einem Export hochladen). Ist die Funktion aus, erscheinen **Importieren** und **CSV-Datei** nicht.
 - **Wer darf:** Recht *bearbeiten*.
 - **Danach:** Fehlende Buchungen werden übernommen; der Hinweis zeigt neu angelegte Kunden und ergänzte Buchungen. Bestehende Buchungen werden nicht doppelt angelegt.
 
@@ -424,7 +426,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 | Problem | Lösung |
 | --- | --- |
-| Eine Buchung fehlt auf der Rechnung. | Sie ist noch nicht gespielt, noch nicht zugeordnet oder noch nicht importiert. Abgleich starten, ggf. **Importieren**. |
+| Eine Buchung fehlt auf der Rechnung. | Sie ist noch nicht gespielt oder noch nicht zugeordnet. Die Buchung steht bei der Person unter **Offene Buchungen**, sobald der Termin vorbei ist. |
 | Bei der Person steht ein Preisfehler. | Für Zeitraum, Wochentag oder Uhrzeit gibt es keinen Hallenpreis. Preis unter **Hallenpreise** ergänzen. |
 | **Per E-Mail senden** ist grau. | Für die Person ist keine E-Mail-Adresse gepflegt. |
 | Positionen lassen sich nicht ändern. | Die Rechnung ist versendet oder bezahlt. Mit **Wieder eröffnen** wird eine versendete Rechnung änderbar. |

@@ -329,7 +329,7 @@ test('#83: Abo mit Einzelabrechnung – Nutzer storniert einzelne Termine selbst
   assert.equal(r.status, 400);
   assert.match(r.body.message, /mit dem Abo abgerechnet/);
 
-  // als Einzelbuchungen abrechnen (Hallenabrechnung)
+  // als Einzelbuchungen abrechnen (Rechnungen verwalten)
   await sql`insert into tco.bookings_ch (bid, status_abw) values (${bid}, '1')`;
   r = await anna('GET', `${P}/meine`);
   let abo = r.body.abos.find((a: { bid: string }) => a.bid === bid);
@@ -481,7 +481,7 @@ test('EP3-Buchungen in der Platzverwaltung ändern und stornieren – auch nacht
   assert.equal((await admin('POST', `${A}/storno`, { bid: '0000004722', datum: d2, grund: '   ' })).status, 400, 'leerer Kommentar zählt nicht');
   r = await admin('POST', `${A}/storno`, { bid: '0000004722', datum: d2, grund: 'Halle wegen Wasserschaden gesperrt' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /bereits abgerechnet – die Rechnung bitte in der Hallenabrechnung prüfen/);
+  assert.match(r.body.text, /bereits abgerechnet – die Rechnung bitte in der App „Rechnungen verwalten“ prüfen/);
   const [g] = await sql`select status, storno_grund from tco.bookings where bid = '0000004722'`;
   assert.deepEqual([g.status, g.storno_grund], ['2', 'Halle wegen Wasserschaden gesperrt']);
   assert.ok(!(await belegtAm(d2)).includes('14:00 0000004722'), 'Stunde wieder frei');
@@ -1503,7 +1503,7 @@ test('Abo-Bewerbung (#11): Bestätigung, Warteliste mit Position, Erinnerung, Na
   await sql`update tco.bookings_ch set status_abw = null, festpreis = ${fest} where bid = ${restBid}`;
   assert.equal((await sql`select count(*)::int as n from tco.bookings where bid = ${restBid} and status = '3'`)[0].n, neu.length, 'kein Termin storniert');
 
-  // Hallenabrechnung: die ganze Serie in EINER Position zum festen Betrag – abrechenbar erst nach dem (ersten) Spieltermin
+  // Rechnungen verwalten: die ganze Serie in EINER Position zum festen Betrag – abrechenbar erst nach dem (ersten) Spieltermin
   const HA = '/api/m/tco/halle';
   const offenRest = async () => (await admin('GET', `${HA}/person?kunde=${encodeURIComponent('BERT SPIELER')}`)).body.buchungen.filter((x: { bid: string }) => x.bid === restBid);
   assert.deepEqual((await offenRest()).map((x: any) => [x.art, x.termine, x.betrag, x.fest]), [['Abo', neu.length, fest, true]]);
@@ -1673,7 +1673,7 @@ test('Abo-Saison mit Folgesaison (20.12.2026): jederzeit bewerben, Reihenfolge M
   r = await anna('GET', `${P}/abowunsch?saison=${fid}`);
   const zelle = (b: any, tagNr: number, von: number) => b.felder.find((f: any) => f.platz_id === halleId && f.wochentag === tagNr && f.von === von);
   assert.equal(zelle(r.body, 4, 1080).status, 'bisher', 'eigenes Abo der laufenden Saison – verlängern ab Start');
-  // Folgesaison: der Abo-Preis gilt einmal für die ganze Saison (eine Position in der Hallenabrechnung), nicht je Termin
+  // Folgesaison: der Abo-Preis gilt einmal für die ganze Saison (eine Position in der App „Rechnungen verwalten“), nicht je Termin
   const frei = zelle(r.body, 1, 600);
   assert.deepEqual([frei.status, frei.preis, frei.gesamt], ['frei', 18, 18], JSON.stringify(frei));
   assert.ok(frei.einheiten > 20, 'Zahl der Termine steht nur zur Information dabei');
@@ -1827,7 +1827,7 @@ test('Abo-Abrechnung je Termin wählen (nur Folgesaison, nur Verein) und stille 
   assert.equal((await admin('GET', `${A}/abos/${fw.abo_bid}/termine`)).body.abrechnung_sperre, null);
   assert.equal((await admin('PUT', `${A}/abos/${fw.abo_bid}/abrechnung`, { einzel: false })).status, 200);
   assert.equal((await sql`select status_abw from tco.bookings_ch where bid = ${fw.abo_bid}`)[0].status_abw, null);
-  // Hallenabrechnung: Umstellen auf Einzelabrechnung nicht mehr, sobald die Serie abgerechnet ist – dann ist auch das Feld gesperrt
+  // Rechnungen verwalten: Umstellen auf Einzelabrechnung nicht mehr, sobald die Serie abgerechnet ist – dann ist auch das Feld gesperrt
   await sql`update tco.bookings set assigned = 'Y' where bid = ${fw.abo_bid}`;
   await assert.rejects(withChange({ userId: null, username: 'test', action: 'T' }, (tx) => aboEinzeln(tx, fw.abo_bid)), /schon abgerechnet/);
   assert.match((await admin('GET', `${A}/abos/${fw.abo_bid}/termine`)).body.abrechnung_sperre, /abgerechnet/);

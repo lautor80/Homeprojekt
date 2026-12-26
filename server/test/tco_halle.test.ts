@@ -1,5 +1,5 @@
 /**
- * Integrationstest TCO Hallenabrechnung gegen eine LEERE Test-Datenbank.
+ * Integrationstest TCO Rechnungen verwalten gegen eine LEERE Test-Datenbank.
  * Paperless-ngx und n8n werden durch einen lokalen HTTP-Server nachgebildet.
  */
 import { test, before, after } from 'node:test';
@@ -154,7 +154,7 @@ test('Preisfindung und Mobilnummern', () => {
   assert.equal(mobilnummer('+33 6 12 34 56 78'), '33612345678');
 });
 
-test('Hallenabrechnung: Import, Zuordnung, Rechnung, Druck, Versand', async () => {
+test('Rechnungen verwalten: Import, Zuordnung, Rechnung, Druck, Versand', async () => {
   // ---- Vereinsdaten mit Paperless- und n8n-Attrappe
   let r = await call('GET', '/api/m/tco/verein');
   const v = r.body;
@@ -491,7 +491,7 @@ test('Hallenabrechnung: Import, Zuordnung, Rechnung, Druck, Versand', async () =
   assert.match(r.body.stichtag, /^\d{4}-\d{2}-\d{2}$/);
 });
 
-test('Hallenabrechnung: BID-Format SAP/EP3, Abo als Einzel, Sommer-Abos', async () => {
+test('Rechnungen verwalten: BID-Format SAP/EP3, Abo als Einzel, Sommer-Abos', async () => {
   // Bestand aus SAP (10-stellige BID): abgerechnet, irrelevant, Abo als Einzel
   await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, assigned) values
     ('0000007001', '2026-10-10', '10:00', '11:00', 'ANDREAS THEWES', '1', 'X'),
@@ -938,7 +938,7 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   assert.match(d.grund, /gelöscht/);
 });
 
-test('Hallenabrechnung aus Spielbericht: nur eigene Spieler (Gegner aus seiner Meldeliste nie), keine Jugend', async () => {
+test('Rechnungen verwalten aus Spielbericht: nur eigene Spieler (Gegner aus seiner Meldeliste nie), keine Jugend', async () => {
   // Auswärtsspiel der SG (wie 12.12.2026): Gegner versehentlich auch auf unserer Seite eingetragen
   const sp = (rang: number, name: string, id_nr: string | null) => ({ rang, name, id_nr });
   const U1 = sp(1, 'Benjamin Hartl', '28877001'), U2 = sp(2, 'Lennox Lerch', null), G1 = sp(1, 'Jan Kolsch', '55001'), G2 = sp(2, 'Tim Zenz', '55002');
@@ -1007,7 +1007,7 @@ test('Sammelrechnung: bestehende Rechnungen je Person, gezielt anhängen, Splitb
   assert.equal(r.body.rechnungen[0].betrag, 7.5);
 });
 
-test('Hallenabrechnung: Hinweise je Laden neu – ß im Namen und Adressnummer der Rechnung', async () => {
+test('Rechnungen verwalten: Hinweise je Laden neu – ß im Namen und Adressnummer der Rechnung', async () => {
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, strasse, plz, ort, email)
             values ('0000000811', 'Alexander', 'Groß', '2020-01-01', 'Hauptstr. 1', '66649', 'Oberthal', 'ag@example.org')
             on conflict do nothing`;

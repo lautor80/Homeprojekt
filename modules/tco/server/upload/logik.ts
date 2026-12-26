@@ -43,7 +43,7 @@ export function zielBereich(name: string): string {
   if (e === 'csv') {
     if (n.includes('jugend')) return 'Jugendabrechnung';
     if (n.includes('mitglied')) return 'Mitglieder';
-    if (n.includes('halle')) return 'Hallenabrechnung';
+    if (n.includes('halle')) return 'Rechnungen verwalten';
     if (n.includes('clubhaus')) return 'Clubhausabrechnung';
     return 'CSV (Bereich unklar)';
   }

@@ -509,7 +509,7 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   .portal-md--gleich .portal-md__master { height: calc(100vh - 11rem); max-height: none; }
   .portal-md--gleich .portal-md__detail { height: calc(100vh - 11rem); overflow: auto; padding-right: 0.25rem; }
 }
-/* Gleich hohe Spalten in einer AppPage (09.12.2026, z. B. Hallenabrechnung): Die feste Höhe calc(100vh - 11rem) war größer als
+/* Gleich hohe Spalten in einer AppPage (09.12.2026, z. B. Rechnungen verwalten): Die feste Höhe calc(100vh - 11rem) war größer als
    der Platz unter Shellbar, Lichterkette, Titel und Filterleiste – dadurch rollte zusätzlich die ganze Seite (dritte Scrollbar
    ganz rechts neben der des Objektbereichs). Jetzt füllen Liste und Objekt genau den Rest der Seite: links rollt nur die Liste,
    rechts nur das Objekt, die Seite selbst nicht mehr. Der Weg führt durch den BusyIndicator (Wurzel: Flex-Zeile, height: inherit).

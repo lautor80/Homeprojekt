@@ -16,7 +16,7 @@ export interface SichtFilter {
 export const mannschaftenAusFilter = (f: SichtFilter): string[] => [...new Set([...(f.mannschaften ?? []), ...(f.mannschaft ? [f.mannschaft] : [])].filter(Boolean))];
 
 export interface SichtSpieler extends KontrollSpieler {
-  /** je Rechnung der erste abgerechnete Einsatz (für den Absprung in die Hallenabrechnung) */
+  /** je Rechnung der erste abgerechnete Einsatz (für den Absprung in die App „Rechnungen verwalten“) */
   rechnungen: KontrollEinsatz[];
   /** Hauptzahler, an die Rechnungen des Spielers gingen */
   zahler: string[];

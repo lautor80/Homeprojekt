@@ -377,7 +377,7 @@ flowchart LR
 | FI-Belege |  | ● | ● |  |  | ● |  | ● |  |  |
 | Einnahmen und Ausgaben |  |  |  |  |  |  |  | ● |  |  |
 | Mitgliedergruppen | ● |  |  |  |  |  |  |  |  |  |
-| Hallenabrechnung |  |  | ● |  |  |  |  |  |  |  |
+| Rechnungen verwalten |  |  | ● |  |  |  |  |  |  |  |
 | Hallenschlüssel |  |  |  |  |  |  |  |  |  | ● |
 | Schadensmeldungen |  |  |  |  |  |  |  |  | ● |  |
 | Abrechnung Jugendtraining |  |  |  | ● |  |  |  |  |  |  |
