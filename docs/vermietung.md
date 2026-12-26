@@ -570,7 +570,8 @@ Im Haus den Reiter *Zähler* öffnen und beim Stromzähler auf das Stecker-Symbo
 ### Verlauf und Abgleich
 
 Der Knopf **Verlauf** in der Shelly-Zeile zeigt den Verbrauch als Diagramm mit Tabelle (26.12.2026, Torsten): **Tag** (Stunden), **Woche**,
-**Monat**, **Jahr** und alle **Jahre**. Mit den Pfeilen blätterst du, ein Klick auf eine Säule öffnet den kleineren Zeitraum.
+**Monat**, **Jahr** und alle **Jahre**. Mit den Pfeilen blätterst du, ein Klick auf eine Säule öffnet den kleineren Zeitraum. Die Tabelle steht in
+derselben Reihenfolge wie das Diagramm, also aufsteigend nach Uhrzeit bzw. Datum.
 
 ![Ein Tag nach Stunden](miete/bilder/shelly-tag.png)
 
