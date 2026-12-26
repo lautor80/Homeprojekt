@@ -22,7 +22,7 @@ import {
 } from './registrierung.js';
 import { vereinLesen } from '../verein.js';
 import { trainerLesen } from '../jt/logik.js';
-import { entwuerfeVeroeffentlichen, ferienfreigabeEinrichten, freiePlaetzeSuchen, planerLesen, planerStamm, trainingLoeschen, trainingPruefen, trainingSpeichern } from './planer.js';
+import { entwuerfeVeroeffentlichen, ferienfreigabeEinrichten, freiePlaetzeSuchen, planerLesen, planerStamm, planerWoche, trainingLoeschen, trainingPruefen, trainingSpeichern } from './planer.js';
 import { weiterrollen, weiterrollenVorschau } from './weiterrollen.js';
 import { BELEGUNG_ARTEN, festeAbsagen, festeLesen, festeLoeschen, festeSpeichern } from './belegungen.js';
 import { mailProtokoll, mailSenden } from '../kommunikation.js';
@@ -1077,6 +1077,11 @@ export async function platzRoutes(app: FastifyInstance) {
     return { text: await change(req, (tx) => trainingLoeschen(tx, ids), { action: 'PLATZBELEGUNG' }) };
   });
   const saisonArt = z.object({ saison: z.string().regex(/^[WS]\d{4}$/), art: z.enum(['HALLE', 'FREI']) });
+  /** „Einzelbuchungen zeigen“: die Termine einer Woche zusätzlich zum Plan */
+  app.get('/platz/admin/planer/woche', admin, async (req) => {
+    const q = saisonArt.extend({ montag: datum }).parse(req.query);
+    return planerWoche(DB, q.saison, q.art, q.montag);
+  });
   /** Ins Folgejahr weiterrollen: `saison` ist die neue Saison, Vorlage die gleiche ein Jahr davor. Serien nur mit dem Recht „Serie buchen“ */
   const ohneFerien = z.enum(['0', '1']).default('0').transform((x) => x === '1');
   app.get('/platz/admin/planer/weiterrollen', admin, async (req) => {

@@ -48,6 +48,34 @@ test('Wochenplan: Training antippen, anklicken und ziehen', async ({ page, brows
   await expect(dialog(page)).toHaveCount(1);
   await expect(dialog(page)).toContainText('Neu: Montag 11:00–13:00 Uhr');
 
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+
+  // Einzelbuchungen einer Woche einblenden (26.12.2026): ein einzelner Tag kommt dazu, Klick öffnet den Termin wie in der Belegung
+  const tag = plan.heute;
+  const e = await page.request.post('/api/m/tco/platz/admin/planer/training', {
+    headers: kopf,
+    data: {
+      ids: [], bezeichnung: 'Einzeltag', art: 'VERANSTALTUNG', gruppe: null, hinweis: null, ferien_frei: false, status: 'AKTIV',
+      zeitraeume: [{ id: null, datum_von: tag, datum_bis: tag, wochentage: '1234567', zeit_von: '18:00', zeit_bis: '20:00', plaetze: [(await platz.json()).id], trainer: [] }],
+    },
+  });
+  expect(e.status(), await e.text()).toBe(200);
+  await page.reload();
+  await seiteFertig(page);
+  const einzeln = page.locator('button.portal-tp__block--einzel', { hasText: 'Einzeltag' });
+  await expect(page.locator('.portal-tp__block', { hasText: 'Plantest' }).first()).toBeVisible();
+  await expect(einzeln).toHaveCount(0);
+  await page.locator('ui5-checkbox[text="Einzelbuchungen zeigen"]').click();
+  await expect(einzeln).toHaveCount(1);
+  await einzeln.click();
+  await expect(page.locator('ui5-dialog[open]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('ui5-dialog[open]')).toHaveCount(0);
+  await page.locator('ui5-button[tooltip="Woche weiter"]').click();
+  await expect(einzeln).toHaveCount(0);
+  await page.locator('ui5-checkbox[text="Einzelbuchungen zeigen"]').click();
+
   // Handy mit Touch
   const handy = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await page.context().storageState(), baseURL: new URL(page.url()).origin });
   const h = await handy.newPage();

@@ -352,6 +352,13 @@
 .portal-tp__block--abo { background: var(--sapNeutralBackground, #f4f4f4); border-color: var(--sapList_BorderColor); }
 .portal-tp__block--sperre { background: repeating-linear-gradient(135deg, var(--sapNeutralBackground, #f4f4f4) 0 6px, var(--sapList_Background, #fff) 6px 12px); border-color: var(--sapNeutralBorderColor, #788fa6); }
 .portal-tp__block--konflikt { background: var(--sapWarningBackground, #fef7f1); border-color: var(--sapWarningBorderColor, #e76500); }
+.portal-tp__block--einzel { background: color-mix(in srgb, var(--sapInformationBorderColor, #0070f2) 7%, var(--sapList_Background, #fff)); border-color: color-mix(in srgb, var(--sapInformationBorderColor, #0070f2) 55%, transparent); }
+/* in der gewählten Woche frei (Ferien, abgesagt): nur noch Umriss, Schrift bleibt lesbar */
+.portal-tp__block--ruht { background: transparent; border-style: dotted; color: var(--sapContent_LabelColor); }
+.portal-tp__block--ruht b { font-weight: 400; }
+.portal-abo__legende i.portal-tp__block--ruht { border: 1px dotted var(--sapSuccessBorderColor, #36a41d); }
+.portal-abo__legende i.portal-tp__block--entwurf { border: 1px dashed var(--sapInformationBorderColor, #0070f2); }
+.portal-tp__woche { padding: 0.25rem 0.75rem 0; margin: 0; }
 .portal-tp__block--zug { z-index: 4; opacity: 0.85; box-shadow: var(--sapContent_Shadow2, 0 4px 12px rgb(0 0 0 / 20%)); cursor: grabbing; }
 .portal-tp__griff { position: absolute; left: 0; right: 0; bottom: 0; height: 0.4rem; cursor: ns-resize; }
 @media (pointer: coarse) { .portal-tp__griff { display: none; } }

@@ -245,6 +245,67 @@ async function altAbos(db: Db, plaetze: Platz[], heute: string) {
   return [...out.values()].sort((a, b) => a.wochentag - b.wochentag || a.von.localeCompare(b.von));
 }
 
+/** Serien und Abos aus dem Buchungskalender: je Abo-Nummer, Wochentag und Uhrzeit ein Block (ab zwei Terminen in der Saison) */
+async function serienLesen(db: Db, plaetze: Platz[], saison: PlanerSaison) {
+  const namen = plaetze.flatMap((p) => [p.name, ...String(p.aliase ?? '').split(',')].map((n) => n.trim().toUpperCase()).filter(Boolean));
+  return (await db`
+    select bid, min(kunde) as kunde, min(platz) as platz, extract(isodow from datum)::int as wochentag, to_char(time_start, 'HH24:MI') as von, to_char(time_ende, 'HH24:MI') as bis,
+           min(datum)::text as erster, max(datum)::text as letzter, count(*)::int as termine, max(gruppe_id) as gruppe_id,
+           bool_and(coalesce(assigned, '') = 'X' and coalesce(preis, 0) = 0) as intern
+      from tco.bookings
+     where status = '3' and datum between ${saison.von} and ${saison.bis} and time_start is not null and time_ende is not null
+       and upper(trim(coalesce(platz, ''))) = any(${namen})
+     group by bid, extract(isodow from datum), time_start, time_ende
+     having count(*) > 1 order by 4, 5`)
+    .filter((r) => !istJugendtraining(r.kunde))
+    .map((r) => ({ bid: r.bid as string, kunde: r.kunde as string, platz: r.platz as string, wochentag: r.wochentag as number, von: r.von as string, bis: (r.bis === '00:00' ? '24:00' : r.bis) as string,
+      erster: r.erster as string, letzter: r.letzter as string, termine: r.termine as number, serie: r.gruppe_id !== null || r.intern === true }));
+}
+
+/** Termin einer Woche, der nicht zu den wiederkehrenden Blöcken des Wochenplans gehört */
+export interface WochenTermin {
+  schluessel: string; bid: string | null; fest: number | null; datum: string; platzId: number; platz: string; von: string; bis: string; titel: string;
+  /** BUCHUNG = Einzelbuchung, ABO = einzelner (z. B. verlegter) Termin eines Abos, TAG = Belegung an einem Tag (Veranstaltung), RESERVIERT = Abo-Stunde wartet auf Freigabe */
+  art: 'BUCHUNG' | 'ABO' | 'TAG' | 'RESERVIERT';
+}
+
+/**
+ * Eine Kalenderwoche zum Wochenplan („Einzelbuchungen zeigen“, 26.12.2026): alles, was in dieser Woche zusätzlich zu Training, Serien
+ * und Abos belegt ist, und welche der wiederkehrenden Blöcke stattfinden (`laeuft`) – in den Ferien ruht z. B. das Training.
+ */
+export async function planerWoche(db: Db, key: string, art: PlanerArt, montag: string) {
+  const saison = planerSaison(key);
+  const sonntag = addTage(montag, 6);
+  if (isoWochentag(montag) !== 1) throw new BusinessError('Bitte einen Montag angeben.');
+  if (sonntag < saison.von || montag > saison.bis) throw new BusinessError(`Die Woche liegt nicht in ${saison.name}.`);
+  const plaetze = (await plaetzeLesen(db, true)).filter((p) => p.art === art);
+  const belegt = plaetze.length ? await belegungLesen(db, plaetze, montag, sonntag) : [];
+  const feste = await festeLesen(db, montag, sonntag);
+  const imPlan = new Set(feste.filter((f) => wiederkehrend(f)).map((f) => f.id));
+  const serien = new Set((await serienLesen(db, plaetze, saison)).map((x) => `${x.bid}|${x.wochentag}|${x.von}|${x.bis}`));
+  const termine = new Map<string, WochenTermin>();
+  const laeuft = { feste: new Set<string>(), serien: new Set<string>() };
+  for (const b of belegt) {
+    if (b.reserviert && !b.abo) continue; // gerade in Auswahl, noch keine Buchung
+    const von = hhmm(b.von), bis = hhmm(b.bis);
+    if (b.fest && imPlan.has(b.fest.id)) { laeuft.feste.add(`${b.fest.id}|${b.datum}`); continue; }
+    if (!b.fest && !b.abo) {
+      if (serien.has(`${b.bid}|${isoWochentag(b.datum)}|${von}|${bis}`)) { laeuft.serien.add(`${b.bid}|${b.datum}|${von}`); continue; }
+      // altes Abo „Jugendtraining“ neben dem Training selbst: dieselbe Stunde nicht doppelt zeigen
+      if (b.status === '3' && istJugendtraining(b.kunde) && belegt.some((f) => f.fest && f.platzId === b.platzId && f.datum === b.datum && f.von < b.bis && f.bis > b.von)) continue;
+    }
+    const wer = b.fest ? `f${b.fest.id}` : b.abo ? `w${b.wunsch?.id ?? b.kunde}-${b.platzId}` : `b${b.bid}-${b.platzId}`;
+    const schluessel = `${wer}-${b.datum}-${von}`;
+    const da = termine.get(schluessel);
+    if (da) { da.platz += `, ${b.platz}`; continue; } // Veranstaltung auf mehreren Plätzen = ein Block
+    termine.set(schluessel, {
+      schluessel, bid: b.fest || b.abo ? null : b.bid, fest: b.fest?.id ?? null, datum: b.datum, platzId: b.platzId, platz: plaetze.find((p) => p.id === b.platzId)?.name ?? b.platz, von, bis,
+      titel: b.fest?.bezeichnung ?? (b.wunsch?.name || b.kunde || 'Buchung'), art: b.fest ? 'TAG' : b.abo ? 'RESERVIERT' : b.status === '3' ? 'ABO' : 'BUCHUNG',
+    });
+  }
+  return { montag, sonntag, termine: [...termine.values()], laeuft: { feste: [...laeuft.feste], serien: [...laeuft.serien] }, frei: Object.fromEntries(await ferienMap(db, montag, sonntag)) as Record<string, string> };
+}
+
 export async function planerLesen(db: Db, key: string | null, art: PlanerArt) {
   const heute = jetzt().datum;
   const saisonen = planerSaisonen(heute);
@@ -280,20 +341,7 @@ export async function planerLesen(db: Db, key: string | null, art: PlanerArt) {
     ferienMoeglich: summe(eintraege(geplant.filter((f) => f.aktiv), ab, saison.bis, ferien)),
   };
 
-  // Serien und Abos aus dem Buchungskalender: je Abo-Nummer und Wochentag ein Block
-  const namen = plaetze.flatMap((p) => [p.name, ...String(p.aliase ?? '').split(',')].map((n) => n.trim().toUpperCase()).filter(Boolean));
-  const serien = (await db`
-    select bid, min(kunde) as kunde, min(platz) as platz, extract(isodow from datum)::int as wochentag, to_char(time_start, 'HH24:MI') as von, to_char(time_ende, 'HH24:MI') as bis,
-           min(datum)::text as erster, max(datum)::text as letzter, count(*)::int as termine, max(gruppe_id) as gruppe_id,
-           bool_and(coalesce(assigned, '') = 'X' and coalesce(preis, 0) = 0) as intern
-      from tco.bookings
-     where status = '3' and datum between ${saison.von} and ${saison.bis} and time_start is not null and time_ende is not null
-       and upper(trim(coalesce(platz, ''))) = any(${namen})
-     group by bid, extract(isodow from datum), time_start, time_ende
-     having count(*) > 1 order by 4, 5`)
-    .filter((r) => !istJugendtraining(r.kunde))
-    .map((r) => ({ bid: r.bid as string, kunde: r.kunde as string, platz: r.platz as string, wochentag: r.wochentag as number, von: r.von as string, bis: (r.bis === '00:00' ? '24:00' : r.bis) as string,
-      erster: r.erster as string, letzter: r.letzter as string, termine: r.termine as number, serie: r.gruppe_id !== null || r.intern === true }));
+  const serien = await serienLesen(db, plaetze, saison);
 
   return {
     heute, saison, saisonen, art,
