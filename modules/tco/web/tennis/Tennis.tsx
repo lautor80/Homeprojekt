@@ -4,7 +4,7 @@ import { api, ApiError } from '@core/api';
 import { AppPage, Eingebettet } from '@core/components/AppPage';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { useRestHoehe } from '@core/components/restHoehe';
-import { DIALOG_BREITE } from '@core/geraet';
+import { DIALOG_BREITE, useKlein } from '@core/geraet';
 import { useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
@@ -22,6 +22,27 @@ import { ZEITEN, vorgabe, zusammen, type Speicher, type Zeit } from './speicher'
 import { handName, stilName } from './tour/geschlecht';
 import { cpuFrau, profil as tourProfil, type TourSpieler } from './tour/regeln';
 import './tennis.css';
+
+/**
+ * Rollt die Spielfläche so weit nach oben, wie es geht, und liefert, wo sie am Bildschirm sichtbar beginnt (px). Ein
+ * stehender Seitenkopf liegt über dem gerollten Inhalt: Dann beginnt die Fläche erst unter ihm.
+ */
+function unterKopfRollen(e: HTMLElement): number {
+  let abstand = 0, oben = 0;
+  // Der Rollbereich der Seite liegt im Schatten-DOM und beginnt über dem stehenden Kopf: Abstand (scroll-margin) so lange
+  // vergrößern, bis die Oberkante der Fläche wirklich zu sehen ist
+  for (let i = 0; i < 4; i++) {
+    e.style.scrollMarginTop = `${abstand}px`;
+    e.scrollIntoView({ block: 'start' });
+    const r = e.getBoundingClientRect(), x = r.left + Math.min(24, r.width / 2);
+    let frei = Math.max(0, r.top);
+    for (let y = frei + 1; y < r.top + 240; y += 4) { const el = document.elementFromPoint(x, y); if (el && e.contains(el)) { frei = y - 1; break; } }
+    oben = Math.max(0, r.top);
+    if (frei - r.top <= 4) break;
+    abstand += Math.ceil(frei - r.top);
+  }
+  return oben;
+}
 
 /**
  * Tennissimulator – Reiter „Training“ der Club-Tour (`eingebettet`): Taktik am Bildschirm üben. Match gegen Gegner mit eigenem Spielstil, Coaching (der Coach hält vor
@@ -45,8 +66,8 @@ const STAERKEN: [keyof Pick<Profil, 'vorhand' | 'rueckhand' | 'laufen' | 'netz' 
 const STUFE = ['sehr schwach', 'eher schwach', 'normal', 'eher stark', 'sehr stark'];
 interface Ergebnis { opt: SpielOpt; bilanz: Bilanz; titel: string; text: string; sterne: number | null; schnitt: number }
 
-export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = null, kopf, wocheHoechstens = 6 }: {
-  eingebettet?: boolean; onTrainingspunkt?: () => void; /** eingebettet: der Tour-Spieler als eigene Figur */ tourSpieler?: TourSpieler | null; /** eingebettet: Inhalt über der Startseite */ kopf?: ReactNode;
+export function Tennis({ eingebettet = false, onTrainingspunkt, onAufPlatz, tourSpieler = null, kopf, wocheHoechstens = 6 }: {
+  eingebettet?: boolean; onTrainingspunkt?: () => void; /** meldet, ob gerade gespielt wird (die Club-Tour kürzt dann auf dem Handy den Seitenkopf) */ onAufPlatz?: (an: boolean) => void; /** eingebettet: der Tour-Spieler als eigene Figur */ tourSpieler?: TourSpieler | null; /** eingebettet: Inhalt über der Startseite */ kopf?: ReactNode;
   /** Trainingspunkte je Woche aus Übungen (Club-Tour: 6, mit dem passenden Coach 7) */ wocheHoechstens?: number;
 }) {
   const { me } = useSession();
@@ -61,6 +82,20 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
   const [regeln, setRegeln] = useState(false);
   const aufPlatz = !!spiel || (anl !== null && !!ANLEITUNG[anl]?.platz);
   const { ref, hoehe } = useRestHoehe<HTMLDivElement>([aufPlatz], { unten: eingebettet ? 32 : 12, min: 360 });
+  // Handy: Der Platz füllt fast den ganzen Bildschirm (Kopf der Seite rollt weg), damit Spielstand, Coach und Schlagwahl
+  // über und unter dem Platz stehen und nichts die Sicht versperrt
+  const klein = useKlein();
+  const [oben, setOben] = useState<number | null>(null);
+  const platzHoehe = klein && oben !== null ? Math.max(360, window.innerHeight - oben - 8) : hoehe;
+  useEffect(() => { onAufPlatz?.(aufPlatz); return () => onAufPlatz?.(false); }, [aufPlatz, onAufPlatz]);
+  useEffect(() => {
+    if (!klein || !aufPlatz) { setOben(null); return; }
+    // erst nach dem Kürzen des Seitenkopfs messen (zweimal, falls der Kopf noch nachrückt): Fläche direkt unter den
+    // stehenden Kopf der Seite rollen und die Resthöhe des Bildschirms nehmen
+    const messen = () => { const e = ref.current; if (e) setOben(unterKopfRollen(e)); };
+    const t = [window.setTimeout(messen, 80), window.setTimeout(messen, 600)];
+    return () => t.forEach((x) => window.clearTimeout(x));
+  }, [klein, aufPlatz, ref]);
   const name = me.user.vorname || me.user.displayName || 'Du';
   const verein = String(me.settings['org.name'] ?? 'Tennisclub');
 
@@ -76,7 +111,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
   const gegnerListe = useMemo(() => [...GEGNER, ...(d?.eigener ? [{ id: 'eigener', ...d.eigener }] : [])], [d?.eigener]);
   /** eigene Seite oder – im Reiter der Club-Tour – nur Kopfzeile und Inhalt (Baustein „Eingebettet“ des Seitenrahmens) */
   const rahmen = (inhalt: ReactNode, untertitel?: string, knoepfe?: ReactNode) => {
-    const seite = <AppPage title="Tennissimulator" subtitle={untertitel} actions={knoepfe}>{inhalt}</AppPage>;
+    const seite = <AppPage title="Tennissimulator" subtitle={klein && aufPlatz ? undefined : untertitel} actions={knoepfe}>{inhalt}</AppPage>;
     return eingebettet ? <Eingebettet>{seite}</Eingebettet> : seite;
   };
   if (!d) return rahmen(<div />);
@@ -120,7 +155,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
     const sch = ANLEITUNG[anl], pl = sch.platz;
     if (pl) {
       return rahmen(
-        <div ref={ref} style={{ height: hoehe }}>
+        <div ref={ref} className="tco-tennis-flaeche" style={{ height: platzHoehe }}>
           <Platz key={`anleitung-${anl}`} opt={{ modus: 'training', ich, gegner: uebungsGegner(pl.uebung), belag: d.einst.belag, format: 'kurz', uebung: pl.uebung, grad: pl.grad }} zeit="halt" ton={d.einst.ton} verein={verein}
                  aussehen={eingebettet ? tourSpieler?.aussehen ?? null : undefined}
                  lektion={{ schritt: `Schritt ${anl + 1} von ${ANLEITUNG.length}`, titel: sch.titel, text: pl.aufgabe, kurz: pl.kurz, ziel: pl.ziel, geschafft: pl.geschafft }}
@@ -133,7 +168,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, tourSpieler = nu
   }
   if (spiel) {
     return rahmen(
-      <div ref={ref} style={{ height: hoehe }}>
+      <div ref={ref} className="tco-tennis-flaeche" style={{ height: platzHoehe }}>
         <Platz key={spiel.nr} opt={spiel.opt} zeit={d.einst.zeit} ton={d.einst.ton} verein={verein} aussehen={eingebettet ? tourSpieler?.aussehen ?? null : undefined} onFertig={fertig} onAbbruch={() => setSpiel(null)} />
       </div>,
       spiel.opt.uebung ? `Training: ${spiel.opt.uebung.name}` : `${MODI[spiel.opt.modus].name} gegen ${gegner.name}`,

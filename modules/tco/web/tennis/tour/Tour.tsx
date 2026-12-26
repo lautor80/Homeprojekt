@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { BusyIndicator, Button, Label, MessageStrip, Option, Select, Switch } from '@ui5/webcomponents-react';
 import { AppPage } from '@core/components/AppPage';
+import { useKlein } from '@core/geraet';
 import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { Anlegen, Umkleide } from './Anlegen';
@@ -188,6 +189,9 @@ export function Tour() {
   const [reiter, setReiter] = useState<ReiterId>(training ? 'training' : 'spieler');
   /** Umkleide (Name, Aussehen, Outfit) statt der Übersicht im Reiter „Mein Spieler“ */
   const [umkleide, setUmkleide] = useState(false);
+  /** Training: Es wird gerade gespielt – auf dem Handy weicht dann der Untertitel, der Platz braucht die Höhe */
+  const [aufPlatz, setAufPlatz] = useState(false);
+  const knapp = useKlein() && aufPlatz && reiter === 'training';
   useEffect(() => { if (training) setReiter('training'); }, [training]);
   const [ansicht, setAnsicht] = useState<Ansicht>(ansichtLesen);
   const [stand, setStand] = useState(0);
@@ -228,8 +232,8 @@ export function Tour() {
   const vorschlag = me.user.vorname || me.user.displayName || '';
 
   return (
-    <AppPage title="Club-Tour" subtitle="Eigene Spielerin oder eigener Spieler, Training, ein Turnier pro Woche, eine Rangliste für den ganzen Verein"
-             actions={<><Button icon="sys-help" tooltip="So funktioniert die Club-Tour" accessibleName="So funktioniert die Club-Tour" onClick={() => setHilfe(true)} /><Label for="tt-ansicht" showColon={false}>Stadion-Ansicht</Label><Switch id="tt-ansicht" checked={dunkel} onChange={(e) => umschalten(e.target.checked)} accessibleName="Stadion-Ansicht" tooltip="Dunkle Stadion-Ansicht an oder aus" /></>}>
+    <AppPage title="Club-Tour" subtitle={knapp ? undefined : 'Eigene Spielerin oder eigener Spieler, Training, ein Turnier pro Woche, eine Rangliste für den ganzen Verein'}
+             actions={knapp ? undefined : <><Button icon="sys-help" tooltip="So funktioniert die Club-Tour" accessibleName="So funktioniert die Club-Tour" onClick={() => setHilfe(true)} /><Label for="tt-ansicht" showColon={false}>Stadion-Ansicht</Label><Switch id="tt-ansicht" checked={dunkel} onChange={(e) => umschalten(e.target.checked)} accessibleName="Stadion-Ansicht" tooltip="Dunkle Stadion-Ansicht an oder aus" /></>}>
       <div className="tco-tour" data-ansicht={ansicht}>
         {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler} <Button design="Transparent" onClick={laden}>Noch einmal versuchen</Button></MessageStrip>}
         {!d && !fehler && <BusyIndicator active delay={300} />}
@@ -265,7 +269,7 @@ export function Tour() {
               )}
               {reiter === 'spieler' && s && !umkleide && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} onTraining={() => setReiter('training')} onUmkleide={() => setUmkleide(true)} />}
               {reiter === 'spieler' && s && umkleide && <Umkleide key={stand} spieler={s} frei={d.outfits} kopfFrei={d.kopf} stand={{ ...d.erfolge, rang: d.rang }} dunkel={dunkel} onZurueck={() => setUmkleide(false)} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
-              {reiter === 'training' && <Tennis eingebettet onTrainingspunkt={laden} tourSpieler={s} wocheHoechstens={d.woche.hoechstens} kopf={<TrainingKopf d={d} onAnlegen={() => setReiter('spieler')} />} />}
+              {reiter === 'training' && <Tennis eingebettet onTrainingspunkt={laden} onAufPlatz={setAufPlatz} tourSpieler={s} wocheHoechstens={d.woche.hoechstens} kopf={<TrainingKopf d={d} onAnlegen={() => setReiter('spieler')} />} />}
               {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} coach={d.trainer} wocheHoechstens={d.woche.hoechstens} onNeu={laden} />}
               {reiter === 'turniere' && <Turniere stand={stand} spieler={!!s} onSpiel={spielOeffnen} onNeu={laden} />}
               {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} onNeu={laden} />}

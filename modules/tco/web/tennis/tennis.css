@@ -148,7 +148,22 @@
 @media (max-width: 700px) { .tco-tennis__karte--lektion { display: none; } }
 .tco-tennis__karte--start { text-align: left; justify-items: start; }
 @media (max-width: 700px) { .tco-tennis[data-lektion="true"] .tco-tennis__stand { top: 3.75rem; right: 0.75rem; } }
-@media (max-width: 700px) { .tco-tennis__treffen { bottom: 6.5rem; right: 1.75rem; } .tco-tennis__hinweis--los, .tco-tennis__hinweis--warnung { font-size: 0.75rem; } }
+@media (max-width: 700px) { .tco-tennis__treffen { bottom: 5rem; right: 1.25rem; width: 4.5rem; height: 4.5rem; } .tco-tennis__treffen-text { font-size: 0.75rem; } .tco-tennis__hinweis--los, .tco-tennis__hinweis--warnung { font-size: 0.75rem; } }
+
+@media (max-width: 700px) {
+  /* Streifen oben (108 px, siehe logik/hochkant.ts): Spielstand links neben den Knöpfen, darunter die Ampel.
+     Streifen unten (128 px): Empfehlung oder Rückmeldung, Schlagwahl. Dazwischen liegt der Platz frei; der Treffen-Knopf
+     steht rechts neben dem Platz. */
+  .tco-tennis__stand { max-width: calc(100% - 10.75rem); box-sizing: border-box; overflow: hidden; }
+  .tco-tennis__stand-zeile { gap: 0.25rem; min-width: 0; }
+  .tco-tennis__punkte { min-width: 1.9rem; }
+  .tco-tennis__stand .tco-tennis__name { max-width: none; min-width: 0; flex: 1 1 0; }
+  .tco-tennis__stand-fuss { font-size: 0.6875rem; }
+  .tco-tennis__meldung { top: 6.375rem; left: 0.75rem; transform: none; font-size: 0.8125rem; max-width: 60%; padding: 0.25rem 0.625rem; }
+  .tco-tennis__hinweis--guete { top: auto; bottom: 5.25rem; left: 0.75rem; transform: none; padding: 0.25rem 0.625rem; }
+  .tco-tennis__hinweis--oben { top: 6.375rem; bottom: auto; left: auto; right: 0.75rem; }
+  .tco-tennis__hinweis--warnung { top: 6.375rem; left: 0.75rem; right: 0.75rem; transform: none; max-width: none; }
+}
 
 /* Startseite: Schwierigkeitsgrad, Anleitung */
 .tco-tennis-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }

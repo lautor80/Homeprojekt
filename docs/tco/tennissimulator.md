@@ -91,10 +91,14 @@ verengt das Fenster nicht. Die Hilfe ist sichtbar, nicht hörbar: ein Ring schru
 die Farbe wechselt; mit `prefers-reduced-motion` zählen stattdessen vier Punkte in Schritten herunter. Das Urteil des Coachs
 hängt nicht vom Treffen ab.
 
-Kleine Bildschirme (bis 700 px): Die Karte des Coachs zeigt nur die Ampel oben rechts (`Platz.tsx`, Zustand `mehr`; Antippen
-klappt den Text auf), die Empfehlungen stehen als `.tco-tennis__tipps` in einer Zeile über der Schlagwahl. Grund: Die Karte lag
-sonst über der eigenen Platzhälfte und der Zielfläche (Rückmeldung vom 25.12.2026). Im Hochformat steht die Kamera steil über dem Platz
-(`szene.ts`, `groesse()`: 30 m hoch, Blickwinkel 56°), damit die gegnerische Hälfte groß genug zum Antippen ist.
+Kleine Bildschirme (bis 700 px): Über dem Platz liegt nichts mehr (Rückmeldungen vom 25. und 26.12.2026: Coach-Karte und
+Hinweise versperrten die Sicht). Aufbau in Streifen: oben (108 px) Spielstand neben den Knöpfen und die Ampel des Coachs
+(`Platz.tsx`, Zustand `mehr`; Antippen klappt den Text auf), unten (128 px) Empfehlungen (`.tco-tennis__tipps`) oder
+Rückmeldung und die Schlagwahl; der Treffen-Knopf steht rechts neben dem Platz. `logik/hochkant.ts` (`hochSicht`) rechnet für
+das Hochformat Neigung und Blickwinkel der Kamera so aus, dass der Platz genau den freien Streifen füllt und in der Breite
+passt; die Pixelhöhen `HOCH_OBEN`/`HOCH_UNTEN` müssen zu `tennis.css` passen (Test in `tco_tennis.test.ts`). Beim Spielen
+rollt `Tennis.tsx` die Fläche unter den stehenden Seitenkopf (`unterKopfRollen`) und nimmt die Resthöhe des Bildschirms;
+`Tour.tsx` lässt so lange Untertitel und Stadion-Schalter weg (`onAufPlatz`). Der Vollbild-Knopf entfällt auf dem Handy.
 
 **Loslaufen** (`Punkt.laufen(seite)` → `laufGuete(start, zeit, weg, druck, werte)`): Schlägt der Gegner, bleibt die eigene
 Figur auf ihrem Weg, bis der Spieler startet. Kommt der Ball mehr als 1 m neben die Figur, muss die Seite stimmen (sonst
