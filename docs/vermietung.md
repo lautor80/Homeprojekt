@@ -547,13 +547,13 @@ selbst – Knopf **Anker-Abruf** im Teil *Balkonkraftwerk* (Recht `miete.pv:edit
 ## Shelly-Stromzähler auslesen
 
 Stand 25.12.2026 (Torsten, für das Haus Saarlouis, Luxemburger Ring 1; geht bei jedem Stromzähler jedes Hauses). Das Portal liest einen
-Shelly mit Stromzähler alle 15 Minuten und zeigt in der App *Zähler* Leistung und Verbrauch des Tages auf der Karte des Zählers.
+Shelly mit Stromzähler alle 15 Minuten und zeigt im Reiter *Zähler* Leistung und Verbrauch des Tages auf der Karte des Zählers.
 
 ![Zählerkarte mit Shelly-Zeile](miete/bilder/shelly-karte.png)
 
 ### Einrichten
 
-In der App *Zähler* das Haus wählen und beim Stromzähler auf das Stecker-Symbol tippen (Recht `miete.zaehler:edit`), Weg wählen,
+Im Haus den Reiter *Zähler* öffnen und beim Stromzähler auf das Stecker-Symbol tippen (Recht `miete.zaehler:edit`), Weg wählen,
 **Verbindung testen**, Werte mit der Shelly-App vergleichen, **Sichern**.
 
 ![Shelly einrichten](miete/bilder/shelly-einrichten.png)
