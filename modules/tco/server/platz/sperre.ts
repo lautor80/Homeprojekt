@@ -19,7 +19,7 @@ async function pruefen(db: Db, e: SperreEingabe) {
   if (!e.plaetze.length) throw new BusinessError('Bitte mindestens einen Platz wählen.');
   if (e.datum_bis < e.datum_von) throw new BusinessError('Das Ende liegt vor dem Beginn.');
   if (e.datum_von < jetzt().datum) throw new BusinessError('Eine Platzsperre beginnt frühestens heute.');
-  if (Math.round((Date.parse(e.datum_bis) - Date.parse(e.datum_von)) / 86_400_000) > 31) throw new BusinessError('Eine Platzsperre umfasst höchstens 31 Tage – längere bitte unter „Training & Sperrzeiten“.');
+  if (Math.round((Date.parse(e.datum_bis) - Date.parse(e.datum_von)) / 86_400_000) > 31) throw new BusinessError('Eine Platzsperre umfasst höchstens 31 Tage – längere bitte als Sperrzeit über „Feste Zeit anlegen“.');
   const von = minuten(e.von);
   const bis = e.bis === '24:00' ? 1440 : minuten(e.bis);
   if (bis <= von) throw new BusinessError('Die Endzeit liegt vor der Startzeit.');

@@ -29,6 +29,11 @@ export interface SerienAnfrage {
   anzahl: number; art?: 'HALLE' | 'FREI' | null; plaetze?: number[];
   /** Termine an trainingsfreien Tagen laut Trainingsplan (Ferien, Feiertage …) weglassen */
   ferien_auslassen?: boolean;
+  /**
+   * Mehrere Wochentage (ISO 1–7, z. B. „13“ = Montag und Mittwoch) – nur wöchentlich und zweiwöchentlich. Je Wochentag beginnt die
+   * Serie am ersten passenden Tag ab `ab`; gebucht wird je Platz und Wochentag eine eigene Abo-Serie. Leer = Wochentag von `ab`.
+   */
+  wochentage?: string | null;
 }
 
 const MAX_TERMINE = 60;
@@ -76,6 +81,30 @@ export function termineBerechnen(ab: string, bis: string | null | undefined, rhy
   return out;
 }
 
+/** Erste Termine je Wochentag: ohne `wochentage` (oder bei einmalig/monatlich) nur `ab` */
+export function serienStarts(a: Pick<SerienAnfrage, 'ab' | 'rhythmus' | 'wochentage'>): string[] {
+  const tage = [...new Set(a.wochentage ?? '')].sort();
+  if (!tage.length || (a.rhythmus !== 'WOECHENTLICH' && a.rhythmus !== 'ZWEIWOECHENTLICH')) return [a.ab];
+  return tage.map((w) => addTage(a.ab, (Number(w) - isoWochentag(a.ab) + 7) % 7)).sort();
+}
+
+/** Termine über alle gewählten Wochentage, aufsteigend */
+export function serienTermine(a: Pick<SerienAnfrage, 'ab' | 'bis_datum' | 'rhythmus' | 'wochentage'>): string[] {
+  const starts = serienStarts(a);
+  if (starts.length === 1) return termineBerechnen(starts[0], a.bis_datum, a.rhythmus);
+  // ein Wochentag, dessen erster Termin schon hinter dem Ende liegt, fällt weg
+  const alle = starts.filter((s) => !a.bis_datum || s <= a.bis_datum).flatMap((s) => termineBerechnen(s, a.bis_datum, a.rhythmus));
+  if (!alle.length) throw new BusinessError('Im Zeitraum liegt keiner der gewählten Wochentage.');
+  if (alle.length > MAX_TERMINE * 3) throw new BusinessError(`Höchstens ${MAX_TERMINE * 3} Termine über alle Wochentage – bitte den Zeitraum verkürzen.`);
+  return [...new Set(alle)].sort();
+}
+
+const serienText = (a: Pick<SerienAnfrage, 'ab' | 'rhythmus' | 'wochentage'>) => {
+  const starts = serienStarts(a);
+  if (starts.length === 1) return rhythmusText(starts[0], a.rhythmus);
+  return `${a.rhythmus === 'WOECHENTLICH' ? 'jeden' : 'jeden zweiten'} ${[...starts].sort((x, y) => isoWochentag(x) - isoWochentag(y)).map((s) => wochentagText(s)).join(', ')}`;
+};
+
 export function rhythmusText(ab: string, rhythmus: Rhythmus): string {
   if (rhythmus === 'EINMALIG') return `${wochentagText(ab)}, ${dat(ab)}`;
   if (rhythmus === 'MONATLICH') return `jeden ${ORDINAL[nr(ab) >= 5 ? 5 : nr(ab)]} ${wochentagText(ab)} im Monat`;
@@ -92,7 +121,8 @@ export interface Kombination { plaetze: number[]; namen: string[]; frei: number;
 
 /** Verfügbarkeit aller passenden Plätze je Termin und die besten Platzkombinationen */
 export async function verfuegbarkeit(db: Db, a: SerienAnfrage) {
-  const alle = termineBerechnen(a.ab, a.bis_datum, a.rhythmus);
+  const alle = serienTermine(a);
+  const starts = serienStarts(a);
   const frei = a.ferien_auslassen && a.rhythmus !== 'EINMALIG' ? await freieTage(db, alle[0], alle[alle.length - 1]) : null;
   const termine = frei ? alle.filter((d) => !frei.has(d)) : alle;
   if (!termine.length) throw new BusinessError('Alle Termine liegen in den Ferien oder auf Feiertagen – bitte den Zeitraum ändern.');
@@ -116,7 +146,7 @@ export async function verfuegbarkeit(db: Db, a: SerienAnfrage) {
     });
     return {
       id: p.id, name: p.name, art: p.art, abrechnen: p.abrechnen, termine: t, frei: t.filter((x) => !x).length,
-      preis: preisVon(p, termine[0], von, bis, status, preise),
+      preis: preisSumme(starts.map((s) => preisVon(p, termine.find((d) => isoWochentag(d) === isoWochentag(s)) ?? s, von, bis, status, preise))),
     };
   });
 
@@ -124,9 +154,20 @@ export async function verfuegbarkeit(db: Db, a: SerienAnfrage) {
     termine: termine.map((d) => ({ datum: d, wochentag: wochentagText(d) })),
     /** wegen Ferien bzw. Feiertagen ausgelassene Termine */
     ausgelassen: alle.filter((d) => frei?.has(d)),
-    rhythmus: rhythmusText(a.ab, a.rhythmus),
+    rhythmus: serienText(a),
     plaetze: liste,
     kombinationen: kombinationen(liste, a.anzahl, termine.length),
+  };
+}
+
+/** Preis über mehrere Wochentage: je Wochentag eine Serie mit eigenem Abo-Preis (Wochenende kann anders kosten) */
+function preisSumme(l: Preis[]): Preis {
+  if (l.length === 1) return l[0];
+  if (l.every((p) => p.kostenfrei)) return l[0];
+  const fehler = l.find((p) => p.fehler)?.fehler ?? null;
+  return {
+    betrag: l.some((p) => p.betrag === null) ? null : l.reduce((s, p) => s + (p.betrag ?? 0), 0), kostenfrei: false, fehler,
+    text: `${l.length} Serien: ${[...new Set(l.map((p) => p.text))].join(' / ')}`, teile: l.flatMap((p) => p.teile),
   };
 }
 
@@ -134,7 +175,7 @@ export async function verfuegbarkeit(db: Db, a: SerienAnfrage) {
  * Vorschläge: Kombinationen aus `anzahl` Plätzen, sortiert nach Terminen, an denen alle frei sind,
  * dann nach Summe der freien Termine, dann nach „nah beieinander“ (Reihenfolge der Plätze).
  */
-export function kombinationen(alle: PlatzVerfuegbarkeit[], anzahl: number, termine: number, max = 5): Kombination[] {
+export function kombinationen(alle: Pick<PlatzVerfuegbarkeit, 'id' | 'name' | 'frei' | 'termine'>[], anzahl: number, termine: number, max = 5): Kombination[] {
   // bei sehr vielen Plätzen nur die 14 mit den meisten freien Terminen kombinieren (Reihenfolge bleibt)
   const liste = alle.length > 14
     ? alle.filter((p) => [...alle].sort((a, b) => b.frei - a.frei).slice(0, 14).includes(p))
@@ -197,7 +238,7 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
   if (!ziele) throw new BusinessError('Bitte ein Mitglied oder eine Mannschaft wählen oder eine vereinsinterne Bezeichnung angeben.');
   if (ziele > 1) throw new BusinessError('Bitte nur für ein Mitglied, eine Mannschaft oder vereinsintern buchen.');
   await tx`select pg_advisory_xact_lock(hashtext('tco.platz.serie'))`;
-  for (const id of e.plaetze) for (const d of termineBerechnen(e.ab, e.bis_datum, e.rhythmus)) {
+  for (const id of e.plaetze) for (const d of serienTermine(e)) {
     await tx`select pg_advisory_xact_lock(hashtext(${`tco.platz|${id}|${d}`}))`;
   }
   const v = await verfuegbarkeit(tx, { ...e, anzahl: e.plaetze.length, art: null });
@@ -233,10 +274,14 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
   const heute = jetzt().datum;
   const bids: string[] = [];
   let anzahl = 0;
-  for (const pv of gewaehlt) {
+  // mehrere Wochentage: je Platz und Wochentag eine eigene Abo-Serie (eigene Nummer, eigener Abo-Preis)
+  const jeWochentag = serienStarts(e).length > 1;
+  const preise = jeWochentag ? await preiseLesen(tx) : null;
+  for (const pv of gewaehlt) for (const w of jeWochentag ? [1, 2, 3, 4, 5, 6, 7] : [0]) {
     const p = plaetze.find((x) => x.id === pv.id) as Platz;
-    const freieTermine = v.termine.filter((_, i) => !pv.termine[i]);
+    const freieTermine = v.termine.filter((t, i) => !pv.termine[i] && (!w || isoWochentag(t.datum) === w));
     if (!freieTermine.length) continue;
+    const betrag = preise ? preisVon(p, freieTermine[0].datum, von, bis, status, preise).betrag : pv.preis.betrag;
     const [{ n }] = await tx`select core.next_number('TCO_PLATZ', 0)::bigint as n`;
     const bid = `9${String(n).padStart(9, '0')}`;
     // vereinsintern, Mannschaft oder kostenfreier Platz: ohne Rechnung
@@ -245,7 +290,7 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
     for (const t of freieTermine) {
       await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle, gruppe_id)
                values (${bid}, ${t.datum}, ${hhmm(von)}, ${hhmm(bis)}, ${kunde}, ${status}, ${`${dat(t.datum)} von ${hhmm(von)} bis ${hhmm(bis)} Uhr`},
-                       ${ohneRechnung ? 0 : pv.preis.betrag}, ${heute}, ${assigned}, ${e.text?.trim() || null}, ${p.name}, ${benutzerId}, ${QUELLE},
+                       ${ohneRechnung ? 0 : betrag}, ${heute}, ${assigned}, ${e.text?.trim() || null}, ${p.name}, ${benutzerId}, ${QUELLE},
                        ${e.gruppe_id ?? null})`;
       anzahl++;
     }

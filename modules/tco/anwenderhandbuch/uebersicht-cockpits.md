@@ -31,7 +31,7 @@ Das Diagramm **Hallenbelegung je Monat** zeigt die belegten Hallenstunden je Mon
 | --- | --- |
 | **Abo** | Abo-Buchungen |
 | **Einzelbuchung** / **Einzelbuchung zukünftig** | Einzelbuchungen, schraffiert die noch nicht gespielten |
-| **Jugendtraining** | Buchungen auf den Kunden „Jugendtraining“ und die festen Belegungen der Art **Training** auf Hallenplätzen aus der Platzverwaltung (Reiter „Training & Sperrzeiten“); abgesagte Termine zählen nicht |
+| **Jugendtraining** | Buchungen auf den Kunden „Jugendtraining“ und die festen Belegungen der Art **Training** auf Hallenplätzen aus der Platzverwaltung (Reiter „Feste Zeiten“); abgesagte Termine zählen nicht |
 
 Stornierte und entfallene Buchungen zählen nie. Das Diagramm darunter zeigt die Gesamtstunden der letzten fünf Jahre, ebenfalls mit Jugendtraining. Die Kachel **Offene Hallenstunden** enthält kein Jugendtraining, weil es nicht berechnet wird.
 

@@ -25,7 +25,7 @@ Die Kalenderdatei baut der Kern (`server/src/lib/ics.ts`, für alle Module), den
 **Plätze sperren** (z. B. Regen, Platzpflege): *Platzverwaltung → Belegung → Plätze sperren* und für den Hallenwart in *Platz buchen → Sperren*
 (`tco.platzbuchung:verwalten`). Plätze (Vorauswahl: alle Freiplätze), Tage (höchstens 31, ab heute), Uhrzeit und Grund wählen; der Dialog zeigt die betroffenen
 Buchungen. *Sperren* storniert sie (Kommentar „Platzsperre: <Grund>“, auch abgerechnete), trägt eine Sperrzeit „Gesperrt: <Grund>“ ein (aufheben unter
-*Training & Sperrzeiten*) und benachrichtigt die Buchenden (Anlass „Absage durch den Verein“). Training und Medenspiele bleiben eingetragen.
+*Feste Zeiten*) und benachrichtigt die Buchenden (Anlass „Absage durch den Verein“). Training und Medenspiele bleiben eingetragen.
 `POST /platz/admin/sperre[/vorschau]`, `POST /platz/verwalten/sperre[/vorschau]`.
 
 Technik: `modules/tco/server/platz/benachrichtigung.ts`, `platz/sperre.ts`, Einstellung in `tco.platz_cfg`, Erinnerungsvermerk `tco.platz_erinnerung`

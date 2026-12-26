@@ -1037,7 +1037,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
           <MessageStrip hideCloseButton design="Information">
             {fuer === 'MITGLIED'
               ? 'Einzelbuchung wie in der Serienbuchung: für ein Mitglied mit Preis laut Hallenpreisen, vereinsintern ohne Rechnung.'
-              : 'Wird als feste Belegung für diesen Termin angelegt – für alle mit Bezeichnung sichtbar, Pflege unter Platzverwaltung → Training & Sperrzeiten.'}
+              : 'Wird als feste Belegung für diesen Termin angelegt – für alle mit Bezeichnung sichtbar, Pflege unter Platzverwaltung → Feste Zeiten.'}
           </MessageStrip>
         )}
         {ich && <div className="portal-pb__preis">

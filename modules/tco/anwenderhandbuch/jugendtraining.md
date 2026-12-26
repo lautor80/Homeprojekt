@@ -157,7 +157,7 @@ Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfasse
 ### Kalenderprüfung
 - **So geht es:** Reiter **Kalenderprüfung**; Symbol **Erneut prüfen**.
 - **Wer darf:** alle mit Leserecht.
-- **Danach:** nur Anzeige; rote Tage klärst du in Zeiten oder Platzbuchung. Stimmt die Vorgabe nicht, ändere die Einteilung unter **Platzverwaltung → Training & Sperrzeiten → Wochenplan**.
+- **Danach:** nur Anzeige; rote Tage klärst du in Zeiten oder Platzbuchung. Stimmt die Vorgabe nicht, ändere die Einteilung unter **Platzverwaltung → Feste Zeiten → Wochenplan**.
 
 ### Freigabe setzen / aufheben
 - **So geht es:** Reiter **Abrechnung** → **Freigabe** → **Freigegeben – gesperrt** bzw. **Offen – Trainer kann ändern**.

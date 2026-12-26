@@ -1,6 +1,6 @@
 # Platzverwaltung → Abos
 
-**Abos anlegen und verlängern** (seit 15.12.2026): Knopf *Abo anlegen* und je Abo *Verlängern* öffnen den Dialog [Serie buchen](platzverwaltung-serie-buchen.md); *Verlängern* belegt Platz, Uhrzeit, Buchende und Notiz vor, erster Termin eine Woche nach dem letzten. Früher sprang *Abo anlegen (Serienbuchung)* in die eigene App Serienbuchung.
+**Abos anlegen und verlängern** (seit 15.12.2026): Knopf *Abo anlegen* und je Abo *Verlängern* öffnen den Dialog [Feste Zeit anlegen](platzverwaltung-feste-zeit-anlegen.md) (bis 25.12.2026 „Serie buchen“, [Buchungslogik](platzverwaltung-serie-buchen.md)); *Verlängern* belegt Platz, Uhrzeit, Buchende und Notiz vor, erster Termin eine Woche nach dem letzten. Früher sprang *Abo anlegen (Serienbuchung)* in die eigene App Serienbuchung.
 
 Der Reiter **Abos** listet alle laufenden Abos – im Portal angelegte **und aus EP3 übernommene** (Spalte *Herkunft*; bisher nur Portal-Abos, daher „Abos (0)“) – laufende zuerst, beendete nur bis 180 Tage nach dem letzten Termin. *Beenden* geht auch bei EP3-Abos; die Stornos bleiben bei einem erneuten EP3-Import erhalten (`storno_portal`). `abosLesen`/`aboBeenden` in `platz/logik.ts`, Test `server/test/tco_platz.test.ts`.
 

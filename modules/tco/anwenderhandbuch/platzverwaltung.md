@@ -1,26 +1,26 @@
 ---
-titel: Platzverwaltung und Serien buchen
+titel: Platzverwaltung und feste Zeiten
 teil: 4
 reihenfolge: 150
 apps: /tco/platzverwaltung
 fuer: Hallenwart, Sportwart, Kassenwart
-stand: 2026-12-25
+stand: 2026-12-26
 ---
-In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Belegung, Serien und Abos, feste Belegungen wie Training und Sperrzeiten, die Plätze selbst mit ihren Buchungsregeln, die Abo-Saison mit dem Saisonplan der Halle und Aushänge. Mit **Serie buchen** buchst du viele Termine auf einmal – vor allem für den Spielbetrieb im Sommer auf den Freiplätzen 1 bis 5, etwa für Medenspiele oder das Mannschaftstraining.
+In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Belegung, Serien und Abos, feste Belegungen wie Training und Sperrzeiten, die Plätze selbst mit ihren Buchungsregeln, die Abo-Saison mit dem Saisonplan der Halle und Aushänge. Mit **Feste Zeit anlegen** legst du alles an, was einen Platz fest oder wiederkehrend belegt: Training, Sperrzeiten und Veranstaltungen, Serien der Mannschaften und Abos der Mitglieder.
 
-Du findest die App im Menü unter **Tennishalle**. Hallenwart und Sportwart arbeiten in derselben App. Die frühere eigene App **Serienbuchung** gibt es nicht mehr; ein gespeicherter Link darauf öffnet die Platzverwaltung mit dem Dialog **Serie buchen**.
+Du findest die App im Menü unter **Tennishalle**. Hallenwart und Sportwart arbeiten in derselben App. Die frühere eigene App **Serienbuchung** und den Knopf **Serie buchen** gibt es nicht mehr; ein gespeicherter Link darauf öffnet die Platzverwaltung mit dem Dialog **Feste Zeit anlegen**.
 
 ![Platzverwaltung: Plätze mit Gültigkeit, Öffnung, Raster und Buchungsregeln](bilder/platzverwaltung.png)
 
 ## Die Reiter der Platzverwaltung
 
-![Kopf der Platzverwaltung mit Serie buchen und den Reitern Plätze, Belegung, Training & Sperrzeiten, Abos und Aushang](bilder/platzverwaltung-reiter.png)
+![Kopf der Platzverwaltung mit Feste Zeit anlegen und den Reitern Plätze, Belegung, Feste Zeiten, Abos und Aushang](bilder/platzverwaltung-reiter.png)
 
 | Reiter | Wofür |
 | --- | --- |
 | **Plätze** | Öffnungszeiten, Raster, Dauer, Vorlauf, Stornofrist und Preis je Platz |
 | **Belegung** | Kalender aller Plätze mit Namen, 1 bis 7 Tage nebeneinander |
-| **Training & Sperrzeiten** | **Wochenplan** für Jugendtraining und Serien je Saison, dazu die **Liste** aller festen Belegungen (Training, Veranstaltungen, Sperrzeiten) |
+| **Feste Zeiten** | **Wochenplan** für Jugendtraining, Serien und Abos je Saison, dazu die **Liste** aller festen Belegungen (Training, Veranstaltungen, Sperrzeiten). Bis 25.12.2026 hieß der Reiter „Training & Sperrzeiten“. |
 | **Abos** | drei Ansichten: **Saisonplan Halle** (Wochenraster mit Namen, Warteliste und Reservieren), **Abo-Liste** (alle gebuchten Abos, auch Freiplätze; **Abo anlegen**, **Verlängern**) und **Saison & Fristen** (Abo-Saison mit Bestätigungen und Warteliste als Tabelle) |
 | **Aushang** | Hinweise, die beim Öffnen von „Platz buchen“ erscheinen |
 
@@ -50,18 +50,66 @@ Oben: Pfeile für Vortag/Folgetag (bzw. so viele Tage, wie angezeigt), **Heute**
 
 Am Rechner rollt nur der Kalender: Die Zeile mit den Platznamen bleibt beim Blättern oben stehen, die Leiste darüber ebenfalls. Am Handy rollt der Kalender mit der Seite.
 
-- Klick in eine freie Zeit: **Buchung für ein Mitglied / eine Person** (Mitglied suchen) oder eine feste Belegung (Text, z. B. „Medenspiel Herren 40“) eintragen und **Buchen** bzw. **Eintragen**. **Als Serie buchen…** übernimmt Platz, Tag, Uhrzeit und Buchende in den Dialog **Serie buchen**.
+- Klick in eine freie Zeit: **Buchung für ein Mitglied / eine Person** (Mitglied suchen) oder eine feste Belegung (Text, z. B. „Medenspiel Herren 40“) eintragen und **Buchen** bzw. **Eintragen**. **Wiederkehrend anlegen…** übernimmt Platz, Tag, Uhrzeit und Buchende in den Dialog **Feste Zeit anlegen**.
 - Klick auf eine Buchung: Details mit Benutzer, gebucht, geändert; **Bearbeiten** (Termin verlegen: Platz, Tag mit **+1 Tag** usw., Uhrzeit), **Kopieren…**, stornieren bzw. absagen. Bei Abos **Andere Termine des Abos…**; bei Abo-Reservierungen **Zur Abo-Saison**.
 
 **Plätze sperren** (z. B. wegen Regen): Plätze wählen (**alle Freiplätze**, **Halle**, **alle**), Zeitraum und Grund. Betroffene Buchungen werden abgesagt und die Buchenden benachrichtigt; Training und Medenspiele bleiben.
 
-## Training & Sperrzeiten
+## Feste Zeit anlegen
+
+**Feste Zeit anlegen** im Kopf der App ist der eine Einstieg für alles, was einen Platz fest oder wiederkehrend belegt. Der Dialog führt in drei Schritten: **Was ist es?**, **Wann und wo?**, **Prüfung**.
+
+![Dialog „Feste Zeit anlegen“: vier Kacheln Training, Sperrzeit / Veranstaltung, Mannschaft und Mitglied; gewählt ist Sperrzeit / Veranstaltung mit Wiederholung alle zwei Wochen und der Suche nach freien Plätzen (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-feste-zeit.png)
+
+### 1 · Was ist es?
+
+| Kachel | Wofür | Was entsteht |
+| --- | --- | --- |
+| **Training** | Jugend- oder Schnuppertraining mit Trainern | feste Belegung, in den Ferien frei, ohne Rechnung |
+| **Sperrzeit / Veranstaltung** | Platzpflege, Turnier, Medenspiel, Vereinstermin | feste Belegung, ohne Rechnung |
+| **Mannschaft** | Serie für eine Mannschaft oder Mitgliedergruppe | Buchungen ohne Rechnung auf den Namen der Mannschaft |
+| **Mitglied** | Abo oder Serie für ein Mitglied | Buchungen mit Rechnung |
+
+Der Unterschied liegt bei den Überschneidungen:
+
+- **Training** und **Sperrzeit / Veranstaltung** belegen den Platz fest und haben Vorrang. Bestehende Buchungen bleiben und stehen als Überschneidung im Dialog; du verlegst oder stornierst sie selbst.
+- **Mannschaft** und **Mitglied** sind Serien. Gebucht wird nur, was frei ist; belegte Termine zeigt die Übersicht.
+
+Die frühere Wahl **Verein (ohne Rechnung)** gibt es nicht mehr. Vereinseigenes legst du als **Sperrzeit / Veranstaltung** an. Vereinsinterne Serien, die es schon gibt, bleiben, wie sie sind.
+
+Wechselst du die Kachel, bleiben Zeitraum, Wochentage, Uhrzeit und Plätze stehen. Die Kacheln **Mannschaft** und **Mitglied** siehst du nur mit dem Recht *Serie buchen*.
+
+### 2 · Wann und wo?
+
+- **Zeitraum, Uhrzeit, Wochentage**: Du kannst mehrere Wochentage auf einmal wählen. Bei Mannschaft und Mitglied entsteht dann je Platz und Wochentag eine eigene Abo-Serie.
+- **Wiederholung**: jede Woche, alle zwei Wochen oder monatlich (gleicher Wochentag im Monat, z. B. jeder 2. Dienstag); bei Mannschaft und Mitglied auch **Einmalig**. Bei Training und Sperrzeit / Veranstaltung werden „alle zwei Wochen“ und „monatlich“ als einzelne Termine angelegt. Der Dialog nennt sie vorher. Du findest sie danach in der **Liste** und in der **Belegung** und kannst jeden einzeln ändern.
+- **Plätze**: Wähle bestimmte Plätze, oder such freie. Bei Training und Sperrzeit / Veranstaltung öffnet **Freie Plätze suchen** die Suche: Anzahl und Platzart wählen, **Suchen**, einen Vorschlag anklicken. Das ist der Weg für ein Medenspiel, das drei Freiplätze braucht, aber keine bestimmten. Bei Mannschaft und Mitglied gibst du **Anzahl Plätze** und **Platzart** an und bekommst die Vorschläge mit **Verfügbarkeit prüfen**.
+- **In den Ferien frei**: An trainingsfreien Tagen laut Trainingsplan (Schulferien, Feiertage, freie Samstage) bleibt der Platz frei, und Mitglieder können normal buchen. Bei einem neuen Training ist der Schalter an.
+- **Weiterer Zeitraum** (Training, Sperrzeit / Veranstaltung) legt einen zweiten an, etwa eine andere Uhrzeit ab Januar.
+
+### 3 · Prüfung
+
+- **Training, Sperrzeit / Veranstaltung**: Unter jedem Zeitraum steht, wie viele Termine es sind, welche Tage in den Ferien frei werden und wo es Überschneidungen gibt. **Sichern** legt die Belegung an.
+- **Mannschaft, Mitglied**: **Verfügbarkeit prüfen** zeigt Vorschläge für Platzkombinationen und die Übersicht Termine mal Plätze. Plätze wählst du im Kopf der Übersicht an oder ab. Die Zusammenfassung nennt **Gebucht für**, **Plätze**, **Art**, **Buchungen** und den Preis. Gebucht wird mit **Verbindlich buchen** bzw. **… Abo-Serie(n) anlegen**.
+
+Der Dialog öffnet sich auch von anderen Stellen und ist dann vorbelegt:
+
+| Wo | Vorbelegt |
+| --- | --- |
+| **Wochenplan**: Doppelklick auf eine freie Zeit | Training mit Wochentag und Uhrzeit |
+| **Belegung**: freie Zeit anklicken, **Wiederkehrend anlegen…** | Platz, Tag, Uhrzeit und Mitglied |
+| **Abos**: **Abo anlegen**, im Saisonplan **Abo sofort anlegen** | Mitglied, im Saisonplan auch Platz, Uhrzeit und Saisonbeginn |
+| **Abos**: **Verlängern** | Platz, Uhrzeit, Buchende und Notiz; erster Termin eine Woche nach dem letzten |
+
+Ist der Wochenplan offen, wählt **Feste Zeit anlegen** das Training vor und übernimmt Saison und Plätze. In einer künftigen Saison beginnt ein neues Training als Entwurf.
+
+## Feste Zeiten
 
 Hier planst du Jugendtraining und andere feste Belegungen. Oben wählst du zwischen **Wochenplan** und **Liste**; beide zeigen dieselben Daten, das Portal merkt sich deine Wahl.
 
 ### Wochenplan
 
-![Wochenplan der Halle: Training mit Trainern, ein Entwurf, Serien der Mannschaften, Mitglieder-Abos und eine Überschneidung (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-wochenplan.png)
+![Wochenplan der Halle: Training mit Trainern, eine Sperrzeit, die Serie einer Mannschaft und Mitglieder-Abos (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-wochenplan.png)
 
 Der Wochenplan zeigt eine Saison (**Winter** 16.09. bis 30.04., **Sommer** 01.05. bis 15.09.) für **Halle** oder **Freiplätze**. Mit der Auswahl **Alle Trainer** siehst du nur die Stunden eines Trainers. Die Kacheln darüber nennen die Trainingsstunden der Woche, die in den Ferien freien Stunden, die Zahl der Serien und die Zeiten mit Überschneidung.
 
@@ -76,17 +124,19 @@ Der Wochenplan zeigt eine Saison (**Winter** 16.09. bis 30.04., **Sommer** 01.05
 
 - **Klick auf ein Training** öffnet Zeiträume und Trainer, Klick auf eine Serie oder ein Abo dessen Termine.
 - **Ziehen mit der Maus** verschiebt ein Training auf einen anderen Tag oder eine andere Uhrzeit, Ziehen am unteren Rand verlängert oder verkürzt es. Danach öffnet sich der Dialog; gesichert wird erst mit **Sichern**.
-- **Doppelklick auf eine freie Zeit** legt dort ein Training an, ebenso **Training hinzufügen**.
+- **Doppelklick auf eine freie Zeit** öffnet **Feste Zeit anlegen** mit Wochentag und Uhrzeit dieser Stelle. Sonst legst du Neues über **Feste Zeit anlegen** im Kopf der App an.
 - Am Handy siehst du einen Tag nach dem anderen. Tag und Uhrzeit änderst du dort im Dialog.
 
 Läuft ein Training schon, gilt eine gezogene Änderung **ab morgen**: Die bisherige Zeit bleibt bis heute stehen, damit Statistik und Abrechnung der Vergangenheit stimmen.
 
 ### Training mit Zeiträumen und Trainern
 
-![Dialog eines Trainings mit zwei Zeiträumen: bis Jahresende ein Trainer, ab Januar zwei Trainer mit eigener Uhrzeit (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-training-dialog.png)
+![Dialog eines Trainings mit zwei Zeiträumen und Trainer; der zweite ist frisch kopiert und meldet darum die Überschneidung mit dem ersten (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-training-dialog.png)
 
-- **Oben** stehen die Angaben für alle Zeiträume: **Bezeichnung** (sehen alle im Kalender), **Gruppe** (nur für die Verwaltung), **Status** und **In den Ferien Platz freigeben**.
-- **Zeitraum**: Laufzeit, Uhrzeit, Wochentage und Plätze. **Weiterer Zeitraum** legt einen zweiten an, etwa eine andere Uhrzeit ab Januar. **Ab morgen ändern** teilt einen laufenden Zeitraum: Der alte Teil endet heute, der neue beginnt morgen.
+Ein Klick auf ein Training öffnet denselben Dialog zum Ändern, ohne die Kacheln:
+
+- **Oben** stehen die Angaben für alle Zeiträume: **Bezeichnung** (sehen alle im Kalender), **Gruppe** (nur für die Verwaltung), **Status** und **In den Ferien frei**.
+- **Zeitraum**: Laufzeit, Uhrzeit, Wochentage, Wiederholung und Plätze. **Weiterer Zeitraum** legt einen zweiten an, etwa eine andere Uhrzeit ab Januar. **Ab morgen ändern** teilt einen laufenden Zeitraum: Der alte Teil endet heute, der neue beginnt morgen.
 - **Trainer hinzufügen**: beliebig viele Trainer je Zeitraum. Ohne weitere Angaben gilt die ganze Zeit; mit **ab/bis Datum** und **von/bis Uhr** teilst du Trainer für einen Teil ein.
 - Unter jedem Zeitraum steht gleich, wie viele Termine es sind, welche Tage in den Ferien frei werden und wo es Überschneidungen gibt.
 
@@ -104,7 +154,7 @@ Die eingeteilten Trainer sind die **Vorgabe für die Stundenprüfung** in der [A
 
 ### In den Ferien freigeben
 
-Ist **In den Ferien Platz freigeben** eingeschaltet, ist der Platz an trainingsfreien Tagen laut **Trainingsplan** (Schulferien, Feiertage, freie Samstage) nicht belegt. Mitglieder können dann in **Platz buchen** normal buchen. Neue Trainings haben die Freigabe von Anfang an. Für Bewerbungen auf ein Abo bleibt die Stunde als Trainingszeit gesperrt.
+Ist **In den Ferien frei** eingeschaltet, ist der Platz an trainingsfreien Tagen laut **Trainingsplan** (Schulferien, Feiertage, freie Samstage) nicht belegt. Mitglieder können dann in **Platz buchen** normal buchen. Neue Trainings haben die Freigabe von Anfang an. Für Bewerbungen auf ein Abo bleibt die Stunde als Trainingszeit gesperrt.
 
 ![Dialog „Ferienfreigabe einrichten“: Trainings freigeben und doppelte alte Abos beenden](bilder/platzverwaltung-ferienfreigabe.png)
 
@@ -112,9 +162,9 @@ Ist **In den Ferien Platz freigeben** eingeschaltet, ist der Platz an trainingsf
 
 ### Liste
 
-![Liste Training & Sperrzeiten: feste Belegungen mit Gruppe, Plätzen, Zeitraum, Tagen, Uhrzeit, Trainern und Ferienfreigabe](bilder/platzverwaltung-training.png)
+![Liste der festen Belegungen: mit Gruppe, Plätzen, Zeitraum, Tagen, Uhrzeit, Trainern und Ferienfreigabe](bilder/platzverwaltung-training.png)
 
-Die Liste enthält alle festen Belegungen, auch einzelne Tage wie Veranstaltungen: **Bezeichnung**, **Gruppe**, **Art** (Training, Schnuppertraining, Veranstaltung, Sperrzeit), **Plätze**, **Zeitraum**, **Tage**, **Uhrzeit**, **Trainer**, **In den Ferien** und **Aktiv**. **Neue Belegung** legt eine an, **Auch vergangene** zeigt abgelaufene.
+Die Liste enthält alle festen Belegungen, auch einzelne Tage wie Veranstaltungen: **Bezeichnung**, **Gruppe**, **Art** (Training, Schnuppertraining, Veranstaltung, Sperrzeit), **Plätze**, **Zeitraum**, **Tage**, **Uhrzeit**, **Trainer**, **In den Ferien** und **Aktiv**. **Auch vergangene** zeigt abgelaufene. Serien und Abos stehen nicht hier, sondern im Wochenplan und im Reiter **Abos**.
 
 ## Abos
 
@@ -159,7 +209,7 @@ Je Stunde siehst du den Namen und den Stand; die Zahl oben rechts ist die Länge
 | gelb gestrichelt | vom Verein still reserviert (ohne Frist, das Mitglied weiß noch nichts) – wartet auf **Reservierung bestätigen** oder **ablehnen** |
 | blau | frei, aber mit Bewerbern |
 | weiß | frei |
-| grau schraffiert | Training oder Sperrzeit aus **Training & Sperrzeiten** |
+| grau schraffiert | Training oder Sperrzeit aus **Feste Zeiten** |
 
 Darüber zählen Kacheln die Stunden: vergeben, Bestätigung offen, bereit zur Freigabe, Angebote offen, vom Verein vorgemerkt und frei mit der Zahl der Bewerbungen. **Für Mitglied reservieren** im Kopf öffnet den Reservierungsdialog ohne vorher eine Stunde zu wählen.
 
@@ -175,7 +225,7 @@ Der Dialog zeigt alles zu dieser Stunde an einer Stelle:
 - **Abrechnung:** **als Serie (Abo-Preis, eine Rechnung)** oder **je Termin (Einzelabrechnung)** – siehe unten **Abrechnung eines Abos wählen**.
 - **Abo:** Abo-Nr. mit erstem und letztem Termin; **Termine des Abos öffnen** zeigt die Termine wie in der Abo-Liste.
 - **Warteliste:** Position, Bewerber, Mitglied, **Hallenumsatz 3 J.**, beworben am und Wunschzeit; je Zeile **Anbieten** (nur bei freier Stunde) und **Ablehnen**.
-- **Aktionen** bei freier Stunde: **Ersten der Warteliste anbieten**, **Für Mitglied reservieren …** und **Abo sofort anlegen (Serie buchen)** – Letzteres bucht direkt, ohne Abo-Saison und ohne Warteliste.
+- **Aktionen** bei freier Stunde: **Ersten der Warteliste anbieten**, **Für Mitglied reservieren …** und **Abo sofort anlegen** – Letzteres bucht direkt, ohne Abo-Saison und ohne Warteliste.
 - **Verlauf:** wer wann was geändert hat (Stand, Grund, Abrechnung), das Neueste oben.
 
 ### Für Mitglied reservieren
@@ -229,18 +279,17 @@ Mitglieder bewerben sich in **Platz buchen → Abo-Bewerbung** um eine Stunde. B
 
 ![Reiter Aushang: Hinweise für „Platz buchen“, darunter ein neuer Aushang mit Titel, Darstellung und Text](bilder/platzverwaltung-aushang.png)
 
-## Serie buchen
+## Serie für eine Mannschaft oder ein Mitglied
 
-Der Dialog öffnet sich über **Serie buchen** im Kopf der App, über **Als Serie buchen…** aus einer freien Zeit der Belegung und im Reiter **Abos** über **Abo anlegen** bzw. **Verlängern**. Vorbelegt sind die **Freiplätze**; aus der Belegung oder einem Abo kommen Platz, Uhrzeit und Buchende mit.
+Serien legst du über **Feste Zeit anlegen** mit der Kachel **Mannschaft** oder **Mitglied** an (bis 25.12.2026: **Serie buchen**). Eingesetzt wird das vor allem für den Spielbetrieb im Sommer auf den Freiplätzen 1 bis 5 und für Abos in der Halle.
 
-![Dialog „Serie buchen“: für wen, wie viele Plätze und welche Platzart, dann Wiederholung, Termine und Uhrzeit, Verfügbarkeit prüfen](bilder/platzverwaltung-serie.png)
+![Feste Zeit anlegen mit der Kachel Mitglied: Mitglied, Wiederholung, Wochentage, Uhrzeit, Anzahl Plätze, darunter Vorschläge und die Übersicht Termine mal Plätze (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-serie.png)
 
-1. **Was wird gebraucht?** Platzart (**Alle**, **Halle**, **Freiplätze**) und Anzahl Plätze.
-2. **Wann?** Datum, Uhrzeit, Dauer, Wiederholung (einmalig, wöchentlich …) und letzter Termin. Mit **Termine auslassen** unter **Ferien und Feiertage** fallen Termine an trainingsfreien Tagen laut Trainingsplan weg und der Platz bleibt dort frei.
-3. **Verfügbarkeit prüfen** zeigt die Übersicht Termine mal Plätze. Plätze wählst du im Kopf an oder ab; belegte Termine sind markiert.
-4. Wähle, für wen gebucht wird: **Mitglied** (mit Rechnung), **Mannschaft / Gruppe** oder **Verein (ohne Rechnung)**. Die Zusammenfassung zeigt **Gebucht für**, **Plätze**, **Art** und **Buchungen**.
-   - **Mannschaft / Gruppe:** Such die Mannschaft oder Mitgliedergruppe (z. B. „Herren 40“). Mannschaften aus nuLiga (Spielberichte → Mannschaften) stehen oben, daneben ihr Name in nuLiga und der Pfad im Gruppenbaum. Gebucht wird für die Mannschaft, nicht für ein Mitglied: ohne Rechnung, mit dem Gruppennamen als Buchendem. Im Reiter **Abos** erkennst du solche Serien am Gruppen-Symbol; **Verlängern** wählt die Mannschaft wieder aus. Inaktive Gruppen lassen sich nicht wählen.
-5. Buche (**Verbindlich buchen** bzw. **… Abo-Serie(n) anlegen** unten im Dialog). Belegung und Abos werden danach neu geladen.
+1. Wähle die Kachel und darunter das **Mitglied** bzw. die **Mannschaft / Gruppe**.
+   - **Mannschaft:** Such die Mannschaft oder Mitgliedergruppe (z. B. „Herren 40“). Mannschaften aus nuLiga (Spielberichte → Mannschaften) stehen oben, daneben ihr Name in nuLiga und der Pfad im Gruppenbaum. Gebucht wird für die Mannschaft, nicht für ein Mitglied: ohne Rechnung, mit dem Gruppennamen als Buchendem. Im Reiter **Abos** erkennst du solche Serien am Gruppen-Symbol; **Verlängern** wählt die Mannschaft wieder aus. Inaktive Gruppen lassen sich nicht wählen.
+2. **Wann und wo?** Wiederholung, Datum, Wochentage, Uhrzeit, Anzahl Plätze und Platzart. Mit **In den Ferien frei** fallen Termine an trainingsfreien Tagen laut Trainingsplan weg.
+3. **Verfügbarkeit prüfen** zeigt die Vorschläge und die Übersicht Termine mal Plätze. Plätze wählst du im Kopf an oder ab; belegte Termine sind markiert.
+4. Buche (**Verbindlich buchen** bzw. **… Abo-Serie(n) anlegen** unten im Dialog). Belegung, Wochenplan und Abos werden danach neu geladen.
 
 ## Funktionen im Einzelnen
 
@@ -292,19 +341,19 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Abo anlegen
 
-- **So geht es:** Reiter **Abos → Abo-Liste** → **Abo anlegen** (oder **Serie buchen** im Kopf, oder im Saisonplan bei einer freien Stunde **Abo sofort anlegen (Serie buchen)** – dann sind Platz, Uhrzeit und Saisonbeginn vorbelegt), weiter wie unter **Serie buchen**.
+- **So geht es:** Reiter **Abos → Abo-Liste** → **Abo anlegen** (oder **Feste Zeit anlegen** im Kopf mit der Kachel **Mitglied**, oder im Saisonplan bei einer freien Stunde **Abo sofort anlegen** – dann sind Platz, Uhrzeit und Saisonbeginn vorbelegt), weiter wie unter **Serie für eine Mannschaft oder ein Mitglied**.
 - **Wer darf:** Recht *Serie buchen*.
-- **Danach:** siehe Serie buchen.
+- **Danach:** siehe Serie für eine Mannschaft oder ein Mitglied.
 
 ### Abo verlängern
 
-- **So geht es:** Reiter **Abos → Abo-Liste**, beim Abo **Verlängern**. Der Dialog **Serie buchen** ist vorbelegt mit Platz, Uhrzeit, Buchendem und Notiz; der erste Termin liegt eine Woche nach dem letzten. **Letzter Termin spätestens** anpassen, **Verfügbarkeit prüfen**, buchen.
+- **So geht es:** Reiter **Abos → Abo-Liste**, beim Abo **Verlängern**. Der Dialog **Feste Zeit anlegen** ist vorbelegt mit Platz, Uhrzeit, Buchendem und Notiz; der erste Termin liegt eine Woche nach dem letzten. **Letzter Termin spätestens** anpassen, **Verfügbarkeit prüfen**, buchen. Bei einem vereinsinternen Abo öffnet sich die Kachel **Sperrzeit / Veranstaltung**.
 - **Wer darf:** Recht *Serie buchen*.
-- **Danach:** Es entsteht eine neue Abo-Serie im Anschluss an die alte; die alte bleibt unverändert.
+- **Danach:** Es entsteht eine neue Abo-Serie im Anschluss an die alte; die alte bleibt unverändert. Aus einem vereinsinternen Abo wird eine feste Belegung.
 
 ### Training oder feste Belegung anlegen, ändern, kopieren, löschen
 
-- **So geht es:** Reiter **Training & Sperrzeiten**. Im **Wochenplan** **Training hinzufügen** oder einen Block anklicken, in der **Liste** **Neue Belegung** oder das Stift-Symbol. Felder ausfüllen und **Sichern**. Das Kopier-Symbol der Liste übernimmt eine Belegung als Vorlage. **Löschen** entfernt im Dialog das ganze Training, in der Liste nur diesen Zeitraum.
+- **So geht es:** Anlegen über **Feste Zeit anlegen** mit der Kachel **Training** oder **Sperrzeit / Veranstaltung**. Ändern im Reiter **Feste Zeiten**: im **Wochenplan** einen Block anklicken, in der **Liste** das Stift-Symbol. Felder ausfüllen und **Sichern**. Das Kopier-Symbol der Liste übernimmt eine Belegung als Vorlage. **Löschen** entfernt im Dialog das ganze Training, in der Liste nur diesen Zeitraum.
 - **Wer darf:** *Platzverwaltung*.
 - **Danach:** Die Zeiten sind in **Platz buchen** für alle mit der Bezeichnung belegt. Bestehende Buchungen bleiben und stehen als Überschneidung im Dialog; du verlegst oder stornierst sie selbst. Gelöscht: Die Zeiten werden wieder buchbar und verschwinden auch rückwirkend aus Statistik und Stundenprüfung. Soll ein Training nur enden, ändere das Bis-Datum.
 
@@ -416,7 +465,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ![Stunde mit gebuchtem Abo: Notiz zum Abo im Kommentar-Kasten, Feld Abrechnung (als Serie oder je Termin), Abo-Nr. mit „Termine des Abos öffnen“ und Verlauf (Testdaten)](bilder/platzverwaltung-abo-abrechnung.png)
 
-- **So geht es:** Feld **Abrechnung** mit **als Serie (Abo-Preis, eine Rechnung)** oder **je Termin (Einzelabrechnung)** – im Saisonplan beim Klick auf die Stunde, in **Abos → Abo-Liste** über **Einzelne Termine der Serie stornieren** (Dialog **Abo …**), in **Serie buchen** unter **5 · Buchen** (nur Abo für ein Mitglied) und in **Für Mitglied reservieren** (nur Folgesaison). Die Änderung gilt sofort.
+- **So geht es:** Feld **Abrechnung** mit **als Serie (Abo-Preis, eine Rechnung)** oder **je Termin (Einzelabrechnung)** – im Saisonplan beim Klick auf die Stunde, in **Abos → Abo-Liste** über **Einzelne Termine der Serie stornieren** (Dialog **Abo …**), in **Feste Zeit anlegen** mit der Kachel **Mitglied** unter **4 · Buchen** (nur Abo für ein Mitglied) und in **Für Mitglied reservieren** (nur Folgesaison). Die Änderung gilt sofort.
 - **Wer darf:** *Platzverwaltung* (Kassenwart, Hallenwart). **Mitglieder sehen das Feld nie** – auch nicht bei der Abo-Bewerbung.
 - **Danach:** Je Termin wird jeder gespielte Termin einzeln berechnet, das Mitglied kann einzelne kommende Termine selbst stornieren. Als Serie gibt es eine Rechnung zum Abo-Preis. Steht eine Stunde in der Folgesaison noch als **Abo – Verlängerung offen**, gilt die Wahl für die Verlängerung und wird beim Start der Bestätigungsphase übernommen; das laufende Abo bleibt, wie es ist. Das Feld ist **nicht eingabebereit** (mit Grund darunter) in der **laufenden Saison** (dort gilt der feste Betrag in einer Rechnung), sobald ein Termin des Abos **abgerechnet** ist und bei Abos zum festen Betrag. Der Preis je Termin ist derzeit derselbe wie im Abo.
 
@@ -438,11 +487,17 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Recht *Aushang pflegen*; versendet wird mit den Rechten der Rundschreiben.
 - **Danach:** Ein Rundschreiben-Entwurf mit Text und Bildern entsteht, Empfänger sind die Zielrollen bzw. alle, die buchen dürfen. Er wird erst versendet, wenn du ihn in [Rundschreiben](kapitel:tco-rundschreiben) abschickst.
 
-### Serie buchen
+### Serie für eine Mannschaft oder ein Mitglied buchen
 
-- **So geht es:** wie im Abschnitt **Serie buchen** oben: **Verfügbarkeit prüfen**, Plätze im Kopf an- und abwählen, Buchende wählen, buchen.
+- **So geht es:** **Feste Zeit anlegen**, Kachel **Mannschaft** oder **Mitglied**, dann wie im Abschnitt oben: **Verfügbarkeit prüfen**, Plätze im Kopf an- und abwählen, buchen.
 - **Wer darf:** Recht *Serie buchen*.
-- **Danach:** Alle freien Termine werden gebucht; belegte werden übersprungen und in der Übersicht genannt. Gebucht für ein Mitglied: mit Rechnung; für den Verein: ohne Rechnung. Wiederholte Termine erscheinen als Abo im Reiter **Abos**.
+- **Danach:** Alle freien Termine werden gebucht; belegte werden übersprungen und in der Übersicht genannt. Gebucht für ein Mitglied: mit Rechnung; für eine Mannschaft: ohne Rechnung. Wiederholte Termine erscheinen als Abo im Reiter **Abos**, bei mehreren Wochentagen je Platz und Wochentag eines.
+
+### Veranstaltung auf freien Plätzen anlegen (z. B. Medenspiel)
+
+- **So geht es:** **Feste Zeit anlegen**, Kachel **Sperrzeit / Veranstaltung**, Bezeichnung eingeben (sehen alle im Kalender), Zeitraum, Wochentage und Uhrzeit wählen. **Freie Plätze suchen**, Anzahl und Platzart angeben, **Suchen**, einen Vorschlag anklicken, **Sichern**.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Die Plätze sind für alle mit der Bezeichnung belegt, ohne Rechnung. Ein Vorschlag mit Warnzeichen ist nicht an allen Terminen frei; die betroffenen Buchungen stehen danach als Überschneidung im Dialog.
 
 ## Gut zu wissen
 
@@ -461,4 +516,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Die Bestätigungsphase ist nicht gestartet. | **Bestätigung startet am** leer oder E-Mail-Pause aktiv – Datum setzen oder **Bestätigungsphase jetzt starten**. |
 | Ein Trainingsplatz ist in den Ferien trotzdem belegt. | Im **Wochenplan** **Ferienfreigabe einrichten …** öffnen: Freigabe einschalten und das doppelte alte Abo beenden. Prüfe auch, ob die Ferien im Trainingsplan geladen sind. |
 | Eine Person fehlt in der Trainer-Auswahl. | Sie ist noch nicht als Trainer geführt. Anlegen unter **Abrechnung Jugendtraining**, Reiter **Trainer**. |
-| **Serie buchen** bucht weniger Plätze. | Einige Termine sind belegt. Die Übersicht zeigt, welche. |
+| Eine Serie bucht weniger Termine als erwartet. | Einige Termine sind belegt. Die Übersicht zeigt, welche. |
+| **Serie buchen** oder **Training hinzufügen** fehlt. | Beides ist jetzt **Feste Zeit anlegen** im Kopf der App. |
+| Die Kacheln **Mannschaft** und **Mitglied** fehlen. | Dir fehlt das Recht *Serie buchen* (Administration → Rollen). |
+| Eine Veranstaltung „alle zwei Wochen“ fehlt im Wochenplan. | Sie besteht aus einzelnen Terminen. Die stehen in der **Liste** und in der **Belegung**. |

@@ -467,7 +467,7 @@ const tco: ServerModule = {
     { area: 'Tennishalle', app: 'Gutscheine', id: P_GS.display, text: 'Gutscheine und Zehnerkarten ansehen: Nummer, Wert, Rest, Inhaber, Gültigkeit und Verbrauch je Rechnung' },
     { area: 'Tennishalle', app: 'Gutscheine', id: P_GS.edit, requires: [P_GS.display], text: 'Gutscheine und Zehnerkarten ausstellen (mit Einlösecode und PDF), einer Person zuordnen, Zahlung vermerken, stornieren, Erlöskonto festlegen' },
     { area: 'Tennishalle', app: 'Platzverwaltung', id: P_PLATZ.serie,
-      text: 'Serie buchen (Platzverwaltung): mehrere Plätze über mehrere Stunden buchen, einmalig oder als Abo (wöchentlich, zweiwöchentlich, monatlich) – mit Verfügbarkeit und Platzvorschlägen; Abos verlängern' },
+      text: 'Serie buchen (Platzverwaltung → Feste Zeit anlegen → Mannschaft, Mitglied): mehrere Plätze über mehrere Stunden buchen, einmalig oder als Abo (wöchentlich auch an mehreren Wochentagen, zweiwöchentlich, monatlich) – mit Verfügbarkeit und Platzvorschlägen; Abos verlängern' },
     { area: 'Tennishalle', app: 'Platzverwaltung', id: P_PLATZ.admin,
       text: 'Plätze, Gültigkeit, Buchungsdauern, Vorlauf und Stornofristen pflegen; Belegung mit Namen sehen; Abos anlegen; Benutzer den Mitgliedern zuordnen' },
     { area: 'Tennishalle', app: 'Platzverwaltung', id: P_PLATZ.abotermine, requires: [P_PLATZ.admin],
