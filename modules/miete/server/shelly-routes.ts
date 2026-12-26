@@ -4,13 +4,15 @@ import type { JobDef } from '../../../server/src/job-typen.js';
 import { sql } from '../../../server/src/db.js';
 import { can, change, requireAuth } from '../../../server/src/auth.js';
 import { BusinessError } from '../../../server/src/errors.js';
-import { heute as tagHeute } from '../../../server/src/datum.js';
+import { heute as tagHeute, zeitpunkt } from '../../../server/src/datum.js';
 import { entschluesseln, verschluesseln } from '../../../server/src/geheimnis.js';
+import { zaehlerLesen } from './daten.js';
 import { hausId, imHaus } from './haus.js';
-import { ShellyFehler, adresseLokal, cloudServer, geraeteId, gleichesGeraet, shellyAbgleich, shellyLesen, shellyTage, type Holen, type ShellyMessung, type ShellyStand, type ShellyTag } from './shelly.js';
+import { shellyStandJetzt } from './saison.js';
+import { ShellyFehler, adresseLokal, cloudServer, geraeteId, gleichesGeraet, shellyAbgleich, shellyLesen, shellyStunden, shellyTage, type Holen, type ShellyMessung, type ShellyMesswert, type ShellyStand, type ShellyTag } from './shelly.js';
 
 /**
- * Shelly-Stromzähler je Zähler (25.12.2026, Torsten): Einrichtung, stündlicher Job, Verlauf. Die Werte bleiben getrennt von den
+ * Shelly-Stromzähler je Zähler (25.12.2026, Torsten): Einrichtung, Job alle 15 Minuten, Verlauf. Die Werte bleiben getrennt von den
  * Ablesungen des Versorgerzählers (Begründung: Migration 016). Nur Trend und Hochrechnung der Versorgungsverträge schreiben die
  * letzte Ablesung damit fort (shellyFortschreiben) – Kosten und Nebenkosten rechnen weiter nur mit den Ablesungen.
  */
@@ -42,7 +44,7 @@ async function messen(c: Zeile, holen?: Holen): Promise<ShellyMessung> {
 }
 
 /** Stand lesen und als letzten Stand des Tages speichern */
-export async function shellyAbrufen(zaehlerId: number, opt: { holen?: Holen; heute?: string } = {}): Promise<ShellyMessung> {
+export async function shellyAbrufen(zaehlerId: number, opt: { holen?: Holen; heute?: string; zeit?: Date } = {}): Promise<ShellyMessung> {
   const c = pflicht(await lesen(zaehlerId));
   const m = await messen(c, opt.holen);
   const heute = opt.heute ?? tagHeute();
@@ -52,6 +54,8 @@ export async function shellyAbrufen(zaehlerId: number, opt: { holen?: Holen; heu
     await tx`insert into miete.shelly_tage (shelly_id, datum, bezug, einspeisung, neustart) values (${c.id}, ${heute}, ${m.bezug}, ${m.einspeisung}, ${neustart})
              on conflict (shelly_id, datum) do update set bezug = excluded.bezug, einspeisung = excluded.einspeisung,
                neustart = miete.shelly_tage.neustart or excluded.neustart, gelesen_am = now()`;
+    await tx`insert into miete.shelly_messwerte (shelly_id, zeit, bezug, einspeisung, neustart) values (${c.id}, ${opt.zeit ?? new Date()}, ${m.bezug}, ${m.einspeisung}, ${neustart})
+             on conflict do nothing`;
     await tx`update miete.shelly set geraet = ${m.geraet}, modell = ${m.modell}, leistung = ${m.leistung}, letzter_abruf = now(), letzter_fehler = null where id = ${c.id}`;
   });
   return m;
@@ -60,10 +64,10 @@ export async function shellyAbrufen(zaehlerId: number, opt: { holen?: Holen; heu
 export const SHELLY_JOBS: JobDef[] = [{
   id: 'miete.shelly',
   text: 'Zähler: Shelly-Stromzähler auslesen',
-  beschreibung: 'Liest jeden eingerichteten Shelly (Vermietung → Zähler) im Heimnetz oder über die Shelly-Cloud und speichert den Stand des Tages. '
+  beschreibung: 'Liest jeden eingerichteten Shelly (Vermietung → Zähler) im Heimnetz oder über die Shelly-Cloud und speichert den Stand. '
     + 'Fällt ein Abruf aus, holt der nächste den Verbrauch nach, weil das Zählwerk im Gerät weiterläuft.',
   bereich: 'Vermietung → Zähler',
-  standardPlan: { art: 'intervall', minuten: 60 },
+  standardPlan: { art: 'intervall', minuten: 15 },
   recht: R.edit,
   ausfuehren: async (ctx) => {
     const l = await sql<{ zaehler_id: number; name: string; weg: string }[]>`
@@ -108,31 +112,43 @@ export function shellyRoutes(app: App) {
 
   /** Kurzform für die Zählerkarten des gewählten Hauses */
   app.get('/zaehler/shelly', { preHandler: requireAuth(R.display) }, async (req) => {
-    const l = await sql<(Zeile & { letzte: ShellyStand[] | null })[]>`
-      select s.*, s.leistung::float8 as leistung,
-             (select json_agg(t order by t.datum) from (select datum::text as datum, bezug::float8 as bezug, einspeisung::float8 as einspeisung, neustart
-                from miete.shelly_tage where shelly_id = s.id order by datum desc limit 2) t) as letzte
-        from miete.shelly s join miete.zaehler z on z.id = s.zaehler_id where z.objekt_id = ${await hausId(req)}`;
+    const o = await hausId(req);
+    const [l, tage, zaehler] = await Promise.all([sql<Zeile[]>`
+      select s.*, s.leistung::float8 as leistung from miete.shelly s join miete.zaehler z on z.id = s.zaehler_id where z.objekt_id = ${o}`, shellyTageHaus(o), zaehlerLesen(o)]);
     const heute = tagHeute();
     return l.map((s) => {
-      const t = shellyTage(s.letzte ?? []).at(-1);
+      const st = tage.get(s.zaehler_id) ?? [], t = st.at(-1), z = zaehler.find((x) => x.id === s.zaehler_id)!;
       return { zaehler_id: s.zaehler_id, modell: s.modell, aktiv: s.aktiv, leistung: s.leistung, letzter_abruf: s.letzter_abruf, letzter_fehler: s.letzter_fehler,
-        heute: t && t.datum === heute && t.tage === 1 ? t.bezug : null };
+        heute: t && t.datum === heute && t.tage === 1 ? t.bezug : null,
+        stand: shellyStandJetzt(z, st, heute), ablesungFehlt: !z.ablesungen.length };
     });
   });
 
   app.get('/zaehler/:id/shelly', { preHandler: requireAuth(R.display) }, async (req) => {
     const id = await zaehlerId(req);
     const c = await lesen(id);
-    if (!c) return { zugang: null, tage: [], abgleich: null };
+    if (!c) return { zugang: null, tage: [], stundenAb: null, abgleich: null };
     const tage = shellyTage(await staende(c.id));
+    const [{ ab }] = await sql<{ ab: Date | null }[]>`select min(zeit) as ab from miete.shelly_messwerte where shelly_id = ${c.id}`;
     const ablesungen = await sql<{ datum: string; stand: number; art: string }[]>`select datum::text as datum, stand::float8 as stand, art from miete.ablesungen where zaehler_id = ${id}`;
     return {
       zugang: { weg: c.weg, aktiv: c.aktiv, kanal: c.kanal, modell: c.modell, leistung: c.leistung, letzter_abruf: c.letzter_abruf, letzter_fehler: c.letzter_fehler,
         // Adresse und Geräte-ID nur für Pfleger; der Schlüssel verlässt den Server nie
         ...(can(req, R.edit) ? { adresse: c.adresse, cloud_server: c.cloud_server, geraete_id: c.geraete_id, schluessel: !!c.cloud_token } : {}) },
-      tage, abgleich: shellyAbgleich(tage, ablesungen),
+      tage, stundenAb: ab && tagHeute(ab), abgleich: shellyAbgleich(tage, ablesungen),
     };
+  });
+
+  /** Verbrauch je Stunde eines Tages, dazu der letzte Stand davor und der erste danach (Stunden an den Tagesgrenzen) */
+  app.get('/zaehler/:id/shelly/stunden', { preHandler: requireAuth(R.display) }, async (req) => {
+    const id = await zaehlerId(req);
+    const { datum } = z.object({ datum: z.iso.date() }).parse(req.query);
+    const von = zeitpunkt(datum, 0), bis = zeitpunkt(datum, 1440);
+    const l = await sql<ShellyMesswert[]>`
+      with m as (select w.* from miete.shelly_messwerte w join miete.shelly s on s.id = w.shelly_id where s.zaehler_id = ${id})
+      select zeit, bezug::float8 as bezug, einspeisung::float8 as einspeisung, neustart from m
+       where zeit >= coalesce((select max(zeit) from m where zeit <= ${von}), ${von}) and zeit <= coalesce((select min(zeit) from m where zeit >= ${bis}), ${bis}) order by zeit`;
+    return shellyStunden(l, von, bis);
   });
 
   app.put('/zaehler/:id/shelly', { preHandler: requireAuth(R.edit) }, async (req) => {

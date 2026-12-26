@@ -1,26 +1,27 @@
 import { useState } from 'react';
-import { Button, Dialog, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
+import { Button, Dialog, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
-import { DIAGRAMM_RAHMEN } from '@core/components/diagramm';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { CheckField, FormGrid, TextField } from '@core/components/FormFields';
-import { Saeulen } from '@core/components/Saeulen';
 import { Empty } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { DIALOG_BREITE } from '@core/geraet';
 import { toast } from '@core/toast';
-import { AuswahlFeld, dat, heute, M, monatText, Tabelle, type Zaehler } from './util';
+import { ShellyVerbrauch } from './ShellyVerbrauch';
+import { AuswahlFeld, dat, heute, M, type Zaehler } from './util';
 
 /**
- * Shelly-Stromzähler je Zähler (25.12.2026, Torsten): Zeile auf der Zählerkarte, Verlauf (Tag/Monat) und Einrichtung. Die Werte
+ * Shelly-Stromzähler je Zähler (25.12.2026, Torsten): Zeile auf der Zählerkarte, Verlauf (ShellyVerbrauch.tsx) und Einrichtung. Die Werte
  * stehen neben den Ablesungen, nicht darin: Nur Trend und Hochrechnung schreiben die letzte Ablesung damit fort.
  */
-export interface ShellyKurz { zaehler_id: number; modell: string | null; aktiv: boolean; leistung: number | null; letzter_abruf: string | null; letzter_fehler: string | null; heute: number | null }
+export interface ShellyKurz { zaehler_id: number; modell: string | null; aktiv: boolean; leistung: number | null; letzter_abruf: string | null; letzter_fehler: string | null; heute: number | null;
+  /** letzte Ablesung mit dem Shelly weitergerechnet (nur angezeigt, nie gespeichert); luecke = geschätzte Tage ohne Messung */
+  stand: { stand: number; datum: string; ablesung: string; luecke: number } | null; ablesungFehlt: boolean }
 interface Zugang { weg: 'lokal' | 'cloud'; aktiv: boolean; kanal: number | null; modell: string | null; leistung: number | null; letzter_abruf: string | null; letzter_fehler: string | null;
   adresse?: string | null; cloud_server?: string | null; geraete_id?: string | null; schluessel?: boolean }
 interface Tag { datum: string; tage: number; bezug: number | null; einspeisung: number | null; standBezug: number; standEinspeisung: number }
-interface Daten { zugang: Zugang | null; tage: Tag[]; abgleich: { von: string; bis: string; zaehler: number; shelly: number } | null }
+interface Daten { zugang: Zugang | null; tage: Tag[]; /** erster Tag mit Stundenwerten */ stundenAb: string | null; abgleich: { von: string; bis: string; zaehler: number; shelly: number } | null }
 interface Messung { bezug: number; einspeisung: number; leistung: number | null; kanaele: number; modell: string | null }
 
 const kwh = (v: number, stellen = 1) => `${v.toLocaleString('de-DE', { maximumFractionDigits: stellen })} kWh`;
@@ -40,34 +41,22 @@ export function ShellyZeile({ s, onVerlauf }: { s: ShellyKurz; onVerlauf: () => 
       {!s.aktiv && <ObjectStatus>Abruf aus</ObjectStatus>}
       {s.letzter_fehler && <ObjectStatus state="Negative" showDefaultIcon title={s.letzter_fehler}>Abruf gestört</ObjectStatus>}
       <Button design="Transparent" icon="line-chart" onClick={onVerlauf}>Verlauf</Button>
+      {s.stand && <div style={{ flexBasis: '100%' }}>
+        Zählerstand {s.stand.datum === heute() ? 'jetzt' : `am ${dat(s.stand.datum)}`} etwa <b>{Math.round(s.stand.stand).toLocaleString('de-DE')} kWh</b>{' '}
+        <span className="portal-muted">(Schätzung: Ablesung vom {dat(s.stand.ablesung)} plus Shelly{s.stand.luecke ? `, davon ${s.stand.luecke === 1 ? 'ein Tag' : `${s.stand.luecke} Tage`} ohne Messung geschätzt` : ''})</span>
+      </div>}
+      {s.ablesungFehlt && <div className="portal-muted" style={{ flexBasis: '100%' }}>Gib über „Ablesung“ deinen aktuellen Zählerstand ein. Das Portal rechnet ihn dann mit dem Shelly weiter.</div>}
     </div>
   );
 }
 
-/** Tage zu Monaten zusammenfassen (neueste zuerst) */
-function jeMonat(tage: Tag[]) {
-  const m = new Map<string, { monat: string; bezug: number; einspeisung: number; tage: number }>();
-  for (const t of tage) {
-    if (t.bezug === null) continue;
-    const k = t.datum.slice(0, 7), x = m.get(k) ?? { monat: k, bezug: 0, einspeisung: 0, tage: 0 };
-    m.set(k, { ...x, bezug: x.bezug + t.bezug, einspeisung: x.einspeisung + (t.einspeisung ?? 0), tage: x.tage + t.tage });
-  }
-  return [...m.values()].reverse();
-}
-
 export function ShellyVerlauf({ z, pflegen, onEinrichten, onClose }: { z: Zaehler; pflegen: boolean; onEinrichten: () => void; onClose: (neu: boolean) => void }) {
   const d = useLoad(() => api.get<Daten>(`${M}/zaehler/${z.id}/shelly`), [z.id]);
-  const [modus, setModus] = useState<'tag' | 'monat'>('tag');
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [neu, setNeu] = useState(false);
   const zugang = d.data?.zugang, tage = d.data?.tage ?? [], ab = d.data?.abgleich;
-  const mitWert = tage.filter((t) => t.bezug !== null);
   const mitEinspeisung = tage.some((t) => t.standEinspeisung > 0);
-  const monate = jeMonat(tage);
-  const punkte = modus === 'tag'
-    ? mitWert.slice(-31).map((t) => ({ key: t.datum, label: `${t.datum.slice(8)}.${t.datum.slice(5, 7)}.`, wert: t.bezug ?? 0, text: `${dat(t.datum)}: ${kwh(t.bezug ?? 0, 2)}${t.tage > 1 ? ` (${t.tage} Tage)` : ''}` }))
-    : monate.slice(0, 13).reverse().map((m) => ({ key: m.monat, label: `${m.monat.slice(5)}/${m.monat.slice(2, 4)}`, wert: m.bezug, text: `${monatText(m.monat)}: ${kwh(m.bezug)}` }));
 
   async function abrufen() {
     setBusy(true); setFehler(null);
@@ -86,31 +75,8 @@ export function ShellyVerlauf({ z, pflegen, onEinrichten, onClose }: { z: Zaehle
         {abweichung !== null ? ` (${abweichung >= 0 ? '+' : '−'}${Math.abs(abweichung).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %)` : ''}.
         {abweichung !== null && abweichung > 5 && mitEinspeisung ? ' Speist eine Phase ein, während eine andere Strom bezieht, zählt der Shelly beides, dein Zähler nur den Unterschied.' : ''}
       </MessageStrip>}
-      {!d.loading && !mitWert.length && <Empty>{tage.length ? 'Der Anfangsstand ist gespeichert. Den Verbrauch je Tag siehst du ab morgen.' : 'Noch keine Werte. Das Portal liest den Shelly jede Stunde.'}</Empty>}
-      {mitWert.length > 0 && <>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.25rem' }}>
-          <SegmentedButton onSelectionChange={(e) => setModus(((e.detail.selectedItems[0] as HTMLElement).dataset.m as 'tag' | 'monat') ?? 'tag')}>
-            <SegmentedButtonItem data-m="tag" selected={modus === 'tag'}>je Tag</SegmentedButtonItem>
-            <SegmentedButtonItem data-m="monat" selected={modus === 'monat'}>je Monat</SegmentedButtonItem>
-          </SegmentedButton>
-        </div>
-        <div style={DIAGRAMM_RAHMEN}>
-          <Saeulen titel={`Netzbezug laut Shelly je ${modus === 'tag' ? 'Tag' : 'Monat'} in kWh`} punkte={punkte} achsenText={(v) => v.toLocaleString('de-DE')} tooltip={(i) => punkte[i].text} hoehe={200} />
-        </div>
-        {modus === 'tag'
-          ? <Tabelle<Tag> schluessel={(t) => t.datum} zeilen={[...tage].reverse().slice(0, 62)} spalten={[
-            { titel: 'Tag', fest: true, wert: (t) => `${dat(t.datum)}${t.datum === heute() ? ' (bis jetzt)' : ''}` },
-            { titel: 'Bezug (kWh)', rechts: true, wert: (t) => (t.bezug === null ? 'Anfangsstand' : t.bezug.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (t.tage > 1 ? ` (${t.tage} Tage)` : '')) },
-            ...(mitEinspeisung ? [{ titel: 'Einspeisung (kWh)', rechts: true, wert: (t: Tag) => (t.einspeisung === null ? '' : t.einspeisung.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) }] : []),
-            { titel: 'Zählwerk Shelly', rechts: true, wert: (t) => t.standBezug.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) },
-          ]} />
-          : <Tabelle schluessel={(m) => m.monat} zeilen={monate} spalten={[
-            { titel: 'Monat', fest: true, wert: (m) => monatText(m.monat) },
-            { titel: 'Bezug (kWh)', rechts: true, wert: (m) => m.bezug.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) },
-            ...(mitEinspeisung ? [{ titel: 'Einspeisung (kWh)', rechts: true, wert: (m: { einspeisung: number }) => m.einspeisung.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }] : []),
-            { titel: 'Tage', rechts: true, wert: (m) => m.tage },
-          ]} />}
-      </>}
+      {!d.loading && !tage.length && <Empty>Noch keine Werte. Das Portal liest den Shelly alle 15 Minuten.</Empty>}
+      {tage.length > 0 && <ShellyVerbrauch zaehlerId={z.id} tage={tage} stundenAb={d.data!.stundenAb} stand={zugang?.letzter_abruf ?? null} mitEinspeisung={mitEinspeisung} />}
       <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.5rem' }}>
         Trend und Hochrechnung schreiben deine letzte Ablesung mit den Tageswerten des Shelly fort (Bezug minus Einspeisung je Tag); jede neue Ablesung ist der neue Startwert. Kosten und Nebenkosten rechnen weiter nur mit deinen abgelesenen Zählerständen.
       </div>
@@ -179,14 +145,14 @@ function Formular({ z, zugang, tage, onClose }: { z: Zaehler; zugang: Zugang | n
             <TextField label={schluessel ? 'Schlüssel (leer = unverändert)' : 'Schlüssel'} required={!schluessel} type="Password" value={f.cloud_token} onChange={(cloud_token) => setF({ ...f, cloud_token })} />
           </>}
         <AuswahlFeld label="Messung" value={f.kanal} leer="alle Phasen bzw. Kanäle zusammen" optionen={Array.from({ length: anzahl }, (_, i) => ({ key: i, text: `nur Kanal ${i + 1}` }))} onChange={(kanal) => setF({ ...f, kanal })} />
-        <CheckField label="Stündlich lesen" checked={f.aktiv} onChange={(aktiv) => setF({ ...f, aktiv })} />
+        <CheckField label="Alle 15 Minuten lesen" checked={f.aktiv} onChange={(aktiv) => setF({ ...f, aktiv })} />
       </FormGrid>
       {test && <MessageStrip design="Positive" hideCloseButton style={{ marginTop: '0.75rem' }}>
         Verbunden{test.modell ? ` mit ${test.modell}` : ''} ({test.kanaele === 1 ? '1 Kanal' : `${test.kanaele} Kanäle`}). Zählwerk Bezug <b>{kwh(test.bezug)}</b>, Einspeisung {kwh(test.einspeisung)}
         {test.leistung !== null ? `, gerade ${leistungText(test.leistung)}` : ''}. Bitte mit der Shelly-App vergleichen.
       </MessageStrip>}
       <ConfirmDialog open={loeschen} danger askReason title="Shelly entfernen" confirmText="Entfernen"
-        text={`Die Verbindung und ${tage === 1 ? 'ein gespeicherter Tag' : `${tage} gespeicherte Tage`} des Shelly werden gelöscht. Die Ablesungen des Zählers bleiben. Soll nur der Abruf ruhen, schalte „Stündlich lesen“ aus.`}
+        text={`Die Verbindung und ${tage === 1 ? 'ein gespeicherter Tag' : `${tage} gespeicherte Tage`} des Shelly werden gelöscht. Die Ablesungen des Zählers bleiben. Soll nur der Abruf ruhen, schalte „Alle 15 Minuten lesen“ aus.`}
         onConfirm={entfernen} onCancel={() => setLoeschen(false)} />
     </Dialog>
   );
