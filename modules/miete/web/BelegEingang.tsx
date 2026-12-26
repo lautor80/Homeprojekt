@@ -26,13 +26,17 @@ const E = `${M}/eingang`;
 export const EINGANG_ACCEPT = 'application/pdf,image/*,.xml';
 export const eingangDatei = (id: number) => `${E}/${id}/datei`;
 
-export function BelegEingang({ onGebucht }: { onGebucht: () => void }) {
+/** `nurHaus`: im Haus nur dessen Belege; was dem anderen Haus zugeordnet wurde, steht unter „Alle Häuser“ */
+export function BelegEingang({ onGebucht, nurHaus }: { onGebucht: () => void; nurHaus?: number }) {
   const navigate = useNavigate();
   const { haeuser } = useHaus();
   const d = useLoad(() => api.get<{ eingerichtet: boolean; zeilen: EingangZeile[] }>(E), []);
   const [busy, setBusy] = useState<number | null>(null);
   const [verwerfen, setVerwerfen] = useState<EingangZeile | null>(null);
-  const zeilen = d.data?.zeilen ?? [];
+  const alle = d.data?.zeilen ?? [];
+  // unsichere Zuordnung auch hier zeigen: Vielleicht gehört der Beleg zu diesem Haus
+  const zeilen = nurHaus ? alle.filter((x) => x.haus_id === nurHaus || !x.erkannt.haus_sicher) : alle;
+  const andere = alle.length - zeilen.length;
   const ziel: AblageZiel = {
     titel: 'Belege der Vermietung',
     annehmen: async (files) => {
@@ -60,7 +64,7 @@ export function BelegEingang({ onGebucht }: { onGebucht: () => void }) {
   };
   if (d.error) return <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{d.error}</MessageStrip>;
   // ohne Paperless gibt es keinen Ablageort – die Seite „Laufende Kosten“ sagt, wo man es einrichtet
-  if (!d.data || (!d.data.eingerichtet && !zeilen.length)) return null;
+  if (!d.data || (!d.data.eingerichtet && !alle.length)) return null;
   return (
     <Section title="Belege" count={zeilen.length || undefined}>
       {d.data.eingerichtet && <AblageFlaeche ziel={ziel} kompakt scannen accept={EINGANG_ACCEPT} text="Rechnung oder Bescheid hierher ziehen, klicken oder Strg+V" />}
@@ -89,6 +93,9 @@ export function BelegEingang({ onGebucht }: { onGebucht: () => void }) {
           </div>
         </li>
       ))}</ul>}
+      {andere > 0 && <p className="portal-muted" style={{ margin: '0.75rem 0 0', fontSize: '0.85rem' }}>
+        {andere === 1 ? 'Ein Beleg gehört' : `${andere} Belege gehören`} zu einem anderen Haus. <Link onClick={() => navigate('/miete/uebersicht')}>Unter „Alle Häuser“ ansehen</Link>
+      </p>}
       <ConfirmDialog open={!!verwerfen} danger title="Beleg verwerfen" confirmText="Verwerfen" text={verwerfen ? `„${verwerfen.dateiname}“ aus dem Eingang löschen? Die Datei liegt noch nicht in Paperless.` : ''}
         onConfirm={() => { const x = verwerfen!; setVerwerfen(null); void tun(x.id, () => api.del(`${E}/${x.id}`)); }} onCancel={() => setVerwerfen(null)} />
     </Section>

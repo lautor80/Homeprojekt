@@ -5,7 +5,7 @@ import { useCan, useFunktion, useSession } from '../session';
 import { enabledModules } from '../modules';
 import type { HomeTile, NavEntry, StartKachel } from '../platform';
 import { ZusatzTile } from '../components/Tile';
-import { navAufbauen } from '../shell/nav';
+import { useNav } from '../shell/navDaten';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
 import { SaisonBand } from '../shell/Saison';
 import { useHilfe } from '../hilfeKontext';
@@ -43,9 +43,9 @@ export function HomePage() {
   const extra = new Map<string, HomeTile>();
   for (const t of coreTiles) if (can(t.permission)) extra.set(t.path, t);
   for (const m of modules) for (const t of m.tiles ?? []) if (can(t.permission)) extra.set(t.path, t);
-  const kachel = (e: NavEntry): HomeTile => ({ ...extra.get(e.path!), text: e.text, icon: e.icon ?? extra.get(e.path!)?.icon ?? 'action', path: e.path! });
+  const kachel = (e: NavEntry): HomeTile => ({ ...extra.get(e.path!), ...e.kachel, text: e.text, icon: e.icon ?? extra.get(e.path!)?.icon ?? 'action', path: e.path! });
 
-  const nav = navAufbauen(modules, can, an).filter((e) => e.path !== '/');
+  const nav = useNav(modules, me.user.id, can, an, me).filter((e) => e.path !== '/');
   // Zusatzkacheln (z. B. „Claude-Verbrauch“): stehen hinter der Kachel der App `neben` und lassen sich als Favorit anpinnen
   const zusatz = modules.flatMap((m) => m.startKacheln ?? []).filter((k) => can(k.permission));
   const zusatzJePfad = new Map<string, StartKachel>(zusatz.map((k) => [k.path, k]));

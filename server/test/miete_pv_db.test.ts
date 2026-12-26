@@ -70,7 +70,7 @@ test('Balkonkraftwerk: Import je Haus, nichts überschreiben, Ersparnis aus dem 
   const ok = (r: { status: number; body: any }) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
 
   ok(await admin('GET', `${M}/haeuser`));
-  const sls = ok(await admin('POST', `${M}/haeuser`, { bezeichnung: 'Saarlouis', nutzung: 'eigen' })).id;
+  const sls = ok(await admin('POST', `${M}/haeuser`, { bezeichnung: 'Saarlouis', nutzung: 'eigen', pv: true })).id;
   // Kachel ohne Daten
   assert.equal(ok(await admin('GET', `${M}/pv/kpi`)).wert, null);
 
@@ -83,6 +83,9 @@ test('Balkonkraftwerk: Import je Haus, nichts überschreiben, Ersparnis aus dem 
 
   const r = ok(await admin('POST', `${M}/pv/import`, { dateien: [datei('LUX.csv', a), datei('Home.zip', zip('Home_Energiedetails.csv', b))] }, sls));
   assert.deepEqual([r.neu, r.vorhanden], [5, 0]);
+  // „In Betrieb seit“ kommt vom ersten Tageswert
+  const haus = async () => ok(await admin('GET', `${M}/objekt`, undefined, sls));
+  assert.equal((await haus()).pv_seit, '2024-12-30');
   // erneut mit geändertem Wert: vorhandener Tag bleibt
   const c = csv([['05/01/2025', 9, 9], ['06/01/2025', 6, 5]]);
   const v2 = ok(await admin('POST', `${M}/pv/import/vorschau`, { dateien: [datei('neu.csv', c)] }, sls));
@@ -113,4 +116,28 @@ test('Balkonkraftwerk: Import je Haus, nichts überschreiben, Ersparnis aus dem 
   const k = ok(await admin('GET', `${M}/pv/kpi`));
   assert.deepEqual([k.wert, k.vorjahr, k.vergleich, k.letzter], [3 + 4 + 5 + 6, null, 0, '2025-01-06']);
 
+  // Schalter aus: nichts mehr zu sehen, kein Import – die Tageswerte bleiben gespeichert
+  const stamm = { bezeichnung: 'Saarlouis', nutzung: 'eigen' };
+  // Verbrauchsdiagramm des Stromzählers zeigt den Solaranteil nur mit eingeschaltetem Balkonkraftwerk
+  await sql`insert into miete.ablesungen (zaehler_id, datum, stand) values (${strom}, '2024-12-31', 1000), (${strom}, '2025-12-31', 3000)`;
+  const mitPv = async () => { const t = ok(await admin('GET', `${M}/zaehler/trends?jahr=2025`, undefined, sls)).zaehler.find((x: any) => x.id === strom).trend; assert.ok(t); return !!t.pv; };
+  assert.equal(await mitPv(), true);
+  ok(await admin('PUT', `${M}/objekt`, { ...stamm, pv: false }, sls));
+  assert.equal(await mitPv(), false);
+  assert.equal(ok(await admin('GET', `${M}/haeuser`)).find((h: any) => h.id === sls).pv, false);
+  assert.equal(ok(await admin('GET', `${M}/pv`, undefined, sls)).tage.length, 0);
+  assert.equal(ok(await admin('GET', `${M}/pv/kpi`)).wert, null);
+  const aus = await admin('POST', `${M}/pv/import`, { dateien: [datei('neu.csv', c)] }, sls);
+  assert.equal(aus.status, 400);
+  assert.match(JSON.stringify(aus.body), /kein Balkonkraftwerk eingeschaltet/);
+  // wieder an: alles da; Sichern ohne die Felder ändert sie nicht
+  ok(await admin('PUT', `${M}/objekt`, { ...stamm, pv: true }, sls));
+  ok(await admin('PUT', `${M}/objekt`, stamm, sls));
+  assert.deepEqual([(await haus()).pv, (await haus()).pv_seit], [true, '2024-12-30']);
+  assert.equal(ok(await admin('GET', `${M}/pv`, undefined, sls)).tage.length, 6);
+  // abgebaut vor Inbetriebnahme: abgelehnt
+  assert.equal((await admin('PUT', `${M}/objekt`, { ...stamm, pv_bis: '2024-12-01' }, sls)).status, 400);
+  ok(await admin('PUT', `${M}/objekt`, { ...stamm, pv_bis: '2025-06-30' }, sls));
+  ok(await admin('PUT', `${M}/objekt`, { ...stamm, pv_bis: '' }, sls));
+  assert.equal((await haus()).pv_bis, null);
 });

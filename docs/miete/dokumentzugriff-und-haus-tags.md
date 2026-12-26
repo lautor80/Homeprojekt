@@ -2,7 +2,7 @@
 
 Seit 22.12.2026. Hintergrund: Das Paperless der Vermietung hält die Belege **aller** Häuser (auch des selbst bewohnten). Bis dahin
 prüfte der Abruf einer Datei (`GET /api/m/miete/paperless/:id/datei`) nur, ob das Dokument *irgendwo* in der Vermietung
-verknüpft ist. Ein Benutzer, der unter *Haus und Mieter → Zugriff* auf ein Haus oder eine Wohnung beschränkt ist, konnte so über die
+verknüpft ist. Ein Benutzer, der im Reiter *Mieter* des Hauses auf ein Haus oder eine Wohnung beschränkt ist, konnte so über die
 Dokumentnummer Belege anderer Häuser öffnen.
 
 ## Was das Portal jetzt prüft
@@ -21,12 +21,12 @@ Dokumentnummer öffnen (vorher war der Abruf für sie ganz gesperrt).
 ## Haus-Tags in Paperless
 
 Zusätzlich („doppelt hält besser“) trägt jedes Dokument in Paperless den **Tag mit dem Namen des Hauses** (Bezeichnung unter
-*Haus und Mieter → Haus*, wie der Platzhalter `{objekt}` der Ablageregeln).
+*Einstellungen des Hauses*, wie der Platzhalter `{objekt}` der Ablageregeln).
 
-- **Neue Ablagen** aus dem Portal setzen den Tag automatisch und legen ihn bei Bedarf an: Kostenbeleg (*Laufende Kosten*),
+- **Neue Ablagen** aus dem Portal setzen den Tag automatisch und legen ihn bei Bedarf an: Kostenbeleg (*Kosten*),
   Nebenkostenabrechnung (*→ Paperless*), Dateien an Versorgungsverträgen (auch wenn Paperless länger braucht). Klappt das nicht,
   erscheint eine Warnung – die Ablage selbst gilt trotzdem.
-- **Bestand nachziehen:** *Haus und Mieter → Haus*, Abschnitt **Haus-Tags in Paperless** (Recht *Stammdaten ändern*, nur ohne
+- **Bestand nachziehen:** *Einstellungen des Hauses*, Abschnitt **Haus-Tags in Paperless** (Recht *Stammdaten ändern*, nur ohne
   Beschränkung auf Häuser):
   1. **Prüfen** zeigt je Haus den Tag (vorhanden oder neu), die Zahl der verknüpften Dokumente und wie vielen der Tag fehlt.
   2. **Tags setzen** legt fehlende Tags an und hängt sie an alle verknüpften Dokumente. Andere Tags bleiben unverändert.

@@ -65,10 +65,10 @@ export function JahrAuswahl({ jahr, onChange }: { jahr: number; onChange: (j: nu
   );
 }
 
-export function DatumFeld({ label, value, onChange, required }: { label: string; value: string | null; onChange: (v: string) => void; required?: boolean }) {
+export function DatumFeld({ label, value, onChange, required, readonly }: { label: string; value: string | null; onChange: (v: string) => void; required?: boolean; readonly?: boolean }) {
   return (
     <FieldBox label={label} required={required}>
-      <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={value ?? ''} style={{ width: '100%' }} onChange={(e) => onChange(e.detail.value)} />
+      <DatePicker readonly={readonly} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={value ?? ''} style={{ width: '100%' }} onChange={(e) => onChange(e.detail.value)} />
     </FieldBox>
   );
 }

@@ -63,6 +63,28 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
 .portal-buendel__reiter:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -3px; }
 .portal-buendel__reiter[aria-current] { color: var(--sapSelectedColor); font-weight: bold; border-block-end-color: var(--sapSelectedColor); }
 
+/* Seite eines Objekts mit Reitern (components/BereichsSeite.tsx, z. B. Haus der Vermietung): Kopf und Reiter stehen, der Inhalt rollt */
+.portal-content:has(> .portal-objekt) { display: flex; flex-direction: column; }
+.portal-content:has(> .portal-objekt) > * { flex-shrink: 0; }
+.portal-content:has(> .portal-objekt) > .portal-objekt { flex: 1 1 auto; min-height: 0; }
+.portal-objekt { display: flex; flex-direction: column; }
+.portal-objekt__kopf { padding: 0.75rem var(--portal-page-x) 0.25rem; background: var(--sapObjectHeader_Background); }
+.portal-objekt .portal-buendel { flex: 0 0 auto; padding-inline: calc(var(--portal-page-x) - 0.75rem); }
+.portal-objekt__zeile { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.portal-objekt__titel { flex: 1 1 auto; min-width: 0; }
+.portal-objekt__aktionen { display: flex; flex: 0 0 auto; align-items: center; gap: 0.25rem; }
+.portal-objekt__wechsel { display: inline-flex; align-items: center; gap: 0.5rem; max-width: calc(100vw - 7rem); min-height: 2.75rem; margin-inline-start: -0.5rem; padding: 0 0.5rem; border: 0; border-radius: var(--sapButton_BorderCornerRadius); background: none; color: inherit; font: inherit; font-size: 1.25rem; text-align: start; cursor: pointer; }
+.portal-objekt__wechsel > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-objekt__wechsel:hover { background: var(--sapButton_Lite_Hover_Background); }
+.portal-objekt__wechsel:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -2px; }
+.portal-objekt__wechsel ui5-icon { flex: 0 0 auto; color: var(--sapButton_TextColor); }
+.portal-objekt__inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 1rem var(--portal-page-x) 2rem; }
+.portal-objekt__teile { display: block; width: fit-content; max-width: 100%; margin-bottom: 1rem; }
+@media (max-width: 600px) { .portal-objekt__teile { width: 100%; } }
+/* Werkzeugleiste der eingebetteten App: am Handy so breit wie der Platz, der Rest wandert ins „…“-Menü */
+.portal-objekt .portal-eingebettet__kopf > ui5-toolbar { max-width: 100%; border-block-end: 0; }
+@media (max-width: 600px) { .portal-objekt .portal-eingebettet__kopf > ui5-toolbar { width: 100% !important; } }
+
 /* Nur ein Rollbereich je Seite (09.12.2026): Vorher rollten auf Seiten mit Reitern (z. B. Vereinskalender) drei Bereiche
    übereinander – der Inhaltsbereich (Lichterkette 24 px + DynamicPage mit voller Höhe), die DynamicPage (Reiter ragten unten
    aus dem Bild) und der Inhalt des Reiters selbst.
@@ -1039,6 +1061,8 @@ ui5-busy-indicator { max-width: 100%; }
 }
 
 /* App als Reiter in einer anderen App (#232, S1): ohne eigenen Seitenrahmen */
+/* Filter der eingebetteten App über ihrem Inhalt */
+.portal-eingebettet__filter { margin-bottom: 1rem; }
 .portal-eingebettet__kopf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
 /* App „Schnittstellen“: je Bereich ein Block innerhalb eines Reiters */
 .portal-schnitt__bereich { margin: 1.25rem 0 0.5rem; padding-bottom: 0.25rem; border-bottom: 2px solid var(--sapGroup_TitleBorderColor); font-weight: bold; color: var(--sapGroup_TitleTextColor); }
@@ -1343,3 +1367,11 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
   background: var(--sapGroup_ContentBackground, #fff); color: var(--sapTextColor); font-family: var(--sapFontFamily); font-size: var(--sapFontSize);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
+
+/* Vermietung „Alle Häuser“: je Haus eine Karte, darin wenige Zeilen Text links, Wert rechts */
+.portal-hauskarten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.portal-hausstand { margin: 0; }
+.portal-hausstand > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; }
+.portal-hausstand > div + div { border-top: 1px solid var(--sapList_BorderColor); }
+.portal-hausstand dt { color: var(--sapContent_LabelColor); }
+.portal-hausstand dd { margin: 0; text-align: end; }

@@ -99,7 +99,7 @@ export function SchrittAbschlag({ x, neu }: { x: Daten; neu: () => void }) {
   return (
     <Section title="Neuer Abschlag" flush>
       <div className="portal-muted" style={{ ...klein, padding: '0.5rem 0.75rem' }}>
-        Der Vorschlag sind die tatsächlichen Kosten des Zeitraums je Monat, aufgerundet. Der neue Abschlag steht in der Abrechnung und in der E-Mail an den Mieter und wird mit dem Versand unter „Haus und Mieter“ eingetragen.
+        Der Vorschlag sind die tatsächlichen Kosten des Zeitraums je Monat, aufgerundet. Der neue Abschlag steht in der Abrechnung und in der E-Mail an den Mieter und wird mit dem Versand beim Mietverhältnis (Reiter „Mieter“) eingetragen.
       </div>
       {!liste.length && <div className="portal-empty">Kein laufendes Mietverhältnis in diesem Zeitraum.</div>}
       {liste.map((a) => <AbschlagZeile key={`${a.vertrag_id}/${a.festgeschrieben?.id}`} a={a} ab={x.abschlagAb!} neu={neu} />)}

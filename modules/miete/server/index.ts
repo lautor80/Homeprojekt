@@ -12,7 +12,7 @@ import { paperlessFuer } from '../../../server/src/lib/verbindungen.js';
 import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../../../server/src/lib/paperless-volltext.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
-import { dauerkostenLesen, einheitenLesen, haeuserLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraumLesen } from './daten.js';
+import { dauerkostenLesen, einheitenLesen, haeuserLesen, hausLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraumLesen } from './daten.js';
 import { haeuserFuer, hausId, hausVon, imHaus, nurVermietet, vertragHaus, vertragImHaus } from './haus.js';
 import { MEINE, ablesungErlaubt, ablesungLoeschenErlaubt, belegErlaubt, bereichVon, eingangZugriff, inZeiten, paperlessFreiPruefen, sichtZeiten, vertragSichtbar, wohnungen, zaehlerSichtbar, zugriffPruefen, zugriffPflegen, ganzeHaeuser, type Zeitspanne } from './zugriff.js';
 import { ABLESUNG_JOBS, ABLESUNG_PUSH } from './ablese-erinnerung.js';
@@ -67,6 +67,8 @@ export const P = {
 const A = 'Vermietung';
 const opt = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum JJJJ-MM-TT');
+/** Datum, das man leeren kann; fehlt es, bleibt der Wert unverändert */
+const tagLeer = z.union([datum, z.literal(''), z.null()]).transform((v) => v || null).optional();
 const datumOpt = datum.nullish().or(z.literal('')).transform((v) => v || null);
 const betrag = z.coerce.number().finite().transform((v) => r2(v));
 const idParam = z.object({ id: z.coerce.number().int().positive() });
@@ -252,15 +254,26 @@ const mod: ServerModule = {
       bezeichnung: z.string().trim().min(1).max(200), nutzung: z.enum(['vermietet', 'eigen']).default('vermietet'),
       strasse: opt(200), plz: opt(10), ort: opt(100), vermieter: opt(200),
       vermieter_anschrift: opt(500), iban: opt(40), paperless_tag: z.string().trim().max(100).default(''), sort: z.coerce.number().int().default(0), nk_prognose: z.boolean().optional(),
+      // Balkonkraftwerk: fehlende Angaben bleiben unverändert
+      pv: z.boolean().optional(), pv_seit: tagLeer, pv_bis: tagLeer,
     });
+    const pvZeitPruefen = (b: { pv_seit?: string | null; pv_bis?: string | null }, h?: { pv_seit: string | null; pv_bis: string | null }) => {
+      const seit = b.pv_seit === undefined ? h?.pv_seit : b.pv_seit, bis = b.pv_bis === undefined ? h?.pv_bis : b.pv_bis;
+      if (seit && bis && bis < seit) throw new BusinessError('Das Balkonkraftwerk kann nicht vor dem Tag abgebaut sein, seit dem es in Betrieb ist.');
+    };
     app.get('/haeuser', { preHandler: requireAuth() }, async (req) => {
       if (!Object.values(P).some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
-      const hs = await haeuserFuer(req);
+      const b = await bereichVon(req);
+      const hs = (await haeuserFuer(req)).map((h) => {
+        const w = b?.get(h.id) ?? null;
+        return { ...h, zugriff: { eingeschraenkt: !!b, ganzesHaus: !w, einheiten: [...(w ?? [])] } };
+      });
       // Bankverbindung und Anschrift des Vermieters nur für die Stammdaten
-      return can(req, P.stammDisplay) ? hs : hs.map((h) => ({ id: h.id, bezeichnung: h.bezeichnung, nutzung: h.nutzung, sort: h.sort }));
+      return can(req, P.stammDisplay) ? hs : hs.map((h) => ({ id: h.id, bezeichnung: h.bezeichnung, nutzung: h.nutzung, sort: h.sort, pv: h.pv, zugriff: h.zugriff }));
     });
     app.post('/haeuser', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const b = hausBody.parse(req.body);
+      pvZeitPruefen(b);
       const vorlage = (await haeuserLesen())[0]?.id ?? null;
       return change(req, async (tx) => {
         const [h] = await tx`insert into miete.objekt ${tx({ ...b, paperless_tag: b.paperless_tag || b.bezeichnung })} returning id`;
@@ -294,6 +307,7 @@ const mod: ServerModule = {
     app.put('/objekt', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       const o = await hausId(req);
       const b = hausBody.parse(req.body);
+      pvZeitPruefen(b, (await hausLesen(o))!);
       if (b.nutzung === 'eigen') {
         await nichtVerwendet(sql`select count(*)::int as n from miete.vertraege v join miete.einheiten e on e.id = v.einheit_id where e.objekt_id = ${o}` as any,
           'Das Haus hat Mietverhältnisse – es kann nicht auf „selbst bewohnt“ gestellt werden.');
@@ -302,7 +316,7 @@ const mod: ServerModule = {
       return { ok: true };
     });
 
-    // Zugriff je Haus bzw. Wohnung (miete.zugriff, siehe zugriff.ts): eigener Stand für die Oberfläche, Pflege unter Haus und Mieter
+    // Zugriff je Haus bzw. Wohnung (miete.zugriff, siehe zugriff.ts): eigener Stand für die Oberfläche, Pflege im Reiter Mieter
     app.get('/zugriff/ich', { preHandler: requireAuth() }, async (req) => {
       const b = await bereichVon(req);
       const w = b ? await wohnungen(req, await hausId(req)) : null;
@@ -314,15 +328,15 @@ const mod: ServerModule = {
     app.get('/zugriff', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       await zugriffPflegen(req);
       const o = await hausId(req);
-      const [rows, benutzer, beschraenkt] = await Promise.all([
+      const [rows, benutzer, beschraenkt, ableser, zaehlerPfleger, pfleger, mieter] = await Promise.all([
         sql`select z.user_id::text as user_id, z.einheit_id, z.vertrag_id, z.gesperrt_ab::text as gesperrt_ab, u.display_name as name, u.username, u.active
               from miete.zugriff z join core.users u on u.id = z.user_id where z.objekt_id = ${o} order by u.display_name`,
-        // zur Auswahl stehen nur Benutzer mit der Rolle Mieter (25.12.2026, Torsten); wer schon eingetragen ist, bleibt änderbar
-        sql`select u.id::text as id, u.display_name as name, u.username from core.users u
-              where (u.active and exists (select 1 from core.user_roles ur where ur.user_id = u.id and ur.role_id = ${ROLLE_MIETER}))
-                 or exists (select 1 from miete.zugriff z where z.user_id = u.id and z.objekt_id = ${o})
-              order by u.display_name`,
+        sql`select u.id::text as id, u.display_name as name, u.username, u.active as aktiv,
+                   exists (select 1 from core.user_roles ur where ur.user_id = u.id and ur.role_id = ${ROLLE_MIETER}) as mieter,
+                   exists (select 1 from miete.zugriff z where z.user_id = u.id and z.objekt_id = ${o}) as eingetragen
+              from core.users u order by u.display_name`,
         sql`select distinct user_id::text as user_id from miete.zugriff`,
+        benutzerMitRecht(P.ablesungEdit), benutzerMitRecht(P.zaehlerEdit), benutzerMitRecht(P.stammEdit), benutzerMitRecht(MEINE),
       ]);
       const je = new Map<string, { user_id: string; name: string; username: string; aktiv: boolean; ganzesHaus: boolean; einheiten: number[]; mietverhaeltnisse: { vertrag_id: number; gesperrt_ab: string | null }[] }>();
       for (const r of rows) {
@@ -330,8 +344,17 @@ const mod: ServerModule = {
         if (r.vertrag_id != null) e.mietverhaeltnisse.push({ vertrag_id: r.vertrag_id, gesperrt_ab: r.gesperrt_ab });
         else if (r.einheit_id == null) e.ganzesHaus = true; else e.einheiten.push(r.einheit_id);
       }
-      const b = new Set([...beschraenkt.map((x) => x.user_id as string), ...await benutzerMitRecht(MEINE)]); // Mieter sehen ohne Eintrag nichts
-      return { eintraege: [...je.values()], benutzer: benutzer.map((u) => ({ ...u, beschraenkt: b.has(u.id as string) })) };
+      const b = new Set([...beschraenkt.map((x) => x.user_id as string), ...mieter]); // Mieter sehen ohne Eintrag nichts
+      const liest = new Set([...ableser, ...zaehlerPfleger]), pflegt = new Set(pfleger);
+      return {
+        eintraege: [...je.values()].map((e) => ({ ...e, liestAb: liest.has(e.user_id) })),
+        // zur Auswahl: die Rolle Mieter (25.12.2026, Torsten) und wer Zählerstände erfassen darf, z. B. der Hausmeister (26.12.2026) – nicht,
+        // wer die Vermietung selbst pflegt: Der sähe danach die anderen Häuser nicht mehr. Wer schon eingetragen ist, bleibt änderbar
+        benutzer: benutzer.filter((u) => u.eingetragen || (u.aktiv && !pflegt.has(u.id as string) && (u.mieter || liest.has(u.id as string))))
+          .map((u) => ({ id: u.id, name: u.name, username: u.username, liestAb: liest.has(u.id as string), beschraenkt: b.has(u.id as string) })),
+        // ohne Eintrag: alle Häuser
+        frei: benutzer.filter((u) => u.aktiv && liest.has(u.id as string) && !b.has(u.id as string)).map((u) => u.name as string),
+      };
     });
     app.put('/zugriff/:userId', { preHandler: requireAuth(P.stammEdit) }, async (req) => {
       await zugriffPflegen(req);
@@ -396,7 +419,7 @@ const mod: ServerModule = {
       const { reason } = grund.parse(req.body ?? {});
       await nichtVerwendet(sql`select (select count(*) from miete.vertraege where einheit_id = ${id}) + (select count(*) from miete.zaehler where einheit_id = ${id})
                                       + (select count(*) from miete.kosten where einheit_id = ${id}) + (select count(*) from miete.zugriff where einheit_id = ${id}) as n` as any,
-      'Die Wohnung hat Mietverhältnisse, Zähler, Kosten oder Zugriffe von Benutzern (Haus und Mieter → Zugriff) – sie kann nicht gelöscht werden.');
+      'Die Wohnung hat Mietverhältnisse, Zähler, Kosten oder Zugriffe von Benutzern (Reiter Mieter → „Wer liest ab und sieht das Haus“) – sie kann nicht gelöscht werden.');
       await change(req, (tx) => tx`delete from miete.einheiten where id = ${id}`, { action: 'LOESCHEN', reason });
       return { ok: true };
     });
@@ -898,7 +921,7 @@ const mod: ServerModule = {
       const unter = await sql`select bezeichnung from miete.zaehler where haupt_id = ${id} order by bezeichnung`;
       if (unter.length) throw new BusinessError(`Hinter dem Zähler liegen ${unter.map((u) => `„${u.bezeichnung}“`).join(', ')} – diese zuerst löschen oder einem anderen Zähler zuordnen.`);
       const arten = await sql`select bezeichnung from miete.kostenarten where zaehler_id = ${id} order by bezeichnung`;
-      if (arten.length) throw new BusinessError(`Die Kostenart ${arten.map((k) => `„${k.bezeichnung}“`).join(', ')} verteilt nach diesem Zähler – zuerst unter Haus und Mieter → Kostenarten einen anderen Hauptzähler oder Schlüssel wählen.`);
+      if (arten.length) throw new BusinessError(`Die Kostenart ${arten.map((k) => `„${k.bezeichnung}“`).join(', ')} verteilt nach diesem Zähler – zuerst in den Einstellungen des Hauses → Kostenarten einen anderen Hauptzähler oder Schlüssel wählen.`);
       return change(req, async (tx) => {
         const vs = await tx`delete from miete.versorgung where zaehler_id = ${id} returning id`;
         const as = await tx`delete from miete.ablesungen where zaehler_id = ${id} returning id`;

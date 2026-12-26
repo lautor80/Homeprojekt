@@ -82,7 +82,7 @@ export const MIETE_AUTO_JOBS: JobDef[] = [{
   id: 'miete.mieten.annehmen',
   text: 'Mieten: Eingänge automatisch buchen',
   beschreibung: `Bucht ab dem ${AUTO_TAG}. jedes Monats den Mieteingang in Höhe der vereinbarten Miete, wenn für den Monat noch nichts erfasst ist – je `
-    + 'Mietverhältnis mit „Miete automatisch buchen“. Die Buchung gilt als angenommen, bis sie bestätigt ist (Vermietung → Mieteinnahmen). '
+    + 'Mietverhältnis mit „Miete automatisch buchen“. Die Buchung gilt als angenommen, bis sie bestätigt ist (Haus → Mieter → Mieteingänge). '
     + 'Ändert sich die vereinbarte Miete, folgen die angenommenen Buchungen. Festgeschriebene Abrechnungen bleiben unberührt.',
   bereich: 'Vermietung → Mieteinnahmen',
   standardPlan: { art: 'taeglich', uhrzeit: '06:12', wochentage: [] },

@@ -10,7 +10,7 @@ export const MIETE_PAPERLESS = paperlessDef('miete', 'Vermietung');
 export const K = {
   beleg: {
     id: 'kosten.beleg', text: 'Kostenbeleg (Rechnung, Bescheid, Abschlag)',
-    beschreibung: 'Belege, die in „Laufende Kosten“ zu einer Kostenposition hochgeladen werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
+    beschreibung: 'Belege, die unter „Kosten“ zu einer Kostenposition hochgeladen werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
     platzhalter: [
       { name: 'kostenart', text: 'Kostenart', beispiel: 'Heizstrom' },
       { name: 'lieferant', text: 'Lieferant/Behörde (Korrespondent)', beispiel: 'Stadtwerke' },
@@ -37,7 +37,7 @@ export const K = {
   },
   vertrag: {
     id: 'versorgung.vertrag', text: 'Versorgungsvertrag (Strom, Wärmepumpe)',
-    beschreibung: 'Vertrags- und Auftragsbestätigungen, Preisänderungen und Kündigungen, die in „Versorgungsverträge“ zu einem Vertrag abgelegt werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
+    beschreibung: 'Vertrags- und Auftragsbestätigungen, Preisänderungen und Kündigungen, die unter „Kosten → Verträge“ zu einem Vertrag abgelegt werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
     platzhalter: [
       { name: 'anbieter', text: 'Anbieter (Korrespondent)', beispiel: 'EnBW' },
       { name: 'tarif', text: 'Tarif', beispiel: 'EnBW Strom Wärmepumpe M' },
@@ -50,7 +50,7 @@ export const K = {
   },
   dauer: {
     id: 'dauerkosten.vertrag', text: 'Wiederkehrende Kosten (Vertrag, Bescheid)',
-    beschreibung: 'Verträge und Bescheide, die in „Laufende Kosten → Wiederkehrend“ abgelegt werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
+    beschreibung: 'Verträge und Bescheide, die unter „Kosten → Wiederkehrend“ abgelegt werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
     platzhalter: [
       { name: 'bezeichnung', text: 'Bezeichnung', beispiel: 'Wohngebäudeversicherung' },
       { name: 'anbieter', text: 'Anbieter/Behörde (Korrespondent)', beispiel: 'Musterversicherung' },

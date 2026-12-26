@@ -5,7 +5,8 @@ import { sql } from '../../../server/src/db.js';
 import { change, requireAuth } from '../../../server/src/auth.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
-import { haeuserFuer, hausId } from './haus.js';
+import { haeuserFuer, hausId, hausVon } from './haus.js';
+import { pvHaus } from './pv-routes.js';
 import { bereichVon } from './zugriff.js';
 import { haeuserLesen } from './daten.js';
 import { plusTage } from './logik.js';
@@ -124,14 +125,15 @@ export async function ankerAbrufen(o: number, opt: { von?: string; maxTage?: num
 export const PV_ANKER_JOBS: JobDef[] = [{
   id: 'miete.pv.anker',
   text: 'Balkonkraftwerk: Tageswerte aus der Anker-Cloud',
-  beschreibung: 'Holt für jedes Haus mit hinterlegtem Anker-Zugang die Tageswerte bis gestern und füllt Lücken seit dem letzten gespeicherten Tag '
+  beschreibung: 'Holt für jedes Haus mit eingeschaltetem Balkonkraftwerk und hinterlegtem Anker-Zugang die Tageswerte bis gestern und füllt Lücken seit dem letzten gespeicherten Tag '
     + `(höchstens ${ANKER_MAX_TAGE} Tage zurück). Importierte CSV-Tage bleiben unverändert. Inoffizielle Schnittstelle der Anker-App – `
     + 'schlägt der Abruf fehl, bleibt der CSV-Import.',
   bereich: 'Vermietung → Balkonkraftwerk',
   standardPlan: { art: 'taeglich', uhrzeit: '04:37', wochentage: [] },
   recht: R.edit,
   ausfuehren: async (ctx) => {
-    const zugaenge = await sql<{ objekt_id: number }[]>`select objekt_id from miete.pv_anker where aktiv order by objekt_id`;
+    const zugaenge = await sql<{ objekt_id: number }[]>`select a.objekt_id from miete.pv_anker a join miete.objekt h on h.id = a.objekt_id
+      where a.aktiv and h.pv and (h.pv_bis is null or h.pv_bis >= ${tagHeute()}::date - 1) order by a.objekt_id`;
     if (!zugaenge.length) { ctx.leer(); return 'Kein Anker-Zugang hinterlegt.'; }
     const haeuser = await haeuserLesen();
     const texte: string[] = [];
@@ -172,7 +174,7 @@ export function pvAnkerRoutes(app: App) {
 
   app.put('/pv/anker', { preHandler: requireAuth(R.edit) }, async (req) => {
     const b = body.parse(req.body);
-    const o = await hausId(req);
+    const o = pvHaus(await hausVon(req));
     const alt = await lesen(o);
     if (!alt && !b.passwort) throw new BusinessError('Passwort fehlt.');
     const neuerZugang = !alt || alt.email !== b.email || !!b.passwort || alt.server !== b.server;
@@ -221,6 +223,10 @@ export function pvAnkerRoutes(app: App) {
         await tx`delete from miete.pv_anker where objekt_id = ${o}`;
         if (!dort!.site_id && hier.site_id) await tx`update miete.pv_anker set site_id = ${hier.site_id}, site_name = ${hier.site_name}, updated_at = now() where objekt_id = ${ziel}`;
       }
+      // der Schalter zieht mit: im Zielhaus an, hier aus, wenn keine Tageswerte bleiben
+      await tx`update miete.objekt z set pv = true, pv_seit = coalesce(z.pv_seit, h.pv_seit, (select min(datum) from miete.pv_tage where objekt_id = z.id))
+                 from miete.objekt h where z.id = ${ziel} and h.id = ${o}`;
+      await tx`update miete.objekt set pv = false, pv_seit = null, pv_bis = null where id = ${o} and not exists (select 1 from miete.pv_tage where objekt_id = ${o})`;
       return { haus: haus.bezeichnung, umgezogen: neu.count, vorhanden: weg.count - neu.count };
     });
   });

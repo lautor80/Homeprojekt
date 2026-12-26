@@ -12,8 +12,11 @@ import { anordnen, flach, type Anordnung, type Element } from '../anordnung-rege
  *
  * Funktionsschalter (#232, F1): Eine abgeschaltete App verliert ihre Rechte und fällt damit von selbst heraus. Teilt sie
  * sich ihr Recht mit einer anderen App (z. B. Hallenpreise), greift der Name: App im Menü = App im Verzeichnis.
+ *
+ * `umbau`: Einträge eines Moduls aus Daten (navDaten.ts) – nach dem Filtern, damit Rechte und Schalter weiter gelten.
  */
-export function navAufbauen(modules: WebModule[], can: (p?: string) => boolean, an: (id: string) => boolean = () => true): NavEntry[] {
+export function navAufbauen(modules: WebModule[], can: (p?: string) => boolean, an: (id: string) => boolean = () => true,
+  umbau: (m: WebModule, eintraege: NavEntry[]) => NavEntry[] = (_m, e) => e): NavEntry[] {
   const filter = (entries: NavEntry[], modul: string): NavEntry[] =>
     entries
       // App „Einstellungen“ (#232, E1): sichtbar, sobald man eines ihrer Kapitel sehen darf – nicht nur mit dem Recht des Portals
@@ -24,7 +27,7 @@ export function navAufbauen(modules: WebModule[], can: (p?: string) => boolean, 
       .filter((e) => !e.children || e.children.length > 0)
       // Trennlinie nur zwischen zwei sichtbaren Einträgen: am ersten Eintrag einer Liste entfällt sie
       .map((e, i) => (e.trenner && i === 0 ? { ...e, trenner: false } : e));
-  return [...filter([coreNav.home], 'core'), ...modules.flatMap((m) => filter(m.nav, m.id)), ...filter([coreNav.hilfe, coreNav.admin], 'core')];
+  return [...filter([coreNav.home], 'core'), ...modules.flatMap((m) => umbau(m, filter(m.nav, m.id))), ...filter([coreNav.hilfe, coreNav.admin], 'core')];
 }
 
 /** Pfade abgeschalteter Apps – ihre Seiten (auch Unterseiten) werden nicht mehr angezeigt */

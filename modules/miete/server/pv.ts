@@ -133,3 +133,18 @@ export function preisAm(preise: StromPreis[], tag: string): { ct: number; gescha
   if (davor.length) return { ct: best(davor).ct, geschaetzt: true };
   return { ct: preise.reduce((a, b) => (b.gueltig_ab < a.gueltig_ab ? b : a)).ct, geschaetzt: true };
 }
+
+/** Betriebszeit des Balkonkraftwerks laut Einstellungen des Hauses; null = keins vorhanden (Schalter aus) */
+export interface PvZeit { seit: string | null; bis: string | null }
+export const pvZeit = (h: { pv: boolean; pv_seit: string | null; pv_bis: string | null } | null | undefined): PvZeit | null => (h?.pv ? { seit: h.pv_seit, bis: h.pv_bis } : null);
+/** Lief es in diesem Jahr (auch nur zeitweise)? */
+export const pvImJahr = (z: PvZeit | null, jahr: number): boolean => !!z && (!z.seit || +z.seit.slice(0, 4) <= jahr) && (!z.bis || +z.bis.slice(0, 4) >= jahr);
+/**
+ * Erstes Jahr, dessen Netzbezug als Erfahrung für `jahr` taugt: Mit Balkonkraftwerk zählen nur volle Jahre mit ihm, nach dem Abbau
+ * nur Jahre danach. undefined = keine Grenze (keins vorhanden oder vor dem Einbau).
+ */
+export function pvErfahrungAb(z: PvZeit | null, jahr: number): number | undefined {
+  if (z?.bis && +z.bis.slice(0, 4) < jahr) return +z.bis.slice(0, 4) + 1;
+  if (!z?.seit || +z.seit.slice(0, 4) > jahr) return undefined;
+  return +z.seit.slice(0, 4) + (z.seit.slice(5) > '01-01' ? 1 : 0);
+}

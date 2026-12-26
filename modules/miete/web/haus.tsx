@@ -1,25 +1,29 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ComponentType } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { MessageStrip, Option, Select } from '@ui5/webcomponents-react';
 import { useSearchParams } from 'react-router-dom';
 import { api, apiKoepfe } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
+import { navDatenNeu } from '@core/shell/navDaten';
+import type { HausKurz } from './bereiche';
 import { M } from './util';
 
-/**
- * Mehrere Häuser (20.12.2026): Jede App der Vermietung arbeitet mit dem Haus, das oben gewählt ist. Die Wahl gilt je
- * Browser-Tab (sessionStorage) und ist die Vorgabe für neue Tabs (localStorage). Jede Anfrage an /api/m/miete trägt sie im
- * Kopf `x-miete-haus` (Server: modules/miete/server/haus.ts). Mit nur einem Haus bleibt die Auswahl unsichtbar.
- */
-export interface HausKurz { id: number; bezeichnung: string; nutzung: 'vermietet' | 'eigen'; sort: number }
+export type { HausKurz } from './bereiche';
 
+/**
+ * Gewähltes Haus: In der Hausseite (/miete/h/<Haus>/…, HausSeite.tsx) steht es in der Adresse. Die einzelnen Seiten daneben
+ * (Mieter, Handy-Erfassung am Zähler, „Alle Häuser“) wählen es selbst; die Wahl gilt je Browser-Tab (sessionStorage) und ist die
+ * Vorgabe für neue Tabs (localStorage). Jede Anfrage an /api/m/miete trägt das Haus im Kopf `x-miete-haus` (Server: haus.ts).
+ */
 const K = 'miete.haus';
 const gespeichert = () => {
   try { const v = sessionStorage.getItem(K) ?? localStorage.getItem(K); return v ? Number(v) : null; } catch { return null; }
 };
 let gewaehlt: number | null = gespeichert();
 apiKoepfe(M, (): Record<string, string> => (gewaehlt ? { 'x-miete-haus': String(gewaehlt) } : {}));
+export const zuletztGewaehlt = () => gewaehlt;
 
 function merken(id: number | null) {
+  if (id === gewaehlt) return;
   gewaehlt = id;
   try {
     if (id) { sessionStorage.setItem(K, String(id)); localStorage.setItem(K, String(id)); }
@@ -29,23 +33,29 @@ function merken(id: number | null) {
 /** Parameter für Links, die in einem neuen Tab ohne Kopfzeile öffnen (PDF) */
 export const hausParam = () => (gewaehlt ? `haus=${gewaehlt}` : '');
 
-/** Zugriff im gewählten Haus (miete.zugriff): beschränkt überhaupt, ganzes Haus oder nur einzelne Wohnungen */
-export interface Zugriff { eingeschraenkt: boolean; ganzesHaus: boolean; einheiten: number[] }
+export type Zugriff = HausKurz['zugriff'];
 const VOLL: Zugriff = { eingeschraenkt: false, ganzesHaus: true, einheiten: [] };
-interface HausWert { haus: HausKurz | null; haeuser: HausKurz[]; zugriff: Zugriff; wechseln: (id: number) => void; neuLaden: (waehlen?: number) => Promise<void> }
-const HausKontext = createContext<HausWert>({ haus: null, haeuser: [], zugriff: VOLL, wechseln: () => {}, neuLaden: async () => {} });
-export const useHaus = () => useContext(HausKontext);
+interface HausWert {
+  haus: HausKurz | null; haeuser: HausKurz[]; wechseln: (id: number) => void; neuLaden: (waehlen?: number) => Promise<void>;
+  /** in der Hausseite: offener Teil des Reiters; null = eigenständige Seite */
+  teil: string | null;
+}
+const HausKontext = createContext<HausWert | null>(null);
+const LEER: HausWert = { haus: null, haeuser: [], wechseln: () => {}, neuLaden: async () => {}, teil: null };
+export const useHaus = () => useContext(HausKontext) ?? LEER;
 /** Zugriff des Benutzers im gewählten Haus – auf Wohnungen beschränkt: ganzesHaus = false */
-export const useZugriff = () => useContext(HausKontext).zugriff;
+export const useZugriff = () => useHaus().haus?.zugriff ?? VOLL;
 /** selbst bewohntes Haus: nur Dokumentation (keine Mieter, keine Abrechnung) */
 export const useEigen = () => useHaus().haus?.nutzung === 'eigen';
+/** Teil der Hausseite, in dem die Seite gerade steht (dort wählen Reiter und Umschalter der Hausseite); null = eigenständig */
+export const useTeil = () => useHaus().teil;
 
-export const hausText = (h: HausKurz) => `${h.bezeichnung}${h.nutzung === 'eigen' ? ' (selbst bewohnt)' : ''}`;
+export const hausText = (h: Pick<HausKurz, 'bezeichnung' | 'nutzung'>) => `${h.bezeichnung}${h.nutzung === 'eigen' ? ' (selbst bewohnt)' : ''}`;
 
-/** Auswahl des Hauses für die Aktionsleiste jeder App – nur bei mehr als einem Haus */
+/** Auswahl des Hauses für eigenständige Seiten – nur bei mehr als einem Haus; in der Hausseite steht das Haus schon im Kopf */
 export function HausAuswahl() {
-  const { haus, haeuser, wechseln } = useHaus();
-  if (haeuser.length <= 1 || !haus) return null;
+  const { haus, haeuser, wechseln, teil } = useHaus();
+  if (haeuser.length <= 1 || !haus || teil) return null;
   return (
     <Select style={{ width: '19rem' }} accessibleName="Haus" tooltip="Haus wählen"
       onChange={(e) => wechseln(Number((e.detail.selectedOption as HTMLElement).dataset.id))}>
@@ -54,44 +64,53 @@ export function HausAuswahl() {
   );
 }
 
+export const haeuserLaden = () => api.get<HausKurz[]>(`${M}/haeuser`);
+/** Häuser laden; nach einer Änderung ziehen auch Menü und Startseite nach */
+export function useHaeuser() {
+  const [haeuser, setHaeuser] = useState<HausKurz[] | null>(null);
+  const laden = useCallback(async () => {
+    let hs: HausKurz[] = [];
+    try { hs = await haeuserLaden(); } catch { /* keine Häuser lesbar */ }
+    setHaeuser(hs);
+    return hs;
+  }, []);
+  useEffect(() => { void laden(); }, [laden]);
+  const neuLaden = useCallback(async () => { navDatenNeu('miete'); return laden(); }, [laden]);
+  return { haeuser, neuLaden };
+}
+
+/** Haus für alles darunter – setzt es auch für die Anfragen (vor dem Laden der Seiten darunter) */
+export function HausRahmen({ haus, haeuser, wechseln, neuLaden, teil = null, children }: Omit<HausWert, 'teil'> & { teil?: string | null; children: ReactNode }) {
+  merken(haus?.id ?? null);
+  const wert = useMemo(() => ({ haus, haeuser, wechseln, neuLaden, teil }), [haus, haeuser, wechseln, neuLaden, teil]);
+  return <HausKontext.Provider value={wert}>{children}</HausKontext.Provider>;
+}
+
 /**
- * Seite mit gewähltem Haus: lädt die Häuser, übernimmt `?haus=` aus Links (Arbeitsvorrat) und baut die Seite beim
- * Wechsel neu auf. `nurVermietet`: die App gibt es für ein selbst bewohntes Haus nicht (Mieteinnahmen, Abrechnung).
+ * Seite mit gewähltem Haus. In der Hausseite gilt deren Haus; eigenständig lädt sie die Häuser, übernimmt `?haus=` aus Links
+ * (Arbeitsvorrat) und baut die Seite beim Wechsel neu auf. `nurVermietet`: die App gibt es für ein selbst bewohntes Haus nicht.
  */
 export function mitHaus(Seite: ComponentType, nurVermietet?: { titel: string; text: string }) {
-  return function HausSeite() {
+  function Eigenstaendig() {
     const [params, setParams] = useSearchParams();
-    const [haeuser, setHaeuser] = useState<HausKurz[] | null>(null);
-    const [id, setId] = useState<number | null>(null);
-    const neuLaden = useCallback(async (waehlen?: number) => {
-      let hs: HausKurz[] = [];
-      try { hs = await api.get<HausKurz[]>(`${M}/haeuser`); } catch { hs = []; }
-      const ausLink = Number(params.get('haus')) || null;
-      const h = hs.find((x) => x.id === (waehlen ?? ausLink ?? gewaehlt)) ?? hs[0] ?? null;
-      merken(h?.id ?? null);
-      setHaeuser(hs);
-      setId(h?.id ?? 0);
-      if (ausLink) { const p = new URLSearchParams(params); p.delete('haus'); setParams(p, { replace: true }); }
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
-    useEffect(() => { void neuLaden(); }, [neuLaden]);
-    const wechseln = useCallback((x: number) => { merken(x); setId(x); }, []);
-    const [zugriff, setZugriff] = useState<{ id: number; z: Zugriff } | null>(null);
-    useEffect(() => {
-      if (!id) return;
-      let weg = false;
-      api.get<Zugriff>(`${M}/zugriff/ich`).then((z) => { if (!weg) setZugriff({ id, z }); }).catch(() => { if (!weg) setZugriff({ id, z: VOLL }); });
-      return () => { weg = true; };
-    }, [id]);
-    if (haeuser === null || id === null || (id && zugriff?.id !== id)) return null;
-    const haus = haeuser.find((h) => h.id === id) ?? null;
+    const { haeuser, neuLaden } = useHaeuser();
+    const ausLink = Number(params.get('haus')) || null;
+    const [wahl, setWahl] = useState(ausLink ?? gewaehlt);
+    useEffect(() => { if (ausLink) { setWahl(ausLink); const p = new URLSearchParams(params); p.delete('haus'); setParams(p, { replace: true }); } }, [ausLink]); // eslint-disable-line react-hooks/exhaustive-deps
+    const nachladen = useCallback(async (waehlen?: number) => { await neuLaden(); if (waehlen) setWahl(waehlen); }, [neuLaden]);
+    if (!haeuser) return null;
+    const haus = haeuser.find((h) => h.id === (ausLink ?? wahl)) ?? haeuser[0] ?? null;
     return (
-      <HausKontext.Provider value={{ haus, haeuser, zugriff: zugriff?.z ?? VOLL, wechseln, neuLaden }}>
+      <HausRahmen haus={haus} haeuser={haeuser} wechseln={setWahl} neuLaden={nachladen}>
         {nurVermietet && haus?.nutzung === 'eigen'
           ? <AppPage title={nurVermietet.titel} actions={<HausAuswahl />}>
             <MessageStrip design="Information" hideCloseButton>„{haus.bezeichnung}“ ist selbst bewohnt. {nurVermietet.text}</MessageStrip>
           </AppPage>
-          : <Seite key={id} />}
-      </HausKontext.Provider>
+          : <Seite key={haus?.id ?? 0} />}
+      </HausRahmen>
     );
+  }
+  return function MitHaus() {
+    return useContext(HausKontext) ? <Seite /> : <Eigenstaendig />;
   };
 }

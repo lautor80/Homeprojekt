@@ -14,11 +14,13 @@ export interface Haus {
   vermieter: string | null; vermieter_anschrift: string | null; iban: string | null; paperless_tag: string; sort: number;
   /** Mieter sehen die voraussichtlichen Nebenkosten (Meine Wohnung) */
   nk_prognose: boolean;
+  /** Balkonkraftwerk vorhanden, in Betrieb seit, abgebaut am (Einstellungen des Hauses) */
+  pv: boolean; pv_seit: string | null; pv_bis: string | null;
 }
 
 /** alle Häuser (vermietet oder selbst bewohnt) */
 export async function haeuserLesen(): Promise<Haus[]> {
-  return (await sql`select id, bezeichnung, nutzung, strasse, plz, ort, vermieter, vermieter_anschrift, iban, paperless_tag, sort, nk_prognose
+  return (await sql`select id, bezeichnung, nutzung, strasse, plz, ort, vermieter, vermieter_anschrift, iban, paperless_tag, sort, nk_prognose, pv, pv_seit::text as pv_seit, pv_bis::text as pv_bis
                       from miete.objekt order by sort, id`) as any;
 }
 

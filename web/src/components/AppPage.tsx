@@ -103,7 +103,7 @@ export function AppPage({ title, subtitle, actions: actions0, varianten: variant
             {actions ? <Toolbar design="Transparent" style={{ width: 'auto' }}>{toolbarItems(actions)}</Toolbar> : null}
           </div>
         )}
-        {header}
+        {header && <div className="portal-eingebettet__filter">{header}</div>}
         {children}
         {footer ? <FussLeiste style={{ marginTop: '1rem' }} endContent={<>{footer}</>} /> : null}
       </div>

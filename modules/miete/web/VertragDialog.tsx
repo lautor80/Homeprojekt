@@ -10,7 +10,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { toast } from '@core/toast';
 import { AuswahlFeld, DatumFeld, heute, M, zahl, ZahlFeld, zahlText, type Einheit, type Vertrag } from './util';
 
-/** Mietverhältnis anlegen oder ändern (Haus und Mieter, Nachmieter im Mieterwechsel) */
+/** Mietverhältnis anlegen oder ändern (Reiter Mieter, Nachmieter im Mieterwechsel) */
 export function VertragDialog({ v, einheiten, miete, onClose }: {
   v: Partial<Vertrag>; einheiten: Einheit[]; /** Vorschlag für ein neues Mietverhältnis (Nachmieter) */ miete?: { kaltmiete: number; nk_abschlag: number }; onClose: (neu: boolean) => void;
 }) {

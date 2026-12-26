@@ -159,12 +159,6 @@ function VersorgungInhalt() {
         {can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ v: neuStart(null) })}>Vertrag anlegen</Button>}
       </>}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
-      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-        Je Zähler ein Vertrag. Die Kosten rechnet das Portal aus Verbrauch (Ablesungen) × Arbeitspreis plus Grundpreis, der Bonus wird auf das erste Vertragsjahr verteilt.
-        Mit Kostenart gehen sie direkt in Übersicht und Nebenkostenabrechnung und ersetzen dort die Belege dieser Kostenart im Vertragszeitraum.
-        Dokumente (Auftrags-/Vertragsbestätigung, Preisänderung) einfach auf die Seite oder die Karte des Zählers ziehen oder mit Strg+V einfügen:
-        Sie gehen nach Paperless (Vermietung), erkannte Angaben werden vorbelegt – passend zum laufenden Vertrag landen sie dort, sonst als neuer Vertrag.
-      </MessageStrip>
       {daten && !daten.zaehler.length && <Empty>Noch keine Zähler – zuerst unter „Zähler“ anlegen.</Empty>}
       {daten?.zaehler.filter((z) => z.aktiv || mitAusgeblendeten).map((z) => (
         <ZaehlerKarte key={z.id} z={z} jahr={jahr} heuteTag={daten.heute} vertraege={vertraege.filter((v) => v.zaehler_id === z.id)} mitVorkasse={mitVorkasse} setMitVorkasse={setMitVorkasse}
@@ -176,6 +170,12 @@ function VersorgungInhalt() {
             vertraege={vertraege.filter((v) => v.zaehler_id === z.id).length} unter={(zs.data ?? []).filter((u) => u.haupt_id === z.id).map((u) => u.bezeichnung)}
             onGeaendert={() => { d.reload(); zs.reload(); }} /> : null} />
       ))}
+      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        Je Zähler ein Vertrag. Die Kosten rechnet das Portal aus Verbrauch (Ablesungen) × Arbeitspreis plus Grundpreis, der Bonus wird auf das erste Vertragsjahr verteilt.
+        Mit Kostenart gehen sie direkt in Übersicht und Nebenkostenabrechnung und ersetzen dort die Belege dieser Kostenart im Vertragszeitraum.
+        Dokumente (Auftrags-/Vertragsbestätigung, Preisänderung) einfach auf die Seite oder die Karte des Zählers ziehen oder mit Strg+V einfügen:
+        Sie gehen nach Paperless (Vermietung), erkannte Angaben werden vorbelegt – passend zum laufenden Vertrag landen sie dort, sonst als neuer Vertrag.
+      </MessageStrip>
       {dialog && <VertragDialog start={dialog.v} dateienStart={dialog.dateien} erkanntStart={dialog.erkannt ?? null} alle={vertraege} zaehler={zs.data ?? []} kostenarten={ka.data ?? []}
         onClose={(neu) => { setDialog(null); if (neu) { d.reload(); if (typeof neu === 'number') { setDetailErkannt(null); setDetail(neu); } } }} />}
       {detail && vertraege.find((v) => v.id === detail) && <DetailDialog v={vertraege.find((v) => v.id === detail)!} jahr={jahr} edit={can(EDIT)}

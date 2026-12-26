@@ -45,7 +45,7 @@ async function versorgungKonflikt(o: number, b: { kostenart_id: number; beginn: 
 /** umgekehrt beim Versorgungsvertrag: Kostenart mit laufenden wiederkehrenden Kosten ablehnen */
 export async function dauerkostenKonflikt(o: number, b: { kostenart_id: number | null; beginn: string; ende: string | null }): Promise<void> {
   const d = b.kostenart_id ? (await dauerkostenLesen(o)).find((x) => x.kostenart_id === b.kostenart_id && ueberlappung(x.beginn, x.ende, b.beginn, b.ende)) : undefined;
-  if (d) throw new BusinessError(`Die Kostenart „${d.kostenart}“ hat schon wiederkehrende Kosten (${dauerName(d)}). Beende sie zuerst unter Laufende Kosten → Wiederkehrend.`);
+  if (d) throw new BusinessError(`Die Kostenart „${d.kostenart}“ hat schon wiederkehrende Kosten (${dauerName(d)}). Beende sie zuerst unter Kosten → Wiederkehrend.`);
 }
 
 /**

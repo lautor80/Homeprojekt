@@ -68,7 +68,7 @@ export function meineWohnungRoutes(app: App) {
     const erlaubt = vorschau ? [] : eigeneVertraege(await wohnungen(req, o));
     const vs = (await vertraegeLesen(o)).filter((v) => vorschau || erlaubt.includes(v.id)).sort((a, b) => b.beginn.localeCompare(a.beginn));
     const v = q.vertrag ? vs.find((x) => x.id === q.vertrag) : vs.find((x) => x.beginn <= heute) ?? vs[0];
-    if (!v) return leer(q.vertrag ? 'Dieses Mietverhältnis kannst du nicht ansehen.' : vorschau ? 'In diesem Haus gibt es kein Mietverhältnis.' : 'Du bist noch keinem Mietverhältnis zugeordnet. Dein Vermieter holt das unter Haus und Mieter → Zugriff nach.');
+    if (!v) return leer(q.vertrag ? 'Dieses Mietverhältnis kannst du nicht ansehen.' : vorschau ? 'In diesem Haus gibt es kein Mietverhältnis.' : 'Du bist noch keinem Mietverhältnis zugeordnet. Dein Vermieter holt das beim Haus im Reiter Mieter nach.');
 
     const sicht: Wohnbereich = new Set([v.einheit_id]);
     sicht.mietzeiten = new Map([[v.einheit_id, [{ vertrag_id: v.id, von: v.beginn, bis: v.ende }]]]);

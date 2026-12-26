@@ -12,10 +12,11 @@ import { SeitenRahmen } from './SeitenRahmen';
 import { coreRoutes } from './core';
 import { useNavHinweise } from '../navhinweis';
 import { abgeschaltetePfade, behaelterEintraege, navAnordnen, navAufbauen, pfadAbgeschaltet, pfadAusserhalbZeitraum } from './nav';
+import { useNav } from './navDaten';
 import { buendelZuPfad, navBuendeln } from './nav-buendel';
 import { tagAnzeige } from '../datum';
 import { ArbeitsvorratWaechter } from '../arbeitsvorrat';
-import { enabledModules, imKontext } from '../modules';
+import { appAdresse, enabledModules, imKontext } from '../modules';
 import type { NavEntry, RouteDef } from '../platform';
 import { ChangePasswordForm } from '../pages/AuthPages';
 import { toast } from '../toast';
@@ -107,8 +108,8 @@ export function Shell() {
   useEffect(() => glockeMarkieren(shellbarRef.current, neuAnzahl > 0), [neuAnzahl]);
   // Hilfe immer erreichbar (Fragezeichen in der Kopfzeile): Hilfe zur geöffneten App, sonst die App „Hilfe und Videos“
   const [hilfeOffen, setHilfeOffen] = useState<{ videos: HilfeVideo[]; kapitel: KapitelKopf | null } | null>(null);
-  const hilfeHier = hilfe?.videosZurSeite(location.pathname) ?? [];
-  const kapitelHier = hilfe?.kapitelZurSeite(location.pathname) ?? null;
+  const hilfeHier = hilfe?.videosZurSeite(appAdresse(location.pathname)) ?? [];
+  const kapitelHier = hilfe?.kapitelZurSeite(appAdresse(location.pathname)) ?? null;
   const hatHilfeHier = hilfeHier.length > 0 || !!kapitelHier;
   // Push-Nachrichten: Anmeldung dieses Geräts nach dem Anmelden auffrischen (nur wenn der Benutzer sie hier eingeschaltet hat)
   useEffect(() => { void pushAuffrischen(me.user.id); }, [me.user.id]);
@@ -145,7 +146,7 @@ export function Shell() {
   const versionImMenue = versionMenue(me.version, versionStand);
 
   // Navigation: Start, Fachmodule, Administration – gefiltert nach Berechtigung (gleiche Quelle wie die Startseite)
-  const nav = useMemo(() => navAufbauen(modules, can, an), [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nav = useNav(modules, me.user.id, can, an, me);
   // Favoriten (angepinnt und häufig genutzt) als eigene Gruppe direkt unter „Start“
   const { favoriten } = useFavoriten(nav);
   // persönliche Anordnung der Startseite (Reihenfolge, Ordner, ausgeblendete Apps) gilt auch hier
@@ -295,7 +296,7 @@ export function Shell() {
               const C = r.component;
               const zu = pfadAbgeschaltet(r.path, ausPfade) ? pfadAusserhalbZeitraum(modules, r.path, me.aus?.zeitraum) : null;
               const el: ReactElement = zu ? <AusserhalbZeitraum {...zu} /> : pfadAbgeschaltet(r.path, ausPfade) ? <NotFound />
-                : can(r.permission) ? <><Nutzung pfad={r.path} /><SeitenRahmen><C /></SeitenRahmen></> : <NoAccess />;
+                : can(r.permission) ? <><Nutzung pfad={appAdresse(location.pathname) === location.pathname ? r.path : appAdresse(location.pathname)} /><SeitenRahmen><C /></SeitenRahmen></> : <NoAccess />;
               return <Route key={r.path} path={r.path} element={el} />;
             })}
             <Route path="*" element={<NotFound />} />

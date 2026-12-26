@@ -112,7 +112,7 @@ function AbrechnungSeite() {
               { titel: 'Anteil Mieter', rechts: true, wert: (p) => eur(p.anteil), summe: summe((p) => p.anteil) },
             ]} />
             <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', padding: '0.5rem 0.75rem', justifyContent: 'flex-end' }}>
-              <span>Vorauszahlungen geleistet: <b>{eur(a.vorauszahlungen)}</b> <span className="portal-muted">(Soll {eur(a.sollNk)}{!a.festgeschrieben && a.angenommenNk > 0 ? `, davon ${eur(a.angenommenNk)} nur angenommen – vor dem Festschreiben unter Mieteinnahmen bestätigen` : ''})</span></span>
+              <span>Vorauszahlungen geleistet: <b>{eur(a.vorauszahlungen)}</b> <span className="portal-muted">(Soll {eur(a.sollNk)}{!a.festgeschrieben && a.angenommenNk > 0 ? `, davon ${eur(a.angenommenNk)} nur angenommen – vor dem Festschreiben unter Mieteingänge bestätigen` : ''})</span></span>
               <span>Ergebnis: <b>{ergebnisStatus(a.ergebnis)}</b></span>
               {a.p35a > 0 && <span>* davon § 35a EStG: {eur(a.p35a)}</span>}
               <span>{f?.abschlag_ab ? <>Neuer Abschlag ab {dat(f.abschlag_ab)}: <b>{eur(f.abschlag_neu ?? 0)}</b> / Monat</> : <>Kosten je Monat: <b>{eur(a.neuerAbschlag)}</b></>}</span>

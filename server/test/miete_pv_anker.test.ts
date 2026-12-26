@@ -110,6 +110,11 @@ test('Abruf speichert Tage bis gestern, CSV bleibt maßgeblich, Token wird wiede
   const ok = (r: { status: number; body: any }) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
   const [h] = ok(await admin('GET', `${M}/haeuser`));
   const o = h.id as number;
+  // ohne Schalter „Balkonkraftwerk vorhanden“ kein Zugang
+  const aus = await admin('PUT', `${M}/pv/anker`, { email: 'zweit@example.org', passwort: 'geheim' });
+  assert.equal(aus.status, 400);
+  assert.match(JSON.stringify(aus.body), /kein Balkonkraftwerk eingeschaltet/);
+  ok(await admin('PUT', `${M}/objekt`, { bezeichnung: h.bezeichnung, pv: true }));
 
   // ohne Zugang: Fehler; Zugang sichern – Passwort kommt nie zurück
   await assert.rejects(ankerAbrufen(o, { holen: cloud().holen }), /kein Anker-Zugang/);
@@ -178,9 +183,9 @@ test('Anlage gehört zu genau einem Haus; Umzug nimmt Zugang und abgerufene Tage
   assert.equal((await admin('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' })).status, 200);
   const M = '/api/m/miete';
   const ok = (r: { status: number; body: any }) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
-  const [{ id: a }] = await sql`insert into miete.objekt (bezeichnung) values ('Oberthal') returning id`;
-  const [{ id: b }] = await sql`insert into miete.objekt (bezeichnung) values ('Saarlouis') returning id`;
-  const [{ id: c }] = await sql`insert into miete.objekt (bezeichnung) values ('Drittes') returning id`;
+  const [{ id: a }] = await sql`insert into miete.objekt (bezeichnung, pv) values ('Oberthal', true) returning id`;
+  const [{ id: b }] = await sql`insert into miete.objekt (bezeichnung, pv) values ('Saarlouis', true) returning id`;
+  const [{ id: c }] = await sql`insert into miete.objekt (bezeichnung, pv) values ('Drittes', true) returning id`;
   const zugang = { email: 'zweit@example.org', passwort: 'geheim', site_id: 's1', site_name: 'Home' };
   ok(await admin('PUT', `${M}/pv/anker`, zugang, a));
   const doppelt = await admin('PUT', `${M}/pv/anker`, zugang, b);
@@ -198,6 +203,8 @@ test('Anlage gehört zu genau einem Haus; Umzug nimmt Zugang und abgerufene Tage
   assert.deepEqual(dort.map((t: any) => [t.datum, t.erzeugung, t.quelle]), [['2026-04-01', 1, 'anker'], ['2026-04-02', 99, 'csv'], ['2026-04-03', 3, 'anker'], ['2026-04-04', 4, 'anker'], ['2026-04-05', 5, 'anker']]);
   assert.equal(ok(await admin('GET', `${M}/pv/anker`, undefined, a)).zugang, null);
   assert.equal(ok(await admin('GET', `${M}/pv/anker`, undefined, b)).zugang.site_id, 's1');
+  // der Schalter zieht mit; im alten Haus bleibt er an, weil dort noch ein CSV-Tag liegt
+  assert.deepEqual((await sql`select id, pv, pv_seit::text as seit from miete.objekt where id in (${a}, ${b}) order by id`).map((h) => [h.id, h.pv, h.seit]), [[a, true, null], [b, true, '2026-04-01']]);
 
   // Altbestand: dieselbe Anlage an zwei Häusern – kein Abruf; der Umzug löst es auf, der Zugang des Zielhauses bleibt
   await sql`insert into miete.pv_anker (objekt_id, email, passwort, site_id) values (${a}, 'alt@example.org', 'x', 's1')`;

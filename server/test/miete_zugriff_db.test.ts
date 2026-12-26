@@ -105,11 +105,23 @@ test('Zugriff je Haus und Wohnung: Mieter sieht nur seine Wohnung, erfasst seine
   ok(await admin('PUT', `${M}/zugriff/${ottoId}`, { einheiten: [og] }));
   assert.deepEqual(ok(await admin('GET', `${M}/zugriff`)).benutzer.map((u: any) => u.username).sort(), ['nils', 'otto']);
   await sql`delete from miete.zugriff where user_id = ${ottoId}`;
+  // Hausmeister (nur „Zählerstände erfassen“) steht zur Auswahl und ist ohne Eintrag für alle Häuser frei; wer die Vermietung pflegt, nicht
+  for (const [rolle, rechte] of [['HAUSMEISTER', ['miete.ablesung:edit']], ['PFLEGE', ['miete.ablesung:edit', 'miete.stammdaten:edit']]] as const) {
+    await sql`insert into core.roles (id, name) values (${rolle}, ${rolle})`;
+    for (const p of rechte) await sql`insert into core.role_permissions (role_id, permission) values (${rolle}, ${p})`;
+  }
+  ok(await admin('POST', '/api/admin/users', { username: 'hilda', displayName: 'Hilda', password: 'start-passwort', roles: ['HAUSMEISTER'] }));
+  ok(await admin('POST', '/api/admin/users', { username: 'vera', displayName: 'Vera', password: 'start-passwort', roles: ['PFLEGE'] }));
+  const auswahl = ok(await admin('GET', `${M}/zugriff`));
+  assert.deepEqual(auswahl.benutzer.map((u: any) => [u.username, u.liestAb]), [['hilda', true], ['nils', true]]);
+  assert.ok(auswahl.frei.includes('Hilda') && auswahl.frei.includes('Vera') && !auswahl.frei.includes('Nils'));
+  assert.equal(auswahl.eintraege.find((e: any) => e.name === 'Nils').liestAb, true);
   // Wohnung mit Zugriff lässt sich nicht löschen (sonst wäre der Benutzer wieder unbeschränkt)
   assert.equal((await admin('DELETE', `${M}/einheiten/${eg}`, { reason: 'Test' })).status, 400);
 
   // Nils sieht nur Haus 1, nur seine Wohnung, seine Zähler + Hauszähler, sein Mietverhältnis, seine Zahlungen
   assert.deepEqual(ok(await nils('GET', `${M}/haeuser`)).map((h: any) => h.id), [1]);
+  assert.deepEqual(ok(await nils('GET', `${M}/haeuser`))[0].zugriff, { eingeschraenkt: true, ganzesHaus: false, einheiten: [eg] });
   assert.deepEqual(ok(await nils('GET', `${M}/zugriff/ich`)), { eingeschraenkt: true, ganzesHaus: false, einheiten: [eg] });
   assert.deepEqual(ok(await nils('GET', `${M}/einheiten`)).map((e: any) => e.id), [eg]);
   assert.deepEqual(ok(await nils('GET', `${M}/zaehler`)).map((z: any) => z.id).sort(), [zEg, zHaus].sort());

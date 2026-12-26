@@ -4,7 +4,8 @@ import { sql } from '../../../server/src/db.js';
 import { change, requireAuth } from '../../../server/src/auth.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
-import { haeuserFuer, hausId, hausVon } from './haus.js';
+import type { Haus } from './daten.js';
+import { haeuserFuer, hausVon } from './haus.js';
 import { csvDateien } from './zaehler-import.js';
 import { monateAusTagen, trendRechnen } from './trend.js';
 import { PV_FELDER, preisAm, pvZusammenfuehren, type StromPreis } from './pv.js';
@@ -45,11 +46,17 @@ export async function pvTage(o: number) {
     ({ datum: string; geraet: string | null; quelle: 'csv' | 'anker' } & Record<(typeof PV_FELDER)[number], number | null>)[];
 }
 
+/** Haus mit eingeschaltetem Balkonkraftwerk – sonst lägen Werte dort, wo sie niemand sieht */
+export function pvHaus(h: Haus): number {
+  if (!h.pv) throw new BusinessError(`Für „${h.bezeichnung}“ ist kein Balkonkraftwerk eingeschaltet. Schalte es in den Einstellungen des Hauses ein.`);
+  return h.id;
+}
+
 export function pvRoutes(app: App) {
   /** alle Tage des gewählten Hauses mit Ersparnis je Tag (selbst genutzt × Arbeitspreis des Stromvertrags) */
   app.get('/pv', { preHandler: requireAuth(R.display) }, async (req) => {
-    const o = await hausId(req);
-    const [tage, preise] = await Promise.all([pvTage(o), stromPreise(o)]);
+    const haus = await hausVon(req), o = haus.id;
+    const [tage, preise] = await Promise.all([haus.pv ? pvTage(o) : [], stromPreise(o)]);
     let geschaetzt = 0;
     const mit = tage.map((t) => {
       const p = preisAm(preise, t.datum);
@@ -71,7 +78,7 @@ export function pvRoutes(app: App) {
   /** Vorschau: Dateien lesen, mit dem Bestand vergleichen (neu / schon da / abweichend) */
   app.post('/pv/import/vorschau', { preHandler: requireAuth(R.edit) }, async (req) => {
     const { dateien } = dateienBody.parse(req.body);
-    const o = await hausId(req);
+    const o = pvHaus(await hausVon(req));
     const r = pvZusammenfuehren(texte(dateien));
     if (!r.tage.length) throw new BusinessError(r.fehler.join(' ') || 'Keine Tageswerte gefunden.');
     // aus der Anker-Cloud abgerufene Tage ersetzt der Export – sie zählen hier als neu
@@ -89,7 +96,7 @@ export function pvRoutes(app: App) {
   /** Übernahme ins gewählte Haus – importierte Tage bleiben unverändert; aus der Anker-Cloud abgerufene Tage ersetzt der Export (maßgeblich) */
   app.post('/pv/import', { preHandler: requireAuth(R.edit) }, async (req) => {
     const { dateien } = dateienBody.parse(req.body);
-    const o = await hausId(req);
+    const o = pvHaus(await hausVon(req));
     const r = pvZusammenfuehren(texte(dateien));
     if (!r.tage.length) throw new BusinessError(r.fehler.join(' ') || 'Keine Tageswerte gefunden.');
     return change(req, async (tx) => {
@@ -100,13 +107,15 @@ export function pvRoutes(app: App) {
           ${tx.unsafe(PV_FELDER.map((f) => `${f} = excluded.${f}`).join(', '))}, geraet = excluded.geraet, quelle = 'csv', erfasst_am = now() where miete.pv_tage.quelle = 'anker'`;
         neu += x.count;
       }
+      // „In Betrieb seit“ noch leer: der erste Tageswert
+      await tx`update miete.objekt set pv_seit = ${r.tage[0].datum} where id = ${o} and pv_seit is null and (pv_bis is null or pv_bis >= ${r.tage[0].datum})`;
       return { neu, vorhanden: r.tage.length - neu, von: r.tage[0].datum, bis: r.tage[r.tage.length - 1].datum };
     });
   });
 
   /** Kennzahl der Startseiten-Kachel: Erzeugung im laufenden Jahr gegen denselben Zeitraum im Vorjahr (gewähltes Haus, sonst das erste mit Daten) */
   app.get('/pv/kpi', { preHandler: requireAuth(R.display) }, async (req) => {
-    const ids = (await haeuserFuer(req)).map((h) => h.id);
+    const ids = (await haeuserFuer(req)).filter((h) => h.pv).map((h) => h.id);
     let o: number | null = null;
     try { o = (await hausVon(req)).id; } catch { /* kein Haus gewählt */ }
     const [mitDaten] = await sql<{ objekt_id: number }[]>`
