@@ -278,6 +278,8 @@ export function AuftraegeListe() {
   const [vorschlagNr, setVorschlagNr] = useState<string | null>(null);
   // im Dialog etwas abgelegt: die Liste (Belege je Auftrag) erst beim Schließen einmal neu laden, nicht nach jeder Aktion
   const dialogGeaendert = useRef(false);
+  const dialogOffen = useRef(false);
+  dialogOffen.current = vorschlagNr != null;
   const [bestaetigenFrage, setBestaetigenFrage] = useState<{ ok: AuftragVorschlag[]; pruefen: AuftragVorschlag[] } | null>(null);
   const vorschlaegeNeu = useCallback(async () => {
     if (!mitPosteingang) return;
@@ -696,7 +698,8 @@ export function AuftraegeListe() {
       setError((e as Error).message);
     } finally {
       setBestaetigung(null);
-      setAuswahl(new Set());
+      // nur die bestätigten Aufträge abwählen – währenddessen kann schon anderes markiert sein
+      setAuswahl(new Set([...merk.auswahl].filter((nr) => !l.some((v) => v.auftragsnr === nr))));
       await Promise.all([vorschlaegeNeu(), lade()]);
     }
   }
@@ -1032,9 +1035,14 @@ export function AuftraegeListe() {
 
       {vorschlagNr && (
         <Suspense fallback={null}>
-          <VorschlagDialog auftragsnr={vorschlagNr} vorschlaege={je.get(vorschlagNr) ?? []} schwelle={vorschlaege.schwelle}
+          <VorschlagDialog key={vorschlagNr} auftragsnr={vorschlagNr} vorschlaege={je.get(vorschlagNr) ?? []} schwelle={vorschlaege.schwelle}
                            onClose={() => { setVorschlagNr(null); if (dialogGeaendert.current) { dialogGeaendert.current = false; void lade(); } }}
-                           onGeaendert={() => { dialogGeaendert.current = true; void vorschlaegeNeu(); }} />
+                           onGeaendert={() => {
+                             void vorschlaegeNeu();
+                             // Ablage erst nach dem Schließen fertig: gleich neu laden, sonst beim Schließen des offenen Dialogs
+                             if (dialogOffen.current) dialogGeaendert.current = true; else void lade();
+                           }}
+                           onFehler={setError} />
         </Suspense>
       )}
       <ConfirmDialog open={!!bestaetigenFrage} title="Vorschläge aus dem Posteingang bestätigen" confirmText="Bestätigen und ablegen"

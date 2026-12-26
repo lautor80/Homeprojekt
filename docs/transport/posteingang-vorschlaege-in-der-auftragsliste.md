@@ -13,6 +13,13 @@ automatisch abgelegt; bestätigt wird wie bisher von einem Menschen – nur ohne
   (= alle offenen Dateien, wie „Ablage bestätigen“); bei Ablageziel *lokal* danach `eingangInOrdner()` je Auftrag. Ausgelassen:
   vorgemerkte E-Mails, Firmierungswarnung (alt/unklar), E-Mails ohne Datei (`hinderungsgrund()` in `web/eingang/auftragsvorschlag.ts`).
 
+**Ablage im Hintergrund (26.12.2026):** Eine Ablage läuft weiter, wenn man die E-Mail schon verlassen hat. Früher schloss sie beim
+Fertigwerden den inzwischen für den nächsten Auftrag geöffneten Dialog. Jetzt frischt sie nur noch die Listen auf (`useLebt()` in
+`web/eingang/lebt.ts`, ein Dialog je Auftrag über `key`); Fehler erscheinen mit Betreff als Kurzmeldung und in der Auftragsliste. Im
+Posteingang gilt dasselbe: gerechnet wird mit der Ansicht, die beim Fertigwerden offen ist, die gesammelte Übergabe lädt eine andere
+offene E-Mail nicht neu, und „Auftrag daraus anlegen“ springt nicht mehr weg, wenn man die E-Mail verlassen hat. Browser-Test:
+`e2e/tests/euroflex-ablage-hintergrund.spec.ts`.
+
 **Performance:** eigene schlanke Abfrage `GET /eingang/vorschlaege` (nur Kopfdaten, Index `eing_vorgaenge_status_idx`), getrennt von
 den Listenzeilen geladen – die Liste wartet nie darauf. Die Marke liest die Vorschläge über einen React-Kontext (Spalten werden nicht
 neu gebaut), der Dialog ist ein eigenes, erst beim Klick geladenes Stück (`nachSeite`), die Auftragsauswahl im Dialog wird erst beim
