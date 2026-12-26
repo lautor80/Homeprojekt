@@ -4,7 +4,7 @@ import { FussLeiste } from './DialogFuss';
 import { PdfDialog } from './PdfDialog';
 import './hilfe.css';
 import { useHilfe } from '../hilfeKontext';
-import { appAdresse } from '../modules';
+import { appAdresse } from '../appAdresse';
 import { hinweisSchluessel, type HilfeVideo } from '../hilfe';
 import type { KapitelKopf } from '../handbuch';
 import { HandbuchDialog } from './Handbuch';

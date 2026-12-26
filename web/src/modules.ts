@@ -1,4 +1,5 @@
 import type { WebModule } from './platform';
+import { appAdressenAus } from './appAdresse';
 import { bausteinImKontext, modulAusPfad } from './modul-pfad';
 
 // ---------------------------------------------------------------------------
@@ -12,6 +13,7 @@ import miete from '@modules/miete/web';
 import wca from '@modules/wca/web';
 
 const available: WebModule[] = [beispiel, transport, tco, miete, wca];
+appAdressenAus(available);
 
 export function enabledModules(ids: string[]): WebModule[] {
   return available.filter((m) => ids.includes(m.id));
@@ -22,6 +24,4 @@ export const allModules = (): WebModule[] => available;
 
 /** Modul der Seite (Kontext für Paperless-Suche, Ablagefeld …) – reine Logik in modul-pfad.ts */
 export const modulVonPfad = (pfad: string): string | null => modulAusPfad(pfad, available.map((m) => m.id));
-/** App, zu der eine Adresse gehört (WebModule.appPfad), sonst die Adresse selbst */
-export const appAdresse = (pfad: string): string => { for (const m of available) { const a = m.appPfad?.(pfad); if (a) return a; } return pfad; };
 export const imKontext = (modulId: string, pfad: string): boolean => bausteinImKontext(modulId, pfad, available.map((m) => m.id));
