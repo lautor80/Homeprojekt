@@ -177,16 +177,17 @@ Beim **Aufschlag** wählst du **Gerade**, **Slice** oder **Kick** und tippst ins
 
 - **So geht es:** Spielart **Coaching**, **Gegner**, **Platz** und **Länge** wählen, **Coaching starten**. Vor jedem Schlag zeigt der Coach die Ampel, die Zielzonen und bis zu drei Empfehlungen mit Begründung. Ein Klick auf eine Empfehlung wählt sie.
 
-### Der Coach auf dem Handy
+### Auf dem Handy
 
-![Handy: Die Ampel des Coachs steht klein oben rechts, die Empfehlung in einer Zeile über der Schlagwahl, der Platz bleibt frei](bilder/tennissimulator-handy.png)
+![Handy: Spielstand, Knöpfe und Ampel stehen über dem Platz, Empfehlung und Schlagwahl darunter, der Platz bleibt frei](bilder/tennissimulator-handy.png)
 
+- **Freier Platz:** Auf dem Handy liegt nichts über dem Platz. Spielstand, Knöpfe und die Ampel des Coachs stehen darüber, Empfehlung, Rückmeldung („Gut getroffen“, „Zu spät“) und Schlagwahl darunter.
+- **Mehr Fläche:** Sobald du spielst, rollt die Seite nach oben und der Platz füllt den Bildschirm. Untertitel und Stadion-Schalter der Club-Tour weichen so lange.
 - **Blick:** Im Hochformat siehst du den Platz steil von oben. So ist die gegnerische Hälfte groß genug zum Antippen.
-- **Ampel:** Auf dem Handy zeigt der Coach nur die Ampel oben rechts. So bleibt der Platz frei und du kannst dein Ziel antippen.
-- **Mehr lesen:** Tippe auf die Ampel. Dann klappt der Text mit Aufgabe und Schwerpunkt auf. Ein zweites Tippen klappt ihn wieder zu.
+- **Ampel:** Der Coach zeigt nur die Ampel. Tippst du darauf, klappt der Text mit Aufgabe und Schwerpunkt auf. Ein zweites Tippen klappt ihn wieder zu.
 - **Empfehlung:** Mit dem Lampen-Knopf stehen bis zu zwei Empfehlungen in einer Zeile über der Schlagwahl. Antippen spielt sie.
-
-- **Danach:** Nach jedem Schlag steht links die Bewertung mit Begründung, am Ende die Auswertung.
+- **Treffen:** Der Knopf **Treffen** steht rechts unten neben dem Platz.
+- **Vollbild:** Den Knopf gibt es auf dem Handy nicht, der Platz füllt den Bildschirm von selbst.
 
 ### Match
 

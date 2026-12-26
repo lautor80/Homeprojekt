@@ -302,7 +302,8 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
       <div className="tco-tennis__knoepfe">
         {opt.modus !== 'match' && <Button icon="lightbulb" design={tipp ? 'Emphasized' : 'Default'} tooltip="Zielzonen und Empfehlung des Coachs ein- oder ausblenden (T)" accessibleName="Tipp des Coachs" onClick={() => setTipp(!tipp)} />}
         <Button icon={pause ? 'play' : 'pause'} tooltip={pause ? 'Weiter (P)' : 'Pause (P)'} accessibleName="Pause" onClick={() => setPause(!pause)} />
-        <Button icon={document.fullscreenElement ? 'exit-full-screen' : 'full-screen'} tooltip="Vollbild" accessibleName="Vollbild" onClick={vollbild} />
+        {/* Handy: Der Platz füllt den Bildschirm schon, das iPhone kennt kein Vollbild für Seitenteile – der Knopf würde nur dem Spielstand den Platz nehmen */}
+        {document.fullscreenEnabled && !klein && <Button icon={document.fullscreenElement ? 'exit-full-screen' : 'full-screen'} tooltip="Vollbild" accessibleName="Vollbild" onClick={vollbild} />}
         <Button icon="decline" tooltip={lektion ? 'Anleitung beenden' : 'Spiel beenden'} accessibleName={lektion ? 'Anleitung beenden' : 'Spiel beenden'} onClick={onAbbruch} />
       </div>
 
@@ -342,7 +343,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
       {hud.meldung && !hud.ende && <div className="tco-tennis__meldung">{hud.meldung}</div>}
       {/* Schwierigkeitsgrad: loslaufen, treffen, Rückmeldung */}
       {hud.laufen && !hud.ende && !pause && <div className="tco-tennis__hinweis tco-tennis__hinweis--los" role="status">Lauf los: Tippe auf deine Hälfte, auf die Seite des Balls{klein ? '' : ' (Pfeiltasten)'}</div>}
-      {hud.warnung && hud.amZug && !hud.ende && <div className="tco-tennis__hinweis tco-tennis__hinweis--warnung" role="alert">Außerhalb des Schwerpunkts: {hud.warnung}. Ändere Schlag oder Ziel, sonst ist der Punkt weg.</div>}
+      {hud.warnung && hud.amZug && !hud.ende && <div className="tco-tennis__hinweis tco-tennis__hinweis--warnung" role="alert">Außerhalb des Schwerpunkts: {hud.warnung}. {klein ? 'Sonst ist der Punkt weg.' : 'Ändere Schlag oder Ziel, sonst ist der Punkt weg.'}</div>}
       {!hud.ende && !hud.amZug && !hud.laufen && (hud.treff || hud.lauf) && (
         <div className="tco-tennis__hinweis tco-tennis__hinweis--guete" role="status" data-gut={hud.treff ? hud.treff === 'perfekt' || hud.treff === 'gut' : hud.lauf === 'frueh' || hud.lauf === 'gut'}>{hud.treff ? TREFF_NAME[hud.treff] : LAUF_NAME[hud.lauf!]}</div>
       )}

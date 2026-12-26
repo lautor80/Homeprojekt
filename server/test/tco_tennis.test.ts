@@ -16,6 +16,7 @@ import type { Punkt } from '../../modules/tco/web/tennis/logik/ablauf.js';
 import { grosserPunkt, neuerStand, punkt, punkteText } from '../../modules/tco/web/tennis/logik/zaehlen.js';
 import { zusammen } from '../../modules/tco/web/tennis/speicher.js';
 import { TON_DATEIEN, aufsprungKlang, schlagKlang } from '../../modules/tco/web/tennis/tonRegeln.js';
+import { HOCH_KAMERA, HOCH_OBEN, HOCH_UNTEN, hochSicht } from '../../modules/tco/web/tennis/logik/hochkant.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -590,4 +591,20 @@ test('Ton: jede Aufnahme liegt vor (kurz, Mono, WAV), steht mit Quelle in LIZENZ
   assert.ok(schlagKlang(25, { art: 'topspin', rahmen: true }).rate < schlagKlang(25, { art: 'topspin' }).rate, 'Rahmentreffer klingt tiefer');
   assert.ok(aufsprungKlang('sand').tiefpass > 0 && aufsprungKlang('hart').tiefpass === 0, 'Sand dumpfer als Hartplatz');
   for (const b of ['sand', 'halle', 'hart'] as const) assert.ok(aufsprungKlang(b).laut < schlagKlang(25).laut, 'Aufsprung leiser als der Schlag');
+});
+
+test('Hochformat: Der Platz liegt zwischen den Einblendungen oben und unten und passt in die Breite', () => {
+  // Bildhöhe eines Punktes am Boden (0 = oben, 1 = unten) und halbe Bildbreite in Metern an dieser Stelle
+  const lage = (b: number, h: number, z: number) => {
+    const s = hochSicht(b, h, HOCH_OBEN, HOCH_UNTEN), t = Math.tan((s.fov * Math.PI) / 360);
+    const neigung = Math.atan2(HOCH_KAMERA.y, HOCH_KAMERA.z - s.blickZ), e = Math.atan2(HOCH_KAMERA.y, HOCH_KAMERA.z - z);
+    const tief = Math.hypot(HOCH_KAMERA.y, HOCH_KAMERA.z - z) * Math.cos(neigung - e);
+    return { y: (1 - Math.tan(neigung - e) / t) / 2, halb: tief * t * (b / h) };
+  };
+  for (const [b, h] of [[342, 452], [342, 540], [366, 620], [390, 700], [600, 640]]) {
+    const fern = lage(b, h, -11.885), nah = lage(b, h, 11.885);
+    assert.ok(fern.y * h >= HOCH_OBEN - 1, `${b}×${h}: gegnerische Grundlinie liegt unter dem oberen Streifen (${Math.round(fern.y * h)} px)`);
+    assert.ok(nah.y * h <= h - HOCH_UNTEN + 1, `${b}×${h}: eigene Grundlinie liegt über dem unteren Streifen (${Math.round(nah.y * h)} px)`);
+    assert.ok(nah.halb >= 5.5 && fern.halb >= 5.5, `${b}×${h}: das Doppelfeld passt in die Breite`);
+  }
 });

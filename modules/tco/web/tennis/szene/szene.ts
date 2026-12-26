@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { BREITE, LAENGE, PFOSTEN, type BelagId, type Punkt2, type Punkt3 } from '../logik/platz';
 import type { Zone } from '../logik/coach';
+import { HOCH_KAMERA, HOCH_OBEN, HOCH_UNTEN, hochSicht } from '../logik/hochkant';
 import type { Aussehen } from '../tour/regeln';
 import { Figur, farbenAus, type FigurFarben, type FigurZustand } from './figur';
 import { FigurEinfach } from './figurEinfach';
@@ -41,7 +42,7 @@ export class Szene {
   private belag: BelagId = 'sand';
   /** Nachbearbeitung (Lichtschein) nur im Stadion am Abend */
   private glanz: EffectComposer | null = null; private masse: [number, number] = [2, 2];
-  private blickX = 0; private blickZ = 0; private zeit = 0; private hoch = false;
+  private blickX = 0; private blickZ = 0; private zeit = 0; private hoch = false; private hochZ = 2.5;
 
   /** `aussehen`: je Seite das Aussehen eines Tour-Spielers; ohne Angabe die Standardfiguren des Simulators */
   constructor(canvas: HTMLCanvasElement, belag: BelagId, verein: string, links: [boolean, boolean], aussehen: [Aussehen | null, Aussehen | null] = [null, null]) {
@@ -127,8 +128,8 @@ export class Szene {
     const a = b / Math.max(1, h);
     this.hoch = a < 1;
     this.kamera.aspect = a;
-    // Hochformat (Handy): steil von oben, damit die gegnerische Hälfte groß genug zum Antippen ist
-    if (a < 1) { this.kamera.fov = 56; this.kamera.position.set(0, 30, 20); }
+    // Hochformat (Handy): steil von oben, der Platz liegt genau im freien Streifen zwischen den Einblendungen oben und unten
+    if (a < 1) { const sicht = hochSicht(b, h, HOCH_OBEN, HOCH_UNTEN); this.kamera.fov = sicht.fov; this.hochZ = sicht.blickZ; this.kamera.position.set(0, HOCH_KAMERA.y, HOCH_KAMERA.z); }
     else if (this.tv) { this.kamera.fov = a > 1.9 ? 26 : 30; this.kamera.position.set(0, 6.6, 26.5); }
     else { this.kamera.fov = a > 1.9 ? 30 : 34; this.kamera.position.set(0, 9.6, 28); }
     this.kamera.updateProjectionMatrix();
@@ -214,7 +215,7 @@ export class Szene {
     } else {
       this.blickX += ((b.ball.x * 0.16 + b.figuren[0].x * 0.1) - this.blickX) * Math.min(1, dt * 2.5);
       this.kamera.position.x = this.blickX * 1.4;
-      this.kamera.lookAt(this.blickX, 0, this.hoch ? 2.5 : 2.2);
+      this.kamera.lookAt(this.blickX, 0, this.hoch ? this.hochZ : 2.2);
     }
     if (this.glanz) this.glanz.render(); else this.renderer.render(this.szene, this.kamera);
   }
