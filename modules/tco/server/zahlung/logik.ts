@@ -38,6 +38,8 @@ export interface Cfg {
   rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null;
   /** Gutschein-Kauf per Bestellung mit Überweisung (GiroCode) – unabhängig von SumUp/PayPal */
   gutschein_ueberweisung: boolean;
+  /** E-Mails an den Käufer: Zahlungsdaten nach der Bestellung, Gutschein nach dem Zahlungseingang (gutschein/mail.ts) */
+  gutschein_mail: boolean;
   /** Vorkasse für Hallenbuchungen von Hallennutzern ohne Mitgliedschaft (platz/vorkasse.ts) und Zahlungsfrist in Minuten */
   vorkasse: VorkasseArt; vorkasse_minuten: number;
   /** Vorkasse für alle Buchenden (auch Mitglieder), die in diesem Zeitraum buchen – beide leer = aus (Tage als JJJJ-MM-TT) */
@@ -51,11 +53,11 @@ export type SumupBuchung = 'SOFORT' | 'AUSZAHLUNG';
 export const ANBIETER: Anbieter[] = ['SUMUP', 'PAYPAL'];
 
 export async function cfgLesen(db: Db): Promise<Cfg> {
-  const [c] = await db`select sumup_aktiv, paypal_aktiv, konto_sumup, konto_paypal, rechnung, gutschein, veranstaltung, gutschein_ueberweisung,
+  const [c] = await db`select sumup_aktiv, paypal_aktiv, konto_sumup, konto_paypal, rechnung, gutschein, veranstaltung, gutschein_ueberweisung, gutschein_mail,
                               vorkasse, vorkasse_minuten, vorkasse_alle_von::text as vorkasse_alle_von, vorkasse_alle_bis::text as vorkasse_alle_bis, vorkasse_wahl, sumup_buchung, gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
   return {
     sumup_aktiv: !!c?.sumup_aktiv, paypal_aktiv: !!c?.paypal_aktiv, konto_sumup: condense(c?.konto_sumup ?? '') || null, konto_paypal: condense(c?.konto_paypal ?? '') || null,
-    rechnung: c?.rechnung ?? true, gutschein: c?.gutschein ?? false, veranstaltung: c?.veranstaltung ?? true, gutschein_ueberweisung: c?.gutschein_ueberweisung ?? true,
+    rechnung: c?.rechnung ?? true, gutschein: c?.gutschein ?? false, veranstaltung: c?.veranstaltung ?? true, gutschein_ueberweisung: c?.gutschein_ueberweisung ?? true, gutschein_mail: !!c?.gutschein_mail,
     gutschein_min: Number(c?.gutschein_min ?? 10), gutschein_max: Number(c?.gutschein_max ?? 300), hinweis: c?.hinweis ?? null,
     vorkasse: (c?.vorkasse as VorkasseArt | undefined) ?? 'AUS', vorkasse_minuten: Number(c?.vorkasse_minuten ?? 30),
     vorkasse_alle_von: c?.vorkasse_alle_von ?? null, vorkasse_alle_bis: c?.vorkasse_alle_bis ?? null, vorkasse_wahl: !!c?.vorkasse_wahl,
@@ -89,7 +91,7 @@ export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
   if (alleVon && alleBis && alleBis < alleVon) throw new BusinessError('Vorkasse für alle: „bis“ liegt vor „von“ – bitte den Zeitraum prüfen.');
   if ((vorkasse !== 'AUS' || alleVon || alleBis || wahl) && !c.sumup_aktiv && !c.paypal_aktiv) throw new BusinessError('Vorkasse braucht einen eingeschalteten Anbieter (SumUp oder PayPal) – sonst kann niemand bezahlen.');
   await tx`update tco.oz_cfg set sumup_aktiv = ${c.sumup_aktiv}, paypal_aktiv = ${c.paypal_aktiv}, konto_sumup = ${konto_sumup}, konto_paypal = ${konto_paypal},
-             rechnung = ${c.rechnung}, gutschein = ${c.gutschein}, veranstaltung = ${c.veranstaltung}, gutschein_ueberweisung = ${c.gutschein_ueberweisung},
+             rechnung = ${c.rechnung}, gutschein = ${c.gutschein}, veranstaltung = ${c.veranstaltung}, gutschein_ueberweisung = ${c.gutschein_ueberweisung}, gutschein_mail = ${!!c.gutschein_mail},
              gutschein_min = ${c.gutschein_min}, gutschein_max = ${c.gutschein_max}, hinweis = ${c.hinweis?.trim() || null},
              vorkasse = ${vorkasse}, vorkasse_minuten = ${minuten}, vorkasse_alle_von = ${alleVon}, vorkasse_alle_bis = ${alleBis}, vorkasse_wahl = ${wahl}, sumup_buchung = ${sumupBuchung} where id = 1`;
 }
@@ -444,6 +446,7 @@ async function abschliessen(tx: Db, z: Zeile, o: { nachtrag?: boolean } = {}): P
   }
   const g = await fi([{ gkonto: gs.konto as string, betrag: z.betrag, text: `Verkauf ${gs.nummer}` }]);
   await tx`update tco.oz_zahlungen set daten = daten || ${tx.json({ gutschein_id: id } as never)} where id = ${z.id}`;
+  await (await import('../gutschein/mail.js')).gueltigVormerken(tx, id);
   return { internenr: g.internenr, ergebnis: `${artText(d.art, d.wert)} ${gs.nummer} ausgestellt${folgt}` };
 }
 

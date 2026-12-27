@@ -224,6 +224,13 @@ Ansehen braucht *Gutscheine und Zehnerkarten ansehen*, alles andere *Gutscheine 
 - **Wer darf:** alle, die Gutscheine ansehen dürfen.
 - **Danach:** ändert nur die Anzeige. Mit dem Symbol **Variante sichern** merkst du dir die Auswahl.
 
+### Zahlungsdaten per E-Mail senden
+- **So geht es:** eine unbezahlte Bestellung öffnen → **Zahlungsdaten per E-Mail senden** → **Senden**. Daneben steht, wann die E-Mail zuletzt hinausging.
+- **Wer darf:** wie Ausstellen.
+- **Danach:** Der Käufer bekommt IBAN, Betrag, Verwendungszweck und die Rechnung als PDF mit QR-Code. Das geht auch, wenn die automatischen E-Mails ausgeschaltet sind, und beliebig oft bis zur Zahlung. Fehlt die E-Mail-Adresse des Käufers, ist der Knopf gesperrt.
+
+![Unbezahlte Bestellung mit dem Knopf „Zahlungsdaten per E-Mail senden“ (erfundene Angaben)](bilder/gutschein-bestellmail.png)
+
 ### Versand vermerken / zurücknehmen
 - **So geht es:** Gutschein öffnen → **Heute versendet** bzw. **Versandvermerk zurücknehmen**.
 - **Wer darf:** wie Ausstellen.
@@ -247,7 +254,7 @@ Ansehen braucht *Gutscheine und Zehnerkarten ansehen*, alles andere *Gutscheine 
 ## Gut zu wissen
 
 - Jede Person hat höchstens einen Schlüssel. Den Stand siehst du auch im Mitgliederstamm, geändert wird er nur hier.
-- Bestellungen der Mitglieder (unter [Meine Gutscheine](kapitel:tco-meine-gutscheine)) stehen mit Stand „bestellt“, bis die Zahlung eingeht.
+- Bestellungen der Mitglieder (unter [Meine Gutscheine](kapitel:tco-meine-gutscheine)) stehen mit Stand „bestellt“, bis die Zahlung eingeht. Sind die E-Mails unter **Einstellungen → Finanzen → Online-Zahlung** eingeschaltet, bekommt der Käufer die Zahlungsdaten sofort und den Gutschein mit Code nach der Zahlung; der Versand ist dann schon vermerkt.
 - Auf schon versendeten Rechnungen bleibt die Einlösung auch nach einem Storno bestehen.
 - Den Preis der Zehnerkarte pflegst du unter [Produkte und Preise](kapitel:tco-konten-produkte).
 

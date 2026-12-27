@@ -204,7 +204,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
     const tagOderLeer = z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.').nullish());
     const c = z.object({
       sumup_aktiv: ja, paypal_aktiv: ja, konto_sumup: z.string().trim().max(20).nullish(), konto_paypal: z.string().trim().max(20).nullish(),
-      rechnung: ja, gutschein: ja, veranstaltung: ja, gutschein_ueberweisung: ja.default(true), gutschein_min: z.coerce.number().positive().max(5000), gutschein_max: z.coerce.number().positive().max(5000),
+      rechnung: ja, gutschein: ja, veranstaltung: ja, gutschein_ueberweisung: ja.default(true), gutschein_mail: ja.default(false), gutschein_min: z.coerce.number().positive().max(5000), gutschein_max: z.coerce.number().positive().max(5000),
       hinweis: z.string().max(500).nullish(),
       vorkasse: z.enum(['AUS', 'ERSTKUNDEN', 'EXTERN']).default('AUS'), vorkasse_minuten: z.coerce.number().int().min(10).max(1440).default(30),
       vorkasse_alle_von: tagOderLeer, vorkasse_alle_bis: tagOderLeer, vorkasse_wahl: ja.default(false),

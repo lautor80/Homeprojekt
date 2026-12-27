@@ -95,6 +95,7 @@ export async function bestellungBezahlt(tx: Db, rgnr: string, datum: string): Pr
   const fuer = g.adrnr as string | null;
   await tx`update tco.gs_gutscheine set status = 'AUSGESTELLT', adrnr = null, bezahlt_am = ${datum} where id = ${g.id}`;
   if (fuer) await anPerson(tx, { ...g, status: 'AUSGESTELLT', adrnr: null }, fuer, 'Zahlungseingang');
+  await (await import('./mail.js')).gueltigVormerken(tx, Number(g.id));
   return `Gutschein ${g.nummer} ist bezahlt und jetzt gültig${fuer ? ' (dem Käufer gutgeschrieben)' : ''}.`;
 }
 
@@ -103,7 +104,7 @@ export async function bestellungOffen(tx: Db, rgnr: string): Promise<void> {
   const [g] = await tx`select id, status, adrnr, (select count(*) from tco.gs_bewegungen b where b.gutschein_id = g.id)::int as n
                          from tco.gs_gutscheine g where rgnr_txt = ${rgnr} and status in ('AUSGESTELLT', 'EINGELOEST')`;
   if (!g || g.n > 0) return;
-  await tx`update tco.gs_gutscheine set status = 'BESTELLT', bezahlt_am = null, inhaber = null, eingeloest_am = null, eingeloest_von = null where id = ${g.id}`;
+  await tx`update tco.gs_gutscheine set status = 'BESTELLT', bezahlt_am = null, mail_ab = null, inhaber = null, eingeloest_am = null, eingeloest_von = null where id = ${g.id}`;
 }
 
 /**

@@ -29,7 +29,7 @@ import { DIALOG_BREITE } from '@core/geraet';
  */
 interface Zehnerkarte { prod_key: string | null; text: string | null; preis: number | null; konto: string | null }
 interface Daten { gutscheine: Gutschein[]; einstellung: { konto: string | null; theke: boolean; zehnerkarte: Zehnerkarte }; pflege: boolean; zahlarten: string[]; gueltig_bis: string; personen: { adrnr: string; name: string }[] }
-interface Detail extends Gutschein { code: string | null; bewegungen: { rgnr: string; menge: number; betrag: number; am: string; rg_status: string }[] }
+interface Detail extends Gutschein { code: string | null; bestellmail?: { an: string | null; am: string | null }; bewegungen: { rgnr: string; menge: number; betrag: number; am: string; rg_status: string }[] }
 /** Reihenfolge beim Sortieren nach Fortschritt: wie die Schritte, innerhalb von „gespielt“ nach Prozent */
 const RANG = Object.keys(FORTSCHRITT);
 const rang = (g: Gutschein) => RANG.indexOf(g.fortschritt.status) * 1000 + g.fortschritt.prozent;
@@ -48,6 +48,7 @@ export function Gutscheine() {
   const [offen, setOffen] = useState<Detail | null>(null);
   const [pdf, setPdf] = useState<{ id: number; titel: string } | null>(null);
   const [storno, setStorno] = useState<Gutschein | null>(null);
+  const [mail, setMail] = useState<Detail | null>(null);
   const [konto, setKonto] = useState<string | null>(null);
   const [theke, setTheke] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -186,6 +187,7 @@ export function Gutscheine() {
                   {d.pflege && offen.status !== 'STORNIERT' && <Button design="Transparent" disabled={busy} onClick={() => setStorno(offen)}>Stornieren</Button>}
                   <Button design="Transparent" onClick={() => setOffen(null)}>Schließen</Button>
                 </>} />}>
+          {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
           <div className="gs-detail"><FortschrittAnzeige g={offen} /></div>
           <div className="as-kpis" style={{ marginBottom: '1rem' }}>
             <div className="as-kpi"><span>Wert</span><b>{menge(offen.art, offen.wert)}</b><small>Preis {eur(offen.preis)}</small></div>
@@ -204,6 +206,12 @@ export function Gutscheine() {
               Bestellt, aber noch nicht bezahlt – gültig wird der Gutschein, sobald die Zahlung im FI-Beleg der Rechnung {offen.rgnr} zugeordnet ist (Bankimport erkennt die Rechnungsnummer).
               Kommt keine Zahlung, die Bestellung stornieren – die Rechnung wird ausgebucht.
             </MessageStrip>
+          )}
+          {offen.bestellmail && (
+            <div className="hh-leiste" style={{ alignItems: 'center' }}>
+              <Button icon="email" disabled={busy || !offen.bestellmail.an} onClick={() => setMail(offen)}>Zahlungsdaten per E-Mail senden</Button>
+              <Text className="portal-muted">{!offen.bestellmail.an ? 'Zum Käufer ist keine E-Mail-Adresse hinterlegt.' : offen.bestellmail.am ? `zuletzt gesendet am ${dat(new Date(offen.bestellmail.am).toLocaleDateString('sv-SE'))}` : 'noch nicht gesendet'}</Text>
+            </div>
           )}
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
             {[offen.kaeufer && `Käufer ${offen.kaeufer}`, offen.fuer && `für ${offen.fuer}`, offen.von && `von ${offen.von}`, `Erlöskonto ${offen.konto}`, offen.bezahlt_am ? `bezahlt am ${dat(offen.bezahlt_am)} (${ZAHLART_TEXT[offen.zahlart ?? ''] ?? '–'})` : 'Zahlung nicht vermerkt'].filter(Boolean).join(' · ')}
@@ -255,6 +263,9 @@ export function Gutscheine() {
       <ConfirmDialog open={!!storno} title="Gutschein stornieren" askReason confirmText="Stornieren" danger
                      text={storno ? `${storno.art_text} ${storno.nummer} stornieren? Der Rest (${menge(storno.art, storno.rest)}) verfällt; was auf festen Rechnungen schon verrechnet ist, bleibt.` : ''}
                      onConfirm={(g) => { const s = storno!; setStorno(null); lauf(() => api.post<{ text: string }>(`${GS}/${s.id}/storno`, { grund: g })); }} onCancel={() => setStorno(null)} />
+      <ConfirmDialog open={!!mail} title="Zahlungsdaten senden" confirmText="Senden"
+                     text={mail ? `${mail.art_text} ${mail.nummer}: Zahlungsdaten und Rechnung ${mail.rgnr} per E-Mail an ${mail.bestellmail?.an} senden?` : ''}
+                     onConfirm={() => { const m = mail!; setMail(null); lauf(() => api.post<{ text: string }>(`${GS}/${m.id}/bestellmail`, {})); }} onCancel={() => setMail(null)} />
       {pdf && <PdfDialog url={`${GS}/${pdf.id}/pdf`} title={`Gutschein ${pdf.titel}`} filename={`Gutschein ${pdf.titel}.pdf`} onClose={() => setPdf(null)} />}
     </AppPage>
   );

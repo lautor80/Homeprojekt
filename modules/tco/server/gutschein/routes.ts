@@ -4,6 +4,7 @@ import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { betragOpt } from '../haushalt/routes.js';
+import { still } from '../platz/benachrichtigung.js';
 import { ichLesen } from '../platz/logik.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
@@ -12,6 +13,7 @@ import {
 } from './logik.js';
 import { bestellen, rechnungAblegen, stornoMelden, ueberweisung } from './bestellung.js';
 import { cfgLesen as ozCfg } from '../zahlung/logik.js';
+import { bestellmailSenden, bestellmailStand, bestelltMelden } from './mail.js';
 import { gutscheinPdf, gutscheinTitel } from './pdf.js';
 import { gueltigBisVorschlag } from './regeln.js';
 import { heute } from '../format.js';
@@ -73,6 +75,8 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     const [g] = await DB`select rgnr_txt from tco.gs_gutscheine where id = ${r.id}`;
     const warn = await rechnungAblegen(DB, g.rgnr_txt as string, (fn) => change(req, fn, { action: 'RECHNUNG_DRUCKEN' }));
     if (warn.length) req.log.warn({ gutschein: r.id, warnungen: warn }, 'Gutschein-Bestellung: Ablage der Rechnung');
+    // Zahlungsdaten und Rechnung per E-Mail (Einstellung) – die Antwort wartet nicht darauf
+    still(() => bestelltMelden(DB, r.id));
     return { ...(await meine(req)), text: r.text, ueberweisung: r.ueberweisung };
   });
   /** Überweisungsdaten (GiroCode) einer noch offenen Bestellung – nur für den Käufer */
@@ -127,7 +131,9 @@ export async function gutscheinRoutes(app: FastifyInstance) {
   app.get('/gutscheine/:id', lesen, async (req) => {
     const g = await gutscheinLesen(DB, pId.parse(req.params).id);
     // der Einlösecode ist wie Bargeld: nur wer ausstellen darf, sieht ihn – und erst, wenn der Gutschein bezahlt ist (wie das PDF)
-    return can(req, P_GS.edit) && g.status !== 'BESTELLT' && g.status !== 'STORNIERT' ? g : { ...g, code: null };
+    if (!can(req, P_GS.edit)) return { ...g, code: null };
+    if (g.status === 'BESTELLT') return { ...g, code: null, bestellmail: await bestellmailStand(DB, g.id) };
+    return g.status === 'STORNIERT' ? { ...g, code: null } : g;
   });
   /** Gutschein als PDF – enthält den Einlösecode, darum nur mit dem Recht zum Ausstellen */
   app.get('/gutscheine/:id/pdf', pflege, async (req, reply) => {
@@ -147,6 +153,11 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     const b = z.object({ bezahlt_am: datum.nullable(), zahlart: z.enum(ZAHLARTEN).nullable() }).parse(req.body);
     await change(req, (tx) => zahlungVermerken(tx, id, b), { action: 'GS_ZAHLUNG' });
     return { text: b.bezahlt_am ? 'Zahlung vermerkt.' : 'Vermerk zurückgenommen.' };
+  });
+  /** Zahlungsdaten und Rechnung einer unbezahlten Bestellung von Hand an den Käufer – auch wenn die automatischen E-Mails aus sind */
+  app.post('/gutscheine/:id/bestellmail', pflege, async (req) => {
+    const an = await bestellmailSenden(DB, pId.parse(req.params).id, wer(req));
+    return { text: `Zahlungsdaten an ${an} gesendet.` };
   });
   app.post('/gutscheine/:id/versand', pflege, async (req) => {
     const { id } = pId.parse(req.params);

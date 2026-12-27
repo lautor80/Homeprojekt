@@ -83,6 +83,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** je Zeile, wer sie im Fachkapitel ändern dürfte (z. B. Verzehr: *Verzehr verwalten*, Online-Zahlung: *Online-Zahlung einrichten*). Die neuen Zeilen: *Stammdaten pflegen* oder *Online-Zahlung einrichten*. Zeilen ohne Recht siehst du nur oder gar nicht.
 - **Danach:** Das Konto steht in der Einstellung des Fachkapitels (keine Kopie), dort siehst du denselben Wert. Listen (Konten mit Bankdatei) und Konten am Produkt (Hallenprodukte, Zehnerkarte, Pfand) pflegst du weiter an ihrer Stelle; die Spalte **Pflege** führt dorthin. Hallenrechnungen buchen fest auf 8003, ein abweichendes Konto steht am Hallenprodukt.
 
+### E-Mails zum Gutschein-Kauf einschalten
+- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **4. Gutscheine**: **Zahlungsdaten nach der Bestellung, Gutschein mit Code nach dem Zahlungseingang** ankreuzen → **Sichern**. Die Texte änderst du unter **Einstellungen → E-Mail-Texte**, Bereich Tennishalle.
+- **Wer darf:** wer *Online-Zahlung einrichten* darf.
+- **Danach:** Käufer bekommen beide E-Mails an die Adresse ihres Zugangs, sonst an die aus dem Mitgliederstamm. Die zweite verschickt der Job **Online-Zahlungen prüfen** frühestens 15 Minuten nach der Zahlung. Stornierst du die Zuordnung vorher, geht sie nicht hinaus. Der Gutschein gilt danach als versendet. Zum Start ist das ausgeschaltet.
+
 ### SumUp-Zahlungen erst mit der Auszahlung buchen
 - **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **1. Anbieter und Verbuchung**: **SumUp-Zahlungen in FI buchen** auf *erst mit der SumUp-Auszahlung* stellen → **Sichern**. **Sichern** steht in der Leiste am unteren Rand und gilt für alle Abschnitte der Seite.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf.
