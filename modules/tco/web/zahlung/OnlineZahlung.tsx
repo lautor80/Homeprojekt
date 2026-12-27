@@ -39,7 +39,7 @@ const VK_STATE: Record<Vorkasse['status'], 'None' | 'Positive' | 'Negative' | 'I
 interface Zahlung {
   id: number; referenz: string; anbieter_text: string; ziel_text: string; bezug: string | null; name: string | null; betrag: number; text: string;
   status: string; status_text: string; angelegt_am: string; bezahlt_am: string | null; internenr: string | null; ergebnis: string | null;
-  klaerung: string | null; geklaert: boolean; fehler: string | null; transaktion: string | null;
+  klaerung: string | null; geklaert: boolean; fehler: string | null; transaktion: string | null; nachbuchung?: boolean;
 }
 const STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
   NEU: 'None', OFFEN: 'Information', BEZAHLT: 'Positive', FEHLGESCHLAGEN: 'Negative', ABGELAUFEN: 'None', ABGEBROCHEN: 'None',
@@ -234,9 +234,10 @@ export function OnlineZahlungKapitel() {
                     <td className="z">{eur(z.betrag)}</td>
                     <td><ObjectStatus state={z.klaerung && !z.geklaert ? 'Critical' : STATE[z.status] ?? 'None'}>{z.klaerung && !z.geklaert ? 'bezahlt – zu klären' : z.status_text}</ObjectStatus>
                       {z.fehler && <small style={{ display: 'block' }} className="portal-muted">{z.fehler}</small>}</td>
-                    <td className="name">{z.klaerung ? <>{z.klaerung}{z.geklaert && <small>geklärt</small>}</> : z.ergebnis ?? ''}{z.internenr && <small>FI-Beleg {Number(z.internenr)}{z.transaktion ? ` · ${z.transaktion}` : ''}</small>}</td>
+                    <td className="name">{z.klaerung ? <>{z.klaerung}{z.geklaert && <small>geklärt</small>}{z.nachbuchung && <small>Das Geld ist da, nur die Buchung fehlt. Das Portal bucht selbst nach, sobald die Einstellung stimmt (alle 10 Minuten und nach „Sichern“).</small>}</> : z.ergebnis ?? ''}{z.internenr && <small>FI-Beleg {Number(z.internenr)}{z.transaktion ? ` · ${z.transaktion}` : ''}</small>}</td>
                     <td>
                       {(z.status === 'OFFEN' || z.status === 'NEU') && <Button design="Transparent" icon="refresh" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${OZ}/${z.id}/pruefen`, {}))}>Prüfen</Button>}
+                      {admin && z.klaerung && !z.geklaert && z.status === 'BEZAHLT' && !z.internenr && <Button design="Transparent" icon="journey-arrive" disabled={busy} tooltip="Verbuchung jetzt erneut versuchen: Rechnung, FI-Buchung bzw. Vormerkung wie beim Zahlungseingang" onClick={() => lauf(() => api.post<{ text: string }>(`${OZ}/${z.id}/verbuchen`, {}))}>Erneut verbuchen</Button>}
                       {admin && z.klaerung && !z.geklaert && <Button design="Transparent" icon="accept" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${OZ}/${z.id}/geklaert`, {}))}>Geklärt</Button>}
                     </td>
                   </tr>

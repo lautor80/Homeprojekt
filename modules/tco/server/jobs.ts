@@ -953,8 +953,10 @@ export const TCO_JOBS: JobDef[] = [
     standardPlan: { art: 'intervall', minuten: 10 },
     recht: 'tco.onlinezahlung:display',
     ausfuehren: async (ctx) => {
-      const { offeneNachpruefen, vorkasseNachpruefen } = await import('./zahlung/logik.js');
+      const { offeneNachpruefen, vorkasseNachpruefen, buchungenNachholen } = await import('./zahlung/logik.js');
       const r = await offeneNachpruefen({ log: (t) => ctx.log(t) });
+      // bezahlt, aber die Buchung in FI ging nicht (z. B. Verrechnungskonto): erneut versuchen, bevor Vorkassen freigegeben werden
+      const nb = await buchungenNachholen({ log: (t) => ctx.log(t) });
       // Vorkasse für Hallenbuchungen: nicht bezahlte Stunden nach Ablauf der Frist wieder freigeben (platz/vorkasse.ts)
       const v = await vorkasseNachpruefen({ log: (t) => ctx.log(t) });
       if (v.freigegeben) {
@@ -962,8 +964,8 @@ export const TCO_JOBS: JobDef[] = [
         const { DB } = await import('./verein.js');
         await freiPruefen(DB).catch((e) => ctx.log(`Frei-Benachrichtigung: ${(e as Error).message}`));
       }
-      if (!r.geprueft && !v.freigegeben) return nichts(ctx, 'Keine offene Online-Zahlung.');
-      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}`;
+      if (!r.geprueft && !v.freigegeben && !nb.versucht) return nichts(ctx, 'Keine offene Online-Zahlung.');
+      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}${nb.versucht ? ` ${nb.verbucht} von ${nb.versucht} wartenden Zahlungen nachträglich verbucht.` : ''}`;
     },
   },
   {

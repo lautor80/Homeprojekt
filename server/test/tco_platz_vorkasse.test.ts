@@ -492,3 +492,77 @@ test('Rechnungen verwalten zeigt die Vorkasse: offene Buchung „kommt per Vorka
   assert.equal(alle.rechnungen.find((x: any) => x.rgnr_txt !== v.rgnr_txt).online, null);
   assert.equal((await admin('GET', `${H}/personen?zahlweg=FALSCH`)).status, 400);
 });
+
+test('Bezahlt, aber die Buchung in FI geht nicht (Verrechnungskonto = Erlöskonto): Stunde bleibt, keine Absage, das Portal bucht selbst nach', async () => {
+  const cfg = { sumup_aktiv: true, paypal_aktiv: false, konto_sumup: '1361', konto_paypal: null, rechnung: true, gutschein: false, veranstaltung: true,
+    gutschein_min: 10, gutschein_max: 300, vorkasse: 'EXTERN', vorkasse_minuten: 30 };
+  assert.equal((await admin('PUT', `${Z}/einstellungen`, cfg)).status, 200);
+  // das Erlöskonto der Halle lässt sich nicht mehr als Verrechnungskonto sichern
+  let r = await admin('PUT', `${Z}/einstellungen`, { ...cfg, konto_sumup: '8003' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /darf nicht das Erlöskonto Hallenmiete \(8003\) sein/);
+  // Altbestand: so stand es in den Einstellungen
+  await sql`update tco.oz_cfg set konto_sumup = '8003' where id = 1`;
+  const nora = await hallennutzer('vk-nora', '503', 'Nora', 'Nach');
+  await sql`update core.users set email = 'vk-nora@example.org' where username = 'vk-nora'`;
+  const zahlen = async (bid: string) => {
+    const s = await nora('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    const id = s.body.url.split('/').pop();
+    sumup.set(id, { status: 'PAID', amount: 20 });
+    await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+    return (await sql`select * from tco.oz_zahlungen where extern_id = ${id}`)[0];
+  };
+
+  r = await nora('POST', `${P}/buchungen`, buchung(tag(9), '12:00', '13:00'));
+  assert.equal(r.body.vorkasse.status, 'OFFEN', JSON.stringify(r.body));
+  const bid = r.body.bid;
+  let z = await zahlen(bid);
+  assert.deepEqual([z.status, z.klaerung_art, z.internenr], ['BEZAHLT', 'BUCHUNG', null]);
+  assert.match(z.klaerung, /Gegenkonto = Buchungskonto/);
+  assert.equal((await vorkasse(bid)).status, 'OFFEN', 'die Rechnung aus dem Sicherungspunkt ist zurückgerollt');
+  const zeile = (await admin('GET', `${Z}/liste`)).body.zahlungen.find((x: any) => x.id === Number(z.id));
+  assert.equal(zeile.nachbuchung, true);
+  // Frist vorbei: das Geld ist da – die Stunde bleibt reserviert, der Kunde bekommt keine Absage
+  await sql`update tco.platz_vorkasse set frist = now() - interval '1 hour' where bid = ${bid}`;
+  assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 0 });
+  assert.equal((await bookings(bid)).status, '1');
+  await new Promise((x) => setTimeout(x, 300));
+  assert.ok(!mails.some((m) => m.an === 'vk-nora@example.org' && !/^Platz reserviert/.test(m.betreff)), `nur „reserviert“: ${mails.filter((m) => m.an === 'vk-nora@example.org').map((m) => m.betreff)}`);
+
+  // Einstellung berichtigt: beim Sichern bucht das Portal nach – Rechnung bezahlt, FI-Buchung, „Zahlung erhalten“
+  r = await admin('PUT', `${Z}/einstellungen`, cfg);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /1 von 1 wartenden Zahlung nachträglich verbucht/);
+  [z] = await sql`select * from tco.oz_zahlungen where id = ${z.id}`;
+  assert.deepEqual([z.klaerung, z.klaerung_art], [null, null]);
+  assert.match(z.ergebnis, /Hallenbuchung .* bezahlt \(Rechnung .*\) \(nachträglich verbucht\)/);
+  const v = await vorkasse(bid);
+  assert.equal(v.status, 'BEZAHLT');
+  assert.equal((await sql`select status from tco.rgkopf where rgnr_txt = ${v.rgnr_txt}`)[0].status, '4');
+  const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr = ${z.internenr} order by konto`;
+  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1361', 20, 0], ['8003', 0, 20]]);
+  assert.ok(await mailAn('vk-nora@example.org', /^Zahlung erhalten – Platz gebucht: Halle/), 'Mail „bezahlt“ nach der Nachbuchung');
+  assert.equal((await admin('POST', `${Z}/${z.id}/verbuchen`, {})).status, 400, 'erledigt – nichts mehr zu verbuchen');
+
+  // Kassenwart hat den Eingang inzwischen von Hand bestätigt: „Erneut verbuchen“ legt die Rechnung an und bezahlt sie mit der Zahlung
+  await sql`update tco.oz_cfg set konto_sumup = '8003' where id = 1`;
+  r = await nora('POST', `${P}/buchungen`, buchung(tag(10), '12:00', '13:00'));
+  const bid2 = r.body.bid;
+  assert.equal(r.body.vorkasse.status, 'OFFEN', JSON.stringify(r.body));
+  let z2 = await zahlen(bid2);
+  assert.equal(z2.klaerung_art, 'BUCHUNG');
+  assert.equal((await admin('POST', `${Z}/vorkasse/${bid2}/bestaetigen`, { bemerkung: `SumUp ${z2.referenz}` })).status, 200);
+  assert.equal((await anna('POST', `${Z}/${z2.id}/verbuchen`, {})).status, 403);
+  r = await admin('POST', `${Z}/${z2.id}/verbuchen`, {});
+  assert.equal(r.status, 200);
+  assert.equal(r.body.verbucht, false, 'Einstellung stimmt noch nicht');
+  await sql`update tco.oz_cfg set konto_sumup = '1361' where id = 1`;
+  r = await admin('POST', `${Z}/${z2.id}/verbuchen`, {});
+  assert.equal(r.body.verbucht, true, JSON.stringify(r.body));
+  [z2] = await sql`select * from tco.oz_zahlungen where id = ${z2.id}`;
+  assert.ok(z2.internenr);
+  const v2 = await vorkasse(bid2);
+  assert.deepEqual([v2.status, Number(v2.oz_id)], ['BEZAHLT', Number(z2.id)]);
+  assert.equal((await bookings(bid2)).assigned, 'Y');
+});

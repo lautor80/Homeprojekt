@@ -38,6 +38,13 @@ Solange eine Online-Zahlung für eine Rechnung läuft, lässt der Vorschlag der 
 
 **Alle Zahlungen:** Die Transaktionen des SumUp-Kontos (auch Kartenleser, Zahlungslinks) speichert das Portal und gleicht sie in der App **Finanzen → Zahlungen** ab – siehe [Zahlungen](zahlungen.md).
 
+**Nachbuchung (27.12.2026, Wunsch Torsten: Ablauf ohne Handarbeit):** Scheitert bei einer bestätigten Zahlung nur die Buchung in FI – Verrechnungskonto fehlt oder ist das Erlöskonto („Gegenkonto = Buchungskonto“), Periode geschlossen … –, ist das kein fachlicher Klärungsfall. `abschliessen()` wirft dafür `BuchungFehler`, die Zahlung bekommt `klaerung_art = 'BUCHUNG'` (Migration 274) und in der Übersicht den Hinweis „Das Portal bucht selbst nach“. Folgen:
+– Die Hallenstunde einer Vorkasse **bleibt reserviert** (`vorkasseNachpruefen` gibt sie nicht frei), der Kunde bekommt **keine Absage** („zu spät“ entfällt).
+– `buchungenNachholen()` versucht die Verbuchung erneut: im Job „Online-Zahlungen prüfen“ (alle 10 Minuten, vor dem Freigeben) und sofort nach dem **Sichern der Einstellungen**. Klappt sie (`erneutVerbuchen`), läuft alles wie beim Zahlungseingang: Rechnung, FI-Buchung bzw. Vormerkung für die SumUp-Auszahlung, bei Vorkasse die Nachricht „Zahlung erhalten – Platz gebucht“; das Ergebnis trägt „(nachträglich verbucht)“, der Klärungsfall ist weg. Die Auszahlung teilt danach der Bankimport wie üblich auf.
+– **Erneut verbuchen** (Knopf am Klärungsfall, `POST /zahlung/:id/verbuchen`, Recht `tco.onlinezahlung:admin`) stößt dasselbe von Hand an – für jeden offenen Klärungsfall ohne FI-Beleg. Hat der Kassenwart den Eingang einer Vorkasse **nach** der Online-Zahlung von Hand bestätigt, gilt die Bestätigung dieser Zahlung: die Rechnung entsteht dann und wird mit ihr bezahlt.
+– Wird aus dem Buchungsproblem beim Nachholen ein fachlicher Fall (z. B. Stunde inzwischen storniert), bleibt er als gewöhnlicher Klärungsfall stehen und der Kunde bekommt die Nachricht „zu spät“.
+– Das Erlöskonto Hallenmiete (8003) lässt sich nicht mehr als Verrechnungskonto sichern.
+
 **Kontenfindung:** Die Verrechnungskonten stehen dort als *Online-Zahlung SumUp/PayPal: Verrechnungskonto*.
 
 Tests: `server/test/tco_zahlung_regeln.test.ts` (Regeln, Adapter gegen aufgezeichnete Antworten), `server/test/tco_zahlung.test.ts` (Datenbank: Rechnung, Teilnahmegebühr, Gutschein-Kauf, Abbruch, Klärungsfall, Rechte).

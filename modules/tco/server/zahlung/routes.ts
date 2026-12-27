@@ -13,7 +13,7 @@ import { P_GS } from '../gutschein/routes.js';
 import { addTage, heute } from '../format.js';
 import { ANBIETER_TEXT, PAYPAL_LIVE, VERBINDUNG, adapter, type Anbieter } from './anbieter.js';
 import {
-  ANBIETER, angebot, ausgabe, cfgLesen, cfgSichern, klaerenVermerken, liste, meineLesen, pruefen, starten, zeileLesen, zugangDa, type Cfg,
+  ANBIETER, angebot, ausgabe, buchungenNachholen, cfgLesen, cfgSichern, erneutVerbuchen, klaerenVermerken, liste, meineLesen, pruefen, starten, zeileLesen, zugangDa, type Cfg,
 } from './logik.js';
 import { VORKASSE_TEXT, ZIEL_TEXT, type Ziel } from './regeln.js';
 import { vorkasseBestaetigen, vorkassenListe } from '../platz/vorkasse.js';
@@ -176,6 +176,13 @@ export async function zahlungRoutes(app: FastifyInstance) {
     return { text: await change(req, (tx) => klaerenVermerken(tx, id, wer(req)), { action: 'OZ_GEKLAERT' }) };
   });
 
+  /** Klärungsfall erneut verbuchen (z. B. nach berichtigter Einstellung): Rechnung, FI-Buchung bzw. Vormerkung wie beim Zahlungseingang */
+  app.post('/zahlung/:id/verbuchen', admin, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const r = await erneutVerbuchen(id, wer(req));
+    return { zahlung: ausgabe(r.zeile), verbucht: r.verbucht, text: r.verbucht ? `${r.zeile.referenz}: ${r.zeile.ergebnis}` : `${r.zeile.referenz} ließ sich nicht verbuchen: ${r.zeile.klaerung}` };
+  });
+
   const stand = async () => {
     const c = await cfgLesen(DB);
     const basis = await portalUrl();
@@ -201,7 +208,10 @@ export async function zahlungRoutes(app: FastifyInstance) {
       sumup_buchung: z.enum(['SOFORT', 'AUSZAHLUNG']).default('SOFORT'),
     }).parse(req.body);
     await change(req, (tx) => cfgSichern(tx, { ...c, konto_sumup: c.konto_sumup ?? null, konto_paypal: c.konto_paypal ?? null, hinweis: c.hinweis ?? null } as Cfg), { action: 'OZ_EINSTELLUNG' });
-    return { ...(await stand()), text: 'Einstellungen der Online-Zahlung gesichert.' };
+    // mit den neuen Einstellungen sofort nachholen, was bisher nur an der Buchung scheiterte (z. B. Verrechnungskonto)
+    const n = await buchungenNachholen();
+    const nach = n.versucht ? ` ${n.verbucht} von ${n.versucht} wartenden Zahlung${n.versucht === 1 ? '' : 'en'} nachträglich verbucht.` : '';
+    return { ...(await stand()), text: `Einstellungen der Online-Zahlung gesichert.${nach}` };
   });
   /** Zugang zum Anbieter prüfen (mit den gespeicherten Zugangsdaten) */
   app.post('/zahlung/einstellungen/test/:anbieter', admin, async (req) => {
