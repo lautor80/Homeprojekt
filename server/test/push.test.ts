@@ -174,7 +174,7 @@ test('Abwahl je Art: abgeschaltete Arten kommen nicht an; nur eigene, sichtbare 
     { id: 'tco:PLATZ_BUCHUNG', gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', an: true },
     { id: 'tco:PLATZ_ERINNERUNG', gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', an: true },
     { id: 'tco:PLATZ_ABSAGE', gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', an: true },
-    { id: 'tco:PLATZ_FREI', gruppe: 'Platz buchen', text: 'Vorgemerkte Zeit ist frei geworden', an: true },
+    { id: 'tco:PLATZ_FREI', gruppe: 'Platz buchen', text: 'Warteliste: Meine Wunschzeit ist frei geworden', an: true },
     { id: 'tco:PLATZ_ANGEBOT', gruppe: 'Platz buchen', text: 'Morgen ist die Halle zu meinen Wunschzeiten frei (nur wenn in „Platz buchen“ eingeschaltet)', an: true },
   ]);
   assert.equal((await sql`select count(*)::int as n from core.push_abwahl`)[0].n, 3);

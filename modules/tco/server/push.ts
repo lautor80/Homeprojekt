@@ -58,7 +58,7 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzAbsage, gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', recht: 'tco.platzbuchung:edit' },
-  { id: PUSH.platzFrei, gruppe: 'Platz buchen', text: 'Vorgemerkte Zeit ist frei geworden', recht: 'tco.platzbuchung:edit' },
+  { id: PUSH.platzFrei, gruppe: 'Platz buchen', text: 'Warteliste: Meine Wunschzeit ist frei geworden', recht: 'tco.platzbuchung:edit' },
   // nur an Personen, die es unter „Platz buchen → Freie Stunden anbieten lassen“ selbst eingeschaltet haben (platz/angebot.ts)
   { id: PUSH.platzAngebot, gruppe: 'Platz buchen', text: 'Morgen ist die Halle zu meinen Wunschzeiten frei (nur wenn in „Platz buchen“ eingeschaltet)', recht: 'tco.platzbuchung:edit' },
   // Umlaufbeschluss (vorstand/umlauf-versand.ts): an die abstimmenden Vorstandsmitglieder selbst (ohne Familie)

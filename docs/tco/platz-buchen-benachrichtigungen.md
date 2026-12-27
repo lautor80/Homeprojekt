@@ -9,7 +9,7 @@ welchem Weg die Buchenden eine Nachricht bekommen – *aus*, *E-Mail*, *Push*, *
 | Eigene Änderung oder Stornierung | E-Mail | Mitglied ändert/storniert seine Einzelbuchung oder einen Abo-Termin (Einzelabrechnung) |
 | Erinnerung vor dem Termin | Push, 2 Std. vorher, ohne Abo-Termine | Job `tco.platz.erinnerung` (alle 15 Min.); je Termin einmal; wer erst innerhalb dieser Zeit gebucht hat, bekommt keine |
 | Absage oder Verlegung durch den Verein | Push und E-Mail | Platzverwaltung storniert/verlegt einen Termin, beendet ein Abo, storniert einen Abo-Termin oder sperrt Plätze; nur kommende Termine |
-| Vorgemerkte Zeit ist frei geworden | Push, ohne Push-Gerät E-Mail | siehe [Freie Zeit suchen und vormerken](platz-buchen-freie-zeit-und-vormerken.md); *aus* = kein Vormerken |
+| Warteliste: Zeit ist frei geworden | Push, ohne Push-Gerät E-Mail | der Reihe nach mit Frist, siehe [Warteliste](platz-buchen-freie-zeit-und-vormerken.md); *aus* = keine Warteliste |
 | Freie Hallenstunden für morgen anbieten | Push | täglich 17:30, nur wer es selbst eingeschaltet hat, siehe [Freie Stunden anbieten lassen](platz-buchen-freie-stunden-anbieten.md); *aus* = kein Knopf |
 | Vorkasse: reserviert, bezahlt, verfallen | E-Mail | Buchungen mit [Vorkasse](platz-buchen-vorkasse.md): „reserviert – bitte bezahlen“, „Zahlung erhalten – Platz gebucht“ (mit Kalendereintrag und Rechnung, statt der Bestätigung), „Reservierung verfallen“, „Zahlung erhalten – war schon verfallen“ |
 

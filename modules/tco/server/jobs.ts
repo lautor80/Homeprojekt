@@ -125,8 +125,8 @@ export const TCO_JOBS: JobDef[] = [
   },
   {
     id: 'tco.platz.frei',
-    text: 'Platz buchen: vorgemerkte Zeit frei geworden',
-    beschreibung: 'Prüft die Vormerkungen („Sag mir, wenn frei wird“) und benachrichtigt, sobald die Zeit frei und buchbar ist – auch nach '
+    text: 'Platz buchen: Warteliste',
+    beschreibung: 'Bietet frei gewordene Zeiten dem Ersten der Warteliste an und nach Ablauf der Frist dem Nächsten – auch nach '
       + 'abgesagtem Training, aufgehobener Sperre oder dem EP3-Import. Nach einem Storno im Portal geschieht das sofort; der Job fängt den Rest.',
     bereich: 'Tennishalle → Platz buchen',
     standardPlan: { art: 'intervall', minuten: 5 },
@@ -136,8 +136,8 @@ export const TCO_JOBS: JobDef[] = [
       if (aus) return aus;
       const [{ freiPruefen }, { DB }] = await Promise.all([import('./platz/frei.js'), import('./verein.js')]);
       const r = await freiPruefen(DB);
-      if (!r.gemeldet) return nichts(ctx, `Nichts frei geworden (${r.offen} offene Vormerkung(en)).`);
-      const t = `${r.gemeldet} von ${r.offen} Vormerkung(en) gemeldet.`;
+      if (!r.angeboten && !r.gemeldet) return nichts(ctx, `Nichts frei geworden (${n(r.offen, 'Eintrag', 'Einträge')} auf der Warteliste).`);
+      const t = `${n(r.angeboten, 'Zeit', 'Zeiten')} angeboten, ${n(r.gemeldet, 'Person', 'Personen')} ohne Reservierung benachrichtigt (${n(r.offen, 'Eintrag', 'Einträge')} auf der Warteliste).`;
       ctx.log(t);
       return t;
     },
