@@ -21,6 +21,7 @@ import {
   FiProjektDialog,
 } from './FiDialoge';
 import { BankimportDialog } from './FiBankimport';
+import { KontoblattDialog } from './FiKontoblatt';
 import { PeriodenDialog } from './FiPerioden';
 import { KontoauszuegeDialog } from './FiAuszuege';
 import { auszuegeOeffnen, useAuszuegeGespeichert } from './auszug';
@@ -33,7 +34,7 @@ import { TKontenDialog, TKontenSicht } from './FiTKonten';
 import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type Liste, type RgStand, type Zeile } from './typen';
-import { zeitraumAusWert } from './zeitraumwert';
+import { blattStart, zeitraumAusWert } from './zeitraumwert';
 import { useEinstellung } from '@core/benutzerEinstellungen';
 import { FiNeu } from './neu/FiNeu';
 import { AnsichtKnopf } from './neu/teile';
@@ -159,6 +160,7 @@ function FiBisher() {
   const [bank, setBank] = useState<false | 'bank' | 'manuell'>(false);
   const [ok, setOk] = useState<string | null>(null);
   const [perioden, setPerioden] = useState(false);
+  const [kontoblatt, setKontoblatt] = useState(false);
   const [treffer, setTreffer] = useState(false);
   /** Kontrollliste der Automatik; der Arbeitsvorrat springt mit ?automatik=1 bzw. ?automatik=belege direkt hinein */
   const [automatik, setAutomatik] = useState<false | 'zahlungen' | 'belege'>(() => {
@@ -543,6 +545,7 @@ function FiBisher() {
     {init?.paperless && <Button icon="qr-code" tooltip="Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“: Vorschau und QR-Code zur Überweisung" onClick={() => setUeberweisung(true)}>Überweisung an Einreicher</Button>}
     {rechnerKopf && can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
     {rechnerKopf && <Button icon="monitor-payments" tooltip="Kontoauszüge als PDF ablegen und den Buchungen zuordnen" onClick={() => auszuegeOeffnen(null)}>Kontoauszüge</Button>}
+    <Button icon="pdf-attachment" tooltip="Alle Einzelposten je Konto nach Buchungsdatum als PDF" onClick={() => setKontoblatt(true)}>Kontoblätter</Button>
     {rechnerKopf && <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>}
     {rechnerKopf && an('tco.fi.bankimport') && <Button icon="target-group" tooltip="Wie oft die Kontierungsvorschläge des Bankimports übernommen oder geändert wurden" onClick={() => setTreffer(true)}>Trefferqualität</Button>}
     {an('tco.fi.bankimport') && <Button icon="complete" tooltip="Zahlungseingänge buchen und Belege zuordnen lassen: Einstellung und Kontrollliste" onClick={() => setAutomatik('zahlungen')}>Automatik</Button>}
@@ -618,6 +621,7 @@ function FiBisher() {
       <GegenkontoDialog zeile={gkZ} onClose={() => setGkZ(null)} onDone={neuLaden} />
       <AutomatikDialog open={!!automatik} start={automatik || 'zahlungen'} edit={buchen} onClose={() => { setAutomatik(false); neuLaden(); }} />
       <TrefferDialog open={treffer} edit={buchen} onClose={() => setTreffer(false)} />
+      {kontoblatt && <KontoblattDialog basis={F} start={blattStart(von, bis, konto)} onClose={() => setKontoblatt(false)} />}
       <PeriodenDialog open={perioden} jahr={Number(bis.slice(0, 4)) || new Date().getFullYear()} edit={can('tco.fi:periode')}
                       onClose={() => setPerioden(false)}
                       onChanged={(bis2) => setInit((i) => (i ? { ...i, abgeschlossenBis: bis2 } : i))} />

@@ -34,6 +34,7 @@ import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js'
 import { K } from '../paperless-kontexte.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
 import { kassenSoll, kassenstuerze, kassenstuerzeZeitraum, kassensturzKorrigieren, kassensturzLesen, kassensturzSpeichern } from './kassensturz.js';
+import { kontoblattRoutes } from './kontoblatt-routes.js';
 import { kassensturzAblegen, kassensturzDatei, kassensturzNeueVersion, kassensturzPdf } from './kassensturz-pdf.js';
 
 /**
@@ -110,6 +111,7 @@ const umsatzSchema = z.object({
 });
 
 export async function fiRoutes(app: FastifyInstance) {
+  kontoblattRoutes(app, '/fi', P_FI.display);
   // ---------------------------------------------------------------- Lesen
   app.get('/fi/init', { preHandler: requireAuth(P_FI.display) }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().default(new Date().getFullYear()) }).parse(req.query);

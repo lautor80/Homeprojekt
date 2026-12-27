@@ -18,6 +18,7 @@ import { AutomatikDialog } from '../FiAutomatik';
 import { BankimportDialog } from '../FiBankimport';
 import { GeldkontoDialog } from '../FiGeldkonto';
 import { kassenKonten, KassensturzDialog } from '../FiKassensturz';
+import { KontoblattDialog } from '../FiKontoblatt';
 import { PeriodenDialog } from '../FiPerioden';
 import { TKontenDialog, TKontenSicht } from '../FiTKonten';
 import { TrefferDialog } from '../FiTreffer';
@@ -25,7 +26,7 @@ import { UeberweisungDialog } from '../FiUeberweisung';
 import { fiBelegZiel } from '../ablage';
 import { auszuegeOeffnen, useAuszuegeGespeichert } from '../auszug';
 import { F, ZEITRAEUME, zeitraum, type FiInit, type Liste, type Zeile } from '../typen';
-import { zeitraumAusWert } from '../zeitraumwert';
+import { blattStart, zeitraumAusWert } from '../zeitraumwert';
 import { Bankumsaetze } from './Bankumsaetze';
 import { BuchungsDetail, type DetailAktionen } from './BuchungsDetail';
 import { FehlendeBelege } from './FehlendeBelege';
@@ -75,7 +76,7 @@ export function FiNeu() {
   const seite = params.get('seite');
   const gehe = (s: 'belege' | 'bank' | null) => setParams(s ? { seite: s } : {});
 
-  const [dlg, setDlg] = useState<null | 'manuell' | 'bank' | 'ueberweisung' | 'geldkonto' | 'perioden' | 'treffer'>(null);
+  const [dlg, setDlg] = useState<null | 'manuell' | 'bank' | 'ueberweisung' | 'geldkonto' | 'perioden' | 'treffer' | 'kontoblatt'>(null);
   const [belege, setBelege] = useState<string | null>(() => params.get('buchung'));
   const [automatik, setAutomatik] = useState<false | 'zahlungen' | 'belege'>(() => (params.get('automatik') === '1' ? 'zahlungen' : params.get('automatik') === 'belege' ? 'belege' : false));
   const [zuordnen, setZuordnen] = useState<string[] | null>(null);
@@ -226,6 +227,7 @@ export function FiNeu() {
     <MenuButton text="Mehr" design="Transparent" items={[
       { text: 'Überweisung an Einreicher', icon: 'qr-code', hidden: !paperless, onClick: () => setDlg('ueberweisung') },
       { text: 'Kontoauszüge', icon: 'monitor-payments', hidden: !paperless, onClick: () => auszuegeOeffnen(null) },
+      { text: 'Kontoblätter als PDF', icon: 'pdf-attachment', onClick: () => setDlg('kontoblatt') },
       { text: 'Automatik', icon: 'complete', hidden: !an('tco.fi.bankimport'), onClick: () => setAutomatik('zahlungen') },
       { text: 'Trefferqualität', icon: 'target-group', hidden: !an('tco.fi.bankimport'), onClick: () => setDlg('treffer') },
       { text: 'Perioden', icon: 'locked', onClick: () => setDlg('perioden') },
@@ -315,6 +317,7 @@ export function FiNeu() {
       <FiProjektDialog zeile={projektZ} projekte={init?.projekte ?? []} onClose={() => setProjektZ(null)} onDone={(t) => { toast(t); neuLaden(); }} />
       <GegenkontoDialog zeile={gkZ} onClose={() => setGkZ(null)} onDone={neuLaden} />
       <AutomatikDialog open={!!automatik} start={automatik || 'zahlungen'} edit={buchen} onClose={() => { setAutomatik(false); neuLaden(); }} />
+      {dlg === 'kontoblatt' && <KontoblattDialog basis={F} start={blattStart(von, bis, konto)} onClose={() => setDlg(null)} />}
       <TrefferDialog open={dlg === 'treffer'} edit={buchen} onClose={() => setDlg(null)} />
       <PeriodenDialog open={dlg === 'perioden'} jahr={jahr} edit={can('tco.fi:periode')} onClose={() => setDlg(null)} onChanged={(b) => setInit((i) => (i ? { ...i, abgeschlossenBis: b } : i))} />
       <ZahlungenDialog open={!!zahlRg} rgnr={zahlRg} onClose={() => setZahlRg(null)} />

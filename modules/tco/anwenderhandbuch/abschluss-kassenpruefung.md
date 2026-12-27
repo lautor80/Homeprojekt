@@ -64,7 +64,7 @@ Ein Klick auf ein Objekt öffnet es. Knöpfe über der Tabelle: **Neues Objekt**
 
 ![Kassenprüfung mit Beständen der Geldkonten (Beträge verfremdet, erfundene Namen)](bilder/kassenpruefung.png)
 
-Oben rechts wählst du das Geschäftsjahr (✓ = abgeschlossen), legst mit **Neue Prüfung** eine an und öffnest den **Prüfbericht** als PDF.
+Oben rechts wählst du das Geschäftsjahr (✓ = abgeschlossen), legst mit **Neue Prüfung** eine an und öffnest den **Prüfbericht** und die **Kontoblätter** als PDF.
 
 **Neue Prüfung**: Geschäftsjahr und **Kassenprüfer (aus dem Mitgliederstamm)** wählen, dann anlegen.
 
@@ -95,6 +95,14 @@ Zeigt wie im Jahresabschluss, ob das Ergebnis des Jahres zur Veränderung der Ko
 1. Trage ein, wie viele **Größte Beträge** und **Zufällige** Belege gezogen werden sollen, und klicke **Stichprobe ziehen**. Einzelne Belege fügst du mit **Beleg von Hand (interne Nr.)** und **Hinzufügen** dazu.
 2. Je Beleg: **Beleg**, **Dokumente** (grün mit, rot ohne Dokument – ein Klick zeigt sie), **Datum**, **Text**, **Betrag**, **Grund** (größter Betrag, Zufall, von Hand) und **Ergebnis**.
 3. Prüfe jeden Beleg und klicke **In Ordnung** (Haken) oder **Beanstanden** (mit Grund). **Wieder offen** nimmt das zurück, der Papierkorb nimmt einen offenen Beleg aus der Stichprobe.
+
+### Kontoblätter
+
+Mit **Kontoblätter** oben rechts druckst du alle Einzelposten je Konto nach Buchungsdatum, für das ganze Geschäftsjahr oder einen Monat, für einzelne oder alle Konten. Für die Prüfung passt die Fassung **Ausführlich**: Sie zeigt Soll und Haben, Monatssummen und Buchungen ohne Beleg. Die **Int. Nr.** im PDF ist die Nummer, die du bei der Stichprobe unter **Beleg von Hand (interne Nr.)** einträgst.
+
+![Kassenprüfung: Auswahl der Kontoblätter mit Geschäftsjahr, Zeitraum, Konten und Fassung (Testdaten)](bilder/kassenpruefung-kontoblaetter.png)
+
+Die beiden Fassungen und die Regeln zum Saldo stehen im Kapitel [FI-Belege](kapitel:tco-fi-belege).
 
 ### Kassenstürze
 
@@ -209,6 +217,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** im Bereich **Kassenstürze** in der Zeile auf **PDF**.
 - **Wer darf:** alle mit *ansehen*.
 - **Danach:** nur Anzeige; drucken oder herunterladen im PDF-Fenster.
+
+### Kontoblätter als PDF
+
+- **So geht es:** **Kontoblätter** → Geschäftsjahr, Zeitraum, Konten und Fassung wählen → **PDF anzeigen**.
+- **Wer darf:** alle mit *ansehen*.
+- **Danach:** PDF zum Drucken oder Herunterladen; an der Prüfung ändert sich nichts.
 
 ### Prüfbericht
 
