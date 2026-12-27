@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 100
 apps: /tco/spielerdaten, /tco/lsvs, /tco/anmeldematrix
 fuer: Sportwart
-stand: 2026-12-15
+stand: 2026-12-27
 ---
 Drei Apps für den Sportwart: **Spielerdaten (nuLiga)** gleicht ID-Nummer und Leistungsklasse mit der Verbandsliste ab und entfernt Ausgetretene einmal im Jahr aus nuLiga, die **LSVS-Bestandsmeldung** erzeugt die jährliche Mitgliedermeldung an den Landessportverband, und die **Anmeldematrix** wertet die Mannschaftsmeldung aus.
 
@@ -49,6 +49,23 @@ Einmal im Jahr (1.12. bis 15.3.) entfernst du die ausgetretenen Mitglieder aus n
 3. **2. Bestätigen und Datei erzeugen**: Bestätigung anhaken und **Lauf erzeugen**.
 
 Das Portal erzeugt die Austauschdatei (XML) für das LSVSnet und legt den Ausdruck in Paperless ab. Die Tabelle der Läufe zeigt **Lauf**, **Stichtag**, **Erzeugt**, **Mitglieder**, **m / w / d**, **nicht gemeldet**, **Paperless** **Bestätigung** und unter **Dateien** **XML** und PDF. Unter der Tabelle steht der Rahmen **Bestätigung des LSVS**: Zieh die Bestätigung, die du nach dem Hochladen im LSVSnet bekommst, hinein (oder klicken, Strg+V, **Scannen**). Sie geht nach Paperless und hängt am Lauf; bei mehreren Läufen wählst du den Lauf über **Dokumente zu** oder die Büroklammer in der Zeile. In den Einstellungen stehen **Fachverbandscode Tennis** und **Software-Schlüssel**.
+
+### Im LSVSnet melden
+
+Das Hochladen und Versenden machst du selbst im LSVSnet (lsvs-net.intelliverband.de) unter **Bestandserhebung → Bestandsmeldung**. Die App zeigt die Schritte unter **3. Im LSVSnet melden** samt den Vergleichszahlen. **Weiter** und **Zurück** speichern den jeweiligen Schritt.
+
+| Schritt im LSVSnet | Was du tust |
+| --- | --- |
+| 1 Vereinsdaten | Gründungsdatum, Register, Gemeinnützigkeit (Bescheid gültig bis), Adresse und Kontakt prüfen, bei Bedarf berichtigen. |
+| 2 Funktionärsdaten | Prüfen, ob der Vorstand noch stimmt. Neue Funktionäre über das Plus, Änderungen über den Stift. |
+| 3 Jahrgangsauswahl | Unten bei **Bestandsdaten einlesen** die **XML**-Datei des Laufs hochladen. Das setzt Jahrgänge und Zahlen und überschreibt bisher Eingegebenes. |
+| 4 A-Meldung | Alle Mitglieder je Jahrgang: **Total**, **M** und **W** mit dem Portal vergleichen. |
+| 5 Fachverbandsauswahl | Nur **Tennis** ist markiert. |
+| 6 B-Meldung | Fachverband Tennis, gleiche Zahlen wie in der A-Meldung. |
+| 7 Bestandsmeldung versenden | Sportart Tennis, Einverständnis zur Vereinssuche, Ansprechpartner mit Telefon und E-Mail; **Gelesen** und die Richtigkeit anhaken, dann **Versenden**. |
+| 8 Ausdrucken | Ausdruck der versendeten Meldung sichern und im Portal im Reiter **Läufe** unter **Bestätigung des LSVS** ablegen. |
+
+> Nach **Versenden** lässt sich die Meldung nicht mehr ändern. **Übernahme Vorjahr** in Schritt 3 verwirft alle eingegebenen Zahlen – nicht benutzen, wenn du die Datei aus dem Portal hochlädst.
 
 ## Anmeldematrix
 
@@ -98,7 +115,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### LSVS-Lauf erzeugen
 - **So geht es:** LSVS-Bestandsmeldung → **Stichtag** → Übersicht prüfen, ggf. Voransicht (PDF) → Bestätigung anhaken → **Lauf erzeugen**.
 - **Wer darf:** mit *LSVS-Bestandsmeldung erzeugen*.
-- **Danach:** Die XML-Austauschdatei für das LSVSnet steht am Lauf zum Herunterladen (**XML**), der Ausdruck liegt in Paperless. Hochladen ins LSVSnet machst du selbst – der Link **LSVSnet** in der App öffnet die Anmeldung (https://lsvs-net.intelliverband.de/), dort unter Bestandserhebung, Schritt 3. Die Bestätigung des LSVS legst du danach im Reiter **Läufe** unter **Bestätigung des LSVS** ab.
+- **Danach:** Die XML-Austauschdatei für das LSVSnet steht am Lauf zum Herunterladen (**XML**), der Ausdruck liegt in Paperless. Hochladen ins LSVSnet machst du selbst (siehe **Im LSVSnet melden**). Die Bestätigung des LSVS legst du danach im Reiter **Läufe** unter **Bestätigung des LSVS** ab.
 
 ### Läufe ansehen / Einstellungen
 - **So geht es:** Tabelle der Läufe → **XML** oder PDF-Symbol; Zahnrad für die Einstellungen.

@@ -49,6 +49,18 @@ const SPALTEN: AnalyticalTableColumnDefinition[] = [
   { Header: 'gesamt', id: 'gesamt', hAlign: 'End', accessor: (r: Record<string, unknown>) => { const z = r as unknown as { m: number; w: number; d: number }; return z.m + z.w + z.d; } },
 ];
 
+/** Assistent „Bestandsmeldung“ im LSVSnet (Stand Dezember 2026): was je Schritt zu tun ist */
+const LSVSNET_SCHRITTE: { titel: string; text: string }[] = [
+  { titel: 'Vereinsdaten', text: 'Gründungsdatum, Register, Gemeinnützigkeit (Bescheid gültig bis), Adresse und Kontakt prüfen und bei Bedarf berichtigen.' },
+  { titel: 'Funktionärsdaten', text: 'Stimmt der Vorstand noch? Neue Funktionäre über das Plus anlegen, vorhandene über den Stift ändern.' },
+  { titel: 'Jahrgangsauswahl', text: 'Unten bei „Bestandsdaten einlesen“ die XML-Datei des Laufs hochladen. Das setzt Jahrgänge und Zahlen und überschreibt bisher Eingegebenes. „Übernahme Vorjahr“ nicht benutzen – sie verwirft die Zahlen.' },
+  { titel: 'A-Meldung', text: 'Alle Mitglieder je Jahrgang. Total, M und W mit den Zahlen hier vergleichen.' },
+  { titel: 'Fachverbandsauswahl', text: 'Nur Tennis ist markiert.' },
+  { titel: 'B-Meldung', text: 'Fachverband Tennis – gleiche Zahlen wie in der A-Meldung, weil alle Mitglieder zum Tennis zählen.' },
+  { titel: 'Bestandsmeldung versenden', text: 'Sportart Tennis, Einverständnis zur Vereinssuche, Ansprechpartner mit Telefon und E-Mail. „Gelesen“ und die Richtigkeit anhaken, dann „Versenden“. Danach lässt sich die Meldung nicht mehr ändern.' },
+  { titel: 'Ausdrucken', text: 'Den Ausdruck der versendeten Meldung sichern und im Reiter „Läufe“ unter „Bestätigung des LSVS“ ablegen – er geht nach Paperless.' },
+];
+
 /**
  * App „LSVS-Bestandsmeldung“: Übersicht zum Stichtag prüfen und ankreuzen, dann den Lauf erzeugen
  * (Austauschdatei für das LSVSnet, Ausdruck in Paperless). Reiter „Läufe“ mit allen erzeugten Dateien; am Lauf hängen die
@@ -210,11 +222,27 @@ export function Bestandsmeldung() {
                         text={v?.bestaetigung ?? 'Ich habe die Übersicht geprüft.'} />
               <Text className="portal-muted portal-small" style={{ display: 'block', margin: '0.25rem 0 0.75rem' }}>
                 Erzeugt einen Lauf mit der XML-Datei (Download startet sofort){v?.paperless ? ' und legt den Ausdruck in Paperless ab' : ' – Paperless ist nicht eingerichtet, der Ausdruck wird nicht abgelegt'}.
-                Hochladen im <Link href={LSVSNET_URL} target="_blank">LSVSnet</Link> unter Bestandserhebung, Schritt 3.
+                Hochladen im <Link href={LSVSNET_URL} target="_blank">LSVSnet</Link> unter Bestandserhebung, Schritt 3 – siehe „3. Im LSVSnet melden“.
               </Text>
               <FussLeiste endContent={<Button design="Emphasized" icon="upload-to-cloud" loading={busy} disabled={!bereit || !geprueft} onClick={erzeugen}>Lauf erzeugen</Button>} />
             </Panel>
           )}
+
+          <Panel headerText="3. Im LSVSnet melden (8 Schritte)" collapsed style={{ marginTop: '0.75rem' }}>
+            <Text style={{ display: 'block', marginBottom: '0.5rem' }}>
+              Melde dich im LSVSnet an (<Link href={LSVSNET_URL} target="_blank" rel="noreferrer">lsvs-net.intelliverband.de</Link>) und
+              öffne <b>Bestandserhebung → Bestandsmeldung</b>. <b>Weiter</b> und <b>Zurück</b> speichern den jeweiligen Schritt.
+            </Text>
+            <ol className="portal-small" style={{ margin: 0, paddingLeft: '1.25rem', lineHeight: 1.6 }}>
+              {LSVSNET_SCHRITTE.map((x) => <li key={x.titel}><b>{x.titel}:</b> {x.text}</li>)}
+            </ol>
+            {v && (
+              <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.75rem' }}>
+                Zum Vergleich in Schritt 4 und 6: Total <b>{v.summe.gesamt}</b> · M <b>{v.summe.m}</b> · W <b>{v.summe.w}</b>
+                {v.summe.d > 0 && <> · divers {v.summe.d} – das LSVSnet zeigt nur die Spalten M und W, prüfe dort die Gesamtzahl</>}.
+              </MessageStrip>
+            )}
+          </Panel>
         </Tab>
 
         <Tab data-key="laeufe" text={`Läufe (${laeufe.length})`} icon="history" selected={tab === 'laeufe'}>
