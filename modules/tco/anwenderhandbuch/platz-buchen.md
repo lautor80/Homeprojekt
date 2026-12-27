@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 20
 apps: /tco/platz-buchen
 fuer: Mitglieder, Hallennutzer, Hallenwart
-stand: 2026-12-20
+stand: 2026-12-27
 ---
 Hier buchst du Plätze in der Halle und auf der Freianlage, siehst deine Buchungen und Rechnungen und lässt dich benachrichtigen, wenn eine belegte Zeit frei wird.
 
@@ -43,7 +43,7 @@ Du bekommst eine Bestätigung per E-Mail, mit dem Termin als Kalendereintrag im 
 
 ### Neu beim Verein: Hallenstunde gleich bezahlen (Vorkasse)
 
-Hat der Verein die Vorkasse eingeschaltet, bezahlen Hallennutzer ohne Mitgliedschaft eine Hallenstunde sofort online, solange sie noch keine bezahlte Hallenrechnung haben (je nach Einstellung auch immer). Mitglieder sind nur betroffen, wenn der Verein bei ihnen „Vorkasse: immer“ eingetragen hat.
+Hat der Verein die Vorkasse eingeschaltet, bezahlen Hallennutzer ohne Mitgliedschaft eine Hallenstunde sofort online, solange sie noch keine bezahlte Hallenrechnung haben (je nach Einstellung auch immer). Hat der Verein für einen Zeitraum Vorkasse für alle eingestellt, gilt das in dieser Zeit für jede Hallenbuchung, auch für Mitglieder. Sonst sind Mitglieder nur betroffen, wenn der Verein bei ihnen „Vorkasse: immer“ eingetragen hat.
 
 1. Der Buchungsdialog zeigt den Hinweis **Vorkasse:** und statt **Verbindlich buchen** den Knopf **Reservieren und bezahlen**.
 2. Danach ist die Stunde für dich vorläufig reserviert, für andere also schon belegt. Der Dialog **Jetzt bezahlen** nennt die Frist, z. B. „Bitte bis 14:35 Uhr bezahlen“. Die Frist endet spätestens mit Spielbeginn. Zusätzlich bekommst du die E-Mail **Platz reserviert – bitte bis … bezahlen** mit Termin, Betrag und Frist.
@@ -137,7 +137,7 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 ### Reservieren und bezahlen (Vorkasse)
 
 - **So geht es:** Freie Hallenzeit antippen, **Beginn** und **Dauer** wählen, **Reservieren und bezahlen**, dann im Dialog **Jetzt bezahlen** den Anbieter wählen. **Später bezahlen** schließt den Dialog, die Reservierung bleibt bis zur Frist.
-- **Wer darf:** Hallennutzer ohne Mitgliedschaft mit *Platz buchen*, wenn der Verein die Vorkasse eingeschaltet hat (Einstellung *nur Erstkunden* bis zur ersten bezahlten Hallenrechnung oder *alle Hallennutzer ohne Mitgliedschaft*), sowie Personen mit dem Kennzeichen *Vorkasse: immer*.
+- **Wer darf:** Hallennutzer ohne Mitgliedschaft mit *Platz buchen*, wenn der Verein die Vorkasse eingeschaltet hat (Einstellung *nur Erstkunden* bis zur ersten bezahlten Hallenrechnung oder *alle Hallennutzer ohne Mitgliedschaft*), sowie Personen mit dem Kennzeichen *Vorkasse: immer* und – im Zeitraum *Vorkasse für alle* – jeder, der in dieser Zeit bucht.
 - **Danach:** Sofort kommt die E-Mail „Platz reserviert – bitte bis … bezahlen“. Bezahlt: Die Buchung gilt, du bekommst eine E-Mail mit Kalendereintrag und Rechnung (bezahlt), die Rechnung steht als bezahlt unter **Rechnungen**. Nicht bezahlt bis zur Frist (Vorgabe 30 Minuten, spätestens Spielbeginn): Die Buchung wird mit „Vorkasse nicht bezahlt“ storniert, die Stunde ist wieder frei, und du bekommst die E-Mail „Reservierung verfallen“.
 
 ### Offene Zahlung nachholen
@@ -248,6 +248,11 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - **So geht es:** Beim Öffnen von **Platz buchen** erscheinen fällige Hinweise des Vereins (z. B. zur Hallenverschmutzung) nacheinander. Verlangt der Hinweis eine Bestätigung, schließt du ihn nur mit **Zur Kenntnis genommen**, sonst mit **Schließen**. Ein Bild öffnest du durch Antippen groß. Der Streifen oben führt zu allen geltenden Hinweisen.
 - **Wer darf:** alle; welche Hinweise du siehst, legt der Verein je Rolle fest.
 - **Danach:** Der Hinweis erscheint nicht mehr von selbst. Der Hallenwart sieht in der Platzverwaltung, wer ihn gesehen bzw. bestätigt hat.
+
+### Gleich online bezahlen statt auf Rechnung
+- **So geht es:** Bietet der Verein es an, steht im Buchungsdialog der Haken **Gleich online bezahlen (statt auf Rechnung)**. Haken setzen → **Reservieren und bezahlen** → Anbieter wählen und bezahlen.
+- **Wer darf:** alle mit *Platz buchen*, die keine Vorkasse leisten müssen – bei Hallenstunden mit Preis.
+- **Danach:** Wie bei der Vorkasse: Die Stunde ist bis zur Frist für dich reserviert und gilt mit der Zahlung; die Rechnung steht als bezahlt unter **Rechnungen**. Ohne Zahlung wird die Stunde wieder frei. Ohne Haken buchst du wie gewohnt auf Rechnung.
 
 ### Vorkasse wegen überfälliger Rechnungen
 

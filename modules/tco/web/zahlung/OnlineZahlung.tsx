@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, CheckBox, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { Button, CheckBox, DatePicker, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FieldBox, FormGrid, TextField } from '@core/components/FormFields';
 import { Empty, Section } from '@core/components/Section';
@@ -22,6 +22,8 @@ interface Cfg {
   rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null; gutschein_ueberweisung: boolean;
   /** Vorkasse für Hallenbuchungen (Erstkunden) und Zahlungsfrist in Minuten */
   vorkasse: 'AUS' | 'ERSTKUNDEN' | 'EXTERN'; vorkasse_minuten: number;
+  /** Vorkasse für alle Buchenden in diesem Zeitraum (Tag der Buchung, JJJJ-MM-TT; beide leer = aus) und „gleich online bezahlen“ als Option */
+  vorkasse_alle_von: string | null; vorkasse_alle_bis: string | null; vorkasse_wahl: boolean;
   sumup_buchung: 'SOFORT' | 'AUSZAHLUNG';
 }
 interface Stand {
@@ -31,6 +33,7 @@ interface Stand {
 /** Vorkasse einer Hallenbuchung (Übersicht für den Kassenwart) */
 interface Vorkasse {
   bid: string; betrag: number; status: 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT'; status_text: string; bis: string; datum: string;
+  freiwillig?: boolean;
   von: string | null; bis_uhr: string | null; platz: string | null; kunde: string; erledigt_von: string | null; rgnr: string | null; bemerkung: string | null; zahlung: string | null;
 }
 const VK_STATE: Record<Vorkasse['status'], 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
@@ -56,6 +59,8 @@ export function OnlineZahlungKapitel() {
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Fehler beim Sichern – steht an der Sichern-Leiste, nicht nur oben im Kapitel */
+  const [sichernFehler, setSichernFehler] = useState<string | null>(null);
 
   const ladenStand = () => (admin ? api.get<Stand>(`${OZ}/einstellungen`).then((x) => { setS(x); setC(x.cfg); }) : Promise.resolve()).catch((e) => setError((e as Error).message));
   const ladenListe = (f = filter) => api.get<{ zahlungen: Zahlung[]; von: string; bis: string }>(`${OZ}/liste${f ? `?status=${f}` : ''}`).then(setListe).catch((e) => setError((e as Error).message));
@@ -67,21 +72,32 @@ export function OnlineZahlungKapitel() {
     setBusy(true); setError(null);
     try { const r = await fn(); if (r?.text) toast(r.text, 7000); await Promise.all([ladenListe(), ladenVorkasse()]); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const sichern = () => c && lauf(async () => {
-    const r = await api.put<Stand & { text: string }>(`${OZ}/einstellungen`, {
-      ...c, gutschein_min: String(zahlLesen(c.gutschein_min) ?? ''), gutschein_max: String(zahlLesen(c.gutschein_max) ?? ''),
-      vorkasse_minuten: String(zahlLesen(c.vorkasse_minuten) ?? ''),
-    });
-    setS(r); setC(r.cfg);
-    return r;
-  });
+  const sichern = async () => {
+    if (!c) return;
+    setBusy(true); setSichernFehler(null);
+    try {
+      const r = await api.put<Stand & { text: string }>(`${OZ}/einstellungen`, {
+        ...c, gutschein_min: String(zahlLesen(c.gutschein_min) ?? ''), gutschein_max: String(zahlLesen(c.gutschein_max) ?? ''),
+        vorkasse_minuten: String(zahlLesen(c.vorkasse_minuten) ?? ''),
+      });
+      setS(r); setC(r.cfg);
+      if (r.text) toast(r.text, 7000);
+      await Promise.all([ladenListe(), ladenVorkasse()]);
+    } catch (e) { setSichernFehler((e as Error).message); } finally { setBusy(false); }
+  };
+  /** gilt „Vorkasse für alle“ heute? (gesicherter Stand; Tag in Oberthal) */
+  const heuteTag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const alleHeute = !!s && (!!s.cfg.vorkasse_alle_von || !!s.cfg.vorkasse_alle_bis)
+    && (!s.cfg.vorkasse_alle_von || heuteTag >= s.cfg.vorkasse_alle_von) && (!s.cfg.vorkasse_alle_bis || heuteTag <= s.cfg.vorkasse_alle_bis);
+  /** ungesicherte Änderung in einem der Abschnitte */
+  const geaendert = !!s && !!c && JSON.stringify(c) !== JSON.stringify(s.cfg);
   const klaeren = (liste?.zahlungen ?? []).filter((z) => z.klaerung && !z.geklaert);
 
   return (
     <div style={{ maxWidth: '64rem' }}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {admin && s && c && (
-        <>
+        <div>
           <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
             Mitglieder und Hallennutzer bezahlen Hallenrechnungen, Teilnahmegebühren und Gutscheine sofort über die Bezahlseite von SumUp bzw. PayPal.
             Bezahlt ist eine Zahlung erst, wenn der Anbieter sie bestätigt – dann bucht das Portal sie in FI auf das Verrechnungskonto des Anbieters
@@ -90,7 +106,7 @@ export function OnlineZahlungKapitel() {
           </MessageStrip>
           {!s.portal_url && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Die Adresse des Portals ist nicht eingetragen – ohne sie findet der Anbieter nicht zurück.</MessageStrip>}
 
-          <Section title="Anbieter und Verrechnungskonten">
+          <Section title="1. Anbieter und Verbuchung">
             {s.anbieter.map((a) => {
               const aktiv = a.anbieter === 'SUMUP' ? c.sumup_aktiv : c.paypal_aktiv;
               const konto = a.anbieter === 'SUMUP' ? c.konto_sumup : c.konto_paypal;
@@ -126,42 +142,62 @@ export function OnlineZahlungKapitel() {
             </Text>
           </Section>
 
-          <Section title="Wofür online bezahlt werden kann">
+          <Section title="2. Was online bezahlt werden kann">
             <FormGrid>
-              <FieldBox label="Ziele" wide>
+              <FieldBox label="Mitglieder und Hallennutzer bezahlen online" wide>
                 <CheckBox text="Hallenrechnungen (Platz buchen → Rechnungen)" checked={c.rechnung} onChange={(e) => setz('rechnung')(e.target.checked)} />
                 <CheckBox text="Teilnahmegebühren von Veranstaltungen (Vereinskalender)" checked={c.veranstaltung} onChange={(e) => setz('veranstaltung')(e.target.checked)} />
+                <CheckBox text="Gutscheine in „Meine Gutscheine“ (sofort gültig)" checked={c.gutschein} onChange={(e) => setz('gutschein')(e.target.checked)} />
               </FieldBox>
             </FormGrid>
+            <Text className="portal-muted portal-small" style={{ display: 'block' }}>
+              Hallenstunden schon beim Buchen bezahlen: siehe „3. Hallenbuchungen“. Grenzen und Überweisung für Gutscheine: siehe „4. Gutscheine“.
+            </Text>
           </Section>
 
-          <Section title="Vorkasse für Hallenbuchungen (Platz buchen)">
+          <Section title="3. Hallenbuchungen: gleich online bezahlen (Vorkasse)">
             <FormGrid>
-              <FieldBox label="Vorkasse verlangen von">
+              <FieldBox label="Pflicht nach Personengruppe">
                 <Select onChange={(e) => setz('vorkasse')((e.detail.selectedOption as HTMLElement).dataset.v as Cfg['vorkasse'])}>
                   {(Object.keys(s.vorkasse_arten) as Cfg['vorkasse'][]).map((k) => <Option key={k} data-v={k} selected={c.vorkasse === k}>{s.vorkasse_arten[k]}</Option>)}
                 </Select>
               </FieldBox>
               <TextField label="Zahlungsfrist (Minuten)" value={String(c.vorkasse_minuten)} onChange={(v) => setz('vorkasse_minuten')(v as unknown as number)} />
+              <FieldBox label="Pflicht für alle Buchenden – von">
+                <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={c.vorkasse_alle_von ?? ''} accessibleName="Vorkasse für alle Buchenden ab"
+                            onChange={(e) => setz('vorkasse_alle_von')(e.detail.value || null)} />
+              </FieldBox>
+              <FieldBox label="Pflicht für alle Buchenden – bis">
+                <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={c.vorkasse_alle_bis ?? ''} accessibleName="Vorkasse für alle Buchenden bis"
+                            onChange={(e) => setz('vorkasse_alle_bis')(e.detail.value || null)} />
+              </FieldBox>
+              <FieldBox label="Freiwillig" wide>
+                <CheckBox text="„Gleich online bezahlen“ bei jeder Hallenbuchung als Option neben der Rechnung anbieten" checked={c.vorkasse_wahl} onChange={(e) => setz('vorkasse_wahl')(e.target.checked)} />
+              </FieldBox>
             </FormGrid>
             <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.25rem' }}>
-              Hallennutzer ohne Mitgliedschaft – bei „nur Erstkunden“ nur, solange sie noch keine bezahlte Hallenrechnung haben – buchen eine Hallenstunde
-              zunächst vorläufig und bezahlen sie sofort online. Erst mit der bestätigten Zahlung gilt die Buchung; das Portal legt dann die Rechnung an und
-              bucht sie wie „Jetzt bezahlen“. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei (Job „Online-Zahlungen prüfen“).
-              Mitglieder und Buchungen durch Platzverwaltung oder Hallenwart sind ausgenommen. Ohne bereiten Anbieter gilt keine Vorkasse.
+              <b>Personengruppe:</b> Hallennutzer ohne Mitgliedschaft – bei „nur Erstkunden“ nur, solange sie noch keine bezahlte Hallenrechnung haben – buchen
+              eine Hallenstunde zunächst vorläufig und bezahlen sie sofort online. <b>Für alle:</b> Wer zwischen „von“ und „bis“ bucht (maßgeblich ist der Tag
+              der Buchung, nicht der Spieltermin), zahlt gleich online – auch Mitglieder; beide Felder leer = aus, nur „von“ = ohne Ende.
+              <b> Freiwillig:</b> Wer nicht muss, wählt im Buchungsdialog zwischen Rechnung und sofortiger Zahlung.
             </Text>
-            {c.vorkasse !== 'AUS' && !s.anbieter.some((a) => a.zugang && (a.anbieter === 'SUMUP' ? c.sumup_aktiv && c.konto_sumup : c.paypal_aktiv && c.konto_paypal)) && (
+            <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.25rem' }}>
+              In allen Fällen gilt die Buchung erst mit der bestätigten Zahlung; das Portal legt dann die Rechnung an und bucht sie wie „Jetzt bezahlen“. Wird
+              bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei (Job „Online-Zahlungen prüfen“). Ausgenommen von der Pflicht sind
+              Personen mit dem Kennzeichen „nie Vorkasse“, Abos sowie Buchungen durch Platzverwaltung oder Hallenwart. Ohne bereiten Anbieter gilt keine Vorkasse.
+            </Text>
+            {alleHeute && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.5rem' }}>Vorkasse für alle Buchenden gilt heute (gesicherter Stand).</MessageStrip>}
+            {(c.vorkasse !== 'AUS' || c.vorkasse_alle_von || c.vorkasse_alle_bis || c.vorkasse_wahl) && !s.anbieter.some((a) => a.zugang && (a.anbieter === 'SUMUP' ? c.sumup_aktiv && (c.konto_sumup || c.sumup_buchung === 'AUSZAHLUNG') : c.paypal_aktiv && c.konto_paypal)) && (
               <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.5rem' }}>
-                Kein Anbieter ist vollständig eingerichtet (eingeschaltet, Verrechnungskonto, Zugangsdaten) – solange gilt keine Vorkasse und Erstkunden buchen wie bisher auf Rechnung.
+                Kein Anbieter ist vollständig eingerichtet (eingeschaltet, Verrechnungskonto, Zugangsdaten) – solange gilt keine Vorkasse und alle buchen wie bisher auf Rechnung.
               </MessageStrip>
             )}
           </Section>
 
-          <Section title="Gutschein-Kauf in „Meine Gutscheine“">
+          <Section title="4. Gutscheine">
             <FormGrid>
-              <FieldBox label="Angebotene Wege" wide>
+              <FieldBox label="Weiterer Weg neben der Online-Zahlung" wide>
                 <CheckBox text="Bestellen und überweisen – QR-Code (GiroCode), gültig nach Zahlungseingang" checked={c.gutschein_ueberweisung} onChange={(e) => setz('gutschein_ueberweisung')(e.target.checked)} />
-                <CheckBox text="Online bezahlen (SumUp / PayPal, sofort gültig)" checked={c.gutschein} onChange={(e) => setz('gutschein')(e.target.checked)} />
               </FieldBox>
               <TextField label="Gutschein: kleinster Wert (€)" value={String(c.gutschein_min)} onChange={(v) => setz('gutschein_min')(v as unknown as number)} />
               <TextField label="Gutschein: größter Wert (€)" value={String(c.gutschein_max)} onChange={(v) => setz('gutschein_max')(v as unknown as number)} />
@@ -172,12 +208,19 @@ export function OnlineZahlungKapitel() {
               Ordnet der Bankimport die Zahlung im FI-Beleg dieser Rechnung zu, wird der Gutschein gültig. Unbezahlte Bestellungen werden nicht gemahnt –
               unter Gutscheine stornieren (die Rechnung wird ausgebucht).
             </Text>
-            <Button design="Emphasized" disabled={busy} onClick={sichern} style={{ marginTop: '0.5rem' }}>Sichern</Button>
           </Section>
-        </>
+          {/* eine Leiste für alle Abschnitte: bleibt am unteren Rand stehen, solange die Einstellungen im Bild sind */}
+          <div className="portal-oz__sichern">
+            {sichernFehler && <MessageStrip design="Negative" onClose={() => setSichernFehler(null)} style={{ marginBottom: '0.5rem' }}>{sichernFehler}</MessageStrip>}
+            <Button design="Emphasized" disabled={busy} onClick={sichern}>Sichern</Button>
+            <Text className="portal-muted portal-small" style={{ marginLeft: '0.75rem' }}>
+              {geaendert ? 'Ungesicherte Änderungen – gilt für alle Abschnitte dieser Seite.' : 'Gilt für alle Abschnitte dieser Seite.'}
+            </Text>
+          </div>
+        </div>
       )}
 
-      {vorkassen && (vorkassen.length > 0 || (c && c.vorkasse !== 'AUS')) && (
+      {vorkassen && (vorkassen.length > 0 || (c && (c.vorkasse !== 'AUS' || c.vorkasse_alle_von || c.vorkasse_alle_bis || c.vorkasse_wahl))) && (
         <Section title="Vorkasse Hallenbuchungen" count={vorkassen.filter((v) => v.status === 'OFFEN').length || undefined} flush>
           {vorkassen.length === 0 ? <Empty>Noch keine Hallenbuchung mit Vorkasse.</Empty> : (
             <div className="hh-roll">
@@ -187,7 +230,7 @@ export function OnlineZahlungKapitel() {
                   {vorkassen.map((v) => (
                     <tr key={v.bid}>
                       <td className="name"><b>{dat(v.datum)} {v.von ?? ''}{v.bis_uhr ? `–${v.bis_uhr}` : ''}</b><small>{v.platz ?? ''} · Buchung {v.bid}</small></td>
-                      <td>{v.kunde}</td>
+                      <td className="name">{v.kunde}{v.freiwillig && <small>freiwillig online</small>}</td>
                       <td className="z">{eur(v.betrag)}</td>
                       <td><ObjectStatus state={VK_STATE[v.status]}>{v.status === 'OFFEN' ? `${v.status_text} bis ${v.bis} Uhr` : v.status_text}</ObjectStatus>
                         {v.erledigt_von && v.status === 'BESTAETIGT' && <small style={{ display: 'block' }} className="portal-muted">von {v.erledigt_von}{v.bemerkung ? ` – ${v.bemerkung}` : ''}</small>}</td>

@@ -5,7 +5,7 @@ import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  BusyIndicator, Button, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
   SegmentedButtonItem, Select, Tab, TabContainer, Text, ToggleButton,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -134,6 +134,8 @@ interface Abo {
 interface AboTermin { datum: string; von: string; bis: string; storniert: boolean; stornierbar: boolean; stornierbar_bis: string | null; abgerechnet: boolean }
 interface Meine { ich: { name: string }; einzel: Einzel[]; abos: Abo[] }
 interface Rechnung { rgnr: string; jahr: number; betrag: number; datum: string | null; bezahlt: string | null; status: string; dokument: boolean; aktuell: boolean; entwurf: boolean; online_offen?: number | null; gemahnt?: boolean; baum?: { titel: string; summe: number; positionen: { text: string; menge: string; betrag: number; storno: boolean }[] }[] }
+/** Antwort von /platz/pruefen: Vorkasse als Pflicht oder – ohne Pflicht – die Wahl „gleich online bezahlen“ */
+interface Pruefung { fehler: string | null; preis: Preis; vorkasse?: { minuten: number; mahnung?: MahnHinweis | null } | null; vorkasse_wahl?: { minuten: number } | null }
 interface Entwurf { bid?: string; platz_id: number; datum: string; von: string; dauer: number; text: string; vorkasse?: Vorkasse | null }
 
 export const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -828,10 +830,12 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
     }
   }, [verwalten, fuer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tag, setTag] = useState<Tag | null>(null);
-  const [pruefung, setPruefung] = useState<{ fehler: string | null; preis: Preis; vorkasse?: { minuten: number; mahnung?: MahnHinweis | null } | null } | null>(null);
+  const [pruefung, setPruefung] = useState<Pruefung | null>(null);
   const [rgNr, setRgNr] = useState<string | null>(null);
   // Vorkasse (Erstkunden): nach dem Reservieren direkt bezahlen – die Buchung gilt erst mit der Zahlung
   const [zahlen, setZahlen] = useState<{ vorkasse: Vorkasse; text: string } | null>(null);
+  // freiwillig gleich online bezahlen statt auf Rechnung (nur, wenn die Einstellung das anbietet und keine Pflicht besteht)
+  const [online, setOnline] = useState(false);
   // bestehende Buchung mit Vorkasse: offen → bezahlen oder stornieren, bezahlt → nur stornieren
   const vkStatus = entwurf.vorkasse?.status;
   const nurStorno = !!e.bid && (vkStatus === 'OFFEN' || vkStatus === 'BEZAHLT');
@@ -848,7 +852,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
     setPruefung(null);
     if (!p || !ich) return;
     const t = setTimeout(() => {
-      api.post<{ fehler: string | null; preis: Preis; vorkasse?: { minuten: number; mahnung?: MahnHinweis | null } | null }>(`${PB}/pruefen`, { platz_id: e.platz_id, datum: e.datum, von: e.von, bis, bid: e.bid ?? null, fuer: person || null })
+      api.post<Pruefung>(`${PB}/pruefen`, { platz_id: e.platz_id, datum: e.datum, von: e.von, bis, bid: e.bid ?? null, fuer: person || null })
         .then(setPruefung).catch((x) => setMeldung((x as Error).message));
     }, 200);
     return () => clearTimeout(t);
@@ -879,11 +883,13 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
     if (e.bid) return api.put<{ text: string }>(`${PB}/buchungen/${e.bid}`, body);
     if (fuer === 'MITGLIED') return api.post<{ text: string }>(`${PB}/verwalten/buchung`, { ...body, adrnr, intern: adrnr ? null : intern.trim() || null });
     if (festArt) return api.post<{ text: string }>(`${PB}/verwalten/belegung`, { ...body, art: festArt, bezeichnung: bezeichnung.trim() });
-    return api.post<{ text: string; hinweis?: string; vorkasse?: Vorkasse | null }>(`${PB}/buchungen`, { ...body, fuer: person || null })
+    return api.post<{ text: string; hinweis?: string; vorkasse?: Vorkasse | null }>(`${PB}/buchungen`, { ...body, fuer: person || null, online_zahlen: !!wahl && online })
       .then((r) => { if (r.vorkasse) { setZahlen({ vorkasse: r.vorkasse, text: r.text }); throw ZAHLEN; } return r; });
   });
   const bereit = ich ? !!pruefung && !pruefung.fehler : fuer === 'MITGLIED' ? !!adrnr || !!intern.trim() : !!bezeichnung.trim();
   const vorkasse = ich && !e.bid ? pruefung?.vorkasse ?? null : null;
+  const wahl = ich && !e.bid && !vorkasse ? pruefung?.vorkasse_wahl ?? null : null;
+  const sofort = !!vorkasse || (!!wahl && online);
 
   // Vorkasse: Reservierung angelegt – jetzt bezahlen (oder später unter „Meine Buchungen“, solange die Frist läuft)
   if (zahlen) {
@@ -908,7 +914,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
     <Dialog open stretch={istKlein()} headerText={e.bid ? 'Buchung ändern' : festArt ? `${FEST_ARTEN[festArt]} eintragen` : 'Platz buchen'} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {e.bid && <Button design="Negative" icon="cancel" disabled={busy} onClick={() => setStorno(true)}>Stornieren</Button>}
-              {!nurStorno && <Button design="Emphasized" disabled={busy || !bereit || sperre.zustand !== 'eigen'} onClick={speichern}>{e.bid ? 'Speichern' : festArt ? 'Eintragen' : vorkasse ? 'Reservieren und bezahlen' : 'Verbindlich buchen'}</Button>}
+              {!nurStorno && <Button design="Emphasized" disabled={busy || !bereit || sperre.zustand !== 'eigen'} onClick={speichern}>{e.bid ? 'Speichern' : festArt ? 'Eintragen' : sofort ? 'Reservieren und bezahlen' : 'Verbindlich buchen'}</Button>}
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       <div className="portal-mz__form">
@@ -927,6 +933,17 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
             <b>Vorkasse:</b> Diese Hallenstunde bezahlst du gleich online. Die Stunde ist danach {vorkasse.minuten} Minuten (höchstens bis Spielbeginn) für dich
             reserviert und wird mit der Zahlung verbindlich – ohne Zahlung wird sie wieder frei. Du bekommst dazu eine E-Mail mit allen Angaben.
           </MessageStrip>
+        )}
+        {wahl && (
+          <div>
+            <CheckBox text="Gleich online bezahlen (statt auf Rechnung)" checked={online} onChange={(ev) => setOnline(ev.target.checked)} />
+            {online && (
+              <MessageStrip design="Information" hideCloseButton>
+                Du bezahlst diese Hallenstunde gleich online. Die Stunde ist danach {wahl.minuten} Minuten (höchstens bis Spielbeginn) für dich reserviert
+                und wird mit der Zahlung verbindlich – ohne Zahlung wird sie wieder frei. Du bekommst dazu eine E-Mail mit allen Angaben.
+              </MessageStrip>
+            )}
+          </div>
         )}
         {vorkasse?.mahnung && (
           <MessageStrip design="Critical" hideCloseButton>
@@ -1062,7 +1079,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
             {p.storno_frist ? ` Ändern und Stornieren bis ${p.storno_frist} Std. vor Beginn.` : ' Ändern und Stornieren bis zum Beginn.'}
           </Text>
         )}
-        {p?.abrechnen && !vorkasse && !vkStatus && (
+        {p?.abrechnen && !sofort && !vkStatus && (
           <Text className="portal-muted portal-small">
             Die Bezahlung erfolgt per Rechnung: Gebuchte Stunden werden gesammelt abgerechnet, die Rechnung erhältst du per E-Mail.
           </Text>

@@ -77,13 +77,33 @@ export function vorkasseNoetig(a: {
   person?: VorkassePerson;
   /** angemahnte Hallenrechnungen mit der Folge „Vorkasse“ (Mahnwesen) – gilt auch bei „aus“ und für Mitglieder, nicht bei „nie“ */
   mahnung?: boolean;
+  /** „Vorkasse für alle“ gilt heute (Zeitraum in den Einstellungen) – auch Mitglieder und Stammkunden, nicht bei „nie“ */
+  alle?: boolean;
 }): boolean {
   if (a.person === 'NIE' || !a.anbieterBereit || !a.halle || !a.abrechnen) return false;
   if (!(Number(a.betrag) > 0)) return false;
   if (a.mahnung) return true;
-  if (a.person === 'IMMER') return true;
+  if (a.person === 'IMMER' || a.alle) return true;
   if (a.art === 'AUS' || a.mitglied) return false;
   return a.art === 'EXTERN' || !a.bezahlteRechnung;
+}
+
+/**
+ * „Vorkasse für alle“ (27.12.2026): Gilt der Zeitraum an diesem Tag? Maßgeblich ist der Tag, an dem gebucht wird (nicht der
+ * Spieltermin). Ohne „von“ und „bis“ ist die Regel aus; nur „von“ = ab diesem Tag ohne Ende, nur „bis“ = bis einschließlich.
+ */
+export function vorkasseAlleAktiv(von: string | null | undefined, bis: string | null | undefined, tag: string): boolean {
+  if (!von && !bis) return false;
+  return (!von || tag >= von) && (!bis || tag <= bis);
+}
+
+/**
+ * Freiwillig gleich online bezahlen statt auf Rechnung (Einstellung „als Option anbieten“): nur Hallenplätze mit Abrechnung und
+ * Preis über 0 € und nur mit bereitem Anbieter. Gilt für jeden, der selbst bucht – auch mit Kennzeichen „nie Vorkasse“ (das nimmt
+ * nur die Pflicht).
+ */
+export function vorkasseWahlMoeglich(a: { wahl: boolean; anbieterBereit: boolean; halle: boolean; abrechnen: boolean; betrag: number | null }): boolean {
+  return a.wahl && a.anbieterBereit && a.halle && a.abrechnen && Number(a.betrag) > 0;
 }
 
 /** kürzeste Zeit zum Bezahlen, auch wenn der Termin gleich beginnt */

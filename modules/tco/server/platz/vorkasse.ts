@@ -22,7 +22,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { dat, eur, heute } from '../format.js';
 import { bereiteAnbieter, cfgLesen } from '../zahlung/logik.js';
-import { VORKASSE_STATUS_TEXT, cent, fristBis, vorkasseNoetig, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
+import { VORKASSE_STATUS_TEXT, cent, fristBis, vorkasseAlleAktiv, vorkasseNoetig, vorkasseWahlMoeglich, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
 import { rechnungAnlegen, zuordnen } from '../halle/daten.js';
 import { vereinLesen } from '../verein.js';
 import { vorkassePersonLesen } from './vorkasse-person.js';
@@ -38,9 +38,22 @@ export function uhrzeit(d: Date): string {
 }
 
 /** Vorkasse-Einstellung und ob gerade ein Anbieter bereitsteht (unabhängig von der Einstellung – „immer“ je Person gilt auch bei „aus“) */
-export async function vorkasseEinstellung(db: Db): Promise<{ art: VorkasseArt; minuten: number; bereit: boolean }> {
+export async function vorkasseEinstellung(db: Db): Promise<{ art: VorkasseArt; minuten: number; bereit: boolean; alle: boolean; wahl: boolean }> {
   const c = await cfgLesen(db);
-  return { art: c.vorkasse, minuten: c.vorkasse_minuten, bereit: (await bereiteAnbieter(c)).length > 0 };
+  return {
+    art: c.vorkasse, minuten: c.vorkasse_minuten, bereit: (await bereiteAnbieter(c)).length > 0,
+    // „Vorkasse für alle“: maßgeblich ist der Tag, an dem gebucht wird
+    alle: vorkasseAlleAktiv(c.vorkasse_alle_von, c.vorkasse_alle_bis, heute()), wahl: c.vorkasse_wahl,
+  };
+}
+
+/**
+ * Darf der Buchende diese Stunde freiwillig gleich online bezahlen (statt auf Rechnung)? Nur, wenn keine Pflicht besteht – dann
+ * gibt es nichts zu wählen. null = nein, sonst die Zahlungsfrist in Minuten.
+ */
+export async function vorkasseWahl(db: Db, platz: { art: string; abrechnen: boolean }, betrag: number | null): Promise<{ minuten: number } | null> {
+  const e = await vorkasseEinstellung(db);
+  return vorkasseWahlMoeglich({ wahl: e.wahl, anbieterBereit: e.bereit, halle: platz.art === 'HALLE', abrechnen: platz.abrechnen, betrag }) ? { minuten: e.minuten } : null;
 }
 
 /** Vorkasse wegen angemahnter Rechnungen: eigene (werden mitbezahlt) oder die des abweichenden Zahlers (nur Hinweis) */
@@ -78,19 +91,21 @@ export async function vorkassePflicht(db: Db, ich: Ich, platz: { art: string; ab
   const person = await vorkassePersonLesen(db, ich.adrnr);
   if (person === 'NIE') return null;
   const mahnung = await mahnHinweis(db, ich.adrnr);
-  if (!mahnung && e.art === 'AUS' && person !== 'IMMER') return null;
+  if (!mahnung && e.art === 'AUS' && person !== 'IMMER' && !e.alle) return null;
   const [m] = await db`select 1 from tco.mitglieder where adrnr = ${ich.adrnr}`;
   const [r] = e.art === 'ERSTKUNDEN' && !m
     ? await db`select 1 from tco.rgkopf where status = '4' and (adrnr = ${ich.adrnr} or (${ich.kunde} <> '' and upper(trim(kunde)) = ${ich.kunde})) limit 1`
     : [];
   const noetig = vorkasseNoetig({
-    art: e.art, anbieterBereit: e.bereit, halle: platz.art === 'HALLE', abrechnen: platz.abrechnen, betrag, mitglied: !!m, bezahlteRechnung: !!r, person, mahnung: !!mahnung,
+    art: e.art, anbieterBereit: e.bereit, halle: platz.art === 'HALLE', abrechnen: platz.abrechnen, betrag, mitglied: !!m, bezahlteRechnung: !!r, person, mahnung: !!mahnung, alle: e.alle,
   });
   return noetig ? { minuten: e.minuten, mahnung } : null;
 }
 
 export interface VorkasseInfo {
   bid: string; betrag: number; status: VorkasseStatus; status_text: string; frist: string; bis: string;
+  /** vom Buchenden gewählt („gleich online bezahlen“), keine Pflicht */
+  freiwillig: boolean;
   /** angemahnte Rechnungen, die mitbezahlt werden; gesamt = Stunde + Rechnungen; mahn_zahler = gemahnter abweichender Zahler */
   mahn: { nr: string; betrag: number }[]; gesamt: number; mahn_zahler: string | null;
 }
@@ -98,23 +113,29 @@ const info = (r: Record<string, any>): VorkasseInfo => {
   const mahn = (Array.isArray(r.mahn) ? r.mahn : []).map((x: any) => ({ nr: String(x.nr), betrag: Number(x.betrag) }));
   return {
     bid: r.bid, betrag: Number(r.betrag), status: r.status, status_text: VORKASSE_STATUS_TEXT[r.status as VorkasseStatus],
-    frist: new Date(r.frist).toISOString(), bis: uhrzeit(new Date(r.frist)),
+    frist: new Date(r.frist).toISOString(), bis: uhrzeit(new Date(r.frist)), freiwillig: !!r.freiwillig,
     mahn, gesamt: cent(Number(r.betrag) + mahn.reduce((s: number, x: { betrag: number }) => s + x.betrag, 0)), mahn_zahler: r.mahn_zahler ?? null,
   };
 };
 
-/** Nach dem Anlegen einer Einzelbuchung (gleiche Transaktion): Vorkasse anlegen, wenn nötig. null = Buchung gilt sofort. */
-export async function vorkasseAnlegen(tx: Db, ich: Ich, bid: string): Promise<VorkasseInfo | null> {
+/**
+ * Nach dem Anlegen einer Einzelbuchung (gleiche Transaktion): Vorkasse anlegen, wenn nötig – oder wenn der Buchende „gleich online
+ * bezahlen“ gewählt hat und die Einstellung das anbietet (freiwillig). null = Buchung gilt sofort.
+ */
+export async function vorkasseAnlegen(tx: Db, ich: Ich, bid: string, onlineZahlen = false): Promise<VorkasseInfo | null> {
   const [b] = await tx`select b.bid, b.datum::text as datum, b.kunde, b.preis::float8 as preis, p.art, p.abrechnen,
                               ((b.datum + b.time_start) at time zone 'Europe/Berlin') as beginn
                          from tco.bookings b join tco.plaetze p on upper(trim(p.name)) = upper(trim(b.platz)) where b.bid = ${bid} limit 1`;
   if (!b) return null;
-  const p = await vorkassePflicht(tx, ich, { art: b.art, abrechnen: !!b.abrechnen }, b.preis == null ? null : Number(b.preis));
+  const platz = { art: b.art as string, abrechnen: !!b.abrechnen }, preis = b.preis == null ? null : Number(b.preis);
+  const pflicht = await vorkassePflicht(tx, ich, platz, preis);
+  const wahl = !pflicht && onlineZahlen ? await vorkasseWahl(tx, platz, preis) : null;
+  const p = pflicht ?? (wahl ? { minuten: wahl.minuten, mahnung: null } : null);
   if (!p) return null;
-  const [r] = await tx`insert into tco.platz_vorkasse (bid, datum, adrnr, benutzer_id, kunde, betrag, frist, mahn, mahn_zahler)
+  const [r] = await tx`insert into tco.platz_vorkasse (bid, datum, adrnr, benutzer_id, kunde, betrag, frist, mahn, mahn_zahler, freiwillig)
                        values (${bid}, ${b.datum}, ${ich.adrnr}, ${ich.benutzerId}, ${b.kunde}, ${cent(Number(b.preis))},
                                ${fristBis(new Date(), p.minuten, b.beginn ? new Date(b.beginn) : null)},
-                               ${tx.json((p.mahnung?.rechnungen ?? []) as never)}, ${p.mahnung?.zahler ?? null})
+                               ${tx.json((p.mahnung?.rechnungen ?? []) as never)}, ${p.mahnung?.zahler ?? null}, ${!pflicht})
                        returning *`;
   return info(r);
 }

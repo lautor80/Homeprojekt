@@ -200,14 +200,18 @@ export async function zahlungRoutes(app: FastifyInstance) {
   app.get('/zahlung/einstellungen', admin, async () => stand());
   app.put('/zahlung/einstellungen', admin, async (req) => {
     const ja = z.boolean();
+    // Tag als JJJJ-MM-TT; leer = nicht gesetzt
+    const tagOderLeer = z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.').nullish());
     const c = z.object({
       sumup_aktiv: ja, paypal_aktiv: ja, konto_sumup: z.string().trim().max(20).nullish(), konto_paypal: z.string().trim().max(20).nullish(),
       rechnung: ja, gutschein: ja, veranstaltung: ja, gutschein_ueberweisung: ja.default(true), gutschein_min: z.coerce.number().positive().max(5000), gutschein_max: z.coerce.number().positive().max(5000),
       hinweis: z.string().max(500).nullish(),
       vorkasse: z.enum(['AUS', 'ERSTKUNDEN', 'EXTERN']).default('AUS'), vorkasse_minuten: z.coerce.number().int().min(10).max(1440).default(30),
+      vorkasse_alle_von: tagOderLeer, vorkasse_alle_bis: tagOderLeer, vorkasse_wahl: ja.default(false),
       sumup_buchung: z.enum(['SOFORT', 'AUSZAHLUNG']).default('SOFORT'),
     }).parse(req.body);
-    await change(req, (tx) => cfgSichern(tx, { ...c, konto_sumup: c.konto_sumup ?? null, konto_paypal: c.konto_paypal ?? null, hinweis: c.hinweis ?? null } as Cfg), { action: 'OZ_EINSTELLUNG' });
+    await change(req, (tx) => cfgSichern(tx, { ...c, konto_sumup: c.konto_sumup ?? null, konto_paypal: c.konto_paypal ?? null, hinweis: c.hinweis ?? null,
+      vorkasse_alle_von: c.vorkasse_alle_von ?? null, vorkasse_alle_bis: c.vorkasse_alle_bis ?? null } as Cfg), { action: 'OZ_EINSTELLUNG' });
     // mit den neuen Einstellungen sofort nachholen, was bisher nur an der Buchung scheiterte (z. B. Verrechnungskonto)
     const n = await buchungenNachholen();
     const nach = n.versucht ? ` ${n.verbucht} von ${n.versucht} wartenden Zahlung${n.versucht === 1 ? '' : 'en'} nachträglich verbucht.` : '';

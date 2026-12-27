@@ -20,7 +20,7 @@ const { buildApp } = await import('../src/app.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 const { abrufUmleiten } = await import('../../modules/tco/server/zahlung/anbieter.js');
 const { vorkasseNachpruefen } = await import('../../modules/tco/server/zahlung/logik.js');
-const { fristBis, vorkasseNoetig, vorkasseVerfallen } = await import('../../modules/tco/server/zahlung/regeln.js');
+const { fristBis, vorkasseAlleAktiv, vorkasseNoetig, vorkasseVerfallen, vorkasseWahlMoeglich } = await import('../../modules/tco/server/zahlung/regeln.js');
 const { onlineBezahlt } = await import('../../modules/tco/server/halle/versand.js');
 
 // E-Mails an einen Test-Webhook (Vorkasse-Nachrichten)
@@ -565,4 +565,101 @@ test('Bezahlt, aber die Buchung in FI geht nicht (Verrechnungskonto = Erlöskont
   const v2 = await vorkasse(bid2);
   assert.deepEqual([v2.status, Number(v2.oz_id)], ['BEZAHLT', Number(z2.id)]);
   assert.equal((await bookings(bid2)).assigned, 'Y');
+});
+
+// ---------------------------------------------------------------- Vorkasse für alle im Zeitraum, freiwillige Sofortzahlung (27.12.2026)
+
+/** Einstellungen der Online-Zahlung ändern (übrige Werte bleiben) */
+async function einstellen(neu: Record<string, unknown>) {
+  const { cfg } = (await admin('GET', `${Z}/einstellungen`)).body;
+  return admin('PUT', `${Z}/einstellungen`, { ...cfg, ...neu });
+}
+
+test('Regeln: Vorkasse für alle im Zeitraum und freiwillige Sofortzahlung', () => {
+  assert.equal(vorkasseAlleAktiv(null, null, '2027-01-10'), false, 'ohne Zeitraum aus');
+  assert.equal(vorkasseAlleAktiv('2027-01-01', '2027-01-31', '2027-01-01'), true, 'erster Tag zählt');
+  assert.equal(vorkasseAlleAktiv('2027-01-01', '2027-01-31', '2027-01-31'), true, 'letzter Tag zählt');
+  assert.equal(vorkasseAlleAktiv('2027-01-01', '2027-01-31', '2026-12-31'), false);
+  assert.equal(vorkasseAlleAktiv('2027-01-01', '2027-01-31', '2027-02-01'), false);
+  assert.equal(vorkasseAlleAktiv('2027-01-01', null, '2028-05-05'), true, 'nur von: ohne Ende');
+  assert.equal(vorkasseAlleAktiv(null, '2027-01-31', '2027-01-15'), true, 'nur bis: bis einschließlich');
+  const basis = { art: 'AUS' as const, anbieterBereit: true, halle: true, abrechnen: true, betrag: 20, mitglied: true, bezahlteRechnung: true };
+  assert.equal(vorkasseNoetig(basis), false);
+  assert.equal(vorkasseNoetig({ ...basis, alle: true }), true, 'für alle: auch Mitglieder, auch bei Einstellung aus');
+  assert.equal(vorkasseNoetig({ ...basis, alle: true, person: 'NIE' }), false, 'Kennzeichen „nie“ bleibt ausgenommen');
+  assert.equal(vorkasseNoetig({ ...basis, alle: true, anbieterBereit: false }), false, 'nicht ohne Anbieter');
+  assert.equal(vorkasseNoetig({ ...basis, alle: true, halle: false }), false, 'nur Halle');
+  assert.equal(vorkasseNoetig({ ...basis, alle: true, betrag: 0 }), false, 'nur mit Preis');
+  const w = { wahl: true, anbieterBereit: true, halle: true, abrechnen: true, betrag: 20 };
+  assert.equal(vorkasseWahlMoeglich(w), true);
+  assert.equal(vorkasseWahlMoeglich({ ...w, wahl: false }), false);
+  assert.equal(vorkasseWahlMoeglich({ ...w, anbieterBereit: false }), false);
+  assert.equal(vorkasseWahlMoeglich({ ...w, halle: false }), false);
+  assert.equal(vorkasseWahlMoeglich({ ...w, betrag: null }), false);
+});
+
+test('Vorkasse für alle im Zeitraum: auch Mitglieder zahlen gleich online; außerhalb des Zeitraums und mit „nie“ nicht', async () => {
+  // Erik hat „nie“ (Test „Kennzeichen je Person“), Anna ist Mitglied ohne Kennzeichen
+  let r = await einstellen({ vorkasse: 'AUS', vorkasse_alle_von: tag(1), vorkasse_alle_bis: tag(-1) });
+  assert.match(r.body.message, /„bis“ liegt vor „von“/);
+  assert.equal((await einstellen({ vorkasse_alle_von: '1.1.2027' })).status, 400, 'Datum als JJJJ-MM-TT');
+  assert.match((await einstellen({ vorkasse: 'AUS', sumup_aktiv: false, vorkasse_alle_von: tag(-1) })).body.message, /braucht einen eingeschalteten Anbieter/);
+  // Zeitraum liegt in der Zukunft: heute gebucht → keine Vorkasse, auch wenn der Spieltermin im Zeitraum liegt
+  r = await einstellen({ vorkasse: 'AUS', vorkasse_alle_von: tag(2), vorkasse_alle_bis: tag(20) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.cfg.vorkasse_alle_von, r.body.cfg.vorkasse_alle_bis], [tag(2), tag(20)]);
+  assert.equal((await anna('POST', `${P}/pruefen`, buchung(tag(12), '18:00', '19:00'))).body.vorkasse, null, 'maßgeblich ist der Tag der Buchung');
+  // Zeitraum gilt heute
+  assert.equal((await einstellen({ vorkasse_alle_von: tag(-1), vorkasse_alle_bis: tag(1) })).status, 200);
+  r = await anna('POST', `${P}/pruefen`, buchung(tag(12), '18:00', '19:00'));
+  assert.deepEqual([r.body.fehler, r.body.vorkasse, r.body.vorkasse_wahl], [null, { minuten: 30, mahnung: null }, null], 'Mitglied im Zeitraum');
+  assert.equal((await erik('POST', `${P}/pruefen`, buchung(tag(12), '19:00', '20:00'))).body.vorkasse, null, '„nie Vorkasse“ bleibt ausgenommen');
+  r = await anna('POST', `${P}/buchungen`, buchung(tag(12), '18:00', '19:00'));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /vorläufig reserviert/);
+  const v = await vorkasse(r.body.bid);
+  assert.deepEqual([v.status, v.freiwillig, v.adrnr], ['OFFEN', false, ANNA]);
+  // nur „von“: ohne Ende; beide leer: aus
+  assert.equal((await einstellen({ vorkasse_alle_von: tag(-3), vorkasse_alle_bis: null })).status, 200);
+  assert.ok((await anna('POST', `${P}/pruefen`, buchung(tag(12), '20:00', '21:00'))).body.vorkasse, 'nur „von“ gilt ohne Ende');
+  r = await einstellen({ vorkasse_alle_von: '', vorkasse_alle_bis: '' });
+  assert.deepEqual([r.status, r.body.cfg.vorkasse_alle_von, r.body.cfg.vorkasse_alle_bis], [200, null, null]);
+  assert.equal((await anna('POST', `${P}/pruefen`, buchung(tag(12), '20:00', '21:00'))).body.vorkasse, null, 'Zeitraum geleert: wieder auf Rechnung');
+});
+
+test('Gleich online bezahlen als Option: Wahl im Buchungsdialog, ohne Wahl auf Rechnung, mit Wahl Vorkasse bis zur Zahlung', async () => {
+  assert.equal((await anna('POST', `${P}/pruefen`, buchung(tag(13), '16:00', '17:00'))).body.vorkasse_wahl, null, 'Vorgabe: nicht angeboten');
+  // nicht angeboten: der Wunsch wird ignoriert, die Buchung gilt sofort
+  let r = await anna('POST', `${P}/buchungen`, { ...buchung(tag(13), '16:00', '17:00'), online_zahlen: true });
+  assert.deepEqual([r.status, r.body.vorkasse], [200, null]);
+  r = await einstellen({ vorkasse: 'AUS', vorkasse_wahl: true });
+  assert.deepEqual([r.status, r.body.cfg.vorkasse_wahl], [200, true]);
+  r = await anna('POST', `${P}/pruefen`, buchung(tag(13), '17:00', '18:00'));
+  assert.deepEqual([r.body.vorkasse, r.body.vorkasse_wahl], [null, { minuten: 30 }]);
+  assert.deepEqual((await erik('POST', `${P}/pruefen`, buchung(tag(13), '17:00', '18:00'))).body.vorkasse_wahl, { minuten: 30 }, 'auch mit „nie Vorkasse“ wählbar');
+  // ohne Wahl: wie bisher auf Rechnung
+  r = await anna('POST', `${P}/buchungen`, buchung(tag(13), '17:00', '18:00'));
+  assert.deepEqual([r.status, r.body.vorkasse], [200, null]);
+  // mit Wahl: vorläufig reserviert, freiwillig, mit der Zahlung bezahlt und abgerechnet
+  r = await anna('POST', `${P}/buchungen`, { ...buchung(tag(13), '18:00', '19:00'), online_zahlen: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const bid = r.body.bid;
+  assert.deepEqual([r.body.vorkasse.status, r.body.vorkasse.freiwillig, r.body.vorkasse.betrag], ['OFFEN', true, 20]);
+  assert.equal((await vorkasse(bid)).freiwillig, true);
+  assert.ok((await admin('GET', `${Z}/vorkasse`)).body.liste.find((x: any) => x.bid === bid).freiwillig, 'Übersicht kennzeichnet „freiwillig“');
+  r = await anna('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.url.split('/').pop();
+  sumup.set(id, { status: 'PAID', amount: 20 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  const v = await vorkasse(bid);
+  assert.equal(v.status, 'BEZAHLT');
+  const [k] = await sql`select status, adrnr from tco.rgkopf where rgnr_txt = ${v.rgnr_txt}`;
+  assert.deepEqual([k.status, k.adrnr], ['4', ANNA]);
+  assert.equal((await bookings(bid)).assigned, 'Y');
+  // Pflicht geht vor: im Zeitraum „für alle“ gibt es nichts zu wählen
+  assert.equal((await einstellen({ vorkasse_alle_von: tag(0), vorkasse_alle_bis: tag(0) })).status, 200);
+  r = await anna('POST', `${P}/pruefen`, buchung(tag(13), '19:00', '20:00'));
+  assert.deepEqual([r.body.vorkasse, r.body.vorkasse_wahl], [{ minuten: 30, mahnung: null }, null]);
+  assert.equal((await einstellen({ vorkasse_alle_von: null, vorkasse_alle_bis: null, vorkasse_wahl: false })).status, 200);
 });

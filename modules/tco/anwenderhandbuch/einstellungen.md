@@ -4,7 +4,7 @@ teil: 7
 reihenfolge: 20
 apps: /admin/einstellungen, /admin/funktionen, /admin/hilfe
 fuer: Administratoren, Vorstand
-stand: 2026-12-23
+stand: 2026-12-27
 ---
 In den Einstellungen steht alles, was der Verein selbst festlegt: Vereinsdaten, Bank, Preise der Abrechnung, Texte der E-Mails und vieles mehr. Unter **Funktionen** schaltest du ganze Apps ein oder aus. Unter **Hilfe und Neuigkeiten** pflegst du Erklärvideos und Meldungen.
 
@@ -64,9 +64,14 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Die Einstellung gilt sofort für alle; was sie bewirkt, steht im Kapitel selbst und im [Anhang Technik](kapitel:tco-anhang-technik). Die Änderung steht in den Änderungsbelegen.
 
 ### Vorkasse für Hallenbuchungen einstellen
-- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **Vorkasse für Hallenbuchungen (Platz buchen)**: unter **Vorkasse verlangen von** *aus*, *nur Erstkunden (bis zur ersten bezahlten Hallenrechnung)* oder *alle Hallennutzer ohne Mitgliedschaft* wählen, **Zahlungsfrist (Minuten)** eintragen (10 bis 1440, Vorgabe 30; bei kurzfristigen Buchungen endet die Frist spätestens mit Spielbeginn) → **Sichern**. Welche E-Mails die Buchenden dazu bekommen (reserviert, bezahlt mit Rechnung, verfallen, Zahlung zu spät), stellst du unter **Tennishalle → Platzbuchung: Benachrichtigungen → Vorkasse** ein (Vorgabe E-Mail).
+- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **3. Hallenbuchungen: gleich online bezahlen (Vorkasse)**. Dort stehen drei Regeln nebeneinander:
+  - **Pflicht nach Personengruppe**: *aus*, *nur Erstkunden (bis zur ersten bezahlten Hallenrechnung)* oder *alle Hallennutzer ohne Mitgliedschaft*.
+  - **Pflicht für alle Buchenden – von / bis**: Wer in diesem Zeitraum bucht, bezahlt gleich online – auch Mitglieder. Maßgeblich ist der Tag, an dem gebucht wird, nicht der Spieltermin. Beide Felder leer = aus, nur **von** = ohne Ende.
+  - **Freiwillig**: Mit dem Haken *„Gleich online bezahlen“ … als Option neben der Rechnung anbieten* wählt jeder, der nicht muss, im Buchungsdialog zwischen Rechnung und sofortiger Zahlung.
+
+  Dazu die **Zahlungsfrist (Minuten)** (10 bis 1440, Vorgabe 30; bei kurzfristigen Buchungen endet die Frist spätestens mit Spielbeginn) → **Sichern** in der Leiste am unteren Rand. Welche E-Mails die Buchenden dazu bekommen (reserviert, bezahlt mit Rechnung, verfallen, Zahlung zu spät), stellst du unter **Tennishalle → Platzbuchung: Benachrichtigungen → Vorkasse** ein (Vorgabe E-Mail).
 - **Wer darf:** wer *Online-Zahlung einrichten* darf (üblich: Kassenwart, Vorstand).
-- **Danach:** Betroffene Hallennutzer reservieren eine Hallenstunde nur vorläufig und bezahlen sie sofort per SumUp bzw. PayPal; erst dann gilt die Buchung. Das Portal legt dabei die Rechnung an und bucht die Zahlung in FI wie „Jetzt bezahlen“. Nicht bezahlte Stunden gibt der Job **Online-Zahlungen prüfen** nach der Frist wieder frei. Mitglieder und Buchungen durch Hallenwart oder Platzverwaltung sind ausgenommen. Ohne eingerichteten Anbieter gilt keine Vorkasse; das Kapitel warnt dann.
+- **Danach:** Betroffene reservieren eine Hallenstunde nur vorläufig und bezahlen sie sofort per SumUp bzw. PayPal; erst dann gilt die Buchung. Das Portal legt dabei die Rechnung an und bucht die Zahlung in FI wie „Jetzt bezahlen“. Nicht bezahlte Stunden gibt der Job **Online-Zahlungen prüfen** nach der Frist wieder frei – auch bei der freiwilligen Zahlung. Von der Pflicht ausgenommen sind Personen mit dem Kennzeichen *nie Vorkasse*, Abos sowie Buchungen durch Hallenwart oder Platzverwaltung. Die Übersicht **Vorkasse Hallenbuchungen** kennzeichnet freiwillige Zahlungen mit „freiwillig online“. Ohne eingerichteten Anbieter gilt keine Vorkasse; das Kapitel warnt dann.
 
 ### Zahlungseingang einer Vorkasse bestätigen
 - **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Liste **Vorkasse Hallenbuchungen**: bei einer Buchung mit **Zahlung offen bis …** **Zahlungseingang bestätigen**, im Dialog eine Begründung eintragen (z. B. „bar beim Hallenwart“) → **Bestätigen**.
@@ -79,7 +84,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Das Konto steht in der Einstellung des Fachkapitels (keine Kopie), dort siehst du denselben Wert. Listen (Konten mit Bankdatei) und Konten am Produkt (Hallenprodukte, Zehnerkarte, Pfand) pflegst du weiter an ihrer Stelle; die Spalte **Pflege** führt dorthin. Hallenrechnungen buchen fest auf 8003, ein abweichendes Konto steht am Hallenprodukt.
 
 ### SumUp-Zahlungen erst mit der Auszahlung buchen
-- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **Anbieter und Verrechnungskonten**: **SumUp-Zahlungen in FI buchen** auf *erst mit der SumUp-Auszahlung* stellen → **Sichern**.
+- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **1. Anbieter und Verbuchung**: **SumUp-Zahlungen in FI buchen** auf *erst mit der SumUp-Auszahlung* stellen → **Sichern**. **Sichern** steht in der Leiste am unteren Rand und gilt für alle Abschnitte der Seite.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf.
 - **Danach:** Bezahlt jemand über SumUp, ist die Rechnung sofort bezahlt (keine Mahnung, kein Lastschrifteinzug), der Gutschein gilt, die Teilnahmegebühr ist bezahlt. In FI bucht das Portal aber noch nichts: Die Zahlung steht mit „Verbuchung mit der SumUp-Auszahlung“ in der Übersicht und kommt mit der nächsten Sammelgutschrift in den Bankimport (siehe Kapitel *FI-Belege*). Ein Verrechnungskonto braucht SumUp dann nicht. PayPal bucht immer sofort. Vorgabe ist *sofort bei der Zahlung*.
 

@@ -61,7 +61,7 @@ import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
 import { meineHallensaison, platzHinweise } from '../halle/auswertung.js';
 import { wtIndex } from '../halle/auswertung-regeln.js';
 import { mailTippfehler } from '../../../../server/src/lib/mailtippfehler.js';
-import { aendernPruefen, vorkasseAnlegen, vorkasseFreigeben, vorkassePflicht } from './vorkasse.js';
+import { aendernPruefen, vorkasseAnlegen, vorkasseFreigeben, vorkassePflicht, vorkasseWahl } from './vorkasse.js';
 import { reserviertMelden, verfallenMelden } from './vorkasse-mail.js';
 
 /**
@@ -816,21 +816,24 @@ export async function platzRoutes(app: FastifyInstance) {
       if (b) fehler = b.fest ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr: ${b.fest.bezeichnung}.` : b.abo ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr für ein Abo reserviert.` : b.reserviert ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr wird gerade von jemand anderem gebucht.` : `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr bereits belegt.`;
     }
     const preis = preisVon(p, e.datum, von, bis, '1', await preiseLesen(DB));
-    // Vorkasse (#558): nur für eine neue Buchung für mich selbst – Mitglieder (auch für ihre Familie) zahlen per Rechnung
-    const vorkasse = !e.bid && (!e.fuer || e.fuer === i.adrnr) ? await vorkassePflicht(DB, i, p, preis.betrag) : null;
-    return { fehler, preis, vorkasse };
+    // Vorkasse (#558): nur für eine neue Buchung – maßgeblich ist der Buchende, auch wenn er für jemanden aus der Familie bucht
+    // (so legt /platz/buchungen sie auch an). Ohne Pflicht ggf. die Wahl „gleich online bezahlen“ (Einstellung, 27.12.2026).
+    const vorkasse = !e.bid ? await vorkassePflicht(DB, i, p, preis.betrag) : null;
+    const vorkasse_wahl = !e.bid && !vorkasse ? await vorkasseWahl(DB, p, preis.betrag) : null;
+    return { fehler, preis, vorkasse, vorkasse_wahl };
   });
 
   app.post('/platz/buchungen', buchen, async (req) => {
     const i = await ich(req);
     // fuer: Adressnummer eines Familienmitglieds – die Rechnung geht an diese Person bzw. ihren abweichenden Zahler
-    const e = buchung.extend({ fuer: z.string().min(1).max(20).nullish() }).parse(req.body);
+    // online_zahlen: der Buchende will die Stunde gleich online bezahlen statt auf Rechnung (nur, wenn die Einstellung das anbietet)
+    const e = buchung.extend({ fuer: z.string().min(1).max(20).nullish(), online_zahlen: z.boolean().optional() }).parse(req.body);
     await hallenSperrePruefen(i, e.platz_id, e.fuer);
     await vorkasseAufraeumen().catch((x) => req.log.warn({ err: x }, 'Vorkasse: Freigabe'));
     const r = await change(req, async (tx) => {
       const b = await einzelAnlegen(tx, i, e);
       // Vorkasse (#558): Erstkunden – die Stunde ist vorläufig reserviert, verbindlich erst mit der Zahlung
-      const vorkasse = await vorkasseAnlegen(tx, i, b.bid);
+      const vorkasse = await vorkasseAnlegen(tx, i, b.bid, !!e.online_zahlen);
       return vorkasse
         ? { ...b, vorkasse, text: `${b.text.replace(/ gebucht/, ' vorläufig reserviert')} Bitte bis ${vorkasse.bis} Uhr bezahlen – sonst wird die Stunde wieder frei.` }
         : { ...b, vorkasse: null };
