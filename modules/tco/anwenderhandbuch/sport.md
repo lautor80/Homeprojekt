@@ -48,7 +48,7 @@ Einmal im Jahr (1.12. bis 15.3.) entfernst du die ausgetretenen Mitglieder aus n
 2. **1. Übersicht prüfen**: Mitglieder je **Jahrgang** mit **männlich**, **weiblich**, **divers** und **gesamt**. Mitglieder ohne Geburtsdatum oder Geschlecht stehen gesondert, mit Absprung zum Mitglied. **Voransicht** zeigt den Ausdruck.
 3. **2. Bestätigen und Datei erzeugen**: Bestätigung anhaken und **Lauf erzeugen**.
 
-Das Portal erzeugt die Austauschdatei (XML) für das LSVSnet und legt den Ausdruck in Paperless ab. Die Tabelle der Läufe zeigt **Lauf**, **Stichtag**, **Erzeugt**, **Mitglieder**, **m / w / d**, **nicht gemeldet**, **Paperless** und unter **Dateien** **XML** und PDF. In den Einstellungen stehen **Fachverbandscode Tennis** und **Software-Schlüssel**.
+Das Portal erzeugt die Austauschdatei (XML) für das LSVSnet und legt den Ausdruck in Paperless ab. Die Tabelle der Läufe zeigt **Lauf**, **Stichtag**, **Erzeugt**, **Mitglieder**, **m / w / d**, **nicht gemeldet**, **Paperless** **Bestätigung** und unter **Dateien** **XML** und PDF. Unter der Tabelle steht der Rahmen **Bestätigung des LSVS**: Zieh die Bestätigung, die du nach dem Hochladen im LSVSnet bekommst, hinein (oder klicken, Strg+V, **Scannen**). Sie geht nach Paperless und hängt am Lauf; bei mehreren Läufen wählst du den Lauf über **Dokumente zu** oder die Büroklammer in der Zeile. In den Einstellungen stehen **Fachverbandscode Tennis** und **Software-Schlüssel**.
 
 ## Anmeldematrix
 
@@ -98,7 +98,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### LSVS-Lauf erzeugen
 - **So geht es:** LSVS-Bestandsmeldung → **Stichtag** → Übersicht prüfen, ggf. Voransicht (PDF) → Bestätigung anhaken → **Lauf erzeugen**.
 - **Wer darf:** mit *LSVS-Bestandsmeldung erzeugen*.
-- **Danach:** Die XML-Austauschdatei für das LSVSnet steht am Lauf zum Herunterladen (**XML**), der Ausdruck liegt in Paperless. Hochladen ins LSVSnet machst du selbst – der Link **LSVSnet** in der App öffnet die Anmeldung (https://lsvs-net.intelliverband.de/), dort unter Bestandserhebung, Schritt 3.
+- **Danach:** Die XML-Austauschdatei für das LSVSnet steht am Lauf zum Herunterladen (**XML**), der Ausdruck liegt in Paperless. Hochladen ins LSVSnet machst du selbst – der Link **LSVSnet** in der App öffnet die Anmeldung (https://lsvs-net.intelliverband.de/), dort unter Bestandserhebung, Schritt 3. Die Bestätigung des LSVS legst du danach im Reiter **Läufe** unter **Bestätigung des LSVS** ab.
 
 ### Läufe ansehen / Einstellungen
 - **So geht es:** Tabelle der Läufe → **XML** oder PDF-Symbol; Zahnrad für die Einstellungen.

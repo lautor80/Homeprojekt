@@ -2,7 +2,8 @@
  * Dateiablage Stufe 1 (Issue 639): Anlagen der Vorstands-App liegen in Paperless, das Portal speichert nur die Verknüpfung.
  *
  * Gilt für tco.vs_anlagen (Sitzung, Tagesordnungspunkt), tco.vs_themen_anlagen (Thema, Aufgabe/Schritt) und
- * tco.cl_anlagen (Checkliste, Checklistenpunkt – Issue 713).
+ * tco.cl_anlagen (Checkliste, Checklistenpunkt – Issue 713). Ebenso tco.lsvs_anlagen (Bestätigung des LSVS am Lauf der
+ * Bestandsmeldung) – mit eigenem Ablagekontext „lsvs.bestaetigung“ statt „vorstand.anlage“.
  *  - Hochladen bleibt schnell: die Datei wird wie bisher im Portal gesichert (inhalt) und gleich danach im Hintergrund
  *    nach Paperless gegeben (ablageAnstossen). Mit der Dokumentnummer wird inhalt geleert.
  *  - Ist Paperless nicht erreichbar oder verarbeitet es noch, bleibt die Datei vorübergehend im Portal; der Job
@@ -32,8 +33,10 @@ import { K } from '../paperless-kontexte.js';
 import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import { sitzungNr } from './regeln.js';
 
-export type AnlageTabelle = 'vs_anlagen' | 'vs_themen_anlagen' | 'cl_anlagen';
-const TABELLEN: AnlageTabelle[] = ['vs_anlagen', 'vs_themen_anlagen', 'cl_anlagen'];
+export type AnlageTabelle = 'vs_anlagen' | 'vs_themen_anlagen' | 'cl_anlagen' | 'lsvs_anlagen';
+const TABELLEN: AnlageTabelle[] = ['vs_anlagen', 'vs_themen_anlagen', 'cl_anlagen', 'lsvs_anlagen'];
+/** Ablagekontext je Tabelle: Dokumente am Lauf der LSVS-Bestandsmeldung haben eine eigene Regel */
+const kontextVon = (t: AnlageTabelle) => (t === 'lsvs_anlagen' ? K.lsvsBestaetigung : K.vsAnlage);
 /** ablage_versuch für Dateien, die im Portal bleiben (Dateityp) */
 export const BLEIBT = 99;
 
@@ -107,6 +110,17 @@ export const dateiAus = (r: Record<string, unknown>): AnlageDatei & { url: strin
 
 /** Platzhalter für die Zuordnung: woran hängt die Anlage */
 async function werte(t: AnlageTabelle, id: number, v: Verein): Promise<Record<string, unknown> | null> {
+  if (t === 'lsvs_anlagen') {
+    const [l] = await DB`select a.dateiname, a.erstellt_von, (a.erstellt_am at time zone 'Europe/Berlin')::date::text as datum,
+                                l.id as lauf, l.stichtag::text as stichtag
+                           from tco.lsvs_anlagen a join tco.lsvs_laeufe l on l.id = a.lauf_id where a.id = ${id}`;
+    if (!l) return null;
+    const jahr = Number(String(l.stichtag).slice(0, 4));
+    return {
+      datei: l.dateiname, bezug: `LSVS-Bestandsmeldung ${jahr} (Lauf ${l.lauf})`, art: 'LSVS-Bestandsmeldung', jahr, stichtag: l.stichtag, lauf: l.lauf,
+      von: (l.erstellt_von as string) || 'unbekannt', datum: l.datum, verein: v.name, heute: heute(),
+    };
+  }
   const [r] = t === 'vs_anlagen'
     ? await DB`select a.dateiname, a.erstellt_von, (a.erstellt_am at time zone 'Europe/Berlin')::date::text as datum,
                       s.jahr, s.lfd, s.reihe, s.titel as sitzung, tp.titel as top
@@ -155,7 +169,7 @@ async function ablegenEine(pl: Paperless, t: AnlageTabelle, id: number, v: Verei
   const w = await werte(t, id, v);
   if (!w) return { docId: null, warnungen: [] };
   try {
-    const r = await kontextAblegen(pl, K.vsAnlage, 'tco', w, inhalt, a.dateiname as string, { mime: a.mime as string, warteSekunden: 60 });
+    const r = await kontextAblegen(pl, kontextVon(t), 'tco', w, inhalt, a.dateiname as string, { mime: a.mime as string, warteSekunden: 60 });
     return { docId: r.id, warnungen: r.warnungen };
   } catch (e) {
     const dup = duplikatVon((e as Error).message);
