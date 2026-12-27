@@ -164,7 +164,12 @@ export function Gutscheine() {
             <div className="as-kpi"><span>Gültig bis</span><b>{dat(offen.gueltig_bis)}</b><small>{offen.abgelaufen ? 'abgelaufen' : offen.status_text}</small></div>
             <div className="as-kpi"><span>Inhaber</span><b>{offen.inhaber ?? '–'}</b><small>{offen.eingeloest_am ? `eingelöst ${dat(offen.eingeloest_am.slice(0, 10))}` : 'noch nicht eingelöst'}</small></div>
           </div>
-          {offen.code && offen.status === 'AUSGESTELLT' && <Text style={{ display: 'block', marginBottom: '0.5rem' }}>Einlösecode: <strong>{offen.code}</strong></Text>}
+          {d.pflege && (
+            <Text style={{ display: 'block', marginBottom: '0.5rem' }}>
+              Einlösecode: {offen.status === 'BESTELLT' ? 'nach Zahlungseingang' : offen.status === 'STORNIERT' ? 'gilt nicht mehr (storniert)'
+                : <><strong>{offen.code}</strong>{offen.status === 'EINGELOEST' && ' (eingelöst)'}</>}
+            </Text>
+          )}
           {offen.status === 'BESTELLT' && (
             <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
               Bestellt, aber noch nicht bezahlt – gültig wird der Gutschein, sobald die Zahlung im FI-Beleg der Rechnung {offen.rgnr} zugeordnet ist (Bankimport erkennt die Rechnungsnummer).

@@ -82,6 +82,13 @@ Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgut
 
 Ein Klick öffnet ihn: PDF, Zahlung vermerken (**Heute bar bezahlt** bzw. zurücknehmen), Person zuordnen (dann muss sie nichts einlösen) und **Verbrauch je Rechnung**. **Stornieren** braucht einen Grund.
 
+Wer Gutscheine ausstellen darf, sieht hier auch immer die Zeile **Einlösecode**:
+
+- **Bestellt, noch nicht bezahlt:** „nach Zahlungseingang“. Den Code zeigt das Portal erst, wenn die Zahlung im FI-Beleg zugeordnet ist.
+- **Gültig:** der Code. Er ist wie Bargeld, gib ihn nur dem Inhaber weiter.
+- **Eingelöst:** der Code mit dem Zusatz „(eingelöst)“.
+- **Storniert:** „gilt nicht mehr“.
+
 ```ablauf
 Hallenwart: Gutschein ausstellen
 Beschenkter: Code einlösen

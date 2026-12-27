@@ -82,6 +82,7 @@ test('Zehnerkarte bestellen: Gutschein BESTELLT, Rechnung im Hintergrund, GiroCo
   assert.deepEqual([g.status, g.code, g.rgnr], ['BESTELLT', null, rgKarte]);
   // die Verwaltung sieht, wer gekauft hat
   assert.equal((await admin('GET', G)).body.gutscheine.find((x: { id: number }) => x.id === karte).kaeufer, 'gs-gustav');
+  assert.equal((await admin('GET', `${G}/${karte}`)).body.code, null, 'auch die Verwaltung sieht den Code erst nach der Zahlung');
   assert.deepEqual(await rg(rgKarte), { status: '3', betrag: 120, zahlart: 'UEBERWEISUNG', adrnr: GUSTAV });
   const [p] = await sql`select erloeskonto, preis::float8 as preis, description from tco.rgpos where rgnr_txt = ${rgKarte}`;
   assert.deepEqual([p.erloeskonto, p.preis], ['8012', 120]);
@@ -109,6 +110,7 @@ test('Zahlung im FI-Beleg zugeordnet: Gutschein gültig (Code, PDF); Storno der 
   assert.ok(g.bezahlt_am);
   const m = (await gustav('GET', `${G}/meine`)).body;
   assert.ok(m.gekauft[0].code, 'Code für den Käufer sichtbar');
+  assert.equal((await admin('GET', `${G}/${karte}`)).body.code, m.gekauft[0].code);
   assert.equal(String((await gustav('GET', `${G}/meine/${karte}/pdf`)).body).slice(0, 4), '%PDF');
   assert.equal((await gustav('GET', `${G}/meine/${karte}/ueberweisung`)).status, 404, 'nichts mehr zu überweisen');
 
