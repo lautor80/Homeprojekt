@@ -26,6 +26,8 @@ einen **Dateiordner** (lokal oder NAS). Kleine Dateien, die das Portal selbst ö
 | Foto des Zählerstands | `tco.zaehlerstand.foto` | Datenbank | bleibt |
 | Zuwendungsbestätigung | `tco.zuw_kopf.pdf` | Datenbank **und** Paperless | bleibt (unveränderliches Original mit Prüfsumme) |
 | nuLiga-Abruf | `tco.nuliga_listenabrufe.datei` | Datenbank | bleibt (Systemdatei) |
+| Vereinsunterlagen (Freistellungsbescheid, Satzung …) | `tco.vereinsunterlagen` (nur Verknüpfung) | Paperless | bleibt (seit 27.12.2026, `docs/tco/vereinsunterlagen.md`) |
+| Förderschreiben (erstelltes PDF, unterschriebene Fassung als Version) | `tco.foe_schreiben` (nur Verknüpfung) | Paperless | bleibt |
 
 Schon in Paperless: FI-Belege, Mitgliederakte und Dokumenten-Upload, Dokumenteneingang, freigegebene Vorstandsprotokolle,
 erzeugte PDFs (Rechnungen, Mahnungen, Abschluss, Haushalt, Rundschreiben-Archiv, Schlüsselbelege …), siehe

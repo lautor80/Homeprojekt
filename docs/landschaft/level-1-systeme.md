@@ -269,7 +269,7 @@ flowchart LR
 | eingang | 30 |
 | fi | 68 |
 | finanz | 3 |
-| foerderung | 17 |
+| foerderung | 20 |
 | forecast | 1 |
 | fundsachen | 17 |
 | gruppen | 13 |
@@ -311,6 +311,7 @@ flowchart LR
 | trainingsplan | 4 |
 | turnier | 45 |
 | umfragen | 13 |
+| unterlagen | 8 |
 | upload | 2 |
 | verleih | 13 |
 | veroeffentlichen | 22 |

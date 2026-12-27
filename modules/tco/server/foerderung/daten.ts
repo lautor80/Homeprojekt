@@ -15,17 +15,32 @@ import { kontoart } from '../finanz/logik.js';
 import { geschlechtLsvs } from '../lsvs/logik.js';
 import { BESCHEID, bescheidPruefen, cfgLesen as zuwCfgLesen } from '../zuwendung/logik.js';
 import { MATERIAL_POSITION, projektSicht } from '../projekte/logik.js';
+import { schlichterText } from '../vorstand/format.js';
 import { auftragsbeginn, foerderungenLesen, texteLesen, type Foerderung } from './logik.js';
 import { PLATZHALTER } from './platzhalter.js';
+import { TB_ARTEN, TB_ART_TEXT, tbArtAus, tbKey } from './textbausteine.js';
+import { unterlagenZurAuswahl, type UnterlageAuswahl } from '../unterlagen/logik.js';
 
 // ---------------------------------------------------------------- Vorlagen
 export interface Vorlage { key: string; name: string; art: 'ANTRAG' | 'NACHWEIS' | 'FREI'; stelle_id: number | null; dateiname: string; mitgeliefert: boolean; aktiv: boolean;
-  hochgeladen_am: string | null; hochgeladen_von: string | null; platzhalter?: string[]; unbekannt?: string[] }
+  hochgeladen_am: string | null; hochgeladen_von: string | null; platzhalter?: string[]; unbekannt?: string[];
+  /** aus den Textbausteinen der Einstellungen (PDF im TCO-Layout, führend; auch als Word) – keine Word-Datei als Vorlage */
+  textbausteine?: boolean }
 const ORDNER = path.join(APP_ROOT, 'modules', 'tco', 'server', 'assets', 'foerderung');
+/**
+ * Die bisherigen Word-Vorlagen des Vereins: nur noch Ausgangspunkt für eigene Vorlagen (Einstellungen, herunterladen) –
+ * im Dialog des Schreibens stehen stattdessen die Textbausteine (TB_VORLAGEN), aus denen PDF und Word im TCO-Layout entstehen.
+ */
 export const MITGELIEFERT: Vorlage[] = [
-  { key: 'std:antrag', name: 'Antrag auf Zuschuss (Vorlage des Vereins)', art: 'ANTRAG', stelle_id: null, dateiname: 'antrag-zuschuss.docx', mitgeliefert: true, aktiv: true, hochgeladen_am: null, hochgeladen_von: null },
-  { key: 'std:nachweis', name: 'Fertigstellung / Verwendungsnachweis (Vorlage des Vereins)', art: 'NACHWEIS', stelle_id: null, dateiname: 'verwendungsnachweis.docx', mitgeliefert: true, aktiv: true, hochgeladen_am: null, hochgeladen_von: null },
+  { key: 'std:antrag', name: 'Antrag auf Zuschuss (frühere Word-Vorlage des Vereins)', art: 'ANTRAG', stelle_id: null, dateiname: 'antrag-zuschuss.docx', mitgeliefert: true, aktiv: false, hochgeladen_am: null, hochgeladen_von: null },
+  { key: 'std:nachweis', name: 'Fertigstellung / Verwendungsnachweis (frühere Word-Vorlage des Vereins)', art: 'NACHWEIS', stelle_id: null, dateiname: 'verwendungsnachweis.docx', mitgeliefert: true, aktiv: false, hochgeladen_am: null, hochgeladen_von: null },
 ];
+/** „Vorlagen“ aus den Textbausteinen – stehen im Dialog des Schreibens an erster Stelle */
+export const TB_VORLAGEN: Vorlage[] = TB_ARTEN.map((art) => ({
+  key: tbKey(art), name: `${TB_ART_TEXT[art]} (Textbausteine, TCO-Layout)`, art, stelle_id: null, dateiname: '', mitgeliefert: true, aktiv: true,
+  hochgeladen_am: null, hochgeladen_von: null, textbausteine: true,
+}));
+export const tbVorlage = (key: string): Vorlage | null => { const art = tbArtAus(key); return art ? TB_VORLAGEN.find((x) => x.art === art) ?? null : null; };
 export const ART_TEXT = { ANTRAG: 'Antrag', NACHWEIS: 'Verwendungsnachweis', FREI: 'Schreiben' } as const;
 
 export async function vorlagenLesen(db: Db): Promise<Vorlage[]> {
@@ -106,9 +121,16 @@ const leer = (s: unknown) => (typeof s === 'string' && s.trim() ? s.trim() : nul
 const monat = (m: string) => `${['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
 export interface Optionen { datum?: string | null; anlagen?: string[] | null }
+export interface FoerderWerte {
+  werte: Record<string, DocxWert>; f: Foerderung; anlagen: string[]; hinweise: Vorbereitung['hinweise'];
+  /** Textbausteine des Projekts mit ihrer Formatierung (Editor wie in den Protokollen) – für PDF und Word aus den Textbausteinen */
+  formatiert: Record<string, string>;
+  /** gültige Vereinsunterlagen zum Ankreuzen als Anlage */
+  unterlagen: UnterlageAuswahl[];
+}
 
 /** Alle Werte einer Förderung für die Platzhalter, dazu die Vorschläge für die Anlagen */
-export async function foerderWerte(db: Db, projektId: number, fid: number, o: Optionen = {}): Promise<{ werte: Record<string, DocxWert>; f: Foerderung; anlagen: string[]; hinweise: Vorbereitung['hinweise'] }> {
+export async function foerderWerte(db: Db, projektId: number, fid: number, o: Optionen = {}): Promise<FoerderWerte> {
   const f = (await foerderungenLesen(db, projektId)).find((x) => x.id === fid);
   if (!f) throw new BusinessError('Die Förderung gibt es nicht (mehr).', 404);
   const datum = o.datum || heute();
@@ -124,7 +146,7 @@ export async function foerderWerte(db: Db, projektId: number, fid: number, o: Op
   // Verein
   const ort = leer(v.plz_ort)?.replace(/^\d{4,5}\s*/, '') ?? null;
   const w: Record<string, DocxWert> = {
-    datum: dat(datum), ort_datum: ort ? `${ort}, ${dat(datum)}` : null, netto_brutto: nb,
+    datum: dat(datum), ort_datum: ort ? `${ort}, ${dat(datum)}` : null, netto_brutto: nb, unterschrift: '',
     'verein.name': v.name, 'verein.strasse': leer(v.strasse), 'verein.plz_ort': leer(v.plz_ort), 'verein.ort': ort,
     'verein.anschrift': leer(v.strasse) && leer(v.plz_ort) ? `${v.strasse}, ${v.plz_ort}` : null,
     'verein.telefon': leer(v.telefon), 'verein.email': leer(v.email),
@@ -295,7 +317,9 @@ export async function foerderWerte(db: Db, projektId: number, fid: number, o: Op
   });
   if (zahlM.ohne) hinweise.push({ art: 'Critical', text: `${zahlM.ohne} Mitglied${zahlM.ohne === 1 ? '' : 'er'} ohne Geburtsdatum oder Geschlecht – in der Mitgliedertabelle in einer eigenen Zeile.` });
 
-  // Gemeinnützigkeit
+  // Gemeinnützigkeit: Bescheid aus den Zuwendungsbestätigungen; die Datei dazu liegt im Register der Vereinsunterlagen
+  const unterlagen = await unterlagenZurAuswahl(db, datum);
+  const bescheid = unterlagen.find((u) => u.art === 'FREISTELLUNG' || u.art === 'FESTSTELLUNG');
   const zc = await zuwCfgLesen(db);
   if (zc.bescheid_art && zc.bescheid_datum) {
     const art = BESCHEID[zc.bescheid_art].text.split(' bzw.')[0];
@@ -307,6 +331,13 @@ export async function foerderWerte(db: Db, projektId: number, fid: number, o: Op
     });
     const b = bescheidPruefen(zc, datum);
     if (!b.ok) hinweise.push({ art: 'Negative', text: `Gemeinnützigkeit: ${b.text} Bitte den aktuellen Bescheid unter Einstellungen → Finanzen → Zuwendungsbestätigungen eintragen.` });
+  } else if (bescheid?.datum) {
+    // kein Bescheid in den Zuwendungsbestätigungen, aber einer im Register der Vereinsunterlagen: dessen Angaben (ohne Finanzamt)
+    const art = bescheid.art_text.split(' (')[0];
+    Object.assign(w, {
+      'gemeinnuetzigkeit.kurz': `${art} vom ${dat(bescheid.datum)}`, 'gemeinnuetzigkeit.finanzamt': null, 'gemeinnuetzigkeit.datum': dat(bescheid.datum),
+      'gemeinnuetzigkeit.satz': `Der ${art} vom ${dat(bescheid.datum)} ist im Anhang enthalten.`,
+    });
   } else {
     Object.assign(w, { 'gemeinnuetzigkeit.kurz': null, 'gemeinnuetzigkeit.finanzamt': null, 'gemeinnuetzigkeit.datum': null, 'gemeinnuetzigkeit.satz': null });
   }
@@ -352,23 +383,29 @@ export async function foerderWerte(db: Db, projektId: number, fid: number, o: Op
   });
 
   // Textbausteine
+  // Textbausteine des Projekts: in Word-Vorlagen ohne Formatzeichen, in PDF/Word aus den Textbausteinen formatiert
+  const anlass = texte.anlass.trim() ? texte.anlass : p.beschreibung ?? '';
+  const schlicht = (t: string) => zeilen(schlichterText(t));
   Object.assign(w, {
-    'text.anlass': zeilen(texte.anlass) ? { absaetze: zeilen(texte.anlass)! } : zeilen(p.beschreibung) ? { absaetze: zeilen(p.beschreibung)! } : null,
-    'text.baubeschreibung': zeilen(texte.baubeschreibung) ? { absaetze: zeilen(texte.baubeschreibung)! } : null,
-    'text.finanzierung': zeilen(texte.finanzierung) ? { absaetze: zeilen(texte.finanzierung)! } : '',
-    'text.kommentierung': zeilen(texte.kommentierung) ? { absaetze: zeilen(texte.kommentierung)! } : null,
+    'text.anlass': schlicht(anlass) ? { absaetze: schlicht(anlass)! } : null,
+    'text.baubeschreibung': schlicht(texte.baubeschreibung) ? { absaetze: schlicht(texte.baubeschreibung)! } : null,
+    'text.finanzierung': schlicht(texte.finanzierung) ? { absaetze: schlicht(texte.finanzierung)! } : '',
+    'text.kommentierung': schlicht(texte.kommentierung) ? { absaetze: schlicht(texte.kommentierung)! } : null,
   });
+  const formatiert = { 'text.anlass': anlass, 'text.baubeschreibung': texte.baubeschreibung, 'text.finanzierung': texte.finanzierung, 'text.kommentierung': texte.kommentierung };
 
-  // Anlagen: Vorschlag aus Beschluss, Bescheid und den Dokumenten des Projekts – im Dialog änderbar
+  // Anlagen: Vorschlag aus Beschluss, Bescheid und den Dokumenten des Projekts – im Dialog änderbar. Liegt der Bescheid als
+  // Vereinsunterlage vor, steht er mit deren Bezeichnung in der Liste (und ist dort angekreuzt).
   const vorschlag = [
     bs ? `Protokoll der Vorstandssitzung vom ${dat(bs.datum as string)}` : '',
-    zc.bescheid_datum ? `${BESCHEID[zc.bescheid_art as keyof typeof BESCHEID]?.text.split(' bzw.')[0] ?? 'Bescheid'} vom ${dat(zc.bescheid_datum)}` : '',
+    bescheid ? bescheid.anlage : zc.bescheid_datum ? `${BESCHEID[zc.bescheid_art as keyof typeof BESCHEID]?.text.split(' bzw.')[0] ?? 'Bescheid'} vom ${dat(zc.bescheid_datum)}` : '',
     ...pl.dokumente.map((d) => d.dateiname.replace(/\.[a-z0-9]{2,5}$/i, '')),
   ].filter(Boolean);
   const anlagen = (o.anlagen ?? vorschlag).map((x) => x.trim()).filter(Boolean);
-  w['liste.anlagen'] = anlagen.length ? { liste: anlagen } : null;
+  // ausdrücklich geleerte Liste = gewollt ohne Anlagen (kein „bitte ergänzen“)
+  w['liste.anlagen'] = anlagen.length ? { liste: anlagen } : o.anlagen ? '' : null;
 
-  return { werte: w, f, anlagen: vorschlag, hinweise };
+  return { werte: w, f, anlagen: vorschlag, hinweise, formatiert, unterlagen };
 }
 
 /** Ausgaben des Projekts laut Buchhaltung (Ausgabekonten, Soll − Haben) */

@@ -96,6 +96,8 @@ import { arbeitsstundenRoutes, P_AS } from './arbeitsstunden/routes.js';
 import { haushaltRoutes, P_HH } from './haushalt/routes.js';
 import { P_PROJ, P_PZ, projekteRoutes } from './projekte/routes.js';
 import { foerderungRoutes } from './foerderung/routes.js';
+import { unterlagenRoutes } from './unterlagen/routes.js';
+import { P_UL } from './unterlagen/logik.js';
 import { zuwendungRoutes } from './zuwendung/routes.js';
 import { P_ZUW } from './zuwendung/logik.js';
 import { mahnungRoutes, P_MAHN } from './mahnung/routes.js';
@@ -293,6 +295,7 @@ async function routes(app: FastifyInstance) {
   await haushaltRoutes(app);
   await projekteRoutes(app);
   await foerderungRoutes(app);
+  await unterlagenRoutes(app);
   await mahnungRoutes(app);
   await sponsorenRoutes(app);
   await datenauskunftRoutes(app);
@@ -383,6 +386,8 @@ const tco: ServerModule = {
       text: 'Pflege der Club-Tour: Namen von Tour-Spielern ändern (z. B. bei unpassenden Namen); Ausführungsrecht für den Job „Club-Tour: Turniere auslosen und Spiele rechnen“' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.stammdaten, text: 'Vereinsdaten und Einstellungen des Vereins pflegen (Rechnungssteller, Bank, Logo, Rechnungen verwalten, FI-Belege) – Administration → Einstellungen → TC Oberthal' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.import, text: 'Übernahme der SAP-Tabellen (CSV)', requires: [P.stammdaten] },
+    { area: 'Einstellungen', app: 'Vereinsunterlagen', id: P_UL.display, text: 'Vereinsunterlagen ansehen: Register der wichtigen Dokumente des Vereins (Freistellungsbescheid, Satzung, Registerauszug …) mit Gültigkeit, Datei aus Paperless öffnen – gedacht für den Vorstand' },
+    { area: 'Einstellungen', app: 'Vereinsunterlagen', id: P_UL.edit, text: 'Vereinsunterlagen pflegen: anlegen, ändern, Datei nach Paperless ablegen oder verknüpfen, aus dem Register entfernen', requires: [P_UL.display] },
     { area: 'Einstellungen', app: 'Online-Zahlung', id: P_OZ.admin, requires: [P_OZ.display], text: 'Online-Zahlung einrichten: Anbieter ein- und ausschalten, Verrechnungskonten, wofür online bezahlt werden kann (Hallenrechnung, Teilnahmegebühr, Gutschein-Kauf), Klärungsfälle als erledigt vermerken' },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:display', text: 'Claude-Verbrauch von TC Oberthal ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → TC Oberthal)' },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:edit', text: 'Claude-Verbrauch von TC Oberthal: Admin-Schlüssel von Anthropic und OpenAI und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
@@ -659,6 +664,8 @@ const tco: ServerModule = {
     { type: 'VZ_BELEG', text: 'Verzehrbeleg / Sammelabrechnung Clubhaus', permission: P_VZ.display },
     { type: 'VZ_CFG', text: 'Einstellungen Verzehr', permission: P_VZ.display },
     { type: 'TCO_VEREIN', text: 'Vereinsdaten', permission: P.stammdaten },
+    { type: 'VEREINSUNTERLAGE', text: 'Vereinsunterlage (Register)', permission: P_UL.display },
+    { type: 'FOE_TEXT', text: 'Förderschreiben: Textbaustein', permission: 'tco.projekte:edit' },
     { type: 'PLATZ', text: 'Platz', permission: P_PLATZ.admin },
     { type: 'PLATZBELEGUNG', text: 'Feste Platzbelegung (Training, Sperrzeit)', permission: P_PLATZ.admin },
     { type: 'PLATZ_AUSFALL', text: 'Abgesagter Termin einer festen Platzbelegung', permission: P_PLATZ.admin },

@@ -73,6 +73,7 @@ Zeigt eine Seite zwei Rahmen, hat nur der eigentliche Ablageort `seitenZiel`. Ei
 | Checkliste | `modules/tco/web/checklisten/ChecklistenZusatz.tsx` | Checkliste und Punkt |
 | Versorgungsvertrag (Vermietung) | `modules/miete/web/Versorgung.tsx` | beim neuen Vertrag vorgemerkt (Dateien und Links); abgelegte PDFs werden ausgelesen und belegen den Vertrag vor |
 | Vereinskalender, Bilder | `modules/tco/web/kalender/Bilder.tsx` | Kacheln mit Miniatur (`bild` je Anlage), nur Bilder (`accept`), Ablage in Immich statt Paperless |
+| Vereinsunterlagen (Einstellungen) | `modules/tco/web/unterlagen/Vereinsunterlagen.tsx` | je Unterlage eine Datei; bei der neuen Unterlage vorgemerkt; „Paperless-Dokument verknüpfen“ setzt die Verknüpfung |
 
 Noch mit eigener Darstellung (umstellen, wenn die Anwendung angefasst wird):
 

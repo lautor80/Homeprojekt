@@ -24,6 +24,7 @@ const G_MITGLIEDER: EinstellungsGruppe = { id: 'g-mitglieder', text: 'Mitglieder
 const MailtexteKapitel = nachSeite(() => import('./einstellungen/Mailtexte'), 'MailtexteKapitel');
 const Kontenfindung = nachSeite(() => import('./einstellungen/Kontenfindung'), 'Kontenfindung');
 const FoerderungKapitel = nachSeite(() => import('./einstellungen/Foerderung'), 'FoerderungKapitel');
+const UnterlagenKapitel = nachSeite(() => import('./unterlagen/Vereinsunterlagen'), 'UnterlagenKapitel');
 const OnlineZahlungKapitel = nachSeite(() => import('./zahlung/OnlineZahlung'), 'OnlineZahlungKapitel');
 const ZahlungslaufKapitel = nachSeite(() => import('./zahlungslauf/Zahlungslauf'), 'ZahlungslaufKapitel');
 const ZahlungErgebnis = nachSeite(() => import('./zahlung/ZahlungErgebnis'), 'ZahlungErgebnis');
@@ -330,6 +331,8 @@ const mod: WebModule = {
   // Recht und seine Adresse – Absprünge aus den Fach-Apps (einstellungLink) bleiben gültig, keine Rechte ändern sich.
   einstellungen: [
     { id: 'verein', text: 'Verein und Bank', icon: 'group', permission: 'tco.stammdaten:edit', component: VereinTab },
+    // Register der wichtigen Dokumente (Freistellungsbescheid, Satzung …) – Ablage in Paperless, Auswahl als Anlage im Förderschreiben
+    { id: 'unterlagen', text: 'Vereinsunterlagen', icon: 'documents', permission: 'tco.unterlagen:display', component: UnterlagenKapitel },
     // --- Tennishalle
     { id: 'tennishalle', text: 'Abrechnung', icon: 'building', permission: 'tco.stammdaten:edit', component: VereinHalle, gruppe: G_HALLE },
     // Sammelversand der Hallenrechnungen als Job: Mindestbetrag, Probelauf, Absender, Text

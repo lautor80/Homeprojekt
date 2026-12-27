@@ -13,6 +13,7 @@ const texte = t('Textbausteine des Projekts', 'absaetze'), tab = t('Tabellen', '
 export const PLATZHALTER: Platzhalter[] = [
   schreiben('datum', 'Datum des Schreibens'),
   schreiben('ort_datum', 'Ort und Datum, z. B. „Oberthal, 13.12.2026“'),
+  schreiben('unterschrift', 'Platz für die Unterschrift (Textbausteine: allein in einer Zeile)'),
 
   verein('verein.name', 'Name des Vereins'),
   verein('verein.strasse', 'Straße'),

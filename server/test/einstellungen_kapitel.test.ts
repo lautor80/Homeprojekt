@@ -156,7 +156,7 @@ test('Einstellungen: Fachkapitel des Vereins (Issue 680) – Abschnitte je Grupp
   assert.deepEqual(jeGruppe('Clubhaus und Verzehr'), ['Clubhaus', 'Verzehr']);
   assert.deepEqual(jeGruppe('Mitglieder'), ['Geburtstage und Jubiläen', 'LSVS-Bestandsmeldung', 'Datenauskunft']);
   assert.deepEqual(liste.filter((k) => !k.gruppe).map((k) => k.id),
-    ['verein', 'vorstand', 'instandhaltung', 'foerderung', 'kontenfindung', 'mailtexte', 'werte', 'claude'], 'unverändert einzelne Kapitel');
+    ['verein', 'unterlagen', 'vorstand', 'instandhaltung', 'foerderung', 'kontenfindung', 'mailtexte', 'werte', 'claude'], 'einzelne Kapitel (27.12.2026: Vereinsunterlagen neu)');
   // die Abschnitte einer Gruppe stehen beieinander – die Gruppe erscheint an der Stelle ihres ersten Abschnitts
   const folge = liste.map((k) => k.gruppe).filter((g, i, a) => g !== a[i - 1]);
   assert.equal(new Set(folge.filter(Boolean)).size, folge.filter(Boolean).length, 'Gruppen nicht auseinandergerissen');

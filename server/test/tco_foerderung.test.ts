@@ -2,7 +2,8 @@
  * Förderung von Projekten (docs/tco/foerderung.md): Word-Vorlagen mit Platzhaltern füllen (auch über mehrere Läufe
  * verteilte Platzhalter, Tabellen, Listen, gelbe Lücken), Förderung am Projekt mit Zuschussposition und Frist-Aufgabe,
  * Warnung vor Auftragsvergabe ohne Bewilligung, Antrag und Verwendungsnachweis aus den mitgelieferten Vorlagen,
- * eigene Vorlage hochladen.
+ * eigene Vorlage hochladen. Dazu das Schreiben aus den Textbausteinen: PDF im TCO-Layout (Vorschau, Erstellen), Word im
+ * selben Layout, Texte der Schreiben pflegen und zurücksetzen, Vereinsunterlagen als Anlage und im Arbeitsvorrat.
  *
  * Eigene Testdaten: Mitglieder „FOE-…“, Projekt „Hallenlicht“ (Projektnummer P-93-1), Jahr 2093.
  */
@@ -22,6 +23,11 @@ const { docxFuellen, docxText, platzhalterFinden, zusammenfuehren } = await impo
 const { packen, entpacken } = await import('../src/lib/zip.js');
 const { mitgliederZaehlen, alterAm } = await import('../../modules/tco/server/foerderung/daten.js');
 const { pruefen } = await import('../../modules/tco/server/foerderung/logik.js');
+const { abschnittTeile, briefBauen, platzhalterIn } = await import('../../modules/tco/server/foerderung/brief.js');
+const { STANDARD } = await import('../../modules/tco/server/foerderung/textbausteine.js');
+const { PLATZHALTER } = await import('../../modules/tco/server/foerderung/platzhalter.js');
+const { anlageText, bescheidAbgleich, gueltigVorschlag, standVon } = await import('../../modules/tco/server/unterlagen/logik.js');
+const { textLesen } = await import('../../modules/tco/server/vorstand/format.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 function client() {
@@ -233,6 +239,164 @@ test('Eigene Vorlage hochladen: Platzhalter werden geprüft, unbekannte gemeldet
   const l = (await call('GET', `${F}/vorlagen`)).body;
   assert.equal(l.vorlagen.filter((v: { mitgeliefert: boolean }) => v.mitgeliefert).length, 2);
   assert.deepEqual(l.vorlagen.find((v: { mitgeliefert: boolean; unbekannt: string[] }) => v.mitgeliefert).unbekannt, []);
+});
+
+test('Textbausteine: Platzhalter im Satz und allein in der Zeile, leere Werte, Lücken, Tabellen und Unterschrift', () => {
+  const k = { werte: { 'a.text': 'Wert', 'a.leer': '', 'a.fehlt': null, 'a.liste': { liste: ['eins', 'zwei'] }, 'a.absaetze': { absaetze: ['Zeile 1', 'Zeile 2'] },
+    'a.tab': { tabelle: { spalten: [{ titel: 'A' }], zeilen: [{ zellen: ['1'] }] } }, 'text.anlass': { absaetze: ['schlicht'] } },
+    formatiert: { 'text.anlass': '**fett** und\n- Punkt' }, fehlend: new Set<string>(), unbekannt: new Set<string>() };
+  const t = abschnittTeile(['Vor {{a.text}} nach.', '{{a.leer}}', '{{a.leer}} Satz mit leerem Wert davor.', '{{a.fehlt}}', '{{a.liste}}', '{{a.absaetze}}', '{{text.anlass}}', '{{a.tab}}',
+    'Danach {{a.unbekannt}}', '{{unterschrift}}', 'Name'].join('\n'), k);
+  assert.deepEqual(t.map((x) => x.art), ['text', 'tabelle', 'text', 'unterschrift', 'text']);
+  const erster = (t[0] as { text: string }).text;
+  assert.match(erster, /^Vor Wert nach\.\nSatz mit leerem Wert davor\.\n==\[bitte ergänzen: a\.fehlt\]==\n- eins\n- zwei\n\nZeile 1\nZeile 2\n\n\*\*fett\*\* und\n- Punkt$/);
+  assert.equal((t[2] as { text: string }).text, 'Danach =={{a.unbekannt}}==');
+  assert.deepEqual([...k.fehlend], ['a.fehlt']);
+  assert.deepEqual([...k.unbekannt], ['a.unbekannt']);
+  // der Editor der Protokolle lässt Platzhalter in Ruhe; die gelbe Lücke ist „markiert“
+  assert.equal(textLesen('{{verein.name}}')[0].art, 'absatz');
+  const b = textLesen(erster)[0];
+  assert.ok(b.art === 'absatz' && b.zeilen[2][0].markiert);
+  // mitgelieferte Texte: nur bekannte Platzhalter, der Betreff steht vorn
+  const bekannt = new Set(PLATZHALTER.map((p: { name: string }) => p.name));
+  for (const art of ['ANTRAG', 'NACHWEIS'] as const) {
+    assert.equal(STANDARD[art][0].schluessel, 'betreff');
+    assert.deepEqual(platzhalterIn(STANDARD[art]).filter((n: string) => !bekannt.has(n)), [], art);
+  }
+  // Abschnitt, dessen Inhalt gewollt leer ist, entfällt samt Überschrift
+  const brief = briefBauen({ titel: 'T', art: 'Antrag', werte: { 'liste.anlagen': '', 'projekt.bezeichnung': 'P' }, formatiert: {},
+    bausteine: [{ schluessel: 'betreff', ueberschrift: '', text: '**{{projekt.bezeichnung}}**', neue_seite: false, aktiv: true },
+      { schluessel: 'anlagen', ueberschrift: 'Anlagen', text: '{{liste.anlagen}}', neue_seite: false, aktiv: true },
+      { schluessel: 'aus', ueberschrift: 'Aus', text: 'nicht aktiv', neue_seite: false, aktiv: false }] });
+  assert.deepEqual(brief.abschnitte.map((a: { schluessel: string }) => a.schluessel), ['betreff']);
+  assert.ok(brief.fehlend.includes('foerderstelle.anschrift'), 'Kopf des Briefs wird mitgeprüft');
+});
+
+test('Förderschreiben als PDF im TCO-Layout: Vorschau hält nichts fest, Erstellen vermerkt das PDF', async () => {
+  const dialog = (await call('GET', `${P}/${pid}/foerderung`)).body;
+  assert.deepEqual(dialog.vorlagen.slice(0, 2).map((v: { key: string }) => v.key), ['tb:ANTRAG', 'tb:NACHWEIS'], 'Textbausteine stehen vorn');
+  assert.ok(!dialog.vorlagen.some((v: { key: string }) => v.key.startsWith('std:')), 'die früheren Word-Vorlagen stehen nicht mehr zur Auswahl');
+  const v = await call('POST', `${P}/${pid}/foerderung/${fid}/vorbereiten`, { vorlage: 'tb:ANTRAG', datum: '2093-05-15' });
+  assert.equal(v.status, 200, JSON.stringify(v.body));
+  assert.equal(v.body.quelle, 'STANDARD');
+  assert.deepEqual(v.body.unbekannt, []);
+  assert.ok(v.body.pruefliste.some((p: { name: string; ok: boolean }) => p.name === 'tabelle.kosten' && p.ok));
+  assert.ok(v.body.pruefliste.some((p: { name: string }) => p.name === 'foerderstelle.anschrift'), 'Anschrift im Kopf wird geprüft');
+  const vorher = (await sql`select count(*)::int as n from tco.foe_schreiben where foerderung_id = ${fid}`)[0].n;
+  const vs = await call('POST', `${P}/${pid}/foerderung/${fid}/schreiben`, { vorlage: 'tb:ANTRAG', datum: '2093-05-15', vorschau: true });
+  assert.equal(vs.status, 200, JSON.stringify(vs.body));
+  assert.equal(vs.body.mime, 'application/pdf');
+  assert.equal(Buffer.from(vs.body.datei, 'base64').subarray(0, 5).toString(), '%PDF-');
+  assert.equal((await sql`select count(*)::int as n from tco.foe_schreiben where foerderung_id = ${fid}`)[0].n, vorher, 'Vorschau wird nicht festgehalten');
+  const r = await call('POST', `${P}/${pid}/foerderung/${fid}/schreiben`, { vorlage: 'tb:ANTRAG', datum: '2093-05-15' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.name, /^Antrag Hallenlicht . Ministerium.*\.pdf$/);
+  assert.match(r.body.text, /^PDF erstellt/);
+  if (process.env.FOE_AUSGABE) (await import('node:fs')).writeFileSync(`${process.env.FOE_AUSGABE}/antrag.pdf`, Buffer.from(r.body.datei, 'base64'));
+  const [s] = await sql`select format, vorlage from tco.foe_schreiben where foerderung_id = ${fid} order by id desc limit 1`;
+  assert.deepEqual({ format: s.format, vorlage: s.vorlage }, { format: 'PDF', vorlage: 'tb:ANTRAG' });
+  const n = await call('POST', `${P}/${pid}/foerderung/${fid}/schreiben`, { vorlage: 'tb:NACHWEIS', datum: '2093-08-14' });
+  assert.equal(n.status, 200, JSON.stringify(n.body));
+  if (process.env.FOE_AUSGABE) (await import('node:fs')).writeFileSync(`${process.env.FOE_AUSGABE}/nachweis.pdf`, Buffer.from(n.body.datei, 'base64'));
+  assert.ok(n.body.fehlend.includes('projekt.fertigstellung'));
+});
+
+test('Förderschreiben als Word im TCO-Layout: derselbe Text, Kopfband und Fußzeile des Vereins', async () => {
+  await call('PUT', `${P}/${pid}/foerdertexte`, { baubeschreibung: 'Die **LED-Beleuchtung** ersetzt die alten Strahler.\n- weniger Strom\n- besseres Licht' });
+  const r = await call('POST', `${P}/${pid}/foerderung/${fid}/schreiben`, { vorlage: 'tb:ANTRAG', datum: '2093-05-15', format: 'WORD' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.name, /\.docx$/);
+  const datei = Buffer.from(r.body.datei, 'base64');
+  if (process.env.FOE_AUSGABE) (await import('node:fs')).writeFileSync(`${process.env.FOE_AUSGABE}/antrag-tco.docx`, datei);
+  const t = docxText(datei);
+  assert.match(t, /Antrag auf Zuschuss: Hallenlicht/);
+  assert.match(t, /Sehr geehrter Herr Sahner,/);
+  assert.match(t, /Die LED-Beleuchtung ersetzt die alten Strahler\./);
+  assert.match(t, /•\tweniger Strom/);
+  assert.match(t, /Qualifizierte Kostenaufstellung/);
+  const x = dokXml(datei);
+  assert.match(x, /<w:b\/><w:bCs\/><\/w:rPr><w:t xml:space="preserve">LED-Beleuchtung<\/w:t>/, 'Formatierung des Editors kommt im Word an');
+  assert.equal((x.match(/<w:tbl>/g) ?? []).length, (x.match(/<\/w:tbl>/g) ?? []).length);
+  const teil = (name: string) => entpacken(datei).find((e) => e.name === name)?.inhalt.toString('utf8') ?? '';
+  assert.match(teil('word/header1.xml'), /w:fill="E2701F"/, 'orangefarbenes Kopfband');
+  assert.match(teil('word/header1.xml'), /ANTRAG/);
+  assert.match(teil('word/footer1.xml'), /TC Oberthal e\.V\. · Osenbachstraße 86a · 66649 Oberthal/);
+  assert.ok(entpacken(datei).some((e) => e.name.startsWith('word/media/logo.')), 'Logo liegt bei');
+  // Word-Vorlagen bekommen die Textbausteine des Projekts ohne Formatzeichen
+  const w = await call('POST', `${P}/${pid}/foerderung/${fid}/schreiben`, { vorlage: 'std:antrag', datum: '2093-05-15' });
+  assert.match(docxText(Buffer.from(w.body.datei, 'base64')), /Die LED-Beleuchtung ersetzt die alten Strahler\.\n+– weniger Strom/);
+});
+
+test('Texte der Schreiben: eigener Satz, je Förderstelle abweichend, zurücksetzen', async () => {
+  const T = `${F}/textbausteine`;
+  const std = (await call('GET', `${T}?art=ANTRAG`)).body;
+  assert.equal(std.quelle, 'STANDARD');
+  assert.equal(std.eigen, false);
+  const liste = std.bausteine.map((b: { schluessel: string; text: string }) => (b.schluessel === 'anschreiben' ? { ...b, text: '{{foerderung.anrede}}\n\nwir beantragen **{{foerderung.beantragt}}** für {{projekt.bezeichnung}}. {{nicht.da}}' } : b))
+    .filter((b: { schluessel: string }) => b.schluessel !== 'verein');
+  liste.push({ schluessel: 'eigen_1', ueberschrift: 'Dank', text: 'Vielen Dank für Ihre Unterstützung.', neue_seite: false, aktiv: true });
+  const ohneBetreff = await call('PUT', T, { art: 'ANTRAG', bausteine: liste.filter((b: { schluessel: string }) => b.schluessel !== 'betreff') });
+  assert.equal(ohneBetreff.status, 400);
+  const r = await call('PUT', T, { art: 'ANTRAG', bausteine: liste });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.unbekannt, ['nicht.da']);
+  const alle = (await call('GET', `${T}?art=ANTRAG&stelle_id=${ministerium}`)).body;
+  assert.equal(alle.quelle, 'ALLE');
+  assert.equal(alle.eigen, false);
+  const w = await call('POST', `${P}/${pid}/foerderung/${fid}/schreiben`, { vorlage: 'tb:ANTRAG', datum: '2093-05-15', format: 'WORD' });
+  const t = docxText(Buffer.from(w.body.datei, 'base64'));
+  assert.match(t, /wir beantragen [\d.]+,00 € für Hallenlicht\. \{\{nicht\.da\}\}/);
+  assert.match(t, /Vielen Dank für Ihre Unterstützung\./);
+  assert.doesNotMatch(t, /Angaben zum Verein/);
+  assert.deepEqual(w.body.unbekannt, ['nicht.da']);
+  // abweichender Satz nur für das Ministerium
+  const m = await call('PUT', T, { art: 'ANTRAG', stelle_id: ministerium, bausteine: [{ schluessel: 'betreff', ueberschrift: '', text: '**Nur Ministerium**', neue_seite: false, aktiv: true }] });
+  assert.equal(m.status, 200, JSON.stringify(m.body));
+  assert.equal((await call('GET', `${T}?art=ANTRAG&stelle_id=${ministerium}`)).body.quelle, 'STELLE');
+  const w2 = await call('POST', `${P}/${pid}/foerderung/${fid}/schreiben`, { vorlage: 'tb:ANTRAG', format: 'WORD' });
+  assert.match(docxText(Buffer.from(w2.body.datei, 'base64')), /Nur Ministerium/);
+  assert.equal((await call('POST', `${T}/zuruecksetzen`, { art: 'ANTRAG', stelle_id: ministerium })).status, 200);
+  assert.equal((await call('POST', `${T}/zuruecksetzen`, { art: 'ANTRAG' })).status, 200);
+  assert.equal((await call('GET', `${T}?art=ANTRAG&stelle_id=${ministerium}`)).body.quelle, 'STANDARD');
+});
+
+test('Vereinsunterlagen: Register, Gültigkeit, Auswahl als Anlage, Hinweis im Arbeitsvorrat', async () => {
+  const U = '/api/m/tco/unterlagen';
+  assert.equal(standVon({ aktiv: true, gueltig_bis: '2093-06-01' }, '2093-05-15'), 'LAEUFT_AB');
+  assert.equal(standVon({ aktiv: true, gueltig_bis: '2093-05-14' }, '2093-05-15'), 'ABGELAUFEN');
+  assert.equal(standVon({ aktiv: true, gueltig_bis: null }, '2093-05-15'), 'GUELTIG');
+  assert.equal(standVon({ aktiv: false, gueltig_bis: null }, '2093-05-15'), 'INAKTIV');
+  assert.equal(anlageText({ art: 'FREISTELLUNG', bezeichnung: 'Freistellungsbescheid', datum: '2092-11-25' }), 'Freistellungsbescheid vom 25.11.2092');
+  assert.equal(anlageText({ art: 'SATZUNG', bezeichnung: 'Satzung 2090', datum: '2090-03-01' }), 'Satzung 2090');
+  assert.equal(gueltigVorschlag('FREISTELLUNG', '2092-11-25'), '2097-11-25');
+  assert.equal(gueltigVorschlag('SATZUNG', '2092-11-25'), null);
+  assert.match(bescheidAbgleich([{ art: 'FREISTELLUNG', datum: '2092-11-25', stand: 'GUELTIG', bezeichnung: 'FB' }], { bescheid_art: 'FREISTELLUNG', bescheid_datum: '2090-01-01' }) ?? '', /bitte dort prüfen/);
+  assert.equal(bescheidAbgleich([{ art: 'FREISTELLUNG', datum: '2092-11-25', stand: 'GUELTIG', bezeichnung: 'FB' }], { bescheid_art: 'FREISTELLUNG', bescheid_datum: '2092-11-25' }), null);
+
+  const a = await call('POST', U, { art: 'FREISTELLUNG', bezeichnung: 'Freistellungsbescheid', datum: '2092-11-25', gueltig_bis: '2097-11-25' });
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  const alt = await call('POST', U, { art: 'SATZUNG', bezeichnung: 'Satzung alt', datum: '2080-01-01', gueltig_bis: '2090-01-01' });
+  assert.equal((await call('POST', U, { art: 'SATZUNG', bezeichnung: 'Falsch', datum: '2093-01-01', gueltig_bis: '2092-01-01' })).status, 400);
+  const liste = (await call('GET', U)).body;
+  assert.equal(liste.unterlagen.length, 2);
+  assert.equal(liste.pflege, true);
+  // ohne Paperless: Ablegen wird sauber abgelehnt, Datei öffnen meldet „keine Datei“
+  assert.equal((await call('POST', `${U}/${a.body.id}/datei`, { name: 'bescheid.pdf', data: 'JVBERi0=' })).status, 400);
+  assert.equal((await call('GET', `${U}/${a.body.id}/datei`)).status, 404);
+  // im Förderschreiben: gültige Unterlagen zur Auswahl, der Bescheid steht im Vorschlag der Anlagen
+  const v = await call('POST', `${P}/${pid}/foerderung/${fid}/vorbereiten`, { vorlage: 'tb:ANTRAG', datum: '2093-05-15' });
+  assert.deepEqual(v.body.unterlagen.map((u: { anlage: string }) => u.anlage), ['Freistellungsbescheid vom 25.11.2092']);
+  assert.ok(v.body.anlagen.includes('Freistellungsbescheid vom 25.11.2092'));
+  // abgelaufene Unterlage steht im Arbeitsvorrat des Vorstands
+  const { aufgaben } = await import('../../modules/tco/server/unterlagen/logik.js');
+  const auf = await aufgaben(sql as never, '2093-05-15');
+  assert.equal(auf.length, 1);
+  assert.equal(auf[0].key, 'UNTERLAGE_ABLAUF');
+  assert.match(auf[0].titel, /Vereinsunterlage abgelaufen: Satzung alt/);
+  assert.equal((await call('PUT', `${U}/${alt.body.id}`, { art: 'SATZUNG', bezeichnung: 'Satzung alt', datum: '2080-01-01', gueltig_bis: '2090-01-01', aktiv: false })).status, 200);
+  assert.equal((await aufgaben(sql as never, '2093-05-15')).length, 0);
+  assert.equal((await call('POST', `${U}/${alt.body.id}/loeschen`)).status, 200);
+  assert.equal((await call('POST', `${U}/${a.body.id}/loeschen`)).status, 200);
 });
 
 test('Förderstelle in Verwendung lässt sich nicht löschen; Förderung löschen nimmt die Zuschussposition mit', async () => {

@@ -8,11 +8,14 @@ import { dateiLesen } from '@core/datei';
 import { toast } from '@core/toast';
 import { TCO, dat, herunterladen } from '../util';
 import '../haushalt/haushalt.css';
+import '../projekte/projekte.css';
+import { FoerderTexte } from './FoerderTexte';
 
 /**
- * Kapitel „Förderung“ (docs/tco/foerderung.md): Förderstellen (Empfänger der Anträge) und Word-Vorlagen für
- * Anträge und Verwendungsnachweise. Eigene Vorlagen sind normale Word-Dateien mit Platzhaltern wie {{verein.name}} –
- * dieselbe Schreibweise wie bei den E-Mail-Texten. Die beiden Vorlagen des Vereins sind mitgeliefert.
+ * Kapitel „Förderung“ (docs/tco/foerderung.md): Förderstellen (Empfänger der Anträge), die Texte der Schreiben
+ * (Textbausteine für PDF und Word im TCO-Layout, FoerderTexte.tsx) und eigene Word-Vorlagen, z. B. Formulare einer
+ * Förderstelle. Eigene Vorlagen sind normale Word-Dateien mit Platzhaltern wie {{verein.name}} – dieselbe Schreibweise wie
+ * in den Texten der Schreiben. Die früheren Word-Vorlagen des Vereins stehen als Ausgangspunkt zum Herunterladen bereit.
  */
 type Art = 'ANTRAG' | 'NACHWEIS' | 'FREI';
 interface Stelle {
@@ -65,8 +68,9 @@ export function FoerderungKapitel() {
   return (
     <>
       <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '1rem' }}>
-        Im Projekt (Reiter „Förderung“) wählt man die Förderstelle und erstellt Antrag oder Verwendungsnachweis als Word-Datei. Das Portal setzt alle Daten ein,
-        die es kennt; fehlende Stellen sind gelb markiert. Vereinsangaben wie Vereinszweck, Vereinsregister und Sportanlage stehen unter „Verein und Bank“.
+        Im Projekt (Reiter „Förderung“) wählst du die Förderstelle und erstellst Antrag oder Verwendungsnachweis als PDF im Vereinslayout (oder als Word-Datei).
+        Das Portal setzt alle Daten ein, die es kennt; fehlende Stellen sind gelb markiert. Den festen Wortlaut pflegst du hier unter „Texte der Schreiben“,
+        Vereinsangaben wie Vereinszweck, Vereinsregister und Sportanlage unter „Verein und Bank“, Bescheide und Satzung unter „Vereinsunterlagen“.
       </MessageStrip>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
 
@@ -96,7 +100,10 @@ export function FoerderungKapitel() {
         )}
       </Section>
 
-      <Section title="Word-Vorlagen" count={v.vorlagen.length} flush
+      <FoerderTexte stellen={stellen} onPlatzhalter={() => setHilfe(true)} />
+
+      <Section title="Eigene Word-Vorlagen" count={v.vorlagen.filter((x) => !x.mitgeliefert).length} flush
+               status={<Text className="portal-muted portal-small">für Formulare einer Förderstelle – sonst entstehen die Schreiben aus den Texten oben</Text>}
                actions={<>
                  <Button design="Transparent" icon="hint" onClick={() => setHilfe(true)}>Platzhalter</Button>
                  <Button design="Transparent" icon="upload" disabled={busy} onClick={() => setNeu({ name: '', art: 'ANTRAG', stelle_id: null, datei: null })}>Eigene Vorlage hochladen</Button>
@@ -107,7 +114,7 @@ export function FoerderungKapitel() {
             <tbody>
               {v.vorlagen.map((x) => (
                 <tr key={x.key}>
-                  <td className="name"><b>{x.name}</b><small>{x.mitgeliefert ? 'mitgeliefert' : `${x.dateiname} · ${x.hochgeladen_von ?? ''}, ${dat((x.hochgeladen_am ?? '').slice(0, 10))}`}{!x.aktiv && ' · nicht aktiv'}</small></td>
+                  <td className="name"><b>{x.name}</b><small>{x.mitgeliefert ? 'mitgeliefert – zum Herunterladen als Ausgangspunkt für eine eigene Vorlage' : `${x.dateiname} · ${x.hochgeladen_von ?? ''}, ${dat((x.hochgeladen_am ?? '').slice(0, 10))}${x.aktiv ? '' : ' · nicht aktiv'}`}</small></td>
                   <td>{v.arten[x.art]}</td>
                   <td>{stelleName(x.stelle_id)}</td>
                   <td>{x.platzhalter?.length ?? 0}{x.unbekannt?.length ? <> · <ObjectStatus state="Critical">unbekannt: {x.unbekannt.join(', ')}</ObjectStatus></> : ''}</td>
@@ -184,11 +191,11 @@ export function FoerderungKapitel() {
         )}
       </Dialog>
 
-      <Dialog open={hilfe} headerText="Platzhalter für Word-Vorlagen" onClose={() => setHilfe(false)}
+      <Dialog open={hilfe} headerText="Platzhalter für Texte und Word-Vorlagen" onClose={() => setHilfe(false)}
               footer={<FussLeiste endContent={<Button onClick={() => setHilfe(false)}>Schließen</Button>} />}>
         {hilfe && (
           <div className="hh-dialog" style={{ width: 'min(48rem, 92vw)' }}>
-            <Text className="portal-muted">In doppelten geschweiften Klammern in die Word-Datei schreiben. „Tabelle“ und „Liste“ müssen allein in einem Absatz stehen; sie werden zu einer Word-Tabelle bzw. zu Aufzählungspunkten.</Text>
+            <Text className="portal-muted">In doppelten geschweiften Klammern in den Text bzw. die Word-Datei schreiben. „Tabelle“, „Liste“ und „Absätze“ müssen allein in einer Zeile bzw. einem Absatz stehen; sie werden zu einer Tabelle bzw. zu Aufzählungspunkten.</Text>
             {gruppen.map(([g, pp]) => (
               <div key={g}><h4>{g}</h4>
                 <table className="hh-tab"><tbody>
