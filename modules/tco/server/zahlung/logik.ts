@@ -70,6 +70,11 @@ export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
   const sumupBuchung: SumupBuchung = c.sumup_buchung === 'AUSZAHLUNG' ? 'AUSZAHLUNG' : 'SOFORT';
   if (c.sumup_aktiv && !konto_sumup && sumupBuchung === 'SOFORT') throw new BusinessError('Bitte für SumUp das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
   if (c.paypal_aktiv && !konto_paypal) throw new BusinessError('Bitte für PayPal das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
+  for (const [k, name] of [[sumupBuchung === 'SOFORT' ? konto_sumup : null, 'SumUp'], [konto_paypal, 'PayPal']] as const) {
+    if (k === KONTO_HALLENMIETE) {
+      throw new BusinessError(`Das Verrechnungskonto für ${name} darf nicht das Erlöskonto Hallenmiete (${KONTO_HALLENMIETE}) sein – bitte ein eigenes Konto im Kontenstamm anlegen (z. B. „${name} online“)${name === 'SumUp' ? ' oder „erst mit der Auszahlung“ buchen' : ''}.`);
+    }
+  }
   if (konto_sumup && konto_sumup === konto_paypal) throw new BusinessError('SumUp und PayPal brauchen je ein eigenes Verrechnungskonto – die Auszahlungen kommen getrennt.');
   if (!(c.gutschein_min > 0) || c.gutschein_max < c.gutschein_min) throw new BusinessError('Bitte Mindest- und Höchstwert der Gutscheine prüfen.');
   const vorkasse: VorkasseArt = c.vorkasse ?? 'AUS';
@@ -82,6 +87,13 @@ export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
              vorkasse = ${vorkasse}, vorkasse_minuten = ${minuten}, sumup_buchung = ${sumupBuchung} where id = 1`;
 }
 
+/** Gegenkonto der Hallenrechnung (das Buchen teilt nach den Erlöskonten der Rechnung auf) – nie zugleich Verrechnungskonto */
+export const KONTO_HALLENMIETE = '8003';
+/**
+ * Bezahlt, aber die Buchung in FI ging nicht (Verrechnungskonto fehlt oder ist das Erlöskonto, Periode geschlossen …): Das liegt
+ * nicht am Kunden. Das Portal holt die Verbuchung selbst nach, sobald sie möglich ist (buchungenNachholen).
+ */
+export class BuchungFehler extends BusinessError {}
 export const kontoVon = (c: Cfg, a: Anbieter) => (a === 'SUMUP' ? c.konto_sumup : c.konto_paypal);
 /** SumUp-Zahlung erst mit der Auszahlung in FI buchen (PayPal immer sofort – PayPal-Auszahlungen kennt das Portal nicht) */
 export const nachAuszahlung = (c: Cfg, a: Anbieter) => a === 'SUMUP' && c.sumup_buchung === 'AUSZAHLUNG';
@@ -215,10 +227,12 @@ export interface Zeile {
   id: number; token: string; referenz: string; anbieter: Anbieter; ziel: Ziel; bezug: string | null; adrnr: string | null; benutzer_id: string | null; name: string | null;
   betrag: number; text: string; daten: Record<string, any>; status: Status; extern_id: string | null; url: string | null; transaktion: string | null;
   angelegt_am: Date; bezahlt_am: Date | null; internenr: string | null; ergebnis: string | null; klaerung: string | null; geklaert_am: Date | null; fehler: string | null;
+  /** 'BUCHUNG' = nur die Buchung in FI ging nicht – wird nachgeholt */
+  klaerung_art: 'BUCHUNG' | null;
 }
 const zeileAus = (r: Record<string, any>): Zeile => ({ ...(r as Zeile), id: Number(r.id), betrag: Number(r.betrag), daten: r.daten ?? {} });
 const ZEILE = (db: Db) => db`id, token, referenz, anbieter, ziel, bezug, adrnr, benutzer_id, name, betrag::float8 as betrag, text, daten, status, extern_id, url,
-  transaktion, angelegt_am, bezahlt_am, internenr, ergebnis, klaerung, geklaert_am, fehler`;
+  transaktion, angelegt_am, bezahlt_am, internenr, ergebnis, klaerung, geklaert_am, fehler, klaerung_art`;
 
 async function basisUrl(): Promise<string> {
   const u = await portalUrl();
@@ -319,7 +333,7 @@ export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf;
         await tx`update tco.oz_zahlungen set internenr = ${r2.internenr}, ergebnis = ${r2.ergebnis} where id = ${id}`;
       } catch (e) {
         if (!(e instanceof BusinessError)) throw e;
-        await tx`update tco.oz_zahlungen set klaerung = ${e.message.slice(0, 500)} where id = ${id}`;
+        await tx`update tco.oz_zahlungen set klaerung = ${e.message.slice(0, 500)}, klaerung_art = ${e instanceof BuchungFehler ? 'BUCHUNG' : null} where id = ${id}`;
       }
     }
     return (await zeileLesen(tx, { id }))!;
@@ -328,19 +342,20 @@ export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf;
   if (jetztBezahlt && neu.ziel === 'BUCHUNG' && !neu.klaerung && neu.bezug) {
     nachZahlung(DB, neu.bezug).catch(() => {});
   }
-  // Vorkasse bezahlt, aber nicht zuzuordnen (z. B. schon verfallen): der Kunde erfährt, dass nicht gebucht ist und erstattet wird
-  if (jetztBezahlt && neu.ziel === 'BUCHUNG' && neu.klaerung) {
+  // Vorkasse bezahlt, aber nicht zuzuordnen (z. B. schon verfallen): der Kunde erfährt, dass nicht gebucht ist und erstattet wird.
+  // Ging nur die Buchung in FI nicht (klaerung_art), bleibt die Stunde reserviert und das Portal holt die Verbuchung nach – keine Absage.
+  if (jetztBezahlt && neu.ziel === 'BUCHUNG' && neu.klaerung && !neu.klaerung_art) {
     import('../platz/vorkasse-mail.js').then((m) => m.zuSpaetMelden(DB, neu.id)).catch(() => {});
   }
   return neu;
 }
 
 /** Bezahlt: verbuchen und das Ziel erledigen (in einem Sicherungspunkt – wirft BusinessError, wenn es von Hand geklärt werden muss) */
-async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | null; ergebnis: string }> {
+async function abschliessen(tx: Db, z: Zeile, o: { nachtrag?: boolean } = {}): Promise<{ internenr: string | null; ergebnis: string }> {
   const c = await cfgLesen(tx);
   const spaeter = nachAuszahlung(c, z.anbieter);
   const konto = kontoVon(c, z.anbieter);
-  if (!konto && !spaeter) throw new BusinessError(`Kein Verrechnungskonto für ${ANBIETER_TEXT[z.anbieter]} – bitte von Hand buchen.`);
+  if (!konto && !spaeter) throw new BuchungFehler(`Kein Verrechnungskonto für ${ANBIETER_TEXT[z.anbieter]} – bitte in den Einstellungen eintragen, das Portal bucht dann nach.`);
   const datum = heute();
   const text = buchungstext(z.anbieter, z.ziel, z.bezug, z.name);
   const notiz = `${ANBIETER_TEXT[z.anbieter]} ${z.referenz}${z.transaktion ? `, Transaktion ${z.transaktion}` : ''}`;
@@ -348,7 +363,15 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
   const folgt = spaeter ? ' – Verbuchung mit der SumUp-Auszahlung' : '';
   /** sofort aufs Verrechnungskonto buchen oder für die SumUp-Auszahlung vormerken (Rechnungen gelten dann schon als bezahlt) */
   const fi = async (positionen: { gkonto: string; betrag: number; rgnr?: string | null; text?: string | null }[]): Promise<{ internenr: string | null }> => {
-    if (!spaeter) return (await umsaetzeBuchen(tx, [{ konto: konto as string, datum, text, betrag: z.betrag, positionen, notiz }], wer))[0];
+    if (!spaeter) {
+      try {
+        return (await umsaetzeBuchen(tx, [{ konto: konto as string, datum, text, betrag: z.betrag, positionen, notiz }], wer))[0];
+      } catch (e) {
+        // die Buchung selbst wurde abgelehnt (Konten, Periode) – kein fachlicher Klärungsfall
+        if (e instanceof BusinessError) throw new BuchungFehler(e.message);
+        throw e;
+      }
+    }
     await vormerken(tx, z, datum, positionen.map((p) => ({ ...p, text: p.text ?? text })));
     return { internenr: null };
   };
@@ -374,7 +397,7 @@ async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | nul
       }
     }
     const stunde = cent(z.betrag - mit.reduce((s, m) => s + m.betrag, 0));
-    const r = await vorkasseRechnung(tx, z.bezug!, z.id, stunde);
+    const r = await vorkasseRechnung(tx, z.bezug!, z.id, stunde, { bezahltAm: o.nachtrag ? z.bezahlt_am : null });
     const positionen = [{ gkonto: '8003', betrag: stunde, rgnr: r.rgnr }, ...mit.map((m) => ({ gkonto: '8003', betrag: cent(m.betrag), rgnr: m.rgnr }))];
     const g = await fi(positionen);
     const zusatz = mit.length ? `, angemahnte Rechnung${mit.length === 1 ? '' : 'en'} ${mit.map((m) => m.rgnr).join(', ')} bezahlt` : '';
@@ -445,6 +468,56 @@ export async function buchungZahlungAbbrechen(bid: string, o: { abruf?: Abruf } 
   return out;
 }
 
+/**
+ * Klärungsfall erneut verbuchen: dieselbe Verbuchung wie beim Zahlungseingang (Rechnung anlegen bzw. bezahlen, FI-Buchung oder
+ * Vormerkung). Klappt sie, ist der Fall erledigt – bei einer Vorkasse gilt die Buchung und der Kunde bekommt „Zahlung erhalten“.
+ * Klappt sie nicht, bleibt der Fall mit dem neuen Grund stehen.
+ */
+export async function erneutVerbuchen(id: number, wer: string): Promise<{ zeile: Zeile; verbucht: boolean }> {
+  let verbucht = false, vorher: Zeile['klaerung_art'] = null;
+  const zeile = await withChange({ userId: null, username: wer, action: 'OZ_NACHBUCHEN', reason: String(id) }, async (tx) => {
+    const [r] = await tx`select status, klaerung, klaerung_art, geklaert_am, internenr from tco.oz_zahlungen where id = ${id} for update`;
+    if (!r) throw new BusinessError('Zahlung nicht gefunden.', 404);
+    if (r.status !== 'BEZAHLT' || !r.klaerung || r.geklaert_am || r.internenr) throw new BusinessError('Diese Zahlung ist nicht (mehr) zu klären.');
+    vorher = r.klaerung_art;
+    const z = (await zeileLesen(tx, { id }))!;
+    try {
+      const r2 = await tx.savepoint((sp) => abschliessen(sp as unknown as Db, z, { nachtrag: true }));
+      await tx`update tco.oz_zahlungen set internenr = ${r2.internenr}, ergebnis = ${`${r2.ergebnis} (nachträglich verbucht)`}, klaerung = null, klaerung_art = null where id = ${id}`;
+      verbucht = true;
+    } catch (e) {
+      if (!(e instanceof BusinessError)) throw e;
+      await tx`update tco.oz_zahlungen set klaerung = ${e.message.slice(0, 500)}, klaerung_art = ${e instanceof BuchungFehler ? 'BUCHUNG' : null} where id = ${id}`;
+    }
+    return (await zeileLesen(tx, { id }))!;
+  });
+  if (zeile.ziel === 'BUCHUNG' && zeile.bezug) {
+    if (verbucht) nachZahlung(DB, zeile.bezug).catch(() => {});
+    // bisher nur ein Buchungsproblem, jetzt nicht mehr zuzuordnen (z. B. Stunde inzwischen storniert): der Kunde erfährt es
+    else if (vorher === 'BUCHUNG' && !zeile.klaerung_art) import('../platz/vorkasse-mail.js').then((m) => m.zuSpaetMelden(DB, zeile.id)).catch(() => {});
+  }
+  return { zeile, verbucht };
+}
+
+/**
+ * Bezahlte Zahlungen, bei denen nur die Buchung in FI nicht ging, nachholen (Job und nach dem Sichern der Einstellungen) –
+ * ohne Zutun des Kassenwarts, sobald z. B. das Verrechnungskonto stimmt.
+ */
+export async function buchungenNachholen(o: { log?: (t: string) => void } = {}): Promise<{ versucht: number; verbucht: number }> {
+  const ids = (await DB`select id from tco.oz_zahlungen where status = 'BEZAHLT' and klaerung_art = 'BUCHUNG' and geklaert_am is null and internenr is null order by id`).map((r) => Number(r.id));
+  let verbucht = 0;
+  for (const id of ids) {
+    try {
+      const r = await erneutVerbuchen(id, 'Online-Zahlung (Nachbuchung)');
+      if (r.verbucht) { verbucht++; o.log?.(`${r.zeile.referenz}: nachträglich verbucht – ${r.zeile.ergebnis ?? ''}`); }
+      else o.log?.(`${r.zeile.referenz}: weiter zu klären – ${r.zeile.klaerung ?? ''}`);
+    } catch (e) {
+      o.log?.(`Zahlung ${id}: ${(e as Error).message}`);
+    }
+  }
+  return { versucht: ids.length, verbucht };
+}
+
 /** Offene Zahlungen nachprüfen (Job): alles, was älter als zwei Minuten und noch nicht abgeschlossen ist */
 export async function offeneNachpruefen(o: { abruf?: Abruf; log?: (t: string) => void } = {}): Promise<{ geprueft: number; bezahlt: number; beendet: number }> {
   const ids = (await DB`select id from tco.oz_zahlungen where status in ('NEU', 'OFFEN') and angelegt_am < now() - interval '2 minutes' order by id`).map((r) => Number(r.id));
@@ -478,6 +551,9 @@ export async function vorkasseNachpruefen(o: { abruf?: Abruf; log?: (t: string) 
         if (n.status === 'NEU' || n.status === 'OFFEN') seit = seit ?? new Date(z.angelegt_am);
       } catch (e) { o.log?.(`Vorkasse ${v.bid}: ${(e as Error).message}`); seit = seit ?? new Date(z.angelegt_am); }
     }
+    // bezahlt, nur die Buchung in FI steht noch aus: das Geld ist da – die Stunde bleibt reserviert, bis nachgebucht oder geklärt ist
+    const [wartet] = await DB`select 1 from tco.oz_zahlungen where ziel = 'BUCHUNG' and bezug = ${v.bid} and status = 'BEZAHLT' and klaerung_art = 'BUCHUNG' and geklaert_am is null limit 1`;
+    if (wartet) { o.log?.(`Hallenbuchung ${v.bid}: bezahlt, Verbuchung steht noch aus – bleibt reserviert.`); continue; }
     if (vorkasseVerfallen(new Date(v.frist), seit, jetzt)) frei.push(v.bid as string);
   }
   if (!frei.length) return { freigegeben: 0 };
@@ -494,12 +570,15 @@ export interface Ausgabe {
   id: number; referenz: string; anbieter: Anbieter; anbieter_text: string; ziel: Ziel; ziel_text: string; bezug: string | null; name: string | null; betrag: number;
   text: string; status: Status; status_text: string; angelegt_am: string; bezahlt_am: string | null; internenr: string | null; ergebnis: string | null;
   klaerung: string | null; geklaert: boolean; fehler: string | null; transaktion: string | null; gutschein_id: number | null;
+  /** nur die Buchung in FI ging nicht – das Portal bucht selbst nach */
+  nachbuchung: boolean;
 }
 export const ausgabe = (z: Zeile): Ausgabe => ({
   id: z.id, referenz: z.referenz, anbieter: z.anbieter, anbieter_text: ANBIETER_TEXT[z.anbieter], ziel: z.ziel, ziel_text: ZIEL_TEXT[z.ziel], bezug: z.bezug, name: z.name,
   betrag: z.betrag, text: z.text, status: z.status, status_text: STATUS_TEXT[z.status], angelegt_am: new Date(z.angelegt_am).toISOString(),
   bezahlt_am: z.bezahlt_am ? new Date(z.bezahlt_am).toISOString() : null, internenr: z.internenr, ergebnis: z.ergebnis, klaerung: z.klaerung, geklaert: !!z.geklaert_am,
   fehler: z.fehler, transaktion: z.transaktion, gutschein_id: z.daten?.gutschein_id ? Number(z.daten.gutschein_id) : null,
+  nachbuchung: z.klaerung_art === 'BUCHUNG' && !z.geklaert_am,
 });
 
 export async function liste(db: Db, f: { von: string; bis: string; status?: string | null }): Promise<Ausgabe[]> {

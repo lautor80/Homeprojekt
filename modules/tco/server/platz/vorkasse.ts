@@ -156,10 +156,13 @@ export async function vorkasseStorniert(tx: Db, bid: string, wer: string): Promi
  * Online-Zahlung für die Buchung bestätigt (aus der Online-Zahlung, Sicherungspunkt): Rechnung mit genau dieser Buchung anlegen
  * und versenden – bezahlt wird sie anschließend über die FI-Buchung der Online-Zahlung. Wirft BusinessError → Klärungsfall.
  */
-export async function vorkasseRechnung(tx: Db, bid: string, ozId: number, betrag: number): Promise<{ rgnr: string; datum: string; kunde: string }> {
-  const [v] = await tx`select bid, datum::text as datum, adrnr, kunde, status, betrag::float8 as betrag from tco.platz_vorkasse where bid = ${bid} for update`;
+export async function vorkasseRechnung(tx: Db, bid: string, ozId: number, betrag: number, o: { bezahltAm?: Date | null } = {}): Promise<{ rgnr: string; datum: string; kunde: string }> {
+  const [v] = await tx`select bid, datum::text as datum, adrnr, kunde, status, betrag::float8 as betrag, erledigt_am from tco.platz_vorkasse where bid = ${bid} for update`;
   if (!v) throw new BusinessError(`Zur Buchung ${bid} gibt es keine Vorkasse – bitte von Hand buchen oder erstatten.`);
-  if (v.status !== 'OFFEN') {
+  // Nachträgliches Verbuchen (o.bezahltAm): Hat der Kassenwart den Eingang nach dieser Online-Zahlung von Hand bestätigt, gilt die
+  // Bestätigung genau dieser Zahlung – die Rechnung entsteht jetzt und wird mit ihr bezahlt
+  const nachBestaetigt = v.status === 'BESTAETIGT' && !!o.bezahltAm && !!v.erledigt_am && new Date(v.erledigt_am).getTime() >= new Date(o.bezahltAm).getTime();
+  if (v.status !== 'OFFEN' && !nachBestaetigt) {
     throw new BusinessError(`Die Vorkasse der Hallenbuchung vom ${dat(v.datum)} war beim Zahlungseingang schon „${VORKASSE_STATUS_TEXT[v.status as VorkasseStatus]}“ – bitte erstatten oder als Guthaben verrechnen.`);
   }
   if (cent(Number(v.betrag)) !== cent(betrag)) throw new BusinessError(`Bezahlt wurden ${betrag.toFixed(2)} €, die Vorkasse beträgt ${Number(v.betrag).toFixed(2)} € – bitte von Hand klären.`);
