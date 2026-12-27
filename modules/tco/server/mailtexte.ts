@@ -287,13 +287,13 @@ export const MAILTEXTE: MailtextDef[] = [
   },
   {
     schluessel: 'gutschein.bestellt', bereich: 'Tennishalle', name: 'Gutschein bestellt: Zahlungsdaten und Rechnung',
-    wann: 'Meine Gutscheine → „Bestellen und überweisen“, sofort nach der Bestellung – wenn unter Online-Zahlung → Gutscheine eingeschaltet; die Rechnung hängt als PDF an',
-    platzhalter: { Name: 'Name des Käufers', Gutschein: 'Art und Nummer, z. B. „Gutschein G-2026-004“', Wert: 'Wert in Euro bzw. Stunden', Rechnungsnummer: 'Nummer der Rechnung', Zahlungsdaten: 'Empfänger, IBAN, BIC, Betrag und Verwendungszweck (je eine Zeile)', Rechnung: 'Satz zur angehängten Rechnung (leer, wenn sie fehlt)', Portal: 'Zeile mit dem Link ins Portal (leer ohne Portal-Adresse)' },
+    wann: 'Meine Gutscheine → „Bestellen und überweisen“, sofort nach der Bestellung – wenn unter Online-Zahlung → Gutscheine eingeschaltet – oder von Hand im Gutschein; die Rechnung hängt als PDF an',
+    platzhalter: { Name: 'Name des Käufers', Gutschein: 'Art und Nummer, z. B. „Gutschein G-2026-004“', Wert: 'Wert in Euro bzw. Stunden', Rechnungsnummer: 'Nummer der Rechnung', Zahlungsdaten: 'Empfänger, IBAN, BIC, Betrag und Verwendungszweck (je eine Zeile)', Rechnung: 'Satz zur angehängten Rechnung (leer, wenn sie fehlt)', Danach: 'Satz, wie der Käufer den Gutschein bekommt (zweite E-Mail bzw. im Portal)', Portal: 'Zeile mit dem Link ins Portal (leer ohne Portal-Adresse)' },
     pflicht: ['Zahlungsdaten'],
     standard: (v) => ({
       betreff: '{Gutschein} bestellt – bitte überweisen',
       text: 'Hallo {Name},\n\ndanke für deine Bestellung: {Gutschein} über {Wert}.\n\nBitte überweise den Betrag mit diesen Angaben:\n\n{Zahlungsdaten}\n\n{Rechnung}\n\n'
-        + `{Gutschein} gilt, sobald dein Geld bei uns eingegangen ist. Dann bekommst du eine zweite E-Mail.\n\n{Portal}\n\nSportliche Grüße\n${v.name}`,
+        + `{Gutschein} gilt, sobald dein Geld bei uns eingegangen ist. {Danach}\n\n{Portal}\n\nSportliche Grüße\n${v.name}`,
     }),
   },
   {

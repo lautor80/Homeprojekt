@@ -13,7 +13,7 @@ import {
 } from './logik.js';
 import { bestellen, rechnungAblegen, stornoMelden, ueberweisung } from './bestellung.js';
 import { cfgLesen as ozCfg } from '../zahlung/logik.js';
-import { bestelltMelden } from './mail.js';
+import { bestellmailSenden, bestellmailStand, bestelltMelden } from './mail.js';
 import { gutscheinPdf, gutscheinTitel } from './pdf.js';
 import { gueltigBisVorschlag } from './regeln.js';
 import { heute } from '../format.js';
@@ -131,7 +131,9 @@ export async function gutscheinRoutes(app: FastifyInstance) {
   app.get('/gutscheine/:id', lesen, async (req) => {
     const g = await gutscheinLesen(DB, pId.parse(req.params).id);
     // der Einlösecode ist wie Bargeld: nur wer ausstellen darf, sieht ihn – und erst, wenn der Gutschein bezahlt ist (wie das PDF)
-    return can(req, P_GS.edit) && g.status !== 'BESTELLT' && g.status !== 'STORNIERT' ? g : { ...g, code: null };
+    if (!can(req, P_GS.edit)) return { ...g, code: null };
+    if (g.status === 'BESTELLT') return { ...g, code: null, bestellmail: await bestellmailStand(DB, g.id) };
+    return g.status === 'STORNIERT' ? { ...g, code: null } : g;
   });
   /** Gutschein als PDF – enthält den Einlösecode, darum nur mit dem Recht zum Ausstellen */
   app.get('/gutscheine/:id/pdf', pflege, async (req, reply) => {
@@ -151,6 +153,11 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     const b = z.object({ bezahlt_am: datum.nullable(), zahlart: z.enum(ZAHLARTEN).nullable() }).parse(req.body);
     await change(req, (tx) => zahlungVermerken(tx, id, b), { action: 'GS_ZAHLUNG' });
     return { text: b.bezahlt_am ? 'Zahlung vermerkt.' : 'Vermerk zurückgenommen.' };
+  });
+  /** Zahlungsdaten und Rechnung einer unbezahlten Bestellung von Hand an den Käufer – auch wenn die automatischen E-Mails aus sind */
+  app.post('/gutscheine/:id/bestellmail', pflege, async (req) => {
+    const an = await bestellmailSenden(DB, pId.parse(req.params).id, wer(req));
+    return { text: `Zahlungsdaten an ${an} gesendet.` };
   });
   app.post('/gutscheine/:id/versand', pflege, async (req) => {
     const { id } = pId.parse(req.params);

@@ -213,6 +213,19 @@ test('E-Mails an den Käufer: Zahlungsdaten mit Rechnung, nach der Zahlung Code 
   assert.equal((await admin('PUT', '/api/m/tco/zahlung/einstellungen', { ...c, gutschein_mail: false })).status, 200);
   assert.equal(await faellig(), 0);
   assert.equal(mails.length, 5);
+
+  // von Hand je Gutschein: auch bei ausgeschalteten E-Mails, nur mit Recht, nur solange nicht bezahlt
+  r = await gustav('POST', `${G}/meine/bestellen`, { art: 'WERT', wert: 25 });
+  const hand = r.body.gekauft[0].id;
+  assert.deepEqual((await admin('GET', `${G}/${hand}`)).body.bestellmail, { an: 'gustav@example.org', am: null });
+  assert.equal((await gustav('POST', `${G}/${hand}/bestellmail`, {})).status, 403);
+  assert.match((await admin('POST', `${G}/${hand}/bestellmail`, {})).body.text, /an gustav@example.org gesendet/);
+  assert.equal(mails.length, 6);
+  assert.match(mails[5].text, /Dann findest du ihn im Portal/, 'ohne automatische Mails keine zweite E-Mail versprechen');
+  assert.ok((await admin('GET', `${G}/${hand}`)).body.bestellmail.am);
+  assert.match((await admin('POST', `${G}/${id}/bestellmail`, {})).body.message, /keine Zahlung offen/);
+  await sql`update core.users set email = null where username = 'gs-gustav'`;
+  assert.match((await admin('POST', `${G}/${hand}/bestellmail`, {})).body.message, /keine E-Mail-Adresse/);
   if (process.env.MAIL_DUMP) (await import('node:fs')).writeFileSync(process.env.MAIL_DUMP, JSON.stringify(mails));
 });
 

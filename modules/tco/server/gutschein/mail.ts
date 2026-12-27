@@ -1,3 +1,4 @@
+import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { mailSenden, type MailAnhang } from '../kommunikation.js';
 import { dat, eur, heute } from '../format.js';
@@ -11,7 +12,8 @@ import { einloeseLink, gutscheinPdf, gutscheinTitel, wertText } from './pdf.js';
 /**
  * E-Mails an den Käufer eines Gutscheins (27.12.2026, Wunsch Torsten), abschaltbar über oz_cfg.gutschein_mail (Vorgabe aus):
  *
- *  - bestellt: direkt nach der Bestellung – Zahlungsdaten und die Rechnung als PDF (mit GiroCode)
+ *  - bestellt: direkt nach der Bestellung – Zahlungsdaten und die Rechnung als PDF (mit GiroCode); von Hand je Gutschein auch bei
+ *              ausgeschalteten E-Mails (Gutscheine → Detail → „Zahlungsdaten per E-Mail senden“), beliebig oft bis zur Zahlung
  *  - gültig:   nach dem Zahlungseingang (Überweisung zugeordnet oder online bezahlt) – Einlösecode und Gutschein als PDF; „für mich“
  *              gekauft: nur die Nachricht, dass das Guthaben bereitsteht. Der Vermerk „versendet“ wird dabei gesetzt.
  *
@@ -32,27 +34,40 @@ export async function gueltigVormerken(tx: Db, id: number): Promise<void> {
 
 type Post = { vorlage: 'gutschein.bestellt' | 'gutschein.gueltig'; objekt: string; werte: Record<string, string>; anhaenge: MailAnhang[] };
 
-/** true: angenommen. Ohne Mailversand oder ohne Adresse des Käufers geht nichts hinaus. */
-async function senden(db: Db, kaeuferId: string, p: Post): Promise<boolean> {
+/** Ergebnis: Adresse, an die es ging, oder warum nicht */
+async function senden(db: Db, kaeuferId: string, p: Post, benutzer = 'system'): Promise<{ an: string } | { fehler: string }> {
   const an = await empfaengerVon(db, { benutzer_id: kaeuferId, kunde: null });
   const v = await vereinLesen(db);
-  if (!an?.email || !v.n8n_mail_url) return false;
+  if (!an?.email) return { fehler: 'Zum Käufer ist keine E-Mail-Adresse hinterlegt.' };
+  if (!v.n8n_mail_url) return { fehler: 'Der E-Mail-Versand ist nicht eingerichtet (Administration → Schnittstellen).' };
   const t = await mailtextFuellen(db, v, p.vorlage, { Name: an.name, ...p.werte });
   const r = await mailSenden(v, {
-    modus: 'senden', anwendung: 'Gutscheine', objekt: p.objekt, an: an.email, benutzer: 'system', persoenlich: false,
+    modus: 'senden', anwendung: 'Gutscheine', objekt: p.objekt, an: an.email, benutzer, persoenlich: false,
     betreff: t.betreff, text: t.text, anhaenge: p.anhaenge,
   });
-  return r.status !== 'fehler';
+  return r.status === 'fehler' ? { fehler: `Die E-Mail an ${an.email} ging nicht hinaus: ${r.fehler ?? 'siehe E-Mail-Protokoll'}` } : { an: an.email };
 }
 
 const kaeuferVon = async (db: Db, id: number) => (await db`select kaeufer_id::text as id from tco.gs_gutscheine where id = ${id}`)[0]?.id as string | undefined;
 
-/** Direkt nach der Bestellung: Zahlungsdaten und Rechnung */
-export async function bestelltMelden(db: Db, id: number): Promise<boolean> {
-  if (!await eingeschaltet(db)) return false;
+/** Direkt nach der Bestellung, wenn eingeschaltet: Zahlungsdaten und Rechnung */
+export async function bestelltMelden(db: Db, id: number): Promise<void> {
+  if (await eingeschaltet(db)) await bestellmailSenden(db, id);
+}
+
+/** Für das Detail in der Verwaltung: an wen die Zahlungsdaten gingen bzw. gehen und wann zuletzt */
+export async function bestellmailStand(db: Db, id: number): Promise<{ an: string | null; am: string | null }> {
+  const [g] = await db`select kaeufer_id::text as kaeufer, bestellmail_am from tco.gs_gutscheine where id = ${id}`;
+  const an = g?.kaeufer ? await empfaengerVon(db, { benutzer_id: g.kaeufer as string, kunde: null }) : null;
+  return { an: an?.email ?? null, am: g?.bestellmail_am ? new Date(g.bestellmail_am as string).toISOString() : null };
+}
+
+/** Zahlungsdaten und Rechnung an den Käufer – automatisch oder von Hand (`benutzer`). Liefert die Adresse. */
+export async function bestellmailSenden(db: Db, id: number, benutzer?: string): Promise<string> {
   const kaeufer = await kaeuferVon(db, id);
   const g = await gutscheinLesen(db, id);
-  if (!kaeufer || g.status !== 'BESTELLT' || !g.rgnr) return false;
+  if (g.status !== 'BESTELLT' || !g.rgnr) throw new BusinessError(`Zu ${gutscheinTitel(g)} ist keine Zahlung offen – die Zahlungsdaten werden nur für unbezahlte Bestellungen verschickt.`);
+  if (!kaeufer) throw new BusinessError('Zu dieser Bestellung ist kein Käufer mit Portalzugang gespeichert.');
   const u = await ueberweisung(db, { nummer: g.nummer, rgnr: g.rgnr, betrag: g.preis });
   const anhaenge: MailAnhang[] = [];
   try {
@@ -60,22 +75,26 @@ export async function bestelltMelden(db: Db, id: number): Promise<boolean> {
     anhaenge.push({ dateiname: `Rechnung-${g.rgnr}.pdf`, mime: 'application/pdf', inhalt: (await rechnungPdfErzeugen(db, await vereinLesen(db), g.rgnr)).pdf });
   } catch { /* ohne Rechnung: die Zahlungsdaten stehen im Text */ }
   const url = await portalUrl().catch(() => null);
-  return senden(db, kaeufer, {
+  const r = await senden(db, kaeufer, {
     vorlage: 'gutschein.bestellt', objekt: g.nummer, anhaenge,
     werte: {
       Gutschein: gutscheinTitel(g), Wert: wertText(g), Rechnungsnummer: g.rgnr,
       Zahlungsdaten: [`Empfänger: ${u.empfaenger}`, `IBAN: ${u.iban}`, ...(u.bic ? [`BIC: ${u.bic}`] : []), `Betrag: ${eur(u.betrag)}`, `Verwendungszweck: ${u.zweck}`].join('\n'),
       Rechnung: anhaenge.length ? 'Die Rechnung hängt als PDF an. Den QR-Code darauf kannst du mit deiner Banking-App scannen.' : '',
+      Danach: await eingeschaltet(db) ? 'Dann bekommst du eine zweite E-Mail.' : 'Dann findest du ihn im Portal unter „Meine Gutscheine“.',
       Portal: url ? `Die Zahlungsdaten findest du auch im Portal: ${url}${PFAD}` : '',
     },
-  });
+  }, benutzer);
+  if ('fehler' in r) throw new BusinessError(r.fehler);
+  await db`update tco.gs_gutscheine set bestellmail_am = now() where id = ${id}`;
+  return r.an;
 }
 
 /** Nach dem Zahlungseingang: Code und PDF, bei „für mich“ nur die Nachricht über das Guthaben */
-async function gueltigMelden(db: Db, id: number): Promise<boolean> {
+async function gueltigMelden(db: Db, id: number): Promise<{ an: string } | { fehler: string }> {
   const kaeufer = await kaeuferVon(db, id);
   const g = await gutscheinLesen(db, id);
-  if (!kaeufer) return false;
+  if (!kaeufer) return { fehler: 'kein Käufer mit Portalzugang' };
   const url = await portalUrl().catch(() => null);
   const verschenken = g.status === 'AUSGESTELLT';
   const anhaenge: MailAnhang[] = verschenken
@@ -103,10 +122,11 @@ export async function gueltigSenden(db: Db, log?: (t: string) => void): Promise<
     const [g] = await db`update tco.gs_gutscheine set mail_ab = null where id = ${x.id} and mail_ab is not null returning status`;
     if (!an || !g || !['AUSGESTELLT', 'EINGELOEST'].includes(g.status as string)) continue;
     try {
-      if (await gueltigMelden(db, Number(x.id))) {
+      const r = await gueltigMelden(db, Number(x.id));
+      if ('an' in r) {
         await db`update tco.gs_gutscheine set mail_am = now(), versendet_am = coalesce(versendet_am, ${heute()}) where id = ${x.id}`;
         n++;
-      } else log?.(`Gutschein ${x.nummer}: keine E-Mail an den Käufer (keine Adresse oder Versand fehlgeschlagen, siehe E-Mail-Protokoll).`);
+      } else log?.(`Gutschein ${x.nummer}: keine E-Mail an den Käufer. ${r.fehler}`);
     } catch (e) { log?.(`Gutschein ${x.nummer}: E-Mail an den Käufer fehlgeschlagen: ${(e as Error).message}`); }
   }
   return n;
