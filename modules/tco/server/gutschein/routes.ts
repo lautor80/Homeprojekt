@@ -126,8 +126,8 @@ export async function gutscheinRoutes(app: FastifyInstance) {
   });
   app.get('/gutscheine/:id', lesen, async (req) => {
     const g = await gutscheinLesen(DB, pId.parse(req.params).id);
-    // der Einlösecode ist wie Bargeld: nur wer ausstellen darf, sieht ihn
-    return can(req, P_GS.edit) ? g : { ...g, code: null };
+    // der Einlösecode ist wie Bargeld: nur wer ausstellen darf, sieht ihn – und erst, wenn der Gutschein bezahlt ist (wie das PDF)
+    return can(req, P_GS.edit) && g.status !== 'BESTELLT' && g.status !== 'STORNIERT' ? g : { ...g, code: null };
   });
   /** Gutschein als PDF – enthält den Einlösecode, darum nur mit dem Recht zum Ausstellen */
   app.get('/gutscheine/:id/pdf', pflege, async (req, reply) => {
