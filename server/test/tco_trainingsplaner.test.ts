@@ -262,3 +262,22 @@ test('Stundenprüfung der Abrechnung: Vorgabe kommt aus dem Plan', async () => {
   assert.deepEqual([t.geplant, t.gebucht, t.zeiten], [2, 3, '15:00–17:00']);
   assert.ok(!p.tage.some((x) => x.datum === FERIEN && x.geplant));
 });
+
+test('beendete Vorabreservierungen erscheinen nicht mehr: weder in der Abo-Liste noch im Wochenplan der laufenden Saison', async () => {
+  await sql`delete from tco.bookings`;
+  const neu = (bid: string, datum: string, kunde: string, von: string) =>
+    sql`insert into tco.bookings (bid, datum, kunde, platz, time_start, time_ende, status, preis) values (${bid}, ${datum}, ${kunde}, 'Halle', ${von}, ${`${Number(von.slice(0, 2)) + 1}:00`}, '3', 10)`;
+  for (const d of [tag(-14), tag(-7)]) { await neu('9101', d, 'VORABRESERVIERUNG HALLE', '09:00'); await neu('9102', d, 'VORBEI, VERA', '11:00'); }
+  for (const d of [tag(-7), tag(7)]) await neu('9103', d, 'VORABRESERVIERUNG HALLE', '13:00');
+  for (const d of [tag(14), tag(21)]) await neu('9104', d, 'Vorabreservierung Halle', '15:00');
+  // Abo-Liste: beendete Vorabreservierung fehlt, ein anderes beendetes Abo bleibt (180 Tage), laufende und künftige Vorabreservierungen bleiben
+  const abos = await admin('GET', `${A}/abos`);
+  assert.equal(abos.status, 200, JSON.stringify(abos.body));
+  assert.deepEqual(abos.body.map((a: { bid: string }) => a.bid).sort(), ['9102', '9103', '9104']);
+  // Wochenplan der laufenden Saison (nur prüfen, wenn alle Termine in derselben Saison liegen – nicht rund um den Saisonwechsel)
+  const p = await plan(tag(0));
+  if (p.saison.von <= tag(-14) && p.saison.bis >= tag(21)) {
+    assert.deepEqual(p.serien.map((x: { bid: string }) => x.bid).sort(), ['9102', '9103', '9104'], 'beendete Vorabreservierung 9101 fehlt');
+  }
+  await sql`delete from tco.bookings`;
+});

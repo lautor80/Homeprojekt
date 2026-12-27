@@ -1048,7 +1048,7 @@ function Abos({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; n
                          noDataText={gefiltert || stand.filter.length ? 'Kein Abo passt zum Filter.' : 'Keine laufenden oder kürzlich beendeten Abos'} />
       </div>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
-        Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage. Neue Abos entstehen über „Feste Zeit anlegen“ bzw. „Abo anlegen“
+        Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage (beendete Vorabreservierungen erscheinen nicht mehr). Neue Abos entstehen über „Feste Zeit anlegen“ bzw. „Abo anlegen“
         (auch mehrere Plätze, zweiwöchentlich oder monatlich); „Verlängern“ setzt eine Serie mit gleichem Platz, gleicher Uhrzeit und gleichem Buchenden fort. Mitglieder sehen ihre Abos mit Preis in „Platz buchen“, können sie aber nicht ändern;
         für andere erscheinen die Termine als „belegt“. Abgerechnet wird wie bei EP3-Abos einmal je Serie über die App „Rechnungen verwalten“.
         {darfTermine && ' Einen einzelnen Termin stornierst du über „Termine“ – das Abo läuft weiter; „Beenden“ storniert alle Termine ab einem Datum.'}

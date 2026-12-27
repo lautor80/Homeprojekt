@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 150
 apps: /tco/platzverwaltung
 fuer: Hallenwart, Sportwart, Kassenwart
-stand: 2026-12-26
+stand: 2026-12-27
 ---
 In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Belegung, Serien und Abos, feste Belegungen wie Training und Sperrzeiten, die Plätze selbst mit ihren Buchungsregeln, die Abo-Saison mit dem Saisonplan der Halle und Aushänge. Mit **Feste Zeit anlegen** legst du alles an, was einen Platz fest oder wiederkehrend belegt: Training, Sperrzeiten und Veranstaltungen, Serien der Mannschaften und Abos der Mitglieder.
 
@@ -111,7 +111,7 @@ Hier planst du Jugendtraining und andere feste Belegungen. Oben wählst du zwisc
 
 ![Wochenplan der Halle: Training mit Trainern, ein Entwurf, eine Überschneidung, Serien der Mannschaften und Mitglieder-Abos (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-wochenplan.png)
 
-Der Wochenplan zeigt eine Saison (**Winter** 16.09. bis 30.04., **Sommer** 01.05. bis 15.09.) für **Halle** oder **Freiplätze**. Mit der Auswahl **Alle Trainer** siehst du nur die Stunden eines Trainers. Die Kacheln darüber nennen die Trainingsstunden der Woche, die in den Ferien freien Stunden, die Zahl der Serien und die Zeiten mit Überschneidung.
+Der Wochenplan zeigt eine Saison (**Winter** 16.09. bis 30.04., **Sommer** 01.05. bis 15.09.) für **Halle** oder **Freiplätze**. Mit der Auswahl **Alle Trainer** siehst du nur die Stunden eines Trainers. Die Kacheln darüber nennen die Trainingsstunden der Woche, die in den Ferien freien Stunden, die Zahl der Serien und die Zeiten mit Überschneidung. Eine beendete Vorabreservierung steht in der laufenden und in einer künftigen Saison nicht mehr im Plan.
 
 | Block | Bedeutung |
 | --- | --- |
@@ -268,7 +268,7 @@ In der Folgesaison steht im Dialog zusätzlich das Feld **Abrechnung** (als Seri
 | **Notiz**, **Herkunft** | Portal oder altes Buchungssystem |
 | (Symbole) | **Einzelne Termine der Serie stornieren**, **Ganze Serie ab einem Datum beenden** |
 
-Filter: Suche (Mitglied, Abo-Nr., Notiz), **Status**, **Herkunft**, **Platz**, **Abrechnung**; **Filter zurücksetzen**. Beim Beenden ist ein Kommentar Pflicht, wenn Termine schon abgerechnet sind.
+Beendete Vorabreservierungen des Vereins (z. B. „Vorabreservierung Halle“) erscheinen nicht mehr, andere beendete Abos noch 180 Tage. Filter: Suche (Mitglied, Abo-Nr., Notiz), **Status**, **Herkunft**, **Platz**, **Abrechnung**; **Filter zurücksetzen**. Beim Beenden ist ein Kommentar Pflicht, wenn Termine schon abgerechnet sind.
 
 ### Saison & Fristen
 

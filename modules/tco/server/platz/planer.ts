@@ -6,7 +6,7 @@ import { istJugendtraining, kalenderStunden, type KalenderEintrag } from '../jt/
 import { trainerLesen } from '../jt/logik.js';
 import { trainingsfreiLesen } from '../trainingsplan/logik.js';
 import { festeLesen, festeLoeschen, festeSpeichern, festeTermine, wiederkehrend, type BelegungArt, type FesteBelegung, type TrainerEinteilung } from './belegungen.js';
-import { aboBeenden, belegungLesen, hhmm, isoWochentag, jetzt, plaetzeLesen, type Belegung, type Platz } from './logik.js';
+import { aboBeenden, belegungLesen, hhmm, isoWochentag, istVorabreservierung, jetzt, plaetzeLesen, type Belegung, type Platz } from './logik.js';
 import { kombinationen } from './serie.js';
 
 /**
@@ -245,8 +245,12 @@ async function altAbos(db: Db, plaetze: Platz[], heute: string) {
   return [...out.values()].sort((a, b) => a.wochentag - b.wochentag || a.von.localeCompare(b.von));
 }
 
-/** Serien und Abos aus dem Buchungskalender: je Abo-Nummer, Wochentag und Uhrzeit ein Block (ab zwei Terminen in der Saison) */
-async function serienLesen(db: Db, plaetze: Platz[], saison: PlanerSaison) {
+/**
+ * Serien und Abos aus dem Buchungskalender: je Abo-Nummer, Wochentag und Uhrzeit ein Block (ab zwei Terminen in der Saison).
+ * Beendete Vorabreservierungen (letzter Termin vor heute) fallen in einer laufenden oder künftigen Saison weg (27.12.2026);
+ * eine vergangene Saison zeigt alle (Rückblick).
+ */
+async function serienLesen(db: Db, plaetze: Platz[], saison: PlanerSaison, heute = jetzt().datum) {
   const namen = plaetze.flatMap((p) => [p.name, ...String(p.aliase ?? '').split(',')].map((n) => n.trim().toUpperCase()).filter(Boolean));
   return (await db`
     select bid, min(kunde) as kunde, min(platz) as platz, extract(isodow from datum)::int as wochentag, to_char(time_start, 'HH24:MI') as von, to_char(time_ende, 'HH24:MI') as bis,
@@ -258,6 +262,7 @@ async function serienLesen(db: Db, plaetze: Platz[], saison: PlanerSaison) {
      group by bid, extract(isodow from datum), time_start, time_ende
      having count(*) > 1 order by 4, 5`)
     .filter((r) => !istJugendtraining(r.kunde))
+    .filter((r) => !(saison.bis >= heute && r.letzter < heute && istVorabreservierung(r.kunde)))
     .map((r) => ({ bid: r.bid as string, kunde: r.kunde as string, platz: r.platz as string, wochentag: r.wochentag as number, von: r.von as string, bis: (r.bis === '00:00' ? '24:00' : r.bis) as string,
       erster: r.erster as string, letzter: r.letzter as string, termine: r.termine as number, serie: r.gruppe_id !== null || r.intern === true }));
 }

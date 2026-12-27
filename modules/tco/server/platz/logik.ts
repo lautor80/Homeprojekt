@@ -805,9 +805,12 @@ export async function aboAnlegen(tx: Db, e: AboEingabe, ueberspringen: boolean):
   return { bid, text: `Abo ${bid} für ${v.kunde} angelegt: ${frei.length} Termin(e) ${v.wochentag}s ${hhmm(von)}–${hhmm(bis)} Uhr auf ${platz.name}${belegt.length ? `, ${belegt.length} belegte Termin(e) ausgelassen` : ''}.` };
 }
 
+/** Vorabreservierung des Vereins (z. B. „VORABRESERVIERUNG HALLE“): nur von Belang, solange sie läuft oder bevorsteht */
+export const istVorabreservierung = (kunde: string | null | undefined): boolean => /vorabreservierung/i.test(kunde ?? '');
+
 /**
  * Abos der Platzverwaltung: im Portal angelegte und aus EP3 übernommene (EP3 gibt es nicht mehr, gepflegt wird hier).
- * Laufende zuerst; beendete nur, wenn ihr letzter Termin höchstens 180 Tage zurückliegt.
+ * Laufende zuerst; beendete nur, wenn ihr letzter Termin höchstens 180 Tage zurückliegt – beendete Vorabreservierungen gar nicht (27.12.2026).
  */
 export async function abosLesen(db: Db) {
   const rows = await db`
@@ -820,7 +823,7 @@ export async function abosLesen(db: Db) {
      where b.bid in (select bid from tco.bookings where status = '3' and datum >= current_date - 180)
      group by b.bid
      order by (count(*) filter (where b.status = '3' and b.datum >= current_date) > 0) desc, min(b.datum) desc, b.bid`;
-  return rows.map((r) => ({ ...r, wochentag: wochentagText(r.erster) }));
+  return rows.filter((r) => r.kommend > 0 || !istVorabreservierung(r.kunde)).map((r) => ({ ...r, wochentag: wochentagText(r.erster) }));
 }
 
 /** Termin eines Abos in der Platzverwaltung (Abos → Termine) */
