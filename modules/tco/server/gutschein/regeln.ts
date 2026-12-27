@@ -136,3 +136,51 @@ export function bestand(liste: BestandGutschein[]): Bestand {
   }
   return b;
 }
+
+/** Status für Liste und Filter: genau einer je Gutschein, der am weitesten erreichte Schritt */
+export const FORTSCHRITT = {
+  BESTELLT: 'Bestellt', NEU: 'Ausgestellt', VERSENDET: 'Versendet', GEZAHLT: 'Gezahlt', GESPIELT: 'x % gespielt',
+  ABGESCHLOSSEN: 'Abgeschlossen', ABGELAUFEN: 'Abgelaufen', STORNIERT: 'Storniert',
+} as const;
+export type FortschrittStatus = keyof typeof FORTSCHRITT;
+export interface FortschrittGutschein {
+  status: string; abgelaufen: boolean; wert: number; verbraucht: number; rest: number; preis: number; bezahlt_am: string | null; versendet_am: string | null;
+  eingeloest_am: string | null;
+  /** über das Portal gekauft oder bestellt: Code und PDF stehen dem Käufer mit der Zahlung bereit */
+  selbst_gekauft: boolean;
+}
+export interface Fortschritt {
+  status: FortschrittStatus;
+  /** Anzeige, z. B. „35 % gespielt“ */
+  text: string;
+  versendet: boolean;
+  /** woher „versendet“ kommt: vermerkt, im Portal bereitgestellt oder schon eingelöst (also angekommen) */
+  versendet_durch: 'VERMERK' | 'PORTAL' | 'EINGELOEST' | null;
+  /** bezahlt oder kostenlos */
+  gezahlt: boolean;
+  /** verbrauchter Anteil in ganzen Prozent; 0 und 100 nur, wenn nichts bzw. alles verbraucht ist */
+  prozent: number;
+}
+
+/**
+ * Fortschritt eines Gutscheins: Versendet → Gezahlt → x % gespielt → Abgeschlossen. „Versendet“ und „Gezahlt“ sind unabhängig
+ * voneinander (bar bezahlt und noch nicht übergeben, versendet und noch offen). Abgeschlossen heißt: aufgebraucht und bezahlt –
+ * ein aufgebrauchter, aber unbezahlter Gutschein bleibt offen („100 % gespielt“), sonst fiele die Forderung nicht auf.
+ */
+export function fortschritt(g: FortschrittGutschein): Fortschritt {
+  const anteil = g.wert > 0 ? (g.verbraucht / g.wert) * 100 : 0;
+  const prozent = g.verbraucht <= 0 ? 0 : g.rest <= 0 ? 100 : Math.min(99, Math.max(1, Math.round(anteil)));
+  const bestellt = g.status === 'BESTELLT';
+  const gezahlt = !bestellt && (!!g.bezahlt_am || g.preis <= 0);
+  const durch = bestellt ? null : g.versendet_am ? 'VERMERK' : g.eingeloest_am ? 'EINGELOEST' : g.selbst_gekauft && g.bezahlt_am ? 'PORTAL' : null;
+  const status: FortschrittStatus = g.status === 'STORNIERT' ? 'STORNIERT' : bestellt ? 'BESTELLT' : prozent === 100 && gezahlt ? 'ABGESCHLOSSEN'
+    : g.abgelaufen && g.rest > 0 ? 'ABGELAUFEN' : prozent > 0 ? 'GESPIELT' : gezahlt && g.preis > 0 ? 'GEZAHLT' : durch ? 'VERSENDET' : 'NEU';
+  const text = status === 'GESPIELT' ? `${prozent} % gespielt` : FORTSCHRITT[status];
+  return { status, text, versendet: !!durch, versendet_durch: durch, gezahlt, prozent };
+}
+
+/** Bereits gespielt (eingelöst) über alle Gutscheine: Euro der Wertgutscheine, Stunden der Zehnerkarten – auch von inzwischen stornierten */
+export function gespielt(liste: { art: Art; verbraucht: number }[]): { euro: number; stunden: number } {
+  const summe = (art: Art) => cent(liste.filter((g) => g.art === art).reduce((s, g) => s + g.verbraucht, 0));
+  return { euro: summe('WERT'), stunden: summe('STUNDEN') };
+}

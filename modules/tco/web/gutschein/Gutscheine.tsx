@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { useEffect, useMemo, useState } from 'react';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, MessageStrip, MultiComboBox, MultiComboBoxItem, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -8,29 +9,41 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { PdfDialog } from '@core/components/PdfDialog';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
+import { feld } from '@core/components/Varianten';
 import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { GS, ZAHLART_TEXT, menge, type Art, type Gutschein } from './typen';
-import { bestand } from '../../server/gutschein/regeln';
+import { FORTSCHRITT, bestand, gespielt, type FortschrittStatus } from '../../server/gutschein/regeln';
+import { FortschrittAnzeige } from './FortschrittAnzeige';
 import '../haushalt/haushalt.css';
 import '../arbeitsstunden/arbeitsstunden.css';
+import './gutscheine.css';
 import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Tennishalle → Gutscheine: Gutscheine (Wert in Euro) und Zehnerkarten (Stunden) ausstellen – mit Nummer, Einlösecode und
- * Gutschein als PDF im Vereinslayout –, einer Person zuordnen, Zahlung vermerken, stornieren. Die Liste zeigt Rest, Inhaber
- * und Gültigkeit; im Detail steht der Verbrauch je Rechnung. Verrechnet wird automatisch in der App „Rechnungen verwalten“.
+ * Gutschein als PDF im Vereinslayout –, einer Person zuordnen, Zahlung vermerken, stornieren. Die Liste zeigt Fortschritt, Rest,
+ * Inhaber und Gültigkeit und filtert nach Status; im Detail steht der Verbrauch je Rechnung. Verrechnet wird automatisch in der App „Rechnungen verwalten“.
  */
 interface Zehnerkarte { prod_key: string | null; text: string | null; preis: number | null; konto: string | null }
 interface Daten { gutscheine: Gutschein[]; einstellung: { konto: string | null; theke: boolean; zehnerkarte: Zehnerkarte }; pflege: boolean; zahlarten: string[]; gueltig_bis: string; personen: { adrnr: string; name: string }[] }
 interface Detail extends Gutschein { code: string | null; bewegungen: { rgnr: string; menge: number; betrag: number; am: string; rg_status: string }[] }
-const STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = { BESTELLT: 'Critical', AUSGESTELLT: 'Information', EINGELOEST: 'Positive', STORNIERT: 'Negative' };
+/** Reihenfolge beim Sortieren nach Fortschritt: wie die Schritte, innerhalb von „gespielt“ nach Prozent */
+const RANG = Object.keys(FORTSCHRITT);
+const rang = (g: Gutschein) => RANG.indexOf(g.fortschritt.status) * 1000 + g.fortschritt.prozent;
+/** zweiter Filter: was am Gutschein noch zu tun ist – unabhängig vom Status (z. B. gespielt, aber nicht bezahlt) */
+const OFFEN = { '': 'alle', ZAHLUNG: 'Zahlung fehlt', VERSAND: 'nicht versendet' } as const;
+type Offen = keyof typeof OFFEN;
+const gilt = (g: Gutschein) => g.status !== 'STORNIERT' && !(g.abgelaufen && g.rest > 0);
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export function Gutscheine() {
   const [d, setD] = useState<Daten | null>(null);
   const [suche, setSuche] = useState('');
+  const [status, setStatus] = useState<string[]>([]);
+  const [fehlt, setFehlt] = useState<Offen>('');
   const [neu, setNeu] = useState<null | { art: Art; wert: string; preis: string; fuer: string; von: string; widmung: string; gueltig_bis: string; konto: string; bezahlt: boolean; zahlart: string; adrnr: string }>(null);
   const [offen, setOffen] = useState<Detail | null>(null);
   const [pdf, setPdf] = useState<{ id: number; titel: string } | null>(null);
@@ -56,13 +69,35 @@ export function Gutscheine() {
   }), (r) => { setNeu(null); setPdf({ id: r.id, titel: r.nummer }); });
 
   const worte = suche.toLowerCase().split(/\s+/).filter(Boolean);
-  const liste = (d?.gutscheine ?? []).filter((g) => worte.every((w) => `${g.nummer} ${g.inhaber ?? ''} ${g.fuer ?? ''} ${g.von ?? ''} ${g.kaeufer ?? ''}`.toLowerCase().includes(w)));
+  const liste = (d?.gutscheine ?? []).filter((g) => worte.every((w) => `${g.nummer} ${g.inhaber ?? ''} ${g.fuer ?? ''} ${g.von ?? ''} ${g.kaeufer ?? ''}`.toLowerCase().includes(w))
+    && (!status.length || status.includes(g.fortschritt.status))
+    && (!fehlt || (gilt(g) && (fehlt === 'ZAHLUNG' ? !g.fortschritt.gezahlt : !g.fortschritt.versendet && g.status !== 'BESTELLT'))));
   // Bestand (Backlog): offenes Guthaben ohne Bestellungen, Abgelaufene und Stornierte – Regeln in server/gutschein/regeln.ts
   const b = bestand(d?.gutscheine ?? []);
+  const ges = gespielt(d?.gutscheine ?? []);
   const std = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 2 })} Std.`;
 
+  const jeStatus = (k: string) => (d?.gutscheine ?? []).filter((g) => g.fortschritt.status === k).length;
+  const pflegt = !!d?.pflege;
+  const spalten = useMemo(() => [
+    { Header: 'Nummer', accessor: 'nummer', width: 150, Cell: ({ row }: Cell) => { const g = row.original as Gutschein; return <span className="gs-zelle"><b>{g.nummer}</b><small>{g.art_text} · {dat(g.ausgestellt_am.slice(0, 10))}</small></span>; } },
+    { Header: 'Fortschritt', id: 'fortschritt', width: 250, accessor: (g: Gutschein) => g.fortschritt.text, sortType: (a: { original: Gutschein }, z: { original: Gutschein }) => rang(a.original) - rang(z.original),
+      Cell: ({ row }: Cell) => <FortschrittAnzeige g={row.original as Gutschein} /> },
+    { Header: 'Für / Inhaber', id: 'inhaber', accessor: (g: Gutschein) => [g.inhaber, g.fuer].filter(Boolean).join(' '), Cell: ({ row }: Cell) => { const g = row.original as Gutschein; return <span className="gs-zelle">{g.inhaber ?? g.fuer ?? '–'}{g.inhaber && g.fuer && g.fuer !== g.inhaber ? <small>für {g.fuer}</small> : g.von ? <small>von {g.von}</small> : null}</span>; } },
+    { Header: 'Käufer', id: 'kaeufer', accessor: (g: Gutschein) => g.kaeufer ?? g.von ?? '', Cell: ({ row }: Cell) => { const g = row.original as Gutschein; return <span className="gs-zelle">{g.kaeufer ?? g.von ?? '–'}{g.kaeufer ? <small>{ZAHLART_TEXT[g.zahlart ?? ''] ?? 'gekauft'}</small> : g.von ? <small>laut Gutschein („Von“)</small> : g.ausgestellt_von ? <small>ausgestellt von {g.ausgestellt_von}</small> : null}</span>; } },
+    { Header: 'Wert', accessor: 'wert', hAlign: 'End', width: 100, Cell: ({ row }: Cell) => { const g = row.original as Gutschein; return menge(g.art, g.wert); } },
+    { Header: 'Rest', accessor: 'rest', hAlign: 'End', width: 100, Cell: ({ row }: Cell) => { const g = row.original as Gutschein; return <b>{menge(g.art, g.rest)}</b>; } },
+    { Header: 'Preis', accessor: 'preis', hAlign: 'End', width: 140, Cell: ({ row }: Cell) => { const g = row.original as Gutschein; return <span className="gs-zelle gs-zelle--rechts">{eur(g.preis)}<small>{g.preis <= 0 ? 'kostenlos' : g.bezahlt_am ? `bezahlt ${dat(g.bezahlt_am)}` : 'nicht bezahlt'}</small></span>; } },
+    { Header: 'Gültig bis', accessor: 'gueltig_bis', width: 110, Cell: ({ value }: Cell) => dat(value as string) },
+    ...(pflegt ? [{ Header: '', id: 'aktion', width: 56, disableFilters: true, disableSortBy: true, Cell: ({ row }: Cell) => { const g = row.original as Gutschein; return g.status === 'STORNIERT' || g.status === 'BESTELLT' ? null
+      : <Button design="Transparent" icon="pdf-attachment" tooltip="Gutschein als PDF" accessibleName="Gutschein als PDF" onClick={(e) => { e.stopPropagation(); setPdf({ id: g.id, titel: g.nummer }); }} />; } }] : []),
+  ] as unknown as AnalyticalTableColumnDefinition[], [pflegt]);
+
   return (
-    <AppPage title="Gutscheine" subtitle="Gutscheine (für alles auf der Hallenrechnung) und Zehnerkarten (für Hallenstunden) – verrechnet werden sie automatisch als eigene Position der Hallenrechnung"
+    <AppPage title="Gutscheine" varianten={{
+               repid: 'tco.gutscheine', ansicht: { suche, status, fehlt }, leer: { suche: '', status: [], fehlt: '' },
+               onAnwenden: (a) => { setSuche(feld(a, 'suche', suche)); setStatus(feld<string[]>(a, 'status', status).filter((k) => k in FORTSCHRITT)); const f = feld<string>(a, 'fehlt', fehlt); setFehlt(f in OFFEN ? f as Offen : ''); },
+             }} subtitle="Gutscheine (für alles auf der Hallenrechnung) und Zehnerkarten (für Hallenstunden) – verrechnet werden sie automatisch als eigene Position der Hallenrechnung"
              actions={d?.pflege ? <>
                <Button design="Emphasized" icon="add" onClick={() => neuOeffnen('WERT')}>Gutschein</Button>
                <Button icon="add" onClick={() => neuOeffnen('STUNDEN')}>Zehnerkarte</Button>
@@ -71,10 +106,22 @@ export function Gutscheine() {
              header={d ? (
                <Filters>
                  <Filter label="Suche" width="16rem"><Input style={{ width: '100%' }} placeholder="Nummer, Inhaber, Käufer, für, von" value={suche} showClearIcon onInput={(x) => setSuche(x.target.value)} /></Filter>
+                 <Filter label="Status" width="16rem">
+                   <MultiComboBox style={{ width: '100%' }} placeholder="alle" accessibleName="Status" showClearIcon
+                                  onSelectionChange={(e) => setStatus(e.detail.items.map((i) => (i as HTMLElement).dataset.key!))}>
+                     {(Object.keys(FORTSCHRITT) as FortschrittStatus[]).map((k) => <MultiComboBoxItem key={k} data-key={k} text={FORTSCHRITT[k]} additionalText={String(jeStatus(k))} selected={status.includes(k)} />)}
+                   </MultiComboBox>
+                 </Filter>
+                 <Filter label="Noch offen" width="11rem">
+                   <Select style={{ width: '100%' }} accessibleName="Noch offen" onChange={(e) => setFehlt(((e.detail.selectedOption as HTMLElement).dataset.k ?? '') as Offen)}>
+                     {(Object.keys(OFFEN) as Offen[]).map((k) => <Option key={k} data-k={k} selected={fehlt === k}>{OFFEN[k]}</Option>)}
+                   </Select>
+                 </Filter>
                  <HeaderKpi label={`Offenes Guthaben (${b.gutscheine} Gutscheine)`} value={eur(b.euro)} />
                  <HeaderKpi label={`Offene Stunden (${b.karten} Karten)`} value={std(b.stunden)} />
                  {b.nichtEingeloest.anzahl > 0 && <HeaderKpi label={`davon noch nicht eingelöst (${b.nichtEingeloest.anzahl})`}
                    value={[b.nichtEingeloest.euro || !b.nichtEingeloest.stunden ? eur(b.nichtEingeloest.euro) : '', b.nichtEingeloest.stunden ? std(b.nichtEingeloest.stunden) : ''].filter(Boolean).join(' · ')} />}
+                 {(ges.euro > 0 || ges.stunden > 0) && <HeaderKpi label="Bereits gespielt" value={[ges.euro ? eur(ges.euro) : '', ges.stunden ? std(ges.stunden) : ''].filter(Boolean).join(' · ')} />}
                  {b.bestellt.anzahl > 0 && <HeaderKpi label={`Bestellt, Zahlung offen (${b.bestellt.anzahl})`} value={eur(b.bestellt.betrag)} state="Critical" />}
                  {b.verfallen.anzahl > 0 && <HeaderKpi label={`Abgelaufen mit Rest (${b.verfallen.anzahl})`}
                    value={[b.verfallen.euro || !b.verfallen.stunden ? eur(b.verfallen.euro) : '', b.verfallen.stunden ? std(b.verfallen.stunden) : ''].filter(Boolean).join(' · ')} state="Negative" />}
@@ -85,27 +132,8 @@ export function Gutscheine() {
         <>
           {d.pflege && !d.einstellung.konto && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Es ist noch kein Erlöskonto für Gutscheine festgelegt – bitte über „Einstellungen“ eintragen.</MessageStrip>}
           <Section title="Gutscheine und Zehnerkarten" count={liste.length === d.gutscheine.length ? liste.length : `${liste.length} von ${d.gutscheine.length}`} flush>
-            {liste.length === 0 ? <Empty>{d.gutscheine.length ? 'Kein Gutschein zu dieser Suche.' : 'Noch kein Gutschein ausgestellt.'}</Empty> : (
-              <div className="hh-roll">
-                <table className="hh-tab">
-                  <thead><tr><th>Nummer</th><th>Für / Inhaber</th><th>Käufer</th><th className="z">Wert</th><th className="z">Rest</th><th className="z">Preis</th><th>Gültig bis</th><th>Stand</th><th /></tr></thead>
-                  <tbody>
-                    {liste.map((g) => (
-                      <tr key={g.id} className="as-klick" title="Verbrauch und Einzelheiten anzeigen" onClick={() => oeffnen(g.id)}>
-                        <td className="name"><b>{g.nummer}</b><small>{g.art_text} · {dat(g.ausgestellt_am.slice(0, 10))}</small></td>
-                        <td className="name">{g.inhaber ?? g.fuer ?? '–'}{g.inhaber && g.fuer && g.fuer !== g.inhaber ? <small>für {g.fuer}</small> : g.von ? <small>von {g.von}</small> : null}</td>
-                        <td className="name">{g.kaeufer ?? g.von ?? '–'}{g.kaeufer ? <small>{ZAHLART_TEXT[g.zahlart ?? ''] ?? 'gekauft'}</small> : g.von ? <small>laut Gutschein („Von“)</small> : g.ausgestellt_von ? <small>ausgestellt von {g.ausgestellt_von}</small> : null}</td>
-                        <td className="z">{menge(g.art, g.wert)}</td><td className="z"><b>{menge(g.art, g.rest)}</b></td>
-                        <td className="z">{eur(g.preis)}<small>{g.bezahlt_am ? `bezahlt ${dat(g.bezahlt_am)}` : 'nicht als bezahlt vermerkt'}</small></td>
-                        <td>{dat(g.gueltig_bis)}</td>
-                        <td><ObjectStatus state={g.abgelaufen && g.status !== 'STORNIERT' ? 'Negative' : STATE[g.status]}>{g.abgelaufen && g.status !== 'STORNIERT' ? 'abgelaufen' : g.status_text}</ObjectStatus></td>
-                        <td>{d.pflege && g.status !== 'STORNIERT' && g.status !== 'BESTELLT' && <Button design="Transparent" icon="pdf-attachment" tooltip="Gutschein als PDF" accessibleName="Gutschein als PDF"
-                                                                               onClick={(e) => { e.stopPropagation(); setPdf({ id: g.id, titel: g.nummer }); }} />}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {liste.length === 0 ? <Empty>{d.gutscheine.length ? 'Kein Gutschein zu dieser Auswahl.' : 'Noch kein Gutschein ausgestellt.'}</Empty> : (
+              <ResponsiveTable columns={spalten} data={liste} visibleRows={Math.min(liste.length, 20)} onRowClick={(e) => oeffnen((e.detail.row.original as Gutschein).id)} />
             )}
           </Section>
         </>
@@ -158,6 +186,7 @@ export function Gutscheine() {
                   {d.pflege && offen.status !== 'STORNIERT' && <Button design="Transparent" disabled={busy} onClick={() => setStorno(offen)}>Stornieren</Button>}
                   <Button design="Transparent" onClick={() => setOffen(null)}>Schließen</Button>
                 </>} />}>
+          <div className="gs-detail"><FortschrittAnzeige g={offen} /></div>
           <div className="as-kpis" style={{ marginBottom: '1rem' }}>
             <div className="as-kpi"><span>Wert</span><b>{menge(offen.art, offen.wert)}</b><small>Preis {eur(offen.preis)}</small></div>
             <div className="as-kpi"><span>Rest</span><b>{menge(offen.art, offen.rest)}</b><small>verbraucht {menge(offen.art, offen.verbraucht)}</small></div>
@@ -184,6 +213,9 @@ export function Gutscheine() {
               <label className="hh-feld" style={{ flex: '1 1 16rem' }}><span>{offen.adrnr ? 'Anderer Person zuordnen' : 'Einer Person zuordnen'}</span>
                 <AuswahlBox eintraege={d.personen.filter((p) => p.adrnr !== offen.adrnr).map((p) => ({ key: p.adrnr, text: p.name }))} wert="" max={60} placeholder="Person suchen" style={{ width: '100%' }}
                             onWaehle={(k) => { if (k) lauf(() => api.post<{ text: string }>(`${GS}/${offen.id}/zuordnen`, { adrnr: k })); }} /></label>
+              {offen.versendet_am
+                ? <Button design="Transparent" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${GS}/${offen.id}/versand`, { versendet_am: null }))}>Versandvermerk zurücknehmen</Button>
+                : !offen.fortschritt.versendet && <Button disabled={busy} tooltip="Gutschein ist verschickt oder übergeben" onClick={() => lauf(() => api.post<{ text: string }>(`${GS}/${offen.id}/versand`, { versendet_am: heute() }))}>Heute versendet</Button>}
               {offen.zahlart === 'ONLINE' ? null : offen.bezahlt_am
                 ? <Button design="Transparent" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${GS}/${offen.id}/zahlung`, { bezahlt_am: null, zahlart: null }))}>Zahlungsvermerk zurücknehmen</Button>
                 : <Button disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${GS}/${offen.id}/zahlung`, { bezahlt_am: heute(), zahlart: 'BAR' }))}>Heute bar bezahlt</Button>}
