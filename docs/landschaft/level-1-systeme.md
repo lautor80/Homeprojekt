@@ -292,7 +292,7 @@ flowchart LR
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
 | mitglieder | 93 |
-| platz | 121 |
+| platz | 122 |
 | praesentation | 12 |
 | produkte | 6 |
 | projekte | 27 |
