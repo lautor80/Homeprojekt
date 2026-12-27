@@ -128,21 +128,6 @@ export async function sumupVorbelegung(db: Db, datum: string, betrag: number, ko
 }
 
 /**
- * Was SumUp dem Verein laut Verrechnungskonto noch schuldet. Liegen dort auch die Gutscheine (1360), sagt der Kontostand das nicht
- * mehr: dann zählen nur die Kopfzeilen der Online-Zahlungen (mit Stornos) und die Ausgleichszeilen der gebuchten Auszahlungen.
- */
-async function offenBeiSumup(db: Db, konto: string, stichtag: string): Promise<number> {
-  const [gs] = await db`select 1 from tco.gs_gutscheine where trim(konto) = ${konto} union all select 1 from tco.gs_cfg where trim(konto) = ${konto} limit 1`;
-  if (!gs) return kontostand(db, konto, stichtag);
-  const [s] = await db`
-    select coalesce(sum(coalesce(b.soll, 0) - coalesce(b.haben, 0)), 0)::float8 as s from tco.fibuchungen b
-     where b.konto = ${konto} and b.datum <= ${stichtag}
-       and (b.text like '%SumUp%(Ausgleich%'
-            or (b.posnr = 0 and exists (select 1 from tco.oz_zahlungen z where z.anbieter = 'SUMUP' and z.internenr in (b.internenr, b.storno_zu))))`;
-  return r2(Number(s.s));
-}
-
-/**
  * Ersatz, wenn keine passende Auszahlung gespeichert ist (Payouts-API ohne Recht „payouts.read“ oder noch nicht abgeholt).
  * Früher lag dann die ganze Gutschrift auf dem Theke-Erlös – seit es Online-Zahlungen der Halle (Vorkasse, „Jetzt bezahlen“)
  * gibt, landete deren Anteil so falsch auf 8005. Jetzt wird der bekannte Online-Anteil herausgerechnet:
@@ -158,7 +143,7 @@ export async function sumupErsatz(db: Db, datum: string, betrag: number, kontoSu
                                 from tco.oz_vormerkung v join tco.oz_zahlungen z on z.id = v.oz_id
                                where v.internenr is null and z.anbieter = 'SUMUP' and (z.bezahlt_am at time zone 'Europe/Berlin')::date <= ${vortag}
                                order by v.id`;
-  const saldo = kontoSumup ? Math.max(0, await offenBeiSumup(db, kontoSumup, vortag)) : 0;
+  const saldo = kontoSumup ? Math.max(0, await kontostand(db, kontoSumup, vortag)) : 0;
   const summeVorgemerkt = r2(vorgemerkt.reduce((s, v) => s + Number(v.betrag), 0));
   const online = r2(summeVorgemerkt + saldo);
   if (!online || cent(online) > cent(betrag)) return null;

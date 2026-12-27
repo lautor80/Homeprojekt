@@ -161,28 +161,16 @@ export const ERLOES_STANDARD = '8003';
 /**
  * Aufteilung einer Hallenrechnung auf Erlöskonten: Summe der Positionen je Erlöskonto des Produkts
  * (Produkt gültig am Positionsdatum, sonst der neueste Stand; ohne Konto → 8003). Summe = Rechnungsbetrag.
- * Gutschein auf einem Bestandskonto (Kennzahl BA/BK, z. B. 1360): ausgebucht wird nur, was dafür eingenommen wurde – je Stunde
- * einer Zehnerkarte Preis ÷ Stunden, bei einem verbilligten Gutschein der Anteil Preis ÷ Wert. Der Preisvorteil mindert die
- * Hallenmiete; so steht das Bestandskonto nach der letzten Stunde auf 0.
  */
 export async function rechnungAufteilung(db: Db, rgnr: string): Promise<{ konto: string; betrag: number }[]> {
   const rows = await db`
     select p.bid, p.preis::float8 as preis, p.dauer,
-           case when g.id is not null and exists (select 1 from tco.fikonten f where f.konto = trim(p.erloeskonto) and f.kennzahl in ('BA', 'BK'))
-                then round(case when g.art = 'WERT' then least(g.preis / g.wert, 1) else g.preis / g.wert end
-                           * (select sum(b.menge) from tco.gs_bewegungen b where b.gutschein_id = g.id and b.rgnr_txt = p.rgnr_txt), 2)::float8 end as eingenommen,
            coalesce(nullif(trim(p.erloeskonto), ''), nullif(trim((select pr.erloeskonto from tco.produkte pr where pr.prod_key = p.prod_key
                                   order by (coalesce(p.datum, current_date) between pr.valid_from and pr.valid_to) desc, pr.valid_to desc
                                   limit 1)), ''), ${ERLOES_STANDARD}) as konto
-      from tco.rgpos p left join tco.gs_gutscheine g on g.id = p.gutschein_id where p.rgnr_txt = ${rgnr}`;
+      from tco.rgpos p where p.rgnr_txt = ${rgnr}`;
   const m = new Map<string, number>();
-  const dazu = (konto: string, betrag: number) => m.set(konto, runden((m.get(konto) ?? 0) + betrag));
-  for (const r of rows) {
-    const betrag = posBetrag(r as never);
-    if (r.eingenommen == null) { dazu(r.konto, betrag); continue; }
-    dazu(r.konto, -Number(r.eingenommen));
-    dazu(ERLOES_STANDARD, runden(betrag + Number(r.eingenommen)));
-  }
+  for (const r of rows) m.set(r.konto, runden((m.get(r.konto) ?? 0) + posBetrag(r as never)));
   return [...m].map(([konto, betrag]) => ({ konto, betrag })).filter((x) => x.betrag !== 0)
     .sort((a, b) => (a.konto === ERLOES_STANDARD ? -1 : b.konto === ERLOES_STANDARD ? 1 : a.konto.localeCompare(b.konto)));
 }
@@ -943,15 +931,12 @@ export async function statusSetzen(tx: Db, rgnr: string, aktion: 'versendet' | '
     ausgeglichen = await durchGuthabenAusgeglichen(tx, k);
     const neu = ausgeglichen ? '4' : k.status === '5' ? '5' : '3';
     await tx`update tco.rgkopf set versendet = ${heute()}, status = ${neu}${ausgeglichen ? tx`, bezahlt = ${heute()}` : tx``} where rgnr_txt = ${rgnr}`;
-    // Gutschein auf einem Bestandskonto: ohne Zahlung bucht das Portal die Nutzung selbst auf den Erlös um
-    if (ausgeglichen) await (await import('../gutschein/umbuchung.js')).einloesungUmbuchen(tx, rgnr);
   } else if (aktion === 'bezahlt') {
     if (k.status === '7') throw new BusinessError(`Rechnung ${rgnr} ist in eine andere Rechnung zusammengefasst`);
     await tx`update tco.rgkopf set bezahlt = ${heute()}, status = '4' where rgnr_txt = ${rgnr}`;
   } else {
     // wieder eröffnen: versendet – oder durch Guthaben ausgeglichen (bezahlt ohne Zahlung)
     if (k.status !== '3' && !(k.status === '4' && await durchGuthabenAusgeglichen(tx, k))) throw new BusinessError('Nur versendete Rechnungen können wieder eröffnet werden');
-    await (await import('../gutschein/umbuchung.js')).einloesungZuruecknehmen(tx, rgnr);
     await tx`update tco.rgkopf set status = ${k.gedruckt ? '2' : '1'}, bezahlt = null where rgnr_txt = ${rgnr}`;
   }
   return { ...k, ausgeglichen };

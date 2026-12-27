@@ -39,8 +39,6 @@ export interface Umsatz {
   rueck?: { laufid: string; e2e: string } | null;
   /** IBAN des Zahlungsbeteiligten aus der Bankdatei (#813) – an der Kopfzeile gespeichert, nur gültige IBANs */
   zahlerIban?: string | null;
-  /** Online-Zahlung eines Gutscheins, der auf demselben Konto liegt wie das Verrechnungskonto (1360): Soll und Haben dort sind gewollt */
-  gleichesKonto?: boolean;
 }
 
 export interface Gebucht { internenr: string; belnr: string; rechnungen: string[]; belege: number[]; laufid: string | null; rueck: string[] }
@@ -82,7 +80,7 @@ function pruefen(u: Umsatz, nr: number): string[] {
   u.positionen.forEach((p, i) => {
     const pw = u.positionen.length > 1 ? `${wo}, Position ${i + 1}` : wo;
     if (!p.gkonto) f.push(`${pw}: Gegenkonto fehlt`);
-    else if (p.gkonto === u.konto && !u.gleichesKonto) f.push(`${pw}: Gegenkonto = Buchungskonto`);
+    else if (p.gkonto === u.konto) f.push(`${pw}: Gegenkonto = Buchungskonto`);
     if (!p.betrag) f.push(`${pw}: Betrag ist 0`);
   });
   const summe = runden(u.positionen.reduce((s, p) => s + p.betrag, 0));
@@ -184,8 +182,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
       betrag: Math.abs(runden(u.betrag)), soll: u.betrag > 0 ? Math.abs(runden(u.betrag)) : 0, haben: u.betrag < 0 ? Math.abs(runden(u.betrag)) : 0,
       belnr, gkonto: haupt.gkonto, erfasst_von: benutzer, zahler_iban: zahlerIban(u.zahlerIban),
     }];
-    // Geldkonto-Zeile = POSNR 0; liegt eine Position auf demselben Konto (Gutschein auf 1360), zählt sie dort weiter
-    const posnr = new Map<string, number>([[u.konto, 1]]);
+    const posnr = new Map<string, number>();
     for (const p of u.positionen) {
       const n = posnr.get(p.gkonto) ?? 0;
       posnr.set(p.gkonto, n + 1);
@@ -199,7 +196,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
 
     const rechnungen: string[] = [];
     const rgBelege: number[] = [];
-    const pn = new Map<string, number>([[u.konto, 1]]);
+    const pn = new Map<string, number>();
     const gruppen = new Map<number, { rgnr: string; betrag: number; zeilen: { konto: string; posnr: number }[] }>();
     for (const p of u.positionen) {
       const n = pn.get(p.gkonto) ?? 0;

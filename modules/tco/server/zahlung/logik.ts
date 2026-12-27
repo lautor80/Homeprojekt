@@ -372,7 +372,7 @@ async function abschliessen(tx: Db, z: Zeile, o: { nachtrag?: boolean } = {}): P
   const fi = async (positionen: { gkonto: string; betrag: number; rgnr?: string | null; text?: string | null }[]): Promise<{ internenr: string | null }> => {
     if (!spaeter) {
       try {
-        return (await umsaetzeBuchen(tx, [{ konto: konto as string, datum, text, betrag: z.betrag, positionen, notiz, gleichesKonto: z.ziel === 'GUTSCHEIN' }], wer))[0];
+        return (await umsaetzeBuchen(tx, [{ konto: konto as string, datum, text, betrag: z.betrag, positionen, notiz }], wer))[0];
       } catch (e) {
         // die Buchung selbst wurde abgelehnt (Konten, Periode) – kein fachlicher Klärungsfall
         if (e instanceof BusinessError) throw new BuchungFehler(e.message);

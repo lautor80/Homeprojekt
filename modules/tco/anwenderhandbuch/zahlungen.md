@@ -58,7 +58,7 @@ Eine Vorkasse liegt auf **1360 Geldtransit**, bis SumUp das Geld überwiesen hat
 
 - **Reserviert:** Solange nicht bezahlt ist, wird nichts gebucht. Verfällt die Reservierung, bleibt es dabei.
 - **Bezahlt:** Das Portal legt die Rechnung an, setzt sie auf bezahlt und bucht selbst: Verrechnungskonto (im Beispiel 1360 Geldtransit) an 8003 Hallenmiete.
-- **Ausgezahlt:** Kommt die Sammelgutschrift von SumUp, teilt der Bankimport der [FI-Belege](kapitel:tco-fi-belege) sie auf. Danach ist die Zahlung auf 1360 ausgeglichen. Liegen dort auch die Gutscheine, zeigt der Saldo beides zusammen: im Soll Geld, das SumUp noch überweist, im Haben offenes Guthaben.
+- **Ausgezahlt:** Kommt die Sammelgutschrift von SumUp, teilt der Bankimport der [FI-Belege](kapitel:tco-fi-belege) sie auf. Danach ist die Zahlung auf 1360 ausgeglichen. Bleibt dort etwas stehen, ist die Auszahlung noch unterwegs oder falsch aufgeteilt.
 - **Erstattet:** Erstatte bei SumUp. Mit der Auszahlung nimmt der Bankimport den Betrag vom ursprünglichen Konto zurück: bei einer Vorkasse von der Hallenmiete, bei einem online gekauften Gutschein vom Konto des Gutscheins. Die Theke bleibt unverändert. Die Buchung der Zahlung nicht zusätzlich stornieren.
 - **Zahlungseingang von Hand bestätigt (bar):** Die Stunde kommt auf eine normale Rechnung, die Zahlung buchst du auf 1000 Kasse an 8003.
 - **Einstellung „erst mit der SumUp-Auszahlung“:** Die Buchung bei der Zahlung entfällt. Die Hallenmiete steht dann direkt in der Buchung der Gutschrift.
