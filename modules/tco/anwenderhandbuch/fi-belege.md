@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-23
+stand: 2026-12-27
 ---
 In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen stornieren. Jede Buchung bleibt unveränderlich – korrigiert wird nur über ein Storno.
 
@@ -507,7 +507,7 @@ Kommt eine Rechnung erst an, wenn die Zahlung schon gebucht ist, sucht das Porta
 | **Probelauf** (Vorgabe) | Nichts wird von selbst zugeordnet. Mit **Zuordnen** übernimmst du einen Treffer mit einem Klick. |
 | **An** | Sichere Treffer werden sofort zugeordnet und stehen zum Nachsehen in der Liste. |
 
-**Passt nicht** nimmt einen Vorschlag aus der Liste; das Portal schlägt diesen Beleg dann nicht mehr vor.
+**Passt nicht** nimmt einen Vorschlag aus der Liste; das Portal schlägt diesen Beleg dann nicht mehr vor. Der Beleg selbst bleibt offen – du ordnest ihn wie gewohnt an der richtigen Buchung zu. Mit **Geprüfte einblenden** siehst du abgelehnte Vorschläge als „abgelehnt – passt nicht“ und holst sie mit **Zurücknehmen** zurück. Gehört eine Buchung schon zu einer Rechnung (z. B. eine online bezahlte Hallenrechnung), schlägt das Portal dafür nur den Beleg genau dieser Rechnung vor.
 
 > **Falsch zugeordnet?** Löse den Beleg an der Buchung (Recht *Belegverknüpfung lösen*). Das Portal ordnet ihn danach nicht noch einmal automatisch zu.
 

@@ -16,7 +16,7 @@ const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { heute } = await import('../src/datum.js');
 const { addTage } = await import('../../modules/tco/server/format.js');
-const { belegeAbgleichen, belegLauf, nenntAbsender } = await import('../../modules/tco/server/fi/belegauto.js');
+const { belegeAbgleichen, belegLauf, nenntAbsender, nenntRechnung } = await import('../../modules/tco/server/fi/belegauto.js');
 
 const beleg = (id: number, korrespondent: string, betrag: number | null, datum: string | null) => ({ id, titel: `Rechnung ${id}`, korrespondent, betrag, datum });
 const zahlung = (internenr: string, text: string, betrag: number, datum: string) => ({ internenr, text, betrag, datum });
@@ -28,6 +28,27 @@ test('Absender im Buchungstext: erstes kennzeichnendes Wort, ganze Wörter', () 
   assert.equal(nenntAbsender('Tennis Weber GmbH', 'Tennis Schmidt GmbH'), false, 'allgemeine Wörter zählen nicht');
   assert.equal(nenntAbsender('Weber', 'Weberknecht AG'), false);
   assert.equal(nenntAbsender('', 'Weber'), false);
+});
+
+test('Buchung mit Rechnungsbezug passt nur zum Beleg dieser Rechnung (Online-Zahlung einer Hallenrechnung)', () => {
+  assert.equal(nenntRechnung('2026_167_Geiß Philipp', ['2026_167']), true);
+  assert.equal(nenntRechnung('Rechnung 2026_167', ['2026_167']), true);
+  assert.equal(nenntRechnung('2026_156_Horras Nicole', ['2026_167']), false);
+  assert.equal(nenntRechnung('2026_156_Horras Nicole', ['2026_15']), false, 'Nummer muss für sich stehen');
+  assert.equal(nenntRechnung('X2026_156', ['2026_156']), false);
+  assert.equal(nenntRechnung('2026_156', []), false);
+  assert.equal(nenntRechnung('2026_156', undefined), false);
+  const horras = { id: 3427, titel: '2026_156_Horras Nicole', korrespondent: 'Horras Nicole', betrag: 18, datum: '2026-12-20' };
+  const geiss = { id: 3450, titel: '2026_167_Geiß Philipp', korrespondent: 'Geiß Philipp', betrag: 18, datum: '2026-12-27' };
+  const vorkasse = { ...zahlung('36737', 'Online SumUp: Vorkasse Halle Philipp Geiß', 18, '2026-12-27'), rechnungen: ['2026_167'] };
+  assert.deepEqual(belegeAbgleichen([horras], [vorkasse]), [], 'fremde Rechnung mit gleichem Betrag: kein Vorschlag');
+  const t = belegeAbgleichen([horras, geiss], [vorkasse]);
+  assert.deepEqual(kurz(t), [[3450, '36737', true]]);
+  assert.match(t[0].grund, /nennt die Rechnung der Buchung/);
+  // ohne Rechnungsbezug bleibt es wie bisher beim Vorschlag über den Betrag
+  assert.deepEqual(kurz(belegeAbgleichen([horras], [zahlung('36800', 'Überweisung', 18, '2026-12-28')])), [[3427, '36800', false]]);
+  // die freie Buchung bekommt den Vorschlag, die mit fremdem Rechnungsbezug stört nicht
+  assert.deepEqual(kurz(belegeAbgleichen([horras], [vorkasse, zahlung('36800', 'Überweisung', 18, '2026-12-28')])), [[3427, '36800', false]]);
 });
 
 test('Regel: sicher, Vorschlag, mehrdeutig, Zeitraum', () => {
@@ -116,4 +137,26 @@ test('Gelöste Zuordnung wird nicht wiederholt; Aus = nichts; Zahlungseingänge 
   await call('PUT', `${F}/automatik/belege/cfg`, { modus: 'AUS' });
   assert.equal(await lauf(), null);
   assert.equal((await call('GET', `${F}/automatik`)).body.modus, 'PROBE');
+});
+
+test('„Passt nicht“ zurücknehmen; überholte Vorschläge verschwinden, wenn die Buchung zu einer anderen Rechnung gehört', async () => {
+  await call('PUT', `${F}/automatik/belege/cfg`, { modus: 'PROBE' });
+  // 503 ist abgelehnt (Test 2): zurücknehmen → wieder offen; zweimal geht nicht; Zugeordnetes lässt sich so nicht öffnen
+  let l = (await call('GET', `${F}/automatik/belege?alle=1`)).body.eintraege.find((e: any) => e.dok === 503);
+  assert.ok(l.geprueft_am && !l.zugeordnet);
+  let r = await call('POST', `${F}/automatik/belege/503/offen`, {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await call('POST', `${F}/automatik/belege/503/offen`, {})).status, 404);
+  assert.equal((await call('POST', `${F}/automatik/belege/502/offen`, {})).status, 404, 'zugeordnet: an der Buchung lösen');
+  assert.ok((await call('GET', `${F}/automatik/belege`)).body.eintraege.some((e: any) => e.dok === 503), 'wieder in der offenen Liste');
+  // die Buchung 3 bekommt einen Rechnungsbezug (wie eine Online-Zahlung): Beleg 503 „Rechnung 503“ nennt sie nicht → Vorschlag entfällt
+  await sql`update tco.fibuchungen set rgnr_txt = '2026_167' where internenr = '0000000003'`;
+  await lauf();
+  assert.ok(!(await call('GET', `${F}/automatik/belege?alle=1`)).body.eintraege.some((e: any) => e.dok === 503), 'überholter Vorschlag entfernt');
+  // der Beleg der Rechnung selbst wird sicher erkannt
+  offen = [...offen, { id: 505, titel: '2026_167_Schmidt', korrespondent: 'Anders', betrag: 45, datum: addTage(H, -8) }];
+  r = (await lauf()) as any;
+  l = (await call('GET', `${F}/automatik/belege`)).body.eintraege.find((e: any) => e.dok === 505);
+  assert.deepEqual([l.status, l.internenr], ['PROBE', '0000000003']);
+  assert.match(l.grund, /nennt die Rechnung der Buchung/);
 });

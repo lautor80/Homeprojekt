@@ -18,7 +18,7 @@ import {
 import { bankAbgleich } from './bank.js';
 import { auszuegeZurBuchung, auszugAusPdf, nachziehen } from './auszug.js';
 import { autoLesen, autoPruefen, autoText, sichereBuchen, type Aendern } from './automatik.js';
-import { belegePruefen, belegListe, vorschlagUebernehmen } from './belegauto.js';
+import { belegePruefen, belegListe, belegOeffnen, vorschlagUebernehmen } from './belegauto.js';
 import { entwuerfeLoeschen, mitEntwurf } from './entwurf.js';
 import { trefferDetails, trefferLesen, trefferSpeichern } from './treffer.js';
 import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
@@ -192,6 +192,12 @@ export async function fiRoutes(app: FastifyInstance) {
     const b = z.object({ doks: z.array(z.coerce.number().int().positive()).min(1).max(300) }).parse(req.body);
     const n = await change(req, (tx) => belegePruefen(tx, b.doks, benutzer(req)), { action: 'FI_AUTOMATIK_GEPRUEFT' });
     return { text: `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} als geprüft abgehakt.` };
+  });
+  // „Passt nicht“ zurücknehmen – der Vorschlag steht wieder zur Entscheidung
+  app.post('/fi/automatik/belege/:dok/offen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const { dok } = z.object({ dok: z.coerce.number().int().positive() }).parse(req.params);
+    await change(req, (tx) => belegOeffnen(tx, dok), { action: 'FI_AUTOMATIK_GEPRUEFT', reason: `Beleg ${dok} wieder offen` });
+    return { text: `Vorschlag zu Beleg ${dok} ist wieder offen.` };
   });
   app.post('/fi/automatik/belege/:dok/zuordnen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
     const { dok } = z.object({ dok: z.coerce.number().int().positive() }).parse(req.params);
