@@ -186,13 +186,13 @@ export function Gutscheine() {
                   {d.pflege && offen.status !== 'STORNIERT' && <Button design="Transparent" disabled={busy} onClick={() => setStorno(offen)}>Stornieren</Button>}
                   <Button design="Transparent" onClick={() => setOffen(null)}>Schließen</Button>
                 </>} />}>
+          <div className="gs-detail"><FortschrittAnzeige g={offen} /></div>
           <div className="as-kpis" style={{ marginBottom: '1rem' }}>
             <div className="as-kpi"><span>Wert</span><b>{menge(offen.art, offen.wert)}</b><small>Preis {eur(offen.preis)}</small></div>
             <div className="as-kpi"><span>Rest</span><b>{menge(offen.art, offen.rest)}</b><small>verbraucht {menge(offen.art, offen.verbraucht)}</small></div>
             <div className="as-kpi"><span>Gültig bis</span><b>{dat(offen.gueltig_bis)}</b><small>{offen.abgelaufen ? 'abgelaufen' : offen.status_text}</small></div>
             <div className="as-kpi"><span>Inhaber</span><b>{offen.inhaber ?? '–'}</b><small>{offen.eingeloest_am ? `eingelöst ${dat(offen.eingeloest_am.slice(0, 10))}` : 'noch nicht eingelöst'}</small></div>
           </div>
-          <div className="gs-detail"><FortschrittAnzeige g={offen} /></div>
           {offen.code && offen.status === 'AUSGESTELLT' && <Text style={{ display: 'block', marginBottom: '0.5rem' }}>Einlösecode: <strong>{offen.code}</strong></Text>}
           {offen.status === 'BESTELLT' && (
             <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>

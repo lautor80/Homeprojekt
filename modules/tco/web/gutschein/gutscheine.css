@@ -2,6 +2,8 @@
 .gs-zelle { display: block; min-width: 0; white-space: normal; line-height: 1.25; }
 .gs-zelle small { display: block; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
 .gs-zelle--rechts { text-align: right; }
+/* Karten auf dem Handy: linksbündig wie die übrigen Werte */
+.portal-rt .gs-zelle--rechts { text-align: left; }
 .gs-fortschritt { display: flex; flex-direction: column; gap: 0.1875rem; width: 100%; max-width: 16rem; min-width: 0; line-height: 1.25; }
 .gs-fortschritt__oben { display: flex; align-items: baseline; gap: 0.5rem; }
 .gs-fortschritt small { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
