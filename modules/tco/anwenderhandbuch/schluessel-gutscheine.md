@@ -42,7 +42,9 @@ Spalten mit Auswahlfeld im Kopf lassen sich filtern. Ein Klick auf eine Zeile ö
 
 ### Ein Vorgang
 
-Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink erneut senden**, bei Rückgaben die Empfangsbestätigung des Vereins, **Rückgabe erfassen**, **Beleg in Paperless ablegen** und **Stornieren** (mit Grund, mindestens drei Zeichen).
+Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink erneut senden**, bei Rückgaben die Empfangsbestätigung des Vereins, **Rückgabe erfassen**, **Inhaber ändern**, **Beleg in Paperless ablegen** und **Stornieren** (mit Grund, mindestens drei Zeichen).
+
+**Inhaber ändern** nimmst du, wenn der Schlüssel auf eine andere Person übergeht, z. B. in der Familie: **Neuer Inhaber** wählen (Mitglied oder Kunde) und **Grund** angeben. Der Vorgang bleibt mit Datum, Pfand, Rechnung bzw. Buchung und Beleg bestehen, nur der Inhaber wechselt; der Wechsel steht im Protokoll. Wer schon einen Schlüssel hat, kann keinen zweiten übernehmen.
 
 ### Rückgabe
 
@@ -95,6 +97,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** **Schlüssel ausgeben** → Person (**Andere Person** wechselt), Schlüsselnummer, Bemerkung → **Ausgabe erfassen**.
 - **Wer darf:** Hallenwart mit dem Recht zum Ausgeben.
 - **Danach:** Das Pfand kommt als Position auf die nächste Hallenrechnung der Person. Sie bekommt per E-Mail einen Quittungslink; solange sie nicht quittiert, steht die Quittung im Arbeitsvorrat und wird nach der Frist „überfällig“.
+
+### Inhaber ändern
+- **So geht es:** Vorgang des ausgegebenen Schlüssels öffnen → **Inhaber ändern** → **Neuer Inhaber** wählen, **Grund** angeben → **Inhaber ändern**.
+- **Wer darf:** wie Ausgeben.
+- **Danach:** Der Schlüssel steht beim neuen Inhaber, der bisherige hat keinen mehr. Pfand, Rechnung und Beleg bleiben unverändert; die Rückgabe läuft später über den neuen Inhaber.
 
 ### Rückgabe erfassen
 - **So geht es:** in der Liste **Rückgabe** oder im Vorgang **Rückgabe erfassen** → Datum, Zustand, Bemerkung → **Rückgabe erfassen**.

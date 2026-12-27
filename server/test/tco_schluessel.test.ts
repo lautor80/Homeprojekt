@@ -492,3 +492,41 @@ test('Historische Ausgaben: Ausgeber überschreiben, Wert setzen, FI-Buchung auf
   assert.deepEqual([l.tco_name, Number(l.pfand), l.internenr], ['Benjamin Hartyniuk', lea.pfand, lea.internenr]);
   assert.equal((await sql`select count(*)::int as n from tco.fibuchungen`)[0].n, anzahl);
 });
+
+test('Inhaber ändern: Schlüssel geht auf eine andere Person über – Vorgang bleibt, Protokoll, Bestand beider Personen', async () => {
+  const STEFAN = '0000000971', SIMONE = '0000000972';
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values (${STEFAN}, 'Stefan', 'Wechsel', '2015-01-01'), (${SIMONE}, 'Simone', 'Wechsel', '2015-01-01')`;
+  await sql`insert into tco.mitgliedera (adrnr) values (${STEFAN}), (${SIMONE}) on conflict (adrnr) do nothing`;
+  let r = await admin('POST', `${S}/ausgabe`, { adrnr: STEFAN, datum: H, mit_rechnung: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.id;
+  const vor = await vorgang(id);
+  // Pflichtangaben, gleiche Person, unbekannte Person
+  assert.equal((await admin('POST', `${S}/${id}/inhaber`, { adrnr: SIMONE, grund: '' })).status, 400);
+  assert.equal((await admin('POST', `${S}/${id}/inhaber`, { adrnr: STEFAN, grund: 'Test' })).status, 400);
+  // wer schon einen Schlüssel hat, bekommt keinen zweiten
+  r = await admin('POST', `${S}/ausgabe`, { adrnr: SIMONE, datum: H, mit_rechnung: false });
+  const idSimone = r.body.id;
+  r = await admin('POST', `${S}/${id}/inhaber`, { adrnr: SIMONE, grund: 'in der Familie weitergegeben' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Simone Wechsel hat seit .* bereits einen Hallenschlüssel/);
+  assert.equal((await admin('POST', `${S}/${idSimone}/storno`, { grund: 'Test beendet' })).status, 200);
+
+  r = await admin('POST', `${S}/${id}/inhaber`, { adrnr: SIMONE, grund: 'in der Familie weitergegeben' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Schlüssel von Stefan Wechsel auf Simone Wechsel übergegangen/);
+  assert.ok(r.body.hinweise.some((h: string) => new RegExp(`Rechnung ${vor.rgnr} von Stefan Wechsel`).test(h)));
+  const nach = await vorgang(id);
+  assert.deepEqual([nach.adrnr, nach.person, nach.nummer, nach.rgnr, nach.datum, nach.status], [SIMONE, 'Simone Wechsel', vor.nummer, vor.rgnr, vor.datum, vor.status]);
+  assert.equal(await bestand(STEFAN), undefined, 'Stefan hat keinen Schlüssel mehr');
+  assert.deepEqual([(await bestand(SIMONE))?.ausgabe, (await bestand(SIMONE))?.ruecknahme], [H, null]);
+  r = await admin('GET', `${S}/${id}`);
+  assert.equal(r.body.ausgegeben, true);
+  const p = r.body.protokoll.at(-1);
+  assert.deepEqual([p.aktion_txt, p.text], ['Inhaberwechsel', 'Schlüssel von Stefan Wechsel auf Simone Wechsel übergegangen: in der Familie weitergegeben']);
+  // Stefan kann wieder einen Schlüssel bekommen; die Rückgabe läuft über Simone
+  r = await admin('POST', `${S}/rueckgabe`, { adrnr: SIMONE, datum: H, zustand: 'OK', gutschrift: false, bestaetigt: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  // zurückgegeben: kein Inhaberwechsel mehr
+  assert.equal((await admin('POST', `${S}/${id}/inhaber`, { adrnr: STEFAN, grund: 'zurück' })).status, 400);
+});

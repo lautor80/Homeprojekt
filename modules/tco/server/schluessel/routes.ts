@@ -15,7 +15,7 @@ import { ADRNR_ZU_BENUTZER } from '../platz/schluessel.js';
 import { abgleichAnlegen, abgleichKontenSichern, abgleichLesen, abgleichLoesen, abgleichVerknuepfen, nachbuchen, nachbuchenLesen } from './abgleich.js';
 import { belegAblegen, belegPdf, type BelegDaten } from './beleg.js';
 import {
-  P_SCHL, altdatenPruefen, altdatenUebernehmen, ausgabe, bestandAbleiten, cfgLesen, cfgSichern, detailLesen, empfangBestaetigen, linkErneuern, listeLesen,
+  P_SCHL, altdatenPruefen, altdatenUebernehmen, ausgabe, bestandAbleiten, cfgLesen, cfgSichern, detailLesen, empfangBestaetigen, inhaberAendern, linkErneuern, listeLesen,
   mailQuittung, mailRueckgabe, meineOffenen, personenAlle, pfandLesen, protokollLesen, quittieren, quittungInfo, rueckgabe, stornieren, vorgangLesen, type Mail,
 } from './logik.js';
 import { ART, SPALTEN_TEXT, STATUS, ZUSTAND, type Zustand } from './regeln.js';
@@ -204,6 +204,13 @@ export async function schluesselRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const b = z.object({ grund: txt(300).min(3, 'Bitte einen Grund für das Storno angeben.') }).parse(req.body);
     return change(req, (tx) => stornieren(tx, id, b.grund, ich(req)), { action: 'SCHLUESSEL_STORNO', reason: String(id) });
+  });
+
+  /** Schlüssel geht auf eine andere Person über (Inhaberwechsel) – der Vorgang bleibt, Begründung ist Pflicht */
+  app.post('/schluessel/:id/inhaber', schreiben, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ adrnr: txt(20).min(1, 'Bitte den neuen Inhaber wählen.'), grund: txt(300).min(3, 'Bitte kurz begründen, warum der Schlüssel den Inhaber wechselt.') }).parse(req.body);
+    return change(req, (tx) => inhaberAendern(tx, id, b, ich(req)), { action: 'SCHLUESSEL_INHABER', reason: b.grund });
   });
 
   app.get('/schluessel/:id/beleg.pdf', lesen, async (req, reply) => {

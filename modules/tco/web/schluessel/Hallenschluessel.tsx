@@ -277,6 +277,7 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
   const [geaendert, setGeaendert] = useState(false);
   const [pdf, setPdf] = useState(false);
   const [storno, setStorno] = useState<string | null>(null);
+  const [inhaber, setInhaber] = useState(false);
   const laden = () => api.get<Detail>(`${S}/${id}`).then(setD).catch((e) => setError((e as Error).message));
   useEffect(() => { laden(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function aktion(fn: () => Promise<{ text: string; hinweise?: string[] }>) {
@@ -322,6 +323,7 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
               {d.link_offen && <Button icon="email" disabled={busy} onClick={() => aktion(() => api.post<{ text: string }>(`${S}/${id}/link`))}>Quittungslink erneut senden</Button>}
               {d.art === 'RUECKGABE' && d.status === 'WARTET' && <Button design="Emphasized" icon="accept" disabled={busy} onClick={() => aktion(() => api.post<{ text: string; hinweise: string[] }>(`${S}/${id}/empfang`))}>Empfang bestätigen</Button>}
               {d.ausgegeben && <Button icon="undo" disabled={busy} onClick={() => onRueckgabe(d)}>Rückgabe erfassen</Button>}
+              {d.ausgegeben && <Button icon="employee-rejections" disabled={busy} tooltip="Der Schlüssel geht auf eine andere Person über, z. B. in der Familie" onClick={() => setInhaber(true)}>Inhaber ändern</Button>}
               <Button icon="upload-to-cloud" disabled={busy} onClick={() => aktion(() => api.post<{ text: string; hinweise: string[] }>(`${S}/${id}/beleg`))}>Beleg in Paperless ablegen</Button>
               <DokumentKnopf id={id} disabled={busy} text="Eigenes Dokument ablegen" onFertig={() => { setGeaendert(true); laden(); }} onFehler={setError} />
               {d.aktuell && <Button design="Negative" icon="cancel" disabled={busy} onClick={() => setStorno('')}>Stornieren</Button>}
@@ -344,6 +346,10 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
         </div>
       )}
       <PdfDialog url={pdf && d ? `${S}/${id}/beleg.pdf` : null} title={`Beleg ${d?.nummer ?? ''}`} filename={`Hallenschluessel_${d?.nummer ?? ''}.pdf`} onClose={() => setPdf(false)} />
+      {inhaber && d && (
+        <InhaberDialog d={d} onClose={() => setInhaber(false)}
+                       onSichern={(b) => { setInhaber(false); aktion(() => api.post<{ text: string; hinweise: string[] }>(`${S}/${id}/inhaber`, b)); }} />
+      )}
       {storno !== null && (
         <Dialog open headerText="Vorgang stornieren" style={{ width: DIALOG_BREITE.S }} onClose={() => setStorno(null)}
                 footer={<FussLeiste endContent={<>
@@ -362,6 +368,40 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
 }
 
 /** Datei wählen und als Dokument zum Vorgang in Paperless ablegen (z. B. Scan eines alten Belegs) */
+/** Inhaberwechsel: neuen Inhaber wählen (Mitglied oder Kunde) und begründen – der Vorgang selbst bleibt */
+function InhaberDialog({ d, onClose, onSichern }: { d: Detail; onClose: () => void; onSichern: (b: { adrnr: string; grund: string }) => void }) {
+  interface P { adrnr: string; name: string; info: string }
+  const [personen, setPersonen] = useState<P[] | null>(null);
+  const [adrnr, setAdrnr] = useState('');
+  const [grund, setGrund] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { api.get<P[]>(`${S}/personen?alle=1`).then(setPersonen).catch((e) => setError((e as Error).message)); }, []);
+  const auswahl = useMemo(() => (personen ?? []).filter((x) => x.adrnr !== d.adrnr).map((x) => ({ key: x.adrnr, text: x.name, zusatz: x.info })), [personen, d.adrnr]);
+  const neu = personen?.find((x) => x.adrnr === adrnr);
+  return (
+    <Dialog open headerText={`Inhaber ändern · ${d.nummer}`} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" disabled={!adrnr || grund.trim().length < 3} onClick={() => onSichern({ adrnr, grund: grund.trim() })}>Inhaber ändern</Button>
+              <Button onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      <div className="portal-bk__form">
+        <Text>Bisher: <b>{d.person}</b>, ausgegeben am {dat(d.datum)}</Text>
+        <Label showColon required>Neuer Inhaber</Label>
+        <AuswahlBox eintraege={auswahl} wert={adrnr} max={30} disabled={!personen} leerErlaubt style={{ width: '100%' }}
+                    placeholder={personen ? 'Mitglied oder Kunde – Name tippen' : 'Personen werden geladen …'} onWaehle={(k) => setAdrnr(k ?? '')} />
+        {neu && <Text className="portal-muted portal-small">{neu.info}</Text>}
+        <Label showColon required>Grund</Label>
+        <TextArea rows={2} maxlength={300} value={grund} placeholder="z. B. Schlüssel in der Familie weitergegeben" onInput={(e) => setGrund(e.target.value)} />
+        <Text className="portal-muted portal-small">
+          Der Vorgang bleibt mit Datum, Pfand, Rechnung bzw. Buchung und Beleg bestehen, nur der Inhaber wechselt. Der Wechsel steht im Protokoll;
+          die Rückgabe läuft später über den neuen Inhaber.
+        </Text>
+      </div>
+    </Dialog>
+  );
+}
+
 function DokumentKnopf({ id, text, disabled, onFertig, onFehler }: { id: number; text: string; disabled?: boolean; onFertig: (docId: number) => void; onFehler: (m: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
