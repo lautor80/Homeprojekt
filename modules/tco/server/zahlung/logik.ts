@@ -40,6 +40,10 @@ export interface Cfg {
   gutschein_ueberweisung: boolean;
   /** Vorkasse für Hallenbuchungen von Hallennutzern ohne Mitgliedschaft (platz/vorkasse.ts) und Zahlungsfrist in Minuten */
   vorkasse: VorkasseArt; vorkasse_minuten: number;
+  /** Vorkasse für alle Buchenden (auch Mitglieder), die in diesem Zeitraum buchen – beide leer = aus (Tage als JJJJ-MM-TT) */
+  vorkasse_alle_von: string | null; vorkasse_alle_bis: string | null;
+  /** „gleich online bezahlen“ bei jeder Hallenbuchung als Option neben der Rechnung anbieten */
+  vorkasse_wahl: boolean;
   /** SumUp-Zahlungen in FI: SOFORT aufs Verrechnungskonto oder erst mit der Auszahlung (Sammelgutschrift im Bankimport) */
   sumup_buchung: SumupBuchung;
 }
@@ -48,12 +52,13 @@ export const ANBIETER: Anbieter[] = ['SUMUP', 'PAYPAL'];
 
 export async function cfgLesen(db: Db): Promise<Cfg> {
   const [c] = await db`select sumup_aktiv, paypal_aktiv, konto_sumup, konto_paypal, rechnung, gutschein, veranstaltung, gutschein_ueberweisung,
-                              vorkasse, vorkasse_minuten, sumup_buchung, gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
+                              vorkasse, vorkasse_minuten, vorkasse_alle_von::text as vorkasse_alle_von, vorkasse_alle_bis::text as vorkasse_alle_bis, vorkasse_wahl, sumup_buchung, gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
   return {
     sumup_aktiv: !!c?.sumup_aktiv, paypal_aktiv: !!c?.paypal_aktiv, konto_sumup: condense(c?.konto_sumup ?? '') || null, konto_paypal: condense(c?.konto_paypal ?? '') || null,
     rechnung: c?.rechnung ?? true, gutschein: c?.gutschein ?? false, veranstaltung: c?.veranstaltung ?? true, gutschein_ueberweisung: c?.gutschein_ueberweisung ?? true,
     gutschein_min: Number(c?.gutschein_min ?? 10), gutschein_max: Number(c?.gutschein_max ?? 300), hinweis: c?.hinweis ?? null,
     vorkasse: (c?.vorkasse as VorkasseArt | undefined) ?? 'AUS', vorkasse_minuten: Number(c?.vorkasse_minuten ?? 30),
+    vorkasse_alle_von: c?.vorkasse_alle_von ?? null, vorkasse_alle_bis: c?.vorkasse_alle_bis ?? null, vorkasse_wahl: !!c?.vorkasse_wahl,
     sumup_buchung: c?.sumup_buchung === 'AUSZAHLUNG' ? 'AUSZAHLUNG' : 'SOFORT',
   };
 }
@@ -80,11 +85,13 @@ export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
   const vorkasse: VorkasseArt = c.vorkasse ?? 'AUS';
   const minuten = Math.round(Number(c.vorkasse_minuten ?? 30));
   if (!(minuten >= 10 && minuten <= 1440)) throw new BusinessError('Die Zahlungsfrist der Vorkasse muss zwischen 10 und 1440 Minuten liegen.');
-  if (vorkasse !== 'AUS' && !c.sumup_aktiv && !c.paypal_aktiv) throw new BusinessError('Vorkasse braucht einen eingeschalteten Anbieter (SumUp oder PayPal) – sonst kann niemand bezahlen.');
+  const alleVon = c.vorkasse_alle_von || null, alleBis = c.vorkasse_alle_bis || null, wahl = !!c.vorkasse_wahl;
+  if (alleVon && alleBis && alleBis < alleVon) throw new BusinessError('Vorkasse für alle: „bis“ liegt vor „von“ – bitte den Zeitraum prüfen.');
+  if ((vorkasse !== 'AUS' || alleVon || alleBis || wahl) && !c.sumup_aktiv && !c.paypal_aktiv) throw new BusinessError('Vorkasse braucht einen eingeschalteten Anbieter (SumUp oder PayPal) – sonst kann niemand bezahlen.');
   await tx`update tco.oz_cfg set sumup_aktiv = ${c.sumup_aktiv}, paypal_aktiv = ${c.paypal_aktiv}, konto_sumup = ${konto_sumup}, konto_paypal = ${konto_paypal},
              rechnung = ${c.rechnung}, gutschein = ${c.gutschein}, veranstaltung = ${c.veranstaltung}, gutschein_ueberweisung = ${c.gutschein_ueberweisung},
              gutschein_min = ${c.gutschein_min}, gutschein_max = ${c.gutschein_max}, hinweis = ${c.hinweis?.trim() || null},
-             vorkasse = ${vorkasse}, vorkasse_minuten = ${minuten}, sumup_buchung = ${sumupBuchung} where id = 1`;
+             vorkasse = ${vorkasse}, vorkasse_minuten = ${minuten}, vorkasse_alle_von = ${alleVon}, vorkasse_alle_bis = ${alleBis}, vorkasse_wahl = ${wahl}, sumup_buchung = ${sumupBuchung} where id = 1`;
 }
 
 /** Gegenkonto der Hallenrechnung (das Buchen teilt nach den Erlöskonten der Rechnung auf) – nie zugleich Verrechnungskonto */

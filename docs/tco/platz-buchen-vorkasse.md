@@ -48,6 +48,15 @@ Die Nachricht „Halle aufsperren“ an den Hallenwart geht erst nach der Zahlun
 - **Stammdaten:** Mitglieder-Detail und Personendetail der App „Rechnungen verwalten“ zeigen `vorkasse_mahnung` (`mahnFolgeText`).
 - **Nebenbei behoben:** Vorkasse war bei Einstellung *aus* trotz Kennzeichen *immer* nicht bezahlbar (Ziel BUCHUNG hing an der Einstellung).
 
+## Vorkasse für alle im Zeitraum und freiwillige Sofortzahlung (27.12.2026, Wunsch Torsten)
+
+Migration `275_vorkasse_alle_wahl.sql`, Regeln `vorkasseAlleAktiv` / `vorkasseWahlMoeglich` (`zahlung/regeln.ts`), Tests in `server/test/tco_platz_vorkasse.test.ts`.
+
+- **Für alle im Zeitraum** (`oz_cfg.vorkasse_alle_von` / `_bis`): Wer in diesem Zeitraum bucht, zahlt gleich online – auch Mitglieder und Stammkunden, auch bei Personengruppe „aus“. **Annahme:** Maßgeblich ist der Tag der Buchung, nicht der Spieltermin. Beide Felder leer = aus, nur „von“ = ohne Ende. Das Kennzeichen „nie Vorkasse“ bleibt ausgenommen; Abos und Buchungen durch Hallenwart/Platzverwaltung laufen nicht über diesen Weg und sind nicht betroffen.
+- **Als Option** (`oz_cfg.vorkasse_wahl`): Ohne Pflicht liefert `/platz/pruefen` `vorkasse_wahl: { minuten }`; der Buchungsdialog zeigt den Haken „Gleich online bezahlen (statt auf Rechnung)“ und schickt `online_zahlen: true` an `/platz/buchungen`. Der Ablauf ist danach derselbe wie bei der Pflicht (vorläufig reserviert, Frist, Rechnung mit der Zahlung, Freigabe ohne Zahlung). `platz_vorkasse.freiwillig` merkt sich die Wahl; die Übersicht zeigt „freiwillig online“. Wählbar auch mit „nie Vorkasse“ – das Kennzeichen nimmt nur die Pflicht. Ohne die Einstellung wird `online_zahlen` ignoriert.
+- **Prüfen vor dem Buchen:** `/platz/pruefen` wertet die Pflicht jetzt für jede neue Buchung des Buchenden aus, auch wenn er für jemanden aus der Familie bucht – so wie `/platz/buchungen` sie schon immer anlegt.
+- Die Pflicht geht vor: Besteht sie, gibt es keine Wahl.
+
 ## Storno mit laufender Bezahlseite
 
 `buchungZahlungAbbrechen` (nach `DELETE /platz/buchungen/:bid`): fragt laufende Zahlungen beim Anbieter ab; bezahlt → wie späte Zahlung (Klärungsfall, Mail „zu spät“); sonst ABGEBROCHEN und bei SumUp `DELETE /v0.1/checkouts/{id}` (Bezahlseite deaktiviert). PayPal braucht das nicht, weil ohne Einziehen durch das Portal kein Geld fließt.
