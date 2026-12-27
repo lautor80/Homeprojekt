@@ -22,3 +22,11 @@ export function aufteilen(betrag: number, teile: Teil[], summenmodus: boolean): 
   const erste = teile[0];
   return { betrag, positionen: erste ? [{ gkonto: erste.gkonto, betrag: rest, text: erste.text, rgnr: erste.rgnr }, ...weitere] : [] };
 }
+
+/** Hinweis unter einer Abzugsposition: bei zwei Positionen die ganze Rechnung, bei mehreren (SumUp mit Erstattung) nur der Abzug */
+export function abzugText(einzahlung: number, positionen: { betrag: number }[], i: number, text: (v: number) => string): string {
+  const abzug = text(Math.abs(positionen[i]?.betrag ?? 0));
+  return positionen.length === 2
+    ? `Wird abgezogen: Einzahlung ${text(einzahlung)} = ${text(positionen[0].betrag)} − ${abzug}`
+    : `Wird von den Erlösen abgezogen: ${abzug}`;
+}

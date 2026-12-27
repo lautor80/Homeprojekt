@@ -25,6 +25,15 @@ fertig (Menü **Tennishalle → Gutscheine**, `/tco/gutscheine`, und **Mein Bere
 
 **Buchhaltung:** Der **Verkauf** ist die Einnahme auf dem Erlöskonto des Gutscheins – er wird hier nur vermerkt (*bezahlt am*, Zahlart) und in *FI Belege* auf dieses Konto gebucht. Die **Einlösung** steht als Minuszeile auf **demselben Konto**; die Aufteilung der Rechnung je Erlöskonto (Bankimport, Kontierungsvorschlag) weist sie getrennt von der Hallenmiete aus. So wird nichts doppelt als Erlös gezählt.
 
+**Bestandskonto 1360 bis zur Nutzung (27.12.2026, Entscheidung Torsten; Migration `276_gutschein_bestandskonto.sql`, `gutschein/umbuchung.ts`):** Das Konto des Gutscheins darf ein Bestandskonto sein (Kennzahl BA/BK, z. B. 1360 Geldtransit – dasselbe wie das Verrechnungskonto SumUp). Einstellen: Kontenfindung *Gutscheine: Verkauf und Einlösung*, Zehnerkarte am Produkt; schon ausgestellte Gutscheine behalten ihr Konto. Dann gilt:
+- `rechnungAufteilung` bucht vom Bestandskonto nur aus, was eingenommen wurde (Wert × Preis ÷ Wert, Zehnerkarte Stunden × Preis ÷ 10); der Preisvorteil mindert 8003.
+- 0-€-Rechnung: mit dem Versand Umbuchung Bestandskonto an Erlös (`einloesungUmbuchen`, `rgkopf.gs_umbuchung`); lehnt FI ab, holt der Job *Online-Zahlungen prüfen* sie nach. *Wieder eröffnen* storniert sie.
+- Online-Kauf auf demselben Konto wie das Verrechnungskonto: `gleichesKonto` lässt Soll und Haben auf 1360 zu (Kopfzeile POSNR 0, Position ab 1).
+- `sumupErsatz` rechnet dann mit den offenen SumUp-Zahlungen statt mit dem Kontostand.
+- Nicht automatisch: Verfall (1360 an 8009), Einlösung an der Theke (1360 an 8005), Rückzahlung an den Käufer (Konto des Gutscheins an Bank).
+
+Auf einem Erlöskonto bleibt alles wie oben beschrieben.
+
 **Bestand (Backlog):** Wie viel Guthaben der Verein noch einlösen muss, ist eine **Auswertung, kein Konto** – das Portal macht eine Einnahmen-Ausgaben-Rechnung, der Verkauf ist dort eine Einnahme, sobald das Geld da ist (Zuflussprinzip). Die Kopfzeile von *Gutscheine* zeigt das **offene Guthaben** (Wertgutscheine in Euro) und die **offenen Stunden** (Zehnerkarten) – gültig, nicht storniert, Rest > 0, Verbrauch auf Rechnungen in Bearbeitung schon abgezogen –, dazu, falls vorhanden, *davon noch nicht eingelöst*, *Bestellt, Zahlung offen* (Kaufpreis) und *Abgelaufen mit Rest*. Dieselbe Zahl steht als Kennzahl **„Offenes Gutschein-Guthaben“** (`HAL_GUTSCHEIN`) im Bereich Halle der Vereinsübersicht und springt nach *Gutscheine*; sie ist auch im Präsentations-Katalog wählbar. Regeln: `bestand` in `modules/tco/server/gutschein/regeln.ts`.
 
 **Stornieren** (mit Grund): Der Gutschein gilt nicht mehr und wird nicht mehr gedruckt; auf Rechnungen *in Bearbeitung* verschwindet die Einlösung, auf festen bleibt sie. *Meine Gutscheine* zeigt je Gutschein Wert, Verbrauch und Rest; die Verwaltung sieht im Detail den **Verbrauch je Rechnung**.

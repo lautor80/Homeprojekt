@@ -11,6 +11,7 @@ import { BankZugangDialog } from '../BankZugang';
 import { KontoBox, ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { auszuegeOeffnen, istPdf } from '../auszug';
+import { abzugText } from '../positionen';
 import { berechnet, pos, useBankimport, type Row } from '../bankimport';
 import { anderweitigBelegt } from '../belegwahl';
 import { betragText, rechnungsKonto, type FiInit, type OffeneRechnung } from '../typen';
@@ -237,7 +238,7 @@ function Editor({ im, r, g, init, rechnungen, onWeiter }: {
             </div>
             {p.gkonto && !konten.some((x) => x.konto === p.gkonto && x.aktiv) && <ObjectStatus state="Negative" showDefaultIcon>{konten.some((x) => x.konto === p.gkonto) ? 'nicht in Verwendung' : 'nicht im Kontenstamm'}</ObjectStatus>}
             {!eine && <Input accessibleName={`Text Position ${i + 1}`} value={p.text ?? ''} placeholder="Text der Position" maxlength={60} style={{ width: '100%' }} onInput={(e) => updPos(i, { text: e.target.value })} />}
-            {i > 0 && p.abzug && <Text className="fi-n__leise">Gebühr wird abgezogen: Einzahlung {betragText(r.betrag)} = {betragText(b.positionen[0]?.betrag ?? 0)} − {betragText(Math.abs(b.positionen[i]?.betrag ?? 0))}</Text>}
+            {i > 0 && p.abzug && <Text className="fi-n__leise">{abzugText(r.betrag, b.positionen, i, betragText)}</Text>}
             {(p.rgnr || rechnungsKonto(p.gkonto)) && !(eine && gleich.some((x) => x.rgnr_txt === p.rgnr)) && (
               <AuswahlBox eintraege={eintraege(p.rgnr)} wert={p.rgnr} max={60} placeholder="Hallenrechnung suchen (Nummer oder Name)" style={{ width: '100%' }} onWaehle={(k) => updPos(i, { rgnr: k })} />
             )}

@@ -957,6 +957,7 @@ export const TCO_JOBS: JobDef[] = [
       const r = await offeneNachpruefen({ log: (t) => ctx.log(t) });
       // bezahlt, aber die Buchung in FI ging nicht (z. B. Verrechnungskonto): erneut versuchen, bevor Vorkassen freigegeben werden
       const nb = await buchungenNachholen({ log: (t) => ctx.log(t) });
+      await (await import('./gutschein/umbuchung.js')).einloesungenNachholen((t) => ctx.log(t));
       // Vorkasse für Hallenbuchungen: nicht bezahlte Stunden nach Ablauf der Frist wieder freigeben (platz/vorkasse.ts)
       const v = await vorkasseNachpruefen({ log: (t) => ctx.log(t) });
       if (v.freigegeben) {

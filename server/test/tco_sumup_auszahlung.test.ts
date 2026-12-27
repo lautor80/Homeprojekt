@@ -34,6 +34,20 @@ test('Aufteilung: Abzug einer Erstattung mindert den Theke-Anteil; falscher Betr
   assert.equal(aufteilen([], 0, new Set()), null);
 });
 
+test('Aufteilung: Erstattung einer bekannten Online-Zahlung lässt den Theke-Anteil stehen', () => {
+  const a = aufteilen([e('T1', 100, 1.5), e('ON1', 18, 0.5), e('ON1', -18, 0, 'REFUND_DEDUCTION'), e('T9', -10, 0, 'REFUND_DEDUCTION')], 88, new Set(['ON1']));
+  assert.deepEqual([a!.brutto, a!.online, a!.abzuege, a!.theke], [118, 18, 28, 90]);
+  assert.deepEqual(a!.onlineAbzugJe, [{ code: 'ON1', betrag: 18 }]);
+});
+
+test('Hinweis unter Abzugspositionen', async () => {
+  const { abzugText } = await import('../../modules/tco/web/fi/positionen.js');
+  const p = (betrag: number) => ({ gkonto: '8005', betrag, text: null, rgnr: null });
+  const t = (v: number) => v.toFixed(2);
+  assert.equal(abzugText(98, [p(100), p(-2)], 1, t), 'Wird abgezogen: Einzahlung 98.00 = 100.00 − 2.00');
+  assert.equal(abzugText(98, [p(100), p(18), p(-18), p(-2)], 2, t), 'Wird von den Erlösen abgezogen: 18.00');
+});
+
 test('Zahlungen: Summen getrennt nach Halle, Theke und Sonstige', async () => {
   const { summen } = await import('../../modules/tco/server/zahlung/uebersicht.js');
   const z = (zweck: string, betrag: number, status = 'SUCCESSFUL') => ({ zweck, betrag, status, abgleich: 'ZUGEORDNET', gebuehr: null }) as never;
@@ -141,4 +155,61 @@ test('Kontenfindung pflegt Konten an ihrer Stelle, Bankimport teilt die SumUp-Gu
   const t1 = r.body.zeilen.find((x: any) => x.code === 'T1');
   assert.deepEqual([t1.gebuehr, t1.ausgezahlt], [0.3, '2026-12-15']);
   assert.equal(r.body.summen.gebuehren, 0.3);
+});
+
+test('SumUp-Erstattung einer Vorkasse: Hallenmiete statt Theke, Teilbetrag, stornierte und vorgemerkte Zahlung, reine Online-Auszahlung', { skip: !mitDb }, async () => {
+  const { sumupVorbelegung } = await import('../../modules/tco/server/fi/sumup-auszahlung.js');
+  const { umsaetzeBuchen, stornieren } = await import('../../modules/tco/server/fi/buchen.js');
+  const s = db!.sql;
+  const buchen = (positionen: { gkonto: string; betrag: number }[], betrag: number) => s.begin(async (tx) =>
+    (await umsaetzeBuchen(tx as never, [{ konto: '1361', datum: '2026-11-02', text: 'Online SumUp: Vorkasse Halle', betrag, positionen }], 'Test'))[0].internenr);
+  let nr = 100;
+  const zahlung = async (code: string, betrag: number, internenr: string | null) => {
+    nr++;
+    const [z] = await s`insert into tco.oz_zahlungen (token, referenz, anbieter, ziel, betrag, text, status, transaktion, internenr)
+      values (${`t${nr}`}, ${`TCO-OZ-${nr}`}, 'SUMUP', 'BUCHUNG', ${betrag}, 'Vorkasse', 'BEZAHLT', ${code}, ${internenr}) returning id`;
+    return z.id as number;
+  };
+  const auszahlung = async (tag: string, zeilen: [string, string, number, number][]) => {
+    for (const [typ, code, betrag, gebuehr] of zeilen) {
+      await s`insert into tco.su_auszahlungen (id, typ, code, datum, betrag, gebuehr) values (${`e${++nr}`}, ${typ}, ${code}, ${tag}, ${betrag}, ${gebuehr})`;
+    }
+  };
+  const vorschlag = async (tag: string, betrag: number) => {
+    const v = await sumupVorbelegung(s as never, tag, betrag, '1361');
+    assert.ok(v);
+    assert.equal(Math.round(v.positionen.reduce((x, p) => x + (p.abzug ? -p.betrag : p.betrag), 0) * 100), Math.round(betrag * 100), 'Summe = Gutschrift');
+    return { pos: v.positionen.map((p) => [p.gkonto, p.betrag, !!p.abzug]), herkunft: v.herkunft };
+  };
+
+  // Zahlung sofort gebucht (1361 an 8003), Theke-Konto ist hier 8200
+  await zahlung('V1', 18, await buchen([{ gkonto: '8003', betrag: 18 }], 18));
+  await auszahlung('2026-11-03', [['PAYOUT', 'K1', 100, 1.5], ['PAYOUT', 'V1', 18, 0.5], ['REFUND_DEDUCTION', 'V1', -18, 0]]);
+  const a = await vorschlag('2026-11-04', 98);
+  assert.deepEqual(a.pos, [['8200', 100, false], ['1361', 18, false], ['8003', 18, true], ['4970', 2, true]]);
+  assert.match(a.herkunft, /Erstattung online 18,00/);
+  assert.doesNotMatch(a.herkunft, /bitte prüfen/);
+
+  // Erstattung in einer späteren Auszahlung, Teilbetrag anteilig auf zwei Erlöskonten
+  await zahlung('V2', 40, await buchen([{ gkonto: '8003', betrag: 30 }, { gkonto: '8005', betrag: 10 }], 40));
+  await auszahlung('2026-11-12', [['PAYOUT', 'K2', 50, 1], ['REFUND_DEDUCTION', 'V2', -20, 0]]);
+  assert.deepEqual((await vorschlag('2026-11-13', 29)).pos, [['8200', 50, false], ['8003', 15, true], ['8005', 5, true], ['4970', 1, true]]);
+
+  // FI-Buchung schon storniert: der Erlös ist zurückgenommen, das Verrechnungskonto gleicht sich aus
+  const st = await buchen([{ gkonto: '8003', betrag: 18 }], 18);
+  await zahlung('V3', 18, st);
+  await s.begin((tx) => stornieren(tx as never, st, 'erstattet', 'Test'));
+  await auszahlung('2026-11-21', [['PAYOUT', 'K3', 60, 1], ['PAYOUT', 'V3', 18, 0.5], ['REFUND_DEDUCTION', 'V3', -18, 0]]);
+  assert.deepEqual((await vorschlag('2026-11-22', 58.5)).pos, [['8200', 60, false], ['1361', 18, false], ['1361', 18, true], ['4970', 1.5, true]]);
+
+  // vorgemerkt (Buchung erst mit der Auszahlung)
+  const oz = await zahlung('V4', 18, null);
+  await s`insert into tco.oz_vormerkung (oz_id, gkonto, betrag, text) values (${oz}, '8003', 18, 'TCO-OZ-4 Vorkasse')`;
+  await auszahlung('2026-10-03', [['PAYOUT', 'K4', 60, 1], ['PAYOUT', 'V4', 18, 0.5], ['REFUND_DEDUCTION', 'V4', -18, 0]]);
+  assert.deepEqual((await vorschlag('2026-10-04', 58.5)).pos, [['8200', 60, false], ['8003', 18, false], ['8003', 18, true], ['4970', 1.5, true]]);
+
+  // nur Online-Zahlungen ausgezahlt: keine Theke-Position mit 0 €
+  await zahlung('V5', 18, await buchen([{ gkonto: '8003', betrag: 18 }], 18));
+  await auszahlung('2026-10-13', [['PAYOUT', 'V5', 18, 0.5]]);
+  assert.deepEqual((await vorschlag('2026-10-14', 17.5)).pos, [['1361', 18, false], ['4970', 0.5, true]]);
 });

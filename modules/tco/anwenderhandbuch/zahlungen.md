@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 35
 apps: /tco/zahlungen
 fuer: Kassenwart, Vorstand
-stand: 2026-12-18
+stand: 2026-12-27
 ---
 In **Zahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins in einer Tabelle: was am **SumUp-Kartenleser** an der Theke kassiert wurde, was Mitglieder und Hallennutzer mit **Jetzt bezahlen** über SumUp oder PayPal bezahlt haben, und was der Thekendienst als **Karte** kassiert hat. Zu jeder Zahlung steht, ob es im Portal den passenden Beleg gibt.
 
@@ -49,6 +49,21 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 - **nur im Portal** – an der Theke als *Karte* kassiert, bei SumUp aber keine Zahlung gleichen Betrags an diesem Tag (z. B. falsche Zahlart gewählt).
 - **vom Anbieter bestätigt** – PayPal-Zahlung aus „Jetzt bezahlen“; PayPal hat sie beim Bezahlen bestätigt.
 - **nicht geprüft** – Theke mit PayPal, SumUp nicht eingerichtet, oder die Zahlung liegt vor dem ersten Tag, ab dem SumUp-Transaktionen im Portal gespeichert sind (dann steht oben ein Hinweis mit diesem Tag).
+
+## So wird eine Vorkasse gebucht (T-Konten)
+
+Eine Vorkasse liegt auf **1360 Geldtransit**, bis SumUp das Geld überwiesen hat.
+
+![Buchungsbeispiel Vorkasse in T-Konten: Zahlung auf Geldtransit 1360 an Hallenmiete 8003, Auszahlung mit Theke und Gebühr, Geldtransit danach 0 € (erfundene Beträge)](bilder/vorkasse-t-konten.png)
+
+- **Reserviert:** Solange nicht bezahlt ist, wird nichts gebucht. Verfällt die Reservierung, bleibt es dabei.
+- **Bezahlt:** Das Portal legt die Rechnung an, setzt sie auf bezahlt und bucht selbst: Verrechnungskonto (im Beispiel 1360 Geldtransit) an 8003 Hallenmiete.
+- **Ausgezahlt:** Kommt die Sammelgutschrift von SumUp, teilt der Bankimport der [FI-Belege](kapitel:tco-fi-belege) sie auf. Danach ist die Zahlung auf 1360 ausgeglichen. Liegen dort auch die Gutscheine, zeigt der Saldo beides zusammen: im Soll Geld, das SumUp noch überweist, im Haben offenes Guthaben.
+- **Erstattet:** Erstatte bei SumUp. Mit der Auszahlung nimmt der Bankimport den Betrag vom ursprünglichen Konto zurück: bei einer Vorkasse von der Hallenmiete, bei einem online gekauften Gutschein vom Konto des Gutscheins. Die Theke bleibt unverändert. Die Buchung der Zahlung nicht zusätzlich stornieren.
+- **Zahlungseingang von Hand bestätigt (bar):** Die Stunde kommt auf eine normale Rechnung, die Zahlung buchst du auf 1000 Kasse an 8003.
+- **Einstellung „erst mit der SumUp-Auszahlung“:** Die Buchung bei der Zahlung entfällt. Die Hallenmiete steht dann direkt in der Buchung der Gutschrift.
+
+Bei Vorkasse wird kein Gutschein verrechnet. Wie ein Gutschein gebucht wird, steht unter [Hallenschlüssel und Gutscheine](kapitel:tco-schluessel-gutscheine).
 
 ## Funktionen im Einzelnen
 
