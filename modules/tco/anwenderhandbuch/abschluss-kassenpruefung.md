@@ -33,7 +33,7 @@ Grün = Überschuss, rot = Fehlbetrag. Welches Konto zu welchem Bereich gehört,
 
 ![Prüfung Soll = Haben: Ergebnis, Veränderung der Konten, Differenz und die unvollständige Buchung (Testdaten)](bilder/abschluss-soll-haben.png)
 
-Das **Ergebnis** muss so hoch sein wie die **Veränderung Konten, Kasse, Darlehen**. Grün **stimmt** heißt: Alles ist vollständig gebucht. Bei einer Differenz stehen darunter die Buchungen, bei denen Soll und Haben nicht gleich hoch sind. Mit Zugriff auf die FI-Belege öffnet ein Klick auf die Nummer den Buchungssatz. Stornierte Buchungen erscheinen nicht. Dieselbe Prüfung steht in der **Kassenprüfung**.
+Das **Ergebnis** muss so hoch sein wie die **Veränderung Konten, Kasse, Darlehen**. Die Aufstellung darunter zeigt jedes Konto, die Kasse und jedes Darlehen mit **Anfangsbestand 01.01.**, **Endbestand 31.12.** und **Veränderung**, dann die Summe, das Ergebnis und den **Saldo**. Der Saldo muss null sein. Grün **stimmt** heißt: Alles ist vollständig gebucht. Bei einer Differenz stehen darunter die Buchungen, bei denen Soll und Haben nicht gleich hoch sind. Mit Zugriff auf die FI-Belege öffnet ein Klick auf die Nummer den Buchungssatz. Stornierte Buchungen erscheinen nicht. Dieselbe Prüfung steht in der **Kassenprüfung**.
 
 So zählen Rückzahlungen: Eine Erstattung auf einem Ausgabenkonto **mindert die Ausgaben**, eine Rückzahlung auf einem Einnahmekonto **mindert die Einnahmen**. Ein Konto kann dadurch einen negativen Betrag zeigen. Ausnahme ist das Konto 8012: Dort zählt nur die Habenseite.
 
@@ -88,7 +88,7 @@ Der Haken übernimmt den Endbestand als „laut Auszug“, wenn er übereinstimm
 
 ### Prüfung Soll = Haben
 
-Zeigt wie im Jahresabschluss, ob das Ergebnis des Jahres zur Veränderung der Konten passt, und nennt unvollständige Buchungen. Eine Differenz hältst du als Feststellung fest.
+Zeigt wie im Jahresabschluss, ob das Ergebnis des Jahres zur Veränderung der Konten passt – mit der Aufstellung je Konto, Kasse und Darlehen (Anfangs- und Endbestand) – und nennt unvollständige Buchungen. Die Aufstellung steht auch im **Prüfbericht**. Eine Differenz hältst du als Feststellung fest.
 
 ### Stichprobe der Belege
 

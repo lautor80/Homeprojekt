@@ -172,10 +172,17 @@ export async function bankBestaende(db: Db, jahr: number): Promise<Bankbestand[]
 
 /** Buchung, deren Soll- und Habenseite nicht gleich hoch sind; differenz = Soll − Haben */
 export interface Unausgeglichen { internenr: string; datum: string | null; text: string; soll: number; haben: number; differenz: number }
+/** Zeile der Aufstellung: ein Geld- oder Darlehenskonto mit Anfangs- und Endbestand des Geschäftsjahres */
+export interface AbgleichKonto { konto: string; name: string; kennzahl: string; anfang: number; ende: number; delta: number }
 export interface Abgleich {
   ergebnis: number;
   /** Veränderung aller Geld- und Darlehenskonten (Kennzahl BA/BK) */
   geld: number;
+  /** Aufstellung je Konto, Kasse und Darlehen; ihre Veränderungen ergeben zusammen `geld` */
+  konten: AbgleichKonto[];
+  /** Summe der Anfangs- und der Endbestände der Aufstellung */
+  anfang: number;
+  ende: number;
   /** Ergebnis − Veränderung; 0 = stimmt */
   differenz: number;
   /** Anteil der unausgeglichenen Buchungen an der Differenz */
@@ -203,11 +210,14 @@ export async function unausgeglichenLesen(db: Db, jahr: number): Promise<Unausge
 }
 
 /** nurHabenSoll: Sollbuchungen auf Konto 8012, die das Ergebnis nach Vorgabe nicht mindern */
-export function abgleichBilden(ergebnis: number, bank: Pick<Bankbestand, 'delta'>[], buchungen: Unausgeglichen[], nurHabenSoll = 0): Abgleich {
+export function abgleichBilden(ergebnis: number, bank: (Pick<Bankbestand, 'delta'> & Partial<Bankbestand>)[], buchungen: Unausgeglichen[], nurHabenSoll = 0): Abgleich {
   const geld = runden(bank.reduce((s, b) => s + b.delta, 0));
+  const konten: AbgleichKonto[] = bank.filter((b) => b.konto)
+    .map((b) => ({ konto: b.konto!, name: b.name || b.konto!, kennzahl: b.kennzahl ?? '', anfang: b.anfang ?? 0, ende: b.ende ?? 0, delta: b.delta }));
+  const anfang = runden(konten.reduce((s, k) => s + k.anfang, 0)), ende = runden(konten.reduce((s, k) => s + k.ende, 0));
   const differenz = runden(ergebnis - geld);
   const aus_buchungen = runden(nurHabenSoll - buchungen.reduce((s, b) => s + b.differenz, 0));
-  return { ergebnis, geld, differenz, aus_buchungen, rest: runden(differenz - aus_buchungen), buchungen, stimmt: differenz === 0 && !buchungen.length };
+  return { ergebnis, geld, konten, anfang, ende, differenz, aus_buchungen, rest: runden(differenz - aus_buchungen), buchungen, stimmt: differenz === 0 && !buchungen.length };
 }
 
 async function abgleichRechnen(db: Db, jahr: number, ergebnis: number, bank: Bankbestand[]): Promise<Abgleich> {

@@ -17,6 +17,8 @@ export interface Bankbestand { jahr: number; konto: string; name: string; kennza
 /** Prüfung Soll = Haben: Ergebnis gegen die Veränderung der Geld- und Darlehenskonten */
 export interface Abgleich {
   ergebnis: number; geld: number; differenz: number; aus_buchungen: number; rest: number; stimmt: boolean;
+  /** Aufstellung je Konto, Kasse und Darlehen mit Anfangs- und Endbestand; anfang/ende sind ihre Summen */
+  konten: { konto: string; name: string; kennzahl: string; anfang: number; ende: number; delta: number }[]; anfang: number; ende: number;
   buchungen: { internenr: string; datum: string | null; text: string; soll: number; haben: number; differenz: number }[];
 }
 

@@ -56,6 +56,30 @@ export async function berichtPdf(v: Verein, d: Daten): Promise<Buffer> {
   }
   y += 5;
 
+  // Soll = Haben: Aufstellung je Konto, Kasse und Darlehen gegen das Ergebnis des Jahres
+  const ab = d.abgleich;
+  if (ab.konten.length) {
+    titel('PRÜFUNG SOLL = HABEN');
+    const ss: [number, string, 'L' | 'R'][] = [[LEFT, 'KONTO', 'L'], [LEFT + 114, 'ANFANG 01.01.', 'R'], [LEFT + 142, 'ENDE 31.12.', 'R'], [RIGHT, 'VERÄNDERUNG', 'R']];
+    for (const [x, t, a] of ss) p.text(x, y, t, { ...grau, align: a });
+    y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 4.5;
+    const zeile = (text: string, anfang: number | null, ende: number | null, wert: string, bold = false) => {
+      platz(6);
+      p.text(LEFT, y, kuerzen(p, text, 8.5, 84), { size: 8.5, bold, color: C.ink });
+      if (anfang !== null) p.text(LEFT + 114, y, betragText(anfang), { size: 8.5, bold, color: C.ink, align: 'R' });
+      if (ende !== null) p.text(LEFT + 142, y, betragText(ende), { size: 8.5, bold, color: C.ink, align: 'R' });
+      p.text(RIGHT, y, wert, { size: 8.5, bold, color: C.ink, align: 'R' });
+      y += 4.8;
+    };
+    for (const k of ab.konten) zeile(`${k.konto} ${k.name}${k.kennzahl === 'BK' ? ' (Darlehen)' : ''}`, k.anfang, k.ende, betragText(k.delta));
+    p.line(LEFT, y - 3.4, RIGHT, y - 3.4, C.linie, 0.3); y += 1;
+    zeile('Summe Konten, Kasse, Darlehen', ab.anfang, ab.ende, betragText(ab.geld), true);
+    zeile(`Ergebnis ${d.jahr} (Einnahmen abzüglich Ausgaben)`, null, null, betragText(ab.ergebnis));
+    zeile('Saldo (Ergebnis abzüglich Veränderung)', null, null, ab.differenz === 0 ? 'stimmt' : betragText(ab.differenz), true);
+    if (ab.buchungen.length) absatz(`${ab.buchungen.length === 1 ? 'Bei einer Buchung sind' : `Bei ${ab.buchungen.length} Buchungen sind`} Soll und Haben nicht gleich hoch: ${ab.buchungen.map((b) => b.internenr).join(', ')}.`, { size: 7.5, color: C.grau });
+    y += 5;
+  }
+
   // Stichprobe
   const f = d.fortschritt;
   titel('STICHPROBE DER BELEGE');

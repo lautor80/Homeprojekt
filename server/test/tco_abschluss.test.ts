@@ -135,6 +135,10 @@ test('Jahresabschluss: EAR, Überschussrechnung, Bankbestände, Anlagen, PDF', a
   const a = r.body.abgleich;
   assert.deepEqual([a.ergebnis, a.geld, a.differenz, a.aus_buchungen, a.rest, a.stimmt], [1740, 1640, 100, 105, -5, false]);
   assert.deepEqual(a.buchungen.map((x: any) => [x.internenr, x.differenz]), [['0000000019', -70], ['0000000020', -5]]);
+  // Aufstellung je Konto, Kasse und Darlehen: dieselben Zeilen wie die Bankbestände, Summen = Veränderung der Prüfung
+  assert.deepEqual(a.konten.map((k: any) => [k.konto, k.anfang, k.ende, k.delta]), r.body.bank.map((x: any) => [x.konto, x.anfang, x.ende, x.delta]));
+  assert.deepEqual(a.konten.find((k: any) => k.konto === '1300'), { konto: '1300', name: a.konten.find((k: any) => k.konto === '1300').name, kennzahl: 'BK', anfang: -5000, ende: -5000, delta: 0 });
+  assert.equal(Math.round((a.ende - a.anfang) * 100) / 100, a.geld);
   assert.equal((await call('GET', `${A}/init?jahr=2025`)).body.abgleich.stimmt, true);
 
   // Anlagen: leer → Initialbestand, dann neues Objekt, ändern, löschen mit Begründung
