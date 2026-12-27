@@ -32,10 +32,29 @@ const pruefungAus = (r: Record<string, any>): Pruefung => ({
 export async function uebersicht(db: Db) {
   const pruefungen = (await db`select ${PRUEFUNG_SQL(db)} from tco.kp_pruefungen order by jahr desc`).map(pruefungAus);
   const jahre = (await db`select distinct jahr from tco.fibuchungen where jahr is not null and jahr <= ${Number(heute().slice(0, 4))} order by jahr desc`).map((r) => Number(r.jahr));
-  // Vorschlag für eine neue Prüfung: die Kassenprüfer der jüngsten Prüfung (meist für zwei Jahre gewählt)
+  // Vorschlag für eine neue Prüfung: die Kassenprüfer der jüngsten Prüfung (meist für zwei Jahre gewählt), soweit noch in der Gruppe
+  const gruppe = await prueferGruppe(db);
   const letzte = pruefungen.find((p) => p.pruefer_adrnr.length);
-  const vorschlag = letzte ? await prueferLesen(db, letzte.pruefer_adrnr) : [];
-  return { pruefungen, jahre: jahre.filter((j) => !pruefungen.some((p) => p.jahr === j)), pruefer_vorschlag: vorschlag };
+  const vorschlag = (letzte ? await prueferLesen(db, letzte.pruefer_adrnr) : []).filter((p) => gruppe.personen.some((x) => x.adrnr === p.adrnr));
+  return { pruefungen, jahre: jahre.filter((j) => !pruefungen.some((p) => p.jahr === j)), pruefer_vorschlag: vorschlag, pruefer_gruppe: gruppe };
+}
+
+/**
+ * Auswahl der Kassenprüfer: Mitglieder der Gruppe „Kassenprüfer“ samt Untergruppen (Mitgliedergruppen, Migration 270), ohne Ausgetretene.
+ * Es zählt die Gruppe, die die Portalrolle Kassenprüfer gibt – auch wenn sie umbenannt wurde –, sonst die mit diesem Namen.
+ * name = null: es gibt keine solche Gruppe.
+ */
+export async function prueferGruppe(db: Db): Promise<{ name: string | null; personen: { adrnr: string; name: string }[] }> {
+  const gruppen = await db`select g.id, g.name from tco.kal_gruppen g
+                            where lower(trim(g.name)) = 'kassenprüfer' or exists (select 1 from tco.gruppe_portalrollen p where p.gruppe_id = g.id and p.role_id = 'TCO_KASSENPRUEFER')
+                            order by lower(g.name), g.id`;
+  if (!gruppen.length) return { name: null, personen: [] };
+  const personen = await db`
+    with recursive u as (select id from tco.kal_gruppen where id = any(${gruppen.map((g) => Number(g.id))}) union select k.id from tco.kal_gruppen k join u on k.parent_id = u.id)
+    select m.adrnr, m.vorname, m.nachname from tco.mitglieder m
+     where m.adrnr in (select x.adrnr from tco.kal_gruppe_mitglieder x join u on u.id = x.gruppe_id) and (m.austritt is null or m.austritt >= current_date)
+     order by m.nachname, m.vorname, m.adrnr`;
+  return { name: gruppen.map((g) => g.name as string).join(', '), personen: personen.map((r) => ({ adrnr: r.adrnr as string, name: condense(`${r.vorname ?? ''} ${r.nachname ?? ''}`) })) };
 }
 
 /** Kassenprüfer aus dem Mitgliederstamm: Mitgliedsnummer und Name in der gewählten Reihenfolge */
@@ -46,12 +65,18 @@ export async function prueferLesen(db: Db, adrnr: string[]): Promise<{ adrnr: st
   return adrnr.filter((a) => m.has(a)).map((a) => ({ adrnr: a, name: m.get(a)! }));
 }
 
-/** Gewählte Prüfer prüfen und als Namenstext für Anzeige und Bericht zusammensetzen */
-async function prueferAufloesen(db: Db, adrnr: string[]): Promise<{ adrnr: string[]; text: string }> {
+/** Gewählte Prüfer prüfen (Gruppe „Kassenprüfer“ oder schon an der Prüfung eingetragen) und als Namenstext für Anzeige und Bericht zusammensetzen */
+async function prueferAufloesen(db: Db, adrnr: string[], bisher: string[] = []): Promise<{ adrnr: string[]; text: string }> {
   const eindeutig = [...new Set(adrnr.map((a) => a.trim()).filter(Boolean))];
   const p = await prueferLesen(db, eindeutig);
   const fehlt = eindeutig.filter((a) => !p.some((x) => x.adrnr === a));
   if (fehlt.length) throw new BusinessError(`Im Mitgliederstamm nicht gefunden: ${fehlt.join(', ')}.`);
+  const neu = p.filter((x) => !bisher.includes(x.adrnr));
+  if (neu.length) {
+    const gruppe = await prueferGruppe(db);
+    const fremd = neu.filter((x) => !gruppe.personen.some((g) => g.adrnr === x.adrnr));
+    if (fremd.length) throw new BusinessError(`Nicht in der Gruppe „${gruppe.name ?? 'Kassenprüfer'}“: ${fremd.map((x) => x.name).join(', ')}. Die Gruppe wird unter „Mitgliedergruppen“ gepflegt.`);
+  }
   return { adrnr: p.map((x) => x.adrnr), text: p.map((x) => x.name).join(', ') };
 }
 
@@ -266,7 +291,7 @@ export async function stellungnahmeSetzen(tx: Db, fid: number, text: string | nu
  */
 export async function kopfAendern(tx: Db, id: number, d: { pruefer_adrnr: string[]; datum: string | null; bericht: string | null }): Promise<void> {
   const p = await offen(tx, id);
-  const pr = await prueferAufloesen(tx, d.pruefer_adrnr);
+  const pr = await prueferAufloesen(tx, d.pruefer_adrnr, p.pruefer_adrnr);
   const text = pr.adrnr.length || p.pruefer_adrnr.length ? pr.text : p.pruefer;
   await tx`delete from tco.kp_bestaetigungen where pruefung_id = ${id} and not (adrnr = any(${pr.adrnr}))`;
   await tx`update tco.kp_pruefungen set pruefer = ${text}, pruefer_adrnr = ${pr.adrnr}, datum = ${d.datum}, bericht = ${d.bericht?.trim() || null} where id = ${id}`;

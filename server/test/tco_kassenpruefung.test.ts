@@ -50,7 +50,12 @@ before(async () => {
   await sql`insert into tco.fikonten (konto, name, kennzahl, zufallsstichprobe) values ('8002', 'Mitgliedsbeiträge', null, false)`;
   // Anfangsbestand der Bank gepflegt (100), Endbestand des Vorjahres weicht ab (90) – die Probe meldet das
   await sql`insert into tco.fibankab (jahr, konto, anfangsbestand, endbestand) values (${J}, '1200', 100, null), (${J - 1}, '1200', null, 90), (${J + 1}, '1200', -350.5, null)`;
-  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values ('K1', 'Paula', 'Rüfer', '2000-01-01'), ('K2', 'Karl', 'Ontrolle', '2000-01-01')`;
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values ('K1', 'Paula', 'Rüfer', '2000-01-01'), ('K2', 'Karl', 'Ontrolle', '2000-01-01'), ('K3', 'Frieda', 'Fremd', '2000-01-01')`;
+  // Gruppe „Kassenprüfer“: K1 direkt, K2 über eine Untergruppe, K4 ist ausgetreten; K3 gehört nicht dazu
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, austritt) values ('K4', 'Egon', 'Ehemals', '2000-01-01', '2020-12-31')`;
+  const [g] = await sql`insert into tco.kal_gruppen (name) values ('Kassenprüfer') returning id`;
+  const [ug] = await sql`insert into tco.kal_gruppen (name, parent_id) values ('Ersatzprüfer', ${g.id}) returning id`;
+  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr) values (${g.id}, 'K1'), (${g.id}, 'K4'), (${ug.id}, 'K2')`;
   const b = (nr: string, konto: string, pos: number, tag: string, text: string, soll: number | null, haben: number | null) =>
     sql`insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, soll, haben)
         values (${nr}, ${konto}, ${pos}, ${J}, ${Number(tag.slice(0, 2))}, ${`${J}-${tag}`}, ${text}, ${soll ?? haben}, ${soll}, ${haben})`;
@@ -69,8 +74,8 @@ test('Prüfung anlegen: je Jahr eine, Prüfer aus dem Mitgliederstamm, Salden de
   assert.deepEqual([r.body.pruefungen, r.body.jahre, r.body.darf_pruefen], [[], [J], true]);
   assert.match((await admin('POST', KP, { jahr: J + 2 })).body.message, /noch nicht begonnen/);
   assert.match((await admin('POST', KP, { jahr: J, pruefer_adrnr: ['K1', 'GIBTSNICHT'] })).body.message, /nicht gefunden: GIBTSNICHT/);
-  r = await admin('GET', `${KP}/mitglieder?q=rüfer`);
-  assert.deepEqual(r.body.map((m: any) => [m.adrnr, m.name]), [['K1', 'Paula Rüfer']]);
+  assert.deepEqual(r.body.pruefer_gruppe, { name: 'Kassenprüfer', personen: [{ adrnr: 'K2', name: 'Karl Ontrolle' }, { adrnr: 'K1', name: 'Paula Rüfer' }] });
+  assert.match((await admin('POST', KP, { jahr: J, pruefer_adrnr: ['K1', 'K3'] })).body.message, /Nicht in der Gruppe „Kassenprüfer“: Frieda Fremd/);
   r = await admin('POST', KP, { jahr: J, pruefer_adrnr: ['K1'] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   id = r.body.id;
@@ -155,6 +160,17 @@ test('Prüfen, Feststellungen, Abschluss nur bei vollständiger Prüfung; danach
   assert.equal((await admin('PUT', `${KP}/${id}`, { pruefer_adrnr: ['K1', 'K2'], datum: `${J + 1}-02-01`, bericht: 'Die Belege lagen vollständig vor.' })).status, 200);
   assert.match((await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'OHNE', entlastung: true })).body.message, /noch nicht geprüft/);
   assert.equal((await lesen()).pruefer, 'Paula Rüfer, Karl Ontrolle');
+  // Wer eingetragen ist, bleibt es auch ohne die Gruppe (Bericht früherer Jahre); neu eintragen und vorschlagen geht nur mit ihr
+  await sql`delete from tco.kal_gruppe_mitglieder where adrnr = 'K2'`;
+  const kopf = { datum: `${J + 1}-02-01`, bericht: 'Die Belege lagen vollständig vor.' };
+  assert.equal((await admin('PUT', `${KP}/${id}`, { pruefer_adrnr: ['K1', 'K2'], ...kopf })).status, 200);
+  assert.deepEqual((await admin('GET', KP)).body.pruefer_vorschlag.map((p: any) => p.adrnr), ['K1']);
+  assert.match((await admin('PUT', `${KP}/${id}`, { pruefer_adrnr: ['K1', 'K3'], ...kopf })).body.message, /Nicht in der Gruppe/);
+  // die Gruppe wird auch umbenannt gefunden: über die Portalrolle Kassenprüfer
+  await sql`insert into core.roles (id, name) values ('TCO_KASSENPRUEFER', 'Kassenprüfer') on conflict do nothing`;
+  await sql`insert into tco.gruppe_portalrollen (gruppe_id, role_id) select id, 'TCO_KASSENPRUEFER' from tco.kal_gruppen where name = 'Kassenprüfer'`;
+  await sql`update tco.kal_gruppen set name = 'Revision' where name = 'Kassenprüfer'`;
+  assert.deepEqual((await admin('GET', KP)).body.pruefer_gruppe, { name: 'Revision', personen: [{ adrnr: 'K1', name: 'Paula Rüfer' }] });
 
   const belege = (await lesen()).belege as Beleg[];
   const [erster, ...rest] = belege;
