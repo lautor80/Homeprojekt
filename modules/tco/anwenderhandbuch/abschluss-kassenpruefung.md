@@ -21,19 +21,20 @@ Du findest beide Apps im Menü unter **Finanzen**. Beide lesen die Buchhaltung n
 | Kopf rechts | Geschäftsjahr, **PDF erzeugen**, Neu berechnen (Pfeile) |
 | Umschalter | **Baumansicht** (aufklappbar) oder **Tabellenansicht** (alles in einer Liste); in der Baumansicht **Alle aufklappen** und **Alle zuklappen** |
 | **Jahresergebnis** | **Einnahmen gesamt**, **Ausgaben gesamt**, **Ergebnis**, **Zeitraum** |
-| **Prüfung Soll = Haben** | Ergebnis gegen die Veränderung von Konten, Kasse und Darlehen (siehe unten) |
+| **Konten, Kasse und Darlehen zum Gewinn** | Anfangs- und Endbestand je Konto, darunter der Saldo zum Gewinn (siehe unten) |
 | **Tätigkeitsbereiche und Konten** | ideeller Bereich, Vermögensverwaltung, Zweckbetrieb, wirtschaftlicher Geschäftsbetrieb – je mit **Einnahmen**, **Ausgaben** und **Saldo**; aufgeklappt die Konten |
 | **Überschussrechnung** | das Jahr mit zwei Vorjahren: Einnahmen und Ausgaben je Bereich, **Überschuss / Fehlbetrag** und die Gesamtzeilen |
-| **Bankkonten – Anfangs- und Endbestand** | je Geldkonto Anfangsbestand, Endbestand, **Veränderung** und **Herkunft Anfangsbestand** |
 | **Anlagevermögen und Abschreibungen** | der Anlagenspiegel (siehe unten) |
 
 Grün = Überschuss, rot = Fehlbetrag. Welches Konto zu welchem Bereich gehört, steht im [Kontenstamm](kapitel:tco-konten-produkte).
 
-### Prüfung Soll = Haben
+### Konten, Kasse und Darlehen zum Gewinn
 
-![Prüfung Soll = Haben: Ergebnis, Veränderung der Konten, Differenz und die unvollständige Buchung (Testdaten)](bilder/abschluss-soll-haben.png)
+![Aufstellung je Konto, Kasse und Darlehen mit Anfangs- und Endbestand, Gewinn und Saldo (Testdaten)](bilder/abschluss-soll-haben.png)
 
-Das **Ergebnis** muss so hoch sein wie die **Veränderung Konten, Kasse, Darlehen**. Grün **stimmt** heißt: Alles ist vollständig gebucht. Bei einer Differenz stehen darunter die Buchungen, bei denen Soll und Haben nicht gleich hoch sind. Mit Zugriff auf die FI-Belege öffnet ein Klick auf die Nummer den Buchungssatz. Stornierte Buchungen erscheinen nicht. Dieselbe Prüfung steht in der **Kassenprüfung**.
+Die Aufstellung zeigt jedes Konto, die Kasse und jedes Darlehen mit **Anfangsbestand 01.01.**, **Endbestand 31.12.** und **Veränderung**. Unter dem Kontonamen steht, woher der Anfangsbestand stammt. Darlehen sind negativ, eine Tilgung ist deshalb eine positive Veränderung.
+
+Darunter steht der **Gewinn** und der **Saldo (Gewinn − Veränderung)**. Er **muss 0,00 € sein**. Ist er das nicht, stehen darunter die Buchungen, bei denen Soll und Haben nicht gleich hoch sind. Mit Zugriff auf die FI-Belege öffnet ein Klick auf die Nummer den Buchungssatz. Stornierte Buchungen erscheinen nicht. Dieselbe Aufstellung steht in der **Kassenprüfung** und im **Prüfbericht**.
 
 So zählen Rückzahlungen: Eine Erstattung auf einem Ausgabenkonto **mindert die Ausgaben**, eine Rückzahlung auf einem Einnahmekonto **mindert die Einnahmen**. Ein Konto kann dadurch einen negativen Betrag zeigen. Ausnahme ist das Konto 8012: Dort zählt nur die Habenseite.
 
@@ -86,9 +87,9 @@ Knöpfe: **Prüfer, Datum, Bericht** (mit freiem Text für den Prüfbericht), **
 
 Der Haken übernimmt den Endbestand als „laut Auszug“, wenn er übereinstimmt. Bei einer Abweichung trägst du den Wert ein und klickst **Sichern**. Das Pfeilsymbol über der Tabelle liest die Salden neu aus der Buchhaltung (eingetragene Auszugswerte bleiben).
 
-### Prüfung Soll = Haben
+### Konten, Kasse und Darlehen zum Gewinn (Kassenprüfung)
 
-Zeigt wie im Jahresabschluss, ob das Ergebnis des Jahres zur Veränderung der Konten passt, und nennt unvollständige Buchungen. Eine Differenz hältst du als Feststellung fest.
+Dieselbe Aufstellung wie im Jahresabschluss: jedes Konto mit Anfangs- und Endbestand, darunter der Gewinn und der Saldo, der 0,00 € sein muss. Sie rechnet immer mit den aktuellen Buchungen. Einen anderen Saldo hältst du als Feststellung fest.
 
 ### Stichprobe der Belege
 
@@ -228,12 +229,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** **Prüfbericht**.
 - **Wer darf:** alle mit *ansehen*.
-- **Danach:** PDF mit Beständen, Stichprobe, Kassenstürzen, Feststellungen, Stellungnahmen, Ergebnis und Bestätigungen, zum Drucken oder Ablegen.
+- **Danach:** PDF mit Beständen, Aufstellung der Konten zum Gewinn, Stichprobe, Kassenstürzen, Feststellungen, Stellungnahmen, Ergebnis und Bestätigungen, zum Drucken oder Ablegen.
 
 ## Gut zu wissen
 
 - Vor der Prüfung sollten alle Kontoauszüge importiert und die Perioden in den [FI-Belegen](kapitel:tco-fi-belege) abgeschlossen sein.
-- Der Anfangsbestand eines Jahres ist der Endbestand des Vorjahres; die Spalte **Herkunft Anfangsbestand** zeigt, woher er stammt.
+- Der Anfangsbestand eines Jahres ist der Endbestand des Vorjahres; in der Aufstellung zum Gewinn steht unter jedem Konto, woher er stammt.
 - Eine abgeschlossene Prüfung lässt sich mit **Wieder öffnen** korrigieren; die Bestätigungen gelten dann neu.
 
 ## Wenn etwas nicht klappt
@@ -241,6 +242,6 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Problem | Lösung |
 | --- | --- |
 | Der Endbestand weicht vom Kontoauszug ab. | Fehlende oder doppelte Buchungen in den FI-Belegen suchen (Bankimport mit **Differenz zur Bank**). |
-| **Prüfung Soll = Haben** zeigt eine Differenz. | Die genannte Buchung in den FI-Belegen öffnen und mit [Kontierung ändern](kapitel:tco-fi-belege) das fehlende Gegenkonto ergänzen; ist die Periode abgeschlossen, sie vorher öffnen. Ohne genannte Buchung Kennzahlen im Kontenstamm und Anfangsbestände prüfen. |
+| Der **Saldo** zum Gewinn ist nicht 0,00 €. | Die genannte Buchung in den FI-Belegen öffnen und mit [Kontierung ändern](kapitel:tco-fi-belege) das fehlende Gegenkonto ergänzen; ist die Periode abgeschlossen, sie vorher öffnen. Ohne genannte Buchung Kennzahlen im Kontenstamm und Anfangsbestände prüfen. |
 | Ein Konto steht im falschen Tätigkeitsbereich. | Im Kontenstamm den Bereich des Kontos ändern und neu berechnen. |
 | Ein Kassenprüfer kann nicht bestätigen. | Er braucht einen eigenen Portalzugang und muss als Prüfer eingetragen sein. |

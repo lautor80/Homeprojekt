@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { feld } from '@core/components/Varianten';
 import {
-  BusyIndicator, Button, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select, Text,
+  BusyIndicator, Button, Label, Link, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select, Text,
 } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
@@ -10,7 +11,8 @@ import { Attribute, Attributes } from '@core/components/Attributes';
 import { Section } from '@core/components/Section';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { useKlein } from '@core/geraet';
-import { useFunktion } from '@core/session';
+import { useCan, useFunktion } from '@core/session';
+import type { Abgleich } from '../abschluss/typen';
 import { TCO, dat, eur } from '../util';
 import { BalkenDiagramm, ErgebnisDiagramm, VerlaufDiagramm } from './Diagramme';
 import { FolienEcke, ZurFolie, type ZurFolieInfo } from '../folien/ZurFolie';
@@ -51,6 +53,8 @@ interface Uebersicht {
   einnahmen: KontoWert[]; ausgaben: KontoWert[]; liquiditaet: Liquiditaet; info: string | null;
   /** Ergebnis je Profit-Center (Kontenstamm) */
   profitcenter?: ProfitCenter[];
+  /** Gewinn gegen die Veränderung aller Konten, Kasse und Darlehen */
+  abgleich: Pick<Abgleich, 'ergebnis' | 'geld' | 'differenz' | 'stimmt'>;
 }
 interface Auswahl { jahre: number[]; geldkonten: { konto: string; name: string }[] }
 interface Verlauf { jahr: number; monat: number; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen?: number }
@@ -71,6 +75,8 @@ export function Finanz() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const klein = useKlein();
+  const navigate = useNavigate();
+  const darfAbschluss = useCan()('tco.abschluss:display');
   // „Zur Folie“ an Kacheln, Karte und Top-5-Tabelle: Katalog-Inhalte (Live-Daten zum Sitzungsjahr), nur mit eingeschalteter Funktion
   const folienAn = useFunktion()('tco.finanz.praesentation');
   const zf = (typ: 'KENNZAHL' | 'TABELLE', schluessel: string, titel: string): ZurFolieInfo | null => (folienAn ? { typ, schluessel, titel, quelle: Q } : null);
@@ -159,9 +165,9 @@ export function Finanz() {
               </FolienEcke>
             </div>
 
-            <MessageStrip design="Information" hideCloseButton>
-              Abgleich Geldkonten: Anfangsbestand {eur(e.geld_ab)}, Kontostand {eur(e.geld_eb)}, Veränderung {eur(e.geld_delta)}. Gewinn {eur(e.gewinn)} –
-              Differenz {eur(e.differenz)} (Tilgungen, Geldtransit, durchlaufende Posten).
+            <MessageStrip design={d.abgleich.stimmt ? 'Positive' : 'Critical'} hideCloseButton>
+              Gewinn {eur(d.abgleich.ergebnis)}, Veränderung von Konten, Kasse und Darlehen {eur(d.abgleich.geld)}: {d.abgleich.stimmt ? 'stimmt.' : `Saldo ${eur(d.abgleich.differenz)}.`}
+              {darfAbschluss && <> <Link onClick={() => navigate('/tco/abschluss')}>Aufstellung je Konto im Jahresabschluss</Link></>}
             </MessageStrip>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))', gap: 'var(--portal-gap, 1rem)', alignItems: 'start' }}>
