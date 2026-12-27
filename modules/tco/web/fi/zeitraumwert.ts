@@ -10,3 +10,8 @@ export function zeitraumAusWert(wert: string | null | undefined): [string, strin
   const m = /^\s*(\d{4}-\d{2}-\d{2})\s*[–—-]\s*(\d{4}-\d{2}-\d{2})\s*$/.exec(wert ?? '');
   return m ? [m[1], m[2]] : null;
 }
+
+/** Vorbelegung der Kontoblätter aus der Liste: ein Zeitraum innerhalb eines Monats → dieser Monat, sonst das ganze Jahr des Zeitraumendes */
+export function blattStart(von: string, bis: string, konto: string): { jahr: number; monat: number | null; konto: string } {
+  return { jahr: Number(bis.slice(0, 4)) || new Date().getFullYear(), monat: von.slice(0, 7) === bis.slice(0, 7) ? Number(bis.slice(5, 7)) || null : null, konto };
+}

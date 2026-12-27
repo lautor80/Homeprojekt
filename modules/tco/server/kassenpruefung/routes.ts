@@ -25,6 +25,7 @@ import { bestaetigungLink, dankMail } from './regeln.js';
  *
  * Die Prüfung liest die Buchhaltung nur; sie bucht und ändert dort nichts.
  */
+import { kontoblattRoutes } from '../fi/kontoblatt-routes.js';
 import { kassensturzLesen } from '../fi/kassensturz.js';
 import { kassensturzDatei, kassensturzPdf } from '../fi/kassensturz-pdf.js';
 
@@ -41,6 +42,8 @@ export async function kassenpruefungRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_KP.display) };
   const pruefen = { preHandler: requireAuth(P_KP.pruefen) };
   const rechte = (req: FastifyRequest) => ({ darf_pruefen: can(req, P_KP.pruefen), darf_stellung: can(req, P_KP.stellung) });
+
+  kontoblattRoutes(app, '/kassenpruefung', P_KP.display);
 
   app.get('/kassenpruefung', lesen, async (req) => ({ ...(await uebersicht(DB)), ...rechte(req) }));
   app.post('/kassenpruefung', pruefen, async (req) => {

@@ -262,3 +262,23 @@ test('Kontoauszüge: auf eine Buchung gezogen, erkannt, geprüft und abgelegt; E
   await expect(page.locator('.fi-n__detail')).toContainText('Gutschrift Überweis. (40)');
   await expect(page.locator('.fi-n__detail ui5-button', { hasText: 'Kontoauszug genügt' })).toBeVisible();
 });
+
+test('Kontoblätter: Zeitraum und Konten wählen, PDF öffnet sich und führt zurück zur Auswahl', async ({ page }) => {
+  await vorbereiten(page);
+  await ansicht(page, 'bisher');
+  await page.route('**/api/m/tco/fi/kontoblaetter?*', (r) => r.fulfill({ json: { jahre: [2026], konten: [
+    { konto: '1200', name: 'Volksbank', gruppe: '1 · Bank-, Kassen- und Kreditkonten', posten: 4 }, { konto: '8003', name: 'Hallenmiete', gruppe: '3 · Erlöskonten', posten: 3 }] } }));
+  await page.setViewportSize({ width: 1900, height: 950 });
+  await page.goto('/tco/fi');
+  await page.getByRole('button', { name: 'Kontoblätter' }).first().click();
+  const dialog = page.locator('ui5-dialog[header-text="Kontoblätter als PDF"]');
+  await expect(dialog.locator('#fi-kb-konten')).toBeVisible();
+  await dialog.getByRole('radio', { name: /Ausführlich/ }).click();
+  const anfrage = page.waitForRequest((r) => r.url().includes('/fi/kontoblaetter/pdf'));
+  await dialog.getByRole('button', { name: 'PDF anzeigen' }).click();
+  expect((await anfrage).url()).toMatch(/konten=1200&fassung=ausfuehrlich/);
+  const pdf = page.locator('ui5-dialog[open]').filter({ has: page.getByRole('button', { name: 'Herunterladen' }) });
+  await expect(pdf).toBeVisible();
+  await pdf.getByRole('button', { name: 'Schließen' }).click();
+  await expect(dialog.getByRole('button', { name: 'PDF anzeigen' })).toBeVisible();
+});

@@ -16,4 +16,6 @@ fertig (Menü **Finanzen → Kassenprüfung**, `/tco/kassenpruefung`; Migration 
 
 **Prüfbericht (PDF)** im Vereinslayout: Kopf mit Jahr, Prüfern, Datum und Ergebnis, Bestände mit Differenz, Stichprobe mit Ergebnis je Beleg, Feststellungen mit Stellungnahme, freier Berichtstext, Empfehlung zur Entlastung und Unterschriftenzeile – für den Tagesordnungspunkt „Bericht der Kassenprüfer“ der Generalversammlung.
 
+**Kontoblätter (PDF)** (27.12.2026): Knopf **Kontoblätter** im Kopf, dieselbe Ausgabe wie in den FI-Belegen mit dem Recht `tco.kassenpruefung:display`, siehe [FI-Belege](fi-belege.md).
+
 Rechenregeln als reine Funktionen in `modules/tco/server/kassenpruefung/regeln.ts` (`stichprobeWaehlen`, `bestandStimmt`, `anfangStimmt`, `abschlussFehler`). Ausbau 09.12.2026: Migration `174_kassenpruefung_ausbau.sql` (Prüfer als Mitgliedsnummern, Anfangsbestand, Konto-Eigenschaft `fikonten.zufallsstichprobe`). Tests: `server/test/tco_kassenpruefung_regeln.test.ts` (Logik), `server/test/tco_kassenpruefung.test.ts` (Datenbank).

@@ -15,6 +15,8 @@ import { MitgliedWahl } from '../fi/FiUeberweisung';
 import { SollHaben } from '../abschluss/SollHaben';
 import type { Abgleich } from '../abschluss/typen';
 import { BelegeDialog } from '../fi/FiDialoge';
+import { KontoblattDialog } from '../fi/FiKontoblatt';
+import '../fi/fi.css';
 
 /**
  * Finanzen → Kassenprüfung: je Geschäftsjahr eine Prüfung. Die Kassenprüfer gleichen die Bestände der Geldkonten mit Auszug
@@ -57,6 +59,7 @@ export function Kassenpruefung() {
   const [stichprobe, setStichprobe] = useState({ groesste: '5', zufall: '15', nummer: '' });
   const [fest, setFest] = useState<{ text: string; schwere: 'HINWEIS' | 'MANGEL' }>({ text: '', schwere: 'HINWEIS' });
   const [pdf, setPdf] = useState(false);
+  const [blatt, setBlatt] = useState(false);
   const [sturzPdf, setSturzPdf] = useState<Kassensturz | null>(null);
   const [loeschen, setLoeschen] = useState(false);
   const [dokumente, setDokumente] = useState<string | null>(null);
@@ -88,6 +91,7 @@ export function Kassenpruefung() {
                )}
                {u.darf_pruefen && u.jahre.length > 0 && <Button icon="add" design={u.pruefungen.length ? 'Default' : 'Emphasized'} onClick={() => setNeu({ jahr: u.jahre[0], pruefer: u.pruefer_vorschlag })}>Neue Prüfung</Button>}
                {d && <Button icon="pdf-attachment" onClick={() => setPdf(true)}>Prüfbericht</Button>}
+               {d && <Button icon="pdf-attachment" tooltip="Alle Einzelposten je Konto nach Buchungsdatum als PDF" onClick={() => setBlatt(true)}>Kontoblätter</Button>}
              </> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {!u ? (error ? null : <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : !d ? (
@@ -324,6 +328,7 @@ export function Kassenpruefung() {
       {/* Dokumente wie in FI Belege – hier nur ansehen */}
       <BelegeDialog internenr={dokumente} edit={false} onClose={() => setDokumente(null)} onChanged={() => undefined} />
       {sturzPdf && <PdfDialog url={`${KP}/kassensturz/${sturzPdf.id}/pdf`} title={`Kassensturz ${sturzPdf.konto} ${dat(sturzPdf.stichtag)}`} filename={`Kassensturz_${sturzPdf.konto}_${sturzPdf.stichtag}.pdf`} onClose={() => setSturzPdf(null)} />}
+      {blatt && d && <KontoblattDialog basis={KP} start={{ jahr: d.jahr }} onClose={() => setBlatt(false)} />}
       {pdf && d && <PdfDialog url={`${KP}/${d.id}/pdf`} title={`Bericht der Kassenprüfer ${d.jahr}`} filename={`Bericht der Kassenprüfer ${d.jahr}.pdf`} onClose={() => setPdf(false)} />}
     </AppPage>
   );

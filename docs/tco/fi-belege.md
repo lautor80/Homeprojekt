@@ -59,6 +59,19 @@ Die Zeile auf dem Geldkonto wandert auf das neue Konto (Kennzahl BA/BK), die Geg
 
 Neben dem Code steht, **was im QR-Code hinterlegt ist** (Empfänger, IBAN, ggf. BIC, Betrag, Verwendungszweck, Art SEPA-Überweisung – sonst nichts). Zahlungsdaten nur mit `tco.bankdaten:display`; Belege, die nicht über den Upload des Portals kamen, haben keinen bekannten Einreicher.
 
+## Kontoblätter als PDF
+
+Torsten, 27.12.2026: alle Einzelposten nach Konto und Buchungsdatum als PDF, beide gezeigten Fassungen wählbar, in FI-Belegen und Kassenprüfung,
+für Geschäftsjahr oder Monat und einzelne oder alle Konten.
+
+- `modules/tco/server/fi/kontoblatt.ts` (Daten; `blaetterBilden` ohne Datenbank), `kontoblatt-pdf.ts` (Fassungen `kompakt` hoch, `ausfuehrlich` quer),
+  `kontoblatt-routes.ts`: `GET <basis>/kontoblaetter` (Jahre, Konten mit Anzahl Posten) und `GET <basis>/kontoblaetter/pdf?jahr=&monat=&konten=&fassung=`.
+  `<basis>` ist `/fi` (Recht `tco.fi:display`) oder `/kassenpruefung` (`tco.kassenpruefung:display`). Dialog `modules/tco/web/fi/FiKontoblatt.tsx`.
+- Geldkonten beginnen mit dem Bestand (`anfangsbestand`/`kontostand`), alle anderen am 1. Januar bei null. Vorzeichen des Saldos wie im
+  Jahresabschluss (`kontoWert`). Konto 8012 zeigt anders als der Jahresabschluss auch seine Soll-Buchungen, denn gedruckt wird jede Zeile.
+- „Alle Konten“ heißt: Konten mit Buchungen im Zeitraum und Geldkonten mit Bestand. Nur dann prüft die Übersicht Soll = Haben.
+- Beleg: vorhanden (`fipapermap`), nicht nötig (`fi_kein_beleg`), fehlt; bei Stornos „–“. Test `server/test/tco_fi_kontoblatt.test.ts`.
+
 ## Kassensturz (Vereinskasse, Konto 1000)
 
 Torsten wollte am 21.12.2026 in den FI-Belegen eine Zählhilfe für den Kassensturz der Kasse (Konto 1000). Statt einer neuen Zählhilfe

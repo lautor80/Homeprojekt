@@ -18,7 +18,7 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf rechts | die Knöpfe **Neue Ansicht**, **Importieren**, **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Trefferqualität**, **Automatik**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
+| Kopf rechts | die Knöpfe **Neue Ansicht**, **Importieren**, **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Kontoblätter**, **Perioden**, **Trefferqualität**, **Automatik**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
 | Kopf links | Auswahl von **Buchungszeitraum** und **Konto**, Knopf **Go** |
 | Kopf ganz rechts | **Jahresanfang** und **Saldo aktuell** bei Geldkonten, sonst **Summe im Zeitraum** |
 | Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen**, Umschalter **Liste / T-Konten** |
@@ -166,7 +166,7 @@ Auf Handy und Tablet hochkant zeigt die Liste jede Buchung als **Karte**, nach T
 - **Karte**: oben der Buchungstext und der Betrag (grün herein, rot hinaus), darunter interne und externe Belegnummer und das **Gegenkonto** (antippen: Beleg einer früheren Zahlung übernehmen). Es folgen die Zusatzangaben (Storno, Projekt, Gegenkontierungen), die Rechnung bzw. die Auswahl **Rechnung zuordnen …** und die neueste Notiz.
 - **Knöpfe unten**: **n Belege** (grün mit, rot ohne Beleg) öffnet die Belege, daneben **Beleg zuordnen** und **Notizen** mit ihrer Zahl. Im Menü **…** stehen die übrigen Aktionen: T-Konten der Buchung, Beleg einer früheren Zahlung übernehmen, Mit Projekt verknüpfen und Stornieren.
 - Es erscheinen zunächst 100 Buchungen; **Weitere anzeigen** am Ende lädt die nächsten.
-- Im Kopf stehen am Handy nur **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Automatik** und die **Änderungshistorie**. Importieren, Geldkonto tauschen, Perioden und Trefferqualität findest du am Rechner oder Tablet.
+- Im Kopf stehen am Handy nur **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Kontoblätter**, **Automatik** und die **Änderungshistorie**. Importieren, Geldkonto tauschen, Perioden und Trefferqualität findest du am Rechner oder Tablet.
 
 Belege fotografierst du auf dem Handy im Dialog der Buchung (**n Belege**) mit **Scannen**. Dateien ziehen geht nur am Rechner. In der Anzeige **T-Konten** steht auf dem Handy das Datum kurz (TT.MM.) und der Buchungstext in einer eigenen Zeile darunter.
 
@@ -417,6 +417,30 @@ Wurde die Differenz schon gebucht, rechnet die Korrektur diese Buchung im Buchbe
 
 > Den Kassensturz sehen und ausführen nur Personen, die in FI buchen dürfen. Er steht für Kassenkonten zur Verfügung, die unter **Kasse und Konten ohne Bankdatei** freigegeben und im Kontenstamm Geldkonten sind.
 
+## Kontoblätter als PDF
+
+Ein Kontoblatt zeigt alle Einzelposten eines Kontos nach Buchungsdatum, mit Gegenkonto und laufendem Saldo. Du bekommst es im Vereinslayout zum Drucken, Ablegen oder Weitergeben.
+
+1. Klicke im Kopf auf **Kontoblätter**. In der neuen Ansicht steht der Eintrag **Kontoblätter als PDF** unter **Mehr**.
+2. Wähle das **Geschäftsjahr** und unter **Zeitraum** einen Monat oder **Ganzes Jahr**.
+3. Wähle unter **Konten** eines oder mehrere Konten. Lässt du das Feld leer, kommen alle Konten mit Buchungen in das PDF. Monat und Konto deiner Liste sind schon eingetragen.
+4. Wähle die **Fassung** und klicke auf **PDF anzeigen**. Im PDF-Fenster kannst du drucken und herunterladen. Mit **Schließen** kommst du zur Auswahl zurück.
+
+![Dialog Kontoblätter: Geschäftsjahr, Zeitraum, Konten und Fassung (Testdaten)](bilder/fi-kontoblatt-dialog.png)
+
+| Fassung | Was sie zeigt | Gut für |
+| --- | --- | --- |
+| **Kompakt** | Hochformat, ein Betrag mit Plus oder Minus, Konten direkt untereinander | schneller Überblick, wenig Papier |
+| **Ausführlich** | Querformat, Soll und Haben getrennt, Summe je Monat, bei aufgeteilten Buchungen jedes Gegenkonto mit Betrag (S = Soll, H = Haben), dazu ob ein Beleg vorhanden ist; jedes Konto beginnt auf einer neuen Seite | Kassenprüfung, Klärung einzelner Buchungen |
+
+![Kontoblatt kompakt: Übersicht der Konten, darunter Kasse und Bank (Testdaten)](bilder/fi-kontoblatt-kompakt.png)
+
+![Kontoblatt ausführlich: Soll, Haben, Saldo, Monatssummen und ein fehlender Beleg (Testdaten)](bilder/fi-kontoblatt-ausfuehrlich.png)
+
+Bei mehreren Konten steht vorn eine **Übersicht** mit Anfang, Soll, Haben und Ende. Druckst du alle Konten, prüft sie auch, ob Soll und Haben gleich sind.
+
+> Bank und Kasse beginnen mit ihrem **Anfangsbestand**. Einnahme- und Ausgabekonten fangen jedes Jahr bei null an; beim Monat steht dort der **Stand seit 01.01.** Bei Einnahmekonten erhöht eine Einnahme den Saldo, eine Erstattung mindert ihn.
+
 ## Teilzahlungen
 
 Teilzahlungen stehen direkt in der Zeile mit der zugeordneten Rechnung: In der Spalte **Rechnung** steht unter der Rechnungsnummer **Teilzahlung · offen …** (orange), **Überzahlung …** (blau) oder **bezahlt in n Zahlungen** (grün); eine Rechnung, die mit einer einzigen Zahlung bezahlt ist, bleibt ohne Zusatz. Der Mauszeiger auf der Nummer zeigt Gesamtbetrag, gezahlt und Anzahl der Zahlungen. Ein Klick auf die Rechnungsnummer öffnet **Zahlungen zu Rechnung …** mit Kunde, Gesamtbetrag, gezahlt, offen (oder Überzahlung) und jeder einzelnen Zahlung mit Beleg, Datum und Text. Im Dialog wird nichts geändert; er hilft beim Nachfassen offener Beträge. Siehe auch [Rechnungen verwalten](kapitel:tco-hallenabrechnung).
@@ -605,6 +629,11 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen, mit −/+ zählen bzw. den Vorschlag der letzten Zählung ändern (oder **Nur Summe eingeben**, **Liste leeren**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
 - **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*; **Differenz buchen** nur, wenn die manuelle Buchung eingeschaltet ist.
 - **Danach:** Ein Protokoll ist gespeichert, als PDF in Paperless abgelegt (sonst **In Paperless ablegen**) und erscheint unter **Frühere Kassenstürze** und in der Kassenprüfung; gebucht wird erst mit **Differenz buchen** (PDF als Beleg angehängt) und dem Buchen in der manuellen Buchung.
+
+### Kontoblätter als PDF
+- **So geht es:** **Kontoblätter** im Kopf (neue Ansicht: **Mehr**, **Kontoblätter als PDF**) → Geschäftsjahr, Zeitraum, Konten und Fassung wählen → **PDF anzeigen**.
+- **Wer darf:** alle, die die FI-Belege ansehen dürfen.
+- **Danach:** Das PDF öffnet sich zum Drucken oder Herunterladen. Gebucht oder abgelegt wird nichts.
 
 ### Kassensturz korrigieren
 - **So geht es:** nach dem Speichern **Korrigieren** oder unter **Frühere Kassenstürze** Eintrag aufklappen → **Korrigieren** → **Begründung** eintragen → **Korrigieren** → Anzahlen, Grund, gezählt von, Zeuge ändern → **Korrektur speichern**.
