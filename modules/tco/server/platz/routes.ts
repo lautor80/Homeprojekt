@@ -13,7 +13,7 @@ import { addTage } from '../format.js';
 import {
   aboAnlegen, aboBeenden, aboTermineLesen, aboTerminVerwaltungStornieren, massenAendern, abosLesen, aboVorschau, belegungLesen, benutzerListe, benutzerZuordnen, buchungsPersonen, einzelAendern, einzelAnlegen,
   einzelStornieren, aboTerminStornieren, hhmm, ichLesen, jetzt, meineLesen, platzLesen, platzLoeschen, plaetzeLesen, platzSpeichern, preisVon, regelnPruefen,
-  tagLesen, verwaltungAendern, verwaltungKopieren, verwaltungStornieren, zahlerVon, ARTEN, type Ich,
+  tagLesen, verwaltungAendern, verwaltungKopieren, verwaltungStornieren, ARTEN, type Ich,
 } from './logik.js';
 import { minuten, preiseLesen, preiswoche, preiszonen } from '../halle/preis.js';
 import { RHYTHMEN, serieBuchen, serienGruppen, verfuegbarkeit } from './serie.js';
@@ -53,11 +53,12 @@ import { buchungDetails } from './details.js';
 import { absageMelden, benachrichtigungSchema, bestaetigen as buchungBestaetigen, cfgLesen as benachrichtigungLesen, cfgSichern as benachrichtigungSichern, KANAELE, meineIcs, still } from './benachrichtigung.js';
 import { sperren as platzSperren, sperreVorschau } from './sperre.js';
 import { angebotAus, angebotLesen, angebotSichern, FELD, MAX_JE_WOCHE, TAGESZEITEN } from './angebot.js';
-import { freieZeiten, freiPruefen, vormerken, vormerkungenLesen, vormerkungLoeschen } from './frei.js';
+import { erreichbar, freieZeiten, freiPruefen, nachruecken, vormerken, vormerkungenLesen, vormerkungLoeschen, wartelisteStand } from './frei.js';
 import { buchungssperreLesen, mahnVorkasseLesen } from '../mahnung/lauf.js';
 import { buchungZahlungAbbrechen } from '../zahlung/logik.js';
 import { rechnungPdfErzeugen } from '../halle/versand.js';
-import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
+import { hallenSperre } from './hallensperre.js';
+import { sperrText } from '../mahnung/logik.js';
 import { meineHallensaison, platzHinweise } from '../halle/auswertung.js';
 import { wtIndex } from '../halle/auswertung-regeln.js';
 import { mailTippfehler } from '../../../../server/src/lib/mailtippfehler.js';
@@ -115,27 +116,9 @@ async function ich(req: FastifyRequest): Promise<Ich> {
   return i;
 }
 
-/**
- * Buchungssperre aus dem Mahnwesen: Wer (bzw. für wen gebucht wird) angemahnte Rechnungen ab der Stufe mit dem Kennzeichen
- * „Buchungssperre“ offen hat, bucht keine neuen Hallenstunden – Freiplätze, Ändern und Stornieren bleiben möglich.
- * Dasselbe gilt, wenn der abweichende Zahler (Rechnungsempfänger) der Person gesperrt ist, für die gebucht wird.
- * platzId = null: Hallenbuchung ohne bestimmten Platz (Abo-Bewerbung). Ergebnis: Meldung bzw. null = darf buchen.
- */
-async function hallenSperre(i: Ich, platzId: number | null, fuer?: string | null): Promise<string | null> {
-  if (platzId !== null) {
-    const [pl] = await DB`select art from tco.plaetze where id = ${platzId}`;
-    if (pl?.art !== 'HALLE') return null;
-  }
-  const eigen = sperrText(await buchungssperreLesen(DB, [i.adrnr, fuer ?? '']));
-  if (eigen) return eigen;
-  // Die Rechnung geht an den abweichenden Zahler der Person, für die gebucht wird: Ist er gesperrt, wird auch auf seine
-  // Rechnung nicht mehr gebucht (sonst buchen Partner und Kinder eines gesperrten Zahlers weiter)
-  const zahler = await zahlerVon(DB, fuer || i.adrnr);
-  if (zahler && (await buchungssperreLesen(DB, [zahler.adrnr])).length) return sperrTextZahler(zahler.name);
-  return null;
-}
+/** Buchungssperre aus dem Mahnwesen (hallensperre.ts) als Fehler */
 async function hallenSperrePruefen(i: Ich, platzId: number | null, fuer?: string | null): Promise<void> {
-  const t = await hallenSperre(i, platzId, fuer);
+  const t = await hallenSperre(DB, i, platzId, fuer);
   if (t) throw new BusinessError(t, 403);
 }
 
@@ -512,19 +495,20 @@ export async function platzRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------------ Platz buchen (eigene Buchungen)
   /**
-   * „Sag mir, wenn frei wird“ (frei.ts): Nach allem, was eine Zeit frei machen kann – Storno, Verlegung, Abo-Ende, abgesagtes
-   * oder gelöschtes Training –, die Vormerkungen gleich prüfen (sonst spätestens der Job tco.platz.frei). Eine Stelle für alle Wege.
+   * Warteliste (frei.ts): Nach allem, was eine Zeit frei machen kann – Storno, Verlegung, Abo-Ende, abgesagtes
+   * oder gelöschtes Training –, die Zeit gleich dem Ersten der Warteliste anbieten (sonst spätestens der Job tco.platz.frei). Eine Stelle für alle Wege.
    */
   app.addHook('onResponse', async (req, reply) => {
     if (reply.statusCode >= 300 || !/\/platz\/(buchungen|admin\/(storno|abos\/|buchung\/|feste))/.test(req.routeOptions?.url ?? '')) return;
     // neue Buchungen machen nichts frei: nur Ändern, Löschen und die Storno-/Absage-Aktionen
-    if (req.method === 'PUT' || req.method === 'DELETE' || (req.method === 'POST' && /(storno|beenden|ausfall)$/.test(req.routeOptions?.url ?? ''))) still(() => freiPruefen(DB));
+    if (req.method === 'PUT' || req.method === 'DELETE' || (req.method === 'POST' && /(storno|beenden|ausfall)$/.test(req.routeOptions?.url ?? ''))) still(() => freiPruefen(DB, { sitzung: req.sitzung }));
   });
 
   app.get('/platz/tag', buchen, async (req) => {
     const i = await ich(req);
     const q = z.object({ datum }).parse(req.query);
     await vorkasseAufraeumen().catch((e) => req.log.warn({ err: e }, 'Vorkasse: Freigabe'));
+    await nachruecken({ nurAbgelaufene: true }).catch((e) => req.log.warn({ err: e }, 'Warteliste: Nachrücken'));
     const j = jetzt();
     const verwalten = can(req, P_PLATZ.verwalten);
     return {
@@ -532,11 +516,11 @@ export async function platzRoutes(app: FastifyInstance) {
       // für wen sich buchen lässt: ich und meine Familie – mit dem Namen, an den die Rechnung geht (Person oder ihr abweichender Zahler)
       personen: await buchungsPersonen(DB, i),
       rechte: { verwalten },
-      // belegte Zeit vormerken („Sag mir, wenn frei wird“) – aus, wenn der Verein die Nachricht abgeschaltet hat
+      // belegte Zeit: auf die Warteliste („Sag mir, wenn frei wird“) – aus, wenn der Verein die Nachricht abgeschaltet hat
       vormerken: (await benachrichtigungLesen(DB)).frei !== 'aus',
       angebote: (await benachrichtigungLesen(DB)).angebot !== 'aus',
       // Buchungssperre aus dem Mahnwesen (nur Hallenplätze)
-      buchungssperre: await hallenSperre(i, null),
+      buchungssperre: await hallenSperre(DB, i, null),
       // Halle verschlossen (#11): Hinweis, wenn am Tag kein Hallenschlüssel ausgegeben ist
       hallenhinweis: (await hatSchluessel(DB, i.adrnr, q.datum)) ? null : HALLE_HINWEIS,
       // Preisklassen einer Einzelbuchung im Tagesverlauf (farbiger Strich neben der Uhrzeit)
@@ -601,18 +585,37 @@ export async function platzRoutes(app: FastifyInstance) {
      where (${entwurf} or status <> '1') and status <> '7' and (adrnr = ${i.adrnr} or (${i.kunde} <> '' and upper(trim(kunde)) = ${i.kunde}))
        ${rgnr ? DB`and rgnr_txt = ${rgnr}` : DB``}
      order by jahr desc, rgnr desc`;
-  // ------------------------------------------------------------------ Vormerken und freie Zeit suchen (frei.ts)
+  // ------------------------------------------------------------------ Warteliste und freie Zeit suchen (frei.ts)
   const zeit = z.string().regex(/^\d{2}:\d{2}$/);
-  app.get('/platz/vormerkungen', buchen, async (req) => ({ liste: await vormerkungenLesen(DB, (await ich(req)).benutzerId) }));
+  const wunschzeit = z.object({ platz_id: z.coerce.number().int().positive(), datum, von: zeit, bis: zeit });
+  app.get('/platz/vormerkungen', buchen, async (req) => {
+    const i = await ich(req);
+    await nachruecken({ nurAbgelaufene: true }).catch((e) => req.log.warn({ err: e }, 'Warteliste: Nachrücken'));
+    return { liste: await vormerkungenLesen(DB, i.benutzerId) };
+  });
+  /** vor dem Eintragen: wie viele zu dieser Zeit schon warten, nach welchen Regeln angeboten wird und ob mich die Nachricht erreicht */
+  app.get('/platz/vormerkungen/stand', buchen, async (req) => {
+    const i = await ich(req);
+    const e = wunschzeit.parse(req.query);
+    const c = await benachrichtigungLesen(DB);
+    return {
+      wartende: await wartelisteStand(DB, i.benutzerId, e), erreichbar: await erreichbar(DB, i.benutzerId, c),
+      frist: c.warteliste_frist, kurz: Math.min(c.warteliste_kurz, c.warteliste_frist), alle_stunden: c.warteliste_alle_stunden,
+    };
+  });
   app.post('/platz/vormerkungen', buchen, async (req) => {
     const i = await ich(req);
-    const e = z.object({ platz_id: z.coerce.number().int().positive(), datum, von: zeit, bis: zeit, jeder_platz: z.boolean().default(false) }).parse(req.body);
+    const e = wunschzeit.extend({ jeder_platz: z.boolean().default(false) }).parse(req.body);
+    await hallenSperrePruefen(i, e.platz_id);
     return { text: await change(req, (tx) => vormerken(tx, i, e), { action: 'PLATZ_VORMERKEN', reason: `${e.datum} ${e.von}–${e.bis}` }) };
   });
   app.delete('/platz/vormerkungen/:id', buchen, async (req) => {
     const i = await ich(req);
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
-    return { text: await change(req, (tx) => vormerkungLoeschen(tx, i.benutzerId, id), { action: 'PLATZ_VORMERKEN', reason: `löschen ${id}` }) };
+    const text = await change(req, (tx) => vormerkungLoeschen(tx, i.benutzerId, id), { action: 'PLATZ_VORMERKEN', reason: `löschen ${id}` });
+    // war es ein laufendes Angebot, ist jetzt der Nächste dran
+    still(() => freiPruefen(DB));
+    return { text };
   });
   // Freie Stunden anbieten lassen (angebot.ts): nur für die eigene Person, nur nach eigenem Einschalten
   app.get('/platz/angebot', buchen, async (req) => ({ ...(await angebotLesen(DB, (await ich(req)).benutzerId)), tageszeiten: TAGESZEITEN, kanal: (await benachrichtigungLesen(DB)).angebot }));
@@ -626,12 +629,12 @@ export async function platzRoutes(app: FastifyInstance) {
     return { text: await change(req, (tx) => angebotAus(tx, i.benutzerId), { action: 'PLATZ_ANGEBOT', reason: 'ausschalten' }) };
   });
   app.post('/platz/suche', buchen, async (req) => {
-    await ich(req);
+    const { benutzerId } = await ich(req);
     const e = z.object({
       ab: datum, tage: z.coerce.number().int().min(1).max(31).default(7), wochentage: z.string().regex(/^[1-7]{0,7}$/).default(''),
       zeit_von: zeit, zeit_bis: zeit, dauer: z.coerce.number().int().min(15).max(480), art: z.enum(['ALLE', 'HALLE', 'FREI']).default('ALLE'),
     }).parse(req.body);
-    return freieZeiten(DB, e);
+    return freieZeiten(DB, e, jetzt(), benutzerId);
   });
 
   /** alle kommenden eigenen Termine als Kalenderdatei („In Kalender übernehmen“) */
@@ -810,10 +813,10 @@ export async function platzRoutes(app: FastifyInstance) {
     const bis = e.bis === '24:00' ? 1440 : minuten(e.bis);
     let fehler = regelnPruefen({ platz: p, datum: e.datum, von, bis }, false);
     // neue Buchung (nicht Ändern einer bestehenden): Buchungssperre aus dem Mahnwesen
-    if (!fehler && !e.bid) fehler = await hallenSperre(i, p.id, e.fuer);
+    if (!fehler && !e.bid) fehler = await hallenSperre(DB, i, p.id, e.fuer);
     if (!fehler) {
-      const b = (await belegungLesen(DB, [p], e.datum, e.datum, req.sitzung)).find((x) => (x.reserviert || x.bid !== e.bid) && x.von < bis && x.bis > von);
-      if (b) fehler = b.fest ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr: ${b.fest.bezeichnung}.` : b.abo ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr für ein Abo reserviert.` : b.reserviert ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr wird gerade von jemand anderem gebucht.` : `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr bereits belegt.`;
+      const b = (await belegungLesen(DB, [p], e.datum, e.datum, req.sitzung, i.benutzerId)).find((x) => (x.reserviert || x.bid !== e.bid) && x.von < bis && x.bis > von);
+      if (b) fehler = b.fest ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr: ${b.fest.bezeichnung}.` : b.abo ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr für ein Abo reserviert.` : b.warteliste ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr der Warteliste angeboten.` : b.reserviert ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr wird gerade von jemand anderem gebucht.` : `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr bereits belegt.`;
     }
     const preis = preisVon(p, e.datum, von, bis, '1', await preiseLesen(DB));
     // Vorkasse (#558): nur für eine neue Buchung – maßgeblich ist der Buchende, auch wenn er für jemanden aus der Familie bucht
@@ -830,6 +833,8 @@ export async function platzRoutes(app: FastifyInstance) {
     const e = buchung.extend({ fuer: z.string().min(1).max(20).nullish(), online_zahlen: z.boolean().optional() }).parse(req.body);
     await hallenSperrePruefen(i, e.platz_id, e.fuer);
     await vorkasseAufraeumen().catch((x) => req.log.warn({ err: x }, 'Vorkasse: Freigabe'));
+    // gerade frei geworden und jemand wartet: die Warteliste geht vor
+    await nachruecken({ datum: e.datum, sitzung: req.sitzung }).catch((x) => req.log.warn({ err: x }, 'Warteliste: Nachrücken'));
     const r = await change(req, async (tx) => {
       const b = await einzelAnlegen(tx, i, e);
       // Vorkasse (#558): Erstkunden – die Stunde ist vorläufig reserviert, verbindlich erst mit der Zahlung
@@ -838,6 +843,8 @@ export async function platzRoutes(app: FastifyInstance) {
         ? { ...b, vorkasse, text: `${b.text.replace(/ gebucht/, ' vorläufig reserviert')} Bitte bis ${vorkasse.bis} Uhr bezahlen – sonst wird die Stunde wieder frei.` }
         : { ...b, vorkasse: null };
     }, { action: 'PLATZ_BUCHEN', reason: `${e.datum} ${e.von}–${e.bis}${e.fuer && e.fuer !== i.adrnr ? ` für ${e.fuer}` : ''}` });
+    // von einem Angebot der Warteliste nur einen Teil gebucht: der Rest geht an den Nächsten
+    still(() => freiPruefen(DB, { datum: e.datum, sitzung: req.sitzung }));
     // erst nach der Zahlung verbindlich: Bestätigung, Hallenwart-Nachricht und Schlüssel-Hinweis folgen nicht jetzt
     if (r.vorkasse) {
       // Nachricht „vorläufig reserviert – bitte bis … bezahlen“ (falls die Bezahlseite geschlossen wird)
@@ -861,6 +868,7 @@ export async function platzRoutes(app: FastifyInstance) {
     const { bid } = z.object({ bid: z.string().min(1) }).parse(req.params);
     const e = buchung.parse(req.body);
     await aendernPruefen(DB, bid);
+    await nachruecken({ datum: e.datum, sitzung: req.sitzung }).catch((x) => req.log.warn({ err: x }, 'Warteliste: Nachrücken'));
     const text = await change(req, (tx) => einzelAendern(tx, i, bid, e), { action: 'PLATZ_AENDERN', reason: bid });
     still(() => buchungBestaetigen(DB, { bid, datum: e.datum }, 'geaendert'));
     return { text };

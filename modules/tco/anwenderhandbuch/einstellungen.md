@@ -73,6 +73,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** wer *Online-Zahlung einrichten* darf (üblich: Kassenwart, Vorstand).
 - **Danach:** Betroffene reservieren eine Hallenstunde nur vorläufig und bezahlen sie sofort per SumUp bzw. PayPal; erst dann gilt die Buchung. Das Portal legt dabei die Rechnung an und bucht die Zahlung in FI wie „Jetzt bezahlen“. Nicht bezahlte Stunden gibt der Job **Online-Zahlungen prüfen** nach der Frist wieder frei – auch bei der freiwilligen Zahlung. Von der Pflicht ausgenommen sind Personen mit dem Kennzeichen *nie Vorkasse*, Abos sowie Buchungen durch Hallenwart oder Platzverwaltung. Die Übersicht **Vorkasse Hallenbuchungen** kennzeichnet freiwillige Zahlungen mit „freiwillig online“. Ohne eingerichteten Anbieter gilt keine Vorkasse; das Kapitel warnt dann.
 
+### Warteliste der Platzbuchung einstellen
+- **So geht es:** **Einstellungen → Tennishalle → Platzbuchung: Benachrichtigungen**, Abschnitt **Warteliste: Zeit ist frei geworden**: Weg der Nachricht wählen (*aus* = keine Warteliste). Mit dem Haken **der Reihe nach anbieten und so lange reservieren** legst du fest, wie viele Minuten jeder Zeit zum Buchen hat, wie viele es in den letzten 24 Stunden sind und ab wann alle gleichzeitig Bescheid bekommen. Dann **Sichern**.
+- **Wer darf:** wer die *Platzverwaltung* pflegt.
+- **Danach:** Gilt sofort für Halle und Freiplätze, laufende Angebote behalten ihre Frist. Ohne den Haken bekommen immer alle Wartenden gleichzeitig eine Nachricht, und wer zuerst bucht, bekommt den Platz.
+
 ### Zahlungseingang einer Vorkasse bestätigen
 - **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Liste **Vorkasse Hallenbuchungen**: bei einer Buchung mit **Zahlung offen bis …** **Zahlungseingang bestätigen**, im Dialog eine Begründung eintragen (z. B. „bar beim Hallenwart“) → **Bestätigen**.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf. Die Liste sehen alle mit *Online-Zahlungen ansehen*.

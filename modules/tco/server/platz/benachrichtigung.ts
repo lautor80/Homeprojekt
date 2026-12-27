@@ -10,6 +10,7 @@ import { mailtextFuellen } from '../mailtexte.js';
 import { PUSH } from '../push.js';
 import { DB, vereinLesen, type Db, type Verein } from '../verein.js';
 import { jetzt, minutenBis, QUELLE, wochentagText } from './logik.js';
+import { FRIST_MINDEST } from './warteliste-regeln.js';
 
 /**
  * Platz buchen → Benachrichtigungen an die Buchenden: Bestätigung (Kalendereintrag im Anhang), Erinnerung vor dem Termin,
@@ -38,8 +39,14 @@ export const benachrichtigungSchema = z.object({
   erinnerung_abo: z.boolean(),
   /** Verein storniert, verlegt oder sperrt den Platz */
   absage: kanal,
-  /** vorgemerkte Zeit ist frei geworden („Sag mir, wenn frei wird“, frei.ts); aus = kein Vormerken */
+  /** Warteliste: Zeit ist frei geworden und für den Empfänger reserviert bzw. für alle Wartenden frei (frei.ts); aus = keine Warteliste */
   frei: kanal,
+  /** Warteliste: Minuten je Angebot; 0 = alle Wartenden gleichzeitig benachrichtigen, nichts reservieren (warteliste-regeln.ts) */
+  warteliste_frist: z.coerce.number().int().min(0).max(1440).refine((n) => n === 0 || n >= FRIST_MINDEST, `Warteliste: Die Frist beträgt mindestens ${FRIST_MINDEST} Minuten.`),
+  /** … in den letzten 24 Stunden vor Buchungsschluss */
+  warteliste_kurz: z.coerce.number().int().min(FRIST_MINDEST).max(1440),
+  /** … in den letzten Stunden vor Buchungsschluss alle gleichzeitig */
+  warteliste_alle_stunden: z.coerce.number().int().min(0).max(48),
   /** freie Hallenstunden morgen – nur an Personen, die es selbst eingeschaltet haben (angebot.ts); aus = wird nicht angeboten */
   angebot: kanal,
   /** Vorkasse (#558): reserviert – bitte bezahlen, bezahlt und gebucht, verfallen, Zahlung zu spät (vorkasse-mail.ts) */
@@ -48,7 +55,8 @@ export const benachrichtigungSchema = z.object({
 export type Benachrichtigung = z.infer<typeof benachrichtigungSchema>;
 
 export const VORGABE: Benachrichtigung = {
-  bestaetigung: 'mail', aenderung: 'mail', erinnerung: 'push', erinnerung_stunden: 2, erinnerung_abo: false, absage: 'beide', frei: 'push_mail', angebot: 'push', vorkasse: 'mail',
+  bestaetigung: 'mail', aenderung: 'mail', erinnerung: 'push', erinnerung_stunden: 2, erinnerung_abo: false, absage: 'beide', frei: 'push_mail',
+  warteliste_frist: 120, warteliste_kurz: 30, warteliste_alle_stunden: 3, angebot: 'push', vorkasse: 'mail',
 };
 
 export async function cfgLesen(db: Db = DB): Promise<Benachrichtigung> {
@@ -130,12 +138,12 @@ export function terminIcs(v: Pick<Verein, 'name' | 'strasse' | 'plz_ort'>, t: Te
 // ---------------------------------------------------------------------------
 
 export type Anlass = 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage' | 'frei' | 'angebot' | 'vorkasse';
-const PUSH_ART: Record<Anlass, string> = {
+export const PUSH_ART: Record<Anlass, string> = {
   bestaetigung: PUSH.platzBuchung, aenderung: PUSH.platzBuchung, erinnerung: PUSH.platzErinnerung, absage: PUSH.platzAbsage, frei: PUSH.platzFrei, angebot: PUSH.platzAngebot,
   vorkasse: PUSH.platzBuchung,
 };
 
-async function hatPushGeraet(db: Db, benutzerId: string): Promise<boolean> {
+export async function hatPushGeraet(db: Db, benutzerId: string): Promise<boolean> {
   const [r] = await db`select exists (select 1 from core.push_geraete where user_id = ${benutzerId}) as ja`;
   return !!r?.ja;
 }

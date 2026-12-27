@@ -6,7 +6,7 @@ apps: /tco/platz-buchen
 fuer: Mitglieder, Hallennutzer, Hallenwart
 stand: 2026-12-27
 ---
-Hier buchst du Plätze in der Halle und auf der Freianlage, siehst deine Buchungen und Rechnungen und lässt dich benachrichtigen, wenn eine belegte Zeit frei wird.
+Hier buchst du Plätze in der Halle und auf der Freianlage, siehst deine Buchungen und Rechnungen und setzt dich auf die Warteliste, wenn deine Wunschzeit belegt ist.
 
 Du findest die App im Menü unter **Mein Bereich → Platz buchen**. Sie hat die Reiter **Kalender**, **Meine Buchungen** und **Abo-Bewerbung**.
 
@@ -22,7 +22,9 @@ Oben wählst du den Tag (**Vortag**, **Folgetag**, **Heute**) und mit **Freie Ze
 | --- | --- |
 | frei | antippen zum Buchen |
 | meine Buchung | deine eigene Buchung; antippen zum Ändern oder Stornieren |
-| belegt / Training / Sperrzeit | nicht buchbar; antippen zum Vormerken |
+| belegt / Training / Sperrzeit | nicht buchbar; antippen für die Warteliste |
+| Für dich reserviert bis … | du stehst auf der Warteliste und bist an der Reihe; antippen zum Buchen |
+| Warteliste, reserviert bis … | die Zeit ist gerade jemand anderem von der Warteliste angeboten; antippen, um dich dahinter einzutragen |
 | reserviert / wird gerade gebucht | jemand anderes ist gerade im Buchungsdialog |
 | vorbei / nicht buchbar | Vergangenheit oder außerhalb des Buchungsvorlaufs |
 
@@ -66,13 +68,41 @@ Kassenwart: Monatsrechnung erstellen
 Mitglied: Rechnung bezahlen
 ```
 
-## Freie Zeit suchen und vormerken
+## Freie Zeit suchen
 
 ![Dialog „Freie Zeit suchen“ mit Zeitraum, Wochentagen, Uhrzeit und Dauer; darunter die freien Zeiten je Tag](bilder/platz-buchen-freie-zeit.png)
 
 - **Freie Zeit suchen** im Kalender: Zeitraum, Wochentage, Uhrzeit und Dauer wählen, die Liste zeigt passende freie Zeiten. Antippen öffnet gleich die Buchung.
-- Ist deine Wunschzeit belegt, tippe sie an und merke sie vor. Wird sie frei, bekommst du eine Nachricht. Wer zuerst bucht, bekommt den Platz. Du kannst höchstens 5 Zeiten gleichzeitig vormerken.
+- Ist deine Wunschzeit belegt, setz dich auf die Warteliste (nächster Abschnitt).
 - Ist die Halle an diesem Wochentag zu manchen Stunden meist schon Tage vorher voll, steht über dem Kalender ein **Tipp**, z. B. „Montags ist die Halle 18–21 Uhr meist 5 Tage vorher voll“. Er kommt aus der Hallenauswertung der laufenden Saison (mindestens 85 % belegt) und wird einmal am Tag neu berechnet.
+
+## Warteliste: wenn deine Wunschzeit belegt ist
+
+![Warteliste: Eine frei gewordene Hallenstunde ist für dich reserviert, mit „Jetzt buchen“ und „Ablehnen“ (Testdaten)](bilder/platz-buchen-warteliste.png)
+
+Die Warteliste gibt es für die Halle und für die Freiplätze. Wird eine belegte Zeit frei, zum Beispiel weil jemand storniert, bekommt sie der Erste auf der Liste angeboten, danach der Nächste.
+
+1. Tippe im Kalender auf die belegte Zeit. Der Dialog zeigt, wie viele schon warten. Bei längeren Belegungen wählst du deine **Wunschzeit von** und **bis**.
+2. Tippe auf **Auf die Warteliste**. Deine **Position** steht unter **Meine Buchungen**.
+3. Bist du an der Reihe, bekommst du die Nachricht **Für dich reserviert: …** mit der Uhrzeit, bis wann du buchen kannst. So lange kann niemand anderes die Zeit buchen.
+4. Öffne **Platz buchen** und tippe oben auf **Jetzt buchen**. Der normale Buchungsdialog öffnet sich mit Preis und, falls nötig, Vorkasse. Passt es nicht mehr, tippe auf **Ablehnen**, dann kommt der Nächste schneller an die Reihe.
+
+![Dialog „Belegt – auf die Warteliste?“ mit Wunschzeit, Zahl der Wartenden und den Fristen (Testdaten)](bilder/platz-buchen-warteliste-dialog.png)
+
+| Wann wird die Zeit frei? | Was passiert |
+| --- | --- |
+| mehr als 24 Stunden vor Buchungsschluss | Jeder hat der Reihe nach 2 Stunden Zeit zum Buchen. |
+| in den letzten 24 Stunden | Jeder hat der Reihe nach 30 Minuten Zeit. |
+| in den letzten 3 Stunden | Alle Wartenden bekommen gleichzeitig Bescheid. Wer zuerst bucht, bekommt den Platz. |
+
+Nachts von 22 bis 7 Uhr läuft die Frist nicht. Die Zeiten sind Vorgaben, der Verein kann sie ändern.
+
+```ablauf
+Mitglied: storniert die Stunde
+Portal: reserviert sie für den Ersten der Warteliste
+Mitglied: Jetzt buchen oder Ablehnen
+Portal: ohne Buchung ist der Nächste dran
+```
 
 ## Platzampel
 
@@ -86,7 +116,7 @@ Wurde dein Termin wegen einer Platzsperre abgesagt und ist der Platz früher wie
 
 | Bereich | Was du dort machst |
 | --- | --- |
-| **Einzelbuchungen** | **Kommend** und **Vergangen**; kommende antippen zum Ändern, **Stornieren** mit Rückfrage (**Buchung stornieren**). Nach der Frist steht **Stornofrist abgelaufen**. Darunter deine Vormerkungen zum Löschen. |
+| **Einzelbuchungen** | **Kommend** und **Vergangen**; kommende antippen zum Ändern, **Stornieren** mit Rückfrage (**Buchung stornieren**). Nach der Frist steht **Stornofrist abgelaufen**. Darüber deine **Warteliste** mit deiner Position. |
 | **Abos** | deine festen Wochentermine. Mit dem Hinweis **Einzelabrechnung** stornierst du einzelne Termine selbst (**Termin stornieren**, Rückfrage **Abo-Termin stornieren**); bei **Rest der Saison – fester Betrag, eine Rechnung** geht das nicht. |
 | **Aktuelle Rechnung** | die laufende Rechnung mit allen Positionen; ist sie gestellt, öffnet **Rechnung öffnen** das PDF, und bei eingeschalteter Online-Zahlung bezahlst du sie gleich per SumUp bzw. PayPal |
 | **Frühere Rechnungen** | nach Jahren |
@@ -132,7 +162,7 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 
 - **So geht es:** Im **Kalender** auf deine Buchung tippen oder unter **Meine Buchungen → Einzelbuchungen → Kommend** die Buchung antippen. Im Dialog **Buchung ändern** Platz, Tag, **Beginn** oder **Dauer** anpassen und **Speichern**.
 - **Wer darf:** wer die Buchung angelegt hat (Recht *Platz buchen*, also jedes buchende Mitglied und jeder Hallennutzer), bis zur Stornofrist des Platzes.
-- **Danach:** Die Buchung gilt mit der neuen Zeit, der Preis wird neu berechnet. Du bekommst eine Bestätigung mit dem geänderten Kalendereintrag. Die alte Zeit ist sofort wieder frei; wer sie vorgemerkt hat, wird benachrichtigt.
+- **Danach:** Die Buchung gilt mit der neuen Zeit, der Preis wird neu berechnet. Du bekommst eine Bestätigung mit dem geänderten Kalendereintrag. Die alte Zeit ist sofort wieder frei; sie geht an die Warteliste.
 
 ### Reservieren und bezahlen (Vorkasse)
 
@@ -150,7 +180,7 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 
 - **So geht es:** Buchung öffnen wie beim Ändern, unten **Stornieren** wählen und die Rückfrage **Buchung stornieren** („… wirklich stornieren?“) mit **Stornieren** bestätigen. **Abbrechen** lässt die Buchung stehen.
 - **Wer darf:** wer die Buchung angelegt hat, bis zur Stornofrist des Platzes (steht im Buchungsdialog, z. B. „Ändern und Stornieren bis 24 Std. vor Beginn“). Danach, bei schon abgerechneten Buchungen und bei Abos storniert nur der Hallenwart oder Kassenwart in der [Platzverwaltung](kapitel:tco-platzverwaltung).
-- **Danach:** Die Stunde wird nicht berechnet und ist sofort frei. Du bekommst eine Stornobestätigung per E-Mail bzw. Push, je nach Einstellung (der Kalendereintrag wird abgesagt); wer die Zeit vorgemerkt hat, bekommt eine Nachricht. Rückgängig machen geht nicht, buche einfach neu. War die Buchung schon per Vorkasse bezahlt, lässt sie sich nicht mehr ändern, aber bis zur Stornofrist stornieren; der Kassenwart erstattet dir den Betrag.
+- **Danach:** Die Stunde wird nicht berechnet und ist sofort frei. Du bekommst eine Stornobestätigung per E-Mail bzw. Push, je nach Einstellung (der Kalendereintrag wird abgesagt); steht jemand auf der Warteliste, bekommt er sie zuerst angeboten. Rückgängig machen geht nicht, buche einfach neu. War die Buchung schon per Vorkasse bezahlt, lässt sie sich nicht mehr ändern, aber bis zur Stornofrist stornieren; der Kassenwart erstattet dir den Betrag.
 
 ### Abo-Termin stornieren (nur Einzelabrechnung)
 
@@ -158,17 +188,23 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - **Wer darf:** der Abonnent selbst, nur bei Abos mit **Einzelabrechnung** und bis zur Stornofrist. Bei Abos aus der Abo-Saison (fester Saisonbetrag) und bei **Abrechnung als Serie** geht das nicht: dann sagt der Vorstand bzw. Hallenwart den Termin ab.
 - **Danach:** Nur dieser eine Termin entfällt und wird nicht berechnet, das Abo bleibt bestehen. Du bekommst eine Stornobestätigung; die Stunde ist für andere frei.
 
-### Belegte Zeit vormerken
+### Auf die Warteliste setzen
 
-- **So geht es:** Im Kalender auf eine belegte Zeit tippen. Der Dialog **Belegt – vormerken?** erscheint; **Sag mir, wenn frei wird** merkt die Zeit vor.
-- **Wer darf:** alle mit *Platz buchen*, höchstens 5 Vormerkungen gleichzeitig. Hat der Verein diese Nachricht in den Einstellungen abgeschaltet, erscheint der Dialog nicht.
-- **Danach:** Wird die Zeit frei (Storno, Sperre aufgehoben), bekommst du eine Nachricht nach deinen Benachrichtigungs-Einstellungen. Gebucht ist damit nichts: wer zuerst bucht, bekommt den Platz. Die Vormerkung verfällt mit dem Termin.
+- **So geht es:** Im Kalender auf eine belegte Zeit tippen. Im Dialog **Belegt – auf die Warteliste?** bei Bedarf die Wunschzeit wählen und **Auf die Warteliste** tippen. Mit dem Haken **auch ein anderer Hallenplatz ist recht** (bzw. Freiplatz) gilt der Eintrag für alle Plätze dieser Art.
+- **Wer darf:** alle mit *Platz buchen*, höchstens 5 Einträge gleichzeitig. Bei einer Buchungssperre wegen offener Rechnungen geht es für die Halle nicht. Hat der Verein die Warteliste abgeschaltet, erscheint der Dialog nicht.
+- **Danach:** Du stehst in der Reihenfolge des Eintragens auf der Liste. Gebucht ist damit nichts. Der Dialog warnt dich, wenn dich die Nachricht nicht erreicht (kein Push eingeschaltet und keine E-Mail-Adresse hinterlegt).
 
-### Vormerkung löschen
+### Angebot der Warteliste annehmen oder ablehnen
 
-- **So geht es:** **Meine Buchungen → Einzelbuchungen**, unter **Vormerkungen** beim Eintrag das Papierkorb-Symbol (**Vormerkung löschen**).
-- **Wer darf:** nur du für deine eigenen Vormerkungen.
-- **Danach:** Es kommt keine Nachricht mehr zu dieser Zeit.
+- **So geht es:** In **Platz buchen** steht oben **Warteliste: Du bist an der Reihe.** **Jetzt buchen** öffnet den Buchungsdialog, **Ablehnen** gibt die Zeit weiter. Im Kalender kannst du auch direkt auf **Für dich reserviert bis …** tippen.
+- **Wer darf:** nur du, bis zur angegebenen Uhrzeit.
+- **Danach:** Mit der Buchung ist dein Eintrag erledigt. Buchst du nur einen Teil der Zeit, geht der Rest an den Nächsten. Lehnst du ab oder läuft die Frist ab, fällt dein Eintrag weg und der Nächste ist dran. Bezahlst du eine Vorkasse nicht rechtzeitig, geht die Stunde ebenfalls an den Nächsten.
+
+### Warteliste verlassen
+
+- **So geht es:** **Meine Buchungen → Einzelbuchung**, unter **Warteliste** beim Eintrag das Papierkorb-Symbol (**Warteliste verlassen**).
+- **Wer darf:** nur du für deine eigenen Einträge.
+- **Danach:** Es kommt keine Nachricht mehr zu dieser Zeit, die anderen rücken auf.
 
 ### Freie Stunden anbieten lassen
 
@@ -291,7 +327,9 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 
 | Problem | Lösung |
 | --- | --- |
-| Die Zeit ist grau oder „Reserviert“. | Dort ist Training, eine Sperrzeit oder ein Abo-Wunsch für die Saison. Merke die Zeit vor oder such eine andere. |
+| Die Zeit ist grau oder „Reserviert“. | Dort ist Training, eine Sperrzeit oder ein Abo-Wunsch für die Saison. Setz dich auf die Warteliste oder such eine andere. |
+| Eine Zeit ist frei geworden, ich kann sie aber nicht buchen. | Sie ist gerade jemandem von der Warteliste angeboten. Tippe sie an und trag dich dahinter ein. |
+| Mein Angebot von der Warteliste ist weg. | Die Frist war abgelaufen, der Nächste ist dran. Ist die Zeit noch belegt, trag dich neu ein. |
 | Ich kann nicht so weit im Voraus buchen. | Jeder Platz hat einen Buchungsvorlauf. Später geht es. |
 | Meine Buchung ist storniert mit „Vorkasse nicht bezahlt“. | Die Zahlungsfrist war abgelaufen. Buche neu und bezahle gleich. Hast du trotzdem bezahlt, erstattet der Kassenwart den Betrag. |
 | Der Knopf **Speichern** fehlt. | Die Buchung wartet auf die Zahlung oder ist schon bezahlt. Bezahlen bzw. stornieren und neu buchen. |

@@ -23,7 +23,7 @@ import './platz.css';
 import { AboBewerbung } from './AboBewerbung';
 import { AushangInPlatzBuchen } from './Aushang';
 import { PlatzSperreDialog } from './PlatzSperre';
-import { AngebotDialog, FreieZeitDialog, MeineVormerkungen, VormerkDialog } from './Frei';
+import { AngebotDialog, FreieZeitDialog, MeineWarteliste, useWarteliste, WartelisteDialog, WartelistenAngebote } from './Frei';
 import { heute as isoHeute } from '@core/datum';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 // Farben der Preise wie im Wochenplan der Hallenpreise (portal-hpw__f0 … f4)
@@ -41,6 +41,8 @@ export type FestArt = 'TRAINING' | 'SCHNUPPER' | 'SPERRE' | 'VERANSTALTUNG';
 export const FEST_ARTEN: Record<FestArt, string> = { TRAINING: 'Training', SCHNUPPER: 'Schnuppertraining', SPERRE: 'Sperrzeit', VERANSTALTUNG: 'Veranstaltung' };
 export interface Belegt {
   von: string; bis: string; eigen: boolean; reserviert?: boolean; abo?: boolean;
+  /** Warteliste: bis wann die Zeit jemandem angeboten ist (Uhrzeit); angebot = mir angeboten */
+  warteliste?: string; angebot?: number;
   /** kein Termin, sondern die gerade gewählte Zeit (Spielpartner finden): hervorgehoben wie eine eigene Buchung, mit diesem Text */
   auswahl?: string;
   /** id/einmalig/portal nur in der Platzverwaltung (#11): einzelne Termine ändern, alle kopieren */
@@ -74,7 +76,7 @@ interface Tag {
   personen?: { adrnr: string; name: string; ich: boolean; rechnung: string }[];
   /** Admin/Hallenwart (tco.platzbuchung:verwalten, #11): Namen sehen, für andere buchen, Training & Co. eintragen */
   rechte?: { verwalten: boolean };
-  /** belegte Zeit vormerken („Sag mir, wenn frei wird“) – false, wenn der Verein die Nachricht abgeschaltet hat */
+  /** belegte Zeit: Warteliste – false, wenn der Verein die Nachricht abgeschaltet hat */
   vormerken?: boolean;
   /** „Freie Stunden anbieten lassen“ ist im Verein eingeschaltet */
   angebote?: boolean;
@@ -145,6 +147,7 @@ export function tagPlus(iso: string, n: number) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+const tageZwischen = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 const WT_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 export const tagText = (iso: string) => `${WT_LANG[new Date(`${iso}T12:00:00Z`).getUTCDay()]}, ${dat(iso)}`;
 const preisText = (p: Preis | { betrag?: number | null; kostenfrei?: boolean }) =>
@@ -251,6 +254,7 @@ export function PlatzBuchen() {
   const [suche, setSuche] = useState(false);
   const [angebot, setAngebot] = useState(false);
   const [vormerk, setVormerk] = useState<{ p: TagPlatz; b: Belegt } | null>(null);
+  const warteliste = useWarteliste(tag);
   const [hs, setHs] = useState<Hallensaison | null>(null);
   useEffect(() => { if (ansicht === 'meine') api.get<Hallensaison>(`${PB}/hallensaison`).then(setHs).catch(() => setHs(null)); }, [ansicht]);
 
@@ -277,6 +281,8 @@ export function PlatzBuchen() {
     );
   }
 
+  /** angebotene Zeit der Warteliste: Buchungsdialog mit genau dieser Zeit */
+  const angebotBuchen = (d: string, platz_id: number, von: string, bis: string) => setEntwurf({ platz_id, datum: d, von, dauer: (min(bis) || 1440) - min(von), text: '' });
   const bearbeiten = (b: { bid: string; datum: string; von: string; bis: string; text: string | null; vorkasse?: Vorkasse | null }, platzId: number) =>
     setEntwurf({ bid: b.bid, platz_id: platzId, datum: b.datum, von: b.von, dauer: min(b.bis) - min(b.von), text: b.text ?? '', vorkasse: b.vorkasse ?? null });
 
@@ -295,6 +301,8 @@ export function PlatzBuchen() {
         {/* Platzampel je Platz (#805) und wieder angebotene, abgesagte Termine */}
         <PlatzAmpel />
         <MeineAngebote onChanged={() => { void neuLaden(); }} />
+        <WartelistenAngebote liste={warteliste.liste} onGeaendert={() => { void neuLaden(); }}
+                             onBuchen={(d, a) => angebotBuchen(d, a.platz_id, a.von, a.bis)} />
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
 
         {ansicht === 'kalender' && (
@@ -346,7 +354,7 @@ export function PlatzBuchen() {
                 <span><i className="portal-pb__punkt portal-pb__punkt--training" />Training / Veranstaltung</span>
                 <span><i className="portal-pb__punkt portal-pb__punkt--schnupper" />Schnuppertraining</span>
                 <span><i className="portal-pb__punkt portal-pb__punkt--sperre" />Sperrzeit</span>
-              </> : <span><i className="portal-pb__punkt portal-pb__punkt--belegt" />belegt / Training / Sperrzeit</span>}
+              </> : <span><i className="portal-pb__punkt portal-pb__punkt--belegt" />belegt / Training / Sperrzeit – antippen für die Warteliste</span>}
               <span><i className="portal-pb__punkt portal-pb__punkt--reserviert" />reserviert / wird gerade gebucht</span>
               <span><i className="portal-pb__punkt portal-pb__punkt--vorbei" />vorbei / nicht buchbar</span>
             </div>
@@ -367,7 +375,8 @@ export function PlatzBuchen() {
               <Kalender tag={tag} plaetze={plaetze} preiszonen={zonen} namen={verwalten}
                         onFrei={(p, von) => setEntwurf({ platz_id: p.id, datum: tag.datum, von, dauer: p.dauer_min, text: '' })}
                         onEigen={(p, b) => b.bid && b.aenderbar && bearbeiten({ bid: b.bid, datum: tag.datum, von: b.von, bis: b.bis, text: b.text ?? null }, p.id)}
-                        onBelegt={tag.vormerken && !verwalten ? (p, b) => setVormerk({ p, b }) : undefined} />
+                        onAngebot={(p, b) => angebotBuchen(tag.datum, p.id, b.von, b.bis)}
+                        onBelegt={tag.vormerken ? (p, b) => setVormerk({ p, b }) : undefined} />
             )}
           </>
         )}
@@ -419,7 +428,7 @@ export function PlatzBuchen() {
               </>
             ))}
             {art !== 'rechnung' && !meine && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
-            {meine && art === 'einzel' && zeitraum === 'kommend' && <MeineVormerkungen />}
+            {meine && art === 'einzel' && zeitraum === 'kommend' && <MeineWarteliste liste={warteliste.liste} onGeaendert={() => { void warteliste.laden(); }} />}
             {meine && art === 'einzel' && (
               <Section title="Einzelbuchungen" count={meine.einzel.length} flush
                        actions={can('tco.verleih:edit') && zeitraum === 'kommend' && meine.einzel.length > 0
@@ -537,8 +546,10 @@ export function PlatzBuchen() {
       {suche && <FreieZeitDialog arten={[...arten] as ('HALLE' | 'FREI')[]} onClose={() => setSuche(false)}
                                  onWahl={(t, dauer) => { setSuche(false); setAnsicht('kalender'); setDatum(t.datum); setEntwurf({ platz_id: t.platz_id, datum: t.datum, von: t.von, dauer, text: '' }); }} />}
       {angebot && <AngebotDialog onClose={() => setAngebot(false)} />}
-      {vormerk && tag && <VormerkDialog platz={vormerk.p.name} platzId={vormerk.p.id} art={vormerk.p.art} datum={tag.datum} von={vormerk.b.von} bis={vormerk.b.bis}
-                                        onClose={() => setVormerk(null)} />}
+      {vormerk && tag && <WartelisteDialog platz={vormerk.p.name} platzId={vormerk.p.id} art={vormerk.p.art} datum={tag.datum} von={vormerk.b.von} bis={vormerk.b.bis}
+                                        raster={vormerk.p.raster} dauerMin={vormerk.p.dauer_min} dauerMax={vormerk.p.dauer_max}
+                                        ab={min(tag.jetzt) + vormerk.p.vorlauf_min * 60 - tageZwischen(tag.heute, tag.datum) * 1440}
+                                        onClose={(neu) => { setVormerk(null); if (neu) void warteliste.laden(); }} />}
       {sperre && tag && <PlatzSperreDialog verwalten plaetze={tag.plaetze} datum={datum} onClose={() => setSperre(false)}
                                            onFertig={(text) => { setSperre(false); toast(text, 6000); tagLaden(); }} />}
       {preisliste && <PreislisteDialog datum={datum} onClose={() => setPreisliste(false)} />}
@@ -646,7 +657,7 @@ function PreislisteDialog({ datum, onClose }: { datum: string; onClose: () => vo
 
 // ---------------------------------------------------------------- Tageskalender: Plätze × Uhrzeit
 const REM_JE_STD = 3.5;
-export function Kalender({ tag, plaetze, onFrei, onEigen, onBelegt, onKopieren, onDetails, admin, preiszonen, namen }: {
+export function Kalender({ tag, plaetze, onFrei, onEigen, onBelegt, onAngebot, onKopieren, onDetails, admin, preiszonen, namen }: {
   tag: { datum: string; heute?: string; jetzt?: string }; plaetze: TagPlatz[];
   onFrei?: (p: TagPlatz, von: string) => void; onEigen?: (p: TagPlatz, b: Belegt) => void; admin?: boolean;
   /**
@@ -654,7 +665,9 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onBelegt, onKopieren, 
    * (noch kein Abo, nur der Abo-Wunsch) öffnen schon mit einem Klick die Details.
    */
   onDetails?: (p: TagPlatz, b: Belegt) => void;
-  /** Platz buchen: belegte Zeit (fremde Buchung, Training, Sperre) antippen – vormerken („Sag mir, wenn frei wird“) */
+  /** Platz buchen: Zeit der Warteliste, die gerade mir angeboten ist – antippen zum Buchen */
+  onAngebot?: (p: TagPlatz, b: Belegt) => void;
+  /** Platz buchen: belegte Zeit (fremde Buchung, Training, Sperre) antippen – auf die Warteliste */
   onBelegt?: (p: TagPlatz, b: Belegt) => void;
   /** Platzverwaltung (#11): Kopier-Knopf je Buchung bzw. Belegung */
   onKopieren?: (p: TagPlatz, b: Belegt) => void;
@@ -669,7 +682,7 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onBelegt, onKopieren, 
   useEffect(() => () => { if (klickZeit.current) window.clearTimeout(klickZeit.current); }, []);
   const blockKlick = (ev: { detail: number }, p: TagPlatz, b: Belegt, klickbar: boolean) => {
     if (klickZeit.current) { window.clearTimeout(klickZeit.current); klickZeit.current = null; }
-    if (!onDetails) { if (klickbar) (b.eigen || admin || !onBelegt ? onEigen : onBelegt)?.(p, b); return; }
+    if (!onDetails) { if (klickbar) (b.angebot ? onAngebot : b.eigen || admin || !onBelegt ? onEigen : onBelegt)?.(p, b); return; }
     if (ev.detail >= 2 || !klickbar) { onDetails(p, b); return; }
     // Tastatur (detail 0): sofort
     if (ev.detail === 0) { onEigen?.(p, b); return; }
@@ -764,11 +777,11 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onBelegt, onKopieren, 
                 const bis = min(b.bis) || 1440;
                 const alt = bis <= vorbeiBis; // für normale Nutzer: vergangene Stunde grau, nicht änderbar
                 // Training/Sperrzeit: in „Platz buchen“ grau wie „belegt“ (die Bezeichnung bleibt), in der Platzverwaltung farbig
-                const cls = (b.fest ? (admin || namen ? `portal-pb__block--training${b.fest.art === 'SPERRE' ? ' portal-pb__block--sperre' : b.fest.art === 'SCHNUPPER' ? ' portal-pb__block--schnupper' : ''}` : 'portal-pb__block--belegt') : b.eigen ? 'portal-pb__block--eigen' : b.reserviert ? 'portal-pb__block--reserviert' : admin ? `portal-pb__block--admin${b.art === 'Abo' ? ' portal-pb__block--abo' : ''}` : 'portal-pb__block--belegt')
+                const cls = (b.angebot ? 'portal-pb__block--eigen' : b.fest ? (admin || namen ? `portal-pb__block--training${b.fest.art === 'SPERRE' ? ' portal-pb__block--sperre' : b.fest.art === 'SCHNUPPER' ? ' portal-pb__block--schnupper' : ''}` : 'portal-pb__block--belegt') : b.eigen ? 'portal-pb__block--eigen' : b.reserviert ? 'portal-pb__block--reserviert' : admin ? `portal-pb__block--admin${b.art === 'Abo' ? ' portal-pb__block--abo' : ''}` : 'portal-pb__block--belegt')
                   + (alt ? ' portal-pb__block--vorbei' : '');
                 // Platzverwaltung: Buchungen und Belegungen (Training & Co.) anklickbar – ändern, kopieren, stornieren (#11)
                 const klickbar = (!b.reserviert && (b.fest ? admin && !!b.fest.id && !!onEigen : (b.eigen && b.aenderbar && !alt) || (admin && !!b.bid)))
-                  || (!!onBelegt && !admin && !b.eigen && !alt);
+                  || (b.angebot ? !!onAngebot : !!onBelegt && !admin && !b.eigen && !alt);
                 const kopierbar = !!onKopieren && !b.reserviert && (!!b.bid || !!b.fest);
                 // Details (Platzverwaltung): Buchungen und Abo-Reservierungen
                 const details = !!onDetails && (!!b.bid || !!b.wunsch);
@@ -788,8 +801,9 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onBelegt, onKopieren, 
                     {b.eigen && !b.auswahl && <span className="portal-pb__block-text">{b.art === 'Abo' ? 'Mein Abo' : 'Meine Buchung'} · {preisText(b)}</span>}
                     {b.fest && <span className="portal-pb__block-text" title={b.fest.hinweis ?? undefined}>{b.fest.bezeichnung}</span>}
                     {b.fest?.hinweis && <span className="portal-pb__block-text portal-pb__block-notiz">{b.fest.hinweis}</span>}
-                    {b.reserviert && <span className="portal-pb__block-text">{b.abo ? 'Reserviert' : 'Wird gerade gebucht'}{admin && b.kunde ? ` · ${b.abo ? 'Abo ' : ''}${b.kunde}` : ''}</span>}
-                    {!b.fest && !b.reserviert && !b.eigen && !admin && <span className="portal-pb__block-text">{b.kunde ? `${b.art === 'Abo' ? 'Abo · ' : ''}${b.kunde}` : 'Belegt'}</span>}
+                    {b.angebot && <span className="portal-pb__block-text">Für dich reserviert bis {b.warteliste} – jetzt buchen</span>}
+                    {b.reserviert && <span className="portal-pb__block-text">{b.warteliste ? `Warteliste, reserviert bis ${b.warteliste}` : b.abo ? 'Reserviert' : 'Wird gerade gebucht'}{admin && b.kunde ? ` · ${b.abo ? 'Abo ' : ''}${b.kunde}` : ''}</span>}
+                    {!b.fest && !b.reserviert && !b.eigen && !b.angebot && !admin && <span className="portal-pb__block-text">{b.kunde ? `${b.art === 'Abo' ? 'Abo · ' : ''}${b.kunde}` : 'Belegt'}</span>}
                     {!b.fest && !b.reserviert && admin && <span className="portal-pb__block-text">{b.art === 'Abo' ? 'Abo · ' : ''}{b.kunde || '–'}</span>}
                     {(b.eigen || admin || namen) && b.text && <span className="portal-pb__block-text portal-pb__block-notiz">{b.text}</span>}
                   </button>

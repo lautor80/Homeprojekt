@@ -17,7 +17,8 @@ import { mitgliedBenutzerVerknuepfen } from './registrierung.js';
  * die mit EP3-Nummern nicht kollidiert. Kostenfreie Plätze werden mit ASSIGNED = 'X' (ohne Rechnung) angelegt.
  */
 
-import { vorkassenLesen, vorkasseStorniert, type VorkasseInfo } from './vorkasse.js';
+import { wartelisteAngebote, wartelisteErledigt } from './frei.js';
+import { uhrzeit, vorkassenLesen, vorkasseStorniert, type VorkasseInfo } from './vorkasse.js';
 
 export const QUELLE = 'PORTAL';
 export const ARTEN = { HALLE: 'Halle', FREI: 'Freiplatz' } as const;
@@ -165,6 +166,8 @@ export interface Belegung {
   abo?: boolean;
   /** Abo-Reservierung: der Abo-Wunsch dahinter (Details in der Platzverwaltung) */
   wunsch?: AboWunschInfo;
+  /** Warteliste: die Zeit ist jemandem angeboten und bis zu diesem Zeitpunkt für ihn reserviert (frei.ts) */
+  warteliste?: Date;
   /** feste Belegung (Jugendtraining, Sperrzeit, Veranstaltung) – für alle mit Bezeichnung sichtbar */
   fest?: { id: number; art: BelegungArt; bezeichnung: string; hinweis: string | null; einmalig?: boolean; portal?: boolean };
 }
@@ -181,8 +184,9 @@ export const PLATZZEIT = 'PLATZZEIT';
 /**
  * aktive Buchungen (nicht storniert/entfallen) der Plätze im Zeitraum – dazu Zeiten, die eine ANDERE Sitzung gerade
  * ausgewählt hat (reserviert). Eigene Sitzung: Parameter sitzung, sonst die der Transaktion (app.sitzung).
+ * Was der Warteliste angeboten ist, gilt als reserviert – außer für den Benutzer selbst (Parameter benutzerId, sonst app.user_id).
  */
-export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: string, sitzung?: string | null): Promise<Belegung[]> {
+export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: string, sitzung?: string | null, benutzerId?: string | null): Promise<Belegung[]> {
   const zu = new Map<string, number>();
   for (const p of plaetze) for (const n of namenVon(p)) if (!zu.has(n)) zu.set(n, p.id);
   if (!zu.size) return [];
@@ -282,6 +286,18 @@ export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: 
     out.push({ bid: '', datum: a.datum, von: minuten(a.zeit_von), bis: a.zeit_bis === '24:00' ? 1440 : minuten(a.zeit_bis) || 1440, kunde: a.bezeichnung,
       status: 'R', platz: p.name, platzId: p.id, benutzer_id: null, quelle: null, assigned: '', text: 'wieder angeboten', reserviert: true });
   }
+  // Warteliste (frei.ts): frei gewordene Zeit, die gerade jemandem angeboten ist
+  const warteliste = await db`
+    select v.angebot_platz_id as platz_id, v.datum::text as datum, to_char(v.angebot_von, 'HH24:MI') as von, to_char(v.angebot_bis, 'HH24:MI') as bis, v.angebot_frist,
+           u.display_name as name
+      from tco.platz_vormerkung v join core.users u on u.id = v.benutzer_id
+     where v.status = 'ANGEBOTEN' and v.angebot_frist > now() and v.angebot_platz_id = any(${plaetze.map((p) => p.id)}::int[]) and v.datum between ${von} and ${bis}
+       and v.benutzer_id::text <> coalesce(${benutzerId ?? null}::text, nullif(current_setting('app.user_id', true), ''), '')`;
+  for (const a of warteliste) {
+    const p = plaetze.find((x) => x.id === a.platz_id)!;
+    out.push({ bid: '', datum: a.datum, von: minuten(a.von), bis: minuten(a.bis) || 1440, kunde: `Warteliste: ${a.name}`, status: 'R', platz: p.name, platzId: p.id,
+      benutzer_id: null, quelle: null, assigned: '', text: null, reserviert: true, warteliste: new Date(a.angebot_frist) });
+  }
   return out;
 }
 
@@ -377,7 +393,7 @@ export function regelnPruefen(s: Slot, admin: boolean, j = jetzt()): string | nu
 }
 
 /** Sperre je Platz und Tag gegen gleichzeitige Doppelbuchung */
-async function sperren(tx: Db, platzId: number, datum: string) {
+export async function sperren(tx: Db, platzId: number, datum: string) {
   await tx`select pg_advisory_xact_lock(hashtext(${`tco.platz|${platzId}|${datum}`}))`;
 }
 
@@ -386,6 +402,7 @@ async function konflikt(tx: Db, s: Slot, ohneBid?: string): Promise<string | nul
     .find((x) => (x.reserviert || x.bid !== ohneBid) && x.von < s.bis && x.bis > s.von);
   if (b?.fest) return `${s.platz.name} ist am ${dat(s.datum)} von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr durch „${b.fest.bezeichnung}“ belegt.`;
   if (b?.abo) return `${s.platz.name} ist am ${dat(s.datum)} von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr für ein Abo reserviert. Bitte eine andere Zeit wählen.`;
+  if (b?.warteliste) return `${s.platz.name} am ${dat(s.datum)} von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr ist bis ${uhrzeit(b.warteliste)} Uhr jemandem von der Warteliste angeboten. Du kannst dich dahinter eintragen.`;
   if (b?.reserviert) return `${s.platz.name} am ${dat(s.datum)} von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr wird gerade von jemand anderem gebucht. Bitte eine andere Zeit wählen.`;
   return b ? `${s.platz.name} ist am ${dat(s.datum)} von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr bereits belegt.` : null;
 }
@@ -457,18 +474,24 @@ async function slotAus(tx: Db, e: BuchungEingabe): Promise<Slot> {
   return { platz, datum: e.datum, von: minuten(e.von), bis: e.bis === '24:00' ? 1440 : minuten(e.bis) };
 }
 
+/** Hat der Benutzer auf dem Platz schon so viele kommende Buchungen, wie gleichzeitig erlaubt sind? */
+export async function offenGrenze(db: Db, benutzerId: string, platz: Platz): Promise<boolean> {
+  if (platz.max_offen <= 0) return false;
+  const j = jetzt();
+  const [{ n }] = await db`select count(distinct (bid, datum))::int as n from tco.bookings
+                            where benutzer_id = ${benutzerId} and platz = ${platz.name} and status = '1'
+                              and (datum > ${j.datum} or (datum = ${j.datum} and time_ende > ${hhmm(j.min)}::time))`;
+  return n >= platz.max_offen;
+}
+
 /** Einzelbuchung des Mitglieds anlegen */
 export async function einzelAnlegen(tx: Db, ich: Ich, e: BuchungEingabe): Promise<{ bid: string; text: string }> {
   const s = await slotAus(tx, e);
   await sperren(tx, s.platz.id, s.datum);
   const f = regelnPruefen(s, false) ?? await konflikt(tx, s);
   if (f) throw new BusinessError(f);
-  if (s.platz.max_offen > 0) {
-    const j = jetzt();
-    const [{ n }] = await tx`select count(distinct (bid, datum))::int as n from tco.bookings
-                              where benutzer_id = ${ich.benutzerId} and platz = ${s.platz.name} and status = '1'
-                                and (datum > ${j.datum} or (datum = ${j.datum} and time_ende > ${hhmm(j.min)}::time))`;
-    if (n >= s.platz.max_offen) throw new BusinessError(`Auf ${s.platz.name} sind höchstens ${s.platz.max_offen} kommende Buchung(en) gleichzeitig möglich.`);
+  if (await offenGrenze(tx, ich.benutzerId, s.platz)) {
+    throw new BusinessError(`Auf ${s.platz.name} sind höchstens ${s.platz.max_offen} kommende Buchung(en) gleichzeitig möglich.`);
   }
   // Rechnung: an die Person, für die gebucht wird – zahlt sie über jemanden, an ihren abweichenden Zahler (kunde = Rechnungsempfänger)
   const person = (await buchungsPersonen(tx, ich)).find((p) => p.adrnr === (e.fuer || ich.adrnr));
@@ -481,6 +504,7 @@ export async function einzelAnlegen(tx: Db, ich: Ich, e: BuchungEingabe): Promis
   await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle, spieler)
            values (${bid}, ${s.datum}, ${hhmm(s.von)}, ${hhmm(s.bis)}, ${kunde}, '1', ${beschreibung(s)}, ${preis.betrag}, ${jetzt().datum},
                    ${s.platz.abrechnen ? '' : 'X'}, ${notizMitSpieler(spieler, e.text)}, ${s.platz.name}, ${ich.benutzerId}, ${QUELLE}, ${spieler})`;
+  await wartelisteErledigt(tx, ich.benutzerId, s);
   const zusatz = `${person.ich ? '' : ` für ${person.name}`}${person.rechnung !== person.name && s.platz.abrechnen ? ` – die Rechnung geht an ${person.rechnung}` : ''}`;
   return { bid, text: `${s.platz.name} am ${beschreibung(s)} gebucht${zusatz}.` };
 }
@@ -517,6 +541,7 @@ export async function einzelAendern(tx: Db, ich: Ich, bid: string, e: BuchungEin
                   description = ${beschreibung(s)}, preis = ${preis.betrag}, geaendert = ${jetzt().datum},
                   assigned = ${s.platz.abrechnen ? '' : 'X'}, text = ${notizMitSpieler(alt.spieler, e.text)}
             where bid = ${bid} and datum = ${alt.datum}`;
+  await wartelisteErledigt(tx, ich.benutzerId, s);
   return `Buchung geändert: ${s.platz.name} am ${beschreibung(s)}.`;
 }
 
@@ -538,6 +563,8 @@ export interface TagPlatz {
   geschlossen: string | null;
   belegt: {
     von: string; bis: string; eigen: boolean; reserviert?: boolean; abo?: boolean;
+    /** Warteliste: bis wann die Zeit jemandem angeboten ist (Uhrzeit); angebot = mir angeboten (Nummer der Vormerkung) */
+    warteliste?: string; angebot?: number;
     /** id/einmalig/portal nur in der Platzverwaltung: einzelne Termine ändern, alle kopieren (#11) */
     fest?: { art: BelegungArt; bezeichnung: string; hinweis: string | null; id?: number; einmalig?: boolean; portal?: boolean };
     bid?: string; art?: 'Einzel' | 'Abo'; betrag?: number | null; aenderbar?: boolean; kunde?: string; text?: string | null;
@@ -557,14 +584,17 @@ export interface TagPlatz {
 export async function tagLesen(db: Db, datum: string, sicht: Ich | 'admin', sitzung?: string | null, namen = false): Promise<TagPlatz[]> {
   // nur Plätze, die an diesem Tag freigegeben sind (aktiv, im Gültigkeitszeitraum, Wochentag geöffnet)
   const plaetze = (await plaetzeLesen(db, true)).filter((p) => !geschlossen(p, datum));
-  const bel = await belegungLesen(db, plaetze, datum, datum, sitzung);
+  const bel = await belegungLesen(db, plaetze, datum, datum, sitzung, sicht === 'admin' ? null : sicht.benutzerId);
+  // mir angebotene Zeiten der Warteliste: für mich reserviert, antippen zum Buchen
+  const angebote = sicht === 'admin' ? [] : await wartelisteAngebote(db, sicht.benutzerId, datum);
   const preise = await preiseLesen(db);
   const j = jetzt();
   return plaetze.map((p) => ({
     id: p.id, name: p.name, art: p.art, hinweis: p.hinweis, zeit_von: p.zeit_von, zeit_bis: p.zeit_bis, raster: p.raster,
     dauer_min: p.dauer_min, dauer_max: p.dauer_max, vorlauf_min: p.vorlauf_min, vorlauf_max: p.vorlauf_max, storno_frist: p.storno_frist,
     abrechnen: p.abrechnen, geschlossen: geschlossen(p, datum),
-    belegt: bel.filter((b) => b.platzId === p.id).map((b) => {
+    belegt: [...angebote.filter((a) => a.platz_id === p.id).map((a) => ({ von: a.von, bis: a.bis, eigen: false, warteliste: a.frist_text, angebot: a.id })),
+      ...bel.filter((b) => b.platzId === p.id).map((b) => {
       const zeit = { von: hhmm(b.von), bis: hhmm(b.bis) };
       // Jugendtraining/Sperrzeit/Veranstaltung: für alle mit Bezeichnung
       if (b.fest) {
@@ -572,6 +602,7 @@ export async function tagLesen(db: Db, datum: string, sicht: Ich | 'admin', sitz
         return { ...zeit, eigen: false, fest: sicht === 'admin' ? { ...f, id: b.fest.id, einmalig: !!b.fest.einmalig, portal: !!b.fest.portal } : f };
       }
       // gerade in Auswahl bei jemand anderem: normale Nutzer ohne Namen
+      if (b.warteliste) return { ...zeit, eigen: false, reserviert: true, warteliste: uhrzeit(b.warteliste), ...(sicht === 'admin' || namen ? { kunde: b.kunde } : {}) };
       if (b.reserviert) return sicht === 'admin' || namen ? { ...zeit, eigen: false, reserviert: true, abo: b.abo, kunde: b.kunde, ...(sicht === 'admin' && b.wunsch ? { wunsch: b.wunsch } : {}) } : { ...zeit, eigen: false, reserviert: true, abo: b.abo };
       const art = b.status === '3' ? 'Abo' as const : 'Einzel' as const;
       if (sicht === 'admin') return { ...zeit, eigen: false, bid: b.bid, art, kunde: b.kunde, text: b.text, portal: b.quelle === QUELLE, abgerechnet: b.assigned === 'Y', angelegt: b.angelegt };
@@ -582,7 +613,7 @@ export async function tagLesen(db: Db, datum: string, sicht: Ich | 'admin', sitz
         betrag: preisVon(p, b.datum, b.von, b.bis, art === 'Abo' ? '3' : '1', preise).betrag,
         aenderbar: b.quelle === QUELLE && art === 'Einzel' && b.assigned !== 'Y' && minutenBis(b.datum, b.von, j) >= p.storno_frist * 60,
       };
-    }),
+    })],
   }));
 }
 
