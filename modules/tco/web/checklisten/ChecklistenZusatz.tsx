@@ -41,7 +41,7 @@ export function AnlagenInhalt({ c, punkt, pflege, onGeaendert }: { c: Liste; pun
   return (
     <AnlagenRahmen ablageTitel={punkt ? `Punkt „${punkt.titel}“` : `Checkliste „${c.titel}“`} leer="Noch kein Dokument und kein Link."
       anlagen={anlagen.map((a) => ({
-        key: a.id, name: a.dateiname, href: `/api${CL}/anlagen/${a.id}`, link: !!a.url, groesse: a.groesse, symbol: <AblageSymbol a={a} />, info: a.erstellt_von,
+        key: a.id, name: a.dateiname, href: `${CL}/anlagen/${a.id}`, link: !!a.url, groesse: a.groesse, symbol: <AblageSymbol a={a} />, info: a.erstellt_von,
         entfernen: pflege ? async () => { const r = await api.del<{ text: string }>(`${CL}/anlagen/${a.id}`); await onGeaendert(); return r.text; } : null,
       }))}
       hochladen={pflege ? async (files) => { const r = await api.post<{ text: string }>(`${CL}/${c.id}/anlagen`, { ...extra, dateien: await dateienLesen(files) }); await onGeaendert(); return r.text; } : null}
@@ -56,7 +56,7 @@ function AnlagenListe({ anlagen, pflege, busy, onLoeschen }: { anlagen: Anlage[]
       {anlagen.map((a) => (
         <li key={a.id}>
           <Icon name={a.url ? 'chain-link' : 'document'} />
-          <Link href={`/api${CL}/anlagen/${a.id}`} target="_blank" rel="noreferrer">{a.dateiname}</Link>
+          <Link href={`${CL}/anlagen/${a.id}`} target="_blank" rel="noreferrer">{a.dateiname}</Link>
           <AblageSymbol a={a} />
           <span className="portal-muted portal-small">{a.url ? 'Link' : groesse(a.groesse)}{a.erstellt_von ? ` · ${a.erstellt_von}` : ''}</span>
           {pflege && onLoeschen && <Button design="Transparent" icon="delete" tooltip="Verknüpfung entfernen (ein Dokument bleibt in Paperless)" accessibleName={`${a.dateiname} entfernen`} disabled={busy}
