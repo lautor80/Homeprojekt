@@ -288,7 +288,7 @@ flowchart LR
 | kalender | 62 |
 | kassenpruefung | 22 |
 | konten | 5 |
-| lsvs | 9 |
+| lsvs | 13 |
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
 | mitglieder | 93 |
