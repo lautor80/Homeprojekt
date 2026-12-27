@@ -141,7 +141,7 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
         key: 'OZ_KLAEREN', bereich: 'Kassenwart', icon: 'payment-approval', state: 'Critical',
         titel: `${k.n} Online-Zahlung${k.n === 1 ? '' : 'en'} klären`,
         text: `Eingegangen, aber nicht automatisch verbucht (zusammen ${Number(k.betrag).toFixed(2).replace('.', ',')} €) – von Hand buchen oder erstatten, dann als geklärt vermerken.`,
-        datum: k.seit ?? undefined, pfad: '/admin/einstellungen?kapitel=tco.onlinezahlung',
+        datum: k.seit ?? undefined, pfad: '/tco/zahlungen?tab=online&stand=KLAEREN',
       });
     }
   }

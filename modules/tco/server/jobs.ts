@@ -948,6 +948,7 @@ export const TCO_JOBS: JobDef[] = [
     text: 'Online-Zahlungen prüfen',
     beschreibung: 'Fragt bei SumUp und PayPal den Stand aller Online-Zahlungen ab, die noch nicht abgeschlossen sind (z. B. weil der Käufer '
       + 'die Bezahlseite geschlossen hat, bevor er zurückkam) – bezahlte werden gebucht und erledigt, nach 48 Stunden gilt eine Zahlung als abgelaufen. '
+      + 'Fehlgeschlagene und abgelaufene SumUp-Zahlungen fragt er sieben Tage lang stündlich noch einmal nach, falls das Geld doch ankam. '
       + 'Gibt außerdem Hallenbuchungen mit Vorkasse wieder frei, die bis zum Ende der Zahlungsfrist nicht bezahlt wurden, und schickt '
       + 'Käufern ihren bezahlten Gutschein per E-Mail (wenn eingeschaltet).',
     bereich: 'Einstellungen → Online-Zahlung',

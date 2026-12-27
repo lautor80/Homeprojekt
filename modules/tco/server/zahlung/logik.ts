@@ -13,10 +13,10 @@ import { ausstellen, einstellungLesen as gsEinstellung, zehnerkarteVorgaben } fr
 import { ZEHNERKARTE_STUNDEN, artText } from '../gutschein/regeln.js';
 import { ANBIETER_TEXT, VERBINDUNG, adapter, type Abruf, type Anbieter } from './anbieter.js';
 import {
-  AUFGEBEN_STUNDEN, STATUS_TEXT, ZIEL_TEXT, buchungstext, cent, gutscheinWertFehler, referenz, sitzungLaeuft, standAuswerten, vorkasseVerfallen,
+  AUFGEBEN_STUNDEN, FEHLVERSUCH_TEXT, NACHFASSEN_TAGE, STATUS_TEXT, ZIEL_TEXT, buchungstext, cent, gutscheinWertFehler, nurFehlversuch, referenz, sitzungLaeuft, standAuswerten, vorkasseVerfallen,
   type Status, type VorkasseArt, type Ziel,
 } from './regeln.js';
-import { nachZahlung, vorkasseFreigeben, vorkasseRechnung } from '../platz/vorkasse.js';
+import { folgebuchungSuchen, nachZahlung, vorkasseFreigeben, vorkasseRechnung } from '../platz/vorkasse.js';
 
 /**
  * Online-Zahlung (Echtzeit) über SumUp und PayPal – Datenbank und Ablauf.
@@ -307,36 +307,46 @@ export async function zeileLesen(db: Db, s: { id: number } | { token: string } |
 
 /**
  * Stand beim Anbieter abfragen und übernehmen. `abbruch` = Käufer kam über „Abbrechen“ zurück (PayPal): Ist dann noch nichts
- * bezahlt, gilt die Zahlung als abgebrochen. Liefert die Zeile mit dem neuen Stand.
+ * bezahlt, gilt die Zahlung als abgebrochen. `erneut` = auch eine schon beendete (fehlgeschlagen, abgelaufen, abgebrochen) noch einmal
+ * nachfragen; sie ändert sich nur, wenn der Anbieter sie jetzt als bezahlt meldet. Liefert die Zeile mit dem neuen Stand.
  */
-export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf; jetzt?: Date } = {}): Promise<Zeile> {
+export async function pruefen(id: number, o: { abbruch?: boolean; erneut?: boolean; abruf?: Abruf; jetzt?: Date } = {}): Promise<Zeile> {
   const z = await zeileLesen(DB, { id });
   if (!z) throw new BusinessError('Zahlung nicht gefunden.', 404);
-  if (z.status !== 'NEU' && z.status !== 'OFFEN') return z;
+  const beendet = z.status !== 'NEU' && z.status !== 'OFFEN';
+  if (beendet && (z.status === 'BEZAHLT' || !o.erneut || !z.extern_id)) return z;
   const jetzt = o.jetzt ?? new Date();
   const alt = jetzt.getTime() - new Date(z.angelegt_am).getTime() > AUFGEBEN_STUNDEN * 3600_000;
   let status: Status = z.status, fehler: string | null = null, transaktion: string | null = null;
   if (!z.extern_id) status = alt || o.abbruch ? 'ABGEBROCHEN' : z.status;
   else {
     try {
-      const a = await adapter(z.anbieter, await verbindungLesen(VERBINDUNG[z.anbieter]), o.abruf).abfragen(z.extern_id, { einziehen: !o.abbruch, referenz: z.referenz });
+      const a = await adapter(z.anbieter, await verbindungLesen(VERBINDUNG[z.anbieter]), o.abruf).abfragen(z.extern_id, { einziehen: !o.abbruch && !beendet, referenz: z.referenz });
       const s = standAuswerten(z.betrag, a);
       status = s.status; fehler = s.fehler; transaktion = a.transaktion;
     } catch (e) {
       fehler = (e as Error).message;
     }
+    if (beendet && status !== 'BEZAHLT') {
+      await DB`update tco.oz_zahlungen set geprueft_am = now() where id = ${id}`;
+      if (fehler) throw new BusinessError(fehler);
+      return z;
+    }
+    const versuch = nurFehlversuch(z.anbieter, status, new Date(z.angelegt_am), jetzt);
+    if (versuch) status = 'OFFEN';
     if (status === 'OFFEN' && o.abbruch && !fehler) status = 'ABGEBROCHEN';
+    else if (versuch) fehler = FEHLVERSUCH_TEXT;
     if (status === 'OFFEN' && alt) status = 'ABGELAUFEN';
   }
   let jetztBezahlt = false;
   const neu = await withChange({ userId: null, username: `Online-Zahlung ${ANBIETER_TEXT[z.anbieter]}`, action: 'OZ_PRUEFEN', reason: z.referenz }, async (tx) => {
     const [r] = await tx`select status from tco.oz_zahlungen where id = ${id} for update`;
-    if (r.status !== 'NEU' && r.status !== 'OFFEN') return (await zeileLesen(tx, { id }))!;
+    if (r.status !== z.status && r.status !== 'NEU' && r.status !== 'OFFEN') return (await zeileLesen(tx, { id }))!;
     jetztBezahlt = status === 'BEZAHLT';
     await tx`update tco.oz_zahlungen set status = ${status}, fehler = ${fehler?.slice(0, 500) ?? null}, transaktion = coalesce(${transaktion}, transaktion), geprueft_am = now(),
                bezahlt_am = ${status === 'BEZAHLT' ? tx`now()` : null} where id = ${id}`;
     if (status === 'BEZAHLT') {
-      const zeile = (await zeileLesen(tx, { id }))!;
+      const zeile = await folgebuchungUebernehmen(tx, (await zeileLesen(tx, { id }))!, beendet);
       try {
         const r2 = await tx.savepoint((sp) => abschliessen(sp as unknown as Db, zeile));
         await tx`update tco.oz_zahlungen set internenr = ${r2.internenr}, ergebnis = ${r2.ergebnis} where id = ${id}`;
@@ -350,6 +360,8 @@ export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf;
   // Vorkasse bezahlt: jetzt ist die Hallenbuchung verbindlich – Bestätigung und ggf. „Halle aufsperren“ (nicht kritisch)
   if (jetztBezahlt && neu.ziel === 'BUCHUNG' && !neu.klaerung && neu.bezug) {
     nachZahlung(DB, neu.bezug).catch(() => {});
+    // läuft für dieselbe Stunde noch eine zweite Bezahlseite, soll dort niemand mehr zahlen
+    await buchungZahlungAbbrechen(neu.bezug, { abruf: o.abruf });
   }
   // Vorkasse bezahlt, aber nicht zuzuordnen (z. B. schon verfallen): der Kunde erfährt, dass nicht gebucht ist und erstattet wird.
   // Ging nur die Buchung in FI nicht (klaerung_art), bleibt die Stunde reserviert und das Portal holt die Verbuchung nach – keine Absage.
@@ -357,6 +369,20 @@ export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf;
     import('../platz/vorkasse-mail.js').then((m) => m.zuSpaetMelden(DB, neu.id)).catch(() => {});
   }
   return neu;
+}
+
+/**
+ * Zahlung für eine schon freigegebene Vorkasse: Hat dieselbe Person dieselbe Stunde inzwischen neu gebucht (oder die Platzverwaltung
+ * für sie), gilt das Geld dieser Buchung – statt „bitte erstatten“, während die neue Buchung auf ihr Geld wartet. `verspaetet`: Das
+ * Portal hatte die Zahlung schon abgeschrieben; eine zwischenzeitliche Bestätigung von Hand gilt dann genau dieser Zahlung.
+ */
+async function folgebuchungUebernehmen(tx: Db, z: Zeile, verspaetet: boolean): Promise<Zeile> {
+  if (z.ziel !== 'BUCHUNG' || !z.bezug) return z;
+  const neu = await folgebuchungSuchen(tx, z.bezug);
+  if (!neu && !verspaetet) return z;
+  const daten = { nachgeholt: true, ...(neu ? { urspruenglich: z.bezug } : {}) };
+  await tx`update tco.oz_zahlungen set bezug = ${neu ?? z.bezug}, daten = daten || ${tx.json(daten as never)} where id = ${z.id}`;
+  return (await zeileLesen(tx, { id: z.id }))!;
 }
 
 /** Bezahlt: verbuchen und das Ziel erledigen (in einem Sicherungspunkt – wirft BusinessError, wenn es von Hand geklärt werden muss) */
@@ -406,7 +432,7 @@ async function abschliessen(tx: Db, z: Zeile, o: { nachtrag?: boolean } = {}): P
       }
     }
     const stunde = cent(z.betrag - mit.reduce((s, m) => s + m.betrag, 0));
-    const r = await vorkasseRechnung(tx, z.bezug!, z.id, stunde, { bezahltAm: o.nachtrag ? z.bezahlt_am : null });
+    const r = await vorkasseRechnung(tx, z.bezug!, z.id, stunde, { bezahltAm: o.nachtrag ? z.bezahlt_am : null, nachgeholt: !!z.daten?.nachgeholt });
     const positionen = [{ gkonto: '8003', betrag: stunde, rgnr: r.rgnr }, ...mit.map((m) => ({ gkonto: '8003', betrag: cent(m.betrag), rgnr: m.rgnr }))];
     const g = await fi(positionen);
     const zusatz = mit.length ? `, angemahnte Rechnung${mit.length === 1 ? '' : 'en'} ${mit.map((m) => m.rgnr).join(', ')} bezahlt` : '';
@@ -490,7 +516,7 @@ export async function erneutVerbuchen(id: number, wer: string): Promise<{ zeile:
     if (!r) throw new BusinessError('Zahlung nicht gefunden.', 404);
     if (r.status !== 'BEZAHLT' || !r.klaerung || r.geklaert_am || r.internenr) throw new BusinessError('Diese Zahlung ist nicht (mehr) zu klären.');
     vorher = r.klaerung_art;
-    const z = (await zeileLesen(tx, { id }))!;
+    const z = await folgebuchungUebernehmen(tx, (await zeileLesen(tx, { id }))!, false);
     try {
       const r2 = await tx.savepoint((sp) => abschliessen(sp as unknown as Db, z, { nachtrag: true }));
       await tx`update tco.oz_zahlungen set internenr = ${r2.internenr}, ergebnis = ${`${r2.ergebnis} (nachträglich verbucht)`}, klaerung = null, klaerung_art = null where id = ${id}`;
@@ -502,7 +528,10 @@ export async function erneutVerbuchen(id: number, wer: string): Promise<{ zeile:
     return (await zeileLesen(tx, { id }))!;
   });
   if (zeile.ziel === 'BUCHUNG' && zeile.bezug) {
-    if (verbucht) nachZahlung(DB, zeile.bezug).catch(() => {});
+    if (verbucht) {
+      nachZahlung(DB, zeile.bezug).catch(() => {});
+      await buchungZahlungAbbrechen(zeile.bezug);
+    }
     // bisher nur ein Buchungsproblem, jetzt nicht mehr zuzuordnen (z. B. Stunde inzwischen storniert): der Kunde erfährt es
     else if (vorher === 'BUCHUNG' && !zeile.klaerung_art) import('../platz/vorkasse-mail.js').then((m) => m.zuSpaetMelden(DB, zeile.id)).catch(() => {});
   }
@@ -528,10 +557,21 @@ export async function buchungenNachholen(o: { log?: (t: string) => void } = {}):
   return { versucht: ids.length, verbucht };
 }
 
-/** Offene Zahlungen nachprüfen (Job): alles, was älter als zwei Minuten und noch nicht abgeschlossen ist */
+/**
+ * Offene Zahlungen nachprüfen (Job): alles, was älter als zwei Minuten und noch nicht abgeschlossen ist – dazu beendete SumUp-Zahlungen
+ * der letzten Tage höchstens stündlich (NACHFASSEN_TAGE), falls das Geld doch noch angekommen ist.
+ */
 export async function offeneNachpruefen(o: { abruf?: Abruf; log?: (t: string) => void } = {}): Promise<{ geprueft: number; bezahlt: number; beendet: number }> {
   const ids = (await DB`select id from tco.oz_zahlungen where status in ('NEU', 'OFFEN') and angelegt_am < now() - interval '2 minutes' order by id`).map((r) => Number(r.id));
-  let bezahlt = 0, beendet = 0;
+  const nachfassen = (await DB`select id from tco.oz_zahlungen where anbieter = 'SUMUP' and extern_id is not null and status in ('FEHLGESCHLAGEN', 'ABGELAUFEN', 'ABGEBROCHEN')
+                                 and angelegt_am > now() - ${NACHFASSEN_TAGE} * interval '1 day' and coalesce(geprueft_am, angelegt_am) < now() - interval '1 hour' order by id`).map((r) => Number(r.id));
+  let bezahlt = 0, beendet = 0, nachgeholt = 0;
+  for (const id of nachfassen) {
+    try {
+      const z = await pruefen(id, { erneut: true, abruf: o.abruf });
+      if (z.status === 'BEZAHLT') { bezahlt++; nachgeholt++; o.log?.(`${z.referenz}: doch noch bezahlt – ${z.ergebnis ?? z.klaerung ?? ''}`); }
+    } catch { /* SumUp kennt den Checkout nicht mehr oder ist nicht erreichbar – in einer Stunde wieder */ }
+  }
   for (const id of ids) {
     try {
       const z = await pruefen(id, { abruf: o.abruf });
@@ -541,7 +581,8 @@ export async function offeneNachpruefen(o: { abruf?: Abruf; log?: (t: string) =>
       o.log?.(`Zahlung ${id}: ${(e as Error).message}`);
     }
   }
-  return { geprueft: ids.length, bezahlt, beendet };
+  // nachgefasste zählen nur, wenn sich etwas getan hat – sonst wäre jeder Lauf „gearbeitet“
+  return { geprueft: ids.length + nachgeholt, bezahlt, beendet };
 }
 
 /**

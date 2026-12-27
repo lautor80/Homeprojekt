@@ -14,6 +14,20 @@ export const STATUS_TEXT: Record<Status, string> = {
 export const SITZUNG_MINUTEN = 30;
 /** Nach so vielen Stunden ohne Abschluss gibt der Job auf (Stand ABGELAUFEN) */
 export const AUFGEBEN_STUNDEN = 48;
+/**
+ * Beendete SumUp-Zahlungen (fehlgeschlagen, abgelaufen, abgebrochen) fragt der Job so viele Tage lang höchstens stündlich noch einmal
+ * nach: Kommt das Geld doch an, geht es nicht unter.
+ */
+export const NACHFASSEN_TAGE = 7;
+
+export const FEHLVERSUCH_TEXT = 'Ein Zahlversuch wurde abgelehnt – auf derselben Bezahlseite ist ein neuer Versuch möglich';
+/**
+ * SumUp meldet „fehlgeschlagen“ schon nach einem abgelehnten Versuch (z. B. Karte abgelehnt). Die Bezahlseite bleibt offen, der Käufer
+ * kann es dort noch einmal versuchen, danach meldet derselbe Checkout „bezahlt“. Endgültig ist „fehlgeschlagen“ deshalb erst, wenn die
+ * Bezahlseite abgelaufen ist (27.12.2026: Zahlung kam an, die Hallenstunde war trotzdem freigegeben).
+ */
+export const nurFehlversuch = (anbieter: Anbieter, stand: Status, angelegt: Date, jetzt = new Date()) =>
+  anbieter === 'SUMUP' && stand === 'FEHLGESCHLAGEN' && sitzungLaeuft(angelegt, jetzt);
 
 export const cent = (v: number) => Math.round(Number((v * 100).toPrecision(12))) / 100;
 export const referenz = (id: number) => `TCO-OZ-${String(id).padStart(6, '0')}`;

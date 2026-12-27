@@ -6,6 +6,9 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { RG_STATUS } from '../halle/daten.js';
+import { ANBIETER_TEXT, type Anbieter } from '../zahlung/anbieter.js';
+import { STATUS_TEXT, type Status, type VorkasseStatus } from '../zahlung/regeln.js';
+import { vorkasseLesen } from './vorkasse.js';
 
 export const BUCHUNG_STATUS: Record<string, string> = { '1': 'Einzelbuchung', '2': 'storniert', '3': 'Abo-Termin', '4': 'entfallen' };
 
@@ -19,6 +22,11 @@ export interface BuchungDetails {
   benutzer: { username: string; name: string; email: string | null } | null;
   mitglied: { adrnr: string; name: string; mitglnr: string | null; email: string | null; telefon: string | null } | null;
   rechnungen: { rgnr: string; status: string; datum: string | null; betrag: number | null }[];
+  /** Vorkasse der Buchung mit ihrer jüngsten Online-Zahlung (Stand, Frist, Referenz, SumUp-Transaktion) – null = auf Rechnung */
+  vorkasse: {
+    status: VorkasseStatus; status_text: string; bis: string; betrag: number; freiwillig: boolean; erledigt_von: string | null; bemerkung: string | null;
+    zahlung: { id: number; referenz: string; anbieter: string; status: Status; status_text: string; transaktion: string | null; bezahlt_am: string | null; hinweis: string | null } | null;
+  } | null;
   abo: { termine: number; kommend: number; storniert: number; abgerechnet: number; erster: string; letzter: string } | null;
 }
 
@@ -54,6 +62,13 @@ export async function buchungDetails(db: Db, bid: string, datum: string): Promis
      where p.bid = ${bid} and (p.datum is null or p.datum = ${datum})
      order by p.rgnr_txt`;
 
+  const vk = await vorkasseLesen(db, bid);
+  const [vz] = vk ? await db`select erledigt_von, bemerkung from tco.platz_vorkasse where bid = ${bid}` : [];
+  const [oz] = vk ? await db`
+    select id, referenz, anbieter, status, transaktion, klaerung, geklaert_am, fehler,
+           to_char(bezahlt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as bezahlt_am
+      from tco.oz_zahlungen where ziel = 'BUCHUNG' and bezug = ${bid} order by (status = 'BEZAHLT') desc, id desc limit 1` : [];
+
   const [abo] = b.status === '3' || (await db`select 1 from tco.bookings where bid = ${bid} and status = '3' limit 1`).length
     ? await db`
         select count(*) filter (where status = '3')::int as termine,
@@ -74,6 +89,13 @@ export async function buchungDetails(db: Db, bid: string, datum: string): Promis
     benutzer: b.username ? { username: b.username, name: b.display_name, email: b.benutzer_email ?? null } : null,
     mitglied: m ? { adrnr: m.adrnr, name: m.name, mitglnr: m.mitglnrn ?? null, email: m.email ?? null, telefon: m.telefon ?? null } : null,
     rechnungen: rechnungen.map((r) => ({ rgnr: r.rgnr, status: r.status ? `${r.status} – ${RG_STATUS[r.status] ?? ''}`.replace(/ – $/, '') : '', datum: r.datum, betrag: r.betrag })),
+    vorkasse: vk ? {
+      status: vk.status, status_text: vk.status_text, bis: vk.bis, betrag: vk.betrag, freiwillig: vk.freiwillig, erledigt_von: vz?.erledigt_von ?? null, bemerkung: vz?.bemerkung ?? null,
+      zahlung: oz ? {
+        id: Number(oz.id), referenz: oz.referenz, anbieter: ANBIETER_TEXT[oz.anbieter as Anbieter], status: oz.status, status_text: STATUS_TEXT[oz.status as Status],
+        transaktion: oz.transaktion ?? null, bezahlt_am: oz.bezahlt_am ?? null, hinweis: (oz.geklaert_am ? null : oz.klaerung) ?? oz.fehler ?? null,
+      } : null,
+    } : null,
     abo: abo ? { termine: abo.termine, kommend: abo.kommend, storniert: abo.storniert, abgerechnet: abo.abgerechnet, erster: abo.erster, letzter: abo.letzter } : null,
   };
 }

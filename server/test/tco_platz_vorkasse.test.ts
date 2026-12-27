@@ -663,3 +663,93 @@ test('Gleich online bezahlen als Option: Wahl im Buchungsdialog, ohne Wahl auf R
   assert.deepEqual([r.body.vorkasse, r.body.vorkasse_wahl], [{ minuten: 30, mahnung: null }, null]);
   assert.equal((await einstellen({ vorkasse_alle_von: null, vorkasse_alle_bis: null, vorkasse_wahl: false })).status, 200);
 });
+
+// ---- SumUp meldet „fehlgeschlagen“ schon nach einem abgelehnten Versuch; auf derselben Bezahlseite geht es danach weiter (27.12.2026)
+const sumupSetzen = async (id: string, status: string) => {
+  sumup.set(id, { status, amount: sumup.get(id)!.amount });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+};
+const zahlungVon = async (id: string) => (await sql`select id, status, bezug, klaerung, fehler, internenr from tco.oz_zahlungen where extern_id = ${id}`)[0];
+const bezahlseite = async (bid: string) => (await paula('POST', `${Z}/start`, { ziel: 'BUCHUNG', bezug: bid, anbieter: 'SUMUP' })).body.url.split('/').pop() as string;
+/** Buchung mit fehlgeschlagener Zahlung, deren Bezahlseite und Frist abgelaufen sind → freigegeben */
+async function verfallenNachFehlversuch(n: number, von: string, bis: string) {
+  const bid = (await paula('POST', `${P}/buchungen`, buchung(tag(n), von, bis))).body.bid as string;
+  const id = await bezahlseite(bid);
+  await sql`update tco.oz_zahlungen set angelegt_am = now() - interval '40 minutes' where extern_id = ${id}`;
+  await sumupSetzen(id, 'FAILED');
+  assert.equal((await zahlungVon(id)).status, 'FEHLGESCHLAGEN', 'Bezahlseite abgelaufen: endgültig');
+  await sql`update tco.platz_vorkasse set frist = now() - interval '1 minute' where bid = ${bid}`;
+  assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 1 });
+  return { bid, id };
+}
+
+test('Abgelehnter Zahlversuch ist nicht endgültig: Bezahlseite bleibt offen, der zweite Versuch zählt', async () => {
+  const r = await admin('PUT', `${Z}/einstellungen`, { sumup_aktiv: true, paypal_aktiv: false, konto_sumup: '1361', konto_paypal: null, rechnung: true, gutschein: false, veranstaltung: true,
+    gutschein_min: 10, gutschein_max: 300, vorkasse: 'EXTERN', vorkasse_minuten: 30 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const bid = (await paula('POST', `${P}/buchungen`, buchung(tag(8), '08:00', '09:00'))).body.bid;
+  const id = await bezahlseite(bid);
+  await sumupSetzen(id, 'FAILED');
+  let z = await zahlungVon(id);
+  assert.equal(z.status, 'OFFEN');
+  assert.match(z.fehler, /Zahlversuch wurde abgelehnt/);
+  assert.equal(await bezahlseite(bid), id, '„Jetzt bezahlen“ führt auf dieselbe Bezahlseite');
+  // Frist um, Bezahlseite noch gültig: weder der Kalender noch der Job geben die Stunde frei
+  await sql`update tco.platz_vorkasse set frist = now() - interval '1 minute' where bid = ${bid}`;
+  await anna('GET', `${P}/tag?datum=${tag(8)}`);
+  assert.deepEqual(await vorkasseNachpruefen(), { freigegeben: 0 });
+  await sumupSetzen(id, 'PAID');
+  z = await zahlungVon(id);
+  assert.deepEqual([z.status, z.klaerung, z.fehler], ['BEZAHLT', null, null]);
+  assert.deepEqual([(await vorkasse(bid)).status, (await bookings(bid)).assigned], ['BEZAHLT', 'Y']);
+});
+
+test('Schon abgeschriebene Zahlung kommt doch an: Der Job fasst nach; neu gebuchte und bestätigte Stunde wird damit bezahlt', async () => {
+  const { bid: alt, id } = await verfallenNachFehlversuch(8, '10:00', '11:00');
+  const neu = (await paula('POST', `${P}/buchungen`, buchung(tag(8), '10:00', '11:00'))).body.bid;
+  assert.equal((await admin('POST', `${Z}/vorkasse/${neu}/bestaetigen`, { bemerkung: 'SumUp, siehe Zahlungen' })).status, 200);
+  sumup.set(id, { status: 'PAID', amount: 20 });
+  // höchstens stündlich
+  const { offeneNachpruefen } = await import('../../modules/tco/server/zahlung/logik.js');
+  await offeneNachpruefen();
+  assert.equal((await zahlungVon(id)).status, 'FEHLGESCHLAGEN');
+  await sql`update tco.oz_zahlungen set geprueft_am = now() - interval '2 hours' where extern_id = ${id}`;
+  mails = [];
+  await offeneNachpruefen();
+  const z = await zahlungVon(id);
+  assert.deepEqual([z.status, z.klaerung, z.bezug], ['BEZAHLT', null, neu]);
+  assert.ok(z.internenr, 'in FI gebucht');
+  const v = await vorkasse(neu);
+  assert.deepEqual([v.status, (await bookings(neu)).assigned], ['BEZAHLT', 'Y'], 'nicht noch einmal abrechenbar');
+  assert.equal((await sql`select status from tco.rgkopf where rgnr_txt = ${v.rgnr_txt}`)[0].status, '4');
+  assert.equal((await vorkasse(alt)).status, 'VERFALLEN');
+  assert.ok(await mailAn('vk-paula@example.org', /^Zahlung erhalten – Platz gebucht/));
+  assert.ok(!mails.some((m) => /verfallen/.test(m.betreff)), 'keine Absage');
+  // Detail der Buchung in der Platzverwaltung
+  const d = (await admin('GET', `${P}/admin/buchung/${neu}?datum=${tag(8)}`)).body;
+  assert.deepEqual([d.vorkasse.status, d.vorkasse.zahlung.status, d.vorkasse.zahlung.transaktion], ['BEZAHLT', 'BEZAHLT', `TX-${id}`]);
+});
+
+test('Neu gebuchte Stunde mit eigener Bezahlseite: die alte Zahlung gilt, die zweite Bezahlseite wird beendet („Prüfen“ von Hand)', async () => {
+  const { id } = await verfallenNachFehlversuch(8, '12:00', '13:00');
+  const neu = (await paula('POST', `${P}/buchungen`, buchung(tag(8), '12:00', '13:00'))).body.bid;
+  const id2 = await bezahlseite(neu);
+  sumup.set(id, { status: 'PAID', amount: 20 });
+  const r = await admin('POST', `${Z}/${(await zahlungVon(id)).id}/pruefen`, {});
+  assert.match(r.body.text, /bezahlt \(Rechnung/);
+  assert.equal((await vorkasse(neu)).status, 'BEZAHLT');
+  assert.deepEqual([(await zahlungVon(id2)).status, sumup.get(id2)!.status], ['ABGEBROCHEN', 'DELETED']);
+});
+
+test('Ohne neue Buchung: Klärungsfall; trägt die Platzverwaltung die Stunde nach, verbucht „Erneut verbuchen“ sie', async () => {
+  const { bid: alt, id } = await verfallenNachFehlversuch(8, '14:00', '15:00');
+  await sumupSetzen(id, 'PAID');
+  const z = await zahlungVon(id);
+  assert.match(z.klaerung, /schon „nicht bezahlt – freigegeben“/);
+  // von der Platzverwaltung für dieselbe Person eingetragen (ohne Vorkasse)
+  await sql`insert into tco.bookings (bid, datum, time_start, time_ende, platz, kunde, benutzer_id, status, preis, quelle, erstellt)
+            select 'NACHTRAG1', datum, time_start, time_ende, platz, kunde, benutzer_id, '1', preis, quelle, erstellt from tco.bookings where bid = ${alt}`;
+  const r = await admin('POST', `${Z}/${z.id}/verbuchen`, {});
+  assert.equal(r.body.verbucht, true, JSON.stringify(r.body));
+  assert.deepEqual([(await vorkasse('NACHTRAG1')).status, (await bookings('NACHTRAG1')).assigned], ['BEZAHLT', 'Y']);
+});
