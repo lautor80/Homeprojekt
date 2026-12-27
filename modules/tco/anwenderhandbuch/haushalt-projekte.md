@@ -90,7 +90,7 @@ Die Startseite der App **Projekte** zeigt alle Projekte mit **Projekt**, **Statu
 
 Oben die **Weg-Leiste**: Thema im Vorstand, Sitzung oder Umlauf, Beschluss, Projekt, Aufgaben, Abschluss. Ein Klick auf eine Station führt dorthin.
 
-Kopf rechts: **Übersicht** (zurück), **Stammdaten, Kosten, Antrag stellen**, **Projektbericht (PDF)**, **Förderschreiben (Word)** und **Projektantrag (PDF)**. Liegt der Antrag in Paperless, steht die DOKID darüber.
+Kopf rechts: **Übersicht** (zurück), **Stammdaten, Kosten, Antrag stellen**, **Projektbericht (PDF)**, **Förderschreiben** und **Projektantrag (PDF)**. Liegt der Antrag in Paperless, steht die DOKID darüber.
 
 | Reiter | Inhalt |
 | --- | --- |
@@ -131,7 +131,7 @@ Im **Gantt-Diagramm** ziehst du den Balken (Beginn), den rechten Rand (Dauer) od
 
 ### Förderung
 
-Mit **Förderung** trägst du Förderstelle (z. B. Ministerium, LSVS, Gemeinde), Programm, beantragten Betrag, Fristen, vorzeitigen Maßnahmebeginn, Vergabe, Unterzeichner und Optionen ein (Rückantwort an die Privatanschrift, Helfer mit Namen, Beträge brutto, **als Zuschuss in die Finanzierung übernehmen**). Mit einer Frist entsteht die Aufgabe „Verwendungsnachweis einreichen“. **Förderschreiben (Word)** erzeugt aus einer Vorlage das Schreiben; fehlende Freitexte trägst du unter **Textbausteine** ein, sonst bleiben sie im Word gelb markiert.
+Mit **Förderung** trägst du Förderstelle (z. B. Ministerium, LSVS, Gemeinde), Programm, beantragten Betrag, Fristen, vorzeitigen Maßnahmebeginn, Vergabe, Unterzeichner und Optionen ein (Rückantwort an die Privatanschrift, Helfer mit Namen, Beträge brutto, **als Zuschuss in die Finanzierung übernehmen**). Mit einer Frist entsteht die Aufgabe „Verwendungsnachweis einreichen“. **Förderschreiben** erzeugt Antrag oder Verwendungsnachweis als **PDF im Vereinslayout** (mit **Vorschau**) oder als Word-Datei im selben Layout. Den festen Wortlaut pflegst du unter Einstellungen → Förderung → **Texte der Schreiben**, die Angaben zum Projekt kommen aus dem Projekt und der Förderung. Was das Portal nicht kennt, trägst du unter **Freitexte des Projekts für die Schreiben** ein, mit dem Editor der Protokolle (fett, kursiv, Farben, Listen); sonst steht die Stelle gelb markiert im Schreiben. Bescheide, Satzung und Registerauszug aus den **Vereinsunterlagen** kreuzt du im Dialog als Anlage an.
 
 > Wird ein Auftrag gebucht, bevor die Förderung bewilligt oder der vorzeitige Beginn genehmigt ist, warnt das Portal – sonst kann der Zuschuss verloren gehen.
 
@@ -247,9 +247,9 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Förderung anlegen, Förderschreiben erstellen
 
-- **So geht es:** Reiter **Förderung**: **Förderung** (Dialog **Neue Förderung**), **Bearbeiten**, **Löschen** (Rückfrage **Förderung löschen**); Freitexte mit **Texte sichern**. **Förderschreiben (Word)** öffnet **Förderschreiben als Word-Datei**: Förderung und Vorlage wählen, **Word-Datei erstellen**.
+- **So geht es:** Reiter **Förderung**: **Förderung** (Dialog **Neue Förderung**), **Bearbeiten**, **Löschen** (Rückfrage **Förderung löschen**); Freitexte mit **Texte sichern**. **Förderschreiben** öffnet **Förderschreiben erstellen**: Förderung, Vorlage und **Datum des Schreibens** wählen, die Prüfliste ansehen, **Anlagen** anpassen und Vereinsunterlagen ankreuzen. **Vorschau** zeigt das PDF, **PDF erstellen** erzeugt die führende Fassung, **Als Word-Datei** dieselbe als Word. Bei einer eigenen Word-Vorlage gibt es nur **Word-Datei erstellen**.
 - **Wer darf:** Recht Projekte *planen*.
-- **Danach:** Mit Frist entsteht die Aufgabe „Verwendungsnachweis einreichen“. Mit **als Zuschuss in die Finanzierung übernehmen** steht der Betrag als Zuschuss in den Kosten. Die Word-Datei wird heruntergeladen; fehlende Texte sind gelb markiert.
+- **Danach:** Mit Frist entsteht die Aufgabe „Verwendungsnachweis einreichen“. Mit **als Zuschuss in die Finanzierung übernehmen** steht der Betrag als Zuschuss in den Kosten. Die Datei wird heruntergeladen und an der Förderung vermerkt; fehlende Stellen sind gelb markiert. Das PDF legt das Portal gleich in Paperless ab, wenn Paperless eingerichtet ist. Die unterschriebene Fassung legst du im Reiter über den Link am Schreiben ab; sie wird eine neue Version desselben Dokuments.
 
 ### Zur Folie
 

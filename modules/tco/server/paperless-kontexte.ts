@@ -124,6 +124,14 @@ export const K = {
       { name: 'datum', text: 'Datum des Schreibens', beispiel: '2025-05-15' }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{titel}', korrespondent: '{foerderstelle}', speicherpfad: 'Buchhaltung', datum: '{datum}', felder: { DOKID: '{dokid}' } },
   },
+  vereinsunterlage: {
+    // erzeugt: Art, Bezeichnung und Datum pflegt der Vorstand im Register – das Dokument braucht kein Auslesen durch die KI
+    id: 'verein.unterlage', erzeugt: true, text: 'Vereinsunterlage (Freistellungsbescheid, Satzung, Registerauszug …)',
+    beschreibung: 'Dateien aus dem Register der Vereinsunterlagen (Administration → Einstellungen → TC Oberthal → Vereinsunterlagen). Das Portal speichert nur die Verknüpfung.',
+    platzhalter: [PH.datei, { name: 'titel', text: 'Bezeichnung der Unterlage', beispiel: 'Freistellungsbescheid 2022–2024' }, { name: 'art', text: 'Art der Unterlage', beispiel: 'Freistellungsbescheid' },
+      { name: 'datum', text: 'Datum der Unterlage (sonst heute)', beispiel: '2025-11-25' }, { name: 'gueltig_bis', text: 'gültig bis', beispiel: '2030-11-25' }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
+    standard: { titel: '{titel}', korrespondent: '{verein}', datum: '{datum}', notiz: '{art}, abgelegt von {benutzer} (Vereinsportal)', felder: { DOKID: '{dokid}' } },
+  },
   lsvs: {
     id: 'lsvs.bestandsmeldung', erzeugt: true, text: 'LSVS-Bestandsmeldung (Ausdruck eines Laufs)',
     beschreibung: 'Ausdruck der Zahlen, die mit einem Lauf der LSVS-Bestandsmeldung als Austauschdatei für das LSVSnet erzeugt wurden.',

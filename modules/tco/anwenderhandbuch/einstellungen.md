@@ -22,11 +22,12 @@ Links stehen die Kapitel, gegliedert nach Fachbereich. Du siehst nur Kapitel, f�
 | --- | --- |
 | Portal | Name, Logo, Akzentfarbe, Anschrift, Adresse des Portals für Links in E-Mails, saisonale Gestaltung. |
 | Verein und Bank | Vereinsdaten, Bankverbindung, Kopfband-Logo (weiß auf Orange, PNG oder JPEG; ein anderes Format, etwa ein BMP aus SAP, ersetzen die Ausdrucke durch das weiße TCO-Logo, mit Hinweis an dieser Stelle). |
+| Vereinsunterlagen | Register der wichtigen Dokumente: Freistellungsbescheid, Satzung, Vereinsregisterauszug, Vorstandsliste, Versicherungsnachweis, Bankbestätigung. Mit **Unterlage** legst du einen Eintrag an (Art, Bezeichnung, Datum, gültig bis, Notiz, aktiv) und ziehst die Datei in den Dialog; sie geht nach Paperless, das Portal merkt sich die Verknüpfung. Ein Dokument, das schon in Paperless liegt, verknüpfst du mit **Paperless-Dokument verknüpfen**. Gültige Unterlagen kannst du im Förderschreiben als Anlage ankreuzen; 90 Tage vor dem Ablauf steht die Unterlage im Arbeitsvorrat des Vorstands. Entfernen löst nur den Eintrag, das Dokument bleibt in Paperless. |
 | Tennishalle | Abrechnung, Rechnungsversand, Benachrichtigungen der Platzbuchung, Hallenschlüssel. |
 | Finanzen | Konten und Bank, Beitragseinzug mit Gläubiger-ID, Mahnwesen, Online-Zahlung, Zuwendungsbestätigungen, Haushaltsplan, Zahlungslauf (Vier-Augen-Prinzip, Betragsgrenzen, Pauschalen). |
 | Clubhaus und Verzehr | Zuordnungen der Getränkebelege, Verzehr. |
 | Mitglieder | Geburtstage und Jubiläen, LSVS-Bestandsmeldung, Datenauskunft. |
-| Weitere | Vorstandssitzungen, Instandhaltung, Förderung. |
+| Weitere | Vorstandssitzungen, Instandhaltung, Förderung (Förderstellen, **Texte der Schreiben** für Antrag und Verwendungsnachweis mit dem Editor der Protokolle und Platzhaltern, eigene Word-Vorlagen). |
 | Kontenfindung | Welcher Vorgang welches Konto bebucht; die Konten pflegst du hier. |
 | E-Mail-Texte | Alle Texte der E-Mails des Portals an einer Stelle. |
 | Claude-Verbrauch | Was die KI kostet: Claude (Spielberichte lesen) und OpenAI (Belege in Paperless auslesen). |

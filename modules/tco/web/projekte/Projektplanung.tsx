@@ -111,7 +111,7 @@ export function Projektplanung() {
   const [weisen, setWeisen] = useState<Zeit | null>(null);
   /** Vorgang im Dialog: lange Beschreibung und externer Verantwortlicher */
   const [vDetail, setVDetail] = useState<{ i: number; v: VZ } | null>(null);
-  /** Dialog „Förderschreiben (Word)“: Förderung oder 'wahl' (aus dem Kopf) */
+  /** Dialog „Förderschreiben“: Förderung oder 'wahl' (aus dem Kopf) */
   const [word, setWord] = useState<number | 'wahl' | null>(null);
   /** Dialog „Aufgaben aus Checkliste übernehmen“ (Reiter Termine) */
   const [vorlage, setVorlage] = useState(false);
@@ -600,7 +600,7 @@ export function Projektplanung() {
                <ObjectStatus state={PROJEKT_STATE[p.status]} inverted>{p.status_text}</ObjectStatus>
                <Button icon="edit" onClick={() => setDialog(p)}>{pflege ? 'Stammdaten, Kosten, Antrag stellen' : 'Stammdaten und Kosten'}</Button>
                <Button icon="business-objects-experience" onClick={() => setBericht(true)}>Projektbericht (PDF)</Button>
-               {pflege && <Button icon="doc-attachment" onClick={() => { if (foe.d?.foerderungen.length) setWord('wahl'); else { setTab('foerderung'); toast('Bitte zuerst im Reiter „Förderung“ die Förderstelle eintragen.', 4000); } }}>Förderschreiben (Word)</Button>}
+               {pflege && <Button icon="doc-attachment" onClick={() => { if (foe.d?.foerderungen.length) setWord('wahl'); else { setTab('foerderung'); toast('Bitte zuerst im Reiter „Förderung“ die Förderstelle eintragen.', 4000); } }}>Förderschreiben</Button>}
                <Button icon="pdf-attachment" design="Emphasized" onClick={() => setPdf(true)}>Projektantrag (PDF)</Button>
              </> : pflege ? <Button design="Emphasized" icon="add" onClick={() => setDialog('neu')}>Neues Projekt</Button> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}

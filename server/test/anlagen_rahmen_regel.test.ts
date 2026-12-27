@@ -20,6 +20,7 @@ const UMGESTELLT = [
   'modules/miete/web/Versorgung.tsx',
   'modules/tco/web/kalender/Bilder.tsx',
   'modules/tco/web/lsvs/Bestandsmeldung.tsx',
+  'modules/tco/web/unterlagen/Vereinsunterlagen.tsx',
 ];
 
 test('der Rahmen hat Liste, Ablagefläche per Drag & Drop/Strg+V, Link verknüpfen und den Paperless-Hinweis', () => {

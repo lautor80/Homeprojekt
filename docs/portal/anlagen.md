@@ -74,6 +74,7 @@ Zeigt eine Seite zwei Rahmen, hat nur der eigentliche Ablageort `seitenZiel`. Ei
 | Versorgungsvertrag (Vermietung) | `modules/miete/web/Versorgung.tsx` | beim neuen Vertrag vorgemerkt (Dateien und Links); abgelegte PDFs werden ausgelesen und belegen den Vertrag vor |
 | LSVS-Bestandsmeldung | `modules/tco/web/lsvs/Bestandsmeldung.tsx` | Bestätigung des LSVS am Lauf (Reiter „Läufe“); eigener Ablagekontext `lsvs.bestaetigung` |
 | Vereinskalender, Bilder | `modules/tco/web/kalender/Bilder.tsx` | Kacheln mit Miniatur (`bild` je Anlage), nur Bilder (`accept`), Ablage in Immich statt Paperless |
+| Vereinsunterlagen (Einstellungen) | `modules/tco/web/unterlagen/Vereinsunterlagen.tsx` | je Unterlage eine Datei; bei der neuen Unterlage vorgemerkt; „Paperless-Dokument verknüpfen“ setzt die Verknüpfung |
 
 Noch mit eigener Darstellung (umstellen, wenn die Anwendung angefasst wird):
 

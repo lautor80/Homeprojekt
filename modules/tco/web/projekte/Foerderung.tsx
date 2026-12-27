@@ -12,20 +12,26 @@ import { heute } from '@core/datum';
 import { toast } from '@core/toast';
 import { TCO, dat, herunterladen } from '../util';
 import { euro, zahlText } from '../haushalt/typen';
+import { PdfDialog } from '@core/components/PdfDialog';
+import { FormatEditor, FormatText } from '../vorstand/FormatText';
+import '../vorstand/vorstand.css';
 
 /**
- * Reiter „Förderung“ im Projekt und Dialog „Förderschreiben (Word)“ (docs/tco/foerderung.md): Zuschüsse je Förderstelle
- * mit Stand, Bescheid und Frist für den Verwendungsnachweis; aus einer Word-Vorlage entsteht das Schreiben mit allen
- * Daten, die das Portal schon kennt. Lücken sind im Word gelb markiert, Texte ergänzt man dort oder vorher als Textbaustein.
+ * Reiter „Förderung“ im Projekt und Dialog „Förderschreiben“ (docs/tco/foerderung.md): Zuschüsse je Förderstelle mit Stand,
+ * Bescheid und Frist für den Verwendungsnachweis. Das Schreiben entsteht aus den Textbausteinen der Einstellungen als PDF im
+ * TCO-Layout (führend, mit Vorschau) oder als Word-Datei im selben Layout – mit allen Daten, die das Portal schon kennt.
+ * Lücken sind gelb markiert; die Freitexte des Projekts pflegt man hier mit dem Editor der Protokolle. Eigene Word-Vorlagen
+ * (Formulare einer Förderstelle) bleiben daneben möglich.
  */
 const PJ = `${TCO}/projekte`;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PDF = 'application/pdf';
 
 type FoeStatus = 'GEPLANT' | 'BEANTRAGT' | 'BEWILLIGT' | 'NACHWEIS' | 'AUSGEZAHLT' | 'ABGELEHNT';
 type Vorzeitig = 'NEIN' | 'BEANTRAGEN' | 'BEANTRAGT' | 'GENEHMIGT';
 type TextKey = 'anlass' | 'baubeschreibung' | 'finanzierung' | 'kommentierung';
 export interface Hinweis { art: 'Critical' | 'Negative' | 'Information'; text: string }
-interface Schreiben { id: number; titel: string; art: string; datum: string; erstellt_am: string; erstellt_von: string | null; paperless_id: number | null; abgelegt_am: string | null }
+interface Schreiben { id: number; titel: string; art: string; format: 'PDF' | 'WORD'; datum: string; erstellt_am: string; erstellt_von: string | null; paperless_id: number | null; abgelegt_am: string | null }
 export interface Foerderung {
   id: number; stelle_id: number; stelle: string; programm: string | null; aktenzeichen: string | null; status: FoeStatus; status_text: string;
   beantragt: number | null; bewilligt: number | null; ausgezahlt: number | null; beantragt_am: string | null; bescheid_am: string | null;
@@ -34,13 +40,21 @@ export interface Foerderung {
   frist_schritt_id: number | null; frist_status: string | null; notiz: string | null; schreiben: Schreiben[]; hinweise: Hinweis[];
 }
 interface Stelle { id: number; name: string; abteilung: string | null }
-export interface Vorlage { key: string; name: string; art: 'ANTRAG' | 'NACHWEIS' | 'FREI'; stelle_id: number | null; mitgeliefert: boolean }
+export interface Vorlage { key: string; name: string; art: 'ANTRAG' | 'NACHWEIS' | 'FREI'; stelle_id: number | null; mitgeliefert: boolean; textbausteine?: boolean }
 export interface FoeDaten {
   foerderungen: Foerderung[]; texte: Record<TextKey, string>; texte_titel: Record<TextKey, string>; stellen: Stelle[]; vorlagen: Vorlage[];
   status: Record<FoeStatus, string>; vorzeitig: Record<Vorzeitig, string>; pflege: boolean; paperless: boolean;
 }
 interface Pruefpunkt { name: string; text: string; gruppe: string; ok: boolean }
-interface Vorbereitung { titel: string; anlagen: string[]; hinweise: Hinweis[]; pruefliste: Pruefpunkt[]; unbekannt: string[] }
+interface Unterlage { id: number; art_text: string; bezeichnung: string; anlage: string; gueltig_bis: string | null; laeuft_ab: boolean }
+interface Vorbereitung { titel: string; anlagen: string[]; hinweise: Hinweis[]; pruefliste: Pruefpunkt[]; unbekannt: string[]; unterlagen: Unterlage[]; quelle: 'STELLE' | 'ALLE' | 'STANDARD' | null }
+interface Erstellt { name: string; datei: string; mime: string; text: string; warnungen?: string[] }
+const blobUrl = (base64: string, mime: string) => {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: mime }));
+};
 
 export const FOE_STATE: Record<FoeStatus, 'None' | 'Information' | 'Positive' | 'Critical' | 'Negative'> = {
   GEPLANT: 'None', BEANTRAGT: 'Information', BEWILLIGT: 'Positive', NACHWEIS: 'Critical', AUSGEZAHLT: 'Positive', ABGELEHNT: 'Negative',
@@ -84,7 +98,7 @@ const hinweisStrips = (h: Hinweis[]) => h.map((x, i) => (
 // ---------------------------------------------------------------- Reiter
 export function FoerderungReiter({ foe, mitglieder, aenderbar, onWord, onFehler }: {
   foe: FoeHook; mitglieder: { key: string; text: string }[]; aenderbar: boolean;
-  /** Dialog „Förderschreiben (Word)“ für diese Förderung öffnen */
+  /** Dialog „Förderschreiben“ für diese Förderung öffnen */
   onWord: (fid: number) => void; onFehler: (text: string | null) => void;
 }) {
   const { d, laden, projektId } = foe;
@@ -129,7 +143,7 @@ export function FoerderungReiter({ foe, mitglieder, aenderbar, onWord, onFehler 
                status={d.foerderungen.length ? <Text className="portal-muted portal-small">beantragt {euro(summe('beantragt'))} · bewilligt {euro(summe('bewilligt'))} · ausgezahlt {euro(summe('ausgezahlt'))}</Text> : undefined}
                actions={pflege && <Button design="Transparent" icon="add" disabled={busy || !d.stellen.length} onClick={() => setFe(entwurf(null, d.stellen[0]?.id ?? 0))}>Förderung</Button>}>
         {d.foerderungen.length === 0 ? (
-          <Empty>Noch keine Förderung. Mit „Förderung“ die Förderstelle (z. B. Ministerium, LSVS, Gemeinde) und den beantragten Betrag eintragen – daraus entstehen Antrag und Verwendungsnachweis als Word-Datei. Die Förderstellen pflegt man unter Einstellungen → Förderung.</Empty>
+          <Empty>Noch keine Förderung. Mit „Förderung“ die Förderstelle (z. B. Ministerium, LSVS, Gemeinde) und den beantragten Betrag eintragen – daraus entstehen Antrag und Verwendungsnachweis als PDF im Vereinslayout. Die Förderstellen pflegt man unter Einstellungen → Förderung.</Empty>
         ) : (
           <div className="pj-foe">
             {d.foerderungen.map((f) => (
@@ -156,15 +170,15 @@ export function FoerderungReiter({ foe, mitglieder, aenderbar, onWord, onFehler 
                     {f.schreiben.map((s) => (
                       <li key={s.id}>
                         <Text>{s.titel}</Text>
-                        <Text className="portal-muted"> · Stand {dat(s.datum)}, erstellt von {s.erstellt_von ?? '–'}
+                        <Text className="portal-muted"> · {s.format === 'PDF' ? 'PDF' : 'Word'} · Stand {dat(s.datum)}, erstellt von {s.erstellt_von ?? '–'}
                           {s.paperless_id ? ` · in Paperless (DOKID ${String(s.paperless_id).padStart(6, '0')}, ${dat((s.abgelegt_am ?? '').slice(0, 10))})` : ''}</Text>
-                        {pflege && d.paperless && <> <Link onClick={() => { setAblegen(s.id); datei.current?.click(); }}>{s.paperless_id ? 'neue Fassung ablegen' : 'unterschriebene Fassung in Paperless ablegen'}</Link></>}
+                        {pflege && d.paperless && <> <Link onClick={() => { setAblegen(s.id); datei.current?.click(); }}>{s.paperless_id ? 'unterschriebene Fassung als neue Version ablegen' : 'unterschriebene Fassung in Paperless ablegen'}</Link></>}
                       </li>
                     ))}
                   </ul>
                 )}
                 <div className="pj-foe-fuss">
-                  {pflege && <Button design="Emphasized" icon="doc-attachment" disabled={busy} onClick={() => onWord(f.id)}>Förderschreiben (Word)</Button>}
+                  {pflege && <Button design="Emphasized" icon="doc-attachment" disabled={busy} onClick={() => onWord(f.id)}>Förderschreiben</Button>}
                   {pflege && <Button icon="edit" disabled={busy} onClick={() => setFe(entwurf(f, f.stelle_id))}>Bearbeiten</Button>}
                   {pflege && <Button design="Transparent" icon="delete" disabled={busy} onClick={() => setWeg(f)}>Löschen</Button>}
                   {f.notiz && <Text className="portal-muted" style={{ whiteSpace: 'pre-line' }}>{f.notiz}</Text>}
@@ -177,18 +191,24 @@ export function FoerderungReiter({ foe, mitglieder, aenderbar, onWord, onFehler 
       </Section>
 
       {texte && (
-        <Section title="Textbausteine für die Schreiben"
-                 status={<Text className="portal-muted portal-small">Freitexte, die das Portal nicht kennt. Leer = im Word gelb markiert zum Ergänzen.</Text>}
+        <Section title="Freitexte des Projekts für die Schreiben"
+                 status={<Text className="portal-muted portal-small">Was das Portal nicht kennt. Formatierung wie in den Protokollen; leer = im Schreiben gelb markiert zum Ergänzen.</Text>}
                  actions={pflege && <Button design="Transparent" icon="save" disabled={busy || !geaendert}
                    onClick={() => projektId && tun(() => api.put(`${PJ}/${projektId}/foerdertexte`, texte))}>Texte sichern</Button>}>
           <div className="hh-dialog" style={{ width: '100%' }}>
-            {(Object.keys(d.texte_titel) as TextKey[]).map((k) => (
-              <label key={k} className="hh-feld"><span>{d.texte_titel[k]}{k === 'anlass' ? ' (leer = Beschreibung des Projekts)' : ''}</span>
-                <TextArea rows={3} growing growingMaxRows={16} readonly={!pflege} value={texte[k] ?? ''} maxlength={20000}
-                          placeholder={k === 'anlass' ? 'Warum ist die Maßnahme nötig, was soll sie bewirken?' : k === 'baubeschreibung' ? 'Was genau wird gebaut oder beschafft?'
-                            : k === 'finanzierung' ? 'z. B. Folgekosten, Amortisation, Eigenmittel' : 'Warum weichen die Kosten vom Antrag ab? (für den Verwendungsnachweis)'}
-                          onInput={(ev) => setTexte({ ...texte, [k]: ev.target.value })} /></label>
-            ))}
+            {(Object.keys(d.texte_titel) as TextKey[]).map((k) => {
+              const titel = `${d.texte_titel[k]}${k === 'anlass' ? ' (leer = Beschreibung des Projekts)' : ''}`;
+              return (
+                <div key={k} className="hh-feld"><span>{titel}</span>
+                  {pflege ? (
+                    <FormatEditor label={titel} rows={4} value={texte[k] ?? ''} onChange={(v) => setTexte((t) => (t ? { ...t, [k]: v.slice(0, 20000) } : t))}
+                                  placeholder={k === 'anlass' ? 'Warum ist die Maßnahme nötig, was soll sie bewirken?' : k === 'baubeschreibung' ? 'Was genau wird gebaut oder beschafft?'
+                                    : k === 'finanzierung' ? 'z. B. Folgekosten, Amortisation, Eigenmittel' : 'Warum weichen die Kosten vom Antrag ab? (für den Verwendungsnachweis)'} />
+                  ) : (texte[k] ?? '').trim() ? <FormatText text={texte[k]} /> : <Text className="portal-muted">–</Text>}
+                </div>
+              );
+            })}
+            <Text className="portal-muted">Der feste Wortlaut der Schreiben steht unter Einstellungen → Förderung → „Texte der Schreiben“.</Text>
           </div>
         </Section>
       )}
@@ -259,7 +279,7 @@ export function FoerderungReiter({ foe, mitglieder, aenderbar, onWord, onFehler 
   );
 }
 
-// ---------------------------------------------------------------- Dialog „Förderschreiben (Word)“
+// ---------------------------------------------------------------- Dialog „Förderschreiben“
 export function FoerderSchreibenDialog({ foe, fid, onClose }: { foe: FoeHook; fid: number | null | 'wahl'; onClose: () => void }) {
   const { d, laden, projektId } = foe;
   const offen = fid !== null;
@@ -270,6 +290,9 @@ export function FoerderSchreibenDialog({ foe, fid, onClose }: { foe: FoeHook; fi
   const [v, setV] = useState<Vorbereitung | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Vorschau des PDFs (Blob-Adresse) */
+  const [vorschau, setVorschau] = useState<{ url: string; name: string } | null>(null);
+  const zuVorschau = () => setVorschau((x) => { if (x) URL.revokeObjectURL(x.url); return null; });
 
   const foerderung = d?.foerderungen.find((x) => x.id === f) ?? null;
   const vorlagen = useMemo(() => (d?.vorlagen ?? []).filter((x) => !foerderung || x.stelle_id === null || x.stelle_id === foerderung.stelle_id), [d, foerderung]);
@@ -295,17 +318,35 @@ export function FoerderSchreibenDialog({ foe, fid, onClose }: { foe: FoeHook; fi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offen, f, vorlage, tag, projektId]);
 
-  async function erstellen() {
+  const gewaehlt = (d?.vorlagen ?? []).find((x) => x.key === vorlage) ?? null;
+  const tb = !!gewaehlt?.textbausteine;
+  const eingabe = (extra: Record<string, unknown>) => ({ vorlage, datum: tag || null, anlagen: liste(anlagen), ...extra });
+
+  /** PDF (führend) oder Word erstellen: wird am Schreiben vermerkt, das PDF geht – wenn eingerichtet – gleich nach Paperless */
+  async function erstellen(format: 'PDF' | 'WORD') {
     if (!f || !projektId) return;
     setBusy(true); setFehler(null);
     try {
-      const r = await api.post<{ name: string; datei: string; mime: string; text: string }>(`${PJ}/${projektId}/foerderung/${f}/schreiben`, { vorlage, datum: tag || null, anlagen: liste(anlagen) });
-      herunterladen(r.name, r.datei, r.mime || DOCX);
-      toast(r.text, 5000);
+      const r = await api.post<Erstellt>(`${PJ}/${projektId}/foerderung/${f}/schreiben`, eingabe({ format }));
+      herunterladen(r.name, r.datei, r.mime || (format === 'PDF' ? PDF : DOCX));
+      toast(r.text, 6000);
       await laden();
-      onClose();
+      if (r.warnungen?.length) setFehler(r.warnungen.join('\n')); else onClose();
     } catch (x) { setFehler((x as Error).message); } finally { setBusy(false); }
   }
+  /** PDF ansehen, ohne etwas festzuhalten */
+  async function ansehen() {
+    if (!f || !projektId) return;
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.post<Erstellt>(`${PJ}/${projektId}/foerderung/${f}/schreiben`, eingabe({ format: 'PDF', vorschau: true }));
+      zuVorschau();
+      setVorschau({ url: blobUrl(r.datei, PDF), name: r.name });
+    } catch (x) { setFehler((x as Error).message); } finally { setBusy(false); }
+  }
+  /** Vereinsunterlage als Anlage an- bzw. abwählen (eine Zeile in der Anlagenliste) */
+  const zeilen = liste(anlagen) ?? [];
+  const unterlageSetzen = (u: Unterlage, an: boolean) => setAnlagen((an ? [...zeilen.filter((x) => x !== u.anlage), u.anlage] : zeilen.filter((x) => x !== u.anlage)).join('\n'));
 
   const gruppen = useMemo(() => {
     const m = new Map<string, Pruefpunkt[]>();
@@ -315,9 +356,11 @@ export function FoerderSchreibenDialog({ foe, fid, onClose }: { foe: FoeHook; fi
   const fehlt = v?.pruefliste.filter((p) => !p.ok).length ?? 0;
 
   return (
-    <Dialog open={offen} headerText="Förderschreiben als Word-Datei" onClose={onClose}
+    <><Dialog open={offen} headerText="Förderschreiben erstellen" onClose={onClose}
             footer={<FussLeiste endContent={<>
-              <Button design="Emphasized" icon="download" disabled={busy || !f || !vorlage || !d?.pflege} onClick={erstellen}>Word-Datei erstellen</Button>
+              {tb && <Button icon="show" disabled={busy || !f || !d?.pflege} onClick={ansehen}>Vorschau</Button>}
+              {tb && <Button design="Emphasized" icon="pdf-attachment" disabled={busy || !f || !d?.pflege} onClick={() => erstellen('PDF')}>PDF erstellen</Button>}
+              <Button design={tb ? 'Default' : 'Emphasized'} icon="download" disabled={busy || !f || !vorlage || !d?.pflege} onClick={() => erstellen('WORD')}>{tb ? 'Als Word-Datei' : 'Word-Datei erstellen'}</Button>
               <Button onClick={onClose}>Schließen</Button>
             </>} />}>
       {offen && d && (
@@ -337,9 +380,9 @@ export function FoerderSchreibenDialog({ foe, fid, onClose }: { foe: FoeHook; fi
             {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
             {v && (<>
               {hinweisStrips(v.hinweise)}
-              {v.unbekannt.length > 0 && <MessageStrip design="Critical" hideCloseButton>Die Vorlage enthält Platzhalter, die das Portal nicht kennt: {v.unbekannt.join(', ')}. Sie bleiben gelb markiert stehen.</MessageStrip>}
+              {v.unbekannt.length > 0 && <MessageStrip design="Critical" hideCloseButton>{tb ? 'Die Texte der Schreiben enthalten' : 'Die Vorlage enthält'} Platzhalter, die das Portal nicht kennt: {v.unbekannt.join(', ')}. Sie bleiben gelb markiert stehen.</MessageStrip>}
               <div>
-                <h4>Was das Portal einträgt {fehlt ? <ObjectStatus state="Critical">{fehlt} Stelle{fehlt === 1 ? '' : 'n'} fehlen noch – im Word gelb markiert</ObjectStatus> : <ObjectStatus state="Positive">alles vorbelegt</ObjectStatus>}</h4>
+                <h4>Was das Portal einträgt {fehlt ? <ObjectStatus state="Critical">{fehlt} Stelle{fehlt === 1 ? '' : 'n'} fehlen noch – im Schreiben gelb markiert</ObjectStatus> : <ObjectStatus state="Positive">alles vorbelegt</ObjectStatus>}</h4>
                 <div className="pj-foe-pruef">
                   {gruppen.map(([g, pp]) => (
                     <div key={g}><b>{g}</b>
@@ -350,11 +393,26 @@ export function FoerderSchreibenDialog({ foe, fid, onClose }: { foe: FoeHook; fi
               </div>
               {feld('Anlagen (eine je Zeile, Vorschlag des Portals)', (
                 <TextArea rows={4} growing growingMaxRows={12} value={anlagen ?? ''} onInput={(ev) => setAnlagen(ev.target.value)} />))}
-              <Text className="portal-muted">Fehlende Freitexte trägt man am besten unter „Textbausteine“ im Reiter Förderung ein – dann stehen sie auch im nächsten Schreiben. Nach dem Unterschreiben lässt sich die fertige Fassung im Reiter in Paperless ablegen.</Text>
+              {v.unterlagen.length > 0 && (
+                <div>
+                  <h4>Vereinsunterlagen als Anlage</h4>
+                  <div className="pj-foe-haken">
+                    {v.unterlagen.map((u) => (
+                      <CheckBox key={u.id} checked={zeilen.includes(u.anlage)} onChange={(ev) => unterlageSetzen(u, ev.target.checked)}
+                                text={`${u.anlage}${u.gueltig_bis ? ` (gültig bis ${dat(u.gueltig_bis)}${u.laeuft_ab ? ', läuft bald ab' : ''})` : ''}`} />
+                    ))}
+                  </div>
+                  <Text className="portal-muted">Aus dem Register unter Einstellungen → Vereinsunterlagen. Die Dateien liegen in Paperless und werden dem Schreiben beigelegt.</Text>
+                </div>
+              )}
+              <Text className="portal-muted">{tb
+                ? `Das PDF ist die führende Fassung im Vereinslayout${d.paperless ? ' und wird beim Erstellen in Paperless abgelegt' : ''}; die unterschriebene Fassung legt man danach im Reiter ab. Den festen Wortlaut pflegt man unter Einstellungen → Förderung → „Texte der Schreiben“${v.quelle === 'STELLE' ? ' (für diese Förderstelle gelten eigene Texte)' : ''}, die Freitexte des Projekts im Reiter Förderung.`
+                : 'Eigene Word-Vorlage: Fehlende Stellen sind im Word gelb markiert. Nach dem Unterschreiben lässt sich die fertige Fassung im Reiter in Paperless ablegen.'}</Text>
             </>)}
           </>)}
         </div>
       )}
     </Dialog>
+    <PdfDialog url={vorschau?.url ?? null} title="Vorschau des Förderschreibens" filename={vorschau?.name ?? 'Foerderschreiben.pdf'} onClose={zuVorschau} /></>
   );
 }

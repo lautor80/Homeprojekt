@@ -192,25 +192,28 @@ export function docxFuellen(docx: Buffer, werte: Record<string, DocxWert>, o: Fu
   return { docx: packen(aus), fehlend: [...fehlend], unbekannt: [...unbekannt] };
 }
 
-/** Word-Tabelle: Kopfzeile blau hinterlegt (wie die Vorlagen des Vereins), Gruppen fett, Summen mit Linie darüber */
-export function tabelleXml(t: DocxTabelle): string {
-  const gesamt = 9070;
+/**
+ * Word-Tabelle: Kopfzeile blau hinterlegt (wie die Vorlagen des Vereins), Gruppen fett, Summen mit Linie darüber.
+ * Farben und Breite lassen sich für ein anderes Layout vorgeben (Förderschreiben im TCO-Layout).
+ */
+export function tabelleXml(t: DocxTabelle, o: { breite?: number; kopf?: string; kopfText?: string; gruppe?: string } = {}): string {
+  const gesamt = o.breite ?? 9070;
   const gewichte = t.spalten.map((s) => s.breite ?? 1);
   const summe = gewichte.reduce((a, b) => a + b, 0) || 1;
   const breiten = gewichte.map((g) => Math.round((gesamt * g) / summe));
-  const zelle = (text: string, i: number, o: { fett?: boolean; fuellung?: string; linieOben?: boolean; einzug?: boolean }) => {
+  const zelle = (text: string, i: number, o: { fett?: boolean; fuellung?: string; linieOben?: boolean; einzug?: boolean; farbe?: string }) => {
     const rechts = t.spalten[i]?.rechts;
     const rand = o.linieOben ? '<w:tcBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="000000"/></w:tcBorders>' : '';
     const fuell = o.fuellung ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fuellung}"/>` : '';
     const ppr = `<w:pPr><w:spacing w:before="20" w:after="20"/>${o.einzug && i === 0 ? '<w:ind w:left="284"/>' : ''}${rechts ? '<w:jc w:val="right"/>' : ''}</w:pPr>`;
-    const rpr = `<w:rPr>${o.fett ? '<w:b/><w:bCs/>' : ''}<w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>`;
+    const rpr = `<w:rPr>${o.fett ? '<w:b/><w:bCs/>' : ''}${o.farbe ? `<w:color w:val="${o.farbe}"/>` : ''}<w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>`;
     const runs = text.split('\n').map((z) => `<w:t xml:space="preserve">${xmlText(z)}</w:t>`).join('<w:br/>');
     return `<w:tc><w:tcPr><w:tcW w:w="${breiten[i]}" w:type="dxa"/>${rand}${fuell}</w:tcPr><w:p>${ppr}<w:r>${rpr}${runs}</w:r></w:p></w:tc>`;
   };
-  const kopf = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${t.spalten.map((s, i) => zelle(s.titel, i, { fett: true, fuellung: '8FAADC' })).join('')}</w:tr>`;
+  const kopf = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${t.spalten.map((s, i) => zelle(s.titel, i, { fett: true, fuellung: o.kopf ?? '8FAADC', farbe: o.kopfText })).join('')}</w:tr>`;
   const zeilen = t.zeilen.map((z) => {
-    const o = { fett: z.art === 'gruppe' || z.art === 'summe' || z.art === 'fett', fuellung: z.art === 'gruppe' ? 'DCE6F2' : undefined, linieOben: z.art === 'summe', einzug: z.art === 'einzug' };
-    return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${t.spalten.map((_, i) => zelle(z.zellen[i] ?? '', i, o)).join('')}</w:tr>`;
+    const zo = { fett: z.art === 'gruppe' || z.art === 'summe' || z.art === 'fett', fuellung: z.art === 'gruppe' ? o.gruppe ?? 'DCE6F2' : undefined, linieOben: z.art === 'summe', einzug: z.art === 'einzug' };
+    return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${t.spalten.map((_, i) => zelle(z.zellen[i] ?? '', i, zo)).join('')}</w:tr>`;
   }).join('');
   const rahmen = '<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
     + '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="D9D9D9"/></w:tblBorders>';

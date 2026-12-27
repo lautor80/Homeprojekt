@@ -32,7 +32,7 @@ export interface Foerderung {
   frist_nachweis: string | null; nachweis_am: string | null; ausgezahlt_am: string | null;
   unterzeichner_adrnr: string | null; unterzeichner: string | null; antwort_privat: boolean; helfer_namen: boolean; brutto: boolean; zuschuss_position: boolean;
   frist_schritt_id: number | null; frist_status: string | null; notiz: string | null;
-  schreiben: { id: number; titel: string; art: string; datum: string; erstellt_am: string; erstellt_von: string | null; paperless_id: number | null; abgelegt_am: string | null }[];
+  schreiben: { id: number; titel: string; art: string; format: 'PDF' | 'WORD'; datum: string; erstellt_am: string; erstellt_von: string | null; paperless_id: number | null; abgelegt_am: string | null }[];
   /** Hinweise der Prüfung (z. B. Auftrag vor Bewilligung) */
   hinweise: { art: 'Critical' | 'Negative' | 'Information'; text: string }[];
 }
@@ -87,7 +87,7 @@ export async function foerderungenLesen(db: Db, projektId: number): Promise<Foer
      where f.projekt_id = ${projektId} order by f.id`;
   if (!r.length) return [];
   const ids = r.map((x) => Number(x.id));
-  const sch = await db`select id, foerderung_id, titel, art, datum::text as datum, erstellt_am::text as erstellt_am, erstellt_von, paperless_id, abgelegt_am::text as abgelegt_am
+  const sch = await db`select id, foerderung_id, titel, art, format, datum::text as datum, erstellt_am::text as erstellt_am, erstellt_von, paperless_id, abgelegt_am::text as abgelegt_am
                          from tco.foe_schreiben where foerderung_id = any(${ids}) order by erstellt_am desc, id desc`;
   const vergabe = await auftragsbeginn(db, projektId);
   return r.map((x) => {
@@ -100,7 +100,7 @@ export async function foerderungenLesen(db: Db, projektId: number): Promise<Foer
       helfer_namen: !!x.helfer_namen, brutto: !!x.brutto, zuschuss_position: !!x.zuschuss_position, frist_schritt_id: num(x.frist_schritt_id), frist_status: x.frist_status ?? null,
       notiz: x.notiz ?? null,
       schreiben: sch.filter((s) => Number(s.foerderung_id) === Number(x.id)).map((s) => ({
-        id: Number(s.id), titel: s.titel as string, art: s.art as string, datum: s.datum as string, erstellt_am: s.erstellt_am as string, erstellt_von: (s.erstellt_von as string) ?? null,
+        id: Number(s.id), titel: s.titel as string, art: s.art as string, format: (s.format === 'PDF' ? 'PDF' : 'WORD') as 'PDF' | 'WORD', datum: s.datum as string, erstellt_am: s.erstellt_am as string, erstellt_von: (s.erstellt_von as string) ?? null,
         paperless_id: num(s.paperless_id), abgelegt_am: (s.abgelegt_am as string) ?? null,
       })),
       hinweise: [],

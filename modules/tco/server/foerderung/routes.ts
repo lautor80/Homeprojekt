@@ -13,8 +13,12 @@ import {
   FOE_STATUS, FOE_STATUS_TEXT, foerderungenLesen, foerderungLoeschen, foerderungSichern, stelleLoeschen, stellenLesen, stelleSichern,
   TEXTE, texteLesen, texteSichern, VORZEITIG, VORZEITIG_TEXT, type TextKey,
 } from './logik.js';
-import { ART_TEXT, foerderWerte, pruefliste, vorlageDatei, vorlagenLesen } from './daten.js';
+import { ART_TEXT, foerderWerte, pruefliste, TB_VORLAGEN, tbVorlage, vorlageDatei, vorlagenLesen, type FoerderWerte, type Vorlage } from './daten.js';
 import { luecke, PLATZHALTER } from './platzhalter.js';
+import { briefBauen, KOPF_PLATZHALTER, platzhalterIn } from './brief.js';
+import { briefPdf } from './pdf.js';
+import { briefDocx } from './docx.js';
+import { bausteineLesen, bausteineSichern, bausteineZuruecksetzen, BETREFF, STANDARD, TB_ART_TEXT, TB_ARTEN, tbArtAus, type TbArt } from './textbausteine.js';
 
 /**
  * Förderung von Projekten (docs/tco/foerderung.md). Rechte wie die App Projekte: ansehen mit tco.projekte:display,
@@ -27,6 +31,7 @@ const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-T
 const text = (max: number) => z.string().max(max).nullish();
 const betrag = betragOpt.refine((v) => v == null || v >= 0, 'Bitte keine negativen Beträge');
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PDF = 'application/pdf';
 const sauber = (s: string) => s.replace(/[^\wäöüÄÖÜß .,()-]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 120);
 
 const foerderungSchema = z.object({
@@ -40,7 +45,23 @@ const stelleSchema = z.object({
   name: z.string().trim().min(1, 'Bitte den Namen angeben').max(200), abteilung: text(200), anrede: z.enum(['', 'HERR', 'FRAU']).default(''),
   ansprechpartner: text(120), strasse: text(120), plz_ort: text(120), email: text(200), telefon: text(60), notiz: text(2000), aktiv: z.boolean().default(true),
 });
-const schreibenSchema = z.object({ vorlage: z.string().min(1).max(20), datum, anlagen: z.array(z.string().max(300)).max(50).nullish() });
+const schreibenSchema = z.object({
+  vorlage: z.string().min(1).max(20), datum, anlagen: z.array(z.string().max(300)).max(50).nullish(),
+  /** nur bei Schreiben aus den Textbausteinen: PDF (führend) oder Word im TCO-Layout; vorschau = PDF ansehen, nichts festhalten */
+  format: z.enum(['PDF', 'WORD']).default('PDF'), vorschau: z.boolean().default(false),
+});
+const bausteinSchema = z.object({
+  schluessel: z.string().trim().min(1).max(40).regex(/^[a-z0-9_]+$/, 'Schlüssel nur aus Kleinbuchstaben, Ziffern und _'), ueberschrift: z.string().max(200).default(''),
+  text: z.string().max(20_000).default(''), neue_seite: z.boolean().default(false), aktiv: z.boolean().default(true),
+});
+const tbWahl = z.object({ art: z.enum(TB_ARTEN), stelle_id: z.coerce.number().int().positive().nullish() });
+
+/** Brief aus den Textbausteinen für eine Förderung */
+async function briefFuer(art: TbArt, v: Vorlage, x: FoerderWerte, projekt: string) {
+  const { bausteine, quelle } = await bausteineLesen(DB, art, x.f.stelle_id);
+  const brief = briefBauen({ titel: `${ART_TEXT[v.art]} ${projekt} – ${x.f.stelle.split(',')[0]}`, art: ART_TEXT[v.art], bausteine, werte: x.werte, formatiert: x.formatiert });
+  return { brief, bausteine, quelle };
+}
 
 /** Inhalt einer Data-URL oder Base64 */
 const datei = (s: string) => Buffer.from(s.replace(/^data:[^,]*,/, ''), 'base64');
@@ -54,7 +75,7 @@ export async function foerderungRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     return {
       foerderungen: await foerderungenLesen(DB, id), texte: await texteLesen(DB, id), texte_titel: TEXTE,
-      stellen: (await stellenLesen(DB)).filter((s) => s.aktiv || false), vorlagen: (await vorlagenLesen(DB)).filter((v) => v.aktiv),
+      stellen: (await stellenLesen(DB)).filter((s) => s.aktiv || false), vorlagen: [...TB_VORLAGEN, ...(await vorlagenLesen(DB)).filter((v) => v.aktiv)],
       status: FOE_STATUS_TEXT, vorzeitig: VORZEITIG_TEXT, pflege: can(req, P_PROJ.edit), paperless: plAktiv(await vereinLesen()),
     };
   });
@@ -86,36 +107,89 @@ export async function foerderungRoutes(app: FastifyInstance) {
     return { texte: await texteLesen(DB, id), text: 'Textbausteine gesichert.' };
   });
 
-  // ---------------------------------------------------------------- Schreiben: Prüfliste und Word-Datei
-  /** Was ist vorbelegt, was fehlt – für die gewählte Vorlage; dazu der Vorschlag für die Anlagen */
+  // ---------------------------------------------------------------- Schreiben: Prüfliste, PDF und Word-Datei
+  /** Was ist vorbelegt, was fehlt – für die gewählte Vorlage; dazu der Vorschlag für die Anlagen und die Vereinsunterlagen zur Auswahl */
   app.post('/projekte/:id/foerderung/:fid/vorbereiten', planen, async (req) => {
     const { id, fid } = pF.parse(req.params);
     const b = schreibenSchema.parse(req.body);
-    const { v, datei: vorlage } = await vorlageDatei(DB, b.vorlage);
-    const { werte, f, anlagen, hinweise } = await foerderWerte(DB, id, fid, { datum: b.datum, anlagen: b.anlagen });
-    const ph = platzhalterFinden(vorlage);
+    const x = await foerderWerte(DB, id, fid, { datum: b.datum, anlagen: b.anlagen });
     const bekannt = new Set(PLATZHALTER.map((p) => p.name));
+    const tb = tbVorlage(b.vorlage);
+    let v: Vorlage, ph: string[], quelle: string | null = null;
+    if (tb) {
+      const r = await bausteineLesen(DB, tbArtAus(b.vorlage)!, x.f.stelle_id);
+      v = tb; quelle = r.quelle;
+      ph = [...KOPF_PLATZHALTER, ...platzhalterIn(r.bausteine).filter((n) => !KOPF_PLATZHALTER.includes(n) && n !== 'unterschrift')];
+    } else {
+      const r = await vorlageDatei(DB, b.vorlage);
+      v = r.v; ph = platzhalterFinden(r.datei);
+    }
     return {
-      vorlage: v, titel: `${ART_TEXT[v.art]} ${f.stelle.split(',')[0]}`, anlagen, hinweise,
-      pruefliste: pruefliste(ph, werte), unbekannt: ph.filter((n) => !bekannt.has(n)),
+      vorlage: v, titel: `${ART_TEXT[v.art]} ${x.f.stelle.split(',')[0]}`, anlagen: x.anlagen, hinweise: x.hinweise, unterlagen: x.unterlagen, quelle,
+      pruefliste: pruefliste(ph, x.werte), unbekannt: ph.filter((n) => !bekannt.has(n)),
     };
   });
 
-  /** Word-Datei erstellen (Base64) und im Verlauf der Förderung festhalten */
-  app.post('/projekte/:id/foerderung/:fid/schreiben', planen, async (req) => {
+  /**
+   * Schreiben erstellen (Base64) und im Verlauf der Förderung festhalten. Aus den Textbausteinen: PDF im TCO-Layout
+   * (führend; wird gleich in Paperless abgelegt, wenn Paperless eingerichtet ist) oder Word im selben Layout;
+   * vorschau = PDF nur ansehen. Aus einer eigenen Word-Vorlage: die gefüllte Word-Datei.
+   */
+  app.post('/projekte/:id/foerderung/:fid/schreiben', { ...planen, bodyLimit: 2 * 1024 * 1024 }, async (req) => {
     const { id, fid } = pF.parse(req.params);
     const b = schreibenSchema.parse(req.body);
+    const x = await foerderWerte(DB, id, fid, { datum: b.datum, anlagen: b.anlagen });
+    const { f } = x;
+    const [p] = await DB`select bezeichnung, projektnr from tco.hh_projekt where id = ${id}`;
+    const tb = tbVorlage(b.vorlage);
+    const stellen = (n: number) => `${n} Stelle${n === 1 ? '' : 'n'} gelb markiert zum Ergänzen`;
+    const festhalten = (v: Vorlage, titel: string, format: 'PDF' | 'WORD') => change(req, async (tx) => {
+      const [r] = await tx`insert into tco.foe_schreiben (foerderung_id, vorlage, titel, art, datum, erstellt_von, format)
+                           values (${fid}, ${v.key}, ${titel}, ${v.art}, ${b.datum || heute()}, ${wer(req).name}, ${format}) returning id`;
+      return Number(r.id);
+    }, { action: 'FOERDERUNG' });
+
+    if (tb) {
+      const vn = await vereinLesen();
+      const { brief } = await briefFuer(tbArtAus(b.vorlage)!, tb, x, p.bezeichnung as string);
+      const luecken = brief.fehlend.length + brief.unbekannt.length;
+      if (b.format === 'WORD' && !b.vorschau) {
+        await festhalten(tb, brief.titel, 'WORD');
+        return {
+          name: `${sauber(brief.titel)}.docx`, datei: briefDocx(vn, brief).toString('base64'), mime: DOCX, fehlend: brief.fehlend, unbekannt: brief.unbekannt,
+          text: luecken ? `Word-Datei erstellt – ${stellen(luecken)}.` : 'Word-Datei erstellt.',
+        };
+      }
+      const pdf = await briefPdf(vn, brief, { entwurf: b.vorschau });
+      const antwort = { name: `${sauber(brief.titel)}.pdf`, datei: pdf.toString('base64'), mime: PDF, fehlend: brief.fehlend, unbekannt: brief.unbekannt };
+      if (b.vorschau) return { ...antwort, text: '' };
+      const sid = await festhalten(tb, brief.titel, 'PDF');
+      let ablage = '';
+      const warnungen: string[] = [];
+      if (plAktiv(vn)) {
+        // gleich ablegen: Das PDF ist die führende Fassung; die unterschriebene kommt später als neue Version dazu
+        try {
+          const werte = { titel: brief.titel, projekt: p.bezeichnung, projektnr: p.projektnr ?? '', foerderstelle: f.stelle.split(',')[0], art: ART_TEXT[tb.art],
+            aktenzeichen: f.aktenzeichen ?? '', datum: b.datum || heute(), verein: vn.name, heute: heute(), benutzer: wer(req).name };
+          const r = await kontextAblegen(paperless(vn), K.foerderung, 'tco', werte, pdf, antwort.name, { benutzer: wer(req).name, mime: PDF });
+          warnungen.push(...r.warnungen);
+          if (r.id) {
+            await change(req, (tx) => tx`update tco.foe_schreiben set paperless_id = ${r.id}, abgelegt_am = now(), abgelegt_von = ${wer(req).name} where id = ${sid}`, { action: 'FOERDERUNG' });
+            ablage = ` In Paperless abgelegt (DOKID ${String(r.id).padStart(6, '0')}).`;
+          } else ablage = ' Paperless verarbeitet das Dokument noch – die DOKID fehlt, bitte die Fassung später im Reiter ablegen.';
+        } catch (e) { warnungen.push(`Ablage in Paperless fehlgeschlagen: ${(e as Error).message} – das Schreiben lässt sich im Reiter „Förderung“ nachträglich ablegen.`); }
+      }
+      return { ...antwort, warnungen, text: `${luecken ? `PDF erstellt – ${stellen(luecken)}.` : 'PDF erstellt.'}${ablage}` };
+    }
+
     const { v, datei: vorlage } = await vorlageDatei(DB, b.vorlage);
-    const { werte, f } = await foerderWerte(DB, id, fid, { datum: b.datum, anlagen: b.anlagen });
     let r;
-    try { r = docxFuellen(vorlage, werte, { luecke }); } catch (e) { if (e instanceof DocxFehler) throw new BusinessError(e.message); throw e; }
-    const [p] = await DB`select bezeichnung from tco.hh_projekt where id = ${id}`;
+    try { r = docxFuellen(vorlage, x.werte, { luecke }); } catch (e) { if (e instanceof DocxFehler) throw new BusinessError(e.message); throw e; }
     const titel = `${ART_TEXT[v.art]} ${p.bezeichnung} – ${f.stelle.split(',')[0]}`;
-    await change(req, (tx) => tx`insert into tco.foe_schreiben (foerderung_id, vorlage, titel, art, datum, erstellt_von)
-                                 values (${fid}, ${v.key}, ${titel}, ${v.art}, ${b.datum || heute()}, ${wer(req).name})`, { action: 'FOERDERUNG' });
+    await festhalten(v, titel, 'WORD');
     return {
       name: `${sauber(titel)}.docx`, datei: r.docx.toString('base64'), mime: DOCX, fehlend: r.fehlend, unbekannt: r.unbekannt,
-      text: r.fehlend.length ? `Word-Datei erstellt – ${r.fehlend.length} Stelle${r.fehlend.length === 1 ? '' : 'n'} gelb markiert zum Ergänzen.` : 'Word-Datei erstellt.',
+      text: r.fehlend.length ? `Word-Datei erstellt – ${stellen(r.fehlend.length)}.` : 'Word-Datei erstellt.',
     };
   });
 
@@ -133,7 +207,14 @@ export async function foerderungRoutes(app: FastifyInstance) {
     if (inhalt.length > 30 * 1024 * 1024) throw new BusinessError('Die Datei ist größer als 30 MB.');
     const werte = { titel: s.titel, projekt: s.bezeichnung, projektnr: s.projektnr ?? '', foerderstelle: s.stelle, art: ART_TEXT[s.art as keyof typeof ART_TEXT] ?? s.art,
       aktenzeichen: s.aktenzeichen ?? '', datum: s.tag, verein: v.name, heute: heute(), benutzer: wer(req).name };
-    const r = await kontextAblegen(paperless(v), K.foerderung, 'tco', werte, inhalt, b.name, { benutzer: wer(req).name });
+    const pl = paperless(v);
+    // schon abgelegt (z. B. das erstellte PDF): Die unterschriebene Fassung wird eine neue Version desselben Dokuments
+    if (s.paperless_id && await pl.existiert(Number(s.paperless_id))) {
+      await pl.uploadVersion(Number(s.paperless_id), inhalt, b.name, `unterschriebene Fassung (${wer(req).name})`);
+      await change(req, (tx) => tx`update tco.foe_schreiben set abgelegt_am = now(), abgelegt_von = ${wer(req).name} where id = ${sid}`, { action: 'FOERDERUNG' });
+      return { text: `„${s.titel}“ als neue Version in Paperless abgelegt (DOKID ${String(s.paperless_id).padStart(6, '0')}).`, warnungen: [] };
+    }
+    const r = await kontextAblegen(pl, K.foerderung, 'tco', werte, inhalt, b.name, { benutzer: wer(req).name });
     if (!r.id) throw new BusinessError('Hochgeladen, die DOKID ist aber noch nicht verfügbar – bitte in einer Minute nachsehen.');
     await change(req, (tx) => tx`update tco.foe_schreiben set paperless_id = ${r.id}, abgelegt_am = now(), abgelegt_von = ${wer(req).name} where id = ${sid}`, { action: 'FOERDERUNG' });
     return { text: `„${s.titel}“ in Paperless abgelegt (DOKID ${String(r.id).padStart(6, '0')}).`, warnungen: r.warnungen };
@@ -156,6 +237,30 @@ export async function foerderungRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const name = await change(req, (tx) => stelleLoeschen(tx, id), { action: 'FOE_STELLE' });
     return { text: `Förderstelle „${name}“ gelöscht.` };
+  });
+
+  // ---------------------------------------------------------------- Einstellungen: Texte der Schreiben (Textbausteine)
+  /** Satz für Art und Förderstelle; ohne eigenen Satz der, der gilt (quelle sagt, woher er kommt) */
+  app.get('/foerderung/textbausteine', lesen, async (req) => {
+    const q = tbWahl.parse(req.query);
+    const { bausteine, quelle } = await bausteineLesen(DB, q.art, q.stelle_id ?? null);
+    const bekannt = new Set(PLATZHALTER.map((p) => p.name));
+    return {
+      art: q.art, stelle_id: q.stelle_id ?? null, bausteine, quelle, eigen: quelle === (q.stelle_id ? 'STELLE' : 'ALLE'), arten: TB_ART_TEXT, betreff: BETREFF,
+      standard: STANDARD[q.art].map((x) => x.schluessel), platzhalter: PLATZHALTER, unbekannt: platzhalterIn(bausteine).filter((n) => !bekannt.has(n)), pflege: can(req, P_PROJ.edit),
+    };
+  });
+  app.put('/foerderung/textbausteine', planen, async (req) => {
+    const b = tbWahl.extend({ bausteine: z.array(bausteinSchema).min(1).max(40) }).parse(req.body);
+    await change(req, (tx) => bausteineSichern(tx, b.art, b.stelle_id ?? null, b.bausteine, wer(req).name), { action: 'FOE_TEXT' });
+    const bekannt = new Set(PLATZHALTER.map((p) => p.name));
+    const unbekannt = platzhalterIn(b.bausteine).filter((n) => !bekannt.has(n));
+    return { text: unbekannt.length ? `Texte gesichert – unbekannte Platzhalter: ${unbekannt.join(', ')}.` : 'Texte gesichert.', unbekannt };
+  });
+  app.post('/foerderung/textbausteine/zuruecksetzen', planen, async (req) => {
+    const b = tbWahl.parse(req.body);
+    const n = await change(req, (tx) => bausteineZuruecksetzen(tx, b.art, b.stelle_id ?? null), { action: 'FOE_TEXT' });
+    return { text: n ? (b.stelle_id ? 'Eigene Texte dieser Förderstelle verworfen – es gelten wieder die Texte für alle Förderstellen.' : 'Texte auf die mitgelieferte Fassung zurückgesetzt.') : 'Es gab keine eigenen Texte.' };
   });
 
   app.get('/foerderung/vorlagen', lesen, async () => {
