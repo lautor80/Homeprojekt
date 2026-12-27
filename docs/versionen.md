@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 27.12.2026 | KW 52 | 145 | 18 | 7 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 27.12.2026 | KW 52 | 146 | 18 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 27.12.2026 · KW 52 · 145 Änderungen
+21.12.2026 – 27.12.2026 · KW 52 · 146 Änderungen
 
-Schwerpunkte: TC Oberthal 84 · Euroflex 7 · Vermietung 18 · Portalbasis 36
+Schwerpunkte: TC Oberthal 85 · Euroflex 7 · Vermietung 18 · Portalbasis 36
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968)) · Tennissimulator (`/tco/tennis`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Club-Tour (`/tco/tour`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Doppel-Check (`/tco/doppel-check`, [#994](https://github.com/lautor80/Homeprojekt/pull/994)) · Meine Wohnung (`/miete/meine-wohnung`, [#1013](https://github.com/lautor80/Homeprojekt/pull/1013))
 
@@ -103,6 +103,7 @@ Schwerpunkte: TC Oberthal 84 · Euroflex 7 · Vermietung 18 · Portalbasis 36
 - 27.12.2026 [#1054](https://github.com/lautor80/Homeprojekt/pull/1054) Kontoblätter als PDF in FI-Belegen und Kassenprüfung
 - 27.12.2026 [#1055](https://github.com/lautor80/Homeprojekt/pull/1055) Vorkasse: Zahlung nach abgelehntem Versuch übernehmen, Listen in Zahlungen und Buchung
 - 27.12.2026 [#1056](https://github.com/lautor80/Homeprojekt/pull/1056) FI-Belege: Kontierung ändern und Filter „Kontierung unvollständig“
+- 27.12.2026 [#1058](https://github.com/lautor80/Homeprojekt/pull/1058) Aufstellung Konten, Kasse und Darlehen zum Gewinn in Kassenprüfung, Prüfbericht und Jahresabschluss
 
 **Fehlerbehebung**
 
