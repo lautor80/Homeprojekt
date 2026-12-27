@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 30
 apps: /tco/meine-gutscheine
 fuer: Mitglieder, Hallennutzer
-stand: 2026-12-15
+stand: 2026-12-27
 ---
 Hier löst du Gutscheine und Zehnerkarten ein, siehst dein Guthaben und kaufst neue Gutscheine zum Verschenken.
 
@@ -51,6 +51,17 @@ Mitglied: Code und PDF erhalten
 ```
 
 Erst wenn das Geld da ist, gilt der Gutschein. Dann findest du Code und PDF zum Verschenken unter **Gekauft**.
+
+### E-Mails zum Kauf
+
+Hat der Verein die E-Mails eingeschaltet, bekommst du zwei Nachrichten an deine hinterlegte Adresse:
+
+1. **Sofort nach der Bestellung:** die Zahlungsdaten und die Rechnung als PDF. Den QR-Code darauf kannst du mit der Banking-App scannen.
+2. **Nach dem Zahlungseingang:** den Einlösecode und den Gutschein als PDF. Sie kommt etwa 15 bis 25 Minuten, nachdem der Kassenwart die Zahlung zugeordnet hat. Hast du **für mich** gekauft, steht darin nur, dass dein Guthaben bereitsteht.
+
+![Die beiden E-Mails: links die Zahlungsdaten nach der Bestellung, rechts der Einlösecode nach dem Zahlungseingang (erfundene Angaben)](bilder/gutschein-mails.png)
+
+Wer den Code hat, kann den Gutschein einlösen. Leite die zweite E-Mail deshalb nur an die Person weiter, für die er gedacht ist.
 
 ## Die Listen
 

@@ -285,6 +285,27 @@ export const MAILTEXTE: MailtextDef[] = [
     platzhalter: { Betreff: 'Betreff der Benachrichtigung', Name: 'Name des Buchenden', Nachricht: 'Text der Benachrichtigung', Portal: 'Zeile „Zum Portal: …“ (leer ohne Portal-Adresse)' },
     pflicht: ['Nachricht'], standard: (v) => ({ betreff: '{Betreff}', text: `Hallo {Name},\n\n{Nachricht}\n\n{Portal}\n\nSportliche Grüße\n${v.name}` }),
   },
+  {
+    schluessel: 'gutschein.bestellt', bereich: 'Tennishalle', name: 'Gutschein bestellt: Zahlungsdaten und Rechnung',
+    wann: 'Meine Gutscheine → „Bestellen und überweisen“, sofort nach der Bestellung – wenn unter Online-Zahlung → Gutscheine eingeschaltet; die Rechnung hängt als PDF an',
+    platzhalter: { Name: 'Name des Käufers', Gutschein: 'Art und Nummer, z. B. „Gutschein G-2026-004“', Wert: 'Wert in Euro bzw. Stunden', Rechnungsnummer: 'Nummer der Rechnung', Zahlungsdaten: 'Empfänger, IBAN, BIC, Betrag und Verwendungszweck (je eine Zeile)', Rechnung: 'Satz zur angehängten Rechnung (leer, wenn sie fehlt)', Portal: 'Zeile mit dem Link ins Portal (leer ohne Portal-Adresse)' },
+    pflicht: ['Zahlungsdaten'],
+    standard: (v) => ({
+      betreff: '{Gutschein} bestellt – bitte überweisen',
+      text: 'Hallo {Name},\n\ndanke für deine Bestellung: {Gutschein} über {Wert}.\n\nBitte überweise den Betrag mit diesen Angaben:\n\n{Zahlungsdaten}\n\n{Rechnung}\n\n'
+        + `{Gutschein} gilt, sobald dein Geld bei uns eingegangen ist. Dann bekommst du eine zweite E-Mail.\n\n{Portal}\n\nSportliche Grüße\n${v.name}`,
+    }),
+  },
+  {
+    schluessel: 'gutschein.gueltig', bereich: 'Tennishalle', name: 'Gutschein bezahlt: Einlösecode und PDF',
+    wann: 'Rund 15 bis 25 Minuten nach dem Zahlungseingang (Überweisung im FI-Beleg zugeordnet oder online bezahlt) – wenn unter Online-Zahlung → Gutscheine eingeschaltet; der Gutschein hängt als PDF an, außer er ist „für mich“ gekauft',
+    platzhalter: { Name: 'Name des Käufers', Gutschein: 'Art und Nummer, z. B. „Gutschein G-2026-004“', Wert: 'Wert in Euro bzw. Stunden', GueltigBis: 'letzter Gültigkeitstag', Einloesen: 'Einlösecode mit Hinweisen – bei „für mich“ gekauften der Satz, dass das Guthaben gutgeschrieben ist', Portal: 'Zeile mit dem Link ins Portal (leer ohne Portal-Adresse)' },
+    pflicht: ['Einloesen'],
+    standard: (v) => ({
+      betreff: '{Gutschein} ist bezahlt und gültig',
+      text: `Hallo {Name},\n\ndanke, deine Zahlung ist eingegangen. {Gutschein} über {Wert} ist jetzt gültig, und zwar bis {GueltigBis}.\n\n{Einloesen}\n\n{Portal}\n\nSportliche Grüße\n${v.name}`,
+    }),
+  },
   // ---- Finanzen (zuwendung/routes.ts)
   {
     schluessel: 'zuwendung.bestaetigung', bereich: 'Finanzen', name: 'Zuwendungsbestätigung', wann: 'Zuwendungsbestätigungen → per E-Mail senden (einzeln und im Jahreslauf); die Bestätigung hängt als PDF an',

@@ -4,6 +4,7 @@ import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { betragOpt } from '../haushalt/routes.js';
+import { still } from '../platz/benachrichtigung.js';
 import { ichLesen } from '../platz/logik.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
@@ -12,6 +13,7 @@ import {
 } from './logik.js';
 import { bestellen, rechnungAblegen, stornoMelden, ueberweisung } from './bestellung.js';
 import { cfgLesen as ozCfg } from '../zahlung/logik.js';
+import { bestelltMelden } from './mail.js';
 import { gutscheinPdf, gutscheinTitel } from './pdf.js';
 import { gueltigBisVorschlag } from './regeln.js';
 import { heute } from '../format.js';
@@ -73,6 +75,8 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     const [g] = await DB`select rgnr_txt from tco.gs_gutscheine where id = ${r.id}`;
     const warn = await rechnungAblegen(DB, g.rgnr_txt as string, (fn) => change(req, fn, { action: 'RECHNUNG_DRUCKEN' }));
     if (warn.length) req.log.warn({ gutschein: r.id, warnungen: warn }, 'Gutschein-Bestellung: Ablage der Rechnung');
+    // Zahlungsdaten und Rechnung per E-Mail (Einstellung) – die Antwort wartet nicht darauf
+    still(() => bestelltMelden(DB, r.id));
     return { ...(await meine(req)), text: r.text, ueberweisung: r.ueberweisung };
   });
   /** Überweisungsdaten (GiroCode) einer noch offenen Bestellung – nur für den Käufer */

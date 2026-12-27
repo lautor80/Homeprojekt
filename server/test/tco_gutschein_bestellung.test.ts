@@ -2,10 +2,11 @@
  * Integrationstest „Gutschein bestellen und überweisen“: Bestellung legt Gutschein (BESTELLT) und Rechnung im Hintergrund an,
  * GiroCode mit der Rechnungsnummer im Verwendungszweck; erst die Zuordnung der Zahlung im FI-Beleg macht den Gutschein gültig
  * („für mich“ gleich eingelöst); Storno im FI nimmt das zurück; nachträgliche Zuordnung auf dem Erlöskonto; Bestellung stornieren
- * bucht die Rechnung aus; Einstellung schaltet den Weg ab.
+ * bucht die Rechnung aus; Einstellung schaltet den Weg ab. E-Mails an den Käufer: Zahlungsdaten nach der Bestellung, Gutschein nach der Zahlung.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
@@ -16,6 +17,8 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
+const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
+const { gueltigSenden } = await import('../../modules/tco/server/gutschein/mail.js');
 const { rechnungsNummern } = await import('../../modules/tco/server/fi/abgleich.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -60,7 +63,8 @@ before(async () => {
   assert.equal((await gustav('POST', '/api/auth/login', { username: 'gs-gustav', password: 'start-passwort' })).status, 200);
   assert.equal((await gustav('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
 });
-after(async () => { await app?.close(); await sql.end(); });
+let server: http.Server | null = null;
+after(async () => { server?.close(); await app?.close(); await sql.end(); });
 
 test('Zum Start: Bestellung mit Überweisung an, online aus', async () => {
   const a = (await gustav('GET', '/api/m/tco/zahlung/angebot')).body;
@@ -147,7 +151,72 @@ test('Wertgutschein „für mich“: nach Zahlungseingang gleich eingelöst; Gre
   assert.match(r.body.text, new RegExp(`Rechnung ${rgOffen} ist ausgebucht`));
   assert.equal((await rg(rgOffen)).status, '6');
 
-  // Weg abschalten
+  assert.equal((await sql`select count(*)::int as n from tco.gs_gutscheine where mail_ab is not null`)[0].n, 0, 'E-Mails sind zum Start aus');
+});
+
+test('E-Mails an den Käufer: Zahlungsdaten mit Rechnung, nach der Zahlung Code und PDF – einmal, nicht nach einem Storno, „für mich“ ohne Code', async () => {
+  const mails: { an: string; betreff: string; text: string; anhaenge: { dateiname: string }[] }[] = [];
+  server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      mails.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ status: 'gesendet', message_id: `m${mails.length}` }));
+    });
+  });
+  await new Promise<void>((ok) => server!.listen(0, '127.0.0.1', () => ok()));
+  await sql`insert into core.verbindungen (id, url, auth_art, header_name, geheimnis) values ('mail', ${`http://127.0.0.1:${(server.address() as { port: number }).port}/webhook/mail`}, 'header', 'X-TCO-Key', 'k')
+            on conflict (id) do update set url = excluded.url, auth_art = excluded.auth_art, header_name = excluded.header_name, geheimnis = excluded.geheimnis`;
+  verbindungenCacheLeeren();
+  await sql`update core.users set email = 'gustav@example.org' where username = 'gs-gustav'`;
+  assert.equal((await admin('PUT', '/api/settings', { 'portal.url': 'https://portal.example.org/' })).status, 200);
+  const c = (await admin('GET', '/api/m/tco/zahlung/einstellungen')).body.cfg;
+  assert.equal(c.gutschein_mail, false);
+  assert.equal((await admin('PUT', '/api/m/tco/zahlung/einstellungen', { ...c, gutschein_mail: true })).status, 200);
+  const warten = async (anzahl: number) => { for (let i = 0; i < 100 && mails.length < anzahl; i++) await new Promise((ok) => { setTimeout(ok, 50); }); assert.equal(mails.length, anzahl); };
+  const faellig = async () => { await sql`update tco.gs_gutscheine set mail_ab = now() - interval '1 minute' where mail_ab is not null`; return gueltigSenden(sql as never); };
+  const dateien = (i: number) => (mails[i].anhaenge ?? []).map((a) => a.dateiname);
+
+  let r = await gustav('POST', `${G}/meine/bestellen`, { art: 'WERT', wert: 40, fuer: 'Heidi' });
+  const id = r.body.gekauft[0].id, nummer = r.body.gekauft[0].nummer, rgnr = r.body.ueberweisung.rgnr;
+  const [{ code }] = await sql`select code from tco.gs_gutscheine where id = ${id}`;
+  await warten(1);
+  assert.deepEqual([mails[0].an, mails[0].betreff, dateien(0)], ['gustav@example.org', `Gutschein ${nummer} bestellt – bitte überweisen`, [`Rechnung-${rgnr}.pdf`]]);
+  for (const t of ['IBAN: DE70591900000401239006', 'Betrag: 40,00', `Verwendungszweck: Rechnung ${rgnr} Gutschein TC Oberthal`]) assert.ok(mails[0].text.includes(t), t);
+  assert.ok(!mails[0].text.includes(code), 'vor der Zahlung kein Code');
+
+  // Zahlung zugeordnet und gleich wieder storniert: keine Mail; nach der zweiten Zahlung genau eine, frühestens nach der Wartezeit
+  await zahlung(rgnr, 40, '8011');
+  assert.equal(await gueltigSenden(sql as never), 0, 'Wartezeit');
+  const [{ internenr }] = await sql`select internenr from tco.fibuchungen where rgnr_txt = ${rgnr} limit 1`;
+  assert.equal((await admin('POST', '/api/m/tco/fi/storno', { internenr, grund: 'falsch' })).status, 200);
+  assert.equal(await faellig(), 0);
+  await zahlung(rgnr, 40, '8011');
+  assert.equal(await faellig(), 1);
+  assert.equal(await faellig(), 0);
+  assert.equal(mails.length, 2);
+  assert.deepEqual([mails[1].betreff, dateien(1)], [`Gutschein ${nummer} ist bezahlt und gültig`, [`Gutschein ${nummer}.pdf`]]);
+  assert.ok(mails[1].text.includes(`Einlösecode: ${code}`));
+  assert.ok((await sql`select versendet_am from tco.gs_gutscheine where id = ${id}`)[0].versendet_am, 'als versendet vermerkt');
+
+  r = await gustav('POST', `${G}/meine/bestellen`, { art: 'STUNDEN', fuer_mich: true });
+  await warten(3);
+  await zahlung(r.body.ueberweisung.rgnr, 120, '8012');
+  assert.equal(await faellig(), 1);
+  assert.deepEqual([dateien(3), /Einlösecode/.test(mails[3].text), /gutgeschrieben/.test(mails[3].text)], [[], false, true]);
+
+  // ausgeschaltet: Vorgemerktes fällt weg, neue Bestellungen ohne Mail
+  r = await gustav('POST', `${G}/meine/bestellen`, { art: 'WERT', wert: 30 });
+  await warten(5);
+  await zahlung(r.body.ueberweisung.rgnr, 30, '8011');
+  assert.equal((await admin('PUT', '/api/m/tco/zahlung/einstellungen', { ...c, gutschein_mail: false })).status, 200);
+  assert.equal(await faellig(), 0);
+  assert.equal(mails.length, 5);
+  if (process.env.MAIL_DUMP) (await import('node:fs')).writeFileSync(process.env.MAIL_DUMP, JSON.stringify(mails));
+});
+
+test('Weg abschalten: keine Bestellung per Überweisung mehr', async () => {
   const c = (await admin('GET', '/api/m/tco/zahlung/einstellungen')).body.cfg;
   assert.equal((await admin('PUT', '/api/m/tco/zahlung/einstellungen', { ...c, gutschein_ueberweisung: false })).status, 200);
   assert.equal((await gustav('GET', '/api/m/tco/zahlung/angebot')).body.gutschein_ueberweisung, false);

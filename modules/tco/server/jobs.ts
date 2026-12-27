@@ -948,7 +948,8 @@ export const TCO_JOBS: JobDef[] = [
     text: 'Online-Zahlungen prüfen',
     beschreibung: 'Fragt bei SumUp und PayPal den Stand aller Online-Zahlungen ab, die noch nicht abgeschlossen sind (z. B. weil der Käufer '
       + 'die Bezahlseite geschlossen hat, bevor er zurückkam) – bezahlte werden gebucht und erledigt, nach 48 Stunden gilt eine Zahlung als abgelaufen. '
-      + 'Gibt außerdem Hallenbuchungen mit Vorkasse wieder frei, die bis zum Ende der Zahlungsfrist nicht bezahlt wurden.',
+      + 'Gibt außerdem Hallenbuchungen mit Vorkasse wieder frei, die bis zum Ende der Zahlungsfrist nicht bezahlt wurden, und schickt '
+      + 'Käufern ihren bezahlten Gutschein per E-Mail (wenn eingeschaltet).',
     bereich: 'Einstellungen → Online-Zahlung',
     standardPlan: { art: 'intervall', minuten: 10 },
     recht: 'tco.onlinezahlung:display',
@@ -964,8 +965,10 @@ export const TCO_JOBS: JobDef[] = [
         const { DB } = await import('./verein.js');
         await freiPruefen(DB).catch((e) => ctx.log(`Frei-Benachrichtigung: ${(e as Error).message}`));
       }
-      if (!r.geprueft && !v.freigegeben && !nb.versucht) return nichts(ctx, 'Keine offene Online-Zahlung.');
-      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}${nb.versucht ? ` ${nb.verbucht} von ${nb.versucht} wartenden Zahlungen nachträglich verbucht.` : ''}`;
+      // bezahlte Gutscheine: E-Mail mit Code und PDF an den Käufer (gutschein/mail.ts)
+      const gm = await (await import('./gutschein/mail.js')).gueltigSenden((await import('./verein.js')).DB, (t) => ctx.log(t));
+      if (!r.geprueft && !v.freigegeben && !nb.versucht && !gm) return nichts(ctx, 'Keine offene Online-Zahlung.');
+      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}${nb.versucht ? ` ${nb.verbucht} von ${nb.versucht} wartenden Zahlungen nachträglich verbucht.` : ''}${gm ? ` ${n(gm, 'Gutschein', 'Gutscheine')} per E-Mail verschickt.` : ''}`;
     },
   },
   {

@@ -19,7 +19,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
  */
 interface Cfg {
   sumup_aktiv: boolean; paypal_aktiv: boolean; konto_sumup: string | null; konto_paypal: string | null;
-  rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null; gutschein_ueberweisung: boolean;
+  rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null; gutschein_ueberweisung: boolean; gutschein_mail: boolean;
   /** Vorkasse für Hallenbuchungen (Erstkunden) und Zahlungsfrist in Minuten */
   vorkasse: 'AUS' | 'ERSTKUNDEN' | 'EXTERN'; vorkasse_minuten: number;
   /** Vorkasse für alle Buchenden in diesem Zeitraum (Tag der Buchung, JJJJ-MM-TT; beide leer = aus) und „gleich online bezahlen“ als Option */
@@ -199,6 +199,9 @@ export function OnlineZahlungKapitel() {
               <FieldBox label="Weiterer Weg neben der Online-Zahlung" wide>
                 <CheckBox text="Bestellen und überweisen – QR-Code (GiroCode), gültig nach Zahlungseingang" checked={c.gutschein_ueberweisung} onChange={(e) => setz('gutschein_ueberweisung')(e.target.checked)} />
               </FieldBox>
+              <FieldBox label="E-Mails an den Käufer" wide>
+                <CheckBox text="Zahlungsdaten nach der Bestellung, Gutschein mit Code nach dem Zahlungseingang" checked={c.gutschein_mail} onChange={(e) => setz('gutschein_mail')(e.target.checked)} />
+              </FieldBox>
               <TextField label="Gutschein: kleinster Wert (€)" value={String(c.gutschein_min)} onChange={(v) => setz('gutschein_min')(v as unknown as number)} />
               <TextField label="Gutschein: größter Wert (€)" value={String(c.gutschein_max)} onChange={(v) => setz('gutschein_max')(v as unknown as number)} />
               <TextField label="Hinweis beim Kauf (optional)" value={c.hinweis ?? ''} wide onChange={(v) => setz('hinweis')(v || null)} />
@@ -206,7 +209,7 @@ export function OnlineZahlungKapitel() {
             <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.25rem' }}>
               Bei der Bestellung legt das Portal im Hintergrund eine Rechnung an; der Käufer überweist mit der Rechnungsnummer im Verwendungszweck.
               Ordnet der Bankimport die Zahlung im FI-Beleg dieser Rechnung zu, wird der Gutschein gültig. Unbezahlte Bestellungen werden nicht gemahnt –
-              unter Gutscheine stornieren (die Rechnung wird ausgebucht).
+              unter Gutscheine stornieren (die Rechnung wird ausgebucht). Texte der beiden E-Mails: Einstellungen → E-Mail-Texte, Bereich Tennishalle.
             </Text>
           </Section>
           {/* eine Leiste für alle Abschnitte: bleibt am unteren Rand stehen, solange die Einstellungen im Bild sind */}

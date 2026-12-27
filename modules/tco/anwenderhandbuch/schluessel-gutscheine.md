@@ -247,7 +247,7 @@ Ansehen braucht *Gutscheine und Zehnerkarten ansehen*, alles andere *Gutscheine 
 ## Gut zu wissen
 
 - Jede Person hat höchstens einen Schlüssel. Den Stand siehst du auch im Mitgliederstamm, geändert wird er nur hier.
-- Bestellungen der Mitglieder (unter [Meine Gutscheine](kapitel:tco-meine-gutscheine)) stehen mit Stand „bestellt“, bis die Zahlung eingeht.
+- Bestellungen der Mitglieder (unter [Meine Gutscheine](kapitel:tco-meine-gutscheine)) stehen mit Stand „bestellt“, bis die Zahlung eingeht. Sind die E-Mails unter **Einstellungen → Finanzen → Online-Zahlung** eingeschaltet, bekommt der Käufer die Zahlungsdaten sofort und den Gutschein mit Code nach der Zahlung; der Versand ist dann schon vermerkt.
 - Auf schon versendeten Rechnungen bleibt die Einlösung auch nach einem Storno bestehen.
 - Den Preis der Zehnerkarte pflegst du unter [Produkte und Preise](kapitel:tco-konten-produkte).
 
