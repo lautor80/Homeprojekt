@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { VORRAT, imVorrat, naechsterSchritt, personZeile, vorratAbfrage, vorratBetrag, vorratKennzahlen, vorratListe } from '../../modules/tco/web/halle/neu/regeln.js';
+import { VORRAT, imVorrat, naechsterSchritt, personZeile, vorratAbfrage, vorratBetrag, vorratKennzahlen, vorratListe, ersterVorrat, hatOffenes } from '../../modules/tco/web/halle/neu/regeln.js';
 import type { Person } from '../../modules/tco/web/util.js';
 
 const rg = (rgnr_txt: string, status: string, betrag: number, offen = betrag) => ({ rgnr_txt, status, betrag, offen }) as Person['rechnungen'][number];
@@ -41,6 +41,12 @@ test('Liste: größter Betrag zuerst, Suche über Name und Rechnungsnummer', () 
   assert.deepEqual(namen(vorratListe(alle, 'versenden', ' fuchs ')), ['Jonas Fuchs']);
   assert.deepEqual(namen(vorratListe(alle, 'versenden', '2026_003')), ['Svenja Hügel']);
   assert.deepEqual(namen(vorratListe(alle, 'wartet', 'gibt es nicht')), []);
+  // Suche gilt unabhängig vom Status (Torsten, 27.12.2026): Treffer auch außerhalb des gewählten Vorrats, nach Name
+  assert.deepEqual(namen(vorratListe(alle, 'abrechnen', 'kiesel')), ['Nora Kiesel'], 'erledigte Rechnung über den Namen');
+  assert.deepEqual(namen(vorratListe(alle, 'abrechnen', '2026_002')), ['Nora Kiesel'], 'erledigte Rechnung über die Nummer');
+  assert.deepEqual(namen(vorratListe(alle, 'erledigt', '2026_00')), ['Jonas Fuchs', 'Lotte Eber', 'Nora Kiesel', 'Rudi Hecht', 'Svenja Hügel']);
+  assert.deepEqual([rudi, jonas, lotte, nora].map(ersterVorrat), ['abrechnen', 'versenden', 'wartet', 'erledigt']);
+  assert.deepEqual(alle.filter(hatOffenes).length, alle.length - 1, 'nur Nora hat nichts Offenes');
 });
 
 test('Unterzeile in Klartext statt Statusnummern', () => {
@@ -66,6 +72,8 @@ test('Abfrage: offene Arbeit zusammen mit Buchungen, Erledigtes erst beim Öffne
   assert.deepEqual(vorratAbfrage('abrechnen'), { status: '1,2,3,5', buchungen: '1' });
   assert.deepEqual(vorratAbfrage('wartet'), vorratAbfrage('versenden'));
   assert.deepEqual(vorratAbfrage('erledigt'), { status: '4,6,7', buchungen: '0' });
+  for (const v of ['abrechnen', 'erledigt'] as const) assert.deepEqual(vorratAbfrage(v, 'hecht'), { status: '1,2,3,4,5,6,7', buchungen: '1' }, 'Suche lädt alle Status');
+  assert.deepEqual(vorratAbfrage('abrechnen', '  '), vorratAbfrage('abrechnen'));
 });
 
 test('Die bisherige Ansicht bleibt: Umschalter über die persönliche Einstellung, Vorgabe „bisher“', () => {

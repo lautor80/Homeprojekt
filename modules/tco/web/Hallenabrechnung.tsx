@@ -43,7 +43,7 @@ import './halle.css';
 import { AnschriftDialog, istPortalKunde, MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
 import { DIALOG_BREITE } from '@core/geraet';
 import { HalleAnsichtKnopf, NaechsterSchritt, RechnungenNeu, VorratKacheln } from './halle/neu/RechnungenNeu';
-import { VORRAT, naechsterSchritt, personZeile, vorratAbfrage, vorratBetrag, vorratKennzahlen, vorratListe, type Vorrat } from './halle/neu/regeln';
+import { VORRAT, ersterVorrat, hatOffenes, naechsterSchritt, personZeile, vorratAbfrage, vorratBetrag, vorratKennzahlen, vorratListe, wirdGesucht, type Vorrat } from './halle/neu/regeln';
 import './halle/neu/neu.css';
 
 /** Filter bleiben beim Wechsel zwischen Seiten erhalten */
@@ -147,8 +147,10 @@ function HallenSeite({ neu = false, leiste }: { neu?: boolean; leiste?: ReactNod
   const [protokoll, setProtokoll] = useState<Protokoll | null>(null);
 
   Object.assign(merk, { status, von, bis, buchungen: mitBuchungen, suche, sort, kunde, zahlweg });
-  // neue Ansicht: Der Arbeitsvorrat bestimmt die Auswahl – alles Offene mit Buchungen, Erledigtes erst beim Öffnen. Mit Absprung (?kunde=…&rgnr=…) alle Status.
-  const selQs = neu ? qs(ziel ? { status: '1,2,3,4,5,6,7', buchungen: '1' } : vorratAbfrage(vorrat))
+  // neue Ansicht: Der Arbeitsvorrat bestimmt die Auswahl – alles Offene mit Buchungen, Erledigtes erst beim Öffnen. Mit Absprung (?kunde=…&rgnr=…)
+  // oder Suche alle Status. Die Abfrage hängt nur davon ab, ob gesucht wird – nicht vom Suchtext (kein Nachladen je Tastendruck).
+  const gesucht = neu && wirdGesucht(sucheNeu);
+  const selQs = neu ? qs(ziel ? { status: '1,2,3,4,5,6,7', buchungen: '1' } : vorratAbfrage(vorrat, gesucht ? 'x' : ''))
     : qs({ status: status.join(','), von, bis, buchungen: mitBuchungen ? '1' : '0', zahlweg });
 
   const ladeListe = useCallback(async () => {
@@ -260,10 +262,11 @@ function HallenSeite({ neu = false, leiste }: { neu?: boolean; leiste?: ReactNod
   const rechnung = detail?.rechnungen.find((r) => r.rgnr_txt === rgnr) ?? null;
   // neue Ansicht: Kennzahlen und Liste des Arbeitsvorrats
   const alle = useMemo(() => liste?.personen ?? [], [liste]);
-  const kennzahlen = useMemo(() => vorratKennzahlen(alle), [alle]);
+  // die Suche lädt alle Status: Die Kacheln zählen weiter nur die offene Arbeit
+  const kennzahlen = useMemo(() => vorratKennzahlen(gesucht ? alle.filter(hatOffenes) : alle), [alle, gesucht]);
   // „Erledigt“ lädt eine andere Auswahl: die Zahlen der übrigen Kacheln bleiben so lange stehen
   const kennzahlenGemerkt = useRef<typeof kennzahlen | null>(null);
-  if (liste && vorrat !== 'erledigt') kennzahlenGemerkt.current = kennzahlen;
+  if (liste && (gesucht || vorrat !== 'erledigt')) kennzahlenGemerkt.current = kennzahlen;
   const imVorrat = useMemo(() => vorratListe(alle, vorrat, sucheNeu), [alle, vorrat, sucheNeu]);
   const vorratText = VORRAT.find((v) => v.key === vorrat)!;
 
@@ -339,8 +342,8 @@ function HallenSeite({ neu = false, leiste }: { neu?: boolean; leiste?: ReactNod
                     ziel={{ titel: 'Rechnungen verwalten (CSV-Import)', annehmen: (f) => { csvImport(f); } }} />
       {leiste}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
-      {neu && <VorratKacheln kennzahlen={kennzahlenGemerkt.current} vorrat={vorrat} suche={sucheNeu} setSuche={setSucheNeu}
-                             onWahl={(v) => { setVorrat(v); if (v !== vorrat) { setKunde(null); setRgnr(null); } }} />}
+      {neu && <VorratKacheln kennzahlen={kennzahlenGemerkt.current} vorrat={gesucht ? null : vorrat} suche={sucheNeu} setSuche={setSucheNeu}
+                             onWahl={(v) => { setVorrat(v); setSucheNeu(''); if (v !== vorrat || gesucht) { setKunde(null); setRgnr(null); } }} />}
       {edit && abgleich && importNoetig && (
         <MessageStrip design={abgleich.pruefbar ? 'Critical' : 'Information'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
           {abgleich.text}
@@ -356,7 +359,7 @@ function HallenSeite({ neu = false, leiste }: { neu?: boolean; leiste?: ReactNod
           masterWidth="26rem" gleicheHoehe
           emptyTitle="Keine Person ausgewählt" emptyText="Links eine Person wählen, um Buchungen und Rechnungen zu bearbeiten."
           onBack={() => { setKunde(null); setRgnr(null); }}
-          masterHead={neu ? <Title level="H5">{vorratText.text} <span className="portal-muted">({imVorrat.length})</span></Title> : (
+          masterHead={neu ? <Title level="H5">{gesucht ? 'Suchtreffer' : vorratText.text} <span className="portal-muted">({imVorrat.length})</span></Title> : (
             <FlexBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" style={{ gap: '0.5rem' }}>
               <Title level="H5">Personen <span className="portal-muted">({personen.length})</span></Title>
               <SegmentedButton onSelectionChange={(e) => setSort((e.detail.selectedItems[0] as HTMLElement).dataset.key as typeof sort)}>
@@ -367,14 +370,14 @@ function HallenSeite({ neu = false, leiste }: { neu?: boolean; leiste?: ReactNod
             </FlexBox>
           )}
           master={neu ? (
-            <List selectionMode="Single" noDataText={liste ? vorratText.leer : 'Wird geladen …'}
+            <List selectionMode="Single" noDataText={!liste ? 'Wird geladen …' : gesucht ? 'Keine Person und keine Rechnung gefunden – gesucht wurde in allen Status' : vorratText.leer}
                   onItemClick={(e) => { const k = (e.detail.item as HTMLElement).dataset.kunde; if (k) { setKunde(k); setRgnr(null); } }}>
               {imVorrat.map((p) => (
                 <ListItemCustom key={p.kunde} data-kunde={p.kunde} selected={p.kunde === kunde} className="portal-hp-eintrag">
                   <div className="portal-hp">
                     <div className="portal-hp__kopf">
                       <span className="portal-hp__name">{p.name}</span>
-                      <span className="portal-hp__summe">{eur(vorratBetrag(p, vorrat))}</span>
+                      <span className="portal-hp__summe">{eur(vorratBetrag(p, gesucht ? ersterVorrat(p) : vorrat))}</span>
                     </div>
                     <span className="portal-muted portal-small">{personZeile(p)}</span>
                     {p.probleme?.map((x) => (

@@ -36,7 +36,7 @@ Die Kacheln sagen, was zu tun ist. Ein Tipp auf eine Kachel zeigt links die Pers
 | **Mit Problem** | Personen, bei denen Anschrift, Kontakt oder Preis fehlen |
 | **Erledigt** | bezahlte, ausgefallene und zusammengefasste Rechnungen, sie werden erst beim Öffnen geladen |
 
-Eine Person kann in mehreren Kacheln stehen, zum Beispiel mit neuen Buchungen und einer versendeten Rechnung. Das Feld **Name oder Rechnungsnummer** sucht in der gewählten Kachel.
+Eine Person kann in mehreren Kacheln stehen, zum Beispiel mit neuen Buchungen und einer versendeten Rechnung. Das Feld **Name oder Rechnungsnummer** sucht unabhängig von der gewählten Kachel in allen Status – auch in erledigten, stornierten und per Lastschrift eingezogenen Rechnungen. Solange du suchst, zeigt die Liste die **Suchtreffer** nach Name und keine Kachel ist markiert; ein Tipp auf eine Kachel oder das Leeren des Feldes beendet die Suche.
 
 ### Der nächste Schritt
 
