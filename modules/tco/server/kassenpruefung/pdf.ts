@@ -1,6 +1,6 @@
 import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { logoWeiss, type Verein } from '../verein.js';
-import { dat } from '../format.js';
+import { dat, runden } from '../format.js';
 import { betragText, C, kuerzen, LEFT, RIGHT, umbruch } from '../pdf/layout.js';
 import type { pruefungLesen } from './logik.js';
 
@@ -54,6 +54,32 @@ export async function berichtPdf(v: Verein, d: Daten): Promise<Buffer> {
     if (b.ende_stimmt === false && b.anfang_folgejahr !== null) absatz(`Endbestand weicht vom Anfangsbestand 01.01.${d.jahr + 1} ab (${betragText(b.anfang_folgejahr)}).`, { size: 7.5, color: C.grau, einzug: 4 });
     if (b.bemerkung) absatz(b.bemerkung, { size: 7.5, color: C.grau, einzug: 4 });
   }
+  y += 5;
+
+  // Aufstellung der Konten, Kasse und Darlehen: Veränderung muss dem Gewinn entsprechen
+  const a = d.abgleich;
+  titel('KONTEN, KASSE UND DARLEHEN ZUM GEWINN');
+  const sg: [number, string, 'L' | 'R'][] = [[LEFT, 'KONTO', 'L'], [LEFT + 106, 'ANFANG 01.01.', 'R'], [LEFT + 140, 'ENDE 31.12.', 'R'], [RIGHT, 'VERÄNDERUNG', 'R']];
+  for (const [x, t, r] of sg) p.text(x, y, t, { ...grau, align: r });
+  y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 4.5;
+  const zeile = (text: string, werte: (number | null)[], bold = false) => {
+    platz(6);
+    p.text(LEFT, y, kuerzen(p, text, 8.5, 78), { size: 8.5, bold, color: C.ink });
+    werte.forEach((w, i) => { if (w !== null) p.text([LEFT + 106, LEFT + 140, RIGHT][i], y, betragText(w), { size: 8.5, bold, color: C.ink, align: 'R' }); });
+    y += 4.8;
+  };
+  const summe = (k: typeof a.konten) => (['anfang', 'ende', 'delta'] as const).map((f) => runden(k.reduce((s, x) => s + x[f], 0)));
+  for (const [name, darlehen] of [['Konten und Kasse', false], ['Darlehen (negativ = Schulden)', true]] as const) {
+    const konten = a.konten.filter((k) => (k.kennzahl === 'BK') === darlehen);
+    if (!konten.length) continue;
+    zeile(name, summe(konten), true);
+    for (const k of konten) zeile(`${k.konto} ${k.name}`, [k.anfang, k.ende, k.delta]);
+  }
+  platz(24); p.line(LEFT, y - 3, RIGHT, y - 3, C.linie, 0.3); y += 1;
+  zeile('Summe aller Konten', summe(a.konten), true);
+  zeile(`Gewinn ${d.jahr} (Einnahmen abzüglich Ausgaben)`, [null, null, a.ergebnis]);
+  zeile(a.stimmt ? 'Saldo (Gewinn abzüglich Veränderung): stimmt' : 'Saldo (Gewinn abzüglich Veränderung)', [null, null, a.differenz], true);
+  for (const b of a.buchungen) absatz(`Buchung ${b.internenr}${b.datum ? ` vom ${dat(b.datum)}` : ''}: Soll ${betragText(b.soll)}, Haben ${betragText(b.haben)}, nicht vollständig kontiert (${b.text}).`, { size: 7.5, color: C.grau, einzug: 4 });
   y += 5;
 
   // Stichprobe

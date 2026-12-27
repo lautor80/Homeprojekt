@@ -173,6 +173,8 @@ export async function bankBestaende(db: Db, jahr: number): Promise<Bankbestand[]
 /** Buchung, deren Soll- und Habenseite nicht gleich hoch sind; differenz = Soll − Haben */
 export interface Unausgeglichen { internenr: string; datum: string | null; text: string; soll: number; haben: number; differenz: number }
 export interface Abgleich {
+  /** Konten, Kasse und Darlehen mit Anfangs- und Endbestand */
+  konten: Bankbestand[];
   ergebnis: number;
   /** Veränderung aller Geld- und Darlehenskonten (Kennzahl BA/BK) */
   geld: number;
@@ -203,11 +205,11 @@ export async function unausgeglichenLesen(db: Db, jahr: number): Promise<Unausge
 }
 
 /** nurHabenSoll: Sollbuchungen auf Konto 8012, die das Ergebnis nach Vorgabe nicht mindern */
-export function abgleichBilden(ergebnis: number, bank: Pick<Bankbestand, 'delta'>[], buchungen: Unausgeglichen[], nurHabenSoll = 0): Abgleich {
+export function abgleichBilden(ergebnis: number, bank: Bankbestand[], buchungen: Unausgeglichen[], nurHabenSoll = 0): Abgleich {
   const geld = runden(bank.reduce((s, b) => s + b.delta, 0));
   const differenz = runden(ergebnis - geld);
   const aus_buchungen = runden(nurHabenSoll - buchungen.reduce((s, b) => s + b.differenz, 0));
-  return { ergebnis, geld, differenz, aus_buchungen, rest: runden(differenz - aus_buchungen), buchungen, stimmt: differenz === 0 && !buchungen.length };
+  return { konten: bank, ergebnis, geld, differenz, aus_buchungen, rest: runden(differenz - aus_buchungen), buchungen, stimmt: differenz === 0 && !buchungen.length };
 }
 
 async function abgleichRechnen(db: Db, jahr: number, ergebnis: number, bank: Bankbestand[]): Promise<Abgleich> {

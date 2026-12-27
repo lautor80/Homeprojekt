@@ -149,15 +149,7 @@ export function Jahresabschluss() {
     })),
   ];
 
-  // ---------------------------------------------------------------- Bankkonten und Anlagen
-  const bankSpalten: AnalyticalTableColumnDefinition[] = [
-    { Header: 'Konto', accessor: 'konto', width: 90 },
-    { Header: 'Bezeichnung', accessor: 'name', minWidth: 200 },
-    { Header: `Anfangsbestand 01.01.${jahr}`, accessor: 'anfang', width: 170, hAlign: 'End', Cell: ({ value }: Cell) => betragZelle(value) },
-    { Header: `Endbestand 31.12.${jahr}`, accessor: 'ende', width: 170, hAlign: 'End', Cell: ({ value }: Cell) => betragZelle(value) },
-    { Header: 'Veränderung', accessor: 'delta', width: 150, hAlign: 'End', Cell: ({ value }: Cell) => betragZelle(value, true, saldoState(value)) },
-    { Header: 'Herkunft Anfangsbestand', accessor: 'quelle', minWidth: 180, responsiveMinWidth: 1300, Cell: ({ value }: Cell) => <Text className="portal-muted">{value}</Text> },
-  ];
+  // ---------------------------------------------------------------- Anlagen
   const anlSpalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'Nr.', accessor: 'anlnr', width: 70, Cell: ({ value }: Cell) => anlnrText(value) },
     { Header: 'Bezeichnung', accessor: 'bezeichnung', minWidth: 180 },
@@ -218,7 +210,7 @@ export function Jahresabschluss() {
             </Attributes>
           </Section>
 
-          {!d.ear.leer && <SollHaben a={d.abgleich} jahr={jahr} />}
+          {(!d.ear.leer || d.abgleich.konten.length > 0) && <SollHaben a={d.abgleich} jahr={jahr} />}
 
           <Section title={`Tätigkeitsbereiche und Konten ${jahr}`} flush>
             {baum ? (
@@ -239,12 +231,6 @@ export function Jahresabschluss() {
               )}
             </Section>
           )}
-
-          <Section title="Bankkonten – Anfangs- und Endbestand" count={d.bank.length} flush>
-            {d.bank.length
-              ? <ResponsiveTable minRows={1} columns={bankSpalten} data={d.bank} visibleRows={d.bank.length} />
-              : <Empty>Keine Geld- oder Darlehenskonten (Kennzahl BA/BK) mit Bestand in {jahr}.</Empty>}
-          </Section>
 
           <Section title={`Anlagevermögen und Abschreibungen ${jahr}`} count={d.anlagen.spiegel.length} flush
                    actions={<>

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../../../server/src/auth.js';
 import { DB } from '../verein.js';
+import { abgleichLesen } from '../abschluss/logik.js';
 import { kontoart, jahreLesen, monatsverlauf, uebersicht } from './logik.js';
 
 export const P_FINANZ = { display: 'tco.finanz:display' };
@@ -21,7 +22,9 @@ export async function finanzRoutes(app: FastifyInstance) {
   /** Einnahmen/Ausgaben, Gewinn, Geldkonten, Jahresvergleich, Konten mit Vorjahr, Liquidität */
   app.get('/finanz/uebersicht', { preHandler: requireAuth(P_FINANZ.display) }, async (req) => {
     const q = z.object({ jahr: jahr.default(new Date().getFullYear()) }).parse(req.query);
-    return uebersicht(DB, q.jahr);
+    // Gewinn gegen die Veränderung aller Konten, Kasse und Darlehen (Regel des Jahresabschlusses)
+    const { ergebnis, geld, differenz, stimmt } = await abgleichLesen(DB, q.jahr);
+    return { ...(await uebersicht(DB, q.jahr)), abgleich: { ergebnis, geld, differenz, stimmt } };
   });
 
   /** Monatsverlauf über mehrere Jahre für gewählte Geldkonten (leer = alle) */
