@@ -30,9 +30,12 @@ export function NaechsterSchritt({ titel, text, ruhig, children }: { titel: stri
   );
 }
 
-/** Arbeitsvorrat als Kacheln: was ist zu tun, für wie viele Personen und wie viel Geld – statt eines Filters mit Statusnummern */
+/**
+ * Arbeitsvorrat als Kacheln: was ist zu tun, für wie viele Personen und wie viel Geld – statt eines Filters mit Statusnummern.
+ * `vorrat` ist null, solange gesucht wird: Die Suche gilt über alle Kacheln, ein Tipp auf eine Kachel beendet sie.
+ */
 export function VorratKacheln({ kennzahlen, vorrat, onWahl, suche, setSuche }: {
-  kennzahlen: ReturnType<typeof vorratKennzahlen> | null; vorrat: Vorrat; onWahl: (v: Vorrat) => void; suche: string; setSuche: (s: string) => void;
+  kennzahlen: ReturnType<typeof vorratKennzahlen> | null; vorrat: Vorrat | null; onWahl: (v: Vorrat) => void; suche: string; setSuche: (s: string) => void;
 }) {
   return (
     <div className="portal-rv__vorrat">
@@ -49,7 +52,7 @@ export function VorratKacheln({ kennzahlen, vorrat, onWahl, suche, setSuche }: {
           );
         })}
       </div>
-      <Input className="portal-rv__suche" icon={<span />} placeholder="Name oder Rechnungsnummer" accessibleName="Person oder Rechnung suchen" value={suche} showClearIcon
+      <Input className="portal-rv__suche" icon={<span />} placeholder="Name oder Rechnungsnummer" accessibleName="Person oder Rechnung suchen, in allen Status" value={suche} showClearIcon
              onInput={(e) => setSuche(e.target.value)} />
     </div>
   );

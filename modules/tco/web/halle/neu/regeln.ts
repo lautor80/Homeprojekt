@@ -51,11 +51,30 @@ export function vorratKennzahlen(personen: Person[]): Record<Exclude<Vorrat, 'er
   return { abrechnen: k('abrechnen'), versenden: k('versenden'), wartet: k('wartet'), problem: k('problem') };
 }
 
-/** Personen eines Vorrats: Suche über Name und Rechnungsnummer, größter Betrag zuerst */
+/** Wird gesucht? Dann gilt kein Arbeitsvorrat: Die Suche läuft über alle Status (Torsten, 27.12.2026). */
+export const wirdGesucht = (suche: string) => suche.trim() !== '';
+
+/** Offene Arbeit: gespielte Buchungen ohne Rechnung oder eine Rechnung, die noch nicht erledigt ist – die Auswahl der Kacheln */
+export const hatOffenes = (p: Person) => p.offeneBuchungen > 0 || p.rechnungen.some((r) => zuVersenden(r) || wartetAufZahlung(r));
+
+/** Der dringendste Arbeitsvorrat einer Person – bestimmt in den Suchtreffern den angezeigten Betrag */
+export function ersterVorrat(p: Person): Vorrat {
+  return (['abrechnen', 'versenden', 'wartet'] as Vorrat[]).find((v) => imVorrat(p, v)) ?? 'erledigt';
+}
+
+/**
+ * Personen der Liste. Ohne Suche: der gewählte Vorrat, größter Betrag zuerst.
+ * Mit Suche (Name oder Rechnungsnummer): alle Treffer unabhängig vom Vorrat und Status, nach Name.
+ */
 export function vorratListe(personen: Person[], v: Vorrat, suche: string): Person[] {
   const s = suche.trim().toLowerCase();
+  if (s) {
+    return personen
+      .filter((p) => p.name.toLowerCase().includes(s) || p.rechnungen.some((r) => r.rgnr_txt.toLowerCase().includes(s)))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }
   return personen
-    .filter((p) => imVorrat(p, v) && (!s || p.name.toLowerCase().includes(s) || p.rechnungen.some((r) => r.rgnr_txt.toLowerCase().includes(s))))
+    .filter((p) => imVorrat(p, v))
     .sort((a, b) => vorratBetrag(b, v) - vorratBetrag(a, v) || a.name.localeCompare(b.name, 'de'));
 }
 
@@ -81,5 +100,6 @@ export function naechsterSchritt(status: string, darf: { edit: boolean; versand:
   return 'ansehen';
 }
 
-/** Abfrage der Personenliste je Vorrat: offene Arbeit mit Buchungen, Erledigtes nur auf Wunsch */
-export const vorratAbfrage = (v: Vorrat) => (v === 'erledigt' ? { status: '4,6,7', buchungen: '0' } : { status: '1,2,3,5', buchungen: '1' });
+/** Abfrage der Personenliste je Vorrat: offene Arbeit mit Buchungen, Erledigtes nur auf Wunsch – mit Suche alle Status */
+export const vorratAbfrage = (v: Vorrat, suche = '') => (wirdGesucht(suche) ? { status: '1,2,3,4,5,6,7', buchungen: '1' }
+  : v === 'erledigt' ? { status: '4,6,7', buchungen: '0' } : { status: '1,2,3,5', buchungen: '1' });
