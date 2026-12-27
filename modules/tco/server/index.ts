@@ -677,6 +677,7 @@ const tco: ServerModule = {
     { type: 'KAL_RM_CFG', text: 'Einstellung automatische Erinnerung (Rückmeldungen)', permission: P_RM.display },
     { type: 'HB_KAPITEL', text: 'Vereinshandbuch (Kapitel)', permission: P_HB.edit },
     { type: 'CL_CHECKLISTE', text: 'Checkliste (Kopf, Schritte, Veranstaltungen, Stand)', permission: P_CL.display },
+    { type: 'LSVS_LAUF', text: 'LSVS-Bestandsmeldung (Dokumente und Links am Lauf)', permission: P_LSVS.display },
     { type: 'VS_SITZUNG', text: 'Vorstandssitzung (Kopf, Teilnehmer, Tagesordnung, Beschlüsse, Aufgaben)', permission: P_VS.display },
     { type: 'VS_CFG', text: 'Einstellung Vorstandssitzungen (Vorstandsgruppe)', permission: P_VS.display },
     { type: 'VS_THEMA', text: 'Thema im Themenparkplatz der Vorstandssitzungen', permission: P_VS.display },

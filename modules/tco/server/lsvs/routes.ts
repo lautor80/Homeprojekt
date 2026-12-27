@@ -6,10 +6,15 @@ import { DB, plAktiv, vereinLesen, type Db } from '../verein.js';
 import { heute } from '../format.js';
 import { BESTAETIGUNG, bestandLesen, bestandPruefen, bestandXml, dateiname, stichtagStandard, type Bestand } from './logik.js';
 import { lsvsAblegen, lsvsPdf, lsvsTitel, type LaufInfo } from './pdf.js';
+import { ABLAGE_SPALTEN, ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from '../vorstand/anlagen-ablage.js';
+import { linkPruefen } from '../vorstand/format.js';
+import { datei, dateienSchema, linkSchema } from '../vorstand/routen-basis.js';
 
 /**
  * App „LSVS-Bestandsmeldung“: Übersicht zum Stichtag prüfen und bestätigen, dann einen Lauf erzeugen –
  * Austauschdatei (XML) für das LSVSnet, Ausdruck im TCO-Layout, Ablage in Paperless; Übersicht der Läufe.
+ * Am Lauf hängen Dokumente und Links (vor allem die Bestätigung des LSVS): die Datei geht nach Paperless, das Portal
+ * speichert nur die Verknüpfung (tco.lsvs_anlagen, gemeinsamer Ablagelauf vorstand/anlagen-ablage.ts).
  */
 export const P_LSVS = { display: 'tco.lsvs:display', execute: 'tco.lsvs:execute', admin: 'tco.lsvs:admin' };
 
@@ -46,6 +51,31 @@ async function ablegen(l: LaufZeile, wer: string) {
   }
 }
 
+/** je Datei */
+export const LSVS_ANLAGE_MAX = 15 * 1024 * 1024;
+/** Dokumente und Links je Lauf */
+export const LSVS_ANLAGEN_ANZAHL = 50;
+
+type AnlageEingabe = { dateiname: string; mime: string; inhalt: Buffer } | { url: string; bezeichnung?: string | null };
+
+/** Dokument oder Link an einen Lauf hängen */
+async function anlageAnlegen(tx: Db, lauf: number, a: AnlageEingabe, wer: string) {
+  const [l] = await tx`select id, (select count(*) from tco.lsvs_anlagen a where a.lauf_id = l.id)::int as n from tco.lsvs_laeufe l where id = ${lauf} for update`;
+  if (!l) throw new BusinessError('Lauf nicht gefunden.', 404);
+  if (Number(l.n) >= LSVS_ANLAGEN_ANZAHL) throw new BusinessError(`Höchstens ${LSVS_ANLAGEN_ANZAHL} Dokumente und Links je Lauf.`);
+  if ('url' in a) {
+    const url = linkPruefen(a.url);
+    if (!url) throw new BusinessError('Bitte eine vollständige Web-Adresse angeben, z. B. https://www.lsvs.de/…');
+    const name = (a.bezeichnung ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || new URL(url).hostname.replace(/^www\./, '');
+    await tx`insert into tco.lsvs_anlagen (lauf_id, dateiname, mime, groesse, url, erstellt_von) values (${lauf}, ${name}, 'text/uri-list', 0, ${url}, ${wer})`;
+    return;
+  }
+  if (!a.inhalt.length) throw new BusinessError(`„${a.dateiname}“ ist leer.`);
+  if (a.inhalt.length > LSVS_ANLAGE_MAX) throw new BusinessError(`„${a.dateiname}“ ist zu groß (höchstens ${LSVS_ANLAGE_MAX / 1024 / 1024} MB je Datei).`);
+  const name = a.dateiname.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200);
+  await tx`insert into tco.lsvs_anlagen (lauf_id, dateiname, mime, groesse, inhalt, erstellt_von) values (${lauf}, ${name}, ${a.mime}, ${a.inhalt.length}, ${a.inhalt}, ${wer})`;
+}
+
 const EINSTELLUNGEN = z.object({
   lsvs_vereinsnr: z.string().trim().max(20).nullish().transform((x) => x || null),
   lsvs_ansprechpartner: z.string().trim().min(1, 'Bitte einen Ansprechpartner angeben').max(100),
@@ -71,10 +101,15 @@ export async function lsvsRoutes(app: FastifyInstance) {
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${titel.replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);
   });
 
-  app.get('/lsvs/laeufe', lesen, async () => DB`
-    select id, stichtag::text as stichtag, erstellt_am::text as erstellt_am, erstellt_von, dateiname, summe, jsonb_array_length(hinweise) as nicht_gemeldet,
-           kopf->>'nummer' as vereinsnr, paperless_id, paperless_am::text as paperless_am
-      from tco.lsvs_laeufe order by id desc`);
+  app.get('/lsvs/laeufe', lesen, async () => {
+    const laeufe = await DB`
+      select id, stichtag::text as stichtag, erstellt_am::text as erstellt_am, erstellt_von, dateiname, summe, jsonb_array_length(hinweise) as nicht_gemeldet,
+             kopf->>'nummer' as vereinsnr, paperless_id, paperless_am::text as paperless_am
+        from tco.lsvs_laeufe order by id desc`;
+    const anlagen = await DB.unsafe(`select id, lauf_id, dateiname, mime, groesse, url, ${ABLAGE_SPALTEN}, erstellt_am::text as erstellt_am, erstellt_von
+                                       from tco.lsvs_anlagen order by id`);
+    return laeufe.map((l) => ({ ...l, anlagen: anlagen.filter((a) => a.lauf_id === l.id).map(({ lauf_id: _l, ...a }) => a) }));
+  });
 
   /** Lauf erzeugen – nur nach bestätigter Übersicht, die sich seither nicht geändert hat */
   app.post('/lsvs/laeufe', ausfuehren, async (req) => {
@@ -116,6 +151,40 @@ export async function lsvsRoutes(app: FastifyInstance) {
     const r = await ablegen(l, benutzer(req));
     if (!r.abgelegt) throw new BusinessError(r.text);
     return r;
+  });
+
+  // ---------------------------------------------------------------- Dokumente und Links am Lauf (Bestätigung des LSVS): Ablage in Paperless
+  app.post('/lsvs/laeufe/:id/anlagen', { ...ausfuehren, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ dateien: dateienSchema.max(20) }).parse(req.body);
+    await change(req, async (tx) => { for (const d of b.dateien) await anlageAnlegen(tx, id, datei(d), benutzer(req)); }, { action: 'LSVS_ANLAGE' });
+    ablageAnstossen();
+    const pl = plAktiv(await vereinLesen());
+    return { text: `${b.dateien.length} Dokument${b.dateien.length === 1 ? '' : 'e'} gesichert – ${pl ? 'die Ablage in Paperless läuft' : 'Paperless ist nicht eingerichtet, die Datei bleibt im Portal'}.` };
+  });
+
+  app.post('/lsvs/laeufe/:id/links', ausfuehren, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = linkSchema.parse(req.body);
+    await change(req, (tx) => anlageAnlegen(tx, id, { url: b.url, bezeichnung: b.bezeichnung ?? null }, benutzer(req)), { action: 'LSVS_ANLAGE' });
+    return { text: 'Verknüpfung hinzugefügt.' };
+  });
+
+  app.get('/lsvs/anlagen/:id', lesen, async (req, reply) => {
+    const { id } = pId.parse(req.params);
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN} from tco.lsvs_anlagen where id = $1`, [id]);
+    if (!a) throw new BusinessError('Das Dokument gibt es nicht (mehr).', 404);
+    return anlageSenden(reply, dateiAus(a));
+  });
+
+  /** Löschen löst nur die Verknüpfung – das Dokument bleibt in Paperless */
+  app.delete('/lsvs/anlagen/:id', ausfuehren, async (req) => {
+    const { id } = pId.parse(req.params);
+    await change(req, async (tx) => {
+      const [a] = await tx`delete from tco.lsvs_anlagen where id = ${id} returning id`;
+      if (!a) throw new BusinessError('Das Dokument gibt es nicht (mehr).', 404);
+    }, { action: 'LSVS_ANLAGE' });
+    return { text: 'Verknüpfung entfernt – ein Dokument bleibt in Paperless.' };
   });
 
   // ---------------------------------------------------------------- Einstellungen (Kopf der Austauschdatei)

@@ -140,6 +140,19 @@ export const K = {
       PH.verein, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{titel}', korrespondent: '{verein}', speicherpfad: 'Mitglieder', datum: '{stichtag}', notiz: 'LSVS-Bestandsmeldung Lauf {lauf}: {anzahl} Mitglieder ({benutzer}, Vereinsportal)', felder: { DOKID: '{dokid}' } },
   },
+  lsvsBestaetigung: {
+    id: 'lsvs.bestaetigung', text: 'LSVS-Bestandsmeldung – Bestätigung des LSVS und weitere Dokumente am Lauf',
+    beschreibung: 'Dateien, die im Reiter „Läufe“ an einen Lauf der LSVS-Bestandsmeldung gehängt werden (Hineinziehen, Hochladen, Strg+V, Scannen) – '
+      + 'vor allem die Bestätigung des LSVS nach dem Hochladen im LSVSnet. Die Datei liegt danach nur in Paperless, das Portal speichert die Verknüpfung.',
+    platzhalter: [PH.datei, { name: 'bezug', text: 'Lauf, zu dem das Dokument gehört', beispiel: 'LSVS-Bestandsmeldung 2027 (Lauf 3)' },
+      { name: 'jahr', text: 'Jahr des Stichtags', beispiel: 2027 }, { name: 'stichtag', text: 'Stichtag', beispiel: '2027-01-01' }, { name: 'lauf', text: 'Laufnummer', beispiel: 3 },
+      { name: 'von', text: 'wer hochgeladen hat', beispiel: 'Max Muster' }, { name: 'datum', text: 'Tag des Hochladens', beispiel: '2027-01-12' },
+      PH.verein, PH.heute, PH_DOKID],
+    standard: {
+      titel: 'LSVS-Bestandsmeldung {jahr} – {datei|ohneEndung}', korrespondent: '{verein}', speicherpfad: 'Mitglieder',
+      datum: '{datum}', notiz: 'Dokument zu {bezug}, hochgeladen von {von} (Vereinsportal)', felder: { DOKID: '{dokid}' },
+    },
+  },
   rundschreiben: {
     id: 'rundschreiben', erzeugt: true, text: 'Rundschreiben (Ausdruck mit Versandprotokoll)',
     beschreibung: 'Ausdruck eines per E-Mail versandten Rundschreibens: Text, Anhänge, Versandprotokoll je Empfänger und die nicht per E-Mail Erreichten.',

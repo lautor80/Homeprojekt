@@ -2,7 +2,7 @@
 
 Stand 27.12.2026 · Entscheidung Torsten: neues Register mit Ablage in Paperless, sichtbar für den Vorstand.
 
-**Administration → Einstellungen → TC Oberthal → Vereinsunterlagen** (Kapitel `tco.unterlagen`, Migration `273_foerderschreiben_pdf.sql`, Code `modules/tco/server/unterlagen`, Oberfläche `modules/tco/web/unterlagen/Vereinsunterlagen.tsx`). Hier liegen die Dokumente, die der Verein immer wieder braucht und die bisher jedes Mal gesucht wurden: Freistellungs- bzw. Feststellungsbescheid, Satzung, Vereinsregisterauszug, Vorstandsliste, Versicherungsnachweis, Bankbestätigung, Sonstiges.
+**Administration → Einstellungen → TC Oberthal → Vereinsunterlagen** (Kapitel `tco.unterlagen`, Migration `274_foerderschreiben_pdf.sql`, Code `modules/tco/server/unterlagen`, Oberfläche `modules/tco/web/unterlagen/Vereinsunterlagen.tsx`). Hier liegen die Dokumente, die der Verein immer wieder braucht und die bisher jedes Mal gesucht wurden: Freistellungs- bzw. Feststellungsbescheid, Satzung, Vereinsregisterauszug, Vorstandsliste, Versicherungsnachweis, Bankbestätigung, Sonstiges.
 
 ## Was das Register führt
 

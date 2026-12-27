@@ -19,6 +19,7 @@ const UMGESTELLT = [
   'modules/tco/web/checklisten/ChecklistenZusatz.tsx',
   'modules/miete/web/Versorgung.tsx',
   'modules/tco/web/kalender/Bilder.tsx',
+  'modules/tco/web/lsvs/Bestandsmeldung.tsx',
   'modules/tco/web/unterlagen/Vereinsunterlagen.tsx',
 ];
 

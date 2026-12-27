@@ -51,6 +51,8 @@ Paperless-Dokument; Dateien lassen sich auf jedes dieser Elemente ziehen.
   Korrespondent = Verein, Datum = Tag des Hochladens, Notiz „Anlage zu VS 2026/06 … – TOP „…“, hochgeladen von …“, Feld DOKID.
   Platzhalter `{von}` (wer hochgeladen hat) steht zur Verfügung, falls der Korrespondent die Person sein soll. Fehlen Dokumenttyp
   oder Speicherpfad in Paperless, wird trotzdem abgelegt (Warnung im Job-Protokoll) – bitte dort anlegen.
+  Dokumente am Lauf der LSVS-Bestandsmeldung (`tco.lsvs_anlagen`, 27.12.2026) laufen durch denselben Ablagelauf, aber mit dem
+  eigenen Kontext `lsvs.bestaetigung` (Speicherpfad „Mitglieder“).
 - **Datenbank** (Migration 180): `paperless_id`, `ablage_fehler`, `ablage_versuch`, `ablage_am` an `tco.vs_anlagen` und
   `tco.vs_themen_anlagen`; Prüfregel: entweder Link (`url`) oder Datei (`inhalt` und/oder `paperless_id`).
 - **Hochladen** (Knopf, Hineinziehen, Strg+V): die Datei wird angenommen und sofort im Hintergrund nach Paperless gegeben
