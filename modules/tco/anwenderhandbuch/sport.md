@@ -98,7 +98,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### LSVS-Lauf erzeugen
 - **So geht es:** LSVS-Bestandsmeldung → **Stichtag** → Übersicht prüfen, ggf. Voransicht (PDF) → Bestätigung anhaken → **Lauf erzeugen**.
 - **Wer darf:** mit *LSVS-Bestandsmeldung erzeugen*.
-- **Danach:** Die XML-Austauschdatei für das LSVSnet steht am Lauf zum Herunterladen (**XML**), der Ausdruck liegt in Paperless. Hochladen ins LSVSnet machst du selbst.
+- **Danach:** Die XML-Austauschdatei für das LSVSnet steht am Lauf zum Herunterladen (**XML**), der Ausdruck liegt in Paperless. Hochladen ins LSVSnet machst du selbst – der Link **LSVSnet** in der App öffnet die Anmeldung (https://lsvs-net.intelliverband.de/), dort unter Bestandserhebung, Schritt 3.
 
 ### Läufe ansehen / Einstellungen
 - **So geht es:** Tabelle der Läufe → **XML** oder PDF-Symbol; Zahnrad für die Einstellungen.

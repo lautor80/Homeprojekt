@@ -16,6 +16,8 @@ import { toast } from '@core/toast';
 import { TCO } from '../util';
 
 const L = `${TCO}/lsvs`;
+/** Einstieg ins LSVSnet – leitet zur Anmeldung weiter (die Anmeldeadresse selbst enthält einen Einmalwert und taugt nicht als Link) */
+const LSVSNET_URL = 'https://lsvs-net.intelliverband.de/';
 
 interface Summe { m: number; w: number; d: number; gesamt: number }
 interface Vorschau {
@@ -186,7 +188,7 @@ export function Bestandsmeldung() {
                         text={v?.bestaetigung ?? 'Ich habe die Übersicht geprüft.'} />
               <Text className="portal-muted portal-small" style={{ display: 'block', margin: '0.25rem 0 0.75rem' }}>
                 Erzeugt einen Lauf mit der XML-Datei (Download startet sofort){v?.paperless ? ' und legt den Ausdruck in Paperless ab' : ' – Paperless ist nicht eingerichtet, der Ausdruck wird nicht abgelegt'}.
-                Hochladen im LSVSnet unter Bestandserhebung, Schritt 3.
+                Hochladen im <Link href={LSVSNET_URL} target="_blank">LSVSnet</Link> unter Bestandserhebung, Schritt 3.
               </Text>
               <FussLeiste endContent={<Button design="Emphasized" icon="upload-to-cloud" loading={busy} disabled={!bereit || !geprueft} onClick={erzeugen}>Lauf erzeugen</Button>} />
             </Panel>
@@ -195,6 +197,9 @@ export function Bestandsmeldung() {
 
         <Tab data-key="laeufe" text={`Läufe (${laeufe.length})`} icon="history" selected={tab === 'laeufe'}>
           <ResponsiveTable minRows={1} columns={laufSpalten} data={laeufe} visibleRows={Math.min(Math.max(laeufe.length, 1), 15)} noDataText="Noch keine Läufe erzeugt" />
+          <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
+            XML-Datei im <Link href={LSVSNET_URL} target="_blank">LSVSnet</Link> unter Bestandserhebung, Schritt 3 hochladen.
+          </Text>
         </Tab>
       </TabContainer>
 
