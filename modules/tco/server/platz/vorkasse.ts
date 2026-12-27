@@ -16,13 +16,14 @@
  *     andere über die App „Rechnungen verwalten“ abgerechnet.
  *  5. Storno durch den Kunden: offen → Buchung storniert, nichts zu erstatten; bezahlt → Buchung storniert, die Zahlung wird zum
  *     Klärungsfall „Online-Zahlung klären“ (Kassenwart erstattet beim Anbieter oder verrechnet als Guthaben).
- *  Kommt eine Zahlung erst, nachdem die Stunde freigegeben oder storniert wurde, bleibt sie ebenfalls ein Klärungsfall.
+ *  Kommt eine Zahlung erst, nachdem die Stunde freigegeben oder storniert wurde, bleibt sie ebenfalls ein Klärungsfall – außer
+ *  dieselbe Person hat dieselbe Stunde nach der Freigabe neu gebucht: dann bezahlt sie diese Buchung (folgebuchungSuchen).
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { dat, eur, heute } from '../format.js';
 import { bereiteAnbieter, cfgLesen } from '../zahlung/logik.js';
-import { VORKASSE_STATUS_TEXT, cent, fristBis, vorkasseAlleAktiv, vorkasseNoetig, vorkasseWahlMoeglich, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
+import { STATUS_TEXT, VORKASSE_STATUS_TEXT, cent, fristBis, vorkasseAlleAktiv, vorkasseNoetig, vorkasseWahlMoeglich, type Status, type VorkasseArt, type VorkasseStatus } from '../zahlung/regeln.js';
 import { rechnungAnlegen, zuordnen } from '../halle/daten.js';
 import { vereinLesen } from '../verein.js';
 import { vorkassePersonLesen } from './vorkasse-person.js';
@@ -174,15 +175,42 @@ export async function vorkasseStorniert(tx: Db, bid: string, wer: string): Promi
 }
 
 /**
+ * Zu einer freigegebenen (verfallenen) Vorkasse: aktive, noch nicht abgerechnete Buchung derselben Person für genau dieselbe Stunde –
+ * neu gebucht, nachdem die erste freigegeben war. Hat sie keine eigene Vorkasse (von der Platzverwaltung eingetragen), bekommt sie eine
+ * bestätigte, damit die Zahlung sie bezahlen kann. null = keine solche Buchung.
+ */
+export async function folgebuchungSuchen(tx: Db, bid: string): Promise<string | null> {
+  const [n] = await tx`
+    select n.bid, w.bid as vorkasse
+      from tco.platz_vorkasse v
+      join tco.bookings a on a.bid = v.bid and a.datum = v.datum
+      join tco.bookings n on n.datum = a.datum and n.bid <> a.bid and n.status = '1' and coalesce(n.assigned, '') = ''
+                         and n.time_start = a.time_start and n.time_ende = a.time_ende and upper(trim(n.platz)) = upper(trim(a.platz))
+                         and upper(trim(n.kunde)) = upper(trim(v.kunde))
+      left join tco.platz_vorkasse w on w.bid = n.bid
+     where v.bid = ${bid} and v.status = 'VERFALLEN' and (w.bid is null or w.status in ('OFFEN', 'BESTAETIGT'))
+     order by n.bid desc limit 1`;
+  if (!n) return null;
+  if (!n.vorkasse) {
+    await tx`insert into tco.platz_vorkasse (bid, datum, adrnr, benutzer_id, kunde, betrag, frist, status, erledigt_am, erledigt_von, bemerkung)
+             select ${n.bid}, datum, adrnr, benutzer_id, kunde, betrag, now(), 'BESTAETIGT', now(), 'Portal', ${`Online-Zahlung der freigegebenen Buchung ${bid}`}
+               from tco.platz_vorkasse where bid = ${bid}`;
+  }
+  return n.bid as string;
+}
+
+/**
  * Online-Zahlung für die Buchung bestätigt (aus der Online-Zahlung, Sicherungspunkt): Rechnung mit genau dieser Buchung anlegen
  * und versenden – bezahlt wird sie anschließend über die FI-Buchung der Online-Zahlung. Wirft BusinessError → Klärungsfall.
  */
-export async function vorkasseRechnung(tx: Db, bid: string, ozId: number, betrag: number, o: { bezahltAm?: Date | null } = {}): Promise<{ rgnr: string; datum: string; kunde: string }> {
+export async function vorkasseRechnung(tx: Db, bid: string, ozId: number, betrag: number, o: { bezahltAm?: Date | null; nachgeholt?: boolean } = {}): Promise<{ rgnr: string; datum: string; kunde: string }> {
   const [v] = await tx`select bid, datum::text as datum, adrnr, kunde, status, betrag::float8 as betrag, erledigt_am from tco.platz_vorkasse where bid = ${bid} for update`;
   if (!v) throw new BusinessError(`Zur Buchung ${bid} gibt es keine Vorkasse – bitte von Hand buchen oder erstatten.`);
   // Nachträgliches Verbuchen (o.bezahltAm): Hat der Kassenwart den Eingang nach dieser Online-Zahlung von Hand bestätigt, gilt die
   // Bestätigung genau dieser Zahlung – die Rechnung entsteht jetzt und wird mit ihr bezahlt
-  const nachBestaetigt = v.status === 'BESTAETIGT' && !!o.bezahltAm && !!v.erledigt_am && new Date(v.erledigt_am).getTime() >= new Date(o.bezahltAm).getTime();
+  // (nachgeholt: das Portal hat die Zahlung erst nachträglich erkannt – die Bestätigung kam also in jedem Fall nach dem Geld)
+  const nachBestaetigt = v.status === 'BESTAETIGT' && (!!o.nachgeholt
+    || (!!o.bezahltAm && !!v.erledigt_am && new Date(v.erledigt_am).getTime() >= new Date(o.bezahltAm).getTime()));
   if (v.status !== 'OFFEN' && !nachBestaetigt) {
     throw new BusinessError(`Die Vorkasse der Hallenbuchung vom ${dat(v.datum)} war beim Zahlungseingang schon „${VORKASSE_STATUS_TEXT[v.status as VorkasseStatus]}“ – bitte erstatten oder als Guthaben verrechnen.`);
   }
@@ -236,18 +264,19 @@ export interface VorkasseZeile extends VorkasseInfo {
   datum: string; von: string | null; bis_uhr: string | null; platz: string | null; kunde: string; angelegt_am: string; erledigt_am: string | null;
   erledigt_von: string | null; rgnr: string | null; bemerkung: string | null; zahlung: string | null;
 }
-/** Übersicht für den Kassenwart (Einstellungen → Online-Zahlung): offene zuerst, dann die letzten 60 Tage */
+/** Übersicht für den Kassenwart (App „Zahlungen“ → Vorkasse Halle): offene zuerst, dann die letzten 60 Tage */
 export async function vorkassenListe(db: Db): Promise<VorkasseZeile[]> {
   const rows = await db`
     select v.*, v.datum::text as datum_t, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis_uhr, b.platz,
-           (select z.referenz || ' (' || z.status || ')' from tco.oz_zahlungen z where z.ziel = 'BUCHUNG' and z.bezug = v.bid order by z.id desc limit 1) as zahlung
+           z.referenz, z.status as zahlung_status
       from tco.platz_vorkasse v left join tco.bookings b on b.bid = v.bid and b.datum = v.datum
+      left join lateral (select referenz, status from tco.oz_zahlungen where ziel = 'BUCHUNG' and bezug = v.bid order by (status = 'BEZAHLT') desc, id desc limit 1) z on true
      where v.status = 'OFFEN' or v.angelegt_am > now() - interval '60 days'
      order by (v.status = 'OFFEN') desc, v.angelegt_am desc limit 300`;
   return rows.map((r) => ({
     ...info(r), datum: r.datum_t, von: r.von ?? null, bis_uhr: r.bis_uhr ?? null, platz: r.platz ?? null, kunde: r.kunde,
     angelegt_am: new Date(r.angelegt_am).toISOString(), erledigt_am: r.erledigt_am ? new Date(r.erledigt_am).toISOString() : null,
-    erledigt_von: r.erledigt_von ?? null, rgnr: r.rgnr_txt ?? null, bemerkung: r.bemerkung ?? null, zahlung: r.zahlung ?? null,
+    erledigt_von: r.erledigt_von ?? null, rgnr: r.rgnr_txt ?? null, bemerkung: r.bemerkung ?? null, zahlung: r.referenz ? `${r.referenz} (${STATUS_TEXT[r.zahlung_status as Status]})` : null,
   }));
 }
 

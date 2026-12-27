@@ -50,9 +50,10 @@ Hat der Verein die Vorkasse eingeschaltet, bezahlen Hallennutzer ohne Mitgliedsc
 1. Der Buchungsdialog zeigt den Hinweis **Vorkasse:** und statt **Verbindlich buchen** den Knopf **Reservieren und bezahlen**.
 2. Danach ist die Stunde für dich vorläufig reserviert, für andere also schon belegt. Der Dialog **Jetzt bezahlen** nennt die Frist, z. B. „Bitte bis 14:35 Uhr bezahlen“. Die Frist endet spätestens mit Spielbeginn. Zusätzlich bekommst du die E-Mail **Platz reserviert – bitte bis … bezahlen** mit Termin, Betrag und Frist.
 3. Tippe auf **Karte (SumUp)** (bzw. **PayPal**). Du bezahlst auf der Seite des Anbieters und kommst danach ins Portal zurück.
+   Wird deine Karte abgelehnt, versuch es auf derselben Seite noch einmal oder nimm eine andere Karte. Deine Stunde bleibt so lange reserviert.
 4. Sobald der Anbieter die Zahlung bestätigt, gilt die Buchung. Du bekommst die E-Mail **Zahlung erhalten – Platz gebucht** mit dem Termin für deinen Kalender und der Rechnung (Vermerk „bezahlt“) im Anhang. Unter **Meine Buchungen → Rechnungen** steht die bezahlte Rechnung.
 
-Stornierst du eine Buchung mit offener Zahlung, wird auch die Bezahlseite sofort ungültig. Mit **Später bezahlen** schließt du den Dialog. Die Buchung steht dann unter **Meine Buchungen** mit **Zahlung offen bis …**; antippen und dort bezahlen. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei, und du bekommst die E-Mail **Reservierung verfallen**. Kommt deine Zahlung erst danach an, bekommst du die E-Mail **Zahlung erhalten – deine Reservierung war schon verfallen**; der Kassenwart erstattet den Betrag.
+Stornierst du eine Buchung mit offener Zahlung, wird auch die Bezahlseite sofort ungültig. Mit **Später bezahlen** schließt du den Dialog. Die Buchung steht dann unter **Meine Buchungen** mit **Zahlung offen bis …**; antippen und dort bezahlen. Wird bis zum Ende der Frist nicht bezahlt, gibt das Portal die Stunde wieder frei, und du bekommst die E-Mail **Reservierung verfallen**. Kommt deine Zahlung erst danach an, bekommst du die E-Mail **Zahlung erhalten – deine Reservierung war schon verfallen**; der Kassenwart erstattet den Betrag. Hast du dieselbe Stunde inzwischen neu gebucht, zählt die Zahlung für die neue Buchung, und du musst nicht noch einmal bezahlen.
 
 ```ablauf
 Hallennutzer: Reservieren und bezahlen

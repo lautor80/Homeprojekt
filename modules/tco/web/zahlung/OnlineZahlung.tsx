@@ -1,21 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Button, CheckBox, DatePicker, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { Button, CheckBox, DatePicker, Link, MessageStrip, Option, Select, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FieldBox, FormGrid, TextField } from '@core/components/FormFields';
-import { Empty, Section } from '@core/components/Section';
+import { Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
-import { dat, eur } from '../util';
 import { OZ, type Anbieter } from './JetztBezahlen';
-import '../haushalt/haushalt.css';
 import { zahlLesen } from '@core/zahlen';
-import { ConfirmDialog } from '@core/components/ConfirmDialog';
 
 /**
  * Kapitel „Online-Zahlung“ (Administration → Einstellungen → TC Oberthal): SumUp und PayPal ein- und ausschalten, je Anbieter
  * das Verrechnungskonto (FI), wofür online bezahlt werden kann, Grenzen für Gutscheine. Die Zugangsdaten stehen unter
- * Administration → Schnittstellen → Online-Zahlung. Darunter die Übersicht aller Zahlversuche mit Klärungsfällen; alle Transaktionen
- * des SumUp-Kontos stehen in der App „Zahlungen“ (Finanzen → Zahlungen, zahlung/Zahlungen.tsx).
+ * Administration → Schnittstellen → Online-Zahlung. Vorkassen, Zahlversuche mit Klärungsfällen und alle Transaktionen des SumUp-Kontos
+ * stehen in der App „Zahlungen“ (Finanzen → Zahlungen, zahlung/OnlineListen.tsx und zahlung/Zahlungen.tsx).
  */
 interface Cfg {
   sumup_aktiv: boolean; paypal_aktiv: boolean; konto_sumup: string | null; konto_paypal: string | null;
@@ -30,47 +27,23 @@ interface Stand {
   cfg: Cfg; anbieter: { anbieter: Anbieter; text: string; zugang: boolean; modus: string; webhook: string | null }[]; portal_url: string | null;
   vorkasse_arten: Record<Cfg['vorkasse'], string>;
 }
-/** Vorkasse einer Hallenbuchung (Übersicht für den Kassenwart) */
-interface Vorkasse {
-  bid: string; betrag: number; status: 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT'; status_text: string; bis: string; datum: string;
-  freiwillig?: boolean;
-  von: string | null; bis_uhr: string | null; platz: string | null; kunde: string; erledigt_von: string | null; rgnr: string | null; bemerkung: string | null; zahlung: string | null;
-}
-const VK_STATE: Record<Vorkasse['status'], 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
-  OFFEN: 'Critical', BEZAHLT: 'Positive', BESTAETIGT: 'Positive', VERFALLEN: 'None', STORNIERT: 'None',
-};
-interface Zahlung {
-  id: number; referenz: string; anbieter_text: string; ziel_text: string; bezug: string | null; name: string | null; betrag: number; text: string;
-  status: string; status_text: string; angelegt_am: string; bezahlt_am: string | null; internenr: string | null; ergebnis: string | null;
-  klaerung: string | null; geklaert: boolean; fehler: string | null; transaktion: string | null; nachbuchung?: boolean;
-}
-const STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
-  NEU: 'None', OFFEN: 'Information', BEZAHLT: 'Positive', FEHLGESCHLAGEN: 'Negative', ABGELAUFEN: 'None', ABGEBROCHEN: 'None',
-};
-
 export function OnlineZahlungKapitel() {
   const can = useCan();
   const admin = can('tco.onlinezahlung:admin');
   const [s, setS] = useState<Stand | null>(null);
   const [c, setC] = useState<Cfg | null>(null);
-  const [liste, setListe] = useState<{ zahlungen: Zahlung[]; von: string; bis: string } | null>(null);
-  const [vorkassen, setVorkassen] = useState<Vorkasse[] | null>(null);
-  const [bestaetigen, setBestaetigen] = useState<Vorkasse | null>(null);
-  const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Fehler beim Sichern – steht an der Sichern-Leiste, nicht nur oben im Kapitel */
   const [sichernFehler, setSichernFehler] = useState<string | null>(null);
 
   const ladenStand = () => (admin ? api.get<Stand>(`${OZ}/einstellungen`).then((x) => { setS(x); setC(x.cfg); }) : Promise.resolve()).catch((e) => setError((e as Error).message));
-  const ladenListe = (f = filter) => api.get<{ zahlungen: Zahlung[]; von: string; bis: string }>(`${OZ}/liste${f ? `?status=${f}` : ''}`).then(setListe).catch((e) => setError((e as Error).message));
-  const ladenVorkasse = () => api.get<{ liste: Vorkasse[] }>(`${OZ}/vorkasse`).then((x) => setVorkassen(x.liste)).catch((e) => setError((e as Error).message));
-  useEffect(() => { ladenStand(); ladenListe(); ladenVorkasse(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { ladenStand(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const setz = <K extends keyof Cfg>(k: K) => (v: Cfg[K]) => c && setC({ ...c, [k]: v });
 
   async function lauf<T extends { text?: string }>(fn: () => Promise<T>) {
     setBusy(true); setError(null);
-    try { const r = await fn(); if (r?.text) toast(r.text, 7000); await Promise.all([ladenListe(), ladenVorkasse()]); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { const r = await fn(); if (r?.text) toast(r.text, 7000); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const sichern = async () => {
     if (!c) return;
@@ -82,7 +55,6 @@ export function OnlineZahlungKapitel() {
       });
       setS(r); setC(r.cfg);
       if (r.text) toast(r.text, 7000);
-      await Promise.all([ladenListe(), ladenVorkasse()]);
     } catch (e) { setSichernFehler((e as Error).message); } finally { setBusy(false); }
   };
   /** gilt „Vorkasse für alle“ heute? (gesicherter Stand; Tag in Oberthal) */
@@ -91,7 +63,6 @@ export function OnlineZahlungKapitel() {
     && (!s.cfg.vorkasse_alle_von || heuteTag >= s.cfg.vorkasse_alle_von) && (!s.cfg.vorkasse_alle_bis || heuteTag <= s.cfg.vorkasse_alle_bis);
   /** ungesicherte Änderung in einem der Abschnitte */
   const geaendert = !!s && !!c && JSON.stringify(c) !== JSON.stringify(s.cfg);
-  const klaeren = (liste?.zahlungen ?? []).filter((z) => z.klaerung && !z.geklaert);
 
   return (
     <div style={{ maxWidth: '64rem' }}>
@@ -223,85 +194,10 @@ export function OnlineZahlungKapitel() {
         </div>
       )}
 
-      {vorkassen && (vorkassen.length > 0 || (c && (c.vorkasse !== 'AUS' || c.vorkasse_alle_von || c.vorkasse_alle_bis || c.vorkasse_wahl))) && (
-        <Section title="Vorkasse Hallenbuchungen" count={vorkassen.filter((v) => v.status === 'OFFEN').length || undefined} flush>
-          {vorkassen.length === 0 ? <Empty>Noch keine Hallenbuchung mit Vorkasse.</Empty> : (
-            <div className="hh-roll">
-              <table className="hh-tab">
-                <thead><tr><th>Termin</th><th>Wer</th><th className="z">Betrag</th><th>Stand</th><th>Rechnung / Zahlung</th><th /></tr></thead>
-                <tbody>
-                  {vorkassen.map((v) => (
-                    <tr key={v.bid}>
-                      <td className="name"><b>{dat(v.datum)} {v.von ?? ''}{v.bis_uhr ? `–${v.bis_uhr}` : ''}</b><small>{v.platz ?? ''} · Buchung {v.bid}</small></td>
-                      <td className="name">{v.kunde}{v.freiwillig && <small>freiwillig online</small>}</td>
-                      <td className="z">{eur(v.betrag)}</td>
-                      <td><ObjectStatus state={VK_STATE[v.status]}>{v.status === 'OFFEN' ? `${v.status_text} bis ${v.bis} Uhr` : v.status_text}</ObjectStatus>
-                        {v.erledigt_von && v.status === 'BESTAETIGT' && <small style={{ display: 'block' }} className="portal-muted">von {v.erledigt_von}{v.bemerkung ? ` – ${v.bemerkung}` : ''}</small>}</td>
-                      <td className="name">{v.rgnr ? `Rechnung ${v.rgnr}` : ''}{v.zahlung && <small>{v.zahlung}</small>}</td>
-                      <td>
-                        {admin && v.status === 'OFFEN' && (
-                          <Button design="Transparent" icon="accept" disabled={busy}
-                                  onClick={() => setBestaetigen(v)}>
-                            Zahlungseingang bestätigen
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Section>
-      )}
-
-      <Section title="Online-Zahlungen" count={liste ? liste.zahlungen.length : undefined} flush>
-        <div className="hh-leiste" style={{ alignItems: 'flex-end', padding: '0 1rem' }}>
-          <label className="hh-feld"><span>Stand</span>
-            <Select onChange={(e) => { const f = (e.detail.selectedOption as HTMLElement).dataset.f ?? ''; setFilter(f); ladenListe(f); }}>
-              <Option data-f="" selected={!filter}>alle (letzte 90 Tage)</Option>
-              <Option data-f="KLAEREN" selected={filter === 'KLAEREN'}>zu klären</Option>
-              <Option data-f="BEZAHLT" selected={filter === 'BEZAHLT'}>bezahlt</Option>
-              <Option data-f="OFFEN" selected={filter === 'OFFEN'}>wartet auf Zahlung</Option>
-              <Option data-f="FEHLGESCHLAGEN" selected={filter === 'FEHLGESCHLAGEN'}>fehlgeschlagen</Option>
-            </Select></label>
-          {klaeren.length > 0 && <ObjectStatus state="Critical" showDefaultIcon>{klaeren.length} zu klären</ObjectStatus>}
-        </div>
-        {!liste ? null : liste.zahlungen.length === 0 ? <Empty>Keine Online-Zahlung in diesem Zeitraum.</Empty> : (
-          <div className="hh-roll">
-            <table className="hh-tab">
-              <thead><tr><th>Referenz</th><th>Wofür</th><th>Wer</th><th className="z">Betrag</th><th>Stand</th><th>Ergebnis</th><th /></tr></thead>
-              <tbody>
-                {liste.zahlungen.map((z) => (
-                  <tr key={z.id}>
-                    <td className="name"><b>{z.referenz}</b><small>{z.anbieter_text} · {dat(z.angelegt_am.slice(0, 10))}</small></td>
-                    <td className="name">{z.ziel_text}{z.bezug ? ` ${z.bezug}` : ''}<small>{z.text}</small></td>
-                    <td>{z.name ?? '–'}</td>
-                    <td className="z">{eur(z.betrag)}</td>
-                    <td><ObjectStatus state={z.klaerung && !z.geklaert ? 'Critical' : STATE[z.status] ?? 'None'}>{z.klaerung && !z.geklaert ? 'bezahlt – zu klären' : z.status_text}</ObjectStatus>
-                      {z.fehler && <small style={{ display: 'block' }} className="portal-muted">{z.fehler}</small>}</td>
-                    <td className="name">{z.klaerung ? <>{z.klaerung}{z.geklaert && <small>geklärt</small>}{z.nachbuchung && <small>Das Geld ist da, nur die Buchung fehlt. Das Portal bucht selbst nach, sobald die Einstellung stimmt (alle 10 Minuten und nach „Sichern“).</small>}</> : z.ergebnis ?? ''}{z.internenr && <small>FI-Beleg {Number(z.internenr)}{z.transaktion ? ` · ${z.transaktion}` : ''}</small>}</td>
-                    <td>
-                      {(z.status === 'OFFEN' || z.status === 'NEU') && <Button design="Transparent" icon="refresh" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${OZ}/${z.id}/pruefen`, {}))}>Prüfen</Button>}
-                      {admin && z.klaerung && !z.geklaert && z.status === 'BEZAHLT' && !z.internenr && <Button design="Transparent" icon="journey-arrive" disabled={busy} tooltip="Verbuchung jetzt erneut versuchen: Rechnung, FI-Buchung bzw. Vormerkung wie beim Zahlungseingang" onClick={() => lauf(() => api.post<{ text: string }>(`${OZ}/${z.id}/verbuchen`, {}))}>Erneut verbuchen</Button>}
-                      {admin && z.klaerung && !z.geklaert && <Button design="Transparent" icon="accept" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${OZ}/${z.id}/geklaert`, {}))}>Geklärt</Button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Section>
       <MessageStrip design="Information" hideCloseButton style={{ margin: '0.5rem 0' }}>
-        Alle Zahlungen des SumUp-Kontos (auch Kartenleser an der Theke und Zahlungslinks), PayPal und Kartenzahlungen der Theke in einer Tabelle mit Abgleich:{' '}
+        Vorkassen, Online-Zahlungen mit Klärungsfällen und alle Zahlungen des SumUp-Kontos stehen in der App{' '}
         <Link onClick={() => window.location.assign('/tco/zahlungen')}>Finanzen → Zahlungen</Link>.
       </MessageStrip>
-      {!admin && <Text className="portal-muted portal-small">Einstellungen pflegt, wer „Online-Zahlung einrichten“ darf.</Text>}
-      <ConfirmDialog open={!!bestaetigen} title="Zahlungseingang bestätigen" askReason confirmText="Bestätigen"
-                     text={bestaetigen ? `Hallenbuchung ${dat(bestaetigen.datum)} ${bestaetigen.von ?? ''} Uhr von ${bestaetigen.kunde} über ${eur(bestaetigen.betrag)}: Die Buchung gilt damit und wird wie jede andere über die App „Rechnungen verwalten“ abgerechnet – eine Online-Zahlung ist dann nicht mehr möglich.\n\nBitte angeben, wie bezahlt wurde (z. B. „bar beim Hallenwart“).` : ''}
-                     onCancel={() => setBestaetigen(null)}
-                     onConfirm={(grund) => { const v = bestaetigen!; setBestaetigen(null); lauf(() => api.post<{ text: string }>(`${OZ}/vorkasse/${v.bid}/bestaetigen`, { bemerkung: grund })); }} />
     </div>
   );
 }

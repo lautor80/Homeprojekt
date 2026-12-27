@@ -4,6 +4,8 @@ fertig (App **Finanzen → Zahlungen**, `/tco/zahlungen`; Migration `225_sumup_t
 
 **Wofür:** alle Karten- und Online-Zahlungen in einer Tabelle, abgeglichen mit den Belegen im Portal – für den Kassenwart, um Kartenzahlungen der Theke und Online-Zahlungen gegen SumUp zu prüfen.
 
+**Reiter** (27.12.2026, Wunsch Torsten: raus aus den Einstellungen): *Alle Zahlungen*, *Vorkasse Halle* (`?tab=vorkasse`) und *Online-Zahlungen* (`?tab=online`, `&stand=` filtert) – `modules/tco/web/zahlung/OnlineListen.tsx`, Endpunkte `/zahlung/vorkasse` und `/zahlung/liste` unverändert. Das Einstellungskapitel braucht jetzt `tco.onlinezahlung:admin`. Den Stand einer Vorkasse zeigt auch der Dialog der Buchung in der Platzverwaltung (`platz/details.ts`, Feld `vorkasse`).
+
 **Daten:**
 - `tco.su_transaktionen` – Transaktionen des SumUp-Kontos (GET `/v2.1/merchants/{code}/transactions/history`, seitenweise, höchstens 20 Seiten à 100 je Abruf). Upsert über die SumUp-Kennung; Stand, Betrag oder Art geändert → `geaendert_am`. Keine Kartennummern.
 - `tco.su_abholung` – letzte Abholung (Zeit, wer, Ergebnis).

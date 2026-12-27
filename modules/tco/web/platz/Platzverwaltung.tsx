@@ -17,6 +17,8 @@ import { useCan } from '@core/session';
 import { SperrHinweis, sperreSetzen, useSperre } from '@core/sperre';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { TCO, dat, eur } from '../util';
+import { OZ } from '../zahlung/JetztBezahlen';
+import { VorkasseBestaetigenDialog, vorkasseBestaetigen } from '../zahlung/OnlineListen';
 import { FEST_ARTEN, Kalender, hhmm, min, tagPlus, tagText, type AboWunschInfo, type Belegt, type FestArt, type TagPlatz } from './PlatzBuchen';
 import { FesteBelegungen } from './FesteBelegungen';
 import { Trainingsplaner, type WochenTermin } from './Trainingsplaner';
@@ -672,6 +674,10 @@ interface BuchungDetails {
   benutzer: { username: string; name: string; email: string | null } | null;
   mitglied: { adrnr: string; name: string; mitglnr: string | null; email: string | null; telefon: string | null } | null;
   rechnungen: { rgnr: string; status: string; datum: string | null; betrag: number | null }[];
+  vorkasse: {
+    status: 'OFFEN' | 'BEZAHLT' | 'BESTAETIGT' | 'VERFALLEN' | 'STORNIERT'; status_text: string; bis: string; betrag: number; freiwillig: boolean; erledigt_von: string | null; bemerkung: string | null;
+    zahlung: { id: number; referenz: string; anbieter: string; status: string; status_text: string; transaktion: string | null; bezahlt_am: string | null; hinweis: string | null } | null;
+  } | null;
   abo: { termine: number; kommend: number; storniert: number; abgerechnet: number; erster: string; letzter: string } | null;
 }
 const WUNSCH_STATUS: Record<string, string> = {
@@ -696,9 +702,17 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
   const navigate = useNavigate();
   const [d, setD] = useState<BuchungDetails | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  useEffect(() => {
-    if (b.bid) api.get<BuchungDetails>(`${PA}/buchung/${encodeURIComponent(b.bid)}?datum=${datum}`).then(setD).catch((e) => setFehler((e as Error).message));
-  }, [b.bid, datum]);
+  const can = useCan();
+  const [bestaetigen, setBestaetigen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const laden = () => (b.bid ? api.get<BuchungDetails>(`${PA}/buchung/${encodeURIComponent(b.bid)}?datum=${datum}`).then(setD) : Promise.resolve());
+  useEffect(() => { laden().catch((e) => setFehler((e as Error).message)); }, [b.bid, datum]); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = d?.vorkasse;
+  /** Aktion zur Vorkasse (Zahlungseingang bestätigen, Stand beim Anbieter abfragen), danach die Details neu laden */
+  async function vorkasseTun(fn: () => Promise<{ text: string }>) {
+    setBusy(true); setFehler(null);
+    try { toast((await fn()).text, 7000); await laden(); } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
   const w: AboWunschInfo | undefined = b.wunsch;
   const kopf = `${tagText(datum)} · ${b.von}–${b.bis} Uhr · ${p.name}`;
   const grid = { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '0.25rem 0.75rem', alignItems: 'baseline' } as const;
@@ -750,6 +764,25 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
           {d.rechnungen.map((r) => (
             <Zeile key={r.rgnr} l="Hallenrechnung">{`${r.rgnr}${r.datum ? ` vom ${dat(r.datum)}` : ''}${r.status ? ` · ${r.status}` : ''}${r.betrag != null ? ` · ${eur(r.betrag)}` : ''}`}</Zeile>
           ))}
+          {v && <>
+            {abschnitt('Vorkasse')}
+            <Label>Stand</Label>
+            <ObjectStatus state={v.status === 'OFFEN' ? 'Critical' : v.status === 'BEZAHLT' || v.status === 'BESTAETIGT' ? 'Positive' : 'None'}>
+              {v.status === 'OFFEN' ? `${v.status_text} bis ${v.bis} Uhr` : v.status_text}
+            </ObjectStatus>
+            <Zeile l="Betrag">{`${eur(v.betrag)}${v.freiwillig ? ' · freiwillig online' : ''}`}</Zeile>
+            <Zeile l="Bestätigt von">{v.status === 'BESTAETIGT' ? `${v.erledigt_von ?? ''}${v.bemerkung ? ` – ${v.bemerkung}` : ''}` : ''}</Zeile>
+            <Zeile l="Online-Zahlung">{v.zahlung ? `${v.zahlung.referenz} · ${v.zahlung.anbieter} · ${v.zahlung.status_text}${v.zahlung.bezahlt_am ? ` am ${zeitpunkt(v.zahlung.bezahlt_am)}` : ''}` : 'noch keine begonnen'}</Zeile>
+            <Zeile l="Transaktion">{v.zahlung?.transaktion ?? ''}</Zeile>
+            <Zeile l="Hinweis">{v.zahlung?.hinweis ?? ''}</Zeile>
+            <div style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+              {can('tco.onlinezahlung:admin') && v.status === 'OFFEN' && <Button design="Transparent" icon="accept" disabled={busy} onClick={() => setBestaetigen(true)}>Zahlungseingang bestätigen</Button>}
+              {can('tco.onlinezahlung:display') && v.zahlung && v.zahlung.status !== 'BEZAHLT' && (
+                <Button design="Transparent" icon="refresh" disabled={busy} onClick={() => vorkasseTun(() => api.post<{ text: string }>(`${OZ}/${v.zahlung!.id}/pruefen`, {}))}>Zahlung prüfen</Button>
+              )}
+              {can('tco.onlinezahlung:display') && <Button design="Transparent" icon="credit-card" onClick={() => navigate('/tco/zahlungen?tab=vorkasse')}>Alle Vorkassen</Button>}
+            </div>
+          </>}
           {d.abo && <>
             {abschnitt('Abo')}
             <Zeile l="Zeitraum">{`${dat(d.abo.erster)} – ${dat(d.abo.letzter)}`}</Zeile>
@@ -761,6 +794,8 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
           <Zeile l="Storno">{d.storno_grund || d.storno_am ? `${zeitpunkt(d.storno_am)}${d.storno_grund ? ` – ${d.storno_grund}` : ''}` : ''}</Zeile>
         </div>
       )}
+      {d && v && <VorkasseBestaetigenDialog v={bestaetigen ? { datum: d.datum, von: d.von, kunde: d.kunde ?? '', betrag: v.betrag } : null} onCancel={() => setBestaetigen(false)}
+                                            onConfirm={(grund) => { setBestaetigen(false); vorkasseTun(() => vorkasseBestaetigen(d.bid, grund)); }} />}
     </Dialog>,
     document.body,
   );

@@ -71,17 +71,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
   Dazu die **Zahlungsfrist (Minuten)** (10 bis 1440, Vorgabe 30; bei kurzfristigen Buchungen endet die Frist spätestens mit Spielbeginn) → **Sichern** in der Leiste am unteren Rand. Welche E-Mails die Buchenden dazu bekommen (reserviert, bezahlt mit Rechnung, verfallen, Zahlung zu spät), stellst du unter **Tennishalle → Platzbuchung: Benachrichtigungen → Vorkasse** ein (Vorgabe E-Mail).
 - **Wer darf:** wer *Online-Zahlung einrichten* darf (üblich: Kassenwart, Vorstand).
-- **Danach:** Betroffene reservieren eine Hallenstunde nur vorläufig und bezahlen sie sofort per SumUp bzw. PayPal; erst dann gilt die Buchung. Das Portal legt dabei die Rechnung an und bucht die Zahlung in FI wie „Jetzt bezahlen“. Nicht bezahlte Stunden gibt der Job **Online-Zahlungen prüfen** nach der Frist wieder frei – auch bei der freiwilligen Zahlung. Von der Pflicht ausgenommen sind Personen mit dem Kennzeichen *nie Vorkasse*, Abos sowie Buchungen durch Hallenwart oder Platzverwaltung. Die Übersicht **Vorkasse Hallenbuchungen** kennzeichnet freiwillige Zahlungen mit „freiwillig online“. Ohne eingerichteten Anbieter gilt keine Vorkasse; das Kapitel warnt dann.
+- **Danach:** Betroffene reservieren eine Hallenstunde nur vorläufig und bezahlen sie sofort per SumUp bzw. PayPal; erst dann gilt die Buchung. Das Portal legt dabei die Rechnung an und bucht die Zahlung in FI wie „Jetzt bezahlen“. Nicht bezahlte Stunden gibt der Job **Online-Zahlungen prüfen** nach der Frist wieder frei – auch bei der freiwilligen Zahlung. Von der Pflicht ausgenommen sind Personen mit dem Kennzeichen *nie Vorkasse*, Abos sowie Buchungen durch Hallenwart oder Platzverwaltung. Welche Stunden offen oder bezahlt sind, steht in [Zahlungen](kapitel:tco-zahlungen), Reiter **Vorkasse Halle**; dort bestätigst du auch einen Zahlungseingang von Hand. Das Erlöskonto Hallenmiete (8003) kann kein Verrechnungskonto sein. Ohne eingerichteten Anbieter gilt keine Vorkasse; das Kapitel warnt dann.
 
 ### Warteliste der Platzbuchung einstellen
 - **So geht es:** **Einstellungen → Tennishalle → Platzbuchung: Benachrichtigungen**, Abschnitt **Warteliste: Zeit ist frei geworden**: Weg der Nachricht wählen (*aus* = keine Warteliste). Mit dem Haken **der Reihe nach anbieten und so lange reservieren** legst du fest, wie viele Minuten jeder Zeit zum Buchen hat, wie viele es in den letzten 24 Stunden sind und ab wann alle gleichzeitig Bescheid bekommen. Dann **Sichern**.
 - **Wer darf:** wer die *Platzverwaltung* pflegt.
 - **Danach:** Gilt sofort für Halle und Freiplätze, laufende Angebote behalten ihre Frist. Ohne den Haken bekommen immer alle Wartenden gleichzeitig eine Nachricht, und wer zuerst bucht, bekommt den Platz.
-
-### Zahlungseingang einer Vorkasse bestätigen
-- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Liste **Vorkasse Hallenbuchungen**: bei einer Buchung mit **Zahlung offen bis …** **Zahlungseingang bestätigen**, im Dialog eine Begründung eintragen (z. B. „bar beim Hallenwart“) → **Bestätigen**.
-- **Wer darf:** wer *Online-Zahlung einrichten* darf. Die Liste sehen alle mit *Online-Zahlungen ansehen*.
-- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben; abgerechnet wird sie wie jede andere über die App „Rechnungen verwalten“, eine Online-Zahlung ist nicht mehr möglich. Eine bezahlte und danach stornierte Buchung oder eine Zahlung nach Fristende erscheint als **Online-Zahlung klären** im Arbeitsvorrat: beim Anbieter erstatten oder als Guthaben verrechnen, dann **Geklärt**. Steht bei einer bezahlten Zahlung der Hinweis, dass nur die Buchung fehlt (z. B. „Gegenkonto = Buchungskonto“ oder kein Verrechnungskonto), bleibt die Stunde reserviert und der Kunde bekommt keine Absage: Berichtige die Einstellung und **Sichern** – das Portal bucht sofort nach (sonst alle 10 Minuten) und schickt „Zahlung erhalten“. **Erneut verbuchen** stößt das von Hand an. Das Erlöskonto Hallenmiete (8003) kann kein Verrechnungskonto sein.
 
 ### Konten in der Kontenfindung pflegen
 - **So geht es:** **Einstellungen → Kontenfindung**: in der Zeile des Vorgangs ein Konto aus dem Kontenstamm wählen. Gespeichert wird sofort, die Meldung oben bestätigt es. Die Zeilen sind gruppiert (Finanzen, Online-Zahlung und SumUp, Halle und Platz, Clubhaus und Theke, Gutscheine und Veranstaltungen). Neu hier und nur hier gepflegt: **SumUp-Auszahlung: Kartenzahlungen der Theke** (Vorgabe 8005), **SumUp-Auszahlung: Gebühren** (Vorgabe 4970) und **Teilnahmegebühren: Standardkonto** (gilt, wenn eine Veranstaltung kein eigenes Erlöskonto hat).
@@ -96,11 +91,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### SumUp-Zahlungen erst mit der Auszahlung buchen
 - **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **1. Anbieter und Verbuchung**: **SumUp-Zahlungen in FI buchen** auf *erst mit der SumUp-Auszahlung* stellen → **Sichern**. **Sichern** steht in der Leiste am unteren Rand und gilt für alle Abschnitte der Seite.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf.
-- **Danach:** Bezahlt jemand über SumUp, ist die Rechnung sofort bezahlt (keine Mahnung, kein Lastschrifteinzug), der Gutschein gilt, die Teilnahmegebühr ist bezahlt. In FI bucht das Portal aber noch nichts: Die Zahlung steht mit „Verbuchung mit der SumUp-Auszahlung“ in der Übersicht und kommt mit der nächsten Sammelgutschrift in den Bankimport (siehe Kapitel *FI-Belege*). Ein Verrechnungskonto braucht SumUp dann nicht. PayPal bucht immer sofort. Vorgabe ist *sofort bei der Zahlung*.
+- **Danach:** Bezahlt jemand über SumUp, ist die Rechnung sofort bezahlt (keine Mahnung, kein Lastschrifteinzug), der Gutschein gilt, die Teilnahmegebühr ist bezahlt. In FI bucht das Portal aber noch nichts: Die Zahlung steht mit „Verbuchung mit der SumUp-Auszahlung“ in der App **Zahlungen**, Reiter **Online-Zahlungen**, und kommt mit der nächsten Sammelgutschrift in den Bankimport (siehe Kapitel *FI-Belege*). Ein Verrechnungskonto braucht SumUp dann nicht. PayPal bucht immer sofort. Vorgabe ist *sofort bei der Zahlung*.
 
-### Alle Zahlungen bei SumUp ansehen
-- **So geht es:** Das Kapitel **Online-Zahlung** verweist auf die App **Finanzen → Zahlungen**; dort stehen alle Zahlungen des SumUp-Kontos (auch Kartenleser an der Theke und Zahlungslinks), PayPal und Kartenzahlungen der Theke mit Abgleich (siehe Kapitel *Zahlungen*).
-- **Wer darf:** alle mit *Online-Zahlungen ansehen*.
+### Vorkassen und Online-Zahlungen ansehen
+- **So geht es:** **Finanzen → Zahlungen**, Reiter **Vorkasse Halle** und **Online-Zahlungen** (siehe [Zahlungen](kapitel:tco-zahlungen)). Im Kapitel **Online-Zahlung** steht nur noch ein Verweis dorthin.
+- **Wer darf:** alle mit *Online-Zahlungen ansehen*. Das Kapitel **Online-Zahlung** selbst sieht nur, wer *Online-Zahlung einrichten* darf.
 - **Danach:** Die App öffnet sich.
 
 ### E-Mail-Text anpassen

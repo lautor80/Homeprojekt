@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BusyIndicator, Button, DatePicker, Link, MessageStrip, ObjectStatus, Option, Select } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, DatePicker, Link, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -15,6 +15,7 @@ import { useCan } from '@core/session';
 import { einstellungLink } from '@core/einstellungen';
 import { eur } from '../util';
 import { OZ } from './JetztBezahlen';
+import { OnlineZahlungenListe, VorkasseListe } from './OnlineListen';
 
 /**
  * App „Zahlungen“ (Finanzen → Zahlungen): alle Karten- und Online-Zahlungen in einer Tabelle – die im Portal gespeicherten
@@ -22,6 +23,7 @@ import { OZ } from './JetztBezahlen';
  * „Von SumUp abholen“), PayPal-Zahlungen aus dem Portal und an der Theke mit Karte
  * kassierte Belege – mit Abgleich gegen die Belege im Portal (Server: zahlung/uebersicht.ts). Filter, Sortierung und
  * Varianten über die Tabelle (ResponsiveTable), CSV für Excel. Recht: Online-Zahlungen ansehen.
+ * Reiter (?tab): „Alle Zahlungen“, „Vorkasse Halle“ (vorkasse) und „Online-Zahlungen“ (online, ?stand=KLAEREN filtert) – siehe OnlineListen.tsx.
  * Aufruf mit ?von&bis&quelle&abgleich (z. B. aus der Zahlungsauswertung) setzt Zeitraum und Filter vor.
  */
 type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE' | 'TERMINAL';
@@ -51,12 +53,15 @@ const zeitText = (z: Zeile) => {
 };
 const OFFENE: Abgleich[] = ['NUR_SUMUP', 'NUR_PORTAL'];
 
+type Reiter = 'alle' | 'vorkasse' | 'online';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export function Zahlungen() {
   const can = useCan();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const tab: Reiter = params.get('tab') === 'vorkasse' ? 'vorkasse' : params.get('tab') === 'online' ? 'online' : 'alle';
+  const setzen = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
   const [zeit, setZeit] = useState(() => {
     const von = params.get('von') ?? '', bis = params.get('bis') ?? '';
     return ISO.test(von) && ISO.test(bis) ? { von, bis } : { von: isoTag(new Date(Date.now() - 30 * 86_400_000)), bis: isoTag(new Date()) };
@@ -123,12 +128,12 @@ export function Zahlungen() {
                onAnwenden: (v) => setAuswahl((x) => ({ quelle: feld(v, 'quelle', x.quelle), abgleich: feld(v, 'abgleich', x.abgleich), nurErfolgreich: feld(v, 'nurErfolgreich', x.nurErfolgreich) })),
              }}
              actions={<>
-               <Button design="Emphasized" icon="refresh" disabled={loading || holt} onClick={anzeigen}>Anzeigen</Button>
-               {data?.eingerichtet && <Button icon="download-from-cloud" disabled={loading || holt} tooltip="Transaktionen des gewählten Zeitraums jetzt bei SumUp abholen und speichern" onClick={abholen}>{holt ? 'Wird abgeholt …' : 'Von SumUp abholen'}</Button>}
-               <Button icon="excel-attachment" disabled={!data || loading} tooltip="Alle Zahlungen des Zeitraums als CSV-Datei (Excel)" onClick={exportieren}>CSV-Export</Button>
+               {tab === 'alle' && <Button design="Emphasized" icon="refresh" disabled={loading || holt} onClick={anzeigen}>Anzeigen</Button>}
+               {tab === 'alle' && data?.eingerichtet && <Button icon="download-from-cloud" disabled={loading || holt} tooltip="Transaktionen des gewählten Zeitraums jetzt bei SumUp abholen und speichern" onClick={abholen}>{holt ? 'Wird abgeholt …' : 'Von SumUp abholen'}</Button>}
+               {tab === 'alle' && <Button icon="excel-attachment" disabled={!data || loading} tooltip="Alle Zahlungen des Zeitraums als CSV-Datei (Excel)" onClick={exportieren}>CSV-Export</Button>}
                {can('tco.onlinezahlung:auswertung') && <Button icon="vertical-stacked-chart" tooltip="Auswertung über mehrere Jahre mit Kacheln und Diagrammen" onClick={() => navigate('/tco/zahlungsauswertung')}>Auswertung</Button>}
              </>}
-             header={
+             header={tab !== 'alle' ? undefined : (
                <Filters>
                  <Filter label="Von">
                    <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={zeit.von} onChange={(e) => setZeit({ ...zeit, von: e.detail.value })} />
@@ -167,7 +172,15 @@ export function Zahlungen() {
                  <HeaderKpi label="SumUp-Gebühren" value={data ? eur(data.summen.gebuehren) : '–'} />
                  <HeaderKpi label="Zu klären" value={data ? String(data.summen.offen) : '–'} state={data?.summen.offen ? 'Critical' : 'None'} />
                </Filters>
-             }>
+             )}>
+      <TabContainer collapsed className="portal-reiterleiste" onTabSelect={(e) => setzen('tab', (e.detail.tab as HTMLElement).dataset.key === 'alle' ? '' : (e.detail.tab as HTMLElement).dataset.key!)} style={{ marginBottom: '0.5rem' }}>
+        <Tab data-key="alle" text="Alle Zahlungen" selected={tab === 'alle'} />
+        <Tab data-key="vorkasse" text="Vorkasse Halle" selected={tab === 'vorkasse'} />
+        <Tab data-key="online" text="Online-Zahlungen" selected={tab === 'online'} />
+      </TabContainer>
+      {tab === 'vorkasse' && <div className="portal-reiterinhalt"><VorkasseListe /></div>}
+      {tab === 'online' && <div className="portal-reiterinhalt"><OnlineZahlungenListe filter={params.get('stand') ?? ''} onFilter={(f) => setzen('stand', f)} /></div>}
+      {tab === 'alle' && <>
       {(error || ladeFehler) && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error ?? ladeFehler}</MessageStrip>}
       {data?.hinweis && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{data.hinweis}</MessageStrip>}
       {!data ? (!ladeFehler && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
@@ -189,6 +202,7 @@ export function Zahlungen() {
           </div>
         </Section>
       )}
+      </>}
     </AppPage>
   );
 }

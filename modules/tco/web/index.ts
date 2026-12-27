@@ -344,7 +344,7 @@ const mod: WebModule = {
     { id: 'beitragseinzug', text: 'Beitragseinzug', icon: 'money-bills', permission: 'tco.soll:glaeubiger', component: GlaeubigerKapitel, gruppe: G_FINANZEN },
     { id: 'mahnwesen', text: 'Mahnwesen', icon: 'monitor-payments', permission: 'tco.mahnung:admin', component: MahnKapitel, gruppe: G_FINANZEN },
     // Online-Zahlung (SumUp, PayPal): Anbieter, Verrechnungskonten, Ziele – und die Übersicht der Zahlversuche mit Klärungsfällen
-    { id: 'onlinezahlung', text: 'Online-Zahlung', icon: 'credit-card', permission: 'tco.onlinezahlung:display|tco.onlinezahlung:admin', component: OnlineZahlungKapitel, gruppe: G_FINANZEN },
+    { id: 'onlinezahlung', text: 'Online-Zahlung', icon: 'credit-card', permission: 'tco.onlinezahlung:admin', component: OnlineZahlungKapitel, gruppe: G_FINANZEN },
     { id: 'zuwendung', text: 'Zuwendungsbestätigungen', icon: 'signature', permission: 'tco.zuwendung:admin', component: ZuwendungKapitel, gruppe: G_FINANZEN },
     { id: 'haushalt', text: 'Haushaltsplan', icon: 'expense-report', permission: 'tco.haushalt:admin', component: HaushaltKapitel, gruppe: G_FINANZEN },
     // Zahlungslauf: Vier-Augen-Prinzip, Betragsgrenzen, freigabefreie Bereiche, Jahresgrenzen der Pauschalen
@@ -520,7 +520,7 @@ const mod: WebModule = {
             // Auszahlungen (Trainerentgelte, Erstattungen) mit Freigabe als SEPA-Überweisungsdatei
             { text: 'Zahlungslauf', icon: 'journey-depart', path: '/tco/zahlungslauf', permission: 'tco.zahlungslauf:display', stichworte: 'Überweisung Sammelüberweisung SEPA Freigabe Vier-Augen Trainer Erstattung Übungsleiterpauschale Ehrenamtspauschale' },
             // alle Karten- und Online-Zahlungen (SumUp live, PayPal, Theke) mit Abgleich gegen die Belege im Portal
-            { text: 'Zahlungen', icon: 'credit-card', path: '/tco/zahlungen', permission: 'tco.onlinezahlung:display', stichworte: 'SumUp PayPal Kartenzahlung Kartenleser Transaktionen Abgleich' },
+            { text: 'Zahlungen', icon: 'credit-card', path: '/tco/zahlungen', permission: 'tco.onlinezahlung:display', stichworte: 'SumUp PayPal Kartenzahlung Kartenleser Transaktionen Abgleich Vorkasse Zahlungseingang bestätigen Online-Zahlung' },
             // Infosystem über mehrere Jahre auf denselben Daten (Kacheln, je Jahr/Monat, Zweck, Weg)
             { text: 'Zahlungsauswertung', icon: 'vertical-stacked-chart', path: '/tco/zahlungsauswertung', permission: 'tco.onlinezahlung:auswertung', stichworte: 'Zahlungen Auswertung Jahre Vergleich SumUp PayPal Kartenzahlung Statistik Infosystem' },
             { text: 'Mahnwesen', icon: 'monitor-payments', path: '/tco/mahnwesen', permission: 'tco.mahnung:display' },

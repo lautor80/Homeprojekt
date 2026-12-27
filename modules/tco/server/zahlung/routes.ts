@@ -83,7 +83,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
     const q = z.object({ abbruch: z.string().optional() }).parse(req.query);
     const zeile = await zeileLesen(DB, { token });
     if (zeile) {
-      try { await pruefen(zeile.id, { abbruch: q.abbruch === '1' }); } catch (e) { req.log.warn({ err: e }, 'Online-Zahlung: Prüfung beim Rücksprung'); }
+      try { await pruefen(zeile.id, { abbruch: q.abbruch === '1', erneut: true }); } catch (e) { req.log.warn({ err: e }, 'Online-Zahlung: Prüfung beim Rücksprung'); }
     }
     return reply.redirect(`${(await portalUrl()) ?? ''}/zahlung-ergebnis?t=${encodeURIComponent(token)}`);
   });
@@ -106,7 +106,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
     if (!extern || extern.length > 80) return;
     const zeile = await zeileLesen(DB, { extern, anbieter });
     if (!zeile) return;
-    try { await pruefen(zeile.id); } catch (e) { req.log.warn({ err: e }, `Online-Zahlung: Webhook ${anbieter}`); }
+    try { await pruefen(zeile.id, { erneut: true }); } catch (e) { req.log.warn({ err: e }, `Online-Zahlung: Webhook ${anbieter}`); }
   };
   // SumUp sendet {event_type: "CHECKOUT_STATUS_CHANGED", id: <checkout-id>}
   app.post('/zahlung/webhook/sumup', async (req) => {
@@ -132,7 +132,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
   });
   app.post('/zahlung/:id/pruefen', lesen, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
-    const a = ausgabe(await pruefen(id));
+    const a = ausgabe(await pruefen(id, { erneut: true }));
     return { zahlung: a, text: `${a.referenz}: ${a.status_text}${a.ergebnis ? ` – ${a.ergebnis}` : ''}${a.klaerung ? ` – zu klären: ${a.klaerung}` : ''}` };
   });
   /** App „Zahlungen“: alle Karten- und Online-Zahlungen im Zeitraum mit Abgleich gegen die Belege im Portal */
