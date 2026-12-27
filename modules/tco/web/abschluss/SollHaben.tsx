@@ -24,7 +24,7 @@ export function SollHaben({ a, jahr }: { a: Abgleich; jahr: number }) {
       </Attributes>
       {n > 0 && (
         <MessageStrip design="Critical" hideCloseButton style={{ margin: '0.5rem 0' }}>
-          {n === 1 ? 'Bei einer Buchung sind' : `Bei ${n} Buchungen sind`} Soll und Haben nicht gleich hoch. Bitte storniere sie und buche sie vollständig neu.
+          {n === 1 ? 'Bei einer Buchung sind' : `Bei ${n} Buchungen sind`} Soll und Haben nicht gleich hoch. Ergänze die fehlenden Gegenkonten in den FI-Belegen mit „Kontierung ändern“. In einer abgeschlossenen Periode musst du sie dafür zuerst wieder öffnen.
         </MessageStrip>
       )}
       {n > 0 && (

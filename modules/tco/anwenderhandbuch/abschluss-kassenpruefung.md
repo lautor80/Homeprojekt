@@ -241,6 +241,6 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Problem | Lösung |
 | --- | --- |
 | Der Endbestand weicht vom Kontoauszug ab. | Fehlende oder doppelte Buchungen in den FI-Belegen suchen (Bankimport mit **Differenz zur Bank**). |
-| **Prüfung Soll = Haben** zeigt eine Differenz. | Die genannte Buchung in den FI-Belegen stornieren und vollständig neu buchen; ist die Periode abgeschlossen, sie vorher öffnen. Ohne genannte Buchung Kennzahlen im Kontenstamm und Anfangsbestände prüfen. |
+| **Prüfung Soll = Haben** zeigt eine Differenz. | Die genannte Buchung in den FI-Belegen öffnen und mit [Kontierung ändern](kapitel:tco-fi-belege) das fehlende Gegenkonto ergänzen; ist die Periode abgeschlossen, sie vorher öffnen. Ohne genannte Buchung Kennzahlen im Kontenstamm und Anfangsbestände prüfen. |
 | Ein Konto steht im falschen Tätigkeitsbereich. | Im Kontenstamm den Bereich des Kontos ändern und neu berechnen. |
 | Ein Kassenprüfer kann nicht bestätigen. | Er braucht einen eigenen Portalzugang und muss als Prüfer eingetragen sein. |

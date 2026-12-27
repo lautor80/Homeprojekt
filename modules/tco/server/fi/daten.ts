@@ -132,6 +132,7 @@ export interface Zeile {
   storniert: string | null;   // durch Stornobeleg
   stornoZu: string | null;    // ist Storno zu
   sammel: number;             // > 0: Sammelposition mit n Belegen
+  rest: number;               // Soll − Haben der ganzen Buchung; ≠ 0 = Kontierung unvollständig (nur ohne Storno)
   gegen: number;              // Anzahl Gegenkontierungen der Buchung (Zeilen auf anderen Konten); > 1 = Aufteilung
   aufteilung: Anteil[];       // die Gegenkonten bei mehreren Gegenkontierungen (gegen > 1), je Konto summiert; sonst leer
   rechnungMoeglich: boolean;  // Rechnungszuordnung möglich: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto
@@ -164,6 +165,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
            (select n.notiz from tco.finotiz n where n.internenr = b.internenr order by n.erstellt_am desc limit 1) as letzte_notiz,
            (select s.internenr from tco.fibuchungen s where s.storno_zu = b.internenr limit 1) as storniert,
            (select count(*)::int from tco.fibuchungen x where x.internenr = b.internenr and x.konto <> b.konto) as gegen,
+           (select sum(coalesce(x.soll, 0) - coalesce(x.haben, 0))::float8 from tco.fibuchungen x where x.internenr = b.internenr) as rest,
            count(*) over (partition by b.internenr, b.konto)::int as pos_anz,
            row_number() over (partition by b.internenr, b.konto order by b.posnr)::int as pos_nr,
            (sum(coalesce(b.soll, 0) - coalesce(b.haben, 0)) over (partition by b.internenr, b.konto))::float8 as pos_summe
@@ -194,7 +196,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
     belnr: (r.belnr as string).split(',')[0], rgnr_txt: r.rgnr_txt || null,
     split: r.pos_anz > 1 ? `Split ${r.pos_nr}/${r.pos_anz} · gesamt ${runden(r.pos_summe).toFixed(2).replace('.', ',')}` : null,
     anhaenge: r.anhaenge, notizen: r.notizen, letzteNotiz: r.letzte_notiz, storniert: r.storniert, stornoZu: r.storno_zu,
-    sammel: 0, gegen: r.gegen, aufteilung: aufteilung(r), rechnungMoeglich: rk(r.konto) || rk(r.gkonto), rechnungen: r.rechnungen as string[], rechnungFrei: r.rechnung_frei as boolean,
+    sammel: 0, rest: r.storniert || r.storno_zu ? 0 : runden(r.rest), gegen: r.gegen, aufteilung: aufteilung(r), rechnungMoeglich: rk(r.konto) || rk(r.gkonto), rechnungen: r.rechnungen as string[], rechnungFrei: r.rechnung_frei as boolean,
     keinBeleg: (r.kein_beleg as Zeile['keinBeleg']) ?? null,
     projekt: r.projekt ? { projektnr: r.projekt as string, id: pj.get(r.projekt as string)?.id ?? null, bezeichnung: pj.get(r.projekt as string)?.bezeichnung ?? null } : null,
   }));
@@ -222,7 +224,7 @@ function sammelpositionen(z: Zeile[]): Zeile[] {
       ...f, key: `S|${k}`, internenr: null, posnr: 0,
       text: `Sammelposition ${f.gkontoName || f.gkonto} (${g.length} Belege)`,
       betrag: runden(g.reduce((s, x) => s + x.betrag, 0)), gkonto: null, gkontoName: '', rgnr_txt: null, split: null,
-      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, gegen: 0, aufteilung: [], rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, keinBeleg: null, projekt: null,
+      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, rest: 0, gegen: 0, aufteilung: [], rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, keinBeleg: null, projekt: null,
     });
   }
   return [...z.filter((r) => !weg.has(r.key)), ...neu]

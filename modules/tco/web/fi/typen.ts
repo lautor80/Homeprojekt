@@ -20,6 +20,8 @@ export interface Zeile {
   anhaenge: number; notizen: number; letzteNotiz: string | null; storniert: string | null; stornoZu: string | null;
   sammel: number; /** Rechnung zuordenbar: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto */ rechnungMoeglich: boolean;
   /** alle Rechnungen der Buchung (über alle Zeilen) */ rechnungen: string[]; /** noch eine Erlöszeile ohne Rechnung */ rechnungFrei: boolean;
+  /** Soll − Haben der ganzen Buchung; ≠ 0 = Kontierung unvollständig */
+  rest?: number;
   /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
   gegen: number;
   /** dazu die Gegenkonten, je Konto summiert; betrag im Vorzeichen der Zeile, null = gilt nicht für diese Zeile allein */

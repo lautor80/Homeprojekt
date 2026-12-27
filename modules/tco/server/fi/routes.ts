@@ -26,6 +26,7 @@ import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './period
 import { P_BANK, bankSchutz } from '../bankdaten.js';
 import { belegLesen, offeneBelege, zuordnungLoesen, zuordnungMelden, type OffenerBeleg } from './belege.js';
 import { geldkontoTauschen, tauschKandidaten } from './geldkonto.js';
+import { kontierungAendern, kontierungLesen } from './kontierung.js';
 import { projekteZuBelegen, projektWahl, projektZuordnen } from './projekt.js';
 import { ueberweisungBestaetigen, ueberweisungDokument, ueberweisungZahlung, ueberweisungsBelege } from './ueberweisung.js';
 import { dateiPruefen, dekodieren, ueberweisungMelden } from '../upload/logik.js';
@@ -77,6 +78,8 @@ export const P_FI = {
   periode: 'tco.fi:periode',
   /** Geldkonto gebuchter Belege austauschen (Ausnahme vom Änderungsschutz, ohne Änderungsbeleg) */
   geldkonto: 'tco.fi:geldkonto',
+  /** Gegenkonten einer gebuchten Buchung ändern (fi/kontierung.ts) – mit Änderungsbeleg und Grund, nur bei Soll = Haben */
+  kontieren: 'tco.fi:kontieren',
   /** #644: Verknüpfung FI-Buchung ↔ Paperless-Beleg lösen (Kassenwart); eigene Ablage kurz danach rückgängig machen darf jeder Bucher */
   belegLoesen: 'tco.fi:beleg_loesen',
   /** Sammelaufträge (Zahlungslauf, Sollstellung, Hallen-Lastschrift) per FinTS an die Bank senden – jeder Auftrag mit TAN */
@@ -462,6 +465,19 @@ export async function fiRoutes(app: FastifyInstance) {
   app.post('/fi/projekt', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
     const b = z.object({ internenr: nr, projekt_id: z.coerce.number().int().positive().nullable() }).parse(req.body);
     return change(req, (tx) => projektZuordnen(tx, b.internenr, b.projekt_id), { action: 'FI_PROJEKT' });
+  });
+
+  // ---------------------------------------------------------------- Kontierung einer gebuchten Buchung ändern
+  app.get('/fi/kontierung/:nr', { preHandler: requireAuth(P_FI.kontieren) }, async (req) => kontierungLesen(DB, z.object({ nr }).parse(req.params).nr));
+  app.post('/fi/kontierung', { preHandler: requireAuth(P_FI.kontieren) }, async (req) => {
+    const b = z.object({
+      internenr: nr, stand: z.string().min(1).max(40), grund: z.string().trim().min(1, 'Bitte einen Grund angeben').max(200),
+      positionen: z.array(z.object({
+        zeile: z.object({ konto: z.string().min(1).max(20), posnr: z.number().int().min(0) }).nullable().default(null),
+        gkonto: z.string().trim().max(20).default(''), betrag: z.coerce.number(), text: z.string().max(60).nullish(),
+      })).max(50),
+    }).parse(req.body);
+    return change(req, (tx) => kontierungAendern(tx, b, benutzer(req)), { action: 'FI_KONTIERUNG', reason: b.grund });
   });
 
   app.post('/fi/storno', { preHandler: requireAuth(P_FI.storno) }, async (req) => {

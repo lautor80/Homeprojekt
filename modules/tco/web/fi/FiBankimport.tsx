@@ -5,7 +5,8 @@ import {
 import { FussLeiste } from '@core/components/DialogFuss';
 import { ImportSchritte } from '@core/components/ImportDialog';
 import { dat, eur } from '../util';
-import { KontoBox, ZuordnenDialog } from './FiDialoge';
+import { ZuordnenDialog } from './FiDialoge';
+import { PositionFelder } from './PositionFelder';
 import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { auszuegeOeffnen, istPdf } from './auszug';
@@ -79,19 +80,9 @@ export function BankimportDialog(props: BankimportProps) {
               </div>
             ) : r.neu ? r.positionen.map((p, i) => (
               <div key={i} style={{ marginBottom: '0.35rem' }}>
-                <FlexBox style={{ gap: '0.25rem' }} alignItems="Center">
-                  <KontoBox konten={konten} value={p.gkonto} ohne={konto} style={{ flex: 1 }} placeholder="Gegenkonto wählen …"
-                            onChange={(k) => updPos(r.uid, i, { gkonto: k, abzug: k === p.gkonto && p.abzug })} />
-                  {p.gkonto && !konten.some((x) => x.konto === p.gkonto && x.aktiv) && (
-                    <ObjectStatus state="Negative" showDefaultIcon>{konten.some((x) => x.konto === p.gkonto) ? 'nicht in Verwendung' : 'nicht im Kontenstamm'}</ObjectStatus>
-                  )}
-                  {r.positionen.length > 1 && (i > 0 || r.summenmodus
-                    ? <Input value={p.eingabe} placeholder="Betrag" style={{ width: '6.5rem' }} onInput={(e) => updPos(r.uid, i, { eingabe: e.target.value })} />
-                    : <Text style={{ width: '6.5rem', textAlign: 'right' }}>{betragText(b.positionen[0]?.betrag ?? 0)}</Text>)}
-                  {r.positionen.length > 1 && <Button design="Transparent" icon="decline" onClick={() => upd(r.uid, (x) => ({ ...x, positionen: x.positionen.filter((_, j) => j !== i) }))} />}
-                </FlexBox>
-                {r.positionen.length > 1 && <Input value={p.text ?? ''} placeholder="Text der Position" maxlength={60} style={{ width: '100%', marginTop: '0.15rem' }}
-                                                   onInput={(e) => updPos(r.uid, i, { text: e.target.value })} />}
+                <PositionFelder nr={i + 1} konten={konten} ohne={konto} wert={p} mehrere={r.positionen.length > 1}
+                                betragFest={i > 0 || r.summenmodus ? undefined : betragText(b.positionen[0]?.betrag ?? 0)}
+                                onChange={(x) => updPos(r.uid, i, x)} onEntfernen={() => upd(r.uid, (x) => ({ ...x, positionen: x.positionen.filter((_, j) => j !== i) }))} />
                 {i > 0 && p.abzug && (
                   <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>
                     {abzugText(r.betrag, b.positionen, i, betragText)}

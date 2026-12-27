@@ -282,3 +282,37 @@ test('Kontoblätter: Zeitraum und Konten wählen, PDF öffnet sich und führt zu
   await pdf.getByRole('button', { name: 'Schließen' }).click();
   await expect(dialog.getByRole('button', { name: 'PDF anzeigen' })).toBeVisible();
 });
+
+test('Kontierung ändern: Filter, Rest und Speichern erst bei Soll = Haben mit Grund', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const gesendet = await vorbereiten(page);
+  await page.route(`${F}/buchungen*`, (r) => r.fulfill({ json: { zeilen: [buchung('36712', '2026-12-21', 'Sommerfest Auslagen', -300, { anhaenge: 2, rest: -80 }), buchung('36711', '2026-12-21', 'Energie Saar Abschlag', -310, { anhaenge: 1, rest: 0 })],
+    salden: null, rechnungen: [], rgStand: {} } }));
+  await page.route(`${F}/kontierung/*`, (r) => r.fulfill({ json: {
+    internenr: '36712', datum: '2026-12-21', text: 'Sommerfest Auslagen', belnr: '712', konto: '1200', konto_name: 'Volksbank', eingang: false, betrag: 300, rest: 80, gesperrt: null, stand: 'a'.repeat(64), belege: [3348, 3349],
+    positionen: [{ konto: '4900', posnr: 1, betrag: 220, text: 'Getränke', fest: null }],
+    konten: [{ konto: '4900', name: 'Aufwendungen', kennzahl: null, gruppe: '2 · Aufwand', aktiv: true }, { konto: '4650', name: 'Bewirtung', kennzahl: null, gruppe: '2 · Aufwand', aktiv: true }],
+  } }));
+  await page.route(`${F}/kontierung`, (r) => { gesendet.push({ url: 'kontierung', body: r.request().postDataJSON() }); return r.fulfill({ json: { text: 'Kontierung geändert' } }); });
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi');
+  await expect(page.locator('.fi-n__zeile')).toHaveCount(2, { timeout: 20_000 });
+  await page.locator('ui5-segmented-button-item', { hasText: 'Kontierung unvollständig (1)' }).click();
+  await expect(page.locator('.fi-n__zeile')).toHaveCount(1);
+  await page.locator('.fi-n__haupt').first().click();
+  await page.locator('.fi-n__detail ui5-button', { hasText: 'Kontierung ergänzen' }).click();
+  const dialog = page.locator('ui5-dialog[open]');
+  await expect(dialog).toContainText('80,00');
+  const speichern = dialog.locator('ui5-button', { hasText: /^Speichern$/ });
+  await expect(speichern).toHaveAttribute('disabled', '');
+  await dialog.locator('ui5-button', { hasText: 'Weitere Position über' }).click();
+  await expect(dialog).toContainText('Soll = Haben');
+  // Rest 0 allein genügt nicht: Konto und Grund fehlen noch
+  await expect(speichern).toHaveAttribute('disabled', '');
+  await dialog.locator('ui5-combobox').nth(1).locator('input').fill('4650');
+  await page.keyboard.press('Enter');
+  await dialog.locator('#fi-kontierung-grund').locator('input').fill('Beleg fehlte');
+  await expect(speichern).not.toHaveAttribute('disabled', '');
+  await speichern.click();
+  await expect.poll(() => gesendet.find((g) => g.url === 'kontierung')?.body).toMatchObject({ internenr: '36712', grund: 'Beleg fehlte', positionen: [{ gkonto: '4900', betrag: 220 }, { gkonto: '4650', betrag: 80 }] });
+});

@@ -29,6 +29,7 @@ import { TrefferDialog } from './FiTreffer';
 import { AutomatikDialog } from './FiAutomatik';
 import { UeberweisungDialog } from './FiUeberweisung';
 import { GeldkontoDialog } from './FiGeldkonto';
+import { KontierungDialog } from './FiKontierung';
 import { kassenKonten, KassensturzDialog } from './FiKassensturz';
 import { TKontenDialog, TKontenSicht } from './FiTKonten';
 import { AblageFlaeche, useAblageZiel } from '@core/ablage';
@@ -112,7 +113,7 @@ function AktionsSymbole({ items }: { items: MenuEntry[] }) {
 }
 
 /** Filter bleiben beim Seitenwechsel erhalten; Start: aktueller Monat, Konto 1200 */
-const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit', sicht: 'liste' as 'liste' | 'tkonten' };
+const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit' | 'kontierung', sicht: 'liste' as 'liste' | 'tkonten' };
 
 /** Bisherige oder neue Ansicht – jeder Benutzer schaltet selbst um (Knopf im Kopf), Vorgabe ist die bisherige */
 export function FiBelege() {
@@ -152,6 +153,7 @@ function FiBisher() {
   // Absprung aus verknüpften Objekten (z. B. Schadensmeldung): /tco/fi?buchung=<interne Nummer> öffnet die Belege der Buchung
   const [belege, setBelege] = useState<string | null>(() => new URLSearchParams(window.location.search).get('buchung'));
   const [zuordnen, setZuordnen] = useState<string[] | null>(null);
+  const [kontNr, setKontNr] = useState<string | null>(null);
   const [stornoZ, setStornoZ] = useState<Zeile | null>(null);
   const [notizZ, setNotizZ] = useState<Zeile | null>(null);
   const [projektZ, setProjektZ] = useState<Zeile | null>(null);
@@ -208,7 +210,8 @@ function FiBisher() {
 
   const zeilen = liste?.zeilen ?? [];
   const ohne = zeilen.filter((z) => !z.anhaenge).length;
-  const gefiltert = zeilen.filter((z) => tab === 'alle' || (tab === 'ohne' ? !z.anhaenge : z.anhaenge > 0));
+  const unvollstaendig = zeilen.filter((z) => !!z.rest).length;
+  const gefiltert = zeilen.filter((z) => tab === 'alle' || (tab === 'ohne' ? !z.anhaenge : tab === 'kontierung' ? !!z.rest : z.anhaenge > 0));
   const tage = [...new Set(gefiltert.map((z) => z.datum))];
   const salden = liste?.salden;
   const kontoName = init?.konten.find((k) => k.konto === geladen?.konto)?.name;
@@ -270,6 +273,7 @@ function FiBisher() {
   function zusatz(z: Zeile) {
     return <>
       {z.split && <Label>{z.split}</Label>}
+      {!!z.rest && <><br /><ObjectStatus state="Critical" showDefaultIcon>Kontierung unvollständig: {eur(Math.abs(z.rest))} offen</ObjectStatus></>}
       {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
       {z.storniert && <ObjectStatus state="Negative"> storniert durch {z.storniert}</ObjectStatus>}
       {z.stornoZu && <ObjectStatus state="Critical"> Storno zu {z.stornoZu}</ObjectStatus>}
@@ -286,11 +290,14 @@ function FiBisher() {
     const frueherE: MenuEntry = { text: 'Beleg einer früheren Zahlung übernehmen', icon: 'history', hidden: !buchen || !z.gkonto, onClick: () => setGkZ(z) };
     const notizE: MenuEntry = { text: 'Notizen', icon: 'notes', onClick: () => setNotizZ(z) };
     const projektE: MenuEntry = { text: z.projekt ? 'Projekt ändern' : 'Mit Projekt verknüpfen', icon: 'chain-link', hidden: !buchen || !!z.stornoZu, onClick: () => setProjektZ(z) };
+    const kontierungE: MenuEntry = {
+      text: 'Kontierung ändern', icon: 'edit', hidden: !can('tco.fi:kontieren') || !z.internenr || !!z.storniert || !!z.stornoZu || gesperrt(z.datum), onClick: () => setKontNr(z.internenr),
+    };
     const stornoE: MenuEntry = {
       text: gesperrt(z.datum) ? 'Stornieren (Periode abgeschlossen)' : 'Stornieren', icon: 'undo', hidden: !storno,
       disabled: !!z.storniert || !!z.stornoZu || gesperrt(z.datum), onClick: () => setStornoZ(z),
     };
-    return { zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE };
+    return { zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, kontierungE, stornoE };
   }
 
   /** Tageszeile eines Kassenkontos: Kassensturz zu diesem Tag (Stichtag = Tag der Gruppe) – Tabelle und Karten */
@@ -356,7 +363,7 @@ function FiBisher() {
               <Button design={z.anhaenge ? 'Positive' : 'Negative'} icon="attachment" tooltip="Belege anzeigen" onClick={() => setBelege(z.internenr)}>{z.anhaenge} {z.anhaenge === 1 ? 'Beleg' : 'Belege'}</Button>
               {buchen && <Button design="Transparent" icon="add-document" tooltip="Beleg zuordnen" accessibleName="Beleg zuordnen" onClick={() => setZuordnen(ziele(z))} />}
               <Button design="Transparent" icon="notes" tooltip="Notizen" accessibleName="Notizen" onClick={() => setNotizZ(z)}>{z.notizen || ''}</Button>
-              <span className="fi-karte__mehr"><MenuButton icon="overflow" design="Transparent" items={[a.tkontenE, a.frueherE, a.projektE, a.stornoE]} /></span>
+              <span className="fi-karte__mehr"><MenuButton icon="overflow" design="Transparent" items={[a.tkontenE, a.frueherE, a.projektE, a.kontierungE, a.stornoE]} /></span>
             </div>
           )}
       </div>
@@ -481,9 +488,9 @@ function FiBisher() {
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (!z.internenr) return '';
-        const { zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE } = zeilenAktionen(z);
-        if (symbole) return <AktionsSymbole items={[tkontenE, frueherE, ...(notizSymbol ? [notizE] : []), projektE, stornoE]} />;
-        return <MenuButton icon="overflow" design="Transparent" items={[zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE]} />;
+        const { zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, kontierungE, stornoE } = zeilenAktionen(z);
+        if (symbole) return <AktionsSymbole items={[tkontenE, frueherE, ...(notizSymbol ? [notizE] : []), projektE, kontierungE, stornoE]} />;
+        return <MenuButton icon="overflow" design="Transparent" items={[zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, kontierungE, stornoE]} />;
       },
     },
   ].map((c) => (c.id === 'datum' || c.Aggregated ? c : { ...c, Aggregated: () => null })) as AnalyticalTableColumnDefinition[], [salden, liste, buchen, storno, geladen, init?.paperless, init?.abgeschlossenBis, init?.konten, init?.manuellKonten, symbole, notizSymbol, stuerze, istKasse]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -570,6 +577,7 @@ function FiBisher() {
               <SegmentedButtonItem data-key="alle" selected={tab === 'alle'}>Alle ({zeilen.length})</SegmentedButtonItem>
               <SegmentedButtonItem data-key="ohne" selected={tab === 'ohne'}>Ohne Belege ({ohne})</SegmentedButtonItem>
               <SegmentedButtonItem data-key="mit" selected={tab === 'mit'}>Mit Belegen ({zeilen.length - ohne})</SegmentedButtonItem>
+              {(unvollstaendig > 0 || tab === 'kontierung') && <SegmentedButtonItem data-key="kontierung" selected={tab === 'kontierung'}>Kontierung unvollständig ({unvollstaendig})</SegmentedButtonItem>}
             </SegmentedButton>
           )}
           <SegmentedButton accessibleName="Anzeige" onSelectionChange={(e) => setSicht((e.detail.selectedItems[0] as HTMLElement).dataset.key as typeof sicht)}>
@@ -615,6 +623,7 @@ function FiBisher() {
       <ZuordnenDialog open={!!zuordnen} ziele={zuordnen ?? []} titel={`Dokumente zuordnen – ${zuordnen?.length ?? 0} Buchung(en) markiert`}
                       onClose={() => setZuordnen(null)} onDone={neuLaden} />
       <StornoDialog zeile={stornoZ} onClose={() => setStornoZ(null)} onDone={(t) => { toast(t); setOk(t); neuLaden(); }} />
+      <KontierungDialog internenr={kontNr} onClose={() => setKontNr(null)} onDone={(t) => { toast(t); setOk(t); neuLaden(); }} />
       <TKontenDialog internenr={tkNr} onClose={() => setTkNr(null)} onBeleg={setBelege} />
       <NotizenDialog zeile={notizZ} onClose={() => setNotizZ(null)} onChanged={neuLaden} />
       <FiProjektDialog zeile={projektZ} projekte={init?.projekte ?? []} onClose={() => setProjektZ(null)} onDone={(t) => { toast(t); neuLaden(); }} />

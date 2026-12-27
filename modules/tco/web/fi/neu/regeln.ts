@@ -1,7 +1,7 @@
 import { betragFarbe, rechnungsKonto, zeitraum, type Anteil, type RgStand, type Zeile } from '../typen';
 
 /** Neue Ansicht der FI-Belege: Regeln ohne Oberfläche (Test: server/test/tco_fi_neue_ansicht_regeln.test.ts) */
-export type Filter = 'alle' | 'ohne' | 'rechnung' | 'mit';
+export type Filter = 'alle' | 'ohne' | 'rechnung' | 'mit' | 'kontierung';
 
 const zahl = (n: number) => Math.abs(n).toFixed(2);
 
@@ -13,6 +13,9 @@ export function vorzeichen(konto: string, betrag: number): '+' | '−' | '' {
 
 /** Beleg fehlt: nicht storniert, kein Storno, keine Sammelposition, nicht „Kein Beleg nötig“ */
 export const belegFehlt = (z: Zeile) => !!z.internenr && !z.sammel && !z.anhaenge && !z.keinBeleg && !z.storniert && !z.stornoZu;
+
+/** Soll und Haben der Buchung sind nicht gleich: ein Teil hat kein Gegenkonto (nur übernommene Buchungen – neue lehnt der Server ab) */
+export const kontierungFehlt = (z: Zeile) => !!z.internenr && !!z.rest;
 
 /** Zahlungseingang, dem sich noch eine Hallenrechnung zuordnen lässt */
 export function rechnungFehlt(z: Zeile): boolean {
@@ -36,6 +39,7 @@ export function filtern(zeilen: Zeile[], filter: Filter, suche: string, stand: R
   return zeilen.filter((z) => {
     if (filter === 'ohne' && !belegFehlt(z)) return false;
     if (filter === 'mit' && !z.anhaenge) return false;
+    if (filter === 'kontierung' && !kontierungFehlt(z)) return false;
     if (filter === 'rechnung' && !rechnungOffen(z, stand)) return false;
     if (!worte.length) return true;
     const b = zahl(z.betrag);

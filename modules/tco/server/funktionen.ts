@@ -249,6 +249,11 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     permissions: ['tco.fi:geldkonto'],
   },
   {
+    id: 'tco.fi.kontierung', app: 'FI-Belege', text: 'Kontierung ändern',
+    beschreibung: 'Gegenkonten und Teilbeträge einer gebuchten Buchung ändern (mit Grund und Änderungsbeleg, nur bei Soll = Haben).',
+    permissions: ['tco.fi:kontieren'],
+  },
+  {
     id: 'tco.fi.storno', app: 'FI-Belege', text: 'Storno',
     beschreibung: 'FI-Belege stornieren.',
     permissions: ['tco.fi:storno'],

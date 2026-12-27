@@ -43,7 +43,7 @@ export interface Umsatz {
 
 export interface Gebucht { internenr: string; belnr: string; rechnungen: string[]; belege: number[]; laufid: string | null; rueck: string[] }
 
-const TEXT_MAX = 60;
+export const TEXT_MAX = 60;
 const kurz = (s: string, n = TEXT_MAX) => (s.length > n ? s.slice(0, n) : s);
 
 /** Sperre für die Nummernvergabe (interne Nummer und Belegnummern) bis Transaktionsende */

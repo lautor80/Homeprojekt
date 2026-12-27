@@ -51,6 +51,20 @@ Stündlich statt direkt bei der Ablage, weil den Betrag erst die n8n-Qualifizier
 
 Die Zeile auf dem Geldkonto wandert auf das neue Konto (Kennzahl BA/BK), die Gegenzeilen verweisen darauf; Betrag, Datum, Text bleiben, zugehörige Stornobuchungen werden mit getauscht. Bewusste Ausnahme von „FI-Belege sind unveränderlich“: **ohne Storno und ohne Änderungsbeleg** (Änderungsschutz und Beleg-Trigger sind nur in dieser Transaktion abgeschaltet); **abgeschlossene Perioden bleiben geschützt** (nicht markierbar, sonst 409).
 
+## Kontierung ändern
+
+Torsten, 27.12.2026: Gegenkonten einer gebuchten Buchung ergänzen, tauschen oder neu verteilen, ohne Storno. Anlass war eine aus SAP übernommene Buchung, bei der zwei Belege in der Kontierung fehlten.
+
+- **Routen:** `GET /fi/kontierung/:nr`, `POST /fi/kontierung` (`fi/kontierung.ts`), Recht `tco.fi:kontieren` (Vorgabe: **niemand** außer Administratoren), Funktionsschalter `tco.fi.kontierung`. Dialog `web/fi/FiKontierung.tsx`; die Positionszeile `PositionFelder.tsx` ist derselbe Baustein wie im Bankimport und in der manuellen Buchung.
+- **Prüfung:** Soll = Haben im Dialog (Rest 0) und noch einmal im Server über die gespeicherten Zeilen (`sollGleichHaben`). Bei gleichzeitiger Änderung (`stand` = Prüfsumme der Zeilen) 409.
+- **Fest:** Zeile des Geldkontos (nur ihr Verweis `gkonto` zieht nach, wenn das alte Gegenkonto wegfällt), Positionen mit Hallenrechnung oder aktiver Zuwendungsbestätigung.
+- **Gesperrt:** Storno und stornierte Buchung, abgeschlossene Periode, Umbuchung zwischen Geldkonten, keine Zeile auf einem Geldkonto, Sollstellung, Rücklastschrift, SumUp/Online-Zahlung. Geldkonten sind als Gegenkonto nicht wählbar.
+- **Nachweis:** Änderungsbeleg `FIBELEG` mit Aktion `FI_KONTIERUNG` und Grund, dazu Notiz „Kontierung geändert: …“.
+- **Änderungsschutz:** Migration 279 erlaubt Änderungen an `tco.fibuchungen` nur, wenn in derselben Transaktion `app.fi_kontierung` auf genau diese Belegnummer gesetzt ist; der Periodenschutz bleibt aktiv.
+- **Filter „Kontierung unvollständig“:** Feld `rest` je Zeile (`fi/daten.ts`, Soll − Haben der ganzen Buchung), wirkt im gewählten Zeitraum in beiden Ansichten.
+
+Tests: `server/test/tco_fi_kontierung.test.ts`, `e2e/tests/fi-neu.spec.ts`.
+
 ## Überweisung an Einreicher
 
 **FI-Belege → Überweisung an Einreicher** (Knopf im Titelbereich, `GET /fi/ueberweisungen`, `/fi/ueberweisungen/:id/pdf`, `/fi/ueberweisungen/:id/zahlung?betrag=&zweck=`; `fi/ueberweisung.ts`): Popup mit allen **Paperless-Belegen, deren Feld „Folgeaktion“ = „Überweisung an Einreicher“, deren Feld „SAP“ leer und deren Feld „Status“ = „Offen“ ist**.

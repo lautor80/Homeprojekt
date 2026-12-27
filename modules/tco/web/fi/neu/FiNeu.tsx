@@ -18,6 +18,7 @@ import { AutomatikDialog } from '../FiAutomatik';
 import { BankimportDialog } from '../FiBankimport';
 import { GeldkontoDialog } from '../FiGeldkonto';
 import { kassenKonten, KassensturzDialog } from '../FiKassensturz';
+import { KontierungDialog } from '../FiKontierung';
 import { KontoblattDialog } from '../FiKontoblatt';
 import { PeriodenDialog } from '../FiPerioden';
 import { TKontenDialog, TKontenSicht } from '../FiTKonten';
@@ -30,7 +31,7 @@ import { blattStart, zeitraumAusWert } from '../zeitraumwert';
 import { Bankumsaetze } from './Bankumsaetze';
 import { BuchungsDetail, type DetailAktionen } from './BuchungsDetail';
 import { FehlendeBelege } from './FehlendeBelege';
-import { belegFehlt, filtern, gegenkontenVon, monatText, monatVerschieben, nachTagen, rechnungenVon, rechnungFehlt, rechnungOffen, zeitraumVon, type Filter } from './regeln';
+import { belegFehlt, filtern, gegenkontenVon, kontierungFehlt, monatText, monatVerschieben, nachTagen, rechnungenVon, rechnungFehlt, rechnungOffen, zeitraumVon, type Filter } from './regeln';
 import { AnsichtKnopf, Betrag, Unterzeilen } from './teile';
 
 interface Aufgaben { bank: { konto: string; neu: number; sicher: number }[]; ohneBeleg: number; automatik: { zahlungen: number; belege: number } }
@@ -83,6 +84,7 @@ export function FiNeu() {
   const [stornoZ, setStornoZ] = useState<Zeile | null>(null);
   const [notizZ, setNotizZ] = useState<Zeile | null>(null);
   const [projektZ, setProjektZ] = useState<Zeile | null>(null);
+  const [kontNr, setKontNr] = useState<string | null>(null);
   const [gkZ, setGkZ] = useState<Zeile | null>(null);
   const [tkNr, setTkNr] = useState<string | null>(null);
   const [zahlRg, setZahlRg] = useState<string | null>(null);
@@ -119,7 +121,7 @@ export function FiNeu() {
   const zeilen = useMemo(() => liste?.zeilen ?? [], [liste]);
   const rgStand = useMemo(() => liste?.rgStand ?? {}, [liste]);
   const gefiltert = useMemo(() => filtern(zeilen, filter, suche, rgStand), [zeilen, filter, suche, rgStand]);
-  const zahlen = useMemo(() => ({ ohne: zeilen.filter(belegFehlt).length, mit: zeilen.filter((z) => z.anhaenge > 0).length, rechnung: zeilen.filter((z) => rechnungOffen(z, rgStand)).length }), [zeilen, rgStand]);
+  const zahlen = useMemo(() => ({ ohne: zeilen.filter(belegFehlt).length, mit: zeilen.filter((z) => z.anhaenge > 0).length, rechnung: zeilen.filter((z) => rechnungOffen(z, rgStand)).length, kontierung: zeilen.filter(kontierungFehlt).length }), [zeilen, rgStand]);
   const tage = useMemo(() => nachTagen([...gefiltert].sort((a, b) => (a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : 0)).slice(0, anzahl)), [gefiltert, anzahl]);
   const akt = zeilen.find((z) => z.key === gewaehlt && z.internenr) ?? null;
   const salden = liste?.salden;
@@ -190,7 +192,7 @@ export function FiNeu() {
 
   // ---------------------------------------------------------------- Liste
   const aktionen: DetailAktionen = {
-    zuordnen: (z) => setZuordnen(ziele(z)), belege: (z) => setBelege(z.internenr), frueher: setGkZ, projekt: setProjektZ, storno: setStornoZ,
+    zuordnen: (z) => setZuordnen(ziele(z)), belege: (z) => setBelege(z.internenr), frueher: setGkZ, projekt: setProjektZ, kontierung: (z) => setKontNr(z.internenr), storno: setStornoZ,
     tkonten: (z) => setTkNr(z.internenr), notizen: setNotizZ, rechnung: setZahlRg,
   };
   const zeile = (z: Zeile) => {
@@ -206,6 +208,7 @@ export function FiNeu() {
             : belegFehlt(z) ? <span className="fi-n__marke">Beleg fehlt</span>
               : z.keinBeleg ? <span className="fi-n__leise" title={z.keinBeleg.grund}>kein Beleg nötig</span>
                 : z.anhaenge ? <span>{z.anhaenge === 1 ? '1 Beleg' : `${z.anhaenge} Belege`}</span> : null}
+          {kontierungFehlt(z) && <span className="fi-n__marke">Kontierung: {eur(Math.abs(z.rest!))} offen</span>}
           {rgs.length > 0 ? <span>{rgs.length === 1 ? rgs[0] : `${rgs.length} Rechnungen`}{rgOffen > 0 ? <b> offen {eur(rgOffen)}</b> : ''}</span> : rechnungFehlt(z) && <span className="fi-n__leise">ohne Rechnung</span>}
           {z.projekt && <span className="fi-n__leise">{z.projekt.bezeichnung ?? z.projekt.projektnr}</span>}
           {z.notizen > 0 && <span className="fi-n__leise" title={z.letzteNotiz ?? undefined}>{z.notizen === 1 ? '1 Notiz' : `${z.notizen} Notizen`}</span>}
@@ -217,7 +220,7 @@ export function FiNeu() {
     return buchen && paperless && z.internenr && !z.stornoZu
       ? <AblageFlaeche key={z.key} ziel={fiBelegZiel(ziele(z), `Buchung ${z.internenr}`, neuLaden)}>{inhalt}</AblageFlaeche> : <div key={z.key}>{inhalt}</div>;
   };
-  const detail = akt && <BuchungsDetail key={akt.key} z={akt} ziele={ziele(akt)} stand={rgStand} rechnungen={liste?.rechnungen ?? []} buchen={buchen} storno={can('tco.fi:storno')}
+  const detail = akt && <BuchungsDetail key={akt.key} z={akt} ziele={ziele(akt)} stand={rgStand} rechnungen={liste?.rechnungen ?? []} buchen={buchen} storno={can('tco.fi:storno')} kontieren={can('tco.fi:kontieren')}
     gesperrt={gesperrt(akt.datum)} paperless={paperless} paperlessUrl={init?.paperlessUrl ?? null} aktionen={aktionen} onChanged={neuLaden} onWarnung={warnen} />;
 
   const actions = <>
@@ -277,6 +280,7 @@ export function FiNeu() {
               <SegmentedButtonItem data-key="ohne" selected={filter === 'ohne'}>{`Ohne Beleg (${zahlen.ohne})`}</SegmentedButtonItem>
               <SegmentedButtonItem data-key="rechnung" selected={filter === 'rechnung'}>{`Rechnung offen (${zahlen.rechnung})`}</SegmentedButtonItem>
               {!handy && <SegmentedButtonItem data-key="mit" selected={filter === 'mit'}>{`Mit Beleg (${zahlen.mit})`}</SegmentedButtonItem>}
+              {(!handy || zahlen.kontierung > 0 || filter === 'kontierung') && <SegmentedButtonItem data-key="kontierung" selected={filter === 'kontierung'}>{`Kontierung unvollständig (${zahlen.kontierung})`}</SegmentedButtonItem>}
             </SegmentedButton>
             {init?.abgeschlossenBis && <span className="fi-n__leise fi-n__klein">Abgeschlossen bis {init.abgeschlossenBis.slice(5, 7)}/{init.abgeschlossenBis.slice(0, 4)}</span>}
             {laedt && <span className="fi-n__leise" role="status">Lädt …</span>}
@@ -315,6 +319,7 @@ export function FiNeu() {
       <TKontenDialog internenr={tkNr} onClose={() => setTkNr(null)} onBeleg={setBelege} />
       <NotizenDialog zeile={notizZ} onClose={() => setNotizZ(null)} onChanged={neuLaden} />
       <FiProjektDialog zeile={projektZ} projekte={init?.projekte ?? []} onClose={() => setProjektZ(null)} onDone={(t) => { toast(t); neuLaden(); }} />
+      <KontierungDialog internenr={kontNr} onClose={() => setKontNr(null)} onDone={(t) => { toast(t); setOk(t); neuLaden(); }} />
       <GegenkontoDialog zeile={gkZ} onClose={() => setGkZ(null)} onDone={neuLaden} />
       <AutomatikDialog open={!!automatik} start={automatik || 'zahlungen'} edit={buchen} onClose={() => { setAutomatik(false); neuLaden(); }} />
       {dlg === 'kontoblatt' && <KontoblattDialog basis={F} start={blattStart(von, bis, konto)} onClose={() => setDlg(null)} />}
