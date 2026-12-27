@@ -90,6 +90,12 @@ function pruefen(u: Umsatz, nr: number): string[] {
   return f;
 }
 
+/** Soll- und Habenseite einer Buchung müssen gleich hoch sein */
+export function sollGleichHaben(zeilen: { soll: number; haben: number }[], wo: string): void {
+  const soll = runden(zeilen.reduce((s, z) => s + z.soll, 0)), haben = runden(zeilen.reduce((s, z) => s + z.haben, 0));
+  if (soll !== haben) throw new BusinessError(`${wo}: Soll (${soll.toFixed(2)}) und Haben (${haben.toFixed(2)}) sind nicht gleich – es wurde nichts gebucht.`);
+}
+
 /**
  * Umsätze buchen (BANK_POST): je Umsatz eine interne Nummer; Geldkonto-Zeile POSNR 0,
  * Gegenseite je Position (Soll/Haben vertauscht, POSNR je Konto ab 0). Alles oder nichts.
@@ -192,6 +198,8 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
         betrag: b, soll: p.betrag < 0 ? b : 0, haben: p.betrag > 0 ? b : 0, belnr, gkonto: u.konto, erfasst_von: benutzer, zahler_iban: null,
       });
     }
+    // letzte Prüfung nach allen Aufteilungen: keine Buchung ohne Soll = Haben
+    sollGleichHaben(zeilen as unknown as { soll: number; haben: number }[], `${dat(u.datum)} ${u.text.slice(0, 30)}`);
     await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'erfasst_von', 'zahler_iban')}`;
 
     const rechnungen: string[] = [];
@@ -213,7 +221,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
       const allein = g.zeilen.length === u.positionen.length;
       const r = await rechnungVerknuepfen(tx, {
         internenr, konto: z0.konto, posnr: z0.posnr, rgnr: g.rgnr,
-        ...(g.zeilen.length > 1 ? { betrag: Math.abs(g.betrag), zeilen: allein ? null : g.zeilen } : {}),
+        ...(g.zeilen.length > 1 ? { betrag: g.betrag, zeilen: allein ? null : g.zeilen } : {}),
       });
       rechnungen.push(g.rgnr);
       if (r.beleg) rgBelege.push(r.beleg);
@@ -240,7 +248,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
  */
 export async function rechnungVerknuepfen(tx: Db, z: {
   internenr: string; konto: string; posnr: number; rgnr: string;
-  /** Splitbuchung nach Erlöskonten: Zahlbetrag aller Teilzeilen und die Zeilen (null = ganze Buchung) */
+  /** Splitbuchung nach Erlöskonten: Zahlbetrag (positiv = Eingang) aller Teilzeilen und die Zeilen (null = ganze Buchung) */
   betrag?: number; zeilen?: { konto: string; posnr: number }[] | null;
 }) {
   const [rg] = await tx`select rgnr_txt, betrag::float8 as betrag, status, doknr, kunde from tco.rgkopf where rgnr_txt = ${z.rgnr} for update`;
@@ -249,11 +257,17 @@ export async function rechnungVerknuepfen(tx: Db, z: {
   const vorgemerkt = rg.status === '4' && await rechnungVorgemerkt(tx, z.rgnr);
   if (rg.status === '7') throw new BusinessError(`Rechnung ${z.rgnr} ist in eine andere Rechnung zusammengefasst – bitte die Zahlung dieser zuordnen`);
   if ((rg.status === '4' && !vorgemerkt) || rg.status === '6') throw new BusinessError(`Rechnung ${z.rgnr} ist bereits abgeschlossen (${rg.status === '4' ? 'bezahlt' : 'ausgefallen'})`);
-  const [b] = await tx`select datum::text as datum, betrag::float8 as betrag, rgnr_txt from tco.fibuchungen
-                        where internenr = ${z.internenr} and konto = ${z.konto} and posnr = ${z.posnr}`;
+  const [b] = await tx`select b.datum::text as datum, b.rgnr_txt,
+                               -- mit Vorzeichen: Zahlungseingang positiv (Erlöskonto Haben, Geldkonto Soll); betrag allein ist immer positiv
+                               (case when coalesce(b.soll, 0) = 0 and coalesce(b.haben, 0) = 0 then b.betrag
+                                     when k.kennzahl in ('BA', 'BK') then coalesce(b.soll, 0) - coalesce(b.haben, 0)
+                                     else coalesce(b.haben, 0) - coalesce(b.soll, 0) end)::float8 as betrag
+                          from tco.fibuchungen b left join tco.fikonten k on k.konto = b.konto
+                         where b.internenr = ${z.internenr} and b.konto = ${z.konto} and b.posnr = ${z.posnr}`;
   if (!b) throw new BusinessError(`Buchung ${z.internenr} nicht gefunden`);
   if (b.rgnr_txt) throw new BusinessError(`Buchung ${z.internenr} ist bereits Rechnung ${b.rgnr_txt} zugeordnet`);
   if (z.betrag != null) b.betrag = runden(z.betrag);
+  if (b.betrag < 0 && rg.betrag >= 0) throw new BusinessError(`Buchung ${z.internenr} ist kein Zahlungseingang – Rechnung ${z.rgnr} kann nur mit einem Zahlungseingang bezahlt werden`);
   const [{ n: anz }] = await tx`select count(*)::int as n from tco.fibuchungen where internenr = ${z.internenr} and konto = ${z.konto}`;
   const split = z.betrag == null && anz > 1;
 

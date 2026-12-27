@@ -69,7 +69,7 @@ export const BEKANNT: Record<string, QuelleVorgabe> = {
   fibuchungen: {
     name: 'Finanzbuchungen', beschreibung: 'FI-Belege je Konto', leserecht: 'tco.fi:display', zeitfeld: 'datum',
     feldtexte: {
-      internenr: 'Interne Nummer', konto: 'Konto', posnr: 'Position', jahr: 'Jahr', monat: 'Monat', datum: 'Datum', text: 'Buchungstext', betrag: 'Betrag',
+      internenr: 'Interne Nummer', konto: 'Konto', posnr: 'Position', jahr: 'Jahr', monat: 'Monat', datum: 'Datum', text: 'Buchungstext', betrag: 'Betrag (ohne Vorzeichen)',
       belnr: 'Belegnummer', gkonto: 'Gegenkonto', soll: 'Soll', haben: 'Haben', rgnr_txt: 'Rechnungsnummer', projekt: 'Projekt',
     },
     verknuepfungen: [{ feld: 'konto', tabelle: 'fikonten', ziel: 'konto' }, { feld: 'gkonto', tabelle: 'fikonten', ziel: 'konto' }],

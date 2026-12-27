@@ -131,6 +131,12 @@ test('Jahresabschluss: EAR, Überschussrechnung, Bankbestände, Anlagen, PDF', a
   assert.deepEqual(bank['1000'], [0, 150, 150]);
   assert.deepEqual(bank['1300'], [-5000, -5000, 0]);
 
+  // Soll = Haben: Buchungen 19 und 20 sind einseitig; die Sollseite auf 8012 mindert das Ergebnis nicht, 9999 (ohne Kennzahl) bleibt als Rest
+  const a = r.body.abgleich;
+  assert.deepEqual([a.ergebnis, a.geld, a.differenz, a.aus_buchungen, a.rest, a.stimmt], [1740, 1640, 100, 105, -5, false]);
+  assert.deepEqual(a.buchungen.map((x: any) => [x.internenr, x.differenz]), [['0000000019', -70], ['0000000020', -5]]);
+  assert.equal((await call('GET', `${A}/init?jahr=2025`)).body.abgleich.stimmt, true);
+
   // Anlagen: leer → Initialbestand, dann neues Objekt, ändern, löschen mit Begründung
   assert.equal(r.body.anlagen.leer, true);
   r = await call('POST', `${A}/anlagen/initialbestand`);
@@ -193,4 +199,33 @@ test('Jahresabschluss: Berechtigungen', async () => {
   assert.equal((await leser('POST', `${A}/anlagen`, { bezeichnung: 'X', anschdat: '2026-01-01', anschwert: 1, nutzdauer: 5, monate_ej: 12 })).status, 403);
   assert.equal((await leser('POST', `${A}/anlagen/initialbestand`)).status, 403);
   assert.equal((await leser('POST', `${A}/paperless`, { jahr: 2026, ear: true })).status, 403);
+});
+
+test('Vorzeichen: Erstattung mindert Ausgaben, Rückzahlung mindert Einnahmen, Soll = Haben meldet nur echte Lücken', async () => {
+  const b = (nr: string, konto: string, soll: number, haben: number, storno: string | null = null) =>
+    sql`insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, soll, haben, storno_zu)
+        values (${nr}, ${konto}, 0, 2028, 5, '2028-05-10', 'Vorzeichen', ${soll + haben}, ${soll}, ${haben}, ${storno})`;
+  // Erstattung 6 € auf einem Ausgabenkonto ohne weitere Bewegung, Beitrag 100 € mit Rückzahlung 130 €
+  await b('0000000401', '1200', 6, 0); await b('0000000401', '4000', 0, 6);
+  await b('0000000402', '1200', 100, 0); await b('0000000402', '8000', 0, 100);
+  await b('0000000403', '1200', 0, 130); await b('0000000403', '8000', 130, 0);
+  let r = (await call('GET', `${A}/init?jahr=2028`)).body;
+  assert.deepEqual([r.ear.ein, r.ear.aus, r.ear.ergebnis], [-30, -6, -24]);
+  assert.deepEqual([r.abgleich.geld, r.abgleich.differenz, r.abgleich.stimmt], [-24, 0, true]);
+  const { monatswerteLesen } = await import('../../modules/tco/server/haushalt/logik.js');
+  const hh = await monatswerteLesen(sql as any, 2028, 2028);
+  assert.deepEqual([hh.konten.get('8000')!.jahre.get(2028)![4], hh.konten.get('4000')!.jahre.get(2028)![4]], [-30, -6]);
+  // unvollständige Buchung: 301,52 bezahlt, nur 214,00 verteilt
+  await b('0000000404', '1200', 0, 301.52); await b('0000000404', '4000', 214, 0);
+  r = (await call('GET', `${A}/init?jahr=2028`)).body;
+  assert.deepEqual([r.abgleich.differenz, r.abgleich.aus_buchungen, r.abgleich.rest], [87.52, 87.52, 0]);
+  assert.deepEqual(r.abgleich.buchungen, [{ internenr: '0000000404', datum: '2028-05-10', text: 'Vorzeichen', soll: 214, haben: 301.52, differenz: -87.52 }]);
+  // storniert: beide Buchungen heben sich auf
+  await b('0000000405', '1200', 301.52, 0, '0000000404'); await b('0000000405', '4000', 0, 214, '0000000404');
+  r = (await call('GET', `${A}/init?jahr=2028`)).body;
+  assert.equal(r.abgleich.stimmt, true);
+  assert.equal((await call('GET', `${A}/pdf?jahr=2028&ear=true&steuer=true`)).status, 200);
+  const { sollGleichHaben } = await import('../../modules/tco/server/fi/buchen.js');
+  assert.throws(() => sollGleichHaben([{ soll: 0, haben: 301.52 }, { soll: 214, haben: 0 }], 'Test'), /nicht gleich/);
+  sollGleichHaben([{ soll: 0, haben: 0.3 }, { soll: 0.1, haben: 0 }, { soll: 0.2, haben: 0 }], 'Test');
 });

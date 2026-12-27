@@ -17,6 +17,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { AnlageDialog } from './AnlageDialog';
+import { SollHaben } from './SollHaben';
 import { AB, ANL_STATE, anlnrText, saldoState, type Abschluss, type Spiegel, type State } from './typen';
 
 /**
@@ -216,6 +217,8 @@ export function Jahresabschluss() {
               <Attribute label="Zeitraum">01.01.{jahr} – 31.12.{jahr}</Attribute>
             </Attributes>
           </Section>
+
+          {!d.ear.leer && <SollHaben a={d.abgleich} jahr={jahr} />}
 
           <Section title={`Tätigkeitsbereiche und Konten ${jahr}`} flush>
             {baum ? (

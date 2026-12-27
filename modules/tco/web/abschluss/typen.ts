@@ -14,6 +14,12 @@ export interface Ueberschuss { jahre: number[]; arten: UebArt[]; bereiche: UebBe
 
 export interface Bankbestand { jahr: number; konto: string; name: string; kennzahl: string; anfang: number; ende: number; delta: number; quelle: string }
 
+/** Prüfung Soll = Haben: Ergebnis gegen die Veränderung der Geld- und Darlehenskonten */
+export interface Abgleich {
+  ergebnis: number; geld: number; differenz: number; aus_buchungen: number; rest: number; stimmt: boolean;
+  buchungen: { internenr: string; datum: string | null; text: string; soll: number; haben: number; differenz: number }[];
+}
+
 export type AnlStatus = 'Zugang' | 'abgeschrieben' | 'letzte AfA' | 'aktiv';
 export interface Spiegel {
   anlnr: number; bezeichnung: string; anschdat: string; anschwert: number; nutzdauer: number; monate_ej: number;
@@ -25,7 +31,7 @@ export interface Anlage {
 }
 
 export interface Abschluss {
-  jahr: number; jahre: number[]; ear: Ear; ueberschuss: Ueberschuss; bank: Bankbestand[];
+  jahr: number; jahre: number[]; ear: Ear; ueberschuss: Ueberschuss; bank: Bankbestand[]; abgleich: Abgleich;
   anlagen: { spiegel: Spiegel[]; summe: SpiegelSumme; leer: boolean }; hinweise: string[]; paperless: boolean;
 }
 

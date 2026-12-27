@@ -9,7 +9,7 @@ import {
   produktlisteExtern, rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
   NAH_TAGE, type PlDoc, einzahlungenLesen, getraenkAm, monatRechnen, montage, uebertrag,
 } from './logik.js';
-import { einzahlungenJahr, OHNE_STORNO } from './geldeingang.js';
+import { EINZAHLUNG, einzahlungenJahr, OHNE_STORNO } from './geldeingang.js';
 import { uebersichtLesen, type Zeile as ZahlZeile } from '../zahlung/uebersicht.js';
 import { kassenberichteLesen } from '../verzehr/logik.js';
 import { auftragsnummerLesen, type ZeileErgebnis } from './zuordnung.js';
@@ -419,7 +419,7 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
     }
     const [von, bis] = monatsGrenzen(q.jahr, q.monat);
     const manuell = (v.fi_manuell_konten ?? '').split(',').map((k) => k.trim()).filter(Boolean);
-    const [bar] = await DB`select coalesce(sum(b.betrag), 0)::float8 as s from tco.fibuchungen b
+    const [bar] = await DB`select coalesce(sum(${EINZAHLUNG(DB)}), 0)::float8 as s from tco.fibuchungen b
                             where b.konto = ${cfg.konto_einnahmen} and b.jahr = ${q.jahr} and b.monat = ${q.monat} and b.gkonto = any(${manuell}::text[]) and ${OHNE_STORNO(DB)}`;
     const [rg] = await DB`select count(distinct rgnr)::int as n from tco.werg where datum between ${von} and ${bis}`;
     const [pruefen] = await DB`select count(*)::int as n from tco.werg_info where pruefen`;

@@ -173,6 +173,11 @@ test('Clubhaus: Getränke, Rechnung, Forderungsliste, Belege, PDF', async () => 
             ('0000009003', '8005', 1, 2026, 11, '2026-11-10', 'Einzahlung Clubhaus', 40, '1000')`;
   assert.deepEqual(await saldoAktuell(sql as any, await vereinLesen(), '2026-11-15'), { saldo: Math.round((nov - 40) * 100) / 100, jahr: 2026, monat: 11 });
   assert.equal((await saldoAktuell(sql as any, await vereinLesen(), '2026-10-31')).saldo, fl.find((f: any) => f.monat === 10).offene_posten);
+  // Rückzahlung (Soll auf 8005) mindert die Einzahlungen, obwohl `betrag` immer positiv ist
+  const { einzahlungenJahr } = await import('../../modules/tco/server/clubhaus/geldeingang.js');
+  await sql`insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, soll, haben, gkonto) values
+            ('0000009004', '8005', 1, 2024, 3, '2024-03-10', 'Einzahlung', 40, 0, 40, '1000'), ('0000009005', '8005', 1, 2024, 3, '2024-03-11', 'Erstattung', 15, 15, 0, '1000')`;
+  assert.equal((await einzahlungenJahr(sql as any, '8005', 2024)).gesamt.get(3), 25);
   // Liste selbst bleibt bis zum nächsten „Berechnen“ unverändert
   assert.equal((await call('GET', `${C}/init?jahr=2026`)).body.forderungen.find((f: any) => f.monat === 11).offene_posten, nov);
   // Jahr ohne Liste: ab Januar gerechnet (Übertrag aus Dezember 2026, 4 Montage im Januar 2027 je 26 €)
