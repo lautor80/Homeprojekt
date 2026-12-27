@@ -273,7 +273,7 @@ flowchart LR
 | forecast | 1 |
 | fundsachen | 17 |
 | gruppen | 13 |
-| gutschein | 14 |
+| gutschein | 15 |
 | halle | 65 |
 | handbuch | 10 |
 | haushalt | 28 |
