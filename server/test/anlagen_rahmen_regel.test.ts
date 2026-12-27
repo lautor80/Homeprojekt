@@ -19,6 +19,7 @@ const UMGESTELLT = [
   'modules/tco/web/checklisten/ChecklistenZusatz.tsx',
   'modules/miete/web/Versorgung.tsx',
   'modules/tco/web/kalender/Bilder.tsx',
+  'modules/tco/web/lsvs/Bestandsmeldung.tsx',
 ];
 
 test('der Rahmen hat Liste, Ablagefläche per Drag & Drop/Strg+V, Link verknüpfen und den Paperless-Hinweis', () => {

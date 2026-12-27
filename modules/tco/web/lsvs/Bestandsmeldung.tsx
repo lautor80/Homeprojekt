@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Button, CheckBox, DatePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Panel, Tab, TabContainer, Text,
+  Button, CheckBox, DatePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, Panel, Select, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
+import { ANLAGEN_HINWEIS, AnlagenRahmen } from '@core/components/AnlagenRahmen';
 import { AppPage } from '@core/components/AppPage';
 import { FormGrid, TextField } from '@core/components/FormFields';
 import { download, PdfDialog } from '@core/components/PdfDialog';
@@ -14,8 +15,11 @@ import { einstellungLink } from '@core/einstellungen';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
+import { AblageSymbol, dateienLesen } from '../vorstand/AnlageAblage';
 
 const L = `${TCO}/lsvs`;
+/** Einstieg ins LSVSnet – leitet zur Anmeldung weiter (die Anmeldeadresse selbst enthält einen Einmalwert und taugt nicht als Link) */
+const LSVSNET_URL = 'https://lsvs-net.intelliverband.de/';
 
 interface Summe { m: number; w: number; d: number; gesamt: number }
 interface Vorschau {
@@ -26,7 +30,9 @@ interface Vorschau {
   hinweise: { adrnr: string; name: string; grund: string }[];
   fehlt: string[];
 }
+interface Anlage { id: number; dateiname: string; groesse: number; url: string | null; paperless_id: number | null; ablage_fehler: string | null; erstellt_von: string | null }
 interface Lauf {
+  anlagen: Anlage[];
   id: number; stichtag: string; erstellt_am: string; erstellt_von: string; dateiname: string; summe: Summe; nicht_gemeldet: number;
   vereinsnr: string; paperless_id: number | null; paperless_am: string | null;
 }
@@ -52,12 +58,13 @@ const LSVSNET_SCHRITTE: { titel: string; text: string }[] = [
   { titel: 'Fachverbandsauswahl', text: 'Nur Tennis ist markiert.' },
   { titel: 'B-Meldung', text: 'Fachverband Tennis – gleiche Zahlen wie in der A-Meldung, weil alle Mitglieder zum Tennis zählen.' },
   { titel: 'Bestandsmeldung versenden', text: 'Sportart Tennis, Einverständnis zur Vereinssuche, Ansprechpartner mit Telefon und E-Mail. „Gelesen“ und die Richtigkeit anhaken, dann „Versenden“. Danach lässt sich die Meldung nicht mehr ändern.' },
-  { titel: 'Ausdrucken', text: 'Den Ausdruck der versendeten Meldung für die Unterlagen sichern.' },
+  { titel: 'Ausdrucken', text: 'Den Ausdruck der versendeten Meldung sichern und im Reiter „Läufe“ unter „Bestätigung des LSVS“ ablegen – er geht nach Paperless.' },
 ];
 
 /**
  * App „LSVS-Bestandsmeldung“: Übersicht zum Stichtag prüfen und ankreuzen, dann den Lauf erzeugen
- * (Austauschdatei für das LSVSnet, Ausdruck in Paperless). Reiter „Läufe“ mit allen erzeugten Dateien.
+ * (Austauschdatei für das LSVSnet, Ausdruck in Paperless). Reiter „Läufe“ mit allen erzeugten Dateien; am Lauf hängen die
+ * Bestätigung des LSVS und weitere Dokumente oder Links (Anlagen-Rahmen, Ablage in Paperless).
  */
 export function Bestandsmeldung() {
   const can = useCan();
@@ -67,6 +74,8 @@ export function Bestandsmeldung() {
   const [stichtag, setStichtag] = useState('');
   const [v, setV] = useState<Vorschau | null>(null);
   const [laeufe, setLaeufe] = useState<Lauf[]>([]);
+  /** Lauf, dessen Dokumente unter der Tabelle stehen; leer = der jüngste */
+  const [laufId, setLaufId] = useState<number | null>(null);
   const [geprueft, setGeprueft] = useState(false);
   const [pdf, setPdf] = useState<{ url: string; titel: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +103,7 @@ export function Bestandsmeldung() {
       setInfo([r.paperless.text, ...r.paperless.warnungen].join(' · '));
       await download(`${L}/laeufe/${r.id}/xml`, r.dateiname);
       await Promise.all([laeufeLaden(), vorschauLaden()]);
+      setLaufId(r.id);
       setTab('laeufe');
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -124,6 +134,19 @@ export function Bestandsmeldung() {
       },
     },
     {
+      Header: 'Bestätigung', id: 'anlagen', width: 120,
+      Cell: ({ row }: Cell) => {
+        const l = row.original as Lauf;
+        const n = l.anlagen.length;
+        if (!n && !darf.erzeugen) return null;
+        return (
+          <Button design="Transparent" icon="attachment" onClick={() => setLaufId(l.id)}
+                  tooltip={n ? `${n} Dokument${n === 1 ? '' : 'e'}/Link${n === 1 ? '' : 's'} zu Lauf ${l.id} – unter der Tabelle anzeigen` : `Bestätigung des LSVS zu Lauf ${l.id} ablegen`}
+                  accessibleName={`Bestätigung und Dokumente zu Lauf ${l.id}`}>{n || undefined}</Button>
+        );
+      },
+    },
+    {
       Header: 'Dateien', id: 'aktion', width: 190,
       Cell: ({ row }: Cell) => {
         const l = row.original as Lauf;
@@ -138,6 +161,7 @@ export function Bestandsmeldung() {
   ];
 
   const bereit = !!v && !v.fehlt.length && v.summe.gesamt > 0;
+  const lauf = laeufe.find((l) => l.id === laufId) ?? laeufe[0] ?? null;
 
   return (
     <AppPage title="LSVS-Bestandsmeldung" subtitle="Jährliche Mitgliedermeldung an den Landessportverband für das Saarland (Austauschdatei für das LSVSnet)"
@@ -198,7 +222,7 @@ export function Bestandsmeldung() {
                         text={v?.bestaetigung ?? 'Ich habe die Übersicht geprüft.'} />
               <Text className="portal-muted portal-small" style={{ display: 'block', margin: '0.25rem 0 0.75rem' }}>
                 Erzeugt einen Lauf mit der XML-Datei (Download startet sofort){v?.paperless ? ' und legt den Ausdruck in Paperless ab' : ' – Paperless ist nicht eingerichtet, der Ausdruck wird nicht abgelegt'}.
-                Hochladen im LSVSnet unter Bestandserhebung, Schritt 3 – siehe „3. Im LSVSnet melden“.
+                Hochladen im <Link href={LSVSNET_URL} target="_blank">LSVSnet</Link> unter Bestandserhebung, Schritt 3 – siehe „3. Im LSVSnet melden“.
               </Text>
               <FussLeiste endContent={<Button design="Emphasized" icon="upload-to-cloud" loading={busy} disabled={!bereit || !geprueft} onClick={erzeugen}>Lauf erzeugen</Button>} />
             </Panel>
@@ -206,7 +230,7 @@ export function Bestandsmeldung() {
 
           <Panel headerText="3. Im LSVSnet melden (8 Schritte)" collapsed style={{ marginTop: '0.75rem' }}>
             <Text style={{ display: 'block', marginBottom: '0.5rem' }}>
-              Melde dich im LSVSnet an (<Link href="https://lsvs-net.intelliverband.de" target="_blank" rel="noreferrer">lsvs-net.intelliverband.de</Link>) und
+              Melde dich im LSVSnet an (<Link href={LSVSNET_URL} target="_blank" rel="noreferrer">lsvs-net.intelliverband.de</Link>) und
               öffne <b>Bestandserhebung → Bestandsmeldung</b>. <b>Weiter</b> und <b>Zurück</b> speichern den jeweiligen Schritt.
             </Text>
             <ol className="portal-small" style={{ margin: 0, paddingLeft: '1.25rem', lineHeight: 1.6 }}>
@@ -223,6 +247,29 @@ export function Bestandsmeldung() {
 
         <Tab data-key="laeufe" text={`Läufe (${laeufe.length})`} icon="history" selected={tab === 'laeufe'}>
           <ResponsiveTable minRows={1} columns={laufSpalten} data={laeufe} visibleRows={Math.min(Math.max(laeufe.length, 1), 15)} noDataText="Noch keine Läufe erzeugt" />
+          <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
+            XML-Datei im <Link href={LSVSNET_URL} target="_blank">LSVSnet</Link> unter Bestandserhebung, Schritt 3 hochladen.
+          </Text>
+          {tab === 'laeufe' && lauf && (
+            <div style={{ marginTop: '1rem', maxWidth: '48rem' }}>
+              {laeufe.length > 1 && (
+                <FlexBox alignItems="Center" style={{ gap: '0.5rem', marginBottom: '0.5rem' }}>
+                  <Label for="lsvs-lauf">Dokumente zu</Label>
+                  <Select id="lsvs-lauf" accessibleName="Lauf, zu dem die Bestätigung gehört" onChange={(e) => setLaufId(Number((e.detail.selectedOption as HTMLElement).dataset.id))}>
+                    {laeufe.map((l) => <Option key={l.id} data-id={l.id} selected={l.id === lauf.id}>Lauf {l.id} · Stichtag {dat(l.stichtag)}</Option>)}
+                  </Select>
+                </FlexBox>
+              )}
+              <AnlagenRahmen titel="Bestätigung des LSVS" ablageTitel={`LSVS-Bestandsmeldung ${lauf.stichtag.slice(0, 4)} (Lauf ${lauf.id})`} leer="Noch keine Bestätigung abgelegt."
+                anlagen={lauf.anlagen.map((a) => ({
+                  key: a.id, name: a.dateiname, href: `/api${L}/anlagen/${a.id}`, link: !!a.url, groesse: a.groesse, symbol: <AblageSymbol a={a} />, info: a.erstellt_von,
+                  entfernen: darf.erzeugen ? async () => { const r = await api.del<{ text: string }>(`${L}/anlagen/${a.id}`); await laeufeLaden(); return r.text; } : null,
+                }))}
+                hochladen={darf.erzeugen ? async (files) => { const r = await api.post<{ text: string }>(`${L}/laeufe/${lauf.id}/anlagen`, { dateien: await dateienLesen(files) }); await laeufeLaden(); return r.text; } : null}
+                verknuepfen={darf.erzeugen ? async (url, bezeichnung) => { const r = await api.post<{ text: string }>(`${L}/laeufe/${lauf.id}/links`, { url, bezeichnung }); await laeufeLaden(); return r.text; } : null}
+                hinweis={`${ANLAGEN_HINWEIS} Lege hier die Bestätigung ab, die du nach dem Hochladen im LSVSnet bekommst – sie gehört zu Lauf ${lauf.id}.`} />
+            </div>
+          )}
         </Tab>
       </TabContainer>
 

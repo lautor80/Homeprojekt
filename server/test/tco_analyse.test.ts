@@ -432,6 +432,53 @@ test('LSVS-Bestandsmeldung: Übersicht, Bestätigung, Lauf mit XML, Ausdruck, Pa
   assert.equal((await call('GET', `${L}/vorschau?stichtag=kaputt`)).status, 400);
 });
 
+test('LSVS-Bestandsmeldung: Bestätigung des LSVS am Lauf – Datei nach Paperless, Link, Entfernen', async () => {
+  const L = '/api/m/tco/lsvs';
+  const { anlagenAblegen } = await import('../../modules/tco/server/vorstand/anlagen-ablage.js');
+  let r = await call('GET', `${L}/laeufe`);
+  const id = r.body[0].id as number;
+  assert.deepEqual(r.body[0].anlagen, []);
+
+  // Datei ablegen: erst im Portal, dann mit eigenem Kontext in Paperless – das Portal behält nur die Verknüpfung
+  const pdf = Buffer.from('%PDF-1.4 Bestaetigung des LSVS');
+  assert.equal((await call('POST', `${L}/laeufe/${id}/anlagen`, { dateien: [] })).status, 400);
+  assert.equal((await call('POST', `${L}/laeufe/9999/anlagen`, { dateien: [{ name: 'x.pdf', data: pdf.toString('base64') }] })).status, 404);
+  r = await call('POST', `${L}/laeufe/${id}/anlagen`, { dateien: [{ name: 'Bestaetigung Bestandserhebung.pdf', data: pdf.toString('base64') }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /1 Dokument gesichert/);
+  await anlagenAblegen({ alle: true });
+  r = await call('GET', `${L}/laeufe`);
+  const [a] = r.body[0].anlagen;
+  assert.equal(r.body[0].anlagen.length, 1);
+  assert.equal(a.dateiname, 'Bestaetigung Bestandserhebung.pdf');
+  assert.equal(a.groesse, pdf.length);
+  assert.equal(a.url, null);
+  assert.ok(a.paperless_id, `in Paperless abgelegt: ${JSON.stringify(a)}`);
+  assert.equal(mock.docs.get(a.paperless_id)!.title, `LSVS-Bestandsmeldung ${jahr} – Bestaetigung Bestandserhebung`);
+  assert.match(mock.docs.get(a.paperless_id)!.notes.join(' '), new RegExp(`Dokument zu LSVS-Bestandsmeldung ${jahr} \\(Lauf ${id}\\), hochgeladen von Admin`));
+  const [zeile] = await sql`select inhalt is null as leer from tco.lsvs_anlagen where id = ${a.id}`;
+  assert.equal(zeile.leer, true, 'Inhalt nach bestätigter Ablage geleert');
+
+  // Link verknüpfen: nur vollständige Web-Adressen, Öffnen leitet weiter
+  assert.equal((await call('POST', `${L}/laeufe/${id}/links`, { url: 'kein link' })).status, 400);
+  r = await call('POST', `${L}/laeufe/${id}/links`, { url: 'https://lsvs-net.intelliverband.de/', bezeichnung: 'LSVSnet' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await call('GET', `${L}/laeufe`);
+  const link = r.body[0].anlagen[1];
+  assert.equal(link.dateiname, 'LSVSnet');
+  r = await call('GET', `${L}/anlagen/${link.id}`);
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.location, 'https://lsvs-net.intelliverband.de/');
+
+  // Entfernen löst nur die Verknüpfung – das Dokument bleibt in Paperless
+  r = await call('DELETE', `${L}/anlagen/${a.id}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(mock.docs.has(a.paperless_id));
+  assert.equal((await call('DELETE', `${L}/anlagen/${a.id}`)).status, 404);
+  assert.equal((await call('GET', `${L}/anlagen/${a.id}`)).status, 404);
+  assert.equal((await call('GET', `${L}/laeufe`)).body[0].anlagen.length, 1);
+});
+
 test('Berechtigungen: Leser ohne Rechte bekommt 403', async () => {
   assert.equal((await call('POST', '/api/admin/roles', { id: 'TN', name: 'Nur Teilnehmer', permissions: ['tco.teilnehmer:display'] })).status, 200);
   assert.equal((await call('POST', '/api/admin/users', { username: 'leser', displayName: 'Lea Leser', password: 'start-passwort', roles: ['TN'] })).status, 200);
@@ -444,6 +491,8 @@ test('Berechtigungen: Leser ohne Rechte bekommt 403', async () => {
   assert.equal((await leser('GET', '/api/m/tco/lsvs/vorschau')).status, 403);
   assert.equal((await leser('GET', '/api/m/tco/lsvs/laeufe')).status, 403);
   assert.equal((await leser('POST', '/api/m/tco/lsvs/laeufe', {})).status, 403);
+  assert.equal((await leser('POST', '/api/m/tco/lsvs/laeufe/1/anlagen', {})).status, 403);
+  assert.equal((await leser('GET', '/api/m/tco/lsvs/anlagen/1')).status, 403);
   assert.equal((await leser('GET', `${U}/stamm`)).status, 403);
   assert.equal((await leser('POST', `${U}/datei`, {})).status, 403);
   assert.equal((await leser('GET', '/api/paperless/mapping')).status, 403);
