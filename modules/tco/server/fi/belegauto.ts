@@ -19,9 +19,16 @@ import { belegeZuordnen } from './buchen.js';
  *  Vorschlag   genau eine Buchung mit dem Betrag, aber ohne Namen → wartet immer auf einen Klick
  *  sonst       nichts – der Beleg bleibt offen
  *
+ * Eine Buchung mit Rechnungsbezug (z. B. Online-Zahlung einer Hallenrechnung, `fibuchungen.rgnr_txt`) gehört zu genau dieser Rechnung:
+ * Sie kommt nur für einen Beleg in Frage, dessen Titel die Rechnungsnummer nennt – dann ist der Treffer sicher (27.12.2026).
+ *
  * Es wird nichts gebucht, nur der Beleg angehängt. Wird eine automatische Zuordnung gelöst, ordnet der Job sie nicht erneut zu.
  */
-export interface FreieBuchung { internenr: string; datum: string; betrag: number; text: string }
+export interface FreieBuchung {
+  internenr: string; datum: string; betrag: number; text: string;
+  /** Rechnungen, zu denen die Buchung gehört (Rechnungsbezug) – leer/ohne = frei für jeden Beleg mit passendem Betrag */
+  rechnungen?: string[];
+}
 export interface BelegTreffer { beleg: OffenerBeleg; buchung: FreieBuchung; sicher: boolean; grund: string }
 
 /** Zahlung höchstens so viele Tage vor bzw. nach dem Belegdatum (wie der Belegvorschlag im Bankimport) */
@@ -43,20 +50,35 @@ export const zeitlichPassend = (belegDatum: string | null, zahlung: string) => !
 const passt = (b: OffenerBeleg, z: FreieBuchung) => b.betrag !== null && !!b.datum && runden(Math.abs(b.betrag)) === runden(Math.abs(z.betrag))
   && z.datum >= addTage(b.datum, -TAGE_VOR) && z.datum <= addTage(b.datum, TAGE_NACH);
 
+/** Nennt der Titel des Belegs eine Rechnung der Buchung? Die Nummer muss für sich stehen („2026_15“ steckt nicht in „2026_156“). */
+export function nenntRechnung(titel: string, rechnungen: string[] | undefined): boolean {
+  const t = titel.toUpperCase();
+  return !!rechnungen?.some((r) => {
+    const nr = r.trim().toUpperCase();
+    const i = nr ? t.indexOf(nr) : -1;
+    return i >= 0 && !/[0-9A-Z]/.test(t[i - 1] ?? '') && !/[0-9]/.test(t[i + nr.length] ?? '');
+  });
+}
+/** Kommt die Buchung für den Beleg in Frage? Betrag und Zeitraum passen – und hat sie einen Rechnungsbezug, nennt der Beleg diese Rechnung. */
+const kandidat = (b: OffenerBeleg, z: FreieBuchung) => passt(b, z) && (!z.rechnungen?.length || nenntRechnung(b.titel, z.rechnungen));
+/** eindeutiger Hinweis über den Betrag hinaus: Rechnungsnummer der Buchung im Beleg oder Absender im Buchungstext */
+const benannt = (b: OffenerBeleg, z: FreieBuchung) => nenntRechnung(b.titel, z.rechnungen) || nenntAbsender(b.korrespondent, z.text);
+
 /** reine Regel (ohne Datenbank): zu welchem offenen Beleg gehört welche Buchung ohne Beleg? */
 export function belegeAbgleichen(belege: OffenerBeleg[], buchungen: FreieBuchung[]): BelegTreffer[] {
   const out: BelegTreffer[] = [];
   for (const beleg of belege) {
     if (!beleg.betrag) continue;
-    const alle = buchungen.filter((z) => passt(beleg, z));
-    const mitName = alle.filter((z) => nenntAbsender(beleg.korrespondent, z.text));
+    const alle = buchungen.filter((z) => kandidat(beleg, z));
+    const mitName = alle.filter((z) => benannt(beleg, z));
     const buchung = mitName.length === 1 ? mitName[0] : mitName.length === 0 && alle.length === 1 ? alle[0] : null;
     if (!buchung) continue;
     // ein zweiter offener Beleg könnte zur selben Zahlung gehören (Monatsrechnungen, Rechnung doppelt abgelegt) → ein Mensch entscheidet
-    const konkurrenz = belege.some((b) => b.id !== beleg.id && passt(b, buchung) && (!mitName.length || nenntAbsender(b.korrespondent, buchung.text)));
+    const konkurrenz = belege.some((b) => b.id !== beleg.id && kandidat(b, buchung) && (!mitName.length || benannt(b, buchung)));
     if (konkurrenz) continue;
     out.push({ beleg, buchung, sicher: mitName.length === 1,
-      grund: mitName.length ? 'Betrag genau gleich, Absender steht im Buchungstext' : 'einzige Buchung mit diesem Betrag – der Absender steht nicht im Buchungstext' });
+      grund: nenntRechnung(beleg.titel, buchung.rechnungen) ? 'Betrag genau gleich, der Beleg nennt die Rechnung der Buchung'
+        : mitName.length ? 'Betrag genau gleich, Absender steht im Buchungstext' : 'einzige Buchung mit diesem Betrag – der Absender steht nicht im Buchungstext' });
   }
   return out;
 }
@@ -65,14 +87,15 @@ export function belegeAbgleichen(belege: OffenerBeleg[], buchungen: FreieBuchung
 export async function freieBuchungen(db: Db, von: string): Promise<FreieBuchung[]> {
   const rows = await db`
     select b.internenr, min(b.datum)::text as datum, sum(coalesce(b.soll, 0) - coalesce(b.haben, 0))::float8 as betrag,
-           (select string_agg(distinct x.text, ' ') from tco.fibuchungen x where x.internenr = b.internenr) as text
+           (select string_agg(distinct x.text, ' ') from tco.fibuchungen x where x.internenr = b.internenr) as text,
+           (select coalesce(array_agg(distinct x.rgnr_txt), '{}') from tco.fibuchungen x where x.internenr = b.internenr and coalesce(x.rgnr_txt, '') <> '') as rechnungen
       from tco.fibuchungen b join tco.fikonten k on k.konto = b.konto and k.kennzahl in ('BA', 'BK')
      where b.datum >= ${von} and b.storno_zu is null
        and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
        and not exists (select 1 from tco.fipapermap m where m.internenr = b.internenr)
        and not exists (select 1 from tco.fi_kein_beleg n where n.internenr = b.internenr)
      group by b.internenr having count(distinct b.konto) = 1 and sum(coalesce(b.soll, 0) - coalesce(b.haben, 0)) <> 0`;
-  return rows.map((r) => ({ internenr: r.internenr as string, datum: r.datum as string, betrag: runden(Number(r.betrag)), text: (r.text as string) ?? '' }));
+  return rows.map((r) => ({ internenr: r.internenr as string, datum: r.datum as string, betrag: runden(Number(r.betrag)), text: (r.text as string) ?? '', rechnungen: (r.rechnungen as string[] | null) ?? [] }));
 }
 
 export async function belegModus(db: Db): Promise<Modus> {
@@ -117,7 +140,12 @@ export async function belegLauf(aendern: Aendern, lesen: typeof offeneBelege = o
   erg.belege = belege.length;
   if (!belege.length) return erg;
   const von = addTage(belege.reduce((m, b) => (b.datum! < m ? b.datum! : m), belege[0].datum!), -TAGE_VOR);
-  for (const t of belegeAbgleichen(belege, await freieBuchungen(DB, von))) {
+  const treffer = belegeAbgleichen(belege, await freieBuchungen(DB, von));
+  // überholte Vorschläge entfernen: geprüfte Belege, zu denen die Regeln keinen Treffer mehr liefern (z. B. Buchung gehört zu einer anderen
+  // Rechnung) – nur offene Einträge; Abgehaktes, Zugeordnetes und Fehler bleiben stehen
+  const ohne = belege.map((b) => b.id).filter((id) => !treffer.some((t) => t.beleg.id === id));
+  if (ohne.length) await aendern((tx) => tx`delete from tco.fi_beleg_auto where dok = any(${ohne}) and status in ('PROBE', 'VORSCHLAG') and geprueft_am is null`);
+  for (const t of treffer) {
     if (!t.sicher) { await aendern((tx) => merken(tx, t, 'VORSCHLAG')); erg.vorschlaege++; continue; }
     if (modus === 'PROBE') { await aendern((tx) => merken(tx, t, 'PROBE')); erg.probe++; continue; }
     try {
@@ -166,6 +194,12 @@ export async function belegListe(db: Db, alle: boolean) {
 
 export async function belegePruefen(tx: Db, doks: number[], wer: string): Promise<number> {
   return (await tx`update tco.fi_beleg_auto set geprueft_am = now(), geprueft_von = ${wer} where dok = any(${doks}) and geprueft_am is null returning dok`).length;
+}
+
+/** „Passt nicht“ zurücknehmen: der Vorschlag ist wieder offen (nur Probe/Vorschlag – eine Zuordnung löst man an der Buchung) */
+export async function belegOeffnen(tx: Db, dok: number): Promise<void> {
+  const r = await tx`update tco.fi_beleg_auto set geprueft_am = null, geprueft_von = null where dok = ${dok} and status in ('PROBE', 'VORSCHLAG') and geprueft_am is not null returning dok`;
+  if (!r.length) throw new BusinessError('Diesen abgelehnten Vorschlag gibt es nicht (mehr).', 404);
 }
 
 /** Vorschlag bzw. Probe-Eintrag mit einem Klick übernehmen */

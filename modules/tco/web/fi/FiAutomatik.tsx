@@ -113,6 +113,9 @@ function ZahlungenDialog({ open, edit, onClose, wahl }: { open: boolean; edit: b
           })}
         </div>
       )}
+      {d && d.eintraege.length > 0 && <Label wrappingType="Normal" style={{ display: 'block', marginTop: '0.75rem' }}>
+        „Passt nicht“ lehnt nur diesen Vorschlag ab – der Beleg bleibt offen und lässt sich in den FI-Belegen an der richtigen Buchung zuordnen.
+        Abgelehnte Vorschläge stehen unter „Geprüfte einblenden“ und lassen sich dort zurücknehmen.</Label>}
       {d?.modus === 'AN' && <Label wrappingType="Normal" style={{ display: 'block', marginTop: '0.75rem' }}>
         Falsch gebucht? Die Buchung in den FI-Belegen stornieren. Das Portal bucht diesen Umsatz danach nicht noch einmal automatisch.</Label>}
     </Dialog>, document.body);
@@ -127,8 +130,11 @@ const BELEG_MODI: { key: Modus; text: string; hilfe: string }[] = [
   { key: 'PROBE', text: 'Probelauf', hilfe: 'Es wird nichts automatisch zugeordnet. Hier siehst du, welcher Beleg zu welcher Zahlung gehört, und kannst ihn mit einem Klick zuordnen.' },
   { key: 'AN', text: 'An', hilfe: 'Sichere Belege werden stündlich der gebuchten Zahlung zugeordnet. Passt nur der Betrag, wartet der Vorschlag hier auf dich.' },
 ];
-function belegStand(e: BelegEintrag): { state: 'Positive' | 'Critical' | 'Negative' | 'Information'; text: string } {
+/** mit „Passt nicht“ abgelehnt: abgehakt, ohne dass der Beleg zugeordnet wurde */
+const abgelehnt = (e: BelegEintrag) => !!e.geprueft_am && !e.zugeordnet && (e.status === 'PROBE' || e.status === 'VORSCHLAG');
+function belegStand(e: BelegEintrag): { state: 'Positive' | 'Critical' | 'Negative' | 'Information' | 'None'; text: string } {
   if (e.status === 'FEHLER') return { state: 'Negative', text: 'nicht zugeordnet' };
+  if (abgelehnt(e)) return { state: 'None', text: 'abgelehnt – passt nicht' };
   if (e.status === 'ZUGEORDNET') return e.zugeordnet ? { state: 'Positive', text: 'zugeordnet' } : { state: 'Critical', text: 'zugeordnet, inzwischen gelöst' };
   if (e.zugeordnet) return { state: 'Positive', text: 'inzwischen zugeordnet' };
   return e.status === 'PROBE' ? { state: 'Information', text: 'Probe: wäre zugeordnet worden' } : { state: 'Critical', text: 'bitte bestätigen' };
@@ -192,7 +198,11 @@ function BelegeDialog({ open, edit, onClose, wahl }: { open: boolean; edit: bool
                   {e.meldung && <Text>{e.meldung}</Text>}
                 </div>
                 <ObjectStatus state={s.state} showDefaultIcon>{s.text}</ObjectStatus>
-                {e.geprueft_am ? <Label wrappingType="Normal">geprüft von {e.geprueft_von}</Label> : edit && <>
+                {e.geprueft_am ? <>
+                  <Label wrappingType="Normal">{abgelehnt(e) ? 'abgelehnt' : 'geprüft'} von {e.geprueft_von}</Label>
+                  {edit && abgelehnt(e) && <Button icon="undo" disabled={busy} accessibleName={`${name}: Ablehnung zurücknehmen`}
+                    onClick={() => tun(() => api.post<{ text: string }>(`${F}/automatik/belege/${e.dok}/offen`, {}))}>Zurücknehmen</Button>}
+                </> : edit && <>
                   {e.status !== 'ZUGEORDNET' && !e.zugeordnet && <Button design="Emphasized" icon="attachment" disabled={busy} accessibleName={`${name}: Beleg zuordnen`}
                     onClick={() => tun(() => api.post<{ text: string }>(`${F}/automatik/belege/${e.dok}/zuordnen`, {}))}>Zuordnen</Button>}
                   <Button icon="accept" disabled={busy} accessibleName={`${name} als geprüft abhaken`} onClick={() => pruefen([e.dok])}>{e.status === 'ZUGEORDNET' ? 'Geprüft' : 'Passt nicht'}</Button>

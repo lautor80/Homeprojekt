@@ -38,7 +38,8 @@ Stündlich statt direkt bei der Ablage, weil den Betrag erst die n8n-Qualifizier
 - **Sicher:** Betrag auf den Cent gleich, Zahlung 10 Tage vor bis 60 Tage nach dem Belegdatum, genau eine Buchung nennt den Absender (erstes kennzeichnendes Wort des Korrespondenten, ohne „GmbH“, „Versicherung“ …), kein zweiter offener Beleg passt. Modus AN: Beleg wird angehängt und in Paperless gemeldet (`zuordnungMelden`).
 - **Vorschlag:** genau eine Buchung mit dem Betrag, aber ohne Namen – wartet in jedem Modus auf *Zuordnen*.
 - Sonst bleibt der Beleg offen. Gebucht wird nie etwas; schon verknüpfte Belege und Zahlungen mit Beleg bleiben unberührt.
-- *Passt nicht* und das spätere Lösen einer Zuordnung gelten: Der Job schlägt diesen Beleg nicht erneut vor.
+- *Passt nicht* und das spätere Lösen einer Zuordnung gelten: Der Job schlägt diesen Beleg nicht erneut vor. Abgelehnte Vorschläge stehen unter „Geprüfte einblenden“ als „abgelehnt – passt nicht“ und lassen sich dort **zurücknehmen** (`POST /fi/automatik/belege/:dok/offen`, 27.12.2026).
+- **Buchung mit Rechnungsbezug** (27.12.2026): Trägt die Buchung eine Rechnungsnummer (`fibuchungen.rgnr_txt`, z. B. Online-Zahlung einer Hallenrechnung oder Vorkasse), kommt sie nur für einen Beleg in Frage, dessen Titel genau diese Rechnung nennt – der Treffer ist dann sicher. Eine fremde Rechnung mit zufällig gleichem Betrag wird nicht mehr vorgeschlagen (Anlass: Rechnung 2026_156 zu einer Vorkasse-Zahlung für 2026_167). Offene Vorschläge, die die Regeln nicht mehr liefern, entfernt der Job.
 - **Modus** `tco.fi_auto_cfg.belege_modus` (Migration 254): `AUS`, `PROBE` (Vorgabe), `AN`; Kontrollliste `tco.fi_beleg_auto` je Beleg. *FI-Belege → Automatik → Belege*, `GET /fi/automatik/belege`, `PUT …/cfg`, `POST …/geprueft`, `POST …/:dok/zuordnen`. Arbeitsvorrat `FI_BELEG_AUTO` (Kassenwart).
 - Test `server/test/tco_fi_belegauto.test.ts`.
 
