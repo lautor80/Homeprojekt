@@ -79,7 +79,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Das Konto steht in der Einstellung des Fachkapitels (keine Kopie), dort siehst du denselben Wert. Listen (Konten mit Bankdatei) und Konten am Produkt (Hallenprodukte, Zehnerkarte, Pfand) pflegst du weiter an ihrer Stelle; die Spalte **Pflege** führt dorthin. Hallenrechnungen buchen fest auf 8003, ein abweichendes Konto steht am Hallenprodukt.
 
 ### SumUp-Zahlungen erst mit der Auszahlung buchen
-- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **Anbieter und Verrechnungskonten**: **SumUp-Zahlungen in FI buchen** auf *erst mit der SumUp-Auszahlung* stellen → **Sichern**.
+- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **Anbieter und Verrechnungskonten**: **SumUp-Zahlungen in FI buchen** auf *erst mit der SumUp-Auszahlung* stellen → **Sichern**. **Sichern** steht in der Leiste am unteren Rand und gilt für alle Abschnitte der Seite.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf.
 - **Danach:** Bezahlt jemand über SumUp, ist die Rechnung sofort bezahlt (keine Mahnung, kein Lastschrifteinzug), der Gutschein gilt, die Teilnahmegebühr ist bezahlt. In FI bucht das Portal aber noch nichts: Die Zahlung steht mit „Verbuchung mit der SumUp-Auszahlung“ in der Übersicht und kommt mit der nächsten Sammelgutschrift in den Bankimport (siehe Kapitel *FI-Belege*). Ein Verrechnungskonto braucht SumUp dann nicht. PayPal bucht immer sofort. Vorgabe ist *sofort bei der Zahlung*.
 

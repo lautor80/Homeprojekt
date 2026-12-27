@@ -56,6 +56,8 @@ export function OnlineZahlungKapitel() {
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Fehler beim Sichern – steht an der Sichern-Leiste, nicht nur oben im Kapitel */
+  const [sichernFehler, setSichernFehler] = useState<string | null>(null);
 
   const ladenStand = () => (admin ? api.get<Stand>(`${OZ}/einstellungen`).then((x) => { setS(x); setC(x.cfg); }) : Promise.resolve()).catch((e) => setError((e as Error).message));
   const ladenListe = (f = filter) => api.get<{ zahlungen: Zahlung[]; von: string; bis: string }>(`${OZ}/liste${f ? `?status=${f}` : ''}`).then(setListe).catch((e) => setError((e as Error).message));
@@ -67,21 +69,28 @@ export function OnlineZahlungKapitel() {
     setBusy(true); setError(null);
     try { const r = await fn(); if (r?.text) toast(r.text, 7000); await Promise.all([ladenListe(), ladenVorkasse()]); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const sichern = () => c && lauf(async () => {
-    const r = await api.put<Stand & { text: string }>(`${OZ}/einstellungen`, {
-      ...c, gutschein_min: String(zahlLesen(c.gutschein_min) ?? ''), gutschein_max: String(zahlLesen(c.gutschein_max) ?? ''),
-      vorkasse_minuten: String(zahlLesen(c.vorkasse_minuten) ?? ''),
-    });
-    setS(r); setC(r.cfg);
-    return r;
-  });
+  const sichern = async () => {
+    if (!c) return;
+    setBusy(true); setSichernFehler(null);
+    try {
+      const r = await api.put<Stand & { text: string }>(`${OZ}/einstellungen`, {
+        ...c, gutschein_min: String(zahlLesen(c.gutschein_min) ?? ''), gutschein_max: String(zahlLesen(c.gutschein_max) ?? ''),
+        vorkasse_minuten: String(zahlLesen(c.vorkasse_minuten) ?? ''),
+      });
+      setS(r); setC(r.cfg);
+      if (r.text) toast(r.text, 7000);
+      await Promise.all([ladenListe(), ladenVorkasse()]);
+    } catch (e) { setSichernFehler((e as Error).message); } finally { setBusy(false); }
+  };
+  /** ungesicherte Änderung in einem der Abschnitte */
+  const geaendert = !!s && !!c && JSON.stringify(c) !== JSON.stringify(s.cfg);
   const klaeren = (liste?.zahlungen ?? []).filter((z) => z.klaerung && !z.geklaert);
 
   return (
     <div style={{ maxWidth: '64rem' }}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {admin && s && c && (
-        <>
+        <div>
           <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
             Mitglieder und Hallennutzer bezahlen Hallenrechnungen, Teilnahmegebühren und Gutscheine sofort über die Bezahlseite von SumUp bzw. PayPal.
             Bezahlt ist eine Zahlung erst, wenn der Anbieter sie bestätigt – dann bucht das Portal sie in FI auf das Verrechnungskonto des Anbieters
@@ -172,9 +181,16 @@ export function OnlineZahlungKapitel() {
               Ordnet der Bankimport die Zahlung im FI-Beleg dieser Rechnung zu, wird der Gutschein gültig. Unbezahlte Bestellungen werden nicht gemahnt –
               unter Gutscheine stornieren (die Rechnung wird ausgebucht).
             </Text>
-            <Button design="Emphasized" disabled={busy} onClick={sichern} style={{ marginTop: '0.5rem' }}>Sichern</Button>
           </Section>
-        </>
+          {/* eine Leiste für alle Abschnitte: bleibt am unteren Rand stehen, solange die Einstellungen im Bild sind */}
+          <div className="portal-oz__sichern">
+            {sichernFehler && <MessageStrip design="Negative" onClose={() => setSichernFehler(null)} style={{ marginBottom: '0.5rem' }}>{sichernFehler}</MessageStrip>}
+            <Button design="Emphasized" disabled={busy} onClick={sichern}>Sichern</Button>
+            <Text className="portal-muted portal-small" style={{ marginLeft: '0.75rem' }}>
+              {geaendert ? 'Ungesicherte Änderungen – gilt für alle Abschnitte dieser Seite.' : 'Gilt für alle Abschnitte dieser Seite.'}
+            </Text>
+          </div>
+        </div>
       )}
 
       {vorkassen && (vorkassen.length > 0 || (c && c.vorkasse !== 'AUS')) && (

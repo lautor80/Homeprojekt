@@ -1376,3 +1376,6 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
 .portal-hausstand > div + div { border-top: 1px solid var(--sapList_BorderColor); }
 .portal-hausstand dt { color: var(--sapContent_LabelColor); }
 .portal-hausstand dd { margin: 0; text-align: end; }
+
+/* Einstellungen → Online-Zahlung: Sichern-Leiste für alle Abschnitte, bleibt unten sichtbar */
+.portal-oz__sichern { position: sticky; bottom: 0; z-index: 2; margin-top: 0.75rem; padding: 0.5rem 0.75rem; background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.5rem; box-shadow: var(--sapContent_Shadow0); }
