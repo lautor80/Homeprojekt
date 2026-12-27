@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 27.12.2026 | KW 52 | 130 | 15 | 7 |
+| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 27.12.2026 | KW 52 | 132 | 16 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -19,9 +19,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.8 (in Arbeit)
 
-21.12.2026 – 27.12.2026 · KW 52 · 130 Änderungen
+21.12.2026 – 27.12.2026 · KW 52 · 132 Änderungen
 
-Schwerpunkte: TC Oberthal 70 · Euroflex 7 · Vermietung 18 · Portalbasis 35
+Schwerpunkte: TC Oberthal 72 · Euroflex 7 · Vermietung 18 · Portalbasis 35
 
 **Neue Apps:** Zahlungslauf (`/tco/zahlungslauf`, [#936](https://github.com/lautor80/Homeprojekt/pull/936)) · Sicherheit (`/admin/sicherheit`, [#940](https://github.com/lautor80/Homeprojekt/pull/940)) · Bilder hochladen (`/tco/bilder`, [#968](https://github.com/lautor80/Homeprojekt/pull/968)) · Tennissimulator (`/tco/tennis`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Club-Tour (`/tco/tour`, [#993](https://github.com/lautor80/Homeprojekt/pull/993)) · Doppel-Check (`/tco/doppel-check`, [#994](https://github.com/lautor80/Homeprojekt/pull/994)) · Meine Wohnung (`/miete/meine-wohnung`, [#1013](https://github.com/lautor80/Homeprojekt/pull/1013))
 
@@ -90,6 +90,7 @@ Schwerpunkte: TC Oberthal 70 · Euroflex 7 · Vermietung 18 · Portalbasis 35
 - 27.12.2026 [#1038](https://github.com/lautor80/Homeprojekt/pull/1038) LSVS-Bestandsmeldung: Link ins LSVSnet und Bestätigung des LSVS am Lauf ablegen
 - 27.12.2026 [#1039](https://github.com/lautor80/Homeprojekt/pull/1039) Förderschreiben als PDF im TCO-Layout (Textbausteine), Word im selben Layout, Vereinsunterlagen
 - 27.12.2026 [#1041](https://github.com/lautor80/Homeprojekt/pull/1041) Online-Zahlung: bezahlt, aber nicht gebucht – das Portal bucht selbst nach
+- 27.12.2026 [#1042](https://github.com/lautor80/Homeprojekt/pull/1042) Online-Zahlung: Vorkasse für alle im Zeitraum, Sofortzahlung als Option, Einstellungen neu gegliedert
 - 27.12.2026 [#1043](https://github.com/lautor80/Homeprojekt/pull/1043) Hallenschlüssel: Inhaber ändern
 - 27.12.2026 [#1044](https://github.com/lautor80/Homeprojekt/pull/1044) feat(tco/halle): Suche nach Name oder Rechnungsnummer unabhängig vom Status
 
@@ -102,6 +103,7 @@ Schwerpunkte: TC Oberthal 70 · Euroflex 7 · Vermietung 18 · Portalbasis 35
 - 25.12.2026 [#1021](https://github.com/lautor80/Homeprojekt/pull/1021) fix(tco): Tennis im Hochformat – Kamera steil über dem Platz, gegnerische Hälfte groß genug zum Antippen
 - 26.12.2026 [#1033](https://github.com/lautor80/Homeprojekt/pull/1033) fix(tco): Tennis auf dem Handy – nichts liegt mehr über dem Platz
 - 26.12.2026 [#1034](https://github.com/lautor80/Homeprojekt/pull/1034) fix(tco): Tennis auf dem Handy – Hinweis „Deine Hälfte antippen“ zeigen
+- 27.12.2026 [#1040](https://github.com/lautor80/Homeprojekt/pull/1040) fix(lsvs): Bestätigung öffnet das Dokument, Anlagen-Link ohne doppeltes /api
 
 ### Euroflex
 
