@@ -1020,11 +1020,6 @@ function Abos({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; n
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
         <Input icon={<Icon name="search" />} placeholder="Suchen (Mitglied, Abo-Nr., Notiz)" accessibleName="Abos durchsuchen" showClearIcon
                value={filter.suche} onInput={(e) => setF({ suche: e.target.value })} style={{ width: 'min(20rem, 100%)' }} />
-        <Select accessibleName="Status" style={{ width: '11rem' }} onChange={(e) => setF({ status: auswahl(e) as AboFilter['status'] })}>
-          <Option data-k="alle" selected={filter.status === 'alle'}>Status: alle</Option>
-          <Option data-k="laufend" selected={filter.status === 'laufend'}>laufend</Option>
-          <Option data-k="beendet" selected={filter.status === 'beendet'}>beendet</Option>
-        </Select>
         <Select accessibleName="Herkunft" style={{ width: '11rem' }} onChange={(e) => setF({ herkunft: auswahl(e) as AboFilter['herkunft'] })}>
           <Option data-k="alle" selected={filter.herkunft === 'alle'}>Herkunft: alle</Option>
           <Option data-k="Portal" selected={filter.herkunft === 'Portal'}>Portal</Option>
@@ -1045,10 +1040,10 @@ function Abos({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; n
       <div ref={rest.ref}>
         <AnalyticalTable minRows={1} columns={aktionenVorn(t.spalten)} data={zeilen} loading={!abos} visibleRows={zeilenImRest(zeilen.length, rest.hoehe, 44)} rowHeight={44}
                          {...t.tabelle} reactTableOptions={tabellenOptionen}
-                         noDataText={gefiltert || stand.filter.length ? 'Kein Abo passt zum Filter.' : 'Keine laufenden oder kürzlich beendeten Abos'} />
+                         noDataText={gefiltert || stand.filter.length ? 'Kein Abo passt zum Filter.' : 'Keine laufenden oder künftigen Abos'} />
       </div>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
-        Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage. Neue Abos entstehen über „Feste Zeit anlegen“ bzw. „Abo anlegen“
+        Laufende und künftige Abos – im Portal angelegte und aus EP3 übernommene (Herkunft). Beendete Abos erscheinen nicht mehr. Neue Abos entstehen über „Feste Zeit anlegen“ bzw. „Abo anlegen“
         (auch mehrere Plätze, zweiwöchentlich oder monatlich); „Verlängern“ setzt eine Serie mit gleichem Platz, gleicher Uhrzeit und gleichem Buchenden fort. Mitglieder sehen ihre Abos mit Preis in „Platz buchen“, können sie aber nicht ändern;
         für andere erscheinen die Termine als „belegt“. Abgerechnet wird wie bei EP3-Abos einmal je Serie über die App „Rechnungen verwalten“.
         {darfTermine && ' Einen einzelnen Termin stornierst du über „Termine“ – das Abo läuft weiter; „Beenden“ storniert alle Termine ab einem Datum.'}

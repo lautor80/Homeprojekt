@@ -245,8 +245,14 @@ async function altAbos(db: Db, plaetze: Platz[], heute: string) {
   return [...out.values()].sort((a, b) => a.wochentag - b.wochentag || a.von.localeCompare(b.von));
 }
 
-/** Serien und Abos aus dem Buchungskalender: je Abo-Nummer, Wochentag und Uhrzeit ein Block (ab zwei Terminen in der Saison) */
-async function serienLesen(db: Db, plaetze: Platz[], saison: PlanerSaison) {
+/** In einer laufenden oder künftigen Saison zählen nur Serien und Abos, die noch laufen; eine vergangene Saison zeigt alle (Rückblick) */
+const serienAb = (saison: PlanerSaison, heute: string): string => (saison.bis >= heute ? heute : saison.von);
+
+/**
+ * Serien und Abos aus dem Buchungskalender: je Abo-Nummer, Wochentag und Uhrzeit ein Block (ab zwei Terminen in der Saison).
+ * `ab`: Blöcke, deren letzter Termin davor liegt, sind beendet und fallen weg (27.12.2026).
+ */
+async function serienLesen(db: Db, plaetze: Platz[], saison: PlanerSaison, ab: string) {
   const namen = plaetze.flatMap((p) => [p.name, ...String(p.aliase ?? '').split(',')].map((n) => n.trim().toUpperCase()).filter(Boolean));
   return (await db`
     select bid, min(kunde) as kunde, min(platz) as platz, extract(isodow from datum)::int as wochentag, to_char(time_start, 'HH24:MI') as von, to_char(time_ende, 'HH24:MI') as bis,
@@ -256,7 +262,7 @@ async function serienLesen(db: Db, plaetze: Platz[], saison: PlanerSaison) {
      where status = '3' and datum between ${saison.von} and ${saison.bis} and time_start is not null and time_ende is not null
        and upper(trim(coalesce(platz, ''))) = any(${namen})
      group by bid, extract(isodow from datum), time_start, time_ende
-     having count(*) > 1 order by 4, 5`)
+     having count(*) > 1 and max(datum) >= ${ab}::date order by 4, 5`)
     .filter((r) => !istJugendtraining(r.kunde))
     .map((r) => ({ bid: r.bid as string, kunde: r.kunde as string, platz: r.platz as string, wochentag: r.wochentag as number, von: r.von as string, bis: (r.bis === '00:00' ? '24:00' : r.bis) as string,
       erster: r.erster as string, letzter: r.letzter as string, termine: r.termine as number, serie: r.gruppe_id !== null || r.intern === true }));
@@ -282,7 +288,7 @@ export async function planerWoche(db: Db, key: string, art: PlanerArt, montag: s
   const belegt = plaetze.length ? await belegungLesen(db, plaetze, montag, sonntag) : [];
   const feste = await festeLesen(db, montag, sonntag);
   const imPlan = new Set(feste.filter((f) => wiederkehrend(f)).map((f) => f.id));
-  const serien = new Set((await serienLesen(db, plaetze, saison)).map((x) => `${x.bid}|${x.wochentag}|${x.von}|${x.bis}`));
+  const serien = new Set((await serienLesen(db, plaetze, saison, serienAb(saison, jetzt().datum))).map((x) => `${x.bid}|${x.wochentag}|${x.von}|${x.bis}`));
   const termine = new Map<string, WochenTermin>();
   const laeuft = { feste: new Set<string>(), serien: new Set<string>() };
   for (const b of belegt) {
@@ -341,7 +347,7 @@ export async function planerLesen(db: Db, key: string | null, art: PlanerArt) {
     ferienMoeglich: summe(eintraege(geplant.filter((f) => f.aktiv), ab, saison.bis, ferien)),
   };
 
-  const serien = await serienLesen(db, plaetze, saison);
+  const serien = await serienLesen(db, plaetze, saison, serienAb(saison, heute));
 
   return {
     heute, saison, saisonen, art,

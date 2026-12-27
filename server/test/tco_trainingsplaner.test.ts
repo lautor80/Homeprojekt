@@ -262,3 +262,22 @@ test('Stundenprüfung der Abrechnung: Vorgabe kommt aus dem Plan', async () => {
   assert.deepEqual([t.geplant, t.gebucht, t.zeiten], [2, 3, '15:00–17:00']);
   assert.ok(!p.tage.some((x) => x.datum === FERIEN && x.geplant));
 });
+
+test('beendete Abos erscheinen nicht mehr: weder in der Abo-Liste noch im Wochenplan der laufenden Saison', async () => {
+  await sql`delete from tco.bookings`;
+  const neu = (bid: string, datum: string, kunde: string) =>
+    sql`insert into tco.bookings (bid, datum, kunde, platz, time_start, time_ende, status, preis) values (${bid}, ${datum}, ${kunde}, 'Halle', '09:00', '11:00', '3', 10)`;
+  for (const d of [tag(-14), tag(-7)]) await neu('9101', d, 'VORBEI, VERA');
+  for (const d of [tag(-7), tag(7)]) await neu('9102', d, 'LAEUFT, LARS');
+  for (const d of [tag(14), tag(21)]) await neu('9103', d, 'KOMMT, KARL');
+  // Abo-Liste: nur Abos mit einem aktiven Termin ab heute
+  const abos = await admin('GET', `${A}/abos`);
+  assert.equal(abos.status, 200, JSON.stringify(abos.body));
+  assert.deepEqual(abos.body.map((a: { bid: string }) => a.bid).sort(), ['9102', '9103']);
+  // Wochenplan der laufenden Saison (nur prüfen, wenn alle Termine in derselben Saison liegen – nicht rund um den Saisonwechsel)
+  const p = await plan(tag(0));
+  if (p.saison.von <= tag(-14) && p.saison.bis >= tag(21)) {
+    assert.deepEqual(p.serien.map((x: { bid: string }) => x.bid).sort(), ['9102', '9103'], 'beendetes Abo 9101 fehlt');
+  }
+  await sql`delete from tco.bookings`;
+});
