@@ -121,6 +121,7 @@ Lies das Bild von oben nach unten. Orange sind die Jobs, die im Hintergrund lauf
 ![Zeitlicher Ablauf Gutschein: Bestellung, Überweisung, Kontoabruf um 06:30, Buchung 1200 an 8003, Gutschein gültig, E-Mail mit Code, Einlösung auf der Hallenrechnung](bilder/gutschein-zeitablauf.png)
 
 - **E-Mails:** Beide gehen nur von selbst hinaus, wenn sie unter **Online-Zahlung → 4. Gutscheine** eingeschaltet sind. Die erste kannst du auch von Hand senden.
+- **Ohne Bankzugang:** Du liest den Kontoauszug im Bankimport ein. Das Portal prüft die sicheren Treffer dann sofort, die Uhrzeiten 06:30 und 06:50 spielen keine Rolle.
 - **Zahlung buchen:** Der Job **Sichere Zahlungseingänge buchen** bucht nur, wenn die Automatik in den FI-Belegen auf **An** steht. Im Probelauf buchst du die Zahlung im Bankimport.
 - **Online gekauft:** Der Gutschein gilt sofort nach der Zahlung. Das Geld läuft dann wie bei der Vorkasse über SumUp.
 
