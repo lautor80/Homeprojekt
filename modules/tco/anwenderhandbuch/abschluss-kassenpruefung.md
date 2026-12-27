@@ -66,7 +66,9 @@ Ein Klick auf ein Objekt öffnet es. Knöpfe über der Tabelle: **Neues Objekt**
 
 Oben rechts wählst du das Geschäftsjahr (✓ = abgeschlossen), legst mit **Neue Prüfung** eine an und öffnest den **Prüfbericht** und die **Kontoblätter** als PDF.
 
-**Neue Prüfung**: Geschäftsjahr und **Kassenprüfer (aus dem Mitgliederstamm)** wählen, dann anlegen.
+**Neue Prüfung**: Geschäftsjahr wählen, unter **Kassenprüfer** eine oder mehrere Personen ankreuzen, dann **Anlegen**. Zur Auswahl stehen die Mitglieder der Gruppe **Kassenprüfer**; tippe einen Teil des Namens, um zu suchen. Mit dem x am Namen nimmst du jemanden wieder heraus. Fehlt jemand, nimm die Person zuerst in den [Mitgliedergruppen](kapitel:tco-mitglieder) in die Gruppe **Kassenprüfer** auf.
+
+![Neue Kassenprüfung: Kassenprüfer aus der Gruppe ankreuzen, mehrere sind möglich (Testdaten)](bilder/kassenpruefung-neu.png)
 
 ### Kopf der Prüfung
 
@@ -160,13 +162,13 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Neue Kassenprüfung anlegen
 
-- **So geht es:** **Kassenprüfung**, **Neue Prüfung** (Dialog **Neue Kassenprüfung**), Geschäftsjahr und Kassenprüfer wählen, anlegen.
+- **So geht es:** **Kassenprüfung**, **Neue Prüfung** (Dialog **Neue Kassenprüfung**), Geschäftsjahr wählen, Kassenprüfer aus der Gruppe **Kassenprüfer** ankreuzen (mehrere möglich), **Anlegen**.
 - **Wer darf:** Kassenprüfer (Recht *Kasse prüfen*), nicht zusammen mit Buchungsrechten.
 - **Danach:** Die Prüfung steht offen mit den Geldkonten des Jahres; die Prüfer erscheinen im Kopf.
 
 ### Prüfer, Datum, Bericht
 
-- **So geht es:** **Prüfer, Datum, Bericht** (Dialog **Kassenprüfung …**), Prüfer hinzufügen oder mit **Als Prüfer entfernen** herausnehmen, Prüfdatum und Berichtstext; sichern.
+- **So geht es:** **Prüfer, Datum, Bericht** (Dialog **Kassenprüfung …**), Prüfer in der Liste an- oder abwählen, Prüfdatum und Berichtstext; sichern.
 - **Wer darf:** Recht *Kasse prüfen*, solange offen.
 - **Danach:** Der Bericht steht im Prüfbericht. Ein entfernter Prüfer verliert seine Bestätigung.
 
@@ -243,4 +245,5 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Der Endbestand weicht vom Kontoauszug ab. | Fehlende oder doppelte Buchungen in den FI-Belegen suchen (Bankimport mit **Differenz zur Bank**). |
 | **Prüfung Soll = Haben** zeigt eine Differenz. | Die genannte Buchung in den FI-Belegen öffnen und mit [Kontierung ändern](kapitel:tco-fi-belege) das fehlende Gegenkonto ergänzen; ist die Periode abgeschlossen, sie vorher öffnen. Ohne genannte Buchung Kennzahlen im Kontenstamm und Anfangsbestände prüfen. |
 | Ein Konto steht im falschen Tätigkeitsbereich. | Im Kontenstamm den Bereich des Kontos ändern und neu berechnen. |
+| Bei **Kassenprüfer** fehlt eine Person in der Auswahl. | Sie steht nicht in der Gruppe **Kassenprüfer** oder ist ausgetreten. Nimm sie in den Mitgliedergruppen in die Gruppe auf. |
 | Ein Kassenprüfer kann nicht bestätigen. | Er braucht einen eigenen Portalzugang und muss als Prüfer eingetragen sein. |

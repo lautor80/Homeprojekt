@@ -8,7 +8,6 @@ import {
   bestaetigen, kopfAendern, prueferMitMail, pruefungAnlegen, versandVermerken, pruefungLesen, pruefungLoeschen, stellungnahmeSetzen, stichprobeZiehen, uebersicht, wiederOeffnen,
 } from './logik.js';
 import { berichtPdf, berichtTitel } from './pdf.js';
-import { mitgliederSuchen } from '../upload/zahlung.js';
 import QRCode from 'qrcode';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { meinMitglied } from '../vorstand/routen-basis.js';
@@ -35,7 +34,7 @@ const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username
 const pId = z.object({ id: z.coerce.number().int().positive() });
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.');
 const schwere = z.enum(['HINWEIS', 'MANGEL']);
-/** Kassenprüfer: Mitgliedsnummern aus dem Mitgliederstamm */
+/** Kassenprüfer: Mitgliedsnummern aus der Gruppe „Kassenprüfer“ */
 const prueferListe = z.array(z.string().trim().min(1).max(20)).max(6).default([]);
 
 export async function kassenpruefungRoutes(app: FastifyInstance) {
@@ -50,11 +49,6 @@ export async function kassenpruefungRoutes(app: FastifyInstance) {
     const b = z.object({ jahr: z.coerce.number().int().min(2000).max(2200), pruefer_adrnr: prueferListe }).parse(req.body);
     const id = await change(req, (tx) => pruefungAnlegen(tx, b, wer(req)), { action: 'KP_ANLEGEN' });
     return { id, text: `Kassenprüfung ${b.jahr} angelegt – die Salden der Geldkonten zum 31.12. sind festgehalten.` };
-  });
-  /** Auswahlliste der Kassenprüfer: Suche im Mitgliederstamm (Name oder Mitgliedsnummer) */
-  app.get('/kassenpruefung/mitglieder', pruefen, async (req) => {
-    const { q } = z.object({ q: z.string().trim().max(80).default('') }).parse(req.query);
-    return mitgliederSuchen(DB, q, { iban: false });
   });
   app.get('/kassenpruefung/:id', lesen, async (req) => {
     const id = pId.parse(req.params).id;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { useNavigate } from 'react-router-dom';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
@@ -7,11 +8,11 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { Empty, Section } from '@core/components/Section';
+import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, eur, TCO } from '../util';
 import '../haushalt/haushalt.css';
 import { DIALOG_BREITE } from '@core/geraet';
-import { MitgliedWahl } from '../fi/FiUeberweisung';
 import { SollHaben } from '../abschluss/SollHaben';
 import type { Abgleich } from '../abschluss/typen';
 import { BelegeDialog } from '../fi/FiDialoge';
@@ -27,9 +28,11 @@ import '../fi/fi.css';
 const KP = `${TCO}/kassenpruefung`;
 type Ergebnis = 'OFFEN' | 'OK' | 'BEANSTANDET';
 interface Person { adrnr: string; name: string }
+/** Gruppe „Kassenprüfer“ mit ihren Mitgliedern; name = null: es gibt sie nicht */
+interface PrueferGruppe { name: string | null; personen: Person[] }
 interface Kopf { id: number; jahr: number; status: 'OFFEN' | 'ABGESCHLOSSEN'; pruefer: string; pruefer_adrnr: string[]; datum: string | null; ergebnis: 'OHNE' | 'MIT' | null; entlastung: boolean | null; bericht: string | null }
 interface Rechte { darf_pruefen: boolean; darf_stellung: boolean }
-interface Uebersicht extends Rechte { pruefungen: Kopf[]; jahre: number[]; pruefer_vorschlag: Person[] }
+interface Uebersicht extends Rechte { pruefungen: Kopf[]; jahre: number[]; pruefer_vorschlag: Person[]; pruefer_gruppe: PrueferGruppe }
 interface Bestand {
   konto: string; name: string; saldo_anfang: number | null; bewegung: number | null; endbestand_vorjahr: number | null; endbestand_vorjahr_quelle: string; anfang_stimmt: boolean | null;
   anfang_folgejahr: number | null; ende_stimmt: boolean | null; saldo_portal: number; saldo_beleg: number | null; bemerkung: string | null; stimmt: boolean | null; differenz: number | null }
@@ -73,9 +76,15 @@ export function Kassenpruefung() {
   useEffect(() => { ladeUebersicht(); }, []);
   useEffect(() => { ladeDetail(id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function lauf(fn: () => Promise<{ text?: string; id?: number }>, danach?: (r: { id?: number }) => void) {
+  /** `ziel`: danach diese Prüfung zeigen (neu angelegt) bzw. keine (gelöscht) – sonst bleibt die gewählte */
+  async function lauf(fn: () => Promise<{ text?: string; id?: number }>, danach?: () => void, ziel?: (r: { id?: number }) => number | null) {
     setBusy(true); setError(null);
-    try { const r = await fn(); if (r?.text) toast(r.text, 5000); danach?.(r); await ladeUebersicht(); await ladeDetail(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try {
+      const r = await fn(); if (r?.text) toast(r.text, 5000);
+      const n = ziel ? ziel(r) : id;
+      if (ziel) setId(n);
+      danach?.(); await ladeUebersicht(); await ladeDetail(n);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const offen = d?.status === 'OFFEN';
   const rw = !!d && d.darf_pruefen && offen;
@@ -89,11 +98,11 @@ export function Kassenpruefung() {
                    {u.pruefungen.map((p) => <Option key={p.id} data-p={p.id} selected={p.id === id}>{p.jahr}{p.status === 'ABGESCHLOSSEN' ? ' ✓' : ''}</Option>)}
                  </Select>
                )}
-               {u.darf_pruefen && u.jahre.length > 0 && <Button icon="add" design={u.pruefungen.length ? 'Default' : 'Emphasized'} onClick={() => setNeu({ jahr: u.jahre[0], pruefer: u.pruefer_vorschlag })}>Neue Prüfung</Button>}
+               {u.darf_pruefen && u.jahre.length > 0 && <Button icon="add" design={u.pruefungen.length ? 'Default' : 'Emphasized'} onClick={() => { setError(null); setNeu({ jahr: u.jahre[0], pruefer: u.pruefer_vorschlag }); }}>Neue Prüfung</Button>}
                {d && <Button icon="pdf-attachment" onClick={() => setPdf(true)}>Prüfbericht</Button>}
                {d && <Button icon="pdf-attachment" tooltip="Alle Einzelposten je Konto nach Buchungsdatum als PDF" onClick={() => setBlatt(true)}>Kontoblätter</Button>}
              </> : undefined}>
-      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {error && !neu && !kopf && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {!u ? (error ? null : <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : !d ? (
         <Empty>{u.pruefungen.length ? 'Bitte ein Geschäftsjahr wählen.' : u.darf_pruefen ? 'Noch keine Kassenprüfung angelegt – mit „Neue Prüfung“ beginnen.' : 'Noch keine Kassenprüfung angelegt.'}</Empty>
       ) : (
@@ -102,7 +111,7 @@ export function Kassenpruefung() {
                    status={<ObjectStatus state={offen ? 'Critical' : d.ergebnis === 'OHNE' ? 'Positive' : 'Negative'}>{offen ? 'in Arbeit' : d.ergebnis === 'OHNE' ? 'abgeschlossen – ohne Beanstandungen' : 'abgeschlossen – mit Beanstandungen'}</ObjectStatus>}
                    actions={<>
                      <ChangeHistoryButton objectType="KASSENPRUEFUNG" objectKey={String(d.id)} />
-                     {rw && <Button design="Transparent" icon="edit" onClick={() => setKopf({ pruefer: d.pruefer_liste, datum: d.datum ?? '', bericht: d.bericht ?? '' })}>Prüfer, Datum, Bericht</Button>}
+                     {rw && <Button design="Transparent" icon="edit" onClick={() => { setError(null); setKopf({ pruefer: d.pruefer_liste, datum: d.datum ?? '', bericht: d.bericht ?? '' }); }}>Prüfer, Datum, Bericht</Button>}
                      {rw && <Button design="Emphasized" disabled={busy} onClick={() => setAbschluss({ ergebnis: f && (f.belege_beanstandet || f.bestaende_abweichend || f.maengel_offen) ? 'MIT' : 'OHNE', entlastung: true })}>Abschließen</Button>}
                      {d.darf_pruefen && !offen && <Button design="Transparent" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${KP}/${d.id}/oeffnen`, {}))}>Wieder öffnen</Button>}
                      {rw && <Button design="Transparent" icon="delete" disabled={busy} onClick={() => setLoeschen(true)}>Löschen</Button>}
@@ -243,30 +252,32 @@ export function Kassenpruefung() {
       {neu && u && (
         <Dialog open headerText="Neue Kassenprüfung" onClose={() => setNeu(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
-                  <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.post<{ text: string; id: number }>(KP, { jahr: neu.jahr, pruefer_adrnr: neu.pruefer.map((p) => p.adrnr) }), (r) => { setNeu(null); if (r.id) setId(r.id); })}>Anlegen</Button>
+                  <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.post<{ text: string; id: number }>(KP, { jahr: neu.jahr, pruefer_adrnr: neu.pruefer.map((p) => p.adrnr) }), () => setNeu(null), (r) => r.id ?? null)}>Anlegen</Button>
                   <Button design="Transparent" onClick={() => setNeu(null)}>Abbrechen</Button>
                 </>} />}>
           <div style={{ display: 'grid', gap: '0.75rem' }}>
+            {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
             <label className="hh-feld"><span>Geschäftsjahr</span>
               <Select onChange={(x) => setNeu({ ...neu, jahr: Number((x.detail.selectedOption as HTMLElement).dataset.j) })}>
                 {u.jahre.map((j) => <Option key={j} data-j={j} selected={j === neu.jahr}>{j}</Option>)}
               </Select></label>
-            <PrueferWahl wert={neu.pruefer} onChange={(pruefer) => setNeu({ ...neu, pruefer })} />
+            <PrueferWahl wert={neu.pruefer} gruppe={u.pruefer_gruppe} onChange={(pruefer) => setNeu({ ...neu, pruefer })} />
             <Text className="portal-muted portal-small">
-              Vorgeschlagen sind die Kassenprüfer der letzten Prüfung. Beim Anlegen werden die Salden der Geldkonten zum 01.01. und 31.12. aus der
+              Mehrere sind möglich. Vorgeschlagen sind die Kassenprüfer der letzten Prüfung. Beim Anlegen werden die Salden der Geldkonten zum 01.01. und 31.12. aus der
               Buchhaltung festgehalten – nur Konten, die im Kontenstamm für das Jahr verwendet werden.
             </Text>
           </div>
         </Dialog>
       )}
-      {kopf && d && (
+      {kopf && d && u && (
         <Dialog open headerText={`Kassenprüfung ${d.jahr}`} onClose={() => setKopf(null)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.put<{ text: string }>(`${KP}/${d.id}`, { pruefer_adrnr: kopf.pruefer.map((p) => p.adrnr), datum: kopf.datum || null, bericht: kopf.bericht || null }), () => setKopf(null))}>Sichern</Button>
                   <Button design="Transparent" onClick={() => setKopf(null)}>Abbrechen</Button>
                 </>} />}>
           <div style={{ display: 'grid', gap: '0.75rem' }}>
-            <PrueferWahl wert={kopf.pruefer} onChange={(pruefer) => setKopf({ ...kopf, pruefer })}
+            {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
+            <PrueferWahl wert={kopf.pruefer} gruppe={u.pruefer_gruppe} onChange={(pruefer) => setKopf({ ...kopf, pruefer })}
                          bisher={!d.pruefer_adrnr.length && d.pruefer ? d.pruefer : undefined} />
             <label className="hh-feld"><span>Tag der Prüfung</span><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={kopf.datum} onChange={(x) => setKopf({ ...kopf, datum: x.detail.value })} /></label>
             <label className="hh-feld"><span>Bericht (freier Text für den Prüfbericht)</span><TextArea rows={8} value={kopf.bericht} maxlength={20000} onInput={(x) => setKopf({ ...kopf, bericht: x.target.value })} /></label>
@@ -297,7 +308,7 @@ export function Kassenpruefung() {
                      onConfirm={(g) => { const b = beanstanden!; setBeanstanden(null); lauf(() => api.put<{ text: string }>(`${KP}/belege/${b.id}`, { ergebnis: 'BEANSTANDET', bemerkung: g })); }}
                      onCancel={() => setBeanstanden(null)} />
       <ConfirmDialog open={loeschen} title="Kassenprüfung löschen" confirmText="Löschen" danger text={d ? `Die Kassenprüfung ${d.jahr} samt Stichprobe und Feststellungen löschen?` : ''}
-                     onConfirm={() => { setLoeschen(false); if (d) lauf(() => api.del<{ text: string }>(`${KP}/${d.id}`), () => { setId(null); setD(null); }); }} onCancel={() => setLoeschen(false)} />
+                     onConfirm={() => { setLoeschen(false); if (d) lauf(() => api.del<{ text: string }>(`${KP}/${d.id}`), undefined, () => null); }} onCancel={() => setLoeschen(false)} />
       {bestaetigen && d && (
         <Dialog open headerText={`Kassenprüfung ${d.jahr} bestätigen`} onClose={() => setBestaetigen(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
@@ -404,21 +415,32 @@ function FeststellungZeile({ x, rw, stellung, busy, onErledigt, onLoeschen, onSt
   );
 }
 
-/** Kassenprüfer aus dem Mitgliederstamm: gewählte Mitglieder mit Entfernen, darunter die Suche zum Hinzufügen */
-function PrueferWahl({ wert, onChange, bisher }: { wert: Person[]; onChange: (p: Person[]) => void; bisher?: string }) {
-  const [suche, setSuche] = useState(0); // neu aufbauen nach jeder Wahl → Suchfeld wieder leer
+/**
+ * Kassenprüfer aus der Gruppe „Kassenprüfer“ (Mitgliedergruppen): Mehrfachauswahl, beim Tippen wird gesucht. Wer schon eingetragen,
+ * aber nicht mehr in der Gruppe ist, bleibt in der Liste und lässt sich abwählen.
+ */
+function PrueferWahl({ wert, gruppe, onChange, bisher }: { wert: Person[]; gruppe: PrueferGruppe; onChange: (p: Person[]) => void; bisher?: string }) {
+  const navigate = useNavigate();
+  const darfGruppen = useCan()('tco.gruppen:display');
+  const ehemalige = wert.filter((p) => !gruppe.personen.some((g) => g.adrnr === p.adrnr));
+  const alle = [...gruppe.personen, ...ehemalige];
   return (
     <div className="hh-feld" style={{ display: 'grid', gap: '0.25rem' }}>
-      <span>Kassenprüfer (aus dem Mitgliederstamm)</span>
-      {wert.map((p) => (
-        <div key={p.adrnr} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Text style={{ flex: 1 }}><strong>{p.name}</strong> <span className="portal-muted portal-small">Nr. {p.adrnr}</span></Text>
-          <Button design="Transparent" icon="decline" tooltip="Als Prüfer entfernen" accessibleName={`${p.name} entfernen`} onClick={() => onChange(wert.filter((x) => x.adrnr !== p.adrnr))} />
-        </div>
-      ))}
-      {bisher && !wert.length && <Text className="portal-muted portal-small">Bisher frei erfasst: {bisher} – bitte die Prüfer aus dem Mitgliederstamm wählen.</Text>}
-      <MitgliedWahl key={suche} wert={null} url={`${KP}/mitglieder`} ohne={wert.map((p) => p.adrnr)}
-                    onWaehle={(a, name) => { if (a) { onChange([...wert, { adrnr: a, name: name ?? a }]); setSuche((n) => n + 1); } }} />
+      <span>Kassenprüfer (aus der Gruppe „{gruppe.name ?? 'Kassenprüfer'}“)</span>
+      {alle.length > 0 && (
+        <MultiComboBox accessibleName="Kassenprüfer" style={{ width: '100%' }} filter="Contains" noTypeahead showClearIcon placeholder={wert.length ? '' : 'Name suchen oder auswählen'}
+                       onSelectionChange={(e) => { const k = new Set(e.detail.items.map((x) => (x as HTMLElement).dataset.k)); onChange(alle.filter((p) => k.has(p.adrnr))); }}>
+          {alle.map((p) => <MultiComboBoxItem key={p.adrnr} data-k={p.adrnr} text={p.name} additionalText={ehemalige.includes(p) ? 'nicht mehr in der Gruppe' : alle.some((x) => x !== p && x.name === p.name) ? `Nr. ${p.adrnr}` : undefined}
+                                              selected={wert.some((x) => x.adrnr === p.adrnr)} />)}
+        </MultiComboBox>
+      )}
+      {!gruppe.personen.length && (
+        <MessageStrip design="Critical" hideCloseButton>
+          {gruppe.name ? `In der Gruppe „${gruppe.name}“ ist noch niemand eingetragen.` : 'Es gibt noch keine Gruppe „Kassenprüfer“.'} Nimm die gewählten Kassenprüfer
+          unter {darfGruppen ? <Link onClick={() => navigate('/tco/gruppen')}>Mitgliedergruppen</Link> : 'Mitgliedergruppen'} auf, dann stehen sie hier zur Auswahl.
+        </MessageStrip>
+      )}
+      {bisher && !wert.length && <Text className="portal-muted portal-small">Bisher frei erfasst: {bisher} – bitte die Prüfer aus der Gruppe wählen.</Text>}
     </div>
   );
 }
