@@ -50,6 +50,15 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 - **vom Anbieter bestätigt** – PayPal-Zahlung aus „Jetzt bezahlen“; PayPal hat sie beim Bezahlen bestätigt.
 - **nicht geprüft** – Theke mit PayPal, SumUp nicht eingerichtet, oder die Zahlung liegt vor dem ersten Tag, ab dem SumUp-Transaktionen im Portal gespeichert sind (dann steht oben ein Hinweis mit diesem Tag).
 
+## Von der Buchung bis zum FI-Beleg: der zeitliche Ablauf einer Vorkasse
+
+Lies das Bild von oben nach unten. Orange sind die Jobs, die im Hintergrund laufen, schwarz die Buchungen in den [FI-Belegen](kapitel:tco-fi-belege).
+
+![Zeitlicher Ablauf Vorkasse: Reservierung, Online-Zahlung, Buchung 1360 an 8003, Auszahlung von SumUp, Bankimport mit Buchung von 1200 und 4970 an 1360 und 8005](bilder/vorkasse-zeitablauf.png)
+
+- **Seite zu früh geschlossen:** Der Job **Online-Zahlungen prüfen** fragt alle 10 Minuten bei SumUp nach. Eine bestätigte Zahlung wird trotzdem gebucht.
+- **Zwei Belege:** einer bei der Zahlung, einer bei der Auszahlung. Bei der Einstellung „erst mit der SumUp-Auszahlung“ gibt es nur den zweiten.
+
 ## So wird eine Vorkasse gebucht (T-Konten)
 
 Eine Vorkasse liegt auf **1360 Geldtransit**, bis SumUp das Geld überwiesen hat.
