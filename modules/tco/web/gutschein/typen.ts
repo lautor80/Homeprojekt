@@ -10,6 +10,8 @@ export interface Gutschein {
   bezahlt_am: string | null; zahlart: string | null; ausgestellt_am: string; ausgestellt_von: string | null; eingeloest_am: string | null; verbraucht: number; rest: number;
   /** Bestellung mit Überweisung: Rechnung im Hintergrund */
   rgnr?: string | null;
+  /** wer gekauft hat (Online-Kauf, Bestellung); leer bei von der Verwaltung ausgestellten */
+  kaeufer?: string | null;
 }
 export const ZAHLART_TEXT: Record<string, string> = { BAR: 'bar', UEBERWEISUNG: 'Überweisung', RECHNUNG: 'Rechnung', GESCHENK: 'vom Verein verschenkt', ONLINE: 'online bezahlt' };
 /** „50,00 €“ bzw. „7,5 Std.“ */
