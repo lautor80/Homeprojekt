@@ -33,13 +33,18 @@ test('Suche: Mitglied, Abo-Nr. und Notiz, ohne Groß-/Kleinschreibung, alle Wör
   assert.equal(aboFilterAktiv(f({ suche: '   ' })), false);
 });
 
+test('Status: laufend = kommende Termine, beendet = keine', () => {
+  assert.deepEqual(ids(abosFiltern(ABOS, f({ status: 'laufend' }))), ['1001', '1003']);
+  assert.deepEqual(ids(abosFiltern(ABOS, f({ status: 'beendet' }))), ['1002', '1004']);
+});
+
 test('Herkunft, Platz und Abrechnung – auch kombiniert', () => {
   assert.deepEqual(ids(abosFiltern(ABOS, f({ herkunft: 'EP3' }))), ['1002', '1003']);
   assert.deepEqual(ids(abosFiltern(ABOS, f({ herkunft: 'Portal' }))), ['1001', '1004']);
   assert.deepEqual(ids(abosFiltern(ABOS, f({ platz: 'Halle 1' }))), ['1001', '1003']);
   assert.deepEqual(ids(abosFiltern(ABOS, f({ abrechnung: 'abgerechnet' }))), ['1002', '1003']);
   assert.deepEqual(ids(abosFiltern(ABOS, f({ abrechnung: 'offen' }))), ['1001', '1004']);
-  assert.deepEqual(ids(abosFiltern(ABOS, f({ platz: 'Halle 1', herkunft: 'EP3', abrechnung: 'abgerechnet' }))), ['1003']);
+  assert.deepEqual(ids(abosFiltern(ABOS, f({ platz: 'Halle 1', herkunft: 'EP3', status: 'laufend' }))), ['1003']);
   assert.equal(aboFilterAktiv(f({ platz: 'Halle 1' })), true);
 });
 
@@ -47,7 +52,7 @@ test('aboFilterLesen: gespeicherte Variante prüfen, Unbrauchbares fällt auf di
   assert.deepEqual(aboFilterLesen(undefined), LEERER_ABO_FILTER);
   assert.deepEqual(aboFilterLesen([1, 2]), LEERER_ABO_FILTER);
   assert.deepEqual(aboFilterLesen({ suche: 'x', status: 'laufend', herkunft: 'EP3', platz: 'Halle 1', abrechnung: 'offen', spalten: {} }),
-    { suche: 'x', herkunft: 'EP3', platz: 'Halle 1', abrechnung: 'offen' }, 'alter Status-Filter aus gespeicherten Varianten fällt weg');
+    { suche: 'x', status: 'laufend', herkunft: 'EP3', platz: 'Halle 1', abrechnung: 'offen' });
   assert.deepEqual(aboFilterLesen({ suche: 3, status: 'irgendwas', herkunft: 'ep3', platz: null, abrechnung: true }), LEERER_ABO_FILTER);
 });
 
