@@ -3,7 +3,7 @@ import { funktionAktiv } from '../../../../server/src/funktionsschalter.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { heute as heuteText, runden } from '../format.js';
 import type { Db } from '../verein.js';
-import { BEREICH_NAME, BEREICHE, KONTO_NUR_HABEN, kontenStamm, type Bereich } from '../abschluss/logik.js';
+import { BEREICH_NAME, BEREICHE, kontenStamm, kontoWert, type Bereich } from '../abschluss/logik.js';
 import { artenRoh, preiseLesen } from '../beitraege/logik.js';
 import { geldkonten, kontoart } from '../finanz/logik.js';
 import { einnahmenBerechnen, vertraegeLesen } from '../forecast/logik.js';
@@ -86,9 +86,9 @@ export interface IstDaten {
 
 /**
  * Monatswerte je Konto für die Jahre von..bis – dieselben Regeln wie `jahreswerteLesen` im Jahresabschluss, nur je Monat:
- * Konten mit Verrechnungskonto werden auf dieses verdichtet; der Jahreswert je gebuchtem Konto ist |Soll − Haben|
- * (Konto 8012: Haben). Die Monate tragen das Vorzeichen so, dass ihre Summe genau diesen Jahreswert ergibt –
- * ein Storno zählt also in dem Monat, in dem es gebucht wurde.
+ * Konten mit Verrechnungskonto werden auf dieses verdichtet; Einnahmekonten zählen Haben − Soll (Konto 8012: Haben),
+ * alle anderen Soll − Haben. Ein Storno oder eine Erstattung mindert also den Monat, in dem gebucht wurde – auch wenn
+ * das Konto dadurch im Jahr negativ wird.
  */
 export async function monatswerteLesen(db: Db, von: number, bis: number, projektNrn: string[] = []): Promise<IstDaten> {
   const stamm = await kontenStamm(db);
@@ -99,8 +99,8 @@ export async function monatswerteLesen(db: Db, von: number, bis: number, projekt
       from tco.fibuchungen
      where coalesce(jahr, extract(year from datum)::int) between ${von} and ${bis}
      group by 1, 2, 3, 4 order by 1, 3, 2`;
-  // je gebuchtem Konto und Jahr: Monatsbeträge und der Jahresbetrag (für das Vorzeichen)
-  const roh = new Map<string, { jahr: number; quelle: string; ziel: string; monate: number[]; pmonate: number[]; jahr_betrag: number }>();
+  // je gebuchtem Konto und Jahr: Monatsbeträge
+  const roh = new Map<string, { jahr: number; quelle: string; ziel: string; monate: number[]; pmonate: number[] }>();
   const geld = new Map<number, number[]>(), darlehen = new Map<number, number[]>();
   const hole = (m: Map<number, number[]>, j: number) => { let a = m.get(j); if (!a) { a = null12(); m.set(j, a); } return a; };
   for (const r of rows) {
@@ -108,13 +108,12 @@ export async function monatswerteLesen(db: Db, von: number, bis: number, projekt
     const mi = Number(r.monat) >= 1 && Number(r.monat) <= 12 ? Number(r.monat) - 1 : 11;
     const s = stamm.get(r.konto);
     const ziel = s?.verrechnung && stamm.has(s.verrechnung) ? s.verrechnung : r.konto;
-    const betrag = ziel === KONTO_NUR_HABEN ? Number(r.haben) : Number(r.soll) - Number(r.haben);
+    const betrag = kontoWert(ziel, stamm.get(ziel)?.kennzahl, Number(r.soll), Number(r.haben));
     const key = `${jahr}|${r.konto}`;
     let e = roh.get(key);
-    if (!e) { e = { jahr, quelle: r.konto, ziel, monate: null12(), pmonate: null12(), jahr_betrag: 0 }; roh.set(key, e); }
+    if (!e) { e = { jahr, quelle: r.konto, ziel, monate: null12(), pmonate: null12() }; roh.set(key, e); }
     e.monate[mi] += betrag;
     if (r.p) e.pmonate[mi] += betrag;
-    e.jahr_betrag += betrag;
     const kz = s?.kennzahl ?? null;
     if (kontoart(String(r.konto).trim(), kz) === 'G') hole(geld, jahr)[mi] += Number(r.soll) - Number(r.haben);
     if (kz === 'BK') hole(darlehen, jahr)[mi] += Number(r.soll) - Number(r.haben);
@@ -128,10 +127,9 @@ export async function monatswerteLesen(db: Db, von: number, bis: number, projekt
       ki = { konto: e.ziel, name: k?.name || e.ziel, kennzahl, art: kontoart(String(e.ziel).trim(), kennzahl), jahre: new Map(), projekt: new Map() };
       konten.set(e.ziel, ki);
     }
-    const vz = e.jahr_betrag < 0 ? -1 : 1;
     const m = hole(ki.jahre, e.jahr);
-    e.monate.forEach((x, i) => { m[i] += x * vz; });
-    if (e.pmonate.some((x) => x !== 0)) { const pm = hole(ki.projekt, e.jahr); e.pmonate.forEach((x, i) => { pm[i] += x * vz; }); }
+    e.monate.forEach((x, i) => { m[i] += x; });
+    if (e.pmonate.some((x) => x !== 0)) { const pm = hole(ki.projekt, e.jahr); e.pmonate.forEach((x, i) => { pm[i] += x; }); }
   }
   for (const k of konten.values()) for (const m of [k.jahre, k.projekt]) for (const [j, a] of m) m.set(j, a.map(runden));
   for (const m of [geld, darlehen]) for (const [j, a] of m) m.set(j, a.map(runden));

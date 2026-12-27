@@ -12,6 +12,8 @@ import { dat, eur, TCO } from '../util';
 import '../haushalt/haushalt.css';
 import { DIALOG_BREITE } from '@core/geraet';
 import { MitgliedWahl } from '../fi/FiUeberweisung';
+import { SollHaben } from '../abschluss/SollHaben';
+import type { Abgleich } from '../abschluss/typen';
 import { BelegeDialog } from '../fi/FiDialoge';
 
 /**
@@ -35,7 +37,7 @@ interface Fortschritt { bestaende: number; bestaende_offen: number; bestaende_ab
 interface Bestaetigung { adrnr: string; name: string; weg: 'PORTAL' | 'QR' | null; am: string | null }
 interface Detail extends Kopf, Rechte {
   pruefer_liste: Person[]; bestaetigungen: Bestaetigung[]; ich_adrnr: string | null; link: string | null; qr: string | null; versand_am: string | null; versand_text: string | null;
-  bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number; kassenstuerze: Kassensturz[] }
+  bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number; kassenstuerze: Kassensturz[]; abgleich: Abgleich }
 /** Kassensturz aus den FI-Belegen (Zählprotokoll der Kasse) */
 interface Kassensturz { id: number; konto: string; konto_name: string; stichtag: string; soll: number; gezaehlt: number; differenz: number; bemerkung: string | null; gezaehlt_von: string; zeuge: string | null; doc_id: number | null }
 
@@ -150,6 +152,8 @@ export function Kassenpruefung() {
               </div>
             )}
           </Section>
+
+          <SollHaben a={d.abgleich} jahr={d.jahr} />
 
           <Section title="Stichprobe der Belege" count={d.belege.length} flush>
             {rw && (

@@ -1,7 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, runden } from '../format.js';
 import type { Db, Verein } from '../verein.js';
-import { einzahlungenJahr, OHNE_STORNO } from './geldeingang.js';
+import { EINZAHLUNG, einzahlungenJahr, OHNE_STORNO } from './geldeingang.js';
 import { abweichendAbgerechnet, produktZuText, zeileZuordnen, zuordnungFinden, norm, type Zuordnung, type ZeileErgebnis, type ZuordnungKontext } from './zuordnung.js';
 
 /**
@@ -484,7 +484,7 @@ export async function forderungenLesen(db: Db, jahr: number): Promise<Ford[]> {
 
 export async function einzahlungenLesen(db: Db, v: Verein, jahr: number, bisMonat: number) {
   const manuell = (v.fi_manuell_konten ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-  const r = await db`select to_char(b.datum, 'YYYY-MM-DD') as datum, b.text, b.betrag::float8 as betrag, b.gkonto, b.internenr
+  const r = await db`select to_char(b.datum, 'YYYY-MM-DD') as datum, b.text, ${EINZAHLUNG(db)}::float8 as betrag, b.gkonto, b.internenr
                        from tco.fibuchungen b where b.konto = ${v.ch_konto_einnahmen} and b.jahr = ${jahr} and b.monat <= ${bisMonat} and ${OHNE_STORNO(db)}
                       order by b.datum, b.internenr`;
   return r.map((x) => ({ ...x, bar: manuell.includes(x.gkonto ?? '') })) as unknown as { datum: string; text: string; betrag: number; gkonto: string; internenr: string; bar: boolean }[];
