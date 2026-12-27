@@ -8,10 +8,11 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { DIALOG_BREITE, useKlein } from '@core/geraet';
 import { dat, eur } from '../../util';
 import { BankZugangDialog } from '../BankZugang';
-import { KontoBox, ZuordnenDialog } from '../FiDialoge';
+import { ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { auszuegeOeffnen, istPdf } from '../auszug';
 import { abzugText } from '../positionen';
+import { PositionFelder } from '../PositionFelder';
 import { berechnet, pos, useBankimport, type Row } from '../bankimport';
 import { anderweitigBelegt } from '../belegwahl';
 import { betragText, rechnungsKonto, type FiInit, type OffeneRechnung } from '../typen';
@@ -230,14 +231,8 @@ function Editor({ im, r, g, init, rechnungen, onWeiter }: {
         {r.positionen.map((p, i) => (
           <div key={i} className="fi-n__feld">
             <Label>{eine ? 'Gegenkonto' : `Position ${i + 1}`}</Label>
-            <div className="fi-n__knoepfe" style={{ flexWrap: 'nowrap' }}>
-              <KontoBox konten={konten} value={p.gkonto} ohne={im.konto} style={{ flex: 1, minWidth: 0 }} placeholder="Gegenkonto wählen …" onChange={(k) => { if (k !== p.gkonto) updPos(i, { gkonto: k, abzug: false }); }} />
-              {!eine && (i > 0 ? <Input accessibleName={`Betrag Position ${i + 1}`} value={p.eingabe} placeholder="Betrag" style={{ width: '6.5rem', flex: 'none' }} onInput={(e) => updPos(i, { eingabe: e.target.value })} />
-                : <Text style={{ width: '6.5rem', flex: 'none', textAlign: 'right' }}>{betragText(b.positionen[0]?.betrag ?? 0)}</Text>)}
-              {!eine && <Button design="Transparent" icon="decline" tooltip="Position entfernen" accessibleName={`Position ${i + 1} entfernen`} onClick={() => upd((x) => ({ ...x, art: 'hand', positionen: x.positionen.filter((_, j) => j !== i) }))} />}
-            </div>
-            {p.gkonto && !konten.some((x) => x.konto === p.gkonto && x.aktiv) && <ObjectStatus state="Negative" showDefaultIcon>{konten.some((x) => x.konto === p.gkonto) ? 'nicht in Verwendung' : 'nicht im Kontenstamm'}</ObjectStatus>}
-            {!eine && <Input accessibleName={`Text Position ${i + 1}`} value={p.text ?? ''} placeholder="Text der Position" maxlength={60} style={{ width: '100%' }} onInput={(e) => updPos(i, { text: e.target.value })} />}
+            <PositionFelder nr={i + 1} konten={konten} ohne={im.konto} wert={p} mehrere={!eine} betragFest={i > 0 ? undefined : betragText(b.positionen[0]?.betrag ?? 0)}
+                            onChange={(x) => updPos(i, x)} onEntfernen={() => upd((x) => ({ ...x, art: 'hand', positionen: x.positionen.filter((_, j) => j !== i) }))} />
             {i > 0 && p.abzug && <Text className="fi-n__leise">{abzugText(r.betrag, b.positionen, i, betragText)}</Text>}
             {(p.rgnr || rechnungsKonto(p.gkonto)) && !(eine && gleich.some((x) => x.rgnr_txt === p.rgnr)) && (
               <AuswahlBox eintraege={eintraege(p.rgnr)} wert={p.rgnr} max={60} placeholder="Hallenrechnung suchen (Nummer oder Name)" style={{ width: '100%' }} onWaehle={(k) => updPos(i, { rgnr: k })} />

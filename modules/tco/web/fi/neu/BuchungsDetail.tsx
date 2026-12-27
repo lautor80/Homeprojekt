@@ -10,18 +10,18 @@ import { AuszugLinks, BelegVorschau, type BuchungInfo } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { useAuszuegeGespeichert } from '../auszug';
 import { F, rechnungsKonto, type FehlendeBuchung, type OffeneRechnung, type RgStand, type Zeile } from '../typen';
-import { belegFehlt, gegenkontenVon, rechnungenSortiert, rechnungenVon, rechnungFehlt } from './regeln';
+import { belegFehlt, gegenkontenVon, kontierungFehlt, rechnungenSortiert, rechnungenVon, rechnungFehlt } from './regeln';
 import { Betrag, GegenkontenAngabe, KeinBelegDialog, mitSperre, type KeinBelegZiel } from './teile';
 
 export interface DetailAktionen {
-  zuordnen: (z: Zeile) => void; belege: (z: Zeile) => void; frueher: (z: Zeile) => void; projekt: (z: Zeile) => void;
+  zuordnen: (z: Zeile) => void; belege: (z: Zeile) => void; frueher: (z: Zeile) => void; projekt: (z: Zeile) => void; kontierung: (z: Zeile) => void;
   storno: (z: Zeile) => void; tkonten: (z: Zeile) => void; notizen: (z: Zeile) => void; rechnung: (rg: string) => void;
 }
 
 /** Seitenbereich der neuen Ansicht: alles zur gewählten Buchung – Beleg, Rechnung, Notiz, Projekt, Storno */
-export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, gesperrt, paperless, paperlessUrl, aktionen, onChanged, onWarnung }: {
+export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, kontieren, gesperrt, paperless, paperlessUrl, aktionen, onChanged, onWarnung }: {
   z: Zeile; /** Buchungen desselben Sammelbelegs */ ziele: string[]; stand: Record<string, RgStand>; rechnungen: OffeneRechnung[];
-  buchen: boolean; storno: boolean; gesperrt: boolean; paperless: boolean; paperlessUrl: string | null; aktionen: DetailAktionen; onChanged: () => void; onWarnung: (t: string) => void;
+  buchen: boolean; storno: boolean; kontieren: boolean; gesperrt: boolean; paperless: boolean; paperlessUrl: string | null; aktionen: DetailAktionen; onChanged: () => void; onWarnung: (t: string) => void;
 }) {
   const [info, setInfo] = useState<BuchungInfo | null>(null);
   const [fehlend, setFehlend] = useState<{ buchung: FehlendeBuchung | null; hinweis: string | null } | null>(null);
@@ -115,6 +115,7 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
   ) : null;
 
   const rgs = rechnungenVon(z);
+  const kontierbar = kontieren && !z.storniert && !z.stornoZu && !gesperrt;
   return (
     <>
       <div className="fi-n__kopf">
@@ -124,6 +125,13 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
       {z.storniert && <ObjectStatus state="Negative" showDefaultIcon>storniert durch {z.storniert}</ObjectStatus>}
       {z.stornoZu && <ObjectStatus state="Critical" showDefaultIcon>Storno zu {z.stornoZu}</ObjectStatus>}
+      {kontierungFehlt(z) && (
+        <div className="fi-n__treffer">
+          <span><b>Kontierung unvollständig:</b> {eur(Math.abs(z.rest!))} stehen auf keinem Gegenkonto, Soll und Haben sind nicht gleich.</span>
+          {gesperrt && <span className="fi-n__leise">Die Periode ist abgeschlossen.</span>}
+          {kontierbar && <div className="fi-n__knoepfe"><Button design="Emphasized" onClick={() => aktionen.kontierung(z)}>Kontierung ergänzen</Button></div>}
+        </div>
+      )}
       {belegTeil && (buchen && paperless ? <AblageFlaeche ziel={ziel}>{belegTeil}</AblageFlaeche> : belegTeil)}
       {buchen && rechnungFehlt(z) && (
         <div className="fi-n__feld">
@@ -135,7 +143,7 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ge
       )}
       <dl className="fi-n__angaben">
         <dt>{gegenkontenVon(z).length > 1 ? 'Gegenkonten' : 'Gegenkonto'}</dt>
-        <dd><GegenkontenAngabe z={z} /></dd>
+        <dd><GegenkontenAngabe z={z} />{kontierbar && <Link onClick={() => aktionen.kontierung(z)}>Kontierung ändern</Link>}</dd>
         {auszuege.length > 0 && <><dt>{auszuege.length === 1 ? 'Kontoauszug' : 'Kontoauszüge'}</dt><dd><AuszugLinks auszuege={auszuege} /></dd></>}
         {posten.length > 0 && <><dt>Laut Anlage</dt><dd>{posten.map((p, i) => <div key={i} className="fi-n__angabe-teil"><span>{p.text}{p.anzahl ? ` (${p.anzahl})` : ''}</span><span className="fi-n__zahlen">{eur(p.betrag)}</span></div>)}</dd></>}
         {rgs.length > 0 && <><dt>{rgs.length === 1 ? 'Rechnung' : 'Rechnungen'}</dt>

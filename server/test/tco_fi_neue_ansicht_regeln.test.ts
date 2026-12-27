@@ -22,6 +22,11 @@ test('Filter: ohne Beleg ohne Stornos und „Kein Beleg nötig“; Rechnung fehl
   assert.deepEqual(nrn('mit'), ['5', '6']);
 });
 
+test('Filter „Kontierung unvollständig“: Soll ≠ Haben, keine Sammelposition', () => {
+  const k = [zeile({ internenr: '1', rest: 0 }), zeile({ internenr: '2', rest: -87.52 }), zeile({ internenr: null, sammel: 3, rest: 0 }), zeile({ internenr: '4' })];
+  assert.deepEqual(filtern(k, 'kontierung', '', {}).map((z) => z.internenr), ['2']);
+});
+
 test('Suche: Text, Rechnungsnummer, Betrag in mehreren Schreibweisen, alle Wörter', () => {
   for (const s of ['huber 1243,18', '1.243,18', '1243.18', '-1243,18', '752 getränke']) assert.ok(nrn('alle', s).includes('1'), s);
   assert.deepEqual(nrn('alle', '2026_128'), ['5']);

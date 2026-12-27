@@ -6,7 +6,7 @@ apps: /tco/fi
 fuer: Kassenwart
 stand: 2026-12-27
 ---
-In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen stornieren. Jede Buchung bleibt unveränderlich – korrigiert wird nur über ein Storno.
+In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen korrigieren. Konto, Datum und Betrag einer Buchung bleiben unverändert: Sie korrigierst du nur über ein Storno. Die Gegenkonten kannst du mit eigenem Recht über **Kontierung ändern** anpassen.
 
 Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
@@ -21,10 +21,10 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 | Kopf rechts | die Knöpfe **Neue Ansicht**, **Importieren**, **Manuelle Buchung**, **Kassensturz**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Kontoblätter**, **Perioden**, **Trefferqualität**, **Automatik**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
 | Kopf links | Auswahl von **Buchungszeitraum** und **Konto**, Knopf **Go** |
 | Kopf ganz rechts | **Jahresanfang** und **Saldo aktuell** bei Geldkonten, sonst **Summe im Zeitraum** |
-| Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen**, Umschalter **Liste / T-Konten** |
+| Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen** (und **Kontierung unvollständig**, wenn es solche Buchungen gibt), Umschalter **Liste / T-Konten** |
 | Tabelle | je Tag eine Gruppe mit Tagessaldo, darunter die Buchungen des Tages |
 
-Welche Knöpfe du siehst, hängt von deinen Rechten ab: Buchen, Stornieren, Geldkonto tauschen und Perioden abschließen sind jeweils eigene Rechte. Bankimport und manuelle Buchung lassen sich außerdem in den Einstellungen abschalten.
+Welche Knöpfe du siehst, hängt von deinen Rechten ab: Buchen, Stornieren, Kontierung ändern, Geldkonto tauschen und Perioden abschließen sind jeweils eigene Rechte. Bankimport und manuelle Buchung lassen sich außerdem in den Einstellungen abschalten.
 
 Mit **Neue Ansicht** im Kopf schaltest du auf die neue Darstellung um (nächster Abschnitt). Alle weiteren Abschnitte beschreiben die bisherige Ansicht; Dialoge und Buchungsregeln sind in beiden gleich.
 
@@ -50,6 +50,7 @@ Eine grüne Null heißt: nichts zu tun. Bankumsätze erscheinen nur, wenn ein Ko
 - **Suchfeld**: sucht im angezeigten Zeitraum nach Text, Betrag (z. B. „243,18“), Konto, Belegnummer, Rechnungsnummer, Projekt und letzter Notiz.
 - **Konto** und **Zeitraum** wirken sofort, einen Knopf **Go** gibt es hier nicht. Mit den Pfeilen gehst du einen Monat zurück oder vor.
 - **Alle**, **Ohne Beleg**, **Rechnung offen**, **Mit Beleg**: **Rechnung offen** zeigt Zahlungseingänge, denen noch eine Hallenrechnung fehlt oder deren Rechnung erst teilweise bezahlt ist.
+- **Kontierung unvollständig**: zeigt Buchungen im gewählten Zeitraum, bei denen Soll und Haben nicht gleich hoch sind. In der Liste steht dort, wie viel noch **offen** ist. So korrigierst du sie: siehe **Kontierung ändern** weiter unten.
 - Beträge tragen ein Vorzeichen: **+** Geld kommt herein, **−** Geld geht hinaus.
 
 ### Buchung im Seitenbereich
@@ -199,6 +200,7 @@ Am Rechner stehen die Aktionen als Symbole am Ende jeder Zeile. Fahre mit der Ma
 | **Beleg einer früheren Zahlung übernehmen** | für wiederkehrende Zahlungen ohne eigenen Beleg (Telefon, Strom, Versicherung): verknüpft den Beleg einer früheren Buchung desselben Gegenkontos, z. B. den Vertrag |
 | **Notizen** | Notizen zur Buchung lesen und schreiben (als Symbol nur, wenn die Spalte Notiz ausgeblendet ist) |
 | **Mit Projekt verknüpfen** / **Projekt ändern** | ordnet die Buchung einem Projekt aus dem Haushaltsplan zu |
+| **Kontierung ändern** | Gegenkonten ergänzen, tauschen oder Beträge neu verteilen (eigenes Recht) |
 | **Stornieren** | erzeugt eine Gegenbuchung; gesperrt, wenn die Buchung schon storniert, selbst ein Storno oder ihre Periode abgeschlossen ist |
 
 **Beleg zuordnen** und **Belege anzeigen** findest du in der Spalte **Belege**. Auf Handy und Tablet hochkant stehen sie als Knöpfe unten in der Karte, die übrigen Aktionen im Menü **…** (siehe „Auf dem Handy“).
@@ -220,6 +222,26 @@ Notizen sind kurze Vermerke zur Buchung (höchstens 255 Zeichen), z. B. „Rück
 2. Suche das **Projekt** und klicke auf **Verknüpfen**.
 
 Die Zahlung erscheint dann im Projekt unter „Zahlungen und Rechnungen“ und im Projektbericht. Die Verknüpfung gilt für die ganze Buchung. Mit **Verknüpfung lösen** nimmst du sie zurück. Mehr dazu in [Haushalt und Projekte](kapitel:tco-haushalt-projekte).
+
+### Kontierung ändern
+
+Damit ergänzt du Gegenkonten an einer gebuchten Buchung, tauschst ein falsches Gegenkonto oder verteilst die Beträge neu. Ein Storno brauchst du dafür nicht. Du siehst die Funktion nur mit dem Recht *Kontierung gebuchter FI-Belege ändern*.
+
+![Dialog „Kontierung ändern“: links die Positionen mit Gegenkonto, Betrag und Text, rechts der Beleg, unten der offene Rest (Testdaten)](bilder/fi-kontierung.png)
+
+1. Öffne die Buchung und wähle beim Gegenkonto **Kontierung ändern**. Ist die Buchung unvollständig, steht dort **Kontierung ergänzen**. In der bisherigen Ansicht findest du **Kontierung ändern** in den Aktionen der Zeile.
+2. Ändere Gegenkonto, Betrag oder Text. **Weitere Position** fügt ein Gegenkonto hinzu und schlägt den offenen Rest als Betrag vor. Das Kreuz entfernt eine Position.
+3. Unten links steht, wie viel noch **offen** oder **zu viel verteilt** ist. Erst bei **Soll = Haben** kannst du speichern.
+4. Trage den **Grund** ein. Er ist Pflicht.
+5. Klicke auf **Speichern**.
+
+Beträge gibst du ohne Vorzeichen ein. Ein Minus steht nur vor Teilen, die gegen die Buchung laufen, z. B. einer Gebühr.
+
+**Was fest bleibt:** Datum, Betrag, Belegnummer und Geldkonto. Auch Positionen mit einer Hallenrechnung oder einer Zuwendungsbestätigung sind fest; die übrigen Positionen kannst du ändern. Ein Geldkonto lässt sich nicht als Gegenkonto wählen.
+
+**Was gesperrt ist:** Buchungen in abgeschlossenen Perioden, stornierte Buchungen und Stornos, Umbuchungen zwischen Geldkonten, Sollstellungen, Rücklastschriften und Online-Zahlungen (SumUp). Der Dialog nennt den Grund.
+
+> Der Grund steht danach als Notiz an der Buchung. Alte und neue Werte mit Name und Zeitpunkt findest du in der **Änderungshistorie**.
 
 ### Stornieren
 
@@ -480,7 +502,7 @@ Für den seltenen Fall, dass Buchungen auf dem falschen Geldkonto gelandet sind 
 3. Markiere die Belege (oder **alle markieren**) und gib das **Neue Geldkonto** ein.
 4. Klicke auf **… Beleg(e) auf Konto … umkontieren**.
 
-> Das ist die einzige Änderung an gebuchten Belegen ohne Storno und ohne Änderungsbeleg. Betrag, Datum, Text und Gegenkonto bleiben, die Bestände beider Konten ändern sich. Belege in abgeschlossenen Perioden lassen sich nicht markieren.
+> Anders als bei **Kontierung ändern** entsteht hier kein Änderungsbeleg. Betrag, Datum, Text und Gegenkonto bleiben, die Bestände beider Konten ändern sich. Belege in abgeschlossenen Perioden lassen sich nicht markieren.
 
 ## Trefferqualität der Vorschläge
 
@@ -623,7 +645,7 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 ### Manuelle Buchung
 - **So geht es:** **Manuelle Buchung** → Konto → Karten erfassen (**Weitere Buchung**, **Kopieren**, **Entfernen**, **Aufteilen**) → **Erfasste Buchungen buchen**.
 - **Wer darf:** wie Importieren; nur Konten, die in den Einstellungen dafür freigegeben sind.
-- **Danach:** Die Buchungen sind unveränderlich; Fehler korrigierst du per Storno.
+- **Danach:** Falsche Gegenkonten korrigierst du mit **Kontierung ändern**, falsches Datum oder falschen Betrag per Storno.
 
 ### Kassensturz
 - **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen, mit −/+ zählen bzw. den Vorschlag der letzten Zählung ändern (oder **Nur Summe eingeben**, **Liste leeren**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
@@ -670,6 +692,11 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Wer darf:** wie Importieren.
 - **Danach:** Die Zahlung zählt im Projekt unter „Zahlungen und Rechnungen“ und im Projektbericht.
 
+### Kontierung ändern
+- **So geht es:** Buchung öffnen → **Kontierung ändern** bzw. **Kontierung ergänzen** → Positionen anpassen, bis **Soll = Haben** erscheint → **Grund** → **Speichern**.
+- **Wer darf:** nur mit dem Recht *Kontierung gebuchter FI-Belege ändern*; nicht in abgeschlossenen Perioden.
+- **Danach:** Auswertungen, Haushaltsplan und Jahresabschluss rechnen mit den neuen Gegenkonten. Der Grund steht als Notiz an der Buchung, alte und neue Werte in der Änderungshistorie.
+
 ### Stornieren
 - **So geht es:** **Stornieren** → **Stornogrund** → **Stornieren**.
 - **Wer darf:** Kassenwart mit *FI-Belege stornieren*; nicht in abgeschlossenen Perioden.
@@ -698,7 +725,8 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 ## Gut zu wissen
 
 - Die Buchhaltung ist eine Einnahmen-Ausgaben-Rechnung. Gebucht wird, wenn das Geld fließt.
-- Buchungen sind unveränderlich. Falsches Konto oder falscher Betrag: stornieren und neu buchen.
+- Falsches Gegenkonto oder fehlende Aufteilung: **Kontierung ändern**. Falsches Datum oder falscher Gesamtbetrag: stornieren und neu buchen.
+- Soll und Haben müssen immer gleich hoch sein. Bankimport, manuelle Buchung und **Kontierung ändern** speichern sonst nicht. Nur aus SAP übernommene Buchungen werden nicht geprüft; Abweichungen zeigt der Filter **Kontierung unvollständig**.
 - Welche Konten der Bankimport vorschlägt, regelt die Kontenfindung in den Einstellungen; die Konten selbst pflegst du in [Konten und Produkte](kapitel:tco-konten-produkte).
 - Belege, die keiner Buchung zugeordnet sind, findest du auch im Arbeitsvorrat.
 - Der nächtliche Abruf ist der Job **Kontoumsätze abrufen (FinTS)** (täglich 6:30 Uhr, unter Administration → System → Jobs). Er läuft nur, wenn die PIN gespeichert ist. Verlangt die Bank eine Freigabe, scheitert er mit Hinweis – dann einmal **Von der Bank abrufen** und freigeben.
@@ -709,6 +737,8 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 | --- | --- |
 | Eine Zahlung wird keiner Rechnung zugeordnet. | Der Verwendungszweck enthält keine Rechnungsnummer und der Betrag passt nicht. Wähle im Bankimport **Hallenrechnung wählen …** oder nachträglich in der Spalte **Rechnung** **Rechnung zuordnen …**. |
 | Der Saldo stimmt nicht mit der Bank überein. | Im Bankimport auf **Differenz zur Bank** achten und **Bereits gebuchte Umsätze einblenden**. Prüfe sonst den Jahresanfangsbestand im Kontenstamm. |
+| **Kontierung ändern** fehlt. | Dir fehlt das Recht, die Funktion ist abgeschaltet, die Buchung ist storniert oder ihre Periode ist abgeschlossen. |
+| **Speichern** bei **Kontierung ändern** ist grau. | Der Betrag ist noch nicht ganz verteilt, ein Gegenkonto oder Betrag ist leer, oder der Grund fehlt. |
 | **Stornieren** ist grau. | Die Buchung ist schon storniert, selbst ein Storno oder ihre Periode ist abgeschlossen. |
 | Knöpfe wie **Importieren** oder **Manuelle Buchung** fehlen. | Dir fehlt das Recht zum Buchen, oder die Funktion ist in den Einstellungen abgeschaltet. |
 | Der Knopf **Kassensturz** fehlt. | Dir fehlt das Recht zum Buchen, oder unter **Kasse und Konten ohne Bankdatei** ist kein Kassenkonto (Geldkonto) freigegeben. |

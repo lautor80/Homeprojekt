@@ -18,15 +18,15 @@ export async function abgeschlossenBis(db: Db): Promise<string | null> {
 }
 
 /** Vorabprüfung beim Buchen/Stornieren: Daten (JJJJ-MM-TT) in abgeschlossenen Perioden → verständliche Meldung */
-export async function periodenPruefen(db: Db, daten: string[], was: 'buchen' | 'stornieren') {
+export async function periodenPruefen(db: Db, daten: string[], was: 'buchen' | 'stornieren' | 'ändern') {
   const paare = [...new Set(daten.map((d) => d.slice(0, 7)))];
   if (!paare.length) return;
   const zu = await db`select jahr, monat from tco.fiperioden
                        where (jahr::text || '-' || lpad(monat::text, 2, '0')) = any(${paare}) order by jahr, monat`;
   if (!zu.length) return;
   const liste = zu.map((r) => text(Number(r.jahr), Number(r.monat))).join(', ');
-  throw new BusinessError(was === 'stornieren'
-    ? `Die Buchung liegt in der abgeschlossenen Periode ${liste} und kann nicht mehr storniert werden.`
+  throw new BusinessError(was !== 'buchen'
+    ? `Die Buchung liegt in der abgeschlossenen Periode ${liste} und kann nicht mehr ${was === 'stornieren' ? 'storniert' : 'geändert'} werden.`
     : `Periode ${liste} ist abgeschlossen – bitte ein Buchungsdatum in einer offenen Periode wählen.`);
 }
 
