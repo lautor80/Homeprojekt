@@ -80,6 +80,8 @@ test('Zehnerkarte bestellen: Gutschein BESTELLT, Rechnung im Hintergrund, GiroCo
   const g = r.body.gekauft[0];
   karte = g.id;
   assert.deepEqual([g.status, g.code, g.rgnr], ['BESTELLT', null, rgKarte]);
+  // die Verwaltung sieht, wer gekauft hat
+  assert.equal((await admin('GET', G)).body.gutscheine.find((x: { id: number }) => x.id === karte).kaeufer, 'gs-gustav');
   assert.deepEqual(await rg(rgKarte), { status: '3', betrag: 120, zahlart: 'UEBERWEISUNG', adrnr: GUSTAV });
   const [p] = await sql`select erloeskonto, preis::float8 as preis, description from tco.rgpos where rgnr_txt = ${rgKarte}`;
   assert.deepEqual([p.erloeskonto, p.preis], ['8012', 120]);

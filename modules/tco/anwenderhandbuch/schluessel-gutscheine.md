@@ -58,7 +58,7 @@ Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink 
 
 ## Gutscheine und Zehnerkarten
 
-Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgutscheine, Einlösen an der Theke); Suche nach Nummer, Inhaber, für, von. Kennzahlen zeigen das offene Guthaben und die offenen Stunden – das, was der Verein noch einlösen muss.
+Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgutscheine, Einlösen an der Theke); Suche nach Nummer, Inhaber, Käufer, für, von. Kennzahlen zeigen das offene Guthaben und die offenen Stunden – das, was der Verein noch einlösen muss.
 
 ![Dialog „Gutschein ausstellen“: Wert, Verkaufspreis, für und von, Widmung, Gültigkeit, Erlöskonto, Zahlung und Person](bilder/gutschein-ausstellen.png)
 
@@ -66,6 +66,7 @@ Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgut
 | --- | --- |
 | **Nummer** | – |
 | **Für / Inhaber** | Beschenkter bzw. zugeordnete Person |
+| **Käufer** | wer online gekauft oder bestellt hat, mit Zahlweg; bei von der Verwaltung ausgestellten die Angabe **Von** vom Gutschein, sonst wer ausgestellt hat |
 | **Wert**, **Rest** | Wert bzw. Stunden und was noch übrig ist |
 | **Preis** | Verkaufspreis (0 = verschenkt) |
 | **Gültig bis** | – |

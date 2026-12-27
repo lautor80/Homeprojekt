@@ -30,12 +30,16 @@ export interface Gutschein {
   verbraucht: number; rest: number;
   /** Bestellung mit Überweisung: Rechnung im Hintergrund */
   rgnr: string | null;
+  /** wer gekauft hat: Portal-Benutzer des Online-Kaufs bzw. der Bestellung, sonst der Kunde der Rechnung; leer bei von der Verwaltung ausgestellten */
+  kaeufer: string | null;
 }
 
 const SQL = (db: Db) => db`
   g.id, g.nummer, g.art, g.wert::float8 as wert, g.preis::float8 as preis, g.fuer, g.von, g.widmung, g.gueltig_bis::text as gueltig_bis, g.status, g.adrnr, g.inhaber, g.konto,
   g.bezahlt_am::text as bezahlt_am, g.zahlart, g.ausgestellt_am, g.ausgestellt_von, g.eingeloest_am, g.rgnr_txt,
-  coalesce((select sum(b.menge) from tco.gs_bewegungen b where b.gutschein_id = g.id), 0)::float8 as verbraucht`;
+  coalesce((select sum(b.menge) from tco.gs_bewegungen b where b.gutschein_id = g.id), 0)::float8 as verbraucht,
+  coalesce((select nullif(trim(u.display_name), '') from core.users u where u.id = g.kaeufer_id),
+           (select nullif(trim(k.kunde), '') from tco.rgkopf k where k.rgnr_txt = g.rgnr_txt)) as kaeufer`;
 const aus = (r: Record<string, any>): Gutschein => {
   const wert = Number(r.wert), verbraucht = cent(Number(r.verbraucht));
   return {
@@ -43,7 +47,7 @@ const aus = (r: Record<string, any>): Gutschein => {
     gueltig_bis: r.gueltig_bis, abgelaufen: r.gueltig_bis < heute(), status: r.status, status_text: STATUS_TEXT[r.status as Status], adrnr: r.adrnr ?? null, inhaber: r.inhaber ?? null,
     konto: r.konto, bezahlt_am: r.bezahlt_am ?? null, zahlart: r.zahlart ?? null, ausgestellt_am: new Date(r.ausgestellt_am).toISOString(), ausgestellt_von: r.ausgestellt_von ?? null,
     eingeloest_am: r.eingeloest_am ? new Date(r.eingeloest_am).toISOString() : null, verbraucht, rest: cent(wert - verbraucht),
-    rgnr: (r.rgnr_txt as string | null) ?? null,
+    rgnr: (r.rgnr_txt as string | null) ?? null, kaeufer: (r.kaeufer as string | null) ?? null,
   };
 };
 

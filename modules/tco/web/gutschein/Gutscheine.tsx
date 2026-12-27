@@ -56,7 +56,7 @@ export function Gutscheine() {
   }), (r) => { setNeu(null); setPdf({ id: r.id, titel: r.nummer }); });
 
   const worte = suche.toLowerCase().split(/\s+/).filter(Boolean);
-  const liste = (d?.gutscheine ?? []).filter((g) => worte.every((w) => `${g.nummer} ${g.inhaber ?? ''} ${g.fuer ?? ''} ${g.von ?? ''}`.toLowerCase().includes(w)));
+  const liste = (d?.gutscheine ?? []).filter((g) => worte.every((w) => `${g.nummer} ${g.inhaber ?? ''} ${g.fuer ?? ''} ${g.von ?? ''} ${g.kaeufer ?? ''}`.toLowerCase().includes(w)));
   // Bestand (Backlog): offenes Guthaben ohne Bestellungen, Abgelaufene und Stornierte – Regeln in server/gutschein/regeln.ts
   const b = bestand(d?.gutscheine ?? []);
   const std = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 2 })} Std.`;
@@ -70,7 +70,7 @@ export function Gutscheine() {
              </> : undefined}
              header={d ? (
                <Filters>
-                 <Filter label="Suche" width="16rem"><Input style={{ width: '100%' }} placeholder="Nummer, Inhaber, für, von" value={suche} showClearIcon onInput={(x) => setSuche(x.target.value)} /></Filter>
+                 <Filter label="Suche" width="16rem"><Input style={{ width: '100%' }} placeholder="Nummer, Inhaber, Käufer, für, von" value={suche} showClearIcon onInput={(x) => setSuche(x.target.value)} /></Filter>
                  <HeaderKpi label={`Offenes Guthaben (${b.gutscheine} Gutscheine)`} value={eur(b.euro)} />
                  <HeaderKpi label={`Offene Stunden (${b.karten} Karten)`} value={std(b.stunden)} />
                  {b.nichtEingeloest.anzahl > 0 && <HeaderKpi label={`davon noch nicht eingelöst (${b.nichtEingeloest.anzahl})`}
@@ -88,12 +88,13 @@ export function Gutscheine() {
             {liste.length === 0 ? <Empty>{d.gutscheine.length ? 'Kein Gutschein zu dieser Suche.' : 'Noch kein Gutschein ausgestellt.'}</Empty> : (
               <div className="hh-roll">
                 <table className="hh-tab">
-                  <thead><tr><th>Nummer</th><th>Für / Inhaber</th><th className="z">Wert</th><th className="z">Rest</th><th className="z">Preis</th><th>Gültig bis</th><th>Stand</th><th /></tr></thead>
+                  <thead><tr><th>Nummer</th><th>Für / Inhaber</th><th>Käufer</th><th className="z">Wert</th><th className="z">Rest</th><th className="z">Preis</th><th>Gültig bis</th><th>Stand</th><th /></tr></thead>
                   <tbody>
                     {liste.map((g) => (
                       <tr key={g.id} className="as-klick" title="Verbrauch und Einzelheiten anzeigen" onClick={() => oeffnen(g.id)}>
                         <td className="name"><b>{g.nummer}</b><small>{g.art_text} · {dat(g.ausgestellt_am.slice(0, 10))}</small></td>
                         <td className="name">{g.inhaber ?? g.fuer ?? '–'}{g.inhaber && g.fuer && g.fuer !== g.inhaber ? <small>für {g.fuer}</small> : g.von ? <small>von {g.von}</small> : null}</td>
+                        <td className="name">{g.kaeufer ?? g.von ?? '–'}{g.kaeufer ? <small>{ZAHLART_TEXT[g.zahlart ?? ''] ?? 'gekauft'}</small> : g.von ? <small>laut Gutschein („Von“)</small> : g.ausgestellt_von ? <small>ausgestellt von {g.ausgestellt_von}</small> : null}</td>
                         <td className="z">{menge(g.art, g.wert)}</td><td className="z"><b>{menge(g.art, g.rest)}</b></td>
                         <td className="z">{eur(g.preis)}<small>{g.bezahlt_am ? `bezahlt ${dat(g.bezahlt_am)}` : 'nicht als bezahlt vermerkt'}</small></td>
                         <td>{dat(g.gueltig_bis)}</td>
@@ -171,7 +172,7 @@ export function Gutscheine() {
             </MessageStrip>
           )}
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
-            {[offen.fuer && `für ${offen.fuer}`, offen.von && `von ${offen.von}`, `Erlöskonto ${offen.konto}`, offen.bezahlt_am ? `bezahlt am ${dat(offen.bezahlt_am)} (${ZAHLART_TEXT[offen.zahlart ?? ''] ?? '–'})` : 'Zahlung nicht vermerkt'].filter(Boolean).join(' · ')}
+            {[offen.kaeufer && `Käufer ${offen.kaeufer}`, offen.fuer && `für ${offen.fuer}`, offen.von && `von ${offen.von}`, `Erlöskonto ${offen.konto}`, offen.bezahlt_am ? `bezahlt am ${dat(offen.bezahlt_am)} (${ZAHLART_TEXT[offen.zahlart ?? ''] ?? '–'})` : 'Zahlung nicht vermerkt'].filter(Boolean).join(' · ')}
           </Text>
           {d.pflege && offen.status !== 'STORNIERT' && offen.status !== 'BESTELLT' && (
             <div className="hh-leiste" style={{ alignItems: 'flex-end' }}>
