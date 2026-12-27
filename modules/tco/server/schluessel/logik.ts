@@ -27,7 +27,7 @@ export const P_SCHL = { display: 'tco.schluessel:display', edit: 'tco.schluessel
 
 export const AKTIONEN: Record<string, string> = {
   ANGELEGT: 'Angelegt', RECHNUNG: 'Hallenrechnung', QUITTUNG: 'Quittung', EMPFANG: 'Empfang bestätigt', BELEG: 'Beleg', MAIL: 'E-Mail',
-  STORNO: 'Storno', IMPORT: 'Übernahme', BUCHUNG: 'FI-Buchung', LINK: 'Quittungslink',
+  STORNO: 'Storno', IMPORT: 'Übernahme', BUCHUNG: 'FI-Buchung', LINK: 'Quittungslink', INHABER: 'Inhaberwechsel',
 };
 
 export interface Mail { an: string; betreff: string; text: string; objekt: string; vorgang_id: number }
@@ -303,6 +303,37 @@ export async function stornieren(tx: Db, id: number, grund: string, ich: Ich): P
   await protokoll(tx, id, ich, 'STORNO', grund.trim());
   await bestandAbleiten(tx, v.adrnr);
   return { text: `${v.nummer} storniert.`, hinweise };
+}
+
+// ---------------------------------------------------------------- Inhaberwechsel
+
+/**
+ * Schlüssel geht auf eine andere Person über (z. B. in der Familie): Die Ausgabe bleibt derselbe Vorgang, nur der Inhaber
+ * wechselt – mit Begründung im Protokoll und Änderungsbeleg. Rechnung, FI-Buchung, Pfand und Beleg bleiben, wie sie sind;
+ * die Rückgabe läuft später über den neuen Inhaber. Nur für einen ausgegebenen Schlüssel (letzter Vorgang der Person).
+ */
+export async function inhaberAendern(tx: Db, id: number, e: { adrnr: string; grund: string }, ich: Ich): Promise<{ text: string; hinweise: string[] }> {
+  const [v] = await tx`select * from tco.schluessel_vorgang where id = ${id} for update`;
+  if (!v) throw new BusinessError('Vorgang nicht gefunden.', 404);
+  if (v.art !== 'AUSGABE' || v.status === 'STORNIERT') throw new BusinessError('Der Inhaber lässt sich nur an einer gültigen Ausgabe ändern.');
+  const [letzter] = await tx`select id from tco.schluessel_vorgang where adrnr = ${v.adrnr} and status <> 'STORNIERT' order by datum desc, id desc limit 1`;
+  if (letzter?.id !== id) throw new BusinessError(`${v.person} hat diesen Schlüssel nicht mehr – der Inhaber lässt sich nur am ausgegebenen Schlüssel ändern.`);
+  if (!e.grund.trim()) throw new BusinessError('Bitte kurz begründen, warum der Schlüssel den Inhaber wechselt.');
+  if (e.adrnr === v.adrnr) throw new BusinessError(`${v.person} ist bereits der Inhaber.`);
+  const k = await kandidatLesen(tx, personKey(e.adrnr));
+  const s = await bestandLesen(tx, e.adrnr);
+  if (s?.ausgabe && !s.ruecknahme) throw new BusinessError(`${k.name} hat seit ${dat(s.ausgabe)} bereits einen Hallenschlüssel – je Person ist nur ein Schlüssel vorgesehen.`);
+  // spätere Vorgänge der neuen Person (z. B. eine Rückgabe nach diesem Datum) würden den Schlüssel sofort als zurückgegeben zeigen
+  const [spaeter] = await tx`select nummer from tco.schluessel_vorgang where adrnr = ${e.adrnr} and status <> 'STORNIERT' and (datum > ${v.datum} or (datum = ${v.datum} and id > ${id})) limit 1`;
+  if (spaeter) throw new BusinessError(`${k.name} hat einen späteren Vorgang (${spaeter.nummer}) – bitte den Schlüssel dort zurücknehmen und neu ausgeben.`);
+  await tx`update tco.schluessel_vorgang set adrnr = ${e.adrnr}, person = ${k.name} where id = ${id}`;
+  await protokoll(tx, id, ich, 'INHABER', `Schlüssel von ${v.person} auf ${k.name} übergegangen: ${e.grund.trim()}`);
+  await bestandAbleiten(tx, v.adrnr);
+  await bestandAbleiten(tx, e.adrnr);
+  const hinweise: string[] = [];
+  if (v.rgnr) hinweise.push(`Das Pfand steht weiter in Rechnung ${v.rgnr} von ${v.person}.`);
+  if (v.status === 'WARTET') hinweise.push(`Die Quittung steht noch aus – den Quittungslink bitte an ${k.name} neu senden.`);
+  return { text: `${v.nummer}: Schlüssel von ${v.person} auf ${k.name} übergegangen.`, hinweise };
 }
 
 // ---------------------------------------------------------------- E-Mails
