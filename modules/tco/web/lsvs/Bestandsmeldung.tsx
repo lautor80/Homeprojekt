@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Button, CheckBox, DatePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, Panel, Select, Tab, TabContainer, Text,
@@ -20,6 +20,8 @@ import { AblageSymbol, dateienLesen } from '../vorstand/AnlageAblage';
 const L = `${TCO}/lsvs`;
 /** Einstieg ins LSVSnet – leitet zur Anmeldung weiter (die Anmeldeadresse selbst enthält einen Einmalwert und taugt nicht als Link) */
 const LSVSNET_URL = 'https://lsvs-net.intelliverband.de/';
+/** Adresse eines Dokuments am Lauf – L enthält bereits `/api` */
+const anlageUrl = (id: number) => `${L}/anlagen/${id}`;
 
 interface Summe { m: number; w: number; d: number; gesamt: number }
 interface Vorschau {
@@ -76,6 +78,12 @@ export function Bestandsmeldung() {
   const [laeufe, setLaeufe] = useState<Lauf[]>([]);
   /** Lauf, dessen Dokumente unter der Tabelle stehen; leer = der jüngste */
   const [laufId, setLaufId] = useState<number | null>(null);
+  const rahmen = useRef<HTMLDivElement>(null);
+  /** Büroklammer in der Zeile: Dokumente dieses Laufs unter der Tabelle zeigen und dorthin springen */
+  const dokumenteZeigen = (id: number) => {
+    setLaufId(id);
+    requestAnimationFrame(() => rahmen.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  };
   const [geprueft, setGeprueft] = useState(false);
   const [pdf, setPdf] = useState<{ url: string; titel: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -139,10 +147,13 @@ export function Bestandsmeldung() {
         const l = row.original as Lauf;
         const n = l.anlagen.length;
         if (!n && !darf.erzeugen) return null;
+        // genau ein Dokument: die Büroklammer öffnet es direkt; sonst zeigt sie die Dokumente des Laufs unter der Tabelle
+        const eins = n === 1 ? l.anlagen[0] : null;
         return (
-          <Button design="Transparent" icon="attachment" onClick={() => setLaufId(l.id)}
-                  tooltip={n ? `${n} Dokument${n === 1 ? '' : 'e'}/Link${n === 1 ? '' : 's'} zu Lauf ${l.id} – unter der Tabelle anzeigen` : `Bestätigung des LSVS zu Lauf ${l.id} ablegen`}
-                  accessibleName={`Bestätigung und Dokumente zu Lauf ${l.id}`}>{n || undefined}</Button>
+          <Button design="Transparent" icon="attachment"
+                  onClick={() => (eins ? window.open(anlageUrl(eins.id), '_blank', 'noopener') : dokumenteZeigen(l.id))}
+                  tooltip={eins ? `„${eins.dateiname}“ öffnen` : n ? `${n} Dokumente/Links zu Lauf ${l.id} – unter der Tabelle anzeigen` : `Bestätigung des LSVS zu Lauf ${l.id} ablegen`}
+                  accessibleName={eins ? `Bestätigung zu Lauf ${l.id} öffnen: ${eins.dateiname}` : `Bestätigung und Dokumente zu Lauf ${l.id}`}>{n || undefined}</Button>
         );
       },
     },
@@ -251,7 +262,7 @@ export function Bestandsmeldung() {
             XML-Datei im <Link href={LSVSNET_URL} target="_blank">LSVSnet</Link> unter Bestandserhebung, Schritt 3 hochladen.
           </Text>
           {tab === 'laeufe' && lauf && (
-            <div style={{ marginTop: '1rem', maxWidth: '48rem' }}>
+            <div ref={rahmen} style={{ marginTop: '1rem', maxWidth: '48rem' }}>
               {laeufe.length > 1 && (
                 <FlexBox alignItems="Center" style={{ gap: '0.5rem', marginBottom: '0.5rem' }}>
                   <Label for="lsvs-lauf">Dokumente zu</Label>
@@ -262,7 +273,7 @@ export function Bestandsmeldung() {
               )}
               <AnlagenRahmen titel="Bestätigung des LSVS" ablageTitel={`LSVS-Bestandsmeldung ${lauf.stichtag.slice(0, 4)} (Lauf ${lauf.id})`} leer="Noch keine Bestätigung abgelegt."
                 anlagen={lauf.anlagen.map((a) => ({
-                  key: a.id, name: a.dateiname, href: `/api${L}/anlagen/${a.id}`, link: !!a.url, groesse: a.groesse, symbol: <AblageSymbol a={a} />, info: a.erstellt_von,
+                  key: a.id, name: a.dateiname, href: anlageUrl(a.id), link: !!a.url, groesse: a.groesse, symbol: <AblageSymbol a={a} />, info: a.erstellt_von,
                   entfernen: darf.erzeugen ? async () => { const r = await api.del<{ text: string }>(`${L}/anlagen/${a.id}`); await laeufeLaden(); return r.text; } : null,
                 }))}
                 hochladen={darf.erzeugen ? async (files) => { const r = await api.post<{ text: string }>(`${L}/laeufe/${lauf.id}/anlagen`, { dateien: await dateienLesen(files) }); await laeufeLaden(); return r.text; } : null}

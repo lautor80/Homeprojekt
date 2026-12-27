@@ -41,3 +41,7 @@ test('umgestellte Anwendungen nutzen den Rahmen und keine eigene Ablagefläche',
   const doku = lesen('docs/portal/anlagen.md');
   for (const f of UMGESTELLT) assert.ok(doku.includes(f), `docs/portal/anlagen.md nennt ${f} nicht`);
 });
+
+test('Adressen der Anlagen tragen `/api` nur einmal (Modulkonstanten wie TCO enthalten es schon)', () => {
+  for (const f of UMGESTELLT) assert.doesNotMatch(lesen(f), /`\/api\$\{/, `${f}: „/api“ doppelt vor einer Modulkonstante – der Link führt zu „Nicht gefunden.“`);
+});
