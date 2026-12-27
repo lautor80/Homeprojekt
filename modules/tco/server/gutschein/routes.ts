@@ -7,7 +7,7 @@ import { betragOpt } from '../haushalt/routes.js';
 import { ichLesen } from '../platz/logik.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
-  ZAHLARTEN, ausstellen, einloesen, einstellungLesen, einstellungSichern, gekaufteLesen, gutscheineLesen, gutscheinLesen, meineLesen, personenLesen, stornieren, zahlungVermerken,
+  ZAHLARTEN, ausstellen, einloesen, einstellungLesen, einstellungSichern, gekaufteLesen, gutscheineLesen, gutscheinLesen, meineLesen, personenLesen, stornieren, versandVermerken, zahlungVermerken,
   zehnerkarteProdukt, zuordnen,
 } from './logik.js';
 import { bestellen, rechnungAblegen, stornoMelden, ueberweisung } from './bestellung.js';
@@ -147,6 +147,12 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     const b = z.object({ bezahlt_am: datum.nullable(), zahlart: z.enum(ZAHLARTEN).nullable() }).parse(req.body);
     await change(req, (tx) => zahlungVermerken(tx, id, b), { action: 'GS_ZAHLUNG' });
     return { text: b.bezahlt_am ? 'Zahlung vermerkt.' : 'Vermerk zurückgenommen.' };
+  });
+  app.post('/gutscheine/:id/versand', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ versendet_am: datum.nullable() }).parse(req.body);
+    await change(req, (tx) => versandVermerken(tx, id, b.versendet_am), { action: 'GS_VERSAND' });
+    return { text: b.versendet_am ? 'Als versendet vermerkt.' : 'Versandvermerk zurückgenommen.' };
   });
   app.post('/gutscheine/:id/storno', pflege, async (req) => {
     const { id } = pId.parse(req.params);

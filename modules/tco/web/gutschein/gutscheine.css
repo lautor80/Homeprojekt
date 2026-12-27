@@ -1,0 +1,15 @@
+/* Gutscheine: zweizeilige Zellen und Fortschritt (Status, Balken, Schritte) */
+.gs-zelle { display: block; min-width: 0; white-space: normal; line-height: 1.25; }
+.gs-zelle small { display: block; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
+.gs-zelle--rechts { text-align: right; }
+.gs-fortschritt { display: flex; flex-direction: column; gap: 0.1875rem; width: 100%; max-width: 16rem; min-width: 0; line-height: 1.25; }
+.gs-fortschritt__oben { display: flex; align-items: baseline; gap: 0.5rem; }
+.gs-fortschritt small { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
+.gs-fortschritt__balken { display: block; height: 0.375rem; border-radius: 0.1875rem; background: var(--sapList_BorderColor, #e5e5e5); overflow: hidden; }
+.gs-fortschritt__balken i { display: block; height: 100%; background: var(--sapInformativeElementColor, #0064d9); }
+.gs-fortschritt__balken i.fertig { background: var(--sapPositiveElementColor, #36a41d); }
+.gs-fortschritt__schritte { display: flex; flex-wrap: wrap; gap: 0 0.75rem; font-size: var(--sapFontSmallSize, 0.75rem); }
+.gs-schritt { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--sapContent_LabelColor); white-space: nowrap; }
+.gs-schritt ui5-icon { width: 0.75rem; height: 0.75rem; color: inherit; }
+.gs-schritt--da { color: var(--sapPositiveTextColor, #256f3a); }
+.gs-detail { margin-bottom: 0.75rem; }

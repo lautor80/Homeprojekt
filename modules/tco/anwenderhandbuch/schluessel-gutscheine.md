@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 160
 apps: /tco/hallenschluessel, /tco/gutscheine
 fuer: Hallenwart, Kassenwart
-stand: 2026-12-18
+stand: 2026-12-27
 ---
 Hier verwaltest du, wer einen **Hallenschlüssel** hat – jede Ausgabe und Rückgabe mit Pfand, Quittung und Beleg –, und stellst **Gutscheine** und **Zehnerkarten** aus, die auf der Hallenrechnung verrechnet werden.
 
@@ -58,19 +58,38 @@ Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink 
 
 ## Gutscheine und Zehnerkarten
 
-Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgutscheine, Einlösen an der Theke); Suche nach Nummer, Inhaber, Käufer, für, von. Kennzahlen zeigen das offene Guthaben und die offenen Stunden – das, was der Verein noch einlösen muss.
+Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgutscheine, Einlösen an der Theke); Suche nach Nummer, Inhaber, Käufer, für, von, dazu die Filter **Status** und **Noch offen**. Kennzahlen zeigen das offene Guthaben und die offenen Stunden – das, was der Verein noch einlösen muss – und was **bereits gespielt** ist.
+
+![Gutscheine: je Zeile Status, Balken mit dem gespielten Anteil und die Schritte versendet und gezahlt (Testdaten)](bilder/gutscheine-fortschritt.png)
 
 ![Dialog „Gutschein ausstellen“: Wert, Verkaufspreis, für und von, Widmung, Gültigkeit, Erlöskonto, Zahlung und Person](bilder/gutschein-ausstellen.png)
 
 | Spalte | Inhalt |
 | --- | --- |
-| **Nummer** | – |
+| **Nummer** | Nummer, Art und Tag der Ausstellung |
+| **Fortschritt** | Status, Balken mit dem gespielten Anteil und Haken für **versendet** und **gezahlt** |
 | **Für / Inhaber** | Beschenkter bzw. zugeordnete Person |
 | **Käufer** | wer online gekauft oder bestellt hat, mit Zahlweg; bei von der Verwaltung ausgestellten die Angabe **Von** vom Gutschein, sonst wer ausgestellt hat |
 | **Wert**, **Rest** | Wert bzw. Stunden und was noch übrig ist |
-| **Preis** | Verkaufspreis (0 = verschenkt) |
+| **Preis** | Verkaufspreis (0 = verschenkt), darunter das Zahldatum |
 | **Gültig bis** | – |
-| **Stand** | bestellt, offen, eingelöst, verbraucht, storniert |
+
+### Fortschritt und Status
+
+Jeder Gutschein hat genau einen Status: den am weitesten erreichten Schritt.
+
+| Status | Bedeutung |
+| --- | --- |
+| **Bestellt** | im Portal bestellt, die Überweisung fehlt noch |
+| **Ausgestellt** | angelegt, weder versendet noch bezahlt |
+| **Versendet** | versendet oder übergeben, noch nicht bezahlt |
+| **Gezahlt** | bezahlt, noch nichts gespielt |
+| **x % gespielt** | ein Teil ist verrechnet, auch auf Rechnungen in Bearbeitung und an der Theke |
+| **Abgeschlossen** | aufgebraucht und bezahlt |
+| **Abgelaufen** | „Gültig bis“ ist vorbei und es ist noch etwas übrig |
+| **Storniert** | gilt nicht mehr |
+
+Die Haken darunter zeigen **versendet** und **gezahlt** unabhängig vom Status. So siehst du auch einen Gutschein, der schon gespielt, aber noch nicht bezahlt ist. Fährst du mit der Maus darüber, steht dort der Tag.
 
 ### Ausstellen
 
@@ -80,7 +99,7 @@ Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgut
 
 ### Ein Gutschein im Detail
 
-Ein Klick öffnet ihn: PDF, Zahlung vermerken (**Heute bar bezahlt** bzw. zurücknehmen), Person zuordnen (dann muss sie nichts einlösen) und **Verbrauch je Rechnung**. **Stornieren** braucht einen Grund.
+Ein Klick öffnet ihn: PDF, Versand vermerken (**Heute versendet** bzw. zurücknehmen), Zahlung vermerken (**Heute bar bezahlt** bzw. zurücknehmen), Person zuordnen (dann muss sie nichts einlösen) und **Verbrauch je Rechnung**. **Stornieren** braucht einen Grund.
 
 ```ablauf
 Hallenwart: Gutschein ausstellen
@@ -169,6 +188,16 @@ Ansehen braucht *Gutscheine und Zehnerkarten ansehen*, alles andere *Gutscheine 
 - **So geht es:** Gutschein öffnen → **Person suchen** → Person wählen.
 - **Wer darf:** wie Ausstellen.
 - **Danach:** Die Person muss den Code nicht einlösen; das Guthaben wird auf ihre Hallenrechnungen verrechnet. Wechseln geht nicht mehr, sobald etwas auf gedruckten oder versendeten Rechnungen verrechnet ist.
+
+### Nach Status filtern
+- **So geht es:** oben bei **Status** einen oder mehrere Status anhaken; die Zahl dahinter sagt, wie viele Gutscheine ihn haben. **Noch offen** zeigt nur, wo die **Zahlung fehlt** oder was **nicht versendet** ist. Am Rechner lässt sich auch jede Spalte über ihren Kopf filtern und sortieren.
+- **Wer darf:** alle, die Gutscheine ansehen dürfen.
+- **Danach:** ändert nur die Anzeige. Mit dem Symbol **Variante sichern** merkst du dir die Auswahl.
+
+### Versand vermerken / zurücknehmen
+- **So geht es:** Gutschein öffnen → **Heute versendet** bzw. **Versandvermerk zurücknehmen**.
+- **Wer darf:** wie Ausstellen.
+- **Danach:** Der Haken **versendet** ist gesetzt bzw. wieder leer. Das Portal verschickt dabei nichts. Bei im Portal gekauften Gutscheinen und bei solchen, die schon einer Person gehören, setzt das Portal den Haken selbst.
 
 ### Zahlung vermerken / zurücknehmen
 - **So geht es:** Gutschein öffnen → **Heute bar bezahlt** bzw. **Zahlungsvermerk zurücknehmen**.

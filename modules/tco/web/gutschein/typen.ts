@@ -1,4 +1,5 @@
 import { TCO } from '../util';
+import type { Fortschritt } from '../../server/gutschein/regeln';
 
 /** Gemeinsame Typen der Apps „Gutscheine“ (Tennishalle) und „Meine Gutscheine“ (Mein Bereich) */
 export const GS = `${TCO}/gutscheine`;
@@ -12,6 +13,7 @@ export interface Gutschein {
   rgnr?: string | null;
   /** wer gekauft hat (Online-Kauf, Bestellung); leer bei von der Verwaltung ausgestellten */
   kaeufer?: string | null;
+  versendet_am: string | null; fortschritt: Fortschritt;
 }
 export const ZAHLART_TEXT: Record<string, string> = { BAR: 'bar', UEBERWEISUNG: 'Überweisung', RECHNUNG: 'Rechnung', GESCHENK: 'vom Verein verschenkt', ONLINE: 'online bezahlt' };
 /** „50,00 €“ bzw. „7,5 Std.“ */

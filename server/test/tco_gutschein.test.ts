@@ -239,6 +239,25 @@ test('Rechnung durch Guthaben auf 0 € ausgeglichen: mit dem Versand bezahlt, o
   await sql`delete from tco.rgtz where rgnr_txt = ${RG}`;
 });
 
+test('Versandvermerk: setzen und zurücknehmen, nicht in der Zukunft, nicht nach Storno, nur mit Pflegerecht; Fortschritt in der Liste', async () => {
+  let r = await admin('POST', G, { art: 'WERT', wert: '20', preis: '20', fuer: 'Versand' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.id as number;
+  const stand = async () => { const g = (await admin('GET', G)).body.gutscheine.find((x: { id: number }) => x.id === id); return [g.fortschritt.status, g.versendet_am]; };
+  assert.deepEqual(await stand(), ['NEU', null]);
+  assert.equal((await gustav('POST', `${G}/${id}/versand`, { versendet_am: `${J}-01-02` })).status, 403);
+  assert.match((await admin('POST', `${G}/${id}/versand`, { versendet_am: `${J + 1}-12-31` })).body.message, /Zukunft/);
+  assert.equal((await admin('POST', `${G}/${id}/versand`, { versendet_am: `${J}-01-01` })).status, 200);
+  assert.deepEqual(await stand(), ['VERSENDET', `${J}-01-01`]);
+  assert.equal((await admin('POST', `${G}/${id}/versand`, { versendet_am: null })).status, 200);
+  assert.deepEqual(await stand(), ['NEU', null]);
+  assert.equal((await admin('POST', `${G}/${id}/storno`, { grund: 'nur Test' })).status, 200);
+  r = await admin('POST', `${G}/${id}/versand`, { versendet_am: `${J}-01-01` });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /storniert/);
+  assert.deepEqual(await stand(), ['STORNIERT', null]);
+});
+
 test('Bestand (Backlog) in der Vereinsübersicht: offenes Gutschein-Guthaben', async () => {
   const { gutscheinKpi } = await import('../../modules/tco/server/dashboard/kpi.js');
   const k = await gutscheinKpi(sql as never);

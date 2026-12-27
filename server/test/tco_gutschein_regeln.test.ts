@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { artText, bestand, codeBilden, codeNormal, gueltigBisVorschlag, verrechnen, type Guthaben, type Position } from '../../modules/tco/server/gutschein/regeln.js';
+import { artText, bestand, codeBilden, codeNormal, fortschritt, gespielt, gueltigBisVorschlag, verrechnen, type Guthaben, type Position } from '../../modules/tco/server/gutschein/regeln.js';
 
 const pos: Position[] = [
   { rgpos: 1, datum: '2027-01-10', minuten: 60, betrag: 20, abo: false },
@@ -95,3 +95,26 @@ test('Bestand (Backlog): offenes Guthaben ohne Bestellungen, Abgelaufene und Sto
   });
 });
 
+
+test('Fortschritt: ein Status je Gutschein, „versendet“ und „gezahlt“ unabhängig, abgeschlossen nur bezahlt', () => {
+  const f = (o: Partial<Parameters<typeof fortschritt>[0]> = {}) => fortschritt({
+    status: 'AUSGESTELLT', abgelaufen: false, wert: 50, verbraucht: 0, rest: 50 - (o.verbraucht ?? 0), preis: 50, bezahlt_am: null, versendet_am: null, eingeloest_am: null, selbst_gekauft: false, ...o,
+  });
+  const kurz = (o: Parameters<typeof f>[0]) => { const x = f(o); return [x.status, x.text, x.versendet_durch, x.gezahlt, x.prozent]; };
+  assert.deepEqual(kurz({}), ['NEU', 'Ausgestellt', null, false, 0]);
+  assert.deepEqual(kurz({ versendet_am: '2026-12-01' }), ['VERSENDET', 'Versendet', 'VERMERK', false, 0]);
+  assert.deepEqual(kurz({ bezahlt_am: '2026-12-01' }), ['GEZAHLT', 'Gezahlt', null, true, 0], 'bar bezahlt, noch nicht übergeben');
+  assert.deepEqual(kurz({ bezahlt_am: '2026-12-01', selbst_gekauft: true }), ['GEZAHLT', 'Gezahlt', 'PORTAL', true, 0]);
+  assert.deepEqual(kurz({ status: 'BESTELLT', selbst_gekauft: true }), ['BESTELLT', 'Bestellt', null, false, 0]);
+  assert.deepEqual(kurz({ status: 'EINGELOEST', eingeloest_am: '2026-12-02', bezahlt_am: '2026-12-01', verbraucht: 17.5 }), ['GESPIELT', '35 % gespielt', 'EINGELOEST', true, 35]);
+  assert.deepEqual(kurz({ bezahlt_am: '2026-12-01', verbraucht: 50 }), ['ABGESCHLOSSEN', 'Abgeschlossen', null, true, 100]);
+  assert.deepEqual(kurz({ verbraucht: 50 }), ['GESPIELT', '100 % gespielt', null, false, 100], 'aufgebraucht, aber nicht bezahlt: bleibt offen');
+  // verschenkt: nichts zu zahlen; Prozent rundet nie auf 0 oder 100, solange etwas verbraucht bzw. übrig ist
+  assert.deepEqual(kurz({ preis: 0 }), ['NEU', 'Ausgestellt', null, true, 0]);
+  assert.deepEqual([f({ verbraucht: 0.1 }).prozent, f({ verbraucht: 49.9 }).prozent], [1, 99]);
+  // abgelaufen nur mit Rest; Storno geht vor
+  assert.equal(f({ abgelaufen: true, verbraucht: 10 }).status, 'ABGELAUFEN');
+  assert.equal(f({ abgelaufen: true, bezahlt_am: '2026-12-01', verbraucht: 50 }).status, 'ABGESCHLOSSEN');
+  assert.equal(f({ status: 'STORNIERT', abgelaufen: true }).status, 'STORNIERT');
+  assert.deepEqual(gespielt([{ art: 'WERT', verbraucht: 10.1 }, { art: 'WERT', verbraucht: 5.2 }, { art: 'STUNDEN', verbraucht: 2.5 }]), { euro: 15.3, stunden: 2.5 });
+});

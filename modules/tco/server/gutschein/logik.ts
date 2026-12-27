@@ -3,7 +3,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { condense, heute } from '../format.js';
 import { offeneRechnungenVerrechnen } from '../halle/daten.js';
-import { ZEHNERKARTE_STUNDEN, artText, cent, codeBilden, codeNormal, gueltigBisVorschlag, type Art } from './regeln.js';
+import { ZEHNERKARTE_STUNDEN, artText, cent, codeBilden, codeNormal, fortschritt, gueltigBisVorschlag, type Art, type Fortschritt } from './regeln.js';
 
 /**
  * Gutscheine und Zehnerkarten – Datenbankzugriffe. Verrechnet wird in der App „Rechnungen verwalten“ (halle/daten.ts,
@@ -32,23 +32,27 @@ export interface Gutschein {
   rgnr: string | null;
   /** wer gekauft hat: Portal-Benutzer des Online-Kaufs bzw. der Bestellung, sonst der Kunde der Rechnung; leer bei von der Verwaltung ausgestellten */
   kaeufer: string | null;
+  /** Vermerk der Verwaltung: Gutschein versendet bzw. übergeben am */
+  versendet_am: string | null;
+  fortschritt: Fortschritt;
 }
 
 const SQL = (db: Db) => db`
   g.id, g.nummer, g.art, g.wert::float8 as wert, g.preis::float8 as preis, g.fuer, g.von, g.widmung, g.gueltig_bis::text as gueltig_bis, g.status, g.adrnr, g.inhaber, g.konto,
-  g.bezahlt_am::text as bezahlt_am, g.zahlart, g.ausgestellt_am, g.ausgestellt_von, g.eingeloest_am, g.rgnr_txt,
+  g.bezahlt_am::text as bezahlt_am, g.zahlart, g.ausgestellt_am, g.ausgestellt_von, g.eingeloest_am, g.rgnr_txt, g.versendet_am::text as versendet_am, g.kaeufer_id is not null as selbst_gekauft,
   coalesce((select sum(b.menge) from tco.gs_bewegungen b where b.gutschein_id = g.id), 0)::float8 as verbraucht,
   coalesce((select nullif(trim(u.display_name), '') from core.users u where u.id = g.kaeufer_id),
            (select nullif(trim(k.kunde), '') from tco.rgkopf k where k.rgnr_txt = g.rgnr_txt)) as kaeufer`;
 const aus = (r: Record<string, any>): Gutschein => {
   const wert = Number(r.wert), verbraucht = cent(Number(r.verbraucht));
-  return {
+  const g = {
     id: Number(r.id), nummer: r.nummer, art: r.art, art_text: artText(r.art, wert), wert, preis: Number(r.preis), fuer: r.fuer ?? null, von: r.von ?? null, widmung: r.widmung ?? null,
     gueltig_bis: r.gueltig_bis, abgelaufen: r.gueltig_bis < heute(), status: r.status, status_text: STATUS_TEXT[r.status as Status], adrnr: r.adrnr ?? null, inhaber: r.inhaber ?? null,
     konto: r.konto, bezahlt_am: r.bezahlt_am ?? null, zahlart: r.zahlart ?? null, ausgestellt_am: new Date(r.ausgestellt_am).toISOString(), ausgestellt_von: r.ausgestellt_von ?? null,
     eingeloest_am: r.eingeloest_am ? new Date(r.eingeloest_am).toISOString() : null, verbraucht, rest: cent(wert - verbraucht),
-    rgnr: (r.rgnr_txt as string | null) ?? null, kaeufer: (r.kaeufer as string | null) ?? null,
+    rgnr: (r.rgnr_txt as string | null) ?? null, kaeufer: (r.kaeufer as string | null) ?? null, versendet_am: (r.versendet_am as string | null) ?? null,
   };
+  return { ...g, fortschritt: fortschritt({ ...g, selbst_gekauft: !!r.selbst_gekauft }) };
 };
 
 /** Produkt der Zehnerkarte (Produkte und Preise): Preis und Erlöskonto, gültig am Stichtag */
@@ -226,6 +230,16 @@ export async function zahlungVermerken(tx: Db, id: number, d: { bezahlt_am: stri
   if (g?.zahlart === 'ONLINE') throw new BusinessError('Der Gutschein ist online bezahlt – die Zahlung ist in FI gebucht und lässt sich hier nicht ändern.');
   const r = await tx`update tco.gs_gutscheine set bezahlt_am = ${d.bezahlt_am}, zahlart = ${d.bezahlt_am ? d.zahlart : null} where id = ${id} returning id`;
   if (!r.length) throw new BusinessError('Gutschein nicht gefunden.', 404);
+}
+
+/** Vermerk „versendet bzw. übergeben am“ setzen oder zurücknehmen – nur Anzeige (Fortschritt), ohne Wirkung auf Gültigkeit und Verrechnung */
+export async function versandVermerken(tx: Db, id: number, am: string | null): Promise<void> {
+  if (am && am > heute()) throw new BusinessError('Das Versanddatum liegt in der Zukunft.');
+  const g = await sperren(tx, { id });
+  if (!g) throw new BusinessError('Gutschein nicht gefunden.', 404);
+  if (g.status === 'STORNIERT') throw new BusinessError(`Der Gutschein ${g.nummer} ist storniert.`);
+  if (g.status === 'BESTELLT') throw new BusinessError(`Der Gutschein ${g.nummer} ist bestellt, aber noch nicht bezahlt – versendet wird er nach dem Zahlungseingang.`);
+  await tx`update tco.gs_gutscheine set versendet_am = ${am} where id = ${id}`;
 }
 
 /** Guthaben einer Person (Mein Bereich): eingelöste, nicht stornierte Gutscheine mit Rest und Verbrauch */
