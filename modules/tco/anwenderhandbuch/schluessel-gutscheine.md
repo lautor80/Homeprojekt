@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 160
 apps: /tco/hallenschluessel, /tco/gutscheine
 fuer: Hallenwart, Kassenwart
-stand: 2026-12-18
+stand: 2026-12-27
 ---
 Hier verwaltest du, wer einen **Hallenschlüssel** hat – jede Ausgabe und Rückgabe mit Pfand, Quittung und Beleg –, und stellst **Gutscheine** und **Zehnerkarten** aus, die auf der Hallenrechnung verrechnet werden.
 
@@ -82,11 +82,41 @@ Oben: **Gutschein**, **Zehnerkarte**, **Einstellungen** (Erlöskonto der Wertgut
 
 Ein Klick öffnet ihn: PDF, Zahlung vermerken (**Heute bar bezahlt** bzw. zurücknehmen), Person zuordnen (dann muss sie nichts einlösen) und **Verbrauch je Rechnung**. **Stornieren** braucht einen Grund.
 
+Wer Gutscheine ausstellen darf, sieht hier auch immer die Zeile **Einlösecode**:
+
+- **Bestellt, noch nicht bezahlt:** „nach Zahlungseingang“. Den Code zeigt das Portal erst, wenn die Zahlung im FI-Beleg zugeordnet ist.
+- **Gültig:** der Code. Er ist wie Bargeld, gib ihn nur dem Inhaber weiter.
+- **Eingelöst:** der Code mit dem Zusatz „(eingelöst)“.
+- **Storniert:** „gilt nicht mehr“.
+
 ```ablauf
 Hallenwart: Gutschein ausstellen
 Beschenkter: Code einlösen
 Portal: Auf Hallenrechnung verrechnen
 ```
+
+### So wird ein Gutschein gebucht (T-Konten)
+
+Ein Gutschein ist mit dem Verkauf Erlös auf **8003 Hallenmiete**. Beim Einlösen entsteht kein zweiter Erlös, gebucht wird nur, was noch bezahlt wird.
+
+![Buchungsbeispiel Gutschein in T-Konten: Verkauf auf 8003, beim Einlösen wird nur die Restzahlung gebucht, die Rechnung über 0 € ohne Buchung (erfundene Beträge)](bilder/gutschein-t-konten.png)
+
+| Vorgang | Soll | Haben | Wer bucht |
+| --- | --- | --- | --- |
+| Verkauf per Überweisung | 1200 Bank | 8003 Hallenmiete | Bankimport |
+| Verkauf bar | 1000 Kasse | 8003 Hallenmiete | Kassenwart; **Heute bar bezahlt** ist nur ein Vermerk |
+| Verkauf online über SumUp (wenn eingeschaltet) | 1360 Geldtransit | 8003 Hallenmiete | Portal; ausgezahlt wird wie bei der Vorkasse |
+| Stunden genutzt, Rest wird bezahlt | 1200 Bank (nur der Rest) | 8003 Hallenmiete | Bankimport mit der Restzahlung |
+| Stunden genutzt, Rechnung 0 € | keine Buchung | keine Buchung | – |
+| Erstattung an den Käufer | ursprüngliches Konto des Gutscheins (8003) | 1200 Bank | Kassenwart; den Gutschein stornieren |
+| Gutschein verfällt mit Rest | keine Buchung | keine Buchung | – |
+
+- **Konto festlegen:** 8003 ist eingetragen. Ändern kannst du es unter **Einstellungen → Kontenfindung**, Zeile **Gutscheine: Verkauf und Einlösung**. Die Zehnerkarte hat ihr Konto am Produkt.
+- **Schon ausgestellte Gutscheine** behalten das Konto, das bei der Ausstellung galt. Liegt es auf einem anderen Erlöskonto (z. B. 8009), bucht die Einlösung mit Restzahlung den eingelösten Betrag von dort auf 8003 um. Eine Erstattung geht ebenfalls dorthin.
+- **Offenes Guthaben:** 8003 zeigt nicht, wie viel noch eingelöst wird. Das steht oben in der App **Gutscheine**.
+- **An der Theke eingelöst:** Das Portal bucht nichts um, der Erlös bleibt auf 8003.
+
+Wie eine Vorkasse gebucht wird, steht unter [Zahlungen](kapitel:tco-zahlungen).
 
 ## Funktionen im Einzelnen: Hallenschlüssel
 

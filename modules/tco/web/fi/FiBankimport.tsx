@@ -10,6 +10,7 @@ import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { auszuegeOeffnen, istPdf } from './auszug';
 import { betragParse, betragText, rechnungsKonto } from './typen';
+import { abzugText } from './positionen';
 import { berechnet, pos, useBankimport, type BankimportProps, type Row } from './bankimport';
 import { anderweitigBelegt } from './belegwahl';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -93,7 +94,7 @@ export function BankimportDialog(props: BankimportProps) {
                                                    onInput={(e) => updPos(r.uid, i, { text: e.target.value })} />}
                 {i > 0 && p.abzug && (
                   <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>
-                    Gebühr wird abgezogen: Einzahlung {betragText(r.betrag)} = {betragText(b.positionen[0]?.betrag ?? 0)} − {betragText(Math.abs(b.positionen[i]?.betrag ?? 0))}
+                    {abzugText(r.betrag, b.positionen, i, betragText)}
                   </Label>
                 )}
                 {/* Hallenrechnung: wählbar an 8003 (Hallenmiete) und 8009 (Sonstige Erlöse); ein gesetzter Bezug bleibt bei jedem Kontowechsel, bis der Anwender ihn hier aufhebt */}
