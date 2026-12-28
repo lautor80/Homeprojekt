@@ -82,16 +82,18 @@ export function KontoBox({ konten, value, onChange, placeholder = 'Konto suchen 
 }
 
 // ---------------------------------------------------------------- PDF-Vorschau eines Paperless-Belegs
-export function BelegVorschau({ id, hoehe = '60vh' }: { id: number | null; hoehe?: string }) {
-  const { blobUrl, error } = usePdf(id ? `${F}/belege/${id}/pdf` : null);
+export function BelegVorschau({ id, rgnr, hoehe = '60vh' }: { id: number | null; /** Rechnung, die noch nicht in Paperless liegt */ rgnr?: string; hoehe?: string }) {
+  const { blobUrl, error } = usePdf(rgnr ? `${F}/belege/rechnung/${encodeURIComponent(rgnr)}/pdf` : id ? `${F}/belege/${id}/pdf` : null);
   if (!id) return <FlexBox alignItems="Center" justifyContent="Center" style={{ height: hoehe, color: 'var(--sapContent_LabelColor)' }}>Keine Vorschau</FlexBox>;
   if (error) return <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>;
   return blobUrl
-    ? <PdfAnzeige title={`Beleg ${id}`} src={blobUrl} style={{ width: '100%', height: hoehe, border: '1px solid var(--sapList_BorderColor)' }} />
+    ? <PdfAnzeige title={rgnr ? `Rechnung ${rgnr}` : `Beleg ${id}`} src={blobUrl} style={{ width: '100%', height: hoehe, border: '1px solid var(--sapList_BorderColor)' }} />
     : <FlexBox alignItems="Center" justifyContent="Center" style={{ height: hoehe }}>Beleg wird geladen …</FlexBox>;
 }
 
 // ---------------------------------------------------------------- Belege zuordnen (offene Paperless-Belege, per ID)
+const suchform = (s: string) => s.toLowerCase().trim().replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue');
+
 export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [], onPick, onClose, onDone }: {
   open: boolean; ziele: string[]; titel: string; vorauswahl?: number[];
   /** Bankimport: Belege, die andere Umsätze des Imports schon gewählt haben – nicht mehr anbieten */
@@ -158,7 +160,11 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [
     }
   }
 
-  const gefiltert = (belege ?? []).filter((b) => !suche || `${b.titel} ${b.korrespondent} ${b.id}`.toLowerCase().includes(suche.toLowerCase()));
+  // jedes Suchwort für sich, damit „Vorname Nachname“ auch „Nachname Vorname“ findet; ß = ss, ä = ae …
+  const gefiltert = (belege ?? []).filter((b) => {
+    const t = suchform(`${b.titel} ${b.korrespondent} ${b.id}`);
+    return suchform(suche).split(/\s+/).every((w) => t.includes(w));
+  });
   const columns: AnalyticalTableColumnDefinition[] = [
     { Header: '', id: 'sel', width: 50, disableSortBy: true,
       Cell: ({ row }: Cell) => <CheckBox checked={sel.has(row.original.id)} onChange={(e) => {

@@ -350,6 +350,7 @@ export async function pruefen(id: number, o: { abbruch?: boolean; erneut?: boole
       try {
         const r2 = await tx.savepoint((sp) => abschliessen(sp as unknown as Db, zeile));
         await tx`update tco.oz_zahlungen set internenr = ${r2.internenr}, ergebnis = ${r2.ergebnis} where id = ${id}`;
+        await belegVormerken(tx, zeile);
       } catch (e) {
         if (!(e instanceof BusinessError)) throw e;
         await tx`update tco.oz_zahlungen set klaerung = ${e.message.slice(0, 500)}, klaerung_art = ${e instanceof BuchungFehler ? 'BUCHUNG' : null} where id = ${id}`;
@@ -357,6 +358,7 @@ export async function pruefen(id: number, o: { abbruch?: boolean; erneut?: boole
     }
     return (await zeileLesen(tx, { id }))!;
   });
+  if (jetztBezahlt && !neu.klaerung) belegeAblegen(id);
   // Vorkasse bezahlt: jetzt ist die Hallenbuchung verbindlich – Bestätigung und ggf. „Halle aufsperren“ (nicht kritisch)
   if (jetztBezahlt && neu.ziel === 'BUCHUNG' && !neu.klaerung && neu.bezug) {
     nachZahlung(DB, neu.bezug).catch(() => {});
@@ -383,6 +385,15 @@ async function folgebuchungUebernehmen(tx: Db, z: Zeile, verspaetet: boolean): P
   const daten = { nachgeholt: true, ...(neu ? { urspruenglich: z.bezug } : {}) };
   await tx`update tco.oz_zahlungen set bezug = ${neu ?? z.bezug}, daten = daten || ${tx.json(daten as never)} where id = ${z.id}`;
   return (await zeileLesen(tx, { id: z.id }))!;
+}
+
+/** Rechnung der Zahlung soll als Beleg an die FI-Buchung (fi/rechnungsbeleg.ts) – erledigt gleich danach, sonst holt der Job es nach */
+async function belegVormerken(tx: Db, z: Zeile): Promise<void> {
+  if (z.ziel === 'RECHNUNG' || z.ziel === 'BUCHUNG') await tx`update tco.oz_zahlungen set daten = daten || '{"beleg_offen": true}' where id = ${z.id}`;
+}
+/** im Hintergrund: Paperless braucht einige Sekunden, der Käufer soll darauf nicht warten */
+function belegeAblegen(id: number): void {
+  import('../fi/rechnungsbeleg.js').then((m) => m.zahlungsBelegeAblegen({ id })).catch(() => {});
 }
 
 /** Bezahlt: verbuchen und das Ziel erledigen (in einem Sicherungspunkt – wirft BusinessError, wenn es von Hand geklärt werden muss) */
@@ -520,6 +531,7 @@ export async function erneutVerbuchen(id: number, wer: string): Promise<{ zeile:
     try {
       const r2 = await tx.savepoint((sp) => abschliessen(sp as unknown as Db, z, { nachtrag: true }));
       await tx`update tco.oz_zahlungen set internenr = ${r2.internenr}, ergebnis = ${`${r2.ergebnis} (nachträglich verbucht)`}, klaerung = null, klaerung_art = null where id = ${id}`;
+      await belegVormerken(tx, z);
       verbucht = true;
     } catch (e) {
       if (!(e instanceof BusinessError)) throw e;
@@ -527,6 +539,7 @@ export async function erneutVerbuchen(id: number, wer: string): Promise<{ zeile:
     }
     return (await zeileLesen(tx, { id }))!;
   });
+  if (verbucht) belegeAblegen(id);
   if (zeile.ziel === 'BUCHUNG' && zeile.bezug) {
     if (verbucht) {
       nachZahlung(DB, zeile.bezug).catch(() => {});

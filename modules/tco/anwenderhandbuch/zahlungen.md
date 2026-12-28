@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 35
 apps: /tco/zahlungen
 fuer: Kassenwart, Vorstand
-stand: 2026-12-27
+stand: 2026-12-28
 ---
 In **Zahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins in einer Tabelle: was am **SumUp-Kartenleser** an der Theke kassiert wurde, was Mitglieder und Hallennutzer mit **Jetzt bezahlen** über SumUp oder PayPal bezahlt haben, und was der Thekendienst als **Karte** kassiert hat. Zu jeder Zahlung steht, ob es im Portal den passenden Beleg gibt.
 
@@ -65,7 +65,7 @@ Lies das Bild von oben nach unten. Orange sind die Jobs, die im Hintergrund lauf
 
 ![Zeitlicher Ablauf Vorkasse: Reservierung, Online-Zahlung, Buchung 1360 an 8003, Auszahlung von SumUp, Bankimport mit Buchung von 1200 und 4970 an 1360 und 8005](bilder/vorkasse-zeitablauf.png)
 
-- **Bezahlt:** Sobald SumUp die Zahlung bestätigt, legt das Portal die Rechnung an, setzt sie auf bezahlt und schickt dem Kunden die E-Mail **Zahlung erhalten – Platz gebucht** mit der Rechnung.
+- **Bezahlt:** Sobald SumUp die Zahlung bestätigt, legt das Portal die Rechnung an, setzt sie auf bezahlt und schickt dem Kunden die E-Mail **Zahlung erhalten – Platz gebucht** mit der Rechnung. Kurz danach liegt die Rechnung in Paperless und hängt als Beleg an der FI-Buchung.
 - **Karte abgelehnt:** Der Kunde kann es auf derselben Bezahlseite noch einmal versuchen. Das Portal wartet, solange die Seite gültig ist (30 Minuten), und übernimmt den zweiten Versuch.
 - **Seite zu früh geschlossen:** Der Job **Online-Zahlungen prüfen** fragt alle 10 Minuten bei SumUp nach. Eine bestätigte Zahlung wird trotzdem gebucht.
 - **Ohne Bankzugang:** Statt des Abrufs um 06:30 liest du den Kontoauszug im Bankimport ein.

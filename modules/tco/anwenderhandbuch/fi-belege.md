@@ -101,6 +101,14 @@ Die Buchung zählt nicht mehr als Buchung ohne Beleg, auch nicht in der Vereins�
 
 Unter **Zeitraum** wählst du die letzten 12 Monate oder Konto und Zeitraum der Liste.
 
+### Rechnung der Buchung als Beleg
+
+![Fehlende Belege: Die Rechnung zur Vorkasse-Buchung ist ausgewählt, rechts die Vorschau des PDF (Testdaten)](bilder/fi-neu-rechnung-als-beleg.png)
+
+Bezahlt jemand per Vorkasse oder **Jetzt bezahlen**, legt das Portal die Rechnung gleich nach der Zahlung in Paperless ab und hängt sie als Beleg an die Buchung. Ist Paperless gerade nicht erreichbar, holt der Job **Online-Zahlungen prüfen** das nach. Du musst nichts tun.
+
+Fehlt einer älteren Buchung mit Rechnungsnummer noch der Beleg, steht ihre Rechnung unter **Fehlende Belege** als **Rechnung zur Buchung** und ist schon ausgewählt. **Zuordnen und weiter** legt das PDF in Paperless ab und ordnet es zu. Rechnungen anderer Personen mit gleichem Betrag erscheinen bei einer solchen Buchung nicht.
+
 ### Alte Einzüge belegen
 
 Lastschrifteinzüge aus der Zeit vor der Sollstellung stehen je Mitglied als eigene Buchung in den FI-Belegen und haben keinen Beleg. Das Portal erzeugt dafür je Einzug ein Protokoll.
@@ -692,6 +700,11 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **So geht es:** neue Ansicht → Buchung wählen oder **Fehlende Belege** → **Kein Beleg nötig** → **Grund** → **Übernehmen**; mehrere auf einmal unter **Fehlende Belege** links anhaken; zurück mit **Markierung aufheben** (je Buchung).
 - **Wer darf:** wie Importieren.
 - **Danach:** Die Buchung zählt nicht mehr als Buchung ohne Beleg. Der Vorgang steht in der Änderungshistorie.
+
+### Rechnung der Buchung als Beleg zuordnen
+- **So geht es:** neue Ansicht → **Fehlende Belege** (oder Buchung wählen) → **Rechnung zur Buchung** ist ausgewählt → **Zuordnen und weiter** bzw. **Zuordnen**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Die Rechnung liegt in Paperless und hängt an der Buchung. Bei neuen Online-Zahlungen geschieht das von selbst.
 
 ### Alte Einzüge belegen
 - **So geht es:** **Fehlende Belege** → **Alte Einzüge belegen** → **Jahr** → Einzüge prüfen → **Protokolle erzeugen und zuordnen**.

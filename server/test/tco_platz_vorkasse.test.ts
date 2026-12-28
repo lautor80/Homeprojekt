@@ -234,6 +234,7 @@ test('Erstkunde: vorläufig reserviert, belegt für andere, Ändern erst nach Za
   await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
   const [z] = await sql`select * from tco.oz_zahlungen where extern_id = ${id}`;
   assert.deepEqual([z.status, z.ziel, z.klaerung], ['BEZAHLT', 'BUCHUNG', null]);
+  assert.equal(z.daten.beleg_offen, true, 'Rechnung ist als Beleg vorgemerkt (Ablage: tco_fi_rechnungsbeleg.test.ts)');
   const v = await vorkasse(erikBid);
   assert.equal(v.status, 'BEZAHLT');
   assert.match(z.ergebnis, new RegExp(`Hallenbuchung .* bezahlt \\(Rechnung ${v.rgnr_txt}\\)`));

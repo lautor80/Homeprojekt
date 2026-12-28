@@ -149,9 +149,15 @@ export async function rechnungDrucken(db: Db, v: Verein, rgnr: string, w: Schrei
       throw new BusinessError(`Rechnungsausgabe abgebrochen. ${(e as Error).message}`);
     }
   }
-  await w((tx) => tx`update tco.rgkopf set gedruckt = ${heute()}, status = case when status = '1' then '2' else status end,
+  const erstesDokument = !!docId && docId !== Number(k.doknr);
+  const buchungen = await w(async (tx) => {
+    await tx`update tco.rgkopf set gedruckt = ${heute()}, status = case when status = '1' then '2' else status end,
                             doknr = coalesce(${docId ? String(docId) : null}, doknr)
-                      where rgnr_txt = ${rgnr}`);
+                      where rgnr_txt = ${rgnr}`;
+    // schon bezahlt, bevor es das Dokument gab: es wird Beleg der Buchung (fi/rechnungsbeleg.ts)
+    return erstesDokument ? (await import('../fi/rechnungsbeleg.js')).anBuchungenHaengen(tx, rgnr, docId!) : [];
+  });
+  if (docId && buchungen.length) warnungen.push(...await (await import('../fi/belege.js')).zuordnungMelden(v, [docId], buchungen[0]));
   return { pdf, rgnr, docId, versionId, link, message, warnungen };
 }
 

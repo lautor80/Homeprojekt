@@ -8,7 +8,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { sperreSetzen } from '@core/sperre';
 import { toast } from '@core/toast';
 import { dat, eur } from '../../util';
-import { F, type Anteil, type Zeile } from '../typen';
+import { F, type Anteil, type Vorschlag, type Zeile } from '../typen';
 import { gegenkontenVon, teilVorzeichen, UNTERZEILEN, vorzeichen } from './regeln';
 import './neu.css';
 
@@ -51,6 +51,11 @@ export function GegenkontenAngabe({ z }: { z: Zeile }) {
   if (l.length < 2) return <>{l[0].konto} {l[0].name}</>;
   return <>{l.map((a) => <div key={a.konto} className="fi-n__angabe-teil"><span>{a.konto} {a.name}</span><span className="fi-n__zahlen">{teilbetrag(z, a)}</span></div>)}</>;
 }
+
+/** Vorschlag übernehmen: Die eigene Rechnung der Buchung legt der Server bei Bedarf erst in Paperless ab, alles andere liegt dort schon */
+export const vorschlagZuordnen = (v: Vorschlag, internenr: string, ziele: string[]) => (v.rgnr
+  ? api.post<{ text: string; warnungen: string[] }>(`${F}/belege/rechnung`, { internenr })
+  : api.post<{ text: string; warnungen: string[] }>(`${F}/belege/zuordnen`, { internenr: ziele, doks: [v.id], dauer: !!v.dauer }));
 
 /** kurze Aktion an einer Buchung: Sperre setzen, ausführen, freigeben (die Dialoge halten die Sperre, solange sie offen sind) */
 export async function mitSperre<T>(internenr: string, fn: () => Promise<T>): Promise<T> {

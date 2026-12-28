@@ -11,7 +11,7 @@ import { fiBelegZiel } from '../ablage';
 import { useAuszuegeGespeichert } from '../auszug';
 import { F, rechnungsKonto, type FehlendeBuchung, type OffeneRechnung, type RgStand, type Zeile } from '../typen';
 import { belegFehlt, gegenkontenVon, kontierungFehlt, rechnungenSortiert, rechnungenVon, rechnungFehlt } from './regeln';
-import { Betrag, GegenkontenAngabe, KeinBelegDialog, mitSperre, type KeinBelegZiel } from './teile';
+import { Betrag, GegenkontenAngabe, KeinBelegDialog, mitSperre, vorschlagZuordnen, type KeinBelegZiel } from './teile';
 
 export interface DetailAktionen {
   zuordnen: (z: Zeile) => void; belege: (z: Zeile) => void; frueher: (z: Zeile) => void; projekt: (z: Zeile) => void; kontierung: (z: Zeile) => void;
@@ -72,14 +72,14 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
     <div className={`fi-n__treffer${v?.genau ? '' : ' fi-n__treffer--ruhig'}`}>
       <Title level="H6">{!paperless ? 'Beleg fehlt' : !fehlend ? 'Beleg wird gesucht …' : v ? (v.genau ? 'Passender Beleg gefunden' : 'Möglicher Beleg') : 'Beleg fehlt, kein passender gefunden'}</Title>
       {v && <div>
-        <b>{v.titel}</b>{v.korrespondent ? ` · ${v.korrespondent}` : ''} · Dokument {v.id}<br />
+        <b>{v.titel}</b>{v.korrespondent ? ` · ${v.korrespondent}` : ''}{v.id > 0 ? ` · Dokument ${v.id}` : ''}<br />
         <span className="fi-n__leise">{[v.datum ? dat(v.datum) : '', v.betrag !== null ? eur(v.betrag) : ''].filter(Boolean).join(' · ')}</span><br />
         <ObjectStatus state={v.genau ? 'Positive' : 'Critical'} showDefaultIcon>{v.grund}</ObjectStatus>
       </div>}
-      {v && <BelegVorschau id={v.id} hoehe="14rem" />}
+      {v && <BelegVorschau id={v.id} rgnr={v.id < 0 ? v.rgnr : undefined} hoehe="14rem" />}
       {fehlend?.hinweis && <Text className="fi-n__leise">{fehlend.hinweis}</Text>}
       {buchen && <div className="fi-n__knoepfe">
-        {v && <Button design="Emphasized" disabled={busy} onClick={() => tun(() => api.post(`${F}/belege/zuordnen`, { internenr: ziele, doks: [v.id], dauer: !!v.dauer }))}>Zuordnen</Button>}
+        {v && <Button design="Emphasized" disabled={busy} onClick={() => tun(() => vorschlagZuordnen(v, nr, ziele))}>Zuordnen</Button>}
         {paperless && <Button icon="add-document" onClick={() => aktionen.zuordnen(z)}>{v ? 'Anderer Beleg' : 'Beleg suchen'}</Button>}
         {paperless && <ScanKnopf titel={`Buchung ${nr}`} onAblegen={(files) => ablegen(files, ziel)} />}
         {auszugDok && <Button design="Transparent" disabled={busy} tooltip="Zum Beispiel für Darlehensraten: Der Kontoauszug wird als Beleg zugeordnet"

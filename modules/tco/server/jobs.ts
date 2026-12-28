@@ -949,6 +949,7 @@ export const TCO_JOBS: JobDef[] = [
     beschreibung: 'Fragt bei SumUp und PayPal den Stand aller Online-Zahlungen ab, die noch nicht abgeschlossen sind (z. B. weil der Käufer '
       + 'die Bezahlseite geschlossen hat, bevor er zurückkam) – bezahlte werden gebucht und erledigt, nach 48 Stunden gilt eine Zahlung als abgelaufen. '
       + 'Fehlgeschlagene und abgelaufene SumUp-Zahlungen fragt er sieben Tage lang stündlich noch einmal nach, falls das Geld doch ankam. '
+      + 'Legt die Rechnung einer bezahlten Zahlung in Paperless ab und hängt sie als Beleg an die Buchung, falls das gleich nach der Zahlung nicht ging. '
       + 'Gibt außerdem Hallenbuchungen mit Vorkasse wieder frei, die bis zum Ende der Zahlungsfrist nicht bezahlt wurden, und schickt '
       + 'Käufern ihren bezahlten Gutschein per E-Mail (wenn eingeschaltet).',
     bereich: 'Einstellungen → Online-Zahlung',
@@ -966,10 +967,12 @@ export const TCO_JOBS: JobDef[] = [
         const { DB } = await import('./verein.js');
         await freiPruefen(DB).catch((e) => ctx.log(`Frei-Benachrichtigung: ${(e as Error).message}`));
       }
+      // Rechnungen bezahlter Zahlungen als Beleg an die FI-Buchung (fi/rechnungsbeleg.ts), wenn es gleich nach der Zahlung nicht ging
+      const rb = await (await import('./fi/rechnungsbeleg.js')).zahlungsBelegeAblegen({ log: (t) => ctx.log(t, 'warnung') });
       // bezahlte Gutscheine: E-Mail mit Code und PDF an den Käufer (gutschein/mail.ts)
       const gm = await (await import('./gutschein/mail.js')).gueltigSenden((await import('./verein.js')).DB, (t) => ctx.log(t));
-      if (!r.geprueft && !v.freigegeben && !nb.versucht && !gm) return nichts(ctx, 'Keine offene Online-Zahlung.');
-      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}${nb.versucht ? ` ${nb.verbucht} von ${nb.versucht} wartenden Zahlungen nachträglich verbucht.` : ''}${gm ? ` ${n(gm, 'Gutschein', 'Gutscheine')} per E-Mail verschickt.` : ''}`;
+      if (!r.geprueft && !v.freigegeben && !nb.versucht && !gm && !rb) return nichts(ctx, 'Keine offene Online-Zahlung.');
+      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}${nb.versucht ? ` ${nb.verbucht} von ${nb.versucht} wartenden Zahlungen nachträglich verbucht.` : ''}${rb ? ` ${n(rb, 'Rechnung', 'Rechnungen')} als Beleg zugeordnet.` : ''}${gm ? ` ${n(gm, 'Gutschein', 'Gutscheine')} per E-Mail verschickt.` : ''}`;
     },
   },
   {
