@@ -37,8 +37,8 @@ export function coachWert(l: Lage, b: Bewertung): number {
   if (art === 'lob') z -= 0.04;
   // Stopp: gut aus dem Feld heraus und in Ruhe, schlecht von hinten und in Bedrängnis
   if (art === 'stopp') z += 0.5 * klemme((LAENGE - tief) / 6, 0, 1) - 0.1 - 0.33 * l.kontakt.druck;
-  // Nachrücken lohnt sich nur aus dem Feld heraus
-  if (vor) z += 0.15 * klemme((11.2 - tief) / 0.8, 0, 1);
+  // Nachrücken lohnt sich nur aus dem Feld heraus; ein guter Stopp gewinnt auch ohne
+  if (vor) z += (art === 'stopp' ? 0.075 : 0.15) * klemme((11.2 - tief) / 0.8, 0, 1);
   return b.imFeld * klemme(0.15 + 0.4 * b.zwang + 0.65 * (1 - b.zwang) * (1 - b.gefahr) + z, 0, 1);
 }
 const geeicht = (l: Lage, b: Bewertung): Bewertung => ({ ...b, wert: coachWert(l, b) });

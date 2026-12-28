@@ -94,9 +94,10 @@ test('Coach: Beim Aufbauen sind mehrere lange Bälle gut, der Stopp nur aus dem 
   assert.notEqual(s(neutral, 2.8, 10, 'slice').note, 'schwach', 'der lange Slice ist nie eine falsche Idee');
   assert.equal(s(neutral, 2.6, 2.2, 'stopp').note, 'schwach', 'Stopp von hinter der Grundlinie');
   assert.ok(s(neutral, 2.8, 10, 'topspin', true).punkte < s(neutral, 2.8, 10, 'topspin').punkte, 'nicht von hinter der Grundlinie ans Netz');
-  // kurzer Ball, Gegner weit hinten: Stopp und Angriff mit Nachrücken sind beide in Ordnung
+  // kurzer Ball, Gegner weit hinten: Stopp und nachrücken; auch nach dem langen Angriffsball lohnt sich das Netz
   const kurz = lage({ ball: { x: 0.5, y: 1, z: 6.5 }, stand: { x: -0.2, z: 6.7 }, schlag: 'VH', druck: 0.05, tempo: 7 }, [0, -15]);
-  assert.ok(['stark', 'gut'].includes(s(kurz, 2.4, 2.2, 'stopp').note), String(s(kurz, 2.4, 2.2, 'stopp').punkte));
+  assert.ok(['stark', 'gut'].includes(s(kurz, 2.4, 2.2, 'stopp', true).note), String(s(kurz, 2.4, 2.2, 'stopp', true).punkte));
+  assert.notEqual(s(kurz, 2.4, 2.2, 'stopp').note, 'schwach', 'auch ohne Nachrücken keine falsche Idee');
   assert.ok(s(kurz, 2.8, 10, 'topspin', true).punkte > s(kurz, 2.8, 10, 'topspin').punkte, 'aus dem Feld heraus nachrücken');
 });
 
