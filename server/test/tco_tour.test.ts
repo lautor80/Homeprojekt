@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ausspielen, type DuellOpt } from '../../modules/tco/web/tennis/tour/duell.js';
-import { PUNKTE, RUNDEN_NAME, cpuAussehen, neuerSpieler, punkteFuer, setzOrdnung, type TourSpieler } from '../../modules/tco/web/tennis/tour/regeln.js';
+import { PUNKTE, RUNDEN_NAME, achsenVon, cpuAussehen, neuerSpieler, punkteFuer, setzOrdnung, staerkenSchwaechen, type TourSpieler } from '../../modules/tco/web/tennis/tour/regeln.js';
 import { CPU_NAMEN, aussehenSchema, berlinTag, berlinZeit, kostenBis, namePruefen, neuPruefen, wocheVon } from '../../modules/tco/server/tour/regeln.js';
 import { TCO_JOBS } from '../../modules/tco/server/jobs.js';
 
@@ -212,6 +212,9 @@ test('Anmeldung: Turnier der Woche, Plan ändern, abmelden, Meldeschluss', async
   assert.equal((await cora('DELETE', M)).status, 200);
   r = await ben('GET', `${T}/turnier/${turnier}`);
   assert.deepEqual([r.body.gemeldet, r.body.meinPlan, r.body.status, r.body.runden, r.body.spiele], [2, 'tempo', 'anmeldung', 3, []]);
+  // schon vor der Auslosung: wer gemeldet ist – mit Stärke, aber ohne den Matchplan
+  assert.deepEqual(r.body.teilnehmer.map((x: { name: string }) => x.name).sort(), ['Anna Aufsteigerin', 'Ben Break-Ball']);
+  assert.deepEqual(Object.keys(r.body.teilnehmer[0]).sort(), ['cpu', 'gesetzt', 'ich', 'kurve', 'name', 'sterne', 'wer']);
   assert.equal((await anna('POST', `${T}/turnier/999999/meldung`, { plan: 'netz' })).status, 404);
   // Meldeschluss: Montag 20:00
   zeit = B(WOCHE, 20, 1);
@@ -267,6 +270,11 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
   assert.ok((t.spiele as Spiel[]).filter((s) => s.runde === 0).every((s) => s.status === 'laeuft' && s.saetze === null && s.sieger === null));
   assert.ok((t.spiele as Spiel[]).filter((s) => s.runde === 1).every((s) => s.a === null && s.b === null));
   assert.deepEqual((await anna('GET', `${T}/rangliste`)).body, []);
+  // auch Profil und Formkurve schweigen, solange das Spiel läuft (gerechnet ist es schon)
+  for (const x of t.teilnehmer as { wer: string; kurve: boolean[] }[]) {
+    const p = (await anna('GET', `${T}/profil/${encodeURIComponent(x.wer)}`)).body;
+    assert.deepEqual([x.kurve, p.bilanz, p.spiele, p.vergleich?.spiele ?? []], [[], [0, 0], [], []], x.wer);
+  }
   assert.equal((await anna('GET', T)).body.meinSpiel.id, meinId);
   // 30 Minuten nach dem Termin steht es im Tableau
   zeit = B('2027-01-07', 20, 31);
@@ -309,6 +317,39 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
     [meine.punkte, meine.punkte, meine.sieg ? 1 : 0, [meine.runden_gewonnen, meine.sieg ? 0 : 1], null]);
   assert.equal(mein.turnier.meinErgebnis.runde, meine.sieg ? 'Sieg' : RUNDEN_NAME(3, meine.runden_gewonnen as number));
   assert.equal((await anna('POST', `${T}/turnier/${turnier}/meldung`, { plan: 'sicher' })).status, 400, 'Turnier beendet');
+});
+
+test('Gegnerprofil: Stärken, Bilanz und Ergebnisse, direkter Vergleich; Matchplan, Kraft und Form bleiben geheim', async () => {
+  const t = (await anna('GET', `${T}/turnier/${turnier}`)).body, spiele = t.spiele as Spiel[];
+  assert.equal(t.teilnehmer.length, 8);
+  const profil = async (c: Client, wer: string) => (await c('GET', `${T}/profil/${encodeURIComponent(wer)}`)).body;
+  for (const x of t.teilnehmer as { wer: string; name: string; cpu: boolean; sterne: number; kurve: boolean[] }[]) {
+    const p = await profil(anna, x.wer), seine = spiele.filter((g) => [g.a!.name, g.b!.name].includes(x.name));
+    const siege = seine.filter((g) => (g.sieger === 0 ? g.a! : g.b!).name === x.name).length;
+    assert.deepEqual([p.name, p.cpu, p.sterne, p.bilanz, p.spiele.length], [x.name, x.cpu, x.sterne, [siege, seine.length - siege], seine.length]);
+    assert.deepEqual(x.kurve, seine.map((g) => (g.sieger === 0 ? g.a! : g.b!).name === x.name), 'älteste zuerst');
+    assert.deepEqual([...p.spiele].reverse().map((g: { gewonnen: boolean }) => g.gewonnen), x.kurve);
+    for (const g of p.spiele) assert.equal(g.gewonnen, g.saetze[0][0] > g.saetze[0][1], 'Sätze aus Sicht des Gezeigten');
+    assert.equal(p.achsen.length, x.cpu ? 5 : 8);
+    for (const geheim of ['plan', 'kraft', 'form', 'trainer', 'punkteFrei', 'adrnr', 'echt']) assert.ok(!(geheim in p), geheim);
+  }
+  // direkter Vergleich: aus eigener Sicht, gleiche Achsen; beim eigenen Profil und ohne eigenen Spieler keiner
+  const erstes = spiele.find((g) => g.runde === 0 && (g.a!.ich || g.b!.ich))!, gegner = (erstes.a!.ich ? erstes.b! : erstes.a!) as unknown as { wer: string; name: string };
+  const v = (await profil(anna, gegner.wer)), sieg = (erstes.sieger === 0 ? erstes.a! : erstes.b!).ich;
+  assert.deepEqual([v.vergleich.name, v.vergleich.bilanz, v.vergleich.spiele.length, v.vergleich.spiele[0].gegner], ['Anna Aufsteigerin', sieg ? [1, 0] : [0, 1], 1, gegner.name]);
+  assert.deepEqual(v.vergleich.achsen.map((a: { name: string }) => a.name), v.achsen.map((a: { name: string }) => a.name));
+  const ich = (t.teilnehmer as { wer: string; ich: boolean }[]).find((x) => x.ich)!.wer, selbst = await profil(anna, ich);
+  assert.deepEqual([selbst.ich, selbst.vergleich, selbst.mitglied], [true, null, 'Anna Aufschlag']);
+  assert.equal((await profil(dora, ich)).vergleich, null);
+  assert.equal((await carl('GET', `${T}/profil/${ich}`)).status, 403);
+  for (const [wer, status] of [['s999999', 404], ['cNiemand', 404], ['x1', 400]] as const) assert.equal((await anna('GET', `${T}/profil/${wer}`)).status, status, wer);
+});
+
+test('Stärken und Schwächen ohne Datenbank', () => {
+  const flach = achsenVon(neuerSpieler('Flach'));
+  assert.deepEqual(staerkenSchwaechen(flach.map((x) => ({ ...x, v: 10 }))), { staerken: [], schwaechen: [] }, 'ausgeglichen');
+  const mit = (o: Record<string, number>) => flach.map((x) => ({ name: x.name, v: o[x.name] ?? 10 }));
+  assert.deepEqual(staerkenSchwaechen(mit({ Vorhand: 15, Aufschlag: 13, Netz: 6 })), { staerken: ['Vorhand', 'Aufschlag'], schwaechen: ['Netz'] });
 });
 
 test('Rangliste: Punkte der letzten 52 Wochen, Computergegner stehen mit drin, Platz der Vorwoche', async () => {

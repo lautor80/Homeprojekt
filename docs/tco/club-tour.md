@@ -34,6 +34,7 @@ Recht *Club-Tour spielen* einschalten.
 | Kraft und Form | jede Runde kostet Kraft (Länge des Spiels, Ausdauer), jeder Tag bringt Kraft zurück (Erholung); ein Sieg hebt die Form, eine Niederlage senkt sie. Beides fließt in das Profil ein, mit dem gerechnet wird. |
 | Punkte | nach ATP-Muster je Kategorie (`PUNKTE`): Wer in der ersten Runde verliert, bekommt 0 Punkte, das Turnier zählt trotzdem. |
 | Rangliste | Summe der **besten 18 Ergebnisse der letzten 52 Wochen**, mit Platz der Vorwoche. Computergegner stehen mit drin (Mitglied „CPU“). Einen Platz hat, wer in dieser Zeit mindestens ein Turnier gespielt hat. |
+| Gegnerprofil | Stärke in Sternen, Achsen, Stärken und Schwächen, Rang, Bilanz und letzte Turnierspiele jedes Teilnehmers, dazu der Vergleich mit dem eigenen Spieler (Abschnitt „Gegnerprofil“). Matchplan, Kraft und Form bleiben geheim. |
 | Taktikwechsel | während das eigene Spiel „läuft“, darf der Spieler **bis zu 3-mal** (mit Coach Viktor Variante 4-mal) den Matchplan wechseln. Der Wechsel gilt ab dem nächsten Spiel (Game) nach der Stelle, an der die Live-Übertragung gerade ist; diese Stelle bestimmt der Server. Das Spiel wird neu gerechnet – bis zur Wechselstelle verläuft es wie zuvor. Nicht mehr möglich, wenn das Match an der Live-Stelle zu Ende oder im letzten Spiel ist. Der Matchplan der Meldung (für die nächsten Runden) bleibt, wie er ist. |
 | Motor-Version | beim Einfrieren wird `MOTOR_VERSION` gespeichert. Ein Spiel mit anderer (oder ohne) Version wird nicht nachgespielt, sondern zeigt nur das gespeicherte Ergebnis. |
 | Echtes Tennis | bringt Trainingspunkte und Form – siehe „Echtes Tennis“. Die echte LK ist **nicht** die Grundstärke des Tour-Spielers. |
@@ -105,6 +106,7 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 | `modules/tco/server/tour/echt.ts` | echtes Tennis: Quellen lesen, zuordnen, gutschreiben (`echtesTennis`), Liste für „Mein Spieler“ (`echtLesen`) |
 | `modules/tco/server/tour/rangliste.ts` | Rangliste und Platz der Vorwoche, Zahl der Tassen (Turniersiege insgesamt) |
 | `modules/tco/server/tour/sicht.ts` | was die Oberfläche sieht: `TurnierKurz`, `SpielKurz`, Spiel zum Zuschauen (mit der 30-Minuten-Regel) |
+| `modules/tco/server/tour/profil.ts` | Gegnerprofil und direkter Vergleich (`profilLesen`) |
 | `modules/tco/server/tour/routes.ts` | API |
 | `server/test/tco_tour.test.ts` | Tests: Regeln, Rechte, Spieler, Training, Anmeldung, Auslosung, ganze Turnierwoche mit vorgestellter Uhr, Rangliste, Pflege, Anstoß, Job, Spielerin (Geschlecht, Rock oder Hose, alte Spieler bleiben gültig, Aussehen der Computergegner), eine App (Migration 268: Rollen, API-Schlüssel, Favoriten, Funktionsschalter) |
 | `server/test/tco_tour_kollektion.test.ts` | Tests ohne Datenbank: Umfang und Leiter der Kollektion, Texte und Fortschritt, alte Aussehen bleiben gültig, Tassen je Turniersieg |
@@ -226,6 +228,20 @@ Turnier über `gebucht`). Die Trainingspunkte vergibt `forderungenWerten` unter 
 Status `angenommen`; danach lehnt `abschliessen` ein Neurechnen ab. Die Grenzen prüft der Server beim Fordern und noch
 einmal beim Annehmen (beide Tour-Spieler werden dafür gesperrt); zusätzlich sichern zwei eindeutige Indizes das Paar ab.
 
+## Gegnerprofil
+
+`GET /tour/profil/:wer` (`profil.ts`), Kennung wie in der Rangliste: `s<Nummer>` für Tour-Spieler, `c<Name>` für Computergegner.
+Geöffnet aus der Rangliste, der Teilnehmerliste eines Turniers und „Dein nächstes Spiel“ (`Gegnerprofil.tsx`).
+
+- **Stärken und Schwächen** (`staerkenSchwaechen`): bis zu drei Achsen, die mindestens 0,75 über oder unter dem eigenen Schnitt liegen.
+- **Computergegner** haben nur ein Profil des Spielmotors: fünf Achsen (`achsenCpu`), Stärke aus der LK (`staerkeCpu`), Werte des zuletzt
+  ausgelosten Turniers. Gelesen wird die erste Runde – spätere Runden verrieten ein Weiterkommen.
+- **Nichts vorab verraten:** Ergebnisse, Bilanz und Formkurve (`kurven` in `rangliste.ts`) zählen erst, wenn das Spiel im Tableau entschieden ist.
+  Kraft und Form fehlen, weil schon das Rechnen sie bucht; der Matchplan bleibt immer geheim.
+- **Vergleich** (`vergleich`): Achsen und Sterne des eigenen Spielers und alle Spiele gegeneinander. Forderungsspiele stehen nur hier, also nur für die
+  beiden Beteiligten.
+- **Teilnehmerliste:** `GET /tour/turnier/:id` liefert `teilnehmer` mit Sternen und Formkurve, vor der Auslosung die Gemeldeten (ohne Matchplan).
+
 ## Job
 
 `tco.tour.lauf` – „Club-Tour: Turniere auslosen und Spiele rechnen“ (Administration → System → Jobs, Bereich Mein Bereich →
@@ -325,7 +341,8 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 | `GET /tour/spiel/:id` | `{ id, turnier, runde, termin, status, namen, aussehen, duell, ergebnis }` – `aussehen` je Seite: das des Tour-Spielers, bei einem Computergegner das aus dem Namen; `duell` ab Spielbeginn (vorher `null`), `ergebnis` sobald gerechnet; bei einem kampflosen Spiel bleiben beide `null`. Dazu `stand`, `nachspielbar` und `wechsel { uebrig, moeglich, plan }` (nur für das eigene laufende Spiel, sonst `null`) |
 | `POST /tour/spiel/:id/wechsel` `{ plan }` | Taktikwechsel; Antwort wie `GET /tour/spiel/:id` (neues `duell`, `stand` + 1). 400, wenn nicht das eigene Spiel, nicht live, kein Wechsel übrig, derselbe Plan oder an der Live-Stelle schon entschieden |
 | `GET /tour/spiel/:id/stand` | `{ stand }` – leicht, zum Nachfragen beim Zuschauen |
-| `GET /tour/rangliste` | `{ platz, vorher, name, mitglied, punkte, turniere, tassen, ich, spieler }[]` – `spieler` ist die Nummer des Tour-Spielers zum Fordern (`null` bei Computergegnern und bei sich selbst) |
+| `GET /tour/profil/:wer` | Gegnerprofil: `{ wer, name, mitglied, cpu, ich, aussehen, hand, rueckhand, stil, zuege, spezial, sterne, achsen, staerken, schwaechen, rang, punkte, turniere, titel, bilanz, spiele, vergleich }` – 404, wenn es den Teilnehmer nicht gibt |
+| `GET /tour/rangliste` | `{ wer, platz, vorher, name, mitglied, punkte, turniere, tassen, kurve, ich, spieler }[]` – `spieler` ist die Nummer des Tour-Spielers zum Fordern (`null` bei Computergegnern und bei sich selbst) |
 | `GET /tour/forderungen` | `{ woche { gewertet, hoechstens }, kraft, kraftMin, offenMax, gegner: { id, name, sperre }[], liste: ForderungZeile[] }` – eigene laufende Forderungen und die erledigten der letzten vier Wochen; `sperre` nennt den Grund, warum ein Gegner gerade nicht gefordert werden kann. Nur Spielernamen. |
 | `POST /tour/forderung` `{ gegner, plan }` | fordern (`gegner` = Nummer des Tour-Spielers). Antwort `{ ok, id }`; 400 bei jeder verletzten Grenze, 404 bei unbekanntem Gegner |
 | `POST /tour/forderung/:id/annehmen` `{ plan }` | annehmen: setzt das Spiel an. Antwort `{ ok, spiel, termin }` |

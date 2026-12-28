@@ -4,7 +4,7 @@ import { fehlerText, STATUS_TEXT, tagKurz, tourApi, wocheKurz, type SpielKurz, t
 import { Forderungen } from './Forderungen';
 import { TurnierMeldung } from './MeinSpieler';
 import { PUNKTE, RUNDEN_NAME } from './regeln';
-import { Karte, KatMarke } from './teile';
+import { Karte, Formkurve, KatMarke, ProfilKnopf } from './teile';
 
 const kurzText = (t: TurnierKurz): string =>
   t.meinErgebnis ? `Du: ${t.meinErgebnis.runde}` : t.status === 'fertig' && t.sieger ? `Sieger: ${t.sieger}` : t.ichGemeldet ? `${STATUS_TEXT[t.status]} · du bist dabei` : STATUS_TEXT[t.status];
@@ -46,7 +46,7 @@ function Tableau({ t, onSpiel }: { t: TurnierVoll; onSpiel: (id: string) => void
   );
 }
 
-export function Turniere({ stand, spieler, onSpiel, onNeu }: { /** ändert sich, wenn neu geladen werden soll */ stand: number; /** false: noch kein eigener Tour-Spieler */ spieler: boolean; onSpiel: (id: string) => void; onNeu: () => void }) {
+export function Turniere({ stand, spieler, onSpiel, onProfil, onNeu }: { /** Profil eines Teilnehmers öffnen */ onProfil: (wer: string) => void; /** ändert sich, wenn neu geladen werden soll */ stand: number; /** false: noch kein eigener Tour-Spieler */ spieler: boolean; onSpiel: (id: string) => void; onNeu: () => void }) {
   const [liste, setListe] = useState<TurnierKurz[] | null>(null);
   const [woche, setWoche] = useState<string | null>(null);
   const [voll, setVoll] = useState<TurnierVoll | null>(null);
@@ -98,6 +98,19 @@ export function Turniere({ stand, spieler, onSpiel, onNeu }: { /** ändert sich,
           </Karte>
           <div className="tco-tour-spalte">
             <Karte titel="Turnier"><TurnierMeldung key={`${gewaehlt.id}-${gewaehlt.meinPlan}`} t={gewaehlt} onGeaendert={neu} /></Karte>
+            {tableau && tableau.teilnehmer.length > 0 && (
+              <Karte titel={gewaehlt.status === 'anmeldung' ? 'Schon gemeldet' : 'Teilnehmer'} zusatz="Stärke: höchstens 5 Sterne">
+                <ul className="tco-tour-liste tco-tour-teilnehmer">
+                  {tableau.teilnehmer.map((x) => (
+                    <li key={x.wer ?? x.name}>
+                      <span><ProfilKnopf wer={x.wer} name={x.name} onProfil={onProfil} />{x.ich && <span className="tco-tour-marke" data-art="marke">du</span>}{x.gesetzt !== null && <span className="tco-tour-leise tco-tour-klein"> gesetzt {x.gesetzt}</span>}{x.cpu && <span className="tco-tour-leise tco-tour-klein"> CPU</span>}</span>
+                      <span className="tco-tour-teilnehmer__wert"><Formkurve kurve={x.kurve} />{x.sterne !== null && <span role="img" className="tco-tour-sterne" aria-label={`Stärke ${x.sterne.toLocaleString('de-DE')} von 5 Sternen`}>{x.sterne.toLocaleString('de-DE')} ★</span>}</span>
+                    </li>
+                  ))}
+                </ul>
+                <span className="tco-tour-leise tco-tour-klein">Tippe auf einen Namen, um Stärken, Schwächen und Ergebnisse zu sehen.</span>
+              </Karte>
+            )}
             <Karte titel="Ranglistenpunkte" zusatz={`Kategorie ${gewaehlt.kategorie}`}>
               <ul className="tco-tour-liste">
                 {PUNKTE[gewaehlt.kategorie].slice(0, runden).map((p, i) => (

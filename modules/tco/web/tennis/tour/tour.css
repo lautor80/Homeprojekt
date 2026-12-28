@@ -269,6 +269,25 @@ button.tco-tour-spiel:hover { border-color: var(--tt-marke); }
 .tco-tour-tabelle td.tco-tour-fordern-zelle { padding: 0; width: 2.75rem; }
 .tco-tour-tabelle td.tco-tour-zahl { overflow-wrap: normal; white-space: nowrap; }
 
+/* ---------- Gegnerprofil ---------- */
+.tco-tour-profilknopf { font: inherit; color: var(--sapLinkColor, #0064d9); background: none; border: 0; padding: 0; min-height: 2.75rem; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; overflow-wrap: anywhere; }
+.tco-tour-profilknopf:focus-visible { outline: 2px solid var(--tt-fokus); outline-offset: 2px; border-radius: 0.25rem; }
+.tco-tour-tabelle tbody th:has(.tco-tour-profilknopf) { padding-block: 0; }
+.tco-tour-liste.tco-tour-teilnehmer li { padding: 0; }
+.tco-tour-sterne { min-width: 2.75rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tt-akzent-text); }
+.tco-tour-teilnehmer .tco-tour-marke { margin-left: 0.5rem; }
+.tco-tour-liste li > .tco-tour-teilnehmer__wert { display: flex; flex: 0 0 auto; align-items: center; gap: 0.5rem; }
+.tco-tour-kurve { display: inline-flex; gap: 0.125rem; vertical-align: middle; }
+.tco-tour-kurve > span { display: inline-grid; place-items: center; width: 1.125rem; height: 1.125rem; box-sizing: border-box; border-radius: 0.25rem; border: 1px solid var(--tt-rand-stark); color: var(--tt-leise); font-size: 0.6875rem; font-weight: 700; line-height: 1; }
+.tco-tour-kurve > span[data-sieg="true"] { border-color: var(--tt-gut); color: var(--tt-gut); }
+.tco-tour-netz__vergleich { fill: none; stroke: var(--tt-info); stroke-width: 2; stroke-dasharray: 5 3; stroke-linejoin: round; }
+.tco-tour-legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1rem; font-size: var(--sapFontSmallSize, 0.75rem); }
+.tco-tour-legende > span::before { content: ''; display: inline-block; width: 1.5rem; margin-right: 0.375rem; vertical-align: middle; border-top: 3px solid var(--tt-marke); }
+.tco-tour-legende > span[data-wer="du"]::before { border-top: 3px dashed var(--tt-info); }
+.tco-tour-profil { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; color: var(--tt-text); }
+.tco-tour-profil > .tco-tour-profil__breit { grid-column: 1 / -1; }
+.tco-tour-profil > section { display: grid; gap: 0.5rem; min-width: 0; }
+
 /* ---------- Spiel ansehen: Überlagerung über die ganze Fläche ---------- */
 .tco-tour-buehne { position: fixed; inset: 0; z-index: 1000; background: #0a1226; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); outline: none; }
 .tco-tour-buehne > .tco-tennis { grid-row: 2; width: 100%; height: 100%; min-height: 0; border-radius: 0; }
@@ -290,6 +309,7 @@ button.tco-tour-spiel:hover { border-color: var(--tt-marke); }
 }
 @media (max-width: 700px) {
   .tco-tour-raster, .tco-tour-anlegen, .tco-tour-gruppen { grid-template-columns: minmax(0, 1fr); }
+  .tco-tour-profil { grid-template-columns: minmax(0, 1fr); }
   .tco-tour-zwei { grid-column: auto; }
   .tco-tour[data-ansicht="dunkel"] { padding: 0.5rem; }
   .tco-tour-karte { padding: 0.75rem; }
@@ -298,6 +318,7 @@ button.tco-tour-spiel:hover { border-color: var(--tt-marke); }
   .tco-tour-spieler__wer { flex-basis: 9rem; }
   .tco-tour-ab-tablet { display: none; }
   .tco-tour-nur-handy { display: block; }
+  .tco-tour-tabelle thead th { overflow-wrap: normal; }
   .tco-tour-zeile ui5-button { min-height: 2.75rem; }
   .tco-tour-runde { flex-basis: 11rem; }
   .tco-tour-stand { width: 100%; }

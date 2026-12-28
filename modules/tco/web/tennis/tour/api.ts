@@ -1,9 +1,9 @@
 import { api } from '@core/api';
-import type { PlanId } from '../logik/spieler';
+import type { PlanId, StilId } from '../logik/spieler';
 import { TCO } from '../../util';
 import type { DuellErgebnis, DuellOpt } from './duell';
 import type { Tasse } from './kollektion';
-import type { Aussehen, CoachId, Erfolge, Kategorie, TourSpieler, TrainerId, WertId } from './regeln';
+import type { Achse, Aussehen, CoachId, Erfolge, Kategorie, TourSpieler, TrainerId, WertId, ZugId } from './regeln';
 
 /**
  * Club-Tour – Antworten der Server-API (`${TCO}/tour`, Recht tco.tour:edit) und die Aufrufe dazu.
@@ -16,14 +16,28 @@ export interface TurnierKurz {
   feld: number; gemeldet: number; ichGemeldet: boolean; meinPlan: PlanId | null; /** ISO-Zeit */ meldeschluss: string;
   meinErgebnis: { runde: string; punkte: number } | null; sieger: string | null;
 }
-export interface SpielSeite { name: string; cpu: boolean; ich: boolean; gesetzt: number | null }
+export interface SpielSeite { /** Kennung für das Profil: s<Nummer> oder c<Name des Computergegners>; null: Tour-Spieler gelöscht */ wer: string | null; name: string; cpu: boolean; ich: boolean; gesetzt: number | null }
 export type SpielStatus = 'offen' | 'laeuft' | 'fertig';
 export interface SpielKurz {
   id: string; /** 0 = erste Runde */ runde: number; pos: number; /** ISO-Zeit */ termin: string; status: SpielStatus;
   a: SpielSeite | null; b: SpielSeite | null; saetze: [number, number][] | null; sieger: 0 | 1 | null;
   /** true: Forderungsspiel außer der Reihe (kein Turnier) */ forderung?: boolean;
 }
-export interface TurnierVoll extends TurnierKurz { runden: number; spiele: SpielKurz[] }
+/** Teilnehmer eines ausgelosten Turniers mit Stärke in Sternen (0,5 bis 5) */
+export interface Teilnehmer extends SpielSeite { sterne: number | null; /** letzte Turnierspiele, ältestes zuerst: gewonnen? */ kurve: boolean[] }
+export interface TurnierVoll extends TurnierKurz { runden: number; spiele: SpielKurz[]; teilnehmer: Teilnehmer[] }
+/** Ergebnis im Gegnerprofil – Sätze aus Sicht des gezeigten Spielers */
+export interface ProfilSpiel { id: string; termin: string; turnier: string; /** null: Forderungsspiel */ kategorie: Kategorie | null; runde: string; gegner: string; saetze: [number, number][] | null; gewonnen: boolean }
+/** Öffentliches Profil eines Teilnehmers (Gegnerprofil) */
+export interface SpielerProfil {
+  wer: string; name: string; /** Anzeigename des Mitglieds, null bei Computergegnern */ mitglied: string | null; cpu: boolean; ich: boolean; aussehen: Aussehen;
+  hand: 'rechts' | 'links'; rueckhand: 'ein' | 'beid' | null; stil: StilId; zuege: ZugId[]; /** Namen der Spezial-Skills */ spezial: string[];
+  sterne: number; achsen: Achse[]; staerken: string[]; schwaechen: string[];
+  rang: number | null; punkte: number; turniere: number; titel: number; bilanz: [number, number]; /** neueste zuerst */ spiele: ProfilSpiel[];
+  /** eigener Tour-Spieler daneben; null ohne eigenen Spieler und beim eigenen Profil */ vergleich: ProfilVergleich | null;
+}
+/** Achsen und Sterne des eigenen Spielers, Spiele gegeneinander (aus eigener Sicht, mit Forderungsspielen) */
+export interface ProfilVergleich { name: string; sterne: number; achsen: Achse[]; bilanz: [number, number]; spiele: ProfilSpiel[] }
 export interface SpielVoll {
   id: string; turnier: TurnierKurz; runde: number; termin: string; status: SpielStatus; namen: [string, string];
   aussehen: [Aussehen | null, Aussehen | null]; /** erst ab Spielbeginn */ duell: DuellOpt | null; ergebnis: DuellErgebnis | null;
@@ -69,7 +83,7 @@ export interface TasseZeile extends Tasse { turnier: string; kategorie: Kategori
 export interface TrainerAntwort { ok: boolean; trainer: TrainerId; trainerWechselAb: string | null }
 /** Zeile der Pflege (Recht tco.tour:pflege): Tour-Spieler mit seinem Mitglied */
 export interface PflegeSpieler { mitglied_id: string; mitglied: string | null; name: string; angelegt_am: string }
-export interface RangZeile { platz: number; vorher: number | null; name: string; /** Anzeigename des Mitglieds oder „CPU“ */ mitglied: string; punkte: number; turniere: number; /** gewonnene Tassen (Turniersiege insgesamt) */ tassen: number; ich: boolean; /** Nummer des Tour-Spielers zum Fordern; null bei Computergegnern und bei sich selbst */ spieler?: string | null }
+export interface RangZeile { /** Kennung für das Profil */ wer: string; platz: number; vorher: number | null; name: string; /** Anzeigename des Mitglieds oder „CPU“ */ mitglied: string; punkte: number; turniere: number; /** gewonnene Tassen (Turniersiege insgesamt) */ tassen: number; /** letzte Turnierspiele, ältestes zuerst: gewonnen? */ kurve: boolean[]; ich: boolean; /** Nummer des Tour-Spielers zum Fordern; null bei Computergegnern und bei sich selbst */ spieler?: string | null }
 export interface TrainingAntwort { punkt: boolean; gesammelt: number }
 
 const T = `${TCO}/tour`;
@@ -90,6 +104,7 @@ export const tourApi = {
   trainer: (trainer: TrainerId) => api.post<TrainerAntwort>(`${T}/trainer`, { trainer }),
   pflegeSpieler: () => api.get<PflegeSpieler[]>(`${T}/pflege/spieler`),
   pflegeName: (mitglied_id: string, name: string) => api.put<{ ok: boolean; name: string }>(`${T}/pflege/name`, { mitglied_id, name }),
+  profil: (wer: string) => api.get<SpielerProfil>(`${T}/profil/${encodeURIComponent(wer)}`),
   rangliste: () => api.get<RangZeile[]>(`${T}/rangliste`),
   forderungen: () => api.get<ForderungenStand>(`${T}/forderungen`),
   fordern: (gegner: string, plan: PlanId) => api.post<{ ok: boolean; id: string }>(`${T}/forderung`, { gegner, plan }),

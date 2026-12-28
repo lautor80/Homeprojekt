@@ -5,7 +5,7 @@ import { datum, fehlerText, STATUS_TEXT, tagKurz, termin, tourApi, wocheKurz, za
 import { handName, istFrau, meinSpieler, stilName } from './geschlecht';
 import { Sammelregal } from './KollektionWahl';
 import { FigurVorschau } from './FigurVorschau';
-import { BAUM, COACHES, COACH_IDS, ECHT_WOCHE, FORM_MAX, GRUPPEN, HOECHST_WERT, PLAENE, TRAINER_SPERRE_TAGE, WERT_NAME, ZUEGE, coachRabatt, coachTipp, preis, profil, sterne, staerke, trainingSterne, werteMitSkills, type CoachId, type GruppeId, type TourSpieler, type WertId } from './regeln';
+import { BAUM, COACHES, COACH_IDS, ECHT_WOCHE, FORM_MAX, GRUPPEN, HOECHST_WERT, PLAENE, TRAINER_SPERRE_TAGE, WERT_NAME, ZUEGE, achsenVon, coachRabatt, coachTipp, preis, profil, sterne, staerke, trainingSterne, werteMitSkills, type Achse, type CoachId, type GruppeId, type TourSpieler, type WertId } from './regeln';
 import { Balken, Karte, KatMarke } from './teile';
 
 const punkte = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
@@ -58,7 +58,7 @@ export function TurnierMeldung({ t, onGeaendert }: { t: TurnierKurz; onGeaendert
 }
 
 /** Gegner und Zeit des eigenen nächsten Spiels */
-function MeinSpiel({ s, frau, onSpiel }: { s: SpielKurz; frau: boolean; onSpiel: (id: string) => void }) {
+function MeinSpiel({ s, frau, onSpiel, onProfil }: { s: SpielKurz; frau: boolean; onSpiel: (id: string) => void; onProfil: (wer: string) => void }) {
   const gegner = s.a?.ich ? s.b : s.a, name = gegner ? `${gegner.name}${gegner.cpu ? ' (Computer)' : ''}` : 'Gegner steht noch nicht fest';
   return (
     <Karte titel="Dein nächstes Spiel" zusatz={s.forderung ? 'Forderungsspiel außer der Reihe' : undefined} className="tco-tour-spielkarte" rechts={s.status === 'laeuft' ? <span className="tco-tour-marke" data-art="live">Live</span> : undefined}>
@@ -66,27 +66,29 @@ function MeinSpiel({ s, frau, onSpiel }: { s: SpielKurz; frau: boolean; onSpiel:
       <span className="tco-tour-leise">{s.status === 'offen' ? `Beginnt am ${termin(s.termin)}` : s.status === 'laeuft' ? 'Das Spiel läuft gerade. Du steigst mitten im Spiel ein.' : `Gespielt am ${termin(s.termin)}. Du kannst es dir noch einmal ansehen.`}</span>
       {s.status === 'offen'
         ? <span className="tco-tour-leise tco-tour-klein">{meinSpieler(frau, 'Dein')} tritt von selbst an. Du musst nicht dabei sein.</span>
-        : <div className="tco-tour-zeile"><Button design="Emphasized" icon="play" onClick={() => onSpiel(s.id)}>Zum Spiel</Button></div>}
+        : null}
+      {(s.status !== 'offen' || gegner?.wer) && (
+        <div className="tco-tour-zeile">
+          {s.status !== 'offen' && <Button design="Emphasized" icon="play" onClick={() => onSpiel(s.id)}>Zum Spiel</Button>}
+          {gegner?.wer && <Button icon="customer" onClick={() => onProfil(gegner.wer!)}>Gegner ansehen</Button>}
+        </div>
+      )}
     </Karte>
   );
 }
 
-const ACHSEN: [string, WertId[]][] = [
-  ['Aufschlag', ['aufschlag']], ['Return', ['return']], ['Vorhand', ['vorhand', 'topspin']], ['Rückhand', ['rueckhand', 'slice']],
-  ['Laufarbeit', ['tempo', 'beinarbeit']], ['Ausdauer', ['ausdauer', 'erholung']], ['Kopf', ['nerven', 'uebersicht', 'taktik', 'kampfgeist', 'konzentration']], ['Netz', ['volley', 'stopp']],
-];
-/** Netzdiagramm: acht Achsen aus den Fähigkeiten, Skala 4 bis 22 */
-function Netzdiagramm({ s }: { s: TourSpieler }) {
-  const w = werteMitSkills(s), n = ACHSEN.length, R = 78, M = 130;
-  const werte = ACHSEN.map(([name, ids]) => ({ name, v: ids.reduce((a, i) => a + w[i], 0) / ids.length }));
+/** Netzdiagramm: eine Achse je Bereich, Skala 4 bis 22 (auch im Gegnerprofil) */
+export function Netzdiagramm({ werte, vergleich }: { werte: Achse[]; /** zweite Fläche zum Vergleich, gleiche Achsen */ vergleich?: Achse[] }) {
+  const n = werte.length, R = 78, M = 130;
   const ort = (i: number, r: number): [number, number] => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return [M + Math.cos(a) * r, M + Math.sin(a) * r]; };
   const linie = (r: (i: number) => number) => werte.map((_, i) => ort(i, r(i)).map((x) => x.toFixed(1)).join(',')).join(' ');
   const anteil = (v: number) => Math.max(0.06, Math.min(1, (v - 4) / (HOECHST_WERT + 2 - 4)));
   return (
-    <svg className="tco-tour-netz" viewBox="0 0 260 260" role="img" aria-label={`Profil: ${werte.map((x) => `${x.name} ${x.v.toLocaleString('de-DE', { maximumFractionDigits: 1 })}`).join(', ')}`}>
+    <svg className="tco-tour-netz" viewBox="0 0 260 260" role="img" aria-label={`Profil: ${werte.map((x) => `${x.name} ${x.v.toLocaleString('de-DE', { maximumFractionDigits: 1 })}${vergleich ? ` (du ${vergleich[werte.indexOf(x)].v.toLocaleString('de-DE', { maximumFractionDigits: 1 })})` : ''}`).join(', ')}`}>
       {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} className="tco-tour-netz__ring" points={linie(() => R * f)} />)}
       {werte.map((_, i) => { const [x, y] = ort(i, R); return <line key={i} className="tco-tour-netz__ring" x1={M} y1={M} x2={x} y2={y} />; })}
       <polygon className="tco-tour-netz__flaeche" points={linie((i) => R * anteil(werte[i].v))} />
+      {vergleich && <polygon className="tco-tour-netz__vergleich" points={linie((i) => R * anteil(vergleich[i].v))} />}
       {werte.map((x, i) => { const [tx, ty] = ort(i, R + 16); return <text key={x.name} x={tx} y={ty} textAnchor={Math.abs(tx - M) < 8 ? 'middle' : tx > M ? 'start' : 'end'} dominantBaseline="middle">{x.name}</text>; })}
     </svg>
   );
@@ -219,7 +221,7 @@ function EchtKarte({ d }: { d: TourStand }) {
   );
 }
 
-export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, onTraining, onUmkleide }: { d: TourStand; spieler: TourSpieler; dunkel: boolean; onNeu: () => void; onSpiel: (id: string) => void; onSkills: () => void; /** zum Reiter „Training“ */ onTraining: () => void; /** Umkleide öffnen: Name, Aussehen, Outfit */ onUmkleide: () => void }) {
+export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onProfil, onSkills, onTraining, onUmkleide }: { d: TourStand; spieler: TourSpieler; dunkel: boolean; onNeu: () => void; onSpiel: (id: string) => void; /** Profil eines Teilnehmers öffnen */ onProfil: (wer: string) => void; onSkills: () => void; /** zum Reiter „Training“ */ onTraining: () => void; /** Umkleide öffnen: Name, Aussehen, Outfit */ onUmkleide: () => void }) {
   const frau = istFrau(s.aussehen);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
@@ -285,11 +287,11 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onSkills, o
         </div>
       </Karte>
 
-      <Karte titel="Profil"><Netzdiagramm s={s} /><TrainingsProfil s={s} /></Karte>
+      <Karte titel="Profil"><Netzdiagramm werte={achsenVon(s)} /><TrainingsProfil s={s} /></Karte>
 
       <CoachKarte key={d.trainer ?? ''} d={d} onNeu={onNeu} />
 
-      {d.meinSpiel && <MeinSpiel s={d.meinSpiel} frau={frau} onSpiel={onSpiel} />}
+      {d.meinSpiel && <MeinSpiel s={d.meinSpiel} frau={frau} onSpiel={onSpiel} onProfil={onProfil} />}
 
       {turniere.map((t) => (
         <Karte key={t.woche} titel={t.status === 'laeuft' ? 'Turnier dieser Woche' : 'Nächstes Turnier'}><TurnierMeldung key={`${t.id}-${t.meinPlan}`} t={t} onGeaendert={onNeu} /></Karte>

@@ -1,8 +1,9 @@
-import { RUNDEN_NAME, cpuAussehen, feldGroesse, turnierDerWoche, type Aussehen, type Kategorie, type TourSpieler } from '../../web/tennis/tour/regeln.js';
+import { RUNDEN_NAME, cpuAussehen, feldGroesse, staerke, staerkeCpu, sterne, turnierDerWoche, type Aussehen, type Kategorie, type TourSpieler } from '../../web/tennis/tour/regeln.js';
 import { MOTOR_VERSION, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
-import type { PlanId } from '../../web/tennis/logik/spieler.js';
+import type { PlanId, Profil } from '../../web/tennis/logik/spieler.js';
 import { DB, type Db } from '../verein.js';
 import { liveStelle, naechstesSpiel, planVon, wechselUebrig } from './ablauf.js';
+import { kurven } from './rangliste.js';
 import { SPIEL_MINUTEN, meldeschluss, nachSpiel, plusTage, wocheVon } from './regeln.js';
 
 /**
@@ -14,7 +15,7 @@ export interface TurnierKurz {
   feld: number; gemeldet: number; ichGemeldet: boolean; meinPlan: PlanId | null; meldeschluss: string;
   meinErgebnis: { runde: string; punkte: number } | null; sieger: string | null;
 }
-export interface SeiteKurz { name: string; cpu: boolean; ich: boolean; gesetzt: number | null }
+export interface SeiteKurz { /** Kennung für das Profil (profil.ts), null: Tour-Spieler gelöscht */ wer: string | null; name: string; cpu: boolean; ich: boolean; gesetzt: number | null }
 export interface SpielKurz {
   id: string; runde: number; pos: number; termin: string; status: 'offen' | 'laeuft' | 'fertig';
   a: SeiteKurz | null; b: SeiteKurz | null; saetze: [number, number][] | null; sieger: 0 | 1 | null;
@@ -80,7 +81,7 @@ function seiteSichtbar(g: Zeile, seite: 0 | 1, alle: Map<string, Zeile>, jetzt: 
 function seite(g: Zeile, s: 0 | 1, alle: Map<string, Zeile>, ich: string | null, jetzt: Date): SeiteKurz | null {
   const k = s === 0 ? 'a' : 'b', spieler = g[`${k}_spieler`] as string | null, name = g[`${k}_name`] as string | null;
   if (!name || !seiteSichtbar(g, s, alle, jetzt)) return null;
-  return { name, cpu: !spieler && g[`${k}_cpu`] !== null, ich: !!ich && spieler === ich, gesetzt: g[`${k}_gesetzt`] as number | null };
+  return { wer: spieler ? `s${spieler}` : g[`${k}_cpu`] !== null ? `c${name}` : null, name, cpu: !spieler && g[`${k}_cpu`] !== null, ich: !!ich && spieler === ich, gesetzt: g[`${k}_gesetzt`] as number | null };
 }
 export const spielStatus = (g: Zeile, jetzt: Date): SpielKurz['status'] => (sichtbarFertig(g, jetzt) ? 'fertig' : (g.termin as Date) <= jetzt ? 'laeuft' : 'offen');
 function spielKurz(g: Zeile, alle: Map<string, Zeile>, ich: string | null, jetzt: Date): SpielKurz {
@@ -98,6 +99,28 @@ async function spieleRoh(turnierId: string, db: Db): Promise<{ liste: Zeile[]; a
 export async function spieleLesen(turnierId: string, ich: string | null, jetzt: Date, db: Db = DB): Promise<SpielKurz[]> {
   const { liste, alle } = await spieleRoh(turnierId, db);
   return liste.map((g) => spielKurz(g, alle, ich, jetzt));
+}
+export interface TeilnehmerZeile extends SeiteKurz { sterne: number | null; /** letzte Turnierspiele, ältestes zuerst */ kurve: boolean[] }
+/**
+ * Teilnehmer mit Stärke in Sternen und Formkurve: nach der Auslosung alle der ersten Runde (Gesetzte zuerst, dann nach
+ * Stärke), davor die Gemeldeten. Der gewählte Matchplan bleibt geheim.
+ */
+export async function teilnehmerLesen(turnierId: string, ich: string | null, jetzt: Date, db: Db = DB): Promise<TeilnehmerZeile[]> {
+  const [{ liste, alle }, kurve] = await Promise.all([spieleRoh(turnierId, db), kurven(jetzt, db)]), erste = liste.filter((g) => g.runde === 0);
+  const ids = erste.flatMap((g) => [g.a_spieler, g.b_spieler]).filter(Boolean) as string[];
+  const da = erste.length
+    ? ids.length ? await db`select id::text as id, name, daten from tco.tour_spieler where id = any(${ids}::bigint[])` : []
+    : await db`select s.id::text as id, s.name, s.daten from tco.tour_meldungen m join tco.tour_spieler s on s.id = m.spieler_id where m.turnier_id = ${turnierId}`;
+  const daten = new Map(da.map((s) => [s.id as string, s.daten as TourSpieler]));
+  const zeile = (x: SeiteKurz, s: TourSpieler | undefined, cpu: Profil | null): TeilnehmerZeile =>
+    ({ ...x, sterne: s ? sterne(staerke(s)) : cpu ? sterne(staerkeCpu(cpu)) : null, kurve: (x.wer && kurve.get(x.wer)) || [] });
+  const l = erste.length
+    ? erste.flatMap((g) => ([0, 1] as const).flatMap((n) => {
+      const x = seite(g, n, alle, ich, jetzt), k = n === 0 ? 'a' : 'b';
+      return x ? [zeile(x, daten.get(g[`${k}_spieler`] as string), g[`${k}_cpu`] as Profil | null)] : [];
+    }))
+    : da.map((s) => zeile({ wer: `s${s.id}`, name: s.name as string, cpu: false, ich: s.id === ich, gesetzt: null }, s.daten as TourSpieler, null));
+  return l.sort((a, b) => (a.gesetzt ?? 99) - (b.gesetzt ?? 99) || (b.sterne ?? 0) - (a.sterne ?? 0) || a.name.localeCompare(b.name, 'de'));
 }
 /** nächstes oder gerade laufendes eigenes Spiel */
 export async function meinSpiel(ich: string, jetzt: Date, db: Db = DB): Promise<SpielKurz | null> {

@@ -8,6 +8,7 @@ import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { Anlegen, Umkleide } from './Anlegen';
 import { fehlerText, termin, tourApi, type SpielVoll, type TourStand } from './api';
+import { Gegnerprofil } from './Gegnerprofil';
 import { istFrau, meinSpieler } from './geschlecht';
 import { MeinSpieler } from './MeinSpieler';
 import { Rangliste } from './Rangliste';
@@ -196,6 +197,8 @@ export function Tour() {
   const [ansicht, setAnsicht] = useState<Ansicht>(ansichtLesen);
   const [stand, setStand] = useState(0);
   const [spiel, setSpiel] = useState<SpielVoll | null>(null);
+  /** Kennung des Teilnehmers, dessen Profil offen ist */
+  const [profil, setProfil] = useState<string | null>(null);
   const [hilfe, setHilfe] = useState(false);
   const dunkel = ansicht === 'dunkel';
 
@@ -267,16 +270,17 @@ export function Tour() {
                   <Anlegen vorschlag={vorschlag} dunkel={dunkel} onFertig={laden} />
                 </>
               )}
-              {reiter === 'spieler' && s && !umkleide && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onSkills={() => setReiter('skills')} onTraining={() => setReiter('training')} onUmkleide={() => setUmkleide(true)} />}
+              {reiter === 'spieler' && s && !umkleide && <MeinSpieler d={d} spieler={s} dunkel={dunkel} onNeu={laden} onSpiel={spielOeffnen} onProfil={setProfil} onSkills={() => setReiter('skills')} onTraining={() => setReiter('training')} onUmkleide={() => setUmkleide(true)} />}
               {reiter === 'spieler' && s && umkleide && <Umkleide key={stand} spieler={s} frei={d.outfits} kopfFrei={d.kopf} stand={{ ...d.erfolge, rang: d.rang }} dunkel={dunkel} onZurueck={() => setUmkleide(false)} onGesichert={() => { toast('Gespeichert'); laden(); }} />}
               {reiter === 'training' && <Tennis eingebettet onTrainingspunkt={laden} onAufPlatz={setAufPlatz} tourSpieler={s} wocheHoechstens={d.woche.hoechstens} kopf={<TrainingKopf d={d} onAnlegen={() => setReiter('spieler')} />} />}
               {reiter === 'skills' && s && <Skills spieler={s} punkteFrei={d.punkteFrei} coach={d.trainer} wocheHoechstens={d.woche.hoechstens} onNeu={laden} />}
-              {reiter === 'turniere' && <Turniere stand={stand} spieler={!!s} onSpiel={spielOeffnen} onNeu={laden} />}
-              {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} onNeu={laden} />}
+              {reiter === 'turniere' && <Turniere stand={stand} spieler={!!s} onSpiel={spielOeffnen} onProfil={setProfil} onNeu={laden} />}
+              {reiter === 'rangliste' && <Rangliste stand={stand} punkte={d.ranglistenPunkte} onProfil={setProfil} onNeu={laden} />}
               {reiter === 'pflege' && darfPflegen && <Pflege onGeaendert={laden} />}
             </div>
           </>
         )}
+        {profil && <Gegnerprofil key={profil} wer={profil} dunkel={dunkel} onClose={() => setProfil(null)} onSpiel={(id) => { setProfil(null); spielOeffnen(id); }} />}
       </div>
       {spiel && <Buehne v={spiel} onZu={spielZu} />}
       {hilfe && <TourHilfe onClose={() => setHilfe(false)} />}
