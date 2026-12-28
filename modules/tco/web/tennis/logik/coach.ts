@@ -1,4 +1,4 @@
-import { BREITE, LAENGE, vz, type Punkt2 } from './platz';
+import { BREITE, klemme, LAENGE, vz, type Punkt2 } from './platz';
 import { STILE, type Profil } from './spieler';
 import { alleBewerten, ampel, bewerten, SCHLAGARTEN, AUFSCHLAEGE, type Ampel, type Bewertung, type Lage, type Umfeld, type Wahl } from './taktik';
 
@@ -20,6 +20,28 @@ export interface Analyse {
   ampel: Ampel; beste: Bewertung; /** bis zu drei unterschiedliche gute Lösungen */ tipps: { b: Bewertung; name: string; grund: string }[];
   zonen: Zone[]; /** kleinster und größter Wert der Zonen */ spanne: [number, number];
 }
+
+/**
+ * Chance auf den Punkt, wie der Coach sie ansetzt. `bewerten` rechnet nur bis zur nächsten Antwort des Gegners und überschätzt
+ * deshalb Tempo und Winkel: Im ganzen Ballwechsel gleicht sich viel wieder aus. Die Zahlen sind an rund 6900 Schlägen aus 401
+ * Lagen geeicht, die je 30-mal zu Ende gespielt wurden (docs/tco/tennissimulator.md, „Bewertung des Coachs“). Nur Coach und
+ * Taktik-Wert rechnen so; der Computergegner und die Turnierspiele der Club-Tour bleiben bei `bewerten`.
+ */
+export function coachWert(l: Lage, b: Bewertung): number {
+  if (l.aufschlag) return b.wert;
+  const { ziel, art, vor } = b.wahl, tief = Math.abs(l.kontakt.ball.z);
+  let z = 0;
+  // lang durch die Mitte: kein Winkel für den Gegner, kaum eigene Fehler
+  if (art !== 'stopp' && art !== 'lob' && Math.abs(ziel.x) < 1.1 && Math.abs(ziel.z) > 8.5) z += 0.06;
+  if (art === 'druck') z -= 0.02;
+  if (art === 'lob') z -= 0.04;
+  // Stopp: gut aus dem Feld heraus und in Ruhe, schlecht von hinten und in Bedrängnis
+  if (art === 'stopp') z += 0.5 * klemme((LAENGE - tief) / 6, 0, 1) - 0.1 - 0.33 * l.kontakt.druck;
+  // Nachrücken lohnt sich nur aus dem Feld heraus
+  if (vor) z += 0.15 * klemme((11.2 - tief) / 0.8, 0, 1);
+  return b.imFeld * klemme(0.15 + 0.4 * b.zwang + 0.65 * (1 - b.zwang) * (1 - b.gefahr) + z, 0, 1);
+}
+const geeicht = (l: Lage, b: Bewertung): Bewertung => ({ ...b, wert: coachWert(l, b) });
 
 export function zielName(l: Lage, w: Wahl, gegner: Profil): string {
   const s = l.schlaeger, v = vz(s), x = w.ziel.x, tief = Math.abs(w.ziel.z), bx = l.kontakt.ball.x;
@@ -72,9 +94,9 @@ function grund(l: Lage, b: Bewertung, u: Umfeld, a: Ampel): string {
 
 /** `nur` (Übungen): nur Schläge innerhalb des Schwerpunkts – Empfehlung, Zielzonen und Bestwert richten sich danach */
 export function analysieren(l: Lage, u: Umfeld, nur?: (w: Wahl) => boolean): Analyse {
-  const alle = alleBewerten(l, u, nur), beste = alle[0], er = u.profile[l.schlaeger === 0 ? 1 : 0];
+  const alle = alleBewerten(l, u, nur).map((b) => geeicht(l, b)).sort((a, b) => b.wert - a.wert), beste = alle[0], er = u.profile[l.schlaeger === 0 ? 1 : 0];
   // Steht der Gegner so schlecht, dass ein Schlag den Punkt wahrscheinlich bringt, ist es eine Gelegenheit
-  const a0 = ampel(l), a: Ampel = a0 === 'neutral' && !l.aufschlag && beste.wert > 0.6 ? 'angriff' : a0;
+  const a0 = ampel(l), a: Ampel = a0 === 'neutral' && !l.aufschlag && beste.wert > 0.52 ? 'angriff' : a0;
   // Zonen: je Ziel der beste Wert (ohne Netzangriff doppelt zu zählen)
   const z = new Map<string, Zone>();
   for (const b of alle) {
@@ -97,9 +119,9 @@ export interface Urteil {
 }
 /** Bewertung der eigenen Entscheidung gegenüber der besten Lösung */
 export function urteilen(l: Lage, wahl: Wahl, an: Analyse, u: Umfeld, entschieden = true): Urteil {
-  const er = u.profile[l.schlaeger === 0 ? 1 : 0], m = bewerten(l, wahl, u), b = an.beste, d = b.wert - m.wert;
-  const note: Note = d < 0.035 ? 'stark' : d < 0.085 ? 'gut' : d < 0.17 ? 'ok' : 'schwach';
-  const punkte = Math.round(Math.max(0, Math.min(100, 100 - d * 420)));
+  const er = u.profile[l.schlaeger === 0 ? 1 : 0], m = geeicht(l, bewerten(l, wahl, u)), b = an.beste, d = b.wert - m.wert;
+  const note: Note = d < 0.05 ? 'stark' : d < 0.11 ? 'gut' : d < 0.2 ? 'ok' : 'schwach';
+  const punkte = Math.round(Math.max(0, Math.min(100, 100 - d * 300)));
   const t: string[] = [];
   if (!entschieden) t.push('Du hast nichts gewählt, deshalb ging der Ball sicher in die Mitte.');
   if (note === 'stark') t.push(grund(l, m, u, an.ampel) || 'Das passt zur Lage.');

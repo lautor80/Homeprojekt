@@ -63,6 +63,33 @@ Dieselbe Tabelle zeigt die Startseite („Alle Regeln ansehen“, aus `partnerTe
 mehrere Saaten jeder Schlag des Partners gegen eine zweite, im Test aufgeschriebene Regel; je Übung jeder Verstoß mit Meldung,
 Punktverlust und 0 Punkten.
 
+## Bewertung des Coachs
+
+`coachWert` (`logik/coach.ts`) schätzt je Schlag die Chance auf den Punkt; der Abstand zur besten Lösung ergibt Note und Taktik-Wert.
+
+| Abstand zur besten Lösung | Note |
+|---|---|
+| unter 5 Prozentpunkte | Stark entschieden |
+| unter 11 | Gute Wahl |
+| unter 20 | Geht besser |
+| ab 20 | Falsche Idee |
+
+Taktik-Wert je Entscheidung: 100 minus 3 je Prozentpunkt Abstand.
+
+**Warum geeicht (28.12.2026):** `bewerten` rechnet nur bis zur nächsten Antwort des Gegners. Damit galt beim Aufbauen fast nur der
+Druckschlag als gut, lange sichere Bälle bekamen „Geht besser“ oder „Falsche Idee“. Nachgespielt (401 Lagen, rund 6900 Schläge, je
+30-mal zu Ende, acht Paarungen, alle Beläge) gewinnen beim Aufbauen fast alle langen Bälle gleich oft, der Druckschlag eher seltener.
+
+| Prüfung | vorher | geeicht |
+|---|---|---|
+| Zusammenhang Bewertung und gewonnene Punkte (Korrelation in der Lage) | 0,45 | 0,73 |
+| gewonnene Punkte, wenn man der Empfehlung folgt | 39,7 % | 45,8 % |
+
+- Lang durch die Mitte zählt mehr; Stopp und Nachrücken zählen mehr aus dem Feld heraus und weniger von hinten.
+- Die Zuschläge für Stopp und Netz sind bewusst kleiner als gemessen, damit der lange Ball beim Angriff eine gute Wahl bleibt.
+- **Unverändert:** Spielmotor, Computergegner und Turnierspiele der Club-Tour (`bewerten`, `gegnerWahl`), dazu die Bewertung des Aufschlags.
+- **Grenze:** Geeicht an der Simulation, nicht an echten Spielen.
+
 ## Spielformen
 
 `logik/spielformen.ts` (`SPIELFORMEN`, `formPunkt`, `formZuspiel`), gestartet mit `SpielOpt.form` und `modus: 'coach'`: Das Spiel hält
@@ -154,7 +181,7 @@ Alles unter `modules/tco/web/tennis/`. Die Logik kennt weder Browser noch Bildsc
 | `logik/platz.ts` | Maße, Beläge, reproduzierbarer Zufall |
 | `logik/flug.ts` | Ballflug mit Schwerkraft, Drall und Luftwiderstand (geschlossen gelöst), Absprung je Belag |
 | `logik/spieler.ts` | Profil (LK, Hand, Stärken −2 bis +2, Stil), Lauftempo, die sieben Gegner |
-| `logik/taktik.ts` | **Taktikbewertung**: Streuung und Chance „im Feld“ je Schlag, wo der Gegner den Ball erreicht (`abfangen`), seine beste Antwort gegen die eigene Stellung, daraus die Chance auf den Punkt (`bewerten`). Dieselbe Rechnung steuert den Computergegner (`gegnerWahl`) und würfelt den Schlag aus (`ausfuehren`) |
+| `logik/taktik.ts` | **Taktikbewertung**: Streuung und Chance „im Feld“ je Schlag, wo der Gegner den Ball erreicht (`abfangen`), seine beste Antwort gegen die eigene Stellung, daraus die Chance auf den Punkt (`bewerten`). Dieselbe Rechnung steuert den Computergegner (`gegnerWahl`; der Coach eicht sie mit `coachWert`) und würfelt den Schlag aus (`ausfuehren`) |
 | `logik/coach.ts` | Ampel, Zielzonen, Empfehlungen mit Begründung (`analysieren`), Urteil über die eigene Wahl (`urteilen`), Auswertung (`bilanz`) |
 | `logik/ablauf.ts` | ein Punkt in Echtzeit: wer wann schlägt, Laufwege, Aufsprung, Fehler, Punktende |
 | `logik/zaehlen.ts` | Zählweise |
