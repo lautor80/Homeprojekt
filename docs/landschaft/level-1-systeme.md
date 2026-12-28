@@ -289,7 +289,7 @@ flowchart LR
 | kassenpruefung | 21 |
 | konten | 5 |
 | lsvs | 13 |
-| mahnung | 16 |
+| mahnung | 19 |
 | mannschaftsmeldung | 10 |
 | mitglieder | 93 |
 | platz | 122 |
