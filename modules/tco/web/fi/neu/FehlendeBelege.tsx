@@ -8,6 +8,7 @@ import { dat, eur } from '../../util';
 import { BelegVorschau, ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { F, type FehlendeBuchung } from '../typen';
+import { AlteEinzuegeDialog } from './AlteEinzuege';
 import { Betrag, KeinBelegDialog, mitSperre, type KeinBelegZiel } from './teile';
 
 /** Neue Ansicht: Buchungen ohne Beleg der Reihe nach – bester Treffer aus Paperless mit Vorschau, ein Klick, nächste Buchung */
@@ -23,6 +24,9 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   const [busy, setBusy] = useState(false);
   const [suchen, setSuchen] = useState<FehlendeBuchung | null>(null);
   const [keinBeleg, setKeinBeleg] = useState<KeinBelegZiel | null>(null);
+  const [alteEinzuege, setAlteEinzuege] = useState(false);
+  /** nach „Alte Einzüge belegen“ die Liste neu lesen */
+  const [stand, setStand] = useState(0);
   /** angehakte Buchungen für einen gemeinsamen Grund „Kein Beleg nötig“ */
   const [haken, setHaken] = useState<Set<string>>(new Set());
   const { ablegen } = useAblage();
@@ -35,7 +39,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
       .then((r) => { if (!weg) { setDaten(r); setNr(r.buchungen[0]?.internenr ?? null); } })
       .catch((e) => { if (!weg) setFehler((e as Error).message); });
     return () => { weg = true; };
-  }, [umfang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [umfang, stand]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const buchungen = useMemo(() => daten?.buchungen ?? [], [daten]);
   const i = buchungen.findIndex((b) => b.internenr === nr);
@@ -80,7 +84,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   // Tastatur: Enter ordnet zu, Pfeile wechseln die Buchung – nicht in Eingabefeldern, auf Knöpfen oder hinter einem Dialog
   const taste = useRef<(e: KeyboardEvent) => void>(() => undefined);
   taste.current = (e) => {
-    if (suchen || keinBeleg || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (suchen || keinBeleg || alteEinzuege || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const pfad = e.composedPath().filter((x): x is HTMLElement => x instanceof HTMLElement);
     if (pfad.some((x) => /^(ui5-(input|checkbox|select|combobox|dialog|button|link|toggle-button|menu|popover)(-.*)?|textarea|select|a)$/i.test(x.tagName) || x.getAttribute('role') === 'dialog' || x.getAttribute('role') === 'button'
       || (x.tagName === 'BUTTON' && x.getAttribute('aria-current') !== 'true'))) return;
@@ -103,7 +107,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
 
   return (
     <AppPage title="Fehlende Belege" subtitle={daten ? `${daten.anzahl} ${daten.anzahl === 1 ? 'Buchung' : 'Buchungen'} ohne Beleg${erledigt ? ` · ${erledigt} erledigt` : ''}` : 'Buchungen werden gesucht …'}
-             actions={<Button icon="nav-back" onClick={onZurueck}>Zurück zur Liste</Button>}>
+             actions={<>{buchen && <Button onClick={() => setAlteEinzuege(true)}>Alte Einzüge belegen</Button>}<Button icon="nav-back" onClick={onZurueck}>Zurück zur Liste</Button></>}>
       <div className="fi-n">
         <div className="fi-n__knoepfe">
           <Label for="fi-n-umfang">Zeitraum</Label>
@@ -172,6 +176,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
         )}
       </div>
       <ZuordnenDialog open={!!suchen} ziele={suchen?.ziele ?? []} titel={suchen ? `Beleg suchen – ${dat(suchen.datum)} ${suchen.text}` : ''} onClose={() => setSuchen(null)} onDone={() => suchen && fertig(suchen.ziele)} />
+      <AlteEinzuegeDialog open={alteEinzuege} onClose={() => setAlteEinzuege(false)} onDone={() => setStand((s) => s + 1)} onWarnung={onWarnung} />
       <KeinBelegDialog ziel={keinBeleg} onClose={() => setKeinBeleg(null)} onDone={() => keinBeleg && fertig(keinBeleg.internenr)} />
     </AppPage>
   );

@@ -101,6 +101,17 @@ Die Buchung zählt nicht mehr als Buchung ohne Beleg, auch nicht in der Vereins�
 
 Unter **Zeitraum** wählst du die letzten 12 Monate oder Konto und Zeitraum der Liste.
 
+### Alte Einzüge belegen
+
+Lastschrifteinzüge aus der Zeit vor der Sollstellung stehen je Mitglied als eigene Buchung in den FI-Belegen und haben keinen Beleg. Das Portal erzeugt dafür je Einzug ein Protokoll.
+
+1. Klicke unter **Fehlende Belege** oben auf **Alte Einzüge belegen**.
+2. Wähle das **Jahr**. Die Liste zeigt je Einzug den Tag der Gutschrift, die Anzahl der Buchungen, die Summe, das Geldkonto mit der externen Belegnummer und die Erlöskonten.
+3. Alle Einzüge sind angehakt. Nimm den Haken heraus, wenn ein Eintrag kein Lastschrifteinzug ist.
+4. **Protokolle erzeugen und zuordnen** legt je Einzug ein PDF im Vereinslayout in Paperless ab (Dokumenttyp **Lastschrifteinzug**) und hängt es an alle Buchungen des Einzugs.
+
+Als Einzug gelten mindestens fünf Zahlungseingänge auf einem Geldkonto mit gleichem Tag und gleicher externer Belegnummer. Das Protokoll listet jede Buchung mit Text, Erlöskonto und Betrag. Es entsteht aus den Buchungen selbst; die Summe der Gutschrift belegt der Kontoauszug. Gebucht wird dabei nichts.
+
 ### Bankumsätze buchen
 
 ![Bankumsätze buchen: Gegenkonto fehlt, Bitte prüfen, Bereit zum Buchen, rechts der gewählte Umsatz (Testdaten)](bilder/fi-neu-bankumsaetze.png)
@@ -681,6 +692,11 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **So geht es:** neue Ansicht → Buchung wählen oder **Fehlende Belege** → **Kein Beleg nötig** → **Grund** → **Übernehmen**; mehrere auf einmal unter **Fehlende Belege** links anhaken; zurück mit **Markierung aufheben** (je Buchung).
 - **Wer darf:** wie Importieren.
 - **Danach:** Die Buchung zählt nicht mehr als Buchung ohne Beleg. Der Vorgang steht in der Änderungshistorie.
+
+### Alte Einzüge belegen
+- **So geht es:** **Fehlende Belege** → **Alte Einzüge belegen** → **Jahr** → Einzüge prüfen → **Protokolle erzeugen und zuordnen**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Je Einzug liegt ein Protokoll in Paperless und hängt an allen Buchungen des Einzugs; sie zählen nicht mehr als Buchungen ohne Beleg.
 
 ### Beleg einer früheren Zahlung übernehmen
 - **So geht es:** Symbol oder Gegenkonto-Name → frühere Buchung wählen → **Beleg verknüpfen**.
