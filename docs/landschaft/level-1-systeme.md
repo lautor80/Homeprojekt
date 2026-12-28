@@ -267,7 +267,7 @@ flowchart LR
 | doppel | 6 |
 | einarbeitung | 11 |
 | eingang | 30 |
-| fi | 75 |
+| fi | 77 |
 | finanz | 3 |
 | foerderung | 20 |
 | forecast | 1 |
