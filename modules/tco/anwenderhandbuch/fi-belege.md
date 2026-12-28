@@ -116,7 +116,7 @@ Lastschrifteinzüge aus der Zeit vor der Sollstellung stehen je Mitglied als eig
 1. Klicke unter **Fehlende Belege** oben auf **Alte Einzüge belegen**.
 2. Wähle das **Jahr**. Die Liste zeigt je Einzug den Tag der Gutschrift, die Anzahl der Buchungen, die Summe, das Geldkonto mit der externen Belegnummer und die Erlöskonten.
 3. Alle Einzüge sind angehakt. Nimm den Haken heraus, wenn ein Eintrag kein Lastschrifteinzug ist.
-4. **Protokolle erzeugen und zuordnen** legt je Einzug ein PDF im Vereinslayout in Paperless ab (Dokumenttyp **Lastschrifteinzug**) und hängt es an alle Buchungen des Einzugs.
+4. **Protokolle erzeugen und zuordnen** legt je Einzug ein PDF im Vereinslayout in Paperless ab (Dokumenttyp **Lastschriften**) und hängt es an alle Buchungen des Einzugs.
 
 Als Einzug gelten mindestens fünf Zahlungseingänge auf einem Geldkonto mit gleichem Tag und gleicher externer Belegnummer. Das Protokoll listet jede Buchung mit Text, Erlöskonto und Betrag. Es entsteht aus den Buchungen selbst; die Summe der Gutschrift belegt der Kontoauszug. Gebucht wird dabei nichts.
 

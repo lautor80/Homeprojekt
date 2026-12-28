@@ -7,7 +7,7 @@ Stand 28.12.2026. Einzüge aus der Zeit vor der Sollstellung stehen in FI je Mit
 | Erkennung, Protokoll-PDF, Ablage | `modules/tco/server/fi/alteinzug.ts` |
 | Abfragen | `fi/ansicht-routes.ts`: `GET /fi/alteinzuege?jahr=`, `POST /fi/alteinzuege/belegen` (Recht `tco.fi:buchen`) |
 | Oberfläche | `web/fi/neu/AlteEinzuege.tsx` (Dialog), Knopf in `FehlendeBelege.tsx` |
-| Paperless | Kontext `fi.alteinzug`, Dokumenttyp „Lastschrifteinzug“; Felder „SAP“ = true und Belegnummer der ersten Buchung |
+| Paperless | Kontext `fi.alteinzug`, Dokumenttyp „Lastschriften“ (muss in Paperless vorhanden sein, sonst meldet der Lauf „Dokumenttyp … fehlt in Paperless“ und das Protokoll bleibt ohne Typ); Felder „SAP“ = true und Belegnummer der ersten Buchung |
 | Test | `server/test/tco_fi_alteinzug.test.ts` |
 
 ## Regeln

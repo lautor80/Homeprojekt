@@ -88,7 +88,7 @@ export const K = {
     platzhalter: [{ name: 'titel', text: 'Titel laut Einzug', beispiel: '2026_10_TCO_EINZUG_06_1200_626' }, { name: 'datum', text: 'Tag der Gutschrift', beispiel: '2026-10-06' },
       { name: 'bank', text: 'Geldkonto', beispiel: '1200' }, { name: 'belnr', text: 'externe Belegnummer', beispiel: '626' },
       { name: 'summe', text: 'Summe', beispiel: 2589.5 }, { name: 'anzahl', text: 'Anzahl Buchungen', beispiel: 91 }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
-    standard: { titel: '{titel}', korrespondent: '{verein}', dokumenttyp: 'Lastschrifteinzug', speicherpfad: 'Buchhaltung', datum: '{datum}',
+    standard: { titel: '{titel}', korrespondent: '{verein}', dokumenttyp: 'Lastschriften', speicherpfad: 'Buchhaltung', datum: '{datum}',
       notiz: 'Nachträgliches Protokoll aus {anzahl} FI-Buchungen (Vereinsportal)', felder: { Betrag: '{summe}', DOKID: '{dokid}' } },
   },
   verzehr: {
