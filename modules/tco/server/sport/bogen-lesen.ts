@@ -11,11 +11,12 @@
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import { bildart, formularLesen, pdfErsteSeiteAlsBild } from '../../../../server/src/lib/texterkennung.js';
+import { kiFragen, kiVerfuegbar } from '../ki.js';
 import type { SbDaten } from './spielbericht-logik.js';
 import { vorschlagAusKi, vorschlagAusTexten, type KiAntwort, type ListenSpieler, type Vorschlag } from './bogen-erkennung.js';
 
 export const KI_MODELL_STANDARD = 'claude-sonnet-5-5';
-export const kiVerfuegbar = () => !!process.env.ANTHROPIC_API_KEY?.trim();
+export { kiVerfuegbar };
 
 /** Datei aus der Anfrage: Data-URL oder reines Base64; JPEG, PNG oder PDF */
 export function dateiAusText(t: string): { art: 'bild' | 'pdf'; inhalt: Buffer } {
@@ -76,34 +77,14 @@ export function kiJson(text: string): KiAntwort {
 }
 
 export async function fotoKi(bild: Buffer, teams: { heim: string; gast: string }, heim: ListenSpieler[], gast: ListenSpieler[], aktuell: SbDaten): Promise<Vorschlag> {
-  const key = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!key) throw new BusinessError('Die KI-Erkennung ist nicht eingerichtet (ANTHROPIC_API_KEY fehlt) – bitte die Texterkennung verwenden.');
+  if (!kiVerfuegbar()) throw new BusinessError('Die KI-Erkennung ist nicht eingerichtet (ANTHROPIC_API_KEY fehlt) – bitte die Texterkennung verwenden.');
   if (bild.length > 5 * 1024 * 1024) throw new BusinessError('Das Foto ist für die KI zu groß (höchstens 5 MB).');
-  const art = bildart(bild) === 'png' ? 'image/png' : 'image/jpeg';
-  let r: Response;
-  try {
-    r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({
-        model: process.env.SPIELBERICHT_KI_MODELL?.trim() || KI_MODELL_STANDARD,
-        max_tokens: 2000,
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: art, data: bild.toString('base64') } },
-            { type: 'text', text: kiAnweisung(teams.heim, teams.gast, heim, gast) },
-          ],
-        }],
-      }),
-      signal: AbortSignal.timeout(90_000),
-      redirect: 'error',
-    });
-  } catch {
-    throw new BusinessError('Die KI ist nicht erreichbar – bitte später erneut oder mit der Texterkennung versuchen.');
-  }
-  const j = await r.json().catch(() => null) as { content?: { type: string; text?: string }[]; error?: { message?: string } } | null;
-  if (!r.ok) throw new BusinessError(`Die KI hat die Anfrage abgelehnt (${r.status}${j?.error?.message ? `: ${j.error.message}` : ''}).`);
-  const text = (j?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n');
+  const text = await kiFragen({
+    modell: process.env.SPIELBERICHT_KI_MODELL?.trim() || KI_MODELL_STANDARD, maxTokens: 2000, ausweg: 'die Texterkennung verwenden',
+    inhalt: [
+      { type: 'image', source: { type: 'base64', media_type: bildart(bild) === 'png' ? 'image/png' : 'image/jpeg', data: bild.toString('base64') } },
+      { type: 'text', text: kiAnweisung(teams.heim, teams.gast, heim, gast) },
+    ],
+  });
   return vorschlagAusKi(kiJson(text), heim, gast, aktuell, text);
 }

@@ -392,6 +392,47 @@ Für die Kasse und Konten ohne Bankdatei (z. B. Sparkasse) und für Umbuchungen 
 
 > Welche Konten für Bankimport und manuelle Buchung erlaubt sind, steht unter **Administration → Einstellungen → TC Oberthal → Finanzen → Konten und Bank**. Fehlt ein Konto, sagt dir der Dialog das.
 
+### Aus Zetteln übernehmen
+
+Handschriftliche Auslagenzettel musst du nicht abtippen. Du fotografierst sie, die KI schreibt sie ab, du prüfst, und das Portal trägt daraus die Buchungen ein. Gebucht wird erst, wenn du es im Dialog **Manuelle Buchung** auslöst.
+
+![Aus Zetteln übernehmen: Zettel ablegen, scannen, aus Paperless wählen oder Text einfügen (Testdaten)](bilder/fi-zettel-quelle.png)
+
+1. Klicke auf **Manuelle Buchung**, wähle die Kasse und dann **Aus Zetteln übernehmen**.
+2. Gib die Zettel dazu, auch mehrere auf einmal:
+   - Fotos oder PDF in das Feld ziehen oder auswählen, am Handy mit **Scannen**. Die Datei landet in Paperless.
+   - **Aus Paperless wählen**, wenn das Dokument dort schon liegt. Du suchst nach dem Titel oder gibst die Dokument-ID ein.
+   - **Text einfügen** ohne KI: je Zeile eine Auslage mit dem Betrag am Ende, z. B. „14.09. Vorstandssitzung 24,60“, oder Spalten aus Excel.
+3. Prüfe die gelesenen Zeilen neben dem Dokument. Oben steht, was noch zu klären ist. Ein Klick darauf springt zur gelben Stelle.
+4. Wähle unten, wie gebucht wird, und klicke auf **Übernehmen**.
+5. Kontrolliere die Buchungen im Dialog **Manuelle Buchung** und klicke auf **Erfasste Buchungen buchen**. Alle Buchungen werden zusammen gebucht oder keine.
+
+![Gelesene Zettel prüfen: links das Dokument, rechts die Zeilen mit Betrag und Gegenkonto, gelb die offenen Stellen (Testdaten)](bilder/fi-zettel-pruefen.png)
+
+**Gelbe Stellen klären**
+
+- **Schlecht lesbar**: Vergleiche mit dem Zettel und ändere den Betrag oder klicke auf **… stimmt so**. Passt eine andere Lesart zur Summe auf dem Zettel, bietet das Portal sie an: **… einsetzen, dann stimmt die Zettelsumme**.
+- **Differenz**: Die Zeilen ergeben nicht die Summe, die auf dem Zettel steht. Ändere eine Zeile, die Summe oder nutze **Zeile ergänzen**. Hat sich jemand verrechnet, klicke auf **Trotz Differenz übernehmen**.
+- **Nicht übernommen**: Durchgestrichene Zeilen und Zeilen ohne Betrag stehen gesammelt darunter. **Doch übernehmen** holt sie zurück.
+
+**Summenzettel** rechnen nur andere Zettel zusammen und werden nie gebucht. Das Portal vergleicht jeden Betrag mit den Einzelzetteln. Fehlt einer, wählst du **Zettel nachreichen**, **Als Position aufnehmen** oder **Nicht buchen**. Hat die KI die Art verwechselt, stellst du sie oben am Zettel um.
+
+![Summenzettel als Kontrolle: zwei Beträge stimmen, zu einem fehlt der Einzelzettel (Testdaten)](bilder/fi-zettel-summenzettel.png)
+
+**Buchen als**
+
+- **ein Beleg je Zettel**: eine Buchung mit mehreren Positionen und einem gemeinsamen Buchungsdatum. Das Datum der Zeile steht im Text.
+- **ein Beleg je Zeile, mit dem Datum der Zeile**: jede Auslage einzeln.
+- **Clubhauseinnahme über dieselbe Summe mit anlegen**: trägt die Gegenbuchung gleich mit ein. Die Kasse bleibt dadurch unverändert. Wurde zusätzlich Bargeld abgegeben, trage es unter **zusätzlich bar abgegeben** ein. Das Feld darf leer bleiben.
+
+![Ergebnis in der manuellen Buchung: ein Beleg je Zettel mit Positionen, das Dokument hängt an jeder Buchung (Testdaten)](bilder/fi-zettel-buchungen.png)
+
+Das **Gegenkonto** schlägt das Portal aus deinen früheren Buchungen an der Kasse vor. Findet es nichts, bleibt das Feld leer und du wählst es selbst. Hängt das Dokument schon an einer Buchung, warnt dich das Portal, damit du nichts doppelt buchst.
+
+![Am Handy: oben die offenen Stellen, darunter die Zeilen als Karten (Testdaten)](bilder/fi-zettel-handy.png)
+
+> Zum Lesen geht das Dokument an die Claude-API von Anthropic. Das kostet wenige Cent je Seite vom API-Guthaben des Portals. Steht im Dialog „noch nicht eingerichtet“, fehlt der Schlüssel im Portal-Container. **Text einfügen** geht auch dann.
+
 ## Kassensturz (Bargeld der Kasse zählen)
 
 Mit dem Kassensturz zählst du das Bargeld der Vereinskasse (Konto 1000) und vergleichst es mit dem Bestand, den die Buchhaltung zum Stichtag ausweist. Die Zählhilfe ist dieselbe wie beim Kassensturz an der [Theke](kapitel:tco-theke), hier aber mit jeder Münze einzeln.
@@ -662,6 +703,11 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **So geht es:** **Manuelle Buchung** → Konto → Karten erfassen (**Weitere Buchung**, **Kopieren**, **Entfernen**, **Aufteilen**) → **Erfasste Buchungen buchen**.
 - **Wer darf:** wie Importieren; nur Konten, die in den Einstellungen dafür freigegeben sind.
 - **Danach:** Falsche Gegenkonten korrigierst du mit **Kontierung ändern**, falsches Datum oder falschen Betrag per Storno.
+
+### Aus Zetteln übernehmen
+- **So geht es:** **Manuelle Buchung** → Kasse → **Aus Zetteln übernehmen** → Foto, PDF, **Scannen**, **Aus Paperless wählen** oder **Text einfügen** → gelbe Stellen klären → **Übernehmen** → **Erfasste Buchungen buchen**.
+- **Wer darf:** wie Manuelle Buchung.
+- **Danach:** Die Auslagen stehen als Buchungen an der Kasse, auf Wunsch mit Clubhauseinnahme. Das Dokument hängt an jeder Buchung.
 
 ### Kassensturz
 - **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen, mit −/+ zählen bzw. den Vorschlag der letzten Zählung ändern (oder **Nur Summe eingeben**, **Liste leeren**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.

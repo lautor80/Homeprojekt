@@ -37,7 +37,7 @@ const BEREICHE = [
   ['Jugend', 'Teilnehmer, Trainingsplan, Abrechnung', [4, 6, 7], 'Nextcloud'],
   ['Tennishalle', 'Rechnungen verwalten, Platzverwaltung, Abos', [4, 5, 6, 7], 'SumUp'],
   ['Clubhaus', 'Theke, Verzehrbuch, Fundsachen', [3, 4, 6, 7], 'SumUp'],
-  ['Finanzen', 'FI-Belege, SEPA, Mahnwesen, Abschluss', [4, 5, 6, 7], 'Bank (FinTS)'],
+  ['Finanzen', 'FI-Belege, SEPA, Mahnwesen, Abschluss', [4, 5, 6, 7], 'Bank (FinTS), Claude'],
   ['Instandhaltung', 'Schäden, Zählerstände, Inventar', [2, 4, 6, 7, 8], ''],
   ['Dokumente', 'Dokumenteneingang, Upload, Suche', [1, 2, 5], 'Mail über n8n'],
 ];
@@ -125,7 +125,7 @@ grp(532, 108, 'Ablage &amp; Sicherung');
 chip(1496, 564, 298, 66, 'Nextcloud', 'https://cloud.tc-oberthal.de · WebDAV<br>Kopia-Stände, XML-Export, Jugendtraining-Import');
 grp(654, 140, 'KI-Dienste');
 chip(1496, 686, 298, 46, 'OpenAI API', 'Belege qualifizieren (n8n) · Kosten (Portal)');
-chip(1496, 738, 298, 46, 'Claude API', 'Spielberichtsbogen lesen (aus dem Portal)');
+chip(1496, 738, 298, 46, 'Claude API', 'Spielberichte und Auslagenzettel lesen (Portal)');
 grp(808, 140, 'Karten &amp; Öffentlichkeit');
 chip(1496, 840, 298, 46, 'OSRM · Nominatim', 'routing.openstreetmap.de · Fahrgemeinschaft');
 chip(1496, 892, 146, 46, 'Homepage', 'WordPress · Detail unten');

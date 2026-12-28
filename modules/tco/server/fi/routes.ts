@@ -37,6 +37,7 @@ import { K } from '../paperless-kontexte.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
 import { kassenSoll, kassenstuerze, kassenstuerzeZeitraum, kassensturzKorrigieren, kassensturzLesen, kassensturzSpeichern } from './kassensturz.js';
 import { kontoblattRoutes } from './kontoblatt-routes.js';
+import { zettelRoutes } from './zettel.js';
 import { kassensturzAblegen, kassensturzDatei, kassensturzNeueVersion, kassensturzPdf } from './kassensturz-pdf.js';
 
 /**
@@ -118,6 +119,7 @@ const umsatzSchema = z.object({
 
 export async function fiRoutes(app: FastifyInstance) {
   kontoblattRoutes(app, '/fi', P_FI.display);
+  zettelRoutes(app, P_FI.buchen);
   // ---------------------------------------------------------------- Lesen
   app.get('/fi/init', { preHandler: requireAuth(P_FI.display) }, async (req) => {
     const { jahr } = z.object({ jahr: z.coerce.number().int().default(new Date().getFullYear()) }).parse(req.query);
@@ -456,7 +458,15 @@ export async function fiRoutes(app: FastifyInstance) {
     // schon abgelegter Kontoauszug: neue Buchungen gleich seinen offenen Zeilen zuordnen – gebucht ist auch, wenn das nicht klappt
     if (modus === 'bank') await change(req, (tx) => nachziehen(tx, benutzer(req), b.konto), { action: 'FI_AUSZUG' }).catch((e) => { warn.push(`Kontoauszug nicht abgeglichen: ${(e as Error).message}`); });
     if (plAktiv(v)) {
-      for (const g of erg) if (g.belege.length) warn.push(...(await zuordnungMelden(v, g.belege, g.internenr)));
+      // ein Dokument an mehreren Buchungen dieses Laufs (Auslagenzettel): in Paperless bleibt die erste Belegnummer stehen
+      const gemeldet = new Set<number>();
+      for (const g of erg) {
+        for (const schon of [false, true]) {
+          const doks = g.belege.filter((d) => gemeldet.has(d) === schon);
+          if (doks.length) warn.push(...(await zuordnungMelden(v, doks, g.internenr, schon)));
+        }
+        g.belege.forEach((d) => gemeldet.add(d));
+      }
     }
     const nrn = erg.map((g) => g.internenr);
     const rg = erg.reduce((s, g) => s + g.rechnungen.length, 0);

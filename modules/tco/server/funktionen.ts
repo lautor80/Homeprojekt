@@ -241,7 +241,7 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   },
   {
     id: F_MANUELL, app: 'FI-Belege', text: 'Manuelle Buchung und Umbuchung',
-    beschreibung: 'Buchungen ohne Bankdatei erfassen: Kasse, Konten ohne Bankdatei und Umbuchungen zwischen Geldkonten.',
+    beschreibung: 'Buchungen ohne Bankdatei erfassen: Kasse, Konten ohne Bankdatei und Umbuchungen zwischen Geldkonten, auch aus fotografierten Auslagenzetteln (KI).',
   },
   {
     id: 'tco.fi.geldkonto', app: 'FI-Belege', text: 'Geldkonto tauschen',

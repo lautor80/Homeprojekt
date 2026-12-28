@@ -26,3 +26,42 @@
 /* Kontoblätter als PDF: Auswahl von Zeitraum, Konten und Fassung (FI-Belege und Kassenprüfung) */
 .fi-kb { display: flex; flex-direction: column; gap: 0.75rem; }
 .fi-kb__zeit { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+/* Aus Zetteln übernehmen (ZettelDialog.tsx): links das Dokument, rechts die gelesenen Zeilen; schmal untereinander */
+.fi-zettel { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.fi-zettel__quellen, .fi-zettel__text, .fi-zettel__liste { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.fi-zettel__text > ui5-textarea { width: 100%; }
+.fi-zettel__text > ui5-button { align-self: flex-start; }
+.fi-zettel__knoepfe, .fi-zettel__warten, .fi-zettel__wahl, .fi-zettel__kopf, .fi-zettel__summe, .fi-zettel__wegzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-width: 0; }
+.fi-zettel__warten { padding: 1rem 0; }
+.fi-zettel__teilung { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+.fi-zettel__teilung--ohne { grid-template-columns: minmax(0, 1fr); }
+.fi-zettel__bild { position: sticky; top: 0; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.fi-zettel__offen { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.fi-zettel__karte { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius, 0.5rem); background: var(--sapList_Background); min-width: 0; }
+.fi-zettel__art { margin-left: auto; width: 16rem; max-width: 100%; }
+.fi-zettel__zeile { display: grid; grid-template-columns: minmax(0, 3fr) 6.5rem minmax(0, 3fr) auto; gap: 0.25rem 0.5rem; align-items: center; padding: 0.25rem; border-radius: 0.25rem; }
+.fi-zettel__zeile--datum { grid-template-columns: 9rem minmax(0, 3fr) 6.5rem minmax(0, 3fr) auto; }
+.fi-zettel__zeile--offen { background: var(--sapWarningBackground); }
+.fi-zettel__was, .fi-zettel__datum { width: 100%; min-width: 0; }
+.fi-zettel__betrag { width: 6.5rem; min-width: 0; }
+.fi-zettel__info { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
+.fi-zettel__info > strong { color: var(--sapCriticalTextColor); }
+.fi-zettel__summenzeile { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) minmax(0, 2fr); gap: 0.25rem 0.75rem; align-items: center; padding: 0.25rem; border-radius: 0.25rem; }
+.fi-zettel__summenzeile > .fi-zettel__info { grid-column: auto; }
+.fi-zettel__summe { padding: 0.25rem; border-top: 1px solid var(--sapList_BorderColor); }
+.fi-zettel__summenfeld { display: inline-flex; align-items: center; gap: 0.5rem; }
+.fi-zettel__wegzeile { justify-content: space-between; }
+@media (max-width: 1024px) {
+  .fi-zettel__teilung { grid-template-columns: minmax(0, 1fr); }
+  .fi-zettel__bild { position: static; }
+}
+@media (max-width: 700px) {
+  .fi-zettel__art { margin-left: 0; width: 100%; }
+  .fi-zettel__zeile, .fi-zettel__zeile--datum { grid-template-columns: minmax(0, 1fr) 6.5rem auto; border-bottom: 1px solid var(--sapList_BorderColor); }
+  .fi-zettel__zeile > .fi-zettel__datum { grid-column: 1 / -1; }
+  .fi-zettel__zeile > ui5-combobox { grid-column: 1 / -1; grid-row: auto; order: 1; }
+  .fi-zettel__zeile > .fi-zettel__info { order: 2; }
+  .fi-zettel__summenzeile { grid-template-columns: 6.5rem minmax(0, 1fr); }
+  .fi-zettel__summenzeile > .fi-zettel__info { grid-column: 1 / -1; }
+}
