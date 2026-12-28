@@ -17,7 +17,9 @@ async function oeffnen(page: Page, ki: boolean) {
   await page.route('**/api/m/tco/fi/belege/offen*', (r) => r.fulfill({ json: [{ id: 801, titel: 'Auslagenzettel', korrespondent: '', datum: null, betrag: null }] }));
   await page.route('**/api/m/tco/fi/belege/801/pdf*', (r) => r.fulfill({ status: 404, json: { error: 'im Test ohne Datei' } }));
   await page.route('**/api/m/tco/fi/zettel/lesen', (r) => r.fulfill({ json: { schonGebucht: [], zettel: [
-    zettel('z1', 'einzel', 'Zettel 1', 30, [zeile('1-1', 'Frühstück', 20.5), zeile('1-2', 'Servietten', 9.9, { offen: true, alternativen: [9.5] })]),
+    zettel('z1', 'einzel', 'Zettel 1', 30, [zeile('1-1', 'Frühstück', 20.5), zeile('1-2', 'Servietten', 9.9, { offen: true, alternativen: [9.5] }),
+      zeile('1-3', 'Herbstfest', null as unknown as number, { dabei: false, grund: 'ohne Betrag' })]),
+    zettel('z3', 'einzel', 'Arbeitseinsatz', 10.4, [zeile('3-1', 'Weizen (Strichliste)', 10.4, { berechnet: true, anzahl: 4, hinweis: '4 × 2,60 € laut Preisliste (Weizen 0,5 l)' })]),
     zettel('z2', 'summe', 'Zettel 2', 30, [zeile('2-1', '', 30)]),
   ] } }));
   await page.goto('/tco/fi');
@@ -42,13 +44,23 @@ test('Zettel aus Paperless: erst klären, dann als Buchungen samt Clubhauseinnah
   await oeffnen(page, true);
   await ausPaperless(page);
   await expect(uebernehmen(page)).toHaveAttribute('disabled');
+  // nicht Übernommenes steht aufklappbar bei seinem Zettel, mit Hinweis, wozu es gehören könnte
+  const karte = dialog(page).locator('section[aria-label="Zettel 1"]');
+  const weg = karte.locator('ui5-panel.fi-zettel__weg');
+  await expect(weg).toHaveAttribute('header-text', 'Nicht übernommen (1)');
+  await expect(weg.locator('.fi-zettel__wegzeile')).toBeHidden();
+  await weg.evaluate((el) => { (el as unknown as { collapsed: boolean }).collapsed = false; });
+  await expect(weg.locator('.fi-zettel__wegzeile')).toContainText('Herbstfest · ohne Betrag');
+  await expect(weg.locator('.fi-zettel__wegzeile')).toContainText('die Zettelsumme stimmt auch ohne diese Zeile');
+  await expect(dialog(page).locator('section[aria-label="Arbeitseinsatz"]')).toContainText('4 × 2,60 € laut Preisliste (Weizen 0,5 l)');
+  await expect(dialog(page).locator('section[aria-label="Nicht übernommen"]')).toHaveCount(0);
   await dialog(page).locator('ui5-button', { hasText: '9,50 einsetzen, dann stimmt die Zettelsumme' }).click();
   await expect(dialog(page)).toContainText('Alles geklärt');
   await uebernehmen(page).click();
   const buchung = page.locator('ui5-dialog[header-text^="Manuelle Buchung"]');
-  await expect(buchung).toContainText('2 Umsatz/Umsätze ausgewählt · 0,00 €');
+  await expect(buchung).toContainText('3 Umsatz/Umsätze ausgewählt · 0,00 €');
   await expect(buchung).toContainText('-30,00 €');
-  await expect(buchung.locator('ui5-button', { hasText: 'Beleg 801' })).toHaveCount(2);
+  await expect(buchung.locator('ui5-button', { hasText: 'Beleg 801' })).toHaveCount(3);
 });
 
 test('Ohne KI-Schlüssel: Hinweis und „Text einfügen“', async ({ page }) => {

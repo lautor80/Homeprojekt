@@ -38,6 +38,7 @@ import { zahlLesen } from '../../../../server/src/zahlen.js';
 import { kassenSoll, kassenstuerze, kassenstuerzeZeitraum, kassensturzKorrigieren, kassensturzLesen, kassensturzSpeichern } from './kassensturz.js';
 import { kontoblattRoutes } from './kontoblatt-routes.js';
 import { zettelRoutes } from './zettel.js';
+import { zettelAufstellungAblegen } from './zettel-aufstellung.js';
 import { kassensturzAblegen, kassensturzDatei, kassensturzNeueVersion, kassensturzPdf } from './kassensturz-pdf.js';
 
 /**
@@ -111,6 +112,8 @@ const umsatzSchema = z.object({
   schluessel: z.string().max(64).nullish(),
   /** auffällig hohe SumUp-Gebühr geprüft und bestätigt (fi/sumup-gebuehr.ts) */
   gebuehrGeprueft: z.boolean().default(false),
+  /** manuelle Buchung aus „Aus Zetteln übernehmen“: nach dem Buchen entsteht die Kassenaufstellung (fi/zettel-aufstellung.ts) */
+  zettel: z.object({ gruppe: z.string().trim().max(60).default('') }).nullish(),
   /** Bankimport: ursprünglicher Kontierungsvorschlag (Quelle, Gegenkonten, Rechnungen) für die Trefferqualität (#815) */
   vorschlag: z.object({
     quelle: z.string().max(40).nullable(), konten: z.array(z.string().max(20)).max(50), rechnungen: z.array(z.string().max(20)).max(50),
@@ -437,7 +440,7 @@ export async function fiRoutes(app: FastifyInstance) {
     // Reihenfolge der Ergebnisse wie in umsaetzeBuchen (stabil nach Datum sortiert) – für die Trefferqualität
     // Vergleich mit den erfassten Positionen (vor der Aufteilung durch das Buchen bzw. die Positionen eines Laufs)
     const reihenfolge = [...umsaetze].map((u, i) => ({
-      u, v: b.umsaetze[i].vorschlag ?? null,
+      u, v: b.umsaetze[i].vorschlag ?? null, zettel: modus === 'manuell' ? b.umsaetze[i].zettel ?? null : null,
       gebucht: { konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
     })).sort((a, c) => a.u.datum.localeCompare(c.u.datum));
     const erg = await change(req, async (tx) => {
@@ -469,13 +472,18 @@ export async function fiRoutes(app: FastifyInstance) {
         g.belege.forEach((d) => gemeldet.add(d));
       }
     }
+    // Zeilen aus der Zettel-Übernahme: Kassenaufstellung als Seite 1 an das Dokument (neue Version in Paperless)
+    const ausZetteln = reihenfolge.flatMap(({ u, zettel }, i) => (zettel ? [{ text: u.text, datum: u.datum, betrag: u.betrag, gruppe: zettel.gruppe,
+      positionen: u.positionen.map((p) => ({ gkonto: p.gkonto, betrag: p.betrag })), internenr: erg[i].internenr, belege: erg[i].belege }] : []));
+    const aufstellung = ausZetteln.length ? await zettelAufstellungAblegen(DB, v, { konto: b.konto, benutzer: benutzer(req), eintraege: ausZetteln }) : { text: '', warnungen: [] };
+    warn.push(...aufstellung.warnungen);
     const nrn = erg.map((g) => g.internenr);
     const rg = erg.reduce((s, g) => s + g.rechnungen.length, 0);
     const bl = erg.reduce((s, g) => s + g.belege.length, 0);
     return {
       gebucht: erg, warnungen: warn,
       text: `${erg.length} Buchung(en) erstellt (intern ${nrn[0]}${nrn.length > 1 ? ` bis ${nrn[nrn.length - 1]}` : ''})`
-        + (rg ? `, ${rg} Rechnung(en) verknüpft` : '') + (bl ? `, ${bl} Beleg(e) zugeordnet` : '')
+        + (rg ? `, ${rg} Rechnung(en) verknüpft` : '') + (bl ? `, ${bl} Beleg(e) zugeordnet` : '') + (aufstellung.text ? `, ${aufstellung.text}` : '')
         + (erg.some((g) => g.rueck.length) ? `, Rücklastschrift: Hallenrechnung ${erg.flatMap((g) => g.rueck).join(', ')} wieder offen – bitte neu versenden` : ''),
     };
   });

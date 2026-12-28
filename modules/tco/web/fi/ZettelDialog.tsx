@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Label, Link, MessageStrip, ObjectStatus, Option, RadioButton, Select, Text, TextArea, Title,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Label, Link, MessageStrip, ObjectStatus, Option, Panel, RadioButton, Select, Text, TextArea, Title,
 } from '@ui5/webcomponents-react';
 import { AblageFlaeche, type AblageZiel } from '@core/ablage';
 import { api, qs } from '@core/api';
@@ -9,7 +9,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
 import { dat, eur } from '../util';
 import {
-  buchungenBilden, differenz, lesartVorschlag, offeneStellen, positionen, summenAbgleich, zettelAnhaengen, zettelAusSumme, zettelAusText, zettelSumme,
+  buchungenBilden, differenz, koennteGehoeren, lesartVorschlag, nichtUebernommen, offeneStellen, positionen, summenAbgleich, zettelAnhaengen, zettelAusSumme, zettelAusText, zettelSumme,
   type Vorbild, type Zettel, type ZettelBuchung, type ZettelZeile,
 } from '../../server/fi/zettel-logik';
 import { BelegVorschau, KontoBox, ZuordnenDialog } from './FiDialoge';
@@ -108,7 +108,6 @@ export function ZettelDialog({ open, konto, konten, onClose, onUebernehmen }: {
   const einzel = zettel.filter((z) => z.art === 'einzel');
   const summe = einzel.reduce((s, z) => s + zettelSumme(z), 0);
   const buchungen = buchungenBilden(zettel, { je, datum, einnahme: einnahme && vorgaben ? { konto: vorgaben.einnahmenKonto, bar: bar ?? 0 } : null });
-  const weg = zettel.flatMap((z) => z.zeilen.filter((x) => !x.dabei).map((x) => ({ z, x })));
   const springen = (id: string) => document.getElementById(`fi-zettel-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   const voll = zettel.length > 0;
 
@@ -154,7 +153,8 @@ export function ZettelDialog({ open, konto, konten, onClose, onUebernehmen }: {
           <div className="fi-zettel__info">
             {je === 'zettel' && x.datum && <span>{dat(x.datum)}</span>}
             {gelb && x.betrag === null && <strong>Betrag fehlt oder ist nicht lesbar</strong>}
-            {gelb && x.betrag !== null && x.offen && <strong>Schlecht lesbar{lesarten.length > 1 ? `: ${lesarten.map((b) => betragText(b)).join(' oder ')}?` : ', bitte vergleichen'}</strong>}
+            {gelb && x.betrag !== null && x.offen && x.berechnet && <strong>Ausgerechnet, bitte mit dem Zettel vergleichen</strong>}
+            {gelb && x.betrag !== null && x.offen && !x.berechnet && <strong>Schlecht lesbar{lesarten.length > 1 ? `: ${lesarten.map((b) => betragText(b)).join(' oder ')}?` : ', bitte vergleichen'}</strong>}
             {x.hinweis && <span>{x.hinweis}</span>}
             {gelb && x.alternativen.filter((a) => a !== x.betrag && !(v?.zeile === x.id && v.betrag === a)).map((a) => (
               <Button key={a} design="Transparent" onClick={() => upd(z.id, x.id, { betrag: a, offen: false })}>{betragText(a)} einsetzen</Button>
@@ -192,6 +192,7 @@ export function ZettelDialog({ open, konto, konten, onClose, onUebernehmen }: {
   const karte = (z: Zettel) => {
     const d = differenz(z);
     const art = z.art === 'summe';
+    const weg = nichtUebernommen(z);
     return (
       <section key={z.id} id={`fi-zettel-${z.id}`} className="fi-zettel__karte" aria-label={z.titel}>
         <div className="fi-zettel__kopf">
@@ -212,6 +213,22 @@ export function ZettelDialog({ open, konto, konten, onClose, onUebernehmen }: {
           {!!d && z.differenzOk !== d && <Button design="Transparent" onClick={() => updZettel(z.id, (x) => ({ ...x, differenzOk: d }))}>Trotz Differenz übernehmen</Button>}
           {!!d && z.differenzOk === d && <Label>Differenz hingenommen</Label>}
         </div>
+        {weg.length > 0 && (
+          <Panel className="fi-zettel__weg" collapsed headerText={`Nicht übernommen (${weg.length})`} accessibleName={`Nicht übernommen bei ${z.titel}`}>
+            {weg.map((x) => {
+              const wozu = koennteGehoeren(z, x);
+              return (
+                <div key={x.id} className="fi-zettel__wegzeile">
+                  <span className="fi-zettel__wegtext">
+                    <Text>{[x.text || 'ohne Text', x.datum ? dat(x.datum) : '', x.betrag !== null ? eur(x.betrag) : ''].filter(Boolean).join(' ')} · {x.grund}</Text>
+                    {(wozu || x.hinweis) && <Label wrappingType="Normal">{[wozu, x.hinweis].filter(Boolean).join(' · ')}</Label>}
+                  </span>
+                  <Button design="Transparent" accessibleName={`${x.text || 'Zeile'} doch übernehmen`} onClick={() => upd(z.id, x.id, { dabei: true, grund: '' })}>Doch übernehmen</Button>
+                </div>
+              );
+            })}
+          </Panel>
+        )}
       </section>
     );
   };
@@ -255,17 +272,6 @@ export function ZettelDialog({ open, konto, konten, onClose, onUebernehmen }: {
               {einzel.map(karte)}
               {zettel.filter((z) => z.art === 'summe').map(karte)}
               {abgleich.ohneSumme.length > 0 && <MessageStrip design="Information" hideCloseButton>Nicht auf dem Summenzettel: {abgleich.ohneSumme.map(name).join(', ')}. Wird trotzdem gebucht.</MessageStrip>}
-              {weg.length > 0 && (
-                <section className="fi-zettel__karte" aria-label="Nicht übernommen">
-                  <Title level="H5" size="H5">Nicht übernommen</Title>
-                  {weg.map(({ z, x }) => (
-                    <div key={x.id} className="fi-zettel__wegzeile">
-                      <Text>{[x.text, x.datum ? dat(x.datum) : '', x.betrag !== null ? eur(x.betrag) : ''].filter(Boolean).join(' ')} · {x.grund} · {z.titel}</Text>
-                      <Button design="Transparent" onClick={() => upd(z.id, x.id, { dabei: true, grund: '' })}>Doch übernehmen</Button>
-                    </div>
-                  ))}
-                </section>
-              )}
               <div id="fi-zettel-mehr">{mehr ? quellen : <Button icon="add" onClick={() => setMehr(true)}>Weitere Zettel</Button>}</div>
               <section className="fi-zettel__karte" aria-label="Buchen als">
                 <div className="fi-zettel__wahl">
@@ -281,6 +287,7 @@ export function ZettelDialog({ open, konto, konten, onClose, onUebernehmen }: {
                   <CheckBox text={`Clubhauseinnahme über dieselbe Summe mit anlegen (Konto ${vorgaben?.einnahmenKonto ?? ''})`} wrappingType="Normal" checked={einnahme} onChange={(e) => setEinnahme(e.target.checked)} />
                   {einnahme && <span className="fi-zettel__summenfeld"><Label>zusätzlich bar abgegeben</Label><BetragFeld name="Zusätzlich bar abgegeben" wert={bar} placeholder="0,00" onWert={setBar} /></span>}
                 </div>
+                {doks.length > 0 && <Label wrappingType="Normal">Nach dem Buchen setzt das Portal eine Kassenaufstellung im Vereinslayout als Seite 1 vor Dokument {doks[0]} (neue Version in Paperless): Einnahmen und Ausgaben je Anlass und Gegenkonto.</Label>}
               </section>
             </div>
           </div>
