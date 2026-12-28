@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 9 | 3 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 10 | 4 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 28.12.2026 · KW 53 · 9 Änderungen
+28.12.2026 – 28.12.2026 · KW 53 · 10 Änderungen
 
-Schwerpunkte: TC Oberthal 9
+Schwerpunkte: TC Oberthal 10
 
 ### TC Oberthal
 
@@ -40,6 +40,7 @@ Schwerpunkte: TC Oberthal 9
 - 28.12.2026 [#1064](https://github.com/lautor80/Homeprojekt/pull/1064) fix(fi): Kontoauszug, Kassensturz und Schlüsselbeleg in Paperless sofort als zugeordnet (SAP = true)
 - 28.12.2026 [#1068](https://github.com/lautor80/Homeprojekt/pull/1068) fix(fi): Rechnung einer Vorkasse/Online-Zahlung automatisch als Beleg der Buchung
 - 28.12.2026 [#1069](https://github.com/lautor80/Homeprojekt/pull/1069) fix(mahnwesen): Bitte zum Jahresabschluss verwendet den vorhandenen Rechnungslink
+- 28.12.2026 [#1071](https://github.com/lautor80/Homeprojekt/pull/1071) fix(fi): Alte Einzüge legen das Protokoll in Paperless mit Dokumenttyp „Lastschriften“ ab
 
 ## Version 0.8
 
