@@ -283,7 +283,7 @@ flowchart LR
 | index | 6 |
 | instandhaltung | 40 |
 | inventar | 10 |
-| jt | 34 |
+| jt | 35 |
 | jubilaeen | 15 |
 | kalender | 62 |
 | kassenpruefung | 21 |

@@ -8,7 +8,7 @@ Kernprozesse von Ende zu Ende. Jeder Verweis ist gegen den Code geprüft (⚠️
 | P1 | [Mitglied werden](#p1) | Mitglieder | Online-Antrag oder Schnuppertraining | aktives Mitglied mit Vertrag, SEPA-Mandat und Portalzugang | 8 |
 | P2 | [Beiträge einziehen](#p2) | Finanzen | Sollmonat (Turnus der Verträge) | Beiträge auf den Erlöskonten gebucht | 7 |
 | P3 | [Halle buchen und abrechnen](#p3) | Tennishalle | Buchung im Portal oder in EP3 | bezahlte Hallenrechnung, Beleg in Paperless | 6 |
-| P4 | [Jugendtraining abrechnen](#p4) | Jugend | Monatsende | Zeitnachweis in Paperless, Trainerentgelt bezahlt | 6 |
+| P4 | [Jugendtraining abrechnen](#p4) | Jugend | Monatsende | Zeitnachweis in Paperless, Trainerentgelt bezahlt | 7 |
 | P5 | [Clubhaus und Verzehr](#p5) | Clubhaus | Verzehr an der Theke | Sammelabrechnung je Mitglied, Zahlung gebucht | 6 |
 | P6 | [Dokumenteneingang](#p6) | Dokumente | E-Mail im Postfach (alle 5 Minuten) | Dokument abgelegt und qualifiziert, Mail behandelt | 7 |
 | P7 | [Vereinsleben (Kalender)](#p7) | Mitglieder | Spielplan oder Veranstaltung | Termine mit Rückmeldungen je Gruppe | 5 |
@@ -140,8 +140,10 @@ flowchart LR
   S2 --> S3
   S4["Nachweis nach Paperless<br/><small>Kassenwart · Paperless-ngx</small>"]:::extern
   S3 --> S4
-  S5["Als bezahlt kennzeichnen<br/><small>Kassenwart · Vereinsportal (Modul tco)</small>"]:::portal
+  S5["Mit QR-Code in der Banking-App überweisen (oder Zahlungslauf)<br/><small>Kassenwart · Vereinsportal (Modul tco)</small>"]:::portal
   S4 --> S5
+  S6["Als bezahlt kennzeichnen<br/><small>Kassenwart · Vereinsportal (Modul tco)</small>"]:::portal
+  S5 --> S6
   classDef portal fill:#ffffff,stroke:#1f5fa8,stroke-width:2px,color:#1f5fa8
   classDef n8n fill:#ffffff,stroke:#2e7d32,stroke-width:2px,color:#2e7d32
   classDef extern fill:#ffffff,stroke:#2a9d8f,stroke-width:2px,color:#1d6f66
@@ -155,7 +157,8 @@ flowchart LR
 | 3 | Schulferien übernehmen | Kassenwart | n8n-Workflow | `POST /api/m/tco/jt/ferien` | `tco.jt:edit` |  |  |
 | 4 | Zeitnachweis freigeben | Kassenwart | Vereinsportal (Modul tco) | `POST /api/m/tco/jt/nachweis/freigeben` | `tco.jt:edit` | `/tco/jugendtraining` |  |
 | 5 | Nachweis nach Paperless | Kassenwart | Paperless-ngx | `POST /api/m/tco/jt/nachweis/ablegen` | `tco.jt:edit` |  |  |
-| 6 | Als bezahlt kennzeichnen | Kassenwart | Vereinsportal (Modul tco) | `POST /api/m/tco/jt/nachweis/bezahlt` | `tco.jt:edit` |  |  |
+| 6 | Mit QR-Code in der Banking-App überweisen (oder Zahlungslauf) | Kassenwart | Vereinsportal (Modul tco) | `GET /api/m/tco/jt/nachweis/zahlung` | `tco.jt:edit` |  |  |
+| 7 | Als bezahlt kennzeichnen | Kassenwart | Vereinsportal (Modul tco) | `POST /api/m/tco/jt/nachweis/bezahlt` | `tco.jt:edit` |  |  |
 
 <a id="p5"></a>
 ## P5 · Clubhaus und Verzehr
