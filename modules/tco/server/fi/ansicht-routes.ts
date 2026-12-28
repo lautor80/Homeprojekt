@@ -3,13 +3,15 @@ import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, liste, plAktiv, vereinLesen } from '../verein.js';
-import { addTage, heute } from '../format.js';
+import { addTage, dat, heute } from '../format.js';
+import { altEinzuege, einzugAblegen } from './alteinzug.js';
 import { autoLesen } from './automatik.js';
 import { bankAbgleich } from './bank.js';
 import { abrufKonten, eingangLesen } from './bankabruf.js';
 import { belegListe } from './belegauto.js';
 import { dauerVorschlag, fehlendeBuchungen, keinBelegAufheben, keinBelegSetzen, vorschlaegeBilden, type Vorschlag } from './belegfehlt.js';
-import { offeneBelege, type OffenerBeleg } from './belege.js';
+import { offeneBelege, zuordnungMelden, type OffenerBeleg } from './belege.js';
+import { belegeZuordnen } from './buchen.js';
 import { entwurfSchema, entwurfSpeichern } from './entwurf.js';
 import { P_FI, sapNachziehen } from './routes.js';
 import { ueberweisungsBelege } from './ueberweisung.js';
@@ -56,6 +58,37 @@ export async function fiAnsichtRoutes(app: FastifyInstance) {
     const v = await vereinLesen();
     if (!plAktiv(v)) return { anzahl: null };
     try { return { anzahl: (await ueberweisungsBelege(v, DB)).length }; } catch { return { anzahl: null }; }
+  });
+
+  /** Alt-Einzüge des Jahres ohne Beleg (fi/alteinzug.ts): Vorschau für „Alte Einzüge belegen“ */
+  app.get('/fi/alteinzuege', { preHandler: requireAuth(P_FI.display) }, async (req) => {
+    const q = z.object({ jahr: z.coerce.number().int().min(2000).max(2200).default(Number(heute().slice(0, 4))) }).parse(req.query);
+    const einzuege = await altEinzuege(DB, q.jahr);
+    return { jahr: q.jahr, einzuege: einzuege.map(({ zeilen, ...e }) => ({ ...e, beispiel: zeilen.slice(0, 3).map((x) => x.text) })) };
+  });
+
+  /** je gewähltem Einzug ein Protokoll erzeugen, in Paperless ablegen und an alle Buchungen des Einzugs hängen */
+  app.post('/fi/alteinzuege/belegen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const b = z.object({ jahr: z.number().int().min(2000).max(2200), schluessel: z.array(z.string().max(60)).min(1).max(60) }).parse(req.body);
+    const v = await vereinLesen();
+    if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet (Administration → Schnittstellen).');
+    const alle = new Map((await altEinzuege(DB, b.jahr)).map((e) => [e.schluessel, e]));
+    const erledigt: { schluessel: string; dok: number; buchungen: number }[] = [];
+    const warnungen: string[] = [];
+    for (const s of b.schluessel) {
+      const e = alle.get(s);
+      if (!e) { warnungen.push(`Einzug ${s.replaceAll('|', ' · ')}: nicht (mehr) ohne Beleg – übersprungen.`); continue; }
+      try {
+        const r = await einzugAblegen(v, e, wer(req));
+        await change(req, async (tx) => { for (const z of e.zeilen) await belegeZuordnen(tx, z.internenr, [r.id]); }, { action: 'BELEG_ZUORDNEN', reason: `Alt-Einzug ${dat(e.datum)}: Protokoll ${r.id}` });
+        warnungen.push(...r.warnungen, ...(await zuordnungMelden(v, [r.id], e.zeilen[0].internenr)));
+        erledigt.push({ schluessel: s, dok: r.id, buchungen: e.anzahl });
+      } catch (err) {
+        warnungen.push(`Einzug vom ${dat(e.datum)}: ${(err as Error).message}`);
+      }
+    }
+    const n = erledigt.reduce((x, y) => x + y.buchungen, 0);
+    return { erledigt, warnungen, text: erledigt.length ? `${erledigt.length} ${erledigt.length === 1 ? 'Einzug' : 'Einzüge'} belegt (${n} Buchungen).` : 'Kein Einzug belegt.' };
   });
 
   /** Buchungen ohne Beleg mit den besten Treffern aus Paperless; mit `internenr` nur diese Buchung */

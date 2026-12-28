@@ -82,6 +82,15 @@ export const K = {
       { name: 'periode', text: 'Sollperiode (JJJJMM)', beispiel: '202601' }, { name: 'summe', text: 'Summe', beispiel: 12345.67 }, { name: 'anzahl', text: 'Anzahl Lastschriften', beispiel: 210 }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{titel}', korrespondent: '{verein}', dokumenttyp: 'Lastschrifteinzug', speicherpfad: 'Buchhaltung', datum: '{heute}', felder: { Betrag: '{summe}', DOKID: '{dokid}' } },
   },
+  fiAltEinzug: {
+    id: 'fi.alteinzug', erzeugt: true, text: 'Lastschrifteinzug aus der Zeit vor der Sollstellung (nachträgliches Protokoll, FI-Belege)',
+    beschreibung: 'PDF, das „Alte Einzüge belegen“ (FI-Belege → Fehlende Belege) je Einzug aus den FI-Buchungen erzeugt und an alle Buchungen des Einzugs hängt. Das SAP-Kennzeichen setzt das Portal bei der Ablage selbst.',
+    platzhalter: [{ name: 'titel', text: 'Titel laut Einzug', beispiel: '2026_10_TCO_EINZUG_06_1200_626' }, { name: 'datum', text: 'Tag der Gutschrift', beispiel: '2026-10-06' },
+      { name: 'bank', text: 'Geldkonto', beispiel: '1200' }, { name: 'belnr', text: 'externe Belegnummer', beispiel: '626' },
+      { name: 'summe', text: 'Summe', beispiel: 2589.5 }, { name: 'anzahl', text: 'Anzahl Buchungen', beispiel: 91 }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
+    standard: { titel: '{titel}', korrespondent: '{verein}', dokumenttyp: 'Lastschrifteinzug', speicherpfad: 'Buchhaltung', datum: '{datum}',
+      notiz: 'Nachträgliches Protokoll aus {anzahl} FI-Buchungen (Vereinsportal)', felder: { Betrag: '{summe}', DOKID: '{dokid}' } },
+  },
   verzehr: {
     id: 'clubhaus.verzehr', erzeugt: true, text: 'Verzehrbeleg Clubhaus (Gastbeleg / Sammelabrechnung)',
     platzhalter: [{ name: 'rgnr', text: 'Belegnummer', beispiel: 'VZM-2026-11-0001' }, { name: 'person', text: 'Mitglied bzw. Gast „Nachname Vorname“ (Korrespondent)', beispiel: 'Muster Max' },
