@@ -78,10 +78,11 @@
   .portal-az__kopf { grid-template-columns: auto minmax(0, 1fr) auto; }
   .portal-az__ziel { grid-column: 2 / -1; grid-row: 2; }
   .portal-az__summe { grid-column: 3; grid-row: 1; }
-  .portal-az__zeile { grid-template-columns: auto minmax(0, 1fr) auto; grid-auto-flow: row; padding-left: 0.75rem; }
+  /* Stufung Tag → Person → Stunde auch am Handy: je Stufe 1 rem weiter rechts (2 rem + 0,25 rem Rand der Zeile) */
+  .portal-az__zeile { grid-template-columns: auto minmax(0, 1fr) auto; grid-auto-flow: row; padding-left: 2rem; }
   .portal-az__zeile > .portal-az__datum { grid-column: 2; }
   .portal-az__zeile > .portal-az__betrag { grid-column: 3; grid-row: 1; }
-  .portal-az__zeile > .portal-az__zeit, .portal-az__zeile > .portal-az__platz, .portal-az__zeile > .portal-az__art { grid-column: 2 / -1; display: inline; }
+  .portal-az__zeile > .portal-az__zeit, .portal-az__zeile > .portal-az__platz, .portal-az__zeile > .portal-az__art { grid-column: 2 / -1; }
   .portal-az__zeile > .portal-az__hinweis { grid-column: 2 / -1; }
   .portal-az__leiste-rechts { margin-left: 0; }
 }
