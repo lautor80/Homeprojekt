@@ -152,7 +152,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.schluessel` | ● |  | ● |  |  |  |  | ● | ● | ● | ● |  | ● | ● |
 | `tco.schluessel_cfg` |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |
 | `tco.schluessel_verlauf` |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |
-| `tco.schluessel_vorgang` |  |  | ● |  |  |  |  |  |  | ● |  |  |  | ● |
+| `tco.schluessel_vorgang` |  | ● | ● |  |  | ● |  | ● |  | ● |  |  |  | ● |
 | `tco.schnupper` | ● |  |  | ● |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.schnupper_einheiten` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.sepa` | ● | ● |  |  |  |  |  |  |  |  |  |  | ● |  |
