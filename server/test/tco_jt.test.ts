@@ -326,10 +326,45 @@ test('Freigabe durch den Trainer, Arbeitsvorrat, Zahlung mit neuer Version', asy
   assert.match(doc.notes.at(-1)!, /Durch den Kassenwart/);
   assert.deepEqual(doc.meta.custom_fields.find((f: any) => f.field === 3), { field: 3, value: 'EUR120.00' });
 
+  // QR-Code zum Überweisen: ohne gültige IBAN nur ein Hinweis, sonst Betrag und Verwendungszweck wie im Zahlungslauf
+  const Z = `${J}/nachweis/zahlung?adrnr=0000000281&monat=202610`;
+  r = await call('GET', Z);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.qr, null);
+  assert.match(r.body.hinweis, /keine IBAN hinterlegt/);
+  await sql`update tco.mitglieder set iban1 = 'DE89 3704 0044 0532 0130 01' where adrnr = '0000000281'`;
+  r = await call('GET', Z);
+  assert.equal(r.body.qr, null);
+  assert.match(r.body.hinweis, /ungültig/);
+  await sql`update tco.mitglieder set iban1 = 'DE89 3704 0044 0532 0130 00', bic1 = 'COBADEFFXXX' where adrnr = '0000000281'`;
+  r = await call('GET', Z);
+  assert.match(r.body.qr, /^data:image\/png;base64,/);
+  assert.equal(r.body.hinweis, null);
+  assert.equal(r.body.epc, ['BCD', '002', '1', 'SCT', 'COBADEFFXXX', 'Jan Weißing', 'DE89370400440532013000', 'EUR120.00', '', '', 'Trainerentgelt Jugendtraining 10/2026 2026_10_TCO_JW'].join('\n'));
+  // nur mit den Rechten zum Bezahlen, nicht für den Trainer; ohne Freigabe gibt es keinen Code
+  assert.equal((await jan('GET', Z)).status, 403);
+  assert.equal((await call('GET', `${J}/nachweis/zahlung?adrnr=0000000281&monat=202609`)).status, 400);
+  // Entgelt nach der Ablage geändert: der Betrag im Code passte nicht mehr zum Vermerk „bezahlt“
+  await sql`update tco.trentgelt set betrag = 21 where adrnr = '0000000281' and valid_to = '2026-12-31'`;
+  r = await call('GET', Z);
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /neu nach Paperless/);
+  await sql`update tco.trentgelt set betrag = 20 where adrnr = '0000000281' and valid_to = '2026-12-31'`;
+  // steht der Nachweis im Zahlungslauf, wird nicht doppelt überwiesen
+  const [lauf] = await sql`insert into tco.zahlungslaeufe (ausfuehrung_am, status, erstellt_von) values ('2026-11-07', 'FREIGEGEBEN', 'Admin') returning id`;
+  await sql`insert into tco.zahlungslauf_positionen (lauf_id, quelle, quelle_ref, adrnr, empfaenger, iban, betrag, zweck)
+            values (${lauf.id}, 'JT', '0000000281|202610', '0000000281', 'Jan Weißing', 'DE89370400440532013000', 120, 'x')`;
+  r = await call('GET', Z);
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, new RegExp(`Zahlungslauf ${lauf.id} – bitte nicht zusätzlich`));
+  await sql`update tco.zahlungslaeufe set status = 'STORNIERT' where id = ${lauf.id}`;
+  assert.equal((await call('GET', Z)).status, 200);
+
   // Zahlung: neue Version mit Zahlvermerk, verschwindet aus dem Arbeitsvorrat, Trainer sieht „bezahlt“
   r = await call('POST', `${J}/nachweis/bezahlt`, { adrnr: '0000000281', monat: '202610', datum: '2026-11-07' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(doc.versions.length, 2);
+  assert.equal((await call('GET', Z)).status, 400); // bezahlt: kein Code mehr
   r = await call('GET', '/api/m/tco/dashboard/arbeitsvorrat');
   assert.ok(!r.body.some((x: any) => x.key === 'JT:0000000281:202610'));
   assert.equal((await call('POST', `${J}/nachweis/freigabe-aufheben`, { adrnr: '0000000281', monat: '202610' })).status, 400);

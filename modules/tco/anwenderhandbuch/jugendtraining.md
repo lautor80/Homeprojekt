@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 140
 apps: /tco/trainingsplan, /tco/jugendtraining
 fuer: Jugendwart, Kassenwart
-stand: 2026-12-25
+stand: 2026-12-28
 ---
 Hier erstellt der Jugendwart den **Trainingsplan** für das Jahr (wann trainiert wird und wann nicht) und rechnet in der **Abrechnung Jugendtraining** die Stunden der Honorartrainer ab – mit Prüfung gegen Hallenbuchungen und Trainingsplan, Zeitnachweis in Paperless und Zahlungsvermerk.
 
@@ -62,11 +62,19 @@ Rot heißt Klärungsbedarf, etwa Training an einem trainingsfreien Tag oder ohne
 
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
-| **Trainer**, **Stunden**, **Betrag** | Summen des Monats | – |
+| **Trainer**, **Stunden**, **Betrag** | Summen des Monats | QR-Code-Symbol am Betrag: Überweisen mit der Banking-App |
 | **Beleg** | Belegnummer und Stand in Paperless | – |
 | **Freigabe** | **Offen – Trainer kann ändern** oder **Freigegeben – gesperrt** | Auswahl |
 | **Zeitnachweis** | Druck (PDF erzeugen und ablegen), abgelegtes Dokument ansehen, **WhatsApp** (letzte Fassung an den Trainer) | Knöpfe |
 | **Bezahlt** | Datum und **Bezahlt** bzw. das Zahlungsdatum | Datum, Knopf |
+
+### Mit QR-Code überweisen
+
+![Dialog Überweisen mit QR-Code für die Banking-App, darunter Empfänger, IBAN, Betrag und Verwendungszweck (Testdaten)](bilder/jugendtraining-qr-code.png)
+
+Einen einzelnen Trainer bezahlst du am schnellsten mit dem Handy: In der Zeile des Trainers das QR-Code-Symbol neben dem Betrag anklicken, den Code mit der Banking-App scannen und dort freigeben. Empfänger, IBAN, Betrag und Verwendungszweck sind schon ausgefüllt. Danach im selben Dialog **Als bezahlt kennzeichnen**.
+
+Der Code erscheint nur hier im Portal, nicht auf dem Zeitnachweis. Bezahlst du mehrere Trainer auf einmal, nimm lieber den [Zahlungslauf](kapitel:tco-zahlungslauf): eine Datei, eine TAN.
 
 ### Entgelte und Trainer
 
@@ -94,7 +102,7 @@ Beides ist **freiwillig** und hängt an der Vergütungsart des Trainers:
 Trainer: Stunden erfassen
 Jugendwart: Kalenderprüfung
 Jugendwart: Zeitnachweis freigeben
-Kassenwart: überweisen im Zahlungslauf (oder von Hand als bezahlt kennzeichnen)
+Kassenwart: überweisen im Zahlungslauf oder mit QR-Code
 ```
 
 ## So läuft der Monat
@@ -105,7 +113,8 @@ Kassenwart: überweisen im Zahlungslauf (oder von Hand als bezahlt kennzeichnen)
 2. Prüfe in der **Kalenderprüfung** und kläre rote Tage.
 3. Setze die Freigabe auf **Freigegeben – gesperrt** und drucke den Zeitnachweis. Er wird als PDF in Paperless abgelegt; der Dateiname folgt dem Muster JJJJ_MM_TCO_ + Initialen.
 4. Schicke ihn per **WhatsApp** an den Trainer.
-5. Nach der Zahlung kennzeichnet der Kassenwart den Monat als **Bezahlt**; das Datum steht dann auf dem Zeitnachweis (neue Fassung in Paperless).
+5. Der Kassenwart überweist im [Zahlungslauf](kapitel:tco-zahlungslauf) oder mit dem **QR-Code**.
+6. Nach der Zahlung kennzeichnet der Kassenwart den Monat als **Bezahlt**; das Datum steht dann auf dem Zeitnachweis (neue Fassung in Paperless).
 
 ## Funktionen im Einzelnen: Trainingsplan erstellen
 
@@ -174,6 +183,11 @@ Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfasse
 - **Wer darf:** wie oben; nur mit abgelegtem Nachweis und Mobilnummer.
 - **Danach:** WhatsApp öffnet sich ([App oder Browser](kapitel:tco-bedienung)) mit dem Link zur letzten Fassung; gesendet wird von deinem Gerät.
 
+### QR-Code zum Überweisen
+- **So geht es:** Reiter **Abrechnung** → QR-Code-Symbol neben dem **Betrag** → mit der Banking-App scannen und dort freigeben → **Bezahlt am** prüfen → **Als bezahlt kennzeichnen**. Die Kopier-Symbole übernehmen einzelne Angaben, zum Beispiel wenn Portal und Banking-App auf demselben Handy laufen.
+- **Wer darf:** Kassenwart mit dem Bearbeitungsrecht und *Bankdaten im Klartext anzeigen*; erst nach Freigabe und Ablage in Paperless.
+- **Danach:** Das Anzeigen ändert nichts. **Als bezahlt kennzeichnen** wirkt wie der Knopf **Bezahlt**. Den Betrag und den Verwendungszweck bildet das Portal wie im Zahlungslauf; bei einer Nachmeldung steht nur der offene Rest im Code.
+
 ### Bezahlt
 - **So geht es:** **Bezahlt** → Datum → **Bezahlt**.
 - **Wer darf:** Kassenwart mit dem Bearbeitungsrecht; erst nach Freigabe und mit Paperless.
@@ -220,3 +234,8 @@ Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfasse
 | Eine Stunde ist rot, obwohl trainiert wurde. | Prüfe, ob der Platz gebucht war oder der Tag im Trainingsplan frei ist. |
 | „€/Std. fehlt“. | Für den Trainer gibt es zum Datum kein Entgelt. Im Reiter **Entgelte** anlegen. |
 | **Bezahlt** ist grau. | Der Monat ist noch nicht freigegeben, oder Paperless ist nicht eingerichtet. |
+| Das QR-Code-Symbol ist grau. | Der Monat ist noch nicht freigegeben oder nicht in Paperless abgelegt. |
+| Das QR-Code-Symbol fehlt. | Der Monat ist schon bezahlt, oder dir fehlt das Recht *Bankdaten im Klartext anzeigen*. |
+| Statt des QR-Codes steht „keine IBAN hinterlegt“ oder „IBAN ungültig“. | Trage die Bankverbindung des Trainers in [Mitglieder](kapitel:tco-mitglieder) ein. |
+| „… steht bereits im Zahlungslauf“. | Der Betrag wird dort überwiesen. Willst du doch einzeln zahlen, storniere erst den Zahlungslauf. |
+| „Stunden oder Entgelt haben sich … geändert“. | Drucke den Zeitnachweis neu und übertrage ihn nach Paperless. |

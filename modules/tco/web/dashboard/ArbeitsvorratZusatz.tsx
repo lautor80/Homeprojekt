@@ -6,6 +6,7 @@ import { api } from '@core/api';
 import { DASH } from './typen';
 import type { AufgabenZusatz } from '@core/components/Arbeitsvorrat';
 import { MitgliedWahl } from '../fi/FiUeberweisung';
+import { GiroCodeBild, KopierZeile } from '../zahlung/GiroCode';
 import { KuendigungKnopf } from '../mitglieder/KuendigungFreigabe';
 import { AenderungKnopf } from '../mitglieder/AenderungFreigabe';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -66,16 +67,6 @@ function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: ()
     }, d ? 400 : 0);
     return () => clearTimeout(t);
   }, [id, betrag, zweck, adrnr, neu]); // eslint-disable-line react-hooks/exhaustive-deps
-  const kopieren = (text: string, was: string) => navigator.clipboard?.writeText(text).then(() => toast(`${was} kopiert.`)).catch(() => undefined);
-  const zeile = (label: string, wert: string | null, kopie?: string) => (
-    <>
-      <Label showColon>{label}</Label>
-      <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', minWidth: 0 }}>
-        <Text style={{ wordBreak: 'break-word' }}>{wert || '–'}</Text>
-        {wert && <Button design="Transparent" icon="copy" tooltip={`${label} kopieren`} onClick={() => kopieren(kopie ?? wert, label)} />}
-      </span>
-    </>
-  );
   return (
     <Dialog open headerText="Zahlungsdaten" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
@@ -89,10 +80,10 @@ function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: ()
           <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '0.25rem 0.75rem', alignItems: 'center' }}>
             <Label showColon>Mitglied</Label>
             <MitgliedWahl wert={adrnr ?? d.adrnr} name={d.empfaenger} onWaehle={setAdrnr} />
-            {zeile('Empfänger', d.empfaenger)}
-            {zeile('IBAN', d.iban_text, d.iban ?? undefined)}
-            {zeile('BIC', d.bic)}
-            {d.bank ? zeile('Bank', d.bank) : null}
+            <KopierZeile label="Empfänger" wert={d.empfaenger} />
+            <KopierZeile label="IBAN" wert={d.iban_text} kopie={d.iban} />
+            <KopierZeile label="BIC" wert={d.bic} />
+            {d.bank ? <KopierZeile label="Bank" wert={d.bank} /> : null}
             <Label showColon>Betrag (Euro)</Label>
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <Input style={{ width: '10rem' }} placeholder="z. B. 49,90" value={betrag} onInput={(e) => setBetrag(e.target.value)} />
@@ -106,12 +97,7 @@ function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: ()
             <Input maxlength={140} value={zweck ?? d.zweck} onInput={(e) => setZweck(e.target.value)} />
           </div>
           {d.hinweis && <MessageStrip design={d.qr ? 'Information' : 'Critical'} hideCloseButton>{d.hinweis}</MessageStrip>}
-          {d.qr && (
-            <div style={{ textAlign: 'center' }}>
-              <img src={d.qr} alt="QR-Code für die Überweisung (GiroCode)" style={{ width: 'min(16rem, 70vw)', height: 'auto', background: '#fff', padding: '0.5rem', borderRadius: '0.5rem' }} />
-              <div className="portal-muted portal-small">In der Banking-App „Fotoüberweisung“ bzw. „QR-Code scannen“ wählen – Empfänger, IBAN{d.betrag != null ? ', Betrag' : ''} und Verwendungszweck werden übernommen.</div>
-            </div>
-          )}
+          {d.qr && <GiroCodeBild qr={d.qr} betrag={d.betrag != null} />}
         </div>
       )}
     </Dialog>
