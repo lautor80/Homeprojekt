@@ -11,6 +11,7 @@ import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen 
 import { kontierungsVorschlag, vorbelegung } from './vorbelegung.js';
 import { sumupErsatz, sumupVorbelegung } from './sumup-auszahlung.js';
 import { sicherPruefen } from './sicher.js';
+import { umsatzSchluessel } from './entwurf.js';
 import { kfKonto } from './kontenfindung-werte.js';
 import { trefferAuffaellig, type Quelle } from './treffer.js';
 import { offenePostenLesen, postenZumBetrag, zahlerIban, zahlerLesen, zahlerText } from './zahler.js';
@@ -52,6 +53,8 @@ export interface BankUmsatz {
   sicher: boolean;
   /** warum sicher bzw. warum nicht (nur bei erkannten Hallenrechnungen) */
   sicherGrund: string | null;
+  /** Schlüssel des Umsatzes (fi/entwurf.ts): derselbe Umsatz wird nur einmal gebucht */
+  schluessel?: string;
 }
 
 export interface BankDatei {
@@ -114,7 +117,7 @@ export function rechnungAmBetrag<R extends { rgnr_txt: string; kunde: string; of
 }
 
 /** gelesene Bankdatei: Umsätze ohne Ergebnis des Abgleichs */
-export type DateiUmsatz = Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle' | 'sicher' | 'sicherGrund'>;
+export type DateiUmsatz = Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle' | 'sicher' | 'sicherGrund' | 'schluessel'>;
 export interface GeleseneDatei {
   umsaetze: DateiUmsatz[];
   iban: string | null;
@@ -269,12 +272,14 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
     select b.internenr, min(b.datum)::text as datum, sum(coalesce(b.soll, 0) - coalesce(b.haben, 0))::float8 as betrag,
            split_part(min(coalesce(b.belnr, '')), ',', 1) as belnr,
            coalesce(min(b.text) filter (where b.posnr = 0), min(b.text), '') as text,
-           min(b.rgnr_txt) as rgnr
+           min(b.rgnr_txt) as rgnr, min(b.bank_schluessel) as schluessel
       from tco.fibuchungen b
      where b.konto = ${konto} and b.datum between ${addTage(von, -12)} and ${addTage(bis, 12)}
        and b.storno_zu is null
        and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
      group by b.internenr`) as unknown as VorhandeneBuchung[];
+  const schluessel = umsatzSchluessel(u);
+  u.forEach((x, i) => { x.schluessel = schluessel[i]; });
   abgleichen(u, vorhanden);
 
   // ---- Vorbelegung Gegenkonto

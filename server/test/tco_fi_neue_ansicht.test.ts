@@ -166,6 +166,38 @@ test('Bankimport: angefangene Kontierung bleibt beim nächsten Einlesen erhalten
   assert.equal((await sql`select 1 from tco.fi_import_entwurf`).length, 0);
 });
 
+test('Bankimport: derselbe Umsatz wird nur einmal gebucht – nacheinander, gleichzeitig und zusammen mit anderen; nach dem Storno wieder', async () => {
+  const d = (iso: string) => iso.split('-').reverse().join('.');
+  const zeile = (name: string, betrag: string) => `Giro;DE02120300000000202051;X;Bank;${d(H)};${d(H)};${name};;;Ueberweisung;Honorar;${betrag};EUR;100,00;;;;`;
+  const csv = ['Bezeichnung Auftragskonto;IBAN Auftragskonto;BIC Auftragskonto;Bankname Auftragskonto;Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;BIC (SWIFT-Code) Zahlungsbeteiligter;Buchungstext;Verwendungszweck;Betrag;Waehrung;Saldo nach Buchung;Bemerkung;Gekennzeichneter Umsatz;Glaeubiger ID;Mandatsreferenz',
+    zeile('Trainer Eins', '-325,00'), zeile('Trainer Eins', '-325,00'), zeile('Trainer Zwei', '-41,00')].join('\r\n');
+  const lesen = async () => (await call('POST', `${F}/bank/lesen`, { konto: '1200', data: Buffer.from(csv, 'latin1').toString('base64') })).body.umsaetze;
+  const [a, b, c] = await lesen();
+  assert.deepEqual([a.status, b.status, c.status], ['neu', 'neu', 'neu']);
+  const satz = (u: any, text = u.buchungsText) => ({ datum: u.datum, text, betrag: u.betrag, positionen: [{ gkonto: '4900', betrag: u.betrag }], schluessel: u.schluessel });
+  const buchen = (...umsaetze: unknown[]) => call('POST', `${F}/buchen`, { konto: '1200', modus: 'bank', umsaetze });
+  const anzahl = async (betrag: number) => (await sql`select 1 from tco.fibuchungen where konto = '1200' and haben = ${betrag} and datum = ${H} and storno_zu is null`).length;
+
+  // zwei Klicks gleichzeitig: genau einer bucht
+  const zwei = await Promise.all([buchen(satz(a, 'Honorar Dezember')), buchen(satz(a, 'Honorar Dezember'))]);
+  assert.deepEqual(zwei.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(await anzahl(325), 1);
+  const nr = zwei.find((r) => r.status === 200)!.body.gebucht[0].internenr;
+  // später noch einmal, zusammen mit einem neuen Umsatz: nichts wird gebucht
+  const spaeter = await buchen(satz(c), satz(a));
+  assert.equal(spaeter.status, 409);
+  assert.match(spaeter.body.message, new RegExp(`Schon gebucht[^]*intern ${nr}`));
+  assert.deepEqual([await anzahl(325), await anzahl(41)], [1, 0]);
+  assert.equal((await buchen(satz(c), satz(c))).status, 400, 'doppelt in derselben Auswahl');
+  // erneut eingelesen: am Schlüssel erkannt, obwohl der Buchungstext den Zahler nicht mehr nennt; der gleich hohe zweite bleibt buchbar
+  assert.deepEqual((await lesen()).map((u: any) => u.status), ['gebucht', 'neu', 'neu']);
+  assert.equal((await buchen(satz(b))).status, 200);
+  assert.equal(await anzahl(325), 2);
+  // nach dem Storno darf derselbe Umsatz wieder gebucht werden
+  assert.equal((await call('POST', `${F}/storno`, { internenr: nr, grund: 'Test' })).status, 200);
+  assert.equal((await buchen(satz(a))).status, 200);
+});
+
 test('Buchungsliste: Aufteilung je Gegenkonto mit Betrag im Vorzeichen der Zeile', async () => {
   await sql`insert into tco.fikonten (konto, name, kennzahl) values ('8009', 'Sonst. Erlöse', ''), ('4970', 'Gebühren', '') on conflict do nothing`;
   const d = '2091-03-04';

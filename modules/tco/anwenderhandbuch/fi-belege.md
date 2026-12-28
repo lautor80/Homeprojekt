@@ -128,6 +128,9 @@ Als Einzug gelten mindestens fünf Zahlungseingänge auf einem Geldkonto mit gle
 2. Die Umsätze sind sortiert: **Gegenkonto fehlt**, **Bitte prüfen**, **Bereit zum Buchen**, **Später klären**, **Schon gebucht**. Sichere Treffer stehen gleich unter **Bereit zum Buchen**.
 3. Klicke einen Umsatz an und kontiere ihn rechts: Rechnung, Gegenkonto, **Betrag aufteilen**, Buchungstext, Notiz, Beleg. **Passt, weiter** macht ihn bereit und öffnet den nächsten.
 4. Unten bucht **… Umsätze buchen** alles, was bereit ist. Der Rest bleibt stehen.
+5. Gebuchtes wandert nach **Schon gebucht**. Ist nichts mehr übrig, steht dort **Alle Umsätze sind gebucht** und der Knopf verschwindet.
+
+Jeder Umsatz lässt sich nur einmal buchen, auch wenn du zweimal klickst oder zwei Kassenwarte gleichzeitig arbeiten. Kommt die Meldung **Schon gebucht**, hat das Portal nichts gebucht, auch die übrigen Umsätze der Auswahl nicht: Lade die Umsätze neu und buche den Rest. Nach einem Storno kannst du den Umsatz wieder buchen.
 
 Was du eingetragen hast, bleibt gespeichert, auch wenn du die Seite verlässt oder die Umsätze neu lädst (120 Tage, für alle Kassenwarte sichtbar). **Noch offen** zeigt, wie viel danach noch zum Endsaldo der Bank fehlt. Beim Öffnen der Seite bucht das Portal nichts; nur **Von der Bank abrufen** und eine neue Datei stoßen die **Automatik** an, wenn sie eingeschaltet ist.
 

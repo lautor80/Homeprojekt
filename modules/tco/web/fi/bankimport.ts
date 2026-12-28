@@ -244,7 +244,11 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
   const differenz = datei?.endsaldo !== null && datei && saldoNeu !== null ? Math.round((datei.endsaldo! - saldoNeu) * 100) / 100 : null;
   const sichtbar = rows.filter((r) => r.neu || gebuchtZeigen);
 
+  const laeuft = useRef(false);
   async function buchen(auswahl: Row[]) {
+    // ein zweiter Klick, bevor die Oberfläche den Knopf sperrt, tut nichts (der Server lehnt doppelte Umsätze zusätzlich ab)
+    if (laeuft.current || !auswahl.length) return;
+    laeuft.current = true;
     setBusy(true); setError(null);
     try {
       const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/buchen`, {
@@ -258,14 +262,17 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
       });
       onDone(datei?.endsaldo !== null && datei ? `${r.text} · Endsaldo Bank ${eur(datei.endsaldo)}` : r.text, r.warnungen);
       const fertig = new Set(auswahl.map((x) => x.uid));
-      if (manuell || !rows.some((x) => x.neu && !fertig.has(x.uid))) { onClose(); return; }
-      // nur ein Teil gebucht: Dialog bleibt für den Rest offen
+      // Gebuchtes wandert immer nach „Schon gebucht“: die Seite der neuen Ansicht bleibt auch offen, wenn nichts mehr übrig ist
       const summe = auswahl.reduce((s, x) => s + berechnet(x).betrag, 0);
       setRows((l) => l.map((x) => (fertig.has(x.uid) ? { ...x, neu: false, statusText: 'gerade gebucht' } : x)));
-      setDatei((f) => (f ? { ...f, saldoFi: Math.round((f.saldoFi + summe) * 100) / 100 } : f));
+      setDatei((f) => (f ? { ...f, saldoFi: Math.round((f.saldoFi + summe) * 100) / 100,
+        // der Hinweis „Probelauf: … wäre gebucht worden“ ist mit dem Buchen überholt
+        automatik: f.automatik?.modus === 'PROBE' ? null : f.automatik } : f));
+      if (manuell || !rows.some((x) => x.neu && !fertig.has(x.uid))) onClose();
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      laeuft.current = false;
       setBusy(false);
     }
   }

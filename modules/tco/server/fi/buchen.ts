@@ -39,6 +39,8 @@ export interface Umsatz {
   rueck?: { laufid: string; e2e: string } | null;
   /** IBAN des Zahlungsbeteiligten aus der Bankdatei (#813) – an der Kopfzeile gespeichert, nur gültige IBANs */
   zahlerIban?: string | null;
+  /** Bankimport: Schlüssel des Umsatzes (fi/entwurf.ts) – derselbe Umsatz wird nur einmal gebucht */
+  schluessel?: string | null;
 }
 
 export interface Gebucht { internenr: string; belnr: string; rechnungen: string[]; belege: number[]; laufid: string | null; rueck: string[] }
@@ -49,6 +51,33 @@ const kurz = (s: string, n = TEXT_MAX) => (s.length > n ? s.slice(0, n) : s);
 /** Sperre für die Nummernvergabe (interne Nummer und Belegnummern) bis Transaktionsende */
 async function sperren(tx: Db) {
   await tx`select pg_advisory_xact_lock(hashtext('tco.fibuchungen'))`;
+}
+
+/**
+ * Umsatz der Bank schon gebucht (und nicht storniert)? Muss nach `sperren` laufen: ein zweiter, gleichzeitiger Auftrag wartet
+ * dort und sieht hier die Buchung des ersten.
+ */
+async function nichtDoppelt(tx: Db, umsaetze: Umsatz[]) {
+  const mit = umsaetze.filter((u) => u.schluessel);
+  if (!mit.length) return;
+  const gesehen = new Set<string>();
+  for (const u of mit) {
+    const key = `${u.konto}|${u.schluessel}`;
+    if (gesehen.has(key)) throw new BusinessError(`${dat(u.datum)} ${u.text.slice(0, 30)}: Der Umsatz ist in der Auswahl doppelt enthalten.`);
+    gesehen.add(key);
+  }
+  const da = await tx`
+    select b.konto, b.bank_schluessel, min(b.internenr) as internenr from tco.fibuchungen b
+     where b.konto = any(${[...new Set(mit.map((u) => u.konto))]}) and b.bank_schluessel = any(${mit.map((u) => u.schluessel!)}) and b.storno_zu is null
+       and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
+     group by 1, 2`;
+  const doppelt = mit.flatMap((u) => {
+    const b = da.find((x) => x.konto === u.konto && x.bank_schluessel === u.schluessel);
+    return b ? [`${dat(u.datum)} ${u.text.slice(0, 30)} (intern ${b.internenr})`] : [];
+  });
+  if (doppelt.length) {
+    throw new BusinessError(`Schon gebucht, es wurde nichts doppelt gebucht:\n${doppelt.join('\n')}\nBitte lade die Umsätze neu.`, 409);
+  }
 }
 
 async function naechsteInterne(tx: Db): Promise<string> {
@@ -101,6 +130,8 @@ export function sollGleichHaben(zeilen: { soll: number; haben: number }[], wo: s
  * Gegenseite je Position (Soll/Haben vertauscht, POSNR je Konto ab 0). Alles oder nichts.
  */
 export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: string): Promise<Gebucht[]> {
+  await sperren(tx);
+  await nichtDoppelt(tx, umsaetze);
   // Sollstellung: je Position eine Erlöszeile (Splitbuchung), Summe muss zur Gutschrift passen
   const laufPos = new Map<Umsatz, { adrnr: string; vertragnr: string }[]>();
   for (const u of umsaetze) {
@@ -152,7 +183,6 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
     }
     u.positionen = u.positionen.flatMap((p) => ersatz.get(p) ?? [p]);
   }
-  await sperren(tx);
 
   const [k] = await tx`select count(*)::int as n from tco.fikonten where konto = any(${[...new Set(umsaetze.flatMap((u) => [u.konto, ...u.positionen.map((p) => p.gkonto)]))]})`;
   const konten = new Set(umsaetze.flatMap((u) => [u.konto, ...u.positionen.map((p) => p.gkonto)]));
@@ -186,7 +216,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
     const zeilen: Record<string, unknown>[] = [{
       internenr, konto: u.konto, posnr: 0, jahr, monat, datum: u.datum, text: kurz(u.text.trim()),
       betrag: Math.abs(runden(u.betrag)), soll: u.betrag > 0 ? Math.abs(runden(u.betrag)) : 0, haben: u.betrag < 0 ? Math.abs(runden(u.betrag)) : 0,
-      belnr, gkonto: haupt.gkonto, erfasst_von: benutzer, zahler_iban: zahlerIban(u.zahlerIban),
+      belnr, gkonto: haupt.gkonto, erfasst_von: benutzer, zahler_iban: zahlerIban(u.zahlerIban), bank_schluessel: u.schluessel || null,
     }];
     const posnr = new Map<string, number>();
     for (const p of u.positionen) {
@@ -195,12 +225,12 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
       const b = Math.abs(runden(p.betrag));
       zeilen.push({
         internenr, konto: p.gkonto, posnr: n, jahr, monat, datum: u.datum, text: kurz((p.text || u.text).trim()),
-        betrag: b, soll: p.betrag < 0 ? b : 0, haben: p.betrag > 0 ? b : 0, belnr, gkonto: u.konto, erfasst_von: benutzer, zahler_iban: null,
+        betrag: b, soll: p.betrag < 0 ? b : 0, haben: p.betrag > 0 ? b : 0, belnr, gkonto: u.konto, erfasst_von: benutzer, zahler_iban: null, bank_schluessel: null,
       });
     }
     // letzte Prüfung nach allen Aufteilungen: keine Buchung ohne Soll = Haben
     sollGleichHaben(zeilen as unknown as { soll: number; haben: number }[], `${dat(u.datum)} ${u.text.slice(0, 30)}`);
-    await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'erfasst_von', 'zahler_iban')}`;
+    await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'erfasst_von', 'zahler_iban', 'bank_schluessel')}`;
 
     const rechnungen: string[] = [];
     const rgBelege: number[] = [];

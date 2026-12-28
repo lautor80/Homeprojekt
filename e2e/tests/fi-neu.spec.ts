@@ -193,6 +193,37 @@ test('Bankumsätze: ohne Automatik geladen, nach Handlungsbedarf sortiert, gebuc
   await expect(page.locator('.fi-n__umsatz')).toHaveCount(1);
 });
 
+test('Bankumsätze: ist alles gebucht, verschwindet der Knopf und die Umsätze stehen unter „Schon gebucht“', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 950 });
+  const gesendet = await vorbereiten(page);
+  const sicher = { positionen: [{ gkonto: '8003', betrag: 38 }], art: 'regel', sicher: true, sicherGrund: 'Rechnungsnummer genannt' };
+  await page.route(`${F}/bank/eingang`, (r) => r.fulfill({ json: {
+    konto: '1200', info: 'Abruf per FinTS', iban: 'DE00', von: '2026-12-22', bis: '2026-12-23', endsaldo: 176, saldoFi: 100, hinweise: [], laeufe: [],
+    automatik: { modus: 'PROBE', gebucht: 0, text: 'Probelauf: 2 sichere Treffer wären automatisch gebucht worden', warnungen: [] },
+    umsaetze: [umsatz(1, 'Tim Schorr', '2026_135', 38, sicher), umsatz(2, 'Karin Theis', '2026_136', 38, sicher), umsatz(3, 'Alt', 'gebucht', 5, { status: 'gebucht', statusText: 'bereits gebucht' })],
+  } }));
+  await page.route(`${F}/buchen`, async (r) => {
+    gesendet.push({ url: 'buchen', body: r.request().postDataJSON() });
+    await new Promise((ok) => setTimeout(ok, 600));
+    await r.fulfill({ json: { text: '2 Buchung(en) erstellt', warnungen: [] } });
+  });
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi?seite=bank');
+  const knopf = page.locator('ui5-button', { hasText: '2 Umsätze buchen' });
+  await expect(knopf).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Probelauf: 2 sichere')).toBeVisible();
+  // Doppelklick: es geht nur ein Auftrag hinaus
+  await knopf.dblclick();
+  await expect(knopf).toHaveAttribute('disabled', '');
+  await expect(page.getByText('Alle Umsätze sind gebucht.')).toBeVisible();
+  await expect(knopf).toHaveCount(0);
+  await expect(page.locator('.fi-n__gruppe')).toHaveText([/Schon gebucht \(3\)/]);
+  await expect(page.getByText('stimmt mit der Bank überein')).toBeVisible();
+  await expect(page.getByText('Probelauf: 2 sichere')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/fi-neu-alles-gebucht.png' });
+  expect(gesendet.filter((g) => g.url === 'buchen')).toHaveLength(1);
+});
+
 test('Bankumsätze: auffällig hohe SumUp-Gebühr wird erst nach Korrektur oder Bestätigung bereit', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 950 });
   const gesendet = await vorbereiten(page);

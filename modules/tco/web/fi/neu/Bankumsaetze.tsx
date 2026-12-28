@@ -110,7 +110,7 @@ export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
              </>}
              footer={datei && neue.length > 0 ? <>
                <Text className="fi-n__leise">Angefangene Kontierungen bleiben gespeichert.</Text>
-               <Button design="Emphasized" disabled={!bereit.length} loading={im.busy} onClick={() => { setWahl(null); void im.buchen(bereit.map((x) => x.r)); }}>
+               <Button design="Emphasized" disabled={!bereit.length || im.busy} loading={im.busy} onClick={() => { setWahl(null); void im.buchen(bereit.map((x) => x.r)); }}>
                  {bereit.length ? `${bereit.length} ${bereit.length === 1 ? 'Umsatz' : 'Umsätze'} buchen · ${eur(summe)}` : 'Noch nichts bereit'}
                </Button>
              </> : undefined}>

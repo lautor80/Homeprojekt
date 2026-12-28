@@ -91,7 +91,7 @@ export async function sichereBuchen(konto: string, d: BankDatei, aendern: Aender
       g = await aendern(async (tx) => {
         await tx`select pg_advisory_xact_lock(hashtext('tco.fibuchungen'))`;
         if (await zurueckgenommen(tx, konto, x, schluessel(konto, x)) || !(await nochOffen(tx, x))) return null;
-        const [b] = await umsaetzeBuchen(tx, [{ konto, datum: x.datum, text: x.buchungsText, betrag: x.betrag, positionen: x.positionen, zahlerIban: x.zahlerIban }], AUTOMATIK);
+        const [b] = await umsaetzeBuchen(tx, [{ konto, datum: x.datum, text: x.buchungsText, betrag: x.betrag, positionen: x.positionen, zahlerIban: x.zahlerIban, schluessel: x.schluessel }], AUTOMATIK);
         await merken(tx, konto, x, { status: 'GEBUCHT', internenr: b.internenr }, wer);
         return b;
       });
