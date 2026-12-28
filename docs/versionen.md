@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 2 | 0 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 3 | 1 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 28.12.2026 · KW 53 · 2 Änderungen
+28.12.2026 – 28.12.2026 · KW 53 · 3 Änderungen
 
-Schwerpunkte: TC Oberthal 2
+Schwerpunkte: TC Oberthal 3
 
 ### TC Oberthal
 
@@ -30,6 +30,10 @@ Schwerpunkte: TC Oberthal 2
 
 - 28.12.2026 [#1062](https://github.com/lautor80/Homeprojekt/pull/1062) SumUp-Gebühr: Thekenauszahlung nachträglich korrigierbar, Rückfrage bei zu hoher Gebühr
 - 28.12.2026 [#1063](https://github.com/lautor80/Homeprojekt/pull/1063) Automatische Zuordnung: Stunden am Handy tiefer eingerückt als die Person
+
+**Fehlerbehebung**
+
+- 28.12.2026 [#1064](https://github.com/lautor80/Homeprojekt/pull/1064) fix(fi): Kontoauszug, Kassensturz und Schlüsselbeleg in Paperless sofort als zugeordnet (SAP = true)
 
 ## Version 0.8
 
