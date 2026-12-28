@@ -163,7 +163,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.spielort_geocode` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.spielort_route` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.spielorte` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
-| `tco.su_auszahlungen` |  | ● | ● |  | ● | ● |  | ● |  |  |  |  |  |  |
+| `tco.su_auszahlungen` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.su_transaktionen` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.trentgelt` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | `tco.upload_folge` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |
