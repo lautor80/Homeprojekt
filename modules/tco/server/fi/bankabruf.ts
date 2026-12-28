@@ -25,6 +25,7 @@ import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js'
 import { addTage, dat, heute } from '../format.js';
 import { K } from '../paperless-kontexte.js';
 import { liste, paperless, plAktiv, vereinLesen, type Db } from '../verein.js';
+import { sapErledigt } from './belege.js';
 import { auszugUebernehmen, type GeleseneDatei } from './bank.js';
 import { BANK_TEXT, BANK_VERBINDUNGEN, bankEingerichtet, bankEinstellungen } from './bank-einstellungen.js';
 
@@ -439,7 +440,7 @@ async function pdfAuszuege(ctx: Kontext, db: Db, d: Dialog, k: BankKonto): Promi
         fi_belegpfad: liste(v.fi_beleg_pfad)[0] ?? '',
         heute: heute(), benutzer: ctx.benutzer,
       };
-      const r = await kontextAblegen(paperless(v), K.fiKontoauszug, 'tco', werte, x.pdf, datei, { benutzer: ctx.benutzer });
+      const r = await kontextAblegen(paperless(v), K.fiKontoauszug, 'tco', werte, x.pdf, datei, { benutzer: ctx.benutzer, ueberschreiben: sapErledigt(v) });
       await db`insert into tco.bank_auszug (iban, jahr, nummer, von, bis, doc_id, datei, sha256)
                values (${k.iban}, ${x.jahr}, ${x.nummer}, ${x.von}, ${x.bis}, ${r.id}, ${datei}, ${sha}) on conflict do nothing`;
       abgelegt++;

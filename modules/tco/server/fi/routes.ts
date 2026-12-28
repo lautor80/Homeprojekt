@@ -24,7 +24,7 @@ import { trefferDetails, trefferLesen, trefferSpeichern } from './treffer.js';
 import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
 import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './perioden.js';
 import { P_BANK, bankSchutz } from '../bankdaten.js';
-import { belegLesen, offeneBelege, zuordnungLoesen, zuordnungMelden, type OffenerBeleg } from './belege.js';
+import { belegLesen, offeneBelege, ohneBuchungErledigt, zuordnungLoesen, zuordnungMelden, type OffenerBeleg } from './belege.js';
 import { geldkontoTauschen, tauschKandidaten } from './geldkonto.js';
 import { gebuehrText, gebuehrZuHoch } from './sumup-gebuehr.js';
 import { kontierungAendern, kontierungLesen } from './kontierung.js';
@@ -589,7 +589,7 @@ export async function fiRoutes(app: FastifyInstance) {
       await notizAnlegen(tx, b.internenr, `Beleg ${b.dok} entfernt: ${b.grund}`, benutzer(req));
       return r;
     }, { action: 'BELEG_ENTFERNEN', reason: b.grund });
-    const warnungen = rest === 0 && plAktiv(v) ? await zuordnungLoesen(v, b.dok) : [];
+    const warnungen = rest === 0 && plAktiv(v) ? await zuordnungLoesen(v, b.dok, await ohneBuchungErledigt(DB, b.dok)) : [];
     return { text: `Beleg ${b.dok} von Buchung ${b.internenr} entfernt`, warnungen };
   });
 

@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-27
+stand: 2026-12-28
 ---
 In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen korrigieren. Konto, Datum und Betrag einer Buchung bleiben unverändert: Sie korrigierst du nur über ein Storno. Die Gegenkonten kannst du mit eigenem Recht über **Kontierung ändern** anpassen.
 
@@ -65,7 +65,7 @@ Zieh die PDF-Kontoauszüge der Bank einfach in die FI-Belege, auch mehrere auf e
 
 1. Je Auszug siehst du Zeitraum, Endsaldo und wie viele Zeilen zu einer Buchung passen.
 2. Liegt das Buchungsdatum mehrere Tage daneben, fragt das Portal nach: Hake **Passt** an, wenn es dieselbe Zahlung ist. Zeilen mit **noch nicht gebucht** fehlen in den FI-Belegen.
-3. **Auszüge ablegen und zuordnen** legt die PDFs in Paperless ab und verknüpft die Buchungen.
+3. **Auszüge ablegen und zuordnen** legt die PDFs in Paperless ab und verknüpft die Buchungen. Der Auszug gilt in Paperless sofort als zugeordnet (Feld **SAP**), auch wenn noch Zeilen offen sind – die offenen Zeilen siehst du hier in der Übersicht.
 
 An jeder Buchung steht danach rechts der **Kontoauszug** mit Nummer und Blatt; ein Klick öffnet das PDF. Der Auszug ersetzt keine Rechnung: Eine Zahlung ohne Rechnung bleibt unter **Ohne Beleg**. Bei Kontoführung und Rücklastschriftgebühren der Bank gilt der Auszug als Beleg, bei der Kontoführung siehst du auch die Einzelposten aus der Anlage. Reicht dir der Auszug auch sonst, z. B. bei einer Darlehensrate, klicke auf **Kontoauszug genügt**.
 
@@ -411,7 +411,7 @@ Fährst du mit der Maus über den Hinweis, siehst du Betrag, wer gezählt hat, Z
 
 ![Nach dem Speichern: Hinweis zur Differenz, Knopf „Differenz buchen“ und die früheren Kassenstürze (Testdaten)](bilder/fi-kassensturz-protokoll.png)
 
-Gespeichert wird ein **Protokoll**, gebucht wird dabei nichts. Zugleich entsteht das Protokoll als **PDF im Vereinslayout**: jeder Schein und jede Münze mit Anzahl und Betrag, Buchbestand, Gezählt, Differenz, Grund, gezählt von, Zeuge und Unterschriftszeilen. Das PDF wird in **Paperless** abgelegt, mit dem Dokumenttyp **Kassensturz**. Damit erscheint es nicht als offener Beleg im Bankimport. Mit **PDF** öffnest du es. Ist Paperless gerade nicht erreichbar, bleibt der Kassensturz trotzdem gespeichert; ein Hinweis erscheint, und **In Paperless ablegen** holt die Ablage nach.
+Gespeichert wird ein **Protokoll**, gebucht wird dabei nichts. Zugleich entsteht das Protokoll als **PDF im Vereinslayout**: jeder Schein und jede Münze mit Anzahl und Betrag, Buchbestand, Gezählt, Differenz, Grund, gezählt von, Zeuge und Unterschriftszeilen. Das PDF wird in **Paperless** abgelegt, mit dem Dokumenttyp **Kassensturz**. Damit erscheint es nicht als offener Beleg im Bankimport. In Paperless gilt es sofort als zugeordnet (Feld **SAP**), auch jede neue Fassung. Mit **PDF** öffnest du es. Ist Paperless gerade nicht erreichbar, bleibt der Kassensturz trotzdem gespeichert; ein Hinweis erscheint, und **In Paperless ablegen** holt die Ablage nach.
 
 ![Das Protokoll-PDF eines Kassensturzes im Vereinslayout (Testdaten)](bilder/fi-kassensturz-pdf.png)
 

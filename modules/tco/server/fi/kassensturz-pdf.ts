@@ -1,5 +1,6 @@
 import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { liste, logoWeiss, paperless, plAktiv, type Db, type Verein } from '../verein.js';
+import { sapErledigt } from './belege.js';
 import { dat, heute } from '../format.js';
 import { kontextAblegen, kontextAktualisieren } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
@@ -128,7 +129,7 @@ export async function kassensturzAblegen(db: Db, v: Verein, id: number, benutzer
   const pdf = await kassensturzPdf(v, k, (n?.name as string) ?? '');
   const werte = { konto: k.konto, stichtag: k.stichtag, gezaehlt: k.gezaehlt, differenz: betragText(k.differenz), nr: k.id,
     fi_belegpfad: liste(v.fi_beleg_pfad)[0] ?? '', heute: heute(), benutzer };
-  const r = await kontextAblegen(paperless(v), K.fiKassensturz, 'tco', werte, pdf, kassensturzDatei(k), { benutzer });
+  const r = await kontextAblegen(paperless(v), K.fiKassensturz, 'tco', werte, pdf, kassensturzDatei(k), { benutzer, ueberschreiben: sapErledigt(v) });
   if (!r.id) return { docId: null, warnungen: ['Das PDF ist an Paperless übergeben, die Dokument-ID lag aber noch nicht vor – bitte später „In Paperless ablegen“ erneut wählen.', ...r.warnungen] };
   await db`update tco.fikassensturz set doc_id = ${r.id} where id = ${id}`;
   return { docId: r.id, warnungen: r.warnungen };
@@ -150,6 +151,6 @@ export async function kassensturzNeueVersion(db: Db, v: Verein, id: number, benu
   await pl.warteAufDokument(task, 15).catch(() => null);
   const werte = { konto: k.konto, stichtag: k.stichtag, gezaehlt: k.gezaehlt, differenz: betragText(k.differenz), nr: k.id,
     fi_belegpfad: liste(v.fi_beleg_pfad)[0] ?? '', heute: heute(), benutzer };
-  const r = await kontextAktualisieren(pl, K.fiKassensturz, 'tco', k.doc_id, werte, { benutzer });
+  const r = await kontextAktualisieren(pl, K.fiKassensturz, 'tco', k.doc_id, werte, { benutzer, ueberschreiben: sapErledigt(v) });
   return { docId: k.doc_id, warnungen: r.warnungen };
 }

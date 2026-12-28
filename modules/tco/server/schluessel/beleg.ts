@@ -7,6 +7,7 @@ import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { kontextAblegen, kontextAktualisieren } from '../../../../server/src/lib/paperless-mapping.js';
 import { logoWeiss, paperless, plAktiv, type Verein } from '../verein.js';
+import { sapErledigt } from '../fi/belege.js';
 import { dat, heute } from '../format.js';
 import { alleFusszeilen, betragText, C, kuerzen, LEFT, RIGHT, umbruch } from '../pdf/layout.js';
 import { K } from '../paperless-kontexte.js';
@@ -120,10 +121,10 @@ export async function belegAblegen(v: Verein, m: BelegDaten, pdf: Buffer, benutz
   if (m.doc_id) {
     const task = await pl.uploadVersion(m.doc_id, pdf, datei, dateiname ? `Dokument ${dat(heute())}` : `${m.status_txt} ${dat(heute())}`);
     await pl.warteAufDokument(task, 15).catch(() => null);
-    warnungen.push(...(await kontextAktualisieren(pl, def, 'tco', m.doc_id, werte, { benutzer, ohneNotiz: true })).warnungen);
+    warnungen.push(...(await kontextAktualisieren(pl, def, 'tco', m.doc_id, werte, { benutzer, ohneNotiz: true, ueberschreiben: sapErledigt(v) })).warnungen);
     return { id: m.doc_id, warnungen, neu: false };
   }
-  const r = await kontextAblegen(pl, def, 'tco', werte, pdf, datei, { benutzer });
+  const r = await kontextAblegen(pl, def, 'tco', werte, pdf, datei, { benutzer, ueberschreiben: sapErledigt(v) });
   if (!r.id) throw new BusinessError('Hochgeladen, die Dokument-ID ist aber noch nicht verfügbar – bitte in einer Minute erneut ablegen.');
   warnungen.push(...r.warnungen);
   return { id: r.id, warnungen, neu: true };

@@ -64,7 +64,7 @@ const server = http.createServer((req, res) => {
       const lists: Record<string, unknown[]> = {
         correspondents: [], document_types: [{ id: 1, name: 'Hallenschlüssel' }],
         storage_paths: [{ id: 2, name: 'Tennishalle' }],
-        custom_fields: [{ id: 4, name: 'DOKID', data_type: 'string' }], tags: [],
+        custom_fields: [{ id: 6, name: 'DOKID', data_type: 'string' }, { id: 4, name: 'SAP', data_type: 'boolean' }], tags: [],
       };
       return send(200, { results: lists[art], next: null });
     }
@@ -145,6 +145,8 @@ test('Ausgabe: Rechnungsposition 008 mit Pfand aus dem Produkt, Beleg in Paperle
   // Bestand (Mitgliederstamm, „Halle aufsperren“) fortgeschrieben, Beleg verknüpft
   assert.deepEqual(await bestand(MIA), { ausgabe: H, ruecknahme: null, ausgabebeleg: String(doc), ruecknahmebeleg: null });
   assert.ok(mock.docs.has(doc) && mock.uploads.at(-1)!.includes('%PDF'));
+  // Schlüsselbeleg wartet nie auf eine Buchung: in Paperless sofort „SAP“ = true (sonst dauerhaft unter „Nicht zugeordnete SAP Belege“)
+  assert.ok((mock.docs.get(doc)!.meta.custom_fields as { field: number; value: unknown }[]).some((f) => f.field === 4 && f.value === true), 'SAP = true am Schlüsselbeleg');
   const m = mails.at(-1)!;
   assert.equal(m.an, 'mia@tc-test.example');
   assert.ok(m.text.includes(`https://portal.example.org/schluessel-quittung?token=${token}`));
