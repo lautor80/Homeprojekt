@@ -445,7 +445,7 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
         // lange Texte (freigegeben, Nachmeldung, bezahlt …) auf zwei Zeilen – siehe belegZeilen.ts
         const [erste, ...rest] = belegZeilen(row.original.status);
         return (
-          <FlexBox direction="Column" style={{ gap: '0.125rem', minWidth: 0 }} title={row.original.status}>
+          <FlexBox className="portal-rt__voll" direction="Column" style={{ gap: '0.125rem', minWidth: 0 }} title={row.original.status}>
             <ObjectStatus state={row.original.state}>{erste}</ObjectStatus>
             {rest.map((t) => <Text key={t} className="portal-muted portal-small">{t}</Text>)}
           </FlexBox>
@@ -459,7 +459,7 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
         if (!a.stunden && !a.freigegeben_am) return null;
         const wert = a.freigegeben_am ? 'FREI' : 'OFFEN';
         return (
-          <FlexBox direction="Column" style={{ gap: '0.125rem', padding: '0.25rem 0' }}>
+          <FlexBox className="portal-rt__voll" direction="Column" style={{ gap: '0.125rem', padding: '0.25rem 0' }}>
             <Select style={{ width: '13rem' }} disabled={!edit || !!a.bezahlt_am || !m.paperless}
                     onChange={(e) => {
                       const neu = (e.detail.selectedOption as HTMLElement).dataset.k;
@@ -484,7 +484,7 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
       Cell: ({ row }: Cell) => {
         const a: Abr = row.original;
         return (
-          <FlexBox alignItems="Center" style={{ gap: '0.25rem' }}>
+          <FlexBox className="portal-rt__voll" alignItems="Center" style={{ gap: '0.25rem' }}>
             <Button icon="print" design="Transparent" disabled={!a.stunden} onClick={() => setPdf({ url: `${J}/nachweis/pdf?${q(a.adrnr)}`, titel: `Zeitnachweis ${a.trainer} – ${m.titel}`, ablage: a.adrnr })}>Drucken</Button>
             <Button icon="attachment" design="Transparent" disabled={!a.doc_id} onClick={() => setPdf({ url: `${J}/nachweis/dokument?${q(a.adrnr)}`, titel: `${a.belegnr} (abgelegt)` })}>Beleg</Button>
             {edit && <Button icon="discussion" design="Transparent" disabled={!a.doc_id || !a.mobil} onClick={() => whatsapp(a.adrnr)}>WhatsApp</Button>}
@@ -499,7 +499,7 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
         if (a.bezahlt_am) return <ObjectStatus state="Positive" showDefaultIcon>{dat(a.bezahlt_am)}</ObjectStatus>;
         if (!edit) return null;
         return (
-          <FlexBox alignItems="Center" style={{ gap: '0.25rem' }}>
+          <FlexBox className="portal-rt__voll" alignItems="Center" style={{ gap: '0.25rem' }}>
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={zahl[a.adrnr] ?? isoHeute()} style={{ width: '9rem' }} disabled={!a.bezahlbar || !m.paperless}
                         onChange={(e) => setZahl({ ...zahl, [a.adrnr]: e.detail.value })} />
             <Button icon="paid-leave" design="Transparent" disabled={!a.bezahlbar || !m.paperless}

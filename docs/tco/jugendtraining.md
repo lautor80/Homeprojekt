@@ -12,3 +12,5 @@ fertig: Trainingszeiten erfassen/importieren (n8n, Nextcloud – Knopf **Importi
 - Kein Code, sondern eine Meldung: nicht freigegeben oder schon bezahlt; IBAN fehlt oder ist ungültig; Nachweis steht in einem nicht stornierten Zahlungslauf (Schutz vor Doppelzahlung); Stunden oder Entgelt weichen vom abgelegten Nachweis ab.
 - Hinweis ohne Sperre: Jahreserklärung fehlt, Jahresgrenze der Pauschale fast erreicht oder überschritten (`pauschalenHinweis`).
 - *Als bezahlt kennzeichnen* im Dialog ist derselbe Schritt wie der Knopf *Bezahlt* (`POST /jt/nachweis/bezahlt`). Test: `server/test/tco_jt.test.ts`.
+
+**Trainerübersicht auf dem Handy** (28.12.2026): Beleg, Freigabe, Zeitnachweis und Bezahlt stehen in der Karte je in einer eigenen, vollen Zeile; vorher ragte die Freigabe-Auswahl rechts hinaus und die Knopftexte waren abgeschnitten. Dafür trägt die Zelle die Klasse `portal-rt__voll` (`web/src/styles.css`), nutzbar in jeder `ResponsiveTable` mit mehreren Bedienelementen in einer Zelle.

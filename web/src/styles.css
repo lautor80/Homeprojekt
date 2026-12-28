@@ -920,6 +920,10 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-rt__wert > :is(ui5-input, ui5-select, ui5-combobox, ui5-multi-combobox, ui5-date-picker, ui5-step-input, ui5-textarea) { max-width: 100%; }
 .portal-rt__feld:has(> .portal-rt__wert > :is(ui5-select, ui5-combobox, ui5-multi-combobox, ui5-textarea)) { grid-column: 1 / -1; }
 .portal-rt__feld:has(> .portal-rt__wert > :is(ui5-select, ui5-combobox, ui5-multi-combobox, ui5-textarea)) .portal-rt__wert > * { width: 100% !important; }
+/* Zelle mit mehreren Bedienelementen (Klasse portal-rt__voll an der Zelle): eigene, volle Zeile, bricht um statt abzuschneiden */
+.portal-rt__feld:has(> .portal-rt__wert > .portal-rt__voll) { grid-column: 1 / -1; }
+.portal-rt__wert > .portal-rt__voll { flex-wrap: wrap; max-width: 100%; }
+.portal-rt__voll > ui5-button { flex-shrink: 0; }
 .portal-rt__mehr { grid-column: 1 / -1; font: inherit; padding: 0.625rem; border: 1px dashed var(--sapList_BorderColor, #e5e5e5); border-radius: var(--portal-radius, 0.75rem); background: transparent; color: var(--sapLinkColor, #0064d9); cursor: pointer; }
 .portal-rt__karte--klick:active { background: var(--sapList_Active_Background, var(--sapList_Hover_Background)); }
 
