@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 10 | 4 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 11 | 5 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 28.12.2026 · KW 53 · 10 Änderungen
+28.12.2026 – 28.12.2026 · KW 53 · 11 Änderungen
 
-Schwerpunkte: TC Oberthal 10
+Schwerpunkte: TC Oberthal 11
 
 ### TC Oberthal
 
@@ -41,6 +41,7 @@ Schwerpunkte: TC Oberthal 10
 - 28.12.2026 [#1068](https://github.com/lautor80/Homeprojekt/pull/1068) fix(fi): Rechnung einer Vorkasse/Online-Zahlung automatisch als Beleg der Buchung
 - 28.12.2026 [#1069](https://github.com/lautor80/Homeprojekt/pull/1069) fix(mahnwesen): Bitte zum Jahresabschluss verwendet den vorhandenen Rechnungslink
 - 28.12.2026 [#1071](https://github.com/lautor80/Homeprojekt/pull/1071) fix(fi): Alte Einzüge legen das Protokoll in Paperless mit Dokumenttyp „Lastschriften“ ab
+- 28.12.2026 [#1072](https://github.com/lautor80/Homeprojekt/pull/1072) fix(fi): Bankumsätze nur einmal buchen, Knopf nach dem Buchen weg
 
 ## Version 0.8
 
