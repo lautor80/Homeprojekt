@@ -74,7 +74,7 @@ export function AbschlussDialog({ onClose }: { onClose: () => void }) {
     setAuswahl((a) => { const n = new Set(a); if (an) n.add(e.schuldner); else n.delete(e.schuldner); return n; });
   };
 
-  // Vorschau vom Server: genau der Text, der hinausgeht (nur die Links entstehen erst beim Senden)
+  // Vorschau vom Server: genau der Text, der hinausgeht (nur fehlende Links entstehen erst beim Senden)
   useEffect(() => {
     if (phase !== 'text' || !person) return;
     let aktiv = true;

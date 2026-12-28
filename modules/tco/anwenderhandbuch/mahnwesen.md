@@ -80,7 +80,7 @@ Vor dem Jahreswechsel kannst du alle Personen mit offenen Rechnungen freundlich 
 
 ![Text und Vorschau der E-Mail mit offener Rechnung, Link, Frist und Bankverbindung (Testdaten)](bilder/mahnwesen-jahresabschluss-vorschau.png)
 
-Jede Person bekommt eine E-Mail mit allen ihren offenen Rechnungen. Unter jeder Rechnung steht ein Link, der sie 30 Tage lang ohne Anmeldung öffnet. Liegt eine Rechnung nicht in Paperless, hängt sie als PDF an. Wer einen Portalzugang hat, bekommt bei Hallenrechnungen auch den Link zum Online-Bezahlen, wenn die Online-Zahlung eingeschaltet ist.
+Jede Person bekommt eine E-Mail mit allen ihren offenen Rechnungen. Unter jeder Rechnung steht der Link, den es dafür schon gibt, zum Beispiel aus dem Rechnungsversand. Er öffnet die Rechnung ohne Anmeldung. Fehlt der Link oder läuft er vor dem Datum *Bitte bezahlen bis* ab, erzeugt das Portal beim Senden einen neuen, der 30 Tage gilt. In der Vorschau siehst du, welcher Fall zutrifft. Liegt eine Rechnung nicht in Paperless, hängt sie als PDF an. Wer einen Portalzugang hat, bekommt bei Hallenrechnungen auch den Link zum Online-Bezahlen, wenn die Online-Zahlung eingeschaltet ist.
 
 > Nicht dabei sind Rechnungen mit Lastschrift, Posten mit Mahnsperre und Hallenrechnungen, die noch nicht versendet sind. Auf die nicht versendeten weist der Dialog hin.
 

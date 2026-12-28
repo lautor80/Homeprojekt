@@ -37,6 +37,7 @@ interface Mail { an: string; betreff: string; text: string; anhaenge: { dateinam
 const mails: Mail[] = [];
 let beimSenden: (() => Promise<unknown>) | null = null;
 const freigaben: number[] = [];
+let vorhanden: { slug: string; created: string; expiration: string | null }[] = [];
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c) => chunks.push(c));
@@ -53,6 +54,7 @@ const server = http.createServer((req, res) => {
       freigaben.push(JSON.parse(Buffer.concat(chunks).toString('utf8')).document);
       return send(201, { slug: `slug${freigaben.length}` });
     }
+    if (/^\/api\/documents\/\d+\/share_links\//.test(pfad)) return send(200, vorhanden);
     if (/^\/api\/documents\/\d+\/notes\//.test(pfad)) return send(200, []);
     if (/^\/api\/documents\/\d+\/download/.test(pfad)) { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4'); }
     if (/^\/api\/documents\/\d+\//.test(pfad)) return send(200, { id: Number(pfad.split('/')[3]), title: 'Rechnung', versions: [] });
@@ -145,7 +147,7 @@ test('Versand: je Person eine E-Mail mit allen Rechnungen; Mahnstufen und Mahnla
   const anna = mails.find((m) => m.an.startsWith('anna'))!;
   assert.match(anna.text, /Hallenrechnung 2026_8601 [^\n]*70,00[^\n]*\(Rest von 100,00[^\n]*\n {2}https:\/\/dokumente\.example\/share\/slug1\n/);
   assert.match(anna.text, /Hallenrechnung 2026_8602 [^\n]*50,00[^\n]*\n {2}\(liegt als PDF bei\)/);
-  assert.deepEqual(freigaben, [71], 'ein neuer Freigabelink für das Dokument der Rechnung');
+  assert.deepEqual(freigaben, [71], 'ohne vorhandenen Link ein neuer für das Dokument der Rechnung');
   assert.ok(anna.anhaenge.some((a) => a.dateiname === 'Rechnung_2026_8602.pdf'), 'ohne Dokument liegt die Rechnung bei');
   assert.deepEqual(await status(r.id), ['2026_8601:GESENDET:0', '2026_8602:GESENDET:0', '2026_8603:NICHT_ERREICHBAR:0', '2026_8604:NICHT_ERREICHBAR:0']);
   const nachher = (await admin('GET', M)).body;
@@ -168,6 +170,25 @@ test('Erneut senden geht; inzwischen Bezahltes und Gesperrtes entfällt', async 
   mails.length = 0;
   await senden([ANNA]);
   assert.ok(!mails[0].text.includes('2026_8601') && mails[0].text.includes('2026_8602'));
+});
+
+test('Link: der vorhandene wird verwendet, ein neuer nur, wenn er vor der Frist abläuft', async () => {
+  await sql`delete from tco.mahn_sperre`;
+  const link = (slug: string, tag: string) => ({ slug, created: `${H}T08:00:00Z`, expiration: `${tag}T23:59:59+01:00` });
+  freigaben.length = 0; mails.length = 0;
+  vorhanden = [link('schonda', text.frist)];
+  const vorschau = async () => (await admin('POST', `${A}/vorschau`, { ...text, schuldner: ANNA })).body.text as string;
+  assert.match(await vorschau(), /8601[^\n]*\n {2}https:\/\/dokumente\.example\/share\/schonda\n/);
+  await senden([ANNA]);
+  assert.match(mails[0].text, /8601[^\n]*\n {2}https:\/\/dokumente\.example\/share\/schonda\n/);
+  assert.deepEqual(freigaben, [], 'kein neuer Link');
+
+  vorhanden = [link('zukurz', addTage(text.frist, -1))];
+  assert.match(await vorschau(), /8601[^\n]*\n {2}\[Link zur Rechnung/);
+  await senden([ANNA]);
+  assert.match(mails[1].text, /8601[^\n]*\n {2}https:\/\/dokumente\.example\/share\/slug1\n/);
+  assert.deepEqual(freigaben, [71]);
+  vorhanden = [];
 });
 
 test('Schutz: kein zweiter Versand gleichzeitig, nur mit dem Recht „Mahnlauf ausführen“', async () => {
