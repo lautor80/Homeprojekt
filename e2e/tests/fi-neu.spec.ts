@@ -138,6 +138,24 @@ test('Fehlende Belege: Enter ordnet den eindeutigen Treffer zu, danach „Kein B
   expect(gesendet.at(-1)).toEqual({ url: 'kein-beleg', body: { internenr: ['36710'], grund: 'Umbuchung vom Darlehen' } });
 });
 
+test('Fehlende Belege: Rechnung der Buchung ist ausgewählt und wird beim Zuordnen abgelegt', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const gesendet = await vorbereiten(page);
+  const vorkasse = { ...huber, internenr: '36737', konto: '1360', kontoName: 'Geldtransit', text: 'Online SumUp: Vorkasse Halle Philipp Muster', betrag: 18, gkonto: '8003', gkontoName: 'Hallenmiete', ziele: ['36737'], rechnungen: ['2026_167'],
+    vorschlaege: [{ id: -1, titel: 'Rechnung 2026_167', korrespondent: 'Philipp Muster', datum: '2026-12-27', betrag: 18, genau: true, rgnr: '2026_167', grund: 'Rechnung zu dieser Buchung – wird beim Zuordnen in Paperless abgelegt' }] };
+  await page.route(`${F}/belege/fehlend*`, (r) => r.fulfill({ json: { anzahl: 1, buchungen: [vorkasse], hinweis: null } }));
+  await page.route(`${F}/belege/rechnung`, (r) => { gesendet.push({ url: 'belege/rechnung', body: r.request().postDataJSON() }); return r.fulfill({ json: { text: 'Rechnung 2026_167 als Beleg zugeordnet', doks: [3470], warnungen: [] } }); });
+  await ansicht(page, 'neu');
+  const pdf = page.waitForRequest((r) => r.url().includes('/belege/rechnung/2026_167/pdf'));
+  await page.goto('/tco/fi?seite=belege');
+  await pdf;
+  await expect(page.locator('input[name="fi-n-beleg"]')).toBeChecked();
+  await expect(page.getByText('Dokument -1')).toHaveCount(0);
+  await page.locator('ui5-button', { hasText: 'Zuordnen und weiter' }).click();
+  await expect(page.getByText('Alles erledigt')).toBeVisible();
+  expect(gesendet.at(-1)).toEqual({ url: 'belege/rechnung', body: { internenr: '36737' } });
+});
+
 test('Fehlende Belege: mehrere anhaken und einen Grund gesammelt zuweisen', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
   const gesendet = await vorbereiten(page);
