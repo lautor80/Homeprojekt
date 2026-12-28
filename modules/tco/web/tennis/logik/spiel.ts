@@ -3,6 +3,7 @@ import { analysieren, bilanz, urteilen, wahlName, type Analyse, type Bilanz, typ
 import { GRADE, type GradId } from './grad';
 import { BELAEGE, zufall, type BelagId, type Seite, type Zufall } from './platz';
 import type { Profil } from './spieler';
+import { ACHT, achtRolle, formMeldung, formPunkt, formZuspiel, neuerFormStand, type FormId, type FormStand } from './spielformen';
 import { ampel, type Ampel, type Lage, type Umfeld, type Wahl } from './taktik';
 import { DURCHGAENGE, sterne, uebungsGegner, type Uebung } from './uebungen';
 import { feld, neuerStand, punkt, type FormatId, type Stand } from './zaehlen';
@@ -14,6 +15,7 @@ import { feld, neuerStand, punkt, type FormatId, type Stand } from './zaehlen';
 export type Modus = 'match' | 'coach' | 'training';
 export interface SpielOpt {
   modus: Modus; ich: Profil; gegner: Profil; belag: BelagId; format: FormatId; uebung?: Uebung; saat?: number;
+  /** Spielform (eigene Zählweise, Zuspiel statt Aufschlag); `format` gilt dann nicht */ form?: FormId;
   /** Schwierigkeitsgrad (ohne Angabe: Einsteiger – die Figur läuft und trifft von selbst) */ grad?: GradId;
 }
 export interface Eintrag { u: Urteil; ampel: Ampel; art: Wahl['art']; imFeld: number; ausgang: string; punktNr: number; schluessel: boolean }
@@ -22,6 +24,8 @@ export class Spiel {
   readonly u: Umfeld;
   readonly gegner: Profil;
   stand: Stand;
+  /** Spielform: Punktestand und Überschrift zum letzten Ballwechsel */ formStand: FormStand | null = null;
+  formText: string | null = null;
   punkt!: Punkt;
   punktNr = 0;
   eintraege: Eintrag[] = [];
@@ -40,8 +44,11 @@ export class Spiel {
     this.saat = o.saat ?? (Math.random() * 2 ** 31) | 0;
     this.r = zufall(this.saat);
     this.stand = neuerStand(o.format, this.r() < 0.5 ? 0 : 1);
+    if (o.form) this.formStand = neuerFormStand(o.form);
     this.neuerPunkt();
   }
+  /** Die 8, die lacht: eigene Rolle in diesem Ballwechsel (1 = cross, −1 = longline), sonst null */
+  get rolle(): 1 | -1 | null { return this.o.form === 'acht' ? achtRolle(this.punktNr) : null; }
   get training(): boolean { return this.o.modus === 'training'; }
   get fertig(): boolean { return this.training ? this.punktNr >= DURCHGAENGE && !!this.punkt.ende : this.stand.sieger !== null; }
 
@@ -57,12 +64,12 @@ export class Spiel {
     this.imPunkt = 0;
     this.letztes = null;
     this.analyseVon = null;
-    const ue = this.o.uebung, start = ue?.aufbau?.(this.r), grad = GRADE[this.o.grad ?? 'einsteiger'];
+    const ue = this.o.uebung, form = this.o.form, aufbau = ue?.aufbau?.(this.r), start = form ? formZuspiel(form, this.punktNr, this.r) : aufbau, grad = GRADE[this.o.grad ?? 'einsteiger'];
     const auf: Seite = ue ? (ue.aufschlag ?? 0) : this.stand.aufschlag;
     this.punkt = new Punkt(this.u, this.r, {
       mensch: 0, aufschlag: auf, feld: ue ? (this.punktNr % 2 ? 'einstand' : 'vorteil') : feld(this.stand),
       start, timing: grad.timing, laufen: grad.laufen,
-      regel: ue ? { sp: ue.schwerpunkt, seite: start?.seite ?? 0 } : undefined,
+      regel: ue ? { sp: ue.schwerpunkt, seite: aufbau?.seite ?? 0 } : this.rolle ? { sp: ACHT, seite: this.rolle } : undefined,
       // Schwerpunkt verlassen: zählt als Schlüsselentscheidung mit 0 Punkten
       beiVerstoss: (text, l, w) => {
         const er = this.gegner, an = l ? this.analyse(l) : null;
@@ -95,9 +102,16 @@ export class Spiel {
     const e = this.punkt.ereignisse.splice(0);
     for (const x of e) {
       if (x.typ !== 'ende') continue;
-      if (this.training) { if (x.sieger === 0) this.gewonnen++; } else this.stand = punkt(this.stand, x.sieger);
+      if (this.training) { if (x.sieger === 0) this.gewonnen++; } else if (this.formStand) this.formZaehlen(this.formStand, x.sieger); else this.stand = punkt(this.stand, x.sieger);
     }
     return e;
+  }
+  private formZaehlen(alt: FormStand, sieger: Seite) {
+    // Winner: Der letzte Schlag kam vom Sieger. Sonst hat der Verlierer ins Netz oder ins Aus gespielt
+    const winner = this.punkt.schlag?.lage.schlaeger === sieger, neu = formPunkt(alt, sieger, winner);
+    this.formStand = neu;
+    this.formText = formMeldung(alt, neu, sieger, winner, this.gegner.name);
+    if (neu.sieger !== null) this.stand = { ...this.stand, saetze: [[...neu.punkte]], sieger: neu.sieger };
   }
   /** bewertete Entscheidungen (im Training nur die Schlüsselentscheidungen) */
   get bewertet(): Eintrag[] { return this.eintraege.filter((e) => e.schluessel); }

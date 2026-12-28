@@ -15,6 +15,7 @@ import { GRADE, GRAD_IDS, gradNr, type GradId } from './logik/grad';
 import { BELAEGE, type BelagId } from './logik/platz';
 import type { Modus, Spiel, SpielOpt } from './logik/spiel';
 import { GEGNER, STILE, type Profil, type StilId } from './logik/spieler';
+import { FORM_IDS, SPIELFORMEN, type FormId } from './logik/spielformen';
 import { DURCHGAENGE, UEBUNGEN, uebungsGegner, type Uebung } from './logik/uebungen';
 import { FORMATE, type FormatId } from './logik/zaehlen';
 import { Platz } from './Platz';
@@ -62,6 +63,13 @@ const MODI: Record<Modus, { name: string; text: string; icon: string }> = {
   coach: { name: 'Coaching', text: 'Ein Match mit dem Coach an deiner Seite: Er hält vor jedem Schlag an, zeigt Zielzonen und begründet seine Empfehlung.', icon: 'lightbulb' },
   match: { name: 'Match', text: 'Freies Spiel gegen einen Gegner deiner Wahl. Der Coach bewertet im Hintergrund und wertet am Ende aus.', icon: 'competitor' },
 };
+/** Reiter der Startseite: die drei Spielarten und die Spielformen aus dem Vereinstraining */
+type Ansicht = Modus | 'form';
+const ANSICHTEN: Record<Ansicht, { name: string; text: string; icon: string }> = {
+  training: MODI.training,
+  form: { name: 'Spielformen', text: 'Spiele aus dem Vereinstraining mit eigener Zählweise: Die 8, die lacht, 5 up 5 down, 11er und Bestätigen.', icon: 'group' },
+  coach: MODI.coach, match: MODI.match,
+};
 const STAERKEN: [keyof Pick<Profil, 'vorhand' | 'rueckhand' | 'laufen' | 'netz' | 'aufschlag'>, string][] = [['vorhand', 'Vorhand'], ['rueckhand', 'Rückhand'], ['laufen', 'Laufen'], ['netz', 'Netzspiel'], ['aufschlag', 'Aufschlag']];
 const STUFE = ['sehr schwach', 'eher schwach', 'normal', 'eher stark', 'sehr stark'];
 interface Ergebnis { opt: SpielOpt; bilanz: Bilanz; titel: string; text: string; sterne: number | null; schnitt: number }
@@ -72,7 +80,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, onAufPlatz, tour
 }) {
   const { me } = useSession();
   const [d, setD] = useState<Speicher | null>(null);
-  const [modus, setModus] = useState<Modus>('training');
+  const [modus, setModus] = useState<Ansicht>('training');
   const [spiel, setSpiel] = useState<{ opt: SpielOpt; nr: number } | null>(null);
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
   const [profil, setProfil] = useState<'ich' | 'gegner' | null>(null);
@@ -119,9 +127,9 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, onAufPlatz, tour
   // eigene Figur: in der Club-Tour der Tour-Spieler (ohne ihn eine Standardfigur), sonst das gespeicherte Profil
   const ich: Profil = !eingebettet ? d.profil : tourSpieler ? tourProfil(tourSpieler) : vorgabe(name).profil;
   const einst = (e: Partial<Speicher['einst']>) => sichern({ ...d, einst: { ...d.einst, ...e } });
-  const starten = (m: Modus, uebung?: Uebung) => {
+  const starten = (m: Modus, uebung?: Uebung, form?: FormId) => {
     setErgebnis(null);
-    setSpiel({ opt: { modus: m, ich, gegner, belag: d.einst.belag, format: d.einst.format, uebung, grad: d.einst.grad }, nr: Date.now() });
+    setSpiel({ opt: { modus: m, ich, gegner, belag: d.einst.belag, format: d.einst.format, uebung, form, grad: d.einst.grad }, nr: Date.now() });
   };
   const fertig = (s: Spiel) => {
     const o = s.o, b = s.bilanz();
@@ -142,7 +150,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, onAufPlatz, tour
           });
       }
     } else {
-      const sieg = s.stand.sieger === 0, satz = s.stand.saetze.map((x) => `${x[0]}:${x[1]}`).join(' ');
+      const sieg = s.stand.sieger === 0, satz = `${o.form ? `${SPIELFORMEN[o.form].name} ` : ''}${s.stand.saetze.map((x) => `${x[0]}:${x[1]}`).join(' ')}`;
       sichern({ ...d, spiele: [{ am: new Date().toISOString(), modus: o.modus as 'match' | 'coach', gegner: s.gegner.name, ergebnis: satz, sieg, taktik: s.schnitt }, ...d.spiele].slice(0, 30) });
       setErgebnis({ opt: o, bilanz: b, titel: sieg ? `Sieg gegen ${s.gegner.name}` : `Niederlage gegen ${s.gegner.name}`, text: satz, sterne: null, schnitt: s.schnitt });
     }
@@ -171,7 +179,7 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, onAufPlatz, tour
       <div ref={ref} className="tco-tennis-flaeche" style={{ height: platzHoehe }}>
         <Platz key={spiel.nr} opt={spiel.opt} zeit={d.einst.zeit} ton={d.einst.ton} verein={verein} aussehen={eingebettet ? tourSpieler?.aussehen ?? null : undefined} onFertig={fertig} onAbbruch={() => setSpiel(null)} />
       </div>,
-      spiel.opt.uebung ? `Training: ${spiel.opt.uebung.name}` : `${MODI[spiel.opt.modus].name} gegen ${gegner.name}`,
+      spiel.opt.uebung ? `Training: ${spiel.opt.uebung.name}` : `${spiel.opt.form ? SPIELFORMEN[spiel.opt.form].name : MODI[spiel.opt.modus].name} gegen ${gegner.name}`,
     );
   }
   const sterneGesamt = UEBUNGEN.reduce((a, u) => a + (d.uebungen[u.id]?.sterne ?? 0), 0);
@@ -179,18 +187,18 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, onAufPlatz, tour
     <>
       {fehler && <MessageStrip design="Critical" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
       {eingebettet && kopf}
-      {ergebnis && <Auswertung e={ergebnis} onNochmal={() => starten(ergebnis.opt.modus, ergebnis.opt.uebung)} onZu={() => setErgebnis(null)} />}
+      {ergebnis && <Auswertung e={ergebnis} onNochmal={() => starten(ergebnis.opt.modus, ergebnis.opt.uebung, ergebnis.opt.form)} onZu={() => setErgebnis(null)} />}
       <div className="tco-tennis-start">
         <div className="tco-tennis-modi" role="tablist" aria-label="Spielart">
-          {(Object.keys(MODI) as Modus[]).map((m) => (
+          {(Object.keys(ANSICHTEN) as Ansicht[]).map((m) => (
             <button key={m} type="button" role="tab" aria-selected={modus === m} className="tco-tennis-modus" onClick={() => setModus(m)}>
-              <Icon name={MODI[m].icon} /><b>{MODI[m].name}</b><span>{MODI[m].text}</span>
+              <Icon name={ANSICHTEN[m].icon} /><b>{ANSICHTEN[m].name}</b><span>{ANSICHTEN[m].text}</span>
             </button>
           ))}
         </div>
 
         <section className="tco-tennis-block">
-          <Title level="H5">Schwierigkeitsgrad <span className="portal-muted portal-small">gilt für Training, Coaching und Match</span></Title>
+          <Title level="H5">Schwierigkeitsgrad <span className="portal-muted portal-small">gilt für alle Spielarten</span></Title>
           <div className="tco-tennis-grade" role="radiogroup" aria-label="Schwierigkeitsgrad">
             {GRAD_IDS.map((g: GradId) => (
               <button key={g} type="button" role="radio" aria-checked={d.einst.grad === g} className="tco-tennis-grad" onClick={() => einst({ grad: g })}>
@@ -224,6 +232,20 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, onAufPlatz, tour
           </section>
         ) : (
           <section className="tco-tennis-block">
+            {modus === 'form' && (
+              <><Title level="H5">Spielformen</Title>
+                <p className="portal-muted">Ohne Aufschlag: Ihr spielt den Ball abwechselnd ruhig ein, danach läuft der Ballwechsel. Wähle unten Gegner und Platz und starte ein Spiel. Der Coach zeigt Empfehlungen, wenn du die Lampe einschaltest.</p>
+                <div className="tco-tennis-uebungen">
+                  {FORM_IDS.map((f) => (
+                    <div key={f} className="tco-tennis-uebung">
+                      <div><b>{SPIELFORMEN[f].name}</b><span className="portal-muted portal-small"> · {SPIELFORMEN[f].kurz}</span></div>
+                      <p>{SPIELFORMEN[f].text}</p>
+                      <ul className="portal-small">{SPIELFORMEN[f].regeln.map((x) => <li key={x}>{x}</li>)}</ul>
+                      <div className="tco-tennis-uebung__fuss"><Button design="Emphasized" accessibleName={`${SPIELFORMEN[f].name} spielen`} onClick={() => starten('coach', undefined, f)}>Spielen</Button></div>
+                    </div>
+                  ))}
+                </div></>
+            )}
             <Title level="H5">Gegner</Title>
             <div className="tco-tennis-gegner" role="radiogroup" aria-label="Gegner">
               {gegnerListe.map((g) => (
@@ -241,15 +263,15 @@ export function Tennis({ eingebettet = false, onTrainingspunkt, onAufPlatz, tour
                 <Select id="tn-belag" onChange={(e) => einst({ belag: e.detail.selectedOption.dataset.id as BelagId })}>
                   {(Object.keys(BELAEGE) as BelagId[]).map((b) => <Option key={b} data-id={b} selected={d.einst.belag === b}>{BELAEGE[b].name}</Option>)}
                 </Select></div>
-              <div><Label for="tn-format">Länge</Label>
+              {modus !== 'form' && <div><Label for="tn-format">Länge</Label>
                 <Select id="tn-format" onChange={(e) => einst({ format: e.detail.selectedOption.dataset.id as FormatId })}>
                   {(Object.keys(FORMATE) as FormatId[]).map((f) => <Option key={f} data-id={f} selected={d.einst.format === f} additionalText={FORMATE[f].text}>{FORMATE[f].name}</Option>)}
-                </Select></div>
+                </Select></div>}
               {modus === 'match' && <div><Label for="tn-zeit">Zeit zum Entscheiden</Label>
                 <Select id="tn-zeit" onChange={(e) => einst({ zeit: e.detail.selectedOption.dataset.id as Zeit })}>
                   {(Object.keys(ZEITEN) as Zeit[]).map((x) => <Option key={x} data-id={x} selected={d.einst.zeit === x} additionalText={ZEITEN[x].text}>{ZEITEN[x].name}</Option>)}
                 </Select></div>}
-              <Button design="Emphasized" icon="play" onClick={() => starten(modus)}>{MODI[modus].name} starten</Button>
+              {modus !== 'form' && <Button design="Emphasized" icon="play" onClick={() => starten(modus)}>{MODI[modus].name} starten</Button>}
             </div>
             {d.spiele.length > 0 && (
               <><Title level="H6">Letzte Spiele</Title>

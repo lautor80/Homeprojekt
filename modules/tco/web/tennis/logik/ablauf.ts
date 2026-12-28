@@ -74,7 +74,9 @@ export class Punkt {
     return aufschlagLage(this.o.aufschlag, this.o.feld, zweiter, mensch ? Infinity : this.t + (zweiter ? 1.9 : 1.5));
   }
   /** der Mensch ist am Zug und muss sich entscheiden */
-  get amZug(): boolean { return !!this.lage && this.lage.schlaeger === this.o.mensch && !this.ende; }
+  get amZug(): boolean { return !!this.lage && this.lage.schlaeger === this.o.mensch && !this.ende && !this.zuspiel; }
+  /** der feste erste Schlag (Übung, Spielform) steht noch aus – auch der eigene geschieht von selbst */
+  private get zuspiel(): boolean { return !!this.o.start && !this.schlag; }
   get wartet(): boolean { return this.wartetAufschlag && !this.wahl; }
   /** Schwierigkeitsgrad: Die Entscheidung steht, jetzt muss der Mensch im Treffmoment tippen */
   get wartetAufTreffen(): boolean { return !!this.o.timing && this.amZug && !!this.wahl && !this.treff; }
@@ -188,7 +190,7 @@ export class Punkt {
 
   private schlagen() {
     const l = this.lage!, s = l.schlaeger, mensch = s === this.o.mensch;
-    const zuspiel = !!this.o.start && !this.schlag, sp = this.o.regel?.sp, k = this.kontext;
+    const zuspiel = this.zuspiel, sp = this.o.regel?.sp, k = this.kontext;
     if (mensch && this.laufOffen) {
       // nicht (rechtzeitig) losgelaufen: Der Ball ist vorbei
       const w = this.schlag!.weg;
