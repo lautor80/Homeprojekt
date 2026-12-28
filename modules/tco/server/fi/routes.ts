@@ -8,7 +8,7 @@ import { funktionAktiv, funktionAusText } from '../../../../server/src/funktions
 import { F_BANKIMPORT, F_MANUELL, TCO_FUNKTIONEN } from '../funktionen.js';
 import { DB, liste, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import { fiDokumentPruefen } from '../dokumentfreigabe.js';
-import { addTage, heute } from '../format.js';
+import { addTage, dat, heute } from '../format.js';
 import {
   buchungenLesen, gegenkontoHistorie, kontenLesen, kontostand, offeneRechnungen, rechnungsStand, RG_STATUS, salden, zahlungen,
 } from './daten.js';
@@ -26,6 +26,7 @@ import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './period
 import { P_BANK, bankSchutz } from '../bankdaten.js';
 import { belegLesen, offeneBelege, zuordnungLoesen, zuordnungMelden, type OffenerBeleg } from './belege.js';
 import { geldkontoTauschen, tauschKandidaten } from './geldkonto.js';
+import { gebuehrText, gebuehrZuHoch } from './sumup-gebuehr.js';
 import { kontierungAendern, kontierungLesen } from './kontierung.js';
 import { projekteZuBelegen, projektWahl, projektZuordnen } from './projekt.js';
 import { ueberweisungBestaetigen, ueberweisungDokument, ueberweisungZahlung, ueberweisungsBelege } from './ueberweisung.js';
@@ -107,6 +108,8 @@ const umsatzSchema = z.object({
   zahlerIban: z.string().max(40).nullish(),
   /** Bankimport: Schlüssel des Umsatzes – seine angefangene Kontierung (fi/entwurf.ts) ist mit dem Buchen erledigt */
   schluessel: z.string().max(64).nullish(),
+  /** auffällig hohe SumUp-Gebühr geprüft und bestätigt (fi/sumup-gebuehr.ts) */
+  gebuehrGeprueft: z.boolean().default(false),
   /** Bankimport: ursprünglicher Kontierungsvorschlag (Quelle, Gegenkonten, Rechnungen) für die Trefferqualität (#815) */
   vorschlag: z.object({
     quelle: z.string().max(40).nullable(), konten: z.array(z.string().max(20)).max(50), rechnungen: z.array(z.string().max(20)).max(50),
@@ -423,6 +426,11 @@ export async function fiRoutes(app: FastifyInstance) {
       rueck: modus === 'bank' ? u.rueck : null,
       zahlerIban: modus === 'bank' ? u.zahlerIban ?? null : null,
     }));
+    const gebuehren = umsaetze.flatMap((u, i) => {
+      const g = u.laufid || u.rueck || b.umsaetze[i].gebuehrGeprueft ? null : gebuehrZuHoch(u.betrag, u.text, u.positionen);
+      return g ? [`${dat(u.datum)} ${u.text.slice(0, 30)}: ${gebuehrText(g)}`] : [];
+    });
+    if (gebuehren.length) throw new BusinessError(`Bitte korrigiere die Gebühr oder bestätige sie beim Umsatz:\n${gebuehren.join('\n')}`);
     // Reihenfolge der Ergebnisse wie in umsaetzeBuchen (stabil nach Datum sortiert) – für die Trefferqualität
     // Vergleich mit den erfassten Positionen (vor der Aufteilung durch das Buchen bzw. die Positionen eines Laufs)
     const reihenfolge = [...umsaetze].map((u, i) => ({

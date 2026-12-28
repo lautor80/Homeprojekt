@@ -85,10 +85,12 @@ export function rechnungenSortiert<R extends { rgnr_txt: string; offen: number }
 export type Gruppe = 'fehlt' | 'pruefen' | 'bereit' | 'spaeter' | 'gebucht';
 interface ImportZeile { neu: boolean; laufid: string | null; rueck: unknown; sicher: boolean; art: string; text: string; stand: '' | 'bereit' | 'spaeter' }
 
-export function gruppeVon(r: ImportZeile, gegenkontoFehlt: boolean): Gruppe {
+export function gruppeVon(r: ImportZeile, gegenkontoFehlt: boolean, gebuehrOffen = false): Gruppe {
   if (!r.neu) return 'gebucht';
   if (r.stand === 'spaeter') return 'spaeter';
   if ((gegenkontoFehlt && !r.laufid && !r.rueck) || !r.text.trim()) return 'fehlt';
+  // auffällige SumUp-Gebühr: erst korrigieren oder bestätigen
+  if (gebuehrOffen) return 'pruefen';
   // von Hand geändert: erst mit „Passt, weiter“ bereit
   return r.stand === 'bereit' || (r.sicher && r.art !== 'hand') ? 'bereit' : 'pruefen';
 }

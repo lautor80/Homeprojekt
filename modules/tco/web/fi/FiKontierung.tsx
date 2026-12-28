@@ -6,6 +6,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { DIALOG_BREITE } from '@core/geraet';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
+import { gebuehrText, gebuehrZuHoch } from '../../server/fi/sumup-gebuehr';
 import { BelegVorschau } from './FiDialoge';
 import { PositionFelder } from './PositionFelder';
 import { restVon, zuSenden, type KontierungZeile } from './kontierung';
@@ -45,6 +46,7 @@ export function KontierungDialog({ internenr, onClose, onDone }: { internenr: st
 
   const fest = d?.positionen.filter((p) => p.fest) ?? [];
   const rest = d ? restVon(d.betrag, fest, pos) : 0;
+  const gebuehr = d?.eingang ? gebuehrZuHoch(d.betrag, d.text, [...fest, ...zuSenden(pos)]) : null;
   const luecke = pos.some((p) => !p.gkonto || !p.eingabe.trim());
   const darf = !!d && !d.gesperrt && sperre.eigen;
   const upd = (i: number, x: Partial<KontierungZeile>) => setPos((l) => l.map((p, j) => (j === i ? { ...p, ...x } : p)));
@@ -92,6 +94,7 @@ export function KontierungDialog({ internenr, onClose, onDone }: { internenr: st
                                   onEntfernen={() => setPos((l) => l.filter((_, j) => j !== i))} />
                 </div>
               ))}
+              {gebuehr && <MessageStrip design="Critical" hideCloseButton>{gebuehrText(gebuehr)}</MessageStrip>}
               <div className="fi-n__knoepfe">
                 <Button design="Transparent" icon="add" disabled={!darf}
                         onClick={() => setPos((l) => [...l, { zeile: null, gkonto: '', eingabe: rest ? betragText(rest) : '', text: '' }])}>{rest > 0 ? `Weitere Position über ${eur(rest)}` : 'Weitere Position'}</Button>

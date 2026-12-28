@@ -115,7 +115,25 @@ test('Eingang mit Gebühr: Minus läuft gegen die Buchung', async () => {
   assert.deepEqual((await zeilen(nr)).map((z) => z.slice(0, 4)), [['1000', 0, 100, 0], ['4900', 0, 2, 0], ['8003', 0, 0, 102]]);
 });
 
-test('Fest und gesperrt: Hallenrechnung, Umbuchung, Storno, SumUp, abgeschlossene Periode, fehlendes Recht', async () => {
+test('SumUp-Auszahlung der Theke: vertauschte Gebühr lässt sich korrigieren, Verknüpfung bleibt; beim Buchen fragt das Portal nach', async () => {
+  const text = 'SUMUP LIMITED SUMUP PID1455131 PAYOUT 081226';
+  const senden = (gebuehrGeprueft?: boolean) => call('POST', `${F}/buchen`, { konto: '1000', modus: 'manuell', umsaetze: [{ datum: '2026-05-21', text, betrag: 10.85, gebuehrGeprueft,
+    positionen: [{ gkonto: '8003', betrag: 21.85 }, { gkonto: '4900', betrag: -11, text: 'SumUp Gebühren' }] }] });
+  let r = await senden();
+  assert.equal(r.status, 400); assert.match(r.body.message, /Gebühr von 11,00 € ist ungewöhnlich hoch für 21,85 €/);
+  r = await senden(true);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const nr = r.body.gebucht[0].internenr as string;
+  await sql`insert into tco.su_auszahlungen (id, typ, datum, betrag, gebuehr, internenr) values ('su-theke', 'PAYOUT', '2026-05-21', 11, 0.15, ${nr})`;
+  const d = await lesen(nr);
+  assert.equal(d.gesperrt, null);
+  r = await call('POST', `${F}/kontierung`, { internenr: nr, stand: d.stand, grund: 'Gebühr und Umsatz vertauscht', positionen: [alt('8003', 11, text), alt('4900', -0.15, 'SumUp Gebühren')] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual((await zeilen(nr)).map((z) => z.slice(0, 4)), [['1000', 0, 10.85, 0], ['4900', 0, 0.15, 0], ['8003', 0, 0, 11]]);
+  assert.equal((await sql`select internenr from tco.su_auszahlungen where id = 'su-theke'`)[0].internenr, nr);
+});
+
+test('Fest und gesperrt: Hallenrechnung, Umbuchung, Storno, Online-Zahlung, abgeschlossene Periode, fehlendes Recht', async () => {
   const rg = await buchen(60, [{ gkonto: '8003', betrag: 40 }, { gkonto: '4900', betrag: 20 }]);
   await sql`update tco.fibuchungen set rgnr_txt = '2026_001' where internenr = ${rg} and konto = '8003'`;
   let d = await lesen(rg);
@@ -129,10 +147,10 @@ test('Fest und gesperrt: Hallenrechnung, Umbuchung, Storno, SumUp, abgeschlossen
   const st = await buchen(-10, [{ gkonto: '4900', betrag: -10 }]);
   const storno = (await call('POST', `${F}/storno`, { internenr: st, grund: 'Test' })).body.internenr;
   const su = await buchen(10, [{ gkonto: '8003', betrag: 10 }]);
-  await sql`insert into tco.su_auszahlungen (id, typ, datum, betrag, internenr) values (1, 'PAYOUT', '2026-05-20', 10, ${su})`;
+  await sql`insert into tco.oz_zahlungen (token, referenz, anbieter, ziel, betrag, text, status, internenr) values ('tk', 'TCO-OZ-9', 'SUMUP', 'BUCHUNG', 10, 'Vorkasse', 'BEZAHLT', ${su})`;
   const zu = await buchen(-10, [{ gkonto: '4900', betrag: -10 }], '2026-04-10');
   await sql`insert into tco.fiperioden (jahr, monat) values (2026, 4)`;
-  for (const [nr, text] of [[um, /Umbuchung/], [st, /storniert/], [storno, /selbst ein Storno/], [su, /SumUp/], [zu, /abgeschlossen/]] as [string, RegExp][]) {
+  for (const [nr, text] of [[um, /Umbuchung/], [st, /storniert/], [storno, /selbst ein Storno/], [su, /Online-Zahlungen/], [zu, /abgeschlossen/]] as [string, RegExp][]) {
     d = await lesen(nr);
     assert.match(d.gesperrt ?? '', text);
     r = await call('POST', `${F}/kontierung`, { internenr: nr, stand: d.stand, grund: 'x', positionen: [neu('4650', 10)] });

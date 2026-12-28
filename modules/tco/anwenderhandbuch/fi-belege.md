@@ -239,7 +239,9 @@ Beträge gibst du ohne Vorzeichen ein. Ein Minus steht nur vor Teilen, die gegen
 
 **Was fest bleibt:** Datum, Betrag, Belegnummer und Geldkonto. Auch Positionen mit einer Hallenrechnung oder einer Zuwendungsbestätigung sind fest; die übrigen Positionen kannst du ändern. Ein Geldkonto lässt sich nicht als Gegenkonto wählen.
 
-**Was gesperrt ist:** Buchungen in abgeschlossenen Perioden, stornierte Buchungen und Stornos, Umbuchungen zwischen Geldkonten, Sollstellungen, Rücklastschriften und Online-Zahlungen (SumUp). Der Dialog nennt den Grund.
+**Was gesperrt ist:** Buchungen in abgeschlossenen Perioden, stornierte Buchungen und Stornos, Umbuchungen zwischen Geldkonten, Sollstellungen, Rücklastschriften und Buchungen mit Online-Zahlungen. Der Dialog nennt den Grund.
+
+**SumUp-Auszahlung korrigieren:** Enthält die Auszahlung nur Kartenzahlungen der Theke, kannst du sie hier ändern. Trage bei den Clubheimerträgen (8005) den Umsatz ein und bei den Kosten des Geldverkehrs (4970) die Gebühr mit Minus. Beispiel: Umsatz 11,00 €, Gebühr 0,15 €, Auszahlung 10,85 € ergibt 8005 mit 11,00 und 4970 mit −0,15.
 
 > Der Grund steht danach als Notiz an der Buchung. Alte und neue Werte mit Name und Zeitpunkt findest du in der **Änderungshistorie**.
 
@@ -322,6 +324,9 @@ Jede Zuordnung kannst du mit **Zuordnung aufheben** zurücknehmen.
 - **Gegenkonto wählen …**: Konto per Nummer oder Name suchen. Konten, die im Jahr nicht in Verwendung sind, werden rot markiert.
 - **Aufteilen** bzw. **Weitere Position**: verteilt den Umsatz auf mehrere Konten, je Position mit Betrag und Text. Die erste Position nimmt den Rest auf.
 - **SumUp-Auszahlungen**: Das Portal sucht die Auszahlung, die SumUp bis zu 7 Tage vorher gemeldet hat und deren Summe zur Gutschrift passt, und teilt sie auf. Position 1 Kartenzahlungen der Theke (Vorgabe 8005), dann die Online-Zahlungen und zuletzt die Gebühren (Vorgabe 4970) als positiver Betrag; das Portal rechnet Einzahlung = Erlös − Gebühr. Online-Zahlungen, die schon bei der Zahlung gebucht wurden, gleichen das Verrechnungskonto SumUp aus. Hast du eine Online-Zahlung bei SumUp **erstattet**, nimmt das Portal ihren Erlös wieder zurück (bei einer Vorkasse 8003, als positiver Betrag, der abgezogen wird); die Theke bleibt unverändert. Storniere die ursprüngliche Buchung dann nicht zusätzlich. Erstattungen am Kartenleser mindern die Theke, der Hinweis sagt „bitte prüfen“. Ist in **Online-Zahlung** „erst mit der SumUp-Auszahlung“ eingestellt, stehen dort stattdessen ihre Erlöse mit Rechnungsbezug (z. B. 8003 und Rechnungsnummer, Text beginnt mit TCO-OZ-…); mit dem Buchen kennt die Online-Zahlung ihren FI-Beleg. Ein Storno dieser Buchung lässt die Rechnungen bezahlt, die Zahlungen warten dann wieder auf die nächste Auszahlung. Ohne passende Auszahlung (noch nicht von SumUp abgeholt oder der API-Schlüssel darf Auszahlungen nicht lesen) rechnet das Portal die bekannten Online-Zahlungen bis zum Vortag heraus – Hallenbuchungen auf 8003 bzw. Ausgleich des Verrechnungskontos – und schlägt den Rest auf das Theke-Konto vor; der Hinweis sagt dann „bitte prüfen“. Vergleiche die Aufteilung mit der Auszahlung in der SumUp-App und trag die Gebühr von Hand ein. Die Konten stehen in **Einstellungen → Kontenfindung**.
+- **Rückfrage zur SumUp-Gebühr**: Ins Gebührenfeld gehören die **Bearbeitungsgebühren** aus dem Zahlungsbericht, nicht der Umsatz. Ist die Gebühr höher als 5 % vom Umsatz, fragt das Portal nach. Korrigiere den Betrag oder setze den Haken **Die Gebühr stimmt trotzdem**; vorher lässt sich der Umsatz nicht buchen.
+
+  ![Rückfrage bei zu hoher SumUp-Gebühr: Im Gebührenfeld steht der Umsatz, das Portal bittet um Korrektur (Testdaten)](bilder/fi-sumup-gebuehr.png)
 - **Hallenrechnung wählen …**: an Positionen auf 8003 und 8009. Der Rechnungsbezug bleibt stehen, auch wenn du das Konto änderst, bis du **keine Hallenrechnung** wählst.
 - **Beleg**: öffnet die Belegauswahl. Du kannst eine Datei auch direkt auf die Karte ziehen; sie wird beim Buchen zugeordnet. Ein Beleg, den du schon bei einem anderen Umsatz gewählt hast, wird nicht noch einmal angeboten.
 

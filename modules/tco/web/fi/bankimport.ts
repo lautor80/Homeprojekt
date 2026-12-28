@@ -4,6 +4,7 @@ import { useFunktion } from '@core/session';
 import { dateiLesen, eur } from '../util';
 import { F, betragParse, betragText, heute, type BankDatei, type BankUmsatz, type Entwurf, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
 import { aufteilen } from './positionen';
+import { gebuehrZuHoch } from '../../server/fi/sumup-gebuehr';
 import { useBankVorgang } from './BankVorgang';
 
 /**
@@ -29,6 +30,8 @@ export interface Row {
   art: 'regel' | 'historie' | 'keine' | 'hand';
   positionen: (Position & { eingabe: string })[];
   summenmodus: boolean;       // manuell: Betrag = Summe der Positionen
+  /** auffällig hohe SumUp-Gebühr, die der Bucher bestätigt hat; gilt nur für genau diesen Betrag */
+  gebuehrOk?: number | null;
   belege: number[];
   belegText: string;
   notiz: string;
@@ -53,6 +56,14 @@ export const pos = (gkonto = '', betrag = 0, text = '', rgnr: string | null = nu
 export function berechnet(r: Row): { betrag: number; positionen: Position[] } {
   return aufteilen(r.betrag, r.positionen.map((x) => ({ gkonto: x.gkonto, betrag: betragParse(x.eingabe) ?? 0, text: x.text || null, rgnr: x.rgnr ?? null, abzug: x.abzug })), r.summenmodus);
 }
+
+/** auffällig hohe SumUp-Gebühr (fi/sumup-gebuehr.ts) oder null */
+export function gebuehrFrage(r: Row) {
+  if (!r.neu || r.laufid || r.rueck) return null;
+  const b = berechnet(r);
+  return gebuehrZuHoch(b.betrag, r.text, b.positionen);
+}
+export const gebuehrOffen = (r: Row) => { const g = gebuehrFrage(r); return !!g && r.gebuehrOk !== g.gebuehr; };
 
 /** was der Kassenwart an einem Umsatz eingetragen hat */
 function entwurfAus(r: Row): Entwurf {
@@ -229,7 +240,8 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
         umsaetze: auswahl.map((x) => {
           const b = berechnet(x);
           return { datum: x.datum, text: x.text, betrag: b.betrag, positionen: b.positionen, belege: x.belege, notiz: x.notiz || null, laufid: x.laufid,
-            rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban, vorschlag: x.vorschlag, schluessel: x.schluessel };
+            rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban, vorschlag: x.vorschlag, schluessel: x.schluessel,
+            gebuehrGeprueft: !!gebuehrFrage(x) && !gebuehrOffen(x) };
         }),
       });
       onDone(datei?.endsaldo !== null && datei ? `${r.text} · Endsaldo Bank ${eur(datei.endsaldo)}` : r.text, r.warnungen);
