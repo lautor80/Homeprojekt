@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 5 | 1 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 6 | 1 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 28.12.2026 · KW 53 · 5 Änderungen
+28.12.2026 – 28.12.2026 · KW 53 · 6 Änderungen
 
-Schwerpunkte: TC Oberthal 5
+Schwerpunkte: TC Oberthal 6
 
 ### TC Oberthal
 
@@ -32,6 +32,7 @@ Schwerpunkte: TC Oberthal 5
 - 28.12.2026 [#1063](https://github.com/lautor80/Homeprojekt/pull/1063) Automatische Zuordnung: Stunden am Handy tiefer eingerückt als die Person
 - 28.12.2026 [#1065](https://github.com/lautor80/Homeprojekt/pull/1065) Mahnwesen: „Bitte zum Jahresabschluss“ an alle Personen mit offenen Rechnungen
 - 28.12.2026 [#1066](https://github.com/lautor80/Homeprojekt/pull/1066) feat(fi): Alte Lastschrifteinzüge belegen – Protokoll je Einzug aus den FI-Buchungen
+- 28.12.2026 [#1067](https://github.com/lautor80/Homeprojekt/pull/1067) feat(jugend): QR-Code zum Überweisen in der Abrechnung Jugendtraining
 
 **Fehlerbehebung**
 
