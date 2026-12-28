@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Button, CheckBox, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title,
@@ -17,6 +18,7 @@ import { berechnet, pos, useBankimport, type BankimportProps, type Row } from '.
 import { anderweitigBelegt } from './belegwahl';
 import { DIALOG_BREITE } from '@core/geraet';
 import { BankZugangDialog } from './BankZugang';
+import { ZettelDialog } from './ZettelDialog';
 
 /**
  * modus „bank“: nur die in den Stammdaten als „Konten mit Bankdatei“ hinterlegten Konten, Umsätze aus der CSV-Datei.
@@ -27,8 +29,9 @@ export function BankimportDialog(props: BankimportProps) {
   const { open, konten, onClose } = props;
   const {
     geldkonten, ungueltig, konto, setKonto, datei, rows, gebuchtZeigen, setGebuchtZeigen, kontostand, error, busy, belegFuer, setBelegFuer, manuell, dateiLaden, abrufAn, abrufIban, setAbrufIban, abrufVon, setAbrufVon, zugang, setZugang, bank, ladeAbrufKonten, abrufPassend, abrufFrei, abrufZiel, abgerufeneLaden, upd, updPos, neueZeile, ausgewaehlt, sichere, summeNeu, saldoNeu, differenz, sichtbar, buchen, rgOptionen,
-    setRows,
+    setRows, zettelUebernehmen,
   } = useBankimport(props);
+  const [zettel, setZettel] = useState(false);
 
   const zeile = (r: Row) => {
     const b = berechnet(r);
@@ -170,6 +173,7 @@ export function BankimportDialog(props: BankimportProps) {
           </Select>
         </div>
         {manuell && konto && <Button icon="add" onClick={() => neueZeile()}>Weitere Buchung</Button>}
+        {manuell && konto && <Button icon="ai" tooltip="Handschriftliche Auslagenzettel lesen, prüfen und als Buchungen eintragen" onClick={() => setZettel(true)}>Aus Zetteln übernehmen</Button>}
         {datei && <CheckBox text="Bereits gebuchte Umsätze einblenden" checked={gebuchtZeigen} onChange={(e) => setGebuchtZeigen(e.target.checked)} />}
       </FlexBox>
 
@@ -239,6 +243,8 @@ export function BankimportDialog(props: BankimportProps) {
     </Dialog>
     {bank.dialog}
     {abrufAn && <BankZugangDialog open={zugang} onClose={() => { setZugang(false); void ladeAbrufKonten(); }} />}
+    {/* nur solange der Dialog offen ist: ein gelesener Zettel bleibt beim Schließen des Zettel-Dialogs stehen */}
+    {open && manuell && konto && <ZettelDialog key={konto} open={zettel} konto={konto} konten={konten} onClose={() => setZettel(false)} onUebernehmen={zettelUebernehmen} />}
     <ZuordnenDialog open={!!belegFuer} ziele={[]} vorauswahl={belegFuer?.belege ?? []}
                     belegt={anderweitigBelegt(rows, belegFuer?.uid)}
                     titel={belegFuer ? `Beleg zum Umsatz wählen – ${dat(belegFuer.datum)} ${belegFuer.text} ${eur(belegFuer.betrag)}` : ''}

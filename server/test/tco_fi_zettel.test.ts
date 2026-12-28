@@ -1,0 +1,235 @@
+/**
+ * Auslagenzettel in die manuelle Buchung übernehmen: Regeln (Summenprobe, Lesarten, Summenzettel, Text einfügen, Buchungen) und
+ * Endpunkt mit nachgestelltem Paperless und nachgestellter KI. Alle Zettel sind erfunden.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import {
+  buchungenBilden, datumLesen, differenz, kontoAusVorbild, lesartVorschlag, offeneStellen, summenAbgleich, zettelAnhaengen, zettelAusSumme,
+  zettelAusText, zettelBereinigen, zettelSumme, type Zettel,
+} from '../../modules/tco/server/fi/zettel-logik.js';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+
+const H = '2026-12-28';
+const z = (text: string, betrag: number | null, mehr: object = {}) => ({ text, datum: null, betrag, status: 'ok', alternativen: [], hinweis: '', konto: null, ...mehr });
+const antwort = { zettel: [
+  { dokument: 1, seite: 1, art: 'einzel', titel: '', summe: 55.1, zeilen: [
+    z('Vorstandssitzung', 24.6, { datum: '14.9.', konto: '4650' }), z('Arbeitseinsatz', 21.4, { datum: '3.10.', status: 'unsicher', alternativen: [21, 27.4], hinweis: 'überschrieben', konto: '4650' }),
+    z('Servietten', 9.5, { konto: '9999' }), z('Herbstfest', null, { status: 'ohne_betrag' }), z('Eis', 5, { status: 'gestrichen' })] },
+  { dokument: 1, seite: 2, art: 'einzel', titel: 'Baumarkt', summe: 18.75, zeilen: [z('Glühbirnen', 18.75)] },
+  { dokument: 1, seite: 2, art: 'summe', titel: '', summe: 95.55, zeilen: [z('', 55.1), z('', 18.75), z('', 21.7)] },
+] };
+const lesen = () => zettelBereinigen(antwort, { heute: H, konten: new Set(['4650', '4980']), vorbilder: [{ text: 'Glühbirnen Theke', konto: '4980' }] });
+
+test('Datum ohne Jahr: jüngstes, das nicht in der Zukunft liegt', () => {
+  assert.equal(datumLesen('14.9.', H), '2026-09-14');
+  assert.equal(datumLesen('30.12.', H), '2025-12-30');
+  assert.equal(datumLesen('29.2.', H), '2024-02-29');
+  assert.equal(datumLesen('14.09.25', H), '2025-09-14');
+  assert.equal(datumLesen('2025-09-14', H), '2025-09-14');
+  assert.equal(datumLesen('31.02.2025', H), null);
+  assert.equal(datumLesen('gestern', H), null);
+});
+
+test('Antwort der KI: Unsicheres bleibt offen, Gestrichenes und Zeilen ohne Betrag bleiben draußen, fremde Konten fallen weg', () => {
+  const [a, b, s] = lesen();
+  assert.deepEqual(a.zeilen.map((x) => [x.dabei, x.offen, x.grund, x.konto]), [[true, false, '', '4650'], [true, true, '', '4650'], [true, false, '', ''], [false, false, 'ohne Betrag', ''], [false, false, 'durchgestrichen', '']]);
+  assert.deepEqual([a.titel, a.stelle, b.titel, b.zeilen[0].konto, s.art], ['Zettel 1', 'Seite 1', 'Baumarkt', '4980', 'summe']);
+  for (const kaputt of [null, {}, { zettel: 'x' }, { zettel: [null, 5, { zeilen: [null, { text: 7, betrag: 'NaN' }] }] }]) assert.deepEqual(zettelBereinigen(kaputt, { heute: H, konten: new Set(), vorbilder: [] }), []);
+});
+
+test('Summenprobe: genau eine Lesart passt; ein unlesbarer Betrag ergibt sich aus der Summe; sonst kein Vorschlag', () => {
+  const [a] = lesen();
+  assert.equal(differenz(a), -0.4);
+  assert.deepEqual(lesartVorschlag(a), { zeile: '1-2', betrag: 21 });
+  const zwei: Zettel = { ...a, zeilen: a.zeilen.map((x) => (x.id === '1-1' ? { ...x, alternativen: [24.2] } : x)) };
+  assert.equal(lesartVorschlag(zwei), null, 'zwei mögliche Stellen');
+  const leer: Zettel = { ...a, zeilen: a.zeilen.map((x) => (x.id === '1-2' ? { ...x, betrag: null, alternativen: [] } : x)) };
+  assert.deepEqual(lesartVorschlag(leer), { zeile: '1-2', betrag: 21 });
+  assert.equal(lesartVorschlag({ ...a, summe: null }), null);
+});
+
+test('Summenzettel: jeder Betrag gehört zu höchstens einem Einzelzettel, der Rest wird gemeldet und lässt sich klären', () => {
+  let l = lesen();
+  assert.deepEqual(summenAbgleich(l).treffer.map((t) => t.einzel), ['z1', 'z2', null]);
+  assert.deepEqual(offeneStellen(l).map((o) => [o.zettel, o.zeile]), [['z1', '1-2'], ['z1', null], ['z3', '3-3']]);
+  l = l.map((x) => ({ ...x, zeilen: x.zeilen.map((y) => (y.id === '1-2' ? { ...y, betrag: 21, offen: false } : y)) }));
+  assert.equal(offeneStellen(l).length, 1);
+  const nicht = l.map((x) => ({ ...x, zeilen: x.zeilen.map((y) => (y.id === '3-3' ? { ...y, nichtBuchen: true } : y)) }));
+  assert.equal(offeneStellen(nicht).length, 0);
+  l = zettelAnhaengen(l, [zettelAusSumme(l[2].zeilen[2])]);
+  assert.deepEqual([offeneStellen(l).length, l[3].id, summenAbgleich(l).ohneSumme.length], [0, 'z4', 0]);
+  assert.equal(new Set(l.flatMap((x) => x.zeilen.map((y) => y.id))).size, l.flatMap((x) => x.zeilen).length, 'Kennungen bleiben eindeutig');
+  // zwei gleiche Beträge brauchen zwei Zettel
+  const doppelt = lesen(); doppelt[2].zeilen[2].betrag = 18.75;
+  assert.deepEqual(summenAbgleich(doppelt).treffer.map((t) => t.einzel), ['z1', 'z2', null]);
+});
+
+test('Hingenommene Differenz gilt nur für genau diesen Betrag', () => {
+  const [a] = lesen();
+  const ok: Zettel = { ...a, differenzOk: -0.4, zeilen: a.zeilen.map((x) => ({ ...x, offen: false })) };
+  assert.equal(offeneStellen([ok]).length, 0);
+  assert.equal(offeneStellen([{ ...ok, zeilen: ok.zeilen.map((x) => (x.id === '1-1' ? { ...x, betrag: 30 } : x)) }]).length, 1);
+});
+
+test('Text einfügen: Datum, Betrag am Ende, Excel-Spalten, Summe', () => {
+  const t = zettelAusText('14.09. Vorstandssitzung 24,60\nServietten\t2,85 €\n\nBrötchen 3 x 0,95 2,85\nPfand -1,50\nHerbstfest 05.10.\nWasser 1.200,00\nSumme 1.228,80', { heute: H })!;
+  assert.deepEqual(t.zeilen.map((x) => [x.text, x.datum, x.betrag, x.dabei]), [['Vorstandssitzung', '2026-09-14', 24.6, true], ['Servietten', null, 2.85, true],
+    ['Brötchen 3 x 0,95', null, 2.85, true], ['Pfand', null, -1.5, true], ['Herbstfest', '2026-10-05', null, false], ['Wasser', null, 1200, true]]);
+  assert.deepEqual([t.summe, differenz(t)], [1228.8, 0]);
+  assert.equal(zettelAusText(' \n', { heute: H }), null);
+});
+
+test('Gegenkonto aus früheren Buchungen: gemeinsame Wörter, bei Gleichstand das häufigere', () => {
+  const v = [{ text: 'Frühstück Bäcker', konto: '4650' }, { text: 'Frühstück', konto: '4980' }, { text: 'Bier Sitzung', konto: '4650' }, { text: 'Sitzung', konto: '4650' }, { text: 'Sitzung', konto: '4900' }];
+  assert.equal(kontoAusVorbild('FRUEHSTUECK, Bäcker', v), '4650');
+  assert.equal(kontoAusVorbild('Sitzung', v), '4650');
+  assert.equal(kontoAusVorbild('Leiter', v), '');
+});
+
+test('Buchungen: je Zettel oder je Zeile, Auslagen negativ, Clubhauseinnahme über dieselbe Summe', () => {
+  const l = lesen();
+  const b = buchungenBilden(l, { je: 'zettel', datum: H, einnahme: { konto: '8005', bar: 0 } });
+  assert.deepEqual(b.map((x) => [x.text, x.positionen.length]), [['Auslagen Zettel 1', 3], ['Glühbirnen', 1], ['Clubhauseinnahmen', 1]]);
+  assert.deepEqual(b[0].positionen[0], { konto: '4650', betrag: -24.6, text: 'Vorstandssitzung 14.09.' });
+  assert.equal(b[2].positionen[0].betrag, Math.round((zettelSumme(l[0]) + zettelSumme(l[1])) * 100) / 100, 'Summenzettel zählt nicht mit');
+  const c = buchungenBilden(l, { je: 'zeile', datum: H, einnahme: { konto: '8005', bar: 100 } });
+  assert.deepEqual(c.map((x) => x.datum), ['2026-09-14', '2026-10-03', H, H, H]);
+  assert.equal(c[4].positionen[0].betrag, 174.25);
+  assert.match(c[4].notiz, /zusätzlich bar 100,00 €/);
+  assert.equal(buchungenBilden(l, { je: 'zettel', datum: H, einnahme: null }).length, 2);
+});
+
+// ---------------------------------------------------------------- Endpunkt
+const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
+const patches: { id: number; daten: any }[] = [];
+const server = http.createServer((req, res) => {
+  const teile: Buffer[] = [];
+  req.on('data', (c) => teile.push(c));
+  req.on('end', () => {
+    const u = decodeURIComponent(req.url ?? '');
+    const send = (code: number, d: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(d)); };
+    const dl = /^\/api\/documents\/(\d+)\/download\//.exec(u);
+    if (dl) { const text = dl[1] === '803'; res.writeHead(200, { 'content-type': text ? 'text/plain' : 'application/pdf' }); return res.end(text ? 'hallo' : PDF); }
+    if (u.startsWith('/api/document_types/')) return send(200, { results: [{ id: 7, name: 'Eingangsrechnung' }], next: null });
+    if (u.startsWith('/api/custom_fields/')) return send(200, { results: [{ id: 4, name: 'SAP', data_type: 'boolean' }, { id: 1, name: 'Belegnummer', data_type: 'string' }], next: null });
+    const m = /^\/api\/documents\/(\d+)\/$/.exec(u);
+    if (m && req.method === 'PATCH') { patches.push({ id: Number(m[1]), daten: JSON.parse(Buffer.concat(teile).toString('utf8')) }); return send(200, {}); }
+    if (m) return send(200, { id: Number(m[1]), title: 'Zettel', document_type: m[1] === '899' ? 8 : 7, custom_fields: patches.length ? [{ field: 1, value: 'schon da' }] : [], versions: [] });
+    return send(200, { results: [], next: null });
+  });
+});
+let app: Awaited<ReturnType<typeof buildApp>>;
+let cookie = '';
+async function call(method: string, path: string, payload?: unknown) {
+  const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1' } });
+  const set = res.headers['set-cookie'];
+  if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+  return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
+}
+const F = '/api/m/tco/fi';
+const echt = globalThis.fetch;
+const alterKey = process.env.ANTHROPIC_API_KEY;
+let anfrage: any = null;
+let ki: { status: number; body: unknown } = { status: 200, body: {} };
+const kiText = (t: unknown, stop = 'end_turn') => ({ status: 200, body: { stop_reason: stop, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: typeof t === 'string' ? t : JSON.stringify(t) }] } });
+
+before(async () => {
+  delete process.env.ANTHROPIC_API_KEY;
+  globalThis.fetch = (async (u: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    if (!String(u).startsWith('https://api.anthropic.com/')) return echt(u, init);
+    anfrage = JSON.parse(String(init!.body));
+    return new Response(JSON.stringify(ki.body), { status: ki.status });
+  }) as typeof fetch;
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await call('POST', '/api/setup', { orgName: 'TC Oberthal', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1000', 'Kasse', 'BK'), ('4650', 'Bewirtung', ''), ('4980', 'Betriebsbedarf', ''), ('4100', 'Löhne', ''), ('8005', 'Clubheimerträge', '')`;
+  await sql`insert into core.verbindungen (id, url, auth_art, geheimnis) values ('paperless', ${`http://127.0.0.1:${(server.address() as AddressInfo).port}`}, 'token', 'geheim')`;
+  (await import('../src/lib/verbindungen.js')).verbindungenCacheLeeren();
+});
+after(async () => {
+  globalThis.fetch = echt;
+  if (alterKey !== undefined) process.env.ANTHROPIC_API_KEY = alterKey; else delete process.env.ANTHROPIC_API_KEY;
+  await app?.close(); server.close(); await sql.end();
+});
+
+test('Ohne Schlüssel: Dialog weiß es vorher, Lesen meldet es verständlich', async () => {
+  const v = await call('GET', `${F}/zettel?konto=1000`);
+  assert.equal(v.status, 200, JSON.stringify(v.body));
+  assert.deepEqual([v.body.ki, v.body.paperless, v.body.einnahmenKonto, v.body.vorbilder], [false, true, '8005', []]);
+  const r = await call('POST', `${F}/zettel/lesen`, { konto: '1000', doks: [801] });
+  assert.equal(r.status, 400);
+  assert.match(JSON.stringify(r.body), /nicht eingerichtet.*Text einfügen/);
+});
+
+test('Lesen aus Paperless, Buchen, Verlauf und Warnung bei schon gebuchtem Dokument', async () => {
+  process.env.ANTHROPIC_API_KEY = 'test-schluessel';
+  ki = kiText(antwort);
+  let r = await call('POST', `${F}/zettel/lesen`, { konto: '1000', doks: [801, 801] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.zettel.length, r.body.schonGebucht], [3, []]);
+  const inhalt = anfrage.messages[0].content;
+  assert.deepEqual(inhalt.map((x: any) => x.type), ['document', 'text']);
+  assert.equal(inhalt[0].source.data, PDF.toString('base64'));
+  assert.equal(anfrage.model, 'claude-sonnet-5-6');
+  assert.equal(anfrage.output_config.format.type, 'json_schema');
+  assert.match(inhalt[1].text, /4650 Bewirtung/);
+  assert.doesNotMatch(inhalt[1].text, /1000 Kasse|8005/, 'Geldkonten und Erlöse werden nicht angeboten');
+
+  const buchungen = buchungenBilden(zettelBereinigen(antwort, { heute: H, konten: new Set(['4650']), vorbilder: [] })
+    .map((x) => ({ ...x, zeilen: x.zeilen.map((y) => ({ ...y, konto: y.konto || '4980' })) })), { je: 'zettel', datum: '2026-12-01', einnahme: { konto: '8005', bar: 0 } });
+  r = await call('POST', `${F}/buchen`, { konto: '1000', modus: 'manuell', umsaetze: buchungen.map((b) => ({ datum: b.datum, text: b.text, notiz: b.notiz, belege: [801],
+    betrag: Math.round(b.positionen.reduce((s, p) => s + p.betrag, 0) * 100) / 100, positionen: b.positionen.map((p) => ({ gkonto: p.konto, betrag: p.betrag, text: p.text || null })) })) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.gebucht.length, 3);
+  const [s] = await sql`select sum(soll - haben)::float8 as saldo from tco.fibuchungen where konto = '1000'`;
+  assert.equal(s.saldo, 0, 'Auslagen und Clubhauseinnahme heben sich in der Kasse auf');
+  // ein Dokument an drei Buchungen: Belegnummer nur einmal gesetzt
+  const nummern = patches.filter((p) => JSON.stringify(p.daten).includes(r.body.gebucht[0].internenr));
+  assert.equal(nummern.length, 1);
+  assert.ok(!patches.some((p) => JSON.stringify(p.daten).includes(r.body.gebucht[2].internenr)));
+
+  const v = (await call('GET', `${F}/zettel?konto=1000`)).body.vorbilder;
+  assert.ok(v.some((x: any) => x.konto === '4650' && x.text.startsWith('Vorstandssitzung')));
+  assert.ok(!v.some((x: any) => x.konto === '8005'), 'Einnahmen sind kein Vorbild für Auslagen');
+  r = await call('POST', `${F}/zettel/lesen`, { konto: '1000', doks: [801, 802] });
+  assert.deepEqual(r.body.schonGebucht, [{ dok: 801, buchungen: ['1', '2', '3'] }]);
+  assert.equal(r.body.zettel[0].stelle, 'Dokument 1, Seite 1');
+  assert.doesNotMatch(anfrage.messages[0].content.at(-1).text, /4100 Löhne/, 'mit Verlauf nur die üblichen Konten');
+  assert.doesNotMatch(JSON.stringify(anfrage.messages[0].content.filter((x: any) => x.type === 'text')), /Glühbirnen/, 'keine früheren Buchungstexte an die KI');
+});
+
+test('Fremde Dokumente, falsche Dateien, falsches Konto und Fehler der KI', async () => {
+  const lese = (doks: number[], konto = '1000') => call('POST', `${F}/zettel/lesen`, { konto, doks });
+  anfrage = null;
+  assert.ok((await lese([899])).status >= 400, 'Dokument ohne FI-Bezug');
+  assert.match(JSON.stringify((await lese([803])).body), /weder PDF noch Bild/);
+  assert.equal((await lese([801], '4650')).status, 400);
+  assert.equal((await lese([])).status, 400);
+  assert.equal(anfrage, null, 'nichts davon geht an die KI');
+  const faelle: [typeof ki, RegExp][] = [
+    [kiText('', 'refusal'), /nicht bearbeitet/], [kiText('{"zettel":[', 'max_tokens'), /zu umfangreich/], [kiText('{', 'schema_enforcement_failed'), /keine brauchbare Antwort/],
+    [kiText('kein json'), /nicht lesbar/], [kiText({ zettel: [] }), /keine Auslagen gefunden/], [{ status: 400, body: { error: { message: 'credit balance is too low' } } }, /abgelehnt \(400: credit balance/],
+  ];
+  for (const [a, muster] of faelle) {
+    ki = a;
+    const r = await lese([801]);
+    assert.equal(r.status, 400);
+    assert.match(JSON.stringify(r.body), muster);
+  }
+});
