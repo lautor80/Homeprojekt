@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aufteilen } from '../../modules/tco/web/fi/positionen.js';
+import { gebuehrZuHoch } from '../../modules/tco/server/fi/sumup-gebuehr.js';
 
 const t = (gkonto: string, betrag: number, abzug = false) => ({ gkonto, betrag, text: null, rgnr: null, abzug });
 
@@ -20,4 +21,15 @@ test('SumUp: negativ eingetragene Gebühr führt zum selben Ergebnis, ohne Gebü
 test('gewöhnliche Aufteilung bleibt: weitere Positionen mindern den Rest', () => {
   assert.deepEqual(aufteilen(100, [t('8003', 0), t('8005', 30)], false).positionen.map((p) => p.betrag), [70, 30]);
   assert.deepEqual(aufteilen(0, [t('8003', 40), t('8005', 30)], true), { betrag: 70, positionen: [{ gkonto: '8003', betrag: 40, text: null, rgnr: null }, { gkonto: '8005', betrag: 30, text: null, rgnr: null }] });
+});
+
+test('SumUp: Umsatz statt Gebühr eingetragen fällt auf (Beleg 0000036687), übliche Gebühren nicht', () => {
+  const text = 'SUMUP LIMITED SUMUP PID1455131 PAYOUT 081226';
+  const pruefe = (bank: number, gebuehr: number) => gebuehrZuHoch(bank, text, aufteilen(bank, [t('8005', 0), t('4970', gebuehr, true)], false).positionen);
+  assert.deepEqual(pruefe(10.85, 11), { gebuehr: 11, umsatz: 21.85 });
+  assert.equal(pruefe(10.85, 0.15), null);
+  assert.equal(pruefe(145.83, 4.07), null, '2,7 % kommt vor');
+  assert.equal(pruefe(0.09, 0.01), null, 'ein Cent durch Rundung');
+  assert.equal(gebuehrZuHoch(10, 'Volksbank', [{ betrag: 20 }, { betrag: -10 }]), null, 'nur SumUp');
+  assert.equal(gebuehrZuHoch(50, text, [{ betrag: 100 }, { betrag: -48.6, text: 'SumUp Erstattung Online-Zahlung' }, { betrag: -1.4, text: 'SumUp Gebühren' }]), null, 'Erstattung ist keine Gebühr');
 });

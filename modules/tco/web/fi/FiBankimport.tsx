@@ -12,6 +12,7 @@ import { fiBelegZiel } from './ablage';
 import { auszuegeOeffnen, istPdf } from './auszug';
 import { betragParse, betragText, rechnungsKonto } from './typen';
 import { abzugText } from './positionen';
+import { GebuehrHinweis } from './GebuehrHinweis';
 import { berechnet, pos, useBankimport, type BankimportProps, type Row } from './bankimport';
 import { anderweitigBelegt } from './belegwahl';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -98,6 +99,7 @@ export function BankimportDialog(props: BankimportProps) {
                 )}
               </div>
             )) : <Text>{r.statusText}</Text>}
+            <GebuehrHinweis r={r} onOk={(v) => upd(r.uid, (x) => ({ ...x, gebuehrOk: v }))} />
             {r.neu && !r.laufid && !r.rueck && !manuell && r.betrag > 0 && (datei?.laeufe.length ?? 0) > 0 && (
               <Select style={{ width: '100%', marginTop: '0.15rem' }} onChange={(e) => {
                 const id = (e.detail.selectedOption as HTMLElement).dataset.key;

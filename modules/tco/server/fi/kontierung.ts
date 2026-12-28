@@ -36,12 +36,13 @@ async function lesen(db: Db, internenr: string, sperren: boolean) {
   if (!rows.length) throw new BusinessError(`Buchung ${internenr} nicht gefunden`, 404);
   const geld = rows.filter((r) => istGeldkonto(r.kennzahl));
   const kopf = geld[0] ?? rows[0];
+  // Eine SumUp-Auszahlung allein sperrt nicht (28.12.2026): Sie hängt am Betrag auf dem Bankkonto, nicht an der Aufteilung. Stecken
+  // Online-Zahlungen darin, hängen Rechnungen und Vormerkungen an den Zeilen – die bleiben gesperrt.
   const [v] = await db`
     select exists (select 1 from tco.fibuchungen where storno_zu = ${internenr}) as storniert,
            exists (select 1 from tco.soll_pos where internenr = ${internenr}) as soll,
            exists (select 1 from tco.soll_pos where rueck_internenr = ${internenr}) as rueck,
-           exists (select 1 from tco.su_auszahlungen where internenr = ${internenr})
-             or exists (select 1 from tco.oz_vormerkung where internenr = ${internenr})
+           exists (select 1 from tco.oz_vormerkung where internenr = ${internenr})
              or exists (select 1 from tco.oz_zahlungen where internenr = ${internenr}) as online`;
   const zuwendung = new Map((await db`select konto, posnr, zbnr from tco.zuw_pos where internenr = ${internenr} and aktiv`)
     .map((z) => [schluessel(z as never), z.zbnr as string]));
@@ -51,7 +52,7 @@ async function lesen(db: Db, internenr: string, sperren: boolean) {
         : !geld.length ? 'Die Buchung hat keine Zeile auf einem Geldkonto (Bank, Kasse, Kredit).'
           : v.soll ? 'Die Buchung ist die Sammelgutschrift einer Sollstellung. Ihre Aufteilung kommt aus dem Lauf.'
             : v.rueck ? 'Die Buchung ist eine Rücklastschrift. Ihre Aufteilung kommt aus dem Lauf.'
-              : v.online ? 'Die Buchung gehört zu SumUp- bzw. Online-Zahlungen. Ihre Aufteilung kommt von dort.' : null;
+              : v.online ? 'Die Buchung enthält Online-Zahlungen. Ihre Aufteilung kommt von dort.' : null;
   const richtung = kopf.s - kopf.h < 0 ? -1 : 1;
   const gegen = rows.filter((r) => r !== kopf);
   const positionen: KontierungPosition[] = gegen.map((r) => ({

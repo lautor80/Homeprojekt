@@ -13,7 +13,8 @@ import { fiBelegZiel } from '../ablage';
 import { auszuegeOeffnen, istPdf } from '../auszug';
 import { abzugText } from '../positionen';
 import { PositionFelder } from '../PositionFelder';
-import { berechnet, pos, useBankimport, type Row } from '../bankimport';
+import { GebuehrHinweis } from '../GebuehrHinweis';
+import { berechnet, gebuehrOffen, pos, useBankimport, type Row } from '../bankimport';
 import { anderweitigBelegt } from '../belegwahl';
 import { betragText, rechnungsKonto, type FiInit, type OffeneRechnung } from '../typen';
 import { gruppeVon, rechnungenSortiert, type Gruppe } from './regeln';
@@ -47,7 +48,7 @@ export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
     void im.abgerufeneLaden(false, false);
   }, [passt, im.konto]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mitGruppe = useMemo(() => rows.map((r) => ({ r, b: berechnet(r), g: gruppeVon(r, berechnet(r).positionen.some((p) => !p.gkonto)) })), [rows]);
+  const mitGruppe = useMemo(() => rows.map((r) => ({ r, b: berechnet(r), g: gruppeVon(r, berechnet(r).positionen.some((p) => !p.gkonto), gebuehrOffen(r)) })), [rows]);
   const neue = mitGruppe.filter((x) => x.g !== 'gebucht');
   const bereit = mitGruppe.filter((x) => x.g === 'bereit');
   const cent = (n: number) => Math.round(n * 100) / 100;
@@ -239,6 +240,7 @@ function Editor({ im, r, g, init, rechnungen, onWeiter }: {
             )}
           </div>
         ))}
+        <GebuehrHinweis r={r} onOk={(v) => im.upd(r.uid, (x) => ({ ...x, gebuehrOk: v }))} />
         <div className="fi-n__knoepfe">
           <Button design="Transparent" icon="add" onClick={() => upd((x) => ({ ...x, art: 'hand', positionen: [...x.positionen, pos()] }))}>{eine ? 'Betrag aufteilen' : 'Weitere Position'}</Button>
           {r.betrag > 0 && (im.datei?.laeufe.length ?? 0) > 0 && (
@@ -266,7 +268,7 @@ function Editor({ im, r, g, init, rechnungen, onWeiter }: {
         {g === 'bereit'
           ? <><ObjectStatus state="Positive" showDefaultIcon>bereit zum Buchen</ObjectStatus><Button onClick={() => onWeiter('spaeter')}>Später klären</Button></>
           : <>
-            <Button design="Emphasized" disabled={g === 'fehlt' || (g === 'spaeter' && !r.laufid && !r.rueck && b.positionen.some((p) => !p.gkonto))} onClick={() => onWeiter('bereit')}>Passt, weiter</Button>
+            <Button design="Emphasized" disabled={g === 'fehlt' || gebuehrOffen(r) || (g === 'spaeter' && !r.laufid && !r.rueck && b.positionen.some((p) => !p.gkonto))} onClick={() => onWeiter('bereit')}>Passt, weiter</Button>
             {g === 'spaeter' ? <Button onClick={() => onWeiter('')}>Doch jetzt klären</Button> : <Button onClick={() => onWeiter('spaeter')}>Später klären</Button>}
           </>}
       </div>

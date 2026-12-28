@@ -175,6 +175,31 @@ test('Bankumsätze: ohne Automatik geladen, nach Handlungsbedarf sortiert, gebuc
   await expect(page.locator('.fi-n__umsatz')).toHaveCount(1);
 });
 
+test('Bankumsätze: auffällig hohe SumUp-Gebühr wird erst nach Korrektur oder Bestätigung bereit', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 950 });
+  const gesendet = await vorbereiten(page);
+  await page.route(`${F}/bank/eingang`, (r) => r.fulfill({ json: {
+    konto: '1200', info: 'Abruf per FinTS', iban: 'DE00', von: '2026-12-23', bis: '2026-12-23', endsaldo: null, saldoFi: 100, hinweise: [], laeufe: [], automatik: null,
+    umsaetze: [umsatz(1, 'SUMUP LIMITED', 'PAYOUT 231226', 10.85, { art: 'regel', herkunft: 'Regel: SumUp-Auszahlung', positionen: [{ gkonto: '8003', betrag: 10.85 }, { gkonto: '4900', betrag: 0, text: 'SumUp Gebühren', abzug: true }] })],
+  } }));
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi?seite=bank');
+  await seiteFertig(page);
+  const detail = page.locator('.fi-n__detail');
+  const betrag = detail.locator('ui5-input[accessible-name="Betrag Position 2"]').locator('input');
+  await betrag.fill('11');
+  await expect(detail.getByText('ungewöhnlich hoch für 21,85 €')).toBeVisible();
+  const passt = detail.locator('ui5-button', { hasText: 'Passt, weiter' });
+  await expect(passt).toHaveAttribute('disabled', '');
+  await detail.locator('ui5-checkbox', { hasText: '' }).first().click();
+  await expect(passt).not.toHaveAttribute('disabled', '');
+  await betrag.fill('0,15');
+  await expect(detail.getByText('ungewöhnlich hoch')).toHaveCount(0);
+  await passt.click();
+  await page.locator('ui5-button', { hasText: '1 Umsatz buchen' }).click();
+  await expect.poll(() => gesendet.find((g) => g.url === 'buchen')?.body.umsaetze[0]).toMatchObject({ gebuehrGeprueft: false, positionen: [{ betrag: 11 }, { betrag: -0.15 }] });
+});
+
 test('Handy: nichts ragt über den Bildschirm, die Buchung öffnet als Dialog', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await vorbereiten(page);

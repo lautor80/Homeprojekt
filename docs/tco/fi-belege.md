@@ -58,12 +58,22 @@ Torsten, 27.12.2026: Gegenkonten einer gebuchten Buchung ergänzen, tauschen ode
 - **Routen:** `GET /fi/kontierung/:nr`, `POST /fi/kontierung` (`fi/kontierung.ts`), Recht `tco.fi:kontieren` (Vorgabe: **niemand** außer Administratoren), Funktionsschalter `tco.fi.kontierung`. Dialog `web/fi/FiKontierung.tsx`; die Positionszeile `PositionFelder.tsx` ist derselbe Baustein wie im Bankimport und in der manuellen Buchung.
 - **Prüfung:** Soll = Haben im Dialog (Rest 0) und noch einmal im Server über die gespeicherten Zeilen (`sollGleichHaben`). Bei gleichzeitiger Änderung (`stand` = Prüfsumme der Zeilen) 409.
 - **Fest:** Zeile des Geldkontos (nur ihr Verweis `gkonto` zieht nach, wenn das alte Gegenkonto wegfällt), Positionen mit Hallenrechnung oder aktiver Zuwendungsbestätigung.
-- **Gesperrt:** Storno und stornierte Buchung, abgeschlossene Periode, Umbuchung zwischen Geldkonten, keine Zeile auf einem Geldkonto, Sollstellung, Rücklastschrift, SumUp/Online-Zahlung. Geldkonten sind als Gegenkonto nicht wählbar.
+- **Gesperrt:** Storno und stornierte Buchung, abgeschlossene Periode, Umbuchung zwischen Geldkonten, keine Zeile auf einem Geldkonto, Sollstellung, Rücklastschrift, Buchung mit Online-Zahlungen (`oz_zahlungen`, `oz_vormerkung`). Eine SumUp-Auszahlung nur mit Thekenzahlungen ist seit 28.12.2026 änderbar: ihre Verknüpfung (`su_auszahlungen.internenr`) hängt am Bankbetrag, nicht an der Aufteilung. Geldkonten sind als Gegenkonto nicht wählbar.
 - **Nachweis:** Änderungsbeleg `FIBELEG` mit Aktion `FI_KONTIERUNG` und Grund, dazu Notiz „Kontierung geändert: …“.
 - **Änderungsschutz:** Migration 279 erlaubt Änderungen an `tco.fibuchungen` nur, wenn in derselben Transaktion `app.fi_kontierung` auf genau diese Belegnummer gesetzt ist; der Periodenschutz bleibt aktiv.
 - **Filter „Kontierung unvollständig“:** Feld `rest` je Zeile (`fi/daten.ts`, Soll − Haben der ganzen Buchung), wirkt im gewählten Zeitraum in beiden Ansichten.
 
 Tests: `server/test/tco_fi_kontierung.test.ts`, `e2e/tests/fi-neu.spec.ts`.
+
+## Rückfrage bei hoher SumUp-Gebühr
+
+Torsten, 28.12.2026: Bei Beleg 0000036687 stand der Umsatz (11,00 €) im Gebührenfeld, gebucht wurden 21,85 € Erlös statt 11,00 €. `gebuehrZuHoch()` (`fi/sumup-gebuehr.ts`, ohne Datenbank, von Server und Oberfläche genutzt) meldet Gebühren über 5 % vom Umsatz; üblich sind 1,4 bis 3 %. Erstattungen zählen nicht als Gebühr.
+
+- **Bankimport (beide Ansichten):** Hinweis mit Haken „Die Gebühr stimmt trotzdem“ (`GebuehrHinweis.tsx`). Die Bestätigung gilt nur für diesen Betrag; in der neuen Ansicht bleibt der Umsatz bis dahin unter „Bitte prüfen“.
+- **Server:** `POST /fi/buchen` lehnt ohne `gebuehrGeprueft` ab.
+- **Kontierung ändern:** nur Hinweis, kein Haken.
+
+Tests: `server/test/tco_fi_positionen.test.ts`, `server/test/tco_fi_kontierung.test.ts`, `e2e/tests/fi-neu.spec.ts`.
 
 ## Überweisung an Einreicher
 
