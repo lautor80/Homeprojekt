@@ -107,7 +107,7 @@ const umsatzSchema = z.object({
   rueck: z.object({ laufid: z.string().regex(/^\d+$/), e2e: z.string().max(35) }).nullish(),
   /** IBAN des Zahlungsbeteiligten aus der Bankdatei (#813); maskierte (ohne Bankdaten-Recht) werden nicht gespeichert */
   zahlerIban: z.string().max(40).nullish(),
-  /** Bankimport: Schlüssel des Umsatzes – seine angefangene Kontierung (fi/entwurf.ts) ist mit dem Buchen erledigt */
+  /** Bankimport: Schlüssel des Umsatzes – wird nur einmal gebucht, seine angefangene Kontierung (fi/entwurf.ts) ist damit erledigt */
   schluessel: z.string().max(64).nullish(),
   /** auffällig hohe SumUp-Gebühr geprüft und bestätigt (fi/sumup-gebuehr.ts) */
   gebuehrGeprueft: z.boolean().default(false),
@@ -427,6 +427,7 @@ export async function fiRoutes(app: FastifyInstance) {
       laufid: modus === 'bank' ? u.laufid : null,
       rueck: modus === 'bank' ? u.rueck : null,
       zahlerIban: modus === 'bank' ? u.zahlerIban ?? null : null,
+      schluessel: modus === 'bank' ? u.schluessel ?? null : null,
     }));
     const gebuehren = umsaetze.flatMap((u, i) => {
       const g = u.laufid || u.rueck || b.umsaetze[i].gebuehrGeprueft ? null : gebuehrZuHoch(u.betrag, u.text, u.positionen);
