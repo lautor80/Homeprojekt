@@ -14,7 +14,9 @@ import { nachweisAblegen, nachweisDaten, nachweisPdf } from './nachweis.js';
 import { dokuLesen } from './logik.js';
 import { monatFreigeben } from './meine.js';
 import { pruefungLesen } from './pruefung-daten.js';
+import { jtZahlungLesen } from './zahlung.js';
 import { heute } from '../format.js';
+import { bankdatenErforderlich, bankSchutz } from '../bankdaten.js';
 import { jahressummen, konfigLesen } from '../zahlungslauf/logik.js';
 
 export const P_JT = {
@@ -131,6 +133,13 @@ export async function jtRoutes(app: FastifyInstance) {
   app.post('/jt/nachweis/ablegen', { preHandler: requireAuth(P_JT.edit) }, async (req) => {
     const b = nm.parse(req.body);
     return ablegen(req, b.adrnr, b.monat);
+  });
+
+  /** Überweisung an den Trainer: Bankverbindung, Betrag, Verwendungszweck und QR-Code (GiroCode) – nur Anzeige, ändert nichts */
+  app.get('/jt/nachweis/zahlung', { preHandler: requireAuth(P_JT.edit) }, async (req) => {
+    const q = nm.parse(req.query);
+    bankdatenErforderlich(bankSchutz(req), 'Der QR-Code zum Überweisen');
+    return jtZahlungLesen(DB, q.adrnr, q.monat, Number(heute().slice(0, 4)));
   });
 
   app.post('/jt/nachweis/bezahlt', { preHandler: requireAuth(P_JT.edit) }, async (req) => {

@@ -18,6 +18,7 @@ import { AblageFlaeche } from '@core/ablage';
 import { TCO, dat, dateiLesen, eur } from '../util';
 import { Entgelte } from './Entgelte';
 import { Pruefung } from './Pruefung';
+import { TrainerZahlung } from './TrainerZahlung';
 import { belegZeilen, zeilenHoehe } from './belegZeilen';
 import { zahlLesen } from '@core/zahlen';
 import { whatsappStarten } from '@core/whatsapp';
@@ -395,6 +396,13 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
   const [pdf, setPdf] = useState<{ url: string; titel: string; ablage?: string } | null>(null);
   const [zahl, setZahl] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  /** Überweisen mit QR-Code: Trainer, dessen Zahlungsdaten offen sind (braucht „Bankdaten anzeigen“) */
+  const [zahlung, setZahlung] = useState<Abr | null>(null);
+  const bankKlar = useCan()('tco.bankdaten:display');
+  const bezahlen = (a: Abr) => onAktion(async () => {
+    const r = await api.post<{ text: string; warnungen: string[] }>(`${J}/nachweis/bezahlt`, { adrnr: a.adrnr, monat: m.monat, datum: zahl[a.adrnr] ?? isoHeute() });
+    toast(r.text, 6000);
+  });
   const q = (a: string) => `adrnr=${a}&monat=${m.monat}`;
   async function ablegen(a: string) {
     setBusy(true);
@@ -416,7 +424,21 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
   const columns: AnalyticalTableColumnDefinition[] = [
     { Header: 'Trainer', accessor: 'trainer', minWidth: 170, Cell: ({ value }: Cell) => <Text style={{ fontWeight: 'bold' }}>{value}</Text> },
     { Header: 'Stunden', accessor: 'stunden', width: 90, hAlign: 'End', Cell: ({ value }: Cell) => value.toLocaleString('de-DE') },
-    { Header: 'Betrag', accessor: 'betrag', width: 110, hAlign: 'End', Cell: ({ value }: Cell) => eur(value) },
+    {
+      // QR-Code gleich am Betrag: die Spalte „Bezahlt“ liegt auf kleineren Bildschirmen außerhalb des sichtbaren Teils
+      Header: 'Betrag', accessor: 'betrag', width: edit && bankKlar ? 150 : 110, hAlign: 'End',
+      Cell: ({ row }: Cell) => {
+        const a: Abr = row.original;
+        const bereit = a.bezahlbar && !!a.freigegeben_am && !!a.doc_id;
+        const text = bereit ? `Überweisen: QR-Code für ${a.trainer}` : 'QR-Code zum Überweisen – erst nach der Freigabe';
+        return (
+          <FlexBox alignItems="Center" style={{ gap: '0.25rem' }}>
+            {edit && bankKlar && a.stunden > 0 && !a.bezahlt_am && <Button icon="qr-code" design="Transparent" disabled={!bereit} tooltip={text} accessibleName={text} onClick={() => setZahlung(a)} />}
+            <span>{eur(a.betrag)}</span>
+          </FlexBox>
+        );
+      },
+    },
     {
       Header: 'Beleg', accessor: 'status', minWidth: 260,
       Cell: ({ row }: Cell) => {
@@ -481,10 +503,7 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={zahl[a.adrnr] ?? isoHeute()} style={{ width: '9rem' }} disabled={!a.bezahlbar || !m.paperless}
                         onChange={(e) => setZahl({ ...zahl, [a.adrnr]: e.detail.value })} />
             <Button icon="paid-leave" design="Transparent" disabled={!a.bezahlbar || !m.paperless}
-                    onClick={() => onAktion(async () => {
-                      const r = await api.post<{ text: string; warnungen: string[] }>(`${J}/nachweis/bezahlt`, { adrnr: a.adrnr, monat: m.monat, datum: zahl[a.adrnr] ?? isoHeute() });
-                      toast(r.text, 6000);
-                    })}>Bezahlt</Button>
+                    onClick={() => bezahlen(a)}>Bezahlt</Button>
           </FlexBox>
         );
       },
@@ -500,6 +519,9 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
       <ResponsiveTable minRows={1} columns={columns} data={m.abrechnung} rowHeight={zeilenHoehe(m.abrechnung)} visibleRows={Math.max(m.abrechnung.length, 1)} noDataText="Keine Trainer mit Trainer-Kennzeichen – siehe „Entgelte“" />
       <PdfDialog url={pdf?.url ?? null} title={pdf?.titel ?? ''} filename={`${pdf?.titel ?? 'Zeitnachweis'}.pdf`} onClose={() => setPdf(null)}
                  actions={edit && pdf?.ablage && m.paperless && <Button design="Emphasized" icon="upload-to-cloud" loading={busy} onClick={() => ablegen(pdf.ablage!)}>Nach Paperless übertragen</Button>} />
+      {zahlung && <TrainerZahlung adrnr={zahlung.adrnr} trainer={zahlung.trainer} monat={m.monat} datum={zahl[zahlung.adrnr] ?? isoHeute()}
+                                  onDatum={(d) => setZahl({ ...zahl, [zahlung.adrnr]: d })} onClose={() => setZahlung(null)}
+                                  onBezahlt={() => { setZahlung(null); bezahlen(zahlung); }} />}
     </>
   );
 }

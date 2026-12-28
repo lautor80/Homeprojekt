@@ -59,14 +59,43 @@ export async function mitgliederSuchen(db: Db, q: string): Promise<{ adrnr: stri
   }));
 }
 
-export interface ZahlungDaten {
-  id: number; titel: string; einreicher: string; dok_id: number | null; am: string;
-  empfaenger: string | null; iban: string | null; iban_text: string | null; bic: string | null; bank: string | null; adrnr: string | null;
-  betrag: number | null; zweck: string;
+/** Bankverbindung geprüft und aufbereitet, dazu der QR-Code für die Banking-App */
+export interface GiroDaten {
+  iban: string | null; iban_text: string | null;
   /** QR-Code als PNG (Daten-URL) und sein Inhalt; null, solange die Bankverbindung fehlt */
   qr: string | null; epc: string | null; hinweis: string | null;
   /** was im QR-Code hinterlegt ist – zum Anzeigen neben dem Code */
   inhalt: { label: string; wert: string }[];
+}
+
+/**
+ * QR-Code (GiroCode) für eine Überweisung an eine Person aus dem Mitgliederstamm – gemeinsam für „Überweisung an Einreicher“ und
+ * das Trainerentgelt (Abrechnung Jugendtraining). Ohne gültige IBAN gibt es keinen Code, sondern einen Hinweis.
+ */
+export async function giroDaten(z: { empfaenger: string; iban: string | null; bic: string | null; betrag: number | null; zweck: string }): Promise<GiroDaten> {
+  const { empfaenger, bic, betrag } = z;
+  const text = feldText(z.zweck, 140);
+  const iban = normalisieren(z.iban);
+  const leer = { qr: null, epc: null, inhalt: [] };
+  if (!iban) return { iban: null, iban_text: null, ...leer, hinweis: `Im Mitgliederstamm von ${empfaenger} ist keine IBAN hinterlegt.` };
+  if (!ibanGueltig(iban)) return { iban, iban_text: ibanFormat(iban), ...leer, hinweis: 'Die IBAN im Mitgliederstamm ist ungültig – kein QR-Code.' };
+  const epc = epcText({ empfaenger, iban, bic: bic ?? '', betrag, zweck: text });
+  const qr = await QRCode.toDataURL(epc, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
+  const inhalt = [
+    { label: 'Empfänger', wert: feldText(empfaenger, 70) },
+    { label: 'IBAN', wert: ibanFormat(iban) },
+    ...(bic ? [{ label: 'BIC', wert: bic }] : []),
+    { label: 'Betrag', wert: betrag != null ? `${betrag.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EUR` : 'nicht enthalten – die Banking-App fragt danach' },
+    { label: 'Verwendungszweck', wert: text || 'leer' },
+    { label: 'Art', wert: 'SEPA-Überweisung (EPC-QR-Code „GiroCode“, Version 002); kein Ausführungsdatum, keine Referenz, sonst keine Daten' },
+  ];
+  return { iban, iban_text: ibanFormat(iban), qr, epc, inhalt, hinweis: betrag == null ? 'Ohne Betrag: Die Banking-App fragt beim Scannen danach.' : null };
+}
+
+export interface ZahlungDaten extends GiroDaten {
+  id: number; titel: string; einreicher: string; dok_id: number | null; am: string;
+  empfaenger: string | null; bic: string | null; bank: string | null; adrnr: string | null;
+  betrag: number | null; zweck: string;
 }
 
 /**
@@ -93,19 +122,6 @@ export async function zahlungBauen(db: Db, f: { id: number; titel: string; einre
   if (!m && !f.einreicher && !f.benutzer_id) return { ...basis, ...leer, hinweis: 'Zu diesem Beleg ist kein Einreicher angegeben – bitte das Mitglied wählen.' };
   if (!m) return { ...basis, ...leer, hinweis: `„${f.einreicher}“ ließ sich keinem Mitglied eindeutig zuordnen – bitte das Mitglied wählen.` };
   const empfaenger = condense((m.abwkontoinh as string | null) ?? '') || condense(`${m.vorname ?? ''} ${m.nachname ?? ''}`);
-  const iban = normalisieren(m.iban1 as string | null);
   const person = { empfaenger, adrnr: m.adrnr as string, bic: normalisieren(m.bic1 as string | null) || null, bank: (m.bank1 as string | null) || null };
-  if (!iban) return { ...basis, ...leer, ...person, hinweis: `Im Mitgliederstamm von ${empfaenger} ist keine IBAN hinterlegt.` };
-  if (!ibanGueltig(iban)) return { ...basis, ...leer, ...person, iban, iban_text: ibanFormat(iban), hinweis: 'Die IBAN im Mitgliederstamm ist ungültig – kein QR-Code.' };
-  const epc = epcText({ empfaenger, iban, bic: person.bic ?? '', betrag, zweck: text });
-  const qr = await QRCode.toDataURL(epc, { errorCorrectionLevel: 'M', margin: 2, width: 320 });
-  const inhalt = [
-    { label: 'Empfänger', wert: feldText(empfaenger, 70) },
-    { label: 'IBAN', wert: ibanFormat(iban) },
-    ...(person.bic ? [{ label: 'BIC', wert: person.bic }] : []),
-    { label: 'Betrag', wert: betrag != null ? `${betrag.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EUR` : 'nicht enthalten – die Banking-App fragt danach' },
-    { label: 'Verwendungszweck', wert: text || 'leer' },
-    { label: 'Art', wert: 'SEPA-Überweisung (EPC-QR-Code „GiroCode“, Version 002); kein Ausführungsdatum, keine Referenz, sonst keine Daten' },
-  ];
-  return { ...basis, ...person, iban, iban_text: ibanFormat(iban), qr, epc, inhalt, hinweis: betrag == null ? 'Ohne Betrag: Die Banking-App fragt beim Scannen danach.' : null };
+  return { ...basis, ...person, ...await giroDaten({ empfaenger, iban: m.iban1 as string | null, bic: person.bic, betrag, zweck: text }) };
 }

@@ -88,6 +88,7 @@
         { "text": "Schulferien übernehmen", "akteur": "KW", "system": "n8n", "route": "POST /jt/ferien", "recht": "tco.jt:edit" },
         { "text": "Zeitnachweis freigeben", "akteur": "KW", "system": "portal", "route": "POST /jt/nachweis/freigeben", "recht": "tco.jt:edit", "app": "/tco/jugendtraining" },
         { "text": "Nachweis nach Paperless", "akteur": "KW", "system": "paperless", "route": "POST /jt/nachweis/ablegen", "recht": "tco.jt:edit" },
+        { "text": "Mit QR-Code in der Banking-App überweisen (oder Zahlungslauf)", "akteur": "KW", "system": "portal", "route": "GET /jt/nachweis/zahlung", "recht": "tco.jt:edit" },
         { "text": "Als bezahlt kennzeichnen", "akteur": "KW", "system": "portal", "route": "POST /jt/nachweis/bezahlt", "recht": "tco.jt:edit" }
       ]
     },
