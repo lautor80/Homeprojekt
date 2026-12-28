@@ -7,7 +7,8 @@
  *  - Keine Mahnstufe, keine Gebühr, keine Buchungssperre: Der Lauf hat die Art ABSCHLUSS, seine Posten tragen Stufe 0.
  *  - Nur von Hand aus der App, nie automatisch. Der Versand läuft im Hintergrund weiter (je Person einige Sekunden wegen Paperless);
  *    die Oberfläche fragt den Lauf ab. Unmittelbar vor jeder E-Mail wird der Zahlungsstand erneut geprüft.
- *  - Link je Rechnung: Freigabelink auf das Paperless-Dokument (30 Tage, ohne Anmeldung). Ohne Dokument liegt die Rechnung als PDF bei.
+ *  - Link je Rechnung: der vorhandene Freigabelink des Paperless-Dokuments (aus dem Rechnungsversand, ohne Anmeldung), wenn er bis zur
+ *    Frist gilt; nur sonst ein neuer (30 Tage). Ohne Dokument liegt die Rechnung als PDF bei.
  */
 import { withChange } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -57,14 +58,18 @@ async function onlineLink(db: Db, schuldner: string, posten: OffenerPosten[]): P
   return z ? `${url}${PFAD_RECHNUNGEN}` : null;
 }
 
-/** neuer Freigabelink (volle Laufzeit) auf die jüngste Fassung in Paperless – null ohne Dokument, ohne externe Adresse oder bei Störung */
-async function dokumentLink(v: Verein, p: Pick<OffenerPosten, 'art' | 'nr'>): Promise<string | null> {
+/**
+ * Vorhandener Freigabelink auf die jüngste Fassung in Paperless, der mindestens bis zur Frist gilt; fehlt er, legt `anlegen` einen neuen an.
+ * null ohne Dokument, ohne externe Adresse, ohne passenden Link (nur ohne `anlegen`) oder bei Störung.
+ */
+async function dokumentLink(v: Verein, p: Pick<OffenerPosten, 'art' | 'nr'>, frist: string, anlegen: boolean): Promise<string | null> {
   if (!plAktiv(v)) return null;
   try {
     const pl = paperless(v);
     const id = await dokumentId(DB, p.art, p.nr);
     if (!id || !pl.freigabeExtern()) return null;
-    return await pl.freigabelinkAnlegen(await pl.neuesteVersion(id), LINK_TAGE);
+    const fassung = await pl.neuesteVersion(id);
+    return (await pl.freigabelinks(fassung, frist))[0] ?? (anlegen ? await pl.freigabelinkAnlegen(fassung, LINK_TAGE) : null);
   } catch { return null; }
 }
 
@@ -113,16 +118,18 @@ function pruefen(t: AbschlussText, heute: string) {
   mailtextPruefen(ABSCHLUSS_TEXT, t);
 }
 
-/** E-Mail an eine Person, wie sie hinausginge – die Links entstehen erst beim Senden */
+/** E-Mail an eine Person, wie sie hinausginge – mit den vorhandenen Links; fehlende entstehen erst beim Senden */
 export async function abschlussVorschau(t: AbschlussText & { schuldner: string }, heute = heuteIso()): Promise<MailVorlage> {
   pruefen(t, heute);
   const v = await vereinLesen(DB);
   const p = (await personenLesen(DB, v, heute)).find((x) => x.schuldner === t.schuldner);
   if (!p?.posten.length) throw new BusinessError('Diese Person hat keine offenen Rechnungen mehr.', 404);
   const mitDokument = new Set<string>();
+  const links = new Map<string, string>();
+  for (const x of p.posten) { const l = await dokumentLink(v, x, t.frist, false); if (l) links.set(x.nr, l); }
   if (plAktiv(v) && paperless(v).freigabeExtern()) for (const x of p.posten) if (await dokumentId(DB, x.art, x.nr)) mitDokument.add(x.nr);
   const w = abschlussWerte(v, (await kontaktVon(DB, p.schuldner))?.vorname ?? '', p.posten, t.frist, {
-    links: new Map(), ohneLink: (nr) => (mitDokument.has(nr) ? '[Link zur Rechnung – wird beim Senden erzeugt]' : '(liegt als PDF bei)'), online: await onlineLink(DB, p.schuldner, p.posten),
+    links, ohneLink: (nr) => (mitDokument.has(nr) ? '[Link zur Rechnung – wird beim Senden erzeugt]' : '(liegt als PDF bei)'), online: await onlineLink(DB, p.schuldner, p.posten),
   });
   return { betreff: fuellen(t.betreff, w), text: fuellen(t.text, w) };
 }
@@ -198,7 +205,7 @@ async function personSenden(laufId: number, person: Person, o: AbschlussText & {
 
     const cfg = await cfgLesen(DB);
     const links = new Map<string, string>();
-    for (const p of offen) { const l = await dokumentLink(v, p); if (l) links.set(p.nr, l); }
+    for (const p of offen) { const l = await dokumentLink(v, p, o.frist, true); if (l) links.set(p.nr, l); }
     // Rechnungen ohne Link liegen immer bei, die übrigen nach der Einstellung „als PDF beilegen“
     const anhaenge: MailAnhang[] = [];
     const beigelegt = new Set<string>();

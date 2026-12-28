@@ -562,13 +562,14 @@ export class Paperless {
     return this.urls.includes(basis) || basis === this.freigabeExtern();
   }
 
-  /** Freigabelinks eines Dokuments, jüngster zuerst; abgelaufene werden ausgelassen */
-  async freigabelinks(id: number): Promise<string[]> {
+  /** Freigabelinks eines Dokuments, jüngster zuerst; abgelaufene werden ausgelassen, mit `bis` (JJJJ-MM-TT) auch solche, die vor dem Ende dieses Tages ablaufen */
+  async freigabelinks(id: number, bis?: string): Promise<string[]> {
     const base = await this.freigabeBasis();
     const r = await this.json<{ slug: string; expiration: string | null; created: string }[]>('GET', `api/documents/${id}/share_links/`);
-    const now = Date.now();
+    // Links laufen um 23:59:59 der Paperless-Zeitzone ab – 21:00 UTC lässt MEZ, MESZ und UTC gelten
+    const ab = Math.max(Date.now(), bis ? Date.parse(`${bis}T21:00:00Z`) : 0);
     return (r ?? [])
-      .filter((l) => !l.expiration || Date.parse(l.expiration) > now)
+      .filter((l) => !l.expiration || Date.parse(l.expiration) > ab)
       .sort((a, b) => b.created.localeCompare(a.created))
       .map((l) => `${base}/share/${l.slug}`);
   }
