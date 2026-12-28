@@ -82,7 +82,7 @@
   .portal-az__zeile { grid-template-columns: auto minmax(0, 1fr) auto; grid-auto-flow: row; padding-left: 2rem; }
   .portal-az__zeile > .portal-az__datum { grid-column: 2; }
   .portal-az__zeile > .portal-az__betrag { grid-column: 3; grid-row: 1; }
-  .portal-az__zeile > .portal-az__zeit, .portal-az__zeile > .portal-az__platz, .portal-az__zeile > .portal-az__art { grid-column: 2 / -1; display: inline; }
+  .portal-az__zeile > .portal-az__zeit, .portal-az__zeile > .portal-az__platz, .portal-az__zeile > .portal-az__art { grid-column: 2 / -1; }
   .portal-az__zeile > .portal-az__hinweis { grid-column: 2 / -1; }
   .portal-az__leiste-rechts { margin-left: 0; }
 }
