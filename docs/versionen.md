@@ -8,7 +8,8 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.8](#version-08-in-arbeit) (in Arbeit) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 1 | 0 | 0 |
+| [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
@@ -17,7 +18,19 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 | [0.2](#version-02) | 09.11.2026 – 15.11.2026 | KW 46 | 306 | 40 | 25 |
 | [0.1](#version-01) | 07.11.2026 – 08.11.2026 | KW 45 | 93 | 2 | 29 |
 
-## Version 0.8 (in Arbeit)
+## Version 0.9 (in Arbeit)
+
+28.12.2026 – 28.12.2026 · KW 53 · 1 Änderungen
+
+Schwerpunkte: TC Oberthal 1
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 28.12.2026 [#1062](https://github.com/lautor80/Homeprojekt/pull/1062) SumUp-Gebühr: Thekenauszahlung nachträglich korrigierbar, Rückfrage bei zu hoher Gebühr
+
+## Version 0.8
 
 21.12.2026 – 27.12.2026 · KW 52 · 147 Änderungen
 
