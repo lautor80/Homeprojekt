@@ -82,8 +82,8 @@ Druckschlag als gut, lange sichere Bälle bekamen „Geht besser“ oder „Fals
 
 | Prüfung | vorher | geeicht |
 |---|---|---|
-| Zusammenhang Bewertung und gewonnene Punkte (Korrelation in der Lage) | 0,45 | 0,73 |
-| gewonnene Punkte, wenn man der Empfehlung folgt | 39,7 % | 45,8 % |
+| Zusammenhang Bewertung und gewonnene Punkte (Korrelation in der Lage) | 0,45 | 0,72 |
+| gewonnene Punkte, wenn man der Empfehlung folgt | 39,7 % | 45,4 % |
 
 - Lang durch die Mitte zählt mehr; Stopp und Nachrücken zählen mehr aus dem Feld heraus und weniger von hinten.
 - Die Zuschläge für Stopp und Netz sind bewusst kleiner als gemessen, damit der lange Ball beim Angriff eine gute Wahl bleibt.
