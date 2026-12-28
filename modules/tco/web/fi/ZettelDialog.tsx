@@ -287,6 +287,7 @@ export function ZettelDialog({ open, konto, konten, onClose, onUebernehmen }: {
                   <CheckBox text={`Clubhauseinnahme über dieselbe Summe mit anlegen (Konto ${vorgaben?.einnahmenKonto ?? ''})`} wrappingType="Normal" checked={einnahme} onChange={(e) => setEinnahme(e.target.checked)} />
                   {einnahme && <span className="fi-zettel__summenfeld"><Label>zusätzlich bar abgegeben</Label><BetragFeld name="Zusätzlich bar abgegeben" wert={bar} placeholder="0,00" onWert={setBar} /></span>}
                 </div>
+                {doks.length > 0 && <Label wrappingType="Normal">Nach dem Buchen setzt das Portal eine Kassenaufstellung im Vereinslayout als Seite 1 vor Dokument {doks[0]} (neue Version in Paperless): Einnahmen und Ausgaben je Anlass und Gegenkonto.</Label>}
               </section>
             </div>
           </div>

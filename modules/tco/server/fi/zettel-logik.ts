@@ -6,6 +6,7 @@
  *  - Je Zettel wird die Summe der Positionen mit der geschriebenen Summe verglichen; passt eine zweite Lesart, wird sie vorgeschlagen.
  *  - Zeilen ohne Betrag, aber mit Anzahl (Strichliste, „4x“) werden ausgerechnet: mit dem Einzelpreis vom Zettel, sonst mit der
  *    Preisliste des Clubhauses zum Datum der Zeile. Stimmt damit die Zettelsumme, gilt der Betrag als geprüft.
+ *  - Nach dem Buchen entsteht daraus die Kassenaufstellung im Vereinslayout (fi/zettel-aufstellung.ts).
  *  - Gebucht wird hier nichts: Ergebnis sind Zeilen für den Dialog „Manuelle Buchung“, dort prüft und bucht der Kassenwart.
  */
 import { betragLesen, betragText, runden } from '../../../../server/src/zahlen.js';
@@ -248,21 +249,47 @@ export function lesartVorschlag(z: Zettel): { zeile: string; betrag: number } | 
   return !treffer.length && leer.length === 1 && d > 0 ? { zeile: leer[0].id, betrag: d } : null;
 }
 
+/** `einzel` ist der Zettel, zu dem der Betrag gehört: ein Einzelzettel oder ein weiterer Summenzettel (Zwischenaufstellung) */
 export interface SummenTreffer { zettel: string; zeile: string; betrag: number; einzel: string | null }
-/** Beträge der Summenzettel den Einzelzetteln zuordnen, jeder Einzelzettel höchstens einmal */
+const gesamt = (z: Zettel) => z.summe ?? zettelSumme(z);
+/**
+ * Beträge der Summenzettel zuordnen: je Summenzettel jeder Zettel höchstens einmal. Ein Betrag kann auch die Summe eines anderen
+ * Summenzettels sein („Vorstandssitzungen gem. Aufstellung“). Derselbe Einzelzettel darf auf mehreren Summenzetteln stehen –
+ * wer zweimal zusammenrechnet, hat nicht zweimal ausgegeben.
+ */
 export function summenAbgleich(zettel: Zettel[]): { treffer: SummenTreffer[]; ohneSumme: string[] } {
   const einzel = zettel.filter((z) => z.art === 'einzel');
-  const frei = new Set(einzel.map((z) => z.id));
+  const summen = zettel.filter((z) => z.art === 'summe');
+  const erfasst = new Set<string>();
   const treffer: SummenTreffer[] = [];
-  for (const s of zettel.filter((z) => z.art === 'summe')) {
+  for (const s of summen) {
+    const frei = new Set(zettel.filter((z) => z !== s).map((z) => z.id));
+    const kann = (z: Zettel) => frei.has(z.id);
     for (const x of positionen(s)) {
       if (x.betrag === null) continue;
-      const passend = einzel.find((z) => frei.has(z.id) && z.summe === x.betrag) ?? einzel.find((z) => frei.has(z.id) && zettelSumme(z) === x.betrag);
-      if (passend) frei.delete(passend.id);
+      const passend = einzel.find((z) => kann(z) && z.summe === x.betrag) ?? einzel.find((z) => kann(z) && zettelSumme(z) === x.betrag)
+        ?? summen.find((z) => kann(z) && positionen(z).length > 0 && gesamt(z) === x.betrag);
+      if (passend) { frei.delete(passend.id); erfasst.add(passend.id); }
       treffer.push({ zettel: s.id, zeile: x.id, betrag: x.betrag, einzel: passend?.id ?? null });
     }
   }
-  return { treffer, ohneSumme: treffer.length ? [...frei] : [] };
+  return { treffer, ohneSumme: treffer.length ? einzel.filter((z) => !erfasst.has(z.id)).map((z) => z.id) : [] };
+}
+
+/**
+ * Gruppen für die Aufstellung: Einzelzettel, die ein Summenzettel zusammenrechnet, dessen Summe wiederum auf einem anderen
+ * Summenzettel steht, gehören zusammen (Einzelzettel → Titel der Zwischenaufstellung).
+ */
+export function zettelGruppen(zettel: Zettel[]): Map<string, string> {
+  const { treffer } = summenAbgleich(zettel);
+  const art = new Map(zettel.map((z) => [z.id, z]));
+  const gruppen = new Map<string, string>();
+  for (const t of treffer) {
+    const zwischen = t.einzel ? art.get(t.einzel) : null;
+    if (zwischen?.art !== 'summe') continue;
+    for (const m of treffer) if (m.zettel === zwischen.id && m.einzel && art.get(m.einzel)?.art === 'einzel' && !gruppen.has(m.einzel)) gruppen.set(m.einzel, zwischen.titel);
+  }
+  return gruppen;
 }
 
 /** was vor dem Übernehmen noch zu klären ist */
@@ -285,7 +312,11 @@ export function offeneStellen(zettel: Zettel[]): { zettel: string; zeile: string
   return offen;
 }
 
-export interface ZettelBuchung { datum: string; text: string; notiz: string; positionen: { konto: string; betrag: number; text: string }[] }
+export interface ZettelBuchung {
+  datum: string; text: string; notiz: string; positionen: { konto: string; betrag: number; text: string }[];
+  /** Zwischenaufstellung, zu der der Zettel gehört – in der Kassenaufstellung eine gemeinsame Zeile; '' = keine */
+  gruppe: string;
+}
 const kurzDatum = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 
 /** Buchungen für den Dialog „Manuelle Buchung“: Auslagen negativ, dazu auf Wunsch die Clubhauseinnahme über dieselbe Summe */
@@ -297,21 +328,23 @@ export function buchungenBilden(zettel: Zettel[], o: {
   const aus: ZettelBuchung[] = [];
   let summe = 0;
   const einzel = zettel.filter((z) => z.art === 'einzel' && positionen(z).length);
+  const gruppen = zettelGruppen(zettel);
   for (const z of einzel) {
     const pos = positionen(z);
+    const gruppe = gruppen.get(z.id) ?? '';
     summe += zettelSumme(z);
     if (o.je === 'zeile') {
-      for (const x of pos) aus.push({ datum: x.datum ?? o.datum, text: x.text.slice(0, 60), notiz: '', positionen: [{ konto: x.konto, betrag: -(x.betrag ?? 0), text: '' }] });
+      for (const x of pos) aus.push({ datum: x.datum ?? o.datum, text: x.text.slice(0, 60), notiz: '', gruppe, positionen: [{ konto: x.konto, betrag: -(x.betrag ?? 0), text: '' }] });
       continue;
     }
     // Datum der Zeile bleibt im Text sichtbar, weil der ganze Zettel ein Buchungsdatum bekommt
     const mitDatum = (x: ZettelZeile) => (x.datum ? `${x.text.slice(0, 53)} ${kurzDatum(x.datum)}` : x.text).trim();
-    aus.push({ datum: o.datum, text: (pos.length === 1 ? mitDatum(pos[0]) : `Auslagen ${z.titel}`).slice(0, 60), notiz: '',
+    aus.push({ datum: o.datum, text: (pos.length === 1 ? mitDatum(pos[0]) : `Auslagen ${z.titel}`).slice(0, 60), notiz: '', gruppe,
       positionen: pos.map((x) => ({ konto: x.konto, betrag: -(x.betrag ?? 0), text: pos.length === 1 ? '' : mitDatum(x) })) });
   }
   const gesamt = runden(summe + (o.einnahme?.bar ?? 0));
   if (o.einnahme && gesamt > 0) {
-    aus.push({ datum: o.datum, text: 'Clubhauseinnahmen', positionen: [{ konto: o.einnahme.konto, betrag: gesamt, text: '' }],
+    aus.push({ datum: o.datum, text: 'Clubhauseinnahmen', gruppe: '', positionen: [{ konto: o.einnahme.konto, betrag: gesamt, text: '' }],
       notiz: `Verrechnung mit ${einzel.length === 1 ? 'einem Auslagenzettel' : `${einzel.length} Auslagenzetteln`} (${betragText(runden(summe))} €)${o.einnahme.bar ? `, zusätzlich bar ${betragText(o.einnahme.bar)} €` : ''}` });
   }
   return aus;

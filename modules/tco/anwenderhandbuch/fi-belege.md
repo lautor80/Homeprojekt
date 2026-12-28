@@ -427,7 +427,7 @@ Handschriftliche Auslagenzettel musst du nicht abtippen. Du fotografierst sie, d
 - **Ausgerechnet**: Steht auf dem Zettel nur eine Strichliste oder Stückzahl ohne Betrag, rechnet das Portal: Anzahl mal Einzelpreis. Der Preis kommt vom Zettel, sonst aus der Preisliste des Clubhauses zum Datum der Zeile. Unter der Zeile steht die Rechnung, z. B. „4 × 2,60 € laut Preisliste (Weizen 0,5 l)“. Stimmt damit die Zettelsumme, ist nichts zu tun. Sonst vergleichst du und klickst auf **… stimmt so**.
 - **Nicht übernommen**: Durchgestrichene Zeilen, Zwischensummen und Zeilen ohne Betrag stehen bei ihrem Zettel, eingeklappt unter **Nicht übernommen (Anzahl)**. Aufgeklappt siehst du den Grund und wozu die Zeile gehören könnte, z. B. „könnte die fehlenden 14,50 € zur Zettelsumme sein“. **Doch übernehmen** holt sie zurück.
 
-**Summenzettel** rechnen nur andere Zettel zusammen und werden nie gebucht. Das Portal vergleicht jeden Betrag mit den Einzelzetteln. Fehlt einer, wählst du **Zettel nachreichen**, **Als Position aufnehmen** oder **Nicht buchen**. Hat die KI die Art verwechselt, stellst du sie oben am Zettel um.
+**Summenzettel** rechnen nur andere Zettel zusammen und werden nie gebucht. Das Portal vergleicht jeden Betrag mit den Einzelzetteln. Fehlt einer, wählst du **Zettel nachreichen**, **Als Position aufnehmen** oder **Nicht buchen**. Steht dieselbe Auslage auf zwei Summenzetteln, zählt sie auf beiden als geklärt. Ist ein Betrag die Summe eines anderen Summenzettels, steht dort „gehört zu …“ mit dessen Namen. Hat die KI die Art verwechselt, stellst du sie oben am Zettel um.
 
 ![Summenzettel als Kontrolle: zwei Beträge stimmen, zu einem fehlt der Einzelzettel (Testdaten)](bilder/fi-zettel-summenzettel.png)
 
@@ -438,6 +438,17 @@ Handschriftliche Auslagenzettel musst du nicht abtippen. Du fotografierst sie, d
 - **Clubhauseinnahme über dieselbe Summe mit anlegen**: trägt die Gegenbuchung gleich mit ein. Die Kasse bleibt dadurch unverändert. Wurde zusätzlich Bargeld abgegeben, trage es unter **zusätzlich bar abgegeben** ein. Das Feld darf leer bleiben.
 
 ![Ergebnis in der manuellen Buchung: ein Beleg je Zettel mit Positionen, das Dokument hängt an jeder Buchung (Testdaten)](bilder/fi-zettel-buchungen.png)
+
+**Kassenaufstellung**
+
+Mit **Erfasste Buchungen buchen** entsteht bei jedem Durchlauf eine **Kassenaufstellung im Vereinslayout**. Sie wird als Seite 1 vor das Dokument in Paperless gesetzt und dort als **neue Version** abgelegt; die bisherige Version bleibt erhalten.
+
+- Oben stehen die **Einnahmen** (die Clubhauseinnahme), darunter die **Ausgaben**, jeweils mit Gegenkonto und Betrag, am Ende die Summen und die Veränderung der Kasse.
+- Ein Zettel mit einem Anlass, z. B. das Vereinsfrühstück, steht mit seiner Summe in einer Zeile je Gegenkonto. Einzelne Anschaffungen stehen mit ihrem Zweck, z. B. „Boxen für Spüle“.
+- Rechnet ein Summenzettel mehrere Zettel zusammen und steht seine Summe auf einem weiteren Summenzettel (z. B. „Vorstandssitzungen gem. Aufstellung“), stehen diese Zettel gemeinsam in einer Zeile.
+- Grundlage ist, was du gebucht hast. Änderst du im Dialog **Manuelle Buchung** Text, Betrag oder Gegenkonto, steht es so in der Aufstellung.
+- Buchst du später weitere Zettel zum selben Dokument, ersetzt die neue Aufstellung die alte Seite 1. Sie zeigt dann die Buchungen dieses Durchlaufs.
+- Bei mehreren Dokumenten kommt die Aufstellung an das erste. Aus **Text einfügen** ohne Dokument entsteht keine.
 
 Das **Gegenkonto** schlägt das Portal aus deinen früheren Buchungen an der Kasse vor. Findet es nichts, bleibt das Feld leer und du wählst es selbst. Hängt das Dokument schon an einer Buchung, warnt dich das Portal, damit du nichts doppelt buchst.
 
