@@ -396,3 +396,7 @@ export function neuerSpieler(name: string): TourSpieler {
   };
 }
 export { zufall };
+
+/** So viele Tage nach Spielbeginn lässt sich ein Spiel ansehen; das Ergebnis bleibt danach dauerhaft stehen */
+export const ANSEHEN_TAGE = 2;
+export const ansehbar = (termin: string | Date, jetzt: Date = new Date()): boolean => jetzt.getTime() - new Date(termin).getTime() < ANSEHEN_TAGE * 86400000;

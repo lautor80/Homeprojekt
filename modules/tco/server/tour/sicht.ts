@@ -1,4 +1,4 @@
-import { RUNDEN_NAME, cpuAussehen, feldGroesse, staerke, staerkeCpu, sterne, turnierDerWoche, type Aussehen, type Kategorie, type TourSpieler } from '../../web/tennis/tour/regeln.js';
+import { RUNDEN_NAME, ansehbar, cpuAussehen, feldGroesse, staerke, staerkeCpu, sterne, turnierDerWoche, type Aussehen, type Kategorie, type TourSpieler } from '../../web/tennis/tour/regeln.js';
 import { MOTOR_VERSION, type DuellErgebnis, type DuellOpt } from '../../web/tennis/tour/duell.js';
 import type { PlanId, Profil } from '../../web/tennis/logik/spieler.js';
 import { DB, type Db } from '../verein.js';
@@ -158,8 +158,8 @@ function forderungsTurnier(g: Zeile, jetzt: Date): TurnierKurz {
 
 /**
  * Ein Spiel zum Zuschauen: Eingaben des Duells ab Spielbeginn, Ergebnis sobald gerechnet. `stand` zählt jedes Neurechnen
- * (Taktikwechsel); `nachspielbar` ist false, wenn das Spiel mit einer anderen Version des Motors gerechnet wurde – dann
- * gilt nur das gespeicherte Ergebnis.
+ * (Taktikwechsel); `nachspielbar` ist false, wenn das Spiel mit einer anderen Version des Motors gerechnet wurde oder
+ * länger als `ANSEHEN_TAGE` her ist (dann fehlt auch `duell`, gespeichert bleibt es) – dann gilt nur das gespeicherte Ergebnis.
  */
 export async function spielLesen(id: string, ich: string | null, jetzt: Date, db: Db = DB) {
   const [g] = await db`select ${spielFelder()} from tco.tour_spiele g where g.id = ${id}` as unknown as Zeile[];
@@ -167,7 +167,7 @@ export async function spielLesen(id: string, ich: string | null, jetzt: Date, db
   const [[turnier], { alle }] = g.turnier_id
     ? await Promise.all([turniereLesen({ id: g.turnier_id as string }, ich, jetzt, db), spieleRoh(g.turnier_id as string, db)])
     : [[{ ...forderungsTurnier(g, jetzt), runden: 1 }], { alle: new Map<string, Zeile>() }];
-  const k = spielKurz(g, alle, ich, jetzt), begonnen = (g.termin as Date) <= jetzt;
+  const k = spielKurz(g, alle, ich, jetzt), begonnen = (g.termin as Date) <= jetzt, zuAlt = k.status === 'fertig' && !ansehbar(g.termin as Date, jetzt);
   const ids = [k.a ? g.a_spieler : null, k.b ? g.b_spieler : null].filter(Boolean) as string[];
   const bilder = new Map((ids.length ? await db`select id::text as id, daten from tco.tour_spieler where id = any(${ids}::bigint[])` : [])
     .map((s) => [s.id as string, (s.daten as TourSpieler).aussehen]));
@@ -178,10 +178,10 @@ export async function spielLesen(id: string, ich: string | null, jetzt: Date, db
     id: k.id, turnier: t as TurnierKurz, runde: k.runde, termin: k.termin, status: k.status,
     namen: [k.a?.name ?? 'noch offen', k.b?.name ?? 'noch offen'] as [string, string],
     aussehen: [aussehen(g.a_spieler, k.a), aussehen(g.b_spieler, k.b)] as [Aussehen | null, Aussehen | null],
-    duell: begonnen ? (g.duell as DuellOpt | null) : null,
+    duell: begonnen && !zuAlt ? (g.duell as DuellOpt | null) : null,
     ergebnis: begonnen && g.status === 'fertig' ? (g.ergebnis as DuellErgebnis | null) : null,
     stand: g.stand as number,
-    nachspielbar: !begonnen || !g.duell || (g.duell as DuellOpt).version === MOTOR_VERSION,
+    nachspielbar: !zuAlt && (!begonnen || !g.duell || (g.duell as DuellOpt).version === MOTOR_VERSION),
     wechsel: wechselSicht(g, k, jetzt),
   };
 }

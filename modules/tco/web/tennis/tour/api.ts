@@ -42,7 +42,7 @@ export interface SpielVoll {
   id: string; turnier: TurnierKurz; runde: number; termin: string; status: SpielStatus; namen: [string, string];
   aussehen: [Aussehen | null, Aussehen | null]; /** erst ab Spielbeginn */ duell: DuellOpt | null; ergebnis: DuellErgebnis | null;
   /** zählt bei jedem Neurechnen hoch (Matchplan-Wechsel) */ stand: number;
-  /** false: mit einer älteren Fassung des Motors gerechnet – nur das gespeicherte Ergebnis zeigen */ nachspielbar: boolean;
+  /** false: mit einer älteren Fassung des Motors gerechnet oder länger als zwei Tage her – nur das gespeicherte Ergebnis zeigen */ nachspielbar: boolean;
   /** nur für das eigene laufende Spiel: Wechsel des Matchplans */ wechsel: SpielWechsel | null;
 }
 export interface SpielWechsel { /** so viele Wechsel sind noch übrig */ uebrig: number; /** false: keiner übrig oder das Spiel ist an der Live-Stelle schon vorbei */ moeglich: boolean; /** Plan, der gerade gilt */ plan: PlanId }
