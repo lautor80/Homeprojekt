@@ -75,7 +75,7 @@ test('Lücken: fehlende Nummern und Salden, die nicht anschließen', () => {
 });
 
 // ---------------------------------------------------------------- mit Datenbank und Paperless-Attrappe
-const mock = { uploads: 0, felder: '' };
+const mock = { uploads: 0, felder: '', patches: [] as { custom_fields?: { field: number; value: unknown }[] }[] };
 const server = http.createServer((req, res) => {
   const teile: Buffer[] = [];
   req.on('data', (c) => teile.push(c));
@@ -86,6 +86,8 @@ const server = http.createServer((req, res) => {
     const m = /task_id=task-(\d+)/.exec(u);
     if (m) return send(200, [{ status: 'SUCCESS', related_document: m[1] }]);
     if (u.startsWith('/api/document_types/')) return send(200, { results: [{ id: 7, name: 'Kontoauszug' }], next: null });
+    if (u.startsWith('/api/custom_fields/')) return send(200, { results: [{ id: 4, name: 'SAP', data_type: 'boolean' }], next: null });
+    if (/^\/api\/documents\/\d+\/$/.test(u) && req.method === 'PATCH') { mock.patches.push(JSON.parse(Buffer.concat(teile).toString('utf8'))); return send(200, {}); }
     if (/^\/api\/documents\/\d+\/$/.test(u)) return send(200, { id: 701, title: '', custom_fields: [], versions: [] });
     if (/^\/api\/documents\/\d+\/notes\//.test(u)) return send(200, []);
     if (req.method === 'POST') return send(201, { id: 50, name: 'neu' });
@@ -183,6 +185,8 @@ test('Hineinziehen: erkennen, prüfen, ablegen, Übersicht; doppelt geht nicht',
   r = await call('POST', `${F}/auszuege/ablegen`, { datei: 'x.pdf', inhalt, konto: '1200', zuordnung });
   assert.deepEqual([r.status, r.body.zugeordnet, r.body.dok, mock.uploads], [200, 5, 701, 1], JSON.stringify(r.body));
   assert.match(mock.felder, /Kontoauszug 2026\/1 Giro/);
+  // der Auszug wartet nicht auf eine Buchung: in Paperless sofort „SAP“ = true
+  assert.ok(mock.patches.some((p) => p.custom_fields?.some((f) => f.field === 4 && f.value === true)), 'SAP = true am Kontoauszug');
   assert.equal((await sql`select iban from tco.fibankiban where konto = '1200'`)[0].iban, IBAN);
   assert.equal((await call('GET', `${F}/buchung/8`)).body.auszuege[0].nummer, 1);
   let l = (await call('GET', `${F}/auszuege`)).body;

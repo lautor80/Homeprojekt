@@ -11,6 +11,7 @@ import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js'
 import { addTage, dat, heute } from '../format.js';
 import { K } from '../paperless-kontexte.js';
 import { liste, paperless, type Db, type Verein } from '../verein.js';
+import { sapErledigt, sapErledigtSetzen } from './belege.js';
 import { belegeZuordnen } from './buchen.js';
 import { auszugLesen, zuordnen, type Auszug, type AuszugZeile, type Kandidat, type Posten, type Treffer } from './auszug-lesen.js';
 
@@ -129,15 +130,15 @@ export async function auszugAblegen(v: Verein, a: Auszug, konto: string, kontoNa
   const datei = `Kontoauszug_${a.iban}_${a.jahr}_${String(a.nummer).padStart(3, '0')}.pdf`;
   const pl = paperless(v);
   const da = await pl.dokumentMitPruefsumme(createHash('md5').update(pdf).digest('hex')).catch(() => null);
-  if (da) return { id: da, warnungen: [], schonDa: true };
+  if (da) return { id: da, warnungen: await sapErledigtSetzen(v, da), schonDa: true };
   try {
     const r = await kontextAblegen(pl, K.fiKontoauszug, 'tco', {
       iban: a.iban, konto: kontoName || konto, nummer: a.nummer, jahr: a.jahr, von: a.von, bis: a.bis, fi_belegpfad: liste(v.fi_beleg_pfad)[0] ?? '', heute: heute(), benutzer: wer,
-    }, pdf, datei, { mime: 'application/pdf', benutzer: wer, nachlauf: { fertig: async (n) => spaeter(n.id), fehler: (e) => console.error(`Kontoauszug ${auszugNr(a)}: ${(e as Error).message}`) } });
+    }, pdf, datei, { mime: 'application/pdf', benutzer: wer, ueberschreiben: sapErledigt(v), nachlauf: { fertig: async (n) => spaeter(n.id), fehler: (e) => console.error(`Kontoauszug ${auszugNr(a)}: ${(e as Error).message}`) } });
     return { id: r.id, warnungen: r.warnungen, schonDa: false };
   } catch (e) {
     const da = /duplicate[^#]*#(\d+)/i.exec((e as Error).message);
-    if (da) return { id: Number(da[1]), warnungen: [], schonDa: true };
+    if (da) return { id: Number(da[1]), warnungen: await sapErledigtSetzen(v, Number(da[1])), schonDa: true };
     throw e;
   }
 }

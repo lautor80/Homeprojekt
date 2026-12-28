@@ -55,7 +55,7 @@ export const K = {
   },
   fiKontoauszug: {
     id: 'fi.kontoauszug', erzeugt: true, text: 'Kontoauszug (PDF hineingezogen oder von der Bank abgerufen, FI-Belege)',
-    beschreibung: 'PDF-Kontoauszüge, die in den FI-Belegen hineingezogen werden oder die der Bankabruf (Bankimport „Von der Bank abrufen“ bzw. Job „Kontoumsätze abrufen“) von der Bank holt. Eigener Dokumenttyp, damit sie nicht als offene FI-Belege im Bankimport erscheinen.',
+    beschreibung: 'PDF-Kontoauszüge, die in den FI-Belegen hineingezogen werden oder die der Bankabruf (Bankimport „Von der Bank abrufen“ bzw. Job „Kontoumsätze abrufen“) von der Bank holt. Eigener Dokumenttyp, damit sie nicht als offene FI-Belege im Bankimport erscheinen; das SAP-Kennzeichen setzt das Portal bei der Ablage selbst.',
     platzhalter: [{ name: 'iban', text: 'IBAN des Kontos', beispiel: 'DE02120300000000202051' }, { name: 'konto', text: 'Kontobezeichnung der Bank', beispiel: 'Girokonto' },
       { name: 'nummer', text: 'Auszugsnummer', beispiel: 12 }, { name: 'jahr', text: 'Jahr des Auszugs', beispiel: 2026 },
       { name: 'von', text: 'Zeitraum von', beispiel: '2026-11-01' }, { name: 'bis', text: 'Zeitraum bis (sonst Abrufdatum)', beispiel: '2026-11-30' },
@@ -64,7 +64,7 @@ export const K = {
   },
   fiKassensturz: {
     id: 'fi.kassensturz', erzeugt: true, text: 'Kassensturz (Protokoll der Kassenzählung, FI-Belege)',
-    beschreibung: 'PDF, das beim Speichern eines Kassensturzes entsteht. Eigener Dokumenttyp, damit es nicht als offener FI-Beleg im Bankimport erscheint; „Differenz buchen“ verknüpft es mit der Differenzbuchung.',
+    beschreibung: 'PDF, das beim Speichern eines Kassensturzes entsteht. Eigener Dokumenttyp, damit es nicht als offener FI-Beleg im Bankimport erscheint; das SAP-Kennzeichen setzt das Portal bei der Ablage selbst. „Differenz buchen“ verknüpft es mit der Differenzbuchung.',
     platzhalter: [{ name: 'konto', text: 'Kassenkonto', beispiel: '1000' }, { name: 'stichtag', text: 'Stichtag', beispiel: '2026-12-21' },
       { name: 'gezaehlt', text: 'gezähltes Bargeld', beispiel: 241 }, { name: 'differenz', text: 'Differenz zum Buchbestand', beispiel: -0.55 },
       { name: 'nr', text: 'Protokollnummer', beispiel: 7 }, { name: 'fi_belegpfad', text: 'FI-Speicherpfad aus den Stammdaten', beispiel: 'Buchhaltung' }, PH.heute, PH.benutzer, PH_DOKID],

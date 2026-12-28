@@ -1,5 +1,6 @@
 import type { Verein } from '../verein.js';
-import { liste, paperless } from '../verein.js';
+import { liste, paperless, type Db } from '../verein.js';
+import type { Zuordnung } from '../../../../server/src/lib/paperless-mapping.js';
 
 /** Paperless-Belege für FI (GET_UNASSIGNEDDOCUMENTS, UPDATE_CUSTOM_FIELDS) */
 
@@ -76,10 +77,36 @@ export async function zuordnungMelden(v: Verein, doks: number[], internenr: stri
   return warn;
 }
 
-/** Zuordnung aufgehoben: ist der Beleg keiner Buchung mehr zugeordnet, Felder in Paperless leeren */
-export async function zuordnungLoesen(v: Verein, dok: number): Promise<string[]> {
+/**
+ * Dokumente, die nie auf eine Buchung warten (Kontoauszug, Kassensturz, Schlüsselbeleg): Feld „SAP“ schon bei der Ablage = true,
+ * sonst stünden sie in Paperless dauerhaft unter „Nicht zugeordnete SAP Belege“. Für `ueberschreiben` von kontextAblegen/-Aktualisieren.
+ */
+export function sapErledigt(v: Verein): Partial<Zuordnung> {
+  return v.fi_feld_sap ? { customFields: { [v.fi_feld_sap]: true as never } } : {};
+}
+
+/** „SAP“ = true an einem schon vorhandenen Dokument nachtragen (z. B. Auszug lag schon in Paperless) */
+export async function sapErledigtSetzen(v: Verein, dok: number): Promise<string[]> {
+  if (!v.fi_feld_sap) return [];
   try {
-    return await paperless(v).metadatenSetzen(dok, { customFields: { [v.fi_feld_beleg]: null, [v.fi_feld_sap]: null } });
+    return (await paperless(v).metadatenSetzen(dok, { customFields: { [v.fi_feld_sap]: true as never } })).map((w) => `Beleg ${dok}: ${w}`);
+  } catch (e) {
+    return [`Paperless-Update für Beleg ${dok} fehlgeschlagen: ${(e as Error).message}`];
+  }
+}
+
+/** Gehört das Dokument zu einem Auszug, Kassensturz oder Schlüsselvorgang? Dann bleibt „SAP“ auch ohne Buchung gesetzt. */
+export async function ohneBuchungErledigt(db: Db, dok: number): Promise<boolean> {
+  const [r] = await db`select 1 as da where exists (select 1 from tco.bank_auszug where doc_id = ${dok})
+                          or exists (select 1 from tco.fikassensturz where doc_id = ${dok})
+                          or exists (select 1 from tco.schluessel_vorgang where doc_id = ${dok})`;
+  return !!r;
+}
+
+/** Zuordnung aufgehoben: ist der Beleg keiner Buchung mehr zugeordnet, Felder in Paperless leeren (`sapBehalten`: nur die Belegnummer) */
+export async function zuordnungLoesen(v: Verein, dok: number, sapBehalten = false): Promise<string[]> {
+  try {
+    return await paperless(v).metadatenSetzen(dok, { customFields: sapBehalten ? { [v.fi_feld_beleg]: null } : { [v.fi_feld_beleg]: null, [v.fi_feld_sap]: null } });
   } catch (e) {
     return [`Paperless-Update für Beleg ${dok} fehlgeschlagen: ${(e as Error).message}`];
   }

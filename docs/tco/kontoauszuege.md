@@ -8,7 +8,7 @@ Stand 24.12.2026. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach P
 | Ablage, Zuordnung, Übersicht | `fi/auszug.ts`, `fi/auszug-routes.ts` (`/fi/auszuege…`) |
 | Tabellen (Migration 262) | `tco.bank_auszug` (aus 249, erweitert), `tco.bank_auszug_zeile`, `tco.bank_auszug_buchung` (Änderungsbeleg `FIBELEG`) |
 | Oberfläche | `web/fi/FiAuszuege.tsx` (Dialog, hängt an der Seite), `web/fi/auszug.ts` (Öffnen von überall), `fiBelegZiel` |
-| Paperless | Kontext `fi.kontoauszug`, Dokumenttyp „Kontoauszug“ |
+| Paperless | Kontext `fi.kontoauszug`, Dokumenttyp „Kontoauszug“; Feld „SAP“ = true schon bei der Ablage (Hineinziehen und Bankabruf) |
 
 ## Regeln
 
