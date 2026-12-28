@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
-  buchungenBilden, datumLesen, differenz, kontoAusVorbild, lesartVorschlag, offeneStellen, summenAbgleich, zettelAnhaengen, zettelAusSumme,
-  zettelAusText, zettelBereinigen, zettelSumme, type Zettel,
+  buchungenBilden, datumLesen, differenz, koennteGehoeren, kontoAusVorbild, lesartVorschlag, nichtUebernommen, offeneStellen, preisAusListe, summenAbgleich,
+  zettelAnhaengen, zettelAusSumme, zettelAusText, zettelBereinigen, zettelSumme, type Preis, type Zettel,
 } from '../../modules/tco/server/fi/zettel-logik.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -109,6 +109,63 @@ test('Buchungen: je Zettel oder je Zeile, Auslagen negativ, Clubhauseinnahme üb
   assert.equal(c[4].positionen[0].betrag, 174.25);
   assert.match(c[4].notiz, /zusätzlich bar 100,00 €/);
   assert.equal(buchungenBilden(l, { je: 'zettel', datum: H, einnahme: null }).length, 2);
+});
+
+const PREISE: Preis[] = [
+  { text: 'Weizen 0,5 l', preis: 2.4, ab: '2020-01-01', bis: '2025-12-31' }, { text: 'Weizen 0,5 l', preis: 2.6, ab: '2026-01-01', bis: '9999-12-31' },
+  { text: 'Sprudel groß', preis: 2.5, ab: '2020-01-01', bis: '9999-12-31' }, { text: 'Sprudel klein', preis: 1.5, ab: '2020-01-01', bis: '9999-12-31' },
+  { text: 'Cola', preis: 1.3, ab: '2020-01-01', bis: '9999-12-31' }, { text: 'Cola light', preis: 1.3, ab: '2020-01-01', bis: '9999-12-31' },
+];
+const strich = (text: string, anzahl: number | null, mehr: object = {}) => z(text, null, { status: 'ohne_betrag', anzahl, einzelpreis: null, ...mehr });
+const strichliste = (summe: number | null, zeilen: object[]) => zettelBereinigen({ zettel: [{ dokument: 1, seite: 1, art: 'einzel', titel: 'Arbeitseinsatz', summe, zeilen }] },
+  { heute: H, konten: new Set(['4650']), vorbilder: [], preise: PREISE })[0];
+
+test('Preisliste: Preis zum Stichtag, mehrdeutige Treffer ergeben keinen Vorschlag', () => {
+  assert.deepEqual(preisAusListe('Weizen', '2025-10-12', PREISE), { preis: 2.4, produkt: 'Weizen 0,5 l' });
+  assert.equal(preisAusListe('Weizen (Strichliste)', '2026-10-11', PREISE)?.preis, 2.6);
+  assert.equal(preisAusListe('Sprudel groß', H, PREISE)?.preis, 2.5);
+  assert.equal(preisAusListe('Sprudel', H, PREISE), null, 'groß oder klein?');
+  assert.equal(preisAusListe('Cola', H, PREISE)?.preis, 1.3, 'gleicher Preis ist eindeutig genug');
+  assert.equal(preisAusListe('Snickers', H, PREISE), null);
+  assert.equal(preisAusListe('Weizen', '2019-06-01', PREISE), null, 'vor dem ersten Preisstand');
+});
+
+test('Strichliste: Anzahl × Preis vom Zettel oder aus der Preisliste; die Zettelsumme bestätigt die Rechnung', () => {
+  // Preis steht dabei (4 × 2,60) bzw. kommt aus der Preisliste zum Datum der Zeile (Sprudel groß 2,50)
+  const a = strichliste(15.4, [strich('Weizen', 4, { einzelpreis: 2.6 }), strich('Sprudel groß', 2, { datum: '11.10.2026' })]);
+  assert.deepEqual(a.zeilen.map((x) => [x.betrag, x.dabei, x.offen, x.berechnet, x.anzahl]), [[10.4, true, false, true, 4], [5, true, false, true, 2]]);
+  assert.match(a.zeilen[0].hinweis, /^4 × 2,60 € Preis vom Zettel/);
+  assert.match(a.zeilen[1].hinweis, /^2 × 2,50 € laut Preisliste \(Sprudel groß\)/);
+  assert.deepEqual([differenz(a), offeneStellen([a]).length, nichtUebernommen(a).length], [0, 0, 0]);
+  // Summe passt nicht oder fehlt: ausgerechnete Zeilen bleiben zum Vergleichen offen
+  const b = strichliste(20, [strich('Weizen', 4, { einzelpreis: 2.6 }), strich('Sprudel groß', 2)]);
+  assert.deepEqual(b.zeilen.map((x) => x.offen), [true, true]);
+  assert.match(offeneStellen([b])[0].text, /mit 10,40 € ausgerechnet, bitte prüfen/);
+  assert.deepEqual(strichliste(null, [strich('Weizen', 1)]).zeilen.map((x) => [x.betrag, x.offen]), [[2.6, true]]);
+  // alter Preisstand zum Datum der Zeile
+  assert.equal(strichliste(null, [strich('Weizen', 3, { datum: '12.10.2025' })]).zeilen[0].betrag, 7.2);
+  // ohne Anzahl oder ohne Preis bleibt die Zeile draußen – mit Hinweis, warum
+  const c = strichliste(9.4, [strich('Snickers', 2), strich('Kuchen', null), z('Brötchen', 5)]);
+  assert.deepEqual(c.zeilen.map((x) => [x.dabei, x.betrag, x.berechnet ?? false]), [[false, null, false], [false, null, false], [true, 5, false]]);
+  assert.match(c.zeilen[0].hinweis, /2 Stück, kein Preis auf dem Zettel und keiner in der Preisliste/);
+  // eine Zeile mit eigenem Betrag wird nie überschrieben
+  assert.equal(strichliste(null, [z('Weizen', 9.99, { anzahl: 4, einzelpreis: 2.6 })]).zeilen[0].betrag, 9.99);
+});
+
+test('Nicht übernommen: steht beim eigenen Zettel, mit Hinweis, wozu die Zeile gehören könnte', () => {
+  const [a] = lesen();
+  assert.deepEqual(nichtUebernommen(a).map((x) => x.text), ['Herbstfest', 'Eis']);
+  assert.equal(koennteGehoeren(a, a.zeilen[4]), 'auf dem Zettel gestrichen');
+  assert.equal(koennteGehoeren(a, a.zeilen[3]), 'die Zettelsumme stimmt auch ohne diese Zeile', 'Differenz ist negativ: es fehlt nichts');
+  const fehlt: Zettel = { ...a, summe: 70 };
+  assert.equal(koennteGehoeren(fehlt, fehlt.zeilen[3]), 'könnte die fehlenden 14,50 € zur Zettelsumme sein');
+  const c = strichliste(9.4, [strich('Snickers', 2), strich('Kuchen', null), z('Brötchen', 5)]);
+  assert.match(koennteGehoeren(c, c.zeilen[0]), /fehlenden 4,40 € der Zettelsumme \(2 Zeilen ohne Betrag\)/);
+  const zw = zettelBereinigen({ zettel: [{ dokument: 1, seite: 1, art: 'summe', titel: 'Zusammenrechnung', summe: 30, zeilen: [z('', 10), z('', 20), z('Zwischensumme', 30, { status: 'zwischensumme' }), z('', 99, { status: 'zwischensumme' })] }] },
+    { heute: H, konten: new Set(), vorbilder: [] })[0];
+  assert.equal(koennteGehoeren(zw, zw.zeilen[2]), 'ist die Summe der Zeilen darüber');
+  assert.equal(koennteGehoeren(zw, zw.zeilen[3]), 'Zwischenstand der Zusammenrechnung, kein eigener Betrag');
+  assert.equal(koennteGehoeren(a, { ...a.zeilen[0], dabei: false, grund: 'von Hand entfernt' }), 'von dir herausgenommen');
 });
 
 // ---------------------------------------------------------------- Endpunkt
@@ -212,6 +269,18 @@ test('Lesen aus Paperless, Buchen, Verlauf und Warnung bei schon gebuchtem Dokum
   assert.equal(r.body.zettel[0].stelle, 'Dokument 1, Seite 1');
   assert.doesNotMatch(anfrage.messages[0].content.at(-1).text, /4100 Löhne/, 'mit Verlauf nur die üblichen Konten');
   assert.doesNotMatch(JSON.stringify(anfrage.messages[0].content.filter((x: any) => x.type === 'text')), /Glühbirnen/, 'keine früheren Buchungstexte an die KI');
+});
+
+test('Lesen rechnet Strichlisten mit der Clubhaus-Preisliste aus, die Preise gehen nicht an die KI', async () => {
+  await sql`insert into tco.produkte (prod_key, valid_from, valid_to, text, preis, typ, menge) values ('101', '2020-01-01', '9999-12-31', 'Testweizen 0,5 l', 2.6, 'G', '1')`;
+  ki = kiText({ zettel: [{ dokument: 1, seite: 1, art: 'einzel', titel: 'Arbeitseinsatz', summe: 10.4, zeilen: [strich('Testweizen (Strichliste)', 4)] }] });
+  const r = await call('POST', `${F}/zettel/lesen`, { konto: '1000', doks: [802] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [x] = r.body.zettel[0].zeilen;
+  assert.deepEqual([x.betrag, x.dabei, x.offen, x.berechnet], [10.4, true, false, true]);
+  assert.match(x.hinweis, /4 × 2,60 € laut Preisliste \(Testweizen 0,5 l\)/);
+  assert.doesNotMatch(JSON.stringify(anfrage.messages[0].content.filter((y: any) => y.type === 'text')), /Testweizen/);
+  assert.deepEqual(Object.keys(anfrage.output_config.format.schema.properties.zettel.items.properties.zeilen.items.properties).slice(-2), ['anzahl', 'einzelpreis']);
 });
 
 test('Fremde Dokumente, falsche Dateien, falsches Konto und Fehler der KI', async () => {

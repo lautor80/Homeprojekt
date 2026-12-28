@@ -51,7 +51,9 @@
 .fi-zettel__summenzeile > .fi-zettel__info { grid-column: auto; }
 .fi-zettel__summe { padding: 0.25rem; border-top: 1px solid var(--sapList_BorderColor); }
 .fi-zettel__summenfeld { display: inline-flex; align-items: center; gap: 0.5rem; }
-.fi-zettel__wegzeile { justify-content: space-between; }
+.fi-zettel__wegzeile { justify-content: space-between; padding: 0.125rem 0; }
+.fi-zettel__wegtext { display: flex; flex-direction: column; flex: 1 1 14rem; min-width: 0; }
+.fi-zettel__weg { margin-top: 0.25rem; min-width: 0; }
 @media (max-width: 1024px) {
   .fi-zettel__teilung { grid-template-columns: minmax(0, 1fr); }
   .fi-zettel__bild { position: static; }

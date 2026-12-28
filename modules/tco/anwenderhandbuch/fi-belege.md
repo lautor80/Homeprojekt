@@ -424,7 +424,8 @@ Handschriftliche Auslagenzettel musst du nicht abtippen. Du fotografierst sie, d
 
 - **Schlecht lesbar**: Vergleiche mit dem Zettel und ändere den Betrag oder klicke auf **… stimmt so**. Passt eine andere Lesart zur Summe auf dem Zettel, bietet das Portal sie an: **… einsetzen, dann stimmt die Zettelsumme**.
 - **Differenz**: Die Zeilen ergeben nicht die Summe, die auf dem Zettel steht. Ändere eine Zeile, die Summe oder nutze **Zeile ergänzen**. Hat sich jemand verrechnet, klicke auf **Trotz Differenz übernehmen**.
-- **Nicht übernommen**: Durchgestrichene Zeilen und Zeilen ohne Betrag stehen gesammelt darunter. **Doch übernehmen** holt sie zurück.
+- **Ausgerechnet**: Steht auf dem Zettel nur eine Strichliste oder Stückzahl ohne Betrag, rechnet das Portal: Anzahl mal Einzelpreis. Der Preis kommt vom Zettel, sonst aus der Preisliste des Clubhauses zum Datum der Zeile. Unter der Zeile steht die Rechnung, z. B. „4 × 2,60 € laut Preisliste (Weizen 0,5 l)“. Stimmt damit die Zettelsumme, ist nichts zu tun. Sonst vergleichst du und klickst auf **… stimmt so**.
+- **Nicht übernommen**: Durchgestrichene Zeilen, Zwischensummen und Zeilen ohne Betrag stehen bei ihrem Zettel, eingeklappt unter **Nicht übernommen (Anzahl)**. Aufgeklappt siehst du den Grund und wozu die Zeile gehören könnte, z. B. „könnte die fehlenden 14,50 € zur Zettelsumme sein“. **Doch übernehmen** holt sie zurück.
 
 **Summenzettel** rechnen nur andere Zettel zusammen und werden nie gebucht. Das Portal vergleicht jeden Betrag mit den Einzelzetteln. Fehlt einer, wählst du **Zettel nachreichen**, **Als Position aufnehmen** oder **Nicht buchen**. Hat die KI die Art verwechselt, stellst du sie oben am Zettel um.
 

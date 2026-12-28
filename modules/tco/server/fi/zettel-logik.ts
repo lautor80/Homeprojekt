@@ -4,6 +4,8 @@
  *
  *  - Ein Dokument enthält Einzelzettel (werden gebucht) und Summenzettel (nur Kontrolle, werden nie gebucht).
  *  - Je Zettel wird die Summe der Positionen mit der geschriebenen Summe verglichen; passt eine zweite Lesart, wird sie vorgeschlagen.
+ *  - Zeilen ohne Betrag, aber mit Anzahl (Strichliste, „4x“) werden ausgerechnet: mit dem Einzelpreis vom Zettel, sonst mit der
+ *    Preisliste des Clubhauses zum Datum der Zeile. Stimmt damit die Zettelsumme, gilt der Betrag als geprüft.
  *  - Gebucht wird hier nichts: Ergebnis sind Zeilen für den Dialog „Manuelle Buchung“, dort prüft und bucht der Kassenwart.
  */
 import { betragLesen, betragText, runden } from '../../../../server/src/zahlen.js';
@@ -28,6 +30,10 @@ export interface ZettelZeile {
   konto: string;
   /** Zeile eines Summenzettels ohne Einzelzettel: ausdrücklich nicht buchen */
   nichtBuchen?: boolean;
+  /** Stückzahl bzw. Zahl der Striche, wenn auf dem Zettel statt eines Betrags gezählt wurde */
+  anzahl?: number | null;
+  /** Betrag steht nicht auf dem Zettel, sondern ist Anzahl × Einzelpreis – woher der Preis kommt, steht im Hinweis */
+  berechnet?: boolean;
 }
 export interface Zettel {
   id: string;
@@ -45,10 +51,12 @@ export interface Zettel {
 /** Antwort der KI (Schema siehe fi/zettel.ts) – alles ungeprüft */
 export interface KiZettel {
   dokument?: unknown; seite?: unknown; art?: unknown; titel?: unknown; summe?: unknown;
-  zeilen?: { text?: unknown; datum?: unknown; betrag?: unknown; status?: unknown; alternativen?: unknown; hinweis?: unknown; konto?: unknown }[];
+  zeilen?: { text?: unknown; datum?: unknown; betrag?: unknown; status?: unknown; alternativen?: unknown; hinweis?: unknown; konto?: unknown; anzahl?: unknown; einzelpreis?: unknown }[];
 }
 /** frühere Buchung an der Kasse, für den Vorschlag des Gegenkontos */
 export interface Vorbild { text: string; konto: string }
+/** Zeile der Clubhaus-Preisliste mit Gültigkeit (JJJJ-MM-TT), für Zeilen ohne Betrag */
+export interface Preis { text: string; preis: number; ab: string; bis: string }
 
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const zahl = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1_000_000 ? runden(v) : null);
@@ -92,10 +100,32 @@ export function kontoAusVorbild(text: string, vorbilder: Vorbild[]): string {
   return [...punkte].sort((a, b) => b[1].treffer - a[1].treffer || b[1].anzahl - a[1].anzahl || a[0].localeCompare(b[0]))[0]?.[0] ?? '';
 }
 
+/**
+ * Preis aus der Preisliste zum Stichtag: das Produkt mit den meisten gemeinsamen Wörtern. Passen mehrere gleich gut zu
+ * verschiedenen Preisen, gibt es keinen Vorschlag – dann lieber nachfragen als raten.
+ */
+export function preisAusListe(text: string, stichtag: string, preise: Preis[]): { preis: number; produkt: string } | null {
+  const w = woerter(text);
+  if (!w.length) return null;
+  let beste: { preis: number; produkt: string }[] = [];
+  let hoch = 0;
+  for (const p of preise) {
+    if (!(p.preis > 0) || p.ab > stichtag || p.bis < stichtag) continue;
+    const pw = woerter(p.text);
+    const treffer = w.filter((x) => pw.includes(x)).length;
+    if (!treffer || treffer < hoch) continue;
+    if (treffer > hoch) { hoch = treffer; beste = []; }
+    beste.push({ preis: p.preis, produkt: p.text });
+  }
+  return beste.length && beste.every((b) => b.preis === beste[0].preis) ? beste[0] : null;
+}
+
+const anzahlText = (n: number) => String(n).replace('.', ',');
+
 const GRUND: Record<string, string> = { gestrichen: 'durchgestrichen', ohne_betrag: 'ohne Betrag', zwischensumme: 'Zwischensumme' };
 
 /** Antwort der KI prüfen und in Zettel umsetzen: unbekannte Konten fallen weg, unleserliche Beträge bleiben offen */
-export function zettelBereinigen(roh: unknown, o: { heute: string; konten: ReadonlySet<string>; vorbilder: Vorbild[]; dokumente?: number }): Zettel[] {
+export function zettelBereinigen(roh: unknown, o: { heute: string; konten: ReadonlySet<string>; vorbilder: Vorbild[]; dokumente?: number; preise?: Preis[] }): Zettel[] {
   const liste = Array.isArray((roh as { zettel?: unknown } | null)?.zettel) ? (roh as { zettel: KiZettel[] }).zettel : [];
   const zettel: Zettel[] = [];
   for (const z of liste.slice(0, 60)) {
@@ -108,14 +138,29 @@ export function zettelBereinigen(roh: unknown, o: { heute: string; konten: Reado
       const alternativen = [...new Set((Array.isArray(x.alternativen) ? x.alternativen : []).map(zahl).filter((a): a is number => a !== null && a !== betrag))].slice(0, 5);
       const grund = GRUND[status] ?? '';
       const vorgabe = txt(x.konto, 10);
-      return {
-        id: `${n}-${i + 1}`, text, datum: datumLesen(x.datum, o.heute), betrag, dabei: !grund, grund,
+      const datum = datumLesen(x.datum, o.heute);
+      const konto = kontoAusVorbild(text, o.vorbilder) || (o.konten.has(vorgabe) ? vorgabe : '');
+      const anzahl = zahl(x.anzahl);
+      const zeile: ZettelZeile = {
+        id: `${n}-${i + 1}`, text, datum, betrag, dabei: !grund, grund,
         offen: !grund && (status !== 'ok' || betrag === null || betrag === 0 || alternativen.length > 0),
-        alternativen, hinweis: txt(x.hinweis, 160),
-        konto: kontoAusVorbild(text, o.vorbilder) || (o.konten.has(vorgabe) ? vorgabe : ''),
+        alternativen, hinweis: txt(x.hinweis, 160), konto,
       };
+      if (status !== 'ohne_betrag' || betrag !== null || anzahl === null || anzahl <= 0) return zeile;
+      // gezählt statt gerechnet: Preis vom Zettel, sonst aus der Preisliste zum Datum der Zeile
+      const vomZettel = zahl(x.einzelpreis);
+      const liste = vomZettel !== null && vomZettel > 0 ? null : preisAusListe(text, datum ?? o.heute, o.preise ?? []);
+      const preis = vomZettel !== null && vomZettel > 0 ? vomZettel : liste?.preis ?? null;
+      if (preis === null) return { ...zeile, anzahl, hinweis: [zeile.hinweis, `${anzahlText(anzahl)} Stück, kein Preis auf dem Zettel und keiner in der Preisliste gefunden`].filter(Boolean).join(' · ').slice(0, 200) };
+      const herkunft = liste ? `laut Preisliste (${liste.produkt})` : 'Preis vom Zettel';
+      return { ...zeile, anzahl, betrag: runden(anzahl * preis), dabei: true, grund: '', offen: true, berechnet: true,
+        hinweis: [`${anzahlText(anzahl)} × ${betragText(preis)} € ${herkunft}`, zeile.hinweis].filter(Boolean).join(' · ').slice(0, 200) };
     }).filter((x) => x.text || x.betrag !== null);
     const summe = zahl(z.summe);
+    // die Zettelsumme bestätigt die ausgerechneten Beträge – dann muss niemand mehr nachsehen
+    if (summe !== null && zeilen.some((x) => x.berechnet) && runden(zeilen.filter((x) => x.dabei).reduce((s, x) => s + (x.betrag ?? 0), 0)) === summe) {
+      for (const x of zeilen) if (x.berechnet && x.alternativen.length === 0) x.offen = false;
+    }
     if (!zeilen.length && summe === null) continue;
     const seite = Number.isInteger(z.seite) && (z.seite as number) > 0 ? `Seite ${z.seite}` : '';
     const dok = (o.dokumente ?? 1) > 1 && Number.isInteger(z.dokument) ? `Dokument ${z.dokument}` : '';
@@ -162,6 +207,30 @@ export function zettelAnhaengen(bisher: Zettel[], neu: Zettel[]): Zettel[] {
 export const zettelAusSumme = (x: ZettelZeile): Zettel => ({ id: 'z1', art: 'einzel', titel: 'Auslage lt. Summenzettel', stelle: '', summe: null, differenzOk: null,
   zeilen: [{ ...x, text: x.text || 'Auslage lt. Summenzettel', offen: false, alternativen: [], hinweis: 'Kein Einzelzettel dabei', nichtBuchen: undefined }] });
 
+/** nicht übernommene Zeilen eines Zettels – sie stehen aufklappbar bei ihrem Zettel */
+export const nichtUebernommen = (z: Zettel) => z.zeilen.filter((x) => !x.dabei);
+
+/** wozu eine nicht übernommene Zeile gehören könnte – als Hinweis, entschieden wird von Hand */
+export function koennteGehoeren(z: Zettel, x: ZettelZeile): string {
+  if (x.grund === 'Zwischensumme') {
+    if (x.betrag === null) return 'rechnet nur andere Zeilen zusammen';
+    const pos = z.zeilen.filter((y) => y.dabei && y.betrag !== null);
+    const bis = z.zeilen.indexOf(x);
+    const davor = runden(z.zeilen.slice(0, bis).filter((y) => y.dabei).reduce((s, y) => s + (y.betrag ?? 0), 0));
+    if (pos.length && davor === x.betrag) return 'ist die Summe der Zeilen darüber';
+    return z.art === 'summe' ? 'Zwischenstand der Zusammenrechnung, kein eigener Betrag' : 'rechnet nur andere Zeilen zusammen';
+  }
+  if (x.grund === 'durchgestrichen') return 'auf dem Zettel gestrichen';
+  if (x.grund === 'von Hand entfernt') return 'von dir herausgenommen';
+  const d = differenz(z);
+  const ohne = z.zeilen.filter((y) => !y.dabei && y.betrag === null && y.grund === 'ohne Betrag');
+  if (d !== null && d > 0 && x.betrag === null) {
+    return ohne.length === 1 ? `könnte die fehlenden ${betragText(d)} € zur Zettelsumme sein` : `gehört vermutlich zu den fehlenden ${betragText(d)} € der Zettelsumme (${ohne.length} Zeilen ohne Betrag)`;
+  }
+  if (x.betrag === null) return z.summe === null ? 'kein Betrag und keine Summe auf dem Zettel' : 'die Zettelsumme stimmt auch ohne diese Zeile';
+  return '';
+}
+
 export const positionen = (z: Zettel) => z.zeilen.filter((x) => x.dabei);
 export const zettelSumme = (z: Zettel) => runden(positionen(z).reduce((s, x) => s + (x.betrag ?? 0), 0));
 /** geschriebene Summe − Summe der Positionen; null = keine Summe auf dem Zettel */
@@ -203,7 +272,7 @@ export function offeneStellen(zettel: Zettel[]): { zettel: string; zeile: string
   for (const z of zettel) {
     for (const x of positionen(z)) {
       if (x.betrag === null || x.betrag === 0) offen.push({ zettel: z.id, zeile: x.id, text: `${z.titel}: Betrag fehlt bei „${x.text || 'Zeile ohne Text'}“` });
-      else if (x.offen) offen.push({ zettel: z.id, zeile: x.id, text: `${z.titel}: „${x.text}“ prüfen` });
+      else if (x.offen) offen.push({ zettel: z.id, zeile: x.id, text: `${z.titel}: „${x.text}“ ${x.berechnet ? `mit ${betragText(x.betrag)} € ausgerechnet, bitte prüfen` : 'prüfen'}` });
       else if (z.art === 'einzel' && !x.text.trim()) offen.push({ zettel: z.id, zeile: x.id, text: `${z.titel}: Text fehlt bei ${betragText(x.betrag)} €` });
     }
     const d = differenz(z);
