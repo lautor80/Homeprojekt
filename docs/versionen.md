@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 11 | 5 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 28.12.2026 | KW 53 | 12 | 5 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 28.12.2026 · KW 53 · 11 Änderungen
+28.12.2026 – 28.12.2026 · KW 53 · 12 Änderungen
 
-Schwerpunkte: TC Oberthal 11
+Schwerpunkte: TC Oberthal 12
 
 ### TC Oberthal
 
@@ -34,6 +34,7 @@ Schwerpunkte: TC Oberthal 11
 - 28.12.2026 [#1066](https://github.com/lautor80/Homeprojekt/pull/1066) feat(fi): Alte Lastschrifteinzüge belegen – Protokoll je Einzug aus den FI-Buchungen
 - 28.12.2026 [#1067](https://github.com/lautor80/Homeprojekt/pull/1067) feat(jugend): QR-Code zum Überweisen in der Abrechnung Jugendtraining
 - 28.12.2026 [#1070](https://github.com/lautor80/Homeprojekt/pull/1070) feat(fi): Auslagenzettel per KI in die manuelle Buchung übernehmen
+- 28.12.2026 [#1074](https://github.com/lautor80/Homeprojekt/pull/1074) feat(fi): Kassenaufstellung im Vereinslayout nach dem Buchen aus Zetteln, als Seite 1 des Paperless-Dokuments
 
 **Fehlerbehebung**
 
