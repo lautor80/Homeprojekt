@@ -9,7 +9,7 @@ import { BelegVorschau, ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { F, type FehlendeBuchung } from '../typen';
 import { AlteEinzuegeDialog } from './AlteEinzuege';
-import { Betrag, KeinBelegDialog, mitSperre, type KeinBelegZiel } from './teile';
+import { Betrag, KeinBelegDialog, mitSperre, vorschlagZuordnen, type KeinBelegZiel } from './teile';
 
 /** Neue Ansicht: Buchungen ohne Beleg der Reihe nach – bester Treffer aus Paperless mit Vorschau, ein Klick, nächste Buchung */
 export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
@@ -71,13 +71,14 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   async function zuordnen() {
     if (!b || !wahl || busy || !buchen) return;
     const v = b.vorschlaege.find((x) => x.id === wahl);
+    if (!v) return;
     setBusy(true); setFehler(null);
     try {
-      const r = await mitSperre(b.internenr, () => api.post<{ text: string; warnungen: string[] }>(`${F}/belege/zuordnen`, { internenr: b.ziele, doks: [wahl], dauer: !!v?.dauer }));
-      toast(`Beleg ${wahl} zugeordnet: ${b.text}`);
+      const r = await mitSperre(b.internenr, () => vorschlagZuordnen(v, b.internenr, b.ziele));
+      toast(v.rgnr ? r.text : `Beleg ${wahl} zugeordnet: ${b.text}`);
       if (r.warnungen.length) onWarnung(r.warnungen.join('\n'));
-      if (!v?.dauer) setDaten((d) => (d ? { ...d, buchungen: d.buchungen.map((x) => ({ ...x, vorschlaege: x.vorschlaege.filter((y) => y.id !== wahl) })) } : d));
-      fertig(b.ziele);
+      if (!v.dauer && !v.rgnr) setDaten((d) => (d ? { ...d, buchungen: d.buchungen.map((x) => ({ ...x, vorschlaege: x.vorschlaege.filter((y) => y.id !== wahl) })) } : d));
+      fertig(v.rgnr ? [b.internenr] : b.ziele);
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -103,7 +104,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
 
   const ziel = b ? fiBelegZiel(b.ziele, `Buchung ${b.internenr}`, (ids) => { if (ids.length) fertig(b.ziele); }) : null;
   useAblageZiel(buchen ? ziel : null);
-  const vorschau = wahl ?? b?.vorschlaege[0]?.id ?? null;
+  const vorschau = b?.vorschlaege.find((v) => v.id === wahl) ?? b?.vorschlaege[0] ?? null;
 
   return (
     <AppPage title="Fehlende Belege" subtitle={daten ? `${daten.anzahl} ${daten.anzahl === 1 ? 'Buchung' : 'Buchungen'} ohne Beleg${erledigt ? ` · ${erledigt} erledigt` : ''}` : 'Buchungen werden gesucht …'}
@@ -152,12 +153,12 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
                 <Betrag konto={b.konto} betrag={b.betrag} gross />
               </div>
               {b.ziele.length > 1 && <Text className="fi-n__leise">Sammelbeleg: Der Beleg gilt für {b.ziele.length} Buchungen dieses Tages.</Text>}
-              <div className="fi-n__feld" role="radiogroup" aria-label="Beste Treffer aus Paperless">
-                <Label>{b.vorschlaege.length ? 'Beste Treffer aus Paperless' : 'Kein offener Beleg passt zu dieser Buchung.'}</Label>
+              <div className="fi-n__feld" role="radiogroup" aria-label="Beste Treffer">
+                <Label>{b.vorschlaege.length ? (b.vorschlaege[0].rgnr ? 'Rechnung zur Buchung' : 'Beste Treffer aus Paperless') : 'Kein offener Beleg passt zu dieser Buchung.'}</Label>
                 {b.vorschlaege.map((v) => (
                   <label key={v.id} className={`fi-n__wahl${wahl === v.id ? ' fi-n__wahl--an' : ''}`}>
                     <input type="radio" name="fi-n-beleg" checked={wahl === v.id} onChange={() => setWahl(v.id)} />
-                    <span><b>{v.titel}</b><small>{[v.korrespondent, v.datum ? dat(v.datum) : '', v.betrag !== null ? eur(v.betrag) : '', `Dokument ${v.id}`].filter(Boolean).join(' · ')}</small>
+                    <span><b>{v.titel}</b><small>{[v.korrespondent, v.datum ? dat(v.datum) : '', v.betrag !== null ? eur(v.betrag) : '', v.id > 0 ? `Dokument ${v.id}` : ''].filter(Boolean).join(' · ')}</small>
                       <ObjectStatus state={v.genau ? 'Positive' : 'Critical'}>{v.grund}</ObjectStatus></span>
                   </label>
                 ))}
@@ -171,7 +172,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
                 <ScanKnopf design="Transparent" titel={`Buchung ${b.internenr}`} onAblegen={(files) => { if (ziel) ablegen(files, ziel); }} />
               </div>}
             </section>
-            <section className="fi-n__karte" aria-label="Vorschau des Belegs" style={{ overflow: 'hidden' }}><BelegVorschau id={vorschau} hoehe="calc(100vh - 14rem)" /></section>
+            <section className="fi-n__karte" aria-label="Vorschau des Belegs" style={{ overflow: 'hidden' }}><BelegVorschau id={vorschau?.id ?? null} rgnr={vorschau && vorschau.id < 0 ? vorschau.rgnr : undefined} hoehe="calc(100vh - 14rem)" /></section>
           </div>
         )}
       </div>

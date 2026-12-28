@@ -31,24 +31,24 @@ test('Absender im Buchungstext: erstes kennzeichnendes Wort, ganze Wörter', () 
 });
 
 test('Buchung mit Rechnungsbezug passt nur zum Beleg dieser Rechnung (Online-Zahlung einer Hallenrechnung)', () => {
-  assert.equal(nenntRechnung('2026_167_Geiß Philipp', ['2026_167']), true);
+  assert.equal(nenntRechnung('2026_167_Muster Philipp', ['2026_167']), true);
   assert.equal(nenntRechnung('Rechnung 2026_167', ['2026_167']), true);
-  assert.equal(nenntRechnung('2026_156_Horras Nicole', ['2026_167']), false);
-  assert.equal(nenntRechnung('2026_156_Horras Nicole', ['2026_15']), false, 'Nummer muss für sich stehen');
+  assert.equal(nenntRechnung('2026_156_Beispiel Nina', ['2026_167']), false);
+  assert.equal(nenntRechnung('2026_156_Beispiel Nina', ['2026_15']), false, 'Nummer muss für sich stehen');
   assert.equal(nenntRechnung('X2026_156', ['2026_156']), false);
   assert.equal(nenntRechnung('2026_156', []), false);
   assert.equal(nenntRechnung('2026_156', undefined), false);
-  const horras = { id: 3427, titel: '2026_156_Horras Nicole', korrespondent: 'Horras Nicole', betrag: 18, datum: '2026-12-20' };
-  const geiss = { id: 3450, titel: '2026_167_Geiß Philipp', korrespondent: 'Geiß Philipp', betrag: 18, datum: '2026-12-27' };
-  const vorkasse = { ...zahlung('36737', 'Online SumUp: Vorkasse Halle Philipp Geiß', 18, '2026-12-27'), rechnungen: ['2026_167'] };
-  assert.deepEqual(belegeAbgleichen([horras], [vorkasse]), [], 'fremde Rechnung mit gleichem Betrag: kein Vorschlag');
-  const t = belegeAbgleichen([horras, geiss], [vorkasse]);
+  const fremd = { id: 3427, titel: '2026_156_Beispiel Nina', korrespondent: 'Beispiel Nina', betrag: 18, datum: '2026-12-20' };
+  const eigene = { id: 3450, titel: '2026_167_Muster Philipp', korrespondent: 'Muster Philipp', betrag: 18, datum: '2026-12-27' };
+  const vorkasse = { ...zahlung('36737', 'Online SumUp: Vorkasse Halle Philipp Muster', 18, '2026-12-27'), rechnungen: ['2026_167'] };
+  assert.deepEqual(belegeAbgleichen([fremd], [vorkasse]), [], 'fremde Rechnung mit gleichem Betrag: kein Vorschlag');
+  const t = belegeAbgleichen([fremd, eigene], [vorkasse]);
   assert.deepEqual(kurz(t), [[3450, '36737', true]]);
   assert.match(t[0].grund, /nennt die Rechnung der Buchung/);
   // ohne Rechnungsbezug bleibt es wie bisher beim Vorschlag über den Betrag
-  assert.deepEqual(kurz(belegeAbgleichen([horras], [zahlung('36800', 'Überweisung', 18, '2026-12-28')])), [[3427, '36800', false]]);
+  assert.deepEqual(kurz(belegeAbgleichen([fremd], [zahlung('36800', 'Überweisung', 18, '2026-12-28')])), [[3427, '36800', false]]);
   // die freie Buchung bekommt den Vorschlag, die mit fremdem Rechnungsbezug stört nicht
-  assert.deepEqual(kurz(belegeAbgleichen([horras], [vorkasse, zahlung('36800', 'Überweisung', 18, '2026-12-28')])), [[3427, '36800', false]]);
+  assert.deepEqual(kurz(belegeAbgleichen([fremd], [vorkasse, zahlung('36800', 'Überweisung', 18, '2026-12-28')])), [[3427, '36800', false]]);
 });
 
 test('Regel: sicher, Vorschlag, mehrdeutig, Zeitraum', () => {

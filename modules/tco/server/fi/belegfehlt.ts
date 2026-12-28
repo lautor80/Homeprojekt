@@ -1,8 +1,8 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
-import { addTage, runden } from '../format.js';
+import { addTage, nameSchoen, runden } from '../format.js';
 import { dauerbelege } from './bank.js';
-import { nenntAbsender, zeitlichPassend } from './belegauto.js';
+import { nenntAbsender, nenntRechnung, zeitlichPassend } from './belegauto.js';
 import type { OffenerBeleg } from './belege.js';
 
 /**
@@ -14,6 +14,8 @@ export interface FehlendeBuchung {
   gkonto: string | null; gkontoName: string; belnr: string;
   /** Buchungen, die denselben Beleg bekommen (gleiche externe Nummer am selben Tag = Sammelbeleg) */
   ziele: string[];
+  /** Hallenrechnungen, zu denen die Buchung gehört (Rechnungsbezug) */
+  rechnungen: string[];
 }
 export interface Vorschlag extends OffenerBeleg {
   /** Betrag und Zeitraum stimmen, dazu Absender oder Rechnungsnummer – und kein zweiter ebenso guter Treffer */
@@ -21,6 +23,8 @@ export interface Vorschlag extends OffenerBeleg {
   grund: string;
   /** hängt schon an früheren Buchungen (Vertrag, Versicherungsschein) */
   dauer?: boolean;
+  /** Rechnung des Portals, zu der die Buchung gehört: „Zuordnen“ legt sie bei Bedarf in Paperless ab (`id` ist dann nur ein Platzhalter < 0) */
+  rgnr?: string;
 }
 
 /** Belegnummern im Titel, z. B. „RE-55213“: ab vier Ziffern, reine Jahreszahlen zählen nicht */
@@ -34,13 +38,18 @@ const nenntNummer = (titel: string, text: string) => {
   return belegNummern(titel).some((n) => imText.has(n));
 };
 
-/** beste Treffer zu einer Buchung, höchstens `max` (reine Regel, ohne Datenbank) */
-export function vorschlaegeBilden(z: { datum: string; betrag: number; text: string }, belege: OffenerBeleg[], max = 4): Vorschlag[] {
+/**
+ * Beste Treffer zu einer Buchung, höchstens `max` (reine Regel, ohne Datenbank). Gehört die Buchung zu einer Rechnung, zählt nur ein
+ * Beleg, dessen Titel diese Rechnung nennt – wie in der Belegautomatik; die Rechnung eines anderen mit gleichem Betrag ist kein Treffer.
+ */
+export function vorschlaegeBilden(z: { datum: string; betrag: number; text: string; rechnungen?: string[] }, belege: OffenerBeleg[], max = 4): Vorschlag[] {
   const treffer = belege.flatMap((b) => {
     const betrag = b.betrag !== null && runden(Math.abs(b.betrag)) === runden(Math.abs(z.betrag));
     const zeit = zeitlichPassend(b.datum, z.datum);
     const name = nenntAbsender(b.korrespondent, z.text);
-    const nummer = nenntNummer(b.titel, z.text);
+    const bezug = nenntRechnung(b.titel, z.rechnungen);
+    if (z.rechnungen?.length && !bezug) return [];
+    const nummer = bezug || nenntNummer(b.titel, z.text);
     // nur der Name: höchstens als Notnagel, wenn der Beleg keinen Betrag trägt
     if (!nummer && !(betrag && zeit) && !(name && zeit && b.betrag === null)) return [];
     const gut = [betrag ? 'Betrag' : '', name ? 'Absender' : '', nummer ? 'Rechnungsnummer' : ''].filter(Boolean);
@@ -65,7 +74,8 @@ export async function fehlendeBuchungen(db: Db, q: { von: string; bis: string; k
     ), kopf as (
       select distinct on (b.internenr) b.internenr, b.konto, coalesce(k.name, '') as konto_name, b.datum::text as datum, coalesce(b.text, '') as text, b.gkonto,
              coalesce(g.name, '') as gkonto_name, split_part(coalesce(b.belnr, ''), ',', 1) as belnr,
-             (select sum(coalesce(x.soll, 0) - coalesce(x.haben, 0))::float8 from tco.fibuchungen x where x.internenr = b.internenr and x.konto = b.konto) as betrag
+             (select sum(coalesce(x.soll, 0) - coalesce(x.haben, 0))::float8 from tco.fibuchungen x where x.internenr = b.internenr and x.konto = b.konto) as betrag,
+             (select coalesce(array_agg(distinct x.rgnr_txt), '{}') from tco.fibuchungen x where x.internenr = b.internenr and coalesce(x.rgnr_txt, '') <> '') as rechnungen
         from offen o join tco.fibuchungen b on b.internenr = o.internenr
         left join tco.fikonten k on k.konto = b.konto left join tco.fikonten g on g.konto = b.gkonto
        order by b.internenr, (b.konto = ${q.konto ?? ''}) desc, (coalesce(k.kennzahl, '') in ('BA', 'BK')) desc, b.konto, b.posnr
@@ -73,13 +83,24 @@ export async function fehlendeBuchungen(db: Db, q: { von: string; bis: string; k
     select *, count(*) over ()::int as anzahl from kopf order by datum desc, internenr desc limit ${grenze}`;
   const buchungen = rows.map((r) => ({
     internenr: r.internenr as string, konto: r.konto as string, kontoName: r.konto_name as string, datum: r.datum as string, text: r.text as string, betrag: runden(Number(r.betrag)),
-    gkonto: (r.gkonto as string) ?? null, gkontoName: r.gkonto_name as string, belnr: r.belnr as string, ziele: [r.internenr as string],
+    gkonto: (r.gkonto as string) ?? null, gkontoName: r.gkonto_name as string, belnr: r.belnr as string, ziele: [r.internenr as string], rechnungen: r.rechnungen as string[],
   }));
   // Sammelbeleg wie in der bisherigen Ansicht: gleiche externe Nummer, Tag und Konto
   const je = new Map<string, string[]>();
   for (const b of buchungen) if (b.belnr) je.set(`${b.datum}|${b.konto}|${b.belnr}`, [...(je.get(`${b.datum}|${b.konto}|${b.belnr}`) ?? []), b.internenr]);
   for (const b of buchungen) if (b.belnr) b.ziele = je.get(`${b.datum}|${b.konto}|${b.belnr}`)!;
   return { anzahl: rows.length ? Number(rows[0].anzahl) : 0, buchungen };
+}
+
+/** Rechnungen des Portals, zu denen die Buchungen gehören, als Vorschlag – auch wenn ihr PDF noch nicht in Paperless liegt */
+export async function rechnungsVorschlaege(db: Db, buchungen: FehlendeBuchung[]): Promise<Map<string, Vorschlag>> {
+  const nrn = [...new Set(buchungen.flatMap((b) => b.rechnungen))];
+  if (!nrn.length) return new Map();
+  const rows = await db`select rgnr_txt, coalesce(kunde, '') as kunde, betrag::float8 as betrag, angelegt_am::text as datum, doknr from tco.rgkopf where rgnr_txt = any(${nrn}) order by rgnr_txt`;
+  return new Map(rows.map((r, i) => [r.rgnr_txt as string, {
+    id: Number(r.doknr) || -(i + 1), titel: `Rechnung ${r.rgnr_txt}`, korrespondent: nameSchoen(r.kunde as string), datum: (r.datum as string | null) ?? null, betrag: Number(r.betrag),
+    genau: true, rgnr: r.rgnr_txt as string, grund: Number(r.doknr) ? 'Rechnung zu dieser Buchung' : 'Rechnung zu dieser Buchung – wird beim Zuordnen in Paperless abgelegt',
+  }]));
 }
 
 /** Beleg, der schon regelmäßig an Zahlungen desselben Zahlers hängt (Vertrag, Versicherungsschein) – wie im Bankimport */

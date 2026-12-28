@@ -45,6 +45,14 @@ test('Vorschläge: Betrag, Absender und Nummer; genau nur, wenn eindeutig', () =
   assert.match(vorschlaegeBilden(z, [beleg(8, 'X', 'Rechnung 55213', 250, '2026-12-18')])[0].grund, /Betrag weicht ab/);
 });
 
+test('Vorschläge: Buchung mit Rechnungsbezug nimmt nur den Beleg dieser Rechnung, nicht den gleichen Betrag eines anderen', () => {
+  const v = { datum: '2026-12-27', betrag: 18, text: 'Online SumUp: Vorkasse Halle Philipp Muster', rechnungen: ['2026_167'] };
+  const fremd = beleg(1, 'Beispiel Tim', '2026_166_Beispiel Tim', 18, '2026-12-26');
+  assert.deepEqual(vorschlaegeBilden(v, [fremd]), []);
+  assert.deepEqual(vorschlaegeBilden(v, [fremd, beleg(2, 'Muster Philipp', '2026_167_Muster Philipp', 18, '2026-12-27')]).map((x) => [x.id, x.genau]), [[2, true]]);
+  assert.equal(vorschlaegeBilden({ ...v, rechnungen: [] }, [fremd])[0].grund, 'nur der Betrag stimmt', 'ohne Rechnungsbezug wie bisher');
+});
+
 test('Schlüssel je Umsatz: stabil, gleiche Umsätze werden unterschieden', () => {
   const u = { datum: '2026-12-01', betrag: 5, name: 'A', zweck: 'x  y' };
   const [a, b] = umsatzSchluessel([u, { ...u, zweck: 'x y' }]);

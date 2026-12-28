@@ -9,12 +9,14 @@ import { autoLesen } from './automatik.js';
 import { bankAbgleich } from './bank.js';
 import { abrufKonten, eingangLesen } from './bankabruf.js';
 import { belegListe } from './belegauto.js';
-import { dauerVorschlag, fehlendeBuchungen, keinBelegAufheben, keinBelegSetzen, vorschlaegeBilden, type Vorschlag } from './belegfehlt.js';
+import { dauerVorschlag, fehlendeBuchungen, keinBelegAufheben, keinBelegSetzen, rechnungsVorschlaege, vorschlaegeBilden, type Vorschlag } from './belegfehlt.js';
 import { offeneBelege, zuordnungMelden, type OffenerBeleg } from './belege.js';
 import { belegeZuordnen } from './buchen.js';
 import { entwurfSchema, entwurfSpeichern } from './entwurf.js';
 import { P_FI, sapNachziehen } from './routes.js';
+import { rechnungAlsBeleg } from './rechnungsbeleg.js';
 import { ueberweisungsBelege } from './ueberweisung.js';
+import { rechnungPdfErzeugen } from '../halle/versand.js';
 
 /** Neue Ansicht der FI-Belege (23.12.2026, docs/tco/fi-belege-neue-ansicht.md): Aufgabenleiste, fehlende Belege, Arbeitsstand des Imports */
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
@@ -100,13 +102,41 @@ export async function fiAnsichtRoutes(app: FastifyInstance) {
     const { offen, hinweis } = await offeneFuerVorschlag();
     // in der Kontrollliste mit „Passt nicht“ abgelehnte Paare nicht noch einmal anbieten
     const nein = new Set((await DB`select dok, internenr from tco.fi_beleg_auto where geprueft_am is not null and status in ('PROBE', 'VORSCHLAG')`).map((r) => `${r.dok}|${r.internenr}`));
+    const rechnungen = await rechnungsVorschlaege(DB, buchungen);
     const out: ((typeof buchungen)[number] & { vorschlaege: Vorschlag[] })[] = [];
     for (const [i, b] of buchungen.entries()) {
-      const vorschlaege = vorschlaegeBilden(b, offen.filter((o) => !nein.has(`${o.id}|${b.internenr}`)));
+      // eigene Rechnung(en) der Buchung zuerst – dasselbe Dokument aus Paperless nicht doppelt
+      const eigene = b.rechnungen.flatMap((r) => rechnungen.get(r) ?? []);
+      const vorschlaege = [...eigene, ...vorschlaegeBilden(b, offen.filter((o) => !nein.has(`${o.id}|${b.internenr}`) && !eigene.some((e) => e.id === o.id)))];
       if (i < DAUER_MAX && !vorschlaege[0]?.genau) { const d = await dauerVorschlag(DB, b); if (d) vorschlaege.push(d); }
       out.push({ ...b, vorschlaege });
     }
     return { anzahl, buchungen: out, hinweis };
+  });
+
+  /** PDF einer Rechnung, die noch nicht in Paperless liegt (Vorschau unter „Fehlende Belege“) – nur mit Bezug zu einer Buchung */
+  app.get('/fi/belege/rechnung/:rgnr/pdf', { preHandler: requireAuth(P_FI.display) }, async (req, reply) => {
+    const { rgnr } = z.object({ rgnr: z.string().max(20) }).parse(req.params);
+    const [b] = await DB`select 1 from tco.fibuchungen where rgnr_txt = ${rgnr} limit 1`;
+    if (!b) throw new BusinessError(`Zu Rechnung ${rgnr} gibt es keine Buchung.`, 404);
+    const { pdf } = await rechnungPdfErzeugen(DB, await vereinLesen(), rgnr);
+    return reply.type('application/pdf').header('content-disposition', `inline; filename="Rechnung_${encodeURIComponent(rgnr)}.pdf"`).send(pdf);
+  });
+
+  /** alle Rechnungen, zu denen die Buchung gehört, als Beleg anhängen – fehlt das Dokument in Paperless, wird es jetzt abgelegt */
+  app.post('/fi/belege/rechnung', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const b = z.object({ internenr: nr }).parse(req.body);
+    if (!plAktiv(await vereinLesen())) throw new BusinessError('Paperless ist nicht eingerichtet (Administration → Schnittstellen).');
+    const rgnrs = (await DB`select distinct rgnr_txt from tco.fibuchungen where internenr = ${b.internenr} and coalesce(rgnr_txt, '') <> '' order by 1`).map((r) => r.rgnr_txt as string);
+    if (!rgnrs.length) throw new BusinessError(`Buchung ${b.internenr} gehört zu keiner Rechnung.`);
+    const warnungen: string[] = [], doks: number[] = [];
+    for (const rgnr of rgnrs) {
+      const r = await rechnungAlsBeleg(rgnr, (fn) => change(req, fn, { action: 'BELEG_ZUORDNEN', reason: `Rechnung ${rgnr}` }));
+      warnungen.push(...r.warnungen);
+      if (r.dok) doks.push(r.dok);
+    }
+    if (!doks.length) throw new BusinessError(warnungen.join('\n') || 'Die Rechnung ließ sich nicht ablegen.');
+    return { text: `${rgnrs.length === 1 ? `Rechnung ${rgnrs[0]}` : `Rechnungen ${rgnrs.join(', ')}`} als Beleg zugeordnet`, doks, warnungen };
   });
 
   app.post('/fi/kein-beleg', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {

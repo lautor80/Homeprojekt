@@ -53,3 +53,16 @@ Solange eine Online-Zahlung für eine Rechnung läuft, lässt der Vorschlag der 
 **Kontenfindung:** Die Verrechnungskonten stehen dort als *Online-Zahlung SumUp/PayPal: Verrechnungskonto*.
 
 Tests: `server/test/tco_zahlung_regeln.test.ts` (Regeln, Adapter gegen aufgezeichnete Antworten), `server/test/tco_zahlung.test.ts` (Datenbank: Rechnung, Teilnahmegebühr, Gutschein-Kauf, Abbruch, Klärungsfall, Rechte).
+
+## Rechnung als Beleg
+
+28.12.2026, Anlass: Eine Vorkasse-Buchung stand unter „Fehlende Belege“, obwohl die Rechnung existierte. Bei der Vorkasse entsteht die Rechnung mit der Zahlung und geht nur als E-Mail-Anhang hinaus; niemand druckte sie, also gab es kein Paperless-Dokument, das `rechnungVerknuepfen` anhängen konnte.
+
+- `abschliessen()` bzw. `erneutVerbuchen()` merken die Zahlung mit `daten.beleg_offen` vor (Ziel RECHNUNG und BUCHUNG). Direkt nach der Transaktion legt `zahlungsBelegeAblegen({ id })` (`fi/rechnungsbeleg.ts`) alle Rechnungen der Zahlung in Paperless ab und hängt sie an ihre nicht stornierten Buchungen; der Käufer wartet nicht darauf.
+- Scheitert das, versucht es der Job „Online-Zahlungen prüfen“ höchstens stündlich, 30 Tage lang. Vor dem Hochladen sucht er die Rechnung in Paperless (Dokumenttyp und Nummer im Titel), damit nach einer Zeitüberschreitung kein zweites Dokument entsteht.
+- Ältere Zahlungen sind nicht vorgemerkt und werden nicht von selbst geändert – ein Klick unter „Fehlende Belege“ genügt.
+- Allgemein: Bekommt eine Rechnung ihr erstes Paperless-Dokument erst nach der Buchung (`rechnungDrucken`), hängt es sofort an der Buchung.
+- Buchung erst mit der SumUp-Auszahlung: Das Dokument liegt dann schon vor und wird beim Buchen der Auszahlung angehängt.
+- Online gekaufte Gutscheine haben keine Rechnung und sind nicht betroffen.
+
+Test: `server/test/tco_fi_rechnungsbeleg.test.ts`.

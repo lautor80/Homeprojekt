@@ -39,7 +39,7 @@ export interface Liste { zeilen: Zeile[]; salden: Salden | null; rechnungen: Off
 export interface Beleg { id: number; titel: string; korrespondent: string; datum: string | null; betrag: number | null; zugeordnet?: string[] }
 
 /** Buchung ohne Beleg mit den besten Treffern aus Paperless (`GET /fi/belege/fehlend`) */
-export interface Vorschlag extends Beleg { genau: boolean; grund: string; dauer?: boolean }
+export interface Vorschlag extends Beleg { genau: boolean; grund: string; dauer?: boolean; /** Rechnung der Buchung – noch nicht in Paperless, wenn `id` < 0 */ rgnr?: string }
 export interface FehlendeBuchung {
   internenr: string; konto: string; kontoName: string; datum: string; text: string; betrag: number; gkonto: string | null; gkontoName: string; belnr: string;
   ziele: string[]; vorschlaege: Vorschlag[];
