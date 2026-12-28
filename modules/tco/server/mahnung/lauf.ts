@@ -32,7 +32,7 @@ import {
 export interface Wer { id: string | null; name: string }
 export const SYSTEM: Wer = { id: null, name: 'system (Mahnlauf)' };
 /** höchstens so viele PDF-Anhänge je E-Mail (Größe der Nachricht) */
-const MAX_ANHAENGE = 5;
+export const MAX_ANHAENGE = 5;
 
 // ---------------------------------------------------------------------------
 // Einstellungen
@@ -129,7 +129,7 @@ export async function historieLesen(db: Db, f: { art?: PostenArt; nr?: string; a
     select p.id, p.lauf_id, p.art, p.nr, p.stufe, p.stufe_name, p.status, p.an, p.meldung, p.weg, to_char(p.frist, 'YYYY-MM-DD') as frist,
            to_char(coalesce(p.erledigt_am, p.angelegt_am) at time zone 'Europe/Berlin', 'YYYY-MM-DD') as tag
       from tco.mahn_posten p
-     where true ${f.alle ? db`` : db`and p.status not in ('VERWORFEN', 'ENTFALLEN')`}
+     where p.stufe > 0 ${f.alle ? db`` : db`and p.status not in ('VERWORFEN', 'ENTFALLEN')`}
            ${f.art && f.nr ? db`and p.art = ${f.art} and p.nr = ${f.nr}` : db``}
      order by p.id`;
   return rows as unknown as HistorieZeile[];
@@ -207,10 +207,10 @@ export interface LaufErgebnis {
   schuldner: number; posten: number; gesendet: number; nicht_erreichbar: number; fehler: number; entfallen: number; zurueckgestellt: number; text: string;
 }
 
-const istDoppelt = (e: unknown) => (e as { code?: string })?.code === '23505';
+export const istDoppelt = (e: unknown) => (e as { code?: string })?.code === '23505';
 
 /** hängengebliebene Läufe (Absturz, Neustart) freigeben – sonst bliebe die Sperre für immer */
-async function aufraeumen() {
+export async function aufraeumen() {
   await DB`update tco.mahn_lauf set status = 'FEHLER', beendet_am = now(), meldung = 'abgebrochen (keine Rückmeldung nach 30 Minuten)'
             where status = 'LAEUFT' and gestartet_am < now() - interval '30 minutes'`;
 }
@@ -360,7 +360,7 @@ export const jetztText = () => {
  * Anhang zu einem Posten: die in Paperless abgelegte Fassung (Protokoll eingeschaltet), sonst bzw. ohne Dokument die
  * Rechnung bzw. Abrechnung neu als PDF mit GiroCode – ein Fehler dabei verhindert die Mahnung nicht.
  */
-async function anhang(v: Verein, p: PostenZeile): Promise<MailAnhang | null> {
+export async function anhang(v: Verein, p: Pick<PostenZeile, 'art' | 'nr'>): Promise<MailAnhang | null> {
   const dateiname = p.art === 'HALLE' ? `Rechnung_${p.nr}.pdf` : `Verzehrabrechnung_${p.nr}.pdf`;
   if (protokollAktiv(v)) {
     try {
@@ -537,7 +537,7 @@ export async function aufgaben(db: Db) {
   type Eintrag = { key: string; bereich: string; icon: string; state: 'Critical' | 'Information' | 'Negative'; titel: string; text: string; datum: string | null; pfad: string; betrag?: number };
   const out: Eintrag[] = [];
   const [l] = await db`select id, status, art, meldung, to_char(gestartet_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as tag
-                         from tco.mahn_lauf l where status <> 'VERWORFEN' order by id desc limit 1`;
+                         from tco.mahn_lauf l where status <> 'VERWORFEN' and art <> 'ABSCHLUSS' order by id desc limit 1`;
   if (!l) return out; // noch nie gelaufen: nichts zu tun
   const { stand } = await standLesen(db);
   if (l.status === 'VORSCHLAG') {

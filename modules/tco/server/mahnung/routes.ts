@@ -9,6 +9,7 @@ import { addTage, heute, runden } from '../format.js';
 import { kontaktLesen } from '../kommunikation.js';
 import { CFG_SCHEMA, F_MAHN_AUTOMATIK, naechsterLauf, P_MAHN, planen, SCHRITT_TEXT, ART_TEXT, MAX_STUFEN, notizText, sperrPosten, vorschlagAbgleichen, type OffenerPosten, type PostenArt, type VorschlagZeile } from './logik.js';
 import { cfgLesen, cfgSichern, historieLesen, jetztText, laufAusfuehren, laufFreigeben, laufVerwerfen, mahnNotiz, sperrenLesen, standLesen, type Wer } from './lauf.js';
+import { abschlussLesen, abschlussStarten, abschlussVorschau } from './abschluss.js';
 
 /**
  * App „Mahnwesen“ (Finanzen): fällige Posten mit Stufe und nächstem Schritt, Vorschau des nächsten Laufs, Lauf von Hand,
@@ -91,6 +92,17 @@ export async function mahnungRoutes(app: FastifyInstance) {
   app.post('/mahnung/lauf', ausfuehren, async (req) => {
     const d = z.object({ modus: z.enum(['VORSCHLAG', 'SENDEN']) }).parse(req.body);
     return laufAusfuehren({ art: 'MANUELL', modus: d.modus, wer: wer(req) });
+  });
+
+  // ---------------------------------------------------------------- Bitte zum Jahresabschluss (abschluss.ts) – nur von Hand
+  const abschlussText = z.object({ frist: datum, betreff: z.string().trim().min(1, 'Bitte einen Betreff angeben').max(200), text: z.string().trim().min(1, 'Bitte einen Text angeben').max(5000) });
+  app.get('/mahnung/abschluss', ausfuehren, async () => abschlussLesen(DB));
+  app.post('/mahnung/abschluss/vorschau', ausfuehren, async (req) => abschlussVorschau(abschlussText.extend({ schuldner: z.string().min(1).max(200) }).parse(req.body)));
+  /** startet den Versand im Hintergrund – Fortschritt und Ergebnis über GET /mahnung/laeufe/:id */
+  app.post('/mahnung/abschluss', ausfuehren, async (req) => {
+    const d = abschlussText.extend({ schuldner: z.array(z.string().min(1).max(200)).min(1, 'Bitte mindestens eine Person auswählen').max(1000) }).parse(req.body);
+    const { id, personen } = await abschlussStarten({ ...d, wer: wer(req) });
+    return { id, personen };
   });
 
   app.get('/mahnung/laeufe', lesen, async () => DB`select ${laufSpalten()} from tco.mahn_lauf l order by l.id desc limit 200`);
