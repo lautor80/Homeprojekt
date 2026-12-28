@@ -20,6 +20,7 @@ import { TCO, dat, eur } from '../util';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
 import { DIALOG_BREITE } from '@core/geraet';
+import { AbschlussDialog } from './AbschlussDialog';
 
 /**
  * App „Mahnwesen“ (Finanzen): offene Posten mit Mahnstufe und nächstem Schritt, Vorschau und Vorschlag des nächsten Laufs,
@@ -47,7 +48,7 @@ interface LaufZeile {
   aktuell?: number | null; hinweis?: string | null; gilt?: boolean;
 }
 interface Lauf {
-  id: number; art: 'AUTO' | 'MANUELL'; modus: 'VORSCHLAG' | 'SENDEN'; status: string; stichtag: string; gestartet_am: string; gestartet_von: string; beendet_am: string | null;
+  id: number; art: 'AUTO' | 'MANUELL' | 'ABSCHLUSS'; modus: 'VORSCHLAG' | 'SENDEN'; status: string; stichtag: string; gestartet_am: string; gestartet_von: string; beendet_am: string | null;
   freigegeben_am: string | null; freigegeben_von: string | null; zurueckgestellt: number; meldung: string | null;
   posten: number; schuldner: number; gesendet: number; nicht_erreichbar: number; fehler: number; entfallen: number; betrag: number; zeilen?: LaufZeile[];
 }
@@ -103,6 +104,7 @@ export function Mahnwesen() {
   const [historie, setHistorie] = useState<Posten | null>(null);
   const [lauf, setLauf] = useState<number | null>(null);
   const [sperre, setSperre] = useState<null | { posten?: Posten }>(null);
+  const [abschluss, setAbschluss] = useState(false);
   const [zustellung, setZustellung] = useState<Posten | null>(null);
 
   const laden = () => Promise.all([
@@ -217,7 +219,7 @@ export function Mahnwesen() {
   const laufSpalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'Lauf', accessor: 'id', width: 70 },
     { Header: 'Gestartet', accessor: 'gestartet_am', minWidth: 210, Cell: ({ row }: Cell) => { const l = row.original as Lauf; return `${zeit(l.gestartet_am)} · ${l.art === 'AUTO' ? 'automatisch' : l.gestartet_von}`; } },
-    { Header: 'Modus', accessor: 'modus', width: 150, Cell: ({ row }: Cell) => { const l = row.original as Lauf; return l.modus === 'SENDEN' ? 'senden' : l.freigegeben_am ? `Vorschlag, freigegeben von ${l.freigegeben_von}` : 'nur Vorschlag'; } },
+    { Header: 'Modus', accessor: 'modus', width: 150, Cell: ({ row }: Cell) => { const l = row.original as Lauf; return l.art === 'ABSCHLUSS' ? 'Jahresabschluss' : l.modus === 'SENDEN' ? 'senden' : l.freigegeben_am ? `Vorschlag, freigegeben von ${l.freigegeben_von}` : 'nur Vorschlag'; } },
     { Header: 'Status', accessor: 'status', minWidth: 200, Cell: ({ row }: Cell) => { const l = row.original as Lauf; const [t, s] = LAUF_STATUS[l.status] ?? [l.status, 'None']; return <span title={l.meldung ?? ''}><ObjectStatus state={s}>{t}</ObjectStatus>{l.meldung ? <span className="portal-muted portal-small"> · {l.meldung}</span> : null}</span>; } },
     { Header: 'Schuldner', accessor: 'schuldner', width: 95, ...rechts },
     { Header: 'gesendet', accessor: 'gesendet', width: 90, ...rechts },
@@ -297,6 +299,7 @@ export function Mahnwesen() {
               <Option data-f="alle" selected={filter === 'alle'}>alle offenen Posten</Option>
             </Select>
             <Button icon="refresh" design="Transparent" tooltip="Neu laden" onClick={() => laden()} />
+            {darf.ausfuehren && <Button icon="email" style={{ marginInlineStart: 'auto' }} disabled={!d || d.laeuft} onClick={() => setAbschluss(true)}>Bitte zum Jahresabschluss</Button>}
           </FlexBox>
           <ResponsiveTable minRows={1} columns={postenSpalten} data={posten} visibleRows={zeilenHoehe(posten.length)} sortable loading={!d}
                            noDataText={filter === 'faellig' ? 'Keine fälligen Posten – alles im Zahlungsziel oder bezahlt' : 'Keine offenen Posten'} />
@@ -362,6 +365,7 @@ export function Mahnwesen() {
                        onConfirm={() => { const f = frage.tun; setFrage(null); tun(f); }} />
       )}
       {historie && <HistorieDialog posten={historie} onClose={() => setHistorie(null)} />}
+      {abschluss && <AbschlussDialog onClose={() => { setAbschluss(false); laden(); }} />}
       {lauf !== null && <LaufDialog id={lauf} spalten={zeilenSpalten(false)} onClose={() => setLauf(null)} />}
       {sperre && <SperreDialog posten={sperre.posten} onClose={(ok) => { setSperre(null); if (ok) laden(); }} />}
       {zustellung && <ZustellungDialog posten={zustellung} onClose={(ok) => { setZustellung(null); if (ok) laden(); }} />}

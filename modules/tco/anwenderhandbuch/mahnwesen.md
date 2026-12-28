@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 40
 apps: /tco/mahnwesen
 fuer: Kassenwart
-stand: 2026-12-15
+stand: 2026-12-28
 ---
 Das Mahnwesen erinnert an offene Hallenrechnungen und Verzehrabrechnungen: erst mit einer freundlichen Zahlungserinnerung, dann mit Mahnungen. Je Schuldner geht eine E-Mail mit allen fälligen Posten hinaus; wer keine E-Mail hat, bekommt einen Brief oder Anruf.
 
@@ -66,6 +66,23 @@ Kassenwart: Nicht Erreichbare per Brief oder Anruf
 5. Klicke auf **Freigeben und senden** und bestätige. Inzwischen bezahlte oder gesperrte Posten entfallen von selbst. Mit **Verwerfen** löschst du den Vorschlag.
 
 Ein neuer Lauf ersetzt einen noch offenen Vorschlag.
+
+## Bitte zum Jahresabschluss
+
+Vor dem Jahreswechsel kannst du alle Personen mit offenen Rechnungen freundlich bitten, noch bis zum 31.12. zu bezahlen. Das ist keine Mahnung: Mahnstufen, Gebühren und Buchungssperren ändern sich nicht. Gesendet wird nur, wenn du es auslöst.
+
+![Dialog „Bitte zum Jahresabschluss“: Personen mit offenen Rechnungen, eine ohne E-Mail-Adresse und eine mit Mahnsperre (Testdaten)](bilder/mahnwesen-jahresabschluss.png)
+
+1. Klicke im Reiter **Offene Posten** auf **Bitte zum Jahresabschluss**.
+2. Prüfe die Liste. Ausgewählt sind alle Personen mit E-Mail-Adresse, die noch keine solche Bitte bekommen haben. Auch noch nicht fällige Rechnungen und kleine Beträge sind dabei.
+3. Klicke auf **Weiter zu Text und Vorschau**. Ändere bei Bedarf **Bitte bezahlen bis**, **Betreff** und **Nachricht**. Unter **Vorschau für** siehst du die E-Mail jeder Person.
+4. Klicke auf **Jetzt an … Personen senden**. Danach siehst du je Person das Ergebnis.
+
+![Text und Vorschau der E-Mail mit offener Rechnung, Link, Frist und Bankverbindung (Testdaten)](bilder/mahnwesen-jahresabschluss-vorschau.png)
+
+Jede Person bekommt eine E-Mail mit allen ihren offenen Rechnungen. Unter jeder Rechnung steht ein Link, der sie 30 Tage lang ohne Anmeldung öffnet. Liegt eine Rechnung nicht in Paperless, hängt sie als PDF an. Wer einen Portalzugang hat, bekommt bei Hallenrechnungen auch den Link zum Online-Bezahlen, wenn die Online-Zahlung eingeschaltet ist.
+
+> Nicht dabei sind Rechnungen mit Lastschrift, Posten mit Mahnsperre und Hallenrechnungen, die noch nicht versendet sind. Auf die nicht versendeten weist der Dialog hin.
 
 ## Läufe
 
@@ -137,6 +154,11 @@ Drei Rechte steuern die App (Administration → Rollen): **Mahnwesen ansehen** (
 - **So geht es:** Reiter **Nächster Lauf**, **Jetzt senden** und bestätigen.
 - **Wer darf:** Recht *Mahnlauf ausführen*.
 - **Danach:** Die Zahlungserinnerungen und Mahnungen gehen sofort per E-Mail hinaus, je Schuldner eine mit allen Posten. Die Stufe gilt als zugestellt, ggf. greift die Buchungssperre. Ist die Funktion „Mahnungen in Paperless protokollieren“ an, steht jede Stufe als Notiz am Paperless-Dokument. Rückgängig machen lässt sich das nicht.
+
+### Bitte zum Jahresabschluss
+- **So geht es:** Reiter **Offene Posten**, **Bitte zum Jahresabschluss**, Personen wählen, **Weiter zu Text und Vorschau**, **Jetzt an … Personen senden**.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Je Person geht eine E-Mail hinaus. Unmittelbar vorher prüft das Portal den Zahlungsstand; inzwischen Bezahltes entfällt. Der Versand läuft weiter, auch wenn du das Fenster schließt. Das Ergebnis steht unter **Läufe** (Modus „Jahresabschluss“) und in der **Mahnhistorie**. Die Mahnstufe bleibt, wie sie war. Rückgängig machen lässt sich der Versand nicht.
 
 ### Nicht mahnen
 - **So geht es:** Im **Vorschlag aus Lauf …** bei einer Zeile **Nicht mahnen**.

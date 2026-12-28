@@ -322,6 +322,60 @@ export const MAHN_MAILTEXTE: MailtextDef[] = Array.from({ length: MAX_STUFEN }, 
 }));
 
 // ---------------------------------------------------------------------------
+// Bitte zum Jahresabschluss (abschluss.ts): freundliche E-Mail zu allen offenen Rechnungen, unabhängig von den Mahnstufen
+// ---------------------------------------------------------------------------
+
+/** Name in Läufen und Mahnhistorie; gespeichert mit Stufe 0 – zählt nie als Mahnstufe */
+export const ABSCHLUSS_NAME = 'Bitte zum Jahresabschluss';
+export const ABSCHLUSS_TEXT = 'mahnung.jahresabschluss';
+
+export const ABSCHLUSS_PLATZHALTER = {
+  Anrede: MAHN_PLATZHALTER.Anrede,
+  Posten: 'alle offenen Rechnungen, je Rechnung: Art, Nummer, Datum, offener Betrag und darunter der Link zum Öffnen',
+  Rechnungsnummer: MAHN_PLATZHALTER.Rechnungsnummer,
+  Betrag: 'offener Gesamtbetrag mit Währung',
+  Frist: 'Datum, bis zu dem um Zahlung gebeten wird (Vorgabe 31.12. des laufenden Jahres)',
+  Jahr: 'Jahr des Abschlusses (aus der Frist)',
+  Online: 'Absatz mit dem Link zum Online-Bezahlen im Portal – nur bei Hallenrechnungen, eingeschalteter Online-Zahlung und Portalzugang, sonst leer',
+  Bankverbindung: MAHN_PLATZHALTER.Bankverbindung,
+};
+
+/** Vorgabe der Frist: 31.12. des laufenden Jahres */
+export const abschlussFrist = (heute: string) => `${heute.slice(0, 4)}-12-31`;
+
+/** Werte der Platzhalter. `links`: Rechnungsnummer → Link zum Dokument; ohne Link steht dort der Hinweis `ohneLink` (leer = keine Zeile) */
+export function abschlussWerte(v: Pick<Verein, 'name' | 'iban' | 'bic' | 'bank'>, vorname: string, posten: OffenerPosten[], frist: string,
+  o: { links: Map<string, string>; ohneLink: (nr: string) => string; online: string | null }): Record<string, string> {
+  const summe = runden(posten.reduce((s, p) => s + p.betrag, 0));
+  const basis = mailWerte(v, vorname, { posten: posten as PostenStand[], stufe_name: ABSCHLUSS_NAME, summe, gebuehr: 0 }, frist);
+  return {
+    Anrede: basis.Anrede, Rechnungsnummer: basis.Rechnungsnummer, Betrag: basis.Betrag, Frist: basis.Frist, Bankverbindung: basis.Bankverbindung, Jahr: frist.slice(0, 4),
+    Posten: posten.map((p) => {
+      const zeile = `• ${ART_TEXT[p.art]} ${p.nr} vom ${dat(p.datum)}: ${eur(p.betrag)}${p.betrag < p.gesamt ? ` (Rest von ${eur(p.gesamt)})` : ''}`;
+      const link = o.links.get(p.nr) ?? o.ohneLink(p.nr);
+      return link ? `${zeile}\n  ${link}` : zeile;
+    }).join('\n'),
+    Online: o.online ? `Am schnellsten geht es online: Im Portal findest du deine Hallenrechnungen und kannst sie dort direkt bezahlen:\n${o.online}` : '',
+  };
+}
+
+/** Eintrag für das Verzeichnis der E-Mail-Texte */
+export const ABSCHLUSS_MAILTEXT: MailtextDef = {
+  schluessel: ABSCHLUSS_TEXT, bereich: 'Mahnwesen', name: ABSCHLUSS_NAME,
+  wann: 'Mahnwesen → „Bitte zum Jahresabschluss“ (Vorbelegung im Dialog, dort noch änderbar) – je Person eine E-Mail mit allen offenen Rechnungen',
+  platzhalter: ABSCHLUSS_PLATZHALTER, pflicht: ['Posten', 'Frist'],
+  standard: (v) => ({
+    betreff: `${v.name}: Kleine Bitte zum Jahresabschluss {Jahr}`,
+    text: '{Anrede},\n\nwir stecken gerade mitten im Jahresabschluss {Jahr} und gehen dafür unsere offenen Rechnungen durch. Bei dir haben wir noch Folgendes gefunden:\n\n'
+      + '{Posten}\n\nZusammen: {Betrag}\n\n'
+      + 'Du würdest uns sehr helfen, wenn du den Betrag noch bis zum {Frist} begleichst. Dann können wir das Jahr sauber abschließen.\n\n'
+      + '{Online}\n\nFür eine Überweisung sind das unsere Daten:\n\n{Bankverbindung}\n\n'
+      + 'Hast du inzwischen schon bezahlt? Dann ist alles erledigt, und du kannst diese E-Mail einfach vergessen. Wenn etwas nicht stimmt oder du Fragen hast, melde dich gern bei uns.\n\n'
+      + `Vielen Dank für deine Unterstützung und einen guten Rutsch ins neue Jahr!\n\n${gruss(v)}`,
+  }),
+};
+
+// ---------------------------------------------------------------------------
 // Protokoll am Paperless-Dokument
 // ---------------------------------------------------------------------------
 

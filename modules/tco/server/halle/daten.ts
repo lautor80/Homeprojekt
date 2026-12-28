@@ -328,7 +328,7 @@ export async function rechnungenLesen(db: Db, sel: Selektion | null, kunde?: str
            oz.anbieter as oz_anbieter, oz.art as oz_art, oz.am as oz_am, oz.referenz as oz_referenz, oz.klaerung as oz_klaerung
       from tco.rgkopf k
       left join lateral (select p.stufe_name, p.erledigt_am from tco.mahn_posten p
-                          where p.art = 'HALLE' and p.nr = k.rgnr_txt and p.status = 'GESENDET' order by p.stufe desc, p.id desc limit 1) mp on true
+                          where p.art = 'HALLE' and p.nr = k.rgnr_txt and p.status = 'GESENDET' and p.stufe > 0 order by p.stufe desc, p.id desc limit 1) mp on true
       -- online bezahlt (wie halle/versand.ts onlineBezahlt): Vorkasse, bei einer Vorkasse wegen Mahnung mitbezahlt, „Jetzt bezahlen“
       left join lateral (
         select z.anbieter, z.referenz, z.klaerung, (z.bezahlt_am at time zone 'Europe/Berlin')::date::text as am,

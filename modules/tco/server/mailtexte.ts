@@ -15,7 +15,7 @@ import { mailText as unterlagenText, unterlagenZeilen } from './mitglieder/dokum
 import { einladungVorlage } from './mitglieder/einladung.js';
 import { vorlage as zugangVorlage } from './mitglieder/zugangslink.js';
 import { mailTexte as hallenrechnungText } from './halle/versand.js';
-import { MAHN_MAILTEXTE } from './mahnung/logik.js';
+import { ABSCHLUSS_MAILTEXT, MAHN_MAILTEXTE } from './mahnung/logik.js';
 import { GRUSS_PLATZHALTER, GRUSS_VORLAGEN, VORLAGE_SCHLUESSEL, type VorlageArt } from './jubilaeen/grusskarte.js';
 
 export interface MailVorlage { betreff: string; text: string }
@@ -469,6 +469,7 @@ export const MAILTEXTE: MailtextDef[] = [
   })),
   // ---- Mahnwesen (mahnung/lauf.ts): je Stufe ein Text
   ...MAHN_MAILTEXTE,
+  ABSCHLUSS_MAILTEXT,
   // ---- Sport (sport/spielbericht.ts): Spielbericht als PDF an den Gegner
   {
     schluessel: 'spielbericht.gegner', bereich: 'Sport', name: 'Spielbericht an den Gegner',
@@ -547,13 +548,18 @@ export async function mailtexteLesen(db: Db, v: Verein) {
   });
 }
 
-export async function mailtextSichern(tx: Db, schluessel: string, t: MailVorlage, wer: string): Promise<void> {
+/** Betreff und Text vollständig, Pflicht-Platzhalter vorhanden, keine unbekannten – sonst BusinessError */
+export function mailtextPruefen(schluessel: string, t: MailVorlage): void {
   const d = def(schluessel);
   if (!t.betreff.trim() || !t.text.trim()) throw new BusinessError('Bitte Betreff und Text angeben.');
   const fehlt = (d.pflicht ?? []).filter((p) => !t.text.includes(`{${p}}`));
   if (fehlt.length) throw new BusinessError(`Im Text ${fehlt.length === 1 ? 'fehlt der Platzhalter' : 'fehlen die Platzhalter'} ${fehlt.map((p) => `{${p}}`).join(', ')}.`);
   const unbekannt = [...new Set([...`${t.betreff}\n${t.text}`.matchAll(/\{([A-Za-z]+)\}/g)].map((m) => m[1]))].filter((k) => !(k in d.platzhalter));
   if (unbekannt.length) throw new BusinessError(`Unbekannte Platzhalter: ${unbekannt.map((k) => `{${k}}`).join(', ')}. Möglich sind ${Object.keys(d.platzhalter).map((k) => `{${k}}`).join(', ')}.`);
+}
+
+export async function mailtextSichern(tx: Db, schluessel: string, t: MailVorlage, wer: string): Promise<void> {
+  mailtextPruefen(schluessel, t);
   await tx`insert into tco.mailtexte (schluessel, betreff, text, geaendert_am, geaendert_von) values (${schluessel}, ${t.betreff.trim()}, ${t.text.trim()}, now(), ${wer})
            on conflict (schluessel) do update set betreff = excluded.betreff, text = excluded.text, geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
 }
