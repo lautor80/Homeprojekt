@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 155
 apps: /tco/hallenauswertung
 fuer: Hallenwart, Vorstand, Kassenwart
-stand: 2026-12-18
+stand: 2026-12-29
 ---
 Die **Hallenauswertung** zeigt, wer wann die Halle bucht: wie voll sie ist, zu welchen Zeiten, wer am meisten spielt und wie sich die Saison im Vergleich zum Vorjahr entwickelt. Alle Zahlen gibt es wahlweise in Stunden oder in Euro. Dazu kommt eine kleine **Vorhersage** für die nächsten Wochen.
 
@@ -16,7 +16,7 @@ Du findest die App im Menü unter **Tennishalle**.
 | --- | --- |
 | Kopf rechts | **Saison** (01.09. bis 30.04.) und der Umschalter **Stunden** / **Euro** |
 | Überblick | Kennzahlen **Gebuchte Stunden bisher** (mit Vorjahr zum gleichen Stand), **Auslastung**, **Aktive Bucher**, **Storno-Quote Einzel**, **Schon gebucht**; Diagramm **Verlauf je Woche** mit Vorjahr und Wahl des Zeitraums; **Auffälligkeiten** |
-| Wann wird gebucht? | Heatmap Wochentag × Uhrzeit mit **Auslastung %**, **Stunden** (bzw. **Euro**) oder **Vorlauf**, gefiltert nach **Alle**, **Abo**, **Einzel**, **Jugendtraining**, **Training/Veranstaltung** – jede Art in ihrer festen Farbe (Abo blau, Einzel orange, Jugendtraining grün, Training/Veranstaltung rosa; bei **Alle** zeigt jedes Feld die Farben der gebuchten Arten, gemischte Felder als Streifen im Verhältnis der Stunden; Vorlauf immer in der Einzel-Farbe), dieselben Farben wie im Wochenverlauf, unter „Wer bucht?“ und im Diagramm der Vereinsübersicht; Einzelheiten zum angeklickten Feld; **Buchungsvorlauf (Einzel)** – ohne Auswahl für die ganze Saison, nach Klick auf ein Feld nur für diesen Wochentag und diese Stunde (erneuter Klick hebt die Auswahl auf) |
+| Wann wird gebucht? | Heatmap Wochentag × Uhrzeit mit **Auslastung %**, **Stunden** (bzw. **Euro**) oder **Vorlauf**, gefiltert nach **Alle**, **Abo**, **Einzel**, **Jugendtraining**, **Training/Veranstaltung** – jede Art in ihrer festen Farbe (Abo blau, Einzel orange, Jugendtraining grün, Training/Veranstaltung rosa; bei **Alle** zeigt jedes Feld die Farben der gebuchten Arten, gemischte Felder als Streifen im Verhältnis der Stunden; Vorlauf immer in der Einzel-Farbe), dieselben Farben wie im Wochenverlauf, unter „Wer bucht?“ und im Diagramm der Vereinsübersicht; Einzelheiten zum angeklickten Feld samt Liste **Wer hat gebucht?**; **Buchungsvorlauf (Einzel)** – ohne Auswahl für die ganze Saison, nach Klick auf ein Feld nur für diesen Wochentag und diese Stunde (erneuter Klick hebt die Auswahl auf) |
 | Wer bucht? | **Häufigste Bucher**, **Wie verteilt sich die Halle?**, **Bucher nach Gruppe**, **Bewegung** |
 | Vorhersage | **Nächste 8 Wochen: gebucht und erwartet** mit Vorjahr, Tabelle **Je Woche** mit Spanne und Sicherheit, **So wird gerechnet** |
 
@@ -37,6 +37,14 @@ Du findest die App im Menü unter **Tennishalle**.
 - **So geht es:** Reiter **Wann wird gebucht?**, Maß **Auslastung %**. Ein Klick auf ein Feld zeigt rechts Platzstunden, Betrag, Arten, Vorlauf und Vormerkungen.
 - **Wer darf:** wie oben.
 - **Danach:** Dunkle Felder sind fast immer belegt, helle kaum. Schraffiert heißt: außerhalb der Buchungszeiten der Hallenplätze. Vormerkungen „Bescheid geben, wenn frei“ zeigen Nachfrage, die keinen Platz bekommen hat.
+
+## Sehen, wer zu einer Zeit gebucht hat
+
+![Reiter „Wann wird gebucht?“: Das Feld Montag 19 Uhr ist angeklickt, rechts steht unter „Wer hat gebucht?“, wer die Stunden gebucht hat (Testdaten)](bilder/hallenauswertung-wer-hat-gebucht.png)
+
+- **So geht es:** Reiter **Wann wird gebucht?**, in der Heatmap auf ein Feld klicken, zum Beispiel Montag 19 Uhr. Rechts (am Handy darunter) erscheint **Wer hat gebucht?**. Mit **Abo**, **Einzel** usw. über der Heatmap grenzt du die Liste auf eine Art ein. Bei mehr als 10 Zeilen zeigt **Alle … anzeigen** den Rest. Ein zweiter Klick auf das Feld schließt die Liste.
+- **Wer darf:** alle mit *Hallenauswertung ansehen*. Namen sieht nur, wer zusätzlich *Einzelwerte sehen* hat; alle anderen sehen „Bucher 1, 2, 3 …“ mit denselben Nummern wie unter **Wer bucht?**.
+- **Danach:** Je Bucher und Art steht dort, an wie vielen **Tagen** gespielt wurde, wie viele **Std** (oben auf **Euro** umgestellt: welcher Betrag) auf dieses Feld fallen und welcher **Anteil** das ist. Wer ein Abo hat und zusätzlich einzeln bucht, hat zwei Zeilen. Feste Belegungen stehen mit ihrer Bezeichnung aus der Platzverwaltung dabei (ohne das Recht *Einzelwerte sehen* nur als „Training/Veranstaltung“). Stornierte, entfallene und künftige Termine zählen nicht mit.
 
 ## Häufigste Bucher ansehen
 
