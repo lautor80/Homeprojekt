@@ -50,8 +50,8 @@
     "@ui5/webcomponents-base": "^2.29.0",
     "@ui5/webcomponents-fiori": "^2.29.0",
     "@ui5/webcomponents-icons": "^2.29.0",
-    "@ui5/webcomponents-react": "^2.29.1",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@ui5/webcomponents-react": "^2.29.2",
+    "@vitejs/plugin-react": "^6.4.0",
     "@xyflow/react": "^13.1.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
@@ -63,7 +63,7 @@
     "three": "^0.188.0",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "~8.3.8"
   }
 }
