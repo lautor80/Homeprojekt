@@ -29,7 +29,7 @@ const server = http.createServer((req, res) => {
     if (u === '/api/documents/post_document/') { mock.uploads.push(Buffer.concat(teile).toString('latin1')); return send(200, `task-${++mock.next}`); }
     let m = /task_id=task-(\d+)/.exec(u);
     if (m) return send(200, [{ status: 'SUCCESS', related_document: m[1] }]);
-    if (u.startsWith('/api/document_types/')) return send(200, { results: [{ id: 7, name: 'Lastschrifteinzug' }], next: null });
+    if (u.startsWith('/api/document_types/')) return send(200, { results: [{ id: 7, name: 'Lastschriften' }], next: null });
     if (u.startsWith('/api/custom_fields/')) return send(200, { results: [{ id: 1, name: 'SAP Belegnummer', data_type: 'string' }, { id: 4, name: 'SAP', data_type: 'boolean' }], next: null });
     if ((m = /^\/api\/documents\/(\d+)\/$/.exec(u))) {
       if (req.method === 'PATCH') { const p = JSON.parse(Buffer.concat(teile).toString('utf8')); mock.patches.push({ id: Number(m[1]), ...p }); if (p.title) mock.titel.set(Number(m[1]), p.title); return send(200, {}); }
@@ -107,6 +107,9 @@ test('Belegen: Vorschau, Protokoll nach Paperless, an alle Buchungen, SAP = true
   assert.match(r.body.warnungen.join(' '), /nicht \(mehr\) ohne Beleg/);
   const dok = r.body.erledigt[0].dok as number;
   assert.match(mock.uploads[0], /2026_10_TCO_EINZUG_06_1200_626/);
+  // Dokumenttyp „Lastschriften“ wird gefunden und beim Upload mitgegeben – keine Warnung „Dokumenttyp … fehlt in Paperless“
+  assert.doesNotMatch(r.body.warnungen.join(' '), /Dokumenttyp/);
+  assert.match(mock.uploads[0], /name="document_type"\s+7\s/);
   assert.deepEqual((await sql`select internenr from tco.fipapermap where doknr = ${String(dok)} order by 1`).map((x) => x.internenr), ['101', '102', '103', '104', '105', '106']);
   assert.ok(mock.patches.some((p) => p.id === dok && p.custom_fields?.some((f) => f.field === 4 && f.value === true)), 'SAP = true am Protokoll');
   assert.ok(mock.patches.some((p) => p.id === dok && p.custom_fields?.some((f) => f.field === 1 && f.value === '101')), 'Belegnummer der ersten Buchung');
