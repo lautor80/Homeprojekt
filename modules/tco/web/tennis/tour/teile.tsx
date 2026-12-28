@@ -53,3 +53,14 @@ export function Balken({ name, anteil, text, art = 'marke' }: { name: string; an
 export function KatMarke({ kat }: { kat: Kategorie }) {
   return <span className="tco-tour-kat" data-kat={kat} aria-label={`Kategorie ${kat}`}>{kat}</span>;
 }
+
+/** Name eines Teilnehmers als Knopf, der sein Profil öffnet; ohne Kennung (Tour-Spieler gelöscht) nur der Name */
+export function ProfilKnopf({ wer, name, onProfil }: { wer: string | null; name: string; onProfil: (wer: string) => void }) {
+  return wer ? <button type="button" className="tco-tour-profilknopf" title={`Profil von ${name} ansehen`} onClick={() => onProfil(wer)}>{name}</button> : <>{name}</>;
+}
+
+/** Formkurve: die letzten Spiele als S (Sieg) und N (Niederlage), das neueste rechts */
+export function Formkurve({ kurve }: { kurve: boolean[] }) {
+  if (!kurve.length) return null;
+  return <span className="tco-tour-kurve" role="img" aria-label={`Letzte Spiele, das neueste zuletzt: ${kurve.map((s) => (s ? 'Sieg' : 'Niederlage')).join(', ')}`} title="Letzte Spiele, das neueste rechts (S = Sieg, N = Niederlage)">{kurve.map((s, i) => <span key={i} data-sieg={s}>{s ? 'S' : 'N'}</span>)}</span>;
+}

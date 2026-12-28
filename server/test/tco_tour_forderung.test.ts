@@ -193,6 +193,10 @@ test('Fordern und annehmen: Spiel wird angesetzt, vom Lauf gerechnet; Kraft und 
   la = (await liste('anna')).liste.find((x: { id: string }) => x.id === f1);
   lb = await liste('ben');
   const annaSieg = e.sieger === 0;
+  // Gegnerprofil: Das Forderungsspiel steht nur im direkten Vergleich der beiden, nie bei Dritten
+  const pa = (await c.anna('GET', `${T}/profil/s${id.ben}`)).body, pc = (await c.cleo('GET', `${T}/profil/s${id.ben}`)).body;
+  assert.deepEqual([pa.spiele, pa.bilanz, pa.vergleich.bilanz, pa.vergleich.spiele[0].turnier], [[], [0, 0], annaSieg ? [1, 0] : [0, 1], 'Forderungsspiel']);
+  assert.deepEqual([pc.spiele, pc.vergleich.spiele], [[], []]);
   assert.deepEqual([la.status, la.spiel.status, la.spiel.gewonnen, la.punkte, la.spiel.saetze], ['gespielt', 'fertig', annaSieg, annaSieg ? 2 : 1, e.saetze]);
   const zb = lb.liste.find((x: { id: string }) => x.id === f1);
   assert.deepEqual([zb.spiel.gewonnen, zb.punkte, zb.spiel.saetze, zb.meinPlan], [!annaSieg, annaSieg ? 1 : 2, e.saetze.map((s) => [s[1], s[0]]), 'tempo'], 'Sätze aus eigener Sicht');

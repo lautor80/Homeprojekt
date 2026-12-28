@@ -7,9 +7,10 @@ import { ALLE_WERTE, COACH_IDS, ECHT_WOCHE, FORDERUNG, coachesFrei, trainingWoch
 import { anstossen, einfrieren, kraftAm, planWechseln, uhr } from './ablauf.js';
 import { echtLesen } from './echt.js';
 import { ablehnen, absagen, annehmen, fordern, forderungStand, forderungenLesen, forderungenPflege, forderungenWerten, zurueckziehen } from './forderung.js';
-import { rangliste } from './rangliste.js';
+import { profilLesen } from './profil.js';
+import { kurven, rangliste } from './rangliste.js';
 import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
-import { geplant, kalender, meinSpiel, spielLesen, spieleLesen, turniereLesen, type TurnierKurz } from './sicht.js';
+import { geplant, kalender, meinSpiel, spielLesen, spieleLesen, teilnehmerLesen, turniereLesen, type TurnierKurz } from './sicht.js';
 import {
   KEINE_ERFOLGE, erfolgeLesen, gesammelt, kopfFrei, mitgliedVon, nameSetzen, outfitsFrei, skillFreischalten, spielerLesen, spielerSichern, steigern, trainerWaehlen,
   tassenLesen, trainerWechselAb, trainingMelden, type TasseZeile,
@@ -20,7 +21,8 @@ import {
  * meldet sich an und legt den Matchplan fest; der Server rechnet die Spiele (ablauf.ts), der Browser spielt sie nach.
  *  - tco.tour:edit   – GET /tour, PUT /tour/spieler, POST /tour/(steigern|skill|training|trainer), GET /tour/turniere,
  *                      GET /tour/turnier/:id, POST und DELETE /tour/turnier/:id/meldung, GET /tour/spiel/:id,
- *                      (GET /tour nennt auch die freien Outfits und Kopfbedeckungen und die gewonnenen Tassen), GET /tour/spiel/:id/stand, POST /tour/spiel/:id/wechsel, GET /tour/rangliste
+ *                      (GET /tour nennt auch die freien Outfits und Kopfbedeckungen und die gewonnenen Tassen), GET /tour/spiel/:id/stand, POST /tour/spiel/:id/wechsel, GET /tour/rangliste,
+ *                      GET /tour/profil/:wer (Gegnerprofil, profil.ts)
  *                      Forderungsspiele (forderung.ts): GET /tour/forderungen, POST /tour/forderung, POST /tour/forderung/:id/(annehmen|ablehnen),
  *                      DELETE /tour/forderung/:id (zurückziehen)
  *  - tco.tour:pflege – GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern),
@@ -125,7 +127,8 @@ export async function tourRoutes(app: FastifyInstance) {
     faul(req);
     const [t] = await turniereLesen({ id }, s?.id ?? null, jetzt);
     if (!t) throw new BusinessError('Dieses Turnier gibt es nicht.', 404);
-    return { ...t, runden: t.runden ?? Math.log2(t.feld), spiele: await spieleLesen(id, s?.id ?? null, jetzt) };
+    const [spiele, teilnehmer] = await Promise.all([spieleLesen(id, s?.id ?? null, jetzt), teilnehmerLesen(id, s?.id ?? null, jetzt)]);
+    return { ...t, runden: t.runden ?? Math.log2(t.feld), spiele, teilnehmer };
   });
 
   /** Anmelden oder Matchplan ändern: bis zum Meldeschluss frei, danach nur noch der Plan für die eigenen nächsten Runden */
@@ -204,10 +207,19 @@ export async function tourRoutes(app: FastifyInstance) {
 
   app.get('/tour/rangliste', recht, async (req) => {
     const jetzt = uhr(), s = await spielerLesen(await adrnrVon(req));
-    return (await rangliste(jetzt)).map((r) => ({ platz: r.platz, vorher: r.vorher, name: r.name, mitglied: r.mitglied, punkte: r.punkte, turniere: r.turniere, tassen: r.tassen, ich: !!s && r.spielerId === s.id,
+    const [liste, kurve] = await Promise.all([rangliste(jetzt), kurven(jetzt)]);
+    return liste.map((r) => ({ wer: r.schluessel, platz: r.platz, vorher: r.vorher, name: r.name, mitglied: r.mitglied, punkte: r.punkte, turniere: r.turniere, tassen: r.tassen, kurve: kurve.get(r.schluessel) ?? [], ich: !!s && r.spielerId === s.id,
       /** Nummer des Tour-Spielers zum Fordern – nur bei Spielern von Mitgliedern, nicht bei Computergegnern und nicht bei sich selbst */
       spieler: s && r.spielerId && r.spielerId !== s.id ? r.spielerId : null,
     }));
+  });
+
+  /** Gegnerprofil: s<Nummer> für Tour-Spieler, c<Name> für Computergegner (profil.ts) */
+  app.get('/tour/profil/:wer', recht, async (req) => {
+    const { wer } = z.object({ wer: z.string().regex(/^(s\d{1,15}|c.{1,40})$/, 'Unbekannter Spieler.') }).parse(req.params);
+    const p = await profilLesen(wer, (await spielerLesen(await adrnrVon(req)))?.id ?? null, uhr());
+    if (!p) throw new BusinessError('Diesen Spieler gibt es nicht.', 404);
+    return p;
   });
 
   // ---------- Forderungsspiele außer der Reihe (forderung.ts) ----------

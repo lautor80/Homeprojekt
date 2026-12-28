@@ -225,6 +225,30 @@ export function staerke(s: TourSpieler): number {
 }
 export const sterne = (x: number): number => Math.round((0.5 + x * 4.5) * 2) / 2;
 
+/** Achsen des Netzdiagramms: acht Bereiche, jeder der Schnitt seiner Fähigkeiten */
+export const ACHSEN: readonly [string, readonly WertId[]][] = [
+  ['Aufschlag', ['aufschlag']], ['Return', ['return']], ['Vorhand', ['vorhand', 'topspin']], ['Rückhand', ['rueckhand', 'slice']],
+  ['Laufarbeit', ['tempo', 'beinarbeit']], ['Ausdauer', ['ausdauer', 'erholung']], ['Kopf', ['nerven', 'uebersicht', 'taktik', 'kampfgeist', 'konzentration']], ['Netz', ['volley', 'stopp']],
+];
+export interface Achse { name: string; /** Skala der Fähigkeiten: 8 (Start) bis 22 */ v: number }
+export function achsenVon(s: TourSpieler): Achse[] {
+  const w = werteMitSkills(s);
+  return ACHSEN.map(([name, ids]) => ({ name, v: ids.reduce((a, i) => a + w[i], 0) / ids.length }));
+}
+/** Ab so viel Abstand zum eigenen Schnitt gilt ein Bereich als Stärke oder Schwäche */
+const AUFFAELLIG = 0.75;
+/** Die bis zu drei auffälligsten Bereiche über und unter dem eigenen Schnitt; ausgeglichene Spieler haben keine */
+export function staerkenSchwaechen(werte: Achse[]): { staerken: string[]; schwaechen: string[] } {
+  const mitte = werte.reduce((a, x) => a + x.v, 0) / Math.max(1, werte.length);
+  const oben = werte.filter((x) => x.v - mitte >= AUFFAELLIG).sort((a, b) => b.v - a.v), unten = werte.filter((x) => mitte - x.v >= AUFFAELLIG).sort((a, b) => a.v - b.v);
+  return { staerken: oben.slice(0, 3).map((x) => x.name), schwaechen: unten.slice(0, 3).map((x) => x.name) };
+}
+/** Computergegner haben keine 17 Fähigkeiten: Achsen und Stärke aus dem Profil, umgekehrt gerechnet wie in `profil()` */
+export function achsenCpu(p: Profil): Achse[] {
+  return ([['Aufschlag', p.aufschlag], ['Vorhand', p.vorhand], ['Rückhand', p.rueckhand], ['Laufarbeit', p.laufen], ['Netz', p.netz]] as const).map(([name, x]) => ({ name, v: 11 + x * 2.6 }));
+}
+export const staerkeCpu = (p: Pick<Profil, 'lk'>): number => klemme((21 - p.lk) / 18, 0, 1);
+
 /**
  * Übersetzt den Tour-Spieler in das Profil, mit dem der Simulator rechnet. `kraft` 0..100, `form` −10..+10.
  * Müdigkeit kostet vor allem Beine, Form verschiebt die Spielstärke leicht. `coachId`: Nebenwirkung des Coachs im Spiel.

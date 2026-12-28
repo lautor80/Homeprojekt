@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 109
 apps: /tco/tour
 fuer: Mitglieder
-stand: 2026-12-25
+stand: 2026-12-28
 ---
 Auf der Club-Tour führst du eine eigene Spielerin oder einen eigenen Spieler durch die Saison. Jede Woche gibt es ein Turnier im K.-o.-System. Du steuerst die Spiele nicht selbst: Du legst vorher einen Matchplan fest, deine Figur tritt abends von selbst an. Du kannst live zuschauen oder das Spiel später ansehen. Für jede gewonnene Runde gibt es Punkte für die Rangliste des Vereins.
 
@@ -52,7 +52,7 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 | **Training diese Woche** | so viele Trainingspunkte hast du in dieser Woche schon gesammelt |
 | **Echtes Tennis** | Gutschriften für Platzbuchungen, Trainerstunden, Siege und eine bessere Leistungsklasse |
 | **Sammelstücke** | das Regal mit deinen Tassen (siehe „Sammelstücke“) |
-| **Dein nächstes Spiel** | Gegner und Beginn. Läuft das Spiel oder ist es vorbei, öffnet **Zum Spiel** die 3D-Ansicht |
+| **Dein nächstes Spiel** | Gegner und Beginn. **Gegner ansehen** öffnet sein Profil. Läuft das Spiel oder ist es vorbei, öffnet **Zum Spiel** die 3D-Ansicht |
 
 - **Kraft:** Jede Runde kostet Kraft, lange Spiele mehr. Jeden Tag kommt etwas zurück. Ein müder Spieler läuft schlechter. Eine Woche Pause kann sich also lohnen.
 - **Form:** Siege heben die Form, Niederlagen senken sie. Gute Form macht deinen Spieler etwas stärker.
@@ -74,6 +74,21 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 - **So geht es:** Reiter **Turniere**. Oben steht der Kalender mit den letzten und den kommenden Wochen. Ein Klick auf eine Woche zeigt das Tableau. Dein eigenes Spiel ist umrandet.
 - **Kategorien:** 250, 500, 1000 und 2000. Je höher die Zahl, desto mehr Punkte gibt es und desto stärker sind die Computergegner.
 - **Runden:** Gespielt wird abends um 20 Uhr, das Finale immer am Sonntag.
+- **Schon gemeldet:** Solange die Anmeldung offen ist, siehst du rechts, wer schon dabei ist.
+- **Teilnehmer:** Nach der Auslosung stehen dort alle im Tableau, auch die Computergegner. Hinter dem Namen stehen die letzten Spiele (**S** = Sieg, **N** = Niederlage, das neueste rechts) und die Stärke in Sternen. Ein Klick auf den Namen öffnet das Profil.
+
+### Gegner ansehen
+
+![Profil einer Gegnerin: oben Figur, Rang und Stärke, darunter das Netzdiagramm mit den eigenen Werten als gestrichelte Linie, Stärken und Schwächen und die Ergebnisse (Testdaten)](bilder/club-tour-gegner.png)
+
+- **So geht es:** in der **Rangliste** oder bei den **Teilnehmern** eines Turniers auf einen Namen klicken, oder auf **Mein Spieler** bei deinem nächsten Spiel **Gegner ansehen**.
+- **Stärken und Schwächen:** die Bereiche, in denen der Gegner deutlich besser oder schlechter ist als in seinem eigenen Durchschnitt. Wie stark er insgesamt ist, zeigen die Sterne.
+- **Vergleich mit dir:** Im Netzdiagramm ist die gefüllte Fläche der Gegner, die gestrichelte Linie bist du. Bei Computergegnern hat das Diagramm fünf statt acht Bereiche.
+- **Eure Spiele gegeneinander:** alle Spiele zwischen euch mit dem Stand aus deiner Sicht, auch Forderungsspiele. Forderungsspiele sieht hier niemand außer euch beiden.
+- **Letzte Ergebnisse:** bis zu zehn Turnierspiele. Der Knopf mit dem Dreieck öffnet das Spiel in 3D.
+- **Was geheim bleibt:** Matchplan, Kraft und Form. Ein Ergebnis steht erst im Profil, wenn es auch im Tableau steht.
+- **Dein eigenes Profil:** Klicke auf deinen Namen. So sehen dich die anderen.
+- **Wer darf:** wer das Recht *Club-Tour* hat. Den Vergleich gibt es nur mit einem eigenen Tour-Spieler.
 
 ### Ein Spiel ansehen
 
@@ -189,7 +204,9 @@ Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal sc
 - **So geht es:** Reiter **Rangliste**. Deine Zeile ist hervorgehoben. Der Pfeil zeigt, um wie viele Plätze sich ein Spieler seit der letzten Woche bewegt hat.
 - **So wird gezählt:** Punkte je Runde und Kategorie nach dem Muster der ATP-Tour. Es zählen deine besten 18 Turniere der letzten 52 Wochen. Wer in der ersten Runde verliert, bekommt keine Punkte.
 - **Rechts:** deine Punkte und deine Ergebnisse der letzten Wochen.
-- **Tassen:** Die Spalte zeigt, wie viele Turniere ein Spieler gewonnen hat. Auf dem Handy fehlt die Spalte.
+- **Name:** Ein Klick öffnet das Profil (siehe „Gegner ansehen“).
+- **Zuletzt:** die letzten fünf Turnierspiele, **S** = Sieg, **N** = Niederlage, das neueste rechts. Auf dem Handy stehen sie unter dem Namen.
+- **Tassen:** Die Spalte zeigt, wie viele Turniere ein Spieler gewonnen hat. Auf dem Handy fehlen die Spalten **Turniere** und **Tassen**, beides steht im Profil.
 - **Fordern:** Der Pokal-Knopf am Ende einer Zeile fordert diesen Spieler zu einem Spiel außer der Reihe (siehe „Jemanden fordern“). Bei Computergegnern und in deiner eigenen Zeile fehlt er.
 
 ### Umkleide

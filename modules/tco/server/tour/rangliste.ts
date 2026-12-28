@@ -1,6 +1,6 @@
 import { DB, type Db } from '../verein.js';
 import { GEWERTET, WOCHEN_GUELTIG } from '../../web/tennis/tour/regeln.js';
-import { berlinZeit, plusTage, wocheVon } from './regeln.js';
+import { SPIEL_MINUTEN, berlinZeit, plusTage, wocheVon } from './regeln.js';
 
 /**
  * Club-Tour – Rangliste nach ATP-Muster: je Spieler die besten 18 Ergebnisse der letzten 52 Wochen. Auch Computergegner
@@ -27,6 +27,18 @@ async function stand(db: Db, woche: string, sichtbar: Date): Promise<Stand[]> {
     schluessel: r.spieler_id ? `s${r.spieler_id}` : `c${r.cpu_name}`, spielerId: (r.spieler_id as string | null) ?? null, cpu: (r.cpu_name as string | null) ?? null,
     punkte: r.punkte as number, turniere: r.turniere as number,
   }));
+}
+
+/** Formkurve: je Teilnehmer die letzten fünf Turnierspiele, die im Tableau entschieden sind – ältestes zuerst, true = Sieg */
+export const KURVE = 5;
+export async function kurven(jetzt: Date, db: Db = DB): Promise<Map<string, boolean[]>> {
+  const z = await db`
+    with g as (select * from tco.tour_spiele where status = 'fertig' and turnier_id is not null and sieger is not null and termin <= ${new Date(jetzt.getTime() - SPIEL_MINUTEN * 60000)}),
+         s as (select case when a_spieler is not null then 's' || a_spieler when a_cpu is not null then 'c' || a_name end as wer, sieger = 0 as sieg, termin, id from g
+               union all select case when b_spieler is not null then 's' || b_spieler when b_cpu is not null then 'c' || b_name end, sieger = 1, termin, id from g),
+         n as (select *, row_number() over (partition by wer order by termin desc, id desc) as nr from s where wer is not null)
+    select wer, array_agg(sieg order by nr desc) as kurve from n where nr <= ${KURVE} group by wer`;
+  return new Map(z.map((x) => [x.wer as string, x.kurve as boolean[]]));
 }
 
 /** Punkte je Teilnehmer zum Zeitpunkt `jetzt` – Grundlage der Setzung bei der Auslosung */
