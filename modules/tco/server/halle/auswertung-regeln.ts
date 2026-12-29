@@ -160,6 +160,35 @@ function summe(l: HbBuchung[]): HbWert {
   for (const x of l) if (BELEGT.includes(x.art)) { m += (x.bis - x.von) * (x.plaetze ?? 1); b += x.betrag; }
   return { stunden: r1(std(m)), betrag: r2(b) };
 }
+/**
+ * Felder (Wochentag × Stunde), die ein Saison-Abo fest belegt: Abos sind dauerhaft verbucht und über die Pauschale am
+ * Saisonbeginn bezahlt – ihr Feld zählt deshalb voll, auch für Wochen vor dem ersten Termin oder ohne Termin (Ferien).
+ * Saison-Abo = läuft bis in die letzten vier Wochen der Saison und hat in mindestens 3 von 4 Wochen seiner Laufzeit
+ * einen Termin. Ergebnis: Abo-Platzminuten je Termin.
+ */
+function saisonAbos(l: HbBuchung[], saisonEnde: string): number[][] {
+  const felder = WT.map(() => Array.from({ length: 24 }, () => new Map<string, number>()));
+  for (const b of l) {
+    if (b.art !== 'ABO') continue;
+    const w = wtIndex(b.datum);
+    jeStunde(b.von, b.bis, (h, m) => { felder[w][h].set(b.datum, (felder[w][h].get(b.datum) ?? 0) + m * (b.plaetze ?? 1)); });
+  }
+  return felder.map((tag) => tag.map((termine) => {
+    const d = [...termine.keys()].sort();
+    if (!d.length || tageZwischen(d[d.length - 1], saisonEnde) >= 28) return 0;
+    const wochen = tageZwischen(d[0], d[d.length - 1]) / 7 + 1;
+    return d.length >= wochen * 0.75 ? Math.max(...termine.values()) : 0;
+  }));
+}
+
+/**
+ * Belegte Minuten für die Auslastung: Ein Feld, dessen buchbare Plätze ein Saison-Abo ganz belegt, zählt als voll.
+ * Stunden und Beträge bleiben die tatsächlichen.
+ */
+function mitAbos(belegt: number[][], kap: number[][], abos: number[][], woche: number[][]): number[][] {
+  return belegt.map((z, w) => z.map((m, h) => (woche[w][h] > 0 && abos[w][h] >= woche[w][h] ? Math.max(m, kap[w][h]) : m)));
+}
+
 /** Verteilung des Buchungsvorlaufs aus den Tagen zwischen Buchen und Spielen */
 export function vorlaufVerteilung(tageListe: number[]): HbVorlauf {
   const vl = [...tageListe].sort((a, b) => a - b);
@@ -247,7 +276,6 @@ export function auswerten(e: HbEingabe): HbAuswertung {
   const merk = WT.map(() => Array<number>(24).fill(0));
   type Wer = { kunde: string; titel: string; art: HbArt; min: number; betrag: number; tage: Set<string> };
   const wer = WT.map(() => Array.from({ length: 24 }, () => new Map<string, Wer>()));
-  let belegtGes = 0;
   for (const b of bisher) {
     if (!BELEGT.includes(b.art)) continue;
     const w = wtIndex(b.datum), dauer = b.bis - b.von, n = b.plaetze ?? 1;
@@ -263,16 +291,16 @@ export function auswerten(e: HbEingabe): HbAuswertung {
       if (dauer > 0) x.betrag += (b.betrag * m) / dauer;
       wer[w][h].set(k, x);
     });
-    belegtGes += dauer * n;
     if (b.art === 'EINZEL' && b.gebucht) vorl[w][Math.floor(b.von / 60)]?.push(Math.max(0, tageZwischen(b.gebucht, b.datum)));
   }
   for (const v of e.vormerkungen) if (v.datum >= s.von && v.datum <= s.bis) merk[wtIndex(v.datum)][Math.floor(v.von / 60)] += 1;
+  const voll = mitAbos(belegt, kap, saisonAbos(e.buchungen, s.bis), kapazitaet(e.plaetze, plusTage(stand, -6), stand));
   // gezeigte Stunden: Buchungszeiten der Plätze, erweitert um gebuchte Stunden außerhalb
   const genutzt = new Set<number>();
   for (let h = 0; h < 24; h++) for (let w = 0; w < 7; w++) if (kap[w][h] > 0 || belegt[w][h] > 0) genutzt.add(h);
   const stunden = [...genutzt].sort((a, b) => a - b);
   const zellen = WT.map((_, w) => stunden.map((h): HbZelle => ({
-    quote: quote(belegt[w][h], kap[w][h]),
+    quote: quote(voll[w][h], kap[w][h]),
     stunden: r1(std(belegt[w][h])),
     betrag: r2(betrag[w][h]),
     arten: Object.fromEntries(Object.entries(arten[w][h]).map(([k, v]) => [k, r1(v!)])),
@@ -282,8 +310,11 @@ export function auswerten(e: HbEingabe): HbAuswertung {
     bucher: [], // Namen bzw. Nummern erst nach der Rangliste
   })));
   const kapGes = kap.flat().reduce((a, x) => a + x, 0);
-  let belegtVj = 0;
-  for (const b of vjBisher) if (BELEGT.includes(b.art)) belegtVj += (b.bis - b.von) * (b.plaetze ?? 1);
+  const belegtGes = voll.flat().reduce((a, x) => a + x, 0);
+  const vjMin = WT.map(() => Array<number>(24).fill(0));
+  for (const b of vjBisher) if (BELEGT.includes(b.art)) jeStunde(b.von, b.bis, (h, m) => { vjMin[wtIndex(b.datum)][h] += m * (b.plaetze ?? 1); });
+  const belegtVj = mitAbos(vjMin, kapVj, saisonAbos(e.vorsaison, vs.bis), kapazitaet(e.plaetze, plusTage(standVj, -6), standVj))
+    .flat().reduce((a, x) => a + x, 0);
   const kapVjGes = kapVj.flat().reduce((a, x) => a + x, 0);
 
   // ---- Wochen (ab dem Montag der Woche des Saisonbeginns)

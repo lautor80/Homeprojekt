@@ -175,3 +175,21 @@ test('Heatmap-Feld: wer die Stunden gebucht hat, je Art, anonym mit der Nummer d
   assert.deepEqual(feld(false).bucher.map((x) => x.name), ['Bucher 1', 'Bucher 1', 'Training/Veranstaltung', 'Bucher 2']);
   assert.ok(!/MEIER|SCHMIDT|Herren/.test(JSON.stringify(auswerten({ ...e, namen: false }))), 'ohne Recht verlässt kein Name den Server');
 });
+
+test('Saison-Abo: sein Feld zählt voll, Stunden bleiben die gebuchten', () => {
+  const woechentlich = (von: string, h: number, n: number, kunde: string) => Array.from({ length: n }, (_, i) => b(plusTage(von, i * 7), h, kunde, 'ABO'));
+  const buchungen = [
+    ...woechentlich('2026-09-18', 17, 33, 'SAISON'), // Fr, bis 30.04.
+    ...woechentlich('2026-09-18', 18, 6, 'KURZ'), // endet im Oktober
+    ...[0, 4, 8, 12, 16, 20, 24, 28, 32].map((i) => b(plusTage('2026-09-18', i * 7), 19, 'SELTEN', 'ABO')), // nur alle 4 Wochen
+  ];
+  const a = auswerten({ start: 2026, heute: '2026-12-29', buchungen, vorsaison: [], plaetze: [PLATZ], vormerkungen: [], namen: false });
+  const fr = (h: number) => a.heatmap.zellen[4][a.heatmap.stunden.indexOf(h)];
+  assert.equal(fr(17).quote, 100);
+  assert.equal(fr(17).stunden, 15, 'gebuchte Stunden unverändert');
+  assert.ok(fr(18).quote! < 50);
+  assert.ok(fr(19).quote! < 50);
+  // Gesamtauslastung zählt die vollen Felder mit: 17 Fr-Stunden + 6 + 4
+  const kap = kapazitaet([PLATZ], '2026-09-01', '2026-12-29').flat().reduce((x, y) => x + y, 0) / 60;
+  assert.equal(a.kennzahlen.quote, Math.round(((17 + 6 + 4) / kap) * 1000) / 10);
+});
