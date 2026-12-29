@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  BusyIndicator, Button, CheckBox, Icon, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text,
+  BusyIndicator, Button, CheckBox, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -22,7 +22,7 @@ import { F_BELEG_EINGANG, KEIN_FRACHTAUFTRAG, R_BELEG_EINGANG, belegAusEingang, 
 import { belegMerken, type BelegState } from '../beleg/vormerkung';
 import { useLebt } from './lebt';
 import { ladeZaehler, nachAktion, naechsteAuswahl, statusAus } from './listenstand';
-import { OHNE_ADRESSE, absenderFiltern, filterGueltig, gleicherFilter, postfachBaum, type AbsenderFilter, type PostfachKnoten } from './absenderbaum';
+import { OHNE_ADRESSE, absenderFiltern, absenderSuchen, filterGueltig, gleicherFilter, postfachBaum, type AbsenderFilter, type PostfachKnoten } from './absenderbaum';
 import {
   EING, FIRMIERUNG_KOPF, ROLLE_TEXT, SCHWELLE_STANDARD, STATUS_TEXT, absender, antwortText, automatischAbgelegt, dateiUrl, groesse, inPaperless, istPdf, liste, treffer, zeitText,
   type EingangDokument, type EingangsPostfach, type Kandidat, type Vorgang, type VorgangStatus, type VorgangZeile,
@@ -50,14 +50,17 @@ const FILTER: { key: VorgangStatus; text: string }[] = [
 const ZUGEORDNET_DOK = (d: EingangDokument) => ['wartet', 'abgelegt', 'uebernommen', 'dublette'].includes(d.status);
 const OFFEN_DOK = (d: EingangDokument) => !['ignoriert', 'abgelegt', 'uebernommen', 'dublette', 'wartet'].includes(d.status);
 
-interface ListeAntwort { zeilen: VorgangZeile[]; letzterAbruf: string | null; schwelle: number | null; postfaecher: EingangsPostfach[]; ablageziel: string | null }
+interface ListeAntwort { zeilen: VorgangZeile[]; letzterAbruf: string | null; schwelle: number | null; postfaecher: EingangsPostfach[]; ablageziel: string | null; weitere: Weitere }
+/** E-Mails weiterer Absender (Einstellung „Nur diese Absender anzeigen“ je Postfach), davon mit Auftragsvorschlag */
+interface Weitere { anzahl: number; mit_vorschlag: number }
 /** postfach leer = alle Eingangspostfächer */
-async function listeLaden(status: VorgangStatus, postfach = ''): Promise<ListeAntwort> {
-  const r = await api.get<unknown>(`${EING}/vorgaenge?status=${status}${postfach ? `&postfach=${encodeURIComponent(postfach)}` : ''}`);
-  const o = (r && typeof r === 'object' && !Array.isArray(r) ? r : {}) as { letzter_abruf?: string | null; schwelle?: number | null; postfaecher?: EingangsPostfach[]; ablageziel?: string | null };
+async function listeLaden(status: VorgangStatus, postfach = '', alleAbsender = false): Promise<ListeAntwort> {
+  const r = await api.get<unknown>(`${EING}/vorgaenge?status=${status}${postfach ? `&postfach=${encodeURIComponent(postfach)}` : ''}${alleAbsender ? '' : '&haupt=1'}`);
+  const o = (r && typeof r === 'object' && !Array.isArray(r) ? r : {}) as { letzter_abruf?: string | null; schwelle?: number | null; postfaecher?: EingangsPostfach[]; ablageziel?: string | null; weitere?: Weitere };
   return {
     zeilen: liste<VorgangZeile>(r, 'vorgaenge', 'zeilen', 'liste'), letzterAbruf: o.letzter_abruf ?? null, schwelle: o.schwelle ?? null,
     postfaecher: Array.isArray(o.postfaecher) ? o.postfaecher : [], ablageziel: o.ablageziel ?? null,
+    weitere: o.weitere ?? { anzahl: 0, mit_vorschlag: 0 },
   };
 }
 
@@ -75,6 +78,10 @@ export function Posteingang() {
   // Eingangspostfach (info@, buchhaltung@ …), leer = alle; Auswahl nur, wenn es mehr als eines gibt
   const [postfach, setPostfach] = useState('');
   const [postfaecher, setPostfaecher] = useState<EingangsPostfach[]>([]);
+  // Absender außerhalb der Einstellung „Nur diese Absender anzeigen“ sind ausgeblendet, bis man sie einblendet
+  const [alleAbsender, setAlleAbsender] = useState(false);
+  const [weitere, setWeitere] = useState<Weitere>({ anzahl: 0, mit_vorschlag: 0 });
+  const [suche, setSuche] = useState('');
   const [zeilen, setZeilen] = useState<VorgangZeile[] | null>(null);
   const zeilenRef = useRef<VorgangZeile[] | null>(null);
   zeilenRef.current = zeilen;
@@ -89,9 +96,13 @@ export function Posteingang() {
   const [stand, setStand] = useState(0);
   // Absenderbaum: Filter nach eigenem Postfach, Domain oder Adresse (gilt nur, solange es den Knoten in der aktuellen Liste gibt)
   const [absFilter, setAbsFilter] = useState<AbsenderFilter>(null);
-  const baum = useMemo(() => postfachBaum(zeilen ?? [], postfaecher), [zeilen, postfaecher]);
+  const gefunden = useMemo(() => (zeilen ? absenderSuchen(zeilen, suche) : null), [zeilen, suche]);
+  const baum = useMemo(() => postfachBaum(gefunden ?? [], postfaecher), [gefunden, postfaecher]);
   const filter = filterGueltig(baum, absFilter) ? absFilter : null;
-  const sichtbar = useMemo(() => (zeilen ? absenderFiltern(zeilen, filter) : null), [zeilen, filter]);
+  const sichtbar = useMemo(() => (gefunden ? absenderFiltern(gefunden, filter) : null), [gefunden, filter]);
+  // Suche und Absenderfilter auch bei der Wahl der nächsten E-Mail beachten (sonst springt sie nach dem Ablegen zu einem anderen Absender)
+  const eingrenzenRef = useRef((z: VorgangZeile[]) => z);
+  eingrenzenRef.current = (z) => absenderFiltern(absenderSuchen(z, suche), filter);
   const detailRef = useRef<HTMLDivElement | null>(null);
   // Aufträge für die Auswahl und den Kundennamen – nur wer ablegen darf, braucht sie
   const auftraege = useAuftraege(edit && can('transport.auftraege:display'));
@@ -102,21 +113,22 @@ export function Posteingang() {
     const nr = ladeNr.start();
     try {
       // Zähler für „Zu prüfen“ und „Fehler“ immer; die gewählte Liste ist oft eine der beiden
-      const [p, f] = await Promise.all([listeLaden('pruefen', postfach), listeLaden('fehler', postfach)]);
+      const [p, f] = await Promise.all([listeLaden('pruefen', postfach, alleAbsender), listeLaden('fehler', postfach)]);
       const akt = status === 'pruefen' ? p : status === 'fehler' ? f : await listeLaden(status, postfach);
       if (!ladeNr.aktuell(nr)) return;
       setPostfaecher(p.postfaecher);
       setAnzahl({ pruefen: p.zeilen.length, fehler: f.zeilen.length });
       setVorgemerkt([...p.zeilen, ...f.zeilen].filter((z) => z.vorgemerkt).length);
       setAblageziel(p.ablageziel);
+      setWeitere(p.weitere);
       setZeilen(akt.zeilen);
       const abruf = akt.letzterAbruf ?? p.letzterAbruf;
       if (abruf) setLetzterAbruf(abruf);
       const s = akt.schwelle ?? p.schwelle;
       if (s) setSchwelle(s);
-      setGewaehlt((g) => (g && akt.zeilen.some((z) => z.id === g) ? g : klein ? null : akt.zeilen[0]?.id ?? null));
+      setGewaehlt((g) => (g && akt.zeilen.some((z) => z.id === g) ? g : klein ? null : eingrenzenRef.current(akt.zeilen)[0]?.id ?? null));
     } catch (e) { if (ladeNr.aktuell(nr)) { setError((e as Error).message); setZeilen((z) => z ?? []); } }
-  }, [status, klein, postfach, ladeNr]);
+  }, [status, klein, postfach, alleAbsender, ladeNr]);
   useEffect(() => { setZeilen(null); laden(); }, [laden]);
   // zurück im Fenster (z. B. nach „Auftrag daraus anlegen“ in einem anderen Tab oder aus Outlook): Liste sofort neu laden
   useEffect(() => {
@@ -136,7 +148,7 @@ export function Posteingang() {
     if (neu !== z) {
       ladeNr.start(); // ein noch laufendes, älteres Laden darf die bereinigte Liste nicht überschreiben
       setZeilen(neu);
-      setGewaehlt((g) => naechsteAuswahl(z, neu, g, klein));
+      setGewaehlt((g) => naechsteAuswahl(z && eingrenzenRef.current(z), neu && eingrenzenRef.current(neu), g, klein));
       if (status === 'pruefen' || status === 'fehler') setAnzahl((a) => ({ ...a, [status]: a[status] != null ? Math.max(0, (a[status] as number) - 1) : a[status] }));
     }
     await laden();
@@ -180,7 +192,7 @@ export function Posteingang() {
 
   function absenderWaehlen(f: AbsenderFilter) {
     setAbsFilter(f);
-    const neu = absenderFiltern(zeilen ?? [], f);
+    const neu = absenderFiltern(gefunden ?? [], f);
     setGewaehlt((g) => (g && neu.some((z) => z.id === g) ? g : klein ? null : neu[0]?.id ?? null));
   }
 
@@ -236,10 +248,19 @@ export function Posteingang() {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: klein ? 'minmax(0, 1fr)' : 'minmax(18rem, 26rem) minmax(0, 1fr)', gap: '1rem', alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0 }}>
-          {zeilen && zeilen.length > 0 && (
-            <AbsenderBaum baum={baum} gesamt={zeilen.length} filter={filter} onFilter={absenderWaehlen} anfangsOffen={!klein} />
+          <Input style={{ width: '100%' }} placeholder="Absender suchen (Name oder E-Mail-Adresse)" accessibleName="Absender suchen" value={suche} showClearIcon
+                 icon={<Icon name="search" />} onInput={(e) => setSuche(e.target.value)} />
+          {status === 'pruefen' && weitere.anzahl > 0 && (
+            <Text className="portal-muted portal-small">
+              {weitere.anzahl} {weitere.anzahl === 1 ? 'E-Mail' : 'E-Mails'} weiterer Absender {alleAbsender ? 'eingeblendet' : 'ausgeblendet'}
+              {weitere.mit_vorschlag > 0 ? `, davon ${weitere.mit_vorschlag} mit Auftragsvorschlag` : ''}{' · '}
+              <Link onClick={() => setAlleAbsender(!alleAbsender)}>{alleAbsender ? 'Ausblenden' : 'Einblenden'}</Link>
+            </Text>
           )}
-          <Liste zeilen={sichtbar} status={status} schwelle={schwelle} gewaehlt={gewaehlt} onWaehlen={waehlen}
+          {gefunden && gefunden.length > 0 && (
+            <AbsenderBaum baum={baum} gesamt={gefunden.length} filter={filter} onFilter={absenderWaehlen} anfangsOffen={!klein} />
+          )}
+          <Liste zeilen={sichtbar} status={status} leerText={suche.trim() ? 'Kein Absender passt zur Suche.' : weitere.anzahl > 0 && !alleAbsender ? 'Nichts zu prüfen von den Hauptabsendern.' : undefined} schwelle={schwelle} gewaehlt={gewaehlt} onWaehlen={waehlen}
                  postfaecher={postfaecher.length > 1 && !postfach ? postfaecher : []} />
         </div>
         <div ref={detailRef} style={{ minWidth: 0 }}>
@@ -357,15 +378,15 @@ const SYMBOL = { width: '0.85rem', height: '0.85rem' };
 
 // ---------------------------------------------------------------------------- Liste
 
-function Liste({ zeilen, status, schwelle, gewaehlt, onWaehlen, postfaecher }: {
-  zeilen: VorgangZeile[] | null; status: VorgangStatus; schwelle: number; gewaehlt: number | null; onWaehlen: (id: number) => void;
+function Liste({ zeilen, status, leerText, schwelle, gewaehlt, onWaehlen, postfaecher }: {
+  zeilen: VorgangZeile[] | null; status: VorgangStatus; /** eigener Text, wenn nichts da ist */ leerText?: string; schwelle: number; gewaehlt: number | null; onWaehlen: (id: number) => void;
   /** mehrere Eingangspostfächer und kein Filter: Bezeichnung des Postfachs je E-Mail anzeigen */
   postfaecher: EingangsPostfach[];
 }) {
   if (!zeilen) return <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />;
   if (!zeilen.length) {
     return (
-      <Section><Empty>{status === 'pruefen' ? 'Nichts zu prüfen – alle eingegangenen E-Mails sind zugeordnet.'
+      <Section><Empty>{leerText ? leerText : status === 'pruefen' ? 'Nichts zu prüfen – alle eingegangenen E-Mails sind zugeordnet.'
         : status === 'fehler' ? 'Keine E-Mails mit Fehler.' : 'Keine E-Mails in dieser Ansicht.'}</Empty></Section>
     );
   }

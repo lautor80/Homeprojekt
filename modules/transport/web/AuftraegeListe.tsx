@@ -33,6 +33,7 @@ import { auswahlVorschlaege, hinderungsgrund, jeAuftrag, markenText, type Auftra
 import { bestaetigen, vorschlaegeLaden } from './eingang/auftragsvorschlag-laden';
 import { eingangInOrdner, uebernahmeText } from './eingang/uebernahme';
 import { bereitZeilen, papiereText, type Papiere } from './bereit';
+import { MONATE_ALLE, imMonat, monatsAuswahl } from './monat';
 import './bereit.css';
 
 // Detailansicht des Posteingangs für die Marke „Posteingang“ – erst beim ersten Öffnen geladen (eigenes Stück wie die App Posteingang)
@@ -41,6 +42,7 @@ const VorschlagDialog = nachSeite(() => import('./eingang/VorschlagDialog'), 'Vo
 // Filter und Auswahl bleiben beim Wechsel ins Detail und zurück erhalten
 const merk = {
   jahr: String(new Date().getFullYear()),
+  monat: MONATE_ALLE,
   fakt: 'ALL',
   status: 'OPEN' as 'ALL' | 'OPEN' | 'READY' | 'DONE' | 'CLOSED',
   suche: '',
@@ -261,6 +263,7 @@ export function AuftraegeListe() {
   const sammelversand = funktion('transport.versand.sammel');
   const [jahre, setJahre] = useState<KeyText[]>([]);
   const [jahr, setJahr] = useState(merk.jahr);
+  const [monat, setMonat] = useState(merk.monat);
   const [fakt, setFakt] = useState(merk.fakt);
   const [status, setStatus] = useState(merk.status);
   const [suche, setSuche] = useState(merk.suche);
@@ -350,17 +353,19 @@ export function AuftraegeListe() {
     lade();
   }, [jahr, fakt, lade]);
   useEffect(() => {
+    merk.monat = monat;
     merk.status = status;
     merk.suche = suche;
     merk.ansicht = ansicht;
     merk.zahlung = zahlung;
     merk.posteingang = posteingang;
-  }, [status, suche, ansicht, zahlung, posteingang]);
+  }, [monat, status, suche, ansicht, zahlung, posteingang]);
 
   // Status- und Suchfilter (wie LIST_FILTER)
   const liste = useMemo(() => {
     const q = suche.trim().toUpperCase();
     return basis.filter((r) => {
+      if (!imMonat(r.anlagedatum, monat)) return false;
       // „Offen“ = weder Rechnung noch ohne Rechnung abgeschlossen (ersetzt das frühere Ausbuchen mit 0 Euro)
       if (status === 'OPEN' && r.status !== 'Offen') return false;
       if (status === 'READY' && (mitBelege ? !r.bereit : r.status !== 'Offen')) return false;
@@ -377,7 +382,7 @@ export function AuftraegeListe() {
       if (q && !`${r.auftragsnr} ${r.kennzeichen ?? ''} ${r.kunde} ${r.unternehmer} ${r.unternehmerNamen ?? ''} ${r.route} ${r.faktura ?? r.fakturaReserviert ?? ''}`.toUpperCase().includes(q)) return false;
       return true;
     });
-  }, [basis, status, suche, zahlung, mitBelege, mitAbrechnung, mitPosteingang, posteingang, je]);
+  }, [basis, monat, status, suche, zahlung, mitBelege, mitAbrechnung, mitPosteingang, posteingang, je]);
 
   const summe = useMemo(() => liste.reduce((s, r) => ({ ek: s.ek + r.ek, vk: s.vk + r.vk, betrag: s.betrag + r.betrag }), { ek: 0, vk: 0, betrag: 0 }), [liste]);
   const sel = useMemo(() => liste.filter((r) => auswahl.has(r.auftragsnr)), [liste, auswahl]);
@@ -816,12 +821,18 @@ export function AuftraegeListe() {
   const rahmen = useRestHoehe([ansicht, firmaFehlt, !!error, !!tAktiv.leiste]);
 
   // ---------------------------------------------------------------- Kopf
+  const monate = useMemo(() => monatsAuswahl(basis.map((r) => r.anlagedatum)), [basis]);
   const header = (
     <Filters>
       <Filter label="Geschäftsjahr" width="11rem">
         <Select style={{ width: '100%' }} onChange={(e) => setJahr(e.detail.selectedOption.dataset.key!)}>
           {jahre.map((j) => <Option key={j.key} data-key={j.key} selected={j.key === jahr}>{j.text}</Option>)}
           {!jahre.some((j) => j.key === jahr) && <Option data-key={jahr} selected>{jahr}</Option>}
+        </Select>
+      </Filter>
+      <Filter label="Monat" width="11rem">
+        <Select style={{ width: '100%' }} tooltip="Monat, in dem der Auftrag angelegt wurde" onChange={(e) => setMonat(e.detail.selectedOption.dataset.key!)}>
+          {monate.map((m) => <Option key={m.key} data-key={m.key} selected={m.key === monat}>{m.text}</Option>)}
         </Select>
       </Filter>
       <Filter label="Fakturadatum" width="11rem">
@@ -955,8 +966,8 @@ export function AuftraegeListe() {
   );
 
   return (
-    <AppPage varianten={{ repid: 'transport.auftraege', ansicht: { jahr, fakt, status, suche, ansicht, zahlung, posteingang, ...(anpassen ? { spalten: { liste: spaltenListe, baum: spaltenBaum } } : {}) }, onAnwenden: (a) => {
-      setJahr(feld(a, 'jahr', jahr)); setFakt(feld(a, 'fakt', fakt)); setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setAnsicht(feld(a, 'ansicht', ansicht)); setZahlung(feld(a, 'zahlung', zahlung)); setPosteingang(feld(a, 'posteingang', posteingang));
+    <AppPage varianten={{ repid: 'transport.auftraege', ansicht: { jahr, monat, fakt, status, suche, ansicht, zahlung, posteingang, ...(anpassen ? { spalten: { liste: spaltenListe, baum: spaltenBaum } } : {}) }, onAnwenden: (a) => {
+      setJahr(feld(a, 'jahr', jahr)); setMonat(feld(a, 'monat', MONATE_ALLE)); setFakt(feld(a, 'fakt', fakt)); setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setAnsicht(feld(a, 'ansicht', ansicht)); setZahlung(feld(a, 'zahlung', zahlung)); setPosteingang(feld(a, 'posteingang', posteingang));
       // Spalten, Filter, Sortierung – nur mit Recht; Varianten ohne diese Angaben lassen die Tabelle, wie sie ist
       if (anpassen && a.spalten && typeof a.spalten === 'object') {
         const sp = a.spalten as { liste?: unknown; baum?: unknown };

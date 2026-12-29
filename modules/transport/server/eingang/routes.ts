@@ -66,7 +66,17 @@ export async function eingangRoutes(app: FastifyInstance) {
       status: z.enum(['pruefen', 'fehler', 'abgelegt', 'ignoriert']).or(z.literal('')).optional().transform((x) => x || null),
       // Eingangspostfach (z. B. info@ oder buchhaltung@), leer = alle
       postfach: z.string().trim().toLowerCase().max(300).optional().transform((x) => x || null),
+      // 1 = „Zu prüfen“ ohne die E-Mails, deren Absender laut Einstellung des Postfachs („Nur diese Absender anzeigen“) nicht dazugehören
+      haupt: z.string().optional().transform((x) => x === '1'),
     }).parse(req.query);
+    const e = await workflowEinstellungen();
+    const regeln = e.eingang.postfaecher.flatMap((p) => p.nurAbsender.map((absender) => ({ postfach: p.adresse, absender })));
+    // Vorgemerkte bleiben immer sichtbar: sie gehen mit der gesammelten Übergabe hinaus
+    const weiterer = regeln.length && q.status === 'pruefen' ? sql`(v.vorgemerkt_am is null
+      and exists (select 1 from jsonb_to_recordset(${sql.json(regeln)}) r(postfach text, absender text) where r.postfach = v.postfach)
+      and not exists (select 1 from jsonb_to_recordset(${sql.json(regeln)}) r(postfach text, absender text)
+                       where r.postfach = v.postfach and (lower(v.von) = r.absender
+                         or right(lower(v.von), length(r.absender) + 1) in ('@' || r.absender, '.' || r.absender))))` : null;
     const rows = await sql`
       select v.id::int as id, v.postfach, v.von, v.von_name, v.betreff, to_char(v.datum at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as datum, to_char(v.eingang_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as eingang_am,
              case when v.status = 'neu' then 'pruefen' else v.status end as status, v.hinweis, v.auftragsnr, v.punkte, v.abgelegt_von,
@@ -80,14 +90,20 @@ export async function eingangRoutes(app: FastifyInstance) {
         from transport.eing_vorgaenge v
        where true ${q.status === 'pruefen' ? sql`and v.status in ('neu', 'pruefen')` : q.status ? sql`and v.status = ${q.status}` : sql``}
          ${q.postfach ? sql`and v.postfach = ${q.postfach}` : sql``}
+         ${weiterer && q.haupt ? sql`and not ${weiterer}` : sql``}
        order by v.id desc limit 500`;
-    const [letzter, e, gesehen] = await Promise.all([
-      letzterAbrufLesen(), workflowEinstellungen(),
+    const [letzter, gesehen, weitere] = await Promise.all([
+      letzterAbrufLesen(),
       sql`select distinct postfach from transport.eing_vorgaenge where postfach <> '' order by postfach`,
+      weiterer ? sql`
+        select count(*)::int as anzahl, count(v.auftragsnr)::int as mit_vorschlag from transport.eing_vorgaenge v
+         where v.status in ('neu', 'pruefen') and ${weiterer} ${q.postfach ? sql`and v.postfach = ${q.postfach}` : sql``}` : [],
     ]);
     return {
       vorgaenge: rows, letzter_abruf: letzter, schwelle: e.eingang.schwelle, ablageziel: e.eingang.ablageziel,
       postfaecher: postfachListe(e.eingang.postfaecher, gesehen.map((r) => r.postfach as string)),
+      // E-Mails weiterer Absender (ausgeblendet mit haupt=1), davon mit Auftragsvorschlag
+      weitere: { anzahl: (weitere[0]?.anzahl as number | undefined) ?? 0, mit_vorschlag: (weitere[0]?.mit_vorschlag as number | undefined) ?? 0 },
     };
   });
 
