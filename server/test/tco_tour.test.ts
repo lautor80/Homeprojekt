@@ -7,6 +7,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ausspielen, type DuellOpt } from '../../modules/tco/web/tennis/tour/duell.js';
+import { planPassung, planTipp } from '../../modules/tco/web/tennis/tour/plan.js';
+import type { PlanId, Profil } from '../../modules/tco/web/tennis/logik/spieler.js';
 import { PUNKTE, RUNDEN_NAME, achsenVon, cpuAussehen, neuerSpieler, punkteFuer, setzOrdnung, staerkenSchwaechen, type TourSpieler } from '../../modules/tco/web/tennis/tour/regeln.js';
 import { CPU_NAMEN, aussehenSchema, berlinTag, berlinZeit, kostenBis, namePruefen, neuPruefen, wocheVon } from '../../modules/tco/server/tour/regeln.js';
 import { TCO_JOBS } from '../../modules/tco/server/jobs.js';
@@ -196,7 +198,7 @@ test('Anmeldung: Turnier der Woche, Plan ändern, abmelden, Meldeschluss', async
   let r = await anna('GET', T);
   const n = r.body.naechstes;
   turnier = n.id;
-  assert.deepEqual([n.woche, n.name, n.kategorie, n.status, n.feld, n.gemeldet, n.ichGemeldet, n.meinPlan, n.meldeschluss], [WOCHE, 'Oberthal-Masters', 1000, 'anmeldung', 8, 0, false, null, '2027-01-04T19:00:00.000Z']);
+  assert.deepEqual([n.woche, n.name, n.kategorie, n.status, n.feld, n.gemeldet, n.ichGemeldet, n.meinPlan, n.meldeschluss], [WOCHE, 'Monte Schaumberg Masters', 1000, 'anmeldung', 8, 0, false, null, '2027-01-04T19:00:00.000Z']);
   r = await anna('GET', `${T}/turniere`);
   assert.deepEqual(r.body.map((t: { woche: string; status: string; id: string | null }) => [t.woche, t.status, t.id !== null]).slice(0, 3),
     [[WOCHE, 'anmeldung', true], ['2027-01-11', 'geplant', false], ['2027-01-18', 'geplant', false]]);
@@ -331,13 +333,14 @@ test('Gegnerprofil: Stärken, Bilanz und Ergebnisse, direkter Vergleich; Matchpl
     assert.deepEqual([...p.spiele].reverse().map((g: { gewonnen: boolean }) => g.gewonnen), x.kurve);
     for (const g of p.spiele) assert.equal(g.gewonnen, g.saetze[0][0] > g.saetze[0][1], 'Sätze aus Sicht des Gezeigten');
     assert.equal(p.achsen.length, x.cpu ? 5 : 8);
-    for (const geheim of ['plan', 'kraft', 'form', 'trainer', 'punkteFrei', 'adrnr', 'echt']) assert.ok(!(geheim in p), geheim);
+    for (const geheim of ['plan', 'kraft', 'form', 'trainer', 'punkteFrei', 'adrnr', 'echt', 'werte']) assert.ok(!(geheim in p), geheim);
   }
   // direkter Vergleich: aus eigener Sicht, gleiche Achsen; beim eigenen Profil und ohne eigenen Spieler keiner
   const erstes = spiele.find((g) => g.runde === 0 && (g.a!.ich || g.b!.ich))!, gegner = (erstes.a!.ich ? erstes.b! : erstes.a!) as unknown as { wer: string; name: string };
   const v = (await profil(anna, gegner.wer)), sieg = (erstes.sieger === 0 ? erstes.a! : erstes.b!).ich;
   assert.deepEqual([v.vergleich.name, v.vergleich.bilanz, v.vergleich.spiele.length, v.vergleich.spiele[0].gegner], ['Anna Aufsteigerin', sieg ? [1, 0] : [0, 1], 1, gegner.name]);
   assert.deepEqual(v.vergleich.achsen.map((a: { name: string }) => a.name), v.achsen.map((a: { name: string }) => a.name));
+  assert.deepEqual([Object.keys(v.vergleich.tipp).sort(), v.vergleich.tipp.coach], [['coach', 'grund', 'klar', 'plan'], null]);
   const ich = (t.teilnehmer as { wer: string; ich: boolean }[]).find((x) => x.ich)!.wer, selbst = await profil(anna, ich);
   assert.deepEqual([selbst.ich, selbst.vergleich, selbst.mitglied], [true, null, 'Anna Aufschlag']);
   assert.equal((await profil(dora, ich)).vergleich, null);
@@ -350,6 +353,26 @@ test('Stärken und Schwächen ohne Datenbank', () => {
   assert.deepEqual(staerkenSchwaechen(flach.map((x) => ({ ...x, v: 10 }))), { staerken: [], schwaechen: [] }, 'ausgeglichen');
   const mit = (o: Record<string, number>) => flach.map((x) => ({ name: x.name, v: o[x.name] ?? 10 }));
   assert.deepEqual(staerkenSchwaechen(mit({ Vorhand: 15, Aufschlag: 13, Netz: 6 })), { staerken: ['Vorhand', 'Aufschlag'], schwaechen: ['Netz'] });
+});
+
+test('Matchplan-Passung und Tipp ohne Datenbank: Der Tipp ist immer der Plan mit der höchsten Passung', () => {
+  const p = (o: Partial<Profil> = {}): Profil => ({ name: 'x', lk: 14, hand: 'rechts', stil: 'allround', vorhand: 0, rueckhand: 0, laufen: 0, netz: 0, aufschlag: 0, ...o });
+  const plaene: PlanId[] = ['sicher', 'druckRH', 'netz', 'tempo', 'variation'];
+  const faelle: [string, PlanId, Profil, Profil][] = [
+    ['Draufgänger', 'sicher', p(), p({ stil: 'angriff' })], ['schwache Rückhand', 'druckRH', p(), p({ vorhand: 1, rueckhand: -1.5 })],
+    ['Netzstärke gegen Konterspieler', 'netz', p({ netz: 1.5 }), p({ stil: 'konter' })], ['schwache Laufarbeit', 'tempo', p(), p({ laufen: -1.5 })],
+    ['Topspin-Spieler', 'variation', p(), p({ stil: 'grundlinie' })],
+  ];
+  for (const [fall, plan, ich, gegner] of faelle) {
+    const t = planTipp(ich, gegner);
+    assert.deepEqual([t.plan, t.klar], [plan, true], fall);
+    for (const x of plaene) if (x !== plan) assert.ok(planPassung(x, ich, gegner) < planPassung(plan, ich, gegner), `${fall}: ${x}`);
+  }
+  const gleich = planTipp(p(), p());
+  assert.deepEqual([gleich.plan, gleich.klar], ['sicher', false], 'ohne Anlass kein klarer Rat');
+  assert.ok(planPassung('druckRH', p(), p({ vorhand: -2, rueckhand: 2 })) === -1, 'falscher Plan schadet');
+  // Es zählt das Verhältnis: Wer überall gleich stark ist, bietet keinen Anlass
+  assert.equal(planTipp(p(), p({ vorhand: 2, rueckhand: 2, laufen: 2, netz: 2, aufschlag: 2 })).klar, false);
 });
 
 test('Rangliste: Punkte der letzten 52 Wochen, Computergegner stehen mit drin, Platz der Vorwoche', async () => {
@@ -408,7 +431,7 @@ test('Ohne eingeplanten Job: GET /tour stößt die fälligen Schritte an; Job is
   await tourRuhe();
   tourStellen({ faul: false });
   const t = (await cora('GET', `${T}/turnier/${n.id}`)).body;
-  assert.deepEqual([t.status, t.spiele.length, t.name, t.kategorie], ['laeuft', 7, 'Sandplatz-Open', 250]);
+  assert.deepEqual([t.status, t.spiele.length, t.name, t.kategorie], ['laeuft', 7, 'Schaumberg Alpencup', 250]);
   // Cora führt die Rangliste an und ist deshalb an Nummer 1 gesetzt (oben im Tableau)
   const oben = (t.spiele as (Spiel & { a: { gesetzt: number | null } })[])[0].a;
   assert.deepEqual([oben.name, oben.gesetzt, oben.ich], ['Cora Cross', 1, true]);

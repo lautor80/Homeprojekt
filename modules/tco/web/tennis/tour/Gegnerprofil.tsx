@@ -7,7 +7,7 @@ import { fehlerText, tagKurz, tourApi, zahl, type ProfilSpiel, type SpielerProfi
 import { FigurVorschau } from './FigurVorschau';
 import { handName, istFrau, stilName } from './geschlecht';
 import { Netzdiagramm } from './MeinSpieler';
-import { ZUEGE } from './regeln';
+import { PLAENE, ZUEGE } from './regeln';
 import { KatMarke } from './teile';
 
 /**
@@ -67,6 +67,13 @@ function Inhalt({ p, dunkel, onSpiel }: { p: SpielerProfil; dunkel: boolean; onS
         {p.spezial.length > 0 && <Marken titel="Spezial-Skills" liste={p.spezial} art="marke" leer="" />}
         <span className="tco-tour-leise tco-tour-klein">Gemessen am eigenen Schnitt: Hier ist {p.name} besser oder schlechter als sonst. Wie stark {frau ? 'sie' : 'er'} insgesamt ist, zeigen die Sterne.</span>
       </section>
+      {v && (
+        <section className="tco-tour-profil__breit" aria-label="Tipp zum Matchplan">
+          <h4 className="tco-tour-zwischentitel">Tipp zum Matchplan</h4>
+          <span><b>{PLAENE[v.tipp.plan].name}.</b> {v.tipp.grund}</span>
+          <span className="tco-tour-leise tco-tour-klein">{v.tipp.coach ? `Das rät ${v.tipp.coach}, dein Coach. ` : ''}Ein Rat, keine Garantie: Kraft, Form und Matchplan deines Gegners bleiben geheim.</span>
+        </section>
+      )}
       {v && (
         <section className="tco-tour-profil__breit" aria-label="Eure Spiele gegeneinander">
           <h4 className="tco-tour-zwischentitel">Eure Spiele gegeneinander{v.spiele.length > 0 && ` · du ${v.bilanz[0]}:${v.bilanz[1]}`}</h4>
