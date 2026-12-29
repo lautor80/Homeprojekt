@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button, Menu, MenuItem } from '@ui5/webcomponents-react';
 import type { Abrechnung, Termin } from './termin';
+import type { FahrtRechnung, FahrtZeile } from './fahrten';
 
 export const T = '/api/m/transport';
 
@@ -21,6 +22,8 @@ export interface Adresse {
 export interface Fahrt {
   pos: number; unternehmer: number | null; kennzeichen: string | null; fahrzeugtyp: string | null; frachtpreis_vk: number; ladedatum: string | null;
   unternehmerAdr?: Adresse | null;
+  /** gespeicherte Position (null = noch nicht gespeichert): der Haken „Rechnung da“ wandert beim Speichern mit */
+  posAlt?: number | null;
 }
 export interface Auftrag {
   auftragsnr?: string;
@@ -38,6 +41,8 @@ export interface Auftrag {
   /** Rechnung zur Korrektur geöffnet: vorgemerkte Nummer, Vermerk */
   faktura_reserviert?: string | null; fakturadatum_reserviert?: string | null; rechnung_vermerk?: string | null; rechnung_korrigiert_am?: string | null;
   stops: Stop[]; traeger: Traeger[]; fahrten?: Fahrt[];
+  /** Fahrten, deren Unternehmer seine Rechnung geschickt hat (Position wie gespeichert) */
+  fahrtRechnungen?: FahrtRechnung[];
   kundeAdr?: Adresse | null; unternehmerAdr?: Adresse | null; reAdr?: Adresse | null;
   typ: 'F' | 'H';
 }
@@ -48,7 +53,7 @@ export interface ListRow {
   netto: number;
   fakturadatum: string | null; status: 'Offen' | 'Fakturiert' | 'Ohne Rechnung'; dokFehlen: boolean;
   /** Anzahl Fahrten (1 = nur der Auftrag selbst), alle Unternehmer für die Suche, Abschluss ohne Rechnung */
-  fahrten: number; unternehmerNamen: string; abgeschlossenAm: string | null; abgeschlossenGrund: string | null;
+  fahrten: number; fahrtenListe?: FahrtZeile[]; unternehmerNamen: string; abgeschlossenAm: string | null; abgeschlossenGrund: string | null;
   /** Rechnung zur Korrektur geöffnet: diese Nummer wird beim erneuten Erzeugen wieder vergeben */
   fakturaReserviert?: string | null; rechnungVermerk?: string | null;
   /** nur mit Recht transport.ladezeiten:display: Ladetermin erster Stop, Entladetermin letzte Entladestelle */

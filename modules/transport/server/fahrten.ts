@@ -31,11 +31,12 @@ export function kennungZerlegen(id: string): { auftragsnr: string; pos: number |
   return m ? { auftragsnr: m[1], pos: Number(m[2]) } : { auftragsnr: id, pos: null };
 }
 
-/** Eingegebene Fahrten: ganz leere Zeilen entfallen, die übrigen werden ab Position 2 durchnummeriert */
+/**
+ * Eingegebene Fahrten ab Position 2 durchnummeriert. Leere Zeilen bleiben: „Anzahl LKW“ legt Fahrten an, bevor der Unternehmer
+ * feststeht – entfernt wird eine Fahrt nur ausdrücklich.
+ */
 export function fahrtenBereinigen(eingabe: Omit<Fahrt, 'pos'>[]): Fahrt[] {
-  return eingabe
-    .filter((f) => f.unternehmer || (f.kennzeichen ?? '').trim() || f.frachtpreis_vk || f.ladedatum)
-    .map((f, i) => ({ ...f, kennzeichen: (f.kennzeichen ?? '').trim() || null, pos: i + 2 }));
+  return eingabe.map((f, i) => ({ ...f, kennzeichen: (f.kennzeichen ?? '').trim() || null, pos: i + 2 }));
 }
 
 /** Spalte „Unternehmer“ der Auftragsliste: ein Name, bei verschiedenen Unternehmern deren Anzahl */

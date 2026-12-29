@@ -12,6 +12,7 @@ import {
   naechsteNummer, num, nummerVorschau, rechnungsbetrag, traegerVorschlag, werteLesen, type Adresse, type Stop,
 } from './data.js';
 import { fahrtenBereinigen, routenSchluessel, unternehmerText, zusammenfuehrenPruefen, type Kandidat } from './fahrten.js';
+import { hakenNachziehen, hakenSchreiben } from './fahrtrechnung.js';
 import { condense, heute, netto } from './format.js';
 import { abrechnungsStatus, ladeTermine } from './abrechnung.js';
 import { belegeJeAuftrag } from './belege.js';
@@ -120,6 +121,8 @@ const auftragSchema = z.object({
   fahrten: z.array(z.object({
     unternehmer: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
     kennzeichen: txt(20), fahrzeugtyp: txt(10), frachtpreis_vk: betragS, ladedatum: datum,
+    /** bisherige Position der Fahrt (null = neu), damit der Haken „Rechnung da“ mitwandert; fehlt sie, gilt die Reihenfolge */
+    posAlt: z.coerce.number().int().min(2).max(99).nullish(),
   })).max(30).optional(),
   traeger: z.array(z.object({
     produkt: txt(20), prod_txt: txt(40), menge: z.coerce.number().int().min(0).default(0), preis: betragS,
@@ -207,7 +210,9 @@ async function auftragSchreiben(tx: Tx, nr: string, d: AuftragInput, typ: 'F' | 
   }
   // Weitere Fahrten (nur Frachtaufträge): als Ganzes ersetzen, Positionen ab 2 lückenlos
   if (typ === 'H' || d.fahrten !== undefined) {
-    const fahrten = typ === 'H' ? [] : fahrtenBereinigen(d.fahrten ?? []);
+    const eingabe = typ === 'H' ? [] : d.fahrten ?? [];
+    const fahrten = fahrtenBereinigen(eingabe.map(({ posAlt: _posAlt, ...f }) => f));
+    await hakenNachziehen(tx, nr, eingabe.map((f, i) => (f.posAlt === undefined ? i + 2 : f.posAlt)));
     for (const f of fahrten) {
       if (f.unternehmer && !(await adresseLesen(f.unternehmer, tx))) throw new BusinessError(`Adresse ${f.unternehmer} existiert nicht.`);
     }
@@ -273,13 +278,22 @@ async function routes(app: FastifyInstance) {
          ${tage !== null ? sql`and a.fakturadatum >= current_date - ${tage}::int` : sql``}
        order by a.auftragsnr desc`;
     // weitere Fahrten je Auftrag: Unternehmer und Frachtpreis VK zählen in der Liste mit
-    const weitere = new Map<string, { namen: string[]; vk: number }>();
-    for (const f of await sql`select f.auftragsnr, f.frachtpreis_vk, u.kundenname from transport.fahrten f
+    interface FahrtZeile { pos: number; unternehmer: string; kennzeichen: string | null; ladedatum: string | null; vk: number }
+    const weitere = new Map<string, { namen: string[]; vk: number; fahrten: FahrtZeile[] }>();
+    for (const f of await sql`select f.auftragsnr, f.pos, f.kennzeichen, f.ladedatum, f.frachtpreis_vk, u.kundenname from transport.fahrten f
                                left join transport.adressen u on u.adrnr = f.unternehmer order by f.auftragsnr, f.pos`) {
-      const w = weitere.get(f.auftragsnr) ?? { namen: [], vk: 0 };
+      const w = weitere.get(f.auftragsnr) ?? { namen: [], vk: 0, fahrten: [] };
       w.namen.push(f.kundenname ?? '');
+      w.fahrten.push({ pos: Number(f.pos), unternehmer: f.kundenname ?? '', kennzeichen: f.kennzeichen, ladedatum: isoDate(f.ladedatum), vk: num(f.frachtpreis_vk) });
       w.vk += num(f.frachtpreis_vk);
       weitere.set(f.auftragsnr, w);
+    }
+    // Rechnung des Unternehmers je Fahrt – nur für Aufträge mit mehreren Fahrten
+    const rechnungDa = new Map<string, Set<number>>();
+    if (weitere.size) {
+      for (const r of await sql`select auftragsnr, pos from transport.fahrt_rechnungen where auftragsnr = any(${[...weitere.keys()]})`) {
+        rechnungDa.set(r.auftragsnr, (rechnungDa.get(r.auftragsnr) ?? new Set<number>()).add(Number(r.pos)));
+      }
     }
     // Lade-/Entladezeiten und Abrechnungsstatus nur mit Recht (und eingeschalteter Funktion, siehe funktionen.ts)
     const mitZeiten = can(req, P.ladezeiten);
@@ -308,6 +322,8 @@ async function routes(app: FastifyInstance) {
         r.s2_da ? { datum_e: isoDate(r.s2_datum_e), zeit_e: r.s2_zeit_e, plzort_e: r.s2_plzort_e } : null,
       ) : null;
       const namen = [r.unternehmer_txt ?? '', ...(w?.namen ?? [])];
+      const fahrtenListe = w ? [{ pos: 1, unternehmer: r.unternehmer_txt ?? '', kennzeichen: r.kennzeichen, ladedatum: null, vk: num(r.frachtpreis_vk) }, ...w.fahrten]
+        .map((f) => ({ ...f, ladedatum: f.ladedatum ?? isoDate(r.ladedatum), rechnungDa: !!rechnungDa.get(r.auftragsnr)?.has(f.pos) })) : undefined;
       let route = r.s1_plzort ?? '';
       if (r.s1_plzort_e) route = `${route} → ${r.s1_plzort_e}`;
       if (r.s2_plzort_e) route = `${route} → ${r.s2_plzort_e}`;
@@ -321,6 +337,7 @@ async function routes(app: FastifyInstance) {
         // alle Unternehmer des Auftrags für die Suche (die Spalte zeigt bei mehreren nur die Anzahl)
         unternehmerNamen: [...new Set(namen.filter(Boolean))].join(', '),
         fahrten: 1 + (w?.namen.length ?? 0),
+        ...(fahrtenListe ? { fahrtenListe } : {}),
         route: route.trim(),
         ladedatum: isoDate(r.ladedatum),
         ek: num(r.frachtpreis_ek),
@@ -339,7 +356,7 @@ async function routes(app: FastifyInstance) {
         dokFehlen: r.dok_fehlen,
         ...(termine ? { laden: termine.laden, entladen: termine.entladen } : {}),
         ...(belege ? { belege: belege.get(r.auftragsnr) ?? { eingang: 0, eigen: 0 } } : {}),
-        ...(belege ? { bereit: bereitZurRechnung({ faktura: r.faktura, inKorrektur: !!r.faktura_reserviert, abgeschlossen: !!r.abgeschlossen_am, dokFehlen: !!r.dok_fehlen }, papiere?.get(r.auftragsnr), !!mailOffen?.has(r.auftragsnr)) } : {}),
+        ...(belege ? { bereit: bereitZurRechnung({ faktura: r.faktura, inKorrektur: !!r.faktura_reserviert, abgeschlossen: !!r.abgeschlossen_am, dokFehlen: !!r.dok_fehlen, alleRechnungenDa: fahrtenListe?.every((f) => f.rechnungDa) }, papiere?.get(r.auftragsnr), !!mailOffen?.has(r.auftragsnr)) } : {}),
         ...(mitAbrechnung ? {
           abrechnung: abrechnungsStatus({
             faktura: r.faktura, fakturadatum: isoDate(r.fakturadatum), abgeschlossenAm: isoDate(r.abgeschlossen_am), bezahltAm: isoDate(r.bezahlt_am),
@@ -414,6 +431,23 @@ async function routes(app: FastifyInstance) {
     return { auftragsnr: nr };
   });
 
+  /**
+   * Rechnung des Unternehmers einer Fahrt abhaken bzw. den Haken zurücknehmen. Eigener Weg neben dem Speichern: die Rechnungen kommen
+   * oft erst, wenn der Auftrag schon fakturiert oder abgeschlossen ist.
+   */
+  app.put('/auftraege/:nr/fahrten/:pos/rechnung', { preHandler: requireAuth(P.edit) }, async (req) => {
+    const { nr, pos } = z.object({ nr: z.string(), pos: z.coerce.number().int().min(1).max(99) }).parse(req.params);
+    const { da } = z.object({ da: z.boolean() }).parse(req.body);
+    await change(req, async (tx) => {
+      const [a] = await tx`select 1 from transport.auftraege where auftragsnr = ${nr} for update`;
+      if (!a) throw new BusinessError(`Auftrag ${nr} nicht gefunden.`, 404);
+      if (pos > 1 && !(await tx`select 1 from transport.fahrten where auftragsnr = ${nr} and pos = ${pos}`).length) throw new BusinessError(`Auftrag ${nr} hat keine Fahrt ${pos}.`, 404);
+      if (da) await hakenSchreiben(tx, nr, pos, null);
+      else await tx`delete from transport.fahrt_rechnungen where auftragsnr = ${nr} and pos = ${pos}`;
+    }, { action: da ? 'UNTERNEHMERRECHNUNG_DA' : 'UNTERNEHMERRECHNUNG_OFFEN' });
+    return { fahrtRechnungen: (await auftragLesen(nr)).fahrtRechnungen };
+  });
+
   // ---- Ohne Rechnung abschließen / wieder öffnen (ersetzt das frühere Ausbuchen mit 0 Euro) ----
   app.post('/auftraege/abschliessen', { preHandler: requireAuth(P.edit) }, async (req) => {
     const b = z.object({ auftraege: z.array(z.string()).min(1).max(500), grund: z.string().trim().min(1, 'Bitte einen Grund angeben.').max(500) }).parse(req.body);
@@ -464,6 +498,12 @@ async function routes(app: FastifyInstance) {
       if (fehler.length) throw new BusinessError(fehler.join(' '));
       const z = auftraege.find((a) => a.auftragsnr === ziel)!;
       let pos = 1 + z.fahrten.length;
+      // Haken „Rechnung da“: gemerkte; bei Aufträgen mit einer Fahrt genügt eine schon abgelegte Eingangsrechnung (Ablage vor Einführung der Haken)
+      const papiere = await papiereJeAuftrag(nrs, tx);
+      const haken = async (a: typeof z) => (a.fahrtRechnungen.length || a.fahrten.length || !papiere.get(a.auftragsnr)?.rechnungen
+        ? await tx`select pos::int as pos, eingegangen_am, dokument from transport.fahrt_rechnungen where auftragsnr = ${a.auftragsnr}`
+        : [{ pos: 1, eingegangen_am: null, dokument: null }]) as { pos: number; eingegangen_am: Date | null; dokument: string | null }[];
+      for (const h of await haken(z)) await hakenSchreiben(tx, ziel, h.pos, h.dokument, h.eingegangen_am);
       let ek = z.frachtpreis_ek;
       let besonderheiten = z.besonderheiten ?? '';
       const werte = { ordernummer: z.ordernummer, ladenummer: z.ladenummer, leistungsdatum: z.leistungsdatum, dok_fehlen: z.dok_fehlen };
@@ -473,6 +513,7 @@ async function routes(app: FastifyInstance) {
           { unternehmer: q.unternehmer, kennzeichen: q.kennzeichen, fahrzeugtyp: q.fahrzeugtyp, frachtpreis_vk: q.frachtpreis_vk, ladedatum: q.stops[0]?.datum ?? null },
           ...q.fahrten.map((f) => ({ unternehmer: f.unternehmer, kennzeichen: f.kennzeichen, fahrzeugtyp: f.fahrzeugtyp, frachtpreis_vk: f.frachtpreis_vk, ladedatum: f.ladedatum })),
         ];
+        for (const h of await haken(q)) await hakenSchreiben(tx, ziel, pos + h.pos, h.dokument, h.eingegangen_am);
         for (const f of fahrten) await tx`insert into transport.fahrten ${tx({ auftragsnr: ziel, pos: ++pos, ...f })}`;
         ek += q.frachtpreis_ek;
         if (q.besonderheiten && !besonderheiten.includes(q.besonderheiten)) besonderheiten = [besonderheiten, q.besonderheiten].filter(Boolean).join('\n\n');
@@ -1325,7 +1366,7 @@ const mod: ServerModule = {
   migrationsDir: path.join(APP_ROOT, 'modules', 'transport', 'server', 'migrations'),
   // Baum der Tabellenansicht (#641): Bereich und App wie in der Rollenpflege
   tabellenBereiche: [
-    { bereich: 'Euroflex', app: 'Aufträge', tabellen: ['auftr*', 'fahrten', 'stops', 'traeger'] },
+    { bereich: 'Euroflex', app: 'Aufträge', tabellen: ['auftr*', 'fahrt*', 'stops', 'traeger'] },
     { bereich: 'Euroflex', app: 'Kontakte', tabellen: ['adressen'] },
     { bereich: 'Euroflex', app: 'Posteingang', tabellen: ['eing_*', 'paperless_belege', 'beleg_profile'] },
     { bereich: 'Euroflex', app: 'Produkte und Wertelisten', tabellen: ['produkte', 'werte'] },

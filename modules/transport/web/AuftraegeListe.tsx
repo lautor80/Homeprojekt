@@ -1,4 +1,5 @@
 import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useKlein } from '@core/geraet';
 import { useRestHoehe } from '@core/components/restHoehe';
 import { feld } from '@core/components/Varianten';
 import { useNavigate } from 'react-router-dom';
@@ -33,6 +34,8 @@ import { auswahlVorschlaege, hinderungsgrund, jeAuftrag, markenText, type Auftra
 import { bestaetigen, vorschlaegeLaden } from './eingang/auftragsvorschlag-laden';
 import { eingangInOrdner, uebernahmeText } from './eingang/uebernahme';
 import { bereitZeilen, papiereText, type Papiere } from './bereit';
+import { FAHRT_FILTER, istFahrtId, mitFahrten, passtZumFahrtFilter, rechnungenStand, zeilenId, type FahrtFilter, type FahrtZeile } from './fahrten';
+import { FahrtHaken, FahrtStand } from './FahrtHaken';
 import { MONATE_ALLE, imMonat, monatsAuswahl } from './monat';
 import './bereit.css';
 
@@ -50,6 +53,9 @@ const merk = {
   zahlung: 'ALL' as ZahlungFilter,
   // Filter „Posteingang“: nur Aufträge mit sicherem Zuordnungsvorschlag aus dem Posteingang
   posteingang: 'ALL' as PosteingangFilter,
+  // Filter „Unternehmerrechnung“ und aufgeklappte Aufträge mit mehreren Fahrten
+  fahrtRechnung: 'ALL' as FahrtFilter,
+  offeneFahrten: new Set<string>(),
   auswahl: new Set<string>(),
   // Tabellenansicht (Spalten, Filter, Sortierung) je Darstellung – Funktion transport.tabellen
   spaltenListe: { ...LEERER_STAND } as TabellenStand,
@@ -126,6 +132,29 @@ function AbrechnungZelle({ r }: { r: ListRow }) {
   );
 }
 
+/** Aufgeklappte Fahrten und das Abhaken: über einen Kontext, damit die Spalten der Tabelle nicht neu gebaut werden */
+const FahrtKontext = createContext<{ offen: Set<string>; umschalten: (nr: string) => void; abhaken?: (nr: string, pos: number, da: boolean) => Promise<void> } | null>(null);
+/** Zeile der Liste: Auftrag oder – aufgeklappt darunter – eine seiner Fahrten */
+type Zeile = ListRow & { fahrt?: FahrtZeile };
+
+/** „▸ 4 Fahrten“ unter der Auftragsnummer: klappt die Fahrten auf und zu (öffnet nicht den Auftrag) */
+function FahrtenKlappe({ r }: { r: ListRow }) {
+  const k = useContext(FahrtKontext);
+  const auf = !!k?.offen.has(r.auftragsnr);
+  return (
+    <button type="button" className="ef-klappe" aria-expanded={auf} title={auf ? 'Fahrten zuklappen' : 'Fahrten mit ihren Unternehmern zeigen'}
+            onClick={(e) => { e.stopPropagation(); k?.umschalten(r.auftragsnr); }} onKeyDown={(e) => e.stopPropagation()}>
+      <Icon name={auf ? 'navigation-down-arrow' : 'navigation-right-arrow'} aria-hidden="true" /> {r.fahrten} Fahrten
+    </button>
+  );
+}
+
+function FahrtRechnungZelle({ r, kurz }: { r: Zeile; kurz?: boolean }) {
+  const k = useContext(FahrtKontext);
+  const f = r.fahrt!;
+  return <FahrtHaken kurz={kurz} da={f.rechnungDa} name={`${r.auftragsnr}-${f.pos}`} onChange={k?.abhaken ? (da) => k.abhaken!(r.auftragsnr, f.pos, da) : undefined} />;
+}
+
 /** Belege in Paperless (Recht transport.belege:display): kleine Marken neben der Auftragsnummer, nur wenn etwas da ist */
 function BelegMarke({ icon, anzahl, text }: { icon: string; anzahl: number; text: string }) {
   if (!anzahl) return null;
@@ -138,7 +167,11 @@ function BelegMarke({ icon, anzahl, text }: { icon: string; anzahl: number; text
 }
 
 /** Zelle „Auftrag“: Nummer (mit Belegen in Paperless: Posteingang · eigene Ablage), darunter Fahrten bzw. Kennzeichen */
-function AuftragZelle({ r }: { r: ListRow }) {
+function AuftragZelle({ r }: { r: Zeile }) {
+  const klein = useKlein();
+  // Handy: Unternehmer und Haken stehen gleich hier – die Spalten dafür liegen außerhalb des Bildschirms
+  if (r.fahrt && klein) return <div data-auftrag={r.auftragsnr} className="ef-fahrt__handy"><span><b>-{r.fahrt.pos}</b> {r.fahrt.unternehmer || '–'}<br /><span className="portal-muted">{r.fahrt.kennzeichen}</span></span><FahrtRechnungZelle r={r} kurz /></div>;
+  if (r.fahrt) return <div data-auftrag={r.auftragsnr} className="ef-fahrt__nr">{r.auftragsnr}-{r.fahrt.pos}<br /><Text className="portal-muted">{r.fahrt.kennzeichen}</Text></div>;
   const b = r.belege;
   return (
     <div data-auftrag={r.auftragsnr}>
@@ -148,7 +181,7 @@ function AuftragZelle({ r }: { r: ListRow }) {
         {b && <BelegMarke icon="documents" anzahl={b.eigen} text={`Eigene Ablage: ${b.eigen} ${b.eigen === 1 ? 'Beleg' : 'Belege'} in Paperless`} />}
         <VorschlagMarke nr={r.auftragsnr} />
       </span>
-      <br /><Text>{r.fahrten > 1 ? `${r.fahrten} Fahrten` : r.kennzeichen}</Text>
+      <br />{r.fahrtenListe ? <><FahrtenKlappe r={r} />{klein && <FahrtStand {...rechnungenStand(r.fahrtenListe)} kurz />}</> : <Text>{r.kennzeichen}</Text>}
     </div>
   );
 }
@@ -255,6 +288,10 @@ function baum(list: ListRow[]): { rows: TreeRow[]; saldo: number } {
 
 const Saldo = ({ v }: { v: number }) => <ObjectStatus state={v < 0 ? 'Negative' : 'Positive'}><b>{betrag(v)} EUR</b></ObjectStatus>;
 
+const EINZEILIG: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+/** Warum die Zeile grün ist: bei mehreren Fahrten die Haken, sonst die Papiere aus dem Posteingang */
+const bereitText = (r: ListRow) => (r.fahrtenListe ? 'die Rechnungen aller Unternehmer sind da' : `Papiere geprüft und in Paperless: ${papiereText(r.bereit!)}`);
+
 export function AuftraegeListe() {
   const navigate = useNavigate();
   const can = useCan();
@@ -277,6 +314,8 @@ export function AuftraegeListe() {
   // Posteingang-Vorschläge (Funktion + Rechte): getrennt von den Zeilen geladen – die Liste wartet nie darauf
   const mitPosteingang = funktion('transport.eingang') && can('transport.eingang:edit') && can('transport.auftraege:display');
   const [posteingang, setPosteingang] = useState<PosteingangFilter>(merk.posteingang);
+  const [fahrtRechnung, setFahrtRechnung] = useState<FahrtFilter>(merk.fahrtRechnung);
+  const [offeneFahrten, setOffeneFahrten] = useState<Set<string>>(merk.offeneFahrten);
   const [vorschlaege, setVorschlaege] = useState<{ liste: AuftragVorschlag[]; schwelle: number; ablageziel: string | null }>({ liste: [], schwelle: 0, ablageziel: null });
   const [vorschlagNr, setVorschlagNr] = useState<string | null>(null);
   // im Dialog etwas abgelegt: die Liste (Belege je Auftrag) erst beim Schließen einmal neu laden, nicht nach jeder Aktion
@@ -359,7 +398,9 @@ export function AuftraegeListe() {
     merk.ansicht = ansicht;
     merk.zahlung = zahlung;
     merk.posteingang = posteingang;
-  }, [monat, status, suche, ansicht, zahlung, posteingang]);
+    merk.fahrtRechnung = fahrtRechnung;
+    merk.offeneFahrten = offeneFahrten;
+  }, [monat, status, suche, ansicht, zahlung, posteingang, fahrtRechnung, offeneFahrten]);
 
   // Status- und Suchfilter (wie LIST_FILTER)
   const liste = useMemo(() => {
@@ -379,10 +420,12 @@ export function AuftraegeListe() {
         if (zahlung === 'BEZAHLT' && z !== 'bezahlt') return false;
       }
       if (mitPosteingang && posteingang === 'VORSCHLAG' && !je.has(r.auftragsnr)) return false;
+      if (!passtZumFahrtFilter(r.fahrtenListe, fahrtRechnung)) return false;
       if (q && !`${r.auftragsnr} ${r.kennzeichen ?? ''} ${r.kunde} ${r.unternehmer} ${r.unternehmerNamen ?? ''} ${r.route} ${r.faktura ?? r.fakturaReserviert ?? ''}`.toUpperCase().includes(q)) return false;
       return true;
     });
-  }, [basis, monat, status, suche, zahlung, mitBelege, mitAbrechnung, mitPosteingang, posteingang, je]);
+  }, [basis, monat, status, suche, zahlung, mitBelege, mitAbrechnung, mitPosteingang, posteingang, je, fahrtRechnung]);
+  const zeilen = useMemo(() => mitFahrten(liste, offeneFahrten), [liste, offeneFahrten]);
 
   const summe = useMemo(() => liste.reduce((s, r) => ({ ek: s.ek + r.ek, vk: s.vk + r.vk, betrag: s.betrag + r.betrag }), { ek: 0, vk: 0, betrag: 0 }), [liste]);
   const sel = useMemo(() => liste.filter((r) => auswahl.has(r.auftragsnr)), [liste, auswahl]);
@@ -401,6 +444,20 @@ export function AuftraegeListe() {
   useEffect(() => {
     if (baumEbene && tBaum.ref.current?.toggleAllRowsExpanded) tBaum.ref.current.toggleAllRowsExpanded(baumEbene === 'auf');
   }, [baumEbene, tree]);
+
+  // Rechnung des Unternehmers einer Fahrt abhaken: sofort gespeichert, danach die Liste neu („bereit“ rechnet der Server)
+  const darfAbhaken = can('transport.auftraege:edit');
+  const abhaken = useCallback(async (nr: string, pos: number, da: boolean) => {
+    try {
+      await api.put(`${T}/auftraege/${nr}/fahrten/${pos}/rechnung`, { da });
+      setBasis(await api.get<ListRow[]>(`${T}/auftraege${qs({ jahr: merk.jahr, fakt: merk.fakt })}`));
+    } catch (e) { setError((e as Error).message); }
+  }, []);
+  const fahrtKontext = useMemo(() => ({
+    offen: offeneFahrten,
+    umschalten: (nr: string) => setOffeneFahrten((alt) => { const s = new Set(alt); if (!s.delete(nr)) s.add(nr); return s; }),
+    abhaken: darfAbhaken ? abhaken : undefined,
+  }), [offeneFahrten, darfAbhaken, abhaken]);
 
   const [ordnerDialog, setOrdnerDialog] = useState(false);
   // Neu → „Frachtauftrag aus Beleg…“ (Recht transport.belegerfassung:create, Funktion transport.beleg.erfassung): Dialog mit Ablagezone
@@ -722,51 +779,52 @@ export function AuftraegeListe() {
 
   // ---------------------------------------------------------------- Tabelle
   const columns: AnalyticalTableColumnDefinition[] = useMemo(() => [
-    { Header: 'Status', accessor: 'status', id: 'status', width: 110, disableGroupBy: false },
+    { Header: 'Status', accessor: 'status', id: 'status', width: 110, disableGroupBy: false, Cell: ({ row, value }: Cell) => (row.original?.fahrt ? null : value) },
     {
       Header: 'Auftrag', accessor: 'auftragsnr', width: (mitBelege ? 175 : 120) + (mitPosteingang ? 50 : 0), disableGroupBy: true,
       ...(mitBelege || mitPosteingang ? { headerTooltip: [mitBelege ? 'Belege in Paperless: Posteingang (Eingangskorb) · eigene Ablage (Dokumente)' : '', mitPosteingang ? 'Orange Marke: E-Mail im Posteingang passt sicher zu diesem Auftrag – klicken zum Prüfen' : ''].filter(Boolean).join(' – ') } : {}),
       Cell: ({ row }: Cell) => row.isGrouped ? null : <AuftragZelle r={row.original} />,
     },
-    { Header: 'Art', accessor: 'art', width: 85, responsiveMinWidth: 1350 },
+    { Header: 'Art', accessor: 'art', width: 85, responsiveMinWidth: 1350, Cell: ({ row, value }: Cell) => (row.original?.fahrt ? null : value) },
     { Header: 'Angelegt', accessor: 'anlagedatum', width: 95, responsiveMinWidth: 1450, Cell: ({ value }: Cell) => dat(value) },
-    { Header: 'Kunde', accessor: 'kunde', minWidth: 120 },
-    { Header: 'Unternehmer', accessor: 'unternehmer', minWidth: 110, responsiveMinWidth: 1250 },
+    { Header: 'Kunde', accessor: 'kunde', minWidth: 120, Cell: ({ row, value }: Cell) => (row.original?.fahrt ? <Text className="portal-muted">Transportauftrag</Text> : <Text style={EINZEILIG}>{value}</Text>) },
+    { Header: 'Unternehmer', accessor: 'unternehmer', minWidth: 110, responsiveMinWidth: 1250, Cell: ({ row, value }: Cell) => <Text style={EINZEILIG}>{row.original?.fahrt ? row.original.fahrt.unternehmer || '–' : value}</Text> },
     {
       Header: mitZeiten ? 'Route · Laden / Entladen' : 'Route', accessor: 'route', minWidth: mitZeiten ? 260 : 140,
-      Cell: ({ row }: Cell) => row.isGrouped ? null : <RouteZelle r={row.original} />,
+      Cell: ({ row }: Cell) => row.isGrouped ? null : row.original.fahrt ? <Text className="portal-muted">{row.original.fahrt.ladedatum ? `Laden ${dat(row.original.fahrt.ladedatum)}` : ''}</Text> : <RouteZelle r={row.original} />,
     },
     // Ladedatum steht mit Lade-/Entladezeiten schon in der Spalte Route
     ...(mitZeiten ? [] : [{ Header: 'Ladedatum', accessor: 'ladedatum', width: 95, responsiveMinWidth: 1150, Cell: ({ value }: Cell) => dat(value) }]),
-    { Header: 'Fracht EK', accessor: 'ek', width: 105, hAlign: 'End', disableGroupBy: true, Cell: ({ row }: Cell) => row.isGrouped ? null : `${betrag(row.original.ek)} EUR` },
-    { Header: 'Fracht VK', accessor: 'vk', width: 105, responsiveMinWidth: 1350, hAlign: 'End', disableGroupBy: true, Cell: ({ row }: Cell) => row.isGrouped ? null : `${betrag(row.original.vk)} EUR` },
-    { Header: 'Betrag', accessor: 'betrag', width: 115, hAlign: 'End', disableGroupBy: true, Cell: ({ row }: Cell) => row.isGrouped ? null : <b>{betrag(row.original.betrag)} EUR</b> },
+    { Header: 'Fracht EK', accessor: 'ek', width: 105, hAlign: 'End', disableGroupBy: true, Cell: ({ row }: Cell) => row.isGrouped || row.original.fahrt ? null : `${betrag(row.original.ek)} EUR` },
+    { Header: 'Fracht VK', accessor: 'vk', width: 105, responsiveMinWidth: 1350, hAlign: 'End', disableGroupBy: true, Cell: ({ row }: Cell) => row.isGrouped ? null : `${betrag(row.original.fahrt?.vk ?? row.original.vk)} EUR` },
+    { Header: 'Betrag', accessor: 'betrag', width: 115, hAlign: 'End', disableGroupBy: true, Cell: ({ row }: Cell) => row.isGrouped || row.original.fahrt ? null : <b>{betrag(row.original.betrag)} EUR</b> },
     {
-      Header: 'Rechnung', accessor: 'faktura', width: 175, disableGroupBy: true,
-      Cell: ({ row }: Cell) => row.isGrouped ? null : (
+      Header: 'Rechnung', accessor: 'faktura', width: 180, disableGroupBy: true,
+      Cell: ({ row }: Cell) => row.isGrouped ? null : row.original.fahrt ? <FahrtRechnungZelle r={row.original} /> : (
         <FlexBox direction="Column">
           <ObjectStatus state={row.original.faktura || row.original.bereit ? 'Positive' : row.original.status === 'Ohne Rechnung' ? 'Information' : 'Critical'}
                         icon={row.original.bereit ? <Icon name="accept" /> : undefined}
-                        title={row.original.bereit ? `Bereit zur Rechnung – Papiere geprüft und in Paperless: ${papiereText(row.original.bereit)}` : row.original.abgeschlossenGrund ?? row.original.rechnungVermerk ?? undefined}>
+                        title={row.original.bereit ? `Bereit zur Rechnung – ${bereitText(row.original)}` : row.original.abgeschlossenGrund ?? row.original.rechnungVermerk ?? undefined}>
             {row.original.faktura ? `${row.original.faktura} vom ${dat(row.original.fakturadatum)}`
               : row.original.fakturaReserviert ? `${row.original.fakturaReserviert} in Korrektur`
               : row.original.status === 'Ohne Rechnung' ? `ohne Rechnung, ${dat(row.original.abgeschlossenAm)}` : row.original.bereit ? 'bereit' : 'offen'}
           </ObjectStatus>
           {row.original.dokFehlen && <ObjectStatus state="Critical" icon={<Icon name="alert" />}>Dokumente fehlen</ObjectStatus>}
+          {row.original.fahrtenListe && <FahrtStand {...rechnungenStand(row.original.fahrtenListe)} />}
         </FlexBox>
       ),
     },
     ...(mitAbrechnung ? [{
       Header: 'Abrechnung', id: 'abrechnung', accessor: (r: Record<string, unknown>) => (r as unknown as ListRow).abrechnung?.status ?? '', width: 120, disableGroupBy: true, disableFilters: true,
       headerTooltip: 'angelegt · abgerechnet · bezahlt – überfällig erst 3 Tage nach Fälligkeit; ohne Rechnung abgeschlossen gilt als bezahlt',
-      Cell: ({ row }: Cell) => row.isGrouped ? null : <AbrechnungZelle r={row.original} />,
+      Cell: ({ row }: Cell) => row.isGrouped || row.original.fahrt ? null : <AbrechnungZelle r={row.original} />,
     }] : []),
   ], [mitZeiten, mitAbrechnung, mitBelege, mitPosteingang]);
 
   const groupBy = useMemo(() => ['status'], []);
-  const selectedRowIds = useMemo(() => Object.fromEntries([...auswahl].map((k) => [k, true])), [auswahl]);
+  const selectedRowIds = useMemo(() => Object.fromEntries([...auswahl, ...zeilen.filter((z) => z.fahrt && auswahl.has(z.auftragsnr)).map(zeilenId)].map((k) => [k, true])), [auswahl, zeilen]);
   const tableOptions = useMemo(() => ({
-    getRowId: (r: ListRow) => r.auftragsnr,
+    getRowId: zeilenId,
     autoResetExpanded: false,
     initialState: { groupBy: ['status'], expanded: { 'status:Offen': true, 'status:Fakturiert': true, 'status:Ohne Rechnung': true } },
   }), []);
@@ -865,6 +923,11 @@ export function AuftraegeListe() {
           </Select>
         </Filter>
       )}
+      <Filter label="Unternehmerrechnung" width="14rem">
+        <Select style={{ width: '100%' }} accessibleName="Unternehmerrechnung" onChange={(e) => setFahrtRechnung(e.detail.selectedOption.dataset.key as FahrtFilter)}>
+          {FAHRT_FILTER.map((f) => <Option key={f.key} data-key={f.key} selected={f.key === fahrtRechnung}>{f.text}</Option>)}
+        </Select>
+      </Filter>
       <Filter label="Suche" width="min(20rem, 100%)">
         <Input style={{ width: '100%' }} placeholder="Auftrag, Kunde, Kennzeichen, Ort …" value={suche} showClearIcon
                icon={<Icon name="search" />} onInput={(e) => setSuche(e.target.value)} />
@@ -908,7 +971,7 @@ export function AuftraegeListe() {
         {can('transport.auftraege:edit') && (
           <MenuButton text="Auftrag" icon="shipping-status" disabled={!sel.length} items={[
             { text: 'Zusammenführen (mehrere Fahrten) …', icon: 'combine', disabled: offen < 2, onClick: zusammenPruefen },
-            { text: 'Ohne Rechnung abschließen …', icon: 'complete', disabled: offen < 1, onClick: () => setAbschliessen(sel.filter((s) => s.status === 'Offen' && !s.fakturaReserviert).map((s) => s.auftragsnr)) },
+            { text: 'Ausblenden (ohne Rechnung abschließen) …', icon: 'hide', disabled: offen < 1, onClick: () => setAbschliessen(sel.filter((s) => s.status === 'Offen' && !s.fakturaReserviert).map((s) => s.auftragsnr)) },
             { text: 'Wieder öffnen', icon: 'undo', disabled: ohneRechnung < 1, onClick: oeffnen },
           ]} />
         )}
@@ -966,8 +1029,8 @@ export function AuftraegeListe() {
   );
 
   return (
-    <AppPage varianten={{ repid: 'transport.auftraege', ansicht: { jahr, monat, fakt, status, suche, ansicht, zahlung, posteingang, ...(anpassen ? { spalten: { liste: spaltenListe, baum: spaltenBaum } } : {}) }, onAnwenden: (a) => {
-      setJahr(feld(a, 'jahr', jahr)); setMonat(feld(a, 'monat', MONATE_ALLE)); setFakt(feld(a, 'fakt', fakt)); setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setAnsicht(feld(a, 'ansicht', ansicht)); setZahlung(feld(a, 'zahlung', zahlung)); setPosteingang(feld(a, 'posteingang', posteingang));
+    <AppPage varianten={{ repid: 'transport.auftraege', ansicht: { jahr, monat, fakt, status, suche, ansicht, zahlung, posteingang, fahrtRechnung, ...(anpassen ? { spalten: { liste: spaltenListe, baum: spaltenBaum } } : {}) }, onAnwenden: (a) => {
+      setJahr(feld(a, 'jahr', jahr)); setMonat(feld(a, 'monat', MONATE_ALLE)); setFakt(feld(a, 'fakt', fakt)); setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setAnsicht(feld(a, 'ansicht', ansicht)); setZahlung(feld(a, 'zahlung', zahlung)); setPosteingang(feld(a, 'posteingang', posteingang)); setFahrtRechnung(feld(a, 'fahrtRechnung', fahrtRechnung));
       // Spalten, Filter, Sortierung – nur mit Recht; Varianten ohne diese Angaben lassen die Tabelle, wie sie ist
       if (anpassen && a.spalten && typeof a.spalten === 'object') {
         const sp = a.spalten as { liste?: unknown; baum?: unknown };
@@ -1000,11 +1063,12 @@ export function AuftraegeListe() {
       {toolbar}
       {tAktiv.leiste}
       <VorschlagKontext.Provider value={vorschlagKontext}>
+      <FahrtKontext.Provider value={fahrtKontext}>
       <div ref={rahmen.ref} style={{ height: rahmen.hoehe }} {...zeilenAblage}>
       {ansicht === 'LIST' ? (
         <AnalyticalTable minRows={1}
           columns={tListe.spalten}
-          data={liste}
+          data={zeilen}
           loading={loading}
           groupBy={groupBy}
           groupable
@@ -1016,7 +1080,7 @@ export function AuftraegeListe() {
           selectionBehavior="RowSelector"
           selectedRowIds={selectedRowIds}
           reactTableOptions={listeOptionen}
-          onRowSelect={(e) => setAuswahl(new Set(Object.keys(e.detail.selectedRowIds).filter((k) => e.detail.selectedRowIds[k] && !k.includes(':'))))}
+          onRowSelect={(e) => setAuswahl(new Set(Object.keys(e.detail.selectedRowIds).filter((k) => e.detail.selectedRowIds[k] && !k.includes(':') && !istFahrtId(k))))}
           onRowClick={(e) => {
             const r = e.detail.row;
             if (!r.isGrouped && (e.target as HTMLElement).closest('[data-column-id-cell="__ui5wcr__internal_selection_column"]') === null) {
@@ -1042,6 +1106,7 @@ export function AuftraegeListe() {
         />
       )}
       </div>
+      </FahrtKontext.Provider>
       </VorschlagKontext.Provider>
 
       {vorschlagNr && (
@@ -1068,7 +1133,7 @@ export function AuftraegeListe() {
       <XRechnungDialog data={xr} onClose={() => setXr(null)} />
       <InfoDialog title={info?.title ?? ''} text={info?.text ?? null} onClose={() => setInfo(null)} />
       <BelegNeuDialog open={belegDialog} onClose={() => setBelegDialog(false)} />
-      <ConfirmDialog open={!!abschliessen} title="Ohne Rechnung abschließen" confirmText="Abschließen" askReason
+      <ConfirmDialog open={!!abschliessen} title="Ausblenden (ohne Rechnung abschließen)" confirmText="Abschließen" askReason
                      text={`${abschliessen?.length === 1 ? `Auftrag ${abschliessen[0]} bekommt` : `${abschliessen?.length ?? 0} Aufträge (${(abschliessen ?? []).join(', ')}) bekommen`} keine Rechnung und ${abschliessen?.length === 1 ? 'gilt' : 'gelten'} nicht mehr als offen. Nichts wird gelöscht – „Auftrag → Wieder öffnen“ macht es rückgängig. Der Grund steht im Änderungsbeleg und in der Liste.`}
                      onConfirm={abschliessenAusfuehren} onCancel={() => setAbschliessen(null)} />
       <ConfirmDialog open={!!zusammen} title="Aufträge zusammenführen" text={zusammen?.text ?? ''} confirmText="Zusammenführen" danger

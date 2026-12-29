@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, ComboBox, ComboBoxItem, DatePicker, FlexBox, Input, Label, Link, MessageStrip, ObjectPage, ObjectStatus,
-  ObjectPageSection, ObjectPageSubSection, ObjectPageTitle, Option, SegmentedButton, SegmentedButtonItem, Select, Switch, Text, TextArea, Title,
+  ObjectPageSection, ObjectPageSubSection, ObjectPageTitle, Option, SegmentedButton, SegmentedButtonItem, Select, StepInput, Switch, Text, TextArea, Title,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
@@ -16,6 +16,9 @@ import { AuftragDokumente } from './AuftragDokumente';
 import { VersandDialog } from './VersandDialog';
 import { KontaktDialog, WertDialog } from './KontaktDialog';
 import { MenuButton, T, betrag, dat, type AdrDD, type Adresse, type Auftrag, type Fahrt, type Stop, type Traeger, type Werte } from './util';
+import { FahrtHaken, FahrtStand } from './FahrtHaken';
+import { rechnungenStand } from './fahrten';
+import './bereit.css';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { StopFeld, type StopVorschlag } from './StopFeld';
 import { anschrift, firmenTreffer, ortTreffer, strassenTreffer, zeitTreffer, type Vorschlaege } from './vorschlaege';
@@ -132,7 +135,7 @@ export function AuftragDetail() {
       } else {
         const d = await api.get<Auftrag>(`${T}/auftraege/${nr}`);
         setFahrtenGespeichert(d.fahrten?.length ?? 0);
-        setA(d);
+        setA({ ...d, fahrten: (d.fahrten ?? []).map((f) => ({ ...f, posAlt: f.pos })) });
         setAdr({ kunde: d.kundeAdr ?? null, unternehmer: d.unternehmerAdr ?? null, rechnungsempfaenger: d.reAdr ?? null });
       }
     } catch (e) {
@@ -164,8 +167,40 @@ export function AuftragDetail() {
   // Weitere Fahrten (ab Fahrt 2): eigener Unternehmer, eigenes Fahrzeug, eigener Frachtpreis VK – Fahrt 1 sind die Felder des Auftrags
   const fahrten: Fahrt[] = a.fahrten ?? [];
   const setFahrt = (i: number, p: Partial<Fahrt>) => setA({ ...a, fahrten: fahrten.map((f, j) => (j === i ? { ...f, ...p } : f)) });
-  const fahrtNeu = () => setA({ ...a, fahrten: [...fahrten, { pos: fahrten.length + 2, unternehmer: null, kennzeichen: null, fahrzeugtyp: a.fahrzeugtyp, frachtpreis_vk: 0, ladedatum: null }] });
   const fahrtWeg = (i: number) => setA({ ...a, fahrten: fahrten.filter((_, j) => j !== i).map((f, j) => ({ ...f, pos: j + 2 })) });
+  /** „Anzahl LKW“: mehr = leere Fahrten anhängen, weniger = leere Fahrten am Ende entfernen (ausgefüllte nur über den Papierkorb) */
+  const anzahlLkw = (n: number) => {
+    const ziel = Math.max(0, Math.min(30, n - 1));
+    let neu = [...fahrten];
+    while (neu.length > ziel) {
+      const f = neu[neu.length - 1];
+      if (f.unternehmer || (f.kennzeichen ?? '').trim() || f.frachtpreis_vk || f.ladedatum || (f.posAlt && rechnungZu(f.posAlt))) {
+        toast(`Fahrt ${neu.length + 1} ist schon ausgefüllt – bitte über den Papierkorb entfernen.`, 5000);
+        break;
+      }
+      neu = neu.slice(0, -1);
+    }
+    while (neu.length < ziel) neu.push({ pos: neu.length + 2, unternehmer: null, kennzeichen: null, fahrzeugtyp: a.fahrzeugtyp, frachtpreis_vk: 0, ladedatum: null, posAlt: null });
+    setA({ ...a, fahrten: neu });
+  };
+  // Haken „Rechnung da“: sofort gespeichert (auch nach der Rechnung an den Kunden), nur für schon gespeicherte Fahrten
+  const rechnungZu = (pos: number) => (a.fahrtRechnungen ?? []).find((x) => x.pos === pos);
+  async function rechnungAbhaken(pos: number, da: boolean) {
+    try {
+      const x = await api.put<{ fahrtRechnungen: Auftrag['fahrtRechnungen'] }>(`${T}/auftraege/${nr}/fahrten/${pos}/rechnung`, { da });
+      setA((alt) => (alt ? { ...alt, fahrtRechnungen: x.fahrtRechnungen } : alt));
+    } catch (e) { setError((e as Error).message); }
+  }
+  const fahrtHaken = (pos: number | null, name: string) => {
+    if (!pos) return <Text className="portal-muted portal-small">erst nach dem Speichern</Text>;
+    const x = rechnungZu(pos);
+    return (
+      <div>
+        <FahrtHaken da={!!x} name={name} onChange={darfAendern ? (da) => rechnungAbhaken(pos, da) : undefined} />
+        {x && <Text className="portal-muted portal-small" style={{ display: 'block' }}>{x.ausPosteingang ? 'aus Posteingang' : 'von Hand'}, {dat(x.am)}</Text>}
+      </div>
+    );
+  };
   const vkSumme = a.frachtpreis_vk + fahrten.reduce((s, f) => s + (f.frachtpreis_vk || 0), 0);
 
   const set = <K extends keyof Auftrag>(k: K, v: Auftrag[K]) => setA({ ...a, [k]: v });
@@ -525,7 +560,7 @@ export function AuftragDetail() {
                 {fakturiert && darfBearbeiten && darfRechnung && (
                   <Button icon="edit" onClick={() => setKorrigieren(true)} tooltip="Rechnung wieder öffnen, Auftrag ändern und mit derselben Rechnungsnummer neu erzeugen">Rechnung korrigieren</Button>
                 )}
-                {kannAbschliessen && <Button icon="complete" onClick={() => setAbschliessen(true)} tooltip="Der Auftrag bekommt keine Rechnung und gilt nicht mehr als offen">Ohne Rechnung abschließen</Button>}
+                {kannAbschliessen && <Button icon="complete" onClick={() => setAbschliessen(true)} tooltip="Der Auftrag bekommt keine Rechnung und gilt nicht mehr als offen">Ausblenden (ohne Rechnung)</Button>}
                 <MenuButton text="Drucken" icon="print" items={[
                   { text: 'Transportauftrag', onClick: () => drucken('T') },
                   { text: 'Lieferschein', onClick: () => drucken('L') },
@@ -697,60 +732,55 @@ export function AuftragDetail() {
         ) : <></>}
 
         {showStops ? (
-          <ObjectPageSection id="fahrten" titleText="Weitere Fahrten" hideTitleText>
-            <ObjectPageSubSection id="fahrten-sub" titleText={`Weitere Fahrten${fahrten.length ? ` (${fahrten.length})` : ''}`}
-              actions={<FlexBox alignItems="Center" style={{ gap: '0.5rem' }}>
-                {fahrten.length > 0 && <><Label>Frachtpreis VK aller {fahrten.length + 1} Fahrten:</Label><Text><b>{betrag(vkSumme)} EUR</b></Text></>}
-                {mayEdit && <Button icon="add" design="Transparent" onClick={fahrtNeu}>Fahrt hinzufügen</Button>}
+          <ObjectPageSection id="fahrten" titleText="Fahrten" hideTitleText>
+            <ObjectPageSubSection id="fahrten-sub" titleText={`Fahrten${fahrten.length ? ` (${fahrten.length + 1})` : ''}`}
+              actions={<FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.5rem' }}>
+                {fahrten.length > 0 && !isNew && <FahrtStand {...rechnungenStand([1, ...fahrten.map((f) => f.posAlt ?? 0)].map((p) => ({ rechnungDa: !!rechnungZu(p) })))} />}
+                {fahrten.length > 0 && <><Label>Frachtpreis VK aller Fahrten:</Label><Text><b>{betrag(vkSumme)} EUR</b></Text></>}
+                <Label>Anzahl LKW:</Label>
+                <StepInput style={{ width: '8rem' }} min={1} max={31} value={fahrten.length + 1} readonly={!mayEdit} accessibleName="Anzahl LKW" onChange={(e) => anzahlLkw(Number(e.target.value))} />
               </FlexBox>}>
               <Text className="portal-muted" style={{ display: 'block', padding: '0 1rem 0.5rem' }}>
-                Fährt der Transport mit mehreren Fahrzeugen oder Unternehmern, bleibt es ein Auftrag mit einer Rechnung an den Kunden.
-                Fahrt 1 steht oben (Unternehmer, Kennzeichen, Fahrzeugtyp, Frachtpreis VK); jede weitere Fahrt bekommt hier ihren Unternehmer
-                und ihren eigenen Transportauftrag ({isNew ? 'Nummer-2' : `${nr}-2`}, …). Die Route gilt für alle Fahrten.
+                Bestellt der Kunde mehrere LKW, bleibt es ein Auftrag mit einer Rechnung. Jeder LKW bekommt hier seinen Unternehmer und seinen eigenen
+                Transportauftrag ({isNew ? 'Nummer-1, Nummer-2' : `${nr}-1, ${nr}-2`}, …). Die Route gilt für alle Fahrten.
               </Text>
               {fahrten.length > 0 && (
-                <div className="portal-tabrahmen">
-                  <table style={{ width: '100%', minWidth: '62rem', borderCollapse: 'collapse' }}>
-                    <thead>
-                      <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--sapList_BorderColor)' }}>
-                        {['Fahrt', 'Unternehmer', 'Kennzeichen', 'Fahrzeugtyp', 'Ladedatum (falls abweichend)', 'Frachtpreis VK', ''].map((h) => (
-                          <th key={h} style={{ padding: '0.5rem', fontWeight: 'normal', color: 'var(--sapContent_LabelColor)' }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {fahrten.map((f, i) => (
-                        <tr key={i} style={{ borderBottom: '1px solid var(--sapList_BorderColor)' }}>
-                          <td style={{ padding: '0.25rem 0.5rem', whiteSpace: 'nowrap' }}><b>{isNew ? `Fahrt ${i + 2}` : `${nr}-${i + 2}`}</b></td>
-                          <td style={{ padding: '0.25rem 0.5rem', minWidth: '16rem' }}>
-                            <AuswahlBox style={full} wert={f.unternehmer ? String(f.unternehmer) : ''} placeholder="Name oder Ort eingeben" readonly={!mayEdit} max={50}
-                                        eintraege={adrDD.length ? adrDD : f.unternehmer ? [{ key: String(f.unternehmer), text: f.unternehmerAdr?.kundenname ?? `Kontakt ${f.unternehmer}` }] : []}
-                                        onWaehle={(k) => setFahrt(i, { unternehmer: k ? Number(k) : null })} />
-                          </td>
-                          <td style={{ padding: '0.25rem 0.5rem' }}>
-                            <Input style={{ width: '10rem' }} maxlength={20} value={f.kennzeichen ?? ''} readonly={!mayEdit} onInput={(e) => setFahrt(i, { kennzeichen: e.target.value })} />
-                          </td>
-                          <td style={{ padding: '0.25rem 0.5rem' }}>
-                            <Select style={{ width: '11rem' }} disabled={!mayEdit} onChange={(e) => setFahrt(i, { fahrzeugtyp: e.detail.selectedOption.dataset.key || null })}>
-                              {!f.fahrzeugtyp && <Option data-key="" selected />}
-                              {(werte?.FAHRZEUGTYP ?? []).filter((w) => w.aktiv || w.key === f.fahrzeugtyp).map((w) => (
-                                <Option key={w.key} data-key={w.key} selected={w.key === f.fahrzeugtyp}>{w.text}</Option>
-                              ))}
-                              {f.fahrzeugtyp && werte && !werte.FAHRZEUGTYP.some((w) => w.key === f.fahrzeugtyp) && <Option data-key={f.fahrzeugtyp} selected>{f.fahrzeugtyp}</Option>}
-                            </Select>
-                          </td>
-                          <td style={{ padding: '0.25rem 0.5rem' }}>
-                            <DatePicker style={{ width: '9.75rem' }} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.ladedatum ?? ''} readonly={!mayEdit}
+                <div className="ef-fahrten">
+                  <div className="ef-fahrten__zeile ef-fahrten__kopf" aria-hidden="true">
+                    {['Fahrt', 'Unternehmer', 'Kennzeichen', 'Fahrzeugtyp', 'Ladedatum', 'Frachtpreis VK', 'Rechnung', ''].map((h) => <span key={h}>{h}</span>)}
+                  </div>
+                  {/* Fahrt 1 sind die Felder des Auftrags (oben und hier dieselben Werte), Ladedatum = erster Stop */}
+                  {[null, ...fahrten].map((f, n) => {
+                    const i = n - 1;
+                    const w = f ?? { unternehmer: a.unternehmer, kennzeichen: a.kennzeichen, fahrzeugtyp: a.fahrzeugtyp, frachtpreis_vk: a.frachtpreis_vk, ladedatum: a.stops[0]?.datum ?? null, unternehmerAdr: adr.unternehmer };
+                    const aendern = (x: Partial<Pick<Fahrt, 'kennzeichen' | 'fahrzeugtyp' | 'frachtpreis_vk'>>) => (f ? setFahrt(i, x) : setA({ ...a, ...x }));
+                    const name = isNew ? `Fahrt ${n + 1}` : `${nr}-${n + 1}`;
+                    const feld = (label: string, inhalt: ReactNode, breit = false) => <div className={breit ? 'ef-fahrten__breit' : undefined}><span className="ef-fahrten__label">{label}</span>{inhalt}</div>;
+                    return (
+                      <div key={n} className="ef-fahrten__zeile" role="group" aria-label={name}>
+                        <b className="ef-fahrten__nr">{name}</b>
+                        {feld('Unternehmer', <AuswahlBox style={full} wert={w.unternehmer ? String(w.unternehmer) : ''} placeholder="Name oder Ort eingeben" readonly={!mayEdit} max={50}
+                          eintraege={adrDD.length ? adrDD : w.unternehmer ? [{ key: String(w.unternehmer), text: w.unternehmerAdr?.kundenname ?? `Kontakt ${w.unternehmer}` }] : []}
+                          onWaehle={(k) => { if (f) setFahrt(i, { unternehmer: k ? Number(k) : null }); else void waehleAdresse('unternehmer', k ?? undefined); }} />, true)}
+                        {feld('Kennzeichen', <Input style={full} maxlength={20} accessibleName={`Kennzeichen ${name}`} value={w.kennzeichen ?? ''} readonly={!mayEdit} onInput={(e) => aendern({ kennzeichen: e.target.value })} />)}
+                        {feld('Fahrzeugtyp', <Select style={full} accessibleName={`Fahrzeugtyp ${name}`} disabled={!mayEdit} onChange={(e) => aendern({ fahrzeugtyp: e.detail.selectedOption.dataset.key || null })}>
+                          {!w.fahrzeugtyp && <Option data-key="" selected />}
+                          {(werte?.FAHRZEUGTYP ?? []).filter((x) => x.aktiv || x.key === w.fahrzeugtyp).map((x) => (
+                            <Option key={x.key} data-key={x.key} selected={x.key === w.fahrzeugtyp}>{x.text}</Option>
+                          ))}
+                          {w.fahrzeugtyp && werte && !werte.FAHRZEUGTYP.some((x) => x.key === w.fahrzeugtyp) && <Option data-key={w.fahrzeugtyp} selected>{w.fahrzeugtyp}</Option>}
+                        </Select>)}
+                        {feld('Ladedatum', f
+                          ? <DatePicker style={full} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.ladedatum ?? ''} readonly={!mayEdit}
+                                        placeholder={a.stops[0]?.datum ? dat(a.stops[0].datum) : undefined} accessibleName={`Ladedatum ${name}, falls abweichend vom ersten Stop`}
                                         onChange={(e) => setFahrt(i, { ladedatum: e.detail.value || null })} />
-                          </td>
-                          <td style={{ padding: '0.25rem 0.5rem' }}><BetragInput value={f.frachtpreis_vk} readonly={!mayEdit} onChange={(v) => setFahrt(i, { frachtpreis_vk: v })} /></td>
-                          <td style={{ padding: '0.25rem 0.5rem', textAlign: 'right' }}>
-                            {mayEdit && <Button icon="delete" design="Transparent" tooltip="Fahrt entfernen" accessibleName={`Fahrt ${i + 2} entfernen`} onClick={() => fahrtWeg(i)} />}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          : <Text>{w.ladedatum ? dat(w.ladedatum) : 'wie erster Stop'}</Text>)}
+                        {feld('Frachtpreis VK', <BetragInput value={w.frachtpreis_vk} readonly={!mayEdit} onChange={(v) => aendern({ frachtpreis_vk: v })} />)}
+                        {feld('Rechnung des Unternehmers', fahrtHaken(isNew ? null : f ? f.posAlt ?? null : 1, name), true)}
+                        <span className="ef-fahrten__weg">{f && mayEdit && <Button icon="delete" design="Transparent" tooltip="Fahrt entfernen" accessibleName={`Fahrt ${n + 1} entfernen`} onClick={() => fahrtWeg(i)} />}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </ObjectPageSubSection>
@@ -806,7 +836,7 @@ export function AuftragDetail() {
           </ObjectPageSubSection>
         </ObjectPageSection>
       </ObjectPage>
-      <ConfirmDialog open={abschliessen} title="Ohne Rechnung abschließen" confirmText="Abschließen" askReason
+      <ConfirmDialog open={abschliessen} title="Ausblenden (ohne Rechnung abschließen)" confirmText="Abschließen" askReason
                      text={`Auftrag ${nr} bekommt keine Rechnung und gilt nicht mehr als offen. Er bleibt erhalten und lässt sich jederzeit wieder öffnen. Der Grund steht im Änderungsbeleg und in der Auftragsliste.`}
                      onConfirm={(grund) => abschluss(grund)} onCancel={() => setAbschliessen(false)} />
 

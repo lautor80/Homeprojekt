@@ -6,7 +6,7 @@ sichtbar: /transport/auftraege
 fuer: Disposition
 stand: 2026-12-21
 ---
-Ein Auftrag hält alles zu einem Transport zusammen: Kunde, Unternehmer und Rechnungsempfänger, Preise, Fahrzeug und Ladung, Lade- und Entladestellen, weitere Fahrten, bei Holzträgeraufträgen die Positionen, dazu Dokumente und Besonderheiten. Aus diesen Angaben entstehen Transportauftrag, Lieferschein und Rechnung.
+Ein Auftrag hält alles zu einem Transport zusammen: Kunde, Unternehmer und Rechnungsempfänger, Preise, Fahrzeug und Ladung, Lade- und Entladestellen, Fahrten mit mehreren LKW, bei Holzträgeraufträgen die Positionen, dazu Dokumente und Besonderheiten. Aus diesen Angaben entstehen Transportauftrag, Lieferschein und Rechnung.
 
 Du öffnest einen Auftrag mit einem Klick auf seine Zeile in der [Auftragsliste](kapitel:transport-auftraege), einen neuen über **Neu**. Hilfe zu dieser Seite gibt es über das **Fragezeichen** in der Kopfzeile.
 
@@ -16,11 +16,11 @@ Du öffnest einen Auftrag mit einem Klick auf seine Zeile in der [Auftragsliste]
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf | Titel mit Auftragsart und Nummer, rechts **Speichern**, **Einzelrechnung** bzw. **Speichern und Rechnung erzeugen**, **Rechnung korrigieren**, **Ohne Rechnung abschließen**, **Drucken**, **Versenden…**, **Änderungshistorie** und **x** (zurück zur Liste) |
+| Kopf | Titel mit Auftragsart und Nummer, rechts **Speichern**, **Einzelrechnung** bzw. **Speichern und Rechnung erzeugen**, **Rechnung korrigieren**, **Ausblenden (ohne Rechnung)**, **Drucken**, **Versenden…**, **Änderungshistorie** und **x** (zurück zur Liste) |
 | Beteiligte | Kunde, Unternehmer, abweichender Rechnungsempfänger; Knöpfe **Kontakt anlegen** und **Kontakt bearbeiten** |
 | Auftragsdaten | drei Spalten **Auftrag**, **Fahrzeug und Ladung**, **Rechnung** |
 | Erster Stop / Zweiter Stop | Lade- und Entladestellen (nur Frachtauftrag) |
-| Weitere Fahrten | zusätzliche Fahrzeuge oder Unternehmer (nur Frachtauftrag) |
+| Fahrten | Anzahl LKW, je LKW Unternehmer, Fahrzeug, Preis und Haken „Rechnung da“ (nur Frachtauftrag) |
 | Holzträger | Positionen mit Menge und Preis (nur Holzträgerauftrag) |
 | Dokumente | Paperless, Ablageordner, Posteingang und Ablagefläche (erst nach dem ersten Speichern) |
 | Besonderheiten | freier Text |
@@ -91,15 +91,19 @@ Ein Frachtauftrag hat zwei Stops, jeder mit Ladestelle (Firma, Straße, Land/PLZ
 - **Kundenadresse als Absender übernehmen** (rechts über dem Stop) trägt die Anschrift des Kunden als Ladestelle ein.
 - **Ladenummer aus der Auftragsnr. Kunde übernehmen** (Symbol neben der Ladenummer) kopiert die Bestellnummer des Kunden (höchstens 30 Zeichen).
 
-## Weitere Fahrten
+## Fahrten: ein Auftrag, mehrere LKW
 
-![Weitere Fahrten mit eigenem Unternehmer, Kennzeichen und Frachtpreis VK (Testdaten)](bilder/auftrag-fahrten.png)
+![Vier Fahrten mit eigenem Unternehmer, Kennzeichen, Frachtpreis VK und dem Haken „Rechnung da“ (Testdaten)](bilder/auftrag-fahrten.png)
 
-Fährt ein Transport mit mehreren Fahrzeugen oder Unternehmern, bleibt es **ein** Auftrag mit **einer** Rechnung an den Kunden. Fahrt 1 steht in den Auftragsdaten; jede weitere Fahrt bekommt eine Zeile.
+Bestellt der Kunde mehrere LKW, bleibt es **ein** Auftrag mit **einer** Rechnung an den Kunden. Jeder LKW ist eine Fahrt mit eigenem Unternehmer und eigenem Transportauftrag.
 
-- **So geht es:** **Fahrt hinzufügen**, dann **Unternehmer**, **Kennzeichen**, **Fahrzeugtyp**, **Ladedatum (falls abweichend)** und **Frachtpreis VK** eintragen. Der Papierkorb am Zeilenende entfernt die Fahrt.
+- **So geht es:** Bei **Anzahl LKW** die Zahl erhöhen, z. B. auf 4. Dann je Fahrt **Unternehmer**, **Kennzeichen**, **Fahrzeugtyp**, **Ladedatum** (nur, wenn es abweicht) und **Frachtpreis VK** eintragen – den Unternehmer kannst du auch später nachtragen. Fahrt 1 sind dieselben Felder wie oben in den Auftragsdaten. Der Papierkorb entfernt eine Fahrt; über **Anzahl LKW** verschwinden nur leere Fahrten.
 - **Wer darf:** Recht **Aufträge anlegen und ändern**.
-- **Danach:** Jede Fahrt bekommt ihren eigenen Transportauftrag mit der Nummer „Auftrag-2“, „Auftrag-3“ … Über der Tabelle steht der Frachtpreis VK aller Fahrten. Die Route gilt für alle Fahrten.
+- **Danach:** Jede Fahrt bekommt ihren eigenen Transportauftrag, die Nummer endet ab der zweiten Fahrt auf „-2“, „-3“ … Der Frachtpreis VK aller Fahrten steht dabei. Die Route gilt für alle Fahrten.
+
+**Rechnung da:** Hat der Unternehmer seine Rechnung geschickt, setze bei seiner Fahrt den Haken **Rechnung da**. Er ist sofort gespeichert und geht auch noch, wenn der Auftrag fakturiert ist; bei neuen Fahrten erst nach dem Speichern. Darunter steht, ob er von Hand oder aus dem Posteingang kommt. Erst wenn alle Rechnungen da sind, wird der Auftrag in der Liste grün.
+
+**Automatisch aus dem Posteingang:** Legst du eine Rechnung ab, setzt das Portal den Haken, wenn sie die Nummer des Transportauftrags nennt (z. B. „2026_0003-2“) oder der Unternehmer nur eine Fahrt in diesem Auftrag hat. Hat er mehrere und fehlt die Nummer, hakst du selbst ab.
 
 ## Holzträger
 
@@ -151,11 +155,11 @@ Erst nach dem ersten Speichern. Von oben nach unten:
 - **Wer darf:** Recht **Rechnungen erstellen**.
 - **Danach:** Die PDF-Vorschau der Rechnung öffnet sich.
 
-### Ohne Rechnung abschließen
+### Ausblenden (ohne Rechnung abschließen)
 
-![Rückfrage „Ohne Rechnung abschließen“ im Auftrag (Testdaten)](bilder/auftrag-abschliessen.png)
+![Rückfrage „Ausblenden (ohne Rechnung abschließen)“ im Auftrag (Testdaten)](bilder/auftrag-abschliessen.png)
 
-- **So geht es:** **Ohne Rechnung abschließen**, Grund eintragen, **Abschließen**.
+- **So geht es:** **Ausblenden (ohne Rechnung)**, Grund eintragen, **Abschließen**.
 - **Wer darf:** Recht **Aufträge anlegen und ändern**; nur offene Aufträge ohne Rechnung.
 - **Danach:** Oben steht „Ohne Rechnung abgeschlossen am …“ mit dem Link **Wieder öffnen**.
 

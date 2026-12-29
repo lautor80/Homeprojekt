@@ -16,7 +16,7 @@ Du findest die App im Menü unter **Euroflex → Aufträge** oder über die Kach
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf | Filter **Geschäftsjahr**, **Fakturadatum**, **Status**, **Zahlung** und **Suche**, rechts die Summen **Frachtpreis EK**, **Frachtpreis VK**, **Rechnungsbetrag** (in der Baumansicht zusätzlich **Saldo netto**) |
+| Kopf | Filter **Geschäftsjahr**, **Fakturadatum**, **Status**, **Zahlung**, **Posteingang**, **Unternehmerrechnung** und **Suche**, rechts die Summen **Frachtpreis EK**, **Frachtpreis VK**, **Rechnungsbetrag** (in der Baumansicht zusätzlich **Saldo netto**) |
 | Kopf rechts | Auswahl und Speichern der **Ansicht** (Variante), **Hilfe** |
 | Leiste über der Tabelle | links **Aufträge (Anzahl)** und die Auswahl, rechts **Spalten**, **Ablageordner**, Umschalter **Liste / Baum**, **Neu**, **Auftrag**, **Einzelrechnungen**, **Sammelrechnung**, **Rechnung korrigieren**, **Rechnung entfernen**, **Zahlung**, **Drucken**, **Neu ablegen**, **Versenden…**, **E-Rechnung / Paperless** |
 | Tabelle | die Aufträge, neueste oben; je Zeile Status, Beteiligte, Route, Preise, Rechnung und Abrechnung |
@@ -35,6 +35,7 @@ Welche Knöpfe und Spalten du siehst, hängt von deinen Rechten und den eingesch
 | **Status** | **Alle**, **Offen** (weder Rechnung noch ohne Rechnung abgeschlossen), **Bereit zur Rechnung** (offene Aufträge, deren Papiere geprüft und in Paperless sind, siehe unten), **Fakturiert**, **Ohne Rechnung** |
 | **Zahlung** | **Alle**, **Nur angelegt**, **Abgerechnet, nicht bezahlt**, **Zahlung überfällig**, **Bezahlt** |
 | **Posteingang** | **Alle** oder **Mit Vorschlag** – nur Aufträge, zu denen eine E-Mail im Posteingang sicher passt (siehe Abschnitt „Vorschläge aus dem Posteingang“); nur mit Funktion und Recht **Posteingang** |
+| **Unternehmerrechnung** | **Alle**, **Fehlt noch (mehrere LKW)** oder **Alle da (mehrere LKW)** – Aufträge mit mehreren Fahrten danach, ob schon jeder Unternehmer seine Rechnung geschickt hat. Mit **Status → Alle** findest du auch fakturierte Aufträge, zu denen noch eine Rechnung fehlt |
 | **Suche** | Auftragsnummer, Kennzeichen, Kunde, Unternehmer, Ort der Route oder Rechnungsnummer – sofort beim Tippen; das **x** leert das Feld |
 
 ![Filter „Monat“ neben dem Geschäftsjahr: nur Aufträge aus dem November (Testdaten)](bilder/auftraege-monat.png)
@@ -58,7 +59,7 @@ Die Summen rechts im Kopf rechnen immer über die Aufträge, die gerade angezeig
 | **Fracht EK** | Preis des Kunden (geht in die Rechnung) | – |
 | **Fracht VK** | Preis des Unternehmers (steht im Transportauftrag) | – |
 | **Betrag** | Rechnungsbetrag (Fracht EK bzw. Holzträger) | – |
-| **Rechnung** | Rechnungsnummer und Datum, „… in Korrektur“, „ohne Rechnung, Datum“, „offen“ oder grün **bereit** (bereit zur Rechnung); darunter ggf. **Dokumente fehlen** | Mauszeiger: Grund bzw. Vermerk |
+| **Rechnung** | Rechnungsnummer und Datum, „… in Korrektur“, „ohne Rechnung, Datum“, „offen“ oder grün **bereit** (bereit zur Rechnung); darunter ggf. **Dokumente fehlen** und bei mehreren Fahrten z. B. **2 von 4 Rechnungen da** | Mauszeiger: Grund bzw. Vermerk |
 | **Abrechnung** | drei Symbole **angelegt · abgerechnet · bezahlt**, darunter z. B. „fällig 05.01.“, „12 Tage überfällig“, „bezahlt 03.01.“ | Mauszeiger: Datum bzw. Rechnungsnummer |
 
 Gestrichelte Symbole sind noch offen, ein farbiges Symbol ist erledigt. **Überfällig** (orange) zeigt die Liste erst drei Tage nach der Fälligkeit; ohne Rechnung abgeschlossene Aufträge gelten als bezahlt.
@@ -102,6 +103,16 @@ Du: Marke anklicken und prüfen – oder mehrere markieren und bestätigen
 Portal: Dateien am Auftrag ablegen (Paperless bzw. Ablageordner), Marke verschwindet
 ```
 
+## Aufträge mit mehreren LKW
+
+![Aufgeklappter Auftrag mit vier Fahrten und dem Haken „Rechnung da“ je Unternehmer (Testdaten)](bilder/auftraege-fahrten.png)
+
+Bestellt ein Kunde mehrere LKW, ist das **ein** Auftrag mit mehreren Fahrten (anlegen: [Auftrag erfassen und bearbeiten](kapitel:transport-auftrag-bearbeiten), Abschnitt „Fahrten“). Unter der Auftragsnummer steht dann z. B. **4 Fahrten**.
+
+- **So geht es:** Auf **4 Fahrten** klicken – darunter erscheint je LKW eine Zeile mit Transportauftrag, Unternehmer, Kennzeichen, Ladedatum und Frachtpreis VK. Ist die Rechnung des Unternehmers da, setze rechts den Haken **Rechnung da**. Ein zweiter Klick auf **4 Fahrten** klappt wieder zu. Auf dem Handy steht der Haken gleich neben dem Unternehmer.
+- **Wer darf:** abhaken mit dem Recht **Aufträge anlegen und ändern**, auch wenn der Auftrag schon fakturiert ist.
+- **Danach:** Der Haken ist sofort gespeichert. In der Zeile des Auftrags steht, wie viele Rechnungen da sind. Legst du eine Rechnung aus dem Posteingang ab, setzt das Portal den Haken selbst, wenn sie eindeutig zu einer Fahrt passt.
+
 ## Grüne Zeilen: bereit zur Rechnung
 
 ![Grüne Zeilen mit „bereit“ in der Spalte Rechnung; Aufträge mit oranger Marke sind noch nicht bereit (Testdaten)](bilder/auftraege-bereit.png)
@@ -115,7 +126,9 @@ Eine Zeile wird **grün**, sobald du den Auftrag fakturieren kannst. In der Spal
 
 Mit **Status → Bereit zur Rechnung** siehst du nur diese Aufträge, markierst sie und klickst **Einzelrechnungen**. Nach dem Fakturieren ist die Zeile nicht mehr grün. Grün ist ein Hinweis, keine Sperre: Rechnungen kannst du weiter für jeden offenen Auftrag erstellen.
 
-> Hat ein Auftrag mehrere Fahrten oder fehlt noch ein Beleg, schalte im Auftrag **Dokumente fehlen** ein – dann bleibt er weiß, bis du den Schalter wieder ausschaltest.
+> Bei mehreren Fahrten zählen statt der Papiere die Haken: Grün wird der Auftrag erst, wenn bei **jeder** Fahrt **Rechnung da** abgehakt ist.
+
+> Fehlt noch ein Beleg, schalte im Auftrag **Dokumente fehlen** ein – dann bleibt er weiß, bis du den Schalter wieder ausschaltest.
 
 ## Funktionen im Einzelnen
 
@@ -163,13 +176,13 @@ Mit **Status → Bereit zur Rechnung** siehst du nur diese Aufträge, markierst 
 
 ![Rückfrage „Vorschläge aus dem Posteingang bestätigen“ mit den E-Mails und den ausgelassenen (Testdaten)](bilder/auftraege-vorschlaege-rueckfrage.png)
 
-### Auftrag → Ohne Rechnung abschließen …
+### Auftrag → Ausblenden (ohne Rechnung abschließen) …
 
-![Rückfrage „Ohne Rechnung abschließen“ mit Pflichtfeld Grund (Testdaten)](bilder/auftraege-ohne-rechnung.png)
+![Rückfrage „Ausblenden (ohne Rechnung abschließen)“ mit Pflichtfeld Grund (Testdaten)](bilder/auftraege-ohne-rechnung.png)
 
-- **So geht es:** offene Aufträge auswählen, **Auftrag → Ohne Rechnung abschließen …**, einen **Grund** eintragen (Pflicht), **Abschließen**.
+- **So geht es:** offene Aufträge auswählen, **Auftrag → Ausblenden (ohne Rechnung abschließen) …**, einen **Grund** eintragen (Pflicht), **Abschließen**.
 - **Wer darf:** Recht **Aufträge anlegen und ändern**.
-- **Danach:** Die Aufträge stehen unter Status **Ohne Rechnung**, der Grund im Mauszeiger der Spalte **Rechnung** und im Änderungsbeleg. Für die Abrechnung gelten sie als bezahlt.
+- **Danach:** Die Aufträge verschwinden aus **Offen**, gelöscht wird nichts. Sie stehen unter Status **Ohne Rechnung**, der Grund im Mauszeiger der Spalte **Rechnung** und im Änderungsbeleg. Für die Abrechnung gelten sie als bezahlt. Der Posteingang erkennt E-Mails zu diesen Aufträgen nur noch an einer Nummer (z. B. der Auftragsnummer), nicht mehr am Absender.
 
 ### Auftrag → Wieder öffnen
 

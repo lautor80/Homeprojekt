@@ -1,3 +1,4 @@
+import type postgres from 'postgres';
 import { sql } from '../../../server/src/db.js';
 
 /**
@@ -8,6 +9,8 @@ import { sql } from '../../../server/src/db.js';
  * Ablieferbeleg) und im Posteingang keine E-Mail zu diesem Auftrag mehr auf die Prüfung wartet. Es ist eine Anzeige, keine Sperre:
  * Rechnungen lassen sich weiter für jeden offenen Auftrag erstellen.
  *
+ * Bei mehreren Fahrten zählen nicht die Papiere, sondern die Haken „Rechnung da“: bereit erst, wenn die Rechnung jedes Unternehmers da ist.
+ *
  * Papiere erkennt die Einordnung des Posteingangs (eing_dokumente.rolle). Die Bestellung des Kunden zählt nicht – sonst wäre jeder
  * „Auftrag aus Posteingang“ sofort grün. Ein Scan ohne lesbaren Text zählt wie in rechnungspruefung.ts als Ablieferbeleg.
  * Doku: docs/euroflex-auftragsliste.md, „Bereit zur Rechnung“.
@@ -16,15 +19,17 @@ export interface Papiere { rechnungen: number; belege: number }
 
 /** Papiere, wenn der Auftrag bereit zur Rechnung ist, sonst null */
 export function bereitZurRechnung(
-  a: { faktura: string | null; inKorrektur: boolean; abgeschlossen: boolean; dokFehlen: boolean }, papiere: Papiere | undefined, mailOffen: boolean,
+  /** alleRechnungenDa: nur bei mehreren Fahrten gesetzt */
+  a: { faktura: string | null; inKorrektur: boolean; abgeschlossen: boolean; dokFehlen: boolean; alleRechnungenDa?: boolean }, papiere: Papiere | undefined, mailOffen: boolean,
 ): Papiere | null {
   if (a.faktura || a.inKorrektur || a.abgeschlossen || a.dokFehlen || mailOffen) return null;
+  if (a.alleRechnungenDa !== undefined) return a.alleRechnungenDa ? papiere ?? { rechnungen: 0, belege: 0 } : null;
   return papiere && papiere.rechnungen + papiere.belege > 0 ? papiere : null;
 }
 
 /** Eingangsrechnungen und Ablieferbelege aus dem Posteingang, die in Paperless am Auftrag liegen */
-export async function papiereJeAuftrag(nrs: string[]): Promise<Map<string, Papiere>> {
-  const rows = await sql`
+export async function papiereJeAuftrag(nrs: string[], db: typeof sql | postgres.TransactionSql = sql): Promise<Map<string, Papiere>> {
+  const rows = await db`
     select ad.auftragsnr,
            count(distinct ad.doc_id) filter (where d.rolle = 'rechnung')::int as rechnungen,
            count(distinct ad.doc_id) filter (where d.rolle = 'ablieferbeleg'

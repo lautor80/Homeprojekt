@@ -24,6 +24,7 @@ import { bildart, bildText, pdfScanText, pdfText } from '../../../../server/src/
 import { authHeader, eingerichtet, verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { htmlToPdf, istPdf } from '../../../../server/src/pdf.js';
 import { auftragLesen, firmaLesen } from '../data.js';
+import { rechnungAbhaken } from '../fahrtrechnung.js';
 import { dokumentAblegen, dubletteUebernehmen, mimeTyp, paperlessFirma } from '../dokumente.js';
 import { duplikatVon } from '../paperless-auftrag.js';
 import { ANWENDUNG } from '../mailversand.js';
@@ -238,7 +239,7 @@ interface AblageErgebnis { abgelegt: number; wartet: number; dubletten: number; 
  * Ein Vorgang gehört zu genau einem Auftrag – liegen schon Dokumente an einem anderen, wird abgelehnt.
  */
 export async function ablegen(vorgangId: number | string, auftragsnr: string, dokIds: number[] | null, wer: string): Promise<AblageErgebnis> {
-  const [v] = await sql`select id, auftragsnr from transport.eing_vorgaenge where id = ${vorgangId}`;
+  const [v] = await sql`select id, auftragsnr, von, betreff from transport.eing_vorgaenge where id = ${vorgangId}`;
   if (!v) throw new BusinessError('Den Vorgang gibt es nicht (mehr).', 404);
   const [auftrag] = await sql`select auftragsnr from transport.auftraege where auftragsnr = ${auftragsnr}`;
   if (!auftrag) throw new BusinessError(`Auftrag ${auftragsnr} nicht gefunden.`, 404);
@@ -250,7 +251,7 @@ export async function ablegen(vorgangId: number | string, auftragsnr: string, do
   await sql`update transport.eing_vorgaenge set auftragsnr = ${auftragsnr}, abgelegt_von = ${wer}, vorgemerkt_am = null, vorgemerkt_von = null, vorgemerkt_dokumente = null where id = ${vorgangId}`;
 
   const docs = await sql`
-    select id, datei, mime, sha256, inhalt from transport.eing_dokumente
+    select id, datei, mime, sha256, inhalt, rolle, ocr_text from transport.eing_dokumente
      where vorgang_id = ${vorgangId} and status = any(${OFFEN}) ${dokIds ? sql`and id = any(${dokIds})` : sql``}
      order by id`;
   if (dokIds && docs.length !== new Set(dokIds).size) throw new BusinessError('Mindestens ein Dokument gehört nicht zu diesem Vorgang oder ist schon erledigt.');
@@ -264,6 +265,13 @@ export async function ablegen(vorgangId: number | string, auftragsnr: string, do
       update transport.eing_dokumente set status = ${status}, ziel = ${s.ziel ?? null}, paperless_id = ${s.paperless_id ?? null}, hinweis = ${s.hinweis ?? null},
              inhalt = ${s.inhaltLoeschen ? null : sql`inhalt`}, bearbeitet_am = now(), bearbeitet_von = ${wer}
        where id = ${id}`;
+    // Rechnung eines Unternehmers liegt am Auftrag: bei der passenden Fahrt „Rechnung da“ abhaken (nur, wenn eindeutig)
+    const abhaken = async () => {
+      if (d.rolle !== 'rechnung') return;
+      await withChange({ userId: null, username: wer, action: 'EINGANG_ABLEGEN' }, (tx) => rechnungAbhaken(tx, auftragsnr,
+        { id, datei: d.datei as string, text: (d.ocr_text as string | null) ?? '' }, { betreff: (v.betreff as string | null) ?? '', von: absender(v.von as string | null).adresse }))
+        .catch(() => undefined); // der Haken ist eine Zugabe – die Ablage darf daran nicht scheitern
+    };
     if (!d.inhalt) {
       await setzen('fehler', { hinweis: 'Der Inhalt liegt nicht mehr vor – die E-Mail muss neu eingelesen werden.' });
       erg.fehler.push(`${d.datei}: Inhalt fehlt`);
@@ -281,6 +289,7 @@ export async function ablegen(vorgangId: number | string, auftragsnr: string, do
     }
     if (e.ablageziel === 'lokal') {
       await setzen('wartet', { ziel: 'lokal', hinweis: null });
+      await abhaken();
       erg.wartet++;
       continue;
     }
@@ -299,6 +308,7 @@ export async function ablegen(vorgangId: number | string, auftragsnr: string, do
         values (${auftragsnr}, ${p.id}, ${p.titel}, ${p.datei}, ${wer}) on conflict do nothing`);
       // Paperless hat das Dokument angenommen (Nummer liegt vor): mit „paperlessLoeschen“ braucht das Portal keine zweite Kopie
       await setzen('abgelegt', { ziel: 'paperless', paperless_id: p.id, hinweis: p.warnungen.join(' ') || null, inhaltLoeschen: !inhaltBehaltenPaperless(e) });
+      await abhaken();
       erg.abgelegt++;
     } catch (x) {
       // Paperless kennt die Datei schon (z. B. der eigene Transportauftrag, den der Empfänger zurückschickt): kein Fehler –
@@ -314,6 +324,7 @@ export async function ablegen(vorgangId: number | string, auftragsnr: string, do
           ziel: 'paperless', paperless_id: vorhanden.id, inhaltLoeschen: !inhaltBehaltenPaperless(e),
           hinweis: [`Liegt bereits in Paperless (Dokument ${vorhanden.id}) – mit Auftrag ${auftragsnr} verknüpft.`, ...vorhanden.warnungen].join(' '),
         });
+        await abhaken();
         erg.dubletten++;
         continue;
       }
@@ -577,7 +588,7 @@ export async function auftragAendern(id: number, auftragsnr: string, wer: string
   const [auftrag] = await sql`select auftragsnr from transport.auftraege where auftragsnr = ${auftragsnr}`;
   if (!auftrag) throw new BusinessError(`Auftrag ${auftragsnr} nicht gefunden.`, 404);
   const docs = await sql`
-    select id::int as id, datei, status, ziel, paperless_id, ablage_name, inhalt is not null as vorhanden
+    select id::int as id, datei, status, ziel, paperless_id, ablage_name, rolle, ocr_text, inhalt is not null as vorhanden
       from transport.eing_dokumente where vorgang_id = ${id} and status = any(${AM_AUFTRAG}) order by id`;
   if (!docs.length) throw new BusinessError('An dieser E-Mail liegt noch nichts am Auftrag.');
   const paperless = docs.filter((d) => d.status === 'abgelegt' && d.paperless_id);
@@ -605,6 +616,12 @@ export async function auftragAendern(id: number, auftragsnr: string, wer: string
       await tx`update transport.auftrag_dokumente set auftragsnr = ${auftragsnr} where auftragsnr = ${alt} and doc_id = ${d.paperless_id as number}
                  and not exists (select 1 from transport.auftrag_dokumente x where x.auftragsnr = ${auftragsnr} and x.doc_id = ${d.paperless_id as number})`;
       await tx`delete from transport.auftrag_dokumente where auftragsnr = ${alt} and doc_id = ${d.paperless_id as number}`;
+    }
+    // „Rechnung da“ wandert mit der Rechnung: am alten Auftrag weg, am neuen bei der passenden Fahrt (Dateien ohne Paperless hakt ablegen() ab)
+    await tx`delete from transport.fahrt_rechnungen where auftragsnr = ${alt} and dokument = any(${docs.map((d) => d.id as number)})`;
+    for (const d of [...paperless, ...plDublette].filter((x) => x.rolle === 'rechnung')) {
+      await rechnungAbhaken(tx, auftragsnr, { id: d.id as number, datei: d.datei as string, text: (d.ocr_text as string | null) ?? '' },
+        { betreff: (v.betreff as string | null) ?? '', von: absender(v.von as string | null).adresse });
     }
     for (const p of verknuepfen) {
       await tx`insert into transport.auftrag_dokumente (auftragsnr, doc_id, titel, datei, erstellt_von)
