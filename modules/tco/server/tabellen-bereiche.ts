@@ -35,7 +35,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Allgemein', app: 'Vereinshandbuch', tabellen: ['hb_*'] },
   // Finanzen
   { bereich: 'Finanzen', app: 'FI-Belege', tabellen: ['fi*', 'paperless', 'bank_*'] },
-  { bereich: 'Finanzen', app: 'Zahlungen', tabellen: ['su_*'] },
+  { bereich: 'Finanzen', app: 'Onlinezahlungen', tabellen: ['su_*'] },
   { bereich: 'Finanzen', app: 'Zahlungslauf', tabellen: ['zahlungslauf*', 'zahlungslaeufe', 'erechnungen'] },
   { bereich: 'Finanzen', app: 'Kontenstamm', tabellen: ['fikonten', 'fikontojahr'] },
   { bereich: 'Finanzen', app: 'Haushaltsplan', tabellen: ['hh_*'] },

@@ -264,15 +264,15 @@ export interface VorkasseZeile extends VorkasseInfo {
   datum: string; von: string | null; bis_uhr: string | null; platz: string | null; kunde: string; angelegt_am: string; erledigt_am: string | null;
   erledigt_von: string | null; rgnr: string | null; bemerkung: string | null; zahlung: string | null;
 }
-/** Übersicht für den Kassenwart (App „Zahlungen“ → Vorkasse Halle): offene zuerst, dann die letzten 60 Tage */
-export async function vorkassenListe(db: Db): Promise<VorkasseZeile[]> {
+/** Übersicht für den Kassenwart (App „Onlinezahlungen“ → Wartet auf Zahlung): offene zuerst, dann die letzten 60 Tage (`alle`: ohne Grenze) */
+export async function vorkassenListe(db: Db, alle = false): Promise<VorkasseZeile[]> {
   const rows = await db`
     select v.*, v.datum::text as datum_t, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis_uhr, b.platz,
            z.referenz, z.status as zahlung_status
       from tco.platz_vorkasse v left join tco.bookings b on b.bid = v.bid and b.datum = v.datum
       left join lateral (select referenz, status from tco.oz_zahlungen where ziel = 'BUCHUNG' and bezug = v.bid order by (status = 'BEZAHLT') desc, id desc limit 1) z on true
-     where v.status = 'OFFEN' or v.angelegt_am > now() - interval '60 days'
-     order by (v.status = 'OFFEN') desc, v.angelegt_am desc limit 300`;
+     where v.status = 'OFFEN' or v.angelegt_am > now() - interval '60 days' or ${alle}
+     order by (v.status = 'OFFEN') desc, v.angelegt_am desc ${alle ? db`` : db`limit 300`}`;
   return rows.map((r) => ({
     ...info(r), datum: r.datum_t, von: r.von ?? null, bis_uhr: r.bis_uhr ?? null, platz: r.platz ?? null, kunde: r.kunde,
     angelegt_am: new Date(r.angelegt_am).toISOString(), erledigt_am: r.erledigt_am ? new Date(r.erledigt_am).toISOString() : null,

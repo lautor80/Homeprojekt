@@ -58,7 +58,7 @@ export interface OnlineZahlweg {
   anbieter: string;            // SumUp, PayPal
   am: string | null;           // Tag der Zahlung (Berlin)
   referenz: string;
-  /** bezahlt, aber nicht automatisch verbucht – Kassenwart klärt (App „Zahlungen“ → Online-Zahlungen) */
+  /** bezahlt, aber nicht automatisch verbucht – Kassenwart klärt (App „Onlinezahlungen“ → Zu klären) */
   klaerung: string | null;
 }
 export const ZAHLWEG_ART_TEXT: Record<OnlineZahlweg['art'], string> = {

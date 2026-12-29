@@ -12,7 +12,7 @@ import { zahlLesen } from '@core/zahlen';
  * Kapitel „Online-Zahlung“ (Administration → Einstellungen → TC Oberthal): SumUp und PayPal ein- und ausschalten, je Anbieter
  * das Verrechnungskonto (FI), wofür online bezahlt werden kann, Grenzen für Gutscheine. Die Zugangsdaten stehen unter
  * Administration → Schnittstellen → Online-Zahlung. Vorkassen, Zahlversuche mit Klärungsfällen und alle Transaktionen des SumUp-Kontos
- * stehen in der App „Zahlungen“ (Finanzen → Zahlungen, zahlung/OnlineListen.tsx und zahlung/Zahlungen.tsx).
+ * stehen in der App „Onlinezahlungen“ (Finanzen → Onlinezahlungen, zahlung/OnlineListen.tsx und zahlung/Zahlungen.tsx).
  */
 interface Cfg {
   sumup_aktiv: boolean; paypal_aktiv: boolean; konto_sumup: string | null; konto_paypal: string | null;
@@ -196,7 +196,7 @@ export function OnlineZahlungKapitel() {
 
       <MessageStrip design="Information" hideCloseButton style={{ margin: '0.5rem 0' }}>
         Vorkassen, Online-Zahlungen mit Klärungsfällen und alle Zahlungen des SumUp-Kontos stehen in der App{' '}
-        <Link onClick={() => window.location.assign('/tco/zahlungen')}>Finanzen → Zahlungen</Link>.
+        <Link onClick={() => window.location.assign('/tco/zahlungen')}>Finanzen → Onlinezahlungen</Link>.
       </MessageStrip>
     </div>
   );

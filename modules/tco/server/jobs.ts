@@ -979,9 +979,9 @@ export const TCO_JOBS: JobDef[] = [
     id: 'tco.sumup.abholen',
     text: 'SumUp-Zahlungen abholen',
     beschreibung: 'Holt die Transaktionen des SumUp-Kontos (Kartenleser an der Theke, „Jetzt bezahlen“, Zahlungslinks) und speichert sie '
-      + 'für die App „Zahlungen“ – neue kommen dazu, bekannte bekommen ihren neuen Stand (z. B. erstattet). Abgeholt wird ab der jüngsten '
+      + 'für die App „Onlinezahlungen“ – neue kommen dazu, bekannte bekommen ihren neuen Stand (z. B. erstattet). Abgeholt wird ab der jüngsten '
       + 'gespeicherten Transaktion mit drei Tagen Überlappung, beim ersten Lauf die letzten 90 Tage. Ohne SumUp-Zugang tut der Job nichts.',
-    bereich: 'Finanzen → Zahlungen',
+    bereich: 'Finanzen → Onlinezahlungen',
     standardPlan: { art: 'intervall', minuten: 60 },
     recht: 'tco.onlinezahlung:display',
     ausfuehren: async (ctx) => {

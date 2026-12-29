@@ -2,10 +2,10 @@ import type { Db } from '../verein.js';
 import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { heute as heuteBerlin } from '../format.js';
 import { VERBINDUNG } from './anbieter.js';
-import { OFFENE_ABGLEICHE, ZWECK_TEXT, abgleichenAb, quellenLesen, sumupAbLesen, thekeAbLesen, type Quelle, type Zeile, type Zweck } from './uebersicht.js';
+import { OFFENE_ABGLEICHE, ZWECK_GRUPPE, ZWECK_TEXT, abgleichenAb, gebuehrenErgaenzen, quellenLesen, sumupAbLesen, thekeAbLesen, type Gruppe, type Quelle, type Zeile, type Zweck } from './uebersicht.js';
 
 /**
- * App „Zahlungsauswertung“ (Finanzen → Zahlungsauswertung): Infosystem über mehrere Jahre auf denselben Daten wie die App
+ * App „Onlinezahlungen“, Reiter „Auswertung“: Infosystem über mehrere Jahre auf denselben Daten wie die App
  * „Zahlungen“ (gespeicherte SumUp-Transaktionen, Online-Zahlungen, Thekenbelege mit Karte/PayPal) und demselben Abgleich
  * (zahlung/uebersicht.ts). Der Abruf bei SumUp bleibt dort auf ein Jahr begrenzt; hier wird nur gelesen, was gespeichert ist.
  *
@@ -34,8 +34,10 @@ export interface JahrWerte extends Werte {
   /** erfolgreiche Zahlungen, die gegen einen Beleg geprüft werden konnten, davon zugeordnet/bestätigt; Quote in % */
   geprueft: number; zugeordnet: number; quote: number | null; offen: number;
   sumup: SumupStand; laufend: boolean;
+  /** Nettobetrag und Zahl der Zahlungen nach Halle, Theke, Sonstige; SumUp-Gebühren (soweit ausgezahlt) */
+  gruppen: Record<Gruppe, number>; anzahlGruppen: Record<Gruppe, number>; gebuehr: number;
 }
-export interface MonatWerte extends Werte { key: string; jahr: number; monat: number; quellen: Record<Quelle, number>; anzahlQuellen: Record<Quelle, number>; vorjahr: Werte; zukunft: boolean }
+export interface MonatWerte extends Werte { key: string; jahr: number; monat: number; quellen: Record<Quelle, number>; anzahlQuellen: Record<Quelle, number>; gruppen: Record<Gruppe, number>; anzahlGruppen: Record<Gruppe, number>; vorjahr: Werte; zukunft: boolean }
 export interface Pivot { key: string; text: string; jahre: Record<number, Werte>; summe: Werte }
 export interface Auswertung {
   von: number; bis: number; heute: string; sumupAb: string | null;
@@ -52,6 +54,8 @@ export interface Auswertung {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const leer = (): Werte => ({ netto: 0, eingang: 0, erstattet: 0, anzahl: 0 });
+const nullGruppen = (): Record<Gruppe, number> => ({ halle: 0, theke: 0, sonstige: 0 });
+const GRUPPEN: Gruppe[] = ['halle', 'theke', 'sonstige'];
 const nullQuellen = (): Record<Quelle, number> => ({ SUMUP: 0, PAYPAL: 0, THEKE: 0 });
 function addieren(w: Werte, betrag: number) {
   if (betrag > 0) { w.eingang += betrag; w.anzahl += 1; } else w.erstattet -= betrag;
@@ -78,10 +82,11 @@ export function sumupStand(jahr: number, sumupAb: string | null): SumupStand {
 
 /**
  * Auswertung aus abgeglichenen Zeilen (auch des Jahres vor `von` – für den Vorjahresvergleich).
- * `quelle`: nur Zahlungen dieser Quelle.
+ * `quelle`, `gruppe`: nur Zahlungen dieser Quelle bzw. nur Halle, Theke oder Sonstige.
  */
-export function auswerten(alle: Zeile[], o: { von: number; bis: number; heute: string; sumupAb: string | null; quelle?: Quelle | null }): Auswertung {
-  const zeilen = alle.filter((z) => z.tag && z.status === 'SUCCESSFUL' && !z.doppelt && (!o.quelle || z.quelle === o.quelle));
+export function auswerten(alle: Zeile[], o: { von: number; bis: number; heute: string; sumupAb: string | null; quelle?: Quelle | null; gruppe?: Gruppe | null }): Auswertung {
+  const passt = (z: Zeile) => (!o.quelle || z.quelle === o.quelle) && (!o.gruppe || ZWECK_GRUPPE[z.zweck] === o.gruppe);
+  const zeilen = alle.filter((z) => z.tag && z.status === 'SUCCESSFUL' && !z.doppelt && passt(z));
   const jahrVon = (z: Zeile) => Number(z.tag!.slice(0, 4));
   const imZeitraum = zeilen.filter((z) => jahrVon(z) >= o.von && jahrVon(z) <= o.bis);
   const aktJahr = Number(o.heute.slice(0, 4));
@@ -90,17 +95,17 @@ export function auswerten(alle: Zeile[], o: { von: number; bis: number; heute: s
   // Jahre
   const jahre: JahrWerte[] = [];
   for (let j = o.von; j <= o.bis; j++) {
-    jahre.push({ jahr: j, ...leer(), schnitt: null, quellen: nullQuellen(), anzahlQuellen: nullQuellen(), geprueft: 0, zugeordnet: 0, quote: null, offen: 0, sumup: sumupStand(j, o.sumupAb), laufend: j === aktJahr });
+    jahre.push({ jahr: j, ...leer(), schnitt: null, quellen: nullQuellen(), anzahlQuellen: nullQuellen(), gruppen: nullGruppen(), anzahlGruppen: nullGruppen(), gebuehr: 0, geprueft: 0, zugeordnet: 0, quote: null, offen: 0, sumup: sumupStand(j, o.sumupAb), laufend: j === aktJahr });
   }
   const proJahr = new Map(jahre.map((j) => [j.jahr, j]));
   // Monate (mit Vorjahr)
   const monate: MonatWerte[] = [];
-  const proMonat = new Map<string, Werte & { quellen?: Record<Quelle, number>; anzahlQuellen?: Record<Quelle, number> }>();
+  const proMonat = new Map<string, Werte & { quellen?: Record<Quelle, number>; anzahlQuellen?: Record<Quelle, number>; gruppen?: Record<Gruppe, number>; anzahlGruppen?: Record<Gruppe, number> }>();
   for (let j = o.von - 1; j <= o.bis; j++) {
     for (let m = 1; m <= 12; m++) {
       const key = `${j}-${String(m).padStart(2, '0')}`;
       if (j >= o.von) {
-        const mw: MonatWerte = { key, jahr: j, monat: m, ...leer(), quellen: nullQuellen(), anzahlQuellen: nullQuellen(), vorjahr: leer(), zukunft: key > monatHeute };
+        const mw: MonatWerte = { key, jahr: j, monat: m, ...leer(), quellen: nullQuellen(), anzahlQuellen: nullQuellen(), gruppen: nullGruppen(), anzahlGruppen: nullGruppen(), vorjahr: leer(), zukunft: key > monatHeute };
         monate.push(mw);
         proMonat.set(key, mw);
       } else proMonat.set(key, leer());
@@ -126,6 +131,9 @@ export function auswerten(alle: Zeile[], o: { von: number; bis: number; heute: s
     const mw = proMonat.get(mk);
     if (mw) {
       addieren(mw, z.betrag);
+      const g = ZWECK_GRUPPE[z.zweck];
+      if (mw.gruppen) mw.gruppen[g] += z.betrag;
+      if (mw.anzahlGruppen && z.betrag > 0) mw.anzahlGruppen[g]++;
       if (mw.quellen) mw.quellen[z.quelle] += z.betrag;
       if (mw.anzahlQuellen && z.betrag > 0) mw.anzahlQuellen[z.quelle]++;
     }
@@ -134,6 +142,9 @@ export function auswerten(alle: Zeile[], o: { von: number; bis: number; heute: s
     const j = proJahr.get(jahrVon(z))!;
     addieren(j, z.betrag);
     j.quellen[z.quelle] += z.betrag;
+    j.gruppen[ZWECK_GRUPPE[z.zweck]] += z.betrag;
+    j.gebuehr += z.gebuehr ?? 0;
+    if (z.betrag > 0) j.anzahlGruppen[ZWECK_GRUPPE[z.zweck]]++;
     if (z.betrag > 0) j.anzahlQuellen[z.quelle]++;
     if (z.betrag > 0 && GEPRUEFT.has(z.abgleich)) { j.geprueft++; if (OK.has(z.abgleich)) j.zugeordnet++; }
     zwecke.add(z.zweck, ZWECK_TEXT[z.zweck], j.jahr, z.betrag);
@@ -144,19 +155,22 @@ export function auswerten(alle: Zeile[], o: { von: number; bis: number; heute: s
   }
   // Klärfälle wie „Zu klären“ in „Zahlungen“ (entstehen nur aus erfolgreichen Zahlungen bzw. kassierten Belegen)
   for (const z of alle) {
-    if (!z.tag || (o.quelle && z.quelle !== o.quelle) || !OFFENE_ABGLEICHE.has(z.abgleich)) continue;
+    if (!z.tag || !passt(z) || !OFFENE_ABGLEICHE.has(z.abgleich)) continue;
     const j = proJahr.get(jahrVon(z));
     if (j) j.offen++;
   }
   for (const j of jahre) {
     runden(j);
     for (const q of QUELLEN) j.quellen[q] = r2(j.quellen[q]);
+    for (const g of GRUPPEN) j.gruppen[g] = r2(j.gruppen[g]);
+    j.gebuehr = r2(j.gebuehr);
     j.schnitt = j.anzahl ? r2(j.eingang / j.anzahl) : null;
     j.quote = j.geprueft ? Math.round((j.zugeordnet / j.geprueft) * 1000) / 10 : null;
   }
   for (const m of monate) {
     runden(m);
     for (const q of QUELLEN) m.quellen[q] = r2(m.quellen[q]);
+    for (const g of GRUPPEN) m.gruppen[g] = r2(m.gruppen[g]);
     const v = proMonat.get(`${m.jahr - 1}-${m.key.slice(5)}`) ?? leer();
     m.vorjahr = runden({ netto: v.netto, eingang: v.eingang, erstattet: v.erstattet, anzahl: v.anzahl });
   }
@@ -220,15 +234,15 @@ export async function bestandLesen(db: Db): Promise<{ jahre: number[]; sumupAb: 
 }
 
 /** Auswertung der Jahre von–bis aus den gespeicherten Daten (ohne Abruf bei SumUp) */
-export async function auswertungLesen(db: Db, z: { von: number; bis: number; quelle: Quelle | null }) {
+export async function auswertungLesen(db: Db, z: { von: number; bis: number; quelle: Quelle | null; gruppe?: Gruppe | null }) {
   const b = await bestandLesen(db);
   const v = await verbindungLesen(VERBINDUNG.SUMUP);
   const q = await quellenLesen(db, { von: `${z.von - 1}-01-01`, bis: `${z.bis}-12-31` });
   const ab = b.sumupAb;
   // vor der ersten SumUp-Transaktion nicht gegen SumUp abgleichen (wie in „Zahlungen“)
-  const zeilen = abgleichenAb(q.su.length ? q.su : null, q.portal, q.theke, ab, await thekeAbLesen(db));
+  const zeilen = await gebuehrenErgaenzen(db, abgleichenAb(q.su.length ? q.su : null, q.portal, q.theke, ab, await thekeAbLesen(db), q.hand));
   return {
-    ...auswerten(zeilen, { von: z.von, bis: z.bis, heute: b.heute, sumupAb: ab, quelle: z.quelle }),
+    ...auswerten(zeilen, { von: z.von, bis: z.bis, heute: b.heute, sumupAb: ab, quelle: z.quelle, gruppe: z.gruppe }),
     verfuegbar: b.jahre, eingerichtet: !!v.geheimnis?.trim(), quelle: z.quelle,
   };
 }

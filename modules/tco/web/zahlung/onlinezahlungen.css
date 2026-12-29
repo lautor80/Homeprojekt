@@ -1,0 +1,41 @@
+/* App „Onlinezahlungen“ – Kacheln und „Nächster Schritt“ kommen aus halle/neu/neu.css (portal-rv) */
+.portal-oz__leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.portal-oz__leiste > .portal-oz__luft { flex: 1 1 0; }
+.portal-oz__feld { display: inline-flex; align-items: center; gap: 0.5rem; }
+.portal-oz .portal-md { --portal-md-width: minmax(0, 1.5fr); }
+.portal-oz .portal-md__master { position: static; max-height: none; }
+.portal-oz__kopf { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; justify-content: space-between; }
+.portal-oz__kopf h3 { margin: 0; font-size: var(--sapFontHeader4Size, 1.125rem); overflow-wrap: anywhere; }
+.portal-oz__kopf b { font-size: var(--sapFontHeader4Size, 1.125rem); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.portal-oz__schritt--klaeren .portal-rv__naechster { background: var(--sapWarningBackground, #fff8d6); }
+.portal-oz__schritt--fertig .portal-rv__naechster { background: var(--sapSuccessBackground, #f5fae5); }
+.portal-oz__auswahl { width: 100%; }
+.portal-oz__weg { list-style: none; margin: 1rem 0; padding: 0; }
+.portal-oz__weg li { position: relative; display: flex; gap: 0.625rem; padding-bottom: 0.75rem; }
+.portal-oz__weg li:not(:last-child)::after { content: ''; position: absolute; left: 0.4375rem; top: 1.25rem; bottom: 0; width: 2px; background: var(--sapList_BorderColor, #d9d9d9); }
+.portal-oz__weg li > ui5-icon { flex: none; width: 1rem; height: 1rem; margin-top: 0.125rem; color: var(--sapContent_LabelColor); }
+.portal-oz__weg li.ok > ui5-icon { color: var(--sapPositiveElementColor, #256f3a); }
+.portal-oz__weg li.fehlt > ui5-icon { color: var(--sapCriticalElementColor, #e76500); }
+.portal-oz__weg span { display: block; overflow-wrap: anywhere; }
+.portal-oz__felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.625rem 1rem; padding-top: 0.75rem; border-top: 1px solid var(--sapList_BorderColor, #d9d9d9); }
+.portal-oz__felder span { display: block; }
+.portal-rv__kachel--klaeren b { color: var(--sapCriticalTextColor, #a93e00); }
+.portal-oz__kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.portal-oz__fest, .portal-oz__fest:hover { cursor: default; background: var(--sapGroup_ContentBackground, #fff); }
+.portal-oz__laedt { opacity: 0.6; }
+.portal-oz__wofuer { display: block; min-width: 0; }
+.portal-oz__wofuer > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-rt .portal-oz__wofuer > * { white-space: normal; }
+.portal-oz__zwei { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+.portal-oz__aus { display: flex; flex-direction: column; gap: 0.75rem; }
+@media (max-width: 1024px) {
+  .portal-oz__zwei { grid-template-columns: minmax(0, 1fr); }
+  .portal-oz .portal-md:not(.portal-md--detail-open) .portal-md__detail { display: none; }
+}
+@media (max-width: 600px) {
+  .portal-oz__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .portal-oz__kpis > .portal-rv__kachel { min-width: 0; }
+  .portal-oz__leiste > .portal-oz__luft { display: none; }
+  .portal-oz__feld { flex: 1 1 100%; justify-content: space-between; }
+  .portal-oz__feld > :last-child { flex: 0 1 65%; }
+}

@@ -14,11 +14,12 @@ import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { einstellungLink } from '@core/einstellungen';
 import { eur } from '../util';
+import { AnsichtKnopf } from './AnsichtKnopf';
 import { OZ } from './JetztBezahlen';
 import { OnlineZahlungenListe, VorkasseListe } from './OnlineListen';
 
 /**
- * App „Zahlungen“ (Finanzen → Zahlungen): alle Karten- und Online-Zahlungen in einer Tabelle – die im Portal gespeicherten
+ * Bisherige Ansicht der App „Onlinezahlungen“ (früher „Zahlungen“; neue Ansicht: Onlinezahlungen.tsx): alle Karten- und Online-Zahlungen in einer Tabelle – die im Portal gespeicherten
  * SumUp-Transaktionen (Kartenleser an der Theke, „Jetzt bezahlen“, Zahlungslinks; abgeholt stündlich vom Job und über
  * „Von SumUp abholen“), PayPal-Zahlungen aus dem Portal und an der Theke mit Karte
  * kassierte Belege – mit Abgleich gegen die Belege im Portal (Server: zahlung/uebersicht.ts). Filter, Sortierung und
@@ -26,7 +27,7 @@ import { OnlineZahlungenListe, VorkasseListe } from './OnlineListen';
  * Reiter (?tab): „Alle Zahlungen“, „Vorkasse Halle“ (vorkasse) und „Online-Zahlungen“ (online, ?stand=KLAEREN filtert) – siehe OnlineListen.tsx.
  * Aufruf mit ?von&bis&quelle&abgleich (z. B. aus der Zahlungsauswertung) setzt Zeitraum und Filter vor.
  */
-type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE' | 'TERMINAL' | 'KLAEREN';
+type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE' | 'TERMINAL' | 'KLAEREN' | 'ERLEDIGT';
 interface Zeile {
   id: string; quelle: 'SUMUP' | 'PAYPAL' | 'THEKE'; quelle_text: string; zeitpunkt: string | null; tag: string | null;
   art_text: string; weg_text: string; karte: string | null; benutzer: string | null; betrag: number; status: string; status_text: string;
@@ -45,7 +46,7 @@ interface Auswahl extends Record<string, unknown> { quelle: string; abgleich: st
 const LEER: Auswahl = { quelle: '', abgleich: '', nurErfolgreich: true };
 
 const ABGLEICH_STATE: Record<Abgleich, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
-  ZUGEORDNET: 'Positive', BESTAETIGT: 'Positive', NUR_SUMUP: 'Critical', NUR_PORTAL: 'Negative', UNGEPRUEFT: 'Information', OHNE: 'None', TERMINAL: 'Positive', KLAEREN: 'Critical',
+  ZUGEORDNET: 'Positive', BESTAETIGT: 'Positive', NUR_SUMUP: 'Critical', NUR_PORTAL: 'Negative', UNGEPRUEFT: 'Information', OHNE: 'None', TERMINAL: 'Positive', KLAEREN: 'Critical', ERLEDIGT: 'Positive',
 };
 const STATUS_STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information'> = { SUCCESSFUL: 'Positive', FAILED: 'Negative', CANCELLED: 'None', PENDING: 'Information' };
 const isoTag = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -58,7 +59,7 @@ const OFFENE: Abgleich[] = ['NUR_SUMUP', 'NUR_PORTAL', 'KLAEREN'];
 type Reiter = 'alle' | 'vorkasse' | 'online';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-export function Zahlungen() {
+export function ZahlungenBisher() {
   const can = useCan();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -124,12 +125,13 @@ export function Zahlungen() {
   ], []);
 
   return (
-    <AppPage title="Zahlungen" subtitle="Alle Karten- und Online-Zahlungen (SumUp, PayPal, Theke) mit Abgleich gegen die Belege im Portal"
+    <AppPage title="Onlinezahlungen" subtitle="Alle Karten- und Online-Zahlungen (SumUp, PayPal, Theke) mit Abgleich gegen die Belege im Portal"
              varianten={{
                repid: 'tco.zahlungen', ansicht: a, leer: LEER,
                onAnwenden: (v) => setAuswahl((x) => ({ quelle: feld(v, 'quelle', x.quelle), abgleich: feld(v, 'abgleich', x.abgleich), nurErfolgreich: feld(v, 'nurErfolgreich', x.nurErfolgreich) })),
              }}
              actions={<>
+               <AnsichtKnopf nach="neu" />
                {tab === 'alle' && <Button design="Emphasized" icon="refresh" disabled={loading || holt} onClick={anzeigen}>Anzeigen</Button>}
                {tab === 'alle' && data?.eingerichtet && <Button icon="download-from-cloud" disabled={loading || holt} tooltip="Transaktionen des gewählten Zeitraums jetzt bei SumUp abholen und speichern" onClick={abholen}>{holt ? 'Wird abgeholt …' : 'Von SumUp abholen'}</Button>}
                {tab === 'alle' && <Button icon="excel-attachment" disabled={!data || loading} tooltip="Alle Zahlungen des Zeitraums als CSV-Datei (Excel)" onClick={exportieren}>CSV-Export</Button>}
