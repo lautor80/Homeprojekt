@@ -239,7 +239,7 @@ flowchart LR
 | core:arbeitsvorrat | 4 |
 | core:audit | 3 |
 | core:auth | 9 |
-| core:backup | 15 |
+| core:backup | 18 |
 | core:funktionen | 3 |
 | core:handbuch | 4 |
 | core:hilfe | 19 |
