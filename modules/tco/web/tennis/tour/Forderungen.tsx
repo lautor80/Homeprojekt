@@ -5,7 +5,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { toast } from '@core/toast';
 import type { PlanId } from '../logik/spieler';
 import { fehlerText, termin, tourApi, type ForderungZeile, type ForderungenStand } from './api';
-import { FORDERUNG, PLAENE } from './regeln';
+import { ansehbar, FORDERUNG, PLAENE } from './regeln';
 import { Karte } from './teile';
 
 /**
@@ -179,7 +179,7 @@ export function Forderungen({ stand, spieler, onSpiel, onNeu }: { /** ändert si
                     </>
                   )}
                   {f.status === 'offen' && f.rolle === 'von' && <Button disabled={laeuft} accessibleName={`Forderung an ${f.gegner} zurückziehen`} onClick={() => tun('Zurückziehen hat nicht geklappt', () => tourApi.forderungZurueck(f.id), 'Forderung zurückgezogen')}>Zurückziehen</Button>}
-                  {g && g.status !== 'offen' && <Button icon="play" design={g.status === 'laeuft' ? 'Emphasized' : 'Default'} accessibleName={`Spiel gegen ${f.gegner} ${g.status === 'laeuft' ? 'live zuschauen' : 'ansehen'}`} onClick={() => onSpiel(g.id)}>{g.status === 'laeuft' ? 'Live zuschauen' : 'Spiel ansehen'}</Button>}
+                  {g && (g.status === 'laeuft' || (g.status === 'fertig' && ansehbar(g.termin))) && <Button icon="play" design={g.status === 'laeuft' ? 'Emphasized' : 'Default'} accessibleName={`Spiel gegen ${f.gegner} ${g.status === 'laeuft' ? 'live zuschauen' : 'ansehen'}`} onClick={() => onSpiel(g.id)}>{g.status === 'laeuft' ? 'Live zuschauen' : 'Spiel ansehen'}</Button>}
                 </span>
               </li>
             );

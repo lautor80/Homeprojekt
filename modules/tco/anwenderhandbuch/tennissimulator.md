@@ -3,7 +3,7 @@ titel: Club-Tour: Training (Tennissimulator)
 teil: 2
 reihenfolge: 108
 fuer: Mitglieder
-stand: 2026-12-25
+stand: 2026-12-28
 ---
 Im Reiter **Training** der Club-Tour steckt der Tennissimulator. Dort spielst du selbst: Du entscheidest, welcher Schlag, wohin, wann ans Netz und wo du stehst. Ein Coach bewertet jede Entscheidung. Wer mag, trifft und läuft auch selbst.
 
@@ -51,6 +51,7 @@ Beim ersten Besuch startet die Anleitung von selbst. Sie zeigt dir alles am echt
 |---|---|
 | Hinweis ganz oben | wer auf dem Platz steht, und der Tipp deines Coachs. Ohne eigene Spielerin oder eigenen Spieler steht dort **Spieler anlegen** |
 | **Training** | acht Übungen zu typischen Spielsituationen, mit deinen Sternen und deinem Bestwert |
+| **Spielformen** | vier Spiele aus dem Vereinstraining mit eigener Zählweise |
 | **Coaching** | ein Match, in dem der Coach vor jedem deiner Schläge anhält und Zielzonen zeigt |
 | **Match** | freies Spiel gegen einen Gegner deiner Wahl |
 | **Schwierigkeitsgrad** | Einsteiger, Fortgeschritten oder Profi |
@@ -63,7 +64,7 @@ Das Portal merkt sich deinen Schwierigkeitsgrad, deine Einstellungen, deine Ster
 ![Die drei Schwierigkeitsgrade auf der Startseite, gewählt ist Einsteiger](bilder/tennissimulator-grad.png)
 
 1. Tippe auf der Startseite unter **Schwierigkeitsgrad** auf einen der drei Grade.
-2. Der Grad gilt sofort für Training, Coaching und Match. Das Portal merkt ihn sich.
+2. Der Grad gilt sofort für alle Spielarten. Das Portal merkt ihn sich.
 
 | Grad | Was du selbst machst |
 |---|---|
@@ -197,6 +198,22 @@ Beim **Aufschlag** wählst du **Gerade**, **Slice** oder **Kick** und tippst ins
 - **So geht es:** Spielart **Match**, Gegner, Platz und Länge wählen. Unter **Zeit zum Entscheiden** stellst du ein, ob das Spiel auf dich wartet (**Anhalten**), langsamer läuft (**Zeitlupe**) oder in **Echtzeit**. **Match starten**.
 - **Danach:** Der Coach bewertet im Hintergrund. Das Ergebnis steht unter **Letzte Spiele**.
 - **Gut zu wissen:** Die Gegner sind erfunden. Ein Match im Training zählt nicht für die Rangliste der Club-Tour.
+
+### Spielformen
+
+Vier Spiele, die du vom Platz kennst. Es gibt keinen Aufschlag: Ihr spielt den Ball abwechselnd ruhig ein.
+
+| Spiel | Regel | Gewonnen hat |
+|---|---|---|
+| **Die 8, die lacht** | Einer spielt immer cross, der andere immer longline. Nach je zwei Ballwechseln tauscht ihr | wer zuerst 8 Punkte hat |
+| **5 up 5 down** | Beide starten mit 5. Ein eigener Fehler kostet einen Punkt, ein Winner bringt einen | wer 10 erreicht. Wer auf 0 fällt, verliert |
+| **11er** | Freies Spiel, jeder Ballwechsel zählt | wer zuerst 11 Punkte hat, auch 11:10 |
+| **Bestätigen** | Einen Punkt gibt es erst nach zwei gewonnenen Ballwechseln in Folge | wer zuerst 5 Punkte hat |
+
+- **So geht es:** Spielart **Spielformen**, unten Gegner und Platz wählen, dann beim Spiel auf **Spielen**.
+- **Falsche Richtung in der 8:** Das Spiel nimmt das Ziel nicht an. Du wählst neu und verlierst keinen Punkt.
+- **Tipp des Coachs:** Die Lampe oben rechts blendet Empfehlungen ein.
+- **Gut zu wissen:** Spielformen bringen keine Trainingspunkte. Das Ergebnis steht unter **Letzte Spiele**.
 
 ### Auswertung
 

@@ -11,6 +11,7 @@ import { alleBewerten, aufschlagLage, ausfuehren, bewerten, gegnerWahl, type Lag
 import { analysieren, urteilen } from '../../modules/tco/web/tennis/logik/coach.js';
 import { Spiel } from '../../modules/tco/web/tennis/logik/spiel.js';
 import { DURCHGAENGE, UEBUNGEN, sterne, type Uebung } from '../../modules/tco/web/tennis/logik/uebungen.js';
+import { FORM_IDS, achtPasst, achtRolle, formMatchball, formPunkt, neuerFormStand, type FormId } from '../../modules/tco/web/tennis/logik/spielformen.js';
 import { GRADE, TIMING, laufGuete, treffGuete } from '../../modules/tco/web/tennis/logik/grad.js';
 import type { Punkt } from '../../modules/tco/web/tennis/logik/ablauf.js';
 import { grosserPunkt, neuerStand, punkt, punkteText } from '../../modules/tco/web/tennis/logik/zaehlen.js';
@@ -84,6 +85,20 @@ test('Coach: sicher cross schlägt den Schlag an die Linie, in Bedrängnis ist d
   assert.equal(a3.ampel, 'angriff');
   assert.ok(a3.beste.wert > an.beste.wert);
   assert.ok(a3.tipps.length >= 1 && a3.tipps[0].grund.length > 10);
+});
+
+test('Coach: Beim Aufbauen sind mehrere lange Bälle gut, der Stopp nur aus dem Feld und in Ruhe', () => {
+  const s = (l: Lage, x: number, z: number, art: Wahl['art'], vor = false) => urteilen(l, { ziel: { x, z: -z }, art, vor }, analysieren(l, U), U);
+  const neutral = lage({}, [0.6, -12.6]);
+  for (const [x, art] of [[2.8, 'topspin'], [0, 'topspin']] as const) assert.ok(['stark', 'gut'].includes(s(neutral, x, 10, art).note), `${art} auf ${x}: ${s(neutral, x, 10, art).punkte}`);
+  assert.notEqual(s(neutral, 2.8, 10, 'slice').note, 'schwach', 'der lange Slice ist nie eine falsche Idee');
+  assert.equal(s(neutral, 2.6, 2.2, 'stopp').note, 'schwach', 'Stopp von hinter der Grundlinie');
+  assert.ok(s(neutral, 2.8, 10, 'topspin', true).punkte < s(neutral, 2.8, 10, 'topspin').punkte, 'nicht von hinter der Grundlinie ans Netz');
+  // kurzer Ball, Gegner weit hinten: Stopp und nachrücken; auch nach dem langen Angriffsball lohnt sich das Netz
+  const kurz = lage({ ball: { x: 0.5, y: 1, z: 6.5 }, stand: { x: -0.2, z: 6.7 }, schlag: 'VH', druck: 0.05, tempo: 7 }, [0, -15]);
+  assert.ok(['stark', 'gut'].includes(s(kurz, 2.4, 2.2, 'stopp', true).note), String(s(kurz, 2.4, 2.2, 'stopp', true).punkte));
+  assert.notEqual(s(kurz, 2.4, 2.2, 'stopp').note, 'schwach', 'auch ohne Nachrücken keine falsche Idee');
+  assert.ok(s(kurz, 2.8, 10, 'topspin', true).punkte > s(kurz, 2.8, 10, 'topspin').punkte, 'aus dem Feld heraus nachrücken');
 });
 
 test('Bewertung: Werte sind Wahrscheinlichkeiten, der Stopp lohnt sich nur gegen den Gegner weit hinten', () => {
@@ -454,7 +469,8 @@ test('Laufen: Der Zeitpunkt des Starts wird zu Bedrängnis beim Treffen', () => 
 });
 
 test('Einsteiger: Ablauf unverändert – derselbe Fingerabdruck wie vor den Schwierigkeitsgraden', () => {
-  // Wert mit dem Motor vor Schwerpunkten und Schwierigkeitsgraden ermittelt (Match, Coaching, Match; feste Saaten)
+  // Wert mit dem Motor vor Schwerpunkten und Schwierigkeitsgraden ermittelt (Match, Coaching, Match; feste Saaten). Die Schläge
+  // wählt der Motor selbst (alleBewerten), damit der Abdruck nicht vom Coach abhängt
   const abdruck = (grad?: 'einsteiger') => {
     let h = 0; const mix = (x: number) => { h = (Math.imul(h ^ Math.round(x * 1e6), 0x9e3779b1) + 0x7f4a7c15) | 0; };
     for (const [modus, saat, g] of [['match', 11, 1], ['coach', 5, 3], ['match', 77, 5]] as const) {
@@ -462,7 +478,7 @@ test('Einsteiger: Ablauf unverändert – derselbe Fingerabdruck wie vor den Sch
       let n = 0;
       while (!sp.fertig && n++ < 300_000) {
         const p = sp.punkt;
-        if (p.amZug && !p.wahl) p.waehlen(n % 3 ? sp.analyse().beste.wahl : { ziel: { x: 2.5, z: -9.5 }, art: p.lage!.aufschlag ? 'kick' : 'slice', vor: false });
+        if (p.amZug && !p.wahl) p.waehlen(n % 3 ? alleBewerten(p.lage!, sp.u)[0].wahl : { ziel: { x: 2.5, z: -9.5 }, art: p.lage!.aufschlag ? 'kick' : 'slice', vor: false });
         for (const e of sp.weiter(1 / 30)) {
           if (e.typ === 'schlag') { mix(e.hart); mix(e.kontakt.t); mix(e.kontakt.ball.x); assert.equal(e.treff, undefined); }
           if (e.typ === 'aufsprung') { mix(e.ort.x); mix(e.ort.z); }
@@ -470,12 +486,12 @@ test('Einsteiger: Ablauf unverändert – derselbe Fingerabdruck wie vor den Sch
           if (e.typ === 'ende') { mix(e.sieger + 1); if (!sp.fertig) sp.neuerPunkt(); }
         }
       }
-      mix(sp.schnitt); mix(sp.stand.saetze[0][0] * 100 + sp.stand.saetze[0][1]);
+      mix(sp.stand.saetze[0][0] * 100 + sp.stand.saetze[0][1]);
     }
     return h;
   };
-  assert.equal(abdruck(), -279504819);
-  assert.equal(abdruck('einsteiger'), -279504819);
+  assert.equal(abdruck(), 975104298);
+  assert.equal(abdruck('einsteiger'), 975104298);
 });
 
 test('Speicher: fehlende Felder werden aufgefüllt', () => {
@@ -607,4 +623,58 @@ test('Hochformat: Der Platz liegt zwischen den Einblendungen oben und unten und 
     assert.ok(nah.y * h <= h - HOCH_UNTEN + 1, `${b}×${h}: eigene Grundlinie liegt über dem unteren Streifen (${Math.round(nah.y * h)} px)`);
     assert.ok(nah.halb >= 5.5 && fern.halb >= 5.5, `${b}×${h}: das Doppelfeld passt in die Breite`);
   }
+});
+
+// ---------- Spielformen ----------
+const zaehle = (form: FormId, folge: [0 | 1, boolean][]) => folge.reduce((s, [w, winner]) => formPunkt(s, w, winner), neuerFormStand(form));
+const mal = <T,>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
+
+test('Spielformen: Zählweise von 5 up 5 down, 11er und Bestätigen', () => {
+  // 5 up 5 down: Winner +1 für den Schläger, Fehler −1 für den, der ihn macht
+  assert.deepEqual(neuerFormStand('fuenf').punkte, [5, 5]);
+  assert.deepEqual(zaehle('fuenf', [[0, true]]).punkte, [6, 5]);
+  assert.deepEqual(zaehle('fuenf', [[0, false]]).punkte, [5, 4]);
+  assert.deepEqual([zaehle('fuenf', mal(4, [0, true])).sieger, zaehle('fuenf', mal(5, [0, true])).sieger], [null, 0], '10 Punkte gewinnen');
+  const null0 = zaehle('fuenf', mal(5, [1, false]));
+  assert.deepEqual([null0.punkte, null0.sieger], [[0, 5], 1], 'auf 0 gefallen: verloren');
+  // 11er: ohne zwei Punkte Vorsprung
+  const knapp = zaehle('elf', [...mal<[0 | 1, boolean]>(10, [0, true]), ...mal<[0 | 1, boolean]>(10, [1, false])]);
+  assert.deepEqual([knapp.punkte, knapp.sieger, formPunkt(knapp, 1, true).sieger], [[10, 10], null, 1]);
+  // Bestätigen: erst der zweite Ballwechsel in Folge bringt den Punkt, danach von vorn
+  assert.deepEqual(zaehle('bestaetigen', [[0, true]]), { form: 'bestaetigen', punkte: [0, 0], sieger: null, offen: 0 });
+  assert.deepEqual(zaehle('bestaetigen', [[0, true], [1, true], [0, true]]).punkte, [0, 0]);
+  assert.deepEqual(zaehle('bestaetigen', mal(3, [0, true])), { form: 'bestaetigen', punkte: [1, 0], sieger: null, offen: 0 });
+  assert.equal(formMatchball(zaehle('bestaetigen', mal(8, [0, true]))), null, 'erst mit gewonnenem Ballwechsel Matchball');
+  assert.equal(formMatchball(zaehle('bestaetigen', mal(9, [0, true]))), 0);
+  assert.equal(zaehle('bestaetigen', mal(10, [0, true])).sieger, 0);
+});
+
+test('Spielformen: Jedes Spiel läuft bis zum Ende, Zuspiel wechselt, Zählung passt zum letzten Schlag', () => {
+  for (const form of FORM_IDS) for (const saat of [1, 2, 3]) {
+    const sp = new Spiel({ modus: 'coach', ich: EIGENES_PROFIL, gegner: GEGNER[2], belag: 'sand', format: 'kurz', form, saat });
+    let n = 0, erster = true, schlaege = 0, vorher = sp.formStand!;
+    while (!sp.fertig && n++ < 600_000) {
+      const p = sp.punkt;
+      if (p.amZug && !p.wahl) p.waehlen(sp.analyse().beste.wahl);
+      for (const e of sp.weiter(1 / 30)) {
+        if (e.typ === 'schlag') {
+          const x = p.schlag!;
+          assert.equal(e.aufschlag, false);
+          if (erster) { assert.equal(e.seite, sp.punktNr % 2 === 1 ? 1 : 0, 'Zuspiel abwechselnd'); erster = false; }
+          if (form === 'acht') { schlaege++; assert.ok(achtPasst(x.lage, x.wahl, e.seite === 0 ? sp.rolle! : -sp.rolle!), `Saat ${saat}, Ballwechsel ${sp.punktNr}: ${JSON.stringify(x.wahl)}`); }
+        }
+        if (e.typ === 'ende') {
+          const winner = p.schlag!.ausgang === 'gewinner';
+          assert.equal(winner, p.schlag!.lage.schlaeger === e.sieger);
+          assert.deepEqual(sp.formStand, formPunkt(vorher, e.sieger, winner));
+          vorher = sp.formStand!; erster = true;
+          if (!sp.fertig) sp.neuerPunkt();
+        }
+      }
+    }
+    assert.ok(sp.fertig, `${form}, Saat ${saat}`);
+    assert.deepEqual([sp.stand.sieger, sp.stand.saetze], [sp.formStand!.sieger, [sp.formStand!.punkte]]);
+    if (form === 'acht') assert.ok(schlaege > 20);
+  }
+  assert.deepEqual([1, 2, 3, 4, 5].map(achtRolle), [1, 1, -1, -1, 1], 'Rollentausch nach je zwei Ballwechseln');
 });

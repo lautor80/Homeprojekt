@@ -7,7 +7,7 @@ import { fehlerText, tagKurz, tourApi, zahl, type ProfilSpiel, type SpielerProfi
 import { FigurVorschau } from './FigurVorschau';
 import { handName, istFrau, stilName } from './geschlecht';
 import { Netzdiagramm } from './MeinSpieler';
-import { PLAENE, ZUEGE } from './regeln';
+import { ansehbar, PLAENE, ZUEGE } from './regeln';
 import { KatMarke } from './teile';
 
 /**
@@ -33,7 +33,7 @@ function Ergebnisse({ liste, onSpiel }: { liste: ProfilSpiel[]; onSpiel: (id: st
             <span className="tco-tour-marke" data-art={g.gewonnen ? 'gut' : undefined}>{g.gewonnen ? 'Sieg' : 'Niederlage'}</span> gegen <b>{g.gegner}</b> {g.saetze ? g.saetze.map((s) => `${s[0]}:${s[1]}`).join(' ') : 'kampflos'}
             <br /><span className="tco-tour-leise tco-tour-klein">{g.kategorie && <><KatMarke kat={g.kategorie} /> </>}{g.turnier} · {g.runde} · {tagKurz(g.termin)}</span>
           </span>
-          {g.saetze && <Button icon="play" design="Transparent" accessibleName={`Spiel gegen ${g.gegner} ansehen`} tooltip="Spiel ansehen" onClick={() => onSpiel(g.id)} />}
+          {g.saetze && ansehbar(g.termin) && <Button icon="play" design="Transparent" accessibleName={`Spiel gegen ${g.gegner} ansehen`} tooltip="Spiel ansehen" onClick={() => onSpiel(g.id)} />}
         </li>
       ))}
     </ul>

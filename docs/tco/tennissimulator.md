@@ -21,6 +21,7 @@ Tour-Spieler.
 | Spielart | Ablauf |
 |---|---|
 | **Training** | acht Übungen zu typischen Lagen (Cross-Duell, kurzer Ball, Bedrängnis, Passierball, Volley, Stopp, Aufschlag plus eins, Return), je 8 Durchgänge, jede mit einem **Schwerpunkt** (siehe unten). Das Spiel hält an, bewertet wird die Schlüsselentscheidung; Merksatz nach jedem Punkt, 0 bis 3 Sterne (ab 50, 70, 85) |
+| **Spielformen** | Spiele aus dem Vereinstraining mit eigener Zählweise gegen einen Gegner der Wahl (siehe „Spielformen“) |
 | **Coaching** | Match mit Coach: hält vor jedem eigenen Schlag an, zeigt Ampel (Verteidigen, Aufbauen, Angreifen), Zielzonen auf dem Platz und bis zu drei Empfehlungen mit Begründung; „Noch einmal“ wiederholt den Punkt mit demselben Zufall |
 | **Match** | freies Spiel, Zeit zum Entscheiden wählbar (Anhalten, Zeitlupe, Echtzeit); der Coach bewertet im Hintergrund, Auswertung am Ende |
 
@@ -61,6 +62,52 @@ Jede Übung hat einen Schwerpunkt (`Schwerpunkt` in `logik/uebungen.ts`) mit fes
 Dieselbe Tabelle zeigt die Startseite („Alle Regeln ansehen“, aus `partnerText` und `verstossText`). Tests: je Übung über
 mehrere Saaten jeder Schlag des Partners gegen eine zweite, im Test aufgeschriebene Regel; je Übung jeder Verstoß mit Meldung,
 Punktverlust und 0 Punkten.
+
+## Bewertung des Coachs
+
+`coachWert` (`logik/coach.ts`) schätzt je Schlag die Chance auf den Punkt; der Abstand zur besten Lösung ergibt Note und Taktik-Wert.
+
+| Abstand zur besten Lösung | Note |
+|---|---|
+| unter 5 Prozentpunkte | Stark entschieden |
+| unter 11 | Gute Wahl |
+| unter 20 | Geht besser |
+| ab 20 | Falsche Idee |
+
+Taktik-Wert je Entscheidung: 100 minus 3 je Prozentpunkt Abstand.
+
+**Warum geeicht (28.12.2026):** `bewerten` rechnet nur bis zur nächsten Antwort des Gegners. Damit galt beim Aufbauen fast nur der
+Druckschlag als gut, lange sichere Bälle bekamen „Geht besser“ oder „Falsche Idee“. Nachgespielt (401 Lagen, rund 6900 Schläge, je
+30-mal zu Ende, acht Paarungen, alle Beläge) gewinnen beim Aufbauen fast alle langen Bälle gleich oft, der Druckschlag eher seltener.
+
+| Prüfung | vorher | geeicht |
+|---|---|---|
+| Zusammenhang Bewertung und gewonnene Punkte (Korrelation in der Lage) | 0,45 | 0,72 |
+| gewonnene Punkte, wenn man der Empfehlung folgt | 39,7 % | 45,4 % |
+
+- Lang durch die Mitte zählt mehr; Stopp und Nachrücken zählen mehr aus dem Feld heraus und weniger von hinten.
+- Die Zuschläge für Stopp und Netz sind bewusst kleiner als gemessen, damit der lange Ball beim Angriff eine gute Wahl bleibt.
+- **Unverändert:** Spielmotor, Computergegner und Turnierspiele der Club-Tour (`bewerten`, `gegnerWahl`), dazu die Bewertung des Aufschlags.
+- **Grenze:** Geeicht an der Simulation, nicht an echten Spielen.
+
+## Spielformen
+
+`logik/spielformen.ts` (`SPIELFORMEN`, `formPunkt`, `formZuspiel`), gestartet mit `SpielOpt.form` und `modus: 'coach'`: Das Spiel hält
+vor jedem eigenen Schlag an, die Empfehlungen sind zu Beginn ausgeblendet (Lampe). Kein Aufschlag: Jeder Ballwechsel beginnt
+mit einem ruhigen Zuspiel, abwechselnd vom Gegner und von der eigenen Figur (geschieht von selbst, `Punkt.amZug` ist so lange falsch).
+
+| Spielform | Punkte | Ende |
+|---|---|---|
+| **Die 8, die lacht** | Einer spielt immer cross, der andere immer longline (Zuspiel eingeschlossen); Rollentausch nach je zwei Ballwechseln (`achtRolle`). Jeder Ballwechsel ein Punkt | 8 Punkte |
+| **5 up 5 down** | Beide starten bei 5. Winner: +1 für den Schläger. Fehler: −1 für den, der ihn macht. Der andere Stand bleibt | 10 Punkte gewonnen, 0 Punkte verloren |
+| **11er** | Jeder Ballwechsel ein Punkt, keine Vorgaben | 11 Punkte, ohne zwei Punkte Vorsprung |
+| **Bestätigen** | Ein Punkt für zwei gewonnene Ballwechsel in Folge, danach von vorn | 5 Punkte |
+
+- **Winner oder Fehler:** Kam der letzte Schlag vom Sieger, ist es ein Winner, sonst ein Fehler des Verlierers (auch ein erzwungener).
+- **Richtung in der 8:** Ein Ziel in der falschen Richtung wird nicht angenommen (Hinweis, neu wählen), anders als beim Schwerpunkt
+  der Übungen kostet es keinen Punkt. Trifft man den Ball weniger als 0,9 m neben der Mitte, sind beide Ecken erlaubt.
+- **Kein „Noch einmal“** nach einem Ballwechsel: Er ist schon gezählt. Keine Sterne und keine Trainingspunkte.
+- **Gespeichert** unter den letzten Spielen als `modus: 'coach'` mit dem Namen der Spielform im Ergebnis; kein neues Feld.
 
 ## Schwierigkeitsgrad
 
@@ -134,11 +181,12 @@ Alles unter `modules/tco/web/tennis/`. Die Logik kennt weder Browser noch Bildsc
 | `logik/platz.ts` | Maße, Beläge, reproduzierbarer Zufall |
 | `logik/flug.ts` | Ballflug mit Schwerkraft, Drall und Luftwiderstand (geschlossen gelöst), Absprung je Belag |
 | `logik/spieler.ts` | Profil (LK, Hand, Stärken −2 bis +2, Stil), Lauftempo, die sieben Gegner |
-| `logik/taktik.ts` | **Taktikbewertung**: Streuung und Chance „im Feld“ je Schlag, wo der Gegner den Ball erreicht (`abfangen`), seine beste Antwort gegen die eigene Stellung, daraus die Chance auf den Punkt (`bewerten`). Dieselbe Rechnung steuert den Computergegner (`gegnerWahl`) und würfelt den Schlag aus (`ausfuehren`) |
+| `logik/taktik.ts` | **Taktikbewertung**: Streuung und Chance „im Feld“ je Schlag, wo der Gegner den Ball erreicht (`abfangen`), seine beste Antwort gegen die eigene Stellung, daraus die Chance auf den Punkt (`bewerten`). Dieselbe Rechnung steuert den Computergegner (`gegnerWahl`; der Coach eicht sie mit `coachWert`) und würfelt den Schlag aus (`ausfuehren`) |
 | `logik/coach.ts` | Ampel, Zielzonen, Empfehlungen mit Begründung (`analysieren`), Urteil über die eigene Wahl (`urteilen`), Auswertung (`bilanz`) |
 | `logik/ablauf.ts` | ein Punkt in Echtzeit: wer wann schlägt, Laufwege, Aufsprung, Fehler, Punktende |
 | `logik/zaehlen.ts` | Zählweise |
 | `logik/uebungen.ts` | die Übungen (Zuspiel, Merksatz, Zahl der bewerteten Entscheidungen) und ihre Schwerpunkte |
+| `logik/spielformen.ts` | Spielformen: Regeln, Zählweise, Zuspiel, Richtungsregel der 8 |
 | `logik/grad.ts` | Schwierigkeitsgrade: Güte des Treffens und des Loslaufens |
 | `anleitung.ts`, `Anleitung.tsx` | Anleitung und Kurzerklärung der Club-Tour |
 | `logik/spiel.ts` | Match, Coaching oder Training über mehrere Punkte |

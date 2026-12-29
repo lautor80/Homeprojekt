@@ -14,7 +14,7 @@ import { MeinSpieler } from './MeinSpieler';
 import { Rangliste } from './Rangliste';
 import type { PlanId } from '../logik/spieler';
 import { Pflege } from './Pflege';
-import { COACHES, LIVE_TEMPO, PLAENE, coachTipp } from './regeln';
+import { ANSEHEN_TAGE, COACHES, LIVE_TEMPO, PLAENE, ansehbar, coachTipp } from './regeln';
 import { Skills } from './Skills';
 import { Tennis } from '../Tennis';
 import { TourHilfe } from './Hilfe';
@@ -48,7 +48,7 @@ function ansichtLesen(): Ansicht {
 const liveStelle = (v: SpielVoll): number | undefined => (v.status === 'laeuft' ? Math.max(0, ((Date.now() - Date.parse(v.termin)) / 1000) * LIVE_TEMPO) : undefined);
 const STAND_FRAGEN_MS = 20_000;
 
-/** Ergebnis eines Spiels, das sich nicht mehr nachspielen lässt (ältere Fassung des Motors) */
+/** Ergebnis eines Spiels, das sich nicht mehr nachspielen lässt (ältere Fassung des Motors oder länger als zwei Tage her) */
 function ErgebnisKarte({ v, onZu }: { v: SpielVoll; onZu: () => void }) {
   const e = v.ergebnis;
   const zeile = (name: string, w: [number, number]) => <tr><td>{w[0]}</td><th scope="row">{name}</th><td>{w[1]}</td></tr>;
@@ -69,7 +69,7 @@ function ErgebnisKarte({ v, onZu }: { v: SpielVoll; onZu: () => void }) {
             </table></div>
           </>
         ) : <strong>{v.namen[0]} gegen {v.namen[1]}</strong>}
-        <p>Dieses Spiel stammt aus einer älteren Fassung und kann nicht mehr nachgespielt werden.</p>
+        <p>{ansehbar(v.termin) ? 'Dieses Spiel stammt aus einer älteren Fassung und kann nicht mehr nachgespielt werden.' : `Ansehen kannst du ein Spiel ${ANSEHEN_TAGE} Tage lang. Das Ergebnis bleibt stehen.`}</p>
         <Button design="Emphasized" onClick={onZu}>Schließen</Button>
       </div>
     </div>

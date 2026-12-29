@@ -365,7 +365,15 @@ test('Wechsel wird abgelehnt, wenn das Folgespiel schon begonnen hat; Motor-Vers
   assert.equal(g.nachspielbar, false);
   await sql`update tco.tour_spiele set duell = ${sql.json(d as never)} where id = ${meinId}`;
   zeit = merk;
-  assert.equal(((await anna('GET', `${T}/spiel/${meinId}`)).body as SpielAntwort).nachspielbar, true);
+  // Ansehen bis zwei Tage nach Spielbeginn, das Ergebnis bleibt danach
+  const [{ termin }] = await sql`select termin from tco.tour_spiele where id = ${meinId}`;
+  const nachStunden = async (h: number) => { zeit = new Date((termin as Date).getTime() + h * 3600000); return (await anna('GET', `${T}/spiel/${meinId}`)).body as SpielAntwort; };
+  g = await nachStunden(47);
+  assert.deepEqual([g.nachspielbar, !!g.duell, !!g.ergebnis], [true, true, true]);
+  g = await nachStunden(48);
+  assert.deepEqual([g.nachspielbar, g.duell, !!g.ergebnis], [false, null, true]);
+  assert.ok((await sql`select duell from tco.tour_spiele where id = ${meinId}`)[0].duell, 'gelöscht wird nichts');
+  zeit = merk;
 });
 
 test('Echtes Tennis: Buchung, Trainerstunde, Sieg im Spielbericht, bessere LK – Deckel je Woche, ab dem Anlagetag, idempotent', async () => {

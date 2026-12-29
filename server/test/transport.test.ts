@@ -651,9 +651,9 @@ test('Auftragsliste: Lade-/Entladezeiten in der Route und Abrechnungsstatus mit 
   assert.equal(z.abrechnung.status, 'abgerechnet');
   // überfällig erst mehr als 3 Tage nach Fälligkeit
   const ziel = Number((await call('GET', `${T}/firma`)).body.zahlungsziel_tage);
-  await sql`update transport.auftraege set fakturadatum = current_date - ${ziel + 3}::int where faktura = ${faktura}`;
+  await sql`update transport.auftraege set fakturadatum = (now() at time zone 'Europe/Berlin')::date - ${ziel + 3}::int where faktura = ${faktura}`;
   assert.equal((await zeile(a1)).abrechnung.status, 'abgerechnet', 'genau 3 Tage nach Fälligkeit');
-  await sql`update transport.auftraege set fakturadatum = current_date - ${ziel + 4}::int where faktura = ${faktura}`;
+  await sql`update transport.auftraege set fakturadatum = (now() at time zone 'Europe/Berlin')::date - ${ziel + 4}::int where faktura = ${faktura}`;
   z = await zeile(a1);
   assert.deepEqual([z.abrechnung.status, z.abrechnung.tageUeberfaellig], ['ueberfaellig', 4]);
 

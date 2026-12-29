@@ -97,8 +97,9 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 
 - **So geht es:** Im Tableau auf ein laufendes oder beendetes Spiel tippen, oder auf **Mein Spieler** bei deinem Spiel **Zum Spiel**. Das Spiel läuft in 3D über die ganze Fläche. Du kannst es anhalten und schneller laufen lassen. **Schließen** oder die Taste Esc bringt dich zurück.
 - **Live:** Läuft ein Spiel gerade, steigst du an der Stelle ein, an der es jetzt ist. Live läuft das Spiel in doppeltem Tempo, damit es in das Zeitfenster von 30 Minuten ab Spielbeginn passt. Das Ergebnis steht erst nach dem Ende im Tableau.
-- **Ältere Spiele:** Wird die Spielberechnung überarbeitet, lassen sich Spiele von davor nicht mehr nachspielen. Du siehst dann das Ergebnis mit der Statistik und dem Hinweis „Dieses Spiel stammt aus einer älteren Fassung und kann nicht mehr nachgespielt werden.“
-- **Gut zu wissen:** Du musst nicht dabei sein. Das Spiel findet auch ohne Zuschauer statt, und du kannst es dir später ansehen.
+- **Zwei Tage lang:** Ansehen kannst du ein Spiel bis zwei Tage nach Spielbeginn. Danach steht nur noch das Ergebnis da, dieses aber dauerhaft.
+- **Nach einer Überarbeitung:** Wird die Spielberechnung überarbeitet, lassen sich Spiele von davor nicht mehr nachspielen. Du siehst dann das Ergebnis mit der Statistik und dem Hinweis „Dieses Spiel stammt aus einer älteren Fassung und kann nicht mehr nachgespielt werden.“
+- **Gut zu wissen:** Du musst nicht dabei sein. Das Spiel findet auch ohne Zuschauer statt, und du kannst es dir bis zu zwei Tage später ansehen.
 
 ### Jemanden fordern
 
@@ -109,7 +110,7 @@ Außer der Reihe kannst du die Spielerin oder den Spieler eines anderen Mitglied
 - **So geht es:** Reiter **Turniere**, Karte **Forderungen**, **Jemanden fordern**. Gegner und Matchplan wählen, **Fordern**. In der **Rangliste** geht es auch: der Pokal-Knopf am Ende der Zeile.
 - **Antwort:** Dein Gegner hat 3 Tage Zeit. Er nimmt an oder lehnt ab. Ohne Antwort verfällt die Forderung. Ablehnen und Verfallen kosten niemanden etwas. Solange die Forderung offen ist, kannst du sie **Zurückziehen**.
 - **Du wirst gefordert:** Am Reiter **Turniere** steht eine Zahl. In der Karte **Forderungen** wählst du **Annehmen** und deinen Matchplan, oder **Ablehnen**.
-- **Das Spiel:** Es beginnt zur nächsten vollen Viertelstunde nach dem Annehmen, frühestens 10 Minuten später. Du kannst live zuschauen und den Matchplan live wechseln. Das Ergebnis steht eine halbe Stunde nach Spielbeginn in der Karte. Mit **Spiel ansehen** siehst du es dir später an.
+- **Das Spiel:** Es beginnt zur nächsten vollen Viertelstunde nach dem Annehmen, frühestens 10 Minuten später. Du kannst live zuschauen und den Matchplan live wechseln. Das Ergebnis steht eine halbe Stunde nach Spielbeginn in der Karte. Mit **Spiel ansehen** siehst du es dir bis zu zwei Tage später an.
 - **Was es bringt:** Form: +1 für den Sieg, +0,3 für die Niederlage. Trainingspunkte: 2 für den Sieg, 1 für die Niederlage. Sie kommen, sobald das Ergebnis feststeht.
 - **Was es kostet:** halb so viel Kraft wie ein gleich langes Turnierspiel.
 - **Rangliste:** Ein Forderungsspiel zählt nicht für die Rangliste. Es gibt keine Punkte, keine Tasse und keinen Erfolg für Outfits oder Coaches.

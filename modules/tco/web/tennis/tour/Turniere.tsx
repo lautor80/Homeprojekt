@@ -3,7 +3,7 @@ import { BusyIndicator, Button, MessageStrip } from '@ui5/webcomponents-react';
 import { fehlerText, STATUS_TEXT, tagKurz, tourApi, wocheKurz, type SpielKurz, type SpielSeite, type TurnierKurz, type TurnierVoll } from './api';
 import { Forderungen } from './Forderungen';
 import { TurnierMeldung } from './MeinSpieler';
-import { PUNKTE, RUNDEN_NAME } from './regeln';
+import { ansehbar, PUNKTE, RUNDEN_NAME } from './regeln';
 import { Karte, Formkurve, KatMarke, ProfilKnopf } from './teile';
 
 const kurzText = (t: TurnierKurz): string =>
@@ -25,7 +25,7 @@ function Spiel({ s, onSpiel }: { s: SpielKurz; onSpiel: (id: string) => void }) 
       <Seite x={s.a} saetze={s.saetze} i={0} sieger={s.sieger} /><Seite x={s.b} saetze={s.saetze} i={1} sieger={s.sieger} />
     </>
   );
-  return s.status === 'offen' || !s.a || !s.b
+  return s.status === 'offen' || !s.a || !s.b || (s.status === 'fertig' && !ansehbar(s.termin))
     ? <div className="tco-tour-spiel" data-ich={ich}>{inhalt}</div>
     : <button type="button" className="tco-tour-spiel" data-ich={ich} onClick={() => onSpiel(s.id)} aria-label={`${namen}: ${s.status === 'laeuft' ? 'live zuschauen' : 'Spiel ansehen'}`} title={s.status === 'laeuft' ? 'Live zuschauen' : 'Spiel ansehen'}>{inhalt}</button>;
 }

@@ -7,6 +7,7 @@ import { GRADE, LAUF_NAME, TIMING, TIMING_VORLAUF, TREFF_NAME, type LaufStufe, t
 import { LAENGE, type Punkt2 } from './logik/platz';
 import { Spiel, type SpielOpt } from './logik/spiel';
 import { AUFSCHLAEGE, SCHLAGARTEN, type AufschlagArt, type SchlagArt } from './logik/taktik';
+import { formMatchball, rolleName, SPIELFORMEN } from './logik/spielformen';
 import { DURCHGAENGE } from './logik/uebungen';
 import { FORMATE, grosserPunkt, punkteText } from './logik/zaehlen';
 import { figurenBild } from './szene/bild';
@@ -51,7 +52,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
   const [auf, setAuf] = useState<AufschlagArt>('slice');
   const [vor, setVor] = useState(false);
   const [pause, setPause] = useState(false);
-  const [tipp, setTipp] = useState(opt.modus === 'coach' || !!lektion);
+  const [tipp, setTipp] = useState((opt.modus === 'coach' && !opt.form) || !!lektion);
   const [fehler, setFehler] = useState<string | null>(null);
   const [, neu] = useState(0);
   const klein = useKlein();
@@ -80,8 +81,11 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
   const waehlen = (ziel: Punkt2 | null = z.current.ziel) => {
     const sp = spiel.current, p = sp?.punkt;
     if (!sp || !p?.amZug || p.laufOffen || !ziel) return;
-    z.current.ziel = ziel;
     const w = { ziel, art: p.lage!.aufschlag ? z.current.auf : z.current.art, vor: z.current.vor };
+    // Spielform: Ein Ziel in der falschen Richtung zählt nicht als Wahl – kein Punktverlust, einfach neu wählen
+    const falsch = sp.o.form ? p.verstossBei(w) : null;
+    if (falsch) { setHud((h) => ({ ...h, warnung: falsch })); return; }
+    z.current.ziel = ziel;
     p.waehlen(w);
     klang.current.wahl();
     // Übung: vor dem Schlag warnen, wenn die Wahl den Schwerpunkt verlässt
@@ -262,6 +266,12 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
   }, [istLektion]);
 
   const sp = spiel.current, st = sp?.stand, pt = st ? punkteText(st) : ['', ''], gp = st && !hud.ende ? grosserPunkt(st) : null;
+  const fs = sp?.formStand ?? null, fm = fs && !hud.ende ? formMatchball(fs) : null;
+  const fuer = (s: 0 | 1) => (s === 0 ? 'für dich' : `für ${sp?.gegner.name}`);
+  const formFuss = !fs || !sp ? '' : [
+    fm !== null ? `Matchball ${fuer(fm)}` : fs.offen !== null ? `${fs.offen === 0 ? 'Du musst' : `${sp.gegner.name} muss`} bestätigen` : SPIELFORMEN[fs.form].name,
+    sp.rolle ? `du spielst ${rolleName(sp.rolle)}` : '',
+  ].filter(Boolean).join(' · ');
   const vollbild = () => { const r = rahmen.current!; if (document.fullscreenElement) void document.exitFullscreen(); else void r.requestFullscreen?.().catch(fehlerMelden('Vollbild')); neu((x) => x + 1); };
   const arten = hud.amZug && hud.aufschlag ? AUF.map((a) => ({ id: a, ...AUFSCHLAEGE[a], aktiv: auf === a })) : ARTEN.map((a) => ({ id: a, ...SCHLAGARTEN[a], aktiv: art === a }));
   const an = hud.analyse, ue = opt.uebung;
@@ -285,6 +295,15 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
               <div className="tco-tennis__stand-zeile"><span>Schwerpunkt</span><b>{ue!.schwerpunkt.name}</b></div>
               <div className="tco-tennis__stand-zeile"><span>Durchgang</span><b>{Math.min(sp.punktNr, DURCHGAENGE)} / {DURCHGAENGE}</b></div>
               <div className="tco-tennis__stand-zeile"><span>Taktik-Wert</span><b>{sp.bewertet.length ? sp.schnitt : '–'}</b></div></>
+          ) : fs ? (
+            <>{[0, 1].map((i) => (
+              <div key={i} className="tco-tennis__stand-zeile">
+                <span className="tco-tennis__auf" data-an={fs.offen === i} title={fs.offen === i ? 'muss bestätigen' : undefined}>●</span>
+                <span className="tco-tennis__name">{sp.u.profile[i].name}</span>
+                <b className="tco-tennis__punkte">{fs.punkte[i]}</b>
+              </div>
+            ))}
+              <div className="tco-tennis__stand-fuss">{formFuss}</div></>
           ) : (
             <>{[0, 1].map((i) => (
               <div key={i} className="tco-tennis__stand-zeile">
@@ -322,6 +341,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
               ? <button type="button" className="tco-tennis__ampel" aria-expanded={mehr} title="Hinweise des Coachs ein- oder ausblenden" onClick={() => setMehr(!mehr)}><i /><i /><i /><strong>{ampelName}</strong><Icon name={mehr ? 'slim-arrow-up' : 'slim-arrow-down'} /></button>
               : <div className="tco-tennis__ampel"><i /><i /><i /><strong>{ampelName}</strong></div>}
             {!hud.aufschlag && <p>{AMPEL[an.ampel].text}</p>}
+            {sp?.rolle && <p className="tco-tennis__aufgabe"><b>Du spielst {rolleName(sp.rolle)}.</b> {sp.gegner.name} spielt {rolleName(-sp.rolle)}.</p>}
             {ue && sp!.eintraege.filter((e) => e.punktNr === sp!.punktNr).length === 0 && <p className="tco-tennis__aufgabe">{ue.text}</p>}
             {ue && ue.schwerpunkt.regel && (sp!.punkt.eigene === 0
               ? <p className="tco-tennis__aufgabe"><b>Schwerpunkt {ue.schwerpunkt.name}:</b> {ue.schwerpunkt.regel} Sonst ist der Punkt weg.</p>
@@ -343,7 +363,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
       {hud.meldung && !hud.ende && <div className="tco-tennis__meldung">{hud.meldung}</div>}
       {/* Schwierigkeitsgrad: loslaufen, treffen, Rückmeldung */}
       {hud.laufen && !hud.ende && !pause && <div className="tco-tennis__hinweis tco-tennis__hinweis--los" role="status">Lauf los: Tippe auf deine Hälfte, auf die Seite des Balls{klein ? '' : ' (Pfeiltasten)'}</div>}
-      {hud.warnung && hud.amZug && !hud.ende && <div className="tco-tennis__hinweis tco-tennis__hinweis--warnung" role="alert">Außerhalb des Schwerpunkts: {hud.warnung}. {klein ? 'Sonst ist der Punkt weg.' : 'Ändere Schlag oder Ziel, sonst ist der Punkt weg.'}</div>}
+      {hud.warnung && hud.amZug && !hud.ende && <div className="tco-tennis__hinweis tco-tennis__hinweis--warnung" role="alert">{fs ? `${hud.warnung}: Wähle ein Ziel in dieser Richtung.` : <>Außerhalb des Schwerpunkts: {hud.warnung}. {klein ? 'Sonst ist der Punkt weg.' : 'Ändere Schlag oder Ziel, sonst ist der Punkt weg.'}</>}</div>}
       {!hud.ende && !hud.amZug && !hud.laufen && (hud.treff || hud.lauf) && (
         <div className="tco-tennis__hinweis tco-tennis__hinweis--guete" role="status" data-gut={hud.treff ? hud.treff === 'perfekt' || hud.treff === 'gut' : hud.lauf === 'frueh' || hud.lauf === 'gut'}>{hud.treff ? TREFF_NAME[hud.treff] : LAUF_NAME[hud.lauf!]}</div>
       )}
@@ -409,7 +429,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
       {hud.ende && !lektion && (
         <div className="tco-tennis__mitte">
           <div className="tco-tennis__karte tco-tennis__karte--ende" data-sieg={hud.ende.sieger === 0}>
-            <strong>{hud.ende.sieger === 0 ? 'Punkt für dich' : `Punkt für ${sp?.gegner.name}`}</strong>
+            <strong>{sp?.formText ?? (hud.ende.sieger === 0 ? 'Punkt für dich' : `Punkt für ${sp?.gegner.name}`)}</strong>
             <span>{hud.ende.grund}</span>
             {hud.urteil && (
               <div className="tco-tennis__urteil">
@@ -421,7 +441,7 @@ export function Platz({ opt, zeit, ton, verein, aussehen, lektion, onLektion, on
             {ue && <p className="tco-tennis__merksatz"><Icon name="lightbulb" /> {ue.merksatz}</p>}
             {(opt.modus !== 'match' || hud.fertig) && (
               <div className="tco-tennis__zeile">
-                {opt.modus !== 'match' && !hud.fertig && <Button onClick={() => weiter(true)} tooltip="Dieselbe Lage noch einmal spielen">Noch einmal</Button>}
+                {opt.modus !== 'match' && !opt.form && !hud.fertig && <Button onClick={() => weiter(true)} tooltip="Dieselbe Lage noch einmal spielen">Noch einmal</Button>}
                 <Button design="Emphasized" onClick={() => weiter()}>{hud.fertig ? 'Zur Auswertung' : 'Weiter'}</Button>
               </div>
             )}
