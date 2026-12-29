@@ -105,8 +105,11 @@ Für Austritt und Widerruf der Foto-Einwilligung: `/tco/bilder/person` (Knopf in
   Vorschau. Neues JPEG ohne Kamera- und Ortsdaten, gleiche Alben, gleiches Datum; erst danach kommt das alte Bild in den Papierkorb.
 - **Rechte des Schlüssels** zusätzlich: `asset.delete`.
 
-## Häkchen „Nur meine Gruppen“ und Hinweis für Mitglieder
+## Häkchen „Nur meine Gruppen“
 
-Das Häkchen erscheint nur mit `tco.kalender:edit` **und** zugeordnetem Mitglied, denn nur dann liefert `GET /kalender` alle
-Termine. Ohne Pflegerecht filtert schon der Server auf die eigenen Gruppen, die der Familie und Termine ohne Gruppe. Statt des
-Häkchens steht dort seit 29.12.2026 ein Hinweis über der Liste (Frage eines Mitglieds, warum die Option fehlt).
+Seit 29.12.2026 für alle Mitglieder (Vorgabe Torsten), voreingestellt an. Mit `tco.kalender:edit` liefert `GET /kalender` immer
+alle Termine, gefiltert wird im Browser. Ohne Pflegerecht filtert der Server; ohne Haken fragt die Oberfläche `fremde=1` an und
+bekommt die Termine anderer Gruppen mit `fremd: true` nur zum Ansehen: ohne Anmeldung, Teilnehmernamen und Online-Link. Nie dabei
+sind Sitzungen und Termine geschützter Gruppen (`nur_rollen` an der Gruppe oder darüber, geprüft mit `selbstSperre`). Voraussetzung
+ist ein zugeordnetes Mitglied. `GET /kalender/:id?fremde=1` gilt entsprechend. Helferplan, Fahrgemeinschaft, Route und Bilder
+bleiben für fremde Termine gesperrt. Test: `tco_kalender.test.ts`.

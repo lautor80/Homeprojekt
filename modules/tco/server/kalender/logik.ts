@@ -1,7 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { condense } from '../format.js';
-import { gruppenMitVorfahren, mitUntergruppen } from '../gruppen/logik.js';
+import { gruppenLesen, gruppenMitVorfahren, mitUntergruppen, selbstSperre } from '../gruppen/logik.js';
 import { familienAdrnrs } from '../mitglieder/familie.js';
 import { nachrueckerWaehlen, onlineLinkPruefen } from './regeln.js';
 
@@ -12,7 +12,8 @@ import { nachrueckerWaehlen, onlineLinkPruefen } from './regeln.js';
  * eine Veranstaltung für eine Gruppe gilt auch für die Mitglieder ihrer Untergruppen.
  *
  * Sichtbarkeit: Wer pflegen darf, sieht alles. Mitglieder sehen Veranstaltungen ohne Gruppe und die
- * ihrer Gruppen; Namen der Zusagen nur, wenn die Veranstaltung das erlaubt.
+ * ihrer Gruppen; Namen der Zusagen nur, wenn die Veranstaltung das erlaubt. Ohne den Haken „Nur meine Gruppen“ kommen
+ * die Termine der anderen Gruppen zum Ansehen dazu (`fremd`), außer Sitzungen und Terminen geschützter Gruppen (Vorstand).
  */
 
 export const KATEGORIEN = {
@@ -160,7 +161,7 @@ export async function familieRueckmelden(tx: Db, e: Event, familie: FamilienPers
   return namen.length ? `Für „${e.titel}“ angemeldet: ${namen.join(', ')}.` : `Für „${e.titel}“ ist niemand aus der Familie angemeldet.`;
 }
 
-export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null; alles: boolean; familie?: FamilienPerson[] }) {
+export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null; alles: boolean; familie?: FamilienPerson[]; /** auch Termine anderer Gruppen, nur zum Ansehen */ fremde?: boolean }) {
   // Familiensicht: sichtbar ist, was für mindestens eine Person der Familie gilt
   const jeGruppen = new Map<string, number[]>();
   for (const f of o.familie ?? []) jeGruppen.set(f.adrnr, await meineGruppen(db, f.adrnr));
@@ -192,11 +193,15 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
     ? await db`select event_id, adrnr from tco.kal_ersatz where adrnr = any(${angefragtVon}::text[]) and event_id = any(${rows.map((r) => Number(r.id))}::int[])`
     : [];
   const angefragt = (eid: number, adrnr?: string) => ersatz.some((x) => Number(x.event_id) === eid && (!adrnr || x.adrnr === adrnr));
-  const liste = rows.map((r) => ({ e: eventAus(r), r })).filter(({ e }) => sichtbar(e, gruppen, o.alles) || angefragt(e.id));
+  // Termine anderer Gruppen nur für Mitglieder; geschützte Gruppen (z. B. Vorstand, auch über eine Gruppe darüber) bleiben unsichtbar
+  const fremdeErlaubt = !!o.fremde && !!o.adrnr;
+  const baum = fremdeErlaubt ? await gruppenLesen(db) : [];
+  const liste = rows.map((r) => ({ e: eventAus(r), r })).map((x) => ({ ...x, fremd: !sichtbar(x.e, gruppen, o.alles) && !angefragt(x.e.id) }))
+    .filter(({ e, fremd }) => !fremd || (fremdeErlaubt && e.kategorie !== 'SITZUNG' && !e.gruppen.some((g) => selbstSperre(baum, g, []))));
   // Medenspiele: nur die für die Mannschaft gemeldeten Spieler melden sich an
   const gemeldet = new Map<number, Map<string, number | null> | null>();
   for (const { e } of liste) if (e.medenspiel) gemeldet.set(e.id, await medenSpieler(db, e.id));
-  return liste.map(({ e, r }) => {
+  return liste.map(({ e, r, fremd }) => {
     const ms = gemeldet.get(e.id) ?? null;
     // je Person der Familie, für die die Veranstaltung gilt: ihre Rückmeldung
     const familie = (o.familie ?? []).filter((f) => (!e.gruppen.length || e.gruppen.some((g) => jeGruppen.get(f.adrnr)!.includes(g)) || angefragt(e.id, f.adrnr)) && (!ms || ms.has(f.adrnr)));
@@ -214,6 +219,8 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
     /** Stand meiner Teilnahmegebühr: null = noch nicht gestellt/bezahlt, GESTELLT, IM_LAUF (Lastschrift), BEZAHLT (auch online) */
     meine_gebuehr: (r.meine_gebuehr as 'GESTELLT' | 'IM_LAUF' | 'BEZAHLT' | null) ?? null,
     offen: anmeldungOffen(e) ?? (darf ? null : NUR_GEMELDETE), voll: !!e.max_teilnehmer && Number(r.zusagen) + Number(r.begleitpersonen) >= e.max_teilnehmer,
+    // Termin einer anderen Gruppe: ansehen ja, aber ohne Anmeldung, Teilnehmernamen und Link zur Online-Teilnahme
+    fremd, ...(fremd ? { offen: `Nur für ${e.gruppen.map((g) => namen.get(g) ?? `Gruppe ${g}`).join(', ')}.`, teilnehmer_sichtbar: false, online_link: null } : {}),
     };
   });
 }

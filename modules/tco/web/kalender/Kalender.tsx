@@ -52,6 +52,8 @@ interface Ev {
   gruppen: number[]; gruppen_namen: string[]; abgesagt: boolean; erstellt_von: string | null;
   /** Medenspiel aus nuLiga: Meldelisten beider Mannschaften als PDF */
   medenspiel?: boolean;
+  /** Termin einer anderen Gruppe – nur zum Ansehen (Kalender ohne „Nur meine Gruppen“) */
+  fremd?: boolean;
   /** Link zur Online-Teilnahme (z. B. Teams-Meeting) */
   online_link?: string | null;
   homepage?: boolean;
@@ -139,8 +141,8 @@ export function Kalender() {
   // Gruppen: Mehrfachauswahl per Checkbox; leer = alle Gruppen, „-“ = Veranstaltungen für alle Mitglieder (ohne Gruppe)
   const [fGruppen, setFGruppen] = useState<string[]>([]);
   const [fArt, setFArt] = useState('');
-  // „Nur meine Gruppen“: voreingestellt an, abschaltbar. Wirkt für Benutzer, die alle Veranstaltungen sehen (Pflege) und
-  // selbst Mitglied sind – Mitglieder ohne Pflegerecht sehen ohnehin nur Veranstaltungen ihrer Gruppen und die für alle.
+  // „Nur meine Gruppen“: voreingestellt an, abschaltbar. Pflege bekommt immer alle Veranstaltungen und filtert hier;
+  // Mitglieder bekommen die Termine anderer Gruppen erst ohne den Haken (fremde=1), nur zum Ansehen und ohne Sitzungen.
   const [nurMeine, setNurMeine] = useState(true);
 
   const von = kompakt ? tagIso(heute) : ansicht === 'TAG' ? tag : tagIso(new Date(monat.j, monat.m, 1));
@@ -148,8 +150,8 @@ export function Kalender() {
     : ansicht === 'TAG' ? tag : ansicht === 'MONAT' ? tagIso(new Date(monat.j, monat.m + 1, 0)) : tagIso(new Date(monat.j, monat.m + 3, 0));
   // Familiensicht: Veranstaltungen aller verknüpften Personen, Anmeldung je Person
   // Familientermine sind immer dabei (Personen, die über das Mitglied zahlen) – der Server liefert die Familiensicht
-  const laden = () => api.get<Daten>(`${K}?von=${von}&bis=${bis}`).then((x) => { setD(x); setVersion((v) => v + 1); }).catch((e) => setError(e.message));
-  useEffect(() => { laden(); }, [von, bis]); // eslint-disable-line react-hooks/exhaustive-deps
+  const laden = () => api.get<Daten>(`${K}?von=${von}&bis=${bis}${einfach && !nurMeine ? '&fremde=1' : ''}`).then((x) => { setD(x); setVersion((v) => v + 1); }).catch((e) => setError(e.message));
+  useEffect(() => { laden(); }, [von, bis, nurMeine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function aktion(fn: () => Promise<{ text?: string } | void>) {
     setBusy(true); setError(null);
@@ -182,6 +184,7 @@ export function Kalender() {
     ? new Set(d!.gruppen.filter((g) => gruppenGewaehlt.some((w) => g.id === w.id || g.name.startsWith(`${w.name} › `))).map((g) => g.id)) : null;
   const gruppeFilter = ohneGruppeGewaehlt || !!gruppenIds;
   const meineWaehlbar = !!d?.pflege && !!d?.mitglied;
+  const fremdeWaehlbar = !!d?.mitglied && !d.pflege;
   const meine = meineWaehlbar && nurMeine ? new Set(d!.meineGruppen) : null;
   const passt = (e: Ev) => (!fArt || e.kategorie === fArt)
     && (!meine || !e.gruppen.length || e.gruppen.some((g) => meine.has(g)))
@@ -241,9 +244,13 @@ export function Kalender() {
         </div>
       )}
       </>}
-      {/* ohne Pflegerecht filtert der Server schon – deshalb Hinweis statt Häkchen „Nur meine Gruppen“ */}
-      {d?.mitglied && !d.pflege && (
-        <Text className="portal-kal__hinweis">{d.familiensicht ? 'Du siehst die Termine deiner Gruppen, deiner Familie und die für alle Mitglieder.' : 'Du siehst die Termine deiner Gruppen und die für alle Mitglieder.'}</Text>
+      {/* Mitglieder: Häkchen immer sichtbar, auch bei eingeklappten Filtern – Pflege hat es in der Filterleiste */}
+      {fremdeWaehlbar && (
+        <div className="portal-kal__meine">
+          <CheckBox text="Nur meine Gruppen" checked={nurMeine} onChange={(e) => setNurMeine(e.target.checked)} />
+          <Text className="portal-kal__hinweis">{!nurMeine ? 'Du siehst auch Termine anderer Gruppen. Anmelden kannst du dich nur zu deinen.'
+            : d!.familiensicht ? 'Termine deiner Gruppen, deiner Familie und die für alle Mitglieder.' : 'Termine deiner Gruppen und die für alle Mitglieder.'}</Text>
+        </div>
       )}
       {!d || !gefiltert || !fuerListe ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
         <BusyIndicator active={busy} delay={300} style={{ display: 'block', width: '100%' }}>
@@ -547,7 +554,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
   const [einladen, setEinladen] = useState(false);
   const [meldelisten, setMeldelisten] = useState(false);
   const [papier, setPapier] = useState<'drucken' | 'uebertragen' | null>(null);
-  const laden = () => api.get<Detail>(`${K}/${id}`).then((v) => { setX(v); setR({ status: v.event.mein_status === 'WARTELISTE' ? 'ZUSAGE' : v.event.mein_status ?? 'ZUSAGE', begleitung: String(v.event.meine_begleitung ?? 0), kommentar: v.event.mein_kommentar ?? '' }); }).catch((e) => { onError(e.message); onClose(); });
+  const laden = () => api.get<Detail>(`${K}/${id}?fremde=1`).then((v) => { setX(v); setR({ status: v.event.mein_status === 'WARTELISTE' ? 'ZUSAGE' : v.event.mein_status ?? 'ZUSAGE', begleitung: String(v.event.meine_begleitung ?? 0), kommentar: v.event.mein_kommentar ?? '' }); }).catch((e) => { onError(e.message); onClose(); });
   useEffect(() => { laden(); if (pflege) api.get<typeof mitglieder>(`${K}/pflege/mitglieder?event=${id}`).then(setMitglieder).catch(fehlerMelden('Mitglieder')); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function lauf(fn: () => Promise<{ text?: string }>) {
     setBusy(true);
@@ -737,7 +744,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
         {/* ausgeschaltet: die Pflege bietet hier eine Fahrgemeinschaft an */}
         {!e.abgesagt && !fahrtAktiv && pflege && <Anfahrt id={id} d={fahrt.d} laden={fahrt.laden} pflege zugesagt={false} onError={onError} />}
         <Helferplan id={id} onError={onError} />
-        <EventBilder id={id} titel={e.titel} pflege={pflege} />
+        {!e.fremd && <EventBilder id={id} titel={e.titel} pflege={pflege} />}
         {pflege && e.gebuehr ? <Gebuehren id={id} onError={onError} /> : null}
       </div>
       {seite && (

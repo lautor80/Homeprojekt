@@ -1,6 +1,7 @@
 /* Vereinskalender */
 .portal-kal__leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 0; }
-.portal-kal__hinweis { display: block; margin: 0 0 0.75rem; color: var(--sapContent_LabelColor); }
+.portal-kal__meine { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; margin: 0 0 0.75rem; }
+.portal-kal__hinweis { color: var(--sapContent_LabelColor); }
 .portal-kal__monat { min-width: 10rem; text-align: center; }
 .portal-kal__liste { display: flex; flex-direction: column; }
 .portal-kal__ev {

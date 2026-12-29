@@ -731,3 +731,41 @@ test('Papierliste übertragen und Anmeldeliste drucken: alle auf einmal als Zusa
   assert.match(String(r.body).slice(0, 5), /%PDF-/);
   await sql`delete from tco.kal_events where id = ${ev}`;
 });
+
+test('Ohne „Nur meine Gruppen“: Mitglieder sehen Termine anderer Gruppen nur zum Ansehen, nie Sitzungen und geschützte Gruppen', async () => {
+  const mitglied = client();
+  assert.equal((await mitglied('POST', '/api/auth/login', { username: 'anna', password: 'neues-passwort' })).status, 200);
+  const gruppe = async (name: string, parent_id: number | null = null) => {
+    const r = await admin('POST', `${K}/pflege/gruppen`, { name, parent_id });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return r.body.id as number;
+  };
+  const andere = await gruppe('Fremde Mannschaft'), geschuetzt = await gruppe('Fremde Leitung'), darunter = await gruppe('Fremder Ausschuss', geschuetzt);
+  await sql`update tco.kal_gruppen set nur_rollen = '{VORSTAND}' where id = ${geschuetzt}`;
+  const anlegen = async (titel: string, kategorie: string, gruppen: number[]) => {
+    const r = await admin('POST', K, { titel, kategorie, beginn: tage(300), gruppen, anmeldung: true, teilnehmer_sichtbar: true, online_link: 'https://example.org/intern' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return r.body.id as number;
+  };
+  const spielFremd = await anlegen('Fremdes Spiel', 'MANNSCHAFT', [andere]);
+  const sitzung = await anlegen('Fremde Sitzung', 'SITZUNG', [andere]);
+  const intern = await anlegen('Interner Termin', 'VERANSTALTUNG', [darunter]);
+  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr) values (${andere}, ${CARL})`;
+  assert.equal((await admin('POST', `${K}/${spielFremd}/teilnehmer`, { adrnr: CARL, status: 'ZUSAGE' })).status, 200);
+
+  const zeitraum = `von=${tag(299)}&bis=${tag(301)}`;
+  assert.deepEqual((await mitglied('GET', `${K}?${zeitraum}`)).body.events, [], 'voreingestellt nur die eigenen');
+  let r = await mitglied('GET', `${K}?${zeitraum}&fremde=1`);
+  assert.deepEqual(r.body.events.map((e: any) => [e.titel, e.fremd, e.offen, e.online_link]), [['Fremdes Spiel', true, 'Nur für Fremde Mannschaft.', null]]);
+  assert.equal((await mitglied('GET', `${K}/${spielFremd}`)).status, 404);
+  r = await mitglied('GET', `${K}/${spielFremd}?fremde=1`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.teilnehmer, { zusagen: [], liste: [], offen: [] });
+  assert.ok(!r.text.includes('Linie') && !r.text.includes('example.org'), 'weder Namen noch Online-Link');
+  for (const x of [sitzung, intern]) assert.equal((await mitglied('GET', `${K}/${x}?fremde=1`)).status, 404);
+  assert.equal((await mitglied('POST', `${K}/${spielFremd}/rueckmeldung`, { status: 'ZUSAGE' })).status, 403);
+  // Benutzer ohne Mitglied bekommen keine fremden Termine
+  const ohne = client();
+  assert.equal((await ohne('POST', '/api/auth/login', { username: 'ohne', password: 'neues-passwort' })).status, 200);
+  assert.deepEqual((await ohne('GET', `${K}?${zeitraum}&fremde=1`)).body.events, []);
+});
