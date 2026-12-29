@@ -62,7 +62,7 @@ Du findest die App im Menü unter **Tennishalle**.
 
 ## Gut zu wissen
 
-- Auslastung = belegte Platzstunden geteilt durch die Buchungszeiten aller Hallenplätze (Platzverwaltung). Sie zählt Abos, Einzelbuchungen, Jugendtraining und feste Belegungen (Training, Veranstaltung), aber keine stornierten oder entfallenen Termine. Jede Platzstunde zählt nur einmal – auch wenn das Jugendtraining zugleich gebucht und als feste Belegung eingetragen ist. Jugendtraining kostet nichts und zählt nicht als Bucher; unter „Wer bucht?“ steht es als eigene Gruppe.
+- Auslastung = belegte Platzstunden geteilt durch die Buchungszeiten aller Hallenplätze (Platzverwaltung). Sie zählt Abos, Einzelbuchungen, Jugendtraining und feste Belegungen (Training, Veranstaltung), aber keine stornierten oder entfallenen Termine. Ein Feld mit Saison-Abo zählt als voll (100 %): Abos sind dauerhaft gebucht und mit der Pauschale am Saisonbeginn bezahlt – auch Wochen vor dem ersten Termin oder ohne Termin zählen mit. Als Saison-Abo gilt eine Serie, die bis in den letzten Monat der Saison läuft und fast jede Woche einen Termin hat. Stunden und Beträge bleiben die tatsächlich gebuchten. Jede Platzstunde zählt nur einmal – auch wenn das Jugendtraining zugleich gebucht und als feste Belegung eingetragen ist. Jugendtraining kostet nichts und zählt nicht als Bucher; unter „Wer bucht?“ steht es als eigene Gruppe.
 - „Vorjahr“ heißt immer: Vorsaison bis zum gleichen Tag nach Saisonbeginn – so vergleichst du Gleiches mit Gleichem.
 - Der Betrag ist der Preis der Buchung, sonst der Wert aus „Hallenstunden je Preisklasse“. Der Preis eines Abos ist gleichmäßig auf seine Termine verteilt.
 - Beim Doppel zählt die Buchung beim Buchenden; die Mitspieler kennt das Portal nicht.
