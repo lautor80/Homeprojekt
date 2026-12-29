@@ -536,7 +536,6 @@ test('Mehrere Fahrten in einem Auftrag: speichern, Transportauftrag und E-Mail j
   const nr = await anlegen({
     unternehmer: u1, kennzeichen: 'FT-EINS 1', frachtpreis_ek: 400, frachtpreis_vk: 250,
     fahrten: [
-      { unternehmer: null, kennzeichen: '', fahrzeugtyp: null, frachtpreis_vk: 0, ladedatum: null }, // leere Zeile entfällt
       { unternehmer: u2, kennzeichen: 'FT-ZWEI 2', fahrzeugtyp: '001', frachtpreis_vk: 275.5, ladedatum: '2026-10-31' },
     ],
   });

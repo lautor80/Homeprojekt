@@ -13,12 +13,13 @@ test('Fahrten: Kennung – eine Fahrt behält die Auftragsnummer, mehrere bekomm
   assert.deepEqual(kennungZerlegen('2026_1260'), { auftragsnr: '2026_1260', pos: null });
 });
 
-test('Fahrten: leere Zeilen entfallen, Positionen laufen ab 2', () => {
+test('Fahrten: leere Zeilen bleiben (Anzahl LKW vor dem Unternehmer), Positionen laufen ab 2', () => {
   const leer = { unternehmer: null, kennzeichen: '  ', fahrzeugtyp: '001', frachtpreis_vk: 0, ladedatum: null };
   const r = fahrtenBereinigen([leer, { ...leer, unternehmer: 7301, kennzeichen: ' SB-AB 1 ' }, { ...leer, frachtpreis_vk: 1200 }]);
-  assert.deepEqual(r.map((f) => f.pos), [2, 3]);
-  assert.equal(r[0].kennzeichen, 'SB-AB 1');
-  assert.equal(r[1].frachtpreis_vk, 1200);
+  assert.deepEqual(r.map((f) => f.pos), [2, 3, 4]);
+  assert.equal(r[0].kennzeichen, null);
+  assert.equal(r[1].kennzeichen, 'SB-AB 1');
+  assert.equal(r[2].frachtpreis_vk, 1200);
 });
 
 test('Fahrten: Unternehmer-Spalte der Liste', () => {

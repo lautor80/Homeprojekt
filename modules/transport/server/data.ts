@@ -2,6 +2,7 @@ import { sql, type Tx } from '../../../server/src/db.js';
 import { paperlessZugang } from '../../../server/src/lib/verbindungen.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import { fahrtSicht, kennungZerlegen, type Fahrt } from './fahrten.js';
+import type { FahrtRechnung } from './fahrtrechnung.js';
 
 // ---------------------------------------------------------------------------
 // Typen
@@ -99,6 +100,8 @@ export interface AuftragKomplett extends Auftrag {
   traeger: Traeger[];
   /** weitere Fahrten ab Position 2 – Fahrt 1 steht im Auftrag selbst (unternehmer, kennzeichen, fahrzeugtyp, frachtpreis_vk) */
   fahrten: FahrtKomplett[];
+  /** Fahrten, deren Unternehmer seine Rechnung geschickt hat */
+  fahrtRechnungen: FahrtRechnung[];
   kundeAdr: Adresse | null;
   unternehmerAdr: Adresse | null;
   reAdr: Adresse | null;
@@ -276,6 +279,8 @@ export async function auftragLesen(nr: string, db: Db = DB): Promise<AuftragKomp
     stops: [s1, s2],
     traeger,
     fahrten,
+    fahrtRechnungen: (await db`select pos, eingegangen_am, dokument from transport.fahrt_rechnungen where auftragsnr = ${nr} order by pos`)
+      .map((r) => ({ pos: Number(r.pos), am: isoDate(r.eingegangen_am)!, ausPosteingang: r.dokument !== null })),
     kundeAdr: await adresseLesen(a.kunde, db),
     unternehmerAdr: await adresseLesen(a.unternehmer, db),
     reAdr: await adresseLesen(a.rechnungsempfaenger, db),

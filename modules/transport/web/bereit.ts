@@ -13,6 +13,6 @@ export function papiereText(p: Papiere): string {
 }
 
 /** Plugin der AnalyticalTable (tableHooks): Zeilen mit `bereit` bekommen die Klasse ef-bereit (bereit.css) */
-export const bereitZeilen = Object.assign((hooks: { getRowProps: ((props: object, m: { row: { isGrouped?: boolean; original?: { bereit?: Papiere | null } } }) => object)[] }) => {
-  hooks.getRowProps.push((props, { row }) => (!row.isGrouped && row.original?.bereit ? [props, { className: 'ef-bereit' }] : props));
+export const bereitZeilen = Object.assign((hooks: { getRowProps: ((props: object, m: { row: { isGrouped?: boolean; original?: { bereit?: Papiere | null; fahrt?: unknown } } }) => object)[] }) => {
+  hooks.getRowProps.push((props, { row }) => (!row.isGrouped && row.original?.fahrt ? [props, { className: 'ef-fahrt' }] : !row.isGrouped && row.original?.bereit ? [props, { className: 'ef-bereit' }] : props));
 }, { pluginName: 'euroflexBereitZeilen' });

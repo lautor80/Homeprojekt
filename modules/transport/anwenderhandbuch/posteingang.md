@@ -79,6 +79,7 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 - **Danach:** Was mit den Dateien geschieht, bestimmt das **Ablageziel** (Mail-Workflows, Abschnitt Eingang):
   - **Paperless:** Das Portal lädt jede angehakte Datei sofort an das Paperless von Euroflex hoch, mit den Feldern der Paperless-Zuordnung „Dokument zum Auftrag“ (unter anderem Feld **Auftrag** = Auftragsnummer, Kunde, Unternehmer, Kennzeichen, Ordernummer), und verknüpft sie mit dem Auftrag. Kennt Paperless die Datei schon (zum Beispiel den eigenen Transportauftrag, den jemand zurückschickt), wird das vorhandene Dokument mit dem Auftrag verknüpft und die Datei als Dublette geführt. Schlägt das Hochladen fehl, bleibt die E-Mail mit Status **Fehler** im Posteingang und lässt sich erneut übergeben.
   - **Lokal (Ablageordner):** Die Dateien warten im Portal. Sobald jemand den Auftrag auf seinem PC öffnet, landen sie im Ablageordner unter `<Auftrag>\Eingang`.
+- Ist eine Rechnung eines Unternehmers dabei und hat der Auftrag mehrere Fahrten, setzt das Portal bei der passenden Fahrt den Haken **Rechnung da** (nur, wenn es eindeutig ist, siehe [Auftrag erfassen und bearbeiten](kapitel:transport-auftrag-bearbeiten)).
 - Im Auftrag erscheinen die Dateien unter **Dokumente** (Paperless) bzw. **Aus dem Posteingang**. Die Liste zeigt „Abgelegt · Auftragsnummer“, eine Meldung nennt, wie viele Dateien abgelegt wurden, warten oder Dubletten waren. Nur vorgemerkte E-Mails werden übergeben; alle anderen bleiben im Posteingang.
 
 ## Funktionen im Einzelnen
