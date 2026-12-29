@@ -91,6 +91,8 @@ Nextcloud nach (einige Sekunden).
 - Ohne Portal lässt sich ein Stand mit dem Programm Kopia auf jedem Rechner lesen (WebDAV, Ordner, Passwort) und mit
   `pg_restore` einspielen.
 
+Ein einzelnes Modul in ein eigenes Portal umziehen: [umzug-in-eigenes-portal.md](umzug-in-eigenes-portal.md) (nutzt den bisherigen Export, nicht Kopia).
+
 ## Noch offen
 
 - Paperless-Dokumente sind weiterhin nicht außer Haus gesichert.

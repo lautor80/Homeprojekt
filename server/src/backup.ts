@@ -441,7 +441,10 @@ async function fremdschluesselPruefen(tx: Tx, schemas: string[]): Promise<{ fehl
 /**
  * Rücksicherung ausgewählter Bereiche in einer Transaktion. Alles oder nichts.
  */
-export async function ruecksichern(inhalt: Inhalt, schemas: string[]): Promise<{ text: string; hinweise: string[]; abgemeldet: boolean }> {
+export async function ruecksichern(inhalt: Inhalt, schemas: string[], o: {
+  /** läuft in derselben Transaktion nach dem Laden der Bereiche, vor der Prüfung der Fremdschlüssel (Übernahme eines Moduls, uebernahme.ts) */
+  zusatz?: (tx: Tx) => Promise<void>;
+} = {}): Promise<{ text: string; hinweise: string[]; abgemeldet: boolean }> {
   const pr = await pruefen(inhalt);
   if (!schemas.length) throw new BusinessError('Bitte mindestens einen Bereich zum Zurücksichern wählen.');
   for (const s of schemas) {
@@ -500,6 +503,7 @@ export async function ruecksichern(inhalt: Inhalt, schemas: string[]): Promise<{
     }
     // Sicherung von vor dem Hauptadministrator (Migration 031): ältesten aktiven Administrator kennzeichnen
     if (schemas.includes('core')) await tx`select core.hauptadmin_sicherstellen()`;
+    await o.zusatz?.(tx);
     // 4. Fremdschlüssel prüfen (Trigger waren aus)
     const fk = await fremdschluesselPruefen(tx, schemas);
     if (fk.fehler.length) throw new BusinessError(`Rücksicherung abgebrochen – die Daten passen nicht zusammen:\n${fk.fehler.join('\n')}\nTipp: zusammengehörige Bereiche gemeinsam zurücksichern (z. B. Basis und Fachbereiche).`);

@@ -6,9 +6,11 @@ import { z } from 'zod';
 import { sql } from '../db.js';
 import { change, requireAuth } from '../auth.js';
 import { BusinessError } from '../errors.js';
+import { WebDavFehler } from '../lib/webdav.js';
 import { dateinameAusKopf } from '../lib/dateityp.js';
 import { istZip } from '../backup-xml.js';
 import { activeModules } from '../modules.js';
+import { staende, uebernahmeStarten, uebernehmbar, vorschau } from '../uebernahme.js';
 import { laufend as laufendJob, lesen as jobLesen, sicht } from '../backup-job.js';
 import { cfgLesen, cfgPruefen, naechsterVersuch, exportStarten, sicherungStarten, verbindungTesten, type ExportCfg } from '../backup-export.js';
 import {
@@ -38,7 +40,7 @@ export async function backupRoutes(app: FastifyInstance) {
   app.get('/api/backup', erstellen, async () => {
     const [u, l, d] = await Promise.all([uebersicht(), liste(), dumps()]);
     const [letzte] = await sql`select value from core.settings where key = 'backup.letzte_ruecksicherung'`;
-    return { ...u, ...l, nacht: d, letzteRuecksicherung: letzte?.value ?? null, laufend: (() => { const j = laufendJob(); return j ? sicht(j) : null; })() };
+    return { ...u, ...l, nacht: d, letzteRuecksicherung: letzte?.value ?? null, uebernehmbar: uebernehmbar(), laufend: (() => { const j = laufendJob(); return j ? sicht(j) : null; })() };
   });
 
   app.post('/api/backup', erstellen, async (req) => {
@@ -129,6 +131,37 @@ export async function backupRoutes(app: FastifyInstance) {
     const fehlt = cfgPruefen(c);
     if (fehlt.length) throw new BusinessError(`Bitte zuerst den Export einrichten und speichern: ${fehlt.join(', ')}.`);
     return sicht(exportStarten(c, benutzer(req)));
+  });
+
+  // ---------------------------------------------------------------- Umzug: Bereich aus der Nextcloud des bisherigen Portals übernehmen
+  // Der Zugang kommt mit jeder Anfrage aus dem Dialog und wird nirgends gespeichert.
+  const zugang = z.object({
+    url: z.string().trim().max(300).regex(/^https?:\/\/\S+$/i, 'Bitte die Adresse der Nextcloud mit https:// angeben.'),
+    benutzer: z.string().trim().min(1, 'Bitte den Benutzer angeben.').max(120), passwort: z.string().min(1, 'Bitte das App-Passwort angeben.').max(200),
+    ordner: z.string().trim().min(1, 'Bitte den Ordner angeben.').max(300).refine((x) => !x.split('/').includes('..'), 'Ungültiger Ordner.').transform((x) => `/${x.replace(/^\/+|\/+$/g, '')}`),
+  });
+  const auswahl = z.object({ zugang, stand: z.string().max(120), modul: z.string().max(40) });
+  const verstaendlich = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try { return await fn(); } catch (e) { if (e instanceof WebDavFehler) throw new BusinessError(e.message); throw e; }
+  };
+  app.post('/api/backup/uebernahme/staende', zurueck, async (req) => {
+    const b = z.object({ zugang }).parse(req.body);
+    return { staende: await verstaendlich(() => staende(b.zugang)) };
+  });
+  app.post('/api/backup/uebernahme/pruefen', zurueck, async (req) => {
+    const b = auswahl.parse(req.body);
+    return verstaendlich(() => vorschau(b.zugang, b.stand, b.modul));
+  });
+  app.post('/api/backup/uebernahme/starten', zurueck, async (req) => {
+    const b = auswahl.extend({ bestaetigung: z.string() }).parse(req.body);
+    if (b.bestaetigung.trim().toUpperCase() !== 'WIEDERHERSTELLEN') throw new BusinessError('Bitte zur Bestätigung WIEDERHERSTELLEN eingeben.');
+    const von = benutzer(req);
+    const j = uebernahmeStarten(b.zugang, b.stand, b.modul, von, async ({ sicherheitskopie }) => {
+      await sql`insert into core.settings (key, value) values ('backup.letzte_ruecksicherung', ${sql.json({ zeitpunkt: new Date().toISOString(), datei: b.stand, schemas: [b.modul], von, sicherheitskopie } as never)})
+                on conflict (key) do update set value = excluded.value`;
+    });
+    req.log.warn({ job: j.id, stand: b.stand, modul: b.modul, von }, 'Übernahme aus der Nextcloud gestartet');
+    return sicht(j);
   });
 
   app.get('/api/backup/datei/:name', erstellen, async (req, reply) => {

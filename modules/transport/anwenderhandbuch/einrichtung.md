@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 10
 sichtbar: /admin/einstellungen, /admin/schnittstellen, /admin/funktionen
 fuer: Administratoren
-stand: 2026-12-25
+stand: 2026-12-29
 ---
 Dieses Kapitel erklärt für Administratoren, wo Euroflex eingerichtet wird: Firmendaten und Bank für die Rechnungen, E-Mail-Texte, die Regeln für Posteingang und Versand, die Leseprofile für „Auftrag aus Beleg“, die Anbindungen an Paperless, Outlook 365 und SAP, die abschaltbaren Funktionen und die Rechte. Für die tägliche Arbeit brauchst du es nicht.
 
@@ -97,6 +97,23 @@ Unter **Administration → Funktionen** lassen sich einzelne Teile von Euroflex 
 
 Unter **Administration → Rollen** stehen die Rechte von Euroflex nach App geordnet (Aufträge, Posteingang, Kontakte, Produkte und Wertelisten, Claude-Verbrauch). Eine Übersicht steht in [Euroflex auf einen Blick](kapitel:transport-einstieg). Bewährt: eine Rolle **Disposition** (Aufträge anlegen und ändern, Kontakte, Posteingang, Versenden) und eine Rolle **Buchhaltung** (zusätzlich Rechnungen erstellen, Zahlungseingang). **Rechnungen entfernen** und **Stammdaten pflegen** nur wenigen geben.
 
+## Umzug in ein eigenes Portal
+
+![Dialog „Euroflex aus Nextcloud übernehmen“ mit der Vorschau, was übernommen wird (Testdaten)](bilder/einrichtung-umzug.png)
+
+Zieht Euroflex auf einen eigenen Server, holt sich das neue Portal alles aus der täglichen Sicherung des bisherigen Portals in der Nextcloud. Der Knopf erscheint nur in einem Portal, in dem ausschließlich Euroflex aktiv ist (`PORTAL_MODULES=transport`).
+
+1. Bisheriges und neues Portal auf dieselbe Version bringen. Im neuen Stack muss **PORTAL_SCHLUESSEL** denselben Wert haben wie im bisherigen.
+2. Im bisherigen Portal unter **Administration → System → Sicherung → Täglicher Export in die Nextcloud** das Format **Einzelne XML-Dateien** wählen, bei Bedarf **Änderungsbelege mitsichern** ankreuzen, **Speichern**, dann **Jetzt exportieren**. Ab hier dort nichts mehr erfassen.
+3. In der Nextcloud ein eigenes App-Passwort für die Übernahme anlegen.
+4. Im neuen Portal unter **Administration → System → Sicherung** auf **Euroflex aus Nextcloud übernehmen**, Zugang und Ordner eintragen, **Sicherungen suchen**, Vorschau prüfen, **WIEDERHERSTELLEN** eingeben, **Jetzt übernehmen**.
+5. Das App-Passwort in der Nextcloud wieder löschen. Danach unter **Schnittstellen** die Adressen von Paperless und n8n prüfen.
+
+- **Übernommen werden:** Aufträge, Rechnungen, Kontakte, Posteingang mit Dateien, Firmendaten, Texte und Regeln, Nummernkreise, Anbindungen mit Zugangsdaten, API-Schlüssel, Funktionen, Tabellen-Varianten, E-Mail-Protokoll, dazu die Rollen mit Euroflex-Rechten und deren Benutzer mit ihrem Kennwort. Rechte für andere Bereiche fallen weg.
+- **Nicht übernommen werden:** Daten anderer Bereiche, Administratoren ohne Euroflex-Rolle, Name und Logo des Portals. Die Anmeldung bei Outlook liegt in n8n und zieht mit n8n um, Dokumente mit Paperless.
+- **Wer darf:** Recht *Sicherungen hochladen und zurücksichern*.
+- **Wiederholen:** jederzeit möglich, zum Beispiel für eine Probe vorab. Der neue Lauf ersetzt die Euroflex-Daten vollständig, vorher entsteht eine Sicherheitskopie.
+
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
@@ -104,4 +121,5 @@ Unter **Administration → Rollen** stehen die Rechte von Euroflex nach App geor
 | E-Rechnung meldet fehlende Angaben | **Firma und Bank**: E-Mail, USt-IdNr., IBAN prüfen. |
 | Versand: „n8n hat den Webhook-Schlüssel abgelehnt“ | In n8n heißt der Header `X-Euroflex-Key`, der Wert muss genau dem Schlüssel im Portal entsprechen. |
 | Posteingang bleibt leer | Funktion **E-Mail-Eingang über n8n** an? API-Schlüssel mit dem Recht für die Schnittstelle in n8n hinterlegt? Läuft der n8n-Workflow? |
+| Übernahme meldet, dass die Zugangsdaten nicht passen | **PORTAL_SCHLUESSEL** im neuen Stack auf den Wert des bisherigen Portals setzen und den Stack neu bereitstellen. |
 | Rechnungsnummern beginnen falsch | **Erste Rechnungsnummer je Jahr** in **Firma und Bank** prüfen (gilt für neue Jahre). |

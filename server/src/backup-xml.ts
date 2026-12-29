@@ -269,13 +269,8 @@ export function inhaltZuZip(inhalt: Inhalt): Buffer {
   return zipSchreiben(dateien, new Date(m.erstellt));
 }
 
-export function zipZuInhalt(b: Buffer): Inhalt {
-  const dateien = zipLesen(b);
-  // Manifest auch in einem Unterordner akzeptieren (z. B. nach erneutem Packen)
-  const mName = [...dateien.keys()].find((n) => n === 'manifest.xml' || n.endsWith('/manifest.xml'));
-  if (!mName) throw new BusinessError('Im ZIP fehlt die Datei manifest.xml – keine Portal-Sicherung.');
-  const basis = mName.slice(0, mName.length - 'manifest.xml'.length);
-  const mx = dateien.get(mName)!.toString('utf8');
+/** manifest.xml auswerten; die Tabellenliste steht in `eintraege`, manifest.tabellen füllt der Aufrufer beim Lesen der Tabellen */
+export function manifestLesen(mx: string): { manifest: XmlManifest; eintraege: { name: string; datei: string; zeilen: number }[] } {
   const kopf = /<sicherung\b([^>]*)>/.exec(mx);
   if (!kopf) throw new BusinessError('manifest.xml: Element <sicherung> fehlt.');
   const liste = (tag: string, el: string) => {
@@ -283,7 +278,7 @@ export function zipZuInhalt(b: Buffer): Inhalt {
     return [...block.matchAll(new RegExp(`<${el}>([^<]*)</${el}>`, 'g'))].map((x) => unesc(x[1]).trim()).filter(Boolean);
   };
   const tabBlock = /<tabellen>([\s\S]*?)<\/tabellen>/.exec(mx)?.[1] ?? '';
-  const eintraege = [...tabBlock.matchAll(/<tabelle\b([^>]*?)\/?>/g)].map((x) => ({ name: attr(x[1], 'name') ?? '', datei: attr(x[1], 'datei') ?? '' }));
+  const eintraege = [...tabBlock.matchAll(/<tabelle\b([^>]*?)\/?>/g)].map((x) => ({ name: attr(x[1], 'name') ?? '', datei: attr(x[1], 'datei') ?? '', zeilen: Number(attr(x[1], 'zeilen') ?? 0) }));
   const manifest: XmlManifest = {
     format: attr(kopf[1], 'format') ?? '', version: Number(attr(kopf[1], 'version') ?? 0), erstellt: attr(kopf[1], 'erstellt') ?? new Date().toISOString(),
     von: attr(kopf[1], 'von') ?? '', art: attr(kopf[1], 'art') ?? 'manuell', mitAenderungsbelegen: attr(kopf[1], 'aenderungsbelege') !== '0',
@@ -291,6 +286,16 @@ export function zipZuInhalt(b: Buffer): Inhalt {
     schemas: liste('bereiche', 'bereich'), migrationen: liste('migrationen', 'migration'), ausgeschlossen: liste('ausgeschlossen', 'tabelle'),
     tabellen: [],
   };
+  return { manifest, eintraege };
+}
+
+export function zipZuInhalt(b: Buffer): Inhalt {
+  const dateien = zipLesen(b);
+  // Manifest auch in einem Unterordner akzeptieren (z. B. nach erneutem Packen)
+  const mName = [...dateien.keys()].find((n) => n === 'manifest.xml' || n.endsWith('/manifest.xml'));
+  if (!mName) throw new BusinessError('Im ZIP fehlt die Datei manifest.xml – keine Portal-Sicherung.');
+  const basis = mName.slice(0, mName.length - 'manifest.xml'.length);
+  const { manifest, eintraege } = manifestLesen(dateien.get(mName)!.toString('utf8'));
   const daten: Record<string, string> = {};
   for (const e of eintraege) {
     const pfad = basis + (e.datei || tabellenDatei(e.name));

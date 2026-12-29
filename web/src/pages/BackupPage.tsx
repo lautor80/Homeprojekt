@@ -16,6 +16,7 @@ import { toast } from '../toast';
 import { AblageDialog } from '../ablage';
 import { DIALOG_BREITE } from '../geraet';
 import { KopiaSicherung } from './KopiaSicherung';
+import { UebernahmeDialog } from './UebernahmeDialog';
 
 /**
  * Sicherung und Rücksicherung aller Daten und Einstellungen (alle Anwendungen):
@@ -31,9 +32,11 @@ interface Uebersicht {
   nacht: { name: string; groesse: number; geaendert: string }[];
   letzteRuecksicherung: { zeitpunkt: string; datei: string; schemas: string[]; von: string; sicherheitskopie: string } | null;
   laufend: Job | null;
+  /** Bereiche, die sich aus der Nextcloud des bisherigen Portals übernehmen lassen (nur im eigenen Portal eines Moduls) */
+  uebernehmbar: { id: string; name: string }[];
 }
-interface Job {
-  id: string; art: 'sicherung' | 'nextcloud'; von: string; phase: string; text: string; detail: string; prozent: number;
+export interface Job {
+  id: string; art: 'sicherung' | 'nextcloud' | 'uebernahme'; von: string; phase: string; text: string; detail: string; prozent: number;
   laufzeitSekunden: number; restSekunden: number | null; fertig: boolean; fehler: string | null; ergebnis: { name?: string; text?: string } | null;
 }
 interface Export {
@@ -53,7 +56,7 @@ function dauer(s: number | null): string {
 }
 
 /** Hintergrundauftrag abfragen, bis er fertig ist */
-async function abwarten(id: string, onStand: (j: Job) => void): Promise<Job> {
+export async function abwarten(id: string, onStand: (j: Job) => void): Promise<Job> {
   for (;;) {
     const j = await api.get<Job>(`/api/backup/job/${id}`);
     onStand(j);
@@ -62,7 +65,7 @@ async function abwarten(id: string, onStand: (j: Job) => void): Promise<Job> {
   }
 }
 
-function Fortschritt({ j }: { j: Job }) {
+export function Fortschritt({ j }: { j: Job }) {
   return (
     <div className="portal-bk__fortschritt">
       <ProgressIndicator value={j.prozent} displayValue={`${j.prozent} %`} valueState={j.fehler ? 'Negative' : j.fertig ? 'Positive' : 'None'} style={{ width: '100%' }} />
@@ -103,6 +106,7 @@ export function BackupPage() {
   const [xml, setXml] = useState<Datei | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [ablage, setAblage] = useState(false);
+  const [umzug, setUmzug] = useState(false);
 
   const laden = () => api.get<Uebersicht>('/api/backup').then((r) => { setD(r); setAuswahl((a) => a ?? r.schemas.map((s) => s.schema)); return r; }).catch((e) => { setError(e.message); return null; });
   useEffect(() => {
@@ -187,6 +191,7 @@ export function BackupPage() {
   return (
     <AppPage title="Sicherung" subtitle="Daten und Einstellungen aller Anwendungen sichern und zurücksichern"
              actions={zurueck ? <>
+               {d?.uebernehmbar.map((m) => <Button key={m.id} icon="download-from-cloud" disabled={busy} onClick={() => setUmzug(true)}>{`${m.name} aus Nextcloud übernehmen`}</Button>)}
                <Button icon="upload" disabled={busy} onClick={() => setAblage(true)}>Sicherung hochladen</Button>
              </> : undefined}>
       <AblageDialog open={ablage} titel="Sicherung hochladen" onClose={() => setAblage(false)} accept=".portal,.zip" multiple={false}
@@ -281,6 +286,7 @@ export function BackupPage() {
                      onCancel={() => setWeg(null)}
                      onConfirm={async () => { const n = weg!; setWeg(null); try { const r = await api.del<{ text: string }>(`/api/backup/datei/${encodeURIComponent(n)}`); toast(r.text); laden(); } catch (e) { setError((e as Error).message); } }} />
       {xml && <XmlDialog datei={xml} onClose={() => setXml(null)} laden={alsXml} />}
+      {umzug && d?.uebernehmbar[0] && <UebernahmeDialog modul={d.uebernehmbar[0]} onClose={() => { setUmzug(false); laden(); }} />}
       {rs && <RuecksicherungDialog datei={rs} onClose={() => setRs(null)} onDone={laden} />}
     </AppPage>
   );
