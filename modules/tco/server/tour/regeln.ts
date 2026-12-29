@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   ALLE_WERTE, HOECHST_WERT, START_PUNKTE, START_WERT, TRAINING_WOCHE, ZUEGE, cpuSpieler, montag, preis, zufall, type TourSpieler, type WertId, type ZugId,
 } from '../../web/tennis/tour/regeln.js';
+import { PLAN_IDS } from '../../web/tennis/logik/spieler.js';
 
 /**
  * Club-Tour – Regeln des Servers ohne Datenbank: Rechte, Uhr (Europe/Berlin), Prüfung des Tour-Spielers und des Namens.
@@ -20,7 +21,7 @@ export const ECHT_SIEG_FORM = 2, ECHT_LK_PUNKTE = 2;
 export const SPIEL_MINUTEN = 30;
 /** Uhrzeit (Europe/Berlin) für Meldeschluss am Montag und für die Spiele der Runden */
 export const ABEND = 20;
-export const PLAN_IDS = ['sicher', 'druckRH', 'netz', 'tempo', 'variation'] as const;
+export { PLAN_IDS };
 /** größtes Feld: mehr Meldungen nimmt ein Turnier nicht an */
 export const FELD_MAX = 32;
 

@@ -1,26 +1,27 @@
 import { useState } from 'react';
-import { Button, Icon, Label, MessageStrip, Option, RatingIndicator, Select } from '@ui5/webcomponents-react';
+import { Button, Icon, MessageStrip, RatingIndicator } from '@ui5/webcomponents-react';
+import { toast } from '@core/toast';
 import type { PlanId, Profil } from '../logik/spieler';
 import { datum, fehlerText, STATUS_TEXT, tagKurz, termin, tourApi, wocheKurz, zahl, type EchtZeile, type SpielKurz, type TourStand, type TurnierKurz } from './api';
 import { handName, istFrau, meinSpieler, stilName } from './geschlecht';
 import { Sammelregal } from './KollektionWahl';
 import { FigurVorschau } from './FigurVorschau';
 import { BAUM, COACHES, COACH_IDS, ECHT_WOCHE, FORM_MAX, GRUPPEN, HOECHST_WERT, PLAENE, TRAINER_SPERRE_TAGE, WERT_NAME, ZUEGE, achsenVon, coachRabatt, coachTipp, preis, profil, sterne, staerke, trainingSterne, werteMitSkills, type Achse, type CoachId, type GruppeId, type TourSpieler, type WertId } from './regeln';
+import { PlanWahl } from './PlanWahl';
 import { Balken, Karte, KatMarke } from './teile';
 
 const punkte = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
 
 /** Anmelden, Abmelden und Matchplan eines Turniers – auf „Mein Spieler“ und im Reiter „Turniere“ */
-export function TurnierMeldung({ t, onGeaendert }: { t: TurnierKurz; onGeaendert: () => void }) {
+export function TurnierMeldung({ t, onGeaendert, planImSpiel = false }: { t: TurnierKurz; onGeaendert: () => void; /** der Matchplan steht schon in „Dein nächstes Spiel“ */ planImSpiel?: boolean }) {
   const [plan, setPlan] = useState<PlanId>(t.meinPlan ?? 'sicher');
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
-  const id = t.id, offen = t.status === 'anmeldung', planbar = !!id && (offen || (t.status === 'laeuft' && t.ichGemeldet));
+  const id = t.id, offen = t.status === 'anmeldung', planbar = !!id && (offen || (t.status === 'laeuft' && t.ichGemeldet && !t.meinErgebnis && !planImSpiel));
   const tun = (was: string, aufruf: () => Promise<unknown>) => {
     setLaeuft(true); setFehler(null);
     aufruf().then(onGeaendert).catch((e) => setFehler(`${was}: ${fehlerText(e)}`)).finally(() => setLaeuft(false));
   };
-  const feldId = `tt-plan-${t.woche}`;
   return (
     <div className="tco-tour-meldung">
       <div className="tco-tour-turnierkopf"><KatMarke kat={t.kategorie} /><b>{t.name}</b></div>
@@ -32,13 +33,7 @@ export function TurnierMeldung({ t, onGeaendert }: { t: TurnierKurz; onGeaendert
       {t.ichGemeldet && <span className="tco-tour-marke" data-art="gut">Du bist dabei</span>}
       {planbar && id && (
         <>
-          <div className="tco-tour-feld">
-            <Label for={feldId}>{t.status === 'laeuft' ? 'Matchplan für deine nächste Runde' : 'Matchplan'}</Label>
-            <Select id={feldId} disabled={laeuft} onChange={(e) => setPlan(e.detail.selectedOption.dataset.id as PlanId)}>
-              {(Object.keys(PLAENE) as PlanId[]).map((p) => <Option key={p} data-id={p} selected={plan === p}>{PLAENE[p].name}</Option>)}
-            </Select>
-            <span className="tco-tour-leise tco-tour-klein">{PLAENE[plan].text}</span>
-          </div>
+          <PlanWahl id={`tt-plan-${t.woche}`} titel={t.status === 'laeuft' ? 'Matchplan für deine nächste Runde' : 'Matchplan'} plan={plan} onPlan={setPlan} gesperrt={laeuft} />
           <div className="tco-tour-zeile">
             {!t.ichGemeldet
               ? <Button design="Emphasized" disabled={laeuft} onClick={() => tun('Anmelden hat nicht geklappt', () => tourApi.melden(id, plan))}>Anmelden</Button>
@@ -48,6 +43,7 @@ export function TurnierMeldung({ t, onGeaendert }: { t: TurnierKurz; onGeaendert
           <span className="tco-tour-leise tco-tour-klein">Gespielt wird nach diesem Plan, auch wenn du nicht zuschaust. Vor jeder eigenen Runde kannst du den Plan bis zum Spielbeginn ändern.</span>
         </>
       )}
+      {planImSpiel && <span className="tco-tour-leise tco-tour-klein">Deinen Matchplan änderst du unter „Dein nächstes Spiel“.</span>}
       {!planbar && t.status === 'geplant' && <span className="tco-tour-leise">Die Anmeldung öffnet in der Woche davor.</span>}
       {!planbar && offen && <span className="tco-tour-leise">Die Anmeldung ist noch nicht freigeschaltet. Schau später noch einmal vorbei.</span>}
       {t.status === 'laeuft' && !t.ichGemeldet && <span className="tco-tour-leise">Die Anmeldung ist geschlossen. Du kannst bei den Spielen zuschauen.</span>}
@@ -57,8 +53,35 @@ export function TurnierMeldung({ t, onGeaendert }: { t: TurnierKurz; onGeaendert
   );
 }
 
-/** Gegner und Zeit des eigenen nächsten Spiels */
-function MeinSpiel({ s, frau, onSpiel, onProfil }: { s: SpielKurz; frau: boolean; onSpiel: (id: string) => void; onProfil: (wer: string) => void }) {
+/** Vor dem eigenen Spiel: Matchplan ändern, mit Tipp gegen diesen Gegner */
+function Vorbereitung({ s, vor, onNeu }: { s: SpielKurz; vor: NonNullable<TourStand['vorbereitung']>; onNeu: () => void }) {
+  const [plan, setPlan] = useState<PlanId>(vor.plan);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [laeuft, setLaeuft] = useState(false);
+  const tipp = vor.tipp;
+  const sichern = () => {
+    setLaeuft(true); setFehler(null);
+    tourApi.plan(s.id, plan).then(() => { toast(`Matchplan gespeichert: ${PLAENE[plan].name}`); onNeu(); })
+      .catch((e) => setFehler(`Der Matchplan wurde nicht gespeichert: ${fehlerText(e)}`)).finally(() => setLaeuft(false));
+  };
+  return (
+    <>
+      {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
+      <PlanWahl id="tt-plan-spiel" titel="Matchplan für dieses Spiel" plan={plan} onPlan={setPlan} gesperrt={laeuft} />
+      {tipp
+        ? <span className="tco-tour-klein"><b>{tipp.klar ? `Tipp: ${PLAENE[tipp.plan].name}.` : 'Tipp:'}</b> {tipp.grund}</span>
+        : <span className="tco-tour-leise tco-tour-klein">Den Tipp zum Matchplan bekommst du, sobald dein Gegner feststeht.</span>}
+      <div className="tco-tour-zeile">
+        <Button design="Emphasized" disabled={laeuft || plan === vor.plan} onClick={sichern}>Matchplan speichern</Button>
+        {tipp?.klar && plan !== tipp.plan && <Button disabled={laeuft} onClick={() => setPlan(tipp.plan)}>Tipp auswählen</Button>}
+      </div>
+      <span className="tco-tour-leise tco-tour-klein">Änderbar bis zum Spielbeginn.{!s.forderung && ' Der Plan gilt auch für die nächsten Runden, bis du ihn wieder änderst.'}</span>
+    </>
+  );
+}
+
+/** Gegner und Zeit des eigenen nächsten Spiels, davor der Matchplan */
+function MeinSpiel({ s, vor, frau, onSpiel, onProfil, onNeu }: { s: SpielKurz; vor: TourStand['vorbereitung']; frau: boolean; onNeu: () => void; onSpiel: (id: string) => void; onProfil: (wer: string) => void }) {
   const gegner = s.a?.ich ? s.b : s.a, name = gegner ? `${gegner.name}${gegner.cpu ? ' (Computer)' : ''}` : 'Gegner steht noch nicht fest';
   return (
     <Karte titel="Dein nächstes Spiel" zusatz={s.forderung ? 'Forderungsspiel außer der Reihe' : undefined} className="tco-tour-spielkarte" rechts={s.status === 'laeuft' ? <span className="tco-tour-marke" data-art="live">Live</span> : undefined}>
@@ -67,6 +90,7 @@ function MeinSpiel({ s, frau, onSpiel, onProfil }: { s: SpielKurz; frau: boolean
       {s.status === 'offen'
         ? <span className="tco-tour-leise tco-tour-klein">{meinSpieler(frau, 'Dein')} tritt von selbst an. Du musst nicht dabei sein.</span>
         : null}
+      {vor && <Vorbereitung key={`${s.id}-${vor.plan}`} s={s} vor={vor} onNeu={onNeu} />}
       {(s.status !== 'offen' || gegner?.wer) && (
         <div className="tco-tour-zeile">
           {s.status !== 'offen' && <Button design="Emphasized" icon="play" onClick={() => onSpiel(s.id)}>Zum Spiel</Button>}
@@ -256,6 +280,8 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onProfil, o
         </div>
       </Karte>
 
+      {d.meinSpiel && <MeinSpiel s={d.meinSpiel} vor={d.vorbereitung} frau={frau} onNeu={onNeu} onSpiel={onSpiel} onProfil={onProfil} />}
+
       <Karte titel="Fähigkeiten" zusatz={`bis ${HOECHST_WERT} · ${punkte(d.punkteFrei)} frei`} className="tco-tour-zwei">
         {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
         <div className="tco-tour-gruppen">
@@ -291,10 +317,8 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onProfil, o
 
       <CoachKarte key={d.trainer ?? ''} d={d} onNeu={onNeu} />
 
-      {d.meinSpiel && <MeinSpiel s={d.meinSpiel} frau={frau} onSpiel={onSpiel} onProfil={onProfil} />}
-
       {turniere.map((t) => (
-        <Karte key={t.woche} titel={t.status === 'laeuft' ? 'Turnier dieser Woche' : 'Nächstes Turnier'}><TurnierMeldung key={`${t.id}-${t.meinPlan}`} t={t} onGeaendert={onNeu} /></Karte>
+        <Karte key={t.woche} titel={t.status === 'laeuft' ? 'Turnier dieser Woche' : 'Nächstes Turnier'}><TurnierMeldung key={`${t.id}-${t.meinPlan}`} t={t} onGeaendert={onNeu} planImSpiel={t.status === 'laeuft' && !!d.vorbereitung && !d.meinSpiel?.forderung} /></Karte>
       ))}
       {!turniere.length && <Karte titel="Nächstes Turnier"><span className="tco-tour-leise">Im Augenblick steht kein Turnier an.</span></Karte>}
 

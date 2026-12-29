@@ -335,6 +335,7 @@ export function ampel(l: Lage): Ampel {
  */
 export function gegnerWahl(l: Lage, u: Umfeld, r: Zufall, nur?: (w: Wahl) => boolean): Wahl {
   const p = u.profile[l.schlaeger], w = W(p), rauschen = misch(0.085, 0.02, w.koennen);
+  const gegnerVorn = Math.abs(bahnOrt(l.gegner, W(u.profile[andere(l.schlaeger)]), l.kontakt.t).z) < AUFSCHLAG;
   let best: Wahl | null = null, b0 = -Infinity;
   for (const b of alleBewerten(l, u, nur)) {
     const { art, vor } = b.wahl;
@@ -356,7 +357,14 @@ export function gegnerWahl(l: Lage, u: Umfeld, r: Zufall, nur?: (w: Wahl) => boo
       if (p.plan === 'netz') bonus += (vor ? 0.1 : 0) + (riskant ? -0.05 : 0);
       if (p.plan === 'tempo') bonus += art === 'slice' || art === 'lob' ? -0.04 : 0;
       if (p.plan === 'variation') bonus += art === 'slice' || art === 'stopp' ? 0.05 : art === 'druck' ? -0.05 : 0;
+      if (p.plan === 'druckVH') bonus += (b.antwort?.schlag === 'VH' ? 0.06 : 0) + (riskant ? -0.07 : 0);
+      if (p.plan === 'vorhand') bonus += l.kontakt.schlag === 'VH' ? (art === 'druck' ? 0.05 : 0) : riskant ? -0.07 : 0;
+      if (p.plan === 'returnDruck') bonus += l.nr === 1 ? (art === 'druck' ? 0.04 : 0) + (vor ? 0.03 : 0) : art === 'topspin' ? 0.03 : riskant ? -0.07 : 0;
+      if (p.plan === 'aufschlagNetz') bonus += (vor ? 0.04 : 0) + (riskant ? -0.05 : 0);
+      if (p.plan === 'locken') bonus += art === 'stopp' ? 0.08 : art === 'lob' && gegnerVorn ? 0.06 : art === 'druck' ? -0.04 : 0;
+      if (p.plan === 'konter') bonus += (vor ? -0.02 : 0) + (art === 'topspin' ? 0.05 : riskant ? -0.07 : art === 'lob' && gegnerVorn ? 0.02 : 0);
     }
+    if (p.plan === 'aufschlagNetz' && l.aufschlag && vor) bonus += 0.12;
     if (p.stil === 'netz' && vor) bonus += l.aufschlag ? 0.09 : 0.12;
     else if (vor && p.stil === 'konter') bonus -= 0.06;
     const v = b.wert + bonus + normal(r) * rauschen;

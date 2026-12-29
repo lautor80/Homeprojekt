@@ -6,6 +6,7 @@ import { toast } from '@core/toast';
 import type { PlanId } from '../logik/spieler';
 import { fehlerText, termin, tourApi, type ForderungZeile, type ForderungenStand } from './api';
 import { ansehbar, FORDERUNG, PLAENE } from './regeln';
+import { PlanWahl } from './PlanWahl';
 import { Karte } from './teile';
 
 /**
@@ -14,20 +15,8 @@ import { Karte } from './teile';
  * Das Spiel rechnet der Server wie ein Turnierspiel – niemand muss dabei sein. Alle Grenzen prüft der Server; die
  * Oberfläche zeigt nur, was gerade geht.
  */
-const PLAN_IDS = Object.keys(PLAENE) as PlanId[];
+const PLAN_ZUSATZ = 'Bis zum Spielbeginn und während das Spiel läuft, kannst du den Plan noch wechseln.';
 const REGELN = `Ein Forderungsspiel wird wie ein Turnierspiel von selbst gerechnet. Es kostet halb so viel Kraft, bringt Form (Sieg +${FORDERUNG.formSieg}, Niederlage +${FORDERUNG.formNiederlage.toLocaleString('de-DE')}) und Trainingspunkte (Sieg ${FORDERUNG.punkteSieg}, Niederlage ${FORDERUNG.punkteNiederlage}). Für die Rangliste zählt es nicht.`;
-
-function PlanWahl({ id, plan, onPlan, gesperrt }: { id: string; plan: PlanId; onPlan: (p: PlanId) => void; gesperrt: boolean }) {
-  return (
-    <div className="tco-tour-feld">
-      <Label for={id}>Dein Matchplan</Label>
-      <Select id={id} disabled={gesperrt} onChange={(e) => onPlan(e.detail.selectedOption.dataset.id as PlanId)}>
-        {PLAN_IDS.map((p) => <Option key={p} data-id={p} selected={plan === p}>{PLAENE[p].name}</Option>)}
-      </Select>
-      <span className="tco-tour-klein">{PLAENE[plan].text} Während das Spiel läuft, kannst du den Plan noch wechseln.</span>
-    </div>
-  );
-}
 
 /** Dialog „Jemanden fordern“: Gegner (vorbelegt aus der Rangliste) und Matchplan */
 export function FordernDialog({ gegnerId, onClose, onFertig }: { /** vorgewählter Gegner (Nummer des Tour-Spielers) */ gegnerId?: string; onClose: () => void; onFertig: () => void }) {
@@ -78,7 +67,7 @@ export function FordernDialog({ gegnerId, onClose, onFertig }: { /** vorgewählt
                 </Select>
               </div>
             )}
-            <PlanWahl id="tt-fordern-plan" plan={plan} onPlan={setPlan} gesperrt={laeuft} />
+            <PlanWahl id="tt-fordern-plan" plan={plan} onPlan={setPlan} titel="Dein Matchplan" zusatz={PLAN_ZUSATZ} gesperrt={laeuft} />
             <span className="tco-tour-klein">{REGELN} Dein Gegner hat {FORDERUNG.tageOffen} Tage Zeit zu antworten. Nimmt er an, beginnt das Spiel zur nächsten vollen Viertelstunde.</span>
           </>
         )}
@@ -106,7 +95,7 @@ function AnnehmenDialog({ f, onClose, onFertig }: { f: ForderungZeile; onClose: 
       <div className="tco-tour-felder tco-tour-dialog">
         {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
         <span><b>{f.gegner}</b> fordert dich.</span>
-        <PlanWahl id="tt-annehmen-plan" plan={plan} onPlan={setPlan} gesperrt={laeuft} />
+        <PlanWahl id="tt-annehmen-plan" plan={plan} onPlan={setPlan} titel="Dein Matchplan" zusatz={PLAN_ZUSATZ} gesperrt={laeuft} />
         <span className="tco-tour-klein">{REGELN} Das Spiel beginnt zur nächsten vollen Viertelstunde, frühestens in {FORDERUNG.vorlaufMin} Minuten. Du musst nicht dabei sein.</span>
       </div>
     </Dialog>

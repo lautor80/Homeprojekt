@@ -4,10 +4,11 @@ import {
 } from '../../web/tennis/tour/regeln.js';
 import type { DuellErgebnis } from '../../web/tennis/tour/duell.js';
 import { planTipp, type PlanTipp } from '../../web/tennis/tour/plan.js';
-import type { Profil, StilId } from '../../web/tennis/logik/spieler.js';
+import type { PlanId, Profil, StilId } from '../../web/tennis/logik/spieler.js';
 import { DB, type Db } from '../verein.js';
 import { rangliste } from './rangliste.js';
 import { SPIEL_MINUTEN } from './regeln.js';
+import type { SpielKurz } from './sicht.js';
 
 /**
  * Club-Tour – Gegnerprofil: was jeder über einen Teilnehmer sehen darf. Kennung wie in der Rangliste: s<Nummer> für
@@ -77,6 +78,23 @@ async function vergleichen({ figur, werte }: Gefunden, wer: string, ich: string,
     achsen: figur.cpu ? achsenCpu(meins) : achsenVon(s), bilanz: [siege, l.length - siege], spiele: l.slice(0, SPIELE),
     tipp: { ...planTipp(meins, werte), coach: coach(z.trainer as CoachId | null)?.name ?? null },
   };
+}
+
+/** Vor dem eigenen Spiel: der gewählte Matchplan und der Tipp gegen diesen Gegner (null, solange er nicht feststeht) */
+export interface Vorbereitung { plan: PlanId; tipp: PlanTipp | null }
+/** nur für das eigene Spiel vor dem Beginn; `k` ist die Sicht darauf – ein noch nicht sichtbarer Gegner bleibt geheim */
+export async function vorbereitungLesen(k: SpielKurz | null, ich: string, db: Db = DB): Promise<Vorbereitung | null> {
+  const seite = k?.a?.ich ? 'a' : k?.b?.ich ? 'b' : null;
+  if (!k || !seite || k.status !== 'offen') return null;
+  const [g] = await db`select g.a_cpu, g.b_cpu, sa.daten as a_daten, sb.daten as b_daten,
+                              case when g.forderung_id is null then m.plan when f.von_spieler = ${ich} then f.plan_von else f.plan_an end as plan
+                         from tco.tour_spiele g left join tco.tour_spieler sa on sa.id = g.a_spieler left join tco.tour_spieler sb on sb.id = g.b_spieler
+                         left join tco.tour_forderungen f on f.id = g.forderung_id left join tco.tour_meldungen m on m.turnier_id = g.turnier_id and m.spieler_id = ${ich}
+                        where g.id = ${k.id}`;
+  if (!g) return null;
+  const andere = seite === 'a' ? 'b' : 'a', meins = g[`${seite}_daten`] as TourSpieler | null, er = g[`${andere}_daten`] as TourSpieler | null;
+  const gegner = !k[andere] ? null : er ? profil(er) : (g[`${andere}_cpu`] as Profil | null);
+  return { plan: (g.plan as PlanId | null) ?? 'sicher', tipp: meins && gegner ? planTipp(profil(meins), gegner) : null };
 }
 
 /** `ich` = eigener Tour-Spieler; null, wenn es den Teilnehmer nicht gibt */

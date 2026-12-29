@@ -177,10 +177,16 @@ export interface TourSpieler {
 }
 export const PLAENE: Record<PlanId, { name: string; text: string }> = {
   sicher: { name: 'Sicher von hinten', text: 'Wenig Risiko, lange Ballwechsel. Gut gegen Draufgänger, schwach gegen Konterspieler.' },
+  konter: { name: 'Kontern und passieren', text: 'Alles zurückbringen, am Netz vorbei oder darüber spielen. Gut, wenn deine Laufarbeit eine Stärke ist, und gegen Netzstürmer. Schwach gegen Slice-Künstler.' },
   druckRH: { name: 'Druck auf die Rückhand', text: 'Gut, wenn die Rückhand des Gegners schwächer ist als die Vorhand.' },
-  netz: { name: 'Ans Netz', text: 'Punkte verkürzen. Gut, wenn dein Netzspiel eine Stärke ist, und gegen Konterspieler.' },
+  druckVH: { name: 'Druck auf die Vorhand', text: 'Gut, wenn die Vorhand des Gegners schwächer ist als die Rückhand.' },
+  vorhand: { name: 'Vorhand diktieren', text: 'Mit der eigenen Vorhand Druck machen, mit der Rückhand sicher bleiben. Gut, wenn deine Vorhand eine Stärke ist.' },
   tempo: { name: 'Tempo machen', text: 'Früh den direkten Punkt suchen. Gut gegen Gegner mit schwacher Laufarbeit.' },
+  returnDruck: { name: 'Aufschlag angreifen', text: 'Schon mit dem Return Druck machen. Gut, wenn der Aufschlag des Gegners eine Schwäche ist.' },
+  netz: { name: 'Ans Netz', text: 'Punkte verkürzen. Gut, wenn dein Netzspiel eine Stärke ist, und gegen Konterspieler.' },
+  aufschlagNetz: { name: 'Serve-and-Volley', text: 'Dem eigenen Aufschlag gleich ans Netz folgen. Gut, wenn dein Aufschlag eine Stärke ist.' },
   variation: { name: 'Tempo rausnehmen', text: 'Slice und Stopp einstreuen. Gut gegen Topspin-Spieler, schwach gegen Slice-Künstler.' },
+  locken: { name: 'Nach vorn locken', text: 'Mit dem Stopp nach vorn holen, dann vorbei oder darüber spielen. Gut, wenn das Netzspiel des Gegners eine Schwäche ist, schwach gegen Netzstürmer.' },
 };
 
 // ---------- Skill-Baum ----------

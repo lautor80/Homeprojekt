@@ -1,9 +1,10 @@
 import { abstand, klemme, misch, type Punkt2 } from './platz';
 
-/** Spielerprofil: Leistungsklasse als Grundlage, dazu Stärken und Schwächen von −2 bis +2 */
-/** Matchpläne der Club-Tour */
-export type PlanId = 'sicher' | 'druckRH' | 'netz' | 'tempo' | 'variation';
+/** Matchpläne der Club-Tour, in der Reihenfolge der Auswahl (sicher, Druck, Netz, Wechsel) */
+export const PLAN_IDS = ['sicher', 'konter', 'druckRH', 'druckVH', 'vorhand', 'tempo', 'returnDruck', 'netz', 'aufschlagNetz', 'variation', 'locken'] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
 export type StilId = 'allround' | 'grundlinie' | 'konter' | 'angriff' | 'netz' | 'slice';
+/** Spielerprofil: Leistungsklasse als Grundlage, dazu Stärken und Schwächen von −2 bis +2 */
 export interface Profil {
   name: string;
   /** LK 25 (Einsteiger) bis 1 */

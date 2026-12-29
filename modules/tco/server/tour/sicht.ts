@@ -122,6 +122,11 @@ export async function teilnehmerLesen(turnierId: string, ich: string | null, jet
     : da.map((s) => zeile({ wer: `s${s.id}`, name: s.name as string, cpu: false, ich: s.id === ich, gesetzt: null }, s.daten as TourSpieler, null));
   return l.sort((a, b) => (a.gesetzt ?? 99) - (b.gesetzt ?? 99) || (b.sterne ?? 0) - (a.sterne ?? 0) || a.name.localeCompare(b.name, 'de'));
 }
+/** ein Spiel, wie es im Tableau steht – null, wenn es das nicht gibt */
+export async function spielKurzLesen(id: string, ich: string | null, jetzt: Date, db: Db = DB): Promise<SpielKurz | null> {
+  const [g] = await db`select ${spielFelder()} from tco.tour_spiele g where g.id = ${id}` as unknown as Zeile[];
+  return g ? spielKurz(g, g.turnier_id ? (await spieleRoh(g.turnier_id as string, db)).alle : new Map(), ich, jetzt) : null;
+}
 /** nächstes oder gerade laufendes eigenes Spiel */
 export async function meinSpiel(ich: string, jetzt: Date, db: Db = DB): Promise<SpielKurz | null> {
   const [g] = await db`select ${spielFelder()} from tco.tour_spiele g

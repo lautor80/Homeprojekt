@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 109
 apps: /tco/tour
 fuer: Mitglieder
-stand: 2026-12-28
+stand: 2026-12-29
 ---
 Auf der Club-Tour führst du eine eigene Spielerin oder einen eigenen Spieler durch die Saison. Jede Woche gibt es ein Turnier im K.-o.-System. Du steuerst die Spiele nicht selbst: Du legst vorher einen Matchplan fest, deine Figur tritt abends von selbst an. Du kannst live zuschauen oder das Spiel später ansehen. Für jede gewonnene Runde gibt es Punkte für die Rangliste des Vereins.
 
@@ -14,6 +14,7 @@ Du findest die App im Menü unter **Mein Bereich → Club-Tour**. Sie läuft auf
 Du: Spielerin oder Spieler anlegen (Name, Aussehen, Spielertyp)
 Du: zum Turnier der Woche anmelden und Matchplan wählen
 Portal: Tableau auslosen und die Runden abends spielen
+Du: vor jedem Spiel den Gegner ansehen und den Matchplan anpassen
 Du: zuschauen, Trainingspunkte sammeln, Skills freischalten
 ```
 
@@ -40,11 +41,12 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 
 ## Mein Spieler
 
-![Mein Spieler: Spielerkarte mit Rang, Stärke, Kraft und Form, darunter die Fähigkeiten und das nächste Turnier](bilder/club-tour-spieler.png)
+![Mein Spieler: Spielerkarte mit Rang, Stärke, Kraft und Form, darunter das nächste Spiel mit Matchplan, die Fähigkeiten und das Profil (Testdaten)](bilder/club-tour-spieler.png)
 
 | Bereich | Was du siehst |
 |---|---|
 | Spielerkarte | deine Figur, dein Platz in der **Rangliste**, deine Punkte, die **Stärke** in Sternen, **Kraft** und **Form**, Titel, Tassen und Bilanz |
+| **Dein nächstes Spiel** | ganz oben: Gegner und Beginn, dazu der **Matchplan** für dieses Spiel mit Tipp. **Gegner ansehen** öffnet sein Profil. Läuft das Spiel oder ist es vorbei, öffnet **Zum Spiel** die 3D-Ansicht |
 | **Fähigkeiten** | 17 Werte in den Gruppen **Technik**, **Körper** und **Kopf**. Der Knopf **+1** steigert einen Wert und zeigt, was das kostet |
 | **Profil** | Netzdiagramm: Wo liegen die Stärken deines Spielers? Darunter **Deine Figur im Training**: so stark steht sie im Reiter **Training** auf dem Platz |
 | **Coach** | dein Coach mit Spezialgebiet, Wirkung und einem Spruch. **Coach wechseln** zeigt alle zehn Coaches |
@@ -52,7 +54,6 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 | **Training diese Woche** | so viele Trainingspunkte hast du in dieser Woche schon gesammelt |
 | **Echtes Tennis** | Gutschriften für Platzbuchungen, Trainerstunden, Siege und eine bessere Leistungsklasse |
 | **Sammelstücke** | das Regal mit deinen Tassen (siehe „Sammelstücke“) |
-| **Dein nächstes Spiel** | Gegner und Beginn. **Gegner ansehen** öffnet sein Profil. Läuft das Spiel oder ist es vorbei, öffnet **Zum Spiel** die 3D-Ansicht |
 
 - **Kraft:** Jede Runde kostet Kraft, lange Spiele mehr. Jeden Tag kommt etwas zurück. Ein müder Spieler läuft schlechter. Eine Woche Pause kann sich also lohnen.
 - **Form:** Siege heben die Form, Niederlagen senken sie. Gute Form macht deinen Spieler etwas stärker.
@@ -63,9 +64,41 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 
 - **So geht es:** Reiter **Mein Spieler** oder **Turniere**, beim Turnier einen **Matchplan** wählen, **Anmelden**.
 - **Bis wann:** Die Anmeldung ist bis Montag, 20 Uhr offen. Bis dahin kannst du dich mit **Abmelden** wieder austragen.
-- **Matchplan:** **Sicher von hinten**, **Druck auf die Rückhand**, **Ans Netz**, **Tempo machen** oder **Tempo rausnehmen**. Unter der Auswahl steht, was der Plan bewirkt und gegen wen er gut ist. Kein Plan ist immer der beste: Schau dir vorher deinen Gegner an (siehe „Gegner ansehen“). Vor jeder eigenen Runde kannst du ihn bis zum Spielbeginn ändern: **Matchplan speichern**. Läuft dein Spiel schon, wechselst du ihn live (siehe „Matchplan live wechseln“).
+- **Matchplan:** einer von elf Plänen (siehe „Matchpläne im Überblick“). Unter der Auswahl steht, was der Plan bewirkt und gegen wen er gut ist. Deinen Gegner kennst du bei der Anmeldung noch nicht: Du kannst den Plan vor jedem Spiel ändern (siehe „Matchplan vor jedem Spiel ändern“).
 - **Wer darf:** wer das Recht *Club-Tour* hat und im Portal einem Mitglied zugeordnet ist.
 - **Danach:** Nach dem Meldeschluss wird ausgelost. Gesetzt wird nach der Rangliste. Freie Plätze im Tableau füllt der Computer mit erfundenen Gegnern (CPU).
+
+### Matchplan vor jedem Spiel ändern
+
+![Karte „Dein nächstes Spiel“ mit Gegner, Matchplan und Tipp (Testdaten)](bilder/club-tour-matchplan.png)
+
+- **So geht es:** Reiter **Mein Spieler**, Karte **Dein nächstes Spiel**. Einen anderen Plan wählen, **Matchplan speichern**.
+- **Tipp:** Sobald dein Gegner feststeht, steht dort der Plan, der am besten passt, mit einer kurzen Begründung. **Tipp auswählen** übernimmt ihn in die Auswahl, danach noch speichern.
+- **Bis wann:** bis zum Spielbeginn. Läuft das Spiel schon, wechselst du live (siehe „Matchplan live wechseln“).
+- **Im Turnier:** Der Plan gilt auch für die nächsten Runden, bis du ihn wieder änderst. Nach jedem Sieg lohnt sich also ein Blick auf den neuen Gegner.
+- **Beim Forderungsspiel:** Der Plan gilt nur für dieses eine Spiel.
+- **Wer darf:** wer das Recht *Club-Tour* hat, nur für die eigenen Spiele.
+- **Danach:** Deine Figur spielt nach dem neuen Plan. Dein Gegner erfährt davon nichts.
+
+### Matchpläne im Überblick
+
+Kein Plan ist immer der beste. Es kommt auf deine Figur und auf den Gegner an.
+
+| Matchplan | So wird gespielt | Gut | Schwach |
+|---|---|---|---|
+| **Sicher von hinten** | wenig Risiko, lange Ballwechsel | gegen Draufgänger | gegen Konterspieler |
+| **Kontern und passieren** | alles zurückbringen, am Netz vorbei oder darüber spielen | wenn deine Laufarbeit eine Stärke ist, gegen Netzstürmer | gegen Slice-Künstler |
+| **Druck auf die Rückhand** | auf die Rückhand des Gegners | wenn sie schwächer ist als seine Vorhand | wenn sie seine bessere Seite ist |
+| **Druck auf die Vorhand** | auf die Vorhand des Gegners | wenn sie schwächer ist als seine Rückhand | wenn sie seine bessere Seite ist |
+| **Vorhand diktieren** | Druck mit deiner Vorhand, sicher mit der Rückhand | wenn deine Vorhand eine Stärke ist | wenn sie eine Schwäche ist |
+| **Tempo machen** | früh den direkten Punkt suchen | gegen schwache Laufarbeit | gegen starke Laufarbeit |
+| **Aufschlag angreifen** | schon mit dem Return Druck machen | gegen einen schwachen Aufschlag | gegen einen starken Aufschlag |
+| **Ans Netz** | nach vorn gehen, Punkte verkürzen | wenn dein Netzspiel eine Stärke ist, gegen Konterspieler | wenn dein Netzspiel eine Schwäche ist |
+| **Serve-and-Volley** | dem eigenen Aufschlag gleich ans Netz folgen | wenn dein Aufschlag eine Stärke ist | wenn Aufschlag und Netzspiel Schwächen sind |
+| **Tempo rausnehmen** | Slice und Stopp einstreuen | gegen Topspin-Spieler | gegen Slice-Künstler |
+| **Nach vorn locken** | mit dem Stopp nach vorn holen, dann vorbei oder darüber | wenn das Netzspiel des Gegners eine Schwäche ist | gegen Netzstürmer |
+
+Der **Spielstil** aus dem Anlegen, zum Beispiel Topspin-Spieler, ist etwas anderes: Er gehört fest zu deiner Figur und bleibt.
 
 ### Turniere und Tableau
 
@@ -110,7 +143,7 @@ Außer der Reihe kannst du die Spielerin oder den Spieler eines anderen Mitglied
 - **So geht es:** Reiter **Turniere**, Karte **Forderungen**, **Jemanden fordern**. Gegner und Matchplan wählen, **Fordern**. In der **Rangliste** geht es auch: der Pokal-Knopf am Ende der Zeile.
 - **Antwort:** Dein Gegner hat 3 Tage Zeit. Er nimmt an oder lehnt ab. Ohne Antwort verfällt die Forderung. Ablehnen und Verfallen kosten niemanden etwas. Solange die Forderung offen ist, kannst du sie **Zurückziehen**.
 - **Du wirst gefordert:** Am Reiter **Turniere** steht eine Zahl. In der Karte **Forderungen** wählst du **Annehmen** und deinen Matchplan, oder **Ablehnen**.
-- **Das Spiel:** Es beginnt zur nächsten vollen Viertelstunde nach dem Annehmen, frühestens 10 Minuten später. Du kannst live zuschauen und den Matchplan live wechseln. Das Ergebnis steht eine halbe Stunde nach Spielbeginn in der Karte. Mit **Spiel ansehen** siehst du es dir bis zu zwei Tage später an.
+- **Das Spiel:** Es beginnt zur nächsten vollen Viertelstunde nach dem Annehmen, frühestens 10 Minuten später. Bis dahin kannst du deinen Matchplan noch ändern. Du kannst live zuschauen und den Matchplan live wechseln. Das Ergebnis steht eine halbe Stunde nach Spielbeginn in der Karte. Mit **Spiel ansehen** siehst du es dir bis zu zwei Tage später an.
 - **Was es bringt:** Form: +1 für den Sieg, +0,3 für die Niederlage. Trainingspunkte: 2 für den Sieg, 1 für die Niederlage. Sie kommen, sobald das Ergebnis feststeht.
 - **Was es kostet:** halb so viel Kraft wie ein gleich langes Turnierspiel.
 - **Rangliste:** Ein Forderungsspiel zählt nicht für die Rangliste. Es gibt keine Punkte, keine Tasse und keinen Erfolg für Outfits oder Coaches.

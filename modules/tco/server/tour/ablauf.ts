@@ -292,6 +292,21 @@ export async function spieleRechnen(jetzt: Date, opt: LaufOpt = {}): Promise<{ g
 /** Läufe und Taktikwechsel in diesem Prozess nacheinander */
 let kette: Promise<unknown> = Promise.resolve();
 
+// ---------- Matchplan vor dem Spiel ----------
+/**
+ * Matchplan für das eigene Spiel vor dem Beginn ändern. Im Turnier bleibt er auch für die nächsten Runden (bis zur nächsten
+ * Änderung), beim Forderungsspiel gilt er nur dort. Die Sperre auf dem Spiel hält `einfrieren` auf: Entweder zählt der
+ * neue Plan, oder das Spiel hat schon begonnen. Ob das Spiel dem Spieler schon gezeigt wird, prüft der Aufrufer.
+ */
+export async function planVorSpiel(tx: Tx, id: string, spielerId: string, plan: PlanId, jetzt: Date): Promise<void> {
+  const [g] = await tx`select turnier_id, forderung_id, a_spieler::text as a, b_spieler::text as b, termin, status from tco.tour_spiele where id = ${id} for update`;
+  if (!g || (g.a !== spielerId && g.b !== spielerId)) throw new BusinessError('Den Matchplan änderst du nur für dein eigenes Spiel.');
+  if (g.status !== 'offen' || (g.termin as Date) <= jetzt) throw new BusinessError('Dein Spiel hat schon begonnen. Solange es läuft, wechselst du den Matchplan beim Zuschauen.');
+  if (g.turnier_id) await tx`update tco.tour_meldungen set plan = ${plan} where turnier_id = ${g.turnier_id} and spieler_id = ${spielerId}`;
+  else await tx`update tco.tour_forderungen set plan_von = case when von_spieler = ${spielerId} then ${plan} else plan_von end,
+                                               plan_an = case when an_spieler = ${spielerId} then ${plan} else plan_an end where id = ${g.forderung_id}`;
+}
+
 // ---------- Taktikwechsel im laufenden Spiel ----------
 /** Stelle der Live-Übertragung in Sekunden Spielzeit: seit dem Termin vergangene Zeit mal Tempo des Nachspielens */
 export const liveStelle = (termin: Date, jetzt: Date): number => Math.max(0, (jetzt.getTime() - termin.getTime()) / 1000) * LIVE_TEMPO;
