@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 29.12.2026 | KW 53 | 23 | 6 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 29.12.2026 | KW 53 | 24 | 6 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 29.12.2026 · KW 53 · 23 Änderungen
+28.12.2026 – 29.12.2026 · KW 53 · 24 Änderungen
 
-Schwerpunkte: TC Oberthal 20 · Euroflex 2 · Portalbasis 1
+Schwerpunkte: TC Oberthal 21 · Euroflex 2 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -42,6 +42,7 @@ Schwerpunkte: TC Oberthal 20 · Euroflex 2 · Portalbasis 1
 - 29.12.2026 [#1081](https://github.com/lautor80/Homeprojekt/pull/1081) Hallenauswertung: Felder mit Saison-Abo zählen in der Auslastung als voll
 - 29.12.2026 [#1082](https://github.com/lautor80/Homeprojekt/pull/1082) feat(tour): sechs neue Matchpläne und Taktik vor jedem Spiel mit Tipp zum Gegner änderbar
 - 29.12.2026 [#1085](https://github.com/lautor80/Homeprojekt/pull/1085) feat(onlinezahlungen): Zahlungen und Zahlungsauswertung als eine App
+- 29.12.2026 [#1087](https://github.com/lautor80/Homeprojekt/pull/1087) feat(kalender): „Nur meine Gruppen“ für alle Mitglieder
 
 **Fehlerbehebung**
 
