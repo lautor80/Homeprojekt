@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 35
 apps: /tco/zahlungen
 fuer: Kassenwart, Vorstand
-stand: 2026-12-28
+stand: 2026-12-29
 ---
 In **Zahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins in einer Tabelle: was am **SumUp-Kartenleser** an der Theke kassiert wurde, was Mitglieder und Hallennutzer mit **Jetzt bezahlen** über SumUp oder PayPal bezahlt haben, und was der Thekendienst als **Karte** kassiert hat. Zu jeder Zahlung steht, ob es im Portal den passenden Beleg gibt.
 
@@ -56,8 +56,11 @@ Kassenwart: „Zu klären“ ansehen und nacherfassen
 - **Kartenterminal Clubheim** – am mobilen Kartenterminal kassiert, bevor die Theke im Portal mit Zahlart *Karte* genutzt wurde. Das ist Erlös der Theke (8005) und nichts zu klären. Ab dem ersten Thekenbeleg mit Karte braucht jede Terminalzahlung einen Beleg.
 - **nur bei SumUp** – bei SumUp bezahlt, im Portal kein Beleg, z. B. am Kartenleser kassiert, aber in der Theke nicht erfasst, oder eine Erstattung. Der Mauszeiger zeigt den Grund.
 - **nur im Portal** – an der Theke als *Karte* kassiert, bei SumUp aber keine Zahlung gleichen Betrags an diesem Tag (z. B. falsche Zahlart gewählt).
+- **bezahlt – zu klären** – online bezahlt, aber noch nicht verbucht. Den Grund zeigt der Mauszeiger; erledigen kannst du den Fall im Reiter **Online-Zahlungen**.
 - **vom Anbieter bestätigt** – PayPal-Zahlung aus „Jetzt bezahlen“; PayPal hat sie beim Bezahlen bestätigt.
 - **nicht geprüft** – Theke mit PayPal, SumUp nicht eingerichtet, oder die Zahlung liegt vor dem ersten Tag, ab dem SumUp-Transaktionen im Portal gespeichert sind (dann steht oben ein Hinweis mit diesem Tag).
+
+**Thekenbeleg erst später erfasst:** Haben eine Kartenzahlung *nur bei SumUp* und ein Thekenbeleg *nur im Portal* denselben Betrag und liegen höchstens drei Tage auseinander, ist es vermutlich dasselbe Geld. Beide bleiben zu klären, und der Mauszeiger nennt das Gegenstück. In den Summen zählt der Betrag nur einmal.
 
 ## Von der Buchung bis zum FI-Beleg: der zeitliche Ablauf einer Vorkasse
 
@@ -142,7 +145,7 @@ Offene Vorkassen stehen oben, darunter die der letzten 60 Tage. Denselben Stand 
 - **Danach:** Neue Transaktionen werden gespeichert, bekannte bekommen ihren neuen Stand (z. B. fehlgeschlagen oder erstattet). Dazu kommen die Auszahlungen mit Gebühr je Zahlung. Die Meldung sagt, wie viele neu sind. Gebucht wird nichts. Bei sehr vielen Transaktionen bittet die Meldung, einen kürzeren Zeitraum abzuholen.
 
 ### Filtern und Varianten
-- **So geht es:** Oben **Quelle**, **Abgleich** (z. B. **Zu klären** = nur bei SumUp oder nur im Portal) und **Stand** (Vorgabe: nur erfolgreiche) wählen; dazu Filter und Sortierung im Spaltenkopf. Die Auswahl als Variante sichern, z. B. „Theke zu klären“.
+- **So geht es:** Oben **Quelle**, **Abgleich** (z. B. **Zu klären** = nur bei SumUp, nur im Portal oder bezahlt und nicht verbucht) und **Stand** (Vorgabe: nur erfolgreiche) wählen; dazu Filter und Sortierung im Spaltenkopf. Die Auswahl als Variante sichern, z. B. „Theke zu klären“.
 - **Wer darf:** alle mit *Online-Zahlungen ansehen*; Varianten für alle nur mit *Einstellungen bearbeiten*.
 - **Danach:** Die Tabelle und die **Summe der angezeigten** passen sich an.
 

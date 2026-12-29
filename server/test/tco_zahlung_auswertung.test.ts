@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { auswerten, sumupStand, vorjahrTag } from '../../modules/tco/server/zahlung/auswertung.js';
-import { abgleichen, abgleichenAb, type PortalZahlung, type ThekeBeleg } from '../../modules/tco/server/zahlung/uebersicht.js';
+import { abgleichen, abgleichenAb, summen, type PortalZahlung, type ThekeBeleg } from '../../modules/tco/server/zahlung/uebersicht.js';
 import type { SumupTransaktion } from '../../modules/tco/server/zahlung/anbieter.js';
 
 const su = (id: string, zeitpunkt: string, betrag: number, o: Partial<SumupTransaktion> = {}): SumupTransaktion => ({
@@ -137,4 +137,34 @@ test('Kartenterminal Clubheim: vor dem ersten Thekenbeleg „Karte“ ist eine T
   assert.equal(nach('t2').abgleich, 'NUR_SUMUP', 'ab dem ersten Thekenbeleg braucht jede Terminalzahlung einen Beleg');
   assert.equal(nach('t3').abgleich, 'NUR_SUMUP', 'Online-Zahlung ohne Portal-Beleg bleibt zu klären');
   assert.equal(abgleichen(tx, [], [], null).filter((x) => x.abgleich === 'TERMINAL').length, 0);
+});
+
+test('Klärungsfall einer Online-Zahlung steht als „zu klären“, nicht als „zugeordnet“', () => {
+  const tx = [su('1', '2026-12-27T10:00:00Z', 20, { weg: 'ECOM', code: 'OZ1' }), su('2', '2026-12-27T11:00:00Z', 20, { weg: 'ECOM', code: 'OZ2' })];
+  const portal = [
+    oz('TCO-OZ-1', '2026-12-27T10:00:00Z', 20, { anbieter: 'SUMUP', ziel: 'BUCHUNG', transaktion: 'OZ1', klaerung: 'Stunde ist freigegeben' }),
+    oz('TCO-OZ-2', '2026-12-27T11:00:00Z', 20, { anbieter: 'SUMUP', ziel: 'BUCHUNG', transaktion: 'OZ2', klaerung: null }),
+    oz('TCO-OZ-3', '2026-12-27T12:00:00Z', 15, { klaerung: 'Rechnung schon bezahlt' }),
+  ];
+  const z = abgleichen(tx, portal, []);
+  const nach = (b: string) => z.find((x) => x.beleg === b)!;
+  assert.deepEqual(['TCO-OZ-1', 'TCO-OZ-2', 'TCO-OZ-3'].map((b) => nach(b).abgleich), ['KLAEREN', 'ZUGEORDNET', 'KLAEREN']);
+  assert.match(nach('TCO-OZ-1').hinweis!, /Stunde ist freigegeben/);
+  // das Geld ist da: zählt als Eingang, aber auch als Klärfall
+  assert.deepEqual([summen(z).eingang, summen(z).offen, summen(z).zugeordnet], [55, 2, 1]);
+  const a = auswerten(z, { von: 2026, bis: 2026, heute: '2026-12-29', sumupAb: '2026-01-01' });
+  assert.deepEqual([a.kennzahlen.gesamt.eingang, a.kennzahlen.offen, a.jahre[0].geprueft, a.jahre[0].zugeordnet], [55, 2, 3, 1]);
+});
+
+test('Kartenzahlung und Thekenbeleg an verschiedenen Tagen: beide zu klären, Betrag zählt einmal', () => {
+  const tx = [su('1', '2026-12-27T18:00:00Z', 14.5), su('2', '2026-12-20T18:00:00Z', 8), su('3', '2026-12-27T19:00:00Z', 30, { weg: 'ECOM' })];
+  // C liegt zu weit weg, D passt nur zu einer Online-Zahlung, E hat denselben Betrag, aber die Zahlung ist schon vergeben
+  const z = abgleichen(tx, [], [vz('A', '2026-12-28', 14.5), vz('C', '2026-12-24', 8), vz('D', '2026-12-28', 30), vz('E', '2026-12-29', 14.5)]);
+  assert.deepEqual(z.filter((x) => x.doppelt).map((x) => x.beleg), ['A']);
+  assert.ok(z.every((x) => x.abgleich === 'NUR_SUMUP' || x.abgleich === 'NUR_PORTAL'));
+  assert.match(z.find((x) => x.id === 'su-1')!.hinweis!, /Thekenbeleg A/);
+  // SumUp 52,50 + C 8 + D 30 + E 14,50 – A nicht noch einmal
+  assert.deepEqual([summen(z).eingang, summen(z).offen], [105, 7]);
+  const a = auswerten(z, { von: 2026, bis: 2026, heute: '2026-12-29', sumupAb: '2026-01-01' });
+  assert.deepEqual([a.kennzahlen.gesamt.eingang, a.kennzahlen.gesamt.anzahl, a.kennzahlen.offen], [105, 6, 7]);
 });

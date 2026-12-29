@@ -157,7 +157,7 @@ function Inhalt({ d, mass, zuJahr, zuZahlungen, darfDetail }: {
       state: k.quote === null ? 'None' : k.quote >= 95 ? 'Positive' : k.quote >= 80 ? 'Critical' : 'Negative',
     }),
     kpi({
-      key: 'offen', title: 'Zu klären', subtitle: 'nur bei SumUp oder nur im Portal', value: zahl(k.offen), unit: 'Fälle', icon: 'alert',
+      key: 'offen', title: 'Zu klären', subtitle: 'ohne Gegenstück oder nicht verbucht', value: zahl(k.offen), unit: 'Fälle', icon: 'alert',
       details: k.offenJahre.length ? `in ${k.offenJahre.join(', ')}` : 'alles zugeordnet', state: k.offen ? 'Critical' : 'Positive',
     }),
   ];

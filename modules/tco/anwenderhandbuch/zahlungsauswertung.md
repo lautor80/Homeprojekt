@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 36
 apps: /tco/zahlungsauswertung
 fuer: Kassenwart, Vorstand
-stand: 2026-12-18
+stand: 2026-12-29
 ---
 Die **Zahlungsauswertung** zeigt die Karten- und Online-Zahlungen des Vereins über **mehrere Jahre**: wie viel eingegangen ist, wie sich das laufende Jahr gegenüber dem Vorjahr entwickelt, wofür und wie bezahlt wurde und wie viele Zahlungen noch zu klären sind. Sie rechnet mit denselben Daten und demselben Abgleich wie [Zahlungen](kapitel:tco-zahlungen) – nur über beliebig viele Jahre statt höchstens eines.
 
@@ -33,7 +33,7 @@ Die Auswertung liest nur, was im Portal gespeichert ist. SumUp wird dabei nicht 
 | **Zahlungen** | Zahl der erfolgreichen Zahlungen, unten der Durchschnittsbetrag |
 | **Erstattet** | Erstattungen und Rückbuchungen, unten ihr Anteil am Eingang |
 | **Zuordnungsquote** | Anteil der geprüften Zahlungen, zu denen es den Beleg im Portal gibt (zugeordnet oder von PayPal bestätigt). Grün ab 95 %, orange ab 80 %, sonst rot |
-| **Zu klären** | Zahlungen *nur bei SumUp* oder *nur im Portal*, unten die Jahre, in denen sie liegen |
+| **Zu klären** | Zahlungen *nur bei SumUp*, *nur im Portal* oder *bezahlt – zu klären*, unten die Jahre, in denen sie liegen |
 
 ## Funktionen im Einzelnen
 
@@ -63,6 +63,7 @@ Die Auswertung liest nur, was im Portal gespeichert ist. SumUp wird dabei nicht 
 - **Theke** in den Diagrammen sind Thekenbelege mit Zahlart *Karte* oder *PayPal*, zu denen es keine SumUp-Zahlung gibt. Hat der Kartenleser die Zahlung erfasst, steht sie unter **SumUp** und unter **Wofür** bei **Theke**.
 - **SumUp** in **Jahre im Vergleich**: *vollständig* = ab dem 01.01. gespeichert, *teilweise* = erst ab einem Tag im Jahr, *keine* = nichts gespeichert. Vor dem ersten gespeicherten Tag wird nicht gegen SumUp abgeglichen; diese Zahlungen gelten als *nicht geprüft* und zählen weder in die Zuordnungsquote noch unter **Zu klären**.
 - Erstattungen von SumUp sind wie in **Zahlungen** ein Klärfall (*nur bei SumUp*), zählen aber nicht in die Zuordnungsquote.
+- Ein Thekenbeleg, dessen Kartenzahlung vermutlich an einem Nachbartag steht (gleicher Betrag, höchstens drei Tage Abstand), zählt als Klärfall, aber nicht noch einmal als Eingang.
 - Bargeld und Banküberweisungen stehen nicht hier, sondern in **Einnahmen und Ausgaben** und in den **FI-Belegen**.
 
 ## Wenn etwas nicht klappt

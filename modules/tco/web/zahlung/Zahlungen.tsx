@@ -26,13 +26,15 @@ import { OnlineZahlungenListe, VorkasseListe } from './OnlineListen';
  * Reiter (?tab): „Alle Zahlungen“, „Vorkasse Halle“ (vorkasse) und „Online-Zahlungen“ (online, ?stand=KLAEREN filtert) – siehe OnlineListen.tsx.
  * Aufruf mit ?von&bis&quelle&abgleich (z. B. aus der Zahlungsauswertung) setzt Zeitraum und Filter vor.
  */
-type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE' | 'TERMINAL';
+type Abgleich = 'ZUGEORDNET' | 'NUR_SUMUP' | 'NUR_PORTAL' | 'BESTAETIGT' | 'UNGEPRUEFT' | 'OHNE' | 'TERMINAL' | 'KLAEREN';
 interface Zeile {
   id: string; quelle: 'SUMUP' | 'PAYPAL' | 'THEKE'; quelle_text: string; zeitpunkt: string | null; tag: string | null;
   art_text: string; weg_text: string; karte: string | null; benutzer: string | null; betrag: number; status: string; status_text: string;
   code: string | null; wofuer: string | null; beleg: string | null; fi: string | null; abgleich: Abgleich; abgleich_text: string; hinweis: string | null;
   /** SumUp-Gebühr und Tag der Auszahlung aufs Bankkonto – leer, solange SumUp nicht ausgezahlt hat */
   gebuehr: number | null; ausgezahlt: string | null;
+  /** Thekenbeleg, dessen Kartenzahlung an einem Nachbartag steht – zählt nicht in der Summe */
+  doppelt?: boolean;
 }
 interface Daten {
   von: string; bis: string; sumup: boolean; eingerichtet: boolean; hinweis: string | null; zeilen: Zeile[];
@@ -43,7 +45,7 @@ interface Auswahl extends Record<string, unknown> { quelle: string; abgleich: st
 const LEER: Auswahl = { quelle: '', abgleich: '', nurErfolgreich: true };
 
 const ABGLEICH_STATE: Record<Abgleich, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = {
-  ZUGEORDNET: 'Positive', BESTAETIGT: 'Positive', NUR_SUMUP: 'Critical', NUR_PORTAL: 'Negative', UNGEPRUEFT: 'Information', OHNE: 'None', TERMINAL: 'Positive',
+  ZUGEORDNET: 'Positive', BESTAETIGT: 'Positive', NUR_SUMUP: 'Critical', NUR_PORTAL: 'Negative', UNGEPRUEFT: 'Information', OHNE: 'None', TERMINAL: 'Positive', KLAEREN: 'Critical',
 };
 const STATUS_STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information'> = { SUCCESSFUL: 'Positive', FAILED: 'Negative', CANCELLED: 'None', PENDING: 'Information' };
 const isoTag = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -51,7 +53,7 @@ const zeitText = (z: Zeile) => {
   if (z.zeitpunkt) return new Date(z.zeitpunkt).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
   return z.tag ? new Date(`${z.tag}T12:00:00`).toLocaleDateString('de-DE', { dateStyle: 'medium' }) : '–';
 };
-const OFFENE: Abgleich[] = ['NUR_SUMUP', 'NUR_PORTAL'];
+const OFFENE: Abgleich[] = ['NUR_SUMUP', 'NUR_PORTAL', 'KLAEREN'];
 
 type Reiter = 'alle' | 'vorkasse' | 'online';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -80,7 +82,7 @@ export function Zahlungen() {
     (!a.quelle || z.quelle === a.quelle)
     && (!a.abgleich || (a.abgleich === 'OFFEN' ? OFFENE.includes(z.abgleich) : z.abgleich === a.abgleich))
     && (!a.nurErfolgreich || z.status === 'SUCCESSFUL')), [data, a]);
-  const summe = Math.round(zeilen.filter((z) => z.status === 'SUCCESSFUL').reduce((s, z) => s + z.betrag, 0) * 100) / 100;
+  const summe = Math.round(zeilen.filter((z) => z.status === 'SUCCESSFUL' && !z.doppelt).reduce((s, z) => s + z.betrag, 0) * 100) / 100;
 
   const anzeigen = () => (abruf.von === zeit.von && abruf.bis === zeit.bis ? reload() : setAbruf(zeit));
   async function abholen() {
@@ -197,6 +199,7 @@ export function Zahlungen() {
             {data.abholung ? <>Zuletzt von SumUp abgeholt: {new Date(data.abholung.am).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' })}{data.abholung.von ? ` (${data.abholung.von})` : ''}. Der Job holt stündlich nach. </> : null}
             <b>Zugeordnet</b>: zur Zahlung gibt es den Beleg im Portal. <b>Nur bei SumUp</b>: bei SumUp bezahlt, im Portal kein Beleg (z. B. am Kartenleser
             kassiert, aber nicht in der Theke erfasst). <b>Nur im Portal</b>: im Portal als Karte kassiert, bei SumUp keine Zahlung gleichen Betrags am selben Tag.
+            <b>Bezahlt – zu klären</b>: online bezahlt, aber noch nicht verbucht – im Reiter „Online-Zahlungen“ klären.
             <b>Gebühr</b> und <b>Ausgezahlt</b> kommen aus den SumUp-Auszahlungen, sobald SumUp die Zahlung aufs Bankkonto überwiesen hat.
             {can('tco.onlinezahlung:admin') && <> Einrichten: <Link onClick={() => window.location.assign(einstellungLink('tco', 'onlinezahlung'))}>Einstellungen → Online-Zahlung</Link>.</>}
           </div>
