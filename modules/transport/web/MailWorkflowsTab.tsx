@@ -36,7 +36,8 @@ interface Eingang {
   firmierungAktion?: 'markieren' | 'entwurf';
   fruehereFirmierungen?: Firmierung[];
 }
-interface Postfach { adresse: string; bezeichnung: string }
+/** nurAbsender: Domains/Adressen, die der Posteingang von diesem Postfach zeigt (leer = alle); beim Tippen der rohe Text als ein Eintrag */
+interface Postfach { adresse: string; bezeichnung: string; nurAbsender?: string[] }
 interface Firmierung { name: string; ustid: string }
 /** je Dokumentart: Vorauswahl, Modus, festes Absender-Postfach und BCC (BCC nur bei Rechnung angeboten; Funktion transport.versand.rechnung) */
 interface ArtEinstellung { vorauswahl: boolean; modus: 'entwurf' | 'senden'; absender: string; bcc: string }
@@ -45,6 +46,7 @@ interface Datev { an: string; absender: string; modus: 'entwurf' | 'senden' }
 interface Einstellungen { eingang: Eingang; versand: Record<Art, ArtEinstellung>; datev?: Datev }
 
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+const absenderOk = (l: string[] = []) => l.join(',').split(/[,;\s]+/).filter(Boolean).every((a) => /^([^\s@]*@)?[^\s@]+\.[^\s@]+$/.test(a));
 const adressenOk = (s: string) => s.split(/[,;\s]+/).filter(Boolean).every((a) => EMAIL_RE.test(a));
 
 const ARTEN: { art: Art; text: string }[] = [
@@ -90,7 +92,7 @@ export function MailWorkflowsTab() {
   const postfaecher = e.eingang.postfaecher ?? [];
   const setPostfaecher = (l: Postfach[]) => setE({ ...e, eingang: { ...e.eingang, postfaecher: l } });
   const postfachOk = (p: Postfach) => EMAIL_RE.test(p.adresse.trim());
-  const postfaecherOk = postfaecher.every(postfachOk)
+  const postfaecherOk = postfaecher.every((p) => postfachOk(p) && absenderOk(p.nurAbsender))
     && new Set(postfaecher.map((p) => p.adresse.trim().toLowerCase())).size === postfaecher.length;
   const firmierungen = e.eingang.fruehereFirmierungen ?? [];
   const setFirmierungen = (l: Firmierung[]) => setE({ ...e, eingang: { ...e.eingang, fruehereFirmierungen: l } });
@@ -164,11 +166,17 @@ export function MailWorkflowsTab() {
                          onInput={(x) => setPostfaecher(postfaecher.map((q, j) => (j === i ? { ...q, bezeichnung: x.target.value } : q)))} />
                   {!ro && <Button design="Transparent" icon="delete" tooltip="Postfach entfernen" accessibleName={`Postfach ${i + 1} entfernen`}
                                   onClick={() => setPostfaecher(postfaecher.filter((_, j) => j !== i))} />}
+                  <Label style={{ flex: '1 1 100%' }}>Nur diese Absender anzeigen (leer = alle)</Label>
+                  <Input style={{ flex: '1 1 100%' }} value={(p.nurAbsender ?? []).join(', ')} readonly={ro} placeholder="z. B. kunde.de, info@holz.de"
+                         accessibleName={`Nur diese Absender anzeigen, Postfach ${i + 1}`} valueState={absenderOk(p.nurAbsender) ? 'None' : 'Negative'} data-kein-autofill
+                         onInput={(x) => setPostfaecher(postfaecher.map((q, j) => (j === i ? { ...q, nurAbsender: [x.target.value] } : q)))} />
                 </FlexBox>
               ))}
-              {!ro && <div><Button icon="add" onClick={() => setPostfaecher([...postfaecher, { adresse: '', bezeichnung: '' }])}>Postfach hinzufügen</Button></div>}
+              {!ro && <div><Button icon="add" onClick={() => setPostfaecher([...postfaecher, { adresse: '', bezeichnung: '', nurAbsender: [] }])}>Postfach hinzufügen</Button></div>}
               <Text className="portal-muted" style={{ fontSize: 'var(--sapFontSmallSize)' }}>
-                Z. B. info@… und buchhaltung@… – im Posteingang steht bei jeder E-Mail, in welchem Postfach sie ankam, und es lässt sich danach filtern.
+                Z. B. info@… und buchhaltung@… – im Posteingang steht bei jeder E-Mail, in welchem Postfach sie ankam, und es lässt sich danach filtern.{' '}
+                <b>Nur diese Absender anzeigen:</b> „Zu prüfen“ zeigt von diesem Postfach dann nur E-Mails dieser Domains oder Adressen. Alle anderen
+                bleiben erhalten und lassen sich im Posteingang mit einem Klick einblenden.{' '}
                 Abgerufen werden die Postfächer, die im n8n-Workflow „Euroflex Maileingang“ unter POSTFAECHER stehen.
               </Text>
             </FlexBox>

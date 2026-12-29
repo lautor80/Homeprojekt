@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  OHNE_ADRESSE, OHNE_POSTFACH, absenderBaum, absenderFiltern, adresseVon, domainVon, filterGueltig, gleicherFilter, postfachBaum,
+  OHNE_ADRESSE, OHNE_POSTFACH, absenderBaum, absenderFiltern, absenderSuchen, adresseVon, domainVon, filterGueltig, gleicherFilter, postfachBaum,
 } from '../../modules/transport/web/eingang/absenderbaum.js';
 
 const INFO = 'info@eigen-firma.example';
@@ -71,4 +71,12 @@ test('Filtern nach Postfach, Domain und Adresse, ungültiger Filter', () => {
   assert.equal(filterGueltig(b, { domain: 'gibts-nicht.example' }), false);
   assert.equal(gleicherFilter(null, {}), true);
   assert.equal(gleicherFilter({ postfach: INFO }, { postfach: INFO, domain: 'x' }), false);
+});
+
+test('Absender suchen: jedes Wort in Name oder Adresse, leer = alle', () => {
+  const zeilen = [{ von: 'dispo@kunde.example', von_name: 'Eva Muster' }, { von: 'info@Holz.example', von_name: null }];
+  assert.equal(absenderSuchen(zeilen, '  ').length, 2);
+  assert.deepEqual(absenderSuchen(zeilen, 'MUSTER kunde'), [zeilen[0]]);
+  assert.deepEqual(absenderSuchen(zeilen, '@holz'), [zeilen[1]]);
+  assert.deepEqual(absenderSuchen(zeilen, 'muster holz'), []);
 });

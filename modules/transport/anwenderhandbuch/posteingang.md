@@ -4,7 +4,7 @@ teil: 3
 reihenfolge: 10
 apps: /transport/posteingang
 fuer: Disposition und Buchhaltung
-stand: 2026-12-26
+stand: 2026-12-29
 ---
 Im Posteingang landen die E-Mails aus den Outlook-Postfächern von Euroflex samt Anhängen – Ablieferbelege, CMR, Rechnungen der Unternehmer, Bestellungen der Kunden. Das Portal schlägt zu jeder E-Mail den passenden Auftrag vor; du prüfst den Vorschlag und legst die Dateien am Auftrag ab. **Nichts wird automatisch abgelegt.**
 
@@ -19,7 +19,7 @@ Du findest die App im Menü unter **Euroflex → Posteingang**.
 | Kopf rechts | **Liste neu laden** (Pfeilkreis), **Posteingang abrufen**, **Hilfe** |
 | Reiter | **Posteingang** (vormerken und gesammelt übergeben) und **Prüfliste** (einzeln ablegen, auch Abgelegtes und Ignoriertes) |
 | Leiste | Status **Zu prüfen**, **Fehler** (im Reiter Prüfliste zusätzlich **Abgelegt**, **Ignoriert**), Auswahl des Postfachs, **Letzter Abruf** |
-| links | **Absender**-Baum (Postfach → Domain → Adresse) und die Liste der E-Mails |
+| links | **Absender suchen**, **Absender**-Baum (Postfach → Domain → Adresse) und die Liste der E-Mails |
 | rechts | die gewählte E-Mail: Anhänge, Absender, Zuordnung, Text, Knöpfe |
 
 ## Wie E-Mails hereinkommen
@@ -38,11 +38,13 @@ Portal: legt Dateien im Auftragsordner (Unterordner Eingang) oder in Paperless a
 
 ## E-Mails finden
 
-![Absenderbaum mit Postfach, Domain und Absenderadresse, darunter die gefilterte Liste (Testdaten)](bilder/eingang-absender.png)
+![Suchfeld für Absender, Zeile zu ausgeblendeten Absendern, Absenderbaum und die gefilterte Liste (Testdaten)](bilder/eingang-absender.png)
 
 - **Status**: **Zu prüfen** sind die offenen E-Mails, **Fehler** die, bei denen etwas schiefging (Hinweis in der E-Mail). Die Zahl in Klammern ist die Anzahl.
 - **Postfach** (nur bei mehreren Eingangspostfächern): **Alle Postfächer** oder eines, z. B. „Buchhaltung“.
 - **Absender**: Ein Klick auf ein Postfach, eine Domain oder eine Adresse filtert die Liste; **Filter aufheben** zeigt wieder alle. Die Zahl rechts nennt die E-Mails.
+- **Absender suchen**: Das Feld über dem Baum findet Name oder E-Mail-Adresse, sofort beim Tippen; das **x** leert es. Gesucht wird in den angezeigten E-Mails.
+- **Weitere Absender**: Ist für ein Postfach festgelegt, welche Absender gezeigt werden (z. B. nur die Hauptauftraggeber), nennt eine Zeile die übrigen E-Mails, zum Beispiel „3 E-Mails weiterer Absender ausgeblendet, davon 1 mit Auftragsvorschlag“. **Einblenden** zeigt sie, **Ausblenden** nimmt sie wieder weg. Sie werden nicht gelöscht. Vorgemerkte E-Mails und E-Mails unter **Fehler** sind immer zu sehen. Schau ab und zu hinein: Auch ein Ablieferbeleg kann darunter sein. Die Liste pflegst du unter [Einrichtung](kapitel:transport-einrichtung).
 - In der Liste steht je E-Mail Absender, Zeit, Betreff, der **Trefferwert** (z. B. „Vorschlag 2026_0153 · 85“ grün = sicher, orange = unsicher, „3 Kandidaten“, „kein Treffer“), ggf. **Vorgemerkt**, **Alte Firmierung** oder **Empfänger prüfen** und die Anzahl der Anhänge.
 
 ## Die E-Mail prüfen
