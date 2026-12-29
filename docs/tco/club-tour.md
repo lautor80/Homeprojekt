@@ -26,17 +26,17 @@ Recht *Club-Tour spielen* einschalten.
 | Anlegen | 17 Werte in drei Gruppen (Technik, Körper, Kopf), jeder ab 8. Zum Start gibt es 40 Punkte; eine Stufe kostet 1 (bis 11), 2 (12–15) oder 3 (ab 16). Was übrig bleibt, sind freie Trainingspunkte. Höchstens drei Züge, keine Skills. Später ändert der Spieler nur noch **Name und Aussehen**. |
 | Steigern, Skills | mit Trainingspunkten: Wert um eine Stufe (Preis wie oben, höchstens 20) oder ein Knoten des Skill-Baums (sechs Äste, Knoten nur nach einem Vorgänger). |
 | Trainingspunkte | Übung im Reiter „Training“ (Tennissimulator) mit mindestens 2 Sternen = 1 Punkt (Zug „Trainingsfleißig“ oder Coach Bodo Ballgefühl: ab 1 Stern); je Übung höchstens einer pro Tag, **höchstens 6 je Woche** (mit Coach Tessa Treffpunkt 7). Zug „Ehrgeizig“: der letzte Punkt der Woche zählt doppelt. Dazu echtes Tennis (unten). |
-| Turnier der Woche | Kategorie (250, 500, 1000, 2000) und Name stehen im festen Kalender (`turnierDerWoche`). **Anmeldung bis Montag 20:00** (Europe/Berlin). |
+| Turnier der Woche | Kategorie (250, 500, 1000, 2000) und Name stehen im festen Kalender (`turnierDerWoche`). Die Namen lehnen sich an die ATP-Tour an, mit Orten aus der Gegend (keine echten Turnier- oder Markennamen). Ein schon angelegtes Turnier behält seinen Namen. **Anmeldung bis Montag 20:00** (Europe/Berlin). |
 | Auslosung | Feld 8, 16 oder 32 (höchstens 32 Meldungen). Freie Plätze füllen **Computergegner** – jede Woche andere, je Kategorie stärker. Gesetzt wird das beste Viertel der Rangliste (nur wer Punkte hat), der Rest wird zugelost. Auch ohne Meldung findet das Turnier statt (acht Computergegner), damit die Rangliste lebt. |
 | Runden | abends 20:00: Feld 8 Donnerstag, Samstag, Sonntag; Feld 16 Dienstag, Donnerstag, Samstag, Sonntag; Feld 32 Dienstag bis Donnerstag, Samstag, Sonntag. Das Finale ist immer am Sonntag. |
-| Matchplan | bei der Anmeldung gewählt, änderbar bis zum Beginn der eigenen nächsten Runde. |
+| Matchplan | bei der Anmeldung gewählt, änderbar bis zum Beginn der eigenen nächsten Runde. Wie viel er bringt, hängt vom Gegner ab (Abschnitt „Matchpläne“). |
 | Spiel | Hartplatz, zwei Gewinnsätze mit Match-Tiebreak. Ab dem Termin gilt das Spiel **30 Minuten als „läuft“** (live wird in doppeltem Tempo nachgespielt): Wer es öffnet, sieht es nachgespielt; Ergebnis, Sieger und der Platz in der nächsten Runde stehen im Tableau, in Bilanz und Rangliste erst danach. |
 | Kraft und Form | jede Runde kostet Kraft (Länge des Spiels, Ausdauer), jeder Tag bringt Kraft zurück (Erholung); ein Sieg hebt die Form, eine Niederlage senkt sie. Beides fließt in das Profil ein, mit dem gerechnet wird. |
 | Punkte | nach ATP-Muster je Kategorie (`PUNKTE`): Wer in der ersten Runde verliert, bekommt 0 Punkte, das Turnier zählt trotzdem. |
 | Rangliste | Summe der **besten 18 Ergebnisse der letzten 52 Wochen**, mit Platz der Vorwoche. Computergegner stehen mit drin (Mitglied „CPU“). Einen Platz hat, wer in dieser Zeit mindestens ein Turnier gespielt hat. |
 | Gegnerprofil | Stärke in Sternen, Achsen, Stärken und Schwächen, Rang, Bilanz und letzte Turnierspiele jedes Teilnehmers, dazu der Vergleich mit dem eigenen Spieler (Abschnitt „Gegnerprofil“). Matchplan, Kraft und Form bleiben geheim. |
 | Taktikwechsel | während das eigene Spiel „läuft“, darf der Spieler **bis zu 3-mal** (mit Coach Viktor Variante 4-mal) den Matchplan wechseln. Der Wechsel gilt ab dem nächsten Spiel (Game) nach der Stelle, an der die Live-Übertragung gerade ist; diese Stelle bestimmt der Server. Das Spiel wird neu gerechnet – bis zur Wechselstelle verläuft es wie zuvor. Nicht mehr möglich, wenn das Match an der Live-Stelle zu Ende oder im letzten Spiel ist. Der Matchplan der Meldung (für die nächsten Runden) bleibt, wie er ist. |
-| Motor-Version | beim Einfrieren wird `MOTOR_VERSION` gespeichert. Ein Spiel mit anderer (oder ohne) Version wird nicht nachgespielt, sondern zeigt nur das gespeicherte Ergebnis. |
+| Motor-Version | beim Einfrieren wird `MOTOR_VERSION` gespeichert. Ein Spiel mit anderer (oder ohne) Version wird nicht nachgespielt, sondern zeigt nur das gespeicherte Ergebnis. Version 3 (Dezember 2026): ausgeglichene Matchpläne. |
 | Echtes Tennis | bringt Trainingspunkte und Form – siehe „Echtes Tennis“. Die echte LK ist **nicht** die Grundstärke des Tour-Spielers. |
 | Coach | einer von zehn (Abschnitt „Coaches“): Steigern in seinem Spezialgebiet kostet 1 Punkt weniger (mindestens 1), dazu eine kleine Nebenwirkung. Drei sind von Anfang an frei, sieben schalten Erfolge frei. Wechsel frühestens nach 28 Tagen. Ohne Wahl kein Rabatt. |
 | Ein Profil | Die Figur im Reiter „Training“ ist der Tour-Spieler (Abschnitt „Ein Profil“); ein zweites Profil gibt es nicht. |
@@ -100,6 +100,7 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 | `modules/tco/web/tennis/tour/geschlecht.ts` | Wörter für Spielerin und Spieler an einer Stelle: `istFrau`, `spielerWort`, `meinSpieler`, `handName`, `stilName` |
 | `modules/tco/web/tennis/szene/figur.ts` | 3D-Figur: `farbenAus(Aussehen)`; lädt über `figurLader.ts` ein Modell je Spielerin oder Spieler (Körper, Oberteil, Unterteil, Frisur als eigene Dateien unter `web/public/tennis/figuren/`), Hautton, Haar- und Outfitfarben werden beim Laden eingefärbt; Laufen, Stehen und Jubeln stammen aus Bewegungsaufnahmen, die Schläge werden auf dem Skelett errechnet. Dateien neu erzeugen: `scripts/tennis-figuren/README.md` |
 | `modules/tco/web/tennis/tour/duell.ts` | ein Spiel zweier Profile: `ausspielen(DuellOpt)` – das Ergebnis hängt nur von den Eingaben ab |
+| `modules/tco/web/tennis/tour/plan.ts` | wie gut ein Matchplan zum Gegner passt (`planPassung`, `planBonus`) und der Tipp daraus (`planTipp`) |
 | `modules/tco/server/tour/regeln.ts` | Rechte, Berliner Uhr (Meldeschluss, Termine, Woche), Prüfung von Tour-Spieler und Name |
 | `modules/tco/server/tour/spieler.ts` | anlegen, Name/Aussehen, steigern (mit Coach-Rabatt), Skill, Trainingspunkte, Coach wählen (`trainerWaehlen`, `coachStand`), Erfolge, freie Outfits und Kopfbedeckungen (Prüfung beim Speichern), Tassen (`tassenLesen`) |
 | `modules/tco/server/tour/ablauf.ts` | Turniere anlegen, Kraft erholen, auslosen, Spiele einfrieren und rechnen, Sieger weitertragen, Punkte; Taktikwechsel (`planWechseln`); `lauf()` und `anstossen()` |
@@ -228,6 +229,40 @@ Turnier über `gebucht`). Die Trainingspunkte vergibt `forderungenWerten` unter 
 Status `angenommen`; danach lehnt `abschliessen` ein Neurechnen ab. Die Grenzen prüft der Server beim Fordern und noch
 einmal beim Annehmen (beide Tour-Spieler werden dafür gesperrt); zusätzlich sichern zwei eindeutige Indizes das Paar ab.
 
+## Matchpläne
+
+Ein Matchplan wirkt an zwei Stellen:
+
+1. **Schlagwahl** (`gegnerWahl` in `logik/taktik.ts`): Jeder Plan bevorzugt seine Schläge. Für alle Pläne gleich zählt, wie sicher der
+   Ball ins Feld kommt. Bis Motor-Version 2 galt das nur für „Sicher von hinten“, deshalb gewann dieser Plan fast immer. „Druck auf die
+   Rückhand“ richtet sich danach, ob der Gegner den Ball mit der Rückhand trifft (vorher zählte die Feldseite, und zwar die falsche).
+2. **Passung** (`planPassung` in `tour/plan.ts`): −1 bis +1, mal 3 LK-Stufen besser oder schlechter (`planBonus`, angewandt in `Duell`).
+   Dazu ein fester Ausgleich je Plan (`AUSGLEICH`), damit ohne Anlass alle ungefähr gleich viel wert sind.
+
+| Plan | passt | passt nicht |
+| --- | --- | --- |
+| Sicher von hinten | gegen Draufgänger | gegen Konterspieler |
+| Druck auf die Rückhand | Rückhand des Gegners schwächer als die Vorhand | Rückhand stärker als die Vorhand |
+| Ans Netz | eigenes Netzspiel über dem eigenen Schnitt, gegen Konterspieler | eigenes Netzspiel unter dem Schnitt |
+| Tempo machen | Laufarbeit des Gegners unter dessen Schnitt | Laufarbeit über dem Schnitt |
+| Tempo rausnehmen | gegen Topspin-Spieler | gegen Slice-Künstler |
+
+**Tipp** (`planTipp`): der Plan mit der höchsten Passung. Liegt sie unter 0,25, heißt der Rat „Sicher von hinten“ ohne klaren Vorteil. Gerechnet
+wird mit ausgeruhten Profilen ohne Form, damit der Tipp nichts Geheimes verrät. Weil Tipp und Spiel dieselbe Rechnung nutzen, dürfen sie nicht
+getrennt geändert werden; jede Änderung braucht eine neue `MOTOR_VERSION`.
+
+**Messung** (29.12.2026, Motor-Version 3): eigener Anteil der Punkte in Prozent, beide Spieler LK 14, Gegner mit „Sicher von hinten“, 34 bis 84
+Tiebreaks je Feld, Zufallsfehler rund ±2. Fett: der Plan, den der Tipp nennt. Nach Änderungen an der Schlagwahl neu messen.
+
+| Begegnung | Sicher | Rückhand | Netz | Tempo machen | Tempo raus |
+| --- | --- | --- | --- | --- | --- |
+| beide gleich, kein Anlass | 48 | 51 | 50 | 48 | 54 |
+| Gegner ist Draufgänger | **64** | 55 | 56 | 55 | 54 |
+| Gegner: Vorhand +1, Rückhand −1,5 | 52 | **65** | 54 | 50 | 50 |
+| eigenes Netz +1,5 gegen Konterspieler | 47 | 47 | **60** | 48 | 58 |
+| Gegner: Laufarbeit −1,5 | 50 | 51 | 57 | **62** | 58 |
+| Gegner ist Topspin-Spieler | 51 | 51 | 49 | 48 | **59** |
+
 ## Gegnerprofil
 
 `GET /tour/profil/:wer` (`profil.ts`), Kennung wie in der Rangliste: `s<Nummer>` für Tour-Spieler, `c<Name>` für Computergegner.
@@ -239,7 +274,7 @@ Geöffnet aus der Rangliste, der Teilnehmerliste eines Turniers und „Dein näc
 - **Nichts vorab verraten:** Ergebnisse, Bilanz und Formkurve (`kurven` in `rangliste.ts`) zählen erst, wenn das Spiel im Tableau entschieden ist.
   Kraft und Form fehlen, weil schon das Rechnen sie bucht; der Matchplan bleibt immer geheim.
 - **Vergleich** (`vergleich`): Achsen und Sterne des eigenen Spielers und alle Spiele gegeneinander. Forderungsspiele stehen nur hier, also nur für die
-  beiden Beteiligten.
+  beiden Beteiligten. Dazu `tipp: { plan, grund, klar, coach }`, der Tipp zum Matchplan.
 - **Teilnehmerliste:** `GET /tour/turnier/:id` liefert `teilnehmer` mit Sternen und Formkurve, vor der Auslosung die Gemeldeten (ohne Matchplan).
 
 ## Job

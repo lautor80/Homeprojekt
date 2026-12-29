@@ -2,6 +2,7 @@ import { api } from '@core/api';
 import type { PlanId, StilId } from '../logik/spieler';
 import { TCO } from '../../util';
 import type { DuellErgebnis, DuellOpt } from './duell';
+import type { PlanTipp } from './plan';
 import type { Tasse } from './kollektion';
 import type { Achse, Aussehen, CoachId, Erfolge, Kategorie, TourSpieler, TrainerId, WertId, ZugId } from './regeln';
 
@@ -36,8 +37,8 @@ export interface SpielerProfil {
   rang: number | null; punkte: number; turniere: number; titel: number; bilanz: [number, number]; /** neueste zuerst */ spiele: ProfilSpiel[];
   /** eigener Tour-Spieler daneben; null ohne eigenen Spieler und beim eigenen Profil */ vergleich: ProfilVergleich | null;
 }
-/** Achsen und Sterne des eigenen Spielers, Spiele gegeneinander (aus eigener Sicht, mit Forderungsspielen) */
-export interface ProfilVergleich { name: string; sterne: number; achsen: Achse[]; bilanz: [number, number]; spiele: ProfilSpiel[] }
+/** Achsen und Sterne des eigenen Spielers, Spiele gegeneinander (aus eigener Sicht, mit Forderungsspielen), Tipp zum Matchplan */
+export interface ProfilVergleich { name: string; sterne: number; achsen: Achse[]; bilanz: [number, number]; spiele: ProfilSpiel[]; tipp: PlanTipp & { coach: string | null } }
 export interface SpielVoll {
   id: string; turnier: TurnierKurz; runde: number; termin: string; status: SpielStatus; namen: [string, string];
   aussehen: [Aussehen | null, Aussehen | null]; /** erst ab Spielbeginn */ duell: DuellOpt | null; ergebnis: DuellErgebnis | null;
