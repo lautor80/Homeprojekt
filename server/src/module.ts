@@ -54,6 +54,12 @@ export interface ServerModule {
    * erscheint in „Hilfe und Videos“ und am Knopf „Hilfe“ der Apps. marke = Name, Farbe und Logo für den Ausdruck als PDF.
    */
   anwenderhandbuch?: { verzeichnis: string; marke?: () => Promise<import('./lib/handbuch-pdf.js').Marke> };
+  /**
+   * Umzug des Moduls in ein eigenes Portal (server/src/uebernahme.ts): Dazu gehören neben dem Schema auch Einträge der Basis.
+   * Was sich aus der Modul-Id ergibt (Anbindungen, Funktionen, Varianten …), steht dort; hier nur, was anders heißt:
+   * Name für die Oberfläche, Präfixe der Nummernkreise und der Name der Anwendung im E-Mail-Protokoll.
+   */
+  umzug?: { name: string; nummernkreise: string[]; mailAnwendungen: string[] };
   /** Absoluter Pfad zum Ordner mit *.sql-Migrationen (alphabetisch ausgeführt). */
   migrationsDir?: string;
   /** Registriert die Routen. Prefix /api/m/<id> wird automatisch gesetzt. */

@@ -12,18 +12,19 @@ import { BusinessError } from './errors.js';
  * Es läuft immer höchstens eine Sicherung gleichzeitig; fertige Aufträge bleiben 30 Minuten abrufbar.
  */
 
-export type Phase = 'start' | 'lesen' | 'packen' | 'speichern' | 'hochladen' | 'dateien' | 'pruefen' | 'aufraeumen' | 'fertig' | 'fehler';
+export type Phase = 'start' | 'lesen' | 'packen' | 'speichern' | 'hochladen' | 'dateien' | 'pruefen' | 'aufraeumen' | 'holen' | 'einspielen' | 'fertig' | 'fehler';
 const PHASE_TEXT: Record<Phase, string> = {
   start: 'Wird vorbereitet …', lesen: 'Daten werden gelesen', packen: 'Datei wird gepackt', speichern: 'Datei wird gespeichert',
-  hochladen: 'Upload in die Nextcloud', dateien: 'Dateien werden einzeln in die Nextcloud übertragen', pruefen: 'Übertragung wird geprüft', aufraeumen: 'Alte Sicherungen werden aufgeräumt', fertig: 'Fertig', fehler: 'Fehler',
+  hochladen: 'Upload in die Nextcloud', dateien: 'Dateien werden einzeln in die Nextcloud übertragen', pruefen: 'Übertragung wird geprüft', aufraeumen: 'Alte Sicherungen werden aufgeräumt',
+  holen: 'Daten werden aus der Nextcloud geholt', einspielen: 'Daten werden eingespielt', fertig: 'Fertig', fehler: 'Fehler',
 };
 const ANTEIL: Record<Phase, [number, number]> = {
-  start: [0, 0], lesen: [0, 85], packen: [85, 95], speichern: [95, 100], hochladen: [95, 97], dateien: [85, 97], pruefen: [97, 99], aufraeumen: [99, 100], fertig: [100, 100], fehler: [0, 0],
+  start: [0, 0], lesen: [0, 85], packen: [85, 95], speichern: [95, 100], hochladen: [95, 97], dateien: [85, 97], pruefen: [97, 99], aufraeumen: [99, 100], holen: [0, 70], einspielen: [70, 99], fertig: [100, 100], fehler: [0, 0],
 };
 
 export interface Job {
   id: string;
-  art: 'sicherung' | 'nextcloud';
+  art: 'sicherung' | 'nextcloud' | 'uebernahme';
   von: string;
   start: number;
   phase: Phase;

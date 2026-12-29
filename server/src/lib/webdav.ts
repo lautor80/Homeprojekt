@@ -1,5 +1,5 @@
 /**
- * Schlanker WebDAV-Client für die Nextcloud (Dateien hochladen, Ordner anlegen, auflisten, löschen).
+ * Schlanker WebDAV-Client für die Nextcloud (Dateien hoch- und herunterladen, Ordner anlegen, auflisten, löschen).
  * Basis: https://<server>/remote.php/dav/files/<benutzer>/ – wird aus der Nextcloud-Adresse abgeleitet,
  * eine vollständige WebDAV-Adresse (…/remote.php/…) wird unverändert übernommen.
  * Auch eine aus dem Browser kopierte Adresse der Dateien-App (…/index.php/apps/files/…?dir=…) wird auf die
@@ -103,6 +103,23 @@ export class WebDav {
         if (!(e instanceof WebDavFehler) || !VORUEBERGEHEND.has(e.status) || v >= versuche) throw e;
         await warten(this.pauseMs * v);
       }
+    }
+  }
+
+  /** Datei vollständig herunterladen */
+  async herunterladen(pfad: string): Promise<Buffer> {
+    for (let v = 1; ; v++) {
+      const r = await this.anfrage('GET', pfad);
+      if (r.status === 404) throw new WebDavFehler(`Die Datei ${pfad} gibt es in der Nextcloud nicht.`, 404);
+      if (r.ok) {
+        try { return Buffer.from(await r.arrayBuffer()); } catch (e) {
+          if (v >= 3) throw new WebDavFehler(`Download von ${segmente(pfad).pop()} abgebrochen: ${netzUrsache(e)}`, 0);
+        }
+      } else {
+        await r.body?.cancel().catch(() => undefined);
+        if (!VORUEBERGEHEND.has(r.status) || v >= 3) throw new WebDavFehler(`Download von ${segmente(pfad).pop()} fehlgeschlagen (HTTP ${r.status}).`, r.status);
+      }
+      await warten(this.pauseMs * v);
     }
   }
 

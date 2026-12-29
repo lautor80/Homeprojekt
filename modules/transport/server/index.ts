@@ -23,7 +23,7 @@ import { FX_DATEI, pdfPruefen, zugferdXml } from './zugferd.js';
 import { belegAblegen, belegeImHintergrund, versendeteBelege } from './archiv.js';
 import { DATEITYPEN, dokumentAblegen, dubletteUebernehmen, endung, mimeTyp, paperlessFirma } from './dokumente.js';
 import { neuesteDokumente, sicherSuchen, volltextSuchen, zuKurz } from '../../../server/src/lib/paperless-volltext.js';
-import { adressenPruefen, euroflexMailSenden, mailInfo, TRANSPORT_VERBINDUNGEN, versandBereit, type VersandDatei } from './mailversand.js';
+import { adressenPruefen, ANWENDUNG, euroflexMailSenden, mailInfo, TRANSPORT_VERBINDUNGEN, versandBereit, type VersandDatei } from './mailversand.js';
 import { TRANSPORT_FUNKTIONEN } from './funktionen.js';
 import { mailworkflowRoutes, P_MW, versandRegeln, workflowEinstellungen } from './mailworkflows.js';
 import { eingangRoutes } from './eingang/routes.js';
@@ -1332,6 +1332,8 @@ const mod: ServerModule = {
     { bereich: 'Euroflex', app: 'Einstellungen', tabellen: ['firma', 'mailtexte', 'workflow_einstellungen'] },
   ],
   paperlessKontexte: TRANSPORT_KONTEXTE,
+  // Umzug in ein eigenes Portal: Nummernkreise TRANSPORT_AUFTRAG/_RECHNUNG und E-Mail-Protokoll „Euroflex“ gehören dazu
+  umzug: { name: 'Euroflex', nummernkreise: ['TRANSPORT_'], mailAnwendungen: [ANWENDUNG] },
   verbindungen: TRANSPORT_VERBINDUNGEN,
   funktionen: TRANSPORT_FUNKTIONEN,
   // Arbeitsvorrat (#232, V1): Block „Euroflex“ auf der Startseite – zeigt die Hinweise, die mit modul 'transport' gemeldet werden
