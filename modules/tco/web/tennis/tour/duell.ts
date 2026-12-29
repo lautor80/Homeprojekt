@@ -3,6 +3,7 @@ import { BELAEGE, zufall, type BelagId, type Seite } from '../logik/platz';
 import type { PlanId, Profil } from '../logik/spieler';
 import type { Umfeld } from '../logik/taktik';
 import { FORMATE, feld, neuerStand, punkt, type FormatId, type Stand } from '../logik/zaehlen';
+import { planBonus } from './plan';
 
 /**
  * Club-Tour – ein Spiel zweier Tour-Spieler, das der Computer nach den Matchplänen spielt. Der Verlauf hängt nur von
@@ -12,7 +13,7 @@ import { FORMATE, feld, neuerStand, punkt, type FormatId, type Stand } from '../
  * `version`: Fassung des Motors, mit der das Spiel gerechnet wurde. Stimmt sie nicht mit `MOTOR_VERSION` überein,
  * lässt sich das Spiel nicht mehr nachspielen (der Verlauf wäre ein anderer).
  */
-export const MOTOR_VERSION = 2;
+export const MOTOR_VERSION = 3;
 /** Sekunden Spielzeit zwischen dem Ende eines Punkts und dem Beginn des nächsten */
 export const PUNKT_PAUSE = 2.2;
 /** So viel besser (in LK-Stufen) spielt ein Spieler, solange sein Charakterzug greift */
@@ -65,13 +66,14 @@ export class Duell {
   /** laufende Nummer des aktuellen Spiels über alle Sätze (Tiebreak und Match-Tiebreak zählen als ein Spiel) */
   get spielNr(): number { return this.spielEnde.length; }
 
-  /** Greift ein Charakterzug? `nervenstark` im entscheidenden Satz, `kaempfer` bei Satzrückstand. Ohne Zufall. */
+  /** LK-Stufen dazu oder weg: Passt der Matchplan zum Gegner, greift ein Charakterzug? `nervenstark` im entscheidenden Satz, `kaempfer` bei Satzrückstand. Ohne Zufall. */
   private bonus(i: Seite): number {
     const p = this.basis[i], f = FORMATE[this.stand.format];
-    if (!p.nervenstark && !p.kaempfer) return 0;
+    const passt = p.plan ? planBonus(p.plan, p, this.basis[i === 0 ? 1 : 0]) : 0;
+    if (!p.nervenstark && !p.kaempfer) return passt;
     const s = [0, 1].map((w) => this.stand.saetze.filter((x) => x[w] > x[1 - w]).length);
     const entscheidend = f.saetze > 1 && s[0] === f.saetze - 1 && s[1] === f.saetze - 1;
-    return (p.nervenstark && entscheidend ? ZUG_BONUS : 0) + (p.kaempfer && s[i] < s[1 - i] ? ZUG_BONUS : 0);
+    return passt + (p.nervenstark && entscheidend ? ZUG_BONUS : 0) + (p.kaempfer && s[i] < s[1 - i] ? ZUG_BONUS : 0);
   }
   /** Nächsten Punkt beginnen: Taktikwechsel und Charakterzüge anwenden. `weiter` ruft das nach der Pause selbst. */
   neuerPunkt() {

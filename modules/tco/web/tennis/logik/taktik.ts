@@ -346,14 +346,16 @@ export function gegnerWahl(l: Lage, u: Umfeld, r: Zufall, nur?: (w: Wahl) => boo
       if (p.stil === 'slice') bonus += art === 'slice' ? 0.09 : art === 'stopp' ? 0.05 : 0;
     }
     if (l.aufschlag) bonus += (art === 'kick') === l.aufschlag.zweiter ? 0.05 : 0;
-    // Matchplan der Club-Tour: sicher, Druck auf die Rückhand, ans Netz, Tempo, Variation
+    // Matchplan der Club-Tour. Der erste Teil gilt für jeden Plan: Die Bewertung schaut nur einen Schlag voraus und
+    // unterschätzt deshalb, was ein Fehler kostet. Ohne ihn gewinnt immer der Plan mit den sichersten Bällen.
     if (p.plan && !l.aufschlag) {
-      const gegner = u.profile[l.schlaeger === 0 ? 1 : 0], rhSeite = (gegner.hand === 'links' ? 1 : -1) * (l.schlaeger === 0 ? 1 : -1);
-      if (p.plan === 'sicher') bonus += (art === 'topspin' ? 0.05 : art === 'druck' || art === 'stopp' ? -0.07 : 0) + 0.25 * (b.imFeld - 0.9);
-      if (p.plan === 'druckRH') bonus += Math.sign(b.wahl.ziel.x) === rhSeite && Math.abs(b.wahl.ziel.x) > 1.5 ? 0.06 : 0;
-      if (p.plan === 'netz' && vor) bonus += 0.1;
-      if (p.plan === 'tempo') bonus += art === 'druck' ? 0.07 : art === 'slice' || art === 'lob' ? -0.04 : 0;
-      if (p.plan === 'variation') bonus += art === 'slice' || art === 'stopp' ? 0.05 : 0;
+      const riskant = art === 'druck' || art === 'stopp';
+      bonus += 0.25 * (b.imFeld - 0.9);
+      if (p.plan === 'sicher') bonus += art === 'topspin' ? 0.05 : riskant ? -0.07 : 0;
+      if (p.plan === 'druckRH') bonus += (b.antwort?.schlag === 'RH' ? 0.06 : 0) + (riskant ? -0.07 : 0);
+      if (p.plan === 'netz') bonus += (vor ? 0.1 : 0) + (riskant ? -0.05 : 0);
+      if (p.plan === 'tempo') bonus += art === 'slice' || art === 'lob' ? -0.04 : 0;
+      if (p.plan === 'variation') bonus += art === 'slice' || art === 'stopp' ? 0.05 : art === 'druck' ? -0.05 : 0;
     }
     if (p.stil === 'netz' && vor) bonus += l.aufschlag ? 0.09 : 0.12;
     else if (vor && p.stil === 'konter') bonus -= 0.06;

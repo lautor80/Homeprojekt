@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BusyIndicator, Label, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Label, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { FARBE as DFARBE } from '@core/components/diagramm';
@@ -10,7 +10,7 @@ import { useCan } from '@core/session';
 import { KpiTile } from '../dashboard/KpiTile';
 import type { Kpi } from '../dashboard/typen';
 import { TCO, dat, eur } from '../util';
-import { HB_ART_TEXT, WT, type HbArt, type HbAuswertung, type HbVorhersage, type HbZelle } from '../../server/halle/auswertung-regeln';
+import { HB_ART_TEXT, WT, type HbArt, type HbAuswertung, type HbVorhersage, type HbZellBucher, type HbZelle } from '../../server/halle/auswertung-regeln';
 import '../dashboard/dashboard.css';
 import '../werte/werte.css';
 import './hallenauswertung.css';
@@ -105,8 +105,8 @@ function Ueberblick({ d, mass }: { d: Daten; mass: Mass }) {
   const dw = eurM ? delta(k.betrag, k.vorjahr.betrag) : delta(k.stunden, k.vorjahr.stunden);
   const kpis: Kpi[] = [
     kpi({
-      key: 'w', title: eurM ? 'Betrag bisher' : 'Gebuchte Stunden bisher', subtitle: 'ohne storniert/entfallen', value: eurM ? eur(k.betrag) : zahl(k.stunden), unit: eurM ? 'EUR' : 'Std',
-      delta: dw.text, trend: dw.trend, state: dw.state, details: `Vorjahr gleicher Stand: ${eurM ? `${eur(k.vorjahr.betrag)} EUR` : `${zahl(k.vorjahr.stunden)} Std`}`, icon: eurM ? 'money-bills' : 'time-entry-request',
+      key: 'w', title: eurM ? 'Betrag bisher' : 'Gebuchte Stunden bisher', subtitle: 'ohne storniert/entfallen', value: eurM ? eur(k.betrag) : zahl(k.stunden), unit: eurM ? '' : 'Std',
+      delta: dw.text, trend: dw.trend, state: dw.state, details: `Vorjahr gleicher Stand: ${eurM ? `${eur(k.vorjahr.betrag)}` : `${zahl(k.vorjahr.stunden)} Std`}`, icon: eurM ? 'money-bills' : 'time-entry-request',
     }),
     kpi({
       key: 'q', title: 'Auslastung', subtitle: 'belegt / buchbar (Platzverwaltung)', value: k.quote === null ? '–' : zahl(k.quote), unit: '%',
@@ -119,7 +119,7 @@ function Ueberblick({ d, mass }: { d: Daten; mass: Mass }) {
       details: k.stornoVorjahr === null ? 'Vorjahr ohne Einzelbuchungen' : `Vorjahr: ${zahl(k.stornoVorjahr)} %`, icon: 'cancel',
     }),
     kpi({
-      key: 'z', title: 'Schon gebucht', subtitle: 'nach heute bis Saisonende', value: eurM ? eur(k.zukunft.betrag) : zahl(k.zukunft.stunden), unit: eurM ? 'EUR' : 'Std',
+      key: 'z', title: 'Schon gebucht', subtitle: 'nach heute bis Saisonende', value: eurM ? eur(k.zukunft.betrag) : zahl(k.zukunft.stunden), unit: eurM ? '' : 'Std',
       details: 'Abos, Jugendtraining, feste Belegungen und Einzelbuchungen, die schon im Kalender stehen', icon: 'future',
     }),
   ];
@@ -177,7 +177,7 @@ function Ueberblick({ d, mass }: { d: Daten; mass: Mass }) {
                    tooltip={(i) => {
                      const w = wochen[i];
                      const teile = w.zukunft && !eurM ? ` (${ARTEN.filter((a) => w.arten[a]).map((a) => `${HB_ART_TEXT[a]}${a === 'EINZEL' ? ' bisher' : ''} ${zahl(w.arten[a]!)}`).join(', ')})` : '';
-                     return `${w.label} (ab ${dat(w.von)}): ${eurM ? `${eur(w.betrag)} EUR` : `${zahl(w.stunden)} Std`}${w.zukunft ? ` schon gebucht${teile}` : ''} · Vorjahr ${eurM ? `${eur(w.vorjahr.betrag)} EUR` : `${zahl(w.vorjahr.stunden)} Std`}`;
+                     return `${w.label} (ab ${dat(w.von)}): ${eurM ? `${eur(w.betrag)}` : `${zahl(w.stunden)} Std`}${w.zukunft ? ` schon gebucht${teile}` : ''} · Vorjahr ${eurM ? `${eur(w.vorjahr.betrag)}` : `${zahl(w.vorjahr.stunden)} Std`}`;
                    }} />
           <Text className="portal-muted portal-small">Gleiche Arten wie das Diagramm „Hallenbuchungen je Monat“ der Vereinsübersicht, dazu feste Belegungen (Training, Veranstaltung) aus der Platzverwaltung. Künftige Wochen zeigen Abo, Jugendtraining und feste Belegungen schon in ihrer Farbe; nur Einzelbuchungen sind blass, weil bis zum Spieltag noch welche dazukommen.</Text>
         </Section>
@@ -248,14 +248,19 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
         <Section title={feldText ?? 'Einzelheiten'}>
           {z ? (
             <div className="hb-detail">
-              <div><b>{z.quote === null ? 'außerhalb der Buchungszeiten' : `${zahl(z.quote)} % belegt`}</b> · {zahl(z.stunden)} Platzstunden · {eur(z.betrag)} EUR</div>
+              <div><b>{z.quote === null ? 'außerhalb der Buchungszeiten' : `${zahl(z.quote)} % belegt`}</b> · {zahl(z.stunden)} Platzstunden · {eur(z.betrag)}</div>
               <div className="hb-arten">{ARTEN.some((a) => z.arten[a])
                 ? ARTEN.filter((a) => z.arten[a]).map((a) => <span key={a}><Punkt farbe={artFarbe(a)} />{`${HB_ART_TEXT[a]} ${zahl(z.arten[a]!)} Std`}</span>)
                 : 'keine Buchungen'}</div>
               <div>{z.vorlauf === null ? 'Vorlauf unbekannt' : `Einzelbuchungen im Schnitt ${zahl(z.vorlauf)} Tage im Voraus`}{z.vormerkungen ? ` · ${z.vormerkungen} Vormerkung${z.vormerkungen === 1 ? '' : 'en'} „Bescheid geben, wenn frei“` : ''}</div>
             </div>
-          ) : <Text className="portal-muted">Ein Feld der Heatmap anklicken.</Text>}
+          ) : <Text className="portal-muted">Ein Feld der Heatmap anklicken – dann siehst du auch, wer die Stunden gebucht hat.</Text>}
         </Section>
+        {z && (
+          <Section title={`Wer hat gebucht? · ${feldText}${art === 'ALLE' ? '' : ` · nur ${HB_ART_TEXT[art]}`}`}>
+            <FeldBucher key={`${wahl}|${art}`} liste={z.bucher.filter((b) => art === 'ALLE' || b.art === art)} eurM={eurM} namen={d.namen} />
+          </Section>
+        )}
         <Section title={feldText ? `Buchungsvorlauf (Einzel) · ${feldText}` : 'Buchungsvorlauf (Einzel) · ganze Saison'}>
           {vl.median === null ? <Text className="portal-muted">{feldText ? 'In diesem Feld keine Einzelbuchungen mit Buchungsdatum.' : 'Keine Einzelbuchungen mit Buchungsdatum.'}</Text> : <>
             <Saeulen titel="Buchungsvorlauf" punkte={vorlaufPunkte} farbe={2} achsenText={(v) => `${zahl(v, 0)} %`}
@@ -264,6 +269,35 @@ function Wann({ d, mass }: { d: Daten; mass: Mass }) {
           </>}
         </Section>
       </div>
+    </div>
+  );
+}
+
+/** Bucher eines Felds: die ersten 10, auf Wunsch alle. Namen kommen nur mit dem Recht „Einzelwerte sehen“ vom Server. */
+const FELD_ZEILEN = 10;
+function FeldBucher({ liste, eurM, namen }: { liste: HbZellBucher[]; eurM: boolean; namen: boolean }) {
+  const [alle, setAlle] = useState(false);
+  if (!liste.length) return <Text className="portal-muted">Hier hat in dieser Saison bisher niemand gebucht.</Text>;
+  const wert = (b: HbZellBucher) => (eurM ? b.betrag : b.stunden);
+  const summe = liste.reduce((a, b) => a + wert(b), 0);
+  const sortiert = eurM ? [...liste].sort((a, b) => b.betrag - a.betrag || b.stunden - a.stunden) : liste;
+  return (
+    <div>
+      <div className="portal-tabrahmen"><table className="portal-ew__tabelle hb-tabelle">
+        <thead><tr><th>Bucher</th><th className="portal-ew__zahl">Tage</th><th className="portal-ew__zahl">{eurM ? 'Euro' : 'Std'}</th><th className="portal-ew__zahl">Anteil</th></tr></thead>
+        <tbody>{(alle ? sortiert : sortiert.slice(0, FELD_ZEILEN)).map((b, i) => (
+          <tr key={i}>
+            <td><Punkt farbe={artFarbe(b.art)} />{b.name} <span className="portal-muted portal-small">{b.name === HB_ART_TEXT[b.art] ? '' : HB_ART_TEXT[b.art]}</span></td>
+            <td className="portal-ew__zahl">{b.termine}</td>
+            <td className="portal-ew__zahl">{eurM ? eur(b.betrag) : zahl(b.stunden)}</td>
+            <td className="portal-ew__zahl">{summe ? `${zahl((wert(b) / summe) * 100, 0)} %` : ''}</td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+      {!alle && liste.length > FELD_ZEILEN && <Button design="Transparent" onClick={() => setAlle(true)}>{`Alle ${liste.length} anzeigen`}</Button>}
+      <Text className="portal-muted portal-small">{namen
+        ? 'Namen bitte nur für die Arbeit in der Halle nutzen und nicht weitergeben. „Tage“ = an wie vielen Tagen in diesem Feld gespielt wurde.'
+        : 'Anonym: Die Nummern sind dieselben wie unter „Wer bucht?“. Namen sieht nur, wer das Recht „Einzelwerte sehen“ hat.'}</Text>
     </div>
   );
 }

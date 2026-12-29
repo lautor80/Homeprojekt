@@ -63,7 +63,7 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 
 - **So geht es:** Reiter **Mein Spieler** oder **Turniere**, beim Turnier einen **Matchplan** wählen, **Anmelden**.
 - **Bis wann:** Die Anmeldung ist bis Montag, 20 Uhr offen. Bis dahin kannst du dich mit **Abmelden** wieder austragen.
-- **Matchplan:** **Sicher von hinten**, **Druck auf die Rückhand**, **Ans Netz**, **Tempo machen** oder **Tempo rausnehmen**. Unter der Auswahl steht, was der Plan bewirkt. Vor jeder eigenen Runde kannst du ihn bis zum Spielbeginn ändern: **Matchplan speichern**. Läuft dein Spiel schon, wechselst du ihn live (siehe „Matchplan live wechseln“).
+- **Matchplan:** **Sicher von hinten**, **Druck auf die Rückhand**, **Ans Netz**, **Tempo machen** oder **Tempo rausnehmen**. Unter der Auswahl steht, was der Plan bewirkt und gegen wen er gut ist. Kein Plan ist immer der beste: Schau dir vorher deinen Gegner an (siehe „Gegner ansehen“). Vor jeder eigenen Runde kannst du ihn bis zum Spielbeginn ändern: **Matchplan speichern**. Läuft dein Spiel schon, wechselst du ihn live (siehe „Matchplan live wechseln“).
 - **Wer darf:** wer das Recht *Club-Tour* hat und im Portal einem Mitglied zugeordnet ist.
 - **Danach:** Nach dem Meldeschluss wird ausgelost. Gesetzt wird nach der Rangliste. Freie Plätze im Tableau füllt der Computer mit erfundenen Gegnern (CPU).
 
@@ -79,11 +79,12 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 
 ### Gegner ansehen
 
-![Profil einer Gegnerin: oben Figur, Rang und Stärke, darunter das Netzdiagramm mit den eigenen Werten als gestrichelte Linie, Stärken und Schwächen und die Ergebnisse (Testdaten)](bilder/club-tour-gegner.png)
+![Profil einer Gegnerin: oben Figur, Rang und Stärke, darunter das Netzdiagramm mit den eigenen Werten als gestrichelte Linie, Stärken und Schwächen, der Tipp zum Matchplan und die Ergebnisse (Testdaten)](bilder/club-tour-gegner.png)
 
 - **So geht es:** in der **Rangliste** oder bei den **Teilnehmern** eines Turniers auf einen Namen klicken, oder auf **Mein Spieler** bei deinem nächsten Spiel **Gegner ansehen**.
 - **Stärken und Schwächen:** die Bereiche, in denen der Gegner deutlich besser oder schlechter ist als in seinem eigenen Durchschnitt. Wie stark er insgesamt ist, zeigen die Sterne.
 - **Vergleich mit dir:** Im Netzdiagramm ist die gefüllte Fläche der Gegner, die gestrichelte Linie bist du. Bei Computergegnern hat das Diagramm fünf statt acht Bereiche.
+- **Tipp zum Matchplan:** der Plan, der zu deinem Spieler und diesem Gegner am besten passt, mit einer kurzen Begründung. Es bleibt ein Rat: Kraft, Form und Matchplan des Gegners kennst du nicht.
 - **Eure Spiele gegeneinander:** alle Spiele zwischen euch mit dem Stand aus deiner Sicht, auch Forderungsspiele. Forderungsspiele sieht hier niemand außer euch beiden.
 - **Letzte Ergebnisse:** bis zu zehn Turnierspiele. Der Knopf mit dem Dreieck öffnet das Spiel in 3D.
 - **Was geheim bleibt:** Matchplan, Kraft und Form. Ein Ergebnis steht erst im Profil, wenn es auch im Tableau steht.

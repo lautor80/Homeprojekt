@@ -12,6 +12,7 @@
   overflow: hidden; vertical-align: middle; margin-right: 0.375rem; }
 .hb-balken i { display: block; height: 100%; background: var(--sapChart_OrderedColor_2, #e2701f); }
 .hb-tabelle td { vertical-align: middle; }
+.hb-tabelle .portal-ew__zahl { white-space: nowrap; }
 .hb-zwei > * { min-width: 0; }
 .hb-zwei .portal-tabrahmen { overflow-x: auto; }
 .hb-drei { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0.75rem; align-items: start; margin-bottom: 0.75rem; }
