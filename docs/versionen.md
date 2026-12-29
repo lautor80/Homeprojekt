@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 29.12.2026 | KW 53 | 15 | 5 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 29.12.2026 | KW 53 | 16 | 5 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 29.12.2026 · KW 53 · 15 Änderungen
+28.12.2026 – 29.12.2026 · KW 53 · 16 Änderungen
 
-Schwerpunkte: TC Oberthal 15
+Schwerpunkte: TC Oberthal 16
 
 ### TC Oberthal
 
@@ -36,6 +36,7 @@ Schwerpunkte: TC Oberthal 15
 - 28.12.2026 [#1070](https://github.com/lautor80/Homeprojekt/pull/1070) feat(fi): Auslagenzettel per KI in die manuelle Buchung übernehmen
 - 28.12.2026 [#1074](https://github.com/lautor80/Homeprojekt/pull/1074) feat(fi): Kassenaufstellung im Vereinslayout nach dem Buchen aus Zetteln, als Seite 1 des Paperless-Dokuments
 - 28.12.2026 [#1075](https://github.com/lautor80/Homeprojekt/pull/1075) feat(tour): Gegnerprofil mit Stärken, Schwächen, Ergebnissen und direktem Vergleich; Teilnehmerliste und Formkurve
+- 29.12.2026 [#1076](https://github.com/lautor80/Homeprojekt/pull/1076) feat(tco): Club-Tour mit Spielformen im Training, geeichter Taktik-Bewertung und Spielen zwei Tage lang zum Ansehen
 - 29.12.2026 [#1078](https://github.com/lautor80/Homeprojekt/pull/1078) feat(halle): Hallenauswertung zeigt je Wochentag und Uhrzeit, wer die Stunden gebucht hat
 - 29.12.2026 [#1079](https://github.com/lautor80/Homeprojekt/pull/1079) feat(tour): Matchpläne ausgeglichen, Tipp zum Matchplan, Turniernamen nach ATP-Vorbild
 
