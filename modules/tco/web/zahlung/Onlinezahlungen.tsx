@@ -41,7 +41,7 @@ export function Onlinezahlungen() {
   const bisher = useEinstellung('zahlung.ansicht') === 'bisher';
   const [params, setParams] = useSearchParams();
   const darfListe = can('tco.onlinezahlung:display'), darfAuswertung = can('tco.onlinezahlung:auswertung');
-  if (bisher) return darfListe ? <ZahlungenBisher /> : <ZahlungsauswertungBisher />;
+  if (bisher) return darfListe && !(darfAuswertung && params.get('tab') === 'auswertung') ? <ZahlungenBisher /> : <ZahlungsauswertungBisher />;
   const tab = darfAuswertung && (!darfListe || params.get('tab') === 'auswertung') ? 'auswertung' : 'zahlungen';
   const reiter = darfListe && darfAuswertung ? (
     <SegmentedButton accessibleName="Bereich" onSelectionChange={(e) => setParams((e.detail.selectedItems[0] as HTMLElement).dataset.key === 'auswertung' ? { tab: 'auswertung' } : {})}>
@@ -53,7 +53,7 @@ export function Onlinezahlungen() {
 }
 
 /** /tco/zahlungsauswertung: Lesezeichen und Verweise auf die frühere App führen in den Reiter „Auswertung“ */
-export function ZahlungsauswertungPfad() {
+export function Zahlungsauswertung() {
   return useEinstellung('zahlung.ansicht') === 'bisher' ? <ZahlungsauswertungBisher /> : <Navigate to="/tco/zahlungen?tab=auswertung" replace />;
 }
 

@@ -63,8 +63,10 @@ export function ZahlungenBisher() {
   const can = useCan();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab: Reiter = params.get('tab') === 'vorkasse' ? 'vorkasse' : params.get('tab') === 'online' ? 'online' : 'alle';
-  const setzen = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
+  // ?kachel=klaeren|wartet: Verweise für die neue Ansicht (Arbeitsvorrat) führen hier in den passenden Reiter
+  const kachel = params.get('kachel');
+  const tab: Reiter = params.get('tab') === 'vorkasse' || kachel === 'wartet' ? 'vorkasse' : params.get('tab') === 'online' || kachel === 'klaeren' ? 'online' : 'alle';
+  const setzen = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); if (n.has('kachel')) { n.delete('kachel'); n.set('tab', tab); } if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
   const [zeit, setZeit] = useState(() => {
     const von = params.get('von') ?? '', bis = params.get('bis') ?? '';
     return ISO.test(von) && ISO.test(bis) ? { von, bis } : { von: isoTag(new Date(Date.now() - 30 * 86_400_000)), bis: isoTag(new Date()) };
@@ -183,7 +185,7 @@ export function ZahlungenBisher() {
         <Tab data-key="online" text="Online-Zahlungen" selected={tab === 'online'} />
       </TabContainer>
       {tab === 'vorkasse' && <div className="portal-reiterinhalt"><VorkasseListe /></div>}
-      {tab === 'online' && <div className="portal-reiterinhalt"><OnlineZahlungenListe filter={params.get('stand') ?? ''} onFilter={(f) => setzen('stand', f)} /></div>}
+      {tab === 'online' && <div className="portal-reiterinhalt"><OnlineZahlungenListe filter={params.get('stand') ?? (kachel === 'klaeren' ? 'KLAEREN' : '')} onFilter={(f) => setzen('stand', f)} /></div>}
       {tab === 'alle' && <>
       {(error || ladeFehler) && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error ?? ladeFehler}</MessageStrip>}
       {data?.hinweis && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{data.hinweis}</MessageStrip>}

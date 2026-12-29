@@ -19,13 +19,13 @@
 .portal-oz__weg span { display: block; overflow-wrap: anywhere; }
 .portal-oz__felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.625rem 1rem; padding-top: 0.75rem; border-top: 1px solid var(--sapList_BorderColor, #d9d9d9); }
 .portal-oz__felder span { display: block; }
-.portal-rv__kachel--klaeren b { color: var(--sapCriticalTextColor, #a93e00); }
+.portal-oz .portal-rv__kachel--klaeren b { color: var(--sapCriticalTextColor, #a93e00); }
 .portal-oz__kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
 .portal-oz__fest, .portal-oz__fest:hover { cursor: default; background: var(--sapGroup_ContentBackground, #fff); }
 .portal-oz__laedt { opacity: 0.6; }
 .portal-oz__wofuer { display: block; min-width: 0; }
 .portal-oz__wofuer > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.portal-rt .portal-oz__wofuer > * { white-space: normal; }
+.portal-oz .portal-rt .portal-oz__wofuer > * { white-space: normal; }
 .portal-oz__zwei { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0.75rem; align-items: start; }
 .portal-oz__aus { display: flex; flex-direction: column; gap: 0.75rem; }
 @media (max-width: 1024px) {

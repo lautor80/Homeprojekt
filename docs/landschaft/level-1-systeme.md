@@ -21,7 +21,7 @@ flowchart LR
       B_Tennishalle["<b>Tennishalle</b><br/>Rechnungen verwalten<br/>Hallen-Lastschrift<br/>Hallenauswertung<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch<br/>Fundsachen verwalten"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
-      B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Zahlungslauf<br/>Zahlungen<br/>Zahlungsauswertung<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
+      B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Zahlungslauf<br/>Onlinezahlungen<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload<br/>Dokumentensuche"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
@@ -150,8 +150,7 @@ flowchart LR
 | Finanzen | Sollstellungen | `/tco/sollstellung` | `tco.soll:display` | Beitragseinzug per SEPA-Lastschrift |
 | Finanzen | FI-Belege | `/tco/fi` | `tco.fi:display` | Bankimport, Belege, Storno |
 | Finanzen | Zahlungslauf | `/tco/zahlungslauf` | `tco.zahlungslauf:display` | Auszahlungen freigeben und als SEPA-Überweisung ausführen |
-| Finanzen | Zahlungen | `/tco/zahlungen` | `tco.onlinezahlung:display` | SumUp, PayPal und Theke-Kartenzahlungen mit Abgleich |
-| Finanzen | Zahlungsauswertung | `/tco/zahlungsauswertung` | `tco.onlinezahlung:auswertung` | Karten- und Online-Zahlungen über mehrere Jahre |
+| Finanzen | Onlinezahlungen | `/tco/zahlungen` | `tco.onlinezahlung:display\|tco.onlinezahlung:auswertung` | Online, Kartenleser, PayPal: klären, verfolgen, auswerten |
 | Finanzen | Mahnwesen | `/tco/mahnwesen` | `tco.mahnung:display` | Zahlungserinnerungen und Mahnungen, Vorschlag und Läufe, Mahnsperren |
 | Finanzen | Beitragsforecast | `/tco/forecast` | `tco.forecast:display` | Hochrechnung der Beitragseinnahmen |
 | Finanzen | Einnahmen und Ausgaben | `/tco/finanz` | `tco.finanz:display` | Jahresübersicht, Geldkonten, Liquidität |
@@ -319,6 +318,6 @@ flowchart LR
 | vorstand | 156 |
 | werte | 15 |
 | zaehler | 17 |
-| zahlung | 20 |
+| zahlung | 24 |
 | zahlungslauf | 14 |
 | zuwendung | 18 |

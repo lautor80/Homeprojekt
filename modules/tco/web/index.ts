@@ -162,7 +162,7 @@ const ZaehlerDetail = nachSeite(() => import('./zaehler/ZaehlerDetail'), 'Zaehle
 const ZaehlerErfassen = nachSeite(() => import('./zaehler/ZaehlerErfassen'), 'ZaehlerErfassen');
 const Onlinezahlungen = nachSeite(() => import('./zahlung/Onlinezahlungen'), 'Onlinezahlungen');
 const Zahlungslauf = nachSeite(() => import('./zahlungslauf/Zahlungslauf'), 'Zahlungslauf');
-const Zahlungsauswertung = nachSeite(() => import('./zahlung/Onlinezahlungen'), 'ZahlungsauswertungPfad');
+const Zahlungsauswertung = nachSeite(() => import('./zahlung/Onlinezahlungen'), 'Zahlungsauswertung');
 const Inventar = nachSeite(() => import('./inventar/Inventar'), 'Inventar');
 const Sponsoren = nachSeite(() => import('./sponsoren/Sponsoren'), 'Sponsoren');
 const Auswertungen = nachSeite(() => import('./auswertungen/Auswertungen'), 'Auswertungen');
