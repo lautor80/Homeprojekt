@@ -165,6 +165,15 @@ test('Fordern und annehmen: Spiel wird angesetzt, vom Lauf gerechnet; Kraft und 
   assert.equal(k.status, 400);
   assert.match(k.body.message, /Du hast um diese Zeit schon ein Spiel/);
 
+  // Matchplan vor dem Forderungsspiel ändern: jede Seite nur ihren eigenen
+  const plaene = async () => { const [x] = await sql`select plan_von, plan_an from tco.tour_forderungen where id = ${f1}`; return [x.plan_von, x.plan_an]; };
+  assert.equal((await c.anna('GET', T)).body.vorbereitung.plan, 'netz');
+  assert.equal((await c.anna('POST', `${T}/spiel/${a.body.spiel}/plan`, { plan: 'konter' })).status, 200);
+  assert.deepEqual(await plaene(), ['konter', 'tempo']);
+  assert.equal((await c.ben('POST', `${T}/spiel/${a.body.spiel}/plan`, { plan: 'vorhand' })).status, 200);
+  assert.deepEqual(await plaene(), ['konter', 'vorhand']);
+  assert.equal((await c.cleo('POST', `${T}/spiel/${a.body.spiel}/plan`, { plan: 'netz' })).status, 400);
+
   zeit = B('2027-01-05', 10, 20);
   assert.equal((await lauf(zeit)).gerechnet, 0, 'noch nicht fällig');
   assert.equal((await c.anna('GET', `${T}/spiel/${a.body.spiel}`)).body.duell, null, 'vor dem Termin keine Eingaben');
@@ -172,7 +181,7 @@ test('Fordern und annehmen: Spiel wird angesetzt, vom Lauf gerechnet; Kraft und 
   assert.equal((await lauf(zeit)).gerechnet, 1);
   const g = await spielVon(f1), e = g.ergebnis as DuellErgebnis, d = g.duell as DuellOpt;
   assert.equal(g.status, 'fertig');
-  assert.deepEqual([d.profile[0].plan, d.profile[1].plan, d.profile[0].name, d.profile[1].name], ['netz', 'tempo', 'Anna Aufsteigerin', 'Ben Break-Ball'], 'jede Seite mit ihrem Matchplan');
+  assert.deepEqual([d.profile[0].plan, d.profile[1].plan, d.profile[0].name, d.profile[1].name], ['konter', 'vorhand', 'Anna Aufsteigerin', 'Ben Break-Ball'], 'jede Seite mit ihrem Matchplan');
   const kosten = forderungKraft(e.saetze.length, e.spiele, neu('x'));
   assert.ok(kosten >= 1 && kosten < kraftKosten(e.saetze.length, e.spiele, neu('x')), 'weniger Kraft als ein Turnierspiel');
   const soll = (wer: 'anna' | 'ben', seite: 0 | 1): Stand => ({ kraft: vorher[wer].kraft - kosten, form: e.sieger === seite ? 1 : 0.3, punkte: vorher[wer].punkte });
@@ -183,7 +192,7 @@ test('Fordern und annehmen: Spiel wird angesetzt, vom Lauf gerechnet; Kraft und 
 
   // solange das Spiel übertragen wird, verrät nichts das Ergebnis
   let la = (await liste('anna')).liste.find((x: { id: string }) => x.id === f1);
-  assert.deepEqual([la.status, la.spiel.status, la.spiel.saetze, la.spiel.gewonnen, la.punkte, la.meinPlan], ['angenommen', 'laeuft', null, null, null, 'netz']);
+  assert.deepEqual([la.status, la.spiel.status, la.spiel.saetze, la.spiel.gewonnen, la.punkte, la.meinPlan], ['angenommen', 'laeuft', null, null, null, 'konter']);
   const v = (await c.cleo('GET', `${T}/spiel/${a.body.spiel}`)).body;
   assert.deepEqual([v.turnier.name, v.status, v.namen, !!v.duell, v.wechsel], ['Forderungsspiel', 'laeuft', ['Anna Aufsteigerin', 'Ben Break-Ball'], true, null], 'jeder kann zuschauen');
   assert.equal((await c.anna('GET', `${T}/spiel/${a.body.spiel}`)).body.wechsel.uebrig, 3, 'Matchplan-Wechsel wie im Turnier');
@@ -199,7 +208,7 @@ test('Fordern und annehmen: Spiel wird angesetzt, vom Lauf gerechnet; Kraft und 
   assert.deepEqual([pc.spiele, pc.vergleich.spiele], [[], []]);
   assert.deepEqual([la.status, la.spiel.status, la.spiel.gewonnen, la.punkte, la.spiel.saetze], ['gespielt', 'fertig', annaSieg, annaSieg ? 2 : 1, e.saetze]);
   const zb = lb.liste.find((x: { id: string }) => x.id === f1);
-  assert.deepEqual([zb.spiel.gewonnen, zb.punkte, zb.spiel.saetze, zb.meinPlan], [!annaSieg, annaSieg ? 1 : 2, e.saetze.map((s) => [s[1], s[0]]), 'tempo'], 'Sätze aus eigener Sicht');
+  assert.deepEqual([zb.spiel.gewonnen, zb.punkte, zb.spiel.saetze, zb.meinPlan], [!annaSieg, annaSieg ? 1 : 2, e.saetze.map((s) => [s[1], s[0]]), 'vorhand'], 'Sätze aus eigener Sicht');
   const mitPunkten = (s: Stand, sieg: boolean): Stand => ({ ...s, punkte: s.punkte + (sieg ? 2 : 1) });
   assert.deepEqual([await lese('anna'), await lese('ben')], [mitPunkten(soll('anna', 0), annaSieg), mitPunkten(soll('ben', 1), !annaSieg)]);
   await lauf(zeit);

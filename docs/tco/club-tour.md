@@ -29,7 +29,7 @@ Recht *Club-Tour spielen* einschalten.
 | Turnier der Woche | Kategorie (250, 500, 1000, 2000) und Name stehen im festen Kalender (`turnierDerWoche`). Die Namen lehnen sich an die ATP-Tour an, mit Orten aus der Gegend (keine echten Turnier- oder Markennamen). Ein schon angelegtes Turnier behält seinen Namen. **Anmeldung bis Montag 20:00** (Europe/Berlin). |
 | Auslosung | Feld 8, 16 oder 32 (höchstens 32 Meldungen). Freie Plätze füllen **Computergegner** – jede Woche andere, je Kategorie stärker. Gesetzt wird das beste Viertel der Rangliste (nur wer Punkte hat), der Rest wird zugelost. Auch ohne Meldung findet das Turnier statt (acht Computergegner), damit die Rangliste lebt. |
 | Runden | abends 20:00: Feld 8 Donnerstag, Samstag, Sonntag; Feld 16 Dienstag, Donnerstag, Samstag, Sonntag; Feld 32 Dienstag bis Donnerstag, Samstag, Sonntag. Das Finale ist immer am Sonntag. |
-| Matchplan | bei der Anmeldung gewählt, änderbar bis zum Beginn der eigenen nächsten Runde. Wie viel er bringt, hängt vom Gegner ab (Abschnitt „Matchpläne“). |
+| Matchplan | einer von elf, bei der Anmeldung gewählt und vor jedem eigenen Spiel bis zum Beginn änderbar: auf „Mein Spieler“ in der Karte „Dein nächstes Spiel“, mit Tipp gegen diesen Gegner. Im Turnier gilt er bis zur nächsten Änderung, bei einem Forderungsspiel nur für dieses Spiel. Wie viel er bringt, hängt vom Gegner ab (Abschnitt „Matchpläne“). |
 | Spiel | Hartplatz, zwei Gewinnsätze mit Match-Tiebreak. Ab dem Termin gilt das Spiel **30 Minuten als „läuft“** (live wird in doppeltem Tempo nachgespielt): Wer es öffnet, sieht es nachgespielt; Ergebnis, Sieger und der Platz in der nächsten Runde stehen im Tableau, in Bilanz und Rangliste erst danach. |
 | Kraft und Form | jede Runde kostet Kraft (Länge des Spiels, Ausdauer), jeder Tag bringt Kraft zurück (Erholung); ein Sieg hebt die Form, eine Niederlage senkt sie. Beides fließt in das Profil ein, mit dem gerechnet wird. |
 | Punkte | nach ATP-Muster je Kategorie (`PUNKTE`): Wer in der ersten Runde verliert, bekommt 0 Punkte, das Turnier zählt trotzdem. |
@@ -116,7 +116,7 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 
 ## Datenmodell
 
-Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) und `271_tour_forderung.sql`, Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
+Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) `271_tour_forderung.sql` und `282_tour_plaene.sql` (Prüfregel der Matchpläne), Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
 
 | Tabelle | Inhalt |
 |---|---|
@@ -242,14 +242,27 @@ Ein Matchplan wirkt an zwei Stellen:
 | Plan | passt | passt nicht |
 | --- | --- | --- |
 | Sicher von hinten | gegen Draufgänger | gegen Konterspieler |
+| Kontern und passieren | eigene Laufarbeit über dem eigenen Schnitt, gegen Netzstürmer | eigene Laufarbeit unter dem Schnitt, gegen Slice-Künstler |
 | Druck auf die Rückhand | Rückhand des Gegners schwächer als die Vorhand | Rückhand stärker als die Vorhand |
+| Druck auf die Vorhand | Vorhand des Gegners schwächer als die Rückhand | Vorhand stärker als die Rückhand |
+| Vorhand diktieren | eigene Vorhand über dem eigenen Schnitt | eigene Vorhand unter dem Schnitt |
+| Aufschlag angreifen | Aufschlag des Gegners unter dessen Schnitt | Aufschlag über dem Schnitt |
+| Serve-and-Volley | eigener Aufschlag (doppelt gezählt) und Netzspiel über dem eigenen Schnitt | beides unter dem Schnitt |
 | Ans Netz | eigenes Netzspiel über dem eigenen Schnitt, gegen Konterspieler | eigenes Netzspiel unter dem Schnitt |
 | Tempo machen | Laufarbeit des Gegners unter dessen Schnitt | Laufarbeit über dem Schnitt |
 | Tempo rausnehmen | gegen Topspin-Spieler | gegen Slice-Künstler |
+| Nach vorn locken | Netzspiel des Gegners unter dessen Schnitt | Netzspiel über dem Schnitt, gegen Netzstürmer |
 
 **Tipp** (`planTipp`): der Plan mit der höchsten Passung. Liegt sie unter 0,25, heißt der Rat „Sicher von hinten“ ohne klaren Vorteil. Gerechnet
 wird mit ausgeruhten Profilen ohne Form, damit der Tipp nichts Geheimes verrät. Weil Tipp und Spiel dieselbe Rechnung nutzen, dürfen sie nicht
-getrennt geändert werden; jede Änderung braucht eine neue `MOTOR_VERSION`.
+getrennt geändert werden; jede Änderung an einem **vorhandenen** Plan braucht eine neue `MOTOR_VERSION`. Die sechs Pläne vom 29.12.2026 kamen
+ohne neue Version dazu: Sie haben eigene Zweige, die fünf alten rechnen unverändert, frühere Spiele bleiben nachspielbar.
+
+**Liste der Pläne:** `PLAN_IDS` in `logik/spieler.ts` (Reihenfolge der Auswahl), Namen und Texte `PLAENE` in `tour/regeln.ts`. Ein weiterer Plan
+braucht außerdem die Prüfregel der Datenbank (zuletzt Migration `282_tour_plaene.sql`). Computergegner spielen ohne Matchplan.
+
+**Vor dem Spiel** (`planVorSpiel` in `ablauf.ts`, `vorbereitungLesen` in `profil.ts`): ändert den Plan der Meldung bzw. die eigene Seite der
+Forderung, solange das Spiel nicht begonnen hat. Ein eigenes Weiterkommen, das noch nicht im Tableau steht, verrät die Antwort nicht.
 
 **Messung** (29.12.2026, Motor-Version 3): eigener Anteil der Punkte in Prozent, beide Spieler LK 14, Gegner mit „Sicher von hinten“, 34 bis 84
 Tiebreaks je Feld, Zufallsfehler rund ±2. Fett: der Plan, den der Tipp nennt. Nach Änderungen an der Schlagwahl neu messen.
@@ -262,6 +275,18 @@ Tiebreaks je Feld, Zufallsfehler rund ±2. Fett: der Plan, den der Tipp nennt. N
 | eigenes Netz +1,5 gegen Konterspieler | 47 | 47 | **60** | 48 | 58 |
 | Gegner: Laufarbeit −1,5 | 50 | 51 | 57 | **62** | 58 |
 | Gegner ist Topspin-Spieler | 51 | 51 | 49 | 48 | **59** |
+
+**Messung der sechs neuen Pläne** (29.12.2026, gleiche Bedingungen, 72 bis 97 Tiebreaks je Feld, Zufallsfehler rund ±1,7). „Kein Anlass“: beide
+gleich stark; dort lag „Sicher von hinten“ bei 51.
+
+| Plan | kein Anlass | passende Begegnung |
+| --- | --- | --- |
+| Druck auf die Vorhand | 52 | 58 (Gegner: Vorhand −1,5, Rückhand +1) |
+| Vorhand diktieren | 49 | 62 (eigene Vorhand +1,5) |
+| Serve-and-Volley | 52 | 57 (eigener Aufschlag +1,5) |
+| Nach vorn locken | 52 | 57 (Gegner: Netz −1,5) |
+| Aufschlag angreifen | 51 | 60 (Gegner: Aufschlag −1,5; „Sicher“ dort 54) |
+| Kontern und passieren | 52 | 58 (gegen Netzstürmer; „Sicher“ dort 48), 59 (eigene Laufarbeit +1,5; „Sicher“ dort 53) |
 
 ## Gegnerprofil
 
@@ -363,7 +388,7 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 
 | Aufruf | Zweck |
 |---|---|
-| `GET /tour` | Übersicht: `mitglied`, `spieler`, `kraft`, `form`, `punkteFrei`, `woche { gesammelt, hoechstens }`, `rang`, `ranglistenPunkte`, `titel`, `bilanz [Siege, Niederlagen]`, `turnier` (laufende Woche), `naechstes`, `meinSpiel`, `trainer` (Kennung des Coachs), `trainerWechselAb` (JJJJ-MM-TT oder `null`), `coaches` (Kennungen der wählbaren Coaches), `erfolge { siege, turniere, halbfinale, titel, finale, echt, dezember }`, `outfits` und `kopf` (freigeschaltete Kennungen), `tassen` (`{ ausgabe, name, motiv, farbe, druck, henkel, turnier, kategorie, woche, am }[]`, neueste zuerst), `echt { woche, hoechstens, liste: { art, tag, text, punkte, form }[] }` (letzte 14 Tage), `forderungen { offen, gewertet, hoechstens }` (offene Forderungen an einen selbst, gewertete Forderungsspiele der Woche). `meinSpiel.forderung` ist `true`, wenn das nächste Spiel ein Forderungsspiel ist; `bilanz` zählt nur Turnierspiele |
+| `GET /tour` | Übersicht: `mitglied`, `spieler`, `kraft`, `form`, `punkteFrei`, `woche { gesammelt, hoechstens }`, `rang`, `ranglistenPunkte`, `titel`, `bilanz [Siege, Niederlagen]`, `turnier` (laufende Woche), `naechstes`, `meinSpiel`, `vorbereitung { plan, tipp }` (nur vor dem Beginn; `tipp` ist `null`, solange der Gegner nicht feststeht), `trainer` (Kennung des Coachs), `trainerWechselAb` (JJJJ-MM-TT oder `null`), `coaches` (Kennungen der wählbaren Coaches), `erfolge { siege, turniere, halbfinale, titel, finale, echt, dezember }`, `outfits` und `kopf` (freigeschaltete Kennungen), `tassen` (`{ ausgabe, name, motiv, farbe, druck, henkel, turnier, kategorie, woche, am }[]`, neueste zuerst), `echt { woche, hoechstens, liste: { art, tag, text, punkte, form }[] }` (letzte 14 Tage), `forderungen { offen, gewertet, hoechstens }` (offene Forderungen an einen selbst, gewertete Forderungsspiele der Woche). `meinSpiel.forderung` ist `true`, wenn das nächste Spiel ein Forderungsspiel ist; `bilanz` zählt nur Turnierspiele |
 | `PUT /tour/spieler` `{ spieler }` | anlegen; später nur Name und Aussehen. Antwort `{ ok, spieler }`; 400 bei gesperrtem Outfit, gesperrter oder unbekannter Kopfbedeckung (`aussehen.kopf`) und gesperrter langer Hose (`aussehen.unterteil = 'lang'`) |
 | `POST /tour/trainer` `{ trainer }` | Coach wählen. Antwort `{ ok, trainer, trainerWechselAb }`; 400, solange die Sperre läuft oder der Coach noch nicht freigeschaltet ist |
 | `POST /tour/steigern` `{ wert }` | Wert um eine Stufe. Antwort `{ ok, spieler, punkteFrei }` |
@@ -374,6 +399,7 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 | `POST /tour/turnier/:id/meldung` `{ plan }` | anmelden oder Plan ändern. Antwort `{ ok, turnier }` |
 | `DELETE /tour/turnier/:id/meldung` | abmelden bis zum Meldeschluss |
 | `GET /tour/spiel/:id` | `{ id, turnier, runde, termin, status, namen, aussehen, duell, ergebnis }` – `aussehen` je Seite: das des Tour-Spielers, bei einem Computergegner das aus dem Namen; `duell` ab Spielbeginn (vorher `null`), `ergebnis` sobald gerechnet; bei einem kampflosen Spiel bleiben beide `null`. Zwei Tage nach Spielbeginn (`ANSEHEN_TAGE`) kommt ein beendetes Spiel ohne `duell` und mit `nachspielbar: false`; die Oberfläche bietet es dann nicht mehr zum Ansehen an. Ergebnis und Statistik bleiben gespeichert. Dazu `stand`, `nachspielbar` und `wechsel { uebrig, moeglich, plan }` (nur für das eigene laufende Spiel, sonst `null`) |
+| `POST /tour/spiel/:id/plan` `{ plan }` | Matchplan für das eigene Spiel vor dem Beginn (Turnier oder Forderung). Antwort `{ ok, vorbereitung { plan, tipp } }`; 400, wenn nicht das eigene Spiel oder schon begonnen |
 | `POST /tour/spiel/:id/wechsel` `{ plan }` | Taktikwechsel; Antwort wie `GET /tour/spiel/:id` (neues `duell`, `stand` + 1). 400, wenn nicht das eigene Spiel, nicht live, kein Wechsel übrig, derselbe Plan oder an der Live-Stelle schon entschieden |
 | `GET /tour/spiel/:id/stand` | `{ stand }` – leicht, zum Nachfragen beim Zuschauen |
 | `GET /tour/profil/:wer` | Gegnerprofil: `{ wer, name, mitglied, cpu, ich, aussehen, hand, rueckhand, stil, zuege, spezial, sterne, achsen, staerken, schwaechen, rang, punkte, turniere, titel, bilanz, spiele, vergleich }` – 404, wenn es den Teilnehmer nicht gibt |

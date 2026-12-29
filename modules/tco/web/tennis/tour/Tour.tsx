@@ -12,7 +12,7 @@ import { Gegnerprofil } from './Gegnerprofil';
 import { istFrau, meinSpieler } from './geschlecht';
 import { MeinSpieler } from './MeinSpieler';
 import { Rangliste } from './Rangliste';
-import type { PlanId } from '../logik/spieler';
+import { PLAN_IDS, type PlanId } from '../logik/spieler';
 import { Pflege } from './Pflege';
 import { ANSEHEN_TAGE, COACHES, LIVE_TEMPO, PLAENE, ansehbar, coachTipp } from './regeln';
 import { Skills } from './Skills';
@@ -137,7 +137,7 @@ function Buehne({ v: anfang, onZu }: { v: SpielVoll; onZu: () => void }) {
             <>
               <Label for="tt-wechsel" showColon={false}>Matchplan</Label>
               <Select id="tt-wechsel" disabled={laeuft || !moeglich} accessibleName="Matchplan für den Rest des Spiels" onChange={(e) => setPlan(e.detail.selectedOption.dataset.id as PlanId)}>
-                {(Object.keys(PLAENE) as PlanId[]).map((p) => <Option key={p} data-id={p} selected={plan === p}>{PLAENE[p].name}</Option>)}
+                {PLAN_IDS.map((p) => <Option key={p} data-id={p} selected={plan === p}>{PLAENE[p].name}</Option>)}
               </Select>
               <Button design="Emphasized" disabled={laeuft || !moeglich || plan === w.plan} onClick={wechseln}>Matchplan wechseln</Button>
               <span className="tco-tour-wechsel__text">

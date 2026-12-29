@@ -4,13 +4,13 @@ import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { sql, type Tx } from '../../../../server/src/db.js';
 import { ALLE_WERTE, COACH_IDS, ECHT_WOCHE, FORDERUNG, coachesFrei, trainingWoche, type CoachId, type TourSpieler, type TrainerId, type WertId } from '../../web/tennis/tour/regeln.js';
-import { anstossen, einfrieren, kraftAm, planWechseln, uhr } from './ablauf.js';
+import { anstossen, einfrieren, kraftAm, planVorSpiel, planWechseln, uhr } from './ablauf.js';
 import { echtLesen } from './echt.js';
 import { ablehnen, absagen, annehmen, fordern, forderungStand, forderungenLesen, forderungenPflege, forderungenWerten, zurueckziehen } from './forderung.js';
-import { profilLesen } from './profil.js';
+import { profilLesen, vorbereitungLesen, type Vorbereitung } from './profil.js';
 import { kurven, rangliste } from './rangliste.js';
 import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
-import { geplant, kalender, meinSpiel, spielLesen, spieleLesen, teilnehmerLesen, turniereLesen, type TurnierKurz } from './sicht.js';
+import { geplant, kalender, meinSpiel, spielKurzLesen, spielLesen, spieleLesen, teilnehmerLesen, turniereLesen, type TurnierKurz } from './sicht.js';
 import {
   KEINE_ERFOLGE, erfolgeLesen, gesammelt, kopfFrei, mitgliedVon, nameSetzen, outfitsFrei, skillFreischalten, spielerLesen, spielerSichern, steigern, trainerWaehlen,
   tassenLesen, trainerWechselAb, trainingMelden, type TasseZeile,
@@ -21,7 +21,7 @@ import {
  * meldet sich an und legt den Matchplan fest; der Server rechnet die Spiele (ablauf.ts), der Browser spielt sie nach.
  *  - tco.tour:edit   – GET /tour, PUT /tour/spieler, POST /tour/(steigern|skill|training|trainer), GET /tour/turniere,
  *                      GET /tour/turnier/:id, POST und DELETE /tour/turnier/:id/meldung, GET /tour/spiel/:id,
- *                      (GET /tour nennt auch die freien Outfits und Kopfbedeckungen und die gewonnenen Tassen), GET /tour/spiel/:id/stand, POST /tour/spiel/:id/wechsel, GET /tour/rangliste,
+ *                      (GET /tour nennt auch die freien Outfits und Kopfbedeckungen und die gewonnenen Tassen), GET /tour/spiel/:id/stand, POST /tour/spiel/:id/(plan|wechsel), GET /tour/rangliste,
  *                      GET /tour/profil/:wer (Gegnerprofil, profil.ts)
  *                      Forderungsspiele (forderung.ts): GET /tour/forderungen, POST /tour/forderung, POST /tour/forderung/:id/(annehmen|ablehnen),
  *                      DELETE /tour/forderung/:id (zurückziehen)
@@ -59,7 +59,7 @@ export async function tourRoutes(app: FastifyInstance) {
     const leer = {
       mitglied: !!adrnr, spieler: null as TourSpieler | null, kraft: 100, form: 0, punkteFrei: 0, woche: { gesammelt: 0, hoechstens: trainingWoche() },
       rang: null as number | null, ranglistenPunkte: 0, titel: 0, bilanz: [0, 0] as [number, number],
-      turnier: t(woche), naechstes: t(plusTage(woche, 7)) ?? geplant(plusTage(woche, 7)), meinSpiel: null as Awaited<ReturnType<typeof meinSpiel>>,
+      turnier: t(woche), naechstes: t(plusTage(woche, 7)) ?? geplant(plusTage(woche, 7)), meinSpiel: null as Awaited<ReturnType<typeof meinSpiel>>, vorbereitung: null as Vorbereitung | null,
       trainer: null as TrainerId | null, trainerWechselAb: null as string | null, erfolge: KEINE_ERFOLGE, outfits: outfitsFrei(KEINE_ERFOLGE),
       kopf: kopfFrei(KEINE_ERFOLGE), tassen: [] as TasseZeile[],
       coaches: coachesFrei({ ...KEINE_ERFOLGE, rang: null }) as CoachId[],
@@ -78,7 +78,7 @@ export async function tourRoutes(app: FastifyInstance) {
     return {
       ...leer, spieler: s.daten, kraft: Math.round(kraftAm(s, berlinTag(jetzt))), form: s.form, punkteFrei: s.punkte_frei,
       woche: { gesammelt: woch, hoechstens: trainingWoche(s.trainer) }, rang: r?.platz ?? null, ranglistenPunkte: r?.punkte ?? 0, titel: erfolge.titel,
-      bilanz: [z.siege as number, (z.alle as number) - (z.siege as number)] as [number, number], meinSpiel: spiel,
+      bilanz: [z.siege as number, (z.alle as number) - (z.siege as number)] as [number, number], meinSpiel: spiel, vorbereitung: await vorbereitungLesen(spiel, s.id),
       trainer: s.trainer, trainerWechselAb: trainerWechselAb(s), erfolge, outfits: outfitsFrei(stand), kopf: kopfFrei(stand), tassen, echt,
       coaches: coachesFrei({ ...erfolge, rang: r?.platz ?? null }), forderungen,
     };
@@ -190,6 +190,18 @@ export async function tourRoutes(app: FastifyInstance) {
     const [g] = await sql`select stand from tco.tour_spiele where id = ${id}`;
     if (!g) throw new BusinessError('Dieses Spiel gibt es nicht.', 404);
     return { stand: g.stand as number };
+  });
+  /** Matchplan für das eigene Spiel vor dem Beginn (Turnier und Forderungsspiel) – mit dem Gegner vor Augen */
+  app.post('/tour/spiel/:id/plan', recht, async (req) => {
+    const { id } = pId.parse(req.params), b = z.object({ plan: z.enum(PLAN_IDS, { message: 'Bitte einen Matchplan wählen.' }) }).parse(req.body);
+    const s = await spielerLesen(await mitglied(req)), jetzt = uhr();
+    if (!s) throw new BusinessError('Lege zuerst deinen Tour-Spieler an.');
+    const k = await spielKurzLesen(id, s.id, jetzt);
+    if (!k) throw new BusinessError('Dieses Spiel gibt es nicht.', 404);
+    // steht das eigene Weiterkommen noch nicht im Tableau, darf die Antwort es nicht verraten
+    if (!k.a?.ich && !k.b?.ich) throw new BusinessError('Den Matchplan änderst du nur für dein eigenes Spiel.');
+    await trans((tx) => planVorSpiel(tx, id, s.id, b.plan, jetzt));
+    return { ok: true, vorbereitung: await vorbereitungLesen(k, s.id) };
   });
   /**
    * Taktikwechsel im eigenen laufenden Spiel (höchstens drei je Spiel): gilt ab dem nächsten Spiel (Game) nach der Stelle,

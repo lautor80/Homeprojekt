@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ausspielen, type DuellOpt } from '../../modules/tco/web/tennis/tour/duell.js';
 import { planPassung, planTipp } from '../../modules/tco/web/tennis/tour/plan.js';
-import type { PlanId, Profil } from '../../modules/tco/web/tennis/logik/spieler.js';
+import { PLAN_IDS, type PlanId, type Profil } from '../../modules/tco/web/tennis/logik/spieler.js';
 import { PUNKTE, RUNDEN_NAME, achsenVon, cpuAussehen, neuerSpieler, punkteFuer, setzOrdnung, staerkenSchwaechen, type TourSpieler } from '../../modules/tco/web/tennis/tour/regeln.js';
 import { CPU_NAMEN, aussehenSchema, berlinTag, berlinZeit, kostenBis, namePruefen, neuPruefen, wocheVon } from '../../modules/tco/server/tour/regeln.js';
 import { TCO_JOBS } from '../../modules/tco/server/jobs.js';
@@ -243,8 +243,23 @@ test('Auslosung: 8er-Feld, sechs Computergegner, Termine am Abend, idempotent', 
     [[1, 0, '2027-01-09T19:00:00.000Z', null, null, 'offen'], [1, 1, '2027-01-09T19:00:00.000Z', null, null, 'offen'], [2, 0, '2027-01-10T19:00:00.000Z', null, null, 'offen']]);
   const mein = (await anna('GET', T)).body;
   assert.deepEqual([mein.turnier.id, mein.turnier.status, mein.naechstes.status, mein.naechstes.woche, mein.meinSpiel.runde, mein.meinSpiel.status], [turnier, 'laeuft', 'anmeldung', '2027-01-11', 0, 'offen']);
-  // Plan vor der eigenen Runde noch änderbar; das Spiel verrät vor dem Beginn keine Eingaben
-  assert.equal((await anna('POST', `${T}/turnier/${turnier}/meldung`, { plan: 'druckRH' })).status, 200);
+  // vor dem eigenen Spiel: Plan aus der Meldung, Tipp gegen genau diesen Gegner; Ändern geht auch noch beim Turnier
+  assert.equal(mein.vorbereitung.plan, 'netz');
+  assert.deepEqual(Object.keys(mein.vorbereitung.tipp).sort(), ['grund', 'klar', 'plan']);
+  assert.equal((await anna('POST', `${T}/turnier/${turnier}/meldung`, { plan: 'tempo' })).status, 200);
+  const P = `${T}/spiel/${mein.meinSpiel.id}/plan`;
+  assert.equal((await anna('POST', P, { plan: 'zaubern' })).status, 400);
+  assert.equal((await anna('POST', `${T}/spiel/999999/plan`, { plan: 'netz' })).status, 404);
+  assert.equal((await cora('POST', P, { plan: 'netz' })).status, 400, 'fremdes Spiel');
+  assert.equal((await dora('POST', P, { plan: 'netz' })).status, 400, 'ohne Mitglied');
+  assert.equal((await anna('POST', `${T}/spiel/${spiele.find((s) => s.runde === 2)!.id}/plan`, { plan: 'netz' })).status, 400, 'das Finale ist noch nicht ihr Spiel');
+  // alle Pläne sind speicherbar (Prüfregel der Datenbank)
+  for (const plan of [...PLAN_IDS, 'aufschlagNetz']) {
+    const x = await anna('POST', P, { plan });
+    assert.deepEqual([x.status, x.body.vorbereitung?.plan], [200, plan]);
+  }
+  assert.equal((await anna('GET', T)).body.turnier.meinPlan, 'aufschlagNetz', 'Meldung und Spiel zeigen denselben Plan');
+  // das Spiel verrät vor dem Beginn keine Eingaben
   const g = (await anna('GET', `${T}/spiel/${mein.meinSpiel.id}`)).body;
   assert.deepEqual([g.status, g.duell, g.ergebnis, g.runde, g.turnier.id], ['offen', null, null, 0, turnier]);
   assert.ok(g.namen.includes('Anna Aufsteigerin'));
@@ -261,7 +276,9 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
   let g = (await anna('GET', `${T}/spiel/${meinId}`)).body;
   assert.deepEqual([g.status, g.ergebnis], ['laeuft', null]);
   const duell = g.duell as DuellOpt, ich = g.namen.indexOf('Anna Aufsteigerin');
-  assert.deepEqual([duell.belag, duell.format, duell.profile[ich].name, duell.profile[ich].plan, duell.profile[ich].hand], ['hart', 'tiebreak', 'Anna Aufsteigerin', 'druckRH', 'links']);
+  assert.deepEqual([duell.belag, duell.format, duell.profile[ich].name, duell.profile[ich].plan, duell.profile[ich].hand], ['hart', 'tiebreak', 'Anna Aufsteigerin', 'aufschlagNetz', 'links']);
+  assert.equal((await anna('POST', `${T}/spiel/${meinId}/plan`, { plan: 'netz' })).status, 400, 'nach dem Beginn nur noch live');
+  assert.equal((await anna('GET', T)).body.vorbereitung, null);
   assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 4, fertig: 0, echt: 0 });
   assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0, echt: 0 }, 'idempotent');
   g = (await anna('GET', `${T}/spiel/${meinId}`)).body;
@@ -272,6 +289,8 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
   assert.ok((t.spiele as Spiel[]).filter((s) => s.runde === 0).every((s) => s.status === 'laeuft' && s.saetze === null && s.sieger === null));
   assert.ok((t.spiele as Spiel[]).filter((s) => s.runde === 1).every((s) => s.a === null && s.b === null));
   assert.deepEqual((await anna('GET', `${T}/rangliste`)).body, []);
+  // wer schon weiter ist, erfährt es auch über den Matchplan der nächsten Runde nicht
+  for (const s of (t.spiele as Spiel[]).filter((x) => x.runde === 1)) assert.equal((await anna('POST', `${T}/spiel/${s.id}/plan`, { plan: 'netz' })).status, 400);
   // auch Profil und Formkurve schweigen, solange das Spiel läuft (gerechnet ist es schon)
   for (const x of t.teilnehmer as { wer: string; kurve: boolean[] }[]) {
     const p = (await anna('GET', `${T}/profil/${encodeURIComponent(x.wer)}`)).body;
@@ -298,6 +317,10 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
   assert.deepEqual([mein.bilanz, mein.kraft, mein.form], [annaWeiter ? [1, 0] : [0, 1], Math.round(annaKraft), annaWeiter ? 2 : -1.5]);
   assert.deepEqual([mein.meinSpiel?.runde ?? null, mein.turnier.meinErgebnis], annaWeiter ? [1, null] : [null, { runde: 'Viertelfinale', punkte: 0 }]);
   assert.equal((await anna('POST', `${T}/turnier/${turnier}/meldung`, { plan: 'sicher' })).status, annaWeiter ? 200 : 400, 'Plan nur, solange man im Turnier ist');
+  if (annaWeiter) {
+    assert.equal((await anna('POST', `${T}/spiel/${mein.meinSpiel.id}/plan`, { plan: 'locken' })).status, 200, 'vor jeder Runde neu wählbar');
+    assert.equal((await anna('GET', T)).body.vorbereitung.plan, 'locken');
+  }
   // Erholung: am nächsten Tag ist Kraft zurück
   zeit = B('2027-01-08', 12);
   assert.ok((await anna('GET', T)).body.kraft > Math.round(annaKraft));
@@ -357,17 +380,21 @@ test('Stärken und Schwächen ohne Datenbank', () => {
 
 test('Matchplan-Passung und Tipp ohne Datenbank: Der Tipp ist immer der Plan mit der höchsten Passung', () => {
   const p = (o: Partial<Profil> = {}): Profil => ({ name: 'x', lk: 14, hand: 'rechts', stil: 'allround', vorhand: 0, rueckhand: 0, laufen: 0, netz: 0, aufschlag: 0, ...o });
-  const plaene: PlanId[] = ['sicher', 'druckRH', 'netz', 'tempo', 'variation'];
   const faelle: [string, PlanId, Profil, Profil][] = [
     ['Draufgänger', 'sicher', p(), p({ stil: 'angriff' })], ['schwache Rückhand', 'druckRH', p(), p({ vorhand: 1, rueckhand: -1.5 })],
     ['Netzstärke gegen Konterspieler', 'netz', p({ netz: 1.5 }), p({ stil: 'konter' })], ['schwache Laufarbeit', 'tempo', p(), p({ laufen: -1.5 })],
     ['Topspin-Spieler', 'variation', p(), p({ stil: 'grundlinie' })],
+    ['Netzstürmer', 'konter', p(), p({ stil: 'netz' })], ['eigene Laufarbeit', 'konter', p({ laufen: 1.5 }), p()],
+    ['schwache Vorhand', 'druckVH', p(), p({ vorhand: -1.5, rueckhand: 1 })], ['eigene Vorhand', 'vorhand', p({ vorhand: 1.5 }), p()],
+    ['schwacher Aufschlag', 'returnDruck', p(), p({ aufschlag: -1.5 })], ['eigener Aufschlag', 'aufschlagNetz', p({ aufschlag: 1.5 }), p()],
+    ['schwaches Netzspiel', 'locken', p(), p({ netz: -1.5 })],
   ];
   for (const [fall, plan, ich, gegner] of faelle) {
     const t = planTipp(ich, gegner);
     assert.deepEqual([t.plan, t.klar], [plan, true], fall);
-    for (const x of plaene) if (x !== plan) assert.ok(planPassung(x, ich, gegner) < planPassung(plan, ich, gegner), `${fall}: ${x}`);
+    for (const x of PLAN_IDS) if (x !== plan) assert.ok(planPassung(x, ich, gegner) < planPassung(plan, ich, gegner), `${fall}: ${x}`);
   }
+  assert.deepEqual([...PLAN_IDS].filter((x) => !faelle.some((f) => f[1] === x)), [], 'jeder Plan hat eine Begegnung, in der er der beste ist');
   const gleich = planTipp(p(), p());
   assert.deepEqual([gleich.plan, gleich.klar], ['sicher', false], 'ohne Anlass kein klarer Rat');
   assert.ok(planPassung('druckRH', p(), p({ vorhand: -2, rueckhand: 2 })) === -1, 'falscher Plan schadet');

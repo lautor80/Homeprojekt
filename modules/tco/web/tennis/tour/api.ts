@@ -56,6 +56,7 @@ export interface TourStand {
   woche: { gesammelt: number; hoechstens: number }; rang: number | null; ranglistenPunkte: number; titel: number;
   bilanz: [number, number]; /** Turnier der laufenden Woche */ turnier: TurnierKurz | null; naechstes: TurnierKurz | null;
   /** nächstes oder gerade laufendes eigenes Spiel */ meinSpiel: SpielKurz | null;
+  /** vor dem Beginn von `meinSpiel`: gewählter Matchplan und Tipp (null, solange der Gegner nicht feststeht) */ vorbereitung: { plan: PlanId; tipp: PlanTipp | null } | null;
   /** der eigene Coach */ trainer: TrainerId | null; /** ISO-Datum: frühestens dann darf der Coach wieder gewechselt werden */ trainerWechselAb: string | null;
   /** Kennungen der Coaches, die mit den eigenen Erfolgen wählbar sind */ coaches: CoachId[];
   erfolge: Erfolge; /** Kennungen der freigeschalteten Outfits */ outfits: string[]; echt: EchtStand;
@@ -100,6 +101,8 @@ export const tourApi = {
   abmelden: (id: string) => api.del<unknown>(`${T}/turnier/${encodeURIComponent(id)}/meldung`),
   spiel: (id: string) => api.get<SpielVoll>(`${T}/spiel/${encodeURIComponent(id)}`),
   spielStand: (id: string) => api.get<{ stand: number }>(`${T}/spiel/${encodeURIComponent(id)}/stand`),
+  /** Matchplan für das eigene Spiel vor dem Beginn */
+  plan: (id: string, plan: PlanId) => api.post<unknown>(`${T}/spiel/${encodeURIComponent(id)}/plan`, { plan }),
   /** Matchplan im eigenen laufenden Spiel wechseln; die Antwort ist das neu gerechnete Spiel */
   wechsel: (id: string, plan: PlanId) => api.post<SpielVoll>(`${T}/spiel/${encodeURIComponent(id)}/wechsel`, { plan }),
   trainer: (trainer: TrainerId) => api.post<TrainerAntwort>(`${T}/trainer`, { trainer }),
