@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 29.12.2026 | KW 53 | 22 | 6 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 29.12.2026 | KW 53 | 23 | 6 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 29.12.2026 · KW 53 · 22 Änderungen
+28.12.2026 – 29.12.2026 · KW 53 · 23 Änderungen
 
-Schwerpunkte: TC Oberthal 20 · Euroflex 1 · Portalbasis 1
+Schwerpunkte: TC Oberthal 20 · Euroflex 2 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -56,6 +56,7 @@ Schwerpunkte: TC Oberthal 20 · Euroflex 1 · Portalbasis 1
 
 **Neu und geändert**
 
+- 29.12.2026 [#1084](https://github.com/lautor80/Homeprojekt/pull/1084) feat(euroflex): Auftrag mit mehreren LKW, Haken „Rechnung da“ je Unternehmer
 - 29.12.2026 [#1086](https://github.com/lautor80/Homeprojekt/pull/1086) Euroflex: Aufträge nach Monat filtern, Posteingang nach Absender suchen und je Postfach eingrenzen
 
 ### Portalbasis
