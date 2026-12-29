@@ -2,7 +2,7 @@ import type { Db } from '../verein.js';
 import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { heute as heuteBerlin } from '../format.js';
 import { VERBINDUNG } from './anbieter.js';
-import { ZWECK_TEXT, abgleichenAb, quellenLesen, sumupAbLesen, thekeAbLesen, type Quelle, type Zeile, type Zweck } from './uebersicht.js';
+import { OFFENE_ABGLEICHE, ZWECK_TEXT, abgleichenAb, quellenLesen, sumupAbLesen, thekeAbLesen, type Quelle, type Zeile, type Zweck } from './uebersicht.js';
 
 /**
  * App „Zahlungsauswertung“ (Finanzen → Zahlungsauswertung): Infosystem über mehrere Jahre auf denselben Daten wie die App
@@ -11,6 +11,7 @@ import { ZWECK_TEXT, abgleichenAb, quellenLesen, sumupAbLesen, thekeAbLesen, typ
  *
  *  - Rein (Tests: server/test/tco_zahlung_auswertung.test.ts): `auswerten()` rechnet Kennzahlen, Jahre, Monate, Zweck, Weg und
  *    Wochentage aus den abgeglichenen Zeilen. Gezählt werden nur erfolgreiche Zahlungen; Erstattungen mindern den Nettobetrag.
+ *    Thekenbelege, deren Kartenzahlung an einem Nachbartag steht (`doppelt`), zählen nur als Klärfall, nicht als Geld.
  *  - Vor der ersten gespeicherten SumUp-Transaktion wird nicht gegen SumUp abgeglichen („nicht geprüft“ statt „nur im Portal“),
  *    damit Jahre ohne SumUp-Daten keine falschen Klärfälle zeigen (abgleichenAb, wie in „Zahlungen“).
  */
@@ -60,9 +61,8 @@ function runden<T extends Werte>(w: T): T {
   w.netto = r2(w.netto); w.eingang = r2(w.eingang); w.erstattet = r2(w.erstattet);
   return w;
 }
-const GEPRUEFT = new Set(['ZUGEORDNET', 'BESTAETIGT', 'NUR_SUMUP', 'NUR_PORTAL', 'TERMINAL']);
+const GEPRUEFT = new Set(['ZUGEORDNET', 'BESTAETIGT', 'NUR_SUMUP', 'NUR_PORTAL', 'TERMINAL', 'KLAEREN']);
 const OK = new Set(['ZUGEORDNET', 'BESTAETIGT']);
-const OFFEN = new Set(['NUR_SUMUP', 'NUR_PORTAL']);
 
 /** gleicher Kalendertag ein Jahr früher (29.02. → 28.02.) */
 export function vorjahrTag(iso: string): string {
@@ -81,7 +81,7 @@ export function sumupStand(jahr: number, sumupAb: string | null): SumupStand {
  * `quelle`: nur Zahlungen dieser Quelle.
  */
 export function auswerten(alle: Zeile[], o: { von: number; bis: number; heute: string; sumupAb: string | null; quelle?: Quelle | null }): Auswertung {
-  const zeilen = alle.filter((z) => z.tag && z.status === 'SUCCESSFUL' && (!o.quelle || z.quelle === o.quelle));
+  const zeilen = alle.filter((z) => z.tag && z.status === 'SUCCESSFUL' && !z.doppelt && (!o.quelle || z.quelle === o.quelle));
   const jahrVon = (z: Zeile) => Number(z.tag!.slice(0, 4));
   const imZeitraum = zeilen.filter((z) => jahrVon(z) >= o.von && jahrVon(z) <= o.bis);
   const aktJahr = Number(o.heute.slice(0, 4));
@@ -144,7 +144,7 @@ export function auswerten(alle: Zeile[], o: { von: number; bis: number; heute: s
   }
   // Klärfälle wie „Zu klären“ in „Zahlungen“ (entstehen nur aus erfolgreichen Zahlungen bzw. kassierten Belegen)
   for (const z of alle) {
-    if (!z.tag || (o.quelle && z.quelle !== o.quelle) || !OFFEN.has(z.abgleich)) continue;
+    if (!z.tag || (o.quelle && z.quelle !== o.quelle) || !OFFENE_ABGLEICHE.has(z.abgleich)) continue;
     const j = proJahr.get(jahrVon(z));
     if (j) j.offen++;
   }
