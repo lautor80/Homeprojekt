@@ -52,7 +52,7 @@ export async function hallenBuchungen(db: Db, von: string, bis: string): Promise
 
   // feste Belegungen (Training, Schnuppertraining, Veranstaltung) auf Hallenplätzen; leere Platzliste = alle Hallenplätze
   if (!halle.length) return out;
-  const fest = await db`select id, quelle, ext_id, plaetze, wochentage, ferien_frei, datum_von::text as dv, datum_bis::text as db,
+  const fest = await db`select id, bezeichnung, quelle, ext_id, plaetze, wochentage, ferien_frei, datum_von::text as dv, datum_bis::text as db,
                                to_char(zeit_von, 'HH24:MI') as von, to_char(zeit_bis, 'HH24:MI') as bis
                           from tco.platzbelegungen where aktiv and art in ('TRAINING', 'SCHNUPPER', 'VERANSTALTUNG') and datum_bis >= ${von} and datum_von <= ${bis}`;
   const ausfall = new Set((await db`select schluessel, platz_id, datum::text as datum from tco.platzbelegung_ausfall where datum between ${von} and ${bis}`)
@@ -70,7 +70,7 @@ export async function hallenBuchungen(db: Db, von: string, bis: string): Promise
       if (f.dv !== f.db && !String(f.wochentage).includes(String(wtIndex(d) + 1))) continue;
       for (const p of ziel) {
         if ((p.gb && d > p.gb) || ausfall.has(`${k}|${p.id}|${d}`)) continue;
-        out.push({ datum: d, von: a, bis: e, kunde: '', art: 'TRAINING', betrag: 0, gebucht: null, platz: p.id });
+        out.push({ datum: d, von: a, bis: e, kunde: '', art: 'TRAINING', betrag: 0, gebucht: null, platz: p.id, titel: String(f.bezeichnung ?? '').trim() });
       }
     }
   }
