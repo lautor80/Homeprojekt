@@ -10,7 +10,7 @@ import { OZ } from './JetztBezahlen';
 import '../haushalt/haushalt.css';
 
 /**
- * Reiter „Vorkasse Halle“ und „Online-Zahlungen“ der App „Zahlungen“ (bis 27.12.2026 unten im Kapitel Einstellungen → Online-Zahlung):
+ * Reiter „Vorkasse Halle“ und „Online-Zahlungen“ der bisherigen Ansicht von „Onlinezahlungen“ (bis 27.12.2026 unten im Kapitel Einstellungen → Online-Zahlung):
  * Vorkassen der Hallenbuchungen mit „Zahlungseingang bestätigen“ und alle Zahlversuche des Portals mit Stand, Ergebnis und
  * Klärungsfällen. Den Bestätigen-Dialog nutzt auch die Platzverwaltung im Dialog der Buchung.
  */

@@ -312,7 +312,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Zahlungsstand einer Hallenstunde ansehen
 - **So geht es:** Reiter **Belegung**, Doppelklick auf den Termin (auf dem Handy antippen, dann **Details**). Bei einer Stunde mit Vorkasse steht dort der Abschnitt **Vorkasse**: Stand mit Frist, Betrag, Online-Zahlung mit Referenz und Transaktion von SumUp.
 - **Wer darf:** wer die *Platzverwaltung* pflegt. **Zahlungseingang bestätigen** nur mit *Online-Zahlung einrichten*; **Zahlung prüfen** und **Alle Vorkassen** mit *Online-Zahlungen ansehen*.
-- **Danach:** **Zahlungseingang bestätigen** macht die Buchung verbindlich, **Zahlung prüfen** fragt sofort bei SumUp nach, **Alle Vorkassen** öffnet [Zahlungen](kapitel:tco-zahlungen). „Abgerechnet: ja“ erscheint, sobald die Zahlung bestätigt und die Rechnung angelegt ist.
+- **Danach:** **Zahlungseingang bestätigen** macht die Buchung verbindlich, **Zahlung prüfen** fragt sofort bei SumUp nach, **Alle Vorkassen** öffnet [Onlinezahlungen](kapitel:tco-zahlungen) mit **Wartet auf Zahlung**. „Abgerechnet: ja“ erscheint, sobald die Zahlung bestätigt und die Rechnung angelegt ist.
 
 ![Details einer Buchung mit dem Abschnitt „Vorkasse“ und den Knöpfen „Zahlungseingang bestätigen“ und „Zahlung prüfen“ (Testdaten)](bilder/platzverwaltung-vorkasse.png)
 

@@ -447,7 +447,7 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
         // Gebühr wird positiv erfasst und abgezogen: Einzahlung = Erlös Theke (8005) − Kosten des Geldverkehrs (4970)
         const theke = (await kfKonto(db, 'THEKE_KARTE')) ?? '8005';
         const hinweis = fehlt.length ? ` (Konto ${fehlt.join(', ')} ist ${jahr} nicht in Verwendung)`
-          : ' – Auszahlung nicht gefunden: in Finanzen → Zahlungen „Von SumUp abholen“, Gebühren sonst bitte eintragen';
+          : ' – Auszahlung nicht gefunden: in Finanzen → Onlinezahlungen „Von SumUp abholen“, Gebühren sonst bitte eintragen';
         if (setze(x, theke, `Regel: SumUp-Auszahlung${hinweis}`, 'regel', 'SUMUP')) {
           x.positionen.push({ gkonto: (await kfKonto(db, 'SUMUP_GEBUEHR')) ?? '4970', betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true });
         }

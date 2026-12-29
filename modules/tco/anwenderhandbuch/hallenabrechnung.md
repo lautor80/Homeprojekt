@@ -371,7 +371,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Vorkasse-Rechnungen im Nachgang finden
 
-- **So geht es:** Im Filter **Zahlweg** **Vorkasse (offen und bezahlt)** wählen. Links stehen nur noch Personen mit Vorkasse-Rechnungen oder laufender Vorkasse; die Rechnungen tragen das Kartensymbol. Mit **Druckdatum** grenzt du den Zeitraum ein. Alle Vorkassen der letzten 60 Tage mit Status (auch verfallene) zeigt **Einstellungen → Online-Zahlung**, alle Zahlungen mit Abgleich die App **Zahlungen**.
+- **So geht es:** Im Filter **Zahlweg** **Vorkasse (offen und bezahlt)** wählen. Links stehen nur noch Personen mit Vorkasse-Rechnungen oder laufender Vorkasse; die Rechnungen tragen das Kartensymbol. Mit **Druckdatum** grenzt du den Zeitraum ein. Alle Vorkassen der letzten 60 Tage mit Status (auch verfallene) und alle Zahlungen mit Abgleich zeigt die App [Onlinezahlungen](kapitel:tco-zahlungen) unter **Alle im Zeitraum** (mit dem Haken **auch nicht bezahlte**).
 - **Wer darf:** alle mit dem Recht *anzeigen*.
 - **Danach:** Nichts ändert sich; der Filter wirkt nur auf die Anzeige und lässt sich als Ansicht speichern.
 

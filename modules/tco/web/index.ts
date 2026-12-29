@@ -160,9 +160,9 @@ const Fundsachen = nachSeite(() => import('./fundsachen/Fundsachen'), 'Fundsache
 const Zaehlerstaende = nachSeite(() => import('./zaehler/Zaehlerstaende'), 'Zaehlerstaende');
 const ZaehlerDetail = nachSeite(() => import('./zaehler/ZaehlerDetail'), 'ZaehlerDetail');
 const ZaehlerErfassen = nachSeite(() => import('./zaehler/ZaehlerErfassen'), 'ZaehlerErfassen');
-const Zahlungen = nachSeite(() => import('./zahlung/Zahlungen'), 'Zahlungen');
+const Onlinezahlungen = nachSeite(() => import('./zahlung/Onlinezahlungen'), 'Onlinezahlungen');
 const Zahlungslauf = nachSeite(() => import('./zahlungslauf/Zahlungslauf'), 'Zahlungslauf');
-const Zahlungsauswertung = nachSeite(() => import('./zahlung/Zahlungsauswertung'), 'Zahlungsauswertung');
+const Zahlungsauswertung = nachSeite(() => import('./zahlung/Onlinezahlungen'), 'Zahlungsauswertung');
 const Inventar = nachSeite(() => import('./inventar/Inventar'), 'Inventar');
 const Sponsoren = nachSeite(() => import('./sponsoren/Sponsoren'), 'Sponsoren');
 const Auswertungen = nachSeite(() => import('./auswertungen/Auswertungen'), 'Auswertungen');
@@ -519,10 +519,8 @@ const mod: WebModule = {
             { text: 'FI-Belege', icon: 'accounting-document-verification', path: '/tco/fi', permission: 'tco.fi:display' },
             // Auszahlungen (Trainerentgelte, Erstattungen) mit Freigabe als SEPA-Überweisungsdatei
             { text: 'Zahlungslauf', icon: 'journey-depart', path: '/tco/zahlungslauf', permission: 'tco.zahlungslauf:display', stichworte: 'Überweisung Sammelüberweisung SEPA Freigabe Vier-Augen Trainer Erstattung Übungsleiterpauschale Ehrenamtspauschale' },
-            // alle Karten- und Online-Zahlungen (SumUp live, PayPal, Theke) mit Abgleich gegen die Belege im Portal
-            { text: 'Zahlungen', icon: 'credit-card', path: '/tco/zahlungen', permission: 'tco.onlinezahlung:display', stichworte: 'SumUp PayPal Kartenzahlung Kartenleser Transaktionen Abgleich Vorkasse Zahlungseingang bestätigen Online-Zahlung' },
-            // Infosystem über mehrere Jahre auf denselben Daten (Kacheln, je Jahr/Monat, Zweck, Weg)
-            { text: 'Zahlungsauswertung', icon: 'vertical-stacked-chart', path: '/tco/zahlungsauswertung', permission: 'tco.onlinezahlung:auswertung', stichworte: 'Zahlungen Auswertung Jahre Vergleich SumUp PayPal Kartenzahlung Statistik Infosystem' },
+            // alle Karten- und Online-Zahlungen (SumUp, PayPal, Theke): klären, verfolgen, auswerten – bis 29.12.2026 „Zahlungen“ und „Zahlungsauswertung“
+            { text: 'Onlinezahlungen', icon: 'credit-card', path: '/tco/zahlungen', permission: 'tco.onlinezahlung:display|tco.onlinezahlung:auswertung', stichworte: 'Zahlungen Zahlungsauswertung Auswertung Jahre Vergleich Statistik SumUp PayPal Kartenzahlung Kartenleser Transaktionen Abgleich Vorkasse Zahlungseingang bestätigen Online-Zahlung' },
             { text: 'Mahnwesen', icon: 'monitor-payments', path: '/tco/mahnwesen', permission: 'tco.mahnung:display' },
             { text: 'Beitragsforecast', icon: 'trend-up', path: '/tco/forecast', permission: 'tco.forecast:display' },
             { text: 'Einnahmen und Ausgaben', icon: 'bar-chart', path: '/tco/finanz', permission: 'tco.finanz:display' },
@@ -646,7 +644,7 @@ const mod: WebModule = {
     { path: '/tco/haushalt', component: Haushaltsplan, permission: 'tco.haushalt:display' },
     { path: '/tco/projekte', component: Projektplanung, permission: 'tco.projekte:display' },
     { path: '/tco/zuwendung', component: Zuwendung, permission: 'tco.zuwendung:display' },
-    { path: '/tco/zahlungen', component: Zahlungen, permission: 'tco.onlinezahlung:display' },
+    { path: '/tco/zahlungen', component: Onlinezahlungen, permission: 'tco.onlinezahlung:display|tco.onlinezahlung:auswertung' },
     { path: '/tco/zahlungslauf', component: Zahlungslauf, permission: 'tco.zahlungslauf:display' },
     { path: '/tco/zahlungsauswertung', component: Zahlungsauswertung, permission: 'tco.onlinezahlung:auswertung' },
     { path: '/tco/meine-zeiten', component: MeineZeitenApp, permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
@@ -762,8 +760,7 @@ const mod: WebModule = {
     { text: 'Sollstellungen', subtitle: 'Beitragseinzug per SEPA-Lastschrift', icon: 'collections-insight', path: '/tco/sollstellung', permission: 'tco.soll:display' },
     { text: 'FI-Belege', subtitle: 'Bankimport, Belege, Storno', icon: 'accounting-document-verification', path: '/tco/fi', permission: 'tco.fi:display' },
     { text: 'Zahlungslauf', subtitle: 'Auszahlungen freigeben und als SEPA-Überweisung ausführen', icon: 'journey-depart', path: '/tco/zahlungslauf', permission: 'tco.zahlungslauf:display' },
-    { text: 'Zahlungen', subtitle: 'SumUp, PayPal und Theke-Kartenzahlungen mit Abgleich', icon: 'credit-card', path: '/tco/zahlungen', permission: 'tco.onlinezahlung:display' },
-    { text: 'Zahlungsauswertung', subtitle: 'Karten- und Online-Zahlungen über mehrere Jahre', icon: 'vertical-stacked-chart', path: '/tco/zahlungsauswertung', permission: 'tco.onlinezahlung:auswertung' },
+    { text: 'Onlinezahlungen', subtitle: 'Online, Kartenleser, PayPal: klären, verfolgen, auswerten', icon: 'credit-card', path: '/tco/zahlungen', permission: 'tco.onlinezahlung:display|tco.onlinezahlung:auswertung' },
     { text: 'Mahnwesen', subtitle: 'Zahlungserinnerungen und Mahnungen, Vorschlag und Läufe, Mahnsperren', icon: 'monitor-payments', path: '/tco/mahnwesen', permission: 'tco.mahnung:display' },
     { text: 'Beitragsforecast', subtitle: 'Hochrechnung der Beitragseinnahmen', icon: 'trend-up', path: '/tco/forecast', permission: 'tco.forecast:display' },
     { text: 'Einnahmen und Ausgaben', subtitle: 'Jahresübersicht, Geldkonten, Liquidität', icon: 'bar-chart', path: '/tco/finanz', permission: 'tco.finanz:display' },

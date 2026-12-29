@@ -10,13 +10,14 @@ import { KpiTile } from '../dashboard/KpiTile';
 import type { Kpi } from '../dashboard/typen';
 import { betrag, dat, eur } from '../util';
 import type { Auswertung, JahrWerte, Pivot, SumupStand, Werte } from '../../server/zahlung/auswertung';
+import { AnsichtKnopf } from './AnsichtKnopf';
 import { OZ } from './JetztBezahlen';
 import '../dashboard/dashboard.css';
 import '../werte/werte.css';
 import './zahlungsauswertung.css';
 
 /**
- * App „Zahlungsauswertung“ (Finanzen → Zahlungsauswertung): Infosystem über mehrere Jahre zu den Karten- und Online-Zahlungen
+ * Bisherige Ansicht der Zahlungsauswertung (neue: Reiter „Auswertung“ in Onlinezahlungen.tsx): Infosystem über mehrere Jahre zu den Karten- und Online-Zahlungen
  * der App „Zahlungen“ – Kacheln (Eingang, Stichtag gegen Vorjahr, Zahlungen, Erstattet, Zuordnungsquote, Zu klären), Eingang je
  * Jahr und je Monat (mit Vorjahresmonat) nach Quelle, Jahre im Vergleich, Wofür, Weg, Wochentage. Umschalter Euro/Anzahl.
  * Gerechnet wird auf dem Server (zahlung/auswertung.ts) aus den gespeicherten Daten – SumUp wird nicht gefragt. Ein Klick auf ein
@@ -53,7 +54,7 @@ const monatsEnde = (key: string) => {
   return `${key}-${String(new Date(Date.UTC(j, m, 0)).getUTCDate()).padStart(2, '0')}`;
 };
 
-export function Zahlungsauswertung() {
+export function ZahlungsauswertungBisher() {
   const navigate = useNavigate();
   // ins Detail („Zahlungen“) nur mit dem Recht der App – sonst bleiben Säulen, Jahre und Kacheln ohne Absprung
   const darfDetail = useCan()('tco.onlinezahlung:display');
@@ -95,6 +96,7 @@ export function Zahlungsauswertung() {
     <AppPage title="Zahlungsauswertung"
              subtitle={d ? `${d.von === d.bis ? d.von : `${d.von}–${d.bis}`} · ${wahl.quelle ? QUELLE_TEXT[wahl.quelle] : 'SumUp, PayPal, Theke'} · Stand ${dat(d.heute)}` : 'Karten- und Online-Zahlungen über mehrere Jahre'}
              actions={<>
+               <AnsichtKnopf nach="neu" />
                <Label>Von</Label>
                <Select accessibleName="Von Jahr" style={{ width: '6.5rem' }} onChange={(e) => setJahr('von', Number((e.detail.selectedOption as HTMLElement).dataset.j))}>
                  {jahre.map((j) => <Option key={j} data-j={j} selected={j === von}>{String(j)}</Option>)}

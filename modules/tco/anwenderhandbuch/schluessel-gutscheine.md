@@ -146,7 +146,7 @@ Ein Gutschein ist mit dem Verkauf Erlös auf **8003 Hallenmiete**. Beim Einlöse
 - **Offenes Guthaben:** 8003 zeigt nicht, wie viel noch eingelöst wird. Das steht oben in der App **Gutscheine**.
 - **An der Theke eingelöst:** Das Portal bucht nichts um, der Erlös bleibt auf 8003.
 
-Wie eine Vorkasse gebucht wird, steht unter [Zahlungen](kapitel:tco-zahlungen).
+Wie eine Vorkasse gebucht wird, steht unter [Onlinezahlungen](kapitel:tco-zahlungen).
 
 ## Funktionen im Einzelnen: Hallenschlüssel
 
