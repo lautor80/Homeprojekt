@@ -154,7 +154,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
 
   app.get('/kalender', lesen, async (req) => {
     // `familie` wird noch angenommen (alte Lesezeichen), wirkt aber nicht mehr: die Familie ist immer dabei
-    const q = z.object({ von: datum, bis: datum, familie: z.enum(['0', '1']).optional() }).parse(req.query);
+    const q = z.object({ von: datum, bis: datum, familie: z.enum(['0', '1']).optional(), fremde: z.enum(['0', '1']).optional() }).parse(req.query);
     const adrnr = await eigeneAdrnr(req);
     const alles = can(req, P_KAL.edit);
     // Familiensicht – immer: Veranstaltungen der ganzen Familie (gleicher Zahler oder Familienverknüpfung), nicht nur die eigenen
@@ -162,7 +162,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const fam = familie.length > 1 ? familie : undefined;
     const gruppenFam = fam ? [...new Set((await Promise.all(fam.map((f) => meineGruppen(DB, f.adrnr)))).flat())] : null;
     return {
-      events: await eventsLesen(DB, q, { adrnr, alles, familie: fam }), kategorien: KATEGORIEN, mitglied: !!adrnr, pflege: alles,
+      events: await eventsLesen(DB, q, { adrnr, alles, familie: fam, fremde: q.fremde === '1' }), kategorien: KATEGORIEN, mitglied: !!adrnr, pflege: alles,
       familie, familiensicht: !!fam,
       // eigene Gruppen einschließlich der Gruppen darüber – für den Filter „Nur meine Gruppen“ (Familiensicht: die der ganzen Familie)
       meineGruppen: gruppenFam ?? await meineGruppen(DB, adrnr),
@@ -175,6 +175,8 @@ export async function kalenderRoutes(app: FastifyInstance) {
 
   app.get('/kalender/:id', lesen, async (req) => {
     const { id: eid } = id.parse(req.params);
+    // fremde=1: auch Termine anderer Gruppen, nur zum Ansehen (Kalender ohne „Nur meine Gruppen“)
+    const { fremde } = z.object({ fremde: z.enum(['0', '1']).optional() }).parse(req.query);
     const adrnr = await eigeneAdrnr(req);
     const alles = can(req, P_KAL.edit);
     const e = await eventLesen(DB, eid);
@@ -182,9 +184,9 @@ export async function kalenderRoutes(app: FastifyInstance) {
     // für ihre Kinder gelten, und melden sie im Detail an oder ab
     const familie = await familieLesen(DB, adrnr);
     const fam = familie.length > 1 ? familie : undefined;
-    const sichtbar = (await eventsLesen(DB, { von: addTage(e.beginn.slice(0, 10), -1), bis: addTage((e.ende ?? e.beginn).slice(0, 10), 1) }, { adrnr, alles, familie: fam })).find((x) => x.id === eid);
+    const sichtbar = (await eventsLesen(DB, { von: addTage(e.beginn.slice(0, 10), -1), bis: addTage((e.ende ?? e.beginn).slice(0, 10), 1) }, { adrnr, alles, familie: fam, fremde: fremde === '1' })).find((x) => x.id === eid);
     if (!sichtbar) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
-    return { event: sichtbar, teilnehmer: await teilnehmer(DB, e, { alles }), ich: adrnr };
+    return { event: sichtbar, teilnehmer: sichtbar.fremd ? { zusagen: [], liste: [], offen: [] } : await teilnehmer(DB, e, { alles }), ich: adrnr };
   });
 
   /**
