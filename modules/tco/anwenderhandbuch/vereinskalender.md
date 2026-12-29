@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 80
 apps: /tco/kalender
 fuer: Mitglieder, Sportwart, Vorstand
-stand: 2026-12-23
+stand: 2026-12-29
 ---
 Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und Sitzungen. Du sagst zu oder ab, meldest Begleitpersonen an und trägst dich als Helfer ein.
 
@@ -20,10 +20,18 @@ Du findest die App im Menü unter **TC Oberthal → Vereinskalender**.
 | --- | --- |
 | Reiter **Kalender** | die Termine als **Liste** (die nächsten 12 Monate), als **Monat** oder als **Tag** |
 | Reiter **Tabelle**, **Gruppen / Mannschaften** | nur für Organisatoren, siehe unten |
-| **Ansicht & Filter** | blendet Zeitraum, Monatsansicht und Filter ein: Art (**Alle Arten**), Gruppen (Mehrfachauswahl per Häkchen, leer = **Alle Gruppen**; eine Gruppe schließt ihre Untergruppen ein, **Ohne Gruppe (alle Mitglieder)** zeigt Termine für alle; dazu **Nur meine Gruppen**), **Vergangene anzeigen**, **Filter zurücksetzen**; **Einklappen** blendet sie wieder aus |
+| **Ansicht & Filter** | blendet Zeitraum, Monatsansicht und Filter ein: Art (**Alle Arten**), Gruppen (Mehrfachauswahl per Häkchen, leer = **Alle Gruppen**; eine Gruppe schließt ihre Untergruppen ein, **Ohne Gruppe (alle Mitglieder)** zeigt Termine für alle; dazu für Organisatoren **Nur meine Gruppen**), **Vergangene anzeigen**, **Filter zurücksetzen**; **Einklappen** blendet sie wieder aus |
 | **Heute**, **zurück**, **weiter** | in der Monats- bzw. Tagesansicht blättern (monats- bzw. tageweise); **Die nächsten 12 Monate** führt zurück zur Liste |
 
 In der Liste steht je Termin Datum, Uhrzeit, Titel, Ort und deine Rückmeldung. Mit den Symbolen **Zusage eintragen** (Haken) und **Absage eintragen** (Kreuz) meldest du dich direkt aus der Liste. Abgesagte Termine sind gekennzeichnet („Diese Veranstaltung ist abgesagt.“).
+
+### Welche Termine du siehst
+
+![Vereinskalender eines Mitglieds auf dem Handy: über der Liste steht, welche Termine angezeigt werden (Testdaten)](bilder/kalender-mitglied-handy.png)
+
+- **Als Mitglied** siehst du automatisch die Termine deiner Gruppen, die deiner Familie und alle, die für den ganzen Verein gelten. Der Hinweis über der Liste erinnert daran. Ein Häkchen **Nur meine Gruppen** brauchst du deshalb nicht, es wird dir nicht angezeigt.
+- **Als Organisator** (Recht zum Pflegen des Vereinskalenders) siehst du alle Termine des Vereins. Das Häkchen **Nur meine Gruppen** ist voreingestellt und begrenzt die Anzeige auf deine Gruppen, deine Familie und die Termine für alle.
+- **Fehlt dir ein Termin**, bist du meist nicht in der passenden Gruppe eingetragen. Wende dich dann an den Sportwart oder den Vorstand.
 
 Die **Tagesansicht** zeigt einen Tag als Stundenplan: oben ganztägige und mehrtägige Termine, darunter die übrigen nach Uhrzeit von 8 bis 22 Uhr (frühere oder spätere Termine verlängern das Raster). Termine, die sich überschneiden, stehen nebeneinander; eine rote Linie zeigt am heutigen Tag die aktuelle Uhrzeit. In der Monatsansicht öffnet ein Klick auf die Tageszahl direkt den Tag.
 

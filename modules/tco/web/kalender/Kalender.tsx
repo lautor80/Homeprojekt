@@ -241,6 +241,10 @@ export function Kalender() {
         </div>
       )}
       </>}
+      {/* ohne Pflegerecht filtert der Server schon – deshalb Hinweis statt Häkchen „Nur meine Gruppen“ */}
+      {d?.mitglied && !d.pflege && (
+        <Text className="portal-kal__hinweis">{d.familiensicht ? 'Du siehst die Termine deiner Gruppen, deiner Familie und die für alle Mitglieder.' : 'Du siehst die Termine deiner Gruppen und die für alle Mitglieder.'}</Text>
+      )}
       {!d || !gefiltert || !fuerListe ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
         <BusyIndicator active={busy} delay={300} style={{ display: 'block', width: '100%' }}>
           <div className="portal-busy-inhalt">

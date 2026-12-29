@@ -104,3 +104,9 @@ Für Austritt und Widerruf der Foto-Einwilligung: `/tco/bilder/person` (Knopf in
 - **Unkenntlich machen:** Rechtecke im Browser aufziehen, grob verpixelt (6 Kacheln je Stelle) auf voller Auflösung, bei HEIC auf der
   Vorschau. Neues JPEG ohne Kamera- und Ortsdaten, gleiche Alben, gleiches Datum; erst danach kommt das alte Bild in den Papierkorb.
 - **Rechte des Schlüssels** zusätzlich: `asset.delete`.
+
+## Häkchen „Nur meine Gruppen“ und Hinweis für Mitglieder
+
+Das Häkchen erscheint nur mit `tco.kalender:edit` **und** zugeordnetem Mitglied, denn nur dann liefert `GET /kalender` alle
+Termine. Ohne Pflegerecht filtert schon der Server auf die eigenen Gruppen, die der Familie und Termine ohne Gruppe. Statt des
+Häkchens steht dort seit 29.12.2026 ein Hinweis über der Liste (Frage eines Mitglieds, warum die Option fehlt).
