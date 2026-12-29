@@ -21,6 +21,8 @@ export const EINSTELLUNGEN = {
   'fi.ansicht': { schema: z.enum(['bisher', 'neu']), vorgabe: 'bisher' },
   'clubhaus.ansicht': { schema: z.enum(['bisher', 'neu']), vorgabe: 'bisher' },
   'halle.ansicht': { schema: z.enum(['bisher', 'neu']), vorgabe: 'bisher' },
+  /** Onlinezahlungen (früher Zahlungen und Zahlungsauswertung): die neue Ansicht ist die Vorgabe */
+  'zahlung.ansicht': { schema: z.enum(['bisher', 'neu']), vorgabe: 'neu' },
   /** Favoriten: angepinnte Apps (Pfade aus dem Menü) in der Reihenfolge des Anpinnens – Startseite und Seitenleiste */
   favoriten: { schema: z.array(PFAD).max(24), vorgabe: [] },
   /**

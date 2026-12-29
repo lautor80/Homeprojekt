@@ -104,6 +104,13 @@ export function absenderFiltern<Z extends AbsenderZeile>(zeilen: readonly Z[], f
   });
 }
 
+/** Suche nach Absender: jedes Wort muss im Namen oder in der Adresse vorkommen (Groß-/Kleinschreibung egal) */
+export function absenderSuchen<Z extends AbsenderZeile>(zeilen: readonly Z[], suche: string): Z[] {
+  const worte = suche.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!worte.length) return [...zeilen];
+  return zeilen.filter((z) => { const t = `${z.von_name ?? ''} ${z.von ?? ''}`.toLowerCase(); return worte.every((w) => t.includes(w)); });
+}
+
 /** Ist genau dieser Knoten gewählt? */
 export const gleicherFilter = (a: AbsenderFilter, b: AbsenderFilter) =>
   (a?.postfach ?? '') === (b?.postfach ?? '') && (a?.domain ?? '') === (b?.domain ?? '') && (a?.adresse ?? '') === (b?.adresse ?? '');

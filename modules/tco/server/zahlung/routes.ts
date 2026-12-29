@@ -18,6 +18,7 @@ import {
 import { VORKASSE_TEXT, ZIEL_TEXT, type Ziel } from './regeln.js';
 import { vorkasseBestaetigen, vorkassenListe } from '../platz/vorkasse.js';
 import { csvSchreiben, sumupAbholen, uebersichtLesen } from './uebersicht.js';
+import { klaerungErledigen, klaerungZuordnen, klaerungZuruecknehmen, vorgaengeLesen } from './vorgaenge.js';
 import { MAX_JAHRE, auswertungLesen, bestandLesen } from './auswertung.js';
 
 /**
@@ -30,10 +31,12 @@ import { MAX_JAHRE, auswertungLesen, bestandLesen } from './auswertung.js';
  *    GET /zahlung/ergebnis/:token (Stand für die Ergebnisseite, ohne persönliche Daten), POST /zahlung/webhook/sumup|paypal
  *    (nur Anstoß zur Abfrage beim Anbieter – der Inhalt zählt nicht).
  *  - Verwaltung (tco.onlinezahlung:display/admin): Übersicht, Stand jetzt prüfen, Klärung vermerken, Einstellungen.
- *  - App „Zahlungen“ (tco.onlinezahlung:display): GET /zahlung/alle und /zahlung/alle.csv – gespeicherte SumUp-Transaktionen,
+ *  - App „Onlinezahlungen“ (seit 29.12.2026 eine App, Reiter Zahlungen und Auswertung): GET /zahlung/vorgaenge, POST /zahlung/klaerung/…
+ *    (zahlung/vorgaenge.ts). Die beiden folgenden sind die bisherige Ansicht; /zahlung/auswertung nutzen beide.
+ *  - App „Onlinezahlungen“ (tco.onlinezahlung:display): GET /zahlung/alle und /zahlung/alle.csv – gespeicherte SumUp-Transaktionen,
  *    Online-Zahlungen und Thekenbelege mit Karte/PayPal in einer Tabelle, abgeglichen; POST /zahlung/alle/abholen holt den
  *    Zeitraum jetzt von SumUp (zahlung/uebersicht.ts).
- *  - App „Zahlungsauswertung“ (tco.onlinezahlung:auswertung): GET /zahlung/auswertung?von&bis&quelle – dieselben Daten über mehrere
+ *  - Reiter „Auswertung“ (tco.onlinezahlung:auswertung): GET /zahlung/auswertung?von&bis&quelle – dieselben Daten über mehrere
  *    Jahre (nur Gespeichertes, kein Abruf bei SumUp; zahlung/auswertung.ts).
  */
 export const P_OZ = { display: 'tco.onlinezahlung:display', admin: 'tco.onlinezahlung:admin', auswertung: 'tco.onlinezahlung:auswertung' };
@@ -135,7 +138,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
     const a = ausgabe(await pruefen(id, { erneut: true }));
     return { zahlung: a, text: `${a.referenz}: ${a.status_text}${a.ergebnis ? ` – ${a.ergebnis}` : ''}${a.klaerung ? ` – zu klären: ${a.klaerung}` : ''}` };
   });
-  /** App „Zahlungen“: alle Karten- und Online-Zahlungen im Zeitraum mit Abgleich gegen die Belege im Portal */
+  /** App „Onlinezahlungen“: alle Karten- und Online-Zahlungen im Zeitraum mit Abgleich gegen die Belege im Portal */
   const zeitraum = (query: unknown) => {
     const q = z.object({ von: datum.optional(), bis: datum.optional() }).parse(query);
     const bis = q.bis ?? heute(), von = q.von ?? addTage(bis, -30);
@@ -148,15 +151,31 @@ export async function zahlungRoutes(app: FastifyInstance) {
     const r = await uebersichtLesen(DB, zeitraum(req.query));
     return reply.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="zahlungen_${r.von}_${r.bis}.csv"`).send(csvSchreiben(r.zeilen));
   });
-  /** App „Zahlungsauswertung“: Jahre von–bis (höchstens MAX_JAHRE), wahlweise nur eine Quelle; Vorgabe die letzten fünf Jahre mit Daten */
+  /** Reiter „Auswertung“: Jahre von–bis (höchstens MAX_JAHRE), wahlweise nur eine Quelle; Vorgabe die letzten fünf Jahre mit Daten */
   app.get('/zahlung/auswertung', auswertung, async (req) => {
     const akt = Number(heute().slice(0, 4));
     const jahr = z.coerce.number().int().min(2000).max(akt);
-    const q = z.object({ von: jahr.optional(), bis: jahr.optional(), quelle: z.enum(['SUMUP', 'PAYPAL', 'THEKE']).optional().or(z.literal('')) }).parse(req.query);
+    const q = z.object({ von: jahr.optional(), bis: jahr.optional(), quelle: z.enum(['SUMUP', 'PAYPAL', 'THEKE']).optional().or(z.literal('')),
+      gruppe: z.enum(['halle', 'theke', 'sonstige']).optional().or(z.literal('')) }).parse(req.query);
     const bis = q.bis ?? akt, von = q.von ?? Math.max(bis - 4, Math.min(bis, ...(await bestandLesen(DB)).jahre));
     if (von > bis) throw new BusinessError('„Von“ liegt nach „Bis“.');
     if (bis - von + 1 > MAX_JAHRE) throw new BusinessError(`Bitte höchstens ${MAX_JAHRE} Jahre auf einmal auswerten.`);
-    return auswertungLesen(DB, { von, bis, quelle: q.quelle || null });
+    return auswertungLesen(DB, { von, bis, quelle: q.quelle || null, gruppe: q.gruppe || null });
+  });
+  /** App „Onlinezahlungen“, Reiter Zahlungen: eine Liste aus Abgleich, Zahlversuchen und Vorkassen – offene Vorgänge immer alle, sonst der Zeitraum */
+  app.get('/zahlung/vorgaenge', lesen, async (req) => ({ ...(await vorgaengeLesen(DB, zeitraum(req.query))), admin: can(req, P_OZ.admin) }));
+  const kennung = z.string().regex(/^(su|vz|oz)-.{1,100}$/);
+  app.post('/zahlung/klaerung/zuordnen', admin, async (req) => {
+    const b = z.object({ zeile: kennung, beleg: z.string().min(1).max(40) }).parse(req.body);
+    return { text: await change(req, (tx) => klaerungZuordnen(tx, b.zeile, b.beleg, wer(req)), { action: 'ZAHLUNG_ZUGEORDNET', reason: b.beleg }) };
+  });
+  app.post('/zahlung/klaerung/erledigen', admin, async (req) => {
+    const b = z.object({ zeile: kennung, grund: z.string().trim().min(3, 'Bitte kurz begründen.').max(300) }).parse(req.body);
+    return { text: await change(req, (tx) => klaerungErledigen(tx, b.zeile, b.grund, wer(req)), { action: 'ZAHLUNG_ERLEDIGT', reason: b.grund }) };
+  });
+  app.post('/zahlung/klaerung/zuruecknehmen', admin, async (req) => {
+    const b = z.object({ zeile: kennung }).parse(req.body);
+    return { text: await change(req, (tx) => klaerungZuruecknehmen(tx, b.zeile), { action: 'ZAHLUNG_KLAERUNG_ZURUECK' }) };
   });
   /** Transaktionen des SumUp-Kontos im Zeitraum jetzt abholen und speichern (sonst stündlich der Job tco.sumup.abholen) */
   app.post('/zahlung/alle/abholen', lesen, async (req) => {

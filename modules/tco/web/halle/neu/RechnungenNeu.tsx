@@ -8,6 +8,7 @@ import { toast } from '@core/toast';
 import { eur } from '../../util';
 import { WinterKontrolleDialog } from '../../WinterKontrolle';
 import { HallenLastschrift } from '../HallenLastschrift';
+export { NaechsterSchritt } from './NaechsterSchritt';
 import { VORRAT, type Vorrat, type vorratKennzahlen } from './regeln';
 
 /** Umschalter zwischen bisheriger und neuer Ansicht von „Rechnungen verwalten“ – je Benutzer gemerkt, gilt auf allen Geräten */
@@ -17,16 +18,6 @@ export function HalleAnsichtKnopf({ nach }: { nach: 'neu' | 'bisher' }) {
             onClick={() => { einstellungSetzen('halle.ansicht', nach).catch((e) => toast(`Ansicht nicht gespeichert: ${(e as Error).message}`, 7000)); }}>
       {nach === 'neu' ? 'Neue Ansicht' : 'Bisherige Ansicht'}
     </Button>
-  );
-}
-
-/** Der nächste Schritt einer Person in Klartext, mit höchstens zwei Knöpfen; `ruhig` = nichts zu tun, nur Auskunft */
-export function NaechsterSchritt({ titel, text, ruhig, children }: { titel: string; text: string; ruhig?: boolean; children?: ReactNode }) {
-  return (
-    <div className={`portal-rv__naechster${ruhig ? ' portal-rv__naechster--ruhig' : ''}`} role="group" aria-label="Nächster Schritt">
-      <div><b>{ruhig ? titel : `Nächster Schritt: ${titel}`}</b><span className="portal-small portal-muted">{text}</span></div>
-      {children && <div className="portal-rv__knoepfe">{children}</div>}
-    </div>
   );
 }
 

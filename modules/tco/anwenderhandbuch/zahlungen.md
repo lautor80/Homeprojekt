@@ -1,66 +1,61 @@
 ---
-titel: Zahlungen (SumUp, PayPal, Theke)
+titel: Onlinezahlungen (SumUp, PayPal, Theke)
 teil: 5
 reihenfolge: 35
 apps: /tco/zahlungen
 fuer: Kassenwart, Vorstand
 stand: 2026-12-29
 ---
-In **Zahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins in einer Tabelle: was am **SumUp-Kartenleser** an der Theke kassiert wurde, was Mitglieder und Hallennutzer mit **Jetzt bezahlen** über SumUp oder PayPal bezahlt haben, und was der Thekendienst als **Karte** kassiert hat. Zu jeder Zahlung steht, ob es im Portal den passenden Beleg gibt.
+In **Onlinezahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins: was am **SumUp-Kartenleser** an der Theke kassiert wurde, was Mitglieder und Hallennutzer mit **Jetzt bezahlen** über SumUp oder PayPal bezahlt haben, und wer eine Hallenstunde reserviert, aber noch nicht bezahlt hat (**Vorkasse**). Die App sagt dir bei jeder Zahlung, ob etwas zu tun ist und was.
 
-Du findest die App im Menü unter **Finanzen → Zahlungen**.
+Du findest die App im Menü unter **Finanzen → Onlinezahlungen**. Bis zum 29.12.2026 waren das zwei Apps: **Zahlungen** und **Zahlungsauswertung**. Suchst du nach einem der alten Namen, findest du die neue App.
 
-Für Auswertungen über mehrere Jahre gibt es die [Zahlungsauswertung](kapitel:tco-zahlungsauswertung) (Knopf **Auswertung**).
+Die App hat zwei Reiter:
 
-Die Transaktionen des SumUp-Kontos werden **im Portal gespeichert**. Der Job **SumUp-Zahlungen abholen** holt sie jede Stunde; mit **Von SumUp abholen** holst du einen Zeitraum sofort. Bargeld und Banküberweisungen stehen nicht hier, sondern in **Kasse zählen** (Theke) und in den **FI-Belegen**.
+- **Zahlungen**: eine Liste mit allen Zahlungen, rechts der nächste Schritt und der Weg des Geldes.
+- **Auswertung**: Summen und Vergleich über mehrere Jahre.
 
-Die App hat drei Reiter:
-
-- **Alle Zahlungen**: die Tabelle mit dem Abgleich.
-- **Vorkasse Halle**: alle Hallenbuchungen, die gleich online bezahlt werden, mit Stand und Frist.
-- **Online-Zahlungen**: jeder Zahlversuch aus dem Portal, auch die fehlgeschlagenen und die zu klärenden.
-
-Die beiden letzten Listen standen bis zum 27.12.2026 in den Einstellungen.
+Die Zahlungen des SumUp-Kontos werden **im Portal gespeichert**. Der Job **SumUp-Zahlungen abholen** holt sie jede Stunde. Bargeld und Banküberweisungen stehen nicht hier, sondern in **Kasse zählen** (Theke) und in den **FI-Belegen**.
 
 ## Die Seite auf einen Blick
 
-```ablauf
-SumUp: Zahlung am Kartenleser oder online
-Portal: stündlich abholen und speichern
-Portal: mit Online-Zahlungen und Thekenbelegen abgleichen
-Kassenwart: „Zu klären“ ansehen und nacherfassen
-```
+![Onlinezahlungen am Rechner: Kacheln „Zu klären“, „Wartet auf Zahlung“, „Unterwegs zur Bank“ und „Alle im Zeitraum“, darunter die Liste, rechts der nächste Schritt und der Weg des Geldes (erfundene Daten)](bilder/onlinezahlungen-klaeren.png)
 
 | Bereich | Inhalt |
 | --- | --- |
-| **Kopf** | Zeitraum **Von**/**Bis**, Filter **Quelle**, **Abgleich**, **Stand**; rechts die Summen **Eingang**, davon **Halle** (Hallenrechnungen und Vorkasse, Erlös 8003), **Theke** (Theke-Belege und Kartenleser ohne Beleg im Portal, Erlös 8005) und **Sonstige** (Teilnahmegebühren, Gutscheine – nur wenn vorhanden), **Erstattet**, **SumUp-Gebühren** und die Zahl der Zahlungen **Zu klären**; Knöpfe **Anzeigen**, **Von SumUp abholen**, **CSV-Export**, **Auswertung** |
-| **Reiter** | **Alle Zahlungen**, **Vorkasse Halle**, **Online-Zahlungen**; Zeitraum, Filter und Summen im Kopf gehören zu **Alle Zahlungen** |
-| **Zahlungen** | die Tabelle; über jeden Spaltenkopf sortieren und filtern; unten, wann zuletzt von SumUp abgeholt wurde |
+| **Oben** | Reiter **Zahlungen** und **Auswertung**, **Zeitraum** (Vorgabe: letzte 30 Tage), **Wofür** (Halle, Theke, Sonstige) |
+| **Kacheln** | was zu tun ist; ein Klick zeigt die Zahlungen dazu |
+| **Suche** | nach Name, Betrag, Belegnummer oder Transaktionscode |
+| **Liste** | **Wann**, **Betrag**, **Wofür**, **Weg**, **Stand**; über den Spaltenkopf sortieren und filtern |
+| **Rechts** | der **nächste Schritt** mit den passenden Knöpfen, der **Weg des Geldes** und die Einzelheiten (Gebühr, Karte, Transaktion, Beleg) |
 
-| Spalte | Inhalt |
+| Kachel | Bedeutung |
 | --- | --- |
-| **Zeitpunkt** | Datum und Uhrzeit der Zahlung (Thekenbelege nur mit Datum) |
-| **Betrag** | Erstattungen und Rückbuchungen mit Minus |
-| **Gebühr**, **Netto** | SumUp-Gebühr der Zahlung und Betrag nach Gebühr; leer, solange SumUp noch nicht ausgezahlt hat |
-| **Ausgezahlt** | Tag, an dem SumUp die Zahlung mit der Sammelgutschrift aufs Vereinskonto überwiesen hat |
-| **Quelle** | SumUp, PayPal oder Theke |
-| **Weg** | Kartenterminal, Online (Jetzt bezahlen), Karte (Theke) …, mit Kartentyp |
-| **Wofür** | Rechnung, Gebühr, Gutschein oder Theke mit Namen |
-| **Beleg im Portal** | TCO-OZ-… (Online-Zahlung) oder VZG-… (Thekenbeleg); der Mauszeiger zeigt den FI-Beleg |
-| **Abgleich** | siehe unten |
-| **Art**, **Stand**, **Transaktion**, **Kassiert von** | wie bei SumUp: Zahlung/Erstattung, erfolgreich/fehlgeschlagen, Transaktionscode vom Kartenbeleg, SumUp-Benutzer |
+| **Zu klären** | Etwas passt nicht zusammen. Hier fängst du an. |
+| **Wartet auf Zahlung** | Die Bezahlseite ist offen oder eine Hallenstunde ist nur reserviert. Du musst nichts tun. |
+| **Unterwegs zur Bank** | bezahlt, aber von SumUp noch nicht auf das Vereinskonto überwiesen |
+| **Alle im Zeitraum** | alles, was im gewählten Zeitraum bezahlt wurde, mit den Summen für Halle, Theke, Sonstige, Erstattungen und Gebühren |
 
-**Abgleich** bedeutet:
+Die ersten drei Kacheln zeigen **immer alle** Fälle, egal welcher Zeitraum gewählt ist. So bleibt nichts Älteres liegen. **Sonstige** sind Teilnahmegebühren und Gutscheine.
 
-- **zugeordnet** – zur Zahlung gibt es den Beleg im Portal. Eine Kartenzahlung am Terminal gilt als zugeordnet, wenn an der Theke am selben Tag ein Beleg mit Zahlart *Karte* über genau denselben Betrag kassiert wurde.
-- **Kartenterminal Clubheim** – am mobilen Kartenterminal kassiert, bevor die Theke im Portal mit Zahlart *Karte* genutzt wurde. Das ist Erlös der Theke (8005) und nichts zu klären. Ab dem ersten Thekenbeleg mit Karte braucht jede Terminalzahlung einen Beleg.
-- **nur bei SumUp** – bei SumUp bezahlt, im Portal kein Beleg, z. B. am Kartenleser kassiert, aber in der Theke nicht erfasst, oder eine Erstattung. Der Mauszeiger zeigt den Grund.
-- **nur im Portal** – an der Theke als *Karte* kassiert, bei SumUp aber keine Zahlung gleichen Betrags an diesem Tag (z. B. falsche Zahlart gewählt).
-- **bezahlt – zu klären** – online bezahlt, aber noch nicht verbucht. Den Grund zeigt der Mauszeiger; erledigen kannst du den Fall im Reiter **Online-Zahlungen**.
-- **vom Anbieter bestätigt** – PayPal-Zahlung aus „Jetzt bezahlen“; PayPal hat sie beim Bezahlen bestätigt.
-- **nicht geprüft** – Theke mit PayPal, SumUp nicht eingerichtet, oder die Zahlung liegt vor dem ersten Tag, ab dem SumUp-Transaktionen im Portal gespeichert sind (dann steht oben ein Hinweis mit diesem Tag).
+## Am Handy
 
-**Thekenbeleg erst später erfasst:** Haben eine Kartenzahlung *nur bei SumUp* und ein Thekenbeleg *nur im Portal* denselben Betrag und liegen höchstens drei Tage auseinander, ist es vermutlich dasselbe Geld. Beide bleiben zu klären, und der Mauszeiger nennt das Gegenstück. In den Summen zählt der Betrag nur einmal.
+![Onlinezahlungen am Handy: Kacheln zum Wischen und Zahlungen als Karten (erfundene Daten)](bilder/onlinezahlungen-handy.png)
+
+Tippe auf eine Zahlung. Dann siehst du den nächsten Schritt und die Einzelheiten. **Zur Liste** führt zurück.
+
+## Der Weg des Geldes
+
+![Einzelheiten einer Zahlung: vier Stationen von „Bezahlt“ bis „In FI gebucht“ (erfundene Daten)](bilder/onlinezahlungen-weg.png)
+
+| Station | Erledigt, wenn … |
+| --- | --- |
+| **Bezahlt** | SumUp oder PayPal die Zahlung bestätigt hat |
+| **Beleg im Portal** | es dazu eine Rechnung, einen Gutschein oder einen Thekenbeleg gibt |
+| **Auf dem Vereinskonto** | SumUp das Geld ausgezahlt hat, mit Datum |
+| **In FI gebucht** | der FI-Beleg da ist; der Knopf **FI-Beleg** öffnet ihn |
+
+Ein orange Dreieck zeigt, wo etwas fehlt.
 
 ## Von der Buchung bis zum FI-Beleg: der zeitliche Ablauf einer Vorkasse
 
@@ -89,80 +84,110 @@ Eine Vorkasse liegt auf **1360 Geldtransit**, bis SumUp das Geld überwiesen hat
 
 Bei Vorkasse wird kein Gutschein verrechnet. Wie ein Gutschein gebucht wird, steht unter [Hallenschlüssel und Gutscheine](kapitel:tco-schluessel-gutscheine).
 
-## Vorkasse Halle
+## Zahlungen klären
 
-![Reiter „Vorkasse Halle“: Termin, Person, Betrag, Stand und Rechnung je Hallenbuchung, mit „Zahlungseingang bestätigen“ (Testdaten)](bilder/zahlungen-vorkasse.png)
+![Karte und Thekenbeleg passen vermutlich zusammen: „Zuordnen“ und „Erledigt …“ (erfundene Daten)](bilder/onlinezahlungen-zuordnen.png)
 
-| Stand | Bedeutung |
-| --- | --- |
-| **Zahlung offen bis …** | vorläufig reserviert, der Kunde muss bis dahin bezahlen |
-| **online bezahlt** | Buchung gilt, Rechnung ist angelegt und bezahlt |
-| **Zahlungseingang bestätigt** | von Hand bestätigt (z. B. bar); die Stunde kommt auf eine normale Rechnung |
-| **nicht bezahlt – freigegeben** | Frist abgelaufen, die Stunde ist wieder frei |
-| **storniert** | vom Kunden oder vom Verein storniert |
+| Stand | Was ist los? | Was tust du? |
+| --- | --- | --- |
+| **Beleg fehlt** | Am Kartenleser kassiert, an der Theke aber nicht erfasst | Beleg an der Theke nacherfassen (Zahlart *Karte*) oder zuordnen |
+| **Zahlung fehlt** | An der Theke als *Karte* kassiert, bei SumUp gibt es aber keine Zahlung über diesen Betrag | Zahlart im Verzehrbuch prüfen (war es bar?) oder zuordnen |
+| **Nicht verbucht** | Online bezahlt, das Portal konnte das Geld aber nicht zuordnen. Der Grund steht rechts. | **Erneut verbuchen**, oder bei SumUp bzw. PayPal erstatten und **Geklärt** wählen |
+| **Buchung fehlt** | Rechnung ist bezahlt, nur die FI-Buchung klappte nicht (z. B. kein Verrechnungskonto) | Einstellung unter **Einstellungen → Finanzen → Online-Zahlung** berichtigen; das Portal bucht dann selbst nach |
+| **Erstattung prüfen** | Bei SumUp wurde Geld zurückgegeben | prüfen, ob Rechnung oder Beleg noch stimmt, dann **Erledigt …** |
 
-Offene Vorkassen stehen oben, darunter die der letzten 60 Tage. Denselben Stand siehst du auch direkt an der Buchung: [Platzverwaltung](kapitel:tco-platzverwaltung), Doppelklick auf den Termin.
-
-## Online-Zahlungen
-
-![Reiter „Online-Zahlungen“: Zahlversuche mit Referenz, Stand und Ergebnis, dazu „Prüfen“, „Erneut verbuchen“ und „Geklärt“ (Testdaten)](bilder/zahlungen-online.png)
-
-| Stand | Bedeutung |
-| --- | --- |
-| **wartet auf Zahlung** | Die Bezahlseite ist offen. Steht darunter „Ein Zahlversuch wurde abgelehnt“, kann der Kunde es dort noch einmal versuchen. |
-| **bezahlt** | vom Anbieter bestätigt; rechts steht, was damit bezahlt wurde |
-| **bezahlt – zu klären** | Das Geld ist da, ließ sich aber nicht zuordnen. Der Grund steht rechts. |
-| **fehlgeschlagen**, **abgelaufen**, **abgebrochen** | nicht bezahlt. Bei SumUp fragt das Portal sieben Tage lang jede Stunde noch einmal nach. |
-
-**Zahlung kommt nach der Freigabe an:** Hat der Kunde dieselbe Stunde inzwischen neu gebucht, bezahlt das Geld diese neue Buchung. Hat er nicht neu gebucht, wird die Zahlung ein Klärungsfall.
+Eine Kartenzahlung findet ihren Thekenbeleg von selbst, wenn Betrag und Tag gleich sind. Kartenzahlungen aus der Zeit, bevor die Theke im Portal genutzt wurde, sind nicht zu klären.
 
 ## Funktionen im Einzelnen
 
-### Zahlungseingang einer Vorkasse bestätigen
-- **So geht es:** Reiter **Vorkasse Halle**: bei einer Buchung mit **Zahlung offen bis …** auf **Zahlungseingang bestätigen**, eine Begründung eintragen (z. B. „bar beim Hallenwart“) → **Bestätigen**. Den Knopf gibt es auch in den Details der Buchung in der [Platzverwaltung](kapitel:tco-platzverwaltung).
+### Kartenzahlung und Thekenbeleg zuordnen
+- **So geht es:** **Zu klären** → Zahlung wählen. Gibt es ein Gegenstück mit gleichem Betrag, das höchstens 14 Tage entfernt ist, steht rechts **Passt vermutlich zusammen**. Bei mehreren wählst du das richtige aus → **Zuordnen**.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf. Die Liste sehen alle mit *Online-Zahlungen ansehen*.
-- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben. Abgerechnet wird sie wie jede andere über die App „Rechnungen verwalten“; online bezahlen kann der Kunde sie nicht mehr. Erkennt das Portal später doch eine SumUp-Zahlung, die es schon abgeschrieben hatte, bezahlt sie diese Buchung – solange du sie noch nicht abgerechnet hast.
+- **Danach:** Beide Fälle sind erledigt und stehen als eine Zahlung in der Liste. Der Betrag zählt nur einmal.
+
+### Fall von Hand abhaken
+- **So geht es:** **Zu klären** → Zahlung wählen → **Erledigt …** → kurz begründen (z. B. „war bar, Beleg storniert“) → **Erledigt**.
+- **Wer darf:** wer *Online-Zahlung einrichten* darf.
+- **Danach:** Der Fall ist nicht mehr zu klären. Der Grund steht rechts, mit Name und Tag. Gebucht wird dabei nichts. **Zurücknehmen** macht das Zuordnen oder Abhaken rückgängig; du findest den Fall dafür unter **Alle im Zeitraum**.
+
+### Online-Zahlung verbuchen oder als geklärt vermerken
+- **So geht es:** **Zu klären** → Zahlung mit **Nicht verbucht** wählen (dorthin führt auch **Online-Zahlung klären** im Arbeitsvorrat). **Erneut verbuchen** versucht die Zuordnung noch einmal. Oder du erstattest bei SumUp bzw. PayPal und wählst danach **Geklärt**.
+- **Wer darf:** wer *Online-Zahlung einrichten* darf.
+- **Danach:** Klappt **Erneut verbuchen**, entstehen Rechnung und Buchung wie beim Zahlungseingang, und der Kunde bekommt „Zahlung erhalten“. War die Stunde schon freigegeben, trag sie vorher in der [Platzverwaltung](kapitel:tco-platzverwaltung) für dieselbe Person neu ein.
+
+### Zahlungseingang einer Vorkasse bestätigen
+- **So geht es:** **Wartet auf Zahlung** → Hallenstunde wählen → **Zahlungseingang bestätigen**, Begründung eintragen (z. B. „bar beim Hallenwart“) → **Bestätigen**. Den Knopf gibt es auch in den Details der Buchung in der [Platzverwaltung](kapitel:tco-platzverwaltung).
+- **Wer darf:** wer *Online-Zahlung einrichten* darf.
+- **Danach:** Die Buchung gilt und wird nicht mehr freigegeben. Abgerechnet wird sie wie jede andere über **Rechnungen verwalten**; online bezahlen kann der Kunde sie nicht mehr. Kommt später doch noch eine SumUp-Zahlung an, bezahlt sie diese Buchung, solange du sie noch nicht abgerechnet hast.
 
 ### Zahlung prüfen
-- **So geht es:** Reiter **Online-Zahlungen**: **Prüfen** in der Zeile. In den Details der Buchung in der Platzverwaltung heißt der Knopf **Zahlung prüfen**.
+- **So geht es:** **Wartet auf Zahlung** → Zahlung wählen → **Prüfen**. Fehlgeschlagene und abgelaufene Versuche findest du unter **Alle im Zeitraum** mit dem Haken **auch nicht bezahlte**.
 - **Wer darf:** alle mit *Online-Zahlungen ansehen*.
-- **Danach:** Das Portal fragt den Stand sofort beim Anbieter ab, auch bei einer fehlgeschlagenen oder abgelaufenen Zahlung. Ist sie bezahlt, wird sie gleich verbucht.
+- **Danach:** Das Portal fragt den Stand sofort beim Anbieter ab. Ist bezahlt, wird gleich verbucht. Bei SumUp fragt das Portal nicht bezahlte Versuche sieben Tage lang jede Stunde selbst noch einmal ab.
 
-### Klärungsfall erledigen
-- **So geht es:** Reiter **Online-Zahlungen**, **Stand** auf **zu klären** (dorthin führt auch **Online-Zahlung klären** im Arbeitsvorrat). **Erneut verbuchen** versucht die Zuordnung noch einmal. Oder du erstattest bei SumUp bzw. PayPal und wählst danach **Geklärt**.
-- **Wer darf:** wer *Online-Zahlung einrichten* darf.
-- **Danach:** Klappt **Erneut verbuchen**, entstehen Rechnung und Buchung wie beim Zahlungseingang und der Kunde bekommt „Zahlung erhalten“. Bei einer freigegebenen Stunde klappt es, wenn sie für dieselbe Person neu gebucht ist. Trag sie sonst vorher in der Platzverwaltung ein.
-- **Nur die Buchung fehlt:** Steht dort, dass nur die Buchung fehlt (z. B. kein Verrechnungskonto), bleibt die Stunde reserviert und der Kunde bekommt keine Absage. Berichtige die Einstellung unter **Einstellungen → Finanzen → Online-Zahlung** und wähle **Sichern**; das Portal bucht dann selbst nach.
-
-### Zeitraum anzeigen
-- **So geht es:** **Von** und **Bis** wählen (Vorgabe: die letzten 30 Tage, höchstens ein Jahr auf einmal) → **Anzeigen**.
+### Zeitraum wählen und suchen
+![Alle Zahlungen im Zeitraum mit den Summen für Halle, Theke und Sonstige (erfundene Daten)](bilder/onlinezahlungen-alle.png)
+- **So geht es:** **Alle im Zeitraum**, dann oben **Zeitraum** wählen, z. B. **Letzter Monat** oder **Eigener Zeitraum** (höchstens ein Jahr). Dazu bei Bedarf **Wofür** und die Suche.
 - **Wer darf:** alle mit *Online-Zahlungen ansehen* (üblich: Kassenwart, Vorstand, FI, Sollstellung).
-- **Danach:** Die Tabelle zeigt die gespeicherten SumUp-Transaktionen und die Belege des Portals im Zeitraum. SumUp wird dabei nicht gefragt.
+- **Danach:** Die Liste zeigt die gespeicherten Zahlungen. SumUp wird dabei nicht gefragt.
 
 ### Von SumUp abholen
-- **So geht es:** Zeitraum wählen → **Von SumUp abholen**. Der Knopf erscheint nur, wenn SumUp unter **Administration → Schnittstellen → Online-Zahlung** eingerichtet ist.
-- **Wer darf:** alle mit *Online-Zahlungen ansehen*. Der API-Schlüssel muss bei SumUp Transaktionen lesen dürfen, sonst meldet SumUp einen Berechtigungsfehler. Für Gebühren und Auszahlungstag braucht er zusätzlich das Recht für Auszahlungen (*payouts.read*); fehlt es, holt das Portal trotzdem die Transaktionen und nennt den Grund in der Meldung.
-- **Danach:** Neue Transaktionen werden gespeichert, bekannte bekommen ihren neuen Stand (z. B. fehlgeschlagen oder erstattet). Dazu kommen die Auszahlungen mit Gebühr je Zahlung. Die Meldung sagt, wie viele neu sind. Gebucht wird nichts. Bei sehr vielen Transaktionen bittet die Meldung, einen kürzeren Zeitraum abzuholen.
-
-### Filtern und Varianten
-- **So geht es:** Oben **Quelle**, **Abgleich** (z. B. **Zu klären** = nur bei SumUp, nur im Portal oder bezahlt und nicht verbucht) und **Stand** (Vorgabe: nur erfolgreiche) wählen; dazu Filter und Sortierung im Spaltenkopf. Die Auswahl als Variante sichern, z. B. „Theke zu klären“.
-- **Wer darf:** alle mit *Online-Zahlungen ansehen*; Varianten für alle nur mit *Einstellungen bearbeiten*.
-- **Danach:** Die Tabelle und die **Summe der angezeigten** passen sich an.
-
-### Auswertung über mehrere Jahre
-- **So geht es:** **Auswertung**.
-- **Wer darf:** alle mit *Zahlungsauswertung ansehen* (sonst fehlt der Knopf).
-- **Danach:** Die [Zahlungsauswertung](kapitel:tco-zahlungsauswertung) öffnet sich mit Kacheln und Diagrammen über die letzten Jahre. Ein Klick dort auf ein Jahr, einen Monat oder **Zu klären** führt mit Zeitraum und Filter hierher zurück.
+- **So geht es:** Zeitraum wählen → **Von SumUp abholen**. Der Knopf erscheint nur, wenn SumUp unter **Administration → Schnittstellen → Online-Zahlung** eingerichtet ist. Fährst du mit der Maus darüber, siehst du, wann zuletzt abgeholt wurde.
+- **Wer darf:** alle mit *Online-Zahlungen ansehen*. Der API-Schlüssel muss bei SumUp Transaktionen lesen dürfen. Für Gebühren und Auszahlungstag braucht er zusätzlich das Recht für Auszahlungen (*payouts.read*).
+- **Danach:** Neue Zahlungen werden gespeichert, bekannte bekommen ihren neuen Stand (z. B. erstattet). Die Meldung sagt, wie viele neu sind. Gebucht wird nichts.
 
 ### CSV-Export
 - **So geht es:** **CSV-Export**.
 - **Wer darf:** alle mit *Online-Zahlungen ansehen*.
-- **Danach:** Du bekommst alle Zahlungen des Zeitraums als CSV-Datei für Excel (Semikolon, Komma als Dezimalzeichen), mit Abgleich und Hinweis.
+- **Danach:** Du bekommst alle Zahlungen des Zeitraums als CSV-Datei für Excel (Semikolon, Komma als Dezimalzeichen).
+
+### Zur bisherigen Ansicht wechseln
+- **So geht es:** **Bisherige Ansicht** oben rechts. Zurück geht es mit **Neue Ansicht**.
+- **Wer darf:** alle, die die App sehen.
+- **Danach:** Das Portal merkt sich deine Wahl auf allen Geräten. In der bisherigen Ansicht gibt es die Reiter **Alle Zahlungen**, **Vorkasse Halle** und **Online-Zahlungen** und den Knopf **Auswertung**. Die Daten sind dieselben.
+
+## Auswertung über mehrere Jahre
+
+![Reiter „Auswertung“: Kacheln, Eingang je Jahr nach Halle, Theke und Sonstige, Aufteilung und Jahre im Vergleich (erfundene Daten)](bilder/onlinezahlungen-auswertung.png)
+
+| Bereich | Inhalt |
+| --- | --- |
+| **Eingang** | bezahlt minus erstattet, mit dem Vergleich zum Vorjahr bis zum gleichen Tag |
+| **Zahlungen** | Zahl der erfolgreichen Zahlungen und der Schnitt je Zahlung |
+| **Gebühren** | SumUp-Gebühren, soweit schon ausgezahlt; sie sind im Eingang nicht abgezogen |
+| **Zu klären** | offene Fälle in den gewählten Jahren |
+| **Eingang je Jahr / Monat** | Säulen für Halle, Theke und Sonstige; bei **Monate** zeigt die gestrichelte Linie den gleichen Monat im Vorjahr |
+| **Aufteilung** | die letzten drei Jahre nach **Wofür** oder **Zahlweg**, dazu der Anteil |
+| **Jahre im Vergleich** | je Jahr Zahlungen, Eingang, Erstattungen, Gebühren, Anteil mit Beleg und offene Fälle |
+
+### Jahre, Zweck und Anzahl wählen
+- **So geht es:** Oben **Zeitraum** (letzte 5 Jahre, alle Jahre oder ein einzelnes Jahr), **Wofür** und **Euro** oder **Anzahl** wählen. **Jahre** und **Monate** schaltest du am Diagramm um.
+- **Wer darf:** alle mit *Zahlungsauswertung ansehen*. Ohne *Online-Zahlungen ansehen* siehst du nur diesen Reiter.
+- **Danach:** Die Seite rechnet sofort neu.
+
+### Zahlungen hinter einer Säule ansehen
+- **So geht es:** Auf eine Säule, ein Jahr in der Tabelle oder die Kacheln **Eingang** und **Zu klären** klicken.
+- **Wer darf:** wer beide Reiter sehen darf.
+- **Danach:** Der Reiter **Zahlungen** öffnet sich mit diesem Zeitraum.
+
+### Ältere SumUp-Zahlungen nachholen
+- **So geht es:** Steht oben „SumUp-Zahlungen sind erst ab … gespeichert“: im Reiter **Zahlungen** einen eigenen Zeitraum davor wählen (höchstens ein Jahr) → **Von SumUp abholen**. Für weitere Jahre wiederholen.
+- **Wer darf:** alle mit *Online-Zahlungen ansehen*.
+- **Danach:** Die Auswertung rechnet mit diesen Zahlungen.
 
 ## Gut zu wissen
 
-- Eine Online-Zahlung **nur bei SumUp** mit „TC Oberthal – Halle …“ gehört zu einem Zahlversuch im Reiter **Online-Zahlungen**. Such ihn dort und wähle **Prüfen**.
-- Eine Zahlung **nur bei SumUp** an der Theke erfasst der Thekendienst nach (Sofort kassieren, Zahlart *Karte*); beim nächsten Anzeigen ist sie zugeordnet.
-- Die Auszahlung von SumUp auf das Vereinskonto (Sammelgutschrift, meist wöchentlich) bucht der **Bankimport** in den FI-Belegen. Er teilt sie mit den abgeholten Auszahlungen automatisch auf: Kartenzahlungen der Theke, Online-Zahlungen und Gebühren. Die Konten stehen in **Einstellungen → Kontenfindung**.
+- **Nach der Freigabe bezahlt:** Hat der Kunde dieselbe Hallenstunde inzwischen neu gebucht, bezahlt das Geld die neue Buchung. Sonst wird die Zahlung ein Klärfall.
+- Die Auszahlung von SumUp auf das Vereinskonto (Sammelgutschrift, meist wöchentlich) bucht der **Bankimport** in den [FI-Belegen](kapitel:tco-fi-belege). Er teilt sie automatisch in Theke, Online-Zahlungen und Gebühren auf. Die Konten stehen in **Einstellungen → Kontenfindung**.
+- Steht ein Thekenbeleg höchstens drei Tage neben einer Kartenzahlung mit gleichem Betrag, ist es vermutlich dasselbe Geld. Es zählt nur einmal als Eingang, auch wenn du noch nicht zugeordnet hast.
+- Vor dem ersten gespeicherten SumUp-Tag wird nicht abgeglichen. Diese Zahlungen gelten nicht als Klärfall.
 - Gespeichert werden keine Kartennummern, nur Kartentyp, Betrag, Stand, Transaktionscode und der SumUp-Benutzer, der kassiert hat.
-- Der Job **SumUp-Zahlungen abholen** steht unter **Administration → Jobs**. Er holt ab der jüngsten gespeicherten Transaktion mit drei Tagen Überlappung, beim ersten Lauf die letzten 90 Tage.
+
+## Wenn etwas nicht klappt
+
+| Problem | Lösung |
+| --- | --- |
+| Der Reiter **Auswertung** fehlt | Das Recht *Zahlungsauswertung ansehen* fehlt. Ein Administrator gibt es in der Rollenpflege (Bereich Finanzen, App Onlinezahlungen). |
+| **Zuordnen**, **Erledigt …** und **Geklärt** fehlen | Dafür brauchst du *Online-Zahlung einrichten*. |
+| Gebühr und Auszahlungstag fehlen | Der SumUp-Schlüssel darf Auszahlungen nicht lesen (*payouts.read*). Oben steht dann ein Hinweis. |
+| Eine Zahlung vom Kartenleser fehlt | Zeitraum wählen und **Von SumUp abholen**. |

@@ -54,11 +54,13 @@ Je Dokumentart (Transportauftrag, Lieferschein, Rechnung) ein deutscher und ein 
 | **Ablageziel** | **Lokal – Ablageordner des PCs (Unterordner „Eingang“)** oder **Paperless** |
 | **Schwelle für einen sicheren Vorschlag (1–100)** | ab diesem Trefferwert ist ein Vorschlag grün |
 | **Verarbeitung** | **E-Mail selbst zusätzlich als PDF ablegen**, **Texterkennung (OCR) für Anhänge** |
-| **Eingangspostfächer** | Adresse und Bezeichnung je Postfach (**Postfach hinzufügen**); die Bezeichnung erscheint im Posteingang |
+| **Eingangspostfächer** | Adresse und Bezeichnung je Postfach (**Postfach hinzufügen**); die Bezeichnung erscheint im Posteingang. **Nur diese Absender anzeigen**: Domains (z. B. `kunde.de`) oder E-Mail-Adressen, durch Komma getrennt. **Zu prüfen** zeigt von diesem Postfach dann nur deren E-Mails, die übrigen sind ausgeblendet und lassen sich dort einblenden. Leer = alle |
 | **Eingangsrechnungen** | **PDF aufteilen** (Rechnung und Ablieferbelege trennen, eigenen Transportauftrag entfernen), **Rechnungsempfänger prüfen** |
 | **Rechnung an frühere Firmierung** | **Nur markieren** oder **Markieren und Reklamation sofort als Entwurf vorbereiten**; Liste der früheren Firmierungen mit USt-IdNr. |
 | **Speicherwarnung ab (MB)** | ab dieser Größe der gespeicherten Dateien warnt das Portal |
 | **Zugeordnete Dateien aufbewahren** | **Dauerhaft** oder n **Tage, danach löschen**; **In Paperless abgelegte Dateien im Portal löschen** (erst, wenn Paperless sie bestätigt hat) |
+
+![Eingangspostfächer mit dem Feld „Nur diese Absender anzeigen“ (Testdaten)](bilder/eingang-nur-absender.png)
 
 **Versand** – je Dokumentart: **Vorausgewählt** im Dialog „Versenden…“, **Modus** (**Entwurf in Outlook** oder **Senden**), **Absender-Postfach** (leer = Postfach des Benutzers) und bei Rechnungen **BCC** (z. B. Upload-Adresse von DATEV). Eine Rechnung mit eigenem Absender oder BCC geht immer als eigene E-Mail. **Sichern**.
 

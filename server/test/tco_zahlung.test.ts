@@ -334,6 +334,43 @@ test('App Zahlungen: SumUp seitenweise abholen und speichern, Zeitraum in deutsc
   assert.ok(historie.aufrufe.every((u) => u.startsWith('https://api.sumup.com/')));
 });
 
+test('Onlinezahlungen: eine Liste, Klärfälle zuordnen, abhaken und zurücknehmen; Rechte', async () => {
+  assert.equal((await gustav('GET', `${Z}/vorgaenge?von=2026-03-02&bis=2026-03-10`)).status, 403);
+  assert.equal((await gustav('POST', `${Z}/klaerung/erledigen`, { zeile: 'vz-VZG-T-2', grund: 'x' })).status, 403);
+  await sql`insert into tco.su_transaktionen (id, code, zeitpunkt, betrag, waehrung, status, art, weg)
+            values ('hand1', 'HAND-1', '2026-03-11T17:00:00Z', 8, 'EUR', 'SUCCESSFUL', 'PAYMENT', 'POS')`;
+  const lies = async () => (await admin('GET', `${Z}/vorgaenge?von=2026-04-01&bis=2026-04-02`)).body;
+  let l = await lies();
+  assert.equal(l.admin, true);
+  const karte = () => l.vorgaenge.find((v: any) => v.code === 'HAND-1');
+  const beleg = () => l.vorgaenge.find((v: any) => v.beleg === 'VZG-T-2' && v.code !== 'HAND-1');
+  assert.deepEqual([karte().stand, karte().kandidaten[0].beleg], ['KLAEREN', 'VZG-T-2'], 'zu klären steht auch außerhalb des Zeitraums da');
+  const zeile = karte().id;
+
+  assert.match((await admin('POST', `${Z}/klaerung/zuordnen`, { zeile, beleg: 'VZG-T-1' })).body.message, /nicht \(mehr\) zu klären/);
+  let r = await admin('POST', `${Z}/klaerung/zuordnen`, { zeile, beleg: 'VZG-T-2' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  l = await lies();
+  assert.equal(karte(), undefined, 'erledigt und außerhalb des Zeitraums');
+  assert.equal(beleg(), undefined, 'der Thekenbeleg gehört jetzt zur Kartenzahlung');
+  assert.ok((await admin('POST', `${Z}/klaerung/zuordnen`, { zeile, beleg: 'VZG-T-2' })).status >= 400, 'nicht zweimal');
+  assert.equal((await admin('POST', `${Z}/klaerung/zuruecknehmen`, { zeile })).status, 200);
+
+  l = await lies();
+  assert.equal((await admin('POST', `${Z}/klaerung/erledigen`, { zeile: beleg().id, grund: ' ' })).status, 400, 'Grund ist Pflicht');
+  r = await admin('POST', `${Z}/klaerung/erledigen`, { zeile: beleg().id, grund: 'war bar' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = beleg().id;
+  l = await lies();
+  assert.equal(beleg(), undefined);
+  assert.equal((await admin('POST', `${Z}/klaerung/zuruecknehmen`, { zeile: id })).status, 200);
+  await sql`delete from tco.su_transaktionen where id = 'hand1'`;
+
+  const a = (await admin('GET', `${Z}/auswertung?von=2026&bis=2026&gruppe=theke`)).body.jahre[0];
+  assert.equal(a.gruppen.halle, 0);
+  assert.ok(a.gruppen.theke > 0);
+});
+
 test('App Zahlungsauswertung: mehrere Jahre aus den gespeicherten Daten, ohne SumUp-Abruf, Rechte und Grenzen', async () => {
   historie = { ...historie, fremdeSeite: false, aufrufe: [] };
   assert.equal((await gustav('GET', `${Z}/auswertung`)).status, 403, 'nur mit Recht „Online-Zahlungen ansehen“');

@@ -38,7 +38,7 @@ test('Absender je Dokumentart: je Art geprüft, BCC bereinigt; ältere Ablage (S
 
 test('Eingangspostfächer: Adressen klein, Bezeichnung optional; Mischen und Anzeige-Liste', async () => {
   const e = einstellungenMischen({ postfaecher: [{ adresse: ' Info@Euro-Flex.de ', bezeichnung: 'Info' }, { adresse: 'buchhaltung@euro-flex.de' }] }, {});
-  assert.deepEqual(e.eingang.postfaecher, [{ adresse: 'info@euro-flex.de', bezeichnung: 'Info' }, { adresse: 'buchhaltung@euro-flex.de', bezeichnung: '' }]);
+  assert.deepEqual(e.eingang.postfaecher, [{ adresse: 'info@euro-flex.de', bezeichnung: 'Info', nurAbsender: [] }, { adresse: 'buchhaltung@euro-flex.de', bezeichnung: '', nurAbsender: [] }]);
   assert.deepEqual(einstellungenMischen({ postfaecher: [{ adresse: 'a@x.example' }, { adresse: 'A@x.example' }] }, {}).eingang.postfaecher, [], 'doppelt → Standard');
   const { postfachListe } = await import('../../modules/transport/server/eingang/logik.js');
   assert.deepEqual(postfachListe(e.eingang.postfaecher, ['buchhaltung@euro-flex.de', 'alt@euro-flex.de', 'INFO@euro-flex.de']), [
@@ -48,3 +48,10 @@ test('Eingangspostfächer: Adressen klein, Bezeichnung optional; Mischen und Anz
   ]);
 });
 
+
+test('Nur diese Absender anzeigen: Text oder Liste, @ und Groß-/Kleinschreibung egal, Ungültiges abgelehnt', () => {
+  const lesen = (nurAbsender: string[]) => einstellungenMischen({ postfaecher: [{ adresse: 'info@x.example', nurAbsender }] }, {}).eingang.postfaecher;
+  assert.deepEqual(lesen(['@Kunde.example, dispo@holz.example; kunde.example', 'markt.example'])[0].nurAbsender, ['kunde.example', 'dispo@holz.example', 'markt.example']);
+  assert.deepEqual(lesen([''])[0].nurAbsender, []);
+  assert.deepEqual(lesen(['Kunde']), [], 'ohne Punkt keine Domain → Standard');
+});

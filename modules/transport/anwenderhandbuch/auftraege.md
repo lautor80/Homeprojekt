@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 10
 apps: /transport/auftraege
 fuer: Disposition und Buchhaltung
-stand: 2026-12-26
+stand: 2026-12-29
 ---
 Die Auftragsliste ist der Arbeitsplatz von Euroflex: Hier siehst du alle Fracht- und Holzträgeraufträge eines Jahres, legst neue an, wählst Aufträge aus und rechnest sie ab, druckst und versendest die Dokumente. Ein Klick auf eine Zeile öffnet den Auftrag.
 
@@ -30,12 +30,15 @@ Welche Knöpfe und Spalten du siehst, hängt von deinen Rechten und den eingesch
 | Filter | Wirkung |
 | --- | --- |
 | **Geschäftsjahr** | Jahr der Auftragsnummer; **Alle Jahre** zeigt alles |
+| **Monat** | Monat, in dem der Auftrag angelegt wurde, mit der Zahl der Aufträge; **Alle Monate** zeigt das ganze Jahr. Mit **Alle Jahre** gilt der Monat in jedem Jahr |
 | **Fakturadatum** | **Alle**, **Seit Vortag**, **Letzte 30 Tage**, **Letzte 3 Monate** – nur Aufträge, deren Rechnung in diesem Zeitraum erstellt wurde |
 | **Status** | **Alle**, **Offen** (weder Rechnung noch ohne Rechnung abgeschlossen), **Bereit zur Rechnung** (offene Aufträge, deren Papiere geprüft und in Paperless sind, siehe unten), **Fakturiert**, **Ohne Rechnung** |
 | **Zahlung** | **Alle**, **Nur angelegt**, **Abgerechnet, nicht bezahlt**, **Zahlung überfällig**, **Bezahlt** |
 | **Posteingang** | **Alle** oder **Mit Vorschlag** – nur Aufträge, zu denen eine E-Mail im Posteingang sicher passt (siehe Abschnitt „Vorschläge aus dem Posteingang“); nur mit Funktion und Recht **Posteingang** |
 | **Unternehmerrechnung** | **Alle**, **Fehlt noch (mehrere LKW)** oder **Alle da (mehrere LKW)** – Aufträge mit mehreren Fahrten danach, ob schon jeder Unternehmer seine Rechnung geschickt hat. Mit **Status → Alle** findest du auch fakturierte Aufträge, zu denen noch eine Rechnung fehlt |
 | **Suche** | Auftragsnummer, Kennzeichen, Kunde, Unternehmer, Ort der Route oder Rechnungsnummer – sofort beim Tippen; das **x** leert das Feld |
+
+![Filter „Monat“ neben dem Geschäftsjahr: nur Aufträge aus dem November (Testdaten)](bilder/auftraege-monat.png)
 
 Die Summen rechts im Kopf rechnen immer über die Aufträge, die gerade angezeigt werden. Filter, Suche und Auswahl bleiben erhalten, wenn du einen Auftrag öffnest und zurückkommst.
 
@@ -216,7 +219,7 @@ Diese Knöpfe erklärt das Kapitel [Drucken, Ablage und Versand](kapitel:transpo
 | Keine orange Marke, obwohl im Posteingang eine E-Mail wartet | Die Marke gibt es nur für eindeutige Vorschläge ab der Schwelle und für Aufträge im gewählten Geschäftsjahr und Status. Unsichere E-Mails prüfst du in der Prüfliste des Posteingangs. Ohne Funktion oder Rechte **Posteingang** fehlt die Marke ganz. |
 | **Vorschläge bestätigen** ist grau | Unter den markierten Aufträgen ist keine E-Mail, die ohne Prüfung abgelegt werden darf – die orange Marke anklicken. |
 | Ein Auftrag wird nicht grün | Offene E-Mail (orange Marke, Vormerkung) erledigen und **Dokumente fehlen** prüfen. Von Hand hochgeladene Dateien und eigene Ausdrucke zählen nicht, ebenso die Bestellung des Kunden – nur Rechnung und Ablieferbelege aus dem Posteingang in Paperless. |
-| Ein Auftrag fehlt | **Geschäftsjahr**, **Status**, **Zahlung** und **Suche** prüfen; ein Spaltenfilter steht als Zeile über der Tabelle. |
+| Ein Auftrag fehlt | **Geschäftsjahr**, **Monat**, **Status**, **Zahlung** und **Suche** prüfen; ein Spaltenfilter steht als Zeile über der Tabelle. |
 | Knopf ist grau | Die Auswahl passt nicht, z. B. **Einzelrechnungen** nur für offene Aufträge, **Zahlung** nur für fakturierte. |
 | „Zusammenführen nicht möglich“ | Die Meldung nennt den Grund, z. B. anderer Kunde, andere Route, Holzträger oder schon eine Rechnung. |
 | Spalte **Abrechnung** fehlt | Das Recht **Abrechnungsstatus sehen** fehlt oder die Funktion ist abgeschaltet. |

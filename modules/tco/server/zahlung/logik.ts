@@ -650,6 +650,8 @@ export async function liste(db: Db, f: { von: string; bis: string; status?: stri
                     ${f.status === 'KLAEREN' ? db`and klaerung is not null and geklaert_am is null` : f.status ? db`and status = ${f.status}` : db``}
                     order by id desc limit 1000`).map(zeileAus).map(ausgabe);
 }
+/** alle Zahlversuche – für die Liste der App „Onlinezahlungen“ (zahlung/vorgaenge.ts) */
+export const alleLesen = async (db: Db): Promise<Ausgabe[]> => (await db`select ${ZEILE(db)} from tco.oz_zahlungen order by id desc`).map(zeileAus).map(ausgabe);
 export async function meineLesen(db: Db, benutzerId: string): Promise<Ausgabe[]> {
   return (await db`select ${ZEILE(db)} from tco.oz_zahlungen where benutzer_id = ${benutzerId} and status <> 'NEU' order by id desc limit 50`).map(zeileAus).map(ausgabe);
 }

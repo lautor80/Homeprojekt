@@ -728,3 +728,36 @@ test('Paperless: abgelegte Dateien im Portal löschen – erst nach Bestätigung
   await sql`delete from transport.eing_dokumente where id in (${teil.id}, ${teil2.id}, ${o.id})`;
   await einstellen({});
 });
+
+test('Nur diese Absender anzeigen: „Zu prüfen“ blendet weitere Absender aus, nichts geht verloren', ohneDb, async () => {
+  const info = 'info@haupt-eingang.test', buch = 'buch@haupt-eingang.test';
+  const neu = async (postfach: string, von: string, auftragsnr: string | null, zusatz: { vorgemerkt?: boolean; status?: string } = {}) => {
+    const [v] = await sql`insert into transport.eing_vorgaenge (postfach, message_id, von, status, auftragsnr, vorgemerkt_am)
+      values (${postfach}, ${`haupt-${postfach}-${von}-${zusatz.status ?? ''}`}, ${von}, ${zusatz.status ?? 'pruefen'}, ${auftragsnr}, ${zusatz.vorgemerkt ? new Date() : null}) returning id::int as id`;
+    return v.id as number;
+  };
+  const kunde = await neu(info, 'Einkauf@Kunde.test', null), sub = await neu(info, 'x@mail.kunde.test', null), adresse = await neu(info, 'chef@holz.test', null);
+  const fremd = await neu(info, 'x@boerse.test', null), aehnlich = await neu(info, 'x@nichtkunde.test', '2099_9001'), andere = await neu(info, 'b@holz.test', null);
+  const vorgemerkt = await neu(info, 'y@boerse.test', '2099_9001', { vorgemerkt: true });
+  const buchung = await neu(buch, 'x@boerse.test', null), fehler = await neu(info, 'z@boerse.test', null, { status: 'fehler' });
+  const alle = [kunde, sub, adresse, fremd, aehnlich, andere, vorgemerkt, buchung, fehler];
+  const holen = async (q: string) => {
+    const r = await admin('GET', `${T}/eingang/vorgaenge?${q}`);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return { ids: r.body.vorgaenge.map((x: any) => x.id).filter((id: number) => alle.includes(id)).sort((a: number, b: number) => a - b), weitere: r.body.weitere };
+  };
+  try {
+    await einstellen({ postfaecher: [{ adresse: info, bezeichnung: 'Info', nurAbsender: [] }] });
+    assert.deepEqual(await holen('status=pruefen&haupt=1'), { ids: alle.slice(0, 8), weitere: { anzahl: 0, mit_vorschlag: 0 } }, 'leere Liste = alle');
+
+    await einstellen({ postfaecher: [{ adresse: info, bezeichnung: 'Info', nurAbsender: ['kunde.test', 'chef@holz.test'] }] });
+    const weitere = { anzahl: 3, mit_vorschlag: 1 };
+    assert.deepEqual(await holen('status=pruefen&haupt=1'), { ids: [kunde, sub, adresse, vorgemerkt, buchung], weitere }, 'Subdomain zählt mit; Vorgemerktes und andere Postfächer bleiben');
+    assert.deepEqual(await holen('status=pruefen'), { ids: alle.slice(0, 8), weitere }, 'eingeblendet');
+    assert.deepEqual((await holen('status=fehler&haupt=1')).ids, [fehler], 'Fehler nie ausgeblendet');
+    assert.equal((await holen(`status=pruefen&haupt=1&postfach=${buch}`)).weitere.anzahl, 0);
+  } finally {
+    await sql`delete from transport.eing_vorgaenge where id = any(${alle})`;
+    await einstellen({});
+  }
+});

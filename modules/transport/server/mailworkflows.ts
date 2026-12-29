@@ -84,7 +84,14 @@ export interface EingangEinstellungen {
   /** frühere Firmierungen (Name und/oder USt-IdNr.), an denen eine falsch adressierte Rechnung sicher erkannt wird */
   fruehereFirmierungen: FruehereFirmierung[];
 }
-export interface EingangsPostfach { adresse: string; bezeichnung: string }
+export interface EingangsPostfach {
+  adresse: string; bezeichnung: string;
+  /**
+   * Absender (Domain oder Adresse), die „Zu prüfen“ von diesem Postfach zeigt; leer = alle. Übrige E-Mails werden nur ausgeblendet
+   * (im Posteingang mit einem Klick wieder da), nie gelöscht oder abgewiesen.
+   */
+  nurAbsender: string[];
+}
 export interface FruehereFirmierung { name: string; ustid: string }
 
 /**
@@ -132,9 +139,14 @@ const rechnungSchema = z.object({
 const emailFeld = (name: string) => z.string().trim().max(200).refine((x) => !x || EMAIL_RE.test(x), `${name}: bitte genau eine gültige E-Mail-Adresse angeben.`);
 const bccFeld = z.string().trim().max(1000).refine((x) => adressListe(x).every((a) => EMAIL_RE.test(a)), 'BCC: eine oder mehrere gültige E-Mail-Adressen, durch Komma getrennt.')
   .transform((x) => adressListe(x).join(', '));
+const ABSENDER_RE = /^([^\s@<>,;]+@)?[^\s@<>,;]+\.[^\s@<>,;]+$/;
 const postfachSchema = z.object({
   adresse: z.string().trim().toLowerCase().refine((x) => EMAIL_RE.test(x), 'Eingangspostfach: bitte eine gültige E-Mail-Adresse angeben.'),
   bezeichnung: z.string().trim().max(60).default(''),
+  // „@kunde.de, info@firma.de“ in einem Feld oder als Liste
+  nurAbsender: z.array(z.string().max(4000)).max(100).default([])
+    .transform((l) => [...new Set(l.flatMap((x) => x.toLowerCase().split(/[,;\s]+/)).map((x) => x.replace(/^@/, '')).filter(Boolean))])
+    .refine((l) => l.every((x) => ABSENDER_RE.test(x)), 'Nur diese Absender anzeigen: bitte Domains (kunde.de) oder E-Mail-Adressen angeben, durch Komma getrennt.'),
 });
 
 const eingangSchema = z.object({

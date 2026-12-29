@@ -16,12 +16,14 @@ export interface Einstellungen {
   'clubhaus.ansicht': 'bisher' | 'neu';
   /** Rechnungen verwalten (früher Hallenabrechnung): bisherige oder neue Ansicht */
   'halle.ansicht': 'bisher' | 'neu';
+  /** Onlinezahlungen (früher Zahlungen und Zahlungsauswertung): bisherige oder neue Ansicht */
+  'zahlung.ansicht': 'bisher' | 'neu';
   /** angepinnte Apps (Pfade), siehe favoriten.ts */
   favoriten: string[];
   /** persönliche Anordnung der Kacheln (Reihenfolge, Ordner, Ausgeblendete), siehe anordnung-regel.ts */
   'startseite.anordnung': Anordnung;
 }
-const VORGABE: Einstellungen = { navigation: 'auto', 'arbeitsvorrat.gesehen': null, 'fi.ansicht': 'bisher', 'clubhaus.ansicht': 'bisher', 'halle.ansicht': 'bisher', favoriten: [], 'startseite.anordnung': {} };
+const VORGABE: Einstellungen = { navigation: 'auto', 'arbeitsvorrat.gesehen': null, 'fi.ansicht': 'bisher', 'clubhaus.ansicht': 'bisher', 'halle.ansicht': 'bisher', 'zahlung.ansicht': 'neu', favoriten: [], 'startseite.anordnung': {} };
 const EREIGNIS = 'portal-benutzer-einstellung';
 
 let stand: Einstellungen = { ...VORGABE };
