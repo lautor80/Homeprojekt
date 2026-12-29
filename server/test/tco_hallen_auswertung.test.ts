@@ -154,3 +154,24 @@ test('Verlauf: künftige Wochen je Art (Abo, Jugendtraining, feste Belegung beka
   assert.deepEqual(w.betragArten, { ABO: 20, JUGEND: 0, TRAINING: 0, EINZEL: 18 });
   assert.equal(w.betrag, 38);
 });
+
+test('Heatmap-Feld: wer die Stunden gebucht hat, je Art, anonym mit der Nummer der Rangliste', () => {
+  const buchungen: HbBuchung[] = [
+    b('2026-09-07', 19, 'MEIER', 'ABO'), b('2026-09-14', 19, 'MEIER', 'ABO'), b('2026-09-14', 19, 'MEIER', 'EINZEL'),
+    b('2026-09-07', 18, 'SCHMIDT', 'EINZEL', { bis: 19 * 60 + 30, betrag: 30 }), // 18:00–19:30: halbe Stunde und 10 € im Feld 19 Uhr
+    b('2026-09-21', 19, 'STORNIERT', 'STORNO'),
+    b('2026-09-28', 19, '', 'TRAINING', { betrag: 0, titel: 'Training Herren' }),
+    b('2026-12-28', 19, 'SPAETER', 'ABO'),
+  ];
+  const e = { start: 2026, heute: '2026-09-30', buchungen, vorsaison: [], plaetze: [PLATZ, PLATZ], vormerkungen: [] };
+  const feld = (namen: boolean) => { const a = auswerten({ ...e, namen }); return a.heatmap.zellen[0][a.heatmap.stunden.indexOf(19)]; };
+  assert.deepEqual(feld(true).bucher, [
+    { name: 'MEIER', art: 'ABO', stunden: 2, betrag: 40, termine: 2 },
+    { name: 'MEIER', art: 'EINZEL', stunden: 1, betrag: 20, termine: 1 },
+    { name: 'Training Herren', art: 'TRAINING', stunden: 1, betrag: 0, termine: 1 },
+    { name: 'SCHMIDT', art: 'EINZEL', stunden: 0.5, betrag: 10, termine: 1 },
+  ]);
+  assert.equal(feld(true).bucher.reduce((s, x) => s + x.stunden, 0), feld(true).stunden, 'Summe der Bucher = Stunden des Felds');
+  assert.deepEqual(feld(false).bucher.map((x) => x.name), ['Bucher 1', 'Bucher 1', 'Training/Veranstaltung', 'Bucher 2']);
+  assert.ok(!/MEIER|SCHMIDT|Herren/.test(JSON.stringify(auswerten({ ...e, namen: false }))), 'ohne Recht verlässt kein Name den Server');
+});

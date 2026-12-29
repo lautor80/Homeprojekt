@@ -379,6 +379,8 @@ test('Wechsel wird abgelehnt, wenn das Folgespiel schon begonnen hat; Motor-Vers
 test('Echtes Tennis: Buchung, Trainerstunde, Sieg im Spielbericht, bessere LK – Deckel je Woche, ab dem Anlagetag, idempotent', async () => {
   // Mittwoch, 13.01.2027, 12:00 – Fenster: 30.12. bis 13.01.; die Tour-Spieler gibt es seit dem 01.01.
   zeit = B('2027-01-13', 12);
+  // Erst die Turnierwoche zu Ende spielen: Ist Anna noch im Turnier, buchte der Lauf weiter unten sonst ihre Form mit
+  await lauf(zeit);
   await sql`update tco.tour_spieler set angelegt_am = '2027-01-01 12:00+01', echt_stand = null`;
   const vorher = async (id = annaId) => (await sql`select punkte_frei, form from tco.tour_spieler where id = ${id}`)[0] as { punkte_frei: number; form: number };
   const start = await vorher(), [{ id: benId }] = await sql`select id::text as id from tco.tour_spieler where adrnr = ${BEN_NR}`, startBen = await vorher(benId as string);

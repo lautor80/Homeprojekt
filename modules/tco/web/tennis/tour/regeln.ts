@@ -176,11 +176,11 @@ export interface TourSpieler {
   aussehen: Aussehen; werte: Record<WertId, number>; skills: string[];
 }
 export const PLAENE: Record<PlanId, { name: string; text: string }> = {
-  sicher: { name: 'Sicher von hinten', text: 'Wenig Risiko, lange Ballwechsel. Gut gegen Draufgänger, kostet Kraft.' },
-  druckRH: { name: 'Druck auf die Rückhand', text: 'Die schwächere Seite des Gegners bespielen.' },
-  netz: { name: 'Ans Netz', text: 'Punkte verkürzen. Gut bei starkem Volley und Aufschlag.' },
-  tempo: { name: 'Tempo machen', text: 'Früh den direkten Punkt suchen. Mehr Gewinnschläge, mehr Fehler.' },
-  variation: { name: 'Tempo rausnehmen', text: 'Slice und Stopp einstreuen, den Rhythmus des Gegners brechen.' },
+  sicher: { name: 'Sicher von hinten', text: 'Wenig Risiko, lange Ballwechsel. Gut gegen Draufgänger, schwach gegen Konterspieler.' },
+  druckRH: { name: 'Druck auf die Rückhand', text: 'Gut, wenn die Rückhand des Gegners schwächer ist als die Vorhand.' },
+  netz: { name: 'Ans Netz', text: 'Punkte verkürzen. Gut, wenn dein Netzspiel eine Stärke ist, und gegen Konterspieler.' },
+  tempo: { name: 'Tempo machen', text: 'Früh den direkten Punkt suchen. Gut gegen Gegner mit schwacher Laufarbeit.' },
+  variation: { name: 'Tempo rausnehmen', text: 'Slice und Stopp einstreuen. Gut gegen Topspin-Spieler, schwach gegen Slice-Künstler.' },
 };
 
 // ---------- Skill-Baum ----------
@@ -285,11 +285,13 @@ export function punkteFuer(kat: Kategorie, runden: number, gewonnen: number): nu
 }
 export const RUNDEN_NAME = (runden: number, runde: number): string => ['Finale', 'Halbfinale', 'Viertelfinale', 'Achtelfinale', 'Runde der 32'][runden - 1 - runde] ?? `Runde ${runde + 1}`;
 // Namen ohne Jahreszeit: Der 13-Wochen-Rhythmus wandert durchs Jahr, ein „Pfingst-Cup“ fiele sonst auf Weihnachten.
+// Angelehnt an die ATP-Tour, mit Orten aus der Gegend; keine echten Turnier- oder Markennamen. Schon angelegte Turniere
+// behalten ihren gespeicherten Namen.
 const NAMEN: Record<Kategorie, string[]> = {
-  250: ['Flutlicht-Cup', 'Clubhaus-Open', 'Grundlinien-Cup', 'Sandplatz-Open', 'Terrassen-Cup', 'Netzroller-Open', 'Linien-Cup', 'Hallen-Open', 'Theken-Cup', 'Vereins-Open'],
-  500: ['Oberthal-Cup', 'Blies-Cup', 'Schaumberg-Cup', 'Bostalsee-Cup', 'Nordsaar-Cup', 'Sankt-Wendel-Cup', 'Hochwald-Cup'],
-  1000: ['Saar-Masters', 'Hunsrück-Masters', 'Oberthal-Masters', 'Bostalsee-Masters', 'Nahe-Masters'],
-  2000: ['Oberthal Open', 'Saarland-Slam', 'Centercourt-Slam', 'Club-Slam'],
+  250: ['Theken Classic', 'Nordsaar Open', 'Bliesbane International', 'Schaumberg Alpencup', 'Winterbach-Salem Open', 'Grand Prix Steinberg-Deckenhardt', 'Ostertal International', 'Rasenmäher Open', 'Balkonien Championships', 'Ziegelmehl Championships'],
+  500: ['Clubhaus Championships', 'Oberthaler Hallen Open', 'Rio de la Blies Open', 'Nahe Dubai Championships', 'Trofeo Conde de Schaumberg', 'Saar Indoors', 'Ersatzbank Open'],
+  1000: ['Blies Wells Masters', 'Bostalsee Beach Open', 'Monte Schaumberg Masters', 'Güdesweiler Masters', 'Hallen-Masters Oberthal'],
+  2000: ['Oberthal Open', 'Roland Gronig', 'Wimblethal', 'U. S. Open (Unser Saarland Open)'],
 };
 /** Montag (UTC) der Woche eines Datums als JJJJ-MM-TT */
 export function montag(d: Date): string {

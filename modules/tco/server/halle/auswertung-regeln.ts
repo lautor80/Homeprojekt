@@ -35,6 +35,8 @@ export interface HbBuchung {
   platz?: number | null;
   /** Buchung des Kunden „Jugendtraining“ (auch storniert) – zählt nicht als Bucher und nicht in der Storno-Quote */
   jugend?: boolean;
+  /** Bezeichnung einer festen Belegung (Platzverwaltung) */
+  titel?: string;
 }
 export interface HbPlatz { wochentage: string; von: number; bis: number; gueltigBis: string }
 export interface HbVormerkung { datum: string; von: number }
@@ -79,6 +81,14 @@ export interface HbZelle {
   /** Buchungsvorlauf (Einzel) nur dieses Felds – für das Diagramm, wenn das Feld angeklickt ist */
   vorlaufVerteilung: HbVorlauf;
   vormerkungen: number;
+  /** wer die Stunden dieses Felds gebucht hat, meiste Stunden zuerst (je Bucher und Art eine Zeile, Summe = stunden) */
+  bucher: HbZellBucher[];
+}
+/** Bucher eines Heatmap-Felds; ohne Namensrecht „Bucher n“ mit derselben Nummer wie in der Rangliste „Wer bucht?“ */
+export interface HbZellBucher {
+  name: string; art: HbArt; stunden: number; betrag: number;
+  /** Zahl der verschiedenen Tage */
+  termine: number;
 }
 /** Einzel: Anteil der Buchungen je Tage Vorlauf (0 … 14, Index 15 = mehr), Median, Anteil ≥ 7 Tage */
 export interface HbVorlauf { tage: number[]; median: number | null; siebenTage: number | null; anzahl: number }
@@ -235,6 +245,8 @@ export function auswerten(e: HbEingabe): HbAuswertung {
   const betrag = WT.map(() => Array<number>(24).fill(0));
   const vorl = WT.map(() => Array.from({ length: 24 }, () => [] as number[]));
   const merk = WT.map(() => Array<number>(24).fill(0));
+  type Wer = { kunde: string; titel: string; art: HbArt; min: number; betrag: number; tage: Set<string> };
+  const wer = WT.map(() => Array.from({ length: 24 }, () => new Map<string, Wer>()));
   let belegtGes = 0;
   for (const b of bisher) {
     if (!BELEGT.includes(b.art)) continue;
@@ -243,6 +255,13 @@ export function auswerten(e: HbEingabe): HbAuswertung {
       belegt[w][h] += m * n;
       arten[w][h][b.art] = (arten[w][h][b.art] ?? 0) + (m * n) / 60;
       if (dauer > 0) betrag[w][h] += (b.betrag * m) / dauer;
+      const eigen = b.art === 'EINZEL' || b.art === 'ABO';
+      const kunde = eigen ? b.kunde : '', titel = eigen ? '' : b.titel ?? '';
+      const k = `${b.art}|${kunde}|${titel}`;
+      const x = wer[w][h].get(k) ?? { kunde, titel, art: b.art, min: 0, betrag: 0, tage: new Set<string>() };
+      x.min += m * n; x.tage.add(b.datum);
+      if (dauer > 0) x.betrag += (b.betrag * m) / dauer;
+      wer[w][h].set(k, x);
     });
     belegtGes += dauer * n;
     if (b.art === 'EINZEL' && b.gebucht) vorl[w][Math.floor(b.von / 60)]?.push(Math.max(0, tageZwischen(b.gebucht, b.datum)));
@@ -260,6 +279,7 @@ export function auswerten(e: HbEingabe): HbAuswertung {
     vorlauf: vorl[w][h].length ? r1(vorl[w][h].reduce((a, x) => a + x, 0) / vorl[w][h].length) : null,
     vorlaufVerteilung: vorlaufVerteilung(vorl[w][h]),
     vormerkungen: merk[w][h],
+    bucher: [], // Namen bzw. Nummern erst nach der Rangliste
   })));
   const kapGes = kap.flat().reduce((a, x) => a + x, 0);
   let belegtVj = 0;
@@ -321,6 +341,18 @@ export function auswerten(e: HbEingabe): HbAuswertung {
   const bucher: HbBucher[] = liste.slice(0, 25).map((x, i) => ({
     rang: i + 1, name: e.namen ? x.kunde : `Bucher ${i + 1}`, stunden: x.stunden, betrag: x.betrag, buchungen: x.buchungen, storniert: x.storniert,
     art: x.art, lieblingszeit: x.lieblingszeit, vorjahr: x.vorjahr,
+  }));
+  // Bucher je Heatmap-Feld: Name nur mit Recht, sonst die Nummer aus der Rangliste; feste Belegungen ohne Recht nur als Art
+  const rang = new Map(liste.map((x, i) => [x.kunde, i + 1]));
+  const werName = (x: Wer) => {
+    if (x.art !== 'EINZEL' && x.art !== 'ABO') return (e.namen && x.titel) || HB_ART_TEXT[x.art];
+    if (!x.kunde) return 'ohne Namen';
+    return e.namen ? x.kunde : `Bucher ${rang.get(x.kunde) ?? '?'}`;
+  };
+  zellen.forEach((zeile, w) => zeile.forEach((z, i) => {
+    z.bucher = [...wer[w][stunden[i]].values()]
+      .map((x) => ({ name: werName(x), art: x.art, stunden: r1(std(x.min)), betrag: r2(x.betrag), termine: x.tage.size }))
+      .sort((a, b) => b.stunden - a.stunden || a.name.localeCompare(b.name, 'de', { numeric: true }));
   }));
   const aktiv = liste.filter((x) => x.stunden > 0);
   const neu = aktiv.filter((x) => !vorGanz.has(x.kunde)).length;
