@@ -22,6 +22,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 // greift auf die Datenbank zu, deshalb erst nach DATABASE_URL laden
+const { zettelAnweisung, ZETTEL_SCHEMA } = await import('../../modules/tco/server/fi/zettel.js');
 const { aufstellungBilden, deckblattVoranstellen } = await import('../../modules/tco/server/fi/zettel-aufstellung.js');
 
 const H = '2026-12-28';
@@ -34,6 +35,16 @@ const antwort = { zettel: [
   { dokument: 1, seite: 2, art: 'summe', titel: '', summe: 95.55, zeilen: [z('', 55.1), z('', 18.75), z('', 21.7)] },
 ] };
 const lesen = () => zettelBereinigen(antwort, { heute: H, konten: new Set(['4650', '4980']), vorbilder: [{ text: 'Glühbirnen Theke', konto: '4980' }] });
+
+test('Anweisung aus prompts/zettel.md: Platzhalter gefüllt, Kommentar entfernt, alle Felder der Antwort beschrieben', () => {
+  const a = zettelAnweisung([{ konto: '4650', name: 'Bewirtung $& Co' }, { konto: '4980', name: 'Betriebsbedarf' }], 3);
+  assert.match(a, /sind 3 Dokumente/);
+  assert.match(a, /4650 Bewirtung \$& Co\n4980 Betriebsbedarf/);
+  assert.match(zettelAnweisung([], 1), /ist ein Dokument[\s\S]*\(keine Konten\)/);
+  assert.doesNotMatch(a, /<!--|-->|\{\{|\}\}/);
+  const zettel = (ZETTEL_SCHEMA.properties.zettel as any).items.properties;
+  for (const feld of [...Object.keys(zettel).filter((f) => f !== 'zeilen'), ...Object.keys(zettel.zeilen.items.properties)]) assert.ok(a.includes(`„${feld}“`), `Feld ${feld} fehlt in der Anweisung`);
+});
 
 test('Datum ohne Jahr: jüngstes, das nicht in der Zukunft liegt', () => {
   assert.equal(datumLesen('14.9.', H), '2026-09-14');
