@@ -2,26 +2,34 @@ import { test, expect, type Page } from '@playwright/test';
 import { alsAdminAnmelden, seiteFertig } from './hilfen';
 
 /**
- * Manuelle Buchung → „Aus Zetteln übernehmen“ (28.12.2026): gelesene Zettel prüfen und als Buchungszeilen übernehmen, am Rechner und
- * am Handy. Kontenstamm und Antwort der KI sind nachgestellt (erfundene Zettel), der Server hat keinen KI-Schlüssel.
+ * Manuelle Buchung → „Aus Zetteln übernehmen“ = Clubhausabrechnung (30.12.2026): gelesene Belege prüfen, Rückfragen klären, buchen, am
+ * Rechner und am Handy. Kontenstamm, Antwort der KI und Buchung sind nachgestellt (erfundene Zettel), der Server hat keinen KI-Schlüssel.
  */
 const konto = (nr: string, name: string, kennzahl: string | null = null) => ({ konto: nr, name, kennzahl, gruppe: 'Konten', aktiv: true });
-const zeile = (id: string, text: string, betrag: number, mehr: object = {}) => ({ id, text, datum: null, betrag, dabei: true, grund: '', offen: false, alternativen: [], hinweis: '', konto: '4650', ...mehr });
-const zettel = (id: string, art: string, titel: string, summe: number, zeilen: object[]) => ({ id, art, titel, stelle: 'Seite 1', summe, zeilen, differenzOk: null });
+const position = (id: string, block: string, text: string, betrag: number, mehr: object = {}) => ({
+  id, block, datum: '2026-10-03', text, berechnung: '', betrag, bonGesamt: null, pfand: null, konto: '4650', status: 'verrechnen', statusGrund: '', fiBelegAlt: '',
+  nachweis: 'bon', nachweisText: '', belegt: betrag, seiten: [1], vermerk: '', sicher: true, hinweis: '', ...mehr });
+const abrechnung = {
+  positionen: [
+    position('P1', 'Sammelzettel', 'Testsitzung', 3000, { berechnung: '10 x 3,00', seiten: [1, 2] }),
+    position('P2', 'Sammelzettel', 'Testfest', 5000, { status: 'doppelt', statusGrund: 'schon abgerechnet', fiBelegAlt: 'Frühere Abrechnung 1, Seite 2' }),
+    position('P3', 'Sammelzettel', 'Limonade zum Verkauf', 2050, { konto: '3200', bonGesamt: 4100, seiten: [2] }),
+    position('P4', 'Einzelbelege', 'Putzmittel', 750, { konto: '', status: 'unklar', statusGrund: 'Bon fehlt', nachweis: 'keiner', belegt: 0 }),
+  ],
+  summenzettel: [{ name: 'Sammelzettel', seite: 1, notiert: 10250, enthaelt: ['P1', 'P2', 'P3'], zuPosition: null }],
+  unterpositionen: [], widersprueche: [], rueckfragen: [{ position: 'P4', frage: 'Gibt es den Bon noch?', auswirkung: 750, erledigt: false }],
+};
 
 async function oeffnen(page: Page, ki: boolean) {
   await alsAdminAnmelden(page);
-  await page.route('**/api/m/tco/fi/init*', (r) => r.fulfill({ json: { konten: [konto('1000', 'Kasse', 'BK'), konto('4650', 'Bewirtung'), konto('8005', 'Clubheimerträge')], bankkonten: [], manuellKonten: ['1000'], paperless: true, paperlessUrl: null, abgeschlossenBis: null, projekte: [] } }));
+  await page.route('**/api/m/tco/fi/init*', (r) => r.fulfill({ json: { konten: [konto('1000', 'Kasse', 'BK'), konto('1200', 'Bank', 'BA'), konto('3200', 'Wareneingang'), konto('4650', 'Bewirtung'), konto('4980', 'Betriebsbedarf'), konto('8005', 'Clubheimerträge')],
+    bankkonten: [], manuellKonten: ['1000'], paperless: true, paperlessUrl: null, abgeschlossenBis: null, projekte: [] } }));
   await page.route('**/api/m/tco/fi/kontostand*', (r) => r.fulfill({ json: { betrag: 100, letzteBuchung: null } }));
-  await page.route('**/api/m/tco/fi/zettel?*', (r) => r.fulfill({ json: { ki, paperless: true, einnahmenKonto: '8005', vorbilder: [] } }));
+  await page.route('**/api/m/tco/fi/zettel?*', (r) => r.fulfill({ json: { ki, paperless: true, einnahmenKonto: '8005', bankKonto: '1200', vorbilder: [],
+    zaehlung: { stichtag: '2026-11-01', bestand: 5000, seit: -90000 }, einzahlungen: [{ nr: '0000000009', datum: '2026-11-20', betrag: 90000 }], fruehere: [{ dok: 700, datum: '2026-08-01', betrag: 500 }] } }));
   await page.route('**/api/m/tco/fi/belege/offen*', (r) => r.fulfill({ json: [{ id: 801, titel: 'Auslagenzettel', korrespondent: '', datum: null, betrag: null }] }));
   await page.route('**/api/m/tco/fi/belege/801/pdf*', (r) => r.fulfill({ status: 404, json: { error: 'im Test ohne Datei' } }));
-  await page.route('**/api/m/tco/fi/zettel/lesen', (r) => r.fulfill({ json: { schonGebucht: [], zettel: [
-    zettel('z1', 'einzel', 'Zettel 1', 30, [zeile('1-1', 'Frühstück', 20.5), zeile('1-2', 'Servietten', 9.9, { offen: true, alternativen: [9.5] }),
-      zeile('1-3', 'Herbstfest', null as unknown as number, { dabei: false, grund: 'ohne Betrag' })]),
-    zettel('z3', 'einzel', 'Arbeitseinsatz', 10.4, [zeile('3-1', 'Weizen (Strichliste)', 10.4, { berechnet: true, anzahl: 4, hinweis: '4 × 2,60 € laut Preisliste (Weizen 0,5 l)' })]),
-    zettel('z2', 'summe', 'Zettel 2', 30, [zeile('2-1', '', 30)]),
-  ] } }));
+  await page.route('**/api/m/tco/fi/zettel/lesen', (r) => r.fulfill({ json: { abrechnung, seiten: [{ dok: 801, von: 1, bis: 2 }], schonGebucht: [] } }));
   await page.goto('/tco/fi');
   await seiteFertig(page);
   // am Handy steckt der Knopf im Menü „…“ des Kopfes
@@ -30,37 +38,50 @@ async function oeffnen(page: Page, ki: boolean) {
   await page.locator('ui5-button:visible', { hasText: 'Aus Zetteln übernehmen' }).click();
 }
 const dialog = (page: Page) => page.locator('ui5-dialog[header-text^="Aus Zetteln übernehmen"]');
-const uebernehmen = (page: Page) => dialog(page).locator('ui5-button', { hasText: /^Übernehmen$/ });
+const buchen = (page: Page) => dialog(page).locator('ui5-button', { hasText: /^Abrechnung buchen$/ });
+const feld = (page: Page, name: string) => dialog(page).locator(`ui5-input[accessible-name="${name}"] input`);
 
 async function ausPaperless(page: Page) {
   await dialog(page).locator('ui5-button', { hasText: 'Aus Paperless wählen' }).click();
   const wahl = page.locator('ui5-dialog[header-text^="Auslagenzettel aus Paperless"]');
   await wahl.locator('ui5-checkbox:visible').first().click();
   await wahl.locator('ui5-button', { hasText: 'Übernehmen' }).click();
-  await expect(dialog(page)).toContainText('2 Stellen bitte prüfen');
+  await expect(dialog(page)).toContainText('Stellen sind noch zu klären');
 }
 
-test('Zettel aus Paperless: erst klären, dann als Buchungen samt Clubhauseinnahme übernehmen', async ({ page }) => {
+test('Belege aus Paperless: erst klären und bestätigen, dann buchen', async ({ page }) => {
   await oeffnen(page, true);
+  let gesendet: any = null, gelesen: any = null;
+  page.on('request', (r) => { if (r.url().endsWith('/fi/zettel/lesen')) gelesen = r.postDataJSON(); });
+  await page.route('**/api/m/tco/fi/zettel/buchen', (r) => { gesendet = r.request().postDataJSON(); return r.fulfill({ json: { gebucht: [], notiz: '', warnungen: [], text: 'Clubhausabrechnung gebucht: 2 Belege (10 bis 11)' } }); });
   await ausPaperless(page);
-  await expect(uebernehmen(page)).toHaveAttribute('disabled');
-  // nicht Übernommenes steht aufklappbar bei seinem Zettel, mit Hinweis, wozu es gehören könnte
-  const karte = dialog(page).locator('section[aria-label="Zettel 1"]');
-  const weg = karte.locator('ui5-panel.fi-zettel__weg');
-  await expect(weg).toHaveAttribute('header-text', 'Nicht übernommen (1)');
-  await expect(weg.locator('.fi-zettel__wegzeile')).toBeHidden();
-  await weg.evaluate((el) => { (el as unknown as { collapsed: boolean }).collapsed = false; });
-  await expect(weg.locator('.fi-zettel__wegzeile')).toContainText('Herbstfest · ohne Betrag');
-  await expect(weg.locator('.fi-zettel__wegzeile')).toContainText('die Zettelsumme stimmt auch ohne diese Zeile');
-  await expect(dialog(page).locator('section[aria-label="Arbeitseinsatz"]')).toContainText('4 × 2,60 € laut Preisliste (Weizen 0,5 l)');
-  await expect(dialog(page).locator('section[aria-label="Nicht übernommen"]')).toHaveCount(0);
-  await dialog(page).locator('ui5-button', { hasText: '9,50 einsetzen, dann stimmt die Zettelsumme' }).click();
+  expect(gelesen).toMatchObject({ konto: '1000', doks: [801], fruehere: [700] });
+  await expect(buchen(page)).toHaveAttribute('disabled');
+
+  const sammel = dialog(page).locator('section[aria-label="Sammelzettel"]');
+  await expect(sammel).toContainText('Auf dem Zettel steht 102,50 €, richtig ist 100,50 €');
+  await expect(sammel).toContainText('schon abgerechnet · Frühere Abrechnung 1, Seite 2');
+  const putz = dialog(page).locator('#fi-zettel-P4');
+  await expect(putz).toContainText('Gibt es den Bon noch?');
+  await putz.locator('ui5-select').click();
+  await page.locator('ui5-option:visible, ui5-li:visible', { hasText: /^verrechnen$/ }).first().click();
+  await putz.locator('ui5-button', { hasText: /^Geklärt$/ }).click();
+  await putz.locator('ui5-combobox input').fill('4980');
+  await page.keyboard.press('Tab');
+
+  await feld(page, 'Bar übergeben').fill('1.000,00');
+  await dialog(page).locator('ui5-radio-button[text^="Ja,"]').click();
+  await dialog(page).locator('ui5-select[accessible-name="Bankeinzahlung"]').click();
+  await page.locator('ui5-option:visible', { hasText: 'FI-Beleg 9' }).first().click();
+  const ergebnis = dialog(page).locator('section[aria-label="Ergebnis"]');
+  for (const t of ['108,00 €', '58,00 €', '1.058,00 €', '150,00 €', 'wird nicht noch einmal gebucht']) await expect(ergebnis).toContainText(t);
+  await expect(buchen(page)).toHaveAttribute('disabled');
+  await ergebnis.locator('ui5-checkbox').click();
   await expect(dialog(page)).toContainText('Alles geklärt');
-  await uebernehmen(page).click();
-  const buchung = page.locator('ui5-dialog[header-text^="Manuelle Buchung"]');
-  await expect(buchung).toContainText('3 Umsatz/Umsätze ausgewählt · 0,00 €');
-  await expect(buchung).toContainText('-30,00 €');
-  await expect(buchung.locator('ui5-button', { hasText: 'Beleg 801' })).toHaveCount(3);
+  await buchen(page).click();
+  await expect(page.getByText('Clubhausabrechnung gebucht: 2 Belege (10 bis 11)').first()).toBeVisible();
+  expect(gesendet).toMatchObject({ konto: '1000', doks: [801], fruehere: [700], eingaben: { bar: 100000, verrechnet: true, bestaetigt: true, bank: { nr: '0000000009' } } });
+  expect(gesendet.abrechnung.positionen[3]).toMatchObject({ konto: '4980', status: 'verrechnen' });
 });
 
 test('Ohne KI-Schlüssel: Hinweis und „Text einfügen“', async ({ page }) => {
@@ -70,16 +91,17 @@ test('Ohne KI-Schlüssel: Hinweis und „Text einfügen“', async ({ page }) =>
   await dialog(page).locator('ui5-button', { hasText: 'Text einfügen' }).click();
   await dialog(page).locator('ui5-textarea textarea').fill('Brötchen 12,50\nMilch 3,20\nSumme 15,70');
   await dialog(page).locator('ui5-button', { hasText: 'Zeilen prüfen' }).click();
-  await expect(dialog(page)).toContainText('15,70 € stimmt mit dem Zettel');
-  await expect(uebernehmen(page)).not.toHaveAttribute('disabled');
+  await expect(dialog(page)).toContainText('stimmt mit dem Zettel');
+  await expect(dialog(page)).toContainText('Zu verrechnen');
 });
 
 test.describe('Handy', () => {
   test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
-  test('Zettel prüfen ohne seitliches Rollen', async ({ page }) => {
+  test('Abrechnung prüfen ohne seitliches Rollen', async ({ page }) => {
     await oeffnen(page, true);
     await ausPaperless(page);
-    const rechts = await dialog(page).locator('.fi-zettel__karte, .fi-zettel__zeile > *, .fi-zettel__summe > *').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+    const rechts = await dialog(page).locator('.fi-zettel__karte, .fi-zettel__zeile > *, .fi-zettel__summe > *, .fi-zettel__wert > *, .fi-zettel__felder > *').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+    expect(rechts.length).toBeGreaterThan(20);
     for (const r of rechts) expect(r).toBeLessThanOrEqual(360);
   });
 });

@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 30.12.2026 | KW 53 | 29 | 8 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 30.12.2026 | KW 53 | 30 | 8 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 30.12.2026 · KW 53 · 29 Änderungen
+28.12.2026 – 30.12.2026 · KW 53 · 30 Änderungen
 
-Schwerpunkte: TC Oberthal 24 · Euroflex 4 · Portalbasis 1
+Schwerpunkte: TC Oberthal 25 · Euroflex 4 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -44,6 +44,7 @@ Schwerpunkte: TC Oberthal 24 · Euroflex 4 · Portalbasis 1
 - 29.12.2026 [#1085](https://github.com/lautor80/Homeprojekt/pull/1085) feat(onlinezahlungen): Zahlungen und Zahlungsauswertung als eine App
 - 29.12.2026 [#1087](https://github.com/lautor80/Homeprojekt/pull/1087) feat(kalender): „Nur meine Gruppen“ für alle Mitglieder
 - 30.12.2026 [#1088](https://github.com/lautor80/Homeprojekt/pull/1088) SumUp-Auszahlung: gebuchtes Verrechnungskonto ausgleichen
+- 30.12.2026 [#1094](https://github.com/lautor80/Homeprojekt/pull/1094) feat(fi): „Aus Zetteln übernehmen“ als Clubhausabrechnung nach eigenem Prompt
 
 **Fehlerbehebung**
 

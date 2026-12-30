@@ -5,7 +5,6 @@ import { dateiLesen, eur } from '../util';
 import { F, betragParse, betragText, heute, type BankDatei, type BankUmsatz, type Entwurf, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
 import { aufteilen } from './positionen';
 import { gebuehrZuHoch } from '../../server/fi/sumup-gebuehr';
-import type { ZettelBuchung } from '../../server/fi/zettel-logik';
 import { useBankVorgang } from './BankVorgang';
 
 /**
@@ -34,8 +33,6 @@ export interface Row {
   /** auffällig hohe SumUp-Gebühr, die der Bucher bestätigt hat; gilt nur für genau diesen Betrag */
   gebuehrOk?: number | null;
   belege: number[];
-  /** aus „Aus Zetteln übernehmen“: nach dem Buchen entsteht die Kassenaufstellung; gruppe = Zwischenaufstellung des Zettels */
-  zettel?: { gruppe: string } | null;
   belegText: string;
   notiz: string;
   laufid: string | null;     // Sollstellung: Positionen kommen aus dem Lauf
@@ -223,22 +220,12 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
   const leer = (): Row => ({ uid: uid++, sel: true, neu: true, datum: heute(), text: '', name: '', zweck: '', betrag: 0, betragEingabe: '', statusText: 'manuelle Buchung',
     herkunft: '', art: 'hand', positionen: [pos()], summenmodus: false, belege: [], belegText: '', notiz: '', laufid: null, rueck: null, zahlerIban: null, zahlerText: '', sicher: false, sicherText: '', schluessel: null, stand: '', vorschlag: null });
   const neueZeile = (vorlage?: Row) => setRows((l) => [...l, vorlage
-    ? { ...vorlage, uid: uid++, belege: [], zettel: null, belegText: '', notiz: '', statusText: `Kopie von ${vorlage.text}`, laufid: null, rueck: null, zahlerIban: null, zahlerText: '', sicher: false, sicherText: '', schluessel: null, stand: '', vorschlag: null }
+    ? { ...vorlage, uid: uid++, belege: [], belegText: '', notiz: '', statusText: `Kopie von ${vorlage.text}`, laufid: null, rueck: null, zahlerIban: null, zahlerText: '', sicher: false, sicherText: '', schluessel: null, stand: '', vorschlag: null }
     : leer()]);
 
   // leere, unberührte Erfasszeilen zählen nicht
   const unberuehrt = (r: Row) => manuell && !r.text.trim() && !r.betrag && r.positionen.every((p) => !p.gkonto && !p.eingabe);
   const ausgewaehlt = rows.filter((r) => r.neu && r.sel && !unberuehrt(r));
-  /** Buchungen aus Auslagenzetteln (ZettelDialog) als Zeilen anhängen; das Dokument hängt an jeder Buchung */
-  const zettelUebernehmen = (buchungen: ZettelBuchung[], belege: number[]) => setRows((l) => [
-    ...l.filter((r) => !unberuehrt(r) || r.belege.length > 0),
-    ...buchungen.map((b): Row => {
-      const einzeln = b.positionen.length === 1;
-      const betrag = einzeln ? b.positionen[0].betrag : 0;
-      return { ...leer(), datum: b.datum, text: b.text, notiz: b.notiz, belege, zettel: { gruppe: b.gruppe }, statusText: 'aus Zettel übernommen', summenmodus: !einzeln,
-        betrag, betragEingabe: einzeln ? betragText(betrag) : '', positionen: b.positionen.map((p) => (einzeln ? pos(p.konto) : pos(p.konto, p.betrag, p.text))) };
-    }),
-  ]);
   /** sichere, unveränderte und angehakte Treffer – auch ohne eingeschaltete Automatik mit einem Klick buchbar */
   const sichere = manuell ? [] : ausgewaehlt.filter((r) => r.sicher && r.art !== 'hand');
   const summeNeu = Math.round(ausgewaehlt.reduce((s, r) => s + berechnet(r).betrag, 0) * 100) / 100;
@@ -257,7 +244,7 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
         konto, modus, iban: datei?.iban ?? null,
         umsaetze: auswahl.map((x) => {
           const b = berechnet(x);
-          return { datum: x.datum, text: x.text, betrag: b.betrag, positionen: b.positionen, belege: x.belege, zettel: manuell ? x.zettel ?? null : null, notiz: x.notiz || null, laufid: x.laufid,
+          return { datum: x.datum, text: x.text, betrag: b.betrag, positionen: b.positionen, belege: x.belege, notiz: x.notiz || null, laufid: x.laufid,
             rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban, vorschlag: x.vorschlag, schluessel: x.schluessel,
             gebuehrGeprueft: !!gebuehrFrage(x) && !gebuehrOffen(x) };
         }),
@@ -287,6 +274,6 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
   return {
     kontoWechseln, geldkonten, ungueltig, konto, setKonto, datei, rows, setRows, gebuchtZeigen, setGebuchtZeigen, kontostand, error, setError, busy, belegFuer,
     setBelegFuer, manuell, dateiLaden, abrufAn, abrufKonten, abrufIban, setAbrufIban, abrufVon, setAbrufVon, zugang, setZugang, bank, ladeAbrufKonten, abrufPassend,
-    abrufFrei, abrufZiel, abgerufeneLaden, upd, updPos, neueZeile, zettelUebernehmen, ausgewaehlt, sichere, summeNeu, saldoNeu, differenz, sichtbar, buchen, rgOptionen,
+    abrufFrei, abrufZiel, abgerufeneLaden, upd, updPos, neueZeile, ausgewaehlt, sichere, summeNeu, saldoNeu, differenz, sichtbar, buchen, rgOptionen,
   };
 }

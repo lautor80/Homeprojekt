@@ -111,3 +111,20 @@ export async function zuordnungLoesen(v: Verein, dok: number, sapBehalten = fals
     return [`Paperless-Update für Beleg ${dok} fehlgeschlagen: ${(e as Error).message}`];
   }
 }
+
+/**
+ * Mehrere gebuchte Umsätze an Paperless melden. Hängt ein Dokument an mehreren Buchungen eines Laufs (Clubhausabrechnung), bleibt
+ * dort die erste Belegnummer stehen.
+ */
+export async function belegeMelden(v: Verein, gebucht: { internenr: string; belege: number[] }[]): Promise<string[]> {
+  const warn: string[] = [];
+  const gemeldet = new Set<number>();
+  for (const g of gebucht) {
+    for (const schon of [false, true]) {
+      const doks = g.belege.filter((d) => gemeldet.has(d) === schon);
+      if (doks.length) warn.push(...(await zuordnungMelden(v, doks, g.internenr, schon)));
+    }
+    g.belege.forEach((d) => gemeldet.add(d));
+  }
+  return warn;
+}

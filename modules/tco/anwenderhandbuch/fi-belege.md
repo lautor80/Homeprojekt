@@ -423,56 +423,56 @@ Für die Kasse und Konten ohne Bankdatei (z. B. Sparkasse) und für Umbuchungen 
 
 ### Aus Zetteln übernehmen
 
-Handschriftliche Auslagenzettel musst du nicht abtippen. Du fotografierst sie, die KI schreibt sie ab, du prüfst, und das Portal trägt daraus die Buchungen ein. Gebucht wird erst, wenn du es im Dialog **Manuelle Buchung** auslöst.
+Mit dieser Funktion erstellst du die **Clubhausabrechnung**. Du gibst Summenzettel, einzelne Zettel und Bons dazu. Die KI liest sie und ordnet zu, das Portal rechnet, du prüfst. Danach bucht das Portal und legt ein PDF mit allen Belegen ab.
 
-![Aus Zetteln übernehmen: Zettel ablegen, scannen, aus Paperless wählen oder Text einfügen (Testdaten)](bilder/fi-zettel-quelle.png)
+![Aus Zetteln übernehmen: frühere Abrechnung zum Vergleich wählen, Zettel ablegen oder aus Paperless wählen (Testdaten)](bilder/fi-zettel-quelle.png)
 
 1. Klicke auf **Manuelle Buchung**, wähle die Kasse und dann **Aus Zetteln übernehmen**.
-2. Gib die Zettel dazu, auch mehrere auf einmal:
+2. Prüfe unter **Zum Vergleich**, ob die letzte Abrechnung angehakt ist. Damit findet die KI Ausgaben, die schon einmal abgerechnet wurden. Du kannst bis zu drei frühere Abrechnungen wählen.
+3. Gib die Belege dazu, am besten alle auf einmal:
    - Fotos oder PDF in das Feld ziehen oder auswählen, am Handy mit **Scannen**. Die Datei landet in Paperless.
-   - **Aus Paperless wählen**, wenn das Dokument dort schon liegt. Du suchst nach dem Titel oder gibst die Dokument-ID ein.
+   - **Aus Paperless wählen**, wenn das Dokument dort schon liegt.
    - **Text einfügen** ohne KI: je Zeile eine Auslage mit dem Betrag am Ende, z. B. „14.09. Vorstandssitzung 24,60“, oder Spalten aus Excel.
-3. Prüfe die gelesenen Zeilen neben dem Dokument. Oben steht, was noch zu klären ist. Ein Klick darauf springt zur gelben Stelle.
-4. Wähle unten, wie gebucht wird, und klicke auf **Übernehmen**.
-5. Kontrolliere die Buchungen im Dialog **Manuelle Buchung** und klicke auf **Erfasste Buchungen buchen**. Alle Buchungen werden zusammen gebucht oder keine.
+4. Kläre die gelben Stellen. Oben steht, was noch fehlt. Ein Klick darauf springt zur Stelle.
+5. Fülle **Geld und Kasse** aus.
+6. Vergleiche die Positionen mit den Belegen, hake die Bestätigung an und klicke auf **Abrechnung buchen**.
 
-![Gelesene Zettel prüfen: links das Dokument, rechts die Zeilen mit Betrag und Gegenkonto, gelb die offenen Stellen (Testdaten)](bilder/fi-zettel-pruefen.png)
+![Abrechnung prüfen: links das Dokument, rechts die Positionen mit Betrag, Konto und Status, gelb die offenen Stellen (Testdaten)](bilder/fi-zettel-pruefen.png)
 
-**Gelbe Stellen klären**
+**Positionen prüfen**
 
-- **Schlecht lesbar**: Vergleiche mit dem Zettel und ändere den Betrag oder klicke auf **… stimmt so**. Passt eine andere Lesart zur Summe auf dem Zettel, bietet das Portal sie an: **… einsetzen, dann stimmt die Zettelsumme**.
-- **Differenz**: Die Zeilen ergeben nicht die Summe, die auf dem Zettel steht. Ändere eine Zeile, die Summe oder nutze **Zeile ergänzen**. Hat sich jemand verrechnet, klicke auf **Trotz Differenz übernehmen**.
-- **Ausgerechnet**: Steht auf dem Zettel nur eine Strichliste oder Stückzahl ohne Betrag, rechnet das Portal: Anzahl mal Einzelpreis. Der Preis kommt vom Zettel, sonst aus der Preisliste des Clubhauses zum Datum der Zeile. Unter der Zeile steht die Rechnung, z. B. „4 × 2,60 € laut Preisliste (Weizen 0,5 l)“. Stimmt damit die Zettelsumme, ist nichts zu tun. Sonst vergleichst du und klickst auf **… stimmt so**.
-- **Nicht übernommen**: Durchgestrichene Zeilen, Zwischensummen und Zeilen ohne Betrag stehen bei ihrem Zettel, eingeklappt unter **Nicht übernommen (Anzahl)**. Aufgeklappt siehst du den Grund und wozu die Zeile gehören könnte, z. B. „könnte die fehlenden 14,50 € zur Zettelsumme sein“. **Doch übernehmen** holt sie zurück.
+Die Zeilen der Summenzettel sind die Positionen. Einzelne Zettel und Bons belegen sie nur und werden nicht zusätzlich gebucht. Unter jeder Position stehen Datum, Rechnung und Nachweis. **Beleg 1**, **Beleg 2** usw. öffnen das passende Dokument.
 
-**Summenzettel** rechnen nur andere Zettel zusammen und werden nie gebucht. Das Portal vergleicht jeden Betrag mit den Einzelzetteln. Fehlt einer, wählst du **Zettel nachreichen**, **Als Position aufnehmen** oder **Nicht buchen**. Steht dieselbe Auslage auf zwei Summenzetteln, zählt sie auf beiden als geklärt. Ist ein Betrag die Summe eines anderen Summenzettels, steht dort „gehört zu …“ mit dessen Namen. Hat die KI die Art verwechselt, stellst du sie oben am Zettel um.
+- **verrechnen**: Die Ausgabe zählt.
+- **doppelt, abziehen**: Sie wurde schon einmal abgerechnet. Der Grund und die frühere Stelle stehen darunter.
+- **unklar**: Hier musst du entscheiden, vorher kannst du nicht buchen. Meist steht eine **Rückfrage** dabei. Ist sie beantwortet, klicke auf **Geklärt**. Offene Rückfragen kommen in die Notiz.
+- **Schlecht lesbar**: Ändere den Betrag oder klicke auf **… stimmt so**.
+- **Strichliste ohne Betrag**: Das Portal nennt den Preis aus der Preisliste des Clubhauses. Den Betrag trägst du selbst ein.
+- Hat sich jemand auf dem Zettel verrechnet, zeigt das Portal beide Summen und nimmt die richtige.
 
-![Summenzettel als Kontrolle: zwei Beträge stimmen, zu einem fehlt der Einzelzettel (Testdaten)](bilder/fi-zettel-summenzettel.png)
+**Geld und Kasse**
 
-**Buchen als**
+- **Bar übergeben**: das Bargeld, das du bekommen hast.
+- **Wurden die Ausgaben zusätzlich zum Bargeld verrechnet?** Bei **Ja** waren die Ausgaben vom Bargeld schon abgezogen. Die Einnahme ist dann Bargeld plus Ausgaben. Bei **Nein** sind sie noch zu erstatten, und es wird nur die Einnahme gebucht. Hast du sie schon aus der Kasse erstattet, hake das an, dann werden die Ausgaben mitgebucht.
+- **Kassenbestand**: kommt aus dem letzten Kassensturz. Daraus und aus den Buchungen seither errechnet das Portal den **Sollbestand**.
+- **Bankeinzahlung**: Wähle die Einzahlung aus, wenn sie schon gebucht ist. Sie wird dann nur angezeigt. Mit **noch nicht gebucht, jetzt mitbuchen** bucht das Portal sie mit. Buche sie dann im Bankimport nicht noch einmal.
 
-- **ein Beleg je Zettel**: eine Buchung mit mehreren Positionen und einem gemeinsamen Buchungsdatum. Das Datum der Zeile steht im Text.
-- **ein Beleg je Zeile, mit dem Datum der Zeile**: jede Auslage einzeln.
-- **Clubhauseinnahme über dieselbe Summe mit anlegen**: trägt die Gegenbuchung gleich mit ein. Die Kasse bleibt dadurch unverändert. Wurde zusätzlich Bargeld abgegeben, trage es unter **zusätzlich bar abgegeben** ein. Das Feld darf leer bleiben.
+![Geld und Kasse ausgefüllt, darunter Ergebnis, Sollbestand und Buchungssätze (Testdaten)](bilder/fi-zettel-buchungen.png)
 
-![Ergebnis in der manuellen Buchung: ein Beleg je Zettel mit Positionen, das Dokument hängt an jeder Buchung (Testdaten)](bilder/fi-zettel-buchungen.png)
+**Nach dem Buchen**
 
-**Kassenaufstellung**
+- Gebucht sind die Clubhauseinnahme und die Ausgaben mit einer Zeile je Konto, bei Bedarf auch die Bankeinzahlung. Alles wird zusammen gebucht oder nichts.
+- An der ersten Buchung steht eine **Notiz** mit der Kurzfassung: Rechnung, Abzüge, fehlende Belege und offene Fragen.
+- In Paperless entsteht eine **neue Version des ersten Dokuments**: vorn der Bericht im Vereinslayout, dahinter alle Belege auf A4 mit „Beleg 1“, „Beleg 2“ usw. Bei doppelten Ausgaben hängt auch die Seite der früheren Abrechnung an. Die bisherige Version bleibt erhalten.
+- Aus **Text einfügen** ohne Dokument entsteht kein PDF.
 
-Mit **Erfasste Buchungen buchen** entsteht bei jedem Durchlauf eine **Kassenaufstellung im Vereinslayout**. Sie wird als Seite 1 vor das Dokument in Paperless gesetzt und dort als **neue Version** abgelegt; die bisherige Version bleibt erhalten.
+![Das PDF der Abrechnung: Ergebnis, Einzelposten und Kassenabgleich im Vereinslayout (Testdaten)](bilder/fi-zettel-pdf.png)
 
-- Oben stehen die **Einnahmen** (die Clubhauseinnahme), darunter die **Ausgaben**, jeweils mit Gegenkonto und Betrag, am Ende die Summen und die Veränderung der Kasse.
-- Ein Zettel mit einem Anlass, z. B. das Vereinsfrühstück, steht mit seiner Summe in einer Zeile je Gegenkonto. Einzelne Anschaffungen stehen mit ihrem Zweck, z. B. „Boxen für Spüle“.
-- Rechnet ein Summenzettel mehrere Zettel zusammen und steht seine Summe auf einem weiteren Summenzettel (z. B. „Vorstandssitzungen gem. Aufstellung“), stehen diese Zettel gemeinsam in einer Zeile.
-- Grundlage ist, was du gebucht hast. Änderst du im Dialog **Manuelle Buchung** Text, Betrag oder Gegenkonto, steht es so in der Aufstellung.
-- Buchst du später weitere Zettel zum selben Dokument, ersetzt die neue Aufstellung die alte Seite 1. Sie zeigt dann die Buchungen dieses Durchlaufs.
-- Bei mehreren Dokumenten kommt die Aufstellung an das erste. Aus **Text einfügen** ohne Dokument entsteht keine.
+Mit **Weitere Zettel** reichst du etwas nach. Alle Dokumente werden dann zusammen neu gelesen, und deine Änderungen an gelesenen Positionen gehen verloren. Hängt ein Dokument schon an einer Buchung, warnt dich das Portal, damit du nichts doppelt buchst.
 
-Das **Gegenkonto** schlägt das Portal aus deinen früheren Buchungen an der Kasse vor. Findet es nichts, bleibt das Feld leer und du wählst es selbst. Hängt das Dokument schon an einer Buchung, warnt dich das Portal, damit du nichts doppelt buchst.
+![Am Handy: oben die offenen Stellen, darunter die Positionen als Karten (Testdaten)](bilder/fi-zettel-handy.png)
 
-![Am Handy: oben die offenen Stellen, darunter die Zeilen als Karten (Testdaten)](bilder/fi-zettel-handy.png)
-
-> Zum Lesen geht das Dokument an die Claude-API von Anthropic. Das kostet wenige Cent je Seite vom API-Guthaben des Portals. Steht im Dialog „noch nicht eingerichtet“, fehlt der Schlüssel im Portal-Container. **Text einfügen** geht auch dann.
+> Zum Lesen gehen die Belege, die gewählten früheren Abrechnungen und die Kassenausgaben der letzten 12 Monate mit Text an die Claude-API von Anthropic. Das kostet vom API-Guthaben des Portals. Steht im Dialog „noch nicht eingerichtet“, fehlt der Schlüssel im Portal-Container. **Text einfügen** geht auch dann.
 
 ## Kassensturz (Bargeld der Kasse zählen)
 
@@ -746,9 +746,9 @@ Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **we
 - **Danach:** Falsche Gegenkonten korrigierst du mit **Kontierung ändern**, falsches Datum oder falschen Betrag per Storno.
 
 ### Aus Zetteln übernehmen
-- **So geht es:** **Manuelle Buchung** → Kasse → **Aus Zetteln übernehmen** → Foto, PDF, **Scannen**, **Aus Paperless wählen** oder **Text einfügen** → gelbe Stellen klären → **Übernehmen** → **Erfasste Buchungen buchen**.
+- **So geht es:** **Manuelle Buchung** → Kasse → **Aus Zetteln übernehmen** → Belege ablegen, **Scannen**, **Aus Paperless wählen** oder **Text einfügen** → gelbe Stellen klären → **Geld und Kasse** ausfüllen → bestätigen → **Abrechnung buchen**.
 - **Wer darf:** wie Manuelle Buchung.
-- **Danach:** Die Auslagen stehen als Buchungen an der Kasse, auf Wunsch mit Clubhauseinnahme. Das Dokument hängt an jeder Buchung.
+- **Danach:** Clubhauseinnahme und Ausgaben sind gebucht, die Kurzfassung steht als Notiz an der Buchung, das PDF mit allen Belegen liegt in Paperless. Falsch gebucht? Per Storno zurücknehmen.
 
 ### Kassensturz
 - **So geht es:** **Kassensturz** im Kopf oder **Zählen** in der Tageszeile von Konto 1000 → Stichtag prüfen → Anzahl je Schein und Münze eintragen, mit −/+ zählen bzw. den Vorschlag der letzten Zählung ändern (oder **Nur Summe eingeben**, **Liste leeren**) → bei Differenz **Grund / Bemerkung** → **Gezählt von**, **Zeuge** → **Kassensturz speichern**; bei Differenz danach **Differenz buchen**.
