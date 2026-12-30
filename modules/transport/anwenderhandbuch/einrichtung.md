@@ -117,6 +117,8 @@ Zieht Euroflex auf einen eigenen Server, holt sich das neue Portal alles aus der
 - **Ohne PORTAL_SCHLUESSEL** stehen die Zugangsdaten unverschlüsselt in der Datenbank und in den Sicherungen; **Administration → System → Sicherheit** weist darauf hin. Du kannst den Schlüssel später im Stack ergänzen, das Portal verschlüsselt dann beim nächsten Start.
 - **Wiederholen:** jederzeit möglich, zum Beispiel für eine Probe vorab. Der neue Lauf ersetzt die Euroflex-Daten vollständig, vorher entsteht eine Sicherheitskopie.
 
+Wie du das Portal später auf eine neue Version bringst, steht in [Portal aktualisieren](kapitel:transport-portal-aktualisieren).
+
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
