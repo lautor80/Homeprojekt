@@ -68,7 +68,11 @@ export function KontoBox({ konten, value, onChange, placeholder = 'Konto suchen 
       onChange={(e) => {
         const t = (e.target as unknown as { value: string }).value.trim();
         if (!t) onChange('');
-        else if (/^\d+$/.test(t) && konten.some((k) => k.konto === t)) onChange(t);
+        else {
+          // getippte Nummer oder der beim Verlassen mit Tab automatisch ergänzte volle Eintrag
+          const k = konten.find((x) => x.konto === t || text(x) === t);
+          if (k && k.konto !== value) onChange(k.konto);
+        }
       }}
     >
       {alle && <ComboBoxItem text="– alle Konten –" />}
@@ -405,7 +409,7 @@ export function NotizenDialog({ zeile, onClose, onChanged }: { zeile: Zeile | nu
       </FlexBox>
       {(b?.notizen ?? []).map((n) => (
         <FlexBox key={n.id} justifyContent="SpaceBetween" alignItems="Start" style={{ borderBottom: '1px solid var(--sapList_BorderColor)', padding: '0.5rem 0' }}>
-          <div><Text>{n.notiz}</Text><br /><Label>{n.erstellt_von} · {new Date(n.erstellt_am).toLocaleString('de-DE')}</Label></div>
+          <div><Text style={{ whiteSpace: 'pre-line' }}>{n.notiz}</Text><br /><Label>{n.erstellt_von} · {new Date(n.erstellt_am).toLocaleString('de-DE')}</Label></div>
           {n.erstellt_von === ich && sperre.eigen && <Button design="Transparent" icon="delete" onClick={() => loeschen(n.id)}>Löschen</Button>}
         </FlexBox>
       ))}

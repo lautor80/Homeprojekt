@@ -9,11 +9,13 @@ export const kiVerfuegbar = () => !!process.env.ANTHROPIC_API_KEY?.trim();
 
 export type KiInhalt = { type: 'text'; text: string } | { type: 'image' | 'document'; source: { type: 'base64'; media_type: string; data: string } };
 
-export async function kiFragen({ modell, maxTokens, inhalt, schema, ausweg, timeoutMs = 90_000 }: {
+export async function kiFragen({ modell, maxTokens, inhalt, schema, ausweg, timeoutMs = 90_000, effort = 'medium' }: {
   modell: string; maxTokens: number; inhalt: KiInhalt[];
   /** JSON-Schema der Antwort: die API liefert dann genau diese Form */
   schema?: Record<string, unknown>;
   ausweg: string; timeoutMs?: number;
+  /** Gründlichkeit, nur mit Schema; eine Temperatur nehmen die aktuellen Modelle nicht mehr an */
+  effort?: 'low' | 'medium' | 'high';
 }): Promise<string> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new BusinessError(`Die KI-Erkennung ist nicht eingerichtet (ANTHROPIC_API_KEY fehlt) – bitte ${ausweg}.`);
@@ -24,7 +26,7 @@ export async function kiFragen({ modell, maxTokens, inhalt, schema, ausweg, time
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: modell, max_tokens: maxTokens, messages: [{ role: 'user', content: inhalt }],
-        ...(schema ? { output_config: { effort: 'medium', format: { type: 'json_schema', schema } } } : {}),
+        ...(schema ? { output_config: { effort, format: { type: 'json_schema', schema } } } : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),
       redirect: 'error',

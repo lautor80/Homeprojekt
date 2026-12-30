@@ -466,8 +466,8 @@ export async function eigeneFrischeZuordnung(tx: Db, internenr: string, dok: num
   return !!r;
 }
 
-export async function notizAnlegen(tx: Db, internenr: string, text: string, benutzer: string) {
-  const t = text.trim().slice(0, 255);
+export async function notizAnlegen(tx: Db, internenr: string, text: string, benutzer: string, max = 255) {
+  const t = text.trim().slice(0, max);
   if (!t) throw new BusinessError('Leere Notiz');
   await tx`insert into tco.finotiz (internenr, erstellt_von, notiz) values (${internenr}, ${benutzer}, ${t})`;
 }
