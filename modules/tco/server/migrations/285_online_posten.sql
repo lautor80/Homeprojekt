@@ -21,7 +21,7 @@ update tco.oz_cfg set konto_paypal = '1360'
 
 -- Änderungsschutz wie in Migration 279, dazu eine zweite enge Ausnahme für die Umstellung der bisherigen Auszahlungen
 -- (fi/online-umstellung.ts setzt app.fi_online_ausgleich auf die interne Nummer): Nur in einer Buchung, die mit einer SumUp-Auszahlung
--- verknüpft ist, dürfen die Sammelzeile „SumUp Online-Zahlungen (Ausgleich …“ und die Erlöszeilen „TCO-OZ-…“ entfallen; an der Zeile
+-- verknüpft ist, dürfen die Ausgleichszeile auf dem Verrechnungskonto und die Erlöszeilen „TCO-OZ-…“ entfallen; an der Zeile
 -- der Bank ändert sich höchstens der Verweis auf das Gegenkonto. Änderungsbeleg und Periodenschutz bleiben an.
 create or replace function tco.fibuchungen_schutz() returns trigger
 language plpgsql as $$
@@ -46,7 +46,10 @@ begin
   if coalesce(current_setting('app.fi_online_ausgleich', true), '') = old.internenr and old.storno_zu is null and old.oz_id is null
      and exists (select 1 from tco.su_auszahlungen a where a.internenr = old.internenr) then
     if tg_op = 'DELETE' then
-      if old.text like 'SumUp Online-Zahlungen (Ausgleich%' or old.text ~ '^TCO-OZ-[0-9]{6}' then return old; end if;
+      if old.text like 'SumUp Online-Zahlungen (Ausgleich%' or old.text ~ '^TCO-OZ-[0-9]{6}'
+         or (old.haben > 0 and old.konto in (select unnest(array['1360', trim(c.konto_sumup)]) from tco.oz_cfg c where c.id = 1)) then
+        return old;
+      end if;
     elsif (new.internenr, new.konto, new.posnr, new.jahr, new.monat, new.datum, new.text, new.betrag, new.belnr, new.soll, new.haben, new.storno_zu, new.erfasst_am, new.erfasst_von)
           is not distinct from
           (old.internenr, old.konto, old.posnr, old.jahr, old.monat, old.datum, old.text, old.betrag, old.belnr, old.soll, old.haben, old.storno_zu, old.erfasst_am, old.erfasst_von) then

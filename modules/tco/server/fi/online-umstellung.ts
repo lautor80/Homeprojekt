@@ -3,7 +3,7 @@ import { withChange } from '../../../../server/src/db.js';
 import { DB, type Db } from '../verein.js';
 import { dat, heute, runden } from '../format.js';
 import { belegeZuordnen, notizAnlegen, sollGleichHaben, type Position } from './buchen.js';
-import { ausgleichsPosten, einbuchungen, ozLesen, ozZuCodes, vormerkungBuchen, type OzKern } from './onlineposten.js';
+import { ausgleichsPosten, einbuchungen, KONTO_VERRECHNUNG, ozLesen, ozZuCodes, verrechnungskonto, vormerkungBuchen, type OzKern } from './onlineposten.js';
 import { sumupRechnungsDoks } from './sumup-auszahlung.js';
 
 /**
@@ -13,7 +13,8 @@ import { sumupRechnungsDoks } from './sumup-auszahlung.js';
  *  1. bezahlt, aber nur vorgemerkt (frühere Einstellung „erst mit der Auszahlung“) → Verrechnungskonto an Erlös am Tag der Zahlung,
  *  2. Erlös direkt in der SumUp-Auszahlung gebucht → dieselbe Einbuchung nachholen; in der Auszahlung steht statt des Erlöses der
  *     Ausgleich auf dem Verrechnungskonto,
- *  3. Sammelzeile „SumUp Online-Zahlungen (Ausgleich …)“ → je enthaltener Zahlung und Rechnung eine Zeile.
+ *  3. Sammelzeile „SumUp Online-Zahlungen (Ausgleich …)“ oder von Hand gebuchter Ausgleich auf dem Verrechnungskonto → je enthaltener
+ *     Zahlung und Rechnung eine Zeile.
  *
  * Konten, Beträge und Datum der Auszahlung bleiben gleich, nur die Aufteilung ändert sich; Erlöse und Bankbestand stimmen also danach
  * wie davor. Änderungsbeleg und Notiz halten fest, was war. Nicht angefasst werden abgeschlossene Perioden, stornierte Belege und
@@ -52,12 +53,20 @@ export async function onlineUmstellen(o: { log?: Log } = {}): Promise<{ zahlunge
   return out;
 }
 
-/** gebuchte Auszahlungen mit Sammelzeile oder direkt gebuchtem Erlös einer Online-Zahlung, nicht storniert, in offener Periode */
+/** Konten, auf denen Online-Zahlungen von SumUp ausgeglichen wurden */
+const ausgleichskonten = async (db: Db) => [...new Set([KONTO_VERRECHNUNG, await verrechnungskonto(db, 'SUMUP')])];
+
+/** gebuchte Auszahlungen mit Sammelzeile (auch von Hand gebucht) oder direkt gebuchtem Erlös einer Online-Zahlung, nicht storniert, in offener Periode */
 async function alteAuszahlungen(db: Db): Promise<string[]> {
   return (await db`
     select distinct b.internenr from tco.fibuchungen b
      where b.internenr in (select internenr from tco.su_auszahlungen where internenr is not null) and b.oz_id is null and b.storno_zu is null
-       and (b.text like ${SAMMEL} or b.text ~ '^TCO-OZ-[0-9]{6}')
+       and (b.text like ${SAMMEL} or b.text ~ '^TCO-OZ-[0-9]{6}'
+            -- von Hand gebuchter Ausgleich: nur wenn die Auszahlung Online-Zahlungen enthält und noch keine einzeln ausgewiesen ist
+            or (b.konto = any(${await ausgleichskonten(db)}) and b.haben > 0
+                and not exists (select 1 from tco.fibuchungen o where o.internenr = b.internenr and o.oz_id is not null)
+                and exists (select 1 from tco.su_auszahlungen a join tco.oz_zahlungen z on z.transaktion = a.code and z.anbieter = 'SUMUP' and z.status = 'BEZAHLT'
+                             where a.internenr = b.internenr and a.typ = 'PAYOUT')))
        and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
        and not exists (select 1 from tco.fiperioden p where p.jahr = b.jahr and p.monat = b.monat)
      order by b.internenr`).map((r) => r.internenr as string);
@@ -72,7 +81,8 @@ async function auszahlungUmstellen(tx: Db, internenr: string): Promise<string> {
   const enthalten = [...(await ozZuCodes(tx, codes)).values()];
   const refVon = (t: unknown) => /^TCO-OZ-\d{6}/.exec(String(t ?? ''))?.[0];
   const erloes = rows.filter((r) => !r.oz_id && refVon(r.text));
-  const sammel = rows.filter((r) => !r.oz_id && String(r.text ?? '').startsWith(SAMMEL.slice(0, -1)));
+  const konten = await ausgleichskonten(tx);
+  const sammel = rows.filter((r) => !r.oz_id && !refVon(r.text) && (String(r.text ?? '').startsWith(SAMMEL.slice(0, -1)) || (konten.includes(r.konto as string) && r.h > 0)));
 
   // alles prüfen, bevor etwas geändert wird
   const direkt = new Map<OzKern, typeof erloes>();
@@ -87,7 +97,7 @@ async function auszahlungUmstellen(tx: Db, internenr: string): Promise<string> {
   }
   const gesammelt = enthalten.filter((z) => !direkt.has(z));
   if (sammel.length && cent(sammel.reduce((s, r) => s + r.h - r.s, 0)) !== cent(gesammelt.reduce((s, z) => s + z.betrag, 0))) {
-    throw new BusinessError('Die Sammelzeile ergibt nicht die Summe der enthaltenen Online-Zahlungen.');
+    throw new BusinessError('Die Ausgleichszeile auf dem Verrechnungskonto ergibt nicht die Summe der enthaltenen Online-Zahlungen.');
   }
 
   await tx`select set_config('app.fi_online_ausgleich', ${internenr}, true)`;
@@ -95,6 +105,9 @@ async function auszahlungUmstellen(tx: Db, internenr: string): Promise<string> {
     await tx`delete from tco.zuw_merkmal where internenr = ${internenr} and konto = ${r.konto} and posnr = ${r.posnr}`;
     await tx`delete from tco.fibuchungen where internenr = ${internenr} and konto = ${r.konto} and posnr = ${r.posnr}`;
   }
+  // hing eine Rechnung an der ganzen Auszahlung (von Hand gebucht), steht sie künftig nur an ihrer Zeile
+  const online = [...erloes.map((r) => (r.rgnr_txt as string | null)?.trim()), ...(await Promise.all(enthalten.map((z) => einbuchungen(tx, z.id)))).flat().map((p) => p.rgnr)].filter((x): x is string => !!x);
+  await tx`update tco.fibuchungen set rgnr_txt = null where internenr = ${internenr} and oz_id is null and trim(rgnr_txt) = any(${online}::text[])`;
   // direkt gebuchte Zahlungen: Rechnung von der Auszahlung lösen (sie bleibt bezahlt) und am Tag der Zahlung einbuchen
   const teile: string[] = [];
   for (const [z, l] of direkt) {
@@ -127,7 +140,7 @@ async function auszahlungUmstellen(tx: Db, internenr: string): Promise<string> {
   await tx`select set_config('app.fi_online_ausgleich', '', true)`;
   sollGleichHaben(jetzt as unknown as { soll: number; haben: number }[], `Beleg ${internenr}`);
   await belegeZuordnen(tx, internenr, await sumupRechnungsDoks(tx, internenr));
-  if (sammel.length) teile.unshift(`Sammelzeile auf ${gesammelt.map((z) => z.referenz).join(', ')} aufgeteilt`);
+  if (sammel.length) teile.unshift(`Ausgleich auf ${gesammelt.map((z) => z.referenz).join(', ')} aufgeteilt`);
   const text = `Online-Zahlungen einzeln ausgewiesen: ${teile.join('; ')}.`;
   await notizAnlegen(tx, internenr, text, WER);
   return `Beleg ${internenr}: ${text}`;

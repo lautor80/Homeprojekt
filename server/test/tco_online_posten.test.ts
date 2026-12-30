@@ -204,11 +204,30 @@ test('Umstellung: Sammelzeile, direkt gebuchter Erlös und nur vorgemerkte Zahlu
   }
   assert.deepEqual([await saldo('8003'), await saldo('1200')], [erloes - 28, bank], 'Bank unverändert, Erlös nur um die bisher fehlenden Zahlungen höher');
   assert.equal(await saldo('1360'), 12 + 16 - 1, 'offen: die zwei noch nicht ausgezahlten; −1 aus dem unstimmigen Beleg');
-  assert.ok(log.some((t) => /A000000002 nicht umgestellt: Die Sammelzeile ergibt nicht/.test(t)), log.join('\n'));
+  assert.ok(log.some((t) => /A000000002 nicht umgestellt: Die Ausgleichszeile auf dem Verrechnungskonto ergibt nicht/.test(t)), log.join('\n'));
   assert.deepEqual(await onlineUmstellen(), { zahlungen: 0, auszahlungen: 0 }, 'zweiter Lauf ändert nichts');
   await assert.rejects(sql`delete from tco.fibuchungen where internenr = 'A000000001'`, 'Buchungen bleiben sonst unveränderlich');
 
   await auszahlung('2026-12-10', offen.map((z) => ({ code: z.code, betrag: z.betrag })));
   await importieren('2026-12-11', 28);
   assert.equal(await saldo('1360'), -1);
+});
+
+test('Umstellung: von Hand neu gebuchte Auszahlung, an der eine Rechnung an allen Zeilen hängt', async () => {
+  const alt = await zahlung(18, '2026-12-14', 'GEBUCHT'), direkt = await zahlung(12, '2026-12-15', 'VORGEMERKT');
+  await auszahlung('2026-12-16', [{ code: alt.code, betrag: 18, gebuehr: 0.45 }, { code: direkt.code, betrag: 12, gebuehr: 0.3 }]);
+  await altBuchen('A000000003', '2026-12-16', 29.25, [{ konto: '1360', b: -18, text: `Ausgleich Gast ${alt.rgnr}`, rgnr: direkt.rgnr },
+    { konto: '4970', b: 0.75, text: 'SumUp Gebühren', rgnr: direkt.rgnr }, { konto: '8003', b: -12, text: `${direkt.ref} Online SumUp: Vorkasse`, rgnr: direkt.rgnr }]);
+  await sql`update tco.fibuchungen set rgnr_txt = ${direkt.rgnr} where internenr = 'A000000003' and konto = '1200'`;
+  await sql`update tco.oz_vormerkung set internenr = 'A000000003' where oz_id = ${direkt.id}`;
+  await sql`update tco.oz_zahlungen set internenr = 'A000000003' where id = ${direkt.id}`;
+  const vorher = [await saldo('8003'), await saldo('1200'), await saldo('1360')], log: string[] = [];
+  assert.equal((await onlineUmstellen({ log: (t) => log.push(t) })).auszahlungen, 1, log.join('\n'));
+  assert.deepEqual((await zeilen('A000000003')).map((z) => [z.konto, z.b, z.rg]), [['1200', 29.25, null], ['1360', -18, alt.rgnr], ['1360', -12, direkt.rgnr], ['4970', 0.75, null]]);
+  assert.deepEqual([await saldo('8003'), await saldo('1200'), await saldo('1360')], vorher, 'kein Konto ändert seinen Saldo');
+  assert.deepEqual([await rgStatus(alt.rgnr), await rgStatus(direkt.rgnr)], ['4', '4']);
+  // Storno danach: beide Posten offen, beide Rechnungen bleiben bezahlt
+  await sql.begin((tx) => stornieren(tx as never, 'A000000003', 'Test', 'Test'));
+  assert.deepEqual([await rgStatus(alt.rgnr), await rgStatus(direkt.rgnr)], ['4', '4']);
+  assert.equal(await saldo('1360'), vorher[2] + 30);
 });
