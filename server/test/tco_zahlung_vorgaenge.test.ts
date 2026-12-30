@@ -63,6 +63,19 @@ test('Unterwegs zur Bank, ausgezahlt und in FI gebucht', () => {
   assert.equal(nach(l, 'su-4').stand, 'FERTIG', 'vor der ersten bekannten Auszahlung nicht „unterwegs“');
 });
 
+test('Weg des Geldes: bei der Zahlung gebucht steht FI vor dem Vereinskonto, mit der Auszahlung gebucht danach', () => {
+  const online = (id: string) => su(id, '2026-05-04T10:00:00Z', 16, { weg: 'ECOM', weg_text: 'Online' });
+  const l = liste(abgleichen([online('1'), online('2'), online('3'), online('4')], [
+    portal('TCO-OZ-000001', 16, { transaktion: 'C1', internenr: '0000000041' }), // Geldtransit, noch nicht ausgezahlt
+    portal('TCO-OZ-000002', 16, { transaktion: 'C2', internenr: '0000000042' }), // Geldtransit, Auszahlung eigener Beleg
+    portal('TCO-OZ-000003', 16, { transaktion: 'C3', internenr: '0000000050' }), // vorgemerkt, mit der Auszahlung gebucht
+    portal('TCO-OZ-000004', 16, { transaktion: 'C4' }), // vorgemerkt, noch offen
+  ], []), { gutschrift: new Map([['C2', '0000000050'], ['C3', '0000000050']]) });
+  const titel = (id: string) => nach(l, id).geldweg.slice(2).map((g) => g.titel);
+  const fiZuerst = ['In FI gebucht', 'Auf dem Vereinskonto'], fiZuletzt = ['Auf dem Vereinskonto', 'In FI gebucht'];
+  assert.deepEqual([titel('su-1'), titel('su-2'), titel('su-3'), titel('su-4')], [fiZuerst, fiZuerst, fiZuletzt, fiZuletzt]);
+});
+
 test('Online-Zahlung mit Klärungsfall: verbuchen oder geklärt, nicht abhaken; Erstattung wird abgehakt', () => {
   const o = versuch(1, { status: 'BEZAHLT', klaerung: 'Stunde schon vergeben', ziel: 'RECHNUNG', ziel_text: 'Rechnung', bezug: 'R1' });
   const l = liste(abgleichen([su('1', '2026-05-04T10:00:00Z', 18, { weg: 'ECOM', weg_text: 'Online', code: 'OZ1' }), su('2', '2026-05-05T10:00:00Z', 5, { art: 'REFUND', art_text: 'Erstattung' })],
