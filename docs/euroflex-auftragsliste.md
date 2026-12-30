@@ -1,6 +1,6 @@
 # Euroflex – Auftragsliste: Lade-/Entladezeiten und Abrechnungsstatus
 
-Stand: 17.11.2026 · Modul `modules/transport` · Migration `012_abrechnungsstatus.sql`
+Stand: 30.12.2026 · Modul `modules/transport` · Migration `012_abrechnungsstatus.sql`
 
 ## Was sich in der Liste ändert
 
@@ -11,6 +11,8 @@ Stand: 17.11.2026 · Modul `modules/transport` · Migration `012_abrechnungsstat
 | Spalte **Auftrag** – Belege | Neben der Auftragsnummer kleine Marken, **nur wenn Belege da sind**: Eingangskorb + Zahl = Dokumente in Paperless, die aus dem **Posteingang** (E-Mails) am Auftrag abgelegt wurden; Dokumente-Symbol + Zahl = **eigene Ablage** in Paperless (gedruckte/versendete Transportaufträge, Lieferscheine, Rechnungen, von Hand abgelegte Dokumente). Tooltip mit beiden Zahlen. Der lokale Ablageordner zählt nicht – Ziel ist Paperless; Altaufträge mit lokaler Ablage bleiben ohne Marke. |
 | **Fahrten** | „n Fahrten“ klappt je LKW eine Zeile mit Haken „Rechnung da“ auf; Filter **Unternehmerrechnung**. |
 | **Grüne Zeile** „bereit“ | Papiere aus dem Posteingang geprüft und in Paperless, siehe „Bereit zur Rechnung“. Filter *Status → Bereit zur Rechnung*. |
+| Filter **Monat** | Anlagedatum, neben *Geschäftsjahr*, mit Zahl der Aufträge je Monat, siehe [Filter „Monat“](transport/auftragsliste-filter-monat.md). |
+| Filter **Posteingang** | *Mit Vorschlag* = Aufträge mit oranger Marke, siehe [Vorschläge in der Auftragsliste](transport/posteingang-vorschlaege-in-der-auftragsliste.md). |
 | Filter **Zahlung** | Alle · Nur angelegt · Abgerechnet, nicht bezahlt · Zahlung überfällig · Bezahlt. Wird in Varianten gespeichert. |
 | Menü **Zahlung** | *Als bezahlt markieren …* (Datum wählen, Vorgabe heute) und *Zahlung zurücknehmen* für die ausgewählten fakturierten Aufträge. |
 

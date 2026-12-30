@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 20
 sichtbar: /transport/auftraege
 fuer: Disposition
-stand: 2026-12-21
+stand: 2026-12-30
 ---
 Ein Auftrag hält alles zu einem Transport zusammen: Kunde, Unternehmer und Rechnungsempfänger, Preise, Fahrzeug und Ladung, Lade- und Entladestellen, Fahrten mit mehreren LKW, bei Holzträgeraufträgen die Positionen, dazu Dokumente und Besonderheiten. Aus diesen Angaben entstehen Transportauftrag, Lieferschein und Rechnung.
 
@@ -111,7 +111,7 @@ Bestellt der Kunde mehrere LKW, bleibt es **ein** Auftrag mit **einer** Rechnung
 
 Ein neuer Holzträgerauftrag bringt alle gültigen Produkte aus **Produkte und Wertelisten** mit ihrem Preis mit. Trage je Zeile die **Menge** ein; **Produkt** (Text) und **Einzelpreis** lassen sich je Auftrag ändern. Rechts oben steht die **Summe**. Zeilen mit Menge 0 kommen nicht auf die Rechnung. Holzträger und Fracht ergeben zusammen den Rechnungsbetrag.
 
-Auf der Rechnung erscheinen die Holzträger als Unterzeilen „Anzahl x Text à Preis“, dazu die Fracht als eigene Zeile. Ist ein abweichender Rechnungsempfänger eingetragen, nennt die Rechnung in der Spalte Route den belieferten Markt mit seiner GLN.
+Auf der Rechnung erscheinen die Holzträger als Unterzeilen „Anzahl x Text à Preis“, dazu die Fracht als eigene Zeile. Ist ein abweichender Rechnungsempfänger eingetragen, nennt die Rechnung in der Spalte Route den belieferten Markt mit seiner GLN. Ein Beispiel steht in [Rechnungen und Zahlungen](kapitel:transport-rechnungen).
 
 ## Frachtauftrag aus Beleg
 
@@ -129,17 +129,19 @@ Kam der Beleg aus dem Posteingang, wird die E-Mail erst nach dem Speichern dem n
 
 ## Dokumente
 
-![Abschnitt Dokumente mit Paperless-Dokumenten, Ablageordner, Posteingang und Ablagefläche (Testdaten)](bilder/auftrag-dokumente.png)
+![Abschnitt Dokumente mit Paperless-Dokumenten, „Paperless-Dokument verknüpfen“, Posteingang, Ablagefläche und „Scannen“ (Testdaten)](bilder/auftrag-dokumente.png)
 
 Erst nach dem ersten Speichern. Von oben nach unten:
 
 - **E-Mail mit Anhängen…** – siehe [Drucken, Ablage und Versand](kapitel:transport-drucken-versenden).
 - **Dokumente in Paperless**: Name öffnet Vorschau und Notizen, das Pfeilsymbol öffnet das Dokument in Paperless, **x** löst die Zuordnung (das Dokument bleibt in Paperless).
+- **Paperless-Dokument verknüpfen**: ordnet ein Dokument zu, das schon in Paperless liegt (siehe unten).
 - **Ablageordner**: Dateien im Auftragsordner auf deinem PC; ein Klick öffnet die Datei, **Neu einlesen** aktualisiert, **Ordner öffnen** zeigt alle Unterordner mit **Pfad kopieren**.
 - **Aus dem Posteingang**: Dateien aus E-Mails, die diesem Auftrag zugeordnet sind, je E-Mail mit Betreff, Absender und **Auftrag ändern** (hängt die ganze E-Mail an einen anderen Auftrag, siehe [Posteingang](kapitel:transport-posteingang)).
 
 ![Abschnitt „Aus dem Posteingang“: E-Mail mit Knopf „Auftrag ändern“, darunter ihre Dateien (Testdaten)](bilder/auftrag-eingang-auftrag-aendern.png)
 - **Ablagefläche**: Dateien hineinziehen (z. B. unterschriebener Lieferschein, CMR, Foto), klicken zum Auswählen oder Screenshot mit **Strg+V** einfügen. Eine aus Outlook gezogene E-Mail (.eml) wird zerlegt: Ihre Anhänge werden einzeln abgelegt, die E-Mail selbst nur im Ablageordner.
+- **Scannen** (neben der Ablagefläche): Seiten mit der Kamera fotografieren, das Portal macht daraus ein PDF und legt es am Auftrag ab.
 
 ## Funktionen im Einzelnen
 
@@ -148,6 +150,14 @@ Erst nach dem ersten Speichern. Von oben nach unten:
 - **So geht es:** **Speichern** im Kopf.
 - **Wer darf:** Recht **Aufträge anlegen und ändern**.
 - **Danach:** Bei einem neuen Auftrag wird die Nummer vergeben und der Auftragsordner im Ablageordner angelegt. Danach kommst du zurück in die Liste (auch beim Ändern); die Meldung nennt die Nummer. Ein Auftrag aus dem Posteingang führt zurück in den Posteingang.
+
+### Paperless-Dokument verknüpfen
+
+![Suche „lieferschein“ im Paperless von Euroflex mit Fundstellen und „Verknüpfen“ (Testdaten)](bilder/auftrag-paperless-verknuepfen.png)
+
+- **So geht es:** Im Abschnitt **Dokumente** auf **Paperless-Dokument verknüpfen** klicken und einen Begriff oder die Dokumentnummer eintippen. Gesucht wird auch im Text der Dokumente, die Fundstelle ist markiert; ohne Begriff stehen die neuesten da. Ein Klick auf den Namen zeigt die Vorschau, **Verknüpfen** ordnet das Dokument zu.
+- **Wer darf:** Recht **Aufträge anlegen und ändern**; Paperless muss für Euroflex eingerichtet sein.
+- **Danach:** Das Dokument steht am Auftrag, und in Paperless ist im Feld **Auftrag** die Auftragsnummer ergänzt. Es wird nicht kopiert und kann zu mehreren Aufträgen gehören.
 
 ### Einzelrechnung / Speichern und Rechnung erzeugen / Rechnung korrigieren
 

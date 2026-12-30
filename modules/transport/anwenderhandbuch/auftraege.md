@@ -4,21 +4,21 @@ teil: 2
 reihenfolge: 10
 apps: /transport/auftraege
 fuer: Disposition und Buchhaltung
-stand: 2026-12-29
+stand: 2026-12-30
 ---
 Die Auftragsliste ist der Arbeitsplatz von Euroflex: Hier siehst du alle Fracht- und Holzträgeraufträge eines Jahres, legst neue an, wählst Aufträge aus und rechnest sie ab, druckst und versendest die Dokumente. Ein Klick auf eine Zeile öffnet den Auftrag.
 
 Du findest die App im Menü unter **Euroflex → Aufträge** oder über die Kachel **Auftragsverwaltung**.
 
-![Auftragsliste mit Status, Route mit Lade- und Entladezeit, Beträgen und Abrechnungsstatus (Testdaten)](bilder/auftraege-liste.png)
+![Auftragsliste mit Filtern, orangen Marken aus dem Posteingang, grünen Zeilen „bereit“ und einem Auftrag mit vier Fahrten (Testdaten)](bilder/auftraege-liste.png)
 
 ## Die Seite auf einen Blick
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf | Filter **Geschäftsjahr**, **Fakturadatum**, **Status**, **Zahlung**, **Posteingang**, **Unternehmerrechnung** und **Suche**, rechts die Summen **Frachtpreis EK**, **Frachtpreis VK**, **Rechnungsbetrag** (in der Baumansicht zusätzlich **Saldo netto**) |
+| Kopf | Filter **Geschäftsjahr**, **Monat**, **Fakturadatum**, **Status**, **Zahlung**, **Posteingang**, **Unternehmerrechnung** und **Suche**, rechts die Summen **Frachtpreis EK**, **Frachtpreis VK**, **Rechnungsbetrag** (in der Baumansicht zusätzlich **Saldo netto**) |
 | Kopf rechts | Auswahl und Speichern der **Ansicht** (Variante), **Hilfe** |
-| Leiste über der Tabelle | links **Aufträge (Anzahl)** und die Auswahl, rechts **Spalten**, **Ablageordner**, Umschalter **Liste / Baum**, **Neu**, **Auftrag**, **Einzelrechnungen**, **Sammelrechnung**, **Rechnung korrigieren**, **Rechnung entfernen**, **Zahlung**, **Drucken**, **Neu ablegen**, **Versenden…**, **E-Rechnung / Paperless** |
+| Leiste über der Tabelle | links **Aufträge (Anzahl)** und die Auswahl, rechts **Spalten**, **Ablageordner**, Umschalter **Liste / Baum**, **Neu**, **Auftrag**, **Vorschläge bestätigen**, **Einzelrechnungen**, **Sammelrechnung**, **Rechnung korrigieren**, **Rechnung entfernen**, **Zahlung**, **Drucken**, **Neu ablegen**, **Versenden…**, **E-Rechnung / Paperless** |
 | Tabelle | die Aufträge, neueste oben; je Zeile Status, Beteiligte, Route, Preise, Rechnung und Abrechnung |
 
 Welche Knöpfe und Spalten du siehst, hängt von deinen Rechten und den eingeschalteten Funktionen ab (siehe [Euroflex auf einen Blick](kapitel:transport-einstieg)).
@@ -38,7 +38,7 @@ Welche Knöpfe und Spalten du siehst, hängt von deinen Rechten und den eingesch
 | **Unternehmerrechnung** | **Alle**, **Fehlt noch (mehrere LKW)** oder **Alle da (mehrere LKW)** – Aufträge mit mehreren Fahrten danach, ob schon jeder Unternehmer seine Rechnung geschickt hat. Mit **Status → Alle** findest du auch fakturierte Aufträge, zu denen noch eine Rechnung fehlt |
 | **Suche** | Auftragsnummer, Kennzeichen, Kunde, Unternehmer, Ort der Route oder Rechnungsnummer – sofort beim Tippen; das **x** leert das Feld |
 
-![Filter „Monat“ neben dem Geschäftsjahr: nur Aufträge aus dem November (Testdaten)](bilder/auftraege-monat.png)
+![Filter „Monat“ neben dem Geschäftsjahr: nur Aufträge aus dem Dezember (Testdaten)](bilder/auftraege-monat.png)
 
 Die Summen rechts im Kopf rechnen immer über die Aufträge, die gerade angezeigt werden. Filter, Suche und Auswahl bleiben erhalten, wenn du einen Auftrag öffnest und zurückkommst.
 
@@ -51,7 +51,7 @@ Die Summen rechts im Kopf rechnen immer über die Aufträge, die gerade angezeig
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
 | **Status** | **Offen**, **Fakturiert** oder **Ohne Rechnung** | ganze Zeile: Auftrag öffnen |
-| **Auftrag** | Auftragsnummer, darunter Kennzeichen bzw. „2 Fahrten“. Kleine Marken zeigen Belege in Paperless: **Posteingang**-Symbol = aus E-Mails abgelegt, **Dokumente**-Symbol = eigene Ablage (Ausdrucke, von Hand abgelegt). Die **orange Marke** mit Briefumschlag zeigt eine E-Mail im Posteingang, die sicher zu diesem Auftrag passt (Zahl = Trefferwert, bei mehreren E-Mails deren Anzahl; Warndreieck = bitte genau prüfen) | ganze Zeile: Auftrag öffnen; orange Marke: E-Mail prüfen |
+| **Auftrag** | Auftragsnummer, darunter Kennzeichen bzw. bei mehreren LKW „4 Fahrten“ zum Aufklappen. Kleine Marken zeigen Belege in Paperless: **Posteingang**-Symbol = aus E-Mails abgelegt, **Dokumente**-Symbol = eigene Ablage (Ausdrucke, von Hand abgelegt). Die **orange Marke** mit Briefumschlag zeigt eine E-Mail im Posteingang, die sicher zu diesem Auftrag passt (Zahl = Trefferwert, bei mehreren E-Mails deren Anzahl; Warndreieck = bitte genau prüfen) | ganze Zeile: Auftrag öffnen; orange Marke: E-Mail prüfen; „4 Fahrten“: Fahrten aufklappen |
 | **Art** | Fracht oder Holzträger | – |
 | **Angelegt** | Anlagedatum | – |
 | **Kunde**, **Unternehmer** | Namen aus den Kontakten | – |
@@ -79,7 +79,7 @@ Mit dem Recht **Tabellen anpassen** steht über der Tabelle der Knopf **Spalten*
 Der Umschalter **Liste / Baum** (zwei Symbole rechts in der Leiste) zeigt die Aufträge als Baum: Auftragsart → Kunde → Auftrag. Je Ebene stehen **Einnahmen netto** (Rechnungsbetrag ohne Mehrwertsteuer), **Ausgaben** (Frachtpreis VK aller Fahrten, also der Preis an die Unternehmer) und **Saldo**, im Kopf der **Saldo netto** aller angezeigten Aufträge. Fehlt bei einem Auftrag der Frachtpreis VK noch, ist sein Saldo entsprechend zu hoch.
 
 - **Alle aufklappen** und **Alle zuklappen** (zwei Symbole neben dem Umschalter) öffnen bzw. schließen alle Ebenen.
-- Das Kästchen vor einem Auftrag wählt ihn aus, die Nummer öffnet ihn. Unter der Nummer steht der Rechnungsstand.
+- Das Kästchen vor einem Auftrag wählt ihn aus, die Nummer öffnet ihn. Unter der Nummer steht der Rechnungsstand; Aufträge, die bereit zur Rechnung sind, sind auch hier grün.
 - Alle Knöpfe der Leiste wirken auch hier auf die ausgewählten Aufträge.
 
 ## Aufträge auswählen

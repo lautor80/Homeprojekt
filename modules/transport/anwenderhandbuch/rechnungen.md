@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 30
 sichtbar: /transport/auftraege
 fuer: Buchhaltung
-stand: 2026-12-21
+stand: 2026-12-30
 ---
 Aus offenen Aufträgen erzeugst du Rechnungen: je Auftrag eine **Einzelrechnung** oder mehrere Aufträge in einer **Sammelrechnung**. Jede Rechnung ist ein PDF mit eingebetteter E-Rechnung (ZUGFeRD); daneben gibt es die XRechnung als XML. Ist das Geld da, erfasst du den Zahlungseingang. Fehler in einer Rechnung korrigierst du mit derselben Rechnungsnummer.
 
@@ -43,6 +43,17 @@ Die Rechnungsnummer kommt aus dem Nummernkreis des Jahres und wird lückenlos ve
 - **Wer darf:** Recht **Rechnungen erstellen**.
 - **Prüfung beim Erstellen:** Haben die markierten Aufträge **verschiedene Rechnungsempfänger**, fragt das Portal nach, bevor die Nummer vergeben wird: Die Rückfrage **Sammelrechnung: verschiedene Rechnungsempfänger** nennt jeden Empfänger mit seinen Aufträgen und sagt, wer mit welcher Anschrift auf der Rechnung steht – und welche Aufträge damit an diesen Empfänger berechnet werden. **Trotzdem erstellen** erzeugt die Sammelrechnung (die Bestätigung steht im Änderungsbeleg), **Abbrechen** erzeugt nichts – dann die Auswahl ändern oder Einzelrechnungen nehmen. Bei nur einem Empfänger kommt keine Rückfrage.
 - **Danach:** Eine Rechnung mit einer Position je Auftrag. Empfänger und Anschrift kommen aus dem ersten Auftrag (kleinste Auftragsnummer). Das PDF liegt im Ordner **jedes** beteiligten Auftrags. Alle Aufträge zeigen dieselbe Rechnungsnummer.
+
+![Rückfrage „Sammelrechnung: verschiedene Rechnungsempfänger“ mit „Trotzdem erstellen“ und „Abbrechen“ (Testdaten)](bilder/rechnung-sammel-empfaenger.png)
+
+### Holzträger-Rechnung an eine Marktkette (z. B. Globus)
+
+![Rechnung an die Zentrale: links ihre GLN, in der Spalte Route der belieferte Markt mit GLN und die Holzträger einzeln (Testdaten)](bilder/rechnung-markt.png)
+
+- **So geht es:** Im Holzträgerauftrag den belieferten **Markt** als **Kunde** und die **Zentrale** als **abweichenden Rechnungsempfänger** eintragen, dann die Rechnung wie gewohnt erstellen. Die **GLN** pflegst du bei beiden in den [Kontakten](kapitel:transport-kontakte).
+- **Wer darf:** Recht **Rechnungen erstellen**; die GLN mit **Kontakte anlegen und ändern**.
+- **Danach:** Die Rechnung geht an die Zentrale, unter ihrer Anschrift steht ihre GLN. In der Spalte Route steht „Lieferung an …“ mit Anschrift und GLN des Markts, darunter jeder Holzträger mit Anzahl, Einzelpreis und Betrag, die Fracht als eigene Zeile. Die E-Rechnung enthält dieselben Angaben. In einer Sammelrechnung nennt jede Position ihren Markt.
+- **Fehlt die GLN** auf der Rechnung, ist sie im Kontakt nicht eingetragen. Bei Frachtaufträgen zeigt die Spalte Route wie bisher Lade- und Lieferort.
 
 ### Rechnung korrigieren
 

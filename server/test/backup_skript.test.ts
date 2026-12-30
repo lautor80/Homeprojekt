@@ -57,7 +57,7 @@ test('lesbare Sicherung wird abgelegt, danach greift die Aufbewahrung', () => {
 
 test('die Stack-Dateien für Portainer prüfen die Sicherung ebenso', () => {
   const root = path.resolve(path.dirname(SKRIPT), '..');
-  for (const f of ['portainer-stack.yml', 'portainer-stack-komplett.yml']) {
+  for (const f of ['portainer-stack.yml', 'portainer-stack-komplett.yml', 'portainer-stack-euroflex.yml']) {
     const s = fs.readFileSync(path.join(root, f), 'utf8');
     assert.match(s, /pg_dump -Fc -f "\$\$f\.tmp" && \[ -s "\$\$f\.tmp" \] && pg_restore --list "\$\$f\.tmp"/, f);
     assert.ok(!/pg_dump -Fc -f "\$\$f\.tmp" && mv/.test(s), `${f}: ohne Prüfung abgelegt`);

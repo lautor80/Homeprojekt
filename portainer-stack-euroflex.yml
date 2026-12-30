@@ -1,0 +1,105 @@
+# ---------------------------------------------------------------------------
+# Euroflex-Portal: Stack für Portainer (Stacks, Add stack, Web editor)
+# Nur das Modul Transport, mit eigener leerer Datenbank.
+#
+# Diese Datei unverändert einfügen. Unter „Environment variables“ eintragen:
+#   POSTGRES_PASSWORD   Pflicht: neues Zufallspasswort, nur Buchstaben und Ziffern
+#   PORTAL_URL          Adresse des Portals, z. B. https://portal.example.org
+# Das Passwort gehört in den Passwort-Tresor, nicht in diese Datei.
+#
+# Abgeleitet aus portainer-stack.yml, Stand 30.12.2026.
+# ---------------------------------------------------------------------------
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: portal
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Bitte POSTGRES_PASSWORD unter Environment variables setzen}
+      TZ: Europe/Berlin
+    volumes:
+      - portal_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portal -d portal"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+    command: ["gotenberg", "--chromium-disable-javascript=true"]
+
+  app:
+    image: ${PORTAL_IMAGE:-ghcr.io/lautor80/homeprojekt:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://portal:${POSTGRES_PASSWORD}@db:5432/portal
+      PORTAL_MODULES: transport
+      GOTENBERG_URL: http://gotenberg:3000
+      # hinter Pangolin per https; aus dem Heimnetz geht es auch direkt per http (HEIMNETZ)
+      SECURE_COOKIES: ${SECURE_COOKIES:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      HEIMNETZ: ${HEIMNETZ-192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,127.0.0.0/8}
+      CSP: ${CSP:-true}
+      KOMPRESSION: ${KOMPRESSION:-true}
+      # lesender Zugriff für Claude; false schaltet ihn ab
+      MCP: ${MCP:-true}
+      SESSION_HOURS: ${SESSION_HOURS:-12}
+      PORTAL_URL: ${PORTAL_URL:-}
+      BACKUP_DIR: /app/data/sicherungen
+      DUMP_DIR: /app/data/backups
+      TZ: Europe/Berlin
+    ports:
+      - "${PORTAL_PORT:-8080}:8080"
+    volumes:
+      - ${SICHERUNG_PFAD:-portal_sicherungen}:/app/data/sicherungen
+      - ${BACKUP_PFAD:-portal_backups}:/app/data/backups:ro
+
+  # Tägliches Datenbank-Backup (pg_dump) ins Volume portal_backups
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: portal
+      PGUSER: portal
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      TZ: Europe/Berlin
+    volumes:
+      - ${BACKUP_PFAD:-portal_backups}:/backups
+    entrypoint:
+      - sh
+      - -c
+      - |
+        echo "Backup-Dienst aktiv: täglich um $${BACKUP_TIME}, Aufbewahrung $${BACKUP_KEEP_DAYS} Tage"
+        last=""
+        while true; do
+          if [ "$$(date +%H:%M)" = "$${BACKUP_TIME}" ] && [ "$$last" != "$$(date +%F)" ]; then
+            f="/backups/portal_$$(date +%Y-%m-%d_%H%M%S).dump"
+            # erst prüfen (pg_restore liest das Inhaltsverzeichnis), dann ablegen; alte Sicherungen nur nach einer gelungenen aufräumen
+            if pg_dump -Fc -f "$$f.tmp" && [ -s "$$f.tmp" ] && pg_restore --list "$$f.tmp" >/dev/null 2>&1 && mv "$$f.tmp" "$$f"; then
+              echo "$$(date '+%F %T') Backup erstellt und geprüft: $$f"
+              find /backups -name '*.dump' -type f -mtime +"$${BACKUP_KEEP_DAYS}" -print -delete
+            else
+              rm -f "$$f.tmp"; echo "$$(date '+%F %T') Backup FEHLGESCHLAGEN: Sicherung nicht geschrieben oder nicht lesbar"
+            fi
+            last="$$(date +%F)"
+          fi
+          sleep 30
+        done
+
+volumes:
+  portal_db:
+  portal_backups:
+  portal_sicherungen:

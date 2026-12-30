@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 10
 sichtbar: /admin/einstellungen, /admin/schnittstellen, /admin/funktionen
 fuer: Administratoren
-stand: 2026-12-29
+stand: 2026-12-30
 ---
 Dieses Kapitel erklärt für Administratoren, wo Euroflex eingerichtet wird: Firmendaten und Bank für die Rechnungen, E-Mail-Texte, die Regeln für Posteingang und Versand, die Leseprofile für „Auftrag aus Beleg“, die Anbindungen an Paperless, Outlook 365 und SAP, die abschaltbaren Funktionen und die Rechte. Für die tägliche Arbeit brauchst du es nicht.
 
@@ -18,7 +18,7 @@ Dieses Kapitel erklärt für Administratoren, wo Euroflex eingerichtet wird: Fir
 | Texte der E-Mails (Deutsch/Englisch) | **… → Euroflex → E-Mail-Texte** |
 | Posteingang und Versand (Postfächer, Ablageziel, Absender, BCC) | **… → Euroflex → Mail-Workflows (Eingang und Versand)** |
 | Leseprofile für Auftrag aus Beleg | **… → Euroflex → Leseprofile (Auftrag aus Beleg)** |
-| Claude-Verbrauch (Texterkennung mit KI) | **… → Euroflex → Claude-Verbrauch** |
+| Claude-Verbrauch (Kosten der KI: Claude und OpenAI) | **… → Euroflex → Claude-Verbrauch** |
 | Logo der Ausdrucke | **… → Portal → Erscheinungsbild**, Abschnitt Euroflex „Ausdrucke“ (Seitenverhältnis ca. 6:1) |
 | Paperless von Euroflex | **Administration → Schnittstellen → Paperless → Paperless-ngx Euroflex** |
 | Versand über Outlook 365 (n8n) | **Administration → Schnittstellen → E-Mail → Euroflex E-Mail-Versand (Outlook 365, n8n)** |
@@ -105,7 +105,7 @@ Unter **Administration → Rollen** stehen die Rechte von Euroflex nach App geor
 
 Zieht Euroflex auf einen eigenen Server, holt sich das neue Portal alles aus der täglichen Sicherung des bisherigen Portals in der Nextcloud. Der Knopf erscheint nur in einem Portal, in dem ausschließlich Euroflex aktiv ist (`PORTAL_MODULES=transport`).
 
-1. Bisheriges und neues Portal auf dieselbe Version bringen. Im neuen Stack muss **PORTAL_SCHLUESSEL** denselben Wert haben wie im bisherigen.
+1. Das neue Portal in Portainer mit der Datei `portainer-stack-euroflex.yml` anlegen: Inhalt unter **Stacks → Add stack → Web editor** einfügen, unter **Environment variables** `POSTGRES_PASSWORD` (neues Zufallspasswort) und `PORTAL_URL` (Adresse des Portals) eintragen, **Deploy the stack**. Danach im Browser den ersten Administrator anlegen. Beide Portale müssen dieselbe Version haben. Steht im bisherigen Stack ein **PORTAL_SCHLUESSEL**, muss er mit demselben Wert auch in den neuen; steht dort keiner, braucht der neue auch keinen.
 2. Im bisherigen Portal unter **Administration → System → Sicherung → Täglicher Export in die Nextcloud** das Format **Einzelne XML-Dateien** wählen, bei Bedarf **Änderungsbelege mitsichern** ankreuzen, **Speichern**, dann **Jetzt exportieren**. Ab hier dort nichts mehr erfassen.
 3. In der Nextcloud ein eigenes App-Passwort für die Übernahme anlegen.
 4. Im neuen Portal unter **Administration → System → Sicherung** auf **Euroflex aus Nextcloud übernehmen**, Zugang und Ordner eintragen, **Sicherungen suchen**, Vorschau prüfen, **WIEDERHERSTELLEN** eingeben, **Jetzt übernehmen**.
@@ -114,6 +114,7 @@ Zieht Euroflex auf einen eigenen Server, holt sich das neue Portal alles aus der
 - **Übernommen werden:** Aufträge, Rechnungen, Kontakte, Posteingang mit Dateien, Firmendaten, Texte und Regeln, Nummernkreise, Anbindungen mit Zugangsdaten, API-Schlüssel, Funktionen, Tabellen-Varianten, E-Mail-Protokoll, dazu die Rollen mit Euroflex-Rechten und deren Benutzer mit ihrem Kennwort. Rechte für andere Bereiche fallen weg.
 - **Nicht übernommen werden:** Daten anderer Bereiche, Administratoren ohne Euroflex-Rolle, Name und Logo des Portals. Die Anmeldung bei Outlook liegt in n8n und zieht mit n8n um, Dokumente mit Paperless.
 - **Wer darf:** Recht *Sicherungen hochladen und zurücksichern*.
+- **Ohne PORTAL_SCHLUESSEL** stehen die Zugangsdaten unverschlüsselt in der Datenbank und in den Sicherungen; **Administration → System → Sicherheit** weist darauf hin. Du kannst den Schlüssel später im Stack ergänzen, das Portal verschlüsselt dann beim nächsten Start.
 - **Wiederholen:** jederzeit möglich, zum Beispiel für eine Probe vorab. Der neue Lauf ersetzt die Euroflex-Daten vollständig, vorher entsteht eine Sicherheitskopie.
 
 ## Wenn etwas nicht klappt
@@ -123,5 +124,5 @@ Zieht Euroflex auf einen eigenen Server, holt sich das neue Portal alles aus der
 | E-Rechnung meldet fehlende Angaben | **Firma und Bank**: E-Mail, USt-IdNr., IBAN prüfen. |
 | Versand: „n8n hat den Webhook-Schlüssel abgelehnt“ | In n8n heißt der Header `X-Euroflex-Key`, der Wert muss genau dem Schlüssel im Portal entsprechen. |
 | Posteingang bleibt leer | Funktion **E-Mail-Eingang über n8n** an? API-Schlüssel mit dem Recht für die Schnittstelle in n8n hinterlegt? Läuft der n8n-Workflow? |
-| Übernahme meldet, dass die Zugangsdaten nicht passen | **PORTAL_SCHLUESSEL** im neuen Stack auf den Wert des bisherigen Portals setzen und den Stack neu bereitstellen. |
+| Übernahme meldet, dass die Zugangsdaten nicht passen | Das bisherige Portal hat einen **PORTAL_SCHLUESSEL**: denselben Wert im neuen Stack beim Dienst `app` unter `environment` eintragen und den Stack neu bereitstellen. |
 | Rechnungsnummern beginnen falsch | **Erste Rechnungsnummer je Jahr** in **Firma und Bank** prüfen (gilt für neue Jahre). |
