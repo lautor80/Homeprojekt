@@ -42,7 +42,8 @@ async function lesen(db: Db, internenr: string, sperren: boolean) {
     select exists (select 1 from tco.fibuchungen where storno_zu = ${internenr}) as storniert,
            exists (select 1 from tco.soll_pos where internenr = ${internenr}) as soll,
            exists (select 1 from tco.soll_pos where rueck_internenr = ${internenr}) as rueck,
-           exists (select 1 from tco.oz_vormerkung where internenr = ${internenr})
+           exists (select 1 from tco.fibuchungen where internenr = ${internenr} and oz_id is not null)
+             or exists (select 1 from tco.oz_vormerkung where internenr = ${internenr})
              or exists (select 1 from tco.oz_zahlungen where internenr = ${internenr}) as online`;
   const zuwendung = new Map((await db`select konto, posnr, zbnr from tco.zuw_pos where internenr = ${internenr} and aktiv`)
     .map((z) => [schluessel(z as never), z.zbnr as string]));

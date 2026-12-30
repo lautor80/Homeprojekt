@@ -14,7 +14,8 @@ import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
-import { F, betragFarbe, type Beleg, type BelegProjekt, type FiProjekt, type Konto, type Zeile } from './typen';
+import { F, betragFarbe, type Beleg, type BelegProjekt, type BuchungRechnung, type FiProjekt, type Konto, type Zeile } from './typen';
+import { rechnungZeile } from './neu/regeln';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { ohneBelegte } from './belegwahl';
 import { PortalTabelle } from '@core/components/ResponsiveTable';
@@ -214,6 +215,7 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [
 // ---------------------------------------------------------------- Belege einer Buchung (Vorschau, Notizen, entfernen)
 export interface BuchungInfo {
   internenr: string; belege: number[]; storniertDurch: string | null;
+  /** alle Rechnungen der Buchung mit Konto, Betrag und Stand */ rechnungen?: BuchungRechnung[];
   zeilen: { konto: string; konto_name: string; posnr: number; datum: string; text: string; betrag: number; gkonto: string; belnr: string; rgnr_txt: string | null }[];
   notizen: { id: string; notiz: string; erstellt_von: string; erstellt_am: string }[];
   /** über dieselben Paperless-Dokumente verknüpfte Objekte (z. B. Schadensmeldung) */
@@ -224,13 +226,30 @@ export interface BuchungInfo {
   auszuege?: BuchungAuszug[];
 }
 
+/** Beleg, der zuerst erscheint: die Rechnung der Zeile, aus der geöffnet wurde (null, wenn sie in Paperless fehlt), sonst der erste */
+export function belegDerZeile(b: Pick<BuchungInfo, 'belege' | 'rechnungen'>, rgnr: string | null | undefined): number | null {
+  const r = rgnr ? b.rechnungen?.find((x) => x.rgnr === rgnr) : undefined;
+  return r ? r.dok : b.belege[0] ?? null;
+}
+
+/** Die Rechnung der Zeile liegt noch nicht in Paperless: Hinweis, Vorschau aus dem Portal und Ablegen */
+export function RechnungFehltHinweis({ rgnr, hoehe, onAblegen }: { rgnr: string; hoehe: string; onAblegen?: () => void }) {
+  return (
+    <div style={{ display: 'grid', gap: '0.5rem' }}>
+      <MessageStrip design="Critical" hideCloseButton>Rechnung {rgnr} liegt noch nicht in Paperless. Die Vorschau kommt aus dem Portal.</MessageStrip>
+      {onAblegen && <div><Button icon="add-document" onClick={onAblegen}>In Paperless ablegen</Button></div>}
+      <BelegVorschau id={-1} rgnr={rgnr} hoehe={hoehe} />
+    </div>
+  );
+}
+
 /** „3/2026, Blatt 1“ – öffnet das PDF auf dem richtigen Blatt */
 export function AuszugLinks({ auszuege }: { auszuege: BuchungAuszug[] }) {
   return <>{auszuege.map((a) => <div key={`${a.id}|${a.konto}`}>{a.doc_id ? <Link href={auszugPdf(F, a.doc_id, a.blatt)} target="_blank">{auszugNr(a)}, Blatt {a.blatt}</Link> : `${auszugNr(a)}, Blatt ${a.blatt}`}</div>)}</>;
 }
 
-export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
-  internenr: string | null; edit: boolean; onClose: () => void; onChanged: () => void;
+export function BelegeDialog({ internenr, rgnr, edit: darf, onClose, onChanged }: {
+  internenr: string | null; /** Rechnung der Zeile, aus der geöffnet wurde – sie erscheint zuerst */ rgnr?: string | null; edit: boolean; onClose: () => void; onChanged: () => void;
 }) {
   const sperre = useSperre('FIBELEG', internenr, darf, { bezeichnung: `FI-Buchung ${internenr ?? ''}` });
   const edit = darf && sperre.eigen;
@@ -246,7 +265,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
 
   const laden = () => internenr && api.get<BuchungInfo>(`${F}/buchung/${internenr}`).then((r) => {
     setB(r);
-    setAkt((a) => (a && r.belege.includes(a) ? a : r.belege[0] ?? null));
+    setAkt((a) => (a && r.belege.includes(a) ? a : belegDerZeile(r, rgnr)));
   }).catch((e) => setError(e.message));
   useEffect(() => { setB(null); setError(null); setAkt(null); if (internenr) laden(); }, [internenr]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -255,6 +274,10 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
   }, [akt]);
 
   const k = b?.zeilen[0];
+  const rgFehlt = !akt ? b?.rechnungen?.find((r) => r.rgnr === rgnr && !r.dok) : undefined;
+  async function rechnungAblegen() {
+    try { meldung(await api.post(`${F}/belege/rechnung`, { internenr })); laden(); onChanged(); } catch (e) { setError((e as Error).message); }
+  }
   return portal(<>
     <Dialog open={!!internenr} headerText={`Belege zu Buchung ${internenr ?? ''} (${b?.belege.length ?? 0})`} onClose={onClose} resizable
             style={{ width: DIALOG_BREITE.XXL, height: '90vh' }}
@@ -274,6 +297,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
               <Text>{dat(k.datum)} · Beleg {k.belnr || '–'} · Konto {k.konto} {k.konto_name}</Text><br />
               <ObjectStatus state={betragFarbe(k.konto, k.betrag)}>{eur(k.betrag)}</ObjectStatus>
               {!!b?.auszuege?.length && <div>Kontoauszug <AuszugLinks auszuege={b.auszuege} /></div>}
+              {b?.rechnungen?.map((r) => { const t = rechnungZeile(r, eur); return <div key={`${r.rgnr}|${r.erstattung}`}>{t.nr} · {t.rest}</div>; })}
               {b?.storniertDurch && <><br /><ObjectStatus state="Negative">storniert durch {b.storniertDurch}</ObjectStatus></>}
               {b?.keinBeleg && <><br /><Label wrappingType="Normal">Kein Beleg nötig: {b.keinBeleg.grund} ({b.keinBeleg.von}, {dat(b.keinBeleg.am.slice(0, 10))})</Label></>}
               {b?.projekt && <><br /><Label>Projekt: </Label>{b.projekt.id ? <Link href={`/tco/projekte?id=${b.projekt.id}`}>{b.projekt.bezeichnung}</Link> : <Text>{b.projekt.projektnr}</Text>}</>}
@@ -282,7 +306,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
           <List headerText="Paperless-Dokumente" noDataText="Keine Belege zugeordnet" selectionMode="Single"
                 onItemClick={(e) => setAkt(Number((e.detail.item as HTMLElement).dataset.id))}>
             {(b?.belege ?? []).map((id) => (
-              <ListItemStandard key={id} data-id={id} selected={id === akt} text={`Dokument ${id}`}
+              <ListItemStandard key={id} data-id={id} selected={id === akt} text={`Dokument ${id}`} description={b?.rechnungen?.filter((r) => r.dok === id).map((r) => `Rechnung ${r.rgnr}`)[0]}
                                 additionalText={edit ? 'entfernen' : ''} />
             ))}
           </List>
@@ -313,7 +337,9 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
             </div>
           )}
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}><BelegVorschau id={akt} hoehe="calc(90vh - 7rem)" /></div>
+        <div style={{ flex: 1, minWidth: 0 }}>{rgFehlt
+          ? <RechnungFehltHinweis rgnr={rgFehlt.rgnr} hoehe="calc(90vh - 12rem)" onAblegen={edit ? () => void rechnungAblegen() : undefined} />
+          : <BelegVorschau id={akt} hoehe="calc(90vh - 7rem)" />}</div>
       </FlexBox>
     </Dialog>
     <ZuordnenDialog open={zuordnen} ziele={internenr ? [internenr] : []} titel={`Dokumente zuordnen – Buchung ${internenr}`}

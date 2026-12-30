@@ -76,3 +76,15 @@ test('Mehrere Gegenkonten: alle mit Teilbetrag, Minus nur gegen die Buchung, Suc
   assert.deepEqual([teilVorzeichen(z, 100), teilVorzeichen(z, -5), teilVorzeichen(zeile({ betrag: -50 }), -30), teilVorzeichen(zeile({ betrag: -50 }), 2)], ['', '−', '', '−']);
   for (const s of ['gebühren', '4970', '5,00 huber']) assert.equal(filtern([z], 'alle', s, {}).length, 1, s);
 });
+
+test('Online-Zahlungen: Filter „offen“, Ausgleich je Posten, Rechnungszeile im Dialog', async () => {
+  const { offeneOnlineText, postenText, rechnungZeile } = await import('../../modules/tco/web/fi/neu/regeln.js');
+  const on = (offen: boolean, gegen: string[] = []) => ({ id: 1, referenz: 'TCO-OZ-000001', anbieter: 'SUMUP', art: 'ZAHLUNG' as const, offen, gegen });
+  const l = [zeile({ internenr: 'a', online: on(true) }), zeile({ internenr: 'b', online: on(false, ['0000000009']) }), zeile({ internenr: 'c' })];
+  assert.deepEqual(filtern(l, 'offen', '', {}).map((z) => z.internenr), ['a']);
+  assert.deepEqual(l.map(postenText), ['offen', 'ausgeglichen mit Beleg 0000000009', '']);
+  const eur = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;
+  assert.equal(offeneOnlineText({ anzahl: 2, summe: 28, seit: '2026-12-05' }, eur, (s) => s), 'Bezahlt, noch nicht ausgezahlt: 2 Online-Zahlungen, 28,00 €, älteste vom 2026-12-05');
+  const r = rechnungZeile({ rgnr: '2026_601', konto: '1360', betrag: 18, erstattung: false, offen: 0, status: '4', dok: 1 }, eur);
+  assert.deepEqual([r.nr, r.rest], ['2026_601', '1360 · 18,00 € · bezahlt']);
+});

@@ -11,7 +11,7 @@ import { BankZugangDialog } from '../BankZugang';
 import { ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { auszuegeOeffnen, istPdf } from '../auszug';
-import { abzugText } from '../positionen';
+import { abzugText, onlinePositionText } from '../positionen';
 import { PositionFelder } from '../PositionFelder';
 import { GebuehrHinweis } from '../GebuehrHinweis';
 import { berechnet, gebuehrOffen, pos, useBankimport, type Row } from '../bankimport';
@@ -235,7 +235,8 @@ function Editor({ im, r, g, init, rechnungen, onWeiter }: {
             <PositionFelder nr={i + 1} konten={konten} ohne={im.konto} wert={p} mehrere={!eine} betragFest={i > 0 ? undefined : betragText(b.positionen[0]?.betrag ?? 0)}
                             onChange={(x) => updPos(i, x)} onEntfernen={() => upd((x) => ({ ...x, art: 'hand', positionen: x.positionen.filter((_, j) => j !== i) }))} />
             {i > 0 && p.abzug && <Text className="fi-n__leise">{abzugText(r.betrag, b.positionen, i, betragText)}</Text>}
-            {(p.rgnr || rechnungsKonto(p.gkonto)) && !(eine && gleich.some((x) => x.rgnr_txt === p.rgnr)) && (
+            {p.oz && <Text className="fi-n__leise">{onlinePositionText(p)}</Text>}
+            {!p.oz && (p.rgnr || rechnungsKonto(p.gkonto)) && !(eine && gleich.some((x) => x.rgnr_txt === p.rgnr)) && (
               <AuswahlBox eintraege={eintraege(p.rgnr)} wert={p.rgnr} max={60} placeholder="Hallenrechnung suchen (Nummer oder Name)" style={{ width: '100%' }} onWaehle={(k) => updPos(i, { rgnr: k })} />
             )}
           </div>

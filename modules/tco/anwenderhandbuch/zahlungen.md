@@ -69,20 +69,21 @@ Lies das Bild von oben nach unten. Orange sind die Jobs, die im Hintergrund lauf
 - **Karte abgelehnt:** Der Kunde kann es auf derselben Bezahlseite noch einmal versuchen. Das Portal wartet, solange die Seite gültig ist (30 Minuten), und übernimmt den zweiten Versuch.
 - **Seite zu früh geschlossen:** Der Job **Online-Zahlungen prüfen** fragt alle 10 Minuten bei SumUp nach. Eine bestätigte Zahlung wird trotzdem gebucht.
 - **Ohne Bankzugang:** Statt des Abrufs um 06:30 liest du den Kontoauszug im Bankimport ein.
-- **Zwei Belege:** einer bei der Zahlung, einer bei der Auszahlung. Bei der Einstellung „erst mit der SumUp-Auszahlung“ gibt es nur den zweiten.
+- **Zwei Belege:** einer bei der Zahlung, einer bei der Auszahlung. Beide tragen die Rechnungsnummer und die Referenz **TCO-OZ-…**.
 
 ## So wird eine Vorkasse gebucht (T-Konten)
 
-Eine Vorkasse liegt auf **1360 Geldtransit**, bis SumUp das Geld überwiesen hat.
+Jede Online-Zahlung ist auf **1360 Geldtransit** ein eigener Posten mit ihrer Rechnungsnummer: einmal eingebucht, einmal ausgeglichen. Der Saldo von 1360 zeigt, wie viel bezahlt, aber noch nicht ausgezahlt ist.
 
-![Buchungsbeispiel Vorkasse in T-Konten: Zahlung auf Geldtransit 1360 an Hallenmiete 8003, Auszahlung mit Theke und Gebühr, Geldtransit danach 0 € (erfundene Beträge)](bilder/vorkasse-t-konten.png)
+![Buchungsbeispiel in T-Konten: drei Vorkassen einzeln auf Geldtransit 1360 an Hallenmiete 8003, die Auszahlung gleicht jede mit ihrer Rechnungsnummer aus, dazu Theke und Gebühr, Geldtransit danach 0 € (erfundene Beträge)](bilder/vorkasse-t-konten.png)
 
 - **Reserviert:** Solange nicht bezahlt ist, wird nichts gebucht. Verfällt die Reservierung, bleibt es dabei.
 - **Bezahlt:** Das Portal legt die Rechnung an, setzt sie auf bezahlt und bucht selbst: Verrechnungskonto (im Beispiel 1360 Geldtransit) an 8003 Hallenmiete.
-- **Ausgezahlt:** Kommt die Sammelgutschrift von SumUp, teilt der Bankimport der [FI-Belege](kapitel:tco-fi-belege) sie auf. Ausgeglichen wird das Konto, auf dem die Zahlung gebucht wurde – auch wenn du das Verrechnungskonto inzwischen geändert hast. Danach ist die Zahlung auf 1360 ausgeglichen. Bleibt dort etwas stehen, ist die Auszahlung noch unterwegs oder falsch aufgeteilt.
-- **Erstattet:** Erstatte bei SumUp. Mit der Auszahlung nimmt der Bankimport den Betrag vom ursprünglichen Konto zurück: bei einer Vorkasse von der Hallenmiete, bei einem online gekauften Gutschein vom Konto des Gutscheins. Die Theke bleibt unverändert. Die Buchung der Zahlung nicht zusätzlich stornieren.
+- **Ausgezahlt:** Kommt die Sammelgutschrift von SumUp, schlägt der Bankimport der [FI-Belege](kapitel:tco-fi-belege) je Zahlung eine eigene Zeile auf 1360 vor. Danach ist jede enthaltene Zahlung ausgeglichen. Welche noch offen ist, siehst du auf dem Konto 1360 mit dem Filter **Offen**.
+- **Buchung fehlte:** Ist eine ausgezahlte Zahlung noch nicht auf 1360 gebucht, holt das Portal das beim Buchen der Auszahlung nach, mit dem Tag der Zahlung. Ist dieser Monat schon abgeschlossen, gilt der Tag der Auszahlung und an der Buchung steht eine Notiz.
+- **Erstattet:** Erstatte bei SumUp. Mit der Auszahlung steht jede Erstattung als eigene Zeile auf 1360, und das Portal nimmt den Erlös auf dem ursprünglichen Konto zurück: bei einer Vorkasse auf der Hallenmiete, bei einem online gekauften Gutschein auf dem Konto des Gutscheins. Die Theke bleibt unverändert. Storniere die Buchung der Zahlung nicht zusätzlich.
+- **PayPal:** Die Auszahlung von PayPal buchst du von Hand. Schreib die Referenz **TCO-OZ-…** in den Text der Position auf 1360, dann ist die Zahlung ausgeglichen.
 - **Zahlungseingang von Hand bestätigt (bar):** Die Stunde kommt auf eine normale Rechnung, die Zahlung buchst du auf 1000 Kasse an 8003.
-- **Einstellung „erst mit der SumUp-Auszahlung“:** Die Buchung bei der Zahlung entfällt. Die Hallenmiete steht dann direkt in der Buchung der Gutschrift.
 
 Bei Vorkasse wird kein Gutschein verrechnet. Wie ein Gutschein gebucht wird, steht unter [Hallenschlüssel und Gutscheine](kapitel:tco-schluessel-gutscheine).
 

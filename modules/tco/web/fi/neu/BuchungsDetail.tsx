@@ -6,11 +6,11 @@ import { AuswahlBox } from '@core/components/AuswahlBox';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { toast } from '@core/toast';
 import { dat, eur } from '../../util';
-import { AuszugLinks, BelegVorschau, type BuchungInfo } from '../FiDialoge';
+import { AuszugLinks, BelegVorschau, RechnungFehltHinweis, belegDerZeile, type BuchungInfo } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { useAuszuegeGespeichert } from '../auszug';
 import { F, rechnungsKonto, type FehlendeBuchung, type OffeneRechnung, type RgStand, type Zeile } from '../typen';
-import { belegFehlt, gegenkontenVon, kontierungFehlt, rechnungenSortiert, rechnungenVon, rechnungFehlt } from './regeln';
+import { belegFehlt, gegenkontenVon, kontierungFehlt, postenText, rechnungenSortiert, rechnungZeile, rechnungenVon, rechnungFehlt } from './regeln';
 import { Betrag, GegenkontenAngabe, KeinBelegDialog, mitSperre, vorschlagZuordnen, type KeinBelegZiel } from './teile';
 
 export interface DetailAktionen {
@@ -38,9 +38,9 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
   akt.current = nr;
 
   const laden = useCallback(() => {
-    api.get<BuchungInfo>(`${F}/buchung/${nr}`).then((r) => { if (akt.current === nr) { setInfo(r); setDok((d) => (d && r.belege.includes(d) ? d : r.belege[0] ?? null)); } })
+    api.get<BuchungInfo>(`${F}/buchung/${nr}`).then((r) => { if (akt.current === nr) { setInfo(r); setDok((d) => (d && r.belege.includes(d) ? d : belegDerZeile(r, z.rgnr_txt))); } })
       .catch((e) => { if (akt.current === nr) setFehler((e as Error).message); });
-  }, [nr]);
+  }, [nr, z.rgnr_txt]);
   useEffect(() => { setInfo(null); setFehler(null); setNotiz(''); setDok(null); laden(); }, [laden, z.anhaenge, z.notizen, z.keinBeleg]);
   useAuszuegeGespeichert(laden);
   useEffect(() => {
@@ -97,7 +97,7 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
         {buchen && <Button design="Transparent" icon="add-document" onClick={() => aktionen.zuordnen(z)}>Weiterer Beleg</Button>}
       </div>
       {/* mehrere Belege: Die Nummern oben führen nach Paperless, die Vorschau wechselt hier */}
-      {paperless && dok && info && info.belege.length > 1 && (
+      {paperless && info && info.belege.length > (dok ? 1 : 0) && (
         <SegmentedButton accessibleName="Vorschau" onSelectionChange={(e) => setDok(Number((e.detail.selectedItems[0] as HTMLElement).dataset.key))}>
           {info.belege.map((id) => <SegmentedButtonItem key={id} data-key={id} selected={id === dok}>{`Vorschau ${id}`}</SegmentedButtonItem>)}
         </SegmentedButton>
@@ -115,6 +115,9 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
   ) : null;
 
   const rgs = rechnungenVon(z);
+  const rgListe = info?.rechnungen ?? [];
+  /** Rechnung genau dieser Zeile, die noch nicht in Paperless liegt (sonst zeigt die Vorschau sie zuerst) */
+  const rgFehlt = rgListe.find((r) => r.rgnr === z.rgnr_txt && !r.dok);
   const kontierbar = kontieren && !z.storniert && !z.stornoZu && !gesperrt;
   return (
     <>
@@ -132,6 +135,9 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
           {kontierbar && <div className="fi-n__knoepfe"><Button design="Emphasized" onClick={() => aktionen.kontierung(z)}>Kontierung ergänzen</Button></div>}
         </div>
       )}
+      {paperless && rgFehlt && !(fehlt && v?.rgnr === rgFehlt.rgnr) && (
+        <RechnungFehltHinweis rgnr={rgFehlt.rgnr} hoehe="14rem" onAblegen={buchen && !busy ? () => void tun(() => api.post(`${F}/belege/rechnung`, { internenr: nr })) : undefined} />
+      )}
       {belegTeil && (buchen && paperless ? <AblageFlaeche ziel={ziel}>{belegTeil}</AblageFlaeche> : belegTeil)}
       {buchen && rechnungFehlt(z) && (
         <div className="fi-n__feld">
@@ -145,9 +151,11 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
         <dt>{gegenkontenVon(z).length > 1 ? 'Gegenkonten' : 'Gegenkonto'}</dt>
         <dd><GegenkontenAngabe z={z} />{kontierbar && <Link onClick={() => aktionen.kontierung(z)}>Kontierung ändern</Link>}</dd>
         {auszuege.length > 0 && <><dt>{auszuege.length === 1 ? 'Kontoauszug' : 'Kontoauszüge'}</dt><dd><AuszugLinks auszuege={auszuege} /></dd></>}
+        {postenText(z) && <><dt>Online-Zahlung</dt><dd>{z.online!.referenz} · {z.online!.offen ? <ObjectStatus state="Critical">offen</ObjectStatus> : postenText(z)}</dd></>}
         {posten.length > 0 && <><dt>Laut Anlage</dt><dd>{posten.map((p, i) => <div key={i} className="fi-n__angabe-teil"><span>{p.text}{p.anzahl ? ` (${p.anzahl})` : ''}</span><span className="fi-n__zahlen">{eur(p.betrag)}</span></div>)}</dd></>}
         {rgs.length > 0 && <><dt>{rgs.length === 1 ? 'Rechnung' : 'Rechnungen'}</dt>
-          <dd>{rgs.map((rg) => <div key={rg}><Link onClick={() => aktionen.rechnung(rg)}>{rg}</Link>{stand[rg]?.offen > 0 ? ` · offen ${eur(stand[rg].offen)}` : stand[rg] ? ' · bezahlt' : ''}</div>)}</dd></>}
+          <dd>{rgListe.length ? rgListe.map((r) => { const t = rechnungZeile(r, eur); return <div key={`${r.rgnr}|${r.erstattung}`}><Link onClick={() => aktionen.rechnung(r.rgnr)}>{t.nr}</Link> · {t.rest}</div>; })
+            : rgs.map((rg) => <div key={rg}><Link onClick={() => aktionen.rechnung(rg)}>{rg}</Link>{stand[rg]?.offen > 0 ? ` · offen ${eur(stand[rg].offen)}` : stand[rg] ? ' · bezahlt' : ''}</div>)}</dd></>}
         {(z.projekt || (buchen && !z.stornoZu)) && <><dt>Projekt</dt>
           <dd>{buchen ? <Link onClick={() => aktionen.projekt(z)}>{z.projekt ? z.projekt.bezeichnung ?? z.projekt.projektnr : 'Mit Projekt verknüpfen'}</Link> : z.projekt?.bezeichnung ?? z.projekt?.projektnr}</dd></>}
       </dl>

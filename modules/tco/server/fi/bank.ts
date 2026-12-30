@@ -425,8 +425,7 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
       }
       if (/sumup/i.test(nz)) {
         // Sammelgutschrift von SumUp: mit den gespeicherten Auszahlungen (Payouts-API) in Theke, online und Gebühren aufteilen
-        const [oz] = await db`select nullif(trim(konto_sumup), '') as k from tco.oz_cfg where id = 1`;
-        const a = await sumupVorbelegung(db, x.datum, x.betrag, (oz?.k as string | null) ?? null);
+        const a = await sumupVorbelegung(db, x.datum, x.betrag);
         const fehlt = a ? a.positionen.map((p) => p.gkonto).filter((k) => !gk.has(k)) : [];
         if (a && !fehlt.length) {
           x.positionen = a.positionen;
@@ -436,7 +435,7 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
           continue;
         }
         // ohne passende Auszahlung: bekannten Online-Anteil (Halle) herausrechnen, Rest Theke – sonst alles auf den Theke-Erlös, Gebühr von Hand
-        const e = a || fehlt.length ? null : await sumupErsatz(db, x.datum, x.betrag, (oz?.k as string | null) ?? null);
+        const e = a || fehlt.length ? null : await sumupErsatz(db, x.datum, x.betrag);
         if (e && e.positionen.every((p) => gk.has(p.gkonto))) {
           x.positionen = e.positionen;
           x.herkunft = e.herkunft;

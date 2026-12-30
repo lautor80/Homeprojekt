@@ -1,7 +1,7 @@
-import { betragFarbe, rechnungsKonto, zeitraum, type Anteil, type RgStand, type Zeile } from '../typen';
+import { betragFarbe, rechnungsKonto, zeitraum, type Anteil, type BuchungRechnung, type RgStand, type Zeile } from '../typen';
 
 /** Neue Ansicht der FI-Belege: Regeln ohne Oberfläche (Test: server/test/tco_fi_neue_ansicht_regeln.test.ts) */
-export type Filter = 'alle' | 'ohne' | 'rechnung' | 'mit' | 'kontierung';
+export type Filter = 'alle' | 'ohne' | 'rechnung' | 'mit' | 'kontierung' | 'offen';
 
 const zahl = (n: number) => Math.abs(n).toFixed(2);
 
@@ -23,6 +23,20 @@ export function rechnungFehlt(z: Zeile): boolean {
   if (z.rechnungen?.length && !z.rechnungFrei) return false;
   return rechnungsKonto(z.konto) ? z.betrag < 0 : z.betrag > 0;
 }
+/** Posten einer Online-Zahlung auf dem Verrechnungskonto, der noch nicht ausgeglichen ist */
+export const postenOffen = (z: Zeile) => !!z.online?.offen;
+/** „offen“ bzw. „ausgeglichen mit Beleg …“ – leer bei allen anderen Zeilen und bei stornierten Buchungen */
+export function postenText(z: Zeile): string {
+  if (!z.online || z.storniert || z.stornoZu) return '';
+  if (z.online.offen) return 'offen';
+  return z.online.gegen.length ? `ausgeglichen mit Beleg ${z.online.gegen.join(', ')}` : 'ausgeglichen';
+}
+/** Stand des Verrechnungskontos über alle Zeiträume – Posten vor dem gewählten Zeitraum stehen nicht in der Liste */
+export const offeneOnlineText = (o: { anzahl: number; summe: number; seit: string | null }, eur: (n: number) => string, dat: (s: string) => string) =>
+  (o.anzahl ? `Bezahlt, noch nicht ausgezahlt: ${o.anzahl} Online-Zahlung${o.anzahl === 1 ? '' : 'en'}, ${eur(o.summe)}${o.seit ? `, älteste vom ${dat(o.seit)}` : ''}` : 'Alle Online-Zahlungen sind ausgezahlt');
+/** Zeile „Rechnung“ im Buchungsdialog: „2026_167 · 1360 · 18,00 € · bezahlt“ */
+export const rechnungZeile = (r: BuchungRechnung, eur: (n: number) => string) =>
+  ({ nr: r.rgnr, rest: [r.konto, eur(r.betrag), r.erstattung ? 'erstattet' : r.offen > 0 ? `offen ${eur(r.offen)}` : r.status === '6' ? 'ausgefallen' : 'bezahlt'].join(' · ') });
 export const rechnungenVon = (z: Zeile): string[] => (z.rgnr_txt ? [z.rgnr_txt] : z.rechnungen ?? []);
 /** Rechnung fehlt noch oder ist erst teilweise bezahlt */
 export const rechnungOffen = (z: Zeile, stand: Record<string, RgStand>) => rechnungFehlt(z) || (!z.storniert && !z.stornoZu && rechnungenVon(z).some((r) => (stand[r]?.offen ?? 0) > 0));
@@ -40,11 +54,12 @@ export function filtern(zeilen: Zeile[], filter: Filter, suche: string, stand: R
     if (filter === 'ohne' && !belegFehlt(z)) return false;
     if (filter === 'mit' && !z.anhaenge) return false;
     if (filter === 'kontierung' && !kontierungFehlt(z)) return false;
+    if (filter === 'offen' && !postenOffen(z)) return false;
     if (filter === 'rechnung' && !rechnungOffen(z, stand)) return false;
     if (!worte.length) return true;
     const b = zahl(z.betrag);
     const teile = (z.aufteilung ?? []).flatMap((a) => [a.konto, a.name, a.betrag === null ? '' : zahl(a.betrag).replace('.', ',')]);
-    const text = [z.text, z.gkonto, z.gkontoName, ...teile, z.konto, z.belnr, z.internenr, ...rechnungenVon(z), z.letzteNotiz, z.projekt?.bezeichnung, z.keinBeleg?.grund,
+    const text = [z.text, z.gkonto, z.gkontoName, ...teile, z.konto, z.belnr, z.internenr, z.online?.referenz, ...rechnungenVon(z), z.letzteNotiz, z.projekt?.bezeichnung, z.keinBeleg?.grund,
       b, b.replace('.', ','), Math.abs(z.betrag).toLocaleString('de-DE', { minimumFractionDigits: 2 })].filter(Boolean).join(' ').toLowerCase();
     return worte.every((w) => text.includes(w.replace(/^[+\-−]/, '')));
   });

@@ -8,7 +8,8 @@ import { zahlerIban } from './zahler.js';
 import { RECHNUNGS_KONTEN, gutscheinKonten } from './daten.js';
 import { bestellungBezahlt, bestellungOffen } from '../gutschein/bestellung.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
-import { rechnungVorgemerkt, vormerkungVerbucht, vormerkungZurueck } from './vormerkung.js';
+import { rechnungVorgemerkt, vormerkungZurueck } from './vormerkung.js';
+import { auszahlungVorbereiten, istSumupGutschrift, type OzArt } from './onlineposten.js';
 import { sumupRechnungsDoks, sumupVerknuepfen, sumupVerknuepfungLoesen } from './sumup-auszahlung.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
@@ -21,6 +22,8 @@ export interface Position {
   rgnr?: string | null;
   /** nur Vorbelegung im Bankimport: Betrag wird positiv erfasst und vom Erlös abgezogen (SumUp-Gebühren) */
   abzug?: boolean;
+  /** Online-Zahlung (tco.oz_zahlungen.id), die diese Position auf dem Verrechnungskonto ausgleicht (fi/onlineposten.ts) */
+  oz?: number | null;
   /** intern: Teil einer nach Erlöskonten aufgeteilten Rechnungszahlung (gleiche Nummer = eine Zahlung) */
   rgTeil?: number;
 }
@@ -41,9 +44,15 @@ export interface Umsatz {
   zahlerIban?: string | null;
   /** Bankimport: Schlüssel des Umsatzes (fi/entwurf.ts) – derselbe Umsatz wird nur einmal gebucht */
   schluessel?: string | null;
+  /** Einbuchung einer Online-Zahlung oder Rücknahme ihres Erlöses: kennzeichnet die Zeile auf dem Verrechnungskonto */
+  oz?: { id: number; art: OzArt; rgnr?: string | null } | null;
 }
 
-export interface Gebucht { internenr: string; belnr: string; rechnungen: string[]; belege: number[]; laufid: string | null; rueck: string[] }
+export interface Gebucht {
+  internenr: string; belnr: string; rechnungen: string[]; belege: number[]; laufid: string | null; rueck: string[];
+  /** Hinweise für den Bucher, z. B. nachgebuchte Online-Zahlungen */
+  hinweise: string[];
+}
 
 export const TEXT_MAX = 60;
 const kurz = (s: string, n = TEXT_MAX) => (s.length > n ? s.slice(0, n) : s);
@@ -159,6 +168,9 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
   }
   const fehler = umsaetze.flatMap((u, i) => pruefen(u, i + 1));
   if (fehler.length) throw new BusinessError(`Bitte folgende Umsätze prüfen:\n${fehler.join('\n')}`);
+  // Auszahlung von Online-Zahlungen: je Zahlung und Rechnung eine Ausgleichszeile, fehlende Einbuchungen vorher nachholen
+  const hinweise = new Map<Umsatz, string[]>();
+  for (const u of umsaetze) hinweise.set(u, await auszahlungVorbereiten(tx, u, benutzer));
   // Hallenrechnung: Für den Rechnungsbezug ist unerheblich, welche Erlöskonten angesprochen werden – die Rechnung wird
   // mit der Summe ihrer Positionen ausgeglichen, die Konten bleiben wie erfasst (Vorschlag des Bankimports: je Erlöskonto
   // der Rechnung eine Position; der Anwender darf Konten und Beträge ändern, der Bezug bleibt).
@@ -167,7 +179,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
   let teilNr = 0;
   for (const u of umsaetze) {
     const jeRechnung = new Map<string, Position[]>();
-    for (const p of u.positionen) if (p.rgnr) jeRechnung.set(p.rgnr, [...(jeRechnung.get(p.rgnr) ?? []), p]);
+    for (const p of u.positionen) if (p.rgnr && p.oz == null) jeRechnung.set(p.rgnr, [...(jeRechnung.get(p.rgnr) ?? []), p]);
     const ersatz = new Map<Position, Position[]>();
     for (const [rgnr, pos] of jeRechnung) {
       const nr = ++teilNr;
@@ -217,6 +229,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
       internenr, konto: u.konto, posnr: 0, jahr, monat, datum: u.datum, text: kurz(u.text.trim()),
       betrag: Math.abs(runden(u.betrag)), soll: u.betrag > 0 ? Math.abs(runden(u.betrag)) : 0, haben: u.betrag < 0 ? Math.abs(runden(u.betrag)) : 0,
       belnr, gkonto: haupt.gkonto, erfasst_von: benutzer, zahler_iban: zahlerIban(u.zahlerIban), bank_schluessel: u.schluessel || null,
+      oz_id: u.oz?.id ?? null, oz_art: u.oz?.art ?? null, rgnr_txt: u.oz?.rgnr ?? null,
     }];
     const posnr = new Map<string, number>();
     for (const p of u.positionen) {
@@ -226,11 +239,13 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
       zeilen.push({
         internenr, konto: p.gkonto, posnr: n, jahr, monat, datum: u.datum, text: kurz((p.text || u.text).trim()),
         betrag: b, soll: p.betrag < 0 ? b : 0, haben: p.betrag > 0 ? b : 0, belnr, gkonto: u.konto, erfasst_von: benutzer, zahler_iban: null, bank_schluessel: null,
+        // Ausgleich einer Online-Zahlung: Rechnung nur zur Anzeige – bezahlt wurde sie mit der Einbuchung
+        oz_id: p.oz ?? null, oz_art: p.oz != null ? 'AUSZAHLUNG' : null, rgnr_txt: p.oz != null ? p.rgnr ?? null : null,
       });
     }
     // letzte Prüfung nach allen Aufteilungen: keine Buchung ohne Soll = Haben
     sollGleichHaben(zeilen as unknown as { soll: number; haben: number }[], `${dat(u.datum)} ${u.text.slice(0, 30)}`);
-    await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'erfasst_von', 'zahler_iban', 'bank_schluessel')}`;
+    await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'erfasst_von', 'zahler_iban', 'bank_schluessel', 'oz_id', 'oz_art', 'rgnr_txt')}`;
 
     const rechnungen: string[] = [];
     const rgBelege: number[] = [];
@@ -239,7 +254,7 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
     for (const p of u.positionen) {
       const n = pn.get(p.gkonto) ?? 0;
       pn.set(p.gkonto, n + 1);
-      if (p.rgnr) {
+      if (p.rgnr && p.oz == null) {
         const g = gruppen.get(p.rgTeil ?? -n) ?? { rgnr: p.rgnr, betrag: 0, zeilen: [] };
         g.betrag = runden(g.betrag + p.betrag);
         g.zeilen.push({ konto: p.gkonto, posnr: n });
@@ -251,25 +266,22 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
       const allein = g.zeilen.length === u.positionen.length;
       const r = await rechnungVerknuepfen(tx, {
         internenr, konto: z0.konto, posnr: z0.posnr, rgnr: g.rgnr,
-        ...(g.zeilen.length > 1 ? { betrag: g.betrag, zeilen: allein ? null : g.zeilen } : {}),
+        ...(g.zeilen.length > 1 || u.positionen.some((p) => p.oz != null) ? { betrag: g.betrag, zeilen: allein ? null : g.zeilen } : {}),
       });
       rechnungen.push(g.rgnr);
       if (r.beleg) rgBelege.push(r.beleg);
     }
-    // SumUp-Zahlungen, die für die Auszahlung vorgemerkt waren, sind jetzt gebucht
-    await vormerkungVerbucht(tx, internenr, u.positionen.map((p) => p.text));
     // SumUp-Sammelgutschrift: die Auszahlung merkt sich den FI-Beleg (Clubhaus: Stand „gebucht“)
-    if (u.betrag > 0 && (/sumup/i.test(u.text) || u.positionen.some((p) => /^SumUp /.test(p.text ?? '')))) {
-      await sumupVerknuepfen(tx, internenr, u.datum, u.betrag);
-      // Rechnungen der schon früher gebuchten Online-Zahlungen: ihr PDF gehört auch an die Auszahlung
-      rgBelege.push(...await belegeZuordnen(tx, internenr, await sumupRechnungsDoks(tx, internenr)));
-    }
+    const online = u.positionen.map((p) => p.oz).filter((x): x is number => x != null);
+    if (u.betrag > 0 && !u.oz && istSumupGutschrift(u)) await sumupVerknuepfen(tx, internenr, u.datum, u.betrag, online);
+    // Rechnungen der ausgeglichenen Online-Zahlungen: ihr PDF gehört auch an die Auszahlung
+    if (online.length) rgBelege.push(...await belegeZuordnen(tx, internenr, await sumupRechnungsDoks(tx, internenr)));
     // Rechnungs-PDFs (über die Rechnungsnummer verknüpft) gehören mit in die Meldung an Paperless (Belegnummer, SAP = X)
     const belege = [...new Set([...rgBelege, ...(u.belege?.length ? await belegeZuordnen(tx, internenr, u.belege) : [])])];
     if (u.notiz?.trim()) await notizAnlegen(tx, internenr, u.notiz, benutzer);
     if (u.laufid) await laufVerbucht(tx, u.laufid, internenr, u.datum);
     const rueck = u.rueck ? await rueckVerbucht(tx, u.rueck.laufid, u.rueck.e2e, internenr, u.datum, rueckGebuehr.get(u) ?? 0) : [];
-    out.push({ internenr, belnr, rechnungen, belege, laufid: u.laufid ?? null, rueck });
+    out.push({ internenr, belnr, rechnungen, belege, laufid: u.laufid ?? null, rueck, hinweise: hinweise.get(u) ?? [] });
   }
   return out;
 }
@@ -406,9 +418,11 @@ export async function stornieren(tx: Db, internenr: string, grund: string, benut
   }));
   await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'storno_zu', 'erfasst_von', 'projekt')}`;
 
-  const rechnungen = [...new Set(rows.map((r) => r.rgnr_txt).filter(Boolean))] as string[];
+  // Ausgleichszeilen von Online-Zahlungen nennen ihre Rechnung nur: bezahlt hat sie die Einbuchung, nicht die Auszahlung
+  const rechnungen = [...new Set(rows.filter((r) => !r.oz_art || r.oz_art === 'ZAHLUNG').map((r) => r.rgnr_txt).filter(Boolean))] as string[];
   for (const rg of rechnungen) await rechnungLoesen(tx, internenr, rg);
-  // gebuchte SumUp-Vormerkungen warten wieder auf die Auszahlung; ihre Rechnungen bleiben bezahlt (SumUp hat bezahlt)
+  // Auszahlung aus der Zeit vor den einzelnen Posten: Ihre Zahlungen warten wieder auf die Buchung (der Job „Online-Zahlungen prüfen“
+  // holt sie nach); die Rechnungen bleiben bezahlt
   const vorgemerkt = await vormerkungZurueck(tx, internenr);
   await sumupVerknuepfungLoesen(tx, internenr);
   for (const rg of vorgemerkt) {

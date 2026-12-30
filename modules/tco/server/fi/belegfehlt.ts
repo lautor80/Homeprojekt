@@ -75,7 +75,7 @@ export async function fehlendeBuchungen(db: Db, q: { von: string; bis: string; k
       select distinct on (b.internenr) b.internenr, b.konto, coalesce(k.name, '') as konto_name, b.datum::text as datum, coalesce(b.text, '') as text, b.gkonto,
              coalesce(g.name, '') as gkonto_name, split_part(coalesce(b.belnr, ''), ',', 1) as belnr,
              (select sum(coalesce(x.soll, 0) - coalesce(x.haben, 0))::float8 from tco.fibuchungen x where x.internenr = b.internenr and x.konto = b.konto) as betrag,
-             (select coalesce(array_agg(distinct x.rgnr_txt), '{}') from tco.fibuchungen x where x.internenr = b.internenr and coalesce(x.rgnr_txt, '') <> '') as rechnungen
+             (select coalesce(array_agg(distinct x.rgnr_txt), '{}') from tco.fibuchungen x where x.internenr = b.internenr and coalesce(x.rgnr_txt, '') <> '' and x.oz_art is distinct from 'AUSZAHLUNG') as rechnungen
         from offen o join tco.fibuchungen b on b.internenr = o.internenr
         left join tco.fikonten k on k.konto = b.konto left join tco.fikonten g on g.konto = b.gkonto
        order by b.internenr, (b.konto = ${q.konto ?? ''}) desc, (coalesce(k.kennzahl, '') in ('BA', 'BK')) desc, b.konto, b.posnr

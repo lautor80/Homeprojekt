@@ -950,6 +950,7 @@ export const TCO_JOBS: JobDef[] = [
       + 'die Bezahlseite geschlossen hat, bevor er zurückkam) – bezahlte werden gebucht und erledigt, nach 48 Stunden gilt eine Zahlung als abgelaufen. '
       + 'Fehlgeschlagene und abgelaufene SumUp-Zahlungen fragt er sieben Tage lang stündlich noch einmal nach, falls das Geld doch ankam. '
       + 'Legt die Rechnung einer bezahlten Zahlung in Paperless ab und hängt sie als Beleg an die Buchung, falls das gleich nach der Zahlung nicht ging. '
+      + 'Bringt frühere Online-Zahlungen und SumUp-Auszahlungen auf den heutigen Stand: jede Zahlung einzeln auf dem Verrechnungskonto. '
       + 'Gibt außerdem Hallenbuchungen mit Vorkasse wieder frei, die bis zum Ende der Zahlungsfrist nicht bezahlt wurden, und schickt '
       + 'Käufern ihren bezahlten Gutschein per E-Mail (wenn eingeschaltet).',
     bereich: 'Einstellungen → Online-Zahlung',
@@ -960,6 +961,8 @@ export const TCO_JOBS: JobDef[] = [
       const r = await offeneNachpruefen({ log: (t) => ctx.log(t) });
       // bezahlt, aber die Buchung in FI ging nicht (z. B. Verrechnungskonto): erneut versuchen, bevor Vorkassen freigegeben werden
       const nb = await buchungenNachholen({ log: (t) => ctx.log(t) });
+      // bisherige Zahlungen und Auszahlungen auf einzelne Posten des Verrechnungskontos umstellen (jeder Fall einmal)
+      const um = await (await import('./fi/online-umstellung.js')).onlineUmstellen({ log: (t) => ctx.log(t) });
       // Vorkasse für Hallenbuchungen: nicht bezahlte Stunden nach Ablauf der Frist wieder freigeben (platz/vorkasse.ts)
       const v = await vorkasseNachpruefen({ log: (t) => ctx.log(t) });
       if (v.freigegeben) {
@@ -971,8 +974,8 @@ export const TCO_JOBS: JobDef[] = [
       const rb = await (await import('./fi/rechnungsbeleg.js')).zahlungsBelegeAblegen({ log: (t) => ctx.log(t, 'warnung') });
       // bezahlte Gutscheine: E-Mail mit Code und PDF an den Käufer (gutschein/mail.ts)
       const gm = await (await import('./gutschein/mail.js')).gueltigSenden((await import('./verein.js')).DB, (t) => ctx.log(t));
-      if (!r.geprueft && !v.freigegeben && !nb.versucht && !gm && !rb) return nichts(ctx, 'Keine offene Online-Zahlung.');
-      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}${nb.versucht ? ` ${nb.verbucht} von ${nb.versucht} wartenden Zahlungen nachträglich verbucht.` : ''}${rb ? ` ${n(rb, 'Rechnung', 'Rechnungen')} als Beleg zugeordnet.` : ''}${gm ? ` ${n(gm, 'Gutschein', 'Gutscheine')} per E-Mail verschickt.` : ''}`;
+      if (!r.geprueft && !v.freigegeben && !nb.versucht && !gm && !rb && !um.zahlungen && !um.auszahlungen) return nichts(ctx, 'Keine offene Online-Zahlung.');
+      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.${v.freigegeben ? ` ${n(v.freigegeben, 'unbezahlte Hallenbuchung', 'unbezahlte Hallenbuchungen')} wieder freigegeben.` : ''}${nb.versucht ? ` ${nb.verbucht} von ${nb.versucht} wartenden Zahlungen nachträglich verbucht.` : ''}${um.zahlungen || um.auszahlungen ? ` Umgestellt: ${n(um.zahlungen, 'Zahlung', 'Zahlungen')} nachgebucht, ${n(um.auszahlungen, 'Auszahlung', 'Auszahlungen')} je Rechnung aufgeteilt.` : ''}${rb ? ` ${n(rb, 'Rechnung', 'Rechnungen')} als Beleg zugeordnet.` : ''}${gm ? ` ${n(gm, 'Gutschein', 'Gutscheine')} per E-Mail verschickt.` : ''}`;
     },
   },
   {
