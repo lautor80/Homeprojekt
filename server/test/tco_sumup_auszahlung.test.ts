@@ -212,4 +212,8 @@ test('SumUp-Erstattung einer Vorkasse: Hallenmiete statt Theke, Teilbetrag, stor
   await zahlung('V5', 18, await buchen([{ gkonto: '8003', betrag: 18 }], 18));
   await auszahlung('2026-10-13', [['PAYOUT', 'V5', 18, 0.5]]);
   assert.deepEqual((await vorschlag('2026-10-14', 17.5)).pos, [['1361', 18, false], ['4970', 0.5, true]]);
+
+  // Verrechnungskonto steht (Altbestand) auf dem Erlöskonto: ausgeglichen wird trotzdem das Konto der ursprünglichen Buchung
+  const alt = await sumupVorbelegung(s as never, '2026-10-14', 17.5, '8003');
+  assert.deepEqual(alt!.positionen.map((p) => [p.gkonto, p.betrag]), [['1361', 18], ['4970', 0.5]]);
 });

@@ -77,9 +77,9 @@ export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
   const sumupBuchung: SumupBuchung = c.sumup_buchung === 'AUSZAHLUNG' ? 'AUSZAHLUNG' : 'SOFORT';
   if (c.sumup_aktiv && !konto_sumup && sumupBuchung === 'SOFORT') throw new BusinessError('Bitte für SumUp das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
   if (c.paypal_aktiv && !konto_paypal) throw new BusinessError('Bitte für PayPal das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
-  for (const [k, name] of [[sumupBuchung === 'SOFORT' ? konto_sumup : null, 'SumUp'], [konto_paypal, 'PayPal']] as const) {
+  for (const [k, name] of [[konto_sumup, 'SumUp'], [konto_paypal, 'PayPal']] as const) {
     if (k === KONTO_HALLENMIETE) {
-      throw new BusinessError(`Das Verrechnungskonto für ${name} darf nicht das Erlöskonto Hallenmiete (${KONTO_HALLENMIETE}) sein – bitte ein eigenes Konto im Kontenstamm anlegen (z. B. „${name} online“)${name === 'SumUp' ? ' oder „erst mit der Auszahlung“ buchen' : ''}.`);
+      throw new BusinessError(`Das Verrechnungskonto für ${name} darf nicht das Erlöskonto Hallenmiete (${KONTO_HALLENMIETE}) sein – bitte ein eigenes Konto im Kontenstamm anlegen (z. B. „${name} online“)${name === 'SumUp' && sumupBuchung === 'SOFORT' ? ' oder „erst mit der Auszahlung“ buchen' : ''}.`);
     }
   }
   if (konto_sumup && konto_sumup === konto_paypal) throw new BusinessError('SumUp und PayPal brauchen je ein eigenes Verrechnungskonto – die Auszahlungen kommen getrennt.');
