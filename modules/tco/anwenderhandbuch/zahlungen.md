@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 35
 apps: /tco/zahlungen
 fuer: Kassenwart, Vorstand
-stand: 2026-12-29
+stand: 2026-12-30
 ---
 In **Onlinezahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins: was am **SumUp-Kartenleser** an der Theke kassiert wurde, was Mitglieder und Hallennutzer mit **Jetzt bezahlen** über SumUp oder PayPal bezahlt haben, und wer eine Hallenstunde reserviert, aber noch nicht bezahlt hat (**Vorkasse**). Die App sagt dir bei jeder Zahlung, ob etwas zu tun ist und was.
 
@@ -54,6 +54,8 @@ Tippe auf eine Zahlung. Dann siehst du den nächsten Schritt und die Einzelheite
 | **Beleg im Portal** | es dazu eine Rechnung, einen Gutschein oder einen Thekenbeleg gibt |
 | **Auf dem Vereinskonto** | SumUp das Geld ausgezahlt hat, mit Datum |
 | **In FI gebucht** | der FI-Beleg da ist; der Knopf **FI-Beleg** öffnet ihn |
+
+Die Reihenfolge folgt der Buchung: Bucht das Portal schon bei der Zahlung (Vorkasse auf 1360 Geldtransit), steht **In FI gebucht** vor **Auf dem Vereinskonto**. Das Geld ist dann noch bei SumUp. Bucht erst der Bankimport der Auszahlung, steht **In FI gebucht** am Ende.
 
 Ein orange Dreieck zeigt, wo etwas fehlt.
 

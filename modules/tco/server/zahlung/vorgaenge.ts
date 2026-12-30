@@ -18,6 +18,7 @@ import {
  *  - Rein (Tests: server/test/tco_zahlung_vorgaenge.test.ts): `vorgaenge()` führt den Abgleich (uebersicht.ts), die Zahlversuche
  *    (oz_zahlungen) und die Vorkassen zusammen.
  *  - Zu klären, wartend und unterwegs sind immer alle Vorgänge, unabhängig vom Zeitraum – sonst bliebe Älteres liegen.
+ *  - Weg des Geldes: wurde bei der Zahlung schon gebucht (Geldtransit), steht FI vor dem Vereinskonto, sonst danach (30.12.2026).
  *  - Von Hand erledigen: Kartenzahlung einem Thekenbeleg zuordnen oder mit Grund abhaken (tco.su_klaerung), beides zurücknehmbar.
  */
 export type Stand = 'KLAEREN' | 'WARTET' | 'UNTERWEGS' | 'FERTIG' | 'NICHT_BEZAHLT';
@@ -111,12 +112,15 @@ export function vorgaenge({ zeilen, oz, vorkassen, auszahlungAb, gutschrift }: E
 
     const nichtGefunden = z.abgleich === 'NUR_PORTAL';
     const ohneBeleg = z.abgleich === 'NUR_SUMUP';
+    // Sofort gebucht (Geldtransit bzw. PayPal-Konto): die FI-Buchung kommt vor dem Geldeingang. Sonst bucht erst die Gutschrift der Auszahlung.
+    const sofortGebucht = !!z.fi && !(z.code && gutschrift.get(z.code) === z.fi);
+    const konto: Schritt = { stand: z.ausgezahlt ? 'ok' : 'offen', titel: 'Auf dem Vereinskonto', text: z.ausgezahlt ? `ausgezahlt am ${dat(z.ausgezahlt)}` : ueberSumup ? 'noch kein Auszahlungstag bekannt' : z.quelle === 'PAYPAL' ? 'auf dem PayPal-Konto' : 'offen' };
+    const inFi: Schritt = { stand: fi ? 'ok' : 'offen', titel: 'In FI gebucht', text: fi ? `FI-Beleg ${nr(fi)}` : theke || !ok ? 'mit dem Bankimport der Auszahlung' : 'noch nicht' };
     const geldweg: Schritt[] = [
       { stand: !ok || nichtGefunden ? 'fehlt' : 'ok', titel: erstattung ? 'Erstattet' : 'Bezahlt', text: !ok ? z.status_text : nichtGefunden ? 'bei SumUp nicht gefunden' : `${wann(z.tag, z.zeitpunkt)}, ${z.weg_text}` },
       { stand: ohneBeleg || z.abgleich === 'KLAEREN' ? 'fehlt' : !ok ? 'offen' : 'ok', titel: 'Beleg im Portal',
         text: z.beleg ? `${o?.ergebnis ?? z.wofuer ?? ''} (${z.beleg})`.trim() : ohneBeleg ? 'fehlt' : z.abgleich === 'TERMINAL' ? 'Kartenterminal Clubheim, kein Beleg nötig' : 'keiner' },
-      { stand: z.ausgezahlt ? 'ok' : 'offen', titel: 'Auf dem Vereinskonto', text: z.ausgezahlt ? `ausgezahlt am ${dat(z.ausgezahlt)}` : ueberSumup ? 'noch kein Auszahlungstag bekannt' : z.quelle === 'PAYPAL' ? 'auf dem PayPal-Konto' : 'offen' },
-      { stand: fi ? 'ok' : 'offen', titel: 'In FI gebucht', text: fi ? `FI-Beleg ${nr(fi)}` : theke || !ok ? 'mit dem Bankimport der Auszahlung' : 'noch nicht' },
+      ...(sofortGebucht ? [inFi, konto] : [konto, inFi]),
     ];
     return {
       id: z.id, stand, stand_text, gruppe: ZWECK_GRUPPE[z.zweck], tag: z.tag, zeitpunkt: z.zeitpunkt,
