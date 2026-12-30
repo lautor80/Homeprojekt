@@ -118,13 +118,13 @@ Kapitel (z. B. Platz buchen und Abo-Bewerbung); die Serienbuchung ist seit 15.12
 ## Euroflex
 
 Seit 21.12.2026 hat auch Euroflex (Modul `transport`) ein eigenes Handbuch nach denselben Regeln: `modules/transport/anwenderhandbuch/`,
-Titel „Anwenderhandbuch Euroflex“, 9 Kapitel in 5 Teilen (Erste Schritte, Aufträge abwickeln, Posteingang, Stammdaten, Einrichtung),
+Titel „Anwenderhandbuch Euroflex“, 10 Kapitel in 5 Teilen (Erste Schritte, Aufträge abwickeln, Posteingang, Stammdaten, Einrichtung),
 jede Euroflex-App hat genau ein Kapitel, jede Funktion steht unter „Funktionen im Einzelnen“ (So geht es / Wer darf / Danach).
 Der Ausdruck trägt den Firmennamen aus Firma und Bank (`transport.firma`, sonst „Euroflex“) in Standardblau; die Marke des
 Deckblatts kommt vom Modul des ersten gedruckten Kapitels (`marke(modul)` in `server/src/routes/handbuch.ts`), ein Euroflex-Benutzer
 bekommt also nie das Vereinslayout.
 
-**Bilder** (85, alle mit erfundenen Firmen, Adressen und Beträgen, weil das Repository öffentlich ist): aufgenommen in einer
+**Bilder** (92, alle mit erfundenen Firmen, Adressen und Beträgen, weil das Repository öffentlich ist): aufgenommen in einer
 lokalen Testinstanz (`PORTAL_MODULES=transport`, Fenster 1760 px breit). Dazu gehören:
 
 - Firmen und Aufträge über die API angelegt (Muster GmbH, Holzbau Lindner, Baumarkt Nord …), Wertelisten per SQL.
@@ -138,6 +138,7 @@ lokalen Testinstanz (`PORTAL_MODULES=transport`, Fenster 1760 px breit). Dazu ge
 - Bilder als PNG mit 256 Farben, höchstens 1600 px breit.
 - Ändert sich der Kopf oder die Leiste der Auftragsliste, auch die Übersichtsbilder neu aufnehmen: `auftraege-liste`, `-spalten`,
   `-auswahl`, `-monat`, `-baum`, `rechnung-liste`, `start-ablauf` (zuletzt 30.12.2026).
+- Kapitel „Portal aktualisieren (Portainer)“ (`update-*.png`): eigener Test-Portainer, siehe [portal-aktualisieren.md](portal-aktualisieren.md).
 
 ## Prüfung
 

@@ -129,7 +129,7 @@ Umzug der Daten siehe [docs/portal/umzug-in-eigenes-portal.md](docs/portal/umzug
 
 Alle Fachmodule sind aktiv (`PORTAL_MODULES=*`). Was jemand im Menü sieht, steuern die Rollen
 (Administration → Benutzer und Rechte → Rollen): Ein Menüpunkt erscheint nur mit der passenden Berechtigung, eine leere Gruppe
-verschwindet ganz. **Update:** Stack öffnen → *Update the stack* mit *Re-pull image* – die Datenbank wird beim
+verschwindet ganz. **Update:** Stack öffnen → *Update the stack* mit *Re-pull image* ([Anleitung mit Bildern](docs/portal/portal-aktualisieren.md)) – die Datenbank wird beim
 Start automatisch migriert. Daten und Backups liegen in den Volumes `portal_db`, `portal_backups` (nächtlicher pg_dump) und `portal_sicherungen` (Portal-Sicherungen).
 
 ### Betrieb
