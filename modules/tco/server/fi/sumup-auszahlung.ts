@@ -56,6 +56,17 @@ export function aufteilen(eintraege: SuEintrag[], bankBetrag: number, online: Se
   return null;
 }
 
+/**
+ * Konto, auf dem eine sofort gebuchte Online-Zahlung tatsächlich liegt (Sollzeile ihres FI-Belegs). Die Auszahlung gleicht genau
+ * dieses Konto aus – auch wenn das Verrechnungskonto in den Einstellungen inzwischen geändert wurde (30.12.2026).
+ */
+async function gebuchtAuf(db: Db, code: string): Promise<string | null> {
+  const [r] = await db`select b.konto from tco.oz_zahlungen z join tco.fibuchungen b on b.internenr = z.internenr and b.posnr = 0 and b.soll = z.betrag
+                        where z.anbieter = 'SUMUP' and z.status = 'BEZAHLT' and z.transaktion = ${code}
+                        order by z.id, b.konto limit 1`;
+  return (r?.konto as string | undefined) ?? null;
+}
+
 const eur = (b: number) => `${b.toFixed(2).replace('.', ',')} €`;
 
 /**
@@ -65,16 +76,17 @@ const eur = (b: number) => `${b.toFixed(2).replace('.', ',')} €`;
  * Rechnung bleibt bezahlt).
  */
 async function erstattungPositionen(db: Db, e: { code: string; betrag: number }, kontoSumup: string | null, ersatz: string): Promise<Position[]> {
+  const verrechnung = (await gebuchtAuf(db, e.code)) ?? kontoSumup;
   const [z] = await db`select id, internenr from tco.oz_zahlungen where anbieter = 'SUMUP' and status = 'BEZAHLT' and transaktion = ${e.code} order by id limit 1`;
   let erloese = await db`select gkonto as konto, sum(betrag)::float8 as betrag from tco.oz_vormerkung where oz_id = ${z.id} group by gkonto order by gkonto`;
   if (!erloese.length && z.internenr) {
     erloese = await db`select b.konto, sum(b.haben - b.soll)::float8 as betrag from tco.fibuchungen b
-                        where b.internenr = ${z.internenr} and not (b.konto = ${kontoSumup ?? ''} and b.posnr = 0)
+                        where b.internenr = ${z.internenr} and not (b.konto = ${verrechnung ?? ''} and b.posnr = 0)
                           and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
                         group by b.konto order by b.konto`;
   }
   const teile = erloese.map((x) => ({ konto: x.konto as string, betrag: Number(x.betrag) })).filter((x) => cent(x.betrag));
-  if (!teile.length) return [{ gkonto: kontoSumup ?? ersatz, betrag: e.betrag, text: 'SumUp Erstattung (Ausgleich Verrechnungskonto)', rgnr: null, abzug: true }];
+  if (!teile.length) return [{ gkonto: verrechnung ?? ersatz, betrag: e.betrag, text: 'SumUp Erstattung (Ausgleich Verrechnungskonto)', rgnr: null, abzug: true }];
   const ziel = zahlungAufteilen(e.betrag, teile);
   // abzug: wird vom Erlös abgezogen; eine Einlösung (Minuszeile der Rechnung) käme entsprechend als Zugang zurück
   return ziel.filter((t) => cent(t.betrag)).map((t) => (t.betrag > 0
@@ -104,15 +116,21 @@ export async function sumupVorbelegung(db: Db, datum: string, betrag: number, ko
     for (const e of a.onlineAbzugJe) erstattet.push(...await erstattungPositionen(db, e, kontoSumup, theke));
     // Online-Zahlungen: vorgemerkte (Buchung mit der Auszahlung) mit ihren Erlöspositionen, sofort gebuchte gegen das Verrechnungskonto
     const vorgemerkt = await vormerkungenZuCodes(db, a.onlineJe.map((x) => x.code));
-    let verrechnung = 0, nachgebucht = 0;
+    const verrechnung = new Map<string, number>(); // Konto → Betrag
+    let nachgebucht = 0, ohne = 0;
     for (const o of a.onlineJe) {
       const v = vorgemerkt.get(o.code);
-      if (!v) { verrechnung += o.brutto; continue; }
+      if (!v) {
+        const gebucht = (await gebuchtAuf(db, o.code)) ?? kontoSumup;
+        if (!gebucht) ohne += o.brutto;
+        const konto = gebucht ?? theke;
+        verrechnung.set(konto, r2((verrechnung.get(konto) ?? 0) + o.brutto));
+        continue;
+      }
       for (const p of v) positionen.push({ gkonto: p.gkonto, betrag: p.betrag, text: p.text, rgnr: p.rgnr ?? null });
       nachgebucht++;
     }
-    verrechnung = Math.round(verrechnung * 100) / 100;
-    if (verrechnung) positionen.push({ gkonto: kontoSumup ?? theke, betrag: verrechnung, text: 'SumUp Online-Zahlungen (Ausgleich Verrechnungskonto)', rgnr: null });
+    for (const [gkonto, betrag] of verrechnung) positionen.push({ gkonto, betrag, text: 'SumUp Online-Zahlungen (Ausgleich Verrechnungskonto)', rgnr: null });
     positionen.push(...erstattet.filter((p) => !p.abzug), ...erstattet.filter((p) => p.abzug));
     if (a.gebuehr) positionen.push({ gkonto: gebuehrKonto, betrag: a.gebuehr, text: 'SumUp Gebühren', rgnr: null, abzug: true });
     // reine Online-Auszahlung: keine Theke-Position mit 0 € (ließe sich nicht buchen); den Rest trägt dann die erste Online-Position
@@ -121,7 +139,7 @@ export async function sumupVorbelegung(db: Db, datum: string, betrag: number, ko
     const teile = [`Theke ${eur(a.theke)}`, a.online ? `online ${eur(a.online)}` : '', `Gebühren ${eur(a.gebuehr)}`, onlAbzuege ? `Erstattung online ${eur(onlAbzuege)}` : '',
       sonstAbzuege ? `Abzüge ${eur(sonstAbzuege)} – bitte prüfen` : ''].filter(Boolean);
     if (nachgebucht) teile.push(`davon ${nachgebucht} Online-Zahlung${nachgebucht === 1 ? '' : 'en'} jetzt verbucht`);
-    const ohneKonto = verrechnung && !kontoSumup ? ' – Verrechnungskonto SumUp fehlt (Kontenfindung), online-Anteil bitte umbuchen' : '';
+    const ohneKonto = ohne ? ' – Verrechnungskonto SumUp fehlt (Kontenfindung), online-Anteil bitte umbuchen' : '';
     return { positionen, herkunft: `Regel: SumUp-Auszahlung vom ${dat(a.datum)} (${a.anzahl} Zahlungen): ${teile.join(', ')}${ohneKonto}` };
   }
   return null;
