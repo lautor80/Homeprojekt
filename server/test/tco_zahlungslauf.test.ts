@@ -40,7 +40,15 @@ function bankTag(n: number) {
   while (!istTarget2Tag(d)) d = plusTage(d, 1);
   return d;
 }
-const AUSF = bankTag(2);
+// Die Jahressumme im Vorschlag zählt das laufende Jahr, die eines Laufs das Jahr der Ausführung: Die Ausführung darf beim Test
+// deshalb nicht ins Folgejahr rutschen (Ende Dezember).
+const ausfTag = (): string => {
+  let d = bankTag(2);
+  const jahr = bankTag(0).slice(0, 4);
+  while (d.slice(0, 4) > jahr) { d = plusTage(d, -1); while (!istTarget2Tag(d)) d = plusTage(d, -1); }
+  return d;
+};
+const AUSF = ausfTag();
 const JAHR = Number(AUSF.slice(0, 4));
 
 async function person(name: string, rechte: string[]) {
