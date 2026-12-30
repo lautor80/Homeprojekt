@@ -19,7 +19,13 @@ export async function anBuchungenHaengen(tx: Db, rgnr: string, dok: number): Pro
   const rows = await tx`
     select distinct b.internenr from tco.fibuchungen b
      where b.rgnr_txt = ${rgnr} and b.storno_zu is null and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
-     order by b.internenr`;
+    union
+    -- die SumUp-Auszahlung, in der die Online-Zahlung dieser Rechnung steckt
+    select a.internenr from tco.fibuchungen b
+      join tco.oz_zahlungen z on z.internenr = b.internenr and z.anbieter = 'SUMUP'
+      join tco.su_auszahlungen a on a.code = z.transaktion and a.typ = 'PAYOUT' and a.internenr is not null
+     where b.rgnr_txt = ${rgnr} and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
+     order by internenr`;
   const nrn = rows.map((r) => r.internenr as string);
   for (const nr of nrn) await belegeZuordnen(tx, nr, [dok]);
   return nrn;

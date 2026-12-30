@@ -67,6 +67,17 @@ async function gebuchtAuf(db: Db, code: string): Promise<string | null> {
   return (r?.konto as string | undefined) ?? null;
 }
 
+/** Paperless-Dokumente der Rechnungen, deren sofort gebuchte Online-Zahlungen in der Auszahlung dieses FI-Belegs stecken */
+export async function sumupRechnungsDoks(db: Db, internenr: string): Promise<number[]> {
+  const rows = await db`
+    select distinct k.doknr from tco.su_auszahlungen a
+      join tco.oz_zahlungen z on z.anbieter = 'SUMUP' and z.status = 'BEZAHLT' and z.transaktion = a.code
+      join tco.fibuchungen b on b.internenr = z.internenr
+      join tco.rgkopf k on k.rgnr_txt = b.rgnr_txt
+     where a.internenr = ${internenr} and a.typ = 'PAYOUT'`;
+  return rows.map((r) => Number(r.doknr)).filter((d) => d > 0);
+}
+
 const eur = (b: number) => `${b.toFixed(2).replace('.', ',')} €`;
 
 /**

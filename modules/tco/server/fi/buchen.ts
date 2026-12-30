@@ -9,7 +9,7 @@ import { RECHNUNGS_KONTEN, gutscheinKonten } from './daten.js';
 import { bestellungBezahlt, bestellungOffen } from '../gutschein/bestellung.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
 import { rechnungVorgemerkt, vormerkungVerbucht, vormerkungZurueck } from './vormerkung.js';
-import { sumupVerknuepfen, sumupVerknuepfungLoesen } from './sumup-auszahlung.js';
+import { sumupRechnungsDoks, sumupVerknuepfen, sumupVerknuepfungLoesen } from './sumup-auszahlung.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
 
@@ -261,6 +261,8 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
     // SumUp-Sammelgutschrift: die Auszahlung merkt sich den FI-Beleg (Clubhaus: Stand „gebucht“)
     if (u.betrag > 0 && (/sumup/i.test(u.text) || u.positionen.some((p) => /^SumUp /.test(p.text ?? '')))) {
       await sumupVerknuepfen(tx, internenr, u.datum, u.betrag);
+      // Rechnungen der schon früher gebuchten Online-Zahlungen: ihr PDF gehört auch an die Auszahlung
+      rgBelege.push(...await belegeZuordnen(tx, internenr, await sumupRechnungsDoks(tx, internenr)));
     }
     // Rechnungs-PDFs (über die Rechnungsnummer verknüpft) gehören mit in die Meldung an Paperless (Belegnummer, SAP = X)
     const belege = [...new Set([...rgBelege, ...(u.belege?.length ? await belegeZuordnen(tx, internenr, u.belege) : [])])];
