@@ -1,188 +1,299 @@
 /**
- * Kassenaufstellung nach „Aus Zetteln übernehmen“ (28.12.2026, Torsten: „Am Ende muss eine Auflistung wie auf Seite 1 des
- * Paperless-Dokumentes im TCO-Layout rauskommen … als neue Version des Dokumentes mit der zusätzlichen Seite“).
+ * Clubhausabrechnung als PDF im Vereinslayout (Aufbau von Torsten, 30.12.2026): Ergebnis, Einzelposten je Block, Kassenabgleich,
+ * Unterpositionen, Prüfergebnisse, Buchungssätze, Kurzfazit (= Notiz am Beleg) und als Anhang alle Originalseiten auf A4 mit
+ * „Beleg 1“, „Beleg 2“ …; bei Doppelabrechnung auch die Seite der früheren Abrechnung.
  *
- * Bei jedem Buchen von Zeilen aus der Zettel-Übernahme entsteht ein Deckblatt im Vereinslayout: oben die Einnahmen
- * (Clubhauseinnahme), darunter die Ausgaben – je Anlass eine Zeile je Gegenkonto, Einzelanschaffungen mit ihrem Zweck.
- * Zettel, die eine Zwischenaufstellung zusammenrechnet, stehen gemeinsam in einer Zeile. Das Deckblatt wird als Seite 1 vor das
- * Paperless-Dokument gesetzt und als neue Version abgelegt; ein Deckblatt aus einem früheren Durchlauf wird ersetzt.
- *
- * Grundlage sind die gebuchten Zeilen, nicht der Vorschlag der KI: Was im Dialog „Manuelle Buchung“ geändert wurde, steht so drin.
+ * Das PDF wird neue Version des ersten Paperless-Dokuments. In den Stichwörtern steht, wie viele Seiten Bericht und wie viele
+ * eigene Belegseiten es hat; so ersetzt ein zweiter Durchlauf den Bericht, statt ihn zu stapeln, und die KI liest nur die Belege.
  */
-import { PDFDocument } from 'pdf-lib';
+import { degrees, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
-import { runden } from '../../../../server/src/zahlen.js';
 import { dat } from '../format.js';
-import { betragText, C, kuerzen, LEFT, RIGHT } from '../pdf/layout.js';
+import { C, kuerzen, LEFT, RIGHT } from '../pdf/layout.js';
 import { logoWeiss, paperless, plAktiv, type Db, type Verein } from '../verein.js';
+import { centEur, rechnen, type Abrechnung, type Buchungssatz, type Eingaben, type Position } from './zettel-logik.js';
 
-export interface AufstellungBuchung {
-  internenr: string; text: string; betrag: number;
-  /** Zwischenaufstellung des Zettels, '' = keine */
-  gruppe: string;
-  positionen: { gkonto: string; betrag: number }[];
+export interface AbrechnungKopf {
+  konto: string; kontoName: string; benutzer: string; bankKonto: string; kontoNamen: Map<string, string>; notiz: string;
+  saetze: (Buchungssatz & { internenr: string })[];
 }
-export interface AufstellungZeile { text: string; konto: string; betrag: number }
-export interface Aufstellung { einnahmen: AufstellungZeile[]; ausgaben: AufstellungZeile[]; summeEinnahmen: number; summeAusgaben: number }
+const nr = (n: string) => String(Number(n));
+export const abrechnungTitel = (e: Pick<Eingaben, 'name' | 'datum'>) => `Clubhausabrechnung ${[e.name.trim(), dat(e.datum)].filter(Boolean).join(', ')}`;
+const NACHWEIS: Record<Position['nachweis'], string> = { bon: 'Bon', zettel: 'Zettel', teilweise: 'teilweise', keiner: 'kein Beleg' };
 
-const anlass = (text: string) => text.replace(/^Auslagen\s+/i, '').trim() || text;
-
-/**
- * Gebuchte Zeilen zur Aufstellung ordnen: Einnahmen einzeln; Ausgaben eines Anlasses (Buchung mit mehreren Positionen) oder
- * einer Zwischenaufstellung je Gegenkonto in einer Zeile; Einzelanschaffungen mit ihrem Buchungstext.
- */
-export function aufstellungBilden(buchungen: AufstellungBuchung[]): Aufstellung {
-  const einnahmen: AufstellungZeile[] = [];
-  const ausgaben: (AufstellungZeile & { schluessel: string | null })[] = [];
-  const zettelJeGruppe = new Map<string, number>();
-  for (const b of buchungen) if (b.gruppe && b.betrag < 0) zettelJeGruppe.set(b.gruppe, (zettelJeGruppe.get(b.gruppe) ?? 0) + 1);
-  for (const b of buchungen) {
-    const pos = b.positionen.length === 1 ? [{ gkonto: b.positionen[0].gkonto, betrag: b.betrag }] : b.positionen;
-    if (b.betrag > 0) { for (const p of pos) einnahmen.push({ text: b.text, konto: p.gkonto, betrag: runden(p.betrag) }); continue; }
-    const n = zettelJeGruppe.get(b.gruppe) ?? 0;
-    const sammeln = !!b.gruppe || pos.length > 1;
-    const text = b.gruppe ? `${b.gruppe}${n > 1 ? ` (${n} Zettel)` : ''}` : pos.length > 1 ? anlass(b.text) : b.text;
-    for (const p of pos) {
-      const schluessel = sammeln ? `${b.gruppe ? `g:${b.gruppe}` : `b:${b.internenr}`}|${p.gkonto}` : null;
-      const da = schluessel ? ausgaben.find((a) => a.schluessel === schluessel) : null;
-      if (da) da.betrag = runden(da.betrag - p.betrag);
-      else ausgaben.push({ text, konto: p.gkonto, betrag: runden(-p.betrag), schluessel });
-    }
-  }
-  const summe = (l: AufstellungZeile[]) => runden(l.reduce((s, z) => s + z.betrag, 0));
-  return { einnahmen, ausgaben: ausgaben.map(({ text, konto, betrag }) => ({ text, konto, betrag })), summeEinnahmen: summe(einnahmen), summeAusgaben: summe(ausgaben) };
-}
-
-export interface AufstellungKopf { konto: string; kontoName: string; datum: string; benutzer: string; dok: number; nummern: string[]; kontoNamen: Map<string, string> }
-const nummernText = (n: string[]) => (n.length > 1 ? `${Number(n[0])} bis ${Number(n[n.length - 1])}` : String(Number(n[0])));
-export const aufstellungTitel = (k: Pick<AufstellungKopf, 'konto' | 'datum'>) => `Kassenaufstellung ${k.konto} ${dat(k.datum)}`;
-
-/** Deckblatt im Vereinslayout (wie das Kassensturz-Protokoll); lange Aufstellungen laufen auf Folgeseiten weiter */
-export async function aufstellungPdf(v: Verein, k: AufstellungKopf, a: Aufstellung): Promise<Buffer> {
-  const p = new Pdf({ title: aufstellungTitel(k), author: v.name, creator: 'TCO Vereinsportal' });
+/** Bericht ohne Anhang; lange Abschnitte laufen auf Folgeseiten weiter */
+export async function abrechnungPdf(v: Verein, k: AbrechnungKopf, a: Abrechnung, e: Eingaben): Promise<Buffer> {
+  const titel = abrechnungTitel(e);
+  const r = rechnen(a, e);
+  const p = new Pdf({ title: titel, author: v.name, creator: 'TCO Vereinsportal' });
   const grau = { size: 7, color: C.grau };
-  const BETRAG = RIGHT, KONTO = LEFT + 84;
+  const BREITE = RIGHT - LEFT;
   let y = 0, seite = 0;
-  const fuss = () => {
-    p.rect(0, 282, 210, 15, { fill: C.fuss });
-    p.rect(0, 281.2, 210, 1, { fill: C.orange });
-    p.text(LEFT, 290.5, `${v.name} · ${aufstellungTitel(k)} · Buchung ${nummernText(k.nummern)}`, grau);
-    p.text(RIGHT, 290.5, `Paperless-Dokument ${k.dok} · gebucht von ${k.benutzer}`, { ...grau, align: 'R' });
-  };
   const neueSeite = () => {
     p.newPage(); seite++;
     if (seite === 1) {
       p.rect(0, 0, 210, 46, { fill: C.orange });
-      p.text(LEFT, 31, 'KASSENAUFSTELLUNG', { size: 24, color: 'FFFFFF' });
-      p.text(LEFT, 38.5, `Konto ${k.konto} ${k.kontoName}`.trim(), { size: 10, color: 'FFFFFF' });
+      p.text(LEFT, 31, 'CLUBHAUSABRECHNUNG', { size: 22, color: 'FFFFFF' });
+      p.text(LEFT, 38.5, [e.name.trim(), `Konto ${k.konto} ${k.kontoName}`.trim()].filter(Boolean).join(' · '), { size: 10, color: 'FFFFFF' });
       p.image(logoWeiss(v), 137, 5.6, 57, 34.7);
-      const kopf: [string, string][] = [['BUCHUNGSDATUM', dat(k.datum)], ['GEBUCHT VON', k.benutzer], ['BUCHUNGEN (INTERN)', nummernText(k.nummern)], ['BELEG', `Paperless ${k.dok}`]];
-      kopf.forEach(([l, w], i) => { p.text(LEFT + i * 44, 58, l, grau); p.text(LEFT + i * 44, 63, kuerzen(p, w, 9.5, 42), { size: 9.5, bold: true, color: C.ink }); });
-      y = 78;
+      y = 58;
     } else {
       p.rect(0, 0, 210, 14, { fill: C.orange });
-      p.text(LEFT, 9.5, `KASSENAUFSTELLUNG · Fortsetzung Seite ${seite}`, { size: 9, color: 'FFFFFF' });
-      y = 26;
+      p.text(LEFT, 9.5, `${titel} · Seite ${seite}`, { size: 9, color: 'FFFFFF' });
+      y = 24;
     }
-    fuss();
+    p.rect(0, 282, 210, 15, { fill: C.fuss });
+    p.rect(0, 281.2, 210, 1, { fill: C.orange });
+    p.text(LEFT, 290.5, `${v.name} · ${titel}`, grau);
+    p.text(RIGHT, 290.5, `gebucht am ${dat(e.datum)} von ${k.benutzer}`, { ...grau, align: 'R' });
   };
-  const platz = (mm: number) => { if (y + mm > 272) neueSeite(); };
-  const spalten = () => {
-    p.text(LEFT, y, 'FÜR', grau); p.text(KONTO, y, 'GEGENKONTO', grau); p.text(BETRAG, y, 'BETRAG', { ...grau, align: 'R' });
-    y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 4.8;
+  const platz = (mm: number) => { if (y + mm > 274) neueSeite(); };
+  const ueberschrift = (t: string) => { platz(20); y += 3; p.text(LEFT, y, t.toUpperCase(), { size: 8.5, bold: true, color: C.orangeDk }); y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 5; };
+  const wert = (t: string, b: string, o: { fett?: boolean; leise?: boolean } = {}) => {
+    platz(6);
+    if (o.fett) p.rect(LEFT, y - 4.2, BREITE, 6, { fill: C.orangeSoft });
+    p.text(LEFT + 1.5, y, kuerzen(p, t, 9, 140), { size: 9, bold: o.fett, color: o.leise ? C.grau : C.ink });
+    p.text(RIGHT - 1.5, y, b, { size: 9, bold: o.fett, color: o.leise ? C.grau : C.ink, align: 'R' });
+    y += 5.6;
   };
-  const block = (titel: string, zeilen: AufstellungZeile[], summenText: string, summe: number) => {
-    platz(24);
-    p.text(LEFT, y, titel, { size: 8, bold: true, color: C.orangeDk }); y += 6;
-    spalten();
-    if (!zeilen.length) { p.text(LEFT, y, 'keine', { size: 9, color: C.grau }); y += 4.8; }
-    for (const z of zeilen) {
-      if (y > 268) { neueSeite(); spalten(); }
-      const name = k.kontoNamen.get(z.konto) ?? '';
-      p.text(LEFT, y, kuerzen(p, z.text, 9, KONTO - LEFT - 4), { size: 9, color: C.ink });
-      p.text(KONTO, y, kuerzen(p, `${z.konto} ${name}`.trim(), 9, 62), { size: 9, color: C.ink });
-      p.text(BETRAG, y, betragText(z.betrag), { size: 9, color: C.ink, align: 'R' });
-      y += 4.8;
+  /** umbrechender Absatz, zeilenweise, damit er über den Seitenrand laufen kann */
+  const absatz = (t: string, x = LEFT, size = 9, farbe = C.ink) => {
+    for (const z of t.split('\n')) {
+      if (!z.trim()) { y += 2; continue; }
+      const h = p.blockHeight(RIGHT - x, z, { size, lineGap: 0.4 });
+      platz(h + 1);
+      p.textBlock(x, y - size * 0.3, RIGHT - x, z, { size, color: farbe, lineGap: 0.4 });
+      y += h + 1;
     }
-    platz(10);
-    p.line(LEFT, y - 2, RIGHT, y - 2, C.linie, 0.3); y += 2.4;
-    p.text(LEFT, y, summenText, { size: 9.5, bold: true, color: C.ink });
-    p.text(BETRAG, y, betragText(summe), { size: 9.5, bold: true, color: C.ink, align: 'R' });
-    y += 11;
   };
+
   neueSeite();
-  block('EINNAHMEN', a.einnahmen, 'Summe Einnahmen', a.summeEinnahmen);
-  block('AUSGABEN', a.ausgaben, 'Summe Ausgaben', a.summeAusgaben);
-  platz(16);
-  const saldo = runden(a.summeEinnahmen - a.summeAusgaben);
-  p.rect(LEFT, y - 5, RIGHT - LEFT, 9, { fill: C.orangeSoft });
-  p.text(LEFT + 2, y + 0.8, 'Veränderung der Kasse (Einnahmen abzüglich Ausgaben)', { size: 9.5, bold: true, color: C.ink });
-  p.text(BETRAG - 2, y + 0.8, saldo === 0 ? `${betragText(0)} – Kasse unverändert` : `${saldo > 0 ? '+' : ''}${betragText(saldo)}`, { size: 9.5, bold: true, color: C.ink, align: 'R' });
-  y += 12;
-  platz(8);
-  p.text(LEFT, y, 'Erstellt vom Vereinsportal aus den gebuchten Zeilen. Die Zettel folgen auf den nächsten Seiten.', { size: 7.5, color: C.grau });
+  ueberschrift('1. Ergebnis');
+  for (const b of r.bloecke) wert(b.name, centEur(b.summe));
+  wert('Ausgaben laut Belegen', centEur(r.lautBelegen), { fett: true });
+  wert('davon doppelt, wird abgezogen', r.doppelt ? centEur(-r.doppelt) : centEur(0));
+  wert(e.verrechnet ? 'Zu verrechnen' : e.erstattet ? 'Aus der Kasse erstattet' : 'Noch zu erstatten', centEur(r.zuVerrechnen), { fett: true });
+
+  ueberschrift('2. Einzelposten');
+  const S = { datum: LEFT + 1.5, text: LEFT + 20, konto: LEFT + 104, nachweis: LEFT + 116, beleg: LEFT + 136 };
+  for (const b of r.bloecke) {
+    platz(18);
+    p.text(LEFT, y, b.name, { size: 9.5, bold: true, color: C.ink }); y += 4.5;
+    for (const [x, t] of [[S.datum, 'DATUM'], [S.text, 'TEXT'], [S.konto, 'KONTO'], [S.nachweis, 'NACHWEIS'], [S.beleg, 'BELEG']] as const) p.text(x, y, t, grau);
+    p.text(RIGHT - 1.5, y, 'BETRAG', { ...grau, align: 'R' }); y += 4.6;
+    for (const x of a.positionen.filter((q) => q.block === b.name)) {
+      const zusatz = [x.berechnung, x.pfand ? `davon Pfand ${centEur(x.pfand)}` : '', x.status === 'doppelt' ? `doppelt: ${x.fiBelegAlt || x.statusGrund || 'schon abgerechnet'}` : '', x.vermerk ? `Vermerk: „${x.vermerk}“` : ''].filter(Boolean).join(' · ');
+      platz(zusatz ? 9 : 5);
+      const farbe = x.status === 'doppelt' ? C.grau : C.ink;
+      p.text(S.datum, y, x.datum ? dat(x.datum) : '–', { size: 8.5, color: farbe });
+      p.text(S.text, y, kuerzen(p, x.text, 8.5, 82), { size: 8.5, color: farbe });
+      p.text(S.konto, y, x.konto, { size: 8.5, color: farbe });
+      p.text(S.nachweis, y, NACHWEIS[x.nachweis], { size: 8.5, color: farbe });
+      p.text(S.beleg, y, kuerzen(p, x.seiten.join(', ') || '–', 8.5, 16), { size: 8.5, color: farbe });
+      p.text(RIGHT - 1.5, y, centEur(x.betrag), { size: 8.5, color: farbe, align: 'R' });
+      y += 3.8;
+      if (zusatz) { p.text(S.text, y, kuerzen(p, zusatz, 7.5, RIGHT - S.text - 2), { size: 7.5, color: C.grau }); y += 3.8; }
+      y += 0.8;
+    }
+    y += 1.4;
+    wert(`Summe ${b.name}`, centEur(b.summe), { fett: true });
+    y += 2;
+  }
+
+  ueberschrift('3. Einzahlung und Kassenabgleich');
+  wert('Bar übergeben', centEur(e.bar ?? 0));
+  if (e.verrechnet) wert('Verrechnete Ausgaben', centEur(r.zuVerrechnen));
+  wert('Einnahme brutto', centEur(r.brutto), { fett: true });
+  if (r.soll !== null && e.bestand !== null) {
+    wert(`Gezählter Kassenbestand${e.stichtag ? ` vom ${dat(e.stichtag)}` : ''}`, centEur(e.bestand));
+    if (r.weitere) wert('Weitere Kassenbuchungen seit der Zählung', centEur(r.weitere));
+    wert('Bar übergeben', centEur(e.bar ?? 0));
+    if (e.verrechnet === false && e.erstattet) wert('Erstattung aus der Kasse', centEur(-r.zuVerrechnen));
+    if (e.bank) wert('Bankeinzahlung', centEur(-e.bank.betrag));
+    wert('Sollbestand Kasse', centEur(r.soll), { fett: true });
+  } else absatz('Kein gezählter Kassenbestand angegeben, deshalb kein Sollbestand.', LEFT, 8.5, C.grau);
+
+  let n = 4;
+  if (r.unterSummen.length) {
+    ueberschrift(`${n++}. Unterpositionen im Vergleich mit den Bons`);
+    for (const u of r.unterSummen) {
+      const x = a.positionen.find((q) => q.id === u.position)!;
+      wert(`${x.text}${x.datum ? ` ${dat(x.datum)}` : ''}`, centEur(x.betrag), { fett: true });
+      for (const t of a.unterpositionen.filter((q) => q.position === u.position)) wert(`${t.datum ? `${dat(t.datum)} ` : ''}${t.nachweisText || 'ohne Angabe'}`, centEur(t.betrag));
+      wert(u.differenz ? 'Differenz zur Position' : 'stimmt mit der Position überein', centEur(u.differenz), { leise: true });
+    }
+  }
+
+  ueberschrift(`${n++}. Prüfergebnisse und offene Punkte`);
+  const name = (id: string) => { const x = a.positionen.find((q) => q.id === id); return x ? `${x.text}: ` : ''; };
+  const punkte = [
+    ...r.pruefungen.map((s) => (s.fehler ? `Additionsfehler ${s.name}: notiert ${centEur(s.notiert)}, richtig ${centEur(s.gerechnet)}.` : `${s.name}: notierte Summe ${centEur(s.notiert)} stimmt.`)),
+    ...a.positionen.filter((x) => x.status === 'doppelt').map((x) => `${x.text} ${centEur(x.betrag)}: nicht verrechnet${x.statusGrund ? `, ${x.statusGrund}` : ''}`),
+    ...a.positionen.filter((x) => x.status !== 'doppelt' && (x.nachweis === 'keiner' || x.nachweis === 'teilweise')).map((x) => `${x.text} ${centEur(x.betrag)}: ${x.nachweisText || 'kein Beleg'}`),
+    ...a.widersprueche.map((w) => `Widerspruch: ${name(w.position)}${w.text}`),
+    ...a.rueckfragen.map((f) => `${f.erledigt ? 'Geklärt' : 'Offen'}: ${name(f.position)}${f.frage}${f.auswirkung ? ` (Auswirkung ${centEur(f.auswirkung)})` : ''}`),
+  ];
+  if (!punkte.length) absatz('Keine Auffälligkeiten.');
+  for (const t of punkte) absatz(`• ${t}`);
+
+  ueberschrift(`${n++}. Buchungssätze`);
+  const konto = (x: string) => `${x} ${k.kontoNamen.get(x) ?? ''}`.trim();
+  p.text(LEFT + 1.5, y, 'SOLL', grau); p.text(LEFT + 56, y, 'HABEN', grau); p.text(LEFT + 110, y, 'STATUS', grau); p.text(RIGHT - 1.5, y, 'BETRAG', { ...grau, align: 'R' }); y += 4.8;
+  const satz = (soll: string, haben: string, status: string, b: number) => {
+    platz(6);
+    p.text(LEFT + 1.5, y, kuerzen(p, konto(soll), 8.5, 52), { size: 8.5, color: C.ink });
+    p.text(LEFT + 56, y, kuerzen(p, konto(haben), 8.5, 52), { size: 8.5, color: C.ink });
+    p.text(LEFT + 110, y, status, { size: 8.5, color: C.ink });
+    p.text(RIGHT - 1.5, y, centEur(b), { size: 8.5, color: C.ink, align: 'R' }); y += 5;
+  };
+  for (const s of k.saetze) for (const q of s.positionen) satz(q.betrag > 0 ? k.konto : q.konto, q.betrag > 0 ? q.konto : k.konto, `gebucht, FI-Beleg ${nr(s.internenr)}`, Math.abs(q.betrag));
+  if (r.zuErstatten) for (const q of r.konten) satz(q.konto, k.konto, 'offen (Erstattung)', q.betrag);
+  if (e.bank?.nr) satz(k.bankKonto, k.konto, `war gebucht, FI-Beleg ${nr(e.bank.nr)}`, e.bank.betrag);
+
+  ueberschrift(`${n++}. Kurzfazit`);
+  absatz(k.notiz);
   return p.render();
 }
 
-const MARKE = 'tco-zettel-aufstellung=';
+const BERICHT = 'tco-zettel-aufstellung=', EIGEN = 'tco-zettel-eigen=';
+const zahlAus = (s: string, marke: string) => { const m = new RegExp(`${marke}(\\d+)`).exec(s); return m ? Number(m[1]) : null; };
+const A4 = { b: 595.28, h: 841.89 };
+/** Kopfstreifen für „Beleg n“; darunter liegt die Originalseite – beim nächsten Durchlauf wird nur dieser Teil wieder übernommen */
+const STREIFEN = 26;
 
-/**
- * Deckblatt vor das Dokument setzen. Ein Deckblatt aus einem früheren Durchlauf (Kennzeichen in den PDF-Stichwörtern) wird ersetzt.
- * Ist das Original ein Foto, wird es als Seite hinter das Deckblatt gelegt.
- */
-export async function deckblattVoranstellen(deckblatt: Buffer, original: Buffer, typ: string): Promise<Buffer> {
-  const neu = await PDFDocument.load(deckblatt);
-  const ziel = await PDFDocument.create();
-  const blatt = await ziel.copyPages(neu, neu.getPageIndices());
-  blatt.forEach((s) => ziel.addPage(s));
-  if (original.subarray(0, 5).toString('latin1') === '%PDF-') {
-    const alt = await PDFDocument.load(original, { ignoreEncryption: true });
-    const schon = Number(new RegExp(`${MARKE}(\\d+)`).exec(alt.getKeywords() ?? '')?.[1] ?? 0);
-    const rest = alt.getPageIndices().slice(Math.min(schon, alt.getPageCount()));
-    (await ziel.copyPages(alt, rest)).forEach((s) => ziel.addPage(s));
-  } else {
-    const bild = /png/i.test(typ) ? await ziel.embedPng(original) : await ziel.embedJpg(original);
-    // A4 hoch (595 × 842 pt), Bild eingepasst
-    const f = Math.min(595 / bild.width, 842 / bild.height);
-    const s = ziel.addPage([595, 842]);
-    s.drawImage(bild, { x: (595 - bild.width * f) / 2, y: (842 - bild.height * f) / 2, width: bild.width * f, height: bild.height * f });
+/** Belegseiten eines Dokuments ohne einen früher vorangestellten Bericht; `streifen` = Seiten tragen schon eine Beschriftung */
+function eigeneIndizes(doc: PDFDocument): { indizes: number[]; streifen: boolean; bericht: boolean } {
+  const stichwoerter = doc.getKeywords() ?? '';
+  const bericht = Math.min(zahlAus(stichwoerter, BERICHT) ?? 0, doc.getPageCount());
+  const eigen = zahlAus(stichwoerter, EIGEN);
+  return { indizes: doc.getPageIndices().slice(bericht, eigen === null ? undefined : bericht + eigen), streifen: eigen !== null, bericht: bericht > 0 };
+}
+
+/** nur die Belegseiten für die KI; ohne früheren Bericht bleibt das Dokument unverändert */
+export async function eigeneSeiten(data: Buffer): Promise<{ data: Buffer; anzahl: number }> {
+  try {
+    const doc = await PDFDocument.load(data, { ignoreEncryption: true, updateMetadata: false });
+    const { indizes, bericht } = eigeneIndizes(doc);
+    if (!bericht) return { data, anzahl: Math.max(1, indizes.length) };
+    const neu = await PDFDocument.create();
+    (await neu.copyPages(doc, indizes)).forEach((s) => neu.addPage(s));
+    return { data: Buffer.from(await neu.save()), anzahl: Math.max(1, indizes.length) };
+  } catch {
+    // unlesbar für pdf-lib heißt nicht unlesbar für die KI: dann als eine Seite zählen
+    return { data, anzahl: 1 };
   }
-  ziel.setKeywords([`${MARKE}${blatt.length}`]);
-  ziel.setTitle(neu.getTitle() ?? 'Kassenaufstellung');
+}
+
+function einpassen(seite: PDFPage, schrift: PDFFont, titel: string) {
+  seite.drawRectangle({ x: 0, y: A4.h - STREIFEN, width: A4.b, height: STREIFEN, color: rgb(0.965, 0.957, 0.949) });
+  seite.drawText(titel, { x: 28, y: A4.h - 18, size: 12, font: schrift, color: rgb(0.725, 0.337, 0.102) });
+  return (b: number, h: number) => { const f = Math.min(A4.b / b, (A4.h - STREIFEN) / h); return { f, x: (A4.b - b * f) / 2, y: (A4.h - STREIFEN - h * f) / 2 }; };
+}
+
+/** Seite eines PDF gedreht wie angezeigt und auf A4 skaliert einzeichnen */
+async function seiteEinzeichnen(ziel: PDFDocument, schrift: PDFFont, quelle: PDFPage, titel: string, streifen: boolean) {
+  if (!quelle.node.Contents()) { // Leerseite (z. B. Rückseite im Scan): pdf-lib kann sie nicht einbetten
+    einpassen(ziel.addPage([A4.b, A4.h]), schrift, titel);
+    return;
+  }
+  const { x, y, width, height } = quelle.getCropBox();
+  const [e] = await ziel.embedPages([quelle], [{ left: x, bottom: y, right: x + width, top: y + height - (streifen ? STREIFEN : 0) }]);
+  const w = ((quelle.getRotation().angle % 360) + 360) % 360;
+  const quer = w === 90 || w === 270;
+  const blatt = ziel.addPage([A4.b, A4.h]);
+  const p = einpassen(blatt, schrift, titel)(quer ? e.height : e.width, quer ? e.width : e.height);
+  const b = e.width * p.f, h = e.height * p.f;
+  // Drehung im Uhrzeigersinn um w Grad: Ankerpunkt so wählen, dass die gedrehte Seite unten links beginnt
+  const anker = w === 90 ? { x: p.x, y: p.y + b } : w === 180 ? { x: p.x + b, y: p.y + h } : w === 270 ? { x: p.x + h, y: p.y } : { x: p.x, y: p.y };
+  blatt.drawPage(e, { ...anker, xScale: p.f, yScale: p.f, rotate: degrees(-w) });
+}
+
+export interface AnhangDatei { data: Buffer; typ: string }
+/**
+ * Bericht, dann alle Belegseiten (fortlaufend „Beleg n“), dann genannte Seiten früherer Abrechnungen. Die Seiten des ersten
+ * Dokuments werden gemerkt, denn an ihm wird das PDF als neue Version abgelegt.
+ */
+export async function abrechnungZusammensetzen(bericht: Buffer, belege: AnhangDatei[], frueher: (AnhangDatei & { seite: number; titel: string })[] = []): Promise<Buffer> {
+  const kopf = await PDFDocument.load(bericht);
+  const ziel = await PDFDocument.create();
+  const schrift = await ziel.embedFont(StandardFonts.HelveticaBold);
+  (await ziel.copyPages(kopf, kopf.getPageIndices())).forEach((s) => ziel.addPage(s));
+  let n = 0, eigen = 0;
+  for (const [i, d] of belege.entries()) {
+    if (d.data.subarray(0, 5).toString('latin1') === '%PDF-') {
+      const doc = await PDFDocument.load(d.data, { ignoreEncryption: true });
+      const { indizes, streifen } = eigeneIndizes(doc);
+      for (const x of indizes) await seiteEinzeichnen(ziel, schrift, doc.getPage(x), `Beleg ${++n}`, streifen);
+    } else {
+      const bild: PDFImage = /png/i.test(d.typ) ? await ziel.embedPng(d.data) : await ziel.embedJpg(d.data);
+      const blatt = ziel.addPage([A4.b, A4.h]);
+      const p = einpassen(blatt, schrift, `Beleg ${++n}`)(bild.width, bild.height);
+      blatt.drawImage(bild, { x: p.x, y: p.y, width: bild.width * p.f, height: bild.height * p.f });
+    }
+    if (i === 0) eigen = n;
+  }
+  for (const d of frueher) {
+    const doc = await PDFDocument.load(d.data, { ignoreEncryption: true }).catch(() => null);
+    if (doc && d.seite <= doc.getPageCount()) await seiteEinzeichnen(ziel, schrift, doc.getPage(d.seite - 1), d.titel, false);
+  }
+  ziel.setKeywords([`${BERICHT}${kopf.getPageCount()}`, `${EIGEN}${eigen}`]);
+  ziel.setTitle(kopf.getTitle() ?? 'Clubhausabrechnung');
   ziel.setProducer('TCO Vereinsportal');
   return Buffer.from(await ziel.save());
 }
 
-export interface AufstellungEintrag { text: string; datum: string; betrag: number; gruppe: string; positionen: { gkonto: string; betrag: number }[]; internenr: string; belege: number[] }
+/** „Frühere Abrechnung 1, Seite 3“ aus den Angaben der KI zu doppelten Positionen */
+export function fruehereSeiten(a: Abrechnung, anzahl: number): { index: number; seite: number }[] {
+  const aus = new Map<string, { index: number; seite: number }>();
+  for (const p of a.positionen) {
+    if (p.status !== 'doppelt') continue;
+    for (const t of [p.fiBelegAlt, p.statusGrund]) {
+      for (const m of t.matchAll(/(?:Abrechnung\s*(\d+)\D{0,12})?Seite\s*(\d+)/gi)) {
+        const index = m[1] ? Number(m[1]) - 1 : anzahl === 1 ? 0 : -1;
+        const seite = Number(m[2]);
+        if (index >= 0 && index < anzahl && seite >= 1) aus.set(`${index}|${seite}`, { index, seite });
+      }
+    }
+  }
+  return [...aus.values()].sort((x, y) => x.index - y.index || x.seite - y.seite).slice(0, 20);
+}
 
 /**
- * Nach dem Buchen: Aufstellung erzeugen und als neue Version an das erste Zettel-Dokument hängen. Gebucht ist bereits –
+ * Nach dem Buchen: PDF erzeugen und als neue Version an das erste Dokument hängen. Gebucht ist bereits –
  * geht hier etwas schief, kommt eine Warnung zurück, kein Fehler.
  */
-export async function zettelAufstellungAblegen(db: Db, v: Verein, d: { konto: string; benutzer: string; eintraege: AufstellungEintrag[] }): Promise<{ text: string; warnungen: string[] }> {
-  const dok = d.eintraege.flatMap((e) => e.belege)[0];
-  if (!d.eintraege.length || !dok) return { text: '', warnungen: [] };
-  if (!plAktiv(v)) return { text: '', warnungen: ['Paperless ist nicht eingerichtet – die Kassenaufstellung wurde nicht abgelegt.'] };
+export async function abrechnungAblegen(db: Db, v: Verein, d: {
+  konto: string; benutzer: string; bankKonto: string; doks: number[]; fruehere: number[]; abrechnung: Abrechnung; eingaben: Eingaben; notiz: string; saetze: AbrechnungKopf['saetze'];
+}): Promise<{ text: string; warnungen: string[] }> {
+  const [dok] = d.doks;
+  if (!dok) return { text: '', warnungen: [] };
+  if (!plAktiv(v)) return { text: '', warnungen: ['Paperless ist nicht eingerichtet – das PDF der Abrechnung wurde nicht abgelegt.'] };
   try {
-    const eintraege = d.eintraege.filter((e) => e.belege.includes(dok));
-    const konten = await db`select konto, coalesce(name, '') as name from tco.fikonten`;
-    const kontoNamen = new Map(konten.map((r) => [String(r.konto), String(r.name)]));
-    const kopf: AufstellungKopf = {
-      konto: d.konto, kontoName: kontoNamen.get(d.konto) ?? '', benutzer: d.benutzer, dok, kontoNamen,
-      datum: eintraege.map((e) => e.datum).sort().at(-1)!, nummern: eintraege.map((e) => e.internenr).sort((a, b) => Number(a) - Number(b)),
-    };
-    const blatt = await aufstellungPdf(v, kopf, aufstellungBilden(eintraege));
+    const kontoNamen = new Map((await db`select konto, coalesce(name, '') as name from tco.fikonten`).map((r) => [String(r.konto), String(r.name)]));
+    const bericht = await abrechnungPdf(v, { ...d, kontoName: kontoNamen.get(d.konto) ?? '', kontoNamen }, d.abrechnung, d.eingaben);
     const pl = paperless(v);
-    const original = await pl.download(dok, true);
-    const typ = original.contentType.split(';')[0].trim().toLowerCase();
-    const istPdf = original.data.subarray(0, 5).toString('latin1') === '%PDF-';
-    if (!istPdf && !['image/jpeg', 'image/png'].includes(typ)) return { text: '', warnungen: [`Kassenaufstellung nicht angehängt: Dokument ${dok} ist weder PDF noch JPEG/PNG.`] };
-    const pdf = await deckblattVoranstellen(blatt, original.data, typ);
-    const datei = `${(original.filename || `Dokument_${dok}`).replace(/\.[A-Za-z0-9]{2,5}$/, '')}.pdf`;
-    const task = await pl.uploadVersion(dok, pdf, datei, `Kassenaufstellung zu Buchung ${nummernText(kopf.nummern)}`.slice(0, 120));
+    const belege: AnhangDatei[] = [];
+    let datei = `Dokument_${dok}`;
+    for (const id of d.doks) {
+      const o = await pl.download(id, true);
+      const typ = o.contentType.split(';')[0].trim().toLowerCase();
+      if (id === dok && o.filename) datei = o.filename;
+      if (o.data.subarray(0, 5).toString('latin1') !== '%PDF-' && !['image/jpeg', 'image/png'].includes(typ)) return { text: '', warnungen: [`PDF der Abrechnung nicht angehängt: Dokument ${id} ist weder PDF noch JPEG/PNG.`] };
+      belege.push({ data: o.data, typ });
+    }
+    const frueher: (AnhangDatei & { seite: number; titel: string })[] = [];
+    const geladen = new Map<number, AnhangDatei>();
+    for (const s of fruehereSeiten(d.abrechnung, d.fruehere.length)) {
+      const id = d.fruehere[s.index];
+      if (!geladen.has(id)) { const o = await pl.download(id, true); geladen.set(id, { data: o.data, typ: o.contentType }); }
+      frueher.push({ ...geladen.get(id)!, seite: s.seite, titel: `Frühere Abrechnung (Paperless ${id}), Seite ${s.seite}` });
+    }
+    const pdf = await abrechnungZusammensetzen(bericht, belege, frueher);
+    const nrn = d.saetze.map((s) => Number(s.internenr));
+    const task = await pl.uploadVersion(dok, pdf, `${datei.replace(/\.[A-Za-z0-9]{2,5}$/, '')}.pdf`, `Clubhausabrechnung zu FI-Beleg ${nrn[0]}${nrn.length > 1 ? ` bis ${nrn[nrn.length - 1]}` : ''}`);
     await pl.warteAufDokument(task, 15).catch(() => null);
-    return { text: `Kassenaufstellung als Seite 1 an Dokument ${dok} angehängt (neue Version)`, warnungen: [] };
+    return { text: `PDF an Dokument ${dok} angehängt (neue Version)`, warnungen: [] };
   } catch (e) {
-    return { text: '', warnungen: [`Gebucht ist, aber die Kassenaufstellung konnte nicht an Dokument ${dok} angehängt werden: ${(e as Error).message}`] };
+    return { text: '', warnungen: [`Gebucht ist, aber das PDF der Abrechnung konnte nicht an Dokument ${dok} angehängt werden: ${(e as Error).message}`] };
   }
 }

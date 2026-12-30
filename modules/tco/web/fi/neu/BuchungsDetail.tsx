@@ -156,7 +156,7 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
         <Input id="fi-n-notiz" value={notiz} maxlength={255} placeholder="Notiz schreiben, Enter speichert" style={{ width: '100%' }} disabled={busy}
                onInput={(e) => setNotiz(e.target.value)}
                onKeyDown={(e) => { if (e.key === 'Enter' && notiz.trim()) void tun(() => api.post(`${F}/notiz`, { internenr: nr, text: notiz })).then((ok) => { if (ok) setNotiz(''); }); }} />
-        {(info?.notizen ?? []).slice(0, 3).map((n) => <span key={n.id} className="fi-n__klein">{n.notiz} <span className="fi-n__leise">· {n.erstellt_von}, {dat(n.erstellt_am.slice(0, 10))}</span></span>)}
+        {(info?.notizen ?? []).slice(0, 3).map((n) => <span key={n.id} className="fi-n__klein" style={{ whiteSpace: 'pre-line' }}>{n.notiz} <span className="fi-n__leise">· {n.erstellt_von}, {dat(n.erstellt_am.slice(0, 10))}</span></span>)}
         {(info?.notizen.length ?? 0) > 0 && <Link onClick={() => aktionen.notizen(z)}>Alle {info!.notizen.length === 1 ? 'Notizen' : `${info!.notizen.length} Notizen`} bearbeiten</Link>}
       </div>
       <div className="fi-n__knoepfe">
