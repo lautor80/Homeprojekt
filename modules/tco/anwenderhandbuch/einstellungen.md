@@ -88,10 +88,10 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** wer *Online-Zahlung einrichten* darf.
 - **Danach:** Käufer bekommen beide E-Mails an die Adresse ihres Zugangs, sonst an die aus dem Mitgliederstamm. Die zweite verschickt der Job **Online-Zahlungen prüfen** frühestens 15 Minuten nach der Zahlung. Stornierst du die Zuordnung vorher, geht sie nicht hinaus. Der Gutschein gilt danach als versendet. Zum Start ist das ausgeschaltet.
 
-### SumUp-Zahlungen erst mit der Auszahlung buchen
-- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **1. Anbieter und Verbuchung**: **SumUp-Zahlungen in FI buchen** auf *erst mit der SumUp-Auszahlung* stellen → **Sichern**. **Sichern** steht in der Leiste am unteren Rand und gilt für alle Abschnitte der Seite.
+### Verrechnungskonto für Online-Zahlungen festlegen
+- **So geht es:** **Einstellungen → Finanzen → Online-Zahlung**, Abschnitt **1. Anbieter und Verbuchung**: bei SumUp und PayPal das **Verrechnungskonto** wählen (üblich 1360 Geldtransit, beide dürfen dasselbe haben) → **Sichern**. **Sichern** steht in der Leiste am unteren Rand und gilt für alle Abschnitte der Seite.
 - **Wer darf:** wer *Online-Zahlung einrichten* darf.
-- **Danach:** Bezahlt jemand über SumUp, ist die Rechnung sofort bezahlt (keine Mahnung, kein Lastschrifteinzug), der Gutschein gilt, die Teilnahmegebühr ist bezahlt. In FI bucht das Portal aber noch nichts: Die Zahlung steht mit „Verbuchung mit der SumUp-Auszahlung“ in der App **Onlinezahlungen** und kommt mit der nächsten Sammelgutschrift in den Bankimport (siehe Kapitel *FI-Belege*). Ein Verrechnungskonto braucht SumUp dann nicht. PayPal bucht immer sofort. Vorgabe ist *sofort bei der Zahlung*.
+- **Danach:** Jede Online-Zahlung wird sofort auf diesem Konto gebucht, je Rechnung ein eigener Posten, und mit der Auszahlung einzeln ausgeglichen (siehe [Onlinezahlungen](kapitel:tco-zahlungen)). Bereits gebuchte Zahlungen behalten ihr Konto. Die Hallenmiete (8003) lässt sich nicht als Verrechnungskonto wählen.
 
 ### Vorkassen und Online-Zahlungen ansehen
 - **So geht es:** **Finanzen → Onlinezahlungen**, Kacheln **Zu klären** und **Wartet auf Zahlung** (siehe [Onlinezahlungen](kapitel:tco-zahlungen)). Im Kapitel **Online-Zahlung** steht nur noch ein Verweis dorthin.

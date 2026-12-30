@@ -1,5 +1,6 @@
 import type { Db } from '../verein.js';
 import { runden } from '../format.js';
+import { onlineStand, type OnlineStand } from './onlinestand.js';
 
 /** Port von Z2UI5_CL_TCO_FIBUCHUNGEN_V4 – Lesen, Salden, Konten */
 
@@ -138,6 +139,8 @@ export interface Zeile {
   rechnungMoeglich: boolean;  // Rechnungszuordnung möglich: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto
   rechnungen: string[];       // alle Rechnungen der Buchung (über alle ihre Zeilen) – die Geldkonto-Zeile einer Aufteilung trägt selbst keine
   rechnungFrei: boolean;      // die Buchung hat noch eine Erlöszeile (8003/8009, Gutschein) ohne Rechnung – nur dann ist eine weitere zuordenbar
+  /** Posten einer Online-Zahlung auf dem Verrechnungskonto: offen oder ausgeglichen mit Beleg … (fi/onlineposten.ts) */
+  online: OnlineStand | null;
   /** „Kein Beleg nötig“ mit Grund, Name und Zeitpunkt (fi/belegfehlt.ts) */
   keinBeleg: { grund: string; von: string; am: string } | null;
   projekt: { projektnr: string; id: number | null; bezeichnung: string | null } | null;  // verknüpftes Projekt des Belegs
@@ -152,7 +155,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
   const rows = await db`
     select b.internenr, b.konto, b.posnr, b.datum::text as datum, coalesce(b.text, '') as text,
            (coalesce(b.soll, 0) - coalesce(b.haben, 0))::float8 as betrag, b.gkonto, coalesce(b.belnr, '') as belnr,
-           b.rgnr_txt, b.storno_zu,
+           b.rgnr_txt, b.storno_zu, b.oz_id,
            (select coalesce(array_agg(distinct trim(x.rgnr_txt) order by trim(x.rgnr_txt)), '{}') from tco.fibuchungen x
              where x.internenr = b.internenr and coalesce(trim(x.rgnr_txt), '') <> '') as rechnungen,
            exists (select 1 from tco.fibuchungen x where x.internenr = b.internenr and x.konto = any(${[...RECHNUNGS_KONTEN, ...gsKonten]})
@@ -189,6 +192,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
   const aufteilung = (r: (typeof rows)[number]): Anteil[] => (r.gegen > 1 ? saetze.get(r.internenr as string) ?? [] : [])
     .filter((x) => x.konto !== r.konto).map((x) => ({ ...x, betrag: r.pos_anz > 1 ? null : x.betrag }));
 
+  const online = await onlineStand(db, rows.filter((r) => r.oz_id != null).map((r) => Number(r.oz_id)));
   const zeilen: Zeile[] = rows.map((r) => ({
     key: `${r.internenr}|${r.konto}|${r.posnr}`,
     internenr: r.internenr, konto: r.konto, posnr: r.posnr, datum: r.datum, text: r.text,
@@ -197,6 +201,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
     split: r.pos_anz > 1 ? `Split ${r.pos_nr}/${r.pos_anz} · gesamt ${runden(r.pos_summe).toFixed(2).replace('.', ',')}` : null,
     anhaenge: r.anhaenge, notizen: r.notizen, letzteNotiz: r.letzte_notiz, storniert: r.storniert, stornoZu: r.storno_zu,
     sammel: 0, rest: r.storniert || r.storno_zu ? 0 : runden(r.rest), gegen: r.gegen, aufteilung: aufteilung(r), rechnungMoeglich: rk(r.konto) || rk(r.gkonto), rechnungen: r.rechnungen as string[], rechnungFrei: r.rechnung_frei as boolean,
+    online: online.get(`${r.internenr}|${r.konto}|${r.posnr}`) ?? null,
     keinBeleg: (r.kein_beleg as Zeile['keinBeleg']) ?? null,
     projekt: r.projekt ? { projektnr: r.projekt as string, id: pj.get(r.projekt as string)?.id ?? null, bezeichnung: pj.get(r.projekt as string)?.bezeichnung ?? null } : null,
   }));
@@ -224,7 +229,7 @@ function sammelpositionen(z: Zeile[]): Zeile[] {
       ...f, key: `S|${k}`, internenr: null, posnr: 0,
       text: `Sammelposition ${f.gkontoName || f.gkonto} (${g.length} Belege)`,
       betrag: runden(g.reduce((s, x) => s + x.betrag, 0)), gkonto: null, gkontoName: '', rgnr_txt: null, split: null,
-      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, rest: 0, gegen: 0, aufteilung: [], rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, keinBeleg: null, projekt: null,
+      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, rest: 0, gegen: 0, aufteilung: [], rechnungMoeglich: false, rechnungen: [], rechnungFrei: false, online: null, keinBeleg: null, projekt: null,
     });
   }
   return [...z.filter((r) => !weg.has(r.key)), ...neu]
@@ -293,4 +298,37 @@ export async function gegenkontoHistorie(db: Db, gkonto: string, ohne: string, a
       from tco.fibuchungen b
      where b.gkonto = ${gkonto} and b.internenr <> ${ohne} and b.datum >= ${ab}
      order by b.internenr desc, b.posnr`;
+}
+
+/** Rechnung einer Buchung mit Konto, Betrag und Stand – für Buchungsdialog und Belege */
+export interface BuchungRechnung {
+  rgnr: string; konto: string; betrag: number; erstattung: boolean;
+  offen: number; status: string;
+  /** Dokument in Paperless, null = noch nicht abgelegt */ dok: number | null;
+}
+
+/**
+ * Alle Rechnungen einer Buchung. Bei Online-Zahlungen zählt die Zeile auf dem Verrechnungskonto, sonst die Erlöszeilen (die Zeile des
+ * Geldkontos trägt denselben Bezug und würde den Betrag verdoppeln).
+ */
+export async function buchungRechnungen(db: Db, internenr: string): Promise<BuchungRechnung[]> {
+  const rows = await db`
+    select trim(b.rgnr_txt) as rgnr, b.konto, (coalesce(b.haben, 0) - coalesce(b.soll, 0))::float8 as betrag, b.oz_art, b.posnr, coalesce(k.kennzahl, '') as kennzahl, r.doknr
+      from tco.fibuchungen b left join tco.fikonten k on k.konto = b.konto left join tco.rgkopf r on r.rgnr_txt = trim(b.rgnr_txt)
+     where b.internenr = ${internenr} and coalesce(trim(b.rgnr_txt), '') <> '' order by trim(b.rgnr_txt), b.konto, b.posnr`;
+  const stand = await rechnungsStand(db, rows.map((r) => r.rgnr as string));
+  const out: BuchungRechnung[] = [];
+  for (const rgnr of [...new Set(rows.map((r) => r.rgnr as string))]) {
+    const alle = rows.filter((r) => r.rgnr === rgnr);
+    const online = alle.filter((r) => r.oz_art), erloes = alle.filter((r) => !istGeldkonto(r.kennzahl as string));
+    const zeilen = online.length ? online : erloes.length ? erloes : alle;
+    const erstattet = (r: (typeof rows)[number]) => r.oz_art === 'ERSTATTUNG' || (r.oz_art === 'AUSZAHLUNG' && Number(r.betrag) < 0);
+    for (const erstattung of [false, true]) {
+      const l = zeilen.filter((r) => erstattet(r) === erstattung);
+      if (!l.length) continue;
+      out.push({ rgnr, erstattung, konto: [...new Set(l.map((r) => r.konto as string))].join(', '), betrag: Math.abs(runden(l.reduce((s, r) => s + Number(r.betrag), 0))),
+        offen: stand[rgnr]?.offen ?? 0, status: stand[rgnr]?.status ?? '', dok: Number(l[0].doknr) || null });
+    }
+  }
+  return out;
 }

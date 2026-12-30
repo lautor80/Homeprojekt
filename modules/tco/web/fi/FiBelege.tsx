@@ -38,6 +38,7 @@ import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type
 import { blattStart, zeitraumAusWert } from './zeitraumwert';
 import { useEinstellung } from '@core/benutzerEinstellungen';
 import { FiNeu } from './neu/FiNeu';
+import { postenOffen, postenText } from './neu/regeln';
 import { AnsichtKnopf } from './neu/teile';
 import './fi.css';
 
@@ -113,7 +114,7 @@ function AktionsSymbole({ items }: { items: MenuEntry[] }) {
 }
 
 /** Filter bleiben beim Seitenwechsel erhalten; Start: aktueller Monat, Konto 1200 */
-const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit' | 'kontierung', sicht: 'liste' as 'liste' | 'tkonten' };
+const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit' | 'kontierung' | 'offen', sicht: 'liste' as 'liste' | 'tkonten' };
 
 /** Bisherige oder neue Ansicht – jeder Benutzer schaltet selbst um (Knopf im Kopf), Vorgabe ist die bisherige */
 export function FiBelege() {
@@ -152,6 +153,7 @@ function FiBisher() {
 
   // Absprung aus verknüpften Objekten (z. B. Schadensmeldung): /tco/fi?buchung=<interne Nummer> öffnet die Belege der Buchung
   const [belege, setBelege] = useState<string | null>(() => new URLSearchParams(window.location.search).get('buchung'));
+  const [belegRg, setBelegRg] = useState<string | null>(null);
   const [zuordnen, setZuordnen] = useState<string[] | null>(null);
   const [kontNr, setKontNr] = useState<string | null>(null);
   const [stornoZ, setStornoZ] = useState<Zeile | null>(null);
@@ -211,7 +213,7 @@ function FiBisher() {
   const zeilen = liste?.zeilen ?? [];
   const ohne = zeilen.filter((z) => !z.anhaenge).length;
   const unvollstaendig = zeilen.filter((z) => !!z.rest).length;
-  const gefiltert = zeilen.filter((z) => tab === 'alle' || (tab === 'ohne' ? !z.anhaenge : tab === 'kontierung' ? !!z.rest : z.anhaenge > 0));
+  const gefiltert = zeilen.filter((z) => tab === 'alle' || (tab === 'ohne' ? !z.anhaenge : tab === 'kontierung' ? !!z.rest : tab === 'offen' ? postenOffen(z) : z.anhaenge > 0));
   const tage = [...new Set(gefiltert.map((z) => z.datum))];
   const salden = liste?.salden;
   const kontoName = init?.konten.find((k) => k.konto === geladen?.konto)?.name;
@@ -275,6 +277,7 @@ function FiBisher() {
       {z.split && <Label>{z.split}</Label>}
       {!!z.rest && <><br /><ObjectStatus state="Critical" showDefaultIcon>Kontierung unvollständig: {eur(Math.abs(z.rest))} offen</ObjectStatus></>}
       {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
+      {postenText(z) && <><br />{postenOffen(z) ? <ObjectStatus state="Critical" showDefaultIcon>Online-Zahlung offen</ObjectStatus> : <Label>{postenText(z)}</Label>}</>}
       {z.storniert && <ObjectStatus state="Negative"> storniert durch {z.storniert}</ObjectStatus>}
       {z.stornoZu && <ObjectStatus state="Critical"> Storno zu {z.stornoZu}</ObjectStatus>}
       {z.keinBeleg && <><br /><Label title={`${z.keinBeleg.von}, ${dat(z.keinBeleg.am.slice(0, 10))}`}>Kein Beleg nötig: {z.keinBeleg.grund}</Label></>}
@@ -285,7 +288,7 @@ function FiBisher() {
   /** Zeilenaktionen – am Rechner Symbole bzw. Menü „…“, auf dem Handy Knöpfe und Menü in der Karte */
   function zeilenAktionen(z: Zeile) {
     const zuordnenE: MenuEntry = { text: 'Beleg zuordnen', icon: 'add-document', hidden: !buchen, onClick: () => setZuordnen(ziele(z)) };
-    const anzeigenE: MenuEntry = { text: 'Belege anzeigen', icon: 'attachment', onClick: () => setBelege(z.internenr) };
+    const anzeigenE: MenuEntry = { text: 'Belege anzeigen', icon: 'attachment', onClick: () => { setBelegRg(z.rgnr_txt); setBelege(z.internenr); } };
     const tkontenE: MenuEntry = { text: 'T-Konten der Buchung', icon: 'table-view', hidden: z.gegen < 2, onClick: () => setTkNr(z.internenr) };
     const frueherE: MenuEntry = { text: 'Beleg einer früheren Zahlung übernehmen', icon: 'history', hidden: !buchen || !z.gkonto, onClick: () => setGkZ(z) };
     const notizE: MenuEntry = { text: 'Notizen', icon: 'notes', onClick: () => setNotizZ(z) };
@@ -360,7 +363,7 @@ function FiBisher() {
           ? <div className="portal-rt__aktionen"><Label>{z.sammel} Buchungen</Label></div>
           : z.internenr && (
             <div className="portal-rt__aktionen fi-karte__aktionen">
-              <Button design={z.anhaenge ? 'Positive' : 'Negative'} icon="attachment" tooltip="Belege anzeigen" onClick={() => setBelege(z.internenr)}>{z.anhaenge} {z.anhaenge === 1 ? 'Beleg' : 'Belege'}</Button>
+              <Button design={z.anhaenge ? 'Positive' : 'Negative'} icon="attachment" tooltip="Belege anzeigen" onClick={() => { setBelegRg(z.rgnr_txt); setBelege(z.internenr); }}>{z.anhaenge} {z.anhaenge === 1 ? 'Beleg' : 'Belege'}</Button>
               {buchen && <Button design="Transparent" icon="add-document" tooltip="Beleg zuordnen" accessibleName="Beleg zuordnen" onClick={() => setZuordnen(ziele(z))} />}
               <Button design="Transparent" icon="notes" tooltip="Notizen" accessibleName="Notizen" onClick={() => setNotizZ(z)}>{z.notizen || ''}</Button>
               <span className="fi-karte__mehr"><MenuButton icon="overflow" design="Transparent" items={[a.tkontenE, a.frueherE, a.projektE, a.kontierungE, a.stornoE]} /></span>
@@ -454,7 +457,7 @@ function FiBisher() {
         if (z.sammel) return <Label>{z.sammel} Buchungen</Label>;
         const inhalt = (
           <FlexBox style={{ gap: '0.25rem' }}>
-            <Button design={z.anhaenge ? 'Positive' : 'Negative'} icon="attachment" onClick={() => setBelege(z.internenr)}>{z.anhaenge}</Button>
+            <Button design={z.anhaenge ? 'Positive' : 'Negative'} icon="attachment" onClick={() => { setBelegRg(z.rgnr_txt); setBelege(z.internenr); }}>{z.anhaenge}</Button>
             {buchen && <Button design="Transparent" icon="add-document" tooltip="Beleg zuordnen – oder Datei hierher ziehen" onClick={() => setZuordnen(ziele(z))} />}
           </FlexBox>
         );
@@ -578,6 +581,7 @@ function FiBisher() {
               <SegmentedButtonItem data-key="ohne" selected={tab === 'ohne'}>Ohne Belege ({ohne})</SegmentedButtonItem>
               <SegmentedButtonItem data-key="mit" selected={tab === 'mit'}>Mit Belegen ({zeilen.length - ohne})</SegmentedButtonItem>
               {(unvollstaendig > 0 || tab === 'kontierung') && <SegmentedButtonItem data-key="kontierung" selected={tab === 'kontierung'}>Kontierung unvollständig ({unvollstaendig})</SegmentedButtonItem>}
+              {(liste?.onlineOffen || tab === 'offen') && <SegmentedButtonItem data-key="offen" selected={tab === 'offen'}>Offen ({zeilen.filter(postenOffen).length})</SegmentedButtonItem>}
             </SegmentedButton>
           )}
           <SegmentedButton accessibleName="Anzeige" onSelectionChange={(e) => setSicht((e.detail.selectedItems[0] as HTMLElement).dataset.key as typeof sicht)}>
@@ -619,7 +623,7 @@ function FiBisher() {
       )}
       {init && <KassensturzDialog open={!!sturz} konten={kasse} start={sturz ? sturz.konto : kasseStart} stichtag={sturz ? sturz.stichtag : undefined} buchen={buchen} differenz={buchen && an('tco.fi.manuell')} onClose={() => { setSturz(false); setStuerzeStand((n) => n + 1); }}
                                   onDifferenz={(k, d) => { setSturz(false); setStuerzeStand((n) => n + 1); setVorlage({ konto: k, ...d }); setBank('manuell'); }} />}
-      <BelegeDialog internenr={belege} edit={buchen} onClose={() => setBelege(null)} onChanged={neuLaden} />
+      <BelegeDialog internenr={belege} rgnr={belegRg} edit={buchen} onClose={() => { setBelege(null); setBelegRg(null); }} onChanged={neuLaden} />
       <ZuordnenDialog open={!!zuordnen} ziele={zuordnen ?? []} titel={`Dokumente zuordnen – ${zuordnen?.length ?? 0} Buchung(en) markiert`}
                       onClose={() => setZuordnen(null)} onDone={neuLaden} />
       <StornoDialog zeile={stornoZ} onClose={() => setStornoZ(null)} onDone={(t) => { toast(t); setOk(t); neuLaden(); }} />

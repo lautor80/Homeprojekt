@@ -59,6 +59,19 @@ Klicke auf eine Buchung. Rechts (auf schmalen Bildschirmen als Fenster) siehst d
 
 Geht eine Buchung auf mehrere Gegenkonten (z. B. Hallenmiete und Winterhallenrunde), steht in der Liste unter der Buchung je Gegenkonto eine Zeile mit dem Teilbetrag. Ein Minus davor heißt: Dieser Teil läuft gegen die Buchung, z. B. eine Gebühr. Ab sechs Gegenkonten siehst du die ersten fünf, **+ … weitere** zeigt den Rest. Den ganzen Buchungssatz öffnest du rechts mit **T-Konten**.
 
+### Online-Zahlungen auf 1360 verfolgen
+
+![Konto 1360 Geldtransit: jede Online-Zahlung als eigener Posten mit „offen“ oder „ausgeglichen mit Beleg …“, rechts die Auszahlung mit drei Rechnungen (Testdaten)](bilder/fi-online-posten.png)
+
+Wähle das Konto **1360 Geldtransit**. Jede Online-Zahlung steht dort zweimal mit ihrer Rechnungsnummer: im Plus, wenn der Kunde bezahlt, im Minus, wenn SumUp auszahlt.
+
+- **offen**: Der Kunde hat bezahlt, das Geld ist noch nicht auf dem Vereinskonto. Der Filter **Offen** zeigt nur diese Posten im gewählten Zeitraum. Die Zeile unter den Filtern nennt die Summe über alle Zeiträume.
+- **ausgeglichen mit Beleg …**: Dieser Beleg ist die Gegenseite, bei der Zahlung die Auszahlung und umgekehrt.
+- Bei einer Auszahlung stehen rechts unter **Rechnung** alle enthaltenen Rechnungen mit Konto, Betrag und Stand. Ein Klick auf die Nummer zeigt ihre Zahlungen.
+- Öffnest du die Belege aus einer Zeile, erscheint zuerst die Rechnung dieser Zeile. Fehlt sie in Paperless, sagt das ein Hinweis.
+
+Den Filter und die Angaben gibt es auch in der bisherigen Ansicht. Wie die Buchungen zusammenhängen, zeigen die T-Konten unter [Onlinezahlungen](kapitel:tco-zahlungen).
+
 ### Kontoauszüge ablegen und zuordnen
 
 Zieh die PDF-Kontoauszüge der Bank einfach in die FI-Belege, auch mehrere auf einmal und egal auf welche Stelle. Das Portal erkennt sie und öffnet **Kontoauszüge**. Am Rechner kommst du auch über **Mehr**, **Kontoauszüge** dorthin.
@@ -345,7 +358,12 @@ Jede Zuordnung kannst du mit **Zuordnung aufheben** zurücknehmen.
 
 - **Gegenkonto wählen …**: Konto per Nummer oder Name suchen. Konten, die im Jahr nicht in Verwendung sind, werden rot markiert.
 - **Aufteilen** bzw. **Weitere Position**: verteilt den Umsatz auf mehrere Konten, je Position mit Betrag und Text. Die erste Position nimmt den Rest auf.
-- **SumUp-Auszahlungen**: Das Portal sucht die Auszahlung, die SumUp bis zu 7 Tage vorher gemeldet hat und deren Summe zur Gutschrift passt, und teilt sie auf. Position 1 Kartenzahlungen der Theke (Vorgabe 8005), dann die Online-Zahlungen und zuletzt die Gebühren (Vorgabe 4970) als positiver Betrag; das Portal rechnet Einzahlung = Erlös − Gebühr. Online-Zahlungen, die schon bei der Zahlung gebucht wurden, gleichen das Verrechnungskonto SumUp aus. Hast du eine Online-Zahlung bei SumUp **erstattet**, nimmt das Portal ihren Erlös wieder zurück (bei einer Vorkasse 8003, als positiver Betrag, der abgezogen wird); die Theke bleibt unverändert. Storniere die ursprüngliche Buchung dann nicht zusätzlich. Erstattungen am Kartenleser mindern die Theke, der Hinweis sagt „bitte prüfen“. Ist in **Online-Zahlung** „erst mit der SumUp-Auszahlung“ eingestellt, stehen dort stattdessen ihre Erlöse mit Rechnungsbezug (z. B. 8003 und Rechnungsnummer, Text beginnt mit TCO-OZ-…); mit dem Buchen kennt die Online-Zahlung ihren FI-Beleg. Ein Storno dieser Buchung lässt die Rechnungen bezahlt, die Zahlungen warten dann wieder auf die nächste Auszahlung. Ohne passende Auszahlung (noch nicht von SumUp abgeholt oder der API-Schlüssel darf Auszahlungen nicht lesen) rechnet das Portal die bekannten Online-Zahlungen bis zum Vortag heraus – Hallenbuchungen auf 8003 bzw. Ausgleich des Verrechnungskontos – und schlägt den Rest auf das Theke-Konto vor; der Hinweis sagt dann „bitte prüfen“. Vergleiche die Aufteilung mit der Auszahlung in der SumUp-App und trag die Gebühr von Hand ein. Die Konten stehen in **Einstellungen → Kontenfindung**. Der Ausgleich sofort gebuchter Zahlungen geht auf das Konto, auf das sie wirklich gebucht wurden; die PDFs ihrer Rechnungen hängt das Portal mit an die Auszahlung. Als Verrechnungskonto lässt sich die Hallenmiete (8003) nicht einstellen.
+- **SumUp-Auszahlungen**: Das Portal sucht die Auszahlung, die SumUp bis zu 7 Tage vorher gemeldet hat und deren Summe zur Gutschrift passt, und teilt sie auf: zuerst die Kartenzahlungen der Theke (Vorgabe 8005), dann **je Online-Zahlung eine eigene Zeile auf dem Verrechnungskonto** (1360) mit Rechnungsnummer und Referenz TCO-OZ-…, zuletzt die Gebühren (Vorgabe 4970) als positiver Betrag. Das Portal rechnet Einzahlung = Erlös − Gebühr.
+  - **Noch nicht auf 1360 gebucht?** Dann steht im Hinweis „wird beim Buchen auf dem Verrechnungskonto nachgeholt“. Du musst nichts weiter tun, die Meldung nach dem Buchen nennt den zusätzlichen Beleg.
+  - **Erstattungen:** Eine bei SumUp erstattete Online-Zahlung steht als eigene Zeile auf 1360 und wird abgezogen. Den Erlös nimmt das Portal mit einem eigenen Beleg zurück, die Theke bleibt unverändert. Storniere die ursprüngliche Buchung nicht zusätzlich. Erstattungen am Kartenleser mindern die Theke, der Hinweis sagt „bitte prüfen“.
+  - **Storno der Auszahlung:** Die Rechnungen bleiben bezahlt, die Posten auf 1360 sind wieder offen.
+  - **Auszahlung nicht gefunden:** Hat das Portal die Auszahlung noch nicht von SumUp abgeholt, schlägt es alle offenen Online-Zahlungen bis zum Vortag vor und den Rest auf das Theke-Konto. Der Hinweis sagt dann „bitte prüfen“. Vergleiche mit der SumUp-App und trag die Gebühr von Hand ein.
+  - Die PDFs aller enthaltenen Rechnungen hängen auch an der Auszahlung. Die Konten stehen in **Einstellungen → Kontenfindung**.
 - **Rückfrage zur SumUp-Gebühr**: Ins Gebührenfeld gehören die **Bearbeitungsgebühren** aus dem Zahlungsbericht, nicht der Umsatz. Ist die Gebühr höher als 5 % vom Umsatz, fragt das Portal nach. Korrigiere den Betrag oder setze den Haken **Die Gebühr stimmt trotzdem**; vorher lässt sich der Umsatz nicht buchen.
 
   ![Rückfrage bei zu hoher SumUp-Gebühr: Im Gebührenfeld steht der Umsatz, das Portal bittet um Korrektur (Testdaten)](bilder/fi-sumup-gebuehr.png)

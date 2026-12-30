@@ -10,6 +10,7 @@ export const entwurfSchema = z.object({
   text: z.string().max(60), notiz: z.string().max(255).default(''),
   positionen: z.array(z.object({
     gkonto: z.string().max(20), eingabe: z.string().max(20), text: z.string().max(60).nullish(), rgnr: z.string().max(20).nullish(), abzug: z.boolean().nullish(),
+    oz: z.number().int().positive().nullish(),
   })).min(1).max(50),
   belege: z.array(z.number().int().positive()).max(50).default([]),
   laufid: z.string().regex(/^\d+$/).nullish(),

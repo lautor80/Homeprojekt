@@ -11,7 +11,7 @@ const cent = (v: number) => Math.round(v * 100) / 100;
 export function gebuehrZuHoch(betrag: number, text: string, positionen: { betrag: number; text?: string | null }[]): { gebuehr: number; umsatz: number } | null {
   if (betrag <= 0 || !(/sumup/i.test(text) || positionen.some((p) => /^sumup /i.test(p.text ?? '')))) return null;
   // Erstattungen sind auch Abzüge, aber keine Gebühr
-  const gebuehr = cent(positionen.reduce((s, p) => (p.betrag < 0 && !/^sumup erstattung/i.test(p.text ?? '') ? s - p.betrag : s), 0));
+  const gebuehr = cent(positionen.reduce((s, p) => (p.betrag < 0 && !/^(sumup|TCO-OZ-\d+) erstattung/i.test(p.text ?? '') ? s - p.betrag : s), 0));
   const umsatz = cent(positionen.reduce((s, p) => (p.betrag > 0 ? s + p.betrag : s), 0));
   // Rundung bei Kleinstbeträgen: ein Cent Gebühr ist immer möglich
   return gebuehr > 0.01 && gebuehr > umsatz * GEBUEHR_ANTEIL_MAX ? { gebuehr, umsatz } : null;

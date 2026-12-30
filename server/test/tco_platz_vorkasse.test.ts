@@ -414,8 +414,9 @@ test('Säumige Zahler (Mahnstufe mit Folge „Vorkasse“): Hinweis mit Rechnung
   assert.equal((await sql`select status from tco.rgkopf where rgnr_txt = ${RG}`)[0].status, '4');
   const v = await vorkasse(bid);
   assert.equal(v.status, 'BEZAHLT');
-  const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr = ${z.internenr} order by konto, haben`;
-  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1361', 65, 0], ['8003', 0, 20], ['8003', 0, 45]]);
+  const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr in (select internenr from tco.fibuchungen where oz_id = (select id from tco.oz_zahlungen where extern_id = ${id})) order by konto, haben, soll`;
+  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1361', 20, 0], ['1361', 45, 0], ['8003', 0, 20], ['8003', 0, 45]], 'je Rechnung eine eigene Buchung');
+  assert.ok(z.internenr);
   const bez = await mailAn('vk-anna@example.org', /^Zahlung erhalten – Platz gebucht/);
   assert.match(bez!.text, /Mitbezahlt und damit erledigt: 2026_7101 \(45,00\s€\)/);
   assert.deepEqual(bez!.anhaenge.map((a) => a.dateiname), ['Termin.ics', `Rechnung-${v.rgnr_txt}.pdf`, `Rechnung-${RG}.pdf`]);

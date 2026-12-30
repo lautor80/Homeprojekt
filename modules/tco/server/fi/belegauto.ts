@@ -88,7 +88,7 @@ export async function freieBuchungen(db: Db, von: string): Promise<FreieBuchung[
   const rows = await db`
     select b.internenr, min(b.datum)::text as datum, sum(coalesce(b.soll, 0) - coalesce(b.haben, 0))::float8 as betrag,
            (select string_agg(distinct x.text, ' ') from tco.fibuchungen x where x.internenr = b.internenr) as text,
-           (select coalesce(array_agg(distinct x.rgnr_txt), '{}') from tco.fibuchungen x where x.internenr = b.internenr and coalesce(x.rgnr_txt, '') <> '') as rechnungen
+           (select coalesce(array_agg(distinct x.rgnr_txt), '{}') from tco.fibuchungen x where x.internenr = b.internenr and coalesce(x.rgnr_txt, '') <> '' and x.oz_art is distinct from 'AUSZAHLUNG') as rechnungen
       from tco.fibuchungen b join tco.fikonten k on k.konto = b.konto and k.kennzahl in ('BA', 'BK')
      where b.datum >= ${von} and b.storno_zu is null
        and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)

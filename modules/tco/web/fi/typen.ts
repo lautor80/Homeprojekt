@@ -14,6 +14,9 @@ export interface FiInit { projekte?: FiProjekt[]; konten: Konto[]; bankkonten: s
 export const rechnungsKonto = (konto: string | null | undefined) => konto === '8003' || konto === '8009';
 
 export interface Anteil { konto: string; name: string; betrag: number | null }
+/** Rechnung einer Buchung mit Konto, Betrag und Stand (`GET /fi/buchung/:nr`); dok null = noch nicht in Paperless */
+export interface BuchungRechnung { rgnr: string; konto: string; betrag: number; erstattung: boolean; offen: number; status: string; dok: number | null }
+export interface OnlinePosten { id: number; referenz: string; anbieter: string; art: 'ZAHLUNG' | 'AUSZAHLUNG' | 'ERSTATTUNG'; offen: boolean; /** Belege der Gegenseite */ gegen: string[] }
 export interface Zeile {
   key: string; internenr: string | null; konto: string; posnr: number; datum: string; text: string; betrag: number;
   gkonto: string | null; gkontoName: string; kontoName: string; belnr: string; rgnr_txt: string | null; split: string | null;
@@ -27,6 +30,8 @@ export interface Zeile {
   /** dazu die Gegenkonten, je Konto summiert; betrag im Vorzeichen der Zeile, null = gilt nicht für diese Zeile allein */
   aufteilung?: Anteil[];
   projekt?: BelegProjekt | null;
+  /** Posten einer Online-Zahlung auf dem Verrechnungskonto (server fi/onlineposten.ts) */
+  online?: OnlinePosten | null;
   /** „Kein Beleg nötig“ mit Grund, Name und Zeitpunkt */
   keinBeleg?: { grund: string; von: string; am: string } | null;
 }
@@ -34,7 +39,7 @@ export interface Salden { art: 'bestand' | 'zeitraum'; jahresanfang: number; que
 export interface OffeneRechnung { rgnr_txt: string; kunde: string; betrag: number; gezahlt: number; offen: number; status: string }
 /** Zahlungsstand einer Hallenrechnung (gezahlt aus allen zugeordneten Zahlungen, offen < 0 = Überzahlung) */
 export interface RgStand { betrag: number; gezahlt: number; offen: number; zahlungen: number; status: string }
-export interface Liste { zeilen: Zeile[]; salden: Salden | null; rechnungen: OffeneRechnung[]; rgStand?: Record<string, RgStand> }
+export interface Liste { zeilen: Zeile[]; salden: Salden | null; rechnungen: OffeneRechnung[]; rgStand?: Record<string, RgStand>; /** offene Online-Zahlungen des Kontos über alle Zeiträume, null = keine Online-Posten */ onlineOffen?: { anzahl: number; summe: number; seit: string | null } | null }
 
 export interface Beleg { id: number; titel: string; korrespondent: string; datum: string | null; betrag: number | null; zugeordnet?: string[] }
 
@@ -45,7 +50,7 @@ export interface FehlendeBuchung {
   ziele: string[]; vorschlaege: Vorschlag[];
 }
 
-export interface Position { gkonto: string; betrag: number; text?: string | null; rgnr?: string | null; /** Vorbelegung: Betrag wird positiv erfasst und vom Erlös abgezogen (SumUp-Gebühren) */ abzug?: boolean }
+export interface Position { gkonto: string; betrag: number; text?: string | null; rgnr?: string | null; /** Vorbelegung: Betrag wird positiv erfasst und vom Erlös abgezogen (SumUp-Gebühren) */ abzug?: boolean; /** Online-Zahlung, die diese Position auf dem Verrechnungskonto ausgleicht */ oz?: number | null }
 export interface BankUmsatz {
   id: number; datum: string; valuta: string | null; name: string; zweck: string; buchungstext: string; betrag: number;
   saldo: number | null; status: 'neu' | 'gebucht'; statusText: string; positionen: Position[]; herkunft: string;
@@ -68,7 +73,7 @@ export interface BankUmsatz {
   entwurf?: Entwurf | null;
 }
 export interface Entwurf {
-  text: string; notiz: string; positionen: { gkonto: string; eingabe: string; text?: string | null; rgnr?: string | null; abzug?: boolean | null }[];
+  text: string; notiz: string; positionen: { gkonto: string; eingabe: string; text?: string | null; rgnr?: string | null; abzug?: boolean | null; oz?: number | null }[];
   belege: number[]; laufid?: string | null; rueckAus: boolean; hand: boolean; stand: '' | 'bereit' | 'spaeter';
 }
 export interface Rueck { laufid: string; e2e: string; rechnungen: string[]; gebuehr: number; aufRechnung: number }

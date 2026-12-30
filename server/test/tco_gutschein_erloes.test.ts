@@ -71,14 +71,18 @@ test('Einlösung auf 8003: nur die Restzahlung wird gebucht, 0 € ohne Buchung;
   assert.deepEqual(await rechnungAufteilung(sql as never, '2026_803'), [{ konto: '8003', betrag: 72 }, { konto: '8009', betrag: -50 }]);
 });
 
-test('SumUp-Erstattung eines Gutscheins geht auf das Konto, auf dem er verkauft wurde – nicht auf die Theke', async () => {
+test('SumUp-Erstattung eines Gutscheins steht auf dem Verrechnungskonto, der Erlös geht vom Verkaufskonto ab – nicht von der Theke', async () => {
   for (const [code, konto, betrag] of [['G1', '8003', 50], ['G2', '8009', 40]] as const) {
     const nr = await buchen({ konto: '1360', datum: '2026-11-02', text: 'Online SumUp: Gutschein-Kauf', betrag, positionen: [{ gkonto: konto, betrag }] });
     await sql`insert into tco.oz_zahlungen (token, referenz, anbieter, ziel, betrag, text, status, transaktion, internenr, bezahlt_am)
               values (${code}, ${`TCO-OZ-${code}`}, 'SUMUP', 'GUTSCHEIN', ${betrag}, 'x', 'BEZAHLT', ${code}, ${nr}, '2026-11-02T10:00:00Z')`;
+    await sql`update tco.fibuchungen set oz_id = (select id from tco.oz_zahlungen where transaktion = ${code}), oz_art = 'ZAHLUNG' where internenr = ${nr} and konto = '1360'`;
   }
   await sql`insert into tco.su_auszahlungen (id, typ, code, datum, betrag, gebuehr) values ('a1', 'PAYOUT', 'K1', '2026-11-04', 200, 2),
     ('a2', 'REFUND_DEDUCTION', 'G1', '2026-11-04', -50, 0), ('a3', 'REFUND_DEDUCTION', 'G2', '2026-11-04', -40, 0)`;
-  const v = await sumupVorbelegung(sql as never, '2026-11-05', 108, '1360');
-  assert.deepEqual(v!.positionen.map((p) => [p.gkonto, p.betrag, !!p.abzug]), [['8005', 200, false], ['8003', 50, true], ['8009', 40, true], ['4970', 2, true]]);
+  const v = await sumupVorbelegung(sql as never, '2026-11-05', 108);
+  assert.deepEqual(v!.positionen.map((p) => [p.gkonto, p.betrag, !!p.abzug]), [['8005', 200, false], ['1360', 50, true], ['1360', 40, true], ['4970', 2, true]]);
+  await buchen({ konto: '1200', datum: '2026-11-05', text: 'SumUp Auszahlung', betrag: 108, positionen: v!.positionen.map((p) => ({ ...p, betrag: p.abzug ? -p.betrag : p.betrag })) });
+  const saldo = async (k: string) => Number((await sql`select coalesce(sum(b.haben - b.soll), 0)::float8 as s from tco.fibuchungen b join tco.fibuchungen o on o.internenr = b.internenr and o.oz_id is not null and o.oz_art <> 'AUSZAHLUNG' where b.konto = ${k}`)[0].s);
+  assert.deepEqual([await saldo('8003'), await saldo('8009')], [0, 0], 'Erlös auf dem Verkaufskonto zurückgenommen');
 });

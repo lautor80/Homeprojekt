@@ -9,9 +9,10 @@ import { F_BANKIMPORT, F_MANUELL, TCO_FUNKTIONEN } from '../funktionen.js';
 import { DB, liste, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import { fiDokumentPruefen } from '../dokumentfreigabe.js';
 import { addTage, dat, heute } from '../format.js';
-import {
+import { buchungRechnungen,
   buchungenLesen, gegenkontoHistorie, kontenLesen, kontostand, offeneRechnungen, rechnungsStand, RG_STATUS, salden, zahlungen,
 } from './daten.js';
+import { onlineOffen } from './onlinestand.js';
 import {
   belegEntfernen, belegeZuordnen, eigeneFrischeZuordnung, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';
@@ -97,6 +98,8 @@ const positionSchema = z.object({
   betrag: z.coerce.number(),
   text: z.string().max(60).nullish(),
   rgnr: z.string().nullish(),
+  /** Online-Zahlung, die diese Position auf dem Verrechnungskonto ausgleicht */
+  oz: z.coerce.number().int().positive().nullish(),
 });
 const umsatzSchema = z.object({
   datum, text: z.string().trim().min(1, 'Buchungstext fehlt').max(60), betrag: z.coerce.number(),
@@ -226,6 +229,8 @@ export async function fiRoutes(app: FastifyInstance) {
       zeilen,
       salden: konto ? await salden(DB, konto, q.von, q.bis) : null,
       rechnungen: await offeneRechnungen(DB),
+      /** offene Online-Zahlungen des Kontos insgesamt (Verrechnungskonto 1360), sonst null */
+      onlineOffen: konto ? await onlineOffen(DB, konto) : null,
       rgStand: await rechnungsStand(DB, zeilen.flatMap((x) => [x.rgnr_txt ?? '', ...x.rechnungen])),
     };
   });
@@ -264,7 +269,7 @@ export async function fiRoutes(app: FastifyInstance) {
        where d.doc_id = any(${ids}) order by m.nummer`).map((o) => ({
       art: 'Schadensmeldung', nummer: o.nummer as string, text: `${o.anlage} – ${o.kategorie}`, doc_id: o.doc_id as number, pfad: `/tco/instandhaltung?id=${o.id}`,
     })) : [];
-    return { internenr: p.nr, zeilen, belege: ids, notizen, storniertDurch: storno?.internenr ?? null, keinBeleg: keinBeleg ?? null, auszuege: await auszuegeZurBuchung(DB, p.nr), objekte, projekt: (await projekteZuBelegen(DB, [p.nr])).get(p.nr) ?? null };
+    return { internenr: p.nr, zeilen, rechnungen: await buchungRechnungen(DB, p.nr), belege: ids, notizen, storniertDurch: storno?.internenr ?? null, keinBeleg: keinBeleg ?? null, auszuege: await auszuegeZurBuchung(DB, p.nr), objekte, projekt: (await projekteZuBelegen(DB, [p.nr])).get(p.nr) ?? null };
   });
 
   app.get('/fi/zahlungen', { preHandler: requireAuth(P_FI.display) }, async (req) => {
@@ -455,7 +460,7 @@ export async function fiRoutes(app: FastifyInstance) {
       }
       return r;
     }, { action: 'BUCHEN' });
-    const warn: string[] = [];
+    const warn: string[] = erg.flatMap((g) => g.hinweise);
     // schon abgelegter Kontoauszug: neue Buchungen gleich seinen offenen Zeilen zuordnen – gebucht ist auch, wenn das nicht klappt
     if (modus === 'bank') await change(req, (tx) => nachziehen(tx, benutzer(req), b.konto), { action: 'FI_AUSZUG' }).catch((e) => { warn.push(`Kontoauszug nicht abgeglichen: ${(e as Error).message}`); });
     if (plAktiv(v)) warn.push(...await belegeMelden(v, erg));

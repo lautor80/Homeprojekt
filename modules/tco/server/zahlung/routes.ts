@@ -227,7 +227,6 @@ export async function zahlungRoutes(app: FastifyInstance) {
       hinweis: z.string().max(500).nullish(),
       vorkasse: z.enum(['AUS', 'ERSTKUNDEN', 'EXTERN']).default('AUS'), vorkasse_minuten: z.coerce.number().int().min(10).max(1440).default(30),
       vorkasse_alle_von: tagOderLeer, vorkasse_alle_bis: tagOderLeer, vorkasse_wahl: ja.default(false),
-      sumup_buchung: z.enum(['SOFORT', 'AUSZAHLUNG']).default('SOFORT'),
     }).parse(req.body);
     await change(req, (tx) => cfgSichern(tx, { ...c, konto_sumup: c.konto_sumup ?? null, konto_paypal: c.konto_paypal ?? null, hinweis: c.hinweis ?? null,
       vorkasse_alle_von: c.vorkasse_alle_von ?? null, vorkasse_alle_bis: c.vorkasse_alle_bis ?? null } as Cfg), { action: 'OZ_EINSTELLUNG' });

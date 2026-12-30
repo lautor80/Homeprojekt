@@ -12,7 +12,7 @@ import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { auszuegeOeffnen, istPdf } from './auszug';
 import { betragParse, betragText, rechnungsKonto } from './typen';
-import { abzugText } from './positionen';
+import { abzugText, onlinePositionText } from './positionen';
 import { GebuehrHinweis } from './GebuehrHinweis';
 import { berechnet, pos, useBankimport, type BankimportProps, type Row } from './bankimport';
 import { anderweitigBelegt } from './belegwahl';
@@ -93,7 +93,8 @@ export function BankimportDialog(props: BankimportProps) {
                   </Label>
                 )}
                 {/* Hallenrechnung: wählbar an 8003 (Hallenmiete) und 8009 (Sonstige Erlöse); ein gesetzter Bezug bleibt bei jedem Kontowechsel, bis der Anwender ihn hier aufhebt */}
-                {(p.rgnr || rechnungsKonto(p.gkonto)) && (
+                {p.oz && <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>{onlinePositionText(p)}</Label>}
+                {!p.oz && (p.rgnr || rechnungsKonto(p.gkonto)) && (
                   <Select style={{ width: '100%', marginTop: '0.15rem' }} onChange={(e) => updPos(r.uid, i, { rgnr: (e.detail.selectedOption as HTMLElement).dataset.key || null })}>
                     <Option data-key="" selected={!p.rgnr}>{p.rgnr ? 'keine Hallenrechnung (Zuordnung aufheben)' : 'Hallenrechnung wählen …'}</Option>
                     {p.rgnr && !rgOptionen.some((o) => o.key === p.rgnr) && <Option data-key={p.rgnr} selected>{p.rgnr}</Option>}

@@ -50,11 +50,11 @@ export interface Row {
 }
 
 let uid = 1;
-export const pos = (gkonto = '', betrag = 0, text = '', rgnr: string | null = null, abzug = false) => ({ gkonto, betrag, text, rgnr, abzug, eingabe: betrag ? betragText(abzug ? Math.abs(betrag) : betrag) : '' });
+export const pos = (gkonto = '', betrag = 0, text = '', rgnr: string | null = null, abzug = false, oz: number | null = null) => ({ gkonto, betrag, text, rgnr, abzug, oz, eingabe: betrag ? betragText(abzug ? Math.abs(betrag) : betrag) : '' });
 
 /** Positionen mit berechnetem Restbetrag (Position 1 = Rest) bzw. Kopfbetrag im Summenmodus; Abzüge (SumUp-Gebühren) siehe positionen.ts */
 export function berechnet(r: Row): { betrag: number; positionen: Position[] } {
-  return aufteilen(r.betrag, r.positionen.map((x) => ({ gkonto: x.gkonto, betrag: betragParse(x.eingabe) ?? 0, text: x.text || null, rgnr: x.rgnr ?? null, abzug: x.abzug })), r.summenmodus);
+  return aufteilen(r.betrag, r.positionen.map((x) => ({ gkonto: x.gkonto, betrag: betragParse(x.eingabe) ?? 0, text: x.text || null, rgnr: x.rgnr ?? null, abzug: x.abzug, oz: x.oz })), r.summenmodus);
 }
 
 /** auffällig hohe SumUp-Gebühr (fi/sumup-gebuehr.ts) oder null */
@@ -69,7 +69,7 @@ export const gebuehrOffen = (r: Row) => { const g = gebuehrFrage(r); return !!g 
 function entwurfAus(r: Row): Entwurf {
   return {
     text: r.text.slice(0, 60), notiz: r.notiz, belege: r.belege, laufid: r.laufid, rueckAus: !r.rueck, hand: r.art === 'hand', stand: r.stand,
-    positionen: r.positionen.map((p) => ({ gkonto: p.gkonto, eingabe: p.eingabe, text: p.text ?? '', rgnr: p.rgnr ?? null, abzug: !!p.abzug })),
+    positionen: r.positionen.map((p) => ({ gkonto: p.gkonto, eingabe: p.eingabe, text: p.text ?? '', rgnr: p.rgnr ?? null, abzug: !!p.abzug, ...(p.oz ? { oz: p.oz } : {}) })),
   };
 }
 const stempel = (r: Row) => JSON.stringify(entwurfAus(r));
@@ -81,7 +81,7 @@ function entwurfAnwenden(r: Row, u: BankUmsatz, d: BankDatei): Row {
   return {
     ...r, text: e.text, notiz: e.notiz ?? '', stand: e.stand, laufid: lauf, rueck: e.rueckAus ? null : r.rueck,
     belege: e.belege, belegText: e.belege.join() === r.belege.join() ? r.belegText : '',
-    art: e.hand ? 'hand' : r.art, positionen: e.positionen.map((p) => ({ gkonto: p.gkonto, betrag: betragParse(p.eingabe) ?? 0, eingabe: p.eingabe, text: p.text ?? '', rgnr: p.rgnr ?? null, abzug: !!p.abzug })),
+    art: e.hand ? 'hand' : r.art, positionen: e.positionen.map((p) => ({ gkonto: p.gkonto, betrag: betragParse(p.eingabe) ?? 0, eingabe: p.eingabe, text: p.text ?? '', rgnr: p.rgnr ?? null, abzug: !!p.abzug, oz: p.oz ?? null })),
   };
 }
 
@@ -157,7 +157,7 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
     const zeilen = d.umsaetze.map((u): Row => ({
       uid: uid++, sel: u.status === 'neu', neu: u.status === 'neu', datum: u.datum, text: u.buchungsText, name: u.name, zweck: u.zweck,
       betrag: u.betrag, betragEingabe: betragText(u.betrag), statusText: u.statusText, herkunft: u.herkunft, art: u.art,
-      positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug)) : [pos()],
+      positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug, p.oz ?? null)) : [pos()],
       summenmodus: false, belege: u.belegVorschlag?.doks ?? [], belegText: u.belegVorschlag?.text ?? '', notiz: '', laufid: u.laufid,
       rueck: u.rueck ?? null, sicher: u.sicher,
       sicherText: u.sicherGrund ? `${u.sicher ? 'Sicherer Treffer' : 'Bitte prüfen'}: ${u.sicherGrund}` : '', zahlerIban: u.zahlerIban ?? null, zahlerText: u.zahlerText ?? '',
