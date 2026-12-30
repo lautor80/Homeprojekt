@@ -40,15 +40,7 @@ function bankTag(n: number) {
   while (!istTarget2Tag(d)) d = plusTage(d, 1);
   return d;
 }
-// Die Jahressumme im Vorschlag zählt das laufende Jahr, die eines Laufs das Jahr der Ausführung: Die Ausführung darf beim Test
-// deshalb nicht ins Folgejahr rutschen (Ende Dezember).
-const ausfTag = (): string => {
-  let d = bankTag(2);
-  const jahr = bankTag(0).slice(0, 4);
-  while (d.slice(0, 4) > jahr) { d = plusTage(d, -1); while (!istTarget2Tag(d)) d = plusTage(d, -1); }
-  return d;
-};
-const AUSF = ausfTag();
+const AUSF = bankTag(2);
 const JAHR = Number(AUSF.slice(0, 4));
 
 async function person(name: string, rechte: string[]) {
@@ -73,10 +65,14 @@ before(async () => {
   await sql`insert into tco.mitgliedera (adrnr, trainer, verguetungsart) values (${JAN}, true, 'UL'), (${JURI}, true, null)`;
   // Tom: im Jahr der Ausführung schon 2.800 € bezahlt, November freigegeben mit 400 € offen; Max: 900 € offen; Dezember nicht freigegeben
   await sql`insert into tco.jt_doku (adrnr, monat, belegnr, doc_id, bezahlt_am, betrag, bezahlt_betrag, freigegeben_am) values
-            (${JAN}, ${`${JAHR}01`}, 'JT-1', 11, ${`${JAHR}-02-01`}, 2800, 2800, now()),
             (${JAN}, '202511', 'JT-2', 12, null, 400, 0, now()),
             (${JURI}, '202511', 'JT-3', 13, null, 900, 0, now()),
             (${JURI}, '202512', 'JT-4', 14, null, 300, 0, null)`;
+  // schon bezahlte 2.800 € im Jahr von heute (/init) und im Jahr der Ausführung (Lauf) – zum Jahreswechsel sind das zwei
+  for (const [i, jahr] of [...new Set([Number(heute().slice(0, 4)), JAHR])].entries()) {
+    await sql`insert into tco.jt_doku (adrnr, monat, belegnr, doc_id, bezahlt_am, betrag, bezahlt_betrag, freigegeben_am) values
+              (${JAN}, ${`${jahr}01`}, ${`JT-0${i}`}, ${20 + i}, ${`${jahr}-01-01`}, 2800, 2800, now())`;
+  }
 });
 after(async () => { await app?.close(); await sql.end(); });
 
