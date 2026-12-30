@@ -1,6 +1,6 @@
 import type { Db } from '../verein.js';
 import { runden } from '../format.js';
-import { onlineStand, type OnlineStand } from './onlineposten.js';
+import { onlineStand, type OnlineStand } from './onlinestand.js';
 
 /** Port von Z2UI5_CL_TCO_FIBUCHUNGEN_V4 – Lesen, Salden, Konten */
 

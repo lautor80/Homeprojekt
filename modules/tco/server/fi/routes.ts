@@ -12,7 +12,7 @@ import { addTage, dat, heute } from '../format.js';
 import { buchungRechnungen,
   buchungenLesen, gegenkontoHistorie, kontenLesen, kontostand, offeneRechnungen, rechnungsStand, RG_STATUS, salden, zahlungen,
 } from './daten.js';
-import { onlineOffen } from './onlineposten.js';
+import { onlineOffen } from './onlinestand.js';
 import {
   belegEntfernen, belegeZuordnen, eigeneFrischeZuordnung, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';

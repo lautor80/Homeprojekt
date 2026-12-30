@@ -17,7 +17,8 @@ const { buildApp } = await import('../src/app.js');
 const { umsaetzeBuchen, stornieren } = await import('../../modules/tco/server/fi/buchen.js');
 const { sumupVorbelegung } = await import('../../modules/tco/server/fi/sumup-auszahlung.js');
 const { onlineUmstellen } = await import('../../modules/tco/server/fi/online-umstellung.js');
-const { onlineOffen, onlineStand, zahlungsUmsaetze } = await import('../../modules/tco/server/fi/onlineposten.js');
+const { zahlungsUmsaetze } = await import('../../modules/tco/server/fi/onlineposten.js');
+const { onlineOffen, onlineStand } = await import('../../modules/tco/server/fi/onlinestand.js');
 type Umsatz = Parameters<typeof umsaetzeBuchen>[1][number];
 
 let app: Awaited<ReturnType<typeof buildApp>>;
