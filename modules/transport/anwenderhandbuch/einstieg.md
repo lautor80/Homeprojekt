@@ -4,7 +4,7 @@ teil: 1
 reihenfolge: 10
 sichtbar: /transport/auftraege, /transport/posteingang, /transport/kontakte, /transport/stammdaten
 fuer: alle Euroflex-Benutzer
-stand: 2026-12-21
+stand: 2026-12-30
 ---
 Die Auftragsverwaltung Euroflex begleitet einen Transport von der Bestellung des Kunden bis zum Zahlungseingang: Auftrag erfassen, Unternehmer beauftragen, Transportauftrag und Lieferschein drucken oder versenden, Rechnung und E-Rechnung erzeugen, Zahlung erfassen. Eingehende E-Mails mit Ablieferbelegen und Rechnungen landen im Posteingang und werden dort dem richtigen Auftrag zugeordnet.
 
@@ -27,7 +27,7 @@ Die Einrichtung (Firmendaten, E-Mail-Texte, Mail-Workflows, Schnittstellen) erle
 
 ## So läuft ein Auftrag durch
 
-![Auftragsliste mit offenen und fakturierten Aufträgen (Testdaten)](bilder/start-ablauf.png)
+![Auftragsliste mit offenen, zur Rechnung bereiten und fakturierten Aufträgen (Testdaten)](bilder/start-ablauf.png)
 
 ```ablauf
 Disposition: Auftrag anlegen (von Hand oder aus dem Beleg des Kunden)
@@ -40,8 +40,8 @@ Buchhaltung: Zahlungseingang erfassen
 
 1. **Auftrag anlegen**: in der Auftragsliste über **Neu → Frachtauftrag** bzw. **Holzträgerauftrag**, oder **Frachtauftrag aus Beleg…**, wenn der Kunde seine Bestellung als PDF geschickt hat.
 2. **Transportauftrag** an den Unternehmer: über **Versenden…** oder **Drucken → Transportauftrag**.
-3. **Belege sammeln**: Ablieferbelege, Lieferscheine und Rechnungen des Unternehmers kommen per E-Mail in den **Posteingang** und werden am Auftrag abgelegt.
-4. **Abrechnen**: **Einzelrechnungen** oder **Sammelrechnung**; die Rechnung geht als PDF mit eingebetteter E-Rechnung (ZUGFeRD) an den Kunden bzw. den abweichenden Rechnungsempfänger.
+3. **Belege sammeln**: Ablieferbelege, Lieferscheine und Rechnungen des Unternehmers kommen per E-Mail in den **Posteingang** und werden am Auftrag abgelegt. Fahren mehrere LKW, hakst du je Unternehmer **Rechnung da** ab.
+4. **Abrechnen**: Sind die Papiere da, wird der Auftrag in der Liste grün (**bereit**). Dann **Einzelrechnungen** oder **Sammelrechnung**; die Rechnung geht als PDF mit eingebetteter E-Rechnung (ZUGFeRD) an den Kunden bzw. den abweichenden Rechnungsempfänger.
 5. **Zahlung**: Ist das Geld da, **Zahlung → Als bezahlt markieren**. Die Spalte **Abrechnung** zeigt jederzeit, was angelegt, abgerechnet, bezahlt oder überfällig ist.
 
 ## Wer darf was?
@@ -53,7 +53,7 @@ Was du siehst, hängt von deinen Rechten ab. Die Rechte vergibt ein Administrato
 | Recht | Was es erlaubt |
 | --- | --- |
 | Aufträge anzeigen und drucken | Auftragsliste und Aufträge ansehen, drucken |
-| Aufträge anlegen und ändern | neue Aufträge, Änderungen, Fahrten zusammenführen, ohne Rechnung abschließen, Dateien ablegen |
+| Aufträge anlegen und ändern | neue Aufträge, Änderungen, Fahrten zusammenführen, **Rechnung da** abhaken, ausblenden (ohne Rechnung abschließen), Dateien ablegen, Paperless-Dokumente verknüpfen |
 | Rechnungen erstellen | Einzel- und Sammelrechnungen, Rechnung korrigieren |
 | Rechnungen entfernen | Rechnung löschen, Aufträge wieder offen |
 | Zahlungseingang erfassen und zurücknehmen | Menü **Zahlung** |

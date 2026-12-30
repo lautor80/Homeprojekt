@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 10
 apps: /transport/kontakte
 fuer: Disposition und Buchhaltung
-stand: 2026-12-21
+stand: 2026-12-30
 ---
 In den Kontakten stehen alle Kunden, Unternehmer und Rechnungsempfänger von Euroflex mit Anschrift, Ansprechpartner, USt-IdNr. und GLN. Zu jedem Kontakt siehst du seine Aufträge mit Umsatz und seine Dokumente in Paperless.
 
@@ -82,7 +82,7 @@ Oben stehen **Aufträge**, **Umsatz gesamt** und bei Unternehmern **Frachtkosten
 
 ### Dokumente zum Kontakt ablegen
 
-- **So geht es:** im Reiter **Dokumente** Dateien in die Fläche ziehen (z. B. Vertrag, Preisabsprache, Versicherungsnachweis), klicken zum Auswählen oder Screenshot mit **Strg+V** einfügen.
+- **So geht es:** im Reiter **Dokumente** Dateien in die Fläche ziehen (z. B. Vertrag, Preisabsprache, Versicherungsnachweis), klicken zum Auswählen oder Screenshot mit **Strg+V** einfügen. **Scannen** daneben macht aus Kamerafotos ein PDF.
 - **Wer darf:** Recht **Kontakte anlegen und ändern**.
 - **Danach:** Die Dateien liegen in Paperless mit dem Kontakt als Korrespondent.
 

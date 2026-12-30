@@ -124,7 +124,8 @@ Ablageorte: Standard sind die Volumes `portal_sicherungen` und `portal_backups`.
 und `BACKUP_PFAD` (absoluter Host-Pfad, Besitzer UID 1000) landen Sicherungen und Backups stattdessen in einem
 Ordner auf dem Server. **Mit Paperless-ngx und n8n:** [`portainer-stack-komplett.yml`](portainer-stack-komplett.yml)
 verwenden und zusätzlich `PAPERLESS_SECRET_KEY`, `PAPERLESS_DB_PASSWORD`, `PAPERLESS_ADMIN_PASSWORD` und
-`N8N_ENCRYPTION_KEY` setzen.
+`N8N_ENCRYPTION_KEY` setzen. **Nur Euroflex** (Modul Transport, eigener Server): [`portainer-stack-euroflex.yml`](portainer-stack-euroflex.yml),
+Umzug der Daten siehe [docs/portal/umzug-in-eigenes-portal.md](docs/portal/umzug-in-eigenes-portal.md).
 
 Alle Fachmodule sind aktiv (`PORTAL_MODULES=*`). Was jemand im Menü sieht, steuern die Rollen
 (Administration → Benutzer und Rechte → Rollen): Ein Menüpunkt erscheint nur mit der passenden Berechtigung, eine leere Gruppe

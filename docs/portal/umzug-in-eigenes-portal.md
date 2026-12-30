@@ -1,8 +1,22 @@
-# Ein Modul in ein eigenes Portal umziehen (29.12.2026)
+# Ein Modul in ein eigenes Portal umziehen (29.12.2026, ergänzt 30.12.2026)
 
 Anlass: Euroflex zieht auf einen zweiten Server, dort läuft das Portal nur mit `PORTAL_MODULES=transport`. Das Zurücksichern des
 Bereichs *Transport* allein reicht nicht: Nummernkreise, Anbindungen, API-Schlüssel, Rollen und Benutzer liegen im Schema `core`.
 Die Basis mitzunehmen brächte dagegen alle Vereinsbenutzer, fremde Zugangsdaten und die Sicherungsjobs mit.
+
+**Stack des neuen Portals:** [`portainer-stack-euroflex.yml`](../../portainer-stack-euroflex.yml) – abgeleitet aus `portainer-stack.yml`,
+fest auf `PORTAL_MODULES: transport`, eigene leere Datenbank, tägliches Datenbank-Backup, ohne die Variablen der KI-Erkennung des Vereins.
+Einzutragen sind `POSTGRES_PASSWORD` und `PORTAL_URL`. Ändert sich `portainer-stack.yml`, diese Datei mitziehen.
+
+**PORTAL_SCHLUESSEL** steht nicht in der Vorlage, weil er zum bisherigen Portal passen muss. Es gilt:
+
+| Bisheriges Portal | Neues Portal |
+|---|---|
+| ohne Schlüssel (Zugangsdaten im Klartext) | kein Schlüssel nötig, die Übernahme läuft ohne |
+| mit Schlüssel | derselbe Wert muss im Dienst `app` unter `environment` stehen (`PORTAL_SCHLUESSEL: …`), sonst bricht die Übernahme ab |
+
+Ohne Schlüssel liegen die Zugangsdaten im Klartext in Datenbank und Sicherungen (Hinweis unter *System → Sicherheit*). Er lässt sich
+nachträglich ergänzen; beim nächsten Start wird umgestellt (`allesVerschluesseln`).
 
 **Oberfläche:** Administration → System → Sicherung → *Euroflex aus Nextcloud übernehmen* (`web/src/pages/UebernahmeDialog.tsx`).
 Nur sichtbar, wenn genau ein Fachmodul aktiv ist und es `umzug` anmeldet (`ServerModule.umzug`). Recht `core.backup:restore`.
@@ -14,7 +28,7 @@ Nur sichtbar, wenn genau ein Fachmodul aktiv ist und es `umzug` anmeldet (`Serve
 
 1. Manifest lesen, Versionsstand von `core` und Modul vergleichen (neuere Sicherung wird abgelehnt).
 2. Zeilen der Basis lesen und sofort filtern; Tabellen anderer Module werden nicht geladen.
-3. Prüfen, ob sich die Zugangsdaten mit dem `PORTAL_SCHLUESSEL` dieses Portals entschlüsseln lassen, sonst Abbruch.
+3. Sind Zugangsdaten verschlüsselt: prüfen, ob sie sich mit dem `PORTAL_SCHLUESSEL` dieses Portals entschlüsseln lassen, sonst Abbruch. Klartext wird übernommen.
 4. Sicherheitskopie, dann in **einer** Transaktion Modul-Schema (`ruecksichern`) und Einträge der Basis (`zusatz`).
 
 | Tabelle in `core` | Zeilen des Moduls |
