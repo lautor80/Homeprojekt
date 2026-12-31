@@ -1,9 +1,10 @@
 import { Button, Link, MessageStrip, Title } from '@ui5/webcomponents-react';
 import { dat, eur } from '../../util';
+import { BelegLinks } from './BelegLinks';
 import { MONATE, type Monat, type Reiter } from './typen';
 
 /** Reiter „Monat“: Abrechnung mit der Wirtin mit Herkunft je Zeile, daneben SumUp im Monat und die Barkasse */
-export function MonatSicht({ m, gehe }: { m: Monat; gehe: (r: Reiter) => void }) {
+export function MonatSicht({ m, gehe, busy, oeffnen, berechnen }: { m: Monat; gehe: (r: Reiter) => void; busy: boolean; oeffnen: (dok: string) => void; /** fehlt ohne Pflegerecht */ berechnen?: (jahre: number[]) => void }) {
   const s = m.sumup;
   const ungebucht = s ? Math.round((s.summe - s.gebucht) * 100) / 100 : 0;
   const klaer = s ? s.nurSumup.anzahl + s.nurPortal.anzahl : 0;
@@ -12,8 +13,10 @@ export function MonatSicht({ m, gehe }: { m: Monat; gehe: (r: Reiter) => void })
     <>
     {!!m.vorjahrFehlt && (
       <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-        Der Vortrag aus {m.jahr - 1} passt nicht zu FI: Die Forderungsliste {m.jahr - 1} weicht bei den Einzahlungen um {eur(Math.abs(m.vorjahrFehlt))} von Konto {m.konto} ab.
-        Prüfe die Buchungen und rechne {m.jahr - 1} in der bisherigen Ansicht mit „Ab Januar berechnen“ neu.
+        Der Vortrag aus {m.jahr - 1} passt nicht zu FI: Die Forderungsliste {m.jahr - 1} weicht bei den Einzahlungen um {eur(Math.abs(m.vorjahrFehlt))} von Konto {m.konto} ab.{' '}
+        {berechnen ? <>Prüfe die Buchungen und berechne dann beide Jahre neu.
+          <div style={{ marginTop: '0.5rem' }}><Button disabled={busy} icon="simulate" onClick={() => berechnen([m.jahr - 1, m.jahr])}>{`${m.jahr - 1} und ${m.jahr} neu berechnen`}</Button></div></>
+          : 'Bitte jemanden mit Pflegerecht, die Forderungsliste neu zu berechnen.'}
       </MessageStrip>
     )}
     <div className="portal-chn__teilung">
@@ -36,7 +39,7 @@ export function MonatSicht({ m, gehe }: { m: Monat; gehe: (r: Reiter) => void })
               <tr className="portal-chn__summe"><th scope="row">Offen aus {MONATE[m.monat - 1]}</th><td>{eur(m.offenMonat)}</td><td /></tr>
               <tr><th scope="row">Vortrag</th><td>{eur(m.vortrag)}</td><td>offener Posten bis Ende {m.monat === 1 ? `${m.jahr - 1}` : MONATE[m.monat - 2]}</td></tr>
               <tr className="portal-chn__ende"><th scope="row">{m.offen < -0.004 ? `Offen zugunsten ${m.wirt}` : 'Offen zugunsten Verein'}</th><td>{eur(Math.abs(m.offen))}</td>
-                <td>{s && ungebucht > 0.004 ? `noch nicht gebucht: ${eur(ungebucht)} Karte` : ''}{m.abgelegt ? `${s && ungebucht > 0.004 ? ' · ' : ''}abgelegt als Dokument ${m.abgelegt}` : ''}</td></tr>
+                <td>{s && ungebucht > 0.004 ? `noch nicht gebucht: ${eur(ungebucht)} Karte` : ''}{m.abgelegt ? <>{s && ungebucht > 0.004 ? ' · ' : ''}abgelegt als Dokument <BelegLinks doks={[m.abgelegt]} oeffnen={oeffnen} /></> : ''}</td></tr>
             </tbody>
           </table>
         </div>

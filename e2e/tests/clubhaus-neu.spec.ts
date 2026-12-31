@@ -24,9 +24,9 @@ const geldeingang = {
   karten: [karte('t2', '2027-05-29', 24.5, { ausgezahlt: null, gebuehr: null, internenr: null }), karte('t3', '2027-05-24', 31, { internenr: '0000036690' }), karte('t4', '2027-05-23', 12.5, { internenr: '0000036689' })],
   auszahlungen: [{ tag: '2027-05-26', anzahl: 2, brutto: 43.5, gebuehr: 0.68, internenr: '0000036698' }],
   bar: [{ id: 7, datum: '2027-05-30', abgabe: 280, differenz: 0, bestaetigt_von: null, bestaetigt_am: null }],
-  buchungen: [{ datum: '2027-05-24', text: 'TCO-KL-000412 Kartenzahlung Theke', betrag: 31, gkonto: '1360', internenr: '0000036690', bar: false, sumup: true },
-    { datum: '2027-05-23', text: 'TCO-KL-000411 Kartenzahlung Theke', betrag: 12.5, gkonto: '1360', internenr: '0000036689', bar: false, sumup: true },
-    { datum: '2027-05-16', text: 'Einzahlung Wirtin', betrag: 320, gkonto: '1000', internenr: '0000036588', bar: true, sumup: false }],
+  buchungen: [{ datum: '2027-05-24', text: 'TCO-KL-000412 Kartenzahlung Theke', betrag: 31, gkonto: '1360', internenr: '0000036690', bar: false, sumup: true, belege: [] },
+    { datum: '2027-05-23', text: 'TCO-KL-000411 Kartenzahlung Theke', betrag: 12.5, gkonto: '1360', internenr: '0000036689', bar: false, sumup: true, belege: [] },
+    { datum: '2027-05-16', text: 'Einzahlung Wirtin', betrag: 320, gkonto: '1000', internenr: '0000036588', bar: true, sumup: false, belege: ['3402'] }],
 };
 const rechnung = (rgnr: string, datum: string, brutto: number, mehr: object = {}) => ({ rgnr, datum, brutto, positionen: 5, belege: ['3348'], pruefen: false, vk: 612, hinweis: '', bezahlt: { datum: '2027-05-21', internenr: '0000036612' }, ...mehr });
 
@@ -90,6 +90,50 @@ test('Monat: Abrechnung mit Herkunft, SumUp und Barkasse; Aufgabe führt in den 
   await expect(page.locator('section[aria-label="Auszahlungen von SumUp"]')).toContainText('0000036698');
   await expect(page.locator('section[aria-label="Kassenabgaben"] ui5-button', { hasText: 'Erhalten' })).toBeVisible();
   await page.screenshot({ path: 'test-results/clubhaus-neu-geldeingang.png', fullPage: true });
+});
+
+test('Neu berechnen: Hinweis zum Vortrag rechnet beide Jahre, der Knopf im Kopf das angezeigte', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await vorbereiten(page);
+  const jahre: { jahr: number; monat: number }[] = [];
+  await page.route(`${C}/monat*`, (r) => r.fulfill({ json: { ...monat, vorjahrFehlt: jahre.length ? 0 : 120 } }));
+  await page.route(`${C}/berechnen`, (r) => { jahre.push(r.request().postDataJSON()); return r.fulfill({ json: { text: 'ok' } }); });
+  await ansicht(page, 'neu');
+  await page.goto('/tco/clubhaus');
+  const hinweis = page.locator('ui5-message-strip', { hasText: 'Der Vortrag aus 2026 passt nicht zu FI' });
+  await expect(hinweis).toBeVisible({ timeout: 20_000 });
+  await page.screenshot({ path: 'test-results/clubhaus-neu-berechnen.png' });
+  await hinweis.locator('ui5-button', { hasText: '2026 und 2027 neu berechnen' }).click();
+  await expect(hinweis).toHaveCount(0);
+  expect(jahre).toEqual([{ jahr: 2026, monat: 1 }, { jahr: 2027, monat: 1 }]);
+  await page.locator('ui5-button:visible', { hasText: /^Neu berechnen$/ }).first().click();
+  await expect.poll(() => jahre.length).toBe(3);
+  expect(jahre[2].monat).toBe(1);
+});
+
+test('Belege aus Paperless öffnen sich aus Monat, Geldeingang und Einkauf', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await vorbereiten(page);
+  await page.route(`${C}/monat*`, (r) => r.fulfill({ json: { ...monat, abgelegt: 3399 } }));
+  await ansicht(page, 'neu');
+  const pruefen = async (nr: string) => {
+    const geholt = page.waitForRequest((r) => r.url().endsWith(`/clubhaus/belege/${nr}/pdf`));
+    await page.locator('ui5-link:visible', { hasText: nr }).first().click();
+    await geholt;
+    const dialog = page.locator('ui5-dialog[open]');
+    await expect(dialog).toHaveCount(1); // die Zeile darunter öffnet nicht zusätzlich die Rechnung
+    await expect(dialog).toHaveAttribute('header-text', `Paperless-Dokument ${nr}`);
+    await dialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  await page.goto('/tco/clubhaus');
+  await expect(page.locator('.portal-chn__tab')).toContainText('abgelegt als Dokument', { timeout: 20_000 });
+  await pruefen('3399');
+  await page.goto('/tco/clubhaus?reiter=geldeingang');
+  await pruefen('3402');
+  await page.goto('/tco/clubhaus?reiter=einkauf');
+  await pruefen('3348');
+  await pruefen('3361');
 });
 
 test('Einkauf: Filter, Lieferant aus Paperless, Beleg ohne Rechnung; „Geprüft, nächste“ sichert', async ({ page }) => {

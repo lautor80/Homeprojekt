@@ -45,6 +45,9 @@ Auf Wunsch von Torsten nach der Umsetzung von einem zweiten Agenten geprüft. Be
 - **Verknüpfung erst mit dem nächsten Abholen:** Sind beim Buchen die Auszahlungsdaten von SumUp noch nicht abgeholt, bleibt der Beleg bis zum nächsten Lauf von „SumUp-Zahlungen abholen“ (stündlich) unverknüpft. Er zählt trotzdem im richtigen Monat, steht so lange aber unter „Übrige Buchungen“ statt unter „Karte“.
 - **Kartenanteil:** Als Karte gilt die ganze Summe des Belegs auf dem Konto „Einzahlungen“ – auch ein Online-Ausgleich, falls das Verrechnungskonto SumUp fehlt.
 
+- **Neu berechnen (31.12.2026, Wunsch Torsten):** Knopf im Kopf (Reiter Monat und Geldeingang, `tco.clubhaus:edit`) schreibt `tco.forderungen` des angezeigten Jahres ab Januar neu (`POST /clubhaus/berechnen`). Weicht das Vorjahr von FI ab (`vorjahrFehlt`), berechnet der Knopf im Hinweis Vorjahr und Jahr nacheinander.
+- **Belege öffnen (31.12.2026, Wunsch Torsten):** Paperless-Nummern sind Links (`BelegLinks.tsx`) und öffnen den `PdfDialog` über `GET /clubhaus/belege/:doknr/pdf`: abgelegte Abrechnung (Monat), Belege der FI-Buchungen (Geldeingang, `buchungen[].belege` aus `tco.fipapermap`), Rechnungen und nicht angelegte Belege (Einkauf).
+
 ## Bewusst nicht umgesetzt
 
 - **Klärfälle erledigen** im Geldeingang: Die Zeilen führen zur Theke, ins Verzehrbuch und in die App Zahlungen; eigene Aktionen (Thekenbeleg nachtragen, „Kein Thekenumsatz“) gibt es noch nicht.

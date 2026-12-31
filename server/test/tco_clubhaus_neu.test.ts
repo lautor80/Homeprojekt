@@ -103,6 +103,11 @@ test('Bargeld zählt direkt mit der Buchung über die Kasse', async () => {
   const m = await monat(2027, 3);
   assert.deepEqual([m.eingang.gesamt, m.eingang.bar, m.eingang.karte], [120, 120, 0]);
   assert.equal(m.offen, Math.round((vorher - 120) * 100) / 100);
+  // zugeordnete Paperless-Dokumente der Buchung kommen mit, damit die Seite sie direkt öffnen kann
+  const [b] = (await call('GET', `${CH}/geldeingang?jahr=2027&monat=3`)).body.buchungen;
+  assert.deepEqual(b.belege, []);
+  await sql`insert into tco.fipapermap (internenr, konto, doknr) values (${b.internenr}, '', '0000003402')`;
+  assert.deepEqual((await call('GET', `${CH}/geldeingang?jahr=2027&monat=3`)).body.buchungen[0].belege, ['3402']);
 });
 
 test('Storno des FI-Belegs löst die Verknüpfung, die Gutschrift zählt nicht mehr; erneut buchen verknüpft wieder', async () => {

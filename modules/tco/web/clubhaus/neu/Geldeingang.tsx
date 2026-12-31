@@ -7,6 +7,7 @@ import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../../util';
+import { BelegLinks } from './BelegLinks';
 import { CHN, MONATE, type Abgabe, type GeldeingangDaten, type Karte } from './typen';
 
 type Filter = 'alle' | 'offen';
@@ -17,7 +18,7 @@ const uhr = (ts: string | null) => (ts ? new Date(ts).toLocaleTimeString('de-DE'
  * Reiter „Geldeingang“: die Kartenzahlungen der Theke nach Zahltag mit FI-Beleg,
  * Klärfälle, die Sammelgutschriften von SumUp, Kassenabgaben und die Buchungen auf dem Konto „Einzahlungen“. Gebucht wird in den FI-Belegen.
  */
-export function Geldeingang({ jahr, monat, stand, onGeaendert }: { jahr: number; monat: number; stand: number; onGeaendert: () => void }) {
+export function Geldeingang({ jahr, monat, stand, oeffnen, onGeaendert }: { jahr: number; monat: number; stand: number; oeffnen: (dok: string) => void; onGeaendert: () => void }) {
   const can = useCan();
   const [d, setD] = useState<GeldeingangDaten | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +65,7 @@ export function Geldeingang({ jahr, monat, stand, onGeaendert }: { jahr: number;
     { Header: 'Weg', id: 'weg', minWidth: 220, accessor: (b: Record<string, any>) => (b.sumup ? 'Karte (SumUp)' : b.bar ? 'Bar über die Kasse'
       : /sumup/i.test(b.text) ? 'SumUp-Gutschrift ohne Auszahlungsdaten' : 'Bank') },
     { Header: 'FI-Beleg', accessor: 'internenr', width: 130, Cell: ({ value }: Cell) => fiLink(value) },
+    { Header: 'Beleg', id: 'dok', width: 110, accessor: (b: Record<string, any>) => b.belege.join(', '), Cell: ({ row }: Cell) => <BelegLinks doks={row.original.belege} oeffnen={oeffnen} /> },
   ];
   const abgabeSpalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'Abschluss', accessor: 'datum', width: 130, Cell: ({ value }: Cell) => dat(value) },

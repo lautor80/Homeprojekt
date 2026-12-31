@@ -497,8 +497,14 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
         .map((b) => ({ id: b.id, datum: b.datum, abgabe: b.abgabe, differenz: b.differenz, bestaetigt_von: b.bestaetigt_von, bestaetigt_am: b.bestaetigt_am }))
       : null;
     const sumupBelege = new Set((await DB`select distinct b.internenr from tco.fibuchungen b where b.jahr = ${q.jahr} and b.monat = ${q.monat} and ${IST_KARTE(DB)}`).map((x) => x.internenr as string));
-    const buchungen = (await einzahlungenLesen(DB, v, q.jahr, q.monat)).filter((b) => b.datum >= von)
-      .map((b) => ({ ...b, sumup: sumupBelege.has(b.internenr) }));
+    const zeilen = (await einzahlungenLesen(DB, v, q.jahr, q.monat)).filter((b) => b.datum >= von);
+    const doks = new Map<string, string[]>();
+    if (zeilen.length) {
+      for (const x of await DB`select distinct internenr, ltrim(doknr, '0') as doknr from tco.fipapermap where internenr in ${DB(zeilen.map((b) => b.internenr))} order by 1, 2`) {
+        doks.set(x.internenr, [...(doks.get(x.internenr) ?? []), x.doknr]);
+      }
+    }
+    const buchungen = zeilen.map((b) => ({ ...b, sumup: sumupBelege.has(b.internenr), belege: doks.get(b.internenr) ?? [] }));
     return { jahr: q.jahr, monat: q.monat, konto: chCfg(v).konto_einnahmen, hinweis, karten, klaeren, auszahlungen, bar, buchungen };
   });
 

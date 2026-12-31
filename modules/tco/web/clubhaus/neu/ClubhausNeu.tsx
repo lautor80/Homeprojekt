@@ -49,6 +49,8 @@ export function ClubhausNeu({ auswertung }: { auswertung: ReactNode }) {
   const [stand, setStand] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pdf, setPdf] = useState(false);
+  /** Paperless-Dokument in der Vorschau */
+  const [beleg, setBeleg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -65,6 +67,14 @@ export function ClubhausNeu({ auswertung }: { auswertung: ReactNode }) {
   async function drucken() {
     setBusy(true); setError(null);
     try { if (edit) await api.post(`${CHN}/berechnen`, { jahr, monat: 1 }); setPdf(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  /** Forderungsliste der Jahre ab Januar neu schreiben, ältestes zuerst: der Vortrag der Folgejahre zieht mit */
+  async function berechnen(jahre: number[]) {
+    setBusy(true); setError(null);
+    try {
+      for (const j of jahre) await api.post(`${CHN}/berechnen`, { jahr: j, monat: 1 });
+      toast(`Forderungsliste ${jahre.join(' und ')} neu berechnet.`, 5000);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); neu(); }
   }
   async function ablegen() {
     setBusy(true);
@@ -87,6 +97,7 @@ export function ClubhausNeu({ auswertung }: { auswertung: ReactNode }) {
     <AppPage title="Clubhaus" subtitle="Abrechnung mit der Wirtin, Geldeingang, Einkauf und Verzehr"
              actions={<>
                {mitMonat && <Button icon="print" disabled={busy} onClick={drucken}>Drucken</Button>}
+               {mitMonat && edit && <Button icon="simulate" disabled={busy} tooltip={`Forderungsliste ${jahr} ab Januar mit den heutigen Buchungen in FI neu berechnen`} onClick={() => berechnen([jahr])}>Neu berechnen</Button>}
                {edit && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Clubhaus und Verzehr → Clubhaus)"
                                 onClick={() => { window.location.assign(einstellungLink('tco', 'clubhaus')); }} />}
                <ClubhausAnsichtKnopf nach="bisher" />
@@ -116,12 +127,13 @@ export function ClubhausNeu({ auswertung }: { auswertung: ReactNode }) {
           {m && mitMonat && <span className="portal-chn__stand"><span className="portal-chn__leise portal-chn__klein">{m.offen < -0.004 ? `Offen zugunsten ${m.wirt}` : 'Offen zugunsten Verein'}</span>
             <b className="portal-chn__zahl">{eur(Math.abs(m.offen))}</b></span>}
         </div>
-        {reiter === 'monat' && (m ? <MonatSicht m={m} gehe={gehe} /> : !error && <Text>Lädt …</Text>)}
-        {reiter === 'geldeingang' && <Geldeingang jahr={jahr} monat={monat} stand={stand} onGeaendert={neu} />}
-        {reiter === 'einkauf' && <Einkauf key={`${jahr}-${einkaufStart}`} jahr={jahr} edit={edit} start={einkaufStart} onGeaendert={neu} />}
+        {reiter === 'monat' && (m ? <MonatSicht m={m} gehe={gehe} busy={busy} oeffnen={setBeleg} berechnen={edit ? berechnen : undefined} /> : !error && <Text>Lädt …</Text>)}
+        {reiter === 'geldeingang' && <Geldeingang jahr={jahr} monat={monat} stand={stand} oeffnen={setBeleg} onGeaendert={neu} />}
+        {reiter === 'einkauf' && <Einkauf key={`${jahr}-${einkaufStart}`} jahr={jahr} edit={edit} start={einkaufStart} oeffnen={setBeleg} onGeaendert={neu} />}
         {reiter === 'verzehr' && <Eingebettet><Verzehrbuch /></Eingebettet>}
         {reiter === 'auswertung' && auswertung}
       </div>
+      <PdfDialog url={beleg ? `${CHN}/belege/${beleg}/pdf` : null} title={`Paperless-Dokument ${beleg ?? ''}`} filename={`Beleg_${beleg ?? ''}.pdf`} onClose={() => setBeleg(null)} />
       <PdfDialog url={pdf ? `${CHN}/pdf?jahr=${jahr}&monat=${monat}` : null} title={`Clubhausabrechnung bis ${MONATE[monat - 1]} ${jahr}`}
                  filename={`Clubhausabrechnung_${jahr}_${String(monat).padStart(2, '0')}.pdf`} onClose={() => setPdf(false)}
                  actions={edit && <Button design="Emphasized" icon="upload-to-cloud" loading={busy} onClick={ablegen}>In Paperless ablegen</Button>} />
