@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 42 | 10 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 43 | 10 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 31.12.2026 · KW 53 · 42 Änderungen
+28.12.2026 – 31.12.2026 · KW 53 · 43 Änderungen
 
-Schwerpunkte: TC Oberthal 36 · Euroflex 5 · Portalbasis 1
+Schwerpunkte: TC Oberthal 36 · Euroflex 6 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -77,6 +77,7 @@ Schwerpunkte: TC Oberthal 36 · Euroflex 5 · Portalbasis 1
 - 30.12.2026 [#1090](https://github.com/lautor80/Homeprojekt/pull/1090) docs(euroflex): Handbuch und Unterlagen auf den Stand vom 30.12. bringen
 - 30.12.2026 [#1093](https://github.com/lautor80/Homeprojekt/pull/1093) docs(euroflex): Handbuchkapitel „Portal aktualisieren (Portainer)“ mit Bildern (#1091)
 - 31.12.2026 [#1104](https://github.com/lautor80/Homeprojekt/pull/1104) Euroflex: Frachtführer am Lade- und Entladetag um 11:30 an ein Update erinnern
+- 31.12.2026 [#1107](https://github.com/lautor80/Homeprojekt/pull/1107) Euroflex: Frachtführer antworten per Link oder Formular auf die Erinnerung
 
 ### Portalbasis
 
