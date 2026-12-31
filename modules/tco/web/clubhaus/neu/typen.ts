@@ -24,7 +24,7 @@ export interface Karte {
 }
 export interface Auszahlung { tag: string; anzahl: number; brutto: number; gebuehr: number; internenr: string | null }
 export interface Abgabe { id: number; datum: string; abgabe: number; differenz: number; bestaetigt_von: string | null; bestaetigt_am: string | null }
-export interface Buchung { datum: string; text: string; betrag: number; gkonto: string; internenr: string; bar: boolean; sumup: boolean }
+export interface Buchung { datum: string; text: string; betrag: number; gkonto: string; internenr: string; bar: boolean; sumup: boolean; /** zugeordnete Paperless-Dokumente */ belege: string[] }
 export interface GeldeingangDaten {
   jahr: number; monat: number; konto: string; hinweis: string | null;
   /** Kartenzahlungen des Monats nach Zahltag; klaeren: Klärfälle nach dem Tag der Zahlung */

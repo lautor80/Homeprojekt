@@ -40,14 +40,20 @@ Die Felder oben zählen **Kartenzahlungen zu klären** (letzte 60 Tage), **Getr�
 
 ### Monat
 
-Mit den Pfeilen wählst du den Monat. Die Seite rechnet bei jedem Öffnen neu; **Berechnen** brauchst du hier nicht. Die Forderung entsteht wie bisher aus dem Verkaufswert der eingekauften Getränke abzüglich Reinigung und Provision. Darunter steht der Geldeingang getrennt nach **Karte am SumUp-Leser** und **Bar eingezahlt**.
+![Reiter „Monat“ mit „Neu berechnen“ im Kopf und dem Hinweis zum Vortrag (Testdaten)](bilder/clubhaus-monat.png)
+
+Mit den Pfeilen wählst du den Monat. Forderung und Geldeingang des Monats rechnet die Seite bei jedem Öffnen neu. Der **Vortrag** kommt aus der gespeicherten Forderungsliste, dafür gibt es **Neu berechnen**. Die Forderung entsteht wie bisher aus dem Verkaufswert der eingekauften Getränke abzüglich Reinigung und Provision. Darunter steht der Geldeingang getrennt nach **Karte am SumUp-Leser** und **Bar eingezahlt**.
 
 - **Bar** zählt direkt, sobald die Einzahlung über die Kasse in den FI-Belegen gebucht ist.
 - **Karte** zählt am Tag der Zahlung, auch wenn SumUp noch nicht ausgezahlt hat. Eine Zahlung vom 30. Januar zählt im Januar. Das Portal bucht sie selbst, höchstens eine Stunde nach der Zahlung.
 - **Kartenzahlungen** zeigt, was im Monat bezahlt wurde, was SumUp davon schon ausgezahlt hat und was noch bei SumUp liegt.
 - **Bis Ende 2026** zählten Kartenzahlungen erst mit der Auszahlung. Was damals schon ausgezahlt war, bleibt in dem Monat, in dem es gebucht wurde.
 - Die SumUp-Gebühren trägt der Verein; der Wirtin wird der volle Betrag angerechnet.
+- **Neu berechnen** im Kopf schreibt die Forderungsliste des angezeigten Jahres ab Januar mit den heutigen Buchungen in FI neu; der Vortrag der Folgejahre zieht mit. Du brauchst dafür das Pflegerecht. Schon in Paperless abgelegte Listen bleiben unverändert.
+- Meldet die Seite **Der Vortrag passt nicht zu FI**, prüfe zuerst die Buchungen des Vorjahres. Der Knopf im Hinweis berechnet dann beide Jahre nacheinander.
 - **Drucken** schreibt die Forderungsliste fort und zeigt das PDF. Seite 1 ist die Abrechnung zum Unterschreiben, die Einzahlungsübersicht nach Bar, Karte und Überweisung beginnt immer auf Seite 2. Dort legst du sie mit **In Paperless ablegen** ab. Drucken allein legt nichts ab. In Paperless heißt das Dokument „Clubhausabrechnung 2026_12“ und trägt als Datum den letzten Tag des Monats, auch wenn du erst im Folgemonat ablegst. Legst du denselben Monat noch einmal ab, entsteht eine neue Version.
+
+**Belege ansehen:** Dokumentnummern aus Paperless sind in allen Reitern Links. Ein Klick öffnet den Beleg in der Vorschau: im Reiter **Monat** die abgelegte Abrechnung, im **Geldeingang** die Belege der FI-Buchungen, im **Einkauf** die Rechnung des Lieferanten.
 
 ### Geldeingang
 
@@ -56,6 +62,8 @@ Mit den Pfeilen wählst du den Monat. Die Seite rechnet bei jedem Öffnen neu; *
 Hier stehen die Kartenzahlungen des gewählten Monats mit dem Tag der Zahlung, dem Tag der Auszahlung (oder **noch bei SumUp**) und dem FI-Beleg. Steht dort **noch nicht gebucht**, wähle in **Onlinezahlungen** den Knopf **Von SumUp abholen**. Zahlungen über einen Zahlungslink bucht das Portal nicht von selbst, sie sind zuerst zu klären. Unter **Zu klären** stehen Zahlungen, bei denen SumUp und Theke nicht zusammenpassen, mit dem Weg zur Theke, ins Verzehrbuch und in die App Onlinezahlungen. Bei einem Kassenabschluss bestätigst du mit **Erhalten** die Abgabe. Gebucht wird weiterhin in den [FI-Belegen](kapitel:tco-fi-belege).
 
 ### Einkauf
+
+![Reiter „Einkauf“: Rechnungen der Lieferanten mit Stand, Beleg und Zahlung, darunter Belege ohne Rechnung (Testdaten)](bilder/clubhaus-einkauf.png)
 
 1. **Zu prüfen** zeigt die Rechnungen, die aus Belegen angelegt wurden. Klicke eine an.
 2. Rechts neben den Positionen steht der Beleg. Vergleiche, ordne offene Zeilen zu und wähle **Geprüft, nächste**. Das Portal sichert und öffnet die nächste Rechnung.
@@ -172,7 +180,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** **In Paperless ablegen** speichert die Forderungsliste bis zum gewählten Monat als Dokument, mit dem letzten Tag dieses Monats als Datum. Nochmaliges Ablegen ergibt eine neue Version.
 
 ### Forderungsliste neu berechnen
-- **So geht es:** Reiter **Forderungsliste** → Monat in der Liste anklicken → **Ab … berechnen**. Meldet das Portal, dass die Liste eines Jahres von FI abweicht: Buchungen prüfen, oben dieses Jahr wählen, **Januar** anklicken und **Ab Januar berechnen**.
+- **So geht es:** Neue Ansicht: **Neu berechnen** im Kopf. Bisherige Ansicht: Reiter **Forderungsliste** → Monat in der Liste anklicken → **Ab … berechnen**. Meldet das Portal, dass die Liste eines Jahres von FI abweicht: Buchungen prüfen, oben dieses Jahr wählen, **Januar** anklicken und **Ab Januar berechnen**.
 - **Wer darf:** wie oben.
 - **Danach:** Einzahlungen, die nach dem letzten Berechnen in FI gebucht wurden, stehen in der Liste. Ändert sich der Endstand des Jahres, ändert sich auch der Vortrag der Folgejahre. Schon in Paperless abgelegte Listen bleiben, wie sie sind; lege sie bei Bedarf neu ab.
 
@@ -237,7 +245,7 @@ Ansehen braucht *Verzehrbuch anzeigen*, alles Ändern *Verzehr verwalten …*.
 | Problem | Lösung |
 | --- | --- |
 | Ein Beleg wird nicht angelegt. | Gutschriften, Lieferscheine und Belege ohne Auftragsnummer werden ausgelassen. Der Grund steht in der Meldung. |
-| Hinweis „Der Vortrag passt nicht zu FI“ | In der Forderungsliste des Vorjahres fehlen Einzahlungen. Rechne das Jahr in der bisherigen Ansicht ab Januar neu. |
+| Hinweis „Der Vortrag passt nicht zu FI“ | In der Forderungsliste des Vorjahres fehlen Einzahlungen. Prüfe die Buchungen und klicke in der neuen Ansicht im Hinweis auf **… neu berechnen**; in der bisherigen Ansicht rechnest du das Vorjahr ab Januar neu. |
 | Der Einkaufswert ist zu hoch. | Der **EK-Preis** ist netto, das Portal schlägt die Mehrwertsteuer auf. Rechne Preise vom Kassenbon (z. B. Supermarkt) vorher auf netto um: Bruttopreis ÷ 1,19. |
 | Die Menge stimmt nicht. | Prüfe das Gebinde, etwa Flaschen je Kiste, an der gemerkten Zuordnung. |
 | **Sammelabrechnungen erzeugen** ist grau. | Der Monat ist noch nicht vorbei, oder niemand ist angehakt. |

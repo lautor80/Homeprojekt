@@ -6,6 +6,7 @@ import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { toast } from '@core/toast';
 import { dat, eur } from '../../util';
 import { RechnungDialog } from '../RechnungDialog';
+import { BelegLinks } from './BelegLinks';
 import { CHN, MONATE, einkaufFiltern, naechstePruefung, type EinkaufFilter, type NichtAngelegt, type Rechnung } from './typen';
 
 interface Daten { jahr: number; paperless: boolean; rechnungen: Rechnung[] }
@@ -16,7 +17,7 @@ interface Pl { lieferant: Record<string, string>; nichtAngelegt: NichtAngelegt[]
  * Zahlstand aus FI; Getränkebelege, die nicht angelegt wurden, bleiben mit Grund sichtbar. Geprüft wird im Rechnungsdialog mit
  * dem Beleg daneben; „Geprüft, nächste“ öffnet die nächste zu prüfende Rechnung.
  */
-export function Einkauf({ jahr, edit, start, onGeaendert }: { jahr: number; edit: boolean; start: EinkaufFilter; onGeaendert: () => void }) {
+export function Einkauf({ jahr, edit, start, oeffnen, onGeaendert }: { jahr: number; edit: boolean; start: EinkaufFilter; oeffnen: (dok: string) => void; onGeaendert: () => void }) {
   const [d, setD] = useState<Daten | null>(null);
   const [pl, setPl] = useState<Pl | null>(null);
   const [plFehler, setPlFehler] = useState<string | null>(null);
@@ -54,12 +55,13 @@ export function Einkauf({ jahr, edit, start, onGeaendert }: { jahr: number; edit
     { Header: 'Brutto', accessor: 'brutto', width: 120, hAlign: 'End', Cell: ({ value }: Cell) => <span className="portal-chn__zahl">{eur(value)}</span> },
     { Header: 'Verkaufswert', accessor: 'vk', width: 130, hAlign: 'End', Cell: ({ row, value }: Cell) => <span className="portal-chn__zahl" title={`zählt für die Forderung im ${MONATE[Number(row.original.datum.slice(5, 7)) - 1]}`}>{eur(value)}</span> },
     { Header: 'Stand', id: 'stand', minWidth: 220, accessor: (r: Record<string, any>) => (r.pruefen ? 'zu prüfen' : r.belege.length ? 'geprüft' : 'ohne Beleg'),
-      Cell: ({ row }: Cell) => { const r = row.original as Rechnung; return r.pruefen ? <span className="portal-chn__marke" title={r.hinweis}>zu prüfen{r.hinweis && r.hinweis !== 'aus dem Beleg angelegt' ? `: ${r.hinweis}` : ''}</span> : r.belege.length ? `geprüft · Beleg ${r.belege.join(', ')}` : <span className="portal-chn__marke">ohne Beleg</span>; } },
+      Cell: ({ row }: Cell) => { const r = row.original as Rechnung; return r.pruefen ? <span className="portal-chn__marke" title={r.hinweis}>zu prüfen{r.hinweis && r.hinweis !== 'aus dem Beleg angelegt' ? `: ${r.hinweis}` : ''}</span> : r.belege.length ? 'geprüft' : <span className="portal-chn__marke">ohne Beleg</span>; } },
+    { Header: 'Beleg', id: 'beleg', width: 110, accessor: (r: Record<string, any>) => r.belege.join(', '), Cell: ({ row }: Cell) => <BelegLinks doks={row.original.belege} oeffnen={oeffnen} /> },
     { Header: 'Bezahlt', id: 'bezahlt', width: 190, accessor: (r: Record<string, any>) => r.bezahlt?.datum ?? '',
       Cell: ({ row }: Cell) => { const r = row.original as Rechnung; return r.bezahlt ? <span>{dat(r.bezahlt.datum)} · <Link href={`/tco/fi?buchung=${r.bezahlt.internenr}`} onClick={(e) => e.stopPropagation()}>{r.bezahlt.internenr}</Link></span> : <span className="portal-chn__leise">noch nicht gebucht</span>; } },
   ];
   const offenSpalten: AnalyticalTableColumnDefinition[] = [
-    { Header: 'Dokument', accessor: 'doknr', width: 110 },
+    { Header: 'Dokument', accessor: 'doknr', width: 110, Cell: ({ value }: Cell) => <BelegLinks doks={[value]} oeffnen={oeffnen} /> },
     { Header: 'Titel', accessor: 'titel', minWidth: 200 },
     { Header: 'Lieferant', accessor: 'lieferant', minWidth: 140 },
     { Header: 'Datum', accessor: 'datum', width: 110, Cell: ({ value }: Cell) => (value ? dat(value) : '–') },
