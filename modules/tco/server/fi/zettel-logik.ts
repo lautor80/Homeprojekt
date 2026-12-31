@@ -48,7 +48,8 @@ export interface Abrechnung {
 export const LEERE_ABRECHNUNG: Abrechnung = { positionen: [], summenzettel: [], unterpositionen: [], widersprueche: [], rueckfragen: [] };
 
 /** Bankeinzahlung: `nr` = schon gebucht (FI-Beleg), null = wird mitgebucht */
-export interface Einzahlung { betrag: number; nr: string | null; datum: string | null }
+/** `nr` = interne Nummer der schon gebuchten Einzahlung, `beleg` = ihre FI-Belegnummer für die Anzeige */
+export interface Einzahlung { betrag: number; nr: string | null; beleg?: string | null; datum: string | null }
 export interface Eingaben {
   /** wer abrechnet, für Notiz und PDF; darf leer sein */
   name: string;
@@ -308,7 +309,8 @@ export function buchungenBilden(a: Abrechnung, e: Eingaben, k: { einnahme: strin
 }
 
 const tag = (iso: string | null) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
-const nummer = (n: string) => String(Number(n));
+/** Beleg so nennen, wie ihn die FI-Belege zeigen: externe Belegnummer, ohne sie die interne */
+export const belegText = (beleg: string | null | undefined, intern: string) => (beleg ? `FI-Beleg ${beleg}` : `FI-Beleg intern ${Number(intern)}`);
 
 /** Notiz am Beleg und Kurzfazit im PDF, Aufbau nach Torstens Vorlage; leere Abschnitte entfallen */
 export function notizBilden(a: Abrechnung, e: Eingaben): string {
@@ -330,7 +332,7 @@ export function notizBilden(a: Abrechnung, e: Eingaben): string {
   ];
   if (korrigiert.length) teile.push(['Abgezogen/korrigiert:', ...korrigiert].join('\n'));
   if (e.bank) {
-    teile.push(`Bank: ${centEur(e.bank.betrag)}${e.bank.datum ? ` am ${tag(e.bank.datum)}` : ''} eingezahlt${e.bank.nr ? ` (FI-Beleg ${nummer(e.bank.nr)})` : ''}.${r.soll !== null ? ` Sollbestand der Kasse danach: ${centEur(r.soll)}.` : ''}`);
+    teile.push(`Bank: ${centEur(e.bank.betrag)}${e.bank.datum ? ` am ${tag(e.bank.datum)}` : ''} eingezahlt${e.bank.nr ? ` (${belegText(e.bank.beleg, e.bank.nr)})` : ''}.${r.soll !== null ? ` Sollbestand der Kasse danach: ${centEur(r.soll)}.` : ''}`);
   } else if (r.soll !== null) teile.push(`Sollbestand der Kasse danach: ${centEur(r.soll)}.`);
   const ohne = a.positionen.filter((p) => p.status !== 'doppelt' && (p.nachweis === 'keiner' || p.nachweis === 'teilweise'));
   if (ohne.length) teile.push(['Ohne Beleg:', ...ohne.map((p) => `- ${centEur(p.betrag - p.belegt || p.betrag)} ${was(p)}${p.nachweisText ? `: ${p.nachweisText}` : ''}`)].join('\n'));
