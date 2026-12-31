@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, CheckBox, FlexBox, Input, Label, MessageStrip, Option, Select, Text, Title } from '@ui5/webcomponents-react';
+import { Button, CheckBox, FlexBox, Input, Label, MessageStrip, Option, Select, Text, TimePicker, Title } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
@@ -43,7 +43,9 @@ interface Firmierung { name: string; ustid: string }
 interface ArtEinstellung { vorauswahl: boolean; modus: 'entwurf' | 'senden'; absender: string; bcc: string }
 /** Eingangsrechnungen der Unternehmer an DATEV (Dialog „Versenden…“, weitere Auftragsdateien); an leer = nicht angeboten */
 interface Datev { an: string; absender: string; modus: 'entwurf' | 'senden' }
-interface Einstellungen { eingang: Eingang; versand: Record<Art, ArtEinstellung>; datev?: Datev }
+/** Erinnerung an die Frachtführer am Lade- und Entladetag; ohne Absender ruht sie. Die Uhrzeit ist der Plan des Jobs „Frachtführer an Update erinnern“ */
+interface Erinnerung { laden: boolean; entladen: boolean; modus: 'entwurf' | 'senden'; absender: string }
+interface Einstellungen { eingang: Eingang; versand: Record<Art, ArtEinstellung>; datev?: Datev; erinnerung?: Erinnerung; erinnerungPlan?: { eingeplant: boolean; uhrzeit: string | null } }
 
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 const absenderOk = (l: string[] = []) => l.join(',').split(/[,;\s]+/).filter(Boolean).every((a) => /^([^\s@]*@)?[^\s@]+\.[^\s@]+$/.test(a));
@@ -66,6 +68,8 @@ export function MailWorkflowsTab() {
   const [speicher, setSpeicher] = useState<Speicher | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // nur eine hier geänderte Uhrzeit schreibt den Plan des Jobs
+  const [uhrzeitNeu, setUhrzeitNeu] = useState(false);
   const sperre = useSperre('MAILWORKFLOW', '1', true, { bezeichnung: 'Mail-Workflows Euroflex' });
   const ro = !sperre.eigen;
 
@@ -100,14 +104,19 @@ export function MailWorkflowsTab() {
   const datev: Datev = e.datev ?? { an: '', absender: '', modus: 'entwurf' };
   const setDatev = (x: Partial<Datev>) => setE({ ...e, datev: { ...datev, ...x } });
   const datevOk = (s: string) => !s.trim() || EMAIL_RE.test(s.trim());
-  const versandOk = datevOk(datev.an) && datevOk(datev.absender) && ARTEN.every(({ art: a }) => (!e.versand[a].absender?.trim() || EMAIL_RE.test(e.versand[a].absender.trim())) && adressenOk(e.versand[a].bcc ?? ''));
+  const erinnerung: Erinnerung = e.erinnerung ?? { laden: true, entladen: true, modus: 'entwurf', absender: '' };
+  const setErinnerung = (x: Partial<Erinnerung>) => setE({ ...e, erinnerung: { ...erinnerung, ...x } });
+  const plan = e.erinnerungPlan;
+  const versandOk = datevOk(erinnerung.absender) && datevOk(datev.an) && datevOk(datev.absender) && ARTEN.every(({ art: a }) => (!e.versand[a].absender?.trim() || EMAIL_RE.test(e.versand[a].absender.trim())) && adressenOk(e.versand[a].bcc ?? ''));
 
   async function speichern() {
     if (!e || !schwelleOk || !warnOk || !tageOk || !postfaecherOk || !firmierungenOk || !versandOk) return;
     setBusy(true); setError(null);
     try {
       const body: Einstellungen = { ...e, eingang: { ...e.eingang, schwelle: zahl(schwelle), speicherWarnungMb: zahl(warnMb), aufbewahrenTage: Number.isFinite(zahl(tage)) ? zahl(tage) : 90, aufbewahrenDauerhaft: dauerhaft, paperlessLoeschen } };
-      await api.put(`${T}/workflow-einstellungen`, body);
+      const { erinnerungPlan, ...rest } = body;
+      await api.put(`${T}/workflow-einstellungen`, { ...rest, ...(uhrzeitNeu && erinnerungPlan?.uhrzeit ? { erinnerungUhrzeit: erinnerungPlan.uhrzeit } : {}) });
+      setUhrzeitNeu(false);
       setE(body);
       toast('Einstellungen der Mail-Workflows gesichert');
       // „In Paperless abgelegte Dateien im Portal löschen“ sofort auf den Bestand anwenden (sonst erst mit der nächsten E-Mail)
@@ -351,6 +360,45 @@ export function MailWorkflowsTab() {
             : 'Die Funktion „Versand: Absender je Dokumentart und BCC“ ist aus (Administration → Funktionen) – alle E-Mails gehen aus dem Postfach des Benutzers und ohne BCC hinaus.'}
         </MessageStrip>
       </Section>
+
+      {funktion('transport.erinnerung') && (
+        <Section title="Erinnerung an Frachtführer">
+          <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.75rem' }}>
+            Jeder Frachtführer, der heute lädt oder entlädt, bekommt eine E-Mail mit der Bitte um ein kurzes Update – eine für alle seine Fahrten.
+            Wer schon „in Ordnung“ ist, wird nicht mehr gefragt. Den Text änderst du unter E-Mail-Texte.
+          </Text>
+          <FormGrid>
+            <FieldBox label="Erinnern">
+              <FlexBox wrap="Wrap" style={{ gap: '0 1rem' }}>
+                <CheckBox text="am Ladetag" checked={erinnerung.laden} readonly={ro} onChange={(x) => setErinnerung({ laden: x.target.checked })} />
+                <CheckBox text="am Entladetag" checked={erinnerung.entladen} readonly={ro} onChange={(x) => setErinnerung({ entladen: x.target.checked })} />
+              </FlexBox>
+            </FieldBox>
+            <FieldBox label="Uhrzeit">
+              {plan?.uhrzeit
+                ? <TimePicker formatPattern="HH:mm" value={plan.uhrzeit} readonly={ro} accessibleName="Uhrzeit der Erinnerung" style={{ width: '8rem' }}
+                              onChange={(x) => { if (x.detail.value && x.detail.valid) { setUhrzeitNeu(true); setE({ ...e, erinnerungPlan: { ...plan, uhrzeit: x.detail.value } }); } }} />
+                : <Text>laut Plan unter Administration → System → Jobs</Text>}
+            </FieldBox>
+            <FieldBox label="Modus">
+              <Select disabled={ro} accessibleName="Modus Erinnerung an Frachtführer"
+                      onChange={(x) => setErinnerung({ modus: ((x.detail.selectedOption as HTMLElement).dataset.k ?? 'entwurf') as Erinnerung['modus'] })}>
+                <Option data-k="entwurf" selected={erinnerung.modus === 'entwurf'}>Entwurf in Outlook</Option>
+                <Option data-k="senden" selected={erinnerung.modus === 'senden'}>Senden</Option>
+              </Select>
+            </FieldBox>
+            <FieldBox label="Absender-Postfach">
+              <Input style={{ width: '100%' }} type="Email" value={erinnerung.absender} readonly={ro} data-kein-autofill placeholder="dispo@firma.de"
+                     accessibleName="Absender-Postfach Erinnerung an Frachtführer" valueState={datevOk(erinnerung.absender) ? 'None' : 'Negative'} onInput={(x) => setErinnerung({ absender: x.target.value })} />
+            </FieldBox>
+          </FormGrid>
+          <MessageStrip hideCloseButton design={erinnerung.absender.trim() && plan?.eingeplant !== false ? 'Information' : 'Critical'} style={{ marginTop: '0.75rem' }}>
+            {!erinnerung.absender.trim() ? 'Noch nicht aktiv: Trage ein Absender-Postfach ein, dann geht die erste Erinnerung zur nächsten eingestellten Uhrzeit hinaus. '
+              : plan?.eingeplant === false ? 'Der Job „Frachtführer an Update erinnern“ ist ausgeplant (Administration → System → Jobs). ' : ''}
+            Antworten landen in diesem Postfach. „Senden“ greift nur, wenn die Funktion „Automatisch senden“ an ist{automatischSenden ? '.' : ' – sie ist zurzeit aus, es entstehen Entwürfe.'}
+          </MessageStrip>
+        </Section>
+      )}
 
       <FussLeiste endContent={<Button design="Emphasized" icon="save" disabled={ro || busy || !schwelleOk || !warnOk || !tageOk
         || !e.eingang.ordnerZugeordnet.trim() || !e.eingang.ordnerPruefen.trim() || !postfaecherOk || !firmierungenOk || !versandOk} onClick={speichern}>Sichern</Button>} />

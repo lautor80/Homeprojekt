@@ -9,13 +9,15 @@ interface Props {
   confirmText?: string;
   /** Begründung abfragen (Pflichtfeld) – z. B. für Löschen/Storno */
   askReason?: boolean;
+  /** Beschriftung des Textfelds (Vorgabe „Begründung“) */
+  reasonLabel?: string;
   danger?: boolean;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
 }
 
 /** Sicherheitsabfrage, optional mit Pflicht-Begründung für den Änderungsbeleg. */
-export function ConfirmDialog({ open, title, text, confirmText = 'OK', askReason, danger, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ open, title, text, confirmText = 'OK', askReason, reasonLabel = 'Begründung', danger, onConfirm, onCancel }: Props) {
   const [reason, setReason] = useState('');
   useEffect(() => { if (open) setReason(''); }, [open]);
   const disabled = !!askReason && !reason.trim();
@@ -45,7 +47,7 @@ export function ConfirmDialog({ open, title, text, confirmText = 'OK', askReason
         {text.split('\n\n').map((absatz, i) => <Text key={i}>{absatz}</Text>)}
         {askReason && (
           <>
-            <Label required>Begründung</Label>
+            <Label required>{reasonLabel}</Label>
             <TextArea rows={3} value={reason} onInput={(e) => setReason(e.target.value)} />
           </>
         )}

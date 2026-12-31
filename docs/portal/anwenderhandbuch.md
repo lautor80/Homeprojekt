@@ -124,7 +124,7 @@ Der Ausdruck trägt den Firmennamen aus Firma und Bank (`transport.firma`, sonst
 Deckblatts kommt vom Modul des ersten gedruckten Kapitels (`marke(modul)` in `server/src/routes/handbuch.ts`), ein Euroflex-Benutzer
 bekommt also nie das Vereinslayout.
 
-**Bilder** (92, alle mit erfundenen Firmen, Adressen und Beträgen, weil das Repository öffentlich ist): aufgenommen in einer
+**Bilder** (97, alle mit erfundenen Firmen, Adressen und Beträgen, weil das Repository öffentlich ist): aufgenommen in einer
 lokalen Testinstanz (`PORTAL_MODULES=transport`, Fenster 1760 px breit). Dazu gehören:
 
 - Firmen und Aufträge über die API angelegt (Muster GmbH, Holzbau Lindner, Baumarkt Nord …), Wertelisten per SQL.
@@ -137,7 +137,7 @@ lokalen Testinstanz (`PORTAL_MODULES=transport`, Fenster 1760 px breit). Dazu ge
   Ablageordner“.
 - Bilder als PNG mit 256 Farben, höchstens 1600 px breit.
 - Ändert sich der Kopf oder die Leiste der Auftragsliste, auch die Übersichtsbilder neu aufnehmen: `auftraege-liste`, `-spalten`,
-  `-auswahl`, `-monat`, `-baum`, `rechnung-liste`, `start-ablauf` (zuletzt 30.12.2026).
+  `-auswahl`, `-monat`, `-baum`, `-filter`, `rechnung-liste`, `start-ablauf` (zuletzt 31.12.2026).
 - Kapitel „Portal aktualisieren (Portainer)“ (`update-*.png`): eigener Test-Portainer, siehe [portal-aktualisieren.md](portal-aktualisieren.md).
 
 ## Prüfung

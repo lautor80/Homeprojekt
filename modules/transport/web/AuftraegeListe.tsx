@@ -36,6 +36,8 @@ import { eingangInOrdner, uebernahmeText } from './eingang/uebernahme';
 import { bereitZeilen, papiereText, type Papiere } from './bereit';
 import { FAHRT_FILTER, istFahrtId, mitFahrten, passtZumFahrtFilter, rechnungenStand, zeilenId, type FahrtFilter, type FahrtZeile } from './fahrten';
 import { FahrtHaken, FahrtStand } from './FahrtHaken';
+import { RUECKMELDUNG_FILTER, passtZurRueckmeldung, rueckmeldungenStand, type RueckmeldungArt, type RueckmeldungFilter } from './rueckmeldung';
+import { RueckmeldungFeld, RueckmeldungKarten, useRueckmeldung, type RueckmeldungSetzen } from './RueckmeldungFeld';
 import { MONATE_ALLE, imMonat, monatsAuswahl } from './monat';
 import './bereit.css';
 
@@ -55,6 +57,9 @@ const merk = {
   posteingang: 'ALL' as PosteingangFilter,
   // Filter „Unternehmerrechnung“ und aufgeklappte Aufträge mit mehreren Fahrten
   fahrtRechnung: 'ALL' as FahrtFilter,
+  // Filter „Rückmeldung“ der Frachtführer (Funktion transport.erinnerung) und das Geschäftsjahr davor
+  rueckmeldung: 'ALL' as RueckmeldungFilter,
+  jahrVorher: null as string | null,
   offeneFahrten: new Set<string>(),
   auswahl: new Set<string>(),
   // Tabellenansicht (Spalten, Filter, Sortierung) je Darstellung – Funktion transport.tabellen
@@ -136,6 +141,22 @@ function AbrechnungZelle({ r }: { r: ListRow }) {
 const FahrtKontext = createContext<{ offen: Set<string>; umschalten: (nr: string) => void; abhaken?: (nr: string, pos: number, da: boolean) => Promise<void> } | null>(null);
 /** Zeile der Liste: Auftrag oder – aufgeklappt darunter – eine seiner Fahrten */
 type Zeile = ListRow & { fahrt?: FahrtZeile };
+
+const RueckmeldungKontext = createContext<RueckmeldungSetzen | undefined>(undefined);
+/** Zelle „Rückmeldung Laden/Entladen“: Auswahl je Fahrt; beim Auftrag mit mehreren Fahrten der Stand */
+function RueckmeldungZelle({ r, art }: { r: Zeile; art: RueckmeldungArt }) {
+  const setzen = useContext(RueckmeldungKontext);
+  const l = r.rueckmeldungen;
+  if (!l) return null;
+  if (r.fahrtenListe && !r.fahrt) {
+    const s = rueckmeldungenStand(l, art);
+    return s ? <ObjectStatus state={s.problem ? 'Negative' : s.da === s.alle ? 'Positive' : 'Critical'}>{s.da} von {s.alle} in Ordnung</ObjectStatus> : null;
+  }
+  const f = l.find((x) => x.pos === (r.fahrt?.pos ?? 1));
+  const s = f && (art === 'L' ? f.laden : f.entladen);
+  if (!f || !s?.status) return <span className="portal-muted">{s?.datum ? `Termin ${dat(s.datum)}` : ''}</span>;
+  return <RueckmeldungFeld s={s} mail={f.mail} nr={r.auftragsnr} pos={f.pos} name={r.fahrt ? `${r.auftragsnr}-${f.pos}` : r.auftragsnr} art={art} onSetzen={setzen} />;
+}
 
 /** „▸ 4 Fahrten“ unter der Auftragsnummer: klappt die Fahrten auf und zu (öffnet nicht den Auftrag) */
 function FahrtenKlappe({ r }: { r: ListRow }) {
@@ -288,6 +309,9 @@ function baum(list: ListRow[]): { rows: TreeRow[]; saldo: number } {
 
 const Saldo = ({ v }: { v: number }) => <ObjectStatus state={v < 0 ? 'Negative' : 'Positive'}><b>{betrag(v)} EUR</b></ObjectStatus>;
 
+/** Spalten, die der Filter „Rückmeldung“ ausblendet – hier zählt, wer sich gemeldet hat, nicht der Betrag */
+const OHNE_BEI_RUECKMELDUNG = ['art', 'anlagedatum', 'ladedatum', 'ek', 'vk', 'betrag', 'faktura', 'abrechnung'];
+
 const EINZEILIG: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 /** Warum die Zeile grün ist: bei mehreren Fahrten die Haken, sonst die Papiere aus dem Posteingang */
 const bereitText = (r: ListRow) => (r.fahrtenListe ? 'die Rechnungen aller Unternehmer sind da' : `Papiere geprüft und in Paperless: ${papiereText(r.bereit!)}`);
@@ -315,6 +339,13 @@ export function AuftraegeListe() {
   const mitPosteingang = funktion('transport.eingang') && can('transport.eingang:edit') && can('transport.auftraege:display');
   const [posteingang, setPosteingang] = useState<PosteingangFilter>(merk.posteingang);
   const [fahrtRechnung, setFahrtRechnung] = useState<FahrtFilter>(merk.fahrtRechnung);
+  // Rückmeldung der Frachtführer (Funktion transport.erinnerung): Filter und – solange er gesetzt ist – eigene Spalten statt der Beträge
+  const mitErinnerung = funktion('transport.erinnerung');
+  const [rueckmeldung, setRueckmeldung] = useState<RueckmeldungFilter>(merk.rueckmeldung);
+  const rueckKarten = useKlein() && mitErinnerung && rueckmeldung !== 'ALL';
+  const rueckAnsicht = mitErinnerung && rueckmeldung !== 'ALL';
+  const [rueckHeute, setRueckHeute] = useState<{ fehlt: number; problem: number } | null>(null);
+  const [erinnernFrage, setErinnernFrage] = useState<string[] | null>(null);
   const [offeneFahrten, setOffeneFahrten] = useState<Set<string>>(merk.offeneFahrten);
   const [vorschlaege, setVorschlaege] = useState<{ liste: AuftragVorschlag[]; schwelle: number; ablageziel: string | null }>({ liste: [], schwelle: 0, ablageziel: null });
   const [vorschlagNr, setVorschlagNr] = useState<string | null>(null);
@@ -382,6 +413,11 @@ export function AuftraegeListe() {
       setLoading(false);
     }
   }, []);
+  /** Hinweis „heute fehlen noch …“ – über alle Jahre, unabhängig von den Filtern der Liste */
+  const rueckHeuteLaden = useCallback(async () => {
+    if (mitErinnerung) setRueckHeute(await api.get<{ fehlt: number; problem: number }>(`${T}/erinnerungen/heute`).catch(() => null));
+  }, [mitErinnerung]);
+  useEffect(() => { void rueckHeuteLaden(); }, [rueckHeuteLaden]);
 
   useEffect(() => {
     ladeInit().catch((e) => setError(e.message));
@@ -399,8 +435,9 @@ export function AuftraegeListe() {
     merk.zahlung = zahlung;
     merk.posteingang = posteingang;
     merk.fahrtRechnung = fahrtRechnung;
+    merk.rueckmeldung = rueckmeldung;
     merk.offeneFahrten = offeneFahrten;
-  }, [monat, status, suche, ansicht, zahlung, posteingang, fahrtRechnung, offeneFahrten]);
+  }, [monat, status, suche, ansicht, zahlung, posteingang, fahrtRechnung, rueckmeldung, offeneFahrten]);
 
   // Status- und Suchfilter (wie LIST_FILTER)
   const liste = useMemo(() => {
@@ -421,10 +458,11 @@ export function AuftraegeListe() {
       }
       if (mitPosteingang && posteingang === 'VORSCHLAG' && !je.has(r.auftragsnr)) return false;
       if (!passtZumFahrtFilter(r.fahrtenListe, fahrtRechnung)) return false;
+      if (mitErinnerung && !passtZurRueckmeldung(r.rueckmeldungen, rueckmeldung)) return false;
       if (q && !`${r.auftragsnr} ${r.kennzeichen ?? ''} ${r.kunde} ${r.unternehmer} ${r.unternehmerNamen ?? ''} ${r.route} ${r.faktura ?? r.fakturaReserviert ?? ''}`.toUpperCase().includes(q)) return false;
       return true;
     });
-  }, [basis, monat, status, suche, zahlung, mitBelege, mitAbrechnung, mitPosteingang, posteingang, je, fahrtRechnung]);
+  }, [basis, monat, status, suche, zahlung, mitBelege, mitAbrechnung, mitPosteingang, posteingang, je, fahrtRechnung, mitErinnerung, rueckmeldung]);
   const zeilen = useMemo(() => mitFahrten(liste, offeneFahrten), [liste, offeneFahrten]);
 
   const summe = useMemo(() => liste.reduce((s, r) => ({ ek: s.ek + r.ek, vk: s.vk + r.vk, betrag: s.betrag + r.betrag }), { ek: 0, vk: 0, betrag: 0 }), [liste]);
@@ -453,6 +491,36 @@ export function AuftraegeListe() {
       setBasis(await api.get<ListRow[]>(`${T}/auftraege${qs({ jahr: merk.jahr, fakt: merk.fakt })}`));
     } catch (e) { setError((e as Error).message); }
   }, []);
+  const { setzen: rueckSetzen, dialog: rueckDialog } = useRueckmeldung(async () => {
+    setBasis(await api.get<ListRow[]>(`${T}/auftraege${qs({ jahr: merk.jahr, fakt: merk.fakt })}`));
+    await rueckHeuteLaden();
+  }, setError);
+  /**
+   * Filter „Rückmeldung“: Lade- und Entladetage richten sich nicht nach dem Anlagejahr (im Januar entladen auch Aufträge aus dem Dezember) –
+   * solange er gesetzt ist, gelten deshalb alle Jahre; danach kommt das vorherige Geschäftsjahr zurück.
+   */
+  const rueckFilter = (f: RueckmeldungFilter) => {
+    if (f !== 'ALL') {
+      if (rueckmeldung === 'ALL') merk.jahrVorher = jahr;
+      setJahr('ALL'); setMonat(MONATE_ALLE); setFakt('ALL'); setAnsicht('LIST');
+      if (status !== 'ALL' && status !== 'OPEN') setStatus('OPEN');
+    } else if (merk.jahrVorher) { setJahr(merk.jahrVorher); merk.jahrVorher = null; }
+    setRueckmeldung(f);
+  };
+  // mehrere LKW gleich aufgeklappt: abgehakt wird je Fahrt
+  useEffect(() => {
+    if (rueckAnsicht) setOffeneFahrten((alt) => new Set([...alt, ...basis.filter((r) => r.fahrtenListe && passtZurRueckmeldung(r.rueckmeldungen, rueckmeldung)).map((r) => r.auftragsnr)]));
+  }, [rueckAnsicht, rueckmeldung, basis]);
+  async function nochmalErinnern() {
+    const auftraege = erinnernFrage ?? [];
+    setErinnernFrage(null);
+    try {
+      const r = await api.post<{ text: string; fehler: string[] }>(`${T}/erinnerungen`, { auftraege });
+      if (r.text) toast(r.text, 6000);
+      if (r.fehler.length) setError(`Nicht erinnert: ${r.fehler.join(' · ')}`);
+      await lade();
+    } catch (e) { setError((e as Error).message); }
+  }
   const fahrtKontext = useMemo(() => ({
     offen: offeneFahrten,
     umschalten: (nr: string) => setOffeneFahrten((alt) => { const s = new Set(alt); if (!s.delete(nr)) s.add(nr); return s; }),
@@ -778,7 +846,7 @@ export function AuftraegeListe() {
   }
 
   // ---------------------------------------------------------------- Tabelle
-  const columns: AnalyticalTableColumnDefinition[] = useMemo(() => [
+  const columns: AnalyticalTableColumnDefinition[] = useMemo(() => ([
     { Header: 'Status', accessor: 'status', id: 'status', width: 110, disableGroupBy: false, Cell: ({ row, value }: Cell) => (row.original?.fahrt ? null : value) },
     {
       Header: 'Auftrag', accessor: 'auftragsnr', width: (mitBelege ? 175 : 120) + (mitPosteingang ? 50 : 0), disableGroupBy: true,
@@ -793,6 +861,10 @@ export function AuftraegeListe() {
       Header: mitZeiten ? 'Route · Laden / Entladen' : 'Route', accessor: 'route', minWidth: mitZeiten ? 260 : 140,
       Cell: ({ row }: Cell) => row.isGrouped ? null : row.original.fahrt ? <Text className="portal-muted">{row.original.fahrt.ladedatum ? `Laden ${dat(row.original.fahrt.ladedatum)}` : ''}</Text> : <RouteZelle r={row.original} />,
     },
+    ...(rueckAnsicht ? (['L', 'E'] as const).map((art) => ({
+      Header: art === 'L' ? 'Rückmeldung Laden' : 'Rückmeldung Entladen', id: `rueckmeldung${art}`, accessor: 'auftragsnr', width: 190, disableGroupBy: true, disableFilters: true, disableSortBy: true,
+      Cell: ({ row }: Cell) => (row.isGrouped ? null : <RueckmeldungZelle r={row.original} art={art} />),
+    })) : []),
     // Ladedatum steht mit Lade-/Entladezeiten schon in der Spalte Route
     ...(mitZeiten ? [] : [{ Header: 'Ladedatum', accessor: 'ladedatum', width: 95, responsiveMinWidth: 1150, Cell: ({ value }: Cell) => dat(value) }]),
     { Header: 'Fracht EK', accessor: 'ek', width: 105, hAlign: 'End', disableGroupBy: true, Cell: ({ row }: Cell) => row.isGrouped || row.original.fahrt ? null : `${betrag(row.original.ek)} EUR` },
@@ -819,7 +891,7 @@ export function AuftraegeListe() {
       headerTooltip: 'angelegt · abgerechnet · bezahlt – überfällig erst 3 Tage nach Fälligkeit; ohne Rechnung abgeschlossen gilt als bezahlt',
       Cell: ({ row }: Cell) => row.isGrouped || row.original.fahrt ? null : <AbrechnungZelle r={row.original} />,
     }] : []),
-  ], [mitZeiten, mitAbrechnung, mitBelege, mitPosteingang]);
+  ] as AnalyticalTableColumnDefinition[]).filter((s) => !rueckAnsicht || !OHNE_BEI_RUECKMELDUNG.includes(String(s.id ?? s.accessor))), [mitZeiten, mitAbrechnung, mitBelege, mitPosteingang, rueckAnsicht]);
 
   const groupBy = useMemo(() => ['status'], []);
   const selectedRowIds = useMemo(() => Object.fromEntries([...auswahl, ...zeilen.filter((z) => z.fahrt && auswahl.has(z.auftragsnr)).map(zeilenId)].map((k) => [k, true])), [auswahl, zeilen]);
@@ -928,6 +1000,13 @@ export function AuftraegeListe() {
           {FAHRT_FILTER.map((f) => <Option key={f.key} data-key={f.key} selected={f.key === fahrtRechnung}>{f.text}</Option>)}
         </Select>
       </Filter>
+      {mitErinnerung && (
+        <Filter label="Rückmeldung" width="11rem">
+          <Select style={{ width: '100%' }} accessibleName="Rückmeldung" tooltip="Rückmeldung der Frachtführer am Lade- und Entladetag" onChange={(e) => rueckFilter(e.detail.selectedOption.dataset.key as RueckmeldungFilter)}>
+            {RUECKMELDUNG_FILTER.map((f) => <Option key={f.key} data-key={f.key} selected={f.key === rueckmeldung}>{f.text}</Option>)}
+          </Select>
+        </Filter>
+      )}
       <Filter label="Suche" width="min(20rem, 100%)">
         <Input style={{ width: '100%' }} placeholder="Auftrag, Kunde, Kennzeichen, Ort …" value={suche} showClearIcon
                icon={<Icon name="search" />} onInput={(e) => setSuche(e.target.value)} />
@@ -981,6 +1060,10 @@ export function AuftraegeListe() {
             Vorschläge bestätigen{selVorschlaege.ok.length ? ` (${selVorschlaege.ok.length})` : ''}
           </Button>
         )}
+        {rueckAnsicht && can('transport.versand:execute') && (
+          <Button icon="bell" disabled={!(rueckKarten ? zeilen.length : sel.length)} onClick={() => setErinnernFrage([...new Set((rueckKarten ? zeilen : sel).map((s) => s.auftragsnr))])}
+                  tooltip="Frachtführer der markierten Aufträge, die heute laden oder entladen, noch einmal um ein Update bitten">Nochmal erinnern</Button>
+        )}
         {can('transport.rechnungen:create') && <>
           <Button icon="lead" disabled={offen < 1} onClick={() => rechnungen(false)}>Einzelrechnungen</Button>
           <Button icon="collections-insight" disabled={offen < 2} onClick={() => { void sammelrechnung(); }}>Sammelrechnung</Button>
@@ -1029,8 +1112,8 @@ export function AuftraegeListe() {
   );
 
   return (
-    <AppPage varianten={{ repid: 'transport.auftraege', ansicht: { jahr, monat, fakt, status, suche, ansicht, zahlung, posteingang, fahrtRechnung, ...(anpassen ? { spalten: { liste: spaltenListe, baum: spaltenBaum } } : {}) }, onAnwenden: (a) => {
-      setJahr(feld(a, 'jahr', jahr)); setMonat(feld(a, 'monat', MONATE_ALLE)); setFakt(feld(a, 'fakt', fakt)); setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setAnsicht(feld(a, 'ansicht', ansicht)); setZahlung(feld(a, 'zahlung', zahlung)); setPosteingang(feld(a, 'posteingang', posteingang)); setFahrtRechnung(feld(a, 'fahrtRechnung', fahrtRechnung));
+    <AppPage varianten={{ repid: 'transport.auftraege', ansicht: { jahr, monat, fakt, status, suche, ansicht, zahlung, posteingang, fahrtRechnung, rueckmeldung, ...(anpassen ? { spalten: { liste: spaltenListe, baum: spaltenBaum } } : {}) }, onAnwenden: (a) => {
+      setJahr(feld(a, 'jahr', jahr)); setMonat(feld(a, 'monat', MONATE_ALLE)); setFakt(feld(a, 'fakt', fakt)); setStatus(feld(a, 'status', status)); setSuche(feld(a, 'suche', suche)); setAnsicht(feld(a, 'ansicht', ansicht)); setZahlung(feld(a, 'zahlung', zahlung)); setPosteingang(feld(a, 'posteingang', posteingang)); setFahrtRechnung(feld(a, 'fahrtRechnung', fahrtRechnung)); setRueckmeldung(feld(a, 'rueckmeldung', 'ALL'));
       // Spalten, Filter, Sortierung – nur mit Recht; Varianten ohne diese Angaben lassen die Tabelle, wie sie ist
       if (anpassen && a.spalten && typeof a.spalten === 'object') {
         const sp = a.spalten as { liste?: unknown; baum?: unknown };
@@ -1057,15 +1140,24 @@ export function AuftraegeListe() {
           {' · '}<Link onClick={() => navigate('/transport/posteingang')}>Zum Posteingang</Link>
         </MessageStrip>
       )}
+      {rueckHeute && (rueckHeute.fehlt > 0 || rueckHeute.problem > 0) && !rueckAnsicht && (
+        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+          Heute laden oder entladen: {[rueckHeute.fehlt ? `${rueckHeute.fehlt} ${rueckHeute.fehlt === 1 ? 'Rückmeldung fehlt' : 'Rückmeldungen fehlen'} noch` : '', rueckHeute.problem ? `${rueckHeute.problem} ${rueckHeute.problem === 1 ? 'Problem' : 'Probleme'}` : ''].filter(Boolean).join(', ')}.
+          {' '}<Link onClick={() => rueckFilter('HEUTE')}>Heute fällige Aufträge zeigen</Link>
+        </MessageStrip>
+      )}
       <Dialog open={ordnerDialog} headerText="Ablageordner" onClose={() => setOrdnerDialog(false)} footer={<FussLeiste endContent={<Button onClick={() => setOrdnerDialog(false)}>Schließen</Button>} />}>
         <div style={{ width: 'min(46rem, 88vw)' }}>{ordnerDialog && <AblageOrdnerEinstellung />}</div>
       </Dialog>
       {toolbar}
-      {tAktiv.leiste}
+      {!rueckKarten && tAktiv.leiste}
       <VorschlagKontext.Provider value={vorschlagKontext}>
       <FahrtKontext.Provider value={fahrtKontext}>
+      <RueckmeldungKontext.Provider value={darfAbhaken ? rueckSetzen : undefined}>
+      {rueckKarten && <RueckmeldungKarten rows={zeilen.filter((z) => !z.fahrt)} onSetzen={darfAbhaken ? rueckSetzen : undefined} onOeffnen={(nr) => navigate(`/transport/auftraege/${nr}`)} />}
+      <div style={rueckKarten ? { display: 'none' } : undefined}>
       <div ref={rahmen.ref} style={{ height: rahmen.hoehe }} {...zeilenAblage}>
-      {ansicht === 'LIST' ? (
+      {rueckKarten ? null : ansicht === 'LIST' ? (
         <AnalyticalTable minRows={1}
           columns={tListe.spalten}
           data={zeilen}
@@ -1106,6 +1198,8 @@ export function AuftraegeListe() {
         />
       )}
       </div>
+      </div>
+      </RueckmeldungKontext.Provider>
       </FahrtKontext.Provider>
       </VorschlagKontext.Provider>
 
@@ -1127,6 +1221,10 @@ export function AuftraegeListe() {
                        + (bestaetigenFrage.pruefen.length ? ` Nicht dabei (bitte über die orange Marke prüfen): ${bestaetigenFrage.pruefen.map((v) => `${v.auftragsnr} – ${hinderungsgrund(v)}`).join('; ')}.` : '') : ''}
                      onConfirm={vorschlaegeBestaetigen} onCancel={() => setBestaetigenFrage(null)} />
 
+      {rueckDialog}
+      <ConfirmDialog open={!!erinnernFrage} title="Nochmal erinnern" confirmText="Erinnern"
+                     text={`Die Frachtführer ${erinnernFrage?.length === 1 ? `von Auftrag ${erinnernFrage[0]}` : `der ${erinnernFrage?.length ?? 0} ${rueckKarten ? 'angezeigten' : 'markierten'} Aufträge`} werden noch einmal um ein Update gebeten, wenn sie heute laden oder entladen und noch nicht „in Ordnung“ sind. Entwurf oder Senden richtet sich nach den Einstellungen der Mail-Workflows.`}
+                     onConfirm={() => { void nochmalErinnern(); }} onCancel={() => setErinnernFrage(null)} />
       <DocsDialog docs={docs} onClose={() => { docs?.forEach((d) => d.lokal && URL.revokeObjectURL(d.url)); setDocs(null); }} />
       <MailDialog art={mails?.art ?? 'T'} mails={mails?.rows ?? null} onClose={() => setMails(null)} />
       <VersandDialog auftraege={versand ?? []} fakturiert={versandFakturiert} open={!!versand} onClose={() => setVersand(null)} />

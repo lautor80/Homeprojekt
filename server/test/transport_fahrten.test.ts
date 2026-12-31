@@ -14,7 +14,7 @@ test('Fahrten: Kennung – eine Fahrt behält die Auftragsnummer, mehrere bekomm
 });
 
 test('Fahrten: leere Zeilen bleiben (Anzahl LKW vor dem Unternehmer), Positionen laufen ab 2', () => {
-  const leer = { unternehmer: null, kennzeichen: '  ', fahrzeugtyp: '001', frachtpreis_vk: 0, ladedatum: null };
+  const leer = { unternehmer: null, kennzeichen: '  ', fahrzeugtyp: '001', frachtpreis_vk: 0, ladedatum: null, entladedatum: null };
   const r = fahrtenBereinigen([leer, { ...leer, unternehmer: 7301, kennzeichen: ' SB-AB 1 ' }, { ...leer, frachtpreis_vk: 1200 }]);
   assert.deepEqual(r.map((f) => f.pos), [2, 3, 4]);
   assert.equal(r[0].kennzeichen, null);
@@ -30,10 +30,11 @@ test('Fahrten: Unternehmer-Spalte der Liste', () => {
 });
 
 test('Fahrten: Sicht einer Fahrt übernimmt Unternehmer, Fahrzeug, Preis und Ladedatum', () => {
+  const ohne = { plzort: null, zeit: null, plzort_e: null, datum_e: null as string | null, zeit_e: null };
   const a = {
     auftragsnr: '2026_1260', unternehmer: 7301, unternehmerAdr: { n: 'A' }, kennzeichen: 'SB-AB 1', fahrzeugtyp: '001', frachtpreis_vk: 1200,
-    stops: [{ datum: '2026-10-30', firma: 'Lager' }, { datum: null, firma: null }], kunde: 7300,
-    fahrten: [{ pos: 2, unternehmer: 7302, unternehmerAdr: { n: 'B' }, kennzeichen: 'WA 123', fahrzeugtyp: '002', frachtpreis_vk: 1150, ladedatum: '2026-10-31' }],
+    stops: [{ ...ohne, datum: '2026-10-30', firma: 'Lager' as string | null }, { ...ohne, datum: null, firma: null }], kunde: 7300,
+    fahrten: [{ pos: 2, unternehmer: 7302, unternehmerAdr: { n: 'B' }, kennzeichen: 'WA 123', fahrzeugtyp: '002', frachtpreis_vk: 1150, ladedatum: '2026-10-31', entladedatum: null as string | null }],
   };
   const eins = fahrtSicht(a, 1)!;
   assert.equal(eins.kennung, '2026_1260-1');
@@ -47,6 +48,8 @@ test('Fahrten: Sicht einer Fahrt übernimmt Unternehmer, Fahrzeug, Preis und Lad
   assert.equal(zwei.auftrag.kunde, 7300);
   assert.equal(a.stops[0].datum, '2026-10-30', 'der Auftrag selbst bleibt unverändert');
   assert.equal(fahrtSicht(a, 3), null);
+  // eigenes Entladedatum gilt für die letzte Entladestelle
+  assert.equal(fahrtSicht({ ...a, fahrten: [{ ...a.fahrten[0], entladedatum: '2026-11-02' }] }, 2)!.auftrag.stops[0].datum_e, '2026-11-02');
   // ohne weitere Fahrten bleibt die Nummer, wie sie ist
   assert.equal(fahrtSicht({ ...a, fahrten: [] }, 1)!.kennung, '2026_1260');
 });

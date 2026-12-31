@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button, Menu, MenuItem } from '@ui5/webcomponents-react';
+import type { FahrtRueckmeldung } from './rueckmeldung';
 import type { Abrechnung, Termin } from './termin';
 import type { FahrtRechnung, FahrtZeile } from './fahrten';
 
@@ -20,7 +21,7 @@ export interface Adresse {
 }
 /** Weitere Fahrt eines Auftrags (ab Position 2) – Fahrt 1 sind die Felder des Auftrags selbst */
 export interface Fahrt {
-  pos: number; unternehmer: number | null; kennzeichen: string | null; fahrzeugtyp: string | null; frachtpreis_vk: number; ladedatum: string | null;
+  pos: number; unternehmer: number | null; kennzeichen: string | null; fahrzeugtyp: string | null; frachtpreis_vk: number; ladedatum: string | null; entladedatum: string | null;
   unternehmerAdr?: Adresse | null;
   /** gespeicherte Position (null = noch nicht gespeichert): der Haken „Rechnung da“ wandert beim Speichern mit */
   posAlt?: number | null;
@@ -43,6 +44,10 @@ export interface Auftrag {
   stops: Stop[]; traeger: Traeger[]; fahrten?: Fahrt[];
   /** Fahrten, deren Unternehmer seine Rechnung geschickt hat (Position wie gespeichert) */
   fahrtRechnungen?: FahrtRechnung[];
+  /** Rückmeldung der Frachtführer je Fahrt (Funktion transport.erinnerung) */
+  rueckmeldungen?: FahrtRueckmeldung[];
+  /** von der Erinnerung an die Frachtführer ausgenommen */
+  nicht_erinnern?: boolean;
   kundeAdr?: Adresse | null; unternehmerAdr?: Adresse | null; reAdr?: Adresse | null;
   typ: 'F' | 'H';
 }
@@ -60,6 +65,8 @@ export interface ListRow {
   laden?: Termin | null; entladen?: Termin | null;
   /** nur mit Recht transport.abrechnung:display: angelegt · abgerechnet · bezahlt (überfällig 3 Tage nach Fälligkeit) */
   abrechnung?: Abrechnung;
+  /** Rückmeldung der Frachtführer je Fahrt – nur wenn heute fällig oder schon etwas gemeldet bzw. erinnert */
+  rueckmeldungen?: FahrtRueckmeldung[];
   /** nur mit Recht transport.belege:display: Belege in Paperless – aus dem Posteingang bzw. eigene Ablage */
   belege?: { eingang: number; eigen: number };
   /** nur mit Recht transport.belege:display: bereit zur Rechnung (Papiere aus dem Posteingang in Paperless, nichts mehr zu prüfen) */
