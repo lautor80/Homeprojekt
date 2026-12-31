@@ -267,7 +267,7 @@ flowchart LR
 | einarbeitung | 11 |
 | eingang | 30 |
 | fi | 80 |
-| finanz | 3 |
+| finanz | 4 |
 | foerderung | 20 |
 | forecast | 1 |
 | fundsachen | 17 |
