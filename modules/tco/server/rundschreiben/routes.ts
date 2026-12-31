@@ -6,9 +6,9 @@ import { DB, plAktiv, vereinLesen, type Db } from '../verein.js';
 import { mailSenden } from '../kommunikation.js';
 import { rundschreibenSperreAufheben } from '../emailsperre.js';
 import { gruppenLesen } from '../gruppen/logik.js';
-import { ALTER, AUSWAHL_LEER, auswahlAus, auswahlWerte, einsetzen, empfaengerOhneGesperrte, PLATZHALTER, WEG_TEXT, type Auswahl } from './empfaenger.js';
+import { ALTER, AUSWAHL_LEER, auswahlAus, auswahlWerte, einsetzen, PLATZHALTER, WEG_TEXT, type Auswahl } from './empfaenger.js';
 import {
-  ANWENDUNG, erneutVormerken, versandPlanen, nichtErreichtLesen, rundschreibenKopieren, terminEntfernen, terminHinzufuegen, termineLesen, versandAnhalten,
+  ANWENDUNG, empfaengerOhneGesperrte, erneutVormerken, versandPlanen, nichtErreichtLesen, rundschreibenKopieren, terminEntfernen, terminHinzufuegen, termineLesen, versandAnhalten,
   versandAusloesen, versandFortsetzen, versandStarten, ZAEHLER_LEER, zaehlerLesen,
 } from './versand.js';
 import { rundschreibenAblegen, rundschreibenPdf } from './pdf.js';

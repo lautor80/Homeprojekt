@@ -16,8 +16,8 @@ import type { Db } from '../verein.js';
 import { checklisteLesen, abhaken, type BezugSchritt, type Schritt } from '../checklisten/logik.js';
 import { cfgLesen as jubCfgLesen, ehrungAnlegen, personenLesen } from '../jubilaeen/logik.js';
 import { vereinsjubilaeen } from '../jubilaeen/regeln.js';
-import { AUSWAHL_LEER, empfaengerOhneGesperrte, type Auswahl } from '../rundschreiben/empfaenger.js';
-import { versandAusloesen, versandPlanen, zaehlerLesen, type Ausloeser } from '../rundschreiben/versand.js';
+import { AUSWAHL_LEER, type Auswahl } from '../rundschreiben/empfaenger.js';
+import { empfaengerOhneGesperrte, versandAusloesen, versandPlanen, zaehlerLesen, type Ausloeser } from '../rundschreiben/versand.js';
 import { cfgLesen, sitzungFuerAenderung } from './logik.js';
 import {
   blockEinsetzen, ehrungsBlock, ehrungsZeitraum, einladungVorschlag, fristHinweis, istEhrungsTop, istGv, sitzungNr, TOP_EHRUNGEN,

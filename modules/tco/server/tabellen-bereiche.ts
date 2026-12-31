@@ -25,7 +25,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Mitglieder', app: 'Geburtstage und Jubiläen', tabellen: ['ehrungen', 'glueckwuensche', 'kein_glueckwunsch', 'jubilaeen_cfg'] },
   { bereich: 'Mitglieder', app: 'Mitgliedergruppen', tabellen: ['gruppen_rollen', 'kal_gruppe*'] },
   { bereich: 'Mitglieder', app: 'Mitglieder-Analyse', tabellen: ['rpt_variant'] },
-  { bereich: 'Mitglieder', app: 'Rundschreiben', tabellen: ['rundschreiben*'] },
+  { bereich: 'Mitglieder', app: 'Rundschreiben', tabellen: ['rundschreiben*', 'email_sperren'] },
   { bereich: 'Mitglieder', app: 'Umfragen', tabellen: ['umfrage*'] },
   { bereich: 'Mitglieder', app: 'Veröffentlichen', tabellen: ['pub_*', 'bild_schlagwort'] },
   { bereich: 'Mitglieder', app: 'Zugänge', tabellen: ['registrierungen'] },

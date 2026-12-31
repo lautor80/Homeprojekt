@@ -23,8 +23,8 @@ import { withChange } from '../../../../server/src/db.js';
 import { appAktiv, funktionAktiv, modulId } from '../../../../server/src/funktionsschalter.js';
 import { DB, plAktiv, vereinLesen, type Db } from '../verein.js';
 import { mailSenden, type MailAnhang } from '../kommunikation.js';
-import { rundschreibenGesperrt } from '../emailsperre.js';
-import { adressenLesen, auswahlAus, benutzerAdressenLesen, einsetzen, empfaengerOhneGesperrte, type Empfaenger } from './empfaenger.js';
+import { rundschreibenGesperrt, type RundschreibenSperre } from '../emailsperre.js';
+import { adressenLesen, auswahlAus, benutzerAdressenLesen, einsetzen, empfaengerLesen, type Auswahl, type Empfaenger, type Ergebnis } from './empfaenger.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { bildIds, bildIdsErsetzen } from '../vorstand/format.js';
 import { rundschreibenHtml, veranstaltungenAnhaengen, type Bild } from './html.js';
@@ -67,6 +67,20 @@ export const mailHtml = (betreff: string, text: string, t: MailTeile, verein: st
  */
 export function mailInhalt(rs: { betreff: string; text: string; html: string | null }, werte: Pick<Empfaenger, 'anrede' | 'vorname' | 'nachname'>, t: MailTeile, verein: string, betreff = einsetzen(rs.betreff, werte, verein)): string {
   return rs.html ? veranstaltungenAnhaengen(htmlEinsetzen(rs.html, werte, verein), t.veranstaltungen) : mailHtml(betreff, einsetzen(rs.text, werte, verein), t, verein);
+}
+
+/**
+ * Empfänger eines Rundschreibens ohne die unzustellbaren Adressen: „empfaenger“ bekommen eine E-Mail, „gesperrt“ werden
+ * übersprungen, bis die Adresse geändert oder die Sperre aufgehoben ist.
+ */
+export async function empfaengerOhneGesperrte(db: Db, auswahl: Auswahl): Promise<Ergebnis & { gesperrt: (Empfaenger & RundschreibenSperre)[] }> {
+  const erg = await empfaengerLesen(db, auswahl);
+  const sperren = await rundschreibenGesperrt(db, erg.empfaenger.map((e) => e.email));
+  const sperre = (e: Empfaenger) => sperren.get(e.email.toLowerCase());
+  return {
+    ...erg, empfaenger: erg.empfaenger.filter((e) => !sperre(e)),
+    gesperrt: erg.empfaenger.flatMap((e) => { const s = sperre(e); return s ? [{ ...e, ...s }] : []; }),
+  };
 }
 
 export const F_VERSAND = 'tco.rundschreiben.versand';
