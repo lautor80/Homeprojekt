@@ -801,7 +801,7 @@ export function AuftragDetail() {
               <ObjectPageSubSection id="rueckmeldung" titleText="Rückmeldung der Frachtführer"
                 actions={<CheckBox text="Nicht erinnern" checked={!!a.nicht_erinnern} readonly={!mayEdit} onChange={(e) => set('nicht_erinnern', e.target.checked)} />}>
                 <Text className="portal-muted" style={{ display: 'block', padding: '0 1rem 0.5rem' }}>
-                  Am Lade- und am Entladetag bittet das Portal den Frachtführer per E-Mail um ein Update. Hier hältst du fest, was er geantwortet hat – das wird sofort gespeichert.
+                  Am Lade- und am Entladetag bittet das Portal den Frachtführer per E-Mail um ein Update. Was er über seinen Link oder das Antwortformular eindeutig meldet, steht hier von selbst; alles andere hältst du fest – das wird sofort gespeichert.
                 </Text>
                 <div className="ef-rueckliste">
                   {a.rueckmeldungen.map((r) => {

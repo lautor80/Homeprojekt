@@ -344,7 +344,7 @@ export function AuftraegeListe() {
   const [rueckmeldung, setRueckmeldung] = useState<RueckmeldungFilter>(merk.rueckmeldung);
   const rueckKarten = useKlein() && mitErinnerung && rueckmeldung !== 'ALL';
   const rueckAnsicht = mitErinnerung && rueckmeldung !== 'ALL';
-  const [rueckHeute, setRueckHeute] = useState<{ fehlt: number; problem: number } | null>(null);
+  const [rueckHeute, setRueckHeute] = useState<{ fehlt: number; problem: number; antworten: number } | null>(null);
   const [erinnernFrage, setErinnernFrage] = useState<string[] | null>(null);
   const [offeneFahrten, setOffeneFahrten] = useState<Set<string>>(merk.offeneFahrten);
   const [vorschlaege, setVorschlaege] = useState<{ liste: AuftragVorschlag[]; schwelle: number; ablageziel: string | null }>({ liste: [], schwelle: 0, ablageziel: null });
@@ -415,7 +415,7 @@ export function AuftraegeListe() {
   }, []);
   /** Hinweis „heute fehlen noch …“ – über alle Jahre, unabhängig von den Filtern der Liste */
   const rueckHeuteLaden = useCallback(async () => {
-    if (mitErinnerung) setRueckHeute(await api.get<{ fehlt: number; problem: number }>(`${T}/erinnerungen/heute`).catch(() => null));
+    if (mitErinnerung) setRueckHeute(await api.get<{ fehlt: number; problem: number; antworten: number }>(`${T}/erinnerungen/heute`).catch(() => null));
   }, [mitErinnerung]);
   useEffect(() => { void rueckHeuteLaden(); }, [rueckHeuteLaden]);
 
@@ -1140,9 +1140,9 @@ export function AuftraegeListe() {
           {' · '}<Link onClick={() => navigate('/transport/posteingang')}>Zum Posteingang</Link>
         </MessageStrip>
       )}
-      {rueckHeute && (rueckHeute.fehlt > 0 || rueckHeute.problem > 0) && !rueckAnsicht && (
+      {rueckHeute && (rueckHeute.fehlt > 0 || rueckHeute.problem > 0 || rueckHeute.antworten > 0) && !rueckAnsicht && (
         <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-          Heute laden oder entladen: {[rueckHeute.fehlt ? `${rueckHeute.fehlt} ${rueckHeute.fehlt === 1 ? 'Rückmeldung fehlt' : 'Rückmeldungen fehlen'} noch` : '', rueckHeute.problem ? `${rueckHeute.problem} ${rueckHeute.problem === 1 ? 'Problem' : 'Probleme'}` : ''].filter(Boolean).join(', ')}.
+          Heute laden oder entladen: {[rueckHeute.fehlt ? `${rueckHeute.fehlt} ${rueckHeute.fehlt === 1 ? 'Rückmeldung fehlt' : 'Rückmeldungen fehlen'} noch` : '', rueckHeute.problem ? `${rueckHeute.problem} ${rueckHeute.problem === 1 ? 'Problem' : 'Probleme'}` : '', rueckHeute.antworten ? `${rueckHeute.antworten} ${rueckHeute.antworten === 1 ? 'Antwort' : 'Antworten'} zu prüfen` : ''].filter(Boolean).join(', ')}.
           {' '}<Link onClick={() => rueckFilter('HEUTE')}>Heute fällige Aufträge zeigen</Link>
         </MessageStrip>
       )}

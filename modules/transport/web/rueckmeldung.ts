@@ -7,6 +7,8 @@ export type RueckmeldungStatus = 'offen' | 'ok' | 'problem';
 export interface RueckmeldungSicht {
   datum: string | null; faellig: boolean; status: RueckmeldungStatus | null; notiz: string | null; am: string | null; von: string | null;
   erinnertAm: string | null; entwurf: boolean; fehler: string | null;
+  /** Antwort des Frachtführers, die jemand ansehen muss */
+  antwort: string | null;
 }
 export interface FahrtRueckmeldung { pos: number; mail: boolean; laden: RueckmeldungSicht; entladen: RueckmeldungSicht }
 
@@ -15,14 +17,14 @@ export const RUECKMELDUNG_FILTER: { key: RueckmeldungFilter; text: string }[] = 
   { key: 'ALL', text: 'Alle' },
   { key: 'HEUTE', text: 'Heute fällig' },
   { key: 'FEHLT', text: 'Fehlt noch' },
-  { key: 'PROBLEM', text: 'Problem' },
+  { key: 'PROBLEM', text: 'Problem oder Antwort prüfen' },
 ];
 
 const alle = (l: FahrtRueckmeldung[] = []) => l.flatMap((f) => [f.laden, f.entladen]);
 
 export function passtZurRueckmeldung(l: FahrtRueckmeldung[] | undefined, filter: RueckmeldungFilter): boolean {
   if (filter === 'ALL') return true;
-  return alle(l).some((s) => (filter === 'HEUTE' ? s.faellig : filter === 'FEHLT' ? s.status === 'offen' : s.status === 'problem'));
+  return alle(l).some((s) => (filter === 'HEUTE' ? s.faellig : filter === 'FEHLT' ? s.status === 'offen' : s.status === 'problem' || !!s.antwort));
 }
 
 /** Stand über mehrere Fahrten: „1 von 2 da“; null, wenn bei keiner Fahrt etwas zu melden ist */
@@ -40,6 +42,7 @@ const zeit = (iso: string) => {
 
 /** kleine Zeile unter dem Status: wer wann, die Notiz, die letzte Erinnerung oder warum keine hinausging */
 export function rueckmeldungHinweis(s: RueckmeldungSicht, mail: boolean): { text: string; warnung: boolean } {
+  if (s.antwort) return { text: `Antwort: „${s.antwort}“`, warnung: true };
   if (s.status === 'problem' && s.notiz) return { text: s.notiz, warnung: true };
   if (s.status !== 'offen' && s.am) return { text: `${zeit(s.am)}${s.von ? `, ${s.von}` : ''}`, warnung: false };
   if (s.fehler) return { text: 'E-Mail fehlgeschlagen', warnung: true };

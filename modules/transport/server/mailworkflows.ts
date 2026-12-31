@@ -238,8 +238,10 @@ export async function rechnungsVersand(): Promise<{ absender: string | null; bcc
 export async function mailworkflowRoutes(app: FastifyInstance, stammdaten: string) {
   app.get('/workflow-einstellungen', { preHandler: requireAuth(stammdaten) }, async () => {
     const [j] = await sql`select eingeplant, plan from core.jobs where id = 'transport.erinnerung'`;
+    // erst hier geladen: kennwort.js zieht über den Mailversand die Module nach (Ringimport)
+    const { portalUrl } = await import('../../../server/src/kennwort.js');
     // Uhrzeit = Plan des Jobs: nur eine Stelle, ob hier oder unter Administration → System → Jobs geändert
-    return { ...await workflowEinstellungen(), erinnerungPlan: { eingeplant: !!j?.eingeplant, uhrzeit: (j?.plan as { uhrzeit?: string } | undefined)?.uhrzeit ?? null } };
+    return { ...await workflowEinstellungen(), erinnerungPlan: { eingeplant: !!j?.eingeplant, uhrzeit: (j?.plan as { uhrzeit?: string } | undefined)?.uhrzeit ?? null }, portalAdresse: !!await portalUrl() };
   });
 
   app.put('/workflow-einstellungen', { preHandler: requireAuth(stammdaten) }, async (req) => {

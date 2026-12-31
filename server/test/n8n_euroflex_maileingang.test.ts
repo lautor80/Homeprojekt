@@ -230,8 +230,8 @@ test('Absenderregeln: je Postfach nur bestimmte Absender bzw. alles außer besti
     .replace('const ABSENDER = {};', `const ABSENDER = { ' Info@Example.org ': { nur: ['Kunde.example', '@partner.example'] }, '${BUHA}': { ausser: ['uploadmail.steuer.example'] } };`);
   const konf = ausfuehren('Konfiguration', [], {}, code);
   assert.deepEqual(konf[0].json.absender, {
-    [INFO]: { nur: ['kunde.example', 'partner.example'], ausser: [] },
-    [BUHA]: { nur: [], ausser: ['uploadmail.steuer.example'] },
+    [INFO]: { nur: ['kunde.example', 'partner.example'], ausser: [], betreff: [] },
+    [BUHA]: { nur: [], ausser: ['uploadmail.steuer.example'], betreff: [] },
   });
   assert.equal(konf[0].json.max_liefern, 20);
   const von = (id: string, adresse: string | null, extra: Record<string, unknown> = {}) =>
@@ -253,6 +253,15 @@ test('Absenderregeln: je Postfach nur bestimmte Absender bzw. alles außer besti
   assert.deepEqual(ohne.map((e) => e.json.graph_id), ['X1']);
   // nur aussortierte Mails: nichts zu tun, kein Fehler
   assert.deepEqual(ausfuehren('Mails aufteilen', [{ json: { statusCode: 200, body: { value: [von('I-fremd', 'werbung@anders.example')] } } }, { json: { statusCode: 200, body: { value: [] } } }], { Konfiguration: konf }), []);
+});
+
+test('Betreffregel: aus dem Postfach der Erinnerung kommen nur Antworten der Frachtführer', () => {
+  const code = (knoten('Konfiguration').parameters.jsCode as string).replace('const POSTFAECHER = [];', "const POSTFAECHER = ['dispo@example.org'];")
+    .replace('const ABSENDER = {};', "const ABSENDER = { 'dispo@example.org': { betreff: ['[EF-'] } };");
+  const m = ausfuehren('Mails aufteilen', [{ json: { statusCode: 200, body: { value: [
+    graphMail('A', { subject: 'AW: Bitte um kurzes Update (2099_0001) [EF-ABCDEFGH23]' }), graphMail('B', { subject: 'Angebot' }), graphMail('C', { subject: null }),
+  ] } } }], { Konfiguration: ausfuehren('Konfiguration', [], {}, code) });
+  assert.deepEqual(m.map((e) => e.json.graph_id), ['A']);
 });
 
 test('Höchstens MAX_LIEFERN Mails je Lauf, älteste zuerst', () => {

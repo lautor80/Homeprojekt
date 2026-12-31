@@ -14,6 +14,7 @@ import {
 import { fahrtenBereinigen, routenSchluessel, unternehmerText, zusammenfuehrenPruefen, type Kandidat } from './fahrten.js';
 import { hakenNachziehen, hakenSchreiben } from './fahrtrechnung.js';
 import { ERINNERUNG_JOBS, erinnerungRoutes, F_ERINNERUNG, rueckmeldungenAuftrag, rueckmeldungenListe, rueckmeldungenNachziehen, rueckmeldungenUmziehen } from './erinnerung.js';
+import { erinnerungAntwortRoutes } from './erinnerung-antwort.js';
 import { letzteEntladung } from './erinnerung-logik.js';
 import { condense, heute, netto } from './format.js';
 import { abrechnungsStatus, ladeTermine } from './abrechnung.js';
@@ -1028,6 +1029,7 @@ async function routes(app: FastifyInstance) {
   await eingangRoutes(app);
   await belegRoutes(app);
   await sammelversandRoutes(app);
+  await erinnerungAntwortRoutes(app);
   await erinnerungRoutes(app, { display: P.display, edit: P.edit, versand: P.versand, versandSenden: P.versandSenden });
   /**
    * Vorschläge für die Stops (#Stop-Vorschläge): bekannte Lade- und Entladestellen aus allen Aufträgen, je Firma + Straße + PLZ/Ort

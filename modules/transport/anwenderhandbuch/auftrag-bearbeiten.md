@@ -113,6 +113,7 @@ Am Lade- und am Entladetag bittet das Portal den Frachtführer per E-Mail um ein
 
 - **So geht es:** Je Fahrt bei **Laden** und **Entladen** die Auswahl auf **in Ordnung** oder **Problem** (mit Notiz) stellen. Soll dieser Auftrag gar nicht erinnert werden, z. B. weil ihr ohnehin telefoniert, setze **Nicht erinnern** und klicke **Speichern**.
 - **Wer darf:** Recht **Aufträge anlegen und ändern**.
+- **Antworten des Frachtführers:** Meldet er sich über seinen Link oder das Formular, steht das hier von selbst. Bei **Antwort: „…“** liest du nach, wählst den Status oder klickst **Geprüft**.
 - **Danach:** Die Rückmeldung ist sofort gespeichert, **Nicht erinnern** erst mit **Speichern**. Lädt eine Fahrt später, als der Auftrag entlädt, trage auch ihr **Entladedatum** ein – sonst kennt das Portal ihren Entladetag nicht und fragt nicht nach.
 
 ## Holzträger

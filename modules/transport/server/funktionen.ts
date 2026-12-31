@@ -100,6 +100,13 @@ export const TRANSPORT_FUNKTIONEN: FunktionDef[] = [
     hinweis: 'Abgeschaltet gehen keine Erinnerungen hinaus, und der Filter „Rückmeldung“ und seine Spalten fehlen; gespeicherte Rückmeldungen bleiben erhalten.',
   },
   {
+    id: 'transport.erinnerung.antwort', app: 'Aufträge', text: 'Erinnerung: Antwortseite und Antwortformular', seite: '/rueckmeldung',
+    beschreibung: 'Die Erinnerung an den Frachtführer enthält einen persönlichen Link (Seite ohne Anmeldung, nur seine Fahrten dieser E-Mail, 3 Tage gültig) und ein kleines '
+      + 'Formular zum Antworten. Eindeutige Antworten hakt das Portal selbst ab, alles andere zeigt es zum Prüfen.',
+    routen: ['GET /rueckmeldung', 'POST /rueckmeldung'],
+    hinweis: 'Abgeschaltet enthält die Erinnerung nur die Bitte um eine kurze Antwort, schon verschickte Links zeigen „nicht verfügbar“, und Antworten hakt ihr von Hand ab.',
+  },
+  {
     id: 'transport.eingang', app: 'Posteingang', text: 'Posteingang',
     beschreibung: 'App „Posteingang“: eingegangene E-Mails prüfen und am Auftrag ablegen.',
     permissions: ['transport.eingang:display', 'transport.eingang:edit'],

@@ -10,6 +10,7 @@ const MailtexteTab = nachSeite(() => import('./Stammdaten'), 'MailtexteTab');
 const Stammdaten = nachSeite(() => import('./Stammdaten'), 'Stammdaten');
 const Datenimport = nachSeite(() => import('./Datenimport'), 'Datenimport');
 const PaperlessMigration = nachSeite(() => import('./PaperlessMigration'), 'PaperlessMigration');
+const RueckmeldungSeite = nachSeite(() => import('./RueckmeldungSeite'), 'RueckmeldungSeite');
 const MailWorkflowsTab = nachSeite(() => import('./MailWorkflowsTab'), 'MailWorkflowsTab');
 const LeseprofileTab = nachSeite(() => import('./beleg/LeseprofileTab'), 'LeseprofileTab');
 
@@ -36,6 +37,8 @@ const mod: WebModule = {
       ],
     },
   ],
+  // persönlicher Link aus der Erinnerung: der Frachtführer meldet seine Termine, ohne Anmeldung
+  oeffentlich: [{ pfad: '/rueckmeldung', component: RueckmeldungSeite }],
   // Kapitel „Euroflex“ der App Einstellungen (Administration → Einstellungen, #232 E1)
   // Abschnitte in der App Schnittstellen (Administration → Schnittstellen, #232 S1/S4)
   schnittstellen: [

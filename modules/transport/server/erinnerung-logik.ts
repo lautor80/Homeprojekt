@@ -6,6 +6,7 @@
  *  - wer für den Termin schon „in Ordnung“ gemeldet hat oder schon erinnert wurde, bekommt keine weitere
  *  - eine Rückmeldung gilt für ihren Termin: Wird er verschoben, ist sie hinfällig und am neuen Tag wird wieder erinnert
  */
+import { antwortBlock } from './erinnerung-antwort-logik.js';
 import { adressListe, anrede, sprache, type Empfaenger, type MailtextVorlage } from './sammelversand-logik.js';
 
 export type TerminArt = 'L' | 'E';
@@ -20,6 +21,7 @@ export interface TerminOrt { datum: string | null; zeit: string | null; ort: str
 export interface RueckmeldungZeile {
   pos: number; art: TerminArt; datum: string | null; status: RueckmeldungStatus; notiz: string | null;
   gemeldetAm: string | null; gemeldetVon: string | null; erinnertAm: string | null; erinnertModus: 'entwurf' | 'senden' | null; fehler: string | null;
+  quelle: 'hand' | 'link' | 'mail' | null; antwort: string | null;
 }
 
 /** eine Fahrt mit allem, was die Erinnerung braucht */
@@ -62,6 +64,8 @@ export function gueltig(f: Pick<ErinnerungFahrt, 'zeilen' | 'laden' | 'entladen'
 export interface RueckmeldungSicht {
   datum: string | null; faellig: boolean; status: RueckmeldungStatus | null; notiz: string | null; am: string | null; von: string | null;
   erinnertAm: string | null; entwurf: boolean; fehler: string | null;
+  /** Antwort des Frachtführers, die jemand ansehen muss (nicht eindeutig oder von Hand schon etwas eingetragen) */
+  antwort: string | null;
 }
 export interface FahrtRueckmeldung { pos: number; mail: boolean; laden: RueckmeldungSicht; entladen: RueckmeldungSicht }
 
@@ -74,7 +78,7 @@ export function sicht(f: ErinnerungFahrt, heute: string): FahrtRueckmeldung {
     const status = z && (z.status !== 'offen' || f.offen) ? z.status : faellig ? 'offen' : null;
     return {
       datum, faellig, status, notiz: z?.notiz ?? null, am: z?.gemeldetAm ?? null, von: z?.gemeldetVon ?? null,
-      erinnertAm: z?.erinnertAm ?? null, entwurf: z?.erinnertModus === 'entwurf', fehler: z?.fehler ?? null,
+      erinnertAm: z?.erinnertAm ?? null, entwurf: z?.erinnertModus === 'entwurf', fehler: z?.fehler ?? null, antwort: z?.antwort ?? null,
     };
   };
   return { pos: f.pos, mail: !!adressListe(f.empfaenger?.email ?? '').length, laden: eine('L'), entladen: eine('E') };
@@ -96,7 +100,7 @@ export function terminZeile(t: ErinnerungTermin, s: 'D' | 'E'): string {
   return `${kopf}: ${was}${t.termin.ort ? ` in ${t.termin.ort}` : ''}${t.termin.zeit ? `, ${s === 'D' ? 'geplant' : 'planned'} ${t.termin.zeit}` : ''}`;
 }
 
-export function mailBauen(empfaenger: Empfaenger, termine: ErinnerungTermin[], heute: string, vorlagen: MailtextVorlage[]): Pick<ErinnerungMail, 'objekt' | 'betreff' | 'text'> {
+export function mailBauen(empfaenger: Empfaenger, termine: ErinnerungTermin[], heute: string, vorlagen: MailtextVorlage[], o: { link: string | null; code: string | null } = { link: null, code: null }): Pick<ErinnerungMail, 'objekt' | 'betreff' | 'text'> {
   const s = sprache(empfaenger);
   const kennungen = [...new Set(termine.map((t) => t.fahrt.kennung))];
   const kurz = kennungen.length > 3 ? `${kennungen.slice(0, 3).join(', ')} +${kennungen.length - 3}` : kennungen.join(', ');
@@ -105,11 +109,13 @@ export function mailBauen(empfaenger: Empfaenger, termine: ErinnerungTermin[], h
   // ohne Platzhalter {TERMINE} stehen die Termine am Ende – ohne sie wäre die Bitte nicht zu beantworten
   const text = (vorlage.includes('{TERMINE}') ? vorlage : `${vorlage}\n\n{TERMINE}`.trim())
     .replace(/\{ANREDE\}/g, () => anrede(empfaenger)).replace(/\{TERMINE\}/g, () => zeilen);
+  const block = antwortBlock(termine.map((t) => ({ kennung: t.fahrt.kennung, art: t.art })), s, o);
   return {
     objekt: kennungen.join(', '),
-    betreff: s === 'D' ? `Bitte um kurzes Update: Termine heute, ${tagMonat(heute)} (${kurz})`
-      : `Short update please: appointments today, ${Number(heute.slice(8, 10))} ${MONATE_E[Number(heute.slice(5, 7)) - 1]} (${kurz})`,
-    text,
+    betreff: (s === 'D' ? `Bitte um kurzes Update: Termine heute, ${tagMonat(heute)} (${kurz})`
+      : `Short update please: appointments today, ${Number(heute.slice(8, 10))} ${MONATE_E[Number(heute.slice(5, 7)) - 1]} (${kurz})`) + (o.code ? ` [${o.code}]` : ''),
+    // selbst geänderter Text ohne {ANTWORT}: Link und Formular stehen am Ende
+    text: text.includes('{ANTWORT}') ? text.replace(/\{ANTWORT\}/g, () => block) : o.link || o.code ? `${text}\n\n${block}` : text,
   };
 }
 

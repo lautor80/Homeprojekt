@@ -407,7 +407,7 @@ export function MailtexteTab() {
       {error && <MessageStrip design="Negative" style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
       <MessageStrip hideCloseButton style={{ marginBottom: '1rem' }}>
         Platzhalter: {'{ANREDE}'} (z. B. „Sehr geehrter Herr Müller“), {'{AUFTRAG}'}, {'{RECHNUNG}'}; in der Erinnerung an
-        Frachtführer {'{ANREDE}'} und {'{TERMINE}'} (die heutigen Lade- und Entladetermine, je Fahrt eine Zeile).
+        Frachtführer {'{ANREDE}'}, {'{TERMINE}'} (die heutigen Lade- und Entladetermine, je Fahrt eine Zeile) und {'{ANTWORT}'} (Link zur Antwortseite und Formular).
         Deutsch wird verwendet, wenn der Empfänger in Deutschland sitzt, sonst Englisch.
       </MessageStrip>
       <div style={raster('26rem')}>

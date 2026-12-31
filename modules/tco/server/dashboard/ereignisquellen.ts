@@ -160,6 +160,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:tco POST /turnier/zugang/:schluessel/widersprechen': { hinweis: 'TURNIER_WIDERSPRUCH' },
   'eingang:tco POST /turnier/liga/zugang/:schluessel/bemueht': { ohne: 'Vermerk am Spiel, steht in der Gruppe der Turnierleitung und wirkt erst beim Monatsabschluss' },
   'eingang:tco POST /turnier/spass/zugang/:schluessel/pause': { ohne: 'Pausenwunsch für die nächste Runde, steht bei der Auslosung in der Verwaltung' },
+  'eingang:transport POST /rueckmeldung': { ohne: 'Meldung des Frachtführers zum Lade- oder Entladetermin über den Link der Erinnerung – steht sofort in der Auftragsliste; Probleme und zu prüfende Antworten nennt der Hinweis über der Liste' },
 
   // ---------------------------------------------------------------- Meldungen
   'meldung:tco POST /schaden': { aufgabe: 'SCHADEN' },

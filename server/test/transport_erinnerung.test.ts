@@ -19,6 +19,7 @@ const { buildApp } = await import('../src/app.js');
 const { jobAusfuehren } = await import('../src/jobs.js');
 const { heute } = await import('../../modules/transport/server/format.js');
 const { erinnerungenPlanen, fahrtTermine, sicht } = await import('../../modules/transport/server/erinnerung-logik.js');
+const A = await import('../../modules/transport/server/erinnerung-antwort-logik.js');
 const { passtZurRueckmeldung, rueckmeldungHinweis, rueckmeldungenStand } = await import('../../modules/transport/web/rueckmeldung.js');
 type Fahrt = Parameters<typeof sicht>[0];
 
@@ -70,7 +71,7 @@ async function auftrag(...a: Parameters<typeof werte>) {
 const detail = async (nr: string) => (await call('GET', `${T}/auftraege/${nr}`)).body;
 const melden = (nr: string, pos: number, art: string, status: string, notiz = '') => call('PUT', `${T}/auftraege/${nr}/fahrten/${pos}/rueckmeldung/${art}`, { status, notiz });
 const einstellen = async (erinnerung: object, weitere: object = {}) => {
-  const { erinnerungPlan: _p, ...e } = (await call('GET', `${T}/workflow-einstellungen`)).body;
+  const { erinnerungPlan: _p, portalAdresse: _a, ...e } = (await call('GET', `${T}/workflow-einstellungen`)).body;
   const r = await call('PUT', `${T}/workflow-einstellungen`, { ...e, erinnerung: { laden: true, entladen: true, modus: 'entwurf', absender: 'dispo@example.org', ...erinnerung }, ...weitere });
   assert.equal(r.status, 200, JSON.stringify(r.body));
 };
@@ -103,7 +104,7 @@ const F = (w: Partial<Fahrt> = {}): Fahrt => ({
   auftragsnr: '2099_0001', pos: 1, kennung: '2099_0001', kennzeichen: null, offen: true, nichtErinnern: false,
   empfaenger: { adrnr: 1, kundenname: 'Adler', email: 'info@adler.example', land: 'DE', anrede: null, vorname: null, name: null },
   laden: { datum: '2099-01-05', zeit: '07:00', ort: '66111 Saarbrücken' }, entladen: { datum: '2099-01-06', zeit: null, ort: '95444 Bayreuth' }, zeilen: [], ...w });
-const Z = (w: object = {}) => ({ pos: 1, art: 'L' as const, datum: '2099-01-05', status: 'offen' as const, notiz: null, gemeldetAm: null, gemeldetVon: null, erinnertAm: null, erinnertModus: null, fehler: null, ...w });
+const Z = (w: object = {}) => ({ pos: 1, art: 'L' as const, datum: '2099-01-05', status: 'offen' as const, notiz: null, gemeldetAm: null, gemeldetVon: null, erinnertAm: null, erinnertModus: null, fehler: null, quelle: null, antwort: null, ...w });
 
 test('Termine: letzte Entladestelle, abweichende Daten der Fahrt, unbekannter Entladetag', () => {
   const t = (stops: ReturnType<typeof stop>[], ladedatum: string | null = null, entladedatum: string | null = null) => {
@@ -147,6 +148,33 @@ test('Anzeige: Filter, Stand, kleine Zeile', () => {
   assert.equal(rueckmeldungHinweis(s.laden, false).text, 'keine E-Mail-Adresse');
 });
 
+test('Antwort lesen: nur Eindeutiges zählt', () => {
+  const d = (t: string, art: 'L' | 'E' = 'L') => { const r = A.deuten(t, art); return r && ('text' in r ? 'unklar' : r.notiz ?? r.status); };
+  assert.deepEqual(['OK', 'ok.', 'Geladen!', 'ist geladen', 'done', '14:30', 'ca. 14.30 Uhr', '9 Uhr', '9h'].map((t) => d(t)),
+    ['ok', 'ok', 'ok', 'ok', 'ok', 'kommt später, ca. 14:30 Uhr', 'kommt später, ca. 14:30 Uhr', 'kommt später, ca. 09:00 Uhr', 'kommt später, ca. 09:00 Uhr']);
+  assert.deepEqual(['geladen 14:30', 'nicht ok', 'noch nicht geladen', '14', '02.01.', '25:00', 'ok, aber ein Karton fehlt', 'entladen'].map((t) => d(t)), Array(8).fill('unklar'));
+  assert.equal(d('entladen', 'E'), 'ok');
+  assert.equal(d('  '), null);
+});
+
+test('Antwortformular: hinter dem Pfeil, darunter, zitiert; freier Text; Absender', () => {
+  const T2 = [{ kennung: '2099_0001-1', art: 'L' as const }, { kennung: '2099_0001-1', art: 'E' as const }, { kennung: '2099_0002', art: 'E' as const }];
+  const block = A.antwortBlock(T2, 'D', { link: 'https://p.example/rueckmeldung?t=x', code: 'EF-ABCDEFGH23' });
+  assert.match(block, /2099_0001-1 Laden >>> \n2099_0001-1 Entladen >>> \n2099_0002 Entladen >>> \n\nReferenz: EF-ABCDEFGH23/);
+  assert.equal(A.codeImText('AW: x', block), 'EF-ABCDEFGH23');
+  assert.equal(A.antwortBlock(T2, 'D', { link: null, code: null }), 'Eine kurze Antwort auf diese E-Mail genügt.');
+  const lesen = (t: string, l = T2) => Object.fromEntries([...A.antwortLesen(t, l, block)].map(([i, d]) => [i, 'text' in d ? `? ${d.text}` : d.notiz ?? d.status]));
+  assert.deepEqual(lesen(block), {}, 'leeres Formular');
+  const voll = block.replace('-1 Laden >>> ', '-1 Laden >>> OK').replace('-1 Entladen >>> ', '-1 Entladen >>>\n16:15').replace('2099_0002 Entladen >>> ', '2099_0002 Entladen >>> Reifenpanne,\nkommt morgen');
+  const soll = { 0: 'ok', 1: 'kommt später, ca. 16:15 Uhr', 2: '? Reifenpanne, kommt morgen' };
+  assert.deepEqual(lesen(`Guten Tag,\n\n${voll}\n\nMit freundlichen Grüßen\nPeter`), soll);
+  assert.deepEqual(lesen(voll.split('\n').map((z) => `> ${z}`).join('\n')), soll, 'zitiert ausgefüllt');
+  assert.deepEqual(lesen(`Tor war zu\n${voll}`)[0], '? OK – Tor war zu', 'Text über dem Formular geht nicht verloren');
+  assert.deepEqual(lesen(`ok\n\nVon: Dispo\n${block}`), { 0: '? ok', 1: '? ok', 2: '? ok' }, 'mehrere Termine: nicht eindeutig');
+  assert.deepEqual(lesen('Hallo zusammen,\nok\n\nAm 5.1.2099 schrieb Dispo <d@example.org>:\n> alt', [T2[0]]), { 0: 'ok' });
+  assert.deepEqual([A.absenderPasst('Fahrer@adler.example', ['info@adler.example']), A.absenderPasst('x@boese.example', ['info@adler.example']), A.absenderPasst('b@gmail.com', ['a@gmail.com']), A.absenderPasst('a@gmail.com', ['A@gmail.com'])], [true, false, false, true]);
+});
+
 // ---------------------------------------------------------------- Job, Speichern, Einstellungen
 let a = '', b = '', c = '';
 test('Ohne Absender-Postfach ruht der Job', async () => {
@@ -158,7 +186,7 @@ test('Ohne Absender-Postfach ruht der Job', async () => {
   assert.equal((await lauf()).mails.length, 0);
   assert.equal((await call('POST', `${T}/erinnerungen`, { auftraege: [a] })).status, 400);
   // Laden a-1, a-2, c; Entladen b, c
-  assert.deepEqual((await call('GET', `${T}/erinnerungen/heute`)).body, { fehlt: 5, problem: 0 });
+  assert.deepEqual((await call('GET', `${T}/erinnerungen/heute`)).body, { fehlt: 5, problem: 0, antworten: 0 });
 });
 
 test('Job: Entwürfe je Frachtführer, ohne feste zweite Adresse, kein zweites Mal', async () => {
@@ -179,7 +207,7 @@ test('Rückmeldung setzen; Liste, Hinweis, „Nochmal erinnern“', async () => 
   assert.equal((await melden(a, 9, 'L', 'ok')).status, 404);
   assert.equal((await melden(a, 1, 'L', 'ok')).body.rueckmeldungen[0].laden.von, 'admin');
   await melden(a, 2, 'L', 'problem', 'LKW steht');
-  assert.deepEqual((await call('GET', `${T}/erinnerungen/heute`)).body, { fehlt: 3, problem: 1 });
+  assert.deepEqual((await call('GET', `${T}/erinnerungen/heute`)).body, { fehlt: 3, problem: 1, antworten: 0 });
   const zeile = (await call('GET', `${T}/auftraege`)).body.find((x: { auftragsnr: string }) => x.auftragsnr === a);
   assert.equal(zeile.rueckmeldungen[1].laden.notiz, 'LKW steht');
   mock.aufrufe = [];
@@ -232,4 +260,92 @@ test('Einstellungen: Uhrzeit schreibt den Plan des Jobs', async () => {
   assert.deepEqual((await call('GET', `${T}/workflow-einstellungen`)).body.erinnerungPlan, { eingeplant: true, uhrzeit: '10:15' });
   const texte = (await call('GET', `${T}/mailtexte`)).body as { art: string }[];
   assert.equal(texte.filter((t) => t.art === 'U').length, 2);
+});
+
+// ---------------------------------------------------------------- Antwortseite und Antwortformular
+type Oeff = { sprache: string; termine: { kennung: string; art: string; zustand: string; status: string | null; notiz: string | null; zeit: string | null }[] };
+const ohne = async (method: string, path: string, payload?: unknown) => {
+  const r = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { 'x-portal-request': '1' } });
+  return { status: r.statusCode, body: JSON.parse(r.body), roh: r.body };
+};
+let n1 = '', n2 = '', token = '', betreff = '', mailText = '';
+const stand = async (nr: string, art: 'laden' | 'entladen' = 'laden') => { const x = (await detail(nr)).rueckmeldungen[0][art]; return [x.status, x.notiz, x.antwort, x.von]; };
+
+test('Antwortseite: persönlicher Link zeigt nur die Termine dieser E-Mail und nimmt die Meldung an', async () => {
+  const falk = await kontakt('Falk Spedition', 'dispo@falk.example');
+  n1 = await auftrag(falk, TAG, TAG); n2 = await auftrag(falk, TAG, plus(1));
+  assert.equal((await call('PUT', '/api/settings', { 'portal.url': 'https://portal.example.org' })).status, 200);
+  const m = (await lauf()).mails.find((x) => x.an[0] === 'dispo@falk.example')!;
+  mailText = m.text; betreff = m.betreff;
+  assert.doesNotMatch(mailText, /\{/);
+  token = /https:\/\/portal\.example\.org\/rueckmeldung\?t=([\w-]{43})\n/.exec(mailText)![1];
+  assert.match(betreff, /\[EF-[A-Z0-9]{10}\]$/);
+  assert.equal((await sql`select count(*)::int as n from transport.erinnerung_links where token_hash = ${token}`)[0].n, 0, 'Token nur als Hash');
+
+  const g = await ohne('GET', `${T}/rueckmeldung?t=${token}`);
+  assert.equal(g.status, 200, g.roh);
+  assert.deepEqual((g.body as Oeff).termine.map((t) => [t.kennung, t.art, t.zustand, t.status, t.zeit]), [[n1, 'L', 'offen', null, '07:00'], [n1, 'E', 'offen', null, '15:00'], [n2, 'L', 'offen', null, '07:00']]);
+  assert.doesNotMatch(g.roh, /Lindner|frachtpreis/i, 'kein Kunde, keine Preise');
+  assert.equal((await ohne('GET', `${T}/rueckmeldung?t=${'x'.repeat(43)}`)).status, 404);
+
+  const post = (b: object) => ohne('POST', `${T}/rueckmeldung`, { t: token, ...b });
+  assert.equal((await post({ nr: 0, status: 'spaeter' })).status, 400);
+  assert.equal((await post({ nr: 0, status: 'problem' })).status, 400);
+  assert.equal((await post({ nr: 9, status: 'ok' })).status, 404);
+  assert.equal((await post({ nr: 0, status: 'spaeter', uhrzeit: '14:30', notiz: 'Stau' })).body.termine[0].notiz, 'kommt später, ca. 14:30 Uhr – Stau');
+  assert.deepEqual(await stand(n1), ['problem', 'kommt später, ca. 14:30 Uhr – Stau', null, 'Frachtführer (Link)']);
+  await post({ nr: 0, status: 'ok' });
+  assert.deepEqual(await stand(n1), ['ok', null, null, 'Frachtführer (Link)'], 'eigene Meldung darf er ändern');
+
+  // von Hand Eingetragenes bleibt; seine Meldung steht daneben, bis sie jemand geprüft hat
+  await melden(n2, 1, 'L', 'ok');
+  await post({ nr: 2, status: 'problem', notiz: 'Panne' });
+  assert.deepEqual(await stand(n2), ['ok', null, 'Panne', 'admin']);
+  assert.equal((await call('GET', `${T}/erinnerungen/heute`)).body.antworten, 1);
+  await melden(n2, 1, 'L', 'ok');
+  assert.deepEqual(await stand(n2), ['ok', null, null, 'admin']);
+});
+
+test('Antwortformular im Posteingang: Eindeutiges wird übernommen, der Rest geprüft', async () => {
+  const key = (await call('POST', '/api/admin/api-keys', { module: 'transport', name: 'n8n', permissions: ['transport.eingang:execute'] })).body.key as string;
+  let nr = 0;
+  const mail = async (w: object) => {
+    const r = await app.inject({ method: 'POST', url: `${T}/eingang/mail`, headers: { authorization: `Bearer ${key}` },
+      payload: { postfach: 'dispo@example.org', message_id: `<a${nr++}@falk>`, von: 'Falk <fahrer@falk.example>', an: 'dispo@example.org', betreff: `AW: ${betreff}`, datum: new Date().toISOString(), text: '', ...w } });
+    assert.ok(r.statusCode < 300, r.body);
+    return (await sql`select status, hinweis from transport.eing_vorgaenge order by id desc limit 1`)[0];
+  };
+  const form = (l: string, e: string) => mailText.replace(`${n1} Laden >>> `, `${n1} Laden >>> ${l}`).replace(`${n1} Entladen >>> `, `${n1} Entladen >>> ${e}`);
+  let v = await mail({ text: form('', 'OK'), von: 'x@fremd.example' });
+  assert.match(v.hinweis, /1 bitte am Auftrag prüfen/);
+  assert.deepEqual((await stand(n1, 'entladen')).slice(0, 3), ['offen', null, 'in Ordnung (von x@fremd.example)'], 'fremder Absender hakt nichts ab');
+  v = await mail({ text: form('', '16:15') });
+  assert.equal(v.status, 'ignoriert', v.hinweis);
+  assert.equal(v.hinweis, 'Antwort auf eine Erinnerung: 1 Rückmeldung(en) übernommen.');
+  assert.deepEqual(await stand(n1, 'entladen'), ['problem', 'kommt später, ca. 16:15 Uhr', null, 'Frachtführer (E-Mail)']);
+  v = await mail({ text: form('', 'zwei Paletten beschädigt') });
+  assert.match(v.hinweis, /1 bitte am Auftrag prüfen/);
+  assert.deepEqual((await stand(n1, 'entladen')).slice(0, 3), ['problem', 'kommt später, ca. 16:15 Uhr', 'zwei Paletten beschädigt']);
+  await mail({ text: form('', 'OK'), datum: new Date(Date.now() - 3_600_000).toISOString() });
+  assert.equal((await stand(n1, 'entladen'))[0], 'problem', 'ältere E-Mail überschreibt nichts Neueres');
+  v = await mail({ text: form('', 'OK'), betreff: `Abwesenheitsnotiz: ${betreff}`, auto: 'auto-replied' });
+  assert.equal((await stand(n1, 'entladen'))[0], 'problem');
+});
+
+test('Antwortseite: verschobener, abgeschlossener Termin, abgelaufener Link, abgeschaltete Funktion', async () => {
+  const falk = (await detail(n2)).unternehmer as number;
+  await call('PUT', `${T}/auftraege/${n2}`, werte(falk, plus(1), plus(2)));
+  assert.equal((await ohne('GET', `${T}/rueckmeldung?t=${token}`)).body.termine[2].zustand, 'verschoben');
+  assert.equal((await ohne('POST', `${T}/rueckmeldung`, { t: token, nr: 2, status: 'ok' })).status, 409);
+  await call('PUT', `${T}/auftraege/${n2}`, werte(adler, TAG, plus(1)));
+  const w = await ohne('GET', `${T}/rueckmeldung?t=${token}`);
+  assert.deepEqual([w.body.termine[2].zustand, w.body.termine[2].ort], ['geschlossen', null], 'anderer Frachtführer: nichts mehr zu sehen');
+  await sql`update transport.erinnerung_links set gueltig_bis = now() - interval '1 minute'`;
+  assert.equal((await ohne('GET', `${T}/rueckmeldung?t=${token}`)).status, 410);
+  assert.equal((await call('PUT', '/api/funktionen', { id: 'transport.erinnerung.antwort', aktiv: false })).status, 200);
+  assert.ok([403, 404].includes((await ohne('GET', `${T}/rueckmeldung?t=${token}`)).status));
+  const neu = await auftrag(berger, TAG, plus(1));
+  const m = (await lauf()).mails.find((x) => x.text.includes(neu))!;
+  assert.match(m.text, /A short reply to this e-mail is enough\./);
+  assert.doesNotMatch(m.text + m.betreff, /EF-|rueckmeldung/);
 });

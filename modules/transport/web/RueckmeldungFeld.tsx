@@ -11,7 +11,7 @@ const STATUS: { key: RueckmeldungStatus; text: string; state: 'Critical' | 'Posi
   { key: 'ok', text: '✓ in Ordnung', state: 'Positive' },
   { key: 'problem', text: '! Problem', state: 'Negative' },
 ];
-export type RueckmeldungSetzen = (nr: string, pos: number, art: RueckmeldungArt, status: RueckmeldungStatus) => void;
+export type RueckmeldungSetzen = (nr: string, pos: number, art: RueckmeldungArt, status: RueckmeldungStatus, notiz?: string) => void;
 
 /** Rückmeldung einer Fahrt zum Laden bzw. Entladen: Auswahl (sofort gespeichert) und darunter wer, wann, warum nicht */
 export function RueckmeldungFeld({ s, mail, nr, pos, name, art, onSetzen }: {
@@ -33,7 +33,13 @@ export function RueckmeldungFeld({ s, mail, nr, pos, name, art, onSetzen }: {
           {STATUS.map((x) => <Option key={x.key} value={x.key} data-key={x.key}>{x.text}</Option>)}
         </Select>
       ) : s.status ? <ObjectStatus state={wert.state}>{wert.text}</ObjectStatus> : <span className="portal-muted">–</span>}
-      {h.text && <span className={h.warnung ? 'ef-rueck__warnung' : 'portal-muted'} title={s.fehler ?? h.text}>{h.text}</span>}
+      {h.text && (
+        <div className="ef-rueck__hinweis">
+          <span className={h.warnung ? 'ef-rueck__warnung' : 'portal-muted'} title={s.antwort ?? s.fehler ?? h.text}>{h.text}</span>
+          {/* Antwort gelesen: Status bleibt, der Hinweis verschwindet */}
+          {s.antwort && onSetzen && <Link accessibleName={`Antwort zu ${name} geprüft`} onClick={() => onSetzen(nr, pos, art, s.status ?? 'offen', s.notiz ?? '')}>Geprüft</Link>}
+        </div>
+      )}
     </div>
   );
 }
@@ -79,7 +85,7 @@ export function useRueckmeldung(fertig: (r: FahrtRueckmeldung[], nr: string) => 
     } catch (e) { fehler((e as Error).message); }
   }
   return {
-    setzen: (nr, pos, art, status) => { if (status === 'problem') setProblem({ nr, pos, art }); else void senden(nr, pos, art, status); },
+    setzen: (nr, pos, art, status, notiz) => { if (status === 'problem' && notiz === undefined) setProblem({ nr, pos, art }); else void senden(nr, pos, art, status, notiz); },
     dialog: (
       <ConfirmDialog open={!!problem} title={`Problem beim ${problem?.art === 'E' ? 'Entladen' : 'Laden'}`} confirmText="Speichern" askReason reasonLabel="Was ist los?"
                      text={problem ? `Auftrag ${problem.nr}: Die Notiz steht in der Auftragsliste und im Auftrag, z. B. „LKW steht, lädt erst um 14 Uhr“.` : ''}

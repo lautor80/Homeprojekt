@@ -41,7 +41,7 @@ Dieses Kapitel erklärt für Administratoren, wo Euroflex eingerichtet wird: Fir
 
 ![Kapitel „E-Mail-Texte“ mit je einem Text für Lieferschein, Rechnung, Transportauftrag und Erinnerung in Deutsch und Englisch (Testdaten)](bilder/einrichtung-mailtexte.png)
 
-Je Dokumentart (Transportauftrag, Lieferschein, Rechnung) und für die **Erinnerung an Frachtführer** ein deutscher und ein englischer Text. Platzhalter: `{ANREDE}` (z. B. „Sehr geehrter Herr Müller“), `{AUFTRAG}`, `{RECHNUNG}`; in der Erinnerung `{ANREDE}` und `{TERMINE}` (die heutigen Lade- und Entladetermine, je Fahrt eine Zeile). Deutsch geht an Empfänger in Deutschland, sonst Englisch. **Sichern**.
+Je Dokumentart (Transportauftrag, Lieferschein, Rechnung) und für die **Erinnerung an Frachtführer** ein deutscher und ein englischer Text. Platzhalter: `{ANREDE}` (z. B. „Sehr geehrter Herr Müller“), `{AUFTRAG}`, `{RECHNUNG}`; in der Erinnerung `{ANREDE}`, `{TERMINE}` (die heutigen Lade- und Entladetermine, je Fahrt eine Zeile) und `{ANTWORT}` (Link zur Antwortseite und Antwortformular). Deutsch geht an Empfänger in Deutschland, sonst Englisch. **Sichern**.
 
 ## Mail-Workflows: Eingang und Versand
 
@@ -78,7 +78,9 @@ Je Dokumentart (Transportauftrag, Lieferschein, Rechnung) und für die **Erinner
 
 Jeder Frachtführer, der heute lädt oder entlädt, bekommt eine E-Mail mit der Bitte um ein Update (siehe [Auftragsliste](kapitel:transport-auftraege)).
 
-- **Absender-Postfach**: Erst wenn hier eine Adresse steht, ist die Erinnerung **aktiv**. Antworten landen in diesem Postfach. Es muss in Microsoft 365 für die n8n-App freigegeben sein, wie die Postfächer der Benutzer.
+- **Absender-Postfach**: Erst wenn hier eine Adresse steht, ist die Erinnerung **aktiv**. Antworten landen in diesem Postfach. Damit das Portal ausgefüllte Antwortformulare selbst liest, muss n8n auch dieses Postfach abrufen – das richtet euer Administrator einmal ein.
+- **Link zur Antwortseite**: Er steht nur in der E-Mail, wenn unter **Einstellungen → Allgemein** die **Portal-Adresse** eingetragen ist. Die Frachtführer müssen sie aus dem Internet erreichen.
+- **Freigabe**: Das Absender-Postfach muss in Microsoft 365 für die n8n-App freigegeben sein, wie die Postfächer der Benutzer.
 - **Erinnern**: **am Ladetag**, **am Entladetag** oder beides.
 - **Uhrzeit**: 11:30 Uhr, änderbar. Sie ist zugleich der Plan des Jobs **Frachtführer an Update erinnern** unter **Administration → System → Jobs**; dort siehst du auch jeden Lauf.
 - **Modus**: **Entwurf in Outlook** (Vorgabe, jemand prüft und sendet) oder **Senden** (nur mit der Funktion **Automatisch senden**).

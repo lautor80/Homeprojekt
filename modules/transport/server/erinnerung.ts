@@ -11,9 +11,10 @@ import { hakenVerschieben } from './fahrtrechnung.js';
 import { heute as tagHeute } from './format.js';
 import { euroflexMailSenden } from './mailversand.js';
 import { F_MW, workflowEinstellungen } from './mailworkflows.js';
-import type { MailtextVorlage } from './sammelversand-logik.js';
+import { F_ANTWORT, linkErzeugen } from './erinnerung-antwort.js';
+import { sprache, type MailtextVorlage } from './sammelversand-logik.js';
 import {
-  erinnerungenPlanen, fahrtTermine, sicht, type ErinnerungFahrt, type ErinnerungTermin, type FahrtRueckmeldung, type RueckmeldungZeile,
+  erinnerungenPlanen, fahrtTermine, mailBauen, sicht, type ErinnerungFahrt, type ErinnerungTermin, type FahrtRueckmeldung, type RueckmeldungZeile,
 } from './erinnerung-logik.js';
 
 /**
@@ -53,7 +54,7 @@ export async function fahrtenLesen(nrs: string[], db: Db = DB): Promise<Erinneru
     ...fahrtTermine([stop(r.auftragsnr as string, 1), stop(r.auftragsnr as string, 2)], { ladedatum: isoDate(r.ladedatum), entladedatum: isoDate(r.entladedatum) }),
     zeilen: rm.filter((x) => x.auftragsnr === r.auftragsnr && Number(x.pos) === Number(r.pos)).map((x): RueckmeldungZeile => ({
       pos: Number(x.pos), art: x.art, datum: isoDate(x.datum), status: x.status, notiz: x.notiz, gemeldetAm: zeit(x.gemeldet_am), gemeldetVon: x.gemeldet_von,
-      erinnertAm: zeit(x.erinnert_am), erinnertModus: x.erinnert_modus, fehler: x.fehler,
+      erinnertAm: zeit(x.erinnert_am), erinnertModus: x.erinnert_modus, fehler: x.fehler, quelle: x.quelle, antwort: x.antwort,
     })),
   }));
 }
@@ -110,6 +111,8 @@ async function festhalten(tx: Tx, termine: ErinnerungTermin[], r: { an: string; 
         notiz = case when r.datum = excluded.datum then r.notiz end,
         gemeldet_am = case when r.datum = excluded.datum then r.gemeldet_am end,
         gemeldet_von = case when r.datum = excluded.datum then r.gemeldet_von end,
+        quelle = case when r.datum = excluded.datum then r.quelle end,
+        antwort = case when r.datum = excluded.datum then r.antwort end,
         erinnert_am = coalesce(excluded.erinnert_am, case when r.datum = excluded.datum then r.erinnert_am end),
         erinnert_an = coalesce(excluded.erinnert_an, case when r.datum = excluded.datum then r.erinnert_an end),
         erinnert_modus = coalesce(excluded.erinnert_modus, case when r.datum = excluded.datum then r.erinnert_modus end)`;
@@ -133,7 +136,11 @@ async function erinnern(o: { nur?: string[]; nochmal?: boolean; sendenErlaubt: b
     let fehler: string | null = null;
     try {
       // nur „kunde“ = E-Mail an den Empfänger: keine Kopie an die feste zweite Adresse, sonst läge jede Erinnerung in der Ablage
-      const r = await euroflexMailSenden({ nr: m.objekt, modus, an: m.an, cc: '', betreff: m.betreff, text: m.text, dateien: [], nur: ['kunde'], benutzer: o.benutzer.name, absender: e.absender });
+      // je E-Mail ein eigener Link und eine eigene Referenz für die Antwort
+      const antwort = funktionAktiv(F_ANTWORT) ? await linkErzeugen({ an: m.an, sprache: sprache(m.empfaenger), termine: m.termine }) : undefined;
+      const inhalt = mailBauen(m.empfaenger, m.termine, tag, vorlagen, antwort);
+      await antwort?.speichern(inhalt.text);
+      const r = await euroflexMailSenden({ nr: m.objekt, modus, an: m.an, cc: '', betreff: inhalt.betreff, text: inhalt.text, dateien: [], nur: ['kunde'], benutzer: o.benutzer.name, absender: e.absender });
       if (r.status === 'fehler') fehler = r.mails[0]?.fehler ?? r.text;
     } catch (x) { fehler = (x as Error).message; }
     await withChange({ userId: o.benutzer.id, username: o.benutzer.name, action: 'FRACHTFUEHRER_ERINNERT' }, (tx) => festhalten(tx, m.termine, { an: m.an, modus, fehler }));
@@ -183,7 +190,7 @@ export async function erinnerungRoutes(app: FastifyInstance, p: { display: strin
       if (!f) throw new BusinessError(`Auftrag ${nr} hat keine Fahrt ${pos}.`, 404);
       const datum = (art === 'L' ? f.laden : f.entladen).datum;
       const gemeldet = b.status !== 'offen';
-      const werte = { status: b.status, notiz: b.notiz || null, gemeldet_am: gemeldet ? new Date() : null, gemeldet_von: gemeldet ? req.user?.username ?? null : null };
+      const werte = { status: b.status, notiz: b.notiz || null, gemeldet_am: gemeldet ? new Date() : null, gemeldet_von: gemeldet ? req.user?.username ?? null : null, quelle: gemeldet ? 'hand' : null, antwort: null };
       await tx`
         insert into transport.rueckmeldungen as r ${tx({ auftragsnr: nr, pos, art, datum, ...werte })}
         on conflict (auftragsnr, pos, art) do update set ${tx(werte)}, datum = excluded.datum,
@@ -199,7 +206,7 @@ export async function erinnerungRoutes(app: FastifyInstance, p: { display: strin
   app.get('/erinnerungen/heute', { preHandler: requireAuth(p.display) }, async () => {
     const tag = tagHeute();
     const l = funktionAktiv(F_ERINNERUNG) ? (await fahrtenLesen(await auftraegeAm(tag))).map((f) => sicht(f, tag)).flatMap((f) => [f.laden, f.entladen]).filter((s) => s.faellig) : [];
-    return { fehlt: l.filter((s) => s.status === 'offen').length, problem: l.filter((s) => s.status === 'problem').length };
+    return { fehlt: l.filter((s) => s.status === 'offen').length, problem: l.filter((s) => s.status === 'problem').length, antworten: l.filter((s) => s.antwort).length };
   });
 
   /** „Nochmal erinnern“: ausgewählte Aufträge, die heute laden oder entladen und noch nicht in Ordnung sind */

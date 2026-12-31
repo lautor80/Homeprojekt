@@ -7,7 +7,7 @@ export function CenterCard({ title, subtitle, logo, children, breit }: { title: 
   const kuerzel = title.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
   return (
     <div className="portal-auth" style={breit ? { placeItems: 'start center', height: '100%', overflowY: 'auto' } : undefined}>
-      <div className="portal-auth__card" style={breit ? { width: 'min(46rem, 96vw)', maxWidth: 'none' } : undefined}>
+      <div className="portal-auth__card" style={breit ? { width: 'min(46rem, 100%)', maxWidth: 'none' } : undefined}>
         <div className="portal-auth__brand">
           {logo ? <img src={logo} alt="" className="portal-auth__logo" /> : <div className="portal-auth__mark" aria-hidden>{kuerzel || 'P'}</div>}
           <div>

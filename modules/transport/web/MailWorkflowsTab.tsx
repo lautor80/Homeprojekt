@@ -45,7 +45,7 @@ interface ArtEinstellung { vorauswahl: boolean; modus: 'entwurf' | 'senden'; abs
 interface Datev { an: string; absender: string; modus: 'entwurf' | 'senden' }
 /** Erinnerung an die Frachtführer am Lade- und Entladetag; ohne Absender ruht sie. Die Uhrzeit ist der Plan des Jobs „Frachtführer an Update erinnern“ */
 interface Erinnerung { laden: boolean; entladen: boolean; modus: 'entwurf' | 'senden'; absender: string }
-interface Einstellungen { eingang: Eingang; versand: Record<Art, ArtEinstellung>; datev?: Datev; erinnerung?: Erinnerung; erinnerungPlan?: { eingeplant: boolean; uhrzeit: string | null } }
+interface Einstellungen { eingang: Eingang; versand: Record<Art, ArtEinstellung>; datev?: Datev; erinnerung?: Erinnerung; erinnerungPlan?: { eingeplant: boolean; uhrzeit: string | null }; portalAdresse?: boolean }
 
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 const absenderOk = (l: string[] = []) => l.join(',').split(/[,;\s]+/).filter(Boolean).every((a) => /^([^\s@]*@)?[^\s@]+\.[^\s@]+$/.test(a));
@@ -114,7 +114,7 @@ export function MailWorkflowsTab() {
     setBusy(true); setError(null);
     try {
       const body: Einstellungen = { ...e, eingang: { ...e.eingang, schwelle: zahl(schwelle), speicherWarnungMb: zahl(warnMb), aufbewahrenTage: Number.isFinite(zahl(tage)) ? zahl(tage) : 90, aufbewahrenDauerhaft: dauerhaft, paperlessLoeschen } };
-      const { erinnerungPlan, ...rest } = body;
+      const { erinnerungPlan, portalAdresse: _p, ...rest } = body;
       await api.put(`${T}/workflow-einstellungen`, { ...rest, ...(uhrzeitNeu && erinnerungPlan?.uhrzeit ? { erinnerungUhrzeit: erinnerungPlan.uhrzeit } : {}) });
       setUhrzeitNeu(false);
       setE(body);
@@ -395,7 +395,9 @@ export function MailWorkflowsTab() {
           <MessageStrip hideCloseButton design={erinnerung.absender.trim() && plan?.eingeplant !== false ? 'Information' : 'Critical'} style={{ marginTop: '0.75rem' }}>
             {!erinnerung.absender.trim() ? 'Noch nicht aktiv: Trage ein Absender-Postfach ein, dann geht die erste Erinnerung zur nächsten eingestellten Uhrzeit hinaus. '
               : plan?.eingeplant === false ? 'Der Job „Frachtführer an Update erinnern“ ist ausgeplant (Administration → System → Jobs). ' : ''}
-            Antworten landen in diesem Postfach. „Senden“ greift nur, wenn die Funktion „Automatisch senden“ an ist{automatischSenden ? '.' : ' – sie ist zurzeit aus, es entstehen Entwürfe.'}
+            {funktion('transport.erinnerung.antwort')
+              ? `Die E-Mail enthält ${e.portalAdresse === false ? 'ein Antwortformular. Der persönliche Link fehlt noch, weil unter Administration → Einstellungen keine Portal-Adresse steht' : 'einen persönlichen Link zur Antwortseite und ein Antwortformular'}. Ausgefüllte Formulare liest das Portal, wenn n8n dieses Postfach für den Posteingang abruft. `
+              : 'Antworten landen in diesem Postfach. '}„Senden“ greift nur, wenn die Funktion „Automatisch senden“ an ist{automatischSenden ? '.' : ' – sie ist zurzeit aus, es entstehen Entwürfe.'}
           </MessageStrip>
         </Section>
       )}
