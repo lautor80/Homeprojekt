@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 32 | 9 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 33 | 9 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 31.12.2026 · KW 53 · 32 Änderungen
+28.12.2026 – 31.12.2026 · KW 53 · 33 Änderungen
 
-Schwerpunkte: TC Oberthal 27 · Euroflex 4 · Portalbasis 1
+Schwerpunkte: TC Oberthal 28 · Euroflex 4 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -46,6 +46,7 @@ Schwerpunkte: TC Oberthal 27 · Euroflex 4 · Portalbasis 1
 - 30.12.2026 [#1088](https://github.com/lautor80/Homeprojekt/pull/1088) SumUp-Auszahlung: gebuchtes Verrechnungskonto ausgleichen
 - 30.12.2026 [#1094](https://github.com/lautor80/Homeprojekt/pull/1094) feat(fi): „Aus Zetteln übernehmen“ als Clubhausabrechnung nach eigenem Prompt
 - 31.12.2026 [#1095](https://github.com/lautor80/Homeprojekt/pull/1095) FI-Belege: Online-Zahlungen je Rechnung über 1360 ein- und ausbuchen
+- 31.12.2026 [#1096](https://github.com/lautor80/Homeprojekt/pull/1096) feat(fi): Kartenzahlungen am Kartenleser über 1360, zählen am Zahltag
 
 **Fehlerbehebung**
 
