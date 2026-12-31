@@ -10,7 +10,7 @@ import { AuszugLinks, BelegVorschau, RechnungFehltHinweis, belegDerZeile, type B
 import { fiBelegZiel } from '../ablage';
 import { useAuszuegeGespeichert } from '../auszug';
 import { F, rechnungsKonto, type FehlendeBuchung, type OffeneRechnung, type RgStand, type Zeile } from '../typen';
-import { belegFehlt, gegenkontenVon, kontierungFehlt, postenText, rechnungenSortiert, rechnungZeile, rechnungenVon, rechnungFehlt } from './regeln';
+import { belegFehlt, gegenkontenVon, kontierungFehlt, postenArt, postenText, rechnungenSortiert, rechnungZeile, rechnungenVon, rechnungFehlt } from './regeln';
 import { Betrag, GegenkontenAngabe, KeinBelegDialog, mitSperre, vorschlagZuordnen, type KeinBelegZiel } from './teile';
 
 export interface DetailAktionen {
@@ -151,7 +151,7 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
         <dt>{gegenkontenVon(z).length > 1 ? 'Gegenkonten' : 'Gegenkonto'}</dt>
         <dd><GegenkontenAngabe z={z} />{kontierbar && <Link onClick={() => aktionen.kontierung(z)}>Kontierung ändern</Link>}</dd>
         {auszuege.length > 0 && <><dt>{auszuege.length === 1 ? 'Kontoauszug' : 'Kontoauszüge'}</dt><dd><AuszugLinks auszuege={auszuege} /></dd></>}
-        {postenText(z) && <><dt>Online-Zahlung</dt><dd>{z.online!.referenz} · {z.online!.offen ? <ObjectStatus state="Critical">offen</ObjectStatus> : postenText(z)}</dd></>}
+        {postenText(z) && <><dt>{postenArt(z)}</dt><dd>{z.online!.referenz} · {z.online!.offen ? <ObjectStatus state="Critical">offen</ObjectStatus> : postenText(z)}</dd></>}
         {posten.length > 0 && <><dt>Laut Anlage</dt><dd>{posten.map((p, i) => <div key={i} className="fi-n__angabe-teil"><span>{p.text}{p.anzahl ? ` (${p.anzahl})` : ''}</span><span className="fi-n__zahlen">{eur(p.betrag)}</span></div>)}</dd></>}
         {rgs.length > 0 && <><dt>{rgs.length === 1 ? 'Rechnung' : 'Rechnungen'}</dt>
           <dd>{rgListe.length ? rgListe.map((r) => { const t = rechnungZeile(r, eur); return <div key={`${r.rgnr}|${r.erstattung}`}><Link onClick={() => aktionen.rechnung(r.rgnr)}>{t.nr}</Link> · {t.rest}</div>; })

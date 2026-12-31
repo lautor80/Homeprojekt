@@ -24,11 +24,15 @@ import './dashboard.css';
 const QUELLE = 'Vereinsübersicht';
 
 /** Ansichten, die dauerhaft im Browser bleiben (Konten, Ansicht Jugend, Zeitraum Belegung, zugeklappte Bereiche) */
-interface Ansicht { finKonten: string[]; jugAnsicht: Auswahl['jugAnsicht']; halZeitraum: Auswahl['halZeitraum']; zu: string[] }
+interface Ansicht {
+  /** gewählte Geldkonten; leer = alle, auch später hinzukommende. Bis 31.12.2026 `finKonten` – dort standen auch „alle“ einzeln, 1360 fehlte dann */
+  geldkonten: string[];
+  jugAnsicht: Auswahl['jugAnsicht']; halZeitraum: Auswahl['halZeitraum']; zu: string[];
+}
 /** Jahre gelten nur für die Sitzung – am nächsten Tag ist wieder das laufende Geschäftsjahr vorbelegt */
 interface Jahre { jahr: number | null; mtgJahr: string; jugJahre: string[]; halJahre: string[]; finJahre: string[] }
 
-const ANSICHT: Ansicht = { finKonten: [], jugAnsicht: 'TRAINER', halZeitraum: 'SAISON', zu: [] };
+const ANSICHT: Ansicht = { geldkonten: [], jugAnsicht: 'TRAINER', halZeitraum: 'SAISON', zu: [] };
 const JAHRE: Jahre = { jahr: null, mtgJahr: '', jugJahre: [], halJahre: [], finJahre: [] };
 
 /**
@@ -132,7 +136,7 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
   const hat = (key: string) => !!d?.bereiche.some((b) => b.key === key);
   const j = jahr ?? undefined;
   const mtg = useDiagramm<'mitgliederMonate' | 'mitgliederJahre'>('MITGLIEDER', { jahr: j, mtgJahr: jahre.mtgJahr || undefined }, neu, !!d && hat('MITGLIEDER'));
-  const fin = useDiagramm<'finanzen'>('FINANZEN', { jahr: j, finJahre: jahre.finJahre.join(','), finKonten: ansicht.finKonten.join(',') }, neu, !!d && hat('FINANZEN'));
+  const fin = useDiagramm<'finanzen'>('FINANZEN', { jahr: j, finJahre: jahre.finJahre.join(','), finKonten: ansicht.geldkonten.join(',') }, neu, !!d && hat('FINANZEN'));
   const club = useDiagramm<'clubhaus'>('CLUBHAUS', { jahr: j }, neu, !!d && hat('CLUBHAUS'));
   const jug = useDiagramm<'jugend'>('JUGEND', { jahr: j, jugJahre: jahre.jugJahre.join(','), jugAnsicht: ansicht.jugAnsicht }, neu, !!d && hat('JUGEND'));
   const hal = useDiagramm<'halle'>('HALLE', { jahr: j, halJahre: jahre.halJahre.join(',') }, neu, !!d && hat('HALLE'));
@@ -180,7 +184,7 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
         return k ? (
           <Lade error={fin.error} d={fin.d}>{() => (
             <div className="portal-chartbox">
-              <FinCard kpi={k} fin={fin.d!.finanzen} onJahre={(s) => setJahre({ ...jahre, finJahre: s })} onKonten={(s) => setAnsicht({ ...ansicht, finKonten: s })} />
+              <FinCard kpi={k} fin={fin.d!.finanzen} onJahre={(s) => setJahre({ ...jahre, finJahre: s })} onKonten={(s) => setAnsicht({ ...ansicht, geldkonten: s.length === fin.d!.finanzen.konten.length ? [] : s })} />
             </div>
           )}</Lade>
         ) : null;

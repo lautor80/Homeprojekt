@@ -37,6 +37,16 @@ Im Diagramm **Clubhaus je Monat** zählt der **Verkaufswert der Einkäufe** im M
 
 Steht bei den Einzahlungen **Vortrag prüfen**, fehlen in der Forderungsliste des Vorjahres Buchungen. Wie du das behebst, steht in der [Clubhausabrechnung](kapitel:tco-clubhaus).
 
+### Bereich Finanzen: Saldo Konten
+
+![Karte „Saldo Konten“: Kontostand, Einnahmen und Ausgaben, Liquidität und die Kontenauswahl mit 1360 Geldtransit (erfundene Beträge)](bilder/uebersicht-saldo-konten.png)
+
+Die Karte zeigt den Stand aller Geldkonten: Kasse, Bankkonten, PayPal und **1360 Geldtransit**. Auf 1360 liegt Geld, das online bezahlt, von SumUp oder PayPal aber noch nicht ausgezahlt ist. Es zählt ab dem Tag der Zahlung mit. Kommt die Auszahlung, wandert es von 1360 auf das Bankkonto, die Summe bleibt gleich.
+
+- **Konten:** Nimm Konten heraus, um nur einen Teil zu sehen. Das Portal merkt sich deine Auswahl. Sind alle gewählt, kommen neue Konten von selbst dazu.
+- **Nur das Geld auf der Bank sehen:** Nimm **1360** aus der Auswahl. Die Zeile **Liquidität** rechnet immer mit allen Geldkonten.
+- **Ältere Jahre:** Auch die Darlehensraten liefen über 1360. 2024 wurden sie erst am 31.12. auf das Darlehen umgebucht, deshalb liegt der Kontostand in den Monaten davor höher als auf der Bank.
+
 ### Bereich Halle
 
 Das Diagramm **Hallenbelegung je Monat** zeigt die belegten Hallenstunden je Monat, ein Balken je gewähltem Jahr. Die Farben trennen:

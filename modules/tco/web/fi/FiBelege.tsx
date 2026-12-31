@@ -38,7 +38,7 @@ import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type
 import { blattStart, zeitraumAusWert } from './zeitraumwert';
 import { useEinstellung } from '@core/benutzerEinstellungen';
 import { FiNeu } from './neu/FiNeu';
-import { postenOffen, postenText } from './neu/regeln';
+import { postenArt, postenOffen, postenText } from './neu/regeln';
 import { AnsichtKnopf } from './neu/teile';
 import './fi.css';
 
@@ -277,7 +277,7 @@ function FiBisher() {
       {z.split && <Label>{z.split}</Label>}
       {!!z.rest && <><br /><ObjectStatus state="Critical" showDefaultIcon>Kontierung unvollständig: {eur(Math.abs(z.rest))} offen</ObjectStatus></>}
       {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
-      {postenText(z) && <><br />{postenOffen(z) ? <ObjectStatus state="Critical" showDefaultIcon>Online-Zahlung offen</ObjectStatus> : <Label>{postenText(z)}</Label>}</>}
+      {postenText(z) && <><br />{postenOffen(z) ? <ObjectStatus state="Critical" showDefaultIcon>{postenArt(z)} offen</ObjectStatus> : <Label>{postenText(z)}</Label>}</>}
       {z.storniert && <ObjectStatus state="Negative"> storniert durch {z.storniert}</ObjectStatus>}
       {z.stornoZu && <ObjectStatus state="Critical"> Storno zu {z.stornoZu}</ObjectStatus>}
       {z.keinBeleg && <><br /><Label title={`${z.keinBeleg.von}, ${dat(z.keinBeleg.am.slice(0, 10))}`}>Kein Beleg nötig: {z.keinBeleg.grund}</Label></>}

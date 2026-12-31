@@ -141,12 +141,12 @@ test('Kontenfindung pflegt Konten an ihrer Stelle, Bankimport teilt die SumUp-Gu
   assert.deepEqual(a.positionen.map((p: any) => [p.gkonto, p.betrag, !!p.abzug]), [['8200', 50, false], ['1361', 50, false], ['4970', 1.5, true]]);
   assert.match(a.herkunft, /SumUp-Auszahlung vom 15\.12\.2026 \(3 Zahlungen\)/);
   assert.equal(a.quelle, 'SUMUP');
-  // ohne passende Auszahlung: alles auf den Theke-Erlös der Kontenfindung, Gebühr von Hand
-  assert.deepEqual(b.positionen.map((p: any) => [p.gkonto, !!p.abzug]), [['8200', false], ['4970', true]]);
-  assert.match(b.herkunft, /Auszahlung nicht gefunden/);
+  // ohne passende Auszahlung und mehr offen als gutgeschrieben: auf das Verrechnungskonto, nie noch einmal auf den Erlös
+  assert.deepEqual(b.positionen.map((p: any) => [p.gkonto, p.betrag, !!p.abzug]), [['1361', 12, false], ['4970', 0, true]]);
+  assert.match(b.herkunft, /Auszahlung nicht gefunden – offen ist 1 Zahlung \(15,00 €\), mehr als die Gutschrift/);
   // ohne Auszahlungsdaten, aber mit bekanntem Online-Anteil: Halle herausrechnen, Rest Theke, „bitte prüfen“
   assert.deepEqual(c.positionen.map((p: any) => [p.gkonto, p.betrag, !!p.abzug]), [['8200', 25, false], ['1361', 15, false], ['4970', 0, true]]);
-  assert.match(c.herkunft, /nicht gefunden – Online-Zahlungen bis 18\.12\.2026 \(15,00 €\) herausgerechnet/);
+  assert.match(c.herkunft, /nicht gefunden – offene Zahlungen bis 18\.12\.2026 \(15,00 €\) herausgerechnet/);
 
   // App Zahlungen: Gebühr und Auszahlungstag je Zahlung
   await db!.sql`insert into tco.su_transaktionen (id, code, zeitpunkt, betrag, status, art, weg) values ('x1', 'T1', '2026-12-14T18:00:00Z', 20, 'SUCCESSFUL', 'PAYMENT', 'POS')`;

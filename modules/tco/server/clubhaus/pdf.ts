@@ -70,9 +70,10 @@ export async function clubhausPdf(db: Db, v: Verein, jahr: number, monat: number
     p.line(x, y, x + 50, y, '999999', 0.25);
     p.text(x, y + 4, t, { size: 7.5, color: C.grau });
   }
-  y += 14;
 
-  // Einzahlungsübersicht (bar / Überweisung)
+  // Einzahlungsübersicht (bar / Karte / Überweisung): beginnt immer auf Seite 2, Seite 1 ist die Abrechnung zum Unterschreiben (Torsten, 31.12.2026)
+  p.newPage();
+  y = 20;
   const block = (titel: string, l: typeof ein) => {
     if (!l.length) return;
     if (y > 250) { p.newPage(); y = 20; }
@@ -100,7 +101,8 @@ export async function clubhausPdf(db: Db, v: Verein, jahr: number, monat: number
   p.text(LEFT, y, 'EINZAHLUNGSÜBERSICHT', { size: 8, bold: true, color: C.orangeDk });
   y += 7;
   block('Bar (Kasse)', ein.filter((e) => e.bar));
-  block('Überweisung', ein.filter((e) => !e.bar));
+  block('Karte (SumUp)', ein.filter((e) => !e.bar && e.karte));
+  block('Überweisung', ein.filter((e) => !e.bar && !e.karte));
   if (!ein.length) { p.text(LEFT, y, 'Keine Einzahlungen im Zeitraum.', { size: 8.5, color: C.grau }); y += 9; }
 
   // Getränke, die nicht in der Preisliste stehen und wie ein anderes Produkt abgerechnet wurden (#521): Originaltext des Belegs

@@ -2,8 +2,8 @@
  * Port von ZCL_TCO_FINANZEN – Fachlogik Finanzübersicht (ohne UI) auf Basis
  * tco.fibuchungen, tco.fikonten und tco.fibankab (Anfangsbestände Geldkonten).
  *
- * Kontenbereiche (numerisch):
- *   Geldkonten  1000 - 1299   Kontostand = AB + Soll - Haben
+ * Kontenbereiche (numerisch, Regel `kontoart` in finanz/logik.ts):
+ *   Geldkonten  1000 - 1299 und 1360 (Geldtransit)   Kontostand = AB + Soll - Haben
  *   Ausgaben    2001 - 7999   Wert = Soll - Haben
  *   Einnahmen   8001 - 8999   Wert = Haben - Soll (ohne Bestandskonten Kennzahl BA)
  *
@@ -14,9 +14,8 @@
 import { vereinLesen, type Db } from '../verein.js';
 import { forderungslisteAktuell } from '../clubhaus/logik.js';
 import { heute, runden } from '../format.js';
+import { kontoart } from '../finanz/logik.js';
 import { monatsende, offeneRechnungen, offeneRechnungenJe, type OffeneRechnungen } from '../offeneposten.js';
-
-export type Kontoart = 'G' | 'E' | 'A' | '';
 
 export interface Geldkonto { konto: string; name: string; anfangsbestand: number; zugang: number; abgang: number; endbestand: number }
 export interface Ergebnis {
@@ -34,16 +33,6 @@ export interface Liquiditaet {
 
 /** Kontonummer ohne Leerzeichen und führende Nullen (ZTCO_KONTO ist CHAR4, GKONTO oft 10-stellig) */
 export const kontoKey = (k: string | null | undefined) => (k ?? '').trim().replace(/^0+(?=\d)/, '');
-
-/** Kontoart G/E/A ermitteln, '' = nicht relevant */
-export function kontoart(konto: string | null | undefined, kennzahl?: string | null): Kontoart {
-  const n = Number((konto ?? '').trim());
-  if (!Number.isFinite(n) || (konto ?? '').trim() === '') return '';
-  if (n >= 1000 && n <= 1299) return 'G';
-  if (n >= 2001 && n <= 7999) return 'A';
-  if (n >= 8001 && n <= 8999 && (kennzahl ?? '') !== 'BA') return 'E';
-  return '';
-}
 
 interface Bew { jahr: number; konto: string; soll: number; haben: number }
 

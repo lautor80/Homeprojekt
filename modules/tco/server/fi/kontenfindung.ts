@@ -90,8 +90,8 @@ const EINTRAEGE: Eintrag[] = [
     sichern: async (tx, k) => ozSichern(tx, { ...(await ozLesen(tx)), konto_paypal: k }),
   },
   eigen('THEKE_KARTE', {
-    gruppe: 'Online-Zahlung und SumUp', vorgang: 'SumUp-Auszahlung: Kartenzahlungen der Theke (Erlös)', wo: 'Kontenfindung', ziel: '',
-    hinweis: 'Theke-Anteil der wöchentlichen Sammelgutschrift von SumUp.', lesen: [R.oz, R.stamm, R.fiBuchen], pflegen: [R.oz, R.stamm],
+    gruppe: 'Online-Zahlung und SumUp', vorgang: 'SumUp: Kartenzahlungen der Theke (Erlös)', wo: 'Kontenfindung', ziel: '',
+    hinweis: 'Jede Kartenzahlung wird am Zahltag Verrechnungskonto an dieses Konto gebucht.', lesen: [R.oz, R.stamm, R.fiBuchen], pflegen: [R.oz, R.stamm],
   }),
   eigen('SUMUP_GEBUEHR', {
     gruppe: 'Online-Zahlung und SumUp', vorgang: 'SumUp-Auszahlung: Gebühren', wo: 'Kontenfindung', ziel: '',

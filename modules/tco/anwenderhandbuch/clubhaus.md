@@ -30,8 +30,8 @@ Die neue Ansicht zeigt oben, was zu tun ist, und fasst Abrechnung, Geldeingang, 
 
 | Reiter | Inhalt |
 | --- | --- |
-| **Monat** | Abrechnung mit der Wirtin für den gewählten Monat mit Herkunft je Zeile, daneben **Auszahlungen von SumUp** und **Barkasse** |
-| **Geldeingang** | die von SumUp ausgezahlten Kartenzahlungen der Theke, die Auszahlungen, Kassenabschlüsse und die Buchungen auf dem Konto der Einzahlungen |
+| **Monat** | Abrechnung mit der Wirtin für den gewählten Monat mit Herkunft je Zeile, daneben **Kartenzahlungen** und **Barkasse** |
+| **Geldeingang** | die Kartenzahlungen der Theke, die Auszahlungen von SumUp, Kassenabschlüsse und die Buchungen auf dem Konto der Einzahlungen |
 | **Einkauf** | Rechnungen der Getränkelieferanten mit Lieferant, Stand und Zahlung; Getränkebelege ohne Rechnung |
 | **Verzehr der Mitglieder** | das Verzehrbuch |
 | **Auswertung** | Einnahmen und offene Posten, Getränkeabsatz |
@@ -43,14 +43,17 @@ Die Felder oben zählen **Kartenzahlungen zu klären** (letzte 60 Tage), **Getr�
 Mit den Pfeilen wählst du den Monat. Die Seite rechnet bei jedem Öffnen neu; **Berechnen** brauchst du hier nicht. Die Forderung entsteht wie bisher aus dem Verkaufswert der eingekauften Getränke abzüglich Reinigung und Provision. Darunter steht der Geldeingang getrennt nach **Karte am SumUp-Leser** und **Bar eingezahlt**.
 
 - **Bar** zählt direkt, sobald die Einzahlung über die Kasse in den FI-Belegen gebucht ist.
-- **Karte** zählt erst, wenn SumUp ausgezahlt hat und die Gutschrift als FI-Beleg gebucht ist, und zwar im Monat der Gutschrift. Eine Zahlung vom 30. Januar, die im Februar ausgezahlt wird, zählt im Februar.
-- **Auszahlungen von SumUp** zeigt, was im Monat ausgezahlt und was davon noch nicht gebucht ist. Was noch bei SumUp liegt, erscheint hier nicht.
+- **Karte** zählt am Tag der Zahlung, auch wenn SumUp noch nicht ausgezahlt hat. Eine Zahlung vom 30. Januar zählt im Januar. Das Portal bucht sie selbst, höchstens eine Stunde nach der Zahlung.
+- **Kartenzahlungen** zeigt, was im Monat bezahlt wurde, was SumUp davon schon ausgezahlt hat und was noch bei SumUp liegt.
+- **Bis Ende 2026** zählten Kartenzahlungen erst mit der Auszahlung. Was damals schon ausgezahlt war, bleibt in dem Monat, in dem es gebucht wurde.
 - Die SumUp-Gebühren trägt der Verein; der Wirtin wird der volle Betrag angerechnet.
-- **Drucken** schreibt die Forderungsliste fort und zeigt das PDF; dort legst du sie mit **In Paperless ablegen** ab.
+- **Drucken** schreibt die Forderungsliste fort und zeigt das PDF. Seite 1 ist die Abrechnung zum Unterschreiben, die Einzahlungsübersicht nach Bar, Karte und Überweisung beginnt immer auf Seite 2. Dort legst du sie mit **In Paperless ablegen** ab.
 
 ### Geldeingang
 
-Hier stehen die Kartenzahlungen, die SumUp im gewählten Monat ausgezahlt hat, mit dem Tag der Zahlung, dem Tag der Auszahlung und dem FI-Beleg. Fehlt er, steht dort **noch nicht gebucht**. Hast du die Gutschrift gebucht, bevor das Portal die Auszahlung von SumUp kannte, erscheint der FI-Beleg nach dem nächsten Abholen (stündlich, oder in **Onlinezahlungen** mit **Von SumUp abholen**). Unter **Zu klären** stehen Zahlungen, bei denen SumUp und Theke nicht zusammenpassen, mit dem Weg zur Theke, ins Verzehrbuch und in die App Onlinezahlungen. Bei einem Kassenabschluss bestätigst du mit **Erhalten** die Abgabe. Gebucht wird weiterhin in den [FI-Belegen](kapitel:tco-fi-belege).
+![Geldeingang: Klärfall, Kartenzahlungen des Monats mit Zahltag, Auszahlung und FI-Beleg, darunter die Auszahlungen von SumUp (Testdaten)](bilder/clubhaus-geldeingang.png)
+
+Hier stehen die Kartenzahlungen des gewählten Monats mit dem Tag der Zahlung, dem Tag der Auszahlung (oder **noch bei SumUp**) und dem FI-Beleg. Steht dort **noch nicht gebucht**, wähle in **Onlinezahlungen** den Knopf **Von SumUp abholen**. Zahlungen über einen Zahlungslink bucht das Portal nicht von selbst, sie sind zuerst zu klären. Unter **Zu klären** stehen Zahlungen, bei denen SumUp und Theke nicht zusammenpassen, mit dem Weg zur Theke, ins Verzehrbuch und in die App Onlinezahlungen. Bei einem Kassenabschluss bestätigst du mit **Erhalten** die Abgabe. Gebucht wird weiterhin in den [FI-Belegen](kapitel:tco-fi-belege).
 
 ### Einkauf
 

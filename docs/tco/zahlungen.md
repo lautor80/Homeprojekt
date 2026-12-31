@@ -38,7 +38,7 @@ Seit 18.12.2026 (bis 29.12.2026 App **Finanzen → Zahlungen**; Migration `225_s
 
 **Endpunkte:** GET `/api/m/tco/zahlung/alle?von&bis`, GET `…/alle.csv`, POST `…/alle/abholen` {von, bis}, GET `…/auswertung?von&bis&quelle`. Der frühere Live-Abruf `/zahlung/sumup/transaktionen` (PR 835) und der Abschnitt im Kapitel Online-Zahlung sind darin aufgegangen.
 
-**Nicht enthalten:** Bargeld (Theke: Kasse zählen) und Banküberweisungen (FI-Bankimport). SumUp-Auszahlungen bucht weiter der Bankimport.
+**Nicht enthalten:** Bargeld (Theke: Kasse zählen) und Banküberweisungen (FI-Bankimport). SumUp-Auszahlungen bucht weiter der Bankimport; Kartenzahlungen am Leser bucht das Abholen am Zahltag (`fi/kartenleser.ts`).
 
 Tests: `server/test/tco_zahlung.test.ts` (Abholen seitenweise, Speichern, Standänderung, Abgleich mit Portal-Zahlung und Thekenbeleg, CSV, fremde Folgeseite, Zahlungsauswertung mit Rechten und Grenzen), `server/test/tco_zahlung_auswertung.test.ts` (Auswertung und Abgleich mit Datenstand ohne Datenbank).
 

@@ -81,6 +81,13 @@ das Geschäftsjahr – und über zehn Jahre (Folgejahr dann als zusätzliche Sä
 **Finanzen:** Gewinn, Buchungen ohne Beleg und die analytische Card **Saldo Konten** mit Einnahmen/Ausgaben/Kontostand je Monat,
 Auswahl Geschäftsjahre und Geldkonten, Liquidität zum aktuellen Monat.
 
+**Geldkonten** sind 1000–1299 und seit 31.12.2026 **1360 Geldtransit** (Torsten): online bezahltes, noch nicht ausgezahltes Geld. Es gibt nur
+eine Regel, `kontoart()` in `modules/tco/server/finanz/logik.ts`; sie gilt für Vereinsübersicht, *Einnahmen und Ausgaben*, Folien (`FIN_*`),
+Cockpits und den Geldbestand im Haushaltsplan. Jahresabschluss und Kassenprüfung gehen nach der Kennzahl BA/BK und enthielten 1360 schon.
+Folgen: Einnahmen mit Gegenkonto 1360 zählen im Monat der Zahlung; Auszahlungen (1200 an 1360) ändern die Summe nicht. Darlehensraten laufen
+ebenfalls über 1360, 2024 bis zur Umbuchung am 31.12. gesammelt. Die Kontenauswahl speichert „alle“ als leere Liste (`geldkonten` in
+`tco.uebersicht.ansicht`), damit neue Konten von selbst dabei sind; die ältere Auswahl `finKonten` wird nicht mehr gelesen.
+
 **Saldo Konten:** **Nicht bezahlte Rechnungen** (#28, gemeinsame Rechnung `modules/tco/server/offeneposten.ts`): offene Rechnungen zum Stichtag aus Halle (gedruckt/versendet/teilbezahlt, Rest nach Teilzahlungen; bezahlte bis zum Zahltag), Verzehr (gestellte Abrechnungen und offene Gastbelege, ohne die per Lastschrift im Beitragslauf eingezogenen) und Beitragsläufen (bis zur Verbuchung in FI); „In Bearbeitung“ und „Forderung ausgefallen“ zählen nicht. Sie gehen in die Liquidität ein (Geldkonten + Forderungen Clubhaus + offene Rechnungen + Kredite) und erscheinen im Monatsverlauf als gestrichelte Linie „Kontostand inkl. offener Rechnungen“; im Jahresabschluss als Hinweis (in der EAR nach dem Zuflussprinzip richtig nicht enthalten).
 
 **Clubhaus:** Forderungen (Zahl der Monate, Vortrag aus dem Vorjahr), Einzahlungen (mit aktuell offenem Betrag), Rohertrag (Detail), Diagramm *Clubhaus je Monat*

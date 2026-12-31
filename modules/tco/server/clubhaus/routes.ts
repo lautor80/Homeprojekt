@@ -9,7 +9,8 @@ import {
   produktlisteExtern, rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
   NAH_TAGE, type PlDoc, einzahlungenLesen, getraenkAm, monatRechnen, montage, uebertrag,
 } from './logik.js';
-import { EINZAHLUNG, einzahlungenJahr, OHNE_STORNO } from './geldeingang.js';
+import { EINZAHLUNG, einzahlungenJahr, IST_KARTE, OHNE_STORNO } from './geldeingang.js';
+import { kartenleserBelege } from '../fi/kartenleser.js';
 import { uebersichtLesen, type Zeile as ZahlZeile } from '../zahlung/uebersicht.js';
 import { kassenberichteLesen } from '../verzehr/logik.js';
 import { auftragsnummerLesen, type ZeileErgebnis } from './zuordnung.js';
@@ -379,8 +380,9 @@ const zuKlaeren = (z: ZahlZeile) => (z.quelle === 'SUMUP' && z.abgleich === 'NUR
 const summe = (l: { betrag: number }[]) => runden(l.reduce((s, x) => s + x.betrag, 0));
 
 /**
- * Kartenzahlungen der Theke, die SumUp im Zeitraum ausgezahlt hat – gleich, wann bezahlt wurde. Vorher sind sie kein Umsatz
- * (Torsten, 24.12.2026). Klärfälle (SumUp und Theke passen nicht) richten sich dagegen nach dem Tag der Zahlung.
+ * Kartenzahlungen der Theke im Zeitraum. Es zählt der Tag der Zahlung (Torsten, 31.12.2026); Zahlungen, die vor der Umstellung auf das
+ * Verrechnungskonto ausgezahlt wurden, stehen weiter am Tag der Auszahlung, so sind sie auch gebucht. `ausgezahlt`: was SumUp im
+ * Zeitraum überwiesen hat, gleich wann bezahlt wurde. Klärfälle richten sich nach dem Tag der Zahlung.
  */
 async function kartenLesen(von: string, bis: string) {
   const [a] = await DB`select to_char(min(t.zeitpunkt) at time zone 'Europe/Berlin', 'YYYY-MM-DD') as ab
@@ -388,8 +390,15 @@ async function kartenLesen(von: string, bis: string) {
                         where a.typ = 'PAYOUT' and a.status <> 'FAILED' and a.datum between ${von} and ${bis}`;
   const ab = a?.ab && (a.ab as string) < von ? (a.ab as string) : von;
   const u = await uebersichtLesen(DB, { von: ab, bis });
+  const karten = u.zeilen.filter(thekeKarte);
+  const codes = karten.map((z) => z.code).filter((c): c is string => !!c);
+  const [eingebucht, gutschrift] = [await kartenleserBelege(DB, codes), await gebuchtJeCode(codes)];
+  const [c] = await DB`select kartenleser_ab::text as ab from tco.oz_cfg where id = 1`;
+  const zaehlt = (z: ZahlZeile) => (z.code && eingebucht.has(z.code) ? z.tag : z.ausgezahlt ?? (z.tag && c?.ab && z.tag >= (c.ab as string) ? z.tag : null));
   return {
-    u, ausgezahlt: u.zeilen.filter((z) => thekeKarte(z) && !!z.ausgezahlt && z.ausgezahlt >= von && z.ausgezahlt <= bis),
+    u, gutschrift, karten: karten.filter((z) => { const t = zaehlt(z); return !!t && t >= von && t <= bis; }),
+    fiBeleg: (z: ZahlZeile) => (z.code && (eingebucht.get(z.code) ?? gutschrift.get(z.code))) || null,
+    ausgezahlt: karten.filter((z) => !!z.ausgezahlt && z.ausgezahlt >= von && z.ausgezahlt <= bis),
     offen: u.zeilen.filter((z) => zuKlaeren(z) && !!z.tag && z.tag >= von),
   };
 }
@@ -429,11 +438,10 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
 
     let sumup = null, klaeren: number | null = null;
     if (can(req, P_OZ_DISPLAY)) {
-      const { u, ausgezahlt: k, offen } = await kartenLesen(von, bis);
-      const fi = await gebuchtJeCode(k.map((z) => z.code).filter((c): c is string => !!c));
+      const { u, karten: k, fiBeleg, offen } = await kartenLesen(von, bis);
       sumup = {
-        da: u.sumup, hinweis: u.hinweis, anzahl: k.length, ausgezahlt: summe(k),
-        gebucht: summe(k.filter((z) => z.code && fi.has(z.code))), gebuehren: runden(k.reduce((s, z) => s + (z.gebuehr ?? 0), 0)),
+        da: u.sumup, hinweis: u.hinweis, anzahl: k.length, summe: summe(k), ausgezahlt: summe(k.filter((z) => !!z.ausgezahlt)),
+        gebucht: summe(k.filter((z) => !!fiBeleg(z))), gebuehren: runden(k.reduce((s, z) => s + (z.gebuehr ?? 0), 0)),
         nurSumup: { anzahl: offen.filter((z) => z.quelle === 'SUMUP').length, summe: summe(offen.filter((z) => z.quelle === 'SUMUP')) },
         nurPortal: { anzahl: offen.filter((z) => z.quelle === 'THEKE').length, summe: summe(offen.filter((z) => z.quelle === 'THEKE')) },
       };
@@ -459,29 +467,28 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
     };
   });
 
-  /** Geldeingang eines Monats: von SumUp ausgezahlte Kartenzahlungen der Theke mit FI-Beleg, Klärfälle, Kassenabgaben, FI-Buchungen des Kontos */
+  /** Geldeingang eines Monats: Kartenzahlungen der Theke mit FI-Beleg, Auszahlungen von SumUp, Klärfälle, Kassenabgaben, FI-Buchungen des Kontos */
   app.get('/clubhaus/geldeingang', lesen, async (req) => {
     const q = z.object({ jahr, monat }).parse(req.query);
     const v = await vereinLesen();
     const [von, bis] = monatsGrenzen(q.jahr, q.monat);
     let karten = null, klaeren = null, auszahlungen = null, hinweis: string | null = null;
     if (can(req, P_OZ_DISPLAY)) {
-      const { u, ausgezahlt, offen } = await kartenLesen(von, bis);
+      const { u, karten: k, ausgezahlt, fiBeleg, gutschrift, offen } = await kartenLesen(von, bis);
       hinweis = u.hinweis;
-      const fi = await gebuchtJeCode(ausgezahlt.map((z) => z.code).filter((c): c is string => !!c));
       const zeile = (z: ZahlZeile) => ({
         id: z.id, tag: z.tag, zeitpunkt: z.zeitpunkt, betrag: z.betrag, beleg: z.beleg, wofuer: z.wofuer, karte: z.karte, code: z.code,
         abgleich: z.abgleich, abgleich_text: z.abgleich_text, hinweis: z.hinweis,
-        gebuehr: z.gebuehr ?? null, ausgezahlt: z.ausgezahlt ?? null, internenr: (z.code && fi.get(z.code)) || null,
+        gebuehr: z.gebuehr ?? null, ausgezahlt: z.ausgezahlt ?? null, internenr: fiBeleg(z),
       });
-      karten = ausgezahlt.map(zeile);
+      karten = k.map(zeile);
       klaeren = offen.map(zeile);
       const je = new Map<string, { tag: string; anzahl: number; brutto: number; gebuehr: number; internenr: string | null }>();
-      for (const k of karten) {
-        if (!k.ausgezahlt) continue;
-        const a = je.get(k.ausgezahlt) ?? { tag: k.ausgezahlt, anzahl: 0, brutto: 0, gebuehr: 0, internenr: null };
-        a.anzahl++; a.brutto = runden(a.brutto + k.betrag); a.gebuehr = runden(a.gebuehr + (k.gebuehr ?? 0)); a.internenr = a.internenr ?? k.internenr;
-        je.set(k.ausgezahlt, a);
+      for (const z of ausgezahlt) {
+        const tag = z.ausgezahlt!;
+        const a = je.get(tag) ?? { tag, anzahl: 0, brutto: 0, gebuehr: 0, internenr: null };
+        a.anzahl++; a.brutto = runden(a.brutto + z.betrag); a.gebuehr = runden(a.gebuehr + (z.gebuehr ?? 0)); a.internenr = a.internenr ?? ((z.code && gutschrift.get(z.code)) || null);
+        je.set(tag, a);
       }
       auszahlungen = [...je.values()].sort((a, b) => b.tag.localeCompare(a.tag));
     }
@@ -489,7 +496,7 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
       ? (await kassenberichteLesen(DB, 200)).filter((b) => b.art === 'ABSCHLUSS' && b.datum >= von && b.datum <= bis)
         .map((b) => ({ id: b.id, datum: b.datum, abgabe: b.abgabe, differenz: b.differenz, bestaetigt_von: b.bestaetigt_von, bestaetigt_am: b.bestaetigt_am }))
       : null;
-    const sumupBelege = new Set((await DB`select distinct internenr from tco.su_auszahlungen where internenr is not null`).map((x) => x.internenr as string));
+    const sumupBelege = new Set((await DB`select distinct b.internenr from tco.fibuchungen b where b.jahr = ${q.jahr} and b.monat = ${q.monat} and ${IST_KARTE(DB)}`).map((x) => x.internenr as string));
     const buchungen = (await einzahlungenLesen(DB, v, q.jahr, q.monat)).filter((b) => b.datum >= von)
       .map((b) => ({ ...b, sumup: sumupBelege.has(b.internenr) }));
     return { jahr: q.jahr, monat: q.monat, konto: chCfg(v).konto_einnahmen, hinweis, karten, klaeren, auszahlungen, bar, buchungen };
