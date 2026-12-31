@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 50 | 10 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 51 | 10 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 31.12.2026 · KW 53 · 50 Änderungen
+28.12.2026 – 31.12.2026 · KW 53 · 51 Änderungen
 
-Schwerpunkte: TC Oberthal 43 · Euroflex 6 · Portalbasis 1
+Schwerpunkte: TC Oberthal 44 · Euroflex 6 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -61,6 +61,7 @@ Schwerpunkte: TC Oberthal 43 · Euroflex 6 · Portalbasis 1
 - 31.12.2026 [#1112](https://github.com/lautor80/Homeprojekt/pull/1112) FI-Belege: fotografierte Sparkassen-Auszüge (Konto 1210) lesen und zuordnen
 - 31.12.2026 [#1113](https://github.com/lautor80/Homeprojekt/pull/1113) feat(clubhaus): Gebuchte Getränkebelege ohne ausgelesene Positionen im Einkauf anzeigen
 - 31.12.2026 [#1114](https://github.com/lautor80/Homeprojekt/pull/1114) feat(kalender): gemeldete Spieler sehen ihre Medenspiele ohne Gruppe
+- 31.12.2026 [#1116](https://github.com/lautor80/Homeprojekt/pull/1116) FI-Belege: Kontoauszüge auch aus „Bankumsätze buchen“ öffnen
 
 **Fehlerbehebung**
 
