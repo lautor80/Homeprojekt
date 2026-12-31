@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 44 | 10 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 45 | 10 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 31.12.2026 · KW 53 · 44 Änderungen
+28.12.2026 – 31.12.2026 · KW 53 · 45 Änderungen
 
-Schwerpunkte: TC Oberthal 37 · Euroflex 6 · Portalbasis 1
+Schwerpunkte: TC Oberthal 38 · Euroflex 6 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -55,6 +55,7 @@ Schwerpunkte: TC Oberthal 37 · Euroflex 6 · Portalbasis 1
 - 31.12.2026 [#1105](https://github.com/lautor80/Homeprojekt/pull/1105) Saldo Konten: Rechnungen nach Fälligkeit, Ausblick auf die nächsten zwei Monate
 - 31.12.2026 [#1106](https://github.com/lautor80/Homeprojekt/pull/1106) feat(tco): Rundschreiben überspringt unzustellbare Adressen
 - 31.12.2026 [#1108](https://github.com/lautor80/Homeprojekt/pull/1108) Rechnungen gehen auch an als unzustellbar vermerkte Adressen
+- 31.12.2026 [#1109](https://github.com/lautor80/Homeprojekt/pull/1109) feat(finanz): Vorschau der nächsten zwölf Monate aus den letzten beiden Jahren
 
 **Fehlerbehebung**
 
