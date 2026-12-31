@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-28
+stand: 2026-12-31
 ---
 In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen korrigieren. Konto, Datum und Betrag einer Buchung bleiben unverändert: Sie korrigierst du nur über ein Storno. Die Gegenkonten kannst du mit eigenem Recht über **Kontierung ändern** anpassen.
 
@@ -303,7 +303,11 @@ Das Portal bucht alle Positionen der Buchung mit gleichem Datum und Betrag zurü
 
 ### Belege ansehen
 
-Ein Klick auf die **Büroklammer** öffnet **Belege zu Buchung …**: links die Buchung, die Liste der Paperless-Dokumente, verknüpfte Objekte (z. B. eine Schadensmeldung) und die Notizen des Dokuments in Paperless mit **In Paperless öffnen**, rechts die Vorschau des gewählten Dokuments.
+Ein Klick auf die **Büroklammer** öffnet **Belege zu Buchung …**: links die Buchung mit ihrem **T-Konto**, die Liste der Paperless-Dokumente, verknüpfte Objekte (z. B. eine Schadensmeldung) und die Notizen des Dokuments in Paperless mit **In Paperless öffnen**, rechts die Vorschau des gewählten Dokuments. Auf dem Handy steht alles untereinander, die Vorschau unten.
+
+Das **T-Konto** zeigt, wie die Buchung gebucht ist: links die Konten im **Soll**, rechts die Konten im **Haben**, je Konto der Betrag. So vergleichst du Beleg und Kontierung, ohne den Dialog zu wechseln. Ist die Buchung auf mehrere Konten aufgeteilt, steht jedes Konto mit seinem Teilbetrag und, wenn er abweicht, mit eigenem Text da. Sind Soll und Haben nicht gleich hoch, erscheint darunter ein roter Hinweis.
+
+![Belegdialog auf dem Handy: unter der Buchung das T-Konto mit Soll und Haben, darunter die Paperless-Dokumente (Testdaten)](bilder/fi-belege-dialog-tkonto.png)
 
 ### Beleg zuordnen
 

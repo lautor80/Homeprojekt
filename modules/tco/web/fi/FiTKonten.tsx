@@ -122,20 +122,31 @@ export function TKontenSicht({ filter, stand, onBeleg }: {
 }
 
 /** Eine Seite des Buchungssatzes: je gebuchter Zeile Konto, voller Text (umbrechend) und Betrag */
-function SatzSeite({ titel, zeilen, rechts }: { titel: string; zeilen: SatzZeile[]; rechts?: boolean }) {
+function SatzSeite({ titel, zeilen, rechts, ohneText }: { titel: string; zeilen: SatzZeile[]; rechts?: boolean; /** dieser Text steht schon darüber und wird nicht wiederholt */ ohneText?: string }) {
   return (
     <div style={{ padding: rechts ? '0 0.25rem 0 0.75rem' : '0 0.75rem 0 0.25rem', borderLeft: rechts ? rand : undefined, minWidth: 0 }}>
       <div style={{ padding: '0.25rem 0', borderBottom: rand }}><Label>{titel}</Label></div>
       {zeilen.map((z, i) => (
         <div key={`${z.konto}|${z.posnr}`} style={{ padding: '0.5rem 0', borderTop: i ? '1px solid var(--sapList_BorderColor)' : undefined }}>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }}>
-            <Title level="H6" wrappingType="Normal" style={{ minWidth: 0 }}>{z.konto} {z.name}</Title>
+          {/* schmale Seite (Handy, Belegdialog): der Betrag rutscht unter den Kontonamen, statt ihn zu zerdrücken */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: '0.5rem', alignItems: 'baseline' }}>
+            <Title level="H6" wrappingType="Normal" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{z.konto} {z.name}</Title>
             <Text style={zahl}>{eur(z.betrag)}</Text>
           </div>
-          {z.text && <Label wrappingType="Normal" style={{ display: 'block' }}>{z.text}</Label>}
+          {z.text && z.text !== ohneText && <Label wrappingType="Normal" style={{ display: 'block' }}>{z.text}</Label>}
         </div>
       ))}
       {!zeilen.length && <Label style={{ display: 'block', padding: '0.5rem 0' }}>keine Zeile</Label>}
+    </div>
+  );
+}
+
+/** Das T selbst: links Soll, rechts Haben */
+function SatzT({ satz, ohneText }: { satz: Buchungssatz; ohneText?: string }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
+      <SatzSeite titel="Soll" zeilen={satz.soll} ohneText={ohneText} />
+      <SatzSeite titel="Haben" zeilen={satz.haben} rechts ohneText={ohneText} />
     </div>
   );
 }
@@ -160,16 +171,13 @@ function BuchungssatzSicht({ satz, onBeleg }: { satz: Buchungssatz; onBeleg: (in
             : <ObjectStatus state="Negative" showDefaultIcon>Soll {eur(satz.summeSoll)} ≠ Haben {eur(satz.summeHaben)}</ObjectStatus>}
         </span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
-        <SatzSeite titel="Soll" zeilen={satz.soll} />
-        <SatzSeite titel="Haben" zeilen={satz.haben} rechts />
-      </div>
+      <SatzT satz={satz} />
     </div>
   );
 }
 
-/** Absprung aus einer Zeile der FI-Belege: Buchungssatz einer einzelnen Buchung mit allen Gegenkontierungen */
-export function TKontenDialog({ internenr, onClose, onBeleg }: { internenr: string | null; onClose: () => void; onBeleg: (internenr: string) => void }) {
+/** Buchungssatz einer Buchung laden (`GET /fi/tkonten?internenr=`) */
+function useBuchungssatz(internenr: string | null) {
   const [satz, setSatz] = useState<Buchungssatz | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   useEffect(() => {
@@ -182,6 +190,27 @@ export function TKontenDialog({ internenr, onClose, onBeleg }: { internenr: stri
       .catch((e) => { if (aktuell) setFehler((e as Error).message); });
     return () => { aktuell = false; };
   }, [internenr]);
+  return { satz, fehler };
+}
+
+/** T-Konto einer Buchung ohne Kopfzeile, zum Einbetten in den Belegdialog; Datum, Beleg und Text stehen dort schon darüber */
+export function TKontoEinbettung({ internenr, buchungstext }: { internenr: string; buchungstext?: string }) {
+  const { satz, fehler } = useBuchungssatz(internenr);
+  return (
+    <section style={{ marginBottom: '1rem' }} data-testid="beleg-tkonto">
+      <Title level="H6">T-Konto</Title>
+      {fehler ? <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>
+        : satz ? <>
+          <SatzT satz={satz} ohneText={buchungstext} />
+          {!satz.ausgeglichen && <ObjectStatus state="Negative" showDefaultIcon>Soll {eur(satz.summeSoll)} ≠ Haben {eur(satz.summeHaben)}</ObjectStatus>}
+        </> : <BusyIndicator active delay={200} />}
+    </section>
+  );
+}
+
+/** Absprung aus einer Zeile der FI-Belege: Buchungssatz einer einzelnen Buchung mit allen Gegenkontierungen */
+export function TKontenDialog({ internenr, onClose, onBeleg }: { internenr: string | null; onClose: () => void; onBeleg: (internenr: string) => void }) {
+  const { satz, fehler } = useBuchungssatz(internenr);
   return createPortal(
     <Dialog open={!!internenr} headerText={`T-Konto zur Buchung ${internenr ?? ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>

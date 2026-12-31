@@ -16,6 +16,8 @@ Teil- und Überzahlungen werden anteilig auf die Erlöskonten verteilt; bei eine
 
 **Absprung je Zeile:** Buchungen mit mehr als einer Gegenkontierung (Feld `gegen` der Liste = Zeilen der Buchung auf anderen Konten) zeigen unter dem Text den Link *n Gegenkontierungen · T-Konten* und im Zeilenmenü *T-Konten der Buchung*; beides öffnet das **T-Konto der Buchung als Buchungssatz** – ein T für den ganzen Beleg: links alle Sollzeilen, rechts alle Habenzeilen, je Zeile Konto, ungekürzter Text und Betrag (jeder Betrag genau einmal, ohne Saldo- und Summenzeilen je Konto), darüber Datum, ext. Belegnummer (öffnet die Belege), Belegkennzeichen, Storno-Hinweis und die Kontrolle *Soll = Haben* (`satz` in der Antwort, `buchungssatzBilden`; `GET /fi/tkonten?von=&bis=&konto=` bzw. `?internenr=`, Recht `tco.fi:display`; `modules/tco/server/fi/tkonten.ts`, `modules/tco/web/fi/FiTKonten.tsx`, Tests `server/test/tco_fi_tkonten.test.ts`, `server/test/tco_fi.test.ts`)
 
+**T-Konto im Belegdialog (31.12.2026):** *Belege zu Buchung* zeigt unter den Buchungsdaten denselben Buchungssatz ohne Kopfzeile (`TKontoEinbettung` in `FiTKonten.tsx`, gleiche Abfrage und gleiches Recht). Ein Zeilentext, der dem Buchungstext darüber gleicht, wird nicht wiederholt; *Soll ≠ Haben* erscheint nur bei einer Abweichung. Gilt überall, wo der Dialog geöffnet wird: FI-Belege (neu und bisherig), Kassenprüfung, Jahresabschluss.
+
 ## Automatik: sichere Zahlungseingänge (22.12.2026)
 
 Torsten, 22.12.2026: Der Kontoauszug wird per Drag & Drop eingelesen, „die Verarbeitung läuft dunkel durch, es sei denn, wir haben einen Fall, den wir nachvollziehen müssten“. Abschaltbar, zuerst als Probelauf, ohne KI.
