@@ -32,6 +32,8 @@ const ZEILE_HOEHE = 48;
 /** höchstens so viele Textstellen lesen (die größten zuerst) – ein Zähler hat etwa 10 bis 30, Aufkleber kommen dazu */
 const ZEILEN_MAX = 70;
 const ZEILEN_GROB_MAX = 15;
+/** Dokumentfotos (Kontoauszüge): viele kleine Zeilen, auch lange */
+const ZEILEN_DOKUMENT_MAX = 300;
 
 function lesenBild(daten: Uint8Array): Bild {
   const b = Buffer.from(daten.buffer, daten.byteOffset, daten.byteLength);
@@ -215,7 +217,7 @@ async function lies(bild: Bild, k: Kasten, schatten = false): Promise<BildZeile 
   return {
     text: alles.text.trim(), sicher: alles.sicher, schwach: z.schwach, ziffern: z.text,
     rot: roteZiffern(bild, k, a, mitten, schritt),
-    x: k.cx / bild.hoehe, y: k.cy / bild.hoehe, b: k.b / bild.hoehe, h: k.h / bild.hoehe,
+    neigung: k.uy / k.ux, x: k.cx / bild.hoehe, y: k.cy / bild.hoehe, b: k.b / bild.hoehe, h: k.h / bild.hoehe,
   };
 }
 
@@ -250,9 +252,20 @@ async function zeilen(daten: Uint8Array): Promise<BildZeile[]> {
   return out;
 }
 
-parentPort?.on('message', async (m: { id: number; bild: Uint8Array }) => {
+/** Foto eines Dokuments: alle Zeilen einmal lesen; `suche` = Kantenlänge für die Suche (andere Größe liest andere Stellen sicher) */
+async function dokumentZeilen(daten: Uint8Array, suche: number): Promise<BildZeile[]> {
+  const bild = lesenBild(daten);
+  const alle = await suchen(bild, suche);
+  const hoehen = alle.filter((k) => k.b > 3 * k.h).map((k) => k.h).sort((a, b) => a - b), mitte = hoehen[Math.floor(hoehen.length / 2)] ?? 0;
+  const out: BildZeile[] = [];
+  // senkrechte Randaufdrucke weglassen – sie kosten Zeit und stehen nie in einer Buchungszeile
+  for (const k of alle.filter((q) => q.h < 2.5 * mitte && q.b > 0.3 * q.h).slice(0, ZEILEN_DOKUMENT_MAX)) { const z = await lies(bild, k); if (z) out.push(z); }
+  return out;
+}
+
+parentPort?.on('message', async (m: { id: number; bild: Uint8Array; suche?: number }) => {
   try {
-    parentPort!.postMessage({ id: m.id, zeilen: await zeilen(m.bild) });
+    parentPort!.postMessage({ id: m.id, zeilen: m.suche ? await dokumentZeilen(m.bild, m.suche) : await zeilen(m.bild) });
   } catch (e) {
     parentPort!.postMessage({ id: m.id, fehler: (e as Error).message });
   }

@@ -3,17 +3,33 @@ import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { bankSchutz } from '../bankdaten.js';
-import { DB, liste, plAktiv, vereinLesen } from '../verein.js';
+import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import { dateiPruefen, dekodieren } from '../upload/logik.js';
-import { abgleichen, auszuegeLesen, auszugAblegen, auszugAusPdf, auszugNr, auszugSpeichern, dokumentNachtragen, kontoZurIban, nachziehen, pruefsumme, verknuepfen, vorhandener } from './auszug.js';
+import { abgleichen, auszuegeAusPdf, auszuegeLesen, auszugAblegen, auszugAusPdf, auszugKonten, auszugNr, auszugSpeichern, dokumentNachtragen, kontoZurIban, nachziehen, pruefsumme, verknuepfen, vorhandener } from './auszug.js';
+import { fotoLauf, fotoStand } from './auszug-scan.js';
+import { fiDokumentPruefen } from '../dokumentfreigabe.js';
 import type { Auszug, AuszugZeile, Treffer } from './auszug-lesen.js';
+import { sapErledigtSetzen } from './belege.js';
 import { P_FI } from './routes.js';
 
 /** Kontoauszüge in den FI-Belegen (docs/tco/kontoauszuege.md): prüfen, ablegen, Übersicht, erneut abgleichen */
 const nr = z.string().regex(/^\d{1,10}$/, 'Interne Belegnummer');
-const datei = z.object({ datei: z.string().min(1).max(200), inhalt: z.string().min(1, 'Die Datei ist leer.') });
+/** hochgeladene Datei oder ein Dokument, das schon in Paperless liegt */
+const datei = z.object({ datei: z.string().min(1).max(200), inhalt: z.string().min(1, 'Die Datei ist leer.').optional(), dok: z.number().int().positive().max(999999).optional() })
+  .refine((d) => !!d.inhalt !== !!d.dok, 'Bitte eine Datei oder ein Dokument aus Paperless angeben');
 const wer = (req: { user?: { displayName?: string; username?: string } | null }) => req.user?.displayName || req.user?.username || 'unbekannt';
 const name = (s: string) => s.split(/[\\/]/).pop()!.trim();
+
+async function inhaltLesen(v: Verein, d: z.infer<typeof datei>): Promise<Buffer> {
+  if (d.dok) {
+    if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet (TC Oberthal → Stammdaten).');
+    await fiDokumentPruefen(DB, v, d.dok);
+    return (await paperless(v).download(d.dok, true)).data;
+  }
+  const { daten } = dekodieren(name(d.datei), d.inhalt!);
+  dateiPruefen(name(d.datei), daten.length);
+  return daten;
+}
 
 export async function fiAuszugRoutes(app: FastifyInstance) {
   /** Dateien lesen und abgleichen, ohne etwas zu speichern; mehrere Auszüge zusammen, damit jede Buchung nur einmal vergeben wird */
@@ -21,20 +37,28 @@ export async function fiAuszugRoutes(app: FastifyInstance) {
     const b = z.object({ dateien: z.array(datei).min(1).max(24, 'Höchstens 24 Auszüge auf einmal'), konto: z.string().max(10).nullish() }).parse(req.body);
     const v = await vereinLesen();
     const sb = bankSchutz(req);
-    const gelesen: { datei: string; a: Auszug | null; sha: string }[] = [];
+    const gelesen: { datei: string; a: Auszug | null; sha: string; meldung?: string }[] = [];
+    const laeufe: string[] = [];
     for (const d of b.dateien) {
-      const { daten } = dekodieren(name(d.datei), d.inhalt);
-      dateiPruefen(name(d.datei), daten.length);
-      gelesen.push({ datei: d.datei, a: await auszugAusPdf(daten), sha: pruefsumme(daten) });
+      const daten = await inhaltLesen(v, d);
+      const sha = pruefsumme(daten), a = await auszugAusPdf(daten);
+      if (a !== 'foto') { gelesen.push({ datei: d.datei, a, sha }); continue; }
+      const l = fotoLauf(sha, daten);
+      if (!l.fertig) laeufe.push(sha);
+      else if (!l.auszuege.length) gelesen.push({ datei: d.datei, a: null, sha, meldung: l.fehler ?? 'Das Foto ist nicht lesbar. Bitte gerade und vollständig neu fotografieren.' });
+      else gelesen.push(...l.auszuege.map((x) => ({ datei: d.datei, a: x, sha })));
     }
+    // Fotos brauchen länger als eine Anfrage: Die Oberfläche fragt den Stand ab und prüft danach noch einmal
+    if (laeufe.length) return { laeuft: laeufe, auszuege: [], konten: [], paperless: true };
+    const konten = await auszugKonten(DB, v);
     const out: Record<string, unknown>[] = [];
     const gut: { i: number; konto: string; a: Auszug }[] = [];
     const doppelt = new Set<string>();
     for (const [i, g] of gelesen.entries()) {
-      if (!g.a) { out.push({ datei: g.datei, erkannt: false }); continue; }
-      const k = await kontoZurIban(DB, v, g.a.iban);
+      if (!g.a) { out.push({ datei: g.datei, erkannt: false, meldung: g.meldung ?? null }); continue; }
+      const k = await kontoZurIban(DB, v, g.a.iban, g.a.bank);
       const konto = k.bekannt ? k.konto : b.konto || k.konto;
-      if (konto && !liste(v.fi_bankkonten).includes(konto)) throw new BusinessError(`Konto ${konto} ist nicht als Konto mit Bankdatei hinterlegt.`);
+      if (konto && !konten.includes(konto)) throw new BusinessError(`Für Konto ${konto} sind keine Kontoauszüge vorgesehen (TC Oberthal → Stammdaten, Bankkonten).`);
       const da = await vorhandener(DB, g.a, g.sha);
       const key = `${g.a.iban}|${g.a.jahr}|${g.a.nummer}`;
       const schon = !!da?.gelesen || doppelt.has(key);
@@ -49,34 +73,55 @@ export async function fiAuszugRoutes(app: FastifyInstance) {
     for (const g of gut) {
       out[g.i].zeilen = g.a.zeilen.map((z) => ({ pos: z.pos, datum: z.datum, betrag: z.betrag, text: sb.freitext(z.text || z.art), blatt: z.blatt, gebuehr: z.gebuehr, treffer: treffer.get(z) ?? null }));
     }
-    return { auszuege: out, konten: liste(v.fi_bankkonten), paperless: plAktiv(v) };
+    return { auszuege: out, konten, paperless: plAktiv(v) };
   });
 
-  /** einen geprüften Auszug ablegen: PDF nach Paperless, Zeilen speichern, genau die angezeigten Zuordnungen setzen */
+  /** Stand beim Lesen fotografierter Auszüge */
+  app.get('/fi/auszuege/lesen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const { laeuft } = z.object({ laeuft: z.string().regex(/^[0-9a-f]{64}(,[0-9a-f]{64}){0,23}$/) }).parse(req.query);
+    return fotoStand(laeuft.split(','));
+  });
+
+  /** geprüfte Auszüge einer Datei ablegen: PDF einmal nach Paperless, Zeilen speichern, genau die angezeigten Zuordnungen setzen */
   app.post('/fi/auszuege/ablegen', { preHandler: requireAuth(P_FI.buchen), bodyLimit: 60 * 1024 * 1024 }, async (req) => {
-    const b = datei.extend({ konto: z.string().min(1).max(10), zuordnung: z.array(z.object({ pos: z.number().int().positive(), internenr: z.array(nr).min(1).max(1000) })).max(2000) }).parse(req.body);
+    const zuordnung = z.array(z.object({ pos: z.number().int().positive(), internenr: z.array(nr).min(1).max(1000) })).max(2000);
+    const b = datei.and(z.object({ konto: z.string().min(1).max(10), auszuege: z.array(z.object({ jahr: z.number().int(), nummer: z.number().int(), zuordnung })).min(1).max(60) })).parse(req.body);
     const v = await vereinLesen();
     if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet (TC Oberthal → Stammdaten).');
-    if (!liste(v.fi_bankkonten).includes(b.konto)) throw new BusinessError(`Konto ${b.konto} ist nicht als Konto mit Bankdatei hinterlegt.`);
-    const { daten } = dekodieren(name(b.datei), b.inhalt);
-    dateiPruefen(name(b.datei), daten.length);
-    const a = await auszugAusPdf(daten);
-    if (!a) throw new BusinessError('Die Datei wurde nicht als Kontoauszug erkannt.');
-    if (a.fehler) throw new BusinessError(`Auszug ${auszugNr(a)}: ${a.fehler}`);
-    const k = await kontoZurIban(DB, v, a.iban);
-    if (k.bekannt && k.konto !== b.konto) throw new BusinessError(`Der Auszug gehört zu Konto ${k.konto}, nicht zu Konto ${b.konto}.`);
+    if (!(await auszugKonten(DB, v)).includes(b.konto)) throw new BusinessError(`Für Konto ${b.konto} sind keine Kontoauszüge vorgesehen (TC Oberthal → Stammdaten, Bankkonten).`);
+    const daten = await inhaltLesen(v, b);
+    const alle = await auszuegeAusPdf(daten);
+    if (!alle.length) throw new BusinessError('Die Datei wurde nicht als Kontoauszug erkannt.');
     const sha = pruefsumme(daten);
-    const da = await vorhandener(DB, a, sha);
-    if (da?.gelesen) throw new BusinessError(`Auszug ${auszugNr(a)} ist schon abgelegt.`, 409);
+    const wahl: { a: Auszug; da: Awaited<ReturnType<typeof vorhandener>>; zuordnung: z.infer<typeof zuordnung> }[] = [];
+    for (const w of b.auszuege) {
+      const a = alle.find((x) => x.jahr === w.jahr && x.nummer === w.nummer);
+      if (!a) throw new BusinessError(`Auszug ${auszugNr(w)} steht nicht in dieser Datei.`);
+      if (a.fehler) throw new BusinessError(`Auszug ${auszugNr(a)}: ${a.fehler}`);
+      const k = await kontoZurIban(DB, v, a.iban);
+      if (k.bekannt && k.konto !== b.konto) throw new BusinessError(`Der Auszug gehört zu Konto ${k.konto}, nicht zu Konto ${b.konto}.`);
+      const da = await vorhandener(DB, a, sha);
+      if (da?.gelesen) throw new BusinessError(`Auszug ${auszugNr(a)} ist schon abgelegt.`, 409);
+      wahl.push({ a, da, zuordnung: w.zuordnung });
+    }
+    if (new Set(wahl.map((w) => w.a.iban)).size > 1) throw new BusinessError('Die Auszüge gehören zu verschiedenen Bankkonten – bitte einzeln ablegen.');
     const [kn] = await DB`select name from tco.fikonten where konto = ${b.konto}`;
     // die Dokumentnummer kann vor oder nach dem Speichern kommen
-    let id: number | null = null, spaet: number | null = null;
-    const pl = da?.doc_id ? { id: da.doc_id, warnungen: [], schonDa: true }
-      : await auszugAblegen(v, a, b.konto, (kn?.name as string) ?? '', daten, wer(req), async (dok) => { if (id) await dokumentNachtragen(DB, id, dok); else spaet = dok; });
-    const r = await change(req, (tx) => auszugSpeichern(tx, a, { id: da?.id ?? null, konto: b.konto, docId: pl.id, datei: name(b.datei), sha, wer: wer(req), wahl: b.zuordnung }), { action: 'FI_AUSZUG' });
-    id = r.id;
-    if (spaet) await dokumentNachtragen(DB, id, spaet);
-    return { id: r.id, dok: pl.id, zugeordnet: r.zugeordnet, zeilen: a.zeilen.length, warnungen: pl.warnungen, text: `Auszug ${auszugNr(a)}: ${r.zugeordnet} von ${a.zeilen.length} Zeilen zugeordnet${pl.id ? '' : ', Paperless verarbeitet die Datei noch'}` };
+    let ids: number[] = [], spaet: number | null = null;
+    const vorhanden = b.dok ?? wahl.find((w) => w.da?.doc_id)?.da?.doc_id;
+    const pl = vorhanden ? { id: vorhanden, warnungen: b.dok ? await sapErledigtSetzen(v, b.dok) : [], schonDa: true }
+      : await auszugAblegen(v, wahl.map((w) => w.a), b.konto, (kn?.name as string) ?? '', daten, wer(req), async (dok) => { if (ids.length) for (const id of ids) await dokumentNachtragen(DB, id, dok); else spaet = dok; });
+    const r = await change(req, async (tx) => {
+      const out: { id: number; zugeordnet: number }[] = [];
+      for (const w of wahl) out.push(await auszugSpeichern(tx, w.a, { id: w.da?.id ?? null, konto: b.konto, docId: pl.id, datei: name(b.datei), sha, wer: wer(req), wahl: w.zuordnung }));
+      return out;
+    }, { action: 'FI_AUSZUG' });
+    ids = r.map((x) => x.id);
+    if (spaet) for (const id of ids) await dokumentNachtragen(DB, id, spaet);
+    return {
+      ids, dok: pl.id, zugeordnet: r.reduce((s, x) => s + x.zugeordnet, 0), zeilen: wahl.reduce((s, w) => s + w.a.zeilen.length, 0), warnungen: pl.warnungen,
+      text: wahl.map((w, i) => `Auszug ${auszugNr(w.a)}: ${r[i].zugeordnet} von ${w.a.zeilen.length} Zeilen zugeordnet`).join('\n') + (pl.id ? '' : '\nPaperless verarbeitet die Datei noch'),
+    };
   });
 
   app.get('/fi/auszuege', { preHandler: requireAuth(P_FI.display) }, async (req) => {

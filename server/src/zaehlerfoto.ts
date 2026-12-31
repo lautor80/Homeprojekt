@@ -18,6 +18,8 @@ export interface BildZeile {
   rot: boolean[];
   /** Mitte, Breite, Höhe */
   x: number; y: number; b: number; h: number;
+  /** Neigung der Schriftzeile (0 = waagerecht, positiv = fällt nach rechts ab) */
+  neigung?: number;
 }
 
 /** was die Auswertung von einem bekannten Zähler braucht */

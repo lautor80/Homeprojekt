@@ -299,7 +299,7 @@ test('Kontoauszüge: auf eine Buchung gezogen, erkannt, geprüft und abgelegt; E
   await page.setViewportSize({ width: 1600, height: 950 });
   await vorbereiten(page);
   const gesendet: { url: string; body: any }[] = [];
-  const auszug = { id: 1, konto: '1200', nummer: 3, jahr: 2026, blatt: 2, doc_id: 3500, datum: '2026-12-21', anlage: 1, posten: [{ text: 'Kontoführung Grundpreis', anzahl: null, betrag: -1 }, { text: 'Gutschrift Überweis.', anzahl: 40, betrag: -8 }] };
+  const auszug = { id: 1, konto: '1200', nummer: 3, jahr: 2026, blatt: 2, seite: 2, doc_id: 3500, datum: '2026-12-21', anlage: 1, posten: [{ text: 'Kontoführung Grundpreis', anzahl: null, betrag: -1 }, { text: 'Gutschrift Überweis.', anzahl: 40, betrag: -8 }] };
   await page.route(`${F}/buchung/*`, (r) => r.fulfill({ json: { internenr: '36712', zeilen: [], belege: [], notizen: [], storniertDurch: null, objekte: [], projekt: null, auszuege: [auszug] } }));
   await page.route(`${F}/belege/hochladen`, (r) => { gesendet.push({ url: 'hochladen', body: r.request().postDataJSON() }); return r.fulfill({ json: { id: null, auszug: true, text: 'Kontoauszug erkannt', warnungen: [], zugeordnet: [] } }); });
   const zeile = (pos: number, betrag: number, text: string, treffer: object | null, gebuehr = false) => ({ pos, datum: '2026-11-12', betrag, text, blatt: 1, gebuehr, treffer });
@@ -325,7 +325,7 @@ test('Kontoauszüge: auf eine Buchung gezogen, erkannt, geprüft und abgelegt; E
   await page.screenshot({ path: 'test-results/fi-auszug-pruefen.png' });
   await dlg.locator('ui5-button', { hasText: 'Auszug ablegen und zuordnen' }).click();
   await expect(dlg).toContainText('Auszug 3/2026: 2 von 3 Zeilen zugeordnet');
-  expect(gesendet.at(-1)).toMatchObject({ url: 'ablegen', body: { konto: '1200', zuordnung: [{ pos: 1, internenr: ['11'] }, { pos: 2, internenr: ['12'] }] } });
+  expect(gesendet.at(-1)).toMatchObject({ url: 'ablegen', body: { konto: '1200', auszuege: [{ jahr: 2026, nummer: 3, zuordnung: [{ pos: 1, internenr: ['11'] }, { pos: 2, internenr: ['12'] }] }] } });
   await expect(dlg).toContainText('Auszug 1, 2/2026 fehlen noch');
   await page.screenshot({ path: 'test-results/fi-auszug-liste.png' });
   await dlg.locator('ui5-button', { hasText: /^Passt$/ }).click();
@@ -335,6 +335,40 @@ test('Kontoauszüge: auf eine Buchung gezogen, erkannt, geprüft und abgelegt; E
   await expect(page.locator('.fi-n__detail ui5-link', { hasText: '3/2026, Blatt 2' })).toHaveAttribute('href', '/api/m/tco/fi/belege/3500/pdf#page=2');
   await expect(page.locator('.fi-n__detail')).toContainText('Gutschrift Überweis. (40)');
   await expect(page.locator('.fi-n__detail ui5-button', { hasText: 'Kontoauszug genügt' })).toBeVisible();
+});
+
+test('Kontoauszüge: Dokument aus Paperless wählen, Fotos im Hintergrund lesen, zwei Auszüge gemeinsam ablegen', async ({ page }) => {
+  await vorbereiten(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  let gefragt = 0; let abgelegt: any = null;
+  const zeile = (pos: number, datum: string, betrag: number, text: string, gebuehr = false) => ({ pos, datum, betrag, text, blatt: 1, gebuehr, treffer: { internenr: [`${pos}`], datum, text, stand: 'sicher', tage: 0 } });
+  const kopf = { datei: 'Dokument 3500', erkannt: true, jahr: 2026, iban: 'DE02', konto: '1210', kontoBekannt: false, fehler: null, vorhanden: false };
+  await page.route(`${F}/auszuege`, (r) => r.fulfill({ json: { hinweise: [], auszuege: [] } }));
+  await page.route(`${F}/belege/3500`, (r) => r.fulfill({ json: { id: 3500, titel: 'Kontoauszüge 2026', korrespondent: '', datum: '2026-12-31', betrag: null, zugeordnet: [] } }));
+  await page.route(`${F}/auszuege/lesen?*`, (r) => r.fulfill({ json: { fertig: true, text: '' } }));
+  await page.route(`${F}/auszuege/pruefen`, (r) => {
+    expect(r.request().postDataJSON().dateien).toEqual([{ datei: 'Dokument 3500', dok: 3500 }]);
+    if (!gefragt++) return r.fulfill({ json: { paperless: true, konten: [], auszuege: [], laeuft: ['a'.repeat(64)] } });
+    return r.fulfill({ json: { paperless: true, konten: ['1200', '1210'], auszuege: [
+      { ...kopf, nummer: 1, von: '2025-12-30', bis: '2026-03-31', endsaldo: 507.5, zeilen: [zeile(1, '2026-01-05', 10, 'Spende Beispiel'), zeile(2, '2026-03-31', -2.5, 'Entgeltabrechnung', true)] },
+      { ...kopf, nummer: 2, von: '2026-03-31', bis: '2026-06-30', endsaldo: 505, zeilen: [zeile(1, '2026-06-30', -2.5, 'Entgeltabrechnung', true)] }] } });
+  });
+  await page.route(`${F}/auszuege/ablegen`, (r) => { abgelegt = r.request().postDataJSON(); return r.fulfill({ json: { text: 'Auszug 1/2026 und 2/2026 abgelegt', warnungen: [] } }); });
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi');
+  await page.locator('ui5-button:visible', { hasText: /^Mehr$/ }).first().click();
+  await page.locator('ui5-menu-item[text="Kontoauszüge"]').click();
+  const dlg = page.locator('ui5-dialog[open][header-text="Kontoauszüge"]');
+  await dlg.locator('ui5-button', { hasText: 'Aus Paperless wählen' }).click();
+  const wahl = page.locator('ui5-dialog[open][header-text="Kontoauszug aus Paperless wählen"]');
+  await wahl.locator('ui5-input[placeholder="Paperless-Dokument-ID"] input').fill('3500');
+  await wahl.locator('ui5-button', { hasText: 'Übernehmen' }).click();
+  await expect(dlg.locator('.fi-n__auszug')).toHaveCount(2, { timeout: 15_000 });
+  await expect(dlg).toContainText('Für 2 Entgelte der Bank gilt der Auszug zugleich als Beleg.');
+  await page.screenshot({ path: 'test-results/fi-auszug-foto.png' });
+  await dlg.locator('ui5-button', { hasText: '2 Auszüge ablegen und zuordnen' }).click();
+  await expect(dlg).toContainText('Auszug 1/2026 und 2/2026 abgelegt');
+  expect(abgelegt).toMatchObject({ dok: 3500, konto: '1210', auszuege: [{ nummer: 1, zuordnung: [{ pos: 1 }, { pos: 2 }] }, { nummer: 2, zuordnung: [{ pos: 1 }] }] });
 });
 
 test('Kontoblätter: Zeitraum und Konten wählen, PDF öffnet sich und führt zurück zur Auswahl', async ({ page }) => {

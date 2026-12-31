@@ -17,6 +17,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { auszugLesen, zuordnen } = await import('../../modules/tco/server/fi/auszug-lesen.js');
+const { fotoAuszuegeLesen, ibanGueltig } = await import('../../modules/tco/server/fi/auszug-foto.js');
 const { luecken, auszugSpeichern, abgleichen, auszuegeZurBuchung, nachziehen } = await import('../../modules/tco/server/fi/auszug.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 const { dauerbelege } = await import('../../modules/tco/server/fi/bank.js');
@@ -65,8 +66,52 @@ test('Zuordnen: Text entscheidet am gleichen Tag, Abweichung nur zur Prüfung, G
   const t = zuordnen(zeilen, [k('1', '2026-01-05', 12, 'Bernd Rechnung'), k('2', '2026-01-05', 12, 'Anna Rechnung'), k('3', '2026-01-04', 60), k('4', '2026-02-20', 7),
     k('5', '2026-01-25', -48), k('6', '2026-01-25', -48), k('7', '2026-01-25', 48, 'STORNO Doppelbuchung Beleg 5')]);
   assert.deepEqual(zeilen.map((x) => [t.get(x)?.internenr[0] ?? null, t.get(x)?.stand ?? null]), [['2', 'sicher'], ['1', 'sicher'], ['3', 'pruefen'], [null, null], ['6', 'sicher']]);
+  // Storno aus der Altdatenbank ohne Verweis: „Storno 5: …“
+  assert.deepEqual([...zuordnen([z('2026-07-01', -1)], [k('4', '2026-07-01', -1, 'Kontoführung'), k('5', '2026-07-01', -1, 'Entgeltabrechnung'), k('6', '2026-07-01', 1, 'Storno 5: Entgeltabrechnung')]).values()].map((t) => [t.internenr[0], t.stand]), [['4', 'sicher']]);
   // zwei gleiche Zahlungen, nur eine gebucht und der Text hilft nicht: nicht raten
   assert.equal([...zuordnen([z('2026-01-05', 5), z('2026-01-05', 5)], [k('9', '2026-01-05', 5)]).values()][0].stand, 'pruefen');
+});
+
+// ---------------------------------------------------------------- fotografierte Auszüge der Sparkasse
+/** Zettel wie aus der Texterkennung: [Zeile, x, Text]; schräg liegend, `oben` = Lage auf der Seite */
+type T = [zeile: number, x: number, text: string];
+const zettelFoto = (oben: number, neigung: number, t: T[]) => t.map(([n, x, text]) => {
+  const b = text.length * 0.006;
+  return { text, sicher: 1, schwach: 1, ziffern: '', rot: [], x: x + b / 2, y: oben + n * 0.0095 + neigung * (x + b / 2), b, h: 0.0105, neigung };
+});
+const kopfFoto = (nr: string, art: string, blatt: string): T[] => [[0, 0.04, 'Geschäftsgirokonto 12345'], [0, 0.2, 'BLZ 100 500 00'], [0, 0.36, 'Kontoauszug'], [0, 0.44, nr],
+  [1, 0.04, 'Kreissparkasse Musterstadt'], [1, 0.2, 'UST-ID DE 123456789'], [1, 0.39, art], [1, 0.44, blatt]];
+const zeileFoto = (n: number, tag: string, art: string, wert: string, betrag: string): T[] => [[n, 0.04, `${tag} ${art}`], [n, 0.21, `Wert: ${wert}`], [n, 0.41, betrag]];
+/** zwei Auszüge auf einer Seite: Nr. 1 mit Haken auf den Beträgen und verdeckter Nummer, Nr. 2 mit Anlage */
+const fotoSeite = (o: { fuenf?: string; ende?: string } = {}) => [
+  ...zettelFoto(0.02, 0.025, [...kopfFoto('', 'Blatt', '1').filter((x) => x[2]), [3, 0.04, 'Kontostand in EUR am 30.12.2025, Auszug Nr.'], [3, 0.3, '3'], [3, 0.4, 'V.413,18+'],
+    ...zeileFoto(5, '02.01', 'Zahlungseingang', '02.01.2026', 'V8,40+'), [6, 0.08, 'Anna Beispiel'], ...zeileFoto(7, '07.01', 'Rechnung', '07.01.2026', o.fuenf ?? '5,00'),
+    [8, 0.08, 'KREISSPARKASSE MUSTERSTADT'], [8, 0.24, 'Entgelt SpkCard'], [10, 0.04, 'Kontostand in EUR am 12.01.2026, 10:15 Uhr'], [10, 0.4, '7.416,5(1+']]),
+  ...zettelFoto(0.3, -0.015, [...kopfFoto('2', 'Blatt', '1'), [3, 0.04, 'Kontostand in EUR am 12.01.2026, Auszug Nr.'], [3, 0.3, '1'], [3, 0.4, '7.416,58+'],
+    ...zeileFoto(5, '02.02', 'Entgeltabrechnung', '01.02.2026', '1,95-'), [6, 0.08, 'siehe Anlage Nr.'], [6, 0.18, '1'], [8, 0.04, 'Kontostand in EUR am 10.02.2026, 11:20 Uhr'], [8, 0.4, o.ende ?? '7.414,63+']]),
+  ...zettelFoto(0.6, 0.01, [...kopfFoto('2', 'Anlage', '1'), [2, 0.04, 'Information zur Abrechnung'], [5, 0.04, 'Grundpreis'], [5, 0.2, '1 x'], [5, 0.25, '1,00'], [5, 0.36, '1,00-'],
+    [7, 0.04, 'Porto'], [7, 0.2, '1 x'], [7, 0.25, '0,95'], [7, 0.36, '0,95-'], [9, 0.04, 'Abrechnung 30.01.2026'], [9, 0.41, '1,95-']]),
+];
+
+test('Foto: zwei Auszüge auf einer Seite, Haken auf Beträgen, fehlendes Vorzeichen, Anlage der Kontoführung', () => {
+  const { auszuege: [a, b], nochmal } = fotoAuszuegeLesen([{ seite: 2, zeilen: fotoSeite() }]);
+  assert.ok(ibanGueltig(a.iban) && a.iban.endsWith('100500000000012345'), a.iban);
+  assert.deepEqual([a.nummer, a.jahr, a.von, a.bis, a.anfangssaldo, a.endsaldo, a.fehler, a.bank], [1, 2026, '2025-12-30', '2026-01-12', 7413.18, 7416.58, null, 'Kreissparkasse Musterstadt']);
+  assert.deepEqual(a.zeilen.map((z) => [z.datum, z.betrag, z.art, z.seite, z.gebuehr]), [['2026-01-02', 8.4, 'Zahlungseingang', 2, false], ['2026-01-07', -5, 'Rechnung', 2, true]]);
+  assert.equal(a.zeilen[0].text, 'Anna Beispiel');
+  assert.deepEqual([b.nummer, b.anfangssaldo, b.endsaldo, b.fehler, b.zeilen.length], [2, 7416.58, 7414.63, null, 1]);
+  assert.deepEqual([b.zeilen[0].datum, b.zeilen[0].wert, b.zeilen[0].gebuehr, b.zeilen[0].posten], ['2026-02-02', '2026-02-01', true, [{ text: 'Grundpreis', anzahl: 1, betrag: -1 }, { text: 'Porto', anzahl: 1, betrag: -0.95 }]]);
+  assert.deepEqual(nochmal, []);
+});
+
+test('Foto: unlesbarer Betrag oder falsche Summe wird nicht übernommen, eine zweite Lesung hilft', () => {
+  const schlecht = { seite: 1, zeilen: fotoSeite({ fuenf: '00' }) };
+  const r = fotoAuszuegeLesen([schlecht]);
+  assert.match(r.auszuege[0].fehler!, /lesbar/);
+  assert.deepEqual([r.auszuege[1].fehler, r.nochmal], [null, [1]]);
+  assert.deepEqual(fotoAuszuegeLesen([schlecht, { seite: 1, zeilen: fotoSeite() }]).auszuege.map((x) => x.fehler), [null, null]);
+  assert.match(fotoAuszuegeLesen([{ seite: 1, zeilen: fotoSeite({ ende: '7.424,63+' }) }]).auszuege[1].fehler!, /Summe/);
+  assert.deepEqual(fotoAuszuegeLesen([{ seite: 1, zeilen: zettelFoto(0.1, 0, [[0, 0.1, 'Rechnung Nr. 5'], [2, 0.1, 'Kreissparkasse Musterstadt']]) }]), { auszuege: [], nochmal: [] });
 });
 
 test('Lücken: fehlende Nummern und Salden, die nicht anschließen', () => {
@@ -182,7 +227,7 @@ test('Hineinziehen: erkennen, prüfen, ablegen, Übersicht; doppelt geht nicht',
   assert.deepEqual([a.erkannt, a.konto, a.kontoBekannt, a.zeilen.filter((z: any) => z.treffer?.stand === 'sicher').length, b.erkannt], [true, '1200', false, 6, false]);
   const alle = a.zeilen.map((z: any) => ({ pos: z.pos, internenr: z.treffer.internenr }));
   const zuordnung = alle.slice(1); // die erste Zeile erst danach in der Übersicht bestätigen
-  r = await call('POST', `${F}/auszuege/ablegen`, { datei: 'x.pdf', inhalt, konto: '1200', zuordnung });
+  r = await call('POST', `${F}/auszuege/ablegen`, { datei: 'x.pdf', inhalt, konto: '1200', auszuege: [{ jahr: 2026, nummer: 1, zuordnung }] });
   assert.deepEqual([r.status, r.body.zugeordnet, r.body.dok, mock.uploads], [200, 5, 701, 1], JSON.stringify(r.body));
   assert.match(mock.felder, /Kontoauszug 2026\/1 Giro/);
   // der Auszug wartet nicht auf eine Buchung: in Paperless sofort „SAP“ = true
@@ -196,7 +241,7 @@ test('Hineinziehen: erkennen, prüfen, ablegen, Übersicht; doppelt geht nicht',
   assert.equal((await call('POST', `${F}/auszuege/${l.auszuege[0].id}/zuordnen`, { pos: o.pos, internenr: o.treffer.internenr })).status, 200);
   l = (await call('GET', `${F}/auszuege`)).body;
   assert.deepEqual([l.auszuege.length, l.auszuege[0].offen.length, l.hinweise], [1, 0, []]);
-  assert.equal((await call('POST', `${F}/auszuege/ablegen`, { datei: 'x.pdf', inhalt, konto: '1200', zuordnung })).status, 409);
+  assert.equal((await call('POST', `${F}/auszuege/ablegen`, { datei: 'x.pdf', inhalt, konto: '1200', auszuege: [{ jahr: 2026, nummer: 1, zuordnung }] })).status, 409);
   assert.equal((await call('POST', `${F}/auszuege/pruefen`, { dateien: [{ datei: 'x.pdf', inhalt }] })).body.auszuege[0].vorhanden, true);
   assert.equal(mock.uploads, 1);
 });

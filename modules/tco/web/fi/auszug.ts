@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
  * (FiAuszuege.tsx). Er hängt einmal an der Seite; die Ablageziele rufen ihn über dieses kleine Ereignis.
  */
 export interface AuszugPosten { text: string; anzahl: number | null; betrag: number }
-export interface BuchungAuszug { id: number; konto: string; nummer: number | null; jahr: number | null; blatt: number; doc_id: number | null; datum: string; anlage: number | null; posten: AuszugPosten[] | null }
+export interface BuchungAuszug { id: number; konto: string; nummer: number | null; jahr: number | null; blatt: number; /** Seite im PDF */ seite: number; doc_id: number | null; datum: string; anlage: number | null; posten: AuszugPosten[] | null }
 
 type Oeffnen = (files: File[] | null) => void;
 const oeffner = new Set<Oeffnen>();
@@ -30,5 +30,5 @@ export const useAuszuegeOeffnen = (f: Oeffnen) => useHoerer(oeffner, f);
 export const useAuszuegeGespeichert = (f: () => void) => useHoerer(fertig, f);
 
 export const auszugNr = (a: { nummer: number | null; jahr: number | null }) => `${a.nummer ?? '?'}/${a.jahr ?? '?'}`;
-/** PDF im neuen Tab, gleich auf dem richtigen Blatt */
-export const auszugPdf = (basis: string, dok: number, blatt = 1) => `${basis}/belege/${dok}/pdf#page=${blatt}`;
+/** PDF im neuen Tab, gleich auf der richtigen Seite */
+export const auszugPdf = (basis: string, dok: number, seite = 1) => `${basis}/belege/${dok}/pdf#page=${seite}`;

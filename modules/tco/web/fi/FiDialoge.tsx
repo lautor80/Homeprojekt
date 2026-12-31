@@ -134,9 +134,9 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [
       .catch((e) => { setError(e.message); setBelege([]); });
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function perId() {
+  async function perId(): Promise<Beleg | null> {
     const id = Number(idEingabe.replace(/\D/g, ''));
-    if (!id || idEingabe.replace(/\D/g, '').length > 6) { setHinweis('Bitte eine Paperless-ID (bis 6 Ziffern) eingeben'); return; }
+    if (!id || idEingabe.replace(/\D/g, '').length > 6) { setHinweis('Bitte eine Paperless-ID (bis 6 Ziffern) eingeben'); return null; }
     setHinweis(null);
     try {
       const b = belege?.find((x) => x.id === id) ?? await api.get<Beleg>(`${F}/belege/${id}`);
@@ -146,14 +146,19 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [
       setIdEingabe('');
       if (belegt.includes(id) && !vorauswahl.includes(id)) setHinweis(`Dokument ${id} ist in diesem Import schon bei einem anderen Umsatz gewählt`);
       else if (b.zugeordnet?.length) setHinweis(`Dokument ${id} ist bereits zugeordnet zu ${b.zugeordnet.join(', ')}`);
+      return b;
     } catch (e) {
       setHinweis((e as Error).message);
+      return null;
     }
   }
 
   async function zuordnen() {
-    const ids = [...sel];
-    if (onPick) { onPick(ids, (belege ?? []).filter((b) => sel.has(b.id))); onClose(); return; }
+    const wahl = new Map((belege ?? []).filter((b) => sel.has(b.id)).map((b) => [b.id, b]));
+    // eine eingetippte, noch nicht hinzugefügte ID zählt mit
+    if (idEingabe.trim()) { const b = await perId(); if (!b) return; wahl.set(b.id, b); }
+    const ids = [...new Set([...sel, ...wahl.keys()])];
+    if (onPick) { onPick(ids, [...wahl.values()]); onClose(); return; }
     setBusy(true);
     try {
       meldung(await api.post(`${F}/belege/zuordnen`, { internenr: ziele, doks: ids }));
@@ -188,7 +193,7 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [
   return portal(
     <Dialog open={open} headerText={titel} onClose={onClose} resizable style={{ width: DIALOG_BREITE.XXL, height: '90vh' }}
             footer={<FussLeiste startContent={<Text>{sel.size} Dokument(e) ausgewählt</Text>} endContent={<>
-              <Button design="Emphasized" disabled={!sel.size && !onPick} loading={busy} onClick={zuordnen}>{onPick ? 'Übernehmen' : 'Zuordnen'}</Button>
+              <Button design="Emphasized" disabled={!sel.size && !idEingabe.trim() && !onPick} loading={busy} onClick={() => void zuordnen()}>{onPick ? 'Übernehmen' : 'Zuordnen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
@@ -250,7 +255,7 @@ export function RechnungFehltHinweis({ rgnr, hoehe, onAblegen }: { rgnr: string;
 
 /** „3/2026, Blatt 1“ – öffnet das PDF auf dem richtigen Blatt */
 export function AuszugLinks({ auszuege }: { auszuege: BuchungAuszug[] }) {
-  return <>{auszuege.map((a) => <div key={`${a.id}|${a.konto}`}>{a.doc_id ? <Link href={auszugPdf(F, a.doc_id, a.blatt)} target="_blank">{auszugNr(a)}, Blatt {a.blatt}</Link> : `${auszugNr(a)}, Blatt ${a.blatt}`}</div>)}</>;
+  return <>{auszuege.map((a) => <div key={`${a.id}|${a.konto}`}>{a.doc_id ? <Link href={auszugPdf(F, a.doc_id, a.seite)} target="_blank">{auszugNr(a)}, Blatt {a.blatt}</Link> : `${auszugNr(a)}, Blatt ${a.blatt}`}</div>)}</>;
 }
 
 export function BelegeDialog({ internenr, rgnr, edit: darf, onClose, onChanged }: {
