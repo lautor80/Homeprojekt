@@ -13,6 +13,8 @@ export interface AuszugZeile {
   /** Name und Verwendungszweck ohne IBAN, BIC und Mandatsangaben */
   text: string;
   blatt: number;
+  /** Seite im PDF, wenn sie vom Blatt abweicht (fotografierte Auszüge) */
+  seite?: number;
   /** Entgelt der Bank: Der Auszug selbst ist der Beleg */
   gebuehr: boolean;
   anlage: number | null; posten: Posten[] | null;
@@ -21,6 +23,8 @@ export interface Auszug {
   nummer: number; jahr: number; iban: string; von: string; bis: string; anfangssaldo: number; endsaldo: number; zeilen: AuszugZeile[];
   /** gefüllt, wenn der Auszug nicht verlässlich gelesen wurde */
   fehler: string | null;
+  /** Name der Bank, soweit gelesen – Vorschlag für das FI-Konto */
+  bank?: string;
 }
 
 const cent = (s: string) => Number(s.replace(/[.,]/g, ''));
@@ -31,13 +35,13 @@ const ZEILE = new RegExp(String.raw`^\s*(\d\d\.\d\d\.)\s+(\d\d\.\d\d\.)\s+(\S.*?
 const POSTEN = new RegExp(String.raw`^\s+(\S.*?)(?:\s{2,}(\d+))?\s+bis \d\d\.\d\d\.\s+${BETRAG}\s*$`);
 
 /** Jahr zu „TT.MM.“: der Tag, der am nächsten am Bezugstag liegt (Auszug über den Jahreswechsel) */
-function mitJahr(tm: string, bezug: string): string {
+export function mitJahr(tm: string, bezug: string): string {
   const b = Date.parse(bezug), j = Number(bezug.slice(0, 4));
   return [j - 1, j, j + 1].map((x) => `${x}-${tm.slice(3, 5)}-${tm.slice(0, 2)}`)
     .sort((p, q) => Math.abs(Date.parse(p) - b) - Math.abs(Date.parse(q) - b))[0];
 }
 /** Bankverbindungen und technische Angaben gehören nicht in die Datenbank – zum Erkennen reichen Name und Zweck */
-const kuerzen = (s: string) => s.replace(/\s+/g, ' ').replace(/\s*\b(EREF|MREF|CRED|IBAN|BIC|ABWA|TAN\d?):.*$/, '').replace(/\b[A-Z]{2}\d{2}(?: ?[0-9A-Z]{4}){3,}[0-9A-Z ]*/g, '').trim().slice(0, 300);
+export const kuerzen = (s: string) => s.replace(/\s+/g, ' ').replace(/\s*\b(EREF|MREF|CRED|IBAN|BIC|ABWA|TAN\d?):.*$/, '').replace(/\b[A-Z]{2}\d{2}(?: ?[0-9A-Z]{4}){3,}[0-9A-Z ]*/g, '').trim().slice(0, 300);
 
 /** Auszug lesen; null = kein Kontoauszug in diesem Format */
 export function auszugLesen(text: string): Auszug | null {
@@ -110,13 +114,13 @@ const worte = (s: string) => new Set(s.toLowerCase().replace(/[^a-z0-9äöüß]+
 const abstand = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
 /**
- * Doppelbuchungen, die von Hand gegengebucht wurden („STORNO Doppelbuchung Beleg 35969“): Buchung und Gegenbuchung heben sich
+ * Doppelbuchungen, die gegengebucht wurden („STORNO Doppelbuchung Beleg 35969“, aus der Altdatenbank „Storno 35969: …“): Buchung und Gegenbuchung heben sich
  * auf und stehen beide nicht auf dem Auszug.
  */
 export function ohneGegenbuchungen(k: Kandidat[]): Kandidat[] {
   const weg = new Set<Kandidat>();
   for (const x of k) {
-    const nr = /storno|doppelbuchung/i.test(x.text) ? /Beleg\s+0*(\d+)/i.exec(x.text)?.[1] : undefined;
+    const nr = /storno|doppelbuchung/i.test(x.text) ? /(?:Beleg|^Storno)\s+0*(\d+)/i.exec(x.text)?.[1] : undefined;
     const y = nr && k.find((z) => z.internenr.length === 1 && Number(z.internenr[0]) === Number(nr) && Math.round((z.betrag + x.betrag) * 100) === 0);
     if (y) { weg.add(x); weg.add(y); }
   }

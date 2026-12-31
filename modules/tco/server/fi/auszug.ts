@@ -13,27 +13,56 @@ import { K } from '../paperless-kontexte.js';
 import { liste, paperless, type Db, type Verein } from '../verein.js';
 import { sapErledigt, sapErledigtSetzen } from './belege.js';
 import { belegeZuordnen } from './buchen.js';
+import { fotoErgebnis, fotoLauf, istFotoAuszug } from './auszug-scan.js';
 import { auszugLesen, zuordnen, type Auszug, type AuszugZeile, type Kandidat, type Posten, type Treffer } from './auszug-lesen.js';
 
 const SEITEN_MAX = 60;
 const cent = (n: number) => Math.round(n * 100);
 export const auszugNr = (a: { nummer: number | null; jahr: number | null }) => `${a.nummer ?? '?'}/${a.jahr ?? '?'}`;
 
-/** PDF als Kontoauszug lesen; null = etwas anderes (Rechnung, Scan, anderes Format) – dann gilt der normale Weg als FI-Beleg */
-export async function auszugAusPdf(pdf: Buffer): Promise<Auszug | null> {
+/**
+ * PDF als Kontoauszug lesen; null = etwas anderes (Rechnung, anderes Format) – dann gilt der normale Weg als FI-Beleg.
+ * 'foto' = fotografierter Auszug der Sparkasse: Das Lesen dauert und läuft über `fotoLauf`.
+ */
+export async function auszugAusPdf(pdf: Buffer): Promise<Auszug | 'foto' | null> {
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') return null;
   const lesen = async (seiten: number) => { try { return await pdfText(pdf, seiten); } catch (e) { if (e instanceof BusinessError) return ''; throw e; } };
   // erste Seite genügt zum Erkennen – Rechnungen werden so nicht unnötig ganz gelesen
-  if (!/Kontoauszug/.test((await lesen(1)).replace(/\s+/g, ''))) return null;
-  return auszugLesen(await lesen(SEITEN_MAX));
+  const erste = (await lesen(1)).replace(/\s+/g, '');
+  const a = /Kontoauszug/.test(erste) ? auszugLesen(await lesen(SEITEN_MAX)) : null;
+  if (a) return a;
+  // ohne Textebene oder mit der Texterkennung von Paperless: Foto oder Scan
+  if (erste && !/sparkasse|ontostandinE/i.test(erste)) return null;
+  return fotoErgebnis(pruefsumme(pdf)) || await istFotoAuszug(pdf) ? 'foto' : null;
+}
+/** Ergebnis zum Ablegen: Text sofort, Fotos aus dem Speicher */
+export async function auszuegeAusPdf(pdf: Buffer): Promise<Auszug[]> {
+  const a = await auszugAusPdf(pdf);
+  if (a !== 'foto') return a ? [a] : [];
+  const sha = pruefsumme(pdf), da = fotoErgebnis(sha);
+  if (!da) { fotoLauf(sha, pdf); throw new BusinessError('Der fotografierte Auszug muss noch einmal gelesen werden – bitte erneut hineinziehen.', 409); }
+  return da;
 }
 export const pruefsumme = (pdf: Buffer) => createHash('sha256').update(pdf).digest('hex');
 
-/** FI-Konto zur IBAN; ohne Verknüpfung das einzige Konto mit Bankdatei, sonst null (wählt der Benutzer) */
-export async function kontoZurIban(db: Db, v: Verein, iban: string): Promise<{ konto: string | null; bekannt: boolean }> {
+/** FI-Konten, zu denen es Auszüge gibt: mit Bankdatei und von Hand gebuchte (z. B. Sparkasse), ohne die Barkasse */
+export async function auszugKonten(db: Db, v: Verein): Promise<string[]> {
+  const hand = liste(v.fi_manuell_konten);
+  const kasse = new Set(hand.length ? (await db`select konto from tco.fikonten where konto in ${db(hand)} and name ~* '^\\s*(bar)?kasse'`).map((r) => r.konto as string) : []);
+  return [...new Set([...liste(v.fi_bankkonten), ...hand.filter((k) => !kasse.has(k))])];
+}
+
+const buchstaben = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** FI-Konto zur IBAN; ohne Verknüpfung das Konto, das wie die Bank heißt, bzw. das einzige mit Bankdatei, sonst null (wählt der Benutzer) */
+export async function kontoZurIban(db: Db, v: Verein, iban: string, bank = ''): Promise<{ konto: string | null; bekannt: boolean }> {
   const [k] = await db`select konto from tco.fibankiban where iban = ${iban}`;
   if (k) return { konto: k.konto as string, bekannt: true };
   const belegt = new Set((await db`select konto from tco.fibankiban`).map((r) => r.konto as string));
+  if (bank) {
+    const alle = await auszugKonten(db, v), b = buchstaben(bank);
+    const gleich = (alle.length ? await db`select konto, name from tco.fikonten where konto in ${db(alle)}` : []).filter((x) => !belegt.has(x.konto as string) && buchstaben(String(x.name)).includes(b));
+    return { konto: gleich.length === 1 ? gleich[0].konto as string : null, bekannt: false };
+  }
   const frei = liste(v.fi_bankkonten).filter((x) => !belegt.has(x));
   return { konto: frei.length === 1 ? frei[0] : null, bekannt: false };
 }
@@ -67,7 +96,7 @@ export async function abgleichen(db: Db, konto: string, zeilen: AuszugZeile[]): 
 /** derselbe Auszug (Datei oder Nummer) ist schon da */
 export async function vorhandener(db: Db, a: Auszug, sha: string): Promise<{ id: number; doc_id: number | null; gelesen: boolean } | null> {
   const [r] = await db`select id, doc_id, gelesen_am from tco.bank_auszug
-                        where iban = ${a.iban} and (sha256 = ${sha} or (jahr = ${a.jahr} and nummer = ${a.nummer})) order by (gelesen_am is not null) desc, id limit 1`;
+                        where iban = ${a.iban} and ((sha256 = ${sha} and nummer is null) or (jahr = ${a.jahr} and nummer = ${a.nummer})) order by (gelesen_am is not null) desc, id limit 1`;
   return r ? { id: Number(r.id), doc_id: r.doc_id == null ? null : Number(r.doc_id), gelesen: !!r.gelesen_am } : null;
 }
 
@@ -108,8 +137,8 @@ export async function auszugSpeichern(tx: Db, a: Auszug, o: { id: number | null;
   }
   await tx`update tco.bank_auszug set konto = ${o.konto}, jahr = ${a.jahr}, nummer = ${a.nummer}, von = ${a.von}, bis = ${a.bis}, anfangssaldo = ${a.anfangssaldo}, endsaldo = ${a.endsaldo}, gelesen_am = now() where id = ${id}`;
   for (const z of a.zeilen) {
-    await tx`insert into tco.bank_auszug_zeile (auszug_id, pos, datum, wert, betrag, art, text, blatt, gebuehr, anlage, posten)
-             values (${id}, ${z.pos}, ${z.datum}, ${z.wert}, ${z.betrag}, ${z.art}, ${z.text}, ${z.blatt}, ${z.gebuehr}, ${z.anlage}, ${z.posten ? tx.json(z.posten as never) : null})`;
+    await tx`insert into tco.bank_auszug_zeile (auszug_id, pos, datum, wert, betrag, art, text, blatt, seite, gebuehr, anlage, posten)
+             values (${id}, ${z.pos}, ${z.datum}, ${z.wert}, ${z.betrag}, ${z.art}, ${z.text}, ${z.blatt}, ${z.seite ?? null}, ${z.gebuehr}, ${z.anlage}, ${z.posten ? tx.json(z.posten as never) : null})`;
   }
   // IBAN merken wie beim Bankimport – beim nächsten Auszug steht das Konto fest
   await tx`insert into tco.fibankiban (konto, iban) select ${o.konto}, ${a.iban}
@@ -125,15 +154,19 @@ export async function dokumentNachtragen(tx: Db, auszugId: number, docId: number
   }
 }
 
+/** „3“ bzw. „1-3“, wenn eine Datei mehrere Auszüge enthält */
+const nummern = (l: Auszug[]) => { const n = l.map((a) => a.nummer).sort((a, b) => a - b); return n.length > 1 ? `${n[0]}-${n.at(-1)}` : n[0]; };
+
 /** PDF nach Paperless (Dokumenttyp „Kontoauszug“); liegt dieselbe Datei dort schon, wird das vorhandene Dokument benutzt */
-export async function auszugAblegen(v: Verein, a: Auszug, konto: string, kontoName: string, pdf: Buffer, wer: string, spaeter: (docId: number) => Promise<void>): Promise<{ id: number | null; warnungen: string[]; schonDa: boolean }> {
-  const datei = `Kontoauszug_${a.iban}_${a.jahr}_${String(a.nummer).padStart(3, '0')}.pdf`;
+export async function auszugAblegen(v: Verein, l: Auszug[], konto: string, kontoName: string, pdf: Buffer, wer: string, spaeter: (docId: number) => Promise<void>): Promise<{ id: number | null; warnungen: string[]; schonDa: boolean }> {
+  const a = l[0];
+  const datei = `Kontoauszug_${a.iban}_${a.jahr}_${String(nummern(l)).padStart(3, '0')}.pdf`;
   const pl = paperless(v);
   const da = await pl.dokumentMitPruefsumme(createHash('md5').update(pdf).digest('hex')).catch(() => null);
   if (da) return { id: da, warnungen: await sapErledigtSetzen(v, da), schonDa: true };
   try {
     const r = await kontextAblegen(pl, K.fiKontoauszug, 'tco', {
-      iban: a.iban, konto: kontoName || konto, nummer: a.nummer, jahr: a.jahr, von: a.von, bis: a.bis, fi_belegpfad: liste(v.fi_beleg_pfad)[0] ?? '', heute: heute(), benutzer: wer,
+      iban: a.iban, konto: kontoName || konto, nummer: nummern(l), jahr: a.jahr, von: a.von, bis: l.map((x) => x.bis).sort().at(-1)!, fi_belegpfad: liste(v.fi_beleg_pfad)[0] ?? '', heute: heute(), benutzer: wer,
     }, pdf, datei, { mime: 'application/pdf', benutzer: wer, ueberschreiben: sapErledigt(v), nachlauf: { fertig: async (n) => spaeter(n.id), fehler: (e) => console.error(`Kontoauszug ${auszugNr(a)}: ${(e as Error).message}`) } });
     return { id: r.id, warnungen: r.warnungen, schonDa: false };
   } catch (e) {
@@ -208,11 +241,11 @@ export function luecken(l: { konto: string; nummer: number; jahr: number; von: s
   return out;
 }
 
-export interface BuchungAuszug { id: number; konto: string; nummer: number | null; jahr: number | null; blatt: number; doc_id: number | null; datum: string; anlage: number | null; posten: Posten[] | null }
+export interface BuchungAuszug { id: number; konto: string; nummer: number | null; jahr: number | null; blatt: number; /** Seite im PDF */ seite: number; doc_id: number | null; datum: string; anlage: number | null; posten: Posten[] | null }
 /** Auszüge, auf denen diese Buchung steht */
 export async function auszuegeZurBuchung(db: Db, internenr: string): Promise<BuchungAuszug[]> {
   return (await db`
-    select a.id, b.konto, a.nummer, a.jahr, z.blatt, a.doc_id, z.datum::text as datum, z.anlage, z.posten
+    select a.id, b.konto, a.nummer, a.jahr, z.blatt, coalesce(z.seite, z.blatt) as seite, a.doc_id, z.datum::text as datum, z.anlage, z.posten
       from tco.bank_auszug_buchung b join tco.bank_auszug_zeile z on z.auszug_id = b.auszug_id and z.pos = b.pos join tco.bank_auszug a on a.id = b.auszug_id
      where b.internenr = ${internenr} order by b.konto`).map((r) => ({ ...(r as unknown as BuchungAuszug), id: Number(r.id), doc_id: r.doc_id == null ? null : Number(r.doc_id) }));
 }

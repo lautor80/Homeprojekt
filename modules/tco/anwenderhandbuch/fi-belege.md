@@ -89,7 +89,19 @@ Zieh die PDF-Kontoauszüge der Bank einfach in die FI-Belege, auch mehrere auf e
 
 An jeder Buchung steht danach rechts der **Kontoauszug** mit Nummer und Blatt; ein Klick öffnet das PDF. Der Auszug ersetzt keine Rechnung: Eine Zahlung ohne Rechnung bleibt unter **Ohne Beleg**. Bei Kontoführung und Rücklastschriftgebühren der Bank gilt der Auszug als Beleg, bei der Kontoführung siehst du auch die Einzelposten aus der Anlage. Reicht dir der Auszug auch sonst, z. B. bei einer Darlehensrate, klicke auf **Kontoauszug genügt**.
 
-In der Übersicht siehst du, welche Auszüge fehlen und welche Zeilen offen sind. Buchst du eine Zahlung später aus dem Bankimport, wird sie dem Auszug von selbst zugeordnet.
+In der Übersicht siehst du, welche Auszüge fehlen und welche Zeilen offen sind. Buchst du eine Zahlung später, wird sie dem Auszug von selbst zugeordnet.
+
+#### Fotografierte Auszüge der Sparkasse
+
+Die Papierauszüge der Kreissparkasse (Konto 1210) fotografierst oder scannst du als PDF, auch mehrere Zettel auf einer Seite und mehrere Auszüge in einer Datei. Wie die Datei heißt, ist egal.
+
+1. Zieh das PDF in die FI-Belege. Liegt es schon in Paperless, klicke in **Kontoauszüge** auf **Aus Paperless wählen** und nimm es aus der Liste oder gib die **Paperless-Dokument-ID** ein.
+2. Das Portal liest die Fotos. Das dauert etwa 15 Sekunden je Seite, bei schlecht lesbaren Stellen länger. Lass den Dialog solange offen.
+3. Prüfe Konto, Zeitraum und Zuordnung und klicke auf **Auszüge ablegen und zuordnen**.
+
+![Kontoauszüge: Zwei fotografierte Auszüge aus einer Datei, Konto 1210 vorgeschlagen, alle Zeilen zugeordnet (Testdaten)](bilder/fi-auszug-foto.png)
+
+Bei Kontoführung und Kartenentgelt gilt der Auszug als Beleg, die Einzelposten kommen aus der Anlage. Ergibt alter Kontostand plus Zeilen nicht den neuen Kontostand, übernimmt das Portal den Auszug nicht. Fotografiere ihn dann gerade, vollständig und ohne Schatten noch einmal.
 
 Ein Klick auf den Knopf mit der Belegnummer (z. B. **Beleg 3440**) öffnet das Dokument in Paperless. Hängen mehrere Belege an der Buchung, wechselst du die Vorschau mit **Vorschau** und der Nummer.
 
