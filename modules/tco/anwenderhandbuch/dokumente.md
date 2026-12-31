@@ -93,6 +93,15 @@ Je Absender Name, Kurzname und E-Mail-Adressen; **Korrespondent anlegen** bzw. �
 3. Prüfe die Liste: **Dateiname**, **Titel in Paperless** und **Dokumentdatum** sind je Datei änderbar; **Größe** und **Status**. Das X entfernt eine Datei.
 4. Klicke **n Datei(en) übertragen**. **Liste zurücksetzen** leert die Liste.
 
+**Soll für den Beleg Geld fließen?** Dann wähle die **Folgeaktion**:
+
+| Folgeaktion | Wann | Wohin |
+| --- | --- | --- |
+| **Zahlung durch Verein** | Die Rechnung ist noch offen, der Verein soll sie bezahlen | [Zahlungslauf](kapitel:tco-zahlungslauf) → **Rechnungen** |
+| **Überweisung an Einreicher** | Du hast schon bezahlt und bekommst das Geld zurück | [FI-Belege](kapitel:tco-fi-belege) → **Überweisung an Einreicher** |
+
+Den Status *Offen* setzt das Portal bei beiden selbst.
+
 ## Funktionen im Einzelnen: Dokumenteneingang
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen (ohne Inhalte) braucht *Dokumenteneingang anzeigen*; alles andere *Regelwerk und Korrespondenten … pflegen, Prüfliste bearbeiten*.

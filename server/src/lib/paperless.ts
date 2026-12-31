@@ -326,6 +326,21 @@ export class Paperless {
     return r;
   }
 
+  /**
+   * Auswahlfeld um einen Wert ergänzen; vorhandene Werte behalten ihre Kennung (sonst verlören Dokumente ihren Wert). Der Stand kommt
+   * frisch aus Paperless. Liefert die Werte danach.
+   */
+  async auswahlErgaenzen(feldId: number, label: string): Promise<(string | { id: string; label: string })[]> {
+    type Feld = { extra_data?: { select_options?: (string | { id?: string; label: string })[] } & Record<string, unknown> };
+    const f = await this.json<Feld>('GET', `api/custom_fields/${feldId}/`);
+    const alt = f.extra_data?.select_options ?? [];
+    const da = alt.some((o) => (typeof o === 'string' ? o : o.label).trim().toLowerCase() === label.trim().toLowerCase());
+    const neu = alt.length && alt.every((o) => typeof o === 'string') ? label : { label };
+    const r = da ? f : await this.json<Feld>('PATCH', `api/custom_fields/${feldId}/`, { extra_data: { ...f.extra_data, select_options: [...alt, neu] } });
+    this.stammCache.delete('custom_fields');
+    return (r.extra_data?.select_options ?? []) as (string | { id: string; label: string })[];
+  }
+
   /** Wert eines Custom Fields aus einem Dokument (Feld per Name oder ID) */
   async feldWert(doc: Record<string, any>, nameOderId: string): Promise<unknown> {
     const f = await this.feld(nameOderId);

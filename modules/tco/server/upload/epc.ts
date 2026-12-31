@@ -28,3 +28,16 @@ export function epcText(z: Zahlung): string {
   return zeilen.join('\n');
 }
 
+/**
+ * GiroCode lesen (Gegenstück zu epcText, Version 001 und 002). Null, wenn der QR-Code etwas anderes enthält oder die IBAN nicht
+ * stimmt. Zahlen mit Punkt; der Verwendungszweck steht als Text oder als strukturierte Referenz.
+ */
+export function epcLesen(text: string): Zahlung | null {
+  const z = text.replace(/\r\n?/g, '\n').split('\n').map((s) => s.trim());
+  if (z[0] !== 'BCD' || !/^00[12]$/.test(z[1] ?? '') || z[3] !== 'SCT') return null;
+  const iban = normalisieren(z[6]);
+  if (!ibanGueltig(iban)) return null;
+  const m = /^EUR(\d{1,9}(?:\.\d{1,2})?)$/.exec(z[7] ?? '');
+  const betrag = m && Number(m[1]) > 0 ? Number(m[1]) : null;
+  return { empfaenger: feldText(z[5] ?? '', 70), iban, bic: normalisieren(z[4]), betrag, zweck: feldText(z[10] || z[9] || '', 140) };
+}

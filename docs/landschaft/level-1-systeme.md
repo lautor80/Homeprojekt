@@ -319,5 +319,5 @@ flowchart LR
 | werte | 15 |
 | zaehler | 17 |
 | zahlung | 24 |
-| zahlungslauf | 14 |
+| zahlungslauf | 24 |
 | zuwendung | 18 |

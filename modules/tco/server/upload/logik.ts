@@ -4,6 +4,7 @@ import { heute } from '../format.js';
 import { paperless, plAktiv, type Db, type Verein } from '../verein.js';
 import { nachtragen, zuordnen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
+import { optionWert, type Option } from '../fi/ueberweisung-regeln.js';
 import { pushAnBenutzer, pushStill } from '../../../../server/src/lib/push.js';
 import { PUSH } from '../push.js';
 
@@ -76,12 +77,18 @@ export interface Meta {
 
 /** Custom Field in Paperless für die Folgeaktion; fehlt es, wird es beim ersten Ablegen als Textfeld angelegt */
 export const FOLGEAKTION_FELD = 'Folgeaktion';
+/** Rechnung an den Verein: der Verein zahlt sie direkt an den Lieferanten (Zahlungslauf, Quelle VEREIN) */
+export const FOLGEAKTION_VEREIN = 'Zahlung durch Verein';
+/** Auslage: der Einreicher hat bezahlt und bekommt das Geld zurück */
+export const FOLGEAKTION_EINREICHER = 'Überweisung an Einreicher';
 /** Vorschläge, wenn das Feld (noch) kein Auswahlfeld mit eigenen Werten ist */
-export const FOLGEAKTION_VORSCHLAEGE = ['Keine (nur ablegen)', 'Bezahlen', 'Prüfen und freigeben', 'Buchen (FI-Beleg)', 'An Kassenwart weiterleiten', 'An Vorstand weiterleiten', 'Rückfrage klären', 'Wiedervorlage'];
+export const FOLGEAKTION_VORSCHLAEGE = ['Keine (nur ablegen)', FOLGEAKTION_VEREIN, FOLGEAKTION_EINREICHER, 'Prüfen und freigeben', 'Buchen (FI-Beleg)', 'An Kassenwart weiterleiten', 'An Vorstand weiterleiten', 'Rückfrage klären', 'Wiedervorlage'];
 
 /** Auswahlwerte eines Select-Felds (Paperless ≥ 2.13: {id,label}, älter: Texte) */
 const optionen = (f: { extra_data?: { select_options?: (string | { id: string; label: string })[] } } | null) =>
   (f?.extra_data?.select_options ?? []).map((o) => (typeof o === 'string' ? o : o.label)).filter(Boolean);
+/** „Zahlung durch Verein“ steht immer zur Wahl; fehlt der Wert im Auswahlfeld von Paperless, wird er beim ersten Gebrauch ergänzt */
+const mitVerein = (l: string[]) => (l.some(istZahlungVerein) ? l : [...l, FOLGEAKTION_VEREIN]);
 export interface UploadErgebnis { id: number | null; text: string; state: 'Positive' | 'Critical' | 'Negative' }
 
 /** Stammdaten aus Paperless für die Auswahlfelder */
@@ -95,12 +102,18 @@ export async function stammLesen(v: Verein) {
   return {
     paperless: true, dokumenttypen: sort(await pl.dokumenttypen()), korrespondenten: sort(await pl.korrespondenten()),
     tags: sort(await pl.tags()), speicherpfade: sort(await pl.speicherpfade()), heute: heute(),
-    folgeaktion: { feld: FOLGEAKTION_FELD, vorhanden: !!f, auswahl, optionen: auswahl ? optionen(f) : FOLGEAKTION_VORSCHLAEGE },
+    folgeaktion: { feld: FOLGEAKTION_FELD, vorhanden: !!f, auswahl, optionen: auswahl ? mitVerein(optionen(f)) : FOLGEAKTION_VORSCHLAEGE },
   };
 }
 
-/** Eine Datei nach Paperless übertragen; neue Korrespondenten/Tags werden angelegt */
-export async function hochladen(v: Verein, datei: string, inhalt: string, m: Meta, benutzer: string): Promise<UploadErgebnis> {
+/** so lange wartet das Portal im Hintergrund auf ein langsames Paperless (großer Scan), bevor die Folgeaktion entfällt */
+const NACHWARTEN = { versuche: 120, pauseMs: 5000 };
+
+/**
+ * Eine Datei nach Paperless übertragen; neue Korrespondenten/Tags werden angelegt. Ist Paperless nach 30 Sekunden noch nicht fertig,
+ * geht die Antwort zurück und Notiz, Folgeaktion und Status folgen im Hintergrund; `nachgereicht` bekommt dann die Dokumentnummer.
+ */
+export async function hochladen(v: Verein, datei: string, inhalt: string, m: Meta, benutzer: string, nachgereicht?: (id: number) => Promise<void>): Promise<UploadErgebnis> {
   if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet (Administration → Schnittstellen).');
   const name = datei.split(/[\\/]/).pop()!.trim();
   const { daten, mime } = dekodieren(name, inhalt);
@@ -120,13 +133,23 @@ export async function hochladen(v: Verein, datei: string, inhalt: string, m: Met
       title: z.title || werte.titel, created: z.created ?? m.datum, correspondent: korr ?? undefined, documentType: m.doktyp ?? undefined,
       storagePath: m.speicherpfad ?? undefined, tags, mime,
     });
-    const id = await pl.warteAufDokument(task, 30);
-    const warnungen: string[] = [];
-    if (id) {
+    const ergaenzen = async (id: number): Promise<string[]> => {
+      const warnungen: string[] = [];
       const z2 = await zuordnen(K.upload, 'tco', { ...werte, dokid: String(id).padStart(6, '0') });
       warnungen.push(...await nachtragen(pl, id, z2, undefined));
       if (m.notiz.trim()) await pl.notizAnlegen(id, `${m.notiz.trim()} (${benutzer}, Vereinsportal)`).catch(() => undefined);
-      if (m.folgeaktion?.trim()) warnungen.push(...await folgeaktionSetzen(pl, id, m.folgeaktion.trim()));
+      if (m.folgeaktion?.trim()) warnungen.push(...await folgeaktionEintragen(pl, id, m.folgeaktion.trim()));
+      return warnungen;
+    };
+    const id = await pl.warteAufDokument(task, 30);
+    const warnungen = id ? await ergaenzen(id) : [];
+    if (!id) {
+      void pl.warteAufDokument(task, NACHWARTEN.versuche, NACHWARTEN.pauseMs).then(async (spaet) => {
+        if (!spaet) throw new Error('Paperless wurde nicht fertig');
+        const w = await ergaenzen(spaet);
+        if (w.length) console.warn(`Upload ${name}, Dokument ${spaet}: ${w.join('; ')}`);
+        await nachgereicht?.(spaet);
+      }).catch((e) => console.error(`Upload ${name}: Folgeaktion nicht nachgetragen – ${(e as Error).message}`));
     }
     return id
       ? { id, text: `Abgelegt als Dokument ${id}${warnungen.length ? ` – ${warnungen.join('; ')}` : ''}`, state: 'Positive' }
@@ -137,33 +160,47 @@ export async function hochladen(v: Verein, datei: string, inhalt: string, m: Met
   }
 }
 
-/** Folgeaktion als Custom Field setzen: Auswahlfeld → passende Option, sonst Text; fehlendes Feld wird als Textfeld angelegt */
-async function folgeaktionSetzen(pl: ReturnType<typeof paperless>, id: number, wert: string): Promise<string[]> {
+/**
+ * Folgeaktion als Custom Field setzen: Auswahlfeld → passende Option, sonst Text; fehlendes Feld wird als Textfeld angelegt. Ist
+ * danach etwas zu zahlen, bekommt das Dokument auch den Status „Offen“ (nur wenn leer) – ohne ihn fehlte es in den Zahlungslisten.
+ */
+export async function folgeaktionEintragen(pl: ReturnType<typeof paperless>, id: number, wert: string): Promise<string[]> {
   try {
     let f = await pl.feldDetails(FOLGEAKTION_FELD);
     if (!f) f = await pl.feldAnlegen(FOLGEAKTION_FELD, 'string');
-    let v: string | number = wert;
+    let v: string | number | null = wert;
     if (f.data_type === 'select') {
-      const opts = f.extra_data?.select_options ?? [];
-      const i = opts.findIndex((o) => (typeof o === 'string' ? o : o.label).toLowerCase() === wert.toLowerCase());
-      if (i < 0) return [`Folgeaktion „${wert}“ ist im Auswahlfeld „${FOLGEAKTION_FELD}“ nicht vorhanden`];
-      const o = opts[i];
-      v = typeof o === 'string' ? i : o.id;
+      v = optionWert(f.extra_data?.select_options ?? [], wert);
+      if (v === null && istZahlungVerein(wert)) v = optionWert(await pl.auswahlErgaenzen(f.id, FOLGEAKTION_VEREIN), FOLGEAKTION_VEREIN);
+      if (v === null) return [`Folgeaktion „${wert}“ ist im Auswahlfeld „${FOLGEAKTION_FELD}“ nicht vorhanden`];
     }
-    return await pl.metadatenSetzen(id, { customFields: { [String(f.id)]: v } });
+    const felder: Record<string, string | number> = { [String(f.id)]: v };
+    if (istZahlungVerein(wert) || istUeberweisungEinreicher(wert)) {
+      const s = await pl.feldDetails('Status');
+      const leer = s ? await pl.feldWert(await pl.dokument(id), String(s.id)) : null;
+      const offen = s?.data_type === 'select' ? optionWert((s.extra_data?.select_options ?? []) as Option[], 'Offen') : 'Offen';
+      if (s && offen !== null && (leer === null || leer === '')) felder[String(s.id)] = offen;
+    }
+    return await pl.metadatenSetzen(id, { customFields: felder });
   } catch (e) {
     return [`Folgeaktion nicht gesetzt: ${(e as Error).message}`];
   }
 }
 
+/** Rechnung, die der Verein direkt bezahlt */
+export const istZahlungVerein = (folgeaktion: string) => /zahlung\s+durch\s+(den\s+)?verein/i.test(folgeaktion);
+
 /** Folgeaktion, die beim Kassenwart im Arbeitsvorrat erscheint */
 export const istUeberweisungEinreicher = (folgeaktion: string) => /überweisung\s+an\s+einreicher/i.test(folgeaktion);
 
 /** Upload mit Folgeaktion merken (für den Arbeitsvorrat) – das Dokument liegt in Paperless */
-export async function uploadMerken(tx: Db, e: { dok_id: number | null; titel: string; datei: string; folgeaktion: string; einreicher: string; benutzer_id?: string | null }): Promise<void> {
-  if (!e.folgeaktion.trim()) return;
-  await tx`insert into tco.upload_folge (dok_id, titel, datei, folgeaktion, einreicher, benutzer_id) values (${e.dok_id}, ${e.titel.trim() || e.datei}, ${e.datei}, ${e.folgeaktion.trim()}, ${e.einreicher}, ${e.benutzer_id || null})`;
+export async function uploadMerken(tx: Db, e: { dok_id: number | null; titel: string; datei: string; folgeaktion: string; einreicher: string; benutzer_id?: string | null }): Promise<number | null> {
+  if (!e.folgeaktion.trim()) return null;
+  const [r] = await tx`insert into tco.upload_folge (dok_id, titel, datei, folgeaktion, einreicher, benutzer_id) values (${e.dok_id}, ${e.titel.trim() || e.datei}, ${e.datei}, ${e.folgeaktion.trim()}, ${e.einreicher}, ${e.benutzer_id || null}) returning id`;
+  return Number(r.id);
 }
+/** Dokumentnummer nachtragen, sobald Paperless fertig ist */
+export const uploadDokument = (db: Db, folge: number, dok: number) => db`update tco.upload_folge set dok_id = ${dok} where id = ${folge} and dok_id is null`;
 
 /** als überwiesen gekennzeichneter Upload – für die Push-Nachricht an den Einreicher */
 export interface Ueberwiesen { benutzer_id: string | null; titel: string }

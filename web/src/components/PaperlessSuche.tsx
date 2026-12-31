@@ -29,8 +29,10 @@ const dat = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-'); re
  * Vermietung, …) und welche Bereiche gelten. `leerZeigen`: ohne Begriff die neuesten Dokumente der Quelle zeigen.
  * `ansehen`: Adresse der Vorschau im selben Paperless. Gemeinsam für alle Anwendungen (20.12.2026, vorher nur TCO).
  */
-export function PaperlessSuche({ waehlen, autoFocus, kompakt, quelle, leerZeigen, ansehen, auswahl, platzhalter }: {
+export function PaperlessSuche({ waehlen, autoFocus, kompakt, quelle, leerZeigen, ansehen, auswahl, platzhalter, waehlenText = 'Verknüpfen' }: {
   waehlen?: (t: Treffer) => Promise<void> | void;
+  /** Beschriftung des Knopfs, wenn die Auswahl etwas anderes als eine Verknüpfung auslöst. */
+  waehlenText?: string;
   autoFocus?: boolean;
   /** schmale Darstellung (im Anlagen-Rahmen) */
   kompakt?: boolean;
@@ -88,7 +90,7 @@ export function PaperlessSuche({ waehlen, autoFocus, kompakt, quelle, leerZeigen
                 {auswahl ? <CheckBox checked={auswahl.gewaehlt(t.id) || !!auswahl.gesperrt?.(t.id)} disabled={auswahl.gesperrt?.(t.id)}
                                      accessibleName={`Dokument ${t.id} wählen`} onChange={() => auswahl.umschalten(t)} /> : <Icon name="document-text" />}
                 <Link onClick={() => setOffen(t)} tooltip="Dokument ansehen">{t.titel || `Dokument ${t.id}`}</Link>
-                {waehlen && <Button design="Transparent" icon="chain-link" disabled={busy != null} onClick={() => nehmen(t)}>Verknüpfen</Button>}
+                {waehlen && <Button design="Transparent" icon="chain-link" disabled={busy != null} onClick={() => nehmen(t)}>{waehlenText}</Button>}
               </div>
               <div className="portal-muted portal-small">
                 {[t.korrespondent, t.typ, t.datum ? dat(t.datum) : null, `Nr. ${t.id}`, t.bereich ? `Bereich ${t.bereich}` : null].filter(Boolean).join(' · ')}
@@ -103,7 +105,7 @@ export function PaperlessSuche({ waehlen, autoFocus, kompakt, quelle, leerZeigen
         </ul>
       )}
       {offen && <PdfDialog url={ansehen(offen.id)} title={offen.titel || `Dokument ${offen.id}`} filename={`${offen.titel || offen.id}.pdf`}
-                           actions={waehlen ? <Button icon="chain-link" disabled={busy != null} onClick={async () => { await nehmen(offen); setOffen(null); }}>Verknüpfen</Button> : undefined}
+                           actions={waehlen ? <Button icon="chain-link" disabled={busy != null} onClick={async () => { await nehmen(offen); setOffen(null); }}>{waehlenText}</Button> : undefined}
                            onClose={() => setOffen(null)} />}
     </div>
   );

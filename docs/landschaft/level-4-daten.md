@@ -168,6 +168,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.trentgelt` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | `tco.upload_folge` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |
 | `tco.verein` |  |  | ● |  | ● |  | ● | ● | ● |  |  |  |  | ● |
+| `tco.vereinsrechnungen` |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  |
 | `tco.verleih_reservierung` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
 | `tco.vertraege` | ● | ● |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.vertragsangebote` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
@@ -188,9 +189,9 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.werg` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 | `tco.werg_beleg` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.werg_info` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
-| `tco.zahlungslaeufe` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
+| `tco.zahlungslaeufe` |  |  |  | ● |  |  |  | ● | ● |  |  |  |  |  |
 | `tco.zahlungslauf_cfg` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
-| `tco.zahlungslauf_positionen` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
+| `tco.zahlungslauf_positionen` |  |  |  | ● |  |  |  | ● | ● |  |  |  |  |  |
 | `tco.zuw_merkmal` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.zuw_pos` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 

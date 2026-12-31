@@ -13,6 +13,9 @@ import {
   eRechnungStatus, freigabePruefen, jahressummen, konfigLesen, konfigSpeichern, laeufeLesen, laufAnlegen, laufAusgefuehrt, laufDatei, laufFreigeben, laufLesen,
   laufStornieren, offeneLesen, pauschalenHinweis, QUELLEN, VERGUETUNG, type NeuPosition, type Offen, type Wer,
 } from './logik.js';
+import { alsOffen, vereinsRechnungBezahlt, vereinsRechnungen } from './vereinsrechnung.js';
+import { ueberweisungRoutes } from './ueberweisung-routes.js';
+import { giroDaten } from '../upload/zahlung.js';
 
 export const P_ZL = {
   display: 'tco.zahlungslauf:display',
@@ -23,7 +26,7 @@ export const P_ZL = {
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
 const idP = z.object({ id: z.coerce.number().int().positive() });
-const quelle = z.enum(['JT', 'BELEG', 'RECHNUNG', 'FREI']);
+const quelle = z.enum(['JT', 'BELEG', 'RECHNUNG', 'VEREIN', 'FREI']);
 
 /** Claude bzw. jede andere Maschine kommt über einen API-Schlüssel – dann gilt das Vier-Augen-Prinzip immer */
 export const werAus = (req: FastifyRequest): Wer => ({
@@ -55,6 +58,15 @@ async function belegeLesen(): Promise<{ belege: Offen[]; fehler: string | null }
   }
 }
 
+/** Zahlungen durch den Verein: Lieferantenrechnungen aus Paperless und Überweisungen ohne Beleg */
+async function vereinLesenOffen(): Promise<{ belege: Offen[]; fehler: string | null }> {
+  try {
+    return { belege: alsOffen(await vereinsRechnungen(await vereinLesen(), DB)), fehler: null };
+  } catch (e) {
+    return { belege: [], fehler: `Rechnungen „Zahlung durch Verein“ aus Paperless konnten nicht gelesen werden: ${(e as Error).message}` };
+  }
+}
+
 /** Vorschlag Ausführung: nächster Bankarbeitstag ab morgen */
 function ausfuehrungVorschlag(): string {
   let d = plusTage(heute(), 1);
@@ -69,8 +81,9 @@ export async function zahlungslaufRoutes(app: FastifyInstance) {
   app.get('/zahlungslauf/init', lesen, async (req) => {
     const k = await konfigLesen(DB);
     const sb = bankSchutz(req);
-    const { belege, fehler } = await belegeLesen();
-    const offen = await offeneLesen(DB, belege);
+    const [einreicher, rechnungen] = await Promise.all([belegeLesen(), vereinLesenOffen()]);
+    const fehler = [einreicher.fehler, rechnungen.fehler].filter(Boolean).join(' ') || null;
+    const offen = await offeneLesen(DB, [...einreicher.belege, ...rechnungen.belege]);
     const jahr = Number(heute().slice(0, 4));
     const summen = await jahressummen(DB, k, [...new Set(offen.map((o) => o.adrnr).filter(Boolean) as string[])], jahr);
     const verein = await sollKonfig(DB, await vereinLesen());
@@ -93,7 +106,7 @@ export async function zahlungslaufRoutes(app: FastifyInstance) {
     const b = z.object({
       ausfuehrung: datum,
       bezeichnung: z.string().trim().max(100).nullish(),
-      auswahl: z.array(z.object({ quelle: z.enum(['JT', 'BELEG', 'RECHNUNG']), ref: z.string().max(40) })).default([]),
+      auswahl: z.array(z.object({ quelle: z.enum(['JT', 'BELEG', 'RECHNUNG', 'VEREIN']), ref: z.string().max(40) })).default([]),
       frei: z.array(z.object({
         adrnr: z.string().max(10).nullish(), empfaenger: z.string().trim().min(1, 'Bitte den Empfänger angeben').max(70),
         iban: z.string().max(42), bic: z.string().max(11).nullish(), betrag: z.number().positive().max(100000), zweck: z.string().trim().min(1, 'Bitte einen Verwendungszweck angeben').max(140),
@@ -104,9 +117,10 @@ export async function zahlungslaufRoutes(app: FastifyInstance) {
     const k = await konfigLesen(DB);
     // offene Auszahlungen frisch lesen: Betrag, IBAN und Name kommen aus der Quelle, nicht vom Aufrufer
     const brauchtBelege = b.auswahl.some((a) => a.quelle === 'BELEG');
-    const { belege, fehler } = brauchtBelege ? await belegeLesen() : { belege: [], fehler: null };
-    if (fehler) throw new BusinessError(fehler);
-    const offen = await offeneLesen(DB, belege);
+    const nichts = { belege: [], fehler: null };
+    const teile = [brauchtBelege ? await belegeLesen() : nichts, b.auswahl.some((a) => a.quelle === 'VEREIN') ? await vereinLesenOffen() : nichts];
+    for (const t of teile) if (t.fehler) throw new BusinessError(t.fehler);
+    const offen = await offeneLesen(DB, teile.flatMap((t) => t.belege));
     const pos: NeuPosition[] = [];
     for (const a of b.auswahl) {
       const o = offen.find((x) => x.quelle === a.quelle && x.ref === a.ref);
@@ -163,6 +177,20 @@ export async function zahlungslaufRoutes(app: FastifyInstance) {
     return reply.type('application/xml; charset=utf-8').header('content-disposition', `attachment; filename="TCO_Zahlungslauf_${id}.xml"`).send(l.xml);
   });
 
+  /**
+   * QR-Code für die Banking-App – nur bei einer einzigen Position: Die App überweist einzeln, bei mehreren wäre leicht eine
+   * vergessen. Freigegeben sein muss der Lauf wie für die Datei.
+   */
+  app.get('/zahlungslauf/laeufe/:id/girocode', bearbeiten, async (req) => {
+    bankdatenErforderlich(bankSchutz(req), 'Der QR-Code');
+    if (req.user?.apiKey) throw new BusinessError('Den QR-Code gibt es nur in einer Anmeldung mit Kennwort.', 403);
+    const l = await laufLesen(DB, idP.parse(req.params).id) as unknown as { status: string; positionen: Record<string, any>[] };
+    if (l.status !== 'FREIGEGEBEN' && l.status !== 'EXPORTIERT') throw new BusinessError('Der Zahlungslauf ist nicht zum Überweisen freigegeben.');
+    if (l.positionen.length !== 1) throw new BusinessError('Den QR-Code gibt es nur für Läufe mit einer Position. Bitte die Überweisungsdatei verwenden.');
+    const [p] = l.positionen;
+    return giroDaten({ empfaenger: p.empfaenger, iban: p.iban, bic: p.bic, betrag: p.betrag, zweck: p.zweck });
+  });
+
   app.post('/zahlungslauf/laeufe/:id/storno', bearbeiten, async (req) => {
     const { id } = idP.parse(req.params);
     const { grund } = z.object({ grund: z.string().trim().min(1, 'Bitte einen Grund angeben').max(200) }).parse(req.body);
@@ -189,6 +217,9 @@ export async function zahlungslaufRoutes(app: FastifyInstance) {
         } else if (p.quelle === 'BELEG') {
           await change(req, (tx) => ueberweisungBestaetigen(v, tx, Number(p.quelle_ref), wer.name), { action: 'UPLOAD_ERLEDIGT', reason: p.quelle_ref });
           ok++;
+        } else if (p.quelle === 'VEREIN') {
+          hinweise.push(...await change(req, (tx) => vereinsRechnungBezahlt(v, tx, Number(p.quelle_ref), id, wer), { action: 'VEREINSRECHNUNG_STATUS', reason: p.quelle_ref }));
+          ok++;
         } else if (p.quelle === 'RECHNUNG') {
           await change(req, (tx) => eRechnungStatus(tx, Number(p.quelle_ref), 'BEZAHLT', `Zahlungslauf ${id}`, wer.name), { action: 'ERECHNUNG_STATUS', reason: p.quelle_ref });
           ok++;
@@ -199,6 +230,9 @@ export async function zahlungslaufRoutes(app: FastifyInstance) {
     }
     return { text: `Zahlungslauf ${id} als ausgeführt gekennzeichnet${ok ? `, ${ok} Quelle${ok === 1 ? '' : 'n'} als bezahlt vermerkt` : ''}.`, hinweise };
   });
+
+  // ---------------------------------------------------------------- Neue Überweisung und Rechnungen „Zahlung durch Verein“
+  ueberweisungRoutes(app, P_ZL, werAus);
 
   // ---------------------------------------------------------------- E-Rechnungen aus dem Dokumenteneingang
   app.get('/zahlungslauf/erechnungen', lesen, async () => ({

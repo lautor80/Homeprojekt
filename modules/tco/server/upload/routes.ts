@@ -1,9 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
-import { vereinLesen } from '../verein.js';
+import { DB, vereinLesen } from '../verein.js';
 import { qualifizierungStarten } from './qualifizierung.js';
-import { DATEITYPEN, groesseText, hochladen, stammLesen, uploadMerken, zielBereich } from './logik.js';
+import { DATEITYPEN, groesseText, hochladen, stammLesen, uploadDokument, uploadMerken, zielBereich } from './logik.js';
 
 export const P_UP = { execute: 'tco.upload:execute' };
 
@@ -26,11 +26,17 @@ export async function uploadRoutes(app: FastifyInstance) {
   /** Eine Datei (Base64-Daten-URL) mit Metadaten nach Paperless übertragen */
   app.post('/upload/datei', { ...recht, bodyLimit: 50 * 1024 * 1024 }, async (req) => {
     const b = z.object({ datei: z.string().min(1), inhalt: z.string().min(1, 'Die Datei ist leer.'), meta: metaSchema }).parse(req.body);
-    const r = await hochladen(await vereinLesen(), b.datei, b.inhalt, b.meta, benutzer(req));
+    let folge: number | null = null;
+    // Paperless war langsam: Dokumentnummer nachtragen, dann Betrag und Datum ermitteln
+    const nachgereicht = async (dok: number) => {
+      if (folge) await uploadDokument(DB, folge, dok);
+      await qualifizierungStarten(dok, false, `Portal-Upload (${benutzer(req)})`);
+    };
+    const r = await hochladen(await vereinLesen(), b.datei, b.inhalt, b.meta, benutzer(req), nachgereicht);
     const bytes = Buffer.byteLength(b.inhalt.replace(/^data:[^,]*,/, ''), 'base64');
     // Uploads mit Folgeaktion merken – „Überweisung an Einreicher“ erscheint beim Kassenwart im Arbeitsvorrat
     if (r.state !== 'Negative' && b.meta.folgeaktion) {
-      await change(req, (tx) => uploadMerken(tx, { dok_id: r.id, titel: b.meta.titel, datei: b.datei, folgeaktion: b.meta.folgeaktion, einreicher: benutzer(req), benutzer_id: req.user?.id || null }), { action: 'UPLOAD', reason: b.meta.folgeaktion });
+      folge = await change(req, (tx) => uploadMerken(tx, { dok_id: r.id, titel: b.meta.titel, datei: b.datei, folgeaktion: b.meta.folgeaktion, einreicher: benutzer(req), benutzer_id: req.user?.id || null }), { action: 'UPLOAD', reason: b.meta.folgeaktion });
     }
     // Betrag und Datum sofort per n8n ermitteln lassen – nicht erst über den Paperless-Workflow; der Upload wartet nicht darauf,
     // eine Störung steht im Arbeitsvorrat (überwachte Schnittstelle)

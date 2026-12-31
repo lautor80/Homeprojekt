@@ -63,6 +63,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SPIELBERICHT_KI_MODELL: ${SPIELBERICHT_KI_MODELL:-}
       ZETTEL_KI_MODELL: ${ZETTEL_KI_MODELL:-}
+      RECHNUNG_KI_MODELL: ${RECHNUNG_KI_MODELL:-}
       BACKUP_DIR: /app/data/sicherungen
       DUMP_DIR: /app/data/backups
       TZ: ${TZ:-Europe/Berlin}
