@@ -71,7 +71,7 @@ Wähle **Ausgaben** oder **Einnahmen**. Ein Diagramm zeigt Plan und Ist aufgelau
 
 ### Reiter Liquidität
 
-**Geldbestand … je Monatsende** als Linie mit Mindestreserve und **Monatswerte** mit Einnahmen, Ausgaben, Tilgung, Geldbestand und Bewertung. Die Planwerte sind nach dem Jahresverlauf der Vorjahre verteilt, Vorhaben in ihrem Monat.
+**Geldbestand … je Monatsende** als Linie mit Mindestreserve und **Monatswerte** mit Einnahmen, Ausgaben, Tilgung, Geldbestand und Bewertung. Die Planwerte sind nach dem Jahresverlauf der Vorjahre verteilt, Vorhaben in ihrem Monat. Zum Geldbestand zählen Kasse, Bankkonten, PayPal und 1360 Geldtransit.
 
 ### Reiter Projekte und Vorhaben
 

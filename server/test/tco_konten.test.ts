@@ -153,7 +153,7 @@ test('Einnahmen & Ausgaben: Übersicht, Geldkonten, Konten, Liquidität, Verlauf
   let r = await call('GET', `${F}/jahre`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.ok(r.body.jahre.includes(JAHR));
-  assert.deepEqual(r.body.geldkonten.map((k: any) => k.konto), ['1000', '1200'], 'nur 1000–1299, nicht 654 oder 8200');
+  assert.deepEqual(r.body.geldkonten.map((k: any) => k.konto), ['1000', '1200'], 'nur 1000–1299 (1360 Geldtransit gibt es hier nicht), nicht 654 oder 8200');
 
   r = await call('GET', `${F}/uebersicht?jahr=${JAHR}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
