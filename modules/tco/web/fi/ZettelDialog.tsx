@@ -9,7 +9,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
 import { dat } from '../util';
 import {
-  abrechnungAusText, anhaengen, buchungenBilden, cent, centEur, freieId, LEERE_ABRECHNUNG, neuePosition, offenePunkte, rechnen,
+  abrechnungAusText, anhaengen, belegText, buchungenBilden, cent, centEur, freieId, LEERE_ABRECHNUNG, neuePosition, offenePunkte, rechnen,
   type Abrechnung, type Eingaben, type Einzahlung, type Position, type Status, type Vorbild,
 } from '../../server/fi/zettel-logik';
 import { BelegVorschau, KontoBox, ZuordnenDialog } from './FiDialoge';
@@ -20,10 +20,10 @@ import './fi.css';
 interface Vorgaben {
   ki: boolean; paperless: boolean; einnahmenKonto: string; bankKonto: string; vorbilder: Vorbild[];
   zaehlung: { stichtag: string; bestand: number; seit: number } | null;
-  einzahlungen: { nr: string; datum: string; betrag: number }[];
+  einzahlungen: { nr: string; beleg: string | null; datum: string; betrag: number }[];
   fruehere: { dok: number; datum: string; betrag: number }[];
 }
-interface Gelesen { abrechnung: Abrechnung; seiten: { dok: number; von: number; bis: number }[]; schonGebucht: { dok: number; buchungen: string[] }[] }
+interface Gelesen { abrechnung: Abrechnung; seiten: { dok: number; von: number; bis: number }[]; /** wirklich verglichene frühere Abrechnungen */ fruehere: number[]; schonGebucht: { dok: number; buchungen: string[] }[] }
 
 /** Betragsfeld in Euro, gemeldet werden Cent; der Text bleibt beim Tippen stehen (leer oder keine Zahl = null) */
 function BetragFeld({ wert, onWert, name, offen, placeholder }: { wert: number | null; onWert: (cent: number | null) => void; name: string; offen?: boolean; placeholder?: string }) {
@@ -87,6 +87,9 @@ export function ZettelDialog({ open, konto, konten, onClose, onGebucht }: {
     try {
       const r = await api.post<Gelesen>(`${F}/zettel/lesen`, { konto, doks: alle, fruehere, jahr: Number(jahr) || undefined });
       setA((x) => anhaengen(r.abrechnung, { ...LEERE_ABRECHNUNG, positionen: x.positionen.filter((p) => p.id.startsWith('H')), summenzettel: x.summenzettel.filter((s) => s.seite === null) }));
+      const ohne = fruehere.filter((d) => !r.fruehere.includes(d) && !alle.includes(d));
+      setFruehere(r.fruehere);
+      if (ohne.length) setHinweis(`Dokument ${ohne.join(', ')} gehört zur selben Abrechnung und wurde nicht verglichen. Soll mit der Abrechnung davor verglichen werden, klicke auf „Neu beginnen“ und hake sie an.`);
       setDoks(alle); setSeiten(r.seiten); setSchon(r.schonGebucht); setGezeigt((g) => g ?? alle[0]); setMehr(false); setVoll(true); ein({ bestaetigt: false });
     } catch (x) {
       setError((x as Error).message);
@@ -263,7 +266,7 @@ export function ZettelDialog({ open, konto, konten, onClose, onGebucht }: {
             ein({ bank });
           }}>
             <Option data-key="" selected={!e.bank}>keine</Option>
-            {(vorgaben?.einzahlungen ?? []).map((x) => <Option key={x.nr} data-key={x.nr} selected={e.bank?.nr === x.nr}>{`schon gebucht: ${centEur(x.betrag)} am ${dat(x.datum)}, FI-Beleg ${Number(x.nr)}`}</Option>)}
+            {(vorgaben?.einzahlungen ?? []).map((x) => <Option key={x.nr} data-key={x.nr} selected={e.bank?.nr === x.nr}>{`schon gebucht: ${centEur(x.betrag)} am ${dat(x.datum)}, ${belegText(x.beleg, x.nr)}`}</Option>)}
             <Option data-key="neu" selected={!!e.bank && !e.bank.nr}>noch nicht gebucht, jetzt mitbuchen</Option>
           </Select></div>
         {e.bank && !e.bank.nr && <div><Label required>Betrag der Einzahlung</Label><BetragFeld name="Betrag der Einzahlung" wert={e.bank.betrag || null} placeholder="0,00" onWert={(b) => ein({ bank: { betrag: b ?? 0, nr: null, datum: e.datum } })} /></div>}
@@ -288,7 +291,7 @@ export function ZettelDialog({ open, konto, konten, onClose, onGebucht }: {
           <div key={`${i}-${j}`} className="fi-zettel__wert"><span>{q.betrag > 0 ? `${kontoName(konto)} an ${kontoName(q.konto)}` : `${kontoName(q.konto)} an ${kontoName(konto)}`}</span><span>{centEur(Math.abs(q.betrag))}</span></div>
         )))}
       </>}
-      {e.bank?.nr && <Label wrappingType="Normal">Die Bankeinzahlung ist schon gebucht (FI-Beleg {Number(e.bank.nr)}) und wird nicht noch einmal gebucht.</Label>}
+      {e.bank?.nr && <Label wrappingType="Normal">Die Bankeinzahlung ist schon gebucht ({belegText(e.bank.beleg, e.bank.nr)}) und wird nicht noch einmal gebucht.</Label>}
       <CheckBox wrappingType="Normal" checked={e.bestaetigt} disabled={offen.some((o) => o.position)} text="Ich habe die Positionen mit den Belegen verglichen" onChange={(ev) => ein({ bestaetigt: ev.target.checked })} />
       {doks.length > 0 && <Label wrappingType="Normal">Nach dem Buchen entsteht das PDF der Abrechnung mit allen Belegen als neue Version von Dokument {doks[0]}, die Kurzfassung steht als Notiz an der Buchung.</Label>}
     </section>
@@ -323,7 +326,7 @@ export function ZettelDialog({ open, konto, konten, onClose, onGebucht }: {
               </div>
             )}
             <div className="fi-zettel__liste">
-              {schon.map((s) => <MessageStrip key={s.dok} design="Critical" hideCloseButton>Dokument {s.dok} hängt schon an Buchung {s.buchungen.slice(0, 5).join(', ')}{s.buchungen.length > 5 ? ` und ${s.buchungen.length - 5} weiteren` : ''}. Bitte prüfe, dass du nichts doppelt buchst.</MessageStrip>)}
+              {schon.map((s) => <MessageStrip key={s.dok} design="Critical" hideCloseButton>Dokument {s.dok} hängt schon an {s.buchungen.slice(0, 5).join(', ')}{s.buchungen.length > 5 ? ` und ${s.buchungen.length - 5} weiteren` : ''}. Zum Prüfen kannst du es lesen, buche es aber nicht noch einmal. Diese Buchungen gelten beim Vergleich nicht als doppelt.</MessageStrip>)}
               {offen.length > 0 ? (
                 <MessageStrip design="Critical" hideCloseButton>
                   <strong>{offen.length === 1 ? 'Eine Stelle ist noch zu klären.' : `${offen.length} Stellen sind noch zu klären.`}</strong> Gebucht ist noch nichts.
