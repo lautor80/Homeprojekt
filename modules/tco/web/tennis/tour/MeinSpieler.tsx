@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Icon, MessageStrip, RatingIndicator } from '@ui5/webcomponents-react';
 import { toast } from '@core/toast';
+import { PushSchalter } from '@core/components/PushSchalter';
 import type { PlanId, Profil } from '../logik/spieler';
 import { datum, fehlerText, STATUS_TEXT, tagKurz, termin, tourApi, wocheKurz, zahl, type EchtZeile, type SpielKurz, type TourStand, type TurnierKurz } from './api';
 import { handName, istFrau, meinSpieler, stilName } from './geschlecht';
@@ -81,7 +82,7 @@ function Vorbereitung({ s, vor, onNeu }: { s: SpielKurz; vor: NonNullable<TourSt
 }
 
 /** Gegner und Zeit des eigenen nächsten Spiels, davor der Matchplan */
-function MeinSpiel({ s, vor, frau, onSpiel, onProfil, onNeu }: { s: SpielKurz; vor: TourStand['vorbereitung']; frau: boolean; onNeu: () => void; onSpiel: (id: string) => void; onProfil: (wer: string) => void }) {
+function MeinSpiel({ s, vor, frau, gegnerPush, onSpiel, onProfil, onNeu }: { s: SpielKurz; /** Schalter für die Nachricht zum nächsten Gegner */ gegnerPush: ReactNode; vor: TourStand['vorbereitung']; frau: boolean; onNeu: () => void; onSpiel: (id: string) => void; onProfil: (wer: string) => void }) {
   const gegner = s.a?.ich ? s.b : s.a, name = gegner ? `${gegner.name}${gegner.cpu ? ' (Computer)' : ''}` : 'Gegner steht noch nicht fest';
   return (
     <Karte titel="Dein nächstes Spiel" zusatz={s.forderung ? 'Forderungsspiel außer der Reihe' : undefined} className="tco-tour-spielkarte" rechts={s.status === 'laeuft' ? <span className="tco-tour-marke" data-art="live">Live</span> : undefined}>
@@ -97,6 +98,7 @@ function MeinSpiel({ s, vor, frau, onSpiel, onProfil, onNeu }: { s: SpielKurz; v
           {gegner?.wer && <Button icon="customer" onClick={() => onProfil(gegner.wer!)}>Gegner ansehen</Button>}
         </div>
       )}
+      {gegnerPush}
     </Karte>
   );
 }
@@ -256,6 +258,8 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onProfil, o
   };
   const spezial = BAUM.filter((k) => k.spezial && s.skills.includes(k.id));
   const turniere = [d.turnier, d.naechstes].filter((t, i, l): t is TurnierKurz => !!t && l.findIndex((x) => x?.woche === t.woche) === i);
+  // steht in „Dein nächstes Spiel“, ohne eigenes Spiel beim nächsten Turnier
+  const gegnerPush = <PushSchalter art="tco:TOUR_GEGNER" text="Nachricht aufs Handy, sobald mein nächster Gegner feststeht" />;
   const form = `${d.form > 0 ? '+' : d.form < 0 ? '−' : ''}${Math.abs(d.form).toLocaleString('de-DE')}`;
 
   return (
@@ -280,7 +284,7 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onProfil, o
         </div>
       </Karte>
 
-      {d.meinSpiel && <MeinSpiel s={d.meinSpiel} vor={d.vorbereitung} frau={frau} onNeu={onNeu} onSpiel={onSpiel} onProfil={onProfil} />}
+      {d.meinSpiel && <MeinSpiel gegnerPush={gegnerPush} s={d.meinSpiel} vor={d.vorbereitung} frau={frau} onNeu={onNeu} onSpiel={onSpiel} onProfil={onProfil} />}
 
       <Karte titel="Fähigkeiten" zusatz={`bis ${HOECHST_WERT} · ${punkte(d.punkteFrei)} frei`} className="tco-tour-zwei">
         {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
@@ -317,8 +321,8 @@ export function MeinSpieler({ d, spieler: s, dunkel, onNeu, onSpiel, onProfil, o
 
       <CoachKarte key={d.trainer ?? ''} d={d} onNeu={onNeu} />
 
-      {turniere.map((t) => (
-        <Karte key={t.woche} titel={t.status === 'laeuft' ? 'Turnier dieser Woche' : 'Nächstes Turnier'}><TurnierMeldung key={`${t.id}-${t.meinPlan}`} t={t} onGeaendert={onNeu} planImSpiel={t.status === 'laeuft' && !!d.vorbereitung && !d.meinSpiel?.forderung} /></Karte>
+      {turniere.map((t, i) => (
+        <Karte key={t.woche} titel={t.status === 'laeuft' ? 'Turnier dieser Woche' : 'Nächstes Turnier'}><TurnierMeldung key={`${t.id}-${t.meinPlan}`} t={t} onGeaendert={onNeu} planImSpiel={t.status === 'laeuft' && !!d.vorbereitung && !d.meinSpiel?.forderung} />{!d.meinSpiel && i === turniere.length - 1 && gegnerPush}</Karte>
       ))}
       {!turniere.length && <Karte titel="Nächstes Turnier"><span className="tco-tour-leise">Im Augenblick steht kein Turnier an.</span></Karte>}
 

@@ -5,6 +5,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import type { DuellErgebnis, DuellOpt } from '../../modules/tco/web/tennis/tour/duell.js';
 import {
   FORDERUNG, forderungForm, forderungKraft, forderungPunkte, formNach, kraftKosten, neuerSpieler, type TourSpieler,
@@ -20,6 +21,8 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
+const { pushTransport } = await import('../src/lib/push.js');
+const { entschluesseln } = await import('../src/lib/webpush.js');
 const { lauf, tourRuhe, tourStellen } = await import('../../modules/tco/server/tour/ablauf.js');
 const { forderungTermin, forderungenWerten } = await import('../../modules/tco/server/tour/forderung.js');
 
@@ -72,6 +75,23 @@ before(async () => {
   }
 });
 after(async () => { await tourRuhe(); await app?.close(); await sql.end(); });
+
+// ---------- Push: abgefangen und entschlüsselt ----------
+/** ein Handy, wie es der Browser anmeldet – mit dem privaten Schlüssel zum Mitlesen */
+function handy(name: string) {
+  const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+  const keys = { p256dh: ecdh.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') };
+  return { endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, keys, privat: ecdh.getPrivateKey().toString('base64url'), name };
+}
+const HANDYS = [handy('anna'), handy('ben')];
+const post: { an: string; titel: string; text: string; pfad: string; art: string }[] = [];
+pushTransport(async (a) => {
+  const g = HANDYS.find((x) => x.endpoint === a.endpoint)!;
+  post.push({ an: g.name, ...JSON.parse(String(entschluesseln(a.rumpf, { p256dh: g.keys.p256dh, auth: g.keys.auth, privat: g.privat }))) });
+  return 201;
+});
+const pushRuhe = () => new Promise((r) => { setTimeout(r, 300); });
+const handyAn = async (wer: Client, name: string) => { const { privat: _p, ...g } = HANDYS.find((x) => x.name === name)!; assert.equal((await wer('POST', '/api/push/geraet', g)).status, 200); };
 
 const neu = (name: string, mehr: Partial<TourSpieler> = {}): TourSpieler => ({ ...neuerSpieler(name), ...mehr });
 interface Stand { kraft: number; form: number; punkte: number }
@@ -152,10 +172,14 @@ test('Fordern und annehmen: Spiel wird angesetzt, vom Lauf gerechnet; Kraft und 
   assert.equal((await c.ben('DELETE', `${T}/forderung/${f1}`)).status, 404, 'zurückziehen nur der Fordernde');
 
   zeit = B('2027-01-05', 10, 6);
+  await handyAn(c.anna, 'anna'); await handyAn(c.ben, 'ben');
   const a = await c.ben('POST', `${T}/forderung/${f1}/annehmen`, { plan: 'tempo' });
   assert.equal(a.status, 200, JSON.stringify(a.body));
   assert.equal(a.body.termin, B('2027-01-05', 10, 30).toISOString());
   assert.equal((await c.ben('POST', `${T}/forderung/${f1}/annehmen`, { plan: 'tempo' })).status, 400, 'nicht zweimal');
+  await pushRuhe();
+  assert.deepEqual(post, [{ an: 'anna', titel: 'Club-Tour: Forderung angenommen', text: 'Gegen Ben Break-Ball, Dienstag, 05.01., 10:30 Uhr. Passt dein Matchplan?', pfad: '/tco/tour', art: 'tco:TOUR_GEGNER' }], 'nur der Fordernde – wer annimmt, weiß es');
+  post.length = 0;
   assert.deepEqual(vorher, { anna: await stand('anna'), ben: await stand('ben') }, 'vor dem Spiel ändert sich nichts');
   // „Dein nächstes Spiel“ zeigt das Forderungsspiel
   const mein = (await c.anna('GET', T)).body.meinSpiel;

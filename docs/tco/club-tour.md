@@ -100,6 +100,7 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 | `modules/tco/web/tennis/tour/geschlecht.ts` | Wörter für Spielerin und Spieler an einer Stelle: `istFrau`, `spielerWort`, `meinSpieler`, `handName`, `stilName` |
 | `modules/tco/web/tennis/szene/figur.ts` | 3D-Figur: `farbenAus(Aussehen)`; lädt über `figurLader.ts` ein Modell je Spielerin oder Spieler (Körper, Oberteil, Unterteil, Frisur als eigene Dateien unter `web/public/tennis/figuren/`), Hautton, Haar- und Outfitfarben werden beim Laden eingefärbt; Laufen, Stehen und Jubeln stammen aus Bewegungsaufnahmen, die Schläge werden auf dem Skelett errechnet. Dateien neu erzeugen: `scripts/tennis-figuren/README.md` |
 | `modules/tco/web/tennis/tour/duell.ts` | ein Spiel zweier Profile: `ausspielen(DuellOpt)` – das Ergebnis hängt nur von den Eingaben ab |
+| `modules/tco/server/tour/melden.ts` | Push „Dein nächster Gegner steht fest“ und „Forderung angenommen“ |
 | `modules/tco/web/tennis/tour/plan.ts` | wie gut ein Matchplan zum Gegner passt (`planPassung`, `planBonus`) und der Tipp daraus (`planTipp`) |
 | `modules/tco/server/tour/regeln.ts` | Rechte, Berliner Uhr (Meldeschluss, Termine, Woche), Prüfung von Tour-Spieler und Name |
 | `modules/tco/server/tour/spieler.ts` | anlegen, Name/Aussehen, steigern (mit Coach-Rabatt), Skill, Trainingspunkte, Coach wählen (`trainerWaehlen`, `coachStand`), Erfolge, freie Outfits und Kopfbedeckungen (Prüfung beim Speichern), Tassen (`tassenLesen`) |
@@ -116,14 +117,14 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 
 ## Datenmodell
 
-Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) `271_tour_forderung.sql` und `282_tour_plaene.sql` (Prüfregel der Matchpläne), Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
+Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) `271_tour_forderung.sql`, `282_tour_plaene.sql` (Prüfregel der Matchpläne) und `289_tour_gegner_push.sql`, Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
 
 | Tabelle | Inhalt |
 |---|---|
 | `tour_spieler` | `adrnr` (eindeutig, Mitglied), `name` (eindeutig über `lower(name)`), `daten` (jsonb = `TourSpieler`: Hand, Rückhand, Stil, Züge, Aussehen, Werte, Skills), `kraft` 0–100, `form` −10 bis +10, `punkte_frei`, `kraft_stand` (bis zu diesem Tag ist die Erholung eingerechnet), `trainer` und `trainer_seit` (Tag der Wahl), `echt_stand` (bis zu diesem Tag wurde echtes Tennis geprüft), `echt_lk` (zuletzt gesehene LK, nur Vergleichswert) |
 | `tour_turniere` | `woche` (Montag, eindeutig), `kategorie`, `name`, `status` (`anmeldung`, `laeuft`, `fertig`), `feld`, `runden`, `ende` (ab dann ist das Finale im Tableau sichtbar) |
 | `tour_meldungen` | Turnier, Spieler, `plan` (Matchplan) |
-| `tour_spiele` | Turnier **oder** Forderung (`turnier_id` oder `forderung_id`, genau eines), `runde` (0 = erste), `pos`; je Seite `*_spieler` **oder** `*_cpu` (Profil), dazu `*_name` und `*_gesetzt`; `termin`, `saat`, `duell` (eingefrorene Eingaben samt `version` und `wechsel`), `ergebnis`, `sieger`, `status` (`offen`, `laeuft`, `fertig`), `stand` (zählt jedes Neurechnen), `gebucht` (je Seite `{ kraft, form }`: was das Rechnen beim Tour-Spieler gebucht hat) |
+| `tour_spiele` | Turnier **oder** Forderung (`turnier_id` oder `forderung_id`, genau eines), `runde` (0 = erste), `pos`; je Seite `*_spieler` **oder** `*_cpu` (Profil), dazu `*_name` und `*_gesetzt`; `termin`, `saat`, `duell` (eingefrorene Eingaben samt `version` und `wechsel`), `ergebnis`, `sieger`, `status` (`offen`, `laeuft`, `fertig`), `stand` (zählt jedes Neurechnen), `gebucht` (je Seite `{ kraft, form }`: was das Rechnen beim Tour-Spieler gebucht hat), `gegner_gemeldet` (Paarung per Push gemeldet) |
 | `tour_punkte` | je Turnier und Teilnehmer (Spieler **oder** `cpu_name`): `punkte`, `runden_gewonnen`, `sieg`, `sichtbar_ab` |
 | `tour_training` | Spieler, `tag`, `uebung`, `punkt` – eindeutig je Spieler, Tag und Übung |
 | `tour_forderungen` | `von_spieler`, `an_spieler` (Tour-Spieler, nie dieselben), `plan_von`, `plan_an` (Matchplan je Seite), `status` (`offen`, `angenommen`, `gespielt`, `abgelehnt`, `zurueckgezogen`, `verfallen`, `abgesagt`), `angelegt_am`, `verfaellt_am`, `beantwortet_am`, `woche` (Montag der Woche des Annehmens, nur bei `angenommen` und `gespielt`), `punkte` (gutgeschriebene Trainingspunkte `[Fordernder, Geforderter]`). Eindeutig: je Paar eine offene Forderung und ein gewertetes Spiel je Woche. Das Spiel steht in `tour_spiele` (`forderung_id`). |
@@ -157,11 +158,24 @@ laufen, und ein ausgefallener Lauf wird beim nächsten nachgeholt (auch mehrere 
    Forderung, halbe Kraft, Form als Fleißpunkte, keine Punkte, keine nächste Runde.
 5. **Forderungen** (`forderungenWerten` in `forderung.ts`): unbeantwortete verfallen lassen; ist das Ergebnis eines
    Forderungsspiels sichtbar, die Trainingspunkte gutschreiben und die Forderung auf `gespielt` setzen.
+   Danach meldet `gegnerMelden` (`melden.ts`) feststehende Paarungen per Push (Abschnitt „Push zum nächsten Gegner“).
 6. **Echtes Tennis** gutschreiben (`echt.ts`), je Spieler höchstens einmal am Tag. Der Schritt steht am Ende: Ein Fehler in
    einer fremden Quelle hält die Turniere nicht auf.
 
 Läufe und Taktikwechsel im selben Prozess warten aufeinander (eine Kette). Dass ein Spiel doppelt gewertet wird, verhindert außerdem die Datenbank
 (Status `fertig`, eindeutige Punkte je Turnier und Teilnehmer).
+
+## Push zum nächsten Gegner
+
+`melden.ts`, Art `tco:TOUR_GEGNER` (Katalog in `modules/tco/server/push.ts`), an den Benutzer des Mitglieds selbst, nur mit dem Recht `tco.tour:edit`:
+
+- **Turnier:** nach der Auslosung (Montag 20:00) und nach jeder gewonnenen Runde: Gegner, Runde, Beginn, Turnier. Gemeldet
+  wird erst, wenn beide Spiele davor im Tableau entschieden sind (30 Minuten nach dem Termin) – sonst verriete die Nachricht
+  ein Ergebnis, das noch übertragen wird. Je Spiel genau einmal (`tour_spiele.gegner_gemeldet`), nicht mehr nach Spielbeginn.
+- **Forderung:** Der Fordernde erfährt, dass sie angenommen ist und wann gespielt wird (`annahmeMelden`, Aufruf beim Annehmen).
+- **Ausschalten:** Häkchen in der Karte „Dein nächstes Spiel“ (ohne eigenes Spiel beim nächsten Turnier) oder Benutzermenü →
+  Benachrichtigungen. Beides ist dieselbe Einstellung (`core.push_abwahl`), eingeschaltet ist sie, solange niemand sie abwählt.
+- Scheitert der Versand, läuft die Tour weiter. Beim Einspielen schon feststehende Paarungen meldet das Portal nicht nach.
 
 ## Taktikwechsel
 

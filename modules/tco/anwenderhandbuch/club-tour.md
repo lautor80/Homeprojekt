@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 109
 apps: /tco/tour
 fuer: Mitglieder
-stand: 2026-12-29
+stand: 2026-12-31
 ---
 Auf der Club-Tour führst du eine eigene Spielerin oder einen eigenen Spieler durch die Saison. Jede Woche gibt es ein Turnier im K.-o.-System. Du steuerst die Spiele nicht selbst: Du legst vorher einen Matchplan fest, deine Figur tritt abends von selbst an. Du kannst live zuschauen oder das Spiel später ansehen. Für jede gewonnene Runde gibt es Punkte für die Rangliste des Vereins.
 
@@ -79,6 +79,18 @@ Beim ersten Öffnen legst du deine Spielerin oder deinen Spieler in drei Schritt
 - **Beim Forderungsspiel:** Der Plan gilt nur für dieses eine Spiel.
 - **Wer darf:** wer das Recht *Club-Tour* hat, nur für die eigenen Spiele.
 - **Danach:** Deine Figur spielt nach dem neuen Plan. Dein Gegner erfährt davon nichts.
+
+### Nachricht aufs Handy: Dein nächster Gegner
+
+![Karte „Dein nächstes Spiel“, unten das Häkchen für die Nachricht aufs Handy (Testdaten)](bilder/club-tour-nachricht.png)
+
+Das Portal schickt dir eine Push-Nachricht mit Gegner, Runde und Beginn, sobald dein nächster Gegner feststeht. So hast du Zeit, den Matchplan anzupassen. Ein Tipp auf die Nachricht öffnet die Club-Tour.
+
+- **Wann:** montags nach der Auslosung und nach jeder gewonnenen Runde, etwa eine halbe Stunde nach Spielbeginn, wenn das Ergebnis im Tableau steht. Hast du jemanden gefordert, kommt die Nachricht, sobald die Forderung angenommen ist.
+- **Ausschalten:** Reiter **Mein Spieler**, Karte **Dein nächstes Spiel**, Häkchen bei **Nachricht aufs Handy, sobald mein nächster Gegner feststeht** entfernen. Hast du gerade kein Spiel, steht das Häkchen beim nächsten Turnier. Dieselbe Auswahl findest du im Benutzermenü unter **Benachrichtigungen**.
+- **Einschalten:** Häkchen setzen. Steht darunter **Hier einschalten**, sind Push-Nachrichten auf diesem Gerät noch aus: antippen und im Browser erlauben. Auf dem iPhone muss das Portal als App auf dem Home-Bildschirm liegen (siehe [Bedienung](kapitel:tco-bedienung)).
+- **Wer darf:** wer das Recht *Club-Tour* hat, jeder für sich.
+- **Danach:** Die Auswahl gilt für alle deine Geräte. Andere Nachrichten des Portals bleiben, wie sie sind.
 
 ### Matchpläne im Überblick
 

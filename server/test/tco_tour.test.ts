@@ -5,6 +5,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ausspielen, type DuellOpt } from '../../modules/tco/web/tennis/tour/duell.js';
 import { planPassung, planTipp } from '../../modules/tco/web/tennis/tour/plan.js';
@@ -22,6 +23,8 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
+const { pushTransport } = await import('../src/lib/push.js');
+const { entschluesseln } = await import('../src/lib/webpush.js');
 const { lauf, tableau, tourRuhe, tourStellen } = await import('../../modules/tco/server/tour/ablauf.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -72,6 +75,23 @@ before(async () => {
   [anna, ben, cora, dora, carl, vera] = [await anmelden('anna'), await anmelden('ben'), await anmelden('cora'), await anmelden('dora'), await anmelden('carl'), await anmelden('vera')];
 });
 after(async () => { await tourRuhe(); await app?.close(); await sql.end(); });
+
+// ---------- Push: abgefangen und entschlüsselt ----------
+/** ein Handy, wie es der Browser anmeldet – mit dem privaten Schlüssel zum Mitlesen */
+function handy(name: string) {
+  const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+  const keys = { p256dh: ecdh.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') };
+  return { endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, keys, privat: ecdh.getPrivateKey().toString('base64url'), name };
+}
+const HANDYS = [handy('anna'), handy('ben')];
+const post: { an: string; titel: string; text: string; pfad: string; art: string }[] = [];
+pushTransport(async (a) => {
+  const g = HANDYS.find((x) => x.endpoint === a.endpoint)!;
+  post.push({ an: g.name, ...JSON.parse(String(entschluesseln(a.rumpf, { p256dh: g.keys.p256dh, auth: g.keys.auth, privat: g.privat }))) });
+  return 201;
+});
+const pushRuhe = () => new Promise((r) => { setTimeout(r, 300); });
+const handyAn = async (wer: Client, name: string) => { const { privat: _p, ...g } = HANDYS.find((x) => x.name === name)!; assert.equal((await wer('POST', '/api/push/geraet', g)).status, 200); };
 
 const spieler = (name: string, werte: Partial<TourSpieler['werte']> = {}, mehr: Partial<TourSpieler> = {}): TourSpieler => {
   const s = neuerSpieler(name);
@@ -228,6 +248,11 @@ test('Anmeldung: Turnier der Woche, Plan ändern, abmelden, Meldeschluss', async
 
 interface Spiel { id: string; runde: number; pos: number; termin: string; status: string; a: { name: string; cpu: boolean; ich: boolean } | null; b: { name: string; cpu: boolean; ich: boolean } | null; saetze: [number, number][] | null; sieger: 0 | 1 | null }
 test('Auslosung: 8er-Feld, sechs Computergegner, Termine am Abend, idempotent', async () => {
+  // Push zum nächsten Gegner: ohne Abwahl an, einzeln abschaltbar – Ben schaltet ihn aus
+  await handyAn(anna, 'anna'); await handyAn(ben, 'ben');
+  assert.equal((await anna('GET', '/api/push')).body.arten.find((a: { id: string }) => a.id === 'tco:TOUR_GEGNER').an, true);
+  assert.ok(!(await carl('GET', '/api/push')).body.arten.some((a: { id: string }) => a.id === 'tco:TOUR_GEGNER'), 'nur mit dem Recht Club-Tour');
+  assert.equal((await ben('PUT', '/api/push/arten', { aus: ['tco:TOUR_GEGNER'] })).status, 200);
   assert.deepEqual(await lauf(zeit), { angelegt: 1, ausgelost: 1, gerechnet: 0, fertig: 0, echt: 0 }, 'auslosen und das Turnier der Folgewoche anlegen');
   assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0, echt: 0 });
   const r = await anna('GET', `${T}/turnier/${turnier}`);
@@ -243,6 +268,13 @@ test('Auslosung: 8er-Feld, sechs Computergegner, Termine am Abend, idempotent', 
     [[1, 0, '2027-01-09T19:00:00.000Z', null, null, 'offen'], [1, 1, '2027-01-09T19:00:00.000Z', null, null, 'offen'], [2, 0, '2027-01-10T19:00:00.000Z', null, null, 'offen']]);
   const mein = (await anna('GET', T)).body;
   assert.deepEqual([mein.turnier.id, mein.turnier.status, mein.naechstes.status, mein.naechstes.woche, mein.meinSpiel.runde, mein.meinSpiel.status], [turnier, 'laeuft', 'anmeldung', '2027-01-11', 0, 'offen']);
+  // genau eine Nachricht an Anna (der Lauf ging zweimal), keine an Ben (abgeschaltet)
+  await pushRuhe();
+  assert.deepEqual(post.map((p) => [p.an, p.art, p.titel, p.pfad]), [['anna', 'tco:TOUR_GEGNER', 'Club-Tour: Dein nächster Gegner steht fest', '/tco/tour']]);
+  const geg = mein.meinSpiel.a.ich ? mein.meinSpiel.b : mein.meinSpiel.a;
+  assert.equal(post[0].text, `${geg.name}${geg.cpu ? ' (Computer)' : ''}, Viertelfinale am Donnerstag, 07.01., 20:00 Uhr, ${mein.turnier.name}. Passt dein Matchplan?`);
+  assert.equal((await ben('PUT', '/api/push/arten', { aus: [] })).status, 200);
+  post.length = 0;
   // vor dem eigenen Spiel: Plan aus der Meldung, Tipp gegen genau diesen Gegner; Ändern geht auch noch beim Turnier
   assert.equal(mein.vorbereitung.plan, 'netz');
   assert.deepEqual(Object.keys(mein.vorbereitung.tipp).sort(), ['grund', 'klar', 'plan']);
@@ -297,8 +329,11 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
     assert.deepEqual([x.kurve, p.bilanz, p.spiele, p.vergleich?.spiele ?? []], [[], [0, 0], [], []], x.wer);
   }
   assert.equal((await anna('GET', T)).body.meinSpiel.id, meinId);
+  await pushRuhe();
+  assert.equal(post.length, 0, 'keine Nachricht, solange das Ergebnis geheim ist');
   // 30 Minuten nach dem Termin steht es im Tableau
   zeit = B('2027-01-07', 20, 31);
+  assert.deepEqual(await lauf(zeit), { angelegt: 0, ausgelost: 0, gerechnet: 0, fertig: 0, echt: 0 });
   t = (await anna('GET', `${T}/turnier/${turnier}`)).body;
   const erste = (t.spiele as Spiel[]).filter((s) => s.runde === 0), zweite = (t.spiele as Spiel[]).filter((s) => s.runde === 1);
   assert.ok(erste.every((s) => s.status === 'fertig' && s.saetze!.length === 1 && s.sieger !== null));
@@ -312,6 +347,12 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
     assert.equal(s.form, s.weiter ? 2 : -1.5, `${s.name}: Form`);
     assert.equal(s.punkte, s.weiter ? null : 0, `${s.name}: Punkte`);
   }
+  // wer weiter ist, erfährt seinen Gegner im Halbfinale – genau einmal; wer ausgeschieden ist, bekommt nichts
+  await lauf(zeit);
+  await pushRuhe();
+  assert.deepEqual(post.map((p) => p.an).sort(), stand.filter((s) => s.weiter).map((s) => (s.name === 'Anna Aufsteigerin' ? 'anna' : 'ben')).sort());
+  assert.ok(post.every((p) => p.text.includes('Halbfinale am Samstag, 09.01., 20:00 Uhr')));
+  post.length = 0;
   const annaWeiter = stand[0].weiter as boolean, annaKraft = stand[0].kraft as number;
   let mein = (await anna('GET', T)).body;
   assert.deepEqual([mein.bilanz, mein.kraft, mein.form], [annaWeiter ? [1, 0] : [0, 1], Math.round(annaKraft), annaWeiter ? 2 : -1.5]);
@@ -330,6 +371,8 @@ test('Turnierwoche: Spiele einfrieren und rechnen, Nachspielen ergibt dasselbe, 
   t = (await anna('GET', `${T}/turnier/${turnier}`)).body;
   const finale = (t.spiele as Spiel[]).find((s) => s.runde === 2)!, sieger = finale.sieger === 0 ? finale.a!.name : finale.b!.name;
   assert.deepEqual([t.status, t.sieger, (t.spiele as Spiel[]).every((s) => s.status === 'fertig')], ['fertig', sieger, true]);
+  await pushRuhe();
+  assert.equal(post.length, 0, 'nachgeholte Spiele haben schon begonnen: keine Nachricht mehr');
   // Punkte nach ATP-Muster: 1000er mit drei Runden
   const punkte = await sql`select coalesce(s.name, p.cpu_name) as name, p.punkte, p.runden_gewonnen, p.sieg from tco.tour_punkte p left join tco.tour_spieler s on s.id = p.spieler_id order by p.punkte desc, 1`;
   assert.deepEqual(punkte.map((p) => p.punkte), [1000, 650, 400, 400, 0, 0, 0, 0]);
