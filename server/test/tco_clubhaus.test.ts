@@ -194,8 +194,12 @@ test('Clubhaus: Getränke, Rechnung, Forderungsliste, Belege, PDF', async () => 
   r = await call('POST', `${C}/paperless`, { jahr: 2026, monat: 11 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, /In Paperless abgelegt/);
+  const abgelegt = () => [...mock.docs.values()].find((d) => d.meta.title === 'Clubhausabrechnung 2026_11')!;
+  assert.equal(abgelegt().meta.created, '2026-11-30', 'Dokumentdatum = letzter Tag des Abrechnungsmonats, nicht der Ablagetag');
+  abgelegt().meta = { title: 'Clubhausabrechnung 2026_11' };
   r = await call('POST', `${C}/paperless`, { jahr: 2026, monat: 11 });
   assert.match(r.body.text, /Neue Version/);
+  assert.equal(abgelegt().meta.created, '2026-11-30', 'neue Version korrigiert das Datum schon abgelegter Monate');
 
   // Absatz und Löschen
   r = await call('GET', `${C}/absatz`);
