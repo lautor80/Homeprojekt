@@ -304,3 +304,29 @@ test('Clubhaus #521: gemerkte Zuordnung „abrechnen als“, Rechnung aus dem Be
   const [n] = await sql`select count(*)::int as n from tco.werg_info where rgnr = '29420'`;
   assert.equal(n.n, 0);
 });
+
+test('Einzahlung nachträglich in FI: Auswertung zählt sie, die Liste meldet sie, Berechnen zieht den Vortrag der Folgejahre mit', async () => {
+  const { forderungslisteAktuell } = await import('../../modules/tco/server/clubhaus/logik.js');
+  const liste = async (j: number) => (await call('GET', `${C}/init?jahr=${j}`)).body;
+  for (const jahr of [2020, 2021]) assert.equal((await call('POST', `${C}/berechnen`, { jahr, monat: 1 })).status, 200);
+  const vor20 = (await liste(2020)).forderungen.find((f: any) => f.monat === 13).offene_posten;
+  const vor21 = (await liste(2021)).forderungen;
+  assert.deepEqual((await liste(2021)).fehlend, { jahr: 0, vorjahr: 0 });
+
+  await sql`insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, gkonto, soll, haben) values
+            ('CH2020', '8005', 1, 2020, 7, '2020-07-01', 'Bareinzahlung', 500, '1000', 0, 500)`;
+  assert.deepEqual((await liste(2020)).fehlend, { jahr: 500, vorjahr: 0 });
+  assert.deepEqual((await liste(2021)).fehlend, { jahr: 0, vorjahr: 500 });
+  assert.equal((await call('GET', `${C}/monat?jahr=2021&monat=1`)).body.vorjahrFehlt, 500);
+  const a20 = await forderungslisteAktuell(sql as never, '8005', 2020), a21 = await forderungslisteAktuell(sql as never, '8005', 2021);
+  assert.deepEqual([a20.offen, a20.vorjahrFehlt], [vor20 - 500, 0], 'im Jahr selbst zählt FI sofort');
+  assert.deepEqual([a21.vortrag, a21.vorjahrFehlt], [vor20, 500], 'der Vortrag bleibt laut Liste und wird gemeldet');
+
+  assert.equal((await call('POST', `${C}/berechnen`, { jahr: 2020, monat: 1 })).status, 200);
+  const nach21 = (await liste(2021)).forderungen;
+  for (const m of [1, 12, 13]) assert.equal(nach21.find((f: any) => f.monat === m).offene_posten, vor21.find((f: any) => f.monat === m).offene_posten - 500, `Monat ${m}`);
+  assert.deepEqual((await liste(2021)).fehlend, { jahr: 0, vorjahr: 0 });
+
+  // Künftige Monate mit bloß vorausgerechneter Reinigung zählen in der Auswertung noch nicht
+  assert.deepEqual((await forderungslisteAktuell(sql as never, '8005', 2021, 12, '2021-03-15')).monate.map((x) => x.monat), [1, 2, 3]);
+});

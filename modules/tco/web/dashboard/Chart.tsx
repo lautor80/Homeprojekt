@@ -19,6 +19,7 @@ import { kurz, std, type Combo, type Point, type Stacked, type Verlauf } from '.
 
 const C1 = FARBE(1);
 const C2 = FARBE(2);
+const C3 = FARBE(3);
 const GOOD = GUT;
 const BAD = SCHLECHT;
 const GRID = KERN_GRID;
@@ -61,24 +62,24 @@ function nice(raw: number): number {
 
 // ---------------------------------------------------------------- Linien (build_chart_svg)
 
-interface LineProps { title: string; name1: string; name2?: string; data: Point[]; values?: boolean; placeholder?: boolean; anzahl?: boolean; zurFolie?: ZurFolieInfo | false }
+interface LineProps { title: string; name1: string; name2?: string; name3?: string; data: Point[]; values?: boolean; placeholder?: boolean; anzahl?: boolean; zurFolie?: ZurFolieInfo | false }
 
-/** Ein oder zwei Linien je Beschriftung; `values` zeigt Werte (Stunden) an den Punkten und nutzt eine runde Skala */
+/** Ein bis drei Linien je Beschriftung; `values` zeigt Werte (Stunden) an den Punkten und nutzt eine runde Skala */
 /** `anzahl`: Werte sind Stückzahlen (z. B. Benutzer) – ganze Zahlen statt Euro */
 export function LineChart(p: LineProps) {
   if (!p.data.length) return null;
   return <Gemessen max={820}>{(w) => <Linie {...p} W={w} />}</Gemessen>;
 }
-function Linie({ title, name1, name2, data, values, placeholder, anzahl, zurFolie, W }: LineProps & { W: number }) {
+function Linie({ title, name1, name2, name3, data, values, placeholder, anzahl, zurFolie, W }: LineProps & { W: number }) {
   const ML = W < 500 ? 52 : 74, MR = 24, MB = 44;
   const n = data.length;
-  const two = !!name2;
+  const two = !!name2, drei = two && !!name3;
   const th = titelHoehe(title, W - ML - 40);
-  const lg = legende(two ? [name1, name2!] : [name1], ML, W - MR, 36 + th);
+  const lg = legende([name1, ...(two ? [name2!] : []), ...(drei ? [name3!] : [])], ML, W - MR, 36 + th);
   const MT = 36 + th + lg.hoehe, H = 280 + th + lg.hoehe - 12;
   const pw = W - ML - MR, ph = H - MT - MB, y0 = MT + ph;
   let min = 0, max = 0;
-  for (const p of data) { min = Math.min(min, p.val1, two ? p.val2 : 0); max = Math.max(max, p.val1, two ? p.val2 : 0); }
+  for (const p of data) { const w = [p.val1, two ? p.val2 : 0, drei ? p.val3 ?? 0 : 0]; min = Math.min(min, ...w); max = Math.max(max, ...w); }
   if (max <= min) max = min + 1;
   if (values) max = min + 4 * nice(((max - min) * 11) / 10 / 4);
   const x = (i: number) => (n > 1 ? ML + (pw * i) / (n - 1) : ML + pw / 2);
@@ -92,6 +93,7 @@ function Linie({ title, name1, name2, data, values, placeholder, anzahl, zurFoli
     daten: () => festwerte(title, 'LINIE', data.map((p) => p.label), [
       { name: name1, werte: data.map((p) => p.val1), farbe: FOLIEN_FARBE.blau },
       ...(two ? [{ name: name2!, werte: data.map((p) => p.val2), farbe: FOLIEN_FARBE.orange, gestrichelt: true }] : []),
+      ...(drei ? [{ name: name3!, werte: data.map((p) => p.val3 ?? 0), farbe: FOLIEN_FARBE.gruen }] : []),
     ]),
   });
   return (
@@ -110,6 +112,7 @@ function Linie({ title, name1, name2, data, values, placeholder, anzahl, zurFoli
         <>
           <polyline points={data.map((p, i) => `${x(i)},${y(p.val1)}`).join(' ')} fill="none" stroke={C1} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {two && <polyline points={data.map((p, i) => `${x(i)},${y(p.val2)}`).join(' ')} fill="none" stroke={C2} strokeWidth={2} strokeDasharray="6 3" strokeLinejoin="round" strokeLinecap="round" />}
+          {drei && <polyline points={data.map((p, i) => `${x(i)},${y(p.val3 ?? 0)}`).join(' ')} fill="none" stroke={C3} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
           {data.map((p, i) => {
             const anchor = n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle';
             const tx = anchor === 'start' ? x(i) + 4 : anchor === 'end' ? x(i) - 4 : x(i);
@@ -118,6 +121,7 @@ function Linie({ title, name1, name2, data, values, placeholder, anzahl, zurFoli
                 <circle cx={x(i)} cy={y(p.val1)} r={3} fill={C1}><title>{`${name1} ${p.label}: ${wert(p.val1)}`}</title></circle>
                 {values && <text x={tx} y={y(p.val1) - 9} textAnchor={anchor} fontSize={10} fontWeight="bold" fill={DARK}>{std(p.val1)}</text>}
                 {two && <circle cx={x(i)} cy={y(p.val2)} r={3} fill={C2}><title>{`${name2} ${p.label}: ${wert(p.val2)}`}</title></circle>}
+                {drei && <circle cx={x(i)} cy={y(p.val3 ?? 0)} r={3} fill={C3}><title>{`${name3} ${p.label}: ${wert(p.val3 ?? 0)}`}</title></circle>}
               </g>
             );
           })}
@@ -129,6 +133,10 @@ function Linie({ title, name1, name2, data, values, placeholder, anzahl, zurFoli
       {two && <>
         <line x1={lg.pos[1].x} y1={lg.pos[1].y - 4} x2={lg.pos[1].x + 18} y2={lg.pos[1].y - 4} stroke={C2} strokeWidth={3} strokeDasharray="6 3" />
         <text x={lg.pos[1].x + 24} y={lg.pos[1].y} fontSize={11} fill={TXT}>{name2}</text>
+      </>}
+      {drei && <>
+        <line x1={lg.pos[2].x} y1={lg.pos[2].y - 4} x2={lg.pos[2].x + 18} y2={lg.pos[2].y - 4} stroke={C3} strokeWidth={3} />
+        <text x={lg.pos[2].x + 24} y={lg.pos[2].y} fontSize={11} fill={TXT}>{name3}</text>
       </>}
     </Frame>
   );

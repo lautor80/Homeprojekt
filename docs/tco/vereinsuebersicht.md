@@ -90,7 +90,12 @@ ebenfalls über 1360, 2024 bis zur Umbuchung am 31.12. gesammelt. Die Kontenausw
 
 **Saldo Konten:** **Nicht bezahlte Rechnungen** (#28, gemeinsame Rechnung `modules/tco/server/offeneposten.ts`): offene Rechnungen zum Stichtag aus Halle (gedruckt/versendet/teilbezahlt, Rest nach Teilzahlungen; bezahlte bis zum Zahltag), Verzehr (gestellte Abrechnungen und offene Gastbelege, ohne die per Lastschrift im Beitragslauf eingezogenen) und Beitragsläufen (bis zur Verbuchung in FI); „In Bearbeitung“ und „Forderung ausgefallen“ zählen nicht. Sie gehen in die Liquidität ein (Geldkonten + Forderungen Clubhaus + offene Rechnungen + Kredite) und erscheinen im Monatsverlauf als gestrichelte Linie „Kontostand inkl. offener Rechnungen“; im Jahresabschluss als Hinweis (in der EAR nach dem Zuflussprinzip richtig nicht enthalten).
 
-**Clubhaus:** Forderungen, Einzahlungen, Rohertrag (Detail), Diagramm Clubheimerträge je Monat.
+**Clubhaus:** Forderungen (Zahl der Monate, Vortrag aus dem Vorjahr), Einzahlungen (mit aktuell offenem Betrag), Rohertrag (Detail), Diagramm *Clubhaus je Monat*
+mit Verkaufswert der Einkäufe (Monat des Einkaufs), Rohertrag und Einzahlungen (Monat der FI-Buchung). Grundlage ist `forderungslisteAktuell` in
+`modules/tco/server/clubhaus/logik.ts`: die gespeicherte Forderungsliste, aber mit den Einzahlungen nach heutigem Stand in FI. Die Liste selbst schreibt nur
+das Sichern einer Rechnung oder „Berechnen“ fort; später gebuchte Einzahlungen fehlten deshalb vorher in Kacheln, Diagramm und Liquidität. Künftige Monate, in denen
+nur die vorausgerechnete Reinigung steht, zählen nicht. Der Vortrag bleibt laut Liste; fehlen im Vorjahr Einzahlungen, melden das die Kachel und die App Clubhaus
+(`einzahlungenFehlend`). „Berechnen“ zieht den Vortrag der Folgejahre um die Änderung des Endstands mit, ihre Monatswerte bleiben.
 
 **Jugend:** Trainingsstunden im laufenden Monat, aktive Jugendliche, Diagramm Trainingsstunden *Gesamtstunden* oder *je Trainer*
 mit Jahresauswahl.

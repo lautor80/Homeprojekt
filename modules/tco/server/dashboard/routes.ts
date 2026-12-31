@@ -11,7 +11,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, plAktiv, vereinLesen } from '../verein.js';
 import { addTage, dat, heute, runden } from '../format.js';
 import {
-  auswahlBereinigen, chartClubhaus, chartHalle, chartHalleJahre, chartJugend, chartMtgJahre, chartMtgMonate, datenJahre, mtgJahre,
+  auswahlBereinigen, chartClubhaus, CLUB_REIHEN, chartHalle, chartHalleJahre, chartJugend, chartMtgJahre, chartMtgMonate, datenJahre, mtgJahre,
   jahreAufbauen, jahreAuswahl, jahreText, JUG_GESAMT, JUG_TRAINER, type KeyText,
 } from './charts.js';
 import { arbeitsvorrat } from './arbeitsvorrat.js';
@@ -34,7 +34,7 @@ export const P_DASH = { display: 'tco.dashboard:display', edit: 'tco.dashboard:e
 export const BEREICHE = [
   { key: 'MITGLIEDER', title: 'Mitglieder', text: 'Mitglieder: Bestand, Ein- und Austritte, Beitragsstufenwechsel, Mitgliederentwicklung' },
   { key: 'FINANZEN', title: 'Finanzen', text: 'Finanzen: Kontostände, Liquidität, Gewinn, Buchungen ohne Beleg, Einnahmen und Ausgaben' },
-  { key: 'CLUBHAUS', title: 'Clubhaus', text: 'Clubhaus: Forderungen, Einzahlungen, Rohertrag, Clubheimerträge' },
+  { key: 'CLUBHAUS', title: 'Clubhaus', text: 'Clubhaus: Forderungen, Einzahlungen, Rohertrag, Verlauf je Monat' },
   { key: 'JUGEND', title: 'Jugend', text: 'Jugend: Trainingsstunden, aktive Jugendliche, Trainingsstunden je Trainer' },
   { key: 'HALLE', title: 'Halle', text: 'Halle: Belegungsquote, offene Hallenstunden, Hallenbuchungen, Einzelbuchungen' },
   { key: 'INSTANDHALTUNG', title: 'Instandhaltung', text: 'Instandhaltung: offene Schäden, Sicherheitsrisiken, gesperrte Plätze' },
@@ -109,7 +109,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
   app.get('/dashboard/diagramm/CLUBHAUS', { preHandler: bereichRecht('CLUBHAUS') }, async (req) => {
     const q = z.object({ jahr: jahr.optional() }).parse(req.query);
     const { gj } = await geschaeftsjahr(q.jahr);
-    return { clubhaus: { title: `Clubheimerträge ${gj} je Monat`, name1: 'Umsatz VK brutto', name2: 'Rohertrag', data: await chartClubhaus(DB, gj) } };
+    return { clubhaus: { title: `Clubhaus ${gj} je Monat`, name1: CLUB_REIHEN[0], name2: CLUB_REIHEN[1], name3: CLUB_REIHEN[2], data: await chartClubhaus(DB, gj) } };
   });
   app.get('/dashboard/diagramm/FINANZEN', { preHandler: bereichRecht('FINANZEN') }, async (req) => {
     const q = z.object({ jahr: jahr.optional(), finJahre: liste, finKonten: liste }).parse(req.query);

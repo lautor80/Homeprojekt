@@ -1,4 +1,4 @@
-import { Button, Link, Title } from '@ui5/webcomponents-react';
+import { Button, Link, MessageStrip, Title } from '@ui5/webcomponents-react';
 import { dat, eur } from '../../util';
 import { MONATE, type Monat, type Reiter } from './typen';
 
@@ -9,6 +9,13 @@ export function MonatSicht({ m, gehe }: { m: Monat; gehe: (r: Reiter) => void })
   const klaer = s ? s.nurSumup.anzahl + s.nurPortal.anzahl : 0;
   const ein = (b: number) => <td className="portal-chn__ein">{eur(-b)}</td>;
   return (
+    <>
+    {!!m.vorjahrFehlt && (
+      <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        Der Vortrag aus {m.jahr - 1} passt nicht zu FI: Die Forderungsliste {m.jahr - 1} weicht bei den Einzahlungen um {eur(Math.abs(m.vorjahrFehlt))} von Konto {m.konto} ab.
+        Prüfe die Buchungen und rechne {m.jahr - 1} in der bisherigen Ansicht mit „Ab Januar berechnen“ neu.
+      </MessageStrip>
+    )}
     <div className="portal-chn__teilung">
       <section className="portal-chn__karte" aria-label="Abrechnung mit der Wirtin">
         <Title level="H5" style={{ padding: '0.875rem 0.875rem 0.5rem' }}>Abrechnung mit {m.wirt}</Title>
@@ -70,5 +77,6 @@ export function MonatSicht({ m, gehe }: { m: Monat; gehe: (r: Reiter) => void })
         )}
       </div>
     </div>
+    </>
   );
 }

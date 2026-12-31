@@ -1,6 +1,6 @@
 import { BusinessError } from '../../../../server/src/errors.js';
-import { addTage, runden } from '../format.js';
-import type { Db, Verein } from '../verein.js';
+import { addTage, heute, runden } from '../format.js';
+import { vereinLesen, type Db, type Verein } from '../verein.js';
 import { EINZAHLUNG, einzahlungenJahr, IST_KARTE, OHNE_STORNO } from './geldeingang.js';
 import { abweichendAbgerechnet, produktZuText, zeileZuordnen, zuordnungFinden, norm, type Zuordnung, type ZeileErgebnis, type ZuordnungKontext } from './zuordnung.js';
 
@@ -424,6 +424,7 @@ export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, abMona
   const g = await getraenkeLesen(tx);
   const einz = await einzahlungenJeMonat(tx, cfg, jahr);
   let op = await uebertrag(tx, jahr, abMonat);
+  const [alt] = await tx`select offene_posten::float8 as op from tco.forderungen where jahr = ${jahr} and monat in (12, 13) order by monat desc limit 1`;
   for (let m = abMonat; m <= 12; m++) {
     const x = await monatRechnen(tx, cfg, g, einz, jahr, m);
     op = runden(op + x.forderung + x.einzahlungen);
@@ -435,7 +436,65 @@ export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, abMona
   }
   await tx`insert into tco.forderungen (jahr, monat, offene_posten, waers) values (${jahr}, 13, ${op}, 'EUR')
            on conflict (jahr, monat) do update set offene_posten = excluded.offene_posten`;
+  // Folgejahre bauen auf diesem Endstand auf: nur der Vortrag verschiebt sich, ihre Monatswerte bleiben
+  const diff = alt ? runden(op - Number(alt.op ?? 0)) : 0;
+  if (diff) await tx`update tco.forderungen set offene_posten = coalesce(offene_posten, 0) + ${diff} where jahr > ${jahr}`;
 }
+
+export interface ListeAktuell {
+  /** Monate 1–12, im laufenden Jahr ohne künftige Monate, in denen nur die Reinigung steht; Einzahlungen und offene Posten nach heutigem Stand in FI */
+  monate: Ford[];
+  /** offener Posten zu Beginn des Jahres laut Forderungsliste */
+  vortrag: number;
+  /** offener Posten nach dem letzten Monat */
+  offen: number;
+  /** im Vorjahr in FI gebuchte Einzahlungen, die in der Forderungsliste und damit im Vortrag fehlen (0 = stimmt überein) */
+  vorjahrFehlt: number;
+}
+
+/** In FI gebuchte Einzahlungen eines Jahres, die in der gespeicherten Forderungsliste fehlen (negativ: Liste zu hoch); ohne Liste 0 */
+export async function einzahlungenFehlend(db: Db, konto: string, jahr: number): Promise<number> {
+  const [l] = await db`select count(*)::int as n, coalesce(sum(einzahlungen), 0)::float8 as s from tco.forderungen where jahr = ${jahr} and monat between 1 and 12`;
+  if (!l?.n) return 0;
+  const { gesamt } = await einzahlungenJahr(db, konto, jahr);
+  return runden([...gesamt.values()].reduce((a, x) => a + x, 0) + Number(l.s));
+}
+
+/**
+ * Forderungsliste für Auswertungen (Vereinsübersicht, Liquidität) – nur lesend. Gespeichert wird sie nur beim Sichern einer
+ * Rechnung oder über „Berechnen“; Einzahlungen, die danach in FI gebucht wurden, fehlen dort und kommen hier aus FI.
+ * Künftige Monate des laufenden Jahres, in denen nur die vorausgerechnete Reinigung steht, zählen nicht.
+ */
+export async function forderungslisteAktuell(db: Db, konto: string, jahr: number, bisMonat = 12, stichtag = heute()): Promise<ListeAktuell> {
+  const l = (await forderungenLesen(db, jahr)).filter((x) => x.monat <= 12);
+  const da = new Set((await db`select monat::int as monat from tco.forderungen where jahr = ${jahr}`).map((x) => Number(x.monat)));
+  const { gesamt } = await einzahlungenJahr(db, konto, jahr);
+  const erster = l.find((x) => x.monat >= 1 && da.has(x.monat));
+  const vortrag = erster ? runden(erster.offene_posten - erster.forderung - erster.einzahlungen) : runden(l.find((x) => x.monat === 0)?.offene_posten ?? 0);
+  let versatz = 0, offen = vortrag;
+  const monate: Ford[] = [];
+  for (const x of l) {
+    if (x.monat < 1 || x.monat > bisMonat) continue;
+    const einz = -runden(gesamt.get(x.monat) ?? 0);
+    if (!da.has(x.monat) && !einz) continue;
+    if (`${jahr}-${String(x.monat).padStart(2, '0')}` > stichtag.slice(0, 7) && !x.vkbrutto && !x.ekbrutto && !einz) continue;
+    versatz = runden(versatz + einz - x.einzahlungen);
+    // Monat ohne Zeile in der Liste: nur die Einzahlung aus FI wirkt
+    offen = da.has(x.monat) ? runden(x.offene_posten + versatz) : runden(offen + einz);
+    monate.push({ ...x, einzahlungen: einz, offene_posten: offen });
+  }
+  return { monate, vortrag, offen, vorjahrFehlt: await einzahlungenFehlend(db, konto, jahr - 1) };
+}
+
+/** Forderungsliste eines Jahres zum heutigen Stand (gemeinsam für Kacheln, Diagramm und Details der Vereinsübersicht) */
+export const clubListe = async (db: Db, jahr: number) => forderungslisteAktuell(db, (await vereinLesen(db)).ch_konto_einnahmen, jahr);
+
+/**
+ * Rohertrag des Clubhauses: VK abzüglich EK, Reinigung und Provision. Reinigung und Provision stehen in der Forderungsliste
+ * als Abzug mit negativem Vorzeichen, ältere Jahre teils positiv – gerechnet wird deshalb mit dem Betrag.
+ */
+export const clubRohertrag = (x: { vkbrutto: number; ekbrutto: number; reinigung: number; provision: number }) =>
+  runden(x.vkbrutto - x.ekbrutto - Math.abs(x.reinigung) - Math.abs(x.provision));
 
 /**
  * Aktueller Saldo gegenüber der Wirtin zum laufenden Monat des Stichtags (Kachel der Startseite) – nur lesend.

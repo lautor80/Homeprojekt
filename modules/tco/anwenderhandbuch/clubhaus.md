@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 170
 apps: /tco/clubhaus, /tco/verzehrbuch
 fuer: Clubhauswart, Kassenwart
-stand: 2026-12-24
+stand: 2026-12-31
 ---
 Die **Clubhausabrechnung** erfasst die Getränkeeinkäufe des Clubhauswirts, rechnet Absatz, Provision und Forderung je Monat ab und zeigt die Entwicklung. Im **Verzehrbuch** rechnest du am Monatsende ab, was Mitglieder an der Theke angeschrieben haben.
 
@@ -171,6 +171,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Drucken alle mit Leserecht, Ablegen mit Pflegerecht.
 - **Danach:** **In Paperless ablegen** speichert die Forderungsliste bis zum gewählten Monat als Dokument, mit dem letzten Tag dieses Monats als Datum. Nochmaliges Ablegen ergibt eine neue Version.
 
+### Forderungsliste neu berechnen
+- **So geht es:** Reiter **Forderungsliste** → Monat in der Liste anklicken → **Ab … berechnen**. Meldet das Portal, dass die Liste eines Jahres von FI abweicht: Buchungen prüfen, oben dieses Jahr wählen, **Januar** anklicken und **Ab Januar berechnen**.
+- **Wer darf:** wie oben.
+- **Danach:** Einzahlungen, die nach dem letzten Berechnen in FI gebucht wurden, stehen in der Liste. Ändert sich der Endstand des Jahres, ändert sich auch der Vortrag der Folgejahre. Schon in Paperless abgelegte Listen bleiben, wie sie sind; lege sie bei Bedarf neu ab.
+
 ### Getränke und Zuordnungen pflegen
 - **So geht es:** Reiter **Getränke und Preise** → Gebinde und Preise ändern → **Speichern**; bei einer gemerkten Zuordnung Bearbeiten-Symbol oder **Löschen**.
 - **Wer darf:** wie oben.
@@ -232,5 +237,7 @@ Ansehen braucht *Verzehrbuch anzeigen*, alles Ändern *Verzehr verwalten …*.
 | Problem | Lösung |
 | --- | --- |
 | Ein Beleg wird nicht angelegt. | Gutschriften, Lieferscheine und Belege ohne Auftragsnummer werden ausgelassen. Der Grund steht in der Meldung. |
+| Hinweis „Der Vortrag passt nicht zu FI“ | In der Forderungsliste des Vorjahres fehlen Einzahlungen. Rechne das Jahr in der bisherigen Ansicht ab Januar neu. |
+| Der Einkaufswert ist zu hoch. | Der **EK-Preis** ist netto, das Portal schlägt die Mehrwertsteuer auf. Rechne Preise vom Kassenbon (z. B. Supermarkt) vorher auf netto um: Bruttopreis ÷ 1,19. |
 | Die Menge stimmt nicht. | Prüfe das Gebinde, etwa Flaschen je Kiste, an der gemerkten Zuordnung. |
 | **Sammelabrechnungen erzeugen** ist grau. | Der Monat ist noch nicht vorbei, oder niemand ist angehakt. |

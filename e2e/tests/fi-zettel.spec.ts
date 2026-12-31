@@ -66,13 +66,15 @@ test('Belege aus Paperless: erst klären und bestätigen, dann buchen', async ({
   await putz.locator('ui5-select').click();
   await page.locator('ui5-option:visible, ui5-li:visible', { hasText: /^verrechnen$/ }).first().click();
   await putz.locator('ui5-button', { hasText: /^Geklärt$/ }).click();
-  await putz.locator('ui5-combobox input').fill('4980');
-  await page.keyboard.press('Tab');
 
   await feld(page, 'Bar übergeben').fill('1.000,00');
   await dialog(page).locator('ui5-radio-button[text^="Ja,"]').click();
   await dialog(page).locator('ui5-select[accessible-name="Bankeinzahlung"]').click();
   await page.locator('ui5-option:visible', { hasText: 'FI-Beleg 9' }).first().click();
+  // Konto zuletzt: Die schließende Liste holt den Fokus kurz nach dem Tab ins Kontofeld zurück, ein gleich danach getippter Betrag landete dort
+  await putz.locator('ui5-combobox input').fill('4980');
+  await page.keyboard.press('Tab');
+  await expect(dialog(page)).not.toContainText('Konto fehlt');
   const ergebnis = dialog(page).locator('section[aria-label="Ergebnis"]');
   for (const t of ['108,00 €', '58,00 €', '1.058,00 €', '150,00 €', 'wird nicht noch einmal gebucht']) await expect(ergebnis).toContainText(t);
   await expect(buchen(page)).toHaveAttribute('disabled');

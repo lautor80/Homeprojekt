@@ -1,4 +1,5 @@
 import { heute as heuteText, runden } from '../format.js';
+import { forderungen as clubForderungen } from '../dashboard/finanzen.js';
 import type { Db } from '../verein.js';
 import { anfangsbestand } from '../fi/daten.js';
 import { PROFITCENTER } from '../konten/logik.js';
@@ -191,14 +192,10 @@ export const geldkonten = (db: Db, jahr: number) => bestaende(db, jahr, (k, kz) 
 /** Salden der Kredit-/Darlehenskonten (Kennzahl BK) im Geschäftsjahr (KREDITKONTEN) */
 export const kreditkonten = (db: Db, jahr: number) => bestaende(db, jahr, (_k, kz) => kz === 'BK');
 
-/** Offene Forderungen Clubhaus zum Monat – jüngster Stand <= Jahr/Monat (FORDERUNGEN) */
+/** Offene Forderungen Clubhaus zum Monat (FORDERUNGEN) – dieselbe Rechnung wie in der Vereinsübersicht */
 export async function forderungen(db: Db, jahr: number, monat: number): Promise<{ betrag: number; stand: string }> {
-  const [r] = await db`
-    select coalesce(offene_posten, 0)::float8 as op, jahr, monat from tco.forderungen
-     where jahr < ${jahr} or (jahr = ${jahr} and monat <= ${monat})
-     order by jahr desc, monat desc limit 1`;
-  if (!r) return { betrag: 0, stand: '' };
-  return { betrag: runden(r.op), stand: `${String(r.monat).padStart(2, '0')}/${r.jahr}` };
+  const f = await clubForderungen(db, jahr, monat);
+  return { betrag: f.betrag, stand: f.stand ?? '' };
 }
 
 export interface Liquiditaet {

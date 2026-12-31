@@ -193,7 +193,7 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
         return (
           <Lade error={club.error} d={club.d}>{() => (
             <div className="portal-chartbox">
-              <LineChart title={club.d!.clubhaus.title} name1={club.d!.clubhaus.name1} name2={club.d!.clubhaus.name2} data={club.d!.clubhaus.data}
+              <LineChart title={club.d!.clubhaus.title} name1={club.d!.clubhaus.name1} name2={club.d!.clubhaus.name2} name3={club.d!.clubhaus.name3} data={club.d!.clubhaus.data}
                          zurFolie={{ schluessel: 'CLUBHAUS', quelle: QUELLE }} />
             </div>
           )}</Lade>
