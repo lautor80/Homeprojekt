@@ -10,7 +10,7 @@ import { addTage, heute } from '../format.js';
 import { immichLesen } from '../immich.js';
 import {
   eventLesen, eventSpeichern, eventsLesen, familieLesen, familieRueckmelden, gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, gruppeSpeichern,
-  KATEGORIEN, ersatzAngefragt, meineGruppen, medenSpieler, naechsteTermine, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
+  KATEGORIEN, gehoertDazu, meineGruppen, medenSpieler, naechsteTermine, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
 } from './logik.js';
 import { BILD_BODY, bildAnsicht, bildAusAlbum, bilderLesen, bildHochladen, mitBildzahl } from './bilder.js';
 import { bildVergessen } from '../veroeffentlichen/bild-verwendung.js';
@@ -430,9 +430,8 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const e = await eventLesen(DB, eid);
     if (!alles && e.gruppen.length) {
       const familie = await familieLesen(DB, adrnr);
-      const gruppen = new Set((await Promise.all((familie.length ? familie.map((f) => f.adrnr) : [adrnr]).map((a) => meineGruppen(DB, a)))).flat());
-      const ersatz = await Promise.all((familie.length ? familie.map((f) => f.adrnr) : [adrnr]).filter((a): a is string => !!a).map((a) => ersatzAngefragt(DB, eid, a)));
-      if (!e.gruppen.some((g) => gruppen.has(g)) && !ersatz.some(Boolean)) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
+      const dabei = await Promise.all((familie.length ? familie.map((f) => f.adrnr) : [adrnr]).filter((a): a is string => !!a).map((a) => gehoertDazu(DB, e, a)));
+      if (!dabei.some(Boolean)) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
     }
     return { e, adrnr, alles };
   };

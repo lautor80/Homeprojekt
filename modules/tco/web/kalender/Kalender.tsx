@@ -54,6 +54,8 @@ interface Ev {
   medenspiel?: boolean;
   /** Termin einer anderen Gruppe – nur zum Ansehen (Kalender ohne „Nur meine Gruppen“) */
   fremd?: boolean;
+  /** auch ohne Gruppe für mich oder meine Familie (in nuLiga gemeldet, als Ersatz angefragt) */
+  persoenlich?: boolean;
   /** Link zur Online-Teilnahme (z. B. Teams-Meeting) */
   online_link?: string | null;
   homepage?: boolean;
@@ -187,7 +189,7 @@ export function Kalender() {
   const fremdeWaehlbar = !!d?.mitglied && !d.pflege;
   const meine = meineWaehlbar && nurMeine ? new Set(d!.meineGruppen) : null;
   const passt = (e: Ev) => (!fArt || e.kategorie === fArt)
-    && (!meine || !e.gruppen.length || e.gruppen.some((g) => meine.has(g)))
+    && (!meine || !e.gruppen.length || e.persoenlich || e.gruppen.some((g) => meine.has(g)))
     && (!gruppeFilter || (ohneGruppeGewaehlt && !e.gruppen.length) || (!!gruppenIds && e.gruppen.some((g) => gruppenIds.has(g))));
   const jetzt = Date.now();
   const gefiltert = d ? { ...d, events: d.events.filter(passt) } : null;

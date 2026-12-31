@@ -138,9 +138,8 @@ test('Sichten, Zahlen, Als Ersatz, Ersatz anfragen, Erinnern', async () => {
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.kandidaten.map((k: { adrnr: string }) => k.adrnr), [CARL, ANNA, DORA]);
   assert.equal(r.body.kandidaten[2].mannschaft, 2);
-  // Dora ist nicht in der Gruppe: vor der Anfrage sieht sie das Spiel nicht und darf nicht antworten
-  assert.ok(!(await dora('GET', `${K}?von=${tag(0)}&bis=${tag(10)}`)).body.events.some((e: { id: number }) => e.id === spiel));
-  assert.equal((await dora('POST', `${K}/${spiel}/rueckmeldung`, { status: 'ZUSAGE' })).status, 403);
+  // Dora ist nicht in der Gruppe, aber gemeldet: Sie sieht das Spiel schon (31.12.2026), zählt vor der Anfrage aber nicht als eingeladen (oben: 3)
+  assert.ok((await dora('GET', `${K}?von=${tag(0)}&bis=${tag(10)}`)).body.events.some((e: { id: number }) => e.id === spiel));
   assert.equal((await anna('POST', `${RM}/${spiel}/ersatz`, { adrnrs: [EVA] })).status, 400, 'nur aus dem Vorschlag');
   r = await anna('POST', `${RM}/${spiel}/ersatz`, { adrnrs: [DORA] });
   assert.equal(r.status, 200, JSON.stringify(r.body));

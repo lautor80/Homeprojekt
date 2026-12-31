@@ -74,10 +74,24 @@ const sichtbar = (e: Event, gruppen: number[], alles: boolean) => alles || !e.gr
 export async function ersatzAngefragt(db: Db, eventId: number, adrnr: string): Promise<boolean> {
   return (await db`select 1 from tco.kal_ersatz where event_id = ${eventId} and adrnr = ${adrnr}`).length > 0;
 }
-/** gehört die Person zu den Gruppen der Veranstaltung (oder ist als Ersatz angefragt)? Ohne Gruppen immer */
+/**
+ * Medenspiele, für deren Konkurrenz die Personen in nuLiga namentlich gemeldet sind (gleiche Regel wie medenSpieler). Diese
+ * Termine sehen sie und ihre Familie auch ohne Eintrag in der Gruppe (Torsten, 31.12.2026), z. B. ein Zehnjähriger in der U15.
+ */
+const GEMELDET = (db: Db, adrnrs: string[]) => db`
+  select g.id as event_id, m.adrnr from tco.mitgliedera a
+    join tco.mitglieder m on m.adrnr = a.adrnr and m.eintritt is not null and (m.austritt is null or m.austritt >= current_date)
+    join tco.sb_meldespieler s on s.id_nr = a.id_nr
+    join tco.sb_meldelisten l on l.id = s.liste_id
+    join tco.kal_events g on lower(g.nuliga_verein) = lower(l.verein) and lower(g.nuliga_konkurrenz) = lower(l.konkurrenz)
+                         and (g.nuliga_saison is null or g.nuliga_saison = l.saison) and g.nuliga_nr is not null
+   where a.adrnr = any(${adrnrs}::text[])`;
+
+/** gehört die Person zu den Gruppen der Veranstaltung (oder ist in nuLiga dafür gemeldet oder als Ersatz angefragt)? Ohne Gruppen immer */
 export async function gehoertDazu(db: Db, e: Pick<Event, 'id' | 'gruppen'>, adrnr: string): Promise<boolean> {
   if (!e.gruppen.length) return true;
-  return (await meineGruppen(db, adrnr)).some((g) => e.gruppen.includes(g)) || ersatzAngefragt(db, e.id, adrnr);
+  return (await meineGruppen(db, adrnr)).some((g) => e.gruppen.includes(g)) || await ersatzAngefragt(db, e.id, adrnr)
+    || (await db`select 1 from (${GEMELDET(db, [adrnr])}) x where x.event_id = ${e.id} limit 1`).length > 0;
 }
 
 /** offene Anmeldung? (nicht abgesagt, nicht vorbei, vor Anmeldeschluss) */
@@ -187,12 +201,16 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
   const fam = o.familie?.length
     ? await db`select event_id, adrnr, status from tco.kal_anmeldungen where adrnr = any(${o.familie.map((f) => f.adrnr)}) and event_id = any(${rows.map((r) => Number(r.id))}::int[])`
     : [];
-  // als Ersatz angefragt (App Rückmeldungen): diese Termine sieht die Person (bzw. ihre Familie) auch ohne Gruppe
+  // als Ersatz angefragt (App Rückmeldungen) oder in nuLiga gemeldet: diese Termine sieht die Person (bzw. ihre Familie) auch ohne Gruppe
   const angefragtVon = [...new Set([o.adrnr, ...(o.familie ?? []).map((f) => f.adrnr)].filter((a): a is string => !!a))];
   const ersatz = angefragtVon.length
     ? await db`select event_id, adrnr from tco.kal_ersatz where adrnr = any(${angefragtVon}::text[]) and event_id = any(${rows.map((r) => Number(r.id))}::int[])`
     : [];
-  const angefragt = (eid: number, adrnr?: string) => ersatz.some((x) => Number(x.event_id) === eid && (!adrnr || x.adrnr === adrnr));
+  const gemeldetFuer = angefragtVon.length
+    ? await db`select distinct x.event_id, x.adrnr from (${GEMELDET(db, angefragtVon)}) x where x.event_id = any(${rows.map((r) => Number(r.id))}::int[])`
+    : [];
+  const persoenlich = [...ersatz, ...gemeldetFuer];
+  const angefragt = (eid: number, adrnr?: string) => persoenlich.some((x) => Number(x.event_id) === eid && (!adrnr || x.adrnr === adrnr));
   // Termine anderer Gruppen nur für Mitglieder; geschützte Gruppen (z. B. Vorstand, auch über eine Gruppe darüber) bleiben unsichtbar
   const fremdeErlaubt = !!o.fremde && !!o.adrnr;
   const baum = fremdeErlaubt ? await gruppenLesen(db) : [];
@@ -220,6 +238,8 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
     meine_gebuehr: (r.meine_gebuehr as 'GESTELLT' | 'IM_LAUF' | 'BEZAHLT' | null) ?? null,
     offen: anmeldungOffen(e) ?? (darf ? null : NUR_GEMELDETE), voll: !!e.max_teilnehmer && Number(r.zusagen) + Number(r.begleitpersonen) >= e.max_teilnehmer,
     // Termin einer anderen Gruppe: ansehen ja, aber ohne Anmeldung, Teilnehmernamen und Link zur Online-Teilnahme
+    // auch ohne Gruppe für mich oder meine Familie: in nuLiga gemeldet oder als Ersatz angefragt („Nur meine Gruppen“ bei der Pflege)
+    persoenlich: angefragt(e.id),
     fremd, ...(fremd ? { offen: `Nur für ${e.gruppen.map((g) => namen.get(g) ?? `Gruppe ${g}`).join(', ')}.`, teilnehmer_sichtbar: false, online_link: null } : {}),
     };
   });
@@ -231,7 +251,7 @@ export interface NaechsterTermin {
 }
 /**
  * Startseite der Mitglieder: die nächsten Termine, denen das Mitglied über seine Gruppen zugeordnet ist (auch über die
- * übergeordneten Gruppen) oder für die es als Ersatz angefragt ist. Termine ohne Gruppe („für alle“) gehören nicht dazu.
+ * übergeordneten Gruppen), für die es in nuLiga gemeldet oder als Ersatz angefragt ist. Termine ohne Gruppe („für alle“) gehören nicht dazu.
  * Laufende Termine zählen mit, ganztägige bis zum Ende ihres Tages.
  */
 export async function naechsteTermine(db: Db, adrnr: string | null, anzahl = 5): Promise<NaechsterTermin[]> {
@@ -242,7 +262,8 @@ export async function naechsteTermine(db: Db, adrnr: string | null, anzahl = 5):
            array(select g.name from tco.kal_gruppen g where g.id = any(e.gruppen) order by g.name) as gruppen,
            (select a.status from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${adrnr}) as mein_status
       from tco.kal_events e left join tco.spielorte s on s.id = e.spielort_id
-     where (e.gruppen && ${gruppen}::int[] or exists (select 1 from tco.kal_ersatz x where x.event_id = e.id and x.adrnr = ${adrnr}))
+     where (e.gruppen && ${gruppen}::int[] or exists (select 1 from tco.kal_ersatz x where x.event_id = e.id and x.adrnr = ${adrnr})
+            or e.id in (select x.event_id from (${GEMELDET(db, [adrnr])}) x))
        and (coalesce(e.ende, e.beginn) >= now()
             or (e.ganztags and (coalesce(e.ende, e.beginn) at time zone 'Europe/Berlin')::date >= (now() at time zone 'Europe/Berlin')::date))
      order by e.beginn, e.id limit ${anzahl}`;
@@ -409,7 +430,8 @@ export { gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitglied
  * nur die Mitglieder dieser Gruppen und ihrer Untergruppen – alle anderen sind in der Auswahl ausgeblendet.
  */
 export async function mitgliederAuswahl(db: Db, gruppen: number[] = [], nur: Map<string, unknown> | null = null) {
-  const ids = gruppen.length ? await mitUntergruppen(db, gruppen) : null;
+  // Medenspiel: alle gemeldeten Spieler, auch ohne Eintrag in der Gruppe
+  const ids = gruppen.length && !nur ? await mitUntergruppen(db, gruppen) : null;
   const gemeldet = nur ? [...nur.keys()] : null;
   return (await db`select adrnr, vorname, nachname from tco.mitglieder m
                     where (austritt is null or austritt >= current_date)

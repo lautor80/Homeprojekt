@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 80
 apps: /tco/kalender
 fuer: Mitglieder, Sportwart, Vorstand
-stand: 2026-12-29
+stand: 2026-12-31
 ---
 Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und Sitzungen. Du sagst zu oder ab, meldest Begleitpersonen an und trägst dich als Helfer ein.
 
@@ -31,9 +31,11 @@ In der Liste steht je Termin Datum, Uhrzeit, Titel, Ort und deine Rückmeldung. 
 
 Das Häkchen **Nur meine Gruppen** ist voreingestellt. Du siehst dann die Termine deiner Gruppen, die deiner Familie und alle, die für den ganzen Verein gelten.
 
+Bist du oder ist dein Kind in nuLiga für eine Mannschaft **namentlich gemeldet**, erscheinen auch deren Medenspiele, selbst ohne Eintrag in der Gruppe. So siehst du zum Beispiel die Spiele der U15, wenn dein zehnjähriges Kind dort gemeldet ist. Zu- und absagen kannst du sie wie alle anderen. Erinnert wird aber nur, wer in der Gruppe eingetragen ist.
+
 - **So geht es:** Nimm den Haken heraus, um auch die Termine anderer Gruppen zu sehen, zum Beispiel die Spiele einer anderen Mannschaft. Als Mitglied findest du das Häkchen direkt über der Liste, als Organisator bei den Filtern.
 - **Wer darf:** alle Mitglieder. Termine anderer Gruppen kannst du nur ansehen: An- und Abmelden, die Namen der Teilnehmer und der Link zur Online-Teilnahme bleiben der Gruppe vorbehalten. Sitzungen und Termine geschützter Gruppen wie des Vorstands erscheinen nicht. Organisatoren sehen alle Termine vollständig.
-- **Danach:** Setzt du den Haken wieder, siehst du nur noch deine Termine. Fehlt dort ein Termin deiner Mannschaft oder deines Kindes, fehlt meist der Eintrag in der Gruppe. Wende dich dann an den Sportwart oder den Vorstand.
+- **Danach:** Setzt du den Haken wieder, siehst du nur noch deine Termine. Fehlt dort ein Termin deiner Mannschaft oder deines Kindes, fehlt meist der Eintrag in der Gruppe oder die nuLiga-ID beim Mitglied. Wende dich dann an den Sportwart oder den Vorstand.
 
 Die **Tagesansicht** zeigt einen Tag als Stundenplan: oben ganztägige und mehrtägige Termine, darunter die übrigen nach Uhrzeit von 8 bis 22 Uhr (frühere oder spätere Termine verlängern das Raster). Termine, die sich überschneiden, stehen nebeneinander; eine rote Linie zeigt am heutigen Tag die aktuelle Uhrzeit. In der Monatsansicht öffnet ein Klick auf die Tageszahl direkt den Tag.
 
