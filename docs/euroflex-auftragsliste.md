@@ -1,6 +1,6 @@
 # Euroflex – Auftragsliste: Lade-/Entladezeiten und Abrechnungsstatus
 
-Stand: 30.12.2026 · Modul `modules/transport` · Migration `012_abrechnungsstatus.sql`
+Stand: 31.12.2026 · Modul `modules/transport` · Migration `012_abrechnungsstatus.sql`
 
 ## Was sich in der Liste ändert
 
@@ -13,6 +13,7 @@ Stand: 30.12.2026 · Modul `modules/transport` · Migration `012_abrechnungsstat
 | **Grüne Zeile** „bereit“ | Papiere aus dem Posteingang geprüft und in Paperless, siehe „Bereit zur Rechnung“. Filter *Status → Bereit zur Rechnung*. |
 | Filter **Monat** | Anlagedatum, neben *Geschäftsjahr*, mit Zahl der Aufträge je Monat, siehe [Filter „Monat“](transport/auftragsliste-filter-monat.md). |
 | Filter **Posteingang** | *Mit Vorschlag* = Aufträge mit oranger Marke, siehe [Vorschläge in der Auftragsliste](transport/posteingang-vorschlaege-in-der-auftragsliste.md). |
+| Filter **Rückmeldung** | *Heute fällig · Fehlt noch · Problem* – blendet die Spalten „Rückmeldung Laden/Entladen“ ein, auf dem Handy Karten, siehe [Erinnerung an Frachtführer](transport/erinnerung-an-frachtfuehrer.md). |
 | Filter **Zahlung** | Alle · Nur angelegt · Abgerechnet, nicht bezahlt · Zahlung überfällig · Bezahlt. Wird in Varianten gespeichert. |
 | Menü **Zahlung** | *Als bezahlt markieren …* (Datum wählen, Vorgabe heute) und *Zahlung zurücknehmen* für die ausgewählten fakturierten Aufträge. |
 

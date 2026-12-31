@@ -8,6 +8,7 @@
  * Fahrt 1 steht wie bisher im Auftrag selbst (unternehmer, kennzeichen, fahrzeugtyp, frachtpreis_vk) – Bestandsdaten
  * bleiben unverändert. Weitere Fahrten (ab Position 2) stehen in transport.fahrten.
  */
+import { letzteEntladung, type StopTermine } from './erinnerung-logik.js';
 
 /** Weitere Fahrt eines Auftrags (Position ≥ 2) */
 export interface Fahrt {
@@ -18,6 +19,8 @@ export interface Fahrt {
   frachtpreis_vk: number;
   /** abweichendes Ladedatum dieser Fahrt; leer = Termin des ersten Stops */
   ladedatum: string | null;
+  /** abweichendes Entladedatum dieser Fahrt; leer = Termin der letzten Entladestelle */
+  entladedatum: string | null;
 }
 
 /** Kennung einer Fahrt auf Transportauftrag und in der E-Mail: bei nur einer Fahrt die Auftragsnummer, sonst „Nummer-Position“ */
@@ -45,7 +48,7 @@ export function unternehmerText(namen: (string | null | undefined)[]): string {
   return n.length > 1 ? `${n.length} Unternehmer` : n[0] ?? '';
 }
 
-interface AuftragFuerSicht<A, S extends { datum: string | null }> {
+interface AuftragFuerSicht<A, S extends StopTermine> {
   auftragsnr: string;
   unternehmer: number | null;
   unternehmerAdr: A | null;
@@ -58,16 +61,17 @@ interface AuftragFuerSicht<A, S extends { datum: string | null }> {
 
 /**
  * Der Auftrag aus Sicht einer Fahrt – für Transportauftrag (PDF) und E-Mail an deren Unternehmer:
- * Unternehmer, Fahrzeug, Frachtpreis VK und ggf. das Ladedatum kommen von der Fahrt, alles andere vom Auftrag.
+ * Unternehmer, Fahrzeug, Frachtpreis VK und ggf. Lade- und Entladedatum kommen von der Fahrt, alles andere vom Auftrag.
  * Liefert null, wenn es die Fahrt nicht gibt.
  */
-export function fahrtSicht<A, S extends { datum: string | null }, T extends AuftragFuerSicht<A, S>>(a: T, pos: number): { auftrag: T; kennung: string } | null {
+export function fahrtSicht<A, S extends StopTermine, T extends AuftragFuerSicht<A, S>>(a: T, pos: number): { auftrag: T; kennung: string } | null {
   const anzahl = 1 + a.fahrten.length;
   const kennung = fahrtKennung(a.auftragsnr, pos, anzahl);
   if (pos === 1) return { auftrag: a, kennung };
   const f = a.fahrten.find((x) => x.pos === pos);
   if (!f) return null;
-  const stops = f.ladedatum && a.stops.length ? [{ ...a.stops[0], datum: f.ladedatum }, ...a.stops.slice(1)] : a.stops;
+  const letzte = letzteEntladung(a.stops);
+  const stops = a.stops.map((s, i) => ({ ...s, ...(i === 0 && f.ladedatum ? { datum: f.ladedatum } : {}), ...(i === letzte && f.entladedatum ? { datum_e: f.entladedatum } : {}) }));
   return {
     auftrag: { ...a, unternehmer: f.unternehmer, unternehmerAdr: f.unternehmerAdr, kennzeichen: f.kennzeichen, fahrzeugtyp: f.fahrzeugtyp, frachtpreis_vk: f.frachtpreis_vk, stops } as T,
     kennung,

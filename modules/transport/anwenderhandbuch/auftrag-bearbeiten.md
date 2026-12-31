@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 20
 sichtbar: /transport/auftraege
 fuer: Disposition
-stand: 2026-12-30
+stand: 2026-12-31
 ---
 Ein Auftrag hält alles zu einem Transport zusammen: Kunde, Unternehmer und Rechnungsempfänger, Preise, Fahrzeug und Ladung, Lade- und Entladestellen, Fahrten mit mehreren LKW, bei Holzträgeraufträgen die Positionen, dazu Dokumente und Besonderheiten. Aus diesen Angaben entstehen Transportauftrag, Lieferschein und Rechnung.
 
@@ -93,17 +93,27 @@ Ein Frachtauftrag hat zwei Stops, jeder mit Ladestelle (Firma, Straße, Land/PLZ
 
 ## Fahrten: ein Auftrag, mehrere LKW
 
-![Vier Fahrten mit eigenem Unternehmer, Kennzeichen, Frachtpreis VK und dem Haken „Rechnung da“ (Testdaten)](bilder/auftrag-fahrten.png)
+![Drei Fahrten mit eigenem Unternehmer, Kennzeichen, Lade- und Entladedatum, Frachtpreis VK und dem Haken „Rechnung da“ (Testdaten)](bilder/auftrag-fahrten.png)
 
 Bestellt der Kunde mehrere LKW, bleibt es **ein** Auftrag mit **einer** Rechnung an den Kunden. Jeder LKW ist eine Fahrt mit eigenem Unternehmer und eigenem Transportauftrag.
 
-- **So geht es:** Bei **Anzahl LKW** die Zahl erhöhen, z. B. auf 4. Dann je Fahrt **Unternehmer**, **Kennzeichen**, **Fahrzeugtyp**, **Ladedatum** (nur, wenn es abweicht) und **Frachtpreis VK** eintragen – den Unternehmer kannst du auch später nachtragen. Fahrt 1 sind dieselben Felder wie oben in den Auftragsdaten. Der Papierkorb entfernt eine Fahrt; über **Anzahl LKW** verschwinden nur leere Fahrten.
+- **So geht es:** Bei **Anzahl LKW** die Zahl erhöhen, z. B. auf 4. Dann je Fahrt **Unternehmer**, **Kennzeichen**, **Fahrzeugtyp**, **Ladedatum** und **Entladedatum** (nur, wenn sie abweichen; grau steht der Termin der Stops) und **Frachtpreis VK** eintragen – den Unternehmer kannst du auch später nachtragen. Fahrt 1 sind dieselben Felder wie oben in den Auftragsdaten. Der Papierkorb entfernt eine Fahrt; über **Anzahl LKW** verschwinden nur leere Fahrten.
 - **Wer darf:** Recht **Aufträge anlegen und ändern**.
 - **Danach:** Jede Fahrt bekommt ihren eigenen Transportauftrag, die Nummer endet ab der zweiten Fahrt auf „-2“, „-3“ … Der Frachtpreis VK aller Fahrten steht dabei. Die Route gilt für alle Fahrten.
 
 **Rechnung da:** Hat der Unternehmer seine Rechnung geschickt, setze bei seiner Fahrt den Haken **Rechnung da**. Er ist sofort gespeichert und geht auch noch, wenn der Auftrag fakturiert ist; bei neuen Fahrten erst nach dem Speichern. Darunter steht, ob er von Hand oder aus dem Posteingang kommt. Erst wenn alle Rechnungen da sind, wird der Auftrag in der Liste grün.
 
 **Automatisch aus dem Posteingang:** Legst du eine Rechnung ab, setzt das Portal den Haken, wenn sie die Nummer des Transportauftrags nennt (z. B. „2026_0003-2“) oder der Unternehmer nur eine Fahrt in diesem Auftrag hat. Hat er mehrere und fehlt die Nummer, hakst du selbst ab.
+
+## Rückmeldung der Frachtführer
+
+![Rückmeldung je Fahrt zum Laden und Entladen, rechts „Nicht erinnern“ (Testdaten)](bilder/auftrag-rueckmeldung.png)
+
+Am Lade- und am Entladetag bittet das Portal den Frachtführer per E-Mail um ein Update. Unter den Fahrten hältst du fest, was er geantwortet hat – dieselbe Auswahl wie in der [Auftragsliste](kapitel:transport-auftraege).
+
+- **So geht es:** Je Fahrt bei **Laden** und **Entladen** die Auswahl auf **in Ordnung** oder **Problem** (mit Notiz) stellen. Soll dieser Auftrag gar nicht erinnert werden, z. B. weil ihr ohnehin telefoniert, setze **Nicht erinnern** und klicke **Speichern**.
+- **Wer darf:** Recht **Aufträge anlegen und ändern**.
+- **Danach:** Die Rückmeldung ist sofort gespeichert, **Nicht erinnern** erst mit **Speichern**. Lädt eine Fahrt später, als der Auftrag entlädt, trage auch ihr **Entladedatum** ein – sonst kennt das Portal ihren Entladetag nicht und fragt nicht nach.
 
 ## Holzträger
 

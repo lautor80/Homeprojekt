@@ -17,6 +17,7 @@ import { VersandDialog } from './VersandDialog';
 import { KontaktDialog, WertDialog } from './KontaktDialog';
 import { MenuButton, T, betrag, dat, type AdrDD, type Adresse, type Auftrag, type Fahrt, type Stop, type Traeger, type Werte } from './util';
 import { FahrtHaken, FahrtStand } from './FahrtHaken';
+import { RueckmeldungFeld, useRueckmeldung } from './RueckmeldungFeld';
 import { rechnungenStand } from './fahrten';
 import './bereit.css';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -153,6 +154,10 @@ export function AuftragDetail() {
     api.get<Vorschlaege>(`${T}/stops/vorschlaege`).then(setVorschlaege).catch(() => setVorschlaege(null));
   }, [mitVorschlaegen]);
 
+  // Rückmeldung der Frachtführer: sofort gespeichert, nur diese Angabe neu – ungesicherte Eingaben bleiben stehen
+  const { setzen: rueckSetzen, dialog: rueckDialog } = useRueckmeldung(
+    (r) => setA((alt) => (alt ? { ...alt, rueckmeldungen: r } : alt)), setError);
+
   const typ = a?.typ ?? 'F';
   const showStops = typ === 'F';
   const showTraeger = typ === 'H' || (a?.traeger.some((t) => t.menge > 0) ?? false);
@@ -174,13 +179,13 @@ export function AuftragDetail() {
     let neu = [...fahrten];
     while (neu.length > ziel) {
       const f = neu[neu.length - 1];
-      if (f.unternehmer || (f.kennzeichen ?? '').trim() || f.frachtpreis_vk || f.ladedatum || (f.posAlt && rechnungZu(f.posAlt))) {
+      if (f.unternehmer || (f.kennzeichen ?? '').trim() || f.frachtpreis_vk || f.ladedatum || f.entladedatum || (f.posAlt && rechnungZu(f.posAlt))) {
         toast(`Fahrt ${neu.length + 1} ist schon ausgefüllt – bitte über den Papierkorb entfernen.`, 5000);
         break;
       }
       neu = neu.slice(0, -1);
     }
-    while (neu.length < ziel) neu.push({ pos: neu.length + 2, unternehmer: null, kennzeichen: null, fahrzeugtyp: a.fahrzeugtyp, frachtpreis_vk: 0, ladedatum: null, posAlt: null });
+    while (neu.length < ziel) neu.push({ pos: neu.length + 2, unternehmer: null, kennzeichen: null, fahrzeugtyp: a.fahrzeugtyp, frachtpreis_vk: 0, ladedatum: null, entladedatum: null, posAlt: null });
     setA({ ...a, fahrten: neu });
   };
   // Haken „Rechnung da“: sofort gespeichert (auch nach der Rechnung an den Kunden), nur für schon gespeicherte Fahrten
@@ -201,6 +206,9 @@ export function AuftragDetail() {
       </div>
     );
   };
+  // letzte Entladestelle: der zweite Stop, wenn dort entladen wird, sonst der erste (wie server/erinnerung-logik.ts)
+  const s2 = a.stops[1];
+  const entladetag = (s2 && (s2.plzort_e?.trim() || s2.datum_e || s2.zeit_e?.trim()) ? s2 : a.stops[0])?.datum_e ?? null;
   const vkSumme = a.frachtpreis_vk + fahrten.reduce((s, f) => s + (f.frachtpreis_vk || 0), 0);
 
   const set = <K extends keyof Auftrag>(k: K, v: Auftrag[K]) => setA({ ...a, [k]: v });
@@ -747,12 +755,12 @@ export function AuftragDetail() {
               {fahrten.length > 0 && (
                 <div className="ef-fahrten">
                   <div className="ef-fahrten__zeile ef-fahrten__kopf" aria-hidden="true">
-                    {['Fahrt', 'Unternehmer', 'Kennzeichen', 'Fahrzeugtyp', 'Ladedatum', 'Frachtpreis VK', 'Rechnung', ''].map((h) => <span key={h}>{h}</span>)}
+                    {['Fahrt', 'Unternehmer', 'Kennzeichen', 'Fahrzeugtyp', 'Ladedatum', 'Entladedatum', 'Frachtpreis VK', 'Rechnung', ''].map((h) => <span key={h}>{h}</span>)}
                   </div>
-                  {/* Fahrt 1 sind die Felder des Auftrags (oben und hier dieselben Werte), Ladedatum = erster Stop */}
+                  {/* Fahrt 1 sind die Felder des Auftrags (oben und hier dieselben Werte), Ladedatum = erster Stop, Entladedatum = letzte Entladestelle */}
                   {[null, ...fahrten].map((f, n) => {
                     const i = n - 1;
-                    const w = f ?? { unternehmer: a.unternehmer, kennzeichen: a.kennzeichen, fahrzeugtyp: a.fahrzeugtyp, frachtpreis_vk: a.frachtpreis_vk, ladedatum: a.stops[0]?.datum ?? null, unternehmerAdr: adr.unternehmer };
+                    const w = f ?? { unternehmer: a.unternehmer, kennzeichen: a.kennzeichen, fahrzeugtyp: a.fahrzeugtyp, frachtpreis_vk: a.frachtpreis_vk, ladedatum: a.stops[0]?.datum ?? null, entladedatum: entladetag, unternehmerAdr: adr.unternehmer };
                     const aendern = (x: Partial<Pick<Fahrt, 'kennzeichen' | 'fahrzeugtyp' | 'frachtpreis_vk'>>) => (f ? setFahrt(i, x) : setA({ ...a, ...x }));
                     const name = isNew ? `Fahrt ${n + 1}` : `${nr}-${n + 1}`;
                     const feld = (label: string, inhalt: ReactNode, breit = false) => <div className={breit ? 'ef-fahrten__breit' : undefined}><span className="ef-fahrten__label">{label}</span>{inhalt}</div>;
@@ -775,6 +783,11 @@ export function AuftragDetail() {
                                         placeholder={a.stops[0]?.datum ? dat(a.stops[0].datum) : undefined} accessibleName={`Ladedatum ${name}, falls abweichend vom ersten Stop`}
                                         onChange={(e) => setFahrt(i, { ladedatum: e.detail.value || null })} />
                           : <Text>{w.ladedatum ? dat(w.ladedatum) : 'wie erster Stop'}</Text>)}
+                        {feld('Entladedatum', f
+                          ? <DatePicker style={full} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.entladedatum ?? ''} readonly={!mayEdit}
+                                        placeholder={entladetag && !(f.ladedatum && entladetag < f.ladedatum) ? dat(entladetag) : undefined} accessibleName={`Entladedatum ${name}, falls abweichend von der letzten Entladestelle`}
+                                        onChange={(e) => setFahrt(i, { entladedatum: e.detail.value || null })} />
+                          : <Text>{entladetag ? dat(entladetag) : 'wie letzter Stop'}</Text>)}
                         {feld('Frachtpreis VK', <BetragInput value={w.frachtpreis_vk} readonly={!mayEdit} onChange={(v) => aendern({ frachtpreis_vk: v })} />)}
                         {feld('Rechnung des Unternehmers', fahrtHaken(isNew ? null : f ? f.posAlt ?? null : 1, name), true)}
                         <span className="ef-fahrten__weg">{f && mayEdit && <Button icon="delete" design="Transparent" tooltip="Fahrt entfernen" accessibleName={`Fahrt ${n + 1} entfernen`} onClick={() => fahrtWeg(i)} />}</span>
@@ -784,6 +797,31 @@ export function AuftragDetail() {
                 </div>
               )}
             </ObjectPageSubSection>
+            {a.rueckmeldungen?.length ? (
+              <ObjectPageSubSection id="rueckmeldung" titleText="Rückmeldung der Frachtführer"
+                actions={<CheckBox text="Nicht erinnern" checked={!!a.nicht_erinnern} readonly={!mayEdit} onChange={(e) => set('nicht_erinnern', e.target.checked)} />}>
+                <Text className="portal-muted" style={{ display: 'block', padding: '0 1rem 0.5rem' }}>
+                  Am Lade- und am Entladetag bittet das Portal den Frachtführer per E-Mail um ein Update. Hier hältst du fest, was er geantwortet hat – das wird sofort gespeichert.
+                </Text>
+                <div className="ef-rueckliste">
+                  {a.rueckmeldungen.map((r) => {
+                    const name = a.rueckmeldungen!.length > 1 ? `${nr}-${r.pos}` : nr!;
+                    const wer = r.pos === 1 ? adr.unternehmer?.kundenname : (() => { const f = fahrten.find((x) => x.posAlt === r.pos); return f?.unternehmerAdr?.kundenname; })();
+                    return (
+                      <div key={r.pos} className="ef-rueckliste__zeile" role="group" aria-label={name}>
+                        <div><b>{name}</b><br /><Text className="portal-muted">{wer ?? 'kein Unternehmer'}</Text></div>
+                        {([['L', 'Laden', r.laden], ['E', 'Entladen', r.entladen]] as const).map(([art, text, s]) => (
+                          <div key={art}>
+                            <Label>{text} {s.datum ? dat(s.datum) : '(ohne Datum)'}</Label>
+                            <RueckmeldungFeld s={s} mail={r.mail} nr={nr!} pos={r.pos} name={name} art={art} onSetzen={darfAendern ? rueckSetzen : undefined} />
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </ObjectPageSubSection>
+            ) : <></>}
           </ObjectPageSection>
         ) : <></>}
 
@@ -836,6 +874,7 @@ export function AuftragDetail() {
           </ObjectPageSubSection>
         </ObjectPageSection>
       </ObjectPage>
+      {rueckDialog}
       <ConfirmDialog open={abschliessen} title="Ausblenden (ohne Rechnung abschließen)" confirmText="Abschließen" askReason
                      text={`Auftrag ${nr} bekommt keine Rechnung und gilt nicht mehr als offen. Er bleibt erhalten und lässt sich jederzeit wieder öffnen. Der Grund steht im Änderungsbeleg und in der Auftragsliste.`}
                      onConfirm={(grund) => abschluss(grund)} onCancel={() => setAbschliessen(false)} />

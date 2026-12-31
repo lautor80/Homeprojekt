@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 10
 apps: /transport/auftraege
 fuer: Disposition und Buchhaltung
-stand: 2026-12-30
+stand: 2026-12-31
 ---
 Die Auftragsliste ist der Arbeitsplatz von Euroflex: Hier siehst du alle Fracht- und Holzträgeraufträge eines Jahres, legst neue an, wählst Aufträge aus und rechnest sie ab, druckst und versendest die Dokumente. Ein Klick auf eine Zeile öffnet den Auftrag.
 
@@ -16,7 +16,7 @@ Du findest die App im Menü unter **Euroflex → Aufträge** oder über die Kach
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| Kopf | Filter **Geschäftsjahr**, **Monat**, **Fakturadatum**, **Status**, **Zahlung**, **Posteingang**, **Unternehmerrechnung** und **Suche**, rechts die Summen **Frachtpreis EK**, **Frachtpreis VK**, **Rechnungsbetrag** (in der Baumansicht zusätzlich **Saldo netto**) |
+| Kopf | Filter **Geschäftsjahr**, **Monat**, **Fakturadatum**, **Status**, **Zahlung**, **Posteingang**, **Unternehmerrechnung**, **Rückmeldung** und **Suche**, rechts die Summen **Frachtpreis EK**, **Frachtpreis VK**, **Rechnungsbetrag** (in der Baumansicht zusätzlich **Saldo netto**) |
 | Kopf rechts | Auswahl und Speichern der **Ansicht** (Variante), **Hilfe** |
 | Leiste über der Tabelle | links **Aufträge (Anzahl)** und die Auswahl, rechts **Spalten**, **Ablageordner**, Umschalter **Liste / Baum**, **Neu**, **Auftrag**, **Vorschläge bestätigen**, **Einzelrechnungen**, **Sammelrechnung**, **Rechnung korrigieren**, **Rechnung entfernen**, **Zahlung**, **Drucken**, **Neu ablegen**, **Versenden…**, **E-Rechnung / Paperless** |
 | Tabelle | die Aufträge, neueste oben; je Zeile Status, Beteiligte, Route, Preise, Rechnung und Abrechnung |
@@ -36,6 +36,7 @@ Welche Knöpfe und Spalten du siehst, hängt von deinen Rechten und den eingesch
 | **Zahlung** | **Alle**, **Nur angelegt**, **Abgerechnet, nicht bezahlt**, **Zahlung überfällig**, **Bezahlt** |
 | **Posteingang** | **Alle** oder **Mit Vorschlag** – nur Aufträge, zu denen eine E-Mail im Posteingang sicher passt (siehe Abschnitt „Vorschläge aus dem Posteingang“); nur mit Funktion und Recht **Posteingang** |
 | **Unternehmerrechnung** | **Alle**, **Fehlt noch (mehrere LKW)** oder **Alle da (mehrere LKW)** – Aufträge mit mehreren Fahrten danach, ob schon jeder Unternehmer seine Rechnung geschickt hat. Mit **Status → Alle** findest du auch fakturierte Aufträge, zu denen noch eine Rechnung fehlt |
+| **Rückmeldung** | **Alle**, **Heute fällig**, **Fehlt noch** oder **Problem** – was die Frachtführer zum Laden und Entladen gemeldet haben, siehe Abschnitt „Rückmeldung der Frachtführer“ |
 | **Suche** | Auftragsnummer, Kennzeichen, Kunde, Unternehmer, Ort der Route oder Rechnungsnummer – sofort beim Tippen; das **x** leert das Feld |
 
 ![Filter „Monat“ neben dem Geschäftsjahr: nur Aufträge aus dem Dezember (Testdaten)](bilder/auftraege-monat.png)
@@ -112,6 +113,38 @@ Bestellt ein Kunde mehrere LKW, ist das **ein** Auftrag mit mehreren Fahrten (an
 - **So geht es:** Auf **4 Fahrten** klicken – darunter erscheint je LKW eine Zeile mit Transportauftrag, Unternehmer, Kennzeichen, Ladedatum und Frachtpreis VK. Ist die Rechnung des Unternehmers da, setze rechts den Haken **Rechnung da**. Ein zweiter Klick auf **4 Fahrten** klappt wieder zu. Auf dem Handy steht der Haken gleich neben dem Unternehmer.
 - **Wer darf:** abhaken mit dem Recht **Aufträge anlegen und ändern**, auch wenn der Auftrag schon fakturiert ist.
 - **Danach:** Der Haken ist sofort gespeichert. In der Zeile des Auftrags steht, wie viele Rechnungen da sind. Legst du eine Rechnung aus dem Posteingang ab, setzt das Portal den Haken selbst, wenn sie eindeutig zu einer Fahrt passt.
+
+## Rückmeldung der Frachtführer
+
+![Filter „Rückmeldung → Heute fällig“: je Fahrt „fehlt noch“, „in Ordnung“ oder „Problem“ mit Notiz (Testdaten)](bilder/auftraege-rueckmeldung.png)
+
+Am Lade- und am Entladetag bittet das Portal jeden Frachtführer um **11:30 Uhr** per E-Mail um ein kurzes Update: eine E-Mail je Frachtführer mit allen seinen Fahrten des Tages. Zu Beginn liegen die E-Mails als **Entwurf** in Outlook, dort prüfst und sendest du sie. Was der Frachtführer antwortet, hältst du hier fest.
+
+```ablauf
+Portal, 11:30 Uhr: E-Mail an jeden Frachtführer, der heute lädt oder entlädt
+Frachtführer: antwortet per E-Mail oder Telefon
+Du: „in Ordnung“ oder „Problem“ mit Notiz auswählen
+Fehlt noch etwas: „Nochmal erinnern“
+```
+
+- **So geht es:** Über der Liste steht, wie viele Rückmeldungen heute noch fehlen. **Heute fällige Aufträge zeigen** (oder Filter **Rückmeldung → Heute fällig**) blendet die Spalten **Rückmeldung Laden** und **Rückmeldung Entladen** ein. Wähle je Fahrt **in Ordnung** oder **Problem**; bei **Problem** fragt das Portal nach einer kurzen Notiz.
+- **Wer darf:** festhalten mit dem Recht **Aufträge anlegen und ändern**.
+- **Danach:** Es ist sofort gespeichert, darunter stehen Uhrzeit und Benutzer. Wer „in Ordnung“ ist, wird für diesen Termin nicht mehr erinnert. Verschiebst du den Termin, zählt die alte Rückmeldung nicht mehr und das Portal fragt am neuen Tag wieder.
+
+| Zeile unter der Auswahl | Bedeutung |
+| --- | --- |
+| **Entwurf 11:30** | die E-Mail liegt als Entwurf in Outlook und wartet auf dich |
+| **erinnert 11:30** | die E-Mail ist gesendet |
+| **keine E-Mail-Adresse** | der Kontakt hat keine Adresse: im Kontakt nachtragen oder anrufen |
+| **E-Mail fehlgeschlagen** | der Mauszeiger nennt den Grund |
+
+> Solange der Filter gesetzt ist, zeigt die Liste alle Geschäftsjahre und blendet die Beträge aus. Mit **Rückmeldung → Alle** ist alles wie vorher.
+
+![Notiz zu einem Problem beim Laden (Testdaten)](bilder/auftraege-rueckmeldung-problem.png)
+
+Auf dem Handy zeigt derselbe Filter die Aufträge als Karten:
+
+![Karten auf dem Handy mit der Auswahl je Fahrt (Testdaten)](bilder/auftraege-rueckmeldung-handy.png)
 
 ## Grüne Zeilen: bereit zur Rechnung
 
@@ -190,6 +223,12 @@ Mit **Status → Bereit zur Rechnung** siehst du nur diese Aufträge, markierst 
 - **Wer darf:** Recht **Aufträge anlegen und ändern**.
 - **Danach:** Die Aufträge sind wieder **Offen**.
 
+### Nochmal erinnern
+
+- **So geht es:** Filter **Rückmeldung** setzen, Aufträge markieren, **Nochmal erinnern**, bestätigen. Auf dem Handy gilt der Knopf für alle angezeigten Aufträge.
+- **Wer darf:** Recht **Versenden**.
+- **Danach:** Die Frachtführer dieser Aufträge bekommen noch eine E-Mail, wenn sie heute laden oder entladen und noch nicht „in Ordnung“ sind. Ob Entwurf oder gesendet, richtet sich nach den Einstellungen.
+
 ### Einzelrechnungen, Sammelrechnung, Rechnung korrigieren, Rechnung entfernen, Zahlung
 
 Diese Knöpfe erklärt das Kapitel [Rechnungen und Zahlungen](kapitel:transport-rechnungen).
@@ -220,6 +259,7 @@ Diese Knöpfe erklärt das Kapitel [Drucken, Ablage und Versand](kapitel:transpo
 | **Vorschläge bestätigen** ist grau | Unter den markierten Aufträgen ist keine E-Mail, die ohne Prüfung abgelegt werden darf – die orange Marke anklicken. |
 | Ein Auftrag wird nicht grün | Offene E-Mail (orange Marke, Vormerkung) erledigen und **Dokumente fehlen** prüfen. Von Hand hochgeladene Dateien und eigene Ausdrucke zählen nicht, ebenso die Bestellung des Kunden – nur Rechnung und Ablieferbelege aus dem Posteingang in Paperless. |
 | Ein Auftrag fehlt | **Geschäftsjahr**, **Monat**, **Status**, **Zahlung** und **Suche** prüfen; ein Spaltenfilter steht als Zeile über der Tabelle. |
+| Um 11:30 Uhr ging keine Erinnerung hinaus | In den Einstellungen muss ein **Absender-Postfach** stehen, siehe [Einrichtung](kapitel:transport-einrichtung). Aufträge mit Rechnung, ausgeblendete Aufträge und solche mit **Nicht erinnern** sind ausgenommen, ebenso Fahrten ohne Lade- oder Entladedatum. |
 | Knopf ist grau | Die Auswahl passt nicht, z. B. **Einzelrechnungen** nur für offene Aufträge, **Zahlung** nur für fakturierte. |
 | „Zusammenführen nicht möglich“ | Die Meldung nennt den Grund, z. B. anderer Kunde, andere Route, Holzträger oder schon eine Rechnung. |
 | Spalte **Abrechnung** fehlt | Das Recht **Abrechnungsstatus sehen** fehlt oder die Funktion ist abgeschaltet. |

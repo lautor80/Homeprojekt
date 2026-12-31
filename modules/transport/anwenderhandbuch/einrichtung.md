@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 10
 sichtbar: /admin/einstellungen, /admin/schnittstellen, /admin/funktionen
 fuer: Administratoren
-stand: 2026-12-30
+stand: 2026-12-31
 ---
 Dieses Kapitel erklärt für Administratoren, wo Euroflex eingerichtet wird: Firmendaten und Bank für die Rechnungen, E-Mail-Texte, die Regeln für Posteingang und Versand, die Leseprofile für „Auftrag aus Beleg“, die Anbindungen an Paperless, Outlook 365 und SAP, die abschaltbaren Funktionen und die Rechte. Für die tägliche Arbeit brauchst du es nicht.
 
@@ -16,7 +16,7 @@ Dieses Kapitel erklärt für Administratoren, wo Euroflex eingerichtet wird: Fir
 | --- | --- |
 | Firmendaten, Bank, Zahlungsziel, USt-Satz, Auftragsbedingungen | **Administration → Einstellungen → Euroflex → Firma und Bank** |
 | Texte der E-Mails (Deutsch/Englisch) | **… → Euroflex → E-Mail-Texte** |
-| Posteingang und Versand (Postfächer, Ablageziel, Absender, BCC) | **… → Euroflex → Mail-Workflows (Eingang und Versand)** |
+| Posteingang, Versand und Erinnerung an Frachtführer (Postfächer, Ablageziel, Absender, BCC, Uhrzeit) | **… → Euroflex → Mail-Workflows (Eingang und Versand)** |
 | Leseprofile für Auftrag aus Beleg | **… → Euroflex → Leseprofile (Auftrag aus Beleg)** |
 | Claude-Verbrauch (Kosten der KI: Claude und OpenAI) | **… → Euroflex → Claude-Verbrauch** |
 | Logo der Ausdrucke | **… → Portal → Erscheinungsbild**, Abschnitt Euroflex „Ausdrucke“ (Seitenverhältnis ca. 6:1) |
@@ -39,9 +39,9 @@ Dieses Kapitel erklärt für Administratoren, wo Euroflex eingerichtet wird: Fir
 
 ## E-Mail-Texte
 
-![Kapitel „E-Mail-Texte“ mit je einem Text für Transportauftrag, Lieferschein und Rechnung in Deutsch und Englisch (Testdaten)](bilder/einrichtung-mailtexte.png)
+![Kapitel „E-Mail-Texte“ mit je einem Text für Lieferschein, Rechnung, Transportauftrag und Erinnerung in Deutsch und Englisch (Testdaten)](bilder/einrichtung-mailtexte.png)
 
-Je Dokumentart (Transportauftrag, Lieferschein, Rechnung) ein deutscher und ein englischer Text. Platzhalter: `{ANREDE}` (z. B. „Sehr geehrter Herr Müller“), `{AUFTRAG}`, `{RECHNUNG}`. Deutsch geht an Empfänger in Deutschland, sonst Englisch. **Sichern**.
+Je Dokumentart (Transportauftrag, Lieferschein, Rechnung) und für die **Erinnerung an Frachtführer** ein deutscher und ein englischer Text. Platzhalter: `{ANREDE}` (z. B. „Sehr geehrter Herr Müller“), `{AUFTRAG}`, `{RECHNUNG}`; in der Erinnerung `{ANREDE}` und `{TERMINE}` (die heutigen Lade- und Entladetermine, je Fahrt eine Zeile). Deutsch geht an Empfänger in Deutschland, sonst Englisch. **Sichern**.
 
 ## Mail-Workflows: Eingang und Versand
 
@@ -71,6 +71,17 @@ Je Dokumentart (Transportauftrag, Lieferschein, Rechnung) ein deutscher und ein 
 - **DATEV-Upload-Adresse**: dorthin gehen Rechnungen der Unternehmer aus dem Dialog „Versenden…“. Leer = DATEV wird nicht angeboten. Die Adresse ist ein Zugang zu deinem Belegeingang, gib sie nicht weiter.
 - **Modus**: **Entwurf in Outlook** oder **Senden** (nur mit der Funktion **Automatisch senden** und dem Recht dazu).
 - **Absender-Postfach**: leer = wie bei Rechnungen, sonst das Postfach des Benutzers. Lässt DATEV nur bestimmte Absender zu, muss es dort freigegeben sein.
+
+**Erinnerung an Frachtführer**
+
+![Abschnitt „Erinnerung an Frachtführer“: Lade- und Entladetag, Uhrzeit, Modus, Absender-Postfach (Testdaten)](bilder/einrichtung-erinnerung.png)
+
+Jeder Frachtführer, der heute lädt oder entlädt, bekommt eine E-Mail mit der Bitte um ein Update (siehe [Auftragsliste](kapitel:transport-auftraege)).
+
+- **Absender-Postfach**: Erst wenn hier eine Adresse steht, ist die Erinnerung **aktiv**. Antworten landen in diesem Postfach. Es muss in Microsoft 365 für die n8n-App freigegeben sein, wie die Postfächer der Benutzer.
+- **Erinnern**: **am Ladetag**, **am Entladetag** oder beides.
+- **Uhrzeit**: 11:30 Uhr, änderbar. Sie ist zugleich der Plan des Jobs **Frachtführer an Update erinnern** unter **Administration → System → Jobs**; dort siehst du auch jeden Lauf.
+- **Modus**: **Entwurf in Outlook** (Vorgabe, jemand prüft und sendet) oder **Senden** (nur mit der Funktion **Automatisch senden**).
 
 ## Leseprofile (Auftrag aus Beleg)
 
