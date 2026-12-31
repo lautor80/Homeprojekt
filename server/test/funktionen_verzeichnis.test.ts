@@ -35,7 +35,7 @@ interface Modul { id: string; funktionen: FunktionDef[]; katalog: string; server
 const MODULE: Modul[] = [
   { id: 'core', funktionen: KERN_FUNKTIONEN, katalog: lesen('server/src/permissions.ts'), server: quelltext('server/src', /\.ts$/), web: quelltext('web/src', /\.tsx?$/) },
   { id: 'tco', funktionen: TCO_FUNKTIONEN, katalog: lesen('modules/tco/server/index.ts'), server: quelltext('modules/tco/server', /\.ts$/), web: quelltext('modules/tco/web', /\.tsx?$/), webIndex: 'modules/tco/web/index.ts' },
-  { id: 'transport', funktionen: TRANSPORT_FUNKTIONEN, katalog: lesen('modules/transport/server/index.ts'), server: quelltext('modules/transport/server', /\.ts$/), web: quelltext('modules/transport/web', /\.tsx?$/) },
+  { id: 'transport', funktionen: TRANSPORT_FUNKTIONEN, katalog: lesen('modules/transport/server/index.ts'), server: quelltext('modules/transport/server', /\.ts$/), web: quelltext('modules/transport/web', /\.tsx?$/), webIndex: 'modules/transport/web/index.ts' },
 ];
 const regexSicher = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Datei der öffentlichen Seite zu einem Pfad – aus WebModule.oeffentlich und den Importen des Moduls */

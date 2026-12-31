@@ -124,7 +124,7 @@ Der Ausdruck trägt den Firmennamen aus Firma und Bank (`transport.firma`, sonst
 Deckblatts kommt vom Modul des ersten gedruckten Kapitels (`marke(modul)` in `server/src/routes/handbuch.ts`), ein Euroflex-Benutzer
 bekommt also nie das Vereinslayout.
 
-**Bilder** (97, alle mit erfundenen Firmen, Adressen und Beträgen, weil das Repository öffentlich ist): aufgenommen in einer
+**Bilder** (98, alle mit erfundenen Firmen, Adressen und Beträgen, weil das Repository öffentlich ist): aufgenommen in einer
 lokalen Testinstanz (`PORTAL_MODULES=transport`, Fenster 1760 px breit). Dazu gehören:
 
 - Firmen und Aufträge über die API angelegt (Muster GmbH, Holzbau Lindner, Baumarkt Nord …), Wertelisten per SQL.

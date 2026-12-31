@@ -108,7 +108,10 @@ Geheimnis (z. B. `openssl rand -hex 32`) – **nicht** der API-Schlüssel des Po
    Graph), `ZIELWURZEL` (unter diesem Ordner liegen die Zielordner, Standard `Inbox`) und `MAX` (gelesene Mails je Postfach und Lauf, Standard 50).
    **Absenderregeln** unter `ABSENDER`, z. B.
    `{ 'info@euro-flex.de': { nur: ['homanit.de', 'meiser.de', 'polyoptfilms.com', 'hack-duenger.de', 'jw.org'] }, 'buchhaltung@euro-flex.de': { ausser: ['uploadmail.datev.de'] } }`
-   (leer = alle Mails), und `MAX_LIEFERN` (Mails je Lauf ans Portal, Standard 20). **Diese Einträge gehen bei einem
+   (leer = alle Mails). **Antworten der Frachtführer auf die tägliche Erinnerung:** das Absender-Postfach der Erinnerung unter
+   `POSTFAECHER` ergänzen und unter `ABSENDER` `'dispo@…': { betreff: ['[EF-'] }` eintragen – dann kommen aus diesem Postfach nur
+   Mails mit der Referenz im Betreff, alles andere bleibt unberührt ungelesen
+   ([Erinnerung an Frachtführer](../transport/erinnerung-an-frachtfuehrer.md#antwortformular)). Dazu `MAX_LIEFERN` (Mails je Lauf ans Portal, Standard 20). **Diese Einträge gehen bei einem
    Neuimport der Datei verloren und müssen wieder eingetragen werden** – die Datei im Repository enthält keine Adressen.
 3. Knoten **Mails lesen**, **Anhänge laden**, **Ordner suchen**, **Ordner anlegen**, **Verschieben**, **Als gelesen markieren**:
    unter *OAuth2 API* jeweils „Euroflex Microsoft Graph“ wählen.

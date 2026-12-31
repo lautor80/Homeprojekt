@@ -36,7 +36,7 @@ Welche Knöpfe und Spalten du siehst, hängt von deinen Rechten und den eingesch
 | **Zahlung** | **Alle**, **Nur angelegt**, **Abgerechnet, nicht bezahlt**, **Zahlung überfällig**, **Bezahlt** |
 | **Posteingang** | **Alle** oder **Mit Vorschlag** – nur Aufträge, zu denen eine E-Mail im Posteingang sicher passt (siehe Abschnitt „Vorschläge aus dem Posteingang“); nur mit Funktion und Recht **Posteingang** |
 | **Unternehmerrechnung** | **Alle**, **Fehlt noch (mehrere LKW)** oder **Alle da (mehrere LKW)** – Aufträge mit mehreren Fahrten danach, ob schon jeder Unternehmer seine Rechnung geschickt hat. Mit **Status → Alle** findest du auch fakturierte Aufträge, zu denen noch eine Rechnung fehlt |
-| **Rückmeldung** | **Alle**, **Heute fällig**, **Fehlt noch** oder **Problem** – was die Frachtführer zum Laden und Entladen gemeldet haben, siehe Abschnitt „Rückmeldung der Frachtführer“ |
+| **Rückmeldung** | **Alle**, **Heute fällig**, **Fehlt noch** oder **Problem oder Antwort prüfen** – was die Frachtführer zum Laden und Entladen gemeldet haben, siehe Abschnitt „Rückmeldung der Frachtführer“ |
 | **Suche** | Auftragsnummer, Kennzeichen, Kunde, Unternehmer, Ort der Route oder Rechnungsnummer – sofort beim Tippen; das **x** leert das Feld |
 
 ![Filter „Monat“ neben dem Geschäftsjahr: nur Aufträge aus dem Dezember (Testdaten)](bilder/auftraege-monat.png)
@@ -118,12 +118,13 @@ Bestellt ein Kunde mehrere LKW, ist das **ein** Auftrag mit mehreren Fahrten (an
 
 ![Filter „Rückmeldung → Heute fällig“: je Fahrt „fehlt noch“, „in Ordnung“ oder „Problem“ mit Notiz (Testdaten)](bilder/auftraege-rueckmeldung.png)
 
-Am Lade- und am Entladetag bittet das Portal jeden Frachtführer um **11:30 Uhr** per E-Mail um ein kurzes Update: eine E-Mail je Frachtführer mit allen seinen Fahrten des Tages. Zu Beginn liegen die E-Mails als **Entwurf** in Outlook, dort prüfst und sendest du sie. Was der Frachtführer antwortet, hältst du hier fest.
+Am Lade- und am Entladetag bittet das Portal jeden Frachtführer um **11:30 Uhr** per E-Mail um ein kurzes Update: eine E-Mail je Frachtführer mit allen seinen Fahrten des Tages. Zu Beginn liegen die E-Mails als **Entwurf** in Outlook, dort prüfst und sendest du sie. Der Frachtführer antwortet über seinen Link oder das Formular in der E-Mail; was eindeutig ist, trägt das Portal selbst ein. Alles andere, z. B. einen Anruf, hältst du hier fest.
 
 ```ablauf
 Portal, 11:30 Uhr: E-Mail an jeden Frachtführer, der heute lädt oder entlädt
-Frachtführer: antwortet per E-Mail oder Telefon
-Du: „in Ordnung“ oder „Problem“ mit Notiz auswählen
+Frachtführer: meldet sich über Link, Formular oder Telefon
+Portal: trägt eindeutige Antworten selbst ein
+Du: Anrufe eintragen und „Antwort: …“ prüfen
 Fehlt noch etwas: „Nochmal erinnern“
 ```
 
@@ -135,6 +136,8 @@ Fehlt noch etwas: „Nochmal erinnern“
 | --- | --- |
 | **Entwurf 11:30** | die E-Mail liegt als Entwurf in Outlook und wartet auf dich |
 | **erinnert 11:30** | die E-Mail ist gesendet |
+| **13:17, Frachtführer (Link)** oder **(E-Mail)** | der Frachtführer hat selbst gemeldet, über die Antwortseite oder das Formular |
+| **Antwort: „…“** | seine Antwort ist nicht eindeutig, oder du hattest schon etwas anderes eingetragen: lesen, Status wählen oder **Geprüft** anklicken |
 | **keine E-Mail-Adresse** | der Kontakt hat keine Adresse: im Kontakt nachtragen oder anrufen |
 | **E-Mail fehlgeschlagen** | der Mauszeiger nennt den Grund |
 
@@ -145,6 +148,16 @@ Fehlt noch etwas: „Nochmal erinnern“
 Auf dem Handy zeigt derselbe Filter die Aufträge als Karten:
 
 ![Karten auf dem Handy mit der Auswahl je Fahrt (Testdaten)](bilder/auftraege-rueckmeldung-handy.png)
+
+### So antwortet der Frachtführer
+
+![Antwortseite auf dem Handy des Frachtführers: „Ist entladen“, „Kommt später“ mit Uhrzeit oder „Problem“ (Testdaten)](bilder/auftraege-antwortseite.png)
+
+- **Über den Link:** Er öffnet die Seite ohne Anmeldung und sieht nur seine eigenen Termine aus dieser E-Mail, keine Kunden und keine Preise. **Ist geladen** oder **Ist entladen** ist ein Tipp, **Kommt später** fragt nach der Uhrzeit, **Problem** nach dem Grund. Der Link gilt 3 Tage; seine Meldung kann er bis dahin ändern. Unten schaltet er auf Englisch um.
+- **Über das Formular in der E-Mail:** Er klickt auf Antworten und schreibt hinter die Pfeile **OK**, eine **Uhrzeit** oder was los ist. „OK“ und Uhrzeiten trägt das Portal ein, sobald die Antwort im Posteingang ankommt (etwa alle 15 Minuten). Freie Texte zeigt es dir als **Antwort: „…“**.
+- **Danach:** „Kommt später“ steht als **Problem** mit der Notiz „kommt später, ca. 16:15 Uhr“ in der Liste.
+
+> Was du von Hand eingetragen hast, überschreibt eine Antwort nie. Öffne Antworten auf die Erinnerung möglichst nicht vorher in Outlook: Das Portal holt nur ungelesene E-Mails ab.
 
 ## Grüne Zeilen: bereit zur Rechnung
 
@@ -260,6 +273,7 @@ Diese Knöpfe erklärt das Kapitel [Drucken, Ablage und Versand](kapitel:transpo
 | Ein Auftrag wird nicht grün | Offene E-Mail (orange Marke, Vormerkung) erledigen und **Dokumente fehlen** prüfen. Von Hand hochgeladene Dateien und eigene Ausdrucke zählen nicht, ebenso die Bestellung des Kunden – nur Rechnung und Ablieferbelege aus dem Posteingang in Paperless. |
 | Ein Auftrag fehlt | **Geschäftsjahr**, **Monat**, **Status**, **Zahlung** und **Suche** prüfen; ein Spaltenfilter steht als Zeile über der Tabelle. |
 | Um 11:30 Uhr ging keine Erinnerung hinaus | In den Einstellungen muss ein **Absender-Postfach** stehen, siehe [Einrichtung](kapitel:transport-einrichtung). Aufträge mit Rechnung, ausgeblendete Aufträge und solche mit **Nicht erinnern** sind ausgenommen, ebenso Fahrten ohne Lade- oder Entladedatum. |
+| Ein Frachtführer hat per E-Mail geantwortet, aber der Status ist noch „fehlt noch“ | Die Antwort kommt mit dem nächsten Abruf des Posteingangs. Wurde sie in Outlook schon geöffnet oder ruft das Portal dieses Postfach nicht ab, trägst du sie von Hand ein. |
 | Knopf ist grau | Die Auswahl passt nicht, z. B. **Einzelrechnungen** nur für offene Aufträge, **Zahlung** nur für fakturierte. |
 | „Zusammenführen nicht möglich“ | Die Meldung nennt den Grund, z. B. anderer Kunde, andere Route, Holzträger oder schon eine Rechnung. |
 | Spalte **Abrechnung** fehlt | Das Recht **Abrechnungsstatus sehen** fehlt oder die Funktion ist abgeschaltet. |

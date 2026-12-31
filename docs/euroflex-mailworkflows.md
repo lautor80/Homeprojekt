@@ -19,6 +19,7 @@ siehe [n8n/EUROFLEX-MAILEINGANG.md](n8n/EUROFLEX-MAILEINGANG.md).
 | `transport.versand.automatisch` – Automatisch senden | `transport.versandsenden:execute` | jede Mail wird Entwurf, auch wenn die Einstellung „Senden“ sagt |
 | `transport.versand.rechnung` – Versand: Absender-Postfach je Dokumentart und BCC | – (Einstellungen: `transport.stammdaten:edit`, Versand: `transport.versand:execute`) | alle E-Mails gehen aus dem Postfach des Benutzers und ohne BCC |
 | `transport.erinnerung` – Erinnerung an Frachtführer | `transport.versand:execute` | Job ruht, Filter „Rückmeldung“ und Abschnitt im Auftrag fehlen, siehe [Erinnerung an Frachtführer](transport/erinnerung-an-frachtfuehrer.md) |
+| `transport.erinnerung.antwort` – Antwortseite und Antwortformular | keins (öffentlich über den Link der E-Mail) | E-Mail bittet nur um „eine kurze Antwort“, `/rueckmeldung` zeigt „nicht verfügbar“, Antworten im Posteingang werden nicht ausgewertet |
 | `transport.eingang` – Posteingang | `transport.eingang:display`, `transport.eingang:edit` | App Posteingang fehlt |
 | `transport.eingang.n8n` – E-Mail-Eingang über n8n | `transport.eingang:execute` (API-Schlüssel) | Lieferungen von n8n werden abgewiesen, Mails bleiben im Postfach |
 | `transport.dialoge.schliessen` – Versand- und Druckdialoge sofort schließen | `transport.dialoge:execute` | Dialoge bleiben nach dem Auslösen offen und zeigen Ergebnis/Fehler (siehe „Dialoge schließen sofort“) |

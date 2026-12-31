@@ -24,6 +24,7 @@ import { bildart, bildText, pdfScanText, pdfText } from '../../../../server/src/
 import { authHeader, eingerichtet, verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { htmlToPdf, istPdf } from '../../../../server/src/pdf.js';
 import { auftragLesen, firmaLesen } from '../data.js';
+import { antwortAusMail } from '../erinnerung-antwort.js';
 import { rechnungAbhaken } from '../fahrtrechnung.js';
 import { dokumentAblegen, dubletteUebernehmen, mimeTyp, paperlessFirma } from '../dokumente.js';
 import { duplikatVon } from '../paperless-auftrag.js';
@@ -502,7 +503,12 @@ export async function mailVerarbeiten(m: EingangMail): Promise<MailAntwort> {
 
   // Abwesenheitsnotizen und Unzustellbar-Meldungen ohne Anhang werden nicht abgelegt
   const art = einordnen({ von: m.von, betreff: m.betreff, auto: m.auto });
-  const ignorieren = art !== 'antwort' && !anhaenge.length;
+  // Antwort eines Frachtführers auf die Erinnerung (Referenz „EF-…“): Rückmeldung übernehmen. Ist alles eindeutig und hängt nichts
+  // an, braucht die E-Mail niemand mehr zu prüfen. Ein Fehler darf den Eingang nicht aufhalten – dann prüft ein Mensch.
+  const rueck = art === 'antwort' ? await antwortAusMail({ von: ab.adresse, betreff: m.betreff, text, zeit })
+    .catch((x) => ({ erledigt: false, hinweis: `Rückmeldung des Frachtführers nicht übernommen: ${meldung(x)}` })) : null;
+  const erledigt = !!rueck?.erledigt && !anhaenge.length;
+  const ignorieren = erledigt || (art !== 'antwort' && !anhaenge.length);
 
   const dokumente: NeuDok[] = [];
   if (!ignorieren) {
@@ -530,7 +536,8 @@ export async function mailVerarbeiten(m: EingangMail): Promise<MailAntwort> {
   const { kandidaten, ent } = ignorieren
     ? { kandidaten: [] as Kandidat[], ent: null }
     : await zuordnen({ betreff: m.betreff, text, adresse: ab.adresse, dateien: anhaenge.map((a) => a.name), ocr: dokumente.filter((d) => d.ocr).map((d) => ({ datei: d.datei, text: d.ocr })), antwort });
-  if (ignorieren) hinweise.unshift(`${art === 'unzustellbar' ? 'Unzustellbar-Meldung' : 'Abwesenheitsnotiz'} – nicht abgelegt.`);
+  if (rueck) hinweise.push(rueck.hinweis);
+  if (erledigt) { /* Hinweis steht schon da */ } else if (ignorieren) hinweise.unshift(`${art === 'unzustellbar' ? 'Unzustellbar-Meldung' : 'Abwesenheitsnotiz'} – nicht abgelegt.`);
   else if (!dokumente.length) hinweise.unshift('Keine Dokumente (keine Anhänge, E-Mail als PDF ist abgeschaltet) – nichts abzulegen.');
   if (ent?.hinweis && dokumente.length) hinweise.push(ent.hinweis);
   // „Antwort“-Treffer bleiben an den Kandidaten stehen (Neubewertung ohne Kopfzeilen); ohne Begründung kein Kandidat
