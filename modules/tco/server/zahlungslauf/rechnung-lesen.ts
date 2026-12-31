@@ -4,6 +4,7 @@
  * Ergebnis neben dem Beleg, bevor es in einen Zahlungslauf darf.
  */
 import { bicGueltig, ibanGueltig, normalisieren } from '../../../../server/src/lib/sepa.js';
+import { betragLesen } from '../../../../server/src/zahlen.js';
 
 /** häufige Verwechslungen der Texterkennung in Ziffernfolgen */
 const ziffern = (s: string) => s.replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1').replace(/S/g, '5').replace(/B/g, '8');
@@ -52,7 +53,7 @@ export function kontoinhaberImText(text: string): string | null {
   return name && /[A-Za-zÄÖÜäöü]{2}/.test(name) ? name : null;
 }
 
-const zahl = (s: string) => Number(s.replace(/[. ]/g, '').replace(',', '.'));
+const zahl = (s: string) => betragLesen(s.replace(/ /g, '')) ?? NaN;
 /** zu zahlender Betrag hinter seiner Bezeichnung (nur wenn Paperless keinen Betrag kennt); mehrere verschiedene → null */
 export function betragImText(text: string): number | null {
   for (const wort of [/zu\s+zahlen|Zahlbetrag|zahlbar\s+(?:ist|sind)|Zahlungsbetrag/i, /Gesamtbetrag|Rechnungsbetrag|Rechnungssumme|Endbetrag|Gesamtsumme|Bruttobetrag|Summe\s+brutto/i]) {
