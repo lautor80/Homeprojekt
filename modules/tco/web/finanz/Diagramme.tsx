@@ -57,8 +57,8 @@ export function BalkenDiagramm({ titel, name1, name2, punkte, schmal = false, zu
   );
 }
 
-/** offen: nicht bezahlte Rechnungen zum Monatsende (#28) – gestrichelte Linie „inkl. offener Rechnungen“ */
-export interface VerlaufPunkt { label: string; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen?: number }
+/** offen: bis Monatsende fällige, nicht bezahlte Rechnungen (#28) – gestrichelte Linie „inkl. fälliger Rechnungen“; erwartet: Ausblick */
+export interface VerlaufPunkt { label: string; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen?: number; erwartet?: number }
 
 /**
  * Monatsverlauf über mehrere Jahre: Säulen Einnahmen/Ausgaben (linke Achse) und Linie Kontostand
@@ -69,8 +69,10 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
   const W = schmal ? 420 : 800, H = schmal ? 300 : 320, ML = schmal ? 42 : 66, MR = schmal ? 44 : 70, MT = schmal ? 60 : 52, MB = 44;
   const pw = W - ML - MR, ph = H - MT - MB, y0 = MT + ph;
   const maxB = Math.max(1, ...punkte.flatMap((p) => [p.einnahmen, p.ausgaben]));
-  const mitOffen = punkte.some((p) => !p.zukunft && (p.offen ?? 0) !== 0);
-  const werte = punkte.flatMap((p) => (mitOffen && !p.zukunft ? [p.bestand, p.bestand + (p.offen ?? 0)] : [p.bestand]));
+  const inkl = (p: VerlaufPunkt) => (p.zukunft ? p.erwartet ?? null : p.bestand + (p.offen ?? 0));
+  const ausblick = punkte.flatMap((p, i) => (p.erwartet !== undefined ? [i] : []));
+  const mitOffen = ausblick.length > 0 || punkte.some((p) => !p.zukunft && (p.offen ?? 0) !== 0);
+  const werte = punkte.flatMap((p) => [p.bestand, inkl(p) ?? p.bestand]);
   const bMin = Math.min(0, ...werte), bMax = Math.max(1, ...werte);
   const bRange = bMax - bMin || 1;
   const slot = pw / punkte.length, bw = Math.max(2, slot * 0.3);
@@ -87,7 +89,7 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
       { name: 'Einnahmen', typ: 'saeulen', werte: punkte.map((p) => p.einnahmen), farbe: FOLIEN_FARBE.blau },
       { name: 'Ausgaben', typ: 'saeulen', werte: punkte.map((p) => p.ausgaben), farbe: FOLIEN_FARBE.orange },
       { name: 'Kontostand Monatsende', typ: 'linie', werte: punkte.map((p) => p.bestand), farbe: FOLIEN_FARBE.gruen },
-      ...(mitOffen ? [{ name: 'inkl. offener Rechnungen', typ: 'linie' as const, werte: punkte.map((p) => (p.zukunft ? null : p.bestand + (p.offen ?? 0))), farbe: FOLIEN_FARBE.gruen, gestrichelt: true }] : []),
+      ...(mitOffen ? [{ name: 'inkl. fälliger Rechnungen', typ: 'linie' as const, werte: punkte.map(inkl), farbe: FOLIEN_FARBE.gruen, gestrichelt: true }] : []),
     ]),
   });
   return (
@@ -110,6 +112,15 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
           {(!dicht || i % 3 === 0) && <text x={x(i)} y={y0 + 14} textAnchor="middle" fontSize={9} fill={TEXT}>{p.label.slice(0, 2)}</text>}
         </g>
       ))}
+      {ausblick.length > 0 && <>
+        <rect x={ML + slot * ausblick[0]} y={MT} width={slot * ausblick.length} height={ph} fill={C3} opacity={0.08} />
+        <text x={ML + slot * (ausblick.at(-1)! + 1)} y={y0 + 42} textAnchor="end" fontSize={10} fill={TEXT}>Ausblick</text>
+        {ausblick.map((i) => (
+          <circle key={i} cx={x(i)} cy={yl(punkte[i].erwartet!)} r={3} fill="#fff" stroke={C3} strokeWidth={1.5} opacity={0.75}>
+            <title>{`Ausblick Ende ${punkte[i].label}: ${fmt(punkte[i].erwartet!, 2)} € (heutiger Kontostand und bis dahin fällige Rechnungen)`}</title>
+          </circle>
+        ))}
+      </>}
       {jahre.map((j) => (
         <g key={j.i}>
           {j.i > 0 && <line x1={ML + slot * j.i} y1={MT} x2={ML + slot * j.i} y2={y0} stroke={GRID} strokeDasharray="3 3" />}
@@ -123,9 +134,9 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
         </circle>
       ))}
       {mitOffen && (
-        <polyline points={punkte.map((p, i) => (p.zukunft ? null : `${x(i)},${yl(p.bestand + (p.offen ?? 0))}`)).filter(Boolean).join(' ')}
+        <polyline points={punkte.map((p, i) => { const v = inkl(p); return v === null ? null : `${x(i)},${yl(v)}`; }).filter(Boolean).join(' ')}
                   fill="none" stroke={C3} strokeWidth={2} strokeDasharray="6 4" opacity={0.75} strokeLinejoin="round">
-          <title>Kontostand inkl. nicht bezahlter Rechnungen</title>
+          <title>Kontostand inkl. fälliger, nicht bezahlter Rechnungen</title>
         </polyline>
       )}
       <line x1={ML} y1={y0} x2={W - MR} y2={y0} stroke={TEXT} />
@@ -139,7 +150,7 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
       <text x={schmal ? ML + 30 : ML + 250} y={schmal ? 40 : 36} fontSize={11} fill={TEXT}>{schmal ? 'Kontostand (rechte Achse)' : 'Kontostand Monatsende (rechte Achse)'}</text>
       {mitOffen && <>
         <line x1={schmal ? ML + 200 : ML + 470} y1={schmal ? 36 : 32} x2={schmal ? ML + 224 : ML + 494} y2={schmal ? 36 : 32} stroke={C3} strokeWidth={2} strokeDasharray="6 4" />
-        <text x={schmal ? ML + 230 : ML + 500} y={schmal ? 40 : 36} fontSize={11} fill={TEXT}>{schmal ? 'inkl. offen' : 'inkl. offener Rechnungen'}</text>
+        <text x={schmal ? ML + 230 : ML + 500} y={schmal ? 40 : 36} fontSize={11} fill={TEXT}>{schmal ? 'inkl. fällig' : 'inkl. fälliger Rechnungen'}</text>
       </>}
     </svg>
     </FolienEcke>

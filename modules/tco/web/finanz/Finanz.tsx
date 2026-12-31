@@ -14,6 +14,8 @@ import { useKlein } from '@core/geraet';
 import { useCan, useFunktion } from '@core/session';
 import type { Abgleich } from '../abschluss/typen';
 import { TCO, dat, eur } from '../util';
+import { mitAusblick, terminText } from '../dashboard/ausblick';
+import type { AusblickMonat } from '../dashboard/typen';
 import { BalkenDiagramm, ErgebnisDiagramm, VerlaufDiagramm } from './Diagramme';
 import { FolienEcke, ZurFolie, type ZurFolieInfo } from '../folien/ZurFolie';
 import { ZurPraesentation } from '../praesentation/ZurPraesentation';
@@ -46,7 +48,8 @@ interface Ergebnis { jahr: number; einnahmen: number; ausgaben: number; gewinn: 
 interface Liquiditaet {
   jahr: number; monat: number; geld: number; forderung: number; ford_stand: string; kredit: number; liquiditaet: number;
   /** nicht bezahlte Rechnungen (#28) */
-  rechnungen?: { halle: number; verzehr: number; beitraege: number; summe: number; anzahl: number };
+  rechnungen?: { halle: number; verzehr: number; beitraege: number; summe: number; anzahl: number; faellig: number; spaeter: number; termine: { faellig: string; betrag: number }[] };
+  liquiditaet_ausblick: number;
 }
 interface Uebersicht {
   jahr: number; monate: Monat[]; ergebnis: Ergebnis; geldkonten: Geld[]; jahre: Jahr[];
@@ -246,17 +249,21 @@ function GeldKarte({ d }: { d: Uebersicht }) {
       </div>
       <div style={{ marginTop: '0.75rem' }}>
         {zeile(l.ford_stand ? `+ Forderungen Clubhaus (${l.ford_stand})` : '+ Forderungen Clubhaus', l.forderung, 'Information')}
-        {/* nicht bezahlte Rechnungen aus dem Portal (#28) */}
-        {zeile(`+ Offene Rechnungen (${l.rechnungen?.anzahl ?? 0})`, l.rechnungen?.summe ?? 0, 'Information')}
+        {/* fällige, nicht bezahlte Rechnungen aus dem Portal (#28) */}
+        {zeile('+ Fällige Rechnungen', l.rechnungen?.faellig ?? 0, 'Information')}
         {l.rechnungen && l.rechnungen.summe !== 0 && (
           <div className="portal-muted portal-small" style={{ paddingLeft: '0.75rem' }}>
-            Halle {eur(l.rechnungen.halle)} · Verzehr {eur(l.rechnungen.verzehr)} · Beitragsläufe {eur(l.rechnungen.beitraege)}
+            Offen gesamt ({l.rechnungen.anzahl}): Halle {eur(l.rechnungen.halle)} · Verzehr {eur(l.rechnungen.verzehr)} · Beitragsläufe {eur(l.rechnungen.beitraege)}
           </div>
         )}
         {zeile('+ Kredite (Darlehen)', l.kredit, l.kredit < 0 ? 'Negative' : 'None')}
       </div>
       <div style={{ borderTop: '1px solid var(--sapList_BorderColor)', marginTop: '0.5rem', paddingTop: '0.5rem' }}>
         {zeile(`Liquidität ${String(l.monat).padStart(2, '0')}/${l.jahr}`, l.liquiditaet, l.liquiditaet < 0 ? 'Negative' : 'Positive', true)}
+        {l.rechnungen && l.rechnungen.spaeter > 0 && <>
+          {zeile(`+ Noch nicht fällig (${terminText(l.rechnungen.termine)})`, l.rechnungen.spaeter, 'Information')}
+          {zeile('Ausblick Liquidität', l.liquiditaet_ausblick, l.liquiditaet_ausblick < 0 ? 'Negative' : 'None', true)}
+        </>}
       </div>
       <div className="portal-muted portal-small" style={{ marginTop: '0.5rem' }}>Anfangsbestand {d.jahr}: {eur(e.geld_ab)}</div>
     </Section>
@@ -318,7 +325,7 @@ function Top5Konten({ jahr, einnahmen, ausgaben, folien }: { jahr: number; einna
 function Monatsverlauf({ jahr, auswahl, klein }: { jahr: number; auswahl: Auswahl | null; klein: boolean }) {
   const [jahre, setJahre] = useState<number[]>([jahr - 1, jahr]);
   const [konten, setKonten] = useState<string[]>([]);
-  const [v, setV] = useState<{ verlauf: Verlauf[]; anfangsbestand: number } | null>(null);
+  const [v, setV] = useState<{ verlauf: Verlauf[]; anfangsbestand: number; ausblick?: AusblickMonat[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setJahre([jahr - 1, jahr]); }, [jahr]);
   useEffect(() => {
@@ -329,7 +336,7 @@ function Monatsverlauf({ jahr, auswahl, klein }: { jahr: number; auswahl: Auswah
     const s = new Set<number>([...(auswahl?.jahre ?? []), jahr, jahr - 1]);
     return [...s].sort((a, b) => b - a);
   }, [auswahl, jahr]);
-  const punkte = (v?.verlauf ?? []).map((p) => ({ label: `${String(p.monat).padStart(2, '0')}/${p.jahr}`, einnahmen: p.einnahmen, ausgaben: p.ausgaben, bestand: p.bestand, zukunft: p.zukunft, offen: p.offen ?? 0 }));
+  const punkte = mitAusblick(v?.verlauf ?? [], v?.ausblick).map((p) => ({ label: `${String(p.monat).padStart(2, '0')}/${p.jahr}`, einnahmen: p.einnahmen, ausgaben: p.ausgaben, bestand: p.bestand, zukunft: p.zukunft, offen: p.offen ?? 0, erwartet: p.erwartet }));
   const letzte = [...(v?.verlauf ?? [])].reverse().find((p) => !p.zukunft) ?? v?.verlauf.at(-1);
   const summe = (k: 'einnahmen' | 'ausgaben') => (v?.verlauf ?? []).reduce((s, p) => s + p[k], 0);
   const filter = (
@@ -359,14 +366,14 @@ function Monatsverlauf({ jahr, auswahl, klein }: { jahr: number; auswahl: Auswah
             {letzte ? <ObjectStatus state={letzte.bestand < 0 ? 'Negative' : 'Positive'}>{eur(letzte.bestand)}</ObjectStatus> : null}
           </Attribute>
           {letzte && (letzte.offen ?? 0) !== 0 && (
-            <Attribute label="inkl. offener Rechnungen">{eur(letzte.bestand + (letzte.offen ?? 0))} <span className="portal-muted">(offen {eur(letzte.offen ?? 0)})</span></Attribute>
+            <Attribute label="inkl. fälliger Rechnungen">{eur(letzte.bestand + (letzte.offen ?? 0))} <span className="portal-muted">(fällig {eur(letzte.offen ?? 0)})</span></Attribute>
           )}
         </Attributes>
       )}
       {punkte.length ? <VerlaufDiagramm punkte={punkte} schmal={klein}
                                            zurFolie={{ titel: `Monatsverlauf Geldkonten ${[...jahre].sort((a, b) => a - b).join(', ')}`, quelle: Q }} /> : <div className="portal-empty">Bitte mindestens ein Jahr wählen.</div>}
       <div className="portal-muted portal-small" style={{ marginTop: '0.5rem' }}>
-        Einnahmen und Ausgaben werden über das Gegenkonto den gewählten Geldkonten zugeordnet; der Kontostand ist der Stand der gewählten Geldkonten zum Monatsende. Zukünftige Monate sind blass dargestellt.
+        Einnahmen und Ausgaben werden über das Gegenkonto den gewählten Geldkonten zugeordnet; der Kontostand ist der Stand der gewählten Geldkonten zum Monatsende. Zukünftige Monate sind blass dargestellt. Der Ausblick zeigt den heutigen Kontostand und die Rechnungen, die bis dahin fällig werden.
       </div>
     </Section>
   );

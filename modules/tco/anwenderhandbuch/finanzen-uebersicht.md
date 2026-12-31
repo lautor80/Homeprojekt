@@ -24,9 +24,9 @@ Die Seite ist von oben nach unten aufgebaut:
 | --- | --- |
 | Kacheln | **Einnahmen** (Konten 8001–8999), **Ausgaben** (Konten 2001–7999), **Gewinn** (Einnahmen − Ausgaben) und **Geldbestand** (Summe der Geldkonten 1000–1299 und 1360 Geldtransit mit Veränderung) |
 | Hinweis zum Gewinn | Gewinn gegen die Veränderung von Konten, Kasse und Darlehen: grün **stimmt**, sonst der Saldo. Der Link öffnet die Aufstellung je Konto im [Jahresabschluss](kapitel:tco-abschluss-kassenpruefung) |
-| **Kontostände Geldkonten** | jedes Geldkonto mit Stand und Datum der letzten Buchung, dazu die Liquidität: Kontostand inklusive noch nicht bezahlter Rechnungen aus Halle, Verzehr und Beitragsläufen |
+| **Kontostände Geldkonten** | jedes Geldkonto mit Stand und Datum der letzten Buchung, dazu die Liquidität: Kontostand inklusive fälliger, nicht bezahlter Rechnungen aus Halle, Verzehr und Beitragsläufen. Noch nicht fällige Rechnungen stehen mit Datum darunter |
 | **Verlauf** | Säulen Einnahmen und Ausgaben je Monat |
-| **Monatsverlauf Geldkonten** | Linien je Geldkonto; wähle **Jahre** und **Geldkonten** zum Vergleich |
+| **Monatsverlauf Geldkonten** | Linien je Geldkonto; wähle **Jahre** und **Geldkonten** zum Vergleich. Der blasse **Ausblick** zeigt die nächsten zwei Monate mit den Rechnungen, die dann fällig werden |
 | **Einnahmen und Ausgaben je Monat** | Tabelle mit Monat, Einnahmen, Ausgaben, Ergebnis und kumuliert; unten die Gesamtzeile |
 | **Einnahmen und Ausgaben je Geschäftsjahr** | dieselben Werte über die letzten Jahre |
 | **Geldkonten** | je Geldkonto Anfangsbestand, Zugang, Abgang und Endbestand |

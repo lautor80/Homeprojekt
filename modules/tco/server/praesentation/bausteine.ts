@@ -86,11 +86,11 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
     titel: 'Kontostand je Monatsende', bereich: 'Finanzen', art: 'LINIE',
     laden: async (db, j) => {
       const v = (await monatsverlauf(db, [j])).verlauf.filter((x) => !x.zukunft);
-      return { kategorien: v.map((x) => MON[x.monat - 1]), serien: [{ name: 'Kontostand', werte: v.map((x) => x.bestand) }, { name: 'inkl. offener Rechnungen', werte: v.map((x) => x.bestand + x.offen) }] };
+      return { kategorien: v.map((x) => MON[x.monat - 1]), serien: [{ name: 'Kontostand', werte: v.map((x) => x.bestand) }, { name: 'inkl. fälliger Rechnungen', werte: v.map((x) => x.bestand + x.offen) }] };
     },
   },
-  // Kombi wie FinChart der Übersicht: Einnahmen/Ausgaben als Säulen, Kontostand (und – nur wenn es offene Rechnungen
-  // gibt – inkl. offener Rechnungen, gestrichelt) als Linie rechts. Nur Monate bis heute, wie FIN_BESTAND (Linien ohne Lücken).
+  // Kombi wie FinChart der Übersicht: Einnahmen/Ausgaben als Säulen, Kontostand (und – nur wenn es fällige Rechnungen
+  // gibt – inkl. fälliger Rechnungen, gestrichelt) als Linie rechts. Nur Monate bis heute, wie FIN_BESTAND (Linien ohne Lücken).
   FIN_KOMBI: {
     stil: [{ farbe: FARBE.gruen, typ: 'saeulen' }, { farbe: FARBE.orange, typ: 'saeulen' }, { farbe: FARBE.blau, typ: 'linie' }, { farbe: FARBE.blau, gestrichelt: true, typ: 'linie' }],
     titel: 'Einnahmen, Ausgaben und Kontostand je Monat', bereich: 'Finanzen', art: 'KOMBI',
@@ -100,7 +100,7 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
       return { kategorien: v.map((x) => MON[x.monat - 1]), serien: [
         { name: 'Einnahmen', werte: v.map((x) => x.einnahmen), typ: 'saeulen' }, { name: 'Ausgaben', werte: v.map((x) => x.ausgaben), typ: 'saeulen' },
         { name: 'Kontostand', werte: v.map((x) => x.bestand), typ: 'linie' },
-        ...(offen ? [{ name: 'inkl. offener Rechnungen', werte: v.map((x) => x.bestand + x.offen), typ: 'linie' as const }] : []),
+        ...(offen ? [{ name: 'inkl. fälliger Rechnungen', werte: v.map((x) => x.bestand + x.offen), typ: 'linie' as const }] : []),
       ] };
     },
   },
@@ -282,7 +282,8 @@ export async function datenLaden(db: Db, jahr: number, eingaben: { titel?: strin
   // weitere Ergebnisse der Eigenen Werte (#704, E1): Titel bekannt machen ({{DIAGRAMM:EW_<id>_E<n>}}, {{TABELLE:…}})
   for (const [k, t] of await ewErgebnisTitel(db)) werte.set(`${k}.titel`, t);
   const l = await liquiditaet(db, Number(h.slice(0, 4)), Number(h.slice(5, 7)));
-  for (const [k, x] of [['geld', l.geld], ['forderung', l.forderung], ['rechnungen', l.rechnungen.summe], ['kredit', l.kredit], ['summe', l.liquiditaet]] as const) werte.set(`liq.${k}`, de(x));
+  for (const [k, x] of [['geld', l.geld], ['forderung', l.forderung], ['rechnungen', l.rechnungen.faellig], ['kredit', l.kredit], ['summe', l.liquiditaet],
+    ['rechnungen_spaeter', l.rechnungen.spaeter], ['summe_ausblick', l.liquiditaet_ausblick]] as const) werte.set(`liq.${k}`, de(x));
   werte.set('liq.monat', `${String(l.monat).padStart(2, '0')}/${l.jahr}`);
   for (const [k, x] of Object.entries(eingaben.texte ?? {})) werte.set(k, x);
   return { werte, kpis };

@@ -404,7 +404,7 @@ function Gestapelt({ groups, bars, stacks, values, mainBar, title, unit, emptyTe
 // ---------------------------------------------------------------- Finanzen (build_fin_svg)
 
 /** Säulen Einnahmen/Ausgaben je Monat (linke Achse) + Linie Kontostand Monatsende (rechte Achse) */
-type FinProps = { title: string; data: Verlauf[]; mehrjahr: boolean; zurFolie?: ZurFolieInfo | false };
+type FinProps = { title: string; data: (Verlauf & { erwartet?: number })[]; mehrjahr: boolean; zurFolie?: ZurFolieInfo | false };
 export function FinChart(p: FinProps) {
   if (!p.data.length) return null;
   return <Gemessen max={1200}>{(w) => <Finanzen {...p} W={w} />}</Gemessen>;
@@ -422,14 +422,18 @@ function Finanzen({ title, data, mehrjahr, zurFolie, W }: FinProps & { W: number
       else { lmin = Math.min(lmin, p.bestand, mit); lmax = Math.max(lmax, p.bestand, mit); }
     }
   }
+  for (const p of data) if (p.erwartet !== undefined) { lmin = Math.min(lmin, p.erwartet); lmax = Math.max(lmax, p.erwartet); }
   if (bmax <= 0) bmax = 1;
   lmin = Math.min(lmin, 0);                        // Kontostand-Achse ab 0, damit die Linie nicht überzeichnet wirkt
   if (lmax <= lmin) lmax = lmin + 1;
   const mm = (p: Verlauf) => String(p.monat).padStart(2, '0');
   const ist = data.filter((p) => !p.zukunft);
-  // Kontostand inkl. nicht bezahlter Rechnungen (#28) – nur, wenn es offene Rechnungen gibt
-  const mitOffen = ist.some((p) => (p.offen ?? 0) !== 0);
-  const lg = legende(['Einnahmen (linke Achse)', 'Ausgaben (linke Achse)', 'Kontostand Monatsende (rechte Achse)', ...(mitOffen ? ['inkl. offener Rechnungen'] : [])], ML, W - MR, 38 + th);
+  // Kontostand inkl. fälliger, nicht bezahlter Rechnungen (#28) – nur, wenn es welche gibt; danach der Ausblick auf die
+  // nächsten Monate mit den dann fälligen Rechnungen
+  const ausblick = data.flatMap((p, i) => (p.erwartet !== undefined ? [i] : []));
+  const mitOffen = ausblick.length > 0 || ist.some((p) => (p.offen ?? 0) !== 0);
+  const inkl = (p: (typeof data)[number]) => (p.zukunft ? p.erwartet ?? null : p.bestand + (p.offen ?? 0));
+  const lg = legende(['Einnahmen (linke Achse)', 'Ausgaben (linke Achse)', 'Kontostand Monatsende (rechte Achse)', ...(mitOffen ? ['inkl. fälliger Rechnungen'] : [])], ML, W - MR, 38 + th);
   const MT = 44 + th + lg.hoehe, H = 320 + th + lg.hoehe - 12;
   const pw = W - ML - MR, ph = H - MT - MB, y0 = MT + ph;
   const lStep = beschriftungsSchritt(n, pw, mehrjahr ? 5 : 2);
@@ -438,11 +442,11 @@ function Finanzen({ title, data, mehrjahr, zurFolie, W }: FinProps & { W: number
   const ly = (v: number) => MT + ((lmax - v) / (lmax - lmin)) * ph;
   const folie = folieInfo(zurFolie, {
     titel: title,
-    daten: () => festwerte(title, 'KOMBI', data.map((p) => (mehrjahr ? `${mm(p)}/${String(p.jahr).slice(2)}` : MON[p.monat - 1] ?? mm(p))), [
+    daten: () => festwerte(title, 'KOMBI', data.map((p) => (mehrjahr || p.jahr !== data[0].jahr ? `${mm(p)}/${String(p.jahr).slice(2)}` : MON[p.monat - 1] ?? mm(p))), [
       { name: 'Einnahmen', typ: 'saeulen', werte: data.map((p) => p.einnahmen), farbe: FOLIEN_FARBE.gruen },
       { name: 'Ausgaben', typ: 'saeulen', werte: data.map((p) => p.ausgaben), farbe: FOLIEN_FARBE.orange },
       { name: 'Kontostand', typ: 'linie', werte: data.map((p) => (p.zukunft ? null : p.bestand)), farbe: FOLIEN_FARBE.blau },
-      ...(mitOffen ? [{ name: 'inkl. offener Rechnungen', typ: 'linie' as const, werte: data.map((p) => (p.zukunft ? null : p.bestand + (p.offen ?? 0))), farbe: FOLIEN_FARBE.blau, gestrichelt: true }] : []),
+      ...(mitOffen ? [{ name: 'inkl. fälliger Rechnungen', typ: 'linie' as const, werte: data.map(inkl), farbe: FOLIEN_FARBE.blau, gestrichelt: true }] : []),
     ]),
   });
   return (
@@ -457,6 +461,10 @@ function Finanzen({ title, data, mehrjahr, zurFolie, W }: FinProps & { W: number
           </g>
         );
       })}
+      {ausblick.length > 0 && <>
+        <rect x={ML + slot * ausblick[0]} y={MT} width={slot * ausblick.length} height={ph} fill={C1} opacity={0.08} />
+        <text x={ML + slot * (ausblick.at(-1)! + 1)} y={y0 + 32} textAnchor="end" fontSize={10} fill={TXT}>Ausblick</text>
+      </>}
       {data.map((p, i) => (
         <g key={i}>
           {mehrjahr && p.monat === 1 && i > 0 && <>
@@ -465,7 +473,7 @@ function Finanzen({ title, data, mehrjahr, zurFolie, W }: FinProps & { W: number
           </>}
           {p.einnahmen > 0 && <rect x={x(i) - bw - 1} y={y0 - (p.einnahmen / bmax) * ph} width={bw} height={(p.einnahmen / bmax) * ph} fill={GOOD} rx={2}><title>{`Einnahmen ${mm(p)}/${p.jahr}: ${betrag(p.einnahmen)} EUR`}</title></rect>}
           {p.ausgaben > 0 && <rect x={x(i) + 1} y={y0 - (p.ausgaben / bmax) * ph} width={bw} height={(p.ausgaben / bmax) * ph} fill={C2} rx={2}><title>{`Ausgaben ${mm(p)}/${p.jahr}: ${betrag(p.ausgaben)} EUR`}</title></rect>}
-          {i % lStep === 0 && <text x={x(i)} y={y0 + 16} textAnchor="middle" fontSize={10} fill={TXT}>{mehrjahr ? `${mm(p)}/${String(p.jahr).slice(2)}` : mm(p)}</text>}
+          {i % lStep === 0 && <text x={x(i)} y={y0 + 16} textAnchor="middle" fontSize={10} fill={TXT}>{mehrjahr || p.jahr !== data[0].jahr ? `${mm(p)}/${String(p.jahr).slice(2)}` : mm(p)}</text>}
         </g>
       ))}
       <line x1={ML} y1={y0} x2={W - MR} y2={y0} stroke={TXT} />
@@ -474,11 +482,16 @@ function Finanzen({ title, data, mehrjahr, zurFolie, W }: FinProps & { W: number
         {data.map((p, i) => !p.zukunft && <circle key={i} cx={x(i)} cy={ly(p.bestand)} r={3} fill="#fff" stroke={C1} strokeWidth={2}><title>{`Kontostand Ende ${mm(p)}/${p.jahr}: ${betrag(p.bestand)} EUR`}</title></circle>)}
       </>}
       {mitOffen && <>
-        <polyline points={data.map((p, i) => (p.zukunft ? null : `${x(i)},${ly(p.bestand + (p.offen ?? 0))}`)).filter(Boolean).join(' ')} fill="none" stroke={C1}
+        <polyline points={data.map((p, i) => { const v = inkl(p); return v === null ? null : `${x(i)},${ly(v)}`; }).filter(Boolean).join(' ')} fill="none" stroke={C1}
                   strokeWidth={2} strokeDasharray="6 4" strokeLinejoin="round" strokeLinecap="round" opacity={0.75} />
         {data.map((p, i) => !p.zukunft && (
           <circle key={`o${i}`} cx={x(i)} cy={ly(p.bestand + (p.offen ?? 0))} r={2.5} fill={C1} opacity={0.75}>
-            <title>{`Kontostand inkl. offener Rechnungen Ende ${mm(p)}/${p.jahr}: ${betrag(p.bestand + (p.offen ?? 0))} EUR (offen ${betrag(p.offen ?? 0)} EUR)`}</title>
+            <title>{`Kontostand inkl. fälliger Rechnungen Ende ${mm(p)}/${p.jahr}: ${betrag(p.bestand + (p.offen ?? 0))} EUR (fällig ${betrag(p.offen ?? 0)} EUR)`}</title>
+          </circle>
+        ))}
+        {ausblick.map((i) => (
+          <circle key={`a${i}`} cx={x(i)} cy={ly(data[i].erwartet!)} r={3} fill="#fff" stroke={C1} strokeWidth={1.5} opacity={0.75}>
+            <title>{`Ausblick Ende ${mm(data[i])}/${data[i].jahr}: ${betrag(data[i].erwartet!)} EUR (heutiger Kontostand und bis dahin fällige Rechnungen)`}</title>
           </circle>
         ))}
       </>}
@@ -492,7 +505,7 @@ function Finanzen({ title, data, mehrjahr, zurFolie, W }: FinProps & { W: number
       <text x={lg.pos[2].x + 26} y={lg.pos[2].y} fontSize={11} fill={TXT}>Kontostand Monatsende (rechte Achse)</text>
       {mitOffen && <>
         <line x1={lg.pos[3].x} y1={lg.pos[3].y - 3} x2={lg.pos[3].x + 20} y2={lg.pos[3].y - 3} stroke={C1} strokeWidth={2} strokeDasharray="6 4" />
-        <text x={lg.pos[3].x + 26} y={lg.pos[3].y} fontSize={11} fill={TXT}>inkl. offener Rechnungen</text>
+        <text x={lg.pos[3].x + 26} y={lg.pos[3].y} fontSize={11} fill={TXT}>inkl. fälliger Rechnungen</text>
       </>}
     </Frame>
   );

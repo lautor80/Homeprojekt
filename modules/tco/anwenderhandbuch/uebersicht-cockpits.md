@@ -39,12 +39,15 @@ Steht bei den Einzahlungen **Vortrag prüfen**, fehlen in der Forderungsliste de
 
 ### Bereich Finanzen: Saldo Konten
 
-![Karte „Saldo Konten“: Kontostand, Einnahmen und Ausgaben, Liquidität und die Kontenauswahl mit 1360 Geldtransit (erfundene Beträge)](bilder/uebersicht-saldo-konten.png)
+![Karte „Saldo Konten“: Kontostand, Einnahmen und Ausgaben, Liquidität und rechts im Diagramm der Ausblick auf die nächsten zwei Monate (erfundene Beträge)](bilder/uebersicht-saldo-konten.png)
 
 Die Karte zeigt den Stand aller Geldkonten: Kasse, Bankkonten, PayPal und **1360 Geldtransit**. Auf 1360 liegt Geld, das online bezahlt, von SumUp oder PayPal aber noch nicht ausgezahlt ist. Es zählt ab dem Tag der Zahlung mit. Kommt die Auszahlung, wandert es von 1360 auf das Bankkonto, die Summe bleibt gleich.
 
 - **Konten:** Nimm Konten heraus, um nur einen Teil zu sehen. Das Portal merkt sich deine Auswahl. Sind alle gewählt, kommen neue Konten von selbst dazu.
 - **Nur das Geld auf der Bank sehen:** Nimm **1360** aus der Auswahl. Die Zeile **Liquidität** rechnet immer mit allen Geldkonten.
+- **Fällige Rechnungen:** Nicht bezahlte Rechnungen aus Halle, Verzehr und Beitragsläufen zählen erst ab ihrer Fälligkeit zur **Liquidität** und zur gestrichelten Linie **inkl. fälliger Rechnungen**. Ein Beitragslauf, den du im Dezember erstellst und der am 4. Januar eingezogen wird, hebt also den Januar und nicht den Dezember.
+- **Noch nicht fällig:** Gibt es solche Rechnungen, stehen sie mit Datum unter der Liquidität. **Ausblick Liquidität** rechnet sie dazu.
+- **Ausblick im Diagramm:** Der blasse Bereich zeigt immer die nächsten zwei Monate, bei späteren Fälligkeiten auch mehr. Er rechnet mit dem heutigen Kontostand und den Rechnungen, die bis dahin fällig werden. Weitere Einnahmen und Ausgaben sind darin nicht enthalten.
 - **Ältere Jahre:** Auch die Darlehensraten liefen über 1360. 2024 wurden sie erst am 31.12. auf das Darlehen umgebucht, deshalb liegt der Kontostand in den Monaten davor höher als auf der Bank.
 
 ### Bereich Halle
