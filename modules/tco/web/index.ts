@@ -189,9 +189,10 @@ const kpiZaehler = async (): Promise<TileKpi> => {
   const n = l.zeilen.filter((z) => z.aktiv && z.kennzahlen.ueberfaellig).length;
   return { value: String(n), label: n === 1 ? 'Ablesung überfällig' : 'Ablesungen überfällig', state: n > 0 ? 'Negative' : 'Positive' };
 };
+// Offene Rechnungen und gespielte Stunden – künftige Buchungen zählen nicht, sie ändern sich noch (Torsten, 31.12.2026)
 const kpiHalle = async (): Promise<TileKpi> => {
-  const l = await api.get<{ personen: unknown[]; gesamtOffen: number }>(`${H}/personen?status=1,2,3,5&buchungen=1`);
-  return { value: eur(l.gesamtOffen), label: 'offen', state: l.gesamtOffen > 0 ? 'Critical' : 'Positive' };
+  const l = await api.get<{ personen: unknown[]; gesamtOffenHeute: number }>(`${H}/personen?status=1,2,3,5&buchungen=1`);
+  return { value: eur(l.gesamtOffenHeute), label: 'offen bis heute', state: l.gesamtOffenHeute > 0 ? 'Critical' : 'Positive' };
 };
 // Platzampel (#805): wie viele Plätze bespielbar sind – nur Freiplätze, die heute laut Verfügbarkeit geöffnet sind
 const kpiAmpel = async (): Promise<TileKpi> => {
