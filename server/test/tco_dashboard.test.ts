@@ -408,6 +408,27 @@ test('Dashboard/Finanzen: nicht bezahlte Rechnungen in Saldo Konten und Liquidit
   assert.equal(runden(l.liquiditaet), runden(l.geld + l.forderung + l.rechnungen.summe + l.kredit));
 });
 
+test('Dashboard und Einnahmen & Ausgaben: Geldtransit 1360 zählt in allen Auswertungen zu den Geldkonten', async () => {
+  const uebersicht = await import('../../modules/tco/server/dashboard/finanzen.js');
+  const finanz = await import('../../modules/tco/server/finanz/logik.js');
+  assert.deepEqual([finanz.kontoart('1360', 'BA'), finanz.kontoart('1359', null), finanz.kontoart('1361', null), finanz.kontoart(null)], ['G', '', '', '']);
+  // eigenes Jahr 2012: Bank 1290; online bezahlt 30 + 12 (1360 an 8005), davon 30 im Folgemonat ausgezahlt
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1360', 'Geldtransit', 'BA'), ('1290', 'Bank T', 'BA')`;
+  await sql`insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, gkonto, soll, haben) values
+            ('T1', '1360', 0, 2012, 3, '2012-03-10', 'Online', 30, '8005', 30, 0), ('T1', '8005', 0, 2012, 3, '2012-03-10', 'Online', 30, '1360', 0, 30),
+            ('T2', '1360', 0, 2012, 4, '2012-04-02', 'Online', 12, '8005', 12, 0), ('T2', '8005', 0, 2012, 4, '2012-04-02', 'Online', 12, '1360', 0, 12),
+            ('T3', '1290', 0, 2012, 4, '2012-04-05', 'Auszahlung', 30, '1360', 30, 0), ('T3', '1360', 0, 2012, 4, '2012-04-05', 'Auszahlung', 30, '1290', 0, 30)`;
+  for (const m of [uebersicht, finanz]) {
+    assert.deepEqual((await m.geldkonten(sql as never, 2012)).map((g) => [g.konto, g.endbestand]), [['1290', 30], ['1360', 12]]);
+    const v = (await m.monatsverlauf(sql as never, [2012], [])).verlauf;
+    assert.deepEqual([v[1].bestand, v[2].bestand, v[3].bestand], [0, 30, 42], 'die Auszahlung ändert die Summe nicht');
+    assert.deepEqual([v[2].einnahmen, v[3].einnahmen], [30, 12], 'Einnahme im Monat der Zahlung, nur einmal');
+    assert.equal((await m.liquiditaet(sql as never, 2012, 12)).geld, 42);
+  }
+  const e = await uebersicht.ergebnis(sql as never, 2012);
+  assert.deepEqual([e.gewinn, e.geld_delta, e.differenz, e.ohne_geld], [42, 42, 0, 0]);
+});
+
 test('Dashboard/Halle: Einzelbuchungen als Balken je Tag, Woche, Monat und Jahr', async () => {
   // eigenes Jahr 2011: zwei Einzel am 03.01., ein Abo zur Einzelabrechnung am 04.01., Abo und Storno zählen nicht; eine im Mai
   await sql`insert into tco.bookings (bid, datum, time_start, time_ende, status) values
