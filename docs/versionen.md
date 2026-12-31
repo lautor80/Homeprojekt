@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 47 | 10 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 48 | 10 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 31.12.2026 · KW 53 · 47 Änderungen
+28.12.2026 – 31.12.2026 · KW 53 · 48 Änderungen
 
-Schwerpunkte: TC Oberthal 40 · Euroflex 6 · Portalbasis 1
+Schwerpunkte: TC Oberthal 41 · Euroflex 6 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -58,6 +58,7 @@ Schwerpunkte: TC Oberthal 40 · Euroflex 6 · Portalbasis 1
 - 31.12.2026 [#1109](https://github.com/lautor80/Homeprojekt/pull/1109) feat(finanz): Vorschau der nächsten zwölf Monate aus den letzten beiden Jahren
 - 31.12.2026 [#1110](https://github.com/lautor80/Homeprojekt/pull/1110) FI-Belege: T-Konto im Dialog „Belege zu Buchung“
 - 31.12.2026 [#1111](https://github.com/lautor80/Homeprojekt/pull/1111) feat(onlinezahlungen): Kontakt der Person sehen, ändern und per WhatsApp oder E-Mail anschreiben
+- 31.12.2026 [#1112](https://github.com/lautor80/Homeprojekt/pull/1112) FI-Belege: fotografierte Sparkassen-Auszüge (Konto 1210) lesen und zuordnen
 
 **Fehlerbehebung**
 
