@@ -3,6 +3,7 @@
  * Warnungen (andere IBAN, doppelte Rechnung), Vormerken, Lauf mit einer Position, Paperless „gezahlt“.
  * Paperless und KI sind nachgestellt; alle Namen, Bankverbindungen (Prüfbeispiele) und Beträge sind erfunden.
  */
+import { execFileSync } from 'node:child_process';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -152,14 +153,18 @@ test('GiroCode: schreiben und wieder lesen, Fremdes und falsche IBAN nicht', asy
   assert.equal(epcLesen('https://example.org'), null);
   assert.equal(epcLesen(epcText(z).replace(IBAN, 'DE89370400440532013001')), null);
   assert.equal(epcLesen('BCD\r\n001\r\n1\r\nSCT\r\nCOBADEFFXXX\r\nX\r\n' + IBAN + '\r\nEUR5\r\n\r\nRF18539007547034')!.zweck, 'RF18539007547034');
-  // im Bild und auf der zweiten Seite eines PDFs
-  const png = await QRCode.toBuffer(epcText(z), { width: 500, margin: 4 });
-  assert.equal(await qrLesen(png), epcText(z));
+  assert.equal(await qrLesen(await QRCode.toBuffer(epcText(z), { width: 500, margin: 4 })), epcText(z));
+  assert.equal(await qrLesen(Buffer.from('kaputt')), null);
+});
+
+const poppler = (() => { try { execFileSync('pdftoppm', ['-v'], { stdio: 'ignore' }); return true; } catch { return false; } })();
+test('GiroCode auf der zweiten Seite eines PDFs', { skip: poppler ? false : 'pdftoppm fehlt (in der CI), geprüft lokal und im Container' }, async () => {
+  const text = epcText({ empfaenger: LIEFERANT, iban: IBAN, bic: 'COBADEFFXXX', betrag: 312.5, zweck: 'Rechnung 2026-118' });
+  const png = await QRCode.toBuffer(text, { width: 500, margin: 4 });
   const pdf = await PDFDocument.create();
   pdf.addPage([595, 842]);
   pdf.addPage([595, 842]).drawImage(await pdf.embedPng(png), { x: 400, y: 80, width: 110, height: 110 });
-  assert.equal(await qrLesen(Buffer.from(await pdf.save())), epcText(z));
-  assert.equal(await qrLesen(Buffer.from('kaputt')), null);
+  assert.equal(await qrLesen(Buffer.from(await pdf.save())), text);
 });
 
 const KI = { art: 'rechnung', empfaenger: LIEFERANT, iban: 'DE89 3704 0044 0532 0130 00', bic: 'COBADEFFXXX', weitere_ibans: [IBAN2, 'DE00'], betrag_cent: 31250, waehrung: 'EUR', rechnungsnr: '2026-118', rechnungsdatum: '2026-12-28',
